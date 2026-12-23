@@ -24,7 +24,9 @@ const reverseInput: ProfitShareReverseInput = {
 
 describe('payment adapter sandbox helpers', () => {
   it('requireSandboxOperation 保留 provider-specific live 拒绝文案', () => {
-    expect(() => requireSandboxOperation(ctx(false, 'alipay'), 'profit-sharing.reverse', 'alipay')).toThrowError(HTTPException);
+    expect(() => requireSandboxOperation(ctx(false, 'alipay'), 'profit-sharing.reverse', 'alipay')).toThrowError(
+      HTTPException,
+    );
     try {
       requireSandboxOperation(ctx(false, 'alipay'), 'profit-sharing.reverse', 'alipay');
     } catch (err) {
@@ -38,12 +40,23 @@ describe('payment adapter sandbox helpers', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-09-06T12:00:00Z'));
     try {
-      const created = await sandboxProfitShareReverse(ctx(true), order, reverseInput, { prefix: 'ALIPSR', label: 'alipay' });
+      const created = await sandboxProfitShareReverse(ctx(true), order, reverseInput, {
+        prefix: 'ALIPSR',
+        label: 'alipay',
+      });
       expect(created).toMatchObject({ status: 'success' });
       expect(created.channelReversalNo).toMatch(/^ALIPSR[A-F0-9]{28}$/);
 
-      const queried = await sandboxProfitShareReverse(ctx(true), order, reverseInput, { prefix: 'ALIPSR', label: 'alipay', query: true });
-      expect(queried).toMatchObject({ status: 'success', channelReversalNo: created.channelReversalNo, raw: created.raw });
+      const queried = await sandboxProfitShareReverse(ctx(true), order, reverseInput, {
+        prefix: 'ALIPSR',
+        label: 'alipay',
+        query: true,
+      });
+      expect(queried).toMatchObject({
+        status: 'success',
+        channelReversalNo: created.channelReversalNo,
+        raw: created.raw,
+      });
       expect(queried.finishedAt).toEqual(new Date('2026-09-06T12:00:00Z'));
     } finally {
       vi.useRealTimers();

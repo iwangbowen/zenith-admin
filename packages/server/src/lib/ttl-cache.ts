@@ -34,12 +34,14 @@ export class TtlCache<K, V> {
   private load(key: K, loader: () => Promise<V>): Promise<V> {
     const existing = this.inflight.get(key);
     if (existing) return existing;
-    const p = loader().then((value) => {
-      this.entries.set(key, { value, expiresAt: this.expiry(Date.now()) });
-      return value;
-    }).finally(() => {
-      if (this.inflight.get(key) === p) this.inflight.delete(key);
-    });
+    const p = loader()
+      .then((value) => {
+        this.entries.set(key, { value, expiresAt: this.expiry(Date.now()) });
+        return value;
+      })
+      .finally(() => {
+        if (this.inflight.get(key) === p) this.inflight.delete(key);
+      });
     this.inflight.set(key, p);
     return p;
   }

@@ -7,12 +7,16 @@ import type { AppEnv } from '../../lib/context';
 const mocks = vi.hoisted(() => ({ log: vi.fn(), get: vi.fn(), before: vi.fn(), save: vi.fn(), remove: vi.fn() }));
 vi.mock('../../db', () => {
   const executor = { insert: () => ({ values: mocks.log }) };
-  return { db: { ...executor, transaction: async (write: (tx: typeof executor) => Promise<unknown>) => write(executor) } };
+  return {
+    db: { ...executor, transaction: async (write: (tx: typeof executor) => Promise<unknown>) => write(executor) },
+  };
 });
-vi.mock('../../middleware/auth', () => ({ authMiddleware: async (c: Context, next: Next) => {
-  c.set('user', { userId: 7, username: 'owner', tenantId: null, roles: [] });
-  await next();
-} }));
+vi.mock('../../middleware/auth', () => ({
+  authMiddleware: async (c: Context, next: Next) => {
+    c.set('user', { userId: 7, username: 'owner', tenantId: null, roles: [] });
+    await next();
+  },
+}));
 vi.mock('../../lib/permissions', () => ({ isSuperAdmin: () => false, getUserPermissions: async () => [] }));
 vi.mock('../../lib/ip-location', () => ({ lookupIpLocation: () => null }));
 // 真实 resolveReportedClient 的语义：自报优先、缺项回退解析（guard 的展示列逐请求调用它）
@@ -20,13 +24,18 @@ vi.mock('../../lib/request-helpers', () => ({
   getClientIp: () => '127.0.0.1',
   getPlatformVersion: () => null,
   parseUserAgent: () => ({ browser: 'Test', os: 'Test' }),
-  resolveReportedClient: (reported: { browser?: string; os?: string }) => ({ browser: reported.browser ?? 'Test', os: reported.os ?? 'Test' }),
+  resolveReportedClient: (reported: { browser?: string; os?: string }) => ({
+    browser: reported.browser ?? 'Test',
+    os: reported.os ?? 'Test',
+  }),
   resolveRequestClient: () => ({ browser: 'Test', os: 'Test' }),
 }));
 vi.mock('../../lib/data-mask/boundary', () => ({ withDataMasking: (_op: unknown, handler: unknown) => handler }));
 vi.mock('../../services/identity/user-signatures.service', () => ({
-  getMySignature: mocks.get, getMySignatureAuditMetadata: mocks.before,
-  saveMySignature: mocks.save, deleteMySignature: mocks.remove,
+  getMySignature: mocks.get,
+  getMySignatureAuditMetadata: mocks.before,
+  saveMySignature: mocks.save,
+  deleteMySignature: mocks.remove,
 }));
 
 import { signatureRoutes } from './signatures';
@@ -51,7 +60,11 @@ beforeEach(() => {
 
 describe('personal signature routes through the real audit guard', () => {
   it('returns the image to its owner but never writes it into request/response/diff logs', async () => {
-    const response = await app().request('/signature', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ dataUrl }) });
+    const response = await app().request('/signature', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ dataUrl }),
+    });
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({ data: { ...metadata, dataUrl } });
     await vi.waitFor(() => expect(mocks.log).toHaveBeenCalledTimes(1));
@@ -75,7 +88,11 @@ describe('personal signature routes through the real audit guard', () => {
     expect(JSON.stringify(logged)).not.toContain('dataUrl');
   });
   it('does not capture rejected image inputs in validation error audit records', async () => {
-    const response = await app().request('/signature', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ dataUrl: 'https://example.com/private-signature.png' }) });
+    const response = await app().request('/signature', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ dataUrl: 'https://example.com/private-signature.png' }),
+    });
     expect(response.status).toBe(400);
     await vi.waitFor(() => expect(mocks.log).toHaveBeenCalledTimes(1));
     expect(mocks.save).not.toHaveBeenCalled();

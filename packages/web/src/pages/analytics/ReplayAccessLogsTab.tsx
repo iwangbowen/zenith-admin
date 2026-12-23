@@ -25,14 +25,24 @@ export default function ReplayAccessLogsTab({ onOpenReplay }: Readonly<{ onOpenR
     { title: '时间', dataIndex: 'createdAt', width: 170 },
     { title: '操作人', dataIndex: 'username', width: 130, render: (v: string | null, r) => v ?? `用户#${r.userId}` },
     {
-      title: '动作', dataIndex: 'action', width: 100,
-      render: (v: string) => <Tag size="small" color="blue">{v === 'view' ? '查看回放' : v}</Tag>,
+      title: '动作',
+      dataIndex: 'action',
+      width: 100,
+      render: (v: string) => (
+        <Tag size="small" color="blue">
+          {v === 'view' ? '查看回放' : v}
+        </Tag>
+      ),
     },
     { title: '录像归属', dataIndex: 'replayOwner', width: 130, render: (v: string | null) => v ?? EMPTY_PLACEHOLDER },
     {
-      title: '回放', dataIndex: 'replayId', width: 300,
+      title: '回放',
+      dataIndex: 'replayId',
+      width: 300,
       render: (v: string) => (
-        <Text link size="small" onClick={() => onOpenReplay(v)} style={{ fontFamily: 'monospace' }}>{v}</Text>
+        <Text link size="small" onClick={() => onOpenReplay(v)} style={{ fontFamily: 'monospace' }}>
+          {v}
+        </Text>
       ),
     },
     { title: 'IP', dataIndex: 'ip', width: 140, render: renderEllipsis },
@@ -40,15 +50,8 @@ export default function ReplayAccessLogsTab({ onOpenReplay }: Readonly<{ onOpenR
 
   return (
     <div>
-      <ListSearchToolbar
-        page={page}
-        filters={['keyword']}
-      />
-      <ConfigurableTable
-        columnSettingsKey="replay-access-logs"
-        columns={columns}
-        {...tableProps}
-      />
+      <ListSearchToolbar page={page} filters={['keyword']} />
+      <ConfigurableTable columnSettingsKey="replay-access-logs" columns={columns} {...tableProps} />
     </div>
   );
 }

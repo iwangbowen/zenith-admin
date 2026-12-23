@@ -17,11 +17,17 @@ export default function FmContextMenu({ ctx, isWindows, actions, onClose }: Read
   const { entry } = ctx;
   const isDir = entry.type === 'dir';
   const isFile = !isDir;
-  const run = (fn: () => void) => () => { fn(); onClose(); };
+  const run = (fn: () => void) => () => {
+    fn();
+    onClose();
+  };
   const items: { label: string; fn: () => void; danger?: boolean }[] = [
     {
       label: isDir ? '打开' : '下载',
-      fn: run(() => { if (isDir) void actions.navigateTo(entry.path); else actions.onDownload(entry); }),
+      fn: run(() => {
+        if (isDir) void actions.navigateTo(entry.path);
+        else actions.onDownload(entry);
+      }),
     },
     ...(isFile ? [{ label: '预览', fn: run(() => actions.onPreview(entry)) }] : []),
     ...(isFile && isEditableFile(entry.name) ? [{ label: '编辑', fn: run(() => actions.onEdit(entry)) }] : []),
@@ -40,23 +46,12 @@ export default function FmContextMenu({ ctx, isWindows, actions, onClose }: Read
   const menuContent = (
     <Dropdown.Menu>
       {items.map((item) => (
-        <Dropdown.Item
-          key={item.label}
-          type={item.danger ? 'danger' : undefined}
-          onClick={item.fn}
-        >
+        <Dropdown.Item key={item.label} type={item.danger ? 'danger' : undefined} onClick={item.fn}>
           {item.label}
         </Dropdown.Item>
       ))}
     </Dropdown.Menu>
   );
 
-  return (
-    <CursorContextDropdown
-      point={ctx}
-      contextKey={entry.path}
-      render={menuContent}
-      onClose={onClose}
-    />
-  );
+  return <CursorContextDropdown point={ctx} contextKey={entry.path} render={menuContent} onClose={onClose} />;
 }

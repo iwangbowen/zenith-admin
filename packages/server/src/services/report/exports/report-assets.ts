@@ -13,13 +13,22 @@ interface ReportAssetsExportQuery extends Record<string, unknown> {
 }
 
 function parseQuery(query: ReportAssetsExportQuery) {
-  const allowed = new Set(['datasource', 'dataset', 'dashboard', 'metric', 'print_template', 'fill_template', 'asset_template']);
-  const types = typeof query.types === 'string'
-    ? query.types.split(',').filter((item) => allowed.has(item))
-    : undefined;
+  const allowed = new Set([
+    'datasource',
+    'dataset',
+    'dashboard',
+    'metric',
+    'print_template',
+    'fill_template',
+    'asset_template',
+  ]);
+  const types =
+    typeof query.types === 'string' ? query.types.split(',').filter((item) => allowed.has(item)) : undefined;
   return {
     keyword: typeof query.keyword === 'string' ? query.keyword : undefined,
-    types: types as Array<'datasource' | 'dataset' | 'dashboard' | 'metric' | 'print_template' | 'fill_template' | 'asset_template'> | undefined,
+    types: types as
+      | Array<'datasource' | 'dataset' | 'dashboard' | 'metric' | 'print_template' | 'fill_template' | 'asset_template'>
+      | undefined,
     lifecycle: typeof query.lifecycle === 'string' ? query.lifecycle : undefined,
     status: typeof query.status === 'string' ? query.status : undefined,
     ownerId: Number(query.ownerId) || undefined,

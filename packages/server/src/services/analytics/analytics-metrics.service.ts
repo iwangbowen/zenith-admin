@@ -101,18 +101,19 @@ export async function queryMetric(input: MetricQueryInput) {
 
   const [totalRows, seriesRows] = await Promise.all([
     db.select({ value, sample }).from(userEvents).where(baseWhere),
-    db.select({
-      date: localDate(userEvents.createdAt),
-      value,
-      sample,
-    })
+    db
+      .select({
+        date: localDate(userEvents.createdAt),
+        value,
+        sample,
+      })
       .from(userEvents)
       .where(baseWhere)
       .groupBy(sql`1`)
       .orderBy(sql`1`),
   ]);
 
-  const toNumber = (raw: unknown) => raw == null ? null : Number(raw);
+  const toNumber = (raw: unknown) => (raw == null ? null : Number(raw));
   return {
     definition,
     value: toNumber(totalRows[0]?.value),

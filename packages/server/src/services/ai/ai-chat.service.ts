@@ -44,12 +44,14 @@ function applyModelOverride(cfg: { defaultModel: string; models: string[] }, mod
 
 /** 系统配置 → 降级链:主模型 + fallbacks 引用逐级解析(禁用/失效项跳过,不做链式递归) */
 async function buildSystemChain(systemConfig: SystemProviderConfig, model: string): Promise<ModelChainEntry[]> {
-  const chain: ModelChainEntry[] = [{
-    source: systemConfig,
-    model,
-    maxRetries: 1,
-    modelSettings: systemConfig.modelSettings,
-  }];
+  const chain: ModelChainEntry[] = [
+    {
+      source: systemConfig,
+      model,
+      maxRetries: 1,
+      modelSettings: systemConfig.modelSettings,
+    },
+  ];
   for (const fb of systemConfig.fallbacks ?? []) {
     if (fb.configId === systemConfig.id) continue;
     try {
@@ -112,19 +114,21 @@ async function resolveStreamConfigForUser(userConfigId: number, modelOverride?: 
   // 与系统配置同款约束与映射(applyModelOverride + buildModelChain 单一路径);用户配置无降级链
   const model = applyModelOverride({ defaultModel: userCfg.defaultModel, models: userCfg.models }, modelOverride);
   return {
-    chain: [{
-      source: {
-        providerId: userCfg.providerId,
-        baseUrl: userCfg.baseUrl,
-        apiKey: userCfg.apiKey,
-        headers: userCfg.headers,
+    chain: [
+      {
+        source: {
+          providerId: userCfg.providerId,
+          baseUrl: userCfg.baseUrl,
+          apiKey: userCfg.apiKey,
+          headers: userCfg.headers,
+          modelSettings: userCfg.modelSettings,
+          providerOptions: userCfg.providerOptions,
+        },
+        model,
+        maxRetries: 1,
         modelSettings: userCfg.modelSettings,
-        providerOptions: userCfg.providerOptions,
       },
-      model,
-      maxRetries: 1,
-      modelSettings: userCfg.modelSettings,
-    }],
+    ],
     capabilities: userCfg.capabilities ?? null,
     systemPrompt: userCfg.systemPrompt ?? null,
     snapshot: { providerId: userCfg.providerId, model },
@@ -148,7 +152,8 @@ export interface StreamAiChatOptions {
   context?: ChatMessage[];
 }
 
-export type StreamAiChatChunk = StreamChunk
+export type StreamAiChatChunk =
+  | StreamChunk
   | { type: 'tool_result'; name: string; arguments: string; result: string; durationMs: number }
   | { type: 'failover'; from: string; to: string };
 
@@ -187,7 +192,9 @@ export async function* streamAiChat(
     if (preference) {
       systemPrompt = systemPrompt ? `${systemPrompt}\n\n${preference}` : preference;
     }
-  } catch { /* 无登录上下文（如内部调用）时跳过 */ }
+  } catch {
+    /* 无登录上下文（如内部调用）时跳过 */
+  }
 
   // 模型设置覆盖(智能体):合并到主模型条目(优先级高于服务商配置默认)
   if (options?.modelSettingsOverride && Object.keys(options.modelSettingsOverride).length > 0) {
@@ -196,9 +203,10 @@ export async function* streamAiChat(
   }
 
   // function calling：配置声明 tools 能力时启用（Mastra 模型路由对任意服务商生效）
-  const toolsEnabled = options?.enableTools !== false
-    && resolved.capabilities?.tools === true
-    && !(options?.toolFilter && options.toolFilter.length === 0);
+  const toolsEnabled =
+    options?.enableTools !== false &&
+    resolved.capabilities?.tools === true &&
+    !(options?.toolFilter && options.toolFilter.length === 0);
   const tools = toolsEnabled ? await getMastraTools(options?.toolFilter ?? undefined) : undefined;
 
   // 并发信号量（配置了 maxConcurrent 的服务商）

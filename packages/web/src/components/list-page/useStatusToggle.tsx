@@ -73,7 +73,10 @@ export function useStatusToggle<T extends Data>(options: UseStatusToggleOptions<
   const { getKey, isEnabled, toggle, confirmDisable, confirmEnable, disabled, messages } = options;
   const [pendingKey, setPendingKey] = useState<RowKey | null>(null);
 
-  const keyOf = useCallback((record: T): RowKey => (getKey ? getKey(record) : (record as unknown as { id: RowKey }).id), [getKey]);
+  const keyOf = useCallback(
+    (record: T): RowKey => (getKey ? getKey(record) : (record as unknown as { id: RowKey }).id),
+    [getKey],
+  );
   const enabledOf = useCallback(
     (record: T): boolean => (isEnabled ? isEnabled(record) : (record as { status?: string }).status === 'enabled'),
     [isEnabled],
@@ -83,50 +86,67 @@ export function useStatusToggle<T extends Data>(options: UseStatusToggleOptions<
     [disabled],
   );
 
-  const run = useCallback(async (record: T, enabled: boolean) => {
-    const key = keyOf(record);
-    setPendingKey(key);
-    try {
-      await toggle(record, enabled);
-      const message = enabled
-        ? resolveText(messages?.enabled, '已启用', record)
-        : resolveText(messages?.disabled, '已停用', record);
-      if (message) Toast.success(message);
-    } catch {
-      // 请求层已统一提示错误
-    } finally {
-      setPendingKey((current) => (current === key ? null : current));
-    }
-  }, [keyOf, messages, toggle]);
+  const run = useCallback(
+    async (record: T, enabled: boolean) => {
+      const key = keyOf(record);
+      setPendingKey(key);
+      try {
+        await toggle(record, enabled);
+        const message = enabled
+          ? resolveText(messages?.enabled, '已启用', record)
+          : resolveText(messages?.disabled, '已停用', record);
+        if (message) Toast.success(message);
+      } catch {
+        // 请求层已统一提示错误
+      } finally {
+        setPendingKey((current) => (current === key ? null : current));
+      }
+    },
+    [keyOf, messages, toggle],
+  );
 
-  const request = useCallback((record: T, enabled: boolean) => {
-    const confirm = enabled ? confirmEnable?.(record) : confirmDisable?.(record);
-    if (!confirm) {
-      void run(record, enabled);
-      return;
-    }
-    const { danger, ...modalProps } = confirm;
-    const open = danger ? confirmDanger : Modal.confirm;
-    open({ ...modalProps, onOk: () => { void run(record, enabled); } });
-  }, [confirmDisable, confirmEnable, run]);
+  const request = useCallback(
+    (record: T, enabled: boolean) => {
+      const confirm = enabled ? confirmEnable?.(record) : confirmDisable?.(record);
+      if (!confirm) {
+        void run(record, enabled);
+        return;
+      }
+      const { danger, ...modalProps } = confirm;
+      const open = danger ? confirmDanger : Modal.confirm;
+      open({
+        ...modalProps,
+        onOk: () => {
+          void run(record, enabled);
+        },
+      });
+    },
+    [confirmDisable, confirmEnable, run],
+  );
 
-  const renderSwitch = useCallback((record: T): ReactNode => (
-    <Switch
-      size="small"
-      checked={enabledOf(record)}
-      loading={pendingKey === keyOf(record)}
-      disabled={disabledOf(record)}
-      onChange={(checked) => request(record, checked)}
-    />
-  ), [disabledOf, enabledOf, keyOf, pendingKey, request]);
+  const renderSwitch = useCallback(
+    (record: T): ReactNode => (
+      <Switch
+        size="small"
+        checked={enabledOf(record)}
+        loading={pendingKey === keyOf(record)}
+        disabled={disabledOf(record)}
+        onChange={(checked) => request(record, checked)}
+      />
+    ),
+    [disabledOf, enabledOf, keyOf, pendingKey, request],
+  );
 
-  const column = useCallback((columnOptions: StatusToggleColumnOptions = {}): ColumnProps<T> => ({
-    title: columnOptions.title ?? '状态',
-    dataIndex: columnOptions.dataIndex ?? 'status',
-    width: columnOptions.width ?? 80,
-    ...(columnOptions.fixed === false ? {} : { fixed: 'right' as const }),
-    render: (_: unknown, record: T) => renderSwitch(record),
-  }), [renderSwitch]);
+  const column = useCallback(
+    (columnOptions: StatusToggleColumnOptions = {}): ColumnProps<T> => ({
+      title: columnOptions.title ?? '状态',
+      dataIndex: columnOptions.dataIndex ?? 'status',
+      width: columnOptions.width ?? 80,
+      ...(columnOptions.fixed === false ? {} : { fixed: 'right' as const }),
+      render: (_: unknown, record: T) => renderSwitch(record),
+    }),
+    [renderSwitch],
+  );
 
   return { pendingKey, request, renderSwitch, column };
 }

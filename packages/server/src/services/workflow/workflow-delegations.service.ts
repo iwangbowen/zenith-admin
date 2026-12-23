@@ -13,7 +13,11 @@ import { buildListResult } from '../../lib/list-query';
 import { requireRow } from '../../lib/db-assert';
 import { requireTenantUser } from '../../lib/user-nicknames';
 import type { DbExecutor } from '../../db/types';
-import type { WorkflowDelegation, CreateWorkflowDelegationInput, UpdateWorkflowDelegationInput } from '@zenith/shared/workflow';
+import type {
+  WorkflowDelegation,
+  CreateWorkflowDelegationInput,
+  UpdateWorkflowDelegationInput,
+} from '@zenith/shared/workflow';
 import { buildWhere } from '../../lib/where-helpers';
 import { pickEntity } from '../../lib/entity-map';
 
@@ -50,13 +54,22 @@ export async function resolveActiveDelegate(
   now = new Date(),
 ): Promise<{ delegateId: number; mode: 'full' | 'suggest' } | null> {
   const rows = await exec
-    .select({ delegateId: workflowDelegations.delegateId, definitionId: workflowDelegations.definitionId, mode: workflowDelegations.mode, enabled: workflowDelegations.enabled, startAt: workflowDelegations.startAt, endAt: workflowDelegations.endAt })
+    .select({
+      delegateId: workflowDelegations.delegateId,
+      definitionId: workflowDelegations.definitionId,
+      mode: workflowDelegations.mode,
+      enabled: workflowDelegations.enabled,
+      startAt: workflowDelegations.startAt,
+      endAt: workflowDelegations.endAt,
+    })
     .from(workflowDelegations)
-    .where(and(
-      eq(workflowDelegations.principalId, principalId),
-      eq(workflowDelegations.enabled, true),
-      or(isNull(workflowDelegations.definitionId), eq(workflowDelegations.definitionId, definitionId)),
-    ));
+    .where(
+      and(
+        eq(workflowDelegations.principalId, principalId),
+        eq(workflowDelegations.enabled, true),
+        or(isNull(workflowDelegations.definitionId), eq(workflowDelegations.definitionId, definitionId)),
+      ),
+    );
   const active = rows.filter((r) => isActive(r, now));
   if (active.length === 0) return null;
   // 流程专属委托优先于全局委托
@@ -71,8 +84,11 @@ async function ensureUserExists(id: number, msg: string) {
 
 async function ensureDelegationAccess(id: number): Promise<DelegationRow> {
   const user = currentUser();
-  const [row] = await db.select().from(workflowDelegations)
-    .where(buildWhere(eq(workflowDelegations.id, id), tenantCondition(workflowDelegations, user))).limit(1);
+  const [row] = await db
+    .select()
+    .from(workflowDelegations)
+    .where(buildWhere(eq(workflowDelegations.id, id), tenantCondition(workflowDelegations, user)))
+    .limit(1);
   requireRow(row, '委托规则不存在');
   if (!isSuperAdmin(user) && row.principalId !== user.userId) {
     throw new HTTPException(403, { message: '无权操作他人的委托规则' });
@@ -90,32 +106,40 @@ export async function listWorkflowDelegations(q: QueryOutputOf<typeof workflowDe
   const user = currentUser();
   const admin = isSuperAdmin(user);
   // 非管理员或显式 scope='mine'：仅本人作为委托人的规则；管理员可按 principalId 筛选
-  const principalCondition = !admin || q.scope === 'mine'
-    ? eq(workflowDelegations.principalId, user.userId)
-    : q.principalId ? eq(workflowDelegations.principalId, q.principalId) : undefined;
+  const principalCondition =
+    !admin || q.scope === 'mine'
+      ? eq(workflowDelegations.principalId, user.userId)
+      : q.principalId
+        ? eq(workflowDelegations.principalId, q.principalId)
+        : undefined;
   const where = buildWhere(tenantCondition(workflowDelegations, user), principalCondition);
   return buildListResult({
     page,
     pageSize,
     count: () => db.$count(workflowDelegations, where),
-    rows: () => db.query.workflowDelegations.findMany({
-      where,
-      with: {
-        principal: { columns: { nickname: true, username: true } },
-        delegate: { columns: { nickname: true, username: true } },
-        definition: { columns: { name: true } },
-      },
-      orderBy: q.sortBy
-        ? [sql`${q.sortOrder === 'asc' ? asc(workflowDelegations[q.sortBy]) : desc(workflowDelegations[q.sortBy])} nulls last`, desc(workflowDelegations.id)]
-        : desc(workflowDelegations.id),
-      limit: pageSize,
-      offset: pageOffset(page, pageSize),
-    }),
-    map: (r) => mapDelegation(r, {
-      principalName: r.principal?.nickname ?? r.principal?.username ?? null,
-      delegateName: r.delegate?.nickname ?? r.delegate?.username ?? null,
-      definitionName: r.definition?.name ?? null,
-    }),
+    rows: () =>
+      db.query.workflowDelegations.findMany({
+        where,
+        with: {
+          principal: { columns: { nickname: true, username: true } },
+          delegate: { columns: { nickname: true, username: true } },
+          definition: { columns: { name: true } },
+        },
+        orderBy: q.sortBy
+          ? [
+              sql`${q.sortOrder === 'asc' ? asc(workflowDelegations[q.sortBy]) : desc(workflowDelegations[q.sortBy])} nulls last`,
+              desc(workflowDelegations.id),
+            ]
+          : desc(workflowDelegations.id),
+        limit: pageSize,
+        offset: pageOffset(page, pageSize),
+      }),
+    map: (r) =>
+      mapDelegation(r, {
+        principalName: r.principal?.nickname ?? r.principal?.username ?? null,
+        delegateName: r.delegate?.nickname ?? r.delegate?.username ?? null,
+        definitionName: r.definition?.name ?? null,
+      }),
   });
 }
 
@@ -135,17 +159,20 @@ export async function createWorkflowDelegation(input: CreateWorkflowDelegationIn
   if (startAt && endAt && endAt.getTime() < startAt.getTime()) {
     throw new HTTPException(400, { message: '结束时间不能早于开始时间' });
   }
-  const [row] = await db.insert(workflowDelegations).values({
-    principalId,
-    delegateId: input.delegateId,
-    definitionId: input.definitionId ?? null,
-    mode: input.mode ?? 'full',
-    reason: input.reason ?? null,
-    startAt,
-    endAt,
-    enabled: input.enabled ?? true,
-    tenantId: getCreateTenantId(user),
-  }).returning();
+  const [row] = await db
+    .insert(workflowDelegations)
+    .values({
+      principalId,
+      delegateId: input.delegateId,
+      definitionId: input.definitionId ?? null,
+      mode: input.mode ?? 'full',
+      reason: input.reason ?? null,
+      startAt,
+      endAt,
+      enabled: input.enabled ?? true,
+      tenantId: getCreateTenantId(user),
+    })
+    .returning();
   return mapDelegation(row);
 }
 

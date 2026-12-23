@@ -3,7 +3,12 @@ import { Form, Toast, Spin, CheckboxGroup } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { tenantPackageContract, type CreateTenantPackageInput, type TenantPackage } from '@zenith/shared/identity';
 import { enumValueOf } from '@zenith/shared/core';
-import { LICENSE_FEATURES, LICENSE_FEATURE_LABELS, LICENSE_FEATURE_OPTIONS, type LicenseFeatureKey } from '@zenith/shared/licensing';
+import {
+  LICENSE_FEATURES,
+  LICENSE_FEATURE_LABELS,
+  LICENSE_FEATURE_OPTIONS,
+  type LicenseFeatureKey,
+} from '@zenith/shared/licensing';
 import { AppModal } from '@/components/AppModal';
 import ConfigurableTable from '@/components/ConfigurableTable';
 import { usePermission } from '@/hooks/usePermission';
@@ -19,7 +24,13 @@ import {
 } from '@/hooks/queries/tenant-packages';
 import { createdAtColumn, overflowTagColumn, renderEllipsis } from '@/utils/table-columns';
 import { BatchDeleteButton, CreateButton } from '@/components/toolbar-controls';
-import { confirmAndDelete, ListSearchToolbar, useRowSelection, useStatusToggle, useCrudOperationColumn } from '@/components/list-page';
+import {
+  confirmAndDelete,
+  ListSearchToolbar,
+  useRowSelection,
+  useStatusToggle,
+  useCrudOperationColumn,
+} from '@/components/list-page';
 import { EditFormModal } from '@/components/EditFormModal';
 
 export default function TenantPackagesPage() {
@@ -43,7 +54,12 @@ export default function TenantPackagesPage() {
     useDetail: useTenantPackageDetail,
     defaults: { status: 'enabled' },
     // 记录里的 null 备注在表单中视为未填
-    toValues: (pkg) => ({ name: pkg.name, status: pkg.status, quotas: pkg.quotas ?? undefined, remark: pkg.remark ?? undefined }),
+    toValues: (pkg) => ({
+      name: pkg.name,
+      status: pkg.status,
+      quotas: pkg.quotas ?? undefined,
+      remark: pkg.remark ?? undefined,
+    }),
     labelWidth: 90,
   });
 
@@ -53,7 +69,10 @@ export default function TenantPackagesPage() {
   const featureDetailQuery = useTenantPackageDetail(featurePackage?.id, featureModalVisible);
 
   useEffect(() => {
-    if (featureModalVisible) setCheckedFeatures((featureDetailQuery.data?.features ?? []).flatMap((key) => enumValueOf(LICENSE_FEATURES, key) ?? []));
+    if (featureModalVisible)
+      setCheckedFeatures(
+        (featureDetailQuery.data?.features ?? []).flatMap((key) => enumValueOf(LICENSE_FEATURES, key) ?? []),
+      );
   }, [featureModalVisible, featureDetailQuery.data]);
 
   const toggleStatusMutation = useSaveTenantPackage();
@@ -61,10 +80,11 @@ export default function TenantPackagesPage() {
   const assignFeaturesMutation = useAssignTenantPackageFeatures();
 
   const status = useStatusToggle<TenantPackage>({
-    toggle: (pkg, enabled) => toggleStatusMutation.mutateAsync({ id: pkg.id, values: { status: enabled ? 'enabled' : 'disabled' } }),
+    toggle: (pkg, enabled) =>
+      toggleStatusMutation.mutateAsync({ id: pkg.id, values: { status: enabled ? 'enabled' : 'disabled' } }),
     disabled: !hasPermission('system:tenant-package:update'),
-      messages: { disabled: '已禁用' },
-    });
+    messages: { disabled: '已禁用' },
+  });
 
   const handleBatchDelete = () => {
     if (!selectedRowKeys.length) return;
@@ -84,7 +104,10 @@ export default function TenantPackagesPage() {
 
   const handleAssignFeatures = async () => {
     if (!featurePackage) return;
-    await assignFeaturesMutation.mutateAsync({ params: { id: featurePackage.id }, body: { features: checkedFeatures } });
+    await assignFeaturesMutation.mutateAsync({
+      params: { id: featurePackage.id },
+      body: { features: checkedFeatures },
+    });
     Toast.success('套餐功能已更新');
     setFeatureModalVisible(false);
   };
@@ -115,17 +138,24 @@ export default function TenantPackagesPage() {
       dataIndex: 'features',
       width: 320,
       contentWidth: FEATURE_TAG_CONTENT_WIDTH,
-      getItems: (features) => ((features as string[] | undefined) ?? []).map((feature) => ({
-        key: feature,
-        label: LICENSE_FEATURE_LABELS[feature as keyof typeof LICENSE_FEATURE_LABELS] ?? feature,
-      })),
+      getItems: (features) =>
+        ((features as string[] | undefined) ?? []).map((feature) => ({
+          key: feature,
+          label: LICENSE_FEATURE_LABELS[feature as keyof typeof LICENSE_FEATURE_LABELS] ?? feature,
+        })),
       tagColor: 'blue',
       tagSize: 'small',
       popoverWidth: 280,
       popoverTrigger: 'hover',
       empty: <span style={{ color: 'var(--semi-color-text-2)' }}>仅核心功能</span>,
     }),
-    { title: '席位上限', dataIndex: 'quotas', width: 100, align: 'center', render: (q?: { maxUsers?: number } | null) => q?.maxUsers ?? '不限' },
+    {
+      title: '席位上限',
+      dataIndex: 'quotas',
+      width: 100,
+      align: 'center',
+      render: (q?: { maxUsers?: number } | null) => q?.maxUsers ?? '不限',
+    },
     { title: '备注', dataIndex: 'remark', minWidth: 200, render: renderEllipsis },
     createdAtColumn,
     status.column(),
@@ -138,18 +168,25 @@ export default function TenantPackagesPage() {
         page={page}
         filters={['keyword', 'status']}
         create={<CreateButton permission="system:tenant-package:create" onClick={modal.openCreate} />}
-        actions={hasSelection && hasPermission('system:tenant-package:delete') && <BatchDeleteButton count={selectedRowKeys.length} onClick={handleBatchDelete} />}
+        actions={
+          hasSelection &&
+          hasPermission('system:tenant-package:delete') && (
+            <BatchDeleteButton count={selectedRowKeys.length} onClick={handleBatchDelete} />
+          )
+        }
         filterTitle="套餐筛选"
         actionTitle="套餐操作"
       />
 
-      <ConfigurableTable<TenantPackage>
-        columns={columns}
-        {...tableProps}
-      />
+      <ConfigurableTable<TenantPackage> columns={columns} {...tableProps} />
 
       <EditFormModal modal={modal} width={520}>
-        <Form.Input field="name" label="套餐名称" placeholder="请输入套餐名称" rules={[{ required: true, message: '请输入套餐名称' }]} />
+        <Form.Input
+          field="name"
+          label="套餐名称"
+          placeholder="请输入套餐名称"
+          rules={[{ required: true, message: '请输入套餐名称' }]}
+        />
         <Form.InputNumber
           field="quotas.maxUsers"
           label="席位上限"
@@ -182,7 +219,11 @@ export default function TenantPackagesPage() {
           <CheckboxGroup
             options={LICENSE_FEATURE_OPTIONS.map((o) => ({ value: o.value, label: o.label }))}
             value={checkedFeatures}
-            onChange={(values) => setCheckedFeatures(((values ?? []) as string[]).flatMap((key) => enumValueOf(LICENSE_FEATURES, key) ?? []))}
+            onChange={(values) =>
+              setCheckedFeatures(
+                ((values ?? []) as string[]).flatMap((key) => enumValueOf(LICENSE_FEATURES, key) ?? []),
+              )
+            }
             direction="horizontal"
             style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}
           />

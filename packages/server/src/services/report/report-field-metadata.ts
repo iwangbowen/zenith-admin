@@ -15,6 +15,5 @@ export function buildReportFieldMetadataMap(
 }
 
 export function isNumericReportField(field: ReportFieldMetadata | undefined): boolean {
-  return field?.type === 'number'
-    || ['number', 'percent', 'currency'].includes(String(field?.format?.kind ?? ''));
+  return field?.type === 'number' || ['number', 'percent', 'currency'].includes(String(field?.format?.kind ?? ''));
 }

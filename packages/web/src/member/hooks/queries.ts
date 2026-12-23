@@ -12,12 +12,13 @@ const memberClient: ApiCallOptions = { client: memberRequest };
 /** 静默：错误由页面自行处理（首屏 / 轮询类查询不弹全局提示） */
 const silentMemberClient: ApiCallOptions = { client: memberRequest, silent: true };
 
-export type MemberTransactionOp = typeof memberSelfContract.pointTransactions | typeof memberSelfContract.walletTransactions;
+export type MemberTransactionOp =
+  | typeof memberSelfContract.pointTransactions
+  | typeof memberSelfContract.walletTransactions;
 export type MemberCouponListParams = NonNullable<QueryOf<typeof memberSelfContract.coupons>>;
 export type MemberCheckinHistoryParams = NonNullable<QueryOf<typeof memberSelfContract.checkinHistory>>;
 export type MemberNotificationListParams = NonNullable<QueryOf<typeof memberSelfContract.notifications>>;
 export type MemberLoginLogParams = NonNullable<QueryOf<typeof memberSelfContract.loginLogs>>;
-
 
 export const memberKeys = {
   me: contractKey(memberAuthContract.me),
@@ -55,10 +56,11 @@ export const memberKeys = {
   },
   invite: contractKey(memberSelfContract.inviteSummary),
   renewal: {
-    info: (applicationId?: number) => contractKey(memberRenewalContract.info, { query: { applicationId: applicationId ?? 0 } }),
-    plans: (applicationId?: number) => contractKey(memberRenewalContract.plans, { query: { applicationId: applicationId ?? 0 } }),
+    info: (applicationId?: number) =>
+      contractKey(memberRenewalContract.info, { query: { applicationId: applicationId ?? 0 } }),
+    plans: (applicationId?: number) =>
+      contractKey(memberRenewalContract.plans, { query: { applicationId: applicationId ?? 0 } }),
   },
-
 };
 
 /** 积分 / 钱包 / 优惠券 / 签到等自助资源共用会员自助资源根，资料变更后按资源根整体回源 */
@@ -70,30 +72,43 @@ type MemberCampaignListQuery = NonNullable<QueryOf<typeof memberMarketingContrac
 
 export function useMemberCampaigns(query: MemberCampaignListQuery, memberId: number | undefined, enabled: boolean) {
   const scope = memberId ?? null;
-  const options = apiQueryOptions(memberMarketingContract.listPublic, { query }, {
-    enabled,
-    placeholderData: (previous, previousQuery) => previousQuery?.queryKey.at(-1) === scope ? previous : undefined,
-    requestOptions: silentMemberClient,
-  });
+  const options = apiQueryOptions(
+    memberMarketingContract.listPublic,
+    { query },
+    {
+      enabled,
+      placeholderData: (previous, previousQuery) => (previousQuery?.queryKey.at(-1) === scope ? previous : undefined),
+      requestOptions: silentMemberClient,
+    },
+  );
   // 已登录会员看到所属租户活动，游客只看到平台活动。
   return useQuery({ ...options, queryKey: [...options.queryKey, scope] });
 }
 
 export function useMemberCampaign(id: number, memberId: number | undefined, enabled: boolean) {
-  const options = apiQueryOptions(memberMarketingContract.campaign, { params: { id } }, {
-    enabled,
-    requestOptions: silentMemberClient,
-  });
+  const options = apiQueryOptions(
+    memberMarketingContract.campaign,
+    { params: { id } },
+    {
+      enabled,
+      requestOptions: silentMemberClient,
+    },
+  );
   // 详情含资格和次数。游客与各会员分别缓存。
   return useQuery({ ...options, queryKey: [...options.queryKey, memberId ?? null] });
 }
 
 export function useMemberCampaignRecords(id: number, memberId: number | undefined) {
-  const options = apiQueryOptions(memberMarketingContract.myRecords, { params: { id } }, {
-    enabled: memberId !== undefined,
-    requestOptions: silentMemberClient,
-    refetchInterval: (query) => query.state.data?.some((record) => record.awardStatus === 'pending') ? 5_000 : false,
-  });
+  const options = apiQueryOptions(
+    memberMarketingContract.myRecords,
+    { params: { id } },
+    {
+      enabled: memberId !== undefined,
+      requestOptions: silentMemberClient,
+      refetchInterval: (query) =>
+        query.state.data?.some((record) => record.awardStatus === 'pending') ? 5_000 : false,
+    },
+  );
   return useQuery({ ...options, queryKey: [...options.queryKey, memberId ?? null] });
 }
 
@@ -129,7 +144,9 @@ export function useMemberWallet() {
 }
 
 export function useMemberPaymentOptions() {
-  return useQuery(apiQueryOptions(memberSelfContract.paymentOptions, { requestOptions: silentMemberClient, staleTime: 60_000 }));
+  return useQuery(
+    apiQueryOptions(memberSelfContract.paymentOptions, { requestOptions: silentMemberClient, staleTime: 60_000 }),
+  );
 }
 
 /** 积分 / 钱包流水共用同一张表格，按契约操作切换数据源 */
@@ -156,13 +173,20 @@ export function useCreateRechargeOrder() {
 // ─── 优惠券 ──────────────────────────────────────────────────────────────────
 
 export function useMemberCouponList(params: MemberCouponListParams) {
-  return useQuery(apiQueryOptions(memberSelfContract.coupons, { query: params }, { requestOptions: silentMemberClient, placeholderData: keepPreviousData }));
+  return useQuery(
+    apiQueryOptions(
+      memberSelfContract.coupons,
+      { query: params },
+      { requestOptions: silentMemberClient, placeholderData: keepPreviousData },
+    ),
+  );
 }
 
 export function useInfiniteMemberCoupons(pageSize = 10) {
   return useInfiniteQuery({
     queryKey: memberKeys.coupons.list({ page: 1, pageSize }),
-    queryFn: ({ pageParam }) => api(memberSelfContract.coupons, { query: { page: pageParam, pageSize } }, silentMemberClient),
+    queryFn: ({ pageParam }) =>
+      api(memberSelfContract.coupons, { query: { page: pageParam, pageSize } }, silentMemberClient),
     initialPageParam: 1,
     getNextPageParam: (lastPage) => {
       const loaded = lastPage.page * lastPage.pageSize;
@@ -218,7 +242,13 @@ export function useMyBenefits() {
 // ─── 登录历史 ────────────────────────────────────────────────────────────────
 
 export function useMemberLoginLogs(params: MemberLoginLogParams) {
-  return useQuery(apiQueryOptions(memberSelfContract.loginLogs, { query: params }, { requestOptions: memberClient, placeholderData: keepPreviousData }));
+  return useQuery(
+    apiQueryOptions(
+      memberSelfContract.loginLogs,
+      { query: params },
+      { requestOptions: memberClient, placeholderData: keepPreviousData },
+    ),
+  );
 }
 
 // ─── 签到 ────────────────────────────────────────────────────────────────────
@@ -232,14 +262,25 @@ export function useCheckinMilestones() {
 }
 
 export function useCheckinHistory(params: MemberCheckinHistoryParams) {
-  return useQuery(apiQueryOptions(memberSelfContract.checkinHistory, { query: params }, { requestOptions: silentMemberClient, placeholderData: keepPreviousData }));
+  return useQuery(
+    apiQueryOptions(
+      memberSelfContract.checkinHistory,
+      { query: params },
+      { requestOptions: silentMemberClient, placeholderData: keepPreviousData },
+    ),
+  );
 }
 
 /** 日历视图：一次取整月（最多 31 条）签到记录 */
 export function useCheckinCalendar(monthKey: string, dateStart: string, dateEnd: string) {
   return useQuery({
     queryKey: [...memberKeys.checkin.historyLists, 'calendar', monthKey, dateStart, dateEnd] as const,
-    queryFn: () => api(memberSelfContract.checkinHistory, { query: { page: 1, pageSize: 31, dateStart, dateEnd } }, silentMemberClient),
+    queryFn: () =>
+      api(
+        memberSelfContract.checkinHistory,
+        { query: { page: 1, pageSize: 31, dateStart, dateEnd } },
+        silentMemberClient,
+      ),
   });
 }
 
@@ -257,17 +298,32 @@ export function useMemberCheckin() {
 }
 
 export function useMakeupCheckin() {
-  return useApiMutation(memberSelfContract.makeupCheckin, { requestOptions: memberClient, invalidate: invalidateCheckin });
+  return useApiMutation(memberSelfContract.makeupCheckin, {
+    requestOptions: memberClient,
+    invalidate: invalidateCheckin,
+  });
 }
 
 // ─── 通知 / 邀请 / 注销 ─────────────────────────────────────────────────────
 
 export function useMyNotifications(params: MemberNotificationListParams) {
-  return useQuery(apiQueryOptions(memberSelfContract.notifications, { query: params }, { requestOptions: memberClient, placeholderData: keepPreviousData }));
+  return useQuery(
+    apiQueryOptions(
+      memberSelfContract.notifications,
+      { query: params },
+      { requestOptions: memberClient, placeholderData: keepPreviousData },
+    ),
+  );
 }
 
 export function useUnreadNotificationCount(enabled = true) {
-  return useQuery(apiQueryOptions(memberSelfContract.unreadCount, { requestOptions: silentMemberClient, enabled, refetchInterval: 60_000 }));
+  return useQuery(
+    apiQueryOptions(memberSelfContract.unreadCount, {
+      requestOptions: silentMemberClient,
+      enabled,
+      refetchInterval: 60_000,
+    }),
+  );
 }
 
 function invalidateNotifications(qc: ReturnType<typeof useQueryClient>) {
@@ -276,11 +332,17 @@ function invalidateNotifications(qc: ReturnType<typeof useQueryClient>) {
 }
 
 export function useMarkNotificationRead() {
-  return useApiMutation(memberSelfContract.markRead, { requestOptions: memberClient, invalidate: invalidateNotifications });
+  return useApiMutation(memberSelfContract.markRead, {
+    requestOptions: memberClient,
+    invalidate: invalidateNotifications,
+  });
 }
 
 export function useMarkAllNotificationsRead() {
-  return useApiMutation(memberSelfContract.markAllRead, { requestOptions: memberClient, invalidate: invalidateNotifications });
+  return useApiMutation(memberSelfContract.markAllRead, {
+    requestOptions: memberClient,
+    invalidate: invalidateNotifications,
+  });
 }
 
 export function useInviteSummary() {
@@ -294,11 +356,13 @@ export function useDeactivateAccount() {
 // ─── 自动续费 ─────────────────────────────────────────────────────────────────
 
 export function useMyRenewal(applicationId?: number) {
-  return useQuery(apiQueryOptions(
-    memberRenewalContract.info,
-    { query: { applicationId: applicationId ?? 0 } },
-    { requestOptions: silentMemberClient, enabled: applicationId != null },
-  ));
+  return useQuery(
+    apiQueryOptions(
+      memberRenewalContract.info,
+      { query: { applicationId: applicationId ?? 0 } },
+      { requestOptions: silentMemberClient, enabled: applicationId != null },
+    ),
+  );
 }
 
 export function useMyVipStatus() {
@@ -317,26 +381,46 @@ export function usePurchaseVip() {
 }
 
 export function useMemberPaymentOrders(query: NonNullable<QueryOf<typeof memberSelfContract.paymentOrders>>) {
-  return useQuery(apiQueryOptions(memberSelfContract.paymentOrders, { query }, {
-    requestOptions: memberClient,
-    refetchInterval: (entry) => entry.state.data?.list.some((item) =>
-      item.fulfillmentStatus === 'pending' || ['pending', 'paying', 'unknown', 'refunding'].includes(item.status)) ? 5_000 : false,
-  }));
+  return useQuery(
+    apiQueryOptions(
+      memberSelfContract.paymentOrders,
+      { query },
+      {
+        requestOptions: memberClient,
+        refetchInterval: (entry) =>
+          entry.state.data?.list.some(
+            (item) =>
+              item.fulfillmentStatus === 'pending' ||
+              ['pending', 'paying', 'unknown', 'refunding'].includes(item.status),
+          )
+            ? 5_000
+            : false,
+      },
+    ),
+  );
 }
 
 export function useMemberRechargeQuote(amount: number, enabled: boolean) {
-  return useQuery(apiQueryOptions(memberSelfContract.rechargeQuote, { query: { amount } }, {
-    enabled: enabled && amount > 0,
-    requestOptions: silentMemberClient,
-  }));
+  return useQuery(
+    apiQueryOptions(
+      memberSelfContract.rechargeQuote,
+      { query: { amount } },
+      {
+        enabled: enabled && amount > 0,
+        requestOptions: silentMemberClient,
+      },
+    ),
+  );
 }
 
 export function useRenewalPlans(applicationId?: number) {
-  return useQuery(apiQueryOptions(
-    memberRenewalContract.plans,
-    { query: { applicationId: applicationId ?? 0 } },
-    { requestOptions: silentMemberClient, enabled: applicationId != null },
-  ));
+  return useQuery(
+    apiQueryOptions(
+      memberRenewalContract.plans,
+      { query: { applicationId: applicationId ?? 0 } },
+      { requestOptions: silentMemberClient, enabled: applicationId != null },
+    ),
+  );
 }
 
 /** 签约 / 扣款改变协议状态与 VIP 到期时间（会员资料中的 vipExpireAt） */
@@ -423,11 +507,19 @@ export const memberCmsKeys = {
 };
 
 export function useContribChannels() {
-  return useQuery(apiQueryOptions(memberCmsContract.channels, { requestOptions: memberClient, staleTime: 5 * 60 * 1000 }));
+  return useQuery(
+    apiQueryOptions(memberCmsContract.channels, { requestOptions: memberClient, staleTime: 5 * 60 * 1000 }),
+  );
 }
 
 export function useMyContributions(params: MemberContributionListParams) {
-  return useQuery(apiQueryOptions(memberCmsContract.contributions, { query: params }, { requestOptions: memberClient, placeholderData: keepPreviousData }));
+  return useQuery(
+    apiQueryOptions(
+      memberCmsContract.contributions,
+      { query: params },
+      { requestOptions: memberClient, placeholderData: keepPreviousData },
+    ),
+  );
 }
 
 export function useMyContribution(id: number | undefined) {
@@ -447,7 +539,16 @@ export function useSaveContribution() {
     mutateAsync: async (input: { id?: number; expectedVersion?: number; values: CreateCmsContributionInput }) => {
       const { id, values } = input;
       const saved = id
-        ? await update.mutateAsync({ params: { id }, body: { channelId: values.channelId, title: values.title, summary: values.summary, body: values.body, expectedVersion: input.expectedVersion! } })
+        ? await update.mutateAsync({
+            params: { id },
+            body: {
+              channelId: values.channelId,
+              title: values.title,
+              summary: values.summary,
+              body: values.body,
+              expectedVersion: input.expectedVersion!,
+            },
+          })
         : await create.mutateAsync({ body: values });
       void qc.invalidateQueries({ queryKey: memberCmsKeys.contributions.lists });
       if (id) void qc.invalidateQueries({ queryKey: memberCmsKeys.contributions.detail(id) });
@@ -468,7 +569,13 @@ export function useDeleteContribution() {
 
 // ─── CMS 会员订阅 ────────────────────────────────────────────────────────────
 export function useMyCmsSubscriptions(params: MemberCmsSubscriptionListParams) {
-  return useQuery(apiQueryOptions(memberCmsContract.subscriptions, { query: params }, { requestOptions: memberClient, placeholderData: keepPreviousData }));
+  return useQuery(
+    apiQueryOptions(
+      memberCmsContract.subscriptions,
+      { query: params },
+      { requestOptions: memberClient, placeholderData: keepPreviousData },
+    ),
+  );
 }
 
 export function useUpdateCmsSubscription() {
@@ -487,7 +594,13 @@ export function useCancelCmsSubscription() {
 
 // ─── CMS 会员互动：收藏 / 浏览历史 ───────────────────────────────────────────
 export function useMyCmsFavorites(params: MemberPageParams) {
-  return useQuery(apiQueryOptions(memberCmsContract.favorites, { query: params }, { requestOptions: memberClient, placeholderData: keepPreviousData }));
+  return useQuery(
+    apiQueryOptions(
+      memberCmsContract.favorites,
+      { query: params },
+      { requestOptions: memberClient, placeholderData: keepPreviousData },
+    ),
+  );
 }
 
 export function useRemoveCmsFavorite() {
@@ -498,7 +611,13 @@ export function useRemoveCmsFavorite() {
 }
 
 export function useMyCmsViewHistory(params: MemberPageParams) {
-  return useQuery(apiQueryOptions(memberCmsContract.viewHistory, { query: params }, { requestOptions: memberClient, placeholderData: keepPreviousData }));
+  return useQuery(
+    apiQueryOptions(
+      memberCmsContract.viewHistory,
+      { query: params },
+      { requestOptions: memberClient, placeholderData: keepPreviousData },
+    ),
+  );
 }
 
 export function useClearCmsViewHistory() {
@@ -510,7 +629,13 @@ export function useClearCmsViewHistory() {
 
 // ─── CMS 我的评论 ─────────────────────────────────────────────────────────────
 export function useMyCmsComments(params: MemberPageParams) {
-  return useQuery(apiQueryOptions(memberCmsContract.comments, { query: params }, { requestOptions: memberClient, placeholderData: keepPreviousData }));
+  return useQuery(
+    apiQueryOptions(
+      memberCmsContract.comments,
+      { query: params },
+      { requestOptions: memberClient, placeholderData: keepPreviousData },
+    ),
+  );
 }
 
 export function useDeleteMyCmsComment() {

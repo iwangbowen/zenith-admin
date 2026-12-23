@@ -9,7 +9,10 @@ export const MARKETING_CAMPAIGN_TYPE_LABELS: Record<MarketingCampaignType, strin
   lottery: '抽奖活动',
 };
 
-export const MARKETING_CAMPAIGN_TYPE_OPTIONS = createLabelOptions(MARKETING_CAMPAIGN_TYPES, MARKETING_CAMPAIGN_TYPE_LABELS);
+export const MARKETING_CAMPAIGN_TYPE_OPTIONS = createLabelOptions(
+  MARKETING_CAMPAIGN_TYPES,
+  MARKETING_CAMPAIGN_TYPE_LABELS,
+);
 
 // ─── 活动状态 ─────────────────────────────────────────────────────────────────
 export const MARKETING_CAMPAIGN_STATUSES = ['draft', 'published', 'ended'] as const;
@@ -22,7 +25,10 @@ export const MARKETING_CAMPAIGN_STATUS_LABELS: Record<MarketingCampaignStatus, s
   ended: '已结束',
 };
 
-export const MARKETING_CAMPAIGN_STATUS_OPTIONS = createLabelOptions(MARKETING_CAMPAIGN_STATUSES, MARKETING_CAMPAIGN_STATUS_LABELS);
+export const MARKETING_CAMPAIGN_STATUS_OPTIONS = createLabelOptions(
+  MARKETING_CAMPAIGN_STATUSES,
+  MARKETING_CAMPAIGN_STATUS_LABELS,
+);
 
 // ─── 奖品类型 ─────────────────────────────────────────────────────────────────
 export const MARKETING_PRIZE_TYPES = ['points', 'coupon', 'physical', 'none'] as const;
@@ -53,4 +59,7 @@ export const MARKETING_GRANT_STATUS_LABELS: Record<MarketingGrantStatus, string>
   failed: '发放失败',
 };
 
-export const MARKETING_GRANT_STATUS_OPTIONS = createLabelOptions(MARKETING_GRANT_STATUSES, MARKETING_GRANT_STATUS_LABELS);
+export const MARKETING_GRANT_STATUS_OPTIONS = createLabelOptions(
+  MARKETING_GRANT_STATUSES,
+  MARKETING_GRANT_STATUS_LABELS,
+);

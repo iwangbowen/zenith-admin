@@ -63,4 +63,6 @@ export const mockUserGroups: MockUserGroup[] = [
 ];
 
 let nextId = mockUserGroups.length + 1;
-export function getNextUserGroupId() { return nextId++; }
+export function getNextUserGroupId() {
+  return nextId++;
+}

@@ -18,7 +18,20 @@ export function cmsImageUploadUrl(siteId: number): string {
  */
 export function useUploadCmsImage() {
   return useMutation({
-    mutationFn: ({ siteId, formData, onProgress }: { siteId: number; formData: FormData; onProgress?: (percent: number) => void }) =>
-      request.postForm<OutputOf<typeof cmsUploadContract.uploadImage>>(cmsImageUploadUrl(siteId), formData, { onProgress, silent: true }).then(unwrap),
+    mutationFn: ({
+      siteId,
+      formData,
+      onProgress,
+    }: {
+      siteId: number;
+      formData: FormData;
+      onProgress?: (percent: number) => void;
+    }) =>
+      request
+        .postForm<OutputOf<typeof cmsUploadContract.uploadImage>>(cmsImageUploadUrl(siteId), formData, {
+          onProgress,
+          silent: true,
+        })
+        .then(unwrap),
   });
 }

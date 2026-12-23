@@ -65,7 +65,10 @@ export function MobileNavSheet({
   currentSelectedKeys: string[];
   openKeys: string[];
   handleSidebarOpenChange: (data: { openKeys?: (string | number)[] }) => void;
-  renderMobileWrapper: (args: { itemElement: React.ReactNode; props: { itemKey?: string | number } }) => React.ReactNode;
+  renderMobileWrapper: (args: {
+    itemElement: React.ReactNode;
+    props: { itemKey?: string | number };
+  }) => React.ReactNode;
   showMenuSearch?: boolean;
   /** 子菜单展开/收起箭头位置，默认右侧 */
   toggleIconPosition?: 'left' | 'right';

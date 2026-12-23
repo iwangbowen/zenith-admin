@@ -6,7 +6,9 @@ import { okBody, validationHook } from '../../lib/openapi-schemas';
 import { getClientIp } from '../../lib/request-helpers';
 import { mountCrud } from '../_crud';
 import { lazyService } from '../../lib/lazy-service';
-const { listSmsSendLogs, getSmsSendLog, deleteSmsSendLog, sendSms } = lazyService(() => import('../../services/messaging/sms-send-logs.service'));
+const { listSmsSendLogs, getSmsSendLog, deleteSmsSendLog, sendSms } = lazyService(
+  () => import('../../services/messaging/sms-send-logs.service'),
+);
 
 const smsSendLogsRouter = new OpenAPIHono({ defaultHook: validationHook });
 
@@ -18,7 +20,9 @@ const sendRoute = defineContractRoute(smsSendLogContract.testSend, {
   },
 });
 
-mountCrud(smsSendLogsRouter, smsSendLogContract,
+mountCrud(
+  smsSendLogsRouter,
+  smsSendLogContract,
   { list: listSmsSendLogs, get: getSmsSendLog, remove: deleteSmsSendLog },
   {},
   [sendRoute],

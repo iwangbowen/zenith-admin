@@ -2,15 +2,26 @@ import { provisionUserRoles } from './authority-write.service';
 import { requireRow } from '../../lib/db-assert';
 import { HTTPException } from 'hono/http-exception';
 import { and, desc, eq, getTableColumns, inArray, isNull, lte, sql } from 'drizzle-orm';
-import { collectScheduledJobs, listOverdueScheduledJobs, type ScheduledMonitorQuery } from '../../lib/job-monitor/scheduled';
+import {
+  collectScheduledJobs,
+  listOverdueScheduledJobs,
+  type ScheduledMonitorQuery,
+} from '../../lib/job-monitor/scheduled';
 import { hashPassword } from '../../lib/password';
 import crypto from 'node:crypto';
 import { db } from '../../db';
 import {
-  departments, users,
-  directorySyncSources, directorySyncRuns, directorySyncRunItems,
-  directorySyncConflicts, directorySyncUserLinks, directorySyncDeptLinks,
-  type DirectorySyncSourceRow, type DirectorySyncUserLinkRow, type DirectorySyncDeptLinkRow,
+  departments,
+  users,
+  directorySyncSources,
+  directorySyncRuns,
+  directorySyncRunItems,
+  directorySyncConflicts,
+  directorySyncUserLinks,
+  directorySyncDeptLinks,
+  type DirectorySyncSourceRow,
+  type DirectorySyncUserLinkRow,
+  type DirectorySyncDeptLinkRow,
   type DirectorySyncRunRow,
   type NewDirectorySyncRunItem,
 } from '../../db/schema';
@@ -22,7 +33,12 @@ import { syncAllDynamicGroupsSafe } from './user-group-rules.service';
 import logger from '../../lib/logger';
 import { registerTaskHandler } from '../../lib/task-center';
 import { currentUserOrNull } from '../../lib/context';
-import { buildDirectoryConnector, type DirectoryExtDept, type DirectoryExtUser, type DirectorySnapshot } from './directory-sync-connectors';
+import {
+  buildDirectoryConnector,
+  type DirectoryExtDept,
+  type DirectoryExtUser,
+  type DirectorySnapshot,
+} from './directory-sync-connectors';
 import { forceLogoutAllUserSessions } from './sessions.service';
 import { listPlatformSuperUserIds, resolveGrantableDefaultRoleIds } from './role-grant';
 import { parseCronExpression } from '../../lib/lazy-cron-parser';
@@ -64,15 +80,26 @@ export async function finalizeDirectorySyncRun(
   message: string,
 ): Promise<DirectorySyncEngineResult> {
   return db.transaction(async (tx) => {
-    const [changed] = await tx.update(directorySyncRuns).set({ ...patch, status, message, finishedAt: new Date() })
+    const [changed] = await tx
+      .update(directorySyncRuns)
+      .set({ ...patch, status, message, finishedAt: new Date() })
       .where(and(eq(directorySyncRuns.id, run.id), eq(directorySyncRuns.status, 'running')))
       .returning({ id: directorySyncRuns.id });
     if (!changed) {
-      const existing = await tx.query.directorySyncRuns.findFirst({ where: eq(directorySyncRuns.id, run.id), columns: { status: true, message: true } });
-      return { runId: run.id, status: existing?.status ?? 'failed', message: existing?.message ?? '同步记录已结束或删除' };
+      const existing = await tx.query.directorySyncRuns.findFirst({
+        where: eq(directorySyncRuns.id, run.id),
+        columns: { status: true, message: true },
+      });
+      return {
+        runId: run.id,
+        status: existing?.status ?? 'failed',
+        message: existing?.message ?? '同步记录已结束或删除',
+      };
     }
     if (!run.dryRun) {
-      await tx.update(directorySyncSources).set({ lastRunAt: run.startedAt, lastRunStatus: status, nextRunAt: computeNextRunAt(cronExpression) })
+      await tx
+        .update(directorySyncSources)
+        .set({ lastRunAt: run.startedAt, lastRunStatus: status, nextRunAt: computeNextRunAt(cronExpression) })
         .where(eq(directorySyncSources.id, run.sourceId));
     }
     return { runId: run.id, status, message };
@@ -184,33 +211,42 @@ async function upsertPendingConflict(input: {
   localData: Record<string, unknown> | null;
   candidateUserIds: number[];
 }): Promise<boolean> {
-  const [existing] = await db.select({
-    id: directorySyncConflicts.id,
-    status: directorySyncConflicts.status,
-    sourceData: directorySyncConflicts.sourceData,
-  })
+  const [existing] = await db
+    .select({
+      id: directorySyncConflicts.id,
+      status: directorySyncConflicts.status,
+      sourceData: directorySyncConflicts.sourceData,
+    })
     .from(directorySyncConflicts)
-    .where(and(
-      eq(directorySyncConflicts.sourceId, input.sourceId),
-      eq(directorySyncConflicts.entityType, input.entityType),
-      eq(directorySyncConflicts.externalId, input.externalId),
-    ))
+    .where(
+      and(
+        eq(directorySyncConflicts.sourceId, input.sourceId),
+        eq(directorySyncConflicts.entityType, input.entityType),
+        eq(directorySyncConflicts.externalId, input.externalId),
+      ),
+    )
     .orderBy(desc(directorySyncConflicts.id))
     .limit(1);
-  if (existing && existing.status !== 'pending'
-    && JSON.stringify(existing.sourceData ?? null) === JSON.stringify(input.sourceData ?? null)) {
+  if (
+    existing &&
+    existing.status !== 'pending' &&
+    JSON.stringify(existing.sourceData ?? null) === JSON.stringify(input.sourceData ?? null)
+  ) {
     // 已裁决且源数据未变化：不重复挂起
     return false;
   }
   if (existing && existing.status === 'pending') {
-    await db.update(directorySyncConflicts).set({
-      runId: input.runId,
-      name: input.name,
-      conflictType: input.conflictType,
-      sourceData: input.sourceData,
-      localData: input.localData,
-      candidateUserIds: input.candidateUserIds,
-    }).where(eq(directorySyncConflicts.id, existing.id));
+    await db
+      .update(directorySyncConflicts)
+      .set({
+        runId: input.runId,
+        name: input.name,
+        conflictType: input.conflictType,
+        sourceData: input.sourceData,
+        localData: input.localData,
+        candidateUserIds: input.candidateUserIds,
+      })
+      .where(eq(directorySyncConflicts.id, existing.id));
     return true;
   }
   await db.insert(directorySyncConflicts).values({
@@ -235,29 +271,38 @@ async function insertRunItems(items: NewDirectorySyncRunItem[]): Promise<void> {
 
 /** 执行一次通讯录同步（dryRun = 仅计算差异不落库） */
 export async function runDirectorySync(sourceId: number, opts: RunOptions): Promise<DirectorySyncEngineResult> {
-  const source = requireRow(await db.query.directorySyncSources.findFirst({ where: eq(directorySyncSources.id, sourceId) }), '同步源不存在');
+  const source = requireRow(
+    await db.query.directorySyncSources.findFirst({ where: eq(directorySyncSources.id, sourceId) }),
+    '同步源不存在',
+  );
   if (source.type === 'scim') throw new HTTPException(400, { message: 'SCIM 源为 IdP 推送模式，无需拉取同步' });
 
-  const running = await db.$count(directorySyncRuns, and(
-    eq(directorySyncRuns.sourceId, sourceId),
-    eq(directorySyncRuns.status, 'running'),
-  ));
+  const running = await db.$count(
+    directorySyncRuns,
+    and(eq(directorySyncRuns.sourceId, sourceId), eq(directorySyncRuns.status, 'running')),
+  );
   if (running > 0) throw new HTTPException(400, { message: '该同步源已有进行中的同步，请稍后再试' });
 
   const dryRun = opts.dryRun ?? false;
   const startedAt = new Date();
-  const [run] = await db.insert(directorySyncRuns).values({
-    sourceId,
-    triggerType: opts.trigger,
-    dryRun,
-    status: 'running',
-    triggeredBy: opts.triggeredBy ?? null,
-    startedAt,
-    message: '同步中',
-  }).returning();
+  const [run] = await db
+    .insert(directorySyncRuns)
+    .values({
+      sourceId,
+      triggerType: opts.trigger,
+      dryRun,
+      status: 'running',
+      triggeredBy: opts.triggeredBy ?? null,
+      startedAt,
+      message: '同步中',
+    })
+    .returning();
 
-  const finalize = (status: DirectorySyncRunStatus, patch: Partial<typeof directorySyncRuns.$inferInsert>, message: string) =>
-    finalizeDirectorySyncRun(run, source.cronExpression, status, patch, message);
+  const finalize = (
+    status: DirectorySyncRunStatus,
+    patch: Partial<typeof directorySyncRuns.$inferInsert>,
+    message: string,
+  ) => finalizeDirectorySyncRun(run, source.cronExpression, status, patch, message);
 
   try {
     if (await opts.onProgress?.('正在从源侧拉取组织与人员…')) {
@@ -267,18 +312,28 @@ export async function runDirectorySync(sourceId: number, opts: RunOptions): Prom
     const snapshot = applyScope(source, await connector.fetch());
     const totalFetched = snapshot.users.length + snapshot.departments.length;
 
-    if (await opts.onProgress?.(`拉取完成：${snapshot.departments.length} 个部门、${snapshot.users.length} 个用户，正在计算差异…`)) {
+    if (
+      await opts.onProgress?.(
+        `拉取完成：${snapshot.departments.length} 个部门、${snapshot.users.length} 个用户，正在计算差异…`,
+      )
+    ) {
       return finalize('failed', { totalFetched }, '同步已取消');
     }
 
     // ─── 部门规划 ────────────────────────────────────────────────────────────
-    const deptLinks = await db.select().from(directorySyncDeptLinks).where(eq(directorySyncDeptLinks.sourceId, sourceId));
+    const deptLinks = await db
+      .select()
+      .from(directorySyncDeptLinks)
+      .where(eq(directorySyncDeptLinks.sourceId, sourceId));
     const deptLinkByExt = new Map<string, DirectorySyncDeptLinkRow>(deptLinks.map((l) => [l.externalId, l]));
     const linkedDeptIds = deptLinks.map((l) => l.departmentId);
-    const localDepts = linkedDeptIds.length > 0
-      ? await db.select({ id: departments.id, name: departments.name, parentId: departments.parentId })
-        .from(departments).where(inArray(departments.id, linkedDeptIds))
-      : [];
+    const localDepts =
+      linkedDeptIds.length > 0
+        ? await db
+            .select({ id: departments.id, name: departments.name, parentId: departments.parentId })
+            .from(departments)
+            .where(inArray(departments.id, linkedDeptIds))
+        : [];
     const localDeptById = new Map(localDepts.map((d) => [d.id, d]));
 
     const plannedDepts: PlannedDept[] = [];
@@ -300,19 +355,32 @@ export async function runDirectorySync(sourceId: number, opts: RunOptions): Prom
         if (expectedParentId !== null && local.parentId !== expectedParentId) {
           diff.parentId = { from: local.parentId, to: expectedParentId };
         }
-        plannedDepts.push(Object.keys(diff).length > 0
-          ? { ext, action: 'update', localId: local.id, diff }
-          : { ext, action: 'skip', localId: local.id });
+        plannedDepts.push(
+          Object.keys(diff).length > 0
+            ? { ext, action: 'update', localId: local.id, diff }
+            : { ext, action: 'skip', localId: local.id },
+        );
       }
     }
 
     // ─── 用户规划 ────────────────────────────────────────────────────────────
-    const userLinks = await db.select().from(directorySyncUserLinks).where(eq(directorySyncUserLinks.sourceId, sourceId));
+    const userLinks = await db
+      .select()
+      .from(directorySyncUserLinks)
+      .where(eq(directorySyncUserLinks.sourceId, sourceId));
     const userLinkByExt = new Map<string, DirectorySyncUserLinkRow>(userLinks.map((l) => [l.externalId, l]));
-    const localUsers: LocalUserLite[] = await db.select({
-      id: users.id, username: users.username, nickname: users.nickname,
-      email: users.email, phone: users.phone, departmentId: users.departmentId, status: users.status,
-    }).from(users).where(tenantWhere(source.tenantId));
+    const localUsers: LocalUserLite[] = await db
+      .select({
+        id: users.id,
+        username: users.username,
+        nickname: users.nickname,
+        email: users.email,
+        phone: users.phone,
+        departmentId: users.departmentId,
+        status: users.status,
+      })
+      .from(users)
+      .where(tenantWhere(source.tenantId));
     const localUserById = new Map(localUsers.map((u) => [u.id, u]));
     // 平台超管永不作为自动关联候选：目录侧同名 / 同邮箱 / 同手机的条目一律按新建处理（由唯一约束兜底）
     const platformSuperUserIds = await listPlatformSuperUserIds();
@@ -332,7 +400,10 @@ export async function runDirectorySync(sourceId: number, opts: RunOptions): Prom
 
     // 字段映射：本地字段 → 源侧标准字段（缺省同名）或 __ignore__（不同步该字段）
     const fieldMapping = source.fieldMapping ?? {};
-    const resolveMapped = (ext: DirectoryExtUser, localField: 'username' | 'nickname' | 'email' | 'phone'): string | null => {
+    const resolveMapped = (
+      ext: DirectoryExtUser,
+      localField: 'username' | 'nickname' | 'email' | 'phone',
+    ): string | null => {
       const sourceField = fieldMapping[localField] ?? localField;
       if (sourceField === DIRECTORY_SYNC_FIELD_IGNORE) return null;
       const value = (ext as unknown as Record<string, unknown>)[sourceField];
@@ -364,15 +435,37 @@ export async function runDirectorySync(sourceId: number, opts: RunOptions): Prom
           if (localValue !== value) changed[field] = { from: localValue, to: value };
         }
         if (Object.keys(changed).length === 0) {
-          plannedUsers.push({ ext, externalId: ext.externalId, name: ext.nickname, action: 'skip', localUserId: local.id, message: '无变更' });
+          plannedUsers.push({
+            ext,
+            externalId: ext.externalId,
+            name: ext.nickname,
+            action: 'skip',
+            localUserId: local.id,
+            message: '无变更',
+          });
           continue;
         }
         if (source.conflictPolicy === 'local') {
-          plannedUsers.push({ ext, externalId: ext.externalId, name: ext.nickname, action: 'skip', localUserId: local.id, message: '本地优先策略，保留本地值', diff: changed });
+          plannedUsers.push({
+            ext,
+            externalId: ext.externalId,
+            name: ext.nickname,
+            action: 'skip',
+            localUserId: local.id,
+            message: '本地优先策略，保留本地值',
+            diff: changed,
+          });
           continue;
         }
         if (source.conflictPolicy === 'source' || !link.externalData) {
-          plannedUsers.push({ ext, externalId: ext.externalId, name: ext.nickname, action: 'update', localUserId: local.id, diff: changed });
+          plannedUsers.push({
+            ext,
+            externalId: ext.externalId,
+            name: ext.nickname,
+            action: 'update',
+            localUserId: local.id,
+            diff: changed,
+          });
           continue;
         }
         // suspend：本地被手工改过的字段挂起，其余照常应用
@@ -388,27 +481,50 @@ export async function runDirectorySync(sourceId: number, opts: RunOptions): Prom
         }
         if (Object.keys(conflictFields).length > 0) {
           plannedUsers.push({
-            ext, externalId: ext.externalId, name: ext.nickname, action: 'conflict', localUserId: local.id,
-            diff: changed, conflictFields, safeUpdate,
+            ext,
+            externalId: ext.externalId,
+            name: ext.nickname,
+            action: 'conflict',
+            localUserId: local.id,
+            diff: changed,
+            conflictFields,
+            safeUpdate,
             message: `字段 ${Object.keys(conflictFields).join('、')} 两侧均有修改，已挂起待裁决`,
           });
         } else {
-          plannedUsers.push({ ext, externalId: ext.externalId, name: ext.nickname, action: 'update', localUserId: local.id, diff: changed });
+          plannedUsers.push({
+            ext,
+            externalId: ext.externalId,
+            name: ext.nickname,
+            action: 'update',
+            localUserId: local.id,
+            diff: changed,
+          });
         }
         continue;
       }
 
       // 未绑定：按匹配键匹配本地账号
-      const matchValue = source.matchKey === 'phone' ? ext.phone : source.matchKey === 'email' ? ext.email : ext.username;
+      const matchValue =
+        source.matchKey === 'phone' ? ext.phone : source.matchKey === 'email' ? ext.email : ext.username;
       const candidates = matchValue ? (matchIndex.get(matchValue) ?? []) : [];
       if (candidates.length > 1) {
         plannedUsers.push({
-          ext, externalId: ext.externalId, name: ext.nickname, action: 'conflict',
+          ext,
+          externalId: ext.externalId,
+          name: ext.nickname,
+          action: 'conflict',
           candidateUserIds: candidates,
           message: `按${source.matchKey}匹配到 ${candidates.length} 个本地账号，已挂起待裁决`,
         });
       } else if (candidates.length === 1) {
-        plannedUsers.push({ ext, externalId: ext.externalId, name: ext.nickname, action: 'link', localUserId: candidates[0] });
+        plannedUsers.push({
+          ext,
+          externalId: ext.externalId,
+          name: ext.nickname,
+          action: 'link',
+          localUserId: candidates[0],
+        });
       } else {
         plannedUsers.push({ ext, externalId: ext.externalId, name: ext.nickname, action: 'create' });
       }
@@ -424,24 +540,50 @@ export async function runDirectorySync(sourceId: number, opts: RunOptions): Prom
       if (!local) continue;
       const name = local.nickname || local.username;
       if (!lifecycle.disableOnLeave) {
-        plannedUsers.push({ externalId: link.externalId, name, action: 'skip', localUserId: local.id, message: '源侧已移除；按策略保留本地账号' });
+        plannedUsers.push({
+          externalId: link.externalId,
+          name,
+          action: 'skip',
+          localUserId: local.id,
+          message: '源侧已移除；按策略保留本地账号',
+        });
       } else if (local.status === 'disabled') {
-        plannedUsers.push({ externalId: link.externalId, name, action: 'skip', localUserId: local.id, message: '源侧已移除；本地账号已是禁用状态' });
+        plannedUsers.push({
+          externalId: link.externalId,
+          name,
+          action: 'skip',
+          localUserId: local.id,
+          message: '源侧已移除；本地账号已是禁用状态',
+        });
       } else {
-        plannedUsers.push({ externalId: link.externalId, name, action: 'disable', localUserId: local.id, diff: { status: { from: local.status, to: 'disabled' } } });
+        plannedUsers.push({
+          externalId: link.externalId,
+          name,
+          action: 'disable',
+          localUserId: local.id,
+          diff: { status: { from: local.status, to: 'disabled' } },
+        });
       }
     }
 
     // ─── 熔断保护 ────────────────────────────────────────────────────────────
     const plannedDisables = plannedUsers.filter((p) => p.action === 'disable').length;
-    if (userLinks.length >= CIRCUIT_BREAKER_MIN_LINKS
-      && plannedDisables * 100 > userLinks.length * source.circuitBreakerPercent) {
+    if (
+      userLinks.length >= CIRCUIT_BREAKER_MIN_LINKS &&
+      plannedDisables * 100 > userLinks.length * source.circuitBreakerPercent
+    ) {
       const message = `已熔断：本次计划禁用 ${plannedDisables} 人，超过已绑定 ${userLinks.length} 人的 ${source.circuitBreakerPercent}% 阈值，疑似源侧误操作，未应用任何变更`;
       const items: NewDirectorySyncRunItem[] = plannedUsers
         .filter((p) => p.action === 'disable')
         .map((p) => ({
-          runId: run.id, entityType: 'user', externalId: p.externalId, name: p.name,
-          action: 'disable', applied: false, diff: p.diff ?? null, message: '熔断中止，未应用',
+          runId: run.id,
+          entityType: 'user',
+          externalId: p.externalId,
+          name: p.name,
+          action: 'disable',
+          applied: false,
+          diff: p.diff ?? null,
+          message: '熔断中止，未应用',
         }));
       await insertRunItems(items);
       return await finalize('aborted', { totalFetched, userDisabled: 0, failedCount: 0 }, message);
@@ -452,34 +594,56 @@ export async function runDirectorySync(sourceId: number, opts: RunOptions): Prom
     }
 
     // ─── 应用阶段 ────────────────────────────────────────────────────────────
-    const stats = { deptCreated: 0, deptUpdated: 0, userCreated: 0, userLinked: 0, userUpdated: 0, userDisabled: 0, skipped: 0, conflictCount: 0, failedCount: 0 };
+    const stats = {
+      deptCreated: 0,
+      deptUpdated: 0,
+      userCreated: 0,
+      userLinked: 0,
+      userUpdated: 0,
+      userDisabled: 0,
+      skipped: 0,
+      conflictCount: 0,
+      failedCount: 0,
+    };
     const items: NewDirectorySyncRunItem[] = [];
     const extToLocalDept = new Map<string, number>();
     for (const [extId, link] of deptLinkByExt) extToLocalDept.set(extId, link.departmentId);
 
     for (const plan of plannedDepts) {
-      const base = { runId: run.id, entityType: 'department' as const, externalId: plan.ext.externalId, name: plan.ext.name };
+      const base = {
+        runId: run.id,
+        entityType: 'department' as const,
+        externalId: plan.ext.externalId,
+        name: plan.ext.name,
+      };
       if (plan.action === 'skip') {
         continue;
       }
       if (dryRun) {
         items.push({ ...base, action: plan.action, applied: false, diff: plan.diff ?? null, message: '预览' });
-        if (plan.action === 'create') stats.deptCreated += 1; else stats.deptUpdated += 1;
+        if (plan.action === 'create') stats.deptCreated += 1;
+        else stats.deptUpdated += 1;
         continue;
       }
       try {
         if (plan.action === 'create') {
           const parentId = plan.ext.parentExternalId ? (extToLocalDept.get(plan.ext.parentExternalId) ?? 0) : 0;
           const created = await db.transaction(async (tx) => {
-            const [dept] = await tx.insert(departments).values({
-              parentId,
-              name: plan.ext.name.slice(0, 64),
-              code: sanitizeCode(`ds${sourceId}-${plan.ext.externalId}`),
-              sort: plan.ext.sort ?? 0,
-              tenantId: source.tenantId,
-            }).returning();
+            const [dept] = await tx
+              .insert(departments)
+              .values({
+                parentId,
+                name: plan.ext.name.slice(0, 64),
+                code: sanitizeCode(`ds${sourceId}-${plan.ext.externalId}`),
+                sort: plan.ext.sort ?? 0,
+                tenantId: source.tenantId,
+              })
+              .returning();
             await tx.insert(directorySyncDeptLinks).values({
-              sourceId, externalId: plan.ext.externalId, departmentId: dept.id, lastSeenAt: new Date(),
+              sourceId,
+              externalId: plan.ext.externalId,
+              departmentId: dept.id,
+              lastSeenAt: new Date(),
             });
             return dept;
           });
@@ -488,15 +652,31 @@ export async function runDirectorySync(sourceId: number, opts: RunOptions): Prom
           items.push({ ...base, action: 'create', applied: true, diff: null, message: null });
         } else {
           const parentId = plan.ext.parentExternalId ? (extToLocalDept.get(plan.ext.parentExternalId) ?? 0) : 0;
-          await db.update(departments).set({ name: plan.ext.name.slice(0, 64), parentId }).where(eq(departments.id, plan.localId!));
-          await db.update(directorySyncDeptLinks).set({ lastSeenAt: new Date() })
-            .where(and(eq(directorySyncDeptLinks.sourceId, sourceId), eq(directorySyncDeptLinks.externalId, plan.ext.externalId)));
+          await db
+            .update(departments)
+            .set({ name: plan.ext.name.slice(0, 64), parentId })
+            .where(eq(departments.id, plan.localId!));
+          await db
+            .update(directorySyncDeptLinks)
+            .set({ lastSeenAt: new Date() })
+            .where(
+              and(
+                eq(directorySyncDeptLinks.sourceId, sourceId),
+                eq(directorySyncDeptLinks.externalId, plan.ext.externalId),
+              ),
+            );
           stats.deptUpdated += 1;
           items.push({ ...base, action: 'update', applied: true, diff: plan.diff ?? null, message: null });
         }
       } catch (err) {
         stats.failedCount += 1;
-        items.push({ ...base, action: 'fail', applied: false, diff: plan.diff ?? null, message: err instanceof Error ? err.message : '应用失败' });
+        items.push({
+          ...base,
+          action: 'fail',
+          applied: false,
+          diff: plan.diff ?? null,
+          message: err instanceof Error ? err.message : '应用失败',
+        });
       }
     }
 
@@ -506,7 +686,10 @@ export async function runDirectorySync(sourceId: number, opts: RunOptions): Prom
     };
 
     const linkSnapshot = (ext: DirectoryExtUser) => ({
-      username: ext.username, nickname: ext.nickname, email: ext.email, phone: ext.phone,
+      username: ext.username,
+      nickname: ext.nickname,
+      email: ext.email,
+      phone: ext.phone,
       deptExternalIds: ext.deptExternalIds,
     });
 
@@ -525,7 +708,13 @@ export async function runDirectorySync(sourceId: number, opts: RunOptions): Prom
         else if (plan.action === 'link') stats.userLinked += 1;
         else if (plan.action === 'update') stats.userUpdated += 1;
         else if (plan.action === 'disable') stats.userDisabled += 1;
-        items.push({ ...base, action: plan.action, applied: false, diff: plan.diff ?? null, message: plan.message ?? '预览' });
+        items.push({
+          ...base,
+          action: plan.action,
+          applied: false,
+          diff: plan.diff ?? null,
+          message: plan.message ?? '预览',
+        });
         continue;
       }
       try {
@@ -533,22 +722,29 @@ export async function runDirectorySync(sourceId: number, opts: RunOptions): Prom
           case 'create': {
             const ext = plan.ext!;
             let username = (resolveMapped(ext, 'username') ?? ext.username).slice(0, 32);
-            if (usedUsernames.has(username)) username = `${username.slice(0, 24)}_${ext.externalId.slice(0, 6)}`.slice(0, 32);
+            if (usedUsernames.has(username))
+              username = `${username.slice(0, 24)}_${ext.externalId.slice(0, 6)}`.slice(0, 32);
             const password = await hashPassword(crypto.randomBytes(32).toString('hex'));
             await db.transaction(async (tx) => {
               await reserveTenantSeats(tx, source.tenantId);
-              const [created] = await tx.insert(users).values({
-                username,
-                nickname: (resolveMapped(ext, 'nickname') ?? ext.nickname).slice(0, 32),
-                email: fieldIgnored('email') ? null : resolveMapped(ext, 'email'),
-                phone: fieldIgnored('phone') ? null : resolveMapped(ext, 'phone'),
-                password,
-                tenantId: source.tenantId,
-                departmentId: resolvePrimaryDeptId(ext),
-              }).returning();
+              const [created] = await tx
+                .insert(users)
+                .values({
+                  username,
+                  nickname: (resolveMapped(ext, 'nickname') ?? ext.nickname).slice(0, 32),
+                  email: fieldIgnored('email') ? null : resolveMapped(ext, 'email'),
+                  phone: fieldIgnored('phone') ? null : resolveMapped(ext, 'phone'),
+                  password,
+                  tenantId: source.tenantId,
+                  departmentId: resolvePrimaryDeptId(ext),
+                })
+                .returning();
               await tx.insert(directorySyncUserLinks).values({
-                sourceId, externalId: ext.externalId, userId: created.id,
-                externalData: linkSnapshot(ext), lastSeenAt: new Date(),
+                sourceId,
+                externalId: ext.externalId,
+                userId: created.id,
+                externalData: linkSnapshot(ext),
+                lastSeenAt: new Date(),
               });
               const roleIds = await resolveGrantableDefaultRoleIds(lifecycle.defaultRoleIds, source.tenantId, tx);
               if (roleIds.length > 0) {
@@ -565,8 +761,11 @@ export async function runDirectorySync(sourceId: number, opts: RunOptions): Prom
             const deptId = resolvePrimaryDeptId(ext);
             await db.transaction(async (tx) => {
               await tx.insert(directorySyncUserLinks).values({
-                sourceId, externalId: ext.externalId, userId: plan.localUserId!,
-                externalData: linkSnapshot(ext), lastSeenAt: new Date(),
+                sourceId,
+                externalId: ext.externalId,
+                userId: plan.localUserId!,
+                externalData: linkSnapshot(ext),
+                lastSeenAt: new Date(),
               });
               const patch: Record<string, unknown> = {};
               const linkNickname = fieldIgnored('nickname') ? null : resolveMapped(ext, 'nickname');
@@ -591,8 +790,15 @@ export async function runDirectorySync(sourceId: number, opts: RunOptions): Prom
             for (const [field, delta] of Object.entries(plan.diff ?? {})) patch[field] = delta.to;
             if (deptId && localUserById.get(plan.localUserId!)?.departmentId !== deptId) patch.departmentId = deptId;
             await db.update(users).set(patch).where(eq(users.id, plan.localUserId!));
-            await db.update(directorySyncUserLinks).set({ externalData: linkSnapshot(ext), lastSeenAt: new Date() })
-              .where(and(eq(directorySyncUserLinks.sourceId, sourceId), eq(directorySyncUserLinks.externalId, plan.externalId)));
+            await db
+              .update(directorySyncUserLinks)
+              .set({ externalData: linkSnapshot(ext), lastSeenAt: new Date() })
+              .where(
+                and(
+                  eq(directorySyncUserLinks.sourceId, sourceId),
+                  eq(directorySyncUserLinks.externalId, plan.externalId),
+                ),
+              );
             stats.userUpdated += 1;
             items.push({ ...base, action: 'update', applied: true, diff: plan.diff ?? null, message: null });
             break;
@@ -605,7 +811,13 @@ export async function runDirectorySync(sourceId: number, opts: RunOptions): Prom
               });
             }
             stats.userDisabled += 1;
-            items.push({ ...base, action: 'disable', applied: true, diff: plan.diff ?? null, message: '源侧已移除，账号已禁用' });
+            items.push({
+              ...base,
+              action: 'disable',
+              applied: true,
+              diff: plan.diff ?? null,
+              message: '源侧已移除，账号已禁用',
+            });
             break;
           }
           case 'conflict': {
@@ -619,7 +831,9 @@ export async function runDirectorySync(sourceId: number, opts: RunOptions): Prom
               sourceData: plan.ext ? linkSnapshot(plan.ext) : null,
               localData: plan.conflictFields
                 ? Object.fromEntries(Object.entries(plan.conflictFields).map(([f, v]) => [f, v.local]))
-                : (plan.localUserId ? { userId: plan.localUserId } : null),
+                : plan.localUserId
+                  ? { userId: plan.localUserId }
+                  : null,
               candidateUserIds: plan.candidateUserIds ?? [],
             });
             // suspend 策略下无冲突的字段照常应用
@@ -627,22 +841,47 @@ export async function runDirectorySync(sourceId: number, opts: RunOptions): Prom
               await db.update(users).set(plan.safeUpdate).where(eq(users.id, plan.localUserId));
             }
             if (plan.ext && plan.localUserId) {
-              await db.update(directorySyncUserLinks).set({ lastSeenAt: new Date() })
-                .where(and(eq(directorySyncUserLinks.sourceId, sourceId), eq(directorySyncUserLinks.externalId, plan.externalId)));
+              await db
+                .update(directorySyncUserLinks)
+                .set({ lastSeenAt: new Date() })
+                .where(
+                  and(
+                    eq(directorySyncUserLinks.sourceId, sourceId),
+                    eq(directorySyncUserLinks.externalId, plan.externalId),
+                  ),
+                );
             }
             if (suspended) {
               stats.conflictCount += 1;
-              items.push({ ...base, action: 'conflict', applied: false, diff: plan.diff ?? null, message: plan.message ?? null });
+              items.push({
+                ...base,
+                action: 'conflict',
+                applied: false,
+                diff: plan.diff ?? null,
+                message: plan.message ?? null,
+              });
             } else {
               stats.skipped += 1;
-              items.push({ ...base, action: 'skip', applied: false, diff: plan.diff ?? null, message: '差异已人工裁决且源数据未变化，跳过' });
+              items.push({
+                ...base,
+                action: 'skip',
+                applied: false,
+                diff: plan.diff ?? null,
+                message: '差异已人工裁决且源数据未变化，跳过',
+              });
             }
             break;
           }
         }
       } catch (err) {
         stats.failedCount += 1;
-        items.push({ ...base, action: 'fail', applied: false, diff: plan.diff ?? null, message: err instanceof Error ? err.message : '应用失败' });
+        items.push({
+          ...base,
+          action: 'fail',
+          applied: false,
+          diff: plan.diff ?? null,
+          message: err instanceof Error ? err.message : '应用失败',
+        });
       }
     }
 
@@ -667,13 +906,23 @@ export async function runDirectorySync(sourceId: number, opts: RunOptions): Prom
 
 /** 系统调度 tick：扫描到期（cron 到点或收到平台回调事件）的启用同步源并顺序执行 */
 export function directorySyncScheduledDueCondition(asOf: Date) {
-  return and(eq(directorySyncSources.status, 'enabled'), sql`${directorySyncSources.type} <> 'scim'`,
-    sql`nullif(trim(${directorySyncSources.cronExpression}), '') is not null`, lte(directorySyncSources.nextRunAt, asOf));
+  return and(
+    eq(directorySyncSources.status, 'enabled'),
+    sql`${directorySyncSources.type} <> 'scim'`,
+    sql`nullif(trim(${directorySyncSources.cronExpression}), '') is not null`,
+    lte(directorySyncSources.nextRunAt, asOf),
+  );
 }
 const directoryMonitorQuery: ScheduledMonitorQuery = {
-  key: 'directory-schedule', label: '目录同步计划', table: directorySyncSources, due: directorySyncScheduledDueCondition,
-  id: directorySyncSources.id, title: directorySyncSources.name, status: directorySyncSources.status,
-  dueAt: directorySyncSources.nextRunAt, dateColumn: directorySyncSources.nextRunAt,
+  key: 'directory-schedule',
+  label: '目录同步计划',
+  table: directorySyncSources,
+  due: directorySyncScheduledDueCondition,
+  id: directorySyncSources.id,
+  title: directorySyncSources.name,
+  status: directorySyncSources.status,
+  dueAt: directorySyncSources.nextRunAt,
+  dateColumn: directorySyncSources.nextRunAt,
   drillDown: { path: '/system/directory-sync/sources', label: '查看同步计划' },
 };
 export const getDirectoryScheduledHealth = () => collectScheduledJobs(directoryMonitorQuery);
@@ -681,7 +930,12 @@ export const listOverdueDirectoryScheduled = (limit: number) => listOverdueSched
 
 export async function scanDueDirectorySyncSources(): Promise<string> {
   const now = new Date();
-  const candidates = await db.select({ ...getTableColumns(directorySyncSources), scheduleDue: sql<boolean>`coalesce(${directorySyncScheduledDueCondition(now)}, false)` }).from(directorySyncSources)
+  const candidates = await db
+    .select({
+      ...getTableColumns(directorySyncSources),
+      scheduleDue: sql<boolean>`coalesce(${directorySyncScheduledDueCondition(now)}, false)`,
+    })
+    .from(directorySyncSources)
     .where(eq(directorySyncSources.status, 'enabled'));
   const due: Array<{ source: DirectorySyncSourceRow; trigger: 'schedule' | 'callback' }> = [];
   for (const source of candidates) {
@@ -691,7 +945,8 @@ export async function scanDueDirectorySyncSources(): Promise<string> {
     if (source.cronExpression?.trim()) {
       if (!source.nextRunAt) {
         // 首次启用：只登记下次时间，不立即执行
-        await db.update(directorySyncSources)
+        await db
+          .update(directorySyncSources)
           .set({ nextRunAt: computeNextRunAt(source.cronExpression) })
           .where(and(eq(directorySyncSources.id, source.id), isNull(directorySyncSources.nextRunAt)));
       } else if (source.scheduleDue) {
@@ -708,7 +963,9 @@ export async function scanDueDirectorySyncSources(): Promise<string> {
   for (const { source, trigger } of due) {
     // 先复位回调标记：运行期间新到的事件会重新置位，下一轮 tick 再消费
     if (source.pendingCallbackSync) {
-      await db.update(directorySyncSources).set({ pendingCallbackSync: false })
+      await db
+        .update(directorySyncSources)
+        .set({ pendingCallbackSync: false })
         .where(eq(directorySyncSources.id, source.id));
     }
     try {
@@ -716,7 +973,8 @@ export async function scanDueDirectorySyncSources(): Promise<string> {
       results.push(`「${source.name}」${result.message}`);
     } catch (err) {
       // 已在运行等业务性拒绝：推进 nextRunAt 防止 tick 空转
-      await db.update(directorySyncSources)
+      await db
+        .update(directorySyncSources)
         .set({ nextRunAt: computeNextRunAt(source.cronExpression) })
         .where(and(eq(directorySyncSources.id, source.id), lte(directorySyncSources.nextRunAt, now)));
       results.push(`「${source.name}」跳过：${err instanceof Error ? err.message : '未知错误'}`);

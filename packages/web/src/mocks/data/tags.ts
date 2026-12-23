@@ -11,8 +11,6 @@ export function getNextTagId() {
 
 export function getTagGroups(): string[] {
   const seen = new Set<string>();
-  mockTags
-    .filter((t) => t.status === 'enabled' && t.groupName)
-    .forEach((t) => seen.add(t.groupName as string));
+  mockTags.filter((t) => t.status === 'enabled' && t.groupName).forEach((t) => seen.add(t.groupName as string));
   return [...seen].sort((a, b) => a.localeCompare(b));
 }

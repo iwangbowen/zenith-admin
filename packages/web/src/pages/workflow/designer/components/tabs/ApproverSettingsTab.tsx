@@ -3,7 +3,18 @@
  * 支持多种指定策略：指定成员、角色、主管、发起人自己、表单联系人、发起人自选、
  * 连续多级上级、连续多级部门负责人、节点审批人、用户组、表单内部门
  */
-import { Form, Select, InputNumber, Typography, RadioGroup, Radio, Tooltip, Checkbox, TextArea, Divider } from '@douyinfe/semi-ui';
+import {
+  Form,
+  Select,
+  InputNumber,
+  Typography,
+  RadioGroup,
+  Radio,
+  Tooltip,
+  Checkbox,
+  TextArea,
+  Divider,
+} from '@douyinfe/semi-ui';
 import { useState } from 'react';
 import type {
   AssigneeType,
@@ -30,24 +41,51 @@ import { useWorkflowDesignerDecisionRefOptions } from '@/hooks/queries/workflow-
 function DecisionTableSelect({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   const optionsQuery = useWorkflowDesignerDecisionRefOptions('table');
   const opts = optionsQuery.data ?? [];
-  return <Select value={value || undefined} onChange={(v) => onChange(v as string)} optionList={opts} filter showClear style={{ width: '100%' }}
-    placeholder={opts.length === 0 ? '规则中心暂无已发布决策表' : '选择审批人矩阵决策表'} />;
+  return (
+    <Select
+      value={value || undefined}
+      onChange={(v) => onChange(v as string)}
+      optionList={opts}
+      filter
+      showClear
+      style={{ width: '100%' }}
+      placeholder={opts.length === 0 ? '规则中心暂无已发布决策表' : '选择审批人矩阵决策表'}
+    />
+  );
 }
 
-interface UserOption { id: number; nickname: string; }
-interface RoleOption { id: number; name: string; }
-interface UserGroupOption { id: number; name: string; }
-interface PositionOption { id: number; name: string; }
-interface DepartmentOption { id: number; name: string; parentId?: number | null; }
+interface UserOption {
+  id: number;
+  nickname: string;
+}
+interface RoleOption {
+  id: number;
+  name: string;
+}
+interface UserGroupOption {
+  id: number;
+  name: string;
+}
+interface PositionOption {
+  id: number;
+  name: string;
+}
+interface DepartmentOption {
+  id: number;
+  name: string;
+  parentId?: number | null;
+}
 
-
-const ASSIGNEE_OPTION_MAP = new Map(ASSIGNEE_TYPE_OPTIONS.map(o => [o.value, o]));
+const ASSIGNEE_OPTION_MAP = new Map(ASSIGNEE_TYPE_OPTIONS.map((o) => [o.value, o]));
 const COMMON_ASSIGNEE_TYPES = new Set(ASSIGNEE_TYPE_GROUPS[0].types);
 const MORE_GROUPS = ASSIGNEE_TYPE_GROUPS.slice(1);
 const MORE_COUNT = MORE_GROUPS.reduce((n, g) => n + g.types.length, 0);
 
 /** 审批人来源选择器:常用组常驻,其余分组折叠;已选类型在折叠组时强制展开 */
-function AssigneeTypePicker({ assigneeType, onChange }: Readonly<{ assigneeType: AssigneeType; onChange: (v: AssigneeType) => void }>) {
+function AssigneeTypePicker({
+  assigneeType,
+  onChange,
+}: Readonly<{ assigneeType: AssigneeType; onChange: (v: AssigneeType) => void }>) {
   const [showMore, setShowMore] = useState(false);
   const mustExpand = !COMMON_ASSIGNEE_TYPES.has(assigneeType);
   const expanded = showMore || mustExpand;
@@ -76,25 +114,22 @@ function AssigneeTypePicker({ assigneeType, onChange }: Readonly<{ assigneeType:
 
   return (
     <>
-      <div className="fd-assignee-type-grid">
-        {ASSIGNEE_TYPE_GROUPS[0].types.map(renderItem)}
-      </div>
-      {expanded && MORE_GROUPS.map(group => (
-        <div key={group.key} style={{ marginTop: 10 }}>
-          <Typography.Text type="tertiary" size="small" style={{ display: 'block', marginBottom: 6 }}>
-            {group.label}
-          </Typography.Text>
-          <div className="fd-assignee-type-grid">
-            {group.types.map(renderItem)}
+      <div className="fd-assignee-type-grid">{ASSIGNEE_TYPE_GROUPS[0].types.map(renderItem)}</div>
+      {expanded &&
+        MORE_GROUPS.map((group) => (
+          <div key={group.key} style={{ marginTop: 10 }}>
+            <Typography.Text type="tertiary" size="small" style={{ display: 'block', marginBottom: 6 }}>
+              {group.label}
+            </Typography.Text>
+            <div className="fd-assignee-type-grid">{group.types.map(renderItem)}</div>
           </div>
-        </div>
-      ))}
+        ))}
       <button
         type="button"
         className="fd-source-more-btn"
         disabled={mustExpand}
         title={mustExpand ? '当前所选来源在展开分组中,收起会隐藏选中项' : undefined}
-        onClick={() => setShowMore(v => !v)}
+        onClick={() => setShowMore((v) => !v)}
       >
         {expanded ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
         {expanded ? '收起更多来源' : `更多来源（组织架构 / 表单驱动 / 动态 · 共 ${MORE_COUNT} 种）`}
@@ -201,16 +236,17 @@ export default function ApproverSettingsTab({
   const isAutoMode = approvalType !== 'manual';
 
   // 前序审批/办理节点列表（用于"节点审批人"类型）
-  const approverNodes = allNodes.filter(n => n.type === 'approver' || n.type === 'handler');
+  const approverNodes = allNodes.filter((n) => n.type === 'approver' || n.type === 'handler');
 
   // 自选范围的可选项（共用：initiatorSelectScope / approverSelect）
   let selectScopeOptions: Array<{ value: number; label: string }>;
-  if (selectScopeType === 'user') selectScopeOptions = users.map(u => ({ value: u.id, label: u.nickname }));
-  else if (selectScopeType === 'role') selectScopeOptions = roles.map(r => ({ value: r.id, label: r.name }));
-  else if (selectScopeType === 'department') selectScopeOptions = departments.map(d => ({ value: d.id, label: d.name }));
-  else selectScopeOptions = userGroups.map(g => ({ value: g.id, label: g.name }));
+  if (selectScopeType === 'user') selectScopeOptions = users.map((u) => ({ value: u.id, label: u.nickname }));
+  else if (selectScopeType === 'role') selectScopeOptions = roles.map((r) => ({ value: r.id, label: r.name }));
+  else if (selectScopeType === 'department')
+    selectScopeOptions = departments.map((d) => ({ value: d.id, label: d.name }));
+  else selectScopeOptions = userGroups.map((g) => ({ value: g.id, label: g.name }));
   // 部门类型字段（用于"表单内部门"类型）
-  const deptFields = formFields.filter(f => f.type === 'deptSelect');
+  const deptFields = formFields.filter((f) => f.type === 'deptSelect');
 
   return (
     <div className="fd-drawer-tab-content">
@@ -218,7 +254,9 @@ export default function ApproverSettingsTab({
       {isApprover && (
         <>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-            <Typography.Title heading={6} style={{ margin: 0 }}>审批类型</Typography.Title>
+            <Typography.Title heading={6} style={{ margin: 0 }}>
+              审批类型
+            </Typography.Title>
             <Checkbox
               checked={includeInEfficiencyStats}
               onChange={(e) => onChange({ includeInEfficiencyStats: !!e.target.checked })}
@@ -233,8 +271,10 @@ export default function ApproverSettingsTab({
             onChange={(e) => onChange({ approvalType: e.target.value })}
             style={{ marginBottom: 16, width: '100%' }}
           >
-            {APPROVAL_TYPE_OPTIONS.map(opt => (
-              <Radio key={opt.value} value={opt.value}>{opt.label}</Radio>
+            {APPROVAL_TYPE_OPTIONS.map((opt) => (
+              <Radio key={opt.value} value={opt.value}>
+                {opt.label}
+              </Radio>
             ))}
           </RadioGroup>
           {isAutoMode && (
@@ -251,7 +291,9 @@ export default function ApproverSettingsTab({
       {/* 人工审批时显示审批人配置 */}
       {!isAutoMode && (
         <>
-          <Typography.Title heading={6} style={{ marginBottom: 16 }}>{label}设置</Typography.Title>
+          <Typography.Title heading={6} style={{ marginBottom: 16 }}>
+            {label}设置
+          </Typography.Title>
 
           {/* 指定策略 — 常用组直接展示,其余组折叠(已选类型在折叠组时强制展开) */}
           <Typography.Text style={{ display: 'block', marginBottom: 8, fontWeight: 500 }}>{label}</Typography.Text>
@@ -265,14 +307,14 @@ export default function ApproverSettingsTab({
                 value={assigneeIds}
                 onChange={(v) => {
                   const ids = v as number[];
-                  const names = ids.map(id => users.find(u => u.id === id)?.nickname ?? '');
+                  const names = ids.map((id) => users.find((u) => u.id === id)?.nickname ?? '');
                   onChange({ assigneeIds: ids, assigneeNames: names });
                 }}
                 multiple
                 filter
                 style={{ width: '100%' }}
                 placeholder="请选择成员"
-                optionList={users.map(u => ({ value: u.id, label: u.nickname }))}
+                optionList={users.map((u) => ({ value: u.id, label: u.nickname }))}
               />
             </Form.Slot>
           )}
@@ -284,7 +326,7 @@ export default function ApproverSettingsTab({
                 value={roleIds}
                 onChange={(v) => {
                   const ids = v as number[];
-                  const names = ids.map(id => roles.find(r => r.id === id)?.name ?? '');
+                  const names = ids.map((id) => roles.find((r) => r.id === id)?.name ?? '');
                   onChange({ roleIds: ids, roleNames: names });
                 }}
                 multiple
@@ -293,7 +335,7 @@ export default function ApproverSettingsTab({
                 filter
                 style={{ width: '100%' }}
                 placeholder="请选择角色"
-                optionList={roles.map(r => ({ value: r.id, label: r.name }))}
+                optionList={roles.map((r) => ({ value: r.id, label: r.name }))}
               />
             </Form.Slot>
           )}
@@ -324,7 +366,7 @@ export default function ApproverSettingsTab({
                 onChange={(v) => onChange({ formUserField: v })}
                 style={{ width: '100%' }}
                 placeholder="请选择联系人字段"
-                optionList={formFields.map(f => ({ value: f.key, label: f.label }))}
+                optionList={formFields.map((f) => ({ value: f.key, label: f.label }))}
                 emptyContent="暂无联系人字段"
               />
             </Form.Slot>
@@ -365,7 +407,10 @@ export default function ApproverSettingsTab({
                 onChange={(v) => onChange({ nodeApproverNodeId: v })}
                 style={{ width: '100%' }}
                 placeholder="请选择前序审批节点"
-                optionList={approverNodes.map(n => ({ value: n.key || n.id, label: n.key ? `${n.name}（${n.key}）` : n.name }))}
+                optionList={approverNodes.map((n) => ({
+                  value: n.key || n.id,
+                  label: n.key ? `${n.name}（${n.key}）` : n.name,
+                }))}
                 emptyContent="暂无前序审批节点"
               />
               <Typography.Text type="tertiary" size="small" style={{ display: 'block', marginTop: 4 }}>
@@ -384,8 +429,9 @@ export default function ApproverSettingsTab({
                 filter
                 style={{ width: '100%' }}
                 placeholder="请选择用户组"
-                maxTagCount={2} showRestTagsPopover
-                optionList={userGroups.map(g => ({ value: g.id, label: g.name }))}
+                maxTagCount={2}
+                showRestTagsPopover
+                optionList={userGroups.map((g) => ({ value: g.id, label: g.name }))}
                 emptyContent={userGroups.length === 0 ? '请先在系统中配置用户组' : '无匹配项'}
               />
             </Form.Slot>
@@ -400,7 +446,7 @@ export default function ApproverSettingsTab({
                   onChange={(v) => onChange({ formDeptField: v })}
                   style={{ width: '100%' }}
                   placeholder="请选择部门字段"
-                  optionList={deptFields.map(f => ({ value: f.key, label: f.label }))}
+                  optionList={deptFields.map((f) => ({ value: f.key, label: f.label }))}
                   emptyContent="暂无部门类型字段"
                 />
               </Form.Slot>
@@ -425,7 +471,7 @@ export default function ApproverSettingsTab({
                 value={postIds}
                 onChange={(v) => {
                   const ids = v as number[];
-                  const names = ids.map(id => positions.find(p => p.id === id)?.name ?? '');
+                  const names = ids.map((id) => positions.find((p) => p.id === id)?.name ?? '');
                   onChange({ postIds: ids, postNames: names });
                 }}
                 multiple
@@ -434,7 +480,7 @@ export default function ApproverSettingsTab({
                 filter
                 style={{ width: '100%' }}
                 placeholder="请选择岗位"
-                optionList={positions.map(p => ({ value: p.id, label: p.name }))}
+                optionList={positions.map((p) => ({ value: p.id, label: p.name }))}
                 emptyContent={positions.length === 0 ? '请先在"岗位管理"中配置岗位' : '无匹配项'}
               />
               <Typography.Text type="tertiary" size="small" style={{ display: 'block', marginTop: 4 }}>
@@ -451,7 +497,7 @@ export default function ApproverSettingsTab({
                   value={deptMemberDeptIds}
                   onChange={(v) => {
                     const ids = v as number[];
-                    const names = ids.map(id => departments.find(d => d.id === id)?.name ?? '');
+                    const names = ids.map((id) => departments.find((d) => d.id === id)?.name ?? '');
                     onChange({ deptMemberDeptIds: ids, deptMemberDeptNames: names });
                   }}
                   multiple
@@ -460,7 +506,7 @@ export default function ApproverSettingsTab({
                   filter
                   style={{ width: '100%' }}
                   placeholder="请选择部门"
-                  optionList={departments.map(d => ({ value: d.id, label: d.name }))}
+                  optionList={departments.map((d) => ({ value: d.id, label: d.name }))}
                 />
               </Form.Slot>
               <div style={{ marginTop: 8 }}>
@@ -535,9 +581,11 @@ export default function ApproverSettingsTab({
           {isApprover && (
             <>
               <Divider margin={16} />
-              <Typography.Title heading={6} style={{ marginBottom: 12 }}>审批方式</Typography.Title>
+              <Typography.Title heading={6} style={{ marginBottom: 12 }}>
+                审批方式
+              </Typography.Title>
               <div className="fd-approve-method-grid">
-                {APPROVE_METHOD_OPTIONS.map(opt => (
+                {APPROVE_METHOD_OPTIONS.map((opt) => (
                   <button
                     key={opt.value}
                     type="button"

@@ -47,7 +47,9 @@ export default function FormOutline({ fields, selectedKey, onSelect }: Readonly<
   if (fields.length === 0) {
     return (
       <div className="fd-form-outline fd-form-outline--empty">
-        <Typography.Text type="tertiary" size="small">暂无字段，从「控件」页添加</Typography.Text>
+        <Typography.Text type="tertiary" size="small">
+          暂无字段，从「控件」页添加
+        </Typography.Text>
       </div>
     );
   }

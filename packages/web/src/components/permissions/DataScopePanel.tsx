@@ -82,7 +82,7 @@ export function DataScopePanel({
           value={deptScopeIds}
           onChange={(vals) => {
             if (readonly) return;
-            onDeptIdsChange?.((vals as number[]));
+            onDeptIdsChange?.(vals as number[]);
           }}
           placeholder="请选择指定部门（可多选）"
           style={{ width: '100%', marginTop: 12 }}

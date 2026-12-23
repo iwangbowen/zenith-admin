@@ -8,14 +8,27 @@ const state = vi.hoisted(() => ({
 
 vi.mock('../../config', async (original) => {
   const actual = await original<typeof import('../../config')>();
-  return { ...actual, config: { ...actual.config, get multiTenantMode() { return state.multiTenantMode; } } };
+  return {
+    ...actual,
+    config: {
+      ...actual.config,
+      get multiTenantMode() {
+        return state.multiTenantMode;
+      },
+    },
+  };
 });
 // 权限层显式放行：模拟已经拥有 system:log:console 的主体，验证仍不能绕过真实平台守卫。
 vi.mock('../../middleware/guard', () => ({
-  guard: () => async (_c: Context, next: Next) => { await next(); },
+  guard: () => async (_c: Context, next: Next) => {
+    await next();
+  },
 }));
 vi.mock('../../middleware/auth', () => ({
-  authMiddleware: async (c: Context, next: Next) => { c.set('user', state.user); await next(); },
+  authMiddleware: async (c: Context, next: Next) => {
+    c.set('user', state.user);
+    await next();
+  },
 }));
 
 const service = vi.hoisted(() => ({

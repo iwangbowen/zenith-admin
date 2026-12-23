@@ -9,7 +9,9 @@ import { filterByKeyword } from '@/mocks/utils/filter';
 
 export const mpTagsHandlers = [
   mock(mpTagContract.list, ({ query, ok, paginate }) => {
-    const filtered = filterByKeyword(mockMpTags, query.keyword, [(t) => t.name]).filter((t) => t.accountId === query.accountId);
+    const filtered = filterByKeyword(mockMpTags, query.keyword, [(t) => t.name]).filter(
+      (t) => t.accountId === query.accountId,
+    );
     return ok(paginate(filtered));
   }),
 
@@ -23,7 +25,15 @@ export const mpTagsHandlers = [
       return badRequest('该标签名称已存在', { status: 400 });
     }
     const now = mockDateTime();
-    const item: MpTag = { id: getNextMpTagId(), accountId: body.accountId, wechatTagId: null, name: body.name, fansCount: 0, createdAt: now, updatedAt: now };
+    const item: MpTag = {
+      id: getNextMpTagId(),
+      accountId: body.accountId,
+      wechatTagId: null,
+      name: body.name,
+      fansCount: 0,
+      createdAt: now,
+      updatedAt: now,
+    };
     mockMpTags.push(item);
     return ok(item, '创建成功');
   }),
@@ -41,7 +51,9 @@ export const mpTagsHandlers = [
   mock(mpTagContract.remove, ({ params, ok }) => {
     const removed = removeItem(mockMpTags, params.id, '标签不存在', { status: 404 });
     // 从粉丝本地标签中移除
-    mockMpFans.forEach((f) => { f.tagIds = f.tagIds.filter((id) => id !== removed.id); });
+    mockMpFans.forEach((f) => {
+      f.tagIds = f.tagIds.filter((id) => id !== removed.id);
+    });
     return ok(null, '删除成功');
   }),
 ];

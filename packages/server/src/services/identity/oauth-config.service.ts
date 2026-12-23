@@ -17,11 +17,17 @@ export function mapOauthConfig(row: typeof oauthConfigs.$inferSelect) {
 }
 
 export async function listOauthConfigs() {
-  const existing = await db.select({ provider: oauthConfigs.provider }).from(oauthConfigs).where(inArray(oauthConfigs.provider, VALID_OAUTH_PROVIDERS));
+  const existing = await db
+    .select({ provider: oauthConfigs.provider })
+    .from(oauthConfigs)
+    .where(inArray(oauthConfigs.provider, VALID_OAUTH_PROVIDERS));
   const existingSet = new Set(existing.map((e) => e.provider));
   const missing = VALID_OAUTH_PROVIDERS.filter((p) => !existingSet.has(p));
   if (missing.length > 0) {
-    await db.insert(oauthConfigs).values(missing.map((p) => ({ provider: p }))).onConflictDoNothing();
+    await db
+      .insert(oauthConfigs)
+      .values(missing.map((p) => ({ provider: p })))
+      .onConflictDoNothing();
   }
   const configs = await db.select().from(oauthConfigs).where(inArray(oauthConfigs.provider, VALID_OAUTH_PROVIDERS));
   return configs.map(mapOauthConfig);
@@ -52,10 +58,17 @@ export async function updateOauthConfig(provider: OAuthProviderType, data: Updat
 
   const [existing] = await db.select().from(oauthConfigs).where(eq(oauthConfigs.provider, provider)).limit(1);
   if (!existing) {
-    const [created] = await db.insert(oauthConfigs).values({ provider, ...updateData } as typeof oauthConfigs.$inferInsert).returning();
+    const [created] = await db
+      .insert(oauthConfigs)
+      .values({ provider, ...updateData } as typeof oauthConfigs.$inferInsert)
+      .returning();
     return mapOauthConfig(created);
   }
-  const [updated] = await db.update(oauthConfigs).set(updateData).where(eq(oauthConfigs.provider, provider)).returning();
+  const [updated] = await db
+    .update(oauthConfigs)
+    .set(updateData)
+    .where(eq(oauthConfigs.provider, provider))
+    .returning();
   return mapOauthConfig(updated);
 }
 

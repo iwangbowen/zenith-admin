@@ -9,7 +9,17 @@ export const CHAT_JOIN_REQUEST_STATUSES = ['pending', 'approved', 'rejected'] as
 export type ChatJoinRequestStatus = (typeof CHAT_JOIN_REQUEST_STATUSES)[number];
 
 // ─── 消息 ────────────────────────────────────────────────────────────────────
-export const CHAT_MESSAGE_TYPES = ['text', 'image', 'file', 'system', 'forward', 'vote', 'voice', 'card', 'video'] as const;
+export const CHAT_MESSAGE_TYPES = [
+  'text',
+  'image',
+  'file',
+  'system',
+  'forward',
+  'vote',
+  'voice',
+  'card',
+  'video',
+] as const;
 export type ChatMessageType = (typeof CHAT_MESSAGE_TYPES)[number];
 
 /** 用户可主动发送的消息类型（system / card 仅由服务端产生） */

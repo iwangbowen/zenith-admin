@@ -7,11 +7,20 @@ import { assertCmsStatisticsAccess, cmsStatisticsSource, cmsStatisticsWhere } fr
 import { resolveCmsStatsWindow } from './cms-stats-window';
 
 /** A compact workbench projection of v2 facts. Full dimension lists use the paginated statistics report. */
-export async function getCmsAttribution(q: QueryOutputOf<typeof cmsOperationsContract.attribution>): Promise<CmsAttribution> {
+export async function getCmsAttribution(
+  q: QueryOutputOf<typeof cmsOperationsContract.attribution>,
+): Promise<CmsAttribution> {
   await assertCmsStatisticsAccess(q.siteId);
   const site = await ensureCmsSiteExists(q.siteId);
   const telemetry = site.settings?.telemetry as { timeZone?: string } | undefined;
-  const query = cmsStatsQuery.parse({ siteId: q.siteId, startTime: q.startTime, endTime: q.endTime, releaseId: q.releaseId, deploymentId: q.deploymentId, timeZone: telemetry?.timeZone });
+  const query = cmsStatsQuery.parse({
+    siteId: q.siteId,
+    startTime: q.startTime,
+    endTime: q.endTime,
+    releaseId: q.releaseId,
+    deploymentId: q.deploymentId,
+    timeZone: telemetry?.timeZone,
+  });
   const scope = resolveCmsStatsWindow(query);
   const content = sql`coalesce(nullif(e.properties->>'originContentId',''),nullif(e.properties->>'contentId',''))`;
   const selected = q.contentId ? sql`and ${content}=${String(q.contentId)}` : sql``;
@@ -19,7 +28,7 @@ export async function getCmsAttribution(q: QueryOutputOf<typeof cmsOperationsCon
     select e.*,${content} as content_id,
       case e.event_name when 'cms.page_view' then 'cms.entry' when 'cms.component_click' then 'cms.topic_click'
         when 'cms.download_delivered' then 'cms.download' else e.event_name end as event
-    from ${cmsStatisticsSource()} e where ${cmsStatisticsWhere(query,scope)} ${selected}
+    from ${cmsStatisticsSource()} e where ${cmsStatisticsWhere(query, scope)} ${selected}
       and e.event_name in ('cms.page_view','cms.read','cms.component_click','cms.download_delivered','cms.form_complete','cms.vote_complete')
   )`;
   return readSnapshot(async (tx) => {
@@ -38,6 +47,13 @@ export async function getCmsAttribution(q: QueryOutputOf<typeof cmsOperationsCon
       from attributed a left join public.cms_contents c on c.id::text=a.content_id and c.site_id=${q.siteId}
       group by a.content_id,coalesce(a.properties->>'originReleaseId',a.properties->>'releaseId'),coalesce(a.properties->>'originDeploymentId',a.properties->>'deploymentId'),a.properties->>'entryPath',a.properties->>'entrySource'
       order by count(*) desc,a.content_id nulls last limit 100`);
-    return { totals: CMS_ATTRIBUTION_EVENTS.map((event) => ({ event, count: totals.find((row) => row.event===event)?.count ?? 0, visitors: totals.find((row) => row.event===event)?.visitors ?? 0 })), journeys };
+    return {
+      totals: CMS_ATTRIBUTION_EVENTS.map((event) => ({
+        event,
+        count: totals.find((row) => row.event === event)?.count ?? 0,
+        visitors: totals.find((row) => row.event === event)?.visitors ?? 0,
+      })),
+      journeys,
+    };
   });
 }

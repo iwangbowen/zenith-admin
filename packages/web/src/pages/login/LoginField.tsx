@@ -13,18 +13,35 @@ export interface LoginFieldProps extends Omit<InputProps, 'value' | 'onChange' |
   labelPosition?: 'top' | 'left';
 }
 
-export function LoginField({ error, label, labelPosition = 'top', id, className, ...inputProps }: Readonly<LoginFieldProps>) {
-  const classes = ['login-field', label && labelPosition === 'left' ? 'login-field-inline' : '', className ?? ''].filter(Boolean).join(' ');
+export function LoginField({
+  error,
+  label,
+  labelPosition = 'top',
+  id,
+  className,
+  ...inputProps
+}: Readonly<LoginFieldProps>) {
+  const classes = ['login-field', label && labelPosition === 'left' ? 'login-field-inline' : '', className ?? '']
+    .filter(Boolean)
+    .join(' ');
   return (
     <div className={classes}>
-      {label ? <label className="login-field-label" htmlFor={id}>{label}</label> : null}
+      {label ? (
+        <label className="login-field-label" htmlFor={id}>
+          {label}
+        </label>
+      ) : null}
       <div className="login-field-main">
         {inputProps.mode === 'password' ? (
           <PasswordInput {...inputProps} id={id} validateStatus={error ? 'error' : 'default'} aria-invalid={!!error} />
         ) : (
           <Input {...inputProps} id={id} validateStatus={error ? 'error' : 'default'} aria-invalid={!!error} />
         )}
-        {error ? <div className="login-field-error" role="alert">{error}</div> : null}
+        {error ? (
+          <div className="login-field-error" role="alert">
+            {error}
+          </div>
+        ) : null}
       </div>
     </div>
   );
@@ -33,5 +50,9 @@ export function LoginField({ error, label, labelPosition = 'top', id, className,
 /** 表单级错误（服务端返回的登录失败原因等）：与字段错误同风格的一行红字，紧贴最后一个字段 */
 export function LoginFormError({ message }: Readonly<{ message: string | null | undefined }>) {
   if (!message) return null;
-  return <div className="login-form-error" role="alert">{message}</div>;
+  return (
+    <div className="login-form-error" role="alert">
+      {message}
+    </div>
+  );
 }

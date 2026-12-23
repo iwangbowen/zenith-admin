@@ -14,22 +14,45 @@ const mocks = vi.hoisted(() => ({
 vi.mock('../../db', () => ({
   db: {
     select: () => ({ from: () => ({ where: async () => mocks.overrides }) }),
-    delete: () => ({ where: (w: SQL) => { mocks.deleted.push(w); return { returning: async () => [{ id: 1 }, { id: 2 }] }; } }),
-    $count: async (_t: unknown, w: SQL) => { mocks.counted.push(w); return 3; },
-    transaction: async (fn: (tx: unknown) => unknown) => fn({
-      delete: () => ({ where: (w: SQL) => { mocks.deleted.push(w); return { returning: async () => [{ id: 1 }, { id: 2 }] }; } }),
+    delete: () => ({
+      where: (w: SQL) => {
+        mocks.deleted.push(w);
+        return { returning: async () => [{ id: 1 }, { id: 2 }] };
+      },
     }),
+    $count: async (_t: unknown, w: SQL) => {
+      mocks.counted.push(w);
+      return 3;
+    },
+    transaction: async (fn: (tx: unknown) => unknown) =>
+      fn({
+        delete: () => ({
+          where: (w: SQL) => {
+            mocks.deleted.push(w);
+            return { returning: async () => [{ id: 1 }, { id: 2 }] };
+          },
+        }),
+      }),
   },
 }));
 vi.mock('../context', () => ({
-  currentUser: () => null, currentCorrelationId: () => undefined, currentParentRef: () => undefined,
-  runWithCurrentUser: (_u: unknown, fn: () => unknown) => fn(), runWithCorrelationId: (_t: unknown, fn: () => unknown) => fn(), runWithParentRef: (_r: unknown, fn: () => unknown) => fn(),
+  currentUser: () => null,
+  currentCorrelationId: () => undefined,
+  currentParentRef: () => undefined,
+  runWithCurrentUser: (_u: unknown, fn: () => unknown) => fn(),
+  runWithCorrelationId: (_t: unknown, fn: () => unknown) => fn(),
+  runWithParentRef: (_r: unknown, fn: () => unknown) => fn(),
 }));
 vi.mock('../process-identity', () => ({ PROCESS_HOSTNAME: 'node-a', PROCESS_PID: 11, PROCESS_ID: 'node-a:11' }));
 vi.mock('../pg-boss-scheduler', () => ({
-  registerSystemQueueWorker: vi.fn(), registerLocalNodeQueueWorker: vi.fn(), isSchedulerNodeAlive: vi.fn(), ensureLocalNodeQueue: vi.fn(),
-  isQueueNotFoundError: () => false, nodeQueueName: (base: string, nodeId: string) => `${base}/node/${nodeId}`,
-  sendSystemJob: vi.fn(), sendSystemJobAfter: vi.fn(),
+  registerSystemQueueWorker: vi.fn(),
+  registerLocalNodeQueueWorker: vi.fn(),
+  isSchedulerNodeAlive: vi.fn(),
+  ensureLocalNodeQueue: vi.fn(),
+  isQueueNotFoundError: () => false,
+  nodeQueueName: (base: string, nodeId: string) => `${base}/node/${nodeId}`,
+  sendSystemJob: vi.fn(),
+  sendSystemJobAfter: vi.fn(),
 }));
 vi.mock('./map', () => ({ pushTaskProgress: vi.fn() }));
 

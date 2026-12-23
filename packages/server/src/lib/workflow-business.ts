@@ -9,13 +9,19 @@ export function registerWorkflowBusinessAdapter(adapter: WorkflowBusinessAdapter
   if (adapters.has(adapter.businessType)) throw new Error(`工作流业务适配器重复注册：${adapter.businessType}`);
   adapters.set(adapter.businessType, Object.freeze({ ...adapter }));
 }
-export function sealWorkflowBusinessAdapters(): void { sealed = true; }
+export function sealWorkflowBusinessAdapters(): void {
+  sealed = true;
+}
 
-export function getWorkflowBusinessAdapter(businessType: string | null | undefined): WorkflowBusinessAdapter | undefined {
+export function getWorkflowBusinessAdapter(
+  businessType: string | null | undefined,
+): WorkflowBusinessAdapter | undefined {
   return businessType ? adapters.get(businessType) : undefined;
 }
 
-export function getWorkflowDefinitionBusinessAdapter(definition: Pick<WorkflowDefinitionSnapshot, 'formType' | 'customForm'>): WorkflowBusinessAdapter | undefined {
+export function getWorkflowDefinitionBusinessAdapter(
+  definition: Pick<WorkflowDefinitionSnapshot, 'formType' | 'customForm'>,
+): WorkflowBusinessAdapter | undefined {
   if (definition.formType !== 'custom') return undefined;
   const businessType = (definition.customForm as WorkflowCustomFormConfig | null)?.businessType;
   if (!businessType) return undefined;
@@ -24,9 +30,12 @@ export function getWorkflowDefinitionBusinessAdapter(definition: Pick<WorkflowDe
   return adapter;
 }
 
-export function getWorkflowInstanceBusinessAdapter(instance: Pick<WorkflowBusinessInstance, 'bizType' | 'definitionSnapshot'>): WorkflowBusinessAdapter | undefined {
+export function getWorkflowInstanceBusinessAdapter(
+  instance: Pick<WorkflowBusinessInstance, 'bizType' | 'definitionSnapshot'>,
+): WorkflowBusinessAdapter | undefined {
   const definition = instance.definitionSnapshot;
   const configured = definition ? getWorkflowDefinitionBusinessAdapter(definition) : undefined;
-  if (configured && instance.bizType !== configured.businessType) throw new HTTPException(409, { message: '流程实例的业务关联与冻结定义不一致，请联系管理员核对' });
+  if (configured && instance.bizType !== configured.businessType)
+    throw new HTTPException(409, { message: '流程实例的业务关联与冻结定义不一致，请联系管理员核对' });
   return configured ?? getWorkflowBusinessAdapter(instance.bizType);
 }

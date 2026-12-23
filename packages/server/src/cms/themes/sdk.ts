@@ -4,7 +4,13 @@
  * 主题代码只依赖本文件与 types.ts / _shared.tsx，禁止直接 import db 或 services/cms
  * （取数一律经由渲染管线注入的 CmsThemeDataApi）。
  */
-import type { CmsHomeContext, CmsHomeTemplateDefinition, CmsHomeTemplateHandle, CmsRenderSite, CmsThemeDataApi } from './types';
+import type {
+  CmsHomeContext,
+  CmsHomeTemplateDefinition,
+  CmsHomeTemplateHandle,
+  CmsRenderSite,
+  CmsThemeDataApi,
+} from './types';
 import type { ComponentType, ReactNode } from 'react';
 
 export type { CmsThemeDataApi, CmsThemeContentCollection, CmsThemeContentQuery, CmsModelFieldValue } from './types';

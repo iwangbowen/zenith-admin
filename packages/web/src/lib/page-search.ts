@@ -38,7 +38,9 @@ export function numberField(defaultValue = 0): PageSearchField<number> {
   };
 }
 
-export function optionalNumberField(options: { integer?: boolean; positive?: boolean } = {}): PageSearchField<number | undefined> {
+export function optionalNumberField(
+  options: { integer?: boolean; positive?: boolean } = {},
+): PageSearchField<number | undefined> {
   return {
     parse: (raw) => {
       if (raw === null || raw === '') return undefined;
@@ -61,14 +63,14 @@ export function booleanField(defaultValue = false): PageSearchField<boolean> {
 
 export function enumField<const T extends string>(values: readonly T[], defaultValue: T): PageSearchField<T> {
   return {
-    parse: (raw) => (raw && (values as readonly string[]).includes(raw) ? raw as T : defaultValue),
+    parse: (raw) => (raw && (values as readonly string[]).includes(raw) ? (raw as T) : defaultValue),
     serialize: (value) => value,
   };
 }
 
 export function optionalEnumField<const T extends string>(values: readonly T[]): PageSearchField<T | undefined> {
   return {
-    parse: (raw) => (raw && (values as readonly string[]).includes(raw) ? raw as T : undefined),
+    parse: (raw) => (raw && (values as readonly string[]).includes(raw) ? (raw as T) : undefined),
     serialize: (value) => (value === undefined ? null : value),
   };
 }
@@ -100,9 +102,10 @@ export function jsonField<T>(defaultValue: T, validate?: (value: unknown) => val
 }
 
 export function stringArrayField(): PageSearchField<string[]> {
-  return jsonField<string[]>([], (value): value is string[] => (
-    Array.isArray(value) && value.every((item) => typeof item === 'string')
-  ));
+  return jsonField<string[]>(
+    [],
+    (value): value is string[] => Array.isArray(value) && value.every((item) => typeof item === 'string'),
+  );
 }
 
 function parseFields<S extends PageSearchSchema>(schema: S, params: URLSearchParams): PageSearchValues<S> {
@@ -131,10 +134,7 @@ export function normalizePageSearch<S extends PageSearchSchema>(schema: S, param
  * 动态菜单页面级 typed search：保留扁平 URL query 协议，字段通过 schema 做解析/序列化，
  * 更新时只修改 patch 中声明的字段，其余查询参数原样保留。
  */
-export function usePageSearch<const S extends PageSearchSchema>(
-  schema: S,
-  options: { canonicalize?: boolean } = {},
-) {
+export function usePageSearch<const S extends PageSearchSchema>(schema: S, options: { canonicalize?: boolean } = {}) {
   const schemaRef = useRef(schema);
   schemaRef.current = schema;
   const location = useRouterState({ select: (state) => state.location });
@@ -145,50 +145,62 @@ export function usePageSearch<const S extends PageSearchSchema>(
 
   useEffect(() => {
     if (!canonicalize) return;
-    replaceSearch((latest) => {
-      const schemaNow = schemaRef.current;
-      let changed = false;
-      const next = new URLSearchParams(latest);
-      for (const key of Object.keys(schemaNow)) {
-        const raw = latest.get(key);
-        if (raw === null) continue;
-        const field = schemaNow[key]!;
-        const serialized = field.serialize(field.parse(raw));
-        if (serialized === null || serialized === undefined) {
-          next.delete(key);
-          changed = true;
-        } else if (serialized !== raw) {
-          next.set(key, serialized);
-          changed = true;
+    replaceSearch(
+      (latest) => {
+        const schemaNow = schemaRef.current;
+        let changed = false;
+        const next = new URLSearchParams(latest);
+        for (const key of Object.keys(schemaNow)) {
+          const raw = latest.get(key);
+          if (raw === null) continue;
+          const field = schemaNow[key]!;
+          const serialized = field.serialize(field.parse(raw));
+          if (serialized === null || serialized === undefined) {
+            next.delete(key);
+            changed = true;
+          } else if (serialized !== raw) {
+            next.set(key, serialized);
+            changed = true;
+          }
         }
-      }
-      return changed ? next : null;
-    }, { replace: true });
+        return changed ? next : null;
+      },
+      { replace: true },
+    );
   }, [canonicalize, replaceSearch, schema, searchParams]);
 
-  const set = useCallback((
-    patch: Partial<PageSearchValues<S>> | ((prev: PageSearchValues<S>) => Partial<PageSearchValues<S>>),
-    setOptions?: { replace?: boolean },
-  ) => {
-    replaceSearch((prev) => {
-      const schemaNow = schemaRef.current;
-      const current = parseFields(schemaNow, prev);
-      const resolved = typeof patch === 'function' ? patch(current) : patch;
-      const next = new URLSearchParams(prev);
-      for (const [key, value] of Object.entries(resolved)) {
-        const field = schemaNow[key];
-        if (!field) continue;
-        const serialized = field.serialize(value);
-        if (serialized === null || serialized === undefined) next.delete(key);
-        else next.set(key, serialized);
-      }
-      return next;
-    }, { replace: setOptions?.replace ?? false });
-  }, [replaceSearch]);
+  const set = useCallback(
+    (
+      patch: Partial<PageSearchValues<S>> | ((prev: PageSearchValues<S>) => Partial<PageSearchValues<S>>),
+      setOptions?: { replace?: boolean },
+    ) => {
+      replaceSearch(
+        (prev) => {
+          const schemaNow = schemaRef.current;
+          const current = parseFields(schemaNow, prev);
+          const resolved = typeof patch === 'function' ? patch(current) : patch;
+          const next = new URLSearchParams(prev);
+          for (const [key, value] of Object.entries(resolved)) {
+            const field = schemaNow[key];
+            if (!field) continue;
+            const serialized = field.serialize(value);
+            if (serialized === null || serialized === undefined) next.delete(key);
+            else next.set(key, serialized);
+          }
+          return next;
+        },
+        { replace: setOptions?.replace ?? false },
+      );
+    },
+    [replaceSearch],
+  );
 
-  const clear = useCallback((setOptions?: { replace?: boolean }) => {
-    replaceSearch(new URLSearchParams(), { replace: setOptions?.replace ?? false });
-  }, [replaceSearch]);
+  const clear = useCallback(
+    (setOptions?: { replace?: boolean }) => {
+      replaceSearch(new URLSearchParams(), { replace: setOptions?.replace ?? false });
+    },
+    [replaceSearch],
+  );
 
   const has = useCallback((key: keyof S & string) => searchParams.has(key), [searchParams]);
 

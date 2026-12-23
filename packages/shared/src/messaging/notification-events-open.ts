@@ -68,7 +68,9 @@ export const openPlatformNotificationEvents = defineNotificationEvents({
     content: '你在活动「{{campaignName}}」中抽中了「{{prizeName}}」，奖励已发放，请注意查收。',
   },
   'member.lifecycle.onboarding': {
-    group: 'growth', label: '新人激活提醒', severity: 'normal',
+    group: 'growth',
+    label: '新人激活提醒',
+    severity: 'normal',
     defaultChannels: ['inapp'],
     preferenceRecipientTypes: ['member'],
     rateLimit: { limit: 1, windowMinutes: 24 * 60, memberOnly: true },
@@ -77,7 +79,9 @@ export const openPlatformNotificationEvents = defineNotificationEvents({
     content: '欢迎加入会员中心。完成首次签到可领取奖励，有可用积分时也可以前往卡券中心兑换优惠券。',
   },
   'member.lifecycle.expiring': {
-    group: 'growth', label: '积分及卡券到期提醒', severity: 'normal',
+    group: 'growth',
+    label: '积分及卡券到期提醒',
+    severity: 'normal',
     defaultChannels: ['inapp'],
     preferenceRecipientTypes: ['member'],
     rateLimit: { limit: 2, windowMinutes: 24 * 60, memberOnly: true },

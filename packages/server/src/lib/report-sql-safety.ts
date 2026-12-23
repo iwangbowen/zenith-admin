@@ -124,8 +124,8 @@ const DANGEROUS_FUNCTIONS = new Set([
 ]);
 const QUOTED_DANGEROUS_FUNCTION_RE = new RegExp(
   `(?:"(?:${[...DANGEROUS_FUNCTIONS].join('|')})"|` +
-  `\`(?:${[...DANGEROUS_FUNCTIONS].join('|')})\`|` +
-  `\\[(?:${[...DANGEROUS_FUNCTIONS].join('|')})\\])\\s*\\(`,
+    `\`(?:${[...DANGEROUS_FUNCTIONS].join('|')})\`|` +
+    `\\[(?:${[...DANGEROUS_FUNCTIONS].join('|')})\\])\\s*\\(`,
   'i',
 );
 /** U&"..." Unicode 转义标识符可以把函数名拆成转义序列绕过词法匹配，用户 SQL 一律不允许 */
@@ -161,7 +161,7 @@ export function maskSqlLiteralsAndComments(sql: string): string {
       }
       continue;
     }
-    if (ch === '\'') {
+    if (ch === "'") {
       const close = ch;
       out += ' ';
       i++;
@@ -289,10 +289,29 @@ export function isReadonlyReportSql(input: string): boolean {
   }
 }
 
-const SENSITIVE_SCHEMAS = new Set(['information_schema', 'pg_catalog', 'pg_toast', 'sys', 'mysql', 'performance_schema']);
+const SENSITIVE_SCHEMAS = new Set([
+  'information_schema',
+  'pg_catalog',
+  'pg_toast',
+  'sys',
+  'mysql',
+  'performance_schema',
+]);
 const FROM_TERMINATORS = new Set([
-  'except', 'fetch', 'for', 'group', 'having', 'intersect', 'limit', 'offset',
-  'order', 'qualify', 'returning', 'union', 'where', 'window',
+  'except',
+  'fetch',
+  'for',
+  'group',
+  'having',
+  'intersect',
+  'limit',
+  'offset',
+  'order',
+  'qualify',
+  'returning',
+  'union',
+  'where',
+  'window',
 ]);
 
 interface SqlToken {
@@ -309,7 +328,12 @@ function unquoteIdentifier(value: string): string {
 }
 
 function normalizeQualifiedIdentifier(value: string): string {
-  return value.split('.').map((part) => unquoteIdentifier(part)).join('.').replace(/\s+/g, '').toLowerCase();
+  return value
+    .split('.')
+    .map((part) => unquoteIdentifier(part))
+    .join('.')
+    .replace(/\s+/g, '')
+    .toLowerCase();
 }
 
 function tokenizeSqlStructure(input: string): SqlToken[] {
@@ -333,14 +357,14 @@ function tokenizeSqlStructure(input: string): SqlToken[] {
       index = Math.min(input.length, index + 2);
       continue;
     }
-    if (char === '\'') {
+    if (char === "'") {
       index++;
       while (index < input.length) {
-        if (input[index] === '\'' && input[index + 1] === '\'') {
+        if (input[index] === "'" && input[index + 1] === "'") {
           index += 2;
           continue;
         }
-        if (input[index++] === '\'') break;
+        if (input[index++] === "'") break;
       }
       continue;
     }
@@ -439,10 +463,11 @@ export function extractReportSqlTableReferences(input: string): string[] {
     const token = tokens[index];
     if (token.value === '(') {
       const previous = tokens[index - 1];
-      const beginsTableGroup = previous?.value === 'from'
-        || previous?.value === 'join'
-        || (previous?.value === ',' && activeFromDepths.has(depth))
-        || (previous?.value === '(' && activeFromDepths.has(depth));
+      const beginsTableGroup =
+        previous?.value === 'from' ||
+        previous?.value === 'join' ||
+        (previous?.value === ',' && activeFromDepths.has(depth)) ||
+        (previous?.value === '(' && activeFromDepths.has(depth));
       depth++;
       const next = tokens[index + 1];
       if (beginsTableGroup && next?.value !== 'select' && next?.value !== 'with') {
@@ -458,9 +483,8 @@ export function extractReportSqlTableReferences(input: string): string[] {
       continue;
     }
     if (FROM_TERMINATORS.has(token.value)) activeFromDepths.delete(depth);
-    const beginsRelation = token.value === 'from'
-      || token.value === 'join'
-      || (token.value === ',' && activeFromDepths.has(depth));
+    const beginsRelation =
+      token.value === 'from' || token.value === 'join' || (token.value === ',' && activeFromDepths.has(depth));
     if (!beginsRelation) continue;
     if (token.value === 'from') activeFromDepths.add(depth);
     const relation = readRelation(tokens, index + 1);
@@ -472,8 +496,9 @@ export function extractReportSqlTableReferences(input: string): string[] {
 /** ChatBI 的第二道 SQL 防火墙：禁止系统 schema/敏感表，并强制命中冻结 allowlist。 */
 export function assertReportSqlTableAllowlist(input: string, allowedTables: readonly string[]): string {
   const sql = normalizeReadonlyReportSql(input);
-  const sensitiveColumn = tokenizeSqlStructure(sql)
-    .find((token) => token.kind !== 'symbol' && SENSITIVE_COLUMN_RE.test(token.value));
+  const sensitiveColumn = tokenizeSqlStructure(sql).find(
+    (token) => token.kind !== 'symbol' && SENSITIVE_COLUMN_RE.test(token.value),
+  );
   if (sensitiveColumn) {
     throw new HTTPException(400, { message: `ChatBI SQL 禁止访问敏感字段：${sensitiveColumn.value}` });
   }

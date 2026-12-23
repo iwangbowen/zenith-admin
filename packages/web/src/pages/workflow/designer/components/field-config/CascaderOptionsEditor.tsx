@@ -64,7 +64,9 @@ export function CascaderOptionsEditor({
   return (
     <>
       <div className="fd-form-config__field">
-        <Typography.Text strong size="small">级联选项</Typography.Text>
+        <Typography.Text strong size="small">
+          级联选项
+        </Typography.Text>
         <TextArea
           value={draft}
           onChange={commit}
@@ -72,7 +74,9 @@ export function CascaderOptionsEditor({
           placeholder={'每行一个选项，两个空格缩进表示下一级：\n华东\n  上海\n  杭州\n华南\n  深圳'}
         />
         {empty ? (
-          <Typography.Text type="danger" size="small">级联选项为空</Typography.Text>
+          <Typography.Text type="danger" size="small">
+            级联选项为空
+          </Typography.Text>
         ) : (
           <Typography.Text type="tertiary" size="small">
             两空格缩进=下一级；「值|显示名」可分离；Tab 自动按两空格处理
@@ -81,7 +85,9 @@ export function CascaderOptionsEditor({
       </div>
       <div className="fd-form-config__field fd-form-config__field--inline">
         <div>
-          <Typography.Text strong size="small">可选任意层级</Typography.Text>
+          <Typography.Text strong size="small">
+            可选任意层级
+          </Typography.Text>
           <Typography.Text type="tertiary" size="small" style={{ display: 'block' }}>
             关闭时仅末级选项可选
           </Typography.Text>

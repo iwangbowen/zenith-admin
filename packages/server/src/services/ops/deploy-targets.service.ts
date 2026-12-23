@@ -147,7 +147,9 @@ export async function listDeployTargets(q: TargetListFilter): Promise<DeployTarg
     .where(where)
     .orderBy(asc(clientApps.name), asc(deployTargets.id));
   const extras = await loadTargetExtras(rows.map((r) => r.target.id));
-  return rows.map((r) => mapDeployTarget(r.target, { appKey: r.appKey, appName: r.appName, ...extras.get(r.target.id)! }));
+  return rows.map((r) =>
+    mapDeployTarget(r.target, { appKey: r.appKey, appName: r.appName, ...extras.get(r.target.id)! }),
+  );
 }
 
 export async function ensureDeployTargetExists(id: number): Promise<DeployTargetRow> {
@@ -173,7 +175,12 @@ export async function getDeployTargetBeforeAudit(id: number) {
 /** 目标里启用的主机（按推进顺序），供发起 run 时展开；hostIds 给出子集时校验全部属于该目标 */
 export async function resolveTargetHosts(targetId: number, hostIds?: number[]) {
   const rows = await db
-    .select({ hostId: deployTargetHosts.hostId, order: deployTargetHosts.order, hostName: opsHosts.name, enabled: opsHosts.enabled })
+    .select({
+      hostId: deployTargetHosts.hostId,
+      order: deployTargetHosts.order,
+      hostName: opsHosts.name,
+      enabled: opsHosts.enabled,
+    })
     .from(deployTargetHosts)
     .innerJoin(opsHosts, eq(opsHosts.id, deployTargetHosts.hostId))
     .where(eq(deployTargetHosts.targetId, targetId))
@@ -193,9 +200,9 @@ export async function resolveTargetHosts(targetId: number, hostIds?: number[]) {
 function normalizeHealthCheck(input: NonNullable<UpdateDeployTargetInput['healthCheck']>): DeployHealthCheck {
   return {
     type: input.type,
-    url: input.type === 'http' ? input.url ?? null : null,
-    port: input.type === 'tcp' ? input.port ?? null : null,
-    command: input.type === 'command' ? input.command ?? null : null,
+    url: input.type === 'http' ? (input.url ?? null) : null,
+    port: input.type === 'tcp' ? (input.port ?? null) : null,
+    command: input.type === 'command' ? (input.command ?? null) : null,
     timeoutSeconds: input.timeoutSeconds,
     retries: input.retries,
     intervalSeconds: input.intervalSeconds,
@@ -220,8 +227,12 @@ function toTargetColumns(input: Omit<UpdateDeployTargetInput, 'hostIds'>) {
 }
 
 async function ensureServiceApp(appId: number) {
-  const app = await requireFirstRow(db.select().from(clientApps).where(eq(clientApps.id, appId)).limit(1), '应用不存在');
-  if (app.kind !== 'service') throw new HTTPException(400, { message: '只有服务端应用（kind = service）可以配置部署目标' });
+  const app = await requireFirstRow(
+    db.select().from(clientApps).where(eq(clientApps.id, appId)).limit(1),
+    '应用不存在',
+  );
+  if (app.kind !== 'service')
+    throw new HTTPException(400, { message: '只有服务端应用（kind = service）可以配置部署目标' });
   return app;
 }
 
@@ -238,12 +249,15 @@ export async function createDeployTarget(input: CreateDeployTargetInput): Promis
   const { hostIds, healthCheck, scripts, serviceName, ...rest } = input;
   try {
     const id = await db.transaction(async (tx) => {
-      const [row] = await tx.insert(deployTargets).values({
-        ...rest,
-        healthCheck: normalizeHealthCheck(healthCheck),
-        scripts: normalizeScripts(scripts),
-        serviceName: serviceName ?? null,
-      }).returning({ id: deployTargets.id });
+      const [row] = await tx
+        .insert(deployTargets)
+        .values({
+          ...rest,
+          healthCheck: normalizeHealthCheck(healthCheck),
+          scripts: normalizeScripts(scripts),
+          serviceName: serviceName ?? null,
+        })
+        .returning({ id: deployTargets.id });
       await tx.insert(deployTargetHosts).values(hostIds.map((hostId, order) => ({ targetId: row.id, hostId, order })));
       return row.id;
     });
@@ -283,7 +297,10 @@ export async function updateDeployTarget(id: number, input: UpdateDeployTargetIn
 
 export async function deleteDeployTarget(id: number): Promise<void> {
   await ensureDeployTargetExists(id);
-  const active = await db.$count(deployRuns, and(eq(deployRuns.targetId, id), inArray(deployRuns.status, ['pending', 'running'])));
+  const active = await db.$count(
+    deployRuns,
+    and(eq(deployRuns.targetId, id), inArray(deployRuns.status, ['pending', 'running'])),
+  );
   if (active > 0) throw new HTTPException(400, { message: '该目标有进行中的部署，请等待结束后再删除' });
   // 只删登记：主机上的 releases/ current 保留，避免误删线上运行目录
   await db.delete(deployTargets).where(eq(deployTargets.id, id));

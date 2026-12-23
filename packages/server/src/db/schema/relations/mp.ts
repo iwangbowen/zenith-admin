@@ -1,6 +1,25 @@
 import { relations } from 'drizzle-orm';
 import { tenants } from '../core';
-import { mpAccounts, mpAutoReplies, mpBroadcasts, mpConditionalMenus, mpDrafts, mpFans, mpKfAccounts, mpKfRoutingConfigs, mpKfSessionEvents, mpKfSessions, mpMaterials, mpMenus, mpMessages, mpMessageTemplates, mpQrcodes, mpTags, mpTemplateSendLogs, mpUnmatchedKeywords } from '../mp';
+import {
+  mpAccounts,
+  mpAutoReplies,
+  mpBroadcasts,
+  mpConditionalMenus,
+  mpDrafts,
+  mpFans,
+  mpKfAccounts,
+  mpKfRoutingConfigs,
+  mpKfSessionEvents,
+  mpKfSessions,
+  mpMaterials,
+  mpMenus,
+  mpMessages,
+  mpMessageTemplates,
+  mpQrcodes,
+  mpTags,
+  mpTemplateSendLogs,
+  mpUnmatchedKeywords,
+} from '../mp';
 
 export const mpAccountsRelations = relations(mpAccounts, ({ one, many }) => ({
   tenant: one(tenants, { fields: [mpAccounts.tenantId], references: [tenants.id] }),

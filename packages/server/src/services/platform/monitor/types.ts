@@ -55,9 +55,23 @@ export interface DbConnectionStateBreakdown {
   idleInTransaction: number;
   other: number;
 }
-interface DbCacheHit { blksHit: number; blksRead: number; ratio: number }
-interface DbTxStats { commit: number; rollback: number; deadlocks: number; tempBytes: number }
-export interface DbSlowQuery { query: string; calls: number; meanMs: number; totalMs: number }
+interface DbCacheHit {
+  blksHit: number;
+  blksRead: number;
+  ratio: number;
+}
+interface DbTxStats {
+  commit: number;
+  rollback: number;
+  deadlocks: number;
+  tempBytes: number;
+}
+export interface DbSlowQuery {
+  query: string;
+  calls: number;
+  meanMs: number;
+  totalMs: number;
+}
 export interface DbInfo {
   name: string;
   size: number;
@@ -71,7 +85,12 @@ export interface DbInfo {
   slowQueriesAvailable: boolean;
 }
 
-export interface RedisSlowEntry { id: number; timestamp: number; durationMs: number; command: string }
+export interface RedisSlowEntry {
+  id: number;
+  timestamp: number;
+  durationMs: number;
+  command: string;
+}
 export interface RedisCommandStat {
   command: string;
   calls: number;

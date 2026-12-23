@@ -4,7 +4,13 @@ import { runWithCurrentUser } from '../../lib/context/principal';
 import { listNotificationPolicyEvents } from './notification-policies.service';
 import { getMyNotificationMatrix, saveMyNotificationPreferences } from './notification-preferences.service';
 
-const mocks = vi.hoisted(() => ({ loadOverrides: vi.fn(), readPreferences: vi.fn(), deletePreference: vi.fn(), savePreference: vi.fn(), transaction: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  loadOverrides: vi.fn(),
+  readPreferences: vi.fn(),
+  deletePreference: vi.fn(),
+  savePreference: vi.fn(),
+  transaction: vi.fn(),
+}));
 vi.mock('./notification-overrides', () => ({ loadNotificationOverrides: mocks.loadOverrides }));
 vi.mock('./notification-outbox.service', () => ({ notify: vi.fn() }));
 vi.mock('../../db', () => ({
@@ -22,22 +28,27 @@ const memberOnlyKeys = ['member.lifecycle.onboarding', 'member.lifecycle.expirin
 
 async function policyChannel() {
   const events = await listNotificationPolicyEvents();
-  return events.find(event => event.key === eventKey)?.channels.find(cell => cell.channel === 'email');
+  return events.find((event) => event.key === eventKey)?.channels.find((cell) => cell.channel === 'email');
 }
 
 async function preferenceChannel() {
   const groups = await getMyNotificationMatrix();
-  return groups.flatMap(group => group.events).find(event => event.key === eventKey)?.channels.find(cell => cell.channel === 'email');
+  return groups
+    .flatMap((group) => group.events)
+    .find((event) => event.key === eventKey)
+    ?.channels.find((cell) => cell.channel === 'email');
 }
 
 beforeEach(() => {
   vi.resetAllMocks();
   mocks.readPreferences.mockResolvedValue([]);
   mocks.loadOverrides.mockResolvedValue(() => undefined);
-  mocks.transaction.mockImplementation(async (run) => run({
-    delete: () => ({ where: mocks.deletePreference }),
-    insert: () => ({ values: () => ({ onConflictDoUpdate: mocks.savePreference }) }),
-  }));
+  mocks.transaction.mockImplementation(async (run) =>
+    run({
+      delete: () => ({ where: mocks.deletePreference }),
+      insert: () => ({ values: () => ({ onConflictDoUpdate: mocks.savePreference }) }),
+    }),
+  );
 });
 
 describe('notification settings and policy', () => {
@@ -49,7 +60,10 @@ describe('notification settings and policy', () => {
     await runWithCurrentUser(tenantAdmin, async () => {
       expect(await policyChannel()).toMatchObject({ override: { enabled: true, locked: true } });
       expect(await preferenceChannel()).toMatchObject({ enabled: true, defaultEnabled: true, locked: true });
-      await expect(saveMyNotificationPreferences({ items: [item] })).rejects.toMatchObject({ status: 400, message: expect.stringContaining('管理员统一管理') });
+      await expect(saveMyNotificationPreferences({ items: [item] })).rejects.toMatchObject({
+        status: 400,
+        message: expect.stringContaining('管理员统一管理'),
+      });
       expect(mocks.loadOverrides.mock.calls).toEqual([[10], [10], [10]]);
       expect(mocks.deletePreference).not.toHaveBeenCalled();
       expect(mocks.savePreference).not.toHaveBeenCalled();
@@ -92,14 +106,17 @@ describe('notification settings and policy', () => {
   it('keeps member-only events in policy and excludes them from user preference writes', async () => {
     mocks.readPreferences.mockResolvedValue([{ eventKey: memberOnlyKeys[0], channel: 'inapp', enabled: false }]);
     await runWithCurrentUser(platformAdmin, async () => {
-      const policyKeys = (await listNotificationPolicyEvents()).map(event => event.key);
-      const preferenceKeys = (await getMyNotificationMatrix()).flatMap(group => group.events.map(event => event.key));
+      const policyKeys = (await listNotificationPolicyEvents()).map((event) => event.key);
+      const preferenceKeys = (await getMyNotificationMatrix()).flatMap((group) =>
+        group.events.map((event) => event.key),
+      );
       expect(policyKeys).toEqual(expect.arrayContaining(memberOnlyKeys));
       expect(preferenceKeys).toContain(eventKey);
       for (const key of memberOnlyKeys) {
         expect(preferenceKeys).not.toContain(key);
-        await expect(saveMyNotificationPreferences({ items: [{ eventKey: key, channel: 'inapp', enabled: false }] }))
-          .rejects.toMatchObject({ status: 400, message: expect.stringContaining('不适用于当前账号') });
+        await expect(
+          saveMyNotificationPreferences({ items: [{ eventKey: key, channel: 'inapp', enabled: false }] }),
+        ).rejects.toMatchObject({ status: 400, message: expect.stringContaining('不适用于当前账号') });
       }
       expect(mocks.savePreference).not.toHaveBeenCalled();
       expect(mocks.deletePreference).not.toHaveBeenCalled();

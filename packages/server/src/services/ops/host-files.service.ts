@@ -38,7 +38,10 @@ async function withSftp<T>(hostId: number, fn: (sftp: SFTPWrapper) => Promise<T>
       lease.release();
     }
   });
-  mutexes.set(hostId, run.catch(() => undefined));
+  mutexes.set(
+    hostId,
+    run.catch(() => undefined),
+  );
   return run;
 }
 
@@ -46,49 +49,49 @@ function modeString(mode: number): string {
   const chars = ['r', 'w', 'x'];
   let result = '';
   for (let shift = 8; shift >= 0; shift -= 1) {
-    result += (mode & (1 << shift)) ? chars[(8 - shift) % 3] : '-';
+    result += mode & (1 << shift) ? chars[(8 - shift) % 3] : '-';
   }
   return result;
 }
 
 function statAsync(sftp: SFTPWrapper, path: string): Promise<Stats> {
-  return new Promise((resolve, reject) => sftp.stat(path, (err, attrs) => err ? reject(err) : resolve(attrs)));
+  return new Promise((resolve, reject) => sftp.stat(path, (err, attrs) => (err ? reject(err) : resolve(attrs))));
 }
 
 function lstatAsync(sftp: SFTPWrapper, path: string): Promise<Stats> {
-  return new Promise((resolve, reject) => sftp.lstat(path, (err, attrs) => err ? reject(err) : resolve(attrs)));
+  return new Promise((resolve, reject) => sftp.lstat(path, (err, attrs) => (err ? reject(err) : resolve(attrs))));
 }
 
 function realpathAsync(sftp: SFTPWrapper, path: string): Promise<string> {
-  return new Promise((resolve, reject) => sftp.realpath(path, (err, resolved) => err ? reject(err) : resolve(resolved)));
+  return new Promise((resolve, reject) =>
+    sftp.realpath(path, (err, resolved) => (err ? reject(err) : resolve(resolved))),
+  );
 }
 
 function readdirAsync(sftp: SFTPWrapper, path: string) {
   return new Promise<Parameters<Parameters<SFTPWrapper['readdir']>[1]>[1]>((resolve, reject) =>
-    sftp.readdir(path, (err, entries) => err ? reject(err) : resolve(entries)),
+    sftp.readdir(path, (err, entries) => (err ? reject(err) : resolve(entries))),
   );
 }
 
 function unlinkAsync(sftp: SFTPWrapper, path: string): Promise<void> {
-  return new Promise((resolve, reject) => sftp.unlink(path, (err) => err ? reject(err) : resolve()));
+  return new Promise((resolve, reject) => sftp.unlink(path, (err) => (err ? reject(err) : resolve())));
 }
 
 function rmdirAsync(sftp: SFTPWrapper, path: string): Promise<void> {
-  return new Promise((resolve, reject) => sftp.rmdir(path, (err) => err ? reject(err) : resolve()));
+  return new Promise((resolve, reject) => sftp.rmdir(path, (err) => (err ? reject(err) : resolve())));
 }
 
 function mkdirAsync(sftp: SFTPWrapper, path: string): Promise<void> {
-  return new Promise((resolve, reject) => sftp.mkdir(path, (err) => err ? reject(err) : resolve()));
+  return new Promise((resolve, reject) => sftp.mkdir(path, (err) => (err ? reject(err) : resolve())));
 }
 
 function renameAsync(sftp: SFTPWrapper, from: string, to: string): Promise<void> {
-  return new Promise((resolve, reject) => sftp.rename(from, to, (err) => err ? reject(err) : resolve()));
+  return new Promise((resolve, reject) => sftp.rename(from, to, (err) => (err ? reject(err) : resolve())));
 }
 
 function posixRenameAsync(sftp: SFTPWrapper, from: string, to: string): Promise<void> {
-  return new Promise((resolve, reject) =>
-    sftp.ext_openssh_rename(from, to, (err) => err ? reject(err) : resolve()),
-  );
+  return new Promise((resolve, reject) => sftp.ext_openssh_rename(from, to, (err) => (err ? reject(err) : resolve())));
 }
 
 async function replaceFileAtomically(
@@ -123,7 +126,7 @@ async function replaceFileAtomically(
 }
 
 function chmodAsync(sftp: SFTPWrapper, path: string, mode: number): Promise<void> {
-  return new Promise((resolve, reject) => sftp.chmod(path, mode, (err) => err ? reject(err) : resolve()));
+  return new Promise((resolve, reject) => sftp.chmod(path, mode, (err) => (err ? reject(err) : resolve())));
 }
 
 async function readBuffer(sftp: SFTPWrapper, path: string): Promise<Buffer> {
@@ -158,7 +161,7 @@ function toEntry(name: string, path: string, attrs: Stats): HostFileEntry {
 }
 
 export async function hostFileHome(hostId: number): Promise<{ home: string }> {
-  return withSftp(hostId, async (sftp) => ({ home: await realpathAsync(sftp, '.') || '/' }));
+  return withSftp(hostId, async (sftp) => ({ home: (await realpathAsync(sftp, '.')) || '/' }));
 }
 
 export async function hostFileList(hostId: number, dirPath?: string) {
@@ -170,7 +173,7 @@ export async function hostFileList(hostId: number, dirPath?: string) {
     const entries = items
       .filter((item) => item.filename !== '.' && item.filename !== '..')
       .map((item) => toEntry(item.filename, posixPath.join(target, item.filename), item.attrs))
-      .sort((a, b) => a.type === b.type ? a.name.localeCompare(b.name) : a.type === 'dir' ? -1 : 1);
+      .sort((a, b) => (a.type === b.type ? a.name.localeCompare(b.name) : a.type === 'dir' ? -1 : 1));
     const parent = posixPath.dirname(target);
     return { path: target, parent: parent === target ? null : parent, entries };
   });
@@ -196,7 +199,10 @@ export async function hostFileReadText(hostId: number, filePath: string) {
 
 export async function hostFileWriteText(hostId: number, filePath: string, content: string, baseEtag?: string | null) {
   const resolved = posixPath.resolve('/', filePath);
-  const temporary = posixPath.join(posixPath.dirname(resolved), `.${posixPath.basename(resolved)}.tmp-${randomUUID().slice(0, 8)}`);
+  const temporary = posixPath.join(
+    posixPath.dirname(resolved),
+    `.${posixPath.basename(resolved)}.tmp-${randomUUID().slice(0, 8)}`,
+  );
   return withSftp(hostId, async (sftp) => {
     const existing = await statAsync(sftp, resolved).catch(() => null);
     if (existing) {

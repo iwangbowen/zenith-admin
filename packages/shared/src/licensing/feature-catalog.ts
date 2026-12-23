@@ -113,8 +113,9 @@ export const LICENSE_EDITION_PRESETS: Record<LicenseEdition, readonly LicenseFea
 
 /** menuRoot → featureKey 反查表（种子装配用） */
 export const MENU_ROOT_FEATURE_MAP: ReadonlyMap<number, LicenseFeatureKey> = new Map(
-  (Object.entries(LICENSE_FEATURE_CATALOG) as Array<[LicenseFeatureKey, LicenseFeatureDef]>)
-    .flatMap(([key, def]) => def.menuRoots.map((root) => [root, key] as const)),
+  (Object.entries(LICENSE_FEATURE_CATALOG) as Array<[LicenseFeatureKey, LicenseFeatureDef]>).flatMap(([key, def]) =>
+    def.menuRoots.map((root) => [root, key] as const),
+  ),
 );
 
 export interface CoreMenuRootDef {

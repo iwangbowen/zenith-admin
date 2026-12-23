@@ -37,7 +37,7 @@ function flatten(node: FlowNode | undefined, level: number, branchName: string |
 }
 
 function getNodeMeta(type: FlowNode['type']) {
-  return ADDABLE_NODE_TYPES.find(n => n.type === type);
+  return ADDABLE_NODE_TYPES.find((n) => n.type === type);
 }
 
 export default function WorkflowNodeListView({ flowData, tasks = [], initiator }: Readonly<Props>) {
@@ -45,11 +45,7 @@ export default function WorkflowNodeListView({ flowData, tasks = [], initiator }
   if (projection?.kind === 'graph') return <WorkflowGraphView flowData={flowData} tasks={tasks} />;
   const process = projection?.kind === 'tree' ? projection.process : null;
   if (!process?.initiator) {
-    return (
-      <div style={{ padding: 24, textAlign: 'center', color: 'var(--semi-color-text-2)' }}>
-        无节点数据
-      </div>
-    );
+    return <div style={{ padding: 24, textAlign: 'center', color: 'var(--semi-color-text-2)' }}>无节点数据</div>;
   }
   const all: FlatNode[] = [];
   // initiator
@@ -71,13 +67,21 @@ export default function WorkflowNodeListView({ flowData, tasks = [], initiator }
         const typeLabel = isInitiator ? '发起人' : (meta?.label ?? item.node.type);
         return (
           <List.Item
-            main={(
+            main={
               <div style={{ paddingLeft: item.level * 16, width: '100%' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                   {Icon ? <Icon size={14} /> : null}
                   <Typography.Text strong>{item.node.name || typeLabel}</Typography.Text>
-                  {!isInitiator ? <Tag size="small" color="grey">{typeLabel}</Tag> : null}
-                  {item.branchName ? <Tag size="small" color="blue">{item.branchName}</Tag> : null}
+                  {!isInitiator ? (
+                    <Tag size="small" color="grey">
+                      {typeLabel}
+                    </Tag>
+                  ) : null}
+                  {item.branchName ? (
+                    <Tag size="small" color="blue">
+                      {item.branchName}
+                    </Tag>
+                  ) : null}
                   {rtDisplay ? (
                     <Tag size="small" color={rtDisplay.color} style={{ marginLeft: 'auto', flexShrink: 0 }}>
                       {rtDisplay.label}
@@ -86,8 +90,15 @@ export default function WorkflowNodeListView({ flowData, tasks = [], initiator }
                 </div>
                 {isInitiator ? (
                   <div style={{ marginTop: 6, display: 'flex', alignItems: 'center', gap: 6 }}>
-                    <UserAvatar name={initiator?.name || '?'} avatar={initiator?.avatar ?? null} semiSize="extra-extra-small" size={18} />
-                    <Typography.Text size="small" type="tertiary">{initiator?.name || '未指定'}</Typography.Text>
+                    <UserAvatar
+                      name={initiator?.name || '?'}
+                      avatar={initiator?.avatar ?? null}
+                      semiSize="extra-extra-small"
+                      size={18}
+                    />
+                    <Typography.Text size="small" type="tertiary">
+                      {initiator?.name || '未指定'}
+                    </Typography.Text>
                     {initiator?.submittedAt ? (
                       <Typography.Text size="small" type="quaternary" style={{ marginLeft: 'auto' }}>
                         <DateTimeText value={initiator.submittedAt} />
@@ -105,7 +116,9 @@ export default function WorkflowNodeListView({ flowData, tasks = [], initiator }
                           semiSize="extra-extra-small"
                           size={18}
                         />
-                        <Typography.Text size="small" type="tertiary">{a.name || '未指定'}</Typography.Text>
+                        <Typography.Text size="small" type="tertiary">
+                          {a.name || '未指定'}
+                        </Typography.Text>
                         {(rt.approvers.length > 1 || isCc) && (
                           <Tag size="small" color={isCc ? 'green' : NODE_RT_STATUS_COLOR[a.status]}>
                             {approverActionLabel(a.status, isCc)}
@@ -121,7 +134,7 @@ export default function WorkflowNodeListView({ flowData, tasks = [], initiator }
                   </div>
                 )}
               </div>
-            )}
+            }
           />
         );
       }}

@@ -34,10 +34,22 @@ export interface LogContentViewHandle {
   scrollToOriginalLine: (lineNo: number) => void;
 }
 
-export const LogContentView = forwardRef<LogContentViewHandle, LogContentViewProps>(function LogContentView({
-  lines, visibleIndexes, levels, lineRanges, activeMatch,
-  showLineNumbers, wrap, following, resetKey, emptyText, palette = DEFAULT_LOG_PALETTE,
-}, ref) {
+export const LogContentView = forwardRef<LogContentViewHandle, LogContentViewProps>(function LogContentView(
+  {
+    lines,
+    visibleIndexes,
+    levels,
+    lineRanges,
+    activeMatch,
+    showLineNumbers,
+    wrap,
+    following,
+    resetKey,
+    emptyText,
+    palette = DEFAULT_LOG_PALETTE,
+  },
+  ref,
+) {
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const [atBottom, setAtBottom] = useState(true);
   const [atTop, setAtTop] = useState(true);
@@ -105,26 +117,29 @@ export const LogContentView = forwardRef<LogContentViewHandle, LogContentViewPro
     if (el) el.scrollTop = 0;
   }, [cancelPin]);
 
-  const scrollToOriginalLine = useCallback((lineNo: number) => {
-    if (visibleIndexes.length === 0) return;
-    const target = lineNo - 1;
-    // visibleIndexes 升序：二分找第一个 >= target 的展示行
-    let lo = 0;
-    let hi = visibleIndexes.length - 1;
-    let found = visibleIndexes.length - 1;
-    while (lo <= hi) {
-      const mid = (lo + hi) >> 1;
-      if (visibleIndexes[mid] >= target) {
-        found = mid;
-        hi = mid - 1;
-      } else {
-        lo = mid + 1;
+  const scrollToOriginalLine = useCallback(
+    (lineNo: number) => {
+      if (visibleIndexes.length === 0) return;
+      const target = lineNo - 1;
+      // visibleIndexes 升序：二分找第一个 >= target 的展示行
+      let lo = 0;
+      let hi = visibleIndexes.length - 1;
+      let found = visibleIndexes.length - 1;
+      while (lo <= hi) {
+        const mid = (lo + hi) >> 1;
+        if (visibleIndexes[mid] >= target) {
+          found = mid;
+          hi = mid - 1;
+        } else {
+          lo = mid + 1;
+        }
       }
-    }
-    cancelPin();
-    virtualizer.scrollToIndex(found, { align: 'center' });
-    requestAnimationFrame(updateAtBottom);
-  }, [visibleIndexes, virtualizer, cancelPin, updateAtBottom]);
+      cancelPin();
+      virtualizer.scrollToIndex(found, { align: 'center' });
+      requestAnimationFrame(updateAtBottom);
+    },
+    [visibleIndexes, virtualizer, cancelPin, updateAtBottom],
+  );
 
   useImperativeHandle(ref, () => ({ scrollToTop, scrollToOriginalLine }), [scrollToTop, scrollToOriginalLine]);
 
@@ -159,7 +174,11 @@ export const LogContentView = forwardRef<LogContentViewHandle, LogContentViewPro
   const items = virtualizer.getVirtualItems();
 
   return (
-    <div className="log-content-view" data-palette={palette} style={{ ...LOG_PALETTE_STYLES.get(palette), flex: 1, minHeight: 0, position: 'relative', display: 'flex' }}>
+    <div
+      className="log-content-view"
+      data-palette={palette}
+      style={{ ...LOG_PALETTE_STYLES.get(palette), flex: 1, minHeight: 0, position: 'relative', display: 'flex' }}
+    >
       <div
         ref={scrollRef}
         onScroll={updateAtBottom}
@@ -178,7 +197,10 @@ export const LogContentView = forwardRef<LogContentViewHandle, LogContentViewPro
       >
         {count === 0 ? (
           <div style={{ padding: '12px 16px' }}>
-            <Typography.Text type="tertiary" style={{ fontFamily: 'inherit', fontSize: 12, color: 'var(--logtok-dim)' }}>
+            <Typography.Text
+              type="tertiary"
+              style={{ fontFamily: 'inherit', fontSize: 12, color: 'var(--logtok-dim)' }}
+            >
               {emptyText}
             </Typography.Text>
           </div>
@@ -244,7 +266,11 @@ export const LogContentView = forwardRef<LogContentViewHandle, LogContentViewPro
                       wordBreak: wrap ? 'break-all' : undefined,
                     }}
                   >
-                    <LogLineText raw={text} ranges={ranges} activeStart={isActiveLine ? (activeMatch?.start ?? null) : null} />
+                    <LogLineText
+                      raw={text}
+                      ranges={ranges}
+                      activeStart={isActiveLine ? (activeMatch?.start ?? null) : null}
+                    />
                   </span>
                 </div>
               );
@@ -253,7 +279,17 @@ export const LogContentView = forwardRef<LogContentViewHandle, LogContentViewPro
         )}
       </div>
       {count > 0 && (
-        <div style={{ position: 'absolute', right: 20, bottom: 16, display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'flex-end' }}>
+        <div
+          style={{
+            position: 'absolute',
+            right: 20,
+            bottom: 16,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 8,
+            alignItems: 'flex-end',
+          }}
+        >
           {!atTop && (
             <Tooltip content="回到顶部" position="left">
               <Button

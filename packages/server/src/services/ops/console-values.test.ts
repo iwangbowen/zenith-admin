@@ -9,10 +9,16 @@ import {
 describe('consoleQueryParsers', () => {
   it('精确类型 OID 返回原文解析器，不经过 JSON.parse / 时间 Date 转换', () => {
     for (const oid of [114, 3802, 20, 1700, 1082, 1083, 1266, 1114, 1184, 1186, 199, 3807, 1016, 1231, 1115, 1185]) {
-      const parse = consoleQueryParsers({ type: oid, parser: () => { throw new Error('不应调用默认解析器'); } });
+      const parse = consoleQueryParsers({
+        type: oid,
+        parser: () => {
+          throw new Error('不应调用默认解析器');
+        },
+      });
       expect(parse).toBeTypeOf('function');
-      expect(parse!('{"id":9007199254740993,"v":"2026-01-02 03:04:05.123456+00"}'))
-        .toBe('{"id":9007199254740993,"v":"2026-01-02 03:04:05.123456+00"}');
+      expect(parse!('{"id":9007199254740993,"v":"2026-01-02 03:04:05.123456+00"}')).toBe(
+        '{"id":9007199254740993,"v":"2026-01-02 03:04:05.123456+00"}',
+      );
     }
   });
 
@@ -27,13 +33,11 @@ describe('consoleQueryParsers', () => {
 
 describe('readConsoleColumns', () => {
   it('提取 postgres-js Result.columns 的名称与 OID；无元信息时返回空数组', () => {
-    expect(readConsoleColumns({
-      columns: [
-        { name: 'doc', type: 3802 },
-        { name: 'amount', type: 1700 },
-        { name: 'weird' },
-      ],
-    })).toEqual([
+    expect(
+      readConsoleColumns({
+        columns: [{ name: 'doc', type: 3802 }, { name: 'amount', type: 1700 }, { name: 'weird' }],
+      }),
+    ).toEqual([
       { name: 'doc', oid: 3802 },
       { name: 'amount', oid: 1700 },
       { name: 'weird', oid: null },
@@ -45,8 +49,9 @@ describe('readConsoleColumns', () => {
 
 describe('serializeConsoleJsonValue', () => {
   it('json / jsonb 原样输出 token，SQL NULL 与 JSON null 都保持有效 JSON', () => {
-    expect(serializeConsoleJsonValue('{"id":9007199254740993,"amount":1.2300}', 3802))
-      .toBe('{"id":9007199254740993,"amount":1.2300}');
+    expect(serializeConsoleJsonValue('{"id":9007199254740993,"amount":1.2300}', 3802)).toBe(
+      '{"id":9007199254740993,"amount":1.2300}',
+    );
     expect(serializeConsoleJsonValue('null', 114)).toBe('null');
     expect(serializeConsoleJsonValue(null, 3802)).toBe('null');
   });
@@ -59,8 +64,7 @@ describe('serializeConsoleJsonValue', () => {
   });
 
   it('时间保留微秒字符串，布尔与文本正常转义', () => {
-    expect(serializeConsoleJsonValue('2026-01-02 03:04:05.123456+00', 1184))
-      .toBe('"2026-01-02 03:04:05.123456+00"');
+    expect(serializeConsoleJsonValue('2026-01-02 03:04:05.123456+00', 1184)).toBe('"2026-01-02 03:04:05.123456+00"');
     expect(serializeConsoleJsonValue(true, 16)).toBe('true');
     expect(serializeConsoleJsonValue('a"b\n', 25)).toBe('"a\\"b\\n"');
   });

@@ -34,7 +34,8 @@ export const memberLoginLogsExportDefinition = defineExport<Query & Record<strin
   retention: RETENTION_7_DAYS,
   columns,
   countRows: async (query) => {
-    const rows = await db.select({ v: sql<number>`count(*)::int` })
+    const rows = await db
+      .select({ v: sql<number>`count(*)::int` })
       .from(memberLoginLogs)
       .leftJoin(members, eq(members.id, memberLoginLogs.memberId))
       .where(buildLoginLogWhere(query));
@@ -43,17 +44,18 @@ export const memberLoginLogsExportDefinition = defineExport<Query & Record<strin
   streamRows: async (query) => {
     const where = buildLoginLogWhere(query);
     return batchIterable(async (limit, offset) => {
-      const rows = await db.select({
-        id: memberLoginLogs.id,
-        memberNickname: members.nickname,
-        ip: memberLoginLogs.ip,
-        location: memberLoginLogs.location,
-        browser: memberLoginLogs.browser,
-        os: memberLoginLogs.os,
-        status: memberLoginLogs.status,
-        message: memberLoginLogs.message,
-        createdAt: memberLoginLogs.createdAt,
-      })
+      const rows = await db
+        .select({
+          id: memberLoginLogs.id,
+          memberNickname: members.nickname,
+          ip: memberLoginLogs.ip,
+          location: memberLoginLogs.location,
+          browser: memberLoginLogs.browser,
+          os: memberLoginLogs.os,
+          status: memberLoginLogs.status,
+          message: memberLoginLogs.message,
+          createdAt: memberLoginLogs.createdAt,
+        })
         .from(memberLoginLogs)
         .leftJoin(members, eq(members.id, memberLoginLogs.memberId))
         .where(where)

@@ -72,14 +72,22 @@ export default function RolesPage() {
     useDetail: useRoleDetail,
     defaults: { status: 'enabled' },
     // 记录里的 null 描述在表单中视为未填
-    toValues: (role) => ({ name: role.name, code: role.code, description: role.description ?? undefined, deptScopeIds: role.deptScopeIds, status: role.status }),
+    toValues: (role) => ({
+      name: role.name,
+      code: role.code,
+      description: role.description ?? undefined,
+      deptScopeIds: role.deptScopeIds,
+      status: role.status,
+    }),
     beforeSave: (values) => {
       if (canListDepartments) return values;
       const { deptScopeIds: _deptScopeIds, ...rest } = values;
       return rest;
     },
   });
-  const deptTreeQuery = useDepartmentTree({ enabled: canListDepartments && (roleModal.visible || dataScopeModalVisible || userEditorOpen) });
+  const deptTreeQuery = useDepartmentTree({
+    enabled: canListDepartments && (roleModal.visible || dataScopeModalVisible || userEditorOpen),
+  });
   const deptTree = useMemo(() => deptTreeQuery.data ?? [], [deptTreeQuery.data]);
   const editingRole = roleModal.editing;
   const toggleStatusMutation = useSaveRole();
@@ -88,8 +96,14 @@ export default function RolesPage() {
   const assignUsersMutation = useAssignRoleUsers();
   const updateDataScopeMutation = useUpdateRoleDataScope();
   const status = useStatusToggle<Role>({
-    toggle: (role, enabled) => toggleStatusMutation.mutateAsync({ id: role.id, values: { status: enabled ? 'enabled' : 'disabled' } }),
-    confirmDisable: (role) => ({ danger: true, title: `确认禁用角色「${role.name}」？`, content: '禁用后持有该角色的用户将不能登录。', okText: '确认禁用' }),
+    toggle: (role, enabled) =>
+      toggleStatusMutation.mutateAsync({ id: role.id, values: { status: enabled ? 'enabled' : 'disabled' } }),
+    confirmDisable: (role) => ({
+      danger: true,
+      title: `确认禁用角色「${role.name}」？`,
+      content: '禁用后持有该角色的用户将不能登录。',
+      okText: '确认禁用',
+    }),
     disabled: (role) => role.code === 'super_admin' || !hasPermission('system:role:update'),
     messages: { disabled: '已禁用' },
   });
@@ -100,10 +114,7 @@ export default function RolesPage() {
     setCheckedPermissionCodes(menuRoleDetailQuery.data?.permissionCodes ?? []);
   }, [menuModalVisible, menuRoleDetailQuery.data]);
 
-  const scopeData = useMemo(
-    () => createAccessScopeData(scopeQuery.data),
-    [scopeQuery.data],
-  );
+  const scopeData = useMemo(() => createAccessScopeData(scopeQuery.data), [scopeQuery.data]);
 
   useEffect(() => {
     if (userModalVisible) setAssignedUserIds((roleUsersQuery.data ?? []).map((u) => u.id));
@@ -122,7 +133,10 @@ export default function RolesPage() {
 
   const handleAssignMenus = async () => {
     if (!menuRole) return;
-    await assignMenusMutation.mutateAsync({ params: { id: menuRole.id }, body: { menuIds: checkedMenuIds, permissionCodes: checkedPermissionCodes } });
+    await assignMenusMutation.mutateAsync({
+      params: { id: menuRole.id },
+      body: { menuIds: checkedMenuIds, permissionCodes: checkedPermissionCodes },
+    });
     Toast.success('页面与权限已更新');
     setMenuModalVisible(false);
   };
@@ -150,7 +164,7 @@ export default function RolesPage() {
   const handleAssignUsers = async () => {
     if (!userRole) return;
     if (userRole.code === 'super_admin' && userRole.tenantId == null) {
-      const admin = roleUsersQuery.data?.find(user => user.username.trim().toLowerCase() === 'admin');
+      const admin = roleUsersQuery.data?.find((user) => user.username.trim().toLowerCase() === 'admin');
       if (admin && !assignedUserIds.includes(admin.id)) {
         Toast.warning('不能移除 admin 管理员用户的超级管理员角色');
         return;
@@ -215,7 +229,12 @@ export default function RolesPage() {
   const columns: ColumnProps<Role>[] = [
     { title: '角色名称', dataIndex: 'name', width: 160, render: renderEllipsis },
     { title: '角色编码', dataIndex: 'code', width: 160, render: renderEllipsis },
-    { title: '描述', dataIndex: 'description', minWidth: 200, render: (_v, record) => renderEllipsis(record.description) },
+    {
+      title: '描述',
+      dataIndex: 'description',
+      minWidth: 200,
+      render: (_v, record) => renderEllipsis(record.description),
+    },
     {
       title: '数据权限',
       dataIndex: 'dataScope',
@@ -230,7 +249,13 @@ export default function RolesPage() {
       title: '用户',
       dataIndex: 'userPreview',
       width: 180,
-      render: (_: unknown, record: Role) => <UserPreviewCell preview={record.userPreview} count={record.userCount} scope={{ type: 'role', id: record.id, name: record.name }} />,
+      render: (_: unknown, record: Role) => (
+        <UserPreviewCell
+          preview={record.userPreview}
+          count={record.userCount}
+          scope={{ type: 'role', id: record.id, name: record.name }}
+        />
+      ),
     },
     createdAtColumn,
     status.column(),
@@ -243,34 +268,54 @@ export default function RolesPage() {
         page={page}
         filters={['keyword', 'status', ['startTime', 'endTime']]}
         overrides={{
-          startTime: (p) => <DateRangeFilter placeholder={["开始时间", "结束时间"]} {...p.bindRange(['startTime', 'endTime'])} />,
+          startTime: (p) => (
+            <DateRangeFilter placeholder={['开始时间', '结束时间']} {...p.bindRange(['startTime', 'endTime'])} />
+          ),
         }}
         create={<CreateButton permission="system:role:create" onClick={roleModal.openCreate} />}
-        actions={<ExportButton entity="system.roles" query={filterQuery} pageIds={tableProps.dataSource?.map(row => row.id)} />}
+        actions={
+          <ExportButton
+            entity="system.roles"
+            query={filterQuery}
+            pageIds={tableProps.dataSource?.map((row) => row.id)}
+          />
+        }
         filterTitle="角色筛选"
         actionTitle="角色操作"
       />
 
-      <ConfigurableTable<Role>
-        columns={columns}
-        {...tableProps}
-      />
+      <ConfigurableTable<Role> columns={columns} {...tableProps} />
 
       {/* 创建/编辑 Modal */}
       <EditFormModal modal={roleModal} width={480}>
-        <Form.Input field="name" label="角色名称" placeholder="请输入角色名称" rules={[{ required: true, message: '请输入角色名称' }]} />
-        <Form.Input field="code" label="角色编码" placeholder="请输入角色编码" rules={[{ required: true, message: '请输入角色编码' }]} />
+        <Form.Input
+          field="name"
+          label="角色名称"
+          placeholder="请输入角色名称"
+          rules={[{ required: true, message: '请输入角色名称' }]}
+        />
+        <Form.Input
+          field="code"
+          label="角色编码"
+          placeholder="请输入角色编码"
+          rules={[{ required: true, message: '请输入角色编码' }]}
+        />
         <Form.Input field="description" label="描述" placeholder="请输入描述" />
-        {canListDepartments && <Form.TreeSelect
-          field="deptScopeIds"
-          label="管理范围"
-          placeholder="默认全员（用于工作流「角色」审批人按部门过滤）"
-          multiple
-          filterTreeNode
-          treeData={departmentTreeToTreeData(deptTree)}
+        {canListDepartments && (
+          <Form.TreeSelect
+            field="deptScopeIds"
+            label="管理范围"
+            placeholder="默认全员（用于工作流「角色」审批人按部门过滤）"
+            multiple
+            filterTreeNode
+            treeData={departmentTreeToTreeData(deptTree)}
+            style={{ width: '100%' }}
+          />
+        )}
+        <Form.Select
+          field="status"
+          label="状态"
           style={{ width: '100%' }}
-        />}
-        <Form.Select field="status" label="状态" style={{ width: '100%' }}
           disabled={editingRole?.code === 'super_admin'}
           optionList={statusOptions}
           placeholder="请选择状态"
@@ -284,7 +329,7 @@ export default function RolesPage() {
         onCancel={() => setMenuModalVisible(false)}
         width="min(1120px, 94vw)"
         bodyStyle={{ padding: 16, overflow: 'auto' }}
-        footer={(
+        footer={
           <ModalFooter
             onCancel={() => setMenuModalVisible(false)}
             onOk={handleAssignMenus}
@@ -292,7 +337,7 @@ export default function RolesPage() {
             loading={assignMenusMutation.isPending}
             disabled={!menuRoleDetailQuery.isSuccess || !scopeQuery.isSuccess || scopeQuery.isFetching}
           />
-        )}
+        }
       >
         <PermissionScopeWorkspace
           data={scopeData}
@@ -332,7 +377,7 @@ export default function RolesPage() {
         visible={userEditorOpen}
         onCancel={() => setUserModalVisible(false)}
         width={720}
-        footer={(
+        footer={
           <ModalFooter
             onCancel={() => setUserModalVisible(false)}
             onOk={handleAssignUsers}
@@ -340,7 +385,7 @@ export default function RolesPage() {
             loading={assignUsersMutation.isPending}
             disabled={!roleUsersQuery.isSuccess || !allUsersQuery.isSuccess}
           />
-        )}
+        }
       >
         {allUsersQuery.isFetching || roleUsersQuery.isFetching ? (
           <div style={{ display: 'flex', justifyContent: 'center', padding: 40 }}>
@@ -350,9 +395,11 @@ export default function RolesPage() {
           <UserTransferSelect
             dataSource={allUsers}
             value={assignedUserIds}
-            onChange={ids => {
-              const admin = userRole?.code === 'super_admin' && userRole.tenantId == null
-                ? roleUsersQuery.data?.find(user => user.username.trim().toLowerCase() === 'admin') : undefined;
+            onChange={(ids) => {
+              const admin =
+                userRole?.code === 'super_admin' && userRole.tenantId == null
+                  ? roleUsersQuery.data?.find((user) => user.username.trim().toLowerCase() === 'admin')
+                  : undefined;
               if (admin && !ids.includes(admin.id)) {
                 Toast.warning('不能移除 admin 管理员用户的超级管理员角色');
                 return;

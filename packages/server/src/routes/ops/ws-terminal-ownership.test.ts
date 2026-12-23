@@ -67,8 +67,12 @@ function makeWs(): FakeWs {
   return {
     sent,
     closed,
-    send: (data: string) => { sent.push(data); },
-    close: (code?: number) => { closed.push({ code }); },
+    send: (data: string) => {
+      sent.push(data);
+    },
+    close: (code?: number) => {
+      closed.push({ code });
+    },
   };
 }
 

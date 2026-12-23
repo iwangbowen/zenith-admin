@@ -25,8 +25,12 @@ export interface DbConnectionBudget extends DbConnectionBudgetInput {
   level: 'ok' | 'warn' | 'error';
 }
 
-export function computeDbConnectionBudget(input: DbConnectionBudgetInput, pgMaxConnections: number): DbConnectionBudget {
-  const total = input.business + input.pgboss + input.mastraStorage + input.mastraVector + input.mastraObservability + input.listen;
+export function computeDbConnectionBudget(
+  input: DbConnectionBudgetInput,
+  pgMaxConnections: number,
+): DbConnectionBudget {
+  const total =
+    input.business + input.pgboss + input.mastraStorage + input.mastraVector + input.mastraObservability + input.listen;
   const ratio = pgMaxConnections > 0 ? total / pgMaxConnections : 0;
   return {
     ...input,
@@ -63,7 +67,9 @@ export function assertDbConnectionBudget(log: { warn(msg: string): void }): DbCo
   const detail = `business=${budget.business} pgboss=${budget.pgboss} mastra=${budget.mastraStorage}+${budget.mastraVector}+${budget.mastraObservability} listen=${budget.listen} total=${budget.total} pgMax=${budget.pgMaxConnections} (${(budget.ratio * 100).toFixed(0)}%)`;
   if (budget.level === 'error') {
     if (!config.isDevelopment) {
-      throw new Error(`[db-budget] 单进程连接预算超过 PG_MAX_CONNECTIONS，拒绝启动：${detail}。请调小连接池上限、检查 PG_MAX_CONNECTIONS 声明值或降低副本数`);
+      throw new Error(
+        `[db-budget] 单进程连接预算超过 PG_MAX_CONNECTIONS，拒绝启动：${detail}。请调小连接池上限、检查 PG_MAX_CONNECTIONS 声明值或降低副本数`,
+      );
     }
     log.warn(`[db-budget] 单进程连接预算超过 PG_MAX_CONNECTIONS（开发环境仅告警）：${detail}`);
   } else if (budget.level === 'warn') {

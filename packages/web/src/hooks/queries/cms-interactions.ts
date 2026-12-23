@@ -16,39 +16,60 @@ export const cmsInteractionKeys = {
   ...resource.keys,
   stats: (id: number | undefined) => contractKey(cmsInteractionContract.stats, { params: { id: id ?? 0 } }),
   texts: (id: number | undefined, questionId: number | undefined, page: number, pageSize: number, keyword: string) =>
-    contractKey(cmsInteractionContract.texts, { params: { id: id ?? 0 }, query: { questionId: questionId ?? 0, page, pageSize, keyword: keyword || undefined } }),
+    contractKey(cmsInteractionContract.texts, {
+      params: { id: id ?? 0 },
+      query: { questionId: questionId ?? 0, page, pageSize, keyword: keyword || undefined },
+    }),
   /** 全部文本答案分页查询的前缀键（搜索 / 重置后整体失效） */
   textsAll: contractKey(cmsInteractionContract.texts),
   cross: (id: number | undefined, x: number | undefined, y: number | undefined) =>
-    contractKey(cmsInteractionContract.crossStats, { params: { id: id ?? 0 }, query: { xQuestionId: x ?? 0, yQuestionId: y ?? 0 } }),
-  trend: (id: number | undefined, days: number) => contractKey(cmsInteractionContract.trend, { params: { id: id ?? 0 }, query: { days } }),
+    contractKey(cmsInteractionContract.crossStats, {
+      params: { id: id ?? 0 },
+      query: { xQuestionId: x ?? 0, yQuestionId: y ?? 0 },
+    }),
+  trend: (id: number | undefined, days: number) =>
+    contractKey(cmsInteractionContract.trend, { params: { id: id ?? 0 }, query: { days } }),
   responseLists: contractKey(cmsInteractionContract.responses),
-  responseList: (params: CmsInteractionResponseListParams) => contractKey(cmsInteractionContract.responses, { query: params }),
+  responseList: (params: CmsInteractionResponseListParams) =>
+    contractKey(cmsInteractionContract.responses, { query: params }),
   /** 可选问卷下拉就是一次列表查询，处在 `lists` 前缀之下：凡失效列表即同时失效下拉 */
-  options: (siteId: number | undefined) => contractKey(cmsInteractionContract.list, { query: { siteId: siteId ?? 0, ...OPTIONS_PAGE } }),
+  options: (siteId: number | undefined) =>
+    contractKey(cmsInteractionContract.list, { query: { siteId: siteId ?? 0, ...OPTIONS_PAGE } }),
 };
 
 /** 站点下全部互动问卷（下拉筛选用，最多 200 条）；返回分页载荷，取 `data.list` */
 export function useCmsInteractionOptions(siteId: number | undefined) {
-  return useApiQuery(cmsInteractionContract.list, { query: { siteId: siteId ?? 0, ...OPTIONS_PAGE } }, {
-    enabled: siteId !== undefined,
-  });
+  return useApiQuery(
+    cmsInteractionContract.list,
+    { query: { siteId: siteId ?? 0, ...OPTIONS_PAGE } },
+    {
+      enabled: siteId !== undefined,
+    },
+  );
 }
 
 export const useCmsInteractionList = resource.useList;
 export const useCmsInteractionDetail = resource.useDetail;
 
 export function useCmsInteractionStats(id: number | undefined, enabled = true) {
-  return useApiQuery(cmsInteractionContract.stats, { params: { id: id ?? 0 } }, {
-    enabled: enabled && id !== undefined,
-  });
+  return useApiQuery(
+    cmsInteractionContract.stats,
+    { params: { id: id ?? 0 } },
+    {
+      enabled: enabled && id !== undefined,
+    },
+  );
 }
 
 export function useCmsInteractionResponseList(params: CmsInteractionResponseListParams, enabled = true) {
-  return useApiQuery(cmsInteractionContract.responses, { query: params }, {
-    placeholderData: keepPreviousData,
-    enabled,
-  });
+  return useApiQuery(
+    cmsInteractionContract.responses,
+    { query: params },
+    {
+      placeholderData: keepPreviousData,
+      enabled,
+    },
+  );
 }
 
 /** 文本 / 日期 /「其他」填空答案分页 */
@@ -60,13 +81,17 @@ export function useCmsInteractionTexts(
   keyword: string,
   enabled = true,
 ) {
-  return useApiQuery(cmsInteractionContract.texts, {
-    params: { id: id ?? 0 },
-    query: { questionId: questionId ?? 0, page, pageSize, keyword: keyword || undefined },
-  }, {
-    placeholderData: keepPreviousData,
-    enabled: enabled && id !== undefined && questionId !== undefined,
-  });
+  return useApiQuery(
+    cmsInteractionContract.texts,
+    {
+      params: { id: id ?? 0 },
+      query: { questionId: questionId ?? 0, page, pageSize, keyword: keyword || undefined },
+    },
+    {
+      placeholderData: keepPreviousData,
+      enabled: enabled && id !== undefined && questionId !== undefined,
+    },
+  );
 }
 
 export function useCmsInteractionCrossStats(
@@ -75,18 +100,26 @@ export function useCmsInteractionCrossStats(
   yQuestionId: number | undefined,
   enabled = true,
 ) {
-  return useApiQuery(cmsInteractionContract.crossStats, {
-    params: { id: id ?? 0 },
-    query: { xQuestionId: xQuestionId ?? 0, yQuestionId: yQuestionId ?? 0 },
-  }, {
-    enabled: enabled && id !== undefined && xQuestionId !== undefined && yQuestionId !== undefined,
-  });
+  return useApiQuery(
+    cmsInteractionContract.crossStats,
+    {
+      params: { id: id ?? 0 },
+      query: { xQuestionId: xQuestionId ?? 0, yQuestionId: yQuestionId ?? 0 },
+    },
+    {
+      enabled: enabled && id !== undefined && xQuestionId !== undefined && yQuestionId !== undefined,
+    },
+  );
 }
 
 export function useCmsInteractionTrend(id: number | undefined, days: number, enabled = true) {
-  return useApiQuery(cmsInteractionContract.trend, { params: { id: id ?? 0 }, query: { days } }, {
-    enabled: enabled && id !== undefined,
-  });
+  return useApiQuery(
+    cmsInteractionContract.trend,
+    { params: { id: id ?? 0 }, query: { days } },
+    {
+      enabled: enabled && id !== undefined,
+    },
+  );
 }
 
 /**

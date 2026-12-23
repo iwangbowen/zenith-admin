@@ -2,8 +2,21 @@ import { escapeHtml } from '@zenith/shared/core';
 import { badRequest, conflict } from '@/mocks/utils/handlers';
 import { mock } from '@/mocks/utils/contract';
 import { removeByIds, requireItem } from '@/mocks/utils/crud';
-import { CMS_DEFAULT_THEME_WIDGET_SLOTS, CMS_WIDGET_HIGH_FANOUT_THRESHOLD, CMS_WIDGET_RENDERER_KEYS, CMS_WIDGET_RENDERER_LABELS, cmsWidgetContract } from '@zenith/shared/cms';
-import type { CmsResolvedWidget, CmsResolvedWidgetItem, CmsWidget, CmsWidgetData, CmsWidgetSlot, CmsWidgetSourceReference } from '@zenith/shared/cms';
+import {
+  CMS_DEFAULT_THEME_WIDGET_SLOTS,
+  CMS_WIDGET_HIGH_FANOUT_THRESHOLD,
+  CMS_WIDGET_RENDERER_KEYS,
+  CMS_WIDGET_RENDERER_LABELS,
+  cmsWidgetContract,
+} from '@zenith/shared/cms';
+import type {
+  CmsResolvedWidget,
+  CmsResolvedWidgetItem,
+  CmsWidget,
+  CmsWidgetData,
+  CmsWidgetSlot,
+  CmsWidgetSourceReference,
+} from '@zenith/shared/cms';
 import {
   getNextCmsWidgetId,
   getNextCmsWidgetRefId,
@@ -32,40 +45,52 @@ function resolveItems(widget: CmsWidget, draft = false): CmsResolvedWidgetItem[]
   const data = draft ? widget.draftData : widget.publishedData;
   if (!data) return [];
   return data.items.flatMap((item): CmsResolvedWidgetItem[] => {
-    const content = item.sourceType === 'content'
-      ? mockCmsContents.find((entry) => entry.id === item.sourceId && entry.status === 'published')
-      : null;
-    const channel = item.sourceType === 'channel'
-      ? mockCmsChannels.find((entry) => entry.id === item.sourceId && entry.status === 'enabled')
-      : null;
+    const content =
+      item.sourceType === 'content'
+        ? mockCmsContents.find((entry) => entry.id === item.sourceId && entry.status === 'published')
+        : null;
+    const channel =
+      item.sourceType === 'channel'
+        ? mockCmsChannels.find((entry) => entry.id === item.sourceId && entry.status === 'enabled')
+        : null;
     if (item.sourceType !== 'manual' && !content && !channel) return [];
-    return [{
-      id: item.id,
-      sourceType: item.sourceType,
-      sourceId: item.sourceId ?? null,
-      title: item.title || content?.title || channel?.name || '',
-      summary: item.summary || content?.summary || channel?.seoDescription || null,
-      url: item.url
-        || (content ? `/${mockCmsChannels.find((entry) => entry.id === content.channelId)?.path ?? 'content'}/${content.slug ?? content.id}.html` : null)
-        || (channel ? `/${channel.path}/` : null),
-      image: item.image || content?.coverImage || channel?.image || null,
-      displayDate: item.displayDate || content?.publishedAt || null,
-    }];
+    return [
+      {
+        id: item.id,
+        sourceType: item.sourceType,
+        sourceId: item.sourceId ?? null,
+        title: item.title || content?.title || channel?.name || '',
+        summary: item.summary || content?.summary || channel?.seoDescription || null,
+        url:
+          item.url ||
+          (content
+            ? `/${mockCmsChannels.find((entry) => entry.id === content.channelId)?.path ?? 'content'}/${content.slug ?? content.id}.html`
+            : null) ||
+          (channel ? `/${channel.path}/` : null),
+        image: item.image || content?.coverImage || channel?.image || null,
+        displayDate: item.displayDate || content?.publishedAt || null,
+      },
+    ];
   });
 }
 
 function renderPreview(widget: CmsResolvedWidget): string {
-  const entries = widget.items.map((item) => {
-    const title = item.url
-      ? `<a href="${escapeHtml(item.url)}">${escapeHtml(item.title)}</a>`
-      : `<span>${escapeHtml(item.title)}</span>`;
-    const image = item.image ? `<img src="${escapeHtml(item.image)}" alt="${escapeHtml(item.title)}">` : '';
-    const summary = item.summary ? `<p>${escapeHtml(item.summary)}</p>` : '';
-    if (widget.rendererKey === 'list-grid') return `<article class="card">${image}<div>${title}${summary}</div></article>`;
-    if (widget.rendererKey === 'list-carousel') return `<article class="slide">${image}<strong>${title}</strong></article>`;
-    return `<div class="row">${title}${summary}</div>`;
-  }).join('');
-  const bodyClass = widget.rendererKey === 'list-grid' ? 'grid' : widget.rendererKey === 'list-carousel' ? 'carousel' : 'sidebar';
+  const entries = widget.items
+    .map((item) => {
+      const title = item.url
+        ? `<a href="${escapeHtml(item.url)}">${escapeHtml(item.title)}</a>`
+        : `<span>${escapeHtml(item.title)}</span>`;
+      const image = item.image ? `<img src="${escapeHtml(item.image)}" alt="${escapeHtml(item.title)}">` : '';
+      const summary = item.summary ? `<p>${escapeHtml(item.summary)}</p>` : '';
+      if (widget.rendererKey === 'list-grid')
+        return `<article class="card">${image}<div>${title}${summary}</div></article>`;
+      if (widget.rendererKey === 'list-carousel')
+        return `<article class="slide">${image}<strong>${title}</strong></article>`;
+      return `<div class="row">${title}${summary}</div>`;
+    })
+    .join('');
+  const bodyClass =
+    widget.rendererKey === 'list-grid' ? 'grid' : widget.rendererKey === 'list-carousel' ? 'carousel' : 'sidebar';
   return `<style>.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}.card,.sidebar{border:1px solid #ddd;border-radius:10px;padding:14px}.card img,.slide img{width:100%;aspect-ratio:16/9;object-fit:cover}.carousel{display:flex;gap:12px;overflow:auto}.slide{min-width:260px}.row{padding:9px 0;border-bottom:1px solid #eee}a{color:#3451b2;text-decoration:none}p{color:#666;font-size:12px}</style><section class="${bodyClass}"><h2>${escapeHtml(widget.name)}</h2>${entries}</section>`;
 }
 
@@ -83,9 +108,25 @@ function cloneItems(value: CmsWidgetData | null | undefined): CmsWidgetData {
 
 function themeSlots(siteId: number): CmsWidgetSlot[] {
   const site = requireItem(mockCmsSites, siteId, '站点不存在', { status: 404 });
-  const definitions = site.theme === 'default' ? CMS_DEFAULT_THEME_WIDGET_SLOTS : [{ key: 'home.sidebar', label: '首页侧栏', allowedTypes: ['manual-list'], rendererKeys: CMS_WIDGET_RENDERER_KEYS }] as const;
-  return definitions.map((definition) => ({ ...definition, allowedTypes: [...definition.allowedTypes], rendererKeys: [...definition.rendererKeys],
-    binding: mockCmsWidgetRefs.find((ref) => ref.siteId === siteId && ref.ownerType === 'theme_slot' && ref.field === definition.key) ?? null,
+  const definitions =
+    site.theme === 'default'
+      ? CMS_DEFAULT_THEME_WIDGET_SLOTS
+      : ([
+          {
+            key: 'home.sidebar',
+            label: '首页侧栏',
+            allowedTypes: ['manual-list'],
+            rendererKeys: CMS_WIDGET_RENDERER_KEYS,
+          },
+        ] as const);
+  return definitions.map((definition) => ({
+    ...definition,
+    allowedTypes: [...definition.allowedTypes],
+    rendererKeys: [...definition.rendererKeys],
+    binding:
+      mockCmsWidgetRefs.find(
+        (ref) => ref.siteId === siteId && ref.ownerType === 'theme_slot' && ref.field === definition.key,
+      ) ?? null,
   }));
 }
 
@@ -111,20 +152,24 @@ function submitMockWidgetRefresh(siteId: number, eventKey?: string) {
   return task;
 }
 
-export function submitMockCmsWidgetSourceRefresh(
-  sourceType: 'content' | 'channel',
-  sourceIds: number[],
-) {
+export function submitMockCmsWidgetSourceRefresh(sourceType: 'content' | 'channel', sourceIds: number[]) {
   const ids = new Set(sourceIds);
-  const channelSiteIds = sourceType === 'channel'
-    ? new Set(mockCmsChannels.filter((channel) => ids.has(channel.id)).map((channel) => channel.siteId))
-    : null;
-  const siteIds = new Set(mockCmsWidgets
-    .filter((widget) => widget.status === 'published' && (
-      (channelSiteIds?.has(widget.siteId) ?? false)
-      || widget.publishedData?.items.some((item) => item.sourceType === 'content' && item.sourceId && ids.has(item.sourceId))
-    ))
-    .map((widget) => widget.siteId));
+  const channelSiteIds =
+    sourceType === 'channel'
+      ? new Set(mockCmsChannels.filter((channel) => ids.has(channel.id)).map((channel) => channel.siteId))
+      : null;
+  const siteIds = new Set(
+    mockCmsWidgets
+      .filter(
+        (widget) =>
+          widget.status === 'published' &&
+          ((channelSiteIds?.has(widget.siteId) ?? false) ||
+            widget.publishedData?.items.some(
+              (item) => item.sourceType === 'content' && item.sourceId && ids.has(item.sourceId),
+            )),
+      )
+      .map((widget) => widget.siteId),
+  );
   for (const siteId of siteIds) submitMockWidgetRefresh(siteId);
 }
 
@@ -142,11 +187,16 @@ export const cmsWidgetsHandlers = [
     const { siteId } = body;
     const { slotKey } = params;
     const definition = themeSlots(siteId).find((slot) => slot.key === slotKey);
-    if (!definition || !definition.rendererKeys.includes(body.rendererKey)) return badRequest('当前主题插槽不支持所选展示模板', { status: 400 });
-    const widget = body.widgetId ? mockCmsWidgets.find((entry) => entry.id === body.widgetId && entry.siteId === siteId) : null;
-    if (body.widgetId && (!widget || widget.status !== 'published' || !definition.allowedTypes.includes(widget.type))) return badRequest('请选择本站已发布且符合插槽类型的页面部件', { status: 400 });
-    const index = mockCmsWidgetRefs.findIndex((ref) =>
-      ref.siteId === siteId && ref.ownerType === 'theme_slot' && ref.field === slotKey);
+    if (!definition || !definition.rendererKeys.includes(body.rendererKey))
+      return badRequest('当前主题插槽不支持所选展示模板', { status: 400 });
+    const widget = body.widgetId
+      ? mockCmsWidgets.find((entry) => entry.id === body.widgetId && entry.siteId === siteId)
+      : null;
+    if (body.widgetId && (!widget || widget.status !== 'published' || !definition.allowedTypes.includes(widget.type)))
+      return badRequest('请选择本站已发布且符合插槽类型的页面部件', { status: 400 });
+    const index = mockCmsWidgetRefs.findIndex(
+      (ref) => ref.siteId === siteId && ref.ownerType === 'theme_slot' && ref.field === slotKey,
+    );
     if (index >= 0) mockCmsWidgetRefs.splice(index, 1);
     if (widget) {
       mockCmsWidgetRefs.push({
@@ -225,24 +275,30 @@ export const cmsWidgetsHandlers = [
     const refs = mockCmsWidgets.flatMap((widget): CmsWidgetSourceReference[] => {
       if (widget.status !== 'published' || !widget.publishedData) return [];
       return widget.publishedData.items
-        .filter((item) => (
-          item.sourceType === sourceType && item.sourceId === sourceId
-        ) || (
-          sourceType === 'channel'
-          && item.sourceType === 'content'
-          && mockCmsContents.some((content) => content.id === item.sourceId && content.channelId === sourceId)
-        ))
-        .flatMap((item): CmsWidgetSourceReference[] => (item.sourceType === 'manual' || item.sourceId == null ? [] : [{
-          widgetId: widget.id,
-          widgetName: widget.name,
-          widgetCode: widget.code,
-          itemId: item.id,
-          sourceType: item.sourceType,
-          sourceId: item.sourceId,
-          referenceCount: widget.referenceCount,
-          impactCount: widget.impactCount,
-          highFanout: widget.highFanout,
-        }]));
+        .filter(
+          (item) =>
+            (item.sourceType === sourceType && item.sourceId === sourceId) ||
+            (sourceType === 'channel' &&
+              item.sourceType === 'content' &&
+              mockCmsContents.some((content) => content.id === item.sourceId && content.channelId === sourceId)),
+        )
+        .flatMap((item): CmsWidgetSourceReference[] =>
+          item.sourceType === 'manual' || item.sourceId == null
+            ? []
+            : [
+                {
+                  widgetId: widget.id,
+                  widgetName: widget.name,
+                  widgetCode: widget.code,
+                  itemId: item.id,
+                  sourceType: item.sourceType,
+                  sourceId: item.sourceId,
+                  referenceCount: widget.referenceCount,
+                  impactCount: widget.impactCount,
+                  highFanout: widget.highFanout,
+                },
+              ],
+        );
     });
     return ok(refs);
   }),
@@ -343,10 +399,11 @@ export const cmsWidgetsHandlers = [
       return conflict('页面部件草稿已被其他人更新，请刷新后再编辑', { status: 409 });
     }
     const nextRemark = body.remark == null ? null : body.remark;
-    const changed = body.draftData !== undefined
-      || (body.name !== undefined && body.name !== widget.name)
-      || (body.defaultRendererKey !== undefined && body.defaultRendererKey !== widget.defaultRendererKey)
-      || (body.remark !== undefined && nextRemark !== widget.remark);
+    const changed =
+      body.draftData !== undefined ||
+      (body.name !== undefined && body.name !== widget.name) ||
+      (body.defaultRendererKey !== undefined && body.defaultRendererKey !== widget.defaultRendererKey) ||
+      (body.remark !== undefined && nextRemark !== widget.remark);
     if (body.name !== undefined) widget.name = body.name;
     if (body.draftData !== undefined) widget.draftData = cloneItems(body.draftData);
     if (body.defaultRendererKey !== undefined) widget.defaultRendererKey = body.defaultRendererKey;

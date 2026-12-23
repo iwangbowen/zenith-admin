@@ -8,7 +8,19 @@ import { copyTextWithToast } from '@/utils/clipboard';
 
 function StatBlock({ icon, label, value }: Readonly<{ icon: React.ReactNode; label: string; value: React.ReactNode }>) {
   return (
-    <div style={{ flex: 1, minWidth: 160, background: '#fff', border: '1px solid var(--m-border)', borderRadius: 12, padding: '16px 18px', display: 'flex', alignItems: 'center', gap: 12 }}>
+    <div
+      style={{
+        flex: 1,
+        minWidth: 160,
+        background: '#fff',
+        border: '1px solid var(--m-border)',
+        borderRadius: 12,
+        padding: '16px 18px',
+        display: 'flex',
+        alignItems: 'center',
+        gap: 12,
+      }}
+    >
       <div style={{ color: 'var(--m-primary)' }}>{icon}</div>
       <div>
         <div style={{ fontSize: 20, fontWeight: 700 }}>{value}</div>
@@ -34,7 +46,13 @@ export default function InvitePage() {
   ];
 
   if (summaryQuery.isFetching && !summary) {
-    return <MemberPage title="邀请有礼"><div className="m-loading-wrap"><Spin /></div></MemberPage>;
+    return (
+      <MemberPage title="邀请有礼">
+        <div className="m-loading-wrap">
+          <Spin />
+        </div>
+      </MemberPage>
+    );
   }
 
   return (
@@ -43,23 +61,34 @@ export default function InvitePage() {
       <div
         style={{
           background: 'linear-gradient(135deg, var(--m-primary) 0%, var(--m-primary-dark) 100%)',
-          borderRadius: 12, padding: '22px 24px', color: '#fff', marginBottom: 16,
+          borderRadius: 12,
+          padding: '22px 24px',
+          color: '#fff',
+          marginBottom: 16,
         }}
       >
         <div style={{ fontSize: 13, opacity: 0.85, marginBottom: 6 }}>我的邀请码</div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-          <span style={{ fontSize: 30, fontWeight: 800, letterSpacing: 4, fontFamily: 'monospace' }}>{summary?.inviteCode}</span>
-          <Button size="small" icon={<Copy size={13} />} onClick={() => summary && void copy(summary.inviteCode, '邀请码已复制')}>
+          <span style={{ fontSize: 30, fontWeight: 800, letterSpacing: 4, fontFamily: 'monospace' }}>
+            {summary?.inviteCode}
+          </span>
+          <Button
+            size="small"
+            icon={<Copy size={13} />}
+            onClick={() => summary && void copy(summary.inviteCode, '邀请码已复制')}
+          >
             复制
           </Button>
-          <Button size="small" theme="solid" style={{ background: 'rgba(255,255,255,0.22)' }}
-            onClick={() => void copy(inviteLink, '邀请链接已复制')}>
+          <Button
+            size="small"
+            theme="solid"
+            style={{ background: 'rgba(255,255,255,0.22)' }}
+            onClick={() => void copy(inviteLink, '邀请链接已复制')}
+          >
             复制邀请链接
           </Button>
         </div>
-        <div style={{ fontSize: 12, opacity: 0.8, marginTop: 10 }}>
-          好友通过你的邀请码注册成功后，奖励自动到账。
-        </div>
+        <div style={{ fontSize: 12, opacity: 0.8, marginTop: 10 }}>好友通过你的邀请码注册成功后，奖励自动到账。</div>
       </div>
 
       {/* 统计 */}

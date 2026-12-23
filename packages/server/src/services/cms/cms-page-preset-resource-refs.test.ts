@@ -22,13 +22,24 @@ function resourceExecutor(resources: Array<{ id: number; siteId: number }>) {
   return { executor: executor as unknown as DbExecutor, deleted, inserted, selected, from };
 }
 
-beforeEach(() => { vi.clearAllMocks(); mocks.select.mockReset(); });
+beforeEach(() => {
+  vi.clearAllMocks();
+  mocks.select.mockReset();
+});
 
 describe('CMS 页面预设版本资源引用', () => {
   it('protects resources in immutable blocks and parameter defaults stored in block properties', async () => {
-    const { executor, deleted, inserted, from } = resourceExecutor([{ id: 11, siteId: 3 }, { id: 12, siteId: 3 }, { id: 13, siteId: 3 }]);
+    const { executor, deleted, inserted, from } = resourceExecutor([
+      { id: 11, siteId: 3 },
+      { id: 12, siteId: 3 },
+      { id: 13, siteId: 3 },
+    ]);
     const version = {
-      id: 901, presetId: 9, siteId: 3, version: 2, name: '仅标题 cms-res://99',
+      id: 901,
+      presetId: 9,
+      siteId: 3,
+      version: 2,
+      name: '仅标题 cms-res://99',
       blocks: [
         { id: 'hero', type: 'banner', props: { image: 'cms-res://11', mobileImage: 'cms-res://12' } },
         { id: 'gallery', type: 'gallery', props: { images: [{ url: 'cms-res://13' }, { url: 'cms-res://11' }] } },
@@ -42,16 +53,24 @@ describe('CMS 页面预设版本资源引用', () => {
     expect(from).toHaveBeenCalledWith(cmsResources);
     // 只替换当前版本的引用，不能清掉同一预设的历史版本或其他站点引用。
     expect(new PgDialect().sqlToQuery(deleted.mock.calls[0][0]).params).toEqual([3, 'page_preset_version', 901]);
-    expect(inserted).toHaveBeenCalledWith([11, 12, 13].map((resourceId) => ({
-      siteId: 3, resourceId, ownerType: 'page_preset_version', ownerId: 901, field: 'blocks',
-    })));
+    expect(inserted).toHaveBeenCalledWith(
+      [11, 12, 13].map((resourceId) => ({
+        siteId: 3,
+        resourceId,
+        ownerType: 'page_preset_version',
+        ownerId: 901,
+        field: 'blocks',
+      })),
+    );
   });
 
   it('rejects a resource from another site before inserting preset references', async () => {
     const { executor, inserted } = resourceExecutor([{ id: 11, siteId: 4 }]);
-    await expect(syncCmsResourceRefs(executor, 'page_preset_version', 901, 3, {
-      blocks: [{ props: { image: 'cms-res://11' } }],
-    })).rejects.toThrow('素材句柄不属于当前站点');
+    await expect(
+      syncCmsResourceRefs(executor, 'page_preset_version', 901, 3, {
+        blocks: [{ props: { image: 'cms-res://11' } }],
+      }),
+    ).rejects.toThrow('素材句柄不属于当前站点');
     expect(inserted).not.toHaveBeenCalled();
   });
 
@@ -64,11 +83,15 @@ describe('CMS 页面预设版本资源引用', () => {
       expect(compiled.params).toContain(901);
       return [{ id: 901, title: '活动专题', version: 2 }];
     });
-    mocks.select.mockImplementation(() => ({ from: (table: unknown) => ({ where: (condition: SQL) => where(table, condition) }) }));
+    mocks.select.mockImplementation(() => ({
+      from: (table: unknown) => ({ where: (condition: SQL) => where(table, condition) }),
+    }));
 
     const refs = await listCmsResourceRefDetails(11, 3);
 
-    expect(refs).toEqual([expect.objectContaining({ kind: 'page_preset_version', id: 901, title: '活动专题（版本 2）', field: 'blocks' })]);
+    expect(refs).toEqual([
+      expect.objectContaining({ kind: 'page_preset_version', id: 901, title: '活动专题（版本 2）', field: 'blocks' }),
+    ]);
     expect(where).toHaveBeenCalledTimes(2);
   });
 });

@@ -5,7 +5,12 @@ import { ListSearchToolbar, useCrudOperationColumn } from '@/components/list-pag
 import { Button, Col, Form, Modal, Row, SideSheet, Space, Spin, Tag, Toast, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { useQueryClient } from '@tanstack/react-query';
-import { aiPromptTemplateContract, type AiPromptTemplate, type AiPromptScope, type CreateAiPromptTemplateInput } from '@zenith/shared/ai';
+import {
+  aiPromptTemplateContract,
+  type AiPromptTemplate,
+  type AiPromptScope,
+  type CreateAiPromptTemplateInput,
+} from '@zenith/shared/ai';
 import { ConfigurableTable } from '@/components/ConfigurableTable';
 import { usePermission } from '@/hooks/usePermission';
 import { useServerTableSort, createdAtColumn, EMPTY_PLACEHOLDER, renderEllipsis } from '@/utils/table-columns';
@@ -38,15 +43,27 @@ const scopeFormOptions = [
 ];
 
 function scopeTag(scope: AiPromptScope) {
-  return scope === 'system'
-    ? <Tag color="blue" size="small">系统级</Tag>
-    : <Tag color="green" size="small">用户私有</Tag>;
+  return scope === 'system' ? (
+    <Tag color="blue" size="small">
+      系统级
+    </Tag>
+  ) : (
+    <Tag color="green" size="small">
+      用户私有
+    </Tag>
+  );
 }
 
 function statusTag(enabled: boolean) {
-  return enabled
-    ? <Tag color="green" size="small">启用</Tag>
-    : <Tag color="grey" size="small">禁用</Tag>;
+  return enabled ? (
+    <Tag color="green" size="small">
+      启用
+    </Tag>
+  ) : (
+    <Tag color="grey" size="small">
+      禁用
+    </Tag>
+  );
 }
 
 function normalizeNullable(value: unknown) {
@@ -76,8 +93,13 @@ export default function PromptTemplatesPage() {
     useDetail: useAiPromptDetail,
     defaults: { name: '', content: '', description: '', category: '', scope: 'system', sort: 0, isEnabled: true },
     toValues: (record) => ({
-      name: record.name, content: record.content, description: record.description ?? '', category: record.category ?? '',
-      scope: record.scope, sort: record.sort, isEnabled: record.isEnabled,
+      name: record.name,
+      content: record.content,
+      description: record.description ?? '',
+      category: record.category ?? '',
+      scope: record.scope,
+      sort: record.sort,
+      isEnabled: record.isEnabled,
     }),
     beforeSave: (values) => ({
       name: values.name.trim(),
@@ -139,7 +161,6 @@ export default function PromptTemplatesPage() {
       />
 
       <ConfigurableTable
-
         columns={columns}
 
         empty="暂无提示词模板"
@@ -150,7 +171,12 @@ export default function PromptTemplatesPage() {
       <EditFormModal modal={promptModal} width={660}>
         <Row gutter={16}>
           <Col span={12}>
-            <Form.Input field="name" label="名称" placeholder="请输入名称" rules={[{ required: true, message: '请输入名称' }]} />
+            <Form.Input
+              field="name"
+              label="名称"
+              placeholder="请输入名称"
+              rules={[{ required: true, message: '请输入名称' }]}
+            />
           </Col>
           <Col span={12}>
             <Form.Input field="category" label="分类" placeholder="请输入分类" />
@@ -198,11 +224,25 @@ export default function PromptTemplatesPage() {
         ) : (
           <Space vertical align="start" style={{ width: '100%' }} spacing={12}>
             {(versionsQuery.data ?? []).map((v) => (
-              <div key={v.id} style={{ width: '100%', padding: 12, borderRadius: 'var(--semi-border-radius-medium)', border: '1px solid var(--semi-color-border)' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+              <div
+                key={v.id}
+                style={{
+                  width: '100%',
+                  padding: 12,
+                  borderRadius: 'var(--semi-border-radius-medium)',
+                  border: '1px solid var(--semi-color-border)',
+                }}
+              >
+                <div
+                  style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}
+                >
                   <Space>
-                    <Tag color="blue" size="small">v{v.version}</Tag>
-                    <Typography.Text type="tertiary" size="small">{v.creatorName ?? EMPTY_PLACEHOLDER} · {v.createdAt}</Typography.Text>
+                    <Tag color="blue" size="small">
+                      v{v.version}
+                    </Tag>
+                    <Typography.Text type="tertiary" size="small">
+                      {v.creatorName ?? EMPTY_PLACEHOLDER} · {v.createdAt}
+                    </Typography.Text>
                   </Space>
                   {hasPermission('ai:prompt:edit') && (
                     <Button
@@ -214,13 +254,17 @@ export default function PromptTemplatesPage() {
                           title: `恢复到 v${v.version}？`,
                           content: '当前内容会自动留档为新版本',
                           onOk: async () => {
-                            await restoreVersionMutation.mutateAsync({ params: { id: versionTemplate!.id, versionId: v.id } });
+                            await restoreVersionMutation.mutateAsync({
+                              params: { id: versionTemplate!.id, versionId: v.id },
+                            });
                             Toast.success('已恢复');
                             void queryClient.invalidateQueries({ queryKey: aiPromptKeys.all });
                           },
                         });
                       }}
-                    >恢复此版本</Button>
+                    >
+                      恢复此版本
+                    </Button>
                   )}
                 </div>
                 <Typography.Paragraph

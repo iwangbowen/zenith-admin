@@ -33,13 +33,18 @@ export const memberRechargesExportDefinition = defineExport<Query & Record<strin
   filenamePrefix: '充值记录',
   sourcePath: '/member/recharges',
   sheetName: '充值记录',
-  permissions: { export: 'member:recharge:list', exportRaw: 'member:recharge:export-raw', requireExportRawPermission: true },
+  permissions: {
+    export: 'member:recharge:list',
+    exportRaw: 'member:recharge:export-raw',
+    requireExportRawPermission: true,
+  },
   execution: { mode: 'auto' },
   retention: RETENTION_7_DAYS,
   columns,
   countRows: async (query) => {
     const joinOn = sql`${members.id}::text = ${paymentOrders.bizId}`;
-    const rows = await db.select({ v: sql<number>`count(*)::int` })
+    const rows = await db
+      .select({ v: sql<number>`count(*)::int` })
       .from(paymentOrders)
       .leftJoin(members, joinOn)
       .where(buildRechargeWhere(query));
@@ -49,19 +54,20 @@ export const memberRechargesExportDefinition = defineExport<Query & Record<strin
     const where = buildRechargeWhere(query);
     const joinOn = sql`${members.id}::text = ${paymentOrders.bizId}`;
     return batchIterable(async (limit, offset) => {
-      const rows = await db.select({
-        id: paymentOrders.id,
-        orderNo: paymentOrders.orderNo,
-        memberName: members.nickname,
-        memberPhone: members.phone,
-        amount: paymentOrders.amount,
-        paidAmount: paymentOrders.paidAmount,
-        channel: paymentOrders.channel,
-        payMethod: paymentOrders.payMethod,
-        status: paymentOrders.status,
-        paidAt: paymentOrders.paidAt,
-        createdAt: paymentOrders.createdAt,
-      })
+      const rows = await db
+        .select({
+          id: paymentOrders.id,
+          orderNo: paymentOrders.orderNo,
+          memberName: members.nickname,
+          memberPhone: members.phone,
+          amount: paymentOrders.amount,
+          paidAmount: paymentOrders.paidAmount,
+          channel: paymentOrders.channel,
+          payMethod: paymentOrders.payMethod,
+          status: paymentOrders.status,
+          paidAt: paymentOrders.paidAt,
+          createdAt: paymentOrders.createdAt,
+        })
         .from(paymentOrders)
         .leftJoin(members, joinOn)
         .where(where)

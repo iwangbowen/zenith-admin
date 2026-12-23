@@ -32,7 +32,13 @@ export function collectRouteAccessFacts(routes: readonly RouteEntryLike[]): Map<
     if (route.method === 'ALL') continue;
     const key = `${route.method} ${route.path}`;
     const current = facts.get(key) ?? {
-      auth: false, permission: null, platformOnly: false, audit: null, feature: null, preAuthCount: 0, postAuthCount: 0,
+      auth: false,
+      permission: null,
+      platformOnly: false,
+      audit: null,
+      feature: null,
+      preAuthCount: 0,
+      postAuthCount: 0,
       gateCounts: { auth: 0, platform: 0, guard: 0 },
     };
     const fact = readRouteFact(route.handler);

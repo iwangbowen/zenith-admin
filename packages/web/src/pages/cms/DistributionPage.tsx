@@ -2,7 +2,17 @@ import { useMemo, useState } from 'react';
 import dayjs from 'dayjs';
 import { Col, Form, Row, SideSheet, TabPane, Tabs, Tag, Toast, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
-import { CMS_CONTENT_TYPES, CMS_CONTENT_TYPE_LABELS, CMS_DISTRIBUTION_CONFLICT_STRATEGIES, CMS_DISTRIBUTION_CONFLICT_STRATEGY_LABELS, CMS_DISTRIBUTION_MODES, CMS_DISTRIBUTION_MODE_LABELS, CMS_DISTRIBUTION_RUN_OUTCOME_LABELS, CMS_DISTRIBUTION_TASK_STATUSES, CMS_DISTRIBUTION_TASK_STATUS_LABELS } from '@zenith/shared/cms';
+import {
+  CMS_CONTENT_TYPES,
+  CMS_CONTENT_TYPE_LABELS,
+  CMS_DISTRIBUTION_CONFLICT_STRATEGIES,
+  CMS_DISTRIBUTION_CONFLICT_STRATEGY_LABELS,
+  CMS_DISTRIBUTION_MODES,
+  CMS_DISTRIBUTION_MODE_LABELS,
+  CMS_DISTRIBUTION_RUN_OUTCOME_LABELS,
+  CMS_DISTRIBUTION_TASK_STATUSES,
+  CMS_DISTRIBUTION_TASK_STATUS_LABELS,
+} from '@zenith/shared/cms';
 import type { CmsDistributionRule, CmsDistributionRun } from '@zenith/shared/cms';
 import { flattenChannels } from './channel-tree';
 import { enumValueOf, USER_STATUSES } from '@zenith/shared/core';
@@ -10,7 +20,13 @@ import ConfigurableTable from '@/components/ConfigurableTable';
 import AsyncTaskProgress from '@/components/AsyncTaskProgress';
 import ExportButton from '@/components/ExportButton';
 import { createOperationColumn, type ResponsiveTableAction } from '@/components/ResponsiveTableActions';
-import { EMPTY_PLACEHOLDER, createdAtColumn, dateTimeColumn, renderEllipsis, renderEnabledStatusTag } from '@/utils/table-columns';
+import {
+  EMPTY_PLACEHOLDER,
+  createdAtColumn,
+  dateTimeColumn,
+  renderEllipsis,
+  renderEnabledStatusTag,
+} from '@/utils/table-columns';
 import { formatDateTimeForApi, formatDateTimeRangeForApi } from '@/utils/date';
 import { usePermission } from '@/hooks/usePermission';
 import { useEditModal } from '@/hooks/useEditModal';
@@ -138,7 +154,7 @@ export default function DistributionPage() {
       status: values.status,
       remark: String(values.remark ?? '').trim() || null,
     }),
-    successMessage: ({ isEdit }) => isEdit ? '分发规则已更新' : '分发规则已创建',
+    successMessage: ({ isEdit }) => (isEdit ? '分发规则已更新' : '分发规则已创建'),
   });
   const deleteMutation = useDeleteCmsDistributionRules();
   const runMutation = useRunCmsDistributionRule();
@@ -180,11 +196,8 @@ export default function DistributionPage() {
   }
 
   async function runTaskAction(run: CmsDistributionRun, action: 'cancel' | 'resume' | 'restart') {
-    const mutation = action === 'cancel'
-      ? cancelRunMutation
-      : action === 'resume'
-        ? resumeRunMutation
-        : restartRunMutation;
+    const mutation =
+      action === 'cancel' ? cancelRunMutation : action === 'resume' ? resumeRunMutation : restartRunMutation;
     await mutation.mutateAsync({ params: { id: run.id } });
     Toast.success(action === 'cancel' ? '已请求取消任务' : action === 'resume' ? '任务已恢复' : '任务已重新开始');
     void queryClient.invalidateQueries({ queryKey: cmsDistributionKeys.runs });
@@ -195,7 +208,8 @@ export default function DistributionPage() {
     {
       title: '来源',
       width: 210,
-      render: (_: unknown, row) => `${row.sourceSiteName}${row.sourceChannelName ? ` / ${row.sourceChannelName}` : ' / 全站'}`,
+      render: (_: unknown, row) =>
+        `${row.sourceSiteName}${row.sourceChannelName ? ` / ${row.sourceChannelName}` : ' / 全站'}`,
     },
     {
       title: '目标',
@@ -240,28 +254,35 @@ export default function DistributionPage() {
       desktopInlineKeys: ['run', 'edit'],
       actions: (rule) => {
         const actions: ResponsiveTableAction[] = [];
-        if (hasPermission('cms:distribution:run')) actions.push({
-          key: 'run',
-          label: '执行',
-          onClick: () => void runRule(rule),
-          ...(rule.status !== 'enabled' ? { disabledReason: '规则已停用' } : {}),
-        });
-        if (hasPermission('cms:distribution:update')) actions.push({
-          key: 'edit',
-          label: '编辑',
-          onClick: () => openEdit(rule),
-        }, {
-          key: 'toggle',
-          label: rule.status === 'enabled' ? '停用' : '启用',
-          onClick: () => void toggleRule(rule),
-        });
-        actions.push(deleteAction({
-          hidden: !hasPermission('cms:distribution:delete'),
-          title: `删除分发规则「${rule.name}」？`,
-          content: '已物化内容会保留并解除规则关联；进行中的旧任务会因 revision/rule fence 安全取消。',
-          run: () => deleteMutation.mutateAsync([rule.id]),
-          successMessage: '规则已删除',
-        }));
+        if (hasPermission('cms:distribution:run'))
+          actions.push({
+            key: 'run',
+            label: '执行',
+            onClick: () => void runRule(rule),
+            ...(rule.status !== 'enabled' ? { disabledReason: '规则已停用' } : {}),
+          });
+        if (hasPermission('cms:distribution:update'))
+          actions.push(
+            {
+              key: 'edit',
+              label: '编辑',
+              onClick: () => openEdit(rule),
+            },
+            {
+              key: 'toggle',
+              label: rule.status === 'enabled' ? '停用' : '启用',
+              onClick: () => void toggleRule(rule),
+            },
+          );
+        actions.push(
+          deleteAction({
+            hidden: !hasPermission('cms:distribution:delete'),
+            title: `删除分发规则「${rule.name}」？`,
+            content: '已物化内容会保留并解除规则关联；进行中的旧任务会因 revision/rule fence 安全取消。',
+            run: () => deleteMutation.mutateAsync([rule.id]),
+            successMessage: '规则已删除',
+          }),
+        );
         return actions;
       },
     }),
@@ -273,7 +294,10 @@ export default function DistributionPage() {
     {
       title: '站点范围',
       width: 300,
-      render: (_: unknown, run) => renderEllipsis(`${run.sourceSiteName ?? `#${run.sourceSiteId}`} → ${run.targetSiteName ?? `#${run.targetSiteId}`}`),
+      render: (_: unknown, run) =>
+        renderEllipsis(
+          `${run.sourceSiteName ?? `#${run.sourceSiteId}`} → ${run.targetSiteName ?? `#${run.targetSiteId}`}`,
+        ),
     },
     {
       title: '进度',
@@ -285,14 +309,17 @@ export default function DistributionPage() {
         const text = [
           run.status === 'pending' ? '排队中' : percent != null ? `${percent}%` : null,
           run.progressNote ?? null,
-        ].filter(Boolean).join(' · ');
+        ]
+          .filter(Boolean)
+          .join(' · ');
         return renderEllipsis(text || '执行中…');
       },
     },
     {
       title: '结果',
       width: 260,
-      render: (_: unknown, run) => renderEllipsis(`成功 ${run.succeeded} / 跳过 ${run.skipped} / 冲突 ${run.conflicts} / 失败 ${run.failedCount}`),
+      render: (_: unknown, run) =>
+        renderEllipsis(`成功 ${run.succeeded} / 跳过 ${run.skipped} / 冲突 ${run.conflicts} / 失败 ${run.failedCount}`),
     },
     createdAtColumn,
     {
@@ -301,7 +328,10 @@ export default function DistributionPage() {
       width: 90,
       fixed: 'right',
       render: (value: CmsDistributionRun['status']) => (
-        <Tag color={value === 'success' ? 'green' : value === 'failed' ? 'red' : value === 'running' ? 'blue' : 'grey'} size="small">
+        <Tag
+          color={value === 'success' ? 'green' : value === 'failed' ? 'red' : value === 'running' ? 'blue' : 'grey'}
+          size="small"
+        >
           {CMS_DISTRIBUTION_TASK_STATUS_LABELS[value]}
         </Tag>
       ),
@@ -310,27 +340,32 @@ export default function DistributionPage() {
       width: 120,
       desktopInlineKeys: ['detail'],
       actions: (run) => {
-        const actions: ResponsiveTableAction[] = [{
-          key: 'detail',
-          label: '详情',
-          onClick: () => setDetailRunId(run.id),
-        }];
-        if (hasPermission('cms:distribution:run') && ['pending', 'running'].includes(run.status)) actions.push({
-          key: 'cancel',
-          label: '取消',
-          danger: true,
-          onClick: () => void runTaskAction(run, 'cancel'),
-        });
-        if (hasPermission('cms:distribution:run') && run.status === 'cancelled') actions.push({
-          key: 'resume',
-          label: '恢复',
-          onClick: () => void runTaskAction(run, 'resume'),
-        });
-        if (hasPermission('cms:distribution:run') && ['failed', 'success', 'cancelled'].includes(run.status)) actions.push({
-          key: 'restart',
-          label: '重试',
-          onClick: () => void runTaskAction(run, 'restart'),
-        });
+        const actions: ResponsiveTableAction[] = [
+          {
+            key: 'detail',
+            label: '详情',
+            onClick: () => setDetailRunId(run.id),
+          },
+        ];
+        if (hasPermission('cms:distribution:run') && ['pending', 'running'].includes(run.status))
+          actions.push({
+            key: 'cancel',
+            label: '取消',
+            danger: true,
+            onClick: () => void runTaskAction(run, 'cancel'),
+          });
+        if (hasPermission('cms:distribution:run') && run.status === 'cancelled')
+          actions.push({
+            key: 'resume',
+            label: '恢复',
+            onClick: () => void runTaskAction(run, 'resume'),
+          });
+        if (hasPermission('cms:distribution:run') && ['failed', 'success', 'cancelled'].includes(run.status))
+          actions.push({
+            key: 'restart',
+            label: '重试',
+            onClick: () => void runTaskAction(run, 'restart'),
+          });
         return actions;
       },
     }),
@@ -350,7 +385,8 @@ export default function DistributionPage() {
     {
       title: '内容 ID',
       width: 170,
-      render: (_: unknown, item) => `${item.data?.sourceContentId ?? EMPTY_PLACEHOLDER} → ${item.data?.targetContentId ?? EMPTY_PLACEHOLDER}`,
+      render: (_: unknown, item) =>
+        `${item.data?.sourceContentId ?? EMPTY_PLACEHOLDER} → ${item.data?.targetContentId ?? EMPTY_PLACEHOLDER}`,
     },
     dateTimeColumn('更新时间', 'updatedAt'),
   ];
@@ -363,7 +399,7 @@ export default function DistributionPage() {
         <TabPane tab="分发规则" itemKey="rules">
           <ListSearchToolbar
             keyword={<KeywordInput placeholder="搜索规则名称" {...ruleSearch.bindKeyword('keyword')} />}
-            filters={(
+            filters={
               <>
                 <FilterSelect
                   placeholder="全部来源站点"
@@ -373,7 +409,10 @@ export default function DistributionPage() {
                 />
                 <FilterSelect
                   placeholder="全部模式"
-                  items={CMS_DISTRIBUTION_MODES.map((mode) => ({ value: mode, label: CMS_DISTRIBUTION_MODE_LABELS[mode] }))}
+                  items={CMS_DISTRIBUTION_MODES.map((mode) => ({
+                    value: mode,
+                    label: CMS_DISTRIBUTION_MODE_LABELS[mode],
+                  }))}
                   {...ruleSearch.bind('mode')}
                 />
                 <FilterSelect
@@ -389,7 +428,7 @@ export default function DistributionPage() {
                   width={140}
                 />
               </>
-            )}
+            }
             onSearch={ruleSearch.handleSearch}
             onReset={ruleSearch.handleReset}
             create={<CreateButton permission="cms:distribution:create" onClick={openCreate} />}
@@ -402,21 +441,16 @@ export default function DistributionPage() {
 
         <TabPane tab="同步结果" itemKey="runs">
           <ListSearchToolbar
-            filters={(
+            filters={
               <>
-              <FilterSelect
-                placeholder="全部分发规则"
-                items={ruleOptions}
-                {...runSearch.bind('ruleId')}
-                width={180}
-                filter
-              />
                 <FilterSelect
-                  placeholder="全部站点"
-                  items={siteOptions}
-                  {...runSearch.bind('siteId')}
-                  width={150}
+                  placeholder="全部分发规则"
+                  items={ruleOptions}
+                  {...runSearch.bind('ruleId')}
+                  width={180}
+                  filter
                 />
+                <FilterSelect placeholder="全部站点" items={siteOptions} {...runSearch.bind('siteId')} width={150} />
                 <DateRangeFilter {...runSearch.bind('range')} />
                 <FilterSelect
                   placeholder="全部任务状态"
@@ -428,32 +462,42 @@ export default function DistributionPage() {
                   width={140}
                 />
               </>
-            )}
+            }
             onSearch={runSearch.handleSearch}
             onReset={runSearch.handleReset}
-            actions={(
+            actions={
               <ExportButton
                 entity="cms.distribution-runs"
                 permission="cms:distribution:export"
                 query={runFilterQuery}
               />
-            )}
+            }
           />
           <ConfigurableTable<CmsDistributionRun>
             columns={runColumns}
-            {...listTableProps(runQuery, { pagination: runSearch.buildPagination, loadingMode: 'initial', manualLoading: runManualLoading })}
+            {...listTableProps(runQuery, {
+              pagination: runSearch.buildPagination,
+              loadingMode: 'initial',
+              manualLoading: runManualLoading,
+            })}
           />
         </TabPane>
       </Tabs>
 
-      <EditFormSheet modal={ruleModal} width={780} formProps={{ onValueChange: (values) => {
+      <EditFormSheet
+        modal={ruleModal}
+        width={780}
+        formProps={{
+          onValueChange: (values) => {
             const sourceSiteId = Number(values.sourceSiteId) || undefined;
             const targetSiteId = Number(values.targetSiteId) || undefined;
             setFormSourceSiteId(sourceSiteId);
             setFormTargetSiteId(targetSiteId);
             setFormMode(String(values.mode ?? 'copy'));
             setFormCron(String(values.scheduleCron ?? ''));
-          } }}>
+          },
+        }}
+      >
         <Form.Section text="基础信息">
           <Row gutter={16}>
             <Col span={12}>
@@ -465,24 +509,43 @@ export default function DistributionPage() {
           </Row>
           <Row gutter={16}>
             <Col span={12}>
-              <Form.Select field="sourceSiteId" label="来源站点" optionList={siteOptions} style={{ width: '100%' }}
-                rules={[{ required: true, message: '请选择来源站点' }]} />
+              <Form.Select
+                field="sourceSiteId"
+                label="来源站点"
+                optionList={siteOptions}
+                style={{ width: '100%' }}
+                rules={[{ required: true, message: '请选择来源站点' }]}
+              />
             </Col>
             <Col span={12}>
-              <Form.Select field="sourceChannelId" label="来源栏目" showClear style={{ width: '100%' }}
+              <Form.Select
+                field="sourceChannelId"
+                label="来源栏目"
+                showClear
+                style={{ width: '100%' }}
                 placeholder="留空同步全站栏目"
-                optionList={sourceChannels.map((channel) => ({ value: channel.id, label: channel.name }))} />
+                optionList={sourceChannels.map((channel) => ({ value: channel.id, label: channel.name }))}
+              />
             </Col>
           </Row>
           <Row gutter={16}>
             <Col span={12}>
-              <Form.Select field="targetSiteId" label="目标站点" optionList={siteOptions} style={{ width: '100%' }}
-                rules={[{ required: true, message: '请选择目标站点' }]} />
+              <Form.Select
+                field="targetSiteId"
+                label="目标站点"
+                optionList={siteOptions}
+                style={{ width: '100%' }}
+                rules={[{ required: true, message: '请选择目标站点' }]}
+              />
             </Col>
             <Col span={12}>
-              <Form.Select field="targetChannelId" label="目标栏目" style={{ width: '100%' }}
+              <Form.Select
+                field="targetChannelId"
+                label="目标栏目"
+                style={{ width: '100%' }}
                 optionList={targetChannels.map((channel) => ({ value: channel.id, label: channel.name }))}
-                rules={[{ required: true, message: '请选择目标栏目' }]} />
+                rules={[{ required: true, message: '请选择目标栏目' }]}
+              />
             </Col>
           </Row>
           <Form.TextArea field="remark" label="备注" rows={2} />
@@ -491,15 +554,26 @@ export default function DistributionPage() {
         <Form.Section text="同步策略">
           <Row gutter={16}>
             <Col span={12}>
-              <Form.Select field="mode" label="同步模式" style={{ width: '100%' }}
-                optionList={CMS_DISTRIBUTION_MODES.map((mode) => ({ value: mode, label: CMS_DISTRIBUTION_MODE_LABELS[mode] }))} />
+              <Form.Select
+                field="mode"
+                label="同步模式"
+                style={{ width: '100%' }}
+                optionList={CMS_DISTRIBUTION_MODES.map((mode) => ({
+                  value: mode,
+                  label: CMS_DISTRIBUTION_MODE_LABELS[mode],
+                }))}
+              />
             </Col>
             <Col span={12}>
-              <Form.Select field="conflictStrategy" label="冲突策略" style={{ width: '100%' }}
+              <Form.Select
+                field="conflictStrategy"
+                label="冲突策略"
+                style={{ width: '100%' }}
                 optionList={CMS_DISTRIBUTION_CONFLICT_STRATEGIES.map((strategy) => ({
                   value: strategy,
                   label: CMS_DISTRIBUTION_CONFLICT_STRATEGY_LABELS[strategy],
-                }))} />
+                }))}
+              />
             </Col>
           </Row>
           {formMode === 'scheduled' ? (
@@ -508,7 +582,7 @@ export default function DistributionPage() {
               label="Cron"
               placeholder="如 0 2 * * *（Asia/Shanghai）"
               rules={[{ required: true, message: '定时同步必须配置 Cron' }]}
-              addonAfter={(
+              addonAfter={
                 <CronBuilderPopover
                   value={formCron}
                   onApply={(expr) => {
@@ -516,7 +590,7 @@ export default function DistributionPage() {
                     setFormCron(expr);
                   }}
                 />
-              )}
+              }
             />
           ) : null}
         </Form.Section>
@@ -524,16 +598,27 @@ export default function DistributionPage() {
         <Form.Section text="过滤条件（状态固定为“已发布”，防止草稿跨站泄露）">
           <Row gutter={16}>
             <Col span={12}>
-              <Form.Select field="contentTypes" label="内容形态" multiple maxTagCount={CMS_CONTENT_TYPES.length} showClear style={{ width: '100%' }}
-                optionList={CMS_CONTENT_TYPES.map((type) => ({ value: type, label: CMS_CONTENT_TYPE_LABELS[type] }))} />
+              <Form.Select
+                field="contentTypes"
+                label="内容形态"
+                multiple
+                maxTagCount={CMS_CONTENT_TYPES.length}
+                showClear
+                style={{ width: '100%' }}
+                optionList={CMS_CONTENT_TYPES.map((type) => ({ value: type, label: CMS_CONTENT_TYPE_LABELS[type] }))}
+              />
             </Col>
             <Col span={12}>
               <Form.Input field="keyword" label="关键词" placeholder="匹配标题或摘要" />
             </Col>
           </Row>
           <Row gutter={16}>
-            <Col span={12}><Form.DatePicker field="publishedFrom" type="dateTime" label="发布起始" style={{ width: '100%' }} /></Col>
-            <Col span={12}><Form.DatePicker field="publishedTo" type="dateTime" label="发布结束" style={{ width: '100%' }} /></Col>
+            <Col span={12}>
+              <Form.DatePicker field="publishedFrom" type="dateTime" label="发布起始" style={{ width: '100%' }} />
+            </Col>
+            <Col span={12}>
+              <Form.DatePicker field="publishedTo" type="dateTime" label="发布结束" style={{ width: '100%' }} />
+            </Col>
           </Row>
         </Form.Section>
       </EditFormSheet>
@@ -548,9 +633,13 @@ export default function DistributionPage() {
         {runDetailQuery.data ? (
           <>
             <Typography.Paragraph type="tertiary" style={{ marginBottom: 12 }}>
-              规则：{runDetailQuery.data.run.ruleName ?? EMPTY_PLACEHOLDER}；来源 {runDetailQuery.data.run.sourceSiteName ?? EMPTY_PLACEHOLDER} → 目标 {runDetailQuery.data.run.targetSiteName ?? EMPTY_PLACEHOLDER}
+              规则：{runDetailQuery.data.run.ruleName ?? EMPTY_PLACEHOLDER}；来源{' '}
+              {runDetailQuery.data.run.sourceSiteName ?? EMPTY_PLACEHOLDER} → 目标{' '}
+              {runDetailQuery.data.run.targetSiteName ?? EMPTY_PLACEHOLDER}
             </Typography.Paragraph>
-            <div style={{ marginBottom: 12 }}><AsyncTaskProgress task={runDetailQuery.data.run} /></div>
+            <div style={{ marginBottom: 12 }}>
+              <AsyncTaskProgress task={runDetailQuery.data.run} />
+            </div>
             <ConfigurableTable<NonNullable<typeof runDetailQuery.data>['items'][number]>
               columns={itemColumns}
               {...listTableProps({ ...runDetailQuery, data: runDetailQuery.data.items })}

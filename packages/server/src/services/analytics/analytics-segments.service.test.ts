@@ -36,12 +36,18 @@ vi.mock('../../lib/tenant', async () => {
   return {
     currentCreateTenantId: () => 7,
     tenantScope: () => undefined,
-    exactTenantCondition: (column: Parameters<typeof eq>[0], tenantId: number | null) => (tenantId == null ? sql`${column} IS NULL` : eq(column, tenantId)),
+    exactTenantCondition: (column: Parameters<typeof eq>[0], tenantId: number | null) =>
+      tenantId == null ? sql`${column} IS NULL` : eq(column, tenantId),
   };
 });
 
 import {
-  createSegment, ensureSegmentExists, ensureSegmentAccessible, ensureSegmentMaterializable, buildSegmentDistinctIdSql, materializeSegment,
+  createSegment,
+  ensureSegmentExists,
+  ensureSegmentAccessible,
+  ensureSegmentMaterializable,
+  buildSegmentDistinctIdSql,
+  materializeSegment,
 } from './analytics-segments.service';
 
 function makeSelectChain(rows: unknown[]) {
@@ -58,7 +64,10 @@ describe('createSegment — validateRules 边界（必须在 DB 调用前抛出�
   beforeEach(() => vi.clearAllMocks());
 
   const baseInput = (rules: AnalyticsSegmentRule): CreateAnalyticsUserSegmentInput => ({
-    name: 'seg', description: null, status: 'enabled', rules,
+    name: 'seg',
+    description: null,
+    status: 'enabled',
+    rules,
   });
 
   it('rejects 0 conditions', async () => {
@@ -75,7 +84,9 @@ describe('createSegment — validateRules 边界（必须在 DB 调用前抛出�
   it('rejects an event condition with an illegal property key', async () => {
     const rules: AnalyticsSegmentRule = {
       operator: 'AND',
-      conditions: [{ type: 'event', eventName: 'view', days: 7, properties: [{ key: "x'; DROP TABLE t;--", op: 'eq', value: 1 }] }],
+      conditions: [
+        { type: 'event', eventName: 'view', days: 7, properties: [{ key: "x'; DROP TABLE t;--", op: 'eq', value: 1 }] },
+      ],
     };
     await expect(createSegment(baseInput(rules))).rejects.toThrow(HTTPException);
     expect(insert).not.toHaveBeenCalled();
@@ -92,16 +103,27 @@ describe('createSegment — validateRules 边界（必须在 DB 调用前抛出�
 
   it('accepts valid rules (direct attribute field + event with valid property key) and inserts via currentCreateTenantId()', async () => {
     const insertedRow = {
-      id: 1, tenantId: 7, name: 'seg', description: null,
+      id: 1,
+      tenantId: 7,
+      name: 'seg',
+      description: null,
       rules: { operator: 'AND', conditions: [{ type: 'attribute', field: 'userId', op: 'eq', value: 1 }] },
-      status: 'enabled', estimatedSize: 0, snapshotAt: null, createdBy: 1, updatedBy: 1,
-      createdAt: new Date('2026-01-01T00:00:00Z'), updatedAt: new Date('2026-01-01T00:00:00Z'),
+      status: 'enabled',
+      estimatedSize: 0,
+      snapshotAt: null,
+      createdBy: 1,
+      updatedBy: 1,
+      createdAt: new Date('2026-01-01T00:00:00Z'),
+      updatedAt: new Date('2026-01-01T00:00:00Z'),
     };
     const returning = vi.fn(async () => [insertedRow]);
     const values = vi.fn(() => ({ returning }));
     insert.mockReturnValue({ values });
 
-    const rules: AnalyticsSegmentRule = { operator: 'AND', conditions: [{ type: 'attribute', field: 'userId', op: 'eq', value: 1 }] };
+    const rules: AnalyticsSegmentRule = {
+      operator: 'AND',
+      conditions: [{ type: 'attribute', field: 'userId', op: 'eq', value: 1 }],
+    };
     const result = await createSegment(baseInput(rules));
     // createdBy/updatedBy 由 db/index.ts 审计 Proxy 自动注入，service 不再手动传入
     expect(values).toHaveBeenCalledWith(expect.objectContaining({ tenantId: 7, name: 'seg' }));
@@ -119,7 +141,15 @@ describe('ensureSegmentExists / ensureSegmentAccessible — tenant 归属校验'
   });
 
   it('returns the row when found (and has a current snapshot)', async () => {
-    const row = { id: 5, tenantId: 7, name: 'seg', status: 'enabled', ruleVersion: 1, snapshotRuleVersion: 1, rules: { operator: 'AND', conditions: [] } };
+    const row = {
+      id: 5,
+      tenantId: 7,
+      name: 'seg',
+      status: 'enabled',
+      ruleVersion: 1,
+      snapshotRuleVersion: 1,
+      rules: { operator: 'AND', conditions: [] },
+    };
     select.mockReturnValue(makeSelectChain([row]));
     await expect(ensureSegmentExists(5)).resolves.toEqual(row);
     select.mockReturnValue(makeSelectChain([row]));
@@ -127,7 +157,16 @@ describe('ensureSegmentExists / ensureSegmentAccessible — tenant 归属校验'
   });
 
   it('rejects frozen segments at submit time (409) instead of enqueueing a doomed materialize task', async () => {
-    const frozen = { id: 9, tenantId: 7, name: 'frozen', status: 'enabled', ruleVersion: 1, snapshotRuleVersion: 1, frozenAt: new Date(), rules: { operator: 'AND', conditions: [] } };
+    const frozen = {
+      id: 9,
+      tenantId: 7,
+      name: 'frozen',
+      status: 'enabled',
+      ruleVersion: 1,
+      snapshotRuleVersion: 1,
+      frozenAt: new Date(),
+      rules: { operator: 'AND', conditions: [] },
+    };
     select.mockReturnValue(makeSelectChain([frozen]));
     await expect(ensureSegmentMaterializable(9)).rejects.toThrow(HTTPException);
     const rule = { ...frozen, frozenAt: null };
@@ -140,7 +179,10 @@ describe('buildSegmentDistinctIdSql — AND→INTERSECT / OR→UNION + tenant �
   const dialect = new PgDialect();
 
   it('renders a single condition without any set-operator', () => {
-    const rules: AnalyticsSegmentRule = { operator: 'AND', conditions: [{ type: 'event', eventName: 'view', days: 7 }] };
+    const rules: AnalyticsSegmentRule = {
+      operator: 'AND',
+      conditions: [{ type: 'event', eventName: 'view', days: 7 }],
+    };
     const { sql: text } = dialect.sqlToQuery(buildSegmentDistinctIdSql(rules, 7));
     expect(text).not.toContain('INTERSECT');
     expect(text).not.toContain('UNION');
@@ -173,21 +215,30 @@ describe('buildSegmentDistinctIdSql — AND→INTERSECT / OR→UNION + tenant �
   });
 
   it('binds a null tenantId as "IS NULL" (platform-wide segment) rather than a bound parameter', () => {
-    const rules: AnalyticsSegmentRule = { operator: 'AND', conditions: [{ type: 'event', eventName: 'view', days: 7 }] };
+    const rules: AnalyticsSegmentRule = {
+      operator: 'AND',
+      conditions: [{ type: 'event', eventName: 'view', days: 7 }],
+    };
     const { sql: text, params } = dialect.sqlToQuery(buildSegmentDistinctIdSql(rules, null));
     expect(text).toContain('IS NULL');
     expect(params).not.toContain(null);
   });
 
   it('binds a non-null tenantId as a parameter (not inlined)', () => {
-    const rules: AnalyticsSegmentRule = { operator: 'AND', conditions: [{ type: 'event', eventName: 'view', days: 7 }] };
+    const rules: AnalyticsSegmentRule = {
+      operator: 'AND',
+      conditions: [{ type: 'event', eventName: 'view', days: 7 }],
+    };
     const { sql: text, params } = dialect.sqlToQuery(buildSegmentDistinctIdSql(rules, 7));
     expect(text).not.toContain(' = 7');
     expect(params).toContain(7);
   });
 
   it('uses HAVING COUNT(*) >= for minCount > 1', () => {
-    const rules: AnalyticsSegmentRule = { operator: 'AND', conditions: [{ type: 'event', eventName: 'view', days: 7, minCount: 3 }] };
+    const rules: AnalyticsSegmentRule = {
+      operator: 'AND',
+      conditions: [{ type: 'event', eventName: 'view', days: 7, minCount: 3 }],
+    };
     const { sql: text, params } = dialect.sqlToQuery(buildSegmentDistinctIdSql(rules, 7));
     expect(text).toContain('HAVING COUNT(*) >=');
     expect(params).toContain(3);
@@ -205,12 +256,17 @@ describe('buildSegmentDistinctIdSql — AND→INTERSECT / OR→UNION + tenant �
   });
 
   it('matches exact tenant, level and tag and compares points from the authoritative member tables', () => {
-    const rules: AnalyticsSegmentRule = { operator: 'AND', conditions: [
-      { type: 'member', field: 'levelId', op: 'eq', value: 5 },
-      { type: 'member', field: 'tagId', op: 'eq', value: 6 },
-      { type: 'member', field: 'pointsBalance', op: 'gte', value: 100 },
-    ] };
-    const { sql: query, params } = new PgDialect({ casing: 'snake_case' }).sqlToQuery(buildSegmentDistinctIdSql(rules, 7));
+    const rules: AnalyticsSegmentRule = {
+      operator: 'AND',
+      conditions: [
+        { type: 'member', field: 'levelId', op: 'eq', value: 5 },
+        { type: 'member', field: 'tagId', op: 'eq', value: 6 },
+        { type: 'member', field: 'pointsBalance', op: 'gte', value: 100 },
+      ],
+    };
+    const { sql: query, params } = new PgDialect({ casing: 'snake_case' }).sqlToQuery(
+      buildSegmentDistinctIdSql(rules, 7),
+    );
     expect(query).toContain("'m:' ||");
     expect(query).toContain('"member_tag_bindings"');
     expect(query).toContain('"member_point_accounts"');
@@ -225,17 +281,27 @@ describe('materializeSegment — 事务内先删旧快照，再 INSERT...SELECT�
 
   function makeTx() {
     const callOrder: string[] = [];
-    const deleteWhere = vi.fn(async () => { callOrder.push('delete'); });
-    const execute = vi.fn(async () => { callOrder.push('execute'); });
+    const deleteWhere = vi.fn(async () => {
+      callOrder.push('delete');
+    });
+    const execute = vi.fn(async () => {
+      callOrder.push('execute');
+    });
     const countSelectChain = {
       from: vi.fn(() => countSelectChain),
-      where: vi.fn(async () => { callOrder.push('count-select'); return [{ count: 5 }]; }),
+      where: vi.fn(async () => {
+        callOrder.push('count-select');
+        return [{ count: 5 }];
+      }),
     };
-    const updateWhere = vi.fn(async () => { callOrder.push('update'); });
+    const updateWhere = vi.fn(async () => {
+      callOrder.push('update');
+    });
     const tx = {
       delete: vi.fn(() => ({ where: deleteWhere })),
       execute,
-      select: vi.fn()
+      select: vi
+        .fn()
         .mockReturnValueOnce({ from: () => ({ where: () => ({ for: async () => [{ version: 1 }] }) }) })
         .mockReturnValue(countSelectChain),
       update: vi.fn(() => ({ set: vi.fn(() => ({ where: updateWhere })) })),
@@ -245,7 +311,10 @@ describe('materializeSegment — 事务内先删旧快照，再 INSERT...SELECT�
 
   it('runs delete → insert-select → count → update in order and returns estimatedSize', async () => {
     const segmentRow = {
-      id: 3, tenantId: 7, ruleVersion: 1, rules: { operator: 'AND', conditions: [{ type: 'event', eventName: 'view', days: 7 }] },
+      id: 3,
+      tenantId: 7,
+      ruleVersion: 1,
+      rules: { operator: 'AND', conditions: [{ type: 'event', eventName: 'view', days: 7 }] },
     };
     select.mockReturnValue(makeSelectChain([segmentRow]));
     const { tx, callOrder } = makeTx();
@@ -258,7 +327,10 @@ describe('materializeSegment — 事务内先删旧快照，再 INSERT...SELECT�
 
   it('accepts an externally-provided executor and skips db.transaction() entirely', async () => {
     const segmentRow = {
-      id: 4, tenantId: null, ruleVersion: 1, rules: { operator: 'AND', conditions: [{ type: 'event', eventName: 'view', days: 7 }] },
+      id: 4,
+      tenantId: null,
+      ruleVersion: 1,
+      rules: { operator: 'AND', conditions: [{ type: 'event', eventName: 'view', days: 7 }] },
     };
     select.mockReturnValue(makeSelectChain([segmentRow]));
     const { tx } = makeTx();

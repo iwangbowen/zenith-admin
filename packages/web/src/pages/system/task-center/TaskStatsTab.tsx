@@ -62,23 +62,27 @@ export default function TaskStatsTab({ stats }: Readonly<{ stats: AsyncTaskStats
   }, [stats]);
   const dailyEmpty = filledDaily.every((d) => d.submitted === 0);
 
-  const trendSpec = useMemo(() => makeBarSpec({
-    data: filledDaily,
-    xField: 'date',
-    series: [
-      { field: 'success', name: '成功', color: SUCCESS_COLOR },
-      { field: 'failed', name: '失败', color: FAIL_COLOR },
-      { field: 'other', name: '进行中/取消', color: CANCELLED_COLOR },
-    ],
-    palette,
-    stack: true,
-    barMaxWidth: 18,
-    axis: { xLabel: shortDate },
-    tooltip: {
-      title: (value) => `日期：${value}`,
-      value: (value) => `${value} 个`,
-    },
-  }), [filledDaily, palette]);
+  const trendSpec = useMemo(
+    () =>
+      makeBarSpec({
+        data: filledDaily,
+        xField: 'date',
+        series: [
+          { field: 'success', name: '成功', color: SUCCESS_COLOR },
+          { field: 'failed', name: '失败', color: FAIL_COLOR },
+          { field: 'other', name: '进行中/取消', color: CANCELLED_COLOR },
+        ],
+        palette,
+        stack: true,
+        barMaxWidth: 18,
+        axis: { xLabel: shortDate },
+        tooltip: {
+          title: (value) => `日期：${value}`,
+          value: (value) => `${value} 个`,
+        },
+      }),
+    [filledDaily, palette],
+  );
 
   // 近 24 小时分布：按整点补齐 24 个桶
   const filledHourly = useMemo(() => {
@@ -94,93 +98,120 @@ export default function TaskStatsTab({ stats }: Readonly<{ stats: AsyncTaskStats
   }, [stats]);
   const hourlyEmpty = filledHourly.every((d) => d.ok === 0 && d.failed === 0);
 
-  const hourlySpec = useMemo(() => makeBarSpec({
-    data: filledHourly,
-    xField: 'hourLabel',
-    series: [
-      { field: 'ok', name: '正常', color: RUNNING_COLOR },
-      { field: 'failed', name: '失败', color: FAIL_COLOR },
-    ],
-    palette,
-    stack: true,
-    barMaxWidth: 14,
-    axis: { xLabel: (value) => value.replace(':00', 'h') },
-    tooltip: {
-      title: (value) => `${value} - ${value.replace(':00', ':59')}`,
-      value: (value) => `${value} 个`,
-    },
-  }), [filledHourly, palette]);
+  const hourlySpec = useMemo(
+    () =>
+      makeBarSpec({
+        data: filledHourly,
+        xField: 'hourLabel',
+        series: [
+          { field: 'ok', name: '正常', color: RUNNING_COLOR },
+          { field: 'failed', name: '失败', color: FAIL_COLOR },
+        ],
+        palette,
+        stack: true,
+        barMaxWidth: 14,
+        axis: { xLabel: (value) => value.replace(':00', 'h') },
+        tooltip: {
+          title: (value) => `${value} - ${value.replace(':00', ':59')}`,
+          value: (value) => `${value} 个`,
+        },
+      }),
+    [filledHourly, palette],
+  );
 
-  const statusData = useMemo(() => (stats ? [
-    { name: '排队中', value: stats.pending, fill: PENDING_COLOR },
-    { name: '执行中', value: stats.running, fill: RUNNING_COLOR },
-    { name: '已完成', value: stats.success, fill: SUCCESS_COLOR },
-    { name: '失败', value: stats.failed, fill: FAIL_COLOR },
-    { name: '已取消', value: stats.cancelled, fill: CANCELLED_COLOR },
-  ].filter((d) => d.value > 0) : []), [stats]);
-
-  const statusSpec = useMemo(() => makePieSpec({
-    data: statusData,
-    categoryField: 'name',
-    valueField: 'value',
-    donut: true,
-    colors: statusData.map((d) => d.fill),
-    palette,
-    indicator: { title: String(stats?.total ?? 0), subtitle: '总任务' },
-    valueUnit: '个',
-  }), [statusData, palette, stats?.total]);
-
-  // 提交人 Top：水平条形自下而上排列，reverse 让提交最多的显示在最上方
-  const submitterData = useMemo(
-    () => [...(stats?.topSubmitters ?? [])].reverse(),
+  const statusData = useMemo(
+    () =>
+      stats
+        ? [
+            { name: '排队中', value: stats.pending, fill: PENDING_COLOR },
+            { name: '执行中', value: stats.running, fill: RUNNING_COLOR },
+            { name: '已完成', value: stats.success, fill: SUCCESS_COLOR },
+            { name: '失败', value: stats.failed, fill: FAIL_COLOR },
+            { name: '已取消', value: stats.cancelled, fill: CANCELLED_COLOR },
+          ].filter((d) => d.value > 0)
+        : [],
     [stats],
   );
 
-  const submitterSpec = useMemo(() => makeBarSpec({
-    data: submitterData,
-    xField: 'username',
-    series: [{ field: 'count', name: '提交任务数', color: RUNNING_COLOR }],
-    palette,
-    horizontal: true,
-    barMinHeight: 3,
-    cornerRadius: 5,
-    showLabel: true,
-    categoryAxisWidth: 88,
-    tooltip: {
-      value: (value, _seriesName, datum) => `${value} 个（失败 ${datumNumber(datum, 'failed')} 个）`,
-    },
-  }), [submitterData, palette]);
+  const statusSpec = useMemo(
+    () =>
+      makePieSpec({
+        data: statusData,
+        categoryField: 'name',
+        valueField: 'value',
+        donut: true,
+        colors: statusData.map((d) => d.fill),
+        palette,
+        indicator: { title: String(stats?.total ?? 0), subtitle: '总任务' },
+        valueUnit: '个',
+      }),
+    [statusData, palette, stats?.total],
+  );
+
+  // 提交人 Top：水平条形自下而上排列，reverse 让提交最多的显示在最上方
+  const submitterData = useMemo(() => [...(stats?.topSubmitters ?? [])].reverse(), [stats]);
+
+  const submitterSpec = useMemo(
+    () =>
+      makeBarSpec({
+        data: submitterData,
+        xField: 'username',
+        series: [{ field: 'count', name: '提交任务数', color: RUNNING_COLOR }],
+        palette,
+        horizontal: true,
+        barMinHeight: 3,
+        cornerRadius: 5,
+        showLabel: true,
+        categoryAxisWidth: 88,
+        tooltip: {
+          value: (value, _seriesName, datum) => `${value} 个（失败 ${datumNumber(datum, 'failed')} 个）`,
+        },
+      }),
+    [submitterData, palette],
+  );
 
   // 成功率走势：只取有已结束任务的日期，避免把「当天没有任务」画成 0%
-  const rateData = useMemo(() => filledDaily.flatMap((d) => {
-    const settled = d.success + d.failed;
-    return settled > 0 ? [{ date: d.date, rate: Math.round((d.success / settled) * 1000) / 10 }] : [];
-  }), [filledDaily]);
+  const rateData = useMemo(
+    () =>
+      filledDaily.flatMap((d) => {
+        const settled = d.success + d.failed;
+        return settled > 0 ? [{ date: d.date, rate: Math.round((d.success / settled) * 1000) / 10 }] : [];
+      }),
+    [filledDaily],
+  );
 
-  const rateSpec = useMemo(() => makeLineSpec({
-    data: rateData,
-    xField: 'date',
-    series: [{ field: 'rate', name: '成功率', color: SUCCESS_COLOR }],
-    palette,
-    point: true,
-    axis: { xLabel: shortDate, yLabel: (value) => `${value}%` },
-    tooltip: {
-      title: (value) => `日期：${value}`,
-      value: (value) => `${value}%`,
-    },
-  }), [rateData, palette]);
+  const rateSpec = useMemo(
+    () =>
+      makeLineSpec({
+        data: rateData,
+        xField: 'date',
+        series: [{ field: 'rate', name: '成功率', color: SUCCESS_COLOR }],
+        palette,
+        point: true,
+        axis: { xLabel: shortDate, yLabel: (value) => `${value}%` },
+        tooltip: {
+          title: (value) => `日期：${value}`,
+          value: (value) => `${value}%`,
+        },
+      }),
+    [rateData, palette],
+  );
 
   const durationData = useMemo(() => stats?.durationBuckets ?? [], [stats]);
   const durationEmpty = durationData.every((d) => d.count === 0);
 
-  const durationSpec = useMemo(() => makeBarSpec({
-    data: durationData,
-    xField: 'bucket',
-    series: [{ field: 'count', name: '已结束任务', color: palette.dataColors[2] ?? RUNNING_COLOR }],
-    palette,
-    barMaxWidth: 34,
-    tooltip: { value: (value) => `${value} 个` },
-  }), [durationData, palette]);
+  const durationSpec = useMemo(
+    () =>
+      makeBarSpec({
+        data: durationData,
+        xField: 'bucket',
+        series: [{ field: 'count', name: '已结束任务', color: palette.dataColors[2] ?? RUNNING_COLOR }],
+        palette,
+        barMaxWidth: 34,
+        tooltip: { value: (value) => `${value} 个` },
+      }),
+    [durationData, palette],
+  );
 
   // 模块 → 类型 两级矩形树：模块面积 = 任务总数，可下钻看类型明细
   const moduleTreeData = useMemo<TreemapNode[]>(() => {
@@ -201,34 +232,45 @@ export default function TaskStatsTab({ stats }: Readonly<{ stats: AsyncTaskStats
       .sort((a, b) => b.value - a.value);
   }, [stats]);
 
-  const moduleTreeSpec = useMemo(() => makeTreemapSpec({
-    data: moduleTreeData,
-    palette,
-    tooltipItems: [{ key: '任务数', value: (datum) => `${datumNumber(datum, 'value')} 个` }],
-  }), [moduleTreeData, palette]);
+  const moduleTreeSpec = useMemo(
+    () =>
+      makeTreemapSpec({
+        data: moduleTreeData,
+        palette,
+        tooltipItems: [{ key: '任务数', value: (datum) => `${datumNumber(datum, 'value')} 个` }],
+      }),
+    [moduleTreeData, palette],
+  );
 
   // 星期 × 小时 热力图：补齐 7×24 格，无提交的时段显示为空格
   const weekdayHourData = useMemo(() => {
     const counts = new Map((stats?.weekdayHour ?? []).map((d) => [`${d.weekday}-${d.hour}`, d.count]));
-    return WEEKDAY_LABELS.flatMap((label, weekdayIndex) => Array.from({ length: 24 }, (_, hour) => ({
-      weekday: label,
-      hour: `${String(hour).padStart(2, '0')}h`,
-      count: counts.get(`${weekdayIndex + 1}-${hour}`) ?? 0,
-    })));
+    return WEEKDAY_LABELS.flatMap((label, weekdayIndex) =>
+      Array.from({ length: 24 }, (_, hour) => ({
+        weekday: label,
+        hour: `${String(hour).padStart(2, '0')}h`,
+        count: counts.get(`${weekdayIndex + 1}-${hour}`) ?? 0,
+      })),
+    );
   }, [stats]);
 
-  const weekdayHourSpec = useMemo(() => makeHeatmapSpec({
-    data: weekdayHourData,
-    xField: 'hour',
-    yField: 'weekday',
-    valueField: 'count',
-    palette,
-    tooltip: {
-      title: (datum) => `${(datum as { weekday?: string })?.weekday ?? ''} ${(datum as { hour?: string })?.hour ?? ''}`,
-      valueName: '提交任务',
-      value: (value) => `${value} 个`,
-    },
-  }), [weekdayHourData, palette]);
+  const weekdayHourSpec = useMemo(
+    () =>
+      makeHeatmapSpec({
+        data: weekdayHourData,
+        xField: 'hour',
+        yField: 'weekday',
+        valueField: 'count',
+        palette,
+        tooltip: {
+          title: (datum) =>
+            `${(datum as { weekday?: string })?.weekday ?? ''} ${(datum as { hour?: string })?.hour ?? ''}`,
+          valueName: '提交任务',
+          value: (value) => `${value} 个`,
+        },
+      }),
+    [weekdayHourData, palette],
+  );
 
   const todayDelta = stats ? stats.today.submitted - stats.today.yesterdaySubmitted : null;
 
@@ -276,7 +318,9 @@ export default function TaskStatsTab({ stats }: Readonly<{ stats: AsyncTaskStats
         <StatCard
           title="近24h P95 耗时"
           value={stats ? formatDuration(stats.duration.p95) : EMPTY_PLACEHOLDER}
-          sub={stats ? `P50 ${formatDuration(stats.duration.p50)} · 最长 ${formatDuration(stats.duration.max)}` : undefined}
+          sub={
+            stats ? `P50 ${formatDuration(stats.duration.p50)} · 最长 ${formatDuration(stats.duration.max)}` : undefined
+          }
         />
         <StatCard
           title="累计处理行数"
@@ -287,53 +331,69 @@ export default function TaskStatsTab({ stats }: Readonly<{ stats: AsyncTaskStats
 
       <div className="chart-grid" style={{ marginBottom: 16 }}>
         <Card title="近 14 天任务趋势">
-          {dailyEmpty
-            ? <EmptyChart height={CHART_HEIGHT} />
-            : <BarChart {...trendSpec} options={chartOptions} height={CHART_HEIGHT} />}
+          {dailyEmpty ? (
+            <EmptyChart height={CHART_HEIGHT} />
+          ) : (
+            <BarChart {...trendSpec} options={chartOptions} height={CHART_HEIGHT} />
+          )}
         </Card>
         <Card title="近 24 小时提交分布">
-          {hourlyEmpty
-            ? <EmptyChart height={CHART_HEIGHT} />
-            : <BarChart {...hourlySpec} options={chartOptions} height={CHART_HEIGHT} />}
+          {hourlyEmpty ? (
+            <EmptyChart height={CHART_HEIGHT} />
+          ) : (
+            <BarChart {...hourlySpec} options={chartOptions} height={CHART_HEIGHT} />
+          )}
         </Card>
       </div>
 
       <div className="chart-grid" style={{ marginBottom: 16 }}>
         <Card title="任务状态分布">
-          {statusData.length === 0
-            ? <EmptyChart height={CHART_HEIGHT} />
-            : <PieChart {...statusSpec} options={chartOptions} height={CHART_HEIGHT} />}
+          {statusData.length === 0 ? (
+            <EmptyChart height={CHART_HEIGHT} />
+          ) : (
+            <PieChart {...statusSpec} options={chartOptions} height={CHART_HEIGHT} />
+          )}
         </Card>
         <Card title="提交人 Top 5（近 30 天）">
-          {submitterData.length === 0
-            ? <EmptyChart height={CHART_HEIGHT} />
-            : <BarChart {...submitterSpec} options={chartOptions} height={CHART_HEIGHT} />}
+          {submitterData.length === 0 ? (
+            <EmptyChart height={CHART_HEIGHT} />
+          ) : (
+            <BarChart {...submitterSpec} options={chartOptions} height={CHART_HEIGHT} />
+          )}
         </Card>
       </div>
 
       <div className="chart-grid" style={{ marginBottom: 16 }}>
         <Card title="近 14 天成功率走势">
-          {rateData.length === 0
-            ? <EmptyChart height={CHART_HEIGHT} />
-            : <LineChart {...rateSpec} options={chartOptions} height={CHART_HEIGHT} />}
+          {rateData.length === 0 ? (
+            <EmptyChart height={CHART_HEIGHT} />
+          ) : (
+            <LineChart {...rateSpec} options={chartOptions} height={CHART_HEIGHT} />
+          )}
         </Card>
         <Card title="已结束任务耗时分布（近 7 天）">
-          {durationEmpty
-            ? <EmptyChart height={CHART_HEIGHT} />
-            : <BarChart {...durationSpec} options={chartOptions} height={CHART_HEIGHT} />}
+          {durationEmpty ? (
+            <EmptyChart height={CHART_HEIGHT} />
+          ) : (
+            <BarChart {...durationSpec} options={chartOptions} height={CHART_HEIGHT} />
+          )}
         </Card>
       </div>
 
       <div className="chart-grid" style={{ marginBottom: 16 }}>
         <Card title="按模块任务量（面积 = 任务数，可下钻类型）">
-          {moduleTreeData.length === 0
-            ? <EmptyChart height={CHART_HEIGHT} />
-            : <TreemapChart {...moduleTreeSpec} options={chartOptions} height={CHART_HEIGHT} />}
+          {moduleTreeData.length === 0 ? (
+            <EmptyChart height={CHART_HEIGHT} />
+          ) : (
+            <TreemapChart {...moduleTreeSpec} options={chartOptions} height={CHART_HEIGHT} />
+          )}
         </Card>
         <Card title="提交时段分布（星期 × 小时，近 28 天）">
-          {isEmptyValues(weekdayHourData)
-            ? <EmptyChart height={CHART_HEIGHT} />
-            : <HeatmapChart {...weekdayHourSpec} options={chartOptions} height={CHART_HEIGHT} />}
+          {isEmptyValues(weekdayHourData) ? (
+            <EmptyChart height={CHART_HEIGHT} />
+          ) : (
+            <HeatmapChart {...weekdayHourSpec} options={chartOptions} height={CHART_HEIGHT} />
+          )}
         </Card>
       </div>
     </div>

@@ -107,12 +107,20 @@ export function MenuPermissionPanel({
           )}
           <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
             <Space>
-              <Button size="small" theme="borderless" onClick={() => onChange?.(getAllMenuIds(displayMenus))}>全选</Button>
-              <Button size="small" theme="borderless" onClick={() => onChange?.([])}>全不选</Button>
+              <Button size="small" theme="borderless" onClick={() => onChange?.(getAllMenuIds(displayMenus))}>
+                全选
+              </Button>
+              <Button size="small" theme="borderless" onClick={() => onChange?.([])}>
+                全不选
+              </Button>
             </Space>
             <Space>
-              <Button size="small" theme="borderless" onClick={() => setExpandedKeys(getAllMenuKeys(displayMenus))}>展开全部</Button>
-              <Button size="small" theme="borderless" onClick={() => setExpandedKeys([])}>折叠全部</Button>
+              <Button size="small" theme="borderless" onClick={() => setExpandedKeys(getAllMenuKeys(displayMenus))}>
+                展开全部
+              </Button>
+              <Button size="small" theme="borderless" onClick={() => setExpandedKeys([])}>
+                折叠全部
+              </Button>
             </Space>
           </div>
         </>
@@ -120,8 +128,12 @@ export function MenuPermissionPanel({
       {readonly && showExpandControls && (
         <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 8 }}>
           <Space>
-            <Button size="small" theme="borderless" onClick={() => setExpandedKeys(getAllMenuKeys(displayMenus))}>展开全部</Button>
-            <Button size="small" theme="borderless" onClick={() => setExpandedKeys([])}>折叠全部</Button>
+            <Button size="small" theme="borderless" onClick={() => setExpandedKeys(getAllMenuKeys(displayMenus))}>
+              展开全部
+            </Button>
+            <Button size="small" theme="borderless" onClick={() => setExpandedKeys([])}>
+              折叠全部
+            </Button>
           </Space>
         </div>
       )}
@@ -135,10 +147,9 @@ export function MenuPermissionPanel({
         value={checkedMenuIds.map(String)}
         onChange={readonly ? undefined : (keys) => handleChange(keys as string[])}
         disableStrictly={readonly}
-        filterTreeNode={(input, _node, data) => textMatches(
-          String((data as { filterLabel?: unknown } | undefined)?.filterLabel ?? ''),
-          String(input),
-        )}
+        filterTreeNode={(input, _node, data) =>
+          textMatches(String((data as { filterLabel?: unknown } | undefined)?.filterLabel ?? ''), String(input))
+        }
         showFilteredOnly
         searchPlaceholder="搜索菜单名称"
         // 唯一的滚动容器：虚拟列表内部滚动；外层不定高（搜索框 + 400 列表自适应），

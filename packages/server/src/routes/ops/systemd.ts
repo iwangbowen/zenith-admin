@@ -8,7 +8,8 @@ import { okBody, validationHook } from '../../lib/openapi-schemas';
 import { assertRemoteHostAccess } from '../../lib/host-access';
 import { streamProcessOutput } from '../../lib/http-stream';
 import { lazyService } from '../../lib/lazy-service';
-const { isSystemdAvailable, listServices, controlService, getServiceLogs, tailServiceLogs, getServiceDetail } = lazyService(() => import('../../services/ops/systemd.service'));
+const { isSystemdAvailable, listServices, controlService, getServiceLogs, tailServiceLogs, getServiceDetail } =
+  lazyService(() => import('../../services/ops/systemd.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 

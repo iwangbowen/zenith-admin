@@ -47,27 +47,31 @@ export function InstantFilterToolbar({
 }: InstantFilterToolbarProps) {
   const refresh = onRefresh ? <RefreshButton onClick={onRefresh} loading={refreshing} /> : null;
   const actionsSlot = useRenderedSlot();
-  const desktopActions = present(actions) || present(extra)
-    ? <><SlotProbe ref={actionsSlot.probeRef}>{actions}</SlotProbe>{extra}</>
-    : undefined;
+  const desktopActions =
+    present(actions) || present(extra) ? (
+      <>
+        <SlotProbe ref={actionsSlot.probeRef}>{actions}</SlotProbe>
+        {extra}
+      </>
+    ) : undefined;
   return (
     <SearchToolbar
       className={className}
-      primary={(
+      primary={
         <>
           {primary}
           {filters}
           {refresh}
           {onReset ? <ResetButton onClick={onReset} /> : null}
         </>
-      )}
+      }
       actions={desktopActions}
-      mobilePrimary={(
+      mobilePrimary={
         <>
           {primary}
           {refresh}
         </>
-      )}
+      }
       mobileFilters={present(filters) ? filters : undefined}
       // SearchToolbar 对 mobileActions 缺省回落到 actions；说明文字不进更多菜单，且只有操作真的渲染出元素才复用
       mobileActions={mobileActions ?? (actionsSlot.rendered ? actions : false)}

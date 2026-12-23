@@ -98,7 +98,11 @@ export const workflowFormsHandlers = [
     if (body.expectedRevision != null && body.expectedRevision !== form.revision) {
       return conflict('表单已被其他人更新，请刷新后重试', { status: 409 });
     }
-    if (body.code && body.code !== form.code && mockWorkflowForms.some((item) => item.tenantId === form.tenantId && item.code === body.code)) {
+    if (
+      body.code &&
+      body.code !== form.code &&
+      mockWorkflowForms.some((item) => item.tenantId === form.tenantId && item.code === body.code)
+    ) {
       return badRequest('表单编码已存在', { status: 400 });
     }
     // renamedKeys 级联（重写引用定义 flowData）仅服务端实现，Demo 模式下忽略

@@ -3,7 +3,12 @@ import type { WorkflowFormField } from '@zenith/shared/workflow';
 
 /** 由字段类型推导出的一组布尔标志，供各设置分区做条件渲染 */
 export function getFieldTypeFlags(field: WorkflowFormField) {
-  const hasOptions = field.type === 'select' || field.type === 'multiSelect' || field.type === 'radio' || field.type === 'checkbox' || field.type === 'autoComplete';
+  const hasOptions =
+    field.type === 'select' ||
+    field.type === 'multiSelect' ||
+    field.type === 'radio' ||
+    field.type === 'checkbox' ||
+    field.type === 'autoComplete';
   const supportsCascade = field.type === 'select' || field.type === 'multiSelect';
   const hasChildren = field.type === 'detail';
   const isDescription = field.type === 'description';
@@ -12,10 +17,20 @@ export function getFieldTypeFlags(field: WorkflowFormField) {
   const isAmount = field.type === 'amount';
   const isDate = field.type === 'date' || field.type === 'dateRange';
   const isFileType = field.type === 'attachment' || field.type === 'image';
-  const isLayout = field.type === 'row' || field.type === 'divider' || field.type === 'group' || field.type === 'tabs' || field.type === 'steps';
+  const isLayout =
+    field.type === 'row' ||
+    field.type === 'divider' ||
+    field.type === 'group' ||
+    field.type === 'tabs' ||
+    field.type === 'steps';
   const isPanesContainer = field.type === 'tabs' || field.type === 'steps';
   const isText = field.type === 'text' || field.type === 'textarea';
-  const isFormatted = field.type === 'phone' || field.type === 'email' || field.type === 'idCard' || field.type === 'url' || field.type === 'password';
+  const isFormatted =
+    field.type === 'phone' ||
+    field.type === 'email' ||
+    field.type === 'idCard' ||
+    field.type === 'url' ||
+    field.type === 'password';
   const isRate = field.type === 'rate';
   const isFormula = field.type === 'formula';
   const isTime = field.type === 'time';
@@ -47,11 +62,45 @@ export function getFieldTypeFlags(field: WorkflowFormField) {
   const allowOtherTypes = field.type === 'select' || field.type === 'radio';
 
   return {
-    hasOptions, supportsCascade, hasChildren, isDescription, isSerialNumber, isAmountOrNumber, isAmount,
-    isDate, isFileType, isLayout, isPanesContainer, isText, isFormatted, isRate, isFormula, isTime,
-    isRegion, isSwitch, isSlider, isTags, isColorPicker, isPinCode, isAutoComplete, isUserSelect,
-    isDeptSelect, isDictSelect, isRelationSelect, isCascader, isNps, isMatrix, isLocation, isSystemSelect, supportsLayoutState,
-    supportsLabelOverride, supportsKeyEdit, showValidationTab, supportsUnique, supportsCompare, allowOtherTypes,
+    hasOptions,
+    supportsCascade,
+    hasChildren,
+    isDescription,
+    isSerialNumber,
+    isAmountOrNumber,
+    isAmount,
+    isDate,
+    isFileType,
+    isLayout,
+    isPanesContainer,
+    isText,
+    isFormatted,
+    isRate,
+    isFormula,
+    isTime,
+    isRegion,
+    isSwitch,
+    isSlider,
+    isTags,
+    isColorPicker,
+    isPinCode,
+    isAutoComplete,
+    isUserSelect,
+    isDeptSelect,
+    isDictSelect,
+    isRelationSelect,
+    isCascader,
+    isNps,
+    isMatrix,
+    isLocation,
+    isSystemSelect,
+    supportsLayoutState,
+    supportsLabelOverride,
+    supportsKeyEdit,
+    showValidationTab,
+    supportsUnique,
+    supportsCompare,
+    allowOtherTypes,
   };
 }
 

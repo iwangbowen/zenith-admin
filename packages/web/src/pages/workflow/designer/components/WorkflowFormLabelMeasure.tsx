@@ -5,14 +5,21 @@ import { formFieldDisplayLabel } from '../form-types';
 import './WorkflowFormLabels.css';
 
 /** 测量同一表单的左侧标签，让继承自动宽度的输入控件共用一条对齐线。 */
-export const WorkflowFormLabelMeasure = memo(function WorkflowFormLabelMeasure({ fields, labelPosition }: Readonly<{
+export const WorkflowFormLabelMeasure = memo(function WorkflowFormLabelMeasure({
+  fields,
+  labelPosition,
+}: Readonly<{
   fields: WorkflowFormField[];
   labelPosition: WorkflowFormSettings['labelPosition'];
 }>) {
   const { ref, width } = useElementSize<HTMLDivElement>();
-  const labels = useMemo(() => flattenWorkflowValueFields(fields).filter(field =>
-    (field.labelPosition ?? labelPosition) === 'left' && field.labelWidth === undefined,
-  ), [fields, labelPosition]);
+  const labels = useMemo(
+    () =>
+      flattenWorkflowValueFields(fields).filter(
+        (field) => (field.labelPosition ?? labelPosition) === 'left' && field.labelWidth === undefined,
+      ),
+    [fields, labelPosition],
+  );
 
   useLayoutEffect(() => {
     const form = ref.current?.parentElement?.parentElement;
@@ -27,9 +34,11 @@ export const WorkflowFormLabelMeasure = memo(function WorkflowFormLabelMeasure({
   return (
     <div className="wf-form-label-measure" aria-hidden="true">
       <div className="wf-form-label-measure__labels" ref={ref}>
-        {labels.map(field => (
+        {labels.map((field) => (
           <span key={field.key} className="semi-form-field-label">
-            <span className={field.required || field.requiredRules?.rules?.length ? 'wf-form-required-label' : undefined}>
+            <span
+              className={field.required || field.requiredRules?.rules?.length ? 'wf-form-required-label' : undefined}
+            >
               {formFieldDisplayLabel(field)}
             </span>
           </span>

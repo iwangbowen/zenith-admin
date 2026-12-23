@@ -48,7 +48,11 @@ export default function ArenaModal({ visible, onClose, models }: ArenaModalProps
     const [configIdStr, ...modelParts] = selection.split(':');
     setPanel(() => ({ content: '', status: 'running' }));
     try {
-      const body = { message: question, configId: Number(configIdStr), model: modelParts.join(':') || undefined } satisfies ArenaChatInput;
+      const body = {
+        message: question,
+        configId: Number(configIdStr),
+        model: modelParts.join(':') || undefined,
+      } satisfies ArenaChatInput;
       const response = await request.fetchRaw(urlOf(aiArenaContract.chat), {
         method: 'POST',
         body: JSON.stringify(body),
@@ -57,7 +61,7 @@ export default function ArenaModal({ visible, onClose, models }: ArenaModalProps
       });
       if (!response) throw new Error('请求失败');
       if (!response.ok) {
-        const err = await response.json().catch(() => null) as { message?: string } | null;
+        const err = (await response.json().catch(() => null)) as { message?: string } | null;
         throw new Error(err?.message || `HTTP ${response.status}`);
       }
       if (!response.body) throw new Error('No response body');
@@ -73,7 +77,9 @@ export default function ArenaModal({ visible, onClose, models }: ArenaModalProps
             } else if (event === 'done') {
               setPanel((prev) => ({ ...prev, status: 'done' }));
             }
-          } catch { /* ignore */ }
+          } catch {
+            /* ignore */
+          }
         }
       });
       setPanel((prev) => (prev.status === 'running' ? { ...prev, status: 'done' } : prev));
@@ -98,10 +104,7 @@ export default function ArenaModal({ visible, onClose, models }: ArenaModalProps
     setLastQuestion(question);
     const ac = new AbortController();
     abortRef.current = ac;
-    await Promise.all([
-      runOne(modelA, setPanelA, ac.signal),
-      runOne(modelB, setPanelB, ac.signal),
-    ]);
+    await Promise.all([runOne(modelA, setPanelA, ac.signal), runOne(modelB, setPanelB, ac.signal)]);
     setRunning(false);
   };
 
@@ -118,16 +121,41 @@ export default function ArenaModal({ visible, onClose, models }: ArenaModalProps
   };
 
   const renderPanel = (label: string, selection: string, panel: PanelState) => (
-    <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', border: '1px solid var(--semi-color-border)', borderRadius: 'var(--semi-border-radius-large)', overflow: 'hidden' }}>
-      <div style={{ padding: '8px 12px', borderBottom: '1px solid var(--semi-color-border)', background: 'var(--semi-color-fill-0)', fontSize: 13, fontWeight: 600 }}>
+    <div
+      style={{
+        flex: 1,
+        minWidth: 0,
+        display: 'flex',
+        flexDirection: 'column',
+        border: '1px solid var(--semi-color-border)',
+        borderRadius: 'var(--semi-border-radius-large)',
+        overflow: 'hidden',
+      }}
+    >
+      <div
+        style={{
+          padding: '8px 12px',
+          borderBottom: '1px solid var(--semi-color-border)',
+          background: 'var(--semi-color-fill-0)',
+          fontSize: 13,
+          fontWeight: 600,
+        }}
+      >
         {label}：{selection ? (options.find((o) => o.value === selection)?.label ?? selection) : '未选择'}
-        {panel.status === 'running' && <Text type="tertiary" size="small" style={{ marginLeft: 8 }}>生成中…</Text>}
+        {panel.status === 'running' && (
+          <Text type="tertiary" size="small" style={{ marginLeft: 8 }}>
+            生成中…
+          </Text>
+        )}
       </div>
       <div style={{ flex: 1, overflowY: 'auto', padding: 12, fontSize: 13, minHeight: 220, maxHeight: 340 }}>
         {panel.status === 'error' ? (
           <Text type="danger">{panel.error ?? '生成失败'}</Text>
         ) : panel.content ? (
-          <MarkdownRender raw={panel.status === 'running' ? healStreamingMarkdown(panel.content) : panel.content} format="md" />
+          <MarkdownRender
+            raw={panel.status === 'running' ? healStreamingMarkdown(panel.content) : panel.content}
+            format="md"
+          />
         ) : (
           <Text type="tertiary">回答将显示在这里</Text>
         )}
@@ -141,16 +169,33 @@ export default function ArenaModal({ visible, onClose, models }: ArenaModalProps
     <AppModal
       title="模型对比（Arena）"
       visible={visible}
-      onCancel={() => { handleStop(); onClose(); }}
+      onCancel={() => {
+        handleStop();
+        onClose();
+      }}
       footer={null}
       width={900}
       closeOnEsc
     >
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         <Space>
-          <Select placeholder="模型 A" value={modelA || undefined} onChange={(v) => setModelA(String(v))} optionList={options} style={{ width: 260 }} filter />
+          <Select
+            placeholder="模型 A"
+            value={modelA || undefined}
+            onChange={(v) => setModelA(String(v))}
+            optionList={options}
+            style={{ width: 260 }}
+            filter
+          />
           <Text type="tertiary">VS</Text>
-          <Select placeholder="模型 B" value={modelB || undefined} onChange={(v) => setModelB(String(v))} optionList={options} style={{ width: 260 }} filter />
+          <Select
+            placeholder="模型 B"
+            value={modelB || undefined}
+            onChange={(v) => setModelB(String(v))}
+            optionList={options}
+            style={{ width: 260 }}
+            filter
+          />
         </Space>
         <div style={{ display: 'flex', gap: 8 }}>
           <TextArea
@@ -161,9 +206,13 @@ export default function ArenaModal({ visible, onClose, models }: ArenaModalProps
             style={{ flex: 1 }}
           />
           {running ? (
-            <Button icon={<Square size={14} />} type="danger" onClick={handleStop}>停止</Button>
+            <Button icon={<Square size={14} />} type="danger" onClick={handleStop}>
+              停止
+            </Button>
           ) : (
-            <Button icon={<Send size={14} />} type="primary" onClick={() => void handleRun()}>开始对比</Button>
+            <Button icon={<Send size={14} />} type="primary" onClick={() => void handleRun()}>
+              开始对比
+            </Button>
           )}
         </div>
         <div style={{ display: 'flex', gap: 12 }}>
@@ -172,13 +221,26 @@ export default function ArenaModal({ visible, onClose, models }: ArenaModalProps
         </div>
         {bothDone && !voted && (
           <Space style={{ justifyContent: 'center', width: '100%' }}>
-            <Text type="tertiary" size="small"><Trophy size={13} style={{ verticalAlign: -2, marginRight: 4 }} />哪个回答更好？</Text>
-            <Button size="small" onClick={() => void handleVote('a')}>A 更好</Button>
-            <Button size="small" onClick={() => void handleVote('b')}>B 更好</Button>
-            <Button size="small" type="tertiary" onClick={() => void handleVote('tie')}>不相上下</Button>
+            <Text type="tertiary" size="small">
+              <Trophy size={13} style={{ verticalAlign: -2, marginRight: 4 }} />
+              哪个回答更好？
+            </Text>
+            <Button size="small" onClick={() => void handleVote('a')}>
+              A 更好
+            </Button>
+            <Button size="small" onClick={() => void handleVote('b')}>
+              B 更好
+            </Button>
+            <Button size="small" type="tertiary" onClick={() => void handleVote('tie')}>
+              不相上下
+            </Button>
           </Space>
         )}
-        {voted && <Text type="tertiary" size="small" style={{ textAlign: 'center' }}>已记录投票结果</Text>}
+        {voted && (
+          <Text type="tertiary" size="small" style={{ textAlign: 'center' }}>
+            已记录投票结果
+          </Text>
+        )}
       </div>
     </AppModal>
   );

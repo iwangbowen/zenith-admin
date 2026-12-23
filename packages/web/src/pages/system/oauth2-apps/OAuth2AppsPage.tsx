@@ -3,11 +3,22 @@ import { useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { Button, Tag, Modal, Form, Toast, Typography, Checkbox, Banner, Row, Col, TextArea } from '@douyinfe/semi-ui';
 import { enumValueOf } from '@zenith/shared/core';
-import { OAUTH2_GRANT_TYPE_LABELS, OAUTH2_GRANT_TYPES, OAUTH2_SCOPE_LABELS, OAUTH2_SCOPES, OPEN_APP_ENVIRONMENT_OPTIONS, oauth2ClientContract } from '@zenith/shared/open-platform';
+import {
+  OAUTH2_GRANT_TYPE_LABELS,
+  OAUTH2_GRANT_TYPES,
+  OAUTH2_SCOPE_LABELS,
+  OAUTH2_SCOPES,
+  OPEN_APP_ENVIRONMENT_OPTIONS,
+  oauth2ClientContract,
+} from '@zenith/shared/open-platform';
 import type { OAuth2Client, OAuth2GrantType } from '@zenith/shared/open-platform';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { useServerTableSort, copyableNoColumn, createdAtColumn, overflowTagColumn } from '@/utils/table-columns';
-import { openAppEnvironmentColumn, openAppReviewStatusColumn, openAppScopesColumn } from '../../open-platform/open-app-columns';
+import {
+  openAppEnvironmentColumn,
+  openAppReviewStatusColumn,
+  openAppScopesColumn,
+} from '../../open-platform/open-app-columns';
 import ConfigurableTable from '@/components/ConfigurableTable';
 import { ListSearchToolbar, useStatusToggle, useCrudOperationColumn } from '@/components/list-page';
 import { usePermission } from '@/hooks/usePermission';
@@ -57,7 +68,8 @@ export default function OAuth2AppsPage() {
   const canManage = hasPermission('system:oauth2-apps:manage');
   const toggleStatusMutation = useSaveOAuth2App();
   const status = useStatusToggle<OAuth2Client>({
-    toggle: (record, enabled) => toggleStatusMutation.mutateAsync({ id: record.id, values: { status: enabled ? 'enabled' : 'disabled' } }),
+    toggle: (record, enabled) =>
+      toggleStatusMutation.mutateAsync({ id: record.id, values: { status: enabled ? 'enabled' : 'disabled' } }),
     confirmDisable: (record) => ({
       title: '确认禁用',
       content: `禁用后「${record.name}」将无法进行 OAuth2 授权，确认禁用？`,
@@ -109,7 +121,11 @@ export default function OAuth2AppsPage() {
       environment: app.environment,
       status: app.status,
     }),
-    beforeSave: (values) => ({ ...values, ratePlanId: values.ratePlanId ?? null, signEnabled: values.signEnabled ?? false }),
+    beforeSave: (values) => ({
+      ...values,
+      ratePlanId: values.ratePlanId ?? null,
+      signEnabled: values.signEnabled ?? false,
+    }),
     onSaved: (saved, { isEdit }) => {
       if (!isEdit && saved.clientSecret) {
         setOneTimeClientId(String(saved.clientId));
@@ -206,7 +222,9 @@ export default function OAuth2AppsPage() {
         onClick: () => {
           confirmDanger({
             title: '重置 client_secret？此操作不可撤销',
-            onOk: () => { void handleRegenerate(record); },
+            onOk: () => {
+              void handleRegenerate(record);
+            },
           });
         },
       },
@@ -222,7 +240,11 @@ export default function OAuth2AppsPage() {
       dataIndex: 'name',
       ...sortColumn('name'),
       minWidth: 160,
-      render: (v: string) => <Text ellipsis={{ showTooltip: true }} style={{ maxWidth: 150 }}>{v}</Text>,
+      render: (v: string) => (
+        <Text ellipsis={{ showTooltip: true }} style={{ maxWidth: 150 }}>
+          {v}
+        </Text>
+      ),
     },
     copyableNoColumn('Client ID', 'clientId', { width: 260 }),
     {
@@ -237,10 +259,11 @@ export default function OAuth2AppsPage() {
       width: 200,
       contentWidth: 168,
       maxTagCount: 2,
-      getItems: (v) => ((v as string[] | undefined) ?? []).map((t) => ({
-        key: t,
-        label: OAUTH2_GRANT_TYPE_LABELS[t as keyof typeof OAUTH2_GRANT_TYPE_LABELS] ?? t,
-      })),
+      getItems: (v) =>
+        ((v as string[] | undefined) ?? []).map((t) => ({
+          key: t,
+          label: OAUTH2_GRANT_TYPE_LABELS[t as keyof typeof OAUTH2_GRANT_TYPE_LABELS] ?? t,
+        })),
       tagSize: 'small',
       popoverWidth: 200,
       empty: null,
@@ -254,14 +277,27 @@ export default function OAuth2AppsPage() {
       width: 120,
       render: (v: number | null) => {
         const p = ratePlans.find((rp) => rp.id === v);
-        return p ? <Tag color="green" size="small">{p.name}</Tag> : <Text type="tertiary">默认</Text>;
+        return p ? (
+          <Tag color="green" size="small">
+            {p.name}
+          </Tag>
+        ) : (
+          <Text type="tertiary">默认</Text>
+        );
       },
     },
     {
       title: '签名通道',
       dataIndex: 'signEnabled',
       width: 100,
-      render: (v: boolean) => (v ? <Tag color="orange" size="small">已开启</Tag> : <Text type="tertiary">仅 Bearer</Text>),
+      render: (v: boolean) =>
+        v ? (
+          <Tag color="orange" size="small">
+            已开启
+          </Tag>
+        ) : (
+          <Text type="tertiary">仅 Bearer</Text>
+        ),
     },
     { ...createdAtColumn, ...sortColumn('createdAt') },
     status.column(),
@@ -320,7 +356,9 @@ export default function OAuth2AppsPage() {
                 ? scopeOptions.map((s) => ({ value: s.code, label: `${s.name}（${s.code}）` }))
                 : OAUTH2_SCOPES.map((s) => ({ value: s, label: OAUTH2_SCOPE_LABELS[s] ?? s }))
               ).map((o) => (
-                <Checkbox key={o.value} value={o.value}>{o.label}</Checkbox>
+                <Checkbox key={o.value} value={o.value}>
+                  {o.label}
+                </Checkbox>
               ))}
             </Form.CheckboxGroup>
           </Col>
@@ -335,7 +373,9 @@ export default function OAuth2AppsPage() {
               rules={[{ required: true, message: '至少选择一种' }]}
             >
               {OAUTH2_GRANT_TYPES.map((t) => (
-                <Checkbox key={t} value={t}>{OAUTH2_GRANT_TYPE_LABELS[t]}</Checkbox>
+                <Checkbox key={t} value={t}>
+                  {OAUTH2_GRANT_TYPE_LABELS[t]}
+                </Checkbox>
               ))}
             </Form.CheckboxGroup>
           </Col>
@@ -343,11 +383,7 @@ export default function OAuth2AppsPage() {
         {/* 可选：Logo URL（全宽） */}
         <Row gutter={16}>
           <Col span={24}>
-            <Form.Input
-              field="logoUrl"
-              label="Logo URL"
-              placeholder="https://example.com/logo.png"
-            />
+            <Form.Input field="logoUrl" label="Logo URL" placeholder="https://example.com/logo.png" />
           </Col>
         </Row>
         <Row gutter={16}>
@@ -364,11 +400,7 @@ export default function OAuth2AppsPage() {
         {/* 可选：公开客户端 + 状态（编辑时） */}
         <Row gutter={16}>
           <Col span={editing ? 12 : 24}>
-            <Form.Switch
-              field="isPublic"
-              label="公开客户端"
-              extraText="不使用 client_secret，需配合 PKCE"
-            />
+            <Form.Switch field="isPublic" label="公开客户端" extraText="不使用 client_secret，需配合 PKCE" />
           </Col>
           {editing && (
             <Col span={12}>
@@ -421,12 +453,7 @@ export default function OAuth2AppsPage() {
         {/* 可选：应用描述（全宽，放最后） */}
         <Row gutter={16}>
           <Col span={24}>
-            <Form.TextArea
-              field="description"
-              label="应用描述"
-              placeholder="请输入描述（可选）"
-              rows={2}
-            />
+            <Form.TextArea field="description" label="应用描述" placeholder="请输入描述（可选）" rows={2} />
           </Col>
         </Row>
       </EditFormSheet>
@@ -436,7 +463,11 @@ export default function OAuth2AppsPage() {
         title="请复制保存 client_secret"
         visible={secretModal}
         onCancel={() => setSecretModal(false)}
-        footer={<Button type="primary" onClick={() => setSecretModal(false)}>我已复制，关闭</Button>}
+        footer={
+          <Button type="primary" onClick={() => setSecretModal(false)}>
+            我已复制，关闭
+          </Button>
+        }
         closeOnEsc={false}
         maskClosable={false}
       >
@@ -455,13 +486,29 @@ export default function OAuth2AppsPage() {
         <div style={{ marginBottom: 8 }}>
           <Text strong>Client ID：</Text>
         </div>
-        <Paragraph copyable style={{ wordBreak: 'break-all', background: 'var(--semi-color-fill-0)', padding: 8, borderRadius: 'var(--semi-border-radius-small)' }}>
+        <Paragraph
+          copyable
+          style={{
+            wordBreak: 'break-all',
+            background: 'var(--semi-color-fill-0)',
+            padding: 8,
+            borderRadius: 'var(--semi-border-radius-small)',
+          }}
+        >
           {oneTimeClientId}
         </Paragraph>
         <div style={{ marginTop: 12, marginBottom: 8 }}>
           <Text strong>Client Secret：</Text>
         </div>
-        <Paragraph copyable style={{ wordBreak: 'break-all', background: 'var(--semi-color-fill-0)', padding: 8, borderRadius: 'var(--semi-border-radius-small)' }}>
+        <Paragraph
+          copyable
+          style={{
+            wordBreak: 'break-all',
+            background: 'var(--semi-color-fill-0)',
+            padding: 8,
+            borderRadius: 'var(--semi-border-radius-small)',
+          }}
+        >
           {oneTimeSecret}
         </Paragraph>
       </Modal>
@@ -471,7 +518,10 @@ export default function OAuth2AppsPage() {
         title="驳回应用审核"
         visible={!!reviewTarget}
         closeOnEsc
-        onCancel={() => { setReviewTarget(null); setReviewComment(''); }}
+        onCancel={() => {
+          setReviewTarget(null);
+          setReviewComment('');
+        }}
         onOk={() => void handleReject()}
         okText="确认驳回"
         okButtonProps={{ type: 'danger', loading: reviewMutation.isPending }}

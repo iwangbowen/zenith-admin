@@ -20,7 +20,11 @@ export function usePaymentEventList(params: PaymentEventListParams) {
 }
 
 export function usePaymentEventAttempts(id: number | undefined, enabled = true) {
-  return useApiQuery(paymentOpsContract.eventAttempts, { params: { id: id ?? 0 } }, { enabled: enabled && id !== undefined });
+  return useApiQuery(
+    paymentOpsContract.eventAttempts,
+    { params: { id: id ?? 0 } },
+    { enabled: enabled && id !== undefined },
+  );
 }
 
 /** 重试改变单个消费者状态与公共 Outbox 积压指标 */

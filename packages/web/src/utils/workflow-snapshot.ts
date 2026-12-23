@@ -1,4 +1,15 @@
-import { collectReferencedFormFieldKeys, normalizeWorkflowFormSnapshot, type WorkflowCustomFormConfig, type WorkflowDefinition, type WorkflowDefinitionSnapshot, type WorkflowFlowData, type WorkflowFormField, type WorkflowFormSettings, type WorkflowFormType, type WorkflowInstance } from '@zenith/shared/workflow';
+import {
+  collectReferencedFormFieldKeys,
+  normalizeWorkflowFormSnapshot,
+  type WorkflowCustomFormConfig,
+  type WorkflowDefinition,
+  type WorkflowDefinitionSnapshot,
+  type WorkflowFlowData,
+  type WorkflowFormField,
+  type WorkflowFormSettings,
+  type WorkflowFormType,
+  type WorkflowInstance,
+} from '@zenith/shared/workflow';
 
 export { normalizeWorkflowFormSnapshot };
 
@@ -16,7 +27,10 @@ export function resolveWorkflowFormType(
   definition?: WorkflowDetailDefinition | null,
 ): WorkflowFormType {
   const snapshot = normalizeWorkflowFormSnapshot(instance?.formSnapshot);
-  return (instance?.definitionSnapshot?.formType ?? snapshot?.formType ?? definition?.formType ?? 'designer') as WorkflowFormType;
+  return (instance?.definitionSnapshot?.formType ??
+    snapshot?.formType ??
+    definition?.formType ??
+    'designer') as WorkflowFormType;
 }
 
 export function resolveWorkflowCustomForm(

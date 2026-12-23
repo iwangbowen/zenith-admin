@@ -6,7 +6,8 @@ import { okBody, validationHook } from '../../lib/openapi-schemas';
 
 import { mountCrud } from '../_crud';
 import { lazyService } from '../../lib/lazy-service';
-const { listOperationLogs, getOperationLog, operationLogStats, cleanOperationLogs, getCleanOperationLogsBeforeAudit } = lazyService(() => import('../../services/platform/operation-logs.service'));
+const { listOperationLogs, getOperationLog, operationLogStats, cleanOperationLogs, getCleanOperationLogsBeforeAudit } =
+  lazyService(() => import('../../services/platform/operation-logs.service'));
 
 const operationLogsRoute = new OpenAPIHono({ defaultHook: validationHook });
 
@@ -25,10 +26,9 @@ const cleanRoute = defineContractRoute(operationLogContract.clean, {
   },
 });
 
-mountCrud(operationLogsRoute, operationLogContract,
-  { list: listOperationLogs, get: getOperationLog },
-  {},
-  [statsRoute, cleanRoute],
-);
+mountCrud(operationLogsRoute, operationLogContract, { list: listOperationLogs, get: getOperationLog }, {}, [
+  statsRoute,
+  cleanRoute,
+]);
 
 export default operationLogsRoute;

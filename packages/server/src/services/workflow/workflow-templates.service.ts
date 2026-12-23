@@ -6,7 +6,15 @@ import { HTTPException } from 'hono/http-exception';
 import { currentUser } from '../../lib/context';
 import { tenantCondition, getCreateTenantId } from '../../lib/tenant';
 import { rethrowPgUniqueViolation } from '../../lib/db-errors';
-import { workflowTemplateSchema, type WorkflowTemplate, type WorkflowFlowData, type WorkflowFormSchema, type CreateWorkflowTemplateInput, type UpdateWorkflowTemplateInput, type SaveAsTemplateInput } from '@zenith/shared/workflow';
+import {
+  workflowTemplateSchema,
+  type WorkflowTemplate,
+  type WorkflowFlowData,
+  type WorkflowFormSchema,
+  type CreateWorkflowTemplateInput,
+  type UpdateWorkflowTemplateInput,
+  type SaveAsTemplateInput,
+} from '@zenith/shared/workflow';
 import { createDefinition } from './workflow-definitions.service';
 import { createWorkflowForm } from './workflow-forms.service';
 import { requireFirstRow, requireRow } from '../../lib/db-assert';
@@ -24,15 +32,21 @@ export function mapTemplate(row: TemplateRow): WorkflowTemplate {
 
 async function ensureTemplate(id: number): Promise<TemplateRow> {
   return requireFirstRow(
-    db.select().from(workflowTemplates)
-      .where(buildWhere(eq(workflowTemplates.id, id), tenantCondition(workflowTemplates, currentUser()))).limit(1),
+    db
+      .select()
+      .from(workflowTemplates)
+      .where(buildWhere(eq(workflowTemplates.id, id), tenantCondition(workflowTemplates, currentUser())))
+      .limit(1),
     '模板不存在',
   );
 }
 
 export async function listWorkflowTemplates(): Promise<WorkflowTemplate[]> {
   const tc = tenantCondition(workflowTemplates, currentUser());
-  const rows = await db.select().from(workflowTemplates).where(tc)
+  const rows = await db
+    .select()
+    .from(workflowTemplates)
+    .where(tc)
     .orderBy(desc(workflowTemplates.builtin), asc(workflowTemplates.sort), desc(workflowTemplates.id));
   return rows.map(mapTemplate);
 }
@@ -44,26 +58,32 @@ export async function getWorkflowTemplate(id: number): Promise<WorkflowTemplate>
 
 export async function createWorkflowTemplate(input: CreateWorkflowTemplateInput): Promise<WorkflowTemplate> {
   try {
-    const [row] = await db.insert(workflowTemplates).values({
-      name: input.name,
-      code: input.code ?? null,
-      description: input.description ?? null,
-      categoryName: input.categoryName ?? null,
-      icon: input.icon ?? null,
-      color: input.color ?? null,
-      flowData: normalizeDefinitionFlowData(input.flowData),
-      formSchema: input.formSchema ?? null,
-      sort: input.sort ?? 0,
-      builtin: false,
-      tenantId: getCreateTenantId(currentUser()),
-    }).returning();
+    const [row] = await db
+      .insert(workflowTemplates)
+      .values({
+        name: input.name,
+        code: input.code ?? null,
+        description: input.description ?? null,
+        categoryName: input.categoryName ?? null,
+        icon: input.icon ?? null,
+        color: input.color ?? null,
+        flowData: normalizeDefinitionFlowData(input.flowData),
+        formSchema: input.formSchema ?? null,
+        sort: input.sort ?? 0,
+        builtin: false,
+        tenantId: getCreateTenantId(currentUser()),
+      })
+      .returning();
     return mapTemplate(row);
   } catch (err) {
     rethrowPgUniqueViolation(err, '模板编码已存在');
   }
 }
 
-export async function updateWorkflowTemplate(id: number, input: UpdateWorkflowTemplateInput): Promise<WorkflowTemplate> {
+export async function updateWorkflowTemplate(
+  id: number,
+  input: UpdateWorkflowTemplateInput,
+): Promise<WorkflowTemplate> {
   await ensureTemplate(id);
   const patch: Partial<typeof workflowTemplates.$inferInsert> = {};
   if (input.name !== undefined) patch.name = input.name;
@@ -90,7 +110,10 @@ export async function deleteWorkflowTemplate(id: number): Promise<void> {
 }
 
 /** 从模板克隆出一个新的流程定义（草稿）；若模板含表单则同时创建表单并绑定 */
-export async function cloneTemplateToDefinition(templateId: number, input: { name?: string; description?: string | null; categoryId?: number | null } = {}) {
+export async function cloneTemplateToDefinition(
+  templateId: number,
+  input: { name?: string; description?: string | null; categoryId?: number | null } = {},
+) {
   const tpl = await ensureTemplate(templateId);
   let formId: number | null = null;
   const formSchema = tpl.formSchema as WorkflowFormSchema | null;
@@ -100,7 +123,7 @@ export async function cloneTemplateToDefinition(templateId: number, input: { nam
   }
   return createDefinition({
     name: input.name?.trim() || tpl.name,
-    description: input.description !== undefined ? (input.description?.trim() || null) : (tpl.description ?? null),
+    description: input.description !== undefined ? input.description?.trim() || null : (tpl.description ?? null),
     categoryId: input.categoryId ?? null,
     flowData: tpl.flowData ?? null,
     formId,
@@ -111,31 +134,43 @@ export async function cloneTemplateToDefinition(templateId: number, input: { nam
 /** 将现有流程定义另存为模板 */
 export async function saveAsTemplate(input: SaveAsTemplateInput): Promise<WorkflowTemplate> {
   const user = currentUser();
-  const [def] = await db.select().from(workflowDefinitions)
-    .where(buildWhere(eq(workflowDefinitions.id, input.definitionId), tenantCondition(workflowDefinitions, user))).limit(1);
+  const [def] = await db
+    .select()
+    .from(workflowDefinitions)
+    .where(buildWhere(eq(workflowDefinitions.id, input.definitionId), tenantCondition(workflowDefinitions, user)))
+    .limit(1);
   requireRow(def, '流程定义不存在');
   if (def.formType !== 'designer') {
-    throw new HTTPException(400, { message: '模板库暂仅支持表单库设计器流程；自定义业务表单或业务系统主导流程请使用复制流程或导出导入复用' });
+    throw new HTTPException(400, {
+      message: '模板库暂仅支持表单库设计器流程；自定义业务表单或业务系统主导流程请使用复制流程或导出导入复用',
+    });
   }
   let formSchema: unknown = null;
   if (def.formId) {
-    const [form] = await db.select({ schema: workflowForms.schema }).from(workflowForms).where(eq(workflowForms.id, def.formId)).limit(1);
+    const [form] = await db
+      .select({ schema: workflowForms.schema })
+      .from(workflowForms)
+      .where(eq(workflowForms.id, def.formId))
+      .limit(1);
     formSchema = form?.schema ?? null;
   }
   try {
-    const [row] = await db.insert(workflowTemplates).values({
-      name: input.name,
-      code: input.code ?? null,
-      description: input.description ?? def.description ?? null,
-      categoryName: null,
-      icon: input.icon ?? null,
-      color: input.color ?? null,
-      flowData: normalizeDefinitionFlowData(def.flowData),
-      formSchema,
-      sort: 0,
-      builtin: false,
-      tenantId: getCreateTenantId(user),
-    }).returning();
+    const [row] = await db
+      .insert(workflowTemplates)
+      .values({
+        name: input.name,
+        code: input.code ?? null,
+        description: input.description ?? def.description ?? null,
+        categoryName: null,
+        icon: input.icon ?? null,
+        color: input.color ?? null,
+        flowData: normalizeDefinitionFlowData(def.flowData),
+        formSchema,
+        sort: 0,
+        builtin: false,
+        tenantId: getCreateTenantId(user),
+      })
+      .returning();
     return mapTemplate(row);
   } catch (err) {
     rethrowPgUniqueViolation(err, '模板编码已存在');

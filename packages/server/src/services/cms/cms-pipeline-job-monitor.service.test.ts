@@ -5,13 +5,23 @@ import { createPgClient } from '../../db/client';
 import { db } from '../../db';
 import type { DbTransaction } from '../../db/types';
 import { jobSourceCountsSchema, jobStuckItemSchema } from '@zenith/shared/platform';
-import { getCmsPipelineHealth, listStuckCmsPipelineJobs, stuckCmsDeliveryCondition, stuckCmsDeploymentCondition, stuckCmsMediaCondition } from './cms-pipeline-job-monitor.service';
+import {
+  getCmsPipelineHealth,
+  listStuckCmsPipelineJobs,
+  stuckCmsDeliveryCondition,
+  stuckCmsDeploymentCondition,
+  stuckCmsMediaCondition,
+} from './cms-pipeline-job-monitor.service';
 
 afterEach(() => vi.restoreAllMocks());
 it('reports all pipeline subtypes in breakdown without duplicate executor volume', async () => {
-  const snapshot = vi.spyOn(db, 'transaction').mockImplementation(async work => work(db as unknown as DbTransaction));
+  const snapshot = vi.spyOn(db, 'transaction').mockImplementation(async (work) => work(db as unknown as DbTransaction));
   const original = db.select.bind(db) as typeof db.select;
-  const aggregates = [{ stuck: 1, failed24h: 2, failed1h: 1 }, { stuck: 2, failed24h: 3, failed1h: 1, succeeded24h: 4 }, { stuck: 3, failed24h: 4, failed1h: 2, succeeded24h: 5 }];
+  const aggregates = [
+    { stuck: 1, failed24h: 2, failed1h: 1 },
+    { stuck: 2, failed24h: 3, failed1h: 1, succeeded24h: 4 },
+    { stuck: 3, failed24h: 4, failed1h: 2, succeeded24h: 5 },
+  ];
   vi.spyOn(db, 'select').mockImplementation((fields?: Parameters<typeof db.select>[0]) => {
     if (!fields || !('stuck' in fields)) return fields === undefined ? original() : original(fields);
     const row = aggregates.shift();
@@ -22,8 +32,15 @@ it('reports all pipeline subtypes in breakdown without duplicate executor volume
   const health = await getCmsPipelineHealth();
   expect(health.counts).toEqual({ pending: 0, running: 0, stuck: 6, dead: null, failed24h: 9, succeeded24h: 9 });
   expect(health.failed1h).toBe(4);
-  expect(snapshot).toHaveBeenCalledWith(expect.any(Function), { isolationLevel: 'repeatable read', accessMode: 'read only' });
-  expect(health.breakdown?.map(item => [item.key, item.stuck])).toEqual([['build', 1], ['delivery', 2], ['media', 3]]);
+  expect(snapshot).toHaveBeenCalledWith(expect.any(Function), {
+    isolationLevel: 'repeatable read',
+    accessMode: 'read only',
+  });
+  expect(health.breakdown?.map((item) => [item.key, item.stuck])).toEqual([
+    ['build', 1],
+    ['delivery', 2],
+    ['media', 3],
+  ]);
 });
 
 it('merges subtype lists with stable qualified ids and applies one global limit by age', async () => {
@@ -31,34 +48,57 @@ it('merges subtype lists with stable qualified ids and applies one global limit 
   const now = Date.now();
   const limits = [vi.fn(), vi.fn(), vi.fn()];
   vi.spyOn(db, 'select').mockImplementation((fields?: Parameters<typeof db.select>[0]) => {
-    if (!fields || (!('siteId' in fields) && !('errorMessage' in fields))) return fields === undefined ? original() : original(fields);
+    if (!fields || (!('siteId' in fields) && !('errorMessage' in fields)))
+      return fields === undefined ? original() : original(fields);
     const index = 'errorMessage' in fields ? 2 : 'startedAt' in fields ? 1 : 0;
     const elapsed = [3_600_000, 1_200_000, 1_800_000][index];
-    const rows = [{ id: 7, siteId: 1, createdAt: new Date(now - elapsed), updatedAt: new Date(now - elapsed), startedAt: null, error: null, errorMessage: null, status: 'running' }];
+    const rows = [
+      {
+        id: 7,
+        siteId: 1,
+        createdAt: new Date(now - elapsed),
+        updatedAt: new Date(now - elapsed),
+        startedAt: null,
+        error: null,
+        errorMessage: null,
+        status: 'running',
+      },
+    ];
     limits[index].mockResolvedValue(rows);
     const builder = { from: () => builder, where: () => builder, orderBy: () => builder, limit: limits[index] };
     // oxlint-disable-next-line typescript/no-explicit-any
     return builder as any;
   });
   const items = await listStuckCmsPipelineJobs(2);
-  expect(items.map(item => item.refId)).toEqual(['build:7', 'media:7']);
-  expect(limits.every(limit => limit.mock.calls[0][0] === 2)).toBe(true);
+  expect(items.map((item) => item.refId)).toEqual(['build:7', 'media:7']);
+  expect(limits.every((limit) => limit.mock.calls[0][0] === 2)).toBe(true);
   for (const item of items) expect(jobStuckItemSchema.safeParse(item).success).toBe(true);
 });
 
 describe.skipIf(process.env.RUN_JOB_MONITOR_DB_TESTS !== '1')('CMS pipeline orphans on PostgreSQL fixtures', () => {
   it('executes actual health aggregations without writes, validating date parameter encoding', async () => {
     const [notification, webhooks, watches, telemetry, payment, drive, deploy, broadcast, recon] = await Promise.all([
-      import('../messaging/notification-outbox.service'), import('../open-platform/app-webhooks.service'),
-      import('../platform/entity-watch-worker'), import('./cms-telemetry-deliveries.service'),
-      import('../payment/payment-events.service'), import('../drive/drive-renditions.service'),
-      import('../ops/deploy-job-monitor.service'), import('../messaging/broadcast-job-monitor.service'),
+      import('../messaging/notification-outbox.service'),
+      import('../open-platform/app-webhooks.service'),
+      import('../platform/entity-watch-worker'),
+      import('./cms-telemetry-deliveries.service'),
+      import('../payment/payment-events.service'),
+      import('../drive/drive-renditions.service'),
+      import('../ops/deploy-job-monitor.service'),
+      import('../messaging/broadcast-job-monitor.service'),
       import('../payment/payment-recon-job-monitor.service'),
     ]);
     const summaries = await Promise.all([
-      notification.getNotificationOutboxHealth(), webhooks.getWebhookDeliveryHealth(), watches.getEntityWatchDeliveryHealth(),
-      telemetry.getCmsTelemetryOutboxHealth(), payment.getPaymentEventHealth(), drive.getDriveRenditionHealth(),
-      deploy.getDeployRunHealth(), broadcast.getBroadcastHealth(), getCmsPipelineHealth(), recon.getPaymentReconHealth(),
+      notification.getNotificationOutboxHealth(),
+      webhooks.getWebhookDeliveryHealth(),
+      watches.getEntityWatchDeliveryHealth(),
+      telemetry.getCmsTelemetryOutboxHealth(),
+      payment.getPaymentEventHealth(),
+      drive.getDriveRenditionHealth(),
+      deploy.getDeployRunHealth(),
+      broadcast.getBroadcastHealth(),
+      getCmsPipelineHealth(),
+      recon.getPaymentReconHealth(),
     ]);
     for (const summary of summaries) expect(jobSourceCountsSchema.safeParse(summary.counts).success).toBe(true);
   }, 90_000); // Cold dynamic imports are outside the collector's normal bootstrap lifecycle.
@@ -93,7 +133,10 @@ describe.skipIf(process.env.RUN_JOB_MONITOR_DB_TESTS !== '1')('CMS pipeline orph
       { id: 3, status: 'running', task_id: 2, updated_at: old },
       { id: 4, status: 'pending', task_id: 3, updated_at: old },
     ];
-    const client = createPgClient(process.env.DATABASE_URL || 'postgresql://postgres:postgres@localhost:5432/zenith_admin', { max: 1, onnotice: () => undefined });
+    const client = createPgClient(
+      process.env.DATABASE_URL || 'postgresql://postgres:postgres@localhost:5432/zenith_admin',
+      { max: 1, onnotice: () => undefined },
+    );
     try {
       const executor = drizzle(client, { casing: 'snake_case' });
       const rows = await executor.execute<{ kind: string; id: number }>(sql`
@@ -105,7 +148,9 @@ describe.skipIf(process.env.RUN_JOB_MONITOR_DB_TESTS !== '1')('CMS pipeline orph
         union all select 'delivery' as kind,id from cms_delivery_runs where ${stuckCmsDeliveryCondition(now)}
         union all select 'media' as kind,id from cms_media_processing where ${stuckCmsMediaCondition(now)} order by kind,id
       `);
-      expect(rows.map(row => `${row.kind}:${row.id}`)).toEqual(['build:1', 'build:3', 'delivery:1', 'media:1']);
-    } finally { await client.end(); }
+      expect(rows.map((row) => `${row.kind}:${row.id}`)).toEqual(['build:1', 'build:3', 'delivery:1', 'media:1']);
+    } finally {
+      await client.end();
+    }
   });
 });

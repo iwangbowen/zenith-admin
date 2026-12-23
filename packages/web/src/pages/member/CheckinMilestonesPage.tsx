@@ -36,7 +36,15 @@ export default function CheckinMilestonesPage() {
   const modal = useEditModal<CheckinMilestone, CheckinMilestoneFormValues>({
     entityName: '里程碑',
     save: saveMutation,
-    defaults: { title: '', cumulativeDays: 7, rewardType: 'points', rewardPoints: 0, couponId: undefined, enabled: true, remark: '' },
+    defaults: {
+      title: '',
+      cumulativeDays: 7,
+      rewardType: 'points',
+      rewardPoints: 0,
+      couponId: undefined,
+      enabled: true,
+      remark: '',
+    },
     beforeSave: (values) => ({
       ...values,
       couponId: values.rewardType === 'coupon' ? values.couponId : null,
@@ -78,7 +86,9 @@ export default function CheckinMilestonesPage() {
       title: '奖励内容',
       width: 160,
       render: (_: unknown, record: CheckinMilestone) =>
-        record.rewardType === 'coupon' ? (record.couponName || `券#${record.couponId ?? EMPTY_PLACEHOLDER}`) : `${record.rewardPoints} 积分`,
+        record.rewardType === 'coupon'
+          ? record.couponName || `券#${record.couponId ?? EMPTY_PLACEHOLDER}`
+          : `${record.rewardPoints} 积分`,
     },
     {
       title: '状态',
@@ -86,7 +96,9 @@ export default function CheckinMilestonesPage() {
       width: 90,
       fixed: 'right',
       render: (value: boolean) => (
-        <Tag color={value ? 'green' : 'grey'} size="small">{value ? '启用' : '停用'}</Tag>
+        <Tag color={value ? 'green' : 'grey'} size="small">
+          {value ? '启用' : '停用'}
+        </Tag>
       ),
     },
     operationColumn,
@@ -95,12 +107,15 @@ export default function CheckinMilestonesPage() {
   return (
     <div className="page-container">
       <SearchToolbar
-        primary={(
+        primary={
           <>
-            <RefreshButton onClick={() => void queryClient.invalidateQueries({ queryKey: memberAdminKeys.checkinMilestones })} loading={listQuery.isFetching} />
+            <RefreshButton
+              onClick={() => void queryClient.invalidateQueries({ queryKey: memberAdminKeys.checkinMilestones })}
+              loading={listQuery.isFetching}
+            />
             <CreateButton permission="member:checkin:milestone:create" onClick={() => openModal(null)} />
           </>
-        )}
+        }
       />
 
       <ConfigurableTable<CheckinMilestone>
@@ -108,17 +123,46 @@ export default function CheckinMilestonesPage() {
         {...listTableProps(listQuery, { empty: '暂无里程碑配置' })}
       />
 
-      <EditFormModal modal={modal} width={560} formProps={{ onValueChange: (values) => setRewardType(values.rewardType as CheckinMilestoneRewardType) }}>
+      <EditFormModal
+        modal={modal}
+        width={560}
+        formProps={{ onValueChange: (values) => setRewardType(values.rewardType as CheckinMilestoneRewardType) }}
+      >
         <Form.Input field="title" label="名称" maxLength={64} rules={[{ required: true, message: '请输入名称' }]} />
-        <Form.InputNumber field="cumulativeDays" label="累计天数" min={1} style={{ width: '100%' }} rules={[{ required: true, message: '请输入累计天数' }]} />
-        <Form.Select field="rewardType" label="奖励类型" style={{ width: '100%' }} rules={[{ required: true, message: '请选择奖励类型' }]}>
+        <Form.InputNumber
+          field="cumulativeDays"
+          label="累计天数"
+          min={1}
+          style={{ width: '100%' }}
+          rules={[{ required: true, message: '请输入累计天数' }]}
+        />
+        <Form.Select
+          field="rewardType"
+          label="奖励类型"
+          style={{ width: '100%' }}
+          rules={[{ required: true, message: '请选择奖励类型' }]}
+        >
           <Form.Select.Option value="points">积分</Form.Select.Option>
           <Form.Select.Option value="coupon">优惠券</Form.Select.Option>
         </Form.Select>
         {rewardType === 'points' ? (
-          <Form.InputNumber field="rewardPoints" label="积分奖励" min={0} style={{ width: '100%' }} rules={[{ required: true, message: '请输入积分奖励' }]} />
+          <Form.InputNumber
+            field="rewardPoints"
+            label="积分奖励"
+            min={0}
+            style={{ width: '100%' }}
+            rules={[{ required: true, message: '请输入积分奖励' }]}
+          />
         ) : (
-          <Form.Select field="couponId" label="优惠券" style={{ width: '100%' }} optionList={coupons} filter rules={[{ required: true, message: '请选择优惠券' }]} placeholder="请选择优惠券" />
+          <Form.Select
+            field="couponId"
+            label="优惠券"
+            style={{ width: '100%' }}
+            optionList={coupons}
+            filter
+            rules={[{ required: true, message: '请选择优惠券' }]}
+            placeholder="请选择优惠券"
+          />
         )}
         <Form.Switch field="enabled" label="启用" />
         <Form.TextArea field="remark" label="备注" maxCount={256} placeholder="请输入备注" />

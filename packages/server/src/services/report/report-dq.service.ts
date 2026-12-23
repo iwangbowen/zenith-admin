@@ -1,4 +1,10 @@
-import { reportDqContract, reportDqRuleSchema, reportDqRunSchema, reportDqScoreSchema, reportDqAnomalySchema } from '@zenith/shared/report';
+import {
+  reportDqContract,
+  reportDqRuleSchema,
+  reportDqRunSchema,
+  reportDqScoreSchema,
+  reportDqAnomalySchema,
+} from '@zenith/shared/report';
 import type { QueryOutputOf } from '@zenith/shared/core';
 import { requireRow } from '../../lib/db-assert';
 import { buildListResult, emptyListResult, listRows } from '../../lib/list-query';
@@ -6,15 +12,21 @@ import { createHash } from 'node:crypto';
 import dayjs from 'dayjs';
 import { HTTPException } from 'hono/http-exception';
 import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, lte, or, sql } from 'drizzle-orm';
-import type { CreateReportDqRuleInput, ReportDqAnomaly, ReportDqRule, ReportDqRuleConfig, ReportDqRuleType, ReportDqRun, ReportDqScore, ReportField, RunReportDqRuleInput, UpdateReportDqAnomalyStatusInput, UpdateReportDqRuleInput } from '@zenith/shared/report';
+import type {
+  CreateReportDqRuleInput,
+  ReportDqAnomaly,
+  ReportDqRule,
+  ReportDqRuleConfig,
+  ReportDqRuleType,
+  ReportDqRun,
+  ReportDqScore,
+  ReportField,
+  RunReportDqRuleInput,
+  UpdateReportDqAnomalyStatusInput,
+  UpdateReportDqRuleInput,
+} from '@zenith/shared/report';
 import { db } from '../../db';
-import {
-  reportDatasets,
-  reportDqAnomalies,
-  reportDqRules,
-  reportDqRuns,
-  reportDqScores,
-} from '../../db/schema';
+import { reportDatasets, reportDqAnomalies, reportDqRules, reportDqRuns, reportDqScores } from '../../db/schema';
 import { currentUserId, runWithCurrentUser } from '../../lib/context';
 import { rethrowPgUniqueViolation } from '../../lib/db-errors';
 import { applyReadonlyTransactionGuards } from '../../lib/db-readonly-role';
@@ -33,37 +45,79 @@ import { formatDateTime, formatNullableDateTime } from '../../lib/datetime';
 import { parseCronExpression } from '../../lib/lazy-cron-parser';
 
 export function stuckReportDqRunCondition(asOf = new Date()) {
-  return or(orphanRunCondition({ table: reportDqRuns, statusColumn: reportDqRuns.status, activeStatuses: ['pending', 'running'],
-    taskIdColumn: reportDqRuns.taskId, startedAtColumn: sql`coalesce(${reportDqRuns.startedAt}, ${reportDqRuns.createdAt})`, asOf }),
-  and(eq(reportDqRuns.status, 'running'), lt(reportDqRuns.startedAt, new Date(asOf.getTime() - 30 * 60_000))));
+  return or(
+    orphanRunCondition({
+      table: reportDqRuns,
+      statusColumn: reportDqRuns.status,
+      activeStatuses: ['pending', 'running'],
+      taskIdColumn: reportDqRuns.taskId,
+      startedAtColumn: sql`coalesce(${reportDqRuns.startedAt}, ${reportDqRuns.createdAt})`,
+      asOf,
+    }),
+    and(eq(reportDqRuns.status, 'running'), lt(reportDqRuns.startedAt, new Date(asOf.getTime() - 30 * 60_000))),
+  );
 }
 
 export async function getReportDqHealth(): Promise<JobSourceRawSummary> {
   const now = new Date();
   const since = new Date(now.getTime() - 86_400_000);
   const hour = new Date(now.getTime() - 3_600_000);
-  const [row] = await db.select({
-    stuck: sql<number>`count(*) filter (where ${stuckReportDqRunCondition(now)})::int`,
-    failed24h: sql<number>`count(*) filter (where ${reportDqRuns.status} = 'failed' and ${reportDqRuns.completedAt} >= ${sql.param(since, reportDqRuns.completedAt)})::int`,
-    succeeded24h: sql<number>`count(*) filter (where ${reportDqRuns.status} = 'succeeded' and ${reportDqRuns.completedAt} >= ${sql.param(since, reportDqRuns.completedAt)})::int`,
-    failed1h: sql<number>`count(*) filter (where ${reportDqRuns.status} = 'failed' and ${reportDqRuns.completedAt} >= ${sql.param(hour, reportDqRuns.completedAt)})::int`,
-  }).from(reportDqRuns).where(or(inArray(reportDqRuns.status, ['pending', 'running']), and(inArray(reportDqRuns.status, ['succeeded', 'failed']), gte(reportDqRuns.completedAt, since))));
+  const [row] = await db
+    .select({
+      stuck: sql<number>`count(*) filter (where ${stuckReportDqRunCondition(now)})::int`,
+      failed24h: sql<number>`count(*) filter (where ${reportDqRuns.status} = 'failed' and ${reportDqRuns.completedAt} >= ${sql.param(since, reportDqRuns.completedAt)})::int`,
+      succeeded24h: sql<number>`count(*) filter (where ${reportDqRuns.status} = 'succeeded' and ${reportDqRuns.completedAt} >= ${sql.param(since, reportDqRuns.completedAt)})::int`,
+      failed1h: sql<number>`count(*) filter (where ${reportDqRuns.status} = 'failed' and ${reportDqRuns.completedAt} >= ${sql.param(hour, reportDqRuns.completedAt)})::int`,
+    })
+    .from(reportDqRuns)
+    .where(
+      or(
+        inArray(reportDqRuns.status, ['pending', 'running']),
+        and(inArray(reportDqRuns.status, ['succeeded', 'failed']), gte(reportDqRuns.completedAt, since)),
+      ),
+    );
   return {
-    counts: { pending: 0, running: 0, stuck: row?.stuck ?? 0, dead: null, failed24h: row?.failed24h ?? 0, succeeded24h: row?.succeeded24h ?? 0 },
-    oldestPendingAgeSec: null, failed1h: row?.failed1h ?? 0, issues: [],
+    counts: {
+      pending: 0,
+      running: 0,
+      stuck: row?.stuck ?? 0,
+      dead: null,
+      failed24h: row?.failed24h ?? 0,
+      succeeded24h: row?.succeeded24h ?? 0,
+    },
+    oldestPendingAgeSec: null,
+    failed1h: row?.failed1h ?? 0,
+    issues: [],
   };
 }
 
 export async function listStuckReportDqRuns(limit: number): Promise<JobStuckItem[]> {
   const now = new Date();
-  const rows = await db.select({ id: reportDqRuns.id, status: reportDqRuns.status, startedAt: reportDqRuns.startedAt, createdAt: reportDqRuns.createdAt,
-    updatedAt: reportDqRuns.updatedAt, errorMessage: reportDqRuns.errorMessage, ruleName: reportDqRules.name,
-  }).from(reportDqRuns).innerJoin(reportDqRules, eq(reportDqRules.id, reportDqRuns.ruleId))
-    .where(stuckReportDqRunCondition(now)).orderBy(reportDqRuns.createdAt, reportDqRuns.id).limit(limit);
-  return rows.map(row => ({
-    source: 'report-dq', refId: String(row.id), title: row.ruleName, status: row.status,
-    startedAt: formatNullableDateTime(row.startedAt), lastSeenAt: formatDateTime(row.updatedAt), ageSec: Math.max(0, Math.floor((now.getTime() - (row.startedAt ?? row.createdAt).getTime()) / 1000)),
-    nodeId: null, detail: row.errorMessage ?? '关联任务已失联或运行超过 30 分钟',
+  const rows = await db
+    .select({
+      id: reportDqRuns.id,
+      status: reportDqRuns.status,
+      startedAt: reportDqRuns.startedAt,
+      createdAt: reportDqRuns.createdAt,
+      updatedAt: reportDqRuns.updatedAt,
+      errorMessage: reportDqRuns.errorMessage,
+      ruleName: reportDqRules.name,
+    })
+    .from(reportDqRuns)
+    .innerJoin(reportDqRules, eq(reportDqRules.id, reportDqRuns.ruleId))
+    .where(stuckReportDqRunCondition(now))
+    .orderBy(reportDqRuns.createdAt, reportDqRuns.id)
+    .limit(limit);
+  return rows.map((row) => ({
+    source: 'report-dq',
+    refId: String(row.id),
+    title: row.ruleName,
+    status: row.status,
+    startedAt: formatNullableDateTime(row.startedAt),
+    lastSeenAt: formatDateTime(row.updatedAt),
+    ageSec: Math.max(0, Math.floor((now.getTime() - (row.startedAt ?? row.createdAt).getTime()) / 1000)),
+    nodeId: null,
+    detail: row.errorMessage ?? '关联任务已失联或运行超过 30 分钟',
     drillDown: { path: `/report/quality?tab=runs&status=${row.status}`, label: '查看质量检查记录' },
   }));
 }
@@ -131,9 +185,11 @@ export function evaluateBuiltinDqRule(
         return value === null || value === undefined || value === '';
       case 'range': {
         const numeric = typeof value === 'number' ? value : Number(value);
-        return !Number.isFinite(numeric)
-          || (config.min != null && numeric < config.min)
-          || (config.max != null && numeric > config.max);
+        return (
+          !Number.isFinite(numeric) ||
+          (config.min != null && numeric < config.min) ||
+          (config.max != null && numeric > config.max)
+        );
       }
       case 'pattern':
         return value == null || !pattern!.test(String(value));
@@ -175,13 +231,22 @@ export function validateCustomDqSql(input: string): string {
   }
   const selectCount = masked.match(/\bselect\b/gi)?.length ?? 0;
   const fromCount = masked.match(/\bfrom\b/gi)?.length ?? 0;
-  if (selectCount !== 1 || fromCount !== 1 || /\b(?:with|join|union|intersect|except|lateral|values|table)\b/i.test(masked)) {
+  if (
+    selectCount !== 1 ||
+    fromCount !== 1 ||
+    /\b(?:with|join|union|intersect|except|lateral|values|table)\b/i.test(masked)
+  ) {
     throw new HTTPException(400, { message: '自定义质量 SQL 只能读取当前数据集 CTE（dataset）' });
   }
 
-  const statement = /^\s*select\s+(?:([A-Za-z_][\w$]*)\.)?row\s+from\s+dataset(?:\s+(?:as\s+)?((?!(?:where)\b)[A-Za-z_][\w$]*))?(?:\s+where\s+[\s\S]+)?\s*$/i.exec(masked);
+  const statement =
+    /^\s*select\s+(?:([A-Za-z_][\w$]*)\.)?row\s+from\s+dataset(?:\s+(?:as\s+)?((?!(?:where)\b)[A-Za-z_][\w$]*))?(?:\s+where\s+[\s\S]+)?\s*$/i.exec(
+      masked,
+    );
   if (!statement) {
-    throw new HTTPException(400, { message: '自定义质量 SQL 只能读取当前数据集 CTE（dataset），并必须使用 SELECT row FROM dataset [WHERE ...] 格式' });
+    throw new HTTPException(400, {
+      message: '自定义质量 SQL 只能读取当前数据集 CTE（dataset），并必须使用 SELECT row FROM dataset [WHERE ...] 格式',
+    });
   }
   const projectionAlias = statement[1]?.toLowerCase();
   const sourceAlias = statement[2]?.toLowerCase() ?? 'dataset';
@@ -190,11 +255,40 @@ export function validateCustomDqSql(input: string): string {
   }
 
   const allowedFunctions = new Set([
-    'abs', 'btrim', 'cast', 'ceil', 'coalesce', 'floor', 'jsonb_array_length',
-    'jsonb_typeof', 'length', 'lower', 'ltrim', 'nullif', 'replace', 'round',
-    'rtrim', 'substring', 'trim', 'upper',
+    'abs',
+    'btrim',
+    'cast',
+    'ceil',
+    'coalesce',
+    'floor',
+    'jsonb_array_length',
+    'jsonb_typeof',
+    'length',
+    'lower',
+    'ltrim',
+    'nullif',
+    'replace',
+    'round',
+    'rtrim',
+    'substring',
+    'trim',
+    'upper',
   ]);
-  const sqlKeywords = new Set(['and', 'as', 'case', 'else', 'end', 'from', 'is', 'not', 'or', 'select', 'then', 'when', 'where']);
+  const sqlKeywords = new Set([
+    'and',
+    'as',
+    'case',
+    'else',
+    'end',
+    'from',
+    'is',
+    'not',
+    'or',
+    'select',
+    'then',
+    'when',
+    'where',
+  ]);
   const unsafeFunction = [...masked.matchAll(/\b([A-Za-z_][\w$]*)\s*\(/g)]
     .map((match) => match[1].toLowerCase())
     .filter((name) => !sqlKeywords.has(name))
@@ -205,10 +299,7 @@ export function validateCustomDqSql(input: string): string {
   return normalized;
 }
 
-async function evaluateCustomSql(
-  rows: Record<string, unknown>[],
-  query: string,
-): Promise<EvaluationResult> {
+async function evaluateCustomSql(rows: Record<string, unknown>[], query: string): Promise<EvaluationResult> {
   const normalized = validateCustomDqSql(query);
   const result = await db.transaction(async (tx) => {
     await applyReadonlyTransactionGuards((s) => tx.execute(sql.raw(s)), { timeout: CUSTOM_SQL_TIMEOUT_MS });
@@ -244,7 +335,10 @@ export function mapReportDqRule(row: DqRuleRow, datasetName?: string | null): Re
   });
 }
 
-export function mapReportDqRun(row: DqRunRow, names?: { ruleName?: string | null; datasetName?: string | null }): ReportDqRun {
+export function mapReportDqRun(
+  row: DqRunRow,
+  names?: { ruleName?: string | null; datasetName?: string | null },
+): ReportDqRun {
   return pickEntity(reportDqRunSchema, row, {
     ruleName: names?.ruleName ?? null,
     datasetName: names?.datasetName ?? null,
@@ -255,7 +349,10 @@ export function mapReportDqScore(row: DqScoreRow): ReportDqScore {
   return pickEntity(reportDqScoreSchema, row);
 }
 
-export function mapReportDqAnomaly(row: DqAnomalyRow, names?: { ruleName?: string | null; datasetName?: string | null }): ReportDqAnomaly {
+export function mapReportDqAnomaly(
+  row: DqAnomalyRow,
+  names?: { ruleName?: string | null; datasetName?: string | null },
+): ReportDqAnomaly {
   return pickEntity(reportDqAnomalySchema, row, {
     datasetName: names?.datasetName ?? null,
     ruleName: names?.ruleName ?? null,
@@ -312,7 +409,9 @@ async function ensureRule(id: number, role: 'viewer' | 'editor' = 'viewer') {
 export async function listReportDqRules(query: QueryOutputOf<typeof reportDqContract.rules>) {
   const { page, pageSize } = query;
   const scope = reportTenantScope(reportDqRules);
-  const visible = await accessibleReportResourceCondition('dataset', reportDqRules.datasetId, { pinnedId: query.datasetId });
+  const visible = await accessibleReportResourceCondition('dataset', reportDqRules.datasetId, {
+    pinnedId: query.datasetId,
+  });
   if (visible === null) return emptyListResult(page, pageSize);
   const where = buildWhere(
     scope,
@@ -321,20 +420,31 @@ export async function listReportDqRules(query: QueryOutputOf<typeof reportDqCont
     query.enabled !== undefined ? eq(reportDqRules.enabled, query.enabled) : undefined,
   );
   const ruleSeverityRank = sql<number>`case ${reportDqRules.severity} when 'low' then 0 when 'medium' then 1 when 'high' then 2 when 'critical' then 3 else 4 end`;
-  const ruleOrderBy = query.sortBy === 'severity'
-    ? [query.sortOrder === 'asc' ? asc(ruleSeverityRank) : desc(ruleSeverityRank), desc(reportDqRules.id)]
-    : query.sortBy
-      ? [query.sortOrder === 'asc' ? asc(reportDqRules.lastRunAt) : desc(reportDqRules.lastRunAt), desc(reportDqRules.id)]
-      : [desc(reportDqRules.id)];
+  const ruleOrderBy =
+    query.sortBy === 'severity'
+      ? [query.sortOrder === 'asc' ? asc(ruleSeverityRank) : desc(ruleSeverityRank), desc(reportDqRules.id)]
+      : query.sortBy
+        ? [
+            query.sortOrder === 'asc' ? asc(reportDqRules.lastRunAt) : desc(reportDqRules.lastRunAt),
+            desc(reportDqRules.id),
+          ]
+        : [desc(reportDqRules.id)];
   return buildListResult({
     page,
     pageSize,
     count: () => db.$count(reportDqRules, where),
-    rows: () => withPagination(db.select({ rule: reportDqRules, datasetName: reportDatasets.name })
-            .from(reportDqRules)
-            .innerJoin(reportDatasets, eq(reportDatasets.id, reportDqRules.datasetId))
-            .where(where)
-            .orderBy(...ruleOrderBy).$dynamic(), page, pageSize),
+    rows: () =>
+      withPagination(
+        db
+          .select({ rule: reportDqRules, datasetName: reportDatasets.name })
+          .from(reportDqRules)
+          .innerJoin(reportDatasets, eq(reportDatasets.id, reportDqRules.datasetId))
+          .where(where)
+          .orderBy(...ruleOrderBy)
+          .$dynamic(),
+        page,
+        pageSize,
+      ),
     map: (row) => mapReportDqRule(row.rule, row.datasetName),
   });
 }
@@ -348,20 +458,23 @@ export async function getReportDqRule(id: number): Promise<ReportDqRule> {
 export async function createReportDqRule(input: CreateReportDqRuleInput): Promise<ReportDqRule> {
   const dataset = await validateRuleInput(input);
   try {
-    const [row] = await db.insert(reportDqRules).values({
-      tenantId: dataset.tenantId,
-      datasetId: input.datasetId,
-      name: input.name,
-      type: input.type,
-      field: input.field ?? null,
-      severity: input.severity,
-      config: input.config,
-      cron: input.cron ?? null,
-      timezone: input.timezone,
-      enabled: input.enabled,
-      createdBy: currentUserId(),
-      updatedBy: currentUserId(),
-    }).returning();
+    const [row] = await db
+      .insert(reportDqRules)
+      .values({
+        tenantId: dataset.tenantId,
+        datasetId: input.datasetId,
+        name: input.name,
+        type: input.type,
+        field: input.field ?? null,
+        severity: input.severity,
+        config: input.config,
+        cron: input.cron ?? null,
+        timezone: input.timezone,
+        enabled: input.enabled,
+        createdBy: currentUserId(),
+        updatedBy: currentUserId(),
+      })
+      .returning();
     return mapReportDqRule(row!, dataset.name);
   } catch (error) {
     rethrowPgUniqueViolation(error, '同一数据集下质量规则名称不能重复');
@@ -372,12 +485,16 @@ export async function updateReportDqRule(id: number, input: UpdateReportDqRuleIn
   const existing = await ensureRule(id, 'editor');
   const dataset = await validateRuleInput(input, existing);
   try {
-    const [row] = await db.update(reportDqRules).set({
-      ...input,
-      field: input.field === undefined ? undefined : input.field ?? null,
-      cron: input.cron === undefined ? undefined : input.cron ?? null,
-      updatedBy: currentUserId(),
-    }).where(eq(reportDqRules.id, id)).returning();
+    const [row] = await db
+      .update(reportDqRules)
+      .set({
+        ...input,
+        field: input.field === undefined ? undefined : (input.field ?? null),
+        cron: input.cron === undefined ? undefined : (input.cron ?? null),
+        updatedBy: currentUserId(),
+      })
+      .where(eq(reportDqRules.id, id))
+      .returning();
     return mapReportDqRule(row!, dataset.name);
   } catch (error) {
     rethrowPgUniqueViolation(error, '同一数据集下质量规则名称不能重复');
@@ -391,20 +508,30 @@ export async function deleteReportDqRule(id: number): Promise<void> {
 
 export async function toggleReportDqRule(id: number): Promise<ReportDqRule> {
   const existing = await ensureRule(id, 'editor');
-  const [row] = await db.update(reportDqRules).set({
-    enabled: !existing.enabled,
-    updatedBy: currentUserId(),
-  }).where(eq(reportDqRules.id, id)).returning();
+  const [row] = await db
+    .update(reportDqRules)
+    .set({
+      enabled: !existing.enabled,
+      updatedBy: currentUserId(),
+    })
+    .where(eq(reportDqRules.id, id))
+    .returning();
   return mapReportDqRule(row!);
 }
 
 async function recomputeDatasetScore(datasetId: number, tenantId: number | null, measuredAt: Date): Promise<void> {
-  const rules = await db.select().from(reportDqRules)
+  const rules = await db
+    .select()
+    .from(reportDqRules)
     .where(and(eq(reportDqRules.datasetId, datasetId), eq(reportDqRules.enabled, true)));
-  const latest = await Promise.all(rules.map((rule) => db.query.reportDqRuns.findFirst({
-    where: and(eq(reportDqRuns.ruleId, rule.id), inArray(reportDqRuns.status, ['succeeded', 'failed'])),
-    orderBy: desc(reportDqRuns.createdAt),
-  })));
+  const latest = await Promise.all(
+    rules.map((rule) =>
+      db.query.reportDqRuns.findFirst({
+        where: and(eq(reportDqRuns.ruleId, rule.id), inArray(reportDqRuns.status, ['succeeded', 'failed'])),
+        orderBy: desc(reportDqRuns.createdAt),
+      }),
+    ),
+  );
   const completed = latest.filter((run): run is DqRunRow => Boolean(run));
   const passed = completed.filter((run) => run.status === 'succeeded').length;
   const dimensions: Record<string, number> = {};
@@ -442,35 +569,47 @@ export async function executeReportDqRule(
   let run = input.runId
     ? await db.query.reportDqRuns.findFirst({ where: eq(reportDqRuns.id, input.runId) })
     : undefined;
-  if (run && (
-    run.status === 'succeeded'
-    || run.status === 'cancelled'
-    || (run.status === 'failed' && !run.errorMessage)
-  )) return mapReportDqRun(run);
+  if (
+    run &&
+    (run.status === 'succeeded' || run.status === 'cancelled' || (run.status === 'failed' && !run.errorMessage))
+  )
+    return mapReportDqRun(run);
   if (!run) {
-    [run] = await db.insert(reportDqRuns).values({
-      taskId: input.taskId,
-      tenantId: rule.tenantId,
-      ruleId: rule.id,
-      datasetId: rule.datasetId,
-      triggerType: input.triggerType,
-      status: 'pending',
-      requestedBy,
-    }).returning();
+    [run] = await db
+      .insert(reportDqRuns)
+      .values({
+        taskId: input.taskId,
+        tenantId: rule.tenantId,
+        ruleId: rule.id,
+        datasetId: rule.datasetId,
+        triggerType: input.triggerType,
+        status: 'pending',
+        requestedBy,
+      })
+      .returning();
     await input.onRunStarted?.(run!.id);
   }
   const startedAt = new Date();
-  [run] = await db.update(reportDqRuns).set({ status: 'running', taskId: input.taskId, startedAt, errorMessage: null })
-    .where(eq(reportDqRuns.id, run!.id)).returning();
+  [run] = await db
+    .update(reportDqRuns)
+    .set({ status: 'running', taskId: input.taskId, startedAt, errorMessage: null })
+    .where(eq(reportDqRuns.id, run!.id))
+    .returning();
   const cancelRun = async (): Promise<ReportDqRun> => {
     const completedAt = new Date();
-    [run] = await db.update(reportDqRuns).set({
-      status: 'cancelled',
-      completedAt,
-      durationMs: completedAt.getTime() - startedAt.getTime(),
-      errorMessage: '质量检查已取消',
-    }).where(eq(reportDqRuns.id, run!.id)).returning();
-    await db.update(reportDqRules).set({ lastRunAt: completedAt, lastStatus: 'cancelled' })
+    [run] = await db
+      .update(reportDqRuns)
+      .set({
+        status: 'cancelled',
+        completedAt,
+        durationMs: completedAt.getTime() - startedAt.getTime(),
+        errorMessage: '质量检查已取消',
+      })
+      .where(eq(reportDqRuns.id, run!.id))
+      .returning();
+    await db
+      .update(reportDqRules)
+      .set({ lastRunAt: completedAt, lastStatus: 'cancelled' })
       .where(eq(reportDqRules.id, rule.id));
     return mapReportDqRun(run!);
   };
@@ -479,15 +618,18 @@ export async function executeReportDqRule(
     const data = await getDatasetData(rule.datasetId, {}, { limit: DQ_QUERY_LIMIT });
     if (await input.isCancelRequested?.()) return cancelRun();
     const signature = schemaSignature(data.rows, data.columns);
-    const evaluation = rule.type === 'custom_sql'
-      ? await evaluateCustomSql(data.rows, rule.config.sql ?? '')
-      : evaluateBuiltinDqRule(rule.type, data.rows, rule.field ?? null, rule.config);
+    const evaluation =
+      rule.type === 'custom_sql'
+        ? await evaluateCustomSql(data.rows, rule.config.sql ?? '')
+        : evaluateBuiltinDqRule(rule.type, data.rows, rule.field ?? null, rule.config);
     const samples = boundFailureSamples(evaluation.failedRows, input.sampleLimit ?? 20);
     const completedAt = new Date();
     const status = evaluation.failedCount > 0 ? 'failed' : 'succeeded';
     const passRate = evaluation.checkedRows
       ? Math.max(0, ((evaluation.checkedRows - evaluation.failedCount) / evaluation.checkedRows) * 100)
-      : (evaluation.failedCount ? 0 : 100);
+      : evaluation.failedCount
+        ? 0
+        : 100;
     const previous = await db.query.reportDqRuns.findFirst({
       where: and(
         eq(reportDqRuns.ruleId, rule.id),
@@ -496,19 +638,26 @@ export async function executeReportDqRule(
       ),
       orderBy: desc(reportDqRuns.completedAt),
     });
-    [run] = await db.update(reportDqRuns).set({
-      status,
-      checkedRows: evaluation.checkedRows,
-      failedRows: evaluation.failedCount,
-      passRate,
-      sampleRows: samples.rows,
-      sampleRowCount: samples.rows.length,
-      sampleBytes: samples.bytes,
-      schemaSignature: signature,
-      completedAt,
-      durationMs: completedAt.getTime() - startedAt.getTime(),
-    }).where(eq(reportDqRuns.id, run!.id)).returning();
-    await db.update(reportDqRules).set({ lastRunAt: completedAt, lastStatus: status }).where(eq(reportDqRules.id, rule.id));
+    [run] = await db
+      .update(reportDqRuns)
+      .set({
+        status,
+        checkedRows: evaluation.checkedRows,
+        failedRows: evaluation.failedCount,
+        passRate,
+        sampleRows: samples.rows,
+        sampleRowCount: samples.rows.length,
+        sampleBytes: samples.bytes,
+        schemaSignature: signature,
+        completedAt,
+        durationMs: completedAt.getTime() - startedAt.getTime(),
+      })
+      .where(eq(reportDqRuns.id, run!.id))
+      .returning();
+    await db
+      .update(reportDqRules)
+      .set({ lastRunAt: completedAt, lastStatus: status })
+      .where(eq(reportDqRules.id, rule.id));
     const anomalies: Array<typeof reportDqAnomalies.$inferInsert> = [];
     if (status === 'failed') {
       anomalies.push({
@@ -554,25 +703,34 @@ export async function executeReportDqRule(
   } catch (error) {
     const completedAt = new Date();
     const message = error instanceof Error ? error.message : String(error);
-    [run] = await db.update(reportDqRuns).set({
-      status: 'failed',
-      completedAt,
-      durationMs: completedAt.getTime() - startedAt.getTime(),
-      errorMessage: message.slice(0, 1000),
-    }).where(eq(reportDqRuns.id, run!.id)).returning();
-    await db.update(reportDqRules).set({ lastRunAt: completedAt, lastStatus: 'failed' }).where(eq(reportDqRules.id, rule.id));
+    [run] = await db
+      .update(reportDqRuns)
+      .set({
+        status: 'failed',
+        completedAt,
+        durationMs: completedAt.getTime() - startedAt.getTime(),
+        errorMessage: message.slice(0, 1000),
+      })
+      .where(eq(reportDqRuns.id, run!.id))
+      .returning();
+    await db
+      .update(reportDqRules)
+      .set({ lastRunAt: completedAt, lastStatus: 'failed' })
+      .where(eq(reportDqRules.id, rule.id));
     throw error;
   }
 }
 
 export async function submitReportDqRuleRun(id: number, input: RunReportDqRuleInput) {
   const rule = await ensureRule(id);
-  return mapAsyncTask(await submitAsyncTask({
-    taskType: 'report-dq-rule-run',
-    title: `质量检查 · ${rule.name}`,
-    payload: { ruleId: id, sampleLimit: input.sampleLimit, triggerType: 'manual' },
-    idempotencyKey: `report-dq-rule-run:${id}:manual:${rule.updatedAt.getTime()}:${rule.lastRunAt?.getTime() ?? 0}`,
-  }));
+  return mapAsyncTask(
+    await submitAsyncTask({
+      taskType: 'report-dq-rule-run',
+      title: `质量检查 · ${rule.name}`,
+      payload: { ruleId: id, sampleLimit: input.sampleLimit, triggerType: 'manual' },
+      idempotencyKey: `report-dq-rule-run:${id}:manual:${rule.updatedAt.getTime()}:${rule.lastRunAt?.getTime() ?? 0}`,
+    }),
+  );
 }
 
 /** 批量解析规则/数据集名称，避免列表页只显示裸 ID */
@@ -581,10 +739,16 @@ async function resolveDqNames(rows: Array<{ ruleId?: number | null; datasetId: n
   const datasetIds = [...new Set(rows.map((row) => row.datasetId))];
   const [rules, datasets] = await Promise.all([
     ruleIds.length
-      ? db.select({ id: reportDqRules.id, name: reportDqRules.name }).from(reportDqRules).where(inArray(reportDqRules.id, ruleIds))
+      ? db
+          .select({ id: reportDqRules.id, name: reportDqRules.name })
+          .from(reportDqRules)
+          .where(inArray(reportDqRules.id, ruleIds))
       : Promise.resolve([]),
     datasetIds.length
-      ? db.select({ id: reportDatasets.id, name: reportDatasets.name }).from(reportDatasets).where(inArray(reportDatasets.id, datasetIds))
+      ? db
+          .select({ id: reportDatasets.id, name: reportDatasets.name })
+          .from(reportDatasets)
+          .where(inArray(reportDatasets.id, datasetIds))
       : Promise.resolve([]),
   ]);
   return {
@@ -596,7 +760,9 @@ async function resolveDqNames(rows: Array<{ ruleId?: number | null; datasetId: n
 export async function listReportDqRuns(query: QueryOutputOf<typeof reportDqContract.runs>) {
   const { page, pageSize } = query;
   const scope = reportTenantScope(reportDqRuns);
-  const visible = await accessibleReportResourceCondition('dataset', reportDqRuns.datasetId, { pinnedId: query.datasetId });
+  const visible = await accessibleReportResourceCondition('dataset', reportDqRuns.datasetId, {
+    pinnedId: query.datasetId,
+  });
   if (visible === null) return emptyListResult(page, pageSize);
   let ruleId: number | undefined;
   if (query.ruleId) {
@@ -615,16 +781,23 @@ export async function listReportDqRuns(query: QueryOutputOf<typeof reportDqContr
     table: reportDqRuns,
     where,
     orderBy: query.sortBy
-      ? [sql`${query.sortOrder === 'asc' ? asc(reportDqRuns[query.sortBy]) : desc(reportDqRuns[query.sortBy])} nulls last`, desc(reportDqRuns.id)]
+      ? [
+          sql`${query.sortOrder === 'asc' ? asc(reportDqRuns[query.sortBy]) : desc(reportDqRuns[query.sortBy])} nulls last`,
+          desc(reportDqRuns.id),
+        ]
       : [desc(reportDqRuns.id)],
   });
   const { ruleNames, datasetNames } = await resolveDqNames(rows);
   return {
-    list: rows.map((row) => mapReportDqRun(row, {
-      ruleName: ruleNames.get(row.ruleId) ?? null,
-      datasetName: datasetNames.get(row.datasetId) ?? null,
-    })),
-    total, page, pageSize,
+    list: rows.map((row) =>
+      mapReportDqRun(row, {
+        ruleName: ruleNames.get(row.ruleId) ?? null,
+        datasetName: datasetNames.get(row.datasetId) ?? null,
+      }),
+    ),
+    total,
+    page,
+    pageSize,
   };
 }
 
@@ -638,7 +811,10 @@ export async function listReportDqScores(datasetId: number, query: QueryOutputOf
     table: reportDqScores,
     where,
     orderBy: query.sortBy
-      ? [sql`${query.sortOrder === 'asc' ? asc(reportDqScores[query.sortBy]) : desc(reportDqScores[query.sortBy])} nulls last`, desc(reportDqScores.id)]
+      ? [
+          sql`${query.sortOrder === 'asc' ? asc(reportDqScores[query.sortBy]) : desc(reportDqScores[query.sortBy])} nulls last`,
+          desc(reportDqScores.id),
+        ]
       : [desc(reportDqScores.measuredAt), desc(reportDqScores.id)],
     map: mapReportDqScore,
   });
@@ -656,33 +832,46 @@ export async function getCurrentReportDqScore(datasetId: number): Promise<Report
 export async function listReportDqAnomalies(query: QueryOutputOf<typeof reportDqContract.anomalies>) {
   const { page, pageSize } = query;
   const scope = reportTenantScope(reportDqAnomalies);
-  const visible = await accessibleReportResourceCondition('dataset', reportDqAnomalies.datasetId, { pinnedId: query.datasetId });
+  const visible = await accessibleReportResourceCondition('dataset', reportDqAnomalies.datasetId, {
+    pinnedId: query.datasetId,
+  });
   if (visible === null) return emptyListResult(page, pageSize);
-  const where = buildWhere(
-    scope,
-    visible,
-    query.status ? eq(reportDqAnomalies.status, query.status) : undefined,
-  );
+  const where = buildWhere(scope, visible, query.status ? eq(reportDqAnomalies.status, query.status) : undefined);
   const { list: rows, total } = await listRows({
     page,
     pageSize,
     table: reportDqAnomalies,
     where,
-    orderBy: query.sortBy === 'severity'
-      ? [query.sortOrder === 'asc'
-        ? asc(sql<number>`case ${reportDqAnomalies.severity} when 'low' then 0 when 'medium' then 1 when 'high' then 2 when 'critical' then 3 else 4 end`)
-        : desc(sql<number>`case ${reportDqAnomalies.severity} when 'low' then 0 when 'medium' then 1 when 'high' then 2 when 'critical' then 3 else 4 end`), desc(reportDqAnomalies.id)]
-      : query.sortBy
-        ? [query.sortOrder === 'asc' ? asc(reportDqAnomalies.createdAt) : desc(reportDqAnomalies.createdAt), desc(reportDqAnomalies.id)]
-        : [desc(reportDqAnomalies.id)],
+    orderBy:
+      query.sortBy === 'severity'
+        ? [
+            query.sortOrder === 'asc'
+              ? asc(
+                  sql<number>`case ${reportDqAnomalies.severity} when 'low' then 0 when 'medium' then 1 when 'high' then 2 when 'critical' then 3 else 4 end`,
+                )
+              : desc(
+                  sql<number>`case ${reportDqAnomalies.severity} when 'low' then 0 when 'medium' then 1 when 'high' then 2 when 'critical' then 3 else 4 end`,
+                ),
+            desc(reportDqAnomalies.id),
+          ]
+        : query.sortBy
+          ? [
+              query.sortOrder === 'asc' ? asc(reportDqAnomalies.createdAt) : desc(reportDqAnomalies.createdAt),
+              desc(reportDqAnomalies.id),
+            ]
+          : [desc(reportDqAnomalies.id)],
   });
   const { ruleNames, datasetNames } = await resolveDqNames(rows);
   return {
-    list: rows.map((row) => mapReportDqAnomaly(row, {
-      ruleName: row.ruleId ? ruleNames.get(row.ruleId) ?? null : null,
-      datasetName: datasetNames.get(row.datasetId) ?? null,
-    })),
-    total, page, pageSize,
+    list: rows.map((row) =>
+      mapReportDqAnomaly(row, {
+        ruleName: row.ruleId ? (ruleNames.get(row.ruleId) ?? null) : null,
+        datasetName: datasetNames.get(row.datasetId) ?? null,
+      }),
+    ),
+    total,
+    page,
+    pageSize,
   };
 }
 
@@ -696,24 +885,33 @@ export async function updateReportDqAnomalyStatus(
   const row = requireRow(rowOrUndefined, '质量异常不存在');
   await ensureReportResourceAccess('dataset', row.datasetId, 'editor');
   const now = new Date();
-  const [updated] = await db.update(reportDqAnomalies).set({
-    status: input.status,
-    acknowledgementNote: input.note ?? row.acknowledgementNote,
-    acknowledgedAt: input.status === 'acknowledged' ? now : row.acknowledgedAt,
-    acknowledgedBy: input.status === 'acknowledged' ? currentUserId() : row.acknowledgedBy,
-    resolvedAt: input.status === 'resolved' || input.status === 'ignored' ? now : null,
-    resolvedBy: input.status === 'resolved' || input.status === 'ignored' ? currentUserId() : null,
-  }).where(eq(reportDqAnomalies.id, id)).returning();
+  const [updated] = await db
+    .update(reportDqAnomalies)
+    .set({
+      status: input.status,
+      acknowledgementNote: input.note ?? row.acknowledgementNote,
+      acknowledgedAt: input.status === 'acknowledged' ? now : row.acknowledgedAt,
+      acknowledgedBy: input.status === 'acknowledged' ? currentUserId() : row.acknowledgedBy,
+      resolvedAt: input.status === 'resolved' || input.status === 'ignored' ? now : null,
+      resolvedBy: input.status === 'resolved' || input.status === 'ignored' ? currentUserId() : null,
+    })
+    .where(eq(reportDqAnomalies.id, id))
+    .returning();
   return mapReportDqAnomaly(updated!);
 }
 
 export async function dispatchDueReportDqRules(now = new Date()): Promise<{ checked: number; submitted: number }> {
-  const rows = await db.select().from(reportDqRules).where(and(
-    eq(reportDqRules.enabled, true),
-    isNotNull(reportDqRules.cron),
-    isNotNull(reportDqRules.createdBy),
-    or(isNull(reportDqRules.lastRunAt), lte(reportDqRules.lastRunAt, now)),
-  ));
+  const rows = await db
+    .select()
+    .from(reportDqRules)
+    .where(
+      and(
+        eq(reportDqRules.enabled, true),
+        isNotNull(reportDqRules.cron),
+        isNotNull(reportDqRules.createdBy),
+        or(isNull(reportDqRules.lastRunAt), lte(reportDqRules.lastRunAt, now)),
+      ),
+    );
   let submitted = 0;
   for (const rule of rows) {
     if (!rule.cron || !rule.createdBy) continue;

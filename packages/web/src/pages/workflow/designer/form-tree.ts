@@ -3,7 +3,11 @@
  * 统一处理顶层字段、分栏（row.columns[].fields）、分组/明细（children）的
  * 查找 / 更新 / 删除 / 插入，供设计器画布的嵌套拖拽与字段配置复用。
  */
-import type { WorkflowFormField, WorkflowFormFieldType, WorkflowFieldVisibilityRuleGroup } from '@zenith/shared/workflow';
+import type {
+  WorkflowFormField,
+  WorkflowFormFieldType,
+  WorkflowFieldVisibilityRuleGroup,
+} from '@zenith/shared/workflow';
 import { isWorkflowRuleGroup, collectWorkflowRuleConditions } from '@zenith/shared/workflow';
 import { escapeRegExp } from '@zenith/shared/core';
 
@@ -122,14 +126,14 @@ export function updateField(
 }
 
 /** 递归删除字段，返回 [新树, 被删字段|null] */
-export function removeField(
-  fields: WorkflowFormField[],
-  key: string,
-): [WorkflowFormField[], WorkflowFormField | null] {
+export function removeField(fields: WorkflowFormField[], key: string): [WorkflowFormField[], WorkflowFormField | null] {
   let removed: WorkflowFormField | null = null;
   const out: WorkflowFormField[] = [];
   for (const f of fields) {
-    if (f.key === key) { removed = f; continue; }
+    if (f.key === key) {
+      removed = f;
+      continue;
+    }
     let nf = f;
     if (f.columns) {
       nf = {
@@ -161,7 +165,11 @@ export function removeField(
   return [out, removed];
 }
 
-function insertIntoArray(arr: WorkflowFormField[], beforeKey: string | undefined, field: WorkflowFormField): WorkflowFormField[] {
+function insertIntoArray(
+  arr: WorkflowFormField[],
+  beforeKey: string | undefined,
+  field: WorkflowFormField,
+): WorkflowFormField[] {
   if (!beforeKey) return [...arr, field];
   const idx = arr.findIndex((f) => f.key === beforeKey);
   if (idx < 0) return [...arr, field];
@@ -217,7 +225,10 @@ export function insertAfterKey(
   for (const f of fields) {
     let nf = f;
     if (f.columns) {
-      nf = { ...nf, columns: f.columns.map((col) => ({ ...col, fields: insertAfterKey(col.fields, afterKey, field) })) };
+      nf = {
+        ...nf,
+        columns: f.columns.map((col) => ({ ...col, fields: insertAfterKey(col.fields, afterKey, field) })),
+      };
     }
     if (f.panes) {
       nf = { ...nf, panes: f.panes.map((pane) => ({ ...pane, fields: insertAfterKey(pane.fields, afterKey, field) })) };
@@ -232,11 +243,7 @@ export function insertAfterKey(
 }
 
 /** 在字段所处的同级数组内上移（dir=-1）/ 下移（dir=1）一位；到边界或未找到时原样返回 */
-export function moveFieldSibling(
-  fields: WorkflowFormField[],
-  key: string,
-  dir: -1 | 1,
-): WorkflowFormField[] {
+export function moveFieldSibling(fields: WorkflowFormField[], key: string, dir: -1 | 1): WorkflowFormField[] {
   const swapIn = (arr: WorkflowFormField[]): WorkflowFormField[] | null => {
     const idx = arr.findIndex((f) => f.key === key);
     if (idx >= 0) {
@@ -254,7 +261,10 @@ export function moveFieldSibling(
         const cols = f.columns.map((col) => {
           if (changed) return col;
           const r = swapIn(col.fields);
-          if (r) { changed = true; return { ...col, fields: r }; }
+          if (r) {
+            changed = true;
+            return { ...col, fields: r };
+          }
           return col;
         });
         if (changed) nf = { ...nf, columns: cols };
@@ -263,14 +273,20 @@ export function moveFieldSibling(
         const panes = f.panes.map((pane) => {
           if (changed) return pane;
           const r = swapIn(pane.fields);
-          if (r) { changed = true; return { ...pane, fields: r }; }
+          if (r) {
+            changed = true;
+            return { ...pane, fields: r };
+          }
           return pane;
         });
         if (changed) nf = { ...nf, panes: panes };
       }
       if (!changed && f.children) {
         const r = swapIn(f.children);
-        if (r) { changed = true; nf = { ...nf, children: r }; }
+        if (r) {
+          changed = true;
+          nf = { ...nf, children: r };
+        }
       }
       return nf;
     });
@@ -331,15 +347,22 @@ const replaceFormulaKey = (formula: string, oldKey: string, newKey: string): str
     (_m, suffix) => `{${newKey}${suffix ?? ''}}`,
   );
 
-const renameRuleGroupField = (group: WorkflowFormField['visibilityRules'], oldKey: string, newKey: string): WorkflowFormField['visibilityRules'] =>
+const renameRuleGroupField = (
+  group: WorkflowFormField['visibilityRules'],
+  oldKey: string,
+  newKey: string,
+): WorkflowFormField['visibilityRules'] =>
   group
     ? {
-      ...group,
-      rules: group.rules.map((r) =>
-        isWorkflowRuleGroup(r)
-          ? renameRuleGroupField(r, oldKey, newKey) as WorkflowFieldVisibilityRuleGroup
-          : (r.field === oldKey ? { ...r, field: newKey } : r)),
-    }
+        ...group,
+        rules: group.rules.map((r) =>
+          isWorkflowRuleGroup(r)
+            ? (renameRuleGroupField(r, oldKey, newKey) as WorkflowFieldVisibilityRuleGroup)
+            : r.field === oldKey
+              ? { ...r, field: newKey }
+              : r,
+        ),
+      }
     : group;
 
 /** 重命名字段 key，并级联更新所有引用（显隐/必填/只读规则、级联父字段、天数联动、公式） */
@@ -371,7 +394,8 @@ export function renameFieldKey(fields: WorkflowFormField[], oldKey: string, newK
     if (nf.formula) nf.formula = replaceFormulaKey(nf.formula, oldKey, newKey);
     if (nf.defaultFormula) nf.defaultFormula = replaceFormulaKey(nf.defaultFormula, oldKey, newKey);
     if (nf.validationFormula) nf.validationFormula = replaceFormulaKey(nf.validationFormula, oldKey, newKey);
-    if (nf.compareRules) nf.compareRules = nf.compareRules.map((r) => (r.field === oldKey ? { ...r, field: newKey } : r));
+    if (nf.compareRules)
+      nf.compareRules = nf.compareRules.map((r) => (r.field === oldKey ? { ...r, field: newKey } : r));
     if (nf.columns) nf.columns = nf.columns.map((c) => ({ ...c, fields: renameFieldKey(c.fields, oldKey, newKey) }));
     if (nf.panes) nf.panes = nf.panes.map((p) => ({ ...p, fields: renameFieldKey(p.fields, oldKey, newKey) }));
     if (nf.children) nf.children = renameFieldKey(nf.children, oldKey, newKey);
@@ -412,10 +436,13 @@ export function findFieldDependents(fields: WorkflowFormField[], key: string): F
   return out;
 }
 
-const pruneRuleGroup = (group: WorkflowFormField['visibilityRules'], key: string): WorkflowFormField['visibilityRules'] => {
+const pruneRuleGroup = (
+  group: WorkflowFormField['visibilityRules'],
+  key: string,
+): WorkflowFormField['visibilityRules'] => {
   if (!group) return undefined;
   const rules = group.rules
-    .map((r) => (isWorkflowRuleGroup(r) ? pruneRuleGroup(r, key) : (r.field === key ? undefined : r)))
+    .map((r) => (isWorkflowRuleGroup(r) ? pruneRuleGroup(r, key) : r.field === key ? undefined : r))
     .filter((r): r is NonNullable<typeof r> => r != null);
   return rules.length > 0 ? { ...group, rules } : undefined;
 };
@@ -450,8 +477,10 @@ function cleanFieldRefs(f: WorkflowFormField, key: string): WorkflowFormField {
 export function pruneFieldReferences(fields: WorkflowFormField[], key: string): WorkflowFormField[] {
   return fields.map((f) => {
     let nf = cleanFieldRefs(f, key);
-    if (nf.columns) nf = { ...nf, columns: nf.columns.map((col) => ({ ...col, fields: pruneFieldReferences(col.fields, key) })) };
-    if (nf.panes) nf = { ...nf, panes: nf.panes.map((pane) => ({ ...pane, fields: pruneFieldReferences(pane.fields, key) })) };
+    if (nf.columns)
+      nf = { ...nf, columns: nf.columns.map((col) => ({ ...col, fields: pruneFieldReferences(col.fields, key) })) };
+    if (nf.panes)
+      nf = { ...nf, panes: nf.panes.map((pane) => ({ ...pane, fields: pruneFieldReferences(pane.fields, key) })) };
     if (nf.children) nf = { ...nf, children: pruneFieldReferences(nf.children, key) };
     return nf;
   });

@@ -16,15 +16,20 @@ import { ensureCmsSiteExists } from './cms-sites.service';
 import { IMAGE_MAX_INPUT_PIXELS, processCmsImageUpload, readImageMetadataWithinLimit } from './cms-image.service';
 
 const require = createRequire(import.meta.url);
-const sharp = require('sharp') as typeof import('sharp')['default'];
+const sharp = require('sharp') as (typeof import('sharp'))['default'];
 
 /** 16×16 真实 JPEG；可选把 SOF0 段声明的宽高改写成任意值，制造「文件极小、像素巨大」的像素炸弹头部 */
 async function jpegDeclaring(width?: number, height?: number): Promise<Buffer> {
-  const buf = await sharp({ create: { width: 16, height: 16, channels: 3, background: '#336699' } }).jpeg().toBuffer();
+  const buf = await sharp({ create: { width: 16, height: 16, channels: 3, background: '#336699' } })
+    .jpeg()
+    .toBuffer();
   if (width === undefined || height === undefined) return buf;
   let i = 2;
   while (i < buf.length - 1) {
-    if (buf[i] !== 0xff) { i++; continue; }
+    if (buf[i] !== 0xff) {
+      i++;
+      continue;
+    }
     const marker = buf[i + 1];
     if (marker === 0xc0 || marker === 0xc2) {
       buf.writeUInt16BE(height, i + 5);
@@ -47,7 +52,9 @@ describe('processCmsImageUpload 体积校验先于解码', () => {
   beforeEach(() => vi.clearAllMocks());
 
   it('rejects an oversized image before reading it into memory or touching the site config', async () => {
-    vi.mocked(assertUploadSizeAllowed).mockRejectedValueOnce(new HTTPException(400, { message: '文件大小超过上限（10MB）' }));
+    vi.mocked(assertUploadSizeAllowed).mockRejectedValueOnce(
+      new HTTPException(400, { message: '文件大小超过上限（10MB）' }),
+    );
     const { file, arrayBuffer } = trackedFile('image/png', 50 * 1024 * 1024);
 
     await expect(processCmsImageUpload(file, 1)).rejects.toMatchObject({ status: 400 });
@@ -67,13 +74,22 @@ describe('processCmsImageUpload 体积校验先于解码', () => {
     expect(assertUploadSizeAllowed).toHaveBeenCalledWith(1024);
     expect(uploadManagedFile).toHaveBeenCalledWith(file);
     expect(arrayBuffer).not.toHaveBeenCalled();
-    expect(result).toEqual({ url: 'https://cdn/f1.png', thumbUrl: null, fileId: 'f1', width: null, height: null, watermarked: false });
+    expect(result).toEqual({
+      url: 'https://cdn/f1.png',
+      thumbUrl: null,
+      fileId: 'f1',
+      width: null,
+      height: null,
+      watermarked: false,
+    });
   });
 
   it('preserves both frames of an animated WebP instead of applying the static compression pipeline', async () => {
     const pixels = Buffer.alloc(4 * 4 * 3 * 2, 100);
     pixels.fill(220, 4 * 4 * 3);
-    const bytes = await sharp(pixels, { raw: { width: 4, height: 8, channels: 3, pageHeight: 4 } }).webp({ delay: [100, 200] }).toBuffer();
+    const bytes = await sharp(pixels, { raw: { width: 4, height: 8, channels: 3, pageHeight: 4 } })
+      .webp({ delay: [100, 200] })
+      .toBuffer();
     const file = new File([new Uint8Array(bytes)], 'animation.webp', { type: 'image/webp' });
     await processCmsImageUpload(file, 1);
     expect(uploadManagedFile).toHaveBeenCalledWith(file);

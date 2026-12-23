@@ -19,10 +19,7 @@ export {
   submitCmsInteraction,
   getCmsInteractionPublicState,
 } from './cms-interactions-forms.service';
-export type {
-  CmsInteractionCaptchaConfig,
-  SubmitCmsInteractionMeta,
-} from './cms-interactions-forms.service';
+export type { CmsInteractionCaptchaConfig, SubmitCmsInteractionMeta } from './cms-interactions-forms.service';
 export {
   npsScoreOf,
   scaleStatsFromHistogram,

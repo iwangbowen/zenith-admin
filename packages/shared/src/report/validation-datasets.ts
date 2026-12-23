@@ -100,22 +100,28 @@ export type ReportCloneSchemaInput = z.input<typeof reportCloneSchema>;
 
 // ─── 数据集 ──────────────────────────────────────────────────────────────────
 // type 由 datasource 继承，不接受用户传入；content 形态由 service 按 type 校验。
-export const reportDatasetMaterializeSchema = z.object({
-  enabled: z.boolean().default(false),
-  cron: z.string().max(64).optional(),
-  strategy: z.enum(REPORT_MATERIALIZATION_STRATEGIES).default('full'),
-  keyField: reportIdentifierSchema('增量键').nullable().optional(),
-  deltaWindowMinutes: z.number().int().positive().max(525_600).nullable().optional(),
-}).superRefine((value, ctx) => {
-  if (value.enabled && value.strategy === 'incremental' && !value.keyField) {
-    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['keyField'], message: '增量物化必须指定增量键' });
-  }
-});
+export const reportDatasetMaterializeSchema = z
+  .object({
+    enabled: z.boolean().default(false),
+    cron: z.string().max(64).optional(),
+    strategy: z.enum(REPORT_MATERIALIZATION_STRATEGIES).default('full'),
+    keyField: reportIdentifierSchema('增量键').nullable().optional(),
+    deltaWindowMinutes: z.number().int().positive().max(525_600).nullable().optional(),
+  })
+  .superRefine((value, ctx) => {
+    if (value.enabled && value.strategy === 'incremental' && !value.keyField) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['keyField'], message: '增量物化必须指定增量键' });
+    }
+  });
 
 /** 行级权限规则：where 片段禁止分号（防拼接后多语句） */
 export const reportRowRuleSchema = z.object({
   roles: z.array(z.string().max(64)).max(32).optional(),
-  where: z.string().min(1, 'WHERE 片段不能为空').max(512).refine((s) => !s.includes(';'), 'WHERE 片段不能包含分号'),
+  where: z
+    .string()
+    .min(1, 'WHERE 片段不能为空')
+    .max(512)
+    .refine((s) => !s.includes(';'), 'WHERE 片段不能包含分号'),
   enabled: z.boolean().optional(),
   remark: z.string().max(128).optional(),
 });
@@ -139,11 +145,19 @@ function refineDatasetDefinition(
   const computedNames = new Set(computedFields.map((item) => item.name));
   for (const [index, item] of computedFields.entries()) {
     if (fieldNames.has(item.name)) {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['computedFields', index, 'name'], message: `计算字段名与已有字段重复：${item.name}` });
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['computedFields', index, 'name'],
+        message: `计算字段名与已有字段重复：${item.name}`,
+      });
     }
     for (const ref of collectFormulaIdentifiers(item.expression)) {
       if (!fieldNames.has(ref) && !computedNames.has(ref)) {
-        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['computedFields', index, 'expression'], message: `表达式引用了未声明字段：${ref}` });
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['computedFields', index, 'expression'],
+          message: `表达式引用了未声明字段：${ref}`,
+        });
       }
     }
   }

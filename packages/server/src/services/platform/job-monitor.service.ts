@@ -20,13 +20,20 @@ export async function collectJobSource(source: JobSourceRegistration): Promise<J
   const raw = result.data;
   const sample = raw ? raw.counts.failed24h + raw.counts.succeeded24h : 0;
   return {
-    key: source.key, title: source.title, module: source.module,
-    category: source.category ?? 'runtime', breakdown: raw?.breakdown,
-    health: raw ? deriveSourceHealth(raw, source.thresholds) : 'unavailable', reason: result.reason,
+    key: source.key,
+    title: source.title,
+    module: source.module,
+    category: source.category ?? 'runtime',
+    breakdown: raw?.breakdown,
+    health: raw ? deriveSourceHealth(raw, source.thresholds) : 'unavailable',
+    reason: result.reason,
     counts: raw?.counts ?? { pending: 0, running: 0, stuck: 0, dead: null, failed24h: 0, succeeded24h: 0 },
     oldestPendingAgeSec: raw?.oldestPendingAgeSec ?? null,
-    failureRate24h: raw?.failureRate24h !== undefined ? raw.failureRate24h : raw && sample > 0 ? raw.counts.failed24h / sample : null,
-    issues: raw?.issues ?? [], drillDown: source.drillDown ?? null, supportsStuckList: source.listStuck != null,
+    failureRate24h:
+      raw?.failureRate24h !== undefined ? raw.failureRate24h : raw && sample > 0 ? raw.counts.failed24h / sample : null,
+    issues: raw?.issues ?? [],
+    drillDown: source.drillDown ?? null,
+    supportsStuckList: source.listStuck != null,
   };
 }
 
@@ -41,38 +48,71 @@ export async function collectWorkers(): Promise<NonNullable<JobMonitorOverview['
     page++;
     if (result.list.length === 0) break;
   } while (nodes.length < total);
-  const activeNodes = nodes.filter(n => n.active && !n.stale);
+  const activeNodes = nodes.filter((n) => n.active && !n.stale);
   return {
-    total, active: activeNodes.length, stale: nodes.filter(n => n.stale).length,
-    workerRoleActive: activeNodes.filter(n => n.roles.includes('worker')).length,
-    nodes: nodes.map(({ nodeId, hostname, pid, roles, version, lastHeartbeatAt, runningJobCount, stale }) => ({ nodeId, hostname, pid, roles, version, lastHeartbeatAt, runningJobCount, stale })),
+    total,
+    active: activeNodes.length,
+    stale: nodes.filter((n) => n.stale).length,
+    workerRoleActive: activeNodes.filter((n) => n.roles.includes('worker')).length,
+    nodes: nodes.map(({ nodeId, hostname, pid, roles, version, lastHeartbeatAt, runningJobCount, stale }) => ({
+      nodeId,
+      hostname,
+      pid,
+      roles,
+      version,
+      lastHeartbeatAt,
+      runningJobCount,
+      stale,
+    })),
   };
 }
 
 async function collectQueues(): Promise<JobQueueRow[]> {
   const tasks = await listSystemSchedulerTasks();
-  return tasks.filter(task => task.taskType === 'queue').map(task => ({
-    name: task.name, title: task.title, module: task.module,
-    queued: Math.max(0, task.queueQueuedCount - task.queueDeferredCount), active: task.queueActiveCount,
-    deferred: task.queueDeferredCount, failed: task.queueFailedCount,
-  })).sort((a, b) => b.queued - a.queued || b.deferred - a.deferred || a.name.localeCompare(b.name));
+  return tasks
+    .filter((task) => task.taskType === 'queue')
+    .map((task) => ({
+      name: task.name,
+      title: task.title,
+      module: task.module,
+      queued: Math.max(0, task.queueQueuedCount - task.queueDeferredCount),
+      active: task.queueActiveCount,
+      deferred: task.queueDeferredCount,
+      failed: task.queueFailedCount,
+    }))
+    .sort((a, b) => b.queued - a.queued || b.deferred - a.deferred || a.name.localeCompare(b.name));
 }
 
 export async function getJobMonitorOverview(): Promise<JobMonitorOverview> {
   requireJobMonitorPlatformUser();
   const [workers, queues, sources] = await Promise.all([
-    section(collectWorkers), section(collectQueues), Promise.all(listJobSources().map(collectJobSource)),
+    section(collectWorkers),
+    section(collectQueues),
+    Promise.all(listJobSources().map(collectJobSource)),
   ]);
-  const totals = sumJobMonitorCounts(sources.map(source => ({ ...source, stuckOnly: getJobSource(source.key)?.totalsMode === 'stuck-only' })));
+  const totals = sumJobMonitorCounts(
+    sources.map((source) => ({ ...source, stuckOnly: getJobSource(source.key)?.totalsMode === 'stuck-only' })),
+  );
   const stuckSources = sources.filter((source) => source.counts.stuck > 0 && source.supportsStuckList);
-  const incidentResults = await Promise.allSettled(stuckSources.map(async (source) => {
-    const registration = getJobSource(source.key);
-    return registration?.listStuck ? registration.listStuck(Math.min(20, Math.max(1, source.counts.stuck))) : [];
-  }));
-  const incidents = incidentResults.flatMap((result) => result.status === 'fulfilled' ? result.value : [])
+  const incidentResults = await Promise.allSettled(
+    stuckSources.map(async (source) => {
+      const registration = getJobSource(source.key);
+      return registration?.listStuck ? registration.listStuck(Math.min(20, Math.max(1, source.counts.stuck))) : [];
+    }),
+  );
+  const incidents = incidentResults
+    .flatMap((result) => (result.status === 'fulfilled' ? result.value : []))
     .sort((a, b) => b.ageSec - a.ageSec || a.title.localeCompare(b.title))
     .slice(0, 20);
-  return { health: deriveOverallHealth(sources, workers), generatedAt: formatDateTime(new Date()), totals, workers, queues, sources, incidents };
+  return {
+    health: deriveOverallHealth(sources, workers),
+    generatedAt: formatDateTime(new Date()),
+    totals,
+    workers,
+    queues,
+    sources,
+    incidents,
+  };
 }
 
 export async function listJobMonitorStuck(key: JobSourceKey, limit: number) {
@@ -85,5 +125,13 @@ export async function listJobMonitorStuck(key: JobSourceKey, limit: number) {
 export async function getJobMonitorTrend(range: QueryOutputOf<typeof jobMonitorContract.trend>['range']) {
   requireJobMonitorPlatformUser();
   const history = await getMonitorHistory(range);
-  return { points: history.points.map(point => ({ time: point.t, backlog: point.jobsBacklog, stuck: point.jobsStuck, dead: point.jobsDead, failed1h: point.jobsFailed1h })) };
+  return {
+    points: history.points.map((point) => ({
+      time: point.t,
+      backlog: point.jobsBacklog,
+      stuck: point.jobsStuck,
+      dead: point.jobsDead,
+      failed1h: point.jobsFailed1h,
+    })),
+  };
 }

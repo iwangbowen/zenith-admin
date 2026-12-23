@@ -35,7 +35,8 @@ export const DRIVE_UPLOAD_ENDPOINTS: BusinessUploadEndpoints<DriveNode> = {
   },
   direct: {
     partUrl: (uploadId, partNumber) => api(fileContract.businessUploadPartUrl, { params: { uploadId, partNumber } }),
-    partAck: (uploadId, partNumber, body) => api(fileContract.businessUploadPartAck, { params: { uploadId, partNumber }, body }),
+    partAck: (uploadId, partNumber, body) =>
+      api(fileContract.businessUploadPartAck, { params: { uploadId, partNumber }, body }),
     status: (uploadId) => api(fileContract.businessUploadStatus, { params: { uploadId } }),
     complete: (uploadId) => api(driveNodeContract.uploadComplete, { body: { uploadId } }),
     abort: (uploadId) => api(fileContract.businessUploadAbort, { params: { uploadId } }),
@@ -57,7 +58,9 @@ export const DRIVE_UPLOAD_ENDPOINTS: BusinessUploadEndpoints<DriveNode> = {
 
 export type DriveSpaceListParams = NonNullable<QueryOf<typeof driveSpaceContract.list>>;
 /** 目录内容参数：parentId 为 null 表示空间根级（请求时省略） */
-export type DriveDirParams = Omit<NonNullable<QueryOf<typeof driveNodeContract.list>>, 'parentId'> & { parentId?: number | null };
+export type DriveDirParams = Omit<NonNullable<QueryOf<typeof driveNodeContract.list>>, 'parentId'> & {
+  parentId?: number | null;
+};
 /** 个人视图（与我共享 / 收藏 / 最近）分页参数 */
 export type DriveViewParams = NonNullable<QueryOf<typeof driveNodeContract.starred>>;
 export type DriveRecycleParams = NonNullable<QueryOf<typeof driveNodeContract.recycle>>;
@@ -140,8 +143,10 @@ export const driveKeys = {
   permissions: (id: number | undefined) => contractKey(driveNodeContract.permissions, { params: { id: id ?? 0 } }),
   versions: (id: number | undefined) => contractKey(driveNodeContract.versions, { params: { id: id ?? 0 } }),
   /** 某节点动态的全部分页（`query: {}` 对任何分页参数都子集匹配） */
-  activitiesOf: (id: number | undefined) => contractKey(driveNodeContract.activities, { params: { id: id ?? 0 }, query: {} }),
-  activities: (id: number | undefined, params: DrivePageParams) => contractKey(driveNodeContract.activities, { params: { id: id ?? 0 }, query: params }),
+  activitiesOf: (id: number | undefined) =>
+    contractKey(driveNodeContract.activities, { params: { id: id ?? 0 }, query: {} }),
+  activities: (id: number | undefined, params: DrivePageParams) =>
+    contractKey(driveNodeContract.activities, { params: { id: id ?? 0 }, query: params }),
   comments: (id: number | undefined) => contractKey(driveNodeContract.comments, { params: { id: id ?? 0 } }),
   nodeShareLinks: (id: number | undefined) => contractKey(driveNodeContract.shareLinks, { params: { id: id ?? 0 } }),
   viewOf: (name: DriveViewKey) => VIEW_KEYS[name],
@@ -156,7 +161,8 @@ export const driveKeys = {
   adminQuotaRequestsPrefix: contractKey(driveAdminContract.quotaRequests),
   adminOpenGrantsPrefix: contractKey(driveAdminContract.openGrants),
   /** 公开外链元信息 / 子目录：响应随访问会话（请求头，非契约输入）变化，契约 key 后追加会话段 */
-  publicShare: (token: string, session: string | null) => [...contractKey(drivePublicShareContract.meta, { params: { token } }), session] as const,
+  publicShare: (token: string, session: string | null) =>
+    [...contractKey(drivePublicShareContract.meta, { params: { token } }), session] as const,
   publicChildren: (token: string, session: string | null, parentId: number | undefined) =>
     [...contractKey(drivePublicShareContract.children, { params: { token }, query: { parentId } }), session] as const,
   accessRequestsPrefix: contractKey(driveAccessRequestContract.list),
@@ -206,7 +212,11 @@ export function useMyDriveSpaces() {
 }
 
 export function useDriveSpaceMembers(spaceId: number | undefined, enabled = true) {
-  return useApiQuery(driveSpaceContract.members, { params: { id: spaceId ?? 0 } }, { enabled: enabled && spaceId !== undefined });
+  return useApiQuery(
+    driveSpaceContract.members,
+    { params: { id: spaceId ?? 0 } },
+    { enabled: enabled && spaceId !== undefined },
+  );
 }
 
 /** 保存成员：成员子键 + 列表（memberCount）+ 我的空间（myRole 可能变化）+ 详情 */
@@ -243,21 +253,31 @@ function invalidateArchiveSurface(qc: QueryClient, spaceId: number) {
 }
 
 export function useArchiveDriveSpace() {
-  return useApiMutation(driveSpaceContract.archive, { invalidate: (qc, saved) => invalidateArchiveSurface(qc, saved.id) });
+  return useApiMutation(driveSpaceContract.archive, {
+    invalidate: (qc, saved) => invalidateArchiveSurface(qc, saved.id),
+  });
 }
 
 export function useUnarchiveDriveSpace() {
-  return useApiMutation(driveSpaceContract.unarchive, { invalidate: (qc, saved) => invalidateArchiveSurface(qc, saved.id) });
+  return useApiMutation(driveSpaceContract.unarchive, {
+    invalidate: (qc, saved) => invalidateArchiveSurface(qc, saved.id),
+  });
 }
 
 export function useSpaceQuotaRequests(spaceId: number | undefined, enabled = true) {
-  return useApiQuery(driveSpaceContract.quotaRequests, { params: { id: spaceId ?? 0 } }, { enabled: enabled && spaceId !== undefined });
+  return useApiQuery(
+    driveSpaceContract.quotaRequests,
+    { params: { id: spaceId ?? 0 } },
+    { enabled: enabled && spaceId !== undefined },
+  );
 }
 
 export function useRequestDriveQuota() {
   return useApiMutation(driveSpaceContract.requestQuota, {
     invalidate: (qc, saved) => {
-      void qc.invalidateQueries({ queryKey: contractKey(driveSpaceContract.quotaRequests, { params: { id: saved.spaceId } }) });
+      void qc.invalidateQueries({
+        queryKey: contractKey(driveSpaceContract.quotaRequests, { params: { id: saved.spaceId } }),
+      });
       void qc.invalidateQueries({ queryKey: driveKeys.adminQuotaRequestsPrefix });
     },
   });
@@ -273,10 +293,14 @@ export function useSendDriveNodeToChat() {
 // ─── 目录与节点 ───────────────────────────────────────────────────────────────
 
 export function useDriveDir(params: DriveDirParams, enabled = true) {
-  return useApiQuery(driveNodeContract.list, { query: dirQuery(params) }, {
-    placeholderData: keepPreviousData,
-    enabled: enabled && (params.spaceId !== undefined || !!params.parentId),
-  });
+  return useApiQuery(
+    driveNodeContract.list,
+    { query: dirQuery(params) },
+    {
+      placeholderData: keepPreviousData,
+      enabled: enabled && (params.spaceId !== undefined || !!params.parentId),
+    },
+  );
 }
 
 export function useDriveNode(id: number | undefined, enabled = true) {
@@ -338,15 +362,18 @@ export function deleteDriveNodesVariables(nodes: NodeRef[]): DeleteDriveNodesVar
 }
 
 export function useDeleteDriveNodes() {
-  return useApiMutation<typeof driveNodeContract.removeBatch, DeleteDriveNodesVariables>(driveNodeContract.removeBatch, {
-    invalidate: (qc, _data, { sources }) => {
-      for (const n of sources) {
-        qc.removeQueries({ queryKey: driveKeys.node(n.id) });
-        invalidateDir(qc, n.spaceId, n.parentId);
-      }
-      invalidateNodeViews(qc);
+  return useApiMutation<typeof driveNodeContract.removeBatch, DeleteDriveNodesVariables>(
+    driveNodeContract.removeBatch,
+    {
+      invalidate: (qc, _data, { sources }) => {
+        for (const n of sources) {
+          qc.removeQueries({ queryKey: driveKeys.node(n.id) });
+          invalidateDir(qc, n.spaceId, n.parentId);
+        }
+        invalidateNodeViews(qc);
+      },
     },
-  });
+  );
 }
 
 export function useDriveRecycle(params: DriveRecycleParams, enabled = true) {
@@ -392,7 +419,11 @@ export function useDriveSharedWithMe(params: DriveViewParams, enabled = true) {
 }
 
 export function useDriveSearch(params: DriveSearchParams, enabled = true) {
-  return useApiQuery(driveNodeContract.search, { query: params }, { placeholderData: keepPreviousData, enabled: enabled && !!params.keyword });
+  return useApiQuery(
+    driveNodeContract.search,
+    { query: params },
+    { placeholderData: keepPreviousData, enabled: enabled && !!params.keyword },
+  );
 }
 
 /** 收藏 / 取消收藏：详情 isStarred + 收藏视图 + 所在目录的 isStarred 列。响应为空，节点引用由调用方随变量带入 */
@@ -413,7 +444,11 @@ export function useUnstarDriveNode() {
 // ─── 授权 ─────────────────────────────────────────────────────────────────────
 
 export function useDriveNodePermissions(id: number | undefined, enabled = true) {
-  return useApiQuery(driveNodeContract.permissions, { params: { id: id ?? 0 } }, { enabled: enabled && id !== undefined });
+  return useApiQuery(
+    driveNodeContract.permissions,
+    { params: { id: id ?? 0 } },
+    { enabled: enabled && id !== undefined },
+  );
 }
 
 /** 授权变化：授权面板直接写回响应 + 与我共享视图（对被授权者）；子节点授权继承由服务端实时计算，无缓存 */
@@ -463,7 +498,13 @@ export function useUploadDriveNodeVersion() {
       const fd = new FormData();
       fd.append('file', file);
       if (comment) fd.append('comment', comment);
-      return request.postForm<OutputOf<typeof driveNodeContract.uploadVersion>>(urlOf(driveNodeContract.uploadVersion, { params: { id } }), fd, { onProgress }).then(unwrap);
+      return request
+        .postForm<OutputOf<typeof driveNodeContract.uploadVersion>>(
+          urlOf(driveNodeContract.uploadVersion, { params: { id } }),
+          fd,
+          { onProgress },
+        )
+        .then(unwrap);
     },
     onSuccess: (node) => invalidateVersionSurface(qc, node),
   });
@@ -482,14 +523,15 @@ interface UploadVersionChunkedVariables {
 export function useUploadDriveNodeVersionChunked() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ node, file, contentHash, signal, onProgress }: UploadVersionChunkedVariables) => uploadBusinessFile<DriveNode>({
-      file,
-      endpoints: DRIVE_UPLOAD_ENDPOINTS,
-      initExtra: { spaceId: node.spaceId, nodeId: node.id, contentHash },
-      resumeScope: `drive-version:${node.id}`,
-      signal,
-      onProgress,
-    }),
+    mutationFn: ({ node, file, contentHash, signal, onProgress }: UploadVersionChunkedVariables) =>
+      uploadBusinessFile<DriveNode>({
+        file,
+        endpoints: DRIVE_UPLOAD_ENDPOINTS,
+        initExtra: { spaceId: node.spaceId, nodeId: node.id, contentHash },
+        resumeScope: `drive-version:${node.id}`,
+        signal,
+        onProgress,
+      }),
     onSuccess: (node) => invalidateVersionSurface(qc, node),
   });
 }
@@ -504,18 +546,25 @@ export function useRestoreDriveNodeVersion() {
 export type DeleteDriveNodeVersionVariables = InputOf<typeof driveNodeContract.removeVersion> & { node: NodeRef };
 
 export function useDeleteDriveNodeVersion() {
-  return useApiMutation<typeof driveNodeContract.removeVersion, DeleteDriveNodeVersionVariables>(driveNodeContract.removeVersion, {
-    invalidate: (qc, _data, { node }) => invalidateVersionSurface(qc, node),
-  });
+  return useApiMutation<typeof driveNodeContract.removeVersion, DeleteDriveNodeVersionVariables>(
+    driveNodeContract.removeVersion,
+    {
+      invalidate: (qc, _data, { node }) => invalidateVersionSurface(qc, node),
+    },
+  );
 }
 
 // ─── 动态 / 评论 / 标签 / 锁 ──────────────────────────────────────────────────
 
 export function useDriveNodeActivities(id: number | undefined, params: DrivePageParams, enabled = true) {
-  return useApiQuery(driveNodeContract.activities, { params: { id: id ?? 0 }, query: params }, {
-    placeholderData: keepPreviousData,
-    enabled: enabled && id !== undefined,
-  });
+  return useApiQuery(
+    driveNodeContract.activities,
+    { params: { id: id ?? 0 }, query: params },
+    {
+      placeholderData: keepPreviousData,
+      enabled: enabled && id !== undefined,
+    },
+  );
 }
 
 export function useDriveNodeComments(id: number | undefined, enabled = true) {
@@ -539,7 +588,11 @@ export function useDeleteDriveNodeComment() {
 }
 
 export function useDriveTags(spaceId: number | undefined, enabled = true) {
-  return useApiQuery(driveTagContract.list, { query: { spaceId: spaceId ?? 0 } }, { staleTime: LOOKUP_STALE_TIME, enabled: enabled && spaceId !== undefined });
+  return useApiQuery(
+    driveTagContract.list,
+    { query: { spaceId: spaceId ?? 0 } },
+    { staleTime: LOOKUP_STALE_TIME, enabled: enabled && spaceId !== undefined },
+  );
 }
 
 /**
@@ -549,10 +602,13 @@ export function useDriveTags(spaceId: number | undefined, enabled = true) {
 export function invalidateDriveTagSurface(qc: QueryClient, spaceId: number) {
   void qc.invalidateQueries({ queryKey: driveKeys.tags(spaceId) });
   void qc.invalidateQueries({ queryKey: driveKeys.dirsOf(spaceId) });
-  void qc.invalidateQueries({ queryKey: contractKey(driveNodeContract.detail), predicate: (query) => {
-    const data = query.state.data;
-    return !!data && typeof data === 'object' && 'spaceId' in data && data.spaceId === spaceId;
-  } });
+  void qc.invalidateQueries({
+    queryKey: contractKey(driveNodeContract.detail),
+    predicate: (query) => {
+      const data = query.state.data;
+      return !!data && typeof data === 'object' && 'spaceId' in data && data.spaceId === spaceId;
+    },
+  });
   invalidateNodeViews(qc);
 }
 
@@ -610,7 +666,7 @@ export async function batchDownloadDriveNodes(ids: number[]): Promise<{ mode: 's
   if (!res) return null;
   const contentType = res.headers.get('content-type') ?? '';
   if (contentType.includes('application/json')) {
-    const body = await res.json() as { code: number; message: string; data: BatchDownloadTask | null };
+    const body = (await res.json()) as { code: number; message: string; data: BatchDownloadTask | null };
     if (body.code !== 0) throw new Error(body.message || '打包失败');
     return body.data ?? { mode: 'task', taskId: null };
   }
@@ -627,7 +683,11 @@ export async function batchDownloadDriveNodes(ids: number[]): Promise<{ mode: 's
 // ─── 外链 ─────────────────────────────────────────────────────────────────────
 
 export function useDriveNodeShareLinks(id: number | undefined, enabled = true) {
-  return useApiQuery(driveNodeContract.shareLinks, { params: { id: id ?? 0 } }, { enabled: enabled && id !== undefined });
+  return useApiQuery(
+    driveNodeContract.shareLinks,
+    { params: { id: id ?? 0 } },
+    { enabled: enabled && id !== undefined },
+  );
 }
 
 export function useMyDriveShareLinks(params: DriveShareLinkListParams, enabled = true) {
@@ -635,10 +695,14 @@ export function useMyDriveShareLinks(params: DriveShareLinkListParams, enabled =
 }
 
 export function useDriveShareAccessLogs(shareId: number | undefined, params: DrivePageParams, enabled = true) {
-  return useApiQuery(driveShareLinkContract.accessLogs, { params: { id: shareId ?? 0 }, query: params }, {
-    placeholderData: keepPreviousData,
-    enabled: enabled && shareId !== undefined,
-  });
+  return useApiQuery(
+    driveShareLinkContract.accessLogs,
+    { params: { id: shareId ?? 0 }, query: params },
+    {
+      placeholderData: keepPreviousData,
+      enabled: enabled && shareId !== undefined,
+    },
+  );
 }
 
 /** 外链变化：节点外链面板 + 我的外链 + 节点详情（shareLinkCount）+ 治理页外链列表 */
@@ -680,17 +744,24 @@ export function useDeleteDriveShareLink() {
 }
 
 export function useDriveCollectSubmissions(shareId: number | undefined, params: DrivePageParams, enabled = true) {
-  return useApiQuery(driveShareLinkContract.submissions, { params: { id: shareId ?? 0 }, query: params }, {
-    placeholderData: keepPreviousData,
-    enabled: enabled && shareId !== undefined,
-  });
+  return useApiQuery(
+    driveShareLinkContract.submissions,
+    { params: { id: shareId ?? 0 }, query: params },
+    {
+      placeholderData: keepPreviousData,
+      enabled: enabled && shareId !== undefined,
+    },
+  );
 }
 
 /** 生成短链后外链 DTO 的 shortUrl 变化：刷新节点外链面板与我的外链 */
 export function useEnsureDriveShareShortLink() {
-  return useApiMutation<typeof driveShareLinkContract.shortLink, DriveShareLinkVariables>(driveShareLinkContract.shortLink, {
-    invalidate: (qc, _data, { nodeId }) => invalidateShareLinks(qc, nodeId),
-  });
+  return useApiMutation<typeof driveShareLinkContract.shortLink, DriveShareLinkVariables>(
+    driveShareLinkContract.shortLink,
+    {
+      invalidate: (qc, _data, { nodeId }) => invalidateShareLinks(qc, nodeId),
+    },
+  );
 }
 
 // ─── 在线状态 ─────────────────────────────────────────────────────────────────
@@ -701,14 +772,18 @@ export function useEnsureDriveShareShortLink() {
  */
 export function useDriveNodePresence(nodeId: number | undefined, enabled = true) {
   const active = enabled && nodeId !== undefined;
-  const query = useApiQuery(driveNodeContract.heartbeat, { params: { id: nodeId ?? 0 } }, {
-    enabled: active,
-    refetchInterval: DRIVE_PRESENCE_HEARTBEAT_SECONDS * 1000,
-    refetchIntervalInBackground: false,
-    staleTime: DRIVE_PRESENCE_HEARTBEAT_SECONDS * 1000,
-    retry: false,
-    requestOptions: { silent: true },
-  });
+  const query = useApiQuery(
+    driveNodeContract.heartbeat,
+    { params: { id: nodeId ?? 0 } },
+    {
+      enabled: active,
+      refetchInterval: DRIVE_PRESENCE_HEARTBEAT_SECONDS * 1000,
+      refetchIntervalInBackground: false,
+      staleTime: DRIVE_PRESENCE_HEARTBEAT_SECONDS * 1000,
+      retry: false,
+      requestOptions: { silent: true },
+    },
+  );
   useEffect(() => {
     if (!active) return;
     return () => {
@@ -721,16 +796,29 @@ export function useDriveNodePresence(nodeId: number | undefined, enabled = true)
 // ─── 访问申请 ─────────────────────────────────────────────────────────────────
 
 export function useDriveAccessRequests(params: DriveAccessRequestParams, enabled = true) {
-  return useApiQuery(driveAccessRequestContract.list, { query: params }, { placeholderData: keepPreviousData, enabled });
+  return useApiQuery(
+    driveAccessRequestContract.list,
+    { query: params },
+    { placeholderData: keepPreviousData, enabled },
+  );
 }
 
 export function useDrivePendingAccessCount(enabled = true) {
-  return useApiQuery(driveAccessRequestContract.pendingCount, undefined, { enabled, staleTime: 60_000, refetchInterval: 120_000, requestOptions: { silent: true } });
+  return useApiQuery(driveAccessRequestContract.pendingCount, undefined, {
+    enabled,
+    staleTime: 60_000,
+    refetchInterval: 120_000,
+    requestOptions: { silent: true },
+  });
 }
 
 /** 无权访问节点时读取申请所需的最小信息；404 / 403 由调用方处理 */
 export function useDriveAccessTarget(nodeId: number | undefined, enabled = true) {
-  return useApiQuery(driveAccessRequestContract.target, { params: { id: nodeId ?? 0 } }, { enabled: enabled && nodeId !== undefined, retry: false, requestOptions: { silent: true } });
+  return useApiQuery(
+    driveAccessRequestContract.target,
+    { params: { id: nodeId ?? 0 } },
+    { enabled: enabled && nodeId !== undefined, retry: false, requestOptions: { silent: true } },
+  );
 }
 
 function invalidateAccessRequests(qc: QueryClient) {
@@ -766,7 +854,9 @@ export function useCancelDriveAccessRequest() {
 }
 
 /** 站内预览水印文本：管理员开启后对所有登录用户生效（姓名 · 账号 · 日期） */
-export function useDrivePreviewWatermark(user: { nickname?: string | null; username?: string } | null | undefined): string[] | null {
+export function useDrivePreviewWatermark(
+  user: { nickname?: string | null; username?: string } | null | undefined,
+): string[] | null {
   const mySettings = useMySettings().data;
   if (!mySettings?.drive?.previewWatermarkEnabled || !user) return null;
   return [[user.nickname, user.username].filter(Boolean).join(' · '), formatDate(new Date())];
@@ -787,7 +877,12 @@ export function useDrivePublicShare(token: string | undefined, session: string |
   // H5：会话请求头为非契约通道且决定响应内容，需进入 key
   return useQuery({
     queryKey: driveKeys.publicShare(token ?? '', session),
-    queryFn: () => api(drivePublicShareContract.meta, { params: { token: token ?? '' } }, { ...PUBLIC_REQUEST, headers: sessionHeaders(session) }),
+    queryFn: () =>
+      api(
+        drivePublicShareContract.meta,
+        { params: { token: token ?? '' } },
+        { ...PUBLIC_REQUEST, headers: sessionHeaders(session) },
+      ),
     enabled: !!token,
     retry: false,
   });
@@ -797,11 +892,20 @@ export function accessDrivePublicShare(token: string, password?: string) {
   return api(drivePublicShareContract.access, { params: { token }, body: { password } }, PUBLIC_REQUEST);
 }
 
-export function useDrivePublicChildren(token: string | undefined, session: string | null, parentId: number | undefined) {
+export function useDrivePublicChildren(
+  token: string | undefined,
+  session: string | null,
+  parentId: number | undefined,
+) {
   // H5：同上，会话请求头进入 key
   return useQuery({
     queryKey: driveKeys.publicChildren(token ?? '', session, parentId),
-    queryFn: () => api(drivePublicShareContract.children, { params: { token: token ?? '' }, query: { parentId } }, { ...PUBLIC_REQUEST, headers: sessionHeaders(session) }),
+    queryFn: () =>
+      api(
+        drivePublicShareContract.children,
+        { params: { token: token ?? '' }, query: { parentId } },
+        { ...PUBLIC_REQUEST, headers: sessionHeaders(session) },
+      ),
     enabled: !!token && !!session,
     retry: false,
   });
@@ -809,7 +913,10 @@ export function useDrivePublicChildren(token: string | undefined, session: strin
 
 /** 公开内容地址（附带会话查询串，供 <a download> / 预览层直接访问） */
 export function drivePublicContentUrl(token: string, nodeId: number, session: string, download = false): string {
-  return urlOf(drivePublicShareContract.content, { params: { token, nodeId }, query: { session, download: download ? true : undefined } });
+  return urlOf(drivePublicShareContract.content, {
+    params: { token, nodeId },
+    query: { session, download: download ? true : undefined },
+  });
 }
 
 /** 文件收集：匿名提交（multipart，带进度；会话经查询串传递以复用 XHR 通道） */
@@ -825,7 +932,9 @@ export function uploadToDriveCollect(
   if (fields.submitterName) fd.append('submitterName', fields.submitterName);
   if (fields.submitterNote) fd.append('submitterNote', fields.submitterNote);
   const url = `${urlOf(drivePublicShareContract.upload, { params: { token } })}?session=${encodeURIComponent(session)}`;
-  return request.postForm<OutputOf<typeof drivePublicShareContract.upload>>(url, fd, { ...PUBLIC_REQUEST, onProgress }).then(unwrap);
+  return request
+    .postForm<OutputOf<typeof drivePublicShareContract.upload>>(url, fd, { ...PUBLIC_REQUEST, onProgress })
+    .then(unwrap);
 }
 
 /** 转存到我的网盘：外链访问会话经请求头传递（契约未声明该头），随 hook 参数注入请求选项 */
@@ -894,12 +1003,15 @@ export function useDriveAdminShareLinks(params: DriveAdminShareLinkParams, enabl
 
 /** 治理页撤销外链：除外链面外，统计卡的活跃外链数也变化 */
 export function useAdminRevokeDriveShareLink() {
-  return useApiMutation<typeof driveAdminContract.revokeShareLink, DriveShareLinkVariables>(driveAdminContract.revokeShareLink, {
-    invalidate: (qc, _data, { nodeId }) => {
-      invalidateShareLinks(qc, nodeId);
-      void qc.invalidateQueries({ queryKey: driveKeys.adminStats });
+  return useApiMutation<typeof driveAdminContract.revokeShareLink, DriveShareLinkVariables>(
+    driveAdminContract.revokeShareLink,
+    {
+      invalidate: (qc, _data, { nodeId }) => {
+        invalidateShareLinks(qc, nodeId);
+        void qc.invalidateQueries({ queryKey: driveKeys.adminStats });
+      },
     },
-  });
+  );
 }
 
 export function useDriveAdminActivities(params: DriveAdminActivityParams, enabled = true) {
@@ -917,7 +1029,11 @@ export type DriveLegalHoldParams = NonNullable<QueryOf<typeof driveAdminContract
 export type DriveQuotaRequestParams = NonNullable<QueryOf<typeof driveAdminContract.quotaRequests>>;
 
 export function useDriveAdminShareAccessLogs(params: DriveAdminShareLogParams, enabled = true) {
-  return useApiQuery(driveAdminContract.shareAccessLogs, { query: params }, { placeholderData: keepPreviousData, enabled });
+  return useApiQuery(
+    driveAdminContract.shareAccessLogs,
+    { query: params },
+    { placeholderData: keepPreviousData, enabled },
+  );
 }
 
 export function useDriveLegalHolds(params: DriveLegalHoldParams, enabled = true) {
@@ -931,15 +1047,23 @@ function invalidateLegalHolds(qc: QueryClient, nodeId: number) {
 }
 
 export function useCreateDriveLegalHold() {
-  return useApiMutation(driveAdminContract.createLegalHold, { invalidate: (qc, saved) => invalidateLegalHolds(qc, saved.nodeId) });
+  return useApiMutation(driveAdminContract.createLegalHold, {
+    invalidate: (qc, saved) => invalidateLegalHolds(qc, saved.nodeId),
+  });
 }
 
 export function useReleaseDriveLegalHold() {
-  return useApiMutation(driveAdminContract.releaseLegalHold, { invalidate: (qc, saved) => invalidateLegalHolds(qc, saved.nodeId) });
+  return useApiMutation(driveAdminContract.releaseLegalHold, {
+    invalidate: (qc, saved) => invalidateLegalHolds(qc, saved.nodeId),
+  });
 }
 
 export function useDriveAdminQuotaRequests(params: DriveQuotaRequestParams, enabled = true) {
-  return useApiQuery(driveAdminContract.quotaRequests, { query: params }, { placeholderData: keepPreviousData, enabled });
+  return useApiQuery(
+    driveAdminContract.quotaRequests,
+    { query: params },
+    { placeholderData: keepPreviousData, enabled },
+  );
 }
 
 /** 审批通过会改写空间显式配额：治理列表、空间详情与共享空间列表一并刷新 */
@@ -947,13 +1071,18 @@ export function useDecideDriveQuotaRequest() {
   return useApiMutation(driveAdminContract.decideQuotaRequest, {
     invalidate: (qc, saved) => {
       void qc.invalidateQueries({ queryKey: driveKeys.adminQuotaRequestsPrefix });
-      void qc.invalidateQueries({ queryKey: contractKey(driveSpaceContract.quotaRequests, { params: { id: saved.spaceId } }) });
+      void qc.invalidateQueries({
+        queryKey: contractKey(driveSpaceContract.quotaRequests, { params: { id: saved.spaceId } }),
+      });
       invalidateAdminSpaceSurface(qc, saved.spaceId);
     },
   });
 }
 
-export function useDriveOpenAppGrants(params: NonNullable<QueryOf<typeof driveAdminContract.openGrants>>, enabled = true) {
+export function useDriveOpenAppGrants(
+  params: NonNullable<QueryOf<typeof driveAdminContract.openGrants>>,
+  enabled = true,
+) {
   return useApiQuery(driveAdminContract.openGrants, { query: params }, { enabled });
 }
 

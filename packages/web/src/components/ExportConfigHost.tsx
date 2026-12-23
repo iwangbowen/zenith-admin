@@ -8,7 +8,13 @@ export default function ExportConfigHost() {
   const session = useSyncExternalStore(exportConfigStore.subscribe, exportConfigStore.getSnapshot);
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const { user } = useAuth();
-  useEffect(() => { exportConfigStore.close(); }, [pathname, user?.id]);
+  useEffect(() => {
+    exportConfigStore.close();
+  }, [pathname, user?.id]);
   useEffect(() => () => exportConfigStore.close(), []);
-  return session ? <Suspense fallback={null}><ExportConfigPanel key={session.id} initial={session.configuration} onClose={exportConfigStore.close} /></Suspense> : null;
+  return session ? (
+    <Suspense fallback={null}>
+      <ExportConfigPanel key={session.id} initial={session.configuration} onClose={exportConfigStore.close} />
+    </Suspense>
+  ) : null;
 }

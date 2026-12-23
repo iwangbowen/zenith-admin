@@ -26,7 +26,13 @@ import { badRequest, notFound } from '@/mocks/utils/handlers';
 import { removeWhere } from '@/mocks/utils/array';
 import { mockDateTime } from '@/mocks/utils/date';
 import { filterByKeyword } from '@/mocks/utils/filter';
-import { abortMockUploadSession, completeMockUploadSession, initMockUploadSession, mockUploadSessionStatus, receiveMockUploadChunk } from '@/mocks/utils/upload-sessions';
+import {
+  abortMockUploadSession,
+  completeMockUploadSession,
+  initMockUploadSession,
+  mockUploadSessionStatus,
+  receiveMockUploadChunk,
+} from '@/mocks/utils/upload-sessions';
 import {
   getNextAppArtifactId,
   getNextAppReleaseId,
@@ -69,8 +75,7 @@ function seededInt(seed: string, max: number): number {
 
 export const appReleasesHandlers = [
   // ─── 应用 ──────────────────────────────────────────────────────────────────
-  mock(clientAppContract.all, ({ ok }) =>
-    ok(mockClientApps.filter((a) => a.status === 'enabled').map(decorateApp))),
+  mock(clientAppContract.all, ({ ok }) => ok(mockClientApps.filter((a) => a.status === 'enabled').map(decorateApp))),
 
   mock(clientAppContract.list, ({ query, ok, paginate }) => {
     let list = mockClientApps.map(decorateApp);
@@ -141,7 +146,13 @@ export const appReleasesHandlers = [
         installSuccess: acc.installSuccess + t.installSuccess,
         installFail: acc.installFail + t.installFail,
       }),
-      { checks: 0, downloads: 0, devices: 120 + seededInt(`${appId}:devices:${days}`, 300), installSuccess: 0, installFail: 0 },
+      {
+        checks: 0,
+        downloads: 0,
+        devices: 120 + seededInt(`${appId}:devices:${days}`, 300),
+        installSuccess: 0,
+        installFail: 0,
+      },
     );
 
     const platformSet = new Set(
@@ -185,7 +196,9 @@ export const appReleasesHandlers = [
 
   mock(appReleaseContract.create, ({ body, ok }) => {
     if (!mockClientApps.some((a) => a.id === body.appId)) return badRequest('指定的应用不存在', { status: 400 });
-    if (mockAppReleases.some((r) => r.appId === body.appId && r.channel === body.channel && r.version === body.version)) {
+    if (
+      mockAppReleases.some((r) => r.appId === body.appId && r.channel === body.channel && r.version === body.version)
+    ) {
       return badRequest('该应用在此渠道下已存在相同版本号', { status: 400 });
     }
     const now = mockDateTime();
@@ -298,7 +311,12 @@ export const appReleasesHandlers = [
     if (mockAppArtifacts.some((a) => a.releaseId === releaseId && a.fileName === body.fileName)) {
       return badRequest('该版本下已存在同名制品文件', { status: 400 });
     }
-    const session = initMockUploadSession(body, { releaseId, platform: body.platform, arch: body.arch, kind: body.kind });
+    const session = initMockUploadSession(body, {
+      releaseId,
+      platform: body.platform,
+      arch: body.arch,
+      kind: body.kind,
+    });
     return session ? ok(session) : badRequest('文件过大：超过分片上传上限', { status: 400 });
   }),
   mock(appReleaseContract.uploadChunk, ({ body, ok }) => {
@@ -306,7 +324,11 @@ export const appReleasesHandlers = [
     return result ? ok(result) : notFound('上传会话不存在', { status: 404 });
   }),
   mock(appReleaseContract.uploadComplete, ({ params, body, ok }) => {
-    const session = completeMockUploadSession<{ platform: AppArtifact['platform']; arch: AppArtifact['arch']; kind: AppArtifact['kind'] }>(body.uploadId);
+    const session = completeMockUploadSession<{
+      platform: AppArtifact['platform'];
+      arch: AppArtifact['arch'];
+      kind: AppArtifact['kind'];
+    }>(body.uploadId);
     if (!session) return notFound('上传会话不存在', { status: 404 });
     const now = mockDateTime();
     const artifact: AppArtifact = {

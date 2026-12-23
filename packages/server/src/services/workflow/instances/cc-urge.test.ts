@@ -46,43 +46,93 @@ function matches(row: Row, condition: SQL): boolean {
   const query = dialect.sqlToQuery(condition);
   return [...query.sql.matchAll(/"\w+"\."(\w+)"\s*(?:=\s*(\$\d+)|in\s*\(([^)]+)\))/g)].every((match) => {
     const key = match[1].replace(/_([a-z])/g, (_, letter: string) => letter.toUpperCase());
-    return ((match[2] ?? match[3]).match(/\$\d+/g) ?? []).some((placeholder) => query.params[Number(placeholder.slice(1)) - 1] === row[key]);
+    return ((match[2] ?? match[3]).match(/\$\d+/g) ?? []).some(
+      (placeholder) => query.params[Number(placeholder.slice(1)) - 1] === row[key],
+    );
   });
 }
 
 let committed: State;
 function executor(state: () => State): DbTransaction {
-  const rowsFor = (table: unknown) => table === workflowTasks ? state().tasks : state().urges;
-  const select = (distinct = false) => ({ from: (table: unknown) => {
-    let rows = [...rowsFor(table)];
-    const query = {
-      where(condition: SQL) { rows = rows.filter((row) => matches(row, condition)); return query; },
-      orderBy() { rows.sort((a, b) => Number(b.createdAt ?? 0) - Number(a.createdAt ?? 0)); return query; },
-      for() { return query; },
-      limit(limit: number) { rows = rows.slice(0, limit); return query; },
-      then(resolve: (rows: Row[]) => unknown, reject?: (reason: unknown) => unknown) {
-        const result = distinct ? [...new Map(rows.map((row) => [row.taskId, row])).values()] : rows;
-        return Promise.resolve(structuredClone(result)).then(resolve, reject);
-      },
-    };
-    return query;
-  } });
+  const rowsFor = (table: unknown) => (table === workflowTasks ? state().tasks : state().urges);
+  const select = (distinct = false) => ({
+    from: (table: unknown) => {
+      let rows = [...rowsFor(table)];
+      const query = {
+        where(condition: SQL) {
+          rows = rows.filter((row) => matches(row, condition));
+          return query;
+        },
+        orderBy() {
+          rows.sort((a, b) => Number(b.createdAt ?? 0) - Number(a.createdAt ?? 0));
+          return query;
+        },
+        for() {
+          return query;
+        },
+        limit(limit: number) {
+          rows = rows.slice(0, limit);
+          return query;
+        },
+        then(resolve: (rows: Row[]) => unknown, reject?: (reason: unknown) => unknown) {
+          const result = distinct ? [...new Map(rows.map((row) => [row.taskId, row])).values()] : rows;
+          return Promise.resolve(structuredClone(result)).then(resolve, reject);
+        },
+      };
+      return query;
+    },
+  });
   return {
-    select: () => select(), selectDistinctOn: () => select(true),
-    insert: (table: unknown) => ({ values: (input: Row | Row[]) => ({ returning: async () => {
-      const rows = (Array.isArray(input) ? input : [input]).map((row) => ({ id: state().nextId++, createdAt: new Date(), ...row }));
-      rowsFor(table).push(...rows);
-      return structuredClone(rows);
-    } }) }),
+    select: () => select(),
+    selectDistinctOn: () => select(true),
+    insert: (table: unknown) => ({
+      values: (input: Row | Row[]) => ({
+        returning: async () => {
+          const rows = (Array.isArray(input) ? input : [input]).map((row) => ({
+            id: state().nextId++,
+            createdAt: new Date(),
+            ...row,
+          }));
+          rowsFor(table).push(...rows);
+          return structuredClone(rows);
+        },
+      }),
+    }),
   } as unknown as DbTransaction;
 }
 
 beforeEach(() => {
-  harness.instance = { id: 10, definitionId: 3, initiatorId: 1, status: 'running', tenantId: 7,
-    definitionSnapshot: { flowData: { nodes: [{ data: { key: 'cc', type: 'ccNode', label: '知会' } }] } } };
-  committed = { tasks: [{ id: 20, instanceId: 10, assigneeId: 2, status: 'pending', nodeType: 'approve', nodeKey: 'review', nodeName: '复核' }], urges: [], events: [], nextId: 30 };
-  harness.failEventAt = 0; harness.eventCalls = 0; harness.working.clear();
-  Object.assign(harness.db, executor(() => committed));
+  harness.instance = {
+    id: 10,
+    definitionId: 3,
+    initiatorId: 1,
+    status: 'running',
+    tenantId: 7,
+    definitionSnapshot: { flowData: { nodes: [{ data: { key: 'cc', type: 'ccNode', label: '知会' } }] } },
+  };
+  committed = {
+    tasks: [
+      {
+        id: 20,
+        instanceId: 10,
+        assigneeId: 2,
+        status: 'pending',
+        nodeType: 'approve',
+        nodeKey: 'review',
+        nodeName: '复核',
+      },
+    ],
+    urges: [],
+    events: [],
+    nextId: 30,
+  };
+  harness.failEventAt = 0;
+  harness.eventCalls = 0;
+  harness.working.clear();
+  Object.assign(
+    harness.db,
+    executor(() => committed),
+  );
   let previous: Promise<unknown> = Promise.resolve();
   harness.transaction = (fn) => {
     // This boundary double models serial transactions and rollback; it does not replace PG integration tests.
@@ -90,8 +140,13 @@ beforeEach(() => {
       const working = structuredClone(committed);
       const tx = executor(() => working);
       harness.working.set(tx, working);
-      try { const value = await fn(tx); committed = working; return value; }
-      finally { harness.working.delete(tx); }
+      try {
+        const value = await fn(tx);
+        committed = working;
+        return value;
+      } finally {
+        harness.working.delete(tx);
+      }
     });
     previous = result.catch(() => undefined);
     return result;
@@ -126,9 +181,15 @@ describe('CC and urge transaction handoff', () => {
     await urgeTask(20, '请处理');
     expect(committed.urges).toHaveLength(1);
     expect(committed.urges[0]).toMatchObject({
-      assigneeId: 2, assigneeName: 'user-2', nodeKey: 'review', nodeName: '复核',
+      assigneeId: 2,
+      assigneeName: 'user-2',
+      nodeKey: 'review',
+      nodeName: '复核',
     });
-    expect(committed.events[0]).toMatchObject({ type: 'task.urged', meta: { tenantId: 7, comment: '请处理', notify: true } });
+    expect(committed.events[0]).toMatchObject({
+      type: 'task.urged',
+      meta: { tenantId: 7, comment: '请处理', notify: true },
+    });
   });
 
   it('honors assignees already notified by an earlier batch item', async () => {
@@ -138,7 +199,15 @@ describe('CC and urge transaction handoff', () => {
   });
 
   it('same assignee on multiple tasks keeps per-task rows but only one notifying event', async () => {
-    committed.tasks.push({ id: 21, instanceId: 10, assigneeId: 2, status: 'pending', nodeType: 'approve', nodeKey: 'review2', nodeName: '复核2' });
+    committed.tasks.push({
+      id: 21,
+      instanceId: 10,
+      assigneeId: 2,
+      status: 'pending',
+      nodeType: 'approve',
+      nodeKey: 'review2',
+      nodeName: '复核2',
+    });
     const result = await urgeInstance(10);
     expect(result.urged).toHaveLength(2);
     expect(committed.urges).toHaveLength(2);
@@ -149,7 +218,8 @@ describe('CC and urge transaction handoff', () => {
   it('single and bulk urges share the cooldown transaction and cannot both notify', async () => {
     const outcomes = await Promise.allSettled([urgeTask(20), urgeInstance(10)]);
     expect(outcomes.some((result) => result.status === 'fulfilled')).toBe(true);
-    for (const outcome of outcomes) if (outcome.status === 'rejected') expect(outcome.reason).toMatchObject({ status: 429 });
+    for (const outcome of outcomes)
+      if (outcome.status === 'rejected') expect(outcome.reason).toMatchObject({ status: 429 });
     expect(committed.urges).toHaveLength(1);
     expect(committed.events).toHaveLength(1);
     await expect(urgeTask(20)).rejects.toMatchObject({ status: 429 });

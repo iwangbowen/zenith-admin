@@ -34,7 +34,7 @@ const SURFACE_LABELS: Record<PermissionScopeItem['surface'], string> = {
 const AUTO_EXPAND_PAGE_LIMIT = 30;
 
 function indexPages(nodes: Menu[], parentIds: number[] = []): IndexedPage[] {
-  return nodes.map(page => ({
+  return nodes.map((page) => ({
     page,
     parentIds,
     children: indexPages(page.children ?? [], [...parentIds, page.id]),
@@ -42,7 +42,7 @@ function indexPages(nodes: Menu[], parentIds: number[] = []): IndexedPage[] {
 }
 
 function flattenPages(nodes: IndexedPage[]): IndexedPage[] {
-  return nodes.flatMap(node => [node, ...flattenPages(node.children)]);
+  return nodes.flatMap((node) => [node, ...flattenPages(node.children)]);
 }
 
 function matchesText(value: string | null | undefined, query: string): boolean {
@@ -65,7 +65,7 @@ export function PermissionScopePageTree({
   const expandedSelectedRef = useRef<Set<number>>(new Set());
   const pages = useMemo(() => indexPages(data.pages), [data.pages]);
   const allPages = useMemo(() => flattenPages(pages), [pages]);
-  const pageById = useMemo(() => new Map(allPages.map(item => [item.page.id, item])), [allPages]);
+  const pageById = useMemo(() => new Map(allPages.map((item) => [item.page.id, item])), [allPages]);
   const permissionsByPage = useMemo(() => {
     const map = new Map<number, PermissionScopeItem[]>();
     for (const item of data.permissions) {
@@ -78,15 +78,18 @@ export function PermissionScopePageTree({
   }, [data.permissions]);
   const selectedPages = useMemo(() => new Set(value.pageIds), [value.pageIds]);
   const selectedCodes = useMemo(() => new Set(value.permissionCodes), [value.permissionCodes]);
-  const selectablePages = useMemo(() => data.selectablePageIds && new Set(data.selectablePageIds), [data.selectablePageIds]);
+  const selectablePages = useMemo(
+    () => data.selectablePageIds && new Set(data.selectablePageIds),
+    [data.selectablePageIds],
+  );
 
   // 已授权页面首次出现或新选中时自动展开；用户手动折叠后，其他选择变化不再强行展开。
   useEffect(() => {
     const nextSelection = new Set(value.pageIds);
-    const newPageIds = [...nextSelection].filter(id => !expandedSelectedRef.current.has(id));
+    const newPageIds = [...nextSelection].filter((id) => !expandedSelectedRef.current.has(id));
     expandedSelectedRef.current = nextSelection;
     if (!autoExpandSelected || newPageIds.length === 0 || nextSelection.size > AUTO_EXPAND_PAGE_LIMIT) return;
-    setExpanded(previous => {
+    setExpanded((previous) => {
       const next = new Set(previous);
       for (const pageId of newPageIds) {
         const indexed = pageById.get(pageId);
@@ -101,39 +104,45 @@ export function PermissionScopePageTree({
   const pageMatches = (page: Menu, indexed: IndexedPage): boolean => {
     if (!query) return true;
     const q = query.toLowerCase();
-    const ownText = [page.title, page.name, page.path, page.component, page.permission].some(text => matchesText(text, q));
-    const ownOps = (permissionsByPage.get(page.id) ?? []).some(item => matchesText(`${item.label} ${item.code} ${item.pageTitle ?? ''}`, q));
-    return ownText || ownOps || indexed.children.some(child => pageMatches(child.page, child));
+    const ownText = [page.title, page.name, page.path, page.component, page.permission].some((text) =>
+      matchesText(text, q),
+    );
+    const ownOps = (permissionsByPage.get(page.id) ?? []).some((item) =>
+      matchesText(`${item.label} ${item.code} ${item.pageTitle ?? ''}`, q),
+    );
+    return ownText || ownOps || indexed.children.some((child) => pageMatches(child.page, child));
   };
 
-  const operationItemsOf = (pageId: number) => (permissionsByPage.get(pageId) ?? [])
-    .filter(item => item.surface === 'operation');
+  const operationItemsOf = (pageId: number) =>
+    (permissionsByPage.get(pageId) ?? []).filter((item) => item.surface === 'operation');
 
-  const readItemOf = (pageId: number) => (permissionsByPage.get(pageId) ?? [])
-    .find(item => item.surface === 'page');
+  const readItemOf = (pageId: number) => (permissionsByPage.get(pageId) ?? []).find((item) => item.surface === 'page');
 
   const togglePage = (pageId: number) => {
     if (readonly) return;
     const next = new Set(selectedPages);
-    if (next.has(pageId)) next.delete(pageId); else next.add(pageId);
+    if (next.has(pageId)) next.delete(pageId);
+    else next.add(pageId);
     onChange({ ...value, pageIds: [...next] });
   };
 
   const toggleItem = (item: PermissionScopeItem) => {
     if (readonly || !item.requestable) return;
     const next = new Set(selectedCodes);
-    if (next.has(item.code)) next.delete(item.code); else next.add(item.code);
+    if (next.has(item.code)) next.delete(item.code);
+    else next.add(item.code);
     onChange({ ...value, permissionCodes: [...next] });
   };
 
   const togglePageOperations = (pageId: number) => {
     if (readonly) return;
-    const operations = operationItemsOf(pageId).filter(item => item.requestable);
+    const operations = operationItemsOf(pageId).filter((item) => item.requestable);
     if (operations.length === 0) return;
-    const allSelected = operations.every(item => selectedCodes.has(item.code));
+    const allSelected = operations.every((item) => selectedCodes.has(item.code));
     const next = new Set(selectedCodes);
     for (const item of operations) {
-      if (allSelected) next.delete(item.code); else next.add(item.code);
+      if (allSelected) next.delete(item.code);
+      else next.add(item.code);
     }
     onChange({ ...value, permissionCodes: [...next] });
   };
@@ -141,41 +150,65 @@ export function PermissionScopePageTree({
   const renderOperationPanel = (page: Menu, level: number) => {
     const baseItems = permissionsByPage.get(page.id) ?? [];
     const items = onlySelected
-      ? baseItems.filter(item => selectedCodes.has(item.code) || (item.surface === 'page' && selectedPages.has(page.id)))
+      ? baseItems.filter(
+          (item) => selectedCodes.has(item.code) || (item.surface === 'page' && selectedPages.has(page.id)),
+        )
       : baseItems;
     if (items.length === 0) return null;
     const q = query.toLowerCase();
-    const visibleItems = query ? items.filter(item => matchesText(`${item.label} ${item.code}`, q) || matchesText(page.title, q)) : items;
-    const operations = items.filter(item => item.surface === 'operation' && item.requestable);
-    const selectedOperationCount = items.filter(item => item.surface === 'operation' && selectedCodes.has(item.code)).length;
+    const visibleItems = query
+      ? items.filter((item) => matchesText(`${item.label} ${item.code}`, q) || matchesText(page.title, q))
+      : items;
+    const operations = items.filter((item) => item.surface === 'operation' && item.requestable);
+    const selectedOperationCount = items.filter(
+      (item) => item.surface === 'operation' && selectedCodes.has(item.code),
+    ).length;
     return (
-      <div style={{ marginLeft: level * 20 + 30, padding: '2px 0 8px', borderLeft: '2px solid var(--semi-color-fill-2)', paddingLeft: 10 }}>
+      <div
+        style={{
+          marginLeft: level * 20 + 30,
+          padding: '2px 0 8px',
+          borderLeft: '2px solid var(--semi-color-fill-2)',
+          paddingLeft: 10,
+        }}
+      >
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
-          <Typography.Text type="tertiary" size="small">页面操作</Typography.Text>
-          <Typography.Text type="tertiary" size="small">{selectedOperationCount}/{operations.length} 项</Typography.Text>
+          <Typography.Text type="tertiary" size="small">
+            页面操作
+          </Typography.Text>
+          <Typography.Text type="tertiary" size="small">
+            {selectedOperationCount}/{operations.length} 项
+          </Typography.Text>
           {!readonly && operations.length > 0 && (
             <Button size="small" theme="borderless" onClick={() => togglePageOperations(page.id)}>
-              {operations.every(item => selectedCodes.has(item.code)) ? '取消全选操作' : '全选本页操作'}
+              {operations.every((item) => selectedCodes.has(item.code)) ? '取消全选操作' : '全选本页操作'}
             </Button>
           )}
         </div>
-        {visibleItems.map(item => {
+        {visibleItems.map((item) => {
           const autoPageRead = item.surface === 'page' && selectedPages.has(page.id);
           const checked = selectedCodes.has(item.code);
           return (
-            <div key={item.code} style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0, padding: '2px 0' }}>
+            <div
+              key={item.code}
+              style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0, padding: '2px 0' }}
+            >
               {readonly ? (
-                <span aria-hidden style={{
-                  width: 6,
-                  height: 6,
-                  borderRadius: '50%',
-                  flexShrink: 0,
-                  background: item.surface === 'page'
-                    ? 'var(--semi-color-primary)'
-                    : item.surface === 'operation'
-                      ? 'var(--semi-color-success)'
-                      : 'var(--semi-color-text-2)',
-                }} />
+                <span
+                  aria-hidden
+                  style={{
+                    width: 6,
+                    height: 6,
+                    borderRadius: '50%',
+                    flexShrink: 0,
+                    background:
+                      item.surface === 'page'
+                        ? 'var(--semi-color-primary)'
+                        : item.surface === 'operation'
+                          ? 'var(--semi-color-success)'
+                          : 'var(--semi-color-text-2)',
+                  }}
+                />
               ) : (
                 <Checkbox
                   checked={checked}
@@ -184,8 +217,12 @@ export function PermissionScopePageTree({
                   onChange={() => toggleItem(item)}
                 />
               )}
-              <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{item.label}</span>
-              <Typography.Text type="tertiary" size="small" style={{ flexShrink: 0 }}>{item.code}</Typography.Text>
+              <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {item.label}
+              </span>
+              <Typography.Text type="tertiary" size="small" style={{ flexShrink: 0 }}>
+                {item.code}
+              </Typography.Text>
               <Tag size="small" color={item.surface === 'page' ? 'blue' : 'green'}>
                 {autoPageRead ? '随页面' : SURFACE_LABELS[item.surface]}
               </Tag>
@@ -194,8 +231,16 @@ export function PermissionScopePageTree({
                   {item.riskLevel === 'critical' ? '极高危' : '高危'}
                 </Tag>
               )}
-              {!item.requestable && <Tag size="small" color="grey">不可申请</Tag>}
-              {item.sources?.length ? <Typography.Text type="tertiary" size="small">{item.sources.join('、')}</Typography.Text> : null}
+              {!item.requestable && (
+                <Tag size="small" color="grey">
+                  不可申请
+                </Tag>
+              )}
+              {item.sources?.length ? (
+                <Typography.Text type="tertiary" size="small">
+                  {item.sources.join('、')}
+                </Typography.Text>
+              ) : null}
             </div>
           );
         })}
@@ -208,22 +253,31 @@ export function PermissionScopePageTree({
       const page = indexed.page;
       if (!pageMatches(page, indexed)) return [];
       const allOperations = operationItemsOf(page.id);
-      const operations = onlySelected
-        ? allOperations.filter(item => selectedCodes.has(item.code))
-        : allOperations;
+      const operations = onlySelected ? allOperations.filter((item) => selectedCodes.has(item.code)) : allOperations;
       const readItem = readItemOf(page.id);
-      const selectedOperationCount = operations.filter(item => selectedCodes.has(item.code)).length;
+      const selectedOperationCount = operations.filter((item) => selectedCodes.has(item.code)).length;
       const hasContent = indexed.children.length > 0 || operations.length > 0 || !!readItem;
       const isExpanded = !!query || expanded.has(page.id);
       const pageSelected = selectedPages.has(page.id);
-      const toggleExpanded = () => setExpanded(previous => {
-        const next = new Set(previous);
-        if (next.has(page.id)) next.delete(page.id); else next.add(page.id);
-        return next;
-      });
+      const toggleExpanded = () =>
+        setExpanded((previous) => {
+          const next = new Set(previous);
+          if (next.has(page.id)) next.delete(page.id);
+          else next.add(page.id);
+          return next;
+        });
       const row = (
         <div key={`page-${page.id}`} style={{ minWidth: 0 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0, padding: '4px 0', paddingLeft: level * 20 }}>
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 6,
+              minWidth: 0,
+              padding: '4px 0',
+              paddingLeft: level * 20,
+            }}
+          >
             {hasContent ? (
               <Button
                 size="small"
@@ -234,25 +288,43 @@ export function PermissionScopePageTree({
                 style={{ width: 24, height: 24, padding: 0, flexShrink: 0 }}
                 onClick={toggleExpanded}
               />
-            ) : <span style={{ width: 24, flexShrink: 0 }} />}
-            {page.type === 'menu' && <Checkbox
-              checked={pageSelected}
-              disabled={readonly || (selectablePages !== undefined && !selectablePages.has(page.id))}
-              aria-label={`页面访问 ${page.title}`}
-              onChange={() => togglePage(page.id)}
-            />}
-            <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontWeight: page.type === 'directory' ? 600 : 400 }} title={page.title}>
+            ) : (
+              <span style={{ width: 24, flexShrink: 0 }} />
+            )}
+            {page.type === 'menu' && (
+              <Checkbox
+                checked={pageSelected}
+                disabled={readonly || (selectablePages !== undefined && !selectablePages.has(page.id))}
+                aria-label={`页面访问 ${page.title}`}
+                onChange={() => togglePage(page.id)}
+              />
+            )}
+            <span
+              style={{
+                minWidth: 0,
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+                fontWeight: page.type === 'directory' ? 600 : 400,
+              }}
+              title={page.title}
+            >
               {page.title}
             </span>
             {pageSuffix?.[String(page.id)]}
-            <Tag size="small" color={page.type === 'directory' ? 'grey' : 'blue'}>{page.type === 'directory' ? '目录' : '页面'}</Tag>
+            <Tag size="small" color={page.type === 'directory' ? 'grey' : 'blue'}>
+              {page.type === 'directory' ? '目录' : '页面'}
+            </Tag>
             {readItem && (
               <Tag size="small" color={pageSelected || selectedCodes.has(readItem.code) ? 'blue' : 'grey'}>
                 {pageSelected ? '读权限随页面' : selectedCodes.has(readItem.code) ? '仅接口' : '读权限未授权'}
               </Tag>
             )}
             {page.type === 'menu' && operations.length > 0 && (
-              <Typography.Text type={pageSelected && selectedOperationCount === 0 ? 'warning' : 'tertiary'} size="small">
+              <Typography.Text
+                type={pageSelected && selectedOperationCount === 0 ? 'warning' : 'tertiary'}
+                size="small"
+              >
                 操作 {selectedOperationCount}/{operations.length}
               </Typography.Text>
             )}
@@ -265,7 +337,7 @@ export function PermissionScopePageTree({
     });
   };
 
-  const filteredPages = pages.filter(page => pageMatches(page.page, page));
+  const filteredPages = pages.filter((page) => pageMatches(page.page, page));
 
   return (
     <div>
@@ -277,13 +349,23 @@ export function PermissionScopePageTree({
         style={{ marginBottom: 8 }}
       />
       <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 6 }}>
-        <Button size="small" theme="borderless" onClick={() => setExpanded(new Set(allPages.map(item => item.page.id)))}>展开全部</Button>
-        <Button size="small" theme="borderless" onClick={() => setExpanded(new Set())}>折叠全部</Button>
+        <Button
+          size="small"
+          theme="borderless"
+          onClick={() => setExpanded(new Set(allPages.map((item) => item.page.id)))}
+        >
+          展开全部
+        </Button>
+        <Button size="small" theme="borderless" onClick={() => setExpanded(new Set())}>
+          折叠全部
+        </Button>
       </div>
       <div style={{ maxHeight: height, overflow: 'auto', paddingRight: 4 }}>
         {filteredPages.length === 0 ? (
           <Typography.Text type="tertiary">没有匹配的页面或操作权限</Typography.Text>
-        ) : renderNodes(filteredPages, 0)}
+        ) : (
+          renderNodes(filteredPages, 0)
+        )}
       </div>
     </div>
   );

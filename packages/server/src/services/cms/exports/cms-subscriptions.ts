@@ -21,9 +21,7 @@ interface SubscriptionExportRow extends Record<string, unknown> {
   createdAt: string;
 }
 
-async function* exportRows(
-  query: CmsSubscriptionListFilter,
-): AsyncGenerator<SubscriptionExportRow> {
+async function* exportRows(query: CmsSubscriptionListFilter): AsyncGenerator<SubscriptionExportRow> {
   for await (const row of streamCmsSubscriptions(query)) {
     yield {
       id: row.id,
@@ -67,7 +65,13 @@ export const cmsSubscriptionsExportDefinition = defineExport<Record<string, unkn
   permissions: {
     export: 'cms:subscription:export',
   },
-  execution: { mode: 'auto', syncMaxRows: 5000, forceAsyncWhenSensitive: true, forceAsyncWhenRaw: false, syncModeOverridesAsyncPolicies: false },
+  execution: {
+    mode: 'auto',
+    syncMaxRows: 5000,
+    forceAsyncWhenSensitive: true,
+    forceAsyncWhenRaw: false,
+    syncModeOverridesAsyncPolicies: false,
+  },
   retention: { normalDays: 7, sensitiveDays: 3, rawDays: 3 },
   columns,
   countRows: async (query) => {

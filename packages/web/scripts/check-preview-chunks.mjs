@@ -7,7 +7,9 @@ import { init, parse } from 'es-module-lexer';
 await init;
 const dist = resolve(dirname(fileURLToPath(import.meta.url)), '../dist');
 let checked = 0;
-for (const directory of readdirSync(dist, { withFileTypes: true }).filter((entry) => entry.isDirectory() && /^assets/.test(entry.name))) {
+for (const directory of readdirSync(dist, { withFileTypes: true }).filter(
+  (entry) => entry.isDirectory() && /^assets/.test(entry.name),
+)) {
   const files = readdirSync(join(dist, directory.name)).filter((file) => /^FileViewerPreviewPanel-.*\.js$/.test(file));
   for (const file of files) {
     const seen = new Set();
@@ -21,7 +23,9 @@ for (const directory of readdirSync(dist, { withFileTypes: true }).filter((entry
       }
     };
     visit(join(dist, directory.name, file));
-    const forbidden = [...seen].filter((filename) => /vendor-file-viewer-/.test(filename) && !/vendor-file-viewer-(?:core|react)-/.test(filename));
+    const forbidden = [...seen].filter(
+      (filename) => /vendor-file-viewer-/.test(filename) && !/vendor-file-viewer-(?:core|react)-/.test(filename),
+    );
     if (forbidden.length) throw new Error(`File preview statically imports format engines: ${forbidden.join(', ')}`);
     checked++;
   }

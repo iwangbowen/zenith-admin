@@ -13,9 +13,14 @@ beforeAll(() => server.listen({ onUnhandledFrame: 'error' }));
 afterAll(() => server.close());
 const endpoint = `${MOCK_ORIGIN}${authContract.mySignature.fullPath}`;
 const token = (tenantId?: number) => mockAccessToken('admin', tenantId);
-const actorRequest = (accessToken: string) => new Request(endpoint, { headers: { Authorization: `Bearer ${accessToken}` } });
+const actorRequest = (accessToken: string) =>
+  new Request(endpoint, { headers: { Authorization: `Bearer ${accessToken}` } });
 async function call(method: 'GET' | 'PUT' | 'DELETE', accessToken?: string, body?: unknown) {
-  const response = await fetch(endpoint, { method, headers: { ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}), 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
+  const response = await fetch(endpoint, {
+    method,
+    headers: { ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}), 'Content-Type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
   return { status: response.status, body: await response.json() };
 }
 
@@ -41,16 +46,34 @@ describe('我的签名契约与Demo身份隔离', () => {
     expect(() => resolveMockUserSignature(request, selection, 'reusable')).toThrow();
     await call('DELETE', token());
     expect((await call('GET', token())).body.data).toBeNull();
-    expect(snapshot).toMatchObject({ dataUrl: SIGNATURE_TEST_PNG, signatureVersion: first.version, signerId: mockUsers.find((user) => user.username === 'admin')!.id });
+    expect(snapshot).toMatchObject({
+      dataUrl: SIGNATURE_TEST_PNG,
+      signatureVersion: first.version,
+      signerId: mockUsers.find((user) => user.username === 'admin')!.id,
+    });
   });
   it('必须手写拒绝复用；模拟登录无法管理或使用签名', async () => {
     const first = (await call('PUT', token(), { dataUrl: SIGNATURE_TEST_PNG })).body.data;
     const selection = { source: 'saved' as const, signatureId: first.id, version: first.version };
     expect(() => resolveMockUserSignature(actorRequest(token()), selection, 'handwritten')).toThrow();
-    const simulated = mockAccessToken('admin', undefined, { id: 1, byUserId: 2, byUsername: 'operator', readOnly: false, reason: 'test', startedAt: '2026-09-15 10:00:00', expiresAt: '2099-01-01 00:00:00' });
+    const simulated = mockAccessToken('admin', undefined, {
+      id: 1,
+      byUserId: 2,
+      byUsername: 'operator',
+      readOnly: false,
+      reason: 'test',
+      startedAt: '2026-09-15 10:00:00',
+      expiresAt: '2099-01-01 00:00:00',
+    });
     expect((await call('GET', simulated)).status).toBe(403);
     expect((await call('PUT', simulated, { dataUrl: SIGNATURE_TEST_PNG })).status).toBe(403);
     expect((await call('DELETE', simulated)).status).toBe(403);
-    expect(() => resolveMockUserSignature(actorRequest(simulated), { source: 'drawn', dataUrl: SIGNATURE_TEST_PNG }, 'handwritten')).toThrow();
+    expect(() =>
+      resolveMockUserSignature(
+        actorRequest(simulated),
+        { source: 'drawn', dataUrl: SIGNATURE_TEST_PNG },
+        'handwritten',
+      ),
+    ).toThrow();
   });
 });

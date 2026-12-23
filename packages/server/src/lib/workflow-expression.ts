@@ -23,18 +23,57 @@ export class ExpressionError extends Error {
 jsep.addBinaryOp('===', 9);
 jsep.addBinaryOp('!==', 9);
 
-interface LiteralNode { type: 'Literal'; value: unknown }
-interface IdentifierNode { type: 'Identifier'; name: string }
-interface MemberNode { type: 'MemberExpression'; object: Node; property: Node; computed: boolean }
-interface ArrayNode { type: 'ArrayExpression'; elements: Node[] }
-interface UnaryNode { type: 'UnaryExpression'; operator: string; argument: Node }
-interface BinaryNode { type: 'BinaryExpression'; operator: string; left: Node; right: Node }
-interface LogicalNode { type: 'LogicalExpression'; operator: string; left: Node; right: Node }
-interface ConditionalNode { type: 'ConditionalExpression'; test: Node; consequent: Node; alternate: Node }
+interface LiteralNode {
+  type: 'Literal';
+  value: unknown;
+}
+interface IdentifierNode {
+  type: 'Identifier';
+  name: string;
+}
+interface MemberNode {
+  type: 'MemberExpression';
+  object: Node;
+  property: Node;
+  computed: boolean;
+}
+interface ArrayNode {
+  type: 'ArrayExpression';
+  elements: Node[];
+}
+interface UnaryNode {
+  type: 'UnaryExpression';
+  operator: string;
+  argument: Node;
+}
+interface BinaryNode {
+  type: 'BinaryExpression';
+  operator: string;
+  left: Node;
+  right: Node;
+}
+interface LogicalNode {
+  type: 'LogicalExpression';
+  operator: string;
+  left: Node;
+  right: Node;
+}
+interface ConditionalNode {
+  type: 'ConditionalExpression';
+  test: Node;
+  consequent: Node;
+  alternate: Node;
+}
 
 type Node =
-  | LiteralNode | IdentifierNode | MemberNode | ArrayNode
-  | UnaryNode | BinaryNode | LogicalNode | ConditionalNode;
+  | LiteralNode
+  | IdentifierNode
+  | MemberNode
+  | ArrayNode
+  | UnaryNode
+  | BinaryNode
+  | LogicalNode
+  | ConditionalNode;
 
 const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
@@ -99,7 +138,9 @@ function evalNode(node: Node, scope: Record<string, unknown>): unknown {
       if (obj == null) return undefined;
       const key = node.computed
         ? String(evalNode(node.property, scope))
-        : (node.property.type === 'Identifier' ? node.property.name : '');
+        : node.property.type === 'Identifier'
+          ? node.property.name
+          : '';
       if (FORBIDDEN_KEYS.has(key)) return undefined;
       return (obj as Record<string, unknown>)[key];
     }
@@ -108,11 +149,16 @@ function evalNode(node: Node, scope: Record<string, unknown>): unknown {
     case 'UnaryExpression': {
       const v = evalNode(node.argument, scope) as never;
       switch (node.operator) {
-        case '!': return !v;
-        case '-': return -(v as number);
-        case '+': return +(v as number);
-        case '~': return ~(v as number);
-        default: throw new ExpressionError(`不支持的一元运算符：${node.operator}`);
+        case '!':
+          return !v;
+        case '-':
+          return -(v as number);
+        case '+':
+          return +(v as number);
+        case '~':
+          return ~(v as number);
+        default:
+          throw new ExpressionError(`不支持的一元运算符：${node.operator}`);
       }
     }
     case 'BinaryExpression': {
@@ -128,23 +174,40 @@ function evalNode(node: Node, scope: Record<string, unknown>): unknown {
       const l = evalNode(node.left, scope) as never;
       const r = evalNode(node.right, scope) as never;
       switch (node.operator) {
-        case '+': return (l as number) + (r as number);
-        case '-': return (l as number) - (r as number);
-        case '*': return (l as number) * (r as number);
-        case '/': return (l as number) / (r as number);
-        case '%': return (l as number) % (r as number);
-        case '==': return l == r;
-        case '!=': return l != r;
-        case '===': return l === r;
-        case '!==': return l !== r;
-        case '<': return l < r;
-        case '<=': return l <= r;
-        case '>': return l > r;
-        case '>=': return l >= r;
-        case '&': return (l as number) & (r as number);
-        case '|': return (l as number) | (r as number);
-        case '^': return (l as number) ^ (r as number);
-        default: throw new ExpressionError(`不支持的二元运算符：${node.operator}`);
+        case '+':
+          return (l as number) + (r as number);
+        case '-':
+          return (l as number) - (r as number);
+        case '*':
+          return (l as number) * (r as number);
+        case '/':
+          return (l as number) / (r as number);
+        case '%':
+          return (l as number) % (r as number);
+        case '==':
+          return l == r;
+        case '!=':
+          return l != r;
+        case '===':
+          return l === r;
+        case '!==':
+          return l !== r;
+        case '<':
+          return l < r;
+        case '<=':
+          return l <= r;
+        case '>':
+          return l > r;
+        case '>=':
+          return l >= r;
+        case '&':
+          return (l as number) & (r as number);
+        case '|':
+          return (l as number) | (r as number);
+        case '^':
+          return (l as number) ^ (r as number);
+        default:
+          throw new ExpressionError(`不支持的二元运算符：${node.operator}`);
       }
     }
     case 'LogicalExpression': {
@@ -277,7 +340,7 @@ export function validateExpression(expr: string, allowedRoots?: string[]): Expre
     }
     return { valid: true, references: paths, roots };
   } catch (err) {
-    const message = err instanceof ExpressionError ? err.message : (err as Error)?.message ?? String(err);
+    const message = err instanceof ExpressionError ? err.message : ((err as Error)?.message ?? String(err));
     return { valid: false, error: message, references: [], roots: [] };
   }
 }

@@ -30,7 +30,9 @@ describe('resolveUploadChunkSize', () => {
   it('上调后仍超过单片上限时返回 null', () => {
     const tooLarge = UPLOAD_MAX_CHUNKS * UPLOAD_CHUNK_MAX_BYTES + 1;
     expect(resolveUploadChunkSize(tooLarge, UPLOAD_CHUNK_MIN_BYTES)).toBeNull();
-    expect(resolveUploadChunkSize(UPLOAD_MAX_CHUNKS * UPLOAD_CHUNK_MAX_BYTES, UPLOAD_CHUNK_MIN_BYTES)).toBe(UPLOAD_CHUNK_MAX_BYTES);
+    expect(resolveUploadChunkSize(UPLOAD_MAX_CHUNKS * UPLOAD_CHUNK_MAX_BYTES, UPLOAD_CHUNK_MIN_BYTES)).toBe(
+      UPLOAD_CHUNK_MAX_BYTES,
+    );
   });
 });
 

@@ -13,7 +13,8 @@ import {
 import { entityStatusSchema } from '../core/api-schemas';
 
 /** 节点 / 文件夹名称：不含路径分隔符与控制字符，两端不留空白 */
-export const driveNodeNameSchema = z.string()
+export const driveNodeNameSchema = z
+  .string()
   .trim()
   .min(1, '名称不能为空')
   .max(255, '名称不能超过 255 个字符')
@@ -90,7 +91,9 @@ export const createDriveFolderSchema = z.object({
 
 export type CreateDriveFolderInput = z.infer<typeof createDriveFolderSchema>;
 
-export const driveRelativePathSchema = z.string().max(8192)
+export const driveRelativePathSchema = z
+  .string()
+  .max(8192)
   .transform((path) => path.split('/'))
   .pipe(z.array(driveNodeNameSchema).min(1).max(32))
   .transform((segments) => segments.join('/'));
@@ -129,9 +132,11 @@ export type DriveNodeIdsInput = z.infer<typeof driveNodeIdsSchema>;
 // ─── 授权 ─────────────────────────────────────────────────────────────────────
 
 export const saveDriveNodePermissionsSchema = z.object({
-  permissions: z.array(subjectSchema.extend({
-    expireAt: dateTimeStringSchema.nullable().optional(),
-  })),
+  permissions: z.array(
+    subjectSchema.extend({
+      expireAt: dateTimeStringSchema.nullable().optional(),
+    }),
+  ),
 });
 
 export type SaveDriveNodePermissionsInput = z.infer<typeof saveDriveNodePermissionsSchema>;
@@ -191,10 +196,18 @@ export type DriveSimpleUploadFields = z.infer<typeof driveSimpleUploadFieldsSche
 
 // ─── 外链 ─────────────────────────────────────────────────────────────────────
 
-const shareCapabilitiesSchema = z.array(z.enum(DRIVE_SHARE_CAPABILITIES)).min(1, '至少选择一项能力').max(3)
+const shareCapabilitiesSchema = z
+  .array(z.enum(DRIVE_SHARE_CAPABILITIES))
+  .min(1, '至少选择一项能力')
+  .max(3)
   .transform((caps) => [...new Set(caps)]);
 
-const extensionSchema = z.string().trim().min(1).max(32).regex(/^\.?[A-Za-z0-9]+$/, '扩展名只能包含字母与数字')
+const extensionSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(32)
+  .regex(/^\.?[A-Za-z0-9]+$/, '扩展名只能包含字母与数字')
   .transform((v) => v.replace(/^\./, '').toLowerCase());
 
 const IPV4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/;
@@ -357,7 +370,12 @@ export const driveVersionCommentSchema = z.object({
 });
 
 export const lockDriveNodeSchema = z.object({
-  minutes: z.number().int().min(1).max(24 * 60).optional(),
+  minutes: z
+    .number()
+    .int()
+    .min(1)
+    .max(24 * 60)
+    .optional(),
 });
 
 export type LockDriveNodeInput = z.infer<typeof lockDriveNodeSchema>;
@@ -390,10 +408,17 @@ export type CreateDriveNodeCommentInput = z.infer<typeof createDriveNodeCommentS
 export const updateDriveNodeCommentSchema = partialForUpdate(createDriveNodeCommentSchema.omit({ parentId: true }));
 export type UpdateDriveNodeCommentInput = z.infer<typeof updateDriveNodeCommentSchema>;
 
-export const driveMetadataSchema = z.record(
-  z.string().trim().min(1).max(64).refine((key) => !['__proto__', 'constructor', 'prototype'].includes(key), '属性名称不可用'),
-  z.union([z.string().max(512), z.number().finite(), z.boolean(), z.null()]),
-).refine((value) => Object.keys(value).length <= 30, '自定义属性最多 30 项');
+export const driveMetadataSchema = z
+  .record(
+    z
+      .string()
+      .trim()
+      .min(1)
+      .max(64)
+      .refine((key) => !['__proto__', 'constructor', 'prototype'].includes(key), '属性名称不可用'),
+    z.union([z.string().max(512), z.number().finite(), z.boolean(), z.null()]),
+  )
+  .refine((value) => Object.keys(value).length <= 30, '自定义属性最多 30 项');
 
 const createDriveNodeProfileSchema = z.object({
   description: z.string().max(2000).nullable(),

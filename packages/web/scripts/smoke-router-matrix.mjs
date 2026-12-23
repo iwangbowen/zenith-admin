@@ -16,7 +16,7 @@ const opt = (name, fallback) => {
   return index >= 0 && args[index + 1] ? args[index + 1] : fallback;
 };
 
-const base = (opt('--base-url', process.env.SMOKE_BASE_URL ?? 'http://localhost:5373')).replace(/\/+$/, '');
+const base = opt('--base-url', process.env.SMOKE_BASE_URL ?? 'http://localhost:5373').replace(/\/+$/, '');
 const username = process.env.SMOKE_USERNAME ?? 'admin';
 const password = process.env.SMOKE_PASSWORD ?? '123456';
 
@@ -96,7 +96,10 @@ async function main() {
 
     await check('admin: 固定业务深链 beforeLoad 守卫放行', async () => {
       await adminPage.goto(`${base}/workflow/launch/1`, { waitUntil: 'domcontentloaded' });
-      await adminPage.getByText(/流程定义不存在或未发布|发起申请/).first().waitFor({ timeout: 20_000 });
+      await adminPage
+        .getByText(/流程定义不存在或未发布|发起申请/)
+        .first()
+        .waitFor({ timeout: 20_000 });
       if (!(await adminPage.locator('.admin-header').isVisible())) {
         throw new Error('业务深链未渲染在后台壳层内');
       }
@@ -149,8 +152,13 @@ async function main() {
 
     await check('approval: fresh tab 恢复 tab/keyword/priority 查询', async () => {
       const detailPage = await approvalContext.newPage();
-      await detailPage.goto(`${base}/approval.html#/?tab=handled&keyword=smoke&priority=high`, { waitUntil: 'domcontentloaded' });
-      await detailPage.getByText(/优先级：高/).first().waitFor({ timeout: 20_000 });
+      await detailPage.goto(`${base}/approval.html#/?tab=handled&keyword=smoke&priority=high`, {
+        waitUntil: 'domcontentloaded',
+      });
+      await detailPage
+        .getByText(/优先级：高/)
+        .first()
+        .waitFor({ timeout: 20_000 });
       const selected = await detailPage.locator('[role="tab"][aria-selected="true"]').allInnerTexts();
       if (!selected.some((text) => text.includes('已办'))) {
         throw new Error(`未恢复已办页签：${selected.join(', ')}`);

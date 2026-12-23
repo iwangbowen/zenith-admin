@@ -23,13 +23,19 @@ const SERVER = arg('server', 'http://localhost:3300');
 const GATEWAY_MODE = flag('gateway');
 const LOG_MODE = flag('log');
 const SN = arg('sn', GATEWAY_MODE ? 'SN-DEMO-GW-0001' : 'SN-DEMO-TH100-0001');
-const SECRET = arg('secret', GATEWAY_MODE
-  ? 'demogw01secretgw01demogw01secretgw01demogw01sec3'
-  : 'demo0001secret0001demo0001secret0001demo0001sec1');
+const SECRET = arg(
+  'secret',
+  GATEWAY_MODE
+    ? 'demogw01secretgw01demogw01secretgw01demogw01sec3'
+    : 'demo0001secret0001demo0001secret0001demo0001sec1',
+);
 const HOT_MODE = flag('hot');
 const STARTUP_EVENT = arg('event', '');
 /** 网关模式代理的子设备 SN（默认演示子设备） */
-const SUB_SNS = arg('subs', 'SN-DEMO-SUB-0001,SN-DEMO-SUB-0002').split(',').map((s) => s.trim()).filter(Boolean);
+const SUB_SNS = arg('subs', 'SN-DEMO-SUB-0001,SN-DEMO-SUB-0002')
+  .split(',')
+  .map((s) => s.trim())
+  .filter(Boolean);
 
 /** 设备本地属性状态（rw 属性可被期望值覆盖） */
 const state: Record<string, number | string | boolean> = {
@@ -70,7 +76,10 @@ function report() {
     // 网关模式：代理子设备批量上报（gateway:batch 帧），子设备在线态随之续期
     const items = SUB_SNS.map((subSn) => ({ subSn, metrics: buildMetrics() }));
     ws.send(JSON.stringify({ type: 'gateway:batch', payload: { items } }));
-    console.log(`[sim] 📤 网关代理上报 ${items.length} 台子设备`, items.map((i) => `${i.subSn}:${String((i.metrics as { temperature: number }).temperature)}℃`).join(' '));
+    console.log(
+      `[sim] 📤 网关代理上报 ${items.length} 台子设备`,
+      items.map((i) => `${i.subSn}:${String((i.metrics as { temperature: number }).temperature)}℃`).join(' '),
+    );
   } else {
     const metrics = buildMetrics();
     ws.send(JSON.stringify({ type: 'telemetry', payload: { items: [{ metrics }], firmwareVersion } }));
@@ -78,16 +87,28 @@ function report() {
   }
   if (LOG_MODE) {
     const levels = ['debug', 'info', 'warn'] as const;
-    ws.send(JSON.stringify({
-      type: 'log',
-      payload: { items: [{ level: levels[Math.floor(Math.random() * levels.length)], tag: 'sim', content: `heartbeat ok, uptime=${process.uptime().toFixed(0)}s, rssi=${-40 - Math.floor(Math.random() * 30)}dBm` }] },
-    }));
+    ws.send(
+      JSON.stringify({
+        type: 'log',
+        payload: {
+          items: [
+            {
+              level: levels[Math.floor(Math.random() * levels.length)],
+              tag: 'sim',
+              content: `heartbeat ok, uptime=${process.uptime().toFixed(0)}s, rssi=${-40 - Math.floor(Math.random() * 30)}dBm`,
+            },
+          ],
+        },
+      }),
+    );
   }
   reportTimer = setTimeout(report, Number(state.report_interval) * 1000);
 }
 
 ws.onopen = () => {
-  console.log(`[sim] ✅ 已连接，设备 ${SN} 在线${HOT_MODE ? '（高温模式）' : ''}${GATEWAY_MODE ? `（网关模式，代理 ${SUB_SNS.length} 台子设备）` : ''}`);
+  console.log(
+    `[sim] ✅ 已连接，设备 ${SN} 在线${HOT_MODE ? '（高温模式）' : ''}${GATEWAY_MODE ? `（网关模式，代理 ${SUB_SNS.length} 台子设备）` : ''}`,
+  );
   report();
   setInterval(() => ws.send(JSON.stringify({ type: 'heartbeat' })), 30_000);
   if (STARTUP_EVENT) {
@@ -101,19 +122,27 @@ ws.onmessage = (evt) => {
   const frame = JSON.parse(String(evt.data)) as {
     type: string;
     payload?: {
-      commandId?: number; service?: string; params?: unknown; version?: number | string;
+      commandId?: number;
+      service?: string;
+      params?: unknown;
+      version?: number | string;
       desired?: Record<string, number | string | boolean>;
-      taskId?: number; fileName?: string; sha256?: string; downloadPath?: string;
+      taskId?: number;
+      fileName?: string;
+      sha256?: string;
+      downloadPath?: string;
     };
   };
   if (frame.type === 'command:exec' && frame.payload?.commandId) {
     const { commandId, service, params } = frame.payload;
     console.log(`[sim] 📥 收到指令 #${commandId} ${service}`, params ?? '');
     setTimeout(() => {
-      ws.send(JSON.stringify({
-        type: 'command:ack',
-        payload: { commandId, success: true, response: { executed: service, at: new Date().toISOString() } },
-      }));
+      ws.send(
+        JSON.stringify({
+          type: 'command:ack',
+          payload: { commandId, success: true, response: { executed: service, at: new Date().toISOString() } },
+        }),
+      );
       console.log(`[sim] ✅ 已回执 #${commandId}`);
     }, 2_000);
   } else if (frame.type === 'shadow:desired' && frame.payload?.desired) {
@@ -126,10 +155,16 @@ ws.onmessage = (evt) => {
   } else if (frame.type === 'ota:upgrade' && frame.payload?.taskId) {
     const { taskId, version, fileName } = frame.payload;
     console.log(`[sim] 📥 收到 OTA 升级 任务#${taskId} → v${version}（${fileName}）`);
-    const progress = (status: string, pct?: number, delay = 0) => setTimeout(() => {
-      ws.send(JSON.stringify({ type: 'ota:progress', payload: { taskId, status, ...(pct !== undefined ? { progress: pct } : {}) } }));
-      console.log(`[sim] 📶 OTA ${status}${pct !== undefined ? ` ${pct}%` : ''}`);
-    }, delay);
+    const progress = (status: string, pct?: number, delay = 0) =>
+      setTimeout(() => {
+        ws.send(
+          JSON.stringify({
+            type: 'ota:progress',
+            payload: { taskId, status, ...(pct !== undefined ? { progress: pct } : {}) },
+          }),
+        );
+        console.log(`[sim] 📶 OTA ${status}${pct !== undefined ? ` ${pct}%` : ''}`);
+      }, delay);
     progress('downloading', 30, 1_000);
     progress('downloading', 80, 3_000);
     progress('installing', 90, 5_000);

@@ -10,7 +10,17 @@ const kinds = (fields: WorkflowFormField[], values: Record<string, unknown>) =>
 
 describe('collectWorkflowFormValidationErrors 服务端全量校验', () => {
   it('文本长度与正则', () => {
-    const fields = [f({ key: 'code', type: 'text', label: '编码', minLength: 3, maxLength: 5, pattern: '^[A-Z]+$', patternMessage: '仅大写字母' })];
+    const fields = [
+      f({
+        key: 'code',
+        type: 'text',
+        label: '编码',
+        minLength: 3,
+        maxLength: 5,
+        pattern: '^[A-Z]+$',
+        patternMessage: '仅大写字母',
+      }),
+    ];
     expect(kinds(fields, { code: 'AB' })).toEqual(['length']);
     expect(kinds(fields, { code: 'ABCDEF' })).toEqual(['length']);
     const patternErr = collectWorkflowFormValidationErrors(fields, { code: 'abc' });
@@ -28,7 +38,9 @@ describe('collectWorkflowFormValidationErrors 服务端全量校验', () => {
   });
 
   it('日期可选范围（custom 最早/最晚）', () => {
-    const fields = [f({ key: 'd', type: 'date', label: '日期', dateLimit: 'custom', minDate: '2026-01-01', maxDate: '2026-12-31' })];
+    const fields = [
+      f({ key: 'd', type: 'date', label: '日期', dateLimit: 'custom', minDate: '2026-01-01', maxDate: '2026-12-31' }),
+    ];
     expect(kinds(fields, { d: '2025-12-31' })).toEqual(['dateLimit']);
     expect(kinds(fields, { d: '2027-01-01' })).toEqual(['dateLimit']);
     expect(kinds(fields, { d: '2026-06-15' })).toEqual([]);
@@ -37,7 +49,12 @@ describe('collectWorkflowFormValidationErrors 服务端全量校验', () => {
   it('跨字段比较（日期 gt）', () => {
     const fields = [
       f({ key: 'start', type: 'date', label: '开始' }),
-      f({ key: 'end', type: 'date', label: '结束', compareRules: [{ operator: 'gt', field: 'start', message: '结束需晚于开始' }] }),
+      f({
+        key: 'end',
+        type: 'date',
+        label: '结束',
+        compareRules: [{ operator: 'gt', field: 'start', message: '结束需晚于开始' }],
+      }),
     ];
     const bad = collectWorkflowFormValidationErrors(fields, { start: '2026-07-15', end: '2026-07-10' });
     expect(bad).toHaveLength(1);
@@ -61,37 +78,61 @@ describe('collectWorkflowFormValidationErrors 服务端全量校验', () => {
   it('明细行级：行必填（尊重行内显隐）、列唯一、行内校验公式', () => {
     const fields = [
       f({
-        key: 'items', type: 'detail', label: '明细',
+        key: 'items',
+        type: 'detail',
+        label: '明细',
         children: [
           f({ key: 'name', type: 'text', label: '名称', required: true, unique: true }),
           f({
-            key: 'qty', type: 'number', label: '数量', required: true,
+            key: 'qty',
+            type: 'number',
+            label: '数量',
+            required: true,
             visibilityRules: { logic: 'and', rules: [{ field: 'name', operator: 'notEmpty', value: '' }] },
           }),
-          f({ key: 'price', type: 'number', label: '单价', validationFormula: '{price} > 0', validationMessage: '单价需为正数' }),
+          f({
+            key: 'price',
+            type: 'number',
+            label: '单价',
+            validationFormula: '{price} > 0',
+            validationMessage: '单价需为正数',
+          }),
         ],
       }),
     ];
     // 行1 name 空 → 行必填；行内 qty 因 name 空被隐藏，不计
     expect(kinds(fields, { items: [{ price: 1 }] })).toEqual(['detail']);
     // 唯一列重复
-    const dup = collectWorkflowFormValidationErrors(fields, { items: [
-      { name: '甲', qty: 1, price: 1 }, { name: '甲', qty: 2, price: 2 },
-    ] });
+    const dup = collectWorkflowFormValidationErrors(fields, {
+      items: [
+        { name: '甲', qty: 1, price: 1 },
+        { name: '甲', qty: 2, price: 2 },
+      ],
+    });
     expect(dup.map((e) => e.kind)).toEqual(['detail']);
     expect(dup[0].message).toContain('重复');
     // 行内校验公式
     const bad = collectWorkflowFormValidationErrors(fields, { items: [{ name: '甲', qty: 1, price: -5 }] });
     expect(bad[0].message).toContain('单价需为正数');
     // 合法
-    expect(kinds(fields, { items: [{ name: '甲', qty: 1, price: 3 }, { name: '乙', qty: 2, price: 4 }] })).toEqual([]);
+    expect(
+      kinds(fields, {
+        items: [
+          { name: '甲', qty: 1, price: 3 },
+          { name: '乙', qty: 2, price: 4 },
+        ],
+      }),
+    ).toEqual([]);
   });
 
   it('跳过规则：不可见 / perms hidden|read / readOnly 不参与', () => {
     const fields = [
       f({ key: 'flag', type: 'switch', label: '开关' }),
       f({
-        key: 'hiddenByRule', type: 'text', label: '联动隐藏', minLength: 5,
+        key: 'hiddenByRule',
+        type: 'text',
+        label: '联动隐藏',
+        minLength: 5,
         visibilityRules: { logic: 'and', rules: [{ field: 'flag', operator: 'eq', value: true }] },
       }),
       f({ key: 'ro', type: 'text', label: '只读', readOnly: true, minLength: 5 }),

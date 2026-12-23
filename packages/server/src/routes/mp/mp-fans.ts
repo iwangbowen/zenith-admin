@@ -4,11 +4,22 @@ import { setAuditAfterData, setAuditBeforeData } from '../../middleware/guard';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
 
-
 import { mountCrud } from '../_crud';
 import { lazyService } from '../../lib/lazy-service';
-const { listMpFans, updateMpFan, getMpFanBeforeAudit, syncMpFans, blacklistMpFans, unblacklistMpFans, syncMpBlacklist, getMpFansBlacklistAudit, getMpBlacklistStateAudit } = lazyService(() => import('../../services/mp/mp-fan.service'));
-const { createMemberForFan, bindFanToMember, unbindFanMember } = lazyService(() => import('../../services/mp/mp-member.service'));
+const {
+  listMpFans,
+  updateMpFan,
+  getMpFanBeforeAudit,
+  syncMpFans,
+  blacklistMpFans,
+  unblacklistMpFans,
+  syncMpBlacklist,
+  getMpFansBlacklistAudit,
+  getMpBlacklistStateAudit,
+} = lazyService(() => import('../../services/mp/mp-fan.service'));
+const { createMemberForFan, bindFanToMember, unbindFanMember } = lazyService(
+  () => import('../../services/mp/mp-member.service'),
+);
 
 const mpFansRouter = new OpenAPIHono({ defaultHook: validationHook });
 const syncRoute = defineContractRoute(mpFanContract.sync, {
@@ -68,18 +79,14 @@ const syncBlacklistRoute = defineContractRoute(mpFanContract.syncBlacklist, {
   },
 });
 
-mountCrud(mpFansRouter, mpFanContract,
-  { list: listMpFans, get: getMpFanBeforeAudit, update: updateMpFan },
-  {},
-  [
-    syncRoute,
-    blacklistRoute,
-    unblacklistRoute,
-    syncBlacklistRoute,
-    createMemberRoute,
-    bindMemberRoute,
-    unbindMemberRoute,
-  ],
-);
+mountCrud(mpFansRouter, mpFanContract, { list: listMpFans, get: getMpFanBeforeAudit, update: updateMpFan }, {}, [
+  syncRoute,
+  blacklistRoute,
+  unblacklistRoute,
+  syncBlacklistRoute,
+  createMemberRoute,
+  bindMemberRoute,
+  unbindMemberRoute,
+]);
 
 export default mpFansRouter;

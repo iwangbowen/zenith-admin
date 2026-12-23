@@ -8,7 +8,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Empty, Select, Switch, Typography } from '@douyinfe/semi-ui';
 import PageLoading from '@/components/PageLoading';
-import { fetchReplaySegmentEvents, useClickHeatmap, useHeatmapPages, useReplayDetail, useReplayList } from '@/hooks/queries/session-replays';
+import {
+  fetchReplaySegmentEvents,
+  useClickHeatmap,
+  useHeatmapPages,
+  useReplayDetail,
+  useReplayList,
+} from '@/hooks/queries/session-replays';
 
 const { Text } = Typography;
 
@@ -47,12 +53,19 @@ function SnapshotBase({ replayId, pagePath, width, onFail }: Readonly<SnapshotBa
         const chunks = await Promise.all(segments.map((seg) => fetchReplaySegmentEvents(replayId, seg.seq)));
         if (cancelled) return;
         const events = chunks.flat() as Array<{ type: number; timestamp: number; data?: { href?: string } }>;
-        if (events.length < 2) { onFail(); return; }
+        if (events.length < 2) {
+          onFail();
+          return;
+        }
         // 定位该页面出现的时刻（Meta 事件 href 匹配）
         const baseTs = events[0].timestamp;
         const metaAt = events.find((e) => {
           if (e.type !== EVENT_META || !e.data?.href) return false;
-          try { return new URL(e.data.href).pathname === pagePath; } catch { return false; }
+          try {
+            return new URL(e.data.href).pathname === pagePath;
+          } catch {
+            return false;
+          }
         });
         const host = hostRef.current;
         if (!host) return;
@@ -76,7 +89,11 @@ function SnapshotBase({ replayId, pagePath, width, onFail }: Readonly<SnapshotBa
     })();
     return () => {
       cancelled = true;
-      try { playerRef.current?.$destroy?.(); } catch { /* ignore */ }
+      try {
+        playerRef.current?.$destroy?.();
+      } catch {
+        /* ignore */
+      }
       playerRef.current = null;
     };
   }, [segments, replayId, pagePath, width, onFail]);
@@ -103,12 +120,11 @@ export default function ReplayHeatmapTab() {
   const baseReplayQuery = useReplayList({ page: 1, pageSize: 1, pagePath });
   const baseReplay = pagePath && !baseFailed && showBase ? (baseReplayQuery.data?.list[0] ?? null) : null;
 
-  useEffect(() => { setBaseFailed(false); }, [pagePath]);
+  useEffect(() => {
+    setBaseFailed(false);
+  }, [pagePath]);
 
-  const maxCount = useMemo(
-    () => Math.max(1, ...(heatmap?.points.map((p) => p.count) ?? [1])),
-    [heatmap],
-  );
+  const maxCount = useMemo(() => Math.max(1, ...(heatmap?.points.map((p) => p.count) ?? [1])), [heatmap]);
 
   const canvasWidth = 960;
 
@@ -124,19 +140,20 @@ export default function ReplayHeatmapTab() {
           filter
           loading={pagesQuery.isFetching}
         />
-        <Select
-          value={days}
-          optionList={DAYS_OPTIONS}
-          onChange={(v) => setDays(v as number)}
-          style={{ width: 110 }}
-        />
+        <Select value={days} optionList={DAYS_OPTIONS} onChange={(v) => setDays(v as number)} style={{ width: 110 }} />
         {pagePath && (
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-            <Text type="tertiary" size="small">页面底图</Text>
+            <Text type="tertiary" size="small">
+              页面底图
+            </Text>
             <Switch size="small" checked={showBase} onChange={setShowBase} aria-label="切换页面底图" />
           </span>
         )}
-        {heatmap && <Text type="tertiary" size="small">共 {heatmap.total} 次点击 · {heatmap.points.length} 个热点网格</Text>}
+        {heatmap && (
+          <Text type="tertiary" size="small">
+            共 {heatmap.total} 次点击 · {heatmap.points.length} 个热点网格
+          </Text>
+        )}
       </div>
 
       {!pagePath ? (
@@ -145,7 +162,9 @@ export default function ReplayHeatmapTab() {
           description="热力数据来自回放录像的真实点击坐标（视口相对位置，随回放采集持续累积）"
           style={{ padding: '48px 0' }}
         />
-      ) : heatmapQuery.isLoading ? <PageLoading inline /> : !heatmap && heatmapQuery.isError ? (
+      ) : heatmapQuery.isLoading ? (
+        <PageLoading inline />
+      ) : !heatmap && heatmapQuery.isError ? (
         <Empty title="点击热力加载失败" />
       ) : (
         <>
@@ -198,7 +217,16 @@ export default function ReplayHeatmapTab() {
               })}
             </div>
             {heatmap && heatmap.points.length === 0 && (
-              <Text type="quaternary" style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <Text
+                type="quaternary"
+                style={{
+                  position: 'absolute',
+                  inset: 0,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
                 该页面暂无点击数据
               </Text>
             )}

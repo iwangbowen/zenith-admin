@@ -2,7 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { resolveDatasetParams } from './report-dataset-params';
 import type { ReportDatasetParam } from '@zenith/shared/report';
 
-const def = (patch: Partial<ReportDatasetParam>): ReportDatasetParam => ({ name: 'p', label: '参数', type: 'string', ...patch });
+const def = (patch: Partial<ReportDatasetParam>): ReportDatasetParam => ({
+  name: 'p',
+  label: '参数',
+  type: 'string',
+  ...patch,
+});
 
 describe('resolveDatasetParams strict typing', () => {
   it('rejects wrong-typed values instead of silently coercing to empty results', () => {

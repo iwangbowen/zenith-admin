@@ -80,9 +80,7 @@ export function useFilePreview(getImageFiles: () => PreviewableFile[]) {
       return;
     }
 
-    const imageFiles = getImageFiles().filter((f) =>
-      isGalleryImageFile(f.mimeType, f.originalName),
-    );
+    const imageFiles = getImageFiles().filter((f) => isGalleryImageFile(f.mimeType, f.originalName));
     const clickedIndex = imageFiles.findIndex((f) => f.id === file.id);
 
     setPreviewLoadingId(file.id);
@@ -117,11 +115,7 @@ export function useFilePreview(getImageFiles: () => PreviewableFile[]) {
       const clickedFile = imageFiles[clickedIndex];
       const clickedBlob = await fetchManagedFileBlob(clickedFile.url);
       if (previewSessionRef.current !== mySession) return; // 用户在加载完成前已关闭预览
-      const clickedUrl = await createDisplayableImageUrl(
-        clickedBlob,
-        clickedFile.mimeType,
-        clickedFile.originalName,
-      );
+      const clickedUrl = await createDisplayableImageUrl(clickedBlob, clickedFile.mimeType, clickedFile.originalName);
       if (previewSessionRef.current !== mySession) {
         globalThis.URL.revokeObjectURL(clickedUrl);
         return;
@@ -150,7 +144,9 @@ export function useFilePreview(getImageFiles: () => PreviewableFile[]) {
             updated[i] = url;
             return updated;
           });
-        } catch { /* 忽略单张失败 */ }
+        } catch {
+          /* 忽略单张失败 */
+        }
       });
     } catch (error) {
       Toast.error(error instanceof Error ? error.message : '预览图片失败');

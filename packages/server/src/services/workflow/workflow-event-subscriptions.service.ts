@@ -1,16 +1,18 @@
-import { workflowEventSubscriptionContract, workflowEventSubscriptionSchema, workflowEventDeliveryState, isWorkflowSubscriptionConnector, isWorkflowSubscriptionUrl, resolveWorkflowSubscriptionSecret } from '@zenith/shared/workflow';
+import {
+  workflowEventSubscriptionContract,
+  workflowEventSubscriptionSchema,
+  workflowEventDeliveryState,
+  isWorkflowSubscriptionConnector,
+  isWorkflowSubscriptionUrl,
+  resolveWorkflowSubscriptionSecret,
+} from '@zenith/shared/workflow';
 import type { QueryOutputOf } from '@zenith/shared/core';
 import { and, asc, desc, eq, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { db } from '../../db';
 import type { DbExecutor } from '../../db/types';
-import {
-  workflowEventSubscriptions,
-  workflowDefinitions,
-  workflowJobExecutions,
-  workflowJobs,
-} from '../../db/schema';
+import { workflowEventSubscriptions, workflowDefinitions, workflowJobExecutions, workflowJobs } from '../../db/schema';
 import { HTTPException } from 'hono/http-exception';
 import { currentUser } from '../../lib/context';
 import { inheritedTenantCondition, tenantCondition, getCreateTenantId } from '../../lib/tenant';
@@ -27,7 +29,11 @@ import { countJobExecutions, jobExecutionsWithJob } from './workflow-job-executi
 import { signHmac } from '../../lib/workflow-jobs/handlers/shared';
 import { enqueueJob, retryJob, scheduleJobPickup } from '../../lib/workflow-jobs/engine';
 import { invokeConnector, getConnectorRowById, ensureConnector } from './workflow-connectors.service';
-import type { WorkflowEventType, CreateWorkflowEventSubscriptionInput, UpdateWorkflowEventSubscriptionInput } from '@zenith/shared/workflow';
+import type {
+  WorkflowEventType,
+  CreateWorkflowEventSubscriptionInput,
+  UpdateWorkflowEventSubscriptionInput,
+} from '@zenith/shared/workflow';
 import { maskSecret } from '@zenith/shared/core';
 
 /** 订阅密钥展示：保留头尾 4 位（`@zenith/shared/core` 默认口径），空值返回 null */
@@ -54,7 +60,9 @@ export function requireSubscriptionSigningSecret(encrypted: string | null | unde
 
 async function assertSubscriptionTarget(url: string, connectorId: number | null): Promise<void> {
   if (!isWorkflowSubscriptionUrl(url, connectorId)) {
-    throw new HTTPException(400, { message: '未选择连接器时必须填写完整的 HTTP/HTTPS 地址；清除连接器前请先修改相对路径' });
+    throw new HTTPException(400, {
+      message: '未选择连接器时必须填写完整的 HTTP/HTTPS 地址；清除连接器前请先修改相对路径',
+    });
   }
   if (connectorId === null) {
     await assertSafeWorkflowUrl(url);
@@ -77,9 +85,15 @@ async function assertSubscriptionTarget(url: string, connectorId: number | null)
   await assertSafeWorkflowUrl(target);
 }
 
-function subscriptionSecretEncrypted(mode: 'hmacSha256' | 'none', supplied?: string | null, previousEncrypted?: string | null): string | null {
+function subscriptionSecretEncrypted(
+  mode: 'hmacSha256' | 'none',
+  supplied?: string | null,
+  previousEncrypted?: string | null,
+): string | null {
   const previous = decryptSubscriptionSecret(previousEncrypted);
-  const secret = resolveWorkflowSubscriptionSecret(mode, supplied, previous, () => randomBytes(32).toString('base64url'));
+  const secret = resolveWorkflowSubscriptionSecret(mode, supplied, previous, () =>
+    randomBytes(32).toString('base64url'),
+  );
   if (secret === previous && previousEncrypted) return previousEncrypted;
   return secret ? encryptSecret(secret) : null;
 }
@@ -95,14 +109,13 @@ function parseHeaders(raw: string | null | undefined): Record<string, string> | 
       }
       return Object.keys(out).length ? out : null;
     }
-  } catch { /* ignore */ }
+  } catch {
+    /* ignore */
+  }
   return null;
 }
 
-export function mapSubscription(
-  row: typeof workflowEventSubscriptions.$inferSelect,
-  definitionName?: string | null,
-) {
+export function mapSubscription(row: typeof workflowEventSubscriptions.$inferSelect, definitionName?: string | null) {
   return pickEntity(workflowEventSubscriptionSchema, row, {
     definitionName: definitionName ?? null,
     events: (Array.isArray(row.events) ? row.events : []) as WorkflowEventType[],
@@ -117,7 +130,10 @@ function findSubscription(id: number) {
 }
 
 export async function ensureSubscriptionExists(id: number) {
-  return requireFirstRow(db.select().from(workflowEventSubscriptions).where(findSubscription(id)).limit(1), '事件订阅不存在');
+  return requireFirstRow(
+    db.select().from(workflowEventSubscriptions).where(findSubscription(id)).limit(1),
+    '事件订阅不存在',
+  );
 }
 
 export async function listSubscriptions(q: QueryOutputOf<typeof workflowEventSubscriptionContract.list>) {
@@ -132,15 +148,28 @@ export async function listSubscriptions(q: QueryOutputOf<typeof workflowEventSub
     page,
     pageSize,
     count: () => db.$count(workflowEventSubscriptions, where),
-    rows: () => withPagination(db.select({
-      sub: workflowEventSubscriptions,
-      definitionName: workflowDefinitions.name,
-    }).from(workflowEventSubscriptions)
-      .leftJoin(workflowDefinitions, eq(workflowEventSubscriptions.definitionId, workflowDefinitions.id))
-      .where(where)
-      .orderBy(...(q.sortBy
-        ? [sql`${q.sortOrder === 'asc' ? asc(workflowEventSubscriptions[q.sortBy]) : desc(workflowEventSubscriptions[q.sortBy])} nulls last`, desc(workflowEventSubscriptions.id)]
-        : [desc(workflowEventSubscriptions.id)])).$dynamic(), page, pageSize),
+    rows: () =>
+      withPagination(
+        db
+          .select({
+            sub: workflowEventSubscriptions,
+            definitionName: workflowDefinitions.name,
+          })
+          .from(workflowEventSubscriptions)
+          .leftJoin(workflowDefinitions, eq(workflowEventSubscriptions.definitionId, workflowDefinitions.id))
+          .where(where)
+          .orderBy(
+            ...(q.sortBy
+              ? [
+                  sql`${q.sortOrder === 'asc' ? asc(workflowEventSubscriptions[q.sortBy]) : desc(workflowEventSubscriptions[q.sortBy])} nulls last`,
+                  desc(workflowEventSubscriptions.id),
+                ]
+              : [desc(workflowEventSubscriptions.id)]),
+          )
+          .$dynamic(),
+        page,
+        pageSize,
+      ),
     map: (r) => mapSubscription(r.sub, r.definitionName),
   });
 }
@@ -149,7 +178,11 @@ export async function getSubscription(id: number) {
   const row = await ensureSubscriptionExists(id);
   let definitionName: string | null = null;
   if (row.definitionId) {
-    const [d] = await db.select({ name: workflowDefinitions.name }).from(workflowDefinitions).where(eq(workflowDefinitions.id, row.definitionId)).limit(1);
+    const [d] = await db
+      .select({ name: workflowDefinitions.name })
+      .from(workflowDefinitions)
+      .where(eq(workflowDefinitions.id, row.definitionId))
+      .limit(1);
     definitionName = d?.name ?? null;
   }
   return mapSubscription(row, definitionName);
@@ -174,19 +207,22 @@ export async function createSubscription(input: UpsertSubscriptionInput) {
   await assertSubscriptionTarget(input.url, input.connectorId ?? null);
   try {
     const user = currentUser();
-    const [row] = await db.insert(workflowEventSubscriptions).values({
-      name: input.name,
-      description: input.description ?? null,
-      definitionId: input.definitionId ?? null,
-      events: input.events,
-      url: input.url,
-      secretEncrypted: subscriptionSecretEncrypted(input.signMode ?? 'hmacSha256', input.secret),
-      signMode: input.signMode ?? 'hmacSha256',
-      headers: input.headers ? JSON.stringify(input.headers) : null,
-      connectorId: input.connectorId ?? null,
-      enabled: input.enabled ?? true,
-      tenantId: getCreateTenantId(user),
-    }).returning();
+    const [row] = await db
+      .insert(workflowEventSubscriptions)
+      .values({
+        name: input.name,
+        description: input.description ?? null,
+        definitionId: input.definitionId ?? null,
+        events: input.events,
+        url: input.url,
+        secretEncrypted: subscriptionSecretEncrypted(input.signMode ?? 'hmacSha256', input.secret),
+        signMode: input.signMode ?? 'hmacSha256',
+        headers: input.headers ? JSON.stringify(input.headers) : null,
+        connectorId: input.connectorId ?? null,
+        enabled: input.enabled ?? true,
+        tenantId: getCreateTenantId(user),
+      })
+      .returning();
     return mapSubscription(row);
   } catch (err) {
     rethrowPgUniqueViolation(err, '订阅名称已存在');
@@ -236,18 +272,23 @@ export async function toggleSubscription(id: number, enabled: boolean) {
 /**
  * 内部 API：读取流程可用订阅，由事件消费者在本批内按事件类型匹配。
  */
-export function findEnabledWorkflowSubscriptions(params: {
-  definitionId: number;
-  tenantId: number | null;
-}, executor: DbExecutor) {
+export function findEnabledWorkflowSubscriptions(
+  params: {
+    definitionId: number;
+    tenantId: number | null;
+  },
+  executor: DbExecutor,
+) {
   const { definitionId, tenantId } = params;
   const tenantCond = inheritedTenantCondition(workflowEventSubscriptions.tenantId, tenantId);
-  const defCond = or(isNull(workflowEventSubscriptions.definitionId), eq(workflowEventSubscriptions.definitionId, definitionId))!;
-  return executor.select().from(workflowEventSubscriptions).where(and(
-    eq(workflowEventSubscriptions.enabled, true),
-    tenantCond,
-    defCond,
-  ));
+  const defCond = or(
+    isNull(workflowEventSubscriptions.definitionId),
+    eq(workflowEventSubscriptions.definitionId, definitionId),
+  )!;
+  return executor
+    .select()
+    .from(workflowEventSubscriptions)
+    .where(and(eq(workflowEventSubscriptions.enabled, true), tenantCond, defCond));
 }
 
 // ─── 投递记录 ──────────────────────────────────────────────────────────────
@@ -258,7 +299,7 @@ type WebhookDeliveryRow = {
   subscriptionName?: string | null;
   subscriptionEnabled: boolean | null;
   latestExecutionId: number;
-  latestExecutionStatus: typeof workflowJobExecutions.$inferSelect['status'];
+  latestExecutionStatus: (typeof workflowJobExecutions.$inferSelect)['status'];
 };
 
 function payloadNumber(payload: unknown, key: string): number | null {
@@ -280,9 +321,13 @@ export function mapDelivery(row: WebhookDeliveryRow, subscriptionName?: string |
   // webhook_delivery 作业 payload 形如 { subscriptionId, event }，事件类型/ID 取自嵌套 event
   const event = payloadRecord(payloadRecord(row.job.payload).event);
   const state = workflowEventDeliveryState({
-    executionId: row.execution.id, executionStatus: row.execution.status,
-    latestExecutionId: row.latestExecutionId, latestExecutionStatus: row.latestExecutionStatus,
-    jobStatus: row.job.status, jobAttempts: row.job.attempts, subscriptionEnabled: row.subscriptionEnabled === true,
+    executionId: row.execution.id,
+    executionStatus: row.execution.status,
+    latestExecutionId: row.latestExecutionId,
+    latestExecutionStatus: row.latestExecutionStatus,
+    jobStatus: row.job.status,
+    jobAttempts: row.job.attempts,
+    subscriptionEnabled: row.subscriptionEnabled === true,
   });
   return {
     id: row.execution.id,
@@ -291,8 +336,15 @@ export function mapDelivery(row: WebhookDeliveryRow, subscriptionName?: string |
     subscriptionName: subscriptionName ?? row.subscriptionName ?? null,
     instanceId: row.job.instanceId ?? null,
     taskId: row.job.taskId ?? null,
-    eventId: (typeof event.eventId === 'string' ? event.eventId : null) ?? payloadString(row.job.payload, 'eventId') ?? row.job.idempotencyKey ?? String(row.job.id),
-    eventType: (typeof event.type === 'string' ? event.type : null) ?? payloadString(row.job.payload, 'eventType') ?? 'workflow.event',
+    eventId:
+      (typeof event.eventId === 'string' ? event.eventId : null) ??
+      payloadString(row.job.payload, 'eventId') ??
+      row.job.idempotencyKey ??
+      String(row.job.id),
+    eventType:
+      (typeof event.type === 'string' ? event.type : null) ??
+      payloadString(row.job.payload, 'eventType') ??
+      'workflow.event',
     payload: payloadWorkflowEvent(row.job.payload),
     attempt: row.execution.attempt,
     ...state,
@@ -313,7 +365,9 @@ export function mapDelivery(row: WebhookDeliveryRow, subscriptionName?: string |
 const latestExecutionAlias = 'event_delivery_latest_execution';
 const latestExecution = alias(workflowJobExecutions, latestExecutionAlias);
 const latestExecutionId = sql<number>`(select ${latestExecution.id} from ${workflowJobExecutions} as ${sql.identifier(latestExecutionAlias)} where ${latestExecution.jobId} = ${workflowJobs.id} order by ${latestExecution.id} desc limit 1)`;
-const latestExecutionStatus = sql<typeof workflowJobExecutions.$inferSelect['status']>`(select ${latestExecution.status} from ${workflowJobExecutions} as ${sql.identifier(latestExecutionAlias)} where ${latestExecution.jobId} = ${workflowJobs.id} order by ${latestExecution.id} desc limit 1)`;
+const latestExecutionStatus = sql<
+  (typeof workflowJobExecutions.$inferSelect)['status']
+>`(select ${latestExecution.status} from ${workflowJobExecutions} as ${sql.identifier(latestExecutionAlias)} where ${latestExecution.jobId} = ${workflowJobs.id} order by ${latestExecution.id} desc limit 1)`;
 /** SQL filters use the same outcome and scheduling vocabulary as the response. */
 const deliveryStatusSql = sql<string>`case ${workflowJobExecutions.status} when 'succeeded' then 'success' when 'canceled' then 'cancelled' else ${workflowJobExecutions.status}::text end`;
 const deliveryJobStatusSql = sql<string>`case
@@ -334,8 +388,10 @@ const DELIVERY_SELECTION = {
 
 /** 投递记录查询：执行记录 ⋈ 父作业，并按 payload.subscriptionId 关联订阅名 */
 function deliveriesQuery() {
-  return jobExecutionsWithJob(DELIVERY_SELECTION)
-    .leftJoin(workflowEventSubscriptions, sql`(${workflowJobs.payload}->>'subscriptionId')::int = ${workflowEventSubscriptions.id}`);
+  return jobExecutionsWithJob(DELIVERY_SELECTION).leftJoin(
+    workflowEventSubscriptions,
+    sql`(${workflowJobs.payload}->>'subscriptionId')::int = ${workflowEventSubscriptions.id}`,
+  );
 }
 
 /** 投递记录范围条件：webhook_delivery 类型 + 当前用户租户范围（按父作业表判定） */
@@ -359,8 +415,8 @@ export async function listDeliveries(q: QueryOutputOf<typeof workflowEventSubscr
     page,
     pageSize,
     count: () => countJobExecutions(where),
-    rows: () => withPagination(deliveriesQuery()
-      .where(where).orderBy(desc(workflowJobExecutions.id)).$dynamic(), page, pageSize),
+    rows: () =>
+      withPagination(deliveriesQuery().where(where).orderBy(desc(workflowJobExecutions.id)).$dynamic(), page, pageSize),
     map: (r) => mapDelivery(r, r.subscriptionName),
   });
 }
@@ -390,8 +446,11 @@ export async function getDeliveriesBeforeAudit(ids: number[]) {
 /** Only the latest execution of an enabled subscription can retry a terminal job. */
 export async function retryDelivery(id: number) {
   const row = await getDelivery(id);
-  if (!row.canRetry) throw new HTTPException(409, { message: '仅启用订阅的最新失败、死信或取消作业可以重试；等待自动重试的作业无需手动重试' });
-  if (!await retryJob(row.jobId)) throw new HTTPException(409, { message: '作业状态已改变，请刷新投递记录' });
+  if (!row.canRetry)
+    throw new HTTPException(409, {
+      message: '仅启用订阅的最新失败、死信或取消作业可以重试；等待自动重试的作业无需手动重试',
+    });
+  if (!(await retryJob(row.jobId))) throw new HTTPException(409, { message: '作业状态已改变，请刷新投递记录' });
   return getDelivery(id);
 }
 
@@ -401,16 +460,23 @@ export async function retryDeliveries(ids: number[]) {
   const rows = await getDeliveriesBeforeAudit(ids);
   if (rows.length === 0) return 0;
   let retried = 0;
-  for (const jobId of new Set(rows.filter((row) => row.canRetry).map((row) => row.jobId))) if (await retryJob(jobId)) retried++;
+  for (const jobId of new Set(rows.filter((row) => row.canRetry).map((row) => row.jobId)))
+    if (await retryJob(jobId)) retried++;
   return retried;
 }
 
 async function enqueueDeliveryReplay(job: typeof workflowJobs.$inferSelect) {
   return enqueueJob({
-    jobType: job.jobType, payload: (job.payload ?? {}) as Record<string, unknown>,
-    instanceId: job.instanceId, taskId: job.taskId, nodeKey: job.nodeKey,
-    idempotencyKey: `replay:${job.id}:${randomUUID()}`, correlationId: job.correlationId,
-    priority: job.priority, maxAttempts: job.maxAttempts, executionTimeoutMs: job.executionTimeoutMs,
+    jobType: job.jobType,
+    payload: (job.payload ?? {}) as Record<string, unknown>,
+    instanceId: job.instanceId,
+    taskId: job.taskId,
+    nodeKey: job.nodeKey,
+    idempotencyKey: `replay:${job.id}:${randomUUID()}`,
+    correlationId: job.correlationId,
+    priority: job.priority,
+    maxAttempts: job.maxAttempts,
+    executionTimeoutMs: job.executionTimeoutMs,
     tenantId: job.tenantId,
   });
 }
@@ -419,11 +485,19 @@ export async function replayDelivery(id: number): Promise<{ count: number }> {
   const delivery = await getDelivery(id);
   if (!delivery.canReplay) throw new HTTPException(409, { message: '仅启用订阅的最新终态作业可以重新投递' });
   if (delivery.canRetry) {
-    if (!await retryJob(delivery.jobId)) throw new HTTPException(409, { message: '作业状态已改变，请刷新投递记录' });
+    if (!(await retryJob(delivery.jobId))) throw new HTTPException(409, { message: '作业状态已改变，请刷新投递记录' });
   } else {
-    const [job] = await db.select().from(workflowJobs).where(buildWhere(
-      eq(workflowJobs.id, delivery.jobId), eq(workflowJobs.status, 'succeeded'), tenantCondition(workflowJobs, currentUser()),
-    )).limit(1);
+    const [job] = await db
+      .select()
+      .from(workflowJobs)
+      .where(
+        buildWhere(
+          eq(workflowJobs.id, delivery.jobId),
+          eq(workflowJobs.status, 'succeeded'),
+          tenantCondition(workflowJobs, currentUser()),
+        ),
+      )
+      .limit(1);
     if (!job) throw new HTTPException(409, { message: '作业状态已改变，请刷新投递记录' });
     await enqueueDeliveryReplay(job);
   }
@@ -451,22 +525,30 @@ export interface ReplayDeliveriesFilter {
 export async function replayDeliveriesByFilter(f: ReplayDeliveriesFilter): Promise<{ count: number }> {
   const statusCondition = (): SQL | undefined => {
     switch (f.status) {
-      case 'success': return and(eq(workflowJobs.status, 'succeeded'), sql`${latestExecutionStatus} = 'succeeded'`);
-      case 'failed': return inArray(workflowJobs.status, ['failed', 'dead']);
-      case 'pending': return eq(workflowJobs.status, 'pending');
-      default: return undefined;
+      case 'success':
+        return and(eq(workflowJobs.status, 'succeeded'), sql`${latestExecutionStatus} = 'succeeded'`);
+      case 'failed':
+        return inArray(workflowJobs.status, ['failed', 'dead']);
+      case 'pending':
+        return eq(workflowJobs.status, 'pending');
+      default:
+        return undefined;
     }
   };
-  const targets = await db.select().from(workflowJobs)
-    .where(buildWhere(
-      eq(workflowJobs.jobType, 'webhook_delivery'),
-      tenantCondition(workflowJobs, currentUser()),
-      sql`exists (select 1 from ${workflowEventSubscriptions} where ${workflowEventSubscriptions.id} = (${workflowJobs.payload}->>'subscriptionId')::int and ${workflowEventSubscriptions.enabled} = true)`,
-      f.subscriptionId ? sql`(${workflowJobs.payload}->>'subscriptionId')::int = ${f.subscriptionId}` : undefined,
-      f.eventType ? sql`${workflowJobs.payload}->'event'->>'type' = ${f.eventType}` : undefined,
-      statusCondition(),
-      ...dateRangeConditions(workflowJobs.createdAt, f.startAt, f.endAt),
-    ))
+  const targets = await db
+    .select()
+    .from(workflowJobs)
+    .where(
+      buildWhere(
+        eq(workflowJobs.jobType, 'webhook_delivery'),
+        tenantCondition(workflowJobs, currentUser()),
+        sql`exists (select 1 from ${workflowEventSubscriptions} where ${workflowEventSubscriptions.id} = (${workflowJobs.payload}->>'subscriptionId')::int and ${workflowEventSubscriptions.enabled} = true)`,
+        f.subscriptionId ? sql`(${workflowJobs.payload}->>'subscriptionId')::int = ${f.subscriptionId}` : undefined,
+        f.eventType ? sql`${workflowJobs.payload}->'event'->>'type' = ${f.eventType}` : undefined,
+        statusCondition(),
+        ...dateRangeConditions(workflowJobs.createdAt, f.startAt, f.endAt),
+      ),
+    )
     .orderBy(desc(workflowJobs.id))
     .limit(DELIVERY_REPLAY_CAP);
   if (targets.length === 0) return { count: 0 };
@@ -504,7 +586,9 @@ export interface TestDeliveryResult {
  */
 export async function testSubscriptionDelivery(id: number): Promise<TestDeliveryResult> {
   const row = await ensureSubscriptionExists(id);
-  const eventType = (Array.isArray(row.events) && row.events.length > 0 ? row.events[0] : 'instance.approved') as string;
+  const eventType = (
+    Array.isArray(row.events) && row.events.length > 0 ? row.events[0] : 'instance.approved'
+  ) as string;
   const now = new Date();
   const sampleEvent = {
     eventId: randomUUID(),
@@ -533,25 +617,67 @@ export async function testSubscriptionDelivery(id: number): Promise<TestDelivery
   };
   try {
     if (row.signMode === 'hmacSha256') {
-      headers['X-Zenith-Signature'] = `t=${timestamp},v1=${signHmac(requireSubscriptionSigningSecret(row.secretEncrypted), timestamp, bodyStr)}`;
+      headers['X-Zenith-Signature'] =
+        `t=${timestamp},v1=${signHmac(requireSubscriptionSigningSecret(row.secretEncrypted), timestamp, bodyStr)}`;
     }
     if (row.connectorId) {
       const connector = await getConnectorRowById(row.connectorId);
       if (!connector) {
-        return { ...base, durationMs: Date.now() - startedAt, ok: false, httpStatus: null, responseSnippet: null, error: `投递连接器 #${row.connectorId} 不存在` };
+        return {
+          ...base,
+          durationMs: Date.now() - startedAt,
+          ok: false,
+          httpStatus: null,
+          responseSnippet: null,
+          error: `投递连接器 #${row.connectorId} 不存在`,
+        };
       }
       if (!isWorkflowSubscriptionConnector(connector.type)) {
-        return { ...base, durationMs: Date.now() - startedAt, ok: false, httpStatus: null, responseSnippet: null, error: '事件订阅仅支持 HTTP 或 Webhook 连接器' };
+        return {
+          ...base,
+          durationMs: Date.now() - startedAt,
+          ok: false,
+          httpStatus: null,
+          responseSnippet: null,
+          error: '事件订阅仅支持 HTTP 或 Webhook 连接器',
+        };
       }
       base.requestUrl = `[connector:${connector.code}] ${row.url ?? ''}`.trim();
-      const r = await invokeConnector(connector, { path: row.url || undefined, method: 'POST', headers, body: bodyStr, source: 'webhook' });
-      return { ...base, durationMs: Date.now() - startedAt, ok: r.ok, httpStatus: r.status ?? null, responseSnippet: r.responseSnippet ?? null, error: r.ok ? null : (r.error ?? '连接器调用失败') };
+      const r = await invokeConnector(connector, {
+        path: row.url || undefined,
+        method: 'POST',
+        headers,
+        body: bodyStr,
+        source: 'webhook',
+      });
+      return {
+        ...base,
+        durationMs: Date.now() - startedAt,
+        ok: r.ok,
+        httpStatus: r.status ?? null,
+        responseSnippet: r.responseSnippet ?? null,
+        error: r.ok ? null : (r.error ?? '连接器调用失败'),
+      };
     }
     const resp = await workflowHttpPost(row.url, bodyStr, { headers, timeout: 10_000 });
     const respText = await resp.text().catch(() => '');
-    return { ...base, durationMs: Date.now() - startedAt, ok: resp.ok, httpStatus: resp.status, responseSnippet: respText.slice(0, 1024) || null, error: resp.ok ? null : `HTTP ${resp.status}` };
+    return {
+      ...base,
+      durationMs: Date.now() - startedAt,
+      ok: resp.ok,
+      httpStatus: resp.status,
+      responseSnippet: respText.slice(0, 1024) || null,
+      error: resp.ok ? null : `HTTP ${resp.status}`,
+    };
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
-    return { ...base, durationMs: Date.now() - startedAt, ok: false, httpStatus: null, responseSnippet: null, error: msg.slice(0, 512) };
+    return {
+      ...base,
+      durationMs: Date.now() - startedAt,
+      ok: false,
+      httpStatus: null,
+      responseSnippet: null,
+      error: msg.slice(0, 512),
+    };
   }
 }

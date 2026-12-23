@@ -48,7 +48,9 @@ for (const entry of entries) {
   console.log(`✔ 入口 ${entry} 完成，${((Date.now() - started) / 1000).toFixed(1)}s`);
 }
 
-const compress = spawnSync(process.execPath, [resolve(webRoot, 'scripts/precompress.mjs'), outDir], { stdio: 'inherit' });
+const compress = spawnSync(process.execPath, [resolve(webRoot, 'scripts/precompress.mjs'), outDir], {
+  stdio: 'inherit',
+});
 if (compress.status !== 0) process.exit(compress.status ?? 1);
 
 function readArg(name) {

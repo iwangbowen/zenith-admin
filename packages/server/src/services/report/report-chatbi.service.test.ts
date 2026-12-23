@@ -16,8 +16,21 @@ const snapshot: ReportChatbiContextSnapshot = {
   datasetId: 6,
   frozenAt: '2026-12-13 10:00:00',
   tables: [
-    { name: 'departments', columns: [{ name: 'id', type: 'integer' }, { name: 'name', type: 'text' }] },
-    { name: 'users', columns: [{ name: 'id', type: 'integer' }, { name: 'department_id', type: 'integer' }, { name: 'nickname', type: 'text' }] },
+    {
+      name: 'departments',
+      columns: [
+        { name: 'id', type: 'integer' },
+        { name: 'name', type: 'text' },
+      ],
+    },
+    {
+      name: 'users',
+      columns: [
+        { name: 'id', type: 'integer' },
+        { name: 'department_id', type: 'integer' },
+        { name: 'nickname', type: 'text' },
+      ],
+    },
   ],
 };
 
@@ -31,21 +44,30 @@ describe('ChatBI SQL column guard', () => {
     expect(() => assertChatbiSqlColumns('SELECT email FROM users', snapshot)).toThrow(/敏感字段/);
     expect(() => assertChatbiSqlColumns('SELECT u.mobile_phone FROM users u', snapshot)).toThrow(/敏感字段/);
     expect(() => assertChatbiSqlColumns('SELECT u.password_hash FROM users u', snapshot)).toThrow(/冻结上下文之外/);
-    expect(() => assertChatbiSqlColumns('SELECT u.nickname, d.name FROM users u JOIN departments d ON d.id = u.department_id', snapshot)).not.toThrow();
+    expect(() =>
+      assertChatbiSqlColumns(
+        'SELECT u.nickname, d.name FROM users u JOIN departments d ON d.id = u.department_id',
+        snapshot,
+      ),
+    ).not.toThrow();
     expect(() => assertChatbiSqlColumns('SELECT public.users.id FROM public.users', snapshot)).not.toThrow();
   });
   it('does not treat string literals, comments or aggregate stars as column references', () => {
-    expect(() => assertChatbiSqlColumns("SELECT u.nickname FROM users u WHERE u.nickname = 'email'", snapshot)).not.toThrow();
+    expect(() =>
+      assertChatbiSqlColumns("SELECT u.nickname FROM users u WHERE u.nickname = 'email'", snapshot),
+    ).not.toThrow();
     expect(() => assertChatbiSqlColumns('SELECT /* SELECT * */ u.nickname FROM users u', snapshot)).not.toThrow();
     expect(() => assertChatbiSqlColumns('SELECT count(*) FROM users', snapshot)).not.toThrow();
     expect(() => assertChatbiSqlColumns('SELECT u.id * 2 FROM users u', snapshot)).not.toThrow();
   });
   it('masks PII keys recursively before storing a result sample', () => {
-    expect(maskChatbiResultValue({
-      nickname: 'qa',
-      email: 'qa@example.com',
-      profile: { phone: '13800000000', city: '上海' },
-    })).toEqual({
+    expect(
+      maskChatbiResultValue({
+        nickname: 'qa',
+        email: 'qa@example.com',
+        profile: { phone: '13800000000', city: '上海' },
+      }),
+    ).toEqual({
       nickname: 'qa',
       email: '***',
       profile: { phone: '***', city: '上海' },
@@ -55,12 +77,14 @@ describe('ChatBI SQL column guard', () => {
 
 describe('ChatBI structured output', () => {
   it('accepts only the strict governed response contract', () => {
-    const output = parseChatbiStructuredOutput(JSON.stringify({
-      sql: 'SELECT id FROM orders',
-      chart: { type: 'bar', title: '订单', categoryField: 'id', valueFields: ['id'], options: {} },
-      title: '订单分析',
-      explanation: '按订单展示',
-    }));
+    const output = parseChatbiStructuredOutput(
+      JSON.stringify({
+        sql: 'SELECT id FROM orders',
+        chart: { type: 'bar', title: '订单', categoryField: 'id', valueFields: ['id'], options: {} },
+        title: '订单分析',
+        explanation: '按订单展示',
+      }),
+    );
     expect(output.sql).toBe('SELECT id FROM orders');
     expect(output.chart?.type).toBe('bar');
   });

@@ -1,6 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { select, insert, onConflictDoUpdate, values: insertValues } = vi.hoisted(() => ({
+const {
+  select,
+  insert,
+  onConflictDoUpdate,
+  values: insertValues,
+} = vi.hoisted(() => ({
   select: vi.fn(),
   insert: vi.fn(),
   onConflictDoUpdate: vi.fn(),
@@ -37,7 +42,9 @@ describe('detectSchemaIssues — Tracking Plan propertySchema validation', () =>
 
   it('flags a missing required property', () => {
     const issues = detectSchemaIssues([{ key: 'amount', type: 'number', required: true }], {});
-    expect(issues).toEqual([{ key: 'amount', issueType: 'missing_required', expected: 'number', actualType: 'undefined' }]);
+    expect(issues).toEqual([
+      { key: 'amount', issueType: 'missing_required', expected: 'number', actualType: 'undefined' },
+    ]);
   });
 
   it('does not flag a missing optional property', () => {
@@ -52,7 +59,9 @@ describe('detectSchemaIssues — Tracking Plan propertySchema validation', () =>
 
   it('validates datetime as Date instance or ISO-parsable string', () => {
     expect(detectSchemaIssues([{ key: 'at', type: 'datetime' }], { at: new Date().toISOString() })).toEqual([]);
-    expect(detectSchemaIssues([{ key: 'at', type: 'datetime' }], { at: 'not-a-date' })[0]?.issueType).toBe('type_mismatch');
+    expect(detectSchemaIssues([{ key: 'at', type: 'datetime' }], { at: 'not-a-date' })[0]?.issueType).toBe(
+      'type_mismatch',
+    );
   });
 
   it('validates object/array types distinctly', () => {
@@ -62,14 +71,19 @@ describe('detectSchemaIssues — Tracking Plan propertySchema validation', () =>
   });
 
   it('flags an invalid enum value without leaking the raw value, using the schema-defined allowed list as "expected"', () => {
-    const issues = detectSchemaIssues([{ key: 'currency', type: 'string', enumValues: ['CNY', 'USD'] }], { currency: 'secret-raw-value' });
+    const issues = detectSchemaIssues([{ key: 'currency', type: 'string', enumValues: ['CNY', 'USD'] }], {
+      currency: 'secret-raw-value',
+    });
     expect(issues).toEqual([{ key: 'currency', issueType: 'invalid_enum', expected: 'CNY|USD', actualType: 'string' }]);
     // 断言脱敏：不应含用户上报的原始值
     expect(JSON.stringify(issues)).not.toContain('secret-raw-value');
   });
 
   it('allows unknown properties not declared in the schema', () => {
-    const issues = detectSchemaIssues([{ key: 'amount', type: 'number', required: true }], { amount: 1, extra: 'anything' });
+    const issues = detectSchemaIssues([{ key: 'amount', type: 'number', required: true }], {
+      amount: 1,
+      extra: 'anything',
+    });
     expect(issues).toEqual([]);
   });
 });
@@ -90,9 +104,7 @@ describe('evaluateEvents — governance gate', () => {
       call += 1;
       const isMetaQuery = call % 2 === 1;
       return {
-        from: () => (isMetaQuery
-          ? Promise.resolve(metaRows)
-          : { where: async () => overrideRows }),
+        from: () => (isMetaQuery ? Promise.resolve(metaRows) : { where: async () => overrideRows }),
       };
     });
   }
@@ -143,29 +155,42 @@ describe('evaluateEvents — governance gate', () => {
   });
 
   it('strictMode=true rejects an event with a schema issue', async () => {
-    mockCacheRows([{
-      eventName: 'order_submit', status: 'active', strictMode: true,
-      propertySchema: [{ key: 'amount', type: 'number', required: true }],
-    }]);
+    mockCacheRows([
+      {
+        eventName: 'order_submit',
+        status: 'active',
+        strictMode: true,
+        propertySchema: [{ key: 'amount', type: 'number', required: true }],
+      },
+    ]);
     const events = [baseEvent({ eventName: 'order_submit', properties: {} })];
     const result = await evaluateEvents(events, 11);
     expect(result.accepted).toEqual([]);
   });
 
   it('strictMode=false accepts an event with a schema issue but reports the pending issue for later fresh-gated counting', async () => {
-    mockCacheRows([{
-      eventName: 'order_submit', status: 'active', strictMode: false,
-      propertySchema: [{ key: 'amount', type: 'number', required: true }],
-    }]);
+    mockCacheRows([
+      {
+        eventName: 'order_submit',
+        status: 'active',
+        strictMode: false,
+        propertySchema: [{ key: 'amount', type: 'number', required: true }],
+      },
+    ]);
     const events = [baseEvent({ eventName: 'order_submit', properties: {} })];
     const result = await evaluateEvents(events, 11);
     expect(result.accepted).toEqual(events);
     expect(result.pendingSchemaIssues).toHaveLength(1);
-    expect(result.pendingSchemaIssues[0]).toMatchObject({ tenantId: 11, issues: [{ key: 'amount', issueType: 'missing_required' }] });
+    expect(result.pendingSchemaIssues[0]).toMatchObject({
+      tenantId: 11,
+      issues: [{ key: 'amount', issueType: 'missing_required' }],
+    });
   });
 
   it('fails closed when event property policy cannot be loaded', async () => {
-    select.mockImplementation(() => { throw new Error('db down'); });
+    select.mockImplementation(() => {
+      throw new Error('db down');
+    });
     await expect(evaluateEvents([baseEvent({ eventName: 'order_submit' })], 11)).rejects.toThrow('db down');
   });
 });

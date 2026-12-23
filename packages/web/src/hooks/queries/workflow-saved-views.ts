@@ -15,7 +15,8 @@ export function useWorkflowSavedViews(pageKey: string) {
 export function useCreateWorkflowSavedView() {
   return useApiMutation(workflowSavedViewContract.create, {
     // 新视图只出现在所属列表页的视图条
-    invalidate: (qc, _saved, { body }) => void qc.invalidateQueries({ queryKey: workflowSavedViewKeys.list(body.pageKey) }),
+    invalidate: (qc, _saved, { body }) =>
+      void qc.invalidateQueries({ queryKey: workflowSavedViewKeys.list(body.pageKey) }),
   });
 }
 

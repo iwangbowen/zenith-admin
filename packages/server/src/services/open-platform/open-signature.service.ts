@@ -39,10 +39,19 @@ export async function verifyAppSignature(input: OpenSignatureVerifyInput) {
   });
   // 与网关一致：宽限期内的上一版密钥签名也算匹配（返回的 signature 恒为当前密钥签名）
   const matched = input.signature
-    ? secrets.some((candidate) => timingSafeEqualHex(input.signature!, signRequest(candidate, {
-      method: input.method ?? 'GET', path: input.path, query: input.query,
-      timestamp: input.timestamp, nonce: input.nonce, body: input.body,
-    }).signature))
+    ? secrets.some((candidate) =>
+        timingSafeEqualHex(
+          input.signature!,
+          signRequest(candidate, {
+            method: input.method ?? 'GET',
+            path: input.path,
+            query: input.query,
+            timestamp: input.timestamp,
+            nonce: input.nonce,
+            body: input.body,
+          }).signature,
+        ),
+      )
     : undefined;
   return { signature, stringToSign, matched };
 }
@@ -54,7 +63,8 @@ async function ensureSignatureToolAccess(appKey: string): Promise<void> {
   const permissions = await getUserPermissions(user.userId);
   if (permissions.includes('system:oauth2-apps:manage')) return;
 
-  const [row] = await db.select({ ownerId: oauth2Clients.ownerId })
+  const [row] = await db
+    .select({ ownerId: oauth2Clients.ownerId })
     .from(oauth2Clients)
     .where(eq(oauth2Clients.clientId, appKey))
     .limit(1);

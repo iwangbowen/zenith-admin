@@ -1,13 +1,27 @@
 import { describe, expect, it } from 'vitest';
 import type { WorkflowFormField } from '@zenith/shared/workflow';
 import { reportPrintContentSchema } from '@zenith/shared/report';
-import { buildEntityPrintCatalog, buildEntityTemplateDraft, entityDatasetKeys, entityMainDatasetKey, findInvalidEntityDatasetRef } from './entity-print';
+import {
+  buildEntityPrintCatalog,
+  buildEntityTemplateDraft,
+  entityDatasetKeys,
+  entityMainDatasetKey,
+  findInvalidEntityDatasetRef,
+} from './entity-print';
 import { printContentToUniver, univerToPrintContent } from './print-univer';
 
 const FIELDS: WorkflowFormField[] = [
   { key: 'amount', label: '金额', type: 'amount', columnSpan: 12 },
   { key: 'days', label: '天数', type: 'number', columnSpan: 12 },
-  { key: 'items', label: '明细', type: 'detail', children: [{ key: 'name', label: '项目', type: 'text' }, { key: 'qty', label: '数量', type: 'number' }] },
+  {
+    key: 'items',
+    label: '明细',
+    type: 'detail',
+    children: [
+      { key: 'name', label: '项目', type: 'text' },
+      { key: 'qty', label: '数量', type: 'number' },
+    ],
+  },
   { key: 'sign', label: '签名', type: 'signature' },
 ];
 
@@ -15,7 +29,9 @@ describe('entity-print', () => {
   it('目录：主数据集为 instance，明细子表按字段 key 派生，签名列为图片', () => {
     const catalog = buildEntityPrintCatalog('workflow_instance', FIELDS);
     expect(entityMainDatasetKey(catalog)).toBe('instance');
-    expect(entityDatasetKeys(catalog)).toEqual(expect.arrayContaining(['instance', 'form', 'form_items', 'tasks', 'cc', 'comments']));
+    expect(entityDatasetKeys(catalog)).toEqual(
+      expect.arrayContaining(['instance', 'form', 'form_items', 'tasks', 'cc', 'comments']),
+    );
     expect(catalog.datasets.find((d) => d.key === 'form')?.columns.find((c) => c.key === 'sign')?.kind).toBe('image');
   });
 

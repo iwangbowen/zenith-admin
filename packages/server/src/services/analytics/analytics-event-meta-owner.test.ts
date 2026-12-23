@@ -29,9 +29,22 @@ import { createEventMeta, updateEventMeta } from './analytics-event-meta.service
 
 const ownerRow = { nickname: '张三', status: 'enabled' as const };
 const metaRow = {
-  id: 1, eventName: 'order_submit', displayName: null, category: 'custom', description: null,
-  propertySchema: null, status: 'active' as const, version: 1, ownerId: 9, ownerName: '张三', strictMode: false,
-  eventCount: 0, firstSeenAt: null, lastSeenAt: null, createdAt: new Date('2026-01-01T00:00:00Z'), updatedAt: new Date('2026-01-01T00:00:00Z'),
+  id: 1,
+  eventName: 'order_submit',
+  displayName: null,
+  category: 'custom',
+  description: null,
+  propertySchema: null,
+  status: 'active' as const,
+  version: 1,
+  ownerId: 9,
+  ownerName: '张三',
+  strictMode: false,
+  eventCount: 0,
+  firstSeenAt: null,
+  lastSeenAt: null,
+  createdAt: new Date('2026-01-01T00:00:00Z'),
+  updatedAt: new Date('2026-01-01T00:00:00Z'),
 };
 
 describe('analytics-event-meta.service — owner server-side resolution', () => {
@@ -41,10 +54,16 @@ describe('analytics-event-meta.service — owner server-side resolution', () => 
 
   it('rejects an ownerId that does not exist or is disabled', async () => {
     select.mockReturnValue({ from: () => ({ where: () => ({ limit: async () => [] }) }) });
-    await expect(createEventMeta({ eventName: 'x', ownerId: 999, strictMode: false, status: 'active' })).rejects.toThrow(HTTPException);
+    await expect(
+      createEventMeta({ eventName: 'x', ownerId: 999, strictMode: false, status: 'active' }),
+    ).rejects.toThrow(HTTPException);
 
-    select.mockReturnValue({ from: () => ({ where: () => ({ limit: async () => [{ nickname: '李四', status: 'disabled' }] }) }) });
-    await expect(createEventMeta({ eventName: 'x', ownerId: 2, strictMode: false, status: 'active' })).rejects.toThrow(HTTPException);
+    select.mockReturnValue({
+      from: () => ({ where: () => ({ limit: async () => [{ nickname: '李四', status: 'disabled' }] }) }),
+    });
+    await expect(createEventMeta({ eventName: 'x', ownerId: 2, strictMode: false, status: 'active' })).rejects.toThrow(
+      HTTPException,
+    );
   });
 
   it('ignores a client-supplied ownerName and persists the server-resolved nickname instead', async () => {

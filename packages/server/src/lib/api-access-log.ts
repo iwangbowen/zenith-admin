@@ -23,20 +23,34 @@ export interface ApiAccessOperationContext {
 }
 
 declare module 'hono' {
-  interface ContextVariableMap { apiAccessOperation?: ApiAccessOperationContext }
+  interface ContextVariableMap {
+    apiAccessOperation?: ApiAccessOperationContext;
+  }
 }
 
 export const API_ACCESS_BODY_MAX_BYTES = 16 * 1024;
 const MAX_QUERY_KEYS = 32;
 const MAX_QUERY_BYTES = 8 * 1024;
 const MAX_SNAPSHOT_NODES = 256;
-const EXCLUDED_PREFIXES = ['/api/health', '/api/metrics', '/api/ws', '/api/openapi.json', '/api/docs', '/api/console-logs', '/api/log-files', '/api/log-viewer'];
+const EXCLUDED_PREFIXES = [
+  '/api/health',
+  '/api/metrics',
+  '/api/ws',
+  '/api/openapi.json',
+  '/api/docs',
+  '/api/console-logs',
+  '/api/log-files',
+  '/api/log-viewer',
+];
 const CREDENTIAL_PATH = /(?:^|\/)(?:auth|oauth|oauth2|signatures?|credentials?|secrets?|passwords?|tokens?)(?:\/|$)/i;
-const EXTRA_SECRET_KEY = /^(?:code|otp|pin|signature|sign|key|session|sessionid|ticket|assertion|samlresponse|samlrequest)$/i;
+const EXTRA_SECRET_KEY =
+  /^(?:code|otp|pin|signature|sign|key|session|sessionid|ticket|assertion|samlresponse|samlrequest)$/i;
 const BODY_NOT_READY = Symbol('body-not-ready');
 
 export function shouldCaptureApiAccessPath(path: string): boolean {
-  return path.startsWith('/api/') && !EXCLUDED_PREFIXES.some((prefix) => path === prefix || path.startsWith(`${prefix}/`));
+  return (
+    path.startsWith('/api/') && !EXCLUDED_PREFIXES.some((prefix) => path === prefix || path.startsWith(`${prefix}/`))
+  );
 }
 
 function sensitiveKey(key: string): boolean {
@@ -57,13 +71,16 @@ function boundedBody(value: unknown): unknown {
     let keys = 0;
     for (const key in node) {
       if (!Object.hasOwn(node, key)) continue;
-      if (++keys > 32 || remaining <= 0) { out._truncated = true; break; }
+      if (++keys > 32 || remaining <= 0) {
+        out._truncated = true;
+        break;
+      }
       out[key.slice(0, 128)] = sensitiveKey(key) ? '***' : visit((node as Record<string, unknown>)[key], depth + 1);
     }
     return out;
   };
   const result = clampAuditJson(visit(value, 0), API_ACCESS_BODY_MAX_BYTES);
-  return result === undefined ? null : JSON.parse(result) as unknown;
+  return result === undefined ? null : (JSON.parse(result) as unknown);
 }
 
 /** No raw URL, headers or stream reads: only already parsed query/JSON values. */
@@ -75,28 +92,48 @@ export async function captureApiAccessRequest(c: Context): Promise<{ query: Reco
     const name = key.slice(0, 128);
     const safeValue = sensitiveKey(key) ? '***' : value.slice(0, 1024);
     bytes += Buffer.byteLength(name) + Buffer.byteLength(safeValue);
-    if (bytes > MAX_QUERY_BYTES) { query._truncated = 'true'; break; }
+    if (bytes > MAX_QUERY_BYTES) {
+      query._truncated = 'true';
+      break;
+    }
     query[name] = safeValue;
   }
   let body: unknown = null;
   const type = c.req.header('content-type')?.split(';')[0].trim().toLowerCase();
   const declaredLength = c.req.header('content-length');
-  const tooLarge = declaredLength !== undefined && (!/^\d+$/.test(declaredLength) || Number(declaredLength) > API_ACCESS_BODY_MAX_BYTES);
-  if (!tooLarge && type === 'application/json' && !CREDENTIAL_PATH.test(c.req.path) && c.get('apiAccessOperation')?.recordBody !== false) {
+  const tooLarge =
+    declaredLength !== undefined &&
+    (!/^\d+$/.test(declaredLength) || Number(declaredLength) > API_ACCESS_BODY_MAX_BYTES);
+  if (
+    !tooLarge &&
+    type === 'application/json' &&
+    !CREDENTIAL_PATH.test(c.req.path) &&
+    c.get('apiAccessOperation')?.recordBody !== false
+  ) {
     // Never clone/read an unconsumed stream for logging (body limits, uploads, live streams).
     const cache = (c.req as unknown as { bodyCache?: { json?: Promise<unknown>; text?: Promise<string> } }).bodyCache;
     if (cache?.json || cache?.text) {
       let skipPending: ReturnType<typeof setImmediate> | undefined;
       try {
         // Only parse a complete bounded cached string.
-        const cachedJson = cache.json ?? cache.text!.then((text) => Buffer.byteLength(text) <= API_ACCESS_BODY_MAX_BYTES ? JSON.parse(text) as unknown : null);
-        const parsed = await Promise.race([cachedJson, new Promise<typeof BODY_NOT_READY>((resolve) => {
-          skipPending = setImmediate(() => resolve(BODY_NOT_READY));
-        })]);
+        const cachedJson =
+          cache.json ??
+          cache.text!.then((text) =>
+            Buffer.byteLength(text) <= API_ACCESS_BODY_MAX_BYTES ? (JSON.parse(text) as unknown) : null,
+          );
+        const parsed = await Promise.race([
+          cachedJson,
+          new Promise<typeof BODY_NOT_READY>((resolve) => {
+            skipPending = setImmediate(() => resolve(BODY_NOT_READY));
+          }),
+        ]);
         // Scalar JSON strings can themselves be credentials without a field name.
         if (parsed !== BODY_NOT_READY && parsed !== null && typeof parsed === 'object') body = boundedBody(parsed);
-      } catch { /* malformed JSON has no safe structured body */ }
-      finally { if (skipPending) clearImmediate(skipPending); }
+      } catch {
+        /* malformed JSON has no safe structured body */
+      } finally {
+        if (skipPending) clearImmediate(skipPending);
+      }
     }
   }
   return { query, body };
@@ -112,7 +149,12 @@ function loggedPath(c: Context, route: string): string {
   return c.req.path;
 }
 
-export function buildApiAccessLogEntry(c: Context, snapshot: Awaited<ReturnType<typeof captureApiAccessRequest>>, startedAt: number, startedTick: number): NewApiAccessLog {
+export function buildApiAccessLogEntry(
+  c: Context,
+  snapshot: Awaited<ReturnType<typeof captureApiAccessRequest>>,
+  startedAt: number,
+  startedTick: number,
+): NewApiAccessLog {
   const user: JwtPayload | undefined = c.get('user');
   const member: MemberJwtPayload | undefined = c.get('member');
   const principal: OpenPrincipal | undefined = c.get('openPrincipal');
@@ -123,8 +165,16 @@ export function buildApiAccessLogEntry(c: Context, snapshot: Awaited<ReturnType<
   const error = c.error;
   const route = getRequestRoute(c);
   return {
-    tenantId: user ? getEffectiveTenantId(user) : member?.tenantId ?? principal?.tenantId ?? device?.tenantId ?? null,
-    accessorId: user ? `user:${user.userId}` : member ? `member:${member.memberId}` : principal ? `app:${principal.app.clientId}` : device ? `device:${device.id}` : null,
+    tenantId: user ? getEffectiveTenantId(user) : (member?.tenantId ?? principal?.tenantId ?? device?.tenantId ?? null),
+    accessorId: user
+      ? `user:${user.userId}`
+      : member
+        ? `member:${member.memberId}`
+        : principal
+          ? `app:${principal.app.clientId}`
+          : device
+            ? `device:${device.id}`
+            : null,
     userId: user?.userId ?? principal?.userId ?? null,
     memberId: member?.memberId ?? null,
     deviceId: device?.id ?? null,
@@ -132,8 +182,28 @@ export function buildApiAccessLogEntry(c: Context, snapshot: Awaited<ReturnType<
     accessorName: truncateVarchar(user?.username ?? member?.identifier ?? principal?.app.name ?? device?.sn, 64),
     impersonatorId: user?.impersonation?.byUserId ?? null,
     impersonatorName: truncateVarchar(user?.impersonation?.byUsername, 64),
-    accessorType: user ? 'admin_user' : member ? 'member_user' : principal ? 'open_application' : device ? 'device_client' : 'anonymous',
-    credentialType: user ? (user.authType === 'apiToken' ? 'admin_api_token' : 'admin_session') : member ? 'member_session' : principal?.channel === 'signature' ? 'open_signature' : principal ? 'open_oauth' : device ? 'device_signature' : 'none',
+    accessorType: user
+      ? 'admin_user'
+      : member
+        ? 'member_user'
+        : principal
+          ? 'open_application'
+          : device
+            ? 'device_client'
+            : 'anonymous',
+    credentialType: user
+      ? user.authType === 'apiToken'
+        ? 'admin_api_token'
+        : 'admin_session'
+      : member
+        ? 'member_session'
+        : principal?.channel === 'signature'
+          ? 'open_signature'
+          : principal
+            ? 'open_oauth'
+            : device
+              ? 'device_signature'
+              : 'none',
     method: c.req.method.slice(0, 16),
     path: loggedPath(c, route).slice(0, 512),
     routePath: truncateVarchar(route === '/*' ? undefined : route, 512),
@@ -167,7 +237,9 @@ export function createApiAccessLogBuffer(write: (entries: NewApiAccessLog[]) => 
   return createBoundedLogBuffer('[api-access-log]', write);
 }
 
-const buffer = createApiAccessLogBuffer(async (entries) => { await db.insert(apiAccessLogs).values(entries); });
+const buffer = createApiAccessLogBuffer(async (entries) => {
+  await db.insert(apiAccessLogs).values(entries);
+});
 export const enqueueApiAccessLog = buffer.enqueue;
 export const flushApiAccessLogs = buffer.flush;
 export const stopApiAccessLogs = buffer.stop;

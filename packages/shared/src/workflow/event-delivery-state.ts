@@ -14,18 +14,27 @@ export function workflowEventDeliveryState(input: {
   subscriptionEnabled: boolean;
 }) {
   const outcomes: Record<WorkflowJobExecutionStatus, WorkflowEventDeliveryStatus> = {
-    running: 'running', succeeded: 'success', failed: 'failed', skipped: 'skipped', canceled: 'cancelled',
+    running: 'running',
+    succeeded: 'success',
+    failed: 'failed',
+    skipped: 'skipped',
+    canceled: 'cancelled',
   };
   let jobStatus: WorkflowEventDeliveryJobStatus;
   if (input.jobStatus === 'pending') jobStatus = input.jobAttempts > 0 ? 'retrying' : 'pending';
-  else if (input.jobStatus === 'succeeded') jobStatus = input.latestExecutionStatus === 'skipped' ? 'skipped' : 'success';
+  else if (input.jobStatus === 'succeeded')
+    jobStatus = input.latestExecutionStatus === 'skipped' ? 'skipped' : 'success';
   else if (input.jobStatus === 'canceled') jobStatus = 'cancelled';
   else jobStatus = input.jobStatus;
   const isLatestExecution = input.executionId === input.latestExecutionId;
   const actionable = input.subscriptionEnabled && isLatestExecution;
-  const canRetry = actionable && (input.jobStatus === 'failed' || input.jobStatus === 'dead' || input.jobStatus === 'canceled');
+  const canRetry =
+    actionable && (input.jobStatus === 'failed' || input.jobStatus === 'dead' || input.jobStatus === 'canceled');
   return {
-    status: outcomes[input.executionStatus], jobStatus, isLatestExecution, canRetry,
+    status: outcomes[input.executionStatus],
+    jobStatus,
+    isLatestExecution,
+    canRetry,
     canReplay: actionable && (canRetry || input.jobStatus === 'succeeded'),
   };
 }

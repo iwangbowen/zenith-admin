@@ -57,11 +57,14 @@ export function findProviderCapability(
   environment: PaymentProviderEnvironment,
   paymentMethod?: PaymentMethod,
 ): PaymentProviderCapability | null {
-  return getProviderManifest(channel).capabilities.find((capability) => (
-    capability.operation === operation
-    && capability.environments.includes(environment)
-    && (!paymentMethod || !capability.paymentMethods || capability.paymentMethods.includes(paymentMethod))
-  )) ?? null;
+  return (
+    getProviderManifest(channel).capabilities.find(
+      (capability) =>
+        capability.operation === operation &&
+        capability.environments.includes(environment) &&
+        (!paymentMethod || !capability.paymentMethods || capability.paymentMethods.includes(paymentMethod)),
+    ) ?? null
+  );
 }
 
 export function assertProviderCapability(

@@ -21,7 +21,7 @@ function mockUser(departmentId: number | null, roles: MockRole[]) {
     userDataScope: null,
     userDeptScopeIds: [],
     sources: roles.map((role) => ({ kind: 'role', dataScope: role.dataScope, permissionCodes: [], deptScopeIds: [] })),
-    superAdmin: roles.some(role => role.code === 'super_admin' && (role.tenantId ?? null) === null),
+    superAdmin: roles.some((role) => role.code === 'super_admin' && (role.tenantId ?? null) === null),
   };
 }
 
@@ -72,10 +72,19 @@ beforeEach(() => {
 it('reads user scope and department descendants through the supplied transaction only', async () => {
   const executor = {
     query: { users: { findFirst: vi.fn().mockResolvedValue(mockUser(10, [{ dataScope: 'dept', code: 'reader' }])) } },
-    select: vi.fn().mockReturnValue(createChain([{ id: 10, parentId: 0 }, { id: 11, parentId: 10 }])),
+    select: vi.fn().mockReturnValue(
+      createChain([
+        { id: 10, parentId: 0 },
+        { id: 11, parentId: 10 },
+      ]),
+    ),
   };
-  const where = await getDataScopeCondition({ currentUserId: 7, deptColumn: mockOrderTable.departmentId,
-    ownerColumn: mockOrderTable.createdBy, executor: executor as unknown as DbExecutor });
+  const where = await getDataScopeCondition({
+    currentUserId: 7,
+    deptColumn: mockOrderTable.departmentId,
+    ownerColumn: mockOrderTable.createdBy,
+    executor: executor as unknown as DbExecutor,
+  });
   expect(where).toBeDefined();
   expect(executor.query.users.findFirst).toHaveBeenCalledOnce();
   expect(executor.select).toHaveBeenCalledOnce();
@@ -86,9 +95,7 @@ it('reads user scope and department descendants through the supplied transaction
 // ─── 全量访问分支 ──────────────────────────────────────────────────────────────
 describe('全量访问（返回 undefined）', () => {
   it('super_admin 角色 → 返回 undefined', async () => {
-    dbMock.query.users.findFirst.mockResolvedValueOnce(
-      mockUser(null, [{ dataScope: 'self', code: 'super_admin' }]),
-    );
+    dbMock.query.users.findFirst.mockResolvedValueOnce(mockUser(null, [{ dataScope: 'self', code: 'super_admin' }]));
 
     const result = await getDataScopeCondition({
       currentUserId: 1,
@@ -116,9 +123,7 @@ describe('全量访问（返回 undefined）', () => {
   });
 
   it('dataScope = all → 返回 undefined', async () => {
-    dbMock.query.users.findFirst.mockResolvedValueOnce(
-      mockUser(null, [{ dataScope: 'all', code: 'admin' }]),
-    );
+    dbMock.query.users.findFirst.mockResolvedValueOnce(mockUser(null, [{ dataScope: 'all', code: 'admin' }]));
 
     const result = await getDataScopeCondition({
       currentUserId: 2,
@@ -151,9 +156,7 @@ describe('全量访问（返回 undefined）', () => {
 // ─── dept 权限分支 ────────────────────────────────────────────────────────────
 describe('dataScope = dept', () => {
   it('用户有部门时返回 inArray 过滤条件（含递归子部门）', async () => {
-    dbMock.query.users.findFirst.mockResolvedValueOnce(
-      mockUser(5, [{ dataScope: 'dept', code: 'manager' }]),
-    );
+    dbMock.query.users.findFirst.mockResolvedValueOnce(mockUser(5, [{ dataScope: 'dept', code: 'manager' }]));
     // 查所有部门树 → 5 → 6 → 7（三级嵌套）
     dbMock.select.mockReturnValueOnce(
       createChain([
@@ -177,9 +180,7 @@ describe('dataScope = dept', () => {
   });
 
   it('不传 deptColumn 时降级为 self', async () => {
-    dbMock.query.users.findFirst.mockResolvedValueOnce(
-      mockUser(5, [{ dataScope: 'dept', code: 'manager' }]),
-    );
+    dbMock.query.users.findFirst.mockResolvedValueOnce(mockUser(5, [{ dataScope: 'dept', code: 'manager' }]));
 
     const result = await getDataScopeCondition({
       currentUserId: 12,
@@ -200,8 +201,19 @@ describe('user-level data scope overrides', () => {
       userDataScope: 'dept',
       userDeptScopeIds: [],
     });
-    dbMock.select.mockReturnValueOnce(createChain([{ id: 1, parentId: 0 }, { id: 2, parentId: 1 }]));
-    await expect(getDataScopeCondition({ currentUserId: 20, deptColumn: mockOrderTable.departmentId, ownerColumn: mockOrderTable.createdBy })).resolves.toBeDefined();
+    dbMock.select.mockReturnValueOnce(
+      createChain([
+        { id: 1, parentId: 0 },
+        { id: 2, parentId: 1 },
+      ]),
+    );
+    await expect(
+      getDataScopeCondition({
+        currentUserId: 20,
+        deptColumn: mockOrderTable.departmentId,
+        ownerColumn: mockOrderTable.createdBy,
+      }),
+    ).resolves.toBeDefined();
     expect(dbMock.select).toHaveBeenCalledOnce();
   });
 
@@ -211,16 +223,20 @@ describe('user-level data scope overrides', () => {
       userDataScope: 'custom',
       userDeptScopeIds: [42, 43],
     });
-    await expect(getDataScopeCondition({ currentUserId: 21, deptColumn: mockOrderTable.departmentId, ownerColumn: mockOrderTable.createdBy })).resolves.toBeDefined();
+    await expect(
+      getDataScopeCondition({
+        currentUserId: 21,
+        deptColumn: mockOrderTable.departmentId,
+        ownerColumn: mockOrderTable.createdBy,
+      }),
+    ).resolves.toBeDefined();
   });
 });
 
 // ─── self 权限分支 ────────────────────────────────────────────────────────────
 describe('dataScope = self', () => {
   it('返回 eq(ownerColumn, userId) SQL 条件', async () => {
-    dbMock.query.users.findFirst.mockResolvedValueOnce(
-      mockUser(null, [{ dataScope: 'self', code: 'operator' }]),
-    );
+    dbMock.query.users.findFirst.mockResolvedValueOnce(mockUser(null, [{ dataScope: 'self', code: 'operator' }]));
 
     const result = await getDataScopeCondition({
       currentUserId: 20,
@@ -232,9 +248,7 @@ describe('dataScope = self', () => {
   });
 
   it('受限范围未传 ownerColumn 时拒绝放行', async () => {
-    dbMock.query.users.findFirst.mockResolvedValueOnce(
-      mockUser(null, [{ dataScope: 'self', code: 'operator' }]),
-    );
+    dbMock.query.users.findFirst.mockResolvedValueOnce(mockUser(null, [{ dataScope: 'self', code: 'operator' }]));
 
     await expect(getDataScopeCondition({ currentUserId: 21 })).rejects.toThrow('requires an owner column');
   });
@@ -243,9 +257,7 @@ describe('dataScope = self', () => {
 // ─── collectDescendants 递归逻辑（通过 dept 场景间接验证）────────────────────────
 describe('collectDescendants 递归逻辑', () => {
   it('仅包含根部门本身（无子部门）', async () => {
-    dbMock.query.users.findFirst.mockResolvedValueOnce(
-      mockUser(10, [{ dataScope: 'dept', code: 'mgr' }]),
-    );
+    dbMock.query.users.findFirst.mockResolvedValueOnce(mockUser(10, [{ dataScope: 'dept', code: 'mgr' }]));
     dbMock.select.mockReturnValueOnce(
       createChain([
         { id: 10, parentId: 0 },
@@ -264,9 +276,7 @@ describe('collectDescendants 递归逻辑', () => {
 
   it('多级子部门均被收入', async () => {
     // Tree: 1 → 2 → 4, 1 → 3
-    dbMock.query.users.findFirst.mockResolvedValueOnce(
-      mockUser(1, [{ dataScope: 'dept', code: 'mgr' }]),
-    );
+    dbMock.query.users.findFirst.mockResolvedValueOnce(mockUser(1, [{ dataScope: 'dept', code: 'mgr' }]));
     dbMock.select.mockReturnValueOnce(
       createChain([
         { id: 1, parentId: 0 },

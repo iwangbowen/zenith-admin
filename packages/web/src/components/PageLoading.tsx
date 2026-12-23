@@ -1,9 +1,5 @@
 import { readCachedPreferences } from '@/lib/preference-cache';
-import {
-  defaultPreferences,
-  isLoadingStyle,
-  useOptionalPreferences,
-} from '@/hooks/usePreferences';
+import { defaultPreferences, isLoadingStyle, useOptionalPreferences } from '@/hooks/usePreferences';
 import type { LoadingStyle } from '@/hooks/usePreferences';
 
 function readCachedLoadingStyle(): LoadingStyle {
@@ -36,7 +32,9 @@ export function LoadingIndicator({ variant }: Readonly<{ variant: LoadingStyle }
       )}
       {variant === 'spinner' && (
         <span className="page-loading__spinner">
-          {Array.from({ length: 8 }, (_, index) => <i key={index} />)}
+          {Array.from({ length: 8 }, (_, index) => (
+            <i key={index} />
+          ))}
         </span>
       )}
       {variant === 'bounce' && (
@@ -65,7 +63,9 @@ export function LoadingIndicator({ variant }: Readonly<{ variant: LoadingStyle }
       )}
       {variant === 'grid' && (
         <span className="page-loading__grid">
-          {Array.from({ length: 9 }, (_, index) => <i key={index} />)}
+          {Array.from({ length: 9 }, (_, index) => (
+            <i key={index} />
+          ))}
         </span>
       )}
       {variant === 'travel' && <span className="page-loading__travel" />}
@@ -123,12 +123,8 @@ export default function PageLoading({
   label?: string;
 }>) {
   const preferencesContext = useOptionalPreferences();
-  const preferredStyle = variant
-    ?? preferencesContext?.preferences.loadingStyle
-    ?? readCachedLoadingStyle();
-  const resolvedStyle = isLoadingStyle(preferredStyle)
-    ? preferredStyle
-    : defaultPreferences.loadingStyle;
+  const preferredStyle = variant ?? preferencesContext?.preferences.loadingStyle ?? readCachedLoadingStyle();
+  const resolvedStyle = isLoadingStyle(preferredStyle) ? preferredStyle : defaultPreferences.loadingStyle;
 
   return (
     <div

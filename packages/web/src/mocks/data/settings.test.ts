@@ -2,11 +2,17 @@ import { describe, expect, it } from 'vitest';
 import { SETTINGS_MODULES } from '@zenith/shared/settings';
 import { MockHttpError } from '@/mocks/utils/contract';
 import {
-  mockSettingsEnvelope, mockSettingsRevision, mockSettingsRevisions, previewMockSettingsRestore, putMockSettings,
+  mockSettingsEnvelope,
+  mockSettingsRevision,
+  mockSettingsRevisions,
+  previewMockSettingsRestore,
+  putMockSettings,
 } from './settings';
 
 function statusOf(run: () => unknown): number {
-  try { run(); } catch (error) {
+  try {
+    run();
+  } catch (error) {
     if (error instanceof MockHttpError) return error.response.status;
     throw error;
   }
@@ -16,7 +22,10 @@ function statusOf(run: () => unknown): number {
 describe('Demo settings immutable revisions', () => {
   it('IP policy rejects empty whitelist and self-lockout without changing history', () => {
     const before = mockSettingsEnvelope('ipAccess');
-    for (const overrides of [{ whitelistEnabled: true, whitelist: [] }, { blacklistEnabled: true, blacklist: ['192.0.2.0/24'] }]) {
+    for (const overrides of [
+      { whitelistEnabled: true, whitelist: [] },
+      { blacklistEnabled: true, blacklist: ['192.0.2.0/24'] },
+    ]) {
       expect(statusOf(() => putMockSettings('ipAccess', { baseToken: before.baseToken, overrides }))).toBe(400);
     }
     expect(mockSettingsEnvelope('ipAccess')).toEqual(before);
@@ -36,30 +45,47 @@ describe('Demo settings immutable revisions', () => {
   it('同一并发基线只允许一次有效写入，冲突不会新增版本', () => {
     const before = mockSettingsEnvelope('rules');
     const saved = putMockSettings('rules', { baseToken: before.baseToken, overrides: { publishApproval: true } });
-    expect(statusOf(() => putMockSettings('rules', { baseToken: before.baseToken, overrides: { publishApproval: false } }))).toBe(409);
+    expect(
+      statusOf(() => putMockSettings('rules', { baseToken: before.baseToken, overrides: { publishApproval: false } })),
+    ).toBe(409);
     expect(mockSettingsRevisions('rules')).toHaveLength(1);
     expect(mockSettingsEnvelope('rules')).toEqual(saved);
   });
 
   it('校验失败不改变当前指针或历史记录', () => {
     const before = mockSettingsEnvelope('files');
-    expect(statusOf(() => putMockSettings('files', { baseToken: before.baseToken, overrides: { allowedMimeTypes: [42] } }))).toBe(400);
+    expect(
+      statusOf(() => putMockSettings('files', { baseToken: before.baseToken, overrides: { allowedMimeTypes: [42] } })),
+    ).toBe(400);
     expect(mockSettingsEnvelope('files')).toEqual(before);
     expect(mockSettingsRevisions('files')).toEqual([]);
   });
 
   it('返回的历史快照不可用于修改已保存正文，恢复产生新版本并保留来源', () => {
     const before = mockSettingsEnvelope('identitySecurity');
-    const first = putMockSettings('identitySecurity', { baseToken: before.baseToken, overrides: { password: { minLength: 8 } } });
+    const first = putMockSettings('identitySecurity', {
+      baseToken: before.baseToken,
+      overrides: { password: { minLength: 8 } },
+    });
     const snapshot = mockSettingsRevision('identitySecurity', first.version);
     (snapshot.overrides.password as { minLength: number }).minLength = 64;
-    const second = putMockSettings('identitySecurity', { baseToken: first.baseToken, overrides: { password: { minLength: 12 } } });
+    const second = putMockSettings('identitySecurity', {
+      baseToken: first.baseToken,
+      overrides: { password: { minLength: 12 } },
+    });
     const preview = previewMockSettingsRestore('identitySecurity', first.version, second.baseToken);
     expect((preview.restored.password as { minLength: number }).minLength).toBe(8);
-    const restored = putMockSettings('identitySecurity', { baseToken: preview.baseToken, overrides: {}, note: '恢复较低阈值' }, first.version);
+    const restored = putMockSettings(
+      'identitySecurity',
+      { baseToken: preview.baseToken, overrides: {}, note: '恢复较低阈值' },
+      first.version,
+    );
     expect(restored.version).toBe(second.version + 1);
     expect(restored.effective.password.minLength).toBe(8);
-    expect(mockSettingsRevision('identitySecurity', restored.version)).toMatchObject({ action: 'restore', restoredFromVersion: first.version });
+    expect(mockSettingsRevision('identitySecurity', restored.version)).toMatchObject({
+      action: 'restore',
+      restoredFromVersion: first.version,
+    });
   });
 
   it('恢复v0移除全部覆盖，使用当前默认值；v0没有创建时间', () => {

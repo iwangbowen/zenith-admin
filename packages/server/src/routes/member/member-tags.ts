@@ -13,14 +13,12 @@ import { mountCrud } from '../_crud';
 
 const memberTagsRouter = new OpenAPIHono({ defaultHook: validationHook });
 
-mountCrud(memberTagsRouter, memberTagContract,
-  {
-    get: async (id: number) => mapMemberTag(await ensureMemberTagExists(id)),
-    create: createMemberTag,
-    update: updateMemberTag,
-    remove: deleteMemberTag,
-    list: listMemberTags,
-  },
-);
+mountCrud(memberTagsRouter, memberTagContract, {
+  get: async (id: number) => mapMemberTag(await ensureMemberTagExists(id)),
+  create: createMemberTag,
+  update: updateMemberTag,
+  remove: deleteMemberTag,
+  list: listMemberTags,
+});
 
 export default memberTagsRouter;

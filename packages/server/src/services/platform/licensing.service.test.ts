@@ -57,7 +57,10 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.config.licenseMode = 'required';
   mocks.snapshot.mockResolvedValue(snapshot);
-  mocks.installation.mockResolvedValue({ installationId: payload.installationId, createdAt: new Date('2026-01-01T00:00:00Z') });
+  mocks.installation.mockResolvedValue({
+    installationId: payload.installationId,
+    createdAt: new Date('2026-01-01T00:00:00Z'),
+  });
   mocks.count.mockResolvedValue(2);
   const epochQuery = {
     from: vi.fn().mockReturnThis(),
@@ -67,17 +70,19 @@ beforeEach(() => {
   const licenseQuery = {
     from: vi.fn().mockReturnThis(),
     where: vi.fn().mockReturnThis(),
-    limit: vi.fn().mockResolvedValue([{
-      id: 7,
-      licenseId: payload.licenseId,
-      payload,
-      status: 'active',
-      keyId: 'issuer-test',
-      activatedAt: new Date('2026-01-01T00:00:00Z'),
-      lastVerifiedAt: null,
-      invalidReason: null,
-      replacedById: null,
-    }]),
+    limit: vi.fn().mockResolvedValue([
+      {
+        id: 7,
+        licenseId: payload.licenseId,
+        payload,
+        status: 'active',
+        keyId: 'issuer-test',
+        activatedAt: new Date('2026-01-01T00:00:00Z'),
+        lastVerifiedAt: null,
+        invalidReason: null,
+        replacedById: null,
+      },
+    ]),
   };
   mocks.select.mockReturnValueOnce(epochQuery).mockReturnValue(licenseQuery);
 });
@@ -99,17 +104,27 @@ describe('getLicensingStatus 生效功能投影', () => {
     expect(result.license?.features).toEqual(payload.features);
   });
 
-  it.each(['expired', 'invalid', 'revoked'] as const)('required：%s 受限时矩阵无可用功能，保留授权文档的原始功能', async (status) => {
-    mocks.snapshot.mockResolvedValue({ ...snapshot, status, restricted: true });
-    const result = await getLicensingStatus();
-    expect(result.effective.features).toEqual([]);
-    expect(result.effective.restricted).toBe(true);
-    expect(result.effective.status).toBe(status);
-    expect(result.license?.features).toEqual(payload.features);
-  });
+  it.each(['expired', 'invalid', 'revoked'] as const)(
+    'required：%s 受限时矩阵无可用功能，保留授权文档的原始功能',
+    async (status) => {
+      mocks.snapshot.mockResolvedValue({ ...snapshot, status, restricted: true });
+      const result = await getLicensingStatus();
+      expect(result.effective.features).toEqual([]);
+      expect(result.effective.restricted).toBe(true);
+      expect(result.effective.status).toBe(status);
+      expect(result.license?.features).toEqual(payload.features);
+    },
+  );
 
   it('required：没有 License 时矩阵无可用功能', async () => {
-    mocks.snapshot.mockResolvedValue({ ...snapshot, status: 'unlicensed', licenseRowId: null, features: new Set(), payload: null, restricted: true });
+    mocks.snapshot.mockResolvedValue({
+      ...snapshot,
+      status: 'unlicensed',
+      licenseRowId: null,
+      features: new Set(),
+      payload: null,
+      restricted: true,
+    });
     const result = await getLicensingStatus();
     expect(result.license).toBeNull();
     expect(result.effective.features).toEqual([]);

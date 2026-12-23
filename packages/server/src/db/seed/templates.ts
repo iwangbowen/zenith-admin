@@ -8,15 +8,41 @@ import type { SeedContext } from './context';
 export async function seedTemplates(ctx: SeedContext): Promise<void> {
   const { db } = ctx;
   // ─── 邮件模板示例数据（数据来源：@zenith/shared SEED_EMAIL_TEMPLATES）─────────────────────────
-  await db.insert(emailTemplates).values(
-    SEED_EMAIL_TEMPLATES.map(({ name, code, subject, content, variables, status, remark }) => ({ name, code, subject, content, variables, status, remark })),
-  ).onConflictDoNothing();
+  await db
+    .insert(emailTemplates)
+    .values(
+      SEED_EMAIL_TEMPLATES.map(({ name, code, subject, content, variables, status, remark }) => ({
+        name,
+        code,
+        subject,
+        content,
+        variables,
+        status,
+        remark,
+      })),
+    )
+    .onConflictDoNothing();
   logger.info('  ✔ Email templates seeded (onConflictDoNothing)');
 
   // ─── 短信模板示例数据（数据来源：@zenith/shared SEED_SMS_TEMPLATES）──────────────────────
-  await db.insert(smsTemplates).values(
-    SEED_SMS_TEMPLATES.map(({ name, code, templateCode, signName, content, variables, provider, status, remark }) => ({ name, code, templateCode, signName, content, variables, provider, status, remark })),
-  ).onConflictDoNothing();
+  await db
+    .insert(smsTemplates)
+    .values(
+      SEED_SMS_TEMPLATES.map(
+        ({ name, code, templateCode, signName, content, variables, provider, status, remark }) => ({
+          name,
+          code,
+          templateCode,
+          signName,
+          content,
+          variables,
+          provider,
+          status,
+          remark,
+        }),
+      ),
+    )
+    .onConflictDoNothing();
   logger.info('  ✔ SMS templates seeded (onConflictDoNothing)');
 
   // ─── 短信服务商配置示例 ─────────────────────────────────────────────────────
@@ -42,8 +68,20 @@ export async function seedTemplates(ctx: SeedContext): Promise<void> {
 export async function seedInAppTemplates(ctx: SeedContext): Promise<void> {
   const { db } = ctx;
   // ─── 站内信模板示例数据（数据来源：@zenith/shared SEED_INAPP_TEMPLATES）─────────────────────
-  await db.insert(inAppTemplates).values(
-    SEED_INAPP_TEMPLATES.map(({ name, code, title, content, type, variables, status, remark }) => ({ name, code, title, content, type, variables, status, remark })),
-  ).onConflictDoNothing();
+  await db
+    .insert(inAppTemplates)
+    .values(
+      SEED_INAPP_TEMPLATES.map(({ name, code, title, content, type, variables, status, remark }) => ({
+        name,
+        code,
+        title,
+        content,
+        type,
+        variables,
+        status,
+        remark,
+      })),
+    )
+    .onConflictDoNothing();
   logger.info('  ✔ In-app templates seeded (onConflictDoNothing)');
 }

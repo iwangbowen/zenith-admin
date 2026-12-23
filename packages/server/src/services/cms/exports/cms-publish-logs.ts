@@ -56,7 +56,9 @@ async function buildLogWhere(query: Record<string, unknown>): Promise<SQL | unde
 }
 
 async function loadRows(query: Record<string, unknown>): Promise<PublishLogExportRow[]> {
-  const rows = await db.select({ task: asyncTasks, item: asyncTaskItems }).from(asyncTaskItems)
+  const rows = await db
+    .select({ task: asyncTasks, item: asyncTaskItems })
+    .from(asyncTaskItems)
     .innerJoin(asyncTasks, eq(asyncTaskItems.taskId, asyncTasks.id))
     .where(await buildLogWhere(query))
     .orderBy(desc(asyncTaskItems.id))
@@ -85,7 +87,9 @@ export const cmsPublishLogsExportDefinition = defineExport<Record<string, unknow
   retention: RETENTION_7_DAYS,
   columns,
   countRows: async (query) => {
-    const [row] = await db.select({ total: sql<number>`count(*)::int` }).from(asyncTaskItems)
+    const [row] = await db
+      .select({ total: sql<number>`count(*)::int` })
+      .from(asyncTaskItems)
       .innerJoin(asyncTasks, eq(asyncTaskItems.taskId, asyncTasks.id))
       .where(await buildLogWhere(query));
     return row?.total ?? 0;

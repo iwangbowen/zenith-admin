@@ -32,15 +32,20 @@ const LOOKUP_OPS: Record<ReportLookupEntity, ReportLookupOperation> = {
 };
 
 export const reportLookupKeys = {
-  entity: (entity: ReportLookupEntity, params: ReportLookupParams) => contractKey(LOOKUP_OPS[entity], { query: params }),
+  entity: (entity: ReportLookupEntity, params: ReportLookupParams) =>
+    contractKey(LOOKUP_OPS[entity], { query: params }),
 };
 
 export function useReportLookup(entity: ReportLookupEntity, params: ReportLookupParams = {}, enabled = true) {
-  return useApiQuery(LOOKUP_OPS[entity], { query: params }, {
-    staleTime: LOOKUP_STALE_TIME,
-    enabled,
-    requestOptions: { silent: true },
-  });
+  return useApiQuery(
+    LOOKUP_OPS[entity],
+    { query: params },
+    {
+      staleTime: LOOKUP_STALE_TIME,
+      enabled,
+      requestOptions: { silent: true },
+    },
+  );
 }
 
 export function mergeReportLookupOptions(
@@ -69,11 +74,15 @@ export function useDebouncedReportLookup(
   const [keyword, setKeyword] = useState('');
   const [debouncedKeyword] = useDebouncedValue(keyword.trim(), { wait: 300 });
 
-  const query = useReportLookup(entity, {
-    keyword: debouncedKeyword || undefined,
-    status: options?.status,
-    limit: options?.limit ?? 20,
-  }, options?.enabled ?? true);
+  const query = useReportLookup(
+    entity,
+    {
+      keyword: debouncedKeyword || undefined,
+      status: options?.status,
+      limit: options?.limit ?? 20,
+    },
+    options?.enabled ?? true,
+  );
 
   const mergedOptions = useMemo(
     () => mergeReportLookupOptions(query.data, options?.preservedOptions),

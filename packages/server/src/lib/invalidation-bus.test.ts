@@ -40,11 +40,13 @@ afterEach(() => {
 describe('invalidation bus', () => {
   it('建立监听后 listening，onlisten 触发全量 reset，通知按 topic 分发', async () => {
     let notify: ((payload: string) => void) | undefined;
-    (listenMock as unknown as { mockImplementation: (fn: Listen) => void }).mockImplementation(async (_channel, onnotify, onlisten) => {
-      notify = onnotify;
-      onlisten();
-      return { state: 'ok' };
-    });
+    (listenMock as unknown as { mockImplementation: (fn: Listen) => void }).mockImplementation(
+      async (_channel, onnotify, onlisten) => {
+        notify = onnotify;
+        onlisten();
+        return { state: 'ok' };
+      },
+    );
     const reset = vi.fn();
     const onSettings = vi.fn();
     const onOther = vi.fn();
@@ -68,7 +70,9 @@ describe('invalidation bus', () => {
   });
 
   it('订阅处理器抛错不影响其它订阅者', () => {
-    const bad = vi.fn(() => { throw new Error('boom'); });
+    const bad = vi.fn(() => {
+      throw new Error('boom');
+    });
     const good = vi.fn();
     onInvalidate('t', bad);
     onInvalidate('t', good);
@@ -80,12 +84,14 @@ describe('invalidation bus', () => {
   it('监听失败 → degraded 且不抛出；定时重试成功后恢复 listening', async () => {
     vi.useFakeTimers();
     let attempt = 0;
-    (listenMock as unknown as { mockImplementation: (fn: Listen) => void }).mockImplementation(async (_c, _n, onlisten) => {
-      attempt += 1;
-      if (attempt === 1) throw new Error('ECONNREFUSED');
-      onlisten();
-      return { state: 'ok' };
-    });
+    (listenMock as unknown as { mockImplementation: (fn: Listen) => void }).mockImplementation(
+      async (_c, _n, onlisten) => {
+        attempt += 1;
+        if (attempt === 1) throw new Error('ECONNREFUSED');
+        onlisten();
+        return { state: 'ok' };
+      },
+    );
     const reset = vi.fn();
     onInvalidationReset(reset);
 
@@ -101,7 +107,12 @@ describe('invalidation bus', () => {
   });
 
   it('重复启动只监听一次', async () => {
-    (listenMock as unknown as { mockImplementation: (fn: Listen) => void }).mockImplementation(async (_c, _n, onlisten) => { onlisten(); return {}; });
+    (listenMock as unknown as { mockImplementation: (fn: Listen) => void }).mockImplementation(
+      async (_c, _n, onlisten) => {
+        onlisten();
+        return {};
+      },
+    );
     await startInvalidationBus();
     await startInvalidationBus();
     expect(listenMock).toHaveBeenCalledTimes(1);

@@ -15,7 +15,14 @@ import { requireOpenScope } from '../../middleware/open-gateway';
 
 import { streamStoredContent, binaryResponses } from '../drive/drive-nodes';
 import { lazyService } from '../../lib/lazy-service';
-const { getOpenDriveNode, listOpenDriveNodes, listOpenDriveSpaces, openOpenDriveContent, prepareOpenDriveContent, uploadOpenDriveFile } = lazyService(() => import('../../services/drive/drive-open.service'));
+const {
+  getOpenDriveNode,
+  listOpenDriveNodes,
+  listOpenDriveSpaces,
+  openOpenDriveContent,
+  prepareOpenDriveContent,
+  uploadOpenDriveFile,
+} = lazyService(() => import('../../services/drive/drive-open.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 
@@ -53,12 +60,20 @@ const contentRoute = defineContractRoute(openDriveContract.content, {
   handler: async (c) => {
     const principal = c.get('openPrincipal');
     const prepared = await prepareOpenDriveContent(principal, c.req.valid('param').id);
-    const range = supportsRange(prepared.file.provider) ? parseRangeHeader(c.req.header('range'), prepared.file.size) : null;
+    const range = supportsRange(prepared.file.provider)
+      ? parseRangeHeader(c.req.header('range'), prepared.file.size)
+      : null;
     if (range === 'invalid') return rangeNotSatisfiable(prepared.file.size, { 'Cache-Control': 'private, no-store' });
     const stored = await openOpenDriveContent(prepared, principal, range);
     return streamStoredContent({
-      stream: stored.stream, contentType: stored.contentType, fileName: prepared.node.name, size: prepared.file.size,
-      provider: prepared.file.provider, range, download: true, etag: `"o${prepared.file.id}-${prepared.file.size}"`,
+      stream: stored.stream,
+      contentType: stored.contentType,
+      fileName: prepared.node.name,
+      size: prepared.file.size,
+      provider: prepared.file.provider,
+      range,
+      download: true,
+      etag: `"o${prepared.file.id}-${prepared.file.size}"`,
     });
   },
 });
@@ -75,7 +90,9 @@ const uploadRoute = defineContractRoute(openDriveContract.upload, {
     const parentRaw = body.parentId ? Number(body.parentId) : null;
     const parentId = parentRaw && Number.isInteger(parentRaw) && parentRaw > 0 ? parentRaw : null;
     const policyRaw = typeof body.conflictPolicy === 'string' ? body.conflictPolicy : 'rename';
-    const conflictPolicy = (DRIVE_UPLOAD_CONFLICT_POLICIES as readonly string[]).includes(policyRaw) ? policyRaw as typeof DRIVE_UPLOAD_CONFLICT_POLICIES[number] : 'rename';
+    const conflictPolicy = (DRIVE_UPLOAD_CONFLICT_POLICIES as readonly string[]).includes(policyRaw)
+      ? (policyRaw as (typeof DRIVE_UPLOAD_CONFLICT_POLICIES)[number])
+      : 'rename';
     const node = await uploadOpenDriveFile(c.get('openPrincipal'), file as File, { spaceId, parentId, conflictPolicy });
     return c.json(okBody(node, '上传成功'), 200);
   },
@@ -86,8 +103,14 @@ router.openapiRoutes([spacesRoute, nodesRoute, nodeRoute, contentRoute, uploadRo
 export default router;
 
 /** 网盘开放端点目录：由契约与 scope 表派生，供 API 调试台列出可调端点 */
-export const OPEN_DRIVE_ENDPOINTS: Array<{ method: string; path: string; summary: string; scope: string | null }> =
-  (Object.keys(OPEN_DRIVE_SCOPES) as Array<keyof typeof OPEN_DRIVE_SCOPES>).map((name) => {
-    const operation = openDriveContract[name];
-    return { method: operation.method.toUpperCase(), path: operation.fullPath, summary: operation.summary, scope: OPEN_DRIVE_SCOPES[name] };
-  });
+export const OPEN_DRIVE_ENDPOINTS: Array<{ method: string; path: string; summary: string; scope: string | null }> = (
+  Object.keys(OPEN_DRIVE_SCOPES) as Array<keyof typeof OPEN_DRIVE_SCOPES>
+).map((name) => {
+  const operation = openDriveContract[name];
+  return {
+    method: operation.method.toUpperCase(),
+    path: operation.fullPath,
+    summary: operation.summary,
+    scope: OPEN_DRIVE_SCOPES[name],
+  };
+});

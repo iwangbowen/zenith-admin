@@ -1,10 +1,21 @@
 import type { WorkflowHealthIssue, WorkflowHealthSort, WorkflowHealthSummary } from './contracts/health';
 import { WORKFLOW_HEALTH_ISSUE_TYPES } from './constants';
-import type { WorkflowEngineDefinitionSnapshot, WorkflowEngineIntrospection, WorkflowEngineOutboxEvent, WorkflowEngineQueueSnapshot, WorkflowEngineRuntimeIssue, WorkflowEngineRuntimeTask, WorkflowEngineTriggerExecution } from './contracts/engine';
+import type {
+  WorkflowEngineDefinitionSnapshot,
+  WorkflowEngineIntrospection,
+  WorkflowEngineOutboxEvent,
+  WorkflowEngineQueueSnapshot,
+  WorkflowEngineRuntimeIssue,
+  WorkflowEngineRuntimeTask,
+  WorkflowEngineTriggerExecution,
+} from './contracts/engine';
 import type { WorkflowEngineComponentStatus, WorkflowEngineQueueKey } from './types';
 
 /** 巡检问题默认严重优先，其后按滞留时长倒序（返回新数组）。 */
-export function sortWorkflowHealthIssues(issues: readonly WorkflowHealthIssue[], { sortBy, sortOrder }: WorkflowHealthSort = {}): WorkflowHealthIssue[] {
+export function sortWorkflowHealthIssues(
+  issues: readonly WorkflowHealthIssue[],
+  { sortBy, sortOrder }: WorkflowHealthSort = {},
+): WorkflowHealthIssue[] {
   const direction = sortOrder === 'asc' ? 1 : -1;
   return [...issues].sort((a, b) => {
     const severity = Number(a.severity === 'critical') - Number(b.severity === 'critical');
@@ -29,16 +40,27 @@ export function summarizeWorkflowHealth(
     healthy: sorted.length === 0,
     checkedAt: meta.checkedAt,
     thresholdMinutes: meta.thresholdMinutes,
-    ruleVersion: 'workflow-health-v2', scope: 'business',
-    coverage: { instances: new Set(sorted.map(i => i.instanceId)).size, tasks: 0, rules: WORKFLOW_HEALTH_ISSUE_TYPES.length, complete: true },
-    total: sorted.length, page: 1, pageSize: sorted.length || 20, truncated: false,
-    affectedInstances: new Set(sorted.map(i => i.instanceId).filter(id => id != null)).size,
+    ruleVersion: 'workflow-health-v2',
+    scope: 'business',
+    coverage: {
+      instances: new Set(sorted.map((i) => i.instanceId)).size,
+      tasks: 0,
+      rules: WORKFLOW_HEALTH_ISSUE_TYPES.length,
+      complete: true,
+    },
+    total: sorted.length,
+    page: 1,
+    pageSize: sorted.length || 20,
+    truncated: false,
+    affectedInstances: new Set(sorted.map((i) => i.instanceId).filter((id) => id != null)).size,
     stats: {
       total: sorted.length,
       critical,
       warning: sorted.length - critical,
       externalFailed: sorted.filter((issue) => issue.type === 'external_dispatch_failed').length,
-      triggerStuck: sorted.filter((issue) => issue.type === 'trigger_waiting_no_execution' || issue.type === 'trigger_execution_failed').length,
+      triggerStuck: sorted.filter(
+        (issue) => issue.type === 'trigger_waiting_no_execution' || issue.type === 'trigger_execution_failed',
+      ).length,
       subProcessStuck: sorted.filter((issue) => issue.type === 'subprocess_waiting').length,
       outboxFailed: sorted.filter((issue) => issue.type === 'workflow_event_outbox_failed').length,
     },
@@ -49,7 +71,9 @@ export function summarizeWorkflowHealth(
 // ─── 引擎巡检（Engine Introspection）─────────────────────────────────────────
 
 /** 多个组件 / 队列状态取最差值：critical > warning > healthy */
-export function worstWorkflowEngineStatus(statuses: readonly WorkflowEngineComponentStatus[]): WorkflowEngineComponentStatus {
+export function worstWorkflowEngineStatus(
+  statuses: readonly WorkflowEngineComponentStatus[],
+): WorkflowEngineComponentStatus {
   if (statuses.includes('critical')) return 'critical';
   if (statuses.includes('warning')) return 'warning';
   return 'healthy';

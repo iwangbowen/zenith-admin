@@ -12,9 +12,10 @@ export function includesKeyword(
   keyword: string | null | undefined,
   ...valuesAndOptions: Array<KeywordValue | KeywordFilterOptions>
 ): boolean {
-  const options = valuesAndOptions.length > 0 && isOptions(valuesAndOptions[valuesAndOptions.length - 1])
-    ? valuesAndOptions.pop() as KeywordFilterOptions
-    : undefined;
+  const options =
+    valuesAndOptions.length > 0 && isOptions(valuesAndOptions[valuesAndOptions.length - 1])
+      ? (valuesAndOptions.pop() as KeywordFilterOptions)
+      : undefined;
   const normalizedKeyword = options?.caseInsensitive ? (keyword ?? '').toLowerCase() : (keyword ?? '');
   if (!normalizedKeyword) return true;
   return valuesAndOptions.some((value) => {
@@ -53,7 +54,11 @@ export function matchesFilter<T>(actual: T, expected: T | null | undefined | '')
  * @example
  * list.filter((o) => matchesFilter(o.status, query.status) && withinDateRange(o.createdAt, query.startTime, query.endTime))
  */
-export function withinDateRange(value: string | null | undefined, start: string | null | undefined, end: string | null | undefined): boolean {
+export function withinDateRange(
+  value: string | null | undefined,
+  start: string | null | undefined,
+  end: string | null | undefined,
+): boolean {
   if (!start && !end) return true;
   const v = value ?? '';
   if (start && v < start) return false;

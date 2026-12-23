@@ -1,6 +1,17 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Tree, Button, Upload, Toast, Typography, Tooltip, Dropdown, Input, Collapse, Progress } from '@douyinfe/semi-ui';
+import {
+  Tree,
+  Button,
+  Upload,
+  Toast,
+  Typography,
+  Tooltip,
+  Dropdown,
+  Input,
+  Collapse,
+  Progress,
+} from '@douyinfe/semi-ui';
 import { FileTypeIcon } from '@/components/FileTypeIcon';
 import {
   Upload as UploadIcon,
@@ -23,13 +34,7 @@ import { useTerminalPreferences } from './useTerminalPreferences';
 import { getFileIcon, getFolderIcon } from '@/utils/fileIcons';
 import AppModal from '@/components/AppModal';
 import { confirmAndDelete } from '@/components/list-page';
-import {
-  entryToTreeNode,
-  setTreeChildren,
-  joinNativePath,
-  parentNativePath,
-  type FsTreeNode,
-} from './fileTree';
+import { entryToTreeNode, setTreeChildren, joinNativePath, parentNativePath, type FsTreeNode } from './fileTree';
 import { terminalFileContract, type FsRootInfo as RootInfo } from '@zenith/shared/ops';
 import { urlOf } from '@/lib/contract-query';
 import {
@@ -60,11 +65,7 @@ function applyUploadProgress(items: UploadItem[], idx: number, pct: number): Upl
 }
 
 /** XHR 上传单个文件到目录，支持进度回调（模块级函数，避免组件嵌套过深） */
-function uploadOneXhr(
-  file: File,
-  dir: string,
-  onProgress: (pct: number) => void,
-): Promise<void> {
+function uploadOneXhr(file: File, dir: string, onProgress: (pct: number) => void): Promise<void> {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     const fd = new FormData();
@@ -117,7 +118,9 @@ export default function FileExplorer({ active, onOpenFile, onOpenTerminalAt }: F
   const dropTargetDirRef = useRef('');
   const treeContainerRef = useRef<HTMLElement | null>(null);
   const treeWrapperRef = useRef<HTMLDivElement | null>(null);
-  const treeRef = useRef<{ scrollTo: (config: { key: string; align?: 'auto' | 'center' | 'start' | 'end' | 'smart' }) => void } | null>(null);
+  const treeRef = useRef<{
+    scrollTo: (config: { key: string; align?: 'auto' | 'center' | 'start' | 'end' | 'smart' }) => void;
+  } | null>(null);
   const [treeHeight, setTreeHeight] = useState(0);
 
   // 动态计算 tree wrapper 高度，供虚拟化列表使用
@@ -165,23 +168,26 @@ export default function FileExplorer({ active, onOpenFile, onOpenTerminalAt }: F
     } finally {
       setLoading(false);
     }
-  // oxlint-disable-next-line react/exhaustive-deps
+    // oxlint-disable-next-line react/exhaustive-deps
   }, []);
 
   /** 加载指定目录为新根（Windows 切换盘符时使用） */
-  const loadDir = useCallback(async (dir: string) => {
-    setLoading(true);
-    try {
-      const res = await fetchLocalDir(queryClient, dir);
-      setRootPath(res.path);
-      setSelectedDir(res.path);
-      setTreeData(res.entries.map(entryToTreeNode));
-      setExpandedKeys([]);
-      setSelectedKey('');
-    } finally {
-      setLoading(false);
-    }
-  }, [queryClient]);
+  const loadDir = useCallback(
+    async (dir: string) => {
+      setLoading(true);
+      try {
+        const res = await fetchLocalDir(queryClient, dir);
+        setRootPath(res.path);
+        setSelectedDir(res.path);
+        setTreeData(res.entries.map(entryToTreeNode));
+        setExpandedKeys([]);
+        setSelectedKey('');
+      } finally {
+        setLoading(false);
+      }
+    },
+    [queryClient],
+  );
 
   // 侧边栏首次显示时加载根目录
   useEffect(() => {
@@ -192,14 +198,17 @@ export default function FileExplorer({ active, onOpenFile, onOpenTerminalAt }: F
   }, [active, loadRoot]);
 
   // 懒加载子目录
-  const loadData = useCallback((node?: TreeNodeData) => {
-    if (!node || node.isLeaf || (node as unknown as FileNode).fileType === 'file') return Promise.resolve();
-    const dir = String(node.value);
-    const key = String(node.key);
-    return fetchLocalDir(queryClient, dir).then((res) => {
-      setTreeData((prev) => setTreeChildren(prev, key, res.entries.map(entryToTreeNode)));
-    });
-  }, [queryClient]);
+  const loadData = useCallback(
+    (node?: TreeNodeData) => {
+      if (!node || node.isLeaf || (node as unknown as FileNode).fileType === 'file') return Promise.resolve();
+      const dir = String(node.value);
+      const key = String(node.key);
+      return fetchLocalDir(queryClient, dir).then((res) => {
+        setTreeData((prev) => setTreeChildren(prev, key, res.entries.map(entryToTreeNode)));
+      });
+    },
+    [queryClient],
+  );
 
   // 刷新指定目录（根目录走 loadRoot）
   const refreshDir = useCallback(
@@ -225,10 +234,8 @@ export default function FileExplorer({ active, onOpenFile, onOpenTerminalAt }: F
       }
       // normalRoot 去掉尾部分隔符（root='/' 时 normalRoot='' 表示所有绝对路径都在其范围内）
       const normalRoot = root.replace(/[/\\]+$/, '');
-      const inRoot = !normalRoot
-        || target === root
-        || target.startsWith(normalRoot + '/')
-        || target.startsWith(normalRoot + '\\');
+      const inRoot =
+        !normalRoot || target === root || target.startsWith(normalRoot + '/') || target.startsWith(normalRoot + '\\');
       if (!inRoot) {
         Toast.warning('该目录不在当前文件树范围内');
         return;
@@ -422,55 +429,104 @@ export default function FileExplorer({ active, onOpenFile, onOpenTerminalAt }: F
   };
 
   /** 使用 XHR 上传多个文件到指定目录，并实时更新进度 */
-  const handleContextUpload = useCallback(async (files: File[], dir: string) => {
-    setUploading(files.map((f) => ({ name: f.name, progress: 0 })));
+  const handleContextUpload = useCallback(
+    async (files: File[], dir: string) => {
+      setUploading(files.map((f) => ({ name: f.name, progress: 0 })));
 
-    function updateProgress(idx: number, pct: number) {
-      setUploading((prev) => applyUploadProgress(prev, idx, pct));
-    }
+      function updateProgress(idx: number, pct: number) {
+        setUploading((prev) => applyUploadProgress(prev, idx, pct));
+      }
 
-    const results = await Promise.allSettled(
-      files.map((f, i) => uploadOneXhr(f, dir, (pct) => updateProgress(i, pct))),
-    );
-    const success = results.filter((r) => r.status === 'fulfilled').length;
-    const fail = results.length - success;
-    if (success > 0) {
-      const failNote = fail > 0 ? `，${fail} 个失败` : '';
-      Toast.success(`已上传 ${success} 个文件${failNote}`);
-      refreshDir(dir);
-    } else {
-      Toast.error('上传失败');
-    }
-    setUploading([]);
-  }, [refreshDir]);
+      const results = await Promise.allSettled(
+        files.map((f, i) => uploadOneXhr(f, dir, (pct) => updateProgress(i, pct))),
+      );
+      const success = results.filter((r) => r.status === 'fulfilled').length;
+      const fail = results.length - success;
+      if (success > 0) {
+        const failNote = fail > 0 ? `，${fail} 个失败` : '';
+        Toast.success(`已上传 ${success} 个文件${failNote}`);
+        refreshDir(dir);
+      } else {
+        Toast.error('上传失败');
+      }
+      setUploading([]);
+    },
+    [refreshDir],
+  );
 
   const nodeMenu = (node: FileNode) => {
     if (node.fileType === 'file') {
       return (
         <Dropdown.Menu>
-          <Dropdown.Item icon={<FilePlus size={14} />} onClick={() => onOpenFile(node.value)}>打开编辑</Dropdown.Item>
-          <Dropdown.Item icon={<Download size={14} />} onClick={() => downloadFile(node.value)}>下载</Dropdown.Item>
-          <Dropdown.Item icon={<Pencil size={14} />} onClick={() => setDialog({ mode: 'rename', baseDir: parentNativePath(node.value), oldPath: node.value, value: node.label })}>重命名</Dropdown.Item>
+          <Dropdown.Item icon={<FilePlus size={14} />} onClick={() => onOpenFile(node.value)}>
+            打开编辑
+          </Dropdown.Item>
+          <Dropdown.Item icon={<Download size={14} />} onClick={() => downloadFile(node.value)}>
+            下载
+          </Dropdown.Item>
+          <Dropdown.Item
+            icon={<Pencil size={14} />}
+            onClick={() =>
+              setDialog({
+                mode: 'rename',
+                baseDir: parentNativePath(node.value),
+                oldPath: node.value,
+                value: node.label,
+              })
+            }
+          >
+            重命名
+          </Dropdown.Item>
           <Dropdown.Divider />
-          <Dropdown.Item type="danger" icon={<Trash2 size={14} />} onClick={() => confirmDelete(node)}>删除</Dropdown.Item>
+          <Dropdown.Item type="danger" icon={<Trash2 size={14} />} onClick={() => confirmDelete(node)}>
+            删除
+          </Dropdown.Item>
         </Dropdown.Menu>
       );
     }
     const fav = isFavorite(node.value);
     return (
       <Dropdown.Menu>
-        <Dropdown.Item icon={<SquareTerminal size={14} />} onClick={() => onOpenTerminalAt(node.value)}>在此打开终端</Dropdown.Item>
-        <Dropdown.Item icon={<Star size={14} />} onClick={() => toggleFavorite(node.value, node.label)}>{fav ? '取消收藏' : '收藏'}</Dropdown.Item>
+        <Dropdown.Item icon={<SquareTerminal size={14} />} onClick={() => onOpenTerminalAt(node.value)}>
+          在此打开终端
+        </Dropdown.Item>
+        <Dropdown.Item icon={<Star size={14} />} onClick={() => toggleFavorite(node.value, node.label)}>
+          {fav ? '取消收藏' : '收藏'}
+        </Dropdown.Item>
         <Dropdown.Divider />
-        <Dropdown.Item icon={<UploadIcon size={14} />} onClick={() => {
-          ctxUploadDirRef.current = node.value;
-          ctxUploadInputRef.current?.click();
-        }}>上传文件</Dropdown.Item>
-        <Dropdown.Item icon={<FilePlus size={14} />} onClick={() => setDialog({ mode: 'createFile', baseDir: node.value, value: '' })}>新建文件</Dropdown.Item>
-        <Dropdown.Item icon={<FolderPlus size={14} />} onClick={() => setDialog({ mode: 'createDir', baseDir: node.value, value: '' })}>新建文件夹</Dropdown.Item>
-        <Dropdown.Item icon={<Pencil size={14} />} onClick={() => setDialog({ mode: 'rename', baseDir: parentNativePath(node.value), oldPath: node.value, value: node.label })}>重命名</Dropdown.Item>
+        <Dropdown.Item
+          icon={<UploadIcon size={14} />}
+          onClick={() => {
+            ctxUploadDirRef.current = node.value;
+            ctxUploadInputRef.current?.click();
+          }}
+        >
+          上传文件
+        </Dropdown.Item>
+        <Dropdown.Item
+          icon={<FilePlus size={14} />}
+          onClick={() => setDialog({ mode: 'createFile', baseDir: node.value, value: '' })}
+        >
+          新建文件
+        </Dropdown.Item>
+        <Dropdown.Item
+          icon={<FolderPlus size={14} />}
+          onClick={() => setDialog({ mode: 'createDir', baseDir: node.value, value: '' })}
+        >
+          新建文件夹
+        </Dropdown.Item>
+        <Dropdown.Item
+          icon={<Pencil size={14} />}
+          onClick={() =>
+            setDialog({ mode: 'rename', baseDir: parentNativePath(node.value), oldPath: node.value, value: node.label })
+          }
+        >
+          重命名
+        </Dropdown.Item>
         <Dropdown.Divider />
-        <Dropdown.Item type="danger" icon={<Trash2 size={14} />} onClick={() => confirmDelete(node)}>删除</Dropdown.Item>
+        <Dropdown.Item type="danger" icon={<Trash2 size={14} />} onClick={() => confirmDelete(node)}>
+          删除
+        </Dropdown.Item>
       </Dropdown.Menu>
     );
   };
@@ -479,10 +535,7 @@ export default function FileExplorer({ active, onOpenFile, onOpenTerminalAt }: F
     const node = item as unknown as FileNode;
     const fav = node.fileType === 'dir' && isFavorite(node.value);
     const isOpen = expandedKeys.includes(node.key);
-    const iconId =
-      node.fileType === 'dir'
-        ? getFolderIcon(node.label, isOpen)
-        : getFileIcon(node.label);
+    const iconId = node.fileType === 'dir' ? getFolderIcon(node.label, isOpen) : getFileIcon(node.label);
     const isDropTarget = isDragOver && dropTargetDir === node.value;
     return (
       <div
@@ -492,12 +545,14 @@ export default function FileExplorer({ active, onOpenFile, onOpenTerminalAt }: F
           alignItems: 'center',
           width: '100%',
           gap: 4,
-          ...(isDropTarget ? {
-            background: 'var(--semi-color-primary-light-default)',
-            borderRadius: 'var(--semi-border-radius-small)',
-            outline: '2px solid var(--semi-color-primary)',
-            outlineOffset: '-1px',
-          } : {}),
+          ...(isDropTarget
+            ? {
+                background: 'var(--semi-color-primary-light-default)',
+                borderRadius: 'var(--semi-border-radius-small)',
+                outline: '2px solid var(--semi-color-primary)',
+                outlineOffset: '-1px',
+              }
+            : {}),
         }}
       >
         <FileTypeIcon icon={iconId} size={16} />
@@ -539,7 +594,9 @@ export default function FileExplorer({ active, onOpenFile, onOpenTerminalAt }: F
           flexShrink: 0,
         }}
       >
-        <Typography.Text strong size="small" style={{ flex: 1 }}>文件</Typography.Text>
+        <Typography.Text strong size="small" style={{ flex: 1 }}>
+          文件
+        </Typography.Text>
         {/* 定位到 Home 目录 */}
         {rootInfo?.home && (
           <Tooltip content="定位到主目录">
@@ -589,7 +646,10 @@ export default function FileExplorer({ active, onOpenFile, onOpenTerminalAt }: F
             size="small"
             theme={multiSelectMode ? 'solid' : 'borderless'}
             type={multiSelectMode ? 'primary' : 'tertiary'}
-            onClick={() => { setMultiSelectMode((v) => !v); setCheckedKeys([]); }}
+            onClick={() => {
+              setMultiSelectMode((v) => !v);
+              setCheckedKeys([]);
+            }}
           >
             ☑
           </Button>
@@ -598,7 +658,17 @@ export default function FileExplorer({ active, onOpenFile, onOpenTerminalAt }: F
 
       {/* Windows 多盘符切换行（仅 Windows 且有多个盘符时显示） */}
       {rootInfo?.isWindows && rootInfo.drives.length > 1 && (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 2, padding: '3px 8px', borderBottom: '1px solid var(--semi-color-border)', flexShrink: 0, flexWrap: 'wrap' }}>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 2,
+            padding: '3px 8px',
+            borderBottom: '1px solid var(--semi-color-border)',
+            flexShrink: 0,
+            flexWrap: 'wrap',
+          }}
+        >
           {rootInfo.drives.map((drive) => {
             const isActive = rootPath.toUpperCase().startsWith(drive.toUpperCase());
             return (
@@ -657,42 +727,58 @@ export default function FileExplorer({ active, onOpenFile, onOpenTerminalAt }: F
         )}
         <div ref={treeWrapperRef} style={{ flex: 1, minHeight: 0 }}>
           {treeHeight > 0 && (
-          <Tree
-            // @ts-expect-error – Semi UI Tree ref type needs `scrollTo` API which doesn't appear in the typings
-            ref={treeRef}
-            treeData={treeData}
-            loadData={loadData}
-            onSelect={handleSelect}
-            renderLabel={renderLabel}
-            value={multiSelectMode ? checkedKeys : (selectedKey || undefined)}
-            onChange={(val) => {
-              if (multiSelectMode) {
-                setCheckedKeys(Array.isArray(val) ? (val as string[]).map(String) : (typeof val === 'string' && val ? [val] : []));
-              } else {
-                setSelectedKey(typeof val === 'string' ? val : '');
-              }
-            }}
-            expandedKeys={expandedKeys}
-            onExpand={(keys) => setExpandedKeys(keys.map(String))}
-            expandAction="click"
-            motion={false}
-            emptyContent="暂无文件"
-            virtualize={{ height: treeHeight, width: '100%', itemSize: 32 }}
-            style={{ width: '100%' }}
-            multiple={multiSelectMode}
-          />
+            <Tree
+              // @ts-expect-error – Semi UI Tree ref type needs `scrollTo` API which doesn't appear in the typings
+              ref={treeRef}
+              treeData={treeData}
+              loadData={loadData}
+              onSelect={handleSelect}
+              renderLabel={renderLabel}
+              value={multiSelectMode ? checkedKeys : selectedKey || undefined}
+              onChange={(val) => {
+                if (multiSelectMode) {
+                  setCheckedKeys(
+                    Array.isArray(val) ? (val as string[]).map(String) : typeof val === 'string' && val ? [val] : [],
+                  );
+                } else {
+                  setSelectedKey(typeof val === 'string' ? val : '');
+                }
+              }}
+              expandedKeys={expandedKeys}
+              onExpand={(keys) => setExpandedKeys(keys.map(String))}
+              expandAction="click"
+              motion={false}
+              emptyContent="暂无文件"
+              virtualize={{ height: treeHeight, width: '100%', itemSize: 32 }}
+              style={{ width: '100%' }}
+              multiple={multiSelectMode}
+            />
           )}
         </div>
       </section>
 
       {/* 批量操作工具栏（多选模式下有选中项时显示） */}
       {multiSelectMode && checkedKeys.length > 0 && (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '6px 8px', background: 'var(--semi-color-primary-light-default)', borderTop: '1px solid var(--semi-color-border)', flexShrink: 0 }}>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 6,
+            padding: '6px 8px',
+            background: 'var(--semi-color-primary-light-default)',
+            borderTop: '1px solid var(--semi-color-border)',
+            flexShrink: 0,
+          }}
+        >
           <Typography.Text size="small" style={{ flex: 1, color: 'var(--semi-color-primary)' }}>
             已选 {checkedKeys.length} 项
           </Typography.Text>
-          <Button size="small" type="danger" theme="light" icon={<Trash2 size={12} />} onClick={handleBatchDelete}>删除</Button>
-          <Button size="small" theme="borderless" type="tertiary" onClick={() => setCheckedKeys([])}>清空</Button>
+          <Button size="small" type="danger" theme="light" icon={<Trash2 size={12} />} onClick={handleBatchDelete}>
+            删除
+          </Button>
+          <Button size="small" theme="borderless" type="tertiary" onClick={() => setCheckedKeys([])}>
+            清空
+          </Button>
         </div>
       )}
 
@@ -725,7 +811,15 @@ export default function FileExplorer({ active, onOpenFile, onOpenTerminalAt }: F
                     }}
                   >
                     <Star size={12} style={{ color: 'var(--semi-color-warning)', flexShrink: 0 }} />
-                    <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: 12 }}>
+                    <span
+                      style={{
+                        flex: 1,
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap',
+                        fontSize: 12,
+                      }}
+                    >
                       {f.name}
                     </span>
                   </button>
@@ -736,8 +830,16 @@ export default function FileExplorer({ active, onOpenFile, onOpenTerminalAt }: F
                     position="bottomRight"
                     render={
                       <Dropdown.Menu>
-                        <Dropdown.Item icon={<SquareTerminal size={14} />} onClick={() => onOpenTerminalAt(f.path)}>在终端打开</Dropdown.Item>
-                        <Dropdown.Item type="danger" icon={<X size={14} />} onClick={() => toggleFavorite(f.path, f.name)}>移除收藏</Dropdown.Item>
+                        <Dropdown.Item icon={<SquareTerminal size={14} />} onClick={() => onOpenTerminalAt(f.path)}>
+                          在终端打开
+                        </Dropdown.Item>
+                        <Dropdown.Item
+                          type="danger"
+                          icon={<X size={14} />}
+                          onClick={() => toggleFavorite(f.path, f.name)}
+                        >
+                          移除收藏
+                        </Dropdown.Item>
                       </Dropdown.Menu>
                     }
                   >

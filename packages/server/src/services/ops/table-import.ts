@@ -110,10 +110,17 @@ async function insertRowsInTransaction(
     const rowNumber = index + 1;
     const { values, issues } = validateImportRow(rows[index]!, columns, metadata);
     if (issues.length > 0) {
-      throw new HTTPException(400, { message: `第 ${rowNumber} 行：${issues.map((issue) => issue.message).join('；')}` });
+      throw new HTTPException(400, {
+        message: `第 ${rowNumber} 行：${issues.map((issue) => issue.message).join('；')}`,
+      });
     }
     const shape = values.map(({ column }) => column.name).join('\0');
-    if (batch.length && (shape !== lastShape || batch.length * Math.max(1, values.length) >= 60_000 - values.length || batch.length >= 100)) {
+    if (
+      batch.length &&
+      (shape !== lastShape ||
+        batch.length * Math.max(1, values.length) >= 60_000 - values.length ||
+        batch.length >= 100)
+    ) {
       await flush();
     }
     if (batch.length === 0) batchStart = rowNumber;
@@ -132,7 +139,13 @@ async function runAtomicImport(
   metadata: TableMetadata,
   columns: Map<string, TableDataColumn>,
 ) {
-  const initial = await ctx.progress({ processed: 0, failed: 0, total: rows.length, note: '正在预检导入数据', checkpoint: { stage: 'validating', duplicateMode: 'error' } });
+  const initial = await ctx.progress({
+    processed: 0,
+    failed: 0,
+    total: rows.length,
+    note: '正在预检导入数据',
+    checkpoint: { stage: 'validating', duplicateMode: 'error' },
+  });
   if (initial.cancelRequested) {
     return { total: rows.length, inserted: 0, skipped: 0, failed: 0, duplicateMode: 'error', cancelled: true };
   }
@@ -151,7 +164,8 @@ async function runAtomicImport(
       message: messages.join('；').slice(0, 2000),
     }));
     if (items.length > 0) await ctx.reportItems(items);
-    const sample = preview.errors.slice(0, 5)
+    const sample = preview.errors
+      .slice(0, 5)
       .map((error) => `第 ${error.row} 行${error.column ? `（${error.column}）` : ''}：${error.message}`)
       .join('；');
     throw new TaskNonRetryableError(
@@ -172,14 +186,16 @@ async function runAtomicImport(
   let activeStart = 1;
   let activeCount = 1;
   try {
-    await ctx.transaction((tx) => withDbExecutor(tx, async () => {
-      await applyAppTimeZoneSession((statement) => tx.execute(sql.raw(statement)));
-      await setWriteLimits(tx);
-      await insertRowsInTransaction(tx, table, rows, metadata, columns, (rowNumber, rowCount) => {
-        activeStart = rowNumber;
-        activeCount = rowCount;
-      });
-    }));
+    await ctx.transaction((tx) =>
+      withDbExecutor(tx, async () => {
+        await applyAppTimeZoneSession((statement) => tx.execute(sql.raw(statement)));
+        await setWriteLimits(tx);
+        await insertRowsInTransaction(tx, table, rows, metadata, columns, (rowNumber, rowCount) => {
+          activeStart = rowNumber;
+          activeCount = rowCount;
+        });
+      }),
+    );
   } catch (error) {
     if (error instanceof TaskNonRetryableError) throw error;
     const code = getPgErrorCode(error);
@@ -189,12 +205,14 @@ async function runAtomicImport(
     if (!isRowRejection(error) && !(error instanceof HTTPException)) throw error;
     const detail = rowErrorMessage(error).slice(0, 1800);
     const range = activeCount > 1 ? `第 ${activeStart}-${activeStart + activeCount - 1} 行` : `第 ${activeStart} 行`;
-    await ctx.reportItems([{
-      key: `row-${activeStart}`,
-      label: range,
-      status: 'failed',
-      message: detail.slice(0, 2000),
-    }]);
+    await ctx.reportItems([
+      {
+        key: `row-${activeStart}`,
+        label: range,
+        status: 'failed',
+        message: detail.slice(0, 2000),
+      },
+    ]);
     throw new TaskNonRetryableError(`导入${range}失败，整批已回滚：${detail}`.slice(0, 2000), { cause: error });
   }
   await ctx.progress({
@@ -202,7 +220,14 @@ async function runAtomicImport(
     failed: 0,
     total: rows.length,
     note: `已提交 ${rows.length} 行`,
-    checkpoint: { stage: 'done', duplicateMode: 'error', processed: rows.length, inserted: rows.length, skipped: 0, failed: 0 },
+    checkpoint: {
+      stage: 'done',
+      duplicateMode: 'error',
+      processed: rows.length,
+      inserted: rows.length,
+      skipped: 0,
+      failed: 0,
+    },
   });
   return { total: rows.length, inserted: rows.length, skipped: 0, failed: 0, duplicateMode: 'error' };
 }
@@ -215,7 +240,8 @@ interface SkipCheckpoint {
 }
 
 function readSkipCheckpoint(checkpoint: Record<string, unknown> | null, total: number): SkipCheckpoint {
-  const int = (value: unknown) => typeof value === 'number' && Number.isFinite(value) ? Math.max(0, Math.trunc(value)) : 0;
+  const int = (value: unknown) =>
+    typeof value === 'number' && Number.isFinite(value) ? Math.max(0, Math.trunc(value)) : 0;
   const processed = Math.min(total, int(checkpoint?.processed));
   if (processed <= 0) return { processed: 0, inserted: 0, skipped: 0, failed: 0 };
   return {
@@ -251,63 +277,96 @@ async function runSkipImport(
   while (processed < rows.length) {
     const start = processed;
     const end = Math.min(start + SKIP_IMPORT_CHUNK, rows.length);
-    const chunk = await ctx.transaction((tx) => withDbExecutor(tx, async () => {
-      await applyAppTimeZoneSession((statement) => tx.execute(sql.raw(statement)));
-      await setWriteLimits(tx);
-      let nextProcessed = start;
-      let nextInserted = inserted;
-      let nextSkipped = skipped;
-      let nextFailed = failed;
-      const items: TaskItemReport[] = [];
-      for (let index = start; index < end; index += 1) {
-        const rowNumber = index + 1;
-        const row = rows[index]!;
-        const { values, issues } = validateImportRow(row, columns, metadata);
-        if (issues.length > 0) {
-          nextFailed += 1;
-          items.push({
-            key: `row-${rowNumber}`,
-            label: `第 ${rowNumber} 行`,
-            status: 'failed',
-            message: issues.map((issue) => issue.message).join('；').slice(0, 2000),
-          });
-        } else {
-          try {
-            await tx.transaction((savepoint) => savepoint.execute(insertStatement(table, values)));
-            nextInserted += 1;
-            items.push({ key: `row-${rowNumber}`, label: `第 ${rowNumber} 行`, status: 'success', message: null });
-          } catch (error) {
-            const code = getPgErrorCode(error);
-            if (code === PG_ERROR_CODES.uniqueViolation) {
-              nextSkipped += 1;
-              items.push({ key: `row-${rowNumber}`, label: `第 ${rowNumber} 行`, status: 'skipped', message: '重复业务键，已跳过' });
-            } else if (isRowRejection(error)) {
-              nextFailed += 1;
-              items.push({ key: `row-${rowNumber}`, label: `第 ${rowNumber} 行`, status: 'failed', message: rowErrorMessage(error).slice(0, 2000) });
-            } else {
-              throw error;
+    const chunk = await ctx.transaction((tx) =>
+      withDbExecutor(tx, async () => {
+        await applyAppTimeZoneSession((statement) => tx.execute(sql.raw(statement)));
+        await setWriteLimits(tx);
+        let nextProcessed = start;
+        let nextInserted = inserted;
+        let nextSkipped = skipped;
+        let nextFailed = failed;
+        const items: TaskItemReport[] = [];
+        for (let index = start; index < end; index += 1) {
+          const rowNumber = index + 1;
+          const row = rows[index]!;
+          const { values, issues } = validateImportRow(row, columns, metadata);
+          if (issues.length > 0) {
+            nextFailed += 1;
+            items.push({
+              key: `row-${rowNumber}`,
+              label: `第 ${rowNumber} 行`,
+              status: 'failed',
+              message: issues
+                .map((issue) => issue.message)
+                .join('；')
+                .slice(0, 2000),
+            });
+          } else {
+            try {
+              await tx.transaction((savepoint) => savepoint.execute(insertStatement(table, values)));
+              nextInserted += 1;
+              items.push({ key: `row-${rowNumber}`, label: `第 ${rowNumber} 行`, status: 'success', message: null });
+            } catch (error) {
+              const code = getPgErrorCode(error);
+              if (code === PG_ERROR_CODES.uniqueViolation) {
+                nextSkipped += 1;
+                items.push({
+                  key: `row-${rowNumber}`,
+                  label: `第 ${rowNumber} 行`,
+                  status: 'skipped',
+                  message: '重复业务键，已跳过',
+                });
+              } else if (isRowRejection(error)) {
+                nextFailed += 1;
+                items.push({
+                  key: `row-${rowNumber}`,
+                  label: `第 ${rowNumber} 行`,
+                  status: 'failed',
+                  message: rowErrorMessage(error).slice(0, 2000),
+                });
+              } else {
+                throw error;
+              }
             }
           }
+          nextProcessed = index + 1;
         }
-        nextProcessed = index + 1;
-      }
-      const note = `已处理 ${nextProcessed}/${rows.length} 行（成功 ${nextInserted} / 跳过 ${nextSkipped} / 失败 ${nextFailed}）`;
-      const checkpoint = { processed: nextProcessed, inserted: nextInserted, skipped: nextSkipped, failed: nextFailed, duplicateMode: 'skip' };
-      await ctx.reportItems(items);
-      await tx.update(asyncTasks).set({
-        processedCount: nextProcessed,
-        failedCount: nextFailed,
-        totalCount: rows.length,
-        progressNote: note.slice(0, 256),
-        checkpoint,
-        heartbeatAt: new Date(),
-      }).where(and(
-        eq(asyncTasks.id, ctx.taskId),
-        eq(asyncTasks.dispatchToken, ctx.dispatchToken),
-        eq(asyncTasks.status, 'running'),
-      ));
-      return { processed: nextProcessed, inserted: nextInserted, skipped: nextSkipped, failed: nextFailed, note, checkpoint };
-    }));
+        const note = `已处理 ${nextProcessed}/${rows.length} 行（成功 ${nextInserted} / 跳过 ${nextSkipped} / 失败 ${nextFailed}）`;
+        const checkpoint = {
+          processed: nextProcessed,
+          inserted: nextInserted,
+          skipped: nextSkipped,
+          failed: nextFailed,
+          duplicateMode: 'skip',
+        };
+        await ctx.reportItems(items);
+        await tx
+          .update(asyncTasks)
+          .set({
+            processedCount: nextProcessed,
+            failedCount: nextFailed,
+            totalCount: rows.length,
+            progressNote: note.slice(0, 256),
+            checkpoint,
+            heartbeatAt: new Date(),
+          })
+          .where(
+            and(
+              eq(asyncTasks.id, ctx.taskId),
+              eq(asyncTasks.dispatchToken, ctx.dispatchToken),
+              eq(asyncTasks.status, 'running'),
+            ),
+          );
+        return {
+          processed: nextProcessed,
+          inserted: nextInserted,
+          skipped: nextSkipped,
+          failed: nextFailed,
+          note,
+          checkpoint,
+        };
+      }),
+    );
     processed = chunk.processed;
     inserted = chunk.inserted;
     skipped = chunk.skipped;

@@ -34,15 +34,23 @@ export interface UseGraphSelectionHighlightOptions {
 export function useGraphSelectionHighlight<TNodeData extends { dimmed: boolean; selected?: boolean }>(
   laidOutNodes: RFNode[],
   baseEdges: RFEdge[],
-  { edgeStyle, selectedId: controlledSelectedId, onSelectedIdChange, preserveSelection = false }: UseGraphSelectionHighlightOptions,
+  {
+    edgeStyle,
+    selectedId: controlledSelectedId,
+    onSelectedIdChange,
+    preserveSelection = false,
+  }: UseGraphSelectionHighlightOptions,
 ) {
   const [internalSelectedId, setInternalSelectedId] = useState<string | null>(null);
   const controlled = controlledSelectedId !== undefined;
   const selectedId = controlled ? controlledSelectedId : internalSelectedId;
-  const setSelectedId = useCallback((id: string | null) => {
-    if (controlled) onSelectedIdChange?.(id);
-    else setInternalSelectedId(id);
-  }, [controlled, onSelectedIdChange]);
+  const setSelectedId = useCallback(
+    (id: string | null) => {
+      if (controlled) onSelectedIdChange?.(id);
+      else setInternalSelectedId(id);
+    },
+    [controlled, onSelectedIdChange],
+  );
 
   const [nodes, setNodes, onNodesChange] = useNodesState<RFNode>(laidOutNodes);
   const [edges, setEdges, onEdgesChange] = useEdgesState<RFEdge>(baseEdges);
@@ -52,7 +60,8 @@ export function useGraphSelectionHighlight<TNodeData extends { dimmed: boolean; 
     setEdges(baseEdges);
     if (preserveSelection) {
       if (controlled) {
-        if (controlledSelectedId && !laidOutNodes.some((node) => node.id === controlledSelectedId)) onSelectedIdChange?.(null);
+        if (controlledSelectedId && !laidOutNodes.some((node) => node.id === controlledSelectedId))
+          onSelectedIdChange?.(null);
       } else {
         setInternalSelectedId((prev) => (prev && laidOutNodes.some((node) => node.id === prev) ? prev : null));
       }
@@ -69,10 +78,12 @@ export function useGraphSelectionHighlight<TNodeData extends { dimmed: boolean; 
 
   useEffect(() => {
     if (!selectedId) {
-      setNodes((ns) => ns.map((node) => {
-        const data = node.data as TNodeData;
-        return data.dimmed || data.selected ? { ...node, data: { ...data, dimmed: false, selected: false } } : node;
-      }));
+      setNodes((ns) =>
+        ns.map((node) => {
+          const data = node.data as TNodeData;
+          return data.dimmed || data.selected ? { ...node, data: { ...data, dimmed: false, selected: false } } : node;
+        }),
+      );
       setEdges((es) => es.map((edge) => ({ ...edge, style: { ...edge.style, ...edgeStyle('reset') } })));
       return;
     }
@@ -85,21 +96,31 @@ export function useGraphSelectionHighlight<TNodeData extends { dimmed: boolean; 
         relatedEdges.add(edge.id);
       }
     });
-    setNodes((ns) => ns.map((node) => {
-      const data = node.data as TNodeData;
-      const dimmed = !related.has(node.id);
-      const selected = node.id === selectedId;
-      if (data.dimmed === dimmed && Boolean(data.selected) === selected) return node;
-      return { ...node, data: { ...data, dimmed, selected } };
-    }));
-    setEdges((es) => es.map((edge) => ({ ...edge, style: { ...edge.style, ...edgeStyle(relatedEdges.has(edge.id) ? 'related' : 'unrelated') } })));
+    setNodes((ns) =>
+      ns.map((node) => {
+        const data = node.data as TNodeData;
+        const dimmed = !related.has(node.id);
+        const selected = node.id === selectedId;
+        if (data.dimmed === dimmed && Boolean(data.selected) === selected) return node;
+        return { ...node, data: { ...data, dimmed, selected } };
+      }),
+    );
+    setEdges((es) =>
+      es.map((edge) => ({
+        ...edge,
+        style: { ...edge.style, ...edgeStyle(relatedEdges.has(edge.id) ? 'related' : 'unrelated') },
+      })),
+    );
     // edgeStyle 通常是页面里的字面量函数，每次渲染引用都不同；它只依赖状态参数，不纳入依赖
     // oxlint-disable-next-line react/exhaustive-deps
   }, [selectedId, laidOutNodes, baseEdges, setNodes, setEdges]);
 
-  const handleNodeClick = useCallback((_: unknown, node: RFNode) => {
-    setSelectedId(selectedId === node.id ? null : node.id);
-  }, [selectedId, setSelectedId]);
+  const handleNodeClick = useCallback(
+    (_: unknown, node: RFNode) => {
+      setSelectedId(selectedId === node.id ? null : node.id);
+    },
+    [selectedId, setSelectedId],
+  );
   const handlePaneClick = useCallback(() => setSelectedId(null), [setSelectedId]);
 
   return { selectedId, setSelectedId, nodes, edges, onNodesChange, onEdgesChange, handleNodeClick, handlePaneClick };

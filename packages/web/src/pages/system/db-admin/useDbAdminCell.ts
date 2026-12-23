@@ -21,10 +21,13 @@ export function canReadDbAdminCell(input: {
   if (!input.pk) return false;
   const keys = Object.keys(input.pk);
   if (keys.length === 0) return false;
-  if (!keys.every((key) => {
-    const value = input.pk?.[key];
-    return typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean';
-  })) return false;
+  if (
+    !keys.every((key) => {
+      const value = input.pk?.[key];
+      return typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean';
+    })
+  )
+    return false;
   return typeof input.version === 'string' && input.version.length > 0;
 }
 
@@ -39,11 +42,7 @@ export interface DbAdminCellBodyInput {
   version?: string;
 }
 
-export function buildDbAdminCellBody(
-  pk: Row,
-  column: string,
-  version?: string | null,
-): DbAdminCellBodyInput {
+export function buildDbAdminCellBody(pk: Row, column: string, version?: string | null): DbAdminCellBodyInput {
   return {
     pk: { ...pk },
     column,
@@ -69,13 +68,17 @@ export async function fetchDbAdminCell({
   version,
   signal,
 }: FetchDbAdminCellArgs): Promise<unknown> {
-  const result = await api(getTableCell, {
-    params: { schema, name: table },
-    body: buildDbAdminCellBody(pk, column, version),
-  }, {
-    silent: true,
-    ...(signal ? { signal } : {}),
-  });
+  const result = await api(
+    getTableCell,
+    {
+      params: { schema, name: table },
+      body: buildDbAdminCellBody(pk, column, version),
+    },
+    {
+      silent: true,
+      ...(signal ? { signal } : {}),
+    },
+  );
   return result.value;
 }
 
@@ -125,30 +128,31 @@ export function useDbAdminCell({
     if (!row || !primaryKey || primaryKey.length === 0) return null;
     return pkOfRow(row, [...primaryKey]);
   }, [pk, row, primaryKey]);
-  const derivedVersion = version !== undefined
-    ? version
-    : (row ? rowVersionOf(row) ?? null : null);
+  const derivedVersion = version !== undefined ? version : row ? (rowVersionOf(row) ?? null) : null;
   const columnName = column ?? null;
-  const ready = enabled && canReadDbAdminCell({
-    schema,
-    table,
-    pk: derivedPk,
-    column: columnName,
-    version: derivedVersion,
-  });
-  const input = useMemo(() => ({
-    params: { schema: schema ?? '', name: table ?? '' },
-    body: buildDbAdminCellBody(derivedPk ?? {}, columnName ?? '', derivedVersion),
-  }), [schema, table, derivedPk, columnName, derivedVersion]);
+  const ready =
+    enabled &&
+    canReadDbAdminCell({
+      schema,
+      table,
+      pk: derivedPk,
+      column: columnName,
+      version: derivedVersion,
+    });
+  const input = useMemo(
+    () => ({
+      params: { schema: schema ?? '', name: table ?? '' },
+      body: buildDbAdminCellBody(derivedPk ?? {}, columnName ?? '', derivedVersion),
+    }),
+    [schema, table, derivedPk, columnName, derivedVersion],
+  );
   const query = useApiQuery(getTableCell, input, {
     enabled: ready,
     staleTime: 60_000,
     requestOptions: { silent: true },
   });
   const stale = isDbAdminCellStaleError(query.error);
-  const error = query.error instanceof Error
-    ? query.error.message
-    : query.error ? '读取完整单元格失败' : null;
+  const error = query.error instanceof Error ? query.error.message : query.error ? '读取完整单元格失败' : null;
   const { refetch } = query;
   const reload = useCallback(() => {
     void refetch();

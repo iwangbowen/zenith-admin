@@ -1,5 +1,17 @@
 import type { ICellData, IRange, IStyleData, IWorkbookData } from '@univerjs/presets';
-import type { ReportPrintBorder, ReportPrintCell, ReportPrintCellImage, ReportPrintCellStyle, ReportPrintContent, ReportPrintDatasetBinding, ReportPrintGrid, ReportPrintPageConfig, ReportPrintRepeatBlock, ReportPrintSheet, ReportPrintSubreportCell } from '@zenith/shared/report';
+import type {
+  ReportPrintBorder,
+  ReportPrintCell,
+  ReportPrintCellImage,
+  ReportPrintCellStyle,
+  ReportPrintContent,
+  ReportPrintDatasetBinding,
+  ReportPrintGrid,
+  ReportPrintPageConfig,
+  ReportPrintRepeatBlock,
+  ReportPrintSheet,
+  ReportPrintSubreportCell,
+} from '@zenith/shared/report';
 
 type Matrix<T> = { [row: number]: { [col: number]: T | null | undefined } };
 type NumericArray<T> = { [index: number]: T };
@@ -31,7 +43,14 @@ type PrintWorkbookSnapshot = IWorkbookData & {
 };
 
 function hasRenderableCell(cell: ICellData & { custom?: PrintCellCustom }) {
-  return cell.v !== undefined || cell.f || cell.s || cell.custom?.printImage || cell.custom?.printDatasetKey || cell.custom?.printSubreport;
+  return (
+    cell.v !== undefined ||
+    cell.f ||
+    cell.s ||
+    cell.custom?.printImage ||
+    cell.custom?.printDatasetKey ||
+    cell.custom?.printSubreport
+  );
 }
 
 function resolveStyle(style: ICellData['s'], styles: IWorkbookData['styles']): IStyleData | null {
@@ -42,9 +61,8 @@ function resolveStyle(style: ICellData['s'], styles: IWorkbookData['styles']): I
 
 function fromBorder(style: IStyleData['bd']): boolean | ReportPrintBorder | undefined {
   if (!style) return undefined;
-  const mapSide = (side: { s?: number; cl?: { rgb?: string } } | undefined) => side
-    ? { style: 'thin' as const, ...(side.cl?.rgb ? { color: side.cl.rgb } : {}) }
-    : undefined;
+  const mapSide = (side: { s?: number; cl?: { rgb?: string } } | undefined) =>
+    side ? { style: 'thin' as const, ...(side.cl?.rgb ? { color: side.cl.rgb } : {}) } : undefined;
   const border: ReportPrintBorder = {
     ...(style.t ? { top: mapSide(style.t as { s?: number; cl?: { rgb?: string } }) } : {}),
     ...(style.r ? { right: mapSide(style.r as { s?: number; cl?: { rgb?: string } }) } : {}),
@@ -59,10 +77,17 @@ function fromBorder(style: IStyleData['bd']): boolean | ReportPrintBorder | unde
 
 function toBorder(border: boolean | ReportPrintBorder | undefined): IStyleData['bd'] | undefined {
   if (!border) return undefined;
-  const normalized = border === true
-    ? { top: { style: 'thin', color: '#000000' }, right: { style: 'thin', color: '#000000' }, bottom: { style: 'thin', color: '#000000' }, left: { style: 'thin', color: '#000000' } }
-    : border;
-  const side = (value: { color?: string } | undefined) => value ? { s: 1, cl: { rgb: value.color ?? '#000000' } } : undefined;
+  const normalized =
+    border === true
+      ? {
+          top: { style: 'thin', color: '#000000' },
+          right: { style: 'thin', color: '#000000' },
+          bottom: { style: 'thin', color: '#000000' },
+          left: { style: 'thin', color: '#000000' },
+        }
+      : border;
+  const side = (value: { color?: string } | undefined) =>
+    value ? { s: 1, cl: { rgb: value.color ?? '#000000' } } : undefined;
   const mapped: NonNullable<IStyleData['bd']> = {};
   if (normalized.top) mapped.t = side(normalized.top);
   if (normalized.right) mapped.r = side(normalized.right);
@@ -149,17 +174,26 @@ function workbookBase(name: string, sheets: ReportPrintSheet[]): IWorkbookData {
 }
 
 export function createBlankWorkbook(name: string): IWorkbookData {
-  return printContentToUniver({
-    sheets: [{
-      id: 'sheet-01',
-      name: 'Sheet1',
-      grid: { rows: 20, cols: 8, cells: [], rowHeights: [], colWidths: [] },
-      pageConfig: { paper: 'A4', orientation: 'portrait' },
-    }],
-  }, name);
+  return printContentToUniver(
+    {
+      sheets: [
+        {
+          id: 'sheet-01',
+          name: 'Sheet1',
+          grid: { rows: 20, cols: 8, cells: [], rowHeights: [], colWidths: [] },
+          pageConfig: { paper: 'A4', orientation: 'portrait' },
+        },
+      ],
+    },
+    name,
+  );
 }
 
-function sheetToUniver(sheet: ReportPrintSheet, snapshot: IWorkbookData, targetSheet: NonNullable<IWorkbookData['sheets'][string]>) {
+function sheetToUniver(
+  sheet: ReportPrintSheet,
+  snapshot: IWorkbookData,
+  targetSheet: NonNullable<IWorkbookData['sheets'][string]>,
+) {
   const cellData: NumericArray<NumericArray<ICellData & { custom?: PrintCellCustom }>> = {};
   const columnData: NumericArray<{ w?: number }> = {};
   const rowData: NumericArray<{ h?: number }> = {};
@@ -198,8 +232,12 @@ function sheetToUniver(sheet: ReportPrintSheet, snapshot: IWorkbookData, targetS
     return range;
   });
 
-  sheet.grid.colWidths?.forEach((width, col) => { if (typeof width === 'number') columnData[col] = { w: width }; });
-  sheet.grid.rowHeights?.forEach((height, row) => { if (typeof height === 'number') rowData[row] = { h: height }; });
+  sheet.grid.colWidths?.forEach((width, col) => {
+    if (typeof width === 'number') columnData[col] = { w: width };
+  });
+  sheet.grid.rowHeights?.forEach((height, row) => {
+    if (typeof height === 'number') rowData[row] = { h: height };
+  });
 
   Object.assign(targetSheet, {
     id: sheet.id,
@@ -260,7 +298,12 @@ function snapshotSheetToGrid(sheet: SheetSnapshot, styles: IWorkbookData['styles
         ...(cell.v !== undefined ? { v: cell.v as string | number | boolean | null } : {}),
         ...(style ? { s: style } : {}),
         ...(cell.f ? { formula: String(cell.f), kind: 'formula' as const } : {}),
-        ...(styleData?.n && typeof styleData.n === 'object' && 'pattern' in styleData.n && typeof styleData.n.pattern === 'string' ? { numFmt: styleData.n.pattern } : {}),
+        ...(styleData?.n &&
+        typeof styleData.n === 'object' &&
+        'pattern' in styleData.n &&
+        typeof styleData.n.pattern === 'string'
+          ? { numFmt: styleData.n.pattern }
+          : {}),
         ...(cell.custom?.printImage ? { image: cell.custom.printImage } : {}),
         ...(cell.custom?.printKind ? { kind: cell.custom.printKind } : {}),
         ...(cell.custom?.printDatasetKey ? { datasetKey: cell.custom.printDatasetKey } : {}),

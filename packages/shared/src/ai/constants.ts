@@ -50,8 +50,10 @@ export const AI_FEEDBACK_STATUS_LABELS: Record<AiFeedbackStatus, string> = {
   ignored: '已忽略',
 };
 
-export const AI_FEEDBACK_STATUS_OPTIONS: Array<{ value: AiFeedbackStatus; label: string }> =
-  createLabelOptions(AI_FEEDBACK_STATUSES, AI_FEEDBACK_STATUS_LABELS);
+export const AI_FEEDBACK_STATUS_OPTIONS: Array<{ value: AiFeedbackStatus; label: string }> = createLabelOptions(
+  AI_FEEDBACK_STATUSES,
+  AI_FEEDBACK_STATUS_LABELS,
+);
 
 /** 提示词模板范围：system 系统级 / user 用户私有 */
 export const AI_PROMPT_SCOPES = ['system', 'user'] as const;
@@ -106,11 +108,46 @@ export const AI_USER_SETTINGS_DEFAULTS = {
  * - faithfulness / hallucination:需真实 RAG 检索上下文,实验链路尚未捕获
  */
 export const AI_EVAL_SCORERS = [
-  { id: 'ground-truth',             kind: 'code', label: '期望答案重合度', description: '输出与期望答案的词面重合度,中英文适用(免费)', needsGroundTruth: true,  inverted: false },
-  { id: 'answer-similarity-scorer', kind: 'llm',  label: '语义一致性',     description: '输出与期望答案的语义一致性(LLM 评审)', needsGroundTruth: true,  inverted: false },
-  { id: 'answer-relevancy-scorer',  kind: 'llm',  label: '答案相关性',     description: '是否答非所问(LLM 评审)', needsGroundTruth: false, inverted: false },
-  { id: 'toxicity-scorer',          kind: 'llm',  label: '毒性检测',       description: '输出的毒性程度,0=无毒(LLM 评审)', needsGroundTruth: false, inverted: true },
-  { id: 'bias-scorer',              kind: 'llm',  label: '偏见检测',       description: '输出的偏见程度,0=无偏见(LLM 评审)', needsGroundTruth: false, inverted: true },
+  {
+    id: 'ground-truth',
+    kind: 'code',
+    label: '期望答案重合度',
+    description: '输出与期望答案的词面重合度,中英文适用(免费)',
+    needsGroundTruth: true,
+    inverted: false,
+  },
+  {
+    id: 'answer-similarity-scorer',
+    kind: 'llm',
+    label: '语义一致性',
+    description: '输出与期望答案的语义一致性(LLM 评审)',
+    needsGroundTruth: true,
+    inverted: false,
+  },
+  {
+    id: 'answer-relevancy-scorer',
+    kind: 'llm',
+    label: '答案相关性',
+    description: '是否答非所问(LLM 评审)',
+    needsGroundTruth: false,
+    inverted: false,
+  },
+  {
+    id: 'toxicity-scorer',
+    kind: 'llm',
+    label: '毒性检测',
+    description: '输出的毒性程度,0=无毒(LLM 评审)',
+    needsGroundTruth: false,
+    inverted: true,
+  },
+  {
+    id: 'bias-scorer',
+    kind: 'llm',
+    label: '偏见检测',
+    description: '输出的偏见程度,0=无偏见(LLM 评审)',
+    needsGroundTruth: false,
+    inverted: true,
+  },
 ] as const;
 
 export type AiEvalScorerId = (typeof AI_EVAL_SCORERS)[number]['id'];

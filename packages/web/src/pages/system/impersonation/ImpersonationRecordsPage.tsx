@@ -25,7 +25,9 @@ const STATUS_COLORS: Record<ImpersonationStatus, TagColor> = {
 };
 
 export default function ImpersonationRecordsPage() {
-  const { sort, sortColumn, changeSort } = useServerTableSort(impersonationSortFields, { defaultSort: { sortBy: 'startedAt', sortOrder: 'desc' } });
+  const { sort, sortColumn, changeSort } = useServerTableSort(impersonationSortFields, {
+    defaultSort: { sortBy: 'startedAt', sortOrder: 'desc' },
+  });
   const { hasPermission } = usePermission();
   const page = useListPage({
     contract: impersonationContract,
@@ -48,17 +50,36 @@ export default function ImpersonationRecordsPage() {
   };
 
   const columns: ColumnProps<ImpersonationSession>[] = [
-    { title: '操作人', dataIndex: 'impersonatorName', width: 160, render: (v: string, r) => <UserDisplayCell username={v} nickname={r.impersonatorNickname} /> },
-    { title: '目标用户', dataIndex: 'targetUsername', width: 160, render: (v: string, r) => <UserDisplayCell username={v} nickname={r.targetNickname} /> },
+    {
+      title: '操作人',
+      dataIndex: 'impersonatorName',
+      width: 160,
+      render: (v: string, r) => <UserDisplayCell username={v} nickname={r.impersonatorNickname} />,
+    },
+    {
+      title: '目标用户',
+      dataIndex: 'targetUsername',
+      width: 160,
+      render: (v: string, r) => <UserDisplayCell username={v} nickname={r.targetNickname} />,
+    },
     {
       title: '模式',
       dataIndex: 'readOnly',
       width: 90,
-      render: (readOnly: boolean) => <Tag size="small" color={readOnly ? 'blue' : 'red'}>{readOnly ? '只读' : '可操作'}</Tag>,
+      render: (readOnly: boolean) => (
+        <Tag size="small" color={readOnly ? 'blue' : 'red'}>
+          {readOnly ? '只读' : '可操作'}
+        </Tag>
+      ),
     },
     { title: '原因', dataIndex: 'reason', minWidth: 220, render: renderEllipsis },
     { title: 'IP 地址', dataIndex: 'ip', width: 130, render: renderEllipsis },
-    { title: '地点', dataIndex: 'location', width: 150, render: (v: string | null) => renderEllipsis(v ?? EMPTY_PLACEHOLDER) },
+    {
+      title: '地点',
+      dataIndex: 'location',
+      width: 150,
+      render: (v: string | null) => renderEllipsis(v ?? EMPTY_PLACEHOLDER),
+    },
     { ...dateTimeColumn('开始时间', 'startedAt'), ...sortColumn('startedAt') },
     { ...dateTimeColumn('到期时间', 'expiresAt'), ...sortColumn('expiresAt') },
     dateTimeColumn('结束时间', 'endedAt', { empty: EMPTY_PLACEHOLDER }),
@@ -73,7 +94,11 @@ export default function ImpersonationRecordsPage() {
       dataIndex: 'status',
       width: 90,
       fixed: 'right',
-      render: (v: ImpersonationStatus) => <Tag size="small" color={STATUS_COLORS[v]}>{IMPERSONATION_STATUS_LABELS[v]}</Tag>,
+      render: (v: ImpersonationStatus) => (
+        <Tag size="small" color={STATUS_COLORS[v]}>
+          {IMPERSONATION_STATUS_LABELS[v]}
+        </Tag>
+      ),
     },
     createOperationColumn<ImpersonationSession>({
       width: 120,

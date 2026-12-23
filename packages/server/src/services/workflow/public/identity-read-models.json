@@ -2,296 +2,153 @@
   "lib/workflow-jobs/handlers/schedule-launch.ts": {
     "purpose": "Workflow commands verify actor existence and resolve routing or display labels; identity writes are forbidden.",
     "tables": {
-      "users": [
-        "id",
-        "status",
-        "tenantId",
-        "username"
-      ]
+      "users": ["id", "status", "tenantId", "username"]
     }
   },
   "services/workflow/instances/admin-ops.ts": {
     "purpose": "Workflow commands verify actor existence and resolve routing or display labels; identity writes are forbidden.",
     "tables": {
-      "users": [
-        "id"
-      ]
+      "users": ["id"]
     }
   },
   "services/workflow/instances/cc-urge.ts": {
     "purpose": "Urge records snapshot the notified assignee and history falls back to the task assignee; identity writes are forbidden.",
     "tables": {
-      "users": [
-        "id",
-        "nickname",
-        "username"
-      ]
+      "users": ["id", "nickname", "username"]
     }
   },
   "services/workflow/instances/drafts.ts": {
     "purpose": "Workflow commands verify actor existence and resolve routing or display labels; identity writes are forbidden.",
     "tables": {
-      "users": [
-        "id",
-        "status"
-      ]
+      "users": ["id", "status"]
     }
   },
   "services/workflow/instances/lifecycle.ts": {
     "purpose": "Workflow commands verify actor existence and resolve routing or display labels; identity writes are forbidden.",
     "tables": {
-      "users": [
-        "id",
-        "status",
-        "tenantId"
-      ]
+      "users": ["id", "status", "tenantId"]
     }
   },
   "services/workflow/instances/queries.ts": {
     "purpose": "Read-only workflow lists and diagnostics join actor labels.",
     "tables": {
-      "users": [
-        "avatar",
-        "departmentId",
-        "id",
-        "nickname",
-        "username"
-      ]
+      "users": ["avatar", "departmentId", "id", "nickname", "username"]
     }
   },
   "services/workflow/instances/task-list-queries.ts": {
     "purpose": "Join the initiator nickname and avatar in workflow task lists.",
     "tables": {
-      "users": [
-        "avatar",
-        "id",
-        "nickname"
-      ]
+      "users": ["avatar", "id", "nickname"]
     }
   },
   "services/workflow/instances/subprocess.ts": {
     "purpose": "Workflow commands verify actor existence and resolve routing or display labels; identity writes are forbidden.",
     "tables": {
-      "users": [
-        "id"
-      ]
+      "users": ["id"]
     }
   },
   "services/workflow/instances/task-actions.ts": {
     "purpose": "Workflow commands verify actor existence and resolve routing or display labels; identity writes are forbidden.",
     "tables": {
-      "users": [
-        "id",
-        "nickname",
-        "username"
-      ]
+      "users": ["id", "nickname", "username"]
     }
   },
   "services/workflow/workflow-analytics.service.ts": {
     "purpose": "Read-only workflow aggregate labels and initiator department for operation data scope filtering.",
     "tables": {
-      "users": [
-        "departmentId",
-        "id",
-        "nickname",
-        "username"
-      ]
+      "users": ["departmentId", "id", "nickname", "username"]
     }
   },
   "services/workflow/workflow-assignee-resolver.service.ts": {
     "purpose": "Approval routing reads organization, roles and positions within the workflow tenant.",
     "tables": {
-      "departments": [
-        "id",
-        "leaderId",
-        "parentId",
-        "tenantId"
-      ],
-      "positions": [
-        "id",
-        "tenantId"
-      ],
-      "roleDeptScopes": [
-        "deptId",
-        "roleId"
-      ],
-      "roles": [
-        "code",
-        "id",
-        "status",
-        "tenantId"
-      ],
-      "userGroupMembers": [
-        "groupId",
-        "userId"
-      ],
-      "userGroupRoles": [
-        "groupId",
-        "roleId"
-      ],
-      "userGroups": [
-        "id",
-        "status",
-        "tenantId"
-      ],
-      "userPositions": [
-        "positionId",
-        "userId"
-      ],
-      "userRoles": [
-        "roleId",
-        "userId"
-      ],
-      "users": [
-        "departmentId",
-        "id",
-        "nickname",
-        "status",
-        "tenantId",
-        "username"
-      ]
+      "departments": ["id", "leaderId", "parentId", "tenantId"],
+      "positions": ["id", "tenantId"],
+      "roleDeptScopes": ["deptId", "roleId"],
+      "roles": ["code", "id", "status", "tenantId"],
+      "userGroupMembers": ["groupId", "userId"],
+      "userGroupRoles": ["groupId", "roleId"],
+      "userGroups": ["id", "status", "tenantId"],
+      "userPositions": ["positionId", "userId"],
+      "userRoles": ["roleId", "userId"],
+      "users": ["departmentId", "id", "nickname", "status", "tenantId", "username"]
     }
   },
   "services/workflow/workflow-automation-runtime.ts": {
     "purpose": "Workflow commands verify actor existence and resolve routing or display labels; identity writes are forbidden.",
     "tables": {
-      "users": [
-        "id",
-        "nickname",
-        "username"
-      ]
+      "users": ["id", "nickname", "username"]
     }
   },
   "services/workflow/workflow-comments.service.ts": {
     "purpose": "Comment mentions verify that recipients are enabled accounts in the instance tenant.",
     "tables": {
-      "users": [
-        "id",
-        "status",
-        "tenantId"
-      ]
+      "users": ["id", "status", "tenantId"]
     }
   },
   "services/workflow/workflow-compensations.service.ts": {
     "purpose": "Workflow commands verify actor existence and resolve routing or display labels; identity writes are forbidden.",
     "tables": {
-      "users": [
-        "id",
-        "nickname"
-      ]
+      "users": ["id", "nickname"]
     }
   },
   "services/workflow/workflow-definitions.service.ts": {
     "purpose": "Published workflow launch scope checks against actor organization membership.",
     "tables": {
-      "userRoles": [
-        "roleId",
-        "userId"
-      ],
-      "users": [
-        "departmentId",
-        "id",
-        "nickname",
-        "username"
-      ]
+      "userRoles": ["roleId", "userId"],
+      "users": ["departmentId", "id", "nickname", "username"]
     }
   },
   "services/workflow/workflow-engine-introspection.service.ts": {
     "purpose": "Read-only workflow lists and diagnostics join actor labels.",
     "tables": {
-      "users": [
-        "avatar",
-        "departmentId",
-        "id",
-        "nickname"
-      ]
+      "users": ["avatar", "departmentId", "id", "nickname"]
     }
   },
   "services/workflow/workflow-launch-access.ts": {
     "purpose": "Published workflow launch scope checks against actor organization membership.",
     "tables": {
-      "userRoles": [
-        "roleId",
-        "userId"
-      ],
-      "users": [
-        "departmentId",
-        "id"
-      ]
+      "userRoles": ["roleId", "userId"],
+      "users": ["departmentId", "id"]
     }
   },
   "services/workflow/workflow-numbering.service.ts": {
     "purpose": "Business number labels use tenant, actor and department display data.",
     "tables": {
-      "departments": [
-        "code",
-        "id",
-        "name"
-      ],
-      "tenants": [
-        "code",
-        "id"
-      ],
-      "users": [
-        "departmentId",
-        "id",
-        "nickname",
-        "tenantId",
-        "username"
-      ]
+      "departments": ["code", "id", "name"],
+      "tenants": ["code", "id"],
+      "users": ["departmentId", "id", "nickname", "tenantId", "username"]
     }
   },
   "services/workflow/workflow-print.service.ts": {
     "purpose": "Authorized print rendering resolves actor and department labels.",
     "tables": {
-      "departments": [
-        "id",
-        "name"
-      ],
-      "users": [
-        "id"
-      ]
+      "departments": ["id", "name"],
+      "users": ["id"]
     }
   },
   "services/workflow/workflow-schedules.service.ts": {
     "purpose": "Workflow commands verify actor existence and resolve routing or display labels; identity writes are forbidden.",
     "tables": {
-      "users": [
-        "id",
-        "nickname"
-      ]
+      "users": ["id", "nickname"]
     }
   },
   "services/workflow/workflow-selectable-users.service.ts": {
     "purpose": "Workflow collaboration directory exposes minimal user and department labels without management permissions.",
     "tables": {
-      "departments": [
-        "id",
-        "name",
-        "parentId",
-        "sort",
-        "status"
-      ]
+      "departments": ["id", "name", "parentId", "sort", "status"]
     }
   },
   "services/workflow/workflow-simulation.service.ts": {
     "purpose": "Workflow commands verify actor existence and resolve routing or display labels; identity writes are forbidden.",
     "tables": {
-      "users": [
-        "id",
-        "nickname",
-        "status",
-        "username"
-      ]
+      "users": ["id", "nickname", "status", "username"]
     }
   },
   "services/workflow/workflow-access.ts": {
     "purpose": "Enforce monitoring scope with the authorized initiator department or owner predicate.",
     "tables": {
-      "users": [
-        "departmentId",
-        "id"
-      ]
+      "users": ["departmentId", "id"]
     }
   }
 }

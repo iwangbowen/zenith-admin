@@ -2,7 +2,11 @@ import { desc } from 'drizzle-orm';
 import { db } from '../../../db/index';
 import { paymentDisputes } from '../../../db/schema';
 import { buildDisputesWhere, type ListDisputesQuery } from '../payment-dispute.service';
-import { PAYMENT_CHANNEL_LABELS, PAYMENT_DISPUTE_STATUS_LABELS, PAYMENT_DISPUTE_TYPE_LABELS } from '@zenith/shared/payment';
+import {
+  PAYMENT_CHANNEL_LABELS,
+  PAYMENT_DISPUTE_STATUS_LABELS,
+  PAYMENT_DISPUTE_TYPE_LABELS,
+} from '@zenith/shared/payment';
 import { defineExport } from '../../../lib/export-center/registry';
 import { RETENTION_7_DAYS } from '../../../lib/export-center/presets';
 import type { ExportColumn } from '../../../lib/export-center/types';
@@ -24,7 +28,10 @@ const columns: ExportColumn[] = [
   { key: 'createdAt', header: '创建时间', width: 20, type: 'datetime' },
 ];
 
-export const paymentDisputesExportDefinition = defineExport<ListDisputesQuery & Record<string, unknown>, Record<string, unknown>>({
+export const paymentDisputesExportDefinition = defineExport<
+  ListDisputesQuery & Record<string, unknown>,
+  Record<string, unknown>
+>({
   entity: 'payment.disputes',
   moduleName: '交易投诉',
   filenamePrefix: '投诉工单',
@@ -36,5 +43,10 @@ export const paymentDisputesExportDefinition = defineExport<ListDisputesQuery & 
   columns,
   countRows: async (query) => await db.$count(paymentDisputes, await buildDisputesWhere(query)),
   streamRows: async (query) =>
-    db.select().from(paymentDisputes).where(await buildDisputesWhere(query)).orderBy(desc(paymentDisputes.id)).limit(EXPORT_LIMIT + 1),
+    db
+      .select()
+      .from(paymentDisputes)
+      .where(await buildDisputesWhere(query))
+      .orderBy(desc(paymentDisputes.id))
+      .limit(EXPORT_LIMIT + 1),
 });

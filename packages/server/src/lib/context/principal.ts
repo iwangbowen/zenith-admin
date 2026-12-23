@@ -42,10 +42,7 @@ export function currentCmsOpenApiAccess(): CmsOpenApiAccessContext | undefined {
   return cmsOpenApiAccessStore.getStore();
 }
 
-export function runWithCmsOpenApiAccess<T>(
-  access: CmsOpenApiAccessContext,
-  fn: () => T | Promise<T>,
-): Promise<T> {
+export function runWithCmsOpenApiAccess<T>(access: CmsOpenApiAccessContext, fn: () => T | Promise<T>): Promise<T> {
   return Promise.resolve(cmsOpenApiAccessStore.run(access, fn));
 }
 

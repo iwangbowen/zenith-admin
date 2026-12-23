@@ -28,7 +28,10 @@ export async function seedMenus(ctx: SeedContext): Promise<void> {
     visible: row.visible,
     featureKey: row.featureKey ?? null,
   }));
-  const insertedMenus = await db.insert(menus).overridingSystemValue().values(menuRows)
+  const insertedMenus = await db
+    .insert(menus)
+    .overridingSystemValue()
+    .values(menuRows)
     .onConflictDoNothing({ target: menus.id })
     .returning({ id: menus.id });
   // 手工创建的菜单从 100000 起分配 id，避免与后续新增的 seed 菜单（当前最大 15021）撞 id

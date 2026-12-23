@@ -29,5 +29,6 @@ export const positionsExportDefinition = defineExport({
   columns,
   prepareQuery: async (query) => positionListQuery.omit({ page: true, pageSize: true }).parse(query),
   countRows: async (query) => db.$count(positions, buildPositionsWhere(query)),
-  streamRows: async (query) => db.select().from(positions).where(buildPositionsWhere(query)).orderBy(asc(positions.sort), asc(positions.id)),
+  streamRows: async (query) =>
+    db.select().from(positions).where(buildPositionsWhere(query)).orderBy(asc(positions.sort), asc(positions.id)),
 });

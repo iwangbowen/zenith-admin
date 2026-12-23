@@ -11,4 +11,3 @@ export async function searchGlobal(query: QueryOutputOf<typeof globalSearchContr
     failedTypes,
   };
 }
-

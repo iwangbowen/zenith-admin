@@ -1,12 +1,21 @@
 // ─── 显隐规则编辑器（含条件值编辑，支持一层嵌套条件组）（拆分自 FieldConfigPanel.tsx）───
 import { Button, Input, InputNumber, Select, Switch, Typography, RadioGroup, Radio } from '@douyinfe/semi-ui';
 import { Plus, Trash2, FolderPlus } from 'lucide-react';
-import type { WorkflowFormField, WorkflowFieldVisibilityCondition, WorkflowFieldVisibilityRule } from '@zenith/shared/workflow';
+import type {
+  WorkflowFormField,
+  WorkflowFieldVisibilityCondition,
+  WorkflowFieldVisibilityRule,
+} from '@zenith/shared/workflow';
 import { isWorkflowRuleGroup } from '@zenith/shared/workflow';
 import { NO_VALUE_OPERATORS, formatVisibilityValue, operatorsForField } from './helpers';
 
 // 根据依赖字段类型与操作符渲染合适的「值」编辑器
-function ConditionValueEditor({ refField, operator, value, onChange }: Readonly<{
+function ConditionValueEditor({
+  refField,
+  operator,
+  value,
+  onChange,
+}: Readonly<{
   refField: WorkflowFormField | undefined;
   operator: string;
   value: unknown;
@@ -20,8 +29,12 @@ function ConditionValueEditor({ refField, operator, value, onChange }: Readonly<
     return (
       <Select
         value={value === true ? 'true' : value === false ? 'false' : undefined}
-        onChange={(v) => onChange(v === 'true')} style={{ width: '100%' }}
-        optionList={[{ value: 'true', label: '是 / 开' }, { value: 'false', label: '否 / 关' }]}
+        onChange={(v) => onChange(v === 'true')}
+        style={{ width: '100%' }}
+        optionList={[
+          { value: 'true', label: '是 / 开' },
+          { value: 'false', label: '否 / 关' },
+        ]}
         placeholder="选择开关状态"
       />
     );
@@ -31,28 +44,42 @@ function ConditionValueEditor({ refField, operator, value, onChange }: Readonly<
       <InputNumber
         value={value as number | undefined}
         onChange={(v) => onChange(v === '' || v === undefined ? undefined : Number(v))}
-        style={{ width: '100%' }} placeholder="输入数值"
+        style={{ width: '100%' }}
+        placeholder="输入数值"
       />
     );
   }
   if (options.length > 0 && (type === 'select' || type === 'radio' || type === 'multiSelect' || type === 'checkbox')) {
     if (operator === 'in') {
       const arr = Array.isArray(value)
-        ? value as string[]
-        : (typeof value === 'string' && value ? value.split(',').map(s => s.trim()).filter(Boolean) : []);
+        ? (value as string[])
+        : typeof value === 'string' && value
+          ? value
+              .split(',')
+              .map((s) => s.trim())
+              .filter(Boolean)
+          : [];
       return (
         <Select
-          multiple maxTagCount={1} showRestTagsPopover value={arr} onChange={(v) => onChange(v)} style={{ width: '100%' }}
-          optionList={options.map(o => ({ value: o, label: o }))}
+          multiple
+          maxTagCount={1}
+          showRestTagsPopover
+          value={arr}
+          onChange={(v) => onChange(v)}
+          style={{ width: '100%' }}
+          optionList={options.map((o) => ({ value: o, label: o }))}
           placeholder="选择一个或多个值"
         />
       );
     }
     return (
       <Select
-        value={value as string | undefined} onChange={onChange} style={{ width: '100%' }}
-        optionList={options.map(o => ({ value: o, label: o }))}
-        showClear placeholder="选择值"
+        value={value as string | undefined}
+        onChange={onChange}
+        style={{ width: '100%' }}
+        optionList={options.map((o) => ({ value: o, label: o }))}
+        showClear
+        placeholder="选择值"
       />
     );
   }
@@ -144,45 +171,59 @@ export function VisibilityRulesEditor({
 
   const addRuleToGroup = (index: number) => {
     if (!group) return;
-    setGroup(group.logic, group.rules.map((r, i) =>
-      i === index && isWorkflowRuleGroup(r) ? { ...r, rules: [...r.rules, newRule()] } : r));
+    setGroup(
+      group.logic,
+      group.rules.map((r, i) => (i === index && isWorkflowRuleGroup(r) ? { ...r, rules: [...r.rules, newRule()] } : r)),
+    );
   };
 
   const setSubGroupLogic = (index: number, logic: 'and' | 'or') => {
     if (!group) return;
-    setGroup(group.logic, group.rules.map((r, i) =>
-      i === index && isWorkflowRuleGroup(r) ? { ...r, logic } : r));
+    setGroup(
+      group.logic,
+      group.rules.map((r, i) => (i === index && isWorkflowRuleGroup(r) ? { ...r, logic } : r)),
+    );
   };
 
   // 单条条件行（顶层或子组内通用）
   const renderConditionRow = (rule: WorkflowFieldVisibilityCondition, path: number[], removable: boolean) => {
-    const refField = conditionFields.find(f => f.key === rule.field);
+    const refField = conditionFields.find((f) => f.key === rule.field);
     const opList = operatorsForField(refField);
     return (
-      <div className="fd-form-config__visibility" key={`rule-${path.join('-')}-${rule.field}`} style={{ position: 'relative' }}>
+      <div
+        className="fd-form-config__visibility"
+        key={`rule-${path.join('-')}-${rule.field}`}
+        style={{ position: 'relative' }}
+      >
         <div className="fd-form-config__field">
           <Typography.Text size="small">当字段</Typography.Text>
           <Select
             value={rule.field}
             onChange={(v) => {
-              const nextField = conditionFields.find(f => f.key === v);
+              const nextField = conditionFields.find((f) => f.key === v);
               const nextOps = operatorsForField(nextField);
-              const keepOp = nextOps.some(o => o.value === rule.operator) ? rule.operator : nextOps[0].value;
-              updateRuleAt(path, { field: v as string, operator: keepOp as WorkflowFieldVisibilityCondition['operator'], value: '' });
+              const keepOp = nextOps.some((o) => o.value === rule.operator) ? rule.operator : nextOps[0].value;
+              updateRuleAt(path, {
+                field: v as string,
+                operator: keepOp as WorkflowFieldVisibilityCondition['operator'],
+                value: '',
+              });
             }}
             placeholder="请选择字段"
             style={{ width: '100%' }}
-            optionList={conditionFields.map(f => ({ value: f.key, label: f.label }))}
+            optionList={conditionFields.map((f) => ({ value: f.key, label: f.label }))}
           />
         </div>
         <div className="fd-form-config__field">
           <Typography.Text size="small">条件</Typography.Text>
           <Select
             value={rule.operator}
-            onChange={(v) => updateRuleAt(path, {
-              operator: v as WorkflowFieldVisibilityCondition['operator'],
-              ...(NO_VALUE_OPERATORS.has(v as string) ? { value: '' } : {}),
-            })}
+            onChange={(v) =>
+              updateRuleAt(path, {
+                operator: v as WorkflowFieldVisibilityCondition['operator'],
+                ...(NO_VALUE_OPERATORS.has(v as string) ? { value: '' } : {}),
+              })
+            }
             placeholder="请选择条件"
             style={{ width: '100%' }}
             optionList={opList}
@@ -216,7 +257,9 @@ export function VisibilityRulesEditor({
   return (
     <>
       <div className="fd-form-config__field fd-form-config__field--inline">
-        <Typography.Text strong size="small">{toggleLabel}</Typography.Text>
+        <Typography.Text strong size="small">
+          {toggleLabel}
+        </Typography.Text>
         <Switch checked={enabled} onChange={toggle} size="small" />
       </div>
 
@@ -248,13 +291,24 @@ export function VisibilityRulesEditor({
                       <Radio value="or">或</Radio>
                     </RadioGroup>
                     <Button
-                      size="small" type="danger" theme="borderless" icon={<Trash2 size={12} />}
-                      onClick={() => removeRuleAt([index])} aria-label="删除条件组"
+                      size="small"
+                      type="danger"
+                      theme="borderless"
+                      icon={<Trash2 size={12} />}
+                      onClick={() => removeRuleAt([index])}
+                      aria-label="删除条件组"
                     />
                   </div>
                   {rule.rules.map((sub, j) =>
-                    isWorkflowRuleGroup(sub) ? null : renderConditionRow(sub, [index, j], true))}
-                  <Button size="small" type="tertiary" theme="borderless" icon={<Plus size={12} />} onClick={() => addRuleToGroup(index)}>
+                    isWorkflowRuleGroup(sub) ? null : renderConditionRow(sub, [index, j], true),
+                  )}
+                  <Button
+                    size="small"
+                    type="tertiary"
+                    theme="borderless"
+                    icon={<Plus size={12} />}
+                    onClick={() => addRuleToGroup(index)}
+                  >
                     组内加条件
                   </Button>
                 </div>

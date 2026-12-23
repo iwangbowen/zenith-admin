@@ -21,7 +21,6 @@ export const wikiStatsKeys = {
   ops: contractKey(wikiStatsContract.ops),
 };
 
-
 export type WikiGovernanceDocListParams = Omit<NonNullable<QueryOf<typeof wikiGovernanceContract.listDocs>>, 'kind'>;
 
 export const wikiGovernanceKeys = {

@@ -29,9 +29,7 @@ const READONLY_SQL_RE = /^(select|with|explain|show|table|values)\b/i;
 /** 判断整段 SQL 是否只含只读查询语句（按分号切分逐条判定，忽略注释、空语句与字符串内的分号） */
 export function isReadOnlySql(text: string): boolean {
   // 字符串字面量置空，避免 'a;b' 里的分号干扰切分；$$ 块同理
-  const sanitized = text
-    .replace(/'(?:[^']|'')*'/g, "''")
-    .replace(/\$\$[\s\S]*?\$\$/g, '$$$$');
+  const sanitized = text.replace(/'(?:[^']|'')*'/g, "''").replace(/\$\$[\s\S]*?\$\$/g, '$$$$');
   const statements = sanitized.split(';');
   let checkedAny = false;
   for (const statement of statements) {
@@ -72,37 +70,22 @@ export function buildUpdateSql(
     .map(([k, v]) => quoteSqlIdent(k) + ' = ' + sqlLiteral(v))
     .join(' AND ');
   return (
-    'UPDATE ' + quoteSqlIdent(schema) + '.' + quoteSqlIdent(table) +
-    ' SET ' + setExpr + ' WHERE ' + whereExpr + ';'
+    'UPDATE ' + quoteSqlIdent(schema) + '.' + quoteSqlIdent(table) + ' SET ' + setExpr + ' WHERE ' + whereExpr + ';'
   );
 }
 
-export function buildInsertSql(
-  schema: string,
-  table: string,
-  row: Record<string, unknown>,
-): string {
+export function buildInsertSql(schema: string, table: string, row: Record<string, unknown>): string {
   const entries = Object.entries(row).filter(([k]) => !k.startsWith('__'));
   const cols = entries.map(([k]) => quoteSqlIdent(k)).join(', ');
   const vals = entries.map(([, v]) => sqlLiteral(v)).join(', ');
-  return (
-    'INSERT INTO ' + quoteSqlIdent(schema) + '.' + quoteSqlIdent(table) +
-    ' (' + cols + ') VALUES (' + vals + ');'
-  );
+  return 'INSERT INTO ' + quoteSqlIdent(schema) + '.' + quoteSqlIdent(table) + ' (' + cols + ') VALUES (' + vals + ');';
 }
 
-export function buildDeleteSql(
-  schema: string,
-  table: string,
-  pk: Record<string, unknown>,
-): string {
+export function buildDeleteSql(schema: string, table: string, pk: Record<string, unknown>): string {
   const whereExpr = Object.entries(pk)
     .map(([k, v]) => quoteSqlIdent(k) + ' = ' + sqlLiteral(v))
     .join(' AND ');
-  return (
-    'DELETE FROM ' + quoteSqlIdent(schema) + '.' + quoteSqlIdent(table) +
-    ' WHERE ' + whereExpr + ';'
-  );
+  return 'DELETE FROM ' + quoteSqlIdent(schema) + '.' + quoteSqlIdent(table) + ' WHERE ' + whereExpr + ';';
 }
 
 interface DdlColumn {
@@ -128,9 +111,5 @@ export function generateCreateTableDdl(
   if (primaryKey.length > 0) {
     colLines.push(`  PRIMARY KEY (${primaryKey.map(quoteSqlIdent).join(', ')})`);
   }
-  return (
-    `CREATE TABLE ${quoteSqlIdent(schema)}.${quoteSqlIdent(table)} (\n` +
-    colLines.join(',\n') +
-    '\n);'
-  );
+  return `CREATE TABLE ${quoteSqlIdent(schema)}.${quoteSqlIdent(table)} (\n` + colLines.join(',\n') + '\n);';
 }

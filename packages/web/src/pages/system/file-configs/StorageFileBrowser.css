@@ -45,7 +45,9 @@
   border: 1px solid transparent;
   border-radius: var(--semi-border-radius-medium);
   background: transparent;
-  transition: background 0.15s ease, border-color 0.15s ease;
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease;
 }
 
 .storage-browser__object-card:hover {
@@ -150,7 +152,9 @@
   background: transparent;
   color: var(--semi-color-text-2);
   cursor: pointer;
-  transition: background 0.15s ease, color 0.15s ease;
+  transition:
+    background 0.15s ease,
+    color 0.15s ease;
 }
 
 .storage-browser__object-card-more:hover {
@@ -245,7 +249,9 @@
   border: 1px solid transparent;
   border-radius: var(--semi-border-radius-medium);
   cursor: pointer;
-  transition: background 0.15s ease, border-color 0.15s ease;
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease;
 }
 
 .storage-browser__folder-card:hover {

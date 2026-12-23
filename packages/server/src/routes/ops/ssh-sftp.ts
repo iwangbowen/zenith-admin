@@ -6,10 +6,20 @@ import { currentUser } from '../../lib/context';
 import { defineContractRoute } from '../../lib/contract-route';
 import { ErrorResponse, jsonContent, okBody, validationHook } from '../../lib/openapi-schemas';
 
-
 import { attachmentDisposition } from '../../lib/content-disposition';
 import { lazyService } from '../../lib/lazy-service';
-const { sftpHome, sftpList, sftpReadText, sftpWriteText, sftpCreate, sftpDelete, sftpRename, sftpChmod, sftpDownload, sftpUpload } = lazyService(() => import('../../services/ops/ssh-sftp.service'));
+const {
+  sftpHome,
+  sftpList,
+  sftpReadText,
+  sftpWriteText,
+  sftpCreate,
+  sftpDelete,
+  sftpRename,
+  sftpChmod,
+  sftpDownload,
+  sftpUpload,
+} = lazyService(() => import('../../services/ops/ssh-sftp.service'));
 const { assertContentLengthWithinLimit } = lazyService(() => import('../../services/ops/terminal-files.service'));
 
 /**
@@ -31,14 +41,20 @@ const homeRoute = defineContractRoute(sshSftpContract.home, {
 const listRoute = defineContractRoute(sshSftpContract.list, {
   handler: async (c) => {
     const user = currentUser();
-    return c.json(okBody(await sftpList(user.userId, Number(c.req.valid('param').profileId), c.req.valid('query').path)), 200);
+    return c.json(
+      okBody(await sftpList(user.userId, Number(c.req.valid('param').profileId), c.req.valid('query').path)),
+      200,
+    );
   },
 });
 
 const readContentRoute = defineContractRoute(sshSftpContract.content, {
   handler: async (c) => {
     const user = currentUser();
-    return c.json(okBody(await sftpReadText(user.userId, Number(c.req.valid('param').profileId), c.req.valid('query').path)), 200);
+    return c.json(
+      okBody(await sftpReadText(user.userId, Number(c.req.valid('param').profileId), c.req.valid('query').path)),
+      200,
+    );
   },
 });
 
@@ -47,7 +63,13 @@ const writeContentRoute = defineContractRoute(sshSftpContract.saveContent, {
   handler: async (c) => {
     const user = currentUser();
     const { path: filePath, content, baseEtag } = c.req.valid('json');
-    return c.json(okBody(await sftpWriteText(user.userId, Number(c.req.valid('param').profileId), filePath, content, baseEtag), '保存成功'), 200);
+    return c.json(
+      okBody(
+        await sftpWriteText(user.userId, Number(c.req.valid('param').profileId), filePath, content, baseEtag),
+        '保存成功',
+      ),
+      200,
+    );
   },
 });
 
@@ -55,7 +77,10 @@ const createEntryRoute = defineContractRoute(sshSftpContract.create, {
   handler: async (c) => {
     const user = currentUser();
     const { path: targetPath, type } = c.req.valid('json');
-    return c.json(okBody(await sftpCreate(user.userId, Number(c.req.valid('param').profileId), targetPath, type), '创建成功'), 200);
+    return c.json(
+      okBody(await sftpCreate(user.userId, Number(c.req.valid('param').profileId), targetPath, type), '创建成功'),
+      200,
+    );
   },
 });
 
@@ -63,7 +88,10 @@ const renameEntryRoute = defineContractRoute(sshSftpContract.rename, {
   handler: async (c) => {
     const user = currentUser();
     const { from, to } = c.req.valid('json');
-    return c.json(okBody(await sftpRename(user.userId, Number(c.req.valid('param').profileId), from, to), '操作成功'), 200);
+    return c.json(
+      okBody(await sftpRename(user.userId, Number(c.req.valid('param').profileId), from, to), '操作成功'),
+      200,
+    );
   },
 });
 
@@ -88,7 +116,11 @@ const downloadRoute = defineContractRoute(sshSftpContract.download, {
   responses: { 404: { content: jsonContent(ErrorResponse), description: '文件不存在' } },
   handler: async (c) => {
     const user = currentUser();
-    const { stream, fileName } = await sftpDownload(user.userId, Number(c.req.valid('param').profileId), c.req.valid('query').path);
+    const { stream, fileName } = await sftpDownload(
+      user.userId,
+      Number(c.req.valid('param').profileId),
+      c.req.valid('query').path,
+    );
     return new Response(Readable.toWeb(stream) as ReadableStream, {
       headers: {
         'Content-Type': 'application/octet-stream',

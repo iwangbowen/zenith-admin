@@ -1,15 +1,27 @@
 import { buildDashboardData, type getMockDatasetData } from '@/mocks/data/report';
-import { resolveReportWidgetQuery, type ReportDashboard, type ReportDashboardData, type ReportDatasetQueryOptions } from '@zenith/shared/report';
+import {
+  resolveReportWidgetQuery,
+  type ReportDashboard,
+  type ReportDashboardData,
+  type ReportDatasetQueryOptions,
+} from '@zenith/shared/report';
 
 export const DEMO_USER_ID = 1;
 export const DEMO_USER_NAME = '管理员';
 export const DEMO_TENANT_ID: number | null = null;
 
-export function applyDatasetQuery(data: ReturnType<typeof getMockDatasetData>, query?: Pick<ReportDatasetQueryOptions, 'limit' | 'page' | 'pageSize' | 'sortField' | 'sortOrder'>) {
+export function applyDatasetQuery(
+  data: ReturnType<typeof getMockDatasetData>,
+  query?: Pick<ReportDatasetQueryOptions, 'limit' | 'page' | 'pageSize' | 'sortField' | 'sortOrder'>,
+) {
   const rows = [...data.rows];
   if (query?.sortField && data.columns.includes(query.sortField)) {
     const dir = query.sortOrder === 'asc' ? 1 : -1;
-    rows.sort((a, b) => String(a[query.sortField!] ?? '').localeCompare(String(b[query.sortField!] ?? ''), 'zh-CN', { numeric: true }) * dir);
+    rows.sort(
+      (a, b) =>
+        String(a[query.sortField!] ?? '').localeCompare(String(b[query.sortField!] ?? ''), 'zh-CN', { numeric: true }) *
+        dir,
+    );
   }
   if (query?.page && query?.pageSize) {
     const start = (query.page - 1) * query.pageSize;

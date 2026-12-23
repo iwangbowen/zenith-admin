@@ -17,7 +17,9 @@ import { okBody, validationHook } from '../../lib/openapi-schemas';
 import { assertWorkflowCallbackSignature } from '../../lib/workflow-callback-security';
 import { getRawBody } from '../../lib/raw-body-cache';
 import { lazyService } from '../../lib/lazy-service';
-const { approveTaskByCallback, rejectTaskByCallback, requireCallbackTaskContext } = lazyService(() => import('../../services/workflow/workflow-instances.service'));
+const { approveTaskByCallback, rejectTaskByCallback, requireCallbackTaskContext } = lazyService(
+  () => import('../../services/workflow/workflow-instances.service'),
+);
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 

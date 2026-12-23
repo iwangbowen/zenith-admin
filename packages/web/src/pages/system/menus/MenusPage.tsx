@@ -18,7 +18,15 @@ import { FormStatusRadioGroup } from '@/components/FormStatusRadioGroup';
 import { useDictItems } from '@/hooks/useDictItems';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { createdAtColumn, renderEllipsis } from '../../../utils/table-columns';
-import { menuKeys, useDeleteMenu, useMenuDetail, useMenuTree, useReorderMenus, useSaveMenu, type MenuFormValues } from '@/hooks/queries/menus';
+import {
+  menuKeys,
+  useDeleteMenu,
+  useMenuDetail,
+  useMenuTree,
+  useReorderMenus,
+  useSaveMenu,
+  type MenuFormValues,
+} from '@/hooks/queries/menus';
 import { CreateButton } from '@/components/toolbar-controls';
 import { KeywordInput, StatusSelect } from '@/components/search-filters';
 import { ListSearchToolbar, useStatusToggle, useCrudOperationColumn } from '@/components/list-page';
@@ -104,12 +112,12 @@ export default function MenusPage() {
   const filterTree = useCallback((items: Menu[], kw: string, st: string): Menu[] => {
     return items.reduce<Menu[]>((acc, item) => {
       const filteredChildren = item.children?.length ? filterTree(item.children, kw, st) : [];
-      const keywordMatch = !kw || textMatches(item.title, kw) || [
-        item.name,
-        item.path,
-        item.component,
-        item.permission,
-      ].some(value => value?.toLowerCase().includes(kw.toLowerCase()));
+      const keywordMatch =
+        !kw ||
+        textMatches(item.title, kw) ||
+        [item.name, item.path, item.component, item.permission].some((value) =>
+          value?.toLowerCase().includes(kw.toLowerCase()),
+        );
       const statusMatch = !st || item.status === st;
       let mergedChildren: Menu[] | undefined;
       if (filteredChildren.length > 0) {
@@ -130,7 +138,7 @@ export default function MenusPage() {
   const filteredData = useMemo(
     () => (keyword || statusFilter ? filterTree(data, keyword, statusFilter) : data),
     // oxlint-disable-next-line react/exhaustive-deps
-    [data, keyword, statusFilter, filterTree, pinyinReady]
+    [data, keyword, statusFilter, filterTree, pinyinReady],
   );
   const canReorder = hasPermission('system:menu:update') && !keyword && !statusFilter;
   const findMenuById = useCallback((items: Menu[], id: number): Menu | undefined => {
@@ -154,11 +162,9 @@ export default function MenusPage() {
       setDropTargetId(null);
       return;
     }
-    const siblings = target.parentId === 0
-      ? data
-      : findMenuById(data, target.parentId)?.children ?? [];
-    const siblingIds = siblings.map(item => item.id);
-    const ordered = siblingIds.filter(id => id !== draggedMenuId);
+    const siblings = target.parentId === 0 ? data : (findMenuById(data, target.parentId)?.children ?? []);
+    const siblingIds = siblings.map((item) => item.id);
+    const ordered = siblingIds.filter((id) => id !== draggedMenuId);
     const targetIndex = ordered.indexOf(target.id);
     if (targetIndex < 0) return;
     ordered.splice(targetIndex, 0, draggedMenuId);
@@ -176,10 +182,8 @@ export default function MenusPage() {
 
   // 展开态跟随**表格实际渲染的** filteredData：跟未筛选的全量树比较会让筛选后
   // 已全部展开的表格仍显示「全部展开」，点击后可见区域毫无变化
-  const {
-    expandedRowKeys, setExpandedRowKeys, allRowKeys,
-    isAllExpanded, toggleExpandAll, onExpandedRowsChange,
-  } = useTreeExpansion(filteredData);
+  const { expandedRowKeys, setExpandedRowKeys, allRowKeys, isAllExpanded, toggleExpandAll, onExpandedRowsChange } =
+    useTreeExpansion(filteredData);
 
   // 有过滤条件时，数据变化后自动展开匹配节点
   useEffect(() => {
@@ -198,19 +202,15 @@ export default function MenusPage() {
 
   // 递归构建 TreeSelect 数据
   function buildTreeSelectData(items: Menu[]): TreeNodeData[] {
-    return items
-      .map((m) => ({
-        label: m.title,
-        value: m.id,
-        key: String(m.id),
-        children: m.children?.length ? buildTreeSelectData(m.children) : undefined,
-      }));
+    return items.map((m) => ({
+      label: m.title,
+      value: m.id,
+      key: String(m.id),
+      children: m.children?.length ? buildTreeSelectData(m.children) : undefined,
+    }));
   }
 
-  const parentTreeData: TreeNodeData[] = [
-    { label: '顶级', value: 0, key: '0' },
-    ...buildTreeSelectData(data),
-  ];
+  const parentTreeData: TreeNodeData[] = [{ label: '顶级', value: 0, key: '0' }, ...buildTreeSelectData(data)];
 
   const openCreate = (pid?: number) => {
     const nextParentId = pid ?? 0;
@@ -231,8 +231,14 @@ export default function MenusPage() {
   };
 
   const status = useStatusToggle<Menu>({
-    toggle: (menu, enabled) => toggleStatusMutation.mutateAsync({ id: menu.id, values: { status: enabled ? 'enabled' : 'disabled' } }),
-    confirmDisable: (menu) => ({ danger: true, title: `确认禁用菜单「${menu.title}」？`, content: '禁用后该菜单将不可访问。', okText: '确认禁用' }),
+    toggle: (menu, enabled) =>
+      toggleStatusMutation.mutateAsync({ id: menu.id, values: { status: enabled ? 'enabled' : 'disabled' } }),
+    confirmDisable: (menu) => ({
+      danger: true,
+      title: `确认禁用菜单「${menu.title}」？`,
+      content: '禁用后该菜单将不可访问。',
+      okText: '确认禁用',
+    }),
     disabled: !hasPermission('system:menu:update'),
   });
 
@@ -288,17 +294,35 @@ export default function MenusPage() {
                   setDraggedMenuId(null);
                   setDropTargetId(null);
                 }}
-                style={{ display: 'inline-flex', alignItems: 'center', marginRight: 4, cursor: 'grab', color: 'var(--semi-color-text-2)', flexShrink: 0 }}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  marginRight: 4,
+                  cursor: 'grab',
+                  color: 'var(--semi-color-text-2)',
+                  flexShrink: 0,
+                }}
               >
                 <GripVertical size={14} />
               </span>
             )}
             {row.icon && (
-              <span style={{ marginRight: 6, marginLeft: 4, display: 'flex', alignItems: 'center', color: 'var(--semi-color-text-1)', flexShrink: 0 }}>
+              <span
+                style={{
+                  marginRight: 6,
+                  marginLeft: 4,
+                  display: 'flex',
+                  alignItems: 'center',
+                  color: 'var(--semi-color-text-1)',
+                  flexShrink: 0,
+                }}
+              >
                 {renderLucideIcon(row.icon, 15)}
               </span>
             )}
-            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={String(val)}>{val}</span>
+            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={String(val)}>
+              {val}
+            </span>
           </span>
         );
       },
@@ -409,21 +433,25 @@ export default function MenusPage() {
             if (!row) return {};
             return {
               'data-menu-id': row.id,
-              onDragOver: canReorder && draggedMenuId !== null && row.id !== draggedMenuId
-                ? (event) => {
-                  event.preventDefault();
-                  setDropTargetId(row.id);
-                }
-                : undefined,
+              onDragOver:
+                canReorder && draggedMenuId !== null && row.id !== draggedMenuId
+                  ? (event) => {
+                      event.preventDefault();
+                      setDropTargetId(row.id);
+                    }
+                  : undefined,
               onDrop: canReorder
                 ? (event) => {
-                  event.preventDefault();
-                  void handleDrop(row);
-                }
+                    event.preventDefault();
+                    void handleDrop(row);
+                  }
                 : undefined,
-              style: draggedMenuId === row.id
-                ? { opacity: 0.55 }
-                : dropTargetId === row.id ? { backgroundColor: 'var(--semi-color-primary-light-default)' } : undefined,
+              style:
+                draggedMenuId === row.id
+                  ? { opacity: 0.55 }
+                  : dropTargetId === row.id
+                    ? { backgroundColor: 'var(--semi-color-primary-light-default)' }
+                    : undefined,
             };
           }}
         />
@@ -438,7 +466,9 @@ export default function MenusPage() {
           type="button"
         >
           {menuTypeItems.map((i) => (
-            <Radio key={i.value} value={i.value}>{i.label}</Radio>
+            <Radio key={i.value} value={i.value}>
+              {i.label}
+            </Radio>
           ))}
         </Form.RadioGroup>
 
@@ -457,7 +487,12 @@ export default function MenusPage() {
 
         <Row gutter={16}>
           <Col span={12}>
-            <Form.Input field="title" label="菜单名称" placeholder="请输入菜单名称" rules={[{ required: true, message: '请输入菜单名称' }]} />
+            <Form.Input
+              field="title"
+              label="菜单名称"
+              placeholder="请输入菜单名称"
+              rules={[{ required: true, message: '请输入菜单名称' }]}
+            />
           </Col>
           <Col span={12}>
             <Form.Slot label={{ text: '图标' }}>
@@ -476,7 +511,12 @@ export default function MenusPage() {
           )}
           {menuType === 'menu' && !isExternalVal && (
             <Col span={12}>
-              <Form.Input field="component" label="组件路径" placeholder="例如: users/UsersPage" rules={[{ required: true, message: '请输入组件路径' }]} />
+              <Form.Input
+                field="component"
+                label="组件路径"
+                placeholder="例如: users/UsersPage"
+                rules={[{ required: true, message: '请输入组件路径' }]}
+              />
             </Col>
           )}
           {menuType === 'menu' && !isExternalVal && (
@@ -510,7 +550,11 @@ export default function MenusPage() {
             <Col span={12}>
               <Form.RadioGroup
                 field="embed"
-                label={<Tooltip content="内嵌：在系统内以 iframe 打开外链，保留侧边栏与页签；新窗口：浏览器新标签页打开">打开方式</Tooltip>}
+                label={
+                  <Tooltip content="内嵌：在系统内以 iframe 打开外链，保留侧边栏与页签；新窗口：浏览器新标签页打开">
+                    打开方式
+                  </Tooltip>
+                }
                 type="button"
               >
                 <Radio value={false}>新窗口</Radio>
@@ -522,7 +566,11 @@ export default function MenusPage() {
             <Col span={12}>
               <Form.RadioGroup
                 field="keepAlive"
-                label={<Tooltip content="开启后，多页签模式下切换页签保留该页面状态（搜索条件、滚动位置等），关闭页签时释放">页面缓存</Tooltip>}
+                label={
+                  <Tooltip content="开启后，多页签模式下切换页签保留该页面状态（搜索条件、滚动位置等），关闭页签时释放">
+                    页面缓存
+                  </Tooltip>
+                }
                 type="button"
               >
                 <Radio value={true}>开启</Radio>
@@ -532,11 +580,7 @@ export default function MenusPage() {
           )}
           {menuType === 'menu' && (
             <Col span={12}>
-              <Form.Input
-                field="permission"
-                label="页面读权限"
-                placeholder="如：system:user:list"
-              />
+              <Form.Input field="permission" label="页面读权限" placeholder="如：system:user:list" />
             </Col>
           )}
           <Col span={12}>
@@ -551,7 +595,9 @@ export default function MenusPage() {
           <Col span={12}>
             <Form.RadioGroup field="visible" label="显示状态" type="button" rules={[{ required: true }]}>
               {menuVisibleItems.map((i) => (
-                <Radio key={i.value} value={i.value}>{i.label}</Radio>
+                <Radio key={i.value} value={i.value}>
+                  {i.label}
+                </Radio>
               ))}
             </Form.RadioGroup>
           </Col>

@@ -66,7 +66,11 @@ export async function listLevels() {
 
 /** 前台：仅启用等级（用于展示等级权益）*/
 export async function getEnabledLevels() {
-  const rows = await db.select().from(memberLevels).where(eq(memberLevels.status, 'enabled')).orderBy(asc(memberLevels.level));
+  const rows = await db
+    .select()
+    .from(memberLevels)
+    .where(eq(memberLevels.status, 'enabled'))
+    .orderBy(asc(memberLevels.level));
   return rows.map((r) => mapLevel(r));
 }
 
@@ -130,7 +134,12 @@ export async function deleteLevel(id: number) {
  * 在给定执行器（事务/连接）内应用成长值变动并按阈值自动重定级。
  * 供签到、补签、后台调整等业务在自身事务内复用，保证成长值与等级同事务一致。
  */
-export async function applyGrowthDeltaInTx(executor: DbTransaction, memberId: number, delta: number, source: 'checkin' | 'makeup' | 'admin' = 'admin'): Promise<void> {
+export async function applyGrowthDeltaInTx(
+  executor: DbTransaction,
+  memberId: number,
+  delta: number,
+  source: 'checkin' | 'makeup' | 'admin' = 'admin',
+): Promise<void> {
   const [m] = await executor
     .select({ growthValue: members.growthValue, levelId: members.levelId, tenantId: members.tenantId })
     .from(members)
@@ -150,8 +159,17 @@ export async function applyGrowthDeltaInTx(executor: DbTransaction, memberId: nu
   await executor.update(members).set({ growthValue: newGrowth, levelId }).where(eq(members.id, memberId));
   const reference = { type: 'member.member' as const, key: String(memberId) };
   await recordDomainEvent(executor, {
-    eventType: 'member.growth.changed', source: reference, subjects: [{ ...reference, role: 'primary' }], tenantId: member.tenantId,
-    payload: { reason: source, growthBefore: member.growthValue, growthAfter: newGrowth, levelBefore: member.levelId, levelAfter: levelId },
+    eventType: 'member.growth.changed',
+    source: reference,
+    subjects: [{ ...reference, role: 'primary' }],
+    tenantId: member.tenantId,
+    payload: {
+      reason: source,
+      growthBefore: member.growthValue,
+      growthAfter: newGrowth,
+      levelBefore: member.levelId,
+      levelAfter: levelId,
+    },
   });
 }
 

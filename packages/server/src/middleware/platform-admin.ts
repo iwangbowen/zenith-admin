@@ -16,15 +16,18 @@ import type { AppEnv } from '../lib/context';
  */
 export function platformAdminOnly(options?: { message?: string; onlyInMultiTenant?: boolean }) {
   const { message = '仅平台管理员可执行此操作', onlyInMultiTenant = false } = options ?? {};
-  return tagMiddleware(createMiddleware<AppEnv>(async (c, next) => {
-    if (onlyInMultiTenant && !config.multiTenantMode) {
+  return tagMiddleware(
+    createMiddleware<AppEnv>(async (c, next) => {
+      if (onlyInMultiTenant && !config.multiTenantMode) {
+        await next();
+        return;
+      }
+      const user = c.get('user');
+      if (!isPlatformAdmin(user)) {
+        return c.json(errBody(message, 403), 403);
+      }
       await next();
-      return;
-    }
-    const user = c.get('user');
-    if (!isPlatformAdmin(user)) {
-      return c.json(errBody(message, 403), 403);
-    }
-    await next();
-  }), { kind: 'platform', onlyInMultiTenant });
+    }),
+    { kind: 'platform', onlyInMultiTenant },
+  );
 }

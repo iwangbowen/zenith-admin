@@ -30,11 +30,17 @@ function createFakeTracer(): { tracer: Tracer; spans: FakeSpan[] } {
       const span: FakeSpan = {
         name,
         attributes: { ...(options.attributes ?? {}) },
-        setAttribute(key, value) { this.attributes[key] = value; },
+        setAttribute(key, value) {
+          this.attributes[key] = value;
+        },
         setStatus() {},
         recordException() {},
-        updateName(next) { this.name = next; },
-        end() { spans.push(this); },
+        updateName(next) {
+          this.name = next;
+        },
+        end() {
+          spans.push(this);
+        },
       };
       return fn(span);
     },

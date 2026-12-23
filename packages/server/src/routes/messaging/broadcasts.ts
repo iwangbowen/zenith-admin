@@ -8,7 +8,9 @@ import { okBody, validationHook } from '../../lib/openapi-schemas';
 
 import { mountCrud } from '../_crud';
 import { lazyService } from '../../lib/lazy-service';
-const { createBroadcast, deleteBroadcast, getBroadcast, listBroadcasts, sendBroadcast, updateBroadcast } = lazyService(() => import('../../services/messaging/broadcasts.service'));
+const { createBroadcast, deleteBroadcast, getBroadcast, listBroadcasts, sendBroadcast, updateBroadcast } = lazyService(
+  () => import('../../services/messaging/broadcasts.service'),
+);
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 
@@ -16,7 +18,9 @@ const sendRoute = defineContractRoute(broadcastContract.send, {
   handler: async (c) => c.json(okBody(await sendBroadcast(c.req.valid('param').id), '任务已提交'), 200),
 });
 
-mountCrud(router, broadcastContract,
+mountCrud(
+  router,
+  broadcastContract,
   {
     list: listBroadcasts,
     get: getBroadcast,

@@ -6,7 +6,8 @@ import { cleanupAbandonedExportTemps } from './temporary';
 it('reclaims only old owned export directories and preserves active or unrelated paths', async () => {
   const root = await mkdtemp(join(tmpdir(), 'temp-cleanup-test-'));
   try {
-    for (const name of ['zenith-export-a12345', 'zenith-export-b12345', 'zenith-export-unrelated']) await mkdir(join(root, name));
+    for (const name of ['zenith-export-a12345', 'zenith-export-b12345', 'zenith-export-unrelated'])
+      await mkdir(join(root, name));
     await writeFile(join(root, 'zenith-export-a12345', 'partial.csv'), 'partial');
     const old = new Date(Date.now() - 48 * 3600000);
     await utimes(join(root, 'zenith-export-a12345'), old, old);
@@ -15,5 +16,7 @@ it('reclaims only old owned export directories and preserves active or unrelated
     await expect(stat(join(root, 'zenith-export-a12345'))).rejects.toMatchObject({ code: 'ENOENT' });
     expect((await stat(join(root, 'zenith-export-b12345'))).isDirectory()).toBe(true);
     expect((await stat(join(root, 'zenith-export-unrelated'))).isDirectory()).toBe(true);
-  } finally { await rm(root, { recursive: true, force: true }); }
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
 });

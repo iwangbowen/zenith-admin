@@ -38,50 +38,69 @@ export const chatKeys = {
    */
   unreadCount: [CHAT_KEY, 'unread-count'] as const,
   /** 可订阅的运营号列表归 channels 契约所有 */
-  discoverableChannels: (params: DiscoverableChannelParams) => contractKey(channelContract.discoverable, { query: params }),
+  discoverableChannels: (params: DiscoverableChannelParams) =>
+    contractKey(channelContract.discoverable, { query: params }),
   users: (params: ChatUserSearchParams) => contractKey(chatContract.users, { query: params }),
   /**
    * 群成员与入群申请刻意不挂在 conversations 之下：
    * 那样会让「刷新会话列表」这一意图连带打掉每个会话的成员名单（前缀匹配）。
    */
   groupMembersAll: contractKey(chatContract.groupMembers),
-  groupMembers: (conversationId: number | undefined) => contractKey(chatContract.groupMembers, { params: { id: conversationId ?? 0 } }),
+  groupMembers: (conversationId: number | undefined) =>
+    contractKey(chatContract.groupMembers, { params: { id: conversationId ?? 0 } }),
   /** 群公告历史（抽屉打开时才拉取，非实时） */
-  announcementHistory: (conversationId: number | undefined) => contractKey(chatContract.announcementHistory, { params: { id: conversationId ?? 0 } }),
+  announcementHistory: (conversationId: number | undefined) =>
+    contractKey(chatContract.announcementHistory, { params: { id: conversationId ?? 0 } }),
   orgData: contractKey(chatContract.orgUsers),
   quickReplies: contractKey(chatContract.quickReplies),
   scheduledMessages: contractKey(chatContract.scheduledMessages),
   customEmojis: contractKey(chatContract.customEmojis),
   joinRequestsAll: contractKey(chatContract.joinRequests),
-  joinRequests: (conversationId: number | undefined) => contractKey(chatContract.joinRequests, { params: { id: conversationId ?? 0 } }),
+  joinRequests: (conversationId: number | undefined) =>
+    contractKey(chatContract.joinRequests, { params: { id: conversationId ?? 0 } }),
   inviteInfo: (token: string | null) => contractKey(chatContract.inviteInfo, { params: { token: token ?? '' } }),
   /** 用户侧频道消息流（聊天页频道视图），归 channels 契约所有 */
   channelMessages: (params: ChannelMessageParams) =>
-    contractKey(channelContract.messages, { params: { id: params.channelId }, query: { page: params.page, pageSize: params.pageSize } }),
+    contractKey(channelContract.messages, {
+      params: { id: params.channelId },
+      query: { page: params.page, pageSize: params.pageSize },
+    }),
 };
 
 export function useDiscoverableChannels(params: DiscoverableChannelParams, enabled = true) {
-  return useApiQuery(channelContract.discoverable, { query: params }, {
-    enabled,
-    placeholderData: keepPreviousData,
-    requestOptions: silent,
-  });
+  return useApiQuery(
+    channelContract.discoverable,
+    { query: params },
+    {
+      enabled,
+      placeholderData: keepPreviousData,
+      requestOptions: silent,
+    },
+  );
 }
 
 export function useChatUsers(params: ChatUserSearchParams, enabled = true) {
-  return useApiQuery(chatContract.users, { query: params }, {
-    staleTime: LOOKUP_STALE_TIME,
-    placeholderData: keepPreviousData,
-    enabled,
-    requestOptions: silent,
-  });
+  return useApiQuery(
+    chatContract.users,
+    { query: params },
+    {
+      staleTime: LOOKUP_STALE_TIME,
+      placeholderData: keepPreviousData,
+      enabled,
+      requestOptions: silent,
+    },
+  );
 }
 
 export function useChatGroupMembers(conversationId: number | undefined, enabled = true) {
-  return useApiQuery(chatContract.groupMembers, { params: { id: conversationId ?? 0 } }, {
-    enabled: enabled && conversationId !== undefined,
-    requestOptions: silent,
-  });
+  return useApiQuery(
+    chatContract.groupMembers,
+    { params: { id: conversationId ?? 0 } },
+    {
+      enabled: enabled && conversationId !== undefined,
+      requestOptions: silent,
+    },
+  );
 }
 
 export function useChatOrgData(enabled = true) {
@@ -90,10 +109,14 @@ export function useChatOrgData(enabled = true) {
 
 /** 群公告历史：抽屉打开时才拉取，非实时数据 */
 export function useChatAnnouncementHistory(conversationId: number | undefined, enabled = true) {
-  return useApiQuery(chatContract.announcementHistory, { params: { id: conversationId ?? 0 } }, {
-    enabled: enabled && conversationId !== undefined,
-    requestOptions: silent,
-  });
+  return useApiQuery(
+    chatContract.announcementHistory,
+    { params: { id: conversationId ?? 0 } },
+    {
+      enabled: enabled && conversationId !== undefined,
+      requestOptions: silent,
+    },
+  );
 }
 
 export function useDeleteChatAnnouncementHistory() {
@@ -233,11 +256,15 @@ export function useResetChatGroupInvite() {
 }
 
 export function useChatInviteInfo(token: string | null) {
-  return useApiQuery(chatContract.inviteInfo, { params: { token: token ?? '' } }, {
-    enabled: !!token,
-    retry: false,
-    requestOptions: silent,
-  });
+  return useApiQuery(
+    chatContract.inviteInfo,
+    { params: { token: token ?? '' } },
+    {
+      enabled: !!token,
+      retry: false,
+      requestOptions: silent,
+    },
+  );
 }
 
 /** 入群成功后多出一个会话；若走审批则只是提交申请，会话列表刷新一次也无妨 */
@@ -250,10 +277,14 @@ export function useJoinChatByInvite() {
 }
 
 export function useChatJoinRequests(conversationId: number | undefined, enabled = true) {
-  return useApiQuery(chatContract.joinRequests, { params: { id: conversationId ?? 0 } }, {
-    enabled: enabled && conversationId !== undefined,
-    requestOptions: silent,
-  });
+  return useApiQuery(
+    chatContract.joinRequests,
+    { params: { id: conversationId ?? 0 } },
+    {
+      enabled: enabled && conversationId !== undefined,
+      requestOptions: silent,
+    },
+  );
 }
 
 /**
@@ -296,10 +327,14 @@ export function useCreateChatGroup() {
 }
 
 export function useChannelMessages(params: ChannelMessageParams) {
-  return useApiQuery(channelContract.messages, {
-    params: { id: params.channelId },
-    query: { page: params.page, pageSize: params.pageSize },
-  }, { requestOptions: silent });
+  return useApiQuery(
+    channelContract.messages,
+    {
+      params: { id: params.channelId },
+      query: { page: params.page, pageSize: params.pageSize },
+    },
+    { requestOptions: silent },
+  );
 }
 
 /**
@@ -314,8 +349,10 @@ export function useChatUnreadCount() {
   const qc = useQueryClient();
   return useQuery({
     queryKey: chatKeys.unreadCount,
-    queryFn: () => qc.fetchQuery(conversationsQueryOptions())
-      .then((list) => (list ?? []).reduce((sum, c) => sum + (c.unreadCount ?? 0), 0)),
+    queryFn: () =>
+      qc
+        .fetchQuery(conversationsQueryOptions())
+        .then((list) => (list ?? []).reduce((sum, c) => sum + (c.unreadCount ?? 0), 0)),
   });
 }
 

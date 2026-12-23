@@ -13,7 +13,11 @@ import { mapChatMessage, fetchUserBrief, listConversationMemberIds, ensureMessag
 export async function aggregateReactions(messageIds: number[]): Promise<Map<number, ChatReactionGroup[]>> {
   if (messageIds.length === 0) return new Map();
   const rows = await db
-    .select({ messageId: chatMessageReactions.messageId, emoji: chatMessageReactions.emoji, userId: chatMessageReactions.userId })
+    .select({
+      messageId: chatMessageReactions.messageId,
+      emoji: chatMessageReactions.emoji,
+      userId: chatMessageReactions.userId,
+    })
     .from(chatMessageReactions)
     .where(inArray(chatMessageReactions.messageId, messageIds));
 
@@ -27,7 +31,10 @@ export async function aggregateReactions(messageIds: number[]): Promise<Map<numb
 
   const result = new Map<number, ChatReactionGroup[]>();
   for (const [msgId, emojiMap] of map) {
-    result.set(msgId, [...emojiMap.entries()].map(([emoji, userIds]) => ({ emoji, count: userIds.length, userIds })));
+    result.set(
+      msgId,
+      [...emojiMap.entries()].map(([emoji, userIds]) => ({ emoji, count: userIds.length, userIds })),
+    );
   }
   return result;
 }
@@ -88,7 +95,8 @@ export async function submitVote(messageId: number, optionIds: string[]): Promis
   const validOptionIds = new Set(voteData.options.map((o) => o.id));
   const sanitized = optionIds.filter((id) => validOptionIds.has(id));
   if (sanitized.length === 0) throw new HTTPException(400, { message: '请选择有效选项' });
-  if (!voteData.isMultiple && sanitized.length > 1) throw new HTTPException(400, { message: '单选投票只能选择一个选项' });
+  if (!voteData.isMultiple && sanitized.length > 1)
+    throw new HTTPException(400, { message: '单选投票只能选择一个选项' });
 
   const currentUserRow = await db.query.users.findFirst({
     where: eq(users.id, me.userId),
@@ -103,14 +111,13 @@ export async function submitVote(messageId: number, optionIds: string[]): Promis
   const nextVoteData: ChatVoteData = { ...voteData, votes: updatedVotes };
   const nextExtra: ChatMessageExtra = { ...extra, voteData: nextVoteData };
 
-  const [updated] = await db.update(chatMessages)
+  const [updated] = await db
+    .update(chatMessages)
     .set({ extra: nextExtra })
     .where(eq(chatMessages.id, messageId))
     .returning();
 
-  const sender = updated.senderId
-    ? await fetchUserBrief(updated.senderId)
-    : null;
+  const sender = updated.senderId ? await fetchUserBrief(updated.senderId) : null;
 
   const updatedMsg = mapChatMessage(updated, sender ?? null);
 

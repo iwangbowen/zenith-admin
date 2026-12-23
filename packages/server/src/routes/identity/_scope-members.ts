@@ -16,14 +16,9 @@ const { listScopeMembers } = lazyService(() => import('../../services/identity/u
 
 type MemberPreviewOperation = Bind<ReturnType<typeof memberPreviewOp>>;
 
-export function defineScopeMembersRoute(options: {
-  op: MemberPreviewOperation;
-  scopeType: UserScopeType;
-}) {
+export function defineScopeMembersRoute(options: { op: MemberPreviewOperation; scopeType: UserScopeType }) {
   return defineContractRoute(options.op, {
-    handler: async (c) => c.json(
-      okBody(await listScopeMembers(options.scopeType, c.req.valid('param').id, c.req.valid('query'))),
-      200,
-    ),
+    handler: async (c) =>
+      c.json(okBody(await listScopeMembers(options.scopeType, c.req.valid('param').id, c.req.valid('query'))), 200),
   });
 }

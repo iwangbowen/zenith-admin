@@ -43,7 +43,11 @@ export default defineRouteDomain({
     [aiSettingsContract.basePath, aiSettingsRoutes, { feature: 'ai' }],
     // 对话根路径挂载三个路由器：扩展能力 → 基础 CRUD → SSE 流式对话，顺序是语义的一部分
     [aiConversationContract.basePath, aiConversationExtrasRoutes, { feature: 'ai' }],
-    [aiPublicContract.basePath, aiPublicRoutes, { licenseExempt: '外部 AI 调用入口保留自身凭证与限流，不随管理面授权关闭' }],
+    [
+      aiPublicContract.basePath,
+      aiPublicRoutes,
+      { licenseExempt: '外部 AI 调用入口保留自身凭证与限流，不随管理面授权关闭' },
+    ],
     [aiKnowledgeBaseContract.basePath, aiKnowledgeRoutes, { feature: 'ai' }],
     [aiAgentContract.basePath, aiAgentsRoutes, { feature: 'ai' }],
     [aiGenerationContract.basePath, aiGenerationsRoutes, { feature: 'ai' }],

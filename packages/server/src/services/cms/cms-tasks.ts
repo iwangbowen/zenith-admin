@@ -63,7 +63,8 @@ export function registerCmsTaskHandlers(): void {
       const { createCmsConfigurationRelease } = await import('./cms-releases.service');
       const captures = ctx.payload.configurationCaptures as Record<string, CmsCapturedConfiguration> | undefined;
       if (!captures) throw new Error('检索任务缺少提交时配置快照，请重新提交');
-      for (const [id, frozen] of Object.entries(captures)) await createCmsConfigurationRelease(Number(id), ctx.taskId, '检索词典与索引更新', frozen);
+      for (const [id, frozen] of Object.entries(captures))
+        await createCmsConfigurationRelease(Number(id), ctx.taskId, '检索词典与索引更新', frozen);
       return { processed: processedBefore + processed };
     },
   });

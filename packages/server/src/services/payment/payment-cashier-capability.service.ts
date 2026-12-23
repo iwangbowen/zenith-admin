@@ -32,11 +32,7 @@ export async function listEffectiveCashierMethods(input: {
   const methodRows = await db
     .select()
     .from(paymentMethodConfigs)
-    .where(and(
-      eq(paymentMethodConfigs.enabled, true),
-      inArray(paymentMethodConfigs.method, candidates),
-      methodTenant,
-    ))
+    .where(and(eq(paymentMethodConfigs.enabled, true), inArray(paymentMethodConfigs.method, candidates), methodTenant))
     .orderBy(asc(paymentMethodConfigs.sort), asc(paymentMethodConfigs.id));
 
   const configCache = new Map<number, typeof paymentChannelConfigs.$inferSelect>();

@@ -3,31 +3,76 @@ import * as z from 'zod';
 import { asc, eq, sql, type SQL } from 'drizzle-orm';
 import { integer, pgTable, varchar, PgDialect } from 'drizzle-orm/pg-core';
 import { HTTPException } from 'hono/http-exception';
-import { defineContract, op, idParam, paginated, paginationQuery, keywordQuery, batchIdsBody, partialForUpdate, type PaginatedResponse } from '@zenith/shared/core';
+import {
+  defineContract,
+  op,
+  idParam,
+  paginated,
+  paginationQuery,
+  keywordQuery,
+  batchIdsBody,
+  partialForUpdate,
+  type PaginatedResponse,
+} from '@zenith/shared/core';
 import { defineCrudService } from './crud-service';
 
 // ─── db 桩：记录每次调用的链式参数 ───────────────────────────────────────────
 
-interface Call { kind: string; table?: unknown; where?: SQL | undefined; values?: unknown; set?: unknown }
+interface Call {
+  kind: string;
+  table?: unknown;
+  where?: SQL | undefined;
+  values?: unknown;
+  set?: unknown;
+}
 
 const dbMock = vi.hoisted(() => {
   const calls: Call[] = [];
-  const state = { selectRows: [] as unknown[], insertRows: [] as unknown[], updateRows: [] as unknown[], deleteRows: [] as unknown[], insertError: undefined as unknown, count: 0 };
+  const state = {
+    selectRows: [] as unknown[],
+    insertRows: [] as unknown[],
+    updateRows: [] as unknown[],
+    deleteRows: [] as unknown[],
+    insertError: undefined as unknown,
+    count: 0,
+  };
   const chain = (kind: string) => {
     const call: Call = { kind };
     calls.push(call);
     const q: Record<string, unknown> = {};
     const self = () => q;
     Object.assign(q, {
-      from: (t: unknown) => { call.table = t; return q; },
-      where: (w: SQL | undefined) => { call.where = w; return q; },
-      limit: self, offset: self, orderBy: self, $dynamic: self,
-      values: (v: unknown) => { call.values = v; return q; },
-      set: (v: unknown) => { call.set = v; return q; },
+      from: (t: unknown) => {
+        call.table = t;
+        return q;
+      },
+      where: (w: SQL | undefined) => {
+        call.where = w;
+        return q;
+      },
+      limit: self,
+      offset: self,
+      orderBy: self,
+      $dynamic: self,
+      values: (v: unknown) => {
+        call.values = v;
+        return q;
+      },
+      set: (v: unknown) => {
+        call.set = v;
+        return q;
+      },
       returning: () => q,
       then: (resolve: (v: unknown) => void, reject: (e: unknown) => void) => {
         if (kind === 'insert' && state.insertError) return reject(state.insertError);
-        const rows = kind === 'select' ? state.selectRows : kind === 'insert' ? state.insertRows : kind === 'update' ? state.updateRows : state.deleteRows;
+        const rows =
+          kind === 'select'
+            ? state.selectRows
+            : kind === 'insert'
+              ? state.insertRows
+              : kind === 'update'
+                ? state.updateRows
+                : state.deleteRows;
         return resolve(rows);
       },
     });
@@ -38,9 +83,21 @@ const dbMock = vi.hoisted(() => {
     state,
     db: {
       select: () => chain('select'),
-      insert: (t: unknown) => { const q = chain('insert'); (calls.at(-1) as Call).table = t; return q; },
-      update: (t: unknown) => { const q = chain('update'); (calls.at(-1) as Call).table = t; return q; },
-      delete: (t: unknown) => { const q = chain('delete'); (calls.at(-1) as Call).table = t; return q; },
+      insert: (t: unknown) => {
+        const q = chain('insert');
+        (calls.at(-1) as Call).table = t;
+        return q;
+      },
+      update: (t: unknown) => {
+        const q = chain('update');
+        (calls.at(-1) as Call).table = t;
+        return q;
+      },
+      delete: (t: unknown) => {
+        const q = chain('delete');
+        (calls.at(-1) as Call).table = t;
+        return q;
+      },
       $count: async () => state.count,
     },
   };
@@ -68,10 +125,21 @@ const tags = pgTable('tags', {
 const tagSchema = z.object({ id: z.int(), name: z.string(), remark: z.string().nullable() });
 const createTagSchema = z.object({ name: z.string(), remark: z.string().nullable().optional() });
 const tagContract = defineContract('/api/test-tags', {
-  list: op.get('/', { access: 'authenticated', query: paginationQuery.extend({ keyword: keywordQuery('名称') }), response: paginated(tagSchema), summary: 'list' }),
+  list: op.get('/', {
+    access: 'authenticated',
+    query: paginationQuery.extend({ keyword: keywordQuery('名称') }),
+    response: paginated(tagSchema),
+    summary: 'list',
+  }),
   detail: op.get('/{id}', { access: 'authenticated', params: idParam, response: tagSchema, summary: 'detail' }),
   create: op.post('/', { access: 'authenticated', body: createTagSchema, response: tagSchema, summary: 'create' }),
-  update: op.put('/{id}', { access: 'authenticated', params: idParam, body: partialForUpdate(createTagSchema), response: tagSchema, summary: 'update' }),
+  update: op.put('/{id}', {
+    access: 'authenticated',
+    params: idParam,
+    body: partialForUpdate(createTagSchema),
+    response: tagSchema,
+    summary: 'update',
+  }),
   removeBatch: op.delete('/batch', { access: 'authenticated', body: batchIdsBody, summary: 'removeBatch' }),
   remove: op.delete('/{id}', { access: 'authenticated', params: idParam, summary: 'remove' }),
 });
@@ -91,7 +159,14 @@ function makeService(extra: Partial<Parameters<typeof defineCrudService<typeof t
 
 beforeEach(() => {
   dbMock.calls.length = 0;
-  Object.assign(dbMock.state, { selectRows: [], insertRows: [], updateRows: [], deleteRows: [], insertError: undefined, count: 0 });
+  Object.assign(dbMock.state, {
+    selectRows: [],
+    insertRows: [],
+    updateRows: [],
+    deleteRows: [],
+    insertError: undefined,
+    count: 0,
+  });
   tenantMock.scope = undefined;
   tenantMock.createTenantId = null;
 });
@@ -99,11 +174,17 @@ beforeEach(() => {
 describe('defineCrudService · 类型从契约派生', () => {
   it('list / get / create / update 的入参与返回值即契约类型', () => {
     const service = makeService();
-    expectTypeOf(service.list).returns.resolves.toEqualTypeOf<PaginatedResponse<{ id: number; name: string; remark: string | null }>>();
+    expectTypeOf(service.list).returns.resolves.toEqualTypeOf<
+      PaginatedResponse<{ id: number; name: string; remark: string | null }>
+    >();
     expectTypeOf(service.get).returns.resolves.toEqualTypeOf<{ id: number; name: string; remark: string | null }>();
     expectTypeOf(service.create).parameter(0).toEqualTypeOf<{ name: string; remark?: string | null | undefined }>();
-    expectTypeOf(service.update).parameter(1).toEqualTypeOf<{ name?: string | undefined; remark?: string | null | undefined }>();
-    expectTypeOf(service.list).parameter(0).toMatchTypeOf<{ page: number; pageSize: number; keyword?: string | undefined }>();
+    expectTypeOf(service.update)
+      .parameter(1)
+      .toEqualTypeOf<{ name?: string | undefined; remark?: string | null | undefined }>();
+    expectTypeOf(service.list)
+      .parameter(0)
+      .toMatchTypeOf<{ page: number; pageSize: number; keyword?: string | undefined }>();
   });
 
   it('map 返回值不满足契约实体时不编译', () => {
@@ -161,9 +242,13 @@ describe('defineCrudService · 写', () => {
       tenant: true,
       defaults: () => ({ remark: 'default' }),
       create: {
-        before: async (input) => { order.push(`before:${input.name}`); },
+        before: async (input) => {
+          order.push(`before:${input.name}`);
+        },
         toRow: (input) => ({ name: input.name.toUpperCase(), remark: input.remark ?? null }),
-        after: async (entity) => { order.push(`after:${entity.name}`); },
+        after: async (entity) => {
+          order.push(`after:${entity.name}`);
+        },
       },
     });
     dbMock.state.insertRows = [{ id: 10, tenantId: 7, name: 'A', remark: null }];
@@ -196,7 +281,9 @@ describe('defineCrudService · 写', () => {
   it('update：声明 before / toRow 时先取现有行，toRow 可读旧值', async () => {
     const service = makeService({
       update: {
-        before: async (_input, existing) => { if (existing.name === 'locked') throw new HTTPException(400, { message: '锁定' }); },
+        before: async (_input, existing) => {
+          if (existing.name === 'locked') throw new HTTPException(400, { message: '锁定' });
+        },
         toRow: (input, existing) => ({ name: `${existing.name}->${input.name ?? ''}` }),
       },
     });
@@ -232,14 +319,21 @@ describe('defineCrudService · 写', () => {
     const seen: number[] = [];
     const service = makeService({
       remove: {
-        before: async (row) => { if (row.name === 'system') throw new HTTPException(400, { message: '内置标签不可删除' }); },
-        after: async (row) => { seen.push(row.id); },
+        before: async (row) => {
+          if (row.name === 'system') throw new HTTPException(400, { message: '内置标签不可删除' });
+        },
+        after: async (row) => {
+          seen.push(row.id);
+        },
       },
     });
     dbMock.state.selectRows = [{ id: 1, tenantId: null, name: 'system', remark: null }];
     await expect(service.remove(1)).rejects.toMatchObject({ message: '内置标签不可删除' });
 
-    dbMock.state.selectRows = [{ id: 2, tenantId: null, name: 'a', remark: null }, { id: 3, tenantId: null, name: 'b', remark: null }];
+    dbMock.state.selectRows = [
+      { id: 2, tenantId: null, name: 'a', remark: null },
+      { id: 3, tenantId: null, name: 'b', remark: null },
+    ];
     dbMock.state.deleteRows = dbMock.state.selectRows;
     expect(await service.removeMany([2, 3])).toBe(2);
     expect(seen).toEqual([2, 3]);

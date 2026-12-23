@@ -47,10 +47,7 @@ describe('formatDateTime', () => {
   });
 
   it('should format an API date-time range without timezone conversion', () => {
-    const range = [
-      new Date(2026, 2, 22, 20, 9, 37),
-      new Date(2026, 2, 23, 8, 5, 2),
-    ] as const;
+    const range = [new Date(2026, 2, 22, 20, 9, 37), new Date(2026, 2, 23, 8, 5, 2)] as const;
 
     expect(formatDateTimeRangeForApi(range)).toEqual({
       startTime: '2026-03-22 20:09:37',
@@ -68,10 +65,7 @@ describe('formatDateTime', () => {
   it('should support partial ranges and custom empty values', () => {
     const start = new Date(2026, 2, 22, 20, 9, 37);
 
-    expect(formatDateTimeRangeValuesForApi([start])).toEqual([
-      '2026-03-22 20:09:37',
-      undefined,
-    ]);
+    expect(formatDateTimeRangeValuesForApi([start])).toEqual(['2026-03-22 20:09:37', undefined]);
     expect(formatDateTimeRangeValuesForApi(null, '')).toEqual(['', '']);
     expect(formatDateTimeRangeForApi([start])).toEqual({
       startTime: '2026-03-22 20:09:37',

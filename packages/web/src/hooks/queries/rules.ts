@@ -2,7 +2,19 @@
 import { keepPreviousData, useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { resourceKeyOf, type QueryOf } from '@zenith/shared/core';
 import { useMySettings } from './settings-projections';
-import { decisionFlowContract, decisionTableContract, ruleExecutionContract, ruleListContract, type CreateDecisionFlowInput, type CreateDecisionTableInput, type CreateRuleListInput, type RuleUsageItem, type UpdateDecisionFlowInput, type UpdateDecisionTableInput, type UpdateRuleListInput } from '@zenith/shared/rules';
+import {
+  decisionFlowContract,
+  decisionTableContract,
+  ruleExecutionContract,
+  ruleListContract,
+  type CreateDecisionFlowInput,
+  type CreateDecisionTableInput,
+  type CreateRuleListInput,
+  type RuleUsageItem,
+  type UpdateDecisionFlowInput,
+  type UpdateDecisionTableInput,
+  type UpdateRuleListInput,
+} from '@zenith/shared/rules';
 import { api, useSaveMutation, apiRaw, contractKey, useApiMutation, useApiQuery } from '@/lib/contract-query';
 import { unwrap } from '@/lib/query';
 
@@ -25,7 +37,8 @@ export const ruleKeys = {
     diff: (id: number | undefined, from: number | null, to: number) =>
       contractKey(decisionTableContract.diff, { params: { id: id ?? 0 }, query: { from: from ?? 0, to } }),
     cases: (id: number | undefined) => contractKey(decisionTableContract.cases, { params: { id: id ?? 0 } }),
-    stats: (id: number | undefined, days: number) => contractKey(decisionTableContract.stats, { params: { id: id ?? 0 }, query: { days } }),
+    stats: (id: number | undefined, days: number) =>
+      contractKey(decisionTableContract.stats, { params: { id: id ?? 0 }, query: { days } }),
   },
   executions: {
     all: [resourceKeyOf(ruleExecutionContract.basePath)] as const,
@@ -49,7 +62,8 @@ export const ruleKeys = {
 // ─── 决策表 ─────────────────────────────────────────────────────────────────────
 
 /** 决策表的版本 / 用例 / 统计 / 执行流水都挂在同一资源键下，任一写操作后整体回源 */
-const invalidateDecisionTables = (qc: QueryClient) => void qc.invalidateQueries({ queryKey: ruleKeys.decisionTables.all });
+const invalidateDecisionTables = (qc: QueryClient) =>
+  void qc.invalidateQueries({ queryKey: ruleKeys.decisionTables.all });
 
 export function useRuleDecisionTableList(params: RuleDecisionTableListParams) {
   return useApiQuery(decisionTableContract.list, { query: params }, { placeholderData: keepPreviousData });
@@ -83,7 +97,11 @@ export function useDeleteRuleDecisionTable() {
 }
 
 export function useRuleVersions(id: number | undefined, enabled = true) {
-  return useApiQuery(decisionTableContract.versions, { params: { id: id ?? 0 } }, { enabled: enabled && id !== undefined });
+  return useApiQuery(
+    decisionTableContract.versions,
+    { params: { id: id ?? 0 } },
+    { enabled: enabled && id !== undefined },
+  );
 }
 
 export function useRuleVersionDiff(id: number | undefined, from: number | null, to = 0, enabled = true) {
@@ -103,7 +121,11 @@ export function useToggleRuleDecisionTable() {
 }
 
 export function useRuleTestCases(id: number | undefined, enabled = true) {
-  return useApiQuery(decisionTableContract.cases, { params: { id: id ?? 0 } }, { enabled: enabled && id !== undefined });
+  return useApiQuery(
+    decisionTableContract.cases,
+    { params: { id: id ?? 0 } },
+    { enabled: enabled && id !== undefined },
+  );
 }
 
 /**
@@ -112,19 +134,22 @@ export function useRuleTestCases(id: number | undefined, enabled = true) {
  */
 export function useCreateRuleTestCase() {
   return useApiMutation(decisionTableContract.createCase, {
-    invalidate: (qc, _output, { params }) => void qc.invalidateQueries({ queryKey: ruleKeys.decisionTables.cases(params.id) }),
+    invalidate: (qc, _output, { params }) =>
+      void qc.invalidateQueries({ queryKey: ruleKeys.decisionTables.cases(params.id) }),
   });
 }
 
 export function useUpdateRuleTestCase() {
   return useApiMutation(decisionTableContract.updateCase, {
-    invalidate: (qc, _output, { params }) => void qc.invalidateQueries({ queryKey: ruleKeys.decisionTables.cases(params.id) }),
+    invalidate: (qc, _output, { params }) =>
+      void qc.invalidateQueries({ queryKey: ruleKeys.decisionTables.cases(params.id) }),
   });
 }
 
 export function useDeleteRuleTestCase() {
   return useApiMutation(decisionTableContract.removeCase, {
-    invalidate: (qc, _output, { params }) => void qc.invalidateQueries({ queryKey: ruleKeys.decisionTables.cases(params.id) }),
+    invalidate: (qc, _output, { params }) =>
+      void qc.invalidateQueries({ queryKey: ruleKeys.decisionTables.cases(params.id) }),
   });
 }
 
@@ -154,7 +179,11 @@ export function fetchRuleListUsages(id: number): Promise<RuleUsageItem[]> {
 // ─── 命中分析 / 影子对比 / 发布审批 ──────────────────────────────────────────────
 
 export function useRuleTableStats(id: number | undefined, days: number, enabled = true) {
-  return useApiQuery(decisionTableContract.stats, { params: { id: id ?? 0 }, query: { days } }, { enabled: enabled && id !== undefined });
+  return useApiQuery(
+    decisionTableContract.stats,
+    { params: { id: id ?? 0 }, query: { days } },
+    { enabled: enabled && id !== undefined },
+  );
 }
 
 export function useShadowRunRuleTable() {
@@ -208,7 +237,11 @@ export function useTestRuleFlow() {
 }
 
 export function useRuleFlowVersions(id: number | undefined, enabled = true) {
-  return useApiQuery(decisionFlowContract.versions, { params: { id: id ?? 0 } }, { enabled: enabled && id !== undefined });
+  return useApiQuery(
+    decisionFlowContract.versions,
+    { params: { id: id ?? 0 } },
+    { enabled: enabled && id !== undefined },
+  );
 }
 
 export function useRollbackRuleFlow() {
@@ -255,8 +288,19 @@ export function useSaveRuleListItem() {
 export function useBatchImportRuleListItems() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async ({ listId, values, expiresAt }: { listId: number; values: string[]; expiresAt?: string | null }) => {
-      const res = await apiRaw(ruleListContract.createItemsBatch, { params: { id: listId }, body: { values, expiresAt } });
+    mutationFn: async ({
+      listId,
+      values,
+      expiresAt,
+    }: {
+      listId: number;
+      values: string[];
+      expiresAt?: string | null;
+    }) => {
+      const res = await apiRaw(ruleListContract.createItemsBatch, {
+        params: { id: listId },
+        body: { values, expiresAt },
+      });
       unwrap(res);
       return res.message;
     },

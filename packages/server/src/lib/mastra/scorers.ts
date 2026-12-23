@@ -23,7 +23,8 @@ export async function registerCodeScorers(mastra: Mastra): Promise<void> {
   }).generateScore(({ run }: { run: { output?: unknown; groundTruth?: unknown } }) => {
     const textOf = (v: unknown): string => {
       if (typeof v === 'string') return v;
-      if (v && typeof v === 'object' && 'text' in (v as Record<string, unknown>)) return String((v as { text: unknown }).text ?? '');
+      if (v && typeof v === 'object' && 'text' in (v as Record<string, unknown>))
+        return String((v as { text: unknown }).text ?? '');
       return JSON.stringify(v ?? '');
     };
     const output = textOf(run.output).toLowerCase();
@@ -55,12 +56,8 @@ export async function ensureLlmScorers(mastra: Mastra): Promise<boolean> {
   if (!cfg?.isEnabled) return false;
 
   const judge = toMastraModel(cfg, cfg.defaultModel);
-  const {
-    createAnswerSimilarityScorer,
-    createAnswerRelevancyScorer,
-    createToxicityScorer,
-    createBiasScorer,
-  } = await import('@mastra/evals/scorers/prebuilt');
+  const { createAnswerSimilarityScorer, createAnswerRelevancyScorer, createToxicityScorer, createBiasScorer } =
+    await import('@mastra/evals/scorers/prebuilt');
 
   const scorers = [
     createAnswerSimilarityScorer({ model: judge }),
@@ -70,7 +67,11 @@ export async function ensureLlmScorers(mastra: Mastra): Promise<boolean> {
   ];
   const m = mastra as unknown as { removeScorer: (keyOrId: string) => void; addScorer: (scorer: unknown) => void };
   for (const scorer of scorers) {
-    try { m.removeScorer((scorer as { id: string }).id); } catch { /* 首次注册尚不存在 */ }
+    try {
+      m.removeScorer((scorer as { id: string }).id);
+    } catch {
+      /* 首次注册尚不存在 */
+    }
     m.addScorer(scorer);
   }
   return true;

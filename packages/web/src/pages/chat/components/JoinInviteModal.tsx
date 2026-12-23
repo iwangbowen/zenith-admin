@@ -8,7 +8,9 @@ const { Text, Title } = Typography;
 
 /** 邀请链接落地弹窗：展示群概况，加入或提交入群申请 */
 export function JoinInviteModal({
-  token, onClose, onJoined,
+  token,
+  onClose,
+  onJoined,
 }: Readonly<{
   token: string;
   onClose: () => void;
@@ -40,7 +42,9 @@ export function JoinInviteModal({
   return (
     <AppModal title="加入群聊" visible onCancel={onClose} footer={null} width={380}>
       {infoQuery.isLoading && (
-        <div style={{ display: 'flex', justifyContent: 'center', padding: 32 }}><Spin /></div>
+        <div style={{ display: 'flex', justifyContent: 'center', padding: 32 }}>
+          <Spin />
+        </div>
       )}
       {!infoQuery.isLoading && !info && (
         <Text type="tertiary" style={{ display: 'block', textAlign: 'center', padding: '24px 0' }}>
@@ -51,14 +55,23 @@ export function JoinInviteModal({
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12 }}>
           <span
             style={{
-              width: 56, height: 56, borderRadius: 'var(--semi-border-radius-large)', background: 'var(--semi-color-primary-light-default)',
-              display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+              width: 56,
+              height: 56,
+              borderRadius: 'var(--semi-border-radius-large)',
+              background: 'var(--semi-color-primary-light-default)',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
             }}
           >
             <Users size={26} style={{ color: 'var(--semi-color-primary)' }} />
           </span>
-          <Title heading={5} style={{ margin: 0 }}>{info.groupName ?? '群聊'}</Title>
-          <Text type="tertiary" style={{ fontSize: 12 }}>{info.memberCount} 位成员</Text>
+          <Title heading={5} style={{ margin: 0 }}>
+            {info.groupName ?? '群聊'}
+          </Title>
+          <Text type="tertiary" style={{ fontSize: 12 }}>
+            {info.memberCount} 位成员
+          </Text>
           {info.alreadyMember ? (
             <Text type="tertiary">你已在该群聊中</Text>
           ) : (
@@ -78,7 +91,9 @@ export function JoinInviteModal({
                 theme="solid"
                 block
                 loading={joinMutation.isPending}
-                onClick={() => { void handleJoin(); }}
+                onClick={() => {
+                  void handleJoin();
+                }}
               >
                 {info.joinApproval ? '申请加入（需审批）' : '加入群聊'}
               </Button>

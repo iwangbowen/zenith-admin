@@ -64,9 +64,8 @@ interface TaskRowLike extends Data {
 export function deriveTaskCommentSource(row: TaskRowLike): 'user' | 'system' | null {
   if (!row.comment) return null;
   if (row.commentSource) return row.commentSource;
-  const systemLike = (row.nodeType !== 'approve' && row.nodeType !== 'handler')
-    || row.status === 'skipped'
-    || row.assigneeId == null;
+  const systemLike =
+    (row.nodeType !== 'approve' && row.nodeType !== 'handler') || row.status === 'skipped' || row.assigneeId == null;
   return systemLike ? 'system' : 'user';
 }
 
@@ -117,7 +116,9 @@ export function taskNodeColumn<T extends TaskRowLike>(
       return (
         <Space spacing={4}>
           <span>{name}</span>
-          <Tag size="small" color="grey">{WORKFLOW_NODE_TYPE_LABEL[row.nodeType] ?? row.nodeType}</Tag>
+          <Tag size="small" color="grey">
+            {WORKFLOW_NODE_TYPE_LABEL[row.nodeType] ?? row.nodeType}
+          </Tag>
         </Space>
       );
     },
@@ -130,7 +131,7 @@ export function taskNodeTypeColumn<T extends TaskRowLike>(title = '类型', widt
     title,
     dataIndex: 'nodeType',
     width,
-    render: (v: string | null) => (v ? WORKFLOW_NODE_TYPE_LABEL[v] ?? v : EMPTY_PLACEHOLDER),
+    render: (v: string | null) => (v ? (WORKFLOW_NODE_TYPE_LABEL[v] ?? v) : EMPTY_PLACEHOLDER),
   };
 }
 
@@ -153,14 +154,26 @@ export function taskAssigneeColumn<T extends TaskRowLike>(title = '处理人', w
     title,
     dataIndex: 'assigneeName',
     width,
-    render: (v: string | null, row: T) => (v
-      ? (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, maxWidth: '100%', overflow: 'hidden', whiteSpace: 'nowrap' }}>
+    render: (v: string | null, row: T) =>
+      v ? (
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 6,
+            maxWidth: '100%',
+            overflow: 'hidden',
+            whiteSpace: 'nowrap',
+          }}
+        >
           <UserAvatar name={v} avatar={row.assigneeAvatar} semiSize="extra-extra-small" size={20} />
-          <Typography.Text ellipsis={{ showTooltip: true }} style={{ minWidth: 0, flex: 1 }}>{v}</Typography.Text>
+          <Typography.Text ellipsis={{ showTooltip: true }} style={{ minWidth: 0, flex: 1 }}>
+            {v}
+          </Typography.Text>
         </div>
-      )
-      : <span style={{ color: 'var(--semi-color-text-2)' }}>{EMPTY_PLACEHOLDER}</span>),
+      ) : (
+        <span style={{ color: 'var(--semi-color-text-2)' }}>{EMPTY_PLACEHOLDER}</span>
+      ),
   };
 }
 
@@ -175,13 +188,19 @@ export function taskCommentColumn<T extends TaskRowLike>(title = '处理意见',
       if (deriveTaskCommentSource(row) === 'system') {
         return (
           <div style={{ display: 'flex', alignItems: 'center', gap: 4, maxWidth: '100%' }}>
-            <Tag size="small" color="grey" type="light" style={{ flexShrink: 0 }}>系统</Tag>
-            <Typography.Text type="tertiary" ellipsis={{ showTooltip: true }} style={{ flex: 1, minWidth: 0 }}>{v}</Typography.Text>
+            <Tag size="small" color="grey" type="light" style={{ flexShrink: 0 }}>
+              系统
+            </Tag>
+            <Typography.Text type="tertiary" ellipsis={{ showTooltip: true }} style={{ flex: 1, minWidth: 0 }}>
+              {v}
+            </Typography.Text>
           </div>
         );
       }
       return (
-        <Typography.Text ellipsis={{ showTooltip: true }} style={{ maxWidth: '100%' }}>{v}</Typography.Text>
+        <Typography.Text ellipsis={{ showTooltip: true }} style={{ maxWidth: '100%' }}>
+          {v}
+        </Typography.Text>
       );
     },
   };

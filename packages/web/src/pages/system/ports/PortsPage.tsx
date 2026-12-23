@@ -16,7 +16,10 @@ import { useOpsHostSelection } from '@/hooks/useOpsHostSelection';
 import { EMPTY_PLACEHOLDER, renderCodeEllipsis } from '@/utils/table-columns';
 
 function localDisplay(entry: PortEntry): string {
-  const addr = entry.localAddress === '0.0.0.0' || entry.localAddress === '::' || entry.localAddress === '*' ? '*' : entry.localAddress;
+  const addr =
+    entry.localAddress === '0.0.0.0' || entry.localAddress === '::' || entry.localAddress === '*'
+      ? '*'
+      : entry.localAddress;
   return `${addr}:${entry.localPort}`;
 }
 
@@ -40,7 +43,11 @@ export default function PortsPage() {
   const killMutation = useKillPortProcess();
   const killingPid = killMutation.isPending ? (killMutation.variables?.params.pid ?? null) : null;
 
-  const handleReset = () => { setKeyword(''); setProtocol(''); void listQuery.refetch(); };
+  const handleReset = () => {
+    setKeyword('');
+    setProtocol('');
+    void listQuery.refetch();
+  };
 
   async function handleKill(pid: number) {
     await killMutation.mutateAsync({ params: { pid }, query: hostQueryOf(hostId) });
@@ -51,19 +58,57 @@ export default function PortsPage() {
   const data = all.filter((p) => {
     if (protocol && p.protocol !== protocol) return false;
     if (!kw) return true;
-    return String(p.localPort).includes(kw)
-      || (p.processName ?? '').toLowerCase().includes(kw)
-      || (p.serviceName ?? '').toLowerCase().includes(kw)
-      || p.localAddress.toLowerCase().includes(kw)
-      || p.protocol.includes(kw);
+    return (
+      String(p.localPort).includes(kw) ||
+      (p.processName ?? '').toLowerCase().includes(kw) ||
+      (p.serviceName ?? '').toLowerCase().includes(kw) ||
+      p.localAddress.toLowerCase().includes(kw) ||
+      p.protocol.includes(kw)
+    );
   });
 
   const columns: ColumnProps<PortEntry>[] = [
-    { title: '协议', dataIndex: 'protocol', width: 80, render: (v: string) => <Tag color="blue" size="small">{v.toUpperCase()}</Tag> },
+    {
+      title: '协议',
+      dataIndex: 'protocol',
+      width: 80,
+      render: (v: string) => (
+        <Tag color="blue" size="small">
+          {v.toUpperCase()}
+        </Tag>
+      ),
+    },
     { title: '本地地址', width: 190, render: (_: unknown, r: PortEntry) => renderCodeEllipsis(localDisplay(r)) },
-    { title: '端口', dataIndex: 'localPort', width: 90, sorter: (a, b) => (a?.localPort ?? 0) - (b?.localPort ?? 0), render: (v: number) => <strong>{v}</strong> },
-    { title: '服务', dataIndex: 'serviceName', width: 120, render: (v: string | null) => v ? <Tag color="cyan" size="small" type="light">{v}</Tag> : <span style={{ color: 'var(--semi-color-text-2)' }}>—</span> },
-    { title: '状态', dataIndex: 'state', width: 100, render: (v: string) => <Tag color={v === 'LISTEN' ? 'green' : 'orange'} size="small">{v}</Tag> },
+    {
+      title: '端口',
+      dataIndex: 'localPort',
+      width: 90,
+      sorter: (a, b) => (a?.localPort ?? 0) - (b?.localPort ?? 0),
+      render: (v: number) => <strong>{v}</strong>,
+    },
+    {
+      title: '服务',
+      dataIndex: 'serviceName',
+      width: 120,
+      render: (v: string | null) =>
+        v ? (
+          <Tag color="cyan" size="small" type="light">
+            {v}
+          </Tag>
+        ) : (
+          <span style={{ color: 'var(--semi-color-text-2)' }}>—</span>
+        ),
+    },
+    {
+      title: '状态',
+      dataIndex: 'state',
+      width: 100,
+      render: (v: string) => (
+        <Tag color={v === 'LISTEN' ? 'green' : 'orange'} size="small">
+          {v}
+        </Tag>
+      ),
+    },
     { title: 'PID', dataIndex: 'pid', width: 80, render: (v: number | null) => v ?? EMPTY_PLACEHOLDER },
     { title: '进程名', dataIndex: 'processName', render: (v: string | null) => v ?? EMPTY_PLACEHOLDER },
     createOperationColumn<PortEntry>({
@@ -74,7 +119,8 @@ export default function PortsPage() {
           key: 'process',
           label: '查看进程',
           hidden: !record.pid,
-          onClick: () => void navigate({ href: `/system/processes?pid=${record.pid}${hostId == null ? '' : `&hostId=${hostId}`}` }),
+          onClick: () =>
+            void navigate({ href: `/system/processes?pid=${record.pid}${hostId == null ? '' : `&hostId=${hostId}`}` }),
         },
         {
           key: 'kill',
@@ -97,23 +143,31 @@ export default function PortsPage() {
   return (
     <div className="page-container">
       <InstantFilterToolbar
-        primary={(
+        primary={
           <>
             <HostSelector value={hostId} onChange={setHostId} />
             <KeywordInput placeholder="搜索端口/进程/服务/地址" value={keyword} onChange={setKeyword} width={240} />
           </>
-        )}
-        filters={(
+        }
+        filters={
           <>
             <FilterSelect
               placeholder="全部协议"
-              items={[{ label: 'TCP', value: 'tcp' }, { label: 'UDP', value: 'udp' }]}
+              items={[
+                { label: 'TCP', value: 'tcp' },
+                { label: 'UDP', value: 'udp' },
+              ]}
               value={protocol}
               onChange={setProtocol}
             />
-            <Select value={refreshInterval} onChange={(v) => setRefreshInterval(v as number)} style={{ width: 180 }} optionList={REFRESH_OPTIONS} />
+            <Select
+              value={refreshInterval}
+              onChange={(v) => setRefreshInterval(v as number)}
+              style={{ width: 180 }}
+              optionList={REFRESH_OPTIONS}
+            />
           </>
-        )}
+        }
         onReset={handleReset}
         extra={<Space style={{ color: 'var(--semi-color-text-2)', fontSize: 12 }}>共 {data.length} 个监听端口</Space>}
         filterTitle="端口筛选"

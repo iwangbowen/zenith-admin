@@ -2,7 +2,11 @@ import { useState } from 'react';
 import { Button, Input, Space, Tag, Toast } from '@douyinfe/semi-ui';
 import { Bookmark } from 'lucide-react';
 import AppModal from '@/components/AppModal';
-import { useCreateWorkflowSavedView, useDeleteWorkflowSavedView, useWorkflowSavedViews } from '@/hooks/queries/workflow-saved-views';
+import {
+  useCreateWorkflowSavedView,
+  useDeleteWorkflowSavedView,
+  useWorkflowSavedViews,
+} from '@/hooks/queries/workflow-saved-views';
 
 /**
  * 列表保存视图条（T1-3）。用于在列表页保存/应用/删除命名筛选条件。
@@ -30,7 +34,10 @@ export default function SavedViewsBar({
   const views = savedViewsQuery.data ?? [];
 
   const handleSave = async () => {
-    if (!name.trim()) { Toast.warning('请输入视图名称'); return; }
+    if (!name.trim()) {
+      Toast.warning('请输入视图名称');
+      return;
+    }
     await saveMutation.mutateAsync({ body: { pageKey, name: name.trim(), filters: currentFilters } });
     Toast.success('已保存视图');
     setSaveVisible(false);
@@ -48,7 +55,10 @@ export default function SavedViewsBar({
       <Tag
         color={activeId === null ? 'blue' : 'grey'}
         style={{ cursor: 'pointer' }}
-        onClick={() => { setActiveId(null); onApply({}); }}
+        onClick={() => {
+          setActiveId(null);
+          onApply({});
+        }}
       >
         全部
       </Tag>
@@ -59,12 +69,23 @@ export default function SavedViewsBar({
           closable
           onClose={() => void handleDelete(v.id)}
           style={{ cursor: 'pointer' }}
-          onClick={() => { setActiveId(v.id); onApply(v.filters ?? {}); }}
+          onClick={() => {
+            setActiveId(v.id);
+            onApply(v.filters ?? {});
+          }}
         >
           {v.name}
         </Tag>
       ))}
-      <Button size="small" theme="borderless" icon={<Bookmark size={13} />} onClick={() => { setName(''); setSaveVisible(true); }}>
+      <Button
+        size="small"
+        theme="borderless"
+        icon={<Bookmark size={13} />}
+        onClick={() => {
+          setName('');
+          setSaveVisible(true);
+        }}
+      >
         保存当前为视图
       </Button>
       <AppModal

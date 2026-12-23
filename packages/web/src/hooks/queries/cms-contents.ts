@@ -1,7 +1,13 @@
 // oxlint-disable-next-line no-restricted-imports -- H5 保留：手写 useQuery / useMutation 的理由见本文件对应 hook 的注释；queryKey 仍由 contractKey 生成
 import { keepPreviousData, useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import type { BodyOf, QueryOf } from '@zenith/shared/core';
-import { cmsContentContract, cmsEditorialContract, cmsReleaseContract, isCmsEntityLink, type CmsEditLock } from '@zenith/shared/cms';
+import {
+  cmsContentContract,
+  cmsEditorialContract,
+  cmsReleaseContract,
+  isCmsEntityLink,
+  type CmsEditLock,
+} from '@zenith/shared/cms';
 import { api, contractKey, createResourceQueries, useApiMutation, useApiQuery } from '@/lib/contract-query';
 import { invalidateCmsPublishingViews } from './cms-stage3';
 import { invalidateCmsDashboardStats } from './cms-stats';
@@ -34,72 +40,113 @@ export const cmsContentKeys = {
   opLogsAll: contractKey(cmsContentContract.opLogs),
   opLogs: (contentId: number | undefined) => contractKey(cmsContentContract.opLogs, { params: { id: contentId ?? 0 } }),
   versions: contractKey(cmsContentContract.versions),
-  versionList: (contentId: number | undefined) => contractKey(cmsContentContract.versions, { params: { id: contentId ?? 0 }, query: {} }),
-  versionPage: (contentId: number, page = 1) => contractKey(cmsContentContract.versions, { params: { id: contentId }, query: { page, pageSize: 30 } }),
+  versionList: (contentId: number | undefined) =>
+    contractKey(cmsContentContract.versions, { params: { id: contentId ?? 0 }, query: {} }),
+  versionPage: (contentId: number, page = 1) =>
+    contractKey(cmsContentContract.versions, { params: { id: contentId }, query: { page, pageSize: 30 } }),
   versionDiffs: contractKey(cmsContentContract.versionDiff),
   linkTargets: contractKey(cmsContentContract.linkTarget),
   /** 内容日历（按月聚合）的公共前缀 */
   calendar: contractKey(cmsContentContract.calendar),
   workflowContexts: contractKey(cmsContentContract.workflowContext),
-  workflowContext: (contentId: number) => contractKey(cmsContentContract.workflowContext, { params: { id: contentId }, query: {} }),
+  workflowContext: (contentId: number) =>
+    contractKey(cmsContentContract.workflowContext, { params: { id: contentId }, query: {} }),
   approvalDetails: contractKey(cmsContentContract.approvalDetail),
-  approvalDetail: (contentId: number) => [...contractKey(cmsContentContract.approvalDetail), { params: { id: contentId } }],
+  approvalDetail: (contentId: number) => [
+    ...contractKey(cmsContentContract.approvalDetail),
+    { params: { id: contentId } },
+  ],
   linkTarget: (siteId: number | undefined, link: string) =>
     contractKey(cmsContentContract.linkTarget, { query: { siteId: siteId ?? 0, link } }),
 };
 
 /** 内容状态由审批订阅者异步回写；仅当前页仍有待审核内容时轮询。 */
 export function useCmsContentList(query: CmsContentListParams, enabled = true) {
-  return useApiQuery(cmsContentContract.list, { query }, {
-    enabled,
-    placeholderData: keepPreviousData,
-    refetchInterval: (state) => state.state.data?.list.some((content) => ['pending', 'approved'].includes(content.editorialStatus)) ? 10_000 : false,
-  });
+  return useApiQuery(
+    cmsContentContract.list,
+    { query },
+    {
+      enabled,
+      placeholderData: keepPreviousData,
+      refetchInterval: (state) =>
+        state.state.data?.list.some((content) => ['pending', 'approved'].includes(content.editorialStatus))
+          ? 10_000
+          : false,
+    },
+  );
 }
 export const useCmsContentDetail = resource.useDetail;
 
 /** 内容日历按天聚合（站点 + 月份）；发布 / 状态流转后由 invalidateAfterCmsContentChange 失效。 */
 export function useCmsContentCalendar(siteId: number | undefined, month: string, enabled = true) {
-  return useApiQuery(cmsContentContract.calendar, { query: { siteId: siteId ?? 0, month } }, {
-    enabled: enabled && !!siteId,
-    placeholderData: keepPreviousData,
-  });
+  return useApiQuery(
+    cmsContentContract.calendar,
+    { query: { siteId: siteId ?? 0, month } },
+    {
+      enabled: enabled && !!siteId,
+      placeholderData: keepPreviousData,
+    },
+  );
 }
 export function useSaveCmsContent() {
   const save = resource.useSave();
-  return { ...save, mutateAsync: (input: { id?: number; values: Partial<BodyOf<typeof cmsContentContract.create>> & Partial<BodyOf<typeof cmsContentContract.update>> }) => save.mutateAsync(input) };
+  return {
+    ...save,
+    mutateAsync: (input: {
+      id?: number;
+      values: Partial<BodyOf<typeof cmsContentContract.create>> & Partial<BodyOf<typeof cmsContentContract.update>>;
+    }) => save.mutateAsync(input),
+  };
 }
 
 /** 审批中的业务记录持续回源，直到工作流订阅者完成 CMS 状态回写。与普通详情共用契约缓存。 */
 export function useCmsContentWorkflowRecord(contentId: number | undefined, enabled = true) {
-  return useApiQuery(cmsContentContract.detail, { params: { id: contentId ?? 0 } }, {
-    enabled: enabled && contentId !== undefined,
-    refetchInterval: (query) => query.state.data && ['pending', 'approved'].includes(query.state.data.editorialStatus) ? 10_000 : false,
-  });
+  return useApiQuery(
+    cmsContentContract.detail,
+    { params: { id: contentId ?? 0 } },
+    {
+      enabled: enabled && contentId !== undefined,
+      refetchInterval: (query) =>
+        query.state.data && ['pending', 'approved'].includes(query.state.data.editorialStatus) ? 10_000 : false,
+    },
+  );
 }
 
 /** 通过 CMS 业务权限解析实际站点审核配置，预览参数参与缓存身份。 */
 export function useCmsContentWorkflowPreview(body: BodyOf<typeof cmsContentContract.workflowPreview>, enabled = true) {
-  return useApiQuery(cmsContentContract.workflowPreview, { body }, {
-    enabled: enabled && body.siteId > 0 && body.channelId > 0,
-  });
+  return useApiQuery(
+    cmsContentContract.workflowPreview,
+    { body },
+    {
+      enabled: enabled && body.siteId > 0 && body.channelId > 0,
+    },
+  );
 }
 
 export function useCmsContentWorkflowContext(contentId: number | undefined, instanceId?: number, enabled = true) {
-  return useApiQuery(cmsContentContract.workflowContext, { params: { id: contentId ?? 0 }, query: { instanceId } }, {
-    enabled: enabled && contentId !== undefined,
-    refetchInterval: (query) => {
-      const status = query.state.data?.instance?.status;
-      return status === 'running' || status === 'suspended' ? 10_000 : false;
+  return useApiQuery(
+    cmsContentContract.workflowContext,
+    { params: { id: contentId ?? 0 }, query: { instanceId } },
+    {
+      enabled: enabled && contentId !== undefined,
+      refetchInterval: (query) => {
+        const status = query.state.data?.instance?.status;
+        return status === 'running' || status === 'suspended' ? 10_000 : false;
+      },
     },
-  });
+  );
 }
 
 /** 工作流查看组件走参与者授权，业务列表/编辑器仍用业务详情接口。 */
 export function useCmsContentApprovalDetail(contentId: number | undefined, instanceId: number | null | undefined) {
-  return useApiQuery(cmsContentContract.approvalDetail, {
-    params: { id: contentId ?? 0 }, query: { instanceId: instanceId ?? 0 },
-  }, { enabled: contentId !== undefined && !!instanceId });
+  return useApiQuery(
+    cmsContentContract.approvalDetail,
+    {
+      params: { id: contentId ?? 0 },
+      query: { instanceId: instanceId ?? 0 },
+    },
+    { enabled: contentId !== undefined && !!instanceId },
+  );
 }
 
 /**
@@ -144,11 +191,15 @@ export function invalidateAfterCmsContentChange(qc: QueryClient, ids?: readonly 
 /** 内部链接目标描述（编辑页把 entity:content/123 回显成可读标题） */
 export function useCmsLinkTarget(siteId: number | undefined, link: string | null | undefined) {
   const value = link?.trim() ?? '';
-  return useApiQuery(cmsContentContract.linkTarget, { query: { siteId: siteId ?? 0, link: value } }, {
-    // 仅实体链接需要回源解析；外链/站内路径前端自己就能显示
-    enabled: siteId !== undefined && isCmsEntityLink(value),
-    staleTime: 30_000,
-  });
+  return useApiQuery(
+    cmsContentContract.linkTarget,
+    { query: { siteId: siteId ?? 0, link: value } },
+    {
+      // 仅实体链接需要回源解析；外链/站内路径前端自己就能显示
+      enabled: siteId !== undefined && isCmsEntityLink(value),
+      staleTime: 30_000,
+    },
+  );
 }
 
 export type CmsContentAction = 'submit' | 'publish' | 'offline' | 'reject' | 'preparePublication';
@@ -160,7 +211,17 @@ export type CmsContentAction = 'submit' | 'publish' | 'offline' | 'reject' | 'pr
 export function useCmsContentAction() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, action, expectedVersion, reason }: { id: number; action: CmsContentAction; expectedVersion: number; reason?: string }) =>
+    mutationFn: ({
+      id,
+      action,
+      expectedVersion,
+      reason,
+    }: {
+      id: number;
+      action: CmsContentAction;
+      expectedVersion: number;
+      reason?: string;
+    }) =>
       action === 'reject'
         ? api(cmsContentContract.reject, { params: { id }, body: { reason: reason ?? '', expectedVersion } })
         : api(cmsContentContract[action], { params: { id }, body: { expectedVersion } }),
@@ -181,7 +242,17 @@ export function useCmsContentAction() {
 export function useCmsContentPersistentLock() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, action, expectedVersion, reason }: { id: number; action: 'lock' | 'unlock'; expectedVersion: number; reason?: string }) =>
+    mutationFn: ({
+      id,
+      action,
+      expectedVersion,
+      reason,
+    }: {
+      id: number;
+      action: 'lock' | 'unlock';
+      expectedVersion: number;
+      reason?: string;
+    }) =>
       action === 'lock'
         ? api(cmsContentContract.lock, { params: { id }, body: { reason: reason ?? '', expectedVersion } })
         : api(cmsContentContract.unlock, { params: { id }, body: { expectedVersion } }),
@@ -206,8 +277,15 @@ const BATCH_OPERATIONS = {
 export function useCmsContentBatch() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ action, ids, expectedVersions }: { action: CmsContentBatchAction; ids: number[]; expectedVersions: Record<string, number> }) =>
-      api(BATCH_OPERATIONS[action], { body: { ids, expectedVersions } }),
+    mutationFn: ({
+      action,
+      ids,
+      expectedVersions,
+    }: {
+      action: CmsContentBatchAction;
+      ids: number[];
+      expectedVersions: Record<string, number>;
+    }) => api(BATCH_OPERATIONS[action], { body: { ids, expectedVersions } }),
     onSuccess: (_output, { action, ids }) => {
       // 彻底删除后详情 / 日志 / 版本都不再有对应资源，移除而非失效（失效会去请求一个必然 404 的资源）
       if (action === 'purge') {
@@ -226,9 +304,13 @@ export function useCmsContentBatch() {
 
 /** 内容操作日志时间线（打开抽屉时启用） */
 export function useCmsContentOpLogs(contentId: number | undefined, enabled = true) {
-  return useApiQuery(cmsContentContract.opLogs, { params: { id: contentId ?? 0 } }, {
-    enabled: enabled && contentId !== undefined,
-  });
+  return useApiQuery(
+    cmsContentContract.opLogs,
+    { params: { id: contentId ?? 0 } },
+    {
+      enabled: enabled && contentId !== undefined,
+    },
+  );
 }
 
 /** 内容词库检查（敏感词 + 易错词命中） */
@@ -238,13 +320,21 @@ export function useCmsCheckText() {
 
 // ─── 内容版本 ─────────────────────────────────────────────────────────────────
 export function useCmsContentVersions(contentId: number | undefined, enabled = true, page = 1) {
-  return useApiQuery(cmsContentContract.versions, { params: { id: contentId ?? 0 }, query: { page, pageSize: 30 } }, {
-    enabled: enabled && contentId !== undefined,
-  });
+  return useApiQuery(
+    cmsContentContract.versions,
+    { params: { id: contentId ?? 0 }, query: { page, pageSize: 30 } },
+    {
+      enabled: enabled && contentId !== undefined,
+    },
+  );
 }
 
 export function useCmsContentVersion(contentId: number | undefined, versionId: number | undefined) {
-  return useApiQuery(cmsContentContract.version, { params: { id: contentId ?? 0, versionId: versionId ?? 0 } }, { enabled: contentId !== undefined && versionId !== undefined });
+  return useApiQuery(
+    cmsContentContract.version,
+    { params: { id: contentId ?? 0, versionId: versionId ?? 0 } },
+    { enabled: contentId !== undefined && versionId !== undefined },
+  );
 }
 
 /** 回滚会改写正文 / 标题并自动留档当前状态：详情、版本列表与差异都变，列表标题列随之变化 */
@@ -260,9 +350,13 @@ export function useRestoreCmsContentVersion() {
 
 /** 版本差异对比（历史版本 vs 当前内容） */
 export function useCmsVersionDiff(contentId: number | undefined, versionId: number | undefined) {
-  return useApiQuery(cmsContentContract.versionDiff, { params: { id: contentId ?? 0, versionId: versionId ?? 0 } }, {
-    enabled: contentId !== undefined && versionId !== undefined,
-  });
+  return useApiQuery(
+    cmsContentContract.versionDiff,
+    { params: { id: contentId ?? 0, versionId: versionId ?? 0 } },
+    {
+      enabled: contentId !== undefined && versionId !== undefined,
+    },
+  );
 }
 
 // ─── 编辑锁 / 草稿预览 ─────────────────────────────────────────────────────────
@@ -305,14 +399,19 @@ export function useCmsContentBatchOps() {
   return useMutation({
     mutationFn: (input: CmsContentBatchOpInput) => {
       switch (input.action) {
-        case 'batch-move': return api(cmsContentContract.batchMove, { body: input.body });
-        case 'batch-flags': return api(cmsContentContract.batchFlags, { body: input.body });
-        case 'batch-tag': return api(cmsContentContract.batchTag, { body: input.body });
-        case 'distribute': return api(cmsContentContract.distribute, { body: input.body });
+        case 'batch-move':
+          return api(cmsContentContract.batchMove, { body: input.body });
+        case 'batch-flags':
+          return api(cmsContentContract.batchFlags, { body: input.body });
+        case 'batch-tag':
+          return api(cmsContentContract.batchTag, { body: input.body });
+        case 'distribute':
+          return api(cmsContentContract.distribute, { body: input.body });
       }
     },
     // 分发会在目标站点新建内容，源内容不变，但新内容的 id 未知：按前缀失效
-    onSuccess: (_output, input) => invalidateAfterCmsContentChange(qc, input.action === 'distribute' ? undefined : input.body.ids),
+    onSuccess: (_output, input) =>
+      invalidateAfterCmsContentChange(qc, input.action === 'distribute' ? undefined : input.body.ids),
   });
 }
 
@@ -321,7 +420,8 @@ export function useCmsContentBatchStatus() {
   return useApiMutation(cmsContentContract.batchStatus, {
     invalidate: (qc, _output, { body }) => {
       invalidateAfterCmsContentChange(qc, body.ids);
-      if (body.action === 'submit' || body.action === 'publish') void qc.invalidateQueries({ queryKey: cmsContentKeys.versions });
+      if (body.action === 'submit' || body.action === 'publish')
+        void qc.invalidateQueries({ queryKey: cmsContentKeys.versions });
     },
   });
 }

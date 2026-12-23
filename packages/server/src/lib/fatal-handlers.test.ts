@@ -63,8 +63,12 @@ describe('writeCrashSentinel', () => {
     const emergencyOutput = vi.spyOn(console, 'error').mockImplementation(() => {});
     vi.resetModules();
     const { writeCrashSentinel: writeWithEmergencyOutput } = await import('./fatal-handlers');
-    const capturedConsoleError = vi.fn(() => { throw new Error('logger unavailable'); });
-    const mkdir = vi.spyOn(fs, 'mkdirSync').mockImplementationOnce(() => { throw new Error('disk unavailable'); });
+    const capturedConsoleError = vi.fn(() => {
+      throw new Error('logger unavailable');
+    });
+    const mkdir = vi.spyOn(fs, 'mkdirSync').mockImplementationOnce(() => {
+      throw new Error('disk unavailable');
+    });
     console.error = capturedConsoleError;
     try {
       expect(writeWithEmergencyOutput(buildCrashRecord('uncaughtException', new Error('crash')))).toBeNull();

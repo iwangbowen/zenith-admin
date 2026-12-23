@@ -1,6 +1,5 @@
 import type { RetentionPolicyDefinition } from './types';
 
-
 export const REPORT_POLICIES: readonly RetentionPolicyDefinition[] = [
   // ── 报表中心 ───────────────────────────────────────────────────────────────
   {
@@ -75,5 +74,4 @@ export const REPORT_POLICIES: readonly RetentionPolicyDefinition[] = [
     defaultDays: 365,
     description: 'SLA 规则的违约事件与处置留痕。',
   },
-
 ];

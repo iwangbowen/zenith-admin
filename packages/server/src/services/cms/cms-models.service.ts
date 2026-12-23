@@ -3,7 +3,17 @@ import type { QueryOutputOf } from '@zenith/shared/core';
 import { buildListResult } from '../../lib/list-query';
 import { eq, asc, and, or, count, inArray, isNull, sql, type SQL } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
-import { cmsModelContract, cmsModelFieldViewSchema, cmsModelSchema, cmsModelVersionSchema, normalizeCmsFieldDefinitions, diffCmsFieldDefinitions, hasBreakingCmsFieldChanges, type CmsModel, type CmsModelField } from '@zenith/shared/cms';
+import {
+  cmsModelContract,
+  cmsModelFieldViewSchema,
+  cmsModelSchema,
+  cmsModelVersionSchema,
+  normalizeCmsFieldDefinitions,
+  diffCmsFieldDefinitions,
+  hasBreakingCmsFieldChanges,
+  type CmsModel,
+  type CmsModelField,
+} from '@zenith/shared/cms';
 import { pickEntity } from '../../lib/entity-map';
 import { db, readSnapshot } from '../../db';
 import { cmsModels, cmsModelFields, cmsChannels, cmsContents, cmsSites, dicts, dictItems } from '../../db/schema';
@@ -34,26 +44,27 @@ export async function resolveCmsModelFieldOptions(
   rows: readonly (CmsModelFieldRow & { resolvedOptions?: { label: string; value: string }[] })[],
 ): Promise<Map<number, { label: string; value: string }[]>> {
   const resolved = new Map<number, { label: string; value: string }[]>();
-  const dictCodes = [...new Set(rows
-    .filter((r) => r.resolvedOptions === undefined && r.optionSource === 'dict' && r.dictCode?.trim())
-    .map((r) => r.dictCode!.trim()))];
+  const dictCodes = [
+    ...new Set(
+      rows
+        .filter((r) => r.resolvedOptions === undefined && r.optionSource === 'dict' && r.dictCode?.trim())
+        .map((r) => r.dictCode!.trim()),
+    ),
+  ];
 
   const byCode = new Map<string, { label: string; value: string }[]>();
   if (dictCodes.length > 0) {
-    const items = await db.select({
-      code: dicts.code,
-      label: dictItems.label,
-      value: dictItems.value,
-      sort: dictItems.sort,
-      id: dictItems.id,
-    })
+    const items = await db
+      .select({
+        code: dicts.code,
+        label: dictItems.label,
+        value: dictItems.value,
+        sort: dictItems.sort,
+        id: dictItems.id,
+      })
       .from(dictItems)
       .innerJoin(dicts, eq(dictItems.dictId, dicts.id))
-      .where(and(
-        inArray(dicts.code, dictCodes),
-        eq(dicts.status, 'enabled'),
-        eq(dictItems.status, 'enabled'),
-      ))
+      .where(and(inArray(dicts.code, dictCodes), eq(dicts.status, 'enabled'), eq(dictItems.status, 'enabled')))
       .orderBy(asc(dictItems.sort), asc(dictItems.id));
     for (const item of items) {
       const list = byCode.get(item.code) ?? [];
@@ -63,15 +74,22 @@ export async function resolveCmsModelFieldOptions(
   }
 
   for (const row of rows) {
-    resolved.set(row.id, row.resolvedOptions ?? (row.optionSource === 'dict'
-      // 字典被删/停用时给空数组而不是回落手工选项：静默回落会让运营以为配置仍生效
-      ? (byCode.get(row.dictCode?.trim() ?? '') ?? [])
-      : (row.options ?? [])));
+    resolved.set(
+      row.id,
+      row.resolvedOptions ??
+        (row.optionSource === 'dict'
+          ? // 字典被删/停用时给空数组而不是回落手工选项：静默回落会让运营以为配置仍生效
+            (byCode.get(row.dictCode?.trim() ?? '') ?? [])
+          : (row.options ?? [])),
+    );
   }
   return resolved;
 }
 
-export function mapCmsModelField(row: CmsModelFieldRow, resolvedOptions?: { label: string; value: string }[]): CmsModelField {
+export function mapCmsModelField(
+  row: CmsModelFieldRow,
+  resolvedOptions?: { label: string; value: string }[],
+): CmsModelField {
   return pickEntity(cmsModelFieldViewSchema, row, { options: row.options ?? null, resolvedOptions });
 }
 
@@ -145,7 +163,11 @@ export async function getCmsModel(id: number, siteId?: number) {
 }
 
 /** 获取模型的字段定义（内容编辑动态表单/检索索引用） */
-export async function listCmsModelFields(modelId: number, siteId?: number, modelVersionId?: number | null): Promise<CmsModelFieldRow[]> {
+export async function listCmsModelFields(
+  modelId: number,
+  siteId?: number,
+  modelVersionId?: number | null,
+): Promise<CmsModelFieldRow[]> {
   const row = await ensureCmsModelExists(modelId);
   if (siteId != null) {
     await assertSiteAccess(siteId);
@@ -159,10 +181,20 @@ export async function listCmsModelFields(modelId: number, siteId?: number, model
   }
   const versionId = modelVersionId ?? row.publishedVersionId;
   if (!versionId) throw new HTTPException(400, { message: '内容模型尚未发布版本' });
-  const [version] = await db.select().from(cmsModelVersions).where(and(eq(cmsModelVersions.id, versionId), eq(cmsModelVersions.modelId, modelId))).limit(1);
+  const [version] = await db
+    .select()
+    .from(cmsModelVersions)
+    .where(and(eq(cmsModelVersions.id, versionId), eq(cmsModelVersions.modelId, modelId)))
+    .limit(1);
   requireRow(version, '内容模型版本不存在');
-  return version.fields.map((field) => ({ ...field, configuration: field.configuration ?? null, createdBy: null, updatedBy: null,
-    createdAt: parseDateTimeInput(field.createdAt) ?? version.createdAt, updatedAt: parseDateTimeInput(field.updatedAt) ?? version.createdAt }));
+  return version.fields.map((field) => ({
+    ...field,
+    configuration: field.configuration ?? null,
+    createdBy: null,
+    updatedBy: null,
+    createdAt: parseDateTimeInput(field.createdAt) ?? version.createdAt,
+    updatedAt: parseDateTimeInput(field.updatedAt) ?? version.createdAt,
+  }));
 }
 
 // ─── 列表 ─────────────────────────────────────────────────────────────────────
@@ -195,7 +227,8 @@ export async function listCmsModels(q: QueryOutputOf<typeof cmsModelContract.lis
     count: () => db.$count(cmsModels, where),
     rows: async () => {
       const rows = await withPagination(
-        db.select({ model: cmsModels, ownerSiteName: cmsSites.name })
+        db
+          .select({ model: cmsModels, ownerSiteName: cmsSites.name })
           .from(cmsModels)
           .leftJoin(cmsSites, eq(cmsModels.ownerSiteId, cmsSites.id))
           .where(where)
@@ -206,9 +239,14 @@ export async function listCmsModels(q: QueryOutputOf<typeof cmsModelContract.lis
       );
       // 附带字段列表（模型数量有限，一次查回避免 N+1）
       const ids = rows.map((r) => r.model.id);
-      const fields = ids.length > 0
-        ? await db.select().from(cmsModelFields).where(inArray(cmsModelFields.modelId, ids)).orderBy(asc(cmsModelFields.sort), asc(cmsModelFields.id))
-        : [];
+      const fields =
+        ids.length > 0
+          ? await db
+              .select()
+              .from(cmsModelFields)
+              .where(inArray(cmsModelFields.modelId, ids))
+              .orderBy(asc(cmsModelFields.sort), asc(cmsModelFields.id))
+          : [];
       const fieldMap = new Map<number, CmsModelFieldRow[]>();
       for (const f of fields) {
         const arr = fieldMap.get(f.modelId) ?? [];
@@ -235,12 +273,14 @@ export async function listAllCmsModels(siteId?: number) {
     orderBy: [asc(cmsModels.sort), asc(cmsModels.id)],
     with: { fields: { orderBy: [asc(cmsModelFields.sort), asc(cmsModelFields.id)] } },
   });
-  const versionIds = rows.flatMap((row) => row.publishedVersionId ? [row.publishedVersionId] : []);
-  const versions = versionIds.length ? await db.select().from(cmsModelVersions).where(inArray(cmsModelVersions.id, versionIds)) : [];
+  const versionIds = rows.flatMap((row) => (row.publishedVersionId ? [row.publishedVersionId] : []));
+  const versions = versionIds.length
+    ? await db.select().from(cmsModelVersions).where(inArray(cmsModelVersions.id, versionIds))
+    : [];
   const versionsById = new Map(versions.map((version) => [version.id, version]));
   return rows.map((row) => ({
     ...mapCmsModel(row),
-    fields: row.publishedVersionId ? versionsById.get(row.publishedVersionId)?.fields ?? [] : [],
+    fields: row.publishedVersionId ? (versionsById.get(row.publishedVersionId)?.fields ?? []) : [],
   }));
 }
 
@@ -262,12 +302,14 @@ export async function getCmsModelRefs(id: number, siteId?: number) {
   await ensureCmsModelReadable(id, scope ?? undefined);
   const { channelWhere, contentWhere, siteWhere } = cmsModelRefWheres(id, scope);
   const [channels, contentCount, siteExtendCount] = await Promise.all([
-    db.select({
-      id: cmsChannels.id,
-      siteId: cmsChannels.siteId,
-      siteName: cmsSites.name,
-      name: cmsChannels.name,
-    }).from(cmsChannels)
+    db
+      .select({
+        id: cmsChannels.id,
+        siteId: cmsChannels.siteId,
+        siteName: cmsSites.name,
+        name: cmsChannels.name,
+      })
+      .from(cmsChannels)
       .innerJoin(cmsSites, eq(cmsChannels.siteId, cmsSites.id))
       .where(channelWhere)
       .orderBy(asc(cmsChannels.siteId), asc(cmsChannels.id)),
@@ -288,43 +330,63 @@ async function replaceModelFields(executor: DbExecutor, modelId: number, fields:
     throw new HTTPException(400, { message: '字段标识重复' });
   }
   const existing = await executor.select().from(cmsModelFields).where(eq(cmsModelFields.modelId, modelId));
-  const model = await requireFirstRow(executor.select({ ownerSiteId: cmsModels.ownerSiteId }).from(cmsModels).where(eq(cmsModels.id, modelId)).limit(1), '内容模型不存在');
+  const model = await requireFirstRow(
+    executor.select({ ownerSiteId: cmsModels.ownerSiteId }).from(cmsModels).where(eq(cmsModels.id, modelId)).limit(1),
+    '内容模型不存在',
+  );
   const retained = new Set<number>();
   const prepared = fields.map((field, index) => {
-    const previous = field.id ? existing.find(item => item.id === field.id) : existing.find(item => item.name === field.name);
+    const previous = field.id
+      ? existing.find((item) => item.id === field.id)
+      : existing.find((item) => item.name === field.name);
     if (field.id && !previous) throw new HTTPException(400, { message: '字段 ID 不属于此模型' });
     if (previous && retained.has(previous.id)) throw new HTTPException(400, { message: '字段 ID 重复' });
     if (previous) retained.add(previous.id);
-    const [f] = normalizeCmsFieldDefinitions([{ ...field, fieldType: field.fieldType ?? 'text', id: previous?.id ?? 0 }], previous ? [{ ...previous, name: field.name }] : []);
-    return { id: previous?.id, value: {
-      modelId,
-      name: f.name,
-      label: f.label,
-      fieldType: f.fieldType ?? 'text',
-      configuration: f.configuration ?? null,
-      required: f.required ?? false,
-      searchable: f.searchable ?? false,
-      showInList: f.showInList ?? false,
-      showInDetail: f.showInDetail ?? false,
-      detailGroup: f.detailGroup ?? null,
-      detailSort: f.detailSort ?? 0,
-      placeholder: f.placeholder ?? null,
-      defaultValue: f.defaultValue ?? null,
-      optionSource: f.optionSource ?? 'manual',
-      // 手动来源时清空 dictCode，避免切换来源后残留脏引用
-      dictCode: f.optionSource === 'dict' ? (f.dictCode ?? null) : null,
-      options: f.options ?? null,
-      sort: f.sort ?? index,
-    } };
+    const [f] = normalizeCmsFieldDefinitions(
+      [{ ...field, fieldType: field.fieldType ?? 'text', id: previous?.id ?? 0 }],
+      previous ? [{ ...previous, name: field.name }] : [],
+    );
+    return {
+      id: previous?.id,
+      value: {
+        modelId,
+        name: f.name,
+        label: f.label,
+        fieldType: f.fieldType ?? 'text',
+        configuration: f.configuration ?? null,
+        required: f.required ?? false,
+        searchable: f.searchable ?? false,
+        showInList: f.showInList ?? false,
+        showInDetail: f.showInDetail ?? false,
+        detailGroup: f.detailGroup ?? null,
+        detailSort: f.detailSort ?? 0,
+        placeholder: f.placeholder ?? null,
+        defaultValue: f.defaultValue ?? null,
+        optionSource: f.optionSource ?? 'manual',
+        // 手动来源时清空 dictCode，避免切换来源后残留脏引用
+        dictCode: f.optionSource === 'dict' ? (f.dictCode ?? null) : null,
+        options: f.options ?? null,
+        sort: f.sort ?? index,
+      },
+    };
   });
-  const compiled = await compileCmsFieldDefinitions(executor, prepared.map(item => item.value), { ownerSiteId: model.ownerSiteId });
-  prepared.forEach((field, index) => { field.value.configuration = compiled.fields[index].configuration ?? null; });
-  const removed = existing.filter(field => !retained.has(field.id)).map(field => field.id);
+  const compiled = await compileCmsFieldDefinitions(
+    executor,
+    prepared.map((item) => item.value),
+    { ownerSiteId: model.ownerSiteId },
+  );
+  prepared.forEach((field, index) => {
+    field.value.configuration = compiled.fields[index].configuration ?? null;
+  });
+  const removed = existing.filter((field) => !retained.has(field.id)).map((field) => field.id);
   if (removed.length) await executor.delete(cmsModelFields).where(inArray(cmsModelFields.id, removed));
   // Free old names before applying simultaneous renames, while retaining stable numeric IDs.
   for (const field of prepared) {
-    if (field.id && existing.find(previous => previous.id === field.id)?.name !== field.value.name) {
-      await executor.update(cmsModelFields).set({ name: `_cms_field_${field.id}` }).where(eq(cmsModelFields.id, field.id));
+    if (field.id && existing.find((previous) => previous.id === field.id)?.name !== field.value.name) {
+      await executor
+        .update(cmsModelFields)
+        .set({ name: `_cms_field_${field.id}` })
+        .where(eq(cmsModelFields.id, field.id));
     }
   }
   for (const field of prepared) {
@@ -333,7 +395,11 @@ async function replaceModelFields(executor: DbExecutor, modelId: number, fields:
   }
 }
 
-async function listCmsModelReferenceSiteIds(executor: DbExecutor, _modelId: number, ownerSiteId: number | null): Promise<number[]> {
+async function listCmsModelReferenceSiteIds(
+  executor: DbExecutor,
+  _modelId: number,
+  ownerSiteId: number | null,
+): Promise<number[]> {
   // Shared model definitions can be referenced by any site, including through
   // inherited template settings. Site-owned models are confined to their owner.
   if (ownerSiteId != null) return [ownerSiteId];
@@ -384,14 +450,17 @@ export async function updateCmsModel(id: number, data: UpdateCmsModelInput, site
       for (const referencedSiteId of referenceSiteIds) {
         await lockCmsSiteForMutation(tx, referencedSiteId);
       }
-      const [locked] = await tx.select().from(cmsModels)
-        .where(eq(cmsModels.id, id)).for('update').limit(1);
+      const [locked] = await tx.select().from(cmsModels).where(eq(cmsModels.id, id)).for('update').limit(1);
       requireRow(locked, '内容模型不存在');
       if (locked.ownerSiteId !== current.ownerSiteId) {
         throw new HTTPException(409, { message: '内容模型归属已发生变化，请重试' });
       }
       if (Object.keys(model).length > 0) {
-        const [updated] = await tx.update(cmsModels).set({ ...model, hasUnpublishedChanges: true }).where(eq(cmsModels.id, id)).returning();
+        const [updated] = await tx
+          .update(cmsModels)
+          .set({ ...model, hasUnpublishedChanges: true })
+          .where(eq(cmsModels.id, id))
+          .returning();
         requireRow(updated, '内容模型不存在');
       }
       if (fields) {
@@ -413,27 +482,70 @@ export async function publishCmsModel(id: number, siteId?: number) {
 
 export async function listCmsModelVersions(id: number, siteId?: number) {
   await ensureCmsModelReadable(id, siteId);
-  const rows = await db.select().from(cmsModelVersions).where(eq(cmsModelVersions.modelId, id)).orderBy(asc(cmsModelVersions.version));
+  const rows = await db
+    .select()
+    .from(cmsModelVersions)
+    .where(eq(cmsModelVersions.modelId, id))
+    .orderBy(asc(cmsModelVersions.version));
   return rows.map((row) => pickEntity(cmsModelVersionSchema, row));
 }
 
 export async function getCmsModelPublishImpact(id: number, siteId?: number) {
   const readable = await ensureCmsModelReadable(id, siteId);
   const scope = await resolveCmsModelScope(siteId);
-  return readSnapshot(async tx => {
-    const model = await requireFirstRow(tx.select().from(cmsModels).where(eq(cmsModels.id, id)).limit(1), '内容模型不存在');
-    const rows = await tx.select().from(cmsModelFields).where(eq(cmsModelFields.modelId, id)).orderBy(asc(cmsModelFields.sort), asc(cmsModelFields.id));
+  return readSnapshot(async (tx) => {
+    const model = await requireFirstRow(
+      tx.select().from(cmsModels).where(eq(cmsModels.id, id)).limit(1),
+      '内容模型不存在',
+    );
+    const rows = await tx
+      .select()
+      .from(cmsModelFields)
+      .where(eq(cmsModelFields.modelId, id))
+      .orderBy(asc(cmsModelFields.sort), asc(cmsModelFields.id));
     const compiled = await compileCmsFieldDefinitions(tx, rows, { ownerSiteId: readable.ownerSiteId });
-    const [published] = model.publishedVersionId ? await tx.select({ fields: cmsModelVersions.fields }).from(cmsModelVersions).where(eq(cmsModelVersions.id, model.publishedVersionId)).limit(1) : [];
+    const [published] = model.publishedVersionId
+      ? await tx
+          .select({ fields: cmsModelVersions.fields })
+          .from(cmsModelVersions)
+          .where(eq(cmsModelVersions.id, model.publishedVersionId))
+          .limit(1)
+      : [];
     const changes = diffCmsFieldDefinitions(published?.fields ?? [], compiled.fields);
     const { channelWhere, siteWhere } = cmsModelRefWheres(id, scope);
-    const [workingCount] = await tx.select({ total: count() }).from(cmsContentWorkingCopies).innerJoin(cmsContents, eq(cmsContents.id, cmsContentWorkingCopies.contentId))
-      .where(buildWhere(sql`(${cmsContentWorkingCopies.snapshot}->>'modelId')::integer = ${id}`, isNull(cmsContents.deletedAt), scope == null ? undefined : eq(cmsContents.siteId, scope)));
+    const [workingCount] = await tx
+      .select({ total: count() })
+      .from(cmsContentWorkingCopies)
+      .innerJoin(cmsContents, eq(cmsContents.id, cmsContentWorkingCopies.contentId))
+      .where(
+        buildWhere(
+          sql`(${cmsContentWorkingCopies.snapshot}->>'modelId')::integer = ${id}`,
+          isNull(cmsContents.deletedAt),
+          scope == null ? undefined : eq(cmsContents.siteId, scope),
+        ),
+      );
     const workingCopies = workingCount.total;
-    const publishedContents = await tx.$count(cmsContents, buildWhere(eq(cmsContents.modelId, id), eq(cmsContents.status, 'published'), isNull(cmsContents.deletedAt), scope == null ? undefined : eq(cmsContents.siteId, scope)));
-    return { modelId: id, publishedVersionId: model.publishedVersionId, changes, breaking: hasBreakingCmsFieldChanges(published?.fields ?? [], compiled.fields), affected: {
-      workingCopies, publishedContents, channels: await tx.$count(cmsChannels, channelWhere), sites: await tx.$count(cmsSites, siteWhere),
-    } };
+    const publishedContents = await tx.$count(
+      cmsContents,
+      buildWhere(
+        eq(cmsContents.modelId, id),
+        eq(cmsContents.status, 'published'),
+        isNull(cmsContents.deletedAt),
+        scope == null ? undefined : eq(cmsContents.siteId, scope),
+      ),
+    );
+    return {
+      modelId: id,
+      publishedVersionId: model.publishedVersionId,
+      changes,
+      breaking: hasBreakingCmsFieldChanges(published?.fields ?? [], compiled.fields),
+      affected: {
+        workingCopies,
+        publishedContents,
+        channels: await tx.$count(cmsChannels, channelWhere),
+        sites: await tx.$count(cmsSites, siteWhere),
+      },
+    };
   });
 }
 
@@ -450,8 +562,7 @@ export async function deleteCmsModel(id: number, siteId?: number) {
     for (const referencedSiteId of referenceSiteIds) {
       await lockCmsSiteForMutation(tx, referencedSiteId);
     }
-    const [locked] = await tx.select().from(cmsModels)
-      .where(eq(cmsModels.id, id)).for('update').limit(1);
+    const [locked] = await tx.select().from(cmsModels).where(eq(cmsModels.id, id)).for('update').limit(1);
     requireRow(locked, '内容模型不存在');
     if (locked.ownerSiteId !== row.ownerSiteId) {
       throw new HTTPException(409, { message: '内容模型归属已发生变化，请重试' });

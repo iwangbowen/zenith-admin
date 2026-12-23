@@ -22,7 +22,10 @@ const columns: ExportColumn[] = [
   { key: 'createdAt', header: '创建时间', width: 20, type: 'datetime' },
 ];
 
-export const paymentRefundsExportDefinition = defineExport<PaymentRefundListFilter & Record<string, unknown>, Record<string, unknown>>({
+export const paymentRefundsExportDefinition = defineExport<
+  PaymentRefundListFilter & Record<string, unknown>,
+  Record<string, unknown>
+>({
   entity: 'payment.refunds',
   moduleName: '退款记录',
   filenamePrefix: '退款记录',
@@ -34,5 +37,10 @@ export const paymentRefundsExportDefinition = defineExport<PaymentRefundListFilt
   columns,
   countRows: async (query) => await db.$count(paymentRefunds, buildRefundsWhere(query)),
   streamRows: async (query) =>
-    db.select().from(paymentRefunds).where(buildRefundsWhere(query)).orderBy(desc(paymentRefunds.id)).limit(EXPORT_LIMIT + 1),
+    db
+      .select()
+      .from(paymentRefunds)
+      .where(buildRefundsWhere(query))
+      .orderBy(desc(paymentRefunds.id))
+      .limit(EXPORT_LIMIT + 1),
 });

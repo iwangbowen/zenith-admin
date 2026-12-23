@@ -1,4 +1,8 @@
-import { paymentSharingContract, paymentSharingReceiverSchema, paymentSharingOrderSchema } from '@zenith/shared/payment';
+import {
+  paymentSharingContract,
+  paymentSharingReceiverSchema,
+  paymentSharingOrderSchema,
+} from '@zenith/shared/payment';
 import type { QueryOutputOf } from '@zenith/shared/core';
 /**
  * 支付分账/分润 Service。
@@ -15,7 +19,15 @@ import { allocateBusinessNumber, attachBusinessNumber } from '../platform/number
 import { db } from '../../db';
 import type { DbTransaction } from '../../db/types';
 import { buildListResult, listRows } from '../../lib/list-query';
-import { paymentOrders, paymentRefunds, paymentSharingOrders, paymentSharingReceivers, type PaymentOrderRow, type PaymentSharingOrderRow, type PaymentSharingReceiverRow } from '../../db/schema';
+import {
+  paymentOrders,
+  paymentRefunds,
+  paymentSharingOrders,
+  paymentSharingReceivers,
+  type PaymentOrderRow,
+  type PaymentSharingOrderRow,
+  type PaymentSharingReceiverRow,
+} from '../../db/schema';
 import { requireRow } from '../../lib/db-assert';
 import { currentUser } from '../../lib/context';
 import { requireTenantScopeId, tenantCondition, exactTenantCondition } from '../../lib/tenant';
@@ -27,7 +39,13 @@ import { postSystemJournal } from './payment-journal.service';
 import { getAdapter } from '../../lib/payment/registry';
 import logger from '../../lib/logger';
 import { isIndeterminateProviderError } from '../../lib/payment/provider-http';
-import type { CreatePaymentSharingReceiverInput, UpdatePaymentSharingReceiverInput, PaymentSharingOrder, PaymentSharingOrderStatus, PaymentSharingReceiver } from '@zenith/shared/payment';
+import type {
+  CreatePaymentSharingReceiverInput,
+  UpdatePaymentSharingReceiverInput,
+  PaymentSharingOrder,
+  PaymentSharingOrderStatus,
+  PaymentSharingReceiver,
+} from '@zenith/shared/payment';
 import { assertEffectivePaymentOperation } from './payment-capability-evaluator';
 import { assertPaymentEngineConfig } from './payment-channel-config-resolver';
 import { pickEntity } from '../../lib/entity-map';
@@ -46,9 +64,7 @@ async function recordSharingJournal(
     operatorId: null,
     sourceType: 'payment.sharing',
     sourceId: sharing.sharingNo,
-    description: receiverName
-      ? `支付分账（${receiverName}） ${sharing.sharingNo}`
-      : `支付分账 ${sharing.sharingNo}`,
+    description: receiverName ? `支付分账（${receiverName}） ${sharing.sharingNo}` : `支付分账 ${sharing.sharingNo}`,
     appId: order.appId,
     channelConfigId: order.channelConfigId,
     currency: order.currency,
@@ -81,7 +97,10 @@ export async function listReceivers(q: QueryOutputOf<typeof paymentSharingContra
     table: paymentSharingReceivers,
     where,
     orderBy: q.sortBy
-      ? [sql`${q.sortOrder === 'asc' ? asc(paymentSharingReceivers[q.sortBy]) : desc(paymentSharingReceivers[q.sortBy])} nulls last`, desc(paymentSharingReceivers.id)]
+      ? [
+          sql`${q.sortOrder === 'asc' ? asc(paymentSharingReceivers[q.sortBy]) : desc(paymentSharingReceivers[q.sortBy])} nulls last`,
+          desc(paymentSharingReceivers.id),
+        ]
       : [desc(paymentSharingReceivers.id)],
     map: mapReceiver,
   });
@@ -89,7 +108,11 @@ export async function listReceivers(q: QueryOutputOf<typeof paymentSharingContra
 
 async function ensureReceiver(id: number): Promise<PaymentSharingReceiverRow> {
   const tc = tenantCondition(paymentSharingReceivers, currentUser());
-  const [row] = await db.select().from(paymentSharingReceivers).where(and(eq(paymentSharingReceivers.id, id), tc)).limit(1);
+  const [row] = await db
+    .select()
+    .from(paymentSharingReceivers)
+    .where(and(eq(paymentSharingReceivers.id, id), tc))
+    .limit(1);
   requireRow(row, '分账接收方不存在');
   return row;
 }
@@ -116,7 +139,10 @@ export async function createReceiver(input: CreatePaymentSharingReceiverInput): 
   return mapReceiver(row);
 }
 
-export async function updateReceiver(id: number, input: UpdatePaymentSharingReceiverInput): Promise<PaymentSharingReceiver> {
+export async function updateReceiver(
+  id: number,
+  input: UpdatePaymentSharingReceiverInput,
+): Promise<PaymentSharingReceiver> {
   requireTenantScopeId(currentUser());
   await ensureReceiver(id);
   const set: Partial<PaymentSharingReceiverRow> = {};
@@ -128,7 +154,11 @@ export async function updateReceiver(id: number, input: UpdatePaymentSharingRece
   if (input.status !== undefined) set.status = input.status;
   if (input.remark !== undefined) set.remark = input.remark ?? null;
   const tc = tenantCondition(paymentSharingReceivers, currentUser());
-  const [row] = await db.update(paymentSharingReceivers).set(set).where(and(eq(paymentSharingReceivers.id, id), tc)).returning();
+  const [row] = await db
+    .update(paymentSharingReceivers)
+    .set(set)
+    .where(and(eq(paymentSharingReceivers.id, id), tc))
+    .returning();
   return mapReceiver(row);
 }
 
@@ -159,23 +189,30 @@ export async function listSharingOrders(q: QueryOutputOf<typeof paymentSharingCo
     page,
     pageSize,
     count: () => db.$count(paymentSharingOrders, where),
-    rows: () => db.query.paymentSharingOrders.findMany({
-      where,
-      orderBy: q.sortBy
-        ? [sql`${q.sortOrder === 'asc' ? asc(paymentSharingOrders[q.sortBy]) : desc(paymentSharingOrders[q.sortBy])} nulls last`, desc(paymentSharingOrders.id)]
-        : desc(paymentSharingOrders.id),
-      limit: pageSize,
-      offset: pageOffset(page, pageSize),
-      with: { receiver: { columns: { name: true } } },
-    }),
+    rows: () =>
+      db.query.paymentSharingOrders.findMany({
+        where,
+        orderBy: q.sortBy
+          ? [
+              sql`${q.sortOrder === 'asc' ? asc(paymentSharingOrders[q.sortBy]) : desc(paymentSharingOrders[q.sortBy])} nulls last`,
+              desc(paymentSharingOrders.id),
+            ]
+          : desc(paymentSharingOrders.id),
+        limit: pageSize,
+        offset: pageOffset(page, pageSize),
+        with: { receiver: { columns: { name: true } } },
+      }),
     map: (r) => mapSharingOrder({ ...r, receiverName: r.receiver?.name ?? null }),
   });
 }
 
 export async function getSharingOrder(id: number): Promise<PaymentSharingOrder> {
-  const [row] = await db.select({ order: paymentSharingOrders, receiverName: paymentSharingReceivers.name })
-    .from(paymentSharingOrders).leftJoin(paymentSharingReceivers, eq(paymentSharingReceivers.id, paymentSharingOrders.receiverId))
-    .where(and(eq(paymentSharingOrders.id, id), tenantCondition(paymentSharingOrders, currentUser()))).limit(1);
+  const [row] = await db
+    .select({ order: paymentSharingOrders, receiverName: paymentSharingReceivers.name })
+    .from(paymentSharingOrders)
+    .leftJoin(paymentSharingReceivers, eq(paymentSharingReceivers.id, paymentSharingOrders.receiverId))
+    .where(and(eq(paymentSharingOrders.id, id), tenantCondition(paymentSharingOrders, currentUser())))
+    .limit(1);
   const order = requireRow(row?.order, '分账单不存在');
   return mapSharingOrder({ ...order, receiverName: row?.receiverName ?? null });
 }
@@ -187,78 +224,141 @@ export interface DispatchSharingInput {
   remark?: string;
 }
 
-async function createReservedSharingWithin(tx: DbTransaction, input: {
-  orderNo: string;
-  receiver: PaymentSharingReceiverRow;
-  amount?: number;
-  allocationKey: string;
-  remark?: string | null;
-}, status: PaymentSharingOrderStatus = 'processing'): Promise<{ order: PaymentOrderRow; sharing: PaymentSharingOrderRow; created: boolean }> {
-    await tx.execute(sql`SELECT id FROM payment_orders WHERE order_no = ${input.orderNo} FOR UPDATE`);
-    const [order] = await tx.select().from(paymentOrders).where(eq(paymentOrders.orderNo, input.orderNo)).limit(1);
-    requireRow(order, '支付订单不存在');
-    if (!['success', 'refunding', 'refunded'].includes(order.status)) {
-      throw new HTTPException(400, { message: '只有已支付且未全额退款的订单可发起分账' });
-    }
-    if ((order.tenantId ?? null) !== (input.receiver.tenantId ?? null)) {
-      throw new HTTPException(400, { message: '分账接收方与支付订单不属于同一租户' });
-    }
+async function createReservedSharingWithin(
+  tx: DbTransaction,
+  input: {
+    orderNo: string;
+    receiver: PaymentSharingReceiverRow;
+    amount?: number;
+    allocationKey: string;
+    remark?: string | null;
+  },
+  status: PaymentSharingOrderStatus = 'processing',
+): Promise<{ order: PaymentOrderRow; sharing: PaymentSharingOrderRow; created: boolean }> {
+  await tx.execute(sql`SELECT id FROM payment_orders WHERE order_no = ${input.orderNo} FOR UPDATE`);
+  const [order] = await tx.select().from(paymentOrders).where(eq(paymentOrders.orderNo, input.orderNo)).limit(1);
+  requireRow(order, '支付订单不存在');
+  if (!['success', 'refunding', 'refunded'].includes(order.status)) {
+    throw new HTTPException(400, { message: '只有已支付且未全额退款的订单可发起分账' });
+  }
+  if ((order.tenantId ?? null) !== (input.receiver.tenantId ?? null)) {
+    throw new HTTPException(400, { message: '分账接收方与支付订单不属于同一租户' });
+  }
 
-    const sharingNo = await allocateBusinessNumber(tx, {
-      scene: 'payment.sharing', tenantId: order.tenantId, allocationKey: input.allocationKey,
-      context: { orderId: order.id, receiverId: input.receiver.id },
-    });
-    const [existing] = await tx.select().from(paymentSharingOrders).where(and(eq(paymentSharingOrders.sharingNo, sharingNo), exactTenantCondition(paymentSharingOrders.tenantId, order.tenantId))).limit(1);
-    if (existing) return { order, sharing: existing, created: false };
+  const sharingNo = await allocateBusinessNumber(tx, {
+    scene: 'payment.sharing',
+    tenantId: order.tenantId,
+    allocationKey: input.allocationKey,
+    context: { orderId: order.id, receiverId: input.receiver.id },
+  });
+  const [existing] = await tx
+    .select()
+    .from(paymentSharingOrders)
+    .where(
+      and(
+        eq(paymentSharingOrders.sharingNo, sharingNo),
+        exactTenantCondition(paymentSharingOrders.tenantId, order.tenantId),
+      ),
+    )
+    .limit(1);
+  if (existing) return { order, sharing: existing, created: false };
 
-    const paid = order.paidAmount ?? order.amount;
-    const amount = input.amount ?? (input.receiver.ratioBps != null
-      ? Math.round((paid * input.receiver.ratioBps) / 10000)
-      : 0);
-    if (amount <= 0) throw new HTTPException(400, { message: '分账金额必须大于 0' });
+  const paid = order.paidAmount ?? order.amount;
+  const amount =
+    input.amount ?? (input.receiver.ratioBps != null ? Math.round((paid * input.receiver.ratioBps) / 10000) : 0);
+  if (amount <= 0) throw new HTTPException(400, { message: '分账金额必须大于 0' });
 
-    // 分账与退款分别聚合，避免两个一对多 JOIN 形成笛卡尔积而放大累计金额。
-    const [sharingAgg] = await tx.select({ total: sql<number>`coalesce(sum(${paymentSharingOrders.amount}),0)` })
-      .from(paymentSharingOrders)
-      .where(and(eq(paymentSharingOrders.orderNo, order.orderNo), inArray(paymentSharingOrders.status, ['pending', 'processing', 'success'])));
-    const [refundAgg] = await tx.select({ total: sql<number>`coalesce(sum(${paymentRefunds.refundAmount}),0)` })
-      .from(paymentRefunds)
-      .where(and(eq(paymentRefunds.orderId, order.id), inArray(paymentRefunds.status, ['pending', 'processing', 'unknown', 'success'])));
-    const available = paid - Number(sharingAgg?.total ?? 0) - Number(refundAgg?.total ?? 0);
-    if (amount > available) {
-      throw new HTTPException(400, { message: `分账金额超过可分配余额（剩余 ${Math.max(0, available)} 分）` });
-    }
+  // 分账与退款分别聚合，避免两个一对多 JOIN 形成笛卡尔积而放大累计金额。
+  const [sharingAgg] = await tx
+    .select({ total: sql<number>`coalesce(sum(${paymentSharingOrders.amount}),0)` })
+    .from(paymentSharingOrders)
+    .where(
+      and(
+        eq(paymentSharingOrders.orderNo, order.orderNo),
+        inArray(paymentSharingOrders.status, ['pending', 'processing', 'success']),
+      ),
+    );
+  const [refundAgg] = await tx
+    .select({ total: sql<number>`coalesce(sum(${paymentRefunds.refundAmount}),0)` })
+    .from(paymentRefunds)
+    .where(
+      and(
+        eq(paymentRefunds.orderId, order.id),
+        inArray(paymentRefunds.status, ['pending', 'processing', 'unknown', 'success']),
+      ),
+    );
+  const available = paid - Number(sharingAgg?.total ?? 0) - Number(refundAgg?.total ?? 0);
+  if (amount > available) {
+    throw new HTTPException(400, { message: `分账金额超过可分配余额（剩余 ${Math.max(0, available)} 分）` });
+  }
 
-    const [sharing] = await tx
-      .insert(paymentSharingOrders)
-      .values({
-        sharingNo,
-        orderNo: order.orderNo,
-        receiverId: input.receiver.id,
-        amount,
-        status,
-        remark: input.remark ?? null,
-        tenantId: order.tenantId,
-      })
-      .returning();
-    await attachBusinessNumber(tx, { scene: 'payment.sharing', tenantId: order.tenantId, number: sharingNo, businessKey: String(sharing.id) });
-    return { order, sharing, created: true };
+  const [sharing] = await tx
+    .insert(paymentSharingOrders)
+    .values({
+      sharingNo,
+      orderNo: order.orderNo,
+      receiverId: input.receiver.id,
+      amount,
+      status,
+      remark: input.remark ?? null,
+      tenantId: order.tenantId,
+    })
+    .returning();
+  await attachBusinessNumber(tx, {
+    scene: 'payment.sharing',
+    tenantId: order.tenantId,
+    number: sharingNo,
+    businessKey: String(sharing.id),
+  });
+  return { order, sharing, created: true };
 }
 
-async function createReservedSharing(input: Parameters<typeof createReservedSharingWithin>[1]): Promise<{ order: PaymentOrderRow; sharing: PaymentSharingOrderRow; created: boolean }> {
+async function createReservedSharing(
+  input: Parameters<typeof createReservedSharingWithin>[1],
+): Promise<{ order: PaymentOrderRow; sharing: PaymentSharingOrderRow; created: boolean }> {
   return db.transaction((tx) => createReservedSharingWithin(tx, input));
 }
 
 /** Save automatic sharing intents after local payment settlement; channel I/O is a separate worker step. */
-export async function prepareAutomaticSharingWithin(tx: DbTransaction, event: { orderNo: string; tenantId?: number | null }): Promise<number[]> {
-  const [order] = await tx.select().from(paymentOrders).where(and(eq(paymentOrders.orderNo, event.orderNo), exactTenantCondition(paymentOrders.tenantId, event.tenantId ?? null))).for('update').limit(1);
+export async function prepareAutomaticSharingWithin(
+  tx: DbTransaction,
+  event: { orderNo: string; tenantId?: number | null },
+): Promise<number[]> {
+  const [order] = await tx
+    .select()
+    .from(paymentOrders)
+    .where(
+      and(
+        eq(paymentOrders.orderNo, event.orderNo),
+        exactTenantCondition(paymentOrders.tenantId, event.tenantId ?? null),
+      ),
+    )
+    .for('update')
+    .limit(1);
   if (!order || !['success', 'refunding', 'refunded'].includes(order.status)) return [];
-  const receivers = await tx.select().from(paymentSharingReceivers).where(and(eq(paymentSharingReceivers.status, 'enabled'), eq(paymentSharingReceivers.autoShare, true), exactTenantCondition(paymentSharingReceivers.tenantId, order.tenantId)));
+  const receivers = await tx
+    .select()
+    .from(paymentSharingReceivers)
+    .where(
+      and(
+        eq(paymentSharingReceivers.status, 'enabled'),
+        eq(paymentSharingReceivers.autoShare, true),
+        exactTenantCondition(paymentSharingReceivers.tenantId, order.tenantId),
+      ),
+    );
   const ids: number[] = [];
   for (const receiver of receivers) {
     if (receiver.ratioBps == null || receiver.ratioBps <= 0) continue;
-    const result = await createReservedSharingWithin(tx, { orderNo: order.orderNo, receiver,
-      allocationKey: `order:${order.id}:receiver:${receiver.id}`, remark: '自动分账' }, 'pending');
+    const result = await createReservedSharingWithin(
+      tx,
+      {
+        orderNo: order.orderNo,
+        receiver,
+        allocationKey: `order:${order.id}:receiver:${receiver.id}`,
+        remark: '自动分账',
+      },
+      'pending',
+    );
     if (result.created) ids.push(result.sharing.id);
   }
   return ids;
@@ -296,11 +396,13 @@ async function casAdvanceSharing(
   const [updated] = await db
     .update(paymentSharingOrders)
     .set({ ...patch, attempts: sharing.attempts + 1, version: sql`${paymentSharingOrders.version} + 1` })
-    .where(and(
-      eq(paymentSharingOrders.id, sharing.id),
-      eq(paymentSharingOrders.version, sharing.version),
-      inArray(paymentSharingOrders.status, ['pending', 'processing', 'failed']),
-    ))
+    .where(
+      and(
+        eq(paymentSharingOrders.id, sharing.id),
+        eq(paymentSharingOrders.version, sharing.version),
+        inArray(paymentSharingOrders.status, ['pending', 'processing', 'failed']),
+      ),
+    )
     .returning();
   if (updated) return updated;
   const [latest] = await db.select().from(paymentSharingOrders).where(eq(paymentSharingOrders.id, sharing.id)).limit(1);
@@ -323,20 +425,29 @@ async function executeSharingAtChannel(
     });
     const adapter = getAdapter(order.channel);
     if (!adapter.profitShare) throw new HTTPException(400, { message: `渠道 ${order.channel} 暂不支持分账` });
-    const res = await adapter.profitShare(buildAdapterContext(config), order, {
-      account: receiver.account,
-      amount: sharing.amount,
-      name: receiver.name,
-      receiverType: receiver.receiverType,
-    }, sharing.sharingNo);
-    const status: PaymentSharingOrderStatus = res.status === 'success' ? 'success' : res.status === 'failed' ? 'failed' : 'processing';
+    const res = await adapter.profitShare(
+      buildAdapterContext(config),
+      order,
+      {
+        account: receiver.account,
+        amount: sharing.amount,
+        name: receiver.name,
+        receiverType: receiver.receiverType,
+      },
+      sharing.sharingNo,
+    );
+    const status: PaymentSharingOrderStatus =
+      res.status === 'success' ? 'success' : res.status === 'failed' ? 'failed' : 'processing';
     providerAccepted = status !== 'failed' || res.channelSharingNo != null;
     if (status === 'success') {
       try {
         // 先记账再落成功状态；记账失败时保持 processing，由查单路径重试收敛。
         await recordSharingJournal(sharing, order, receiver.name);
       } catch (accountingError) {
-        logger.error('[payment-sharing] journal posting failed', { sharingNo: sharing.sharingNo, err: accountingError });
+        logger.error('[payment-sharing] journal posting failed', {
+          sharingNo: sharing.sharingNo,
+          err: accountingError,
+        });
         const row = await casAdvanceSharing(sharing, {
           status: 'processing',
           channelSharingNo: res.channelSharingNo ?? sharing.channelSharingNo,
@@ -352,7 +463,11 @@ async function executeSharingAtChannel(
     });
     return { row };
   } catch (err) {
-    logger.error('[payment-sharing] channel dispatch failed', { sharingNo: sharing.sharingNo, orderNo: order.orderNo, err });
+    logger.error('[payment-sharing] channel dispatch failed', {
+      sharingNo: sharing.sharingNo,
+      orderNo: order.orderNo,
+      err,
+    });
     const resultUnknown = providerAccepted || isIndeterminateProviderError(err);
     const row = await casAdvanceSharing(sharing, {
       status: resultUnknown ? 'processing' : 'failed',
@@ -370,7 +485,13 @@ export async function retryFailedSharingOrders(): Promise<{ scanned: number; suc
   const rows = await db
     .select()
     .from(paymentSharingOrders)
-    .where(and(inArray(paymentSharingOrders.status, ['pending', 'failed']), isNull(paymentSharingOrders.channelSharingNo), lt(paymentSharingOrders.attempts, MAX_SHARING_ATTEMPTS)))
+    .where(
+      and(
+        inArray(paymentSharingOrders.status, ['pending', 'failed']),
+        isNull(paymentSharingOrders.channelSharingNo),
+        lt(paymentSharingOrders.attempts, MAX_SHARING_ATTEMPTS),
+      ),
+    )
     .limit(50);
   if (rows.length === 0) return { scanned: 0, succeeded: 0 };
   // 整批一次取回订单与接收方（同一订单/接收方常被多条分账单引用），替代逐单两次点查
@@ -390,8 +511,17 @@ export async function retryFailedSharingOrders(): Promise<{ scanned: number; suc
 }
 
 async function claimPendingSharing(sharing: PaymentSharingOrderRow): Promise<PaymentSharingOrderRow | null> {
-  const [row] = await db.update(paymentSharingOrders).set({ status: 'processing', version: sql`${paymentSharingOrders.version} + 1` })
-    .where(and(eq(paymentSharingOrders.id, sharing.id), eq(paymentSharingOrders.version, sharing.version), eq(paymentSharingOrders.status, 'pending'))).returning();
+  const [row] = await db
+    .update(paymentSharingOrders)
+    .set({ status: 'processing', version: sql`${paymentSharingOrders.version} + 1` })
+    .where(
+      and(
+        eq(paymentSharingOrders.id, sharing.id),
+        eq(paymentSharingOrders.version, sharing.version),
+        eq(paymentSharingOrders.status, 'pending'),
+      ),
+    )
+    .returning();
   return row ?? null;
 }
 
@@ -452,11 +582,13 @@ export async function syncProcessingSharingOrders(): Promise<{ scanned: number; 
           finishedAt: res.finishedAt ?? new Date(),
           version: sql`${paymentSharingOrders.version} + 1`,
         })
-        .where(and(
-          eq(paymentSharingOrders.id, sharing.id),
-          eq(paymentSharingOrders.version, sharing.version),
-          eq(paymentSharingOrders.status, 'processing'),
-        ))
+        .where(
+          and(
+            eq(paymentSharingOrders.id, sharing.id),
+            eq(paymentSharingOrders.version, sharing.version),
+            eq(paymentSharingOrders.status, 'processing'),
+          ),
+        )
         .returning({ id: paymentSharingOrders.id });
       if (updated) finished++;
     } catch (err) {

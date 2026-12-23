@@ -15,7 +15,11 @@ export function useConsoleLogSources() {
   return useApiQuery(consoleLogContract.sources, undefined, { staleTime: 0 });
 }
 
-export function useConsoleLogContent(role: ConsoleLogRole | undefined, params: ConsoleLogContentParams, enabled = true) {
+export function useConsoleLogContent(
+  role: ConsoleLogRole | undefined,
+  params: ConsoleLogContentParams,
+  enabled = true,
+) {
   return useApiQuery(consoleLogContract.content, { query: { ...params, role } }, { enabled, staleTime: 0 });
 }
 

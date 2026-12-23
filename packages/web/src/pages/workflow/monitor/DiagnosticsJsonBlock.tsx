@@ -9,7 +9,13 @@ export default function DiagnosticsJsonBlock({ value }: { value: unknown }) {
     return <div style={{ padding: 24, textAlign: 'center', color: 'var(--semi-color-text-2)' }}>暂无数据</div>;
   }
   return (
-    <Suspense fallback={<div style={{ textAlign: 'center', padding: 40 }}><Spin /></div>}>
+    <Suspense
+      fallback={
+        <div style={{ textAlign: 'center', padding: 40 }}>
+          <Spin />
+        </div>
+      }
+    >
       <JsonViewer
         value={JSON.stringify(value, null, 2)}
         width="100%"

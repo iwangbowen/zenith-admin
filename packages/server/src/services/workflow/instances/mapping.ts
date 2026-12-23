@@ -3,7 +3,17 @@ import { pickEntity } from '../../../lib/entity-map';
 // ─── 实例/任务数据映射与定义快照辅助（拆分自 workflow-instances.service.ts）───
 import { formatDateTime, formatNullableDateTime, formatTimestamps } from '../../../lib/datetime';
 import { workflowInstances, workflowTasks, workflowDefinitions } from '../../../db/schema';
-import { normalizeWorkflowFormSnapshot, type WorkflowFlowData, type WorkflowActionButtonKey, type WorkflowActionButtonConfig, type WorkflowFormField, type WorkflowFormSettings, type WorkflowCustomFormConfig, type WorkflowFormType, type WorkflowInstanceFormSnapshot } from '@zenith/shared/workflow';
+import {
+  normalizeWorkflowFormSnapshot,
+  type WorkflowFlowData,
+  type WorkflowActionButtonKey,
+  type WorkflowActionButtonConfig,
+  type WorkflowFormField,
+  type WorkflowFormSettings,
+  type WorkflowCustomFormConfig,
+  type WorkflowFormType,
+  type WorkflowInstanceFormSnapshot,
+} from '@zenith/shared/workflow';
 import { type TaskAction } from '../../../lib/workflow-engine';
 import { HTTPException } from 'hono/http-exception';
 
@@ -19,7 +29,6 @@ export function findExceptionCatchNode(flowData: WorkflowFlowData, nodeKey: stri
   return null;
 }
 
-
 export function mapTask(
   row: typeof workflowTasks.$inferSelect,
   assigneeName?: string | null,
@@ -30,14 +39,21 @@ export function mapTask(
   signPosition: WorkflowSignGroup['position'] | null = null,
 ) {
   return pickEntity(workflowTaskSchema, row, {
-    assigneeName: assigneeName ?? null, assigneeAvatar: assigneeAvatar ?? null,
-    attachments: Array.isArray(row.attachments) ? row.attachments : [], signaturePolicy: signaturePolicy ?? 'none',
-    transfers: transfers ?? null, signPosition, actionButtons: actionButtons ?? null,
+    assigneeName: assigneeName ?? null,
+    assigneeAvatar: assigneeAvatar ?? null,
+    attachments: Array.isArray(row.attachments) ? row.attachments : [],
+    signaturePolicy: signaturePolicy ?? 'none',
+    transfers: transfers ?? null,
+    signPosition,
+    actionButtons: actionButtons ?? null,
   });
 }
 
 type WorkflowInstanceRow = typeof workflowInstances.$inferSelect;
-type WorkflowInstanceListRow = Omit<WorkflowInstanceRow, 'definitionSnapshot' | 'formData' | 'formSnapshot' | 'draftIntent'> & {
+type WorkflowInstanceListRow = Omit<
+  WorkflowInstanceRow,
+  'definitionSnapshot' | 'formData' | 'formSnapshot' | 'draftIntent'
+> & {
   flowData: WorkflowFlowData | null;
 };
 
@@ -54,10 +70,17 @@ export function mapInstanceListItem(
     currentNodeNames?: string[];
     tasks?: ReturnType<typeof mapTask>[];
     approvalActivations?: import('@zenith/shared/workflow').WorkflowNodeActivation[];
-    childInstances?: Array<{ id: number; title: string; status: typeof workflowInstances.$inferSelect['status']; parentTaskId: number | null; parentTaskNodeKey?: string | null; createdAt: string }>;
+    childInstances?: Array<{
+      id: number;
+      title: string;
+      status: (typeof workflowInstances.$inferSelect)['status'];
+      parentTaskId: number | null;
+      parentTaskNodeKey?: string | null;
+      createdAt: string;
+    }>;
     comments?: import('@zenith/shared').WorkflowComment[];
     consults?: import('@zenith/shared').WorkflowTaskConsult[];
-    myTaskStatus?: typeof workflowTasks.$inferSelect['status'] | null;
+    myTaskStatus?: (typeof workflowTasks.$inferSelect)['status'] | null;
     myActionAt?: Date | string | null;
     ccTaskId?: number | null;
     ccReadAt?: Date | string | null;
@@ -65,13 +88,17 @@ export function mapInstanceListItem(
   } = {},
 ) {
   const snapshotSettings = row.flowData?.settings;
-  const activeNodeKeys = extras.currentNodeKeys
-    ?? [...new Set((extras.tasks ?? [])
-      .filter((task) => task.status === 'pending' || task.status === 'waiting')
-      .map((task) => task.nodeKey))];
-  const currentNodeKeys = activeNodeKeys.length > 0 ? activeNodeKeys : (row.currentNodeKey ? [row.currentNodeKey] : []);
-  const currentNodeNames = extras.currentNodeNames
-    ?? currentNodeKeys
+  const activeNodeKeys = extras.currentNodeKeys ?? [
+    ...new Set(
+      (extras.tasks ?? [])
+        .filter((task) => task.status === 'pending' || task.status === 'waiting')
+        .map((task) => task.nodeKey),
+    ),
+  ];
+  const currentNodeKeys = activeNodeKeys.length > 0 ? activeNodeKeys : row.currentNodeKey ? [row.currentNodeKey] : [];
+  const currentNodeNames =
+    extras.currentNodeNames ??
+    currentNodeKeys
       .map((nodeKey) => resolveNodeNameFromFlow(row.flowData, nodeKey))
       .filter((name): name is string => typeof name === 'string' && name.length > 0);
   return {
@@ -81,7 +108,10 @@ export function mapInstanceListItem(
     categoryId: extras.categoryId ?? null,
     categoryName: extras.categoryName ?? null,
     title: row.title,
-    submittedAt: formatNullableDateTime(row.submittedAt), completedAt: formatNullableDateTime(row.completedAt), outcomeReason: row.outcomeReason, cycle: row.cycle,
+    submittedAt: formatNullableDateTime(row.submittedAt),
+    completedAt: formatNullableDateTime(row.completedAt),
+    outcomeReason: row.outcomeReason,
+    cycle: row.cycle,
     serialNo: row.serialNo ?? null,
     priority: (row.priority ?? 'normal') as import('@zenith/shared').WorkflowInstancePriority,
     allowWithdraw: snapshotSettings?.allowWithdraw !== false,
@@ -114,9 +144,15 @@ export function mapInstanceListItem(
     ccReadAt: extras.ccReadAt != null ? formatNullableDateTime(extras.ccReadAt as Date) : null,
     ccDeliveredAt: extras.ccDeliveredAt != null ? formatNullableDateTime(extras.ccDeliveredAt as Date) : null,
     // 归档件：文件被清理（FK set null）后视为未归档，校验值与时间一并不再展示
-    archive: row.archiveFileId && row.archiveSha256 && row.archivedAt
-      ? { fileId: row.archiveFileId, sha256: row.archiveSha256, templateId: row.archiveTemplateId ?? null, archivedAt: formatDateTime(row.archivedAt) }
-      : null,
+    archive:
+      row.archiveFileId && row.archiveSha256 && row.archivedAt
+        ? {
+            fileId: row.archiveFileId,
+            sha256: row.archiveSha256,
+            templateId: row.archiveTemplateId ?? null,
+            archivedAt: formatDateTime(row.archivedAt),
+          }
+        : null,
     createdBy: row.createdBy ?? null,
     updatedBy: row.updatedBy ?? null,
     ...formatTimestamps(row),
@@ -257,7 +293,12 @@ function ensureExternalRoutingVariables(
 
 export function assertLaunchMatchesFormType(
   def: typeof workflowDefinitions.$inferSelect,
-  data: { bizType?: string | null; bizId?: string | null; asDraft?: boolean; formData?: Record<string, unknown> | null },
+  data: {
+    bizType?: string | null;
+    bizId?: string | null;
+    asDraft?: boolean;
+    formData?: Record<string, unknown> | null;
+  },
 ): void {
   const formType = (def.formType ?? 'designer') as WorkflowFormType;
   const hasBizKey = !!data.bizType?.trim() || !!data.bizId?.trim();

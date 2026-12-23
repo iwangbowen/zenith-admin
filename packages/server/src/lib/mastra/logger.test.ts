@@ -26,7 +26,11 @@ vi.mock('../logger', () => {
 
 const { ZenithMastraLogger } = await import('./logger');
 
-interface SinkCall { level: string; message: string; data: Record<string, unknown> | undefined }
+interface SinkCall {
+  level: string;
+  message: string;
+  data: Record<string, unknown> | undefined;
+}
 
 function makeCtx(opts: { correlation: boolean; export: boolean }, sinkCalls: SinkCall[]): LoggerAdapterContext {
   const entry = (level: string) => (message: string, data?: Record<string, unknown>) => {

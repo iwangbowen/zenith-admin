@@ -52,34 +52,84 @@ export async function getPaymentAlertMetrics(tenantId: number | null): Promise<P
     metricTenantFilter(paymentOrders.tenantId, tenantId),
     eq(paymentOrders.exceptionalPayment, false),
     eq(paymentOrders.superseded, false),
-    exists(db.select({ id: paymentIntents.id }).from(paymentIntents).where(and(
-      eq(paymentIntents.id, paymentOrders.intentId), eq(paymentIntents.environment, 'production'),
-    ))),
+    exists(
+      db
+        .select({ id: paymentIntents.id })
+        .from(paymentIntents)
+        .where(and(eq(paymentIntents.id, paymentOrders.intentId), eq(paymentIntents.environment, 'production'))),
+    ),
   );
   const paymentWebhook = and(
     metricTenantFilter(appWebhookDeliveries.tenantId, tenantId),
     or(like(appWebhookDeliveries.eventType, 'payment.%'), like(appWebhookDeliveries.eventType, 'refund.%')),
-    exists(db.select({ id: oauth2Clients.id }).from(oauth2Clients).where(and(
-      eq(oauth2Clients.clientId, appWebhookDeliveries.clientId), eq(oauth2Clients.environment, 'production'),
-    ))),
+    exists(
+      db
+        .select({ id: oauth2Clients.id })
+        .from(oauth2Clients)
+        .where(
+          and(eq(oauth2Clients.clientId, appWebhookDeliveries.clientId), eq(oauth2Clients.environment, 'production')),
+        ),
+    ),
   );
-  const reconScope = and(metricTenantFilter(paymentReconCases.tenantId, tenantId),
-    exists(db.select({ id: paymentChannelAccounts.id }).from(paymentChannelAccounts).where(and(
-      eq(paymentChannelAccounts.id, paymentReconCases.accountId), eq(paymentChannelAccounts.environment, 'production'),
-    ))));
+  const reconScope = and(
+    metricTenantFilter(paymentReconCases.tenantId, tenantId),
+    exists(
+      db
+        .select({ id: paymentChannelAccounts.id })
+        .from(paymentChannelAccounts)
+        .where(
+          and(
+            eq(paymentChannelAccounts.id, paymentReconCases.accountId),
+            eq(paymentChannelAccounts.environment, 'production'),
+          ),
+        ),
+    ),
+  );
 
-  const [
-    paidCount, failedCount, stuckPaying, reconDiff,
-    eventHealth, webhookSuccess, webhookFailed,
-  ] = await Promise.all([
-    db.$count(paymentOrders, buildWhere(inArray(paymentOrders.status, ['success', 'refunding', 'refunded']), gte(paymentOrders.paidAt, recentCutoff), orderScope)),
-    db.$count(paymentOrders, buildWhere(eq(paymentOrders.status, 'failed'), gte(paymentOrders.updatedAt, recentCutoff), orderScope)),
-    db.$count(paymentOrders, buildWhere(inArray(paymentOrders.status, ['paying', 'unknown']), lte(paymentOrders.updatedAt, stuckCutoff), orderScope)),
-    db.$count(paymentReconCases, buildWhere(inArray(paymentReconCases.status, ['open', 'investigating', 'suspended']), reconScope)),
-    getPaymentEventHealth(tenantId ?? undefined, 'production'),
-    db.$count(appWebhookDeliveries, buildWhere(eq(appWebhookDeliveries.status, 'success'), gte(appWebhookDeliveries.finishedAt, recentCutoff), paymentWebhook)),
-    db.$count(appWebhookDeliveries, buildWhere(eq(appWebhookDeliveries.status, 'failed'), gte(appWebhookDeliveries.finishedAt, recentCutoff), paymentWebhook)),
-  ]);
+  const [paidCount, failedCount, stuckPaying, reconDiff, eventHealth, webhookSuccess, webhookFailed] =
+    await Promise.all([
+      db.$count(
+        paymentOrders,
+        buildWhere(
+          inArray(paymentOrders.status, ['success', 'refunding', 'refunded']),
+          gte(paymentOrders.paidAt, recentCutoff),
+          orderScope,
+        ),
+      ),
+      db.$count(
+        paymentOrders,
+        buildWhere(eq(paymentOrders.status, 'failed'), gte(paymentOrders.updatedAt, recentCutoff), orderScope),
+      ),
+      db.$count(
+        paymentOrders,
+        buildWhere(
+          inArray(paymentOrders.status, ['paying', 'unknown']),
+          lte(paymentOrders.updatedAt, stuckCutoff),
+          orderScope,
+        ),
+      ),
+      db.$count(
+        paymentReconCases,
+        buildWhere(inArray(paymentReconCases.status, ['open', 'investigating', 'suspended']), reconScope),
+      ),
+      getPaymentEventHealth(tenantId ?? undefined, 'production'),
+      db.$count(
+        appWebhookDeliveries,
+        buildWhere(
+          eq(appWebhookDeliveries.status, 'success'),
+          gte(appWebhookDeliveries.finishedAt, recentCutoff),
+          paymentWebhook,
+        ),
+      ),
+      db.$count(
+        appWebhookDeliveries,
+        buildWhere(
+          eq(appWebhookDeliveries.status, 'failed'),
+          gte(appWebhookDeliveries.finishedAt, recentCutoff),
+          paymentWebhook,
+        ),
+      ),
+    ]);
 
   return {
     paymentFailureRate: ratePercent(failedCount, paidCount + failedCount),

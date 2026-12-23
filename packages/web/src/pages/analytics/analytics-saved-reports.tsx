@@ -39,7 +39,10 @@ export function AnalyticsSavedReportControls({
   const [visibility, setVisibility] = useState<AnalyticsSavedReportVisibility>('team');
 
   const save = async () => {
-    if (!name.trim()) { Toast.warning('请输入报表名称'); return; }
+    if (!name.trim()) {
+      Toast.warning('请输入报表名称');
+      return;
+    }
     await saveMutation.mutateAsync({
       body: {
         name: name.trim(),
@@ -57,17 +60,23 @@ export function AnalyticsSavedReportControls({
 
   return (
     <>
-      <Button icon={<Bookmark size={14} />} disabled={saveDisabled} onClick={() => setVisible(true)}>保存报表</Button>
+      <Button icon={<Bookmark size={14} />} disabled={saveDisabled} onClick={() => setVisible(true)}>
+        保存报表
+      </Button>
       <Dropdown
         trigger="click"
         position="bottomLeft"
-        render={(
+        render={
           <Dropdown.Menu>
-            {reports.length === 0 && <Dropdown.Item disabled>暂无保存的{ANALYTICS_SAVED_REPORT_TYPE_LABELS[reportType]}报表</Dropdown.Item>}
+            {reports.length === 0 && (
+              <Dropdown.Item disabled>暂无保存的{ANALYTICS_SAVED_REPORT_TYPE_LABELS[reportType]}报表</Dropdown.Item>
+            )}
             {reports.map((report) => (
               <Dropdown.Item key={report.id}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%' }}>
-                  <span style={{ flex: 1, cursor: 'pointer' }} onClick={() => onLoad(report.config, report)}>{report.name}</span>
+                  <span style={{ flex: 1, cursor: 'pointer' }} onClick={() => onLoad(report.config, report)}>
+                    {report.name}
+                  </span>
                   <Button
                     theme="borderless"
                     type="danger"
@@ -86,7 +95,7 @@ export function AnalyticsSavedReportControls({
               </Dropdown.Item>
             ))}
           </Dropdown.Menu>
-        )}
+        }
       >
         <Button loading={savedReportsQuery.isFetching}>加载报表 ({reports.length})</Button>
       </Dropdown>

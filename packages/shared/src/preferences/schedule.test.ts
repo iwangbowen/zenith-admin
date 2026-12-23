@@ -29,8 +29,18 @@ describe('定时深色窗口判定', () => {
   });
 
   it('关闭模式直接返回 false', () => {
-    expect(isScheduledDarkNow({ scheduledDarkMode: 'off', scheduledDarkStart: '00:00', scheduledDarkEnd: '23:59' }, at(12, 0))).toBe(false);
-    expect(isScheduledDarkNow({ scheduledDarkMode: 'custom', scheduledDarkStart: '18:00', scheduledDarkEnd: '06:00' }, at(23, 0))).toBe(true);
+    expect(
+      isScheduledDarkNow(
+        { scheduledDarkMode: 'off', scheduledDarkStart: '00:00', scheduledDarkEnd: '23:59' },
+        at(12, 0),
+      ),
+    ).toBe(false);
+    expect(
+      isScheduledDarkNow(
+        { scheduledDarkMode: 'custom', scheduledDarkStart: '18:00', scheduledDarkEnd: '06:00' },
+        at(23, 0),
+      ),
+    ).toBe(true);
   });
 });
 
@@ -42,8 +52,23 @@ describe('窗口边界定时器', () => {
   });
 
   it('无有效窗口时返回 null', () => {
-    expect(msUntilScheduleBoundary({ scheduledDarkMode: 'off', scheduledDarkStart: '18:00', scheduledDarkEnd: '06:00' }, at(12, 0))).toBeNull();
-    expect(msUntilScheduleBoundary({ scheduledDarkMode: 'custom', scheduledDarkStart: '18:00', scheduledDarkEnd: '18:00' }, at(12, 0))).toBeNull();
-    expect(msUntilScheduleBoundary({ scheduledDarkMode: 'custom', scheduledDarkStart: 'bad', scheduledDarkEnd: '06:00' }, at(12, 0))).toBeNull();
+    expect(
+      msUntilScheduleBoundary(
+        { scheduledDarkMode: 'off', scheduledDarkStart: '18:00', scheduledDarkEnd: '06:00' },
+        at(12, 0),
+      ),
+    ).toBeNull();
+    expect(
+      msUntilScheduleBoundary(
+        { scheduledDarkMode: 'custom', scheduledDarkStart: '18:00', scheduledDarkEnd: '18:00' },
+        at(12, 0),
+      ),
+    ).toBeNull();
+    expect(
+      msUntilScheduleBoundary(
+        { scheduledDarkMode: 'custom', scheduledDarkStart: 'bad', scheduledDarkEnd: '06:00' },
+        at(12, 0),
+      ),
+    ).toBeNull();
   });
 });

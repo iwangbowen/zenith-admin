@@ -20,13 +20,20 @@ const columns: ExportColumn[] = [
   { key: 'createdAt', header: '创建时间', width: 20, type: 'datetime' },
 ];
 
-export const smsSendLogsExportDefinition = defineExport<SmsSendLogListFilter & Record<string, unknown>, Record<string, unknown>>({
+export const smsSendLogsExportDefinition = defineExport<
+  SmsSendLogListFilter & Record<string, unknown>,
+  Record<string, unknown>
+>({
   entity: 'system.sms-send-logs',
   moduleName: '短信发送记录',
   filenamePrefix: '短信发送记录',
   sourcePath: '/system/sms-send-logs',
   sheetName: '短信发送记录',
-  permissions: { export: 'system:sms-send-log:export', exportRaw: 'system:sms-send-log:export-raw', requireExportRawPermission: true },
+  permissions: {
+    export: 'system:sms-send-log:export',
+    exportRaw: 'system:sms-send-log:export-raw',
+    requireExportRawPermission: true,
+  },
   execution: { mode: 'sync', syncModeOverridesAsyncPolicies: true },
   retention: RETENTION_7_DAYS,
   columns,

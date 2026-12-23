@@ -52,10 +52,11 @@ let persistedThrough = 0;
 export function recordWsTrendSample(now: number = Date.now()): WsTrendPoint | null {
   const snap = getWsClusterSnapshot();
   // 纯 worker 没有本地连接；订阅降级或没有存活 api 镜像时，0 表示观测缺失，不能写成空闲集群。
-  if (!config.roles.api && (
-    !snap.fanout.nodes.some((node) => node.nodeId === PROCESS_ID && node.state === 'subscribed')
-    || !snap.fanout.nodes.some((node) => node.nodeId !== PROCESS_ID && node.state === 'subscribed')
-  )) {
+  if (
+    !config.roles.api &&
+    (!snap.fanout.nodes.some((node) => node.nodeId === PROCESS_ID && node.state === 'subscribed') ||
+      !snap.fanout.nodes.some((node) => node.nodeId !== PROCESS_ID && node.state === 'subscribed'))
+  ) {
     baseline = null;
     return null;
   }
@@ -69,10 +70,10 @@ export function recordWsTrendSample(now: number = Date.now()): WsTrendPoint | nu
   baseline = counters;
   if (!prev) return null;
   if (
-    counters.connects < prev.connects
-    || counters.disconnects < prev.disconnects
-    || counters.sent < prev.sent
-    || counters.recv < prev.recv
+    counters.connects < prev.connects ||
+    counters.disconnects < prev.disconnects ||
+    counters.sent < prev.sent ||
+    counters.recv < prev.recv
   ) {
     return null;
   }

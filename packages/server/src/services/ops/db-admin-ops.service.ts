@@ -171,11 +171,7 @@ export async function getTableMaintenance(): Promise<TableMaintenance[]> {
 export type MaintenanceAction = 'vacuum' | 'vacuum_analyze' | 'analyze' | 'reindex';
 
 /** 执行表维护操作。VACUUM / REINDEX 无法在事务块内运行，使用底层连接直接执行。 */
-export async function runTableMaintenance(
-  schemaName: string,
-  name: string,
-  action: MaintenanceAction,
-): Promise<void> {
+export async function runTableMaintenance(schemaName: string, name: string, action: MaintenanceAction): Promise<void> {
   assertIdent(schemaName, 'schema');
   assertIdent(name, 'table');
   assertOpsAllowed(schemaName);
@@ -308,10 +304,18 @@ export async function getIndexHealth(): Promise<IndexHealth> {
     _shape: indexShape(r.definition as string),
   }));
 
-  const stripInternal = (x: typeof all[number]): IndexInfoRow => ({
-    schema: x.schema, table: x.table, index: x.index, scans: x.scans,
-    sizeBytes: x.sizeBytes, sizeText: x.sizeText, isUnique: x.isUnique,
-    isPrimary: x.isPrimary, columns: x.columns, definition: x.definition, partitions: x.partitions,
+  const stripInternal = (x: (typeof all)[number]): IndexInfoRow => ({
+    schema: x.schema,
+    table: x.table,
+    index: x.index,
+    scans: x.scans,
+    sizeBytes: x.sizeBytes,
+    sizeText: x.sizeText,
+    isUnique: x.isUnique,
+    isPrimary: x.isPrimary,
+    columns: x.columns,
+    definition: x.definition,
+    partitions: x.partitions,
   });
 
   // 未使用：扫描数为 0 且非主键（唯一约束保留但仍提示）
@@ -356,8 +360,23 @@ export function indexShape(definition: string): string {
 
 // ─── 4. 对象浏览 ─────────────────────────────────────────────────────────────────
 export interface DbObjects {
-  sequences: Array<{ schema: string; name: string; dataType: string; startValue: string; incrementBy: string; lastValue: string | null }>;
-  functions: Array<{ schema: string; name: string; kind: string; language: string; args: string; result: string; definition: string | null }>;
+  sequences: Array<{
+    schema: string;
+    name: string;
+    dataType: string;
+    startValue: string;
+    incrementBy: string;
+    lastValue: string | null;
+  }>;
+  functions: Array<{
+    schema: string;
+    name: string;
+    kind: string;
+    language: string;
+    args: string;
+    result: string;
+    definition: string | null;
+  }>;
   triggers: Array<{ schema: string; table: string; name: string; enabled: boolean; definition: string }>;
   enums: Array<{ schema: string; name: string; values: string[] }>;
   extensions: Array<{ name: string; version: string; schema: string; comment: string | null }>;
@@ -419,25 +438,38 @@ export async function listDbObjects(): Promise<DbObjects> {
 
   return {
     sequences: (seqRows as unknown as Array<Record<string, unknown>>).map((r) => ({
-      schema: r.schema as string, name: r.name as string, dataType: r.data_type as string,
-      startValue: r.start_value as string, incrementBy: r.increment_by as string,
+      schema: r.schema as string,
+      name: r.name as string,
+      dataType: r.data_type as string,
+      startValue: r.start_value as string,
+      incrementBy: r.increment_by as string,
       lastValue: (r.last_value as string) ?? null,
     })),
     functions: (fnRows as unknown as Array<Record<string, unknown>>).map((r) => ({
-      schema: r.schema as string, name: r.name as string, kind: r.kind as string,
-      language: r.language as string, args: (r.args as string) ?? '', result: (r.result as string) ?? '',
+      schema: r.schema as string,
+      name: r.name as string,
+      kind: r.kind as string,
+      language: r.language as string,
+      args: (r.args as string) ?? '',
+      result: (r.result as string) ?? '',
       definition: (r.definition as string) ?? null,
     })),
     triggers: (trgRows as unknown as Array<Record<string, unknown>>).map((r) => ({
-      schema: r.schema as string, table: r.table as string, name: r.name as string,
-      enabled: Boolean(r.enabled), definition: r.definition as string,
+      schema: r.schema as string,
+      table: r.table as string,
+      name: r.name as string,
+      enabled: Boolean(r.enabled),
+      definition: r.definition as string,
     })),
     enums: (enumRows as unknown as Array<Record<string, unknown>>).map((r) => ({
-      schema: r.schema as string, name: r.name as string,
+      schema: r.schema as string,
+      name: r.name as string,
       values: Array.isArray(r.values) ? (r.values as string[]) : [],
     })),
     extensions: (extRows as unknown as Array<Record<string, unknown>>).map((r) => ({
-      name: r.name as string, version: r.version as string, schema: r.schema as string,
+      name: r.name as string,
+      version: r.version as string,
+      schema: r.schema as string,
       comment: (r.comment as string) ?? null,
     })),
   };
@@ -470,33 +502,69 @@ function canonicalType(raw: string): string {
   let t = raw.trim().toLowerCase();
   // 数组后缀
   let isArray = false;
-  if (t.endsWith('[]')) { isArray = true; t = t.slice(0, -2).trim(); }
-  if (t.startsWith('_')) { isArray = true; t = t.slice(1); }
+  if (t.endsWith('[]')) {
+    isArray = true;
+    t = t.slice(0, -2).trim();
+  }
+  if (t.startsWith('_')) {
+    isArray = true;
+    t = t.slice(1);
+  }
   const lenMatch = /\(([0-9, ]+)\)/.exec(t);
   const len = lenMatch ? lenMatch[1].replace(/\s/g, '') : '';
-  let base = t.replace(/\([^)]*\)/, '').replace(/\s+/g, ' ').trim();
+  let base = t
+    .replace(/\([^)]*\)/, '')
+    .replace(/\s+/g, ' ')
+    .trim();
   // 别名归一
   const alias: Record<string, string> = {
-    serial: 'integer', serial4: 'integer', smallserial: 'smallint', serial2: 'smallint',
-    bigserial: 'bigint', serial8: 'bigint',
-    int: 'integer', int4: 'integer', int2: 'smallint', int8: 'bigint',
+    serial: 'integer',
+    serial4: 'integer',
+    smallserial: 'smallint',
+    serial2: 'smallint',
+    bigserial: 'bigint',
+    serial8: 'bigint',
+    int: 'integer',
+    int4: 'integer',
+    int2: 'smallint',
+    int8: 'bigint',
     bool: 'boolean',
-    varchar: 'varchar', 'character varying': 'varchar',
-    bpchar: 'char', character: 'char',
-    timestamptz: 'timestamptz', 'timestamp with time zone': 'timestamptz',
+    varchar: 'varchar',
+    'character varying': 'varchar',
+    bpchar: 'char',
+    character: 'char',
+    timestamptz: 'timestamptz',
+    'timestamp with time zone': 'timestamptz',
     'timestamp without time zone': 'timestamp',
-    timetz: 'timetz', 'time with time zone': 'timetz', 'time without time zone': 'time',
-    float4: 'real', float8: 'double precision', 'double precision': 'double precision',
-    decimal: 'numeric', numeric: 'numeric',
-    json: 'json', jsonb: 'jsonb', uuid: 'uuid', text: 'text', date: 'date',
+    timetz: 'timetz',
+    'time with time zone': 'timetz',
+    'time without time zone': 'time',
+    float4: 'real',
+    float8: 'double precision',
+    'double precision': 'double precision',
+    decimal: 'numeric',
+    numeric: 'numeric',
+    json: 'json',
+    jsonb: 'jsonb',
+    uuid: 'uuid',
+    text: 'text',
+    date: 'date',
   };
   base = alias[base] ?? base;
   const withLen = (base === 'varchar' || base === 'char') && len ? `${base}(${len})` : base;
   return isArray ? `${withLen}[]` : withLen;
 }
 
-interface ExpectedColumn { name: string; type: string; notNull: boolean }
-interface ExpectedTable { schema: string; name: string; columns: ExpectedColumn[] }
+interface ExpectedColumn {
+  name: string;
+  type: string;
+  notNull: boolean;
+}
+interface ExpectedTable {
+  schema: string;
+  name: string;
+  columns: ExpectedColumn[];
+}
 
 function collectExpectedTables(): ExpectedTable[] {
   const out: ExpectedTable[] = [];
@@ -538,7 +606,10 @@ export async function getSchemaDrift(): Promise<SchemaDrift> {
     JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped
     WHERE c.relkind IN ('r', 'p')
       AND NOT c.relispartition
-      AND n.nspname IN (${sql.join(managedSchemas.map((s) => sql`${s}`), sql`, `)})
+      AND n.nspname IN (${sql.join(
+        managedSchemas.map((s) => sql`${s}`),
+        sql`, `,
+      )})
     ORDER BY n.nspname, c.relname, a.attnum
   `);
 
@@ -546,7 +617,10 @@ export async function getSchemaDrift(): Promise<SchemaDrift> {
   for (const r of rows as unknown as Array<Record<string, unknown>>) {
     const key = `${r.schema as string}.${r.table as string}`;
     let cols = actualByTable.get(key);
-    if (!cols) { cols = new Map(); actualByTable.set(key, cols); }
+    if (!cols) {
+      cols = new Map();
+      actualByTable.set(key, cols);
+    }
     cols.set(r.column as string, {
       type: canonicalType(r.full_type as string),
       notNull: Boolean(r.not_null),
@@ -576,7 +650,8 @@ export async function getSchemaDrift(): Promise<SchemaDrift> {
       }
       if (ec.notNull !== ac.notNull) {
         colDiffs.push({
-          column: ec.name, issue: 'nullable_mismatch',
+          column: ec.name,
+          issue: 'nullable_mismatch',
           expected: ec.notNull ? 'NOT NULL' : 'NULL',
           actual: ac.notNull ? 'NOT NULL' : 'NULL',
         });

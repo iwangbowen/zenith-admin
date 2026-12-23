@@ -14,13 +14,7 @@ import { sql } from 'drizzle-orm';
 import type { SQL } from 'drizzle-orm';
 import { PgDialect } from 'drizzle-orm/pg-core';
 import type { PgColumn, PgSelect } from 'drizzle-orm/pg-core';
-import {
-  buildWhere,
-  dateRangeConditions,
-  keywordCondition,
-  nullableEq,
-  withPagination,
-} from './where-helpers';
+import { buildWhere, dateRangeConditions, keywordCondition, nullableEq, withPagination } from './where-helpers';
 import { users } from '../db/schema';
 
 describe('nullableEq', () => {
@@ -100,7 +94,7 @@ describe('keywordCondition', () => {
 
   it('列参数接受 SQL 表达式', () => {
     const { sql: text, params } = toQuery(keywordCondition('abc', [sql`coalesce(${users.nickname}, '')`], 'ilike'));
-    expect(text).toContain("coalesce(");
+    expect(text).toContain('coalesce(');
     expect(text).toContain(' ilike ');
     expect(params).toEqual(['%abc%']);
   });

@@ -52,7 +52,14 @@ import {
   type DriveSubjectSet,
 } from './drive-access.service';
 import { childAclOf, ownAclOf } from './drive-acl';
-import { collectNodeUserIds, extensionOf, mapDriveNode, mapDriveTag, resolveUserNames, suffixedName } from './drive-common';
+import {
+  collectNodeUserIds,
+  extensionOf,
+  mapDriveNode,
+  mapDriveTag,
+  resolveUserNames,
+  suffixedName,
+} from './drive-common';
 import { assertRenameExtensionAllowed } from './drive-content-policy';
 import { logDriveActivity } from './drive-activity.service';
 import { assertNoLegalHold, heldRootIds, isNodeOnLegalHold } from './drive-governance.service';
@@ -68,7 +75,9 @@ const NAME_UNIQUE_BY_CONSTRAINT = { drive_nodes_sibling_name_uq: NAME_UNIQUE_MES
 // ─── 基础查询 ─────────────────────────────────────────────────────────────────
 
 export async function ensureDriveNodeExists(id: number, opts: { allowDeleted?: boolean } = {}): Promise<DriveNodeRow> {
-  const [row] = await db.select().from(driveNodes)
+  const [row] = await db
+    .select()
+    .from(driveNodes)
     .where(buildWhere(eq(driveNodes.id, id), tenantCondition(driveNodes, currentUser())))
     .limit(1);
   if (!row || (!opts.allowDeleted && row.deletedAt)) throw new HTTPException(404, { message: '文件或文件夹不存在' });
@@ -78,15 +87,26 @@ export async function ensureDriveNodeExists(id: number, opts: { allowDeleted?: b
 export async function loadNodesByIds(ids: number[], opts: { allowDeleted?: boolean } = {}): Promise<DriveNodeRow[]> {
   const uniq = [...new Set(ids)];
   if (uniq.length === 0) return [];
-  const rows = await db.select().from(driveNodes)
-    .where(buildWhere(inArray(driveNodes.id, uniq), tenantCondition(driveNodes, currentUser()), opts.allowDeleted ? undefined : isNull(driveNodes.deletedAt)));
+  const rows = await db
+    .select()
+    .from(driveNodes)
+    .where(
+      buildWhere(
+        inArray(driveNodes.id, uniq),
+        tenantCondition(driveNodes, currentUser()),
+        opts.allowDeleted ? undefined : isNull(driveNodes.deletedAt),
+      ),
+    );
   if (rows.length !== uniq.length) throw new HTTPException(404, { message: '部分文件或文件夹不存在或已删除' });
   return rows;
 }
 
 export async function loadBreadcrumbs(node: Pick<DriveNodeRow, 'ancestorIds'>): Promise<DriveBreadcrumb[]> {
   if (node.ancestorIds.length === 0) return [];
-  const rows = await db.select({ id: driveNodes.id, name: driveNodes.name }).from(driveNodes).where(inArray(driveNodes.id, node.ancestorIds));
+  const rows = await db
+    .select({ id: driveNodes.id, name: driveNodes.name })
+    .from(driveNodes)
+    .where(inArray(driveNodes.id, node.ancestorIds));
   const map = new Map(rows.map((r) => [r.id, r.name]));
   return node.ancestorIds.filter((id) => map.has(id)).map((id) => ({ id, name: map.get(id)! }));
 }
@@ -101,12 +121,25 @@ export async function decorateNodes(
   const uid = currentUserId();
   const [names, stars, tagRows, thumbs] = await Promise.all([
     resolveUserNames(collectNodeUserIds(rows)),
-    db.select({ nodeId: driveNodeStars.nodeId }).from(driveNodeStars).where(and(eq(driveNodeStars.userId, uid), inArray(driveNodeStars.nodeId, ids))),
-    db.select({ nodeId: driveNodeTags.nodeId, tag: driveTags }).from(driveNodeTags)
+    db
+      .select({ nodeId: driveNodeStars.nodeId })
+      .from(driveNodeStars)
+      .where(and(eq(driveNodeStars.userId, uid), inArray(driveNodeStars.nodeId, ids))),
+    db
+      .select({ nodeId: driveNodeTags.nodeId, tag: driveTags })
+      .from(driveNodeTags)
       .innerJoin(driveTags, eq(driveTags.id, driveNodeTags.tagId))
       .where(inArray(driveNodeTags.nodeId, ids)),
-    db.select({ nodeId: driveNodeRenditions.nodeId }).from(driveNodeRenditions)
-      .where(and(inArray(driveNodeRenditions.nodeId, ids), eq(driveNodeRenditions.kind, 'thumbnail'), eq(driveNodeRenditions.status, 'ready'))),
+    db
+      .select({ nodeId: driveNodeRenditions.nodeId })
+      .from(driveNodeRenditions)
+      .where(
+        and(
+          inArray(driveNodeRenditions.nodeId, ids),
+          eq(driveNodeRenditions.kind, 'thumbnail'),
+          eq(driveNodeRenditions.status, 'ready'),
+        ),
+      ),
   ]);
   const starSet = new Set(stars.map((s) => s.nodeId));
   const thumbSet = new Set(thumbs.map((t) => t.nodeId));
@@ -116,13 +149,15 @@ export async function decorateNodes(
     list.push(mapDriveTag(r.tag));
     tagMap.set(r.nodeId, list);
   }
-  return rows.map((row) => mapDriveNode(row, {
-    userNames: names,
-    isStarred: starSet.has(row.id),
-    myRole: roleMap?.get(row.id),
-    tags: tagMap.get(row.id) ?? [],
-    hasThumbnail: thumbSet.has(row.id),
-  }));
+  return rows.map((row) =>
+    mapDriveNode(row, {
+      userNames: names,
+      isStarred: starSet.has(row.id),
+      myRole: roleMap?.get(row.id),
+      tags: tagMap.get(row.id) ?? [],
+      hasThumbnail: thumbSet.has(row.id),
+    }),
+  );
 }
 
 /** 单节点 DTO（附带角色） */
@@ -137,10 +172,14 @@ type ListDriveNodesQuery = QueryOutputOf<typeof driveNodeContract.list>;
 
 function sortColumn(sortBy: ListDriveNodesQuery['sortBy']) {
   switch (sortBy) {
-    case 'size': return driveNodes.size;
-    case 'updatedAt': return driveNodes.updatedAt;
-    case 'createdAt': return driveNodes.createdAt;
-    default: return sql`lower(${driveNodes.name})`;
+    case 'size':
+      return driveNodes.size;
+    case 'updatedAt':
+      return driveNodes.updatedAt;
+    case 'createdAt':
+      return driveNodes.createdAt;
+    default:
+      return sql`lower(${driveNodes.name})`;
   }
 }
 
@@ -170,7 +209,12 @@ export async function listDriveNodes(q: ListDriveNodesQuery): Promise<DriveNodeL
     isNull(driveNodes.deletedAt),
     q.type ? eq(driveNodes.type, q.type) : undefined,
     keywordCondition(q.keyword, [driveNodes.name], 'ilike'),
-    q.tagId ? inArray(driveNodes.id, db.select({ id: driveNodeTags.nodeId }).from(driveNodeTags).where(eq(driveNodeTags.tagId, q.tagId))) : undefined,
+    q.tagId
+      ? inArray(
+          driveNodes.id,
+          db.select({ id: driveNodeTags.nodeId }).from(driveNodeTags).where(eq(driveNodeTags.tagId, q.tagId)),
+        )
+      : undefined,
     // 精确可见性：断开继承且未授权的子文件夹不进 total 也不进页
     visibleNodeCondition(subjects),
   );
@@ -178,8 +222,15 @@ export async function listDriveNodes(q: ListDriveNodesQuery): Promise<DriveNodeL
   const [total, rows] = await Promise.all([
     db.$count(driveNodes, where),
     withPagination(
-      db.select().from(driveNodes).where(where)
-        .orderBy(sql`case when ${driveNodes.type} = 'folder' then 0 else 1 end`, direction(sortColumn(q.sortBy)), asc(driveNodes.id))
+      db
+        .select()
+        .from(driveNodes)
+        .where(where)
+        .orderBy(
+          sql`case when ${driveNodes.type} = 'folder' then 0 else 1 end`,
+          direction(sortColumn(q.sortBy)),
+          asc(driveNodes.id),
+        )
         .$dynamic(),
       page,
       pageSize,
@@ -199,8 +250,12 @@ export async function listDriveNodes(q: ListDriveNodesQuery): Promise<DriveNodeL
     page,
     pageSize,
     space: {
-      id: space.id, name: space.name, type: space.type,
-      quotaBytes: effectiveQuotaBytes(settings, space), usedBytes: space.usedBytes, allowExternalShare: space.allowExternalShare,
+      id: space.id,
+      name: space.name,
+      type: space.type,
+      quotaBytes: effectiveQuotaBytes(settings, space),
+      usedBytes: space.usedBytes,
+      allowExternalShare: space.allowExternalShare,
     },
     parent: parent ? mapDriveNode(parent, { userNames: parentNames, myRole: role }) : null,
     breadcrumbs: parent ? [...breadcrumbs, { id: parent.id, name: parent.name }] : [],
@@ -217,7 +272,9 @@ export async function getDriveNodeDetail(id: number): Promise<DriveNodeDetail> {
     loadBreadcrumbs(row),
     db.$count(driveFileVersions, eq(driveFileVersions.nodeId, id)),
     db.$count(driveShareLinks, and(eq(driveShareLinks.nodeId, id), isNull(driveShareLinks.revokedAt))),
-    row.type === 'folder' ? db.$count(driveNodes, and(eq(driveNodes.parentId, id), isNull(driveNodes.deletedAt))) : Promise.resolve(0),
+    row.type === 'folder'
+      ? db.$count(driveNodes, and(eq(driveNodes.parentId, id), isNull(driveNodes.deletedAt)))
+      : Promise.resolve(0),
     isNodeOnLegalHold(row),
   ]);
   return {
@@ -248,7 +305,8 @@ export async function resolveWritableParent(spaceId: number, parentId: number | 
   if (parent.spaceId !== space.id) throw new HTTPException(400, { message: '目标文件夹不属于该空间' });
   const role = await ensureNodeRole(parent, 'editor', '没有该文件夹的写入权限');
   const ancestorIds = [...parent.ancestorIds, parent.id];
-  if (ancestorIds.length >= DRIVE_MAX_DEPTH) throw new HTTPException(400, { message: `目录层级不能超过 ${DRIVE_MAX_DEPTH} 层` });
+  if (ancestorIds.length >= DRIVE_MAX_DEPTH)
+    throw new HTTPException(400, { message: `目录层级不能超过 ${DRIVE_MAX_DEPTH} 层` });
   return { space, parent, ancestorIds, role };
 }
 
@@ -256,24 +314,29 @@ export async function createDriveFolder(data: CreateDriveFolderInput): Promise<D
   const { space, parent, ancestorIds, role } = await resolveWritableParent(data.spaceId, data.parentId);
   try {
     const row = await db.transaction(async (tx) => {
-      const [created] = await tx.insert(driveNodes).values({
-        spaceId: space.id,
-        parentId: data.parentId,
-        ancestorIds,
-        depth: ancestorIds.length,
-        ...childAclOf(parent),
-        type: 'folder',
-        name: data.name,
-        tenantId: getCreateTenantId(currentUser()),
-      }).returning();
-      await logDriveActivity({ spaceId: space.id, nodeId: created.id, nodeName: created.name, nodeType: 'folder', action: 'create_folder' }, tx);
+      const [created] = await tx
+        .insert(driveNodes)
+        .values({
+          spaceId: space.id,
+          parentId: data.parentId,
+          ancestorIds,
+          depth: ancestorIds.length,
+          ...childAclOf(parent),
+          type: 'folder',
+          name: data.name,
+          tenantId: getCreateTenantId(currentUser()),
+        })
+        .returning();
+      await logDriveActivity(
+        { spaceId: space.id, nodeId: created.id, nodeName: created.name, nodeType: 'folder', action: 'create_folder' },
+        tx,
+      );
       return created;
     });
     return decorateNode(row, role);
   } catch (err) {
     return rethrowPgUniqueViolation(err, NAME_UNIQUE_MESSAGE, NAME_UNIQUE_BY_CONSTRAINT);
   }
-
 }
 
 export async function renameDriveNode(id: number, name: string): Promise<DriveNode> {
@@ -284,10 +347,22 @@ export async function renameDriveNode(id: number, name: string): Promise<DriveNo
   if (before.type === 'file') await assertRenameExtensionAllowed(name);
   try {
     const row = await db.transaction(async (tx) => {
-      const [updated] = await tx.update(driveNodes)
+      const [updated] = await tx
+        .update(driveNodes)
         .set({ name, extension: before.type === 'file' ? extensionOf(name) : null })
-        .where(eq(driveNodes.id, id)).returning();
-      await logDriveActivity({ spaceId: before.spaceId, nodeId: id, nodeName: name, nodeType: before.type, action: 'rename', detail: { from: before.name, to: name } }, tx);
+        .where(eq(driveNodes.id, id))
+        .returning();
+      await logDriveActivity(
+        {
+          spaceId: before.spaceId,
+          nodeId: id,
+          nodeName: name,
+          nodeType: before.type,
+          action: 'rename',
+          detail: { from: before.name, to: name },
+        },
+        tx,
+      );
       return updated;
     });
     return decorateNode(row, role);
@@ -308,25 +383,44 @@ export async function assertSubtreeNotLockedByOthers(roots: DriveNodeRow[]) {
   roots.forEach(assertNotLockedByOthers);
   const folderIds = roots.filter((r) => r.type === 'folder').map((r) => r.id);
   if (folderIds.length === 0) return;
-  const [locked] = await db.select({ name: driveNodes.name }).from(driveNodes).where(and(
-    sql`${driveNodes.ancestorIds} && ARRAY[${sql.join(folderIds.map((id) => sql`${id}`), sql`, `)}]::integer[]`,
-    isNull(driveNodes.deletedAt),
-    isNotNull(driveNodes.lockedBy),
-    sql`${driveNodes.lockedBy} <> ${currentUserId()}`,
-    sql`(${driveNodes.lockExpiresAt} is null or ${driveNodes.lockExpiresAt} > now())`,
-  )).limit(1);
+  const [locked] = await db
+    .select({ name: driveNodes.name })
+    .from(driveNodes)
+    .where(
+      and(
+        sql`${driveNodes.ancestorIds} && ARRAY[${sql.join(
+          folderIds.map((id) => sql`${id}`),
+          sql`, `,
+        )}]::integer[]`,
+        isNull(driveNodes.deletedAt),
+        isNotNull(driveNodes.lockedBy),
+        sql`${driveNodes.lockedBy} <> ${currentUserId()}`,
+        sql`(${driveNodes.lockExpiresAt} is null or ${driveNodes.lockExpiresAt} > now())`,
+      ),
+    )
+    .limit(1);
   if (locked) throw new HTTPException(423, { message: `子目录中的「${locked.name}」已被他人签出锁定` });
 }
 
 // ─── 子树加载（含 ACL 裁剪）───────────────────────────────────────────────────
 
 /** 加载子树（含根，未删除），按深度升序 */
-export async function loadSubtree(executor: DbExecutor, rootId: number, opts: { includeDeleted?: boolean; where?: SQL } = {}): Promise<DriveNodeRow[]> {
-  return executor.select().from(driveNodes).where(buildWhere(
-    sql`(${driveNodes.id} = ${rootId} OR ${driveNodes.ancestorIds} @> ARRAY[${rootId}]::integer[])`,
-    opts.includeDeleted ? undefined : isNull(driveNodes.deletedAt),
-    opts.where,
-  )).orderBy(asc(driveNodes.depth), asc(driveNodes.id));
+export async function loadSubtree(
+  executor: DbExecutor,
+  rootId: number,
+  opts: { includeDeleted?: boolean; where?: SQL } = {},
+): Promise<DriveNodeRow[]> {
+  return executor
+    .select()
+    .from(driveNodes)
+    .where(
+      buildWhere(
+        sql`(${driveNodes.id} = ${rootId} OR ${driveNodes.ancestorIds} @> ARRAY[${rootId}]::integer[])`,
+        opts.includeDeleted ? undefined : isNull(driveNodes.deletedAt),
+        opts.where,
+      ),
+    )
+    .orderBy(asc(driveNodes.depth), asc(driveNodes.id));
 }
 
 /**
@@ -334,7 +428,12 @@ export async function loadSubtree(executor: DbExecutor, rootId: number, opts: { 
  * 再剪掉父节点不可达的"悬空"后代（不允许穿过不可见文件夹拿到里面的文件）。
  * 根节点自身不可达时返回空数组。
  */
-export async function loadAccessibleSubtree(rootId: number, minRole: DriveRole, subjects: DriveSubjectSet, executor: DbExecutor = db): Promise<DriveNodeRow[]> {
+export async function loadAccessibleSubtree(
+  rootId: number,
+  minRole: DriveRole,
+  subjects: DriveSubjectSet,
+  executor: DbExecutor = db,
+): Promise<DriveNodeRow[]> {
   const rows = await loadSubtree(executor, rootId, { where: visibleNodeCondition(subjects, minRole) });
   const reachable = new Set<number>();
   const result: DriveNodeRow[] = [];
@@ -366,7 +465,11 @@ export async function moveDriveNodes(data: MoveDriveNodesInput): Promise<number>
   const moving = rows.filter((r) => r.spaceId !== space.id || (r.parentId ?? null) !== targetParentId);
   if (moving.length === 0) return 0;
   // 法律保留：冻结的子树不允许离开所在空间（空间内移动不受影响）
-  await assertNoLegalHold(db, moving.filter((r) => r.spaceId !== space.id), '跨空间移动');
+  await assertNoLegalHold(
+    db,
+    moving.filter((r) => r.spaceId !== space.id),
+    '跨空间移动',
+  );
   const subjects = await loadDriveSubjects();
   const settings = await getDriveSettings();
   try {
@@ -378,14 +481,27 @@ export async function moveDriveNodes(data: MoveDriveNodesInput): Promise<number>
           const subtree = await loadSubtree(tx, row.id, { includeDeleted: true });
           const roles = await resolveNodeRoles(subtree, subjects, tx);
           for (const child of subtree) {
-            if (!driveRoleAtLeast(roles.get(child.id)?.role, 'editor')) throw new HTTPException(403, { message: `没有移动子项「${child.name}」的权限` });
+            if (!driveRoleAtLeast(roles.get(child.id)?.role, 'editor'))
+              throw new HTTPException(403, { message: `没有移动子项「${child.name}」的权限` });
           }
           await transferDriveSubtree(tx, row, space, parent, settings);
         }
-        await logDriveActivity({
-          spaceId: space.id, nodeId: row.id, nodeName: row.name, nodeType: row.type, action: 'move',
-          detail: { fromSpaceId: row.spaceId, toSpaceId: space.id, fromParentId: row.parentId ?? null, toParentId: targetParentId },
-        }, tx);
+        await logDriveActivity(
+          {
+            spaceId: space.id,
+            nodeId: row.id,
+            nodeName: row.name,
+            nodeType: row.type,
+            action: 'move',
+            detail: {
+              fromSpaceId: row.spaceId,
+              toSpaceId: space.id,
+              fromParentId: row.parentId ?? null,
+              toParentId: targetParentId,
+            },
+          },
+          tx,
+        );
       }
     });
   } catch (err) {
@@ -394,7 +510,13 @@ export async function moveDriveNodes(data: MoveDriveNodesInput): Promise<number>
   return moving.length;
 }
 
-export async function transferDriveSubtree(executor: DbExecutor, root: DriveNodeRow, target: DriveSpaceRow, parent: DriveNodeRow | null, settings: DriveSettings): Promise<void> {
+export async function transferDriveSubtree(
+  executor: DbExecutor,
+  root: DriveNodeRow,
+  target: DriveSpaceRow,
+  parent: DriveNodeRow | null,
+  settings: DriveSettings,
+): Promise<void> {
   if (root.tenantId !== target.tenantId) throw new HTTPException(400, { message: '不能跨租户交接文件' });
   const subtree = await loadSubtree(executor, root.id, { includeDeleted: true });
   const ids = subtree.map((node) => node.id);
@@ -403,43 +525,78 @@ export async function transferDriveSubtree(executor: DbExecutor, root: DriveNode
   if (subtree.some((node) => node.depth - root.depth + ancestorIds.length >= DRIVE_MAX_DEPTH)) {
     throw new HTTPException(400, { message: '移动后目录超过最大层级' });
   }
-  const versions = await executor.select({ size: driveFileVersions.size }).from(driveFileVersions).where(inArray(driveFileVersions.nodeId, ids));
+  const versions = await executor
+    .select({ size: driveFileVersions.size })
+    .from(driveFileVersions)
+    .where(inArray(driveFileVersions.nodeId, ids));
   const bytes = versions.reduce((sum, version) => sum + version.size, 0);
   await reserveSpaceQuota(executor, target.id, bytes, settings);
   await releaseSpaceQuota(executor, root.spaceId, bytes);
-  const tagLinks = await executor.select({ nodeId: driveNodeTags.nodeId, tag: driveTags }).from(driveNodeTags)
-    .innerJoin(driveTags, eq(driveTags.id, driveNodeTags.tagId)).where(inArray(driveNodeTags.nodeId, ids));
+  const tagLinks = await executor
+    .select({ nodeId: driveNodeTags.nodeId, tag: driveTags })
+    .from(driveNodeTags)
+    .innerJoin(driveTags, eq(driveTags.id, driveNodeTags.tagId))
+    .where(inArray(driveNodeTags.nodeId, ids));
   const tagMap = new Map<number, number>();
   for (const { tag } of tagLinks) {
     if (tagMap.has(tag.id)) continue;
-    let [destination] = await executor.select().from(driveTags).where(and(eq(driveTags.spaceId, target.id), eq(driveTags.name, tag.name))).limit(1);
+    let [destination] = await executor
+      .select()
+      .from(driveTags)
+      .where(and(eq(driveTags.spaceId, target.id), eq(driveTags.name, tag.name)))
+      .limit(1);
     if (!destination) {
-      [destination] = await executor.insert(driveTags).values({ spaceId: target.id, name: tag.name, color: tag.color, tenantId: target.tenantId }).onConflictDoNothing().returning();
-      if (!destination) [destination] = await executor.select().from(driveTags).where(and(eq(driveTags.spaceId, target.id), eq(driveTags.name, tag.name))).limit(1);
+      [destination] = await executor
+        .insert(driveTags)
+        .values({ spaceId: target.id, name: tag.name, color: tag.color, tenantId: target.tenantId })
+        .onConflictDoNothing()
+        .returning();
+      if (!destination)
+        [destination] = await executor
+          .select()
+          .from(driveTags)
+          .where(and(eq(driveTags.spaceId, target.id), eq(driveTags.name, tag.name)))
+          .limit(1);
     }
     if (!destination) throw new HTTPException(409, { message: '目标标签发生变化，请重试' });
     tagMap.set(tag.id, destination.id);
   }
   await executor.delete(driveNodeTags).where(inArray(driveNodeTags.nodeId, ids));
-  if (tagLinks.length) await executor.insert(driveNodeTags).values(tagLinks.map((link) => ({ nodeId: link.nodeId, tagId: tagMap.get(link.tag.id)! }))).onConflictDoNothing();
+  if (tagLinks.length)
+    await executor
+      .insert(driveNodeTags)
+      .values(tagLinks.map((link) => ({ nodeId: link.nodeId, tagId: tagMap.get(link.tag.id)! })))
+      .onConflictDoNothing();
   await executor.delete(driveNodePermissions).where(inArray(driveNodePermissions.nodeId, ids));
-  await executor.update(driveShareLinks).set({ enabled: false, revokedAt: new Date(), sessionVersion: sql`${driveShareLinks.sessionVersion} + 1` })
+  await executor
+    .update(driveShareLinks)
+    .set({ enabled: false, revokedAt: new Date(), sessionVersion: sql`${driveShareLinks.sessionVersion} + 1` })
     .where(inArray(driveShareLinks.nodeId, ids));
   const acl = childAclOf(parent);
-  await executor.update(driveNodes).set({
-    spaceId: target.id, tenantId: target.tenantId,
-    parentId: sql`case when ${driveNodes.id} = ${root.id} then ${parent?.id ?? null}::integer else ${driveNodes.parentId} end`,
-    ancestorIds: sql`${intArray(ancestorIds)} || ${driveNodes.ancestorIds}[${root.depth + 1}:]`,
-    depth: sql`${driveNodes.depth} + ${ancestorIds.length - root.depth}`,
-    inheritPermissions: true, aclOpen: acl.aclOpen,
-    aclChainIds: sql`${intArray(acl.aclChainIds)} || ${driveNodes.ancestorIds}[${root.depth + 1}:]`,
-  }).where(inArray(driveNodes.id, ids));
+  await executor
+    .update(driveNodes)
+    .set({
+      spaceId: target.id,
+      tenantId: target.tenantId,
+      parentId: sql`case when ${driveNodes.id} = ${root.id} then ${parent?.id ?? null}::integer else ${driveNodes.parentId} end`,
+      ancestorIds: sql`${intArray(ancestorIds)} || ${driveNodes.ancestorIds}[${root.depth + 1}:]`,
+      depth: sql`${driveNodes.depth} + ${ancestorIds.length - root.depth}`,
+      inheritPermissions: true,
+      aclOpen: acl.aclOpen,
+      aclChainIds: sql`${intArray(acl.aclChainIds)} || ${driveNodes.ancestorIds}[${root.depth + 1}:]`,
+    })
+    .where(inArray(driveNodes.id, ids));
   // 空间交接允许带着法律保留一起迁移（证据不丢失），保留记录跟随到目标空间
   await executor.update(driveLegalHolds).set({ spaceId: target.id }).where(inArray(driveLegalHolds.nodeId, ids));
 }
 
 function intArray(ids: number[]): SQL {
-  return ids.length ? sql`ARRAY[${sql.join(ids.map((id) => sql`${id}`), sql`, `)}]::integer[]` : sql`'{}'::integer[]`;
+  return ids.length
+    ? sql`ARRAY[${sql.join(
+        ids.map((id) => sql`${id}`),
+        sql`, `,
+      )}]::integer[]`
+    : sql`'{}'::integer[]`;
 }
 
 /**
@@ -448,13 +605,26 @@ function intArray(ids: number[]): SQL {
  * - 后代：只有"根仍在其生效链上"（即断点不在根以下）的后代需要把根之前的前缀替换为新前缀；
  *   断点位于根以下的后代不受影响。
  */
-export async function relocateSubtree(executor: DbExecutor, node: DriveNodeRow, targetParent: DriveNodeRow | null, newAnc: number[]) {
+export async function relocateSubtree(
+  executor: DbExecutor,
+  node: DriveNodeRow,
+  targetParent: DriveNodeRow | null,
+  newAnc: number[],
+) {
   const oldDepth = node.ancestorIds.length;
   const delta = newAnc.length - oldDepth;
-  if (newAnc.length + 1 > DRIVE_MAX_DEPTH) throw new HTTPException(400, { message: `目录层级不能超过 ${DRIVE_MAX_DEPTH} 层` });
+  if (newAnc.length + 1 > DRIVE_MAX_DEPTH)
+    throw new HTTPException(400, { message: `目录层级不能超过 ${DRIVE_MAX_DEPTH} 层` });
   const rootAcl = ownAclOf(node.inheritPermissions, targetParent);
-  await executor.update(driveNodes)
-    .set({ parentId: targetParent?.id ?? null, ancestorIds: newAnc, depth: newAnc.length, aclChainIds: rootAcl.aclChainIds, aclOpen: rootAcl.aclOpen })
+  await executor
+    .update(driveNodes)
+    .set({
+      parentId: targetParent?.id ?? null,
+      ancestorIds: newAnc,
+      depth: newAnc.length,
+      aclChainIds: rootAcl.aclChainIds,
+      aclOpen: rootAcl.aclOpen,
+    })
     .where(eq(driveNodes.id, node.id));
   await executor.execute(sql`
     UPDATE ${driveNodes}
@@ -474,12 +644,17 @@ export async function relocateSubtree(executor: DbExecutor, node: DriveNodeRow, 
 }
 
 /** 目标目录下已占用的名称（小写） */
-export async function existingNamesIn(executor: DbExecutor, spaceId: number, parentId: number | null): Promise<Set<string>> {
-  const rows = await executor.select({ name: driveNodes.name }).from(driveNodes).where(and(
-    eq(driveNodes.spaceId, spaceId),
-    nullableEq(driveNodes.parentId, parentId),
-    isNull(driveNodes.deletedAt),
-  ));
+export async function existingNamesIn(
+  executor: DbExecutor,
+  spaceId: number,
+  parentId: number | null,
+): Promise<Set<string>> {
+  const rows = await executor
+    .select({ name: driveNodes.name })
+    .from(driveNodes)
+    .where(
+      and(eq(driveNodes.spaceId, spaceId), nullableEq(driveNodes.parentId, parentId), isNull(driveNodes.deletedAt)),
+    );
   return new Set(rows.map((r) => r.name.toLowerCase()));
 }
 
@@ -547,48 +722,75 @@ export async function copySubtree(
   const tenantId = getCreateTenantId(currentUser());
   const idMap = new Map<number, number>();
   const createdRows = new Map<number, DriveNodeRow>();
-  const sourceProfiles = await executor.select().from(driveNodeProfiles).where(inArray(driveNodeProfiles.nodeId, subtree.map((node) => node.id)));
+  const sourceProfiles = await executor
+    .select()
+    .from(driveNodeProfiles)
+    .where(
+      inArray(
+        driveNodeProfiles.nodeId,
+        subtree.map((node) => node.id),
+      ),
+    );
   const profiles = new Map(sourceProfiles.map((profile) => [profile.nodeId, profile]));
   const retained: string[] = [];
   for (const node of subtree) {
     const isRoot = node.id === root.id;
-    const newParent = isRoot ? targetParent : createdRows.get(node.parentId!) ?? null;
+    const newParent = isRoot ? targetParent : (createdRows.get(node.parentId!) ?? null);
     if (!isRoot && !newParent) continue; // 父节点未复制（已被 ACL 裁剪）
     const anc = isRoot ? targetAnc : [...newParent!.ancestorIds, newParent!.id];
-    if (anc.length + 1 > DRIVE_MAX_DEPTH) throw new HTTPException(400, { message: `目录层级不能超过 ${DRIVE_MAX_DEPTH} 层` });
-    const [created] = await executor.insert(driveNodes).values({
-      spaceId: targetSpace.id,
-      parentId: newParent?.id ?? null,
-      ancestorIds: anc,
-      depth: anc.length,
-      ...childAclOf(newParent),
-      type: node.type,
-      name: isRoot ? rootName : node.name,
-      extension: node.extension,
-      mimeType: node.mimeType,
-      fileId: node.fileId,
-      size: node.size,
-      contentHash: node.contentHash,
-      currentVersion: 1,
-      tenantId,
-    }).returning();
+    if (anc.length + 1 > DRIVE_MAX_DEPTH)
+      throw new HTTPException(400, { message: `目录层级不能超过 ${DRIVE_MAX_DEPTH} 层` });
+    const [created] = await executor
+      .insert(driveNodes)
+      .values({
+        spaceId: targetSpace.id,
+        parentId: newParent?.id ?? null,
+        ancestorIds: anc,
+        depth: anc.length,
+        ...childAclOf(newParent),
+        type: node.type,
+        name: isRoot ? rootName : node.name,
+        extension: node.extension,
+        mimeType: node.mimeType,
+        fileId: node.fileId,
+        size: node.size,
+        contentHash: node.contentHash,
+        currentVersion: 1,
+        tenantId,
+      })
+      .returning();
     idMap.set(node.id, created.id);
     createdRows.set(node.id, created);
     const profile = profiles.get(node.id);
-    if (profile) await executor.insert(driveNodeProfiles).values({ nodeId: created.id, description: profile.description, metadata: profile.metadata });
+    if (profile)
+      await executor
+        .insert(driveNodeProfiles)
+        .values({ nodeId: created.id, description: profile.description, metadata: profile.metadata });
     if (node.type === 'file' && node.fileId) {
       await executor.insert(driveFileVersions).values({
-        nodeId: created.id, version: 1, fileId: node.fileId, size: node.size, contentHash: node.contentHash,
-        comment: '复制自其他位置', authorId: currentUserId(),
+        nodeId: created.id,
+        version: 1,
+        fileId: node.fileId,
+        size: node.size,
+        contentHash: node.contentHash,
+        comment: '复制自其他位置',
+        authorId: currentUserId(),
       });
       retained.push(node.fileId);
     }
   }
   await retainManagedFiles(executor, retained);
-  await logDriveActivity({
-    spaceId: targetSpace.id, nodeId: idMap.get(root.id) ?? null, nodeName: rootName, nodeType: root.type, action: 'copy',
-    detail: { sourceNodeId: root.id, sourceSpaceId: root.spaceId, nodes: idMap.size },
-  }, executor);
+  await logDriveActivity(
+    {
+      spaceId: targetSpace.id,
+      nodeId: idMap.get(root.id) ?? null,
+      nodeName: rootName,
+      nodeType: root.type,
+      action: 'copy',
+      detail: { sourceNodeId: root.id, sourceSpaceId: root.spaceId, nodes: idMap.size },
+    },
+    executor,
+  );
   return idMap.size;
 }
 
@@ -603,13 +805,19 @@ export async function deleteDriveNodes(ids: number[]): Promise<number> {
   const now = new Date();
   await db.transaction(async (tx) => {
     for (const row of rows) {
-      await tx.update(driveNodes)
+      await tx
+        .update(driveNodes)
         .set({ deletedAt: now, deletedBy: uid, deletedRootId: row.id })
-        .where(and(
-          sql`(${driveNodes.id} = ${row.id} OR ${driveNodes.ancestorIds} @> ARRAY[${row.id}]::integer[])`,
-          isNull(driveNodes.deletedAt),
-        ));
-      await logDriveActivity({ spaceId: row.spaceId, nodeId: row.id, nodeName: row.name, nodeType: row.type, action: 'delete' }, tx);
+        .where(
+          and(
+            sql`(${driveNodes.id} = ${row.id} OR ${driveNodes.ancestorIds} @> ARRAY[${row.id}]::integer[])`,
+            isNull(driveNodes.deletedAt),
+          ),
+        );
+      await logDriveActivity(
+        { spaceId: row.spaceId, nodeId: row.id, nodeName: row.name, nodeType: row.type, action: 'delete' },
+        tx,
+      );
     }
   });
   return rows.length;
@@ -638,8 +846,17 @@ export async function listRecycleNodes(q: QueryOutputOf<typeof driveNodeContract
     pageSize,
     count: () => db.$count(driveNodes, where),
     rows: async () => {
-      const rows = await withPagination(db.select().from(driveNodes).where(where).orderBy(desc(driveNodes.deletedAt), asc(driveNodes.id)).$dynamic(), page, pageSize);
-      const spaceRows = rows.length ? await db.select({ id: driveSpaces.id, name: driveSpaces.name }).from(driveSpaces).where(inArray(driveSpaces.id, [...new Set(rows.map((r) => r.spaceId))])) : [];
+      const rows = await withPagination(
+        db.select().from(driveNodes).where(where).orderBy(desc(driveNodes.deletedAt), asc(driveNodes.id)).$dynamic(),
+        page,
+        pageSize,
+      );
+      const spaceRows = rows.length
+        ? await db
+            .select({ id: driveSpaces.id, name: driveSpaces.name })
+            .from(driveSpaces)
+            .where(inArray(driveSpaces.id, [...new Set(rows.map((r) => r.spaceId))]))
+        : [];
       const spaceNames = new Map(spaceRows.map((s) => [s.id, s.name]));
       const list = await decorateNodes(rows);
       return list.map((n) => ({ ...n, spaceName: spaceNames.get(n.spaceId) ?? '' }));
@@ -683,12 +900,16 @@ export async function restoreDriveNodes(ids: number[]): Promise<number> {
       const taken = await existingNamesIn(tx, root.spaceId, parentId);
       const name = pickFreeName(root.name, taken);
       // 先恢复子树的删除标记，再统一挂载（relocateSubtree 按 ancestorIds 定位后代）
-      await tx.update(driveNodes)
+      await tx
+        .update(driveNodes)
         .set({ deletedAt: null, deletedBy: null, deletedRootId: null })
         .where(eq(driveNodes.deletedRootId, root.id));
       if (name !== root.name) await tx.update(driveNodes).set({ name }).where(eq(driveNodes.id, root.id));
       if (relocate) await relocateSubtree(tx, root, null, []);
-      await logDriveActivity({ spaceId: root.spaceId, nodeId: root.id, nodeName: name, nodeType: root.type, action: 'restore' }, tx);
+      await logDriveActivity(
+        { spaceId: root.spaceId, nodeId: root.id, nodeName: name, nodeType: root.type, action: 'restore' },
+        tx,
+      );
     }
   });
   return roots.length;
@@ -717,14 +938,31 @@ export async function purgeSubtrees(roots: DriveNodeRow[]): Promise<number> {
       const nodeIds = subtree.map((n) => n.id);
       if (nodeIds.length === 0) return;
       const [versions, renditions] = await Promise.all([
-        tx.select({ fileId: driveFileVersions.fileId, size: driveFileVersions.size }).from(driveFileVersions).where(inArray(driveFileVersions.nodeId, nodeIds)),
-        tx.select({ fileId: driveNodeRenditions.fileId }).from(driveNodeRenditions).where(and(inArray(driveNodeRenditions.nodeId, nodeIds), isNotNull(driveNodeRenditions.fileId))),
+        tx
+          .select({ fileId: driveFileVersions.fileId, size: driveFileVersions.size })
+          .from(driveFileVersions)
+          .where(inArray(driveFileVersions.nodeId, nodeIds)),
+        tx
+          .select({ fileId: driveNodeRenditions.fileId })
+          .from(driveNodeRenditions)
+          .where(and(inArray(driveNodeRenditions.nodeId, nodeIds), isNotNull(driveNodeRenditions.fileId))),
       ]);
       const bytes = versions.reduce((s, v) => s + v.size, 0);
       await tx.delete(driveNodes).where(inArray(driveNodes.id, nodeIds));
       await releaseManagedFiles(tx, [...versions.map((v) => v.fileId), ...renditions.map((r) => r.fileId)]);
       await releaseSpaceQuota(tx, root.spaceId, bytes);
-      await logDriveActivity({ spaceId: root.spaceId, nodeId: null, nodeName: root.name, nodeType: root.type, action: 'purge', detail: { nodes: nodeIds.length, bytes }, tenantId: root.tenantId ?? null }, tx);
+      await logDriveActivity(
+        {
+          spaceId: root.spaceId,
+          nodeId: null,
+          nodeName: root.name,
+          nodeType: root.type,
+          action: 'purge',
+          detail: { nodes: nodeIds.length, bytes },
+          tenantId: root.tenantId ?? null,
+        },
+        tx,
+      );
       purged += nodeIds.length;
     });
   }
@@ -748,11 +986,17 @@ export async function emptyRecycle(spaceId?: number): Promise<number> {
 export async function purgeExpiredRecycleNodes(days: number): Promise<number> {
   if (days <= 0) return 0;
   const cutoff = new Date(Date.now() - days * 86_400_000);
-  const roots = await db.select().from(driveNodes).where(and(
-    isNotNull(driveNodes.deletedAt),
-    sql`${driveNodes.deletedRootId} = ${driveNodes.id}`,
-    lt(driveNodes.deletedAt, cutoff),
-  )).limit(500);
+  const roots = await db
+    .select()
+    .from(driveNodes)
+    .where(
+      and(
+        isNotNull(driveNodes.deletedAt),
+        sql`${driveNodes.deletedRootId} = ${driveNodes.id}`,
+        lt(driveNodes.deletedAt, cutoff),
+      ),
+    )
+    .limit(500);
   if (roots.length === 0) return 0;
   return purgeSubtrees(await withoutHeldRoots(roots));
 }
@@ -760,11 +1004,14 @@ export async function purgeExpiredRecycleNodes(days: number): Promise<number> {
 export async function countExpiredRecycleNodes(days: number): Promise<number> {
   if (days <= 0) return 0;
   const cutoff = new Date(Date.now() - days * 86_400_000);
-  return db.$count(driveNodes, and(
-    isNotNull(driveNodes.deletedAt),
-    sql`${driveNodes.deletedRootId} = ${driveNodes.id}`,
-    lt(driveNodes.deletedAt, cutoff),
-  ));
+  return db.$count(
+    driveNodes,
+    and(
+      isNotNull(driveNodes.deletedAt),
+      sql`${driveNodes.deletedRootId} = ${driveNodes.id}`,
+      lt(driveNodes.deletedAt, cutoff),
+    ),
+  );
 }
 
 // ─── 继承切换的 ACL 链维护（由 drive-permissions.service 调用）────────────────
@@ -776,10 +1023,11 @@ export async function countExpiredRecycleNodes(days: number): Promise<number> {
  */
 export async function rewriteAclAfterInheritChange(executor: DbExecutor, node: DriveNodeRow, inherit: boolean) {
   const parent = node.parentId
-    ? (await executor.select().from(driveNodes).where(eq(driveNodes.id, node.parentId)).limit(1))[0] ?? null
+    ? ((await executor.select().from(driveNodes).where(eq(driveNodes.id, node.parentId)).limit(1))[0] ?? null)
     : null;
   const own = ownAclOf(inherit, parent);
-  await executor.update(driveNodes)
+  await executor
+    .update(driveNodes)
     .set({ inheritPermissions: inherit, aclChainIds: own.aclChainIds, aclOpen: own.aclOpen })
     .where(eq(driveNodes.id, node.id));
   if (!inherit) {

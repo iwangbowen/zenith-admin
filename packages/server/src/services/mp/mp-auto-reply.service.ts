@@ -42,11 +42,21 @@ const mpAutoReplyCrud = defineCrudService(mpAutoReplyContract, {
       assertAutoReplyContentRules(data);
       // 关注回复 / 默认回复 每账号仅允许一条
       if (data.replyType === 'subscribe' || data.replyType === 'default') {
-        const [existing] = await db.select({ id: mpAutoReplies.id }).from(mpAutoReplies)
-          .where(and(eq(mpAutoReplies.accountId, data.accountId), eq(mpAutoReplies.replyType, data.replyType), tenantScope(mpAutoReplies)))
+        const [existing] = await db
+          .select({ id: mpAutoReplies.id })
+          .from(mpAutoReplies)
+          .where(
+            and(
+              eq(mpAutoReplies.accountId, data.accountId),
+              eq(mpAutoReplies.replyType, data.replyType),
+              tenantScope(mpAutoReplies),
+            ),
+          )
           .limit(1);
         if (existing) {
-          throw new HTTPException(400, { message: data.replyType === 'subscribe' ? '已存在关注回复，请直接编辑' : '已存在默认回复，请直接编辑' });
+          throw new HTTPException(400, {
+            message: data.replyType === 'subscribe' ? '已存在关注回复，请直接编辑' : '已存在默认回复，请直接编辑',
+          });
         }
       }
     },
@@ -81,10 +91,16 @@ export function assertAutoReplyContentRules(d: {
 }): void {
   if (d.replyType === 'keyword' && !d.keyword) throw new HTTPException(400, { message: '关键词回复必须填写关键词' });
   if (d.contentType === 'text' && !d.content) throw new HTTPException(400, { message: '请填写回复内容' });
-  if (d.contentType && ['image', 'voice', 'video'].includes(d.contentType) && !d.mediaId) throw new HTTPException(400, { message: '请选择素材' });
-  if (d.contentType === 'news' && !(d.newsArticles && d.newsArticles.length > 0)) throw new HTTPException(400, { message: '请至少添加一篇图文' });
+  if (d.contentType && ['image', 'voice', 'video'].includes(d.contentType) && !d.mediaId)
+    throw new HTTPException(400, { message: '请选择素材' });
+  if (d.contentType === 'news' && !(d.newsArticles && d.newsArticles.length > 0))
+    throw new HTTPException(400, { message: '请至少添加一篇图文' });
   if (d.matchType === 'regex' && d.keyword) {
-    try { RE2JS.compile(d.keyword); } catch { throw new HTTPException(400, { message: '正则表达式不合法' }); }
+    try {
+      RE2JS.compile(d.keyword);
+    } catch {
+      throw new HTTPException(400, { message: '正则表达式不合法' });
+    }
   }
 }
 
@@ -116,7 +132,11 @@ export const mapMpUnmatchedKeyword = entityMapper(mpUnmatchedKeywordSchema, (row
 }));
 
 export async function getMpUnmatchedKeywordBeforeAudit(id: number) {
-  const [row] = await db.select().from(mpUnmatchedKeywords).where(and(eq(mpUnmatchedKeywords.id, id), tenantScope(mpUnmatchedKeywords))).limit(1);
+  const [row] = await db
+    .select()
+    .from(mpUnmatchedKeywords)
+    .where(and(eq(mpUnmatchedKeywords.id, id), tenantScope(mpUnmatchedKeywords)))
+    .limit(1);
   if (!row) return null;
   return mapMpUnmatchedKeyword(row);
 }
@@ -131,14 +151,24 @@ export interface ResolvedReply {
 }
 
 function toResolved(row: MpAutoReplyRow): ResolvedReply {
-  return { contentType: row.contentType, content: row.content ?? null, mediaId: row.mediaId ?? null, newsArticles: row.newsArticles ?? null, transferToKf: row.transferToKf };
+  return {
+    contentType: row.contentType,
+    content: row.content ?? null,
+    mediaId: row.mediaId ?? null,
+    newsArticles: row.newsArticles ?? null,
+    transferToKf: row.transferToKf,
+  };
 }
 
 function keywordMatches(text: string, keyword: string, matchType: string): boolean {
   if (matchType === 'exact') return text === keyword;
   if (matchType === 'regex') {
     // RE2 线性时间匹配：语法合法的回溯型模式（如 (a+)+$）在 RE2 下不会卡死事件循环
-    try { return RE2JS.compile(keyword).test(text); } catch { return false; }
+    try {
+      return RE2JS.compile(keyword).test(text);
+    } catch {
+      return false;
+    }
   }
   return text.includes(keyword);
 }
@@ -147,9 +177,13 @@ function keywordMatches(text: string, keyword: string, matchType: string): boole
 async function logUnmatchedKeyword(accountId: number, tenantId: number | null, text: string): Promise<void> {
   const kw = text.trim().slice(0, 128);
   if (!kw || kw.length > 20) return;
-  await db.insert(mpUnmatchedKeywords)
+  await db
+    .insert(mpUnmatchedKeywords)
     .values({ accountId, keyword: kw, count: 1, lastAt: new Date(), tenantId })
-    .onConflictDoUpdate({ target: [mpUnmatchedKeywords.accountId, mpUnmatchedKeywords.keyword], set: { count: sql`${mpUnmatchedKeywords.count} + 1`, lastAt: new Date() } });
+    .onConflictDoUpdate({
+      target: [mpUnmatchedKeywords.accountId, mpUnmatchedKeywords.keyword],
+      set: { count: sql`${mpUnmatchedKeywords.count} + 1`, lastAt: new Date() },
+    });
 }
 
 /**
@@ -158,16 +192,37 @@ async function logUnmatchedKeyword(accountId: number, tenantId: number | null, t
  * - 文本消息 → 关键词回复（按 sort，exact/contain/regex），未命中则记录热词并回默认回复
  * 返回结构化回复（含富媒体 + 是否转人工），无匹配返回 null。
  */
-export async function resolveAutoReply(accountId: number, input: { event?: string; text?: string }, tenantId: number | null = null, opts?: { recordUnmatched?: boolean }): Promise<ResolvedReply | null> {
+export async function resolveAutoReply(
+  accountId: number,
+  input: { event?: string; text?: string },
+  tenantId: number | null = null,
+  opts?: { recordUnmatched?: boolean },
+): Promise<ResolvedReply | null> {
   if (input.event === 'subscribe') {
-    const [r] = await db.select().from(mpAutoReplies)
-      .where(and(eq(mpAutoReplies.accountId, accountId), eq(mpAutoReplies.replyType, 'subscribe'), eq(mpAutoReplies.status, 'enabled')))
+    const [r] = await db
+      .select()
+      .from(mpAutoReplies)
+      .where(
+        and(
+          eq(mpAutoReplies.accountId, accountId),
+          eq(mpAutoReplies.replyType, 'subscribe'),
+          eq(mpAutoReplies.status, 'enabled'),
+        ),
+      )
       .limit(1);
     return r ? toResolved(r) : null;
   }
   if (input.text != null) {
-    const keywordReplies = await db.select().from(mpAutoReplies)
-      .where(and(eq(mpAutoReplies.accountId, accountId), eq(mpAutoReplies.replyType, 'keyword'), eq(mpAutoReplies.status, 'enabled')))
+    const keywordReplies = await db
+      .select()
+      .from(mpAutoReplies)
+      .where(
+        and(
+          eq(mpAutoReplies.accountId, accountId),
+          eq(mpAutoReplies.replyType, 'keyword'),
+          eq(mpAutoReplies.status, 'enabled'),
+        ),
+      )
       .orderBy(mpAutoReplies.sort, mpAutoReplies.id);
     for (const r of keywordReplies) {
       if (!r.keyword) continue;
@@ -175,10 +230,22 @@ export async function resolveAutoReply(accountId: number, input: { event?: strin
     }
     // 未命中关键词：记录热词（最佳努力；微信重试时不重复计数）
     if (opts?.recordUnmatched !== false) {
-      try { await logUnmatchedKeyword(accountId, tenantId, input.text); } catch { /* ignore */ }
+      try {
+        await logUnmatchedKeyword(accountId, tenantId, input.text);
+      } catch {
+        /* ignore */
+      }
     }
-    const [def] = await db.select().from(mpAutoReplies)
-      .where(and(eq(mpAutoReplies.accountId, accountId), eq(mpAutoReplies.replyType, 'default'), eq(mpAutoReplies.status, 'enabled')))
+    const [def] = await db
+      .select()
+      .from(mpAutoReplies)
+      .where(
+        and(
+          eq(mpAutoReplies.accountId, accountId),
+          eq(mpAutoReplies.replyType, 'default'),
+          eq(mpAutoReplies.status, 'enabled'),
+        ),
+      )
       .limit(1);
     return def ? toResolved(def) : null;
   }
@@ -200,7 +267,11 @@ export async function listMpUnmatchedKeywords(accountId: number, page: number, p
 }
 
 export async function deleteMpUnmatchedKeyword(id: number): Promise<void> {
-  const [row] = await db.select({ id: mpUnmatchedKeywords.id }).from(mpUnmatchedKeywords).where(and(eq(mpUnmatchedKeywords.id, id), tenantScope(mpUnmatchedKeywords))).limit(1);
+  const [row] = await db
+    .select({ id: mpUnmatchedKeywords.id })
+    .from(mpUnmatchedKeywords)
+    .where(and(eq(mpUnmatchedKeywords.id, id), tenantScope(mpUnmatchedKeywords)))
+    .limit(1);
   requireRow(row, '记录不存在');
   await db.delete(mpUnmatchedKeywords).where(eq(mpUnmatchedKeywords.id, id));
 }

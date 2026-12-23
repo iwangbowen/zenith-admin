@@ -1,19 +1,52 @@
 import {
-  SEED_IOT_ALARM_RULES, SEED_IOT_ALARMS, SEED_IOT_AUTOMATION_RUNS, SEED_IOT_AUTOMATIONS,
-  SEED_IOT_DEVICE_EVENTS, SEED_IOT_DEVICE_GROUPS, SEED_IOT_DEVICE_LOGS,
-  SEED_IOT_DEVICES, SEED_IOT_FIRMWARES, SEED_IOT_FORWARD_LOGS, SEED_IOT_FORWARD_RULES,
-  SEED_IOT_MAINTENANCE_WINDOWS, SEED_IOT_OTA_TASK_DEVICES, SEED_IOT_OTA_TASKS,
-  SEED_IOT_PRODUCT_EVENTS, SEED_IOT_PRODUCT_PROPERTIES,
-  SEED_IOT_PRODUCT_SERVICES, SEED_IOT_PRODUCTS,
-  SEED_IOT_SCHEDULE_RUNS, SEED_IOT_SCHEDULES, SEED_IOT_WHITELIST,
+  SEED_IOT_ALARM_RULES,
+  SEED_IOT_ALARMS,
+  SEED_IOT_AUTOMATION_RUNS,
+  SEED_IOT_AUTOMATIONS,
+  SEED_IOT_DEVICE_EVENTS,
+  SEED_IOT_DEVICE_GROUPS,
+  SEED_IOT_DEVICE_LOGS,
+  SEED_IOT_DEVICES,
+  SEED_IOT_FIRMWARES,
+  SEED_IOT_FORWARD_LOGS,
+  SEED_IOT_FORWARD_RULES,
+  SEED_IOT_MAINTENANCE_WINDOWS,
+  SEED_IOT_OTA_TASK_DEVICES,
+  SEED_IOT_OTA_TASKS,
+  SEED_IOT_PRODUCT_EVENTS,
+  SEED_IOT_PRODUCT_PROPERTIES,
+  SEED_IOT_PRODUCT_SERVICES,
+  SEED_IOT_PRODUCTS,
+  SEED_IOT_SCHEDULE_RUNS,
+  SEED_IOT_SCHEDULES,
+  SEED_IOT_WHITELIST,
 } from '@zenith/shared/seed';
 import type {
-  IotAlarm, IotAlarmRule, IotAutomation, IotAutomationRun, IotCommand, IotDevice, IotDeviceEvent, IotDeviceGroup,
-  IotDeviceLog, IotDeviceShadow, IotFirmware, IotForwardLog, IotForwardRule, IotMaintenanceWindow,
-  IotOtaTask, IotOtaTaskDevice,
-  IotProduct, IotProductEvent,
-  IotProductProperty, IotProductService, IotSchedule, IotScheduleRun,
-  IotTelemetryAggPoint, IotTelemetryPoint, IotWhitelistEntry,
+  IotAlarm,
+  IotAlarmRule,
+  IotAutomation,
+  IotAutomationRun,
+  IotCommand,
+  IotDevice,
+  IotDeviceEvent,
+  IotDeviceGroup,
+  IotDeviceLog,
+  IotDeviceShadow,
+  IotFirmware,
+  IotForwardLog,
+  IotForwardRule,
+  IotMaintenanceWindow,
+  IotOtaTask,
+  IotOtaTaskDevice,
+  IotProduct,
+  IotProductEvent,
+  IotProductProperty,
+  IotProductService,
+  IotSchedule,
+  IotScheduleRun,
+  IotTelemetryAggPoint,
+  IotTelemetryPoint,
+  IotWhitelistEntry,
 } from '@zenith/shared/iot';
 import { mockDateTime } from '@/mocks/utils/date';
 import { nextIdFrom } from '@/mocks/utils/handlers';
@@ -26,7 +59,10 @@ export const mockIotServices: IotProductService[] = SEED_IOT_PRODUCT_SERVICES.ma
 
 export const mockIotEvents: IotProductEvent[] = SEED_IOT_PRODUCT_EVENTS.map((e) => ({ ...e }));
 
-export const mockIotGroups: IotDeviceGroup[] = SEED_IOT_DEVICE_GROUPS.map((g) => ({ ...g, deviceIds: [...g.deviceIds] }));
+export const mockIotGroups: IotDeviceGroup[] = SEED_IOT_DEVICE_GROUPS.map((g) => ({
+  ...g,
+  deviceIds: [...g.deviceIds],
+}));
 
 export const mockIotDevices: IotDevice[] = SEED_IOT_DEVICES.map((d, i) => ({
   ...d,
@@ -35,18 +71,26 @@ export const mockIotDevices: IotDevice[] = SEED_IOT_DEVICES.map((d, i) => ({
   lastSeenAt: i === 0 ? mockDateTime() : d.lastSeenAt,
 }));
 
-export const mockIotShadows: Map<number, IotDeviceShadow> = new Map(SEED_IOT_DEVICES.map((d, i) => [d.id, {
-  deviceId: d.id,
-  reported: { ...(d.reported ?? {}) },
-  reportedAt: d.lastSeenAt,
-  desired: { ...(d.desired ?? {}) },
-  desiredVersion: 0,
-  desiredAt: null,
-  online: i === 0,
-  updatedAt: mockDateTime(),
-}]));
+export const mockIotShadows: Map<number, IotDeviceShadow> = new Map(
+  SEED_IOT_DEVICES.map((d, i) => [
+    d.id,
+    {
+      deviceId: d.id,
+      reported: { ...(d.reported ?? {}) },
+      reportedAt: d.lastSeenAt,
+      desired: { ...(d.desired ?? {}) },
+      desiredVersion: 0,
+      desiredAt: null,
+      online: i === 0,
+      updatedAt: mockDateTime(),
+    },
+  ]),
+);
 
-export const mockIotAlarmRules: IotAlarmRule[] = SEED_IOT_ALARM_RULES.map((r) => ({ ...r, notifyUserIds: [...r.notifyUserIds] }));
+export const mockIotAlarmRules: IotAlarmRule[] = SEED_IOT_ALARM_RULES.map((r) => ({
+  ...r,
+  notifyUserIds: [...r.notifyUserIds],
+}));
 
 export const mockIotAlarms: IotAlarm[] = SEED_IOT_ALARMS.map((a) => ({ ...a }));
 
@@ -75,14 +119,32 @@ export function buildMockTelemetry(deviceId: number, days: number): IotTelemetry
 
 export const mockIotCommands: IotCommand[] = [
   {
-    id: 1, deviceId: 1, service: 'calibrate', params: { offset: 0.5 },
-    status: 'acked', expireAt: mockDateTime(), sentAt: mockDateTime(), ackedAt: mockDateTime(),
-    response: { applied: true }, errorMsg: null, createdBy: 1, createdAt: mockDateTime(),
+    id: 1,
+    deviceId: 1,
+    service: 'calibrate',
+    params: { offset: 0.5 },
+    status: 'acked',
+    expireAt: mockDateTime(),
+    sentAt: mockDateTime(),
+    ackedAt: mockDateTime(),
+    response: { applied: true },
+    errorMsg: null,
+    createdBy: 1,
+    createdAt: mockDateTime(),
   },
   {
-    id: 2, deviceId: 1, service: 'reboot', params: null,
-    status: 'delivered', expireAt: mockDateTime(), sentAt: mockDateTime(), ackedAt: null,
-    response: null, errorMsg: null, createdBy: 1, createdAt: mockDateTime(),
+    id: 2,
+    deviceId: 1,
+    service: 'reboot',
+    params: null,
+    status: 'delivered',
+    expireAt: mockDateTime(),
+    sentAt: mockDateTime(),
+    ackedAt: null,
+    response: null,
+    errorMsg: null,
+    createdBy: 1,
+    createdAt: mockDateTime(),
   },
 ];
 

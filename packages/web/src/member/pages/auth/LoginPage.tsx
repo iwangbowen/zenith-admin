@@ -41,7 +41,12 @@ export default function LoginPage() {
     setLoading(true);
     const res = await login(
       tab === 'password'
-        ? { loginType: 'password', account, password, ...(captcha ? { captchaId: captcha.captchaId, captchaCode } : {}) }
+        ? {
+            loginType: 'password',
+            account,
+            password,
+            ...(captcha ? { captchaId: captcha.captchaId, captchaCode } : {}),
+          }
         : { loginType: 'sms', phone, smsCode },
     );
     setLoading(false);
@@ -102,24 +107,23 @@ export default function LoginPage() {
               onEnterPress={handleLogin}
             />
             {captcha && (
-              <CaptchaChallengeField challenge={captcha} value={captchaCode} onChange={setCaptchaCode} onEnterPress={handleLogin} />
+              <CaptchaChallengeField
+                challenge={captcha}
+                value={captchaCode}
+                onChange={setCaptchaCode}
+                onEnterPress={handleLogin}
+              />
             )}
           </>
         ) : (
           <>
-            <Input
-              size="large"
-              placeholder="手机号"
-              value={phone}
-              onChange={setPhone}
-              style={{ marginBottom: 12 }}
-            />
-            <div onKeyDown={(e) => { if (e.key === 'Enter') void handleLogin(); }}>
-              <PinCode
-                count={6}
-                value={smsCode}
-                onChange={setSmsCode}
-              />
+            <Input size="large" placeholder="手机号" value={phone} onChange={setPhone} style={{ marginBottom: 12 }} />
+            <div
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') void handleLogin();
+              }}
+            >
+              <PinCode count={6} value={smsCode} onChange={setSmsCode} />
               <div style={{ textAlign: 'right', marginTop: 8 }}>
                 <Button theme="borderless" size="small" disabled={counting > 0} onClick={() => send(phone)}>
                   {counting > 0 ? `${counting}s` : '获取验证码'}

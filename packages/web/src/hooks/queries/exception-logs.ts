@@ -32,7 +32,11 @@ export function useExceptionGroups(params: ExceptionGroupParams, enabled = true)
 }
 
 export function useExceptionGroupDetail(id: number | undefined, enabled = true) {
-  return useApiQuery(exceptionLogContract.groupDetail, { params: { id: id ?? 0 } }, { enabled: enabled && id !== undefined });
+  return useApiQuery(
+    exceptionLogContract.groupDetail,
+    { params: { id: id ?? 0 } },
+    { enabled: enabled && id !== undefined },
+  );
 }
 
 export function useExceptionEvents(params: ExceptionEventParams, enabled = true) {
@@ -40,7 +44,11 @@ export function useExceptionEvents(params: ExceptionEventParams, enabled = true)
 }
 
 export function useExceptionEventDetail(id: number | undefined, enabled = true) {
-  return useApiQuery(exceptionLogContract.eventDetail, { params: { id: id ?? 0 } }, { enabled: enabled && id !== undefined });
+  return useApiQuery(
+    exceptionLogContract.eventDetail,
+    { params: { id: id ?? 0 } },
+    { enabled: enabled && id !== undefined },
+  );
 }
 
 /** 分组状态 / 指派 / 删除会改变列表、概览与详情三处派生视图；事件行不受影响 */
@@ -83,7 +91,9 @@ export function useExceptionAlerts(params: ExceptionAlertParams, enabled = true)
 const invalidateAlerts = (qc: QueryClient) => void qc.invalidateQueries({ queryKey: exceptionLogKeys.alertsLists });
 
 export function useSaveExceptionAlert() {
-  return useSaveMutation(exceptionLogContract.createAlert, exceptionLogContract.updateAlert, { invalidate: invalidateAlerts });
+  return useSaveMutation(exceptionLogContract.createAlert, exceptionLogContract.updateAlert, {
+    invalidate: invalidateAlerts,
+  });
 }
 
 export function useDeleteExceptionAlert() {

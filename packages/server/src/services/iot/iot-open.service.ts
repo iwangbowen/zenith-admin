@@ -39,14 +39,17 @@ export async function listOpenIotDevices(q: QueryOutputOf<typeof openIotContract
     q.productId ? eq(iotDevices.productId, q.productId) : undefined,
     q.status ? eq(iotDevices.status, q.status) : undefined,
   );
-  const base = db.select({ device: iotDevices, productName: iotProducts.name })
+  const base = db
+    .select({ device: iotDevices, productName: iotProducts.name })
     .from(iotDevices)
     .innerJoin(iotProducts, eq(iotDevices.productId, iotProducts.id));
   return buildListResult({
     page,
     pageSize,
     count: async () => {
-      const [row] = await db.select({ value: count() }).from(iotDevices)
+      const [row] = await db
+        .select({ value: count() })
+        .from(iotDevices)
         .innerJoin(iotProducts, eq(iotDevices.productId, iotProducts.id))
         .where(where);
       return Number(row?.value ?? 0);
@@ -54,11 +57,13 @@ export async function listOpenIotDevices(q: QueryOutputOf<typeof openIotContract
     rows: async () => {
       const rows = await withPagination(base.where(where).orderBy(desc(iotDevices.id)).$dynamic(), page, pageSize);
       const onlineMap = await getOnlineMap(rows.map((r) => r.device.id));
-      return rows.map((r) => mapOpenIotDevice(r.device, {
-        productId: r.device.productId,
-        productName: r.productName,
-        online: onlineMap.get(r.device.id) ?? false,
-      }));
+      return rows.map((r) =>
+        mapOpenIotDevice(r.device, {
+          productId: r.device.productId,
+          productName: r.productName,
+          online: onlineMap.get(r.device.id) ?? false,
+        }),
+      );
     },
   });
 }
@@ -72,8 +77,7 @@ export async function findOpenIotDeviceBySn(sn: string): Promise<IotDeviceRow | 
 /** 设备详情 + 影子（reported/desired） */
 export async function getOpenIotDeviceDetail(device: IotDeviceRow) {
   const [[product], [state], online] = await Promise.all([
-    db.select({ productName: iotProducts.name })
-      .from(iotProducts).where(eq(iotProducts.id, device.productId)).limit(1),
+    db.select({ productName: iotProducts.name }).from(iotProducts).where(eq(iotProducts.id, device.productId)).limit(1),
     db.select().from(iotDeviceState).where(eq(iotDeviceState.deviceId, device.id)).limit(1),
     isDeviceOnline(device.id),
   ]);

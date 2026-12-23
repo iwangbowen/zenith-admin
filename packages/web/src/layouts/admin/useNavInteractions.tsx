@@ -53,15 +53,21 @@ export function useNavInteractions({
     return map;
   }, [navItems]);
 
-  const preloadFor = useCallback((key: string) => {
-    const component = componentByKey.get(key);
-    if (component) preloadPageComponent(component);
-  }, [componentByKey]);
+  const preloadFor = useCallback(
+    (key: string) => {
+      const component = componentByKey.get(key);
+      if (component) preloadPageComponent(component);
+    },
+    [componentByKey],
+  );
 
-  const withMenuQuery = useCallback((key: string) => {
-    const query = navQueryByKey.get(key);
-    return query ? `${key}?${query}` : key;
-  }, [navQueryByKey]);
+  const withMenuQuery = useCallback(
+    (key: string) => {
+      const query = navQueryByKey.get(key);
+      return query ? `${key}?${query}` : key;
+    },
+    [navQueryByKey],
+  );
 
   const renderWrapper = useCallback(
     (args: { itemElement: React.ReactNode; props: { itemKey?: string | number } }) => {
@@ -120,26 +126,29 @@ export function useNavInteractions({
     [externalNavKeys, preloadFor, withMenuQuery, setMobileNavVisible],
   );
 
-  const handleDoubleRailClick = useCallback((item: NavItem) => {
-    setManualTopKey(item.itemKey);
-    if (item.items?.length) {
-      function findFirstLeaf(items: NavItem[]): string | null {
-        for (const i of items) {
-          if (i.items?.length) {
-            const leaf = findFirstLeaf(i.items);
-            if (leaf) return leaf;
-          } else if (i.itemKey.startsWith('/')) {
-            return i.itemKey;
+  const handleDoubleRailClick = useCallback(
+    (item: NavItem) => {
+      setManualTopKey(item.itemKey);
+      if (item.items?.length) {
+        function findFirstLeaf(items: NavItem[]): string | null {
+          for (const i of items) {
+            if (i.items?.length) {
+              const leaf = findFirstLeaf(i.items);
+              if (leaf) return leaf;
+            } else if (i.itemKey.startsWith('/')) {
+              return i.itemKey;
+            }
           }
+          return null;
         }
-        return null;
+        const leaf = findFirstLeaf(item.items);
+        if (leaf) navigate(withMenuQuery(leaf));
+      } else if (item.itemKey.startsWith('/')) {
+        navigate(withMenuQuery(item.itemKey));
       }
-      const leaf = findFirstLeaf(item.items);
-      if (leaf) navigate(withMenuQuery(leaf));
-    } else if (item.itemKey.startsWith('/')) {
-      navigate(withMenuQuery(item.itemKey));
-    }
-  }, [navigate, withMenuQuery, setManualTopKey]);
+    },
+    [navigate, withMenuQuery, setManualTopKey],
+  );
 
   const handleMixedTopSelect = useCallback(
     ({ itemKey: key }: { itemKey: string | number }) => {

@@ -31,8 +31,12 @@ export function PaymentResultModal({ result, method, onClose, extra }: Readonly<
           )}
           {result.payUrl && (
             <div style={{ margin: '16px 0' }}>
-              <Button type="primary" onClick={() => window.open(result.payUrl, '_blank', 'noopener')}>打开支付页</Button>
-              <div style={{ marginTop: 8, wordBreak: 'break-all', fontSize: 12 }}><Typography.Text type="tertiary">{result.payUrl}</Typography.Text></div>
+              <Button type="primary" onClick={() => window.open(result.payUrl, '_blank', 'noopener')}>
+                打开支付页
+              </Button>
+              <div style={{ marginTop: 8, wordBreak: 'break-all', fontSize: 12 }}>
+                <Typography.Text type="tertiary">{result.payUrl}</Typography.Text>
+              </div>
             </div>
           )}
           {result.appOrderStr && (

@@ -17,34 +17,47 @@ export const workflowSearchAdapter: GlobalSearchAdapter = {
     const pattern = likePattern(q);
     const monitor = await hasPermission('workflow:instance:monitor');
     const scope = monitor
-      ? await getDataScopeCondition({ currentUserId: user.userId, deptColumn: users.departmentId, ownerColumn: workflowInstances.initiatorId })
+      ? await getDataScopeCondition({
+          currentUserId: user.userId,
+          deptColumn: users.departmentId,
+          ownerColumn: workflowInstances.initiatorId,
+        })
       : eq(workflowInstances.initiatorId, user.userId);
-    const rows = await db.select({
-      id: workflowInstances.id,
-      title: workflowInstances.title,
-      serialNo: workflowInstances.serialNo,
-      status: workflowInstances.status,
-      definitionName: workflowDefinitions.name,
-    })
+    const rows = await db
+      .select({
+        id: workflowInstances.id,
+        title: workflowInstances.title,
+        serialNo: workflowInstances.serialNo,
+        status: workflowInstances.status,
+        definitionName: workflowDefinitions.name,
+      })
       .from(workflowInstances)
       .leftJoin(workflowDefinitions, eq(workflowInstances.definitionId, workflowDefinitions.id))
       .leftJoin(users, eq(workflowInstances.initiatorId, users.id))
-      .where(buildWhere(
-        or(ilike(workflowInstances.title, pattern), ilike(workflowInstances.serialNo, pattern), ilike(workflowDefinitions.name, pattern))!,
-        scope,
-        tenantCondition(workflowInstances, user),
-      ))
+      .where(
+        buildWhere(
+          or(
+            ilike(workflowInstances.title, pattern),
+            ilike(workflowInstances.serialNo, pattern),
+            ilike(workflowDefinitions.name, pattern),
+          )!,
+          scope,
+          tenantCondition(workflowInstances, user),
+        ),
+      )
       .orderBy(workflowInstances.id)
       .limit(limit);
-    return rows.map((row) => result({
-      type: 'workflow',
-      id: String(row.id),
-      title: row.title,
-      subtitle: [row.serialNo, row.definitionName].filter(Boolean).join(' · '),
-      description: row.status,
-      icon: 'Workflow',
-      route: `/workflow/applications?instanceId=${row.id}`,
-      highlights: [{ field: 'title', text: row.title }],
-    }));
+    return rows.map((row) =>
+      result({
+        type: 'workflow',
+        id: String(row.id),
+        title: row.title,
+        subtitle: [row.serialNo, row.definitionName].filter(Boolean).join(' · '),
+        description: row.status,
+        icon: 'Workflow',
+        route: `/workflow/applications?instanceId=${row.id}`,
+        highlights: [{ field: 'title', text: row.title }],
+      }),
+    );
   },
 };

@@ -1,5 +1,23 @@
-import { createReportDqRuleSchema, createReportMetricSchema, createReportQueryQuotaSchema, grantReportResourceAclSchema, applyReportAssetTemplateSchema, reportMetricLifecycleActionSchema, updateReportMetricSchema, updateReportDqRuleSchema, updateReportQueryQuotaSchema } from '@zenith/shared/report';
-import type { ApplyReportAssetTemplateInput, CreateReportMetricInput, GrantReportResourceAclInput, ReportDqRunStatus, ReportMetric, ReportResourceType, ReportWidgetType } from '@zenith/shared/report';
+import {
+  createReportDqRuleSchema,
+  createReportMetricSchema,
+  createReportQueryQuotaSchema,
+  grantReportResourceAclSchema,
+  applyReportAssetTemplateSchema,
+  reportMetricLifecycleActionSchema,
+  updateReportMetricSchema,
+  updateReportDqRuleSchema,
+  updateReportQueryQuotaSchema,
+} from '@zenith/shared/report';
+import type {
+  ApplyReportAssetTemplateInput,
+  CreateReportMetricInput,
+  GrantReportResourceAclInput,
+  ReportDqRunStatus,
+  ReportMetric,
+  ReportResourceType,
+  ReportWidgetType,
+} from '@zenith/shared/report';
 import type { AsyncTask } from '@zenith/shared/tasks';
 import { DEFAULT_TIMEZONE } from '@/utils/timezones';
 import { EMPTY_PLACEHOLDER } from '@/utils/empty-placeholder';
@@ -30,9 +48,13 @@ export function normalizeMetricFormValues(
     sourceField: values.sourceField || null,
     formula: values.formula || null,
     aggregate: values.aggregate || null,
-    dimensions: typeof values.dimensions === 'string'
-      ? values.dimensions.split(',').map((item) => item.trim()).filter(Boolean)
-      : (values.dimensions ?? []),
+    dimensions:
+      typeof values.dimensions === 'string'
+        ? values.dimensions
+            .split(',')
+            .map((item) => item.trim())
+            .filter(Boolean)
+        : (values.dimensions ?? []),
     timeField: values.timeField || null,
     unit: values.unit || null,
     format: values.format || null,
@@ -56,22 +78,23 @@ export function validateQuotaForm(values: Record<string, unknown>, editing: bool
 
 export function normalizeDqRuleFormValues(values: Record<string, unknown>, editing: boolean) {
   const type = values.type;
-  const config = type === 'range'
-    ? { min: values.min ?? null, max: values.max ?? null }
-    : type === 'pattern'
-      ? { pattern: values.pattern || null }
-      : type === 'freshness'
-        ? { maxAgeMinutes: values.maxAgeMinutes ?? null }
-        : type === 'row_count'
-          ? { minRows: values.minRows ?? null, maxRows: values.maxRows ?? null }
-          : type === 'custom_sql'
-            ? { sql: values.sql || null }
-            : {};
+  const config =
+    type === 'range'
+      ? { min: values.min ?? null, max: values.max ?? null }
+      : type === 'pattern'
+        ? { pattern: values.pattern || null }
+        : type === 'freshness'
+          ? { maxAgeMinutes: values.maxAgeMinutes ?? null }
+          : type === 'row_count'
+            ? { minRows: values.minRows ?? null, maxRows: values.maxRows ?? null }
+            : type === 'custom_sql'
+              ? { sql: values.sql || null }
+              : {};
   const normalized = {
     datasetId: values.datasetId,
     name: values.name,
     type,
-    field: ['row_count', 'custom_sql'].includes(String(type)) ? null : (values.field || null),
+    field: ['row_count', 'custom_sql'].includes(String(type)) ? null : values.field || null,
     severity: values.severity ?? 'medium',
     config,
     cron: values.cron || null,
@@ -86,9 +109,7 @@ export function normalizeDqRuleFormValues(values: Record<string, unknown>, editi
 }
 
 export function switchAlertSource(source: 'dataset' | 'metric') {
-  return source === 'metric'
-    ? { datasetId: null, field: null, groupByField: null }
-    : { metricId: null };
+  return source === 'metric' ? { datasetId: null, field: null, groupByField: null } : { metricId: null };
 }
 
 export function isRevisionConflict(error: unknown): boolean {

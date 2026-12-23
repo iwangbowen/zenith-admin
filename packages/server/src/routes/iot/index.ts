@@ -1,8 +1,20 @@
 import { upgradeWebSocket } from '@hono/node-server';
 import {
-  iotAlarmContract, iotAlarmRuleContract, iotAutomationContract, iotBatchContract, iotDashboardContract,
-  iotDeviceContract, iotDeviceGroupContract, iotFirmwareContract, iotForwardRuleContract, iotIngestContract,
-  iotMaintenanceWindowContract, iotOtaTaskContract, iotProductContract, iotScheduleContract, iotWhitelistContract,
+  iotAlarmContract,
+  iotAlarmRuleContract,
+  iotAutomationContract,
+  iotBatchContract,
+  iotDashboardContract,
+  iotDeviceContract,
+  iotDeviceGroupContract,
+  iotFirmwareContract,
+  iotForwardRuleContract,
+  iotIngestContract,
+  iotMaintenanceWindowContract,
+  iotOtaTaskContract,
+  iotProductContract,
+  iotScheduleContract,
+  iotWhitelistContract,
 } from '@zenith/shared/iot';
 import { defineRouteDomain } from '../_kit';
 import iotProductsRoutes from './iot-products';

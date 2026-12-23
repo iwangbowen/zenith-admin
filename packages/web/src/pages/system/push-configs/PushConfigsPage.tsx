@@ -10,12 +10,15 @@ import { useRef, useState } from 'react';
 import { Banner, Col, Form, Modal, Row, Tag, Toast } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import type { FormApi } from '@douyinfe/semi-ui/lib/es/form';
-import { PUSH_PROVIDER_LABELS,
+import {
+  PUSH_PROVIDER_LABELS,
   PUSH_PROVIDER_OPTIONS,
   type CreatePushConfigInput,
   type PushConfig,
   type PushProvider,
-  type TestPushSendInput, pushConfigContract } from '@zenith/shared/messaging';
+  type TestPushSendInput,
+  pushConfigContract,
+} from '@zenith/shared/messaging';
 import ConfigurableTable from '@/components/ConfigurableTable';
 import { createOperationColumn } from '@/components/ResponsiveTableActions';
 import { deleteAction, ListSearchToolbar, useStatusToggle } from '@/components/list-page';
@@ -45,7 +48,7 @@ function TestSendModal({ config, onClose }: { config: PushConfig | null; onClose
     if (!api || !config) return;
     let values: TestPushSendInput;
     try {
-      values = await api.validate() as TestPushSendInput;
+      values = (await api.validate()) as TestPushSendInput;
     } catch {
       return;
     }
@@ -71,14 +74,20 @@ function TestSendModal({ config, onClose }: { config: PushConfig | null; onClose
       />
       <Form
         key={config?.id ?? 'closed'}
-        getFormApi={(api) => { formApiRef.current = api; }}
+        getFormApi={(api) => {
+          formApiRef.current = api;
+        }}
         labelPosition="left"
         labelWidth={110}
         allowEmpty
         initValues={{ title: 'Zenith 推送测试', content: '这是一条测试推送,收到说明通道配置正确' }}
       >
-        <Form.Input field="registrationId" label="RegistrationID" placeholder="目标设备的推送注册标识"
-          rules={[{ required: true, message: 'RegistrationID 不能为空' }]} />
+        <Form.Input
+          field="registrationId"
+          label="RegistrationID"
+          placeholder="目标设备的推送注册标识"
+          rules={[{ required: true, message: 'RegistrationID 不能为空' }]}
+        />
         <Form.Input field="title" label="标题" maxLength={200} />
         <Form.TextArea field="content" label="内容" rows={3} maxCount={1000} />
       </Form>
@@ -117,8 +126,12 @@ export default function PushConfigsPage() {
   const deleteMutation = useDeletePushConfigs();
   const canUpdate = hasPermission('system:push:update');
   const status = useStatusToggle<PushConfig>({
-    toggle: (record, enabled) => toggleMutation.mutateAsync({ id: record.id, values: { status: enabled ? 'enabled' : 'disabled' } }),
-    confirmDisable: (record) => ({ title: '确认停用', content: `停用后「${record.name}」将不再用于推送发送,确认停用？` }),
+    toggle: (record, enabled) =>
+      toggleMutation.mutateAsync({ id: record.id, values: { status: enabled ? 'enabled' : 'disabled' } }),
+    confirmDisable: (record) => ({
+      title: '确认停用',
+      content: `停用后「${record.name}」将不再用于推送发送,确认停用？`,
+    }),
     disabled: !canUpdate,
   });
   const [testConfig, setTestConfig] = useState<PushConfig | null>(null);
@@ -130,13 +143,21 @@ export default function PushConfigsPage() {
     { title: '所属应用', dataIndex: 'appName', width: 140, render: renderEllipsis },
     { title: '名称', dataIndex: 'name', ...sortColumn('name'), width: 160, render: renderEllipsis },
     {
-      title: '供应商', dataIndex: 'provider', width: 100,
+      title: '供应商',
+      dataIndex: 'provider',
+      width: 100,
       render: (v: PushProvider) => PUSH_PROVIDER_LABELS[v],
     },
     { title: 'AppKey', dataIndex: 'appKey', width: 180, render: renderEllipsis },
     {
-      title: 'APNs 环境', dataIndex: 'apnsProduction', width: 120,
-      render: (v: boolean) => <Tag color={v ? 'green' : 'grey'} size="small">{v ? '生产' : '开发'}</Tag>,
+      title: 'APNs 环境',
+      dataIndex: 'apnsProduction',
+      width: 120,
+      render: (v: boolean) => (
+        <Tag color={v ? 'green' : 'grey'} size="small">
+          {v ? '生产' : '开发'}
+        </Tag>
+      ),
     },
     { title: '备注', dataIndex: 'remark', minWidth: 180, render: renderEllipsis },
     { ...createdAtColumn, ...sortColumn('createdAt') },
@@ -145,9 +166,15 @@ export default function PushConfigsPage() {
       width: 180,
       desktopInlineKeys: ['test', 'edit'],
       actions: (record) => [
-        ...(hasPermission('system:push:send') ? [{
-          key: 'test', label: '测试', onClick: () => setTestConfig(record),
-        }] : []),
+        ...(hasPermission('system:push:send')
+          ? [
+              {
+                key: 'test',
+                label: '测试',
+                onClick: () => setTestConfig(record),
+              },
+            ]
+          : []),
         ...(canUpdate ? [{ key: 'edit', label: '编辑', onClick: () => modal.openEdit(record) }] : []),
         deleteAction({
           hidden: !hasPermission('system:push:delete'),
@@ -164,7 +191,11 @@ export default function PushConfigsPage() {
       <ListSearchToolbar
         page={page}
         filters={['keyword', 'status']}
-        create={<CreateButton permission="system:push:create" onClick={modal.openCreate}>新增配置</CreateButton>}
+        create={
+          <CreateButton permission="system:push:create" onClick={modal.openCreate}>
+            新增配置
+          </CreateButton>
+        }
         filterTitle="筛选条件"
       />
 
@@ -178,29 +209,44 @@ export default function PushConfigsPage() {
       <EditFormModal modal={modal} width={720}>
         <Row gutter={16}>
           <Col span={12}>
-            <Form.Select field="appId" label="所属应用" style={{ width: '100%' }}
-              optionList={appOptions} disabled={modal.isEdit}
-              rules={[{ required: true, message: '请选择所属应用' }]} />
+            <Form.Select
+              field="appId"
+              label="所属应用"
+              style={{ width: '100%' }}
+              optionList={appOptions}
+              disabled={modal.isEdit}
+              rules={[{ required: true, message: '请选择所属应用' }]}
+            />
           </Col>
           <Col span={12}>
-            <Form.Input field="name" label="配置名称" placeholder="如:极光-生产"
-              rules={[{ required: true, message: '名称不能为空' }]} />
+            <Form.Input
+              field="name"
+              label="配置名称"
+              placeholder="如:极光-生产"
+              rules={[{ required: true, message: '名称不能为空' }]}
+            />
           </Col>
         </Row>
         <Row gutter={16}>
           <Col span={12}>
-            <Form.Select field="provider" label="供应商" style={{ width: '100%' }}
-              optionList={PUSH_PROVIDER_OPTIONS} />
+            <Form.Select field="provider" label="供应商" style={{ width: '100%' }} optionList={PUSH_PROVIDER_OPTIONS} />
           </Col>
           <Col span={12}>
-            <Form.Switch field="apnsProduction" label="APNs 生产环境"
-              extraText="iOS 推送环境:开发阶段关闭(走 APNs 沙箱),上架后开启" />
+            <Form.Switch
+              field="apnsProduction"
+              label="APNs 生产环境"
+              extraText="iOS 推送环境:开发阶段关闭(走 APNs 沙箱),上架后开启"
+            />
           </Col>
         </Row>
         <Row gutter={16}>
           <Col span={12}>
-            <Form.Input field="appKey" label="AppKey" placeholder="供应商后台的应用 AppKey"
-              rules={[{ required: true, message: 'AppKey 不能为空' }]} />
+            <Form.Input
+              field="appKey"
+              label="AppKey"
+              placeholder="供应商后台的应用 AppKey"
+              rules={[{ required: true, message: 'AppKey 不能为空' }]}
+            />
           </Col>
           <Col span={12}>
             <FormPasswordInput

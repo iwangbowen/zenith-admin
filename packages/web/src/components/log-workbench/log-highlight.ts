@@ -16,7 +16,12 @@ let cacheCost = 0;
 
 function isJsonLine(line: string): boolean {
   if (!/^\s*[[{]/.test(line)) return false;
-  try { JSON.parse(line); return true; } catch { return false; }
+  try {
+    JSON.parse(line);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 const isSpace = (ch: string) => ch === ' ' || ch === '\t' || ch === '\r' || ch === '\n';
@@ -24,12 +29,16 @@ const isKeyStart = (ch: string) => /[A-Za-z_$]/.test(ch);
 const isKeyChar = (ch: string) => /[\w$.-]/.test(ch);
 const JSON_NUMBER = /-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/y;
 // 方括号必须以日期 / 时间开头，不能把 [ERROR]、[WARN] 当时间戳。
-const PRETTY_TIMESTAMP = /^(?:\[(?:\d{4}-\d{2}-\d{2}[T ]|\d{2}:\d{2}:)[^\]\n]{1,48}\]|\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)/;
+const PRETTY_TIMESTAMP =
+  /^(?:\[(?:\d{4}-\d{2}-\d{2}[T ]|\d{2}:\d{2}:)[^\]\n]{1,48}\]|\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)/;
 
 function quotedEnd(line: string, start: number): number {
   let i = start + 1;
   while (i < line.length) {
-    if (line[i] === '\\') { i += 2; continue; }
+    if (line[i] === '\\') {
+      i += 2;
+      continue;
+    }
     if (line[i] === '"') return i + 1;
     i++;
   }
@@ -49,10 +58,16 @@ function tokenize(line: string): LogToken[] {
   let i = 0;
   if (!json) {
     const timestamp = PRETTY_TIMESTAMP.exec(line);
-    if (timestamp) { i = timestamp[0].length; push(0, i, 'dim'); }
+    if (timestamp) {
+      i = timestamp[0].length;
+      push(0, i, 'dim');
+    }
   }
   while (i < line.length) {
-    if (tokens.length >= MAX_TOKENS - 2) { push(i, line.length, 'plain'); break; }
+    if (tokens.length >= MAX_TOKENS - 2) {
+      push(i, line.length, 'plain');
+      break;
+    }
     const start = i;
     const ch = line[i];
     if (ch === '"') {
@@ -77,7 +92,10 @@ function tokenize(line: string): LogToken[] {
       while (i < line.length && isKeyChar(line[i])) i++;
       const isKey = line[i] === '=';
       push(start, i, isKey ? 'key' : 'plain');
-      if (isKey) { push(i, i + 1, 'punct'); i++; }
+      if (isKey) {
+        push(i, i + 1, 'punct');
+        i++;
+      }
     } else {
       i++;
       push(start, i, 'plain');

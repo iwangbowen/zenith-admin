@@ -35,7 +35,8 @@ function buildGroupWhere(q: ListIotDeviceGroupsFilter & { id?: number }): SQL | 
 
 async function loadMemberCounts(groupIds: number[]): Promise<Map<number, number>> {
   if (groupIds.length === 0) return new Map();
-  const rows = await db.select({ groupId: iotDeviceGroupMembers.groupId, cnt: count() })
+  const rows = await db
+    .select({ groupId: iotDeviceGroupMembers.groupId, cnt: count() })
     .from(iotDeviceGroupMembers)
     .where(inArray(iotDeviceGroupMembers.groupId, groupIds))
     .groupBy(iotDeviceGroupMembers.groupId);
@@ -63,9 +64,7 @@ export async function listIotDeviceGroups(q: QueryOutputOf<typeof iotDeviceGroup
 
 /** 下拉源：全部分组（含设备数） */
 export async function listAllIotDeviceGroups() {
-  const rows = await db.select().from(iotDeviceGroups)
-    .where(buildGroupWhere({}))
-    .orderBy(desc(iotDeviceGroups.id));
+  const rows = await db.select().from(iotDeviceGroups).where(buildGroupWhere({})).orderBy(desc(iotDeviceGroups.id));
   const countMap = await loadMemberCounts(rows.map((r) => r.id));
   return rows.map((r) => mapIotDeviceGroup(r, { deviceCount: countMap.get(r.id) ?? 0 }));
 }
@@ -76,8 +75,10 @@ export async function ensureIotDeviceGroupExists(id: number): Promise<IotDeviceG
 
 export async function getIotDeviceGroup(id: number) {
   const row = await ensureIotDeviceGroupExists(id);
-  const members = await db.select({ deviceId: iotDeviceGroupMembers.deviceId })
-    .from(iotDeviceGroupMembers).where(eq(iotDeviceGroupMembers.groupId, id));
+  const members = await db
+    .select({ deviceId: iotDeviceGroupMembers.deviceId })
+    .from(iotDeviceGroupMembers)
+    .where(eq(iotDeviceGroupMembers.groupId, id));
   return mapIotDeviceGroup(row, {
     deviceCount: members.length,
     deviceIds: members.map((m) => m.deviceId),
@@ -86,13 +87,19 @@ export async function getIotDeviceGroup(id: number) {
 
 async function ensureDevicesExist(executor: DbExecutor, deviceIds: number[], tenantId: number | null): Promise<void> {
   if (deviceIds.length === 0) return;
-  const rows = await executor.select({ id: iotDevices.id }).from(iotDevices)
+  const rows = await executor
+    .select({ id: iotDevices.id })
+    .from(iotDevices)
     .where(and(inArray(iotDevices.id, deviceIds), exactTenantCondition(iotDevices.tenantId, tenantId)));
   if (rows.length !== deviceIds.length) throw new HTTPException(400, { message: '存在无效或不属于分组租户的设备' });
 }
 
 /** 在同一事务内校验设备归属并替换组成员。 */
-async function setGroupMembers(executor: DbExecutor, group: Pick<IotDeviceGroupRow, 'id' | 'tenantId'>, deviceIds: number[]): Promise<void> {
+async function setGroupMembers(
+  executor: DbExecutor,
+  group: Pick<IotDeviceGroupRow, 'id' | 'tenantId'>,
+  deviceIds: number[],
+): Promise<void> {
   const ids = [...new Set(deviceIds)];
   await ensureDevicesExist(executor, ids, group.tenantId);
   const groupId = group.id;
@@ -104,11 +111,14 @@ async function setGroupMembers(executor: DbExecutor, group: Pick<IotDeviceGroupR
 
 export async function createIotDeviceGroup(data: CreateIotDeviceGroupInput) {
   const row = await db.transaction(async (tx) => {
-    const [created] = await tx.insert(iotDeviceGroups).values({
-      name: data.name,
-      description: data.description ?? null,
-      tenantId: getCreateTenantId(currentUser()),
-    }).returning();
+    const [created] = await tx
+      .insert(iotDeviceGroups)
+      .values({
+        name: data.name,
+        description: data.description ?? null,
+        tenantId: getCreateTenantId(currentUser()),
+      })
+      .returning();
     await setGroupMembers(tx, created, data.deviceIds);
     return created;
   });
@@ -122,9 +132,10 @@ export async function updateIotDeviceGroup(id: number, data: UpdateIotDeviceGrou
     ...(data.description !== undefined ? { description: data.description } : {}),
   };
   await db.transaction(async (tx) => {
-    const [updated] = Object.keys(patch).length > 0
-      ? await tx.update(iotDeviceGroups).set(patch).where(where).returning()
-      : await tx.select().from(iotDeviceGroups).where(where).limit(1).for('update');
+    const [updated] =
+      Object.keys(patch).length > 0
+        ? await tx.update(iotDeviceGroups).set(patch).where(where).returning()
+        : await tx.select().from(iotDeviceGroups).where(where).limit(1).for('update');
     const group = requireRow(updated, '设备分组不存在');
     if (data.deviceIds !== undefined) await setGroupMembers(tx, group, data.deviceIds);
   });
@@ -139,8 +150,10 @@ export async function deleteIotDeviceGroup(id: number): Promise<void> {
 /** 解析分组成员（批量操作提交时展开为具体设备 id） */
 export async function resolveGroupDeviceIds(groupId: number): Promise<number[]> {
   await ensureIotDeviceGroupExists(groupId);
-  const rows = await db.select({ deviceId: iotDeviceGroupMembers.deviceId })
-    .from(iotDeviceGroupMembers).where(eq(iotDeviceGroupMembers.groupId, groupId));
+  const rows = await db
+    .select({ deviceId: iotDeviceGroupMembers.deviceId })
+    .from(iotDeviceGroupMembers)
+    .where(eq(iotDeviceGroupMembers.groupId, groupId));
   return rows.map((r) => r.deviceId);
 }
 
@@ -156,7 +169,8 @@ export async function resolveIotBatchTargets(
   }
   if (idSet.size === 0) throw new HTTPException(400, { message: '目标设备为空' });
   if (idSet.size > maxDevices) throw new HTTPException(400, { message: `单次批量最多 ${maxDevices} 台设备` });
-  const rows = await db.select({ id: iotDevices.id, name: iotDevices.name })
+  const rows = await db
+    .select({ id: iotDevices.id, name: iotDevices.name })
     .from(iotDevices)
     .where(and(inArray(iotDevices.id, [...idSet]), tenantCondition(iotDevices, currentUser())));
   if (rows.length === 0) throw new HTTPException(400, { message: '目标设备为空或无权限' });

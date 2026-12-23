@@ -39,7 +39,13 @@ import { isFeatureEnabled } from '../licensing';
 import logger from '../logger';
 import { currentMemberOrNull } from '../member-context';
 import { getUserPermissions, isSuperAdmin } from '../permissions';
-import { exactTenantCondition, getEffectiveTenantId, getTenantScopeId, inheritedTenantCondition, isPlatformAdmin } from '../tenant';
+import {
+  exactTenantCondition,
+  getEffectiveTenantId,
+  getTenantScopeId,
+  inheritedTenantCondition,
+  isPlatformAdmin,
+} from '../tenant';
 import { getTenantPackageFeatureSet } from '../tenant-package';
 import { TtlCache } from '../ttl-cache';
 import { onBroadcastMessage, scheduleBroadcast } from '../ws-manager';
@@ -142,69 +148,117 @@ export function settingsDefinition(module: SettingsModuleKey) {
   return definition;
 }
 
-async function loadRows(module: SettingsModuleKey, tenantId: number | null, executor: DbExecutor = db): Promise<{ platform: SettingsLayerRow | null; tenant: SettingsLayerRow | null }> {
+async function loadRows(
+  module: SettingsModuleKey,
+  tenantId: number | null,
+  executor: DbExecutor = db,
+): Promise<{ platform: SettingsLayerRow | null; tenant: SettingsLayerRow | null }> {
   const scope = inheritedTenantCondition(systemSettings.tenantId, tenantId);
-  const rows = await executor.select({
-    id: systemSettings.id, tenantId: systemSettings.tenantId, currentRevisionId: systemSettings.currentRevisionId,
-    data: systemSettingsRevisions.overrides, version: systemSettingsRevisions.version, updatedAt: systemSettingsRevisions.createdAt,
-  }).from(systemSettings)
+  const rows = await executor
+    .select({
+      id: systemSettings.id,
+      tenantId: systemSettings.tenantId,
+      currentRevisionId: systemSettings.currentRevisionId,
+      data: systemSettingsRevisions.overrides,
+      version: systemSettingsRevisions.version,
+      updatedAt: systemSettingsRevisions.createdAt,
+    })
+    .from(systemSettings)
     .leftJoin(systemSettingsRevisions, eq(systemSettings.currentRevisionId, systemSettingsRevisions.id))
     .where(and(eq(systemSettings.module, module), scope));
   return {
     platform: rows.find((row) => row.tenantId === null) ?? null,
-    tenant: tenantId === null ? null : rows.find((row) => row.tenantId === tenantId) ?? null,
+    tenant: tenantId === null ? null : (rows.find((row) => row.tenantId === tenantId) ?? null),
   };
 }
 
-function resolveLogged<M extends SettingsModuleKey>(module: M, tenantId: number | null, layers: SettingsDoc[]): SettingsOf<M> {
+function resolveLogged<M extends SettingsModuleKey>(
+  module: M,
+  tenantId: number | null,
+  layers: SettingsDoc[],
+): SettingsOf<M> {
   const resolved = resolveSettings(module, layers);
   if (resolved.degraded) {
     logger.error('[settings] stored document no longer matches schema, degraded to defaults for invalid fields', {
-      module, tenantId, droppedPaths: resolved.droppedPaths,
+      module,
+      tenantId,
+      droppedPaths: resolved.droppedPaths,
     });
   }
   return resolved.value;
 }
 
-function buildEntry<M extends SettingsModuleKey>(module: M, tenantId: number | null, rows: { platform: SettingsLayerRow | null; tenant: SettingsLayerRow | null }): SettingsEntry<M> {
+function buildEntry<M extends SettingsModuleKey>(
+  module: M,
+  tenantId: number | null,
+  rows: { platform: SettingsLayerRow | null; tenant: SettingsLayerRow | null },
+): SettingsEntry<M> {
   const platformData = rows.platform?.data ?? {};
   const ownRow = tenantId === null ? rows.platform : rows.tenant;
   const own = ownRow?.data ?? {};
   const inherited = tenantId === null ? resolveSettings(module, []).value : resolveLogged(module, null, [platformData]);
   const definitionHash = settingsDefinition(module).hash;
   const currentRevisionId = ownRow?.currentRevisionId ?? null;
-  const inheritedVersion = tenantId === null ? 0 : rows.platform?.version ?? 0;
-  const baseToken = createHash('sha256').update(stableSettingsSerialize({
-    module, tenantId, currentRevisionId, parent: tenantId === null ? null : rows.platform?.currentRevisionId ?? null, definitionHash,
-  })).digest('hex');
+  const inheritedVersion = tenantId === null ? 0 : (rows.platform?.version ?? 0);
+  const baseToken = createHash('sha256')
+    .update(
+      stableSettingsSerialize({
+        module,
+        tenantId,
+        currentRevisionId,
+        parent: tenantId === null ? null : (rows.platform?.currentRevisionId ?? null),
+        definitionHash,
+      }),
+    )
+    .digest('hex');
   const layers = tenantId === null ? [own] : [platformData, own];
   const resolved = resolveSettings(module, layers);
   return {
-    module, tenantId, own, currentRevisionId, inheritedVersion, definitionHash, baseToken,
+    module,
+    tenantId,
+    own,
+    currentRevisionId,
+    inheritedVersion,
+    definitionHash,
+    baseToken,
     degraded: resolved.degraded,
     effective: resolved.degraded ? resolveLogged(module, tenantId, layers) : resolved.value,
-    inherited, version: ownRow?.version ?? 0, updatedAt: ownRow?.updatedAt ?? null,
+    inherited,
+    version: ownRow?.version ?? 0,
+    updatedAt: ownRow?.updatedAt ?? null,
   };
 }
 
 /** 事务调用方必须传 executor，绕过副本并在同一连接读取。 */
-export async function loadSettingsEntry<M extends SettingsModuleKey>(executor: DbExecutor, module: M, tenantId: number | null): Promise<SettingsEntry<M>> {
+export async function loadSettingsEntry<M extends SettingsModuleKey>(
+  executor: DbExecutor,
+  module: M,
+  tenantId: number | null,
+): Promise<SettingsEntry<M>> {
   return buildEntry(module, tenantId, await loadRows(module, tenantId, executor));
 }
 
 /** 保留策略等批量后台读者也只从设置运行时读取配置正文。 */
-export async function getSettingsForAllScopes<M extends SettingsModuleKey>(module: M): Promise<Map<number | null, SettingsOf<M>>> {
-  const rows = await db.select({ tenantId: systemSettings.tenantId, data: systemSettingsRevisions.overrides })
-    .from(systemSettings).leftJoin(systemSettingsRevisions, eq(systemSettings.currentRevisionId, systemSettingsRevisions.id))
+export async function getSettingsForAllScopes<M extends SettingsModuleKey>(
+  module: M,
+): Promise<Map<number | null, SettingsOf<M>>> {
+  const rows = await db
+    .select({ tenantId: systemSettings.tenantId, data: systemSettingsRevisions.overrides })
+    .from(systemSettings)
+    .leftJoin(systemSettingsRevisions, eq(systemSettings.currentRevisionId, systemSettingsRevisions.id))
     .where(eq(systemSettings.module, module));
   const platform = rows.find((row) => row.tenantId === null)?.data ?? {};
   const result = new Map<number | null, SettingsOf<M>>([[null, resolveLogged(module, null, [platform])]]);
-  for (const row of rows) if (row.tenantId !== null) result.set(row.tenantId, resolveLogged(module, row.tenantId, [platform, row.data ?? {}]));
+  for (const row of rows)
+    if (row.tenantId !== null)
+      result.set(row.tenantId, resolveLogged(module, row.tenantId, [platform, row.data ?? {}]));
   return result;
 }
 
 async function loadEntry<M extends SettingsModuleKey>(module: M, tenantId: number | null): Promise<SettingsEntry<M>> {
-  return cacheOf(module).get(scopeKey(tenantId), async () => buildEntry(module, tenantId, await loadRows(module, tenantId))) as Promise<SettingsEntry<M>>;
+  return cacheOf(module).get(scopeKey(tenantId), async () =>
+    buildEntry(module, tenantId, await loadRows(module, tenantId)),
+  ) as Promise<SettingsEntry<M>>;
 }
 
 // ─── 作用域解析 ──────────────────────────────────────────────────────────────
@@ -236,9 +290,13 @@ export function settingsWriteScope(module: SettingsModuleKey, user: JwtPayload):
 // ─── 读取 ────────────────────────────────────────────────────────────────────
 
 /** 模块生效文档（命中副本零查询）。 */
-export async function getSettings<M extends SettingsModuleKey>(module: M, options?: SettingsTenantOptions): Promise<SettingsOf<M>> {
+export async function getSettings<M extends SettingsModuleKey>(
+  module: M,
+  options?: SettingsTenantOptions,
+): Promise<SettingsOf<M>> {
   const entry = await loadEntry(module, readTenantId(module, options));
-  if (module === 'ipAccess' && entry.degraded) throw new HTTPException(503, { message: 'IP 访问策略无效，请通过受控运维流程恢复' });
+  if (module === 'ipAccess' && entry.degraded)
+    throw new HTTPException(503, { message: 'IP 访问策略无效，请通过受控运维流程恢复' });
   return entry.effective;
 }
 
@@ -276,7 +334,8 @@ export async function getSettingsEnvelope<M extends SettingsModuleKey>(module: M
 
 /** 管理界面读的是「我保存时会写到哪一行」；租户管理员越权读平台级模块时按读取语义降级（页面只读） */
 export function settingsReadScope(module: SettingsModuleKey, user: JwtPayload): number | null {
-  if (SETTINGS_MODULES[module].platformOnly && config.multiTenantMode && !isPlatformAdmin(user)) throw new HTTPException(403, { message: '该设置仅平台管理员可访问' });
+  if (SETTINGS_MODULES[module].platformOnly && config.multiTenantMode && !isPlatformAdmin(user))
+    throw new HTTPException(403, { message: '该设置仅平台管理员可访问' });
   try {
     return settingsWriteScope(module, user);
   } catch {
@@ -294,31 +353,48 @@ export async function lockSettingsModule(executor: DbExecutor, module: SettingsM
 }
 
 export function assertSettingsBase(entry: SettingsEntry, token: string): void {
-  if (entry.baseToken !== token) throw new HTTPException(409, { message: '设置或继承来源已发生变化，请查看最新配置后重试；未保存的修改已保留' });
+  if (entry.baseToken !== token)
+    throw new HTTPException(409, { message: '设置或继承来源已发生变化，请查看最新配置后重试；未保存的修改已保留' });
 }
 
 /** 在统一事务里写入显式覆盖；恢复直接使用历史覆盖，不对上级做 diff。 */
-async function writeSettings<M extends SettingsModuleKey>(module: M, user: JwtPayload, input: SaveSettingsInput<M>, restoreVersion?: number): Promise<SettingsEnvelope<M>> {
+async function writeSettings<M extends SettingsModuleKey>(
+  module: M,
+  user: JwtPayload,
+  input: SaveSettingsInput<M>,
+  restoreVersion?: number,
+): Promise<SettingsEnvelope<M>> {
   const tenantId = settingsWriteScope(module, user);
   const result = await db.transaction(async (tx) => {
     await lockSettingsModule(tx, module);
     const before = await loadSettingsEntry(tx, module, tenantId);
     assertSettingsBase(before, input.baseToken);
     setAuditBefore(redactBody(toSettingsEnvelope(before)));
-    const [head] = await tx.select({ id: systemSettings.id }).from(systemSettings)
+    const [head] = await tx
+      .select({ id: systemSettings.id })
+      .from(systemSettings)
       .where(and(eq(systemSettings.module, module), exactTenantCondition(systemSettings.tenantId, tenantId)));
     let candidate = input.overrides;
     if (restoreVersion === 0) candidate = {};
     else if (restoreVersion !== undefined) {
-      const source = head ? await tx.select({ overrides: systemSettingsRevisions.overrides }).from(systemSettingsRevisions)
-        .where(and(eq(systemSettingsRevisions.settingsId, head.id), eq(systemSettingsRevisions.version, restoreVersion))).limit(1) : [];
+      const source = head
+        ? await tx
+            .select({ overrides: systemSettingsRevisions.overrides })
+            .from(systemSettingsRevisions)
+            .where(
+              and(eq(systemSettingsRevisions.settingsId, head.id), eq(systemSettingsRevisions.version, restoreVersion)),
+            )
+            .limit(1)
+        : [];
       candidate = requireRow(source[0], '设置版本不存在').overrides;
     }
     let own: SettingsDoc;
     let effective: SettingsOf<M>;
     try {
       own = parseSettingsOverrides(module, candidate);
-      effective = SETTINGS_MODULES[module].schema.parse(mergeSettingsLayers(before.inherited as SettingsDoc, own)) as SettingsOf<M>;
+      effective = SETTINGS_MODULES[module].schema.parse(
+        mergeSettingsLayers(before.inherited as SettingsDoc, own),
+      ) as SettingsOf<M>;
     } catch (error) {
       if (error instanceof z.ZodError) {
         const issue = error.issues[0];
@@ -327,36 +403,71 @@ async function writeSettings<M extends SettingsModuleKey>(module: M, user: JwtPa
       throw error;
     }
     if (module === 'ipAccess') assertIpAccessChange(effective as SettingsOf<'ipAccess'>);
-    if (stableSettingsSerialize(own) === stableSettingsSerialize(before.own)) return { saved: toSettingsEnvelope(before), changed: false };
-    const settingsId = head?.id ?? requireRow((await tx.insert(systemSettings).values({ module, tenantId }).returning({ id: systemSettings.id }))[0], '创建设置失败').id;
+    if (stableSettingsSerialize(own) === stableSettingsSerialize(before.own))
+      return { saved: toSettingsEnvelope(before), changed: false };
+    const settingsId =
+      head?.id ??
+      requireRow(
+        (await tx.insert(systemSettings).values({ module, tenantId }).returning({ id: systemSettings.id }))[0],
+        '创建设置失败',
+      ).id;
     const definition = settingsDefinition(module);
-    const paths = [...new Set([...settingsOverriddenPaths(before.own), ...settingsOverriddenPaths(own)])].filter((path) => {
-      return stableSettingsSerialize(getByPath(before.own, path)) !== stableSettingsSerialize(getByPath(own, path));
-    });
-    const revision = requireRow((await tx.insert(systemSettingsRevisions).values({
-      settingsId, version: before.version + 1, action: restoreVersion === undefined ? 'save' : 'restore',
-      restoredFromVersion: restoreVersion ?? null, overrides: own, inherited: before.inherited as SettingsDoc,
-      effective: effective as SettingsDoc, inheritedVersion: before.inheritedVersion,
-      definitionHash: definition.hash, definition: definition.snapshot, changedPaths: paths,
-      note: input.note ?? '', actorId: user.userId, actorName: user.username,
-    }).returning({ id: systemSettingsRevisions.id }))[0], '创建设置版本失败');
+    const paths = [...new Set([...settingsOverriddenPaths(before.own), ...settingsOverriddenPaths(own)])].filter(
+      (path) => {
+        return stableSettingsSerialize(getByPath(before.own, path)) !== stableSettingsSerialize(getByPath(own, path));
+      },
+    );
+    const revision = requireRow(
+      (
+        await tx
+          .insert(systemSettingsRevisions)
+          .values({
+            settingsId,
+            version: before.version + 1,
+            action: restoreVersion === undefined ? 'save' : 'restore',
+            restoredFromVersion: restoreVersion ?? null,
+            overrides: own,
+            inherited: before.inherited as SettingsDoc,
+            effective: effective as SettingsDoc,
+            inheritedVersion: before.inheritedVersion,
+            definitionHash: definition.hash,
+            definition: definition.snapshot,
+            changedPaths: paths,
+            note: input.note ?? '',
+            actorId: user.userId,
+            actorName: user.username,
+          })
+          .returning({ id: systemSettingsRevisions.id })
+      )[0],
+      '创建设置版本失败',
+    );
     await tx.update(systemSettings).set({ currentRevisionId: revision.id }).where(eq(systemSettings.id, settingsId));
     // 在持锁事务中取得这次提交的精确信封，不能提交后再读到另一位操作者的新版本。
     return { saved: toSettingsEnvelope(await loadSettingsEntry(tx, module, tenantId)), changed: true };
   });
   if (result.changed) {
     invalidateSettings(module);
-    if (module === 'ui') scheduleBroadcast({ type: 'preferences:policy-updated', payload: { version: result.saved.version } });
+    if (module === 'ui')
+      scheduleBroadcast({ type: 'preferences:policy-updated', payload: { version: result.saved.version } });
   }
   setAuditAfter(redactBody(result.saved));
   return result.saved;
 }
 
-export async function saveSettings<M extends SettingsModuleKey>(module: M, user: JwtPayload, input: SaveSettingsInput<M>): Promise<SettingsEnvelope<M>> {
+export async function saveSettings<M extends SettingsModuleKey>(
+  module: M,
+  user: JwtPayload,
+  input: SaveSettingsInput<M>,
+): Promise<SettingsEnvelope<M>> {
   return writeSettings(module, user, input);
 }
 
-export async function restoreSettings<M extends SettingsModuleKey>(module: M, user: JwtPayload, version: number, input: { baseToken: string; note: string }): Promise<SettingsEnvelope<M>> {
+export async function restoreSettings<M extends SettingsModuleKey>(
+  module: M,
+  user: JwtPayload,
+  version: number,
+  input: { baseToken: string; note: string },
+): Promise<SettingsEnvelope<M>> {
   return writeSettings(module, user, { ...input, overrides: {} }, version);
 }
 

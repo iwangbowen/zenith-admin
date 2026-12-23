@@ -20,10 +20,10 @@ export {
   AdminForbiddenRoute,
 } from './admin-fixed-pages';
 
-const HotkeysDevtools = import.meta.env.DEV
-  && new URLSearchParams(window.location.search).has('tanstack-devtools')
-  ? lazy(() => import('@/components/HotkeysDevtools'))
-  : null;
+const HotkeysDevtools =
+  import.meta.env.DEV && new URLSearchParams(window.location.search).has('tanstack-devtools')
+    ? lazy(() => import('@/components/HotkeysDevtools'))
+    : null;
 
 const EMPTY_MENUS: Menu[] = [];
 
@@ -31,9 +31,12 @@ export function AdminRouteShell() {
   const { user, logout } = useAuth();
   const { preferences, customHotkeys: storedCustomHotkeys, setCustomHotkeys } = usePreferences();
   const customHotkeys = useMemo(() => storedToCustomHotkeys(storedCustomHotkeys), [storedCustomHotkeys]);
-  const handleCustomHotkeysChange = useCallback((next: Parameters<typeof customHotkeysToStored>[0]) => {
-    setCustomHotkeys(customHotkeysToStored(next));
-  }, [setCustomHotkeys]);
+  const handleCustomHotkeysChange = useCallback(
+    (next: Parameters<typeof customHotkeysToStored>[0]) => {
+      setCustomHotkeys(customHotkeysToStored(next));
+    },
+    [setCustomHotkeys],
+  );
   const userMenusQuery = useCurrentUserMenuTree();
   const [AdminLayout] = useState(adminShellRoutes.layout.resolve);
 

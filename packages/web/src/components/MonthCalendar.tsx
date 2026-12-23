@@ -76,7 +76,9 @@ export default function MonthCalendar({
         <DatePicker
           type="month"
           value={currentMonth.toDate()}
-          onChange={(value) => { if (value instanceof Date) updateMonth(dayjs(value).startOf('month')); }}
+          onChange={(value) => {
+            if (value instanceof Date) updateMonth(dayjs(value).startOf('month'));
+          }}
           disabledDate={(date) => {
             const target = dayjs(date).startOf('month');
             if (target.isBefore(currentMonth, 'month')) return isMonthDisabled(disablePrev, target);
@@ -85,7 +87,11 @@ export default function MonthCalendar({
           }}
           style={{ width: monthPickerWidth }}
         />
-        {hint ? <Text type="tertiary" size="small">{hint}</Text> : null}
+        {hint ? (
+          <Text type="tertiary" size="small">
+            {hint}
+          </Text>
+        ) : null}
         {headerExtra}
       </div>
       <Calendar

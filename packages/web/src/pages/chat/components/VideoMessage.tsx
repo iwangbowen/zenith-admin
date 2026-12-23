@@ -15,9 +15,12 @@ export function VideoMessage({ msg, isSelf: _isSelf }: Readonly<{ msg: ChatMessa
   const [loading, setLoading] = useState(false);
   const objectUrlRef = useRef<string | null>(null);
 
-  useEffect(() => () => {
-    if (objectUrlRef.current) URL.revokeObjectURL(objectUrlRef.current);
-  }, []);
+  useEffect(
+    () => () => {
+      if (objectUrlRef.current) URL.revokeObjectURL(objectUrlRef.current);
+    },
+    [],
+  );
 
   const handleLoad = async () => {
     if (videoUrl || loading) return;
@@ -45,7 +48,13 @@ export function VideoMessage({ msg, isSelf: _isSelf }: Readonly<{ msg: ChatMessa
         src={videoUrl}
         controls
         autoPlay
-        style={{ maxWidth: maxW, maxHeight: 320, borderRadius: 'var(--semi-border-radius-medium)', display: 'block', background: '#000' }}
+        style={{
+          maxWidth: maxW,
+          maxHeight: 320,
+          borderRadius: 'var(--semi-border-radius-medium)',
+          display: 'block',
+          background: '#000',
+        }}
       >
         <track kind="captions" />
       </video>
@@ -55,7 +64,9 @@ export function VideoMessage({ msg, isSelf: _isSelf }: Readonly<{ msg: ChatMessa
   return (
     <button
       type="button"
-      onClick={() => { void handleLoad(); }}
+      onClick={() => {
+        void handleLoad();
+      }}
       aria-label="播放视频"
       style={{
         position: 'relative',
@@ -79,16 +90,30 @@ export function VideoMessage({ msg, isSelf: _isSelf }: Readonly<{ msg: ChatMessa
       ) : (
         <span
           style={{
-            width: 44, height: 44, borderRadius: '50%',
+            width: 44,
+            height: 44,
+            borderRadius: '50%',
             background: 'rgba(255,255,255,0.22)',
-            display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+            display: 'inline-flex',
+            alignItems: 'center',
+            justifyContent: 'center',
           }}
         >
           <Play size={22} style={{ marginLeft: 2 }} />
         </span>
       )}
-      <Text style={{ fontSize: 11, color: 'rgba(255,255,255,0.85)', maxWidth: maxW - 24, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-        {asset?.name ?? '视频'}{asset?.size ? ` · ${formatBytes(asset.size)}` : ''}
+      <Text
+        style={{
+          fontSize: 11,
+          color: 'rgba(255,255,255,0.85)',
+          maxWidth: maxW - 24,
+          overflow: 'hidden',
+          textOverflow: 'ellipsis',
+          whiteSpace: 'nowrap',
+        }}
+      >
+        {asset?.name ?? '视频'}
+        {asset?.size ? ` · ${formatBytes(asset.size)}` : ''}
       </Text>
     </button>
   );

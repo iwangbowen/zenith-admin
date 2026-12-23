@@ -96,18 +96,34 @@ function snapshotOf(target: DeployTargetRow): DeployRunSnapshot {
 
 /** 版本须已发布，且含 server 平台的部署包制品（多个时按 artifactId 指定） */
 async function resolveDeployArtifact(appId: number, releaseId: number, artifactId?: number) {
-  const [release] = await db.select().from(appReleases).where(and(eq(appReleases.id, releaseId), eq(appReleases.appId, appId))).limit(1);
+  const [release] = await db
+    .select()
+    .from(appReleases)
+    .where(and(eq(appReleases.id, releaseId), eq(appReleases.appId, appId)))
+    .limit(1);
   if (!release) throw new HTTPException(400, { message: '应用版本不存在或不属于该应用' });
-  if (release.status !== 'published') throw new HTTPException(400, { message: `版本 ${release.version} 尚未发布，只能部署已发布的版本` });
-  const candidates = await db.select().from(appArtifacts)
-    .where(and(eq(appArtifacts.releaseId, releaseId), eq(appArtifacts.platform, 'server'), eq(appArtifacts.kind, 'archive')))
+  if (release.status !== 'published')
+    throw new HTTPException(400, { message: `版本 ${release.version} 尚未发布，只能部署已发布的版本` });
+  const candidates = await db
+    .select()
+    .from(appArtifacts)
+    .where(
+      and(eq(appArtifacts.releaseId, releaseId), eq(appArtifacts.platform, 'server'), eq(appArtifacts.kind, 'archive')),
+    )
     .orderBy(asc(appArtifacts.id));
   const usable = candidates.filter((a) => a.fileId);
-  if (usable.length === 0) throw new HTTPException(400, { message: `版本 ${release.version} 没有可用的部署包制品（platform = server，kind = archive，且文件仍在）` });
-  const artifact = artifactId !== undefined ? usable.find((a) => a.id === artifactId) : usable.length === 1 ? usable[0] : undefined;
+  if (usable.length === 0)
+    throw new HTTPException(400, {
+      message: `版本 ${release.version} 没有可用的部署包制品（platform = server，kind = archive，且文件仍在）`,
+    });
+  const artifact =
+    artifactId !== undefined ? usable.find((a) => a.id === artifactId) : usable.length === 1 ? usable[0] : undefined;
   if (!artifact) {
     throw new HTTPException(400, {
-      message: artifactId !== undefined ? '指定的制品不存在或不是部署包' : `版本 ${release.version} 有 ${usable.length} 个部署包制品，请指定 artifactId`,
+      message:
+        artifactId !== undefined
+          ? '指定的制品不存在或不是部署包'
+          : `版本 ${release.version} 有 ${usable.length} 个部署包制品，请指定 artifactId`,
     });
   }
   return { release, artifact };
@@ -127,35 +143,50 @@ interface RunPlan {
 async function insertRunWithTask(plan: RunPlan): Promise<DeployRunRow> {
   const { target } = plan;
   const kindLabel = DEPLOY_RUN_KIND_LABELS[plan.kind];
-  const [app] = await db.select({ name: clientApps.name }).from(clientApps).where(eq(clientApps.id, target.appId)).limit(1);
-  const title = `${kindLabel}：${app?.name ?? `应用 #${target.appId}`} ${plan.version ?? plan.releaseName ?? ''} → ${target.name}`.trim();
+  const [app] = await db
+    .select({ name: clientApps.name })
+    .from(clientApps)
+    .where(eq(clientApps.id, target.appId))
+    .limit(1);
+  const title =
+    `${kindLabel}：${app?.name ?? `应用 #${target.appId}`} ${plan.version ?? plan.releaseName ?? ''} → ${target.name}`.trim();
   let row: DeployRunRow;
   try {
     row = await db.transaction(async (tx) => {
-      const [run] = await tx.insert(deployRuns).values({
-        appId: target.appId,
-        targetId: target.id,
-        kind: plan.kind,
-        status: 'pending',
-        appReleaseId: plan.appReleaseId,
-        version: plan.version,
-        artifactId: plan.artifactId,
-        releaseName: plan.releaseName,
-        snapshot: snapshotOf(target),
-        hostTotal: plan.hostIds.length,
-        remark: plan.remark,
-      }).returning();
-      await tx.insert(deployRunHosts).values(plan.hostIds.map((hostId) => ({ runId: run.id, hostId, status: 'pending' as const })));
+      const [run] = await tx
+        .insert(deployRuns)
+        .values({
+          appId: target.appId,
+          targetId: target.id,
+          kind: plan.kind,
+          status: 'pending',
+          appReleaseId: plan.appReleaseId,
+          version: plan.version,
+          artifactId: plan.artifactId,
+          releaseName: plan.releaseName,
+          snapshot: snapshotOf(target),
+          hostTotal: plan.hostIds.length,
+          remark: plan.remark,
+        })
+        .returning();
+      await tx
+        .insert(deployRunHosts)
+        .values(plan.hostIds.map((hostId) => ({ runId: run.id, hostId, status: 'pending' as const })));
       const task = await persistAsyncTask(tx, {
         taskType: DEPLOY_RUN_TASK_TYPE,
         title: title.slice(0, 128),
         payload: { runId: run.id, targetId: target.id, kind: plan.kind },
       });
-      const [withTask] = await tx.update(deployRuns).set({ asyncTaskId: task.id }).where(eq(deployRuns.id, run.id)).returning();
+      const [withTask] = await tx
+        .update(deployRuns)
+        .set({ asyncTaskId: task.id })
+        .where(eq(deployRuns.id, run.id))
+        .returning();
       return withTask;
     });
   } catch (err) {
-    if (isPgUniqueViolation(err)) throw new HTTPException(400, { message: `部署目标「${target.name}」已有进行中的部署，请等待其结束` });
+    if (isPgUniqueViolation(err))
+      throw new HTTPException(400, { message: `部署目标「${target.name}」已有进行中的部署，请等待其结束` });
     throw err;
   }
   if (row.asyncTaskId) {
@@ -181,11 +212,13 @@ async function reapOrphanRuns(targetId: number): Promise<void> {
     const pendingTooLong = run.status === 'pending' && Date.now() - run.createdAt.getTime() > ORPHAN_PENDING_MS;
     if (!taskGone && !pendingTooLong) continue;
     const status: DeployRunStatus = taskStatus === 'cancelled' ? 'cancelled' : 'failed';
-    const error = taskStatus === null
-      ? '任务中心任务不存在，run 已被收尾'
-      : `任务中心任务已${taskStatus === 'cancelled' ? '取消' : '结束'}（${taskError ?? taskStatus}），run 已被收尾`;
+    const error =
+      taskStatus === null
+        ? '任务中心任务不存在，run 已被收尾'
+        : `任务中心任务已${taskStatus === 'cancelled' ? '取消' : '结束'}（${taskError ?? taskStatus}），run 已被收尾`;
     await db.transaction(async (tx) => {
-      await tx.update(deployRunHosts)
+      await tx
+        .update(deployRunHosts)
         .set({ status: status === 'cancelled' ? 'cancelled' : 'failed', finishedAt: new Date(), error })
         .where(and(eq(deployRunHosts.runId, run.id), inArray(deployRunHosts.status, ['pending', 'running'])));
       await finalizeRunRow(tx, run.id, status, error);
@@ -200,26 +233,51 @@ export async function createDeployRun(input: CreateDeployRunInput): Promise<Depl
   const hosts = await resolveTargetHosts(input.targetId, input.hostIds);
   if (hosts.length === 0) throw new HTTPException(400, { message: '该目标下没有可用（已启用）的主机' });
   const disabled = hosts.find((h) => !h.enabled);
-  if (disabled) throw new HTTPException(400, { message: `主机「${disabled.hostName}」已停用，请先在主机管理中启用或从本次部署中排除` });
+  if (disabled)
+    throw new HTTPException(400, {
+      message: `主机「${disabled.hostName}」已停用，请先在主机管理中启用或从本次部署中排除`,
+    });
   await reapOrphanRuns(target.id);
 
   const base = { target, hostIds: hosts.map((h) => h.hostId), remark: input.remark?.trim() || null };
   let plan: RunPlan;
   if (input.kind === 'deploy') {
     const { release, artifact } = await resolveDeployArtifact(target.appId, input.releaseId, input.artifactId);
-    plan = { ...base, kind: 'deploy', appReleaseId: release.id, version: release.version, artifactId: artifact.id, releaseName: releaseNameFor(release.version, new Date()) };
+    plan = {
+      ...base,
+      kind: 'deploy',
+      appReleaseId: release.id,
+      version: release.version,
+      artifactId: artifact.id,
+      releaseName: releaseNameFor(release.version, new Date()),
+    };
   } else if (input.kind === 'rollback') {
     // 回滚目标须是登记表里、在所选每台主机上都还存在的 release
-    const rows = await db.select().from(deployReleases).where(and(
-      eq(deployReleases.targetId, target.id),
-      eq(deployReleases.releaseName, input.releaseName),
-      inArray(deployReleases.hostId, base.hostIds),
-    ));
+    const rows = await db
+      .select()
+      .from(deployReleases)
+      .where(
+        and(
+          eq(deployReleases.targetId, target.id),
+          eq(deployReleases.releaseName, input.releaseName),
+          inArray(deployReleases.hostId, base.hostIds),
+        ),
+      );
     const present = new Set(rows.filter((r) => !r.removedAt).map((r) => r.hostId));
     const missing = hosts.find((h) => !present.has(h.hostId));
-    if (missing) throw new HTTPException(400, { message: `主机「${missing.hostName}」上不存在 release ${input.releaseName}（未部署过或已清理）` });
+    if (missing)
+      throw new HTTPException(400, {
+        message: `主机「${missing.hostName}」上不存在 release ${input.releaseName}（未部署过或已清理）`,
+      });
     const sample = rows[0];
-    plan = { ...base, kind: 'rollback', appReleaseId: sample.appReleaseId, version: sample.version, artifactId: sample.artifactId, releaseName: input.releaseName };
+    plan = {
+      ...base,
+      kind: 'rollback',
+      appReleaseId: sample.appReleaseId,
+      version: sample.version,
+      artifactId: sample.artifactId,
+      releaseName: input.releaseName,
+    };
   } else {
     plan = { ...base, kind: 'restart', appReleaseId: null, version: null, artifactId: null, releaseName: null };
   }
@@ -231,19 +289,29 @@ export async function createDeployRun(input: CreateDeployRunInput): Promise<Depl
 export async function retryDeployRun(id: number): Promise<DeployRun> {
   const [run] = await db.select().from(deployRuns).where(eq(deployRuns.id, id)).limit(1);
   if (!run) throw new HTTPException(404, { message: '部署记录不存在' });
-  if (run.status === 'pending' || run.status === 'running') throw new HTTPException(400, { message: '该部署仍在进行中' });
-  const hostRows = await db.select().from(deployRunHosts).where(and(
-    eq(deployRunHosts.runId, id),
-    inArray(deployRunHosts.status, ['failed', 'rolled_back', 'skipped', 'cancelled']),
-  ));
+  if (run.status === 'pending' || run.status === 'running')
+    throw new HTTPException(400, { message: '该部署仍在进行中' });
+  const hostRows = await db
+    .select()
+    .from(deployRunHosts)
+    .where(
+      and(
+        eq(deployRunHosts.runId, id),
+        inArray(deployRunHosts.status, ['failed', 'rolled_back', 'skipped', 'cancelled']),
+      ),
+    );
   if (hostRows.length === 0) throw new HTTPException(400, { message: '该部署没有需要重试的主机' });
   const target = await ensureDeployTargetExists(run.targetId);
   if (!target.enabled) throw new HTTPException(400, { message: `部署目标「${target.name}」已停用` });
-  const hosts = await resolveTargetHosts(run.targetId, hostRows.map((h) => h.hostId));
+  const hosts = await resolveTargetHosts(
+    run.targetId,
+    hostRows.map((h) => h.hostId),
+  );
   const disabled = hosts.find((h) => !h.enabled);
   if (disabled) throw new HTTPException(400, { message: `主机「${disabled.hostName}」已停用` });
   if (run.kind === 'deploy') {
-    if (!run.appReleaseId || !run.artifactId) throw new HTTPException(400, { message: '原版本或制品已被删除，无法重试' });
+    if (!run.appReleaseId || !run.artifactId)
+      throw new HTTPException(400, { message: '原版本或制品已被删除，无法重试' });
     await resolveDeployArtifact(run.appId, run.appReleaseId, run.artifactId);
   }
   await reapOrphanRuns(target.id);
@@ -269,7 +337,9 @@ export async function cancelDeployRun(id: number): Promise<DeployRun> {
   if (run.status === 'pending') {
     // 还没被 worker 领取：直接收尾，不等 handler
     await db.transaction(async (tx) => {
-      await tx.update(deployRunHosts).set({ status: 'cancelled', finishedAt: new Date() })
+      await tx
+        .update(deployRunHosts)
+        .set({ status: 'cancelled', finishedAt: new Date() })
         .where(and(eq(deployRunHosts.runId, id), eq(deployRunHosts.status, 'pending')));
       await finalizeRunRow(tx, id, 'cancelled', null, { onlyIfPending: true });
     });
@@ -279,14 +349,21 @@ export async function cancelDeployRun(id: number): Promise<DeployRun> {
 
 // ─── run 行状态 ───────────────────────────────────────────────────────────────
 
-async function finalizeRunRow(tx: DbTransaction, runId: number, status: DeployRunStatus, error: string | null, opts: { onlyIfPending?: boolean } = {}) {
+async function finalizeRunRow(
+  tx: DbTransaction,
+  runId: number,
+  status: DeployRunStatus,
+  error: string | null,
+  opts: { onlyIfPending?: boolean } = {},
+) {
   const counts = await tx
     .select({ status: deployRunHosts.status, n: sql<number>`count(*)::int` })
     .from(deployRunHosts)
     .where(eq(deployRunHosts.runId, runId))
     .groupBy(deployRunHosts.status);
   const count = (s: DeployHostStatus) => counts.find((c) => c.status === s)?.n ?? 0;
-  const [row] = await tx.update(deployRuns)
+  const [row] = await tx
+    .update(deployRuns)
     .set({
       status,
       error,
@@ -295,7 +372,12 @@ async function finalizeRunRow(tx: DbTransaction, runId: number, status: DeployRu
       finishedAt: new Date(),
       startedAt: sql`coalesce(${deployRuns.startedAt}, now())`,
     })
-    .where(and(eq(deployRuns.id, runId), inArray(deployRuns.status, opts.onlyIfPending ? ['pending'] : ['pending', 'running'])))
+    .where(
+      and(
+        eq(deployRuns.id, runId),
+        inArray(deployRuns.status, opts.onlyIfPending ? ['pending'] : ['pending', 'running']),
+      ),
+    )
     .returning();
   return row ?? null;
 }
@@ -316,7 +398,11 @@ interface RunContext {
   pendingLogs: DeployRunLog[];
 }
 
-function pushRunUpdate(rc: RunContext, status: DeployRunStatus, host?: { hostId: number; hostStatus: DeployHostStatus }) {
+function pushRunUpdate(
+  rc: RunContext,
+  status: DeployRunStatus,
+  host?: { hostId: number; hostStatus: DeployHostStatus },
+) {
   if (!rc.run.createdBy) return;
   sendToUser(rc.run.createdBy, { type: 'deploy:run-updated', payload: { runId: rc.run.id, status, ...host } });
 }
@@ -325,11 +411,21 @@ function pushRunUpdate(rc: RunContext, status: DeployRunStatus, host?: { hostId:
 async function markCancelled(rc: RunContext) {
   if (rc.cancelRequested) return;
   rc.cancelRequested = true;
-  const [task] = await db.select({ status: asyncTasks.status }).from(asyncTasks).where(eq(asyncTasks.id, rc.ctx.taskId)).limit(1);
+  const [task] = await db
+    .select({ status: asyncTasks.status })
+    .from(asyncTasks)
+    .where(eq(asyncTasks.id, rc.ctx.taskId))
+    .limit(1);
   if (!task || task.status !== 'running') rc.takenOver = true;
-  await appendLog(rc, null, 'warn', null, rc.takenOver
-    ? '任务已被回收（worker 心跳超时），本次执行停止；将由重投的任务续跑'
-    : '收到取消请求：当前主机完成手头步骤后停止（已切换版本的主机继续完成重启与健康检查），未开始的主机不再执行');
+  await appendLog(
+    rc,
+    null,
+    'warn',
+    null,
+    rc.takenOver
+      ? '任务已被回收（worker 心跳超时），本次执行停止；将由重投的任务续跑'
+      : '收到取消请求：当前主机完成手头步骤后停止（已切换版本的主机继续完成重启与健康检查），未开始的主机不再执行',
+  );
 }
 
 /** 每个步骤入口实时探测取消，不等 30s 心跳 */
@@ -349,18 +445,38 @@ function flushLogs(rc: RunContext) {
   sendToUser(rc.run.createdBy, { type: 'deploy:log', payload: { runId: rc.run.id, logs } });
 }
 
-async function appendLog(rc: RunContext, hostId: number | null, level: DeployLogLevel, step: DeployStep | null, line: string) {
+async function appendLog(
+  rc: RunContext,
+  hostId: number | null,
+  level: DeployLogLevel,
+  step: DeployStep | null,
+  line: string,
+) {
   const seq = ++rc.seq;
-  const [row] = await db.insert(deployRunLogs).values({ runId: rc.run.id, hostId, seq, level, step, line: line.slice(0, 4000) }).returning();
+  const [row] = await db
+    .insert(deployRunLogs)
+    .values({ runId: rc.run.id, hostId, seq, level, step, line: line.slice(0, 4000) })
+    .returning();
   rc.pendingLogs.push(mapDeployRunLog(row));
 }
 
-async function setHostState(rc: RunContext, hostId: number, patch: Partial<typeof deployRunHosts.$inferInsert>, notifyStatus?: DeployHostStatus) {
-  await db.update(deployRunHosts).set(patch).where(and(eq(deployRunHosts.runId, rc.run.id), eq(deployRunHosts.hostId, hostId)));
+async function setHostState(
+  rc: RunContext,
+  hostId: number,
+  patch: Partial<typeof deployRunHosts.$inferInsert>,
+  notifyStatus?: DeployHostStatus,
+) {
+  await db
+    .update(deployRunHosts)
+    .set(patch)
+    .where(and(eq(deployRunHosts.runId, rc.run.id), eq(deployRunHosts.hostId, hostId)));
   if (notifyStatus) pushRunUpdate(rc, 'running', { hostId, hostStatus: notifyStatus });
 }
 
-function buildArtifact(rc: RunContext, artifact: { fileId: string | null; fileName: string; size: number; sha256: string | null }): PipelineArtifact {
+function buildArtifact(
+  rc: RunContext,
+  artifact: { fileId: string | null; fileName: string; size: number; sha256: string | null },
+): PipelineArtifact {
   return {
     fileName: artifact.fileName,
     size: artifact.size,
@@ -375,41 +491,67 @@ function buildArtifact(rc: RunContext, artifact: { fileId: string | null; fileNa
 }
 
 /** 主机成功后维护登记表：deploy 新增 + 翻转 current + 标记被清理的；rollback 翻转 current */
-async function recordHostRelease(rc: RunContext, hostId: number, result: { previousReleaseName: string | null; sizeBytes: number | null; prunedReleaseNames: string[] }) {
+async function recordHostRelease(
+  rc: RunContext,
+  hostId: number,
+  result: { previousReleaseName: string | null; sizeBytes: number | null; prunedReleaseNames: string[] },
+) {
   const { run } = rc;
   const effective = run.kind === 'restart' ? result.previousReleaseName : run.releaseName;
   if (!effective) return;
   await db.transaction(async (tx) => {
     const now = new Date();
-    await tx.update(deployReleases).set({ isCurrent: false })
-      .where(and(eq(deployReleases.targetId, run.targetId), eq(deployReleases.hostId, hostId), eq(deployReleases.isCurrent, true), ne(deployReleases.releaseName, effective)));
-    await tx.insert(deployReleases).values({
-      appId: run.appId,
-      targetId: run.targetId,
-      hostId,
-      releaseName: effective,
-      version: run.version ?? versionFromReleaseName(effective) ?? 'unknown',
-      appReleaseId: run.appReleaseId,
-      artifactId: run.artifactId,
-      runId: run.id,
-      isCurrent: true,
-      currentSince: now,
-      sizeBytes: result.sizeBytes,
-      removedAt: null,
-    }).onConflictDoUpdate({
-      target: [deployReleases.targetId, deployReleases.hostId, deployReleases.releaseName],
-      set: {
+    await tx
+      .update(deployReleases)
+      .set({ isCurrent: false })
+      .where(
+        and(
+          eq(deployReleases.targetId, run.targetId),
+          eq(deployReleases.hostId, hostId),
+          eq(deployReleases.isCurrent, true),
+          ne(deployReleases.releaseName, effective),
+        ),
+      );
+    await tx
+      .insert(deployReleases)
+      .values({
+        appId: run.appId,
+        targetId: run.targetId,
+        hostId,
+        releaseName: effective,
+        version: run.version ?? versionFromReleaseName(effective) ?? 'unknown',
+        appReleaseId: run.appReleaseId,
+        artifactId: run.artifactId,
+        runId: run.id,
         isCurrent: true,
-        // 已经是 current 的（重启）保留原切换时间
-        currentSince: sql`case when ${deployReleases.isCurrent} then coalesce(${deployReleases.currentSince}, now()) else now() end`,
+        currentSince: now,
+        sizeBytes: result.sizeBytes,
         removedAt: null,
-        ...(result.sizeBytes !== null ? { sizeBytes: result.sizeBytes } : {}),
-        ...(run.kind === 'deploy' ? { runId: run.id, appReleaseId: run.appReleaseId, artifactId: run.artifactId } : {}),
-      },
-    });
+      })
+      .onConflictDoUpdate({
+        target: [deployReleases.targetId, deployReleases.hostId, deployReleases.releaseName],
+        set: {
+          isCurrent: true,
+          // 已经是 current 的（重启）保留原切换时间
+          currentSince: sql`case when ${deployReleases.isCurrent} then coalesce(${deployReleases.currentSince}, now()) else now() end`,
+          removedAt: null,
+          ...(result.sizeBytes !== null ? { sizeBytes: result.sizeBytes } : {}),
+          ...(run.kind === 'deploy'
+            ? { runId: run.id, appReleaseId: run.appReleaseId, artifactId: run.artifactId }
+            : {}),
+        },
+      });
     if (result.prunedReleaseNames.length > 0) {
-      await tx.update(deployReleases).set({ removedAt: new Date(), isCurrent: false })
-        .where(and(eq(deployReleases.targetId, run.targetId), eq(deployReleases.hostId, hostId), inArray(deployReleases.releaseName, result.prunedReleaseNames)));
+      await tx
+        .update(deployReleases)
+        .set({ removedAt: new Date(), isCurrent: false })
+        .where(
+          and(
+            eq(deployReleases.targetId, run.targetId),
+            eq(deployReleases.hostId, hostId),
+            inArray(deployReleases.releaseName, result.prunedReleaseNames),
+          ),
+        );
     }
   });
 }
@@ -418,31 +560,55 @@ async function recordHostRelease(rc: RunContext, hostId: number, result: { previ
 async function recordFailedRelease(rc: RunContext, hostId: number, sizeBytes: number | null = null) {
   const { run } = rc;
   if (run.kind !== 'deploy' || !run.releaseName) return;
-  await db.insert(deployReleases).values({
-    appId: run.appId,
-    targetId: run.targetId,
-    hostId,
-    releaseName: run.releaseName,
-    version: run.version ?? versionFromReleaseName(run.releaseName) ?? 'unknown',
-    appReleaseId: run.appReleaseId,
-    artifactId: run.artifactId,
-    runId: run.id,
-    isCurrent: false,
-    sizeBytes,
-    removedAt: null,
-  }).onConflictDoNothing({ target: [deployReleases.targetId, deployReleases.hostId, deployReleases.releaseName] });
+  await db
+    .insert(deployReleases)
+    .values({
+      appId: run.appId,
+      targetId: run.targetId,
+      hostId,
+      releaseName: run.releaseName,
+      version: run.version ?? versionFromReleaseName(run.releaseName) ?? 'unknown',
+      appReleaseId: run.appReleaseId,
+      artifactId: run.artifactId,
+      runId: run.id,
+      isCurrent: false,
+      sizeBytes,
+      removedAt: null,
+    })
+    .onConflictDoNothing({ target: [deployReleases.targetId, deployReleases.hostId, deployReleases.releaseName] });
 }
 
 /** 解包完成之后的步骤：失败时 release 目录已存在于主机 */
-const STEPS_AFTER_UNPACK: ReadonlySet<DeployStep> = new Set<DeployStep>(['before_switch', 'switch', 'restart', 'health_check', 'prune']);
+const STEPS_AFTER_UNPACK: ReadonlySet<DeployStep> = new Set<DeployStep>([
+  'before_switch',
+  'switch',
+  'restart',
+  'health_check',
+  'prune',
+]);
 
-async function runOneHost(rc: RunContext, hostRow: DeployRunHostRow, artifact: PipelineArtifact | undefined): Promise<DeployHostStatus> {
+async function runOneHost(
+  rc: RunContext,
+  hostRow: DeployRunHostRow,
+  artifact: PipelineArtifact | undefined,
+): Promise<DeployHostStatus> {
   const { run, hostNames } = rc;
   const hostId = hostRow.hostId;
   const hostName = hostNames.get(hostId) ?? `主机 #${hostId}`;
   const startedAt = new Date();
-  await setHostState(rc, hostId, { status: 'running', step: null, startedAt, finishedAt: null, error: null }, 'running');
-  await appendLog(rc, hostId, 'info', null, `▶ ${hostName}：开始${DEPLOY_RUN_KIND_LABELS[run.kind]}${hostRow.status === 'running' ? '（上次执行被中断，重新执行）' : ''}`);
+  await setHostState(
+    rc,
+    hostId,
+    { status: 'running', step: null, startedAt, finishedAt: null, error: null },
+    'running',
+  );
+  await appendLog(
+    rc,
+    hostId,
+    'info',
+    null,
+    `▶ ${hostName}：开始${DEPLOY_RUN_KIND_LABELS[run.kind]}${hostRow.status === 'running' ? '（上次执行被中断，重新执行）' : ''}`,
+  );
 
   let executor: RemoteHostExecutor;
   try {
@@ -450,7 +616,12 @@ async function runOneHost(rc: RunContext, hostRow: DeployRunHostRow, artifact: P
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     await appendLog(rc, hostId, 'error', 'preflight', `无法连接主机：${message}`);
-    await setHostState(rc, hostId, { status: 'failed', step: 'preflight', finishedAt: new Date(), error: message }, 'failed');
+    await setHostState(
+      rc,
+      hostId,
+      { status: 'failed', step: 'preflight', finishedAt: new Date(), error: message },
+      'failed',
+    );
     return 'failed';
   }
 
@@ -469,16 +640,33 @@ async function runOneHost(rc: RunContext, hostRow: DeployRunHostRow, artifact: P
     });
     // 主机上已经切好版本；登记表更新失败不改写部署结论，留给「对账」修正
     await recordHostRelease(rc, hostId, result).catch(async (err) => {
-      await appendLog(rc, hostId, 'warn', null, `发布目录登记失败（主机上部署已生效，可用「对账」修正）：${err instanceof Error ? err.message : String(err)}`);
+      await appendLog(
+        rc,
+        hostId,
+        'warn',
+        null,
+        `发布目录登记失败（主机上部署已生效，可用「对账」修正）：${err instanceof Error ? err.message : String(err)}`,
+      );
     });
     const effectiveRelease = run.kind === 'restart' ? result.previousReleaseName : run.releaseName;
-    await setHostState(rc, hostId, {
-      status: 'succeeded',
-      releaseName: effectiveRelease,
-      previousReleaseName: run.kind === 'restart' ? null : result.previousReleaseName,
-      finishedAt: new Date(),
-    }, 'succeeded');
-    await appendLog(rc, hostId, 'info', null, `✔ ${hostName}：${DEPLOY_RUN_KIND_LABELS[run.kind]}成功（${((Date.now() - startedAt.getTime()) / 1000).toFixed(1)}s）`);
+    await setHostState(
+      rc,
+      hostId,
+      {
+        status: 'succeeded',
+        releaseName: effectiveRelease,
+        previousReleaseName: run.kind === 'restart' ? null : result.previousReleaseName,
+        finishedAt: new Date(),
+      },
+      'succeeded',
+    );
+    await appendLog(
+      rc,
+      hostId,
+      'info',
+      null,
+      `✔ ${hostName}：${DEPLOY_RUN_KIND_LABELS[run.kind]}成功（${((Date.now() - startedAt.getTime()) / 1000).toFixed(1)}s）`,
+    );
     return 'succeeded';
   } catch (err) {
     if (err instanceof DeployCancelledError) {
@@ -491,15 +679,26 @@ async function runOneHost(rc: RunContext, hostRow: DeployRunHostRow, artifact: P
     const status: DeployHostStatus = stepErr?.rolledBack ? 'rolled_back' : 'failed';
     if (!stepErr) await appendLog(rc, hostId, 'error', null, message);
     if (stepErr && STEPS_AFTER_UNPACK.has(stepErr.step)) await recordFailedRelease(rc, hostId).catch(() => {});
-    await setHostState(rc, hostId, {
+    await setHostState(
+      rc,
+      hostId,
+      {
+        status,
+        step: stepErr?.step ?? null,
+        releaseName: run.releaseName,
+        previousReleaseName: stepErr?.previousReleaseName ?? null,
+        finishedAt: new Date(),
+        error: message,
+      },
       status,
-      step: stepErr?.step ?? null,
-      releaseName: run.releaseName,
-      previousReleaseName: stepErr?.previousReleaseName ?? null,
-      finishedAt: new Date(),
-      error: message,
-    }, status);
-    await appendLog(rc, hostId, 'error', null, `✖ ${hostName}：${stepErr ? `${DEPLOY_STEP_LABELS[stepErr.step]}失败` : '失败'}${status === 'rolled_back' ? '，已自动回滚' : ''}`);
+    );
+    await appendLog(
+      rc,
+      hostId,
+      'error',
+      null,
+      `✖ ${hostName}：${stepErr ? `${DEPLOY_STEP_LABELS[stepErr.step]}失败` : '失败'}${status === 'rolled_back' ? '，已自动回滚' : ''}`,
+    );
     return status;
   }
 }
@@ -535,7 +734,8 @@ async function notifyFinished(rc: RunContext, status: DeployRunStatus, summary: 
 
 async function executeDeployRun(ctx: TaskRunContext): Promise<Record<string, unknown>> {
   const runId = Number(ctx.payload.runId);
-  const [claimed] = await db.update(deployRuns)
+  const [claimed] = await db
+    .update(deployRuns)
     .set({ status: 'running', startedAt: sql`coalesce(${deployRuns.startedAt}, now())` })
     .where(and(eq(deployRuns.id, runId), inArray(deployRuns.status, ['pending', 'running'])))
     .returning();
@@ -550,7 +750,10 @@ async function executeDeployRun(ctx: TaskRunContext): Promise<Record<string, unk
     .where(eq(deployTargets.id, claimed.targetId))
     .limit(1);
   if (!meta) throw new Error('部署目标已被删除');
-  const [{ maxSeq }] = await db.select({ maxSeq: max(deployRunLogs.seq) }).from(deployRunLogs).where(eq(deployRunLogs.runId, runId));
+  const [{ maxSeq }] = await db
+    .select({ maxSeq: max(deployRunLogs.seq) })
+    .from(deployRunLogs)
+    .where(eq(deployRunLogs.runId, runId));
   const hostRows = await db
     .select({ host: deployRunHosts, hostName: opsHosts.name })
     .from(deployRunHosts)
@@ -578,21 +781,39 @@ async function executeDeployRun(ctx: TaskRunContext): Promise<Record<string, unk
     const { cancelRequested } = await ctx.progress({ processed: done, total });
     if (cancelRequested) await markCancelled(rc);
   };
-  const heartbeatTimer = setInterval(() => { void heartbeat().catch(() => {}); }, HEARTBEAT_INTERVAL_MS);
+  const heartbeatTimer = setInterval(() => {
+    void heartbeat().catch(() => {});
+  }, HEARTBEAT_INTERVAL_MS);
   const logTimer = setInterval(() => flushLogs(rc), LOG_PUSH_INTERVAL_MS);
 
   try {
     await heartbeat();
     pushRunUpdate(rc, 'running');
-    if (ctx.attempt > 1) await appendLog(rc, null, 'warn', null, `任务第 ${ctx.attempt} 次执行：已成功的主机跳过，其余主机重新执行`);
-    else await appendLog(rc, null, 'info', null, `开始${DEPLOY_RUN_KIND_LABELS[claimed.kind]}：${meta.appName} ${claimed.version ?? claimed.releaseName ?? ''} → ${meta.target.name}，${total} 台主机，${claimed.snapshot.strategy === 'parallel' ? `并行（最多 ${claimed.snapshot.maxParallel} 台）` : '滚动'}`);
+    if (ctx.attempt > 1)
+      await appendLog(rc, null, 'warn', null, `任务第 ${ctx.attempt} 次执行：已成功的主机跳过，其余主机重新执行`);
+    else
+      await appendLog(
+        rc,
+        null,
+        'info',
+        null,
+        `开始${DEPLOY_RUN_KIND_LABELS[claimed.kind]}：${meta.appName} ${claimed.version ?? claimed.releaseName ?? ''} → ${meta.target.name}，${total} 台主机，${claimed.snapshot.strategy === 'parallel' ? `并行（最多 ${claimed.snapshot.maxParallel} 台）` : '滚动'}`,
+      );
 
     let artifact: PipelineArtifact | undefined;
     if (claimed.kind === 'deploy') {
-      const [art] = claimed.artifactId ? await db.select().from(appArtifacts).where(eq(appArtifacts.id, claimed.artifactId)).limit(1) : [];
+      const [art] = claimed.artifactId
+        ? await db.select().from(appArtifacts).where(eq(appArtifacts.id, claimed.artifactId)).limit(1)
+        : [];
       if (!art?.fileId) throw new Error('制品或其文件已被删除，无法部署');
       artifact = buildArtifact(rc, art);
-      await appendLog(rc, null, 'info', null, `制品：${art.fileName}（${(art.size / 1024 / 1024).toFixed(1)} MB${art.sha256 ? `，sha256 ${art.sha256.slice(0, 12)}…` : ''}），release ${claimed.releaseName}`);
+      await appendLog(
+        rc,
+        null,
+        'info',
+        null,
+        `制品：${art.fileName}（${(art.size / 1024 / 1024).toFixed(1)} MB${art.sha256 ? `，sha256 ${art.sha256.slice(0, 12)}…` : ''}），release ${claimed.releaseName}`,
+      );
     }
 
     const statuses = new Map<number, DeployHostStatus>();
@@ -601,13 +822,30 @@ async function executeDeployRun(ctx: TaskRunContext): Promise<Record<string, unk
       statuses.set(hostId, status);
       done += 1;
       if ((status === 'failed' || status === 'rolled_back') && claimed.snapshot.stopOnFailure) stop = true;
-      await ctx.reportItems([{
-        key: String(hostId),
-        label: rc.hostNames.get(hostId) ?? String(hostId),
-        status: status === 'succeeded' ? 'success' : status === 'skipped' || status === 'cancelled' ? 'skipped' : 'failed',
-        message: status === 'succeeded' ? null : DEPLOY_RUN_KIND_LABELS[claimed.kind] + (status === 'rolled_back' ? '失败，已自动回滚' : status === 'skipped' ? '因前序失败跳过' : status === 'cancelled' ? '已取消' : '失败'),
-      }]);
-      await ctx.progress({ processed: done, total, failed: [...statuses.values()].filter((s) => s === 'failed' || s === 'rolled_back').length });
+      await ctx.reportItems([
+        {
+          key: String(hostId),
+          label: rc.hostNames.get(hostId) ?? String(hostId),
+          status:
+            status === 'succeeded' ? 'success' : status === 'skipped' || status === 'cancelled' ? 'skipped' : 'failed',
+          message:
+            status === 'succeeded'
+              ? null
+              : DEPLOY_RUN_KIND_LABELS[claimed.kind] +
+                (status === 'rolled_back'
+                  ? '失败，已自动回滚'
+                  : status === 'skipped'
+                    ? '因前序失败跳过'
+                    : status === 'cancelled'
+                      ? '已取消'
+                      : '失败'),
+        },
+      ]);
+      await ctx.progress({
+        processed: done,
+        total,
+        failed: [...statuses.values()].filter((s) => s === 'failed' || s === 'rolled_back').length,
+      });
     };
     const processHost = async (row: { host: DeployRunHostRow; hostName: string }) => {
       if (row.host.status === 'succeeded') {
@@ -616,10 +854,21 @@ async function executeDeployRun(ctx: TaskRunContext): Promise<Record<string, unk
         return;
       }
       if (rc.takenOver) return;
-      if (stop || await isRunCancelled(rc)) {
+      if (stop || (await isRunCancelled(rc))) {
         const status: DeployHostStatus = rc.cancelRequested ? 'cancelled' : 'skipped';
-        await setHostState(rc, row.host.hostId, { status, finishedAt: new Date(), error: status === 'skipped' ? '因前序主机失败跳过' : '已取消' }, status);
-        await appendLog(rc, row.host.hostId, 'warn', null, `○ ${row.hostName}：${status === 'skipped' ? '因前序主机失败跳过' : '已取消'}`);
+        await setHostState(
+          rc,
+          row.host.hostId,
+          { status, finishedAt: new Date(), error: status === 'skipped' ? '因前序主机失败跳过' : '已取消' },
+          status,
+        );
+        await appendLog(
+          rc,
+          row.host.hostId,
+          'warn',
+          null,
+          `○ ${row.hostName}：${status === 'skipped' ? '因前序主机失败跳过' : '已取消'}`,
+        );
         await finishHost(row.host.hostId, status);
         return;
       }
@@ -643,7 +892,13 @@ async function executeDeployRun(ctx: TaskRunContext): Promise<Record<string, unk
     const succeeded = all.filter((s) => s === 'succeeded').length;
     const failed = all.filter((s) => s === 'failed' || s === 'rolled_back').length;
     const summary = `${succeeded}/${total} 台成功${failed ? `，${failed} 台失败` : ''}${all.includes('skipped') ? `，${all.filter((s) => s === 'skipped').length} 台跳过` : ''}${all.includes('cancelled') ? `，${all.filter((s) => s === 'cancelled').length} 台取消` : ''}`;
-    await appendLog(rc, null, status === 'succeeded' ? 'info' : status === 'partial' ? 'warn' : 'error', null, `${DEPLOY_RUN_KIND_LABELS[claimed.kind]}${DEPLOY_RUN_STATUS_LABELS[status]}：${summary}`);
+    await appendLog(
+      rc,
+      null,
+      status === 'succeeded' ? 'info' : status === 'partial' ? 'warn' : 'error',
+      null,
+      `${DEPLOY_RUN_KIND_LABELS[claimed.kind]}${DEPLOY_RUN_STATUS_LABELS[status]}：${summary}`,
+    );
     await db.transaction((tx) => finalizeRunRow(tx, runId, status, null));
     flushLogs(rc);
     pushRunUpdate(rc, status);
@@ -654,7 +909,9 @@ async function executeDeployRun(ctx: TaskRunContext): Promise<Record<string, unk
     const message = err instanceof Error ? err.message : String(err);
     await appendLog(rc, null, 'error', null, `部署中止：${message}`).catch(() => {});
     await db.transaction(async (tx) => {
-      await tx.update(deployRunHosts).set({ status: 'failed', finishedAt: new Date(), error: message })
+      await tx
+        .update(deployRunHosts)
+        .set({ status: 'failed', finishedAt: new Date(), error: message })
         .where(and(eq(deployRunHosts.runId, runId), inArray(deployRunHosts.status, ['pending', 'running'])));
       await finalizeRunRow(tx, runId, 'failed', message);
     });
@@ -693,7 +950,10 @@ export async function syncDeployTarget(id: number): Promise<DeployTargetSyncResu
     try {
       const executor = await getRemoteExecutor(host.hostId);
       const { current, releases } = await inspectHostReleases(executor, target.deployPath);
-      const known = await db.select().from(deployReleases).where(and(eq(deployReleases.targetId, id), eq(deployReleases.hostId, host.hostId)));
+      const known = await db
+        .select()
+        .from(deployReleases)
+        .where(and(eq(deployReleases.targetId, id), eq(deployReleases.hostId, host.hostId)));
       const knownByName = new Map(known.map((r) => [r.releaseName, r]));
       const onHost = new Set(releases);
       let discovered = 0;
@@ -703,8 +963,13 @@ export async function syncDeployTarget(id: number): Promise<DeployTargetSyncResu
           const row = knownByName.get(name);
           if (!row) {
             await tx.insert(deployReleases).values({
-              appId: target.appId, targetId: id, hostId: host.hostId, releaseName: name,
-              version: versionFromReleaseName(name) ?? 'unknown', isCurrent: false, removedAt: null,
+              appId: target.appId,
+              targetId: id,
+              hostId: host.hostId,
+              releaseName: name,
+              version: versionFromReleaseName(name) ?? 'unknown',
+              isCurrent: false,
+              removedAt: null,
             });
             discovered += 1;
           } else if (row.removedAt) {
@@ -714,20 +979,57 @@ export async function syncDeployTarget(id: number): Promise<DeployTargetSyncResu
         }
         for (const row of known) {
           if (!row.removedAt && !onHost.has(row.releaseName)) {
-            await tx.update(deployReleases).set({ removedAt: new Date(), isCurrent: false }).where(eq(deployReleases.id, row.id));
+            await tx
+              .update(deployReleases)
+              .set({ removedAt: new Date(), isCurrent: false })
+              .where(eq(deployReleases.id, row.id));
             missing += 1;
           }
         }
-        await tx.update(deployReleases).set({ isCurrent: false })
-          .where(and(eq(deployReleases.targetId, id), eq(deployReleases.hostId, host.hostId), eq(deployReleases.isCurrent, true), current ? ne(deployReleases.releaseName, current) : sql`true`));
+        await tx
+          .update(deployReleases)
+          .set({ isCurrent: false })
+          .where(
+            and(
+              eq(deployReleases.targetId, id),
+              eq(deployReleases.hostId, host.hostId),
+              eq(deployReleases.isCurrent, true),
+              current ? ne(deployReleases.releaseName, current) : sql`true`,
+            ),
+          );
         if (current) {
-          await tx.update(deployReleases).set({ isCurrent: true, currentSince: new Date() })
-            .where(and(eq(deployReleases.targetId, id), eq(deployReleases.hostId, host.hostId), eq(deployReleases.releaseName, current), eq(deployReleases.isCurrent, false)));
+          await tx
+            .update(deployReleases)
+            .set({ isCurrent: true, currentSince: new Date() })
+            .where(
+              and(
+                eq(deployReleases.targetId, id),
+                eq(deployReleases.hostId, host.hostId),
+                eq(deployReleases.releaseName, current),
+                eq(deployReleases.isCurrent, false),
+              ),
+            );
         }
       });
-      results.push({ hostId: host.hostId, hostName: host.hostName, ok: true, message: null, currentReleaseName: current, discovered, missing });
+      results.push({
+        hostId: host.hostId,
+        hostName: host.hostName,
+        ok: true,
+        message: null,
+        currentReleaseName: current,
+        discovered,
+        missing,
+      });
     } catch (err) {
-      results.push({ hostId: host.hostId, hostName: host.hostName, ok: false, message: err instanceof Error ? err.message : String(err), currentReleaseName: null, discovered: 0, missing: 0 });
+      results.push({
+        hostId: host.hostId,
+        hostName: host.hostName,
+        ok: false,
+        message: err instanceof Error ? err.message : String(err),
+        currentReleaseName: null,
+        discovered: 0,
+        missing: 0,
+      });
     }
   }
   return { target: await getDeployTarget(id), hosts: results };
@@ -738,15 +1040,23 @@ export async function deleteDeployRelease(id: number): Promise<void> {
   const [row] = await db.select().from(deployReleases).where(eq(deployReleases.id, id)).limit(1);
   if (!row) throw new HTTPException(404, { message: 'release 不存在' });
   if (row.isCurrent) throw new HTTPException(400, { message: '当前运行版本不能删除，请先回滚 / 部署到其他版本' });
-  const active = await db.$count(deployRuns, and(eq(deployRuns.targetId, row.targetId), inArray(deployRuns.status, ['pending', 'running'])));
+  const active = await db.$count(
+    deployRuns,
+    and(eq(deployRuns.targetId, row.targetId), inArray(deployRuns.status, ['pending', 'running'])),
+  );
   if (active > 0) throw new HTTPException(400, { message: '该目标有进行中的部署，请稍后再删' });
   if (!row.removedAt) {
     const target = await ensureDeployTargetExists(row.targetId);
     const executor = await getRemoteExecutor(row.hostId);
     await removeHostRelease(executor, target.deployPath, row.releaseName);
   }
-  await db.update(deployReleases).set({ removedAt: row.removedAt ?? new Date() }).where(eq(deployReleases.id, id));
-  logger.info(`[deploy] 用户 #${currentUser().userId} 删除 release ${row.releaseName}（target #${row.targetId}, host #${row.hostId}）`);
+  await db
+    .update(deployReleases)
+    .set({ removedAt: row.removedAt ?? new Date() })
+    .where(eq(deployReleases.id, id));
+  logger.info(
+    `[deploy] 用户 #${currentUser().userId} 删除 release ${row.releaseName}（target #${row.targetId}, host #${row.hostId}）`,
+  );
 }
 
 export async function getDeployReleaseBeforeAudit(id: number) {

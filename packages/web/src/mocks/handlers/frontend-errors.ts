@@ -1,4 +1,12 @@
-import type { ErrorAlertLog, ErrorAlertRule, ErrorEvent, ErrorGroup, ErrorLevel, FrontendErrorType, SourceMapItem } from '@zenith/shared/analytics';
+import type {
+  ErrorAlertLog,
+  ErrorAlertRule,
+  ErrorEvent,
+  ErrorGroup,
+  ErrorLevel,
+  FrontendErrorType,
+  SourceMapItem,
+} from '@zenith/shared/analytics';
 import { frontendErrorContract } from '@zenith/shared/analytics';
 import { mock } from '@/mocks/utils/contract';
 import { notFound } from '@/mocks/utils/handlers';
@@ -9,7 +17,15 @@ import { sortMockErrorGroups } from '@/mocks/utils/error-group-sort';
 
 const rand = (min: number, max: number) => Math.floor(min + Math.random() * (max - min));
 
-const TYPES: FrontendErrorType[] = ['js_error', 'promise_rejection', 'resource_error', 'console_error', 'http_error', 'white_screen', 'crash'];
+const TYPES: FrontendErrorType[] = [
+  'js_error',
+  'promise_rejection',
+  'resource_error',
+  'console_error',
+  'http_error',
+  'white_screen',
+  'crash',
+];
 const LEVELS: ErrorLevel[] = ['fatal', 'error', 'warning', 'info'];
 const MESSAGES = [
   "Cannot read properties of undefined (reading 'map')",
@@ -68,7 +84,12 @@ function buildEvents(groupId: number, n: number): ErrorEvent[] {
     breadcrumbs: [
       { type: 'navigation' as const, message: '进入 用户管理 (/users)', timestamp: mockDateTimeOffset(-5000) },
       { type: 'click' as const, message: '点击 查询', timestamp: mockDateTimeOffset(-3000) },
-      { type: 'http' as const, message: 'GET /api/users → 200', level: 'info' as const, timestamp: mockDateTimeOffset(-2000) },
+      {
+        type: 'http' as const,
+        message: 'GET /api/users → 200',
+        level: 'info' as const,
+        timestamp: mockDateTimeOffset(-2000),
+      },
       { type: 'console' as const, message: g.message, level: 'error' as const, timestamp: mockDateTimeOffset(-100) },
     ],
     context: { route: '/users', viewport: '1920x1080' },
@@ -95,23 +116,70 @@ function buildEvents(groupId: number, n: number): ErrorEvent[] {
 }
 
 let mockSourceMaps: SourceMapItem[] = [
-  { id: 1, release: 'v1.2.0', fileName: 'index-abc.js', size: 482000, createdAt: mockDateTimeOffset(-2 * 86400000), updatedAt: mockDateTimeOffset(-2 * 86400000) },
-  { id: 2, release: 'v1.2.0', fileName: 'vendor-def.js', size: 1240000, createdAt: mockDateTimeOffset(-2 * 86400000), updatedAt: mockDateTimeOffset(-2 * 86400000) },
+  {
+    id: 1,
+    release: 'v1.2.0',
+    fileName: 'index-abc.js',
+    size: 482000,
+    createdAt: mockDateTimeOffset(-2 * 86400000),
+    updatedAt: mockDateTimeOffset(-2 * 86400000),
+  },
+  {
+    id: 2,
+    release: 'v1.2.0',
+    fileName: 'vendor-def.js',
+    size: 1240000,
+    createdAt: mockDateTimeOffset(-2 * 86400000),
+    updatedAt: mockDateTimeOffset(-2 * 86400000),
+  },
 ];
 let nextSmId = 3;
 
 let mockAlerts: ErrorAlertRule[] = [
-  { id: 1, name: '致命错误即时告警', source: null, errorType: null, level: 'fatal', condition: 'new_error', thresholdCount: 1, windowMinutes: 5, channels: ['email', 'webhook'], webhookUrl: 'https://hooks.example.com/x', recipients: ['ops@example.com'], enabled: true, lastTriggeredAt: mockDateTimeOffset(-3600000), createdAt: mockDateTimeOffset(-10 * 86400000), updatedAt: mockDateTime() },
-  { id: 2, name: '错误激增告警', source: null, errorType: null, level: null, condition: 'spike', thresholdCount: 50, windowMinutes: 30, channels: ['inapp'], webhookUrl: null, recipients: [], enabled: true, lastTriggeredAt: null, createdAt: mockDateTimeOffset(-8 * 86400000), updatedAt: mockDateTime() },
+  {
+    id: 1,
+    name: '致命错误即时告警',
+    source: null,
+    errorType: null,
+    level: 'fatal',
+    condition: 'new_error',
+    thresholdCount: 1,
+    windowMinutes: 5,
+    channels: ['email', 'webhook'],
+    webhookUrl: 'https://hooks.example.com/x',
+    recipients: ['ops@example.com'],
+    enabled: true,
+    lastTriggeredAt: mockDateTimeOffset(-3600000),
+    createdAt: mockDateTimeOffset(-10 * 86400000),
+    updatedAt: mockDateTime(),
+  },
+  {
+    id: 2,
+    name: '错误激增告警',
+    source: null,
+    errorType: null,
+    level: null,
+    condition: 'spike',
+    thresholdCount: 50,
+    windowMinutes: 30,
+    channels: ['inapp'],
+    webhookUrl: null,
+    recipients: [],
+    enabled: true,
+    lastTriggeredAt: null,
+    createdAt: mockDateTimeOffset(-8 * 86400000),
+    updatedAt: mockDateTime(),
+  },
 ];
 let nextAlertId = 3;
 
 const mockAlertLogs: ErrorAlertLog[] = Array.from({ length: 26 }, (_, i) => ({
   id: 500 - i,
-  ruleId: (i % 3 === 0 ? 2 : 1),
+  ruleId: i % 3 === 0 ? 2 : 1,
   ruleName: i % 3 === 0 ? '错误激增告警' : '致命错误即时告警',
   condition: (i % 3 === 0 ? 'spike' : 'new_error') as ErrorAlertLog['condition'],
-  detail: i % 3 === 0 ? `错误激增：当前周期 ${rand(60, 160)} 次，上一周期 ${rand(5, 25)} 次` : '出现新类型错误（实时检测）',
+  detail:
+    i % 3 === 0 ? `错误激增：当前周期 ${rand(60, 160)} 次，上一周期 ${rand(5, 25)} 次` : '出现新类型错误（实时检测）',
   channels: i % 3 === 0 ? ['inapp'] : ['email', 'webhook'],
   source: i % 2 === 0 ? 'realtime' : 'cron',
   createdAt: mockDateTimeOffset(-i * 5400000),
@@ -127,13 +195,23 @@ export const frontendErrorsHandlers = [
   mock(frontendErrorContract.report, ({ ok }) => ok(null, '上报成功')),
 
   mock(frontendErrorContract.overview, ({ query, ok }) => {
-    const trend = mockDateOffsetAxis(query.days ?? 30).map((date) => ({ date, occurrences: rand(5, 60), groups: rand(1, 12) }));
+    const trend = mockDateOffsetAxis(query.days ?? 30).map((date) => ({
+      date,
+      occurrences: rand(5, 60),
+      groups: rand(1, 12),
+    }));
     const byType = TYPES.map((errorType) => ({ errorType, groups: rand(1, 10), occurrences: rand(10, 200) }));
     const byLevel = LEVELS.map((level) => ({ level, groups: rand(1, 12), occurrences: rand(10, 240) }));
     return ok({
-      totalGroups: mockGroups.length, unresolved: mockGroups.filter((g) => g.status === 'unresolved').length,
-      totalOccurrences: mockGroups.reduce((s, g) => s + g.count, 0), affectedUsers: rand(80, 320), newToday: rand(2, 14),
-      byType, byLevel, trend, topIssues: [...mockGroups].sort((a, b) => b.count - a.count).slice(0, 10),
+      totalGroups: mockGroups.length,
+      unresolved: mockGroups.filter((g) => g.status === 'unresolved').length,
+      totalOccurrences: mockGroups.reduce((s, g) => s + g.count, 0),
+      affectedUsers: rand(80, 320),
+      newToday: rand(2, 14),
+      byType,
+      byLevel,
+      trend,
+      topIssues: [...mockGroups].sort((a, b) => b.count - a.count).slice(0, 10),
     });
   }),
 
@@ -163,8 +241,16 @@ export const frontendErrorsHandlers = [
       group,
       symbolicatedStack: `${group.message}\n    at handleClick (src/pages/users/UsersPage.tsx:142:11)\n    at onClick (src/components/SearchToolbar.tsx:38:6)`,
       trend: mockDateOffsetAxis(14).map((date) => ({ date, count: rand(0, 30) })),
-      browsers: [{ name: 'Chrome', value: rand(20, 80) }, { name: 'Edge', value: rand(5, 30) }, { name: 'Safari', value: rand(2, 20) }],
-      os: [{ name: 'Windows', value: rand(20, 70) }, { name: 'macOS', value: rand(5, 30) }, { name: 'iOS', value: rand(2, 18) }],
+      browsers: [
+        { name: 'Chrome', value: rand(20, 80) },
+        { name: 'Edge', value: rand(5, 30) },
+        { name: 'Safari', value: rand(2, 20) },
+      ],
+      os: [
+        { name: 'Windows', value: rand(20, 70) },
+        { name: 'macOS', value: rand(5, 30) },
+        { name: 'iOS', value: rand(2, 18) },
+      ],
       recentEvents,
     });
   }),
@@ -184,7 +270,14 @@ export const frontendErrorsHandlers = [
 
   mock(frontendErrorContract.sourceMaps, ({ ok, paginate }) => ok(paginate(mockSourceMaps))),
   mock(frontendErrorContract.uploadSourceMap, ({ body, ok }) => {
-    const item: SourceMapItem = { id: nextSmId++, release: body.release, fileName: body.fileName, size: body.content.length, createdAt: mockDateTime(), updatedAt: mockDateTime() };
+    const item: SourceMapItem = {
+      id: nextSmId++,
+      release: body.release,
+      fileName: body.fileName,
+      size: body.content.length,
+      createdAt: mockDateTime(),
+      updatedAt: mockDateTime(),
+    };
     mockSourceMaps.unshift(item);
     return ok(item, '上传成功');
   }),
@@ -195,12 +288,32 @@ export const frontendErrorsHandlers = [
 
   mock(frontendErrorContract.alerts, ({ ok, paginate }) => ok(paginate(mockAlerts))),
   mock(frontendErrorContract.createAlert, ({ body, ok }) => {
-    const item: ErrorAlertRule = { id: nextAlertId++, name: body.name, source: body.source ?? null, errorType: body.errorType ?? null, level: body.level ?? null, condition: body.condition, thresholdCount: body.thresholdCount, windowMinutes: body.windowMinutes, channels: body.channels, webhookUrl: body.webhookUrl ?? null, recipients: body.recipients, enabled: body.enabled, lastTriggeredAt: null, createdAt: mockDateTime(), updatedAt: mockDateTime() };
+    const item: ErrorAlertRule = {
+      id: nextAlertId++,
+      name: body.name,
+      source: body.source ?? null,
+      errorType: body.errorType ?? null,
+      level: body.level ?? null,
+      condition: body.condition,
+      thresholdCount: body.thresholdCount,
+      windowMinutes: body.windowMinutes,
+      channels: body.channels,
+      webhookUrl: body.webhookUrl ?? null,
+      recipients: body.recipients,
+      enabled: body.enabled,
+      lastTriggeredAt: null,
+      createdAt: mockDateTime(),
+      updatedAt: mockDateTime(),
+    };
     mockAlerts.unshift(item);
     return ok(item, '创建成功');
   }),
   mock(frontendErrorContract.updateAlert, ({ params, body, ok }) => {
-    const updated = updateItem(mockAlerts, params.id, body, { notFoundMessage: '不存在', now: mockDateTime, init: { status: 404 } });
+    const updated = updateItem(mockAlerts, params.id, body, {
+      notFoundMessage: '不存在',
+      now: mockDateTime,
+      init: { status: 404 },
+    });
     return ok(updated, '更新成功');
   }),
   mock(frontendErrorContract.removeAlert, ({ params, ok }) => {

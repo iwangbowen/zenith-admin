@@ -39,10 +39,13 @@ export function useRowSelection<K extends RowSelectionKey = number, T extends Da
   const [selectedRowKeys, setSelectedRowKeys] = useState<K[]>([]);
   const clear = useCallback(() => setSelectedRowKeys([]), []);
   const { extra } = options;
-  const rowSelection = useMemo<RowSelectionProps<T>>(() => ({
-    ...extra,
-    selectedRowKeys,
-    onChange: (keys) => setSelectedRowKeys((keys ?? []) as K[]),
-  }), [extra, selectedRowKeys]);
+  const rowSelection = useMemo<RowSelectionProps<T>>(
+    () => ({
+      ...extra,
+      selectedRowKeys,
+      onChange: (keys) => setSelectedRowKeys((keys ?? []) as K[]),
+    }),
+    [extra, selectedRowKeys],
+  );
   return { selectedRowKeys, setSelectedRowKeys, hasSelection: selectedRowKeys.length > 0, clear, rowSelection };
 }

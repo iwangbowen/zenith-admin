@@ -1,5 +1,14 @@
 import * as z from 'zod';
-import { dateRangeQuery, idQuery, keywordQuery, paginated, paginationQuery, queryBool, queryEnum, requiredIdQuery } from '../../core/api-schemas';
+import {
+  dateRangeQuery,
+  idQuery,
+  keywordQuery,
+  paginated,
+  paginationQuery,
+  queryBool,
+  queryEnum,
+  requiredIdQuery,
+} from '../../core/api-schemas';
 import { defineContract, fileField, multipart, op } from '../../core/contract';
 import {
   FILE_ACCESS_PURPOSES,
@@ -18,96 +27,115 @@ import { completeChunkUploadSchema, initChunkUploadSchema } from '../validation'
 
 // ─── 实体 ────────────────────────────────────────────────────────────────────
 
-export const managedFileSchema = z.object({
-  id: z.uuid(),
-  storageConfigId: z.int(),
-  storageName: z.string(),
-  provider: z.enum(FILE_STORAGE_PROVIDERS),
-  originalName: z.string().meta({ example: 'avatar.png' }),
-  objectKey: z.string(),
-  size: z.int().meta({ example: 10240 }),
-  mimeType: z.string().nullable().optional(),
-  extension: z.string().nullable().optional(),
-  visibility: z.enum(FILE_VISIBILITIES).meta({ description: 'restricted 文件不可经通用 content 接口读取' }),
-  contentHash: z.string().nullable().optional().meta({ description: '内容 SHA-256（hex），未计算为 null' }),
-  url: z.string().meta({ description: '稳定代理路径 /api/files/{id}/content，可持久化', example: '/api/files/018f.../content' }),
-  directUrl: z.string().nullable().optional().meta({ description: 'public 策略的永久公开直链；仅渲染用，禁止持久化', example: 'https://cdn.example.com/2026/07/11/a.png' }),
-  uploaderName: z.string().nullable().optional().meta({ description: '上传人（列表 / 详情 / 目录浏览返回）' }),
-  createdAt: z.string(),
-  updatedAt: z.string(),
-}).meta({ id: 'ManagedFile' });
+export const managedFileSchema = z
+  .object({
+    id: z.uuid(),
+    storageConfigId: z.int(),
+    storageName: z.string(),
+    provider: z.enum(FILE_STORAGE_PROVIDERS),
+    originalName: z.string().meta({ example: 'avatar.png' }),
+    objectKey: z.string(),
+    size: z.int().meta({ example: 10240 }),
+    mimeType: z.string().nullable().optional(),
+    extension: z.string().nullable().optional(),
+    visibility: z.enum(FILE_VISIBILITIES).meta({ description: 'restricted 文件不可经通用 content 接口读取' }),
+    contentHash: z.string().nullable().optional().meta({ description: '内容 SHA-256（hex），未计算为 null' }),
+    url: z
+      .string()
+      .meta({ description: '稳定代理路径 /api/files/{id}/content，可持久化', example: '/api/files/018f.../content' }),
+    directUrl: z.string().nullable().optional().meta({
+      description: 'public 策略的永久公开直链；仅渲染用，禁止持久化',
+      example: 'https://cdn.example.com/2026/07/11/a.png',
+    }),
+    uploaderName: z.string().nullable().optional().meta({ description: '上传人（列表 / 详情 / 目录浏览返回）' }),
+    createdAt: z.string(),
+    updatedAt: z.string(),
+  })
+  .meta({ id: 'ManagedFile' });
 
 export type ManagedFile = z.infer<typeof managedFileSchema>;
 
 /** 文件审计视图：在托管文件基础上补充归属租户与业务来源 */
-export const managedFileAuditSchema = managedFileSchema.extend({
-  tenantId: z.int().nullable().meta({ description: '所属租户；null 表示平台级' }),
-  tenantName: z.string().nullable().meta({ description: '所属租户名称；平台级为 null' }),
-  sourceModule: z.string().nullable().meta({ description: '来源业务模块' }),
-  sourceRef: z.string().nullable().meta({ description: '来源业务对象标识' }),
-}).meta({ id: 'ManagedFileAudit' });
+export const managedFileAuditSchema = managedFileSchema
+  .extend({
+    tenantId: z.int().nullable().meta({ description: '所属租户；null 表示平台级' }),
+    tenantName: z.string().nullable().meta({ description: '所属租户名称；平台级为 null' }),
+    sourceModule: z.string().nullable().meta({ description: '来源业务模块' }),
+    sourceRef: z.string().nullable().meta({ description: '来源业务对象标识' }),
+  })
+  .meta({ id: 'ManagedFileAudit' });
 
 export type ManagedFileAudit = z.infer<typeof managedFileAuditSchema>;
 
 /** access-url 接口返回的文件访问地址（presigned 每次返回新鲜签名，禁止长期缓存） */
-export const fileAccessUrlSchema = z.object({
-  url: z.string().meta({ example: 'https://bucket.oss-cn-hangzhou.aliyuncs.com/2026/07/11/a.png?Expires=...' }),
-  strategy: z.enum(FILE_URL_RESULT_STRATEGIES),
-  expiresAt: z.string().nullable().meta({ description: '签名过期时间（YYYY-MM-DD HH:mm:ss）；public/proxy 为 null' }),
-}).meta({ id: 'FileAccessUrl' });
+export const fileAccessUrlSchema = z
+  .object({
+    url: z.string().meta({ example: 'https://bucket.oss-cn-hangzhou.aliyuncs.com/2026/07/11/a.png?Expires=...' }),
+    strategy: z.enum(FILE_URL_RESULT_STRATEGIES),
+    expiresAt: z.string().nullable().meta({ description: '签名过期时间（YYYY-MM-DD HH:mm:ss）；public/proxy 为 null' }),
+  })
+  .meta({ id: 'FileAccessUrl' });
 
 export type FileAccessUrl = z.infer<typeof fileAccessUrlSchema>;
 
-export const folderEntrySchema = z.object({
-  name: z.string(),
-  path: z.string(),
-}).meta({ id: 'FolderEntry' });
+export const folderEntrySchema = z
+  .object({
+    name: z.string(),
+    path: z.string(),
+  })
+  .meta({ id: 'FolderEntry' });
 
 export type FolderEntry = z.infer<typeof folderEntrySchema>;
 
 /** 存储浏览行：真实对象与托管文件解耦，registered=false 时 file 为 null */
-export const storageBrowseFileSchema = z.object({
-  key: z.string().meta({ description: '对象存储完整 key（相对存储桶）' }),
-  name: z.string().meta({ description: '当前层级显示名' }),
-  size: z.int().nonnegative().nullable().meta({ description: '对象大小；provider 未返回时为 null' }),
-  lastModified: z.string().nullable().meta({ description: '对象最后修改时间' }),
-  etag: z.string().nullable(),
-  registered: z.boolean().meta({ description: '该文件是否已收录到文件列表（managed_files）' }),
-  canDelete: z.boolean().meta({ description: '是否可在存储浏览中直接删除（仅从存储浏览收录的记录）' }),
-  file: managedFileSchema.nullable().meta({ description: '已收录时返回文件列表实体；未收录为 null' }),
-}).meta({ id: 'StorageBrowseFile' });
+export const storageBrowseFileSchema = z
+  .object({
+    key: z.string().meta({ description: '对象存储完整 key（相对存储桶）' }),
+    name: z.string().meta({ description: '当前层级显示名' }),
+    size: z.int().nonnegative().nullable().meta({ description: '对象大小；provider 未返回时为 null' }),
+    lastModified: z.string().nullable().meta({ description: '对象最后修改时间' }),
+    etag: z.string().nullable(),
+    registered: z.boolean().meta({ description: '该文件是否已收录到文件列表（managed_files）' }),
+    canDelete: z.boolean().meta({ description: '是否可在存储浏览中直接删除（仅从存储浏览收录的记录）' }),
+    file: managedFileSchema.nullable().meta({ description: '已收录时返回文件列表实体；未收录为 null' }),
+  })
+  .meta({ id: 'StorageBrowseFile' });
 
 export type StorageBrowseFile = z.infer<typeof storageBrowseFileSchema>;
 
-export const storageBrowseResultSchema = z.object({
-  mode: z.enum(STORAGE_BROWSE_MODES),
-  folders: z.array(folderEntrySchema),
-  files: z.array(storageBrowseFileSchema),
-  currentPath: z.string(),
-  basePath: z.string(),
-  nextCursor: z.string().nullable().meta({ description: '下一页游标；null 表示已到末页' }),
-  hasMore: z.boolean(),
-}).meta({ id: 'StorageBrowseResult' });
+export const storageBrowseResultSchema = z
+  .object({
+    mode: z.enum(STORAGE_BROWSE_MODES),
+    folders: z.array(folderEntrySchema),
+    files: z.array(storageBrowseFileSchema),
+    currentPath: z.string(),
+    basePath: z.string(),
+    nextCursor: z.string().nullable().meta({ description: '下一页游标；null 表示已到末页' }),
+    hasMore: z.boolean(),
+  })
+  .meta({ id: 'StorageBrowseResult' });
 
 export type StorageBrowseResult = z.infer<typeof storageBrowseResultSchema>;
 
-export const fileStatsSchema = z.object({
-  summary: z.object({
-    totalFiles: z.int(),
-    totalSize: z.int(),
-    imageCount: z.int(),
-    docCount: z.int(),
-    videoCount: z.int(),
-    audioCount: z.int(),
-    todayCount: z.int(),
-    thisMonthCount: z.int(),
-  }),
-  typeStats: z.array(z.object({ type: z.string(), label: z.string(), count: z.int(), size: z.int() })),
-  providerStats: z.array(z.object({ provider: z.string(), count: z.int(), size: z.int() })),
-  monthlyStats: z.array(z.object({ month: z.string(), count: z.int() })),
-  uploaderStats: z.array(z.object({ username: z.string(), count: z.int(), size: z.int() })),
-  sizeRangeStats: z.array(z.object({ range: z.string(), count: z.int() })),
-}).meta({ id: 'FileStats' });
+export const fileStatsSchema = z
+  .object({
+    summary: z.object({
+      totalFiles: z.int(),
+      totalSize: z.int(),
+      imageCount: z.int(),
+      docCount: z.int(),
+      videoCount: z.int(),
+      audioCount: z.int(),
+      todayCount: z.int(),
+      thisMonthCount: z.int(),
+    }),
+    typeStats: z.array(z.object({ type: z.string(), label: z.string(), count: z.int(), size: z.int() })),
+    providerStats: z.array(z.object({ provider: z.string(), count: z.int(), size: z.int() })),
+    monthlyStats: z.array(z.object({ month: z.string(), count: z.int() })),
+    uploaderStats: z.array(z.object({ username: z.string(), count: z.int(), size: z.int() })),
+    sizeRangeStats: z.array(z.object({ range: z.string(), count: z.int() })),
+  })
+  .meta({ id: 'FileStats' });
 
 export type FileStats = z.infer<typeof fileStatsSchema>;
 
@@ -119,35 +147,43 @@ export type FileStats = z.infer<typeof fileStatsSchema>;
  * - browser-direct：分片经直传地址上传到对象存储，part 接口使用 `businessUpload*`。
  * direct 专属字段只在 browser-direct 时返回。
  */
-export const uploadSessionInitSchema = z.object({
-  uploadId: z.string(),
-  mode: z.enum(FILE_UPLOAD_MODES),
-  chunkSize: z.int(),
-  totalChunks: z.int(),
-  received: z.array(z.int()).meta({ description: '已接收的分片序号（从 0 计），用于断点续传' }),
-  provider: z.enum(FILE_STORAGE_PROVIDERS).optional(),
-  objectKey: z.string().optional(),
-  bucketName: z.string().nullable().optional(),
-  publicAccess: z.boolean().optional(),
-  accessStrategy: z.enum(FILE_ACCESS_STRATEGIES).optional(),
-}).meta({ id: 'UploadSessionInit' });
+export const uploadSessionInitSchema = z
+  .object({
+    uploadId: z.string(),
+    mode: z.enum(FILE_UPLOAD_MODES),
+    chunkSize: z.int(),
+    totalChunks: z.int(),
+    received: z.array(z.int()).meta({ description: '已接收的分片序号（从 0 计），用于断点续传' }),
+    provider: z.enum(FILE_STORAGE_PROVIDERS).optional(),
+    objectKey: z.string().optional(),
+    bucketName: z.string().nullable().optional(),
+    publicAccess: z.boolean().optional(),
+    accessStrategy: z.enum(FILE_ACCESS_STRATEGIES).optional(),
+  })
+  .meta({ id: 'UploadSessionInit' });
 
 export type UploadSessionInit = z.infer<typeof uploadSessionInitSchema>;
 
-export const uploadChunkResultSchema = z.object({
-  index: z.int(),
-  receivedCount: z.int().meta({ description: '当前已接收的分片数；完整序号列表经 status 接口获取，避免万片级会话每片回传整表' }),
-}).meta({ id: 'UploadChunkResult' });
+export const uploadChunkResultSchema = z
+  .object({
+    index: z.int(),
+    receivedCount: z
+      .int()
+      .meta({ description: '当前已接收的分片数；完整序号列表经 status 接口获取，避免万片级会话每片回传整表' }),
+  })
+  .meta({ id: 'UploadChunkResult' });
 
 export type UploadChunkResult = z.infer<typeof uploadChunkResultSchema>;
 
-export const uploadSessionStatusSchema = z.object({
-  uploadId: z.string(),
-  status: z.enum(UPLOAD_SESSION_STATUSES),
-  chunkSize: z.int(),
-  totalChunks: z.int(),
-  received: z.array(z.int()),
-}).meta({ id: 'UploadSessionStatus' });
+export const uploadSessionStatusSchema = z
+  .object({
+    uploadId: z.string(),
+    status: z.enum(UPLOAD_SESSION_STATUSES),
+    chunkSize: z.int(),
+    totalChunks: z.int(),
+    received: z.array(z.int()),
+  })
+  .meta({ id: 'UploadSessionStatus' });
 
 export type UploadSessionStatus = z.infer<typeof uploadSessionStatusSchema>;
 
@@ -237,17 +273,21 @@ export const removeStorageObjectsSchema = z.object({
   keys: z.array(z.string().min(1).max(1024)).min(1).max(100),
 });
 
-export const storageObjectRegisterBatchResultSchema = z.object({
-  registered: z.array(managedFileSchema),
-  skipped: z.array(z.object({ key: z.string(), reason: z.string() })),
-  failed: z.array(z.object({ key: z.string(), message: z.string() })),
-}).meta({ id: 'StorageObjectRegisterBatchResult' });
+export const storageObjectRegisterBatchResultSchema = z
+  .object({
+    registered: z.array(managedFileSchema),
+    skipped: z.array(z.object({ key: z.string(), reason: z.string() })),
+    failed: z.array(z.object({ key: z.string(), message: z.string() })),
+  })
+  .meta({ id: 'StorageObjectRegisterBatchResult' });
 
-export const storageObjectRemoveBatchResultSchema = z.object({
-  deleted: z.array(z.string()),
-  skipped: z.array(z.object({ key: z.string(), reason: z.string() })),
-  failed: z.array(z.object({ key: z.string(), message: z.string() })),
-}).meta({ id: 'StorageObjectRemoveBatchResult' });
+export const storageObjectRemoveBatchResultSchema = z
+  .object({
+    deleted: z.array(z.string()),
+    skipped: z.array(z.object({ key: z.string(), reason: z.string() })),
+    failed: z.array(z.object({ key: z.string(), message: z.string() })),
+  })
+  .meta({ id: 'StorageObjectRemoveBatchResult' });
 
 export const fileIdsBody = z.object({
   ids: z.array(z.uuid()).min(1),
@@ -258,21 +298,27 @@ const batchDownloadBody = z.object({
   ids: z.array(z.uuid()),
 });
 
-const uploadBody = multipart(z.object({
-  file: z.unknown().meta({ type: 'array', items: { type: 'string', format: 'binary' }, description: '文件，可多选' }),
-  visibility: z.enum(FILE_VISIBILITIES).optional(),
-}));
+const uploadBody = multipart(
+  z.object({
+    file: z.unknown().meta({ type: 'array', items: { type: 'string', format: 'binary' }, description: '文件，可多选' }),
+    visibility: z.enum(FILE_VISIBILITIES).optional(),
+  }),
+);
 
-const uploadOneBody = multipart(z.object({
-  file: fileField(),
-}));
+const uploadOneBody = multipart(
+  z.object({
+    file: fileField(),
+  }),
+);
 
 /** 分片上传单片的表单体（uploadId + index + chunk），供各归属模块的 chunk 操作复用 */
-export const uploadChunkBody = multipart(z.object({
-  uploadId: z.string(),
-  index: z.string().meta({ description: '分片序号（从 0 计）' }),
-  chunk: fileField('分片内容'),
-}));
+export const uploadChunkBody = multipart(
+  z.object({
+    uploadId: z.string(),
+    index: z.string().meta({ description: '分片序号（从 0 计）' }),
+    chunk: fileField('分片内容'),
+  }),
+);
 
 /** 浏览器直传：客户端按分片直传云存储，服务端负责会话、合并、校验与落库 */
 export const directUploadInitSchema = z.object({
@@ -282,32 +328,38 @@ export const directUploadInitSchema = z.object({
   storageConfigId: z.int().optional(),
 });
 
-export const directUploadSessionSchema = uploadSessionInitSchema.extend({
-  mode: z.literal('browser-direct'),
-  provider: z.enum(FILE_STORAGE_PROVIDERS),
-  objectKey: z.string(),
-  bucketName: z.string().nullable().optional(),
-  publicAccess: z.boolean(),
-  accessStrategy: z.enum(FILE_ACCESS_STRATEGIES),
-}).meta({ id: 'DirectUploadSession' });
+export const directUploadSessionSchema = uploadSessionInitSchema
+  .extend({
+    mode: z.literal('browser-direct'),
+    provider: z.enum(FILE_STORAGE_PROVIDERS),
+    objectKey: z.string(),
+    bucketName: z.string().nullable().optional(),
+    publicAccess: z.boolean(),
+    accessStrategy: z.enum(FILE_ACCESS_STRATEGIES),
+  })
+  .meta({ id: 'DirectUploadSession' });
 
 export type DirectUploadSession = z.infer<typeof directUploadSessionSchema>;
 
-export const directUploadPartUrlSchema = z.object({
-  partNumber: z.int().positive(),
-  url: z.string(),
-  method: z.literal('PUT'),
-  headers: z.record(z.string(), z.string()).optional(),
-  partTag: z.string().optional(),
-  expiresAt: z.string(),
-}).meta({ id: 'DirectUploadPartUrl' });
+export const directUploadPartUrlSchema = z
+  .object({
+    partNumber: z.int().positive(),
+    url: z.string(),
+    method: z.literal('PUT'),
+    headers: z.record(z.string(), z.string()).optional(),
+    partTag: z.string().optional(),
+    expiresAt: z.string(),
+  })
+  .meta({ id: 'DirectUploadPartUrl' });
 
 export type DirectUploadPartUrl = z.infer<typeof directUploadPartUrlSchema>;
 
-export const directUploadPartAckSchema = z.object({
-  etag: z.string().min(1).max(256),
-  size: z.int().nonnegative(),
-}).meta({ id: 'DirectUploadPartAck' });
+export const directUploadPartAckSchema = z
+  .object({
+    etag: z.string().min(1).max(256),
+    size: z.int().nonnegative(),
+  })
+  .meta({ id: 'DirectUploadPartAck' });
 
 export const directUploadCompleteSchema = z.object({
   /** 浏览器流式计算得到的整文件 SHA-256；完成时必须由服务端复核 */
@@ -330,59 +382,264 @@ export const quickUploadSchema = z.object({
 
 // ─── 契约 ────────────────────────────────────────────────────────────────────
 
-export const fileContract = defineContract('/api/files', {
-  content: op.get('/{id}/content', { params: fileIdParam, query: z.object({ download: queryBool('是否作为附件下载') }), kind: 'file', public: true, summary: '公开访问文件内容' }),
-  accessUrl: op.get('/{id}/access-url', {
-    access: 'authenticated',
-    params: fileIdParam,
-    query: fileAccessUrlQuery,
-    response: fileAccessUrlSchema,
-    summary: '解析文件访问直链（按存储配置策略，presigned 每次签发新鲜 URL）',
-  }),
-  stats: op.get('/stats', { access: { permission: 'system:file:list' }, response: fileStatsSchema, summary: '文件统计分析' }),
-  list: op.get('/', { access: { permission: 'system:file:list' }, query: fileListQuery, response: paginated(managedFileSchema), summary: '文件分页列表' }),
-  browse: op.get('/browse', { access: { permission: 'system:file:list' }, query: storageBrowseQuery, response: storageBrowseResultSchema, summary: '按存储配置浏览文件目录' }),
-  browseStorage: op.get('/browse-storage', { access: { permission: 'system:file:list', platformOnly: true }, query: storageObjectBrowseQuery, response: storageBrowseResultSchema, summary: '浏览真实存储文件（含未收录文件）' }),
-  storageObjectAccessUrl: op.get('/browse-storage/access-url', { access: { permission: 'system:file:list', platformOnly: true }, query: storageObjectAccessQuery, response: fileAccessUrlSchema, summary: '解析存储文件访问地址' }),
-  storageObjectContent: op.get('/browse-storage/content', { public: true, query: storageObjectContentQuery, kind: 'file', summary: '读取存储文件（短时令牌授权）' }),
-  registerStorageObject: op.post('/browse-storage/register', { access: { permission: 'system:file:upload', platformOnly: true }, audit: { description: '收录存储文件', recordBody: false }, body: registerStorageObjectSchema, response: managedFileSchema, summary: '将存储文件收录到文件列表' }),
-  registerStorageObjects: op.post('/browse-storage/register-batch', { access: { permission: 'system:file:upload', platformOnly: true }, audit: { description: '批量收录存储文件', recordBody: false }, body: registerStorageObjectsSchema, response: storageObjectRegisterBatchResultSchema, summary: '批量收录存储文件' }),
-  removeStorageObject: op.delete('/browse-storage/object', { access: { permission: 'system:file:delete', platformOnly: true }, audit: { description: '删除存储文件', recordBody: false }, body: removeStorageObjectSchema, summary: '删除存储文件' }),
-  removeStorageObjects: op.delete('/browse-storage/batch', { access: { permission: 'system:file:delete', platformOnly: true }, audit: { description: '批量删除存储文件', recordBody: false }, body: removeStorageObjectsSchema, response: storageObjectRemoveBatchResultSchema, summary: '批量删除存储文件' }),
-  uploadInit: op.post('/upload/init', { access: { permission: 'system:file:upload' }, audit: '初始化分片上传', body: initChunkUploadSchema, response: uploadSessionInitSchema, summary: '初始化分片上传' }),
-  uploadChunk: op.post('/upload/chunk', { access: { permission: 'system:file:upload' }, body: uploadChunkBody, response: uploadChunkResultSchema, summary: '上传单个分片' }),
-  uploadComplete: op.post('/upload/complete', { access: { permission: 'system:file:upload' }, audit: '完成分片上传', body: completeChunkUploadSchema, response: managedFileSchema, summary: '完成分片上传' }),
-  uploadStatus: op.get('/upload/{uploadId}/status', { access: 'authenticated', params: uploadIdParam, response: uploadSessionStatusSchema, summary: '查询分片上传进度' }),
-  uploadAbort: op.delete('/upload/{uploadId}', { access: { permission: 'system:file:upload' }, audit: '中止分片上传', params: uploadIdParam, summary: '中止分片上传' }),
-  directUploadInit: op.post('/direct-uploads', { access: { permission: 'system:file:upload' }, body: directUploadInitSchema, response: directUploadSessionSchema, summary: '创建浏览器直传会话' }),
-  directUploadPartUrl: op.post('/direct-uploads/{uploadId}/parts/{partNumber}/url', { access: { permission: 'system:file:upload' }, params: directUploadPartParams, response: directUploadPartUrlSchema, summary: '签发浏览器直传分片地址' }),
-  directUploadPartAck: op.post('/direct-uploads/{uploadId}/parts/{partNumber}/complete', { access: { permission: 'system:file:upload' }, params: directUploadPartParams, body: directUploadPartAckSchema, response: uploadChunkResultSchema, summary: '确认浏览器直传分片' }),
-  directUploadStatus: op.get('/direct-uploads/{uploadId}/status', { access: 'authenticated', params: uploadIdParam, response: uploadSessionStatusSchema, summary: '查询浏览器直传续传状态' }),
-  directUploadComplete: op.post('/direct-uploads/{uploadId}/complete', { access: { permission: 'system:file:upload' }, audit: { description: '完成浏览器直传', recordBody: false }, params: uploadIdParam, body: directUploadCompleteSchema, response: managedFileSchema, summary: '完成浏览器直传' }),
-  directUploadAbort: op.delete('/direct-uploads/{uploadId}', { access: { permission: 'system:file:upload' }, audit: { description: '中止浏览器直传', recordBody: false }, params: uploadIdParam, summary: '中止浏览器直传' }),
-  // ─── 业务上传会话的直传分片通道 ───────────────────────────────────────────
-  // 会话由业务 init 创建并校验业务权限；这里只按「当前用户 + 会话归属」放行，
-  // 完成落库仍必须回到业务模块自己的 complete（通用 complete 拒绝业务会话）。
-  businessUploadPartUrl: op.post('/business-uploads/{uploadId}/parts/{partNumber}/url', { access: 'authenticated', params: directUploadPartParams, response: directUploadPartUrlSchema, summary: '签发业务直传分片地址' }),
-  businessUploadPartAck: op.post('/business-uploads/{uploadId}/parts/{partNumber}/complete', { access: 'authenticated', params: directUploadPartParams, body: directUploadPartAckSchema, response: uploadChunkResultSchema, summary: '确认业务直传分片' }),
-  businessUploadStatus: op.get('/business-uploads/{uploadId}', { access: 'authenticated', params: uploadIdParam, response: uploadSessionStatusSchema, summary: '业务上传会话进度' }),
-  businessUploadAbort: op.delete('/business-uploads/{uploadId}', { access: 'authenticated', params: uploadIdParam, summary: '中止业务上传会话' }),
-  quickUpload: op.post('/quick-upload', { access: { permission: 'system:file:upload' }, audit: { description: '秒传文件', recordBody: false }, body: quickUploadSchema, response: managedFileSchema.nullable(), summary: '按内容哈希秒传' }),
-  detail: op.get('/{id}', { access: { permission: 'system:file:list' }, params: fileIdParam, response: managedFileSchema, summary: '获取文件详情' }),
-  upload: op.post('/upload', { access: { permission: 'system:file:upload' }, audit: { description: '上传文件', recordBody: false }, body: uploadBody, response: z.array(managedFileSchema), summary: '上传文件' }),
-  uploadOne: op.post('/upload-one', { access: { permission: 'system:file:upload' }, audit: { description: '上传单个文件', recordBody: false }, body: uploadOneBody, response: managedFileSchema, summary: '上传单个文件' }),
-  batchDownload: op.post('/batch-download', { access: { permission: 'system:file:list' }, body: batchDownloadBody, kind: 'file', summary: '批量下载文件（zip）' }),
-  removeBatch: op.delete('/batch', { access: { permission: 'system:file:delete' }, audit: { description: '批量删除文件', recordBody: false }, body: fileIdsBody, summary: '批量删除文件' }),
-  remove: op.delete('/{id}', { access: { permission: 'system:file:delete' }, audit: { description: '删除文件', recordBody: false }, params: fileIdParam, summary: '删除文件' }),
-}, { auditModule: '文件管理', tags: ['Files'] });
+export const fileContract = defineContract(
+  '/api/files',
+  {
+    content: op.get('/{id}/content', {
+      params: fileIdParam,
+      query: z.object({ download: queryBool('是否作为附件下载') }),
+      kind: 'file',
+      public: true,
+      summary: '公开访问文件内容',
+    }),
+    accessUrl: op.get('/{id}/access-url', {
+      access: 'authenticated',
+      params: fileIdParam,
+      query: fileAccessUrlQuery,
+      response: fileAccessUrlSchema,
+      summary: '解析文件访问直链（按存储配置策略，presigned 每次签发新鲜 URL）',
+    }),
+    stats: op.get('/stats', {
+      access: { permission: 'system:file:list' },
+      response: fileStatsSchema,
+      summary: '文件统计分析',
+    }),
+    list: op.get('/', {
+      access: { permission: 'system:file:list' },
+      query: fileListQuery,
+      response: paginated(managedFileSchema),
+      summary: '文件分页列表',
+    }),
+    browse: op.get('/browse', {
+      access: { permission: 'system:file:list' },
+      query: storageBrowseQuery,
+      response: storageBrowseResultSchema,
+      summary: '按存储配置浏览文件目录',
+    }),
+    browseStorage: op.get('/browse-storage', {
+      access: { permission: 'system:file:list', platformOnly: true },
+      query: storageObjectBrowseQuery,
+      response: storageBrowseResultSchema,
+      summary: '浏览真实存储文件（含未收录文件）',
+    }),
+    storageObjectAccessUrl: op.get('/browse-storage/access-url', {
+      access: { permission: 'system:file:list', platformOnly: true },
+      query: storageObjectAccessQuery,
+      response: fileAccessUrlSchema,
+      summary: '解析存储文件访问地址',
+    }),
+    storageObjectContent: op.get('/browse-storage/content', {
+      public: true,
+      query: storageObjectContentQuery,
+      kind: 'file',
+      summary: '读取存储文件（短时令牌授权）',
+    }),
+    registerStorageObject: op.post('/browse-storage/register', {
+      access: { permission: 'system:file:upload', platformOnly: true },
+      audit: { description: '收录存储文件', recordBody: false },
+      body: registerStorageObjectSchema,
+      response: managedFileSchema,
+      summary: '将存储文件收录到文件列表',
+    }),
+    registerStorageObjects: op.post('/browse-storage/register-batch', {
+      access: { permission: 'system:file:upload', platformOnly: true },
+      audit: { description: '批量收录存储文件', recordBody: false },
+      body: registerStorageObjectsSchema,
+      response: storageObjectRegisterBatchResultSchema,
+      summary: '批量收录存储文件',
+    }),
+    removeStorageObject: op.delete('/browse-storage/object', {
+      access: { permission: 'system:file:delete', platformOnly: true },
+      audit: { description: '删除存储文件', recordBody: false },
+      body: removeStorageObjectSchema,
+      summary: '删除存储文件',
+    }),
+    removeStorageObjects: op.delete('/browse-storage/batch', {
+      access: { permission: 'system:file:delete', platformOnly: true },
+      audit: { description: '批量删除存储文件', recordBody: false },
+      body: removeStorageObjectsSchema,
+      response: storageObjectRemoveBatchResultSchema,
+      summary: '批量删除存储文件',
+    }),
+    uploadInit: op.post('/upload/init', {
+      access: { permission: 'system:file:upload' },
+      audit: '初始化分片上传',
+      body: initChunkUploadSchema,
+      response: uploadSessionInitSchema,
+      summary: '初始化分片上传',
+    }),
+    uploadChunk: op.post('/upload/chunk', {
+      access: { permission: 'system:file:upload' },
+      body: uploadChunkBody,
+      response: uploadChunkResultSchema,
+      summary: '上传单个分片',
+    }),
+    uploadComplete: op.post('/upload/complete', {
+      access: { permission: 'system:file:upload' },
+      audit: '完成分片上传',
+      body: completeChunkUploadSchema,
+      response: managedFileSchema,
+      summary: '完成分片上传',
+    }),
+    uploadStatus: op.get('/upload/{uploadId}/status', {
+      access: 'authenticated',
+      params: uploadIdParam,
+      response: uploadSessionStatusSchema,
+      summary: '查询分片上传进度',
+    }),
+    uploadAbort: op.delete('/upload/{uploadId}', {
+      access: { permission: 'system:file:upload' },
+      audit: '中止分片上传',
+      params: uploadIdParam,
+      summary: '中止分片上传',
+    }),
+    directUploadInit: op.post('/direct-uploads', {
+      access: { permission: 'system:file:upload' },
+      body: directUploadInitSchema,
+      response: directUploadSessionSchema,
+      summary: '创建浏览器直传会话',
+    }),
+    directUploadPartUrl: op.post('/direct-uploads/{uploadId}/parts/{partNumber}/url', {
+      access: { permission: 'system:file:upload' },
+      params: directUploadPartParams,
+      response: directUploadPartUrlSchema,
+      summary: '签发浏览器直传分片地址',
+    }),
+    directUploadPartAck: op.post('/direct-uploads/{uploadId}/parts/{partNumber}/complete', {
+      access: { permission: 'system:file:upload' },
+      params: directUploadPartParams,
+      body: directUploadPartAckSchema,
+      response: uploadChunkResultSchema,
+      summary: '确认浏览器直传分片',
+    }),
+    directUploadStatus: op.get('/direct-uploads/{uploadId}/status', {
+      access: 'authenticated',
+      params: uploadIdParam,
+      response: uploadSessionStatusSchema,
+      summary: '查询浏览器直传续传状态',
+    }),
+    directUploadComplete: op.post('/direct-uploads/{uploadId}/complete', {
+      access: { permission: 'system:file:upload' },
+      audit: { description: '完成浏览器直传', recordBody: false },
+      params: uploadIdParam,
+      body: directUploadCompleteSchema,
+      response: managedFileSchema,
+      summary: '完成浏览器直传',
+    }),
+    directUploadAbort: op.delete('/direct-uploads/{uploadId}', {
+      access: { permission: 'system:file:upload' },
+      audit: { description: '中止浏览器直传', recordBody: false },
+      params: uploadIdParam,
+      summary: '中止浏览器直传',
+    }),
+    // ─── 业务上传会话的直传分片通道 ───────────────────────────────────────────
+    // 会话由业务 init 创建并校验业务权限；这里只按「当前用户 + 会话归属」放行，
+    // 完成落库仍必须回到业务模块自己的 complete（通用 complete 拒绝业务会话）。
+    businessUploadPartUrl: op.post('/business-uploads/{uploadId}/parts/{partNumber}/url', {
+      access: 'authenticated',
+      params: directUploadPartParams,
+      response: directUploadPartUrlSchema,
+      summary: '签发业务直传分片地址',
+    }),
+    businessUploadPartAck: op.post('/business-uploads/{uploadId}/parts/{partNumber}/complete', {
+      access: 'authenticated',
+      params: directUploadPartParams,
+      body: directUploadPartAckSchema,
+      response: uploadChunkResultSchema,
+      summary: '确认业务直传分片',
+    }),
+    businessUploadStatus: op.get('/business-uploads/{uploadId}', {
+      access: 'authenticated',
+      params: uploadIdParam,
+      response: uploadSessionStatusSchema,
+      summary: '业务上传会话进度',
+    }),
+    businessUploadAbort: op.delete('/business-uploads/{uploadId}', {
+      access: 'authenticated',
+      params: uploadIdParam,
+      summary: '中止业务上传会话',
+    }),
+    quickUpload: op.post('/quick-upload', {
+      access: { permission: 'system:file:upload' },
+      audit: { description: '秒传文件', recordBody: false },
+      body: quickUploadSchema,
+      response: managedFileSchema.nullable(),
+      summary: '按内容哈希秒传',
+    }),
+    detail: op.get('/{id}', {
+      access: { permission: 'system:file:list' },
+      params: fileIdParam,
+      response: managedFileSchema,
+      summary: '获取文件详情',
+    }),
+    upload: op.post('/upload', {
+      access: { permission: 'system:file:upload' },
+      audit: { description: '上传文件', recordBody: false },
+      body: uploadBody,
+      response: z.array(managedFileSchema),
+      summary: '上传文件',
+    }),
+    uploadOne: op.post('/upload-one', {
+      access: { permission: 'system:file:upload' },
+      audit: { description: '上传单个文件', recordBody: false },
+      body: uploadOneBody,
+      response: managedFileSchema,
+      summary: '上传单个文件',
+    }),
+    batchDownload: op.post('/batch-download', {
+      access: { permission: 'system:file:list' },
+      body: batchDownloadBody,
+      kind: 'file',
+      summary: '批量下载文件（zip）',
+    }),
+    removeBatch: op.delete('/batch', {
+      access: { permission: 'system:file:delete' },
+      audit: { description: '批量删除文件', recordBody: false },
+      body: fileIdsBody,
+      summary: '批量删除文件',
+    }),
+    remove: op.delete('/{id}', {
+      access: { permission: 'system:file:delete' },
+      audit: { description: '删除文件', recordBody: false },
+      params: fileIdParam,
+      summary: '删除文件',
+    }),
+  },
+  { auditModule: '文件管理', tags: ['Files'] },
+);
 
 /**
  * 受控文件审计接口：统一文件列表在具备 system:file:audit 时改走本契约。
  * 租户范围在服务层按当前账号视角过滤；通用 content 接口对 restricted 文件保持 404。
  */
-export const fileAuditContract = defineContract('/api/file-audit', {
-  list: op.get('/files', { access: { permission: 'system:file:audit' }, query: fileAuditListQuery, response: paginated(managedFileAuditSchema), summary: '受控文件审计列表' }),
-  detail: op.get('/files/{id}', { access: { permission: 'system:file:audit' }, params: fileIdParam, response: managedFileAuditSchema, summary: '受控文件审计详情' }),
-  content: op.get('/files/{id}/content', { access: { permission: 'system:file:audit' }, params: fileIdParam, query: z.object({ download: queryBool('是否作为附件下载') }), kind: 'file', summary: '读取受控文件审计内容' }),
-  batchDownload: op.post('/files/batch-download', { access: { permission: 'system:file:audit' }, body: batchDownloadBody, kind: 'file', summary: '批量下载受控文件审计内容' }),
-}, { auditModule: '文件审计', tags: ['Files'] });
+export const fileAuditContract = defineContract(
+  '/api/file-audit',
+  {
+    list: op.get('/files', {
+      access: { permission: 'system:file:audit' },
+      query: fileAuditListQuery,
+      response: paginated(managedFileAuditSchema),
+      summary: '受控文件审计列表',
+    }),
+    detail: op.get('/files/{id}', {
+      access: { permission: 'system:file:audit' },
+      params: fileIdParam,
+      response: managedFileAuditSchema,
+      summary: '受控文件审计详情',
+    }),
+    content: op.get('/files/{id}/content', {
+      access: { permission: 'system:file:audit' },
+      params: fileIdParam,
+      query: z.object({ download: queryBool('是否作为附件下载') }),
+      kind: 'file',
+      summary: '读取受控文件审计内容',
+    }),
+    batchDownload: op.post('/files/batch-download', {
+      access: { permission: 'system:file:audit' },
+      body: batchDownloadBody,
+      kind: 'file',
+      summary: '批量下载受控文件审计内容',
+    }),
+  },
+  { auditModule: '文件审计', tags: ['Files'] },
+);

@@ -1,9 +1,5 @@
 import { createLabelOptionsFromMap } from '@zenith/shared/core';
-import {
-  DB_ADMIN_FILTER_OPERATOR_LABELS,
-  type DbAdminBrowseRule,
-  type DbAdminBrowseSort,
-} from '@zenith/shared/ops';
+import { DB_ADMIN_FILTER_OPERATOR_LABELS, type DbAdminBrowseRule, type DbAdminBrowseSort } from '@zenith/shared/ops';
 import { columnKind } from '@/components/data-grid/grid-format';
 import type { FilterColumn } from './column-filter';
 
@@ -23,9 +19,7 @@ export interface TableFilterIssue {
   message: string;
 }
 
-export type TableFilterValidation =
-  | { ok: true; draft: TableFilterDraft }
-  | { ok: false; issue: TableFilterIssue };
+export type TableFilterValidation = { ok: true; draft: TableFilterDraft } | { ok: false; issue: TableFilterIssue };
 
 export interface BuildTableFilterInput {
   columns: readonly FilterColumn[];
@@ -52,11 +46,30 @@ export const BROWSE_SORT_DIRECTION_OPTIONS = createLabelOptionsFromMap(BROWSE_SO
 
 const COMMON_OPERATORS = ['eq', 'neq', 'in', 'isnull', 'notnull'] as const satisfies readonly BrowseOperator[];
 const ORDERED_NUMERIC_OPERATORS = [
-  'eq', 'neq', 'gt', 'gte', 'lt', 'lte', 'between', 'in', 'isnull', 'notnull',
+  'eq',
+  'neq',
+  'gt',
+  'gte',
+  'lt',
+  'lte',
+  'between',
+  'in',
+  'isnull',
+  'notnull',
 ] as const satisfies readonly BrowseOperator[];
 const ORDERED_TEMPORAL_OPERATORS = ORDERED_NUMERIC_OPERATORS;
 const ORDERED_TEXT_OPERATORS = [
-  'eq', 'neq', 'gt', 'gte', 'lt', 'lte', 'like', 'ilike', 'in', 'isnull', 'notnull',
+  'eq',
+  'neq',
+  'gt',
+  'gte',
+  'lt',
+  'lte',
+  'like',
+  'ilike',
+  'in',
+  'isnull',
+  'notnull',
 ] as const satisfies readonly BrowseOperator[];
 
 export function browseOperatorsForColumn(column: FilterColumn | undefined): readonly BrowseOperator[] {
@@ -87,9 +100,7 @@ export function changeBrowseOperator(rule: DbAdminBrowseRule, op: BrowseOperator
   if (rule.op === op) return rule;
   if (!operatorNeedsValues(op)) return { ...rule, op, values: [] };
   if (op === 'in') {
-    const values = operatorNeedsValues(rule.op)
-      ? rule.values.map((value) => value.trim()).filter(Boolean)
-      : [];
+    const values = operatorNeedsValues(rule.op) ? rule.values.map((value) => value.trim()).filter(Boolean) : [];
     return { ...rule, op, values: [...new Set(values)] };
   }
   if (op === 'between') {

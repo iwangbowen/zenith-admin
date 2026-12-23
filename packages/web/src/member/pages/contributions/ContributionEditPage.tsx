@@ -44,9 +44,18 @@ export default function ContributionEditPage() {
   const channels = useMemo(() => sites?.find((s) => s.id === siteId)?.channels ?? [], [sites, siteId]);
 
   async function handleSubmit() {
-    if (!siteId || !channelId) { Toast.warning('请选择投稿栏目'); return; }
-    if (!title.trim()) { Toast.warning('请输入标题'); return; }
-    if (!body.trim()) { Toast.warning('请输入正文'); return; }
+    if (!siteId || !channelId) {
+      Toast.warning('请选择投稿栏目');
+      return;
+    }
+    if (!title.trim()) {
+      Toast.warning('请输入标题');
+      return;
+    }
+    if (!body.trim()) {
+      Toast.warning('请输入正文');
+      return;
+    }
     await saveMutation.mutateAsync({
       id,
       expectedVersion: detailQuery.data?.version,
@@ -61,7 +70,12 @@ export default function ContributionEditPage() {
   return (
     <MemberPage title={id ? '修改投稿' : '写投稿'} showBack>
       {rejected && detailQuery.data?.rejectReason ? (
-        <Banner type="danger" description={`上次驳回原因：${detailQuery.data.rejectReason}`} style={{ marginBottom: 14 }} closeIcon={null} />
+        <Banner
+          type="danger"
+          description={`上次驳回原因：${detailQuery.data.rejectReason}`}
+          style={{ marginBottom: 14 }}
+          closeIcon={null}
+        />
       ) : null}
       <div
         style={{
@@ -79,7 +93,10 @@ export default function ContributionEditPage() {
             placeholder="选择站点"
             value={siteId}
             disabled={!!id}
-            onChange={(v) => { setSiteId(v as number); setChannelId(undefined); }}
+            onChange={(v) => {
+              setSiteId(v as number);
+              setChannelId(undefined);
+            }}
             optionList={(sites ?? []).map((s) => ({ value: s.id, label: s.name }))}
             style={{ minWidth: 180, flex: 1 }}
           />
@@ -92,11 +109,22 @@ export default function ContributionEditPage() {
           />
         </div>
         <Input placeholder="标题（必填）" value={title} onChange={setTitle} maxLength={255} showClear />
-        <TextArea placeholder="摘要（选填，列表页展示）" value={summary} onChange={setSummary} rows={2} maxCount={500} />
+        <TextArea
+          placeholder="摘要（选填，列表页展示）"
+          value={summary}
+          onChange={setSummary}
+          rows={2}
+          maxCount={500}
+        />
         <TextArea placeholder="正文（必填，支持纯文本/HTML）" value={body} onChange={setBody} rows={12} />
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
           <Button onClick={() => router.history.back()}>取消</Button>
-          <Button theme="solid" icon={<Send size={14} />} loading={saveMutation.isPending} onClick={() => void handleSubmit()}>
+          <Button
+            theme="solid"
+            icon={<Send size={14} />}
+            loading={saveMutation.isPending}
+            onClick={() => void handleSubmit()}
+          >
             提交审核
           </Button>
         </div>

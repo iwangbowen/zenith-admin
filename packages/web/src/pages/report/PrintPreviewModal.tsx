@@ -24,7 +24,9 @@ export function PrintPreviewModal({ visible, loading, result, params, onClose }:
     >
       {loading && <div style={{ padding: 32, textAlign: 'center' }}>正在生成预览...</div>}
       {!loading && result && <PrintReportView result={result} params={params} />}
-      {!loading && !result && <div style={{ padding: 32, textAlign: 'center', color: 'var(--semi-color-text-2)' }}>暂无预览内容</div>}
+      {!loading && !result && (
+        <div style={{ padding: 32, textAlign: 'center', color: 'var(--semi-color-text-2)' }}>暂无预览内容</div>
+      )}
     </AppModal>
   );
 }

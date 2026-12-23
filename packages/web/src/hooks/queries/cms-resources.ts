@@ -13,27 +13,37 @@ export type CmsResourceListParams = NonNullable<QueryOf<typeof cmsResourceContra
 export type CmsAssetRightsRecord = OutputOf<typeof cmsResourceContract.rights> & { id: number };
 
 export function useCmsAssetRights(id?: number, enabled = true) {
-  const query = useApiQuery(cmsResourceContract.rights, { params: { id: id ?? 0 } }, { enabled: enabled && id !== undefined });
+  const query = useApiQuery(
+    cmsResourceContract.rights,
+    { params: { id: id ?? 0 } },
+    { enabled: enabled && id !== undefined },
+  );
   return { ...query, data: query.data ? { ...query.data, id: query.data.resourceId } : undefined };
 }
 export function useCmsAssetVersions(id?: number) {
   return useApiQuery(cmsResourceContract.versions, { params: { id: id ?? 0 } }, { enabled: id !== undefined });
 }
 export function useSaveCmsAssetRights() {
-  const mutation = useApiMutation(cmsResourceContract.updateRights, { invalidate: (qc) => {
-    void qc.invalidateQueries({ queryKey: contractKey(cmsResourceContract.rights) });
-    void qc.invalidateQueries({ queryKey: contractKey(cmsResourceContract.list) });
-  } });
-  return { isPending: mutation.isPending, mutateAsync: async ({ id, values }: { id?: number; values: BodyOf<typeof cmsResourceContract.updateRights> }) => {
-    const result = await mutation.mutateAsync({ params: { id: id! }, body: values });
-    return { ...result, id: result.resourceId };
-  } };
+  const mutation = useApiMutation(cmsResourceContract.updateRights, {
+    invalidate: (qc) => {
+      void qc.invalidateQueries({ queryKey: contractKey(cmsResourceContract.rights) });
+      void qc.invalidateQueries({ queryKey: contractKey(cmsResourceContract.list) });
+    },
+  });
+  return {
+    isPending: mutation.isPending,
+    mutateAsync: async ({ id, values }: { id?: number; values: BodyOf<typeof cmsResourceContract.updateRights> }) => {
+      const result = await mutation.mutateAsync({ params: { id: id! }, body: values });
+      return { ...result, id: result.resourceId };
+    },
+  };
 }
 
 export const cmsResourceKeys = {
   lists: contractKey(cmsResourceContract.list),
   selections: contractKey(cmsResourceContract.selection),
-  selection: (siteId: number, value: string, type?: CmsResourceListParams['type']) => contractKey(cmsResourceContract.selection, { query: { siteId, value, type } }),
+  selection: (siteId: number, value: string, type?: CmsResourceListParams['type']) =>
+    contractKey(cmsResourceContract.selection, { query: { siteId, value, type } }),
   versions: (id: number) => contractKey(cmsResourceContract.versions, { params: { id } }),
   media: (id: number) => contractKey(cmsResourceContract.media, { params: { id } }),
   list: (params: CmsResourceListParams) => contractKey(cmsResourceContract.list, { query: params }),
@@ -50,7 +60,10 @@ export function useCmsMedia(id?: number) {
 export function invalidateAfterCmsMediaChange(qc: QueryClient, resourceId: number, siteId: number) {
   void qc.invalidateQueries({ queryKey: cmsResourceKeys.media(resourceId) });
   void qc.invalidateQueries({ queryKey: contractKey(cmsResourceContract.list, { query: { siteId } }) });
-  void qc.invalidateQueries({ queryKey: cmsResourceKeys.selections, predicate: (query) => (query.queryKey[2] as { query?: { siteId?: number } } | undefined)?.query?.siteId === siteId });
+  void qc.invalidateQueries({
+    queryKey: cmsResourceKeys.selections,
+    predicate: (query) => (query.queryKey[2] as { query?: { siteId?: number } } | undefined)?.query?.siteId === siteId,
+  });
 }
 
 export function useProcessCmsMedia(siteId: number) {
@@ -62,11 +75,15 @@ export function useProcessCmsMedia(siteId: number) {
 /** Progress uses the task center subscription and its standard detail endpoint. */
 export function useCmsMediaTask(taskId: number | null | undefined, resourceId: number, siteId: number) {
   const qc = useQueryClient();
-  const task = useApiQuery(asyncTaskContract.detail, { params: { id: taskId ?? 0 } }, {
-    enabled: Boolean(taskId),
-    refetchInterval: (query) => query.state.data && !isAsyncTaskTerminal(query.state.data.status) ? 3000 : false,
-    requestOptions: { silent: true },
-  });
+  const task = useApiQuery(
+    asyncTaskContract.detail,
+    { params: { id: taskId ?? 0 } },
+    {
+      enabled: Boolean(taskId),
+      refetchInterval: (query) => (query.state.data && !isAsyncTaskTerminal(query.state.data.status) ? 3000 : false),
+      requestOptions: { silent: true },
+    },
+  );
   useTaskProgressEvents(() => {
     if (taskId) void task.refetch({ cancelRefetch: false });
   });
@@ -89,12 +106,21 @@ export function invalidateAfterCmsResourceChange(qc: QueryClient) {
   void qc.invalidateQueries({ queryKey: cmsResourceKeys.selections });
 }
 
-export function useCmsResourceSelection(siteId: number | undefined, value: string | null | undefined, type?: CmsResourceListParams['type'], enabled = true) {
+export function useCmsResourceSelection(
+  siteId: number | undefined,
+  value: string | null | undefined,
+  type?: CmsResourceListParams['type'],
+  enabled = true,
+) {
   const selected = value?.trim() ?? '';
-  return useApiQuery(cmsResourceContract.selection, { query: { siteId: siteId ?? 0, value: selected, type } }, {
-    enabled: enabled && siteId !== undefined && Boolean(selected),
-    staleTime: 30_000,
-  });
+  return useApiQuery(
+    cmsResourceContract.selection,
+    { query: { siteId: siteId ?? 0, value: selected, type } },
+    {
+      enabled: enabled && siteId !== undefined && Boolean(selected),
+      staleTime: 30_000,
+    },
+  );
 }
 
 export function useRememberCmsResourceSelection() {
@@ -102,30 +128,45 @@ export function useRememberCmsResourceSelection() {
   return (resource: CmsResource, type?: CmsResourceListParams['type']) => {
     const queryKey = cmsResourceKeys.selection(resource.siteId, `${CMS_RESOURCE_URI_PREFIX}${resource.id}`, type);
     // Cancel an older lookup before seeding the resource the user actually chose.
-    void qc.cancelQueries({ queryKey, exact: true }).then(() => {
-      qc.setQueryData(queryKey, resource);
-      void qc.invalidateQueries({ queryKey, exact: true });
-    }).catch(() => undefined);
+    void qc
+      .cancelQueries({ queryKey, exact: true })
+      .then(() => {
+        qc.setQueryData(queryKey, resource);
+        void qc.invalidateQueries({ queryKey, exact: true });
+      })
+      .catch(() => undefined);
   };
 }
 
 export function useCmsResourceList(params: CmsResourceListParams, enabled = true) {
-  return useApiQuery(cmsResourceContract.list, { query: params }, {
-    placeholderData: keepPreviousData,
-    enabled,
-  });
+  return useApiQuery(
+    cmsResourceContract.list,
+    { query: params },
+    {
+      placeholderData: keepPreviousData,
+      enabled,
+    },
+  );
 }
 
 export function useCmsResourceReferences(id: number | null) {
-  return useApiQuery(cmsResourceContract.references, { params: { id: id ?? 0 } }, {
-    enabled: id != null,
-  });
+  return useApiQuery(
+    cmsResourceContract.references,
+    { params: { id: id ?? 0 } },
+    {
+      enabled: id != null,
+    },
+  );
 }
 
 export function useCmsResourceFolders(siteId: number | undefined) {
-  return useApiQuery(cmsResourceContract.folders, { query: { siteId: siteId ?? 0 } }, {
-    enabled: siteId !== undefined,
-  });
+  return useApiQuery(
+    cmsResourceContract.folders,
+    { query: { siteId: siteId ?? 0 } },
+    {
+      enabled: siteId !== undefined,
+    },
+  );
 }
 
 export type CmsResourceFolderSaveValues = Partial<BodyOf<typeof cmsResourceContract.folderCreate>>;
@@ -151,7 +192,10 @@ export function useUploadCmsResource() {
       const formData = new FormData();
       formData.append('file', file);
       return request
-        .postForm<OutputOf<typeof cmsResourceContract.upload>>(urlOf(cmsResourceContract.upload, { query: { siteId, folderId } }), formData)
+        .postForm<OutputOf<typeof cmsResourceContract.upload>>(
+          urlOf(cmsResourceContract.upload, { query: { siteId, folderId } }),
+          formData,
+        )
         .then(unwrap);
     },
     onSuccess: () => invalidateAfterCmsResourceChange(qc),
@@ -192,7 +236,10 @@ export function useReplaceCmsResource() {
       const formData = new FormData();
       formData.append('file', file);
       return request
-        .postForm<OutputOf<typeof cmsResourceContract.replace>>(urlOf(cmsResourceContract.replace, { params: { id } }), formData)
+        .postForm<OutputOf<typeof cmsResourceContract.replace>>(
+          urlOf(cmsResourceContract.replace, { params: { id } }),
+          formData,
+        )
         .then(unwrap);
     },
     onSuccess: (_result, { id }) => {

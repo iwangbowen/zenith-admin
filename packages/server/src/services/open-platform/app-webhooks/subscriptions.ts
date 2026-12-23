@@ -8,10 +8,25 @@ import { listOrderBy } from '../../../lib/list-order';
 import { listRows } from '../../../lib/list-query';
 import { assertSafeOutboundUrl } from '../../../lib/outbound-url';
 import { buildWhere, keywordCondition } from '../../../lib/where-helpers';
-import { currentTenantId, assertSubscriptionPolicy, assertDomainEvents, externalSubscriptionScope, generateWebhookSecret, restoreMaskedHeaders, mapSubscription, ensureAppExists, loadExternalSubscriptionRow } from './shared';
+import {
+  currentTenantId,
+  assertSubscriptionPolicy,
+  assertDomainEvents,
+  externalSubscriptionScope,
+  generateWebhookSecret,
+  restoreMaskedHeaders,
+  mapSubscription,
+  ensureAppExists,
+  loadExternalSubscriptionRow,
+} from './shared';
 import type { AppWebhookDomain } from './shared';
 import type { QueryOutputOf } from '@zenith/shared/core';
-import { appWebhookContract, OPEN_WEBHOOK_EVENTS, OPEN_WEBHOOK_EVENT_LABELS, PAYMENT_WEBHOOK_EVENTS } from '@zenith/shared/open-platform';
+import {
+  appWebhookContract,
+  OPEN_WEBHOOK_EVENTS,
+  OPEN_WEBHOOK_EVENT_LABELS,
+  PAYMENT_WEBHOOK_EVENTS,
+} from '@zenith/shared/open-platform';
 import type { CreateAppWebhookInput, UpdateAppWebhookInput } from '@zenith/shared/open-platform';
 import { eq, and, desc } from 'drizzle-orm';
 
@@ -23,7 +38,10 @@ export function listWebhookEvents(domain: AppWebhookDomain = 'all') {
 
 // ─── 订阅 CRUD ────────────────────────────────────────────────────────────────
 
-export async function listSubscriptions(opts: QueryOutputOf<typeof appWebhookContract.list>, domain: AppWebhookDomain = 'all') {
+export async function listSubscriptions(
+  opts: QueryOutputOf<typeof appWebhookContract.list>,
+  domain: AppWebhookDomain = 'all',
+) {
   const { page, pageSize, clientId, status, keyword } = opts;
   const tenantId = currentTenantId();
   const where = buildWhere(
@@ -37,8 +55,10 @@ export async function listSubscriptions(opts: QueryOutputOf<typeof appWebhookCon
     pageSize: pageSize,
     table: appWebhookSubscriptions,
     where,
-    orderBy: listOrderBy(opts.sortBy ? appWebhookSubscriptions[opts.sortBy] : undefined, opts.sortOrder, [desc(appWebhookSubscriptions.createdAt)]),
-        map: mapSubscription,
+    orderBy: listOrderBy(opts.sortBy ? appWebhookSubscriptions[opts.sortBy] : undefined, opts.sortOrder, [
+      desc(appWebhookSubscriptions.createdAt),
+    ]),
+    map: mapSubscription,
   });
 }
 
@@ -77,17 +97,20 @@ export async function createSubscription(input: CreateAppWebhookInput, domain: A
     hasSecret: Boolean(secretEncrypted),
     headers: input.headers,
   });
-  const [row] = await db.insert(appWebhookSubscriptions).values({
-    clientId: input.clientId,
-    name: input.name.trim(),
-    url: input.url.trim(),
-    secretEncrypted,
-    signMode,
-    events,
-    headers: input.headers ?? null,
-    status: input.status ?? 'enabled',
-    tenantId,
-  }).returning();
+  const [row] = await db
+    .insert(appWebhookSubscriptions)
+    .values({
+      clientId: input.clientId,
+      name: input.name.trim(),
+      url: input.url.trim(),
+      secretEncrypted,
+      signMode,
+      events,
+      headers: input.headers ?? null,
+      status: input.status ?? 'enabled',
+      tenantId,
+    })
+    .returning();
   return { ...mapSubscription(row), secret: secretRaw };
 }
 
@@ -101,16 +124,20 @@ export async function updateSubscription(id: number, input: UpdateAppWebhookInpu
   const headers = input.headers ? restoreMaskedHeaders(input.headers, existing.headers ?? null) : existing.headers;
   const hasSecret = signMode === 'hmacSha256' && Boolean(existing.secretEncrypted);
   assertSubscriptionPolicy({ events, signMode, hasSecret, headers });
-  const [row] = await db.update(appWebhookSubscriptions).set({
-    name: input.name?.trim(),
-    url: input.url?.trim(),
-    signMode: input.signMode,
-    ...(input.signMode === 'none' ? { secretEncrypted: null } : {}),
-    events: input.events,
-    headers,
-    status: input.status,
-    ...(input.status === 'enabled' ? { autoDisabledAt: null } : {}),
-  }).where(and(eq(appWebhookSubscriptions.id, id), externalSubscriptionScope(existing.tenantId ?? null, domain))).returning();
+  const [row] = await db
+    .update(appWebhookSubscriptions)
+    .set({
+      name: input.name?.trim(),
+      url: input.url?.trim(),
+      signMode: input.signMode,
+      ...(input.signMode === 'none' ? { secretEncrypted: null } : {}),
+      events: input.events,
+      headers,
+      status: input.status,
+      ...(input.status === 'enabled' ? { autoDisabledAt: null } : {}),
+    })
+    .where(and(eq(appWebhookSubscriptions.id, id), externalSubscriptionScope(existing.tenantId ?? null, domain)))
+    .returning();
   requireRow(row, 'Webhook 订阅状态已变化，请刷新后重试', 409);
   return mapSubscription(row);
 }
@@ -118,16 +145,20 @@ export async function updateSubscription(id: number, input: UpdateAppWebhookInpu
 export async function regenerateSubscriptionSecret(id: number, domain: AppWebhookDomain = 'all') {
   const row = await loadExternalSubscriptionRow(id, currentTenantId(), domain);
   const secretRaw = generateWebhookSecret();
-  await db.update(appWebhookSubscriptions).set({
-    secretEncrypted: encryptField(secretRaw),
-    signMode: 'hmacSha256',
-  }).where(and(eq(appWebhookSubscriptions.id, id), externalSubscriptionScope(row.tenantId ?? null, domain)));
+  await db
+    .update(appWebhookSubscriptions)
+    .set({
+      secretEncrypted: encryptField(secretRaw),
+      signMode: 'hmacSha256',
+    })
+    .where(and(eq(appWebhookSubscriptions.id, id), externalSubscriptionScope(row.tenantId ?? null, domain)));
   return { id, secret: secretRaw };
 }
 
 export async function deleteSubscription(id: number, domain: AppWebhookDomain = 'all') {
   const row = await loadExternalSubscriptionRow(id, currentTenantId(), domain);
-  const result = await db.delete(appWebhookSubscriptions)
+  const result = await db
+    .delete(appWebhookSubscriptions)
     .where(and(eq(appWebhookSubscriptions.id, id), externalSubscriptionScope(row.tenantId ?? null, domain)))
     .returning();
   requireRow(result[0], 'Webhook 订阅不存在');

@@ -8,8 +8,6 @@ const { listMemberRecharges } = lazyService(() => import('../../services/member/
 
 const memberRechargesRouter = new OpenAPIHono({ defaultHook: validationHook });
 
-mountCrud(memberRechargesRouter, memberRechargeContract,
-  { list: listMemberRecharges },
-);
+mountCrud(memberRechargesRouter, memberRechargeContract, { list: listMemberRecharges });
 
 export default memberRechargesRouter;

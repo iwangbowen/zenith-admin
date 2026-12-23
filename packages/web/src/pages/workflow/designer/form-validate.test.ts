@@ -52,8 +52,13 @@ describe('validateFormSchema', () => {
   it('联动条件引用不存在的字段报 error', () => {
     const issues = validateFormSchema([
       f({
-        key: 'b', type: 'text', label: 'B',
-        visibilityRules: { logic: 'and', rules: [{ field: 'ghost', operator: 'eq', value: 1 }] } as WorkflowFormField['visibilityRules'],
+        key: 'b',
+        type: 'text',
+        label: 'B',
+        visibilityRules: {
+          logic: 'and',
+          rules: [{ field: 'ghost', operator: 'eq', value: 1 }],
+        } as WorkflowFormField['visibilityRules'],
       }),
     ]);
     expect(issues.some((i) => i.message.includes('ghost'))).toBe(true);
@@ -76,8 +81,13 @@ describe('validateFormSchema', () => {
   it('比较校验：自引用与缺失目标报 error', () => {
     const issues = validateFormSchema([
       f({
-        key: 'start', type: 'date', label: '开始',
-        compareRules: [{ field: 'start', operator: 'lt' }, { field: 'ghost', operator: 'lt' }] as WorkflowFormField['compareRules'],
+        key: 'start',
+        type: 'date',
+        label: '开始',
+        compareRules: [
+          { field: 'start', operator: 'lt' },
+          { field: 'ghost', operator: 'lt' },
+        ] as WorkflowFormField['compareRules'],
       }),
     ]);
     expect(issues.some((i) => i.message === '比较校验不能引用字段自身')).toBe(true);
@@ -101,7 +111,10 @@ describe('validateFormSchema', () => {
       f({ key: 'price', type: 'number', label: '单价' }),
       f({ key: 'total', type: 'formula', label: '合计', formula: '{price} * {mirror}' }),
       f({
-        key: 'mirror', type: 'select', label: '镜像', options: ['A'],
+        key: 'mirror',
+        type: 'select',
+        label: '镜像',
+        options: ['A'],
         autoFill: { targets: ['price'], byOption: { A: { price: '1' } } },
       }),
       // loop1 ↔ loop2 构成唯一的环
@@ -118,7 +131,10 @@ describe('validateFormSchema', () => {
       f({ key: 'range', type: 'dateRange', label: '日期区间' }),
       f({ key: 'days', type: 'number', label: '天数', daysFromKey: 'range' }),
       f({
-        key: 'sel', type: 'select', label: '选择', options: ['X'],
+        key: 'sel',
+        type: 'select',
+        label: '选择',
+        options: ['X'],
         autoFill: { targets: ['days'], byOption: { X: { days: '3' } } },
       }),
       f({ key: 'back', type: 'formula', label: '回写', formula: '{days}' }),

@@ -48,7 +48,9 @@ const statsRoute = defineContractRoute(shortLinkContract.stats, {
   },
 });
 
-mountCrud(shortLinksRouter, shortLinkContract,
+mountCrud(
+  shortLinksRouter,
+  shortLinkContract,
   {
     list: shortLinkService.list,
     get: shortLinkService.get,

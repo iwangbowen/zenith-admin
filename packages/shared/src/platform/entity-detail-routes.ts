@@ -38,4 +38,3 @@ export function canonicalEntityDetailRoute(ref: CanonicalEntityRef): string | un
   if (!/^[1-9]\d*$/.test(ref.key)) return undefined;
   return ENTITY_DETAIL_ROUTES[ref.type]?.(ref.key);
 }
-

@@ -6,7 +6,17 @@ import { okBody, validationHook } from '../../lib/openapi-schemas';
 
 import { mountCrud } from '../_crud';
 import { lazyService } from '../../lib/lazy-service';
-const { listMpAccounts, getMpAccount, createMpAccount, updateMpAccount, deleteMpAccount, setMpAccountDefault, testMpAccountConnection, getMpAccountDefaultAudit, getMpServerConfig } = lazyService(() => import('../../services/mp/mp-account.service'));
+const {
+  listMpAccounts,
+  getMpAccount,
+  createMpAccount,
+  updateMpAccount,
+  deleteMpAccount,
+  setMpAccountDefault,
+  testMpAccountConnection,
+  getMpAccountDefaultAudit,
+  getMpServerConfig,
+} = lazyService(() => import('../../services/mp/mp-account.service'));
 
 const mpAccountsRouter = new OpenAPIHono({ defaultHook: validationHook });
 
@@ -28,7 +38,9 @@ const serverConfigRoute = defineContractRoute(mpAccountContract.serverConfig, {
   handler: async (c) => c.json(okBody(await getMpServerConfig(c.req.valid('param').id)), 200),
 });
 
-mountCrud(mpAccountsRouter, mpAccountContract,
+mountCrud(
+  mpAccountsRouter,
+  mpAccountContract,
   {
     list: listMpAccounts,
     get: getMpAccount,

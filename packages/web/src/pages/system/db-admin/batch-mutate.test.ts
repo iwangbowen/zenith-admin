@@ -61,7 +61,6 @@ describe('batch-mutate 快照与载荷', () => {
     const rows = [{ id: 1 }, { id: 2 }];
     expect(findExistingRowIndex(rows, pkColumns, { id: 2 })).toBe(1);
     expect(findExistingRowIndex(rows, pkColumns, { id: 3 })).toBe(-1);
-
   });
 
   it('固定快照 key 对对象键顺序稳定', () => {

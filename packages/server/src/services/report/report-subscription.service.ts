@@ -1,9 +1,17 @@
 import { requireRow } from '../../lib/db-assert';
-import { collectScheduledJobs, listOverdueScheduledJobs, type ScheduledMonitorQuery } from '../../lib/job-monitor/scheduled';
+import {
+  collectScheduledJobs,
+  listOverdueScheduledJobs,
+  type ScheduledMonitorQuery,
+} from '../../lib/job-monitor/scheduled';
 import { buildListResult } from '../../lib/list-query';
 import { HTTPException } from 'hono/http-exception';
 import { and, asc, desc, eq, inArray, lte, isNotNull, sql } from 'drizzle-orm';
-import { aggregateReportRows, reportSubscriptionContract, reportDashboardSubscriptionSchema } from '@zenith/shared/report';
+import {
+  aggregateReportRows,
+  reportSubscriptionContract,
+  reportDashboardSubscriptionSchema,
+} from '@zenith/shared/report';
 import type { QueryOutputOf } from '@zenith/shared/core';
 import { config } from '../../config';
 import { db } from '../../db';
@@ -14,7 +22,11 @@ import { formatDateTime, formatNullableDateTime } from '../../lib/datetime';
 import { currentUserOrNull } from '../../lib/context';
 import { escapeHtml } from '@zenith/shared/core';
 import { trimNullableText } from '../../lib/text-utils';
-import { assertDashboardSnapshotEvaluableGlobally, ensureDashboardExists, getDashboardData } from './report-dashboard.service';
+import {
+  assertDashboardSnapshotEvaluableGlobally,
+  ensureDashboardExists,
+  getDashboardData,
+} from './report-dashboard.service';
 import { ensureDatasetExists } from './report-dataset.service';
 import {
   buildRunIdempotencyKey,
@@ -35,22 +47,28 @@ import {
 } from './report-delivery.service';
 import { dispatchReportNotification } from './report-delivery-dispatch';
 import { reportCreateTenantId, reportScopedWhere, reportTenantScope } from './report-access';
-import {
-  maskReportSecret,
-  prepareReportSecret,
-} from './report-secrets';
+import { maskReportSecret, prepareReportSecret } from './report-secrets';
 import type { ReportDashboardSubscriptionRow, ReportDeliveryRunRow } from '../../db/schema';
-import type { ReportDashboardSubscription, ReportDashboardSnapshot, ReportWidget, ReportNotifyChannel, CreateReportSubscriptionInput, UpdateReportSubscriptionInput, ReportDeliveryStatus, ReportDataResult } from '@zenith/shared/report';
-import {
-  buildReportFieldMetadataMap,
-  isNumericReportField,
-} from './report-field-metadata';
+import type {
+  ReportDashboardSubscription,
+  ReportDashboardSnapshot,
+  ReportWidget,
+  ReportNotifyChannel,
+  CreateReportSubscriptionInput,
+  UpdateReportSubscriptionInput,
+  ReportDeliveryStatus,
+  ReportDataResult,
+} from '@zenith/shared/report';
+import { buildReportFieldMetadataMap, isNumericReportField } from './report-field-metadata';
 import { runtimeHasNumericValue } from './report-dataset-shared';
 import { pickEntity } from '../../lib/entity-map';
 
 type SubRowExt = ReportDashboardSubscriptionRow & {
   dashboard?: { name: string } | null;
-  latestDelivery?: Pick<ReportDashboardSubscription, 'lastDeliveryAt' | 'lastDeliveryStatus' | 'lastDeliveryError'> | null;
+  latestDelivery?: Pick<
+    ReportDashboardSubscription,
+    'lastDeliveryAt' | 'lastDeliveryStatus' | 'lastDeliveryError'
+  > | null;
 };
 
 interface SummaryLine {
@@ -88,11 +106,13 @@ async function validateSubscriptionRuntimeConfig(dashboardId: number): Promise<R
     throw new HTTPException(400, { message: '仅已发布仪表盘可订阅推送，请先发布仪表盘' });
   }
   await assertDashboardSnapshotEvaluableGlobally(snapshot, dashboard.tenantId ?? null);
-  const datasetIds = Array.from(new Set(
-    ((snapshot.widgets ?? []) as ReportWidget[])
-      .map((widget) => widget.datasetId)
-      .filter((id): id is number => typeof id === 'number' && Number.isInteger(id) && id > 0),
-  ));
+  const datasetIds = Array.from(
+    new Set(
+      ((snapshot.widgets ?? []) as ReportWidget[])
+        .map((widget) => widget.datasetId)
+        .filter((id): id is number => typeof id === 'number' && Number.isInteger(id) && id > 0),
+    ),
+  );
   const datasets = await Promise.all(datasetIds.map((id) => ensureDatasetExists(id)));
   const datasetMap = new Map(datasets.map((dataset) => [dataset.id, dataset]));
   for (const widget of (snapshot.widgets ?? []) as ReportWidget[]) {
@@ -107,10 +127,14 @@ async function validateSubscriptionRuntimeConfig(dashboardId: number): Promise<R
     const validateField = (fieldName: string | undefined, label: string) => {
       if (aggregate === 'count' || !fieldName) return;
       if (!fieldMap.has(fieldName)) {
-        throw new HTTPException(400, { message: `订阅组件「${widget.title || widget.i}」的${label}不存在：${fieldName}` });
+        throw new HTTPException(400, {
+          message: `订阅组件「${widget.title || widget.i}」的${label}不存在：${fieldName}`,
+        });
       }
       if (!isNumericReportField(fieldMap.get(fieldName))) {
-        throw new HTTPException(400, { message: `订阅组件「${widget.title || widget.i}」的${label}必须是可数值化字段` });
+        throw new HTTPException(400, {
+          message: `订阅组件「${widget.title || widget.i}」的${label}必须是可数值化字段`,
+        });
       }
     };
     validateField(widget.options?.valueField as string | undefined, '指标字段');
@@ -132,7 +156,9 @@ export function mapSubscription(row: SubRowExt): ReportDashboardSubscription {
 }
 
 export async function ensureSubscriptionExists(id: number): Promise<ReportDashboardSubscriptionRow> {
-  const [rowOrUndefined] = await db.select().from(reportDashboardSubscriptions)
+  const [rowOrUndefined] = await db
+    .select()
+    .from(reportDashboardSubscriptions)
     .where(reportScopedWhere(reportDashboardSubscriptions, eq(reportDashboardSubscriptions.id, id)))
     .limit(1);
   const row = requireRow(rowOrUndefined, '订阅不存在');
@@ -154,13 +180,16 @@ export async function listSubscriptions(query: QueryOutputOf<typeof reportSubscr
     count: () => db.$count(reportDashboardSubscriptions, where),
     rows: async () => {
       const rows = await db.query.reportDashboardSubscriptions.findMany({
-      where,
-      with: { dashboard: { columns: { name: true } } },
-      orderBy: query.sortBy
-        ? [sql`${query.sortOrder === 'asc' ? asc(reportDashboardSubscriptions[query.sortBy]) : desc(reportDashboardSubscriptions[query.sortBy])} nulls last`, desc(reportDashboardSubscriptions.id)]
-        : desc(reportDashboardSubscriptions.id),
-      limit: pageSize,
-      offset: pageOffset(page, pageSize),
+        where,
+        with: { dashboard: { columns: { name: true } } },
+        orderBy: query.sortBy
+          ? [
+              sql`${query.sortOrder === 'asc' ? asc(reportDashboardSubscriptions[query.sortBy]) : desc(reportDashboardSubscriptions[query.sortBy])} nulls last`,
+              desc(reportDashboardSubscriptions.id),
+            ]
+          : desc(reportDashboardSubscriptions.id),
+        limit: pageSize,
+        offset: pageOffset(page, pageSize),
       });
       const latestRunMap = await loadLatestSubscriptionRuns(rows.map((row) => row.id));
       return rows.map((row) => mapSubscription({ ...row, latestDelivery: latestRunMap.get(row.id) ?? null }));
@@ -172,25 +201,36 @@ export async function createSubscription(input: CreateReportSubscriptionInput): 
   const dashboard = await ensureDashboardExists(input.dashboardId);
   await validateSubscriptionRuntimeConfig(input.dashboardId);
   ensureValidReportSchedule(input.cron, input.timezone ?? REPORT_DEFAULT_TIMEZONE);
-  validateNotifyChannels(input.channels as ReportNotifyChannel[] | undefined ?? [], input.recipients, input.webhookUrl, currentUserOrNull()?.userId ?? null);
+  validateNotifyChannels(
+    (input.channels as ReportNotifyChannel[] | undefined) ?? [],
+    input.recipients,
+    input.webhookUrl,
+    currentUserOrNull()?.userId ?? null,
+  );
   const webhookUrl = prepareReportSecret(input.webhookUrl, null);
-  const [row] = await db.insert(reportDashboardSubscriptions).values({
-    tenantId: reportCreateTenantId(),
-    dashboardId: input.dashboardId,
-    cron: input.cron,
-    timezone: input.timezone ?? REPORT_DEFAULT_TIMEZONE,
-    misfirePolicy: input.misfirePolicy ?? 'fire_once',
-    nextRunAt: resolveNextRunAt(input.cron, input.enabled ?? true, input.timezone ?? REPORT_DEFAULT_TIMEZONE),
-    channels: (input.channels ?? []) as ReportNotifyChannel[],
-    recipients: input.recipients,
-    webhookUrl: webhookUrl ?? null,
-    enabled: input.enabled ?? true,
-    remark: input.remark,
-  }).returning();
+  const [row] = await db
+    .insert(reportDashboardSubscriptions)
+    .values({
+      tenantId: reportCreateTenantId(),
+      dashboardId: input.dashboardId,
+      cron: input.cron,
+      timezone: input.timezone ?? REPORT_DEFAULT_TIMEZONE,
+      misfirePolicy: input.misfirePolicy ?? 'fire_once',
+      nextRunAt: resolveNextRunAt(input.cron, input.enabled ?? true, input.timezone ?? REPORT_DEFAULT_TIMEZONE),
+      channels: (input.channels ?? []) as ReportNotifyChannel[],
+      recipients: input.recipients,
+      webhookUrl: webhookUrl ?? null,
+      enabled: input.enabled ?? true,
+      remark: input.remark,
+    })
+    .returning();
   return mapSubscription({ ...row, dashboard: { name: dashboard.name } });
 }
 
-export async function updateSubscription(id: number, input: UpdateReportSubscriptionInput): Promise<ReportDashboardSubscription> {
+export async function updateSubscription(
+  id: number,
+  input: UpdateReportSubscriptionInput,
+): Promise<ReportDashboardSubscription> {
   const current = await ensureSubscriptionExists(id);
   const dashboardId = input.dashboardId ?? current.dashboardId;
   const timezone = input.timezone ?? current.timezone ?? REPORT_DEFAULT_TIMEZONE;
@@ -211,18 +251,22 @@ export async function updateSubscription(id: number, input: UpdateReportSubscrip
     current.createdBy ?? currentUserOrNull()?.userId ?? null,
   );
   const webhookUrl = prepareReportSecret(input.webhookUrl, current.webhookUrl);
-  const [rowOrUndefined] = await db.update(reportDashboardSubscriptions).set({
-    dashboardId: input.dashboardId,
-    cron: input.cron,
-    timezone: input.timezone,
-    misfirePolicy: input.misfirePolicy,
-    nextRunAt: resolveNextRunAt(cron, enabled, timezone),
-    channels: input.channels as ReportNotifyChannel[] | undefined,
-    recipients: input.recipients,
-    webhookUrl,
-    enabled: input.enabled,
-    remark: input.remark,
-  }).where(eq(reportDashboardSubscriptions.id, id)).returning();
+  const [rowOrUndefined] = await db
+    .update(reportDashboardSubscriptions)
+    .set({
+      dashboardId: input.dashboardId,
+      cron: input.cron,
+      timezone: input.timezone,
+      misfirePolicy: input.misfirePolicy,
+      nextRunAt: resolveNextRunAt(cron, enabled, timezone),
+      channels: input.channels as ReportNotifyChannel[] | undefined,
+      recipients: input.recipients,
+      webhookUrl,
+      enabled: input.enabled,
+      remark: input.remark,
+    })
+    .where(eq(reportDashboardSubscriptions.id, id))
+    .returning();
   const row = requireRow(rowOrUndefined, '订阅不存在');
   return mapSubscription({ ...row, dashboard: { name: dashboard.name } });
 }
@@ -237,7 +281,8 @@ export async function batchSetSubscriptionEnabled(ids: number[], enabled: boolea
   const scoped = reportScopedWhere(reportDashboardSubscriptions, inArray(reportDashboardSubscriptions.id, ids));
   // 停用：所有行取值一致（nextRunAt 恒为 null），单条 UPDATE 原子完成，审计列由 drizzle 自动维护
   if (!enabled) {
-    const rows = await db.update(reportDashboardSubscriptions)
+    const rows = await db
+      .update(reportDashboardSubscriptions)
       .set({ enabled: false, nextRunAt: null })
       .where(scoped)
       .returning({ id: reportDashboardSubscriptions.id });
@@ -248,11 +293,14 @@ export async function batchSetSubscriptionEnabled(ids: number[], enabled: boolea
   // 启用：每行 nextRunAt 由各自 cron/时区决定，单条 UPDATE ... FROM (VALUES ...) 原子写入，替代逐条 UPDATE。
   // 手写 SQL 不经过 drizzle 的 $onUpdate 与审计 Proxy，updated_at / updated_by 必须显式赋值
   const user = currentUserOrNull();
-  const values = sql.join(rows.map((row) => {
-    const nextRunAt = resolveNextRunAt(row.cron, true, row.timezone ?? REPORT_DEFAULT_TIMEZONE);
-    // postgres-js 原始 SQL 不接受 Date 对象，timestamptz 参数必须显式转 ISO 字符串
-    return sql`(${row.id}::int, ${nextRunAt ? nextRunAt.toISOString() : null}::timestamptz)`;
-  }), sql`, `);
+  const values = sql.join(
+    rows.map((row) => {
+      const nextRunAt = resolveNextRunAt(row.cron, true, row.timezone ?? REPORT_DEFAULT_TIMEZONE);
+      // postgres-js 原始 SQL 不接受 Date 对象，timestamptz 参数必须显式转 ISO 字符串
+      return sql`(${row.id}::int, ${nextRunAt ? nextRunAt.toISOString() : null}::timestamptz)`;
+    }),
+    sql`, `,
+  );
   await db.execute(sql`
     update ${reportDashboardSubscriptions} as s
     set enabled = true, next_run_at = v.next_run_at, updated_at = now(), updated_by = ${user?.userId ?? null}
@@ -314,7 +362,9 @@ async function buildSummary(row: ReportDashboardSubscriptionRow): Promise<{
     const validateRuntimeField = (fieldName: string | undefined, label: string) => {
       if (aggregate === 'count' || !fieldName) return;
       if (!resultFieldNames.has(fieldName)) {
-        throw new HTTPException(400, { message: `订阅组件「${widget.title || widget.i}」的${label}不存在：${fieldName}` });
+        throw new HTTPException(400, {
+          message: `订阅组件「${widget.title || widget.i}」的${label}不存在：${fieldName}`,
+        });
       }
       if (widgetData.rows.length > 0 && !runtimeHasNumericValue(widgetData.rows, fieldName)) {
         throw new HTTPException(400, { message: `订阅组件「${widget.title || widget.i}」的${label}不是可数值化字段` });
@@ -323,7 +373,9 @@ async function buildSummary(row: ReportDashboardSubscriptionRow): Promise<{
     validateRuntimeField(valueField, '指标字段');
     validateRuntimeField(compareField, '对比字段');
     const value = aggregateReportRows(widgetData.rows, valueField, aggregate as never);
-    const compareValue = compareField ? aggregateReportRows(widgetData.rows, compareField, aggregate as never) : undefined;
+    const compareValue = compareField
+      ? aggregateReportRows(widgetData.rows, compareField, aggregate as never)
+      : undefined;
     const prev = prevSnapshot[widget.i];
     const deltaPct = typeof prev === 'number' && prev !== 0 ? ((value - prev) / Math.abs(prev)) * 100 : null;
     lines.push({ title: widget.title, value, unit: String(widget.options?.unit ?? ''), deltaPct });
@@ -338,9 +390,13 @@ async function buildSummary(row: ReportDashboardSubscriptionRow): Promise<{
   const html = [
     `<h3 style="margin:0 0 12px">${escapeHtml(dashboardName)}</h3>`,
     lines.length
-      ? `<table style="border-collapse:collapse">${lines.map((line) =>
-        `<tr><td style="padding:4px 16px 4px 0;color:#595959">${escapeHtml(line.title)}</td>` +
-        `<td style="padding:4px 0;font-weight:600">${line.value}${escapeHtml(line.unit)}${trendHtml(line.deltaPct)}</td></tr>`).join('')}</table>`
+      ? `<table style="border-collapse:collapse">${lines
+          .map(
+            (line) =>
+              `<tr><td style="padding:4px 16px 4px 0;color:#595959">${escapeHtml(line.title)}</td>` +
+              `<td style="padding:4px 0;font-weight:600">${line.value}${escapeHtml(line.unit)}${trendHtml(line.deltaPct)}</td></tr>`,
+          )
+          .join('')}</table>`
       : '<p style="color:#8c8c8c">（该报表暂无指标卡）</p>',
     `<p style="margin-top:16px"><a href="${escapeHtml(link)}">查看完整报表 →</a></p>`,
   ].join('');
@@ -387,14 +443,15 @@ async function performSubscriptionDelivery(
     payloadSummary: { ...summary.payloadSummary, status: channelResult.status },
   });
   const now = new Date();
-  await db.update(reportDashboardSubscriptions).set({
-    lastDeliveryAt: now,
-    lastDeliveryStatus: channelResult.status,
-    lastDeliveryError: channelResult.errorMessage,
-    ...(channelResult.status === 'success'
-      ? { lastRunAt: now, lastSummary: summary.snapshot }
-      : {}),
-  }).where(eq(reportDashboardSubscriptions.id, row.id));
+  await db
+    .update(reportDashboardSubscriptions)
+    .set({
+      lastDeliveryAt: now,
+      lastDeliveryStatus: channelResult.status,
+      lastDeliveryError: channelResult.errorMessage,
+      ...(channelResult.status === 'success' ? { lastRunAt: now, lastSummary: summary.snapshot } : {}),
+    })
+    .where(eq(reportDashboardSubscriptions.id, row.id));
   return { status: channelResult.status, errorMessage: channelResult.errorMessage, snapshot: summary.snapshot };
 }
 
@@ -430,7 +487,9 @@ export async function runSubscriptionTask(
     payloadSummary: run.payloadSummary as Record<string, unknown>,
   });
   try {
-    const delivery = await performSubscriptionDelivery(row, runningRun, { isCancelRequested: context.isCancelRequested });
+    const delivery = await performSubscriptionDelivery(row, runningRun, {
+      isCancelRequested: context.isCancelRequested,
+    });
     if (delivery.status !== 'success') {
       const retryRow = await markDeliveryRunRetryable({
         runId: runningRun.id,
@@ -439,21 +498,27 @@ export async function runSubscriptionTask(
         errorMessage: delivery.errorMessage ?? '订阅推送失败',
         payloadSummary: { status: delivery.status },
       });
-      await db.update(reportDashboardSubscriptions).set({
-        lastDeliveryStatus: retryRow.status,
-        lastDeliveryError: delivery.errorMessage ?? '订阅推送失败',
-      }).where(eq(reportDashboardSubscriptions.id, row.id));
+      await db
+        .update(reportDashboardSubscriptions)
+        .set({
+          lastDeliveryStatus: retryRow.status,
+          lastDeliveryError: delivery.errorMessage ?? '订阅推送失败',
+        })
+        .where(eq(reportDashboardSubscriptions.id, row.id));
       throw new Error(delivery.errorMessage ?? '订阅推送失败');
     }
     return { runId: runningRun.id, status: delivery.status, message: '订阅推送成功' };
   } catch (error) {
     if (error instanceof Error && (error.message === '任务已取消' || error.name === 'AbortError')) {
       await finalizeDeliveryRun({ runId: runningRun.id, status: 'cancelled', errorMessage: '任务已取消' });
-      await db.update(reportDashboardSubscriptions).set({
-        lastDeliveryAt: new Date(),
-        lastDeliveryStatus: 'cancelled',
-        lastDeliveryError: '任务已取消',
-      }).where(eq(reportDashboardSubscriptions.id, row.id));
+      await db
+        .update(reportDashboardSubscriptions)
+        .set({
+          lastDeliveryAt: new Date(),
+          lastDeliveryStatus: 'cancelled',
+          lastDeliveryError: '任务已取消',
+        })
+        .where(eq(reportDashboardSubscriptions.id, row.id));
       throw error;
     }
     const retryRow = await markDeliveryRunRetryable({
@@ -462,16 +527,22 @@ export async function runSubscriptionTask(
       maxAttempts: context.maxAttempts,
       errorMessage: error instanceof Error ? error.message : String(error),
     });
-    await db.update(reportDashboardSubscriptions).set({
-      lastDeliveryAt: new Date(),
-      lastDeliveryStatus: retryRow.status,
-      lastDeliveryError: trimNullableText(error) ?? '订阅推送失败',
-    }).where(eq(reportDashboardSubscriptions.id, row.id));
+    await db
+      .update(reportDashboardSubscriptions)
+      .set({
+        lastDeliveryAt: new Date(),
+        lastDeliveryStatus: retryRow.status,
+        lastDeliveryError: trimNullableText(error) ?? '订阅推送失败',
+      })
+      .where(eq(reportDashboardSubscriptions.id, row.id));
     throw error;
   }
 }
 
-async function claimScheduledSubscription(row: ReportDashboardSubscriptionRow, now: Date): Promise<{ runId: number } | null> {
+async function claimScheduledSubscription(
+  row: ReportDashboardSubscriptionRow,
+  now: Date,
+): Promise<{ runId: number } | null> {
   if (!row.nextRunAt || !row.cron) return null;
   const claim = computeScheduleClaim({
     cron: row.cron,
@@ -480,13 +551,19 @@ async function claimScheduledSubscription(row: ReportDashboardSubscriptionRow, n
     nextRunAt: row.nextRunAt,
     now,
   });
-  const [claimed] = await db.update(reportDashboardSubscriptions).set({
-    nextRunAt: claim.nextRunAt,
-  }).where(and(
-    eq(reportDashboardSubscriptions.id, row.id),
-    eq(reportDashboardSubscriptions.enabled, true),
-    eq(reportDashboardSubscriptions.nextRunAt, row.nextRunAt),
-  )).returning();
+  const [claimed] = await db
+    .update(reportDashboardSubscriptions)
+    .set({
+      nextRunAt: claim.nextRunAt,
+    })
+    .where(
+      and(
+        eq(reportDashboardSubscriptions.id, row.id),
+        eq(reportDashboardSubscriptions.enabled, true),
+        eq(reportDashboardSubscriptions.nextRunAt, row.nextRunAt),
+      ),
+    )
+    .returning();
   if (!claimed) return null;
   if (!claim.shouldExecute) return { runId: 0 };
   const run = await ensureDeliveryRun({
@@ -496,7 +573,12 @@ async function claimScheduledSubscription(row: ReportDashboardSubscriptionRow, n
     subscriptionId: row.id,
     dashboardId: row.dashboardId,
     targetName: `订阅 · ${row.id}`,
-    idempotencyKey: buildRunIdempotencyKey(['report-subscription-deliver', row.id, 'scheduled', row.nextRunAt.getTime()]),
+    idempotencyKey: buildRunIdempotencyKey([
+      'report-subscription-deliver',
+      row.id,
+      'scheduled',
+      row.nextRunAt.getTime(),
+    ]),
     requestedBy: null,
     payloadSummary: {
       scheduledFor: formatDateTime(row.nextRunAt),
@@ -514,15 +596,20 @@ async function processScheduledRun(runId: number, row: ReportDashboardSubscripti
   const runningRun = existingRun?.attempt
     ? await claimRetryDeliveryRun(runId)
     : await startManualDeliveryRun({
-      runId,
-      attempt: 1,
-      maxAttempts: existingRun?.maxAttempts ?? SCHEDULE_MAX_ATTEMPTS,
-      triggerType: 'scheduled',
-      payloadSummary: (existingRun?.payloadSummary ?? {}) as Record<string, unknown>,
-    });
+        runId,
+        attempt: 1,
+        maxAttempts: existingRun?.maxAttempts ?? SCHEDULE_MAX_ATTEMPTS,
+        triggerType: 'scheduled',
+        payloadSummary: (existingRun?.payloadSummary ?? {}) as Record<string, unknown>,
+      });
   if (!runningRun) return false;
   try {
-    validateNotifyChannels((row.channels ?? []) as ReportNotifyChannel[], row.recipients, row.webhookUrl, row.createdBy);
+    validateNotifyChannels(
+      (row.channels ?? []) as ReportNotifyChannel[],
+      row.recipients,
+      row.webhookUrl,
+      row.createdBy,
+    );
     const delivery = await performSubscriptionDelivery(row, runningRun);
     if (delivery.status !== 'success') {
       const retryRow = await markDeliveryRunRetryable({
@@ -532,11 +619,14 @@ async function processScheduledRun(runId: number, row: ReportDashboardSubscripti
         errorMessage: delivery.errorMessage ?? '订阅推送失败',
         payloadSummary: { status: delivery.status },
       });
-      await db.update(reportDashboardSubscriptions).set({
-        lastDeliveryAt: new Date(),
-        lastDeliveryStatus: retryRow.status,
-        lastDeliveryError: delivery.errorMessage ?? '订阅推送失败',
-      }).where(eq(reportDashboardSubscriptions.id, row.id));
+      await db
+        .update(reportDashboardSubscriptions)
+        .set({
+          lastDeliveryAt: new Date(),
+          lastDeliveryStatus: retryRow.status,
+          lastDeliveryError: delivery.errorMessage ?? '订阅推送失败',
+        })
+        .where(eq(reportDashboardSubscriptions.id, row.id));
       return false;
     }
     return true;
@@ -547,34 +637,46 @@ async function processScheduledRun(runId: number, row: ReportDashboardSubscripti
       maxAttempts: runningRun.maxAttempts,
       errorMessage: error instanceof Error ? error.message : String(error),
     });
-    await db.update(reportDashboardSubscriptions).set({
-      lastDeliveryAt: new Date(),
-      lastDeliveryStatus: runningRun.attempt >= runningRun.maxAttempts ? 'failed' : 'pending',
-      lastDeliveryError: trimNullableText(error) ?? '订阅推送失败',
-    }).where(eq(reportDashboardSubscriptions.id, row.id));
+    await db
+      .update(reportDashboardSubscriptions)
+      .set({
+        lastDeliveryAt: new Date(),
+        lastDeliveryStatus: runningRun.attempt >= runningRun.maxAttempts ? 'failed' : 'pending',
+        lastDeliveryError: trimNullableText(error) ?? '订阅推送失败',
+      })
+      .where(eq(reportDashboardSubscriptions.id, row.id));
     return false;
   }
 }
 
 export function reportSubscriptionDueCondition(asOf: Date) {
-  return and(eq(reportDashboardSubscriptions.enabled, true), isNotNull(reportDashboardSubscriptions.nextRunAt), lte(reportDashboardSubscriptions.nextRunAt, asOf));
+  return and(
+    eq(reportDashboardSubscriptions.enabled, true),
+    isNotNull(reportDashboardSubscriptions.nextRunAt),
+    lte(reportDashboardSubscriptions.nextRunAt, asOf),
+  );
 }
 const subscriptionMonitorQuery: ScheduledMonitorQuery = {
-  key: 'report-subscription', label: '报表订阅', table: reportDashboardSubscriptions, due: reportSubscriptionDueCondition,
-  id: reportDashboardSubscriptions.id, title: sql<string>`'报表订阅 #' || ${reportDashboardSubscriptions.id}::text`, status: sql<string>`'scheduled'`,
-  dueAt: reportDashboardSubscriptions.nextRunAt, dateColumn: reportDashboardSubscriptions.nextRunAt,
+  key: 'report-subscription',
+  label: '报表订阅',
+  table: reportDashboardSubscriptions,
+  due: reportSubscriptionDueCondition,
+  id: reportDashboardSubscriptions.id,
+  title: sql<string>`'报表订阅 #' || ${reportDashboardSubscriptions.id}::text`,
+  status: sql<string>`'scheduled'`,
+  dueAt: reportDashboardSubscriptions.nextRunAt,
+  dateColumn: reportDashboardSubscriptions.nextRunAt,
   drillDown: { path: '/report/subscriptions', label: '查看报表订阅' },
 };
 export const getReportSubscriptionScheduledHealth = () => collectScheduledJobs(subscriptionMonitorQuery);
-export const listOverdueReportSubscriptionScheduled = (limit: number) => listOverdueScheduledJobs(subscriptionMonitorQuery, limit);
+export const listOverdueReportSubscriptionScheduled = (limit: number) =>
+  listOverdueScheduledJobs(subscriptionMonitorQuery, limit);
 
 export async function dispatchDueSubscriptions(): Promise<{ checked: number; pushed: number }> {
   const now = new Date();
   const baseWhere = reportSubscriptionDueCondition(now)!;
   const dueWhere = reportScopedWhere(reportDashboardSubscriptions, baseWhere) ?? baseWhere;
-  const dueSubscriptions = await db.select()
-    .from(reportDashboardSubscriptions)
-    .where(dueWhere);
+  const dueSubscriptions = await db.select().from(reportDashboardSubscriptions).where(dueWhere);
   const retryRunIds = await listDueRetryRunIds('subscription');
   let pushed = 0;
   for (const retryRunId of retryRunIds) {

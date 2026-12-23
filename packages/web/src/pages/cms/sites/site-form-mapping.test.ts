@@ -95,8 +95,11 @@ describe('resolveSiteOpsFormValues', () => {
 
 describe('cleanThemeConfig', () => {
   it('drops empty string/null/undefined but keeps false and 0', () => {
-    expect(cleanThemeConfig({ a: '', b: null, c: undefined, d: false, e: 0, f: 'x' }))
-      .toEqual({ d: false, e: 0, f: 'x' });
+    expect(cleanThemeConfig({ a: '', b: null, c: undefined, d: false, e: 0, f: 'x' })).toEqual({
+      d: false,
+      e: 0,
+      f: 'x',
+    });
   });
 });
 
@@ -141,7 +144,12 @@ describe('buildSiteSavePayload', () => {
 
   it('编辑：theme 写入 payload 并报告 themeChanged；保留既有 settings 键并剔除 legacy h5 键', () => {
     const record = makeSite({
-      settings: { h5Enabled: true, h5Domain: 'm.example.com', analyticsSiteKey: 'ak-1', themeConfig: { primary: '#111' } },
+      settings: {
+        h5Enabled: true,
+        h5Domain: 'm.example.com',
+        analyticsSiteKey: 'ak-1',
+        themeConfig: { primary: '#111' },
+      },
     });
     const { payload, themeConfigChanged, themeChanged } = buildSiteSavePayload({
       values: baseFormValues(),
@@ -226,8 +234,11 @@ describe('buildSiteFormInitValues', () => {
   it('init → save 往返：默认站点不丢 settings 键', () => {
     const record = makeSite({
       settings: {
-        baiduPushToken: 'tok', twitterSite: '@x', themePrimary: '#123',
-        watermarkText: 'wm', language: 'zh-CN',
+        baiduPushToken: 'tok',
+        twitterSite: '@x',
+        themePrimary: '#123',
+        watermarkText: 'wm',
+        language: 'zh-CN',
         langLinks: [{ language: 'en-US', siteCode: 'en' }],
       },
     });
@@ -266,17 +277,26 @@ describe('site-tree-utils', () => {
   });
 });
 
-
 describe('站点品牌图片映射', () => {
   it('restores logo and favicon and explicitly clears either image without discarding other settings', () => {
     const record = makeSite({ logo: 'cms-res://11', favicon: 'cms-res://12', settings: { retained: true } });
     const values = buildSiteFormInitValues(record);
     expect(values).toMatchObject({ logo: 'cms-res://11', favicon: 'cms-res://12' });
-    const result = buildSiteSavePayload({ values: { ...values, logo: '', favicon: 'cms-res://13' }, editingRecord: record, templateDefaults: EMPTY_TEMPLATE_DEFAULTS, themeConfig: {} });
+    const result = buildSiteSavePayload({
+      values: { ...values, logo: '', favicon: 'cms-res://13' },
+      editingRecord: record,
+      templateDefaults: EMPTY_TEMPLATE_DEFAULTS,
+      themeConfig: {},
+    });
     expect(result.payload).toMatchObject({ logo: null, favicon: 'cms-res://13', settings: { retained: true } });
   });
   it('does not clear brand images when a partial form payload omits them', () => {
-    const result = buildSiteSavePayload({ values: { name: '新名称' }, editingRecord: makeSite({ logo: '/logo.png', favicon: '/favicon.ico' }), templateDefaults: EMPTY_TEMPLATE_DEFAULTS, themeConfig: {} });
+    const result = buildSiteSavePayload({
+      values: { name: '新名称' },
+      editingRecord: makeSite({ logo: '/logo.png', favicon: '/favicon.ico' }),
+      templateDefaults: EMPTY_TEMPLATE_DEFAULTS,
+      themeConfig: {},
+    });
     expect(result.payload).not.toHaveProperty('logo');
     expect(result.payload).not.toHaveProperty('favicon');
   });

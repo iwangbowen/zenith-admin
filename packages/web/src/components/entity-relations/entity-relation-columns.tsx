@@ -15,7 +15,10 @@ export function entityRelationColumn<T extends { id: number }>(
   { fixed }: { fixed?: 'right' } = {},
 ): ColumnProps<T> {
   return {
-    title: '关联信息', key: 'entityRelations', width: 120, fixed,
+    title: '关联信息',
+    key: 'entityRelations',
+    width: 120,
+    fixed,
     render: (_: unknown, record: T) => {
       const key = keyOf(record);
       return key == null ? null : <EntityRelationButton entityRef={{ type: entityType, key: String(key) }} />;

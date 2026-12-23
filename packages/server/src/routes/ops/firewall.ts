@@ -7,7 +7,9 @@ import { setAuditAfterData, setAuditBeforeData } from '../../middleware/guard';
 
 import { assertRemoteHostAccess } from '../../lib/host-access';
 import { lazyService } from '../../lib/lazy-service';
-const { addFirewallRule, deleteFirewallRule, getFirewallStatus, listFirewallRules, setFirewallEnabled } = lazyService(() => import('../../services/ops/firewall.service'));
+const { addFirewallRule, deleteFirewallRule, getFirewallStatus, listFirewallRules, setFirewallEnabled } = lazyService(
+  () => import('../../services/ops/firewall.service'),
+);
 
 const firewallRouter = new OpenAPIHono({ defaultHook: validationHook });
 

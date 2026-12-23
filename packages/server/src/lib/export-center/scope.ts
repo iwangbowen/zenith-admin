@@ -13,5 +13,6 @@ export async function* selectExportRows(
     if (!remaining || remaining.delete(String(row.id))) yield row;
     if (remaining?.size === 0) break;
   }
-  if (remaining?.size) throw new HTTPException(400, { message: '所选记录已变更、被筛选排除或不再可访问，请刷新列表后重新导出' });
+  if (remaining?.size)
+    throw new HTTPException(400, { message: '所选记录已变更、被筛选排除或不再可访问，请刷新列表后重新导出' });
 }

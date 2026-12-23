@@ -13,10 +13,13 @@ afterEach(() => {
 async function call(path: string) {
   for (const handler of handlers) {
     const request = new Request(`${MOCK_ORIGIN}${path}`, { method: 'GET' });
-    const result = await (handler as unknown as {
-      run(args: unknown): Promise<{ response?: Response } | null>;
-    }).run({ request, requestId: `cms-calendar-${Math.random()}` });
-    if (result?.response) return { status: result.response.status, body: await result.response.json() as { data: unknown } };
+    const result = await (
+      handler as unknown as {
+        run(args: unknown): Promise<{ response?: Response } | null>;
+      }
+    ).run({ request, requestId: `cms-calendar-${Math.random()}` });
+    if (result?.response)
+      return { status: result.response.status, body: (await result.response.json()) as { data: unknown } };
   }
   throw new Error(`No handler matched GET ${path}`);
 }
@@ -34,13 +37,22 @@ describe('CMS 内容日历 Mock', () => {
     const res = await call(`/api/cms/contents/calendar?siteId=${siteId}&month=2026-09`);
 
     expect(res.status).toBe(200);
-    const days = new Map((res.body.data as { date: string; counts: Record<string, number>; items: { contentId: number; kind: string }[] }[])
-      .map((day) => [day.date, day]));
+    const days = new Map(
+      (
+        res.body.data as {
+          date: string;
+          counts: Record<string, number>;
+          items: { contentId: number; kind: string }[];
+        }[]
+      ).map((day) => [day.date, day]),
+    );
     expect(days.get('2026-09-10')?.counts).toEqual({ published: 1, scheduled: 0, due: 1, expire: 0 });
-    expect(days.get('2026-09-10')?.items).toEqual(expect.arrayContaining([
-      { contentId: first.id, title: first.title, kind: 'published' },
-      { contentId: second.id, title: second.title, kind: 'due' },
-    ]));
+    expect(days.get('2026-09-10')?.items).toEqual(
+      expect.arrayContaining([
+        { contentId: first.id, title: first.title, kind: 'published' },
+        { contentId: second.id, title: second.title, kind: 'due' },
+      ]),
+    );
     expect(days.get('2026-09-11')?.items).toEqual([{ contentId: first.id, title: first.title, kind: 'scheduled' }]);
     expect(days.get('2026-09-12')?.items).toEqual([{ contentId: second.id, title: second.title, kind: 'expire' }]);
   });
@@ -58,7 +70,9 @@ describe('CMS 内容日历 Mock', () => {
     }
 
     const september = await call(`/api/cms/contents/calendar?siteId=${siteId}&month=2026-09`);
-    const day = (september.body.data as { date: string; counts: Record<string, number> }[]).find((entry) => entry.date === '2026-09-20');
+    const day = (september.body.data as { date: string; counts: Record<string, number> }[]).find(
+      (entry) => entry.date === '2026-09-20',
+    );
     // 同日只有目标内容：异站点与已归档内容都不计入
     expect(day?.counts.published).toBe(1);
 

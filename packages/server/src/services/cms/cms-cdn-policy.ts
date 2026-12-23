@@ -41,12 +41,12 @@ export function validateCdnPurgeEndpoint(rawUrl: string, allowlist: readonly str
   }
   const hostname = url.hostname.toLowerCase().replace(/^\[|\]$/g, '');
   if (
-    isIP(hostname) !== 0
-    || hostname === 'localhost'
-    || hostname.endsWith('.localhost')
-    || hostname.endsWith('.local')
-    || hostname === 'metadata.google.internal'
-    || hostname === 'instance-data.ec2.internal'
+    isIP(hostname) !== 0 ||
+    hostname === 'localhost' ||
+    hostname.endsWith('.localhost') ||
+    hostname.endsWith('.local') ||
+    hostname === 'metadata.google.internal' ||
+    hostname === 'instance-data.ec2.internal'
   ) {
     throw new Error('CDN purge URL 必须使用允许的公网域名');
   }

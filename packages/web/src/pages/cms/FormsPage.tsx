@@ -12,10 +12,18 @@ import { usePermission } from '@/hooks/usePermission';
 import { useEditModal } from '@/hooks/useEditModal';
 import { usePagination } from '@/hooks/usePagination';
 import {
-  useCmsFormList, useSaveCmsForm, useDeleteCmsForms,
-  useCmsFormSubmissions, useDeleteCmsFormSubmissions,
+  useCmsFormList,
+  useSaveCmsForm,
+  useDeleteCmsForms,
+  useCmsFormSubmissions,
+  useDeleteCmsFormSubmissions,
 } from '@/hooks/queries/cms';
-import { CMS_FORM_CAPTCHA_PROVIDERS, CMS_FORM_CAPTCHA_PROVIDER_LABELS, CMS_FORM_FIELD_TYPES, CMS_FORM_FIELD_TYPE_LABELS } from '@zenith/shared/cms';
+import {
+  CMS_FORM_CAPTCHA_PROVIDERS,
+  CMS_FORM_CAPTCHA_PROVIDER_LABELS,
+  CMS_FORM_FIELD_TYPES,
+  CMS_FORM_FIELD_TYPE_LABELS,
+} from '@zenith/shared/cms';
 import type { CmsForm, CmsFormSubmission } from '@zenith/shared/cms';
 import { CmsSiteSelect } from './CmsSiteSelect';
 import { CreateButton } from '@/components/toolbar-controls';
@@ -48,23 +56,21 @@ function SubmissionsSheet({ form, onClose }: Readonly<{ form: CmsForm | null; on
     createOperationColumn<CmsFormSubmission>({
       width: 100,
       desktopInlineKeys: ['delete'],
-      actions: (record) => form ? [
-        deleteAction({
-          hidden: !hasPermission('cms:form:manage'),
-          title: '确定要删除该提交记录吗？',
-          run: () => deleteMutation.mutateAsync({ params: { id: form.id }, body: { ids: [record.id] } }),
-        }),
-      ] : [],
+      actions: (record) =>
+        form
+          ? [
+              deleteAction({
+                hidden: !hasPermission('cms:form:manage'),
+                title: '确定要删除该提交记录吗？',
+                run: () => deleteMutation.mutateAsync({ params: { id: form.id }, body: { ids: [record.id] } }),
+              }),
+            ]
+          : [],
     }),
   ];
 
   return (
-    <SideSheet
-      title={form ? `「${form.name}」提交数据` : '提交数据'}
-      visible={!!form}
-      onCancel={onClose}
-      width={720}
-    >
+    <SideSheet title={form ? `「${form.name}」提交数据` : '提交数据'} visible={!!form} onCancel={onClose} width={720}>
       {form && hasPermission('cms:form:manage') ? (
         <div style={{ marginBottom: 12, display: 'flex', justifyContent: 'flex-end' }}>
           <ExportButton entity="cms.form-submissions" permission="cms:form:manage" query={{ formId: form.id }} />
@@ -94,14 +100,32 @@ export default function FormsPage() {
 
   const listQuery = useCmsFormList({ page, pageSize, siteId: selectedSiteId ?? 0 }, selectedSiteId !== undefined);
   const saveMutation = useSaveCmsForm();
-  const modal = useEditModal<CmsForm, Partial<CmsForm> & { clearTurnstileSecret?: boolean; fields?: Array<Record<string, unknown>> }, Record<string, unknown>>({
+  const modal = useEditModal<
+    CmsForm,
+    Partial<CmsForm> & { clearTurnstileSecret?: boolean; fields?: Array<Record<string, unknown>> },
+    Record<string, unknown>
+  >({
     entityName: '表单',
     save: saveMutation,
-    defaults: { status: 'enabled', captchaProvider: 'inherit', fields: [{ name: 'name', label: '姓名', fieldType: 'text', required: true }] },
+    defaults: {
+      status: 'enabled',
+      captchaProvider: 'inherit',
+      fields: [{ name: 'name', label: '姓名', fieldType: 'text', required: true }],
+    },
     toValues: (record) => ({
-      name: record.name, code: record.code, successMessage: record.successMessage ?? '', notifyEmail: record.notifyEmail ?? '',
-      captchaProvider: record.captchaProvider, turnstileSiteKey: record.turnstileSiteKey ?? '', turnstileSecret: '', clearTurnstileSecret: false,
-      status: record.status, fields: record.fields.map((f) => ({ ...f, optionsText: (f.options ?? []).map((option) => `${option.label}=${option.value}`).join('\n') })),
+      name: record.name,
+      code: record.code,
+      successMessage: record.successMessage ?? '',
+      notifyEmail: record.notifyEmail ?? '',
+      captchaProvider: record.captchaProvider,
+      turnstileSiteKey: record.turnstileSiteKey ?? '',
+      turnstileSecret: '',
+      clearTurnstileSecret: false,
+      status: record.status,
+      fields: record.fields.map((f) => ({
+        ...f,
+        optionsText: (f.options ?? []).map((option) => `${option.label}=${option.value}`).join('\n'),
+      })),
     }),
     beforeSave: (values, { isEdit }) => {
       if (!isEdit && !selectedSiteId) abortSubmit('validation');
@@ -109,10 +133,14 @@ export default function FormsPage() {
       payload.turnstileSecret = values.clearTurnstileSecret === true ? null : (values.turnstileSecret ?? '');
       delete payload.clearTurnstileSecret;
       payload.fields = ((values.fields as Array<Record<string, unknown>> | undefined) ?? []).map((field) => {
-        const options = String(field.optionsText ?? '').split('\n').map((line) => line.trim()).filter(Boolean).map((line) => {
-          const [label, value = label] = line.split('=').map((part) => part.trim());
-          return { label, value };
-        });
+        const options = String(field.optionsText ?? '')
+          .split('\n')
+          .map((line) => line.trim())
+          .filter(Boolean)
+          .map((line) => {
+            const [label, value = label] = line.split('=').map((part) => part.trim());
+            return { label, value };
+          });
         const { optionsText: _optionsText, ...rest } = field;
         return { ...rest, options: options.length > 0 ? options : null };
       });
@@ -131,10 +159,11 @@ export default function FormsPage() {
       dataIndex: 'fields',
       width: 280,
       contentWidth: 248,
-      getItems: (fields) => ((fields as CmsForm['fields'] | undefined) ?? []).map((f) => ({
-        key: f.name,
-        label: f.label,
-      })),
+      getItems: (fields) =>
+        ((fields as CmsForm['fields'] | undefined) ?? []).map((f) => ({
+          key: f.name,
+          label: f.label,
+        })),
       tagSize: 'small',
       popoverWidth: 260,
     }),
@@ -146,16 +175,18 @@ export default function FormsPage() {
       actions: (record) => [
         { key: 'data', label: '提交数据', onClick: () => setViewingForm(record) },
         { key: 'preview', label: '预览', onClick: () => setPreviewingForm(record) },
-        ...(canManage ? [
-          { key: 'edit', label: '编辑', onClick: () => modal.openEdit(record) },
-          { key: 'handling', label: '办理策略', onClick: () => policyEditor.open(record.id) },
-          // oxlint-disable-next-line eslint-js/no-restricted-syntax -- 嵌套组件 / 复合操作列，保留 createOperationColumn
-          deleteAction({
-            title: '确定要删除该表单吗？',
-            content: '表单的全部提交数据将一并删除',
-            run: () => deleteMutation.mutateAsync([record.id]),
-          }),
-        ] : []),
+        ...(canManage
+          ? [
+              { key: 'edit', label: '编辑', onClick: () => modal.openEdit(record) },
+              { key: 'handling', label: '办理策略', onClick: () => policyEditor.open(record.id) },
+              // oxlint-disable-next-line eslint-js/no-restricted-syntax -- 嵌套组件 / 复合操作列，保留 createOperationColumn
+              deleteAction({
+                title: '确定要删除该表单吗？',
+                content: '表单的全部提交数据将一并删除',
+                run: () => deleteMutation.mutateAsync([record.id]),
+              }),
+            ]
+          : []),
       ],
     }),
   ];
@@ -163,17 +194,43 @@ export default function FormsPage() {
   return (
     <div className="page-container">
       <SearchToolbar>
-        <CmsSiteSelect value={selectedSiteId} onChange={(v) => { setSiteId(v); setSelection({ site: v ? String(v) : null, feedback: null }); setPage(1); }} width={200} />
+        <CmsSiteSelect
+          value={selectedSiteId}
+          onChange={(v) => {
+            setSiteId(v);
+            setSelection({ site: v ? String(v) : null, feedback: null });
+            setPage(1);
+          }}
+          width={200}
+        />
         {canManage && activeTab === 'forms' ? <CreateButton onClick={modal.openCreate}>新增表单</CreateButton> : null}
       </SearchToolbar>
-      <Tabs collapsible="auto" activeKey={selection.feedback ? 'feedback' : activeTab} onChange={(value) => { setActiveTab(value); if (value !== 'feedback') setSelection((previous) => ({ ...previous, feedback: null })); }}>
-      <TabPane tab="表单配置" itemKey="forms">
-      <ConfigurableTable<CmsForm>
-        columns={columns}
-        {...listTableProps(listQuery, { pagination: buildPagination, empty: '暂无表单；将表单标识填入单页栏目 settings.formCode 即可在前台展示' })}
-      />
-      </TabPane>
-      <TabPane tab="读者反馈办理" itemKey="feedback"><CmsFeedbackList siteId={selectedSiteId} selectedId={selection.feedback ? Number(selection.feedback) : undefined} onSelect={(id) => setSelection({ site: selectedSiteId ? String(selectedSiteId) : null, feedback: id ? String(id) : null })} /></TabPane>
+      <Tabs
+        collapsible="auto"
+        activeKey={selection.feedback ? 'feedback' : activeTab}
+        onChange={(value) => {
+          setActiveTab(value);
+          if (value !== 'feedback') setSelection((previous) => ({ ...previous, feedback: null }));
+        }}
+      >
+        <TabPane tab="表单配置" itemKey="forms">
+          <ConfigurableTable<CmsForm>
+            columns={columns}
+            {...listTableProps(listQuery, {
+              pagination: buildPagination,
+              empty: '暂无表单；将表单标识填入单页栏目 settings.formCode 即可在前台展示',
+            })}
+          />
+        </TabPane>
+        <TabPane tab="读者反馈办理" itemKey="feedback">
+          <CmsFeedbackList
+            siteId={selectedSiteId}
+            selectedId={selection.feedback ? Number(selection.feedback) : undefined}
+            onSelect={(id) =>
+              setSelection({ site: selectedSiteId ? String(selectedSiteId) : null, feedback: id ? String(id) : null })
+            }
+          />
+        </TabPane>
       </Tabs>
       {policyEditor.editor}
 
@@ -184,7 +241,13 @@ export default function FormsPage() {
               <Form.Input field="name" label="表单名称" rules={[{ required: true, message: '请输入表单名称' }]} />
             </Col>
             <Col span={12}>
-              <Form.Input field="code" label="表单标识" disabled={modal.isEdit} placeholder="如 contact（前台提交与栏目绑定用）" rules={[{ required: true, message: '请输入表单标识' }]} />
+              <Form.Input
+                field="code"
+                label="表单标识"
+                disabled={modal.isEdit}
+                placeholder="如 contact（前台提交与栏目绑定用）"
+                rules={[{ required: true, message: '请输入表单标识' }]}
+              />
             </Col>
           </Row>
           <Row gutter={16}>
@@ -195,21 +258,41 @@ export default function FormsPage() {
               <FormStatusRadioGroup />
             </Col>
           </Row>
-          <Form.Input field="notifyEmail" label="通知邮箱" placeholder="收到新提交时通知，多个邮箱用逗号分隔（留空不通知）" />
+          <Form.Input
+            field="notifyEmail"
+            label="通知邮箱"
+            placeholder="收到新提交时通知，多个邮箱用逗号分隔（留空不通知）"
+          />
         </Form.Section>
 
         <Form.Section text="验证码防护">
-          <Form.Select field="captchaProvider" label="验证码策略" style={{ width: '100%' }}
-            optionList={CMS_FORM_CAPTCHA_PROVIDERS.map((value) => ({ value, label: CMS_FORM_CAPTCHA_PROVIDER_LABELS[value] }))} />
+          <Form.Select
+            field="captchaProvider"
+            label="验证码策略"
+            style={{ width: '100%' }}
+            optionList={CMS_FORM_CAPTCHA_PROVIDERS.map((value) => ({
+              value,
+              label: CMS_FORM_CAPTCHA_PROVIDER_LABELS[value],
+            }))}
+          />
           <Row gutter={16}>
             <Col span={12}>
               <Form.Input field="turnstileSiteKey" label="Turnstile Site Key" maxLength={200} />
             </Col>
             <Col span={12}>
-              <FormPasswordInput field="turnstileSecret" label="Turnstile Secret" maxLength={500} placeholder="留空或保留掩码表示不修改" />
+              <FormPasswordInput
+                field="turnstileSecret"
+                label="Turnstile Secret"
+                maxLength={500}
+                placeholder="留空或保留掩码表示不修改"
+              />
             </Col>
           </Row>
-          {modal.isEdit ? <Form.Checkbox field="clearTurnstileSecret" noLabel>清除已配置的 Turnstile Secret</Form.Checkbox> : null}
+          {modal.isEdit ? (
+            <Form.Checkbox field="clearTurnstileSecret" noLabel>
+              清除已配置的 Turnstile Secret
+            </Form.Checkbox>
+          ) : null}
         </Form.Section>
 
         <Form.Section text="表单字段">
@@ -219,22 +302,51 @@ export default function FormsPage() {
                 {arrayFields.map(({ field, key, remove }, index) => (
                   <div
                     key={key}
-                    style={index === arrayFields.length - 1
-                      ? { position: 'relative', paddingBottom: 4 }
-                      : { position: 'relative', borderBottom: '1px solid var(--semi-color-border)', paddingBottom: 16, marginBottom: 16 }}
+                    style={
+                      index === arrayFields.length - 1
+                        ? { position: 'relative', paddingBottom: 4 }
+                        : {
+                            position: 'relative',
+                            borderBottom: '1px solid var(--semi-color-border)',
+                            paddingBottom: 16,
+                            marginBottom: 16,
+                          }
+                    }
                   >
-                    <Button type="danger" theme="borderless" icon={<Trash2 size={14} />} onClick={() => remove()} aria-label="删除字段" style={{ position: 'absolute', top: 0, right: 0 }} />
+                    <Button
+                      type="danger"
+                      theme="borderless"
+                      icon={<Trash2 size={14} />}
+                      onClick={() => remove()}
+                      aria-label="删除字段"
+                      style={{ position: 'absolute', top: 0, right: 0 }}
+                    />
                     <Row gutter={16} style={{ paddingRight: 40 }}>
                       <Col span={12}>
-                        <Form.Input field={`${field}[name]`} label="字段标识" placeholder="英文，如 venue"
-                          rules={[{ required: true, message: '必填' }, { pattern: /^[a-z][a-z0-9-]*$/, message: '小写字母开头，仅含小写字母/数字/中划线' }]} />
+                        <Form.Input
+                          field={`${field}[name]`}
+                          label="字段标识"
+                          placeholder="英文，如 venue"
+                          rules={[
+                            { required: true, message: '必填' },
+                            { pattern: /^[a-z][a-z0-9-]*$/, message: '小写字母开头，仅含小写字母/数字/中划线' },
+                          ]}
+                        />
                       </Col>
                       <Col span={12}>
-                        <Form.Input field={`${field}[label]`} label="字段名称"
-                          rules={[{ required: true, message: '必填' }]} />
+                        <Form.Input
+                          field={`${field}[label]`}
+                          label="字段名称"
+                          rules={[{ required: true, message: '必填' }]}
+                        />
                       </Col>
                       <Col span={12}>
-                        <Form.Select field={`${field}[fieldType]`} label="字段类型" initValue="text" optionList={FIELD_TYPE_OPTIONS} />
+                        <Form.Select
+                          field={`${field}[fieldType]`}
+                          label="字段类型"
+                          initValue="text"
+                          optionList={FIELD_TYPE_OPTIONS}
+                        />
                       </Col>
                       <Col span={12}>
                         <Form.Input field={`${field}[errorMessage]`} label="自定义错误提示" />
@@ -252,18 +364,31 @@ export default function FormsPage() {
                         <Form.InputNumber field={`${field}[max]`} label="数字最大值" />
                       </Col>
                       <Col span={24}>
-                        <Form.Input field={`${field}[pattern]`} label="校验规则" placeholder="RE2 规则，如 ^[A-Z]{2}-\\d{4}$" />
+                        <Form.Input
+                          field={`${field}[pattern]`}
+                          label="校验规则"
+                          placeholder="RE2 规则，如 ^[A-Z]{2}-\\d{4}$"
+                        />
                       </Col>
                       <Col span={24}>
-                        <Form.TextArea field={`${field}[optionsText]`} label="选项说明" rows={2} placeholder="选项（select/radio），每行：显示名=值" />
+                        <Form.TextArea
+                          field={`${field}[optionsText]`}
+                          label="选项说明"
+                          rows={2}
+                          placeholder="选项（select/radio），每行：显示名=值"
+                        />
                       </Col>
                     </Row>
                     <div style={{ display: 'flex', gap: 16, alignItems: 'center', margin: '4px 0' }}>
-                      <Form.Checkbox field={`${field}[required]`} noLabel>必填</Form.Checkbox>
+                      <Form.Checkbox field={`${field}[required]`} noLabel>
+                        必填
+                      </Form.Checkbox>
                     </div>
                   </div>
                 ))}
-                <Button icon={<Plus size={14} />} onClick={() => add()}>添加字段</Button>
+                <Button icon={<Plus size={14} />} onClick={() => add()}>
+                  添加字段
+                </Button>
                 <Typography.Text type="secondary" size="small" style={{ display: 'block', marginTop: 8 }}>
                   自定义规则由服务端 RE2JS 线性时间引擎编译执行（最长 200 字符）；不支持反向引用等非 RE2 语法。
                 </Typography.Text>
@@ -287,15 +412,39 @@ export default function FormsPage() {
             {previewingForm.fields.map((field) => {
               const label = { text: field.label, style: { overflowWrap: 'anywhere' } } as const;
               if (field.fieldType === 'textarea') {
-                return <Form.TextArea key={field.name} field={field.name} label={label} placeholder={field.errorMessage ?? undefined} />;
+                return (
+                  <Form.TextArea
+                    key={field.name}
+                    field={field.name}
+                    label={label}
+                    placeholder={field.errorMessage ?? undefined}
+                  />
+                );
               }
               if (field.fieldType === 'select') {
-                return <Form.Select key={field.name} field={field.name} label={label} optionList={field.options ?? []} style={{ width: '100%' }} />;
+                return (
+                  <Form.Select
+                    key={field.name}
+                    field={field.name}
+                    label={label}
+                    optionList={field.options ?? []}
+                    style={{ width: '100%' }}
+                  />
+                );
               }
               if (field.fieldType === 'radio') {
-                return <Form.RadioGroup key={field.name} field={field.name} label={label} options={field.options ?? []} />;
+                return (
+                  <Form.RadioGroup key={field.name} field={field.name} label={label} options={field.options ?? []} />
+                );
               }
-              return <Form.Input key={field.name} field={field.name} label={label} type={field.fieldType === 'email' ? 'email' : field.fieldType === 'number' ? 'number' : 'text'} />;
+              return (
+                <Form.Input
+                  key={field.name}
+                  field={field.name}
+                  label={label}
+                  type={field.fieldType === 'email' ? 'email' : field.fieldType === 'number' ? 'number' : 'text'}
+                />
+              );
             })}
             <Typography.Text type="tertiary">
               验证码：{CMS_FORM_CAPTCHA_PROVIDER_LABELS[previewingForm.captchaProvider]}

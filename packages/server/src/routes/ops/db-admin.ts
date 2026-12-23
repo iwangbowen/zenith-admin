@@ -41,15 +41,31 @@ import {
   deleteQueryFavorite,
 } from '../../services/ops/db-admin.service';
 
-
 import { previewTableImport, submitTableImport } from '../../services/ops/table-import';
 
 import { attachmentDisposition } from '../../lib/content-disposition';
 import { readStoredFile } from '../../lib/file-storage';
 import { lazyService } from '../../lib/lazy-service';
-const { getActiveConnections, cancelBackend, terminateBackend, getTableMaintenance, runTableMaintenance, refreshMatview, getIndexHealth, listDbObjects, getSchemaDrift } = lazyService(() => import('../../services/ops/db-admin-ops.service'));
+const {
+  getActiveConnections,
+  cancelBackend,
+  terminateBackend,
+  getTableMaintenance,
+  runTableMaintenance,
+  refreshMatview,
+  getIndexHealth,
+  listDbObjects,
+  getSchemaDrift,
+} = lazyService(() => import('../../services/ops/db-admin-ops.service'));
 const { getDbTerminalAvailability } = lazyService(() => import('../../services/ops/db-admin-terminal.service'));
-const { createDbBackup, deleteDbBackup, getDbBackupBeforeAudit, markDbBackupFailed, getDbBackupFileForDownload, listDbBackups } = lazyService(() => import('../../services/ops/db-admin-backups.service'));
+const {
+  createDbBackup,
+  deleteDbBackup,
+  getDbBackupBeforeAudit,
+  markDbBackupFailed,
+  getDbBackupFileForDownload,
+  listDbBackups,
+} = lazyService(() => import('../../services/ops/db-admin-backups.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 
@@ -147,7 +163,10 @@ const exportBrowseCsvRoute = defineContractRoute(dbAdminContract.exportBrowseCsv
     const body = c.req.valid('json');
     await requireWherePermission(c.get('user'), body.where);
     const stream = await streamTableBrowseCsv(schema, name, body, body.mode);
-    return new Response(stream, { status: 200, headers: downloadHeaders('text/csv; charset=utf-8', `${schema}_${name}_filtered.csv`) });
+    return new Response(stream, {
+      status: 200,
+      headers: downloadHeaders('text/csv; charset=utf-8', `${schema}_${name}_filtered.csv`),
+    });
   },
 });
 
@@ -285,7 +304,10 @@ const exportQueryCsvRoute = defineContractRoute(dbAdminContract.exportQueryCsv, 
   handler: async (c) => {
     const { sql } = c.req.valid('json');
     const stream = await exportQueryCsv(sql);
-    return new Response(stream, { status: 200, headers: downloadHeaders('text/csv; charset=utf-8', `query_${Date.now()}.csv`) });
+    return new Response(stream, {
+      status: 200,
+      headers: downloadHeaders('text/csv; charset=utf-8', `query_${Date.now()}.csv`),
+    });
   },
 });
 
@@ -294,7 +316,10 @@ const exportQueryJsonRoute = defineContractRoute(dbAdminContract.exportQueryJson
   handler: async (c) => {
     const { sql } = c.req.valid('json');
     const stream = await exportQueryJson(sql);
-    return new Response(stream, { status: 200, headers: downloadHeaders('application/json; charset=utf-8', `query_${Date.now()}.json`) });
+    return new Response(stream, {
+      status: 200,
+      headers: downloadHeaders('application/json; charset=utf-8', `query_${Date.now()}.json`),
+    });
   },
 });
 

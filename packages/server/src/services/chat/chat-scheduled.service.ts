@@ -11,21 +11,35 @@ import logger from '../../lib/logger';
 import { sendMessage } from './chat.service';
 import type { ChatMessageExtra, ChatScheduledMessage, SendChatMessageInput } from '@zenith/shared/chat';
 import { buildWhere } from '../../lib/where-helpers';
-import { collectScheduledJobs, listOverdueScheduledJobs, type ScheduledMonitorQuery } from '../../lib/job-monitor/scheduled';
+import {
+  collectScheduledJobs,
+  listOverdueScheduledJobs,
+  type ScheduledMonitorQuery,
+} from '../../lib/job-monitor/scheduled';
 
 export function chatScheduledMessageDueCondition(asOf: Date) {
   return and(eq(chatScheduledMessages.status, 'pending'), lte(chatScheduledMessages.scheduledAt, asOf));
 }
 
 const scheduledMonitor: ScheduledMonitorQuery = {
-  key: 'chat-message', label: '聊天定时消息', table: chatScheduledMessages, due: chatScheduledMessageDueCondition,
-  id: chatScheduledMessages.id, title: sql`'聊天定时消息 #' || ${chatScheduledMessages.id}`, status: chatScheduledMessages.status,
-  dueAt: chatScheduledMessages.scheduledAt, dateColumn: chatScheduledMessages.scheduledAt,
+  key: 'chat-message',
+  label: '聊天定时消息',
+  table: chatScheduledMessages,
+  due: chatScheduledMessageDueCondition,
+  id: chatScheduledMessages.id,
+  title: sql`'聊天定时消息 #' || ${chatScheduledMessages.id}`,
+  status: chatScheduledMessages.status,
+  dueAt: chatScheduledMessages.scheduledAt,
+  dateColumn: chatScheduledMessages.scheduledAt,
   drillDown: { path: '/chat', label: '查看会话中心' },
 };
 
-export function getChatScheduledHealth() { return collectScheduledJobs(scheduledMonitor); }
-export function listOverdueChatScheduled(limit: number) { return listOverdueScheduledJobs(scheduledMonitor, limit); }
+export function getChatScheduledHealth() {
+  return collectScheduledJobs(scheduledMonitor);
+}
+export function listOverdueChatScheduled(limit: number) {
+  return listOverdueScheduledJobs(scheduledMonitor, limit);
+}
 
 const MAX_PENDING_PER_USER = 20;
 const MAX_AHEAD_DAYS = 30;
@@ -54,16 +68,19 @@ async function resolveConversationNames(convIds: number[], viewerId: number): Pr
     columns: { id: true, type: true, name: true },
   });
   const directIds = convs.filter((c) => c.type === 'direct').map((c) => c.id);
-  const targetRows = directIds.length > 0
-    ? await db
-        .select({ conversationId: chatConversationMembers.conversationId, nickname: users.nickname })
-        .from(chatConversationMembers)
-        .innerJoin(users, eq(chatConversationMembers.userId, users.id))
-        .where(and(
-          inArray(chatConversationMembers.conversationId, directIds),
-          ne(chatConversationMembers.userId, viewerId),
-        ))
-    : [];
+  const targetRows =
+    directIds.length > 0
+      ? await db
+          .select({ conversationId: chatConversationMembers.conversationId, nickname: users.nickname })
+          .from(chatConversationMembers)
+          .innerJoin(users, eq(chatConversationMembers.userId, users.id))
+          .where(
+            and(
+              inArray(chatConversationMembers.conversationId, directIds),
+              ne(chatConversationMembers.userId, viewerId),
+            ),
+          )
+      : [];
   const directNameMap = new Map(targetRows.map((r) => [r.conversationId, r.nickname]));
   return new Map(convs.map((c) => [c.id, c.type === 'group' ? c.name : (directNameMap.get(c.id) ?? null)]));
 }
@@ -95,29 +112,34 @@ export async function createScheduledMessage(
     throw new HTTPException(400, { message: `定时时间最多提前 ${MAX_AHEAD_DAYS} 天` });
   }
 
-  const pendingCount = await db.$count(chatScheduledMessages, and(
-    eq(chatScheduledMessages.senderId, me.userId),
-    eq(chatScheduledMessages.status, 'pending'),
-  ));
+  const pendingCount = await db.$count(
+    chatScheduledMessages,
+    and(eq(chatScheduledMessages.senderId, me.userId), eq(chatScheduledMessages.status, 'pending')),
+  );
   if (pendingCount >= MAX_PENDING_PER_USER) {
     throw new HTTPException(400, { message: `待发送的定时消息最多 ${MAX_PENDING_PER_USER} 条` });
   }
 
-  const [row] = await db.insert(chatScheduledMessages).values({
-    conversationId,
-    senderId: me.userId,
-    type: 'text',
-    content: input.content,
-    extra: input.extra ?? null,
-    scheduledAt,
-  }).returning();
+  const [row] = await db
+    .insert(chatScheduledMessages)
+    .values({
+      conversationId,
+      senderId: me.userId,
+      type: 'text',
+      content: input.content,
+      extra: input.extra ?? null,
+      scheduledAt,
+    })
+    .returning();
 
   const names = await resolveConversationNames([conversationId], me.userId);
   return mapScheduled(row, names.get(conversationId) ?? null);
 }
 
 /** 我的定时消息列表（默认全部状态，最近优先） */
-export async function listMyScheduledMessages(status?: ChatScheduledMessage['status']): Promise<ChatScheduledMessage[]> {
+export async function listMyScheduledMessages(
+  status?: ChatScheduledMessage['status'],
+): Promise<ChatScheduledMessage[]> {
   const me = currentUser();
   const rows = await db.query.chatScheduledMessages.findMany({
     where: buildWhere(
@@ -139,9 +161,7 @@ export async function cancelScheduledMessage(id: number): Promise<void> {
   });
   const scheduled = requireRow(row, '定时消息不存在');
   if (scheduled.status !== 'pending') throw new HTTPException(400, { message: '仅待发送的定时消息可取消' });
-  await db.update(chatScheduledMessages)
-    .set({ status: 'canceled' })
-    .where(eq(chatScheduledMessages.id, id));
+  await db.update(chatScheduledMessages).set({ status: 'canceled' }).where(eq(chatScheduledMessages.id, id));
 }
 
 /**
@@ -171,13 +191,15 @@ export async function dispatchDueScheduledMessages(): Promise<void> {
         { userId: sender.id, username: sender.username, roles: [], tenantId: sender.tenantId },
         () => sendMessage(row.conversationId, input),
       );
-      await db.update(chatScheduledMessages)
+      await db
+        .update(chatScheduledMessages)
         .set({ status: 'sent', sentMessageId: msg.id, failReason: null })
         .where(eq(chatScheduledMessages.id, row.id));
     } catch (err) {
       const reason = err instanceof Error ? err.message : String(err);
       logger.error(`[chat-scheduled] dispatch failed (id ${row.id}): ${reason}`);
-      await db.update(chatScheduledMessages)
+      await db
+        .update(chatScheduledMessages)
         .set({ status: 'failed', failReason: reason.slice(0, 255) })
         .where(eq(chatScheduledMessages.id, row.id));
     }

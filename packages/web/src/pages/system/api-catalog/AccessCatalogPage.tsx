@@ -8,7 +8,12 @@ import { StatCard, StatGrid, StatGridSkeleton } from '@/components/charts/StatCa
 import UserSelect from '@/components/UserSelect';
 import { FilterSelect } from '@/components/search-filters';
 import { config } from '@/config';
-import { apiCatalogKeys, useApiCatalog, useRolePermissionSets, useUserPermissionSet } from '@/hooks/queries/permission-matrix';
+import {
+  apiCatalogKeys,
+  useApiCatalog,
+  useRolePermissionSets,
+  useUserPermissionSet,
+} from '@/hooks/queries/permission-matrix';
 import { useEventCallback } from '@/hooks/useEventCallback';
 import { useListSearch } from '@/hooks/useListSearch';
 import { usePermission } from '@/hooks/usePermission';
@@ -47,13 +52,22 @@ const STAT_FILTERS: Record<StatKey, StatFilter> = {
 const CLEARED_STAT_FILTER: StatFilter = { security: undefined, accessKind: undefined, otherCredential: undefined };
 
 function activeStatOf(filters: CatalogFilters): StatKey | null {
-  return (Object.keys(STAT_FILTERS) as StatKey[]).find((key) => {
-    const spec = STAT_FILTERS[key];
-    return filters.security === spec.security && filters.accessKind === spec.accessKind && filters.otherCredential === spec.otherCredential;
-  }) ?? null;
+  return (
+    (Object.keys(STAT_FILTERS) as StatKey[]).find((key) => {
+      const spec = STAT_FILTERS[key];
+      return (
+        filters.security === spec.security &&
+        filters.accessKind === spec.accessKind &&
+        filters.otherCredential === spec.otherCredential
+      );
+    }) ?? null
+  );
 }
 
-const VERDICT_OPTIONS = (Object.keys(VERDICT_LABELS) as OperationVerdict[]).map((value) => ({ value, label: VERDICT_LABELS[value] }));
+const VERDICT_OPTIONS = (Object.keys(VERDICT_LABELS) as OperationVerdict[]).map((value) => ({
+  value,
+  label: VERDICT_LABELS[value],
+}));
 
 /**
  * 接口目录：全部契约操作的名称 / 地址 / 方法 / 认证 / 权限码 / 审计 / 功能门控，
@@ -79,13 +93,15 @@ export default function AccessCatalogPage() {
   const loading = catalogQuery.isFetching;
   const initialLoading = catalogQuery.isLoading;
   const { refetch: refetchCatalog } = catalogQuery;
-  const refreshCatalog = useCallback(() => { void refetchCatalog(); }, [refetchCatalog]);
+  const refreshCatalog = useCallback(() => {
+    void refetchCatalog();
+  }, [refetchCatalog]);
 
   const rolesQuery = useRolePermissionSets();
   const userQuery = useUserPermissionSet(subjectKind === 'user' ? userId : null);
   const roles = rolesQuery.data ?? [];
-  const role = subjectKind === 'role' ? roles.find((r) => r.id === roleId) ?? null : null;
-  const user = subjectKind === 'user' ? userQuery.data ?? null : null;
+  const role = subjectKind === 'role' ? (roles.find((r) => r.id === roleId) ?? null) : null;
+  const user = subjectKind === 'user' ? (userQuery.data ?? null) : null;
   const subjectSummary = role ?? user;
   const subject = useMemo<PermissionSubject | null>(() => {
     if (!subjectSummary) return null;
@@ -104,9 +120,12 @@ export default function AccessCatalogPage() {
   const handleSort = useEventCallback((change: Parameters<typeof changeSort>[0]) => changeSort(change, resetPage));
   // 目录过滤在浏览器内完成：用 transition 让表格先进入 loading，再提交过滤结果
   const [isFiltering, startFilteringTransition] = useTransition();
-  const applyFilterSearch = useCallback((params: CatalogFilters) => {
-    startFilteringTransition(() => applySearch(params));
-  }, [applySearch, startFilteringTransition]);
+  const applyFilterSearch = useCallback(
+    (params: CatalogFilters) => {
+      startFilteringTransition(() => applySearch(params));
+    },
+    [applySearch, startFilteringTransition],
+  );
   const searchBar = {
     ...search,
     handleSearch: () => startFilteringTransition(search.handleSearch),
@@ -119,13 +138,23 @@ export default function AccessCatalogPage() {
     if (!subject) return null;
     const map = new Map<string, OperationVerdict | null>();
     for (const row of rows) {
-      map.set(row.key, row.security === 'bearer' && row.accessKind !== null
-        ? judgeOperation({ accessKind: row.accessKind, permissions: row.permissions, platformOnly: row.platformOnly }, subject, { multiTenant: config.multiTenantMode })
-        : null);
+      map.set(
+        row.key,
+        row.security === 'bearer' && row.accessKind !== null
+          ? judgeOperation(
+              { accessKind: row.accessKind, permissions: row.permissions, platformOnly: row.platformOnly },
+              subject,
+              { multiTenant: config.multiTenantMode },
+            )
+          : null,
+      );
     }
     return map;
   }, [rows, subject]);
-  const verdictOf = useMemo(() => (verdicts ? (row: CatalogRow) => verdicts.get(row.key) ?? null : undefined), [verdicts]);
+  const verdictOf = useMemo(
+    () => (verdicts ? (row: CatalogRow) => verdicts.get(row.key) ?? null : undefined),
+    [verdicts],
+  );
   const verdictCounts = useMemo(() => {
     const result: Record<OperationVerdict, number> = { allowed: 0, denied: 0, 'platform-only': 0 };
     if (verdicts) for (const verdict of verdicts.values()) if (verdict) result[verdict] += 1;
@@ -135,10 +164,16 @@ export default function AccessCatalogPage() {
   const verdictFilter = verdictOf ? submittedParams.verdict : undefined;
   // 关键字过滤带拼音匹配，2,400 行一遍 ~60–90 ms：只在条件 / 数据 / 词典就绪时重算，
   // 输入草稿、翻页、开关详情抽屉这类无关渲染不再触发；pinyinReady 仅作为重算信号
-  const filtered = useMemo(() => rows.filter((row) =>
-    matchesCatalogFilters(row, submittedParams) && (verdictFilter === undefined || verdictOf?.(row) === verdictFilter)),
-  // oxlint-disable-next-line react/exhaustive-deps
-  [rows, submittedParams, verdictFilter, verdictOf, pinyinReady]);
+  const filtered = useMemo(
+    () =>
+      rows.filter(
+        (row) =>
+          matchesCatalogFilters(row, submittedParams) &&
+          (verdictFilter === undefined || verdictOf?.(row) === verdictFilter),
+      ),
+    // oxlint-disable-next-line react/exhaustive-deps
+    [rows, submittedParams, verdictFilter, verdictOf, pinyinReady],
+  );
   const sorted = useMemo(() => {
     const { sortBy, sortOrder } = sort;
     if (!sortBy) return filtered;
@@ -173,7 +208,8 @@ export default function AccessCatalogPage() {
 
   const summaryText = (() => {
     if (initialLoading) return '';
-    if (subject) return `${verdictFilter ? VERDICT_LABELS[verdictFilter] : '全部'} ${filtered.length} / ${rows.length} 个接口`;
+    if (subject)
+      return `${verdictFilter ? VERDICT_LABELS[verdictFilter] : '全部'} ${filtered.length} / ${rows.length} 个接口`;
     if (hasActiveFilter(submittedParams)) return `匹配 ${filtered.length} / ${rows.length} 个接口`;
     return `共 ${rows.length} 个接口，由契约声明派生`;
   })();
@@ -182,85 +218,183 @@ export default function AccessCatalogPage() {
     <div className="page-container">
       <Tabs collapsible="auto" activeKey={activeTab} onChange={setActiveTab}>
         <TabPane tab="接口目录" itemKey="interfaces">
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 12 }}>
-        <Typography.Text strong>查看主体</Typography.Text>
-        <RadioGroup type="button" value={subjectKind} onChange={(e) => switchSubjectKind(e.target.value as SubjectKind)}>
-          <Radio value="role">按角色</Radio>
-          <Radio value="user">按用户</Radio>
-        </RadioGroup>
-        {subjectKind === 'role' ? (
-          <Select
-            placeholder="选择角色，查看它能调用哪些接口"
-            filter
-            showClear
-            loading={rolesQuery.isPending}
-            value={roleId ?? undefined}
-            onChange={(v) => selectSubject({ roleId: typeof v === 'number' ? v : null })}
-            optionList={roles.map((r) => ({ value: r.id, label: `${r.name}（${r.code}）` }))}
-            style={{ width: 280 }}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 12 }}>
+            <Typography.Text strong>查看主体</Typography.Text>
+            <RadioGroup
+              type="button"
+              value={subjectKind}
+              onChange={(e) => switchSubjectKind(e.target.value as SubjectKind)}
+            >
+              <Radio value="role">按角色</Radio>
+              <Radio value="user">按用户</Radio>
+            </RadioGroup>
+            {subjectKind === 'role' ? (
+              <Select
+                placeholder="选择角色，查看它能调用哪些接口"
+                filter
+                showClear
+                loading={rolesQuery.isPending}
+                value={roleId ?? undefined}
+                onChange={(v) => selectSubject({ roleId: typeof v === 'number' ? v : null })}
+                optionList={roles.map((r) => ({ value: r.id, label: `${r.name}（${r.code}）` }))}
+                style={{ width: 280 }}
+              />
+            ) : (
+              <UserSelect
+                placeholder="选择用户，查看他能调用哪些接口"
+                showClear
+                disabled={!canPickUser}
+                value={userId ?? undefined}
+                onChange={(v) => selectSubject({ userId: typeof v === 'number' ? v : null })}
+                style={{ width: 280 }}
+              />
+            )}
+            {subjectSummary && (
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                {subjectSummary.superAdmin ? (
+                  <Tag size="small" color="violet">
+                    平台超管 · 全部放行
+                  </Tag>
+                ) : (
+                  <Typography.Text type="tertiary">持有 {subjectSummary.permissions.length} 个权限码</Typography.Text>
+                )}
+                {user?.roles.map((r) => (
+                  <Tag key={r.id} size="small">
+                    {r.name}
+                  </Tag>
+                ))}
+              </span>
+            )}
+          </div>
+          {subjectKind === 'user' && !canPickUser && (
+            <Banner
+              type="info"
+              closeIcon={null}
+              description="按用户查看需要「用户管理 → 查询」权限以检索用户。"
+              style={{ marginBottom: 12 }}
+            />
+          )}
+
+          {initialLoading ? (
+            <StatGridSkeleton count={verdictOf ? 4 : 6} minItemWidth={150} gap={12} style={{ marginBottom: 12 }} />
+          ) : verdictOf ? (
+            <StatGrid minItemWidth={150} gap={12} style={{ marginBottom: 12 }}>
+              <StatCard
+                title="全部接口"
+                value={stats.total}
+                icon={<Layers size={16} />}
+                sub={`其中 ${stats.public + stats.otherCredential} 个不经权限码门禁`}
+              />
+              <StatCard
+                title="可调用"
+                value={verdictCounts.allowed}
+                icon={<CircleCheck size={16} />}
+                accent="var(--semi-color-success)"
+                onClick={() => toggleVerdict('allowed')}
+                active={verdictFilter === 'allowed'}
+              />
+              <StatCard
+                title="无权限"
+                value={verdictCounts.denied}
+                icon={<CircleSlash size={16} />}
+                accent="var(--semi-color-danger)"
+                onClick={() => toggleVerdict('denied')}
+                active={verdictFilter === 'denied'}
+              />
+              <StatCard
+                title="仅平台超管"
+                value={verdictCounts['platform-only']}
+                icon={<ShieldCheck size={16} />}
+                accent="rgb(var(--semi-violet-5))"
+                onClick={() => toggleVerdict('platform-only')}
+                active={verdictFilter === 'platform-only'}
+              />
+            </StatGrid>
+          ) : (
+            <StatGrid minItemWidth={150} gap={12} style={{ marginBottom: 12 }}>
+              <StatCard title="全部接口" value={stats.total} icon={<Layers size={16} />} />
+              <StatCard
+                title="需权限码"
+                value={stats.permission}
+                icon={<KeyRound size={16} />}
+                accent="var(--semi-color-primary)"
+                onClick={() => toggleStat('permission')}
+                active={activeStat === 'permission'}
+              />
+              <StatCard
+                title="登录即可"
+                value={stats.authenticated}
+                icon={<Lock size={16} />}
+                onClick={() => toggleStat('authenticated')}
+                active={activeStat === 'authenticated'}
+              />
+              <StatCard
+                title="仅平台超管"
+                value={stats.platform}
+                icon={<ShieldCheck size={16} />}
+                accent="rgb(var(--semi-violet-5))"
+                onClick={() => toggleStat('platform')}
+                active={activeStat === 'platform'}
+              />
+              <StatCard
+                title="公开接口"
+                value={stats.public}
+                icon={<Globe size={16} />}
+                accent="var(--semi-color-warning)"
+                onClick={() => toggleStat('public')}
+                active={activeStat === 'public'}
+              />
+              <StatCard
+                title="其他凭证"
+                value={stats.otherCredential}
+                sub="会员令牌 / 设备签名 / 开放网关"
+                icon={<Fingerprint size={16} />}
+                onClick={() => toggleStat('otherCredential')}
+                active={activeStat === 'otherCredential'}
+              />
+            </StatGrid>
+          )}
+
+          <ApiCatalogSearchBar
+            rows={rows}
+            permissionLabels={permissionLabels}
+            search={searchBar}
+            extraFilters={
+              verdictOf ? (
+                <FilterSelect
+                  placeholder="全部判定"
+                  items={VERDICT_OPTIONS}
+                  {...searchBar.bind('verdict')}
+                  width={120}
+                />
+              ) : undefined
+            }
+            extra={
+              <Typography.Text type="tertiary" size="small">
+                {summaryText}
+              </Typography.Text>
+            }
           />
-        ) : (
-          <UserSelect
-            placeholder="选择用户，查看他能调用哪些接口"
-            showClear
-            disabled={!canPickUser}
-            value={userId ?? undefined}
-            onChange={(v) => selectSubject({ userId: typeof v === 'number' ? v : null })}
-            style={{ width: 280 }}
+
+          <ApiCatalogTable
+            rows={pageRows}
+            sortColumn={sortColumn}
+            onChange={handleSort}
+            permissionLabels={permissionLabels}
+            pagination={pagination}
+            loading={tableLoading}
+            onRefresh={refreshCatalog}
+            refreshLoading={catalogQuery.isFetching}
+            onOpen={setSelected}
+            verdictOf={verdictOf}
           />
-        )}
-        {subjectSummary && (
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-            {subjectSummary.superAdmin
-              ? <Tag size="small" color="violet">平台超管 · 全部放行</Tag>
-              : <Typography.Text type="tertiary">持有 {subjectSummary.permissions.length} 个权限码</Typography.Text>}
-            {user?.roles.map((r) => <Tag key={r.id} size="small">{r.name}</Tag>)}
-          </span>
-        )}
-      </div>
-      {subjectKind === 'user' && !canPickUser && (
-        <Banner type="info" closeIcon={null} description="按用户查看需要「用户管理 → 查询」权限以检索用户。" style={{ marginBottom: 12 }} />
-      )}
-
-      {initialLoading ? <StatGridSkeleton count={verdictOf ? 4 : 6} minItemWidth={150} gap={12} style={{ marginBottom: 12 }} /> : verdictOf ? (
-        <StatGrid minItemWidth={150} gap={12} style={{ marginBottom: 12 }}>
-          <StatCard title="全部接口" value={stats.total} icon={<Layers size={16} />} sub={`其中 ${stats.public + stats.otherCredential} 个不经权限码门禁`} />
-          <StatCard title="可调用" value={verdictCounts.allowed} icon={<CircleCheck size={16} />} accent="var(--semi-color-success)" onClick={() => toggleVerdict('allowed')} active={verdictFilter === 'allowed'} />
-          <StatCard title="无权限" value={verdictCounts.denied} icon={<CircleSlash size={16} />} accent="var(--semi-color-danger)" onClick={() => toggleVerdict('denied')} active={verdictFilter === 'denied'} />
-          <StatCard title="仅平台超管" value={verdictCounts['platform-only']} icon={<ShieldCheck size={16} />} accent="rgb(var(--semi-violet-5))" onClick={() => toggleVerdict('platform-only')} active={verdictFilter === 'platform-only'} />
-        </StatGrid>
-      ) : (
-        <StatGrid minItemWidth={150} gap={12} style={{ marginBottom: 12 }}>
-          <StatCard title="全部接口" value={stats.total} icon={<Layers size={16} />} />
-          <StatCard title="需权限码" value={stats.permission} icon={<KeyRound size={16} />} accent="var(--semi-color-primary)" onClick={() => toggleStat('permission')} active={activeStat === 'permission'} />
-          <StatCard title="登录即可" value={stats.authenticated} icon={<Lock size={16} />} onClick={() => toggleStat('authenticated')} active={activeStat === 'authenticated'} />
-          <StatCard title="仅平台超管" value={stats.platform} icon={<ShieldCheck size={16} />} accent="rgb(var(--semi-violet-5))" onClick={() => toggleStat('platform')} active={activeStat === 'platform'} />
-          <StatCard title="公开接口" value={stats.public} icon={<Globe size={16} />} accent="var(--semi-color-warning)" onClick={() => toggleStat('public')} active={activeStat === 'public'} />
-          <StatCard title="其他凭证" value={stats.otherCredential} sub="会员令牌 / 设备签名 / 开放网关" icon={<Fingerprint size={16} />} onClick={() => toggleStat('otherCredential')} active={activeStat === 'otherCredential'} />
-        </StatGrid>
-      )}
-
-      <ApiCatalogSearchBar
-        rows={rows}
-        permissionLabels={permissionLabels}
-        search={searchBar}
-        extraFilters={verdictOf ? <FilterSelect placeholder="全部判定" items={VERDICT_OPTIONS} {...searchBar.bind('verdict')} width={120} /> : undefined}
-        extra={<Typography.Text type="tertiary" size="small">{summaryText}</Typography.Text>}
-      />
-
-      <ApiCatalogTable
-        rows={pageRows}
-        sortColumn={sortColumn}
-        onChange={handleSort}
-        permissionLabels={permissionLabels}
-        pagination={pagination}
-        loading={tableLoading}
-        onRefresh={refreshCatalog}
-        refreshLoading={catalogQuery.isFetching}
-        onOpen={setSelected}
-        verdictOf={verdictOf}
-      />
-      <ApiOperationSheet row={selected} permissionLabels={permissionLabels} byPermission={byPermission} onClose={() => setSelected(null)} onOpen={setSelected} />
+          <ApiOperationSheet
+            row={selected}
+            permissionLabels={permissionLabels}
+            byPermission={byPermission}
+            onClose={() => setSelected(null)}
+            onOpen={setSelected}
+          />
         </TabPane>
         <TabPane tab="权限目录" itemKey="permissions">
           <PermissionDirectoryTab />

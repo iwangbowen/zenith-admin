@@ -15,8 +15,16 @@ export interface MfaHandoffState {
 export function readMfaHandoff(state: unknown): MfaHandoffState | null {
   if (!state || typeof state !== 'object') return null;
   const { mfaChallenge, sessionConflict, redirectTo } = state as Partial<MfaHandoffState>;
-  const validChallenge = !!mfaChallenge && typeof mfaChallenge === 'object' && mfaChallenge.mfaRequired === true && typeof mfaChallenge.challengeId === 'string';
-  const validConflict = !!sessionConflict && typeof sessionConflict === 'object' && sessionConflict.sessionConflict === true && typeof sessionConflict.ticket === 'string';
+  const validChallenge =
+    !!mfaChallenge &&
+    typeof mfaChallenge === 'object' &&
+    mfaChallenge.mfaRequired === true &&
+    typeof mfaChallenge.challengeId === 'string';
+  const validConflict =
+    !!sessionConflict &&
+    typeof sessionConflict === 'object' &&
+    sessionConflict.sessionConflict === true &&
+    typeof sessionConflict.ticket === 'string';
   if (!validChallenge && !validConflict) return null;
   return {
     mfaChallenge: validChallenge ? mfaChallenge : undefined,
@@ -27,7 +35,9 @@ export function readMfaHandoff(state: unknown): MfaHandoffState | null {
 
 /** 登录结果里的非终态分支（MFA 挑战 / 会话冲突）转成交接数据；已签发 token 的结果返回 null */
 export function handoffFromLoginResult(result: object, redirectTo: string | null | undefined): MfaHandoffState | null {
-  if ('mfaRequired' in result && result.mfaRequired === true) return { mfaChallenge: result as MfaLoginChallenge, redirectTo: redirectTo ?? null };
-  if ('sessionConflict' in result && result.sessionConflict === true) return { sessionConflict: result as SessionConflict, redirectTo: redirectTo ?? null };
+  if ('mfaRequired' in result && result.mfaRequired === true)
+    return { mfaChallenge: result as MfaLoginChallenge, redirectTo: redirectTo ?? null };
+  if ('sessionConflict' in result && result.sessionConflict === true)
+    return { sessionConflict: result as SessionConflict, redirectTo: redirectTo ?? null };
   return null;
 }

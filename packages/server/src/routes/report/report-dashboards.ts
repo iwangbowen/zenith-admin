@@ -1,5 +1,9 @@
 import { OpenAPIHono, z } from '@hono/zod-openapi';
-import { reportDashboardContract, reportDashboardRevisionConflictSchema, type ReportWidget } from '@zenith/shared/report';
+import {
+  reportDashboardContract,
+  reportDashboardRevisionConflictSchema,
+  type ReportWidget,
+} from '@zenith/shared/report';
 import { setAuditBeforeData } from '../../middleware/guard';
 import { defineContractRoute } from '../../lib/contract-route';
 import { ErrorResponse, jsonContent, okBody, validationHook, errBody } from '../../lib/openapi-schemas';
@@ -18,8 +22,6 @@ import {
   updateDashboardDraft,
 } from '../../services/report/report-dashboard.service';
 
-
-
 import { mountCrud } from '../_crud';
 import { lazyService } from '../../lib/lazy-service';
 const { offlineDashboard, publishDashboard } = lazyService(() => import('../../services/report/report-ops.service'));
@@ -31,11 +33,13 @@ const router = new OpenAPIHono({ defaultHook: validationHook });
 /** 乐观锁冲突：HTTP 409，data 携带当前修订号与最新仪表盘 */
 export const dashboardConflictResponse = {
   409: {
-    content: jsonContent(z.object({
-      code: z.literal(409),
-      message: z.string(),
-      data: reportDashboardRevisionConflictSchema,
-    })),
+    content: jsonContent(
+      z.object({
+        code: z.literal(409),
+        message: z.string(),
+        data: reportDashboardRevisionConflictSchema,
+      }),
+    ),
     description: '版本冲突',
   },
 } as const;
@@ -48,10 +52,14 @@ const lookupRoute = defineContractRoute(reportDashboardContract.lookup, {
 const batchRoute = defineContractRoute(reportDashboardContract.batch, {
   handler: async (c) => {
     const body = c.req.valid('json');
-    const list = await Promise.all(body.ids.map((id) => getDashboard(id, {
-      mode: body.mode ?? 'auto',
-      allowOfflinePublished: true,
-    })));
+    const list = await Promise.all(
+      body.ids.map((id) =>
+        getDashboard(id, {
+          mode: body.mode ?? 'auto',
+          allowOfflinePublished: true,
+        }),
+      ),
+    );
     return c.json(okBody(list), 200);
   },
 });
@@ -75,7 +83,7 @@ const dataRoute = defineContractRoute(reportDashboardContract.data, {
     const wanted = body.widgetIds ? new Set(body.widgetIds) : undefined;
     const widgets = (snapshot.widgets ?? []) as ReportWidget[];
     const data = await getDashboardData(
-      wanted ? widgets.filter(widget => wanted.has(widget.i)) : widgets,
+      wanted ? widgets.filter((widget) => wanted.has(widget.i)) : widgets,
       (body.filters ?? {}) as Record<string, unknown>,
       body.limit,
       body.widgetQueries,
@@ -106,7 +114,10 @@ const getOneRoute = defineContractRoute(reportDashboardContract.detail, {
 
 /** 乐观并发冲突（revision 不匹配）的 409 响应体：附当前版本与最新仪表盘供前端合并 */
 function dashboardConflictBody(err: DashboardRevisionConflictError) {
-  return { ...errBody(err.message, 409), data: { currentRevision: err.currentRevision, dashboard: err.currentDashboard } };
+  return {
+    ...errBody(err.message, 409),
+    data: { currentRevision: err.currentRevision, dashboard: err.currentDashboard },
+  };
 }
 const updateRoute_ = defineContractRoute(reportDashboardContract.update, {
   responses: { ...notFound, ...dashboardConflictResponse },
@@ -153,10 +164,13 @@ const offlineRoute = defineContractRoute(reportDashboardContract.offline, {
   },
 });
 const cloneRoute = defineContractRoute(reportDashboardContract.clone, {
-  handler: async (c) => c.json(okBody(await cloneDashboard(c.req.valid('param').id, c.req.valid('json')), '复制成功'), 200),
+  handler: async (c) =>
+    c.json(okBody(await cloneDashboard(c.req.valid('param').id, c.req.valid('json')), '复制成功'), 200),
 });
 
-mountCrud(router, reportDashboardContract,
+mountCrud(
+  router,
+  reportDashboardContract,
   { list: listDashboards, get: getDashboard, create: createDashboard, remove: deleteDashboard },
   {
     exclude: ['detail', 'update'],

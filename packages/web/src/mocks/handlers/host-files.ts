@@ -16,8 +16,24 @@ function hostEntries(hostId: number): Entry[] {
   if (!entries) {
     entries = [
       { name: 'logs', path: `${HOME}/logs`, type: 'dir', size: 0, mtime: mockDateTime(), permissions: 'rwxr-xr-x' },
-      { name: 'deploy.sh', path: `${HOME}/deploy.sh`, type: 'file', size: 34, mtime: mockDateTime(), permissions: 'rwxr-xr-x', content: `#!/bin/sh\necho "demo deploy on host ${hostId}"\n` },
-      { name: 'app.log', path: `${HOME}/logs/app.log`, type: 'file', size: 26, mtime: mockDateTime(), permissions: 'rw-r--r--', content: `INFO demo host ${hostId} is healthy\n` },
+      {
+        name: 'deploy.sh',
+        path: `${HOME}/deploy.sh`,
+        type: 'file',
+        size: 34,
+        mtime: mockDateTime(),
+        permissions: 'rwxr-xr-x',
+        content: `#!/bin/sh\necho "demo deploy on host ${hostId}"\n`,
+      },
+      {
+        name: 'app.log',
+        path: `${HOME}/logs/app.log`,
+        type: 'file',
+        size: 26,
+        mtime: mockDateTime(),
+        permissions: 'rw-r--r--',
+        content: `INFO demo host ${hostId} is healthy\n`,
+      },
     ];
     entriesByHost.set(hostId, entries);
   }
@@ -44,7 +60,12 @@ export const hostFileHandlers = [
   mock(hostFileContract.content, ({ params, query, ok }) => {
     const entry = hostEntries(params.hostId).find((item) => item.path === query.path && item.type === 'file');
     return entry
-      ? ok({ path: query.path, content: entry.content ?? '', size: entry.size, etag: `demo-${entry.mtime}-${entry.size}` })
+      ? ok({
+          path: query.path,
+          content: entry.content ?? '',
+          size: entry.size,
+          etag: `demo-${entry.mtime}-${entry.size}`,
+        })
       : notFound('文件不存在', { status: 404 });
   }),
   mock(hostFileContract.saveContent, ({ params, body, ok }) => {
@@ -101,7 +122,10 @@ export const hostFileHandlers = [
     return ok(toEntry(entry));
   }),
   mock(hostFileContract.remove, ({ params, query, ok }) => {
-    removeWhere(hostEntries(params.hostId), (entry) => entry.path === query.path || entry.path.startsWith(`${query.path}/`));
+    removeWhere(
+      hostEntries(params.hostId),
+      (entry) => entry.path === query.path || entry.path.startsWith(`${query.path}/`),
+    );
     return ok(null);
   }),
 ];

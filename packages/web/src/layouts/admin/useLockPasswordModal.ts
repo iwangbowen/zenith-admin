@@ -13,10 +13,14 @@ export function useLockPasswordModal() {
     setLockPasswordModalVisible(true);
   }, []);
   return {
-    lockPasswordModalVisible, setLockPasswordModalVisible,
-    lockPasswordModalMode, setLockPasswordModalMode,
-    newLockPassword, setNewLockPassword,
-    confirmLockPassword, setConfirmLockPassword,
+    lockPasswordModalVisible,
+    setLockPasswordModalVisible,
+    lockPasswordModalMode,
+    setLockPasswordModalMode,
+    newLockPassword,
+    setNewLockPassword,
+    confirmLockPassword,
+    setConfirmLockPassword,
     handleOpenLockPasswordModal,
   };
 }

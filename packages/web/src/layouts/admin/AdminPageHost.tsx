@@ -59,8 +59,34 @@ function loginVisibleRoutes(menus: Menu[]): Menu[] {
   const routes = flattenMenus(menus);
   const knownPaths = new Set(routes.map((route) => route.path));
   const extra: Menu[] = [
-    { id: -13020, parentId: 13000, title: '我的应用', name: 'OpenMyApps', path: '/open-platform/my-apps', component: 'open-platform/my-apps/MyAppsPage', type: 'menu' as const, sort: 2, status: 'enabled' as const, visible: true, createdAt: '', updatedAt: '' },
-    { id: -13090, parentId: 13000, title: 'API 调试台', name: 'OpenApiDebug', path: '/open-platform/debug', component: 'open-platform/debug/ApiDebugConsolePage', type: 'menu' as const, sort: 9, status: 'enabled' as const, visible: true, createdAt: '', updatedAt: '' },
+    {
+      id: -13020,
+      parentId: 13000,
+      title: '我的应用',
+      name: 'OpenMyApps',
+      path: '/open-platform/my-apps',
+      component: 'open-platform/my-apps/MyAppsPage',
+      type: 'menu' as const,
+      sort: 2,
+      status: 'enabled' as const,
+      visible: true,
+      createdAt: '',
+      updatedAt: '',
+    },
+    {
+      id: -13090,
+      parentId: 13000,
+      title: 'API 调试台',
+      name: 'OpenApiDebug',
+      path: '/open-platform/debug',
+      component: 'open-platform/debug/ApiDebugConsolePage',
+      type: 'menu' as const,
+      sort: 9,
+      status: 'enabled' as const,
+      visible: true,
+      createdAt: '',
+      updatedAt: '',
+    },
   ].filter((route) => !knownPaths.has(route.path));
   return [...routes, ...extra];
 }
@@ -133,12 +159,14 @@ export default function AdminPageHost({
     return dynamicRoutes
       .flatMap((menu) => {
         if (!menu.path) return [];
-        return [{
-          path: menu.path,
-          componentName: menu.component,
-          score: pageScore(menu.path),
-          Component: registry.lazyPageComponent(menu.component),
-        }];
+        return [
+          {
+            path: menu.path,
+            componentName: menu.component,
+            score: pageScore(menu.path),
+            Component: registry.lazyPageComponent(menu.component),
+          },
+        ];
       })
       .sort((a, b) => b.score - a.score);
   }, [dynamicRoutes, registry]);
@@ -182,9 +210,7 @@ export default function AdminPageHost({
     };
     return (
       <PageRouteProvider snapshot={snapshot}>
-        <RouteSuspense>
-          {page.render()}
-        </RouteSuspense>
+        <RouteSuspense>{page.render()}</RouteSuspense>
       </PageRouteProvider>
     );
   }, []);

@@ -6,7 +6,9 @@ import { okBody, validationHook } from '../../lib/openapi-schemas';
 import { listAvailableTools } from '../../lib/ai/tools';
 import { mountCrud } from '../_crud';
 import { lazyService } from '../../lib/lazy-service';
-const { listHttpTools, createHttpTool, updateHttpTool, deleteHttpTool } = lazyService(() => import('../../services/ai/ai-http-tools.service'));
+const { listHttpTools, createHttpTool, updateHttpTool, deleteHttpTool } = lazyService(
+  () => import('../../services/ai/ai-http-tools.service'),
+);
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 
@@ -29,7 +31,9 @@ const remove = defineContractRoute(aiHttpToolContract.remove, {
   },
 });
 
-mountCrud(router, aiHttpToolContract,
+mountCrud(
+  router,
+  aiHttpToolContract,
   { create: createHttpTool, list: listHttpTools },
   {
     exclude: ['update', 'remove'],

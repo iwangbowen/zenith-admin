@@ -11,7 +11,11 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { config } from '../config';
 
-export function hmacSha256(input: string, encoding: 'base64url' | 'hex' = 'base64url', secret: string = config.jwtSecret): string {
+export function hmacSha256(
+  input: string,
+  encoding: 'base64url' | 'hex' = 'base64url',
+  secret: string = config.jwtSecret,
+): string {
   return createHmac('sha256', secret).update(input).digest(encoding);
 }
 

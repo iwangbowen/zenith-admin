@@ -17,8 +17,12 @@ describe('identity collaboration read capabilities', () => {
     expect(state.select).toHaveBeenCalledOnce();
   });
   it('provides the minimum collaboration directory projection without management secrets', async () => {
-    state.findMany.mockResolvedValue([{ id: 7, username: 'reader', nickname: 'Reader', avatar: null, department: { name: 'Operations' } }]);
-    await expect(listSelectableUsers()).resolves.toEqual([{ id: 7, username: 'reader', nickname: 'Reader', avatar: null, departmentName: 'Operations' }]);
+    state.findMany.mockResolvedValue([
+      { id: 7, username: 'reader', nickname: 'Reader', avatar: null, department: { name: 'Operations' } },
+    ]);
+    await expect(listSelectableUsers()).resolves.toEqual([
+      { id: 7, username: 'reader', nickname: 'Reader', avatar: null, departmentName: 'Operations' },
+    ]);
     expect(state.findMany.mock.calls[0][0].columns).toEqual({ id: true, username: true, nickname: true, avatar: true });
     expect(state.findMany.mock.calls[0][0].with).toEqual({ department: { columns: { name: true } } });
   });

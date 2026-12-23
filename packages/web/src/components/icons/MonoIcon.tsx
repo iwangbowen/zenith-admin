@@ -7,7 +7,10 @@ export interface MonoIconData {
   height: number;
 }
 
-export interface MonoIconProps extends Omit<SVGProps<SVGSVGElement>, 'width' | 'height' | 'viewBox' | 'dangerouslySetInnerHTML'> {
+export interface MonoIconProps extends Omit<
+  SVGProps<SVGSVGElement>,
+  'width' | 'height' | 'viewBox' | 'dangerouslySetInnerHTML'
+> {
   icon: MonoIconData;
   /** 渲染尺寸（px），缺省 16；非正方形图标按宽高比缩放高度 */
   size?: number;

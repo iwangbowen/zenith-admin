@@ -4,7 +4,11 @@
  */
 import { useEffect, useState } from 'react';
 import { SideSheet, Space, Switch, Tag, Toast, Typography } from '@douyinfe/semi-ui';
-import { useCmsSiteEffectiveConfig, useCmsSiteInheritanceChain, useUpdateCmsSiteInheritance } from '@/hooks/queries/cms';
+import {
+  useCmsSiteEffectiveConfig,
+  useCmsSiteInheritanceChain,
+  useUpdateCmsSiteInheritance,
+} from '@/hooks/queries/cms';
 import { CMS_SITE_INHERITABLE_FIELD_LABELS, CMS_SITE_INHERITABLE_FIELDS } from '@zenith/shared/cms';
 import type { CmsSite, CmsSiteInheritanceFlags } from '@zenith/shared/cms';
 import { displayEffectiveValue } from './site-tree-utils';
@@ -61,7 +65,7 @@ export default function SiteInheritanceSheet({ site, onClose }: Readonly<SiteInh
       onCancel={onClose}
       width={760}
       closeOnEsc
-      footer={(
+      footer={
         <ModalFooter
           onCancel={onClose}
           onOk={handleSave}
@@ -69,7 +73,7 @@ export default function SiteInheritanceSheet({ site, onClose }: Readonly<SiteInh
           loading={updateInheritanceMutation.isPending}
           disabled={site?.parentId == null}
         />
-      )}
+      }
     >
       <div style={{ marginBottom: 16 }}>
         <b>继承链：</b>
@@ -80,7 +84,13 @@ export default function SiteInheritanceSheet({ site, onClose }: Readonly<SiteInh
           </span>
         ))}
       </div>
-      <div style={{ border: '1px solid var(--semi-color-border)', borderRadius: 'var(--semi-border-radius-medium)', overflow: 'hidden' }}>
+      <div
+        style={{
+          border: '1px solid var(--semi-color-border)',
+          borderRadius: 'var(--semi-border-radius-medium)',
+          overflow: 'hidden',
+        }}
+      >
         {CMS_SITE_INHERITABLE_FIELDS.map((field, index) => {
           const source = effectiveConfigQuery.data?.sources[field];
           const value = effectiveConfigQuery.data
@@ -105,12 +115,12 @@ export default function SiteInheritanceSheet({ site, onClose }: Readonly<SiteInh
                   disabled={site?.parentId == null}
                   onChange={(checked) => setDraft((value) => ({ ...value, [field]: checked }))}
                 />
-                <Text size="small" type="tertiary">{draft[field] ? '继承' : '覆盖'}</Text>
+                <Text size="small" type="tertiary">
+                  {draft[field] ? '继承' : '覆盖'}
+                </Text>
               </Space>
               <Tag color={source?.kind === 'inherited' ? 'blue' : 'green'} size="small">
-                {source?.kind === 'inherited'
-                  ? `继承：${source.siteName ?? '受限父级'}`
-                  : '本站'}
+                {source?.kind === 'inherited' ? `继承：${source.siteName ?? '受限父级'}` : '本站'}
               </Tag>
               <span style={{ color: 'var(--semi-color-text-1)', overflowWrap: 'anywhere' }}>{value}</span>
             </div>

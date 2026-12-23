@@ -64,10 +64,11 @@ export function createRouteIndex<T extends IndexableRoute>(routes: readonly T[])
       let genericIndex = 0;
 
       while (bucketIndex < bucket.length || genericIndex < generic.length) {
-        const next = genericIndex >= generic.length
-          || (bucketIndex < bucket.length && bucket[bucketIndex]!.order < generic[genericIndex]!.order)
-          ? bucket[bucketIndex++]!
-          : generic[genericIndex++]!;
+        const next =
+          genericIndex >= generic.length ||
+          (bucketIndex < bucket.length && bucket[bucketIndex]!.order < generic[genericIndex]!.order)
+            ? bucket[bucketIndex++]!
+            : generic[genericIndex++]!;
         const params = matchRoutePath(next.route.path, pathname, { end: true });
         if (params) matches.push({ route: next.route, params });
       }

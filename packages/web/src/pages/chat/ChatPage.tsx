@@ -12,10 +12,26 @@ import { MasterDetailLayout } from '@/components/MasterDetailLayout';
 import { chatContract } from '@zenith/shared/chat';
 import { api } from '@/lib/contract-query';
 import FilePreviewModal from '@/components/FilePreviewModal';
-import type { ChatConversation, ChatMessage, ChatMessageExtra, ChatGroupMember, ChatMessageSearchItem, ChatMessageContext, ChatReadState } from '@zenith/shared/chat';
+import type {
+  ChatConversation,
+  ChatMessage,
+  ChatMessageExtra,
+  ChatGroupMember,
+  ChatMessageSearchItem,
+  ChatMessageContext,
+  ChatReadState,
+} from '@zenith/shared/chat';
 import type { Channel } from '@zenith/shared/messaging';
 import './ChatPage.css';
-import type { PendingImage, PendingFile, SearchDatePreset, FailedMessage, UploadingItem, MessageReadReceipt, LeftPaneMode } from './types';
+import type {
+  PendingImage,
+  PendingFile,
+  SearchDatePreset,
+  FailedMessage,
+  UploadingItem,
+  MessageReadReceipt,
+  LeftPaneMode,
+} from './types';
 import { UserAvatar } from '@/components/UserAvatar';
 import { GroupMembersPanel } from './components/GroupMembersPanel';
 import { ForwardModal } from './components/ForwardModal';
@@ -29,10 +45,7 @@ import { usePermission } from '@/hooks/usePermission';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAddChatCustomEmoji, useChatGroupMembers, useChatJoinRequests } from '@/hooks/queries/chat';
 import type { LeftPaneContextMenuState } from './types';
-import {
-  VIRTUOSO_FIRST_INDEX_BUFFER, computeLeftListModel,
-  getRootStyle, markCardDoneLocal,
-} from './utils-state';
+import { VIRTUOSO_FIRST_INDEX_BUFFER, computeLeftListModel, getRootStyle, markCardDoneLocal } from './utils-state';
 import { useOverlayDismiss } from './hooks/useOverlayDismiss';
 import { useExportChat } from './hooks/useExportChat';
 import { useChannelsAndDiscover } from './hooks/useChannelsAndDiscover';
@@ -65,7 +78,9 @@ import { FavoriteMessageModal } from './components/FavoriteMessageModal';
 import { MessageSearchModal } from './components/MessageSearchModal';
 
 // emoji-mart（~490KB 含全量表情元数据）仅在用户首次打开表情回应浮层时才加载
-const ReactionPickerOverlay = lazy(() => import('./components/ReactionPickerOverlay').then((m) => ({ default: m.ReactionPickerOverlay })));
+const ReactionPickerOverlay = lazy(() =>
+  import('./components/ReactionPickerOverlay').then((m) => ({ default: m.ReactionPickerOverlay })),
+);
 
 /** 稳定空数组：避免群成员查询无数据时每次渲染都产出新引用 */
 const EMPTY_GROUP_MEMBERS: ChatGroupMember[] = [];
@@ -88,7 +103,12 @@ export default function ChatPage({
   const isQuick = variant === 'quick';
   const pageSearch = usePageSearch(chatPageSearch);
   const navigate = useNavigate();
-  const [cardSheet, setCardSheet] = useState<{ instanceId: number; taskId: number | null; action: 'approve' | 'reject' | null; messageId?: number } | null>(null);
+  const [cardSheet, setCardSheet] = useState<{
+    instanceId: number;
+    taskId: number | null;
+    action: 'approve' | 'reject' | null;
+    messageId?: number;
+  } | null>(null);
   const [conversations, setConversations] = useState<ChatConversation[]>([]);
   const [activeConvId, setActiveConvId] = useState<number | null>(null);
   const [channels, setChannels] = useState<Channel[]>([]);
@@ -128,7 +148,9 @@ export default function ChatPage({
   const [searchPage, setSearchPage] = useState(1);
   const [searchHasSearched, setSearchHasSearched] = useState(false);
   const [searchMembers, setSearchMembers] = useState<ChatGroupMember[]>([]);
-  const [groupAvatarMap, setGroupAvatarMap] = useState<Record<number, Array<{ id: number; nickname: string; avatar?: string | null }>>>({});
+  const [groupAvatarMap, setGroupAvatarMap] = useState<
+    Record<number, Array<{ id: number; nickname: string; avatar?: string | null }>>
+  >({});
   const [readStates, setReadStates] = useState<ChatReadState[]>([]);
   const [onlineUserIds, setOnlineUserIds] = useState<Set<number>>(() => new Set());
   const [lastSeenMap, setLastSeenMap] = useState<Record<number, string | null>>({});
@@ -146,7 +168,9 @@ export default function ChatPage({
   const [leftPaneContextMenu, setLeftPaneContextMenu] = useState<LeftPaneContextMenuState | null>(null);
   const [pinnedMessages, setPinnedMessages] = useState<ChatMessage[]>([]);
   const [announcementHistoryVisible, setAnnouncementHistoryVisible] = useState(false);
-  const [recalledDrafts, setRecalledDrafts] = useState<Record<number, { content: string; mentions?: Array<{ userId: number; nickname: string }> }>>({});
+  const [recalledDrafts, setRecalledDrafts] = useState<
+    Record<number, { content: string; mentions?: Array<{ userId: number; nickname: string }> }>
+  >({});
   const [multiSelectMode, setMultiSelectMode] = useState(false);
   const [selectedMessageIds, setSelectedMessageIds] = useState<number[]>([]);
   const [forwardModalVisible, setForwardModalVisible] = useState(false);
@@ -159,7 +183,9 @@ export default function ChatPage({
   const [favPreviewVisible, setFavPreviewVisible] = useState(false);
   const [favPreviewMsg, setFavPreviewMsg] = useState<ChatMessage | null>(null);
   const [contextMode, setContextMode] = useState<{ anchorMessageId: number; keyword: string } | null>(null);
-  const [typingUsers, setTypingUsers] = useState<Record<number, { nickname: string; timer: ReturnType<typeof setTimeout> }>>({});
+  const [typingUsers, setTypingUsers] = useState<
+    Record<number, { nickname: string; timer: ReturnType<typeof setTimeout> }>
+  >({});
   const [pendingImages, setPendingImages] = useState<PendingImage[]>([]);
   const [pendingFiles, setPendingFiles] = useState<PendingFile[]>([]);
   const [failedMessages, setFailedMessages] = useState<FailedMessage[]>([]);
@@ -197,8 +223,15 @@ export default function ChatPage({
   const wsDisconnectedSinceReadyRef = useRef(false);
 
   useOverlayDismiss({
-    emojiVisible, setEmojiVisible, emojiContainerRef, emojiPickerRef, reactionPickerVisible, setReactionPickerVisible,
-    reactionPickerRef, pendingImages, pendingImagesRef,
+    emojiVisible,
+    setEmojiVisible,
+    emojiContainerRef,
+    emojiPickerRef,
+    reactionPickerVisible,
+    setReactionPickerVisible,
+    reactionPickerRef,
+    pendingImages,
+    pendingImagesRef,
   });
 
   const { user: authUser } = useAuth();
@@ -214,15 +247,12 @@ export default function ChatPage({
 
   // 群成员是服务端状态，交给 Query 统一持有：GroupMembersPanel 用的是同一个缓存条目，
   // 因此加人/踢人/转让群主等 mutation 失效后，本页的 @提及候选、群主判定会一起刷新。
-  const groupMembersQuery = useChatGroupMembers(
-    activeConvId ?? undefined,
-    activeConv?.type === 'group',
-  );
+  const groupMembersQuery = useChatGroupMembers(activeConvId ?? undefined, activeConv?.type === 'group');
   const activeGroupMembers = groupMembersQuery.data ?? EMPTY_GROUP_MEMBERS;
 
   // 待审批入群申请：群主/管理员在群信息按钮上看到角标，无需打开面板才发现
-  const canManageActiveGroup = activeConv?.type === 'group'
-    && (activeConv.myRole === 'owner' || activeConv.myRole === 'admin');
+  const canManageActiveGroup =
+    activeConv?.type === 'group' && (activeConv.myRole === 'owner' || activeConv.myRole === 'admin');
   const joinRequestsQuery = useChatJoinRequests(activeConvId ?? undefined, canManageActiveGroup);
   const pendingJoinRequestCount = canManageActiveGroup ? (joinRequestsQuery.data?.length ?? 0) : 0;
 
@@ -247,13 +277,17 @@ export default function ChatPage({
 
   const mention = useMentionInput({ activeConv, input, inputRef, activeGroupMembers, currentUserId });
 
-  const {
-    fetchConversations, handleUnsubscribeChannel, openDiscover, discoverList,
-    handleSubscribeChannel,
-  } = useChannelsAndDiscover({
-    discoverVisible, debouncedDiscoverKeyword, setLoadingConvs, setConversations, setChannels,
-    setActiveChannelId, setDiscoverKeyword, setDiscoverVisible,
-  });
+  const { fetchConversations, handleUnsubscribeChannel, openDiscover, discoverList, handleSubscribeChannel } =
+    useChannelsAndDiscover({
+      discoverVisible,
+      debouncedDiscoverKeyword,
+      setLoadingConvs,
+      setConversations,
+      setChannels,
+      setActiveChannelId,
+      setDiscoverKeyword,
+      setDiscoverVisible,
+    });
 
   // 初始化时从 localStorage 加载所有草稿
   useEffect(() => {
@@ -267,7 +301,9 @@ export default function ChatPage({
         }
         setDraftsMap(map);
       }
-    } catch { /* ignore */ }
+    } catch {
+      /* ignore */
+    }
   }, []);
 
   // 用户正在输入时，实时更新当前会话的草稿 map（不写 localStorage，仅更新 state）
@@ -292,7 +328,7 @@ export default function ChatPage({
     if (!conv) return;
     setPageSearch({ conv: undefined }, { replace: true });
     void handleSelectConv(conv);
-  // oxlint-disable-next-line react/exhaustive-deps
+    // oxlint-disable-next-line react/exhaustive-deps
   }, [conversations, isQuick, convParam]);
 
   // 读取 URL ?invite= 邀请令牌，弹出入群确认
@@ -300,94 +336,279 @@ export default function ChatPage({
     if (isQuick || !inviteParam) return;
     setInviteToken(inviteParam);
     setPageSearch({ invite: undefined }, { replace: true });
-  // oxlint-disable-next-line react/exhaustive-deps
+    // oxlint-disable-next-line react/exhaustive-deps
   }, [isQuick, inviteParam]);
 
   const { cleanupPreviewBlobs, openImagePreview } = useImagePreview({
-    previewSessionRef, previewBlobUrlsRef, setPreviewSrcList, setPreviewCurrentIndex, setPreviewVisible,
+    previewSessionRef,
+    previewBlobUrlsRef,
+    setPreviewSrcList,
+    setPreviewCurrentIndex,
+    setPreviewVisible,
   });
 
   const {
-    fetchFavoriteMessages, announcementHistory, isOwnerOfActiveGroup, handleDeleteAnnouncementHistory, openFavoriteMessage,
+    fetchFavoriteMessages,
+    announcementHistory,
+    isOwnerOfActiveGroup,
+    handleDeleteAnnouncementHistory,
+    openFavoriteMessage,
     computeReadReceipt,
   } = useConversationExtras({
-    activeConvId, announcementHistoryVisible, activeConv, activeGroupMembers, currentUserId, conversations,
-    readStates, setPinnedMessages, setFavoriteMessages, setLeftPaneMode, setActiveConvId, setMessages,
-    setHasMore, setOldestMsgId, setContextMode, setReadStates, setOnlineUserIds, setLastSeenMap,
+    activeConvId,
+    announcementHistoryVisible,
+    activeConv,
+    activeGroupMembers,
+    currentUserId,
+    conversations,
+    readStates,
+    setPinnedMessages,
+    setFavoriteMessages,
+    setLeftPaneMode,
+    setActiveConvId,
+    setMessages,
+    setHasMore,
+    setOldestMsgId,
+    setContextMode,
+    setReadStates,
+    setOnlineUserIds,
+    setLastSeenMap,
   });
 
   const { handleOpenWorkflowFromCard, handleCardAction, handleStartCall } = useCardAndCall({
     activeConv,
-    navigate: (to) => { void navigate({ href: to }).catch(() => {}); },
+    navigate: (to) => {
+      void navigate({ href: to }).catch(() => {});
+    },
     setCardSheet,
   });
 
   const { fetchMessages } = useMessagesLoader({
-    leftPaneMode, fetchFavoriteMessages, setLoadingMsgs, setMessages, setOldestMsgId, setFirstItemIndex,
-    setPendingNewMsgCount, setContextMode, setHasMore,
+    leftPaneMode,
+    fetchFavoriteMessages,
+    setLoadingMsgs,
+    setMessages,
+    setOldestMsgId,
+    setFirstItemIndex,
+    setPendingNewMsgCount,
+    setContextMode,
+    setHasMore,
   });
 
   const { saveDraft, loadDraft } = useChatDrafts({ setDraftsMap });
 
-  const { handleSelectConv, handleNewDirectChat, handleGroupCreated, appendMessageOnce: appendMessageOnceRaw } = useConversationSelection({
-    activeConvId, input, currentUserId, onConvChange, saveDraft, loadDraft,
-    fetchMessages, fetchConversations, virtuosoRef, showMediaPanelRef, mediaTypeRef, activeConvIdRef,
-    setActiveConvId, setActiveChannelId, setReplyTo, setSelectedMentions, setPendingImages, setPendingFiles,
-    setLeftPaneMode, setAnnouncementHistoryVisible, setShowMembers, setShowSearchPanel, setMsgSearch, setSearchTypeFilters,
-    setSearchSenderId, setSearchTimeRange, setSearchDatePreset, setSearchResults, setSearchTotal, setSearchPage,
-    setSearchHasSearched, setContextMode, setShowMediaPanel, setMediaItems, setMediaPage, setMediaHasMore,
-    setInput, setUnreadDivider, setConversations, setShowNewChat, setMessages,
+  const {
+    handleSelectConv,
+    handleNewDirectChat,
+    handleGroupCreated,
+    appendMessageOnce: appendMessageOnceRaw,
+  } = useConversationSelection({
+    activeConvId,
+    input,
+    currentUserId,
+    onConvChange,
+    saveDraft,
+    loadDraft,
+    fetchMessages,
+    fetchConversations,
+    virtuosoRef,
+    showMediaPanelRef,
+    mediaTypeRef,
+    activeConvIdRef,
+    setActiveConvId,
+    setActiveChannelId,
+    setReplyTo,
+    setSelectedMentions,
+    setPendingImages,
+    setPendingFiles,
+    setLeftPaneMode,
+    setAnnouncementHistoryVisible,
+    setShowMembers,
+    setShowSearchPanel,
+    setMsgSearch,
+    setSearchTypeFilters,
+    setSearchSenderId,
+    setSearchTimeRange,
+    setSearchDatePreset,
+    setSearchResults,
+    setSearchTotal,
+    setSearchPage,
+    setSearchHasSearched,
+    setContextMode,
+    setShowMediaPanel,
+    setMediaItems,
+    setMediaPage,
+    setMediaHasMore,
+    setInput,
+    setUnreadDivider,
+    setConversations,
+    setShowNewChat,
+    setMessages,
   });
 
-  const appendMessageOnce = useCallback((message: ChatMessage) => {
-    appendMessageOnceRaw(message);
-    if (message.type !== 'image') return;
-    const remoteUrl = message.extra?.asset?.thumbnailUrl ?? message.content;
-    setUploadingItems((prev) => prev.some((item) => item.remoteUrl === remoteUrl)
-      ? prev.filter((item) => item.remoteUrl !== remoteUrl)
-      : prev);
-  }, [appendMessageOnceRaw]);
+  const appendMessageOnce = useCallback(
+    (message: ChatMessage) => {
+      appendMessageOnceRaw(message);
+      if (message.type !== 'image') return;
+      const remoteUrl = message.extra?.asset?.thumbnailUrl ?? message.content;
+      setUploadingItems((prev) =>
+        prev.some((item) => item.remoteUrl === remoteUrl) ? prev.filter((item) => item.remoteUrl !== remoteUrl) : prev,
+      );
+    },
+    [appendMessageOnceRaw],
+  );
 
   const {
-    sendFileMessage, sendSticker, handleSaveAsEmoji, handleTyping, sendImageFile,
-    voiceRecorder, fetchLinkPreview,
+    sendFileMessage,
+    sendSticker,
+    handleSaveAsEmoji,
+    handleTyping,
+    sendImageFile,
+    voiceRecorder,
+    fetchLinkPreview,
   } = useSendMedia({
-    activeConvId, currentUserId, currentUserNickname, appendMessageOnce, addEmojiMutation,
-    setEmojiVisible, setUploadingItems,
+    activeConvId,
+    currentUserId,
+    currentUserNickname,
+    appendMessageOnce,
+    addEmojiMutation,
+    setEmojiVisible,
+    setUploadingItems,
   });
 
   const {
-    handleSend, handleSelectImages, handleSelectFile, handleRemovePendingImage, handleRemovePendingFile, handleInputPaste,
-    scrollToMessage, getReplyMessage, insertMention, applyMessageUpdate,
+    handleSend,
+    handleSelectImages,
+    handleSelectFile,
+    handleRemovePendingImage,
+    handleRemovePendingFile,
+    handleInputPaste,
+    scrollToMessage,
+    getReplyMessage,
+    insertMention,
+    applyMessageUpdate,
   } = useComposerActions({
-    activeConvId, sending, setSending, input, setInput, pendingImages,
-    setPendingImages, pendingFiles, setPendingFiles, saveDraft, setDraftsMap, replyTo,
-    setReplyTo, selectedMentions, setSelectedMentions, fetchLinkPreview, appendMessageOnce, setFailedMessages,
-    setUploadingItems, sendImageFile, sendFileMessage, setHighlightedMessageId, messages, virtuosoRef,
-    firstItemIndex, setMessages, setHasMore, setOldestMsgId, setFirstItemIndex, setContextMode,
-    mentionState: mention.mentionState, setMentionClosed: mention.setMentionClosed, activeGroupMembers, currentUserId, inputRef, setPinnedMessages,
-    setFavoriteMessages, setConversations,
+    activeConvId,
+    sending,
+    setSending,
+    input,
+    setInput,
+    pendingImages,
+    setPendingImages,
+    pendingFiles,
+    setPendingFiles,
+    saveDraft,
+    setDraftsMap,
+    replyTo,
+    setReplyTo,
+    selectedMentions,
+    setSelectedMentions,
+    fetchLinkPreview,
+    appendMessageOnce,
+    setFailedMessages,
+    setUploadingItems,
+    sendImageFile,
+    sendFileMessage,
+    setHighlightedMessageId,
+    messages,
+    virtuosoRef,
+    firstItemIndex,
+    setMessages,
+    setHasMore,
+    setOldestMsgId,
+    setFirstItemIndex,
+    setContextMode,
+    mentionState: mention.mentionState,
+    setMentionClosed: mention.setMentionClosed,
+    activeGroupMembers,
+    currentUserId,
+    inputRef,
+    setPinnedMessages,
+    setFavoriteMessages,
+    setConversations,
   });
 
   const {
-    handleToggleFavorite, handleTogglePinMessage, handleEditRecalled, handleToggleSelectMessage, handleExitMultiSelect, handleForwardSingle,
-    handleForwardSelected, handleForwardConfirm, handleFavoriteSelected, handleOpenForwardView, handleDeleteSingle, handleDeleteSelected,
-    handleReaction, handlePickReactionEmoji, handleCreateVote, handleVoteMessage, handleEditMessage, handleRecall,
+    handleToggleFavorite,
+    handleTogglePinMessage,
+    handleEditRecalled,
+    handleToggleSelectMessage,
+    handleExitMultiSelect,
+    handleForwardSingle,
+    handleForwardSelected,
+    handleForwardConfirm,
+    handleFavoriteSelected,
+    handleOpenForwardView,
+    handleDeleteSingle,
+    handleDeleteSelected,
+    handleReaction,
+    handlePickReactionEmoji,
+    handleCreateVote,
+    handleVoteMessage,
+    handleEditMessage,
+    handleRecall,
   } = useMessageActions({
-    activeConvId, messages, selectedMessageIds, recalledDrafts, forwardingMessageIds, forwardingMode,
-    inputRef, applyMessageUpdate, appendMessageOnce, setInput, setSelectedMentions,
-    setMultiSelectMode, setSelectedMessageIds, setForwardingMode, setForwardingMessageIds, setForwardModalVisible, setForwardViewItems,
-    setForwardViewTitle, setForwardViewVisible, setMessages, setMediaItems, setReactionTargetMsgId, setReactionPickerAnchor,
-    setReactionPickerVisible, setShowVoteModal, setRecalledDrafts,
+    activeConvId,
+    messages,
+    selectedMessageIds,
+    recalledDrafts,
+    forwardingMessageIds,
+    forwardingMode,
+    inputRef,
+    applyMessageUpdate,
+    appendMessageOnce,
+    setInput,
+    setSelectedMentions,
+    setMultiSelectMode,
+    setSelectedMessageIds,
+    setForwardingMode,
+    setForwardingMessageIds,
+    setForwardModalVisible,
+    setForwardViewItems,
+    setForwardViewTitle,
+    setForwardViewVisible,
+    setMessages,
+    setMediaItems,
+    setReactionTargetMsgId,
+    setReactionPickerAnchor,
+    setReactionPickerVisible,
+    setShowVoteModal,
+    setRecalledDrafts,
   });
 
-  const { resetSearchFilters, applyDatePreset, senderOptions, executeSearch, jumpToSearchResult } = useConversationSearch({
-    activeConv, activeConvId, currentUserId, currentUserNickname, messages, msgSearch,
-    searchMembers, searchResults, searchSenderId, searchTimeRange, searchTypeFilters, showSearchPanel,
-    scrollToMessage, setContextMode, setHasMore, setMessages, setMsgSearch, setOldestMsgId,
-    setSearchDatePreset, setSearchHasSearched, setSearchLoading, setSearchMembers, setSearchPage, setSearchResults,
-    setSearchSenderId, setSearchTimeRange, setSearchTotal, setSearchTypeFilters, setShowMembers, setShowSearchPanel,
-  });
+  const { resetSearchFilters, applyDatePreset, senderOptions, executeSearch, jumpToSearchResult } =
+    useConversationSearch({
+      activeConv,
+      activeConvId,
+      currentUserId,
+      currentUserNickname,
+      messages,
+      msgSearch,
+      searchMembers,
+      searchResults,
+      searchSenderId,
+      searchTimeRange,
+      searchTypeFilters,
+      showSearchPanel,
+      scrollToMessage,
+      setContextMode,
+      setHasMore,
+      setMessages,
+      setMsgSearch,
+      setOldestMsgId,
+      setSearchDatePreset,
+      setSearchHasSearched,
+      setSearchLoading,
+      setSearchMembers,
+      setSearchPage,
+      setSearchResults,
+      setSearchSenderId,
+      setSearchTimeRange,
+      setSearchTotal,
+      setSearchTypeFilters,
+      setShowMembers,
+      setShowSearchPanel,
+    });
 
   const restoreLatestMessages = useCallback(async () => {
     if (!activeConvId) return;
@@ -395,17 +616,46 @@ export default function ChatPage({
   }, [activeConvId, fetchMessages]);
 
   const { fetchMediaItems } = useMediaLibrary({
-    activeConvId, mediaType, showMediaPanel, setMediaHasMore, setMediaItems, setMediaLoading,
+    activeConvId,
+    mediaType,
+    showMediaPanel,
+    setMediaHasMore,
+    setMediaItems,
+    setMediaLoading,
     setMediaPage,
   });
 
   const { refreshGroupAvatarMembers, handleAtBottomStateChange, handleStartReached, wsConnected } = useChatWebSocket({
-    activeChannelId, activeConvId, contextMode, conversations, currentUserId, hasMore,
-    loadingMsgs, oldestMsgId, pendingNewMsgCount, queryClient, restoreLatestMessages,
-    fetchConversations, fetchMessages, appendMessageOnce, applyMessageUpdate,
-    isAtBottomRef, virtuosoRef, wsDisconnectedSinceReadyRef, wsHasConnectedRef, setActiveConvId, setChannels,
-    setConversations, setGroupAvatarMap, setLastSeenMap, setMediaItems, setMessages, setOnlineUserIds,
-    setPendingNewMsgCount, setReadStates, setTypingUsers,
+    activeChannelId,
+    activeConvId,
+    contextMode,
+    conversations,
+    currentUserId,
+    hasMore,
+    loadingMsgs,
+    oldestMsgId,
+    pendingNewMsgCount,
+    queryClient,
+    restoreLatestMessages,
+    fetchConversations,
+    fetchMessages,
+    appendMessageOnce,
+    applyMessageUpdate,
+    isAtBottomRef,
+    virtuosoRef,
+    wsDisconnectedSinceReadyRef,
+    wsHasConnectedRef,
+    setActiveConvId,
+    setChannels,
+    setConversations,
+    setGroupAvatarMap,
+    setLastSeenMap,
+    setMediaItems,
+    setMessages,
+    setOnlineUserIds,
+    setPendingNewMsgCount,
+    setReadStates,
+    setTypingUsers,
   });
 
   // 草稿自动保存：击键 300ms 防抖后再持久化。同步读写 localStorage + setDraftsMap 若跟着每次击键跑，
@@ -413,7 +663,7 @@ export default function ChatPage({
   const [debouncedDraftInput] = useDebouncedValue(input, { wait: 300 });
   useEffect(() => {
     if (activeConvId) saveDraft(activeConvId, debouncedDraftInput);
-  // oxlint-disable-next-line react/exhaustive-deps
+    // oxlint-disable-next-line react/exhaustive-deps
   }, [debouncedDraftInput]);
 
   // 拼音词典就绪后重算左栏过滤，补上已输入关键字的拼音命中
@@ -428,10 +678,14 @@ export default function ChatPage({
 
   /** 打开全局搜索结果：拉取上下文并跳转 */
   const onOpenSearchResult = async (item: ChatMessageSearchItem) => {
-    const context: ChatMessageContext | null = await api(chatContract.messageContext, {
-      params: { id: item.message.conversationId, messageId: item.message.id },
-      query: { before: 15, after: 15 },
-    }, { silent: true }).catch(() => null);
+    const context: ChatMessageContext | null = await api(
+      chatContract.messageContext,
+      {
+        params: { id: item.message.conversationId, messageId: item.message.id },
+        query: { before: 15, after: 15 },
+      },
+      { silent: true },
+    ).catch(() => null);
     if (!context) {
       Toast.error('定位消息失败');
       return;
@@ -452,16 +706,19 @@ export default function ChatPage({
   };
 
   // 频道列表本地过滤：按名称包含匹配，不调接口
-  const channelAvatarNode = useCallback((ch: Channel) => (
-    <span style={{ position: 'relative', display: 'inline-flex' }}>
-      <UserAvatar name={ch.name} avatar={ch.avatar} size={38} />
-      <BadgeCheck
-        size={15}
-        style={{ position: 'absolute', right: -2, bottom: -2, color: '#fff', fill: 'var(--semi-color-primary)' }}
-        aria-label="官方频道"
-      />
-    </span>
-  ), []);
+  const channelAvatarNode = useCallback(
+    (ch: Channel) => (
+      <span style={{ position: 'relative', display: 'inline-flex' }}>
+        <UserAvatar name={ch.name} avatar={ch.avatar} size={38} />
+        <BadgeCheck
+          size={15}
+          style={{ position: 'absolute', right: -2, bottom: -2, color: '#fff', fill: 'var(--semi-color-primary)' }}
+          aria-label="官方频道"
+        />
+      </span>
+    ),
+    [],
+  );
 
   useEffect(() => {
     onUnreadChange?.(totalUnread);
@@ -474,9 +731,15 @@ export default function ChatPage({
   const displayMessages = visibleMessages;
 
   /** 图集仅在点击图片时需要，点击时惰性收集，避免每次渲染都做 O(n) 过滤 */
-  const handleOpenImageMessage = useCallback((imageMsg: ChatMessage) => {
-    void openImagePreview(imageMsg, messages.filter((m) => m.type === 'image' && !m.isRecalled));
-  }, [messages, openImagePreview]);
+  const handleOpenImageMessage = useCallback(
+    (imageMsg: ChatMessage) => {
+      void openImagePreview(
+        imageMsg,
+        messages.filter((m) => m.type === 'image' && !m.isRecalled),
+      );
+    },
+    [messages, openImagePreview],
+  );
 
   /** 读回执按消息预计算，保持传给 MessageBubble 的对象身份稳定以配合其 memo */
   const readReceiptMap = useMemo(() => {
@@ -524,8 +787,15 @@ export default function ChatPage({
         persistKey={isQuick ? undefined : 'messages'}
         responsiveBreakpoint={isQuick ? 99999 : undefined}
         showDetail={!!activeConv || activeChannelId != null}
-        onBack={isQuick ? undefined : () => { setActiveConvId(null); setActiveChannelId(null); }}
-        master={(
+        onBack={
+          isQuick
+            ? undefined
+            : () => {
+                setActiveConvId(null);
+                setActiveChannelId(null);
+              }
+        }
+        master={
           <ChatLeftPane
             isQuick={isQuick}
             onOpenFullPage={onOpenFullPage}
@@ -549,8 +819,17 @@ export default function ChatPage({
             archivedUnread={archivedUnread}
             leftListItems={leftListItems}
             listRowProps={{
-              activeChannelId, setActiveChannelId, setActiveConvId, setChannels, channelAvatarNode,
-              groupAvatarMap, onlineUserIds, activeConvId, failedMessages, draftsMap, handleSelectConv: selectConvFromList,
+              activeChannelId,
+              setActiveChannelId,
+              setActiveConvId,
+              setChannels,
+              channelAvatarNode,
+              groupAvatarMap,
+              onlineUserIds,
+              activeConvId,
+              failedMessages,
+              draftsMap,
+              handleSelectConv: selectConvFromList,
               setLeftPaneContextMenu,
             }}
             favoriteMessages={favoriteMessages}
@@ -558,15 +837,34 @@ export default function ChatPage({
             setFavPreviewMsg={setFavPreviewMsg}
             setFavPreviewVisible={setFavPreviewVisible}
             globalSearch={{
-              globalSearchKeyword, setGlobalSearchKeyword, setGlobalSearchResults, setGlobalSearchTotal, setGlobalSearchHasSearched,
-              setGlobalSearchLoading, globalSearchLoading, globalSearchHasSearched, globalSearchTotal, globalSearchResults, globalSearchPage,
-              setGlobalSearchPage, globalSearchConvNames, setGlobalSearchConvNames, onOpenSearchResult,
+              globalSearchKeyword,
+              setGlobalSearchKeyword,
+              setGlobalSearchResults,
+              setGlobalSearchTotal,
+              setGlobalSearchHasSearched,
+              setGlobalSearchLoading,
+              globalSearchLoading,
+              globalSearchHasSearched,
+              globalSearchTotal,
+              globalSearchResults,
+              globalSearchPage,
+              setGlobalSearchPage,
+              globalSearchConvNames,
+              setGlobalSearchConvNames,
+              onOpenSearchResult,
             }}
             leftPaneContextMenu={leftPaneContextMenu}
             setLeftPaneContextMenu={setLeftPaneContextMenu}
             contextMenuProps={{
-              setConversations, activeConvId, setActiveConvId, setMessages, setPendingNewMsgCount, openFavoriteMessage, setFavPreviewVisible,
-              handleToggleFavorite, handleTogglePinMessage,
+              setConversations,
+              activeConvId,
+              setActiveConvId,
+              setMessages,
+              setPendingNewMsgCount,
+              openFavoriteMessage,
+              setFavPreviewVisible,
+              handleToggleFavorite,
+              handleTogglePinMessage,
               canPinMessage: (msg) => {
                 const conv = conversations.find((c) => c.id === msg.conversationId);
                 return conv?.type !== 'group' || conv.myRole === 'owner' || conv.myRole === 'admin';
@@ -574,188 +872,205 @@ export default function ChatPage({
               handleUnsubscribeChannel,
             }}
           />
-        )}
-        detail={activeChannelId != null && activeChannel ? (
-          <ChannelMessageView
-            channel={activeChannel}
-            currentUserId={currentUserId}
-            onBack={() => setActiveChannelId(null)}
-            onUnsubscribe={() => { if (activeChannel) handleUnsubscribeChannel(activeChannel); }}
-            onCardAction={handleCardAction}
-            onOpenWorkflow={handleOpenWorkflowFromCard}
-          />
-        ) : activeConv ? (
-          <>
-          <ChatDetailHeader
-            activeConv={activeConv}
-            activeConvId={activeConvId}
-            isQuick={isQuick}
-            onOpenFullPage={onOpenFullPage}
-            onClose={onClose}
-            setActiveConvId={setActiveConvId}
-            style={isQuick ? undefined : { padding: '8px 20px' }}
-            announcementHistoryVisible={announcementHistoryVisible}
-            setAnnouncementHistoryVisible={setAnnouncementHistoryVisible}
-            handleStartCall={handleStartCall}
-            notifyPrefs={notifyPrefs}
-            showSearchPanel={showSearchPanel}
-            setShowSearchPanel={setShowSearchPanel}
-            showMediaPanel={showMediaPanel}
-            setShowMediaPanel={setShowMediaPanel}
-            showMembers={showMembers}
-            setShowMembers={setShowMembers}
-            canExport={hasPermission('chat:message:export')}
-            exportingChat={exportingChat}
-            handleExportChat={handleExportChat}
-            pendingJoinRequestCount={pendingJoinRequestCount}
-            onlineUserIds={onlineUserIds}
-            lastSeenMap={lastSeenMap}
-            groupAvatarMap={groupAvatarMap}
-          />
-          <MasterDetailLayout.Body scroll="hidden" style={{ display: 'flex', flexDirection: 'column' }}>
-          <div style={{ flex: 1, display: 'flex', minHeight: 0 }}>
-            <ChatMessageList
-              isQuick={isQuick}
-              activeConvId={activeConvId}
+        }
+        detail={
+          activeChannelId != null && activeChannel ? (
+            <ChannelMessageView
+              channel={activeChannel}
               currentUserId={currentUserId}
-              currentUserNickname={currentUserNickname}
-              currentUserAvatar={currentUserAvatar}
-              messages={messages}
-              displayMessages={displayMessages}
-              loadingMsgs={loadingMsgs}
-              hasMore={hasMore}
-              wsConnected={wsConnected}
-              pinnedMessages={pinnedMessages}
-              uploadingItems={uploadingItems}
-              virtuosoRef={virtuosoRef}
-              firstItemIndex={firstItemIndex}
-              handleStartReached={handleStartReached}
-              handleAtBottomStateChange={handleAtBottomStateChange}
-              scrollToMessage={scrollToMessage}
-              handleTogglePinMessage={handleTogglePinMessage}
-              unreadDivider={unreadDivider}
-              bubbleHandlers={bubbleHandlers}
-              recalledDrafts={recalledDrafts}
-              multiSelectMode={multiSelectMode}
-              selectedMessageIds={selectedMessageIds}
-              highlightedMessageId={highlightedMessageId}
-              readReceiptMap={readReceiptMap}
-              canPinInActiveConv={canPinInActiveConv}
-              failedMessages={failedMessages}
-              setFailedMessages={setFailedMessages}
-              setInput={setInput}
-              inputRef={inputRef}
-              pendingNewMsgCount={pendingNewMsgCount}
-              setPendingNewMsgCount={setPendingNewMsgCount}
-              setConversations={setConversations}
+              onBack={() => setActiveChannelId(null)}
+              onUnsubscribe={() => {
+                if (activeChannel) handleUnsubscribeChannel(activeChannel);
+              }}
+              onCardAction={handleCardAction}
+              onOpenWorkflow={handleOpenWorkflowFromCard}
             />
-
-            {/* Group members sidebar */}
-            {!isQuick && activeConv.type === 'group' && showMembers && !showSearchPanel && !showMediaPanel && (
-              <GroupMembersPanel
-                conversationId={activeConv.id}
-                currentUserId={currentUserId}
-                conv={activeConv}
+          ) : activeConv ? (
+            <>
+              <ChatDetailHeader
+                activeConv={activeConv}
+                activeConvId={activeConvId}
+                isQuick={isQuick}
+                onOpenFullPage={onOpenFullPage}
+                onClose={onClose}
+                setActiveConvId={setActiveConvId}
+                style={isQuick ? undefined : { padding: '8px 20px' }}
+                announcementHistoryVisible={announcementHistoryVisible}
+                setAnnouncementHistoryVisible={setAnnouncementHistoryVisible}
+                handleStartCall={handleStartCall}
+                notifyPrefs={notifyPrefs}
+                showSearchPanel={showSearchPanel}
+                setShowSearchPanel={setShowSearchPanel}
+                showMediaPanel={showMediaPanel}
+                setShowMediaPanel={setShowMediaPanel}
+                showMembers={showMembers}
+                setShowMembers={setShowMembers}
+                canExport={hasPermission('chat:message:export')}
+                exportingChat={exportingChat}
+                handleExportChat={handleExportChat}
+                pendingJoinRequestCount={pendingJoinRequestCount}
                 onlineUserIds={onlineUserIds}
-                onConvUpdate={(patch) => {
-                  setConversations((prev) =>
-                    prev.map((c) => c.id === activeConv.id ? { ...c, ...patch } : c),
-                  );
-                }}
+                lastSeenMap={lastSeenMap}
+                groupAvatarMap={groupAvatarMap}
               />
-            )}
+              <MasterDetailLayout.Body scroll="hidden" style={{ display: 'flex', flexDirection: 'column' }}>
+                <div style={{ flex: 1, display: 'flex', minHeight: 0 }}>
+                  <ChatMessageList
+                    isQuick={isQuick}
+                    activeConvId={activeConvId}
+                    currentUserId={currentUserId}
+                    currentUserNickname={currentUserNickname}
+                    currentUserAvatar={currentUserAvatar}
+                    messages={messages}
+                    displayMessages={displayMessages}
+                    loadingMsgs={loadingMsgs}
+                    hasMore={hasMore}
+                    wsConnected={wsConnected}
+                    pinnedMessages={pinnedMessages}
+                    uploadingItems={uploadingItems}
+                    virtuosoRef={virtuosoRef}
+                    firstItemIndex={firstItemIndex}
+                    handleStartReached={handleStartReached}
+                    handleAtBottomStateChange={handleAtBottomStateChange}
+                    scrollToMessage={scrollToMessage}
+                    handleTogglePinMessage={handleTogglePinMessage}
+                    unreadDivider={unreadDivider}
+                    bubbleHandlers={bubbleHandlers}
+                    recalledDrafts={recalledDrafts}
+                    multiSelectMode={multiSelectMode}
+                    selectedMessageIds={selectedMessageIds}
+                    highlightedMessageId={highlightedMessageId}
+                    readReceiptMap={readReceiptMap}
+                    canPinInActiveConv={canPinInActiveConv}
+                    failedMessages={failedMessages}
+                    setFailedMessages={setFailedMessages}
+                    setInput={setInput}
+                    inputRef={inputRef}
+                    pendingNewMsgCount={pendingNewMsgCount}
+                    setPendingNewMsgCount={setPendingNewMsgCount}
+                    setConversations={setConversations}
+                  />
 
+                  {/* Group members sidebar */}
+                  {!isQuick && activeConv.type === 'group' && showMembers && !showSearchPanel && !showMediaPanel && (
+                    <GroupMembersPanel
+                      conversationId={activeConv.id}
+                      currentUserId={currentUserId}
+                      conv={activeConv}
+                      onlineUserIds={onlineUserIds}
+                      onConvUpdate={(patch) => {
+                        setConversations((prev) => prev.map((c) => (c.id === activeConv.id ? { ...c, ...patch } : c)));
+                      }}
+                    />
+                  )}
 
-            {/* ⑤ 媒体库面板 */}
-            {!isQuick && showMediaPanel && !showSearchPanel && !showMembers && (
-              <MediaPanel
-                setShowMediaPanel={setShowMediaPanel} mediaType={mediaType} setMediaType={setMediaType}
-                mediaLoading={mediaLoading} mediaItems={mediaItems} openImagePreview={openImagePreview}
-                handleMediaFilePreview={openFilePreview} activeConvId={activeConvId} fetchMediaItems={fetchMediaItems}
-                mediaPage={mediaPage} mediaHasMore={mediaHasMore}
+                  {/* ⑤ 媒体库面板 */}
+                  {!isQuick && showMediaPanel && !showSearchPanel && !showMembers && (
+                    <MediaPanel
+                      setShowMediaPanel={setShowMediaPanel}
+                      mediaType={mediaType}
+                      setMediaType={setMediaType}
+                      mediaLoading={mediaLoading}
+                      mediaItems={mediaItems}
+                      openImagePreview={openImagePreview}
+                      handleMediaFilePreview={openFilePreview}
+                      activeConvId={activeConvId}
+                      fetchMediaItems={fetchMediaItems}
+                      mediaPage={mediaPage}
+                      mediaHasMore={mediaHasMore}
+                    />
+                  )}
+                </div>
+
+                <ImagePreview
+                  src={previewSrcList}
+                  visible={previewVisible}
+                  currentIndex={previewCurrentIndex}
+                  onChange={setPreviewCurrentIndex}
+                  onVisibleChange={(v) => {
+                    if (!v) {
+                      previewSessionRef.current += 1;
+                      setPreviewVisible(false);
+                      cleanupPreviewBlobs();
+                      setPreviewSrcList([]);
+                    }
+                  }}
+                  infinite
+                />
+
+                <FilePreviewModal
+                  fileUrl={filePreview?.url ?? ''}
+                  fileName={filePreview?.name}
+                  mimeType={filePreview?.mimeType}
+                  visible={!!filePreview}
+                  onClose={closeFilePreview}
+                />
+
+                <AnnouncementHistoryModal
+                  announcementHistoryVisible={announcementHistoryVisible}
+                  setAnnouncementHistoryVisible={setAnnouncementHistoryVisible}
+                  announcementHistory={announcementHistory}
+                  isOwnerOfActiveGroup={isOwnerOfActiveGroup}
+                  handleDeleteAnnouncementHistory={handleDeleteAnnouncementHistory}
+                />
+
+                <ChatComposer
+                  isQuick={isQuick}
+                  activeConvId={activeConvId}
+                  input={input}
+                  setInput={setInput}
+                  inputRef={inputRef}
+                  sending={sending}
+                  muteState={muteState}
+                  replyTo={replyTo}
+                  setReplyTo={setReplyTo}
+                  typingUsers={typingUsers}
+                  pendingImages={pendingImages}
+                  pendingFiles={pendingFiles}
+                  handleRemovePendingImage={handleRemovePendingImage}
+                  handleRemovePendingFile={handleRemovePendingFile}
+                  setPreviewSrcList={setPreviewSrcList}
+                  setPreviewCurrentIndex={setPreviewCurrentIndex}
+                  setPreviewVisible={setPreviewVisible}
+                  emojiVisible={emojiVisible}
+                  setEmojiVisible={setEmojiVisible}
+                  emojiContainerRef={emojiContainerRef}
+                  emojiPickerRef={emojiPickerRef}
+                  sendSticker={sendSticker}
+                  handleSelectImages={handleSelectImages}
+                  handleSelectFile={handleSelectFile}
+                  setShowVoteModal={setShowVoteModal}
+                  saveDraft={saveDraft}
+                  voiceRecorder={voiceRecorder}
+                  mention={mention}
+                  insertMention={insertMention}
+                  handleSend={handleSend}
+                  handleInputPaste={handleInputPaste}
+                  handleTyping={handleTyping}
+                  multiSelectMode={multiSelectMode}
+                  selectedMessageIds={selectedMessageIds}
+                  handleForwardSelected={handleForwardSelected}
+                  handleFavoriteSelected={handleFavoriteSelected}
+                  handleDeleteSelected={handleDeleteSelected}
+                  handleExitMultiSelect={handleExitMultiSelect}
+                />
+              </MasterDetailLayout.Body>
+            </>
+          ) : (
+            <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <Empty
+                description={
+                  <span>
+                    选择一个会话开始聊天，
+                    <br />
+                    或点击右上角「+」新建
+                  </span>
+                }
+                imageStyle={{ width: 100 }}
               />
-            )}
-          </div>
-
-          <ImagePreview
-            src={previewSrcList}
-            visible={previewVisible}
-            currentIndex={previewCurrentIndex}
-            onChange={setPreviewCurrentIndex}
-            onVisibleChange={(v) => {
-              if (!v) {
-                previewSessionRef.current += 1;
-                setPreviewVisible(false);
-                cleanupPreviewBlobs();
-                setPreviewSrcList([]);
-              }
-            }}
-            infinite
-          />
-
-          <FilePreviewModal
-            fileUrl={filePreview?.url ?? ''}
-            fileName={filePreview?.name}
-            mimeType={filePreview?.mimeType}
-            visible={!!filePreview}
-            onClose={closeFilePreview}
-          />
-
-          <AnnouncementHistoryModal
-            announcementHistoryVisible={announcementHistoryVisible} setAnnouncementHistoryVisible={setAnnouncementHistoryVisible} announcementHistory={announcementHistory}
-            isOwnerOfActiveGroup={isOwnerOfActiveGroup} handleDeleteAnnouncementHistory={handleDeleteAnnouncementHistory}
-          />
-
-          <ChatComposer
-            isQuick={isQuick}
-            activeConvId={activeConvId}
-            input={input}
-            setInput={setInput}
-            inputRef={inputRef}
-            sending={sending}
-            muteState={muteState}
-            replyTo={replyTo}
-            setReplyTo={setReplyTo}
-            typingUsers={typingUsers}
-            pendingImages={pendingImages}
-            pendingFiles={pendingFiles}
-            handleRemovePendingImage={handleRemovePendingImage}
-            handleRemovePendingFile={handleRemovePendingFile}
-            setPreviewSrcList={setPreviewSrcList}
-            setPreviewCurrentIndex={setPreviewCurrentIndex}
-            setPreviewVisible={setPreviewVisible}
-            emojiVisible={emojiVisible}
-            setEmojiVisible={setEmojiVisible}
-            emojiContainerRef={emojiContainerRef}
-            emojiPickerRef={emojiPickerRef}
-            sendSticker={sendSticker}
-            handleSelectImages={handleSelectImages}
-            handleSelectFile={handleSelectFile}
-            setShowVoteModal={setShowVoteModal}
-            saveDraft={saveDraft}
-            voiceRecorder={voiceRecorder}
-            mention={mention}
-            insertMention={insertMention}
-            handleSend={handleSend}
-            handleInputPaste={handleInputPaste}
-            handleTyping={handleTyping}
-            multiSelectMode={multiSelectMode}
-            selectedMessageIds={selectedMessageIds}
-            handleForwardSelected={handleForwardSelected}
-            handleFavoriteSelected={handleFavoriteSelected}
-            handleDeleteSelected={handleDeleteSelected}
-            handleExitMultiSelect={handleExitMultiSelect}
-          />
-          </MasterDetailLayout.Body>
-          </>
-        ) : (
-          <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <Empty
-              description={<span>选择一个会话开始聊天，<br />或点击右上角「+」新建</span>}
-              imageStyle={{ width: 100 }}
-            />
-          </div>
-        )}
+            </div>
+          )
+        }
       />
       {inviteToken && (
         <JoinInviteModal
@@ -771,23 +1086,28 @@ export default function ChatPage({
         />
       )}
       <DiscoverChannelsModal
-        discoverVisible={discoverVisible} setDiscoverVisible={setDiscoverVisible} discoverKeyword={discoverKeyword}
-        setDiscoverKeyword={setDiscoverKeyword} discoverList={discoverList} handleSubscribeChannel={handleSubscribeChannel}
+        discoverVisible={discoverVisible}
+        setDiscoverVisible={setDiscoverVisible}
+        discoverKeyword={discoverKeyword}
+        setDiscoverKeyword={setDiscoverKeyword}
+        discoverList={discoverList}
+        handleSubscribeChannel={handleSubscribeChannel}
       />
 
       <ForwardModal
         visible={forwardModalVisible}
         conversations={conversations}
         currentConvId={activeConvId}
-        onConfirm={(targetIds) => { void handleForwardConfirm(targetIds); }}
-        onCancel={() => { setForwardModalVisible(false); setForwardingMessageIds([]); }}
+        onConfirm={(targetIds) => {
+          void handleForwardConfirm(targetIds);
+        }}
+        onCancel={() => {
+          setForwardModalVisible(false);
+          setForwardingMessageIds([]);
+        }}
         mode={forwardingMode}
       />
-      <VotePollModal
-        visible={showVoteModal}
-        onClose={() => setShowVoteModal(false)}
-        onConfirm={handleCreateVote}
-      />
+      <VotePollModal visible={showVoteModal} onClose={() => setShowVoteModal(false)} onConfirm={handleCreateVote} />
       <WorkflowApprovalDetailSheet
         instanceId={cardSheet?.instanceId ?? null}
         taskId={cardSheet?.taskId ?? null}
@@ -806,8 +1126,11 @@ export default function ChatPage({
       {reactionPickerVisible && reactionPickerAnchor && (
         <Suspense fallback={null}>
           <ReactionPickerOverlay
-            reactionPickerRef={reactionPickerRef} reactionPickerAnchor={reactionPickerAnchor} reactionTargetMsgId={reactionTargetMsgId}
-            handleReaction={handleReaction} setReactionPickerVisible={setReactionPickerVisible}
+            reactionPickerRef={reactionPickerRef}
+            reactionPickerAnchor={reactionPickerAnchor}
+            reactionTargetMsgId={reactionTargetMsgId}
+            handleReaction={handleReaction}
+            setReactionPickerVisible={setReactionPickerVisible}
           />
         </Suspense>
       )}
@@ -819,22 +1142,40 @@ export default function ChatPage({
       />
       {favPreviewMsg && (
         <FavoriteMessageModal
-          favPreviewMsg={favPreviewMsg} conversations={conversations} favPreviewVisible={favPreviewVisible}
-          setFavPreviewVisible={setFavPreviewVisible} handleToggleFavorite={handleToggleFavorite} openFavoriteMessage={openFavoriteMessage}
+          favPreviewMsg={favPreviewMsg}
+          conversations={conversations}
+          favPreviewVisible={favPreviewVisible}
+          setFavPreviewVisible={setFavPreviewVisible}
+          handleToggleFavorite={handleToggleFavorite}
+          openFavoriteMessage={openFavoriteMessage}
           handleOpenForwardView={handleOpenForwardView}
         />
       )}
 
       {/* 聊天记录搜索弹窗 */}
       <MessageSearchModal
-        showSearchPanel={showSearchPanel} setShowSearchPanel={setShowSearchPanel} resetSearchFilters={resetSearchFilters}
-        searchHasSearched={searchHasSearched} searchTotal={searchTotal} msgSearch={msgSearch}
-        setMsgSearch={setMsgSearch} executeSearch={executeSearch} searchTypeFilters={searchTypeFilters}
-        setSearchTypeFilters={setSearchTypeFilters} searchSenderId={searchSenderId} setSearchSenderId={setSearchSenderId}
-        senderOptions={senderOptions} searchDatePreset={searchDatePreset} applyDatePreset={applyDatePreset}
+        showSearchPanel={showSearchPanel}
+        setShowSearchPanel={setShowSearchPanel}
+        resetSearchFilters={resetSearchFilters}
+        searchHasSearched={searchHasSearched}
+        searchTotal={searchTotal}
+        msgSearch={msgSearch}
+        setMsgSearch={setMsgSearch}
+        executeSearch={executeSearch}
+        searchTypeFilters={searchTypeFilters}
+        setSearchTypeFilters={setSearchTypeFilters}
+        searchSenderId={searchSenderId}
+        setSearchSenderId={setSearchSenderId}
+        senderOptions={senderOptions}
+        searchDatePreset={searchDatePreset}
+        applyDatePreset={applyDatePreset}
         setSearchDatePreset={setSearchDatePreset}
-        searchTimeRange={searchTimeRange} setSearchTimeRange={setSearchTimeRange} searchLoading={searchLoading}
-        searchResults={searchResults} searchPage={searchPage} jumpToSearchResult={jumpToSearchResult}
+        searchTimeRange={searchTimeRange}
+        setSearchTimeRange={setSearchTimeRange}
+        searchLoading={searchLoading}
+        searchResults={searchResults}
+        searchPage={searchPage}
+        jumpToSearchResult={jumpToSearchResult}
       />
     </div>
   );

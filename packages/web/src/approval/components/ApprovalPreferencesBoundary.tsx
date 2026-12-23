@@ -6,14 +6,19 @@ export function ApprovalPreferencesBoundary({ children }: Readonly<{ children: R
   const layout = useApprovalMultiSelectLayout();
   useLayoutEffect(() => {
     document.body.dataset.multiSelectLayout = layout;
-    return () => { delete document.body.dataset.multiSelectLayout; };
+    return () => {
+      delete document.body.dataset.multiSelectLayout;
+    };
   }, [layout]);
   useLayoutEffect(() => {
     const viewport = window.visualViewport;
     const update = () => {
       const height = viewport?.height ?? window.innerHeight;
       document.body.style.setProperty('--ap-viewport-height', `${height}px`);
-      document.body.style.setProperty('--ap-keyboard-offset', `${Math.max(0, window.innerHeight - height - (viewport?.offsetTop ?? 0))}px`);
+      document.body.style.setProperty(
+        '--ap-keyboard-offset',
+        `${Math.max(0, window.innerHeight - height - (viewport?.offsetTop ?? 0))}px`,
+      );
     };
     update();
     viewport?.addEventListener('resize', update);

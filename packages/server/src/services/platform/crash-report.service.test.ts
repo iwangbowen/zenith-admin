@@ -91,19 +91,25 @@ describe('replayCrashSentinelsOnStartup', () => {
       expect.objectContaining({ sentinel: name, kind: 'uncaughtException', message: 'boom' }),
     );
     expect(notifyMock).toHaveBeenCalledTimes(1);
-    expect(notifyMock).toHaveBeenCalledWith('ops.server.crashed', expect.objectContaining({
-      recipients: [{ type: 'user', id: 1 }, { type: 'user', id: 2 }],
-      vars: expect.objectContaining({
-        kind: 'uncaughtException',
-        message: 'boom',
-        crashedAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/),
-        pid: 123,
-        uptimeSec: 42,
+    expect(notifyMock).toHaveBeenCalledWith(
+      'ops.server.crashed',
+      expect.objectContaining({
+        recipients: [
+          { type: 'user', id: 1 },
+          { type: 'user', id: 2 },
+        ],
+        vars: expect.objectContaining({
+          kind: 'uncaughtException',
+          message: 'boom',
+          crashedAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/),
+          pid: 123,
+          uptimeSec: 42,
+        }),
+        tenantId: null,
+        link: '/system/log-viewer',
+        dedupeKey: `server-crash:${name}`,
       }),
-      tenantId: null,
-      link: '/system/log-viewer',
-      dedupeKey: `server-crash:${name}`,
-    }));
+    );
     expect(await listNames(crashesDir)).toEqual([]);
     expect(await listNames(archivedDir)).toEqual([name]);
   });

@@ -5,11 +5,16 @@ import type { DbTransaction } from '../../db/types';
 import { currentWorkflowJobContext, withWorkflowJobTransaction, workflowTransaction } from './lease';
 
 /** Read a previously committed operation before repeating mutable launch preconditions. */
-export async function readWorkflowJobStepResult<T extends Record<string, unknown>>(effectKey: string): Promise<T | undefined> {
+export async function readWorkflowJobStepResult<T extends Record<string, unknown>>(
+  effectKey: string,
+): Promise<T | undefined> {
   const context = currentWorkflowJobContext();
   if (!context) return undefined;
-  const [receipt] = await db.select({ result: workflowJobEffects.result }).from(workflowJobEffects)
-    .where(and(eq(workflowJobEffects.operationKey, context.operationKey), eq(workflowJobEffects.effectKey, effectKey))).limit(1);
+  const [receipt] = await db
+    .select({ result: workflowJobEffects.result })
+    .from(workflowJobEffects)
+    .where(and(eq(workflowJobEffects.operationKey, context.operationKey), eq(workflowJobEffects.effectKey, effectKey)))
+    .limit(1);
   return receipt?.result as T | undefined;
 }
 
@@ -21,11 +26,13 @@ export function runWorkflowJobStep<T extends Record<string, unknown>>(
   const context = currentWorkflowJobContext();
   if (!context) return workflowTransaction(fn);
   return withWorkflowJobTransaction(context, async (tx) => {
-    const [receipt] = await tx.select({ result: workflowJobEffects.result }).from(workflowJobEffects)
-      .where(and(
-        eq(workflowJobEffects.operationKey, context.operationKey),
-        eq(workflowJobEffects.effectKey, effectKey),
-      )).limit(1);
+    const [receipt] = await tx
+      .select({ result: workflowJobEffects.result })
+      .from(workflowJobEffects)
+      .where(
+        and(eq(workflowJobEffects.operationKey, context.operationKey), eq(workflowJobEffects.effectKey, effectKey)),
+      )
+      .limit(1);
     if (receipt) return receipt.result as T;
     const result = await fn(tx);
     await tx.insert(workflowJobEffects).values({

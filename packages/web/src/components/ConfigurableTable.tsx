@@ -110,9 +110,7 @@ function getColumnKey<RecordType extends TableRecord>(
   return `column:${[...path, index].join('.')}`;
 }
 
-function isAlwaysVisibleColumn<RecordType extends TableRecord>(
-  column: ConfigurableColumn<RecordType>,
-): boolean {
+function isAlwaysVisibleColumn<RecordType extends TableRecord>(column: ConfigurableColumn<RecordType>): boolean {
   return isOperationColumn(column);
 }
 
@@ -120,10 +118,7 @@ function isOperationColumn<RecordType extends TableRecord>(column: ConfigurableC
   return column[ZENITH_OPERATION_COLUMN_SYMBOL] === true;
 }
 
-function getColumnLabel<RecordType extends TableRecord>(
-  column: ConfigurableColumn<RecordType>,
-  key: string,
-): string {
+function getColumnLabel<RecordType extends TableRecord>(column: ConfigurableColumn<RecordType>, key: string): string {
   const titleText = getTitleText(column.title);
   if (titleText) return titleText;
 
@@ -143,11 +138,13 @@ function collectColumnOptions<RecordType extends TableRecord>(
     const children = column.children ?? [];
     if (children.length > 0) return collectColumnOptions(children, [...path, index]);
 
-    return [{
-      key,
-      title: getColumnLabel(column, key),
-      alwaysVisible: isAlwaysVisibleColumn(column),
-    }];
+    return [
+      {
+        key,
+        title: getColumnLabel(column, key),
+        alwaysVisible: isAlwaysVisibleColumn(column),
+      },
+    ];
   });
 }
 
@@ -235,12 +232,26 @@ export function ConfigurableTable<RecordType extends TableRecord = TableRecord>(
   const { preferences, canOverridePreference, canEditPreference } = usePreferences();
   const isMobile = useIsMobile();
   const {
-    bordered, className, onRow, size, pagination,
-    scroll: _scroll, rowSelection, expandedRowRender, hideExpandedColumn, sticky, resizable, virtualized, components,
+    bordered,
+    className,
+    onRow,
+    size,
+    pagination,
+    scroll: _scroll,
+    rowSelection,
+    expandedRowRender,
+    hideExpandedColumn,
+    sticky,
+    resizable,
+    virtualized,
+    components,
     loading,
     ...restTableProps
   } = tableProps;
-  const { rootRef, fitted, scroll, virtualizedWrapperWidth, virtualizedChrome } = useVirtualizedTableLayout(tableProps, fitVirtualizedHeight);
+  const { rootRef, fitted, scroll, virtualizedWrapperWidth, virtualizedChrome } = useVirtualizedTableLayout(
+    tableProps,
+    fitVirtualizedHeight,
+  );
   // 手动刷新期间盖整表蒙层：轮询也会让 refreshLoading 变化，但只有点击刷新按钮才置位，
   // 避免轮询列表每隔几秒整表闪烁。请求结束后自动收起。
   const [manualRefreshing, setManualRefreshing] = useState(false);
@@ -280,10 +291,7 @@ export function ConfigurableTable<RecordType extends TableRecord = TableRecord>(
   }, [pagination, isMobile]);
   const effectiveColumnSettings = (preferences.showTableColumnSettings ?? true) && columnSettings;
   const rawColumns = useMemo(() => (columns ?? []) as ConfigurableColumn<RecordType>[], [columns]);
-  const columnOptions = useMemo(
-    () => collectColumnOptions(rawColumns),
-    [rawColumns],
-  );
+  const columnOptions = useMemo(() => collectColumnOptions(rawColumns), [rawColumns]);
   const storageKey = useMemo(
     () => columnSettingsKey ?? getDefaultStorageKey(columnOptions.map((option) => option.key)),
     [columnOptions, columnSettingsKey],
@@ -291,7 +299,9 @@ export function ConfigurableTable<RecordType extends TableRecord = TableRecord>(
   const tableDisplayKey = useMemo(() => `${storageKey}:display`, [storageKey]);
 
   const [hiddenKeys, setHiddenKeys] = useState<string[]>(() => readHiddenKeys(storageKey));
-  const [tableSettings, setTableSettings] = useState<TableDisplaySettings>(() => readTableDisplaySettings(tableDisplayKey));
+  const [tableSettings, setTableSettings] = useState<TableDisplaySettings>(() =>
+    readTableDisplaySettings(tableDisplayKey),
+  );
   const [isFullscreen, setIsFullscreen] = useState(false);
 
   // Esc 键退出全屏（仅全屏态生效；与其它按条件并存的 Esc 快捷键同时触发）
@@ -308,30 +318,39 @@ export function ConfigurableTable<RecordType extends TableRecord = TableRecord>(
     setTableSettings(readTableDisplaySettings(tableDisplayKey));
   }, [tableDisplayKey]);
 
-  const effectiveBordered = canOverridePreference('tableBordered') ? tableSettings.bordered ?? preferences.tableBordered ?? bordered : preferences.tableBordered;
-  const effectiveStriped = canOverridePreference('tableStriped') ? tableSettings.striped ?? preferences.tableStriped ?? false : preferences.tableStriped;
-  const effectiveSize = canOverridePreference('tableSize') ? tableSettings.size ?? preferences.tableSize ?? size : preferences.tableSize;
+  const effectiveBordered = canOverridePreference('tableBordered')
+    ? (tableSettings.bordered ?? preferences.tableBordered ?? bordered)
+    : preferences.tableBordered;
+  const effectiveStriped = canOverridePreference('tableStriped')
+    ? (tableSettings.striped ?? preferences.tableStriped ?? false)
+    : preferences.tableStriped;
+  const effectiveSize = canOverridePreference('tableSize')
+    ? (tableSettings.size ?? preferences.tableSize ?? size)
+    : preferences.tableSize;
 
-  const updateHiddenKeys = useCallback((updater: (prev: string[]) => string[]) => {
-    setHiddenKeys((prev) => {
-      const next = updater(prev);
-      writeHiddenKeys(storageKey, next);
-      return next;
-    });
-  }, [storageKey]);
-
-  const updateTableSettings = useCallback((partial: Partial<TableDisplaySettings>) => {
-    setTableSettings((prev) => {
-      const next = { ...prev, ...partial };
-      writeTableDisplaySettings(tableDisplayKey, next);
-      return next;
-    });
-  }, [tableDisplayKey]);
-
-  const configurableOptions = useMemo(
-    () => columnOptions.filter((option) => !option.alwaysVisible),
-    [columnOptions],
+  const updateHiddenKeys = useCallback(
+    (updater: (prev: string[]) => string[]) => {
+      setHiddenKeys((prev) => {
+        const next = updater(prev);
+        writeHiddenKeys(storageKey, next);
+        return next;
+      });
+    },
+    [storageKey],
   );
+
+  const updateTableSettings = useCallback(
+    (partial: Partial<TableDisplaySettings>) => {
+      setTableSettings((prev) => {
+        const next = { ...prev, ...partial };
+        writeTableDisplaySettings(tableDisplayKey, next);
+        return next;
+      });
+    },
+    [tableDisplayKey],
+  );
+
+  const configurableOptions = useMemo(() => columnOptions.filter((option) => !option.alwaysVisible), [columnOptions]);
   const hiddenKeySet = useMemo(() => new Set(hiddenKeys), [hiddenKeys]);
   const visibleColumns = useMemo(
     () => filterColumns(rawColumns, hiddenKeySet, isMobile),
@@ -361,24 +380,59 @@ export function ConfigurableTable<RecordType extends TableRecord = TableRecord>(
   // 列宽由用户拖拽（resizable）时 Semi 自行管理宽度，只剥离 minWidth 不介入
   const resolvedLayout = useMemo(() => {
     const flexColumns = effectiveColumns as FlexColumnProps<RecordType>[];
-    if (resizable) return { columns: stripFlexColumnProps(flexColumns), scroll, fallbackColumnLabel: null, columnsTotalWidth: 0, ignoredScrollX: false };
+    if (resizable)
+      return {
+        columns: stripFlexColumnProps(flexColumns),
+        scroll,
+        fallbackColumnLabel: null,
+        columnsTotalWidth: 0,
+        ignoredScrollX: false,
+      };
     // 首次渲染 chrome 尚未量到时先按整个 wrapper 宽度铺，body 观察器量到后再校正
-    const fill = virtualized && virtualizedWrapperWidth > 0
-      ? { wrapperWidth: virtualizedWrapperWidth, contentWidth: Math.max(0, virtualizedWrapperWidth - virtualizedChrome) }
-      : undefined;
-    return resolveFlexColumns(flexColumns, { scroll, rowSelection, expandedRowRender, hideExpandedColumn, sticky, fill });
-  }, [effectiveColumns, scroll, rowSelection, expandedRowRender, hideExpandedColumn, sticky, resizable, virtualized, virtualizedWrapperWidth, virtualizedChrome]);
+    const fill =
+      virtualized && virtualizedWrapperWidth > 0
+        ? {
+            wrapperWidth: virtualizedWrapperWidth,
+            contentWidth: Math.max(0, virtualizedWrapperWidth - virtualizedChrome),
+          }
+        : undefined;
+    return resolveFlexColumns(flexColumns, {
+      scroll,
+      rowSelection,
+      expandedRowRender,
+      hideExpandedColumn,
+      sticky,
+      fill,
+    });
+  }, [
+    effectiveColumns,
+    scroll,
+    rowSelection,
+    expandedRowRender,
+    hideExpandedColumn,
+    sticky,
+    resizable,
+    virtualized,
+    virtualizedWrapperWidth,
+    virtualizedChrome,
+  ]);
   const columnsWithSortTips = useMemo(() => withTableSortTips(resolvedLayout.columns), [resolvedLayout.columns]);
   // 表头 table 在同一次渲染里读取该值（Semi 会随 columns 变化重渲染表头）
   headerTableWidthRef.current = virtualized && !resizable ? resolvedLayout.columnsTotalWidth : 0;
 
   useEffect(() => {
     if (resolvedLayout.fallbackColumnLabel) {
-      warnDevOnce(`${storageKey}:fallback`, `${storageKey}\n所有列都设置了固定宽度，已自动放开「${resolvedLayout.fallbackColumnLabel}」列吸收剩余空间。`
-        + '请为主列去掉 width、改用 minWidth 显式声明弹性列（constraints-frontend.md → 搜索栏与表格）。');
+      warnDevOnce(
+        `${storageKey}:fallback`,
+        `${storageKey}\n所有列都设置了固定宽度，已自动放开「${resolvedLayout.fallbackColumnLabel}」列吸收剩余空间。` +
+          '请为主列去掉 width、改用 minWidth 显式声明弹性列（constraints-frontend.md → 搜索栏与表格）。',
+      );
     }
     if (resolvedLayout.ignoredScrollX) {
-      warnDevOnce(`${storageKey}:scroll-x`, `${storageKey}\nscroll.x 由各列宽度之和自动推导，页面传入的 scroll.x 已被忽略，请删除。`);
+      warnDevOnce(
+        `${storageKey}:scroll-x`,
+        `${storageKey}\nscroll.x 由各列宽度之和自动推导，页面传入的 scroll.x 已被忽略，请删除。`,
+      );
     }
   }, [resolvedLayout.fallbackColumnLabel, resolvedLayout.ignoredScrollX, storageKey]);
 
@@ -399,8 +453,11 @@ export function ConfigurableTable<RecordType extends TableRecord = TableRecord>(
       widest = Math.max(widest, actions.getBoundingClientRect().width);
     }
     if (widest > cellInner && cellInner > 0) {
-      warnDevOnce(`${storageKey}:operation-overflow:${Math.round(widest)}`, `${storageKey}\n操作列内容宽 ${Math.round(widest)}px 超过列内可用宽 ${Math.round(cellInner)}px，`
-        + '请按 ui-patterns.md → 操作列 的公式复核 width，或用 desktopInlineKeys 收纳低频动作。');
+      warnDevOnce(
+        `${storageKey}:operation-overflow:${Math.round(widest)}`,
+        `${storageKey}\n操作列内容宽 ${Math.round(widest)}px 超过列内可用宽 ${Math.round(cellInner)}px，` +
+          '请按 ui-patterns.md → 操作列 的公式复核 width，或用 desktopInlineKeys 收纳低频动作。',
+      );
     }
   }, [restTableProps.dataSource, resolvedLayout.columns, storageKey, isMobile]);
 
@@ -423,7 +480,9 @@ export function ConfigurableTable<RecordType extends TableRecord = TableRecord>(
             checked={!hiddenKeySet.has(option.key)}
             onChange={(event) => {
               const checked = !!(event.target as EventTarget & { checked?: boolean }).checked;
-              updateHiddenKeys((prev) => checked ? removeHiddenKey(prev, option.key) : addHiddenKey(prev, option.key));
+              updateHiddenKeys((prev) =>
+                checked ? removeHiddenKey(prev, option.key) : addHiddenKey(prev, option.key),
+              );
             }}
           >
             {option.title}
@@ -431,12 +490,7 @@ export function ConfigurableTable<RecordType extends TableRecord = TableRecord>(
         ))}
       </Space>
       <div className="column-settings-footer">
-        <Button
-          theme="borderless"
-          size="small"
-          icon={<RotateCcw size={14} />}
-          onClick={handleResetColumns}
-        >
+        <Button theme="borderless" size="small" icon={<RotateCcw size={14} />} onClick={handleResetColumns}>
           恢复默认
         </Button>
       </div>
@@ -462,22 +516,29 @@ export function ConfigurableTable<RecordType extends TableRecord = TableRecord>(
     <div className="table-display-settings-panel">
       <div className="table-display-settings-title">表格显示</div>
       <div className="table-display-settings-list">
-        {canEditPreference('tableBordered') && <div className="table-display-settings-item">
-          <span>显示表格边框</span>
-          <Switch size="small" checked={!!effectiveBordered} onChange={(checked) => updateTableSettings({ bordered: checked })} />
-        </div>}
-        {canEditPreference('tableStriped') && <div className="table-display-settings-item">
-          <span>启用斑马纹</span>
-          <Switch size="small" checked={!!effectiveStriped} onChange={(checked) => updateTableSettings({ striped: checked })} />
-        </div>}
+        {canEditPreference('tableBordered') && (
+          <div className="table-display-settings-item">
+            <span>显示表格边框</span>
+            <Switch
+              size="small"
+              checked={!!effectiveBordered}
+              onChange={(checked) => updateTableSettings({ bordered: checked })}
+            />
+          </div>
+        )}
+        {canEditPreference('tableStriped') && (
+          <div className="table-display-settings-item">
+            <span>启用斑马纹</span>
+            <Switch
+              size="small"
+              checked={!!effectiveStriped}
+              onChange={(checked) => updateTableSettings({ striped: checked })}
+            />
+          </div>
+        )}
       </div>
       <div className="table-display-settings-footer">
-        <Button
-          theme="borderless"
-          size="small"
-          icon={<RotateCcw size={14} />}
-          onClick={handleResetDisplaySettings}
-        >
+        <Button theme="borderless" size="small" icon={<RotateCcw size={14} />} onClick={handleResetDisplaySettings}>
           恢复默认
         </Button>
       </div>
@@ -518,24 +579,28 @@ export function ConfigurableTable<RecordType extends TableRecord = TableRecord>(
             />
           </Dropdown>
         )}
-        {canEditPreference('tableSize') && <Dropdown trigger="click" render={sizePanelContent}>
-          <Button
-            type="tertiary"
-            theme="borderless"
-            icon={<Rows3 size={14} />}
-            aria-label="表格尺寸"
-            title="表格尺寸"
-          />
-        </Dropdown>}
-        {(canEditPreference('tableBordered') || canEditPreference('tableStriped')) && <Dropdown trigger="click" render={displaySettingsPanelContent}>
-          <Button
-            type="tertiary"
-            theme="borderless"
-            icon={<Settings size={14} />}
-            aria-label="表格显示设置"
-            title="表格显示设置"
-          />
-        </Dropdown>}
+        {canEditPreference('tableSize') && (
+          <Dropdown trigger="click" render={sizePanelContent}>
+            <Button
+              type="tertiary"
+              theme="borderless"
+              icon={<Rows3 size={14} />}
+              aria-label="表格尺寸"
+              title="表格尺寸"
+            />
+          </Dropdown>
+        )}
+        {(canEditPreference('tableBordered') || canEditPreference('tableStriped')) && (
+          <Dropdown trigger="click" render={displaySettingsPanelContent}>
+            <Button
+              type="tertiary"
+              theme="borderless"
+              icon={<Settings size={14} />}
+              aria-label="表格显示设置"
+              title="表格显示设置"
+            />
+          </Dropdown>
+        )}
         <Button
           type="tertiary"
           theme="borderless"

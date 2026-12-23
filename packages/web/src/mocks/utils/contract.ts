@@ -1,12 +1,6 @@
 import { http, type HttpHandler } from 'msw';
 import type * as z from 'zod';
-import {
-  isMultipart,
-  toColonPath,
-  type AnyOperation,
-  type MultipartBody,
-  type OutputOf,
-} from '@zenith/shared/core';
+import { isMultipart, toColonPath, type AnyOperation, type MultipartBody, type OutputOf } from '@zenith/shared/core';
 import { badRequest, ok, pageResult } from './handlers';
 
 /**
@@ -35,7 +29,11 @@ export interface MockContext<Op extends AnyOperation> {
   /** 已按契约解析的业务请求头（键为小写头名）；未声明时为 undefined */
   readonly headers: Parsed<Op['headers']>;
   /** 已按契约解析的 JSON 请求体；multipart 为原始 FormData；未声明时为 undefined */
-  readonly body: Op['body'] extends MultipartBody ? FormData : Op['body'] extends z.ZodType ? z.output<Op['body']> : undefined;
+  readonly body: Op['body'] extends MultipartBody
+    ? FormData
+    : Op['body'] extends z.ZodType
+      ? z.output<Op['body']>
+      : undefined;
   readonly request: Request;
   readonly url: URL;
   /** 成功响应；`data` 必须满足契约响应类型 */

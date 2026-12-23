@@ -1,7 +1,14 @@
 // oxlint-disable-next-line no-restricted-imports -- H5 保留：手写 useQuery / useMutation 的理由见本文件对应 hook 的注释；queryKey 仍由 contractKey 生成
 import { keepPreviousData, useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import type { BodyOf, InputOf, PaginatedResponse, QueryOf } from '@zenith/shared/core';
-import { workflowInstanceContract, workflowTaskContract, type WorkflowBatchActionResponse, type WorkflowInstance, type WorkflowPendingInstanceItem, type WorkflowTask } from '@zenith/shared/workflow';
+import {
+  workflowInstanceContract,
+  workflowTaskContract,
+  type WorkflowBatchActionResponse,
+  type WorkflowInstance,
+  type WorkflowPendingInstanceItem,
+  type WorkflowTask,
+} from '@zenith/shared/workflow';
 import { api, contractKey, useApiMutation, useApiQuery, type ApiCallOptions } from '@/lib/contract-query';
 import { invalidateAfterInstanceChange, workflowInstanceKeys } from './workflow-instances';
 
@@ -14,7 +21,8 @@ export const workflowTaskKeys = {
   pendingDefinitionOptions: contractKey(workflowInstanceContract.pendingDefinitionOptions),
   /** 待办列表全部分页 / 筛选条件的公共前缀 */
   pendingLists: contractKey(workflowInstanceContract.pendingMine),
-  pendingList: (params: PendingWorkflowListParams) => contractKey(workflowInstanceContract.pendingMine, { query: params }),
+  pendingList: (params: PendingWorkflowListParams) =>
+    contractKey(workflowInstanceContract.pendingMine, { query: params }),
   pendingCount: contractKey(workflowInstanceContract.pendingMineCount),
   consultsMine: contractKey(workflowTaskContract.myConsults),
   signGroupsMine: contractKey(workflowTaskContract.mySignGroups),
@@ -37,9 +45,15 @@ export function useMyWorkflowConsults(enabled = true) {
 }
 
 export function useMyWorkflowSignGroups(page: number, pageSize: number, enabled = true) {
-  return useApiQuery(workflowTaskContract.mySignGroups, { query: { page, pageSize } }, {
-    enabled, placeholderData: keepPreviousData, refetchInterval: enabled ? 5000 : false,
-  });
+  return useApiQuery(
+    workflowTaskContract.mySignGroups,
+    { query: { page, pageSize } },
+    {
+      enabled,
+      placeholderData: keepPreviousData,
+      refetchInterval: enabled ? 5000 : false,
+    },
+  );
 }
 
 /**
@@ -68,9 +82,13 @@ export function invalidateAfterTaskAction(qc: QueryClient, instanceId?: number):
 }
 
 /** 每次明确确认生成独立意图；请求内部重试仍复用该键，换签名版本后可重新处理失败项。 */
-export function runWorkflowBatchApprove(body: BodyOf<typeof workflowTaskContract.batchApprove>, options: ApiCallOptions = {}) {
+export function runWorkflowBatchApprove(
+  body: BodyOf<typeof workflowTaskContract.batchApprove>,
+  options: ApiCallOptions = {},
+) {
   const headers = new Headers(options.headers);
-  if (!headers.has('X-Idempotency-Key')) headers.set('X-Idempotency-Key', `workflow-batch-approve-${crypto.randomUUID()}`);
+  if (!headers.has('X-Idempotency-Key'))
+    headers.set('X-Idempotency-Key', `workflow-batch-approve-${crypto.randomUUID()}`);
   return api(workflowTaskContract.batchApprove, { body }, { ...options, headers });
 }
 
@@ -78,8 +96,7 @@ export function runWorkflowBatchApprove(body: BodyOf<typeof workflowTaskContract
 export function useBatchApproveWorkflowTasks() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ body }: InputOf<typeof workflowTaskContract.batchApprove>) =>
-      runWorkflowBatchApprove(body),
+    mutationFn: ({ body }: InputOf<typeof workflowTaskContract.batchApprove>) => runWorkflowBatchApprove(body),
     onSuccess: (res) => {
       removeSucceededFromPendingCaches(qc, res);
       invalidateAfterTaskAction(qc);
@@ -92,7 +109,11 @@ export function useBatchRejectWorkflowTasks() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ body }: InputOf<typeof workflowTaskContract.batchReject>) =>
-      api(workflowTaskContract.batchReject, { body }, { headers: { 'X-Idempotency-Key': `workflow-batch-reject-${body.taskIds.join('-')}` } }),
+      api(
+        workflowTaskContract.batchReject,
+        { body },
+        { headers: { 'X-Idempotency-Key': `workflow-batch-reject-${body.taskIds.join('-')}` } },
+      ),
     onSuccess: (res) => {
       removeSucceededFromPendingCaches(qc, res);
       invalidateAfterTaskAction(qc);
@@ -144,7 +165,10 @@ export type WorkflowTaskActionVariables =
  * 单任务动作 → 契约调用的唯一映射；后台审批面板与移动审批端共用，
  * 幂等键前缀与请求实例（会话语义）由调用方经 `options` 传入。
  */
-export function runWorkflowTaskAction(vars: WorkflowTaskDecisionVariables, options?: ApiCallOptions): Promise<WorkflowInstance | WorkflowTask>;
+export function runWorkflowTaskAction(
+  vars: WorkflowTaskDecisionVariables,
+  options?: ApiCallOptions,
+): Promise<WorkflowInstance | WorkflowTask>;
 export function runWorkflowTaskAction(vars: WorkflowTaskActionVariables, options?: ApiCallOptions): Promise<unknown>;
 export function runWorkflowTaskAction(vars: WorkflowTaskActionVariables, options?: ApiCallOptions): Promise<unknown> {
   const params = { taskId: vars.taskId };
@@ -171,7 +195,9 @@ export function runWorkflowTaskAction(vars: WorkflowTaskActionVariables, options
 export function useWorkflowTaskAction() {
   return useMutation({
     mutationFn: (vars: WorkflowTaskActionVariables) =>
-      runWorkflowTaskAction(vars, { headers: { 'X-Idempotency-Key': `workflow-${vars.action}-${vars.taskId}-${crypto.randomUUID()}` } }),
+      runWorkflowTaskAction(vars, {
+        headers: { 'X-Idempotency-Key': `workflow-${vars.action}-${vars.taskId}-${crypto.randomUUID()}` },
+      }),
   });
 }
 
@@ -179,9 +205,10 @@ export function useWorkflowTaskAction() {
 export function useReduceWorkflowSignGroup() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (input: InputOf<typeof workflowTaskContract.reduceSign>) => api(workflowTaskContract.reduceSign, input, {
-      headers: { 'X-Idempotency-Key': `workflow-reduce-group-${crypto.randomUUID()}` },
-    }),
+    mutationFn: (input: InputOf<typeof workflowTaskContract.reduceSign>) =>
+      api(workflowTaskContract.reduceSign, input, {
+        headers: { 'X-Idempotency-Key': `workflow-reduce-group-${crypto.randomUUID()}` },
+      }),
     onSuccess: (result) => invalidateAfterTaskAction(qc, result.instance.id),
   });
 }

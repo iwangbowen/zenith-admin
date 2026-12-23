@@ -6,7 +6,12 @@ import { rememberTransactionEffect } from '../../lib/transaction-effects';
 import { loadSettingsEntry } from '../../lib/settings';
 import { getIngestPolicy } from './analytics-settings.service';
 import { userEvents } from '../../db/schema';
-import type { AnalyticsEnvironment, AnalyticsEventSource, AnalyticsIdentityType, TrackEventInput } from '@zenith/shared/analytics';
+import type {
+  AnalyticsEnvironment,
+  AnalyticsEventSource,
+  AnalyticsIdentityType,
+  TrackEventInput,
+} from '@zenith/shared/analytics';
 import { ANALYTICS_PROPERTIES_MAX_BYTES } from '@zenith/shared/analytics';
 import { isPlainObject, jsonByteLength, jsonDepth, type SubjectRef } from '@zenith/shared/core';
 import { publishEventInTx } from '../../lib/domain-events';
@@ -69,8 +74,10 @@ export async function publishAnalyticsFactWithin(
     orderingKey: `${subject.type}:${subject.key}`,
     subjectRefs: [subject],
     payload: {
-      memberId: input.memberId ?? null, userId: input.userId ?? null,
-      appId: input.appId ?? null, properties: input.properties ?? null,
+      memberId: input.memberId ?? null,
+      userId: input.userId ?? null,
+      appId: input.appId ?? null,
+      properties: input.properties ?? null,
     },
     occurredAt: parseDateTimeInput(input.occurredAt ?? null) ?? undefined,
   });
@@ -80,7 +87,10 @@ export async function publishAnalyticsFactWithin(
  * 属性袋安全裁剪：键数 / 序列化字节数 / 嵌套深度超限则整体丢弃为 null（而非抛错或截断半条数据），
  * 约束口径与客户端采集的 `boundedJsonRecord('事件属性', 50, ANALYTICS_PROPERTIES_MAX_BYTES)` 一致。
  */
-function sanitizeServerProperties(properties: Record<string, unknown> | null | undefined, eventName: string): Record<string, unknown> | null {
+function sanitizeServerProperties(
+  properties: Record<string, unknown> | null | undefined,
+  eventName: string,
+): Record<string, unknown> | null {
   if (properties == null) return null;
   if (!isPlainObject(properties)) {
     logger.warn('[analytics-server-events] properties 非普通对象，已丢弃', { eventName });
@@ -128,7 +138,9 @@ function prepareServerEvent(input: TrackServerEventInput) {
   const appId = input.appId?.trim() || DEFAULT_SERVER_APP_ID;
   // UUID 直接复用；非 UUID 的稳定 ID 确定性派生（跨重投幂等）；未提供才随机生成
   const eventId = input.eventId
-    ? (UUID_PATTERN.test(input.eventId) ? input.eventId : deriveDeterministicUuid(input.eventId))
+    ? UUID_PATTERN.test(input.eventId)
+      ? input.eventId
+      : deriveDeterministicUuid(input.eventId)
     : randomUUID();
   // 会员 / 管理员身份互斥：同时传入时以会员身份为准，避免服务端事件归属到两种身份
   const memberId = input.memberId ?? null;
@@ -234,19 +246,25 @@ export async function persistServerEvent(input: TrackServerEventInput, transacti
       await Promise.allSettled(
         pendingSchemaIssues.map((p) => recordSchemaIssues(p.tenantId, input.eventName, p.issues)),
       );
-      await touchEventMeta([governanceInput], tenantId).catch(() => { /* ignore */ });
+      await touchEventMeta([governanceInput], tenantId).catch(() => {
+        /* ignore */
+      });
     };
     if (transaction) rememberTransactionEffect(transaction, eventId, afterCommit);
     else await afterCommit();
   };
   if (transaction) await persist();
-  else await persist().catch((err: unknown) => {
-    logger.error('[analytics-server-events] persistServerEvent 失败', { eventName: input.eventName, err });
-  });
+  else
+    await persist().catch((err: unknown) => {
+      logger.error('[analytics-server-events] persistServerEvent 失败', { eventName: input.eventName, err });
+    });
 }
 
 /** Persist a bounded cohort and its profile rollups in the delivery transaction. */
-export async function persistServerEventsWithin(inputs: readonly TrackServerEventInput[], tx: DbTransaction): Promise<void> {
+export async function persistServerEventsWithin(
+  inputs: readonly TrackServerEventInput[],
+  tx: DbTransaction,
+): Promise<void> {
   const groups = new Map<number | null, TrackServerEventInput[]>();
   for (const input of inputs) {
     const tenantId = input.tenantId ?? null;
@@ -257,19 +275,32 @@ export async function persistServerEventsWithin(inputs: readonly TrackServerEven
   for (const [tenantId, group] of groups) {
     const policy = (await loadSettingsEntry(tx, 'analytics', tenantId)).effective;
     if (!policy.enabled) continue;
-    const prepared = new Map(group.filter(item => item.eventName).map(input => {
-      const event = prepareServerEvent(input);
-      return [event.row.eventId, event];
-    }));
+    const prepared = new Map(
+      group
+        .filter((item) => item.eventName)
+        .map((input) => {
+          const event = prepareServerEvent(input);
+          return [event.row.eventId, event];
+        }),
+    );
     const { accepted, pendingSchemaIssues } = await evaluateEvents(
-      [...prepared.values()].map(event => event.governanceInput), tenantId, tx,
+      [...prepared.values()].map((event) => event.governanceInput),
+      tenantId,
+      tx,
     );
     if (!accepted.length) continue;
-    const inserted = await tx.insert(userEvents).values(accepted.map(event => ({
-      ...prepared.get(event.eventId!)!.row, properties: event.properties ?? null,
-    }))).onConflictDoNothing({ target: userEvents.eventId }).returning({ eventId: userEvents.eventId });
+    const inserted = await tx
+      .insert(userEvents)
+      .values(
+        accepted.map((event) => ({
+          ...prepared.get(event.eventId!)!.row,
+          properties: event.properties ?? null,
+        })),
+      )
+      .onConflictDoNothing({ target: userEvents.eventId })
+      .returning({ eventId: userEvents.eventId });
     if (!inserted.length) continue;
-    const insertedIds = new Set(inserted.map(row => row.eventId));
+    const insertedIds = new Set(inserted.map((row) => row.eventId));
     const profiles = new Map<string, ProfileUpsertInput>();
     const today = formatDate(new Date());
     const earlierDates = new Set<string>();
@@ -283,19 +314,32 @@ export async function persistServerEventsWithin(inputs: readonly TrackServerEven
       if (!row.distinctId) continue;
       const at = occurredAt ?? new Date();
       const previous = profiles.get(row.distinctId);
-      profiles.set(row.distinctId, { tenantId, distinctId: row.distinctId, identityType,
-        userId: row.userId, memberId: row.memberId, displayName: row.username ?? previous?.displayName ?? null,
+      profiles.set(row.distinctId, {
+        tenantId,
+        distinctId: row.distinctId,
+        identityType,
+        userId: row.userId,
+        memberId: row.memberId,
+        displayName: row.username ?? previous?.displayName ?? null,
         firstSeenAt: previous?.firstSeenAt && previous.firstSeenAt < at ? previous.firstSeenAt : at,
         lastSeenAt: previous?.lastSeenAt && previous.lastSeenAt > at ? previous.lastSeenAt : at,
-        properties: { source: row.source, appId: row.appId, environment: row.environment } });
+        properties: { source: row.source, appId: row.appId, environment: row.environment },
+      });
     }
     if (earlierDates.size) await invalidateAnalyticsRollupDates(tx, tenantId, [...earlierDates]);
-    await upsertUserProfilesBatch(tx, [...profiles.values()].sort((a, b) => a.distinctId.localeCompare(b.distinctId)));
+    await upsertUserProfilesBatch(
+      tx,
+      [...profiles.values()].sort((a, b) => a.distinctId.localeCompare(b.distinctId)),
+    );
     rememberTransactionEffect(tx, 'analytics-batch:' + inserted[0].eventId, async () => {
-      await Promise.allSettled(pendingSchemaIssues.filter(issue => insertedIds.has(issue.event.eventId!))
-        .map(issue => recordSchemaIssues(issue.tenantId, issue.event.eventName ?? '', issue.issues)));
-      const newEvents = accepted.filter(event => insertedIds.has(event.eventId!))
-        .map(event => prepared.get(event.eventId!)!.governanceInput);
+      await Promise.allSettled(
+        pendingSchemaIssues
+          .filter((issue) => insertedIds.has(issue.event.eventId!))
+          .map((issue) => recordSchemaIssues(issue.tenantId, issue.event.eventName ?? '', issue.issues)),
+      );
+      const newEvents = accepted
+        .filter((event) => insertedIds.has(event.eventId!))
+        .map((event) => prepared.get(event.eventId!)!.governanceInput);
       await touchEventMeta(newEvents, tenantId).catch(() => undefined);
     });
   }

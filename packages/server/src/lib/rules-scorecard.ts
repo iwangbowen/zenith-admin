@@ -88,9 +88,8 @@ export function evaluateScorecard(card: ScorecardLike, scope: Record<string, unk
   }
 
   const totalScore = round(total);
-  const grade = [...(card.grades ?? [])]
-    .sort((a, b) => b.minScore - a.minScore)
-    .find((g) => totalScore >= g.minScore) ?? null;
+  const grade =
+    [...(card.grades ?? [])].sort((a, b) => b.minScore - a.minScore).find((g) => totalScore >= g.minScore) ?? null;
 
   return {
     totalScore,

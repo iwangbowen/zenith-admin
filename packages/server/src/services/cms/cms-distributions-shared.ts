@@ -8,7 +8,6 @@ import { assertChannelAccess } from './cms-channels.service';
 import { assertSiteAccess } from './cms-sites.service';
 import { parseCronExpression } from '../../lib/lazy-cron-parser';
 
-
 export const SYSTEM_USER = { userId: 1, username: 'admin', roles: ['super_admin'], tenantId: null };
 export const DISTRIBUTION_TASK_TYPE = 'cms-distribution-sync';
 const SCHEDULER_TIMEZONE = 'Asia/Shanghai';
@@ -29,7 +28,9 @@ export function nextSchedule(cron: string | null, from = new Date()): Date | nul
     return parseCronExpression(cron.trim(), {
       currentDate: from,
       tz: SCHEDULER_TIMEZONE,
-    }).next().toDate();
+    })
+      .next()
+      .toDate();
   } catch {
     throw new HTTPException(400, { message: 'Cron 表达式无效' });
   }

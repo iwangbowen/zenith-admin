@@ -5,6 +5,7 @@ export interface PaymentAppChannelBindings {
 }
 
 export function paymentAppBoundConfigIds(app: PaymentAppChannelBindings | null | undefined): Set<number> {
-  return new Set([app?.wechatConfigId, app?.alipayConfigId, app?.unionpayConfigId]
-    .filter((id): id is number => id != null));
+  return new Set(
+    [app?.wechatConfigId, app?.alipayConfigId, app?.unionpayConfigId].filter((id): id is number => id != null),
+  );
 }

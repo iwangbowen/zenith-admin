@@ -4,7 +4,18 @@ import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
 import { namedRateLimit } from '../../middleware/rate-limit';
 import { lazyService } from '../../lib/lazy-service';
-const { archiveChatbiSession, askChatbi, createChatbiSession, deleteChatbiSession, getChatbiQuotaStats, getChatbiSession, listChatbiAudit, listChatbiSessions, saveChatbiMessageAsset, updateChatbiSession } = lazyService(() => import('../../services/report/report-chatbi.service'));
+const {
+  archiveChatbiSession,
+  askChatbi,
+  createChatbiSession,
+  deleteChatbiSession,
+  getChatbiQuotaStats,
+  getChatbiSession,
+  listChatbiAudit,
+  listChatbiSessions,
+  saveChatbiMessageAsset,
+  updateChatbiSession,
+} = lazyService(() => import('../../services/report/report-chatbi.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 
@@ -23,10 +34,8 @@ const detailRoute = defineContractRoute(reportChatbiContract.sessionDetail, {
 
 const updateRouteDef = defineContractRoute(reportChatbiContract.updateSession, {
   middleware: [namedRateLimit('report_chatbi_write')],
-  handler: async (c) => c.json(okBody(
-    await updateChatbiSession(c.req.valid('param').id, c.req.valid('json')),
-    '更新成功',
-  ), 200),
+  handler: async (c) =>
+    c.json(okBody(await updateChatbiSession(c.req.valid('param').id, c.req.valid('json')), '更新成功'), 200),
 });
 
 const archiveRoute = defineContractRoute(reportChatbiContract.archiveSession, {
@@ -44,19 +53,14 @@ const deleteRouteDef = defineContractRoute(reportChatbiContract.removeSession, {
 
 const askRoute = defineContractRoute(reportChatbiContract.ask, {
   middleware: [namedRateLimit('chatbi_ask')],
-  handler: async (c) => c.json(okBody(await askChatbi(
-    c.req.valid('param').id,
-    c.req.valid('json'),
-    c.req.raw.signal,
-  )), 200),
+  handler: async (c) =>
+    c.json(okBody(await askChatbi(c.req.valid('param').id, c.req.valid('json'), c.req.raw.signal)), 200),
 });
 
 const saveRoute = defineContractRoute(reportChatbiContract.saveMessage, {
   middleware: [namedRateLimit('report_chatbi_write')],
-  handler: async (c) => c.json(okBody(
-    await saveChatbiMessageAsset(c.req.valid('param').id, c.req.valid('json')),
-    '保存成功',
-  ), 200),
+  handler: async (c) =>
+    c.json(okBody(await saveChatbiMessageAsset(c.req.valid('param').id, c.req.valid('json')), '保存成功'), 200),
 });
 
 const quotaRoute = defineContractRoute(reportChatbiContract.myQuota, {

@@ -6,7 +6,9 @@ import { okBody, validationHook } from '../../lib/openapi-schemas';
 
 import { mountCrud } from '../_crud';
 import { lazyService } from '../../lib/lazy-service';
-const { listMpQrcodes, createMpQrcode, deleteMpQrcode, getMpQrcodeBeforeAudit } = lazyService(() => import('../../services/mp/mp-qrcode.service'));
+const { listMpQrcodes, createMpQrcode, deleteMpQrcode, getMpQrcodeBeforeAudit } = lazyService(
+  () => import('../../services/mp/mp-qrcode.service'),
+);
 
 const mpQrcodesRouter = new OpenAPIHono({ defaultHook: validationHook });
 const createRouteDef = defineContractRoute(mpQrcodeContract.create, {
@@ -14,7 +16,9 @@ const createRouteDef = defineContractRoute(mpQrcodeContract.create, {
   handler: async (c) => c.json(okBody(await createMpQrcode(c.req.valid('json')), '生成成功'), 200),
 });
 
-mountCrud(mpQrcodesRouter, mpQrcodeContract,
+mountCrud(
+  mpQrcodesRouter,
+  mpQrcodeContract,
   { list: listMpQrcodes, get: getMpQrcodeBeforeAudit, remove: deleteMpQrcode },
   { exclude: ['create'] },
   [createRouteDef],

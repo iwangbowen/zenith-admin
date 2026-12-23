@@ -28,18 +28,27 @@ function genInviteCode(): string {
 /** 获取当前会员邀请码（无则懒生成，唯一冲突自动重试）*/
 export async function ensureMyInviteCode(): Promise<string> {
   const memberId = currentMemberId();
-  const [m] = await db.select({ inviteCode: members.inviteCode }).from(members).where(eq(members.id, memberId)).limit(1);
+  const [m] = await db
+    .select({ inviteCode: members.inviteCode })
+    .from(members)
+    .where(eq(members.id, memberId))
+    .limit(1);
   if (m?.inviteCode) return m.inviteCode;
   for (let i = 0; i < 5; i++) {
     const code = genInviteCode();
-    const updated = await db.update(members)
+    const updated = await db
+      .update(members)
       .set({ inviteCode: code })
       .where(and(eq(members.id, memberId), isNull(members.inviteCode)))
       .returning({ inviteCode: members.inviteCode })
       .catch(() => []);
     if (updated.length > 0 && updated[0].inviteCode) return updated[0].inviteCode;
     // 并发已生成则回读
-    const [again] = await db.select({ inviteCode: members.inviteCode }).from(members).where(eq(members.id, memberId)).limit(1);
+    const [again] = await db
+      .select({ inviteCode: members.inviteCode })
+      .from(members)
+      .where(eq(members.id, memberId))
+      .limit(1);
     if (again?.inviteCode) return again.inviteCode;
   }
   throw new Error('邀请码生成失败');
@@ -47,8 +56,12 @@ export async function ensureMyInviteCode(): Promise<string> {
 
 /** 按邀请码查邀请人（未删除且启用）*/
 export async function findInviterByCode(code: string): Promise<number | null> {
-  const [m] = await db.select({ id: members.id }).from(members)
-    .where(and(eq(members.inviteCode, code.trim().toUpperCase()), isNull(members.deletedAt), eq(members.status, 'active')))
+  const [m] = await db
+    .select({ id: members.id })
+    .from(members)
+    .where(
+      and(eq(members.inviteCode, code.trim().toUpperCase()), isNull(members.deletedAt), eq(members.status, 'active')),
+    )
     .limit(1);
   return m?.id ?? null;
 }
@@ -57,7 +70,11 @@ export async function findInviterByCode(code: string): Promise<number | null> {
  * 注册成功后处理邀请关系：绑定 invited_by + 邀请人积分奖励 + 通知。
  * best-effort：任何失败只记日志，不影响注册主流程。
  */
-export async function applyInviteOnRegister(newMemberId: number, inviteCode: string, newMemberNickname: string): Promise<void> {
+export async function applyInviteOnRegister(
+  newMemberId: number,
+  inviteCode: string,
+  newMemberNickname: string,
+): Promise<void> {
   try {
     const inviterId = await findInviterByCode(inviteCode);
     if (!inviterId || inviterId === newMemberId) return;
@@ -76,9 +93,10 @@ export async function applyInviteOnRegister(newMemberId: number, inviteCode: str
       memberId: inviterId,
       type: 'invite_reward',
       title: '邀请成功',
-      content: reward > 0
-        ? `「${newMemberNickname}」通过你的邀请码注册成功，奖励 ${reward} 积分已到账。`
-        : `「${newMemberNickname}」通过你的邀请码注册成功。`,
+      content:
+        reward > 0
+          ? `「${newMemberNickname}」通过你的邀请码注册成功，奖励 ${reward} 积分已到账。`
+          : `「${newMemberNickname}」通过你的邀请码注册成功。`,
       bizId: String(newMemberId),
     });
   } catch (err) {
@@ -92,9 +110,13 @@ export async function getMyInviteSummary() {
   const inviteCode = await ensureMyInviteCode();
   const [invitedCount, rewardRows, recentRows] = await Promise.all([
     db.$count(members, and(eq(members.invitedBy, memberId), isNull(members.deletedAt))),
-    db.select({ amount: memberPointTransactions.amount }).from(memberPointTransactions)
+    db
+      .select({ amount: memberPointTransactions.amount })
+      .from(memberPointTransactions)
       .where(and(eq(memberPointTransactions.memberId, memberId), eq(memberPointTransactions.bizType, 'invite'))),
-    db.select({ id: members.id, nickname: members.nickname, createdAt: members.createdAt }).from(members)
+    db
+      .select({ id: members.id, nickname: members.nickname, createdAt: members.createdAt })
+      .from(members)
       .where(and(eq(members.invitedBy, memberId), isNull(members.deletedAt)))
       .orderBy(desc(members.id))
       .limit(20),

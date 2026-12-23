@@ -24,7 +24,8 @@ const subjectColumns = {
 export type SubjectRow = NonNullable<Awaited<ReturnType<typeof loadSubjectRow>>>;
 
 export async function loadSubjectRow(userId: number, executor: DbExecutor = db) {
-  const [row] = await executor.select(subjectColumns)
+  const [row] = await executor
+    .select(subjectColumns)
     .from(users)
     .leftJoin(tenants, eq(users.tenantId, tenants.id))
     .where(eq(users.id, userId))
@@ -50,7 +51,10 @@ export interface SubjectLivenessOptions {
  * 用户存在 → 账号 enabled → 令牌租户声明与库一致 → 所属租户未禁用 / 未到期。
  * 只产出判定，不决定副作用：中间件直接返回、续签先吊销旧会话再抛 HTTPException、OAuth 视为不可用。
  */
-export function checkSubjectLiveness(row: SubjectRow | null, options: SubjectLivenessOptions = {}): SubjectLivenessVerdict {
+export function checkSubjectLiveness(
+  row: SubjectRow | null,
+  options: SubjectLivenessOptions = {},
+): SubjectLivenessVerdict {
   if (!row) return { ok: false, status: 401, message: '用户不存在' };
   if (row.status !== 'enabled') return { ok: false, status: 403, message: '账号已被禁用' };
   const tenantId = row.tenantId ?? null;

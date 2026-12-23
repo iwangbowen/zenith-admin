@@ -75,7 +75,8 @@ const MATERIAL_SIZE_LIMITS: Record<string, number> = {
 async function assertMaterialFile(file: Blob, type: MpMaterialType): Promise<void> {
   const limit = MATERIAL_SIZE_LIMITS[type] ?? MATERIAL_SIZE_LIMITS.image;
   if (file.size > limit) {
-    const readable = limit >= 1024 * 1024 ? `${Math.round(limit / 1024 / 1024 * 10) / 10}MB` : `${Math.round(limit / 1024)}KB`;
+    const readable =
+      limit >= 1024 * 1024 ? `${Math.round((limit / 1024 / 1024) * 10) / 10}MB` : `${Math.round(limit / 1024)}KB`;
     throw new HTTPException(400, { message: `素材文件超过大小上限（${readable}）` });
   }
   if (file.size === 0) throw new HTTPException(400, { message: '素材文件不能为空' });
@@ -109,19 +110,24 @@ export async function uploadMpMaterial(
   } catch (err) {
     return mapWechatError(err);
   }
-  const [row] = await db.insert(mpMaterials).values({
-    accountId,
-    type,
-    name: name || filename,
-    wechatMediaId: result.mediaId,
-    url: result.url,
-    fileSize: file.size,
-    tenantId: account.tenantId,
-  }).returning();
+  const [row] = await db
+    .insert(mpMaterials)
+    .values({
+      accountId,
+      type,
+      name: name || filename,
+      wechatMediaId: result.mediaId,
+      url: result.url,
+      fileSize: file.size,
+      tenantId: account.tenantId,
+    })
+    .returning();
   return mapMpMaterial(row);
 }
 
-export async function syncMpMaterials(accountId: number): Promise<{ success: boolean; created: number; updated: number; total: number }> {
+export async function syncMpMaterials(
+  accountId: number,
+): Promise<{ success: boolean; created: number; updated: number; total: number }> {
   const account = await ensureMpAccountExists(accountId);
   const tenantId = account.tenantId;
   const types = ['image', 'voice', 'video'] as const;
@@ -139,19 +145,24 @@ export async function syncMpMaterials(accountId: number): Promise<{ success: boo
         const uniqueItems = [...new Map(items.filter((i) => i.media_id).map((i) => [i.media_id, i])).values()];
         if (uniqueItems.length > 0) {
           const mediaIds = uniqueItems.map((i) => i.media_id);
-          const existing = await db.select({ wechatMediaId: mpMaterials.wechatMediaId }).from(mpMaterials)
+          const existing = await db
+            .select({ wechatMediaId: mpMaterials.wechatMediaId })
+            .from(mpMaterials)
             .where(and(eq(mpMaterials.accountId, accountId), inArray(mpMaterials.wechatMediaId, mediaIds)));
           const existingSet = new Set(existing.map((r) => r.wechatMediaId));
           // 单条多行 upsert：以 (accountId, wechatMediaId) 部分唯一索引为冲突目标，替代逐条查重+写入
-          await db.insert(mpMaterials)
-            .values(uniqueItems.map((item) => ({
-              accountId,
-              type,
-              name: item.name || '未命名素材',
-              wechatMediaId: item.media_id,
-              url: item.url ?? null,
-              tenantId,
-            })))
+          await db
+            .insert(mpMaterials)
+            .values(
+              uniqueItems.map((item) => ({
+                accountId,
+                type,
+                name: item.name || '未命名素材',
+                wechatMediaId: item.media_id,
+                url: item.url ?? null,
+                tenantId,
+              })),
+            )
             .onConflictDoUpdate({
               target: [mpMaterials.accountId, mpMaterials.wechatMediaId],
               targetWhere: sql`${mpMaterials.wechatMediaId} is not null`,

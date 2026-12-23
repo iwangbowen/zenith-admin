@@ -26,7 +26,9 @@ export function ImpersonateModal({ modal }: Readonly<{ modal: UseEditModalReturn
 
   const durationOptions = useMemo(() => {
     const presets = IMPERSONATION_DURATION_OPTIONS.filter((m) => m <= maxMinutes);
-    const values = presets.includes(maxMinutes as (typeof IMPERSONATION_DURATION_OPTIONS)[number]) ? presets : [...presets, maxMinutes];
+    const values = presets.includes(maxMinutes as (typeof IMPERSONATION_DURATION_OPTIONS)[number])
+      ? presets
+      : [...presets, maxMinutes];
     return values.map((m) => ({ value: m, label: `${m} 分钟${m === maxMinutes ? '（上限）' : ''}` }));
   }, [maxMinutes]);
 
@@ -36,7 +38,7 @@ export function ImpersonateModal({ modal }: Readonly<{ modal: UseEditModalReturn
       title={target ? `模拟登录 - ${target.nickname}（${target.username}）` : '模拟登录'}
       okText="进入模拟"
       width={560}
-      header={(
+      header={
         <>
           <Banner
             type="warning"
@@ -51,12 +53,21 @@ export function ImpersonateModal({ modal }: Readonly<{ modal: UseEditModalReturn
               style={{ marginBottom: 8 }}
               data={[
                 { key: '部门', value: target.departmentName ?? EMPTY_PLACEHOLDER },
-                { key: '角色', value: target.roles.length ? target.roles.map((r) => <Tag key={r.id} size="small" style={{ marginRight: 4 }}>{r.name}</Tag>) : EMPTY_PLACEHOLDER },
+                {
+                  key: '角色',
+                  value: target.roles.length
+                    ? target.roles.map((r) => (
+                        <Tag key={r.id} size="small" style={{ marginRight: 4 }}>
+                          {r.name}
+                        </Tag>
+                      ))
+                    : EMPTY_PLACEHOLDER,
+                },
               ]}
             />
           )}
         </>
-      )}
+      }
     >
       <Form.TextArea
         field="reason"
@@ -70,7 +81,9 @@ export function ImpersonateModal({ modal }: Readonly<{ modal: UseEditModalReturn
         ]}
       />
       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginTop: -8, marginBottom: 16 }}>
-        <Typography.Text type="tertiary" size="small">常用原因</Typography.Text>
+        <Typography.Text type="tertiary" size="small">
+          常用原因
+        </Typography.Text>
         {IMPERSONATION_REASON_PRESETS.map((preset) => (
           <Button
             key={preset}
@@ -86,21 +99,31 @@ export function ImpersonateModal({ modal }: Readonly<{ modal: UseEditModalReturn
       <Form.RadioGroup
         field="mode"
         label="模式"
-        extraText={allowWrite ? (
-          '可操作模式下仍禁止改密、MFA、API Token 等账号安全操作'
-        ) : (
-          <span>
-            当前安全策略只允许只读模拟。
-            {canManagePolicy ? (
-              <>
-                可在 <Typography.Text link onClick={openPolicySettings}>身份安全设置</Typography.Text> 中开启「允许可操作模式」。
-              </>
-            ) : '如需可操作模式，请联系管理员在身份安全设置中开启。'}
-          </span>
-        )}
+        extraText={
+          allowWrite ? (
+            '可操作模式下仍禁止改密、MFA、API Token 等账号安全操作'
+          ) : (
+            <span>
+              当前安全策略只允许只读模拟。
+              {canManagePolicy ? (
+                <>
+                  可在{' '}
+                  <Typography.Text link onClick={openPolicySettings}>
+                    身份安全设置
+                  </Typography.Text>{' '}
+                  中开启「允许可操作模式」。
+                </>
+              ) : (
+                '如需可操作模式，请联系管理员在身份安全设置中开启。'
+              )}
+            </span>
+          )
+        }
       >
         <Form.Radio value="readonly">只读（推荐）</Form.Radio>
-        <Form.Radio value="write" disabled={!allowWrite}>可操作</Form.Radio>
+        <Form.Radio value="write" disabled={!allowWrite}>
+          可操作
+        </Form.Radio>
       </Form.RadioGroup>
       <Form.Select field="durationMinutes" label="时长" optionList={durationOptions} style={{ width: 200 }} />
       <FormPasswordInput

@@ -10,10 +10,12 @@ describe('CMS CDN purge endpoint policy', () => {
   });
 
   it('requires an explicit exact or wildcard public-domain allowlist', () => {
-    expect(validateCdnPurgeEndpoint('https://purge.example.com/v1', ['purge.example.com']).hostname)
-      .toBe('purge.example.com');
-    expect(validateCdnPurgeEndpoint('https://edge.cdn.example.com/purge', ['*.cdn.example.com']).hostname)
-      .toBe('edge.cdn.example.com');
+    expect(validateCdnPurgeEndpoint('https://purge.example.com/v1', ['purge.example.com']).hostname).toBe(
+      'purge.example.com',
+    );
+    expect(validateCdnPurgeEndpoint('https://edge.cdn.example.com/purge', ['*.cdn.example.com']).hostname).toBe(
+      'edge.cdn.example.com',
+    );
     expect(() => validateCdnPurgeEndpoint('https://example.com/purge', [])).toThrow();
     expect(() => validateCdnPurgeEndpoint('https://evil.example/purge', ['purge.example.com'])).toThrow();
   });

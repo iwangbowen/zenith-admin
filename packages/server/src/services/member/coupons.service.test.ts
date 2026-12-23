@@ -36,7 +36,12 @@ vi.mock('../../lib/member-context', () => ({
 }));
 
 vi.mock('../platform/rules-runtime.service', () => ({
-  decide: vi.fn().mockResolvedValue({ matched: false, outputs: {}, ref: { kind: 'table', key: 'coupon_eligibility', version: null }, reason: 'not_found' }),
+  decide: vi.fn().mockResolvedValue({
+    matched: false,
+    outputs: {},
+    ref: { kind: 'table', key: 'coupon_eligibility', version: null },
+    reason: 'not_found',
+  }),
 }));
 
 // 服务端权威事件为 best-effort 异步旁路，unit test 中整体 mock 掉，
@@ -49,13 +54,7 @@ import { db } from '../../db';
 import { currentMemberId } from '../../lib/member-context';
 import { decide } from '../platform/rules-runtime.service';
 import { publishAnalyticsFactWithin } from '../analytics/analytics-server-events.service';
-import {
-  issueCoupon,
-  receiveCoupon,
-  redeemCoupon,
-  revokeCoupon,
-  expireCoupons,
-} from './coupons.service';
+import { issueCoupon, receiveCoupon, redeemCoupon, revokeCoupon, expireCoupons } from './coupons.service';
 import type { CouponRow, MemberCouponRow } from '../../db/schema';
 
 const dbMock = vi.mocked(db);
@@ -118,7 +117,12 @@ function makeMemberCoupon(overrides: Partial<MemberCouponRow> = {}): MemberCoupo
 beforeEach(() => {
   // resetAllMocks 同时清空 mockReturnValueOnce 队列，避免失败用例的残留 mock 污染后续用例
   vi.resetAllMocks();
-  decisionMock.mockResolvedValue({ matched: false, outputs: {}, ref: { kind: 'table', key: 'coupon_eligibility', version: null }, reason: 'not_found' });
+  decisionMock.mockResolvedValue({
+    matched: false,
+    outputs: {},
+    ref: { kind: 'table', key: 'coupon_eligibility', version: null },
+    reason: 'not_found',
+  });
   vi.mocked(currentMemberId).mockReturnValue(7);
   dbMock.transaction.mockImplementation(async (work) => work(db as never));
 });
@@ -129,8 +133,8 @@ describe('issueCoupon', () => {
 
   function mockHappyPathUntilGrant(coupon: CouponRow) {
     dbMock.select
-      .mockReturnValueOnce(createChain([coupon]))   // 查券模板
-      .mockReturnValueOnce(createChain([member]))   // 查会员
+      .mockReturnValueOnce(createChain([coupon])) // 查券模板
+      .mockReturnValueOnce(createChain([member])) // 查会员
       .mockReturnValueOnce(createChain([{ id: coupon.id }])); // perLimit 行锁
   }
 
@@ -140,17 +144,17 @@ describe('issueCoupon', () => {
   });
 
   it('会员不存在 → 404', async () => {
-    dbMock.select
-      .mockReturnValueOnce(createChain([makeCoupon()]))
-      .mockReturnValueOnce(createChain([]));
+    dbMock.select.mockReturnValueOnce(createChain([makeCoupon()])).mockReturnValueOnce(createChain([]));
     await expect(issueCoupon(1, 999)).rejects.toMatchObject({ status: 404, message: '会员不存在' });
   });
 
   it('规则中心判定不合格 → 400 拒发', async () => {
-    dbMock.select
-      .mockReturnValueOnce(createChain([makeCoupon()]))
-      .mockReturnValueOnce(createChain([member]));
-    decisionMock.mockResolvedValueOnce({ matched: true, outputs: { eligible: false }, ref: { kind: 'table', key: 'coupon_eligibility', version: 1 } });
+    dbMock.select.mockReturnValueOnce(createChain([makeCoupon()])).mockReturnValueOnce(createChain([member]));
+    decisionMock.mockResolvedValueOnce({
+      matched: true,
+      outputs: { eligible: false },
+      ref: { kind: 'table', key: 'coupon_eligibility', version: 1 },
+    });
     await expect(issueCoupon(1, 7)).rejects.toMatchObject({ status: 400, message: '该会员不满足此优惠券发放资格' });
   });
 
@@ -197,7 +201,12 @@ describe('issueCoupon', () => {
 
   it('固定有效期模板 expireAt 取 validEnd', async () => {
     const validEnd = new Date('2026-12-31T23:59:59');
-    const coupon = makeCoupon({ validType: 'fixed', validStart: new Date('2026-01-01T00:00:00'), validEnd, validDays: null });
+    const coupon = makeCoupon({
+      validType: 'fixed',
+      validStart: new Date('2026-01-01T00:00:00'),
+      validEnd,
+      validDays: null,
+    });
     mockHappyPathUntilGrant(coupon);
     dbMock.$count.mockResolvedValueOnce(0);
     dbMock.update.mockReturnValueOnce(createChain([{ id: coupon.id }]));
@@ -211,9 +220,7 @@ describe('issueCoupon', () => {
 
   it('perLimit=0（不限领）跳过行锁与计数', async () => {
     const coupon = makeCoupon({ perLimit: 0 });
-    dbMock.select
-      .mockReturnValueOnce(createChain([coupon]))
-      .mockReturnValueOnce(createChain([member]));
+    dbMock.select.mockReturnValueOnce(createChain([coupon])).mockReturnValueOnce(createChain([member]));
     dbMock.update.mockReturnValueOnce(createChain([{ id: coupon.id }]));
     dbMock.insert.mockReturnValueOnce(createChain([makeMemberCoupon()]));
 
@@ -226,7 +233,8 @@ describe('issueCoupon', () => {
 // ─── receiveCoupon（前台自助领券） ────────────────────────────────────────────
 describe('receiveCoupon', () => {
   function mockReceive(coupon: CouponRow, source?: MemberCouponRow) {
-    dbMock.select.mockReturnValueOnce(createChain([coupon]))
+    dbMock.select
+      .mockReturnValueOnce(createChain([coupon]))
       .mockReturnValueOnce(createChain([{ id: 7, tenantId: null }]))
       .mockReturnValueOnce(createChain(source ? [source] : []));
   }
@@ -237,7 +245,11 @@ describe('receiveCoupon', () => {
   });
 
   it('固定有效期已过期 → 400', async () => {
-    const coupon = makeCoupon({ validType: 'fixed', validStart: new Date(Date.now() - 2000), validEnd: new Date(Date.now() - 1000) });
+    const coupon = makeCoupon({
+      validType: 'fixed',
+      validStart: new Date(Date.now() - 2000),
+      validEnd: new Date(Date.now() - 1000),
+    });
     mockReceive(coupon);
     await expect(receiveCoupon(1)).rejects.toMatchObject({ status: 400, message: '优惠券已过期' });
   });
@@ -261,7 +273,8 @@ describe('receiveCoupon', () => {
         memberId: 7,
         properties: expect.objectContaining({ memberId: 7, couponId: 1 }),
       }),
-      expect.objectContaining({ type: 'member.member' }), expect.any(String),
+      expect.objectContaining({ type: 'member.member' }),
+      expect.any(String),
     );
   });
 
@@ -284,7 +297,8 @@ describe('receiveCoupon', () => {
 // ─── redeemCoupon（核销，双花防护） ───────────────────────────────────────────
 describe('redeemCoupon', () => {
   function mockHolder() {
-    dbMock.select.mockReturnValueOnce(createChain([{ memberId: 7 }]))
+    dbMock.select
+      .mockReturnValueOnce(createChain([{ memberId: 7 }]))
       .mockReturnValueOnce(createChain([{ id: 7, tenantId: null }]));
   }
 
@@ -306,7 +320,8 @@ describe('redeemCoupon', () => {
         eventName: 'member.coupon.redeemed',
         properties: expect.objectContaining({ bizType: 'order', bizId: 'SO-1001' }),
       }),
-      expect.objectContaining({ type: 'member.member' }), expect.any(String),
+      expect.objectContaining({ type: 'member.member' }),
+      expect.any(String),
     );
   });
 

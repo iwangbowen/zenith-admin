@@ -6,7 +6,15 @@ import { okBody, validationHook } from '../../lib/openapi-schemas';
 
 import { mountCrud } from '../_crud';
 import { lazyService } from '../../lib/lazy-service';
-const { listSmsConfigs, getSmsConfig, createSmsConfig, updateSmsConfig, deleteSmsConfig, getSmsConfigBeforeAudit, setSmsConfigDefault } = lazyService(() => import('../../services/messaging/sms-configs.service'));
+const {
+  listSmsConfigs,
+  getSmsConfig,
+  createSmsConfig,
+  updateSmsConfig,
+  deleteSmsConfig,
+  getSmsConfigBeforeAudit,
+  setSmsConfigDefault,
+} = lazyService(() => import('../../services/messaging/sms-configs.service'));
 
 const smsConfigsRouter = new OpenAPIHono({ defaultHook: validationHook });
 
@@ -18,7 +26,9 @@ const setDefaultRoute = defineContractRoute(smsConfigContract.setDefault, {
   },
 });
 
-mountCrud(smsConfigsRouter, smsConfigContract,
+mountCrud(
+  smsConfigsRouter,
+  smsConfigContract,
   {
     list: listSmsConfigs,
     get: getSmsConfig,

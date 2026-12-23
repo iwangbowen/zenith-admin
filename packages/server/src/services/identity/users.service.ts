@@ -4,7 +4,18 @@ import { asc, desc, eq, and, ne, inArray, notInArray, exists, sql, type SQL } fr
 import { hashPassword } from '../../lib/password';
 import { db } from '../../db';
 import type { DbExecutor } from '../../db/types';
-import { users, roles, departments, positions, userRoles, userPositions, userMenus, userDeptScopes, userSignatures, identityUserPermissions } from '../../db/schema';
+import {
+  users,
+  roles,
+  departments,
+  positions,
+  userRoles,
+  userPositions,
+  userMenus,
+  userDeptScopes,
+  userSignatures,
+  identityUserPermissions,
+} from '../../db/schema';
 import { HTTPException } from 'hono/http-exception';
 import { exactTenantCondition, tenantCondition, getCreateTenantId } from '../../lib/tenant';
 import { reserveTenantSeats } from '../../lib/tenant-quota';
@@ -15,13 +26,37 @@ import { getDataScopeCondition } from '../../lib/data-scope';
 import { buildWhere, dateRangeConditions, keywordCondition } from '../../lib/where-helpers';
 import { validatePassword } from '@zenith/shared/settings';
 import { getSettings } from '../../lib/settings';
-import { unlockUser as clearLoginChallenge, batchLoginChallengeRequired, getOnlineSessions, forceLogoutAllByUsers } from '../../lib/session-manager';
-import { batchIterable, streamToExcel, streamToCsv, formatDateTimeForExcel, type ExcelColumn } from '../../lib/excel-export';
+import {
+  unlockUser as clearLoginChallenge,
+  batchLoginChallengeRequired,
+  getOnlineSessions,
+  forceLogoutAllByUsers,
+} from '../../lib/session-manager';
+import {
+  batchIterable,
+  streamToExcel,
+  streamToCsv,
+  formatDateTimeForExcel,
+  type ExcelColumn,
+} from '../../lib/excel-export';
 import { clearUserPermissionCache, getUserEffectiveAccess, notifyUserPermissionsChanged } from '../../lib/permissions';
 import type { JwtPayload } from '../../middleware/auth';
 import type { AlertRecipientUser, User, CreateUserInput, UpdateUserInput } from '@zenith/shared/identity';
-import { canOverridePreference, getPreferenceValue, preferenceDefinitions, readUserPreferencesDocument, type UserPreferencesDocument } from '@zenith/shared/preferences';
-import { accessScopeKey, mostPermissiveDataScope, userContract, createUserSchema, updateUserSchema, manageUserSchema } from '@zenith/shared/identity';
+import {
+  canOverridePreference,
+  getPreferenceValue,
+  preferenceDefinitions,
+  readUserPreferencesDocument,
+  type UserPreferencesDocument,
+} from '@zenith/shared/preferences';
+import {
+  accessScopeKey,
+  mostPermissiveDataScope,
+  userContract,
+  createUserSchema,
+  updateUserSchema,
+  manageUserSchema,
+} from '@zenith/shared/identity';
 import type { QueryOutputOf } from '@zenith/shared/core';
 import { currentUser } from '../../lib/context';
 import { rethrowPgUniqueViolation } from '../../lib/db-errors';
@@ -31,7 +66,13 @@ import logger from '../../lib/logger';
 import { userHasPlatformSuperRole } from './role-grant';
 import { publishEventInTx } from '../../lib/domain-events';
 import { releaseIdentitySignatures } from './user-signature-lifecycle';
-import { assertAuthorityActor, assertProfileActor, provisionBasicUser, replaceDirectPermissions, replaceUserRoles } from './authority-write.service';
+import {
+  assertAuthorityActor,
+  assertProfileActor,
+  provisionBasicUser,
+  replaceDirectPermissions,
+  replaceUserRoles,
+} from './authority-write.service';
 
 // ─── 关联查询配置 ─────────────────────────────────────────────────────────────
 
@@ -82,7 +123,9 @@ async function manageableUsersCondition(): Promise<SQL | undefined> {
   const user = currentUser();
   const tc = tenantCondition(users, user);
   const scope = await getDataScopeCondition({
-    currentUserId: user.userId, deptColumn: users.departmentId, ownerColumn: users.id,
+    currentUserId: user.userId,
+    deptColumn: users.departmentId,
+    ownerColumn: users.id,
   });
   return buildWhere(tc, scope);
 }
@@ -91,8 +134,11 @@ async function manageableUsersCondition(): Promise<SQL | undefined> {
 async function ensureUserManageable(userId: number): Promise<{ id: number; tenantId: number | null }> {
   const cond = await manageableUsersCondition();
   return requireFirstRow(
-    db.select({ id: users.id, tenantId: users.tenantId }).from(users)
-      .where(cond ? and(eq(users.id, userId), cond) : eq(users.id, userId)).limit(1),
+    db
+      .select({ id: users.id, tenantId: users.tenantId })
+      .from(users)
+      .where(cond ? and(eq(users.id, userId), cond) : eq(users.id, userId))
+      .limit(1),
     '用户不存在或超出数据权限范围',
   );
 }
@@ -170,8 +216,6 @@ export function mapUsers(rows: UserWithRelations[]): User[] {
 
 // ─── 关联关系设置 ─────────────────────────────────────────────────────────────
 
-
-
 export async function setUserPositions(executor: DbExecutor, userId: number, positionIds: number[]) {
   await executor.delete(userPositions).where(eq(userPositions.userId, userId));
   if (positionIds.length > 0) {
@@ -183,7 +227,9 @@ export async function setUserPositions(executor: DbExecutor, userId: number, pos
 
 export async function ensureDepartmentExists(departmentId?: number | null, user?: JwtPayload) {
   if (departmentId === undefined || departmentId === null) return;
-  const [maybeD] = await db.select({ id: departments.id }).from(departments)
+  const [maybeD] = await db
+    .select({ id: departments.id })
+    .from(departments)
     .where(buildWhere(eq(departments.id, departmentId), user ? tenantCondition(departments, user) : undefined))
     .limit(1);
   requireRow(maybeD, '所属部门不存在', 400);
@@ -192,7 +238,9 @@ export async function ensureDepartmentExists(departmentId?: number | null, user?
 export async function ensureRoleIdsExist(roleIds: number[], user?: JwtPayload) {
   const uniq = Array.from(new Set(roleIds));
   if (uniq.length === 0) return;
-  const rows = await db.select({ id: roles.id }).from(roles)
+  const rows = await db
+    .select({ id: roles.id })
+    .from(roles)
     .where(buildWhere(inArray(roles.id, uniq), user ? tenantCondition(roles, user) : undefined));
   if (rows.length !== uniq.length) throw new HTTPException(400, { message: '存在无效角色' });
 }
@@ -200,7 +248,9 @@ export async function ensureRoleIdsExist(roleIds: number[], user?: JwtPayload) {
 export async function ensurePositionIdsExist(positionIds: number[], user?: JwtPayload) {
   const uniq = Array.from(new Set(positionIds));
   if (uniq.length === 0) return;
-  const rows = await db.select({ id: positions.id }).from(positions)
+  const rows = await db
+    .select({ id: positions.id })
+    .from(positions)
     .where(buildWhere(inArray(positions.id, uniq), user ? tenantCondition(positions, user) : undefined));
   if (rows.length !== uniq.length) throw new HTTPException(400, { message: '存在无效岗位' });
 }
@@ -240,20 +290,45 @@ export async function listAlertRecipientUsers(): Promise<AlertRecipientUser[]> {
 /** 列表筛选条件（不含分页）：导出中心与列表共用同一 WHERE 构造 */
 export type UsersListFilter = Omit<QueryOutputOf<typeof userContract.list>, 'page' | 'pageSize'>;
 
-export async function buildUsersListWhere(q: UsersListFilter, user: JwtPayload, onlineUserIds?: number[]): Promise<SQL | undefined> {
+export async function buildUsersListWhere(
+  q: UsersListFilter,
+  user: JwtPayload,
+  onlineUserIds?: number[],
+): Promise<SQL | undefined> {
   const { keyword, phone, email, departmentId, positionId, roleId, onlineStatus, status, startTime, endTime } = q;
-  const onlineIds = onlineUserIds ?? (onlineStatus ? [...new Set((await getOnlineSessions()).map((session) => session.userId))] : []);
+  const onlineIds =
+    onlineUserIds ?? (onlineStatus ? [...new Set((await getOnlineSessions()).map((session) => session.userId))] : []);
   const scopeCondition = await getDataScopeCondition({
-    currentUserId: user.userId, deptColumn: users.departmentId, ownerColumn: users.id,
+    currentUserId: user.userId,
+    deptColumn: users.departmentId,
+    ownerColumn: users.id,
   });
   return buildWhere(
     keywordCondition(keyword, [users.username, users.nickname]),
     keywordCondition(phone, [users.phone]),
     keywordCondition(email, [users.email]),
     departmentId ? eq(users.departmentId, departmentId) : undefined,
-    positionId ? exists(db.select({ userId: userPositions.userId }).from(userPositions).where(and(eq(userPositions.userId, users.id), eq(userPositions.positionId, positionId)))) : undefined,
-    roleId ? exists(db.select({ userId: userRoles.userId }).from(userRoles).where(and(eq(userRoles.userId, users.id), eq(userRoles.roleId, roleId)))) : undefined,
-    onlineStatus === 'online' ? inArray(users.id, onlineIds) : onlineStatus === 'offline' ? notInArray(users.id, onlineIds) : undefined,
+    positionId
+      ? exists(
+          db
+            .select({ userId: userPositions.userId })
+            .from(userPositions)
+            .where(and(eq(userPositions.userId, users.id), eq(userPositions.positionId, positionId))),
+        )
+      : undefined,
+    roleId
+      ? exists(
+          db
+            .select({ userId: userRoles.userId })
+            .from(userRoles)
+            .where(and(eq(userRoles.userId, users.id), eq(userRoles.roleId, roleId))),
+        )
+      : undefined,
+    onlineStatus === 'online'
+      ? inArray(users.id, onlineIds)
+      : onlineStatus === 'offline'
+        ? notInArray(users.id, onlineIds)
+        : undefined,
     status ? eq(users.status, status) : undefined,
     ...dateRangeConditions(users.createdAt, startTime, endTime),
     scopeCondition,
@@ -273,7 +348,9 @@ export async function listUsers(q: QueryOutputOf<typeof userContract.list>) {
     count: () => db.$count(users, where),
     rows: async () => {
       const rawList = await findUsersWithRelations({
-        where, limit: pageSize, offset: pageOffset(page, pageSize),
+        where,
+        limit: pageSize,
+        offset: pageOffset(page, pageSize),
         orderBy: q.sortBy
           ? [sql`${q.sortOrder === 'asc' ? asc(users[q.sortBy]) : desc(users[q.sortBy])} nulls last`, asc(users.id)]
           : users.id,
@@ -288,7 +365,12 @@ export async function listUsers(q: QueryOutputOf<typeof userContract.list>) {
       const mapped = mapUsers(rawList);
       return mapped.map((u) => {
         const lastActive = lastActiveMap.get(u.id);
-        return { ...u, loginChallengeRequired: challengeRequired.has(u.username), isOnline: onlineUserIds.has(u.id), lastActiveAt: lastActive ? formatDateTime(lastActive) : null };
+        return {
+          ...u,
+          loginChallengeRequired: challengeRequired.has(u.username),
+          isOnline: onlineUserIds.has(u.id),
+          lastActiveAt: lastActive ? formatDateTime(lastActive) : null,
+        };
       });
     },
   });
@@ -305,12 +387,24 @@ export async function createUser(data: CreateUserInput) {
   const newTenantId = getCreateTenantId(user);
   const tenantFilter = exactTenantCondition(users.tenantId, newTenantId);
   const [dupUsername, dupEmail, dupPhone] = await Promise.all([
-    db.select({ id: users.id }).from(users).where(and(eq(users.username, data.username), tenantFilter)).limit(1),
+    db
+      .select({ id: users.id })
+      .from(users)
+      .where(and(eq(users.username, data.username), tenantFilter))
+      .limit(1),
     data.email
-      ? db.select({ id: users.id }).from(users).where(and(eq(users.email, data.email), tenantFilter)).limit(1)
+      ? db
+          .select({ id: users.id })
+          .from(users)
+          .where(and(eq(users.email, data.email), tenantFilter))
+          .limit(1)
       : Promise.resolve([] as { id: number }[]),
     data.phone
-      ? db.select({ id: users.id }).from(users).where(and(eq(users.phone, data.phone), tenantFilter)).limit(1)
+      ? db
+          .select({ id: users.id })
+          .from(users)
+          .where(and(eq(users.phone, data.phone), tenantFilter))
+          .limit(1)
       : Promise.resolve([] as { id: number }[]),
   ]);
   if (dupUsername.length > 0) throw new HTTPException(400, { message: '用户名已存在' });
@@ -321,23 +415,37 @@ export async function createUser(data: CreateUserInput) {
     const created = await db.transaction(async (tx) => {
       // 席位校验必须与插入同事务（advisory lock 串行化，消灭 check-then-insert 竞态）
       await reserveTenantSeats(tx, newTenantId);
-      const [u] = await tx.insert(users).values({
-        ...rest,
-        ...(organization ? { departmentId: organization.departmentId } : {}),
-        password: hashedPassword,
-        status: 'enabled',
-        tenantId: getCreateTenantId(user),
-      }).returning();
+      const [u] = await tx
+        .insert(users)
+        .values({
+          ...rest,
+          ...(organization ? { departmentId: organization.departmentId } : {}),
+          password: hashedPassword,
+          status: 'enabled',
+          tenantId: getCreateTenantId(user),
+        })
+        .returning();
       await provisionBasicUser(tx, u.id, newTenantId);
       if (organization) {
         // 创建时附带组织命令与 manage 同口径：同一事务内按能力 + 数据范围鉴权
         await assertAuthorityActor(tx, newTenantId, 'system:user:organization', [u.id]);
         if (organization.departmentId !== null) {
-          requireRow(await tx.query.departments.findFirst({ where: and(eq(departments.id, organization.departmentId), exactTenantCondition(departments.tenantId, newTenantId)) }), '所属部门不存在');
+          requireRow(
+            await tx.query.departments.findFirst({
+              where: and(
+                eq(departments.id, organization.departmentId),
+                exactTenantCondition(departments.tenantId, newTenantId),
+              ),
+            }),
+            '所属部门不存在',
+          );
         }
         const ids = [...new Set(organization.positionIds)];
         const found = ids.length
-          ? await tx.select({ id: positions.id }).from(positions).where(and(inArray(positions.id, ids), exactTenantCondition(positions.tenantId, newTenantId)))
+          ? await tx
+              .select({ id: positions.id })
+              .from(positions)
+              .where(and(inArray(positions.id, ids), exactTenantCondition(positions.tenantId, newTenantId)))
           : [];
         if (found.length !== ids.length) throw new HTTPException(400, { message: '岗位不存在或不属于目标租户' });
       }
@@ -365,16 +473,29 @@ export async function batchDeleteUsers(ids: number[]) {
   const tc = tenantCondition(users, user);
   await ensureNoProtectedAdminInIds(validIds, '删除');
   const deleted = await db.transaction(async (tx) => {
-    const targets = await tx.select({ id: users.id }).from(users)
-      .where(buildWhere(inArray(users.id, validIds), tc)).orderBy(users.id).for('update');
+    const targets = await tx
+      .select({ id: users.id })
+      .from(users)
+      .where(buildWhere(inArray(users.id, validIds), tc))
+      .orderBy(users.id)
+      .for('update');
     if (!targets.length) return [];
     const targetIds = targets.map((row) => row.id);
     await releaseIdentitySignatures(tx, inArray(userSignatures.userId, targetIds));
-    const deleted = await tx.delete(users).where(buildWhere(inArray(users.id, targetIds), tc)).returning({ id: users.id, tenantId: users.tenantId });
-    for (const row of deleted) await publishEventInTx(tx, { domain: 'identity', eventType: 'identity.user.removed', tenantId: row.tenantId ?? null,
-      businessKey: `identity:user:${row.id}:removed`, orderingKey: `identity:user:${row.id}`, subjectRefs: [{ type: 'identity.user', key: String(row.id), role: 'primary' }],
-      payload: { type: 'identity.user.removed', userId: row.id },
-    });
+    const deleted = await tx
+      .delete(users)
+      .where(buildWhere(inArray(users.id, targetIds), tc))
+      .returning({ id: users.id, tenantId: users.tenantId });
+    for (const row of deleted)
+      await publishEventInTx(tx, {
+        domain: 'identity',
+        eventType: 'identity.user.removed',
+        tenantId: row.tenantId ?? null,
+        businessKey: `identity:user:${row.id}:removed`,
+        orderingKey: `identity:user:${row.id}`,
+        subjectRefs: [{ type: 'identity.user', key: String(row.id), role: 'primary' }],
+        payload: { type: 'identity.user.removed', userId: row.id },
+      });
     return deleted;
   });
   await revokeUserSessions(deleted.map((r) => r.id));
@@ -391,14 +512,19 @@ export async function batchUpdateUserStatus(ids: number[], status: 'enabled' | '
     if (validIds.includes(user.userId)) throw new HTTPException(400, { message: '不允许禁用当前登录账号' });
     await ensureNoProtectedAdminInIds(validIds, '禁用');
   }
-  const updated = await db.update(users).set({ status })
+  const updated = await db
+    .update(users)
+    .set({ status })
     .where(buildWhere(inArray(users.id, validIds), tc))
     .returning({ id: users.id });
   if (status === 'disabled') {
     await revokeUserSessions(updated.map((r) => r.id));
   }
   // 状态变化改变动态用户组归属（禁用退出 / 启用回归）
-  syncUserDynamicMembershipsSafe(updated.map((r) => r.id), '批量启停用户');
+  syncUserDynamicMembershipsSafe(
+    updated.map((r) => r.id),
+    '批量启停用户',
+  );
 }
 
 export async function getUsersBeforeAudit(ids: number[]) {
@@ -420,7 +546,7 @@ export async function getUser(id: number) {
   const onlineSessions = await getOnlineSessions();
   const userSessions = onlineSessions.filter((session) => session.userId === id);
   const lastActive = userSessions.reduce<Date | null>(
-    (latest, session) => !latest || session.lastActiveAt.getTime() > latest.getTime() ? session.lastActiveAt : latest,
+    (latest, session) => (!latest || session.lastActiveAt.getTime() > latest.getTime() ? session.lastActiveAt : latest),
     null,
   );
   return {
@@ -462,28 +588,59 @@ export async function manageUser(id: number, data: import('@zenith/shared/core')
   const roleAssignment = parsed.data.roles;
   const hadPlatformSuper = roleAssignment ? await userHasPlatformSuperRole(id) : false;
   try {
-    await db.transaction(async tx => {
+    await db.transaction(async (tx) => {
       if (profile && Object.keys(profile).length) await assertProfileActor(tx, target.tenantId, id);
       if (profile?.username !== undefined && !isProtectedAdminUser(profile.username)) {
-        const account = await tx.query.users.findFirst({ where: eq(users.id, id), columns: { username: true, tenantId: true } });
-        if (account?.tenantId === null && isProtectedAdminUser(account.username)) throw new HTTPException(409, { message: '内置 admin 管理员用户名不允许修改' });
+        const account = await tx.query.users.findFirst({
+          where: eq(users.id, id),
+          columns: { username: true, tenantId: true },
+        });
+        if (account?.tenantId === null && isProtectedAdminUser(account.username))
+          throw new HTTPException(409, { message: '内置 admin 管理员用户名不允许修改' });
       }
       if (organization) {
         await assertAuthorityActor(tx, target.tenantId, 'system:user:organization', [id]);
-        if (organization.departmentId !== null) requireRow(await tx.query.departments.findFirst({ where: and(eq(departments.id, organization.departmentId), exactTenantCondition(departments.tenantId, target.tenantId)) }), '所属部门不存在');
+        if (organization.departmentId !== null)
+          requireRow(
+            await tx.query.departments.findFirst({
+              where: and(
+                eq(departments.id, organization.departmentId),
+                exactTenantCondition(departments.tenantId, target.tenantId),
+              ),
+            }),
+            '所属部门不存在',
+          );
         const ids = [...new Set(organization.positionIds)];
-        const found = ids.length ? await tx.select({ id: positions.id }).from(positions).where(and(inArray(positions.id, ids), exactTenantCondition(positions.tenantId, target.tenantId))) : [];
+        const found = ids.length
+          ? await tx
+              .select({ id: positions.id })
+              .from(positions)
+              .where(and(inArray(positions.id, ids), exactTenantCondition(positions.tenantId, target.tenantId)))
+          : [];
         if (found.length !== ids.length) throw new HTTPException(400, { message: '岗位不存在或不属于目标租户' });
       }
-      if (profile) for (const [field, column] of [['username', users.username], ['email', users.email], ['phone', users.phone]] as const) {
-        const value = profile[field];
-        if (!value) continue;
-        const duplicate = await tx.select({ id: users.id }).from(users).where(and(eq(column, value), ne(users.id, id), exactTenantCondition(users.tenantId, target.tenantId))).limit(1);
-        if (duplicate.length) throw new HTTPException(400, { message: '用户名、邮箱或手机号已存在' });
-      }
+      if (profile)
+        for (const [field, column] of [
+          ['username', users.username],
+          ['email', users.email],
+          ['phone', users.phone],
+        ] as const) {
+          const value = profile[field];
+          if (!value) continue;
+          const duplicate = await tx
+            .select({ id: users.id })
+            .from(users)
+            .where(and(eq(column, value), ne(users.id, id), exactTenantCondition(users.tenantId, target.tenantId)))
+            .limit(1);
+          if (duplicate.length) throw new HTTPException(400, { message: '用户名、邮箱或手机号已存在' });
+        }
       // Authorize every command against the existing organization before any user changes.
       if (roleAssignment) await replaceUserRoles(tx, id, roleAssignment.roleIds, target.tenantId);
-      if (profile || organization) await tx.update(users).set({ ...profile, ...(organization ? { departmentId: organization.departmentId } : {}) }).where(and(eq(users.id, id), exactTenantCondition(users.tenantId, target.tenantId)));
+      if (profile || organization)
+        await tx
+          .update(users)
+          .set({ ...profile, ...(organization ? { departmentId: organization.departmentId } : {}) })
+          .where(and(eq(users.id, id), exactTenantCondition(users.tenantId, target.tenantId)));
       if (organization) await setUserPositions(tx, id, organization.positionIds);
     });
   } catch (error) {
@@ -517,8 +674,12 @@ export async function deleteUser(id: number) {
   const tc = tenantCondition(users, user);
   await ensureNoProtectedAdminInIds([id], '删除');
   await db.transaction(async (tx) => {
-    const [target] = await tx.select({ id: users.id }).from(users)
-      .where(buildWhere(eq(users.id, id), tc)).for('update').limit(1);
+    const [target] = await tx
+      .select({ id: users.id })
+      .from(users)
+      .where(buildWhere(eq(users.id, id), tc))
+      .for('update')
+      .limit(1);
     requireRow(target, '用户不存在');
     await releaseIdentitySignatures(tx, eq(userSignatures.userId, target.id));
     await tx.delete(users).where(buildWhere(eq(users.id, target.id), tc));
@@ -538,7 +699,10 @@ export async function batchResetUsersPassword(ids: number[], password: string) {
   const tc = tenantCondition(users, user);
   await ensureNoProtectedAdminInIds(validIds, '修改密码');
   const hashed = await hashPassword(password);
-  await db.update(users).set({ password: hashed, passwordUpdatedAt: new Date() }).where(buildWhere(inArray(users.id, validIds), tc));
+  await db
+    .update(users)
+    .set({ password: hashed, passwordUpdatedAt: new Date() })
+    .where(buildWhere(inArray(users.id, validIds), tc));
   // 管理员重置密码 = 凭据轮换：目标用户全部在线会话与 refresh 授权一并作废
   await revokeUserSessions(validIds);
 }
@@ -556,8 +720,11 @@ export async function updateUserPassword(id: number, password: string) {
 /** 清除该账号的登录失败防护状态（全部来源的失败计数 + 验证码要求） */
 export async function unlockUserById(id: number) {
   const cond = await manageableUsersCondition();
-  const [u] = await db.select({ username: users.username }).from(users)
-    .where(cond ? and(eq(users.id, id), cond) : eq(users.id, id)).limit(1);
+  const [u] = await db
+    .select({ username: users.username })
+    .from(users)
+    .where(cond ? and(eq(users.id, id), cond) : eq(users.id, id))
+    .limit(1);
   requireRow(u, '用户不存在');
   await clearLoginChallenge(u.username);
 }
@@ -584,8 +751,12 @@ function userExportRows() {
       offset,
     });
     return rows.map((u) => ({
-      id: u.id, username: u.username, nickname: u.nickname, email: u.email,
-      departmentName: u.department?.name ?? '', status: u.status,
+      id: u.id,
+      username: u.username,
+      nickname: u.nickname,
+      email: u.email,
+      departmentName: u.department?.name ?? '',
+      status: u.status,
       createdAt: formatDateTimeForExcel(u.createdAt),
     }));
   }, 1000);
@@ -605,23 +776,26 @@ export async function exportUsersAsCsv(): Promise<{ stream: ReadableStream; file
 
 export async function getUserMenuPermissions(userId: number) {
   await ensureUserManageable(userId);
-  const user = requireRow(await db.query.users.findFirst({
-    where: eq(users.id, userId),
-    columns: {},
-    with: {
-      userMenus: { columns: { menuId: true } },
-      directPermissions: { columns: { permissionCode: true } },
-      userRoles: {
-        columns: {},
-        with: {
-          role: {
-            columns: { permissionCodes: true },
-            with: { roleMenus: { columns: { menuId: true } } },
+  const user = requireRow(
+    await db.query.users.findFirst({
+      where: eq(users.id, userId),
+      columns: {},
+      with: {
+        userMenus: { columns: { menuId: true } },
+        directPermissions: { columns: { permissionCode: true } },
+        userRoles: {
+          columns: {},
+          with: {
+            role: {
+              columns: { permissionCodes: true },
+              with: { roleMenus: { columns: { menuId: true } } },
+            },
           },
         },
       },
-    },
-  }), '用户不存在');
+    }),
+    '用户不存在',
+  );
   const directMenuIds = user.userMenus.map((m) => m.menuId);
   const roleMenuIds = [...new Set(user.userRoles.flatMap((ur) => ur.role.roleMenus.map((rm) => rm.menuId)))];
   const directPermissionCodes = user.directPermissions.map((item) => item.permissionCode);
@@ -686,21 +860,33 @@ const groupRolesWith = enabledGroupRolesWith({
 
 /** 聚合启用组的启用角色继承信息（菜单/数据权限），并返回带角色绑定的组名列表（诊断展示用） */
 function extractGroupInheritance(
-  memberships: ReadonlyArray<{
-    group: {
-      id: number;
-      name: string;
-      status: string;
-      groupRoles: Array<{ role: { id: number; name: string; code: string; status: string; dataScope: string; roleMenus: Array<{ menuId: number }>; deptScopes: Array<{ deptId: number }> } }>;
-    };
-  }> | undefined,
+  memberships:
+    | ReadonlyArray<{
+        group: {
+          id: number;
+          name: string;
+          status: string;
+          groupRoles: Array<{
+            role: {
+              id: number;
+              name: string;
+              code: string;
+              status: string;
+              dataScope: string;
+              roleMenus: Array<{ menuId: number }>;
+              deptScopes: Array<{ deptId: number }>;
+            };
+          }>;
+        };
+      }>
+    | undefined,
 ) {
   const { roles, groups } = extractEnabledGroupRoles(memberships);
   const groupMenuIds = [...new Set(roles.flatMap((r) => r.roleMenus.map((rm) => rm.menuId)))];
   const groupDataScope = getMostPermissiveScope(roles.map((r) => r.dataScope));
-  const groupDeptScopeIds = [...new Set(
-    roles.filter((r) => r.dataScope === 'custom').flatMap((r) => r.deptScopes.map((ds) => ds.deptId))
-  )];
+  const groupDeptScopeIds = [
+    ...new Set(roles.filter((r) => r.dataScope === 'custom').flatMap((r) => r.deptScopes.map((ds) => ds.deptId))),
+  ];
   const inheritedRoleGroups = new Map<number, { id: number; name: string; code: string; groupNames: Set<string> }>();
   for (const membership of memberships ?? []) {
     if (membership.group.status !== 'enabled') continue;
@@ -709,43 +895,52 @@ function extractGroupInheritance(
       if (role.status !== 'enabled') continue;
       const existing = inheritedRoleGroups.get(role.id);
       if (existing) existing.groupNames.add(membership.group.name);
-      else inheritedRoleGroups.set(role.id, {
-        id: role.id,
-        name: role.name,
-        code: role.code,
-        groupNames: new Set([membership.group.name]),
-      });
+      else
+        inheritedRoleGroups.set(role.id, {
+          id: role.id,
+          name: role.name,
+          code: role.code,
+          groupNames: new Set([membership.group.name]),
+        });
     }
   }
-  const inheritedRoles = [...inheritedRoleGroups.values()].map((role) => ({ ...role, groupNames: [...role.groupNames] }));
+  const inheritedRoles = [...inheritedRoleGroups.values()].map((role) => ({
+    ...role,
+    groupNames: [...role.groupNames],
+  }));
   return { groupMenuIds, groupDataScope, groupDeptScopeIds, groups, inheritedRoles };
 }
 
 export async function getUserDataPermission(userId: number) {
   await ensureUserManageable(userId);
-  const user = requireRow(await db.query.users.findFirst({
-    where: eq(users.id, userId),
-    columns: { userDataScope: true },
-    with: {
-      userDeptScopes: { columns: { deptId: true } },
-      userRoles: {
-        columns: {},
-        with: {
-          role: {
-            columns: { dataScope: true },
-            with: { deptScopes: { columns: { deptId: true } } },
+  const user = requireRow(
+    await db.query.users.findFirst({
+      where: eq(users.id, userId),
+      columns: { userDataScope: true },
+      with: {
+        userDeptScopes: { columns: { deptId: true } },
+        userRoles: {
+          columns: {},
+          with: {
+            role: {
+              columns: { dataScope: true },
+              with: { deptScopes: { columns: { deptId: true } } },
+            },
           },
         },
+        userGroupMembers: groupRolesWith,
       },
-      userGroupMembers: groupRolesWith,
-    },
-  }), '用户不存在');
+    }),
+    '用户不存在',
+  );
   const roleDataScope = getMostPermissiveScope(user.userRoles.map((ur) => ur.role.dataScope));
-  const roleDeptScopeIds = [...new Set(
-    user.userRoles
-      .filter((ur) => ur.role.dataScope === 'custom')
-      .flatMap((ur) => ur.role.deptScopes.map((ds) => ds.deptId))
-  )];
+  const roleDeptScopeIds = [
+    ...new Set(
+      user.userRoles
+        .filter((ur) => ur.role.dataScope === 'custom')
+        .flatMap((ur) => ur.role.deptScopes.map((ds) => ds.deptId)),
+    ),
+  ];
   const { groupDataScope, groupDeptScopeIds, groups } = extractGroupInheritance(user.userGroupMembers ?? []);
   return {
     userDataScope: user.userDataScope ?? null,
@@ -769,15 +964,26 @@ export async function getUserDataPermissionBeforeAudit(userId: number) {
   };
 }
 
-export async function updateUserDataPermission(userId: number, data: { dataScope: string | null; deptScopeIds: number[] }) {
+export async function updateUserDataPermission(
+  userId: number,
+  data: { dataScope: string | null; deptScopeIds: number[] },
+) {
   const target = await ensureUserManageable(userId);
   await db.transaction(async (tx) => {
     await assertAuthorityActor(tx, target.tenantId, 'system:user:assign', [userId]);
-    await tx.update(users)
-      .set({ userDataScope: data.dataScope as typeof users.$inferInsert['userDataScope'] })
+    await tx
+      .update(users)
+      .set({ userDataScope: data.dataScope as (typeof users.$inferInsert)['userDataScope'] })
       .where(eq(users.id, userId));
     const scope = data.dataScope as import('@zenith/shared/identity').DataScope | null;
-    await tx.update(identityUserPermissions).set({ dataScope: scope ?? 'self', deptScopeIds: scope === 'custom' ? data.deptScopeIds : [], scopeKey: accessScopeKey(scope ?? 'self', data.deptScopeIds) }).where(eq(identityUserPermissions.userId, userId));
+    await tx
+      .update(identityUserPermissions)
+      .set({
+        dataScope: scope ?? 'self',
+        deptScopeIds: scope === 'custom' ? data.deptScopeIds : [],
+        scopeKey: accessScopeKey(scope ?? 'self', data.deptScopeIds),
+      })
+      .where(eq(identityUserPermissions.userId, userId));
     await tx.delete(userDeptScopes).where(eq(userDeptScopes.userId, userId));
     if (data.dataScope === 'custom' && data.deptScopeIds.length > 0) {
       await tx.insert(userDeptScopes).values(data.deptScopeIds.map((deptId) => ({ userId, deptId })));
@@ -791,7 +997,8 @@ export async function getUserEffectivePermissions(userId: number) {
   const [access, user] = await Promise.all([
     getUserEffectiveAccess(userId),
     db.query.users.findFirst({
-      where: eq(users.id, userId), columns: {},
+      where: eq(users.id, userId),
+      columns: {},
       with: {
         userMenus: { columns: { menuId: true } },
         directPermissions: { columns: { permissionCode: true } },
@@ -802,42 +1009,66 @@ export async function getUserEffectivePermissions(userId: number) {
   const assignment = requireRow(user, '用户不存在');
   const { groups, inheritedRoles } = extractGroupInheritance(assignment.userGroupMembers);
   const { permissions: permissionCodes, menuIds: effectiveMenuIds, userDataScope, userDeptScopeIds, sources } = access;
-  const roleSources = sources.filter(source => source.kind === 'role');
-  const groupSources = sources.filter(source => source.kind === 'group');
-  const temporarySources = sources.filter(source => source.kind === 'approval');
-  const sourceMenus = (items: typeof sources) => [...new Set(items.flatMap(item => item.menuIds))];
-  const sourceCodes = (items: typeof sources) => [...new Set(items.flatMap(item => item.permissionCodes))].sort();
-  const scopeDepartments = (items: typeof sources) => [...new Set(items.filter(item => item.dataScope === 'custom').flatMap(item => item.deptScopeIds))];
-  const menuSources = Object.fromEntries(effectiveMenuIds.map(id => [String(id),
-    [...new Set(sources.filter(source => source.menuIds.includes(id)).map(source => source.label))],
-  ]));
-  const permissionSources = Object.fromEntries(permissionCodes.map(code => [code,
-    [...new Set(sources.flatMap(source => [
-      ...(source.explicitPermissionCodes.includes(code) ? [source.label] : []),
-      ...source.pageReads.filter(page => page.code === code).map(page => `${source.label} · 页面访问「${page.title}」`),
-    ]))],
-  ]));
-  const temporaryScopes = temporarySources.flatMap(source => source.grantItem ? source.permissionCodes.map(permissionCode => ({
-    ...source.grantItem!, permissionCode, dataScope: source.dataScope, deptScopeIds: source.deptScopeIds,
-  })) : []);
-  const roleDataScope = getMostPermissiveScope(roleSources.map(source => source.dataScope));
-  const groupDataScope = getMostPermissiveScope(groupSources.map(source => source.dataScope));
-  const effectiveDataScope = getMostPermissiveScope([userDataScope, ...sources.map(source => source.dataScope)]) ?? 'self';
+  const roleSources = sources.filter((source) => source.kind === 'role');
+  const groupSources = sources.filter((source) => source.kind === 'group');
+  const temporarySources = sources.filter((source) => source.kind === 'approval');
+  const sourceMenus = (items: typeof sources) => [...new Set(items.flatMap((item) => item.menuIds))];
+  const sourceCodes = (items: typeof sources) => [...new Set(items.flatMap((item) => item.permissionCodes))].sort();
+  const scopeDepartments = (items: typeof sources) => [
+    ...new Set(items.filter((item) => item.dataScope === 'custom').flatMap((item) => item.deptScopeIds)),
+  ];
+  const menuSources = Object.fromEntries(
+    effectiveMenuIds.map((id) => [
+      String(id),
+      [...new Set(sources.filter((source) => source.menuIds.includes(id)).map((source) => source.label))],
+    ]),
+  );
+  const permissionSources = Object.fromEntries(
+    permissionCodes.map((code) => [
+      code,
+      [
+        ...new Set(
+          sources.flatMap((source) => [
+            ...(source.explicitPermissionCodes.includes(code) ? [source.label] : []),
+            ...source.pageReads
+              .filter((page) => page.code === code)
+              .map((page) => `${source.label} · 页面访问「${page.title}」`),
+          ]),
+        ),
+      ],
+    ]),
+  );
+  const temporaryScopes = temporarySources.flatMap((source) =>
+    source.grantItem
+      ? source.permissionCodes.map((permissionCode) => ({
+          ...source.grantItem!,
+          permissionCode,
+          dataScope: source.dataScope,
+          deptScopeIds: source.deptScopeIds,
+        }))
+      : [],
+  );
+  const roleDataScope = getMostPermissiveScope(roleSources.map((source) => source.dataScope));
+  const groupDataScope = getMostPermissiveScope(groupSources.map((source) => source.dataScope));
+  const effectiveDataScope =
+    getMostPermissiveScope([userDataScope, ...sources.map((source) => source.dataScope)]) ?? 'self';
   const roleDeptScopeIds = scopeDepartments(roleSources);
   const groupDeptScopeIds = scopeDepartments(groupSources);
-  const effectiveDeptScopeIds = effectiveDataScope === 'custom'
-    ? [...new Set([...(userDataScope === 'custom' ? userDeptScopeIds : []), ...scopeDepartments(sources)])]
-    : [];
+  const effectiveDeptScopeIds =
+    effectiveDataScope === 'custom'
+      ? [...new Set([...(userDataScope === 'custom' ? userDeptScopeIds : []), ...scopeDepartments(sources)])]
+      : [];
 
   return {
-    directMenuIds: assignment.userMenus.map(item => item.menuId),
+    directMenuIds: assignment.userMenus.map((item) => item.menuId),
     roleMenuIds: sourceMenus(roleSources),
     groupMenuIds: sourceMenus(groupSources),
     effectiveMenuIds,
-    directPermissionCodes: [...new Set(assignment.directPermissions.map(item => item.permissionCode))],
+    directPermissionCodes: [...new Set(assignment.directPermissions.map((item) => item.permissionCode))],
     rolePermissionCodes: sourceCodes(roleSources),
     groupPermissionCodes: sourceCodes(groupSources),
-    permissionCodes, permissionSources,
+    permissionCodes,
+    permissionSources,
     temporaryMenuIds: sourceMenus(temporarySources),
     temporaryScopes,
     userDataScope,
@@ -876,12 +1107,19 @@ export async function getUserPreferencesBeforeAudit(userId: number) {
   };
 }
 
-export async function updateUserPreferences(userId: number, document: UserPreferencesDocument): Promise<UserPreferencesDocument> {
+export async function updateUserPreferences(
+  userId: number,
+  document: UserPreferencesDocument,
+): Promise<UserPreferencesDocument> {
   await ensureUserManageable(userId);
   // 冷设置读取会借用全局连接，必须在事务外完成。
   const { preferences: policy } = await getSettings('ui');
   await db.transaction(async (tx) => {
-    const [row] = await tx.select({ preferences: users.preferences }).from(users).where(eq(users.id, userId)).for('update');
+    const [row] = await tx
+      .select({ preferences: users.preferences })
+      .from(users)
+      .where(eq(users.id, userId))
+      .for('update');
     const previous = readUserPreferencesDocument(requireRow(row, '用户不存在').preferences);
     for (const definition of preferenceDefinitions) {
       if (canOverridePreference(definition.path, policy)) continue;

@@ -39,27 +39,38 @@ async function planBatchTasks(taskIds: number[], opts: { checkApproverSelect: bo
     .select({ id: workflowTasks.id, nodeKey: workflowTasks.nodeKey, instanceId: workflowTasks.instanceId })
     .from(workflowTasks)
     .innerJoin(workflowInstances, eq(workflowInstances.id, workflowTasks.instanceId))
-    .where(buildWhere(
-      inArray(workflowTasks.id, uniqueIds),
-      eq(workflowTasks.assigneeId, user.userId),
-      eq(workflowTasks.status, 'pending'),
-      scope,
-    ));
+    .where(
+      buildWhere(
+        inArray(workflowTasks.id, uniqueIds),
+        eq(workflowTasks.assigneeId, user.userId),
+        eq(workflowTasks.status, 'pending'),
+        scope,
+      ),
+    );
   const taskById = new Map(taskRows.map((t) => [t.id, t]));
 
-  let contextByInstance = new Map<number, { flowData: WorkflowFlowData; formData: Record<string, unknown> } | undefined>();
+  let contextByInstance = new Map<
+    number,
+    { flowData: WorkflowFlowData; formData: Record<string, unknown> } | undefined
+  >();
   if (opts.checkApproverSelect && taskRows.length > 0) {
     const instanceIds = [...new Set(taskRows.map((t) => t.instanceId))];
     const instRows = await db
-      .select({ id: workflowInstances.id, definitionSnapshot: workflowInstances.definitionSnapshot, formData: workflowInstances.formData })
+      .select({
+        id: workflowInstances.id,
+        definitionSnapshot: workflowInstances.definitionSnapshot,
+        formData: workflowInstances.formData,
+      })
       .from(workflowInstances)
       .where(buildWhere(inArray(workflowInstances.id, instanceIds), scope));
-    contextByInstance = new Map(instRows.map((r) => [
-      r.id,
-      r.definitionSnapshot?.flowData
-        ? { flowData: r.definitionSnapshot.flowData, formData: (r.formData ?? {}) as Record<string, unknown> }
-        : undefined,
-    ]));
+    contextByInstance = new Map(
+      instRows.map((r) => [
+        r.id,
+        r.definitionSnapshot?.flowData
+          ? { flowData: r.definitionSnapshot.flowData, formData: (r.formData ?? {}) as Record<string, unknown> }
+          : undefined,
+      ]),
+    );
   }
 
   for (const taskId of uniqueIds) {
@@ -72,7 +83,10 @@ async function planBatchTasks(taskIds: number[], opts: { checkApproverSelect: bo
       // 批量审批无法逐个为「下一节点自选审批人」指定人选 —— 提前识别并跳过，提示单独审批。
       // 用实例当前表单值求值分支条件：未经过分支上的 approverSelect 不再阻断批量审批。
       const context = contextByInstance.get(task.instanceId);
-      if (context && findNextApproverSelectNodes(context.flowData, task.nodeKey, { formData: context.formData }).length > 0) {
+      if (
+        context &&
+        findNextApproverSelectNodes(context.flowData, task.nodeKey, { formData: context.formData }).length > 0
+      ) {
         precheckFailures.set(taskId, '需指定下一节点审批人，请单独审批');
         continue;
       }
@@ -126,11 +140,17 @@ async function runBatchOnTasks(
   return taskIds.map((taskId) => resultByTask.get(taskId) ?? { taskId, success: false, message: failMessage });
 }
 
-export async function batchApproveTasks(taskIds: number[], comment?: string, signature?: Extract<SignatureInput, { source: 'saved' }>): Promise<WorkflowBatchActionResult[]> {
+export async function batchApproveTasks(
+  taskIds: number[],
+  comment?: string,
+  signature?: Extract<SignatureInput, { source: 'saved' }>,
+): Promise<WorkflowBatchActionResult[]> {
   return runBatchOnTasks(
     taskIds,
     { checkApproverSelect: true },
-    async (taskId) => { await approveTaskInBatch(taskId, comment, signature); },
+    async (taskId) => {
+      await approveTaskInBatch(taskId, comment, signature);
+    },
     '处理失败',
   );
 }
@@ -139,12 +159,17 @@ export async function batchRejectTasks(taskIds: number[], comment: string): Prom
   return runBatchOnTasks(
     taskIds,
     { checkApproverSelect: false },
-    async (taskId) => { await rejectTask(taskId, comment); },
+    async (taskId) => {
+      await rejectTask(taskId, comment);
+    },
     '处理失败',
   );
 }
 
-export async function batchWithdrawInstances(instanceIds: number[], _comment?: string): Promise<import('@zenith/shared').WorkflowInstanceBatchActionResult[]> {
+export async function batchWithdrawInstances(
+  instanceIds: number[],
+  _comment?: string,
+): Promise<import('@zenith/shared').WorkflowInstanceBatchActionResult[]> {
   const results: import('@zenith/shared').WorkflowInstanceBatchActionResult[] = [];
   for (const instanceId of instanceIds) {
     try {

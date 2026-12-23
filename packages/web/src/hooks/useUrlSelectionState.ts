@@ -7,20 +7,13 @@ import { useReplaceRouterSearch } from '@/hooks/useReplaceRouterSearch';
 
 export type UrlSelection<K extends string> = Readonly<Record<K, string | null>>;
 
-function readSelection<K extends string>(
-  params: URLSearchParams,
-  names: readonly K[],
-): UrlSelection<K> {
+function readSelection<K extends string>(params: URLSearchParams, names: readonly K[]): UrlSelection<K> {
   const out = {} as Record<K, string | null>;
   for (const name of names) out[name] = params.get(name);
   return out;
 }
 
-function selectionEquals<K extends string>(
-  a: UrlSelection<K>,
-  b: UrlSelection<K>,
-  names: readonly K[],
-): boolean {
+function selectionEquals<K extends string>(a: UrlSelection<K>, b: UrlSelection<K>, names: readonly K[]): boolean {
   return names.every((name) => a[name] === b[name]);
 }
 
@@ -72,9 +65,7 @@ export function useUrlSelectionParams<K extends string>(
   const namesRef = useRef(paramNames);
   namesRef.current = paramNames;
 
-  const [selection, setSelection] = useState<UrlSelection<K>>(
-    () => readSelection(searchParams, namesRef.current),
-  );
+  const [selection, setSelection] = useState<UrlSelection<K>>(() => readSelection(searchParams, namesRef.current));
   const search = searchParams.toString();
   const selectionRef = useRef(selection);
   /** 已发起写入、期望 URL 呈现的 search */
@@ -132,18 +123,19 @@ export function useUrlSelectionParams<K extends string>(
 }
 
 /** 单参数便捷封装：`useUrlSelectionParams` 的值 / setter 映射为 `string | null` */
-export function useUrlSelectionState(
-  paramName: string,
-): [string | null, Dispatch<SetStateAction<string | null>>] {
+export function useUrlSelectionState(paramName: string): [string | null, Dispatch<SetStateAction<string | null>>] {
   const [selection, setSelection] = useUrlSelectionParams([paramName]);
 
-  const setValue = useCallback<Dispatch<SetStateAction<string | null>>>((action) => {
-    setSelection((prev) => {
-      const prevValue = prev[paramName];
-      const nextValue = typeof action === 'function' ? action(prevValue) : action;
-      return nextValue === prevValue ? prev : { [paramName]: nextValue };
-    });
-  }, [paramName, setSelection]);
+  const setValue = useCallback<Dispatch<SetStateAction<string | null>>>(
+    (action) => {
+      setSelection((prev) => {
+        const prevValue = prev[paramName];
+        const nextValue = typeof action === 'function' ? action(prevValue) : action;
+        return nextValue === prevValue ? prev : { [paramName]: nextValue };
+      });
+    },
+    [paramName, setSelection],
+  );
 
   return [selection[paramName], setValue];
 }

@@ -18,11 +18,7 @@ vi.mock('../../lib/tenant', () => ({
   tenantScope: vi.fn(() => undefined),
 }));
 
-import {
-  buildScopeMemberSummaryMap,
-  getScopeMemberSummaries,
-  validateScopeUserIds,
-} from './user-scope.service';
+import { buildScopeMemberSummaryMap, getScopeMemberSummaries, validateScopeUserIds } from './user-scope.service';
 
 function createSelectChain(result: unknown[]) {
   const chain = {

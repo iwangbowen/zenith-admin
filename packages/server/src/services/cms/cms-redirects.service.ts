@@ -83,10 +83,7 @@ export async function ensureCmsRedirectExists(id: number): Promise<CmsRedirectRo
 // ─── CRUD ─────────────────────────────────────────────────────────────────────
 export async function listCmsRedirects(q: QueryOutputOf<typeof cmsSeoContract.redirectList>) {
   await assertSiteAccess(q.siteId);
-  const where = buildWhere(
-    eq(cmsRedirects.siteId, q.siteId),
-    keywordCondition(q.keyword, [cmsRedirects.fromPath]),
-  );
+  const where = buildWhere(eq(cmsRedirects.siteId, q.siteId), keywordCondition(q.keyword, [cmsRedirects.fromPath]));
   return listRows({
     page: q.page,
     pageSize: q.pageSize,

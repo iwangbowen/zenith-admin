@@ -5,8 +5,19 @@ import { buildWsTopologyFlowModel } from './ws-topology-flow';
 
 function node(kind: WsTopoNode['kind'], id: string, label: string, extra: Partial<WsTopoNode> = {}): WsTopoNode {
   return {
-    id, kind, label, sub: `${label} 摘要`, connections: 0, users: 0, sent: 0, recv: 0,
-    kinds: [], idle: false, reconnected: false, dimmed: false, ...extra,
+    id,
+    kind,
+    label,
+    sub: `${label} 摘要`,
+    connections: 0,
+    users: 0,
+    sent: 0,
+    recv: 0,
+    kinds: [],
+    idle: false,
+    reconnected: false,
+    dimmed: false,
+    ...extra,
   };
 }
 
@@ -24,14 +35,25 @@ describe('buildWsTopologyFlowModel', () => {
         { id: 'attach:n1:1', source: 'node:n1', target: 'user:1', label: '2 连接', kind: 'attach' },
         { id: 'deliver:analytics:1', source: 'topic:analytics', target: 'user:1', label: '3 条', kind: 'deliver' },
       ],
-      truncatedUsers: 0, truncatedTopics: 0, userCount: 1, topicCount: 1,
+      truncatedUsers: 0,
+      truncatedTopics: 0,
+      userCount: 1,
+      topicCount: 1,
     };
-    const model = buildWsTopologyFlowModel(topology, { n1: { sentPerSec: 1.5, recvPerSec: 2 } }, {
-      gateways: 4, users: 10, topics: 8,
-    });
+    const model = buildWsTopologyFlowModel(
+      topology,
+      { n1: { sentPerSec: 1.5, recvPerSec: 2 } },
+      {
+        gateways: 4,
+        users: 10,
+        topics: 8,
+      },
+    );
 
     expect(model.columns.map((column) => column.stations.map((station) => station.id))).toEqual([
-      ['bus', 'topic:analytics'], ['node:n1'], ['user:1'],
+      ['bus', 'topic:analytics'],
+      ['node:n1'],
+      ['user:1'],
     ]);
     expect(Object.fromEntries(model.weights)).toEqual({
       [flowEdgeId('bus', 'node:n1')]: { count: 2, tone: 'neutral', kind: 'sample' },
@@ -39,26 +61,37 @@ describe('buildWsTopologyFlowModel', () => {
       [flowEdgeId('topic:analytics', 'user:1')]: { count: 3, tone: 'cyan', kind: 'live' },
     });
     expect(model.routes.map((route) => [route.from, route.to, route.tone])).toEqual([
-      ['bus', 'node:n1', 'neutral'], ['node:n1', 'user:1', 'green'], ['topic:analytics', 'user:1', 'cyan'],
+      ['bus', 'node:n1', 'neutral'],
+      ['node:n1', 'user:1', 'green'],
+      ['topic:analytics', 'user:1', 'cyan'],
     ]);
     expect(model.stations.get('bus')).toMatchObject({ tone: 'amber', action: { type: 'none' } });
     expect(model.stations.get('node:n1')).toMatchObject({
-      tone: 'blue', badge: 2, action: { type: 'node', nodeId: 'n1' },
+      tone: 'blue',
+      badge: 2,
+      action: { type: 'node', nodeId: 'n1' },
     });
     expect(model.stations.get('node:n1')?.details).toEqual(['实时速率 1.5↑ 2↓ 条/秒']);
     expect(model.stations.get('user:1')).toMatchObject({
-      tone: 'green', badge: 2, summary: '2 连接 · 网页', action: { type: 'user', userId: 1 },
+      tone: 'green',
+      badge: 2,
+      summary: '2 连接 · 网页',
+      action: { type: 'user', userId: 1 },
     });
     expect(model.stations.get('user:1')?.details).toContain('疑似重连（同 Token 推断）');
     expect(model.stations.get('topic:analytics')).toMatchObject({
-      tone: 'cyan', badge: 3, action: { type: 'topic', topic: 'analytics' },
+      tone: 'cyan',
+      badge: 3,
+      action: { type: 'topic', topic: 'analytics' },
     });
     expect(model.edgeActions.get(flowEdgeId('bus', 'node:n1'))).toEqual({ type: 'node', nodeId: 'n1' });
     expect(model.edgeActions.get(flowEdgeId('node:n1', 'user:1'))).toEqual({ type: 'user', userId: 1 });
     expect(model.edgeActions.get(flowEdgeId('topic:analytics', 'user:1'))).toEqual({
-      type: 'topic-user', topic: 'analytics', userId: 1,
+      type: 'topic-user',
+      topic: 'analytics',
+      userId: 1,
     });
-    expect([...model.adjacency.get('user:1') ?? []].sort()).toEqual(['node:n1', 'topic:analytics']);
+    expect([...(model.adjacency.get('user:1') ?? [])].sort()).toEqual(['node:n1', 'topic:analytics']);
   });
 
   it('keeps only visible flow edges when caps omit tail nodes and reports omitted totals', () => {
@@ -79,7 +112,10 @@ describe('buildWsTopologyFlowModel', () => {
         { id: 'deliver:a:2', source: 'topic:a', target: 'user:2', label: '1 条', kind: 'deliver' },
         { id: 'deliver:b:1', source: 'topic:b', target: 'user:1', label: '2 条', kind: 'deliver' },
       ],
-      truncatedUsers: 2, truncatedTopics: 1, userCount: 3, topicCount: 2,
+      truncatedUsers: 2,
+      truncatedTopics: 1,
+      userCount: 3,
+      topicCount: 2,
     };
     const model = buildWsTopologyFlowModel(topology, {}, { gateways: 4, users: 1, topics: 1 });
     expect(model.visible).toEqual({ users: 1, topics: 1, gateways: 1 });
@@ -87,9 +123,9 @@ describe('buildWsTopologyFlowModel', () => {
     expect(model.omitted).toEqual({ users: 2, topics: 1, gateways: 0 });
     expect(model.stations.get('node:n1')?.badge).toBe(1);
     expect(model.stations.get('topic:a')?.badge).toBe(3);
-    expect([...model.weights.keys()].sort()).toEqual([
-      flowEdgeId('bus', 'node:n1'), flowEdgeId('node:n1', 'user:1'), flowEdgeId('topic:a', 'user:1'),
-    ].sort());
+    expect([...model.weights.keys()].sort()).toEqual(
+      [flowEdgeId('bus', 'node:n1'), flowEdgeId('node:n1', 'user:1'), flowEdgeId('topic:a', 'user:1')].sort(),
+    );
     expect(model.edgeActions.size).toBe(3);
   });
 });

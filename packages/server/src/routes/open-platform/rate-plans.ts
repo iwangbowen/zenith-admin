@@ -16,7 +16,9 @@ const options = defineContractRoute(ratePlanContract.options, {
   handler: async (c) => c.json(okBody(await listEnabledRatePlans()), 200),
 });
 
-mountCrud(router, ratePlanContract,
+mountCrud(
+  router,
+  ratePlanContract,
   {
     list: ratePlanService.list,
     get: ratePlanService.get,

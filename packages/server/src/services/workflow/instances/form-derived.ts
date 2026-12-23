@@ -1,4 +1,9 @@
-import { computeWorkflowDerivedValues, resolveNodeFieldPermissions, sanitizeFormUpdatesByNodePerms, stripWorkflowSerialNumberValues } from '@zenith/shared/workflow';
+import {
+  computeWorkflowDerivedValues,
+  resolveNodeFieldPermissions,
+  sanitizeFormUpdatesByNodePerms,
+  stripWorkflowSerialNumberValues,
+} from '@zenith/shared/workflow';
 import type { WorkflowFlowData, WorkflowInstanceFormSnapshot } from '@zenith/shared/workflow';
 
 /**
@@ -17,7 +22,10 @@ export function normalizeInstanceFormData(
   formData: Record<string, unknown>,
 ): Record<string, unknown> {
   if (formSnapshot?.formType !== 'designer' || !formSnapshot.fields?.length) return formData;
-  return stripWorkflowSerialNumberValues(formSnapshot.fields, computeWorkflowDerivedValues(formSnapshot.fields, formData));
+  return stripWorkflowSerialNumberValues(
+    formSnapshot.fields,
+    computeWorkflowDerivedValues(formSnapshot.fields, formData),
+  );
 }
 
 /**

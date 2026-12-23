@@ -94,16 +94,29 @@ export default function CategorySidebar({ categories, selectedId, onSelect, onCh
         title="流程分类"
         headerExtra={
           canManage ? (
-            <Button theme="borderless" size="small" icon={<Plus size={14} />} onClick={openNew}>新增</Button>
+            <Button theme="borderless" size="small" icon={<Plus size={14} />} onClick={openNew}>
+              新增
+            </Button>
           ) : undefined
         }
         dataSource={listData}
         renderItem={(item) => {
           const isAll = item.id === null;
           const isActive = isAll ? selectedId === null : selectedId === item.id;
-          const colorDot = item.color
-            ? <span style={{ width: 8, height: 8, borderRadius: '50%', background: item.color, flexShrink: 0, display: 'inline-block' }} />
-            : <Layers size={13} />;
+          const colorDot = item.color ? (
+            <span
+              style={{
+                width: 8,
+                height: 8,
+                borderRadius: '50%',
+                background: item.color,
+                flexShrink: 0,
+                display: 'inline-block',
+              }}
+            />
+          ) : (
+            <Layers size={13} />
+          );
           const itemIcon = isAll ? <LayoutGrid size={13} /> : colorDot;
           return (
             <NavListItem
@@ -115,10 +128,23 @@ export default function CategorySidebar({ categories, selectedId, onSelect, onCh
               className="nav-list-item--single-line"
               extra={
                 canManage && !isAll ? (
-                  <NavListItemActions items={[
-                    { key: 'edit', label: '编辑', icon: <Pencil size={14} />, onClick: () => openEdit(item as WorkflowCategory) },
-                    { key: 'delete', label: '删除', icon: <Trash2 size={14} />, danger: true, onClick: () => handleDelete(item as WorkflowCategory) },
-                  ]} />
+                  <NavListItemActions
+                    items={[
+                      {
+                        key: 'edit',
+                        label: '编辑',
+                        icon: <Pencil size={14} />,
+                        onClick: () => openEdit(item as WorkflowCategory),
+                      },
+                      {
+                        key: 'delete',
+                        label: '删除',
+                        icon: <Trash2 size={14} />,
+                        danger: true,
+                        onClick: () => handleDelete(item as WorkflowCategory),
+                      },
+                    ]}
+                  />
                 ) : undefined
               }
             />
@@ -128,7 +154,8 @@ export default function CategorySidebar({ categories, selectedId, onSelect, onCh
 
       <EditFormModal modal={modal} title={modal.isEdit ? '编辑分类' : '新增分类'} okText="保存" width={520}>
         <Form.Input
-          field="name" label="名称"
+          field="name"
+          label="名称"
           placeholder="如：人事 / 财务 / IT"
           rules={[{ required: true, message: '请填写名称' }]}
         />

@@ -52,17 +52,25 @@ export const departmentKeys = {
 
 /** 部门树（角色管理范围、部门管理等场景全局共享缓存）；与不带条件的 `useDepartmentTreeSearch({})` 同一缓存 */
 export function useDepartmentTree(options?: { enabled?: boolean }) {
-  return useApiQuery(departmentContract.tree, { query: {} }, {
-    staleTime: LOOKUP_STALE_TIME,
-    enabled: options?.enabled ?? true,
-  });
+  return useApiQuery(
+    departmentContract.tree,
+    { query: {} },
+    {
+      staleTime: LOOKUP_STALE_TIME,
+      enabled: options?.enabled ?? true,
+    },
+  );
 }
 
 export function useDepartmentTreeSearch(params: DepartmentTreeParams, options?: { enabled?: boolean }) {
-  return useApiQuery(departmentContract.tree, { query: params }, {
-    staleTime: LOOKUP_STALE_TIME,
-    enabled: options?.enabled ?? true,
-  });
+  return useApiQuery(
+    departmentContract.tree,
+    { query: params },
+    {
+      staleTime: LOOKUP_STALE_TIME,
+      enabled: options?.enabled ?? true,
+    },
+  );
 }
 
 /** 扁平部门列表（用户穿梭框等场景共享缓存） */

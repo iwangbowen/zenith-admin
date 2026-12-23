@@ -50,7 +50,14 @@ export async function buildImportTemplate(title: string, columns: ImportColumnMe
     const row = noteSheet.getRow(index + 4);
     row.getCell(1).value = col.header;
     row.getCell(2).value = col.example ?? '';
-    row.getCell(3).value = [col.required ? '必填' : '选填', col.sensitive ? '敏感值只在当前上传文件中使用，预览样例会脱敏' : null, col.note ?? null, col.enumValues?.length ? `可选值：${col.enumValues.join(' / ')}` : null].filter(Boolean).join('；');
+    row.getCell(3).value = [
+      col.required ? '必填' : '选填',
+      col.sensitive ? '敏感值只在当前上传文件中使用，预览样例会脱敏' : null,
+      col.note ?? null,
+      col.enumValues?.length ? `可选值：${col.enumValues.join(' / ')}` : null,
+    ]
+      .filter(Boolean)
+      .join('；');
   });
   noteSheet.getColumn(1).width = 22;
   noteSheet.getColumn(2).width = 28;

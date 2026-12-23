@@ -70,7 +70,10 @@ function describe(field: z.ZodType): FieldInfo {
     if (m && (m.title || m.description) && !meta.title) meta = { title: m.title, description: m.description };
     const def = current.def as { type: string; innerType?: z.ZodType };
     if (def.type === 'nullable') nullable = true;
-    if ((def.type === 'default' || def.type === 'prefault' || def.type === 'optional' || def.type === 'nullable') && def.innerType) {
+    if (
+      (def.type === 'default' || def.type === 'prefault' || def.type === 'optional' || def.type === 'nullable') &&
+      def.innerType
+    ) {
       current = def.innerType;
       continue;
     }
@@ -84,7 +87,8 @@ function describe(field: z.ZodType): FieldInfo {
       const checks = checksOf(current);
       const gt = checks.find((c) => c.check === 'greater_than');
       const lt = checks.find((c) => c.check === 'less_than');
-      const int = checks.some((c) => c.check === 'number_format') || (current.def as { format?: string }).format === 'safeint';
+      const int =
+        checks.some((c) => c.check === 'number_format') || (current.def as { format?: string }).format === 'safeint';
       // 开区间约束（positive() / negative()）只能在整数上精确折算成闭区间
       const bound = (c: Check | undefined, step: number) =>
         c?.value === undefined ? undefined : c.inclusive === false && int ? c.value + step : c.value;
@@ -93,11 +97,17 @@ function describe(field: z.ZodType): FieldInfo {
     case 'enum':
       return { meta, leaf: { kind: 'enum', options: Object.values(def.entries ?? {}) } };
     case 'string':
-      return { meta, leaf: { kind: 'string', maxLength: checksOf(current).find((c) => c.check === 'max_length')?.maximum } };
+      return {
+        meta,
+        leaf: { kind: 'string', maxLength: checksOf(current).find((c) => c.check === 'max_length')?.maximum },
+      };
     case 'array': {
       const element = def.element ? describe(def.element) : null;
       if (element?.leaf.kind === 'string' || element?.leaf.kind === 'enum') {
-        return { meta, leaf: { kind: 'string-array', maxItems: checksOf(current).find((c) => c.check === 'max_length')?.maximum } };
+        return {
+          meta,
+          leaf: { kind: 'string-array', maxItems: checksOf(current).find((c) => c.check === 'max_length')?.maximum },
+        };
       }
       return { meta, leaf: { kind: 'unknown' } };
     }
@@ -116,10 +126,25 @@ function setPath(doc: Record<string, unknown>, path: string[], value: unknown): 
 }
 
 function getPath(doc: Record<string, unknown> | undefined, path: string[]): unknown {
-  return path.reduce<unknown>((acc, seg) => (acc && typeof acc === 'object' ? (acc as Record<string, unknown>)[seg] : undefined), doc);
+  return path.reduce<unknown>(
+    (acc, seg) => (acc && typeof acc === 'object' ? (acc as Record<string, unknown>)[seg] : undefined),
+    doc,
+  );
 }
 
-export function SchemaForm({ schema, value, inheritedValue, onChange, onFieldChange, overriddenPaths, onRevert, disabled, allowRevert = true, enumLabels, controls }: SchemaFormProps) {
+export function SchemaForm({
+  schema,
+  value,
+  inheritedValue,
+  onChange,
+  onFieldChange,
+  overriddenPaths,
+  onRevert,
+  disabled,
+  allowRevert = true,
+  enumLabels,
+  controls,
+}: SchemaFormProps) {
   const update = (path: string[], next: unknown) => {
     if (onFieldChange) onFieldChange(path.join('.'), next);
     else onChange?.(setPath(value, path, next));
@@ -130,15 +155,26 @@ export function SchemaForm({ schema, value, inheritedValue, onChange, onFieldCha
     const current = getPath(value, path);
     const inherited = inheritedValue ? getPath(inheritedValue, path) : undefined;
     const overridden = overriddenPaths?.includes(key) ?? false;
-    const revert = allowRevert && overridden && !disabled
-      ? <Button size="small" theme="borderless" onClick={() => onRevert ? onRevert(key) : update(path, inherited)}>恢复继承</Button>
-      : null;
+    const revert =
+      allowRevert && overridden && !disabled ? (
+        <Button size="small" theme="borderless" onClick={() => (onRevert ? onRevert(key) : update(path, inherited))}>
+          恢复继承
+        </Button>
+      ) : null;
     const title = info.meta.title ?? path[path.length - 1];
     const customControl = controls?.[key];
     if (customControl) {
-      return <SettingRow key={key} title={title} description={info.meta.description}
-        control={customControl({ value: current, disabled, onChange: (next) => update(path, next) })}
-        overridden={overridden} extra={revert} style={{ flexDirection: 'column', alignItems: 'stretch' }} />;
+      return (
+        <SettingRow
+          key={key}
+          title={title}
+          description={info.meta.description}
+          control={customControl({ value: current, disabled, onChange: (next) => update(path, next) })}
+          overridden={overridden}
+          extra={revert}
+          style={{ flexDirection: 'column', alignItems: 'stretch' }}
+        />
+      );
     }
     let control: ReactNode;
     switch (info.leaf.kind) {
@@ -170,7 +206,10 @@ export function SchemaForm({ schema, value, inheritedValue, onChange, onFieldCha
             style={{ width: 200 }}
             disabled={disabled}
             value={typeof current === 'string' ? current : undefined}
-            optionList={info.leaf.options.map((option) => ({ value: option, label: enumLabels?.[key]?.[option] ?? option }))}
+            optionList={info.leaf.options.map((option) => ({
+              value: option,
+              label: enumLabels?.[key]?.[option] ?? option,
+            }))}
             onChange={(v) => update(path, v)}
           />
         );
@@ -204,7 +243,16 @@ export function SchemaForm({ schema, value, inheritedValue, onChange, onFieldCha
       default:
         control = <span style={{ color: 'var(--semi-color-text-2)' }}>该字段类型暂不支持在通用设置页编辑</span>;
     }
-    return <SettingRow key={key} title={title} description={info.meta.description} control={control} overridden={overridden} extra={revert} />;
+    return (
+      <SettingRow
+        key={key}
+        title={title}
+        description={info.meta.description}
+        control={control}
+        overridden={overridden}
+        extra={revert}
+      />
+    );
   };
 
   const renderShape = (shape: Record<string, z.ZodType>, path: string[]): ReactNode => {

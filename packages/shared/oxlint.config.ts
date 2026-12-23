@@ -2,7 +2,8 @@ import { defineConfig } from 'oxlint';
 
 const partialRule = {
   selector: "CallExpression[callee.property.name='partial']",
-  message: '禁止直接调用 .partial()：请改用 partialForUpdate()（core/validation），否则字段省略时会注入 .default() 并覆盖未提交的字段。',
+  message:
+    '禁止直接调用 .partial()：请改用 partialForUpdate()（core/validation），否则字段省略时会注入 .default() 并覆盖未提交的字段。',
 };
 
 export default defineConfig({
@@ -12,10 +13,7 @@ export default defineConfig({
   env: { browser: true, node: true },
   rules: {
     'typescript/no-explicit-any': 'warn',
-    'no-unused-vars': [
-      'error',
-      { argsIgnorePattern: '^_', varsIgnorePattern: '^_', caughtErrorsIgnorePattern: '^_' },
-    ],
+    'no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_', caughtErrorsIgnorePattern: '^_' }],
     'eslint-js/no-restricted-syntax': ['error', partialRule],
     // promise 默认规则对 DOM/React 常用变量名 next / done 误报较多，其余规则保留；这里只关闭该条。
     'promise/no-callback-in-promise': 'off',
@@ -66,35 +64,50 @@ export default defineConfig({
           partialRule,
           {
             selector: "Property[key.name=/^(startTime|endTime)$/] > CallExpression[callee.name='dateRangeBound']",
-            message: "标准 startTime / endTime 范围端点请展开 ...dateRangeQuery('作用的时间字段')（core/api-schemas）；只有 startAt / dateStart 等非标准键名才逐个写 dateRangeBound。",
+            message:
+              "标准 startTime / endTime 范围端点请展开 ...dateRangeQuery('作用的时间字段')（core/api-schemas）；只有 startAt / dateStart 等非标准键名才逐个写 dateRangeBound。",
           },
           {
-            selector: "Property[key.name=/Id$/] > CallExpression[callee.property.name='optional'][callee.object.callee.property.name='positive'][callee.object.callee.object.callee.property.name='int']",
-            message: '查询串里的关联 ID 筛选请用 idQuery(description?)（core/api-schemas），不要逐个写 z.coerce.number().int().positive().optional()。',
+            selector:
+              "Property[key.name=/Id$/] > CallExpression[callee.property.name='optional'][callee.object.callee.property.name='positive'][callee.object.callee.object.callee.property.name='int']",
+            message:
+              '查询串里的关联 ID 筛选请用 idQuery(description?)（core/api-schemas），不要逐个写 z.coerce.number().int().positive().optional()。',
           },
           {
-            selector: "Property[key.name=/Id$/] > CallExpression[callee.property.name='optional'][callee.object.callee.property.name='int'][callee.object.callee.object.callee.property.name='number'][callee.object.callee.object.callee.object.property.name='coerce']",
-            message: '查询串里的关联 ID 筛选请用 idQuery(description?)（core/api-schemas），不要写 z.coerce.number().int().optional()——前端筛选控件与 Mock 过滤都靠它的 x-filter 语义。',
+            selector:
+              "Property[key.name=/Id$/] > CallExpression[callee.property.name='optional'][callee.object.callee.property.name='int'][callee.object.callee.object.callee.property.name='number'][callee.object.callee.object.callee.object.property.name='coerce']",
+            message:
+              '查询串里的关联 ID 筛选请用 idQuery(description?)（core/api-schemas），不要写 z.coerce.number().int().optional()——前端筛选控件与 Mock 过滤都靠它的 x-filter 语义。',
           },
           {
-            selector: "Property[key.name=/Id$/] > CallExpression[callee.property.name='positive'][callee.object.callee.property.name='int'][callee.object.callee.object.callee.property.name='number'][callee.object.callee.object.callee.object.property.name='coerce']",
-            message: '查询串里必填的切分维度（siteId / applicationId）请用 requiredIdQuery(description?)（core/api-schemas），不要写 z.coerce.number().int().positive()。',
+            selector:
+              "Property[key.name=/Id$/] > CallExpression[callee.property.name='positive'][callee.object.callee.property.name='int'][callee.object.callee.object.callee.property.name='number'][callee.object.callee.object.callee.object.property.name='coerce']",
+            message:
+              '查询串里必填的切分维度（siteId / applicationId）请用 requiredIdQuery(description?)（core/api-schemas），不要写 z.coerce.number().int().positive()。',
           },
           {
-            selector: "Property[key.name='keyword'] > CallExpression[callee.property.name='optional'][callee.object.callee.property.name='string'][callee.object.callee.object.name='z']",
-            message: "列表查询的关键字参数请用 keywordQuery('X / Y', { max? })（core/api-schemas），不要直写 z.string().optional()。",
+            selector:
+              "Property[key.name='keyword'] > CallExpression[callee.property.name='optional'][callee.object.callee.property.name='string'][callee.object.callee.object.name='z']",
+            message:
+              "列表查询的关键字参数请用 keywordQuery('X / Y', { max? })（core/api-schemas），不要直写 z.string().optional()。",
           },
           {
-            selector: "Property[key.name='keyword'] > CallExpression[callee.property.name='optional'][callee.object.callee.property.name='max'][callee.object.callee.object.callee.property.name='string']",
-            message: "带长度上限的关键字参数请用 keywordQuery('X / Y', { max: N })（core/api-schemas），不要直写 z.string().max(N).optional()。",
+            selector:
+              "Property[key.name='keyword'] > CallExpression[callee.property.name='optional'][callee.object.callee.property.name='max'][callee.object.callee.object.callee.property.name='string']",
+            message:
+              "带长度上限的关键字参数请用 keywordQuery('X / Y', { max: N })（core/api-schemas），不要直写 z.string().max(N).optional()。",
           },
           {
-            selector: "Property[key.name='keyword'] > CallExpression[callee.property.name='meta'][callee.object.callee.property.name='optional'][callee.object.callee.object.callee.property.name='string'][callee.object.callee.object.callee.object.name='z']",
-            message: "列表查询的关键字参数请用 keywordQuery('X / Y')（core/api-schemas），不要直写 z.string().optional().meta({ description })。",
+            selector:
+              "Property[key.name='keyword'] > CallExpression[callee.property.name='meta'][callee.object.callee.property.name='optional'][callee.object.callee.object.callee.property.name='string'][callee.object.callee.object.callee.object.name='z']",
+            message:
+              "列表查询的关键字参数请用 keywordQuery('X / Y')（core/api-schemas），不要直写 z.string().optional().meta({ description })。",
           },
           {
-            selector: "CallExpression[callee.property.name='meta'] > CallExpression.callee > MemberExpression > CallExpression[callee.name=/^(queryEnum|queryBool|keywordQuery|idQuery)$/]",
-            message: '不要在 queryEnum / queryBool / keywordQuery / idQuery 之后再链 .meta()（会覆盖积木写入的 x-filter 语义）：描述请通过积木的 options.description 传入。',
+            selector:
+              "CallExpression[callee.property.name='meta'] > CallExpression.callee > MemberExpression > CallExpression[callee.name=/^(queryEnum|queryBool|keywordQuery|idQuery)$/]",
+            message:
+              '不要在 queryEnum / queryBool / keywordQuery / idQuery 之后再链 .meta()（会覆盖积木写入的 x-filter 语义）：描述请通过积木的 options.description 传入。',
           },
         ],
       },

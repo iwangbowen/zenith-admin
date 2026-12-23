@@ -42,10 +42,14 @@ export function useVoiceRecorder({
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const secondsRef = useRef(0);
   const canceledRef = useRef(false);
-  const supported = typeof navigator !== 'undefined' && !!navigator.mediaDevices && typeof MediaRecorder !== 'undefined';
+  const supported =
+    typeof navigator !== 'undefined' && !!navigator.mediaDevices && typeof MediaRecorder !== 'undefined';
 
   const cleanup = useCallback(() => {
-    if (timerRef.current) { clearInterval(timerRef.current); timerRef.current = null; }
+    if (timerRef.current) {
+      clearInterval(timerRef.current);
+      timerRef.current = null;
+    }
     streamRef.current?.getTracks().forEach((t) => t.stop());
     streamRef.current = null;
     recorderRef.current = null;
@@ -71,7 +75,10 @@ export function useVoiceRecorder({
   }, [cleanup]);
 
   const start = useCallback(async () => {
-    if (!supported) { onError?.('当前浏览器不支持语音录制'); return; }
+    if (!supported) {
+      onError?.('当前浏览器不支持语音录制');
+      return;
+    }
     const mimeType = pickMimeType();
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -113,10 +120,13 @@ export function useVoiceRecorder({
     }
   }, [supported, maxSeconds, onStop, onError, cleanup, stop]);
 
-  useEffect(() => () => {
-    if (timerRef.current) clearInterval(timerRef.current);
-    streamRef.current?.getTracks().forEach((t) => t.stop());
-  }, []);
+  useEffect(
+    () => () => {
+      if (timerRef.current) clearInterval(timerRef.current);
+      streamRef.current?.getTracks().forEach((t) => t.stop());
+    },
+    [],
+  );
 
   return { isRecording, seconds, supported, start, stop, cancel };
 }

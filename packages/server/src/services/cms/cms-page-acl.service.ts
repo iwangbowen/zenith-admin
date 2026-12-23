@@ -23,7 +23,9 @@ async function ensureCmsPageRow(id: number): Promise<CmsPageRow> {
 
 async function currentRoleIds(executor: DbExecutor = db): Promise<number[]> {
   const user = currentUser();
-  const rows = await executor.select({ roleId: userRoles.roleId }).from(userRoles)
+  const rows = await executor
+    .select({ roleId: userRoles.roleId })
+    .from(userRoles)
     .innerJoin(roles, eq(userRoles.roleId, roles.id))
     .where(and(eq(userRoles.userId, user.userId), eq(roles.status, 'enabled')));
   return rows.map((row) => row.roleId);
@@ -50,17 +52,28 @@ export async function resolveCmsPageBlockManagementBatch(
   if (pages.length === 0) return result;
   const pageIds = pages.map((page) => page.id);
   if (isCmsPlatformAdmin()) {
-    const rows = await executor.select({
-      pageId: cmsPageBlockAcls.pageId,
-      blockId: cmsPageBlockAcls.blockId,
-    }).from(cmsPageBlockAcls).where(inArray(cmsPageBlockAcls.pageId, pageIds));
+    const rows = await executor
+      .select({
+        pageId: cmsPageBlockAcls.pageId,
+        blockId: cmsPageBlockAcls.blockId,
+      })
+      .from(cmsPageBlockAcls)
+      .where(inArray(cmsPageBlockAcls.pageId, pageIds));
     const configured = new Set(rows.map((grant) => `${grant.pageId}:${grant.blockId}`));
     for (const page of pages) {
-      result.set(page.id, new Map(((page.blocks ?? []) as CmsPageBlock[]).map((block) => [block.id, {
-        canManage: true,
-        aclConfigured: configured.has(`${page.id}:${block.id}`),
-        disabledReason: null,
-      }])));
+      result.set(
+        page.id,
+        new Map(
+          ((page.blocks ?? []) as CmsPageBlock[]).map((block) => [
+            block.id,
+            {
+              canManage: true,
+              aclConfigured: configured.has(`${page.id}:${block.id}`),
+              disabledReason: null,
+            },
+          ]),
+        ),
+      );
     }
     return result;
   }
@@ -82,9 +95,11 @@ export async function resolveCmsPageBlockManagementBatch(
     for (const block of (page.blocks ?? []) as CmsPageBlock[]) {
       const configured = byBlock.get(`${page.id}:${block.id}`) ?? [];
       const aclConfigured = configured.length > 0;
-      const granted = configured.some((grant) =>
-        (grant.subjectType === 'user' && grant.subjectId === userId)
-        || (grant.subjectType === 'role' && roleIds.includes(grant.subjectId)));
+      const granted = configured.some(
+        (grant) =>
+          (grant.subjectType === 'user' && grant.subjectId === userId) ||
+          (grant.subjectType === 'role' && roleIds.includes(grant.subjectId)),
+      );
       const canManage = aclConfigured ? granted : canUpdatePage;
       states.set(block.id, {
         canManage,
@@ -120,17 +135,19 @@ export async function decorateCmsPageBlocksBatch(
   pages: Array<Pick<CmsPageRow, 'id' | 'blocks'>>,
 ): Promise<Map<number, CmsPageBlock[]>> {
   const statesByPage = await resolveCmsPageBlockManagementBatch(pages);
-  return new Map(pages.map((page) => [
-    page.id,
-    ((page.blocks ?? []) as CmsPageBlock[]).map((block) => ({
-      ...block,
-      ...(statesByPage.get(page.id)?.get(block.id) ?? {
-        canManage: false,
-        aclConfigured: false,
-        disabledReason: '区块权限状态不可用',
-      }),
-    })),
-  ]));
+  return new Map(
+    pages.map((page) => [
+      page.id,
+      ((page.blocks ?? []) as CmsPageBlock[]).map((block) => ({
+        ...block,
+        ...(statesByPage.get(page.id)?.get(block.id) ?? {
+          canManage: false,
+          aclConfigured: false,
+          disabledReason: '区块权限状态不可用',
+        }),
+      })),
+    ]),
+  );
 }
 
 export async function assertCmsPageBlocksUpdateAllowed(
@@ -139,9 +156,7 @@ export async function assertCmsPageBlocksUpdateAllowed(
   executor: DbExecutor = db,
 ): Promise<void> {
   const states = await resolveCmsPageBlockManagement(page, executor);
-  const manageableBlockIds = new Set(
-    [...states].filter(([, state]) => state.canManage).map(([blockId]) => blockId),
-  );
+  const manageableBlockIds = new Set([...states].filter(([, state]) => state.canManage).map(([blockId]) => blockId));
   assertCmsPageBlockMutationAllowed({
     before: (page.blocks ?? []) as CmsPageBlock[],
     after,
@@ -154,15 +169,20 @@ export async function listCmsPageBlockAcls(pageId: number, blockId?: string) {
   const page = await ensureCmsPageRow(pageId);
   const blockIds = new Set(((page.blocks ?? []) as CmsPageBlock[]).map((block) => block.id));
   if (blockId && !blockIds.has(blockId)) throw new HTTPException(404, { message: '页面区块不存在' });
-  const rows = await db.select().from(cmsPageBlockAcls).where(buildWhere(
-    eq(cmsPageBlockAcls.pageId, pageId),
-    blockId ? eq(cmsPageBlockAcls.blockId, blockId) : undefined,
-  ));
+  const rows = await db
+    .select()
+    .from(cmsPageBlockAcls)
+    .where(
+      buildWhere(eq(cmsPageBlockAcls.pageId, pageId), blockId ? eq(cmsPageBlockAcls.blockId, blockId) : undefined),
+    );
   const userIds = [...new Set(rows.filter((row) => row.subjectType === 'user').map((row) => row.subjectId))];
   const roleIds = [...new Set(rows.filter((row) => row.subjectType === 'role').map((row) => row.subjectId))];
   const [userRows, roleRows] = await Promise.all([
     userIds.length
-      ? db.select({ id: users.id, name: users.nickname, username: users.username }).from(users).where(inArray(users.id, userIds))
+      ? db
+          .select({ id: users.id, name: users.nickname, username: users.username })
+          .from(users)
+          .where(inArray(users.id, userIds))
       : Promise.resolve([]),
     roleIds.length
       ? db.select({ id: roles.id, name: roles.name }).from(roles).where(inArray(roles.id, roleIds))
@@ -176,9 +196,8 @@ export async function listCmsPageBlockAcls(pageId: number, blockId?: string) {
     blockId: row.blockId,
     subjectType: row.subjectType,
     subjectId: row.subjectId,
-    subjectName: row.subjectType === 'user'
-      ? userNames.get(row.subjectId) ?? null
-      : roleNames.get(row.subjectId) ?? null,
+    subjectName:
+      row.subjectType === 'user' ? (userNames.get(row.subjectId) ?? null) : (roleNames.get(row.subjectId) ?? null),
     createdAt: formatDateTime(row.createdAt),
   }));
 }
@@ -188,8 +207,12 @@ export async function setCmsPageBlockAcls(pageId: number, input: SetCmsPageBlock
     throw new HTTPException(403, { message: '无区块 ACL 管理权限' });
   }
   const initial = await ensureCmsPageRow(pageId);
-  const userIds = [...new Set(input.grants.filter((grant) => grant.subjectType === 'user').map((grant) => grant.subjectId))];
-  const roleIds = [...new Set(input.grants.filter((grant) => grant.subjectType === 'role').map((grant) => grant.subjectId))];
+  const userIds = [
+    ...new Set(input.grants.filter((grant) => grant.subjectType === 'user').map((grant) => grant.subjectId)),
+  ];
+  const roleIds = [
+    ...new Set(input.grants.filter((grant) => grant.subjectType === 'role').map((grant) => grant.subjectId)),
+  ];
   const grants = [...new Map(input.grants.map((grant) => [`${grant.subjectType}:${grant.subjectId}`, grant])).values()];
   await db.transaction(async (tx) => {
     await lockCmsSiteForMutation(tx, initial.siteId);
@@ -201,34 +224,42 @@ export async function setCmsPageBlockAcls(pageId: number, input: SetCmsPageBlock
     }
     const [validUsers, validRoles] = await Promise.all([
       userIds.length
-        ? tx.select({ id: users.id }).from(users).where(and(
-          inArray(users.id, userIds),
-          isNull(users.tenantId),
-          eq(users.status, 'enabled'),
-        ))
+        ? tx
+            .select({ id: users.id })
+            .from(users)
+            .where(and(inArray(users.id, userIds), isNull(users.tenantId), eq(users.status, 'enabled')))
         : Promise.resolve([]),
       roleIds.length
-        ? tx.select({ id: roles.id }).from(roles).where(and(
-          inArray(roles.id, roleIds),
-          isNull(roles.tenantId),
-          eq(roles.status, 'enabled'),
-        ))
+        ? tx
+            .select({ id: roles.id })
+            .from(roles)
+            .where(and(inArray(roles.id, roleIds), isNull(roles.tenantId), eq(roles.status, 'enabled')))
         : Promise.resolve([]),
     ]);
-    assertCompleteCmsBatch(userIds, validUsers.map((row) => row.id), '平台用户');
-    assertCompleteCmsBatch(roleIds, validRoles.map((row) => row.id), '已启用平台角色');
-    await tx.delete(cmsPageBlockAcls).where(and(
-      eq(cmsPageBlockAcls.pageId, pageId),
-      inArray(cmsPageBlockAcls.blockId, input.blockIds),
-    ));
+    assertCompleteCmsBatch(
+      userIds,
+      validUsers.map((row) => row.id),
+      '平台用户',
+    );
+    assertCompleteCmsBatch(
+      roleIds,
+      validRoles.map((row) => row.id),
+      '已启用平台角色',
+    );
+    await tx
+      .delete(cmsPageBlockAcls)
+      .where(and(eq(cmsPageBlockAcls.pageId, pageId), inArray(cmsPageBlockAcls.blockId, input.blockIds)));
     if (grants.length > 0) {
-      await tx.insert(cmsPageBlockAcls).values(input.blockIds.flatMap((currentBlockId) =>
-        grants.map((grant) => ({
-          pageId,
-          blockId: currentBlockId,
-          subjectType: grant.subjectType,
-          subjectId: grant.subjectId,
-        }))));
+      await tx.insert(cmsPageBlockAcls).values(
+        input.blockIds.flatMap((currentBlockId) =>
+          grants.map((grant) => ({
+            pageId,
+            blockId: currentBlockId,
+            subjectType: grant.subjectType,
+            subjectId: grant.subjectId,
+          })),
+        ),
+      );
     }
   });
   return listCmsPageBlockAcls(pageId);

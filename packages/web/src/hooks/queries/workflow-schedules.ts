@@ -32,17 +32,27 @@ export function useRunWorkflowSchedule() {
 }
 
 export function useWorkflowScheduleRuns(id: number, params: WorkflowScheduleRunListParams, enabled = true) {
-  return useApiQuery(workflowScheduleContract.runs, { params: { id }, query: params }, {
-    enabled, placeholderData: keepPreviousData,
-    refetchInterval: (query) => query.state.data?.list.some((run) => run.status === 'pending' || run.status === 'running') ? 2000 : 10_000,
-  });
+  return useApiQuery(
+    workflowScheduleContract.runs,
+    { params: { id }, query: params },
+    {
+      enabled,
+      placeholderData: keepPreviousData,
+      refetchInterval: (query) =>
+        query.state.data?.list.some((run) => run.status === 'pending' || run.status === 'running') ? 2000 : 10_000,
+    },
+  );
 }
 
 export function useWorkflowScheduleRunDetail(id: number, jobId: number | null) {
-  return useApiQuery(workflowScheduleContract.runDetail, { params: { id, jobId: jobId ?? 0 } }, {
-    enabled: jobId !== null,
-    refetchInterval: (query) => ['pending', 'running'].includes(query.state.data?.status ?? '') ? 2000 : false,
-  });
+  return useApiQuery(
+    workflowScheduleContract.runDetail,
+    { params: { id, jobId: jobId ?? 0 } },
+    {
+      enabled: jobId !== null,
+      refetchInterval: (query) => (['pending', 'running'].includes(query.state.data?.status ?? '') ? 2000 : false),
+    },
+  );
 }
 
 export function useRetryWorkflowScheduleRun() {

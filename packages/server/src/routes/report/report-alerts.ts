@@ -3,10 +3,11 @@ import { reportAlertContract } from '@zenith/shared/report';
 import { defineContractRoute } from '../../lib/contract-route';
 import { ErrorResponse, jsonContent, okBody, validationHook } from '../../lib/openapi-schemas';
 
-
 import { mountCrud } from '../_crud';
 import { lazyService } from '../../lib/lazy-service';
-const { listAlerts, getAlert, createAlert, updateAlert, deleteAlert, batchSetAlertEnabled } = lazyService(() => import('../../services/report/report-alert.service'));
+const { listAlerts, getAlert, createAlert, updateAlert, deleteAlert, batchSetAlertEnabled } = lazyService(
+  () => import('../../services/report/report-alert.service'),
+);
 const { submitAlertEvaluateTask } = lazyService(() => import('../../services/report/report-delivery-tasks'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
@@ -22,10 +23,13 @@ const batchStatusRoute = defineContractRoute(reportAlertContract.batchStatus, {
 
 const evalRoute = defineContractRoute(reportAlertContract.evaluate, {
   responses: notFound,
-  handler: async (c) => c.json(okBody(await submitAlertEvaluateTask(c.req.valid('param').id), '任务已提交，可在任务中心查看进度'), 200),
+  handler: async (c) =>
+    c.json(okBody(await submitAlertEvaluateTask(c.req.valid('param').id), '任务已提交，可在任务中心查看进度'), 200),
 });
 
-mountCrud(router, reportAlertContract,
+mountCrud(
+  router,
+  reportAlertContract,
   { list: listAlerts, get: getAlert, create: createAlert, update: updateAlert, remove: deleteAlert },
   {
     responses: { detail: notFound, update: notFound, remove: notFound },

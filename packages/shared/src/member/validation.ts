@@ -123,7 +123,10 @@ export type MemberDeactivateInput = z.infer<typeof memberDeactivateSchema>;
 // ─── 会员前台：优惠券 / 签到 ─────────────────────────────────────────────────
 
 /** 领取 / 积分兑换优惠券共用：只需模板 ID */
-export const memberCouponTemplateSchema = z.object({ couponId: z.number().int().positive(), requestId: z.uuid().optional() });
+export const memberCouponTemplateSchema = z.object({
+  couponId: z.number().int().positive(),
+  requestId: z.uuid().optional(),
+});
 
 /** 会员自助补签 */
 export const memberMakeupCheckinSchema = z.object({
@@ -143,17 +146,18 @@ export type MemberSubmitCmsCommentInput = z.input<typeof memberSubmitCmsCommentS
 
 const memberStatusSchema = z.enum(MEMBER_STATUSES);
 
-export const createMemberSchema = z.object({
-  username: z.string().min(2).max(32).optional(),
-  phone: memberPhoneSchema.optional(),
-  email: z.email().optional(),
-  password: z.string().min(6).max(64).optional(),
-  nickname: z.string().min(1).max(32),
-  gender: z.string().max(20).nullable().optional(),
-  status: memberStatusSchema.optional(),
-  levelId: z.number().int().positive().nullable().optional(),
-  remark: z.string().max(256).nullable().optional(),
-})
+export const createMemberSchema = z
+  .object({
+    username: z.string().min(2).max(32).optional(),
+    phone: memberPhoneSchema.optional(),
+    email: z.email().optional(),
+    password: z.string().min(6).max(64).optional(),
+    nickname: z.string().min(1).max(32),
+    gender: z.string().max(20).nullable().optional(),
+    status: memberStatusSchema.optional(),
+    levelId: z.number().int().positive().nullable().optional(),
+    remark: z.string().max(256).nullable().optional(),
+  })
   // 与前台注册契约（memberRegisterSchema）同一条业务规则：无任何登录凭证的会员无法登录也无法找回
   .refine((d) => !!(d.username || d.phone || d.email), { message: '用户名、手机号、邮箱至少填写一个' });
 
@@ -174,7 +178,10 @@ export const setMemberStatusSchema = z.object({ status: memberStatusSchema });
 export const adminResetMemberPasswordSchema = z.object({ newPassword: z.string().min(6).max(64) });
 
 export const adjustMemberGrowthSchema = z.object({
-  delta: z.number().int().refine((v) => v !== 0, '变动量不能为 0'),
+  delta: z
+    .number()
+    .int()
+    .refine((v) => v !== 0, '变动量不能为 0'),
   remark: z.string().max(256).optional(),
 });
 
@@ -182,7 +189,10 @@ export const setMemberTagsSchema = z.object({ tagIds: z.array(z.number().int().p
 
 export const batchUpdateMemberStatusSchema = z.object({ ids: batchIdsBody.shape.ids, status: memberStatusSchema });
 
-export const batchUpdateMemberLevelSchema = z.object({ ids: batchIdsBody.shape.ids, levelId: z.number().int().positive().nullable() });
+export const batchUpdateMemberLevelSchema = z.object({
+  ids: batchIdsBody.shape.ids,
+  levelId: z.number().int().positive().nullable(),
+});
 
 export const batchAddMemberTagsSchema = z.object({
   ids: batchIdsBody.shape.ids,
@@ -236,7 +246,10 @@ export type CreateMemberLevelInput = z.infer<typeof createMemberLevelSchema>;
 export const adjustMemberPointsSchema = z.object({
   requestId: z.uuid().optional(),
   memberId: z.number().int().positive(),
-  delta: z.number().int().refine((v) => v !== 0, '变动量不能为 0'),
+  delta: z
+    .number()
+    .int()
+    .refine((v) => v !== 0, '变动量不能为 0'),
   remark: z.string().max(256).optional(),
 });
 
@@ -244,7 +257,10 @@ export type AdjustMemberPointsInput = z.infer<typeof adjustMemberPointsSchema>;
 
 export const adjustMemberWalletSchema = z.object({
   memberId: z.number().int().positive(),
-  amount: z.number().int().refine((v) => v !== 0, '变动金额不能为 0'),
+  amount: z
+    .number()
+    .int()
+    .refine((v) => v !== 0, '变动金额不能为 0'),
   remark: z.string().max(256).optional(),
 });
 

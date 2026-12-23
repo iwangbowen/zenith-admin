@@ -17,11 +17,7 @@ import {
   type CmsAdEventTokenPayload,
 } from './cms-ad-event-token.service';
 import { hashCmsVisitor } from './cms-visitor';
-import {
-  resolveCmsRenderedPagePath,
-  signCmsAdRenderProof,
-  verifyCmsAdRenderProof,
-} from './cms-ad-render-proof';
+import { resolveCmsRenderedPagePath, signCmsAdRenderProof, verifyCmsAdRenderProof } from './cms-ad-render-proof';
 
 const ip = '203.0.113.20';
 const userAgent = 'Stage4 Browser';
@@ -69,12 +65,14 @@ describe('CMS ad event signed tokens', () => {
 
     expect(accepted).toMatchObject({ siteId: 1, adId: 9, path: '/news/?from=home' });
 
-    await expect(consumeCmsAdEventToken(token(), {
-      eventType: 'impression',
-      adId: 9,
-      ip,
-      userAgent: 'forged user agent',
-    })).rejects.toMatchObject({ status: 403 });
+    await expect(
+      consumeCmsAdEventToken(token(), {
+        eventType: 'impression',
+        adId: 9,
+        ip,
+        userAgent: 'forged user agent',
+      }),
+    ).rejects.toMatchObject({ status: 403 });
   });
 
   it('requires a server-rendered proof bound to the exact page and advertised ad', () => {
@@ -101,21 +99,27 @@ describe('CMS ad event signed tokens', () => {
   it('rejects replay and tampering fail-closed', async () => {
     redis.set.mockResolvedValueOnce('OK').mockResolvedValueOnce(null);
     const signed = token();
-    await expect(consumeCmsAdEventToken(signed, {
-      eventType: 'impression',
-      ip,
-      userAgent,
-    })).resolves.toBeTruthy();
-    await expect(consumeCmsAdEventToken(signed, {
-      eventType: 'impression',
-      ip,
-      userAgent,
-    })).rejects.toMatchObject({ status: 409 });
-    await expect(consumeCmsAdEventToken(`${signed}x`, {
-      eventType: 'impression',
-      ip,
-      userAgent,
-    })).rejects.toMatchObject({ status: 403 });
+    await expect(
+      consumeCmsAdEventToken(signed, {
+        eventType: 'impression',
+        ip,
+        userAgent,
+      }),
+    ).resolves.toBeTruthy();
+    await expect(
+      consumeCmsAdEventToken(signed, {
+        eventType: 'impression',
+        ip,
+        userAgent,
+      }),
+    ).rejects.toMatchObject({ status: 409 });
+    await expect(
+      consumeCmsAdEventToken(`${signed}x`, {
+        eventType: 'impression',
+        ip,
+        userAgent,
+      }),
+    ).rejects.toMatchObject({ status: 403 });
   });
 
   it('consumes impression token batches concurrently', async () => {
@@ -129,14 +133,14 @@ describe('CMS ad event signed tokens', () => {
       return 'OK';
     });
 
-    const accepted = await consumeCmsAdEventTokens([
-      token({ nonce: 'batch-a', adId: 9 }),
-      token({ nonce: 'batch-b', adId: 10 }),
-    ], {
-      eventType: 'impression',
-      ip,
-      userAgent,
-    });
+    const accepted = await consumeCmsAdEventTokens(
+      [token({ nonce: 'batch-a', adId: 9 }), token({ nonce: 'batch-b', adId: 10 })],
+      {
+        eventType: 'impression',
+        ip,
+        userAgent,
+      },
+    );
 
     expect(accepted.map((payload) => payload.adId)).toEqual([9, 10]);
     expect(maxActive).toBe(2);
@@ -145,14 +149,16 @@ describe('CMS ad event signed tokens', () => {
   it('releases accepted tokens when any batch token is rejected', async () => {
     redis.set.mockResolvedValueOnce('OK').mockResolvedValueOnce(null);
 
-    await expect(consumeCmsAdEventTokens([
-      token({ nonce: 'accepted-nonce', adId: 9 }),
-      token({ nonce: 'rejected-nonce', adId: 10 }),
-    ], {
-      eventType: 'impression',
-      ip,
-      userAgent,
-    })).rejects.toMatchObject({ status: 409 });
+    await expect(
+      consumeCmsAdEventTokens(
+        [token({ nonce: 'accepted-nonce', adId: 9 }), token({ nonce: 'rejected-nonce', adId: 10 })],
+        {
+          eventType: 'impression',
+          ip,
+          userAgent,
+        },
+      ),
+    ).rejects.toMatchObject({ status: 409 });
 
     expect(redis.del).toHaveBeenCalledWith(expect.stringContaining('accepted-nonce'));
     expect(redis.del).not.toHaveBeenCalledWith(expect.stringContaining('rejected-nonce'));

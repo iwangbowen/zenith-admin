@@ -13,10 +13,16 @@ export function invalidateSettingsEffects<M extends SettingsModuleKey>(
   saved: SettingsEnvelope<M>,
   previous: SettingsEnvelope<M> | undefined,
 ) {
-  if (module === 'ipAccess') void qc.invalidateQueries({ predicate: (query) => query.meta?.settingsModule === 'ipAccess' });
+  if (module === 'ipAccess')
+    void qc.invalidateQueries({ predicate: (query) => query.meta?.settingsModule === 'ipAccess' });
   if (module === 'drive') {
     // 全局配额影响每个空间的派生值，所有空间列表及详情均需重新计算。
-    for (const op of [driveSpaceContract.my, driveSpaceContract.list, driveSpaceContract.detail, driveAdminContract.spaces]) {
+    for (const op of [
+      driveSpaceContract.my,
+      driveSpaceContract.list,
+      driveSpaceContract.detail,
+      driveAdminContract.spaces,
+    ]) {
       void qc.invalidateQueries({ queryKey: contractKey(op) });
     }
   }

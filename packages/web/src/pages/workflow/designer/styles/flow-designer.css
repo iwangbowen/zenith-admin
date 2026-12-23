@@ -21,8 +21,7 @@
   flex: 1;
   min-height: 0;
   overflow: auto;
-  background:
-    radial-gradient(circle, var(--fd-canvas-dot) 1px, transparent 1px);
+  background: radial-gradient(circle, var(--fd-canvas-dot) 1px, transparent 1px);
   background-size: 16px 16px;
   background-color: var(--fd-canvas-bg);
   padding: 70px 0 80px;
@@ -69,7 +68,11 @@ body[theme-mode='dark'] .fd-canvas {
   border-radius: var(--semi-border-radius-medium);
   box-shadow: var(--semi-shadow-elevated);
   cursor: pointer;
-  transition: border-color 0.2s, box-shadow 0.2s, opacity 0.2s, transform 0.2s;
+  transition:
+    border-color 0.2s,
+    box-shadow 0.2s,
+    opacity 0.2s,
+    transform 0.2s;
 }
 
 .fd-node-card:hover {
@@ -178,7 +181,10 @@ body[theme-mode='dark'] .fd-node-card:hover {
   font-family: inherit;
   text-align: center;
   cursor: pointer;
-  transition: border-color 0.15s, color 0.15s, background 0.15s;
+  transition:
+    border-color 0.15s,
+    color 0.15s,
+    background 0.15s;
 }
 
 .fd-shared-node-reference:hover:not(:disabled) {
@@ -483,7 +489,9 @@ body[theme-mode='dark'] .fd-node-card:hover {
   background: var(--semi-color-bg-2);
   opacity: 0;
   cursor: pointer;
-  transition: opacity 120ms ease, transform 120ms ease;
+  transition:
+    opacity 120ms ease,
+    transform 120ms ease;
 }
 
 .fd-node-card:hover .fd-node-card__bp-toggle,
@@ -500,11 +508,25 @@ body[theme-mode='dark'] .fd-node-card:hover {
 }
 
 /* 左侧状态色条 + 描边 */
-.fd-node-card--rt-approved { border-color: var(--semi-color-success); box-shadow: 0 0 0 1px var(--semi-color-success-light-default); }
-.fd-node-card--rt-rejected { border-color: var(--semi-color-danger); box-shadow: 0 0 0 1px var(--semi-color-danger-light-default); }
-.fd-node-card--rt-pending  { border-color: var(--semi-color-primary); box-shadow: 0 0 0 2px var(--semi-color-primary-light-default); }
-.fd-node-card--rt-waiting  { border-color: var(--semi-color-border); box-shadow: 0 0 0 1px var(--semi-color-border); }
-.fd-node-card--rt-skipped  { opacity: 0.75; }
+.fd-node-card--rt-approved {
+  border-color: var(--semi-color-success);
+  box-shadow: 0 0 0 1px var(--semi-color-success-light-default);
+}
+.fd-node-card--rt-rejected {
+  border-color: var(--semi-color-danger);
+  box-shadow: 0 0 0 1px var(--semi-color-danger-light-default);
+}
+.fd-node-card--rt-pending {
+  border-color: var(--semi-color-primary);
+  box-shadow: 0 0 0 2px var(--semi-color-primary-light-default);
+}
+.fd-node-card--rt-waiting {
+  border-color: var(--semi-color-border);
+  box-shadow: 0 0 0 1px var(--semi-color-border);
+}
+.fd-node-card--rt-skipped {
+  opacity: 0.75;
+}
 
 .fd-node-card--rt-active {
   border-color: #fff;
@@ -619,11 +641,26 @@ body[theme-mode='dark'] .fd-node-card:hover {
   line-height: 18px;
 }
 
-.fd-node-card__rt-status--approved { color: var(--semi-color-success); background: var(--semi-color-success-light-default); }
-.fd-node-card__rt-status--rejected { color: var(--semi-color-danger); background: var(--semi-color-danger-light-default); }
-.fd-node-card__rt-status--pending  { color: var(--semi-color-primary); background: var(--semi-color-primary-light-default); }
-.fd-node-card__rt-status--waiting  { color: var(--semi-color-text-2); background: var(--semi-color-fill-1); }
-.fd-node-card__rt-status--skipped  { color: var(--semi-color-text-2); background: var(--semi-color-fill-1); }
+.fd-node-card__rt-status--approved {
+  color: var(--semi-color-success);
+  background: var(--semi-color-success-light-default);
+}
+.fd-node-card__rt-status--rejected {
+  color: var(--semi-color-danger);
+  background: var(--semi-color-danger-light-default);
+}
+.fd-node-card__rt-status--pending {
+  color: var(--semi-color-primary);
+  background: var(--semi-color-primary-light-default);
+}
+.fd-node-card__rt-status--waiting {
+  color: var(--semi-color-text-2);
+  background: var(--semi-color-fill-1);
+}
+.fd-node-card__rt-status--skipped {
+  color: var(--semi-color-text-2);
+  background: var(--semi-color-fill-1);
+}
 
 .fd-node-card__rt-time {
   font-size: 11px;
@@ -696,8 +733,12 @@ body[theme-mode='dark'] .fd-node-card:hover {
   background: var(--fd-consult-status-color);
 }
 
-.fd-node-card__rt-consult-status--replied { --fd-consult-status-color: var(--semi-color-success); }
-.fd-node-card__rt-consult-status--pending { --fd-consult-status-color: var(--semi-color-warning); }
+.fd-node-card__rt-consult-status--replied {
+  --fd-consult-status-color: var(--semi-color-success);
+}
+.fd-node-card__rt-consult-status--pending {
+  --fd-consult-status-color: var(--semi-color-warning);
+}
 
 .fd-node-card__rt-note {
   margin-top: 5px;
@@ -879,8 +920,7 @@ body[theme-mode='dark'] .fd-node-card:hover {
   min-height: 0;
   overflow: auto;
   padding: 18px 0 80px;
-  background:
-    radial-gradient(circle, var(--fd-canvas-dot) 1px, transparent 1px);
+  background: radial-gradient(circle, var(--fd-canvas-dot) 1px, transparent 1px);
   background-size: 16px 16px;
   background-color: var(--fd-canvas-bg);
   --fd-canvas-bg: #f5f5f5;
@@ -1024,7 +1064,9 @@ body[theme-mode='dark'] .fd-node-card:hover {
   cursor: pointer;
   transform: translate(-50%, -50%);
   /* 缩放动画只走 transform(合成器),不触发布局重排 */
-  transition: transform 120ms ease, background 120ms ease;
+  transition:
+    transform 120ms ease,
+    background 120ms ease;
 }
 
 .fd-simulation-scrubber__dot:hover {
@@ -1648,7 +1690,9 @@ body[theme-mode='dark'] .fd-branch-banner--inclusive {
   border-radius: var(--semi-border-radius-small);
   color: var(--semi-color-text-2);
   cursor: pointer;
-  transition: background 0.15s, color 0.15s;
+  transition:
+    background 0.15s,
+    color 0.15s;
 }
 
 .fd-branch-move__btn:hover {

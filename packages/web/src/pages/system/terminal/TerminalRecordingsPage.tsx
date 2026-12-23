@@ -18,7 +18,13 @@ import {
   useTerminalRecordingDetail,
   useTerminalRecordingList,
 } from '@/hooks/queries/terminal';
-import { terminalRecordingContract, terminalRecordingSortFields, type TerminalRecording, type TerminalRecordingDetail, type TerminalRecordingEvent } from '@zenith/shared/ops';
+import {
+  terminalRecordingContract,
+  terminalRecordingSortFields,
+  type TerminalRecording,
+  type TerminalRecordingDetail,
+  type TerminalRecordingEvent,
+} from '@zenith/shared/ops';
 import { FilterSelect } from '@/components/search-filters';
 import { confirmDanger } from '@/utils/confirm';
 import { copyTextWithToast } from '@/utils/clipboard';
@@ -45,9 +51,13 @@ function extractCommands(events: TerminalRecordingEvent[]): CommandItem[] {
       const cp = ch.codePointAt(0) ?? 0;
 
       if (escState === 'esc') {
-        if (ch === '[') { escState = 'csi'; }
-        else if (ch === 'O') { escState = 'ss3'; }
-        else { escState = 'normal'; }
+        if (ch === '[') {
+          escState = 'csi';
+        } else if (ch === 'O') {
+          escState = 'ss3';
+        } else {
+          escState = 'normal';
+        }
         continue;
       }
       if (escState === 'csi') {
@@ -101,7 +111,9 @@ function getKeyCommandLabel(cmd: string): string | null {
 
 export default function TerminalRecordingsPage() {
   const queryClient = useQueryClient();
-  const { sort, sortColumn, changeSort } = useServerTableSort(terminalRecordingSortFields, { defaultSort: { sortBy: 'createdAt', sortOrder: 'desc' } });
+  const { sort, sortColumn, changeSort } = useServerTableSort(terminalRecordingSortFields, {
+    defaultSort: { sortBy: 'createdAt', sortOrder: 'desc' },
+  });
   const page = useListPage({
     contract: terminalRecordingContract,
     useList: useTerminalRecordingList,
@@ -179,7 +191,14 @@ export default function TerminalRecordingsPage() {
       title: 'Shell',
       dataIndex: 'shell',
       width: 220,
-      render: (v: string | null) => (v ? <Tag color="blue" size="small">{v}</Tag> : EMPTY_PLACEHOLDER),
+      render: (v: string | null) =>
+        v ? (
+          <Tag color="blue" size="small">
+            {v}
+          </Tag>
+        ) : (
+          EMPTY_PLACEHOLDER
+        ),
     },
     {
       title: '字符网格',
@@ -200,7 +219,14 @@ export default function TerminalRecordingsPage() {
       dataIndex: 'commandCount',
       ...sortColumn('commandCount'),
       width: 120,
-      render: (v: number) => (v > 0 ? <Tag color="green" size="small">{v}</Tag> : <span style={{ color: 'var(--semi-color-text-2)' }}>{EMPTY_PLACEHOLDER}</span>),
+      render: (v: number) =>
+        v > 0 ? (
+          <Tag color="green" size="small">
+            {v}
+          </Tag>
+        ) : (
+          <span style={{ color: 'var(--semi-color-text-2)' }}>{EMPTY_PLACEHOLDER}</span>
+        ),
     },
     {
       title: '操作人',
@@ -217,19 +243,25 @@ export default function TerminalRecordingsPage() {
           key: 'play',
           label: '播放',
           loading: playQuery.isFetching,
-          onClick: () => { void handlePlay(record.id); },
+          onClick: () => {
+            void handlePlay(record.id);
+          },
         },
         {
           key: 'detail',
           label: '详情',
           loading: detailQuery.isFetching,
-          onClick: () => { void handleDetail(record.id); },
+          onClick: () => {
+            void handleDetail(record.id);
+          },
         },
         {
           key: 'export',
           label: '导出',
           loading: exportingId === record.id,
-          onClick: () => { void handleExportAsciinema(record); },
+          onClick: () => {
+            void handleExportAsciinema(record);
+          },
         },
         deleteAction({
           title: '确定删除这条录屏吗？',
@@ -254,7 +286,9 @@ export default function TerminalRecordingsPage() {
               width={180}
               loading={userOptionsLoading}
               filter
-              onFocus={() => { void ensureLoaded(); }}
+              onFocus={() => {
+                void ensureLoaded();
+              }}
             />
           ),
         }}
@@ -262,16 +296,15 @@ export default function TerminalRecordingsPage() {
         actionTitle="录屏操作"
       />
 
-      <ConfigurableTable
-        columns={columns}
-        onChange={(change) => changeSort(change, resetPage)}
-        {...tableProps}
-      />
+      <ConfigurableTable columns={columns} onChange={(change) => changeSort(change, resetPage)} {...tableProps} />
 
       <Modal
         title={playRec?.title || '播放录屏'}
         visible={!!playRec}
-        onCancel={() => { setPlayRec(null); setPlayId(undefined); }}
+        onCancel={() => {
+          setPlayRec(null);
+          setPlayId(undefined);
+        }}
         footer={null}
         closeOnEsc
         width={900}
@@ -290,94 +323,108 @@ export default function TerminalRecordingsPage() {
       </Modal>
 
       {/* 命令详情弹窗 */}
-      {detailRec && (() => {
-        const cmds = extractCommands(detailRec.events);
-        const keyCommandCount = cmds.filter((cmd) => getKeyCommandLabel(cmd.cmd)).length;
-        const jumpToCommand = (cmd: CommandItem) => {
-          const record = detailRec;
-          setDetailRec(null);
-          setPlayStartTime(cmd.time);
-          setPlayRec(record);
-        };
-        const copyAll = () => {
-          void copyTextWithToast(cmds.map((c) => c.cmd).join('\n'), { success: '已复制全部命令' });
-        };
-        return (
-          <Modal
-            title={
-              <Space>
-                <Terminal size={15} />
-                <span>{detailRec.title || '命令详情'}</span>
-                <Tag color="blue" size="small">{detailRec.username}</Tag>
-                <Tag size="small">{formatClock(detailRec.duration)}</Tag>
-              </Space>
-            }
-            visible
-            onCancel={() => { setDetailRec(null); setDetailId(undefined); }}
-            footer={null}
-            closeOnEsc
-            width={700}
-            style={{ top: '5vh' }}
-            bodyStyle={{ padding: 0, display: 'flex', flexDirection: 'column', maxHeight: '75vh' }}
-          >
-            <div style={{ padding: '8px 16px', borderBottom: '1px solid var(--semi-color-border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <Typography.Text type="tertiary" size="small">
-                共 {cmds.length} 条命令
-                {keyCommandCount > 0 ? `，关键命令 ${keyCommandCount} 条` : ''}
-              </Typography.Text>
-              {cmds.length > 0 && (
-                <Button size="small" theme="borderless" icon={<Copy size={12} />} onClick={copyAll}>
-                  复制全部
-                </Button>
-              )}
-            </div>
-            <div style={{ flex: 1, overflow: 'auto', padding: '8px 0' }}>
-              {cmds.length === 0 ? (
-                <div style={{ textAlign: 'center', padding: '40px 0', color: 'var(--semi-color-text-2)' }}>
-                  未检测到命令输入
-                </div>
-              ) : (
-                cmds.map((c) => {
-                  const keyLabel = getKeyCommandLabel(c.cmd);
-                  return (
-                    <div
-                      key={`${c.time}-${c.cmd}`}
-                      style={{
-                        display: 'flex',
-                        alignItems: 'baseline',
-                        gap: 12,
-                        padding: '5px 16px',
-                        borderRadius: 'var(--semi-border-radius-small)',
-                        background: keyLabel ? 'var(--semi-color-danger-light-default)' : undefined,
-                      }}
-                    >
-                      <Button
-                        size="small"
-                        theme="borderless"
-                        style={{ flexShrink: 0, fontVariantNumeric: 'tabular-nums', width: 44, padding: '0 4px' }}
-                        onClick={() => jumpToCommand(c)}
+      {detailRec &&
+        (() => {
+          const cmds = extractCommands(detailRec.events);
+          const keyCommandCount = cmds.filter((cmd) => getKeyCommandLabel(cmd.cmd)).length;
+          const jumpToCommand = (cmd: CommandItem) => {
+            const record = detailRec;
+            setDetailRec(null);
+            setPlayStartTime(cmd.time);
+            setPlayRec(record);
+          };
+          const copyAll = () => {
+            void copyTextWithToast(cmds.map((c) => c.cmd).join('\n'), { success: '已复制全部命令' });
+          };
+          return (
+            <Modal
+              title={
+                <Space>
+                  <Terminal size={15} />
+                  <span>{detailRec.title || '命令详情'}</span>
+                  <Tag color="blue" size="small">
+                    {detailRec.username}
+                  </Tag>
+                  <Tag size="small">{formatClock(detailRec.duration)}</Tag>
+                </Space>
+              }
+              visible
+              onCancel={() => {
+                setDetailRec(null);
+                setDetailId(undefined);
+              }}
+              footer={null}
+              closeOnEsc
+              width={700}
+              style={{ top: '5vh' }}
+              bodyStyle={{ padding: 0, display: 'flex', flexDirection: 'column', maxHeight: '75vh' }}
+            >
+              <div
+                style={{
+                  padding: '8px 16px',
+                  borderBottom: '1px solid var(--semi-color-border)',
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                }}
+              >
+                <Typography.Text type="tertiary" size="small">
+                  共 {cmds.length} 条命令
+                  {keyCommandCount > 0 ? `，关键命令 ${keyCommandCount} 条` : ''}
+                </Typography.Text>
+                {cmds.length > 0 && (
+                  <Button size="small" theme="borderless" icon={<Copy size={12} />} onClick={copyAll}>
+                    复制全部
+                  </Button>
+                )}
+              </div>
+              <div style={{ flex: 1, overflow: 'auto', padding: '8px 0' }}>
+                {cmds.length === 0 ? (
+                  <div style={{ textAlign: 'center', padding: '40px 0', color: 'var(--semi-color-text-2)' }}>
+                    未检测到命令输入
+                  </div>
+                ) : (
+                  cmds.map((c) => {
+                    const keyLabel = getKeyCommandLabel(c.cmd);
+                    return (
+                      <div
+                        key={`${c.time}-${c.cmd}`}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'baseline',
+                          gap: 12,
+                          padding: '5px 16px',
+                          borderRadius: 'var(--semi-border-radius-small)',
+                          background: keyLabel ? 'var(--semi-color-danger-light-default)' : undefined,
+                        }}
                       >
-                        {formatTimestamp(c.time)}
-                      </Button>
-                      {keyLabel && (
-                        <Tag color="red" size="small" prefixIcon={<Star size={10} />}>
-                          {keyLabel}
-                        </Tag>
-                      )}
-                      <Typography.Text
-                        copyable={{ content: c.cmd }}
-                        style={{ fontFamily: 'monospace', fontSize: 13, wordBreak: 'break-all', flex: 1 }}
-                      >
-                        {c.cmd}
-                      </Typography.Text>
-                    </div>
-                  );
-                })
-              )}
-            </div>
-          </Modal>
-        );
-      })()}
+                        <Button
+                          size="small"
+                          theme="borderless"
+                          style={{ flexShrink: 0, fontVariantNumeric: 'tabular-nums', width: 44, padding: '0 4px' }}
+                          onClick={() => jumpToCommand(c)}
+                        >
+                          {formatTimestamp(c.time)}
+                        </Button>
+                        {keyLabel && (
+                          <Tag color="red" size="small" prefixIcon={<Star size={10} />}>
+                            {keyLabel}
+                          </Tag>
+                        )}
+                        <Typography.Text
+                          copyable={{ content: c.cmd }}
+                          style={{ fontFamily: 'monospace', fontSize: 13, wordBreak: 'break-all', flex: 1 }}
+                        >
+                          {c.cmd}
+                        </Typography.Text>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            </Modal>
+          );
+        })()}
     </div>
   );
 }

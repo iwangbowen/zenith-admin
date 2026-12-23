@@ -24,9 +24,18 @@ export interface FileGridCardProps {
 }
 
 export function FileGridCard({
-  file, selected, canSelect, onSelect,
-  onPreview, onDownload, onDelete, onDetail, onCopyUrl,
-  canCopy = true, canDelete, previewLoading,
+  file,
+  selected,
+  canSelect,
+  onSelect,
+  onPreview,
+  onDownload,
+  onDelete,
+  onDetail,
+  onCopyUrl,
+  canCopy = true,
+  canDelete,
+  previewLoading,
 }: Readonly<FileGridCardProps>) {
   const [ctxPos, setCtxPos] = useState<{ x: number; y: number } | null>(null);
   const isPreviewable = canPreviewFile(file.mimeType, file.originalName);
@@ -50,34 +59,38 @@ export function FileGridCard({
           e.preventDefault();
           setCtxPos({ x: e.clientX, y: e.clientY });
         }}
-        selection={canSelect ? {
-          checked: selected,
-          onChange: (checked) => onSelect(file.id, checked),
-          ariaLabel: `选择 ${file.originalName}`,
-        } : null}
-        media={(
-          <span className="file-grid-card__icon">
-            {getFileTypeIcon(file.mimeType, 34, file.originalName)}
-          </span>
-        )}
+        selection={
+          canSelect
+            ? {
+                checked: selected,
+                onChange: (checked) => onSelect(file.id, checked),
+                ariaLabel: `选择 ${file.originalName}`,
+              }
+            : null
+        }
+        media={<span className="file-grid-card__icon">{getFileTypeIcon(file.mimeType, 34, file.originalName)}</span>}
         mediaBadge={ext || null}
-        topBadges={file.visibility === 'restricted' ? (
-          <span className="file-grid-card__restricted-badge" title="受控读取">
-            <Lock size={10} />
-          </span>
-        ) : null}
-        mediaOverlay={previewLoading ? (
-          <div className="file-grid-card__media-overlay">
-            <Spin />
-          </div>
-        ) : null}
+        topBadges={
+          file.visibility === 'restricted' ? (
+            <span className="file-grid-card__restricted-badge" title="受控读取">
+              <Lock size={10} />
+            </span>
+          ) : null
+        }
+        mediaOverlay={
+          previewLoading ? (
+            <div className="file-grid-card__media-overlay">
+              <Spin />
+            </div>
+          ) : null
+        }
       />
       {ctxPos && (
         <CursorContextDropdown
           point={ctxPos}
           contextKey={file.id}
           onClose={() => setCtxPos(null)}
-          render={(
+          render={
             <Dropdown.Menu>
               {isPreviewable && <Dropdown.Item onClick={() => onPreview(file)}>预览</Dropdown.Item>}
               <Dropdown.Item onClick={() => onDownload(file)}>下载</Dropdown.Item>
@@ -102,7 +115,7 @@ export function FileGridCard({
                 </>
               )}
             </Dropdown.Menu>
-          )}
+          }
         />
       )}
     </>

@@ -109,15 +109,24 @@ export async function getDecisionFlowBeforeAudit(id: number) {
 async function ensureFlowNotReferenced(row: FlowRow): Promise<void> {
   const usages = await findWorkflowGatewayUsages(row.key, 'flow', row.tenantId ?? null);
   if (usages.length === 0) return;
-  const names = usages.slice(0, 3).map((u) => u.name).join('、');
-  throw new HTTPException(400, { message: `决策流「${row.name}」被 ${usages.length} 处工作流引用（${names}${usages.length > 3 ? ' 等' : ''}），请先解除引用后再删除` });
+  const names = usages
+    .slice(0, 3)
+    .map((u) => u.name)
+    .join('、');
+  throw new HTTPException(400, {
+    message: `决策流「${row.name}」被 ${usages.length} 处工作流引用（${names}${usages.length > 3 ? ' 等' : ''}），请先解除引用后再删除`,
+  });
 }
 
 export async function toggleDecisionFlow(id: number, enabled: boolean) {
   const row = await ensureDecisionFlow(id);
-  const nextStatus = enabled ? (row.publishedAt ? 'published' as const : 'draft' as const) : 'disabled' as const;
+  const nextStatus = enabled ? (row.publishedAt ? ('published' as const) : ('draft' as const)) : ('disabled' as const);
   if (row.status === nextStatus) return mapDecisionFlow(row);
-  const [updated] = await db.update(ruleDecisionFlows).set({ status: nextStatus }).where(eq(ruleDecisionFlows.id, id)).returning();
+  const [updated] = await db
+    .update(ruleDecisionFlows)
+    .set({ status: nextStatus })
+    .where(eq(ruleDecisionFlows.id, id))
+    .returning();
   invalidateRuleRuntimeCache();
   return mapDecisionFlow(updated);
 }
@@ -146,8 +155,10 @@ async function ensureFlowPublishable(row: FlowRow): Promise<void> {
 
   // 与运行时解析同语义：本租户表优先，回退平台级（null）表；避免误采他租户同 key 表的状态
   const keys = [...new Set(steps.map((s) => s.tableKey))];
-  const candidates = await db.select({ key: ruleDecisionTables.key, status: ruleDecisionTables.status, tenantId: ruleDecisionTables.tenantId })
-    .from(ruleDecisionTables).where(inArray(ruleDecisionTables.key, keys));
+  const candidates = await db
+    .select({ key: ruleDecisionTables.key, status: ruleDecisionTables.status, tenantId: ruleDecisionTables.tenantId })
+    .from(ruleDecisionTables)
+    .where(inArray(ruleDecisionTables.key, keys));
   const flowTenantId = row.tenantId ?? null;
   const resolveStatus = (key: string): string | undefined => {
     const rows = candidates.filter((c) => c.key === key);
@@ -155,7 +166,8 @@ async function ensureFlowPublishable(row: FlowRow): Promise<void> {
     return (exact ?? rows.find((c) => c.tenantId == null))?.status;
   };
   const bad = keys.filter((k) => resolveStatus(k) !== 'published');
-  if (bad.length > 0) throw new HTTPException(400, { message: `发布受阻：引用的决策表未发布或不存在：${bad.join('、')}` });
+  if (bad.length > 0)
+    throw new HTTPException(400, { message: `发布受阻：引用的决策表未发布或不存在：${bad.join('、')}` });
 }
 
 /** 发布：编辑态 steps 固化为 publishedSteps 并写版本快照；首次发布保持版本 1，此后 +1 */
@@ -164,15 +176,22 @@ export async function publishDecisionFlow(id: number) {
   await ensureFlowPublishable(row);
   const nextVersion = row.publishedAt == null ? row.version : row.version + 1;
   const updated = await db.transaction(async (tx) => {
-    const [u] = await tx.update(ruleDecisionFlows)
+    const [u] = await tx
+      .update(ruleDecisionFlows)
       .set({ status: 'published', publishedSteps: row.steps, publishedAt: new Date(), version: nextVersion })
-      .where(eq(ruleDecisionFlows.id, id)).returning();
-    await tx.insert(ruleAssetVersions).values({
-      refKind: 'flow', refId: id, version: nextVersion,
-      snapshot: { name: row.name, description: row.description, steps: row.steps },
-      publishedBy: currentUser()?.userId ?? null,
-      tenantId: row.tenantId,
-    }).onConflictDoNothing();
+      .where(eq(ruleDecisionFlows.id, id))
+      .returning();
+    await tx
+      .insert(ruleAssetVersions)
+      .values({
+        refKind: 'flow',
+        refId: id,
+        version: nextVersion,
+        snapshot: { name: row.name, description: row.description, steps: row.steps },
+        publishedBy: currentUser()?.userId ?? null,
+        tenantId: row.tenantId,
+      })
+      .onConflictDoNothing();
     return u;
   });
   invalidateRuleRuntimeCache();
@@ -182,10 +201,16 @@ export async function publishDecisionFlow(id: number) {
 /** 版本历史（元信息，不含快照体） */
 export async function listDecisionFlowVersions(id: number) {
   await ensureDecisionFlow(id);
-  const rows = await db.select({
-    id: ruleAssetVersions.id, refKind: ruleAssetVersions.refKind, refId: ruleAssetVersions.refId,
-    version: ruleAssetVersions.version, publishedBy: ruleAssetVersions.publishedBy, publishedAt: ruleAssetVersions.publishedAt,
-  }).from(ruleAssetVersions)
+  const rows = await db
+    .select({
+      id: ruleAssetVersions.id,
+      refKind: ruleAssetVersions.refKind,
+      refId: ruleAssetVersions.refId,
+      version: ruleAssetVersions.version,
+      publishedBy: ruleAssetVersions.publishedBy,
+      publishedAt: ruleAssetVersions.publishedAt,
+    })
+    .from(ruleAssetVersions)
     .where(and(eq(ruleAssetVersions.refKind, 'flow'), eq(ruleAssetVersions.refId, id)))
     .orderBy(desc(ruleAssetVersions.version));
   return rows.map((r) => ({ ...r, refKind: 'flow' as const, publishedAt: formatDateTime(r.publishedAt) }));
@@ -195,47 +220,91 @@ export async function listDecisionFlowVersions(id: number) {
 export async function rollbackDecisionFlow(id: number, version: number) {
   await ensureDecisionFlow(id);
   const v = await requireFirstRow(
-    db.select().from(ruleAssetVersions)
-      .where(and(eq(ruleAssetVersions.refKind, 'flow'), eq(ruleAssetVersions.refId, id), eq(ruleAssetVersions.version, version))).limit(1),
+    db
+      .select()
+      .from(ruleAssetVersions)
+      .where(
+        and(
+          eq(ruleAssetVersions.refKind, 'flow'),
+          eq(ruleAssetVersions.refId, id),
+          eq(ruleAssetVersions.version, version),
+        ),
+      )
+      .limit(1),
     `版本 v${version} 不存在`,
   );
   const snapshot = v.snapshot as { name: string; description: string | null; steps: RuleFlowStep[] };
-  const [row] = await db.update(ruleDecisionFlows)
-    .set({ name: snapshot.name, description: snapshot.description ?? null, steps: snapshot.steps ?? [], status: 'draft' })
-    .where(eq(ruleDecisionFlows.id, id)).returning();
+  const [row] = await db
+    .update(ruleDecisionFlows)
+    .set({
+      name: snapshot.name,
+      description: snapshot.description ?? null,
+      steps: snapshot.steps ?? [],
+      status: 'draft',
+    })
+    .where(eq(ruleDecisionFlows.id, id))
+    .returning();
   invalidateRuleRuntimeCache();
   return mapDecisionFlow(row);
 }
 
 /** 测试求值：跑编辑态 steps；引用表优先发布快照，未发布草稿回退编辑态。留痕 source=test */
-export async function testEvaluateDecisionFlow(id: number, input: Record<string, unknown>): Promise<RuleFlowEvaluateResult> {
+export async function testEvaluateDecisionFlow(
+  id: number,
+  input: Record<string, unknown>,
+): Promise<RuleFlowEvaluateResult> {
   const row = await ensureDecisionFlow(id);
   const res = await evaluateDecisionFlowSteps((row.steps ?? []) as RuleFlowStep[], input, resolveDecisionTableForTest);
   recordRuleExecution({
-    refKind: 'flow', refId: row.id, ruleKey: row.key, version: null, caller: 'admin.test',
-    source: 'test', matched: res.steps.some((s) => !s.skipped && s.matched), hitPolicy: null,
-    input: snapshotRuleScope(input), outputs: res.outputs, matchedRowIds: [], tenantId: row.tenantId ?? null,
+    refKind: 'flow',
+    refId: row.id,
+    ruleKey: row.key,
+    version: null,
+    caller: 'admin.test',
+    source: 'test',
+    matched: res.steps.some((s) => !s.skipped && s.matched),
+    hitPolicy: null,
+    input: snapshotRuleScope(input),
+    outputs: res.outputs,
+    matchedRowIds: [],
+    tenantId: row.tenantId ?? null,
   });
   return res;
 }
 
 /** 按 key 求值（对外通用）：published 用 publishedSteps；draft 跑编辑态（联调）；禁用报错。留痕 source=manual */
-export async function evaluateDecisionFlowByKey(key: string, input: Record<string, unknown>): Promise<RuleFlowEvaluateResult> {
+export async function evaluateDecisionFlowByKey(
+  key: string,
+  input: Record<string, unknown>,
+): Promise<RuleFlowEvaluateResult> {
   const tc = tenantCondition(ruleDecisionFlows, currentUser());
   const row = await requireFirstRow(
-    db.select().from(ruleDecisionFlows).where(buildWhere(eq(ruleDecisionFlows.key, key), tc)).limit(1),
+    db
+      .select()
+      .from(ruleDecisionFlows)
+      .where(buildWhere(eq(ruleDecisionFlows.key, key), tc))
+      .limit(1),
     '决策流不存在',
   );
   if (row.status === 'disabled') throw new HTTPException(400, { message: '决策流已禁用' });
   const usePublished = row.status === 'published' && row.publishedSteps;
   const res = usePublished
-    ? await evaluateDecisionFlowSteps((row.publishedSteps ?? []) as RuleFlowStep[], input, (k) => resolveRuntimeDecisionTable(k))
+    ? await evaluateDecisionFlowSteps((row.publishedSteps ?? []) as RuleFlowStep[], input, (k) =>
+        resolveRuntimeDecisionTable(k),
+      )
     : await evaluateDecisionFlowSteps((row.steps ?? []) as RuleFlowStep[], input, resolveDecisionTableForTest);
   recordRuleExecution({
-    refKind: 'flow', refId: row.id, ruleKey: key, version: usePublished ? row.version : null,
-    caller: 'admin.evaluate', source: 'manual',
-    matched: res.steps.some((s) => !s.skipped && s.matched), hitPolicy: null,
-    input: snapshotRuleScope(input), outputs: res.outputs, matchedRowIds: [],
+    refKind: 'flow',
+    refId: row.id,
+    ruleKey: key,
+    version: usePublished ? row.version : null,
+    caller: 'admin.evaluate',
+    source: 'manual',
+    matched: res.steps.some((s) => !s.skipped && s.matched),
+    hitPolicy: null,
+    input: snapshotRuleScope(input),
+    outputs: res.outputs,
+    matchedRowIds: [],
     tenantId: row.tenantId ?? null,
   });
   return res;

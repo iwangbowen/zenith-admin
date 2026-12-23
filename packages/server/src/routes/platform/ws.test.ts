@@ -5,12 +5,23 @@ import { WSContext, type SendOptions, type UpgradeWebSocket, type WSEvents } fro
 const identity = vi.hoisted(() => ({ memberIds: [1, 2], passage: true, members: vi.fn() }));
 const outbox = vi.hoisted(() => ({ replay: vi.fn(async () => 0), ack: vi.fn(async () => {}) }));
 vi.mock('../../lib/maintenance-realtime', () => ({ maintenanceRealtimeAllowed: async () => identity.passage }));
-vi.mock('../../lib/ws-auth', () => ({ authenticateAdminWs: async () => ({ payload: { userId: 1, jti: 'ws-test' }, nickname: '测试用户' }) }));
+vi.mock('../../lib/ws-auth', () => ({
+  authenticateAdminWs: async () => ({ payload: { userId: 1, jti: 'ws-test' }, nickname: '测试用户' }),
+}));
 vi.mock('../../lib/request-helpers', () => ({ getClientIp: () => '127.0.0.1' }));
 vi.mock('../../lib/chat-member-cache', () => ({ getConversationMemberIds: identity.members }));
-vi.mock('../../lib/rtc-manager', () => ({ getCallConversation: () => null, joinRoom: () => null, leaveAllRooms: () => [], leaveRoom: vi.fn() }));
+vi.mock('../../lib/rtc-manager', () => ({
+  getCallConversation: () => null,
+  joinRoom: () => null,
+  leaveAllRooms: () => [],
+  leaveRoom: vi.fn(),
+}));
 // 可靠投递的 DB 读写由 ws-outbox 自身测试覆盖；路由测试只关心帧路由 / 身份绑定
-vi.mock('../../lib/ws-outbox', () => ({ WS_REPLAY_LIMIT: 200, replayWsDeliveries: outbox.replay, ackWsDelivery: outbox.ack }));
+vi.mock('../../lib/ws-outbox', () => ({
+  WS_REPLAY_LIMIT: 200,
+  replayWsDeliveries: outbox.replay,
+  ackWsDelivery: outbox.ack,
+}));
 
 type WsSend = (data: string | ArrayBuffer | Uint8Array<ArrayBuffer>, options: SendOptions) => void;
 
@@ -68,7 +79,10 @@ describe('WS 入站协议采样', () => {
     expect(snap.messages).toHaveLength(4);
     expect(snap.messages.every((message) => !message.success)).toBe(true);
     expect(snap.exceptionMessages).toHaveLength(4);
-    expect(snap.controlMessages.map((message) => [message.type, message.success])).toEqual([['pong', true], ['ping', true]]);
+    expect(snap.controlMessages.map((message) => [message.type, message.success])).toEqual([
+      ['pong', true],
+      ['ping', true],
+    ]);
     expect(snap.heartbeats[0]).toMatchObject({ pingCount: 1, pongCount: 1, failedCount: 0 });
   });
 
@@ -97,7 +111,9 @@ describe('WS 入站协议采样', () => {
   });
 
   it('pong写出失败只算异常，不冒充成功发送；协议通过不等于业务成员校验通过', async () => {
-    send.mockImplementationOnce(() => { throw new Error('socket write failed'); });
+    send.mockImplementationOnce(() => {
+      throw new Error('socket write failed');
+    });
     await receive(JSON.stringify({ type: 'ping' }));
     identity.memberIds = [];
     await receive(JSON.stringify({ type: 'chat:typing', payload: { conversationId: 10 } }));

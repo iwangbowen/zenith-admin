@@ -21,13 +21,21 @@ vi.mock('./iot-partitions.service', () => ({
 
 import type { IotDeviceRow } from '../../db/schema';
 import {
-  FLUSH_INTERVAL_MS, MAX_PENDING_ROWS, enqueueIotTelemetry, flushIotIngestBuffer, getIotIngestBufferStats,
+  FLUSH_INTERVAL_MS,
+  MAX_PENDING_ROWS,
+  enqueueIotTelemetry,
+  flushIotIngestBuffer,
+  getIotIngestBufferStats,
 } from './iot-ingest-buffer';
 
-const device = (id: number) => ({ id, sn: `SN-${id}`, productId: 1 } as unknown as IotDeviceRow);
+const device = (id: number) => ({ id, sn: `SN-${id}`, productId: 1 }) as unknown as IotDeviceRow;
 
 function frame(deviceId: number, metrics: Record<string, number>, at: Date, points = 1) {
-  const rows = Array.from({ length: points }, (_, i) => ({ deviceId, metrics, reportedAt: new Date(at.getTime() + i) }));
+  const rows = Array.from({ length: points }, (_, i) => ({
+    deviceId,
+    metrics,
+    reportedAt: new Date(at.getTime() + i),
+  }));
   return { device: device(deviceId), rows, merged: metrics, latestAt: new Date(at.getTime() + points - 1) };
 }
 
@@ -35,8 +43,10 @@ beforeEach(() => {
   vi.useFakeTimers();
   vi.clearAllMocks();
   insertValues.mockResolvedValue(undefined);
-  mergeIotReportedBatch.mockImplementation(async (patches: Array<{ deviceId: number }>) =>
-    new Map(patches.map((p) => [p.deviceId, { reported: {}, desired: {}, desiredVersion: 0 }])));
+  mergeIotReportedBatch.mockImplementation(
+    async (patches: Array<{ deviceId: number }>) =>
+      new Map(patches.map((p) => [p.deviceId, { reported: {}, desired: {}, desiredVersion: 0 }])),
+  );
 });
 
 afterEach(async () => {
@@ -59,10 +69,17 @@ describe('enqueueIotTelemetry', () => {
     expect(insertValues).toHaveBeenCalledTimes(1);
     expect(insertValues.mock.calls[0][0]).toHaveLength(4);
     expect(mergeIotReportedBatch).toHaveBeenCalledTimes(1);
-    const patches = mergeIotReportedBatch.mock.calls[0][0] as Array<{ deviceId: number; metrics: Record<string, number>; reportedAt: Date }>;
+    const patches = mergeIotReportedBatch.mock.calls[0][0] as Array<{
+      deviceId: number;
+      metrics: Record<string, number>;
+      reportedAt: Date;
+    }>;
     // 同设备两帧合并成一份 patch，取最新时刻；不同设备各一份
     expect(patches).toHaveLength(2);
-    expect(patches.find((p) => p.deviceId === 1)).toMatchObject({ metrics: { temperature: 20, humidity: 50 }, reportedAt: new Date(t.getTime() + 10) });
+    expect(patches.find((p) => p.deviceId === 1)).toMatchObject({
+      metrics: { temperature: 20, humidity: 50 },
+      reportedAt: new Date(t.getTime() + 10),
+    });
     expect(bumpIotTelemetryCounter).toHaveBeenCalledWith(4);
   });
 
@@ -104,7 +121,12 @@ describe('enqueueIotTelemetry', () => {
   it('在途批次期间到达的帧攒成下一批，刷完立即接上', async () => {
     const t = new Date('2026-09-03T10:00:00Z');
     let release!: () => void;
-    insertValues.mockImplementationOnce(() => new Promise<void>((resolve) => { release = resolve; }));
+    insertValues.mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          release = resolve;
+        }),
+    );
     const first = enqueueIotTelemetry(frame(1, { v: 1 }, t));
     await vi.advanceTimersByTimeAsync(FLUSH_INTERVAL_MS);
     expect(getIotIngestBufferStats().flushing).toBe(true);

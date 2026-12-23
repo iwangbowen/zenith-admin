@@ -51,49 +51,49 @@ export default function RegisterPage() {
     <MemberAuthCard
       title="注册会员"
       subtitle="手机号快速注册，即刻享受会员权益"
-      footer={(
+      footer={
         <>
           已有账户？
           <button type="button" className="mc-auth-link" onClick={() => navigate('/login')}>
             返回登录
           </button>
         </>
-      )}
+      }
     >
-        <SmsCodeField
-          phone={phone}
-          smsCode={smsCode}
-          onPhoneChange={setPhone}
-          onSmsCodeChange={setSmsCode}
-          counting={counting}
-          onSend={() => send(phone)}
-        />
-        <Input
-          size="large"
-          placeholder="昵称（选填）"
-          value={nickname}
-          onChange={setNickname}
-          style={{ marginBottom: 12 }}
-        />
-        <PasswordInput
-          size="large"
-          placeholder="设置登录密码（选填，至少 6 位）"
-          value={password}
-          onChange={setPassword}
-          onEnterPress={handleRegister}
-          style={{ marginBottom: 20 }}
-        />
+      <SmsCodeField
+        phone={phone}
+        smsCode={smsCode}
+        onPhoneChange={setPhone}
+        onSmsCodeChange={setSmsCode}
+        counting={counting}
+        onSend={() => send(phone)}
+      />
+      <Input
+        size="large"
+        placeholder="昵称（选填）"
+        value={nickname}
+        onChange={setNickname}
+        style={{ marginBottom: 12 }}
+      />
+      <PasswordInput
+        size="large"
+        placeholder="设置登录密码（选填，至少 6 位）"
+        value={password}
+        onChange={setPassword}
+        onEnterPress={handleRegister}
+        style={{ marginBottom: 20 }}
+      />
 
-        <Button
-          size="large"
-          theme="solid"
-          block
-          loading={loading}
-          onClick={handleRegister}
-          style={{ background: 'var(--m-primary)' }}
-        >
-          注册并登录
-        </Button>
+      <Button
+        size="large"
+        theme="solid"
+        block
+        loading={loading}
+        onClick={handleRegister}
+        style={{ background: 'var(--m-primary)' }}
+      >
+        注册并登录
+      </Button>
     </MemberAuthCard>
   );
 }

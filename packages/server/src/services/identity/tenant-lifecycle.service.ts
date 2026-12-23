@@ -82,12 +82,14 @@ export async function runTenantExpiryCheck(): Promise<string> {
   const upcoming = await db
     .select({ id: tenants.id, name: tenants.name, expireAt: tenants.expireAt })
     .from(tenants)
-    .where(and(
-      eq(tenants.status, 'enabled'),
-      isNotNull(tenants.expireAt),
-      gt(tenants.expireAt, now),
-      lte(tenants.expireAt, new Date(now.getTime() + maxRemindDays * DAY_MS)),
-    ));
+    .where(
+      and(
+        eq(tenants.status, 'enabled'),
+        isNotNull(tenants.expireAt),
+        gt(tenants.expireAt, now),
+        lte(tenants.expireAt, new Date(now.getTime() + maxRemindDays * DAY_MS)),
+      ),
+    );
 
   let reminded = 0;
   for (const t of upcoming) {

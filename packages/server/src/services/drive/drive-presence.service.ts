@@ -42,10 +42,17 @@ async function readPresence(nodeId: number, heartbeatUserId: number | null): Pro
     if (Number.isInteger(userId) && userId > 0) seen.set(userId, score);
   }
   if (seen.size === 0) return [];
-  const rows = await db.select({ id: users.id, nickname: users.nickname, username: users.username, avatar: users.avatar }).from(users)
+  const rows = await db
+    .select({ id: users.id, nickname: users.nickname, username: users.username, avatar: users.avatar })
+    .from(users)
     .where(inArray(users.id, [...seen.keys()]));
   return rows
-    .map((r) => ({ userId: r.id, name: r.nickname || r.username, avatar: r.avatar ?? null, lastSeenAt: formatDateTime(new Date(seen.get(r.id) ?? now)) }))
+    .map((r) => ({
+      userId: r.id,
+      name: r.nickname || r.username,
+      avatar: r.avatar ?? null,
+      lastSeenAt: formatDateTime(new Date(seen.get(r.id) ?? now)),
+    }))
     .sort((a, b) => a.userId - b.userId);
 }
 

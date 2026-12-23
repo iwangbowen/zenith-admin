@@ -1,10 +1,7 @@
 import type { ReportFillRecord, ReportFillTemplate } from '@zenith/shared/report';
 import { reportFillContract } from '@zenith/shared/report';
 import type { WorkflowFormField, WorkflowFormSchema } from '@zenith/shared/workflow';
-import {
-  getNextReportDatasetId,
-  mockReportDatasets,
-} from '@/mocks/data/report';
+import { getNextReportDatasetId, mockReportDatasets } from '@/mocks/data/report';
 import {
   mockReportFillRecords,
   mockReportFillTemplates,
@@ -30,15 +27,19 @@ function templateView(template: ReportFillTemplate): ReportFillTemplate {
 function recordView(record: ReportFillRecord): ReportFillRecord {
   return {
     ...record,
-    templateName: mockReportFillTemplates.find((template) => template.id === record.templateId)?.name ?? record.templateName ?? null,
-    submitterName: record.submitterId === DEMO_USER_ID ? DEMO_USER_NAME : record.submitterName ?? null,
+    templateName:
+      mockReportFillTemplates.find((template) => template.id === record.templateId)?.name ??
+      record.templateName ??
+      null,
+    submitterName: record.submitterId === DEMO_USER_ID ? DEMO_USER_NAME : (record.submitterName ?? null),
   };
 }
 
 function visibleFields(schema: WorkflowFormSchema): WorkflowFormField[] {
   return schema.fields.flatMap((field) => {
     if (field.type === 'row') return field.columns?.flatMap((column) => visibleFields({ fields: column.fields })) ?? [];
-    if (field.type === 'tabs' || field.type === 'steps') return field.panes?.flatMap((pane) => visibleFields({ fields: pane.fields })) ?? [];
+    if (field.type === 'tabs' || field.type === 'steps')
+      return field.panes?.flatMap((pane) => visibleFields({ fields: pane.fields })) ?? [];
     return [field];
   });
 }
@@ -69,7 +70,11 @@ function ensureGeneratedDataset(template: ReportFillTemplate) {
     content: { data: [], columns: [] },
     fields: visibleFields(template.publishedSchema ?? template.formSchema)
       .filter((field) => !['description', 'divider', 'group', 'row', 'tabs', 'steps'].includes(field.type))
-      .map((field) => ({ name: field.key, label: field.label, type: field.type === 'number' || field.type === 'amount' ? 'number' as const : 'string' as const })),
+      .map((field) => ({
+        name: field.key,
+        label: field.label,
+        type: field.type === 'number' || field.type === 'amount' ? ('number' as const) : ('string' as const),
+      })),
     params: [],
     computedFields: [],
     cacheTtl: 0,
@@ -105,7 +110,8 @@ const cancelRecordHandler = (action: 'cancelRecord' | 'withdrawRecord') =>
   mock(reportFillContract[action], ({ params, body, ok }) => {
     const record = mockReportFillRecords.find((item) => item.id === params.id && item.submitterId === DEMO_USER_ID);
     if (!record) return notFound('填报记录不存在', { status: 404 });
-    if (!['draft', 'rejected', 'submitted', 'in_review'].includes(record.status)) return conflict('当前状态不允许取消或撤回', { status: 409 });
+    if (!['draft', 'rejected', 'submitted', 'in_review'].includes(record.status))
+      return conflict('当前状态不允许取消或撤回', { status: 409 });
     const revisionError = assertRevision(record, body.expectedRevision);
     if (revisionError) return revisionError;
     record.status = 'cancelled';
@@ -117,14 +123,18 @@ const cancelRecordHandler = (action: 'cancelRecord' | 'withdrawRecord') =>
 
 export const reportFillHandlers = [
   mock(reportFillContract.templateLookup, ({ ok }) =>
-    ok(mockReportFillTemplates.filter((item) => item.status === 'published').map(templateView))),
+    ok(mockReportFillTemplates.filter((item) => item.status === 'published').map(templateView)),
+  ),
 
   mock(reportFillContract.templates, ({ query, ok, paginate }) => {
-    const list = mockReportFillTemplates.filter((item) =>
-      includesKeyword(query.keyword, item.name, item.code)
-      && matchesFilter(item.status, query.status)
-      && matchesFilter(item.ownerId, query.ownerId)
-      && matchesFilter(item.folderId, query.folderId))
+    const list = mockReportFillTemplates
+      .filter(
+        (item) =>
+          includesKeyword(query.keyword, item.name, item.code) &&
+          matchesFilter(item.status, query.status) &&
+          matchesFilter(item.ownerId, query.ownerId) &&
+          matchesFilter(item.folderId, query.folderId),
+      )
       .map(templateView);
     const sortBy = query.sortBy;
     if (sortBy) {
@@ -135,7 +145,11 @@ export const reportFillHandlers = [
         if (va == null && vb == null) return b.id - a.id;
         if (va == null) return 1;
         if (vb == null) return -1;
-        return direction * (typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb))) || b.id - a.id;
+        return (
+          direction *
+            (typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb))) ||
+          b.id - a.id
+        );
       });
     }
     return ok(paginate(list));
@@ -147,7 +161,8 @@ export const reportFillHandlers = [
   }),
 
   mock(reportFillContract.createTemplate, ({ body, ok }) => {
-    if (mockReportFillTemplates.some((item) => item.code === body.code)) return badRequest('填报模板编码已存在', { status: 400 });
+    if (mockReportFillTemplates.some((item) => item.code === body.code))
+      return badRequest('填报模板编码已存在', { status: 400 });
     const now = mockDateTime();
     const template: ReportFillTemplate = {
       id: nextReportP2Id('fill-template', mockReportFillTemplates),
@@ -214,7 +229,8 @@ export const reportFillHandlers = [
 
   mock(reportFillContract.cloneTemplate, ({ params, body, ok }) => {
     const source = requireItem(mockReportFillTemplates, params.id, '填报模板不存在', { status: 404 });
-    if (mockReportFillTemplates.some((item) => item.code === body.code)) return badRequest('填报模板编码已存在', { status: 400 });
+    if (mockReportFillTemplates.some((item) => item.code === body.code))
+      return badRequest('填报模板编码已存在', { status: 400 });
     const now = mockDateTime();
     const copy: ReportFillTemplate = {
       ...source,
@@ -239,17 +255,21 @@ export const reportFillHandlers = [
   mock(reportFillContract.removeTemplate, ({ params, ok }) => {
     const row = requireItem(mockReportFillTemplates, params.id, '填报模板不存在', { status: 404 });
     if (row.status === 'published') return conflict('请先下线模板再删除', { status: 409 });
-    if (mockReportFillRecords.some((item) => item.templateId === params.id)) return conflict('已有填报记录，不能删除模板', { status: 409 });
+    if (mockReportFillRecords.some((item) => item.templateId === params.id))
+      return conflict('已有填报记录，不能删除模板', { status: 409 });
     removeByIds(mockReportFillTemplates, [params.id]);
     return ok(null, '删除成功');
   }),
 
   mock(reportFillContract.myRecords, ({ query, ok, paginate }) => {
-    const list = mockReportFillRecords.filter((item) =>
-      item.submitterId === DEMO_USER_ID
-      && includesKeyword(query.keyword, item.templateName)
-      && matchesFilter(item.status, query.status)
-      && matchesFilter(item.templateId, query.templateId))
+    const list = mockReportFillRecords
+      .filter(
+        (item) =>
+          item.submitterId === DEMO_USER_ID &&
+          includesKeyword(query.keyword, item.templateName) &&
+          matchesFilter(item.status, query.status) &&
+          matchesFilter(item.templateId, query.templateId),
+      )
       .map(recordView);
     if (query.sortBy === 'submittedAt') {
       const direction = query.sortOrder === 'asc' ? 1 : -1;
@@ -259,10 +279,13 @@ export const reportFillHandlers = [
   }),
 
   mock(reportFillContract.adminRecords, ({ query, ok, paginate }) => {
-    const list = mockReportFillRecords.filter((item) =>
-      matchesFilter(item.status, query.status)
-      && matchesFilter(item.templateId, query.templateId)
-      && matchesFilter(item.submitterId, query.submitterId))
+    const list = mockReportFillRecords
+      .filter(
+        (item) =>
+          matchesFilter(item.status, query.status) &&
+          matchesFilter(item.templateId, query.templateId) &&
+          matchesFilter(item.submitterId, query.submitterId),
+      )
       .map(recordView);
     if (query.sortBy === 'submittedAt') {
       const direction = query.sortOrder === 'asc' ? 1 : -1;
@@ -358,7 +381,8 @@ export const reportFillHandlers = [
   mock(reportFillContract.reviewRecord, ({ params, body, ok }) => {
     const record = requireItem(mockReportFillRecords, params.id, '填报记录不存在', { status: 404 });
     if (!['submitted', 'in_review'].includes(record.status)) return conflict('当前状态不允许审核', { status: 409 });
-    if (record.workflowDefinitionIdSnapshot || record.workflowInstanceId) return conflict('该记录必须通过绑定的工作流审批', { status: 409 });
+    if (record.workflowDefinitionIdSnapshot || record.workflowInstanceId)
+      return conflict('该记录必须通过绑定的工作流审批', { status: 409 });
     const revisionError = assertRevision(record, body.expectedRevision);
     if (revisionError) return revisionError;
     const template = requireItem(mockReportFillTemplates, record.templateId, '填报模板不存在', { status: 404 });

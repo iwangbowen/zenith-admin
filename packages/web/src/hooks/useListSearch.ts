@@ -10,9 +10,10 @@ import { readRelationListSnapshot, registerRelationList } from '@/lib/entity-rel
 /** 可选读取当前 pathname：在 RouterProvider 之外（嵌入式列表、单测）返回 undefined。 */
 function useOptionalPathname(): string | undefined {
   const router = useRouter({ warn: false }) as unknown as AnyRouter | null;
-  const subscribe = useCallback((listener: () => void) => (
-    router ? router.subscribe('onResolved', listener) : () => {}
-  ), [router]);
+  const subscribe = useCallback(
+    (listener: () => void) => (router ? router.subscribe('onResolved', listener) : () => {}),
+    [router],
+  );
   return useSyncExternalStore(
     subscribe,
     () => router?.state.location.pathname,
@@ -71,14 +72,19 @@ export interface UseListSearchReturn<T> extends UsePaginationReturn {
    */
   readonly bind: {
     <K extends keyof T>(key: K): { readonly value: T[K]; readonly onChange: (value: T[K]) => void };
-    <K extends keyof T, R = unknown>(key: K, parse: (raw: R) => T[K]): { readonly value: T[K]; readonly onChange: (raw: NoInfer<R>) => void };
+    <K extends keyof T, R = unknown>(
+      key: K,
+      parse: (raw: R) => T[K],
+    ): { readonly value: T[K]; readonly onChange: (raw: NoInfer<R>) => void };
   };
   /**
    * 关键字输入框绑定：`<KeywordInput placeholder="搜索名称" {...bindKeyword('keyword')} />`，
    * 在 `bind` 之上再接回车触发查询的 `onSearch`。只用于 `KeywordInput`——
    * 下拉类控件的 `onSearch` 是 Semi 的下拉搜索回调，不能混入。
    */
-  readonly bindKeyword: <K extends keyof T>(key: K) => { readonly value: T[K]; readonly onChange: (value: T[K]) => void; readonly onSearch: () => void };
+  readonly bindKeyword: <K extends keyof T>(
+    key: K,
+  ) => { readonly value: T[K]; readonly onChange: (value: T[K]) => void; readonly onSearch: () => void };
   /** 进入 query key；变化自动触发请求 */
   readonly submittedParams: T;
   /** 用户主动查询 / 重置的递增版本号；配合 `useManualSearchLoading` 驱动手动加载态 */
@@ -130,8 +136,13 @@ export function useListSearch<T>({
   const pathname = useOptionalPathname();
   const relationListKey = JSON.stringify([listKey, resetKey]);
   const [relationRestore] = useState(() => readRelationListSnapshot<T>(pathname, relationListKey));
-  const pagination = usePagination({ pageSize: overridePageSize, pageSizeOpts, resetKey,
-    initialPage: relationRestore?.page, initialPageSize: relationRestore?.pageSize });
+  const pagination = usePagination({
+    pageSize: overridePageSize,
+    pageSizeOpts,
+    resetKey,
+    initialPage: relationRestore?.page,
+    initialPageSize: relationRestore?.pageSize,
+  });
   const { setPage } = pagination;
 
   // 偏好「记住列表筛选条件」：首次挂载用会话内上次提交的条件替代 defaults；查询写入、重置清除。
@@ -156,8 +167,18 @@ export function useListSearch<T>({
   // 每次用户主动查询 / 重置递增；配合 useManualSearchLoading 驱动轮询列表的手动加载态
   const [searchVersion, setSearchVersion] = useState(0);
   const markSearch = useCallback(() => setSearchVersion((version) => version + 1), []);
-  const relationSnapshot = useRef({ draft: draftParams, submitted: submittedParams, page: pagination.page, pageSize: pagination.pageSize });
-  relationSnapshot.current = { draft: draftParams, submitted: submittedParams, page: pagination.page, pageSize: pagination.pageSize };
+  const relationSnapshot = useRef({
+    draft: draftParams,
+    submitted: submittedParams,
+    page: pagination.page,
+    pageSize: pagination.pageSize,
+  });
+  relationSnapshot.current = {
+    draft: draftParams,
+    submitted: submittedParams,
+    page: pagination.page,
+    pageSize: pagination.pageSize,
+  };
   useLayoutEffect(() => {
     if (!pathname) return;
     return registerRelationList(pathname, relationListKey, () => relationSnapshot.current);
@@ -183,15 +204,18 @@ export function useListSearch<T>({
     // oxlint-disable-next-line react/exhaustive-deps
   }, [queryClient, refetchOnSearch, JSON.stringify(listKey), JSON.stringify(extraKeys)]);
 
-  const applySearch = useCallback((params: T) => {
-    setPage(1);
-    setDraftParams(params);
-    setSubmittedParams(params);
-    rememberSubmitted(params);
-    invalidate();
-    markSearch();
-    onSearch?.();
-  }, [setPage, invalidate, markSearch, onSearch, rememberSubmitted]);
+  const applySearch = useCallback(
+    (params: T) => {
+      setPage(1);
+      setDraftParams(params);
+      setSubmittedParams(params);
+      rememberSubmitted(params);
+      invalidate();
+      markSearch();
+      onSearch?.();
+    },
+    [setPage, invalidate, markSearch, onSearch, rememberSubmitted],
+  );
 
   const handleSearch = useCallback(() => {
     setPage(1);
@@ -214,19 +238,25 @@ export function useListSearch<T>({
     onReset?.();
   }, [setPage, invalidate, markSearch, onReset, defaults, forgetSubmitted]);
 
-  const bind = useCallback(<K extends keyof T, R>(key: K, parse?: (raw: R) => T[K]) => {
-    const setter = setField(key);
-    return {
-      value: draftParams[key],
-      onChange: parse ? (raw: R) => setter(parse(raw)) : setter,
-    };
-  }, [draftParams, setField]) as UseListSearchReturn<T>['bind'];
+  const bind = useCallback(
+    <K extends keyof T, R>(key: K, parse?: (raw: R) => T[K]) => {
+      const setter = setField(key);
+      return {
+        value: draftParams[key],
+        onChange: parse ? (raw: R) => setter(parse(raw)) : setter,
+      };
+    },
+    [draftParams, setField],
+  ) as UseListSearchReturn<T>['bind'];
 
-  const bindKeyword = useCallback(<K extends keyof T>(key: K) => ({
-    value: draftParams[key],
-    onChange: setField(key),
-    onSearch: handleSearch,
-  }), [draftParams, setField, handleSearch]);
+  const bindKeyword = useCallback(
+    <K extends keyof T>(key: K) => ({
+      value: draftParams[key],
+      onChange: setField(key),
+      onSearch: handleSearch,
+    }),
+    [draftParams, setField, handleSearch],
+  );
 
   return {
     ...pagination,

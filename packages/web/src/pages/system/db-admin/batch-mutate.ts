@@ -28,9 +28,7 @@ export interface BatchMutateBody {
   deletes?: Array<{ pk: Record<string, unknown>; version: string }>;
 }
 
-export type BatchPayloadResult =
-  | { ok: true; body: BatchMutateBody }
-  | { ok: false; error: string };
+export type BatchPayloadResult = { ok: true; body: BatchMutateBody } | { ok: false; error: string };
 
 /** 主键比较键：列顺序固定，undefined 与 null 都视作缺失（服务端会拒绝空主键） */
 export function pkKeyOf(pkColumns: string[], values: Record<string, unknown>): string {
@@ -39,12 +37,14 @@ export function pkKeyOf(pkColumns: string[], values: Record<string, unknown>): s
 
 export function formatPkLabel(pk: Record<string, unknown>, pkColumns: string[]): string {
   if (pkColumns.length === 0) return '无主键';
-  return pkColumns.map((column) => {
-    const value = pk[column];
-    if (value === null || value === undefined) return `${column}=NULL`;
-    if (typeof value === 'object') return `${column}=${JSON.stringify(value)}`;
-    return `${column}=${String(value)}`;
-  }).join(', ');
+  return pkColumns
+    .map((column) => {
+      const value = pk[column];
+      if (value === null || value === undefined) return `${column}=NULL`;
+      if (typeof value === 'object') return `${column}=${JSON.stringify(value)}`;
+      return `${column}=${String(value)}`;
+    })
+    .join(', ');
 }
 
 export function findExistingRowIndex(

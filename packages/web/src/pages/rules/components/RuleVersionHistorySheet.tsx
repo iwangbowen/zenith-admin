@@ -28,7 +28,12 @@ export function RuleVersionHistorySheet<TVersion>({
   width = 420,
 }: RuleVersionHistorySheetProps<TVersion>) {
   return (
-    <SideSheet title={titleName ? `版本历史 · ${titleName}` : '版本历史'} visible={visible} onCancel={onClose} width={width}>
+    <SideSheet
+      title={titleName ? `版本历史 · ${titleName}` : '版本历史'}
+      visible={visible}
+      onCancel={onClose}
+      width={width}
+    >
       <List
         loading={loading}
         dataSource={versions}
@@ -37,31 +42,37 @@ export function RuleVersionHistorySheet<TVersion>({
           const versionNumber = versionOf(version);
           return (
             <List.Item
-              main={(
+              main={
                 <Space spacing={8} wrap>
-                  <Tag size="small" color="blue">v{versionNumber}</Tag>
-                  <Text type="tertiary" size="small">{publishedAtOf(version)}</Text>
+                  <Tag size="small" color="blue">
+                    v{versionNumber}
+                  </Tag>
+                  <Text type="tertiary" size="small">
+                    {publishedAtOf(version)}
+                  </Text>
                 </Space>
-              )}
-              extra={canRollback ? (
-                <Button
-                  size="small"
-                  loading={loading}
-                  onClick={() => {
-                    Modal.confirm({
-                      title: `回滚到 v${versionNumber}？`,
-                      content: '历史快照将覆盖当前编辑态并置为草稿；线上继续运行既有发布，重新发布后生效',
-                      onOk: async () => {
-                        await onRollback(version);
-                        Toast.success('回滚成功');
-                        onClose();
-                      },
-                    });
-                  }}
-                >
-                  回滚
-                </Button>
-              ) : undefined}
+              }
+              extra={
+                canRollback ? (
+                  <Button
+                    size="small"
+                    loading={loading}
+                    onClick={() => {
+                      Modal.confirm({
+                        title: `回滚到 v${versionNumber}？`,
+                        content: '历史快照将覆盖当前编辑态并置为草稿；线上继续运行既有发布，重新发布后生效',
+                        onOk: async () => {
+                          await onRollback(version);
+                          Toast.success('回滚成功');
+                          onClose();
+                        },
+                      });
+                    }}
+                  >
+                    回滚
+                  </Button>
+                ) : undefined
+              }
             />
           );
         }}

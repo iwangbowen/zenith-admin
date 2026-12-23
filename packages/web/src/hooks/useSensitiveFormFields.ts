@@ -49,33 +49,49 @@ export function useSensitiveFormFields<TRecord extends { id: number }>(
     [record, fields, view, entity],
   );
 
-  const isLocked = useCallback((field: string) => maskedFields.has(field) && !unlocked.has(field), [maskedFields, unlocked]);
-  const isUnlocked = useCallback((field: string) => maskedFields.has(field) && unlocked.has(field), [maskedFields, unlocked]);
+  const isLocked = useCallback(
+    (field: string) => maskedFields.has(field) && !unlocked.has(field),
+    [maskedFields, unlocked],
+  );
+  const isUnlocked = useCallback(
+    (field: string) => maskedFields.has(field) && unlocked.has(field),
+    [maskedFields, unlocked],
+  );
   const unlock = useCallback((field: string) => setUnlocked((prev) => new Set(prev).add(field)), []);
-  const relock = useCallback((field: string) => setUnlocked((prev) => {
-    const next = new Set(prev);
-    next.delete(field);
-    return next;
-  }), []);
-  const strip = useCallback(<T extends Record<string, unknown>>(values: T): T => {
-    if (maskedFields.size === 0) return values;
-    const next = { ...values };
-    for (const field of maskedFields) {
-      // 锁定字段的值是掩码；解锁后留空表示「不修改」——两种情况都不提交该字段
-      const value = next[field];
-      if (!unlocked.has(field) || value === undefined || value === null || value === '') delete next[field];
-    }
-    return next;
-  }, [maskedFields, unlocked]);
+  const relock = useCallback(
+    (field: string) =>
+      setUnlocked((prev) => {
+        const next = new Set(prev);
+        next.delete(field);
+        return next;
+      }),
+    [],
+  );
+  const strip = useCallback(
+    <T extends Record<string, unknown>>(values: T): T => {
+      if (maskedFields.size === 0) return values;
+      const next = { ...values };
+      for (const field of maskedFields) {
+        // 锁定字段的值是掩码；解锁后留空表示「不修改」——两种情况都不提交该字段
+        const value = next[field];
+        if (!unlocked.has(field) || value === undefined || value === null || value === '') delete next[field];
+      }
+      return next;
+    },
+    [maskedFields, unlocked],
+  );
 
-  return useMemo(() => ({
-    entity,
-    record,
-    isLocked,
-    isUnlocked,
-    unlock,
-    relock,
-    strip,
-    canReveal: view.canReveal,
-  }), [entity, record, isLocked, isUnlocked, unlock, relock, strip, view.canReveal]);
+  return useMemo(
+    () => ({
+      entity,
+      record,
+      isLocked,
+      isUnlocked,
+      unlock,
+      relock,
+      strip,
+      canReveal: view.canReveal,
+    }),
+    [entity, record, isLocked, isUnlocked, unlock, relock, strip, view.canReveal],
+  );
 }

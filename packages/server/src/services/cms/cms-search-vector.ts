@@ -18,7 +18,9 @@ import { cmsGenerationContext } from './cms-generation-context';
 // ─── 分词器（进程级单例，加载默认词典 + DB 自定义词典）─────────────────────────
 // 与启动图解耦：@node-rs/jieba 原生模块与大词典只在首次分词/词典加载时构造。
 const require = createRequire(import.meta.url);
-let jiebaRuntime: { Jieba: typeof import('@node-rs/jieba').Jieba; dict: typeof import('@node-rs/jieba/dict.js').dict } | undefined;
+let jiebaRuntime:
+  | { Jieba: typeof import('@node-rs/jieba').Jieba; dict: typeof import('@node-rs/jieba/dict.js').dict }
+  | undefined;
 function loadJiebaRuntime() {
   if (!jiebaRuntime) {
     jiebaRuntime = {
@@ -43,7 +45,9 @@ export function releaseCmsGenerationSearchDictionary(generationId: number): void
   const prefix = `${generationId}:`;
   for (const key of jiebaBySite.keys()) {
     if (!key.startsWith(prefix)) continue;
-    jiebaBySite.delete(key); stopWordsBySite.delete(key); synonymsBySite.delete(key);
+    jiebaBySite.delete(key);
+    stopWordsBySite.delete(key);
+    synonymsBySite.delete(key);
   }
 }
 
@@ -58,10 +62,10 @@ function getJieba(siteId?: number): Jieba {
  * 启动时与词典 CRUD 后调用。
  */
 export async function reloadCmsSearchDict(siteId?: number): Promise<number> {
-  const rows = await db.select().from(cmsSearchWords).where(buildWhere(
-    eq(cmsSearchWords.status, 'enabled'),
-    ...(siteId ? [eq(cmsSearchWords.siteId, siteId)] : []),
-  ));
+  const rows = await db
+    .select()
+    .from(cmsSearchWords)
+    .where(buildWhere(eq(cmsSearchWords.status, 'enabled'), ...(siteId ? [eq(cmsSearchWords.siteId, siteId)] : [])));
   const grouped = new Map<number, typeof rows>();
   for (const row of rows) grouped.set(row.siteId, [...(grouped.get(row.siteId) ?? []), row]);
   if (siteId && !grouped.has(siteId)) grouped.set(siteId, []);
@@ -73,11 +77,17 @@ export async function reloadCmsSearchDict(siteId?: number): Promise<number> {
   let accepted = 0;
   for (const [targetSiteId, siteRows] of grouped) {
     const jieba = createJieba();
-    const extensions = siteRows.filter((row) => row.type === 'extension').flatMap((row) => [row, ...(row.synonyms ?? []).map((word) => ({ ...row, word }))]);
+    const extensions = siteRows
+      .filter((row) => row.type === 'extension')
+      .flatMap((row) => [row, ...(row.synonyms ?? []).map((word) => ({ ...row, word }))]);
     const synonyms = new Map<string, string[]>();
     for (const row of siteRows.filter((item) => item.type === 'extension')) {
       const group = [...new Set([row.word, ...(row.synonyms ?? [])].map((word) => word.toLowerCase()))];
-      for (const term of group) synonyms.set(term, [...new Set([...(synonyms.get(term) ?? []), ...group.filter((word) => word !== term)])].slice(0, 20));
+      for (const term of group)
+        synonyms.set(
+          term,
+          [...new Set([...(synonyms.get(term) ?? []), ...group.filter((word) => word !== term)])].slice(0, 20),
+        );
     }
     synonymsBySite.set(dictionaryKey(targetSiteId), synonyms);
     const loadedExtensions = loadCmsExtensionWords(jieba, extensions, (row, error) => {
@@ -185,7 +195,10 @@ export function buildCmsTokenQuery(tokens: string[], siteId: number): SQL {
   const synonyms = synonymsBySite.get(dictionaryKey(siteId));
   const groups = tokens.map((token) => {
     const alternatives = [token, ...(synonyms?.get(token) ?? [])].slice(0, 21);
-    return sql`(${sql.join(alternatives.map((word) => sql`plainto_tsquery(${cfg}::regconfig, ${word})`), sql` || `)})`;
+    return sql`(${sql.join(
+      alternatives.map((word) => sql`plainto_tsquery(${cfg}::regconfig, ${word})`),
+      sql` || `,
+    )})`;
   });
   return sql`(${sql.join(groups, sql` && `)})`;
 }
@@ -255,12 +268,16 @@ export function contentSearchVectorOnUpdate(
   patch: Partial<ContentSearchSource>,
   extendTexts: string[] = [],
 ): SQL {
-  return contentSearchVector(current.siteId, {
-    title: patch.title ?? current.title,
-    seoKeywords: patch.seoKeywords !== undefined ? patch.seoKeywords : current.seoKeywords,
-    summary: patch.summary !== undefined ? patch.summary : current.summary,
-    body: patch.body !== undefined ? patch.body : current.body,
-  }, extendTexts);
+  return contentSearchVector(
+    current.siteId,
+    {
+      title: patch.title ?? current.title,
+      seoKeywords: patch.seoKeywords !== undefined ? patch.seoKeywords : current.seoKeywords,
+      summary: patch.summary !== undefined ? patch.summary : current.summary,
+      body: patch.body !== undefined ? patch.body : current.body,
+    },
+    extendTexts,
+  );
 }
 
 /** Node 侧高亮：将命中 token 用 <mark> 包裹（先 HTML 转义再高亮，防注入） */
@@ -288,7 +305,10 @@ export function buildSnippet(plainText: string, tokens: string[], radius = 60): 
     fragment = plainText.slice(0, radius * 2);
   } else {
     const start = Math.max(0, hitIndex - radius);
-    fragment = (start > 0 ? '…' : '') + plainText.slice(start, hitIndex + radius) + (hitIndex + radius < plainText.length ? '…' : '');
+    fragment =
+      (start > 0 ? '…' : '') +
+      plainText.slice(start, hitIndex + radius) +
+      (hitIndex + radius < plainText.length ? '…' : '');
   }
   return highlightTokens(fragment, tokens);
 }

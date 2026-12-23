@@ -4,10 +4,21 @@ import { setAuditAfterData, setAuditBeforeData } from '../../middleware/guard';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
 import {
-  listMyInAppMessages, getMyInAppMessage, markAsRead, markAllAsRead, unreadCount,
-  deleteInAppMessage, sendInApp, batchMarkAsRead, batchDeleteInAppMessages,
-  listAllInAppMessages, adminDeleteInAppMessage, adminMarkAsRead, adminMarkAllAsRead,
-  getInAppMessageBeforeAudit, listManualInAppRecipients,
+  listMyInAppMessages,
+  getMyInAppMessage,
+  markAsRead,
+  markAllAsRead,
+  unreadCount,
+  deleteInAppMessage,
+  sendInApp,
+  batchMarkAsRead,
+  batchDeleteInAppMessages,
+  listAllInAppMessages,
+  adminDeleteInAppMessage,
+  adminMarkAsRead,
+  adminMarkAllAsRead,
+  getInAppMessageBeforeAudit,
+  listManualInAppRecipients,
 } from '../../services/messaging/in-app-messages.service';
 
 const inAppMessagesRouter = new OpenAPIHono({ defaultHook: validationHook });
@@ -98,9 +109,20 @@ const adminDeleteRoute = defineContractRoute(inAppMessageContract.adminRemove, {
 });
 
 inAppMessagesRouter.openapiRoutes([
-  listRoute, adminListRoute, adminMarkAllReadRoute, adminMarkReadRoute, adminDeleteRoute,
-  unreadCountRoute, recipientOptionsRoute, sendRoute, markAllReadRoute, batchReadRoute, batchDeleteRoute,
-  detailRoute, markReadRoute, deleteRoute,
+  listRoute,
+  adminListRoute,
+  adminMarkAllReadRoute,
+  adminMarkReadRoute,
+  adminDeleteRoute,
+  unreadCountRoute,
+  recipientOptionsRoute,
+  sendRoute,
+  markAllReadRoute,
+  batchReadRoute,
+  batchDeleteRoute,
+  detailRoute,
+  markReadRoute,
+  deleteRoute,
 ] as const);
 
 export default inAppMessagesRouter;

@@ -6,8 +6,12 @@ import { createLineLocator, forEachAstChild, nodeText, parseProgram, type AstNod
 
 const folder = fileURLToPath(new URL('.', import.meta.url));
 const argumentCounts = new Map([
-  ['emitInstanceEvent', 4], ['emitTaskEvent', 4], ['emitNodeEvent', 3], ['emitTasksEnteredEvents', 4],
-  ['emitInstanceStartEvents', 5], ['emitMaterializedAdvanceEvents', 5],
+  ['emitInstanceEvent', 4],
+  ['emitTaskEvent', 4],
+  ['emitNodeEvent', 3],
+  ['emitTasksEnteredEvents', 4],
+  ['emitInstanceStartEvents', 5],
+  ['emitMaterializedAdvanceEvents', 5],
 ]);
 
 describe('workflow business event transaction boundary', () => {
@@ -25,9 +29,13 @@ describe('workflow business event transaction boundary', () => {
             calls++;
             const line = lineOf(node.start);
             const optionalComment = node.callee.name === 'emitInstanceEvent' && node.arguments.length === required + 1;
-            if ((!optionalComment && node.arguments.length !== required)
-              || nodeText(source, node.arguments[required - 1]) === 'db') errors.push(`${name}:${line} does not pass a transaction`);
-            if (parent?.type !== 'AwaitExpression' && parent?.type !== 'ReturnStatement') errors.push(`${name}:${line} does not await event persistence`);
+            if (
+              (!optionalComment && node.arguments.length !== required) ||
+              nodeText(source, node.arguments[required - 1]) === 'db'
+            )
+              errors.push(`${name}:${line} does not pass a transaction`);
+            if (parent?.type !== 'AwaitExpression' && parent?.type !== 'ReturnStatement')
+              errors.push(`${name}:${line} does not await event persistence`);
           }
         }
         forEachAstChild(node, (child) => visit(child, node));

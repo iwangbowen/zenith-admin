@@ -27,8 +27,12 @@ interface SitePushConfig {
 export function getSitePushConfig(site: CmsSiteRow): SitePushConfig {
   const settings = (site.settings ?? {}) as Record<string, unknown>;
   return {
-    baiduPushToken: typeof settings.baiduPushToken === 'string' && settings.baiduPushToken.trim() ? settings.baiduPushToken.trim() : null,
-    indexNowKey: typeof settings.indexNowKey === 'string' && settings.indexNowKey.trim() ? settings.indexNowKey.trim() : null,
+    baiduPushToken:
+      typeof settings.baiduPushToken === 'string' && settings.baiduPushToken.trim()
+        ? settings.baiduPushToken.trim()
+        : null,
+    indexNowKey:
+      typeof settings.indexNowKey === 'string' && settings.indexNowKey.trim() ? settings.indexNowKey.trim() : null,
   };
 }
 
@@ -38,9 +42,20 @@ export function mapCmsPushLog(row: CmsPushLogRow) {
   });
 }
 
-async function writePushLog(siteId: number, engine: CmsPushEngine, urls: string[], success: boolean, statusCode: number | null, response: string) {
+async function writePushLog(
+  siteId: number,
+  engine: CmsPushEngine,
+  urls: string[],
+  success: boolean,
+  statusCode: number | null,
+  response: string,
+) {
   await db.insert(cmsPushLogs).values({
-    siteId, engine, urls, success, statusCode,
+    siteId,
+    engine,
+    urls,
+    success,
+    statusCode,
     response: response.slice(0, 2000),
   });
 }
@@ -66,12 +81,16 @@ async function pushToBaidu(site: CmsSiteRow, origin: string, token: string, urls
 async function pushToIndexNow(site: CmsSiteRow, origin: string, key: string, urls: string[]): Promise<boolean> {
   try {
     const host = new URL(origin).host;
-    const res = await httpPost('https://api.indexnow.org/indexnow', {
-      host,
-      key,
-      keyLocation: `${origin}/${key}.txt`,
-      urlList: urls,
-    }, { timeout: 15_000 });
+    const res = await httpPost(
+      'https://api.indexnow.org/indexnow',
+      {
+        host,
+        key,
+        keyLocation: `${origin}/${key}.txt`,
+        urlList: urls,
+      },
+      { timeout: 15_000 },
+    );
     const ok = res.status === 200 || res.status === 202;
     await writePushLog(site.id, 'indexnow', urls, ok, res.status, await res.text().catch(() => ''));
     return ok;
@@ -90,7 +109,9 @@ export interface PushResult {
 async function pushCmsUrlsForSite(site: CmsSiteRow, urls: string[], engines?: CmsPushEngine[]): Promise<PushResult[]> {
   const origin = siteOrigin(site);
   if (!origin) throw new HTTPException(400, { message: '站点未绑定域名，无法推送搜索引擎' });
-  const absolute = [...new Set(urls.map((u) => (u.startsWith('http') ? u : `${origin}${u.startsWith('/') ? u : `/${u}`}`)))].slice(0, 2000);
+  const absolute = [
+    ...new Set(urls.map((u) => (u.startsWith('http') ? u : `${origin}${u.startsWith('/') ? u : `/${u}`}`))),
+  ].slice(0, 2000);
   if (absolute.length === 0) throw new HTTPException(400, { message: '没有可推送的 URL' });
 
   const cfg = getSitePushConfig(site);
@@ -130,12 +151,12 @@ export function triggerAutoPushForContent(contentId: number): void {
 }
 
 export async function pushCmsPublishedContent(contentId: number): Promise<void> {
-    const target = await loadPublishedContentTarget(contentId);
-    if (!target) return;
-    const cfg = getSitePushConfig(target.site);
-    if (!cfg.baiduPushToken && !cfg.indexNowKey) return;
-    const results = await pushCmsUrlsForSite(target.site, [target.path]);
-    if (results.some((result) => !result.submitted && !result.reason)) throw new Error('搜索引擎推送失败，等待重试');
+  const target = await loadPublishedContentTarget(contentId);
+  if (!target) return;
+  const cfg = getSitePushConfig(target.site);
+  if (!cfg.baiduPushToken && !cfg.indexNowKey) return;
+  const results = await pushCmsUrlsForSite(target.site, [target.path]);
+  if (results.some((result) => !result.submitted && !result.reason)) throw new Error('搜索引擎推送失败，等待重试');
 }
 
 // ─── 推送日志 ─────────────────────────────────────────────────────────────────
@@ -143,10 +164,7 @@ export async function listCmsPushLogs(q: QueryOutputOf<typeof cmsSeoContract.pus
   await ensureCmsSiteExists(q.siteId);
   await assertSiteAccess(q.siteId);
   await assertAllCmsSiteChannelsAccess(q.siteId);
-  const where = buildWhere(
-    eq(cmsPushLogs.siteId, q.siteId),
-    q.engine ? eq(cmsPushLogs.engine, q.engine) : undefined,
-  );
+  const where = buildWhere(eq(cmsPushLogs.siteId, q.siteId), q.engine ? eq(cmsPushLogs.engine, q.engine) : undefined);
   return listRows({
     page: q.page,
     pageSize: q.pageSize,

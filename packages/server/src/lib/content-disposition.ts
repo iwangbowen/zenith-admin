@@ -11,9 +11,22 @@
  * SVG / HTML / XML / JS 等类型可能内嵌脚本，不在白名单内的一律以 attachment 下载，防止 Stored XSS。
  */
 export const SAFE_INLINE_MIME_TYPES: ReadonlySet<string> = new Set([
-  'image/jpeg', 'image/jpg', 'image/png', 'image/gif', 'image/webp', 'image/bmp', 'image/ico', 'image/x-icon', 'image/avif',
-  'video/mp4', 'video/webm', 'video/ogg',
-  'audio/mpeg', 'audio/ogg', 'audio/wav', 'audio/webm',
+  'image/jpeg',
+  'image/jpg',
+  'image/png',
+  'image/gif',
+  'image/webp',
+  'image/bmp',
+  'image/ico',
+  'image/x-icon',
+  'image/avif',
+  'video/mp4',
+  'video/webm',
+  'video/ogg',
+  'audio/mpeg',
+  'audio/ogg',
+  'audio/wav',
+  'audio/webm',
   'application/pdf',
 ]);
 

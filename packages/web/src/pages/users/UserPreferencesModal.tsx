@@ -5,7 +5,20 @@
  * 其余项可逐项修改或恢复系统默认；保存时整体替换该用户的偏好覆盖文档。
  */
 import { useEffect, useMemo, useState } from 'react';
-import { Banner, Button, Empty, Input, InputNumber, Select, Space, Spin, Switch, Tabs, Tag, Toast } from '@douyinfe/semi-ui';
+import {
+  Banner,
+  Button,
+  Empty,
+  Input,
+  InputNumber,
+  Select,
+  Space,
+  Spin,
+  Switch,
+  Tabs,
+  Tag,
+  Toast,
+} from '@douyinfe/semi-ui';
 import { RotateCcw, Search } from 'lucide-react';
 import AppModal from '@/components/AppModal';
 import { SettingDivider, SettingRow } from '@/components/settings/SettingRow';
@@ -54,12 +67,18 @@ export function UserPreferencesModal({ userId, userName, visible, onClose }: Pro
     setSearch('');
     setActiveGroup(preferenceGroups[0].id);
     // 每次打开都重新拉取：命中上一次弹窗的缓存会显示旧偏好。
-    void refetchPreferences().then((result) => {
-      if (cancelled || !result.data) return;
-      setOverrides(result.data.overrides);
-      setLoaded(true);
-    }).catch(() => { /* 错误状态由 preferencesQuery.isError 展示 */ });
-    return () => { cancelled = true; };
+    void refetchPreferences()
+      .then((result) => {
+        if (cancelled || !result.data) return;
+        setOverrides(result.data.overrides);
+        setLoaded(true);
+      })
+      .catch(() => {
+        /* 错误状态由 preferencesQuery.isError 展示 */
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [visible, userId, refetchPreferences]);
 
   const effective = useMemo(() => resolvePreferences(policy, overrides), [policy, overrides]);
@@ -69,11 +88,15 @@ export function UserPreferencesModal({ userId, userName, visible, onClose }: Pro
     return preferenceGroups
       .map((group) => ({
         ...group,
-        definitions: preferenceDefinitions.filter((definition) => (
-          definition.group === group.id
-          && isPreferenceApplicable(definition.path, effective)
-          && (!keyword || `${definition.label} ${definition.description ?? ''} ${definition.path} ${group.label}`.toLowerCase().includes(keyword))
-        )),
+        definitions: preferenceDefinitions.filter(
+          (definition) =>
+            definition.group === group.id &&
+            isPreferenceApplicable(definition.path, effective) &&
+            (!keyword ||
+              `${definition.label} ${definition.description ?? ''} ${definition.path} ${group.label}`
+                .toLowerCase()
+                .includes(keyword)),
+        ),
       }))
       .filter((group) => group.definitions.length > 0);
   }, [effective, search]);
@@ -100,7 +123,13 @@ export function UserPreferencesModal({ userId, userName, visible, onClose }: Pro
   function renderControl(definition: PreferenceDefinition, disabled: boolean) {
     const value = getPreferenceValue(effective, definition.path);
     if (definition.kind === 'boolean') {
-      return <Switch checked={value === true} disabled={disabled} onChange={(checked) => handleChange(definition.path, checked)} />;
+      return (
+        <Switch
+          checked={value === true}
+          disabled={disabled}
+          onChange={(checked) => handleChange(definition.path, checked)}
+        />
+      );
     }
     if (definition.options) {
       return (
@@ -124,10 +153,14 @@ export function UserPreferencesModal({ userId, userName, visible, onClose }: Pro
             min={definition.min}
             max={definition.max}
             step={definition.step}
-            onChange={(next) => handleChange(definition.path, typeof next === 'number' && Number.isFinite(next) ? next : undefined)}
+            onChange={(next) =>
+              handleChange(definition.path, typeof next === 'number' && Number.isFinite(next) ? next : undefined)
+            }
             style={{ width: 120 }}
           />
-          {definition.unit ? <span style={{ fontSize: 12, color: 'var(--semi-color-text-2)' }}>{definition.unit}</span> : null}
+          {definition.unit ? (
+            <span style={{ fontSize: 12, color: 'var(--semi-color-text-2)' }}>{definition.unit}</span>
+          ) : null}
         </Space>
       );
     }
@@ -153,21 +186,27 @@ export function UserPreferencesModal({ userId, userName, visible, onClose }: Pro
             title={definition.label}
             description={definition.description}
             overridden={overridden}
-            extra={(locked || overridden) ? (
-              <Space spacing={6}>
-                {locked ? <Tag size="small" color="grey">系统统一设置</Tag> : null}
-                {overridden ? (
-                  <Button
-                    theme="borderless"
-                    type="tertiary"
-                    size="small"
-                    icon={<RotateCcw size={14} />}
-                    aria-label={`恢复默认：${definition.label}`}
-                    onClick={() => handleReset(definition.path)}
-                  />
-                ) : null}
-              </Space>
-            ) : null}
+            extra={
+              locked || overridden ? (
+                <Space spacing={6}>
+                  {locked ? (
+                    <Tag size="small" color="grey">
+                      系统统一设置
+                    </Tag>
+                  ) : null}
+                  {overridden ? (
+                    <Button
+                      theme="borderless"
+                      type="tertiary"
+                      size="small"
+                      icon={<RotateCcw size={14} />}
+                      aria-label={`恢复默认：${definition.label}`}
+                      onClick={() => handleReset(definition.path)}
+                    />
+                  ) : null}
+                </Space>
+              ) : null
+            }
             control={renderControl(definition, locked)}
           />
         </div>
@@ -211,7 +250,9 @@ export function UserPreferencesModal({ userId, userName, visible, onClose }: Pro
       {preferencesQuery.isError ? (
         <Empty title="偏好设置加载失败" description="请关闭弹窗后重试" />
       ) : !loaded ? (
-        <div style={{ padding: 48, textAlign: 'center' }}><Spin /></div>
+        <div style={{ padding: 48, textAlign: 'center' }}>
+          <Spin />
+        </div>
       ) : groups.length === 0 ? (
         <Empty title="没有匹配的设置项" description="试试其他关键词" />
       ) : (

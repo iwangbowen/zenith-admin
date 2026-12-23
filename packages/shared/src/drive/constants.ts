@@ -9,7 +9,11 @@ export const DRIVE_HANDOFF_MODES = ['merge', 'team'] as const;
 export const DRIVE_HANDOFF_MODE_LABELS = { merge: '并入接收人的个人空间', team: '转为独立协作空间' } as const;
 export const DRIVE_HANDOFF_MODE_OPTIONS = createLabelOptions(DRIVE_HANDOFF_MODES, DRIVE_HANDOFF_MODE_LABELS);
 
-export function isOrphanedDriveSpace(space: { type: DriveSpaceType; ownerId: number | null; departmentId: number | null }): boolean {
+export function isOrphanedDriveSpace(space: {
+  type: DriveSpaceType;
+  ownerId: number | null;
+  departmentId: number | null;
+}): boolean {
   return space.type === 'department' ? space.departmentId === null : space.ownerId === null;
 }
 
@@ -19,8 +23,10 @@ export const DRIVE_SPACE_TYPE_LABELS: Record<DriveSpaceType, string> = {
   team: '协作空间',
 };
 
-export const DRIVE_SPACE_TYPE_OPTIONS: Array<{ value: DriveSpaceType; label: string }> =
-  createLabelOptions(DRIVE_SPACE_TYPES, DRIVE_SPACE_TYPE_LABELS);
+export const DRIVE_SPACE_TYPE_OPTIONS: Array<{ value: DriveSpaceType; label: string }> = createLabelOptions(
+  DRIVE_SPACE_TYPES,
+  DRIVE_SPACE_TYPE_LABELS,
+);
 
 // ─── 授权主体 ─────────────────────────────────────────────────────────────────
 export const DRIVE_SUBJECT_TYPES = ['user', 'department', 'role', 'user_group'] as const;
@@ -34,8 +40,10 @@ export const DRIVE_SUBJECT_TYPE_LABELS: Record<DriveSubjectType, string> = {
   user_group: '用户组',
 };
 
-export const DRIVE_SUBJECT_TYPE_OPTIONS: Array<{ value: DriveSubjectType; label: string }> =
-  createLabelOptions(DRIVE_SUBJECT_TYPES, DRIVE_SUBJECT_TYPE_LABELS);
+export const DRIVE_SUBJECT_TYPE_OPTIONS: Array<{ value: DriveSubjectType; label: string }> = createLabelOptions(
+  DRIVE_SUBJECT_TYPES,
+  DRIVE_SUBJECT_TYPE_LABELS,
+);
 
 // ─── 角色（等级递增）───────────────────────────────────────────────────────────
 export const DRIVE_ROLES = ['viewer', 'downloader', 'editor', 'manager'] as const;
@@ -56,8 +64,10 @@ export const DRIVE_ROLE_DESCRIPTIONS: Record<DriveRole, string> = {
   manager: '编辑 + 管理协作者授权、断开继承、彻底删除、外链管理',
 };
 
-export const DRIVE_ROLE_OPTIONS: Array<{ value: DriveRole; label: string }> =
-  createLabelOptions(DRIVE_ROLES, DRIVE_ROLE_LABELS);
+export const DRIVE_ROLE_OPTIONS: Array<{ value: DriveRole; label: string }> = createLabelOptions(
+  DRIVE_ROLES,
+  DRIVE_ROLE_LABELS,
+);
 
 /** 角色等级：数值越大权限越高 */
 export const DRIVE_ROLE_RANK: Record<DriveRole, number> = { viewer: 1, downloader: 2, editor: 3, manager: 4 };
@@ -84,8 +94,10 @@ export const DRIVE_NODE_TYPE_LABELS: Record<DriveNodeType, string> = {
   file: '文件',
 };
 
-export const DRIVE_NODE_TYPE_OPTIONS: Array<{ value: DriveNodeType; label: string }> =
-  createLabelOptions(DRIVE_NODE_TYPES, DRIVE_NODE_TYPE_LABELS);
+export const DRIVE_NODE_TYPE_OPTIONS: Array<{ value: DriveNodeType; label: string }> = createLabelOptions(
+  DRIVE_NODE_TYPES,
+  DRIVE_NODE_TYPE_LABELS,
+);
 
 // ─── 外链能力位 / 种类 ────────────────────────────────────────────────────────
 export const DRIVE_SHARE_CAPABILITIES = ['preview', 'download', 'upload'] as const;
@@ -93,7 +105,9 @@ export const DRIVE_SHARE_CAPABILITIES = ['preview', 'download', 'upload'] as con
 export type DriveShareCapability = (typeof DRIVE_SHARE_CAPABILITIES)[number];
 
 export function normalizeDriveShareCapabilities(capabilities: readonly DriveShareCapability[]): DriveShareCapability[] {
-  return [...new Set<DriveShareCapability>(capabilities.includes('download') ? ['preview', ...capabilities] : capabilities)];
+  return [
+    ...new Set<DriveShareCapability>(capabilities.includes('download') ? ['preview', ...capabilities] : capabilities),
+  ];
 }
 
 export const DRIVE_SHARE_CAPABILITY_LABELS: Record<DriveShareCapability, string> = {
@@ -102,8 +116,10 @@ export const DRIVE_SHARE_CAPABILITY_LABELS: Record<DriveShareCapability, string>
   upload: '上传（文件收集）',
 };
 
-export const DRIVE_SHARE_CAPABILITY_OPTIONS: Array<{ value: DriveShareCapability; label: string }> =
-  createLabelOptions(DRIVE_SHARE_CAPABILITIES, DRIVE_SHARE_CAPABILITY_LABELS);
+export const DRIVE_SHARE_CAPABILITY_OPTIONS: Array<{ value: DriveShareCapability; label: string }> = createLabelOptions(
+  DRIVE_SHARE_CAPABILITIES,
+  DRIVE_SHARE_CAPABILITY_LABELS,
+);
 
 export const DRIVE_SHARE_KINDS = ['share', 'collect'] as const;
 
@@ -114,8 +130,10 @@ export const DRIVE_SHARE_KIND_LABELS: Record<DriveShareKind, string> = {
   collect: '文件收集',
 };
 
-export const DRIVE_SHARE_KIND_OPTIONS: Array<{ value: DriveShareKind; label: string }> =
-  createLabelOptions(DRIVE_SHARE_KINDS, DRIVE_SHARE_KIND_LABELS);
+export const DRIVE_SHARE_KIND_OPTIONS: Array<{ value: DriveShareKind; label: string }> = createLabelOptions(
+  DRIVE_SHARE_KINDS,
+  DRIVE_SHARE_KIND_LABELS,
+);
 
 /** 能力位集合的简短标签：「仅预览」「可下载」「可上传」组合 */
 export function describeShareCapabilities(capabilities: readonly DriveShareCapability[]): string {
@@ -139,8 +157,10 @@ export const DRIVE_NODE_SORT_FIELD_LABELS: Record<DriveNodeSortField, string> = 
   createdAt: '按创建时间',
 };
 
-export const DRIVE_NODE_SORT_FIELD_OPTIONS: Array<{ value: DriveNodeSortField; label: string }> =
-  createLabelOptions(DRIVE_NODE_SORT_FIELDS, DRIVE_NODE_SORT_FIELD_LABELS);
+export const DRIVE_NODE_SORT_FIELD_OPTIONS: Array<{ value: DriveNodeSortField; label: string }> = createLabelOptions(
+  DRIVE_NODE_SORT_FIELDS,
+  DRIVE_NODE_SORT_FIELD_LABELS,
+);
 
 export const DRIVE_SORT_ORDERS = ['asc', 'desc'] as const;
 export const DRIVE_NODE_ACCESS_PURPOSES = ['preview', 'download'] as const;
@@ -169,8 +189,15 @@ export type DriveQuotaRequestStatus = DriveAccessRequestStatus;
 
 /** 开放平台可订阅的网盘事件（由文件动态派生；at-least-once） */
 export const DRIVE_OPEN_EVENTS = [
-  'drive.node.created', 'drive.node.version_created', 'drive.node.updated', 'drive.node.deleted', 'drive.node.restored', 'drive.node.purged',
-  'drive.share.created', 'drive.share.revoked', 'drive.collect.received',
+  'drive.node.created',
+  'drive.node.version_created',
+  'drive.node.updated',
+  'drive.node.deleted',
+  'drive.node.restored',
+  'drive.node.purged',
+  'drive.share.created',
+  'drive.share.revoked',
+  'drive.collect.received',
 ] as const;
 
 export type DriveOpenEvent = (typeof DRIVE_OPEN_EVENTS)[number];
@@ -230,8 +257,10 @@ export const DRIVE_SHARE_LINK_STATE_LABELS: Record<DriveShareLinkState, string> 
   revoked: '已撤销',
 };
 
-export const DRIVE_SHARE_LINK_STATE_OPTIONS: Array<{ value: DriveShareLinkState; label: string }> =
-  createLabelOptions(DRIVE_SHARE_LINK_STATES, DRIVE_SHARE_LINK_STATE_LABELS);
+export const DRIVE_SHARE_LINK_STATE_OPTIONS: Array<{ value: DriveShareLinkState; label: string }> = createLabelOptions(
+  DRIVE_SHARE_LINK_STATES,
+  DRIVE_SHARE_LINK_STATE_LABELS,
+);
 
 // ─── 同名冲突策略 ─────────────────────────────────────────────────────────────
 export const DRIVE_UPLOAD_CONFLICT_POLICIES = ['rename', 'version', 'fail'] as const;
@@ -249,10 +278,36 @@ export const DRIVE_UPLOAD_CONFLICT_POLICY_OPTIONS: Array<{ value: DriveUploadCon
 
 // ─── 动态动作 ─────────────────────────────────────────────────────────────────
 export const DRIVE_ACTIVITY_ACTIONS = [
-  'upload', 'new_version', 'create_folder', 'rename', 'move', 'copy', 'delete', 'restore', 'purge',
-  'download', 'preview', 'share_create', 'share_update', 'share_revoke', 'share_access', 'save_from_share', 'collect_upload',
-  'permission_change', 'inherit_change', 'version_restore', 'version_delete', 'lock', 'unlock', 'comment', 'tag', 'metadata_change',
-  'legal_hold', 'legal_release', 'archive', 'unarchive',
+  'upload',
+  'new_version',
+  'create_folder',
+  'rename',
+  'move',
+  'copy',
+  'delete',
+  'restore',
+  'purge',
+  'download',
+  'preview',
+  'share_create',
+  'share_update',
+  'share_revoke',
+  'share_access',
+  'save_from_share',
+  'collect_upload',
+  'permission_change',
+  'inherit_change',
+  'version_restore',
+  'version_delete',
+  'lock',
+  'unlock',
+  'comment',
+  'tag',
+  'metadata_change',
+  'legal_hold',
+  'legal_release',
+  'archive',
+  'unarchive',
 ] as const;
 
 export type DriveActivityAction = (typeof DRIVE_ACTIVITY_ACTIONS)[number];
@@ -290,8 +345,10 @@ export const DRIVE_ACTIVITY_ACTION_LABELS: Record<DriveActivityAction, string> =
   unarchive: '恢复归档',
 };
 
-export const DRIVE_ACTIVITY_ACTION_OPTIONS: Array<{ value: DriveActivityAction; label: string }> =
-  createLabelOptions(DRIVE_ACTIVITY_ACTIONS, DRIVE_ACTIVITY_ACTION_LABELS);
+export const DRIVE_ACTIVITY_ACTION_OPTIONS: Array<{ value: DriveActivityAction; label: string }> = createLabelOptions(
+  DRIVE_ACTIVITY_ACTIONS,
+  DRIVE_ACTIVITY_ACTION_LABELS,
+);
 
 // ─── 工作台视图 ───────────────────────────────────────────────────────────────
 export const DRIVE_VIEWS = ['space', 'shared', 'starred', 'recent', 'recycle', 'links'] as const;

@@ -27,7 +27,13 @@ vi.mock('../../lib/logger', () => ({
   default: { warn: loggerWarn, info: vi.fn(), error: vi.fn() },
 }));
 
-import { upsertIdentityBindings, resolveAnonymousMappings, mergeAnonymousIdentity, processIdentityBindings, type IdentityBinding } from './analytics-identity.service';
+import {
+  upsertIdentityBindings,
+  resolveAnonymousMappings,
+  mergeAnonymousIdentity,
+  processIdentityBindings,
+  type IdentityBinding,
+} from './analytics-identity.service';
 import { db } from '../../db';
 
 const binding: IdentityBinding = {
@@ -48,7 +54,8 @@ describe('analytics-identity.service', () => {
     txUpdate.mockReturnValue({ set: () => ({ where: () => ({ returning: async () => [] }) }) });
     txDelete.mockReturnValue({ where: async () => undefined });
     transaction.mockImplementation(async (cb: (tx: unknown) => Promise<unknown>) =>
-      cb({ update: txUpdate, execute: txExecute, delete: txDelete }));
+      cb({ update: txUpdate, execute: txExecute, delete: txDelete }),
+    );
   });
 
   it('upsertIdentityBindings 空数组短路，不触发 insert', async () => {
@@ -86,9 +93,9 @@ describe('analytics-identity.service', () => {
   it('mergeAnonymousIdentity 在单事务内完成事件改写 / 会话归属 / 画像并入与删除', async () => {
     await mergeAnonymousIdentity(binding);
     expect(transaction).toHaveBeenCalledTimes(1);
-    expect(txUpdate).toHaveBeenCalledTimes(1);   // user_events distinct_id 改写
-    expect(txExecute).toHaveBeenCalledTimes(2);  // sessions 归属 + profiles 并入
-    expect(txDelete).toHaveBeenCalledTimes(1);   // 匿名画像行删除
+    expect(txUpdate).toHaveBeenCalledTimes(1); // user_events distinct_id 改写
+    expect(txExecute).toHaveBeenCalledTimes(2); // sessions 归属 + profiles 并入
+    expect(txDelete).toHaveBeenCalledTimes(1); // 匿名画像行删除
   });
 
   it('processIdentityBindings 单个绑定失败时记 warn 且不抛出', async () => {

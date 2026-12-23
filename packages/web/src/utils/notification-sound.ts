@@ -5,7 +5,13 @@
  * 通知设置里的「试听」按钮同时充当解锁手势。播放失败一律静默，不影响通知本身。
  */
 import { DEFAULT_NOTIFICATION_SOUND_STYLE, type NotificationSoundStyle } from '@zenith/shared/preferences';
-export { NOTIFICATION_SOUND_STYLES, NOTIFICATION_SOUND_STYLE_LABELS, NOTIFICATION_SOUND_STYLE_OPTIONS, DEFAULT_NOTIFICATION_SOUND_STYLE, type NotificationSoundStyle } from '@zenith/shared/preferences';
+export {
+  NOTIFICATION_SOUND_STYLES,
+  NOTIFICATION_SOUND_STYLE_LABELS,
+  NOTIFICATION_SOUND_STYLE_OPTIONS,
+  DEFAULT_NOTIFICATION_SOUND_STYLE,
+  type NotificationSoundStyle,
+} from '@zenith/shared/preferences';
 
 /** 一个音符：起止频率（Hz）、起始时刻与时长（秒）、波形与峰值音量 */
 interface Tone {
@@ -24,12 +30,8 @@ const RECIPES: Record<NotificationSoundStyle, readonly Tone[]> = {
     { freq: 880, start: 0, duration: 0.14, peak: 0.18 },
     { freq: 660, start: 0.12, duration: 0.22, peak: 0.18 },
   ],
-  ding: [
-    { freq: 1046.5, start: 0, duration: 0.45, type: 'triangle', peak: 0.16 },
-  ],
-  pop: [
-    { freq: 520, freqEnd: 390, start: 0, duration: 0.12, peak: 0.12 },
-  ],
+  ding: [{ freq: 1046.5, start: 0, duration: 0.45, type: 'triangle', peak: 0.16 }],
+  pop: [{ freq: 520, freqEnd: 390, start: 0, duration: 0.12, peak: 0.12 }],
   // C5 → E5 → G5 上扬三连音
   arpeggio: [
     { freq: 523.25, start: 0, duration: 0.12, peak: 0.16 },
@@ -88,5 +90,7 @@ export function playNotificationSound(style: NotificationSoundStyle = DEFAULT_NO
     if (!ctx) return;
     void ctx.resume?.();
     for (const tone of RECIPES[style] ?? RECIPES[DEFAULT_NOTIFICATION_SOUND_STYLE]) scheduleTone(ctx, tone);
-  } catch { /* ignore */ }
+  } catch {
+    /* ignore */
+  }
 }

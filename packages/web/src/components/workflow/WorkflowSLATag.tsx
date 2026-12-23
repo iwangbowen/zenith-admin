@@ -34,6 +34,10 @@ export default function WorkflowSLATag({ level, overdueSec, deadline }: Props) {
     color = 'green';
     text = `剩 ${humanizeSec(overdueSec)}`;
   }
-  const tag = <Tag size="small" color={color}>{text}</Tag>;
+  const tag = (
+    <Tag size="small" color={color}>
+      {text}
+    </Tag>
+  );
   return tip ? <Tooltip content={tip}>{tag}</Tooltip> : tag;
 }

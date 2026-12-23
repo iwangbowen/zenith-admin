@@ -84,20 +84,18 @@ export default function AIProvidersPage() {
   const { sort, sortColumn, changeSort } = useServerTableSort(['name', 'defaultModel'] as const);
   const flatData = useMemo<AiProviderConfig[]>(() => {
     const filtered = list.filter(
-      (item) =>
-        textMatches(item.name, search) ||
-        (item.models ?? []).some((m) => textMatches(m, search)),
+      (item) => textMatches(item.name, search) || (item.models ?? []).some((m) => textMatches(m, search)),
     );
     const { sortBy, sortOrder } = sort;
     const compare = sortBy ? textSorter((item: AiProviderConfig) => item[sortBy]) : null;
     const direction = sortOrder === 'asc' ? 1 : -1;
     return filtered.sort(
       (a, b) =>
-        (COMMON_ORDER.get(a.providerId) ?? 999) - (COMMON_ORDER.get(b.providerId) ?? 999)
-        || a.providerId.localeCompare(b.providerId)
-        || (compare ? direction * compare(a, b) : 0),
+        (COMMON_ORDER.get(a.providerId) ?? 999) - (COMMON_ORDER.get(b.providerId) ?? 999) ||
+        a.providerId.localeCompare(b.providerId) ||
+        (compare ? direction * compare(a, b) : 0),
     );
-  // oxlint-disable-next-line react/exhaustive-deps
+    // oxlint-disable-next-line react/exhaustive-deps
   }, [list, search, pinyinReady, sort]);
 
   // providerId → 配置数（组头计数）
@@ -108,14 +106,17 @@ export default function AIProvidersPage() {
   }, [flatData]);
 
   const {
-    expandedRowKeys, allRowKeys: allGroupKeys,
-    isAllExpanded, toggleExpandAll, setExpandedRowKeys, onExpandedRowsChange,
+    expandedRowKeys,
+    allRowKeys: allGroupKeys,
+    isAllExpanded,
+    toggleExpandAll,
+    setExpandedRowKeys,
+    onExpandedRowsChange,
   } = useTreeExpansion(flatData, {
     // 展开态的 key 是组 key（providerId）；onExpandedRowsChange 回传 { groupKey } 行
     collectKeys: (rows) => [...new Set(rows.map((row) => row.providerId))],
-    getRowKey: (row) => (row && typeof row === 'object' && 'groupKey' in row
-      ? (row as { groupKey: TreeRowKey }).groupKey
-      : undefined),
+    getRowKey: (row) =>
+      row && typeof row === 'object' && 'groupKey' in row ? (row as { groupKey: TreeRowKey }).groupKey : undefined,
   });
 
   // 首次出现的分组自动展开（含首次加载全展开）；已见过的分组保持用户展开/折叠状态，
@@ -167,7 +168,11 @@ export default function AIProvidersPage() {
       dataIndex: 'isDefault',
       width: 80,
       render: (_: unknown, record: AiProviderConfig) =>
-        (record.isDefault ? <Tag color="blue" size="small">默认</Tag> : null),
+        record.isDefault ? (
+          <Tag color="blue" size="small">
+            默认
+          </Tag>
+        ) : null,
     },
     status.column({ dataIndex: 'isEnabled' }),
     operationColumn,
@@ -180,7 +185,7 @@ export default function AIProvidersPage() {
         onSearch={handleSearch}
         onReset={handleReset}
         create={<CreateButton permission="ai:provider:create" onClick={openCreate} />}
-        actions={(
+        actions={
           <Button
             type="primary"
             icon={isAllExpanded ? <ChevronsDownUp size={14} /> : <ChevronsUpDown size={14} />}
@@ -188,7 +193,7 @@ export default function AIProvidersPage() {
           >
             {isAllExpanded ? '全部折叠' : '全部展开'}
           </Button>
-        )}
+        }
         actionTitle="表格操作"
       />
       {/* 数据源是客户端过滤 / 排序后的结果，覆盖 listTableProps 接好的 dataSource；分组表格不分页 */}
@@ -217,8 +222,14 @@ export default function AIProvidersPage() {
       <AiProviderFormModal
         visible={modalVisible}
         editTarget={editTarget}
-        onClose={() => { setModalVisible(false); setEditTarget(null); }}
-        onSaved={() => { setModalVisible(false); setEditTarget(null); }}
+        onClose={() => {
+          setModalVisible(false);
+          setEditTarget(null);
+        }}
+        onSaved={() => {
+          setModalVisible(false);
+          setEditTarget(null);
+        }}
       />
     </div>
   );

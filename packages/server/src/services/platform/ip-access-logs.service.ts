@@ -25,7 +25,9 @@ export async function listIpAccessLogs(q: QueryOutputOf<typeof ipAccessLogContra
     table: ipAccessLogs,
     where: finalWhere,
     orderBy: listOrderBy(q.sortBy ? ipAccessLogs[q.sortBy] : undefined, q.sortOrder, [desc(ipAccessLogs.createdAt)]),
-    map: entityMapper(ipAccessLogSchema, (row: typeof ipAccessLogs.$inferSelect) => ({ blockType: row.blockType as IpAccessBlockType })),
+    map: entityMapper(ipAccessLogSchema, (row: typeof ipAccessLogs.$inferSelect) => ({
+      blockType: row.blockType as IpAccessBlockType,
+    })),
   });
 }
 

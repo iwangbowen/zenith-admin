@@ -43,7 +43,9 @@ function OptionBars({ options }: Readonly<{ options: CmsInteractionQuestionStats
         <div key={option.id}>
           <div className="interaction-stats__bar-head">
             <span>{option.label}</span>
-            <span>{option.count} · {option.percent}%</span>
+            <span>
+              {option.count} · {option.percent}%
+            </span>
           </div>
           <DataBar value={option.percent} max={100} />
         </div>
@@ -61,7 +63,9 @@ function MatrixTable({ question }: Readonly<{ question: CmsInteractionQuestionSt
         <thead>
           <tr>
             <th aria-label="行标题" />
-            {columns.map((column) => <th key={column.id}>{column.label}</th>)}
+            {columns.map((column) => (
+              <th key={column.id}>{column.label}</th>
+            ))}
           </tr>
         </thead>
         <tbody>
@@ -69,7 +73,10 @@ function MatrixTable({ question }: Readonly<{ question: CmsInteractionQuestionSt
             <tr key={row.id}>
               <th scope="row">{row.label}</th>
               {row.options.map((option) => (
-                <td key={option.id}>{option.count}<span className="interaction-stats__muted"> · {option.percent}%</span></td>
+                <td key={option.id}>
+                  {option.count}
+                  <span className="interaction-stats__muted"> · {option.percent}%</span>
+                </td>
               ))}
             </tr>
           ))}
@@ -80,7 +87,10 @@ function MatrixTable({ question }: Readonly<{ question: CmsInteractionQuestionSt
 }
 
 /** 文本类答案分页浏览（含关键词搜索） */
-function TextAnswers({ interactionId, question }: Readonly<{
+function TextAnswers({
+  interactionId,
+  question,
+}: Readonly<{
   interactionId: number;
   question: CmsInteractionQuestionStats;
 }>) {
@@ -103,7 +113,9 @@ function TextAnswers({ interactionId, question }: Readonly<{
           {...bind('keyword')}
           onEnterPress={handleSearch}
         />
-        <Button size="small" onClick={handleSearch}>搜索</Button>
+        <Button size="small" onClick={handleSearch}>
+          搜索
+        </Button>
       </div>
       <Spin spinning={query.isFetching}>
         {(query.data?.list.length ?? 0) === 0 ? (
@@ -117,9 +129,16 @@ function TextAnswers({ interactionId, question }: Readonly<{
               </div>
             ))}
             <div className="interaction-stats__text-foot">
-              <Typography.Text type="tertiary" size="small">共 {query.data?.total ?? 0} 条</Typography.Text>
-              <Pagination currentPage={page} pageSize={TEXT_PAGE_SIZE} total={query.data?.total ?? 0}
-                onPageChange={setPage} {...COMPACT_PAGINATION_PROPS} />
+              <Typography.Text type="tertiary" size="small">
+                共 {query.data?.total ?? 0} 条
+              </Typography.Text>
+              <Pagination
+                currentPage={page}
+                pageSize={TEXT_PAGE_SIZE}
+                total={query.data?.total ?? 0}
+                onPageChange={setPage}
+                {...COMPACT_PAGINATION_PROPS}
+              />
             </div>
           </>
         )}
@@ -128,7 +147,11 @@ function TextAnswers({ interactionId, question }: Readonly<{
   );
 }
 
-function QuestionStatsBlock({ interactionId, question, index }: Readonly<{
+function QuestionStatsBlock({
+  interactionId,
+  question,
+  index,
+}: Readonly<{
   interactionId: number;
   question: CmsInteractionQuestionStats;
   index: number;
@@ -138,15 +161,17 @@ function QuestionStatsBlock({ interactionId, question, index }: Readonly<{
     <section className="interaction-stats__question">
       <Typography.Title heading={6}>
         {index + 1}. {question.label}
-        <Tag size="small" style={{ marginLeft: 8 }}>{CMS_INTERACTION_QUESTION_TYPE_LABELS[question.type]}</Tag>
+        <Tag size="small" style={{ marginLeft: 8 }}>
+          {CMS_INTERACTION_QUESTION_TYPE_LABELS[question.type]}
+        </Tag>
         <span className="interaction-stats__muted"> {question.answered} 人作答</span>
       </Typography.Title>
       {question.npsScore !== null ? (
-        <Typography.Text strong type="success">NPS 净推荐值：{question.npsScore}</Typography.Text>
+        <Typography.Text strong type="success">
+          NPS 净推荐值：{question.npsScore}
+        </Typography.Text>
       ) : null}
-      {question.average !== null ? (
-        <Typography.Text type="tertiary">平均值：{question.average}</Typography.Text>
-      ) : null}
+      {question.average !== null ? <Typography.Text type="tertiary">平均值：{question.average}</Typography.Text> : null}
       {question.type === 'matrix' ? <MatrixTable question={question} /> : null}
       {question.options.length > 0 ? <OptionBars options={question.options} /> : null}
       {hasTexts ? <TextAnswers interactionId={interactionId} question={question} /> : null}
@@ -154,7 +179,10 @@ function QuestionStatsBlock({ interactionId, question, index }: Readonly<{
   );
 }
 
-function CrossAnalysis({ interactionId, questions }: Readonly<{
+function CrossAnalysis({
+  interactionId,
+  questions,
+}: Readonly<{
   interactionId: number;
   questions: CmsInteractionQuestionStats[];
 }>) {
@@ -173,9 +201,19 @@ function CrossAnalysis({ interactionId, questions }: Readonly<{
   return (
     <div className="interaction-stats__cross">
       <div className="interaction-stats__cross-picker">
-        <Select value={x} style={{ flex: 1, minWidth: 160 }} optionList={optionList} onChange={(value) => setX(value as number)} />
+        <Select
+          value={x}
+          style={{ flex: 1, minWidth: 160 }}
+          optionList={optionList}
+          onChange={(value) => setX(value as number)}
+        />
         <span>×</span>
-        <Select value={y} style={{ flex: 1, minWidth: 160 }} optionList={optionList} onChange={(value) => setY(value as number)} />
+        <Select
+          value={y}
+          style={{ flex: 1, minWidth: 160 }}
+          optionList={optionList}
+          onChange={(value) => setY(value as number)}
+        />
       </div>
       {x === y ? (
         <Typography.Text type="warning">请选择两道不同的题目</Typography.Text>
@@ -186,8 +224,12 @@ function CrossAnalysis({ interactionId, questions }: Readonly<{
               <table className="interaction-stats__matrix">
                 <thead>
                   <tr>
-                    <th>{query.data.xLabel} \ {query.data.yLabel}</th>
-                    {query.data.columns.map((column) => <th key={column.value}>{column.label}</th>)}
+                    <th>
+                      {query.data.xLabel} \ {query.data.yLabel}
+                    </th>
+                    {query.data.columns.map((column) => (
+                      <th key={column.value}>{column.label}</th>
+                    ))}
                     <th>小计</th>
                   </tr>
                 </thead>
@@ -197,7 +239,8 @@ function CrossAnalysis({ interactionId, questions }: Readonly<{
                       <th scope="row">{row.label}</th>
                       {row.cells.map((cell, cellIndex) => (
                         <td key={query.data!.columns[cellIndex].value}>
-                          {cell.count}<span className="interaction-stats__muted"> · {cell.percent}%</span>
+                          {cell.count}
+                          <span className="interaction-stats__muted"> · {cell.percent}%</span>
                         </td>
                       ))}
                       <td>{row.total}</td>
@@ -232,7 +275,12 @@ function TrendView({ interactionId }: Readonly<{ interactionId: number }>) {
   ];
   return (
     <div className="interaction-stats__trend">
-      <Select value={days} style={{ width: 140 }} optionList={TREND_OPTIONS} onChange={(value) => setDays(value as number)} />
+      <Select
+        value={days}
+        style={{ width: 140 }}
+        optionList={TREND_OPTIONS}
+        onChange={(value) => setDays(value as number)}
+      />
       <ConfigurableTable
         size="small"
         bordered
@@ -250,7 +298,10 @@ function TrendView({ interactionId }: Readonly<{ interactionId: number }>) {
   );
 }
 
-export default function InteractionResultsSheet({ interaction, onClose }: Readonly<{
+export default function InteractionResultsSheet({
+  interaction,
+  onClose,
+}: Readonly<{
   interaction: CmsInteraction | null;
   onClose: () => void;
 }>) {

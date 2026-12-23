@@ -1,5 +1,10 @@
 import { fileContract } from '@zenith/shared/platform';
-import { AttachmentInstanceContext, AttachmentModeContext, FileCaptureContext, FilePreviewPresentationContext } from './contexts';
+import {
+  AttachmentInstanceContext,
+  AttachmentModeContext,
+  FileCaptureContext,
+  FilePreviewPresentationContext,
+} from './contexts';
 /**
  * 接入 Semi Form 的自定义控件：关联审批单 / 远程数据源 / 手写签名 / 人员 / 富文本 / 附件上传，
  * 以及现成组件（地区 / 部门 / 字典 / 颜色 / 评分）的 withField 包装。
@@ -11,14 +16,21 @@ import type { TextAreaProps } from '@douyinfe/semi-ui/lib/es/input/textarea';
 import type { WorkflowFormField, WorkflowRelationOption } from '@zenith/shared/workflow';
 import { workflowAttachmentContract } from '@zenith/shared/workflow';
 import FileAttachment from '@/components/FileAttachment';
-import { workflowFileToAttachment, uploadedFileToAttachment, type WorkflowUploadedFile } from '@/components/FileAttachment/utils';
+import {
+  workflowFileToAttachment,
+  uploadedFileToAttachment,
+  type WorkflowUploadedFile,
+} from '@/components/FileAttachment/utils';
 import RegionSelect from '@/components/RegionSelect';
 import { DepartmentTreeSelect, type DepartmentSelectProps } from '@/components/DepartmentSelect';
 import DictSelect from '@/components/DictSelect';
 import ColorPickerInput from '@/components/ColorPickerInput';
 import { UserSelectBase, type UserSelectProps } from '@/components/UserSelect';
 import type { RichTextEditorProps } from '@/components/RichTextEditor';
-import { useWorkflowDesignerRelationOptions, useWorkflowDesignerRemoteDataSourceOptions } from '@/hooks/queries/workflow-designer';
+import {
+  useWorkflowDesignerRelationOptions,
+  useWorkflowDesignerRemoteDataSourceOptions,
+} from '@/hooks/queries/workflow-designer';
 import { useWorkflowSelectableDepartments, useWorkflowSelectableUsers } from '@/hooks/queries/workflow-shared';
 import { departmentsToTreeData } from '@/hooks/queries/departments';
 import { urlOf } from '@/lib/contract-query';
@@ -31,15 +43,23 @@ import { buildDisabledDate } from './field-utils';
 // 移动审批、工作流发起/审批等承载本渲染器的入口不再静态背上编辑器
 const RichTextEditor = lazy(() => import('@/components/RichTextEditor'));
 
-type FormDateFieldProps = Pick<ComponentProps<typeof Form.DatePicker>,
+type FormDateFieldProps = Pick<
+  ComponentProps<typeof Form.DatePicker>,
   'rules' | 'disabled' | 'extraText' | 'labelAlign' | 'labelPosition' | 'labelWidth'
 > & { field: WorkflowFormField };
 
 export function FormDateField({ field, ...props }: Readonly<FormDateFieldProps>) {
   const withTime = dateFormatHasTime(field.dateFormat);
-  const type = field.type === 'dateRange'
-    ? (withTime ? 'dateTimeRange' : 'dateRange')
-    : (withTime ? 'dateTime' : dateFormatHasDay(field.dateFormat) ? 'date' : 'month');
+  const type =
+    field.type === 'dateRange'
+      ? withTime
+        ? 'dateTimeRange'
+        : 'dateRange'
+      : withTime
+        ? 'dateTime'
+        : dateFormatHasDay(field.dateFormat)
+          ? 'date'
+          : 'month';
   const placeholder = field.type === 'dateRange' ? undefined : (field.placeholder ?? `请选择${field.label}`);
   return (
     <Form.DatePicker
@@ -99,8 +119,9 @@ function RelationSelect({
     setActive(false);
   }, [relationDefinitionId]);
 
-  const selectedIds = (Array.isArray(value) ? value : value === undefined || value === null ? [] : [value])
-    .filter((v): v is number => typeof v === 'number');
+  const selectedIds = (Array.isArray(value) ? value : value === undefined || value === null ? [] : [value]).filter(
+    (v): v is number => typeof v === 'number',
+  );
   const optionList = [
     ...options.map((o) => ({ value: o.instanceId, label: formatRelationOption(o) })),
     ...selectedIds
@@ -111,9 +132,7 @@ function RelationSelect({
   const selectValue = multiple ? selectedIds : (selectedIds[0] ?? undefined);
   const handleChange = (nextValue: unknown) => {
     if (multiple) {
-      const values = Array.isArray(nextValue)
-        ? nextValue.map(Number).filter((id) => Number.isFinite(id))
-        : [];
+      const values = Array.isArray(nextValue) ? nextValue.map(Number).filter((id) => Number.isFinite(id)) : [];
       onChange?.(values.length > 0 ? values : undefined);
       return;
     }
@@ -132,8 +151,13 @@ function RelationSelect({
       multiple={multiple}
       filter
       remote
-      onSearch={(nextKeyword) => { setKeyword(nextKeyword); setActive(true); }}
-      onFocus={() => { setActive(true); }}
+      onSearch={(nextKeyword) => {
+        setKeyword(nextKeyword);
+        setActive(true);
+      }}
+      onFocus={() => {
+        setActive(true);
+      }}
       placeholder={loading ? '加载中...' : placeholder}
       disabled={disabled}
       showClear={showClear}
@@ -156,7 +180,15 @@ interface DataSourceSelectProps {
   style?: CSSProperties;
 }
 
-function DataSourceSelect({ value, onChange, dataSourceId, placeholder, disabled, showClear = true, style }: Readonly<DataSourceSelectProps>) {
+function DataSourceSelect({
+  value,
+  onChange,
+  dataSourceId,
+  placeholder,
+  disabled,
+  showClear = true,
+  style,
+}: Readonly<DataSourceSelectProps>) {
   const [keyword, setKeyword] = useState('');
   const [active, setActive] = useState(false);
   const optionsQuery = useWorkflowDesignerRemoteDataSourceOptions(
@@ -183,8 +215,13 @@ function DataSourceSelect({ value, onChange, dataSourceId, placeholder, disabled
       onChange={(v) => onChange?.((v as string) ?? undefined)}
       filter
       remote
-      onSearch={(nextKeyword) => { setKeyword(nextKeyword); setActive(true); }}
-      onFocus={() => { setActive(true); }}
+      onSearch={(nextKeyword) => {
+        setKeyword(nextKeyword);
+        setActive(true);
+      }}
+      onFocus={() => {
+        setActive(true);
+      }}
       placeholder={loading ? '加载中...' : placeholder}
       disabled={disabled}
       showClear={showClear}
@@ -197,7 +234,11 @@ function DataSourceSelect({ value, onChange, dataSourceId, placeholder, disabled
 // 签名数据源留在独立懒加载边界内，普通表单不提前请求个人签名。
 const SignatureField = lazy(() => import('@/components/signature/SignatureField'));
 function SignatureFieldControl(props: Readonly<SignatureFieldProps>) {
-  return <Suspense fallback={<Spin size="small" />}><SignatureField {...props} /></Suspense>;
+  return (
+    <Suspense fallback={<Spin size="small" />}>
+      <SignatureField {...props} />
+    </Suspense>
+  );
 }
 
 // Suspense 收在字段内部：编辑器 chunk 加载期间只有该字段显示占位，不打断整表单渲染
@@ -205,7 +246,16 @@ function RichTextEditorField(props: Readonly<RichTextEditorProps>) {
   return (
     <Suspense
       fallback={
-        <div style={{ height: 320, display: 'flex', alignItems: 'center', justifyContent: 'center', border: '1px solid var(--semi-color-border)', borderRadius: 'var(--semi-border-radius-small)' }}>
+        <div
+          style={{
+            height: 320,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            border: '1px solid var(--semi-color-border)',
+            borderRadius: 'var(--semi-border-radius-small)',
+          }}
+        >
           <Spin />
         </div>
       }
@@ -252,17 +302,29 @@ interface FileUploadInputProps {
   maxSizeMb?: number;
 }
 
-function FileUploadInput({ value, onChange, disabled, isImage, limit, accept, maxSizeMb }: Readonly<FileUploadInputProps>) {
+function FileUploadInput({
+  value,
+  onChange,
+  disabled,
+  isImage,
+  limit,
+  accept,
+  maxSizeMb,
+}: Readonly<FileUploadInputProps>) {
   const instanceId = useContext(AttachmentInstanceContext);
   const attachmentMode = useContext(AttachmentModeContext);
   const previewPresentation = useContext(FilePreviewPresentationContext);
   const capture = useContext(FileCaptureContext);
   const files = Array.isArray(value) ? value : [];
-  const attachments = files.map((f, i) => attachmentMode === 'workflow' ? workflowFileToAttachment(f, i) : uploadedFileToAttachment(f, i));
+  const attachments = files.map((f, i) =>
+    attachmentMode === 'workflow' ? workflowFileToAttachment(f, i) : uploadedFileToAttachment(f, i),
+  );
 
   if (disabled) {
     if (files.length === 0) return <Typography.Text type="tertiary">（无附件）</Typography.Text>;
-    return <FileAttachment mode="view" value={attachments} showTitle={false} previewPresentation={previewPresentation} />;
+    return (
+      <FileAttachment mode="view" value={attachments} showTitle={false} previewPresentation={previewPresentation} />
+    );
   }
 
   return (
@@ -279,26 +341,46 @@ function FileUploadInput({ value, onChange, disabled, isImage, limit, accept, ma
       uploadData={attachmentMode === 'workflow' && instanceId ? { instanceId } : undefined}
       previewPresentation={previewPresentation}
       capture={capture}
-      onChange={(items) => onChange?.(items.map((a) => ({
-        fileId: a.fileId,
-        name: a.file.originalName,
-        url: a.file.url,
-        size: a.file.size,
-      })))}
+      onChange={(items) =>
+        onChange?.(
+          items.map((a) => ({
+            fileId: a.fileId,
+            name: a.file.originalName,
+            url: a.file.url,
+            size: a.file.size,
+          })),
+        )
+      }
     />
   );
 }
 
 // Semi Form 通过 insetLabel 传递内嵌标签，TextArea 本身不会渲染它。
-function InsetTextArea({ insetLabel, insetLabelId, ...props }: Readonly<TextAreaProps & {
-  insetLabel?: ReactNode;
-  insetLabelId?: string;
-}>) {
+function InsetTextArea({
+  insetLabel,
+  insetLabelId,
+  ...props
+}: Readonly<
+  TextAreaProps & {
+    insetLabel?: ReactNode;
+    insetLabelId?: string;
+  }
+>) {
   if (!insetLabel) return <TextArea {...props} />;
 
   return (
-    <div style={{ display: 'flex', alignItems: 'flex-start', borderRadius: 'var(--semi-border-radius-small)', background: 'var(--semi-color-fill-0)' }}>
-      <span id={insetLabelId} style={{ padding: '7px 8px', maxWidth: '40%', overflowWrap: 'anywhere', color: 'var(--semi-color-text-2)' }}>
+    <div
+      style={{
+        display: 'flex',
+        alignItems: 'flex-start',
+        borderRadius: 'var(--semi-border-radius-small)',
+        background: 'var(--semi-color-fill-0)',
+      }}
+    >
+      <span
+        id={insetLabelId}
+        style={{ padding: '7px 8px', maxWidth: '40%', overflowWrap: 'anywhere', color: 'var(--semi-color-text-2)' }}
+      >
         {insetLabel}
       </span>
       <TextArea {...props} style={{ ...props.style, flex: 1, minWidth: 0 }} />

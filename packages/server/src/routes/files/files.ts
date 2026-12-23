@@ -4,18 +4,49 @@ import { setAuditAfterData, setAuditBeforeData } from '../../middleware/guard';
 import { defineContractRoute } from '../../lib/contract-route';
 import { ErrorResponse, errBody, jsonContent, okBody, validationHook } from '../../lib/openapi-schemas';
 
-
-
-
 import { extractBucketName, readStoredFile } from '../../lib/file-storage';
 import { parseRangeHeader, rangeNotSatisfiable, supportsRange, rangeContentHeaders } from '../../lib/http-range';
 import { attachmentDisposition, inlineOrAttachmentDisposition } from '../../lib/content-disposition';
 import { mountCrud } from '../_crud';
 import { lazyService } from '../../lib/lazy-service';
-const { getStoredFileForRead, listManagedFiles, getManagedFile, uploadManagedFileFromBody, deleteManagedFile, batchDeleteFiles, getManagedFilesBeforeAudit, batchDownloadFilesAsZip, browseStorageFiles, getFileStats, getFileAccessUrl, findReusableFileByHash } = lazyService(() => import('../../services/files/files.service'));
-const { initChunkUpload, uploadChunk, completeChunkUpload, getUploadStatus, abortChunkUpload } = lazyService(() => import('../../services/files/upload-sessions.service'));
-const { abortDirectUpload, acknowledgeBusinessUploadPart, acknowledgeDirectUploadPart, abortBusinessUpload, completeDirectUpload, createDirectUpload, getBusinessUploadPartUrl, getBusinessUploadStatus, getDirectUploadPartUrl, getDirectUploadStatus } = lazyService(() => import('../../services/files/direct-uploads.service'));
-const { browseStorageObjects, getStorageObjectAccessUrl, readStorageObject, registerStorageObject, registerStorageObjects, removeStorageObject, removeStorageObjects } = lazyService(() => import('../../services/files/storage-browse.service'));
+const {
+  getStoredFileForRead,
+  listManagedFiles,
+  getManagedFile,
+  uploadManagedFileFromBody,
+  deleteManagedFile,
+  batchDeleteFiles,
+  getManagedFilesBeforeAudit,
+  batchDownloadFilesAsZip,
+  browseStorageFiles,
+  getFileStats,
+  getFileAccessUrl,
+  findReusableFileByHash,
+} = lazyService(() => import('../../services/files/files.service'));
+const { initChunkUpload, uploadChunk, completeChunkUpload, getUploadStatus, abortChunkUpload } = lazyService(
+  () => import('../../services/files/upload-sessions.service'),
+);
+const {
+  abortDirectUpload,
+  acknowledgeBusinessUploadPart,
+  acknowledgeDirectUploadPart,
+  abortBusinessUpload,
+  completeDirectUpload,
+  createDirectUpload,
+  getBusinessUploadPartUrl,
+  getBusinessUploadStatus,
+  getDirectUploadPartUrl,
+  getDirectUploadStatus,
+} = lazyService(() => import('../../services/files/direct-uploads.service'));
+const {
+  browseStorageObjects,
+  getStorageObjectAccessUrl,
+  readStorageObject,
+  registerStorageObject,
+  registerStorageObjects,
+  removeStorageObject,
+  removeStorageObjects,
+} = lazyService(() => import('../../services/files/storage-browse.service'));
 const { recordCmsDownloadResponse } = lazyService(() => import('../../services/cms/cms-telemetry-download'));
 
 const filesRouter = new OpenAPIHono({ defaultHook: validationHook });
@@ -44,9 +75,11 @@ const contentRoute = defineContractRoute(fileContract.content, {
     if (range === 'invalid') return rangeNotSatisfiable(file.size, cacheHeaders);
     const ifNoneMatch = c.req.header('if-none-match');
     const ifModifiedSince = c.req.header('if-modified-since');
-    const notModified = !range && (ifNoneMatch
-      ? ifNoneMatch.split(',').some((t) => t.trim() === etag)
-      : !!ifModifiedSince && new Date(ifModifiedSince).getTime() >= lastModifiedMs);
+    const notModified =
+      !range &&
+      (ifNoneMatch
+        ? ifNoneMatch.split(',').some((t) => t.trim() === etag)
+        : !!ifModifiedSince && new Date(ifModifiedSince).getTime() >= lastModifiedMs);
     if (notModified) {
       return new Response(null, { status: 304, headers: cacheHeaders });
     }
@@ -86,7 +119,10 @@ const browseStorageRoute = defineContractRoute(fileContract.browseStorage, {
 });
 
 const storageObjectAccessUrlRoute = defineContractRoute(fileContract.storageObjectAccessUrl, {
-  responses: { 403: { content: jsonContent(ErrorResponse), description: '对象不在浏览范围内' }, 404: { content: jsonContent(ErrorResponse), description: '对象不存在' } },
+  responses: {
+    403: { content: jsonContent(ErrorResponse), description: '对象不在浏览范围内' },
+    404: { content: jsonContent(ErrorResponse), description: '对象不存在' },
+  },
   handler: async (c) => c.json(okBody(await getStorageObjectAccessUrl(c.req.valid('query'))), 200),
 });
 
@@ -109,13 +145,17 @@ const storageObjectContentRoute = defineContractRoute(fileContract.storageObject
     };
     const range = supportsRange(object.config.provider) ? parseRangeHeader(c.req.header('range'), object.size) : null;
     if (range === 'invalid') return rangeNotSatisfiable(object.size, cacheHeaders);
-    const storedFile = await readStoredFile({
-      objectKey: object.key,
-      bucketName: extractBucketName(object.config),
-      provider: object.config.provider,
-      mimeType: object.mimeType,
-      originalName: object.originalName,
-    }, object.config, range ?? undefined);
+    const storedFile = await readStoredFile(
+      {
+        objectKey: object.key,
+        bucketName: extractBucketName(object.config),
+        provider: object.config.provider,
+        mimeType: object.mimeType,
+        originalName: object.originalName,
+      },
+      object.config,
+      range ?? undefined,
+    );
     return new Response(storedFile.stream, {
       status: range ? 206 : 200,
       headers: {
@@ -131,7 +171,10 @@ const storageObjectContentRoute = defineContractRoute(fileContract.storageObject
 });
 
 const registerStorageObjectRoute = defineContractRoute(fileContract.registerStorageObject, {
-  responses: { 400: { content: jsonContent(ErrorResponse), description: '对象不合法或存储不支持' }, 409: { content: jsonContent(ErrorResponse), description: '对象已收录' } },
+  responses: {
+    400: { content: jsonContent(ErrorResponse), description: '对象不合法或存储不支持' },
+    409: { content: jsonContent(ErrorResponse), description: '对象已收录' },
+  },
   handler: async (c) => c.json(okBody(await registerStorageObject(c.req.valid('json')), '收录成功'), 200),
 });
 
@@ -164,7 +207,7 @@ const uploadRoute = defineContractRoute(fileContract.upload, {
   handler: async (c) => {
     const body = await c.req.parseBody({ all: true });
     const fileValues = Array.isArray(body.file) ? body.file : [body.file];
-    const visibility = body.visibility === 'restricted' ? 'restricted' as const : undefined;
+    const visibility = body.visibility === 'restricted' ? ('restricted' as const) : undefined;
     const results = await Promise.all(fileValues.map((f) => uploadManagedFileFromBody(f, { visibility })));
     return c.json(okBody(results, `成功上传 ${results.length} 个文件`), 200);
   },
@@ -251,7 +294,8 @@ const directUploadStatusRoute = defineContractRoute(fileContract.directUploadSta
 
 const directUploadCompleteRoute = defineContractRoute(fileContract.directUploadComplete, {
   responses: { 400: { content: jsonContent(ErrorResponse), description: '对象校验失败或会话已结束' } },
-  handler: async (c) => c.json(okBody(await completeDirectUpload(c.req.valid('param').uploadId, c.req.valid('json')), '上传成功'), 200),
+  handler: async (c) =>
+    c.json(okBody(await completeDirectUpload(c.req.valid('param').uploadId, c.req.valid('json')), '上传成功'), 200),
 });
 
 const directUploadAbortRoute = defineContractRoute(fileContract.directUploadAbort, {
@@ -310,11 +354,16 @@ const batchDownloadRoute = defineContractRoute(fileContract.batchDownload, {
   },
 });
 
-mountCrud(filesRouter, fileContract,
+mountCrud(
+  filesRouter,
+  fileContract,
   { list: listManagedFiles, get: getManagedFile, remove: deleteManagedFile },
   {
     exclude: ['removeBatch'],
-    responses: { detail: { 404: { content: jsonContent(ErrorResponse), description: '文件不存在' } }, remove: { 404: { content: jsonContent(ErrorResponse), description: '文件不存在' } } },
+    responses: {
+      detail: { 404: { content: jsonContent(ErrorResponse), description: '文件不存在' } },
+      remove: { 404: { content: jsonContent(ErrorResponse), description: '文件不存在' } },
+    },
   },
   [
     contentRoute,

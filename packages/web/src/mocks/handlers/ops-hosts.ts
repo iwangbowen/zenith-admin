@@ -149,7 +149,11 @@ export const opsHostHandlers = [
   mock(opsHostContract.test, ({ params, ok }) => {
     const host = findHost(params.id);
     return host
-      ? ok({ ok: host.status !== 'offline', message: host.status === 'offline' ? 'SSH 连接超时' : '连接成功', latencyMs: host.status === 'offline' ? null : 32 })
+      ? ok({
+          ok: host.status !== 'offline',
+          message: host.status === 'offline' ? 'SSH 连接超时' : '连接成功',
+          latencyMs: host.status === 'offline' ? null : 32,
+        })
       : notFound('主机不存在', { status: 404 });
   }),
   mock(opsHostContract.probe, ({ params, ok }) => {

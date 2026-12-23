@@ -34,12 +34,17 @@ const dbMock = vi.mocked(db);
 function createChain(result: unknown[]): any {
   const chain: Record<string, unknown> = {};
   for (const m of ['from', 'where', 'limit']) chain[m] = vi.fn(() => chain);
-  chain.then = (resolve: (v: unknown) => unknown, reject?: (e: unknown) => unknown) => Promise.resolve(result).then(resolve, reject);
+  chain.then = (resolve: (v: unknown) => unknown, reject?: (e: unknown) => unknown) =>
+    Promise.resolve(result).then(resolve, reject);
   return chain;
 }
 
 function allLogged(): string {
-  return [...vi.mocked(logger.warn).mock.calls, ...vi.mocked(logger.info).mock.calls, ...vi.mocked(logger.error).mock.calls]
+  return [
+    ...vi.mocked(logger.warn).mock.calls,
+    ...vi.mocked(logger.info).mock.calls,
+    ...vi.mocked(logger.error).mock.calls,
+  ]
     .map((c) => c.map((x) => (typeof x === 'string' ? x : JSON.stringify(x))).join(' '))
     .join('\n');
 }
@@ -52,7 +57,9 @@ function issuedCode(): string {
 
 function mockProviderConfigured(success: boolean) {
   vi.mocked(findDefaultSmsConfig).mockResolvedValue({ provider: 'aliyun' } as never);
-  dbMock.select.mockReturnValueOnce(createChain([{ id: 1, content: '您的验证码是 {{code}}', provider: 'aliyun', status: 'enabled' }]));
+  dbMock.select.mockReturnValueOnce(
+    createChain([{ id: 1, content: '您的验证码是 {{code}}', provider: 'aliyun', status: 'enabled' }]),
+  );
   vi.mocked(sendSmsByProvider).mockResolvedValue({ success } as never);
 }
 
@@ -104,7 +111,9 @@ describe('sendMemberSmsCode', () => {
 
   it('非开发模式 + 服务商抛异常 → 502（异常不冒泡为 500）', async () => {
     vi.mocked(findDefaultSmsConfig).mockResolvedValue({ provider: 'aliyun' } as never);
-    dbMock.select.mockReturnValueOnce(createChain([{ id: 1, content: '{{code}}', provider: 'aliyun', status: 'enabled' }]));
+    dbMock.select.mockReturnValueOnce(
+      createChain([{ id: 1, content: '{{code}}', provider: 'aliyun', status: 'enabled' }]),
+    );
     vi.mocked(sendSmsByProvider).mockRejectedValue(new Error('network down'));
     await expect(sendMemberSmsCode('13800138000', 'login')).rejects.toMatchObject({ status: 502 });
   });

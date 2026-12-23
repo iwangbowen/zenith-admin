@@ -39,7 +39,10 @@ function invalidateMyApps(qc: QueryClient) {
 
 /** 可调试的开放 API 端点目录（由服务端按实际路由派生，属低频字典型数据） */
 export function useDebugEndpoints() {
-  return useApiQuery(developerAppContract.debugEndpoints, { staleTime: LOOKUP_STALE_TIME, requestOptions: { silent: true } });
+  return useApiQuery(developerAppContract.debugEndpoints, {
+    staleTime: LOOKUP_STALE_TIME,
+    requestOptions: { silent: true },
+  });
 }
 
 export function useMyAppList(params: MyAppListParams) {
@@ -65,7 +68,11 @@ export function useMyAppListAll() {
 }
 
 export function useMyAppDetail(id: number | undefined, enabled = true) {
-  return useApiQuery(developerAppContract.detail, { params: { id: id ?? 0 } }, { enabled: enabled && id !== undefined });
+  return useApiQuery(
+    developerAppContract.detail,
+    { params: { id: id ?? 0 } },
+    { enabled: enabled && id !== undefined },
+  );
 }
 
 /** 无 id 走创建（POST，返回含一次性 clientSecret），有 id 走更新（PUT） */
@@ -88,10 +95,14 @@ export function useRotateMyAppSecret() {
 }
 
 export function useMyAppQuota(id: number | undefined, enabled = true) {
-  return useApiQuery(developerAppContract.quotaUsage, { params: { id: id ?? 0 } }, {
-    enabled: enabled && id !== undefined,
-    refetchInterval: 10_000,
-  });
+  return useApiQuery(
+    developerAppContract.quotaUsage,
+    { params: { id: id ?? 0 } },
+    {
+      enabled: enabled && id !== undefined,
+      refetchInterval: 10_000,
+    },
+  );
 }
 
 /** 在线调试只读取网关响应，不改变任何缓存 */

@@ -46,7 +46,9 @@ const redisMock = vi.mocked(redis);
 
 /** 以指定管理员身份发起请求（tenantId 参与身份，多租户下防跨租户碰撞） */
 function asAdmin(userId: number, tenantId: number | null = null) {
-  vi.mocked(currentUserOrNull).mockReturnValue({ userId, username: `u${userId}`, tenantId } as ReturnType<typeof currentUserOrNull>);
+  vi.mocked(currentUserOrNull).mockReturnValue({ userId, username: `u${userId}`, tenantId } as ReturnType<
+    typeof currentUserOrNull
+  >);
   vi.mocked(currentMemberOrNull).mockReturnValue(undefined);
 }
 
@@ -70,16 +72,21 @@ function placeholderKey(callIndex = 0): string {
 function buildApp(opts: IdempotencyOptions = {}, status = 200, openAppKey?: string, consumeBody = false) {
   const app = new Hono();
   const handler = vi.fn();
-  app.post('/orders', async (c, next) => {
-    // oxlint-disable-next-line typescript/no-explicit-any
-    if (openAppKey) c.set('openApp', { clientId: openAppKey } as any);
-    if (consumeBody) await c.req.json();
-    await next();
-  }, idempotencyGuard(opts), (c) => {
-    handler();
-    // oxlint-disable-next-line typescript/no-explicit-any
-    return c.json({ code: 0, message: 'success', data: { orderNo: 'PO-1' } }, status as any);
-  });
+  app.post(
+    '/orders',
+    async (c, next) => {
+      // oxlint-disable-next-line typescript/no-explicit-any
+      if (openAppKey) c.set('openApp', { clientId: openAppKey } as any);
+      if (consumeBody) await c.req.json();
+      await next();
+    },
+    idempotencyGuard(opts),
+    (c) => {
+      handler();
+      // oxlint-disable-next-line typescript/no-explicit-any
+      return c.json({ code: 0, message: 'success', data: { orderNo: 'PO-1' } }, status as any);
+    },
+  );
   return { app, handler };
 }
 
@@ -217,8 +224,16 @@ describe('idempotencyGuard - 自动指纹模式', () => {
 
   it('查询串不同的请求产生不同指纹（开放 API 的 siteCode 等目标参数）', async () => {
     const { app } = buildApp();
-    await app.request('/orders?siteCode=main', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
-    await app.request('/orders?siteCode=tech', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    await app.request('/orders?siteCode=main', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{}',
+    });
+    await app.request('/orders?siteCode=tech', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{}',
+    });
 
     expect(redisMock.set.mock.calls[0][0]).not.toBe(redisMock.set.mock.calls[1][0]);
   });
@@ -277,7 +292,9 @@ describe('idempotencyGuard - 请求内容一致性', () => {
   });
 
   it('业务异常和缓存结算异常不会再次执行业务', async () => {
-    const handler = vi.fn(() => { throw new Error('business failure'); });
+    const handler = vi.fn(() => {
+      throw new Error('business failure');
+    });
     const app = new Hono();
     app.onError((_err, c) => c.json({ code: 500 }, 500));
     app.post('/orders', idempotencyGuard(), handler);

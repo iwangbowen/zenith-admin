@@ -39,7 +39,11 @@ export default function WorkflowLaunchPage() {
     if (!next) return;
     const { launchSnapshot: _consumed, ...remainingState } = location.state as Record<string, unknown>;
     void _consumed;
-    void navigate({ href: `${location.pathname}${location.search}${location.hash}`, replace: true, state: toHistoryState(remainingState) });
+    void navigate({
+      href: `${location.pathname}${location.search}${location.hash}`,
+      replace: true,
+      state: toHistoryState(remainingState),
+    });
   }, [defId, location.hash, location.pathname, location.search, location.state, navigate]);
   const submitNonceRef = useRef<string>('');
   // 深链发起页从「已发布定义」取数：与发起工作台同源，仅需发起权限
@@ -60,7 +64,10 @@ export default function WorkflowLaunchPage() {
 
   const handleSubmit = async (asDraft: boolean) => {
     if (!def) return;
-    const result = await launchFormRef.current?.collectFormData({ requireInitiatorApprovers: !asDraft, validateForm: !asDraft });
+    const result = await launchFormRef.current?.collectFormData({
+      requireInitiatorApprovers: !asDraft,
+      validateForm: !asDraft,
+    });
     if (!result) return;
     const { values, formData } = result;
     if (!asDraft && !submitNonceRef.current) submitNonceRef.current = crypto.randomUUID();
@@ -88,7 +95,10 @@ export default function WorkflowLaunchPage() {
     setSnapshot(undefined);
     leaveGuard.allowNavigation(() => {
       if (!asDraft && newId) {
-        void navigate({ href: `/workflow/instance/${newId}`, state: toHistoryState({ tabTitle: String(values.title ?? '流程详情') }) });
+        void navigate({
+          href: `/workflow/instance/${newId}`,
+          state: toHistoryState({ tabTitle: String(values.title ?? '流程详情') }),
+        });
       } else {
         void navigate({ href: '/workflow/instances' });
       }
@@ -101,7 +111,13 @@ export default function WorkflowLaunchPage() {
     return <PageLoading inline />;
   }
   if (definitionsQuery.isError) {
-    return <Empty title="流程加载失败" description="请重试获取流程定义" style={{ padding: 60 }}><Button loading={loading} onClick={() => void definitionsQuery.refetch()}>重试</Button></Empty>;
+    return (
+      <Empty title="流程加载失败" description="请重试获取流程定义" style={{ padding: 60 }}>
+        <Button loading={loading} onClick={() => void definitionsQuery.refetch()}>
+          重试
+        </Button>
+      </Empty>
+    );
   }
   if (!Number.isFinite(defId) || (!loading && !def)) {
     return <Empty title="流程定义不存在或未发布" style={{ padding: 60 }} />;
@@ -114,20 +130,35 @@ export default function WorkflowLaunchPage() {
       </Typography.Title>
 
       <div style={{ flex: 1, minHeight: 0 }}>
-        {def && <WorkflowLaunchForm key={`${def.id}-${snapshot ? 'transferred' : 'new'}`} ref={launchFormRef} def={def} container="tab"
-          initialTitle={snapshot?.values.title}
-          initialPriority={snapshot?.values.priority}
-          initialCcUserIds={snapshot?.values.ccUserIds}
-          initialFormData={snapshot?.formData}
-          initialSelectedInitiatorApprovers={snapshot?.selectedInitiatorApprovers}
-          initialDirty={snapshot?.dirty}
-        />}
+        {def && (
+          <WorkflowLaunchForm
+            key={`${def.id}-${snapshot ? 'transferred' : 'new'}`}
+            ref={launchFormRef}
+            def={def}
+            container="tab"
+            initialTitle={snapshot?.values.title}
+            initialPriority={snapshot?.values.priority}
+            initialCcUserIds={snapshot?.values.ccUserIds}
+            initialFormData={snapshot?.formData}
+            initialSelectedInitiatorApprovers={snapshot?.selectedInitiatorApprovers}
+            initialDirty={snapshot?.dirty}
+          />
+        )}
       </div>
 
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
         <Button onClick={() => void navigate({ href: '/workflow/launchpad' })}>取消</Button>
-        <Button loading={savingDraft} disabled={submitting || isExternal} onClick={() => void handleSubmit(true)}>保存草稿</Button>
-        <Button type="primary" loading={submitting} disabled={savingDraft || isExternal} onClick={() => void handleSubmit(false)}>提交</Button>
+        <Button loading={savingDraft} disabled={submitting || isExternal} onClick={() => void handleSubmit(true)}>
+          保存草稿
+        </Button>
+        <Button
+          type="primary"
+          loading={submitting}
+          disabled={savingDraft || isExternal}
+          onClick={() => void handleSubmit(false)}
+        >
+          提交
+        </Button>
       </div>
     </div>
   );

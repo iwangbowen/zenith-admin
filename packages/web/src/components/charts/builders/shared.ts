@@ -1,5 +1,13 @@
 import type { ChartPalette } from '../palette';
-import { axisNumber, axisText, compactCount, datumNumber, datumText, makeCommonTooltip, type ChartDatum } from '../helpers';
+import {
+  axisNumber,
+  axisText,
+  compactCount,
+  datumNumber,
+  datumText,
+  makeCommonTooltip,
+  type ChartDatum,
+} from '../helpers';
 
 export interface AxisFormatters {
   /** x 轴标签格式化（band 轴） */
@@ -39,7 +47,8 @@ export function linearAxis(orient: 'bottom' | 'left' | 'right', palette: ChartPa
     grid: { visible: true, style: { stroke: palette.grid, lineDash: [3, 4], lineWidth: 1 } },
     label: {
       style: { fill: palette.text2, fontSize: 12 },
-      formatMethod: (value: string | string[]) => (format ? format(axisNumber(value)) : compactCount(axisNumber(value))),
+      formatMethod: (value: string | string[]) =>
+        format ? format(axisNumber(value)) : compactCount(axisNumber(value)),
     },
   };
 }
@@ -80,12 +89,22 @@ export function categoryTooltipSpec(o: {
     ...makeCommonTooltip(o.palette),
     mark: {
       title: { value: (datum?: ChartDatum) => datumText(datum, o.categoryField) },
-      content: [{ key: o.tooltipKey ?? '数值', value: (datum?: ChartDatum) => o.valueFmt(datumNumber(datum, o.valueField)) }],
+      content: [
+        { key: o.tooltipKey ?? '数值', value: (datum?: ChartDatum) => o.valueFmt(datumNumber(datum, o.valueField)) },
+      ],
     },
   };
 }
 /** 折线/面积/柱状图共用的 tooltip spec（多系列 dimension + 单系列 mark） */
-export function cartesianTooltipSpec({ palette, multi, xField, singleName, singleField, valueFmt, titleFmt }: CartesianTooltipOptions) {
+export function cartesianTooltipSpec({
+  palette,
+  multi,
+  xField,
+  singleName,
+  singleField,
+  valueFmt,
+  titleFmt,
+}: CartesianTooltipOptions) {
   return {
     ...makeCommonTooltip(palette),
     ...(multi
@@ -102,14 +121,17 @@ export function cartesianTooltipSpec({ palette, multi, xField, singleName, singl
             content: [
               {
                 key: (datum?: ChartDatum) => datumText(datum, '__type'),
-                value: (datum?: ChartDatum) => valueFmt(datumNumber(datum, '__value'), datumText(datum, '__type'), datum),
+                value: (datum?: ChartDatum) =>
+                  valueFmt(datumNumber(datum, '__value'), datumText(datum, '__type'), datum),
               },
             ],
           },
         }
       : {
           mark: {
-            title: { value: (datum?: ChartDatum) => (titleFmt ? titleFmt(datumText(datum, xField)) : datumText(datum, xField)) },
+            title: {
+              value: (datum?: ChartDatum) => (titleFmt ? titleFmt(datumText(datum, xField)) : datumText(datum, xField)),
+            },
             content: [
               {
                 key: singleName,

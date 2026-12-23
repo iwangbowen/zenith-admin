@@ -12,12 +12,16 @@ export function getChatNotifyPrefs(): ChatNotifyPrefs {
   try {
     const raw = localStorage.getItem(KEY);
     if (raw) return { ...DEFAULTS, ...(JSON.parse(raw) as Partial<ChatNotifyPrefs>) };
-  } catch { /* ignore */ }
+  } catch {
+    /* ignore */
+  }
   return { ...DEFAULTS };
 }
 
 export function setChatNotifyPrefs(prefs: ChatNotifyPrefs): void {
   try {
     localStorage.setItem(KEY, JSON.stringify(prefs));
-  } catch { /* ignore */ }
+  } catch {
+    /* ignore */
+  }
 }

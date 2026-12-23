@@ -1,14 +1,23 @@
 import type { RetentionPolicyDefinition } from './types';
 
-
 export const PAYMENT_POLICIES_HEAD: readonly RetentionPolicyDefinition[] = [
   {
-    key: 'payment_recon_runs', title: '支付对账运行历史', module: '支付中心', tableName: 'payment_recon_runs',
-    timeColumn: 'created_at', defaultDays: 3650, description: '对账运行输入快照、规则版本和结果，用于财务追溯。',
+    key: 'payment_recon_runs',
+    title: '支付对账运行历史',
+    module: '支付中心',
+    tableName: 'payment_recon_runs',
+    timeColumn: 'created_at',
+    defaultDays: 3650,
+    description: '对账运行输入快照、规则版本和结果，用于财务追溯。',
   },
   {
-    key: 'payment_recon_case_events', title: '支付差异案件事件', module: '支付中心', tableName: 'payment_recon_case_events',
-    timeColumn: 'created_at', defaultDays: 3650, description: '差异案件追加式调查、审批与处置历史。',
+    key: 'payment_recon_case_events',
+    title: '支付差异案件事件',
+    module: '支付中心',
+    tableName: 'payment_recon_case_events',
+    timeColumn: 'created_at',
+    defaultDays: 3650,
+    description: '差异案件追加式调查、审批与处置历史。',
   },
 ];
 
@@ -32,5 +41,4 @@ export const PAYMENT_POLICIES: readonly RetentionPolicyDefinition[] = [
     defaultDays: 365,
     description: '支付风控规则命中流水。',
   },
-
 ];

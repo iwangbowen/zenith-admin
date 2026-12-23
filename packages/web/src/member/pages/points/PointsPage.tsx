@@ -15,7 +15,12 @@ export default function PointsPage() {
     <MemberPage title="我的积分" showBack noTabbar>
       <StatGrid minItemWidth={150} gap={16} style={{ marginBottom: 20 }}>
         <StatCard
-          label={<><Coins size={13} color="var(--m-primary)" />当前积分</>}
+          label={
+            <>
+              <Coins size={13} color="var(--m-primary)" />
+              当前积分
+            </>
+          }
           value={account?.balance ?? '—'}
           accent
         />
@@ -24,8 +29,12 @@ export default function PointsPage() {
       </StatGrid>
 
       {nextExpiry && (
-        <Banner type="warning" closeIcon={null} style={{ marginBottom: 20 }}
-          description={`${nextExpiry.amount} 积分将于 ${nextExpiry.expiresAt} 到期。`} />
+        <Banner
+          type="warning"
+          closeIcon={null}
+          style={{ marginBottom: 20 }}
+          description={`${nextExpiry.amount} 积分将于 ${nextExpiry.expiresAt} 到期。`}
+        />
       )}
 
       <div className="mc-card-title">积分明细</div>

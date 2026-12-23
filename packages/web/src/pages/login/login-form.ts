@@ -22,7 +22,11 @@ export type FieldRules<T extends Record<string, string>> = Partial<Record<keyof 
 type FieldErrors<T extends Record<string, string>> = Partial<Record<keyof T & string, string>>;
 type Touched<T extends Record<string, string>> = Partial<Record<keyof T & string, boolean>>;
 
-function validateField<T extends Record<string, string>>(value: string, rules: FieldRule<T>[], values: T): string | undefined {
+function validateField<T extends Record<string, string>>(
+  value: string,
+  rules: FieldRule<T>[],
+  values: T,
+): string | undefined {
   for (const rule of rules) {
     if (rule.required && value.trim() === '') return rule.message;
     const custom = rule.validator?.(value, values);
@@ -57,27 +61,36 @@ export function useLoginForm<T extends Record<string, string>>(initial: T, rules
   }, []);
 
   /** 按当前值校验单个字段并写入错误；返回是否通过 */
-  const validateOne = useCallback((name: keyof T & string, snapshot: T = valuesRef.current): boolean => {
-    const message = validateField(snapshot[name] ?? '', rules[name] ?? [], snapshot);
-    writeError(name, message);
-    return !message;
-  }, [rules, writeError]);
+  const validateOne = useCallback(
+    (name: keyof T & string, snapshot: T = valuesRef.current): boolean => {
+      const message = validateField(snapshot[name] ?? '', rules[name] ?? [], snapshot);
+      writeError(name, message);
+      return !message;
+    },
+    [rules, writeError],
+  );
 
-  const setValue = useCallback((name: keyof T & string, value: string) => {
-    const next = { ...valuesRef.current, [name]: value } as T;
-    valuesRef.current = next;
-    setValues(next);
-    setFormError(null);
-    if (touchedRef.current[name] || errorsRef.current[name]) validateOne(name, next);
-  }, [validateOne]);
+  const setValue = useCallback(
+    (name: keyof T & string, value: string) => {
+      const next = { ...valuesRef.current, [name]: value } as T;
+      valuesRef.current = next;
+      setValues(next);
+      setFormError(null);
+      if (touchedRef.current[name] || errorsRef.current[name]) validateOne(name, next);
+    },
+    [validateOne],
+  );
 
-  const touch = useCallback((name: keyof T & string) => {
-    if (!touchedRef.current[name]) {
-      touchedRef.current = { ...touchedRef.current, [name]: true };
-      setTouched(touchedRef.current);
-    }
-    validateOne(name);
-  }, [validateOne]);
+  const touch = useCallback(
+    (name: keyof T & string) => {
+      if (!touchedRef.current[name]) {
+        touchedRef.current = { ...touchedRef.current, [name]: true };
+        setTouched(touchedRef.current);
+      }
+      validateOne(name);
+    },
+    [validateOne],
+  );
 
   /** 校验全部字段：通过返回当前值，否则写入错误并返回 null */
   const validate = useCallback((): T | null => {
@@ -107,12 +120,15 @@ export function useLoginForm<T extends Record<string, string>>(initial: T, rules
   }, [initial]);
 
   /** 展开到 `LoginField`：`{...form.field('username')}` */
-  const field = useCallback((name: keyof T & string) => ({
-    value: values[name] ?? '',
-    onChange: (value: string) => setValue(name, value),
-    onBlur: () => touch(name),
-    error: errors[name],
-  }), [values, errors, setValue, touch]);
+  const field = useCallback(
+    (name: keyof T & string) => ({
+      value: values[name] ?? '',
+      onChange: (value: string) => setValue(name, value),
+      onBlur: () => touch(name),
+      error: errors[name],
+    }),
+    [values, errors, setValue, touch],
+  );
 
   return { values, errors, touched, formError, setFormError, setValue, touch, validate, reset, field };
 }

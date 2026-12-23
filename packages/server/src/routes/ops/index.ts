@@ -107,7 +107,11 @@ export default defineRouteDomain({
     [deployRunContract.basePath, deployRunsRouter, { feature: 'ops' }],
     [deployReleaseContract.basePath, deployReleasesRouter, { feature: 'ops' }],
     // 公开面（客户端检查更新 / 制品分发）不声明 feature：在网客户端必须始终可达
-    [publicAppReleaseContract.basePath, publicAppReleasesRoutes, { licenseExempt: '在网客户端更新检查和制品分发必须保持可达' }],
+    [
+      publicAppReleaseContract.basePath,
+      publicAppReleasesRoutes,
+      { licenseExempt: '在网客户端更新检查和制品分发必须保持可达' },
+    ],
     // 设备推送绑定（管理端 App，登录态即可）
     [pushDeviceContract.basePath, adminPushDevicesRouter, { licenseExempt: '管理端设备推送绑定属于基础消息能力' }],
   ],

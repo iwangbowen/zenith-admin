@@ -1,6 +1,13 @@
 /** 资金台账账户：映射、作用域校验与标准账户确保（原 payment-journal.service.ts）。 */
 import { db, readSnapshot } from '../../../db';
-import { paymentApps, paymentChannelConfigs, paymentFundReservations, paymentJournalLines, paymentLedgerAccounts, type PaymentLedgerAccountRow } from '../../../db/schema';
+import {
+  paymentApps,
+  paymentChannelConfigs,
+  paymentFundReservations,
+  paymentJournalLines,
+  paymentLedgerAccounts,
+  type PaymentLedgerAccountRow,
+} from '../../../db/schema';
 import type { DbExecutor } from '../../../db/types';
 import { currentUser } from '../../../lib/context';
 import { formatDateTime, formatTimestamps } from '../../../lib/datetime';
@@ -10,7 +17,15 @@ import { listRows } from '../../../lib/list-query';
 import { requireTenantScopeId, tenantCondition, exactTenantCondition } from '../../../lib/tenant';
 import { buildWhere, keywordCondition } from '../../../lib/where-helpers';
 import { QueryOutputOf } from '@zenith/shared/core';
-import { PAYMENT_LEDGER_STANDARD_ACCOUNTS, type SystemPaymentJournalInput, type CreatePaymentLedgerAccountInput, type PaymentLedgerAccount, type PaymentLedgerAccountBalance, type PaymentLedgerAccountCode, paymentJournalContract } from '@zenith/shared/payment';
+import {
+  PAYMENT_LEDGER_STANDARD_ACCOUNTS,
+  type SystemPaymentJournalInput,
+  type CreatePaymentLedgerAccountInput,
+  type PaymentLedgerAccount,
+  type PaymentLedgerAccountBalance,
+  type PaymentLedgerAccountCode,
+  paymentJournalContract,
+} from '@zenith/shared/payment';
 import { and, asc, desc, eq, gt, inArray, isNull, or, sql } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import { createHash, randomUUID } from 'node:crypto';
@@ -46,7 +61,6 @@ export function mapLedgerAccount(row: PaymentLedgerAccountRow): PaymentLedgerAcc
   };
 }
 
-
 export async function assertScopeOwnership(executor: DbExecutor, scope: PaymentMoneyScope): Promise<void> {
   const tenantScopeForApp = exactTenantCondition(paymentApps.tenantId, scope.tenantId);
   const tenantScopeForConfig = exactTenantCondition(paymentChannelConfigs.tenantId, scope.tenantId);
@@ -61,31 +75,47 @@ export async function assertScopeOwnership(executor: DbExecutor, scope: PaymentM
     .where(and(eq(paymentApps.id, scope.appId), tenantScopeForApp))
     .limit(1);
   const [maybeChannelConfig] = await executor
-    .select({ id: paymentChannelConfigs.id, channel: paymentChannelConfigs.channel, channelAccountId: paymentChannelConfigs.channelAccountId, credentialVersion: paymentChannelConfigs.credentialVersion })
+    .select({
+      id: paymentChannelConfigs.id,
+      channel: paymentChannelConfigs.channel,
+      channelAccountId: paymentChannelConfigs.channelAccountId,
+      credentialVersion: paymentChannelConfigs.credentialVersion,
+    })
     .from(paymentChannelConfigs)
     .where(and(eq(paymentChannelConfigs.id, scope.channelConfigId), tenantScopeForConfig))
     .limit(1);
   const app = requireRow(maybeApp, '账务作用域中的支付应用不存在或租户不一致', 400);
   const channelConfig = requireRow(maybeChannelConfig, '账务作用域中的商户配置不存在或租户不一致', 400);
-  const boundConfigId = channelConfig.channel === 'wechat'
-    ? app.wechatConfigId
-    : channelConfig.channel === 'alipay'
-      ? app.alipayConfigId
-      : app.unionpayConfigId;
+  const boundConfigId =
+    channelConfig.channel === 'wechat'
+      ? app.wechatConfigId
+      : channelConfig.channel === 'alipay'
+        ? app.alipayConfigId
+        : app.unionpayConfigId;
   if (boundConfigId !== channelConfig.id) {
-    const [bound] = boundConfigId ? await executor.select({ channelAccountId: paymentChannelConfigs.channelAccountId }).from(paymentChannelConfigs).where(and(eq(paymentChannelConfigs.id, boundConfigId), tenantScopeForConfig)).limit(1) : [];
-    if (bound?.channelAccountId !== channelConfig.channelAccountId) throw new HTTPException(400, { message: '账务作用域中的渠道账户未绑定到所选支付应用' });
+    const [bound] = boundConfigId
+      ? await executor
+          .select({ channelAccountId: paymentChannelConfigs.channelAccountId })
+          .from(paymentChannelConfigs)
+          .where(and(eq(paymentChannelConfigs.id, boundConfigId), tenantScopeForConfig))
+          .limit(1)
+      : [];
+    if (bound?.channelAccountId !== channelConfig.channelAccountId)
+      throw new HTTPException(400, { message: '账务作用域中的渠道账户未绑定到所选支付应用' });
   }
-  if (scope.channelAccountId !== undefined && scope.channelAccountId !== channelConfig.channelAccountId) throw new HTTPException(400, { message: '资金事实中的渠道账户与配置不一致' });
+  if (scope.channelAccountId !== undefined && scope.channelAccountId !== channelConfig.channelAccountId)
+    throw new HTTPException(400, { message: '资金事实中的渠道账户与配置不一致' });
   scope.channelAccountId = channelConfig.channelAccountId;
   scope.credentialVersion = channelConfig.credentialVersion;
 }
 
 export function accountScopeMatches(account: PaymentLedgerAccountRow, scope: PaymentMoneyScope): boolean {
-  return (account.tenantId ?? null) === scope.tenantId
-    && account.appId === scope.appId
-    && account.channelAccountId === scope.channelAccountId
-    && account.currency === scope.currency;
+  return (
+    (account.tenantId ?? null) === scope.tenantId &&
+    account.appId === scope.appId &&
+    account.channelAccountId === scope.channelAccountId &&
+    account.currency === scope.currency
+  );
 }
 
 export async function listLedgerAccounts(q: QueryOutputOf<typeof paymentJournalContract.accounts>) {
@@ -106,11 +136,17 @@ export async function listLedgerAccounts(q: QueryOutputOf<typeof paymentJournalC
     pageSize,
     table: paymentLedgerAccounts,
     where,
-    orderBy: q.sortBy === 'balance' || q.sortBy === 'available'
-      ? [sql`${q.sortOrder === 'asc' ? asc(q.sortBy === 'balance' ? balanceExpr : availableExpr) : desc(q.sortBy === 'balance' ? balanceExpr : availableExpr)} nulls last`, desc(paymentLedgerAccounts.id)]
-      : [q.sortBy
-        ? sql`${paymentLedgerAccounts[q.sortBy]} ${q.sortOrder === 'asc' ? sql`asc` : sql`desc`} nulls last`
-        : desc(paymentLedgerAccounts.id)],
+    orderBy:
+      q.sortBy === 'balance' || q.sortBy === 'available'
+        ? [
+            sql`${q.sortOrder === 'asc' ? asc(q.sortBy === 'balance' ? balanceExpr : availableExpr) : desc(q.sortBy === 'balance' ? balanceExpr : availableExpr)} nulls last`,
+            desc(paymentLedgerAccounts.id),
+          ]
+        : [
+            q.sortBy
+              ? sql`${paymentLedgerAccounts[q.sortBy]} ${q.sortOrder === 'asc' ? sql`asc` : sql`desc`} nulls last`
+              : desc(paymentLedgerAccounts.id),
+          ],
     map: mapLedgerAccount,
   });
 }
@@ -135,12 +171,14 @@ export async function getLedgerAccountBalance(id: number): Promise<PaymentLedger
     const [reserved] = await tx
       .select({ amount: sql<string>`coalesce(sum(${paymentFundReservations.amount}), 0)::text` })
       .from(paymentFundReservations)
-      .where(and(
-        eq(paymentFundReservations.accountId, id),
-        eq(paymentFundReservations.status, 'active'),
-        or(isNull(paymentFundReservations.expiresAt), gt(paymentFundReservations.expiresAt, new Date())),
-        exactTenantCondition(paymentFundReservations.tenantId, account.tenantId),
-      ));
+      .where(
+        and(
+          eq(paymentFundReservations.accountId, id),
+          eq(paymentFundReservations.status, 'active'),
+          or(isNull(paymentFundReservations.expiresAt), gt(paymentFundReservations.expiresAt, new Date())),
+          exactTenantCondition(paymentFundReservations.tenantId, account.tenantId),
+        ),
+      );
     const debit = BigInt(totals?.debit ?? '0');
     const credit = BigInt(totals?.credit ?? '0');
     const signed = account.normalBalance === 'debit' ? debit - credit : credit - debit;
@@ -172,24 +210,26 @@ export async function createLedgerAccount(input: CreatePaymentLedgerAccountInput
   };
   await assertScopeOwnership(db, scope);
   try {
-    const [row] = await db.insert(paymentLedgerAccounts).values({
-      accountNo: `PLA${randomUUID().replaceAll('-', '')}`,
-      name: input.name,
-      code: input.code,
-      normalBalance: PAYMENT_LEDGER_STANDARD_ACCOUNTS[input.code].normalBalance,
-      appId: scope.appId,
-      channelConfigId: scope.channelConfigId,
-      channelAccountId: scope.channelAccountId!,
-      currency: scope.currency,
-      status: 'enabled',
-      tenantId: scope.tenantId,
-    }).returning();
+    const [row] = await db
+      .insert(paymentLedgerAccounts)
+      .values({
+        accountNo: `PLA${randomUUID().replaceAll('-', '')}`,
+        name: input.name,
+        code: input.code,
+        normalBalance: PAYMENT_LEDGER_STANDARD_ACCOUNTS[input.code].normalBalance,
+        appId: scope.appId,
+        channelConfigId: scope.channelConfigId,
+        channelAccountId: scope.channelAccountId!,
+        currency: scope.currency,
+        status: 'enabled',
+        tenantId: scope.tenantId,
+      })
+      .returning();
     return mapLedgerAccount(row);
   } catch (err) {
     rethrowPgUniqueViolation(err, '同一账务作用域下该科目已存在');
   }
 }
-
 
 export function standardAccountNo(scope: PaymentMoneyScope, code: PaymentLedgerAccountCode): string {
   const digest = createHash('sha256')
@@ -210,29 +250,33 @@ export async function ensureStandardLedgerAccountsInternal(
   await assertScopeOwnership(executor, scope);
   await executor
     .insert(paymentLedgerAccounts)
-    .values(uniqueCodes.map((code) => ({
-      accountNo: standardAccountNo(scope, code),
-      name: PAYMENT_LEDGER_STANDARD_ACCOUNTS[code].name,
-      code,
-      normalBalance: PAYMENT_LEDGER_STANDARD_ACCOUNTS[code].normalBalance,
-      appId: scope.appId,
-      channelConfigId: scope.channelConfigId,
-      channelAccountId: scope.channelAccountId!,
-      currency: scope.currency,
-      status: 'enabled' as const,
-      tenantId: scope.tenantId,
-    })))
+    .values(
+      uniqueCodes.map((code) => ({
+        accountNo: standardAccountNo(scope, code),
+        name: PAYMENT_LEDGER_STANDARD_ACCOUNTS[code].name,
+        code,
+        normalBalance: PAYMENT_LEDGER_STANDARD_ACCOUNTS[code].normalBalance,
+        appId: scope.appId,
+        channelConfigId: scope.channelConfigId,
+        channelAccountId: scope.channelAccountId!,
+        currency: scope.currency,
+        status: 'enabled' as const,
+        tenantId: scope.tenantId,
+      })),
+    )
     .onConflictDoNothing();
   const rows = await executor
     .select()
     .from(paymentLedgerAccounts)
-    .where(and(
-      exactTenantCondition(paymentLedgerAccounts.tenantId, scope.tenantId),
-      eq(paymentLedgerAccounts.appId, scope.appId),
-      eq(paymentLedgerAccounts.channelAccountId, scope.channelAccountId!),
-      eq(paymentLedgerAccounts.currency, scope.currency),
-      inArray(paymentLedgerAccounts.code, uniqueCodes),
-    ));
+    .where(
+      and(
+        exactTenantCondition(paymentLedgerAccounts.tenantId, scope.tenantId),
+        eq(paymentLedgerAccounts.appId, scope.appId),
+        eq(paymentLedgerAccounts.channelAccountId, scope.channelAccountId!),
+        eq(paymentLedgerAccounts.currency, scope.currency),
+        inArray(paymentLedgerAccounts.code, uniqueCodes),
+      ),
+    );
   const accountByCode = new Map(rows.map((row) => [row.code, row]));
   for (const code of uniqueCodes) {
     const maybeAccount = accountByCode.get(code);

@@ -23,25 +23,58 @@ export interface SettingRowProps {
 /** 设置页行：左侧标题 / 说明，右侧控件。设置类页面统一复用，不要再各自手写 flex 行。 */
 export function SettingRow({ title, description, control, overridden, extra, style }: SettingRowProps) {
   return (
-    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, padding: '14px 0', ...style }}>
+    <div
+      style={{
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: 16,
+        padding: '14px 0',
+        ...style,
+      }}
+    >
       <div style={{ minWidth: 0 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <Title heading={6} style={{ margin: 0 }}>{title}</Title>
-          {overridden ? <Tag size="small" color="blue">已覆盖</Tag> : null}
+          <Title heading={6} style={{ margin: 0 }}>
+            {title}
+          </Title>
+          {overridden ? (
+            <Tag size="small" color="blue">
+              已覆盖
+            </Tag>
+          ) : null}
           {extra}
         </div>
-        {description ? <Text type="tertiary" size="small">{description}</Text> : null}
+        {description ? (
+          <Text type="tertiary" size="small">
+            {description}
+          </Text>
+        ) : null}
       </div>
       <div style={{ flexShrink: 0 }}>{control}</div>
     </div>
   );
 }
 
-export function SettingSection({ title, description, children }: { readonly title: ReactNode; readonly description?: ReactNode; readonly children: ReactNode }) {
+export function SettingSection({
+  title,
+  description,
+  children,
+}: {
+  readonly title: ReactNode;
+  readonly description?: ReactNode;
+  readonly children: ReactNode;
+}) {
   return (
     <section>
-      <Title heading={6} style={{ margin: '24px 0 4px', color: 'var(--semi-color-text-2)', fontWeight: 600 }}>{title}</Title>
-      {description ? <Text type="tertiary" size="small">{description}</Text> : null}
+      <Title heading={6} style={{ margin: '24px 0 4px', color: 'var(--semi-color-text-2)', fontWeight: 600 }}>
+        {title}
+      </Title>
+      {description ? (
+        <Text type="tertiary" size="small">
+          {description}
+        </Text>
+      ) : null}
       {children}
     </section>
   );
@@ -58,9 +91,15 @@ export function PreferenceResetButton({ path }: { readonly path: PreferencePath 
   if (!canEditPreference(path) || !isPreferenceOverridden(path)) return null;
   return (
     <Tooltip content="重置设置">
-      <Button className="preference-reset-button" size="small" theme="borderless" type="tertiary"
-        icon={<RotateCcw size={14} />} aria-label={`重置设置：${preferenceDefinitionMap[path].label}`}
-        onClick={() => resetPreference(path)} />
+      <Button
+        className="preference-reset-button"
+        size="small"
+        theme="borderless"
+        type="tertiary"
+        icon={<RotateCcw size={14} />}
+        aria-label={`重置设置：${preferenceDefinitionMap[path].label}`}
+        onClick={() => resetPreference(path)}
+      />
     </Tooltip>
   );
 }
@@ -75,9 +114,11 @@ let textMeasureContext: CanvasRenderingContext2D | null | undefined;
 function labelInkCenter(label: Element): number {
   const box = label.getBoundingClientRect();
   const fallback = box.top + box.height / 2;
-  const text = document.createTreeWalker(label, NodeFilter.SHOW_TEXT, {
-    acceptNode: (node) => (node.textContent?.trim() ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP),
-  }).nextNode();
+  const text = document
+    .createTreeWalker(label, NodeFilter.SHOW_TEXT, {
+      acceptNode: (node) => (node.textContent?.trim() ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP),
+    })
+    .nextNode();
   const style = text?.parentElement ? getComputedStyle(text.parentElement) : null;
   if (!text || !style) return fallback;
   const range = document.createRange();
@@ -88,7 +129,8 @@ function labelInkCenter(label: Element): number {
   // 按 100px 取度量再缩放，避开画布按整数像素取整的半像素误差
   textMeasureContext.font = `${style.fontStyle} ${style.fontWeight} 100px ${style.fontFamily}`;
   const metrics = textMeasureContext.measureText(text.textContent?.trim() ?? '');
-  if (!Number.isFinite(metrics.fontBoundingBoxAscent) || !Number.isFinite(metrics.actualBoundingBoxAscent)) return fallback;
+  if (!Number.isFinite(metrics.fontBoundingBoxAscent) || !Number.isFinite(metrics.actualBoundingBoxAscent))
+    return fallback;
   const scale = Number.parseFloat(style.fontSize) / 100;
   const ascent = metrics.fontBoundingBoxAscent * scale;
   const descent = metrics.fontBoundingBoxDescent * scale;
@@ -121,7 +163,11 @@ function PreferenceResetGutter({ path }: { readonly path: PreferencePath }) {
 }
 
 /** 保留各偏好的专用控件，统一处理策略隐藏与单项重置。 */
-export function PreferenceControl({ path, children, inline = false }: {
+export function PreferenceControl({
+  path,
+  children,
+  inline = false,
+}: {
   readonly path: PreferencePath;
   readonly children: ReactNode;
   readonly inline?: boolean;
@@ -149,5 +195,10 @@ export function PreferenceControl({ path, children, inline = false }: {
 export function PreferenceSection({ title, children }: { readonly title: ReactNode; readonly children: ReactNode }) {
   usePreferences();
   const { probeRef, rendered } = useRenderedSlot();
-  return <>{rendered ? title : null}<SlotProbe ref={probeRef}>{children}</SlotProbe></>;
+  return (
+    <>
+      {rendered ? title : null}
+      <SlotProbe ref={probeRef}>{children}</SlotProbe>
+    </>
+  );
 }

@@ -30,7 +30,12 @@ export default function ContributionsPage() {
   const navigate = useMemberNavigate();
   const [status, setStatus] = useState<CmsContentStatus | undefined>();
   const { page, pageSize, setPage, buildPagination } = usePagination(10);
-  const listQuery = useMyContributions({ page, pageSize, status: status === 'published' ? 'published' : undefined, editorialStatus: status === 'pending' || status === 'rejected' ? status as CmsEditorialStatus : undefined });
+  const listQuery = useMyContributions({
+    page,
+    pageSize,
+    status: status === 'published' ? 'published' : undefined,
+    editorialStatus: status === 'pending' || status === 'rejected' ? (status as CmsEditorialStatus) : undefined,
+  });
   const deleteMutation = useDeleteContribution();
 
   const list = listQuery.data?.list ?? [];
@@ -49,11 +54,11 @@ export default function ContributionsPage() {
   return (
     <MemberPage
       title="我的投稿"
-      rightSlot={(
+      rightSlot={
         <Button theme="solid" icon={<PenLine size={14} />} onClick={() => navigate('/contributions/edit')}>
           写投稿
         </Button>
-      )}
+      }
     >
       <div style={{ display: 'flex', gap: 8, marginBottom: 14, flexWrap: 'wrap' }}>
         {FILTERS.map((f) => (
@@ -61,7 +66,10 @@ export default function ContributionsPage() {
             key={f.value ?? 'all'}
             size="small"
             theme={status === f.value ? 'solid' : 'light'}
-            onClick={() => { setStatus(f.value); setPage(1); }}
+            onClick={() => {
+              setStatus(f.value);
+              setPage(1);
+            }}
           >
             {f.label}
           </Button>
@@ -69,7 +77,9 @@ export default function ContributionsPage() {
       </div>
 
       {listQuery.isLoading ? (
-        <div style={{ textAlign: 'center', padding: 40 }}><Spin /></div>
+        <div style={{ textAlign: 'center', padding: 40 }}>
+          <Spin />
+        </div>
       ) : list.length === 0 ? (
         <Empty title="暂无投稿" description="点击右上角「写投稿」发布你的第一篇内容" style={{ padding: 40 }} />
       ) : (
@@ -88,13 +98,37 @@ export default function ContributionsPage() {
                 }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
-                  <Tag size="small" color={meta.color}>{meta.label}</Tag><Tag size="small" color={CMS_EDITORIAL_STATUS_COLORS[item.editorialStatus]}>{CMS_EDITORIAL_STATUS_LABELS[item.editorialStatus]}</Tag>
-                  <span style={{ fontSize: 15, fontWeight: 600, flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  <Tag size="small" color={meta.color}>
+                    {meta.label}
+                  </Tag>
+                  <Tag size="small" color={CMS_EDITORIAL_STATUS_COLORS[item.editorialStatus]}>
+                    {CMS_EDITORIAL_STATUS_LABELS[item.editorialStatus]}
+                  </Tag>
+                  <span
+                    style={{
+                      fontSize: 15,
+                      fontWeight: 600,
+                      flex: 1,
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
                     {item.title}
                   </span>
                 </div>
                 {item.summary ? (
-                  <div style={{ fontSize: 13, color: 'var(--m-text-secondary)', marginBottom: 6, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+                  <div
+                    style={{
+                      fontSize: 13,
+                      color: 'var(--m-text-secondary)',
+                      marginBottom: 6,
+                      display: '-webkit-box',
+                      WebkitLineClamp: 2,
+                      WebkitBoxOrient: 'vertical',
+                      overflow: 'hidden',
+                    }}
+                  >
                     {item.summary}
                   </div>
                 ) : null}
@@ -103,17 +137,36 @@ export default function ContributionsPage() {
                     驳回原因：{item.rejectReason}
                   </div>
                 ) : null}
-                <div style={{ display: 'flex', alignItems: 'center', gap: 12, fontSize: 12, color: 'var(--m-text-secondary)' }}>
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 12,
+                    fontSize: 12,
+                    color: 'var(--m-text-secondary)',
+                  }}
+                >
                   <span>{item.channelName ?? '—'}</span>
                   <span>{item.createdAt}</span>
                   {item.status === 'published' ? <span>{item.viewCount} 阅读</span> : null}
                   <span style={{ flex: 1 }} />
                   {editable ? (
                     <>
-                      <Button size="small" theme="borderless" icon={<Pencil size={13} />} onClick={() => navigate(`/contributions/edit?id=${item.id}`)}>
+                      <Button
+                        size="small"
+                        theme="borderless"
+                        icon={<Pencil size={13} />}
+                        onClick={() => navigate(`/contributions/edit?id=${item.id}`)}
+                      >
                         修改
                       </Button>
-                      <Button size="small" theme="borderless" type="danger" icon={<Trash2 size={13} />} onClick={() => handleDelete(item.id, item.version)}>
+                      <Button
+                        size="small"
+                        theme="borderless"
+                        type="danger"
+                        icon={<Trash2 size={13} />}
+                        onClick={() => handleDelete(item.id, item.version)}
+                      >
                         删除
                       </Button>
                     </>

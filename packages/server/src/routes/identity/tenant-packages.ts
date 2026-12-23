@@ -6,7 +6,18 @@ import { validationHook, okBody } from '../../lib/openapi-schemas';
 
 import { mountCrud } from '../_crud';
 import { lazyService } from '../../lib/lazy-service';
-const { listTenantPackages, listAllTenantPackages, getTenantPackage, createTenantPackage, updateTenantPackage, deleteTenantPackage, batchDeleteTenantPackages, assignTenantPackageFeatures, getTenantPackageBeforeAudit, getTenantPackagesBeforeAudit } = lazyService(() => import('../../services/identity/tenant-packages.service'));
+const {
+  listTenantPackages,
+  listAllTenantPackages,
+  getTenantPackage,
+  createTenantPackage,
+  updateTenantPackage,
+  deleteTenantPackage,
+  batchDeleteTenantPackages,
+  assignTenantPackageFeatures,
+  getTenantPackageBeforeAudit,
+  getTenantPackagesBeforeAudit,
+} = lazyService(() => import('../../services/identity/tenant-packages.service'));
 
 const tenantPackagesRoute = new OpenAPIHono({ defaultHook: validationHook });
 
@@ -38,7 +49,9 @@ const batchDeleteRouteDef = defineContractRoute(tenantPackageContract.removeBatc
 });
 
 // DELETE /batch 必须先于 DELETE /{id} 注册，否则 "batch" 会被当成 id
-mountCrud(tenantPackagesRoute, tenantPackageContract,
+mountCrud(
+  tenantPackagesRoute,
+  tenantPackageContract,
   {
     list: listTenantPackages,
     get: getTenantPackage,

@@ -68,16 +68,24 @@ export async function getWechatBlacklist(
   account: MpCredential,
   beginOpenid = '',
 ): Promise<{ openids: string[]; total: number; nextOpenid: string }> {
-  const data = await wechatApiPost<BlacklistGetResponse>(account, '/cgi-bin/tags/members/getblacklist', beginOpenid ? { begin_openid: beginOpenid } : {});
+  const data = await wechatApiPost<BlacklistGetResponse>(
+    account,
+    '/cgi-bin/tags/members/getblacklist',
+    beginOpenid ? { begin_openid: beginOpenid } : {},
+  );
   return { openids: data.data?.openid ?? [], total: data.total ?? 0, nextOpenid: data.next_openid ?? '' };
 }
 
 /** 批量拉黑粉丝（每次最多 20 个 openid） */
 export async function batchBlacklistFans(account: MpCredential, openids: string[]): Promise<void> {
-  await wechatApiPost<{ errcode?: number; errmsg?: string }>(account, '/cgi-bin/tags/members/batchblacklist', { openid_list: openids });
+  await wechatApiPost<{ errcode?: number; errmsg?: string }>(account, '/cgi-bin/tags/members/batchblacklist', {
+    openid_list: openids,
+  });
 }
 
 /** 批量移出黑名单（每次最多 20 个 openid） */
 export async function batchUnblacklistFans(account: MpCredential, openids: string[]): Promise<void> {
-  await wechatApiPost<{ errcode?: number; errmsg?: string }>(account, '/cgi-bin/tags/members/batchunblacklist', { openid_list: openids });
+  await wechatApiPost<{ errcode?: number; errmsg?: string }>(account, '/cgi-bin/tags/members/batchunblacklist', {
+    openid_list: openids,
+  });
 }

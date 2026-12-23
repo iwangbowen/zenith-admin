@@ -18,7 +18,10 @@ export type DefaultFlagTable = PgTable & { id: PgColumn; isDefault: PgColumn };
  * 缺省（undefined）即全表。
  */
 export async function clearDefaultFlag(executor: DbExecutor, table: DefaultFlagTable, where?: SQL): Promise<void> {
-  await executor.update(table).set({ isDefault: false } as PgUpdateSetSource<DefaultFlagTable>).where(where);
+  await executor
+    .update(table)
+    .set({ isDefault: false } as PgUpdateSetSource<DefaultFlagTable>)
+    .where(where);
 }
 
 /**

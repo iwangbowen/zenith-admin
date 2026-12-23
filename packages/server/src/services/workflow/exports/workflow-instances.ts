@@ -18,7 +18,10 @@ const columns: ExportColumn[] = [
   { key: 'updatedAt', header: '最后更新', width: 20 },
 ];
 
-export const workflowInstancesExportDefinition = defineExport<WorkflowInstanceExportQuery & Record<string, unknown>, Record<string, unknown>>({
+export const workflowInstancesExportDefinition = defineExport<
+  WorkflowInstanceExportQuery & Record<string, unknown>,
+  Record<string, unknown>
+>({
   entity: 'workflow.instances',
   moduleName: '流程实例',
   filenamePrefix: '流程实例',

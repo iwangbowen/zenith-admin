@@ -19,8 +19,8 @@ export function getAnalyticsCampaignTemplateRequirements({
   if (channel === 'webhook') return { templateVariables: [], missingLandingUrl: false };
   const placeholders = getNotificationTemplatePlaceholders(title ?? subject ?? '', content);
   return {
-    templateVariables: placeholders.filter(name =>
-      name !== 'name' && name !== 'shortUrl' && !(channel === 'sms' && name === 'title'),
+    templateVariables: placeholders.filter(
+      (name) => name !== 'name' && name !== 'shortUrl' && !(channel === 'sms' && name === 'title'),
     ),
     missingLandingUrl: placeholders.includes('shortUrl') && !landingUrl,
   };

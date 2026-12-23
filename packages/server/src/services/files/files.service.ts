@@ -6,7 +6,19 @@ import { buildListResult } from '../../lib/list-query';
 import { requireRow } from '../../lib/db-assert';
 import { managedFiles, fileStorageConfigs } from '../../db/schema';
 import type { FileStorageConfigRow } from '../../db/schema';
-import { buildManagedFileProxyUrl, buildPublicFileUrl, deleteStoredFile, extractBucketName, headStoredObject, readStoredFile, resolveFileAccessUrl, resolveObjectAcl, resolvePublicAccess, sha256OfStorageObject, uploadFileByConfig } from '../../lib/file-storage';
+import {
+  buildManagedFileProxyUrl,
+  buildPublicFileUrl,
+  deleteStoredFile,
+  extractBucketName,
+  headStoredObject,
+  readStoredFile,
+  resolveFileAccessUrl,
+  resolveObjectAcl,
+  resolvePublicAccess,
+  sha256OfStorageObject,
+  uploadFileByConfig,
+} from '../../lib/file-storage';
 import { recordFileUploadMetric } from '../../lib/file-upload-metrics';
 import { formatDateTime } from '../../lib/datetime';
 import { getSettings } from '../../lib/settings';
@@ -51,7 +63,7 @@ import { attachmentDisposition } from '../../lib/content-disposition';
 import { buildZipStream, toNodeReadable, type ZipEntrySource } from '../../lib/zip';
 import { resolveUserNames } from '../../lib/user-nicknames';
 import { pickEntity } from '../../lib/entity-map';
-import { localDayStart, localFormat, localTrunc } from "../../lib/datetime-sql";
+import { localDayStart, localFormat, localTrunc } from '../../lib/datetime-sql';
 
 /** 全量存储配置 id→row 映射（配置表行数极少），供列表映射直链使用 */
 export async function getStorageConfigMap(): Promise<Map<number, FileStorageConfigRow>> {
@@ -69,7 +81,11 @@ export async function getStoredFileForRead(id: string) {
 
 /** 归属模块（网盘等）读取受控文件：跳过可见性检查，调用方自行完成鉴权 */
 export async function getRestrictedFileForRead(id: string) {
-  const [file] = await db.select().from(managedFiles).where(and(eq(managedFiles.id, id), ne(managedFiles.gcState, 'deleting'))).limit(1);
+  const [file] = await db
+    .select()
+    .from(managedFiles)
+    .where(and(eq(managedFiles.id, id), ne(managedFiles.gcState, 'deleting')))
+    .limit(1);
   return withStorageConfig(requireRow(file, '文件不存在'));
 }
 
@@ -94,9 +110,7 @@ async function resolveAccessUrl(
   storageConfig: typeof fileStorageConfigs.$inferSelect,
   purpose?: 'preview' | 'download',
 ) {
-  const contentDisposition = purpose === 'download'
-    ? attachmentDisposition(file.originalName)
-    : undefined;
+  const contentDisposition = purpose === 'download' ? attachmentDisposition(file.originalName) : undefined;
   const result = await resolveFileAccessUrl(file, storageConfig, { contentDisposition });
   return {
     url: result.url,
@@ -112,40 +126,52 @@ export async function readFileContent(id: string) {
 
 export async function readGeneratedManagedFile(id: string, tenantId: number | null) {
   const tenantWhere = exactTenantCondition(managedFiles.tenantId, tenantId);
-  const [file] = await db.select().from(managedFiles)
+  const [file] = await db
+    .select()
+    .from(managedFiles)
     .where(and(eq(managedFiles.id, id), tenantWhere))
     .limit(1);
   requireRow(file, '生成文件不存在');
-  const [storageConfig] = await db.select().from(fileStorageConfigs)
+  const [storageConfig] = await db
+    .select()
+    .from(fileStorageConfigs)
     .where(eq(fileStorageConfigs.id, file.storageConfigId))
     .limit(1);
   requireRow(storageConfig, '文件存储配置不存在');
   return readStoredFile(file, storageConfig);
 }
 
-export async function listManagedFiles(query: QueryOutputOf<typeof fileContract.list> & { visibility?: FileVisibility }) {
+export async function listManagedFiles(
+  query: QueryOutputOf<typeof fileContract.list> & { visibility?: FileVisibility },
+) {
   const user = currentUser();
   const { page, pageSize } = query;
-  const sortColumn = query.sortBy === 'size' ? managedFiles.size : query.sortBy === 'name' ? managedFiles.originalName : managedFiles.createdAt;
+  const sortColumn =
+    query.sortBy === 'size'
+      ? managedFiles.size
+      : query.sortBy === 'name'
+        ? managedFiles.originalName
+        : managedFiles.createdAt;
   const sortDirection = query.sortOrder === 'asc' ? asc : desc;
-  const fileTypeCondition: SQL | undefined = query.fileType === 'image'
-    ? like(managedFiles.mimeType, 'image/%')
-    : query.fileType === 'video'
-      ? like(managedFiles.mimeType, 'video/%')
-      : query.fileType === 'audio'
-        ? like(managedFiles.mimeType, 'audio/%')
-        : query.fileType === 'document'
-          ? or(
-              like(managedFiles.mimeType, 'text/%'),
-              like(managedFiles.mimeType, 'application/pdf%'),
-              like(managedFiles.mimeType, '%msword%'),
-              like(managedFiles.mimeType, '%wordprocessingml%'),
-              like(managedFiles.mimeType, '%spreadsheetml%'),
-              like(managedFiles.mimeType, '%presentationml%'),
-              like(managedFiles.mimeType, '%powerpoint%'),
-              like(managedFiles.mimeType, '%excel%'),
-            )
-          : undefined;
+  const fileTypeCondition: SQL | undefined =
+    query.fileType === 'image'
+      ? like(managedFiles.mimeType, 'image/%')
+      : query.fileType === 'video'
+        ? like(managedFiles.mimeType, 'video/%')
+        : query.fileType === 'audio'
+          ? like(managedFiles.mimeType, 'audio/%')
+          : query.fileType === 'document'
+            ? or(
+                like(managedFiles.mimeType, 'text/%'),
+                like(managedFiles.mimeType, 'application/pdf%'),
+                like(managedFiles.mimeType, '%msword%'),
+                like(managedFiles.mimeType, '%wordprocessingml%'),
+                like(managedFiles.mimeType, '%spreadsheetml%'),
+                like(managedFiles.mimeType, '%presentationml%'),
+                like(managedFiles.mimeType, '%powerpoint%'),
+                like(managedFiles.mimeType, '%excel%'),
+              )
+            : undefined;
   const finalWhere = buildWhere(
     keywordCondition(query.keyword, [managedFiles.originalName, managedFiles.objectKey, managedFiles.storageName]),
     eq(managedFiles.visibility, query.visibility ?? 'public'),
@@ -160,18 +186,30 @@ export async function listManagedFiles(query: QueryOutputOf<typeof fileContract.
     count: () => db.$count(managedFiles, finalWhere),
     rows: async () => {
       const [paginated, configMap] = await Promise.all([
-        withPagination(db.select().from(managedFiles).where(finalWhere).orderBy(sortDirection(sortColumn), desc(managedFiles.id)).$dynamic(), page, pageSize),
+        withPagination(
+          db
+            .select()
+            .from(managedFiles)
+            .where(finalWhere)
+            .orderBy(sortDirection(sortColumn), desc(managedFiles.id))
+            .$dynamic(),
+          page,
+          pageSize,
+        ),
         getStorageConfigMap(),
       ]);
       const uploaderMap = await resolveUserNames(paginated.map((f) => f.createdBy));
-      return paginated.map((f) => ({ ...mapManagedFile(f, configMap.get(f.storageConfigId)), uploaderName: f.createdBy ? (uploaderMap.get(f.createdBy) ?? null) : null }));
+      return paginated.map((f) => ({
+        ...mapManagedFile(f, configMap.get(f.storageConfigId)),
+        uploaderName: f.createdBy ? (uploaderMap.get(f.createdBy) ?? null) : null,
+      }));
     },
   });
 }
 
 /** 校验上传大小是否超过系统设置上限（files.uploadMaxSizeMb，0 表示不限制）；调用方已持有设置时可传入，避免事务内重复读取 */
 export async function assertUploadSizeAllowed(size: number, settings?: FilesSettings) {
-  const { uploadMaxSizeMb } = settings ?? await getSettings('files');
+  const { uploadMaxSizeMb } = settings ?? (await getSettings('files'));
   if (uploadMaxSizeMb > 0 && size > uploadMaxSizeMb * 1024 * 1024) {
     throw new HTTPException(400, { message: `文件大小超过上限（${uploadMaxSizeMb}MB）` });
   }
@@ -182,13 +220,17 @@ export async function assertUploadSizeAllowed(size: number, settings?: FilesSett
  * 归属模块的简单上传（网盘简单上传 / 新版本）用它校验，前端用同一设置决定走哪条路径，两端不会漂移。
  */
 export async function simpleUploadLimitBytes(settings?: FilesSettings) {
-  const { chunkThresholdMb } = settings ?? await getSettings('files');
+  const { chunkThresholdMb } = settings ?? (await getSettings('files'));
   return chunkThresholdMb * 1024 * 1024;
 }
 
 /** 基于内容校验真实文件类型；CFB 需按目录读取文件，纯文本等无法识别时使用 fallbackMime。 */
-export async function assertUploadTypeAllowed(source: UploadTypeSource, fallbackMime: string, settings?: FilesSettings) {
-  const { uploadValidateType, uploadAllowedTypes } = settings ?? await getSettings('files');
+export async function assertUploadTypeAllowed(
+  source: UploadTypeSource,
+  fallbackMime: string,
+  settings?: FilesSettings,
+) {
+  const { uploadValidateType, uploadAllowedTypes } = settings ?? (await getSettings('files'));
   await validateUploadType(source, fallbackMime, { uploadValidateType, uploadAllowedTypes });
 }
 
@@ -212,27 +254,33 @@ async function findReusableFileByHashInternal(input: BodyOf<typeof fileContract.
   const [config] = await db
     .select()
     .from(fileStorageConfigs)
-    .where(and(
-      input.storageConfigId === undefined ? eq(fileStorageConfigs.isDefault, true) : eq(fileStorageConfigs.id, input.storageConfigId),
-      eq(fileStorageConfigs.status, 'enabled'),
-    ))
+    .where(
+      and(
+        input.storageConfigId === undefined
+          ? eq(fileStorageConfigs.isDefault, true)
+          : eq(fileStorageConfigs.id, input.storageConfigId),
+        eq(fileStorageConfigs.status, 'enabled'),
+      ),
+    )
     .limit(1);
   if (!config) return null;
   const hash = input.contentHash.toLowerCase();
   const candidates = await db
     .select()
     .from(managedFiles)
-    .where(buildWhere(
-      eq(managedFiles.storageConfigId, config.id),
-      eq(managedFiles.provider, config.provider),
-      exactTenantCondition(managedFiles.tenantId, getCreateTenantId(user)),
-      nullableEq(managedFiles.bucketName, extractBucketName(config)),
-      eq(managedFiles.originalName, input.fileName),
-      eq(managedFiles.size, input.fileSize),
-      or(eq(managedFiles.contentHash, hash), isNull(managedFiles.contentHash)),
-      eq(managedFiles.visibility, 'public'),
-      eq(managedFiles.gcState, 'live'),
-    ))
+    .where(
+      buildWhere(
+        eq(managedFiles.storageConfigId, config.id),
+        eq(managedFiles.provider, config.provider),
+        exactTenantCondition(managedFiles.tenantId, getCreateTenantId(user)),
+        nullableEq(managedFiles.bucketName, extractBucketName(config)),
+        eq(managedFiles.originalName, input.fileName),
+        eq(managedFiles.size, input.fileSize),
+        or(eq(managedFiles.contentHash, hash), isNull(managedFiles.contentHash)),
+        eq(managedFiles.visibility, 'public'),
+        eq(managedFiles.gcState, 'live'),
+      ),
+    )
     .orderBy(desc(managedFiles.createdAt));
   for (const file of candidates) {
     const head = await headStoredObject(config, file.objectKey).catch(() => null);
@@ -262,9 +310,16 @@ export async function uploadManagedFile(file: File, options: ManagedFileUploadOp
     .from(fileStorageConfigs)
     .where(and(eq(fileStorageConfigs.isDefault, true), eq(fileStorageConfigs.status, 'enabled')))
     .limit(1);
-  const defaultConfig = requireRow(maybeDefaultConfig, '当前没有可用的默认文件服务，请先在文件配置中启用并设置默认服务', 400);
+  const defaultConfig = requireRow(
+    maybeDefaultConfig,
+    '当前没有可用的默认文件服务，请先在文件配置中启用并设置默认服务',
+    400,
+  );
   if (options.visibility === 'restricted') assertRestrictedStorageSafe(defaultConfig);
-  const uploadConfig = options.visibility === 'restricted' ? { ...defaultConfig, objectAcl: 'private' as const, accessStrategy: 'proxy' as const } : defaultConfig;
+  const uploadConfig =
+    options.visibility === 'restricted'
+      ? { ...defaultConfig, objectAcl: 'private' as const, accessStrategy: 'proxy' as const }
+      : defaultConfig;
   const objectAcl = resolveObjectAcl(uploadConfig);
   const publicAccess = resolvePublicAccess(uploadConfig, objectAcl);
   const uploaded = await uploadFileByConfig(uploadConfig, file);
@@ -295,24 +350,38 @@ export async function uploadManagedFile(file: File, options: ManagedFileUploadOp
   return mapManagedFile(created, uploadConfig);
 }
 
-export async function saveGeneratedManagedFile(input: ({ buffer: Buffer | Uint8Array | ArrayBuffer | Blob; filePath?: never } | { filePath: string; buffer?: never }) & {
-  filename: string;
-  mimeType: string;
-  tenantId: number | null;
-  createdBy: number;
-  visibility?: FileVisibility;
-} & ManagedFileUploadSource) {
+export async function saveGeneratedManagedFile(
+  input: (
+    | { buffer: Buffer | Uint8Array | ArrayBuffer | Blob; filePath?: never }
+    | { filePath: string; buffer?: never }
+  ) & {
+    filename: string;
+    mimeType: string;
+    tenantId: number | null;
+    createdBy: number;
+    visibility?: FileVisibility;
+  } & ManagedFileUploadSource,
+) {
   const bytes = input.buffer instanceof ArrayBuffer ? new Uint8Array(input.buffer) : input.buffer;
-  const blob = input.filePath ? await openAsBlob(input.filePath, { type: input.mimeType }) : new Blob([bytes as BlobPart], { type: input.mimeType });
+  const blob = input.filePath
+    ? await openAsBlob(input.filePath, { type: input.mimeType })
+    : new Blob([bytes as BlobPart], { type: input.mimeType });
   const file = new File([blob], input.filename, { type: input.mimeType });
   const [maybeDefaultConfig] = await db
     .select()
     .from(fileStorageConfigs)
     .where(and(eq(fileStorageConfigs.isDefault, true), eq(fileStorageConfigs.status, 'enabled')))
     .limit(1);
-  const defaultConfig = requireRow(maybeDefaultConfig, '当前没有可用的默认文件服务，请先在文件配置中启用并设置默认服务', 400);
+  const defaultConfig = requireRow(
+    maybeDefaultConfig,
+    '当前没有可用的默认文件服务，请先在文件配置中启用并设置默认服务',
+    400,
+  );
   if (input.visibility === 'restricted') assertRestrictedStorageSafe(defaultConfig);
-  const uploadConfig = input.visibility === 'restricted' ? { ...defaultConfig, objectAcl: 'private' as const, accessStrategy: 'proxy' as const } : defaultConfig;
+  const uploadConfig =
+    input.visibility === 'restricted'
+      ? { ...defaultConfig, objectAcl: 'private' as const, accessStrategy: 'proxy' as const }
+      : defaultConfig;
   const objectAcl = resolveObjectAcl(uploadConfig);
   const publicAccess = resolvePublicAccess(uploadConfig, objectAcl);
   const uploaded = await uploadFileByConfig(uploadConfig, file);
@@ -359,8 +428,18 @@ export async function batchDeleteFiles(ids: string[]) {
 async function claimManagedFileDeletion(where: SQL | undefined) {
   return db.transaction(async (tx) => {
     const files = await tx.select().from(managedFiles).where(where).orderBy(managedFiles.id).for('update');
-    if (files.some((file) => file.refCount > 0)) throw new HTTPException(409, { message: '文件仍被业务修订引用，不能删除' });
-    if (files.length) await tx.update(managedFiles).set({ gcState: 'deleting' }).where(inArray(managedFiles.id, files.map((file) => file.id)));
+    if (files.some((file) => file.refCount > 0))
+      throw new HTTPException(409, { message: '文件仍被业务修订引用，不能删除' });
+    if (files.length)
+      await tx
+        .update(managedFiles)
+        .set({ gcState: 'deleting' })
+        .where(
+          inArray(
+            managedFiles.id,
+            files.map((file) => file.id),
+          ),
+        );
     return files;
   });
 }
@@ -369,11 +448,29 @@ async function removeClaimedManagedFile(id: string, tenantId: number | null) {
   // The durable tombstone survives failure; retrying deletion remains safe. The row lock
   // also prevents a new FK reference appearing between storage deletion and row removal.
   await db.transaction(async (tx) => {
-    const [file] = await tx.select().from(managedFiles).where(and(eq(managedFiles.id, id), exactTenantCondition(managedFiles.tenantId, tenantId), eq(managedFiles.gcState, 'deleting'), eq(managedFiles.refCount, 0))).for('update').limit(1);
+    const [file] = await tx
+      .select()
+      .from(managedFiles)
+      .where(
+        and(
+          eq(managedFiles.id, id),
+          exactTenantCondition(managedFiles.tenantId, tenantId),
+          eq(managedFiles.gcState, 'deleting'),
+          eq(managedFiles.refCount, 0),
+        ),
+      )
+      .for('update')
+      .limit(1);
     if (!file) return;
-    const [storageConfig] = await tx.select().from(fileStorageConfigs).where(eq(fileStorageConfigs.id, file.storageConfigId)).limit(1);
+    const [storageConfig] = await tx
+      .select()
+      .from(fileStorageConfigs)
+      .where(eq(fileStorageConfigs.id, file.storageConfigId))
+      .limit(1);
     if (storageConfig) await deleteStoredFile(file, storageConfig);
-    await tx.delete(managedFiles).where(and(eq(managedFiles.id, id), exactTenantCondition(managedFiles.tenantId, tenantId)));
+    await tx
+      .delete(managedFiles)
+      .where(and(eq(managedFiles.id, id), exactTenantCondition(managedFiles.tenantId, tenantId)));
   });
 }
 
@@ -398,11 +495,18 @@ export async function getManagedFile(id: string) {
   const user = currentUser();
   const tc = tenantCondition(managedFiles, user);
   const where = buildWhere(eq(managedFiles.id, id), tc, eq(managedFiles.visibility, 'public'));
-  const file = requireRow(await db.query.managedFiles.findFirst({
-    where,
-    with: { createdByUser: { columns: { nickname: true, username: true } } },
-  }), '文件不存在');
-  const [config] = await db.select().from(fileStorageConfigs).where(eq(fileStorageConfigs.id, file.storageConfigId)).limit(1);
+  const file = requireRow(
+    await db.query.managedFiles.findFirst({
+      where,
+      with: { createdByUser: { columns: { nickname: true, username: true } } },
+    }),
+    '文件不存在',
+  );
+  const [config] = await db
+    .select()
+    .from(fileStorageConfigs)
+    .where(eq(fileStorageConfigs.id, file.storageConfigId))
+    .limit(1);
   return {
     ...mapManagedFile(file, config),
     uploaderName: file.createdByUser?.nickname || file.createdByUser?.username || null,
@@ -453,10 +557,12 @@ export async function batchDownloadFilesAsZip(ids: string[]): Promise<{ stream: 
     if (!config) return [];
     const count = nameCount[file.originalName] ?? 0;
     nameCount[file.originalName] = count + 1;
-    return [{
-      name: count === 0 ? file.originalName : deduplicateEntryName(file.originalName, count),
-      open: async () => toNodeReadable((await readStoredFile(file, config)).stream),
-    }];
+    return [
+      {
+        name: count === 0 ? file.originalName : deduplicateEntryName(file.originalName, count),
+        open: async () => toNodeReadable((await readStoredFile(file, config)).stream),
+      },
+    ];
   });
 
   // 单个文件读取失败时跳过，不中断整体打包（其余条照常产出）
@@ -477,7 +583,11 @@ function normalizePath(value?: string | null): string {
  */
 export async function browseStorageFiles(query: { storageConfigId: number; path?: string }, executor: DbExecutor = db) {
   const user = currentUser();
-  const [storageConfig] = await executor.select().from(fileStorageConfigs).where(eq(fileStorageConfigs.id, query.storageConfigId)).limit(1);
+  const [storageConfig] = await executor
+    .select()
+    .from(fileStorageConfigs)
+    .where(eq(fileStorageConfigs.id, query.storageConfigId))
+    .limit(1);
   const basePath = normalizePath(storageConfig?.basePath);
 
   // Sanitize browsing path — reject traversal attempts
@@ -500,19 +610,29 @@ export async function browseStorageFiles(query: { storageConfigId: number; path?
   const folderName = sql<string>`split_part(${relativeKey}, '/', 1)`;
 
   const [levelFileRows, folderRows] = await Promise.all([
-    executor.select().from(managedFiles)
+    executor
+      .select()
+      .from(managedFiles)
       .where(and(where, sql`strpos(${relativeKey}, '/') = 0`))
       .orderBy(asc(managedFiles.objectKey)),
-    executor.selectDistinct({ name: folderName }).from(managedFiles)
+    executor
+      .selectDistinct({ name: folderName })
+      .from(managedFiles)
       .where(and(where, sql`strpos(${relativeKey}, '/') > 0`, sql`${folderName} <> ''`)),
   ]);
 
-  const uploaderMap = await resolveUserNames(levelFileRows.map((f) => f.createdBy), executor);
+  const uploaderMap = await resolveUserNames(
+    levelFileRows.map((f) => f.createdBy),
+    executor,
+  );
 
-  const folders = folderRows.map((r) => r.name).sort().map((name) => ({
-    name,
-    path: rawPath ? `${rawPath}/${name}` : name,
-  }));
+  const folders = folderRows
+    .map((r) => r.name)
+    .sort()
+    .map((name) => ({
+      name,
+      path: rawPath ? `${rawPath}/${name}` : name,
+    }));
 
   return {
     mode: 'registered' as const,
@@ -566,42 +686,48 @@ export async function getFileStats() {
   const user = currentUser();
   const tc = tenantCondition(managedFiles, user);
 
-  const [
-    summary,
-    allFiles,
-    uploaderRows,
-    monthlyRows,
-  ] = await Promise.all([
+  const [summary, allFiles, uploaderRows, monthlyRows] = await Promise.all([
     // 汇总卡片：总数、总大小、图片数、文档数
-    db.select({
-      totalFiles: sql<number>`CAST(COUNT(*) AS int)`,
-      totalSize: sql<number>`CAST(COALESCE(SUM(${managedFiles.size}), 0) AS bigint)`,
-      imageCount: sql<number>`CAST(COUNT(*) FILTER (WHERE ${managedFiles.mimeType} LIKE 'image/%') AS int)`,
-      docCount: sql<number>`CAST(COUNT(*) FILTER (WHERE ${managedFiles.mimeType} LIKE 'text/%' OR ${managedFiles.mimeType} LIKE 'application/pdf%' OR ${managedFiles.mimeType} LIKE '%msword%' OR ${managedFiles.mimeType} LIKE '%wordprocessingml%' OR ${managedFiles.mimeType} LIKE '%spreadsheetml%' OR ${managedFiles.mimeType} LIKE '%presentationml%') AS int)`,
-      videoCount: sql<number>`CAST(COUNT(*) FILTER (WHERE ${managedFiles.mimeType} LIKE 'video/%') AS int)`,
-      audioCount: sql<number>`CAST(COUNT(*) FILTER (WHERE ${managedFiles.mimeType} LIKE 'audio/%') AS int)`,
-      todayCount: sql<number>`CAST(COUNT(*) FILTER (WHERE ${managedFiles.createdAt} >= ${localDayStart(0)}) AS int)`,
-      thisMonthCount: sql<number>`CAST(COUNT(*) FILTER (WHERE ${managedFiles.createdAt} >= ${localTrunc('month', sql`now()`)}) AS int)`,
-    }).from(managedFiles).where(tc),
+    db
+      .select({
+        totalFiles: sql<number>`CAST(COUNT(*) AS int)`,
+        totalSize: sql<number>`CAST(COALESCE(SUM(${managedFiles.size}), 0) AS bigint)`,
+        imageCount: sql<number>`CAST(COUNT(*) FILTER (WHERE ${managedFiles.mimeType} LIKE 'image/%') AS int)`,
+        docCount: sql<number>`CAST(COUNT(*) FILTER (WHERE ${managedFiles.mimeType} LIKE 'text/%' OR ${managedFiles.mimeType} LIKE 'application/pdf%' OR ${managedFiles.mimeType} LIKE '%msword%' OR ${managedFiles.mimeType} LIKE '%wordprocessingml%' OR ${managedFiles.mimeType} LIKE '%spreadsheetml%' OR ${managedFiles.mimeType} LIKE '%presentationml%') AS int)`,
+        videoCount: sql<number>`CAST(COUNT(*) FILTER (WHERE ${managedFiles.mimeType} LIKE 'video/%') AS int)`,
+        audioCount: sql<number>`CAST(COUNT(*) FILTER (WHERE ${managedFiles.mimeType} LIKE 'audio/%') AS int)`,
+        todayCount: sql<number>`CAST(COUNT(*) FILTER (WHERE ${managedFiles.createdAt} >= ${localDayStart(0)}) AS int)`,
+        thisMonthCount: sql<number>`CAST(COUNT(*) FILTER (WHERE ${managedFiles.createdAt} >= ${localTrunc('month', sql`now()`)}) AS int)`,
+      })
+      .from(managedFiles)
+      .where(tc),
 
     // 全量文件（用于按类型/provider/大小分区统计）
-    db.select({ mimeType: managedFiles.mimeType, provider: managedFiles.provider, size: managedFiles.size }).from(managedFiles).where(tc),
+    db
+      .select({ mimeType: managedFiles.mimeType, provider: managedFiles.provider, size: managedFiles.size })
+      .from(managedFiles)
+      .where(tc),
 
     // 上传人 Top 10
-    db.select({
-      userId: managedFiles.createdBy,
-      count: sql<number>`CAST(COUNT(*) AS int)`,
-      size: sql<number>`CAST(COALESCE(SUM(${managedFiles.size}), 0) AS bigint)`,
-    }).from(managedFiles).where(tc)
+    db
+      .select({
+        userId: managedFiles.createdBy,
+        count: sql<number>`CAST(COUNT(*) AS int)`,
+        size: sql<number>`CAST(COALESCE(SUM(${managedFiles.size}), 0) AS bigint)`,
+      })
+      .from(managedFiles)
+      .where(tc)
       .groupBy(managedFiles.createdBy)
       .orderBy(sql`COUNT(*) DESC`)
       .limit(10),
 
     // 近 12 个月每月新增数量
-    db.select({
-      month: localFormat(managedFiles.createdAt, 'YYYY-MM'),
-      count: sql<number>`CAST(COUNT(*) AS int)`,
-    }).from(managedFiles)
+    db
+      .select({
+        month: localFormat(managedFiles.createdAt, 'YYYY-MM'),
+        count: sql<number>`CAST(COUNT(*) AS int)`,
+      })
+      .from(managedFiles)
       .where(buildWhere(gte(managedFiles.createdAt, sql`NOW() - INTERVAL '12 months'`), tc))
       .groupBy(localFormat(managedFiles.createdAt, 'YYYY-MM'))
       .orderBy(localFormat(managedFiles.createdAt, 'YYYY-MM')),
@@ -617,11 +743,29 @@ export async function getFileStats() {
   for (const f of allFiles) {
     const m = f.mimeType ?? '';
     const s = f.size ?? 0;
-    if (m.startsWith('image/')) { typeMap.image.count++; typeMap.image.size += s; }
-    else if (m.startsWith('video/')) { typeMap.video.count++; typeMap.video.size += s; }
-    else if (m.startsWith('audio/')) { typeMap.audio.count++; typeMap.audio.size += s; }
-    else if (m.startsWith('text/') || m.includes('pdf') || m.includes('msword') || m.includes('wordprocessingml') || m.includes('spreadsheetml') || m.includes('presentationml')) { typeMap.document.count++; typeMap.document.size += s; }
-    else { typeMap.other.count++; typeMap.other.size += s; }
+    if (m.startsWith('image/')) {
+      typeMap.image.count++;
+      typeMap.image.size += s;
+    } else if (m.startsWith('video/')) {
+      typeMap.video.count++;
+      typeMap.video.size += s;
+    } else if (m.startsWith('audio/')) {
+      typeMap.audio.count++;
+      typeMap.audio.size += s;
+    } else if (
+      m.startsWith('text/') ||
+      m.includes('pdf') ||
+      m.includes('msword') ||
+      m.includes('wordprocessingml') ||
+      m.includes('spreadsheetml') ||
+      m.includes('presentationml')
+    ) {
+      typeMap.document.count++;
+      typeMap.document.size += s;
+    } else {
+      typeMap.other.count++;
+      typeMap.other.size += s;
+    }
   }
 
   const providerMap: Record<string, { count: number; size: number }> = {};
@@ -644,19 +788,46 @@ export async function getFileStats() {
   for (const f of allFiles) {
     const s = f.size ?? 0;
     for (const r of sizeRanges) {
-      if (s >= r.min && s < r.max) { sizeRangeMap[r.range]++; break; }
+      if (s >= r.min && s < r.max) {
+        sizeRangeMap[r.range]++;
+        break;
+      }
     }
   }
 
   const userMap = await resolveUserNames(uploaderRows.map((r) => r.userId));
 
-  const s = summary[0] ?? { totalFiles: 0, totalSize: 0, imageCount: 0, docCount: 0, videoCount: 0, audioCount: 0, todayCount: 0, thisMonthCount: 0 };
+  const s = summary[0] ?? {
+    totalFiles: 0,
+    totalSize: 0,
+    imageCount: 0,
+    docCount: 0,
+    videoCount: 0,
+    audioCount: 0,
+    todayCount: 0,
+    thisMonthCount: 0,
+  };
   return {
-    summary: { totalFiles: Number(s.totalFiles), totalSize: Number(s.totalSize), imageCount: Number(s.imageCount), docCount: Number(s.docCount), videoCount: Number(s.videoCount), audioCount: Number(s.audioCount), todayCount: Number(s.todayCount), thisMonthCount: Number(s.thisMonthCount) },
+    summary: {
+      totalFiles: Number(s.totalFiles),
+      totalSize: Number(s.totalSize),
+      imageCount: Number(s.imageCount),
+      docCount: Number(s.docCount),
+      videoCount: Number(s.videoCount),
+      audioCount: Number(s.audioCount),
+      todayCount: Number(s.todayCount),
+      thisMonthCount: Number(s.thisMonthCount),
+    },
     typeStats: Object.entries(typeMap).map(([type, v]) => ({ type, label: v.label, count: v.count, size: v.size })),
-    providerStats: Object.entries(providerMap).map(([provider, v]) => ({ provider, count: v.count, size: v.size })).sort((a, b) => b.count - a.count),
+    providerStats: Object.entries(providerMap)
+      .map(([provider, v]) => ({ provider, count: v.count, size: v.size }))
+      .sort((a, b) => b.count - a.count),
     monthlyStats: monthlyRows.map((r) => ({ month: r.month, count: Number(r.count) })),
-    uploaderStats: uploaderRows.map((r) => ({ username: userMap.get(r.userId ?? 0) ?? '未知', count: Number(r.count), size: Number(r.size) })),
+    uploaderStats: uploaderRows.map((r) => ({
+      username: userMap.get(r.userId ?? 0) ?? '未知',
+      count: Number(r.count),
+      size: Number(r.size),
+    })),
     sizeRangeStats: sizeRanges.map((r) => ({ range: r.range, count: sizeRangeMap[r.range] })),
   };
 }

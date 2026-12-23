@@ -29,8 +29,10 @@ export function registerAnalyticsTaskHandlers(): void {
       const user = currentUser();
       const requested = ctx.payload.tenantId;
       const ownScope = getTenantScopeId(user);
-      const allowedScope = requested === 'all' ? ownScope === undefined
-        : requested === ctx.tenantId && (ownScope === ctx.tenantId || isPlatformAdmin(user));
+      const allowedScope =
+        requested === 'all'
+          ? ownScope === undefined
+          : requested === ctx.tenantId && (ownScope === ctx.tenantId || isPlatformAdmin(user));
       if (!allowedScope || !(await hasPermission('analytics:manage'))) {
         throw new Error('聚合重建权限或租户视角已变化，请重新提交');
       }
@@ -44,7 +46,8 @@ export function registerAnalyticsTaskHandlers(): void {
     taskType: ANALYTICS_SEGMENT_MATERIALIZE_TASK_TYPE,
     title: '重算用户分群成员',
     module: '行为分析',
-    description: '根据分群规则（事件/属性条件 AND/OR 组合）重新计算并物化分群成员快照，用于圈选后立即可用的成员列表与人数展示。',
+    description:
+      '根据分群规则（事件/属性条件 AND/OR 组合）重新计算并物化分群成员快照，用于圈选后立即可用的成员列表与人数展示。',
     allowConcurrent: false,
     maxAttempts: 2,
     retryDelayMs: 30_000,

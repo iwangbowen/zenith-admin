@@ -25,10 +25,7 @@ export async function ensureInstallation(): Promise<{ installationId: string; cr
     await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext('zenith:system_installation'))`);
     const rows = await tx.select().from(systemInstallations).orderBy(systemInstallations.id).limit(1);
     if (rows.length > 0) return rows[0];
-    const [inserted] = await tx
-      .insert(systemInstallations)
-      .values({ installationId: randomUUID() })
-      .returning();
+    const [inserted] = await tx.insert(systemInstallations).values({ installationId: randomUUID() }).returning();
     return inserted;
   });
   cachedInstallation = { installationId: created.installationId, createdAt: created.createdAt };
@@ -50,7 +47,5 @@ export async function readLicenseEpoch(): Promise<number> {
  * 各节点快照在下一次 TTL 检查时发现 epoch 变化即强制重载。
  */
 export async function bumpLicenseEpoch(executor: DbExecutor = db): Promise<void> {
-  await executor
-    .update(systemInstallations)
-    .set({ licenseEpoch: sql`${systemInstallations.licenseEpoch} + 1` });
+  await executor.update(systemInstallations).set({ licenseEpoch: sql`${systemInstallations.licenseEpoch} + 1` });
 }

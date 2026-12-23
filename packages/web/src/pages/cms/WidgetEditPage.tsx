@@ -3,23 +3,31 @@ import CmsConfigurationNotice from './CmsConfigurationNotice';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { optionalNumberField, usePageSearch } from '@/lib/page-search';
-import {
-  Button,
-  Card,
-  Col,
-  Form,
-  Modal,
-  Row,
-  Select,
-  Space,
-  Tag,
-  Toast,
-  Typography,
-} from '@douyinfe/semi-ui';
+import { Button, Card, Col, Form, Modal, Row, Select, Space, Tag, Toast, Typography } from '@douyinfe/semi-ui';
 import type { FormApi } from '@douyinfe/semi-ui/lib/es/form/interface';
-import { ArrowDown, ArrowLeft, ArrowUp, Eye, GripVertical, ImageUp, Monitor, Save, Send, Smartphone, Tablet, Trash2 } from 'lucide-react';
+import {
+  ArrowDown,
+  ArrowLeft,
+  ArrowUp,
+  Eye,
+  GripVertical,
+  ImageUp,
+  Monitor,
+  Save,
+  Send,
+  Smartphone,
+  Tablet,
+  Trash2,
+} from 'lucide-react';
 import dayjs from 'dayjs';
-import { CMS_WIDGET_RENDERER_LABELS, CMS_WIDGET_SOURCE_TYPE_LABELS, CMS_WIDGET_STATUS_LABELS, CMS_WIDGET_RENDERER_OPTIONS, CMS_WIDGET_SOURCE_TYPE_OPTIONS, CMS_RESOURCE_URI_PREFIX } from '@zenith/shared/cms';
+import {
+  CMS_WIDGET_RENDERER_LABELS,
+  CMS_WIDGET_SOURCE_TYPE_LABELS,
+  CMS_WIDGET_STATUS_LABELS,
+  CMS_WIDGET_RENDERER_OPTIONS,
+  CMS_WIDGET_SOURCE_TYPE_OPTIONS,
+  CMS_RESOURCE_URI_PREFIX,
+} from '@zenith/shared/cms';
 import type { CmsWidgetItem, CmsWidgetRendererKey, CmsWidgetSourceType } from '@zenith/shared/cms';
 import { flattenChannels } from './channel-tree';
 import AppModal from '@/components/AppModal';
@@ -43,7 +51,10 @@ function newItemId(): string {
   return `wi${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
 }
 
-function itemLabel(item: CmsWidgetItem, lookup?: { channelNames?: Map<number, string>; contentTitles?: Map<number, string> }): string {
+function itemLabel(
+  item: CmsWidgetItem,
+  lookup?: { channelNames?: Map<number, string>; contentTitles?: Map<number, string> },
+): string {
   if (item.title?.trim()) return item.title;
   if (item.sourceType === 'content') {
     const title = item.sourceId ? lookup?.contentTitles?.get(item.sourceId) : undefined;
@@ -92,12 +103,15 @@ export default function WidgetEditPage() {
   const previewQuery = useCmsWidgetPreview(previewId, selectedRenderer, previewVisible);
   const channelTreeQuery = useCmsChannelTree(siteId);
   const hasContentItems = items.some((item) => item.sourceType === 'content');
-  const contentQuery = useCmsContentList({
-    page: 1,
-    pageSize: 100,
-    siteId: siteId ?? 0,
-    status: 'published',
-  }, ((!!itemModal && editingSourceType === 'content') || hasContentItems) && !!siteId);
+  const contentQuery = useCmsContentList(
+    {
+      page: 1,
+      pageSize: 100,
+      siteId: siteId ?? 0,
+      status: 'published',
+    },
+    ((!!itemModal && editingSourceType === 'content') || hasContentItems) && !!siteId,
+  );
   const saveMutation = useSaveCmsWidget();
   const publishMutation = usePublishCmsWidget();
 
@@ -118,10 +132,12 @@ export default function WidgetEditPage() {
     }
   }, [activeId, widget]);
 
-  const channelOptions = flattenChannels(channelTreeQuery.data ?? []).filter((channel) => channel.type === 'list').map((channel) => ({
-    value: channel.id,
-    label: channel.name,
-  }));
+  const channelOptions = flattenChannels(channelTreeQuery.data ?? [])
+    .filter((channel) => channel.type === 'list')
+    .map((channel) => ({
+      value: channel.id,
+      label: channel.name,
+    }));
   // 条目列表可读性：栏目/内容来源显示名称而非裸 #ID
   const itemNameLookup = {
     channelNames: new Map(flattenChannels(channelTreeQuery.data ?? []).map((channel) => [channel.id, channel.name])),
@@ -170,9 +186,8 @@ export default function WidgetEditPage() {
     if (!itemModal) return;
     const values = await itemFormApi.current?.validate();
     if (!values) return;
-    const displayDate = values.displayDate instanceof Date
-      ? formatDateTimeForApi(values.displayDate)
-      : values.displayDate || null;
+    const displayDate =
+      values.displayDate instanceof Date ? formatDateTimeForApi(values.displayDate) : values.displayDate || null;
     const sourceType = values.sourceType as CmsWidgetSourceType;
     const next: CmsWidgetItem = {
       id: itemModal.item.id,
@@ -184,9 +199,11 @@ export default function WidgetEditPage() {
       image: values.image?.trim() || null,
       displayDate,
     };
-    setItems((current) => itemModal.index === null
-      ? [...current, next]
-      : current.map((item, index) => index === itemModal.index ? next : item));
+    setItems((current) =>
+      itemModal.index === null
+        ? [...current, next]
+        : current.map((item, index) => (index === itemModal.index ? next : item)),
+    );
     setItemModal(null);
   }
 
@@ -201,9 +218,7 @@ export default function WidgetEditPage() {
     const saved = await saveMutation.mutateAsync({
       id: activeId,
       values: {
-        ...(activeId
-          ? { expectedRevision: draftRevision }
-          : { siteId, type: 'manual-list', code: values.code }),
+        ...(activeId ? { expectedRevision: draftRevision } : { siteId, type: 'manual-list', code: values.code }),
         name: values.name,
         defaultRendererKey: selectedRenderer,
         remark: values.remark?.trim() || null,
@@ -224,9 +239,10 @@ export default function WidgetEditPage() {
     const saved = await saveWidget();
     Modal.confirm({
       title: `发布页面部件「${saved.name}」？`,
-      content: saved.impactCount > 0
-        ? `将更新可引用版本并加入配置草稿，影响 ${saved.impactCount} 个页面或首页，构建并激活发布单后上线。`
-        : '将更新可引用版本并加入配置草稿；当前没有页面或主题插槽引用。',
+      content:
+        saved.impactCount > 0
+          ? `将更新可引用版本并加入配置草稿，影响 ${saved.impactCount} 个页面或首页，构建并激活发布单后上线。`
+          : '将更新可引用版本并加入配置草稿；当前没有页面或主题插槽引用。',
       onOk: async () => {
         await publishMutation.mutateAsync({ params: { id: saved.id } });
         Toast.success('可引用版本已更新，待发布单激活上线');
@@ -248,7 +264,9 @@ export default function WidgetEditPage() {
     <div className="page-container">
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, marginBottom: 16, flexWrap: 'wrap' }}>
         <Space wrap>
-          <Button icon={<ArrowLeft size={14} />} onClick={() => void navigate({ href: '/cms/widgets' })}>返回</Button>
+          <Button icon={<ArrowLeft size={14} />} onClick={() => void navigate({ href: '/cms/widgets' })}>
+            返回
+          </Button>
           <Typography.Title heading={4} style={{ margin: 0 }}>
             {widget ? `编辑页面部件：${widget.name}` : '新增页面部件'}
           </Typography.Title>
@@ -286,111 +304,129 @@ export default function WidgetEditPage() {
         </Space>
       </div>
 
-      {detailQuery.isLoading && !!activeId ? <PageLoading inline /> : (
+      {detailQuery.isLoading && !!activeId ? (
+        <PageLoading inline />
+      ) : (
         <>
-        <Card title="基础信息" style={{ marginBottom: 16 }}>
-          <Form
-            key={formKey}
-            getFormApi={(api) => { baseFormApi.current = api; }}
-            labelPosition="left"
-            labelWidth={90}
-            disabled={!canEditWidget}
-            initValues={{
-              name: widget?.name ?? '',
-              code: widget?.code ?? '',
-              remark: widget?.remark ?? '',
-            }}
-          >
-            <Row gutter={16}>
-              <Col span={12}>
-                <Form.Slot label="所属站点">
-                  <CmsSiteSelect value={siteId} onChange={setSiteId} />
-                </Form.Slot>
-              </Col>
-              <Col span={12}>
-                <Form.Input field="name" label="部件名称" rules={[{ required: true, message: '请输入部件名称' }]} />
-              </Col>
-              <Col span={12}>
-                <Form.Input
-                  field="code"
-                  label="部件编码"
-                  disabled={!!activeId}
-                  rules={[
-                    { required: true, message: '请输入部件编码' },
-                    { pattern: /^[a-z0-9-]+$/, message: '仅允许小写字母、数字和中划线' },
-                  ]}
-                />
-              </Col>
-              <Col span={12}>
-                <Form.Slot label="默认模板">
-                  <Select
-                    value={selectedRenderer}
-                    onChange={(value) => setSelectedRenderer(value as CmsWidgetRendererKey)}
-                    optionList={rendererOptions.length > 0
-                      ? rendererOptions
-                      : CMS_WIDGET_RENDERER_OPTIONS}
-                    style={{ width: '100%' }}
+          <Card title="基础信息" style={{ marginBottom: 16 }}>
+            <Form
+              key={formKey}
+              getFormApi={(api) => {
+                baseFormApi.current = api;
+              }}
+              labelPosition="left"
+              labelWidth={90}
+              disabled={!canEditWidget}
+              initValues={{
+                name: widget?.name ?? '',
+                code: widget?.code ?? '',
+                remark: widget?.remark ?? '',
+              }}
+            >
+              <Row gutter={16}>
+                <Col span={12}>
+                  <Form.Slot label="所属站点">
+                    <CmsSiteSelect value={siteId} onChange={setSiteId} />
+                  </Form.Slot>
+                </Col>
+                <Col span={12}>
+                  <Form.Input field="name" label="部件名称" rules={[{ required: true, message: '请输入部件名称' }]} />
+                </Col>
+                <Col span={12}>
+                  <Form.Input
+                    field="code"
+                    label="部件编码"
+                    disabled={!!activeId}
+                    rules={[
+                      { required: true, message: '请输入部件编码' },
+                      { pattern: /^[a-z0-9-]+$/, message: '仅允许小写字母、数字和中划线' },
+                    ]}
                   />
-                </Form.Slot>
-              </Col>
-            </Row>
-            <Form.TextArea field="remark" label="备注" rows={2} />
-          </Form>
-        </Card>
+                </Col>
+                <Col span={12}>
+                  <Form.Slot label="默认模板">
+                    <Select
+                      value={selectedRenderer}
+                      onChange={(value) => setSelectedRenderer(value as CmsWidgetRendererKey)}
+                      optionList={rendererOptions.length > 0 ? rendererOptions : CMS_WIDGET_RENDERER_OPTIONS}
+                      style={{ width: '100%' }}
+                    />
+                  </Form.Slot>
+                </Col>
+              </Row>
+              <Form.TextArea field="remark" label="备注" rows={2} />
+            </Form>
+          </Card>
 
-        <Card
-          title={`部件条目（${items.length}）`}
-          headerExtraContent={(
-            <CreateButton disabled={!canEditWidget} onClick={() => openItem()}>新增条目</CreateButton>
-          )}
-        >
-          {items.length === 0 ? (
-            <div style={{ color: 'var(--semi-color-text-2)', textAlign: 'center', padding: 36 }}>
-              暂无条目，点击“新增条目”开始配置
-            </div>
-          ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              {items.map((item, index) => (
-                <div
-                  key={item.id}
-                  draggable
-                  onDragStart={() => setDragIndex(index)}
-                  onDragOver={(event) => event.preventDefault()}
-                  onDrop={() => {
-                    if (dragIndex !== null) reorderItem(dragIndex, index);
-                    setDragIndex(null);
-                  }}
-                  onDragEnd={() => setDragIndex(null)}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 10,
-                    border: '1px solid var(--semi-color-border)',
-                    borderRadius: 'var(--semi-border-radius-medium)',
-                    padding: '10px 12px',
-                  }}
-                >
-                  <GripVertical size={15} color="var(--semi-color-text-2)" />
-                  <span style={{ width: 28, color: 'var(--semi-color-text-2)' }}>{index + 1}</span>
-                  <Tag size="small">{CMS_WIDGET_SOURCE_TYPE_LABELS[item.sourceType]}</Tag>
-                  <Typography.Text ellipsis={{ showTooltip: true }} style={{ flex: 1 }}>
-                    {itemLabel(item, itemNameLookup)}
-                  </Typography.Text>
-                  <Button theme="borderless" size="small" icon={<ArrowUp size={14} />} disabled={index === 0} onClick={() => moveItem(index, -1)} />
-                  <Button theme="borderless" size="small" icon={<ArrowDown size={14} />} disabled={index === items.length - 1} onClick={() => moveItem(index, 1)} />
-                  <Button theme="borderless" size="small" onClick={() => openItem(item, index)}>编辑</Button>
-                  <Button
-                    theme="borderless"
-                    size="small"
-                    type="danger"
-                    icon={<Trash2 size={14} />}
-                    onClick={() => setItems((current) => current.filter((_entry, itemIndex) => itemIndex !== index))}
-                  />
-                </div>
-              ))}
-            </div>
-          )}
-        </Card>
+          <Card
+            title={`部件条目（${items.length}）`}
+            headerExtraContent={
+              <CreateButton disabled={!canEditWidget} onClick={() => openItem()}>
+                新增条目
+              </CreateButton>
+            }
+          >
+            {items.length === 0 ? (
+              <div style={{ color: 'var(--semi-color-text-2)', textAlign: 'center', padding: 36 }}>
+                暂无条目，点击“新增条目”开始配置
+              </div>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                {items.map((item, index) => (
+                  <div
+                    key={item.id}
+                    draggable
+                    onDragStart={() => setDragIndex(index)}
+                    onDragOver={(event) => event.preventDefault()}
+                    onDrop={() => {
+                      if (dragIndex !== null) reorderItem(dragIndex, index);
+                      setDragIndex(null);
+                    }}
+                    onDragEnd={() => setDragIndex(null)}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 10,
+                      border: '1px solid var(--semi-color-border)',
+                      borderRadius: 'var(--semi-border-radius-medium)',
+                      padding: '10px 12px',
+                    }}
+                  >
+                    <GripVertical size={15} color="var(--semi-color-text-2)" />
+                    <span style={{ width: 28, color: 'var(--semi-color-text-2)' }}>{index + 1}</span>
+                    <Tag size="small">{CMS_WIDGET_SOURCE_TYPE_LABELS[item.sourceType]}</Tag>
+                    <Typography.Text ellipsis={{ showTooltip: true }} style={{ flex: 1 }}>
+                      {itemLabel(item, itemNameLookup)}
+                    </Typography.Text>
+                    <Button
+                      theme="borderless"
+                      size="small"
+                      icon={<ArrowUp size={14} />}
+                      disabled={index === 0}
+                      onClick={() => moveItem(index, -1)}
+                    />
+                    <Button
+                      theme="borderless"
+                      size="small"
+                      icon={<ArrowDown size={14} />}
+                      disabled={index === items.length - 1}
+                      onClick={() => moveItem(index, 1)}
+                    />
+                    <Button theme="borderless" size="small" onClick={() => openItem(item, index)}>
+                      编辑
+                    </Button>
+                    <Button
+                      theme="borderless"
+                      size="small"
+                      type="danger"
+                      icon={<Trash2 size={14} />}
+                      onClick={() => setItems((current) => current.filter((_entry, itemIndex) => itemIndex !== index))}
+                    />
+                  </div>
+                ))}
+              </div>
+            )}
+          </Card>
         </>
       )}
 
@@ -405,7 +441,9 @@ export default function WidgetEditPage() {
         {itemModal ? (
           <Form
             key={`${itemModal.item.id}-${itemModal.index ?? 'new'}`}
-            getFormApi={(api) => { itemFormApi.current = api; }}
+            getFormApi={(api) => {
+              itemFormApi.current = api;
+            }}
             labelPosition="left"
             labelWidth={90}
             initValues={{
@@ -433,7 +471,10 @@ export default function WidgetEditPage() {
                     field="sourceId"
                     label="选择内容"
                     filter
-                    optionList={(contentQuery.data?.list ?? []).map((content) => ({ value: content.id, label: content.title }))}
+                    optionList={(contentQuery.data?.list ?? []).map((content) => ({
+                      value: content.id,
+                      label: content.title,
+                    }))}
                     loading={contentQuery.isFetching}
                     rules={[{ required: true, message: '请选择内容' }]}
                     style={{ width: '100%' }}
@@ -471,7 +512,11 @@ export default function WidgetEditPage() {
               field="image"
               label={editingSourceType === 'manual' ? '图片' : '覆盖图片'}
               placeholder="外链地址，或从本站素材库选择"
-              suffix={<Button theme="borderless" icon={<ImageUp size={14} />} onClick={() => setMediaPickerVisible(true)}>素材库</Button>}
+              suffix={
+                <Button theme="borderless" icon={<ImageUp size={14} />} onClick={() => setMediaPickerVisible(true)}>
+                  素材库
+                </Button>
+              }
             />
           </Form>
         ) : null}
@@ -523,7 +568,15 @@ export default function WidgetEditPage() {
         </Space>
         {previewQuery.data?.documentHtml ? (
           <div style={{ position: 'relative' }}>
-            <div style={{ display: 'flex', justifyContent: 'center', overflow: 'auto', padding: 12, background: 'var(--semi-color-fill-0)' }}>
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'center',
+                overflow: 'auto',
+                padding: 12,
+                background: 'var(--semi-color-fill-0)',
+              }}
+            >
               <iframe
                 title="页面部件真实主题预览"
                 srcDoc={previewQuery.data?.documentHtml ?? ''}
@@ -538,20 +591,51 @@ export default function WidgetEditPage() {
               />
             </div>
             {previewQuery.isFetching ? (
-              <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--semi-color-bg-0)' }}>
+              <div
+                style={{
+                  position: 'absolute',
+                  inset: 0,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  background: 'var(--semi-color-bg-0)',
+                }}
+              >
                 <PageLoading inline />
               </div>
             ) : null}
           </div>
         ) : previewQuery.isFetching ? (
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: 620, background: 'var(--semi-color-fill-0)' }}>
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              height: 620,
+              background: 'var(--semi-color-fill-0)',
+            }}
+          >
             <PageLoading inline />
           </div>
         ) : null}
       </AppModal>
       <CmsConfigurationNotice siteId={siteId} kind="widget" objectId={activeId} />
-      <Button disabled={!canEditWidget} loading={saveMutation.isPending} onClick={async () => { const saved = await saveWidget(); setSitePreviewId(saved.id); }}>保存后查看整站工作稿</Button>
-      <CmsWorkbenchPreview visible={!!sitePreviewId} onClose={() => setSitePreviewId(undefined)} siteId={siteId} selection={{ widgetIds: sitePreviewId ? [sitePreviewId] : [] }} />
+      <Button
+        disabled={!canEditWidget}
+        loading={saveMutation.isPending}
+        onClick={async () => {
+          const saved = await saveWidget();
+          setSitePreviewId(saved.id);
+        }}
+      >
+        保存后查看整站工作稿
+      </Button>
+      <CmsWorkbenchPreview
+        visible={!!sitePreviewId}
+        onClose={() => setSitePreviewId(undefined)}
+        siteId={siteId}
+        selection={{ widgetIds: sitePreviewId ? [sitePreviewId] : [] }}
+      />
     </div>
   );
 }

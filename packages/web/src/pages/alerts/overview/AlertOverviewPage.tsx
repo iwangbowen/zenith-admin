@@ -14,10 +14,7 @@ import {
   useChartPalette,
 } from '@/components/charts';
 import type { MonitorAlertOverviewRange } from '@zenith/shared/platform';
-import {
-  MONITOR_ALERT_LEVEL_LABELS,
-  MONITOR_ALERT_OVERVIEW_RANGE_OPTIONS,
-} from '@zenith/shared/platform';
+import { MONITOR_ALERT_LEVEL_LABELS, MONITOR_ALERT_OVERVIEW_RANGE_OPTIONS } from '@zenith/shared/platform';
 import { SearchToolbar } from '@/components/SearchToolbar';
 import { RefreshButton } from '@/components/toolbar-controls';
 import { useMonitorAlertOverview } from '@/hooks/queries/monitor-alerts';
@@ -56,28 +53,36 @@ export default function AlertOverviewPage() {
     void navigate({ href: alertEventsDrillUrl(params, inRange ? range : undefined) });
   }
 
-  const trendSpec = useMemo(() => makeLineSpec({
-    data: data?.trend ?? [],
-    xField: 'date',
-    series: [
-      { field: 'fired', name: '触发' },
-      { field: 'resolved', name: '已恢复' },
-    ],
-    palette,
-    point: true,
-    tooltip: { value: (v) => `${v} 次` },
-  }), [data?.trend, palette]);
+  const trendSpec = useMemo(
+    () =>
+      makeLineSpec({
+        data: data?.trend ?? [],
+        xField: 'date',
+        series: [
+          { field: 'fired', name: '触发' },
+          { field: 'resolved', name: '已恢复' },
+        ],
+        palette,
+        point: true,
+        tooltip: { value: (v) => `${v} 次` },
+      }),
+    [data?.trend, palette],
+  );
 
-  const topRuleSpec = useMemo(() => makeBarSpec({
-    data: data?.topRules ?? [],
-    xField: 'ruleName',
-    series: [{ field: 'count', name: '触发次数' }],
-    palette,
-    horizontal: true,
-    showLabel: true,
-    barMinHeight: 2,
-    tooltip: { value: (v) => `${v} 次` },
-  }), [data?.topRules, palette]);
+  const topRuleSpec = useMemo(
+    () =>
+      makeBarSpec({
+        data: data?.topRules ?? [],
+        xField: 'ruleName',
+        series: [{ field: 'count', name: '触发次数' }],
+        palette,
+        horizontal: true,
+        showLabel: true,
+        barMinHeight: 2,
+        tooltip: { value: (v) => `${v} 次` },
+      }),
+    [data?.topRules, palette],
+  );
 
   const rangeSelect = (
     <Select
@@ -91,18 +96,22 @@ export default function AlertOverviewPage() {
   return (
     <div className="page-container zx-flat-panels">
       <SearchToolbar
-        primary={(
+        primary={
           <>
             {rangeSelect}
             <RefreshButton onClick={() => void overviewQuery.refetch()} loading={overviewQuery.isFetching} />
           </>
-        )}
+        }
         mobilePrimary={rangeSelect}
-        mobileActions={<RefreshButton onClick={() => void overviewQuery.refetch()} loading={overviewQuery.isFetching} />}
+        mobileActions={
+          <RefreshButton onClick={() => void overviewQuery.refetch()} loading={overviewQuery.isFetching} />
+        }
         actionTitle="告警概览操作"
       />
 
-      {overviewQuery.isLoading ? <PageLoading inline /> : (
+      {overviewQuery.isLoading ? (
+        <PageLoading inline />
+      ) : (
         <>
           <StatGrid minItemWidth={190}>
             <StatCard
@@ -125,7 +134,11 @@ export default function AlertOverviewPage() {
             <StatCard
               title="待处理"
               value={data?.pendingTotal ?? EMPTY_PLACEHOLDER}
-              sub={data?.oldestPendingMinutes == null ? undefined : `最久已等待 ${formatMinutes(data.oldestPendingMinutes)}`}
+              sub={
+                data?.oldestPendingMinutes == null
+                  ? undefined
+                  : `最久已等待 ${formatMinutes(data.oldestPendingMinutes)}`
+              }
               accent="var(--semi-color-warning)"
               icon={<Clock size={19} />}
               onClick={canViewEvents ? () => gotoEvents({ status: 'firing', handleStatus: 'pending' }) : undefined}
@@ -155,9 +168,24 @@ export default function AlertOverviewPage() {
           {data && data.pendingTotal > 0 && (
             <Card style={{ marginTop: 16 }} bodyStyle={{ padding: '12px 16px' }}>
               <Text>
-                有 <Text strong type="warning">{data.pendingTotal}</Text> 条告警仍无人认领
-                {data.oldestPendingAt ? <>，最早一条触发于 <Text strong>{data.oldestPendingAt}</Text></> : null}
-                {canViewEvents ? <>。<Text link onClick={() => gotoEvents({ status: 'firing', handleStatus: 'pending' })}>去处理</Text></> : null}
+                有{' '}
+                <Text strong type="warning">
+                  {data.pendingTotal}
+                </Text>{' '}
+                条告警仍无人认领
+                {data.oldestPendingAt ? (
+                  <>
+                    ，最早一条触发于 <Text strong>{data.oldestPendingAt}</Text>
+                  </>
+                ) : null}
+                {canViewEvents ? (
+                  <>
+                    。
+                    <Text link onClick={() => gotoEvents({ status: 'firing', handleStatus: 'pending' })}>
+                      去处理
+                    </Text>
+                  </>
+                ) : null}
               </Text>
             </Card>
           )}
@@ -166,21 +194,33 @@ export default function AlertOverviewPage() {
             <Card
               title="触发与恢复趋势"
               bodyStyle={{ padding: 16 }}
-              headerExtraContent={<Text type="tertiary" size="small">触发 {data?.firedInRange ?? 0} 次 · 已恢复 {data?.resolvedInRange ?? 0} 次</Text>}
+              headerExtraContent={
+                <Text type="tertiary" size="small">
+                  触发 {data?.firedInRange ?? 0} 次 · 已恢复 {data?.resolvedInRange ?? 0} 次
+                </Text>
+              }
             >
-              {(data?.trend.length ?? 0) > 0
-                ? <LineChart {...trendSpec} options={chartOptions} height={300} />
-                : <Empty description="该时间范围内没有告警" style={{ padding: '86px 0' }} />}
+              {(data?.trend.length ?? 0) > 0 ? (
+                <LineChart {...trendSpec} options={chartOptions} height={300} />
+              ) : (
+                <Empty description="该时间范围内没有告警" style={{ padding: '86px 0' }} />
+              )}
             </Card>
 
             <Card
               title="触发最频繁的规则"
               bodyStyle={{ padding: 16 }}
-              headerExtraContent={<Text type="tertiary" size="small">TOP 5</Text>}
+              headerExtraContent={
+                <Text type="tertiary" size="small">
+                  TOP 5
+                </Text>
+              }
             >
-              {(data?.topRules.length ?? 0) > 0
-                ? <BarChart {...topRuleSpec} options={chartOptions} height={300} />
-                : <Empty description="该时间范围内没有告警" style={{ padding: '86px 0' }} />}
+              {(data?.topRules.length ?? 0) > 0 ? (
+                <BarChart {...topRuleSpec} options={chartOptions} height={300} />
+              ) : (
+                <Empty description="该时间范围内没有告警" style={{ padding: '86px 0' }} />
+              )}
             </Card>
           </div>
         </>

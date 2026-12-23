@@ -85,7 +85,9 @@ export default function BasicInfoPanel({
             if (typeof values.name === 'string') onFieldChange('name', values.name);
             if (typeof values.description === 'string') onFieldChange('description', values.description);
             if (Array.isArray(values.initiatorScopeIds)) {
-              onInitiatorScopeIdsChange(values.initiatorScopeIds.map(Number).filter((x) => Number.isInteger(x) && x > 0));
+              onInitiatorScopeIdsChange(
+                values.initiatorScopeIds.map(Number).filter((x) => Number.isInteger(x) && x > 0),
+              );
             }
           }}
         >
@@ -101,12 +103,16 @@ export default function BasicInfoPanel({
             placeholder="请选择流程分类"
             showClear
             style={{ width: '100%' }}
-            onChange={v => onCategoryChange(typeof v === 'number' ? v : null)}
-            optionList={categories.map(c => ({
+            onChange={(v) => onCategoryChange(typeof v === 'number' ? v : null)}
+            optionList={categories.map((c) => ({
               value: c.id,
               label: (
                 <Space spacing={6}>
-                  {c.color ? <span style={{ width: 8, height: 8, borderRadius: '50%', background: c.color, display: 'inline-block' }} /> : null}
+                  {c.color ? (
+                    <span
+                      style={{ width: 8, height: 8, borderRadius: '50%', background: c.color, display: 'inline-block' }}
+                    />
+                  ) : null}
                   {c.name}
                 </Space>
               ),
@@ -127,8 +133,8 @@ export default function BasicInfoPanel({
               onChange={(v) => onInitiatorScopeTypeChange((v as InitiatorScopeType) ?? 'all')}
             />
           </Form.Slot>
-          {initiatorScopeType !== 'all' && (
-            initiatorScopeType === 'departments' ? (
+          {initiatorScopeType !== 'all' &&
+            (initiatorScopeType === 'departments' ? (
               <Form.TreeSelect
                 field="initiatorScopeIds"
                 label="可发起对象"
@@ -151,12 +157,23 @@ export default function BasicInfoPanel({
                 optionList={targetOptions}
                 placeholder={scopePlaceholder}
               />
-            )
-          )}
+            ))}
           {!isNew && definition && (
             <>
-              <Form.Input key={`v-${definition.version}`} field="version" label="版本号" disabled initValue={String(definition.version)} />
-              <Form.Input key={`s-${definition.status}`} field="status" label="状态" disabled initValue={getStatusLabel(definition.status)} />
+              <Form.Input
+                key={`v-${definition.version}`}
+                field="version"
+                label="版本号"
+                disabled
+                initValue={String(definition.version)}
+              />
+              <Form.Input
+                key={`s-${definition.status}`}
+                field="status"
+                label="状态"
+                disabled
+                initValue={getStatusLabel(definition.status)}
+              />
             </>
           )}
         </Form>

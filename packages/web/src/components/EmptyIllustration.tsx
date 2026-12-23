@@ -16,9 +16,11 @@ const cache = new Map<string, ComponentType<IllustrationProps>>();
 function lazyIllustration(exportName: keyof IllustrationModule): ComponentType<IllustrationProps> {
   let component = cache.get(exportName);
   if (!component) {
-    component = lazy(() => import('@douyinfe/semi-illustrations').then((m) => ({
-      default: m[exportName] as ComponentType<IllustrationProps>,
-    })));
+    component = lazy(() =>
+      import('@douyinfe/semi-illustrations').then((m) => ({
+        default: m[exportName] as ComponentType<IllustrationProps>,
+      })),
+    );
     cache.set(exportName, component);
   }
   return component;
@@ -40,7 +42,15 @@ export function emptyIllustration(name: IllustrationName, size?: number): EmptyI
   const Dark = lazyIllustration(`Illustration${name}Dark`);
   const style = size === undefined ? undefined : { width: size, height: size };
   return {
-    image: <Suspense fallback={null}><Light style={style} /></Suspense>,
-    darkModeImage: <Suspense fallback={null}><Dark style={style} /></Suspense>,
+    image: (
+      <Suspense fallback={null}>
+        <Light style={style} />
+      </Suspense>
+    ),
+    darkModeImage: (
+      <Suspense fallback={null}>
+        <Dark style={style} />
+      </Suspense>
+    ),
   };
 }

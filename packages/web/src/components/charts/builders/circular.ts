@@ -1,4 +1,9 @@
-import type { ICircularProgressChartSpec, IFunnelChartSpec, IPieChartSpec, IRadarChartSpec } from '@visactor/react-vchart';
+import type {
+  ICircularProgressChartSpec,
+  IFunnelChartSpec,
+  IPieChartSpec,
+  IRadarChartSpec,
+} from '@visactor/react-vchart';
 import type { ChartPalette } from '../palette';
 import { compactCount, datumNumber, datumText, makeCommonTooltip, type ChartDatum } from '../helpers';
 import { categoryTooltipSpec } from './shared';
@@ -64,12 +69,23 @@ export function makePieSpec(o: PieOptions): Partial<IPieChartSpec> {
     cornerRadius: o.cornerRadius ?? (donut ? 4 : 0),
     ...(o.legend === false
       ? {}
-      : { legends: { visible: true, orient: 'bottom', position: 'middle', item: { label: { style: { fill: palette.text1, fontSize: o.legendLabelFontSize ?? 12 } } } } }),
+      : {
+          legends: {
+            visible: true,
+            orient: 'bottom',
+            position: 'middle',
+            item: { label: { style: { fill: palette.text1, fontSize: o.legendLabelFontSize ?? 12 } } },
+          },
+        }),
     label: {
       visible: labelMode !== 'none',
       position: labelPosition,
       line: { visible: o.labelLine ?? labelPosition === 'outside' },
-      style: { fill: o.labelColor ?? palette.text1, fontSize: o.labelFontSize ?? 11, fontWeight: labelPosition === 'inside' ? 600 : 400 },
+      style: {
+        fill: o.labelColor ?? palette.text1,
+        fontSize: o.labelFontSize ?? 11,
+        fontWeight: labelPosition === 'inside' ? 600 : 400,
+      },
       formatMethod: (_text: unknown, datum: ChartDatum) => {
         const value = datumNumber(datum, valueField);
         const name = datumText(datum, categoryField);
@@ -79,13 +95,21 @@ export function makePieSpec(o: PieOptions): Partial<IPieChartSpec> {
       },
     },
     tooltip: categoryTooltipSpec({ palette, categoryField, valueField, valueFmt, tooltipKey: o.tooltipKey }),
-
   };
 
   if (donut && o.indicator) {
     spec.indicator = {
       visible: true,
-      title: { visible: true, autoLimit: true, style: { text: o.indicator.title, fill: palette.text0, fontSize: o.indicatorTitleFontSize ?? 26, fontWeight: 700 } },
+      title: {
+        visible: true,
+        autoLimit: true,
+        style: {
+          text: o.indicator.title,
+          fill: palette.text0,
+          fontSize: o.indicatorTitleFontSize ?? 26,
+          fontWeight: 700,
+        },
+      },
       content: o.indicator.subtitle
         ? [{ visible: true, style: { text: o.indicator.subtitle, fill: palette.text2, fontSize: 12 } }]
         : [],
@@ -177,7 +201,12 @@ export function makeGaugeSpec(o: GaugeOptions): Partial<ICircularProgressChartSp
             title: {
               visible: true,
               autoLimit: true,
-              style: { text: o.indicator.title, fill: palette.text0, fontSize: o.indicatorTitleFontSize ?? 24, fontWeight: 700 },
+              style: {
+                text: o.indicator.title,
+                fill: palette.text0,
+                fontSize: o.indicatorTitleFontSize ?? 24,
+                fontWeight: 700,
+              },
             },
             content: o.indicator.subtitle
               ? [{ visible: true, style: { text: o.indicator.subtitle, fill: palette.text2, fontSize: 12 } }]
@@ -247,10 +276,14 @@ export function makeFunnelSpec(o: FunnelOptions): Partial<IFunnelChartSpec> {
       style: { fill: palette.text2, fontSize: 11 },
     },
     legends: o.legend
-      ? { visible: true, orient: 'bottom', position: 'middle', item: { label: { style: { fill: palette.text1, fontSize: 12 } } } }
+      ? {
+          visible: true,
+          orient: 'bottom',
+          position: 'middle',
+          item: { label: { style: { fill: palette.text1, fontSize: 12 } } },
+        }
       : { visible: false },
     tooltip: categoryTooltipSpec({ palette, categoryField, valueField, valueFmt, tooltipKey: o.tooltipKey }),
-
   };
 }
 
@@ -320,9 +353,13 @@ export function makeRadarSpec(o: RadarOptions): Partial<IRadarChartSpec> {
       },
     ],
     legends: showLegend
-      ? { visible: true, orient: 'bottom', position: 'middle', item: { label: { style: { fill: palette.text1, fontSize: 12 } } } }
+      ? {
+          visible: true,
+          orient: 'bottom',
+          position: 'middle',
+          item: { label: { style: { fill: palette.text1, fontSize: 12 } } },
+        }
       : { visible: false },
     tooltip: categoryTooltipSpec({ palette, categoryField, valueField, valueFmt, tooltipKey: o.tooltipKey }),
-
   };
 }

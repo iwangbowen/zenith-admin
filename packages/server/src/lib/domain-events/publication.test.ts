@@ -6,7 +6,9 @@ import { rememberEventPickup } from './publication';
 const { send } = vi.hoisted(() => ({ send: vi.fn(async () => 'wake') }));
 vi.mock('../pg-boss-scheduler', () => ({ sendSystemJob: send }));
 
-afterEach(() => { vi.useRealTimers(); });
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 it('coalesces committed batches and keeps a later batch eligible for another wake', async () => {
   vi.useFakeTimers();

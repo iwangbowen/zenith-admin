@@ -8,9 +8,32 @@ import type { QueryOutputOf } from '@zenith/shared/core';
 import type { JobStuckItem } from '@zenith/shared/platform';
 import { percentOf } from '@zenith/shared/core';
 import { WORKFLOW_JOB_TYPES, summarizeWorkflowJobChain, workflowJobCapabilities } from '@zenith/shared/workflow';
-import { and, asc, avg, count, desc, eq, gte, inArray, isNotNull, isNull, lt, lte, max, min, or, sql } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  avg,
+  count,
+  desc,
+  eq,
+  gte,
+  inArray,
+  isNotNull,
+  isNull,
+  lt,
+  lte,
+  max,
+  min,
+  or,
+  sql,
+} from 'drizzle-orm';
 import { db } from '../../db';
-import { workflowJobs, workflowJobExecutions, workflowInstances, workflowDefinitions, systemSchedulerNodes } from '../../db/schema';
+import {
+  workflowJobs,
+  workflowJobExecutions,
+  workflowInstances,
+  workflowDefinitions,
+  systemSchedulerNodes,
+} from '../../db/schema';
 import type { WorkflowJobRow, WorkflowJobExecutionRow } from '../../db/schema';
 import { buildWhere, keywordCondition, withPagination } from '../../lib/where-helpers';
 import { formatDateTime, formatNullableDateTime, formatTimestamps } from '../../lib/datetime';
@@ -26,11 +49,20 @@ export const WORKFLOW_JOB_STUCK_GRACE_MS = 60_000;
 /** 租约 / 执行截止到期后再给回收器一分钟，避免正常回收被判卡死。 */
 export function stuckWorkflowJobCondition(asOf = new Date()) {
   const cutoff = new Date(asOf.getTime() - WORKFLOW_JOB_STUCK_GRACE_MS);
-  return and(eq(workflowJobs.status, 'running'), or(
-    lt(workflowJobs.leaseUntil, cutoff),
-    lt(workflowJobs.executionDeadline, cutoff),
-    and(isNull(workflowJobs.leaseUntil), lt(sql`coalesce(${workflowJobs.lockedAt}, ${workflowJobs.updatedAt})`, sql.param(cutoff, workflowJobs.updatedAt))),
-  ));
+  return and(
+    eq(workflowJobs.status, 'running'),
+    or(
+      lt(workflowJobs.leaseUntil, cutoff),
+      lt(workflowJobs.executionDeadline, cutoff),
+      and(
+        isNull(workflowJobs.leaseUntil),
+        lt(
+          sql`coalesce(${workflowJobs.lockedAt}, ${workflowJobs.updatedAt})`,
+          sql.param(cutoff, workflowJobs.updatedAt),
+        ),
+      ),
+    ),
+  );
 }
 
 /** 成败按执行尝试结束时间统计，账本的 updatedAt 会被重试和人工操作修改。 */
@@ -40,21 +72,41 @@ export async function getWorkflowJobHealth(): Promise<JobSourceRawSummary> {
   const hour = new Date(now.getTime() - 3_600_000);
   const due = and(eq(workflowJobs.status, 'pending'), lte(workflowJobs.runAt, now));
   const [[jobs], [executions]] = await Promise.all([
-    db.select({
-      pending: sql<number>`count(*) filter (where ${due})::int`,
-      running: sql<number>`count(*) filter (where ${workflowJobs.status} = 'running')::int`,
-      stuck: sql<number>`count(*) filter (where ${stuckWorkflowJobCondition(now)})::int`,
-      dead: sql<number>`count(*) filter (where ${workflowJobs.status} = 'dead')::int`,
-      oldestPendingAgeSec: sql<number | null>`floor(extract(epoch from (${sql.param(now, workflowJobs.runAt)}::timestamptz - min(${workflowJobs.runAt}) filter (where ${due}))))::int`,
-    }).from(workflowJobs).where(inArray(workflowJobs.status, ['pending', 'running', 'dead'])),
-    db.select({
-      failed24h: sql<number>`count(*) filter (where ${workflowJobExecutions.status} = 'failed')::int`,
-      succeeded24h: sql<number>`count(*) filter (where ${workflowJobExecutions.status} = 'succeeded')::int`,
-      failed1h: sql<number>`count(*) filter (where ${workflowJobExecutions.status} = 'failed' and ${workflowJobExecutions.finishedAt} >= ${sql.param(hour, workflowJobs.runAt)})::int`,
-    }).from(workflowJobExecutions).where(and(inArray(workflowJobExecutions.status, ['failed', 'succeeded']), gte(workflowJobExecutions.finishedAt, since))),
+    db
+      .select({
+        pending: sql<number>`count(*) filter (where ${due})::int`,
+        running: sql<number>`count(*) filter (where ${workflowJobs.status} = 'running')::int`,
+        stuck: sql<number>`count(*) filter (where ${stuckWorkflowJobCondition(now)})::int`,
+        dead: sql<number>`count(*) filter (where ${workflowJobs.status} = 'dead')::int`,
+        oldestPendingAgeSec: sql<
+          number | null
+        >`floor(extract(epoch from (${sql.param(now, workflowJobs.runAt)}::timestamptz - min(${workflowJobs.runAt}) filter (where ${due}))))::int`,
+      })
+      .from(workflowJobs)
+      .where(inArray(workflowJobs.status, ['pending', 'running', 'dead'])),
+    db
+      .select({
+        failed24h: sql<number>`count(*) filter (where ${workflowJobExecutions.status} = 'failed')::int`,
+        succeeded24h: sql<number>`count(*) filter (where ${workflowJobExecutions.status} = 'succeeded')::int`,
+        failed1h: sql<number>`count(*) filter (where ${workflowJobExecutions.status} = 'failed' and ${workflowJobExecutions.finishedAt} >= ${sql.param(hour, workflowJobs.runAt)})::int`,
+      })
+      .from(workflowJobExecutions)
+      .where(
+        and(
+          inArray(workflowJobExecutions.status, ['failed', 'succeeded']),
+          gte(workflowJobExecutions.finishedAt, since),
+        ),
+      ),
   ]);
   return {
-    counts: { pending: jobs?.pending ?? 0, running: jobs?.running ?? 0, stuck: jobs?.stuck ?? 0, dead: jobs?.dead ?? 0, failed24h: executions?.failed24h ?? 0, succeeded24h: executions?.succeeded24h ?? 0 },
+    counts: {
+      pending: jobs?.pending ?? 0,
+      running: jobs?.running ?? 0,
+      stuck: jobs?.stuck ?? 0,
+      dead: jobs?.dead ?? 0,
+      failed24h: executions?.failed24h ?? 0,
+      succeeded24h: executions?.succeeded24h ?? 0,
+    },
     oldestPendingAgeSec: jobs?.oldestPendingAgeSec ?? null,
     failed1h: executions?.failed1h ?? 0,
     issues: [],
@@ -63,18 +115,34 @@ export async function getWorkflowJobHealth(): Promise<JobSourceRawSummary> {
 
 export async function listStuckWorkflowJobs(limit: number): Promise<JobStuckItem[]> {
   const now = new Date();
-  const rows = await db.select({
-    id: workflowJobs.id, jobType: workflowJobs.jobType, status: workflowJobs.status,
-    lockedAt: workflowJobs.lockedAt, updatedAt: workflowJobs.updatedAt, createdAt: workflowJobs.createdAt,
-    lockedBy: workflowJobs.lockedBy, lastError: workflowJobs.lastError, nodeKey: workflowJobs.nodeKey,
-    instanceTitle: workflowInstances.title,
-  }).from(workflowJobs).leftJoin(workflowInstances, eq(workflowInstances.id, workflowJobs.instanceId))
-    .where(stuckWorkflowJobCondition(now)).orderBy(workflowJobs.lockedAt, workflowJobs.id).limit(limit);
+  const rows = await db
+    .select({
+      id: workflowJobs.id,
+      jobType: workflowJobs.jobType,
+      status: workflowJobs.status,
+      lockedAt: workflowJobs.lockedAt,
+      updatedAt: workflowJobs.updatedAt,
+      createdAt: workflowJobs.createdAt,
+      lockedBy: workflowJobs.lockedBy,
+      lastError: workflowJobs.lastError,
+      nodeKey: workflowJobs.nodeKey,
+      instanceTitle: workflowInstances.title,
+    })
+    .from(workflowJobs)
+    .leftJoin(workflowInstances, eq(workflowInstances.id, workflowJobs.instanceId))
+    .where(stuckWorkflowJobCondition(now))
+    .orderBy(workflowJobs.lockedAt, workflowJobs.id)
+    .limit(limit);
   return rows.map((row) => ({
-    source: 'workflow-job', refId: String(row.id), title: row.instanceTitle ? `${row.instanceTitle} / ${row.jobType}` : row.jobType, status: row.status,
-    startedAt: formatNullableDateTime(row.lockedAt), lastSeenAt: formatDateTime(row.updatedAt),
+    source: 'workflow-job',
+    refId: String(row.id),
+    title: row.instanceTitle ? `${row.instanceTitle} / ${row.jobType}` : row.jobType,
+    status: row.status,
+    startedAt: formatNullableDateTime(row.lockedAt),
+    lastSeenAt: formatDateTime(row.updatedAt),
     ageSec: Math.max(0, Math.floor((now.getTime() - (row.lockedAt ?? row.createdAt).getTime()) / 1000)),
-    nodeId: row.lockedBy, detail: row.lastError ?? row.nodeKey,
+    nodeId: row.lockedBy,
+    detail: row.lastError ?? row.nodeKey,
     drillDown: { path: '/workflow/monitor?tab=jobs&status=running', label: '查看流程作业' },
   }));
 }
@@ -140,37 +208,62 @@ export async function listWorkflowJobs(query: QueryOutputOf<typeof workflowEngin
     query.jobType ? eq(workflowJobs.jobType, query.jobType) : undefined,
     query.status ? eq(workflowJobs.status, query.status) : undefined,
     query.instanceId != null ? eq(workflowJobs.instanceId, query.instanceId) : undefined,
-    keywordCondition(query.keyword, [workflowJobs.idempotencyKey, workflowJobs.correlationId, workflowJobs.nodeKey], 'ilike'),
+    keywordCondition(
+      query.keyword,
+      [workflowJobs.idempotencyKey, workflowJobs.correlationId, workflowJobs.nodeKey],
+      'ilike',
+    ),
   );
 
   return buildListResult({
     page,
     pageSize,
     count: () => db.$count(workflowJobs, where),
-    rows: () => withPagination(db.select({ job: workflowJobs, instanceTitle: workflowInstances.title, definitionName: workflowDefinitions.name })
-      .from(workflowJobs)
-      .leftJoin(workflowInstances, eq(workflowJobs.instanceId, workflowInstances.id))
-      .leftJoin(workflowDefinitions, eq(workflowInstances.definitionId, workflowDefinitions.id))
-      .where(where)
-      .orderBy(query.sortBy
-        ? (query.sortOrder === 'asc' ? asc(workflowJobs.createdAt) : desc(workflowJobs.createdAt))
-        : desc(workflowJobs.id)).$dynamic(), page, pageSize),
+    rows: () =>
+      withPagination(
+        db
+          .select({
+            job: workflowJobs,
+            instanceTitle: workflowInstances.title,
+            definitionName: workflowDefinitions.name,
+          })
+          .from(workflowJobs)
+          .leftJoin(workflowInstances, eq(workflowJobs.instanceId, workflowInstances.id))
+          .leftJoin(workflowDefinitions, eq(workflowInstances.definitionId, workflowDefinitions.id))
+          .where(where)
+          .orderBy(
+            query.sortBy
+              ? query.sortOrder === 'asc'
+                ? asc(workflowJobs.createdAt)
+                : desc(workflowJobs.createdAt)
+              : desc(workflowJobs.id),
+          )
+          .$dynamic(),
+        page,
+        pageSize,
+      ),
     map: (r) => mapJob(r.job, { instanceTitle: r.instanceTitle, definitionName: r.definitionName }),
   });
 }
 
 export async function getWorkflowJobDetail(id: number) {
-  const [row] = await db.select({ job: workflowJobs, instanceTitle: workflowInstances.title, definitionName: workflowDefinitions.name })
+  const [row] = await db
+    .select({ job: workflowJobs, instanceTitle: workflowInstances.title, definitionName: workflowDefinitions.name })
     .from(workflowJobs)
     .leftJoin(workflowInstances, eq(workflowJobs.instanceId, workflowInstances.id))
     .leftJoin(workflowDefinitions, eq(workflowInstances.definitionId, workflowDefinitions.id))
     .where(buildWhere(eq(workflowJobs.id, id), await workflowJobScope()))
     .limit(1);
   requireRow(row, '作业不存在');
-  const execs = await db.select().from(workflowJobExecutions)
+  const execs = await db
+    .select()
+    .from(workflowJobExecutions)
     .where(eq(workflowJobExecutions.jobId, id))
     .orderBy(desc(workflowJobExecutions.id));
-  return { ...mapJob(row.job, { instanceTitle: row.instanceTitle, definitionName: row.definitionName }), executions: execs.map(mapExecution) };
+  return {
+    ...mapJob(row.job, { instanceTitle: row.instanceTitle, definitionName: row.definitionName }),
+    executions: execs.map(mapExecution),
+  };
 }
 
 /**
@@ -178,16 +271,22 @@ export async function getWorkflowJobDetail(id: number) {
  * 含跨实例/子流程串联）+ 每个作业的执行明细 + 状态统计。
  */
 export async function getWorkflowJobChain(correlationId: string) {
-  const rows = await db.select({ job: workflowJobs, instanceTitle: workflowInstances.title, definitionName: workflowDefinitions.name })
+  const rows = await db
+    .select({ job: workflowJobs, instanceTitle: workflowInstances.title, definitionName: workflowDefinitions.name })
     .from(workflowJobs)
     .leftJoin(workflowInstances, eq(workflowJobs.instanceId, workflowInstances.id))
     .leftJoin(workflowDefinitions, eq(workflowInstances.definitionId, workflowDefinitions.id))
     .where(buildWhere(eq(workflowJobs.correlationId, correlationId), await workflowJobScope()))
     .orderBy(asc(workflowJobs.createdAt), asc(workflowJobs.id));
   const jobIds = rows.map((r) => r.job.id);
-  const execs = jobIds.length > 0
-    ? await db.select().from(workflowJobExecutions).where(inArray(workflowJobExecutions.jobId, jobIds)).orderBy(asc(workflowJobExecutions.id))
-    : [];
+  const execs =
+    jobIds.length > 0
+      ? await db
+          .select()
+          .from(workflowJobExecutions)
+          .where(inArray(workflowJobExecutions.jobId, jobIds))
+          .orderBy(asc(workflowJobExecutions.id))
+      : [];
   const execByJob = new Map<number, WorkflowJobExecutionRow[]>();
   for (const e of execs) {
     const list = execByJob.get(e.jobId) ?? [];
@@ -214,12 +313,33 @@ export async function skipWorkflowJob(id: number) {
   return mapJob(requireRow(row, '仅待处理 / 运行中 / 已暂停 / 失败 / 死信的作业可跳过', 400));
 }
 
-export async function confirmWorkflowExternalResult(id: number, input: { generation: number; outcome: 'success' | 'failure'; evidence: string }) {
+export async function confirmWorkflowExternalResult(
+  id: number,
+  input: { generation: number; outcome: 'success' | 'failure'; evidence: string },
+) {
   const detail = await getWorkflowJobDetail(id);
-  if (!['trigger_dispatch', 'external_dispatch', 'webhook_delivery', 'node_listener_delivery'].includes(detail.jobType)) throw new HTTPException(409, { message: '此类作业需在所属业务中核对，不能通用确认' });
-  const [row] = await db.update(workflowJobs).set({ effectStatus: input.outcome === 'success' ? 'confirmed_success' : 'confirmed_failure', effectEvidence: input.evidence,
-    ...(input.outcome === 'success' ? { status: 'pending' as const, generation: input.generation + 1, attempts: 0, runAt: new Date() } : {}) })
-    .where(and(tenantCondition(workflowJobs, currentUser()), await workflowJobScope(), eq(workflowJobs.id, id), eq(workflowJobs.generation, input.generation), eq(workflowJobs.effectStatus, 'sent_unknown'), inArray(workflowJobs.status, ['dead', 'failed']))).returning();
+  if (!['trigger_dispatch', 'external_dispatch', 'webhook_delivery', 'node_listener_delivery'].includes(detail.jobType))
+    throw new HTTPException(409, { message: '此类作业需在所属业务中核对，不能通用确认' });
+  const [row] = await db
+    .update(workflowJobs)
+    .set({
+      effectStatus: input.outcome === 'success' ? 'confirmed_success' : 'confirmed_failure',
+      effectEvidence: input.evidence,
+      ...(input.outcome === 'success'
+        ? { status: 'pending' as const, generation: input.generation + 1, attempts: 0, runAt: new Date() }
+        : {}),
+    })
+    .where(
+      and(
+        tenantCondition(workflowJobs, currentUser()),
+        await workflowJobScope(),
+        eq(workflowJobs.id, id),
+        eq(workflowJobs.generation, input.generation),
+        eq(workflowJobs.effectStatus, 'sent_unknown'),
+        inArray(workflowJobs.status, ['dead', 'failed']),
+      ),
+    )
+    .returning();
   if (!row) throw new HTTPException(409, { message: '执行轮次或外部效果状态已变化，请刷新' });
   return mapJob(row);
 }
@@ -258,7 +378,8 @@ export function staggeredRunAt(index: number, ratePerSecond: number, fromMs: num
  */
 async function throttledRetry(ids: number[], ratePerSecond: number): Promise<number> {
   const details = await Promise.all(ids.map((id) => getWorkflowJobDetail(id)));
-  if (details.some(detail => detail.effectStatus === 'sent_unknown')) throw new HTTPException(409, { message: '选中作业包含外部结果未知项，请先核对' });
+  if (details.some((detail) => detail.effectStatus === 'sent_unknown'))
+    throw new HTTPException(409, { message: '选中作业包含外部结果未知项，请先核对' });
   const from = Date.now();
   let success = 0;
   for (let i = 0; i < ids.length; i += 1) {
@@ -267,10 +388,15 @@ async function throttledRetry(ids: number[], ratePerSecond: number): Promise<num
   return success;
 }
 
-export interface WorkflowJobBatchRetryOptions { ratePerSecond?: number }
+export interface WorkflowJobBatchRetryOptions {
+  ratePerSecond?: number;
+}
 
 /** 批量重试：按速率错峰逐个 retryJob，不满足条件（非 failed/dead/canceled）计入 skipped。 */
-export async function batchRetryWorkflowJobs(ids: number[], opts?: WorkflowJobBatchRetryOptions): Promise<WorkflowJobBatchResult> {
+export async function batchRetryWorkflowJobs(
+  ids: number[],
+  opts?: WorkflowJobBatchRetryOptions,
+): Promise<WorkflowJobBatchResult> {
   const success = await throttledRetry(ids, clampRate(opts?.ratePerSecond));
   return { total: ids.length, success, skipped: ids.length - success };
 }
@@ -278,7 +404,8 @@ export async function batchRetryWorkflowJobs(ids: number[], opts?: WorkflowJobBa
 /** 批量跳过：逐个调用 skipJob，不满足条件（非 pending/failed/dead）计入 skipped。 */
 export async function batchSkipWorkflowJobs(ids: number[]): Promise<WorkflowJobBatchResult> {
   const details = await Promise.all(ids.map((id) => getWorkflowJobDetail(id)));
-  if (details.some(detail => detail.effectStatus === 'sent_unknown')) throw new HTTPException(409, { message: '选中作业包含外部结果未知项，请先核对' });
+  if (details.some((detail) => detail.effectStatus === 'sent_unknown'))
+    throw new HTTPException(409, { message: '选中作业包含外部结果未知项，请先核对' });
   let success = 0;
   for (const id of ids) {
     const row = await skipJob(id);
@@ -309,7 +436,17 @@ export async function getWorkflowJobsSummary(): Promise<WorkflowJobSummaryItem[]
 
   const map = new Map<WorkflowJobRow['jobType'], WorkflowJobSummaryItem>();
   for (const t of WORKFLOW_JOB_TYPES) {
-    map.set(t, { jobType: t, total: 0, pending: 0, running: 0, paused: 0, succeeded: 0, failed: 0, dead: 0, canceled: 0 });
+    map.set(t, {
+      jobType: t,
+      total: 0,
+      pending: 0,
+      running: 0,
+      paused: 0,
+      succeeded: 0,
+      failed: 0,
+      dead: 0,
+      canceled: 0,
+    });
   }
   for (const r of rows) {
     const item = map.get(r.jobType);
@@ -354,10 +491,23 @@ async function replayJobsWhere(filter: WorkflowJobReplayFilter) {
 export async function previewReplayJobs(filter: WorkflowJobReplayFilter) {
   const matched = await db.$count(workflowJobs, await replayJobsWhere(filter));
   const objects = await replayObjects(filter);
-  return { matched, previewToken: issueWorkflowPreview('replay', filter, objects), sampleIds: objects.slice(0, 20).map(row => row.id) };
+  return {
+    matched,
+    previewToken: issueWorkflowPreview('replay', filter, objects),
+    sampleIds: objects.slice(0, 20).map((row) => row.id),
+  };
 }
 async function replayObjects(filter: WorkflowJobReplayFilter) {
-  return db.select({ id: workflowJobs.id, generation: workflowJobs.generation, status: workflowJobs.status, effectStatus: workflowJobs.effectStatus }).from(workflowJobs).where(await replayJobsWhere(filter)).orderBy(asc(workflowJobs.id));
+  return db
+    .select({
+      id: workflowJobs.id,
+      generation: workflowJobs.generation,
+      status: workflowJobs.status,
+      effectStatus: workflowJobs.effectStatus,
+    })
+    .from(workflowJobs)
+    .where(await replayJobsWhere(filter))
+    .orderBy(asc(workflowJobs.id));
 }
 
 export interface WorkflowJobReplayResult extends WorkflowJobBatchResult {
@@ -384,7 +534,10 @@ export async function replayDeadJobs(
   assertWorkflowPreview(previewToken, 'replay', filter, objects);
   const matched = objects.length;
   const rows = objects.slice(0, limit);
-  const success = await throttledRetry(rows.map((r) => r.id), rate);
+  const success = await throttledRetry(
+    rows.map((r) => r.id),
+    rate,
+  );
   return { total: rows.length, success, skipped: rows.length - success, matched, ratePerSecond: rate, limit };
 }
 
@@ -465,12 +618,25 @@ export interface ClusterInputRow {
 export function clusterFailureRows(rows: ClusterInputRow[], dimension: JobClusterDimension): JobFailureCluster[] {
   type Acc = JobFailureCluster & { _types: Set<string>; _instances: Set<number>; _first: number; _last: number };
   const map = new Map<string, Acc>();
-  const bump = (key: string, base: Pick<JobFailureCluster, 'dimension' | 'key' | 'label' | 'instanceId' | 'correlationId' | 'reasonKeyword'>, row: ClusterInputRow) => {
+  const bump = (
+    key: string,
+    base: Pick<JobFailureCluster, 'dimension' | 'key' | 'label' | 'instanceId' | 'correlationId' | 'reasonKeyword'>,
+    row: ClusterInputRow,
+  ) => {
     let e = map.get(key);
     if (!e) {
       e = {
-        ...base, count: 0, jobTypes: [], firstAt: null, lastAt: null, instanceCount: 0, jobs: [],
-        _types: new Set<string>(), _instances: new Set<number>(), _first: Number.POSITIVE_INFINITY, _last: Number.NEGATIVE_INFINITY,
+        ...base,
+        count: 0,
+        jobTypes: [],
+        firstAt: null,
+        lastAt: null,
+        instanceCount: 0,
+        jobs: [],
+        _types: new Set<string>(),
+        _instances: new Set<number>(),
+        _first: Number.POSITIVE_INFINITY,
+        _last: Number.NEGATIVE_INFINITY,
       };
       map.set(key, e);
     }
@@ -502,17 +668,54 @@ export function clusterFailureRows(rows: ClusterInputRow[], dimension: JobCluste
 
   for (const r of rows) {
     if (dimension === 'jobType') {
-      bump(r.jobType, { dimension, key: r.jobType, label: r.jobType, instanceId: null, correlationId: null, reasonKeyword: null }, r);
+      bump(
+        r.jobType,
+        { dimension, key: r.jobType, label: r.jobType, instanceId: null, correlationId: null, reasonKeyword: null },
+        r,
+      );
     } else if (dimension === 'instance') {
       if (r.instanceId == null) continue;
       const key = String(r.instanceId);
-      bump(key, { dimension, key, label: r.instanceTitle ? `${r.instanceTitle} (#${r.instanceId})` : `实例 #${r.instanceId}`, instanceId: r.instanceId, correlationId: null, reasonKeyword: null }, r);
+      bump(
+        key,
+        {
+          dimension,
+          key,
+          label: r.instanceTitle ? `${r.instanceTitle} (#${r.instanceId})` : `实例 #${r.instanceId}`,
+          instanceId: r.instanceId,
+          correlationId: null,
+          reasonKeyword: null,
+        },
+        r,
+      );
     } else if (dimension === 'trace') {
       if (!r.correlationId) continue;
-      bump(r.correlationId, { dimension, key: r.correlationId, label: r.correlationId, instanceId: null, correlationId: r.correlationId, reasonKeyword: null }, r);
+      bump(
+        r.correlationId,
+        {
+          dimension,
+          key: r.correlationId,
+          label: r.correlationId,
+          instanceId: null,
+          correlationId: r.correlationId,
+          reasonKeyword: null,
+        },
+        r,
+      );
     } else {
       const reason = (r.lastError ?? '未知错误').replace(/\d+/g, 'N').slice(0, 60);
-      bump(reason, { dimension, key: reason, label: reason, instanceId: null, correlationId: null, reasonKeyword: reasonKeywordOf(r.lastError) }, r);
+      bump(
+        reason,
+        {
+          dimension,
+          key: reason,
+          label: reason,
+          instanceId: null,
+          correlationId: null,
+          reasonKeyword: reasonKeywordOf(r.lastError),
+        },
+        r,
+      );
     }
   }
 
@@ -595,10 +798,21 @@ export async function getWorkflowJobRuntimeStatus(): Promise<WorkflowJobRuntimeS
     dueRow,
     queueLatency,
   ] = await Promise.all([
-    db.select({ nodeId: systemSchedulerNodes.nodeId, hostname: systemSchedulerNodes.hostname, metadata: systemSchedulerNodes.metadata, lastHeartbeatAt: systemSchedulerNodes.lastHeartbeatAt, active: systemSchedulerNodes.active })
+    db
+      .select({
+        nodeId: systemSchedulerNodes.nodeId,
+        hostname: systemSchedulerNodes.hostname,
+        metadata: systemSchedulerNodes.metadata,
+        lastHeartbeatAt: systemSchedulerNodes.lastHeartbeatAt,
+        active: systemSchedulerNodes.active,
+      })
       .from(systemSchedulerNodes)
-      .where(and(gte(systemSchedulerNodes.lastHeartbeatAt, new Date(now - WORKER_VISIBLE_WINDOW_MS)),
-        sql`${systemSchedulerNodes.roles} @> ARRAY['worker']::process_role[]`))
+      .where(
+        and(
+          gte(systemSchedulerNodes.lastHeartbeatAt, new Date(now - WORKER_VISIBLE_WINDOW_MS)),
+          sql`${systemSchedulerNodes.roles} @> ARRAY['worker']::process_role[]`,
+        ),
+      )
       .orderBy(desc(systemSchedulerNodes.lastHeartbeatAt)),
     db.$count(workflowJobs, eq(workflowJobs.status, 'running')),
     db.$count(workflowJobs, expiredWorkflowJobCondition()),
@@ -606,22 +820,49 @@ export async function getWorkflowJobRuntimeStatus(): Promise<WorkflowJobRuntimeS
     db.$count(workflowJobs, eq(workflowJobs.status, 'dead')),
     db.select({ v: max(workflowJobExecutions.startedAt) }).from(workflowJobExecutions),
     db.$count(workflowJobExecutions, gte(workflowJobExecutions.createdAt, execCutoff)),
-    db.$count(workflowJobExecutions, and(gte(workflowJobExecutions.createdAt, execCutoff), eq(workflowJobExecutions.status, 'failed'))),
-    db.select({ v: avg(workflowJobExecutions.durationMs) }).from(workflowJobExecutions)
+    db.$count(
+      workflowJobExecutions,
+      and(gte(workflowJobExecutions.createdAt, execCutoff), eq(workflowJobExecutions.status, 'failed')),
+    ),
+    db
+      .select({ v: avg(workflowJobExecutions.durationMs) })
+      .from(workflowJobExecutions)
       .where(and(gte(workflowJobExecutions.createdAt, execCutoff), isNotNull(workflowJobExecutions.durationMs))),
-    db.select({ at: min(workflowJobs.runAt) }).from(workflowJobs)
+    db
+      .select({ at: min(workflowJobs.runAt) })
+      .from(workflowJobs)
       .where(and(eq(workflowJobs.status, 'pending'), lte(workflowJobs.runAt, new Date(now)))),
-    db.select({
-      p95: sql<number | null>`percentile_cont(0.95) within group (order by greatest(0, extract(epoch from (${workflowJobExecutions.startedAt} - ${workflowJobExecutions.scheduledAt})) * 1000))`.mapWith(Number),
-      p99: sql<number | null>`percentile_cont(0.99) within group (order by greatest(0, extract(epoch from (${workflowJobExecutions.startedAt} - ${workflowJobExecutions.scheduledAt})) * 1000))`.mapWith(Number),
-    }).from(workflowJobExecutions).where(gte(workflowJobExecutions.startedAt, execCutoff)),
+    db
+      .select({
+        p95: sql<
+          number | null
+        >`percentile_cont(0.95) within group (order by greatest(0, extract(epoch from (${workflowJobExecutions.startedAt} - ${workflowJobExecutions.scheduledAt})) * 1000))`.mapWith(
+          Number,
+        ),
+        p99: sql<
+          number | null
+        >`percentile_cont(0.99) within group (order by greatest(0, extract(epoch from (${workflowJobExecutions.startedAt} - ${workflowJobExecutions.scheduledAt})) * 1000))`.mapWith(
+          Number,
+        ),
+      })
+      .from(workflowJobExecutions)
+      .where(gte(workflowJobExecutions.startedAt, execCutoff)),
   ]);
 
   const workersWithSlots = nodes.flatMap((n) => {
     const slots = workflowLedgerSlots(n.metadata);
     if (!slots.capacity) return [];
     const fresh = n.active && now - n.lastHeartbeatAt.getTime() <= HEARTBEAT_FRESH_MS;
-    return [{ nodeId: n.nodeId, hostname: n.hostname, runningJobCount: slots.active, lastHeartbeatAt: formatNullableDateTime(n.lastHeartbeatAt), fresh, capacity: slots.capacity }];
+    return [
+      {
+        nodeId: n.nodeId,
+        hostname: n.hostname,
+        runningJobCount: slots.active,
+        lastHeartbeatAt: formatNullableDateTime(n.lastHeartbeatAt),
+        fresh,
+        capacity: slots.capacity,
+      },
+    ];
   });
   const workers = workersWithSlots.map(({ capacity: _capacity, ...worker }) => worker);
   const avgRaw = durationRow[0]?.v;
@@ -648,14 +889,37 @@ export async function getWorkflowJobRuntimeStatus(): Promise<WorkflowJobRuntimeS
 
 /** Heartbeat metadata is untrusted JSON; count only explicitly registered workflow pools. */
 export function workflowLedgerSlots(metadata: unknown): { capacity: number; active: number } {
-  if (!metadata || typeof metadata !== 'object' || !('ledgerWorkers' in metadata) || !Array.isArray(metadata.ledgerWorkers)) return { capacity: 0, active: 0 };
-  return metadata.ledgerWorkers.reduce((slots: { capacity: number; active: number }, worker: unknown) => {
-    if (!worker || typeof worker !== 'object' || !('name' in worker) || !('concurrency' in worker) || !('active' in worker)
-      || !WORKFLOW_JOB_QUEUES.includes(String(worker.name))
-      || typeof worker.concurrency !== 'number' || !Number.isInteger(worker.concurrency) || worker.concurrency <= 0
-      || typeof worker.active !== 'number' || !Number.isInteger(worker.active) || worker.active < 0) return slots;
-    return { capacity: slots.capacity + worker.concurrency, active: slots.active + Math.min(worker.active, worker.concurrency) };
-  }, { capacity: 0, active: 0 });
+  if (
+    !metadata ||
+    typeof metadata !== 'object' ||
+    !('ledgerWorkers' in metadata) ||
+    !Array.isArray(metadata.ledgerWorkers)
+  )
+    return { capacity: 0, active: 0 };
+  return metadata.ledgerWorkers.reduce(
+    (slots: { capacity: number; active: number }, worker: unknown) => {
+      if (
+        !worker ||
+        typeof worker !== 'object' ||
+        !('name' in worker) ||
+        !('concurrency' in worker) ||
+        !('active' in worker) ||
+        !WORKFLOW_JOB_QUEUES.includes(String(worker.name)) ||
+        typeof worker.concurrency !== 'number' ||
+        !Number.isInteger(worker.concurrency) ||
+        worker.concurrency <= 0 ||
+        typeof worker.active !== 'number' ||
+        !Number.isInteger(worker.active) ||
+        worker.active < 0
+      )
+        return slots;
+      return {
+        capacity: slots.capacity + worker.concurrency,
+        active: slots.active + Math.min(worker.active, worker.concurrency),
+      };
+    },
+    { capacity: 0, active: 0 },
+  );
 }
 
 export interface WorkflowJobAlertMetrics {
@@ -674,7 +938,10 @@ export async function getWorkflowJobAlertMetrics(): Promise<WorkflowJobAlertMetr
     db.$count(workflowJobs, eq(workflowJobs.status, 'dead')),
     db.$count(workflowJobs, expiredWorkflowJobCondition()),
     db.$count(workflowJobExecutions, gte(workflowJobExecutions.createdAt, execCutoff)),
-    db.$count(workflowJobExecutions, and(gte(workflowJobExecutions.createdAt, execCutoff), eq(workflowJobExecutions.status, 'failed'))),
+    db.$count(
+      workflowJobExecutions,
+      and(gte(workflowJobExecutions.createdAt, execCutoff), eq(workflowJobExecutions.status, 'failed')),
+    ),
   ]);
   return {
     workflowDeadLetter: deadLetter,

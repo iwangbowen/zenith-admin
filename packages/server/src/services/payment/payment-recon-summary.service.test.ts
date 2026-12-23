@@ -13,17 +13,25 @@ vi.mock('../../config', async (original) => {
   return { ...actual, config: { ...actual.config, multiTenantMode: true } };
 });
 vi.mock('../../lib/context', () => ({
-  currentUser: () => ({ userId: 11, tenantId: state.tenantId, roles: state.roles, viewingTenantId: state.viewingTenantId }),
+  currentUser: () => ({
+    userId: 11,
+    tenantId: state.tenantId,
+    roles: state.roles,
+    viewingTenantId: state.viewingTenantId,
+  }),
 }));
 vi.mock('../../db', async () => {
   const { drizzle } = await import('drizzle-orm/pg-proxy');
   // Compile the real query builder without opening a database connection. Only
   // transport results are stubbed, so tenant/account and owner filters are real.
-  const db = drizzle(async (sql, params, method) => {
-    state.queries.push({ sql, params });
-    if (sql.includes('from "payment_recon_runs"')) return { rows: state.runGroups };
-    return { rows: method === 'execute' ? [{ count: 0 }] : [] };
-  }, { casing: 'snake_case' });
+  const db = drizzle(
+    async (sql, params, method) => {
+      state.queries.push({ sql, params });
+      if (sql.includes('from "payment_recon_runs"')) return { rows: state.runGroups };
+      return { rows: method === 'execute' ? [{ count: 0 }] : [] };
+    },
+    { casing: 'snake_case' },
+  );
   return { db, readSnapshot: async (work: (executor: typeof db) => unknown) => work(db) };
 });
 
@@ -50,7 +58,12 @@ describe('reconciliation summary run monitoring', () => {
   });
 
   it('counts pending and running work across all pages, including system-owned runs', async () => {
-    state.runGroups = [['pending', 2, stamp], ['running', 3, stamp], ['completed', 400, stamp], ['failed', 5, stamp]];
+    state.runGroups = [
+      ['pending', 2, stamp],
+      ['running', 3, stamp],
+      ['completed', 400, stamp],
+      ['failed', 5, stamp],
+    ];
     expect(await getReconSummary({})).toMatchObject({ activeRuns: 5 });
     const { sql } = runQuery();
     expect(sql).not.toMatch(/created_by|task_id|current_statement_id|\blimit\b|\boffset\b/);
@@ -88,14 +101,16 @@ describe('reconciliation summary run monitoring', () => {
     expect(sql).toContain('"payment_statements"."id" = "payment_recon_runs"."statement_id"');
     expect(sql).toContain('"payment_statement_periods"."id" = "payment_statements"."period_id"');
     for (const table of ['payment_statement_periods', 'payment_recon_cases']) {
-      const grouped = state.queries.find(entry => entry.sql.includes(`from "${table}"`) && entry.sql.includes(' group by '));
+      const grouped = state.queries.find(
+        (entry) => entry.sql.includes(`from "${table}"`) && entry.sql.includes(' group by '),
+      );
       expect(grouped?.params).toEqual([7, 23]);
       expect(grouped?.sql).toContain(`"${table}"."tenant_id"`);
       expect(grouped?.sql).toContain(`"${table}"."account_id"`);
     }
   });
 
-  it('uses a platform administrator\'s selected tenant rather than the platform scope', async () => {
+  it("uses a platform administrator's selected tenant rather than the platform scope", async () => {
     state.tenantId = null;
     state.roles = ['super_admin'];
     state.viewingTenantId = 19;

@@ -7,7 +7,13 @@ function NavLinks({ items, currentUrl }: { items: CmsNavItem[]; currentUrl?: str
   return (
     <nav className="site-nav" aria-label="栏目导航">
       {items.map((item) => (
-        <a key={item.id} href={item.url} target={item.target} aria-current={currentUrl === item.url ? 'page' : undefined} className={currentUrl && currentUrl === item.url ? 'active' : undefined}>
+        <a
+          key={item.id}
+          href={item.url}
+          target={item.target}
+          aria-current={currentUrl === item.url ? 'page' : undefined}
+          className={currentUrl && currentUrl === item.url ? 'active' : undefined}
+        >
           {item.name}
         </a>
       ))}
@@ -22,7 +28,8 @@ export interface LayoutProps {
 }
 
 /** 暗色变量组（[data-theme=dark] 或 auto 模式下系统偏好）；注册进主题对象 darkVars 供样式装配 */
-export const DEFAULT_THEME_DARK_VARS = '--text:#e6edf3; --text-2:#9198a1; --border:#3d444d; --bg:#0d1117; --bg-2:#151b23;';
+export const DEFAULT_THEME_DARK_VARS =
+  '--text:#e6edf3; --text-2:#9198a1; --border:#3d444d; --bg:#0d1117; --bg-2:#151b23;';
 
 /** 关注按钮：交互由 islands/follow.ts 按 data-island 挂载（契约：data-site / data-subject-*） */
 export function CmsFollowButton(props: {
@@ -69,11 +76,17 @@ export function Layout({ ctx, currentUrl, children }: LayoutProps) {
               {contactPhone ? <span className="site-contact">☎ {contactPhone}</span> : null}
               {ctx.langAlternates.length > 0 ? (
                 <nav className="lang-switch" aria-label="语言切换">
-                  {ctx.langAlternates.map((alt) => (
-                    alt.current
-                      ? <span key={alt.language} className="active">{alt.language}</span>
-                      : <a key={alt.language} href={alt.url} hrefLang={alt.language}>{alt.language}</a>
-                  ))}
+                  {ctx.langAlternates.map((alt) =>
+                    alt.current ? (
+                      <span key={alt.language} className="active">
+                        {alt.language}
+                      </span>
+                    ) : (
+                      <a key={alt.language} href={alt.url} hrefLang={alt.language}>
+                        {alt.language}
+                      </a>
+                    ),
+                  )}
                 </nav>
               ) : null}
               <form className="site-search" action={ctx.searchUrl} method="get">
@@ -81,7 +94,9 @@ export function Layout({ ctx, currentUrl, children }: LayoutProps) {
                 <button type="submit">搜索</button>
               </form>
               {ctx.assets.darkMode !== 'light' ? (
-                <button type="button" className="theme-toggle" title="切换明暗主题" aria-label="切换明暗主题">◑</button>
+                <button type="button" className="theme-toggle" title="切换明暗主题" aria-label="切换明暗主题">
+                  ◑
+                </button>
               ) : null}
               {/* 会员区：未登录「登录」，已登录「昵称 + 退出」；交互由 islands/member.ts 挂载 */}
               <span className="site-topbar-member" data-island="member" />
@@ -89,7 +104,9 @@ export function Layout({ ctx, currentUrl, children }: LayoutProps) {
           </div>
           <div className="main-nav">
             <div className="container">
-              <a href={`${baseUrl}/`} className={`nav-home${currentUrl === `${baseUrl}/` ? ' active' : ''}`}>首页</a>
+              <a href={`${baseUrl}/`} className={`nav-home${currentUrl === `${baseUrl}/` ? ' active' : ''}`}>
+                首页
+              </a>
               <NavLinks items={nav} currentUrl={currentUrl} />
             </div>
           </div>
@@ -99,7 +116,12 @@ export function Layout({ ctx, currentUrl, children }: LayoutProps) {
         </main>
         <footer className="site-footer">
           <div className="container">
-            {ctx.themeSlots?.footer ? <div className="footer-widget" dangerouslySetInnerHTML={{ __html: renderCmsWidgetHtml(ctx.themeSlots.footer) }} /> : null}
+            {ctx.themeSlots?.footer ? (
+              <div
+                className="footer-widget"
+                dangerouslySetInnerHTML={{ __html: renderCmsWidgetHtml(ctx.themeSlots.footer) }}
+              />
+            ) : null}
             <ThemeFooterLinks
               friendLinkGroups={friendLinkGroups}
               footerText={footerText}

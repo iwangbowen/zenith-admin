@@ -14,9 +14,13 @@ beforeEach(() => {
   mocks.select.mockReset();
   let queryIndex = 0;
   mocks.select.mockImplementation(() => {
-    const rows = queryIndex++ === 0
-      ? [{ id: 1, instanceId: 20, nodeKey: 'approve' }, { id: 2, instanceId: 20, nodeKey: 'approve' }]
-      : [{ id: 20, definitionSnapshot: { flowData: { nodes: [], edges: [] } } }];
+    const rows =
+      queryIndex++ === 0
+        ? [
+            { id: 1, instanceId: 20, nodeKey: 'approve' },
+            { id: 2, instanceId: 20, nodeKey: 'approve' },
+          ]
+        : [{ id: 20, definitionSnapshot: { flowData: { nodes: [], edges: [] } } }];
     const query = { from: () => query, innerJoin: () => query, where: async () => rows };
     return query;
   });
@@ -29,7 +33,10 @@ describe('batch signature execution', () => {
       if (id === 2) throw new HTTPException(400, { message: '该节点要求每次手写，请单独审批' });
     });
     const result = await batchApproveTasks([1, 2, 3, 1], '同意', signature);
-    expect(mocks.approve.mock.calls).toEqual([[1, '同意', signature], [2, '同意', signature]]);
+    expect(mocks.approve.mock.calls).toEqual([
+      [1, '同意', signature],
+      [2, '同意', signature],
+    ]);
     expect(result).toEqual([
       { taskId: 1, success: true },
       { taskId: 2, success: false, message: '该节点要求每次手写，请单独审批' },

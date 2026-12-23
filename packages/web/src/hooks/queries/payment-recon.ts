@@ -32,13 +32,24 @@ export function invalidatePaymentReconciliation(qc: QueryClient) {
 }
 
 export function usePaymentStatements(periodId?: number) {
-  return useApiQuery(paymentReconContract.statements, { params: { id: periodId ?? 0 } }, { enabled: periodId !== undefined });
+  return useApiQuery(
+    paymentReconContract.statements,
+    { params: { id: periodId ?? 0 } },
+    { enabled: periodId !== undefined },
+  );
 }
 export function usePaymentStatement(id?: number) {
   return useApiQuery(paymentReconContract.statement, { params: { id: id ?? 0 } }, { enabled: id !== undefined });
 }
-export function usePaymentStatementEntries(id: number | undefined, query: QueryOf<typeof paymentReconContract.entries>) {
-  return useApiQuery(paymentReconContract.entries, { params: { id: id ?? 0 }, query }, { enabled: id !== undefined, placeholderData: keepPreviousData });
+export function usePaymentStatementEntries(
+  id: number | undefined,
+  query: QueryOf<typeof paymentReconContract.entries>,
+) {
+  return useApiQuery(
+    paymentReconContract.entries,
+    { params: { id: id ?? 0 }, query },
+    { enabled: id !== undefined, placeholderData: keepPreviousData },
+  );
 }
 export function usePaymentReconRuns(query: QueryOf<typeof paymentReconContract.runs>, enabled = true) {
   return useApiQuery(paymentReconContract.runs, { query }, { enabled, placeholderData: keepPreviousData });
@@ -58,12 +69,16 @@ export function usePaymentReconAdjustments(query: QueryOf<typeof paymentReconCon
 export function usePaymentReconSummary(accountId?: number) {
   const qc = useQueryClient();
   const observed = useRef<{ accountId?: number; revision: string } | undefined>(undefined);
-  const summary = useApiQuery(paymentReconContract.summary, { query: { accountId } }, {
-    staleTime: 0,
-    // Automatic reconciliation has no owner and sends no "my task" event. Keep a
-    // slow idle probe for scheduled runs, and poll faster while any run is active.
-    refetchInterval: (query) => query.state.data?.activeRuns ? 3000 : 15_000,
-  });
+  const summary = useApiQuery(
+    paymentReconContract.summary,
+    { query: { accountId } },
+    {
+      staleTime: 0,
+      // Automatic reconciliation has no owner and sends no "my task" event. Keep a
+      // slow idle probe for scheduled runs, and poll faster while any run is active.
+      refetchInterval: (query) => (query.state.data?.activeRuns ? 3000 : 15_000),
+    },
+  );
   const revision = summary.data?.runRevision;
   useEffect(() => {
     if (revision === undefined) return;
@@ -72,37 +87,67 @@ export function usePaymentReconSummary(accountId?: number) {
     if (!previous || previous.accountId !== accountId || previous.revision === revision) return;
     // Published versions and completed/failed runs affect these views, including
     // open detail sheets. Do not invalidate this polling query or unrelated lookups.
-    for (const op of [paymentReconContract.list, paymentReconContract.detail, paymentReconContract.statements,
-      paymentReconContract.statement, paymentReconContract.entries, paymentReconContract.runs,
-      paymentReconContract.cases, paymentReconContract.caseDetail]) {
+    for (const op of [
+      paymentReconContract.list,
+      paymentReconContract.detail,
+      paymentReconContract.statements,
+      paymentReconContract.statement,
+      paymentReconContract.entries,
+      paymentReconContract.runs,
+      paymentReconContract.cases,
+      paymentReconContract.caseDetail,
+    ]) {
       void qc.invalidateQueries({ queryKey: contractKey(op) });
     }
   }, [accountId, qc, revision]);
   return summary;
 }
 export function usePaymentReconWorkflowContext(id?: number, instanceId?: number) {
-  return useApiQuery(paymentReconContract.workflowContext, { params: { id: id ?? 0 }, query: { instanceId } }, { enabled: id !== undefined });
+  return useApiQuery(
+    paymentReconContract.workflowContext,
+    { params: { id: id ?? 0 }, query: { instanceId } },
+    { enabled: id !== undefined },
+  );
 }
 export function usePaymentReconWorkflowPreview(id?: number, definitionId?: number) {
-  return useApiQuery(paymentReconContract.workflowPreview, { params: { id: id ?? 0 }, body: { definitionId: definitionId ?? 0 } }, { enabled: id !== undefined && definitionId !== undefined });
+  return useApiQuery(
+    paymentReconContract.workflowPreview,
+    { params: { id: id ?? 0 }, body: { definitionId: definitionId ?? 0 } },
+    { enabled: id !== undefined && definitionId !== undefined },
+  );
 }
 export function usePaymentReconApprovalDetail(id?: number, instanceId?: number) {
-  return useApiQuery(paymentReconContract.approvalDetail, { params: { id: id ?? 0 }, query: { instanceId: instanceId ?? 0 } }, { enabled: id !== undefined && instanceId !== undefined });
+  return useApiQuery(
+    paymentReconContract.approvalDetail,
+    { params: { id: id ?? 0 }, query: { instanceId: instanceId ?? 0 } },
+    { enabled: id !== undefined && instanceId !== undefined },
+  );
 }
 
-export const useSubmitPaymentStatement = () => useApiMutation(paymentReconContract.submit, { invalidate: invalidatePaymentReconciliation });
-export const useRetryPaymentStatement = () => useApiMutation(paymentReconContract.retry, { invalidate: invalidatePaymentReconciliation });
-export const useImportPaymentStatement = () => useApiMutation(paymentReconContract.importBill, { invalidate: invalidatePaymentReconciliation });
-export const useRunPaymentRecon = () => useApiMutation(paymentReconContract.reconcile, { invalidate: invalidatePaymentReconciliation });
-export const useHandlePaymentReconCase = () => useApiMutation(paymentReconContract.handleCase, { invalidate: invalidatePaymentReconciliation });
-export const useCompensatePaymentReconCase = () => useApiMutation(paymentReconContract.compensate, { invalidate: invalidatePaymentReconciliation });
-export const useCreatePaymentReconAdjustment = () => useApiMutation(paymentReconContract.createAdjustment, { invalidate: invalidatePaymentReconciliation });
-export const useSubmitPaymentReconAdjustment = () => useApiMutation(paymentReconContract.submitAdjustment, { invalidate: invalidatePaymentReconciliation });
-export const useExecutePaymentReconAdjustment = () => useApiMutation(paymentReconContract.executeAdjustment, { invalidate: invalidatePaymentReconciliation });
-export const useReversePaymentReconAdjustment = () => useApiMutation(paymentReconContract.reverseAdjustment, { invalidate: invalidatePaymentReconciliation });
-export const useMatchPaymentBankEntries = () => useApiMutation(paymentReconContract.matchBank, {
-  invalidate: (qc) => {
-    invalidatePaymentReconciliation(qc);
-    void qc.invalidateQueries({ queryKey: [resourceKeyOf(paymentSettlementContract.basePath)] });
-  },
-});
+export const useSubmitPaymentStatement = () =>
+  useApiMutation(paymentReconContract.submit, { invalidate: invalidatePaymentReconciliation });
+export const useRetryPaymentStatement = () =>
+  useApiMutation(paymentReconContract.retry, { invalidate: invalidatePaymentReconciliation });
+export const useImportPaymentStatement = () =>
+  useApiMutation(paymentReconContract.importBill, { invalidate: invalidatePaymentReconciliation });
+export const useRunPaymentRecon = () =>
+  useApiMutation(paymentReconContract.reconcile, { invalidate: invalidatePaymentReconciliation });
+export const useHandlePaymentReconCase = () =>
+  useApiMutation(paymentReconContract.handleCase, { invalidate: invalidatePaymentReconciliation });
+export const useCompensatePaymentReconCase = () =>
+  useApiMutation(paymentReconContract.compensate, { invalidate: invalidatePaymentReconciliation });
+export const useCreatePaymentReconAdjustment = () =>
+  useApiMutation(paymentReconContract.createAdjustment, { invalidate: invalidatePaymentReconciliation });
+export const useSubmitPaymentReconAdjustment = () =>
+  useApiMutation(paymentReconContract.submitAdjustment, { invalidate: invalidatePaymentReconciliation });
+export const useExecutePaymentReconAdjustment = () =>
+  useApiMutation(paymentReconContract.executeAdjustment, { invalidate: invalidatePaymentReconciliation });
+export const useReversePaymentReconAdjustment = () =>
+  useApiMutation(paymentReconContract.reverseAdjustment, { invalidate: invalidatePaymentReconciliation });
+export const useMatchPaymentBankEntries = () =>
+  useApiMutation(paymentReconContract.matchBank, {
+    invalidate: (qc) => {
+      invalidatePaymentReconciliation(qc);
+      void qc.invalidateQueries({ queryKey: [resourceKeyOf(paymentSettlementContract.basePath)] });
+    },
+  });

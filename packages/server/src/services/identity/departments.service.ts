@@ -56,7 +56,10 @@ export function buildDepartmentTree(list: Omit<Department, 'children'>[]): Depar
 export type DepartmentFilter = QueryOutputOf<typeof departmentContract.tree>;
 
 /** 单个部门是否命中筛选：树形列表（保留祖先链）与平铺导出共用同一份判定 */
-export function matchesDepartmentFilter(node: Pick<Department, 'name' | 'code' | 'status'>, q: DepartmentFilter): boolean {
+export function matchesDepartmentFilter(
+  node: Pick<Department, 'name' | 'code' | 'status'>,
+  q: DepartmentFilter,
+): boolean {
   const keywordMatched = !q.keyword || node.name.includes(q.keyword) || node.code.includes(q.keyword);
   const statusMatched = !q.status || node.status === q.status;
   return keywordMatched && statusMatched;
@@ -78,7 +81,10 @@ export async function ensureParentValid(parentId: number, currentId?: number) {
   if (parentId === 0) return;
   const user = currentUser();
   const tc = tenantCondition(departments, user);
-  const allDepartments = await db.select({ id: departments.id, parentId: departments.parentId }).from(departments).where(tc);
+  const allDepartments = await db
+    .select({ id: departments.id, parentId: departments.parentId })
+    .from(departments)
+    .where(tc);
   const parentExists = allDepartments.some((item) => item.id === parentId);
   if (!parentExists) throw new HTTPException(400, { message: '上级部门不存在' });
   if (!currentId) return;
@@ -89,7 +95,10 @@ export async function ensureParentValid(parentId: number, currentId?: number) {
     const current = queue.shift();
     if (current === undefined) continue;
     for (const item of allDepartments) {
-      if (item.parentId === current) { descendants.add(item.id); queue.push(item.id); }
+      if (item.parentId === current) {
+        descendants.add(item.id);
+        queue.push(item.id);
+      }
     }
   }
   if (descendants.has(parentId)) throw new HTTPException(400, { message: '上级部门不能选择子部门' });
@@ -109,7 +118,7 @@ export async function listDepartmentTree(q: DepartmentFilter): Promise<Departmen
   ]);
 
   const mapped = rows.map((r) => ({
-    ...mapDepartment(r, r.leaderId ? leaderMap.get(r.leaderId) ?? null : null),
+    ...mapDepartment(r, r.leaderId ? (leaderMap.get(r.leaderId) ?? null) : null),
     userCount: memberSummaries.get(r.id)?.count ?? 0,
     userPreview: memberSummaries.get(r.id)?.preview ?? [],
   }));
@@ -122,7 +131,7 @@ export async function listDepartmentsFlat(): Promise<Omit<Department, 'children'
   const rows = await db.select().from(departments).where(tc).orderBy(asc(departments.sort), asc(departments.id));
   const leaderIds = [...new Set(rows.map((r) => r.leaderId).filter((id): id is number => id !== null))];
   const leaderMap = await buildLeaderMap(leaderIds);
-  return rows.map((r) => mapDepartment(r, r.leaderId ? leaderMap.get(r.leaderId) ?? null : null));
+  return rows.map((r) => mapDepartment(r, r.leaderId ? (leaderMap.get(r.leaderId) ?? null) : null));
 }
 
 export async function createDepartment(input: CreateDepartmentInput): Promise<Omit<Department, 'children'>> {
@@ -133,13 +142,16 @@ export async function createDepartment(input: CreateDepartmentInput): Promise<Om
       .values({ ...input, tenantId: getCreateTenantId(currentUser()) })
       .returning();
     const leaderMap = await buildLeaderMap(row.leaderId ? [row.leaderId] : []);
-    return mapDepartment(row, row.leaderId ? leaderMap.get(row.leaderId) ?? null : null);
+    return mapDepartment(row, row.leaderId ? (leaderMap.get(row.leaderId) ?? null) : null);
   } catch (err) {
     rethrowPgUniqueViolation(err, '部门编码已存在');
   }
 }
 
-export async function updateDepartment(id: number, input: UpdateDepartmentInput): Promise<Omit<Department, 'children'>> {
+export async function updateDepartment(
+  id: number,
+  input: UpdateDepartmentInput,
+): Promise<Omit<Department, 'children'>> {
   if (input.parentId !== undefined) {
     await ensureParentValid(input.parentId, id);
   }
@@ -154,7 +166,7 @@ export async function updateDepartment(id: number, input: UpdateDepartmentInput)
     // 部门挂载点变化影响动态用户组的子树展开结果，整体校准
     if (input.parentId !== undefined) syncAllDynamicGroupsSafe('部门移动');
     const leaderMap = await buildLeaderMap(row.leaderId ? [row.leaderId] : []);
-    return mapDepartment(row, row.leaderId ? leaderMap.get(row.leaderId) ?? null : null);
+    return mapDepartment(row, row.leaderId ? (leaderMap.get(row.leaderId) ?? null) : null);
   } catch (err) {
     if (err instanceof HTTPException) throw err;
     rethrowPgUniqueViolation(err, '部门编码已存在');
@@ -163,7 +175,11 @@ export async function updateDepartment(id: number, input: UpdateDepartmentInput)
 
 export async function deleteDepartment(id: number): Promise<void> {
   const tc = tenantCondition(departments, currentUser());
-  const [exists] = await db.select({ id: departments.id }).from(departments).where(and(eq(departments.id, id), tc)).limit(1);
+  const [exists] = await db
+    .select({ id: departments.id })
+    .from(departments)
+    .where(and(eq(departments.id, id), tc))
+    .limit(1);
   requireRow(exists, '部门不存在');
   const [[child], [boundUser]] = await Promise.all([
     db.select({ id: departments.id }).from(departments).where(eq(departments.parentId, id)).limit(1),
@@ -172,26 +188,43 @@ export async function deleteDepartment(id: number): Promise<void> {
   if (child) throw new HTTPException(400, { message: '该部门存在子部门，无法删除' });
   if (boundUser) throw new HTTPException(400, { message: '该部门下仍有关联用户，无法删除' });
   await db.transaction(async (tx) => {
-    const [deleted] = await tx.delete(departments).where(and(eq(departments.id, id), tc)).returning({ id: departments.id, tenantId: departments.tenantId });
-    if (deleted) await publishEventInTx(tx, { domain: 'identity', eventType: 'identity.department.removed', tenantId: deleted.tenantId ?? null,
-      businessKey: `identity:department:${deleted.id}:removed`, orderingKey: `identity:department:${deleted.id}`,
-      subjectRefs: [{ type: 'identity.user', key: `department:${deleted.id}`, role: 'primary' }], payload: { type: 'identity.department.removed', departmentId: deleted.id },
-    });
+    const [deleted] = await tx
+      .delete(departments)
+      .where(and(eq(departments.id, id), tc))
+      .returning({ id: departments.id, tenantId: departments.tenantId });
+    if (deleted)
+      await publishEventInTx(tx, {
+        domain: 'identity',
+        eventType: 'identity.department.removed',
+        tenantId: deleted.tenantId ?? null,
+        businessKey: `identity:department:${deleted.id}:removed`,
+        orderingKey: `identity:department:${deleted.id}`,
+        subjectRefs: [{ type: 'identity.user', key: `department:${deleted.id}`, role: 'primary' }],
+        payload: { type: 'identity.department.removed', departmentId: deleted.id },
+      });
   });
 }
 
 export async function getDepartment(id: number) {
   const tc = tenantCondition(departments, currentUser());
-  const [row] = await db.select().from(departments).where(and(eq(departments.id, id), tc)).limit(1);
+  const [row] = await db
+    .select()
+    .from(departments)
+    .where(and(eq(departments.id, id), tc))
+    .limit(1);
   requireRow(row, '部门不存在');
   const leaderMap = await buildLeaderMap(row.leaderId ? [row.leaderId] : []);
-  return mapDepartment(row, row.leaderId ? leaderMap.get(row.leaderId) ?? null : null);
+  return mapDepartment(row, row.leaderId ? (leaderMap.get(row.leaderId) ?? null) : null);
 }
 
 export async function getDepartmentBeforeAudit(id: number) {
   const tc = tenantCondition(departments, currentUser());
-  const [row] = await db.select().from(departments).where(and(eq(departments.id, id), tc)).limit(1);
+  const [row] = await db
+    .select()
+    .from(departments)
+    .where(and(eq(departments.id, id), tc))
+    .limit(1);
   if (!row) return null;
   const leaderMap = await buildLeaderMap(row.leaderId ? [row.leaderId] : []);
-  return mapDepartment(row, row.leaderId ? leaderMap.get(row.leaderId) ?? null : null);
+  return mapDepartment(row, row.leaderId ? (leaderMap.get(row.leaderId) ?? null) : null);
 }

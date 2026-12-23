@@ -13,7 +13,12 @@ try {
   for (const paged of [false, true]) {
     let queries = 0;
     const start = performance.now();
-    const data = await withDbQueryObserver(() => { queries++; }, () => runReportData('sql', {}, { sql: query }, { parity: 0 }, paged ? { page: 1, pageSize: 5 } : { limit: 5 }));
+    const data = await withDbQueryObserver(
+      () => {
+        queries++;
+      },
+      () => runReportData('sql', {}, { sql: query }, { parity: 0 }, paged ? { page: 1, pageSize: 5 } : { limit: 5 }),
+    );
     assert.equal(data.rows.length, 5);
     assert.equal(data.total, paged ? 125000 : null);
     observations.push({ paged, queries, durationMs: +(performance.now() - start).toFixed(2), total: data.total });
@@ -22,7 +27,9 @@ try {
   const empty = await runReportData('sql', {}, { sql: query }, { parity: 0 }, { page: 25002, pageSize: 5 });
   assert.equal(empty.rows.length, 0);
   assert.equal(empty.total, 125000);
-  process.stdout.write(JSON.stringify({ observations, emptyPage: 'PASS', note: 'query counts include the same read-only guards' }) + '\n');
+  process.stdout.write(
+    JSON.stringify({ observations, emptyPage: 'PASS', note: 'query counts include the same read-only guards' }) + '\n',
+  );
 } finally {
   await closeDb();
   redis.disconnect();

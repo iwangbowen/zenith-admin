@@ -29,9 +29,34 @@ export const FILE_ICON_PREFIX = 'vscode-icons';
 /** 常见 Iconify 集合前缀：源码里出现这些前缀但未登记到 COLLECTIONS 时报错，避免静默空白 */
 const KNOWN_ICONIFY_PREFIXES = new Set([
   ...Object.keys(COLLECTIONS),
-  'mdi', 'mdi-light', 'tabler', 'lucide', 'ph', 'carbon', 'fluent', 'material-symbols', 'ri', 'bi', 'heroicons',
-  'octicon', 'logos', 'devicon', 'flat-color-icons', 'noto', 'twemoji', 'catppuccin', 'skill-icons', 'fa6-solid',
-  'fa6-regular', 'fa6-brands', 'ic', 'uil', 'solar', 'iconoir', 'hugeicons', 'streamline',
+  'mdi',
+  'mdi-light',
+  'tabler',
+  'lucide',
+  'ph',
+  'carbon',
+  'fluent',
+  'material-symbols',
+  'ri',
+  'bi',
+  'heroicons',
+  'octicon',
+  'logos',
+  'devicon',
+  'flat-color-icons',
+  'noto',
+  'twemoji',
+  'catppuccin',
+  'skill-icons',
+  'fa6-solid',
+  'fa6-regular',
+  'fa6-brands',
+  'ic',
+  'uil',
+  'solar',
+  'iconoir',
+  'hugeicons',
+  'streamline',
 ]);
 
 const ICON_LITERAL_RE = /(['"`])([a-z][a-z0-9-]*):([a-z0-9][a-z0-9-]*)\1/g;
@@ -145,8 +170,10 @@ export function extractIcons(ids, requireFrom = import.meta.url) {
 }
 
 export function renderMonoModule(monoIcons) {
-  const entries = [...monoIcons.entries()].map(([id, icon]) =>
-    `  ${JSON.stringify(id)}: { body: ${JSON.stringify(icon.body)}, width: ${icon.width}, height: ${icon.height} },`);
+  const entries = [...monoIcons.entries()].map(
+    ([id, icon]) =>
+      `  ${JSON.stringify(id)}: { body: ${JSON.stringify(icon.body)}, width: ${icon.width}, height: ${icon.height} },`,
+  );
   return [
     '// 由 scripts/gen-iconify-assets.mjs 生成，勿手改；新增图标字面量后运行 `pnpm --filter @zenith/web run icons:iconify`。',
     '// 单色图标内联为数据（currentColor 需跟随文字颜色，<img> 不继承），经 components/icons/MonoIcon 渲染。',
@@ -162,10 +189,15 @@ export function renderMonoModule(monoIcons) {
 }
 
 export function renderManifest({ fileIcons, monoIcons, sources }) {
-  return `${JSON.stringify({
-    $comment: '由 scripts/gen-iconify-assets.mjs 生成：图标来源包版本与产出清单，守卫测试据此校验生成物与源码引用 / 安装版本一致。',
-    sources,
-    fileIcons: [...fileIcons.keys()],
-    monoIcons: [...monoIcons.keys()],
-  }, null, 2)}\n`;
+  return `${JSON.stringify(
+    {
+      $comment:
+        '由 scripts/gen-iconify-assets.mjs 生成：图标来源包版本与产出清单，守卫测试据此校验生成物与源码引用 / 安装版本一致。',
+      sources,
+      fileIcons: [...fileIcons.keys()],
+      monoIcons: [...monoIcons.keys()],
+    },
+    null,
+    2,
+  )}\n`;
 }

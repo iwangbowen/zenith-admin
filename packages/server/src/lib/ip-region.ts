@@ -26,11 +26,11 @@ const LOCALHOST_IPS = new Set(['127.0.0.1', '::1', 'localhost']);
 
 function isPrivateIp(ip: string): boolean {
   return (
-    LOCALHOST_IPS.has(ip)
-    || ip.startsWith('::ffff:127.')
-    || ip.startsWith('192.168.')
-    || ip.startsWith('10.')
-    || ip.startsWith('172.')
+    LOCALHOST_IPS.has(ip) ||
+    ip.startsWith('::ffff:127.') ||
+    ip.startsWith('192.168.') ||
+    ip.startsWith('10.') ||
+    ip.startsWith('172.')
   );
 }
 
@@ -63,7 +63,7 @@ export function lookupIpRegion(ip: string | null | undefined): IpRegion | null {
   try {
     const result = getSearcher().btreeSearchSync(cleaned);
     if (result?.region) {
-      const parts = result.region.split('|').map((part) => part === '0' ? '' : part);
+      const parts = result.region.split('|').map((part) => (part === '0' ? '' : part));
       value = {
         isPrivate: false,
         country: parts[0] ?? '',

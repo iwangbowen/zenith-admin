@@ -9,13 +9,15 @@ const SELECT_STAR_RE = /(?<!\()\*(?=\s*(?:,|\)|from\b))/i;
 export const SUPPORTED_CHART_TYPES = ['table', 'bar', 'line', 'area', 'pie', 'scatter', 'kpi'] as const;
 const structuredOutputSchema = z.strictObject({
   sql: z.string().trim().min(1).max(20_000),
-  chart: z.object({
-    type: z.enum(SUPPORTED_CHART_TYPES),
-    title: z.string().trim().min(1).max(128),
-    categoryField: z.string().trim().min(1).max(128).optional(),
-    valueFields: z.array(z.string().trim().min(1).max(128)).max(20).optional(),
-    options: z.record(z.string(), z.unknown()).optional(),
-  }).nullable(),
+  chart: z
+    .object({
+      type: z.enum(SUPPORTED_CHART_TYPES),
+      title: z.string().trim().min(1).max(128),
+      categoryField: z.string().trim().min(1).max(128).optional(),
+      valueFields: z.array(z.string().trim().min(1).max(128)).max(20).optional(),
+      options: z.record(z.string(), z.unknown()).optional(),
+    })
+    .nullable(),
   title: z.string().trim().min(1).max(128),
   explanation: z.string().trim().min(1).max(4000),
 });
@@ -63,10 +65,12 @@ export function narrowChatbiColumns(
 export function maskChatbiResultValue(value: unknown): unknown {
   if (Array.isArray(value)) return value.map((item) => maskChatbiResultValue(item));
   if (value && typeof value === 'object' && !(value instanceof Date) && !Buffer.isBuffer(value)) {
-    return Object.fromEntries(Object.entries(value as Record<string, unknown>).map(([key, item]) => [
-      key,
-      isChatbiPiiColumn(key) ? '***' : maskChatbiResultValue(item),
-    ]));
+    return Object.fromEntries(
+      Object.entries(value as Record<string, unknown>).map(([key, item]) => [
+        key,
+        isChatbiPiiColumn(key) ? '***' : maskChatbiResultValue(item),
+      ]),
+    );
   }
   return value;
 }
@@ -86,7 +90,9 @@ export function assertChatbiSqlColumns(sqlText: string, snapshot: ReportChatbiCo
   if (piiHit) {
     throw new HTTPException(400, { message: `ChatBI 生成的 SQL 包含敏感字段：${piiHit}` });
   }
-  const allowedColumns = new Set(snapshot.tables.flatMap((table) => table.columns.map((column) => column.name.toLowerCase())));
+  const allowedColumns = new Set(
+    snapshot.tables.flatMap((table) => table.columns.map((column) => column.name.toLowerCase())),
+  );
   const allowedNames = new Set(snapshot.tables.map((table) => table.name.split('.').at(-1)!.toLowerCase()));
   for (const match of maskedSql.matchAll(/([a-z_][a-z0-9_]*)\.([a-z_][a-z0-9_]*)/gi)) {
     const column = match[2]!.toLowerCase();

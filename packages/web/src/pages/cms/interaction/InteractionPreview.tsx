@@ -42,7 +42,9 @@ function QuestionBody({ question }: Readonly<{ question: QuestionDraft }>) {
           <thead>
             <tr>
               <th aria-label="行标题" />
-              {question.options.map((option) => <th key={option.id}>{option.label.trim() || '未填写'}</th>)}
+              {question.options.map((option) => (
+                <th key={option.id}>{option.label.trim() || '未填写'}</th>
+              ))}
             </tr>
           </thead>
           <tbody>
@@ -50,7 +52,9 @@ function QuestionBody({ question }: Readonly<{ question: QuestionDraft }>) {
               <tr key={row.id}>
                 <th scope="row">{row.label.trim() || '未填写'}</th>
                 {question.options.map((option) => (
-                  <td key={option.id}><input type="radio" disabled /></td>
+                  <td key={option.id}>
+                    <input type="radio" disabled />
+                  </td>
                 ))}
               </tr>
             ))}
@@ -64,12 +68,14 @@ function QuestionBody({ question }: Readonly<{ question: QuestionDraft }>) {
     <div className="interaction-preview__options">
       {question.options.length === 0 ? (
         <span className="interaction-preview__hint">尚未添加选项</span>
-      ) : question.options.map((option) => (
-        <label key={option.id} className="interaction-preview__option">
-          <input type={question.type === 'multiple' ? 'checkbox' : 'radio'} disabled />
-          {option.label.trim() || '未填写选项'}
-        </label>
-      ))}
+      ) : (
+        question.options.map((option) => (
+          <label key={option.id} className="interaction-preview__option">
+            <input type={question.type === 'multiple' ? 'checkbox' : 'radio'} disabled />
+            {option.label.trim() || '未填写选项'}
+          </label>
+        ))
+      )}
       {question.allowOther ? (
         <label className="interaction-preview__option">
           <input type={question.type === 'multiple' ? 'checkbox' : 'radio'} disabled />
@@ -108,38 +114,44 @@ export default function InteractionPreview({
 
         {questions.length === 0 ? (
           <p className="interaction-preview__hint">尚未添加题目</p>
-        ) : pages.map((page) => (
-          <section key={page}>
-            {pages.length > 1 ? (
-              <p className="interaction-preview__page-label">第 {pages.indexOf(page) + 1} 页</p>
-            ) : null}
-            {questions.map((question, index) => question.pageNo !== page ? null : (
-              <fieldset key={question.key} className="interaction-preview__question">
-                <legend>
-                  {index + 1}. {question.label.trim() || '未填写题干'}
-                  {question.required ? <span className="interaction-preview__req"> *</span> : null}
-                </legend>
-                <QuestionBody question={question} />
-                {question.type === 'multiple' ? (
-                  <span className="interaction-preview__limits">
-                    可选 {question.minChoices} ~ {question.maxChoices} 项
-                  </span>
-                ) : null}
-                {question.visibleWhen ? (
-                  <span className="interaction-preview__limits">
-                    仅当第 {question.visibleWhen.questionIndex + 1} 题
-                    {question.visibleWhen.op === 'none' ? '未选中' : '选中'}指定选项时显示
-                  </span>
-                ) : null}
-                {isChoiceType(question.type) && question.options.length === 0 ? (
-                  <span className="interaction-preview__hint">尚未添加选项</span>
-                ) : null}
-              </fieldset>
-            ))}
-          </section>
-        ))}
+        ) : (
+          pages.map((page) => (
+            <section key={page}>
+              {pages.length > 1 ? (
+                <p className="interaction-preview__page-label">第 {pages.indexOf(page) + 1} 页</p>
+              ) : null}
+              {questions.map((question, index) =>
+                question.pageNo !== page ? null : (
+                  <fieldset key={question.key} className="interaction-preview__question">
+                    <legend>
+                      {index + 1}. {question.label.trim() || '未填写题干'}
+                      {question.required ? <span className="interaction-preview__req"> *</span> : null}
+                    </legend>
+                    <QuestionBody question={question} />
+                    {question.type === 'multiple' ? (
+                      <span className="interaction-preview__limits">
+                        可选 {question.minChoices} ~ {question.maxChoices} 项
+                      </span>
+                    ) : null}
+                    {question.visibleWhen ? (
+                      <span className="interaction-preview__limits">
+                        仅当第 {question.visibleWhen.questionIndex + 1} 题
+                        {question.visibleWhen.op === 'none' ? '未选中' : '选中'}指定选项时显示
+                      </span>
+                    ) : null}
+                    {isChoiceType(question.type) && question.options.length === 0 ? (
+                      <span className="interaction-preview__hint">尚未添加选项</span>
+                    ) : null}
+                  </fieldset>
+                ),
+              )}
+            </section>
+          ))
+        )}
 
-        <button type="button" className="interaction-preview__submit" disabled>提交</button>
+        <button type="button" className="interaction-preview__submit" disabled>
+          提交
+        </button>
         <p className="interaction-preview__thanks">提交后提示：{thankYouMessage.trim() || '感谢您的参与！'}</p>
       </div>
     </div>

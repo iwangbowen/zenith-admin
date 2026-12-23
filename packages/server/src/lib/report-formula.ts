@@ -25,33 +25,58 @@ function tokenize(input: string): Tok[] {
   const n = input.length;
   while (i < n) {
     const ch = input[i];
-    if (ch === ' ' || ch === '\t' || ch === '\n' || ch === '\r') { i++; continue; }
+    if (ch === ' ' || ch === '\t' || ch === '\n' || ch === '\r') {
+      i++;
+      continue;
+    }
     // string
     if (ch === '"' || ch === "'") {
-      const quote = ch; let j = i + 1; let s = '';
+      const quote = ch;
+      let j = i + 1;
+      let s = '';
       while (j < n && input[j] !== quote) {
-        if (input[j] === '\\' && j + 1 < n) { s += input[j + 1]; j += 2; } else { s += input[j]; j++; }
+        if (input[j] === '\\' && j + 1 < n) {
+          s += input[j + 1];
+          j += 2;
+        } else {
+          s += input[j];
+          j++;
+        }
       }
       if (j >= n) throw new Error('字符串字面量未闭合');
-      toks.push({ t: 'str', v: s }); i = j + 1; continue;
+      toks.push({ t: 'str', v: s });
+      i = j + 1;
+      continue;
     }
     // number
     if (/[0-9]/.test(ch) || (ch === '.' && /[0-9]/.test(input[i + 1] ?? ''))) {
-      let j = i; while (j < n && /[0-9.]/.test(input[j])) j++;
-      toks.push({ t: 'num', v: Number(input.slice(i, j)) }); i = j; continue;
+      let j = i;
+      while (j < n && /[0-9.]/.test(input[j])) j++;
+      toks.push({ t: 'num', v: Number(input.slice(i, j)) });
+      i = j;
+      continue;
     }
     // identifier (column / function / true/false/null)
     if (/[A-Za-z_\u4e00-\u9fa5]/.test(ch)) {
-      let j = i; while (j < n && /[A-Za-z0-9_\u4e00-\u9fa5.]/.test(input[j])) j++;
-      toks.push({ t: 'id', v: input.slice(i, j) }); i = j; continue;
+      let j = i;
+      while (j < n && /[A-Za-z0-9_\u4e00-\u9fa5.]/.test(input[j])) j++;
+      toks.push({ t: 'id', v: input.slice(i, j) });
+      i = j;
+      continue;
     }
     // punctuation
     if (ch === '(' || ch === ')' || ch === ',' || ch === '?' || ch === ':') {
-      toks.push({ t: 'punc', v: ch }); i++; continue;
+      toks.push({ t: 'punc', v: ch });
+      i++;
+      continue;
     }
     // operator (longest match)
     const op = OPS.find((o) => input.startsWith(o, i));
-    if (op) { toks.push({ t: 'op', v: op }); i += op.length; continue; }
+    if (op) {
+      toks.push({ t: 'op', v: op });
+      i += op.length;
+      continue;
+    }
     throw new Error(`无法识别的字符：${ch}`);
   }
   return toks;
@@ -70,9 +95,21 @@ type Node =
 
 // 优先级（数值越大越紧）
 const BIN_PREC: Record<string, number> = {
-  '||': 1, '&&': 2,
-  '==': 3, '!=': 3, '===': 3, '!==': 3, '>': 3, '<': 3, '>=': 3, '<=': 3,
-  '+': 4, '-': 4, '*': 5, '/': 5, '%': 5,
+  '||': 1,
+  '&&': 2,
+  '==': 3,
+  '!=': 3,
+  '===': 3,
+  '!==': 3,
+  '>': 3,
+  '<': 3,
+  '>=': 3,
+  '<=': 3,
+  '+': 4,
+  '-': 4,
+  '*': 5,
+  '/': 5,
+  '%': 5,
 };
 
 function parse(toks: Tok[]): Node {
@@ -105,7 +142,10 @@ function parse(toks: Tok[]): Node {
           for (;;) {
             args.push(parseExpr(0));
             const sep = peek();
-            if (sep && sep.t === 'punc' && sep.v === ',') { next(); continue; }
+            if (sep && sep.t === 'punc' && sep.v === ',') {
+              next();
+              continue;
+            }
             break;
           }
         }
@@ -147,11 +187,20 @@ function parse(toks: Tok[]): Node {
   return node;
 }
 
-function toNum(v: unknown): number { const n = Number(v); return Number.isFinite(n) ? n : NaN; }
-function toStr(v: unknown): string { return v === null || v === undefined ? '' : String(v); }
+function toNum(v: unknown): number {
+  const n = Number(v);
+  return Number.isFinite(n) ? n : NaN;
+}
+function toStr(v: unknown): string {
+  return v === null || v === undefined ? '' : String(v);
+}
 
 const FUNCS: Record<string, (args: unknown[]) => unknown> = {
-  round: (a) => { const d = a[1] !== undefined ? toNum(a[1]) : 0; const f = 10 ** d; return Math.round(toNum(a[0]) * f) / f; },
+  round: (a) => {
+    const d = a[1] !== undefined ? toNum(a[1]) : 0;
+    const f = 10 ** d;
+    return Math.round(toNum(a[0]) * f) / f;
+  },
   floor: (a) => Math.floor(toNum(a[0])),
   ceil: (a) => Math.ceil(toNum(a[0])),
   abs: (a) => Math.abs(toNum(a[0])),
@@ -169,7 +218,7 @@ const FUNCS: Record<string, (args: unknown[]) => unknown> = {
   substr: (a) => toStr(a[0]).substr(toNum(a[1]), a[2] !== undefined ? toNum(a[2]) : undefined),
   coalesce: (a) => a.find((x) => x !== null && x !== undefined && x !== '') ?? null,
   ifnull: (a) => (a[0] === null || a[0] === undefined || a[0] === '' ? a[1] : a[0]),
-  if: (a) => (truthy(a[0]) ? a[1] : a[2] ?? null),
+  if: (a) => (truthy(a[0]) ? a[1] : (a[2] ?? null)),
   now: () => Date.now(),
 };
 
@@ -181,16 +230,22 @@ function truthy(v: unknown): boolean {
 
 function evalNode(node: Node, row: Record<string, unknown>): unknown {
   switch (node.k) {
-    case 'num': return node.v;
-    case 'str': return node.v;
-    case 'bool': return node.v;
-    case 'null': return null;
-    case 'col': return row[node.name] ?? null;
+    case 'num':
+      return node.v;
+    case 'str':
+      return node.v;
+    case 'bool':
+      return node.v;
+    case 'null':
+      return null;
+    case 'col':
+      return row[node.name] ?? null;
     case 'unary': {
       const e = evalNode(node.e, row);
       return node.op === '-' ? -toNum(e) : !truthy(e);
     }
-    case 'tern': return truthy(evalNode(node.c, row)) ? evalNode(node.a, row) : evalNode(node.b, row);
+    case 'tern':
+      return truthy(evalNode(node.c, row)) ? evalNode(node.a, row) : evalNode(node.b, row);
     case 'call': {
       const fn = FUNCS[node.name];
       if (!fn) throw new Error(`未知函数：${node.name}`);
@@ -199,21 +254,39 @@ function evalNode(node: Node, row: Record<string, unknown>): unknown {
     case 'bin': {
       const op = node.op;
       if (op === '&&') return truthy(evalNode(node.l, row)) ? evalNode(node.r, row) : evalNode(node.l, row);
-      if (op === '||') { const l = evalNode(node.l, row); return truthy(l) ? l : evalNode(node.r, row); }
-      const l = evalNode(node.l, row); const r = evalNode(node.r, row);
+      if (op === '||') {
+        const l = evalNode(node.l, row);
+        return truthy(l) ? l : evalNode(node.r, row);
+      }
+      const l = evalNode(node.l, row);
+      const r = evalNode(node.r, row);
       switch (op) {
-        case '+': return (typeof l === 'string' || typeof r === 'string') ? toStr(l) + toStr(r) : toNum(l) + toNum(r);
-        case '-': return toNum(l) - toNum(r);
-        case '*': return toNum(l) * toNum(r);
-        case '/': return toNum(l) / toNum(r);
-        case '%': return toNum(l) % toNum(r);
-        case '>': return toNum(l) > toNum(r);
-        case '<': return toNum(l) < toNum(r);
-        case '>=': return toNum(l) >= toNum(r);
-        case '<=': return toNum(l) <= toNum(r);
-        case '==': case '===': return l === r || toStr(l) === toStr(r);
-        case '!=': case '!==': return !(l === r || toStr(l) === toStr(r));
-        default: throw new Error(`未知运算符：${op}`);
+        case '+':
+          return typeof l === 'string' || typeof r === 'string' ? toStr(l) + toStr(r) : toNum(l) + toNum(r);
+        case '-':
+          return toNum(l) - toNum(r);
+        case '*':
+          return toNum(l) * toNum(r);
+        case '/':
+          return toNum(l) / toNum(r);
+        case '%':
+          return toNum(l) % toNum(r);
+        case '>':
+          return toNum(l) > toNum(r);
+        case '<':
+          return toNum(l) < toNum(r);
+        case '>=':
+          return toNum(l) >= toNum(r);
+        case '<=':
+          return toNum(l) <= toNum(r);
+        case '==':
+        case '===':
+          return l === r || toStr(l) === toStr(r);
+        case '!=':
+        case '!==':
+          return !(l === r || toStr(l) === toStr(r));
+        default:
+          throw new Error(`未知运算符：${op}`);
       }
     }
   }
@@ -223,11 +296,19 @@ function evalNode(node: Node, row: Record<string, unknown>): unknown {
 export function compileFormula(expression: string): (row: Record<string, unknown>) => unknown {
   const ast = parse(tokenize(expression));
   return (row: Record<string, unknown>) => {
-    try { return evalNode(ast, row); } catch { return null; }
+    try {
+      return evalNode(ast, row);
+    } catch {
+      return null;
+    }
   };
 }
 
-export interface ComputedFieldDef { name: string; expression: string; type?: 'string' | 'number' | 'date' | 'boolean' }
+export interface ComputedFieldDef {
+  name: string;
+  expression: string;
+  type?: 'string' | 'number' | 'date' | 'boolean';
+}
 
 type DataResultLike = { columns: string[]; rows: Record<string, unknown>[]; total?: number | null; fields?: unknown };
 
@@ -243,24 +324,40 @@ export function applyComputedFields(
   const compiled: { name: string; fn: (row: Record<string, unknown>) => unknown; type?: string }[] = [];
   for (const c of computed) {
     if (!c.name || !c.expression) continue;
-    try { compiled.push({ name: c.name, fn: compileFormula(c.expression), type: c.type }); } catch { /* 跳过非法表达式 */ }
+    try {
+      compiled.push({ name: c.name, fn: compileFormula(c.expression), type: c.type });
+    } catch {
+      /* 跳过非法表达式 */
+    }
   }
   if (compiled.length === 0) return result;
   const rows = result.rows.map((row) => {
     const next = { ...row };
     for (const c of compiled) {
       let v = c.fn(next);
-      if (c.type === 'number' && v !== null && v !== undefined) { const n = Number(v); v = Number.isFinite(n) ? n : null; }
+      if (c.type === 'number' && v !== null && v !== undefined) {
+        const n = Number(v);
+        v = Number.isFinite(n) ? n : null;
+      }
       next[c.name] = v as unknown;
     }
     return next;
   });
   const extraCols = compiled.map((c) => c.name).filter((name) => !result.columns.includes(name));
-  return { columns: [...result.columns, ...extraCols], rows, total: result.total, ...(result.fields !== undefined ? { fields: result.fields } : {}) };
+  return {
+    columns: [...result.columns, ...extraCols],
+    rows,
+    total: result.total,
+    ...(result.fields !== undefined ? { fields: result.fields } : {}),
+  };
 }
 
 /** 校验表达式语法（保存前调用），返回错误信息或 null */
 export function validateFormula(expression: string): string | null {
-  try { parse(tokenize(expression)); return null; }
-  catch (err) { return err instanceof Error ? err.message : '表达式语法错误'; }
+  try {
+    parse(tokenize(expression));
+    return null;
+  } catch (err) {
+    return err instanceof Error ? err.message : '表达式语法错误';
+  }
 }

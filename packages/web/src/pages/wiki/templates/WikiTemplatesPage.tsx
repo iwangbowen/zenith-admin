@@ -45,7 +45,8 @@ export default function WikiTemplatesPage() {
   const toggleStatusMutation = useSaveWikiTemplate();
   const deleteMutation = useDeleteWikiTemplates();
   const status = useStatusToggle<WikiTemplate>({
-    toggle: (record, enabled) => toggleStatusMutation.mutateAsync({ id: record.id, values: { status: enabled ? 'enabled' : 'disabled' } }),
+    toggle: (record, enabled) =>
+      toggleStatusMutation.mutateAsync({ id: record.id, values: { status: enabled ? 'enabled' : 'disabled' } }),
     confirmDisable: (record) => ({
       title: '确认停用',
       content: `停用后「${record.name}」将不再出现在编辑器模板选择中，确认停用？`,
@@ -64,9 +65,15 @@ export default function WikiTemplatesPage() {
       width: 150,
       desktopInlineKeys: ['edit', 'delete'],
       actions: (record) => [
-        ...(hasPermission('wiki:template:edit') ? [{
-          key: 'edit', label: '编辑', onClick: () => modal.openEdit(record),
-        }] : []),
+        ...(hasPermission('wiki:template:edit')
+          ? [
+              {
+                key: 'edit',
+                label: '编辑',
+                onClick: () => modal.openEdit(record),
+              },
+            ]
+          : []),
         deleteAction({
           hidden: !hasPermission('wiki:template:delete'),
           title: `确定要删除模板「${record.name}」吗？`,
@@ -86,30 +93,39 @@ export default function WikiTemplatesPage() {
         filterTitle="筛选条件"
       />
 
-      <ConfigurableTable<WikiTemplate>
-        columns={columns}
-        empty="暂无模板"
-        {...tableProps}
-      />
+      <ConfigurableTable<WikiTemplate> columns={columns} empty="暂无模板" {...tableProps} />
 
       <EditFormModal modal={modal} width={660}>
         <Row gutter={16}>
           <Col span={12}>
-            <Form.Input field="name" label="模板名称" placeholder="请输入模板名称"
-              rules={[{ required: true, message: '模板名称不能为空' }]} />
+            <Form.Input
+              field="name"
+              label="模板名称"
+              placeholder="请输入模板名称"
+              rules={[{ required: true, message: '模板名称不能为空' }]}
+            />
           </Col>
           <Col span={12}>
             <Form.InputNumber field="sort" label="排序" style={{ width: '100%' }} />
           </Col>
         </Row>
         <Form.Input field="description" label="描述" placeholder="模板用途简介（选填）" />
-        <Form.TextArea field="content" label="模板内容" placeholder="Markdown 模板内容"
-          rows={12} style={{ fontFamily: "'JetBrains Mono', 'Fira Code', Consolas, monospace", fontSize: 13 }} />
+        <Form.TextArea
+          field="content"
+          label="模板内容"
+          placeholder="Markdown 模板内容"
+          rows={12}
+          style={{ fontFamily: "'JetBrains Mono', 'Fira Code', Consolas, monospace", fontSize: 13 }}
+        />
         <Row gutter={16}>
           <Col span={12}>
-            <Form.Select field="status" label="状态" style={{ width: '100%' }}
+            <Form.Select
+              field="status"
+              label="状态"
+              style={{ width: '100%' }}
               optionList={statusOptions}
-              rules={[{ required: true, message: '请选择状态' }]} />
+              rules={[{ required: true, message: '请选择状态' }]}
+            />
           </Col>
         </Row>
       </EditFormModal>

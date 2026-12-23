@@ -107,19 +107,17 @@ describe('statWsTopicDirections', () => {
       message({ topic: 'chat', direction: 'outbound', success: false, bytes: 60 }),
       message({ topic: null, type: 'ping', direction: 'inbound', bytes: 8 }),
     ]);
-    expect(out).toEqual([
-      { topic: 'chat', inbound: 1, outbound: 2, failed: 1, bytes: 210 },
-    ]);
+    expect(out).toEqual([{ topic: 'chat', inbound: 1, outbound: 2, failed: 1, bytes: 210 }]);
   });
 
   it('排除 ping / pong 控制帧，避免心跳污染业务 Topic 统计', () => {
-    expect(statWsTopicDirections([
-      message({ type: 'ping', topic: null, direction: 'inbound' }),
-      message({ type: 'pong', topic: null, direction: 'outbound' }),
-      message({ type: 'chat:message', topic: 'chat', direction: 'outbound' }),
-    ])).toEqual([
-      { topic: 'chat', inbound: 0, outbound: 1, failed: 0, bytes: 128 },
-    ]);
+    expect(
+      statWsTopicDirections([
+        message({ type: 'ping', topic: null, direction: 'inbound' }),
+        message({ type: 'pong', topic: null, direction: 'outbound' }),
+        message({ type: 'chat:message', topic: 'chat', direction: 'outbound' }),
+      ]),
+    ).toEqual([{ topic: 'chat', inbound: 0, outbound: 1, failed: 0, bytes: 128 }]);
   });
 });
 
@@ -183,7 +181,11 @@ describe('消息流采样选择', () => {
     expect(selectWsMessageSamples(sources, 'control')).toEqual([pong]);
     expect(selectWsMessageSamples(sources, 'exceptions')).toEqual([failed, agedError]);
     expect(selectWsMessageSamples(sources, 'all').map((m) => `${m.nodeId}:${m.id}`)).toEqual([
-      'n1:pong', 'n1:same', 'n2:same', 'n1:failed', 'n1:aged',
+      'n1:pong',
+      'n1:same',
+      'n2:same',
+      'n1:failed',
+      'n1:aged',
     ]);
   });
 });
@@ -195,19 +197,34 @@ describe('describeWsClient', () => {
   });
 
   it('识别桌面浏览器与系统', () => {
-    expect(describeWsClient('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'))
-      .toEqual({ browser: 'Chrome 120.0.0.0', os: 'Windows', kind: 'web' });
-    expect(describeWsClient('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15'))
-      .toEqual({ browser: 'Safari 17.0', os: 'macOS', kind: 'web' });
+    expect(
+      describeWsClient(
+        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+      ),
+    ).toEqual({ browser: 'Chrome 120.0.0.0', os: 'Windows', kind: 'web' });
+    expect(
+      describeWsClient(
+        'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15',
+      ),
+    ).toEqual({ browser: 'Safari 17.0', os: 'macOS', kind: 'web' });
   });
 
   it('Electron 判为桌面端，移动 UA 判为移动端', () => {
-    expect(describeWsClient('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0.0.0 Safari/537.36 Electron/28.0.0').kind).toBe('desktop');
-    expect(describeWsClient('Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Version/17.0 Mobile/15E148 Safari/604.1').kind).toBe('mobile');
+    expect(
+      describeWsClient(
+        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0.0.0 Safari/537.36 Electron/28.0.0',
+      ).kind,
+    ).toBe('desktop');
+    expect(
+      describeWsClient(
+        'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Version/17.0 Mobile/15E148 Safari/604.1',
+      ).kind,
+    ).toBe('mobile');
   });
 });
 
-const CHROME_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
+const CHROME_UA =
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
 
 const metricsOf = (overrides: Partial<MonitorWsMetrics> = {}): MonitorWsMetrics => ({
   currentConnections: 0,
@@ -237,21 +254,40 @@ const metricsOf = (overrides: Partial<MonitorWsMetrics> = {}): MonitorWsMetrics 
 
 describe('buildWsTopology', () => {
   it('构建总线 → 网关 → 用户 → Topic 四层与三类边；入站采样不产生投递边', () => {
-    const topo = buildWsTopology(metricsOf({
-      currentConnections: 2,
-      currentUsers: 2,
-      nodes: [{ nodeId: 'n1', connections: 2, users: 2, sent: 30, recv: 8 }],
-      connections: [
-        connection({ connId: 'c1', nodeId: 'n1', tokenId: 't1', userId: 1, username: 'admin', nickname: '管', userAgent: CHROME_UA }),
-        connection({ connId: 'c2', nodeId: 'n1', tokenId: 't2', userId: 2, username: 'demo', nickname: null, userAgent: null }),
-      ],
-      messages: [
-        message({ id: 'm1', direction: 'outbound', topic: 'chat', userId: 1, connId: 'c1' }),
-        message({ id: 'm2', direction: 'outbound', topic: 'chat', userId: 1, connId: 'c1' }),
-        message({ id: 'm3', direction: 'inbound', topic: 'chat', userId: 2, connId: 'c2' }),
-        message({ id: 'm4', type: 'pong', topic: null, direction: 'outbound', userId: 1, connId: 'c1' }),
-      ],
-    }), NOW);
+    const topo = buildWsTopology(
+      metricsOf({
+        currentConnections: 2,
+        currentUsers: 2,
+        nodes: [{ nodeId: 'n1', connections: 2, users: 2, sent: 30, recv: 8 }],
+        connections: [
+          connection({
+            connId: 'c1',
+            nodeId: 'n1',
+            tokenId: 't1',
+            userId: 1,
+            username: 'admin',
+            nickname: '管',
+            userAgent: CHROME_UA,
+          }),
+          connection({
+            connId: 'c2',
+            nodeId: 'n1',
+            tokenId: 't2',
+            userId: 2,
+            username: 'demo',
+            nickname: null,
+            userAgent: null,
+          }),
+        ],
+        messages: [
+          message({ id: 'm1', direction: 'outbound', topic: 'chat', userId: 1, connId: 'c1' }),
+          message({ id: 'm2', direction: 'outbound', topic: 'chat', userId: 1, connId: 'c1' }),
+          message({ id: 'm3', direction: 'inbound', topic: 'chat', userId: 2, connId: 'c2' }),
+          message({ id: 'm4', type: 'pong', topic: null, direction: 'outbound', userId: 1, connId: 'c1' }),
+        ],
+      }),
+      NOW,
+    );
     expect(topo.nodes.map((n) => n.id)).toEqual(['bus', 'node:n1', 'user:1', 'user:2', 'topic:chat']);
     expect(topo.edges).toEqual([
       { id: 'fanout:n1', source: 'bus', target: 'node:n1', label: 'wsStats / 推送', kind: 'fanout' },
@@ -268,8 +304,12 @@ describe('buildWsTopology', () => {
 describe('inferWsReconnects', () => {
   it('同一进程内连接排除，跨节点同 connId 仍能推断重连', () => {
     const live = connection({ connId: '1', nodeId: 'n2', tokenId: 't1', connectedAt: NOW });
-    expect(inferWsReconnects([live], [disconnect({ connId: '1', nodeId: 'n1', tokenId: 't1', at: NOW - 1000 })])).toMatchObject([{ crossNode: true }]);
-    expect(inferWsReconnects([live], [disconnect({ connId: '1', nodeId: 'n2', tokenId: 't1', at: NOW - 1000 })])).toEqual([]);
+    expect(
+      inferWsReconnects([live], [disconnect({ connId: '1', nodeId: 'n1', tokenId: 't1', at: NOW - 1000 })]),
+    ).toMatchObject([{ crossNode: true }]);
+    expect(
+      inferWsReconnects([live], [disconnect({ connId: '1', nodeId: 'n2', tokenId: 't1', at: NOW - 1000 })]),
+    ).toEqual([]);
   });
   it('同 token 窗口内配对为重连并按断开时间倒序；超窗与同连接排除', () => {
     const out = inferWsReconnects(
@@ -284,8 +324,12 @@ describe('inferWsReconnects', () => {
     );
     expect(out).toHaveLength(1);
     expect(out[0]).toMatchObject({
-      userId: 1, tokenId: 't1', prevConnId: 'c-old', newConnId: 'c-new',
-      crossNode: true, gapMs: 5_000,
+      userId: 1,
+      tokenId: 't1',
+      prevConnId: 'c-old',
+      newConnId: 'c-new',
+      crossNode: true,
+      gapMs: 5_000,
     });
   });
 });

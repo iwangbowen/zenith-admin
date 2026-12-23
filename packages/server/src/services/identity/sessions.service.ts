@@ -55,13 +55,17 @@ export async function listSessions(q: QueryOutputOf<typeof sessionContract.list>
   const keyword = q.keyword ?? '';
   let sessions = await visibleSessions();
   if (keyword) {
-    sessions = sessions.filter((s) => s.username.includes(keyword) || s.nickname.includes(keyword) || s.ip.includes(keyword));
+    sessions = sessions.filter(
+      (s) => s.username.includes(keyword) || s.nickname.includes(keyword) || s.ip.includes(keyword),
+    );
   }
   if (client) sessions = sessions.filter((s) => (s.client ?? 'web') === client);
   const { sortBy } = q;
   if (sortBy) {
     const direction = q.sortOrder === 'asc' ? 1 : -1;
-    sessions = [...sessions].sort((a, b) => direction * (a[sortBy].getTime() - b[sortBy].getTime()) || a.tokenId.localeCompare(b.tokenId));
+    sessions = [...sessions].sort(
+      (a, b) => direction * (a[sortBy].getTime() - b[sortBy].getTime()) || a.tokenId.localeCompare(b.tokenId),
+    );
   }
   const departmentByUserId = new Map<number, string | null>();
   const userIds = [...new Set(sessions.map((s) => s.userId))];
@@ -83,7 +87,10 @@ export async function listSessions(q: QueryOutputOf<typeof sessionContract.list>
 }
 
 function notifyForceLogout(tokenId: string) {
-  sendToToken(tokenId, { type: 'session:force-logout', payload: { code: 'force-logout', reason: '您已被管理员强制下线' } });
+  sendToToken(tokenId, {
+    type: 'session:force-logout',
+    payload: { code: 'force-logout', reason: '您已被管理员强制下线' },
+  });
   setTimeout(() => closeTokenConnection(tokenId, '强制下线'), 500);
 }
 
@@ -100,7 +107,10 @@ export async function forceLogoutSession(tokenId: string) {
 export async function forceLogoutAllUserSessions(userId: number) {
   const tokenIds = await forceLogoutAllByUser(userId);
   if (tokenIds.length === 0) throw new HTTPException(404, { message: '该用户暂无在线会话' });
-  const msg = { type: 'session:force-logout' as const, payload: { code: 'force-logout' as const, reason: '您已被管理员强制下线' } };
+  const msg = {
+    type: 'session:force-logout' as const,
+    payload: { code: 'force-logout' as const, reason: '您已被管理员强制下线' },
+  };
   sendToUser(userId, msg);
   setTimeout(() => closeUserConnections(userId, '强制下线'), 500);
 }

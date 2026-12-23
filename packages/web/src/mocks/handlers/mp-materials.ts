@@ -35,8 +35,15 @@ export const mpMaterialsHandlers = [
     const name = String(body.get('name') ?? '') || file.name;
     const now = mockDateTime();
     const item: MpMaterial = {
-      id: getNextMpMaterialId(), accountId, type: type as MpMaterialType, name,
-      wechatMediaId: `mock_media_${Date.now()}`, url: null, fileSize: file.size, createdAt: now, updatedAt: now,
+      id: getNextMpMaterialId(),
+      accountId,
+      type: type as MpMaterialType,
+      name,
+      wechatMediaId: `mock_media_${Date.now()}`,
+      url: null,
+      fileSize: file.size,
+      createdAt: now,
+      updatedAt: now,
     };
     mockMpMaterials.push(item);
     return ok(item, '上传成功');
@@ -44,7 +51,17 @@ export const mpMaterialsHandlers = [
   ...mockResource(mpMaterialContract, {
     store: mockMpMaterials,
     notFound: '素材不存在',
-    create: (body, id, now): MpMaterial => ({ id, accountId: body.accountId, type: body.type, name: body.name, wechatMediaId: null, url: body.url ?? null, fileSize: body.fileSize ?? null, createdAt: now, updatedAt: now }),
+    create: (body, id, now): MpMaterial => ({
+      id,
+      accountId: body.accountId,
+      type: body.type,
+      name: body.name,
+      wechatMediaId: null,
+      url: body.url ?? null,
+      fileSize: body.fileSize ?? null,
+      createdAt: now,
+      updatedAt: now,
+    }),
     exclude: ['list', 'update'],
   }),
 

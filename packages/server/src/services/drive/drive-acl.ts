@@ -1,4 +1,11 @@
-import { DRIVE_ROLES, DRIVE_ROLE_RANK, driveRoleAtLeast, maxDriveRole, type DriveRole, type DriveSubjectType } from '@zenith/shared/drive';
+import {
+  DRIVE_ROLES,
+  DRIVE_ROLE_RANK,
+  driveRoleAtLeast,
+  maxDriveRole,
+  type DriveRole,
+  type DriveSubjectType,
+} from '@zenith/shared/drive';
 
 /**
  * 企业网盘 ACL 纯函数（无 DB 依赖，可直接单测）。
@@ -24,7 +31,13 @@ export interface DriveSubjectSet {
 }
 
 export const EMPTY_SUBJECTS: DriveSubjectSet = {
-  userId: 0, user: new Set(), department: new Set(), role: new Set(), user_group: new Set(), departmentId: null, isAdmin: false,
+  userId: 0,
+  user: new Set(),
+  department: new Set(),
+  role: new Set(),
+  user_group: new Set(),
+  departmentId: null,
+  isAdmin: false,
 };
 
 export interface SpaceLike {
@@ -51,7 +64,10 @@ export interface SpaceRoleContext {
   leaderDeptIds: Set<number>;
 }
 
-export function subjectMatches(entry: { subjectType: DriveSubjectType; subjectId: number }, subjects: DriveSubjectSet): boolean {
+export function subjectMatches(
+  entry: { subjectType: DriveSubjectType; subjectId: number },
+  subjects: DriveSubjectSet,
+): boolean {
   return subjects[entry.subjectType].has(entry.subjectId);
 }
 
@@ -87,7 +103,11 @@ export interface NodeAclLike {
  * 节点有效角色：空间 manager 不受断点影响；否则空间角色仅在 aclOpen 时参与，
  * 再与自身 + 生效链上命中的授权取最大。
  */
-export function computeNodeRole(node: NodeAclLike, spaceRole: DriveRole | null, grantRoles: Iterable<DriveRole>): DriveRole | null {
+export function computeNodeRole(
+  node: NodeAclLike,
+  spaceRole: DriveRole | null,
+  grantRoles: Iterable<DriveRole>,
+): DriveRole | null {
   if (spaceRole === 'manager') return 'manager';
   return maxDriveRole(node.aclOpen ? spaceRole : null, ...grantRoles);
 }
@@ -113,7 +133,10 @@ export function childAclOf(parent: ParentAclLike | null): { aclChainIds: number[
 }
 
 /** 节点自身应有的 ACL 列：断开继承 → 空链且不透传；否则等于 childAclOf(parent) */
-export function ownAclOf(inheritPermissions: boolean, parent: ParentAclLike | null): { aclChainIds: number[]; aclOpen: boolean } {
+export function ownAclOf(
+  inheritPermissions: boolean,
+  parent: ParentAclLike | null,
+): { aclChainIds: number[]; aclOpen: boolean } {
   if (!inheritPermissions) return { aclChainIds: [], aclOpen: false };
   return childAclOf(parent);
 }

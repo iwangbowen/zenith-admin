@@ -3,8 +3,11 @@ import { USER_STATUSES } from './constants';
 import { filterMeta, type FilterMetaOption } from './filter-meta';
 
 /** Manual log cleanup: only an explicit numeric 0 selects all; blank query values must never do so. */
-export const logCleanupDaysQuery = z.union([z.number(), z.string().trim().min(1)])
-  .transform(value => Number(value)).pipe(z.number().int().min(0).max(3650)).default(180)
+export const logCleanupDaysQuery = z
+  .union([z.number(), z.string().trim().min(1)])
+  .transform((value) => Number(value))
+  .pipe(z.number().int().min(0).max(3650))
+  .default(180)
   .meta({ description: '清除多少天之前的日志；明确传入 0 表示清除当前授权范围内的全部日志，省略时默认 180 天' });
 
 /**
@@ -29,12 +32,21 @@ export const idParam = z.object({
 
 /** 查询串的可选关联 ID 筛选（如 `?channelId=3`）：正整数，缺省不过滤。 */
 export function idQuery(description?: string) {
-  return z.coerce.number().int().positive().optional().meta({ ...(description ? { description } : {}), ...filterMeta({ kind: 'id' }) });
+  return z.coerce
+    .number()
+    .int()
+    .positive()
+    .optional()
+    .meta({ ...(description ? { description } : {}), ...filterMeta({ kind: 'id' }) });
 }
 
 /** 必填的关联 ID 切分维度（CMS 各资源按 `siteId` 切分、预授权按 `applicationId`）：不带 `.optional()`，前端以选择器 override 呈现 */
 export function requiredIdQuery(description?: string) {
-  return z.coerce.number().int().positive().meta({ ...(description ? { description } : {}), ...filterMeta({ kind: 'id' }) });
+  return z.coerce
+    .number()
+    .int()
+    .positive()
+    .meta({ ...(description ? { description } : {}), ...filterMeta({ kind: 'id' }) });
 }
 
 export interface KeywordQueryOptions {
@@ -61,16 +73,25 @@ export function keywordQuery(fields?: string, options: KeywordQueryOptions = {})
  * 标签与可选项由前端 `useDictItems(dict)` 提供，OpenAPI 只标注字典编码。
  */
 export function dictQuery(dict: string, description?: string) {
-  return z.string().optional().meta({
-    description: description ?? `按字典 ${dict} 取值筛选`,
-    ...filterMeta({ kind: 'enum', values: [], dict }),
-  });
+  return z
+    .string()
+    .optional()
+    .meta({
+      description: description ?? `按字典 ${dict} 取值筛选`,
+      ...filterMeta({ kind: 'enum', values: [], dict }),
+    });
 }
 
 /** 分页查询参数；列表接口用 `paginationQuery.extend({ ... })` 追加筛选字段 */
 export const paginationQuery = z.object({
   page: z.coerce.number().int().min(1).default(1).meta({ description: '页码（从 1 开始）', example: 1 }),
-  pageSize: z.coerce.number().int().min(1).max(200).default(10).meta({ description: '每页数量，最大 200', example: 10 }),
+  pageSize: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(200)
+    .default(10)
+    .meta({ description: '每页数量，最大 200', example: 10 }),
 });
 
 /** 契约解析后的分页参数（page / pageSize 已补默认值并限界），作为服务层列表函数的入参类型 */
@@ -117,7 +138,11 @@ export function queryBool(description?: string, options: QueryBoolOptions = {}) 
   return z
     .union([z.literal('').transform(() => undefined), z.stringbool()])
     .optional()
-    .meta({ type: 'boolean', ...(description ? { description } : {}), ...filterMeta({ kind: 'bool', ...(options.labels ? { labels: options.labels } : {}) }) });
+    .meta({
+      type: 'boolean',
+      ...(description ? { description } : {}),
+      ...filterMeta({ kind: 'bool', ...(options.labels ? { labels: options.labels } : {}) }),
+    });
 }
 
 export interface QueryEnumOptions {
@@ -143,7 +168,12 @@ export function queryEnum<const T extends readonly string[]>(values: T, options?
       type: 'string',
       enum: [...values],
       ...(opts.description ? { description: opts.description } : {}),
-      ...filterMeta({ kind: 'enum', values: [...values], ...(opts.dict ? { dict: opts.dict } : {}), ...(opts.options ? { options: opts.options } : {}) }),
+      ...filterMeta({
+        kind: 'enum',
+        values: [...values],
+        ...(opts.dict ? { dict: opts.dict } : {}),
+        ...(opts.options ? { options: opts.options } : {}),
+      }),
     });
 }
 

@@ -328,21 +328,47 @@
 /* 子级菜单缩进 — 一级子项
    注意：用 item-normal 排除 semi-navigation-sub-wrap 容器本身被缩进 */
 .admin-sidebar__nav:not(.semi-navigation-collapsed) .semi-navigation-sub > .semi-navigation-item-normal,
-.admin-sidebar__nav:not(.semi-navigation-collapsed) .semi-navigation-sub > .semi-navigation-sub-wrap > .semi-navigation-sub-title,
-.admin-sidebar__nav:not(.semi-navigation-collapsed) .semi-navigation-sub > .admin-nav-link-wrapper > .semi-navigation-item {
+.admin-sidebar__nav:not(.semi-navigation-collapsed)
+  .semi-navigation-sub
+  > .semi-navigation-sub-wrap
+  > .semi-navigation-sub-title,
+.admin-sidebar__nav:not(.semi-navigation-collapsed)
+  .semi-navigation-sub
+  > .admin-nav-link-wrapper
+  > .semi-navigation-item {
   padding-left: 28px !important;
 }
 
 /* 子级菜单缩进 — 二级子项（文件配置、文件列表，以及二级目录标题如邮件/短信/站内信管理） */
-.admin-sidebar__nav:not(.semi-navigation-collapsed) .semi-navigation-sub .semi-navigation-sub > .semi-navigation-item-normal,
-.admin-sidebar__nav:not(.semi-navigation-collapsed) .semi-navigation-sub .semi-navigation-sub > .semi-navigation-sub-wrap > .semi-navigation-sub-title,
-.admin-sidebar__nav:not(.semi-navigation-collapsed) .semi-navigation-sub .semi-navigation-sub > .admin-nav-link-wrapper > .semi-navigation-item {
+.admin-sidebar__nav:not(.semi-navigation-collapsed)
+  .semi-navigation-sub
+  .semi-navigation-sub
+  > .semi-navigation-item-normal,
+.admin-sidebar__nav:not(.semi-navigation-collapsed)
+  .semi-navigation-sub
+  .semi-navigation-sub
+  > .semi-navigation-sub-wrap
+  > .semi-navigation-sub-title,
+.admin-sidebar__nav:not(.semi-navigation-collapsed)
+  .semi-navigation-sub
+  .semi-navigation-sub
+  > .admin-nav-link-wrapper
+  > .semi-navigation-item {
   padding-left: 44px !important;
 }
 
 /* 子级菜单缩进 — 三级子项（二级目录下的叶子，如 邮件配置/邮件模板/邮件发送记录） */
-.admin-sidebar__nav:not(.semi-navigation-collapsed) .semi-navigation-sub .semi-navigation-sub .semi-navigation-sub > .semi-navigation-item-normal,
-.admin-sidebar__nav:not(.semi-navigation-collapsed) .semi-navigation-sub .semi-navigation-sub .semi-navigation-sub > .admin-nav-link-wrapper > .semi-navigation-item {
+.admin-sidebar__nav:not(.semi-navigation-collapsed)
+  .semi-navigation-sub
+  .semi-navigation-sub
+  .semi-navigation-sub
+  > .semi-navigation-item-normal,
+.admin-sidebar__nav:not(.semi-navigation-collapsed)
+  .semi-navigation-sub
+  .semi-navigation-sub
+  .semi-navigation-sub
+  > .admin-nav-link-wrapper
+  > .semi-navigation-item {
   padding-left: 60px !important;
 }
 
@@ -350,10 +376,13 @@
 /* 由 .admin-sidebar--sticky-nav 类名控制开关，通过用户偏好设置切换 */
 /* 使用 > 直接子选择器，避免影响二级 sub-wrap（文件管理、审计日志）的标题 */
 /* top: -8px 将 sticky 阈值设为 border edge（消除 semi-navigation-list-wrapper 的 padding-top: 8px 间隙） */
-.admin-sidebar--sticky-nav .admin-sidebar__nav:not(.semi-navigation-collapsed) .semi-navigation-list > .semi-navigation-sub-wrap > .semi-navigation-sub-title {
+.admin-sidebar--sticky-nav
+  .admin-sidebar__nav:not(.semi-navigation-collapsed)
+  .semi-navigation-list
+  > .semi-navigation-sub-wrap
+  > .semi-navigation-sub-title {
   position: sticky;
   top: -8px;
   z-index: 2;
   background: var(--color-sidebar-bg) !important;
 }
-

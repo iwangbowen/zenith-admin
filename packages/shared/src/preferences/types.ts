@@ -1,7 +1,9 @@
 import type { PreferenceGroup } from './constants';
 import type { TerminalPreferences, UserPreferences } from './validation';
 
-export type PreferencePath = Exclude<keyof UserPreferences, 'terminal'> | `terminal.${Exclude<keyof TerminalPreferences, 'favorites'>}`;
+export type PreferencePath =
+  | Exclude<keyof UserPreferences, 'terminal'>
+  | `terminal.${Exclude<keyof TerminalPreferences, 'favorites'>}`;
 export type PersonalPreferencePath = PreferencePath | 'terminal.favorites';
 export type PreferenceScalar = string | number | boolean;
 
@@ -27,5 +29,9 @@ export interface PreferenceDefinition {
 }
 
 export type PreferenceValueAtPath<T, P extends string> = P extends `${infer K}.${infer R}`
-  ? K extends keyof T ? PreferenceValueAtPath<NonNullable<T[K]>, R> : never
-  : P extends keyof T ? T[P] : never;
+  ? K extends keyof T
+    ? PreferenceValueAtPath<NonNullable<T[K]>, R>
+    : never
+  : P extends keyof T
+    ? T[P]
+    : never;

@@ -6,8 +6,6 @@ import { mountCrud } from '../_crud';
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 
-mountCrud(router, cmsSensitiveWordContract,
-  cmsSensitiveWordService,
-);
+mountCrud(router, cmsSensitiveWordContract, cmsSensitiveWordService);
 
 export default router;

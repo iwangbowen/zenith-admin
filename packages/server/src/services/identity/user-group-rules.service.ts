@@ -68,17 +68,25 @@ async function computeRuleTargetUserIds(group: DynamicGroupRow): Promise<Set<num
       const deptIds = await expandDepartmentIds(rule.departmentIds, rule.includeSubDepartments ?? false);
       departmentCondition = inArray(users.departmentId, deptIds);
     }
-    const rows = await db.select({ id: users.id }).from(users).where(buildWhere(
-      eq(users.status, 'enabled' as const),
-      tenantCond,
-      departmentCondition,
-      rule.positionIds?.length
-        ? inArray(
-          users.id,
-          db.select({ id: userPositions.userId }).from(userPositions).where(inArray(userPositions.positionId, rule.positionIds)),
-        )
-        : undefined,
-    ));
+    const rows = await db
+      .select({ id: users.id })
+      .from(users)
+      .where(
+        buildWhere(
+          eq(users.status, 'enabled' as const),
+          tenantCond,
+          departmentCondition,
+          rule.positionIds?.length
+            ? inArray(
+                users.id,
+                db
+                  .select({ id: userPositions.userId })
+                  .from(userPositions)
+                  .where(inArray(userPositions.positionId, rule.positionIds)),
+              )
+            : undefined,
+        ),
+      );
     rows.forEach((r) => target.add(r.id));
   }
 
@@ -96,14 +104,19 @@ async function computeRuleTargetUserIds(group: DynamicGroupRow): Promise<Set<num
 
 async function applyMembershipDiff(groupId: number, toAdd: number[], toRemove: number[]): Promise<void> {
   await db.transaction(async (tx) => {
-    const group = requireRow(await tx.query.userGroups.findFirst({ where: eq(userGroups.id, groupId), columns: { tenantId: true } }), '用户组不存在');
+    const group = requireRow(
+      await tx.query.userGroups.findFirst({ where: eq(userGroups.id, groupId), columns: { tenantId: true } }),
+      '用户组不存在',
+    );
     if (toAdd.length) await assertAutomaticGroupMembership(tx, groupId, group.tenantId);
     if (toRemove.length > 0) {
-      await tx.delete(userGroupMembers)
+      await tx
+        .delete(userGroupMembers)
         .where(and(eq(userGroupMembers.groupId, groupId), inArray(userGroupMembers.userId, toRemove)));
     }
     if (toAdd.length > 0) {
-      await tx.insert(userGroupMembers)
+      await tx
+        .insert(userGroupMembers)
         .values(toAdd.map((userId) => ({ groupId, userId })))
         .onConflictDoNothing();
     }
@@ -116,7 +129,12 @@ async function applyMembershipDiff(groupId: number, toAdd: number[], toRemove: n
 /** 整组重算：规则保存、模式切换、手动同步、夜间校准共用 */
 export async function syncDynamicGroup(groupId: number): Promise<{ added: number; removed: number }> {
   const [group] = await db
-    .select({ id: userGroups.id, tenantId: userGroups.tenantId, memberMode: userGroups.memberMode, memberRule: userGroups.memberRule })
+    .select({
+      id: userGroups.id,
+      tenantId: userGroups.tenantId,
+      memberMode: userGroups.memberMode,
+      memberRule: userGroups.memberRule,
+    })
     .from(userGroups)
     .where(eq(userGroups.id, groupId))
     .limit(1);
@@ -146,17 +164,32 @@ export async function syncUserDynamicMemberships(userIds: number[]): Promise<voi
     .select({ id: userGroups.id, tenantId: userGroups.tenantId, memberRule: userGroups.memberRule })
     .from(userGroups)
     .where(eq(userGroups.memberMode, 'dynamic'));
-  const dynamicGroups = groups.filter((g): g is DynamicGroupRow & { memberRule: UserGroupMemberRule } => g.memberRule != null);
+  const dynamicGroups = groups.filter(
+    (g): g is DynamicGroupRow & { memberRule: UserGroupMemberRule } => g.memberRule != null,
+  );
   if (dynamicGroups.length === 0) return;
 
   const [userRows, positionRows, currentRows] = await Promise.all([
-    db.select({ id: users.id, tenantId: users.tenantId, departmentId: users.departmentId, status: users.status })
-      .from(users).where(inArray(users.id, uniq)),
-    db.select({ userId: userPositions.userId, positionId: userPositions.positionId })
-      .from(userPositions).where(inArray(userPositions.userId, uniq)),
-    db.select({ groupId: userGroupMembers.groupId, userId: userGroupMembers.userId })
+    db
+      .select({ id: users.id, tenantId: users.tenantId, departmentId: users.departmentId, status: users.status })
+      .from(users)
+      .where(inArray(users.id, uniq)),
+    db
+      .select({ userId: userPositions.userId, positionId: userPositions.positionId })
+      .from(userPositions)
+      .where(inArray(userPositions.userId, uniq)),
+    db
+      .select({ groupId: userGroupMembers.groupId, userId: userGroupMembers.userId })
       .from(userGroupMembers)
-      .where(and(inArray(userGroupMembers.groupId, dynamicGroups.map((g) => g.id)), inArray(userGroupMembers.userId, uniq))),
+      .where(
+        and(
+          inArray(
+            userGroupMembers.groupId,
+            dynamicGroups.map((g) => g.id),
+          ),
+          inArray(userGroupMembers.userId, uniq),
+        ),
+      ),
   ]);
   const userMap = new Map(userRows.map((u) => [u.id, u]));
   const positionMap = new Map<number, Set<number>>();
@@ -202,8 +235,9 @@ export async function syncUserDynamicMemberships(userIds: number[]): Promise<voi
           matched = true;
         } else if (hasRuleConditions(rule)) {
           const deptOk = !deptSet || (user.departmentId != null && deptSet.has(user.departmentId));
-          const positionOk = !rule.positionIds?.length
-            || [...(positionMap.get(userId) ?? [])].some((pid) => rule.positionIds!.includes(pid));
+          const positionOk =
+            !rule.positionIds?.length ||
+            [...(positionMap.get(userId) ?? [])].some((pid) => rule.positionIds!.includes(pid));
           matched = deptOk && positionOk;
         }
       }
@@ -219,10 +253,7 @@ export async function syncUserDynamicMemberships(userIds: number[]): Promise<voi
 
 /** 全量校准：夜间任务与部门树变化（移动/删除影响子树展开）时调用 */
 export async function syncAllDynamicGroups(): Promise<{ groups: number; added: number; removed: number }> {
-  const groups = await db
-    .select({ id: userGroups.id })
-    .from(userGroups)
-    .where(eq(userGroups.memberMode, 'dynamic'));
+  const groups = await db.select({ id: userGroups.id }).from(userGroups).where(eq(userGroups.memberMode, 'dynamic'));
   let added = 0;
   let removed = 0;
   for (const group of groups) {
@@ -292,10 +323,13 @@ export async function previewDynamicGroupRule(
   const leavingIds = [...currentSet].filter((id) => !target.has(id));
 
   const detailIds = [...joiningIds.slice(0, PREVIEW_LIMIT), ...leavingIds.slice(0, PREVIEW_LIMIT)];
-  const detailRows = detailIds.length > 0
-    ? await db.select({ id: users.id, username: users.username, nickname: users.nickname })
-      .from(users).where(inArray(users.id, detailIds))
-    : [];
+  const detailRows =
+    detailIds.length > 0
+      ? await db
+          .select({ id: users.id, username: users.username, nickname: users.nickname })
+          .from(users)
+          .where(inArray(users.id, detailIds))
+      : [];
   const detailMap = new Map(detailRows.map((u) => [u.id, u]));
   const toPreview = (ids: number[]): RulePreviewUser[] =>
     ids.slice(0, PREVIEW_LIMIT).map((id) => detailMap.get(id) ?? { id, username: `#${id}`, nickname: `#${id}` });

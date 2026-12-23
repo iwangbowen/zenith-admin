@@ -23,10 +23,18 @@ import {
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 
-const events = defineContractRoute(rateLimitContract.events, { handler: async c => c.json(okBody(await listRateLimitEvents(c.req.valid('query'))), 200) });
-const detailStats = defineContractRoute(rateLimitContract.detailStats, { handler: async c => c.json(okBody(await getRateLimitDetailStats(c.req.valid('param').id)), 200) });
-const operations = defineContractRoute(rateLimitContract.operations, { handler: c => c.json(okBody(getRateLimitOperations()), 200) });
-const diagnose = defineContractRoute(rateLimitContract.diagnose, { handler: c => c.json(okBody(diagnoseRateLimit(c.req.valid('json'))), 200) });
+const events = defineContractRoute(rateLimitContract.events, {
+  handler: async (c) => c.json(okBody(await listRateLimitEvents(c.req.valid('query'))), 200),
+});
+const detailStats = defineContractRoute(rateLimitContract.detailStats, {
+  handler: async (c) => c.json(okBody(await getRateLimitDetailStats(c.req.valid('param').id)), 200),
+});
+const operations = defineContractRoute(rateLimitContract.operations, {
+  handler: (c) => c.json(okBody(getRateLimitOperations()), 200),
+});
+const diagnose = defineContractRoute(rateLimitContract.diagnose, {
+  handler: (c) => c.json(okBody(diagnoseRateLimit(c.req.valid('json'))), 200),
+});
 
 const listRules = defineContractRoute(rateLimitContract.rules, {
   handler: async (c) => c.json(okBody(await listRateLimitRules()), 200),
@@ -97,6 +105,21 @@ const listBans = defineContractRoute(rateLimitContract.bans, {
   handler: async (c) => c.json(okBody(await listRateLimitActiveBans()), 200),
 });
 
-router.openapiRoutes([events, detailStats, operations, diagnose, listRules, createRule, patchRule, deleteRule, getStats, unblock, resetStats, banKey, unbanKey, listBans] as const);
+router.openapiRoutes([
+  events,
+  detailStats,
+  operations,
+  diagnose,
+  listRules,
+  createRule,
+  patchRule,
+  deleteRule,
+  getStats,
+  unblock,
+  resetStats,
+  banKey,
+  unbanKey,
+  listBans,
+] as const);
 
 export default router;

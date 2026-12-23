@@ -7,7 +7,13 @@ import { FolderTree, Star } from 'lucide-react';
 import ConfigurableTable from '@/components/ConfigurableTable';
 import { createOperationColumn } from '@/components/ResponsiveTableActions';
 import { ShareModal, VersionModal } from './components/DashboardOpsModals';
-import { createdAtColumn, EMPTY_PLACEHOLDER, enabledStatusColumn, renderEllipsis, useServerTableSort } from '@/utils/table-columns';
+import {
+  createdAtColumn,
+  EMPTY_PLACEHOLDER,
+  enabledStatusColumn,
+  renderEllipsis,
+  useServerTableSort,
+} from '@/utils/table-columns';
 import { reportDashboardSortFields } from '@zenith/shared/report';
 import { usePermission } from '@/hooks/usePermission';
 import { useEditModal } from '@/hooks/useEditModal';
@@ -35,21 +41,40 @@ import { useReportOwnerFolderOptions } from './report-lookups';
 import { useReportDeprecationList } from '@/hooks/queries/report-assets';
 import { BatchStatusButtons, CreateButton } from '@/components/toolbar-controls';
 import { FilterSelect, KeywordInput, StatusSelect } from '@/components/search-filters';
-import { batchStatusHandler, confirmAndDelete, deleteAction, ListSearchToolbar, useRowSelection } from '@/components/list-page';
+import {
+  batchStatusHandler,
+  confirmAndDelete,
+  deleteAction,
+  ListSearchToolbar,
+  useRowSelection,
+} from '@/components/list-page';
 import { useListPage } from '@/hooks/useListPage';
 import { useListDeepLink } from '@/hooks/useListDeepLink';
 import { EditFormModal } from '@/components/EditFormModal';
 
-interface SearchParams { keyword: string; status?: string; lifecycleStatus?: ReportDashboard['lifecycleStatus']; categoryId?: number; favorited: boolean; ownerId?: number; folderId?: number }
-const defaultSearchParams: SearchParams = { keyword: '', status: undefined, lifecycleStatus: undefined, favorited: false, ownerId: undefined, folderId: undefined };
+interface SearchParams {
+  keyword: string;
+  status?: string;
+  lifecycleStatus?: ReportDashboard['lifecycleStatus'];
+  categoryId?: number;
+  favorited: boolean;
+  ownerId?: number;
+  folderId?: number;
+}
+const defaultSearchParams: SearchParams = {
+  keyword: '',
+  status: undefined,
+  lifecycleStatus: undefined,
+  favorited: false,
+  ownerId: undefined,
+  folderId: undefined,
+};
 
 export default function DashboardListPage() {
   const { items: statusItems, options: statusOptions } = useDictItems('common_status');
   const { hasPermission } = usePermission();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-
-
 
   const { selectedRowKeys, clear: clearSelection, rowSelection } = useRowSelection();
   const { sort, sortColumn, changeSort } = useServerTableSort(reportDashboardSortFields);
@@ -101,7 +126,7 @@ export default function DashboardListPage() {
   const favoriteMutation = useToggleReportDashboardFavorite();
   const publishMutation = usePublishReportDashboard();
   const offlineMutation = useOfflineReportDashboard();
-  const favTogglingId = favoriteMutation.isPending ? favoriteMutation.variables?.params.id ?? null : null;
+  const favTogglingId = favoriteMutation.isPending ? (favoriteMutation.variables?.params.id ?? null) : null;
 
   const dashboardModal = useEditModal<ReportDashboard, Record<string, unknown>>({
     entityName: '仪表盘',
@@ -118,18 +143,22 @@ export default function DashboardListPage() {
     }),
     beforeSave: (values, { editing }) => {
       const payload: Record<string, unknown> = {
-      name: String(values.name ?? ''),
-      ownerId: values.ownerId ? Number(values.ownerId) : null,
-      folderId: values.folderId ? Number(values.folderId) : null,
-      status: values.status as ReportDashboard['status'],
-      remark: values.remark ? String(values.remark) : undefined,
-      categoryId: values.categoryId == null ? null : Number(values.categoryId),
-      expectedRevision: editing?.revision,
+        name: String(values.name ?? ''),
+        ownerId: values.ownerId ? Number(values.ownerId) : null,
+        folderId: values.folderId ? Number(values.folderId) : null,
+        status: values.status as ReportDashboard['status'],
+        remark: values.remark ? String(values.remark) : undefined,
+        categoryId: values.categoryId == null ? null : Number(values.categoryId),
+        expectedRevision: editing?.revision,
       };
       return editing ? payload : { ...payload, layout: [], widgets: [] };
     },
     onSaved: (saved, { isEdit }) => {
-      if (!isEdit) void navigate({ href: `/report/dashboards/${saved.id}/design`, state: toHistoryState({ tabTitle: `设计·${saved.name}` }) });
+      if (!isEdit)
+        void navigate({
+          href: `/report/dashboards/${saved.id}/design`,
+          state: toHistoryState({ tabTitle: `设计·${saved.name}` }),
+        });
     },
   });
   type DashboardCategory = (typeof categories)[number];
@@ -144,12 +173,13 @@ export default function DashboardListPage() {
       sort: Number(values.sort ?? 0),
       remark: values.remark ? String(values.remark) : undefined,
     }),
-    successMessage: ({ isEdit }) => isEdit ? '分类更新成功' : '分类创建成功',
+    successMessage: ({ isEdit }) => (isEdit ? '分类更新成功' : '分类创建成功'),
   });
 
   // 仪表盘批量启停不弹确认
   const handleBatchStatus = batchStatusHandler({
-    selectedRowKeys, clearSelection,
+    selectedRowKeys,
+    clearSelection,
     run: (ids, status) => batchStatusMutation.mutateAsync({ body: { ids, status } }),
     confirm: 'never',
   });
@@ -185,52 +215,158 @@ export default function DashboardListPage() {
   }
 
   function lifecycleTag(status: ReportDashboard['lifecycleStatus']) {
-    if (status === 'published') return <Tag color="green" size="small">已发布</Tag>;
-    if (status === 'offline') return <Tag color="orange" size="small">已下线</Tag>;
-    return <Tag color="grey" size="small">草稿</Tag>;
+    if (status === 'published')
+      return (
+        <Tag color="green" size="small">
+          已发布
+        </Tag>
+      );
+    if (status === 'offline')
+      return (
+        <Tag color="orange" size="small">
+          已下线
+        </Tag>
+      );
+    return (
+      <Tag color="grey" size="small">
+        草稿
+      </Tag>
+    );
   }
 
   const columns: ColumnProps<ReportDashboard>[] = [
     {
-      title: '', dataIndex: '__fav', width: 44, align: 'center',
+      title: '',
+      dataIndex: '__fav',
+      width: 44,
+      align: 'center',
       render: (_: unknown, r: ReportDashboard) => (
-        <Star size={15} style={{ cursor: 'pointer', color: r.favorited ? 'var(--semi-color-warning)' : 'var(--semi-color-text-3)', fill: r.favorited ? 'var(--semi-color-warning)' : 'none', opacity: favTogglingId === r.id ? 0.4 : 1 }} onClick={() => void toggleFavorite(r)} />
+        <Star
+          size={15}
+          style={{
+            cursor: 'pointer',
+            color: r.favorited ? 'var(--semi-color-warning)' : 'var(--semi-color-text-3)',
+            fill: r.favorited ? 'var(--semi-color-warning)' : 'none',
+            opacity: favTogglingId === r.id ? 0.4 : 1,
+          }}
+          onClick={() => void toggleFavorite(r)}
+        />
       ),
     },
     {
-      title: '名称', dataIndex: 'name', minWidth: 200, ...sortColumn('name'),
+      title: '名称',
+      dataIndex: 'name',
+      minWidth: 200,
+      ...sortColumn('name'),
       render: (v: string, record: ReportDashboard) => (
         <Typography.Text
           link
           ellipsis={{ showTooltip: true }}
-          onClick={() => void navigate({ href: `/report/dashboards/${record.id}/view`, state: toHistoryState({ tabTitle: `预览·${record.name}` }) })}
+          onClick={() =>
+            void navigate({
+              href: `/report/dashboards/${record.id}/view`,
+              state: toHistoryState({ tabTitle: `预览·${record.name}` }),
+            })
+          }
         >
           {v}
         </Typography.Text>
       ),
     },
-    { title: '分类', dataIndex: 'categoryName', width: 120, render: (v: string) => v ? <Tag size="small" color="light-blue">{v}</Tag> : EMPTY_PLACEHOLDER },
+    {
+      title: '分类',
+      dataIndex: 'categoryName',
+      width: 120,
+      render: (v: string) =>
+        v ? (
+          <Tag size="small" color="light-blue">
+            {v}
+          </Tag>
+        ) : (
+          EMPTY_PLACEHOLDER
+        ),
+    },
     { title: '负责人', dataIndex: 'ownerName', width: 120, render: (v: string | null) => v || EMPTY_PLACEHOLDER },
     { title: '目录', dataIndex: 'folderName', width: 140, render: (v: string | null) => v || EMPTY_PLACEHOLDER },
-    { title: '组件数', dataIndex: 'widgets', width: 80, render: (w: ReportWidget[]) => (w?.length ?? 0) },
+    { title: '组件数', dataIndex: 'widgets', width: 80, render: (w: ReportWidget[]) => w?.length ?? 0 },
     { title: '备注', dataIndex: 'remark', width: 180, render: renderEllipsis },
     { ...createdAtColumn, ...sortColumn('createdAt') },
-    { title: '治理提示', dataIndex: '__warnings', width: 90, render: (_: unknown, record) => deprecatedIds.has(record.id) ? <Tag color="red" size="small">已弃用</Tag> : EMPTY_PLACEHOLDER },
-    { title: '生命周期', dataIndex: 'lifecycleStatus', width: 90, fixed: 'right', render: (value: ReportDashboard['lifecycleStatus']) => lifecycleTag(value) },
+    {
+      title: '治理提示',
+      dataIndex: '__warnings',
+      width: 90,
+      render: (_: unknown, record) =>
+        deprecatedIds.has(record.id) ? (
+          <Tag color="red" size="small">
+            已弃用
+          </Tag>
+        ) : (
+          EMPTY_PLACEHOLDER
+        ),
+    },
+    {
+      title: '生命周期',
+      dataIndex: 'lifecycleStatus',
+      width: 90,
+      fixed: 'right',
+      render: (value: ReportDashboard['lifecycleStatus']) => lifecycleTag(value),
+    },
     enabledStatusColumn(),
     createOperationColumn<ReportDashboard>({
       width: 180,
       desktopInlineKeys: ['design', 'view'],
       actions: (record) => [
-        ...(hasPermission('report:dashboard:update') ? [{ key: 'design', label: '设计', onClick: () => void navigate({ href: `/report/dashboards/${record.id}/design`, state: toHistoryState({ tabTitle: `设计·${record.name}` }) }) }] : []),
-        { key: 'view', label: '预览', onClick: () => void navigate({ href: `/report/dashboards/${record.id}/view`, state: toHistoryState({ tabTitle: `预览·${record.name}` }) }) },
-        ...(hasPermission('report:dashboard:update') ? [{ key: 'publish', label: record.lifecycleStatus === 'published' ? '重新发布' : '发布', onClick: () => void handlePublish(record) }] : []),
-        ...(hasPermission('report:dashboard:update') && record.lifecycleStatus === 'published' ? [{ key: 'offline', label: '下线', onClick: () => void handleOffline(record) }] : []),
-        ...(hasPermission('report:dashboard:update') ? [{ key: 'share', label: '分享', onClick: () => setShareTarget(record.id) }] : []),
-        ...(hasPermission('report:dashboard:update') ? [{ key: 'version', label: '版本', onClick: () => setVersionTarget(record.id) }] : []),
-        ...(hasPermission('report:dashboard:update') ? [{ key: 'edit', label: '编辑', onClick: () => dashboardModal.openEdit(record) }] : []),
-        { key: 'governance', label: '权限与转移', onClick: () => void navigate({ href: `/report/governance?resourceType=dashboard&resourceId=${record.id}` }) },
-        ...(hasPermission('report:dashboard:create') ? [{ key: 'clone', label: '复制', onClick: () => void handleClone(record) }] : []),
+        ...(hasPermission('report:dashboard:update')
+          ? [
+              {
+                key: 'design',
+                label: '设计',
+                onClick: () =>
+                  void navigate({
+                    href: `/report/dashboards/${record.id}/design`,
+                    state: toHistoryState({ tabTitle: `设计·${record.name}` }),
+                  }),
+              },
+            ]
+          : []),
+        {
+          key: 'view',
+          label: '预览',
+          onClick: () =>
+            void navigate({
+              href: `/report/dashboards/${record.id}/view`,
+              state: toHistoryState({ tabTitle: `预览·${record.name}` }),
+            }),
+        },
+        ...(hasPermission('report:dashboard:update')
+          ? [
+              {
+                key: 'publish',
+                label: record.lifecycleStatus === 'published' ? '重新发布' : '发布',
+                onClick: () => void handlePublish(record),
+              },
+            ]
+          : []),
+        ...(hasPermission('report:dashboard:update') && record.lifecycleStatus === 'published'
+          ? [{ key: 'offline', label: '下线', onClick: () => void handleOffline(record) }]
+          : []),
+        ...(hasPermission('report:dashboard:update')
+          ? [{ key: 'share', label: '分享', onClick: () => setShareTarget(record.id) }]
+          : []),
+        ...(hasPermission('report:dashboard:update')
+          ? [{ key: 'version', label: '版本', onClick: () => setVersionTarget(record.id) }]
+          : []),
+        ...(hasPermission('report:dashboard:update')
+          ? [{ key: 'edit', label: '编辑', onClick: () => dashboardModal.openEdit(record) }]
+          : []),
+        {
+          key: 'governance',
+          label: '权限与转移',
+          onClick: () => void navigate({ href: `/report/governance?resourceType=dashboard&resourceId=${record.id}` }),
+        },
+        ...(hasPermission('report:dashboard:create')
+          ? [{ key: 'clone', label: '复制', onClick: () => void handleClone(record) }]
+          : []),
         deleteAction({
           hidden: !hasPermission('report:dashboard:delete'),
           title: '确定要删除吗？',
@@ -241,8 +377,12 @@ export default function DashboardListPage() {
     }),
   ];
 
-  const renderCategoryManageBtn = () => hasPermission('report:dashboard:update')
-    ? <Button icon={<FolderTree size={14} />} onClick={() => setCategorySheetVisible(true)}>分类管理</Button> : null;
+  const renderCategoryManageBtn = () =>
+    hasPermission('report:dashboard:update') ? (
+      <Button icon={<FolderTree size={14} />} onClick={() => setCategorySheetVisible(true)}>
+        分类管理
+      </Button>
+    ) : null;
   const toolbarActions = (
     <>
       {selectedRowKeys.length > 0 && hasPermission('report:dashboard:update') && (
@@ -256,29 +396,43 @@ export default function DashboardListPage() {
     <div className="page-container">
       <ListSearchToolbar
         keyword={<KeywordInput placeholder="搜索名称/备注..." {...bindKeyword('keyword')} />}
-        filters={<><FilterSelect
-          placeholder="全部分类"
-          items={categories.map((c) => ({ value: c.id, label: c.name }))}
-          {...bind('categoryId')}
-          width={140}
-        /><ReportOwnerFilter items={userOptions} {...bind('ownerId')} /><ReportFolderFilter items={folderOptions} {...bind('folderId')} /><StatusSelect
-          items={statusItems}
-          {...bind('status')}
-        /><FilterSelect
-          placeholder="全部生命周期"
-          items={[
-           { value: 'draft', label: '草稿' },
-           { value: 'published', label: '已发布' },
-           { value: 'offline', label: '已下线' },
-         ]}
-          {...bind('lifecycleStatus')}
-          width={140}
-        /><Button theme={draftParams.favorited ? 'solid' : 'light'} type={draftParams.favorited ? 'warning' : 'tertiary'} icon={<Star size={14} />}
-          onClick={() => setDraftParams((p) => {
-            const np = { ...p, favorited: !p.favorited };
-            applySearch(np);
-            return np;
-          })}>收藏</Button></>}
+        filters={
+          <>
+            <FilterSelect
+              placeholder="全部分类"
+              items={categories.map((c) => ({ value: c.id, label: c.name }))}
+              {...bind('categoryId')}
+              width={140}
+            />
+            <ReportOwnerFilter items={userOptions} {...bind('ownerId')} />
+            <ReportFolderFilter items={folderOptions} {...bind('folderId')} />
+            <StatusSelect items={statusItems} {...bind('status')} />
+            <FilterSelect
+              placeholder="全部生命周期"
+              items={[
+                { value: 'draft', label: '草稿' },
+                { value: 'published', label: '已发布' },
+                { value: 'offline', label: '已下线' },
+              ]}
+              {...bind('lifecycleStatus')}
+              width={140}
+            />
+            <Button
+              theme={draftParams.favorited ? 'solid' : 'light'}
+              type={draftParams.favorited ? 'warning' : 'tertiary'}
+              icon={<Star size={14} />}
+              onClick={() =>
+                setDraftParams((p) => {
+                  const np = { ...p, favorited: !p.favorited };
+                  applySearch(np);
+                  return np;
+                })
+              }
+            >
+              收藏
+            </Button>
+          </>
+        }
         onSearch={handleSearch}
         onReset={handleReset}
         create={<CreateButton permission="report:dashboard:create" onClick={dashboardModal.openCreate} />}
@@ -293,17 +447,33 @@ export default function DashboardListPage() {
       />
 
       <EditFormModal modal={dashboardModal} width={520}>
-        <Form.Input field="name" label="名称" rules={[{ required: true, message: '请输入名称' }]} maxLength={64} showClear />
+        <Form.Input
+          field="name"
+          label="名称"
+          rules={[{ required: true, message: '请输入名称' }]}
+          maxLength={64}
+          showClear
+        />
         <ReportOwnerFolderFields userOptions={userOptions} folderOptions={folderOptions} />
-        <Form.Select field="status" label="状态" style={{ width: '100%' }}
-          optionList={statusOptions} />
-        <Form.Select field="categoryId" label="分类" style={{ width: '100%' }} showClear placeholder="未分类"
-          optionList={categories.map((c) => ({ value: c.id, label: c.name }))} />
+        <Form.Select field="status" label="状态" style={{ width: '100%' }} optionList={statusOptions} />
+        <Form.Select
+          field="categoryId"
+          label="分类"
+          style={{ width: '100%' }}
+          showClear
+          placeholder="未分类"
+          optionList={categories.map((c) => ({ value: c.id, label: c.name }))}
+        />
         <Form.TextArea field="remark" label="备注" maxLength={256} autosize={{ minRows: 1, maxRows: 3 }} />
       </EditFormModal>
 
       <ShareModal visible={shareTarget !== null} dashboardId={shareTarget} onClose={() => setShareTarget(null)} />
-      <VersionModal visible={versionTarget !== null} dashboardId={versionTarget} onClose={() => setVersionTarget(null)} onRestored={() => void queryClient.invalidateQueries({ queryKey: reportDashboardKeys.lists })} />
+      <VersionModal
+        visible={versionTarget !== null}
+        dashboardId={versionTarget}
+        onClose={() => setVersionTarget(null)}
+        onRestored={() => void queryClient.invalidateQueries({ queryKey: reportDashboardKeys.lists })}
+      />
 
       <SideSheet
         title="分类管理"
@@ -315,7 +485,9 @@ export default function DashboardListPage() {
       >
         <Space style={{ width: '100%', justifyContent: 'space-between', marginBottom: 12 }}>
           <Typography.Text type="tertiary">删除已引用分类时，相关仪表盘分类会自动置空。</Typography.Text>
-          <CreateButton permission="report:dashboard:update" onClick={categoryModal.openCreate}>新增分类</CreateButton>
+          <CreateButton permission="report:dashboard:update" onClick={categoryModal.openCreate}>
+            新增分类
+          </CreateButton>
         </Space>
         <ConfigurableTable
           bordered
@@ -327,14 +499,24 @@ export default function DashboardListPage() {
           columns={[
             { title: '名称', dataIndex: 'name', width: 180, render: renderEllipsis },
             { title: '排序', dataIndex: 'sort', width: 80 },
-            { title: '引用仪表盘', dataIndex: 'dashboardCount', width: 120, align: 'right', render: (value: number) => value ?? 0 },
+            {
+              title: '引用仪表盘',
+              dataIndex: 'dashboardCount',
+              width: 120,
+              align: 'right',
+              render: (value: number) => value ?? 0,
+            },
             { title: '备注', dataIndex: 'remark', render: renderEllipsis },
             createOperationColumn<(typeof categories)[number]>({
               width: 120,
               desktopInlineKeys: ['edit'],
               actions: (record) => [
-                ...(hasPermission('report:dashboard:update') ? [{ key: 'edit', label: '编辑', onClick: () => categoryModal.openEdit(record) }] : []),
-                ...(hasPermission('report:dashboard:update') ? [{ key: 'delete', label: '删除', danger: true, onClick: () => void handleCategoryDelete(record) }] : []),
+                ...(hasPermission('report:dashboard:update')
+                  ? [{ key: 'edit', label: '编辑', onClick: () => categoryModal.openEdit(record) }]
+                  : []),
+                ...(hasPermission('report:dashboard:update')
+                  ? [{ key: 'delete', label: '删除', danger: true, onClick: () => void handleCategoryDelete(record) }]
+                  : []),
               ],
             }),
           ]}
@@ -342,7 +524,13 @@ export default function DashboardListPage() {
       </SideSheet>
 
       <EditFormModal modal={categoryModal} width={520}>
-        <Form.Input field="name" label="名称" rules={[{ required: true, message: '请输入分类名称' }]} maxLength={64} showClear />
+        <Form.Input
+          field="name"
+          label="名称"
+          rules={[{ required: true, message: '请输入分类名称' }]}
+          maxLength={64}
+          showClear
+        />
         <Form.InputNumber field="sort" label="排序" min={0} max={9999} />
         <Form.TextArea field="remark" label="备注" maxLength={256} autosize={{ minRows: 2, maxRows: 4 }} />
       </EditFormModal>

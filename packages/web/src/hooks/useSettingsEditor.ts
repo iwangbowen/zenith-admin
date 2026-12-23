@@ -3,9 +3,17 @@ import { useRouterState } from '@tanstack/react-router';
 import { useRouterLeaveGuard } from '@/lib/router-leave-guard';
 import { Modal, Toast } from '@douyinfe/semi-ui';
 import {
-  SETTINGS_MODULES, mergeSettingsLayers, removeSettingsOverride, setSettingsOverride,
-  settingsOverriddenPaths, stableSettingsSerialize,
-  type SettingsDoc, type SettingsEnvelope, type SettingsModuleKey, type SettingsOf, type SettingsWriteBody,
+  SETTINGS_MODULES,
+  mergeSettingsLayers,
+  removeSettingsOverride,
+  setSettingsOverride,
+  settingsOverriddenPaths,
+  stableSettingsSerialize,
+  type SettingsDoc,
+  type SettingsEnvelope,
+  type SettingsModuleKey,
+  type SettingsOf,
+  type SettingsWriteBody,
 } from '@zenith/shared/settings';
 
 import { ApiError } from '@/lib/query';
@@ -27,10 +35,15 @@ export function useSettingsEditor<M extends SettingsModuleKey>(module: M, envelo
   const [resetKey, setResetKey] = useState(0);
   const base = draft?.base ?? envelope;
   const overrides = draft?.overrides ?? envelope?.overrides ?? EMPTY_OVERRIDES;
-  const value = useMemo(() => base
-    ? mergeSettingsLayers(base.inherited as SettingsDoc, overrides) as SettingsOf<M>
-    : SETTINGS_MODULES[module].schema.parse({}) as SettingsOf<M>, [base, module, overrides]);
-  const dirty = draft !== null && stableSettingsSerialize(draft.overrides) !== stableSettingsSerialize(draft.base.overrides);
+  const value = useMemo(
+    () =>
+      base
+        ? (mergeSettingsLayers(base.inherited as SettingsDoc, overrides) as SettingsOf<M>)
+        : (SETTINGS_MODULES[module].schema.parse({}) as SettingsOf<M>),
+    [base, module, overrides],
+  );
+  const dirty =
+    draft !== null && stableSettingsSerialize(draft.overrides) !== stableSettingsSerialize(draft.base.overrides);
   const stale = dirty && base?.baseToken !== envelope?.baseToken;
   const overriddenPaths = settingsOverriddenPaths(overrides);
   const state = useRef({ draft, envelope, dirty });
@@ -41,27 +54,38 @@ export function useSettingsEditor<M extends SettingsModuleKey>(module: M, envelo
       const nextBase = current?.base ?? envelope;
       if (!nextBase) return current;
       const next = update(current?.overrides ?? nextBase.overrides);
-      return stableSettingsSerialize(next) === stableSettingsSerialize(nextBase.overrides) ? null : { base: nextBase, overrides: next };
+      return stableSettingsSerialize(next) === stableSettingsSerialize(nextBase.overrides)
+        ? null
+        : { base: nextBase, overrides: next };
     });
   };
   const setField = (path: string, next: unknown) => edit((current) => setSettingsOverride(current, path, next));
-  const setFields = (changes: SettingsDoc) => edit((current) => {
-    let next = current;
-    // Semi 单字段事件使用 "password.minLength" 这样的平面路径；setValues 则可能给嵌套对象。
-    const visit = (fields: SettingsDoc, prefix = '') => {
-      for (const [key, field] of Object.entries(fields)) {
-        const path = prefix ? `${prefix}.${key}` : key;
-        if (field !== null && typeof field === 'object' && !Array.isArray(field)) visit(field as SettingsDoc, path);
-        else next = setSettingsOverride(next, path, field);
-      }
-    };
-    visit(changes);
-    return next;
-  });
-  const revert = (path: string) => { edit((current) => removeSettingsOverride(current, path)); setResetKey((key) => key + 1); };
-  const discard = () => { setDraft(null); setConflict(false); setNote(''); setResetKey((key) => key + 1); };
+  const setFields = (changes: SettingsDoc) =>
+    edit((current) => {
+      let next = current;
+      // Semi 单字段事件使用 "password.minLength" 这样的平面路径；setValues 则可能给嵌套对象。
+      const visit = (fields: SettingsDoc, prefix = '') => {
+        for (const [key, field] of Object.entries(fields)) {
+          const path = prefix ? `${prefix}.${key}` : key;
+          if (field !== null && typeof field === 'object' && !Array.isArray(field)) visit(field as SettingsDoc, path);
+          else next = setSettingsOverride(next, path, field);
+        }
+      };
+      visit(changes);
+      return next;
+    });
+  const revert = (path: string) => {
+    edit((current) => removeSettingsOverride(current, path));
+    setResetKey((key) => key + 1);
+  };
+  const discard = () => {
+    setDraft(null);
+    setConflict(false);
+    setNote('');
+    setResetKey((key) => key + 1);
+  };
   const acceptSaved = (saved: SettingsEnvelope<M>, submitted: Draft<M> | null) => {
-    setDraft((current) => current === submitted ? null : current ? { ...current, base: saved } : null);
+    setDraft((current) => (current === submitted ? null : current ? { ...current, base: saved } : null));
     setConflict(false);
     setNote('');
   };
@@ -75,7 +99,11 @@ export function useSettingsEditor<M extends SettingsModuleKey>(module: M, envelo
     }
     const submitted = draft;
     try {
-      const saved = await persist({ baseToken: base.baseToken, overrides, ...(note.trim() ? { note: note.trim() } : {}) });
+      const saved = await persist({
+        baseToken: base.baseToken,
+        overrides,
+        ...(note.trim() ? { note: note.trim() } : {}),
+      });
       acceptSaved(saved, submitted);
       return true;
     } catch (error) {
@@ -88,29 +116,49 @@ export function useSettingsEditor<M extends SettingsModuleKey>(module: M, envelo
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const confirming = useRef(false);
   const confirmLeave = useCallback((action: () => void) => {
-    if (!state.current.dirty) { action(); return; }
+    if (!state.current.dirty) {
+      action();
+      return;
+    }
     if (confirming.current) return;
     confirming.current = true;
     Modal.confirm({
       title: '放弃未保存的设置？',
       content: '离开后当前修改将丢失，已保存的版本不受影响。',
-      okText: '放弃并离开', cancelText: '继续编辑',
-      onCancel: () => { confirming.current = false; },
-      onOk: () => { confirming.current = false; action(); },
+      okText: '放弃并离开',
+      cancelText: '继续编辑',
+      onCancel: () => {
+        confirming.current = false;
+      },
+      onOk: () => {
+        confirming.current = false;
+        action();
+      },
     });
   }, []);
   const confirmBlockRef = useRef<() => Promise<boolean>>(async () => false);
-  confirmBlockRef.current = () => new Promise<boolean>((resolve) => {
-    if (confirming.current) { resolve(true); return; }
-    confirming.current = true;
-    Modal.confirm({
-      title: '放弃未保存的设置？',
-      content: '离开后当前修改将丢失，已保存的版本不受影响。',
-      okText: '放弃并离开', cancelText: '继续编辑',
-      onCancel: () => { confirming.current = false; resolve(true); },
-      onOk: () => { confirming.current = false; resolve(false); },
+  confirmBlockRef.current = () =>
+    new Promise<boolean>((resolve) => {
+      if (confirming.current) {
+        resolve(true);
+        return;
+      }
+      confirming.current = true;
+      Modal.confirm({
+        title: '放弃未保存的设置？',
+        content: '离开后当前修改将丢失，已保存的版本不受影响。',
+        okText: '放弃并离开',
+        cancelText: '继续编辑',
+        onCancel: () => {
+          confirming.current = false;
+          resolve(true);
+        },
+        onOk: () => {
+          confirming.current = false;
+          resolve(false);
+        },
+      });
     });
-  });
   useRouterLeaveGuard({
     pathname,
     shouldBlock: (current, next) => {
@@ -126,8 +174,25 @@ export function useSettingsEditor<M extends SettingsModuleKey>(module: M, envelo
   });
 
   return {
-    value, base, overrides, overriddenPaths, dirty, stale, conflict, note, setNote,
-    setField, setFields, revert, revertAll: () => { edit(() => ({})); setResetKey((key) => key + 1); },
-    discard, save, resetKey, confirmLeave,
+    value,
+    base,
+    overrides,
+    overriddenPaths,
+    dirty,
+    stale,
+    conflict,
+    note,
+    setNote,
+    setField,
+    setFields,
+    revert,
+    revertAll: () => {
+      edit(() => ({}));
+      setResetKey((key) => key + 1);
+    },
+    discard,
+    save,
+    resetKey,
+    confirmLeave,
   };
 }

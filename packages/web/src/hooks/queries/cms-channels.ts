@@ -38,16 +38,24 @@ export function invalidateAfterCmsChannelChange(qc: QueryClient) {
 }
 
 export function useCmsChannelTree(siteId: number | undefined) {
-  return useApiQuery(cmsChannelContract.tree, { query: { siteId: siteId ?? 0 } }, {
-    enabled: siteId !== undefined,
-    placeholderData: keepPreviousData,
-  });
+  return useApiQuery(
+    cmsChannelContract.tree,
+    { query: { siteId: siteId ?? 0 } },
+    {
+      enabled: siteId !== undefined,
+      placeholderData: keepPreviousData,
+    },
+  );
 }
 
 export function useCmsChannelDetail(id: number | undefined, enabled = true) {
-  return useApiQuery(cmsChannelContract.detail, { params: { id: id ?? 0 } }, {
-    enabled: enabled && id !== undefined,
-  });
+  return useApiQuery(
+    cmsChannelContract.detail,
+    { params: { id: id ?? 0 } },
+    {
+      enabled: enabled && id !== undefined,
+    },
+  );
 }
 
 export function useSaveCmsChannel() {
@@ -92,9 +100,13 @@ export function useBatchCreateCmsChannels() {
 
 // ─── 栏目授权用户（栏目级数据权限）─────────────────────────────────────────────
 export function useCmsChannelUsers(channelId: number | undefined, enabled = true) {
-  return useApiQuery(cmsChannelContract.users, { params: { id: channelId ?? 0 } }, {
-    enabled: enabled && channelId !== undefined,
-  });
+  return useApiQuery(
+    cmsChannelContract.users,
+    { params: { id: channelId ?? 0 } },
+    {
+      enabled: enabled && channelId !== undefined,
+    },
+  );
 }
 
 /** 栏目树按当前用户的栏目授权过滤（服务端 getAccessibleChannelIds），改授权名单可能改变树的可见节点 */

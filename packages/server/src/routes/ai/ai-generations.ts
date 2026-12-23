@@ -5,11 +5,7 @@ import { aiGenerationContract } from '@zenith/shared/ai';
 import { defineContractRoute } from '../../lib/contract-route';
 import { errBody, okBody, validationHook } from '../../lib/openapi-schemas';
 import { currentUser } from '../../lib/context';
-import {
-  getGenerationMeta,
-  readGenEvents,
-  requestCancelGeneration,
-} from '../../lib/ai/generation-buffer';
+import { getGenerationMeta, readGenEvents, requestCancelGeneration } from '../../lib/ai/generation-buffer';
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 
@@ -22,11 +18,18 @@ const TAIL_MAX_MS = 10 * 60 * 1000;
  * 把生成缓冲中 offset 起的事件透传到 SSE 流，直到生成完成且事件读尽。
  * 客户端断开时静默停止（生成本身不受影响）。
  */
-export async function tailGenerationToSSE(stream: SSEStreamingApi, genId: string, startOffset: number, signal?: AbortSignal): Promise<void> {
+export async function tailGenerationToSSE(
+  stream: SSEStreamingApi,
+  genId: string,
+  startOffset: number,
+  signal?: AbortSignal,
+): Promise<void> {
   let offset = startOffset;
   const deadline = Date.now() + TAIL_MAX_MS;
   let clientGone = false;
-  stream.onAbort(() => { clientGone = true; });
+  stream.onAbort(() => {
+    clientGone = true;
+  });
 
   while (!clientGone && !signal?.aborted && Date.now() < deadline) {
     const events = await readGenEvents(genId, offset);

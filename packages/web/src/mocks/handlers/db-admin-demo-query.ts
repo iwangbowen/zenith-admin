@@ -1,4 +1,12 @@
-import { parseDbAdminColumnFilter, parseDbAdminFilterRange, type DbAdminBrowseCriteria, type DbAdminBrowseRule, type DbAdminQueryHistoryItem, type DbAdminQueryResultColumn, type DbAdminRow } from '@zenith/shared/ops';
+import {
+  parseDbAdminColumnFilter,
+  parseDbAdminFilterRange,
+  type DbAdminBrowseCriteria,
+  type DbAdminBrowseRule,
+  type DbAdminQueryHistoryItem,
+  type DbAdminQueryResultColumn,
+  type DbAdminRow,
+} from '@zenith/shared/ops';
 import { badRequest } from '@/mocks/utils/handlers';
 import { mockDateTime } from '@/mocks/utils/date';
 import { findTable, type MockTableDef } from './db-admin-demo-tables';
@@ -6,15 +14,69 @@ import { failWith, quoteSqlIdentifier, sqlStringLiteral } from './db-admin-demo-
 
 let historyId = 6;
 export const queryHistory: DbAdminQueryHistoryItem[] = [
-  { id: 1, sqlText: 'SELECT * FROM users LIMIT 50;', durationMs: 12, rowCount: 42, success: true, errorMessage: null, executedAt: mockDateTime() },
-  { id: 2, sqlText: 'SELECT count(*) FROM operation_logs;', durationMs: 8, rowCount: 1, success: true, errorMessage: null, executedAt: mockDateTime() },
-  { id: 3, sqlText: 'SELECT r.name, count(*) FROM roles r GROUP BY r.name;', durationMs: 21, rowCount: 4, success: true, errorMessage: null, executedAt: mockDateTime() },
-  { id: 4, sqlText: 'SELCT * FROM uxers;', durationMs: 3, rowCount: 0, success: false, errorMessage: 'syntax error at or near "SELCT"', executedAt: mockDateTime() },
-  { id: 5, sqlText: 'SELECT * FROM menus WHERE type = \'menu\';', durationMs: 15, rowCount: 9, success: true, errorMessage: null, executedAt: mockDateTime() },
+  {
+    id: 1,
+    sqlText: 'SELECT * FROM users LIMIT 50;',
+    durationMs: 12,
+    rowCount: 42,
+    success: true,
+    errorMessage: null,
+    executedAt: mockDateTime(),
+  },
+  {
+    id: 2,
+    sqlText: 'SELECT count(*) FROM operation_logs;',
+    durationMs: 8,
+    rowCount: 1,
+    success: true,
+    errorMessage: null,
+    executedAt: mockDateTime(),
+  },
+  {
+    id: 3,
+    sqlText: 'SELECT r.name, count(*) FROM roles r GROUP BY r.name;',
+    durationMs: 21,
+    rowCount: 4,
+    success: true,
+    errorMessage: null,
+    executedAt: mockDateTime(),
+  },
+  {
+    id: 4,
+    sqlText: 'SELCT * FROM uxers;',
+    durationMs: 3,
+    rowCount: 0,
+    success: false,
+    errorMessage: 'syntax error at or near "SELCT"',
+    executedAt: mockDateTime(),
+  },
+  {
+    id: 5,
+    sqlText: "SELECT * FROM menus WHERE type = 'menu';",
+    durationMs: 15,
+    rowCount: 9,
+    success: true,
+    errorMessage: null,
+    executedAt: mockDateTime(),
+  },
 ];
 
-export function recordHistory(sqlText: string, durationMs: number, rowCount: number, success: boolean, errorMessage: string | null) {
-  queryHistory.unshift({ id: historyId++, sqlText, durationMs, rowCount, success, errorMessage, executedAt: mockDateTime() });
+export function recordHistory(
+  sqlText: string,
+  durationMs: number,
+  rowCount: number,
+  success: boolean,
+  errorMessage: string | null,
+) {
+  queryHistory.unshift({
+    id: historyId++,
+    sqlText,
+    durationMs,
+    rowCount,
+    success,
+    errorMessage,
+    executedAt: mockDateTime(),
+  });
   if (queryHistory.length > 200) queryHistory.pop();
 }
 
@@ -31,7 +93,11 @@ function compareBrowseCells(left: string, right: string, type: string): number {
     const b = BigInt(right);
     return a < b ? -1 : a > b ? 1 : 0;
   }
-  if (/^(?:numeric|decimal|real|double precision)\b/.test(type) && Number.isFinite(Number(left)) && Number.isFinite(Number(right))) {
+  if (
+    /^(?:numeric|decimal|real|double precision)\b/.test(type) &&
+    Number.isFinite(Number(left)) &&
+    Number.isFinite(Number(right))
+  ) {
     return Number(left) - Number(right);
   }
   return left.localeCompare(right);
@@ -45,16 +111,26 @@ function matchBrowseRule(row: DbAdminRow, rule: DbAdminBrowseRule, type: string)
   const first = rule.values[0] ?? '';
   const compare = (value: string) => compareBrowseCells(actual, value, type);
   switch (rule.op) {
-    case 'eq': return compare(first) === 0;
-    case 'neq': return compare(first) !== 0;
-    case 'gt': return compare(first) > 0;
-    case 'gte': return compare(first) >= 0;
-    case 'lt': return compare(first) < 0;
-    case 'lte': return compare(first) <= 0;
-    case 'between': return compare(first) >= 0 && compare(rule.values[1] ?? '') <= 0;
-    case 'in': return rule.values.some((value) => compare(value) === 0);
-    case 'like': return actual.includes(first);
-    case 'ilike': return actual.toLowerCase().includes(first.toLowerCase());
+    case 'eq':
+      return compare(first) === 0;
+    case 'neq':
+      return compare(first) !== 0;
+    case 'gt':
+      return compare(first) > 0;
+    case 'gte':
+      return compare(first) >= 0;
+    case 'lt':
+      return compare(first) < 0;
+    case 'lte':
+      return compare(first) <= 0;
+    case 'between':
+      return compare(first) >= 0 && compare(rule.values[1] ?? '') <= 0;
+    case 'in':
+      return rule.values.some((value) => compare(value) === 0);
+    case 'like':
+      return actual.includes(first);
+    case 'ilike':
+      return actual.toLowerCase().includes(first.toLowerCase());
   }
 }
 
@@ -63,7 +139,8 @@ export function browseRows(table: MockTableDef, criteria: DbAdminBrowseCriteria)
   const filters = criteria.filters ?? [];
   const sort = [...(criteria.sort ?? [])];
   for (const column of table.columns) {
-    if (column.isPrimaryKey && !sort.some((rule) => rule.column === column.name)) sort.push({ column: column.name, dir: 'asc' });
+    if (column.isPrimaryKey && !sort.some((rule) => rule.column === column.name))
+      sort.push({ column: column.name, dir: 'asc' });
   }
   const unknown = [...filters, ...sort].find((rule) => !columns.has(rule.column));
   if (unknown) failWith(badRequest(`列不存在：${unknown.column}`, { status: 400 }));
@@ -71,7 +148,10 @@ export function browseRows(table: MockTableDef, criteria: DbAdminBrowseCriteria)
   const matches = (row: DbAdminRow) => {
     const passes = filters.map((rule) => matchBrowseRule(row, rule, columns.get(rule.column)!.dataType));
     const matchFilter = !passes.length || (criteria.join === 'or' ? passes.some(Boolean) : passes.every(Boolean));
-    return matchFilter && (!keyword || Object.values(row).some((value) => rawCellText(value)?.toLowerCase().includes(keyword)));
+    return (
+      matchFilter &&
+      (!keyword || Object.values(row).some((value) => rawCellText(value)?.toLowerCase().includes(keyword)))
+    );
   };
   const rows = table.rows.filter(matches);
   rows.sort((left, right) => {
@@ -92,25 +172,36 @@ export function browseRows(table: MockTableDef, criteria: DbAdminBrowseCriteria)
 export function browseSql(table: MockTableDef, criteria: DbAdminBrowseCriteria): string {
   const target = `${quoteSqlIdentifier(table.schema)}.${quoteSqlIdentifier(table.name)}`;
   const operators = { eq: '=', neq: '<>', gt: '>', gte: '>=', lt: '<', lte: '<=' } as const;
-  const conditions = criteria.filters?.map((rule) => {
-    const field = quoteSqlIdentifier(rule.column);
-    const values = rule.values.map(sqlStringLiteral);
-    switch (rule.op) {
-      case 'isnull': return `${field} IS NULL`;
-      case 'notnull': return `${field} IS NOT NULL`;
-      case 'between': return `${field} BETWEEN ${values[0]} AND ${values[1]}`;
-      case 'in': return `${field} IN (${values.join(', ')})`;
-      case 'like':
-      case 'ilike': return `${field}::text ${rule.op.toUpperCase()} ${sqlStringLiteral('%' + (rule.values[0] ?? '') + '%')}`;
-      default: return `${field} ${operators[rule.op]} ${values[0]}`;
-    }
-  }) ?? [];
+  const conditions =
+    criteria.filters?.map((rule) => {
+      const field = quoteSqlIdentifier(rule.column);
+      const values = rule.values.map(sqlStringLiteral);
+      switch (rule.op) {
+        case 'isnull':
+          return `${field} IS NULL`;
+        case 'notnull':
+          return `${field} IS NOT NULL`;
+        case 'between':
+          return `${field} BETWEEN ${values[0]} AND ${values[1]}`;
+        case 'in':
+          return `${field} IN (${values.join(', ')})`;
+        case 'like':
+        case 'ilike':
+          return `${field}::text ${rule.op.toUpperCase()} ${sqlStringLiteral('%' + (rule.values[0] ?? '') + '%')}`;
+        default:
+          return `${field} ${operators[rule.op]} ${values[0]}`;
+      }
+    }) ?? [];
   const where = conditions.length ? [`(${conditions.join(criteria.join === 'or' ? ' OR ' : ' AND ')})`] : [];
   if (criteria.search?.trim()) {
     const needle = sqlStringLiteral('%' + criteria.search.trim() + '%');
-    where.push(`(${table.columns.map((column) => `${quoteSqlIdentifier(column.name)}::text ILIKE ${needle}`).join(' OR ')})`);
+    where.push(
+      `(${table.columns.map((column) => `${quoteSqlIdentifier(column.name)}::text ILIKE ${needle}`).join(' OR ')})`,
+    );
   }
-  const order = criteria.sort?.map((rule) => `${quoteSqlIdentifier(rule.column)} ${rule.dir.toUpperCase()} NULLS LAST`).join(', ');
+  const order = criteria.sort
+    ?.map((rule) => `${quoteSqlIdentifier(rule.column)} ${rule.dir.toUpperCase()} NULLS LAST`)
+    .join(', ');
   return `SELECT * FROM ${target}${where.length ? ' WHERE ' + where.join(' AND ') : ''}${order ? ' ORDER BY ' + order : ''} LIMIT 500;`;
 }
 
@@ -131,21 +222,34 @@ export function applyRowsQuery(
           const cell = r[colName];
           const cellText = rawCellText(cell);
           switch (op) {
-            case 'eq': return cellText !== null && cellText === val;
-            case 'neq': return cellText !== null && cellText !== val;
-            case 'gt': return cell != null && Number(cell) > Number(val);
-            case 'gte': return cell != null && Number(cell) >= Number(val);
-            case 'lt': return cell != null && Number(cell) < Number(val);
-            case 'lte': return cell != null && Number(cell) <= Number(val);
-            case 'like': return cellText !== null && cellText.includes(val);
-            case 'between': return cellText !== null && range !== null && cellText >= range[0] && cellText <= range[1];
-            case 'isnull': return cell == null;
-            case 'notnull': return cell != null;
-            default: return cellText !== null && cellText.toLowerCase().includes(val.toLowerCase());
+            case 'eq':
+              return cellText !== null && cellText === val;
+            case 'neq':
+              return cellText !== null && cellText !== val;
+            case 'gt':
+              return cell != null && Number(cell) > Number(val);
+            case 'gte':
+              return cell != null && Number(cell) >= Number(val);
+            case 'lt':
+              return cell != null && Number(cell) < Number(val);
+            case 'lte':
+              return cell != null && Number(cell) <= Number(val);
+            case 'like':
+              return cellText !== null && cellText.includes(val);
+            case 'between':
+              return cellText !== null && range !== null && cellText >= range[0] && cellText <= range[1];
+            case 'isnull':
+              return cell == null;
+            case 'notnull':
+              return cell != null;
+            default:
+              return cellText !== null && cellText.toLowerCase().includes(val.toLowerCase());
           }
         });
       }
-    } catch { /* ignore */ }
+    } catch {
+      /* ignore */
+    }
   }
 
   if (search && search.trim()) {
@@ -184,7 +288,8 @@ export function runMockQuery(sqlText: string): {
     return {
       columns: [{ name: 'count', dataType: 'int8' }],
       rows: [{ count: t.rows.length }],
-      durationMs, paginatable: false,
+      durationMs,
+      paginatable: false,
     };
   }
 
@@ -203,6 +308,7 @@ export function runMockQuery(sqlText: string): {
   return {
     columns: [{ name: 'result', dataType: 'text' }],
     rows: [{ result: 'Demo 模式：仅支持对内置示例表的简单 SELECT 查询' }],
-    durationMs, paginatable: false,
+    durationMs,
+    paginatable: false,
   };
 }

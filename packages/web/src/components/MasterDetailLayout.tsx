@@ -42,7 +42,17 @@ function ResponsiveBackBar({ onClick, label }: Readonly<{ onClick: () => void; l
         width: '100%',
       }}
     >
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <svg
+        width="16"
+        height="16"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
         <polyline points="15 18 9 12 15 6" />
       </svg>
       {label}
@@ -196,9 +206,7 @@ function MasterDetailLayoutImpl(props: Readonly<MasterDetailLayoutProps>) {
   const rootRef = useRef<HTMLDivElement>(null);
   const masterRef = useRef<HTMLDivElement>(null);
   const handleRef = useRef<HTMLDivElement>(null);
-  const [internalSide, setInternalSide] = useState<Side>(
-    () => readPersistedSide(persistKey) ?? sideProp ?? 'left',
-  );
+  const [internalSide, setInternalSide] = useState<Side>(() => readPersistedSide(persistKey) ?? sideProp ?? 'left');
   const previousSidePropRef = useRef(sideProp);
   const side = onSideChange ? (sideProp ?? internalSide) : internalSide;
   const [size, setSize] = useState<number>(() => {
@@ -210,13 +218,16 @@ function MasterDetailLayoutImpl(props: Readonly<MasterDetailLayoutProps>) {
   const [internalCollapsed, setInternalCollapsed] = useState(false);
   // 最终折叠状态：collapsedProp 优先（受控），否则用内部状态
   const collapsed = collapsedProp ?? internalCollapsed;
-  const handleCollapseToggle = useCallback((next: boolean) => {
-    if (onCollapseChange) {
-      onCollapseChange(next);
-    } else {
-      setInternalCollapsed(next);
-    }
-  }, [onCollapseChange]);
+  const handleCollapseToggle = useCallback(
+    (next: boolean) => {
+      if (onCollapseChange) {
+        onCollapseChange(next);
+      } else {
+        setInternalCollapsed(next);
+      }
+    },
+    [onCollapseChange],
+  );
   const showCollapseToggle = (collapsible || !!onCollapseChange) && divider;
 
   useEffect(() => {
@@ -314,8 +325,7 @@ function MasterDetailLayoutImpl(props: Readonly<MasterDetailLayoutProps>) {
     writePersisted(persistKey, size);
   }, [persistKey, size]);
 
-  const isResponsive =
-    responsiveBreakpoint > 0 && containerWidth > 0 && containerWidth < responsiveBreakpoint;
+  const isResponsive = responsiveBreakpoint > 0 && containerWidth > 0 && containerWidth < responsiveBreakpoint;
 
   const { onResponsiveChange } = props;
   const prevIsResponsiveRef = useRef<boolean | null>(null);
@@ -337,31 +347,29 @@ function MasterDetailLayoutImpl(props: Readonly<MasterDetailLayoutProps>) {
   };
   // context value 保持稳定身份：布局因内部状态（拖拽 resize、容器宽度）高频重渲染时,
   // 避免 Header/SideToggle 等 consumer 跟着无谓重渲染
-  const masterPaneContext = useMemo<PaneContextValue>(() => ({
-    pane: 'master',
-    side,
-    sideSwitchable,
-    isResponsive,
-    toggleSide: handleSideToggle,
-  }), [side, sideSwitchable, isResponsive, handleSideToggle]);
-  const detailPaneContext = useMemo<PaneContextValue>(() => ({
-    pane: 'detail',
-    side,
-    sideSwitchable,
-    isResponsive,
-    toggleSide: handleSideToggle,
-  }), [side, sideSwitchable, isResponsive, handleSideToggle]);
+  const masterPaneContext = useMemo<PaneContextValue>(
+    () => ({
+      pane: 'master',
+      side,
+      sideSwitchable,
+      isResponsive,
+      toggleSide: handleSideToggle,
+    }),
+    [side, sideSwitchable, isResponsive, handleSideToggle],
+  );
+  const detailPaneContext = useMemo<PaneContextValue>(
+    () => ({
+      pane: 'detail',
+      side,
+      sideSwitchable,
+      isResponsive,
+      toggleSide: handleSideToggle,
+    }),
+    [side, sideSwitchable, isResponsive, handleSideToggle],
+  );
 
-  const masterContent = (
-    <PaneContext.Provider value={masterPaneContext}>
-      {master}
-    </PaneContext.Provider>
-  );
-  const detailContent = (
-    <PaneContext.Provider value={detailPaneContext}>
-      {detail}
-    </PaneContext.Provider>
-  );
+  const masterContent = <PaneContext.Provider value={masterPaneContext}>{master}</PaneContext.Provider>;
+  const detailContent = <PaneContext.Provider value={detailPaneContext}>{detail}</PaneContext.Provider>;
 
   const masterBaseStyle: CSSProperties = {
     flexShrink: 0,
@@ -398,13 +406,11 @@ function MasterDetailLayoutImpl(props: Readonly<MasterDetailLayoutProps>) {
   // 响应式：单栏模式
   if (isResponsive) {
     // showDetail 优先；否则降级到旧的 responsiveActive
-    const detailVisible = showDetail ?? (responsiveActive === 'detail');
+    const detailVisible = showDetail ?? responsiveActive === 'detail';
     return (
       <div ref={rootRef} className={className} style={rootStyle}>
         <div style={{ ...masterBaseStyle, width: '100%', display: detailVisible ? 'none' : 'flex' }}>
-          {!detailVisible && onMasterBack && (
-            <ResponsiveBackBar onClick={onMasterBack} label={masterBackLabel} />
-          )}
+          {!detailVisible && onMasterBack && <ResponsiveBackBar onClick={onMasterBack} label={masterBackLabel} />}
           {masterContent}
         </div>
         <div style={{ ...detailBaseStyle, display: detailVisible ? 'flex' : 'none' }}>
@@ -423,7 +429,10 @@ function MasterDetailLayoutImpl(props: Readonly<MasterDetailLayoutProps>) {
   const collapseToggleBtn = showCollapseToggle ? (
     <button
       type="button"
-      onClick={(e) => { e.stopPropagation(); handleCollapseToggle(!collapsed); }}
+      onClick={(e) => {
+        e.stopPropagation();
+        handleCollapseToggle(!collapsed);
+      }}
       onPointerDown={(e) => e.stopPropagation()}
       title={`${collapsed ? '展开' : '收起'}${side === 'left' ? '左侧' : '右侧'}面板`}
       aria-label={`${collapsed ? '展开' : '收起'}${side === 'left' ? '左侧' : '右侧'}面板`}
@@ -434,7 +443,7 @@ function MasterDetailLayoutImpl(props: Readonly<MasterDetailLayoutProps>) {
         top: '50%',
         left: '50%',
         transform: 'translate(-50%, -50%)',
-        ...(collapsed ? { '--mdl-hint-x': side === 'left' ? '3px' : '-3px' } as CSSProperties : null),
+        ...(collapsed ? ({ '--mdl-hint-x': side === 'left' ? '3px' : '-3px' } as CSSProperties) : null),
         width: 20,
         height: 20,
         borderRadius: '50%',
@@ -460,10 +469,18 @@ function MasterDetailLayoutImpl(props: Readonly<MasterDetailLayoutProps>) {
         e.currentTarget.style.borderColor = 'transparent';
       }}
     >
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        {showLeftChevron
-          ? <polyline points="15 18 9 12 15 6" />
-          : <polyline points="9 18 15 12 9 6" />}
+      <svg
+        width="20"
+        height="20"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        {showLeftChevron ? <polyline points="15 18 9 12 15 6" /> : <polyline points="9 18 15 12 9 6" />}
       </svg>
     </button>
   ) : null;
@@ -473,7 +490,9 @@ function MasterDetailLayoutImpl(props: Readonly<MasterDetailLayoutProps>) {
     ...masterBaseStyle,
     width: collapsed ? 0 : size,
     display: collapsed ? 'none' : 'flex',
-    ...(showDivider && !showResizeHandle && !bordered ? { [dividerBorderProp]: '1px solid var(--semi-color-border)' } : null),
+    ...(showDivider && !showResizeHandle && !bordered
+      ? { [dividerBorderProp]: '1px solid var(--semi-color-border)' }
+      : null),
   };
 
   const handleEl = (() => {
@@ -542,38 +561,41 @@ function MasterDetailLayoutImpl(props: Readonly<MasterDetailLayoutProps>) {
     if (showCollapseToggle && collapsed) {
       // 折叠时：显示展开按钮条
       return (
-        <div style={{ flex: '0 0 auto', width: 5, position: 'relative', cursor: 'default' }}>
-          {collapseToggleBtn}
-        </div>
+        <div style={{ flex: '0 0 auto', width: 5, position: 'relative', cursor: 'default' }}>{collapseToggleBtn}</div>
       );
     }
     return null;
   })();
 
   // bordered 模式：在两个 bordered 容器之间放把手（无中央线，因为容器各自有边框），同时承载折叠按钮
-  const handleElBordered = (resizable || showCollapseToggle) && !collapsed && bordered && showDivider ? (
-    <div
-      aria-orientation={resizable ? 'vertical' : undefined}
-      onPointerDown={resizable ? handlePointerDown : undefined}
-      onPointerMove={resizable ? handlePointerMove : undefined}
-      onPointerUp={resizable ? handlePointerUp : undefined}
-      onPointerCancel={resizable ? handlePointerUp : undefined}
-      style={{
-        flex: '0 0 auto',
-        position: 'relative',
-        zIndex: 1,
-        width: Math.max(gap, 4),
-        marginLeft: gap > 0 ? -gap : 0,
-        marginRight: gap > 0 ? -gap : 0,
-        cursor: resizable ? 'col-resize' : 'default',
-        touchAction: resizable ? 'none' : undefined,
-      }}
-    >
-      {collapseToggleBtn}
-    </div>
-  ) : null;
+  const handleElBordered =
+    (resizable || showCollapseToggle) && !collapsed && bordered && showDivider ? (
+      <div
+        aria-orientation={resizable ? 'vertical' : undefined}
+        onPointerDown={resizable ? handlePointerDown : undefined}
+        onPointerMove={resizable ? handlePointerMove : undefined}
+        onPointerUp={resizable ? handlePointerUp : undefined}
+        onPointerCancel={resizable ? handlePointerUp : undefined}
+        style={{
+          flex: '0 0 auto',
+          position: 'relative',
+          zIndex: 1,
+          width: Math.max(gap, 4),
+          marginLeft: gap > 0 ? -gap : 0,
+          marginRight: gap > 0 ? -gap : 0,
+          cursor: resizable ? 'col-resize' : 'default',
+          touchAction: resizable ? 'none' : undefined,
+        }}
+      >
+        {collapseToggleBtn}
+      </div>
+    ) : null;
 
-  const masterEl = <div ref={masterRef} style={masterStyle}>{masterContent}</div>;
+  const masterEl = (
+    <div ref={masterRef} style={masterStyle}>
+      {masterContent}
+    </div>
+  );
   const detailEl = <div style={detailBaseStyle}>{detailContent}</div>;
 
   return (
@@ -615,9 +637,7 @@ function SideToggle() {
 
 function Header({ children, extra, className, style }: HeaderProps) {
   const paneContext = useContext(PaneContext);
-  const showSideToggle = paneContext?.pane === 'master'
-    && paneContext.sideSwitchable
-    && !paneContext.isResponsive;
+  const showSideToggle = paneContext?.pane === 'master' && paneContext.sideSwitchable && !paneContext.isResponsive;
   return (
     <div
       className={className ? `msdl-header ${className}` : 'msdl-header'}

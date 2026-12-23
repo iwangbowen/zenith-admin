@@ -22,11 +22,15 @@ export function usePageTracker(pageTitle?: string, enabled = true) {
     if (!enabled) return;
     let disposed = false;
     let leave: (() => void) | undefined;
-    void loadTracker().then(({ trackPageView, trackPageLeave }) => {
-      if (disposed) return;
-      trackPageView(pathname, pageTitle);
-      leave = () => { trackPageLeave(pathname); };
-    }).catch(() => {});
+    void loadTracker()
+      .then(({ trackPageView, trackPageLeave }) => {
+        if (disposed) return;
+        trackPageView(pathname, pageTitle);
+        leave = () => {
+          trackPageLeave(pathname);
+        };
+      })
+      .catch(() => {});
     return () => {
       disposed = true;
       leave?.();

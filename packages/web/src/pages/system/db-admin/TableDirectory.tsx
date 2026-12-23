@@ -112,18 +112,15 @@ export const TableDirectory = memo(function TableDirectory({
   const pinyinReady = usePinyinReady();
   const scrollRef = useRef<HTMLDivElement>(null);
   const pinnedKeySet = useMemo(() => new Set(pinnedKeys), [pinnedKeys]);
-  const tablesByKey = useMemo(
-    () => new Map(tables.map((item) => [tableKey(item.schema, item.name), item])),
-    [tables],
-  );
+  const tablesByKey = useMemo(() => new Map(tables.map((item) => [tableKey(item.schema, item.name), item])), [tables]);
 
   const grouped = useMemo(() => {
     const groups = new Map<string, TableItem[]>();
     for (const item of tables) {
       if (kind === 'table' && item.kind !== 'table') continue;
       if (kind === 'view' && item.kind === 'table') continue;
-      if (keyword && !textMatches(`${item.schema}.${item.name}`, keyword)
-        && !textMatches(item.comment ?? '', keyword)) continue;
+      if (keyword && !textMatches(`${item.schema}.${item.name}`, keyword) && !textMatches(item.comment ?? '', keyword))
+        continue;
       const group = groups.get(item.schema);
       if (group) group.push(item);
       else groups.set(item.schema, [item]);
@@ -173,7 +170,7 @@ export const TableDirectory = memo(function TableDirectory({
     count: rows.length,
     getScrollElement: () => scrollRef.current,
     getItemKey: useCallback((index: number) => rows[index].key, [rows]),
-    estimateSize: useCallback((index: number) => rows[index].type === 'table' ? 48 : 36, [rows]),
+    estimateSize: useCallback((index: number) => (rows[index].type === 'table' ? 48 : 36), [rows]),
     overscan: 6,
   });
 
@@ -184,7 +181,7 @@ export const TableDirectory = memo(function TableDirectory({
   return (
     <NavListPanel
       title={<span id={titleId}>数据库表</span>}
-      headerExtra={(
+      headerExtra={
         <Space spacing={4}>
           <Select
             size="small"
@@ -205,7 +202,7 @@ export const TableDirectory = memo(function TableDirectory({
             />
           </Tooltip>
         </Space>
-      )}
+      }
       search={{
         value: filter,
         onChange: setFilter,
@@ -213,7 +210,10 @@ export const TableDirectory = memo(function TableDirectory({
       }}
       loading={loading && tables.length === 0}
       footer={
-        <Checkbox checked={showInternalSchemas} onChange={(event) => onShowInternalSchemasChange(Boolean(event.target.checked))}>
+        <Checkbox
+          checked={showInternalSchemas}
+          onChange={(event) => onShowInternalSchemasChange(Boolean(event.target.checked))}
+        >
           显示内部 Schema
         </Checkbox>
       }
@@ -249,29 +249,29 @@ export const TableDirectory = memo(function TableDirectory({
                     aria-expanded={row.expanded}
                     onClick={() => toggleSchema(row.name)}
                   >
-                    <ChevronRight
-                      size={14}
-                      className="db-admin-directory__schema-icon"
-                      aria-hidden="true"
-                    />
+                    <ChevronRight size={14} className="db-admin-directory__schema-icon" aria-hidden="true" />
                     <span className="db-admin-directory__table-name">{row.name}</span>
                     <span className="db-admin-directory__secondary">{row.count} 张表</span>
                   </button>
                 )}
                 {row.type === 'pinned' && (
-                  <span className="db-admin-directory__section"><Pin size={13} aria-hidden="true" />固定表</span>
+                  <span className="db-admin-directory__section">
+                    <Pin size={13} aria-hidden="true" />
+                    固定表
+                  </span>
                 )}
                 {row.type === 'recent' && (
-                  <span className="db-admin-directory__section"><History size={13} aria-hidden="true" />常用表</span>
+                  <span className="db-admin-directory__section">
+                    <History size={13} aria-hidden="true" />
+                    常用表
+                  </span>
                 )}
               </li>
             );
           })}
         </ul>
       )}
-      {!loading && grouped.length === 0 && (
-        <Empty title="无匹配的表" style={{ padding: 32 }} />
-      )}
+      {!loading && grouped.length === 0 && <Empty title="无匹配的表" style={{ padding: 32 }} />}
     </NavListPanel>
   );
 });

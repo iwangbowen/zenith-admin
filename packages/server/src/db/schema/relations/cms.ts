@@ -3,7 +3,58 @@ import { cmsAssetVersions } from '../cms-design';
 import { users } from '../core';
 import { asyncTasks } from '../tasks';
 import { members } from '../member';
-import { cmsAdEvents, cmsAds, cmsAdSlots, cmsChannelUsers, cmsChannels, cmsComments, cmsContentChannels, cmsContentFavorites, cmsContentLikes, cmsContentOpLogs, cmsContentRelations, cmsContents, cmsContentTags, cmsContentVersions, cmsDistributionRules, cmsForms, cmsFormSubmissions, cmsFriendLinks, cmsHotwordGroups, cmsHotwords, cmsInteractionAnswers, cmsInteractionQuestions, cmsInteractionResponses, cmsInteractions, cmsLinkWords, cmsMemberSubscriptions, cmsMemberViewHistory, cmsModelFields, cmsModels, cmsPageBlockAcls, cmsPages, cmsPagePresets, cmsPagePresetVersions, cmsPublishArtifacts, cmsPushLogs, cmsRedirects, cmsResourceFolders, cmsResourceRefs, cmsResources, cmsSearchWords, cmsSiteInheritances, cmsSites, cmsSiteUsers, cmsOpenAppGrants, cmsContentTombstones, cmsWidgets, cmsWidgetRefs, cmsWidgetSourceRefs, cmsTags, cmsVocabularies } from '../cms';
+import {
+  cmsAdEvents,
+  cmsAds,
+  cmsAdSlots,
+  cmsChannelUsers,
+  cmsChannels,
+  cmsComments,
+  cmsContentChannels,
+  cmsContentFavorites,
+  cmsContentLikes,
+  cmsContentOpLogs,
+  cmsContentRelations,
+  cmsContents,
+  cmsContentTags,
+  cmsContentVersions,
+  cmsDistributionRules,
+  cmsForms,
+  cmsFormSubmissions,
+  cmsFriendLinks,
+  cmsHotwordGroups,
+  cmsHotwords,
+  cmsInteractionAnswers,
+  cmsInteractionQuestions,
+  cmsInteractionResponses,
+  cmsInteractions,
+  cmsLinkWords,
+  cmsMemberSubscriptions,
+  cmsMemberViewHistory,
+  cmsModelFields,
+  cmsModels,
+  cmsPageBlockAcls,
+  cmsPages,
+  cmsPagePresets,
+  cmsPagePresetVersions,
+  cmsPublishArtifacts,
+  cmsPushLogs,
+  cmsRedirects,
+  cmsResourceFolders,
+  cmsResourceRefs,
+  cmsResources,
+  cmsSearchWords,
+  cmsSiteInheritances,
+  cmsSites,
+  cmsSiteUsers,
+  cmsOpenAppGrants,
+  cmsContentTombstones,
+  cmsWidgets,
+  cmsWidgetRefs,
+  cmsWidgetSourceRefs,
+  cmsTags,
+  cmsVocabularies,
+} from '../cms';
 
 export const cmsSitesRelations = relations(cmsSites, ({ one, many }) => ({
   parent: one(cmsSites, { fields: [cmsSites.parentId], references: [cmsSites.id], relationName: 'cmsSiteHierarchy' }),
@@ -91,11 +142,26 @@ export const cmsContentsRelations = relations(cmsContents, ({ one, many }) => ({
   contentTags: many(cmsContentTags),
   extraChannels: many(cmsContentChannels),
   relatedContents: many(cmsContentRelations, { relationName: 'cmsContentRelationsSource' }),
-  createdByUser: one(users, { fields: [cmsContents.createdBy], references: [users.id], relationName: 'cmsContentCreatedBy' }),
-  lockedByUser: one(users, { fields: [cmsContents.lockedBy], references: [users.id], relationName: 'cmsContentLockedBy' }),
-  mappingSource: one(cmsContents, { fields: [cmsContents.mappingSourceId], references: [cmsContents.id], relationName: 'cmsContentMapping' }),
+  createdByUser: one(users, {
+    fields: [cmsContents.createdBy],
+    references: [users.id],
+    relationName: 'cmsContentCreatedBy',
+  }),
+  lockedByUser: one(users, {
+    fields: [cmsContents.lockedBy],
+    references: [users.id],
+    relationName: 'cmsContentLockedBy',
+  }),
+  mappingSource: one(cmsContents, {
+    fields: [cmsContents.mappingSourceId],
+    references: [cmsContents.id],
+    relationName: 'cmsContentMapping',
+  }),
   mappedCopies: many(cmsContents, { relationName: 'cmsContentMapping' }),
-  distributionRule: one(cmsDistributionRules, { fields: [cmsContents.distributionRuleId], references: [cmsDistributionRules.id] }),
+  distributionRule: one(cmsDistributionRules, {
+    fields: [cmsContents.distributionRuleId],
+    references: [cmsDistributionRules.id],
+  }),
   distributionSource: one(cmsContents, {
     fields: [cmsContents.distributionSourceId],
     references: [cmsContents.id],
@@ -138,19 +204,31 @@ export const cmsInteractionsRelations = relations(cmsInteractions, ({ one, many 
 }));
 
 export const cmsInteractionQuestionsRelations = relations(cmsInteractionQuestions, ({ one, many }) => ({
-  interaction: one(cmsInteractions, { fields: [cmsInteractionQuestions.interactionId], references: [cmsInteractions.id] }),
+  interaction: one(cmsInteractions, {
+    fields: [cmsInteractionQuestions.interactionId],
+    references: [cmsInteractions.id],
+  }),
   answers: many(cmsInteractionAnswers),
 }));
 
 export const cmsInteractionResponsesRelations = relations(cmsInteractionResponses, ({ one, many }) => ({
-  interaction: one(cmsInteractions, { fields: [cmsInteractionResponses.interactionId], references: [cmsInteractions.id] }),
+  interaction: one(cmsInteractions, {
+    fields: [cmsInteractionResponses.interactionId],
+    references: [cmsInteractions.id],
+  }),
   member: one(members, { fields: [cmsInteractionResponses.memberId], references: [members.id] }),
   answers: many(cmsInteractionAnswers),
 }));
 
 export const cmsInteractionAnswersRelations = relations(cmsInteractionAnswers, ({ one }) => ({
-  response: one(cmsInteractionResponses, { fields: [cmsInteractionAnswers.responseId], references: [cmsInteractionResponses.id] }),
-  question: one(cmsInteractionQuestions, { fields: [cmsInteractionAnswers.questionId], references: [cmsInteractionQuestions.id] }),
+  response: one(cmsInteractionResponses, {
+    fields: [cmsInteractionAnswers.responseId],
+    references: [cmsInteractionResponses.id],
+  }),
+  question: one(cmsInteractionQuestions, {
+    fields: [cmsInteractionAnswers.questionId],
+    references: [cmsInteractionQuestions.id],
+  }),
 }));
 
 export const cmsContentChannelsRelations = relations(cmsContentChannels, ({ one }) => ({
@@ -159,8 +237,16 @@ export const cmsContentChannelsRelations = relations(cmsContentChannels, ({ one 
 }));
 
 export const cmsContentRelationsRelations = relations(cmsContentRelations, ({ one }) => ({
-  content: one(cmsContents, { fields: [cmsContentRelations.contentId], references: [cmsContents.id], relationName: 'cmsContentRelationsSource' }),
-  related: one(cmsContents, { fields: [cmsContentRelations.relatedId], references: [cmsContents.id], relationName: 'cmsContentRelationsTarget' }),
+  content: one(cmsContents, {
+    fields: [cmsContentRelations.contentId],
+    references: [cmsContents.id],
+    relationName: 'cmsContentRelationsSource',
+  }),
+  related: one(cmsContents, {
+    fields: [cmsContentRelations.relatedId],
+    references: [cmsContents.id],
+    relationName: 'cmsContentRelationsTarget',
+  }),
 }));
 
 export const cmsContentTagsRelations = relations(cmsContentTags, ({ one }) => ({
@@ -187,7 +273,11 @@ export const cmsFriendLinksRelations = relations(cmsFriendLinks, ({ one }) => ({
 
 export const cmsContentVersionsRelations = relations(cmsContentVersions, ({ one }) => ({
   content: one(cmsContents, { fields: [cmsContentVersions.contentId], references: [cmsContents.id] }),
-  createdByUser: one(users, { fields: [cmsContentVersions.createdBy], references: [users.id], relationName: 'cmsContentVersionCreatedBy' }),
+  createdByUser: one(users, {
+    fields: [cmsContentVersions.createdBy],
+    references: [users.id],
+    relationName: 'cmsContentVersionCreatedBy',
+  }),
 }));
 
 export const cmsRedirectsRelations = relations(cmsRedirects, ({ one }) => ({
@@ -280,7 +370,11 @@ export const cmsChannelUsersRelations = relations(cmsChannelUsers, ({ one }) => 
 
 export const cmsResourceFoldersRelations = relations(cmsResourceFolders, ({ one, many }) => ({
   site: one(cmsSites, { fields: [cmsResourceFolders.siteId], references: [cmsSites.id] }),
-  parent: one(cmsResourceFolders, { fields: [cmsResourceFolders.parentId], references: [cmsResourceFolders.id], relationName: 'cmsResourceFolderTree' }),
+  parent: one(cmsResourceFolders, {
+    fields: [cmsResourceFolders.parentId],
+    references: [cmsResourceFolders.id],
+    relationName: 'cmsResourceFolderTree',
+  }),
   children: many(cmsResourceFolders, { relationName: 'cmsResourceFolderTree' }),
   resources: many(cmsResources),
 }));

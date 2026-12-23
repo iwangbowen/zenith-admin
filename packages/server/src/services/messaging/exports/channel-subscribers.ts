@@ -25,16 +25,24 @@ export const channelSubscribersExportDefinition = defineExport({
   sourcePath: '/system/channels',
   sheetName: '频道订阅者',
   permissions: { export: 'channel:channel:list' },
-  authorizeDownload: async (_query, user) => { assertPlatformChannelManagement(user); },
+  authorizeDownload: async (_query, user) => {
+    assertPlatformChannelManagement(user);
+  },
   execution: { mode: 'sync', syncModeOverridesAsyncPolicies: true },
   retention: RETENTION_7_DAYS,
   columns,
   countRows: async (query) => {
-    const rows = await exportChannelSubscribers(asRequiredPositiveNumber(query.channelId, '频道ID'), asString(query.keyword));
+    const rows = await exportChannelSubscribers(
+      asRequiredPositiveNumber(query.channelId, '频道ID'),
+      asString(query.keyword),
+    );
     return rows.length;
   },
   streamRows: async (query) => {
-    const rows = await exportChannelSubscribers(asRequiredPositiveNumber(query.channelId, '频道ID'), asString(query.keyword));
+    const rows = await exportChannelSubscribers(
+      asRequiredPositiveNumber(query.channelId, '频道ID'),
+      asString(query.keyword),
+    );
     return rows.map((row) => ({
       userId: row.userId,
       name: row.name,

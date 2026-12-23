@@ -14,9 +14,25 @@ import { completeLoginWithMfa, recordLoginLog, type DeviceInfo } from '../auth.s
 import { provisionUserRoles } from '../authority-write.service';
 import { resolveGrantableDefaultRoleIds, userHasPlatformSuperRole } from '../role-grant';
 import { syncUserDynamicMembershipsSafe } from '../user-group-rules.service';
-import { isDirectoryProviderType, ensureDirectoryProvider, prepareDirectoryClient, mapDirectoryProfile, searchDirectoryEntries } from './directory';
+import {
+  isDirectoryProviderType,
+  ensureDirectoryProvider,
+  prepareDirectoryClient,
+  mapDirectoryProfile,
+  searchDirectoryEntries,
+} from './directory';
 import { getEnterpriseLoginProvider, getUsableProvider } from './discovery';
-import { normalizeMapping, readMappedString, OIDC_STATE_TTL, OIDC_STATE_PREFIX, SAML_STATE_TTL, SAML_STATE_PREFIX, SAML_REQUEST_PREFIX, SAML_LOGIN_TICKET_TTL, SAML_LOGIN_TICKET_PREFIX } from './shared';
+import {
+  normalizeMapping,
+  readMappedString,
+  OIDC_STATE_TTL,
+  OIDC_STATE_PREFIX,
+  SAML_STATE_TTL,
+  SAML_STATE_PREFIX,
+  SAML_REQUEST_PREFIX,
+  SAML_LOGIN_TICKET_TTL,
+  SAML_LOGIN_TICKET_PREFIX,
+} from './shared';
 import type { CacheItem, CacheProvider, Profile, SAML } from '@node-saml/node-saml';
 import { trimTrailingSlash } from '@zenith/shared/core';
 import { and, eq } from 'drizzle-orm';
@@ -61,7 +77,10 @@ function randomToken(bytes = 24): string {
 }
 
 class RedisSamlCacheProvider implements CacheProvider {
-  constructor(private readonly prefix: string, private readonly ttlSeconds: number) {}
+  constructor(
+    private readonly prefix: string,
+    private readonly ttlSeconds: number,
+  ) {}
 
   async saveAsync(key: string, value: string): Promise<CacheItem> {
     await redis.set(`${this.prefix}${key}`, value, 'EX', this.ttlSeconds);
@@ -122,7 +141,10 @@ async function createSamlClient(
   });
 }
 
-export async function generateEnterpriseAuthUrl(providerId: number, client: { ip: string; ua: string; tenantCode?: string; redirectTo?: string | null }) {
+export async function generateEnterpriseAuthUrl(
+  providerId: number,
+  client: { ip: string; ua: string; tenantCode?: string; redirectTo?: string | null },
+) {
   const provider = await getEnterpriseLoginProvider(providerId, client.tenantCode);
   if (isDirectoryProviderType(provider.type)) {
     throw new HTTPException(400, { message: 'LDAP/AD 身份源不支持跳转授权，请使用目录账号密码登录' });
@@ -137,9 +159,13 @@ export async function generateEnterpriseAuthUrl(providerId: number, client: { ip
       ip: client.ip,
       ua: client.ua,
     };
-    const authUrl = await (await createSamlClient(provider, {
-      onRequestId: (id) => { samlRequestId = id; },
-    })).getAuthorizeUrlAsync(state, undefined, {});
+    const authUrl = await (
+      await createSamlClient(provider, {
+        onRequestId: (id) => {
+          samlRequestId = id;
+        },
+      })
+    ).getAuthorizeUrlAsync(state, undefined, {});
     if (!samlRequestId) throw new HTTPException(500, { message: 'SAML AuthnRequest 生成失败' });
     payload.samlRequestId = samlRequestId;
     await redis.set(`${SAML_STATE_PREFIX}${state}`, JSON.stringify(payload), 'EX', SAML_STATE_TTL);
@@ -181,8 +207,12 @@ interface OidcTokenResponse {
   error_description?: string;
 }
 
-async function exchangeOidcCode(provider: typeof tenantIdentityProviders.$inferSelect, code: string): Promise<OidcTokenResponse> {
-  if (!provider.tokenEndpoint || !provider.clientId) throw new HTTPException(400, { message: 'OIDC Token Endpoint 或 Client ID 未配置' });
+async function exchangeOidcCode(
+  provider: typeof tenantIdentityProviders.$inferSelect,
+  code: string,
+): Promise<OidcTokenResponse> {
+  if (!provider.tokenEndpoint || !provider.clientId)
+    throw new HTTPException(400, { message: 'OIDC Token Endpoint 或 Client ID 未配置' });
   const body = new URLSearchParams({
     grant_type: 'authorization_code',
     code,
@@ -197,7 +227,10 @@ async function exchangeOidcCode(provider: typeof tenantIdentityProviders.$inferS
   });
   const data = await resp.json<OidcTokenResponse>();
   if (!resp.ok || data.error) {
-    throw new HttpClientError(data.error_description || data.error || 'OIDC token request failed', { status: resp.status, url: resp.url });
+    throw new HttpClientError(data.error_description || data.error || 'OIDC token request failed', {
+      status: resp.status,
+      url: resp.url,
+    });
   }
   return data;
 }
@@ -214,14 +247,18 @@ async function loadOidcProfile(provider: typeof tenantIdentityProviders.$inferSe
   throw new HTTPException(400, { message: 'OIDC UserInfo Endpoint 未配置或无法获取用户信息' });
 }
 
-export function normalizeExternalProfile(provider: typeof tenantIdentityProviders.$inferSelect, profile: Record<string, unknown>) {
+export function normalizeExternalProfile(
+  provider: typeof tenantIdentityProviders.$inferSelect,
+  profile: Record<string, unknown>,
+) {
   const mapping = normalizeMapping(provider.attributeMapping, provider.type);
   const subject = readMappedString(profile, mapping.subject);
   const fallbackSubject = readMappedString(profile, 'dn');
   const resolvedSubject = subject ?? fallbackSubject;
   if (!resolvedSubject) throw new HTTPException(400, { message: '企业身份源未返回用户唯一标识' });
   const email = readMappedString(profile, mapping.email);
-  const username = readMappedString(profile, mapping.username) ?? email?.split('@')[0] ?? `idp_${resolvedSubject.slice(0, 24)}`;
+  const username =
+    readMappedString(profile, mapping.username) ?? email?.split('@')[0] ?? `idp_${resolvedSubject.slice(0, 24)}`;
   const nickname = readMappedString(profile, mapping.nickname) ?? username;
   const phone = readMappedString(profile, mapping.phone);
   const department = readMappedString(profile, mapping.department);
@@ -236,7 +273,10 @@ const OIDC_EMAIL_VERIFIED_CLAIM = 'email_verified';
  * IdP 是否断言邮箱已验证：OIDC 读标准 claim `email_verified`；
  * SAML / LDAP / AD 没有对应标准字段，视企业目录为权威源。
  */
-function externalEmailVerified(provider: typeof tenantIdentityProviders.$inferSelect, profile: Record<string, unknown>): boolean {
+function externalEmailVerified(
+  provider: typeof tenantIdentityProviders.$inferSelect,
+  profile: Record<string, unknown>,
+): boolean {
   if (provider.type !== 'oidc') return true;
   const value = profile[OIDC_EMAIL_VERIFIED_CLAIM];
   return value === true || value === 'true';
@@ -258,7 +298,9 @@ async function findLinkableUserByEmail(
   if (!external.email) return null;
   if (options.requireOptIn && (!provider.autoLinkByEmail || !externalEmailVerified(provider, profile))) return null;
   const tenant = exactTenantCondition(users.tenantId, provider.tenantId);
-  const matches = await db.select().from(users)
+  const matches = await db
+    .select()
+    .from(users)
     .where(and(eq(users.email, external.email), tenant))
     .limit(2);
   if (matches.length !== 1) return null;
@@ -338,21 +380,26 @@ async function provisionJitUser(
   const password = await hashPassword(crypto.randomBytes(32).toString('hex'));
   const created = await db.transaction(async (tx) => {
     await reserveTenantSeats(tx, provider.tenantId ?? null);
-    const [user] = await tx.insert(users).values({
-      username: external.username.slice(0, 32),
-      nickname: external.nickname.slice(0, 32),
-      email: external.email,
-      ...(opts.phone !== undefined ? { phone: opts.phone } : {}),
-      password,
-      tenantId: provider.tenantId ?? null,
-    }).returning();
-    await tx.insert(userIdentityAccounts).values(identityAccountValues({
-      providerId: provider.id,
-      userId: user.id,
-      external,
-      profile,
-      lastLoginAt: opts.lastLoginAt,
-    }));
+    const [user] = await tx
+      .insert(users)
+      .values({
+        username: external.username.slice(0, 32),
+        nickname: external.nickname.slice(0, 32),
+        email: external.email,
+        ...(opts.phone !== undefined ? { phone: opts.phone } : {}),
+        password,
+        tenantId: provider.tenantId ?? null,
+      })
+      .returning();
+    await tx.insert(userIdentityAccounts).values(
+      identityAccountValues({
+        providerId: provider.id,
+        userId: user.id,
+        external,
+        profile,
+        lastLoginAt: opts.lastLoginAt,
+      }),
+    );
     const roleIds = await resolveGrantableDefaultRoleIds(provider.defaultRoleIds, provider.tenantId ?? null, tx);
     if (roleIds.length > 0) {
       await provisionUserRoles(tx, user.id, roleIds, provider.tenantId ?? null);
@@ -370,32 +417,44 @@ async function provisionJitUser(
  * 3) 否则按 JIT 建号，默认角色经 resolveGrantableDefaultRoleIds 过滤（永不授予平台保留角色）。
  * 未命中且未开 JIT → 403，请管理员先同步 / 绑定；不再按 username 隐式关联。
  */
-export async function findOrCreateUserForProvider(provider: typeof tenantIdentityProviders.$inferSelect, profile: Record<string, unknown>) {
+export async function findOrCreateUserForProvider(
+  provider: typeof tenantIdentityProviders.$inferSelect,
+  profile: Record<string, unknown>,
+) {
   const external = normalizeExternalProfile(provider, profile);
   const now = new Date();
   const existingAccount = await findIdentityAccount(provider.id, external.subject);
   if (existingAccount) {
     const [user] = await db.select().from(users).where(eq(users.id, existingAccount.userId)).limit(1);
     if (!user) throw new HTTPException(401, { message: '绑定用户不存在' });
-    await db.update(userIdentityAccounts).set({ lastLoginAt: now, rawProfile: profile }).where(eq(userIdentityAccounts.id, existingAccount.id));
+    await db
+      .update(userIdentityAccounts)
+      .set({ lastLoginAt: now, rawProfile: profile })
+      .where(eq(userIdentityAccounts.id, existingAccount.id));
     return user;
   }
 
   const matchedUser = await findLinkableUserByEmail(provider, external, profile, { requireOptIn: true });
   if (matchedUser) {
-    await db.insert(userIdentityAccounts).values(identityAccountValues({
-      providerId: provider.id,
-      userId: matchedUser.id,
-      external,
-      profile,
-      lastLoginAt: now,
-    }));
+    await db.insert(userIdentityAccounts).values(
+      identityAccountValues({
+        providerId: provider.id,
+        userId: matchedUser.id,
+        external,
+        profile,
+        lastLoginAt: now,
+      }),
+    );
     return matchedUser;
   }
 
-  if (!provider.jitEnabled) throw new HTTPException(403, { message: '未找到已绑定账号，请联系管理员完成账号绑定或启用 JIT 创建' });
+  if (!provider.jitEnabled)
+    throw new HTTPException(403, { message: '未找到已绑定账号，请联系管理员完成账号绑定或启用 JIT 创建' });
   if (!external.email) throw new HTTPException(400, { message: '企业身份源未返回邮箱，无法自动创建账号' });
-  return provisionJitUser(provider, { ...external, email: external.email }, profile, { lastLoginAt: now, membershipReason: 'SSO JIT 建号' });
+  return provisionJitUser(provider, { ...external, email: external.email }, profile, {
+    lastLoginAt: now,
+    membershipReason: 'SSO JIT 建号',
+  });
 }
 
 type ProviderSyncAction = 'created' | 'linked' | 'updated' | 'skipped';
@@ -404,7 +463,10 @@ type ProviderSyncAction = 'created' | 'linked' | 'updated' | 'skipped';
  * 管理员显式触发的目录同步：允许按邮箱把目录条目关联到本地账号（同样排除平台超管），
  * 但邮箱是找回密码的凭证通道 —— 只有身份源声明「以目录邮箱为准」（autoLinkByEmail）时才允许同步覆盖本地邮箱。
  */
-export async function syncUserForProvider(provider: typeof tenantIdentityProviders.$inferSelect, profile: Record<string, unknown>): Promise<ProviderSyncAction> {
+export async function syncUserForProvider(
+  provider: typeof tenantIdentityProviders.$inferSelect,
+  profile: Record<string, unknown>,
+): Promise<ProviderSyncAction> {
   const external = normalizeExternalProfile(provider, profile);
   const existingAccount = await findIdentityAccount(provider.id, external.subject);
 
@@ -412,34 +474,45 @@ export async function syncUserForProvider(provider: typeof tenantIdentityProvide
     const [user] = await db.select().from(users).where(eq(users.id, existingAccount.userId)).limit(1);
     if (!user) return 'skipped';
     await Promise.all([
-      db.update(userIdentityAccounts).set({
-        email: external.email,
-        username: external.username,
-        displayName: external.nickname,
-        rawProfile: profile,
-      }).where(eq(userIdentityAccounts.id, existingAccount.id)),
-      db.update(users).set({
-        ...(provider.autoLinkByEmail && external.email ? { email: external.email } : {}),
-        nickname: external.nickname.slice(0, 32),
-        phone: external.phone ?? user.phone,
-      }).where(eq(users.id, user.id)),
+      db
+        .update(userIdentityAccounts)
+        .set({
+          email: external.email,
+          username: external.username,
+          displayName: external.nickname,
+          rawProfile: profile,
+        })
+        .where(eq(userIdentityAccounts.id, existingAccount.id)),
+      db
+        .update(users)
+        .set({
+          ...(provider.autoLinkByEmail && external.email ? { email: external.email } : {}),
+          nickname: external.nickname.slice(0, 32),
+          phone: external.phone ?? user.phone,
+        })
+        .where(eq(users.id, user.id)),
     ]);
     return 'updated';
   }
 
   const matchedUser = await findLinkableUserByEmail(provider, external, profile, { requireOptIn: false });
   if (matchedUser) {
-    await db.insert(userIdentityAccounts).values(identityAccountValues({
-      providerId: provider.id,
-      userId: matchedUser.id,
-      external,
-      profile,
-    }));
+    await db.insert(userIdentityAccounts).values(
+      identityAccountValues({
+        providerId: provider.id,
+        userId: matchedUser.id,
+        external,
+        profile,
+      }),
+    );
     return 'linked';
   }
 
   if (!provider.jitEnabled || !external.email) return 'skipped';
-  await provisionJitUser(provider, { ...external, email: external.email }, profile, { phone: external.phone ?? null, membershipReason: '身份源同步建号' });
+  await provisionJitUser(provider, { ...external, email: external.email }, profile, {
+    phone: external.phone ?? null,
+    membershipReason: '身份源同步建号',
+  });
   return 'created';
 }
 
@@ -552,7 +625,12 @@ async function consumeEnterpriseAuthState(stateKey: string): Promise<EnterpriseA
   return payload;
 }
 
-export async function handleEnterpriseOidcCallback(code: string, state: string, deviceInfo?: DeviceInfo, deviceId?: string) {
+export async function handleEnterpriseOidcCallback(
+  code: string,
+  state: string,
+  deviceInfo?: DeviceInfo,
+  deviceId?: string,
+) {
   const payload = await consumeEnterpriseAuthState(`${OIDC_STATE_PREFIX}${state}`);
   const provider = await getUsableProvider(payload.providerId, payload.tenantId);
   if (provider.type !== 'oidc') throw new HTTPException(400, { message: '身份源类型不匹配' });
@@ -577,7 +655,9 @@ export async function handleEnterpriseSamlAcs(samlResponse: string, relayState: 
 
   let profile: Profile | null;
   try {
-    const validated = await (await createSamlClient(provider)).validatePostResponseAsync({ SAMLResponse: samlResponse });
+    const validated = await (
+      await createSamlClient(provider)
+    ).validatePostResponseAsync({ SAMLResponse: samlResponse });
     profile = validated.profile;
   } catch (err) {
     const message = err instanceof Error && err.message ? err.message : 'SAML 断言校验失败';

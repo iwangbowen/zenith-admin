@@ -54,11 +54,28 @@ export function ReportParamDialog({
       {params.length === 0 ? (
         <Typography.Text type="tertiary">该报表没有可输入参数，将直接继续。</Typography.Text>
       ) : (
-        <Form key={`${title}-${params.map((param) => param.name).join(',')}`} initValues={initValues} getFormApi={(api) => { formApiRef.current = api; }} labelPosition="left" labelWidth={96}>
+        <Form
+          key={`${title}-${params.map((param) => param.name).join(',')}`}
+          initValues={initValues}
+          getFormApi={(api) => {
+            formApiRef.current = api;
+          }}
+          labelPosition="left"
+          labelWidth={96}
+        >
           {params.map((param) => {
             const label = param.label || param.name;
             const rules = param.required ? [{ required: true, message: `请填写${label}` }] : undefined;
-            if (param.type === 'number') return <Form.InputNumber key={param.name} field={param.name} label={label} rules={rules} style={{ width: '100%' }} />;
+            if (param.type === 'number')
+              return (
+                <Form.InputNumber
+                  key={param.name}
+                  field={param.name}
+                  label={label}
+                  rules={rules}
+                  style={{ width: '100%' }}
+                />
+              );
             if (param.type === 'boolean') return <Form.Switch key={param.name} field={param.name} label={label} />;
             if (param.type === 'date') {
               return (
@@ -67,7 +84,9 @@ export function ReportParamDialog({
                     type="date"
                     value={initValues[param.name] ? new Date(String(initValues[param.name])) : undefined}
                     style={{ width: '100%' }}
-                    onChange={(value) => formApiRef.current?.setValue(param.name, value ? new Date(value as Date) : undefined)}
+                    onChange={(value) =>
+                      formApiRef.current?.setValue(param.name, value ? new Date(value as Date) : undefined)
+                    }
                   />
                 </Form.Slot>
               );

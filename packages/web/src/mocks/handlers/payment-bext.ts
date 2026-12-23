@@ -1,6 +1,11 @@
 /* oxlint-disable typescript/ban-ts-comment */
 // @ts-nocheck -- Demo fixtures intentionally omit production-only credential metadata in some legacy scenarios.
-import { PAYMENT_MOCK_SEED_TIME, mockPaymentChannels, mockPaymentOrders, mockPaymentRefunds } from '@/mocks/data/payment';
+import {
+  PAYMENT_MOCK_SEED_TIME,
+  mockPaymentChannels,
+  mockPaymentOrders,
+  mockPaymentRefunds,
+} from '@/mocks/data/payment';
 import { mock } from '@/mocks/utils/contract';
 import { mockDateTime, mockDateTimeOffset } from '@/mocks/utils/date';
 import { notFound, badRequest, conflict, forbidden } from '@/mocks/utils/handlers';
@@ -48,39 +53,98 @@ import { mockOAuth2Clients } from './oauth2-apps';
 import { filterByKeyword, includesKeyword, matchesFilter, withinDateRange } from '@/mocks/utils/filter';
 import { removeByIds, requireItem, updateItem } from '@/mocks/utils/crud';
 import { mockResource } from '@/mocks/utils/resource';
-import { allocateMockBusinessNumber, attachMockBusinessNumber, withMockNumberingTransaction } from '@/mocks/utils/numbering';
+import {
+  allocateMockBusinessNumber,
+  attachMockBusinessNumber,
+  withMockNumberingTransaction,
+} from '@/mocks/utils/numbering';
 import { createNumberedMockPaymentOrder, mockChannelReference } from '@/mocks/utils/payment-numbering';
 
 const SEED = PAYMENT_MOCK_SEED_TIME;
 const methodConfigs: PaymentMethodConfig[] = SEED_PAYMENT_METHOD_CONFIGS.map((m) => ({
-  id: m.id, method: m.method as PaymentMethod, channel: m.channel as PaymentChannel, label: m.label, icon: m.icon, enabled: m.enabled, sort: m.sort, createdAt: SEED, updatedAt: SEED,
+  id: m.id,
+  method: m.method as PaymentMethod,
+  channel: m.channel as PaymentChannel,
+  label: m.label,
+  icon: m.icon,
+  enabled: m.enabled,
+  sort: m.sort,
+  createdAt: SEED,
+  updatedAt: SEED,
 }));
 const cashierMethodSet = new Set<PaymentMethod>(PAYMENT_CASHIER_METHODS);
 
 function getMockLinkAvailableMethods(link: PaymentLink): PaymentLinkPublic['availableMethods'] {
   const app = apps.find((item) => item.id === link.appId && item.status === 'enabled');
   if (!app) return [];
-  const boundConfigIds = new Set([app.wechatConfigId, app.alipayConfigId, app.unionpayConfigId].filter((id): id is number => id != null));
+  const boundConfigIds = new Set(
+    [app.wechatConfigId, app.alipayConfigId, app.unionpayConfigId].filter((id): id is number => id != null),
+  );
   const enabledChannels = new Set(
     mockPaymentChannels
-      .filter((config) => boundConfigIds.has(config.id) && config.status === 'enabled' && config.sandbox === (app.environment === 'sandbox'))
+      .filter(
+        (config) =>
+          boundConfigIds.has(config.id) &&
+          config.status === 'enabled' &&
+          config.sandbox === (app.environment === 'sandbox'),
+      )
       .map((config) => config.channel),
   );
   return methodConfigs
-    .filter((config) => config.enabled && enabledChannels.has(config.channel) && cashierMethodSet.has(config.method) && (!link.payMethod || config.method === link.payMethod))
+    .filter(
+      (config) =>
+        config.enabled &&
+        enabledChannels.has(config.channel) &&
+        cashierMethodSet.has(config.method) &&
+        (!link.payMethod || config.method === link.payMethod),
+    )
     .sort((a, b) => a.sort - b.sort)
-    .map((config) => ({ method: config.method as PaymentCashierMethod, label: config.label, icon: config.icon ?? null }));
+    .map((config) => ({
+      method: config.method as PaymentCashierMethod,
+      label: config.label,
+      icon: config.icon ?? null,
+    }));
 }
 
 // ─── 费率规则 ─────────────────────────────────────────────────────────────────
 const feeRules: PaymentFeeRule[] = [
-  { id: 1, name: '微信标准费率', channel: 'wechat', payMethod: null, rateBps: 60, fixedFee: 0, minFee: null, maxFee: null, status: 'enabled', priority: 10, remark: '0.6%', createdAt: SEED, updatedAt: SEED },
-  { id: 2, name: '支付宝标准费率', channel: 'alipay', payMethod: null, rateBps: 55, fixedFee: 0, minFee: null, maxFee: 5000, status: 'enabled', priority: 10, remark: '0.55%，封顶 50 元', createdAt: SEED, updatedAt: SEED },
+  {
+    id: 1,
+    name: '微信标准费率',
+    channel: 'wechat',
+    payMethod: null,
+    rateBps: 60,
+    fixedFee: 0,
+    minFee: null,
+    maxFee: null,
+    status: 'enabled',
+    priority: 10,
+    remark: '0.6%',
+    createdAt: SEED,
+    updatedAt: SEED,
+  },
+  {
+    id: 2,
+    name: '支付宝标准费率',
+    channel: 'alipay',
+    payMethod: null,
+    rateBps: 55,
+    fixedFee: 0,
+    minFee: null,
+    maxFee: 5000,
+    status: 'enabled',
+    priority: 10,
+    remark: '0.55%，封顶 50 元',
+    createdAt: SEED,
+    updatedAt: SEED,
+  },
 ];
 
 const feeHandlers = [
   mock(paymentFeeRuleContract.list, ({ query, ok, paginate }) => {
-    const filtered = feeRules.filter((r) => matchesFilter(r.channel, query.channel) && matchesFilter(r.status, query.status));
+    const filtered = feeRules.filter(
+      (r) => matchesFilter(r.channel, query.channel) && matchesFilter(r.status, query.status),
+    );
     const sortBy = query.sortBy;
     if (sortBy) {
       const direction = query.sortOrder === 'asc' ? 1 : -1;
@@ -90,7 +154,12 @@ const feeHandlers = [
         if (va == null && vb == null) return b.priority - a.priority || b.id - a.id;
         if (va == null) return 1;
         if (vb == null) return -1;
-        return direction * (typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb))) || b.priority - a.priority || b.id - a.id;
+        return (
+          direction *
+            (typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb))) ||
+          b.priority - a.priority ||
+          b.id - a.id
+        );
       });
       return ok(paginate(filtered));
     }
@@ -99,7 +168,21 @@ const feeHandlers = [
   ...mockResource(paymentFeeRuleContract, {
     store: feeRules,
     notFound: '费率规则不存在',
-    create: (body, id, now): PaymentFeeRule => ({ id, name: body.name, channel: body.channel, payMethod: body.payMethod ?? null, rateBps: body.rateBps, fixedFee: body.fixedFee, minFee: body.minFee ?? null, maxFee: body.maxFee ?? null, status: body.status, priority: body.priority, remark: body.remark ?? null, createdAt: now, updatedAt: now }),
+    create: (body, id, now): PaymentFeeRule => ({
+      id,
+      name: body.name,
+      channel: body.channel,
+      payMethod: body.payMethod ?? null,
+      rateBps: body.rateBps,
+      fixedFee: body.fixedFee,
+      minFee: body.minFee ?? null,
+      maxFee: body.maxFee ?? null,
+      status: body.status,
+      priority: body.priority,
+      remark: body.remark ?? null,
+      createdAt: now,
+      updatedAt: now,
+    }),
     exclude: ['list', 'remove'],
   }),
   mock(paymentFeeRuleContract.remove, ({ params, ok }) => {
@@ -111,8 +194,54 @@ const feeHandlers = [
 
 // ─── 结算批次 ─────────────────────────────────────────────────────────────────
 const settlements: PaymentSettlementBatch[] = [
-  { id: 1, batchNo: 'SETTLE1700000000001', channel: 'wechat', appId: 1, channelConfigId: 1, currency: 'CNY', periodStart: '2024-01-01', periodEnd: '2024-01-07', status: 'settled', orderCount: 12, grossAmount: 158800, feeAmount: 953, refundAmount: 1900, sharingAmount: 0, netAmount: 155947, settledAt: SEED, failureReason: null, payoutReference: 'MOCK-PAYOUT-001', version: 1, remark: '首周结算', createdAt: SEED, updatedAt: SEED },
-  { id: 2, batchNo: 'SETTLE1700000000002', channel: 'alipay', appId: 3, channelConfigId: 2, currency: 'CNY', periodStart: '2024-01-08', periodEnd: '2024-01-14', status: 'pending', orderCount: 8, grossAmount: 88800, feeAmount: 488, refundAmount: 0, sharingAmount: 0, netAmount: 88312, settledAt: null, failureReason: null, payoutReference: null, version: 0, remark: null, createdAt: SEED, updatedAt: SEED },
+  {
+    id: 1,
+    batchNo: 'SETTLE1700000000001',
+    channel: 'wechat',
+    appId: 1,
+    channelConfigId: 1,
+    currency: 'CNY',
+    periodStart: '2024-01-01',
+    periodEnd: '2024-01-07',
+    status: 'settled',
+    orderCount: 12,
+    grossAmount: 158800,
+    feeAmount: 953,
+    refundAmount: 1900,
+    sharingAmount: 0,
+    netAmount: 155947,
+    settledAt: SEED,
+    failureReason: null,
+    payoutReference: 'MOCK-PAYOUT-001',
+    version: 1,
+    remark: '首周结算',
+    createdAt: SEED,
+    updatedAt: SEED,
+  },
+  {
+    id: 2,
+    batchNo: 'SETTLE1700000000002',
+    channel: 'alipay',
+    appId: 3,
+    channelConfigId: 2,
+    currency: 'CNY',
+    periodStart: '2024-01-08',
+    periodEnd: '2024-01-14',
+    status: 'pending',
+    orderCount: 8,
+    grossAmount: 88800,
+    feeAmount: 488,
+    refundAmount: 0,
+    sharingAmount: 0,
+    netAmount: 88312,
+    settledAt: null,
+    failureReason: null,
+    payoutReference: null,
+    version: 0,
+    remark: null,
+    createdAt: SEED,
+    updatedAt: SEED,
+  },
 ];
 let nextSettlementId = 3;
 interface MockSettlementLine {
@@ -127,22 +256,61 @@ interface MockSettlementLine {
   createdAt: string;
 }
 const mockSettlementLines: MockSettlementLine[] = [
-  { id: 1, journalLineId: 10001, amount: '155947', appId: 1, channelConfigId: 1, currency: 'CNY', postedDate: '2024-01-03', batchId: 1, createdAt: SEED },
-  { id: 2, journalLineId: 10002, amount: '88312', appId: 3, channelConfigId: 2, currency: 'CNY', postedDate: '2024-01-10', batchId: 2, createdAt: SEED },
-  { id: 3, journalLineId: 10003, amount: '1900', appId: 1, channelConfigId: 1, currency: 'CNY', postedDate: '2024-01-15', batchId: null, createdAt: SEED },
+  {
+    id: 1,
+    journalLineId: 10001,
+    amount: '155947',
+    appId: 1,
+    channelConfigId: 1,
+    currency: 'CNY',
+    postedDate: '2024-01-03',
+    batchId: 1,
+    createdAt: SEED,
+  },
+  {
+    id: 2,
+    journalLineId: 10002,
+    amount: '88312',
+    appId: 3,
+    channelConfigId: 2,
+    currency: 'CNY',
+    postedDate: '2024-01-10',
+    batchId: 2,
+    createdAt: SEED,
+  },
+  {
+    id: 3,
+    journalLineId: 10003,
+    amount: '1900',
+    appId: 1,
+    channelConfigId: 1,
+    currency: 'CNY',
+    postedDate: '2024-01-15',
+    batchId: null,
+    createdAt: SEED,
+  },
 ];
 for (const batch of settlements) {
   batch.receivedAmount = batch.status === 'settled' ? batch.netAmount : 0;
   batch.paidOutAt = batch.settledAt ?? null;
 }
-const TRANSITIONS: Record<PaymentSettlementStatus, PaymentSettlementStatus[]> = { pending: ['settling'], settling: ['failed'], paid_out: [], partially_received: [], settled: [], failed: [] };
+const TRANSITIONS: Record<PaymentSettlementStatus, PaymentSettlementStatus[]> = {
+  pending: ['settling'],
+  settling: ['failed'],
+  paid_out: [],
+  partially_received: [],
+  settled: [],
+  failed: [],
+};
 const payoutEntries = new Map<number, number>();
 
 export function updateMockSettlementReceipts() {
   for (const batch of settlements) {
     const entryId = payoutEntries.get(batch.id);
     if (!entryId) continue;
-    const total = mockPaymentBankMatches.filter(row => row.settlementEntryId === entryId).reduce((sum, row) => sum + Number(row.amount), 0);
+    const total = mockPaymentBankMatches
+      .filter((row) => row.settlementEntryId === entryId)
+      .reduce((sum, row) => sum + Number(row.amount), 0);
     if (!total || total === batch.receivedAmount) continue;
     batch.receivedAmount = total;
     batch.status = total === batch.netAmount ? 'settled' : 'partially_received';
@@ -154,7 +322,9 @@ export { settlements as mockPaymentSettlements, mockSettlementLines };
 
 const settlementHandlers = [
   mock(paymentSettlementContract.list, ({ query, ok, paginate }) => {
-    const filtered = settlements.filter((s) => matchesFilter(s.channel, query.channel) && matchesFilter(s.status, query.status));
+    const filtered = settlements.filter(
+      (s) => matchesFilter(s.channel, query.channel) && matchesFilter(s.status, query.status),
+    );
     const direction = query.sortOrder === 'asc' ? 1 : -1;
     filtered.sort((a, b) => {
       if (query.sortBy === 'grossAmount') return direction * (a.grossAmount - b.grossAmount) || b.id - a.id;
@@ -190,34 +360,66 @@ const settlementHandlers = [
     const config = mockPaymentChannels.find((item) => item.id === body.channelConfigId && item.status === 'enabled');
     const app = apps.find((item) => item.id === body.applicationId && item.status === 'enabled');
     const appConfigIds = [app?.wechatConfigId, app?.alipayConfigId, app?.unionpayConfigId];
-    if (!config || !app || !appConfigIds.includes(config.id)) return badRequest('支付应用或商户配置不存在、未启用或未绑定');
-    const availableLines = mockSettlementLines.filter((line) =>
-      line.batchId == null
-      && line.appId === body.applicationId
-      && line.channelConfigId === body.channelConfigId
-      && line.currency === body.currency
-      && line.postedDate >= body.periodStart
-      && line.postedDate <= body.periodEnd);
+    if (!config || !app || !appConfigIds.includes(config.id))
+      return badRequest('支付应用或商户配置不存在、未启用或未绑定');
+    const availableLines = mockSettlementLines.filter(
+      (line) =>
+        line.batchId == null &&
+        line.appId === body.applicationId &&
+        line.channelConfigId === body.channelConfigId &&
+        line.currency === body.currency &&
+        line.postedDate >= body.periodStart &&
+        line.postedDate <= body.periodEnd,
+    );
     if (availableLines.length === 0) return badRequest('该账期没有未结算的可用资金分录');
     const netBigInt = availableLines.reduce((sum, line) => sum + BigInt(line.amount), 0n);
     if (netBigInt <= 0n || netBigInt > BigInt(Number.MAX_SAFE_INTEGER)) return badRequest('该账期可结算净额无效');
     const netAmount = Number(netBigInt);
     const item = withMockNumberingTransaction(() => {
-      const batchNo = allocateMockBusinessNumber({ scene: 'payment.settlement', tenantId: null, allocationKey: crypto.randomUUID() });
+      const batchNo = allocateMockBusinessNumber({
+        scene: 'payment.settlement',
+        tenantId: null,
+        allocationKey: crypto.randomUUID(),
+      });
       const batchId = nextSettlementId++;
       const now = mockDateTime();
       const item: PaymentSettlementBatch = {
-        id: batchId, batchNo, channel: config.channel, appId: body.applicationId, channelConfigId: body.channelConfigId, currency: body.currency,
-        periodStart: body.periodStart, periodEnd: body.periodEnd,
-        status: 'pending', orderCount: availableLines.length, grossAmount: netAmount, feeAmount: 0, refundAmount: 0, sharingAmount: 0, netAmount,
-        settledAt: null, paidOutAt: null, receivedAmount: 0, failureReason: null, payoutReference: null, version: 0, remark: body.remark ?? null, createdAt: now, updatedAt: now,
+        id: batchId,
+        batchNo,
+        channel: config.channel,
+        appId: body.applicationId,
+        channelConfigId: body.channelConfigId,
+        currency: body.currency,
+        periodStart: body.periodStart,
+        periodEnd: body.periodEnd,
+        status: 'pending',
+        orderCount: availableLines.length,
+        grossAmount: netAmount,
+        feeAmount: 0,
+        refundAmount: 0,
+        sharingAmount: 0,
+        netAmount,
+        settledAt: null,
+        paidOutAt: null,
+        receivedAmount: 0,
+        failureReason: null,
+        payoutReference: null,
+        version: 0,
+        remark: body.remark ?? null,
+        createdAt: now,
+        updatedAt: now,
       };
       availableLines.forEach((line) => {
         line.batchId = batchId;
         line.createdAt = now;
       });
       settlements.push(item);
-      attachMockBusinessNumber({ scene: 'payment.settlement', tenantId: null, number: batchNo, businessKey: String(item.id) });
+      attachMockBusinessNumber({
+        scene: 'payment.settlement',
+        tenantId: null,
+        number: batchNo,
+        businessKey: String(item.id),
+      });
       return item;
     }, [settlements, mockSettlementLines]);
     return ok(item, '生成成功');
@@ -235,17 +437,40 @@ const settlementHandlers = [
   }),
   mock(paymentSettlementContract.payoutCandidates, ({ params, ok }) => {
     const batch = requireItem(settlements, params.id, '结算批次不存在');
-    return ok(mockPaymentStatementEntries.filter(x => x.type === 'settlement' && x.direction === 'out' && x.reference
-      && x.applicationId === batch.appId && Number(x.amount) === batch.netAmount)
-      .map(x => ({ entryId: x.id, amount: x.amount, reference: x.reference!, occurredAt: x.occurredAt,
-        statementId: x.statementId, billDate: x.occurredAt.slice(0, 10), attached: payoutEntries.get(batch.id) === x.id })));
+    return ok(
+      mockPaymentStatementEntries
+        .filter(
+          (x) =>
+            x.type === 'settlement' &&
+            x.direction === 'out' &&
+            x.reference &&
+            x.applicationId === batch.appId &&
+            Number(x.amount) === batch.netAmount,
+        )
+        .map((x) => ({
+          entryId: x.id,
+          amount: x.amount,
+          reference: x.reference!,
+          occurredAt: x.occurredAt,
+          statementId: x.statementId,
+          billDate: x.occurredAt.slice(0, 10),
+          attached: payoutEntries.get(batch.id) === x.id,
+        })),
+    );
   }),
   mock(paymentSettlementContract.confirmPayout, ({ params, body, ok }) => {
     const batch = requireItem(settlements, params.id, '结算批次不存在');
     if (payoutEntries.get(batch.id) === body.entryId) return ok(batch);
-    const entry = mockPaymentStatementEntries.find(x => x.id === body.entryId && x.type === 'settlement' && x.direction === 'out'
-      && x.applicationId === batch.appId && Number(x.amount) === batch.netAmount);
-    if (batch.status !== 'settling' || !entry || [...payoutEntries.values()].includes(entry.id)) return conflict('出款证据不可用');
+    const entry = mockPaymentStatementEntries.find(
+      (x) =>
+        x.id === body.entryId &&
+        x.type === 'settlement' &&
+        x.direction === 'out' &&
+        x.applicationId === batch.appId &&
+        Number(x.amount) === batch.netAmount,
+    );
+    if (batch.status !== 'settling' || !entry || [...payoutEntries.values()].includes(entry.id))
+      return conflict('出款证据不可用');
     payoutEntries.set(batch.id, entry.id);
     batch.status = 'paid_out';
     batch.paidOutAt = entry.occurredAt;
@@ -267,28 +492,83 @@ const settlementHandlers = [
 
 // ─── 分账（接收方 + 分账单）────────────────────────────────────────────────────
 const receivers: PaymentSharingReceiver[] = [
-  { id: 1, name: '合作商户 A', receiverType: 'merchant', account: '1600000001', ratioBps: 1000, autoShare: true, status: 'enabled', remark: '10% 分成', createdAt: SEED, updatedAt: SEED },
-  { id: 2, name: '推广个人 B', receiverType: 'personal', account: 'oXYZ888', ratioBps: 500, autoShare: false, status: 'enabled', remark: '5% 分成', createdAt: SEED, updatedAt: SEED },
+  {
+    id: 1,
+    name: '合作商户 A',
+    receiverType: 'merchant',
+    account: '1600000001',
+    ratioBps: 1000,
+    autoShare: true,
+    status: 'enabled',
+    remark: '10% 分成',
+    createdAt: SEED,
+    updatedAt: SEED,
+  },
+  {
+    id: 2,
+    name: '推广个人 B',
+    receiverType: 'personal',
+    account: 'oXYZ888',
+    ratioBps: 500,
+    autoShare: false,
+    status: 'enabled',
+    remark: '5% 分成',
+    createdAt: SEED,
+    updatedAt: SEED,
+  },
 ];
 let nextReceiverId = 3;
 const sharingOrders: PaymentSharingOrder[] = [
-  { id: 1, sharingNo: 'SHR1700000000001', orderNo: 'PAY1700000000001', receiverId: 1, receiverName: '合作商户 A', amount: 990, status: 'success', channelSharingNo: 'WXSHARE202401010001', version: 0, finishedAt: SEED, remark: null, createdAt: SEED, updatedAt: SEED },
+  {
+    id: 1,
+    sharingNo: 'SHR1700000000001',
+    orderNo: 'PAY1700000000001',
+    receiverId: 1,
+    receiverName: '合作商户 A',
+    amount: 990,
+    status: 'success',
+    channelSharingNo: 'WXSHARE202401010001',
+    version: 0,
+    finishedAt: SEED,
+    remark: null,
+    createdAt: SEED,
+    updatedAt: SEED,
+  },
 ];
 let nextSharingOrderId = 2;
 const sharingReversals: PaymentSharingReversal[] = [
   {
-    id: 1, reversalNo: 'SHRR1700000000001', sharingOrderId: 1, sharingNo: 'SHR1700000000001', orderNo: 'PAY1700000000001',
-    amount: 990, status: 'failed', channelReversalNo: null, reason: '演示冲正失败记录', attempts: 1, queryAttempts: 1,
-    version: 1, errorMessage: '渠道返回原分账单状态不可冲正', finishedAt: SEED, createdAt: SEED, updatedAt: SEED,
+    id: 1,
+    reversalNo: 'SHRR1700000000001',
+    sharingOrderId: 1,
+    sharingNo: 'SHR1700000000001',
+    orderNo: 'PAY1700000000001',
+    amount: 990,
+    status: 'failed',
+    channelReversalNo: null,
+    reason: '演示冲正失败记录',
+    attempts: 1,
+    queryAttempts: 1,
+    version: 1,
+    errorMessage: '渠道返回原分账单状态不可冲正',
+    finishedAt: SEED,
+    createdAt: SEED,
+    updatedAt: SEED,
   },
 ];
 let nextSharingReversalId = 2;
-export { receivers as mockPaymentSharingReceivers, sharingOrders as mockPaymentSharingOrders, sharingReversals as mockPaymentSharingReversals };
+export {
+  receivers as mockPaymentSharingReceivers,
+  sharingOrders as mockPaymentSharingOrders,
+  sharingReversals as mockPaymentSharingReversals,
+};
 const sharingReversalIdempotency = new Map<string, { requestHash: string; reversalId: number }>();
 
 const sharingHandlers = [
   mock(paymentSharingContract.receivers, ({ query, ok, paginate }) => {
-    const filtered = filterByKeyword(receivers, query.keyword, [(r) => r.name]).filter((r) => matchesFilter(r.status, query.status));
+    const filtered = filterByKeyword(receivers, query.keyword, [(r) => r.name]).filter((r) =>
+      matchesFilter(r.status, query.status),
+    );
     const sortBy = query.sortBy;
     if (sortBy) {
       const direction = query.sortOrder === 'asc' ? 1 : -1;
@@ -298,7 +578,11 @@ const sharingHandlers = [
         if (va == null && vb == null) return b.id - a.id;
         if (va == null) return 1;
         if (vb == null) return -1;
-        return direction * (typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb))) || b.id - a.id;
+        return (
+          direction *
+            (typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb))) ||
+          b.id - a.id
+        );
       });
       return ok(paginate(filtered));
     }
@@ -311,8 +595,16 @@ const sharingHandlers = [
   mock(paymentSharingContract.createReceiver, ({ body, ok }) => {
     const now = mockDateTime();
     const item: PaymentSharingReceiver = {
-      id: nextReceiverId++, name: body.name, receiverType: body.receiverType, account: body.account,
-      ratioBps: body.ratioBps ?? null, autoShare: body.autoShare, status: body.status, remark: body.remark ?? null, createdAt: now, updatedAt: now,
+      id: nextReceiverId++,
+      name: body.name,
+      receiverType: body.receiverType,
+      account: body.account,
+      ratioBps: body.ratioBps ?? null,
+      autoShare: body.autoShare,
+      status: body.status,
+      remark: body.remark ?? null,
+      createdAt: now,
+      updatedAt: now,
     };
     receivers.push(item);
     return ok(item, '创建成功');
@@ -327,8 +619,9 @@ const sharingHandlers = [
     return ok(null, '删除成功');
   }),
   mock(paymentSharingContract.orders, ({ query, ok, paginate }) => {
-    const filtered = filterByKeyword(sharingOrders, query.keyword, [(o) => o.orderNo])
-      .filter((o) => matchesFilter(o.status, query.status) && matchesFilter(o.receiverId, query.receiverId));
+    const filtered = filterByKeyword(sharingOrders, query.keyword, [(o) => o.orderNo]).filter(
+      (o) => matchesFilter(o.status, query.status) && matchesFilter(o.receiverId, query.receiverId),
+    );
     const sortBy = query.sortBy;
     if (sortBy) {
       const direction = query.sortOrder === 'asc' ? 1 : -1;
@@ -338,7 +631,11 @@ const sharingHandlers = [
         if (va == null && vb == null) return b.id - a.id;
         if (va == null) return 1;
         if (vb == null) return -1;
-        return direction * (typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb))) || b.id - a.id;
+        return (
+          direction *
+            (typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb))) ||
+          b.id - a.id
+        );
       });
       return ok(paginate(filtered));
     }
@@ -358,23 +655,46 @@ const sharingHandlers = [
     if (amount <= 0) return badRequest('分账金额必须大于 0');
     if (amount > paid) return badRequest('分账金额不能超过订单实付金额');
     const item = withMockNumberingTransaction(() => {
-      const sharingNo = allocateMockBusinessNumber({ scene: 'payment.sharing', tenantId: null, allocationKey: crypto.randomUUID(), context: { orderId: order.id, receiverId: receiver.id } });
+      const sharingNo = allocateMockBusinessNumber({
+        scene: 'payment.sharing',
+        tenantId: null,
+        allocationKey: crypto.randomUUID(),
+        context: { orderId: order.id, receiverId: receiver.id },
+      });
       const now = mockDateTime();
       const item: PaymentSharingOrder = {
-        id: nextSharingOrderId++, sharingNo, orderNo: body.orderNo, receiverId: receiver.id, receiverName: receiver.name,
-        amount, status: 'success', channelSharingNo: mockChannelReference('CHANNELSHR'), version: 0, finishedAt: now, remark: body.remark ?? null, createdAt: now, updatedAt: now,
+        id: nextSharingOrderId++,
+        sharingNo,
+        orderNo: body.orderNo,
+        receiverId: receiver.id,
+        receiverName: receiver.name,
+        amount,
+        status: 'success',
+        channelSharingNo: mockChannelReference('CHANNELSHR'),
+        version: 0,
+        finishedAt: now,
+        remark: body.remark ?? null,
+        createdAt: now,
+        updatedAt: now,
       };
       sharingOrders.push(item);
-      attachMockBusinessNumber({ scene: 'payment.sharing', tenantId: null, number: sharingNo, businessKey: String(item.id) });
+      attachMockBusinessNumber({
+        scene: 'payment.sharing',
+        tenantId: null,
+        number: sharingNo,
+        businessKey: String(item.id),
+      });
       return item;
     }, [sharingOrders]);
     return ok(item, '分账已发起');
   }),
   mock(paymentSharingContract.reversals, ({ query, ok, paginate }) => {
-    const filtered = sharingReversals.filter((record) =>
-      matchesFilter(record.sharingOrderId, query.sharingOrderId)
-      && matchesFilter(record.status, query.status)
-      && withinDateRange(record.createdAt, query.startTime, query.endTime));
+    const filtered = sharingReversals.filter(
+      (record) =>
+        matchesFilter(record.sharingOrderId, query.sharingOrderId) &&
+        matchesFilter(record.status, query.status) &&
+        withinDateRange(record.createdAt, query.startTime, query.endTime),
+    );
     return ok(paginate([...filtered].reverse()));
   }),
   mock(paymentSharingContract.reversalDetail, ({ params, ok }) => {
@@ -397,9 +717,22 @@ const sharingHandlers = [
     }
     const now = mockDateTime();
     const reversal: PaymentSharingReversal = {
-      id: nextSharingReversalId++, reversalNo: `SHRR${Date.now()}`, sharingOrderId, sharingNo: sharingOrder.sharingNo,
-      orderNo: sharingOrder.orderNo, amount: sharingOrder.amount, status: 'processing', channelReversalNo: null, reason,
-      attempts: 1, queryAttempts: 0, version: 0, errorMessage: null, finishedAt: null, createdAt: now, updatedAt: now,
+      id: nextSharingReversalId++,
+      reversalNo: `SHRR${Date.now()}`,
+      sharingOrderId,
+      sharingNo: sharingOrder.sharingNo,
+      orderNo: sharingOrder.orderNo,
+      amount: sharingOrder.amount,
+      status: 'processing',
+      channelReversalNo: null,
+      reason,
+      attempts: 1,
+      queryAttempts: 0,
+      version: 0,
+      errorMessage: null,
+      finishedAt: null,
+      createdAt: now,
+      updatedAt: now,
     };
     sharingReversals.push(reversal);
     sharingReversalIdempotency.set(mapKey, { requestHash, reversalId: reversal.id });
@@ -428,8 +761,42 @@ const sharingHandlers = [
 
 // ─── 支付链接 ─────────────────────────────────────────────────────────────────
 const links: PaymentLink[] = [
-  { id: 1, linkNo: 'LINK1700000000001', token: 'demotoken0000000000000000000001', appId: 1, subject: '会员年费收款', amount: 9900, payMethod: 'wechat_native', bizType: 'membership', maxUses: null, usedCount: 3, reservedCount: 0, expiredAt: null, status: 'active', remark: '演示固定金额链接', createdAt: SEED, updatedAt: SEED },
-  { id: 2, linkNo: 'LINK1700000000002', token: 'demotoken0000000000000000000002', appId: 2, subject: '自由打赏', amount: null, payMethod: null, bizType: 'general', maxUses: 100, usedCount: 12, reservedCount: 0, expiredAt: null, status: 'active', remark: '用户自填金额', createdAt: SEED, updatedAt: SEED },
+  {
+    id: 1,
+    linkNo: 'LINK1700000000001',
+    token: 'demotoken0000000000000000000001',
+    appId: 1,
+    subject: '会员年费收款',
+    amount: 9900,
+    payMethod: 'wechat_native',
+    bizType: 'membership',
+    maxUses: null,
+    usedCount: 3,
+    reservedCount: 0,
+    expiredAt: null,
+    status: 'active',
+    remark: '演示固定金额链接',
+    createdAt: SEED,
+    updatedAt: SEED,
+  },
+  {
+    id: 2,
+    linkNo: 'LINK1700000000002',
+    token: 'demotoken0000000000000000000002',
+    appId: 2,
+    subject: '自由打赏',
+    amount: null,
+    payMethod: null,
+    bizType: 'general',
+    maxUses: 100,
+    usedCount: 12,
+    reservedCount: 0,
+    expiredAt: null,
+    status: 'active',
+    remark: '用户自填金额',
+    createdAt: SEED,
+    updatedAt: SEED,
+  },
 ];
 let nextLinkId = 3;
 let nextLinkToken = 3;
@@ -445,7 +812,9 @@ function computeLinkStatus(l: PaymentLink): PaymentLinkStatus {
 
 const linkHandlers = [
   mock(paymentLinkContract.list, ({ query, ok, paginate }) => {
-    const filtered = filterByKeyword(links, query.keyword, [(l) => l.subject]).filter((l) => matchesFilter(computeLinkStatus(l), query.status));
+    const filtered = filterByKeyword(links, query.keyword, [(l) => l.subject]).filter((l) =>
+      matchesFilter(computeLinkStatus(l), query.status),
+    );
     const sortBy = query.sortBy;
     if (sortBy) {
       const direction = query.sortOrder === 'asc' ? 1 : -1;
@@ -455,7 +824,11 @@ const linkHandlers = [
         if (va == null && vb == null) return b.id - a.id;
         if (va == null) return 1;
         if (vb == null) return -1;
-        return direction * (typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb))) || b.id - a.id;
+        return (
+          direction *
+            (typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb))) ||
+          b.id - a.id
+        );
       });
       return ok(paginate(filtered.map((l) => ({ ...l, status: computeLinkStatus(l) }))));
     }
@@ -470,18 +843,39 @@ const linkHandlers = [
     if (!app) return badRequest('支付应用不存在或已停用');
     const now = mockDateTime();
     const item: PaymentLink = {
-      id: nextLinkId++, linkNo: '', token: `demotoken${String(nextLinkToken++).padStart(23, '0')}`,
-      appId: app.id, subject: body.subject, amount: body.amount ?? null, payMethod: body.payMethod ?? null, bizType: body.bizType,
-      maxUses: body.maxUses ?? null, usedCount: 0, reservedCount: 0, expiredAt: body.expiredAt ?? null, status: body.status === 'disabled' ? 'disabled' : 'active',
-      remark: body.remark ?? null, createdAt: now, updatedAt: now,
+      id: nextLinkId++,
+      linkNo: '',
+      token: `demotoken${String(nextLinkToken++).padStart(23, '0')}`,
+      appId: app.id,
+      subject: body.subject,
+      amount: body.amount ?? null,
+      payMethod: body.payMethod ?? null,
+      bizType: body.bizType,
+      maxUses: body.maxUses ?? null,
+      usedCount: 0,
+      reservedCount: 0,
+      expiredAt: body.expiredAt ?? null,
+      status: body.status === 'disabled' ? 'disabled' : 'active',
+      remark: body.remark ?? null,
+      createdAt: now,
+      updatedAt: now,
     };
     if (getMockLinkAvailableMethods(item).length === 0) {
       return badRequest(item.payMethod ? '所选固定支付方式当前不可用' : '支付应用当前没有可用的公开收银台支付方式');
     }
     withMockNumberingTransaction(() => {
-      item.linkNo = allocateMockBusinessNumber({ scene: 'payment.link', tenantId: null, allocationKey: crypto.randomUUID() });
+      item.linkNo = allocateMockBusinessNumber({
+        scene: 'payment.link',
+        tenantId: null,
+        allocationKey: crypto.randomUUID(),
+      });
       links.push(item);
-      attachMockBusinessNumber({ scene: 'payment.link', tenantId: null, number: item.linkNo, businessKey: String(item.id) });
+      attachMockBusinessNumber({
+        scene: 'payment.link',
+        tenantId: null,
+        number: item.linkNo,
+        businessKey: String(item.id),
+      });
     }, [links]);
     return ok(item, '创建成功');
   }),
@@ -536,7 +930,8 @@ const linkHandlers = [
     if (!payMethod) return badRequest('请选择支付方式');
     const availableMethod = getMockLinkAvailableMethods(l).find((item) => item.method === payMethod);
     if (!availableMethod) return badRequest('该支付方式当前未启用或不属于此收款链接');
-    if (l.maxUses != null && l.usedCount + l.reservedCount >= l.maxUses) return badRequest('该支付链接已过期或已达使用上限');
+    if (l.maxUses != null && l.usedCount + l.reservedCount >= l.maxUses)
+      return badRequest('该支付链接已过期或已达使用上限');
     const channel = PAYMENT_METHOD_CHANNEL[payMethod];
     const sessionToken = `${crypto.randomUUID().replaceAll('-', '')}${crypto.randomUUID().replaceAll('-', '')}`;
     const sessionId = nextCashierSessionId++;
@@ -544,12 +939,37 @@ const linkHandlers = [
     const expiresAt = mockDateTimeOffset(30 * 60 * 1000);
     const consumesUseSlot = l.maxUses != null;
     const order = withMockNumberingTransaction(() => {
-      const order = createNumberedMockPaymentOrder({ scene: 'payment.order', allocationKey: `app:${l.appId}:request:${sessionToken}`, values: {
-        channelTradeNo: null, bizType: l.bizType, bizId: `link:${l.id}:session:${sessionId}`,
-        subject: l.subject, body: null, amount, currency: 'CNY', channel, channelConfigId: channel === 'wechat' ? 1 : 2, channelAccountId: channel === 'wechat' ? 1 : 2, credentialVersion: 1, appId: l.appId,
-        payMethod, status: 'paying', userId: null, openId: body.openId ?? null, clientIp: '127.0.0.1', departmentId: null,
-        paidAmount: null, feeAmount: null, netAmount: null, paidAt: null, expiredAt: expiresAt, errorMessage: null, version: 0,
-      } });
+      const order = createNumberedMockPaymentOrder({
+        scene: 'payment.order',
+        allocationKey: `app:${l.appId}:request:${sessionToken}`,
+        values: {
+          channelTradeNo: null,
+          bizType: l.bizType,
+          bizId: `link:${l.id}:session:${sessionId}`,
+          subject: l.subject,
+          body: null,
+          amount,
+          currency: 'CNY',
+          channel,
+          channelConfigId: channel === 'wechat' ? 1 : 2,
+          channelAccountId: channel === 'wechat' ? 1 : 2,
+          credentialVersion: 1,
+          appId: l.appId,
+          payMethod,
+          status: 'paying',
+          userId: null,
+          openId: body.openId ?? null,
+          clientIp: '127.0.0.1',
+          departmentId: null,
+          paidAmount: null,
+          feeAmount: null,
+          netAmount: null,
+          paidAt: null,
+          expiredAt: expiresAt,
+          errorMessage: null,
+          version: 0,
+        },
+      });
       if (consumesUseSlot) l.reservedCount += 1;
       l.updatedAt = now;
       return order;
@@ -591,7 +1011,9 @@ const linkHandlers = [
     if (!link || !session || session.linkId !== link.id) return notFound('收银台会话不存在或已失效');
     const previousStatus = session.status;
     const previousError = session.errorMessage ?? null;
-    const order = session.orderNo ? mockPaymentOrders.find((item) => item.orderNo === session.orderNo && item.appId === session.appId) : undefined;
+    const order = session.orderNo
+      ? mockPaymentOrders.find((item) => item.orderNo === session.orderNo && item.appId === session.appId)
+      : undefined;
     if (order?.status === 'paying' && Date.now() - new Date(order.createdAt.replace(' ', 'T')).getTime() > 15000) {
       order.status = 'success';
       order.paidAmount = order.amount;
@@ -608,16 +1030,14 @@ const linkHandlers = [
         session.useSlotStatus = 'consumed';
         link.updatedAt = mockDateTime();
       }
-    }
-    else if (order?.status === 'failed' || order?.status === 'closed') {
+    } else if (order?.status === 'failed' || order?.status === 'closed') {
       session.status = 'failed';
       if (session.useSlotStatus === 'reserved') {
         link.reservedCount = Math.max(0, link.reservedCount - 1);
         session.useSlotStatus = 'released';
         link.updatedAt = mockDateTime();
       }
-    }
-    else if (order?.status === 'unknown') session.status = 'unknown';
+    } else if (order?.status === 'unknown') session.status = 'unknown';
     else if (new Date(session.expiresAt.replace(' ', 'T')).getTime() <= Date.now()) {
       session.status = 'expired';
       if (session.useSlotStatus === 'reserved') {
@@ -625,8 +1045,7 @@ const linkHandlers = [
         session.useSlotStatus = 'released';
         link.updatedAt = mockDateTime();
       }
-    }
-    else if (order?.status === 'paying') session.status = 'processing';
+    } else if (order?.status === 'paying') session.status = 'processing';
     session.errorMessage = order?.errorMessage ?? null;
     if (session.status !== previousStatus || session.errorMessage !== previousError) {
       session.version += 1;
@@ -643,9 +1062,60 @@ function recordMockPaymentSucceededFromLink(order: (typeof mockPaymentOrders)[nu
 
 // ─── 支付应用（App 维度）───────────────────────────────────────────────────────
 const apps: PaymentApp[] = [
-  { id: 1, name: '官网商城', openClientId: 1, openClientKey: 'a1b2c3d4-e5f6-7890-abcd-ef1234567890', openClientName: '示例应用（授权码模式）', environment: 'production', status: 'enabled', wechatConfigId: 1, wechatConfigName: '微信主配置', alipayConfigId: null, alipayConfigName: null, unionpayConfigId: null, unionpayConfigName: null, remark: '官网下单应用', createdAt: SEED, updatedAt: SEED },
-  { id: 2, name: '内部支付服务', openClientId: 2, openClientKey: 'f0e1d2c3-b4a5-6789-0abc-de1234567891', openClientName: '内部服务（客户端凭证）', environment: 'production', status: 'enabled', wechatConfigId: 1, wechatConfigName: '微信主配置', alipayConfigId: null, alipayConfigName: null, unionpayConfigId: null, unionpayConfigName: null, remark: null, createdAt: SEED, updatedAt: SEED },
-  { id: 3, name: '沙箱收银台', openClientId: 4, openClientKey: 'sandbox-pay-1234-5678-9abc-def012345678', openClientName: '沙箱支付服务', environment: 'sandbox', status: 'enabled', wechatConfigId: null, wechatConfigName: null, alipayConfigId: 2, alipayConfigName: '支付宝主商户', unionpayConfigId: null, unionpayConfigName: null, remark: '支付宝沙箱演示应用', createdAt: SEED, updatedAt: SEED },
+  {
+    id: 1,
+    name: '官网商城',
+    openClientId: 1,
+    openClientKey: 'a1b2c3d4-e5f6-7890-abcd-ef1234567890',
+    openClientName: '示例应用（授权码模式）',
+    environment: 'production',
+    status: 'enabled',
+    wechatConfigId: 1,
+    wechatConfigName: '微信主配置',
+    alipayConfigId: null,
+    alipayConfigName: null,
+    unionpayConfigId: null,
+    unionpayConfigName: null,
+    remark: '官网下单应用',
+    createdAt: SEED,
+    updatedAt: SEED,
+  },
+  {
+    id: 2,
+    name: '内部支付服务',
+    openClientId: 2,
+    openClientKey: 'f0e1d2c3-b4a5-6789-0abc-de1234567891',
+    openClientName: '内部服务（客户端凭证）',
+    environment: 'production',
+    status: 'enabled',
+    wechatConfigId: 1,
+    wechatConfigName: '微信主配置',
+    alipayConfigId: null,
+    alipayConfigName: null,
+    unionpayConfigId: null,
+    unionpayConfigName: null,
+    remark: null,
+    createdAt: SEED,
+    updatedAt: SEED,
+  },
+  {
+    id: 3,
+    name: '沙箱收银台',
+    openClientId: 4,
+    openClientKey: 'sandbox-pay-1234-5678-9abc-def012345678',
+    openClientName: '沙箱支付服务',
+    environment: 'sandbox',
+    status: 'enabled',
+    wechatConfigId: null,
+    wechatConfigName: null,
+    alipayConfigId: 2,
+    alipayConfigName: '支付宝主商户',
+    unionpayConfigId: null,
+    unionpayConfigName: null,
+    remark: '支付宝沙箱演示应用',
+    createdAt: SEED,
+    updatedAt: SEED,
+  },
 ];
 let nextAppId = 4;
 
@@ -668,8 +1138,11 @@ function fillPaymentAppConfigNames(app: PaymentApp) {
 
 const appHandlers = [
   mock(paymentAppContract.list, ({ query, ok, paginate }) => {
-    const filtered = filterByKeyword(apps, query.keyword, [(a) => a.name, (a) => a.openClientKey, (a) => a.openClientName])
-      .filter((a) => matchesFilter(a.status, query.status));
+    const filtered = filterByKeyword(apps, query.keyword, [
+      (a) => a.name,
+      (a) => a.openClientKey,
+      (a) => a.openClientName,
+    ]).filter((a) => matchesFilter(a.status, query.status));
     const sortBy = query.sortBy;
     if (sortBy) {
       const direction = query.sortOrder === 'asc' ? 1 : -1;
@@ -679,7 +1152,11 @@ const appHandlers = [
         if (va == null && vb == null) return b.id - a.id;
         if (va == null) return 1;
         if (vb == null) return -1;
-        return direction * (typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb))) || b.id - a.id;
+        return (
+          direction *
+            (typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb))) ||
+          b.id - a.id
+        );
       });
       return ok(paginate(filtered.map((a) => fillPaymentAppConfigNames({ ...a }))));
     }
@@ -691,17 +1168,33 @@ const appHandlers = [
   }),
   mock(paymentAppContract.create, ({ body, ok }) => {
     const openClient = mockOAuth2Clients.find((client) => client.id === body.openClientId);
-    if (!openClient || openClient.status !== 'enabled' || openClient.reviewStatus !== 'approved' || openClient.isPublic || !openClient.signEnabled) {
+    if (
+      !openClient ||
+      openClient.status !== 'enabled' ||
+      openClient.reviewStatus !== 'approved' ||
+      openClient.isPublic ||
+      !openClient.signEnabled
+    ) {
       return badRequest('所选开放客户端不可用于支付接入');
     }
     const now = mockDateTime();
     const item: PaymentApp = {
-      id: nextAppId++, name: body.name, openClientId: openClient.id, openClientKey: openClient.clientId,
-      openClientName: openClient.name, environment: openClient.environment, status: body.status,
-      wechatConfigId: body.wechatConfigId ?? null, wechatConfigName: null,
-      alipayConfigId: body.alipayConfigId ?? null, alipayConfigName: null,
-      unionpayConfigId: body.unionpayConfigId ?? null, unionpayConfigName: null,
-      remark: body.remark ?? null, createdAt: now, updatedAt: now,
+      id: nextAppId++,
+      name: body.name,
+      openClientId: openClient.id,
+      openClientKey: openClient.clientId,
+      openClientName: openClient.name,
+      environment: openClient.environment,
+      status: body.status,
+      wechatConfigId: body.wechatConfigId ?? null,
+      wechatConfigName: null,
+      alipayConfigId: body.alipayConfigId ?? null,
+      alipayConfigName: null,
+      unionpayConfigId: body.unionpayConfigId ?? null,
+      unionpayConfigName: null,
+      remark: body.remark ?? null,
+      createdAt: now,
+      updatedAt: now,
     };
     apps.push(fillPaymentAppConfigNames(item));
     return ok(item, '创建成功');
@@ -731,14 +1224,48 @@ const appHandlers = [
 
 // ─── 风控规则 ─────────────────────────────────────────────────────────────────
 export const mockPaymentRiskRules: PaymentRiskRule[] = [
-  { id: 1, name: '单笔大额拦截', scope: 'global', channel: null, bizType: null, singleLimit: 5000000, dailyLimit: null, dailyCountLimit: null, blockListKeys: ['risk_blacklist'], allowListKeys: ['vip_whitelist'], action: 'block', status: 'enabled', remark: '单笔不超过 5 万元；名单引用规则中心名单库', createdAt: SEED, updatedAt: SEED },
-  { id: 2, name: '会员业务限频', scope: 'bizType', channel: null, bizType: 'membership', singleLimit: null, dailyLimit: 2000000, dailyCountLimit: 50, blockListKeys: [], allowListKeys: [], action: 'review', status: 'enabled', remark: null, createdAt: SEED, updatedAt: SEED },
+  {
+    id: 1,
+    name: '单笔大额拦截',
+    scope: 'global',
+    channel: null,
+    bizType: null,
+    singleLimit: 5000000,
+    dailyLimit: null,
+    dailyCountLimit: null,
+    blockListKeys: ['risk_blacklist'],
+    allowListKeys: ['vip_whitelist'],
+    action: 'block',
+    status: 'enabled',
+    remark: '单笔不超过 5 万元；名单引用规则中心名单库',
+    createdAt: SEED,
+    updatedAt: SEED,
+  },
+  {
+    id: 2,
+    name: '会员业务限频',
+    scope: 'bizType',
+    channel: null,
+    bizType: 'membership',
+    singleLimit: null,
+    dailyLimit: 2000000,
+    dailyCountLimit: 50,
+    blockListKeys: [],
+    allowListKeys: [],
+    action: 'review',
+    status: 'enabled',
+    remark: null,
+    createdAt: SEED,
+    updatedAt: SEED,
+  },
 ];
 const riskRules = mockPaymentRiskRules;
 
 const riskHandlers = [
   mock(paymentRiskRuleContract.list, ({ query, ok, paginate }) => {
-    const filtered = riskRules.filter((r) => matchesFilter(r.scope, query.scope) && matchesFilter(r.status, query.status));
+    const filtered = riskRules.filter(
+      (r) => matchesFilter(r.scope, query.scope) && matchesFilter(r.status, query.status),
+    );
     const sortBy = query.sortBy;
     if (sortBy) {
       const direction = query.sortOrder === 'asc' ? 1 : -1;
@@ -748,7 +1275,11 @@ const riskHandlers = [
         if (va == null && vb == null) return b.id - a.id;
         if (va == null) return 1;
         if (vb == null) return -1;
-        return direction * (typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb))) || b.id - a.id;
+        return (
+          direction *
+            (typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb))) ||
+          b.id - a.id
+        );
       });
       return ok(paginate(filtered));
     }
@@ -757,7 +1288,23 @@ const riskHandlers = [
   ...mockResource(paymentRiskRuleContract, {
     store: riskRules,
     notFound: '风控规则不存在',
-    create: (body, id, now): PaymentRiskRule => ({ id, name: body.name, scope: body.scope, channel: body.channel ?? null, bizType: body.bizType ?? null, singleLimit: body.singleLimit ?? null, dailyLimit: body.dailyLimit ?? null, dailyCountLimit: body.dailyCountLimit ?? null, blockListKeys: body.blockListKeys, allowListKeys: body.allowListKeys, action: body.action, status: body.status, remark: body.remark ?? null, createdAt: now, updatedAt: now }),
+    create: (body, id, now): PaymentRiskRule => ({
+      id,
+      name: body.name,
+      scope: body.scope,
+      channel: body.channel ?? null,
+      bizType: body.bizType ?? null,
+      singleLimit: body.singleLimit ?? null,
+      dailyLimit: body.dailyLimit ?? null,
+      dailyCountLimit: body.dailyCountLimit ?? null,
+      blockListKeys: body.blockListKeys,
+      allowListKeys: body.allowListKeys,
+      action: body.action,
+      status: body.status,
+      remark: body.remark ?? null,
+      createdAt: now,
+      updatedAt: now,
+    }),
     exclude: ['list', 'remove'],
   }),
   mock(paymentRiskRuleContract.remove, ({ params, ok }) => {
@@ -769,7 +1316,9 @@ const riskHandlers = [
 
 // ─── 支付方式配置 ─────────────────────────────────────────────────────────────
 const methodHandlers = [
-  mock(paymentMethodContract.enabled, ({ ok }) => ok(methodConfigs.filter((m) => m.enabled).sort((a, b) => a.sort - b.sort))),
+  mock(paymentMethodContract.enabled, ({ ok }) =>
+    ok(methodConfigs.filter((m) => m.enabled).sort((a, b) => a.sort - b.sort)),
+  ),
   mock(paymentMethodContract.list, ({ ok }) => ok([...methodConfigs].sort((a, b) => a.sort - b.sort))),
   ...mockResource(paymentMethodContract, {
     store: methodConfigs,
@@ -783,7 +1332,9 @@ const reportHandlers = [
   mock(paymentReportContract.summary, ({ query, ok }) => {
     const groupBy = query.groupBy ?? 'day';
     const { startTime, endTime } = query;
-    const paid = mockPaymentOrders.filter((o) => o.status === 'success' || o.status === 'refunding' || o.status === 'refunded');
+    const paid = mockPaymentOrders.filter(
+      (o) => o.status === 'success' || o.status === 'refunding' || o.status === 'refunded',
+    );
     const groups = new Map<string, { gross: number; fee: number; refund: number; count: number }>();
     const orderGroup = new Map<string, string>();
     const dimensionKey = (order: (typeof mockPaymentOrders)[number], eventTime: string) => {
@@ -818,15 +1369,25 @@ const reportHandlers = [
       groups.set(key, g);
     }
     const rows: PaymentReportRow[] = [...groups.entries()].map(([key, g]) => {
-      const label = groupBy === 'channel'
-        ? (PAYMENT_CHANNEL_LABELS[key as PaymentChannel] ?? key)
-        : groupBy === 'application'
-          ? (apps.find((app) => String(app.id) === key)?.name ?? `应用 #${key}`)
-          : groupBy === 'merchantAccount'
-            ? (mockPaymentChannels.find((config) => String(config.id) === key)?.name ?? `配置 #${key}`)
-            : key;
+      const label =
+        groupBy === 'channel'
+          ? (PAYMENT_CHANNEL_LABELS[key as PaymentChannel] ?? key)
+          : groupBy === 'application'
+            ? (apps.find((app) => String(app.id) === key)?.name ?? `应用 #${key}`)
+            : groupBy === 'merchantAccount'
+              ? (mockPaymentChannels.find((config) => String(config.id) === key)?.name ?? `配置 #${key}`)
+              : key;
       // Mock 简化：分账按 0 计（真实口径见 payment-report.service）
-      return { key, label, gross: g.gross, fee: g.fee, refund: g.refund, sharing: 0, net: g.gross - g.fee - g.refund, count: g.count };
+      return {
+        key,
+        label,
+        gross: g.gross,
+        fee: g.fee,
+        refund: g.refund,
+        sharing: 0,
+        net: g.gross - g.fee - g.refund,
+        count: g.count,
+      };
     });
     rows.sort((a, b) => a.key.localeCompare(b.key));
     const summary = {
@@ -841,25 +1402,150 @@ const reportHandlers = [
     };
     return ok({
       ...summary,
-      prev: query.compare ? {
-        totalGross: Math.round(summary.totalGross * 0.8),
-        totalFee: Math.round(summary.totalFee * 0.8),
-        totalRefund: Math.round(summary.totalRefund * 0.8),
-        totalSharing: 0,
-        totalNet: Math.round(summary.totalNet * 0.8),
-        totalCount: Math.round(summary.totalCount * 0.8),
-        rows: rows.map((r) => ({ ...r, gross: Math.round(r.gross * 0.8), fee: Math.round(r.fee * 0.8), refund: Math.round(r.refund * 0.8), net: Math.round(r.net * 0.8), count: Math.round(r.count * 0.8) })),
-      } : null,
+      prev: query.compare
+        ? {
+            totalGross: Math.round(summary.totalGross * 0.8),
+            totalFee: Math.round(summary.totalFee * 0.8),
+            totalRefund: Math.round(summary.totalRefund * 0.8),
+            totalSharing: 0,
+            totalNet: Math.round(summary.totalNet * 0.8),
+            totalCount: Math.round(summary.totalCount * 0.8),
+            rows: rows.map((r) => ({
+              ...r,
+              gross: Math.round(r.gross * 0.8),
+              fee: Math.round(r.fee * 0.8),
+              refund: Math.round(r.refund * 0.8),
+              net: Math.round(r.net * 0.8),
+              count: Math.round(r.count * 0.8),
+            })),
+          }
+        : null,
     });
   }),
 ];
 
 // ─── 转账/代付 ────────────────────────────────────────────────────────────────
 const transfers: PaymentTransfer[] = [
-  { id: 1, transferNo: 'TRF1700000000001', outTransferNo: 'TRF1700000000001', channel: 'wechat', appId: 1, channelConfigId: 1, currency: 'CNY', receiverAccount: 'oDEMO_openid_001', receiverName: '张三', amount: 5000, remark: '活动奖励发放', status: 'success', approvalStatus: 'none', appliedById: 1, approverId: null, approvedAt: null, approvalRemark: null, channelTransferNo: 'WXTRF202401010001', failReason: null, attempts: 1, fundReservationId: 20001, version: 1, bizType: 'activity_reward', bizId: 'ACT-1', finishedAt: SEED, operatorName: '管理员', createdAt: SEED, updatedAt: SEED },
-  { id: 2, transferNo: 'TRF1700000000002', outTransferNo: 'TRF1700000000002', channel: 'alipay', appId: 3, channelConfigId: 2, currency: 'CNY', receiverAccount: 'demo@alipay.com', receiverName: null, amount: 12000, remark: '供应商结算', status: 'processing', approvalStatus: 'none', appliedById: 1, approverId: null, approvedAt: null, approvalRemark: null, channelTransferNo: 'ALITRF202401010002', failReason: null, attempts: 1, fundReservationId: 20002, version: 0, bizType: null, bizId: null, finishedAt: null, operatorName: '管理员', createdAt: SEED, updatedAt: SEED },
-  { id: 3, transferNo: 'TRF1700000000003', outTransferNo: 'TRF1700000000003', channel: 'wechat', appId: 1, channelConfigId: 1, currency: 'CNY', receiverAccount: 'oDEMO_openid_003', receiverName: null, amount: 800, remark: '红包补发', status: 'failed', approvalStatus: 'none', appliedById: 1, approverId: null, approvedAt: null, approvalRemark: null, channelTransferNo: null, failReason: '收款账号不存在', attempts: 1, fundReservationId: 20003, version: 1, bizType: null, bizId: null, finishedAt: SEED, operatorName: '管理员', createdAt: SEED, updatedAt: SEED },
-  { id: 4, transferNo: 'TRF1700000000004', outTransferNo: 'TRF1700000000004', channel: 'wechat', appId: 1, channelConfigId: 1, currency: 'CNY', receiverAccount: 'oDEMO_openid_004', receiverName: '李四', amount: 180000, remark: '市场活动大额奖励', status: 'pending', approvalStatus: 'pending', appliedById: 2, approverId: null, approvedAt: null, approvalRemark: null, channelTransferNo: null, failReason: null, attempts: 0, fundReservationId: 20004, version: 0, bizType: 'activity_reward', bizId: 'ACT-4', finishedAt: null, operatorName: '财务经办', createdAt: SEED, updatedAt: SEED },
+  {
+    id: 1,
+    transferNo: 'TRF1700000000001',
+    outTransferNo: 'TRF1700000000001',
+    channel: 'wechat',
+    appId: 1,
+    channelConfigId: 1,
+    currency: 'CNY',
+    receiverAccount: 'oDEMO_openid_001',
+    receiverName: '张三',
+    amount: 5000,
+    remark: '活动奖励发放',
+    status: 'success',
+    approvalStatus: 'none',
+    appliedById: 1,
+    approverId: null,
+    approvedAt: null,
+    approvalRemark: null,
+    channelTransferNo: 'WXTRF202401010001',
+    failReason: null,
+    attempts: 1,
+    fundReservationId: 20001,
+    version: 1,
+    bizType: 'activity_reward',
+    bizId: 'ACT-1',
+    finishedAt: SEED,
+    operatorName: '管理员',
+    createdAt: SEED,
+    updatedAt: SEED,
+  },
+  {
+    id: 2,
+    transferNo: 'TRF1700000000002',
+    outTransferNo: 'TRF1700000000002',
+    channel: 'alipay',
+    appId: 3,
+    channelConfigId: 2,
+    currency: 'CNY',
+    receiverAccount: 'demo@alipay.com',
+    receiverName: null,
+    amount: 12000,
+    remark: '供应商结算',
+    status: 'processing',
+    approvalStatus: 'none',
+    appliedById: 1,
+    approverId: null,
+    approvedAt: null,
+    approvalRemark: null,
+    channelTransferNo: 'ALITRF202401010002',
+    failReason: null,
+    attempts: 1,
+    fundReservationId: 20002,
+    version: 0,
+    bizType: null,
+    bizId: null,
+    finishedAt: null,
+    operatorName: '管理员',
+    createdAt: SEED,
+    updatedAt: SEED,
+  },
+  {
+    id: 3,
+    transferNo: 'TRF1700000000003',
+    outTransferNo: 'TRF1700000000003',
+    channel: 'wechat',
+    appId: 1,
+    channelConfigId: 1,
+    currency: 'CNY',
+    receiverAccount: 'oDEMO_openid_003',
+    receiverName: null,
+    amount: 800,
+    remark: '红包补发',
+    status: 'failed',
+    approvalStatus: 'none',
+    appliedById: 1,
+    approverId: null,
+    approvedAt: null,
+    approvalRemark: null,
+    channelTransferNo: null,
+    failReason: '收款账号不存在',
+    attempts: 1,
+    fundReservationId: 20003,
+    version: 1,
+    bizType: null,
+    bizId: null,
+    finishedAt: SEED,
+    operatorName: '管理员',
+    createdAt: SEED,
+    updatedAt: SEED,
+  },
+  {
+    id: 4,
+    transferNo: 'TRF1700000000004',
+    outTransferNo: 'TRF1700000000004',
+    channel: 'wechat',
+    appId: 1,
+    channelConfigId: 1,
+    currency: 'CNY',
+    receiverAccount: 'oDEMO_openid_004',
+    receiverName: '李四',
+    amount: 180000,
+    remark: '市场活动大额奖励',
+    status: 'pending',
+    approvalStatus: 'pending',
+    appliedById: 2,
+    approverId: null,
+    approvedAt: null,
+    approvalRemark: null,
+    channelTransferNo: null,
+    failReason: null,
+    attempts: 0,
+    fundReservationId: 20004,
+    version: 0,
+    bizType: 'activity_reward',
+    bizId: 'ACT-4',
+    finishedAt: null,
+    operatorName: '财务经办',
+    createdAt: SEED,
+    updatedAt: SEED,
+  },
 ];
 let nextTransferId = 5;
 export { transfers as mockPaymentTransfers, links as mockPaymentLinks };
@@ -919,20 +1605,52 @@ const transferHandlers = [
       return existing ? ok(existing, '转账已受理') : conflict('幂等记录对应的转账单不存在', { status: 409 });
     }
     const app = apps.find((item) => item.id === body.applicationId && item.status === 'enabled');
-    const channelConfigId = body.channel === 'wechat' ? app?.wechatConfigId : body.channel === 'alipay' ? app?.alipayConfigId : app?.unionpayConfigId;
+    const channelConfigId =
+      body.channel === 'wechat'
+        ? app?.wechatConfigId
+        : body.channel === 'alipay'
+          ? app?.alipayConfigId
+          : app?.unionpayConfigId;
     if (!app || !channelConfigId) return badRequest('支付应用未绑定所选转账渠道');
     const now = mockDateTime();
     const needsApproval = body.amount >= 100_000;
     const item = withMockNumberingTransaction(() => {
-      const no = allocateMockBusinessNumber({ scene: 'payment.transfer', tenantId: null,
-        allocationKey: `app:${app.id}:request:${idempotencyKey}`, context: { requestHash } });
+      const no = allocateMockBusinessNumber({
+        scene: 'payment.transfer',
+        tenantId: null,
+        allocationKey: `app:${app.id}:request:${idempotencyKey}`,
+        context: { requestHash },
+      });
       const transferId = nextTransferId++;
       const item: PaymentTransfer = {
-        id: transferId, transferNo: no, outTransferNo: no, channel: body.channel, appId: app.id, channelConfigId, currency: body.currency, receiverAccount: body.receiverAccount,
-        receiverName: body.receiverName ?? null, amount: body.amount, remark, status: needsApproval ? 'pending' : 'success',
-        approvalStatus: needsApproval ? 'pending' : 'none', appliedById: 1, approverId: null, approvedAt: null, approvalRemark: null,
-        channelTransferNo: needsApproval ? null : `${body.channel === 'wechat' ? 'WXTRF' : 'ALITRF'}${Date.now()}`, failReason: null, attempts: needsApproval ? 0 : 1,
-        fundReservationId: 20000 + transferId, version: 0, bizType: body.bizType ?? null, bizId: body.bizId ?? null, finishedAt: needsApproval ? null : now, operatorName: '管理员', createdAt: now, updatedAt: now,
+        id: transferId,
+        transferNo: no,
+        outTransferNo: no,
+        channel: body.channel,
+        appId: app.id,
+        channelConfigId,
+        currency: body.currency,
+        receiverAccount: body.receiverAccount,
+        receiverName: body.receiverName ?? null,
+        amount: body.amount,
+        remark,
+        status: needsApproval ? 'pending' : 'success',
+        approvalStatus: needsApproval ? 'pending' : 'none',
+        appliedById: 1,
+        approverId: null,
+        approvedAt: null,
+        approvalRemark: null,
+        channelTransferNo: needsApproval ? null : `${body.channel === 'wechat' ? 'WXTRF' : 'ALITRF'}${Date.now()}`,
+        failReason: null,
+        attempts: needsApproval ? 0 : 1,
+        fundReservationId: 20000 + transferId,
+        version: 0,
+        bizType: body.bizType ?? null,
+        bizId: body.bizId ?? null,
+        finishedAt: needsApproval ? null : now,
+        operatorName: '管理员',
+        createdAt: now,
+        updatedAt: now,
       };
       transfers.push(item);
       attachMockBusinessNumber({ scene: 'payment.transfer', tenantId: null, number: no, businessKey: String(item.id) });
@@ -940,7 +1658,18 @@ const transferHandlers = [
     }, [transfers]);
     transferIdempotency.set(mapKey, { requestHash, transferId: item.id });
     if (!needsApproval) {
-      recordMockSystemJournal({ sourceType: 'payment.transfer', sourceId: item.transferNo, description: `转账出款 ${item.transferNo}`, appId: item.appId, channelConfigId: item.channelConfigId, currency: item.currency, lines: [{ accountCode: 'merchant_available', debitAmount: String(item.amount), memo: '扣减商户可用余额' }, { accountCode: 'provider_clearing', creditAmount: String(item.amount), memo: '渠道出款清算' }] });
+      recordMockSystemJournal({
+        sourceType: 'payment.transfer',
+        sourceId: item.transferNo,
+        description: `转账出款 ${item.transferNo}`,
+        appId: item.appId,
+        channelConfigId: item.channelConfigId,
+        currency: item.currency,
+        lines: [
+          { accountCode: 'merchant_available', debitAmount: String(item.amount), memo: '扣减商户可用余额' },
+          { accountCode: 'provider_clearing', creditAmount: String(item.amount), memo: '渠道出款清算' },
+        ],
+      });
     }
     return ok(item, needsApproval ? '转账申请已提交，等待审批' : '转账已受理');
   }),
@@ -960,7 +1689,18 @@ const transferHandlers = [
     t.finishedAt = now;
     t.updatedAt = now;
     t.version += 2;
-    recordMockSystemJournal({ sourceType: 'payment.transfer', sourceId: t.transferNo, description: `转账出款 ${t.transferNo}`, appId: t.appId, channelConfigId: t.channelConfigId, currency: t.currency, lines: [{ accountCode: 'merchant_available', debitAmount: String(t.amount), memo: '扣减商户可用余额' }, { accountCode: 'provider_clearing', creditAmount: String(t.amount), memo: '渠道出款清算' }] });
+    recordMockSystemJournal({
+      sourceType: 'payment.transfer',
+      sourceId: t.transferNo,
+      description: `转账出款 ${t.transferNo}`,
+      appId: t.appId,
+      channelConfigId: t.channelConfigId,
+      currency: t.currency,
+      lines: [
+        { accountCode: 'merchant_available', debitAmount: String(t.amount), memo: '扣减商户可用余额' },
+        { accountCode: 'provider_clearing', creditAmount: String(t.amount), memo: '渠道出款清算' },
+      ],
+    });
     return ok(t, '转账审批通过并已受理');
   }),
   mock(paymentTransferContract.reject, ({ params, body, ok }) => {
@@ -986,7 +1726,18 @@ const transferHandlers = [
       t.version += 1;
       t.finishedAt = mockDateTime();
       t.updatedAt = mockDateTime();
-      recordMockSystemJournal({ sourceType: 'payment.transfer', sourceId: t.transferNo, description: `转账出款 ${t.transferNo}`, appId: t.appId, channelConfigId: t.channelConfigId, currency: t.currency, lines: [{ accountCode: 'merchant_available', debitAmount: String(t.amount), memo: '扣减商户可用余额' }, { accountCode: 'provider_clearing', creditAmount: String(t.amount), memo: '渠道出款清算' }] });
+      recordMockSystemJournal({
+        sourceType: 'payment.transfer',
+        sourceId: t.transferNo,
+        description: `转账出款 ${t.transferNo}`,
+        appId: t.appId,
+        channelConfigId: t.channelConfigId,
+        currency: t.currency,
+        lines: [
+          { accountCode: 'merchant_available', debitAmount: String(t.amount), memo: '扣减商户可用余额' },
+          { accountCode: 'provider_clearing', creditAmount: String(t.amount), memo: '渠道出款清算' },
+        ],
+      });
     }
     return ok(t, '查单完成');
   }),

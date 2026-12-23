@@ -7,7 +7,8 @@ import { hostQueryOf } from './ops-hosts';
 export const serviceKeys = {
   lists: contractKey(systemdContract.list),
   /** 「可用性探测 + 服务清单」合并查询：list 操作的契约 key 追加区分段，与纯清单查询不共键；仍在 `lists` 前缀之下 */
-  list: (hostId: number | null) => [...contractKey(systemdContract.list, { query: hostQueryOf(hostId) }), 'with-availability'] as const,
+  list: (hostId: number | null) =>
+    [...contractKey(systemdContract.list, { query: hostQueryOf(hostId) }), 'with-availability'] as const,
 };
 
 /** 先探测 systemd 可用性，不可用时不再请求服务清单（Windows / 容器环境）（H5：组合两次契约请求） */

@@ -17,7 +17,14 @@ export const mpFansHandlers = [
       if (query.blacklisted !== undefined && f.blacklisted !== query.blacklisted) return false;
       return true;
     });
-    return ok(paginate(sortMockRows([...filtered].sort((a, b) => b.id - a.id), query)));
+    return ok(
+      paginate(
+        sortMockRows(
+          [...filtered].sort((a, b) => b.id - a.id),
+          query,
+        ),
+      ),
+    );
   }),
 
   mock(mpFanContract.sync, ({ body, ok }) => {
@@ -26,12 +33,14 @@ export const mpFansHandlers = [
   }),
 
   mock(mpFanContract.blacklist, ({ body, ok }) => {
-    for (const f of mockMpFans) if (f.accountId === body.accountId && body.openids.includes(f.openid)) f.blacklisted = true;
+    for (const f of mockMpFans)
+      if (f.accountId === body.accountId && body.openids.includes(f.openid)) f.blacklisted = true;
     return ok({ success: true, count: body.openids.length }, '已拉黑');
   }),
 
   mock(mpFanContract.unblacklist, ({ body, ok }) => {
-    for (const f of mockMpFans) if (f.accountId === body.accountId && body.openids.includes(f.openid)) f.blacklisted = false;
+    for (const f of mockMpFans)
+      if (f.accountId === body.accountId && body.openids.includes(f.openid)) f.blacklisted = false;
     return ok({ success: true, count: body.openids.length }, '已移出');
   }),
 

@@ -4,7 +4,14 @@ import { MicOff } from 'lucide-react';
 
 /** 单个参与者画面：有视频轨显示视频，否则显示头像 */
 export function MediaTile({
-  stream, name, avatar, muted, mirror, label, showAvatarFallback = true, audioOnly,
+  stream,
+  name,
+  avatar,
+  muted,
+  mirror,
+  label,
+  showAvatarFallback = true,
+  audioOnly,
 }: Readonly<{
   stream: MediaStream | null;
   name: string;
@@ -28,14 +35,28 @@ export function MediaTile({
   }, [stream]);
 
   return (
-    <div style={{ position: 'relative', width: '100%', height: '100%', background: '#1c1c20', borderRadius: 'var(--semi-border-radius-large)', overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+    <div
+      style={{
+        position: 'relative',
+        width: '100%',
+        height: '100%',
+        background: '#1c1c20',
+        borderRadius: 'var(--semi-border-radius-large)',
+        overflow: 'hidden',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}
+    >
       <video
         ref={videoRef}
         autoPlay
         playsInline
         muted={muted}
         style={{
-          width: '100%', height: '100%', objectFit: 'cover',
+          width: '100%',
+          height: '100%',
+          objectFit: 'cover',
           transform: mirror ? 'scaleX(-1)' : undefined,
           display: hasVideo ? 'block' : 'none',
         }}
@@ -46,7 +67,22 @@ export function MediaTile({
         </div>
       )}
       {label && (
-        <div style={{ position: 'absolute', left: 8, bottom: 8, display: 'flex', alignItems: 'center', gap: 4, padding: '2px 8px', borderRadius: 'var(--semi-border-radius-medium)', background: 'rgba(0,0,0,0.5)', color: '#fff', fontSize: 12, maxWidth: 'calc(100% - 16px)' }}>
+        <div
+          style={{
+            position: 'absolute',
+            left: 8,
+            bottom: 8,
+            display: 'flex',
+            alignItems: 'center',
+            gap: 4,
+            padding: '2px 8px',
+            borderRadius: 'var(--semi-border-radius-medium)',
+            background: 'rgba(0,0,0,0.5)',
+            color: '#fff',
+            fontSize: 12,
+            maxWidth: 'calc(100% - 16px)',
+          }}
+        >
           {audioOnly && <MicOff size={12} />}
           <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{label}</span>
         </div>

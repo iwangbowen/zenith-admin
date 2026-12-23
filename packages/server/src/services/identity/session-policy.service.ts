@@ -42,11 +42,14 @@ export async function loadSessionPolicy(tenantId: number | null): Promise<Sessio
 }
 
 /** 参与并发统计的既有会话：排除模拟会话与新登录自身；按终端分别计算时只看同类终端 */
-function countedSessions(sessions: SessionInfo[], policy: SessionConcurrencyPolicy, client: SessionClientKind, exceptTokenId?: string): SessionInfo[] {
-  return sessions.filter((s) =>
-    s.tokenId !== exceptTokenId
-    && !s.impersonatorId
-    && (policy.scope === 'global' || s.client === client),
+function countedSessions(
+  sessions: SessionInfo[],
+  policy: SessionConcurrencyPolicy,
+  client: SessionClientKind,
+  exceptTokenId?: string,
+): SessionInfo[] {
+  return sessions.filter(
+    (s) => s.tokenId !== exceptTokenId && !s.impersonatorId && (policy.scope === 'global' || s.client === client),
   );
 }
 
@@ -58,7 +61,7 @@ export async function findConflictingSessions(
   login: { userId: number; tenantId: number | null; client: SessionClientKind },
   policy?: SessionConcurrencyPolicy,
 ): Promise<SessionInfo[]> {
-  const effective = policy ?? await loadSessionPolicy(login.tenantId);
+  const effective = policy ?? (await loadSessionPolicy(login.tenantId));
   if (effective.maxSessions === 0 || effective.exceedAction !== 'reject-new') return [];
   const existing = countedSessions(await listUserSessions(login.userId), effective, login.client);
   return existing.length >= effective.maxSessions ? existing : [];
@@ -93,12 +96,13 @@ export async function enforceSessionLimit(
   login: NewLoginContext,
   options: { policy?: SessionConcurrencyPolicy; evictAll?: boolean } = {},
 ): Promise<SessionInfo[]> {
-  const policy = options.policy ?? await loadSessionPolicy(login.tenantId);
+  const policy = options.policy ?? (await loadSessionPolicy(login.tenantId));
   if (policy.maxSessions === 0 && !options.evictAll) return [];
   if (policy.exceedAction === 'reject-new' && !options.evictAll) return [];
 
-  const others = countedSessions(await listUserSessions(login.userId), policy, login.client, login.tokenId)
-    .sort((a, b) => a.loginAt.getTime() - b.loginAt.getTime());
+  const others = countedSessions(await listUserSessions(login.userId), policy, login.client, login.tokenId).sort(
+    (a, b) => a.loginAt.getTime() - b.loginAt.getTime(),
+  );
   const excess = options.evictAll ? others.length : others.length + 1 - policy.maxSessions;
   if (excess <= 0) return [];
   const victims = others.slice(0, excess);

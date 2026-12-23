@@ -50,18 +50,19 @@ export const iotDevicesExportDefinition = defineExport<Record<string, unknown>, 
   countRows: async (query) => db.$count(iotDevices, buildIotDeviceExportWhere(normalizeQuery(query))),
   streamRows: async (query) => {
     const normalizedQuery = normalizeQuery(query);
-    const rows = await db.select({
-      id: iotDevices.id,
-      sn: iotDevices.sn,
-      name: iotDevices.name,
-      productName: iotProducts.name,
-      status: iotDevices.status,
-      firmwareVersion: iotDevices.firmwareVersion,
-      activatedAt: iotDevices.activatedAt,
-      lastSeenAt: iotDevices.lastSeenAt,
-      remark: iotDevices.remark,
-      createdAt: iotDevices.createdAt,
-    })
+    const rows = await db
+      .select({
+        id: iotDevices.id,
+        sn: iotDevices.sn,
+        name: iotDevices.name,
+        productName: iotProducts.name,
+        status: iotDevices.status,
+        firmwareVersion: iotDevices.firmwareVersion,
+        activatedAt: iotDevices.activatedAt,
+        lastSeenAt: iotDevices.lastSeenAt,
+        remark: iotDevices.remark,
+        createdAt: iotDevices.createdAt,
+      })
       .from(iotDevices)
       .leftJoin(iotProducts, eq(iotDevices.productId, iotProducts.id))
       .where(buildIotDeviceExportWhere(normalizedQuery))

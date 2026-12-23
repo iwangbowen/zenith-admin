@@ -80,9 +80,11 @@ export function selectRateLimitRule<T extends RateLimitMatchPolicy>(
   for (const rule of rules) {
     if (!rule.enabled || (rule.keyType === 'user') !== identityStage) continue;
     if (!rateLimitMatches(rule, method, path)) continue;
-    if (!selected
-      || rule.priority > selected.priority
-      || (rule.priority === selected.priority && rule.name.localeCompare(selected.name) < 0)) {
+    if (
+      !selected ||
+      rule.priority > selected.priority ||
+      (rule.priority === selected.priority && rule.name.localeCompare(selected.name) < 0)
+    ) {
       selected = rule;
     }
   }

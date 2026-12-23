@@ -1,9 +1,19 @@
 import { memo, useEffect, useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
-  Background, Controls, MarkerType, Handle, Position, ReactFlowProvider,
-  useNodesState, useEdgesState, useReactFlow, useUpdateNodeInternals,
-  type Node as RFNode, type Edge as RFEdge, type NodeProps,
+  Background,
+  Controls,
+  MarkerType,
+  Handle,
+  Position,
+  ReactFlowProvider,
+  useNodesState,
+  useEdgesState,
+  useReactFlow,
+  useUpdateNodeInternals,
+  type Node as RFNode,
+  type Edge as RFEdge,
+  type NodeProps,
 } from '@xyflow/react';
 import { Badge, Empty, Spin, Tag, Typography } from '@douyinfe/semi-ui';
 import { ConfigurableTable } from '@/components/ConfigurableTable';
@@ -50,29 +60,57 @@ const TopoNode = memo(({ data }: NodeProps) => {
         padding: '0 10px',
       }}
     >
-      {!d.isGateway && <Handle type="target" position={Position.Top} style={{ background: 'var(--semi-color-primary)', width: 6, height: 6 }} />}
-      {d.isGateway && <Handle type="source" position={Position.Bottom} style={{ background: 'var(--semi-color-primary)', width: 6, height: 6 }} />}
+      {!d.isGateway && (
+        <Handle
+          type="target"
+          position={Position.Top}
+          style={{ background: 'var(--semi-color-primary)', width: 6, height: 6 }}
+        />
+      )}
+      {d.isGateway && (
+        <Handle
+          type="source"
+          position={Position.Bottom}
+          style={{ background: 'var(--semi-color-primary)', width: 6, height: 6 }}
+        />
+      )}
       <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-        <span style={{
-          width: 8, height: 8, borderRadius: '50%', flexShrink: 0,
-          background: d.online ? 'var(--semi-color-success)' : 'var(--semi-color-text-3)',
-        }} />
-        <span style={{
-          fontSize: 13, fontWeight: 600, color: 'var(--semi-color-text-0)',
-          whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
-        }}>
+        <span
+          style={{
+            width: 8,
+            height: 8,
+            borderRadius: '50%',
+            flexShrink: 0,
+            background: d.online ? 'var(--semi-color-success)' : 'var(--semi-color-text-3)',
+          }}
+        />
+        <span
+          style={{
+            fontSize: 13,
+            fontWeight: 600,
+            color: 'var(--semi-color-text-0)',
+            whiteSpace: 'nowrap',
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+          }}
+        >
           {d.label}
         </span>
-        {d.firingAlarmCount > 0 && (
-          <Badge count={d.firingAlarmCount} type="danger" style={{ flexShrink: 0 }} />
-        )}
+        {d.firingAlarmCount > 0 && <Badge count={d.firingAlarmCount} type="danger" style={{ flexShrink: 0 }} />}
       </div>
-      <div style={{
-        fontSize: 10, color: 'var(--semi-color-text-2)', marginTop: 2,
-        fontFamily: 'var(--semi-font-family-mono, monospace)',
-        whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
-      }}>
-        {d.sn}{d.disabled ? '（已禁用）' : ''}
+      <div
+        style={{
+          fontSize: 10,
+          color: 'var(--semi-color-text-2)',
+          marginTop: 2,
+          fontFamily: 'var(--semi-font-family-mono, monospace)',
+          whiteSpace: 'nowrap',
+          overflow: 'hidden',
+          textOverflow: 'ellipsis',
+        }}
+      >
+        {d.sn}
+        {d.disabled ? '（已禁用）' : ''}
       </div>
     </div>
   );
@@ -82,7 +120,12 @@ TopoNode.displayName = 'TopoNode';
 const nodeTypes = { topo: TopoNode };
 
 function layoutTopology(nodes: RFNode[], edges: RFEdge[]): RFNode[] {
-  return layoutWithDagre(nodes, edges, { rankdir: 'TB', nodesep: 24, ranksep: 70, nodeSize: { width: NODE_WIDTH, height: NODE_HEIGHT } });
+  return layoutWithDagre(nodes, edges, {
+    rankdir: 'TB',
+    nodesep: 24,
+    ranksep: 70,
+    nodeSize: { width: NODE_WIDTH, height: NODE_HEIGHT },
+  });
 }
 
 interface IotTopologyViewProps {
@@ -155,7 +198,10 @@ function IotTopologyGraph({ deviceId, onOpenChild }: Readonly<IotTopologyViewPro
         strokeWidth: 1.4,
         ...(c.online ? {} : { strokeDasharray: '6 4' }),
       },
-      markerEnd: { type: MarkerType.ArrowClosed, color: c.online ? 'var(--semi-color-success)' : 'var(--semi-color-text-3)' },
+      markerEnd: {
+        type: MarkerType.ArrowClosed,
+        color: c.online ? 'var(--semi-color-success)' : 'var(--semi-color-text-3)',
+      },
     }));
     return { baseNodes: [gatewayNode, ...childNodes], baseEdges: edges };
   }, [topology]);
@@ -183,30 +229,59 @@ function IotTopologyGraph({ deviceId, onOpenChild }: Readonly<IotTopologyViewPro
   }, [ready, laidOutNodes, updateNodeInternals, fitView]);
 
   if (topologyQuery.isLoading) {
-    return <div style={{ padding: '48px 0', textAlign: 'center' }}><Spin size="large" /></div>;
+    return (
+      <div style={{ padding: '48px 0', textAlign: 'center' }}>
+        <Spin size="large" />
+      </div>
+    );
   }
   if (!topology) return null;
   if (topology.children.length === 0) {
-    return <Empty description="该网关下还没有子设备；在设备管理中注册子设备并指定所属网关" style={{ padding: '48px 0' }} />;
+    return (
+      <Empty description="该网关下还没有子设备；在设备管理中注册子设备并指定所属网关" style={{ padding: '48px 0' }} />
+    );
   }
   if (topology.children.length > GRAPH_MAX_CHILDREN) {
-    return <TopologyTable childrenRows={topology.children} onOpenChild={onOpenChild} onRefresh={topologyQuery.refetch} refreshLoading={topologyQuery.isFetching} />;
+    return (
+      <TopologyTable
+        childrenRows={topology.children}
+        onOpenChild={onOpenChild}
+        onRefresh={topologyQuery.refetch}
+        refreshLoading={topologyQuery.isFetching}
+      />
+    );
   }
 
   return (
-    <div style={{
-      width: '100%', height: 420, border: '1px solid var(--semi-color-border)',
-      borderRadius: 'var(--semi-border-radius-medium)', background: 'var(--surface-card)',
-      display: 'flex', flexDirection: 'column',
-    }}>
-      <div style={{
-        padding: '6px 10px', borderBottom: '1px solid var(--semi-color-border)',
-        background: 'var(--semi-color-fill-0)', flexShrink: 0,
-        display: 'flex', alignItems: 'center', gap: 12,
-      }}>
-        <Tag size="small" color="green">在线 {topology.children.filter((c) => c.online).length}</Tag>
+    <div
+      style={{
+        width: '100%',
+        height: 420,
+        border: '1px solid var(--semi-color-border)',
+        borderRadius: 'var(--semi-border-radius-medium)',
+        background: 'var(--surface-card)',
+        display: 'flex',
+        flexDirection: 'column',
+      }}
+    >
+      <div
+        style={{
+          padding: '6px 10px',
+          borderBottom: '1px solid var(--semi-color-border)',
+          background: 'var(--semi-color-fill-0)',
+          flexShrink: 0,
+          display: 'flex',
+          alignItems: 'center',
+          gap: 12,
+        }}
+      >
+        <Tag size="small" color="green">
+          在线 {topology.children.filter((c) => c.online).length}
+        </Tag>
         <Tag size="small">离线 {topology.children.filter((c) => !c.online).length}</Tag>
-        <Text type="tertiary" size="small" style={{ marginLeft: 'auto' }}>实线 = 在线，虚线 = 离线；点击子设备打开详情</Text>
+        <Text type="tertiary" size="small" style={{ marginLeft: 'auto' }}>
+          实线 = 在线，虚线 = 离线；点击子设备打开详情
+        </Text>
       </div>
       {ready ? (
         <ThemedReactFlow
@@ -237,7 +312,12 @@ function IotTopologyGraph({ deviceId, onOpenChild }: Readonly<IotTopologyViewPro
 }
 
 /** 规模兜底：子设备过多时用表格呈现（同一数据源） */
-function TopologyTable({ childrenRows, onOpenChild, onRefresh, refreshLoading }: Readonly<{
+function TopologyTable({
+  childrenRows,
+  onOpenChild,
+  onRefresh,
+  refreshLoading,
+}: Readonly<{
   childrenRows: IotTopologyChild[];
   onOpenChild?: (childDeviceId: number) => void;
   onRefresh: () => void;
@@ -245,17 +325,32 @@ function TopologyTable({ childrenRows, onOpenChild, onRefresh, refreshLoading }:
 }>) {
   const columns: ColumnProps<IotTopologyChild>[] = [
     {
-      title: '状态', dataIndex: 'online', width: 80,
-      render: (v: boolean) => <Tag size="small" color={v ? 'green' : 'grey'}>{v ? '在线' : '离线'}</Tag>,
+      title: '状态',
+      dataIndex: 'online',
+      width: 80,
+      render: (v: boolean) => (
+        <Tag size="small" color={v ? 'green' : 'grey'}>
+          {v ? '在线' : '离线'}
+        </Tag>
+      ),
     },
     { title: '设备名称', dataIndex: 'name', minWidth: 180 },
     {
-      title: 'SN', dataIndex: 'sn', width: 200,
-      render: (v: string) => <Text type="tertiary" size="small" style={{ whiteSpace: 'nowrap' }}>{v}</Text>,
+      title: 'SN',
+      dataIndex: 'sn',
+      width: 200,
+      render: (v: string) => (
+        <Text type="tertiary" size="small" style={{ whiteSpace: 'nowrap' }}>
+          {v}
+        </Text>
+      ),
     },
     {
-      title: '活跃告警', dataIndex: 'firingAlarmCount', width: 90, align: 'right',
-      render: (v: number) => v > 0 ? <Text type="danger">{v}</Text> : EMPTY_PLACEHOLDER,
+      title: '活跃告警',
+      dataIndex: 'firingAlarmCount',
+      width: 90,
+      align: 'right',
+      render: (v: number) => (v > 0 ? <Text type="danger">{v}</Text> : EMPTY_PLACEHOLDER),
     },
     dateTimeColumn<IotTopologyChild>('最后在线', 'lastSeenAt'),
   ];

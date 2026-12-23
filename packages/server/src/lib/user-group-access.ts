@@ -64,9 +64,7 @@ export function extractEnabledGroupRoles<TRole extends { status: string }>(
   memberships: ReadonlyArray<GroupRoleMembership<TRole>> | undefined | null,
 ): { roles: TRole[]; groups: Array<{ id: number; name: string }> } {
   const enabled = (memberships ?? []).filter((m) => m.group.status === 'enabled');
-  const roles = enabled
-    .flatMap((m) => m.group.groupRoles.map((gr) => gr.role))
-    .filter((r) => r.status === 'enabled');
+  const roles = enabled.flatMap((m) => m.group.groupRoles.map((gr) => gr.role)).filter((r) => r.status === 'enabled');
   const groups = enabled
     .filter((m) => m.group.groupRoles.length > 0)
     .map((m) => ({ id: m.group.id, name: m.group.name }));
@@ -77,10 +75,7 @@ export function extractEnabledGroupRoles<TRole extends { status: string }>(
  * 用户组 → 成员用户 ID 展开：只返回**启用组**里的**启用用户**。
  * 工作流审批人解析、缓存失效范围计算等场景共用。
  */
-export async function resolveGroupMemberUserIds(
-  groupIds: readonly number[],
-  exec: DbExecutor = db,
-): Promise<number[]> {
+export async function resolveGroupMemberUserIds(groupIds: readonly number[], exec: DbExecutor = db): Promise<number[]> {
   const uniq = uniquePositiveInts(groupIds);
   if (uniq.length === 0) return [];
   const rows = await exec
@@ -88,11 +83,7 @@ export async function resolveGroupMemberUserIds(
     .from(userGroupMembers)
     .innerJoin(users, eq(users.id, userGroupMembers.userId))
     .innerJoin(userGroups, eq(userGroups.id, userGroupMembers.groupId))
-    .where(and(
-      inArray(userGroupMembers.groupId, uniq),
-      eq(users.status, 'enabled'),
-      eq(userGroups.status, 'enabled'),
-    ));
+    .where(and(inArray(userGroupMembers.groupId, uniq), eq(users.status, 'enabled'), eq(userGroups.status, 'enabled')));
   return [...new Set(rows.map((r) => r.id))];
 }
 
@@ -102,6 +93,12 @@ export async function getUserEnabledGroupIds(userId: number, tenantId?: number |
     .select({ groupId: userGroupMembers.groupId })
     .from(userGroupMembers)
     .innerJoin(userGroups, eq(userGroups.id, userGroupMembers.groupId))
-    .where(and(eq(userGroupMembers.userId, userId), eq(userGroups.status, 'enabled'), optionalExactTenantCondition(userGroups.tenantId, tenantId)));
+    .where(
+      and(
+        eq(userGroupMembers.userId, userId),
+        eq(userGroups.status, 'enabled'),
+        optionalExactTenantCondition(userGroups.tenantId, tenantId),
+      ),
+    );
   return rows.map((r) => r.groupId);
 }

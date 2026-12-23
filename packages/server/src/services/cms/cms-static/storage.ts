@@ -7,7 +7,13 @@ import { recordCmsPublishArtifact } from '../cms-publish-artifact-tracker';
 import { cmsBuildArtifactFile, ensureCmsBuildArtifactDirectory } from '../cms-release-build-artifacts';
 import { assertCmsStaticWriteFence } from '../cms-site-publish-lock.service';
 // ─── 静态目录 ─────────────────────────────────────────────────────────────────
-import { CMS_STATIC_ROOT, isStrictlyWithin, pathToStaticFile, resolveStaticFile, siteStaticDir } from '../cms-static-path';
+import {
+  CMS_STATIC_ROOT,
+  isStrictlyWithin,
+  pathToStaticFile,
+  resolveStaticFile,
+  siteStaticDir,
+} from '../cms-static-path';
 
 export async function readStaticFile(siteCode: string, relPath: string): Promise<string | null> {
   const abs = resolveStaticFile(siteCode, relPath);
@@ -28,23 +34,27 @@ export async function writeStaticFile(siteCode: string, relPath: string, html: s
   await ensureCmsBuildArtifactDirectory(abs);
   const tmp = `${abs}.${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2)}.tmp`;
   let previous: Buffer | null = null;
-  try { previous = await fs.readFile(abs); } catch { /* no previous artifact */ }
+  try {
+    previous = await fs.readFile(abs);
+  } catch {
+    /* no previous artifact */
+  }
   let renamed = false;
   try {
     await fs.writeFile(tmp, html, 'utf8');
     await assertCmsStaticWriteFence();
-   await fs.rename(tmp, abs);
+    await fs.rename(tmp, abs);
     renamed = true;
     buildWriteCollector.getStore()?.add(normalizeStaticRelPath(relPath));
     targetWriteCollector.getStore()?.add(normalizeStaticRelPath(relPath));
     await recordCmsPublishArtifact({ relPath, status: 'generated', content: html });
- } catch (error) {
-   await fs.rm(tmp, { force: true }).catch(() => undefined);
+  } catch (error) {
+    await fs.rm(tmp, { force: true }).catch(() => undefined);
     if (renamed) {
       if (previous) await fs.writeFile(abs, previous).catch(() => undefined);
       else await fs.rm(abs, { force: true }).catch(() => undefined);
     }
-   await recordCmsPublishArtifact({
+    await recordCmsPublishArtifact({
       relPath,
       status: 'failed',
       error: error instanceof Error ? error.message : '写入静态产物失败',
@@ -123,7 +133,7 @@ async function listSiteStaticFiles(dir: string, prefix = ''): Promise<string[]> 
   const files: string[] = [];
   for (const entry of entries) {
     const rel = prefix ? `${prefix}/${entry.name}` : entry.name;
-    if (entry.isDirectory()) files.push(...await listSiteStaticFiles(path.join(dir, entry.name), rel));
+    if (entry.isDirectory()) files.push(...(await listSiteStaticFiles(path.join(dir, entry.name), rel)));
     else if (entry.isFile()) files.push(rel);
   }
   return files;

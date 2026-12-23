@@ -40,12 +40,19 @@ vi.mock('../../lib/tenant', async () => {
     tenantScope: () => undefined,
     getEffectiveTenantId: () => 11,
     isPlatformAdmin: () => false,
-    exactTenantCondition: (column: Parameters<typeof eq>[0], tenantId: number | null) => (tenantId == null ? isNull(column) : eq(column, tenantId)),
+    exactTenantCondition: (column: Parameters<typeof eq>[0], tenantId: number | null) =>
+      tenantId == null ? isNull(column) : eq(column, tenantId),
   };
 });
 
 vi.mock('../../lib/analytics-helpers', () => ({
-  parseClientEnv: () => ({ browser: 'Chrome', browserVersion: '1', os: 'Windows', osVersion: '1', deviceType: 'desktop' }),
+  parseClientEnv: () => ({
+    browser: 'Chrome',
+    browserVersion: '1',
+    os: 'Windows',
+    osVersion: '1',
+    deviceType: 'desktop',
+  }),
   lookupIpGeo: () => ({ country: '中国', region: '北京', city: '北京' }),
   anonymizeIpAddr: (ip: string) => ip,
   clampDays: (_value: unknown, fallback: number) => fallback,
@@ -59,7 +66,19 @@ vi.mock('../../lib/analytics-helpers', () => ({
 }));
 
 vi.mock('./analytics-event-meta.service', () => ({ touchEventMeta }));
-vi.mock('./analytics-settings.service', () => ({ getIngestPolicy: async () => ({ enabled: true, respectDnt: false, trackPageviews: true, trackClicks: true, trackPerformance: true, trackApi: true, trackErrors: true, blacklistPaths: [], anonymizeIp: false }) }));
+vi.mock('./analytics-settings.service', () => ({
+  getIngestPolicy: async () => ({
+    enabled: true,
+    respectDnt: false,
+    trackPageviews: true,
+    trackClicks: true,
+    trackPerformance: true,
+    trackApi: true,
+    trackErrors: true,
+    blacklistPaths: [],
+    anonymizeIp: false,
+  }),
+}));
 vi.mock('./analytics-governance.service', () => ({
   evaluateEvents,
   recordQualityIssue,
@@ -68,13 +87,17 @@ vi.mock('./analytics-governance.service', () => ({
 vi.mock('./analytics-sites.service', () => ({
   resolveSiteByKey,
   isSiteOriginAllowed: (origin: string | null | undefined, allowedOrigins: string[] | null | undefined) => {
-    const whitelist = allowedOrigins?.map((value) => value.trim().replace(/\/+$/, '').toLowerCase()).filter(Boolean) ?? [];
+    const whitelist =
+      allowedOrigins?.map((value) => value.trim().replace(/\/+$/, '').toLowerCase()).filter(Boolean) ?? [];
     if (whitelist.length === 0) return true;
     if (!origin) return false;
     return whitelist.includes(origin.trim().replace(/\/+$/, '').toLowerCase());
   },
 }));
-vi.mock('./analytics-quota.service', () => ({ checkAndConsumeSiteQuota, refundSiteQuota: vi.fn(async () => undefined) }));
+vi.mock('./analytics-quota.service', () => ({
+  checkAndConsumeSiteQuota,
+  refundSiteQuota: vi.fn(async () => undefined),
+}));
 vi.mock('../../lib/ws-manager', () => ({ broadcast: vi.fn() }));
 
 import { batchInsertEvents } from './analytics.service';
@@ -99,10 +122,14 @@ describe('batchInsertEvents — site origin and quota guards', () => {
       dailyEventQuota: 10,
     });
     evaluateEvents.mockResolvedValue({ accepted: [event], pendingSchemaIssues: [] });
-    transaction.mockImplementation(async (callback: (tx: { insert: typeof txInsert; update: typeof txUpdate }) => Promise<unknown>) =>
-      callback({ insert: txInsert, update: txUpdate }));
+    transaction.mockImplementation(
+      async (callback: (tx: { insert: typeof txInsert; update: typeof txUpdate }) => Promise<unknown>) =>
+        callback({ insert: txInsert, update: txUpdate }),
+    );
     txInsert
-      .mockReturnValueOnce({ values: () => ({ onConflictDoNothing: () => ({ returning: async () => [{ eventId: event.eventId }] }) }) })
+      .mockReturnValueOnce({
+        values: () => ({ onConflictDoNothing: () => ({ returning: async () => [{ eventId: event.eventId }] }) }),
+      })
       .mockReturnValueOnce({ values: () => ({ onConflictDoUpdate: async () => undefined }) })
       .mockReturnValueOnce({ values: () => ({ onConflictDoNothing: async () => undefined }) });
     txUpdate.mockReturnValue({ set: () => ({ where: async () => undefined }) });
@@ -110,7 +137,12 @@ describe('batchInsertEvents — site origin and quota guards', () => {
   });
 
   it('silently rejects an anonymous site batch when Origin is not whitelisted', async () => {
-    await batchInsertEvents([event], { ip: '127.0.0.1', ua: 'test', siteKey: 'zk_site', origin: 'https://evil.example/' });
+    await batchInsertEvents([event], {
+      ip: '127.0.0.1',
+      ua: 'test',
+      siteKey: 'zk_site',
+      origin: 'https://evil.example/',
+    });
 
     expect(transaction).not.toHaveBeenCalled();
     expect(evaluateEvents).not.toHaveBeenCalled();
@@ -120,7 +152,12 @@ describe('batchInsertEvents — site origin and quota guards', () => {
   it('silently rejects and records quota_exceeded when the fresh insert count exceeds daily site quota', async () => {
     checkAndConsumeSiteQuota.mockResolvedValue({ allowed: false, current: 10 });
 
-    await batchInsertEvents([event], { ip: '127.0.0.1', ua: 'test', siteKey: 'zk_site', origin: 'https://allowed.example/' });
+    await batchInsertEvents([event], {
+      ip: '127.0.0.1',
+      ua: 'test',
+      siteKey: 'zk_site',
+      origin: 'https://allowed.example/',
+    });
 
     expect(checkAndConsumeSiteQuota).toHaveBeenCalledWith(7, 10, 1);
     expect(recordQualityIssue).toHaveBeenCalledWith(11, 'checkout', 'quota_exceeded');

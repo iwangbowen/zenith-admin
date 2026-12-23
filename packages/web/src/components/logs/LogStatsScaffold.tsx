@@ -14,7 +14,9 @@ export const LOG_STATS_DAYS_OPTIONS = [
 export const WEEKDAY_LABELS = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
 
 /** 日统计按周一 … 周日归桶（本地时区取周几），登录 / 操作日志的周分布柱图共用 */
-export function weekdayBuckets(dailyStats: readonly { date: string; count: number }[] | null | undefined): { name: string; count: number }[] {
+export function weekdayBuckets(
+  dailyStats: readonly { date: string; count: number }[] | null | undefined,
+): { name: string; count: number }[] {
   const buckets = new Array<number>(7).fill(0);
   for (const d of dailyStats ?? []) {
     buckets[(dayjs(d.date).day() + 6) % 7] += d.count;
@@ -34,9 +36,7 @@ export function deltaOf(current: number, prev: number): number | null {
 
 /** 成功率百分比：无汇总或总数为 0 时不展示。 */
 export function calcSuccessRate(summary: SuccessRateSummary | null | undefined): string | null {
-  return summary == null || summary.total === 0
-    ? null
-    : ((summary.successCount / summary.total) * 100).toFixed(1);
+  return summary == null || summary.total === 0 ? null : ((summary.successCount / summary.total) * 100).toFixed(1);
 }
 
 /** 成功率环比：两个周期都有数据才展示比率差。 */
@@ -55,7 +55,7 @@ export function LogStatsSkeleton() {
     <Skeleton
       loading
       active
-      placeholder={(
+      placeholder={
         <>
           <StatGrid style={{ marginBottom: 16 }}>
             {Array.from({ length: 4 }, (_, i) => `sk-stat-${i}`).map((key) => (
@@ -78,8 +78,10 @@ export function LogStatsSkeleton() {
             ))}
           </div>
         </>
-      )}
-    >{null}</Skeleton>
+      }
+    >
+      {null}
+    </Skeleton>
   );
 }
 
@@ -97,28 +99,29 @@ export function LogStatsScaffold({ days, onDaysChange, loading, fetching, childr
       <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 16 }}>
         <Select value={days} onChange={(v) => onDaysChange(v as number)} style={{ width: 140 }}>
           {LOG_STATS_DAYS_OPTIONS.map((o) => (
-            <Select.Option key={o.value} value={o.value}>{o.label}</Select.Option>
+            <Select.Option key={o.value} value={o.value}>
+              {o.label}
+            </Select.Option>
           ))}
         </Select>
       </div>
 
-      {loading ? <LogStatsSkeleton /> : (
-      <Spin spinning={fetching}>
-        {children}
-      </Spin>
-      )}
+      {loading ? <LogStatsSkeleton /> : <Spin spinning={fetching}>{children}</Spin>}
     </div>
   );
 }
 
-export function ChartPanel({ title, children, danger }: Readonly<{ title: ReactNode; children: ReactNode; danger?: boolean }>) {
+export function ChartPanel({
+  title,
+  children,
+  danger,
+}: Readonly<{ title: ReactNode; children: ReactNode; danger?: boolean }>) {
   return (
     <div className="zx-panel">
-      <div style={{ ...sectionTitleStyle, color: danger ? 'var(--semi-color-danger)' : sectionTitleStyle.color }}>{title}</div>
+      <div style={{ ...sectionTitleStyle, color: danger ? 'var(--semi-color-danger)' : sectionTitleStyle.color }}>
+        {title}
+      </div>
       {children}
     </div>
   );
 }
-
-
-

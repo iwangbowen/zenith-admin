@@ -23,16 +23,10 @@ export function useDictItems(code: string) {
   const options = useMemo(() => items.map((item) => ({ value: item.value, label: item.label })), [items]);
 
   /** 根据 value 查找 label */
-  const getLabel = useCallback(
-    (value: string) => items.find((i) => i.value === value)?.label ?? value,
-    [items],
-  );
+  const getLabel = useCallback((value: string) => items.find((i) => i.value === value)?.label ?? value, [items]);
 
   /** 根据 value 查找 color */
-  const getColor = useCallback(
-    (value: string) => items.find((i) => i.value === value)?.color,
-    [items],
-  );
+  const getColor = useCallback((value: string) => items.find((i) => i.value === value)?.color, [items]);
 
   return { items, options, loading: !!code && isPending, getLabel, getColor };
 }

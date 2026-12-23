@@ -28,18 +28,36 @@ export async function dispatchDriveExpiryReminders(): Promise<{ shares: number; 
   const now = new Date();
   const until = new Date(now.getTime() + 720 * 3_600_000);
 
-  const shares = await db.select().from(driveShareLinks).where(and(
-    eq(driveShareLinks.enabled, true), isNull(driveShareLinks.revokedAt),
-    gt(driveShareLinks.expireAt, now), lte(driveShareLinks.expireAt, until),
-  )).limit(500);
-  const grants = await db.select().from(driveNodePermissions).where(and(
-    eq(driveNodePermissions.subjectType, 'user'),
-    gt(driveNodePermissions.expireAt, now), lte(driveNodePermissions.expireAt, until),
-  )).limit(500);
+  const shares = await db
+    .select()
+    .from(driveShareLinks)
+    .where(
+      and(
+        eq(driveShareLinks.enabled, true),
+        isNull(driveShareLinks.revokedAt),
+        gt(driveShareLinks.expireAt, now),
+        lte(driveShareLinks.expireAt, until),
+      ),
+    )
+    .limit(500);
+  const grants = await db
+    .select()
+    .from(driveNodePermissions)
+    .where(
+      and(
+        eq(driveNodePermissions.subjectType, 'user'),
+        gt(driveNodePermissions.expireAt, now),
+        lte(driveNodePermissions.expireAt, until),
+      ),
+    )
+    .limit(500);
 
   const nodeIds = [...new Set([...shares.map((s) => s.nodeId), ...grants.map((g) => g.nodeId)])];
   const nodes = nodeIds.length
-    ? await db.select().from(driveNodes).where(and(inArray(driveNodes.id, nodeIds), isNull(driveNodes.deletedAt)))
+    ? await db
+        .select()
+        .from(driveNodes)
+        .where(and(inArray(driveNodes.id, nodeIds), isNull(driveNodes.deletedAt)))
     : [];
   const nodeMap = new Map(nodes.map((n) => [n.id, n]));
   const withinWindow = async (tenantId: number | null, expireAt: Date | null) => {
@@ -51,7 +69,7 @@ export async function dispatchDriveExpiryReminders(): Promise<{ shares: number; 
   let shareCount = 0;
   for (const share of shares) {
     const node = nodeMap.get(share.nodeId);
-    if (!node || !await withinWindow(share.tenantId ?? null, share.expireAt)) continue;
+    if (!node || !(await withinWindow(share.tenantId ?? null, share.expireAt))) continue;
     try {
       await notifyShareExpiring(share, node);
       shareCount += 1;
@@ -62,9 +80,18 @@ export async function dispatchDriveExpiryReminders(): Promise<{ shares: number; 
   let grantCount = 0;
   for (const grant of grants) {
     const node = nodeMap.get(grant.nodeId);
-    if (!node || !grant.expireAt || !await withinWindow(grant.tenantId ?? null, grant.expireAt)) continue;
+    if (!node || !grant.expireAt || !(await withinWindow(grant.tenantId ?? null, grant.expireAt))) continue;
     try {
-      await notifyGrantExpiring({ id: grant.id, subjectId: grant.subjectId, role: grant.role, expireAt: grant.expireAt, tenantId: grant.tenantId ?? null }, node);
+      await notifyGrantExpiring(
+        {
+          id: grant.id,
+          subjectId: grant.subjectId,
+          role: grant.role,
+          expireAt: grant.expireAt,
+          tenantId: grant.tenantId ?? null,
+        },
+        node,
+      );
       grantCount += 1;
     } catch (err) {
       logger.warn({ err, grantId: grant.id }, 'drive: 临时授权到期提醒失败');

@@ -5,7 +5,11 @@ const CARD = {
   baseScore: 300,
   variables: [
     {
-      key: 'age', label: '年龄', expr: 'form.age', type: 'number' as const, weight: 2,
+      key: 'age',
+      label: '年龄',
+      expr: 'form.age',
+      type: 'number' as const,
+      weight: 2,
       bands: [
         { id: 'b1', op: 'range' as const, min: 18, max: 30, score: 40 },
         { id: 'b2', op: 'range' as const, min: 30, max: null, score: 60 },
@@ -13,7 +17,10 @@ const CARD = {
       ],
     },
     {
-      key: 'city', label: '城市等级', expr: 'form.city', type: 'string' as const,
+      key: 'city',
+      label: '城市等级',
+      expr: 'form.city',
+      type: 'string' as const,
       missingScore: -20,
       bands: [
         { id: 'c1', op: 'in' as const, values: ['一线', '新一线'], score: 50 },

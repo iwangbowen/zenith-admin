@@ -15,13 +15,30 @@ function MatrixInput({ value, onChange, rows, cols, disabled }: Readonly<MatrixI
     return <Typography.Text type="tertiary">请在设计器中配置矩阵的行与列</Typography.Text>;
   }
   return (
-    <div style={{ border: '1px solid var(--semi-color-border)', borderRadius: 'var(--semi-border-radius-medium)', overflow: 'hidden' }}>
+    <div
+      style={{
+        border: '1px solid var(--semi-color-border)',
+        borderRadius: 'var(--semi-border-radius-medium)',
+        overflow: 'hidden',
+      }}
+    >
       <table style={{ width: '100%', borderCollapse: 'collapse' }}>
         <thead>
           <tr style={{ background: 'var(--semi-color-fill-0)' }}>
             <th style={{ padding: '8px 10px', textAlign: 'left', fontSize: 12, color: 'var(--semi-color-text-1)' }} />
             {cols.map((c) => (
-              <th key={c} style={{ padding: '8px 6px', fontSize: 12, color: 'var(--semi-color-text-1)', fontWeight: 600, textAlign: 'center' }}>{c}</th>
+              <th
+                key={c}
+                style={{
+                  padding: '8px 6px',
+                  fontSize: 12,
+                  color: 'var(--semi-color-text-1)',
+                  fontWeight: 600,
+                  textAlign: 'center',
+                }}
+              >
+                {c}
+              </th>
             ))}
           </tr>
         </thead>

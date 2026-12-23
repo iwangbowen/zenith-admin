@@ -1,13 +1,26 @@
-
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { HTTPException } from 'hono/http-exception';
 
 const { select, insert, update, del, execute, count, findMany } = vi.hoisted(() => ({
-  select: vi.fn(), insert: vi.fn(), update: vi.fn(), del: vi.fn(), execute: vi.fn(), count: vi.fn(), findMany: vi.fn(),
+  select: vi.fn(),
+  insert: vi.fn(),
+  update: vi.fn(),
+  del: vi.fn(),
+  execute: vi.fn(),
+  count: vi.fn(),
+  findMany: vi.fn(),
 }));
 
 vi.mock('../../db', () => ({
-  db: { select, insert, update, delete: del, execute, $count: count, query: { analyticsExperiments: { findMany, findFirst: vi.fn() } } },
+  db: {
+    select,
+    insert,
+    update,
+    delete: del,
+    execute,
+    $count: count,
+    query: { analyticsExperiments: { findMany, findFirst: vi.fn() } },
+  },
 }));
 
 vi.mock('../../lib/tenant', async () => {
@@ -15,7 +28,8 @@ vi.mock('../../lib/tenant', async () => {
   return {
     currentCreateTenantId: () => null,
     tenantScope: () => undefined,
-    exactTenantCondition: (column: Parameters<typeof eq>[0], tenantId: number | null) => (tenantId == null ? isNull(column) : eq(column, tenantId)),
+    exactTenantCondition: (column: Parameters<typeof eq>[0], tenantId: number | null) =>
+      tenantId == null ? isNull(column) : eq(column, tenantId),
   };
 });
 
@@ -27,7 +41,10 @@ const row = {
   description: null,
   status: 'draft' as const,
   trafficAllocation: 100,
-  variants: [{ key: 'control', name: '对照组', weight: 50 }, { key: 'treatment', name: '实验组', weight: 50 }],
+  variants: [
+    { key: 'control', name: '对照组', weight: 50 },
+    { key: 'treatment', name: '实验组', weight: 50 },
+  ],
   metricEventName: 'order_submit',
   startAt: null,
   endAt: null,
@@ -37,7 +54,14 @@ const row = {
   updatedAt: new Date('2026-01-01T00:00:00Z'),
 };
 
-import { __resetAnalyticsExperimentCacheForTest, bucketFor, createExperiment, getAssignments, pickVariant, updateExperiment } from './analytics-experiments.service';
+import {
+  __resetAnalyticsExperimentCacheForTest,
+  bucketFor,
+  createExperiment,
+  getAssignments,
+  pickVariant,
+  updateExperiment,
+} from './analytics-experiments.service';
 
 describe('analytics experiments service', () => {
   beforeEach(() => {
@@ -54,12 +78,18 @@ describe('analytics experiments service', () => {
   });
 
   it('excludes users outside traffic allocation', async () => {
-    select.mockReturnValue({ from: () => ({ where: async () => [{ expKey: 'exp_a', trafficAllocation: 0, variants: row.variants }] }) });
+    select.mockReturnValue({
+      from: () => ({ where: async () => [{ expKey: 'exp_a', trafficAllocation: 0, variants: row.variants }] }),
+    });
     await expect(getAssignments('u:1', null)).resolves.toEqual([]);
   });
 
   it('distributes 1% of traffic across both equally weighted variants', async () => {
-    select.mockReturnValue({ from: () => ({ where: async () => [{ id: 1, expKey: 'exp_low_traffic', trafficAllocation: 1, variants: row.variants }] }) });
+    select.mockReturnValue({
+      from: () => ({
+        where: async () => [{ id: 1, expKey: 'exp_low_traffic', trafficAllocation: 1, variants: row.variants }],
+      }),
+    });
     const counts = new Map<string, number>();
     for (let i = 0; i < 10_000; i++) {
       const [assignment] = await getAssignments(`qa:${i}`, null);
@@ -73,8 +103,23 @@ describe('analytics experiments service', () => {
 
   it('maps unique conflicts to HTTP 400', async () => {
     const err = Object.assign(new Error('duplicate'), { code: '23505' });
-    insert.mockReturnValue({ values: () => ({ returning: async () => { throw err; } }) });
-    await expect(createExperiment({ expKey: 'dup', name: '重复实验', variants: row.variants, metricEventName: 'order_submit', trafficAllocation: 100, status: 'draft' })).rejects.toMatchObject({ status: 400 });
+    insert.mockReturnValue({
+      values: () => ({
+        returning: async () => {
+          throw err;
+        },
+      }),
+    });
+    await expect(
+      createExperiment({
+        expKey: 'dup',
+        name: '重复实验',
+        variants: row.variants,
+        metricEventName: 'order_submit',
+        trafficAllocation: 100,
+        status: 'draft',
+      }),
+    ).rejects.toMatchObject({ status: 400 });
   });
 
   it('guards running experiments from variant drift', async () => {

@@ -53,7 +53,34 @@ import type {
   ReportDashboardVersionRow,
   ReportDashboardRow,
 } from '../../db/schema';
-import { reportDashboardCategorySchema, reportDashboardVersionSchema, type CreateReportCategoryInput, type CreateReportEmbedTokenInput, type CreateReportShareInput, type CreateReportVersionInput, type ReportDashboard, type ReportDashboardCategory, type ReportDashboardConfig, type ReportDashboardEmbedToken, type ReportDashboardLifecycleActionInput, type ReportDashboardShare, type ReportDashboardSnapshot, type ReportDashboardVersion, type ReportDashboardVersionDiff, type ReportDashboardVersionSource, type ReportFilter, type ReportGridItem, type ReportPublicAccessSession, type ReportPublicDashboard, type ReportWidget, type ReportWidgetDataResult, type ReportDatasetQueryOptions, type UpdateReportCategoryInput, type ReportLookupOption, type UpdateReportShareInput } from '@zenith/shared/report';
+import {
+  reportDashboardCategorySchema,
+  reportDashboardVersionSchema,
+  type CreateReportCategoryInput,
+  type CreateReportEmbedTokenInput,
+  type CreateReportShareInput,
+  type CreateReportVersionInput,
+  type ReportDashboard,
+  type ReportDashboardCategory,
+  type ReportDashboardConfig,
+  type ReportDashboardEmbedToken,
+  type ReportDashboardLifecycleActionInput,
+  type ReportDashboardShare,
+  type ReportDashboardSnapshot,
+  type ReportDashboardVersion,
+  type ReportDashboardVersionDiff,
+  type ReportDashboardVersionSource,
+  type ReportFilter,
+  type ReportGridItem,
+  type ReportPublicAccessSession,
+  type ReportPublicDashboard,
+  type ReportWidget,
+  type ReportWidgetDataResult,
+  type ReportDatasetQueryOptions,
+  type UpdateReportCategoryInput,
+  type ReportLookupOption,
+  type UpdateReportShareInput,
+} from '@zenith/shared/report';
 import type { ReportWidgetOptions } from '@zenith/shared/report';
 import { resolveReportSecret } from './report-secrets';
 import { ensureReportResourceAccess } from './report-resource-acl.service';
@@ -70,15 +97,17 @@ export function mapCategory(row: ReportDashboardCategoryRow): ReportDashboardCat
 }
 
 export async function listCategories(): Promise<ReportDashboardCategory[]> {
-  const rows = await db.select({
-    id: reportDashboardCategories.id,
-    name: reportDashboardCategories.name,
-    sort: reportDashboardCategories.sort,
-    remark: reportDashboardCategories.remark,
-    createdAt: reportDashboardCategories.createdAt,
-    updatedAt: reportDashboardCategories.updatedAt,
-    dashboardCount: sql<number>`count(${reportDashboards.id})::int`,
-  }).from(reportDashboardCategories)
+  const rows = await db
+    .select({
+      id: reportDashboardCategories.id,
+      name: reportDashboardCategories.name,
+      sort: reportDashboardCategories.sort,
+      remark: reportDashboardCategories.remark,
+      createdAt: reportDashboardCategories.createdAt,
+      updatedAt: reportDashboardCategories.updatedAt,
+      dashboardCount: sql<number>`count(${reportDashboards.id})::int`,
+    })
+    .from(reportDashboardCategories)
     .leftJoin(reportDashboards, eq(reportDashboards.categoryId, reportDashboardCategories.id))
     .where(reportTenantScope(reportDashboardCategories))
     .groupBy(
@@ -105,11 +134,13 @@ export async function listCategoryLookup(query: { keyword?: string; limit?: numb
     reportTenantScope(reportDashboardCategories),
     keywordCondition(query.keyword, [reportDashboardCategories.name, reportDashboardCategories.remark], 'ilike'),
   );
-  const rows = await db.select({
-    id: reportDashboardCategories.id,
-    name: reportDashboardCategories.name,
-    dashboardCount: sql<number>`count(${reportDashboards.id})::int`,
-  }).from(reportDashboardCategories)
+  const rows = await db
+    .select({
+      id: reportDashboardCategories.id,
+      name: reportDashboardCategories.name,
+      dashboardCount: sql<number>`count(${reportDashboards.id})::int`,
+    })
+    .from(reportDashboardCategories)
     .leftJoin(reportDashboards, eq(reportDashboards.categoryId, reportDashboardCategories.id))
     .where(where)
     .groupBy(reportDashboardCategories.id, reportDashboardCategories.name)
@@ -123,7 +154,9 @@ export async function getCategoryDashboardRefCount(id: number): Promise<number> 
 }
 
 export async function ensureCategoryExists(id: number): Promise<ReportDashboardCategoryRow> {
-  const [rowOrUndefined] = await db.select().from(reportDashboardCategories)
+  const [rowOrUndefined] = await db
+    .select()
+    .from(reportDashboardCategories)
     .where(reportScopedWhere(reportDashboardCategories, eq(reportDashboardCategories.id, id)))
     .limit(1);
   const row = requireRow(rowOrUndefined, '分类不存在');
@@ -132,12 +165,15 @@ export async function ensureCategoryExists(id: number): Promise<ReportDashboardC
 
 export async function createCategory(input: CreateReportCategoryInput): Promise<ReportDashboardCategory> {
   try {
-    const [row] = await db.insert(reportDashboardCategories).values({
-      tenantId: reportCreateTenantId(),
-      name: input.name,
-      sort: input.sort ?? 0,
-      remark: input.remark,
-    }).returning();
+    const [row] = await db
+      .insert(reportDashboardCategories)
+      .values({
+        tenantId: reportCreateTenantId(),
+        name: input.name,
+        sort: input.sort ?? 0,
+        remark: input.remark,
+      })
+      .returning();
     return mapCategory(row);
   } catch (err) {
     rethrowPgUniqueViolation(err, '分类名称已存在');
@@ -148,11 +184,15 @@ export async function createCategory(input: CreateReportCategoryInput): Promise<
 export async function updateCategory(id: number, input: UpdateReportCategoryInput): Promise<ReportDashboardCategory> {
   await ensureCategoryExists(id);
   try {
-    const [rowOrUndefined] = await db.update(reportDashboardCategories).set({
-      name: input.name,
-      sort: input.sort,
-      remark: input.remark,
-    }).where(eq(reportDashboardCategories.id, id)).returning();
+    const [rowOrUndefined] = await db
+      .update(reportDashboardCategories)
+      .set({
+        name: input.name,
+        sort: input.sort,
+        remark: input.remark,
+      })
+      .where(eq(reportDashboardCategories.id, id))
+      .returning();
     const row = requireRow(rowOrUndefined, '分类不存在');
     return mapCategory(row);
   } catch (err) {
@@ -175,7 +215,8 @@ export function mapVersion(row: ReportDashboardVersionRow): ReportDashboardVersi
 }
 
 async function getNextVersion(executor: DbExecutor, dashboardId: number): Promise<number> {
-  const [last] = await executor.select({ v: reportDashboardVersions.version })
+  const [last] = await executor
+    .select({ v: reportDashboardVersions.version })
     .from(reportDashboardVersions)
     .where(eq(reportDashboardVersions.dashboardId, dashboardId))
     .orderBy(desc(reportDashboardVersions.version))
@@ -191,13 +232,16 @@ async function createVersionFromSnapshot(
   remark?: string | null,
 ): Promise<ReportDashboardVersion> {
   const version = await getNextVersion(executor, dashboardId);
-  const [row] = await executor.insert(reportDashboardVersions).values({
-    dashboardId,
-    version,
-    snapshot,
-    source,
-    remark: remark ?? null,
-  }).returning();
+  const [row] = await executor
+    .insert(reportDashboardVersions)
+    .values({
+      dashboardId,
+      version,
+      snapshot,
+      source,
+      remark: remark ?? null,
+    })
+    .returning();
   return mapVersion(row);
 }
 
@@ -212,18 +256,27 @@ async function ensureDashboardVersionAccess(dashboardId: number): Promise<void> 
 
 export async function listVersions(dashboardId: number): Promise<ReportDashboardVersion[]> {
   await ensureDashboardVersionAccess(dashboardId);
-  const rows = await db.select().from(reportDashboardVersions)
+  const rows = await db
+    .select()
+    .from(reportDashboardVersions)
     .where(eq(reportDashboardVersions.dashboardId, dashboardId))
     .orderBy(desc(reportDashboardVersions.version));
   return rows.map(mapVersion);
 }
 
-export async function createVersion(dashboardId: number, input?: CreateReportVersionInput): Promise<ReportDashboardVersion> {
+export async function createVersion(
+  dashboardId: number,
+  input?: CreateReportVersionInput,
+): Promise<ReportDashboardVersion> {
   await ensureReportResourceAccess('dashboard', dashboardId, 'editor');
   await ensureDashboardExists(dashboardId);
   return db.transaction(async (tx) => {
-    await tx.execute(sql`SELECT ${reportDashboards.id} FROM ${reportDashboards} WHERE ${reportDashboards.id} = ${dashboardId} FOR UPDATE`);
-    const [lockedOrUndefined] = await tx.select().from(reportDashboards)
+    await tx.execute(
+      sql`SELECT ${reportDashboards.id} FROM ${reportDashboards} WHERE ${reportDashboards.id} = ${dashboardId} FOR UPDATE`,
+    );
+    const [lockedOrUndefined] = await tx
+      .select()
+      .from(reportDashboards)
       .where(eq(reportDashboards.id, dashboardId))
       .limit(1);
     const locked = requireRow(lockedOrUndefined, '仪表盘不存在');
@@ -260,13 +313,17 @@ export async function publishDashboard(
   // 全局评估校验只在真正无用户上下文的场景做：公开分享、嵌入令牌、订阅推送、数据预警
   const snapshot = draftSnapshotFromDashboardRow(current);
   const row = await db.transaction(async (tx) => {
-    const [updated] = await tx.update(reportDashboards).set({
-      lifecycleStatus: 'published',
-      publishedSnapshot: snapshot,
-      publishedAt: new Date(),
-      publishedBy: currentUserId(),
-      revision: current.revision + 1,
-    }).where(and(eq(reportDashboards.id, dashboardId), eq(reportDashboards.revision, input.expectedRevision))).returning();
+    const [updated] = await tx
+      .update(reportDashboards)
+      .set({
+        lifecycleStatus: 'published',
+        publishedSnapshot: snapshot,
+        publishedAt: new Date(),
+        publishedBy: currentUserId(),
+        revision: current.revision + 1,
+      })
+      .where(and(eq(reportDashboards.id, dashboardId), eq(reportDashboards.revision, input.expectedRevision)))
+      .returning();
     if (!updated) return null;
     await createVersionFromSnapshot(tx, dashboardId, snapshot, 'publish', input.remark ?? '发布快照');
     return updated;
@@ -285,10 +342,14 @@ export async function offlineDashboard(
   await ensureReportResourceAccess('dashboard', dashboardId, 'editor');
   const current = await ensureLifecycleRevision(dashboardId, input.expectedRevision);
   if (!current.publishedSnapshot) throw new HTTPException(400, { message: '该仪表盘尚未发布，无法下线' });
-  const [row] = await db.update(reportDashboards).set({
-    lifecycleStatus: 'offline',
-    revision: current.revision + 1,
-  }).where(and(eq(reportDashboards.id, dashboardId), eq(reportDashboards.revision, input.expectedRevision))).returning();
+  const [row] = await db
+    .update(reportDashboards)
+    .set({
+      lifecycleStatus: 'offline',
+      revision: current.revision + 1,
+    })
+    .where(and(eq(reportDashboards.id, dashboardId), eq(reportDashboards.revision, input.expectedRevision)))
+    .returning();
   if (!row) {
     const latest = await ensureDashboardExists(dashboardId);
     throw new DashboardRevisionConflictError('仪表盘版本已变更，请刷新后重试', latest.revision, mapDashboard(latest));
@@ -304,7 +365,9 @@ async function getVersionSnapshotOrCurrentDraft(
     const dashboard = await ensureDashboardExists(dashboardId);
     return { label: `当前草稿 r${dashboard.revision}`, snapshot: draftSnapshotFromDashboardRow(dashboard) };
   }
-  const [rowOrUndefined] = await db.select().from(reportDashboardVersions)
+  const [rowOrUndefined] = await db
+    .select()
+    .from(reportDashboardVersions)
     .where(and(eq(reportDashboardVersions.id, versionId), eq(reportDashboardVersions.dashboardId, dashboardId)))
     .limit(1);
   const row = requireRow(rowOrUndefined, '版本不存在');
@@ -335,7 +398,9 @@ export async function restoreVersion(
 ): Promise<ReportDashboard> {
   await ensureReportResourceAccess('dashboard', dashboardId, 'editor');
   const current = await ensureLifecycleRevision(dashboardId, expectedRevision);
-  const [versionOrUndefined] = await db.select().from(reportDashboardVersions)
+  const [versionOrUndefined] = await db
+    .select()
+    .from(reportDashboardVersions)
     .where(and(eq(reportDashboardVersions.id, versionId), eq(reportDashboardVersions.dashboardId, dashboardId)))
     .limit(1);
   const version = requireRow(versionOrUndefined, '版本不存在');
@@ -348,17 +413,21 @@ export async function restoreVersion(
     current.tenantId ?? null,
   );
   const row = await db.transaction(async (tx) => {
-    const [updated] = await tx.update(reportDashboards).set({
-      name: snapshot.name,
-      layout: snapshot.layout as ReportGridItem[],
-      canvasLayout: snapshot.canvasLayout as ReportDashboardSnapshot['canvasLayout'],
-      widgets: snapshot.widgets as ReportWidget[],
-      filters: snapshot.filters as ReportFilter[],
-      config: snapshot.config as ReportDashboardConfig,
-      categoryId: snapshot.categoryId ?? null,
-      remark: snapshot.remark ?? null,
-      revision: current.revision + 1,
-    }).where(and(eq(reportDashboards.id, dashboardId), eq(reportDashboards.revision, expectedRevision))).returning();
+    const [updated] = await tx
+      .update(reportDashboards)
+      .set({
+        name: snapshot.name,
+        layout: snapshot.layout as ReportGridItem[],
+        canvasLayout: snapshot.canvasLayout as ReportDashboardSnapshot['canvasLayout'],
+        widgets: snapshot.widgets as ReportWidget[],
+        filters: snapshot.filters as ReportFilter[],
+        config: snapshot.config as ReportDashboardConfig,
+        categoryId: snapshot.categoryId ?? null,
+        remark: snapshot.remark ?? null,
+        revision: current.revision + 1,
+      })
+      .where(and(eq(reportDashboards.id, dashboardId), eq(reportDashboards.revision, expectedRevision)))
+      .returning();
     if (!updated) return null;
     await createVersionFromSnapshot(
       tx,
@@ -385,7 +454,8 @@ export async function toggleFavorite(dashboardId: number): Promise<{ favorited: 
     and(eq(reportDashboardFavorites.userId, uid), eq(reportDashboardFavorites.dashboardId, dashboardId)),
   );
   if (existing > 0) {
-    await db.delete(reportDashboardFavorites)
+    await db
+      .delete(reportDashboardFavorites)
       .where(and(eq(reportDashboardFavorites.userId, uid), eq(reportDashboardFavorites.dashboardId, dashboardId)));
     return { favorited: false };
   }
@@ -395,8 +465,13 @@ export async function toggleFavorite(dashboardId: number): Promise<{ favorited: 
 
 // ─── 公开分享 ────────────────────────────────────────────────────────────────────
 
-function mapShareStatsRows(rows: ReportDashboardShareRow[], stats: Array<{ shareId: number; accessCount: number; lastAccessAt: Date | null }>) {
-  const statMap = new Map(stats.map((item) => [item.shareId, { accessCount: item.accessCount, lastAccessAt: item.lastAccessAt }]));
+function mapShareStatsRows(
+  rows: ReportDashboardShareRow[],
+  stats: Array<{ shareId: number; accessCount: number; lastAccessAt: Date | null }>,
+) {
+  const statMap = new Map(
+    stats.map((item) => [item.shareId, { accessCount: item.accessCount, lastAccessAt: item.lastAccessAt }]),
+  );
   return rows.map((row) => mapShare(row, statMap.get(row.id)));
 }
 
@@ -404,7 +479,11 @@ export function mapShare(
   row: ReportDashboardShareRow,
   stats?: { accessCount: number; lastAccessAt: Date | null },
 ): ReportDashboardShare {
-  const token = row.tokenEncrypted ? (resolveReportSecret(row.tokenEncrypted) ?? '') : (row.token.length < 64 ? row.token : '');
+  const token = row.tokenEncrypted
+    ? (resolveReportSecret(row.tokenEncrypted) ?? '')
+    : row.token.length < 64
+      ? row.token
+      : '';
   return {
     id: row.id,
     dashboardId: row.dashboardId,
@@ -424,16 +503,25 @@ export function mapShare(
 
 export async function listShares(dashboardId: number): Promise<ReportDashboardShare[]> {
   await ensureDashboardExists(dashboardId);
-  const rows = await db.select().from(reportDashboardShares)
+  const rows = await db
+    .select()
+    .from(reportDashboardShares)
     .where(eq(reportDashboardShares.dashboardId, dashboardId))
     .orderBy(desc(reportDashboardShares.id));
   if (rows.length === 0) return [];
-  const stats = await db.select({
-    shareId: reportShareAccessLogs.shareId,
-    accessCount: count(),
-    lastAccessAt: max(reportShareAccessLogs.createdAt),
-  }).from(reportShareAccessLogs)
-    .where(inArray(reportShareAccessLogs.shareId, rows.map((row) => row.id)))
+  const stats = await db
+    .select({
+      shareId: reportShareAccessLogs.shareId,
+      accessCount: count(),
+      lastAccessAt: max(reportShareAccessLogs.createdAt),
+    })
+    .from(reportShareAccessLogs)
+    .where(
+      inArray(
+        reportShareAccessLogs.shareId,
+        rows.map((row) => row.id),
+      ),
+    )
     .groupBy(reportShareAccessLogs.shareId);
   return mapShareStatsRows(rows, stats);
 }
@@ -461,20 +549,24 @@ export async function createShare(dashboardId: number, input: CreateReportShareI
   const token = randomBytes(24).toString('hex');
   const tokenHash = createHash('sha256').update(token).digest('hex');
   const passwordHash = input.password ? await hashPassword(input.password) : null;
-  const expireAt = input.expireAt === undefined
-    ? new Date(Date.now() + DEFAULT_SHARE_TTL_DAYS * 24 * 60 * 60 * 1000)
-    : parseShareExpireAt(input.expireAt);
-  const [row] = await db.insert(reportDashboardShares).values({
-    dashboardId,
-    token: tokenHash,
-    tokenEncrypted: encryptField(token),
-    passwordHash,
-    expireAt,
-    enabled: input.enabled ?? true,
-    maxAccessCount: input.maxAccessCount ?? null,
-    allowedCidrs: input.allowedCidrs ?? [],
-    allowedIps: input.allowedIps ?? [],
-  }).returning();
+  const expireAt =
+    input.expireAt === undefined
+      ? new Date(Date.now() + DEFAULT_SHARE_TTL_DAYS * 24 * 60 * 60 * 1000)
+      : parseShareExpireAt(input.expireAt);
+  const [row] = await db
+    .insert(reportDashboardShares)
+    .values({
+      dashboardId,
+      token: tokenHash,
+      tokenEncrypted: encryptField(token),
+      passwordHash,
+      expireAt,
+      enabled: input.enabled ?? true,
+      maxAccessCount: input.maxAccessCount ?? null,
+      allowedCidrs: input.allowedCidrs ?? [],
+      allowedIps: input.allowedIps ?? [],
+    })
+    .returning();
   await recordReportAssetUsage({
     tenantId: dashboard.tenantId ?? null,
     resourceType: 'dashboard',
@@ -486,7 +578,11 @@ export async function createShare(dashboardId: number, input: CreateReportShareI
 }
 
 export async function ensureShareExists(id: number): Promise<ReportDashboardShareRow> {
-  const [rowOrUndefined] = await db.select().from(reportDashboardShares).where(eq(reportDashboardShares.id, id)).limit(1);
+  const [rowOrUndefined] = await db
+    .select()
+    .from(reportDashboardShares)
+    .where(eq(reportDashboardShares.id, id))
+    .limit(1);
   const row = requireRow(rowOrUndefined, '分享链接不存在');
   await ensureDashboardExists(row.dashboardId);
   return row;
@@ -495,17 +591,22 @@ export async function ensureShareExists(id: number): Promise<ReportDashboardShar
 export async function updateShare(id: number, input: UpdateReportShareInput): Promise<ReportDashboardShare> {
   const share = await ensureShareExists(id);
   await ensureReportResourceAccess('dashboard', share.dashboardId, 'editor');
-  const passwordHash = input.password === undefined ? undefined : (input.password ? await hashPassword(input.password) : null);
+  const passwordHash =
+    input.password === undefined ? undefined : input.password ? await hashPassword(input.password) : null;
   const expireAt = parseShareExpireAt(input.expireAt);
-  const [rowOrUndefined] = await db.update(reportDashboardShares).set({
-    enabled: input.enabled,
-    passwordHash,
-    expireAt,
-    maxAccessCount: input.maxAccessCount,
-    allowedCidrs: input.allowedCidrs,
-    allowedIps: input.allowedIps,
-    sessionVersion: sql`${reportDashboardShares.sessionVersion} + 1`,
-  }).where(eq(reportDashboardShares.id, id)).returning();
+  const [rowOrUndefined] = await db
+    .update(reportDashboardShares)
+    .set({
+      enabled: input.enabled,
+      passwordHash,
+      expireAt,
+      maxAccessCount: input.maxAccessCount,
+      allowedCidrs: input.allowedCidrs,
+      allowedIps: input.allowedIps,
+      sessionVersion: sql`${reportDashboardShares.sessionVersion} + 1`,
+    })
+    .where(eq(reportDashboardShares.id, id))
+    .returning();
   const row = requireRow(rowOrUndefined, '分享链接不存在');
   return mapShare(row);
 }
@@ -614,7 +715,9 @@ export function minimizePublicData(
       data: {
         columns: keep,
         fields: result.data.fields.filter((field) => keepSet.has(field.name)),
-        rows: result.data.rows.map((row) => Object.fromEntries(Object.entries(row).filter(([key]) => keepSet.has(key)))),
+        rows: result.data.rows.map((row) =>
+          Object.fromEntries(Object.entries(row).filter(([key]) => keepSet.has(key))),
+        ),
         total: result.data.total,
       },
     };
@@ -622,10 +725,7 @@ export function minimizePublicData(
   return out;
 }
 
-export async function createPublicAccessSession(
-  token: string,
-  password?: string,
-): Promise<ReportPublicAccessSession> {
+export async function createPublicAccessSession(token: string, password?: string): Promise<ReportPublicAccessSession> {
   const share = await findShareByToken(token);
   const { dashboard, clientIp } = await ensureShareAccessAllowed(share, 'access');
   if (share.passwordHash) {
@@ -664,7 +764,10 @@ export async function createPublicAccessSession(
   };
 }
 
-export async function resolvePublicDashboard(token: string, accessSessionToken: string): Promise<ReportPublicDashboard> {
+export async function resolvePublicDashboard(
+  token: string,
+  accessSessionToken: string,
+): Promise<ReportPublicDashboard> {
   const { dashboard, share } = await resolveShareSession(token, accessSessionToken, 'view');
   const publicDashboard = toPublicDashboard(dashboard);
   assertPublicDashboardProjection(publicDashboard.widgets);
@@ -684,7 +787,13 @@ export async function resolvePublicData(
   const { dashboard, share } = await resolveShareSession(token, accessSessionToken, 'data');
   const publicDashboard = toPublicDashboard(dashboard);
   assertPublicDashboardProjection(publicDashboard.widgets);
-  const data = await getDashboardData(publicDashboard.widgets, filterValues ?? {}, undefined, widgetQueries, share.dashboardId);
+  const data = await getDashboardData(
+    publicDashboard.widgets,
+    filterValues ?? {},
+    undefined,
+    widgetQueries,
+    share.dashboardId,
+  );
   return minimizePublicData(publicDashboard.widgets, data);
 }
 
@@ -708,7 +817,9 @@ export function mapEmbedToken(row: ReportDashboardEmbedTokenRow): ReportDashboar
 
 export async function listEmbedTokens(dashboardId: number): Promise<ReportDashboardEmbedToken[]> {
   await ensureDashboardExists(dashboardId);
-  const rows = await db.select().from(reportDashboardEmbedTokens)
+  const rows = await db
+    .select()
+    .from(reportDashboardEmbedTokens)
     .where(eq(reportDashboardEmbedTokens.dashboardId, dashboardId))
     .orderBy(desc(reportDashboardEmbedTokens.id));
   return rows.map(mapEmbedToken);
@@ -740,15 +851,18 @@ export async function createEmbedToken(
   await assertDashboardSnapshotEvaluableGlobally(snapshot, dashboard.tenantId ?? null);
   const token = randomBytes(24).toString('hex');
   const tokenHash = createHash('sha256').update(token).digest('hex');
-  const [row] = await db.insert(reportDashboardEmbedTokens).values({
-    dashboardId,
-    token: tokenHash,
-    tokenEncrypted: encryptField(token),
-    allowedFilterIds: input.allowedFilterIds ?? [],
-    fixedFilters: input.fixedFilters ?? {},
-    expireAt: input.expireAt ? parseDateTimeInput(input.expireAt) : null,
-    remark: input.remark ?? null,
-  }).returning();
+  const [row] = await db
+    .insert(reportDashboardEmbedTokens)
+    .values({
+      dashboardId,
+      token: tokenHash,
+      tokenEncrypted: encryptField(token),
+      allowedFilterIds: input.allowedFilterIds ?? [],
+      fixedFilters: input.fixedFilters ?? {},
+      expireAt: input.expireAt ? parseDateTimeInput(input.expireAt) : null,
+      remark: input.remark ?? null,
+    })
+    .returning();
   await recordReportAssetUsage({
     tenantId: dashboard.tenantId ?? null,
     resourceType: 'dashboard',
@@ -760,14 +874,17 @@ export async function createEmbedToken(
 }
 
 export async function revokeEmbedToken(id: number): Promise<void> {
-  const [existingOrUndefined] = await db.select({ dashboardId: reportDashboardEmbedTokens.dashboardId })
+  const [existingOrUndefined] = await db
+    .select({ dashboardId: reportDashboardEmbedTokens.dashboardId })
     .from(reportDashboardEmbedTokens)
     .where(eq(reportDashboardEmbedTokens.id, id))
     .limit(1);
   const existing = requireRow(existingOrUndefined, '嵌入令牌不存在');
   await ensureReportResourceAccess('dashboard', existing.dashboardId, 'editor');
   await ensureDashboardExists(existing.dashboardId);
-  const [rowOrUndefined] = await db.update(reportDashboardEmbedTokens).set({ revokedAt: new Date() })
+  const [rowOrUndefined] = await db
+    .update(reportDashboardEmbedTokens)
+    .set({ revokedAt: new Date() })
     .where(eq(reportDashboardEmbedTokens.id, id))
     .returning();
   requireRow(rowOrUndefined, '嵌入令牌不存在');
@@ -775,7 +892,9 @@ export async function revokeEmbedToken(id: number): Promise<void> {
 
 async function resolveEmbedToken(token: string): Promise<ReportDashboardEmbedTokenRow> {
   const tokenHash = createHash('sha256').update(token).digest('hex');
-  const [rowOrUndefined] = await db.select().from(reportDashboardEmbedTokens)
+  const [rowOrUndefined] = await db
+    .select()
+    .from(reportDashboardEmbedTokens)
     .where(eq(reportDashboardEmbedTokens.token, tokenHash))
     .limit(1);
   const row = requireRow(rowOrUndefined, '嵌入令牌不存在');
@@ -799,10 +918,13 @@ export async function resolveEmbedDashboard(token: string): Promise<ReportPublic
   const publicDashboard = toPublicDashboard(dashboard);
   const allowed = new Set((row.allowedFilterIds ?? []) as string[]);
   const filters = publicDashboard.filters.filter((filter) => allowed.has(filter.id));
-  const scopedFilters = applyEmbedFilterScope({}, {
-    allowedFilterIds: (row.allowedFilterIds ?? []) as string[],
-    fixedFilters: (row.fixedFilters ?? {}) as Record<string, unknown>,
-  });
+  const scopedFilters = applyEmbedFilterScope(
+    {},
+    {
+      allowedFilterIds: (row.allowedFilterIds ?? []) as string[],
+      fixedFilters: (row.fixedFilters ?? {}) as Record<string, unknown>,
+    },
+  );
   const filterData = await getDashboardFilterOptionData(filters, `embed:${row.id}`, scopedFilters);
   return {
     ...publicDashboard,
@@ -824,6 +946,12 @@ export async function resolveEmbedData(
     fixedFilters: (row.fixedFilters ?? {}) as Record<string, unknown>,
   });
   assertPublicDashboardProjection(publicDashboard.widgets);
-  const data = await getDashboardData(publicDashboard.widgets, scopedFilters, undefined, widgetQueries, `embed:${row.id}`);
+  const data = await getDashboardData(
+    publicDashboard.widgets,
+    scopedFilters,
+    undefined,
+    widgetQueries,
+    `embed:${row.id}`,
+  );
   return minimizePublicData(publicDashboard.widgets, data);
 }

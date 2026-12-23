@@ -27,7 +27,12 @@ export function siteStaticDir(siteCode: string): string {
 
 export function pathToStaticFile(relPath: string): string {
   const normalized = relPath.replaceAll('\\', '/');
-  if (normalized.includes('\0') || normalized.includes(':') || /^[a-zA-Z]:\//.test(normalized) || normalized.startsWith('//')) {
+  if (
+    normalized.includes('\0') ||
+    normalized.includes(':') ||
+    /^[a-zA-Z]:\//.test(normalized) ||
+    normalized.startsWith('//')
+  ) {
     throw new Error('CMS 静态路径格式无效');
   }
   const cleaned = normalized.replace(/^\/+/, '');

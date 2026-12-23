@@ -32,7 +32,11 @@ export const marketingPrizeKeys = {
 };
 
 export function useMarketingPrizes(campaignId: number | null) {
-  return useApiQuery(marketingCampaignContract.listPrizes, { params: { campaignId: campaignId ?? 0 } }, { enabled: campaignId !== null });
+  return useApiQuery(
+    marketingCampaignContract.listPrizes,
+    { params: { campaignId: campaignId ?? 0 } },
+    { enabled: campaignId !== null },
+  );
 }
 
 /** 奖品写操作只影响该活动的奖品列表（活动列表不展示奖品数） */
@@ -72,7 +76,12 @@ export function useMarketingParticipations(campaignId: number | null, params: Ma
 export function useRetryMarketingReward() {
   return useApiMutation(marketingCampaignContract.retryReward, {
     invalidate: (qc) => {
-      void qc.invalidateQueries({ queryKey: [resourceKeyOf(marketingCampaignContract.basePath), marketingCampaignContract.listParticipations.name] });
+      void qc.invalidateQueries({
+        queryKey: [
+          resourceKeyOf(marketingCampaignContract.basePath),
+          marketingCampaignContract.listParticipations.name,
+        ],
+      });
     },
   });
 }

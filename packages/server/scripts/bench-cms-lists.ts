@@ -18,15 +18,31 @@ import { and, asc, eq, sql } from 'drizzle-orm';
 import { db } from '../src/db';
 import { config } from '../src/config';
 import {
-  cmsChannels, cmsContentChannels, cmsContentRelations, cmsContentTags, cmsContents, cmsSites, cmsTags,
+  cmsChannels,
+  cmsContentChannels,
+  cmsContentRelations,
+  cmsContentTags,
+  cmsContents,
+  cmsSites,
+  cmsTags,
 } from '../src/db/schema';
 import type { CmsChannelRow, CmsContentRow, CmsSiteRow } from '../src/db/schema';
 import { runWithCurrentUser } from '../src/lib/context';
 import {
-  getAdjacentContents, listCmsContents, listHomeContents, listPublishedContents, listPublishedContentsByTag, listRelatedContents,
+  getAdjacentContents,
+  listCmsContents,
+  listHomeContents,
+  listPublishedContents,
+  listPublishedContentsByTag,
+  listRelatedContents,
 } from '../src/services/cms/cms-contents-query.service';
 import { searchCmsContents } from '../src/services/cms/cms-search.service';
-import { createCmsThemeDataApi, generateRssXml, renderChannelPage, renderHomePage } from '../src/services/cms/cms-render.service';
+import {
+  createCmsThemeDataApi,
+  generateRssXml,
+  renderChannelPage,
+  renderHomePage,
+} from '../src/services/cms/cms-render.service';
 import { arg, flag } from './lib/cli-args';
 
 const SITE_CODE = 'bench-cms';
@@ -50,7 +66,28 @@ function mulberry32(seed: number) {
   };
 }
 
-const SYLLABLES = ['ka', 'zen', 'mo', 'ri', 'ta', 'lu', 'ne', 'vo', 'si', 'dra', 'pel', 'mun', 'tor', 'ay', 'quin', 'sol', 'ith', 'bra', 'fen', 'gol'];
+const SYLLABLES = [
+  'ka',
+  'zen',
+  'mo',
+  'ri',
+  'ta',
+  'lu',
+  'ne',
+  'vo',
+  'si',
+  'dra',
+  'pel',
+  'mun',
+  'tor',
+  'ay',
+  'quin',
+  'sol',
+  'ith',
+  'bra',
+  'fen',
+  'gol',
+];
 function buildVocabulary(rand: () => number, size: number): string[] {
   const words = new Set<string>();
   while (words.size < size) {
@@ -62,7 +99,12 @@ function buildVocabulary(rand: () => number, size: number): string[] {
   return [...words];
 }
 
-function buildBody(rand: () => number, vocab: string[], index: number, targetBytes: number): { html: string; plain: string } {
+function buildBody(
+  rand: () => number,
+  vocab: string[],
+  index: number,
+  targetBytes: number,
+): { html: string; plain: string } {
   const paragraphs: string[] = [];
   const plainParts: string[] = [];
   let bytes = 0;
@@ -107,9 +149,16 @@ async function cleanup(): Promise<void> {
 async function ensureBenchData(): Promise<{ site: CmsSiteRow; channels: CmsChannelRow[] }> {
   let site = await findBenchSite();
   if (site) {
-    const [{ count }] = await db.select({ count: sql<number>`count(*)::int` }).from(cmsContents).where(eq(cmsContents.siteId, site.id));
+    const [{ count }] = await db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(cmsContents)
+      .where(eq(cmsContents.siteId, site.id));
     if (count === CONTENTS) {
-      const channels = await db.select().from(cmsChannels).where(eq(cmsChannels.siteId, site.id)).orderBy(asc(cmsChannels.id));
+      const channels = await db
+        .select()
+        .from(cmsChannels)
+        .where(eq(cmsChannels.siteId, site.id))
+        .orderBy(asc(cmsChannels.id));
       console.log(`复用基准站点 #${site.id}：${count} 篇内容`);
       return { site, channels };
     }
@@ -121,30 +170,45 @@ async function ensureBenchData(): Promise<{ site: CmsSiteRow; channels: CmsChann
   const started = performance.now();
   const rand = mulberry32(20260906);
   const vocab = buildVocabulary(rand, 1500);
-  const [created] = await db.insert(cmsSites).values({
-    name: 'CMS 列表基准站点',
-    code: SITE_CODE,
-    title: 'CMS 列表基准站点',
-    theme: 'default',
-    staticMode: 'dynamic',
-    status: 'enabled',
-    remark: 'scripts/bench-cms-lists.ts 生成，可用 --cleanup 删除',
-  }).returning();
+  const [created] = await db
+    .insert(cmsSites)
+    .values({
+      name: 'CMS 列表基准站点',
+      code: SITE_CODE,
+      title: 'CMS 列表基准站点',
+      theme: 'default',
+      staticMode: 'dynamic',
+      status: 'enabled',
+      remark: 'scripts/bench-cms-lists.ts 生成，可用 --cleanup 删除',
+    })
+    .returning();
   site = created;
-  const channels = await db.insert(cmsChannels).values(Array.from({ length: CHANNEL_COUNT }, (_, i) => ({
-    siteId: site!.id,
-    parentId: 0,
-    name: `基准栏目 ${i + 1}`,
-    code: `bench-c${i + 1}`,
-    slug: `bc${i + 1}`,
-    path: `bc${i + 1}`,
-    type: 'list' as const,
-    pageSize: 20,
-    sort: i,
-  }))).returning();
-  const tags = await db.insert(cmsTags).values(Array.from({ length: TAG_COUNT }, (_, i) => ({
-    siteId: site!.id, name: `基准标签${i + 1}`, slug: `bench-tag-${i + 1}`,
-  }))).returning();
+  const channels = await db
+    .insert(cmsChannels)
+    .values(
+      Array.from({ length: CHANNEL_COUNT }, (_, i) => ({
+        siteId: site!.id,
+        parentId: 0,
+        name: `基准栏目 ${i + 1}`,
+        code: `bench-c${i + 1}`,
+        slug: `bc${i + 1}`,
+        path: `bc${i + 1}`,
+        type: 'list' as const,
+        pageSize: 20,
+        sort: i,
+      })),
+    )
+    .returning();
+  const tags = await db
+    .insert(cmsTags)
+    .values(
+      Array.from({ length: TAG_COUNT }, (_, i) => ({
+        siteId: site!.id,
+        name: `基准标签${i + 1}`,
+        slug: `bench-tag-${i + 1}`,
+      })),
+    )
+    .returning();
 
   const base = Date.UTC(2026, 0, 1);
   const BATCH = 50;
@@ -191,24 +255,46 @@ async function ensureBenchData(): Promise<{ site: CmsSiteRow; channels: CmsChann
   process.stdout.write('\n');
   for (let i = 0; i < ids.length; i++) {
     if (i % 5 === 0) {
-      for (let k = 1; k <= 3; k++) relationRows.push({ contentId: ids[i], relatedId: ids[(i + k * 37) % ids.length], sort: k });
+      for (let k = 1; k <= 3; k++)
+        relationRows.push({ contentId: ids[i], relatedId: ids[(i + k * 37) % ids.length], sort: k });
     }
   }
-  for (let start = 0; start < tagRows.length; start += 1000) await db.insert(cmsContentTags).values(tagRows.slice(start, start + 1000)).onConflictDoNothing();
-  for (let start = 0; start < extraChannelRows.length; start += 1000) await db.insert(cmsContentChannels).values(extraChannelRows.slice(start, start + 1000)).onConflictDoNothing();
-  for (let start = 0; start < relationRows.length; start += 1000) await db.insert(cmsContentRelations).values(relationRows.slice(start, start + 1000)).onConflictDoNothing();
-  await db.execute(sql`update ${cmsTags} set content_count = (select count(*) from ${cmsContentTags} where ${cmsContentTags.tagId} = ${cmsTags.id}) where ${cmsTags.siteId} = ${site.id}`);
+  for (let start = 0; start < tagRows.length; start += 1000)
+    await db
+      .insert(cmsContentTags)
+      .values(tagRows.slice(start, start + 1000))
+      .onConflictDoNothing();
+  for (let start = 0; start < extraChannelRows.length; start += 1000)
+    await db
+      .insert(cmsContentChannels)
+      .values(extraChannelRows.slice(start, start + 1000))
+      .onConflictDoNothing();
+  for (let start = 0; start < relationRows.length; start += 1000)
+    await db
+      .insert(cmsContentRelations)
+      .values(relationRows.slice(start, start + 1000))
+      .onConflictDoNothing();
+  await db.execute(
+    sql`update ${cmsTags} set content_count = (select count(*) from ${cmsContentTags} where ${cmsContentTags.tagId} = ${cmsTags.id}) where ${cmsTags.siteId} = ${site.id}`,
+  );
   await db.execute(sql`analyze ${cmsContents}`);
-  console.log(`基准站点 #${site.id} 生成完成：${CONTENTS} 篇 × ~${BODY_KB}KB，用时 ${((performance.now() - started) / 1000).toFixed(1)}s`);
+  console.log(
+    `基准站点 #${site.id} 生成完成：${CONTENTS} 篇 × ~${BODY_KB}KB，用时 ${((performance.now() - started) / 1000).toFixed(1)}s`,
+  );
   return { site, channels };
 }
 
 // ─── PG 侧统计 ────────────────────────────────────────────────────────────────
-interface Statio { heap: number; toast: number }
+interface Statio {
+  heap: number;
+  toast: number;
+}
 
 async function flushPgStats(): Promise<void> {
   // 连接池里每个后端各自持有未刷出的统计；并发发起 max 次强制刷新，覆盖全部活跃后端
-  await Promise.all(Array.from({ length: config.database.maxConnections }, () => db.execute(sql`select pg_stat_force_next_flush()`)));
+  await Promise.all(
+    Array.from({ length: config.database.maxConnections }, () => db.execute(sql`select pg_stat_force_next_flush()`)),
+  );
   await new Promise((r) => setTimeout(r, 200));
 }
 
@@ -242,7 +328,12 @@ function median(values: number[]): number {
   return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
 }
 
-async function measure(name: string, description: string, fn: () => Promise<unknown>, payloadOf: (value: unknown) => number): Promise<CaseResult> {
+async function measure(
+  name: string,
+  description: string,
+  fn: () => Promise<unknown>,
+  payloadOf: (value: unknown) => number,
+): Promise<CaseResult> {
   await fn(); // 预热：素材缓存、分词词典、模块懒加载
   const before = await readStatio();
   const times: number[] = [];
@@ -264,7 +355,9 @@ async function measure(name: string, description: string, fn: () => Promise<unkn
     heapBlksPerCall: Math.round((after.heap - before.heap) / RUNS),
     toastBlksPerCall: Math.round((after.toast - before.toast) / RUNS),
   };
-  console.log(`${name.padEnd(22)} ${String(result.medianMs).padStart(8)} ms  payload ${(payloadBytes / 1024).toFixed(0).padStart(7)} KB  heap ${String(result.heapBlksPerCall).padStart(6)} blk  toast ${String(result.toastBlksPerCall).padStart(6)} blk`);
+  console.log(
+    `${name.padEnd(22)} ${String(result.medianMs).padStart(8)} ms  payload ${(payloadBytes / 1024).toFixed(0).padStart(7)} KB  heap ${String(result.heapBlksPerCall).padStart(6)} blk  toast ${String(result.toastBlksPerCall).padStart(6)} blk`,
+  );
   return result;
 }
 
@@ -279,9 +372,13 @@ async function main(): Promise<void> {
   const { site, channels } = await ensureBenchData();
   const channel = channels[0];
   const [tag] = await db.select().from(cmsTags).where(eq(cmsTags.siteId, site.id)).orderBy(asc(cmsTags.id)).limit(1);
-  const [midRow] = await db.select().from(cmsContents)
+  const [midRow] = (await db
+    .select()
+    .from(cmsContents)
     .where(and(eq(cmsContents.siteId, site.id), eq(cmsContents.channelId, channel.id)))
-    .orderBy(asc(cmsContents.id)).offset(Math.floor(CONTENTS / CHANNEL_COUNT / 2)).limit(1) as CmsContentRow[];
+    .orderBy(asc(cmsContents.id))
+    .offset(Math.floor(CONTENTS / CHANNEL_COUNT / 2))
+    .limit(1)) as CmsContentRow[];
   const sizeRows = await db.execute<{ total: string; toast: string; avg_body: string }>(sql`
     select pg_total_relation_size('cms_contents')::text as total,
            coalesce(pg_total_relation_size(reltoastrelid), 0)::text as toast,
@@ -291,23 +388,102 @@ async function main(): Promise<void> {
   const baseUrl = `/__cms/${SITE_CODE}`;
   const deepPage = Math.max(2, Math.floor(CONTENTS / CHANNEL_COUNT / 20 / 2));
 
-  console.log(`\n数据集：${CONTENTS} 篇，平均正文 ${(Number(sizeRows[0]?.avg_body ?? 0) / 1024).toFixed(1)} KB，cms_contents 总大小 ${(Number(sizeRows[0]?.total ?? 0) / 1048576).toFixed(0)} MB（TOAST ${(Number(sizeRows[0]?.toast ?? 0) / 1048576).toFixed(0)} MB），${RUNS} 轮取中位数\n`);
+  console.log(
+    `\n数据集：${CONTENTS} 篇，平均正文 ${(Number(sizeRows[0]?.avg_body ?? 0) / 1024).toFixed(1)} KB，cms_contents 总大小 ${(Number(sizeRows[0]?.total ?? 0) / 1048576).toFixed(0)} MB（TOAST ${(Number(sizeRows[0]?.toast ?? 0) / 1048576).toFixed(0)} MB），${RUNS} 轮取中位数\n`,
+  );
 
   const results: CaseResult[] = [];
-  results.push(await measure('channel-page-1', '栏目分页第 1 页（20 行）listPublishedContents', () => listPublishedContents(site.id, channel.id, 1, 20), (v) => jsonBytes((v as { rows: unknown }).rows)));
-  results.push(await measure('channel-page-deep', `栏目分页第 ${deepPage} 页（20 行）`, () => listPublishedContents(site.id, channel.id, deepPage, 20), (v) => jsonBytes((v as { rows: unknown }).rows)));
-  results.push(await measure('home-blocks', '首页最新 / 推荐 / 热门（3 × 10 行）listHomeContents', () => listHomeContents(site.id), jsonBytes));
-  results.push(await measure('tag-page-1', '标签聚合页第 1 页（20 行）listPublishedContentsByTag', () => listPublishedContentsByTag(site.id, tag.id, 1, 20), (v) => jsonBytes((v as { rows: unknown }).rows)));
-  results.push(await measure('detail-siblings', '详情页上下篇 + 相关文章（≤ 7 行）', async () => {
-    const [adjacent, related] = await Promise.all([getAdjacentContents(midRow), listRelatedContents(midRow)]);
-    return { adjacent, related };
-  }, jsonBytes));
-  results.push(await measure('search-page-1', '站内搜索第 1 页（20 行）searchCmsContents', () => searchCmsContents({ siteId: site.id, keyword: 'zenith', page: 1, pageSize: 20, skipAccessCheck: true }), jsonBytes));
-  results.push(await measure('admin-list-page-1', '后台内容列表第 1 页（20 行，即 HTTP 响应体）listCmsContents', () => runWithCurrentUser(admin, () => listCmsContents({ siteId: site.id, page: 1, pageSize: 20 })), jsonBytes));
-  results.push(await measure('theme-load-100', '主题 load() 数据门面 contents.list limit=100', () => createCmsThemeDataApi(site, baseUrl).contents.list({ limit: 100 }), jsonBytes));
-  results.push(await measure('render-channel', '整页 SSR：栏目列表页（缓存 miss 路径）renderChannelPage', () => renderChannelPage(site, baseUrl, channel, 1), htmlBytes));
-  results.push(await measure('render-home', '整页 SSR：首页（缓存 miss 路径）renderHomePage', () => renderHomePage(site, baseUrl, undefined, { skipTakeover: true }), htmlBytes));
-  results.push(await measure('rss', '站点 RSS（50 行）generateRssXml', () => generateRssXml(site), (v) => Buffer.byteLength(String(v))));
+  results.push(
+    await measure(
+      'channel-page-1',
+      '栏目分页第 1 页（20 行）listPublishedContents',
+      () => listPublishedContents(site.id, channel.id, 1, 20),
+      (v) => jsonBytes((v as { rows: unknown }).rows),
+    ),
+  );
+  results.push(
+    await measure(
+      'channel-page-deep',
+      `栏目分页第 ${deepPage} 页（20 行）`,
+      () => listPublishedContents(site.id, channel.id, deepPage, 20),
+      (v) => jsonBytes((v as { rows: unknown }).rows),
+    ),
+  );
+  results.push(
+    await measure(
+      'home-blocks',
+      '首页最新 / 推荐 / 热门（3 × 10 行）listHomeContents',
+      () => listHomeContents(site.id),
+      jsonBytes,
+    ),
+  );
+  results.push(
+    await measure(
+      'tag-page-1',
+      '标签聚合页第 1 页（20 行）listPublishedContentsByTag',
+      () => listPublishedContentsByTag(site.id, tag.id, 1, 20),
+      (v) => jsonBytes((v as { rows: unknown }).rows),
+    ),
+  );
+  results.push(
+    await measure(
+      'detail-siblings',
+      '详情页上下篇 + 相关文章（≤ 7 行）',
+      async () => {
+        const [adjacent, related] = await Promise.all([getAdjacentContents(midRow), listRelatedContents(midRow)]);
+        return { adjacent, related };
+      },
+      jsonBytes,
+    ),
+  );
+  results.push(
+    await measure(
+      'search-page-1',
+      '站内搜索第 1 页（20 行）searchCmsContents',
+      () => searchCmsContents({ siteId: site.id, keyword: 'zenith', page: 1, pageSize: 20, skipAccessCheck: true }),
+      jsonBytes,
+    ),
+  );
+  results.push(
+    await measure(
+      'admin-list-page-1',
+      '后台内容列表第 1 页（20 行，即 HTTP 响应体）listCmsContents',
+      () => runWithCurrentUser(admin, () => listCmsContents({ siteId: site.id, page: 1, pageSize: 20 })),
+      jsonBytes,
+    ),
+  );
+  results.push(
+    await measure(
+      'theme-load-100',
+      '主题 load() 数据门面 contents.list limit=100',
+      () => createCmsThemeDataApi(site, baseUrl).contents.list({ limit: 100 }),
+      jsonBytes,
+    ),
+  );
+  results.push(
+    await measure(
+      'render-channel',
+      '整页 SSR：栏目列表页（缓存 miss 路径）renderChannelPage',
+      () => renderChannelPage(site, baseUrl, channel, 1),
+      htmlBytes,
+    ),
+  );
+  results.push(
+    await measure(
+      'render-home',
+      '整页 SSR：首页（缓存 miss 路径）renderHomePage',
+      () => renderHomePage(site, baseUrl, undefined, { skipTakeover: true }),
+      htmlBytes,
+    ),
+  );
+  results.push(
+    await measure(
+      'rss',
+      '站点 RSS（50 行）generateRssXml',
+      () => generateRssXml(site),
+      (v) => Buffer.byteLength(String(v)),
+    ),
+  );
 
   const report = {
     generatedAt: new Date().toISOString(),

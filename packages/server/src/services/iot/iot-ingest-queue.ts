@@ -27,7 +27,9 @@ export function enqueueIotDeviceWork(deviceId: number, label: string, work: () =
   if (chain.pending >= MAX_PENDING_PER_DEVICE) {
     dropped += 1;
     if (dropped === 1 || dropped % 100 === 0) {
-      logger.warn(`[iot-queue] deviceId=${deviceId} 派生任务积压超过 ${MAX_PENDING_PER_DEVICE}，累计丢弃 ${dropped} 个（${label}）`);
+      logger.warn(
+        `[iot-queue] deviceId=${deviceId} 派生任务积压超过 ${MAX_PENDING_PER_DEVICE}，累计丢弃 ${dropped} 个（${label}）`,
+      );
     }
     return false;
   }

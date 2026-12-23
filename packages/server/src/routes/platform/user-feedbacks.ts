@@ -63,7 +63,9 @@ const deleteRoute = defineContractRoute(userFeedbackContract.remove, {
   },
 });
 
-mountCrud(userFeedbacksRouter, userFeedbackContract,
+mountCrud(
+  userFeedbacksRouter,
+  userFeedbackContract,
   { list: listUserFeedbacks },
   { exclude: ['remove', 'removeBatch'] },
   [submitRoute, handleRoute, batchDeleteRoute, deleteRoute],

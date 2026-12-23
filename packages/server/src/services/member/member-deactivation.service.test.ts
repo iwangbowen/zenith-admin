@@ -20,10 +20,16 @@ const dbMock = vi.mocked(db);
 const identity = { password: 'fixture', phone: null };
 
 function setup(blocked: boolean, requested: boolean) {
-  dbMock.select.mockReturnValueOnce(query([{ id: 7, ...identity, tenantId: null, deactivationRequestedAt: requested ? new Date() : null }]))
+  dbMock.select
+    .mockReturnValueOnce(
+      query([{ id: 7, ...identity, tenantId: null, deactivationRequestedAt: requested ? new Date() : null }]),
+    )
     // The payment builder is created before its two subqueries within where().
-    .mockReturnValueOnce(query([])).mockReturnValueOnce(query(blocked ? [{ id: 13 }] : []))
-    .mockReturnValueOnce(query([])).mockReturnValueOnce(query([])).mockReturnValueOnce(query([]));
+    .mockReturnValueOnce(query([]))
+    .mockReturnValueOnce(query(blocked ? [{ id: 13 }] : []))
+    .mockReturnValueOnce(query([]))
+    .mockReturnValueOnce(query([]))
+    .mockReturnValueOnce(query([]));
 }
 
 beforeEach(() => {
@@ -36,7 +42,10 @@ beforeEach(() => {
 describe('会员注销', () => {
   it('已提交支付仍在结算时记录申请并保留会话', async () => {
     setup(true, false);
-    await expect(requestMemberDeactivation(7, identity)).resolves.toEqual({ status: 'pending', blockers: ['payment_in_flight'] });
+    await expect(requestMemberDeactivation(7, identity)).resolves.toEqual({
+      status: 'pending',
+      blockers: ['payment_in_flight'],
+    });
     expect(dbMock.update).toHaveBeenCalledTimes(1);
     expect(forceLogoutAllByMember).not.toHaveBeenCalled();
   });

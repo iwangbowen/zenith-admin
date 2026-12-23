@@ -27,14 +27,7 @@ interface LoginLogDetailModalProps {
  */
 export function LoginLogDetailModal({ title, visible, onCancel, items, width = 560 }: LoginLogDetailModalProps) {
   return (
-    <AppModal
-      title={title}
-      visible={visible}
-      onCancel={onCancel}
-      footer={null}
-      width={width}
-      style={{ top: 40 }}
-    >
+    <AppModal title={title} visible={visible} onCancel={onCancel} footer={null} width={width} style={{ top: 40 }}>
       {visible && <Descriptions data={[...items]} column={2} layout="horizontal" align="left" />}
     </AppModal>
   );

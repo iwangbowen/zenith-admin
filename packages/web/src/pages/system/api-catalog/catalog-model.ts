@@ -71,7 +71,8 @@ export const VERDICT_TAG_COLORS: Record<OperationVerdict, TagColor> = {
 /** 访问要求的一句话描述：权限码列表 / 登录即可 / 仅平台超管（含多租户限定） */
 export function describeAccess(entry: ApiCatalogItem): string {
   if (entry.security !== 'bearer' || entry.accessKind === null) return SECURITY_SCHEME_LABELS[entry.security];
-  const platform = entry.platformOnly === true ? '仅平台超管' : entry.platformOnly === 'multi-tenant' ? '多租户下仅平台超管' : null;
+  const platform =
+    entry.platformOnly === true ? '仅平台超管' : entry.platformOnly === 'multi-tenant' ? '多租户下仅平台超管' : null;
   if (entry.accessKind === 'authenticated') return ACCESS_KIND_LABELS.authenticated;
   if (entry.accessKind === 'platform') return platform ?? ACCESS_KIND_LABELS.platform;
   const codes = (entry.permissions ?? []).join(' / ');
@@ -116,11 +117,13 @@ export function hasActiveFilter(filters: CatalogFilters): boolean {
 function matchesKeyword(row: CatalogRow, keyword: string): boolean {
   if (!keyword) return true;
   const lower = keyword.toLowerCase();
-  return textMatches(row.summary, keyword)
-    || row.fullPath.toLowerCase().includes(lower)
-    || row.name.toLowerCase().includes(lower)
-    || row.permissions.some((code) => code.includes(lower))
-    || (row.audit !== null && textMatches(row.audit, keyword));
+  return (
+    textMatches(row.summary, keyword) ||
+    row.fullPath.toLowerCase().includes(lower) ||
+    row.name.toLowerCase().includes(lower) ||
+    row.permissions.some((code) => code.includes(lower)) ||
+    (row.audit !== null && textMatches(row.audit, keyword))
+  );
 }
 
 export function matchesCatalogFilters(row: CatalogRow, filters: CatalogFilters): boolean {
@@ -138,14 +141,19 @@ export function matchesCatalogFilters(row: CatalogRow, filters: CatalogFilters):
 
 // ─── 下拉选项（由目录派生，只出现实际存在的值） ───────────────────────────────
 
-export const METHOD_OPTIONS = (['get', 'post', 'put', 'patch', 'delete'] as const satisfies readonly HttpMethod[])
-  .map((value) => ({ value, label: value.toUpperCase() }));
+export const METHOD_OPTIONS = (['get', 'post', 'put', 'patch', 'delete'] as const satisfies readonly HttpMethod[]).map(
+  (value) => ({ value, label: value.toUpperCase() }),
+);
 
-export const SECURITY_OPTIONS = (Object.keys(SECURITY_SCHEME_LABELS) as SecurityScheme[])
-  .map((value) => ({ value, label: SECURITY_SCHEME_LABELS[value] }));
+export const SECURITY_OPTIONS = (Object.keys(SECURITY_SCHEME_LABELS) as SecurityScheme[]).map((value) => ({
+  value,
+  label: SECURITY_SCHEME_LABELS[value],
+}));
 
-export const ACCESS_KIND_OPTIONS = (Object.keys(ACCESS_KIND_LABELS) as AccessKind[])
-  .map((value) => ({ value, label: ACCESS_KIND_LABELS[value] }));
+export const ACCESS_KIND_OPTIONS = (Object.keys(ACCESS_KIND_LABELS) as AccessKind[]).map((value) => ({
+  value,
+  label: ACCESS_KIND_LABELS[value],
+}));
 
 export const AUDIT_OPTIONS = [
   { value: 'yes' as const, label: '记录审计' },
@@ -187,7 +195,14 @@ export interface CatalogStats {
 }
 
 export function summarizeCatalog(rows: readonly CatalogRow[]): CatalogStats {
-  const stats: CatalogStats = { total: rows.length, permission: 0, authenticated: 0, platform: 0, public: 0, otherCredential: 0 };
+  const stats: CatalogStats = {
+    total: rows.length,
+    permission: 0,
+    authenticated: 0,
+    platform: 0,
+    public: 0,
+    otherCredential: 0,
+  };
   for (const row of rows) {
     if (row.security === 'none') stats.public += 1;
     else if (row.security !== 'bearer') stats.otherCredential += 1;

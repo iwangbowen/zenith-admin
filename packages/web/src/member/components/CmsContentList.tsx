@@ -26,22 +26,42 @@ export function CmsContentCardList<T extends CmsContentListItem>({
         <div
           key={item.contentId}
           style={{
-            display: 'flex', alignItems: 'center', gap: 12, padding: 12,
-            background: 'var(--semi-color-bg-1)', borderRadius: 10, border: '1px solid var(--semi-color-border)',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 12,
+            padding: 12,
+            background: 'var(--semi-color-bg-1)',
+            borderRadius: 10,
+            border: '1px solid var(--semi-color-border)',
           }}
         >
           {item.coverThumb ? (
-            <img src={item.coverThumb} alt="" style={{ width: 88, height: 60, objectFit: 'cover', borderRadius: 6, flexShrink: 0 }} />
+            <img
+              src={item.coverThumb}
+              alt=""
+              style={{ width: 88, height: 60, objectFit: 'cover', borderRadius: 6, flexShrink: 0 }}
+            />
           ) : null}
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-              {item.contentType !== 'article' ? <Tag size="small">{CMS_CONTENT_TYPE_LABELS[item.contentType]}</Tag> : null}
-              <span style={{ fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{item.title}</span>
+              {item.contentType !== 'article' ? (
+                <Tag size="small">{CMS_CONTENT_TYPE_LABELS[item.contentType]}</Tag>
+              ) : null}
+              <span style={{ fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {item.title}
+              </span>
             </div>
             <div style={{ fontSize: 12, color: 'var(--semi-color-text-2)', marginTop: 4 }}>{meta(item)}</div>
           </div>
           {item.url ? (
-            <Button size="small" theme="borderless" icon={<ExternalLink size={14} />} onClick={() => window.open(item.url!, '_blank')}>查看</Button>
+            <Button
+              size="small"
+              theme="borderless"
+              icon={<ExternalLink size={14} />}
+              onClick={() => window.open(item.url!, '_blank')}
+            >
+              查看
+            </Button>
           ) : (
             <Tag size="small">已下线</Tag>
           )}
@@ -75,7 +95,12 @@ export function CmsContentPagedList<T extends CmsContentListItem>({
   meta: (item: T) => ReactNode;
   extra?: (item: T) => ReactNode;
 }) {
-  if (loading) return <div style={{ textAlign: 'center', padding: 40 }}><Spin /></div>;
+  if (loading)
+    return (
+      <div style={{ textAlign: 'center', padding: 40 }}>
+        <Spin />
+      </div>
+    );
   if (items.length === 0) return <Empty title={emptyTitle} description={emptyDescription} style={{ padding: 40 }} />;
   return (
     <>

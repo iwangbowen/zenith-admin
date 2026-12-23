@@ -19,7 +19,12 @@ interface ShareAccessLogExportRow extends Record<string, unknown> {
 }
 
 const ACTION_LABELS: Record<string, string> = {
-  access: '进入 / 校验', list: '浏览目录', preview: '预览', download: '下载', save: '转存', upload: '收集上传',
+  access: '进入 / 校验',
+  list: '浏览目录',
+  preview: '预览',
+  download: '下载',
+  save: '转存',
+  upload: '收集上传',
 };
 
 const columns: ExportColumn<ShareAccessLogExportRow>[] = [
@@ -72,7 +77,8 @@ export const driveShareAccessLogsExportDefinition = defineExport<Record<string, 
   execution: { mode: 'auto', syncMaxRows: 5000 },
   retention: RETENTION_7_DAYS,
   columns,
-  countRows: async (query) => (await listShareAccessLogsForAdmin({ ...normalizeQuery(query), page: 1, pageSize: 1 })).total,
+  countRows: async (query) =>
+    (await listShareAccessLogsForAdmin({ ...normalizeQuery(query), page: 1, pageSize: 1 })).total,
   streamRows: (query) => {
     const q = normalizeQuery(query);
     return (async function* () {

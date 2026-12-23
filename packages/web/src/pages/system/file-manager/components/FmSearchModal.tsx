@@ -17,16 +17,18 @@ interface FmSearchModalProps {
   readonly onGoto: (entry: FsEntry) => void;
 }
 
-export default function FmSearchModal({ visible, dir, keyword, searching, results, truncated, onClose, onGoto }: Readonly<FmSearchModalProps>) {
+export default function FmSearchModal({
+  visible,
+  dir,
+  keyword,
+  searching,
+  results,
+  truncated,
+  onClose,
+  onGoto,
+}: Readonly<FmSearchModalProps>) {
   return (
-    <Modal
-      title={searchResultTitle(results)}
-      visible={visible}
-      onCancel={onClose}
-      footer={null}
-      closeOnEsc
-      width={620}
-    >
+    <Modal title={searchResultTitle(results)} visible={visible} onCancel={onClose} footer={null} closeOnEsc width={620}>
       <Typography.Text type="tertiary" size="small" style={{ display: 'block', marginBottom: 8 }}>
         在 {dir || '/'} 下递归搜索「{keyword}」{searching ? ' · 搜索中…' : ''}
       </Typography.Text>
@@ -39,19 +41,35 @@ export default function FmSearchModal({ visible, dir, keyword, searching, result
         />
       )}
       <div style={{ maxHeight: 420, overflow: 'auto' }}>
-        {(results ?? []).length === 0 && !searching && (
-          <Typography.Text type="tertiary">未找到匹配项</Typography.Text>
-        )}
+        {(results ?? []).length === 0 && !searching && <Typography.Text type="tertiary">未找到匹配项</Typography.Text>}
         {(results ?? []).map((r) => (
-          <div key={r.path} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '6px 4px', borderBottom: '1px solid var(--semi-color-fill-1)' }}>
+          <div
+            key={r.path}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              padding: '6px 4px',
+              borderBottom: '1px solid var(--semi-color-fill-1)',
+            }}
+          >
             <div style={{ minWidth: 0 }}>
               <div style={{ fontSize: 13, display: 'flex', alignItems: 'center', gap: 5 }}>
                 <FileTypeIcon icon={r.type === 'dir' ? getFolderIcon(r.name, false) : getFileIcon(r.name)} size={14} />
                 {r.name}
               </div>
-              <Typography.Text type="tertiary" size="small" ellipsis={{ showTooltip: true }} style={{ maxWidth: 420, display: 'block' }}>{r.path}</Typography.Text>
+              <Typography.Text
+                type="tertiary"
+                size="small"
+                ellipsis={{ showTooltip: true }}
+                style={{ maxWidth: 420, display: 'block' }}
+              >
+                {r.path}
+              </Typography.Text>
             </div>
-            <Button size="small" theme="borderless" onClick={() => onGoto(r)}>前往</Button>
+            <Button size="small" theme="borderless" onClick={() => onGoto(r)}>
+              前往
+            </Button>
           </div>
         ))}
       </div>

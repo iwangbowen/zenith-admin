@@ -9,7 +9,9 @@ const POST_LOGIN_HOME_KEY = 'zenith_post_login_home';
 export function markPostLoginHome() {
   try {
     sessionStorage.setItem(POST_LOGIN_HOME_KEY, '1');
-  } catch { /* ignore */ }
+  } catch {
+    /* ignore */
+  }
 }
 
 export function hasPostLoginHome(): boolean {
@@ -23,5 +25,7 @@ export function hasPostLoginHome(): boolean {
 export function clearPostLoginHome() {
   try {
     sessionStorage.removeItem(POST_LOGIN_HOME_KEY);
-  } catch { /* ignore */ }
+  } catch {
+    /* ignore */
+  }
 }

@@ -21,7 +21,9 @@ export function AppSideSheet({ visible, children, allowHotkeyScopes, ...rest }: 
   const exclusive = allowHotkeyScopes?.length ? { allow: allowHotkeyScopes } : true;
   return (
     <HotkeysProvider scope={`sidesheet:${id}`} exclusive={exclusive} enabled={Boolean(visible)}>
-      <SideSheet visible={visible} {...rest}>{children}</SideSheet>
+      <SideSheet visible={visible} {...rest}>
+        {children}
+      </SideSheet>
     </HotkeysProvider>
   );
 }

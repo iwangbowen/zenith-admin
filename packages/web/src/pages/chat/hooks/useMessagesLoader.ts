@@ -7,8 +7,15 @@ import type { Setter } from '../types';
 
 /** 收藏列表联动加载 + 消息分页加载 fetchMessages */
 export function useMessagesLoader({
-  leftPaneMode, fetchFavoriteMessages, setLoadingMsgs, setMessages, setOldestMsgId, setFirstItemIndex,
-  setPendingNewMsgCount, setContextMode, setHasMore,
+  leftPaneMode,
+  fetchFavoriteMessages,
+  setLoadingMsgs,
+  setMessages,
+  setOldestMsgId,
+  setFirstItemIndex,
+  setPendingNewMsgCount,
+  setContextMode,
+  setHasMore,
 }: {
   leftPaneMode: 'conversations' | 'favorites' | 'globalSearch';
   fetchFavoriteMessages: () => Promise<void>;
@@ -28,10 +35,14 @@ export function useMessagesLoader({
 
   const fetchMessages = useCallback(async (convId: number, beforeId?: number): Promise<ChatMessage[] | null> => {
     setLoadingMsgs(true);
-    const page = await api(chatContract.messages, {
-      params: { id: convId },
-      query: { limit: 30, ...(beforeId ? { beforeId } : {}) },
-    }, { silent: true }).catch(() => null);
+    const page = await api(
+      chatContract.messages,
+      {
+        params: { id: convId },
+        query: { limit: 30, ...(beforeId ? { beforeId } : {}) },
+      },
+      { silent: true },
+    ).catch(() => null);
     setLoadingMsgs(false);
     if (page) {
       const newMsgs = [...page.list].reverse(); // backend returns newest-first, reverse to oldest-first

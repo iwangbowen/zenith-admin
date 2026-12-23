@@ -30,7 +30,11 @@ export function FileNameCell({ name, icon, mimeType, onClick, highlight }: Reado
     <>
       <span className="file-name-cell__icon">{icon ?? getFileTypeIcon(mimeType, 16, name)}</span>
       <Tooltip content={name}>
-        <span className="file-name-cell__text">{parts.map((part, index) => highlight && part.toLowerCase() === highlight.toLowerCase() ? <mark key={index}>{part}</mark> : part)}</span>
+        <span className="file-name-cell__text">
+          {parts.map((part, index) =>
+            highlight && part.toLowerCase() === highlight.toLowerCase() ? <mark key={index}>{part}</mark> : part,
+          )}
+        </span>
       </Tooltip>
     </>
   );

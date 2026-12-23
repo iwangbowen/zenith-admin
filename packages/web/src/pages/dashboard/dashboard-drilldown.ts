@@ -23,10 +23,7 @@ const LOGIN_STATUS_BY_SERIES_NAME = new Map<string, LoginTrendStatus>(
 
 /** 某天的自然日区间（本地时区）→ 契约标准时间端点，与列表页时间范围筛选的取值一致 */
 function dayRangeParams(date: string): { startTime: string; endTime: string } {
-  return formatDateTimeRangeForApi([
-    dayjs(date).startOf('day').toDate(),
-    dayjs(date).endOf('day').toDate(),
-  ]);
+  return formatDateTimeRangeForApi([dayjs(date).startOf('day').toDate(), dayjs(date).endOf('day').toDate()]);
 }
 
 /**

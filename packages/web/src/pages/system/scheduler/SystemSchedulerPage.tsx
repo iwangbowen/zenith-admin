@@ -1,12 +1,40 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, Col, Descriptions, Form, Modal, Row, Space, TabPane, Tabs, Tag, Toast, Typography, withField } from '@douyinfe/semi-ui';
+import {
+  Button,
+  Col,
+  Descriptions,
+  Form,
+  Modal,
+  Row,
+  Space,
+  TabPane,
+  Tabs,
+  Tag,
+  Toast,
+  Typography,
+  withField,
+} from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { AlertTriangle, RefreshCw } from 'lucide-react';
 import type { SystemSchedulerAlertChannel } from '@zenith/shared/chat';
 import { enumValueOf } from '@zenith/shared/core';
-import type { SystemSchedulerNode, SystemSchedulerRun, SystemSchedulerRunStatus, SystemSchedulerTask, SystemSchedulerTaskType, SystemSchedulerTriggerType } from '@zenith/shared/platform';
-import { PROCESS_ROLE_LABELS, SYSTEM_SCHEDULER_ALERT_FILTERS, SYSTEM_SCHEDULER_RUN_STATUSES, SYSTEM_SCHEDULER_TASK_TYPES, SYSTEM_SCHEDULER_TRIGGER_TYPES, systemSchedulerRunSortFields } from '@zenith/shared/platform';
+import type {
+  SystemSchedulerNode,
+  SystemSchedulerRun,
+  SystemSchedulerRunStatus,
+  SystemSchedulerTask,
+  SystemSchedulerTaskType,
+  SystemSchedulerTriggerType,
+} from '@zenith/shared/platform';
+import {
+  PROCESS_ROLE_LABELS,
+  SYSTEM_SCHEDULER_ALERT_FILTERS,
+  SYSTEM_SCHEDULER_RUN_STATUSES,
+  SYSTEM_SCHEDULER_TASK_TYPES,
+  SYSTEM_SCHEDULER_TRIGGER_TYPES,
+  systemSchedulerRunSortFields,
+} from '@zenith/shared/platform';
 import { NOTIFY_CHANNEL_LABELS, NOTIFY_CHANNEL_OPTIONS } from '@zenith/shared/messaging';
 import UserSelect from '@/components/UserSelect';
 import { SearchToolbar } from '@/components/SearchToolbar';
@@ -24,7 +52,15 @@ import { usePermission } from '@/hooks/usePermission';
 import { useEditModal } from '@/hooks/useEditModal';
 import { formatDateTime, formatDateTimeRangeForApi } from '@/utils/date';
 import { formatDurationMs as formatDuration } from '@/utils/format';
-import { EMPTY_PLACEHOLDER, copyableNoColumn, dateTimeColumn, overflowTagColumn, renderCodeEllipsis, renderEllipsis, useServerTableSort } from '@/utils/table-columns';
+import {
+  EMPTY_PLACEHOLDER,
+  copyableNoColumn,
+  dateTimeColumn,
+  overflowTagColumn,
+  renderCodeEllipsis,
+  renderEllipsis,
+  useServerTableSort,
+} from '@/utils/table-columns';
 import { dateTimeSorter, numberSorter } from '@/utils/table-sorters';
 import {
   systemSchedulerKeys,
@@ -95,7 +131,14 @@ interface SaveTaskConfigPayload {
 }
 
 const defaultTaskSearch: TaskSearchParams = { keyword: '', module: undefined, taskType: undefined, status: undefined };
-const defaultRunSearch: RunSearchParams = { taskName: undefined, taskType: undefined, triggerType: undefined, status: undefined, alertStatus: undefined, timeRange: null };
+const defaultRunSearch: RunSearchParams = {
+  taskName: undefined,
+  taskType: undefined,
+  triggerType: undefined,
+  status: undefined,
+  alertStatus: undefined,
+  timeRange: null,
+};
 const FormUserSelect = withField(UserSelect);
 const EMPTY_TASKS: SystemSchedulerTask[] = [];
 const lastDurationSorter = numberSorter<SystemSchedulerTask>((task) => task.lastDurationMs);
@@ -150,10 +193,19 @@ export default function SystemSchedulerPage() {
   const { hasPermission } = usePermission();
   const [activeTab, setActiveTab] = useUrlTabState(['tasks', 'runs', 'nodes'] as const, 'tasks');
   const [taskSearch, setTaskSearch] = useState<TaskSearchParams>(defaultTaskSearch);
-  const runSearch = useListSearch<RunSearchParams>({ defaults: defaultRunSearch, listKey: systemSchedulerKeys.runs, pageSize: 20 });
+  const runSearch = useListSearch<RunSearchParams>({
+    defaults: defaultRunSearch,
+    listKey: systemSchedulerKeys.runs,
+    pageSize: 20,
+  });
   useListDeepLink(['keyword', 'status', 'taskName'], (params) => {
     if (params.keyword) setTaskSearch({ ...defaultTaskSearch, keyword: params.keyword });
-    if (params.status || params.taskName) runSearch.applySearch({ ...defaultRunSearch, status: enumValueOf(SYSTEM_SCHEDULER_RUN_STATUSES, params.status), taskName: params.taskName });
+    if (params.status || params.taskName)
+      runSearch.applySearch({
+        ...defaultRunSearch,
+        status: enumValueOf(SYSTEM_SCHEDULER_RUN_STATUSES, params.status),
+        taskName: params.taskName,
+      });
   });
   const { page, pageSize, buildPagination, submittedParams: submittedRunSearch } = runSearch;
   const [detailRun, setDetailRun] = useState<SystemSchedulerRun | null>(null);
@@ -169,7 +221,11 @@ export default function SystemSchedulerPage() {
     ...formatDateTimeRangeForApi(submittedRunSearch.timeRange),
   });
 
-  const { sort: runSort, sortColumn: runSortColumn, changeSort: changeRunSort } = useServerTableSort(systemSchedulerRunSortFields, { defaultSort: { sortBy: 'startedAt', sortOrder: 'desc' } });
+  const {
+    sort: runSort,
+    sortColumn: runSortColumn,
+    changeSort: changeRunSort,
+  } = useServerTableSort(systemSchedulerRunSortFields, { defaultSort: { sortBy: 'startedAt', sortOrder: 'desc' } });
   const runsQuery = useSystemSchedulerRuns({ page, pageSize, ...runFilterQuery, ...runSort }, activeTab === 'runs');
   const nodesQuery = useSystemSchedulerNodes({ page: nodesPage, pageSize: nodesPageSize }, activeTab === 'nodes');
   const detailQuery = useSystemSchedulerRunDetail(detailRun?.id, detailRun != null);
@@ -179,7 +235,10 @@ export default function SystemSchedulerPage() {
     save: {
       // 策略接口返回持久化的策略记录而非任务行；弹窗只借 useEditModal 编排提交与关闭，不消费返回值
       mutateAsync: ({ values }) =>
-        saveConfigMutation.mutateAsync({ params: { name: values.name }, body: values.values }) as unknown as Promise<SchedulerTaskConfigRecord>,
+        saveConfigMutation.mutateAsync({
+          params: { name: values.name },
+          body: values.values,
+        }) as unknown as Promise<SchedulerTaskConfigRecord>,
       isPending: saveConfigMutation.isPending,
     },
     toValues: (task) => ({
@@ -197,7 +256,10 @@ export default function SystemSchedulerPage() {
     }),
     beforeSave: (values, { editing }) => {
       const alertEmails = values.alertEmailsText
-        ? values.alertEmailsText.split(/[\n,;，；]/).map((item) => item.trim()).filter(Boolean)
+        ? values.alertEmailsText
+            .split(/[\n,;，；]/)
+            .map((item) => item.trim())
+            .filter(Boolean)
         : [];
       return {
         name: editing?.name ?? '',
@@ -235,30 +297,30 @@ export default function SystemSchedulerPage() {
   }, [detailQuery.data, detailRun]);
 
   const moduleOptions = useMemo(() => {
-    const modules = Array.from(new Set(tasks.map((item) => item.module))).sort((a, b) => a.localeCompare(b, 'zh-Hans-CN'));
+    const modules = Array.from(new Set(tasks.map((item) => item.module))).sort((a, b) =>
+      a.localeCompare(b, 'zh-Hans-CN'),
+    );
     return modules.map((module) => ({ value: module, label: module }));
   }, [tasks]);
 
-  const taskOptions = useMemo(
-    () => tasks.map((item) => ({ value: item.name, label: item.title })),
-    [tasks],
-  );
+  const taskOptions = useMemo(() => tasks.map((item) => ({ value: item.name, label: item.title })), [tasks]);
 
   // 任务标题 / 标识 / 说明支持拼音首字母 / 全拼；pinyinReady 仅作为重算信号
   const pinyinReady = usePinyinReady();
   const filteredTasks = useMemo(() => {
     const keyword = taskSearch.keyword.trim();
     return tasks.filter((item) => {
-      const matchedKeyword = !keyword
-        || textMatches(item.title, keyword)
-        || textMatches(item.name, keyword)
-        || textMatches(item.description ?? '', keyword);
+      const matchedKeyword =
+        !keyword ||
+        textMatches(item.title, keyword) ||
+        textMatches(item.name, keyword) ||
+        textMatches(item.description ?? '', keyword);
       const matchedModule = !taskSearch.module || item.module === taskSearch.module;
       const matchedType = !taskSearch.taskType || item.taskType === taskSearch.taskType;
       const matchedStatus = !taskSearch.status || item.lastRunStatus === taskSearch.status;
       return matchedKeyword && matchedModule && matchedType && matchedStatus;
     });
-  // oxlint-disable-next-line react/exhaustive-deps
+    // oxlint-disable-next-line react/exhaustive-deps
   }, [taskSearch, tasks, pinyinReady]);
 
   const handleRunTask = (record: SystemSchedulerTask) => {
@@ -338,17 +400,31 @@ export default function SystemSchedulerPage() {
       title: '类型',
       dataIndex: 'taskType',
       width: 120,
-      render: (value: SystemSchedulerTaskType) => <Tag color={taskTypeMap[value].color}>{taskTypeMap[value].label}</Tag>,
+      render: (value: SystemSchedulerTaskType) => (
+        <Tag color={taskTypeMap[value].color}>{taskTypeMap[value].label}</Tag>
+      ),
     },
     {
       title: '调度',
       dataIndex: 'cronExpression',
       width: 170,
-      render: (_: unknown, record) => record.taskType === 'recurring' ? <Typography.Text code>{record.cronExpression}</Typography.Text> : <Typography.Text type="tertiary">队列消费</Typography.Text>,
+      render: (_: unknown, record) =>
+        record.taskType === 'recurring' ? (
+          <Typography.Text code>{record.cronExpression}</Typography.Text>
+        ) : (
+          <Typography.Text type="tertiary">队列消费</Typography.Text>
+        ),
     },
     dateTimeColumn('下次执行', 'nextRunAt', { sortable: true }),
     { title: '最近状态', dataIndex: 'lastRunStatus', width: 120, render: statusTag },
-    { title: '最近耗时', dataIndex: 'lastDurationMs', sorter: lastDurationSorter, width: 120, align: 'right', render: formatDuration },
+    {
+      title: '最近耗时',
+      dataIndex: 'lastDurationMs',
+      sorter: lastDurationSorter,
+      width: 120,
+      align: 'right',
+      render: formatDuration,
+    },
     {
       title: '队列',
       align: 'right',
@@ -360,18 +436,30 @@ export default function SystemSchedulerPage() {
       title: '告警',
       dataIndex: 'alertCount',
       width: 90,
-      render: (_: unknown, record) => (record.lastAlertMessage
-        ? <Tag color="red" prefixIcon={<AlertTriangle size={12} />}>{record.alertCount}</Tag>
-        : <Tag color="grey">无</Tag>),
+      render: (_: unknown, record) =>
+        record.lastAlertMessage ? (
+          <Tag color="red" prefixIcon={<AlertTriangle size={12} />}>
+            {record.alertCount}
+          </Tag>
+        ) : (
+          <Tag color="grey">无</Tag>
+        ),
     },
     {
       title: '告警渠道',
       dataIndex: 'alertChannels',
       width: 140,
       render: (_: unknown, record) => {
-        const text = record.alertEnabled ? record.alertChannels.map((item) => alertChannelMap[item]).join(' / ') : '未启用';
+        const text = record.alertEnabled
+          ? record.alertChannels.map((item) => alertChannelMap[item]).join(' / ')
+          : '未启用';
         return (
-          <Typography.Text ellipsis={{ showTooltip: true }} type="tertiary" size="small" style={{ maxWidth: '100%', whiteSpace: 'nowrap' }}>
+          <Typography.Text
+            ellipsis={{ showTooltip: true }}
+            type="tertiary"
+            size="small"
+            style={{ maxWidth: '100%', whiteSpace: 'nowrap' }}
+          >
             {text}
           </Typography.Text>
         );
@@ -408,7 +496,12 @@ export default function SystemSchedulerPage() {
         </Typography.Text>
       ),
     },
-    { title: '注册节点', dataIndex: 'registeredHostname', width: 220, render: (_: unknown, record) => renderEllipsis(renderNode(record.registeredHostname, record.registeredPid)) },
+    {
+      title: '注册节点',
+      dataIndex: 'registeredHostname',
+      width: 220,
+      render: (_: unknown, record) => renderEllipsis(renderNode(record.registeredHostname, record.registeredPid)),
+    },
     {
       title: '运行次数',
       align: 'right',
@@ -422,9 +515,12 @@ export default function SystemSchedulerPage() {
       dataIndex: 'enabled',
       width: 100,
       fixed: 'right',
-      render: (_: unknown, record) => record.taskType === 'queue'
-        ? <Tag color="cyan">Worker</Tag>
-        : <Tag color={record.enabled ? 'green' : 'grey'}>{record.enabled ? '启用' : '停用'}</Tag>,
+      render: (_: unknown, record) =>
+        record.taskType === 'queue' ? (
+          <Tag color="cyan">Worker</Tag>
+        ) : (
+          <Tag color={record.enabled ? 'green' : 'grey'}>{record.enabled ? '启用' : '停用'}</Tag>
+        ),
     },
     createOperationColumn<SystemSchedulerTask>({
       width: 210,
@@ -435,16 +531,18 @@ export default function SystemSchedulerPage() {
           label: '执行',
           type: 'primary',
           loading: runningTaskName === record.name,
-          disabled: record.taskType !== 'recurring' || !record.enabled || !record.allowManualRun || !canRun || record.running,
-          disabledReason: record.taskType !== 'recurring'
-            ? '队列 Worker 不支持手动执行'
-            : !record.enabled
-              ? '任务已停用'
-              : !record.allowManualRun
-                ? '该任务未开放手动执行'
-                : record.running
-                  ? '任务正在运行'
-                  : '缺少执行权限',
+          disabled:
+            record.taskType !== 'recurring' || !record.enabled || !record.allowManualRun || !canRun || record.running,
+          disabledReason:
+            record.taskType !== 'recurring'
+              ? '队列 Worker 不支持手动执行'
+              : !record.enabled
+                ? '任务已停用'
+                : !record.allowManualRun
+                  ? '该任务未开放手动执行'
+                  : record.running
+                    ? '任务正在运行'
+                    : '缺少执行权限',
           onClick: () => handleRunTask(record),
         },
         { key: 'logs', label: '日志', onClick: () => openTaskRuns(record) },
@@ -483,19 +581,35 @@ export default function SystemSchedulerPage() {
       title: '类型',
       dataIndex: 'taskType',
       width: 120,
-      render: (value: SystemSchedulerTaskType) => <Tag color={taskTypeMap[value].color}>{taskTypeMap[value].label}</Tag>,
+      render: (value: SystemSchedulerTaskType) => (
+        <Tag color={taskTypeMap[value].color}>{taskTypeMap[value].label}</Tag>
+      ),
     },
     {
       title: '触发',
       dataIndex: 'triggerType',
       width: 120,
-      render: (value: SystemSchedulerTriggerType) => <Tag color={triggerTypeMap[value].color}>{triggerTypeMap[value].label}</Tag>,
+      render: (value: SystemSchedulerTriggerType) => (
+        <Tag color={triggerTypeMap[value].color}>{triggerTypeMap[value].label}</Tag>
+      ),
     },
     { title: '状态', dataIndex: 'status', width: 110, render: (value: SystemSchedulerRunStatus) => statusTag(value) },
     { ...dateTimeColumn('开始时间', 'startedAt'), ...runSortColumn('startedAt') },
     { ...dateTimeColumn('结束时间', 'endedAt'), ...runSortColumn('endedAt') },
-    { title: '耗时', dataIndex: 'durationMs', width: 110, align: 'right', ...runSortColumn('durationMs'), render: formatDuration },
-    { title: '执行节点', dataIndex: 'nodeHostname', width: 240, render: (_: unknown, record) => renderEllipsis(renderNode(record.nodeHostname, record.nodePid)) },
+    {
+      title: '耗时',
+      dataIndex: 'durationMs',
+      width: 110,
+      align: 'right',
+      ...runSortColumn('durationMs'),
+      render: formatDuration,
+    },
+    {
+      title: '执行节点',
+      dataIndex: 'nodeHostname',
+      width: 240,
+      render: (_: unknown, record) => renderEllipsis(renderNode(record.nodeHostname, record.nodePid)),
+    },
     { title: 'Job ID', dataIndex: 'jobId', width: 220, render: renderEllipsis },
     {
       title: '告警信息',
@@ -538,18 +652,28 @@ export default function SystemSchedulerPage() {
   const nodeColumns: ColumnProps<SystemSchedulerNode>[] = [
     // nodeId 即 hostname:pid（process-identity.ts），第二行 hostname / pid 与之重复，只保留单行可复制 ID
     copyableNoColumn<SystemSchedulerNode>('节点', 'nodeId', { width: 260, fixed: 'left' }),
-    { title: '状态', dataIndex: 'active', width: 120, render: (_: unknown, record) => <Tag color={record.active && !record.stale ? 'green' : 'red'}>{record.active && !record.stale ? '在线' : '离线'}</Tag> },
+    {
+      title: '状态',
+      dataIndex: 'active',
+      width: 120,
+      render: (_: unknown, record) => (
+        <Tag color={record.active && !record.stale ? 'green' : 'red'}>
+          {record.active && !record.stale ? '在线' : '离线'}
+        </Tag>
+      ),
+    },
     // 只含 api 的节点仅声明任务、投递作业；执行由 worker 节点承担
     overflowTagColumn<SystemSchedulerNode>({
       title: '角色',
       dataIndex: 'roles',
       width: 150,
       contentWidth: 118,
-      getItems: (roles) => ((roles as SystemSchedulerNode['roles'] | undefined) ?? []).map((role) => ({
-        key: role,
-        label: PROCESS_ROLE_LABELS[role],
-        color: role === 'worker' ? 'blue' : 'grey',
-      })),
+      getItems: (roles) =>
+        ((roles as SystemSchedulerNode['roles'] | undefined) ?? []).map((role) => ({
+          key: role,
+          label: PROCESS_ROLE_LABELS[role],
+          color: role === 'worker' ? 'blue' : 'grey',
+        })),
       popoverWidth: 150,
     }),
     { title: '版本', dataIndex: 'version', minWidth: 140, render: renderEllipsis },
@@ -561,11 +685,24 @@ export default function SystemSchedulerPage() {
 
   return (
     <div className="page-container page-tabs-page">
-      <Tabs collapsible="auto" type="line" activeKey={activeTab} onChange={(key) => setActiveTab(key as TabKey)} lazyRender>
+      <Tabs
+        collapsible="auto"
+        type="line"
+        activeKey={activeTab}
+        onChange={(key) => setActiveTab(key as TabKey)}
+        lazyRender
+      >
         <TabPane tab="系统任务" itemKey="tasks">
           <ListSearchToolbar
-            keyword={<KeywordInput placeholder="搜索任务名称/标识/说明" value={taskSearch.keyword} onChange={(value) => setTaskSearch((prev) => ({ ...prev, keyword: value }))} width={240} />}
-            filters={(
+            keyword={
+              <KeywordInput
+                placeholder="搜索任务名称/标识/说明"
+                value={taskSearch.keyword}
+                onChange={(value) => setTaskSearch((prev) => ({ ...prev, keyword: value }))}
+                width={240}
+              />
+            }
+            filters={
               <>
                 <FilterSelect
                   placeholder="全部模块"
@@ -576,27 +713,39 @@ export default function SystemSchedulerPage() {
                 />
                 <FilterSelect
                   placeholder="全部类型"
-                  items={[{ value: 'recurring', label: '周期任务' },
-                    { value: 'queue', label: '队列 Worker' },]}
+                  items={[
+                    { value: 'recurring', label: '周期任务' },
+                    { value: 'queue', label: '队列 Worker' },
+                  ]}
                   value={taskSearch.taskType}
                   onChange={(value) => setTaskSearch((prev) => ({ ...prev, taskType: value }))}
                   width={140}
                 />
                 <StatusSelect
-                  items={[{ value: 'running', label: '运行中' },
+                  items={[
+                    { value: 'running', label: '运行中' },
                     { value: 'success', label: '成功' },
-                    { value: 'failed', label: '失败' },]}
+                    { value: 'failed', label: '失败' },
+                  ]}
                   value={taskSearch.status}
                   onChange={(value) => setTaskSearch((prev) => ({ ...prev, status: value }))}
                 />
               </>
-            )}
+            }
             onSearch={() => void queryClient.invalidateQueries({ queryKey: systemSchedulerKeys.tasks })}
             onReset={() => {
-                setTaskSearch(defaultTaskSearch);
-                void queryClient.invalidateQueries({ queryKey: systemSchedulerKeys.tasks });
-              }}
-            actions={<Button icon={<RefreshCw size={14} />} onClick={() => void tasksQuery.refetch()} loading={tasksQuery.isFetching}>刷新</Button>}
+              setTaskSearch(defaultTaskSearch);
+              void queryClient.invalidateQueries({ queryKey: systemSchedulerKeys.tasks });
+            }}
+            actions={
+              <Button
+                icon={<RefreshCw size={14} />}
+                onClick={() => void tasksQuery.refetch()}
+                loading={tasksQuery.isFetching}
+              >
+                刷新
+              </Button>
+            }
             filterTitle="系统任务筛选"
           />
 
@@ -615,7 +764,7 @@ export default function SystemSchedulerPage() {
 
         <TabPane tab="运行日志" itemKey="runs">
           <ListSearchToolbar
-            filters={(
+            filters={
               <>
                 <FilterSelect
                   placeholder="全部任务"
@@ -626,42 +775,63 @@ export default function SystemSchedulerPage() {
                 />
                 <FilterSelect
                   placeholder="全部类型"
-                  items={[{ value: 'recurring', label: '周期任务' },
-                    { value: 'queue', label: '队列 Worker' },]}
+                  items={[
+                    { value: 'recurring', label: '周期任务' },
+                    { value: 'queue', label: '队列 Worker' },
+                  ]}
                   {...runSearch.bind('taskType')}
                 />
                 <FilterSelect
                   placeholder="全部触发方式"
-                  items={[{ value: 'schedule', label: '自动调度' },
+                  items={[
+                    { value: 'schedule', label: '自动调度' },
                     { value: 'manual', label: '手动执行' },
-                    { value: 'queue', label: '队列触发' },]}
+                    { value: 'queue', label: '队列触发' },
+                  ]}
                   {...runSearch.bind('triggerType')}
                   width={140}
                 />
                 <StatusSelect
-                  items={[{ value: 'running', label: '运行中' },
+                  items={[
+                    { value: 'running', label: '运行中' },
                     { value: 'success', label: '成功' },
-                    { value: 'failed', label: '失败' },]}
+                    { value: 'failed', label: '失败' },
+                  ]}
                   {...runSearch.bind('status')}
                 />
                 <FilterSelect
                   placeholder="全部告警状态"
-                  items={[{ value: 'alerted', label: '有告警' },
-                    { value: 'unacked', label: '未确认' },]}
+                  items={[
+                    { value: 'alerted', label: '有告警' },
+                    { value: 'unacked', label: '未确认' },
+                  ]}
                   {...runSearch.bind('alertStatus')}
                   width={140}
                 />
                 <DateRangeFilter {...runSearch.bind('timeRange')} />
               </>
-            )}
+            }
             onSearch={runSearch.handleSearch}
             onReset={runSearch.handleReset}
-            actions={(
+            actions={
               <>
-                <Button icon={<RefreshCw size={14} />} onClick={() => void runsQuery.refetch()} loading={runsQuery.isFetching}>刷新</Button>
-                {canCleanup && <ClearLogsButtons label="运行日志" loading={cleanupRunsMutation.isPending} onClear={handleCleanupRuns} allowClearAll />}
+                <Button
+                  icon={<RefreshCw size={14} />}
+                  onClick={() => void runsQuery.refetch()}
+                  loading={runsQuery.isFetching}
+                >
+                  刷新
+                </Button>
+                {canCleanup && (
+                  <ClearLogsButtons
+                    label="运行日志"
+                    loading={cleanupRunsMutation.isPending}
+                    onClear={handleCleanupRuns}
+                    allowClearAll
+                  />
+                )}
               </>
-            )}
+            }
             filterTitle="运行日志筛选"
           />
 
@@ -675,7 +845,14 @@ export default function SystemSchedulerPage() {
 
         <TabPane tab="执行节点" itemKey="nodes">
           <SearchToolbar>
-            <Button type="primary" icon={<RefreshCw size={14} />} onClick={() => void nodesQuery.refetch()} loading={nodesQuery.isFetching}>刷新</Button>
+            <Button
+              type="primary"
+              icon={<RefreshCw size={14} />}
+              onClick={() => void nodesQuery.refetch()}
+              loading={nodesQuery.isFetching}
+            >
+              刷新
+            </Button>
           </SearchToolbar>
 
           <ConfigurableTable<SystemSchedulerNode>
@@ -694,9 +871,7 @@ export default function SystemSchedulerPage() {
         cancelText="取消"
       >
         {configTask && (
-          <Form
-            key={configModal.formKey} {...configModal.formProps}
-          >
+          <Form key={configModal.formKey} {...configModal.formProps}>
             <Row gutter={16}>
               <Col span={12}>
                 <Form.Switch field="enabled" label="启用任务" disabled={configTask.taskType === 'queue'} />
@@ -707,18 +882,46 @@ export default function SystemSchedulerPage() {
             </Row>
             <Row gutter={16}>
               <Col span={12}>
-                <Form.InputNumber field="logRetentionDays" label="留存天数" min={1} max={3650} style={{ width: '100%' }} rules={[{ required: true, message: '请输入留存天数' }]} />
+                <Form.InputNumber
+                  field="logRetentionDays"
+                  label="留存天数"
+                  min={1}
+                  max={3650}
+                  style={{ width: '100%' }}
+                  rules={[{ required: true, message: '请输入留存天数' }]}
+                />
               </Col>
               <Col span={12}>
-                <Form.InputNumber field="logRetentionRuns" label="每任务保留条数" min={1} max={100000} style={{ width: '100%' }} rules={[{ required: true, message: '请输入保留条数' }]} />
+                <Form.InputNumber
+                  field="logRetentionRuns"
+                  label="每任务保留条数"
+                  min={1}
+                  max={100000}
+                  style={{ width: '100%' }}
+                  rules={[{ required: true, message: '请输入保留条数' }]}
+                />
               </Col>
             </Row>
             <Row gutter={16}>
               <Col span={12}>
-                <Form.InputNumber field="timeoutMs" label="超时告警毫秒" min={100} max={86400000} style={{ width: '100%' }} placeholder="为空表示不启用" />
+                <Form.InputNumber
+                  field="timeoutMs"
+                  label="超时告警毫秒"
+                  min={100}
+                  max={86400000}
+                  style={{ width: '100%' }}
+                  placeholder="为空表示不启用"
+                />
               </Col>
               <Col span={12}>
-                <Form.InputNumber field="failureAlertThreshold" label="连续失败阈值" min={1} max={100} style={{ width: '100%' }} rules={[{ required: true, message: '请输入失败阈值' }]} />
+                <Form.InputNumber
+                  field="failureAlertThreshold"
+                  label="连续失败阈值"
+                  min={1}
+                  max={100}
+                  style={{ width: '100%' }}
+                  rules={[{ required: true, message: '请输入失败阈值' }]}
+                />
               </Col>
             </Row>
             <Row gutter={16}>
@@ -737,7 +940,12 @@ export default function SystemSchedulerPage() {
               </Col>
             </Row>
             <FormUserSelect field="alertUserIds" label="通知用户" multiple />
-            <Form.TextArea field="alertEmailsText" label="通知邮箱" placeholder="多个邮箱可用换行或逗号分隔" autosize={{ minRows: 2, maxRows: 4 }} />
+            <Form.TextArea
+              field="alertEmailsText"
+              label="通知邮箱"
+              placeholder="多个邮箱可用换行或逗号分隔"
+              autosize={{ minRows: 2, maxRows: 4 }}
+            />
             <Form.Input field="alertWebhookUrl" label="Webhook URL" placeholder="https://example.com/webhook" />
           </Form>
         )}
@@ -749,16 +957,18 @@ export default function SystemSchedulerPage() {
         width={700}
         style={{ top: 40 }}
         onCancel={() => setDetailRun(null)}
-        footer={detailRun?.alertMessage && !detailRun.alertAckAt ? (
-          <ModalFooter
-            onCancel={() => setDetailRun(null)}
-            onOk={() => handleAcknowledgeAlert()}
-            cancelText="关闭"
-            okText="确认告警"
-            loading={ackAlertMutation.isPending}
-            disabled={!canAckAlert}
-          />
-        ) : null}
+        footer={
+          detailRun?.alertMessage && !detailRun.alertAckAt ? (
+            <ModalFooter
+              onCancel={() => setDetailRun(null)}
+              onOk={() => handleAcknowledgeAlert()}
+              cancelText="关闭"
+              okText="确认告警"
+              loading={ackAlertMutation.isPending}
+              disabled={!canAckAlert}
+            />
+          ) : null
+        }
       >
         {detailRun && (
           <div>
@@ -770,7 +980,11 @@ export default function SystemSchedulerPage() {
                 { key: '模块', value: detailRun.module },
                 {
                   key: '状态',
-                  value: <Tag color={runStatusMap[detailRun.status].color} size="small">{runStatusMap[detailRun.status].label}</Tag>,
+                  value: (
+                    <Tag color={runStatusMap[detailRun.status].color} size="small">
+                      {runStatusMap[detailRun.status].label}
+                    </Tag>
+                  ),
                 },
                 {
                   key: '任务',
@@ -778,17 +992,27 @@ export default function SystemSchedulerPage() {
                   value: (
                     <Space spacing={6} wrap>
                       <span>{detailRun.taskTitle}</span>
-                      <Typography.Text code size="small">{detailRun.taskName}</Typography.Text>
+                      <Typography.Text code size="small">
+                        {detailRun.taskName}
+                      </Typography.Text>
                     </Space>
                   ),
                 },
                 {
                   key: '类型',
-                  value: <Tag color={taskTypeMap[detailRun.taskType].color} size="small">{taskTypeMap[detailRun.taskType].label}</Tag>,
+                  value: (
+                    <Tag color={taskTypeMap[detailRun.taskType].color} size="small">
+                      {taskTypeMap[detailRun.taskType].label}
+                    </Tag>
+                  ),
                 },
                 {
                   key: '触发',
-                  value: <Tag color={triggerTypeMap[detailRun.triggerType].color} size="small">{triggerTypeMap[detailRun.triggerType].label}</Tag>,
+                  value: (
+                    <Tag color={triggerTypeMap[detailRun.triggerType].color} size="small">
+                      {triggerTypeMap[detailRun.triggerType].label}
+                    </Tag>
+                  ),
                 },
                 { key: '耗时', value: formatDuration(detailRun.durationMs) },
                 { key: '执行节点', value: renderNode(detailRun.nodeHostname, detailRun.nodePid) },
@@ -798,24 +1022,38 @@ export default function SystemSchedulerPage() {
                   key: '确认状态',
                   value: detailRun.alertMessage ? (
                     <Tag color={detailRun.alertAckAt ? 'green' : 'red'} size="small">
-                      {detailRun.alertAckAt ? `已确认：${detailRun.alertAckByName ?? detailRun.alertAckBy ?? EMPTY_PLACEHOLDER}` : '未确认'}
+                      {detailRun.alertAckAt
+                        ? `已确认：${detailRun.alertAckByName ?? detailRun.alertAckBy ?? EMPTY_PLACEHOLDER}`
+                        : '未确认'}
                     </Tag>
-                  ) : '无告警',
+                  ) : (
+                    '无告警'
+                  ),
                 },
-                { key: '告警时间', value: detailRun.alertedAt ? formatDateTime(detailRun.alertedAt) : EMPTY_PLACEHOLDER },
+                {
+                  key: '告警时间',
+                  value: detailRun.alertedAt ? formatDateTime(detailRun.alertedAt) : EMPTY_PLACEHOLDER,
+                },
                 {
                   key: 'Job ID',
                   span: 2,
-                  value: detailRun.jobId
-                    ? <Typography.Text copyable={{ content: detailRun.jobId }} size="small">{detailRun.jobId}</Typography.Text>
-                    : EMPTY_PLACEHOLDER,
+                  value: detailRun.jobId ? (
+                    <Typography.Text copyable={{ content: detailRun.jobId }} size="small">
+                      {detailRun.jobId}
+                    </Typography.Text>
+                  ) : (
+                    EMPTY_PLACEHOLDER
+                  ),
                 },
               ]}
             />
             {detailRun.alertMessage && (
               <div style={{ padding: '10px 0', borderTop: '1px solid var(--semi-color-border)' }}>
                 <div style={{ color: 'var(--semi-color-text-2)', fontSize: 12, marginBottom: 4 }}>告警信息</div>
-                <Typography.Paragraph copyable={{ content: detailRun.alertMessage }} style={{ whiteSpace: 'pre-wrap', margin: 0, fontSize: 13 }}>
+                <Typography.Paragraph
+                  copyable={{ content: detailRun.alertMessage }}
+                  style={{ whiteSpace: 'pre-wrap', margin: 0, fontSize: 13 }}
+                >
                   {detailRun.alertMessage}
                 </Typography.Paragraph>
               </div>
@@ -835,7 +1073,9 @@ export default function SystemSchedulerPage() {
             )}
             {detailQuery.isFetching && (
               <div style={{ paddingTop: 4 }}>
-                <Typography.Text type="tertiary" size="small">正在刷新详情...</Typography.Text>
+                <Typography.Text type="tertiary" size="small">
+                  正在刷新详情...
+                </Typography.Text>
               </div>
             )}
           </div>

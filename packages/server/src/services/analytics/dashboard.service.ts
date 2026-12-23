@@ -52,7 +52,12 @@ async function loadDashboardStats(user: JwtPayload, todayStart: Date): Promise<D
   const otc = tenantCondition(operationLogs, user);
 
   const todayLoginWhere = ltc
-    ? and(gte(loginLogs.createdAt, todayStart), lt(loginLogs.createdAt, todayEnd), eq(loginLogs.eventType, 'login'), ltc)
+    ? and(
+        gte(loginLogs.createdAt, todayStart),
+        lt(loginLogs.createdAt, todayEnd),
+        eq(loginLogs.eventType, 'login'),
+        ltc,
+      )
     : and(gte(loginLogs.createdAt, todayStart), lt(loginLogs.createdAt, todayEnd), eq(loginLogs.eventType, 'login'));
   const todayOpWhere = otc
     ? and(gte(operationLogs.createdAt, todayStart), lt(operationLogs.createdAt, todayEnd), otc)

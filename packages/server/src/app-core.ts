@@ -89,7 +89,10 @@ const LONG_REQUEST_EXCLUDE_PREFIXES = [
   '/api/mp/materials/upload',
 ];
 
-export function createAppWithDomains(routeDomains: readonly RouteDomain[], docCache: OpenApiDocCache = createOpenApiDocCache()) {
+export function createAppWithDomains(
+  routeDomains: readonly RouteDomain[],
+  docCache: OpenApiDocCache = createOpenApiDocCache(),
+) {
   const app = new OpenAPIHono();
   const promRegistry = new Registry();
   // @hono/prometheus 1.0 still reads the route from the request property removed in Hono 5.
@@ -115,12 +118,15 @@ export function createAppWithDomains(routeDomains: readonly RouteDomain[], docCa
   app.use('*', requestTraceMiddleware);
   // 全量 API 请求访问事实（与业务操作审计 operation_logs 分离）；采集器异步批量落库。
   app.use('/api/*', apiAccessLogMiddleware);
-  app.use('*', secureHeaders({
-    crossOriginResourcePolicy: 'cross-origin', // API 允许跨域访问
-    crossOriginOpenerPolicy: false,             // 纯 API 服务，不适用
-    // CMS 前台 SSR、短链 / 退订 / 表单提示页等 HTML 由本进程直出：默认禁止跨站嵌入（点击劫持）
-    xFrameOptions: 'SAMEORIGIN',
-  }));
+  app.use(
+    '*',
+    secureHeaders({
+      crossOriginResourcePolicy: 'cross-origin', // API 允许跨域访问
+      crossOriginOpenerPolicy: false, // 纯 API 服务，不适用
+      // CMS 前台 SSR、短链 / 退订 / 表单提示页等 HTML 由本进程直出：默认禁止跨站嵌入（点击劫持）
+      xFrameOptions: 'SAMEORIGIN',
+    }),
+  );
   // Client Hints 选择：Chromium 后续请求携带 Sec-CH-UA-Platform-Version，
   // 供 UA 解析区分 Win10 / Win11（UA 本身在 Win11 上冻结为 NT 10.0）。
   // 不支持的浏览器（Firefox / Safari）直接忽略，无副作用。
@@ -129,11 +135,22 @@ export function createAppWithDomains(routeDomains: readonly RouteDomain[], docCa
     await next();
   });
   // 流式/二进制路由排除压缩：SSE 实时推送 + 文件下载不能被缓冲压缩
-  const COMPRESS_EXCLUDE_PREFIXES = ['/api/ws', '/api/files', '/api/db-admin', '/api/log-files', '/api/log-viewer', '/api/monitor/stream', '/api/ai/conversations', '/api/ai/arena', '/api/ai/generations', '/api/public/app-releases'];
-  app.use('*', except(
-    (c) => COMPRESS_EXCLUDE_PREFIXES.some((p) => c.req.path.startsWith(p)),
-    compress(),
-  ));
+  const COMPRESS_EXCLUDE_PREFIXES = [
+    '/api/ws',
+    '/api/files',
+    '/api/db-admin',
+    '/api/log-files',
+    '/api/log-viewer',
+    '/api/monitor/stream',
+    '/api/ai/conversations',
+    '/api/ai/arena',
+    '/api/ai/generations',
+    '/api/public/app-releases',
+  ];
+  app.use(
+    '*',
+    except((c) => COMPRESS_EXCLUDE_PREFIXES.some((p) => c.req.path.startsWith(p)), compress()),
+  );
   // 直出 HTML 的 CSP（按响应内联脚本哈希放行）与帧保护，见 lib/html-security-headers.ts。
   // 必须注册在 compress 之后（链路上位于其内侧），这样读到的是压缩前的正文，输出再交给 compress 压缩。
   app.use('*', htmlSecurityHeadersMiddleware);
@@ -144,20 +161,43 @@ export function createAppWithDomains(routeDomains: readonly RouteDomain[], docCa
   // 开发模式额外放行 localhost 来源便于本地调试 Studio（dev:studio 端口 5380，与鉴权开关无关）。
   // 未命中白名单时不反射请求 Origin（返回空），浏览器将拦截凭据模式跨域读取。
   const mastraAllowedOrigins = config.ai.mastraAllowedOrigins;
-  app.use('/api/mastra/*', cors({
-    origin: (origin) => {
-      if (!origin) return mastraAllowedOrigins[0] ?? '';
-      if (mastraAllowedOrigins.includes(origin)) return origin;
-      if (config.isDevelopment && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) return origin;
-      return undefined;
-    },
-    credentials: true,
-    exposeHeaders: ['X-Request-Id', 'Retry-After', 'RateLimit-Limit', 'RateLimit-Remaining', 'RateLimit-Reset', 'X-Zenith-Error'],
-  }));
-  app.use('*', except(
-    (c) => c.req.path.startsWith('/api/mastra'),
-    cors({ origin: config.corsOrigin, exposeHeaders: ['X-Request-Id', 'Retry-After', 'RateLimit-Limit', 'RateLimit-Remaining', 'RateLimit-Reset', 'X-Zenith-Error'] }),
-  ));
+  app.use(
+    '/api/mastra/*',
+    cors({
+      origin: (origin) => {
+        if (!origin) return mastraAllowedOrigins[0] ?? '';
+        if (mastraAllowedOrigins.includes(origin)) return origin;
+        if (config.isDevelopment && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) return origin;
+        return undefined;
+      },
+      credentials: true,
+      exposeHeaders: [
+        'X-Request-Id',
+        'Retry-After',
+        'RateLimit-Limit',
+        'RateLimit-Remaining',
+        'RateLimit-Reset',
+        'X-Zenith-Error',
+      ],
+    }),
+  );
+  app.use(
+    '*',
+    except(
+      (c) => c.req.path.startsWith('/api/mastra'),
+      cors({
+        origin: config.corsOrigin,
+        exposeHeaders: [
+          'X-Request-Id',
+          'Retry-After',
+          'RateLimit-Limit',
+          'RateLimit-Remaining',
+          'RateLimit-Reset',
+          'X-Zenith-Error',
+        ],
+      }),
+    ),
+  );
   app.use('*', createCsrfMiddleware({ allowedOrigins: config.allowedOrigins }));
   // ─── 访问日志（pino-http，官方 Hono 集成方式）────────────────────────────────
   // 桥接到 @hono/node-server 暴露的裸 req/res；测试中 app.request() 无 Node socket，
@@ -170,8 +210,7 @@ export function createAppWithDomains(routeDomains: readonly RouteDomain[], docCa
       ignore: (req) => ACCESS_LOG_IGNORE_PREFIXES.some((p) => (req.url ?? '').startsWith(p)),
     },
     customLogLevel: (_req, res) => (res.statusCode >= 500 ? 'error' : 'info'),
-    customSuccessMessage: (req, res, responseTime) =>
-      `${req.method} ${req.url} ${res.statusCode} ${responseTime}ms`,
+    customSuccessMessage: (req, res, responseTime) => `${req.method} ${req.url} ${res.statusCode} ${responseTime}ms`,
     customErrorMessage: (req, res) => `${req.method} ${req.url} ${res.statusCode}`,
     // 精简序列化：访问行只留 correlationId（quietReqLogger 绑定）+ 方法/路径/状态码/耗时，
     // 不倾倒 req/res 对象与 headers（敏感且冗长）
@@ -187,7 +226,7 @@ export function createAppWithDomains(routeDomains: readonly RouteDomain[], docCa
     if (env?.incoming && env.outgoing) {
       env.incoming.id = c.get('requestId'); // 复用 hono requestId 作为访问日志关联 ID
       accessLog(env.incoming, env.outgoing);
-      c.set('logger', env.incoming.log);    // 请求级子 logger，handler 内 c.get('logger') 可用
+      c.set('logger', env.incoming.log); // 请求级子 logger，handler 内 c.get('logger') 可用
     }
     await next();
   });
@@ -211,7 +250,8 @@ export function createAppWithDomains(routeDomains: readonly RouteDomain[], docCa
   app.use('/api/public/payment/notify/*', captureRawBody);
   const captureOpenBody = captureRequestBody(config.requestBodyLimit || Infinity);
   app.use('/api/open/v1/*', (c, next) => {
-    if (c.req.method === 'GET' || c.req.method === 'HEAD' || !c.req.header(OPEN_SIGNATURE_HEADERS.appKey)) return next();
+    if (c.req.method === 'GET' || c.req.method === 'HEAD' || !c.req.header(OPEN_SIGNATURE_HEADERS.appKey))
+      return next();
     return captureOpenBody(c, next);
   });
   app.use('*', httpLoggerMiddleware);
@@ -242,13 +282,10 @@ export function createAppWithDomains(routeDomains: readonly RouteDomain[], docCa
     // 使用 hono/combine except() 排除无法设超时的长耗时路由
     app.use(
       '/api/*',
-      except(
-        (c) => {
-          const path = c.req.path;
-          return TIMEOUT_EXCLUDE_PREFIXES.some((p) => path.startsWith(p)) || path.endsWith('/export');
-        },
-        timeoutMiddleware,
-      ),
+      except((c) => {
+        const path = c.req.path;
+        return TIMEOUT_EXCLUDE_PREFIXES.some((p) => path.startsWith(p)) || path.endsWith('/export');
+      }, timeoutMiddleware),
     );
   }
 
@@ -293,12 +330,16 @@ export function createAppWithDomains(routeDomains: readonly RouteDomain[], docCa
   if (process.env.NODE_ENV === 'production' && !config.metricsToken) {
     logger.warn('[metrics] 生产环境未设置 METRICS_TOKEN，/metrics 将无鉴权暴露；请设置 Token 或在反代层限制来源');
   }
-  app.get('/metrics', (c, next) => {
-    if (!isMetricsRequestAuthorized(c.req.header('authorization'), config.metricsToken)) {
-      return c.json(errBody('Unauthorized', 401), 401);
-    }
-    return next();
-  }, printMetrics);
+  app.get(
+    '/metrics',
+    (c, next) => {
+      if (!isMetricsRequestAuthorized(c.req.header('authorization'), config.metricsToken)) {
+        return c.json(errBody('Unauthorized', 401), 401);
+      }
+      return next();
+    },
+    printMetrics,
+  );
 
   // API 文档（无需认证）
   app.openAPIRegistry.registerComponent('securitySchemes', 'BearerAuth', {
@@ -380,4 +421,3 @@ export function createAppWithDomains(routeDomains: readonly RouteDomain[], docCa
 
   return { app, buildOpenApiDocJson };
 }
-

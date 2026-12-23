@@ -4,7 +4,31 @@ import { dockerContract } from '@zenith/shared/ops';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
 import { lazyService } from '../../lib/lazy-service';
-const { listContainers, startContainer, stopContainer, restartContainer, getContainerLogs, getContainerStats, inspectContainer, listImages, removeImage, pullImage, listNetworks, removeNetwork, createNetwork, listVolumes, removeVolume, createVolume, listContainerFiles, readContainerFile, pruneContainers, pruneImages, pruneNetworks, pruneVolumes, pruneSystem } = lazyService(() => import('../../services/ops/docker.service'));
+const {
+  listContainers,
+  startContainer,
+  stopContainer,
+  restartContainer,
+  getContainerLogs,
+  getContainerStats,
+  inspectContainer,
+  listImages,
+  removeImage,
+  pullImage,
+  listNetworks,
+  removeNetwork,
+  createNetwork,
+  listVolumes,
+  removeVolume,
+  createVolume,
+  listContainerFiles,
+  readContainerFile,
+  pruneContainers,
+  pruneImages,
+  pruneNetworks,
+  pruneVolumes,
+  pruneSystem,
+} = lazyService(() => import('../../services/ops/docker.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 
@@ -174,12 +198,29 @@ const pruneSystemRoute = defineContractRoute(dockerContract.pruneSystem, {
 });
 
 router.openapiRoutes([
-  listRoute, startRoute, stopRoute, restartRoute, logsRoute, statsRoute, inspectRoute,
-  listImagesRoute, removeImageRoute, pullImageRoute,
-  listNetworksRoute, removeNetworkRoute, createNetworkRoute,
-  listVolumesRoute, removeVolumeRoute, createVolumeRoute,
-  listContainerFilesRoute, readContainerFileRoute,
-  pruneContainersRoute, pruneImagesRoute, pruneNetworksRoute, pruneVolumesRoute, pruneSystemRoute,
+  listRoute,
+  startRoute,
+  stopRoute,
+  restartRoute,
+  logsRoute,
+  statsRoute,
+  inspectRoute,
+  listImagesRoute,
+  removeImageRoute,
+  pullImageRoute,
+  listNetworksRoute,
+  removeNetworkRoute,
+  createNetworkRoute,
+  listVolumesRoute,
+  removeVolumeRoute,
+  createVolumeRoute,
+  listContainerFilesRoute,
+  readContainerFileRoute,
+  pruneContainersRoute,
+  pruneImagesRoute,
+  pruneNetworksRoute,
+  pruneVolumesRoute,
+  pruneSystemRoute,
 ] as const);
 
 export default router;

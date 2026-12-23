@@ -5,8 +5,20 @@ import type { RequestSnapshot } from './types';
 
 /** 只保留对定位有用的请求头；凭证类（authorization / cookie / x-api-key…）根本不进快照 */
 const HEADER_ALLOWLIST = new Set([
-  'content-type', 'content-length', 'accept', 'accept-language', 'user-agent', 'referer', 'origin', 'host',
-  'x-request-id', 'x-forwarded-for', 'x-real-ip', 'x-forwarded-proto', 'idempotency-key', 'x-tenant-code',
+  'content-type',
+  'content-length',
+  'accept',
+  'accept-language',
+  'user-agent',
+  'referer',
+  'origin',
+  'host',
+  'x-request-id',
+  'x-forwarded-for',
+  'x-real-ip',
+  'x-forwarded-proto',
+  'idempotency-key',
+  'x-tenant-code',
 ]);
 
 const HEADER_VALUE_MAX = 512;
@@ -45,7 +57,7 @@ export function scrubBody(body: unknown, options: { maxBytes: number; extraKeys:
   const redacted = redactExtraKeys(redactBody(body), options.extraKeys);
   let text: string;
   try {
-    text = typeof redacted === 'string' ? redacted : JSON.stringify(redacted) ?? '';
+    text = typeof redacted === 'string' ? redacted : (JSON.stringify(redacted) ?? '');
   } catch {
     return '[unserializable]';
   }
@@ -60,7 +72,11 @@ async function readRequestBody(c: Context, maxBytes: number): Promise<unknown> {
   const parseText = (text: string): unknown => {
     const cut = text.slice(0, Math.max(maxBytes * 2, 1024));
     if (!type.includes('json')) return cut;
-    try { return JSON.parse(cut); } catch { return cut; }
+    try {
+      return JSON.parse(cut);
+    } catch {
+      return cut;
+    }
   };
   const cache = (c.req as unknown as { bodyCache?: Record<string, unknown> }).bodyCache;
   if (cache) {
@@ -68,7 +84,9 @@ async function readRequestBody(c: Context, maxBytes: number): Promise<unknown> {
     if (cache.text !== undefined) return parseText(String(await (cache.text as Promise<string> | string)));
     if (cache.formData !== undefined) {
       const form = await (cache.formData as Promise<FormData> | FormData);
-      return Object.fromEntries([...form.entries()].map(([k, v]) => [k, typeof v === 'string' ? v : `[file ${v.name}]`]));
+      return Object.fromEntries(
+        [...form.entries()].map(([k, v]) => [k, typeof v === 'string' ? v : `[file ${v.name}]`]),
+      );
     }
   }
   if (c.req.raw.bodyUsed) return undefined;
@@ -76,7 +94,10 @@ async function readRequestBody(c: Context, maxBytes: number): Promise<unknown> {
   return parseText(await c.req.raw.clone().text());
 }
 
-function redactRecord(record: Record<string, string | undefined> | null, extraKeys: readonly string[]): Record<string, string> | null {
+function redactRecord(
+  record: Record<string, string | undefined> | null,
+  extraKeys: readonly string[],
+): Record<string, string> | null {
   if (!record) return null;
   const entries = Object.entries(record).filter(([, value]) => value !== undefined);
   return redactExtraKeys(redactBody(Object.fromEntries(entries)), extraKeys) as Record<string, string>;
@@ -100,7 +121,16 @@ export async function snapshotRequest(
     ip: c.req.header('x-forwarded-for')?.split(',')[0]?.trim() || c.req.header('x-real-ip') || null,
     headers: pickHeaders(c.req.raw.headers),
     query: redactRecord(c.req.query(), options.extraKeys),
-    params: redactRecord((() => { try { return c.req.param(); } catch { return null; } })(), options.extraKeys),
+    params: redactRecord(
+      (() => {
+        try {
+          return c.req.param();
+        } catch {
+          return null;
+        }
+      })(),
+      options.extraKeys,
+    ),
   };
   if (!options.captureBody || method === 'GET' || method === 'HEAD') return base;
   try {

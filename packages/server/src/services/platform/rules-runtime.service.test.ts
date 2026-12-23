@@ -74,19 +74,35 @@ beforeEach(() => {
 describe('decide · table', () => {
   it('evaluates published snapshots without production execution history during simulation', async () => {
     resolveTableMock.mockResolvedValue(tableSnapshot);
-    const result = await decide({ kind: 'table', key: 'member_level' }, { form: { amount: 200 } }, { caller: 'workflow.simulation', record: false });
+    const result = await decide(
+      { kind: 'table', key: 'member_level' },
+      { form: { amount: 200 } },
+      { caller: 'workflow.simulation', record: false },
+    );
     expect(result.outputs).toEqual({ level: 'vip' });
     expect(recordMock).not.toHaveBeenCalled();
   });
   it('发布快照命中 → matched + outputs + version，留痕带 refKind/caller', async () => {
     resolveTableMock.mockResolvedValue(tableSnapshot);
-    const res = await decide({ kind: 'table', key: 'member_level' }, { form: { amount: 200 } }, { caller: 'unit.test' });
+    const res = await decide(
+      { kind: 'table', key: 'member_level' },
+      { form: { amount: 200 } },
+      { caller: 'unit.test' },
+    );
     expect(res.matched).toBe(true);
     expect(res.outputs).toEqual({ level: 'vip' });
     expect(res.ref).toEqual({ kind: 'table', key: 'member_level', version: 3 });
-    expect(recordMock).toHaveBeenCalledWith(expect.objectContaining({
-      refKind: 'table', refId: 11, ruleKey: 'member_level', version: 3, caller: 'unit.test', source: 'runtime', matched: true,
-    }));
+    expect(recordMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        refKind: 'table',
+        refId: 11,
+        ruleKey: 'member_level',
+        version: 3,
+        caller: 'unit.test',
+        source: 'runtime',
+        matched: true,
+      }),
+    );
   });
 
   it('资产不可用 + optional → not_found 降级且不留痕', async () => {
@@ -98,8 +114,9 @@ describe('decide · table', () => {
 
   it('资产不可用 + required → 抛 400', async () => {
     resolveTableMock.mockResolvedValue(null);
-    await expect(decide({ kind: 'table', key: 'missing' }, {}, { caller: 'unit.test', mode: 'required' }))
-      .rejects.toBeInstanceOf(HTTPException);
+    await expect(
+      decide({ kind: 'table', key: 'missing' }, {}, { caller: 'unit.test', mode: 'required' }),
+    ).rejects.toBeInstanceOf(HTTPException);
   });
 
   it('底层异常 + optional → reason=error 降级不上抛', async () => {
@@ -115,14 +132,33 @@ describe('decide · list', () => {
   it('命中 → matched + outputs.matches + 留痕（matchedRowIds=命中值）', async () => {
     batchMock.mockResolvedValue({
       lists: [listMeta],
-      hits: [{ key: 'risk_blacklist', listId: 5, value: '13800000000', listType: 'black', label: '演示', matchMode: 'exact', expiresAt: null }],
+      hits: [
+        {
+          key: 'risk_blacklist',
+          listId: 5,
+          value: '13800000000',
+          listType: 'black',
+          label: '演示',
+          matchMode: 'exact',
+          expiresAt: null,
+        },
+      ],
     });
-    const res = await decide({ kind: 'list', key: 'risk_blacklist' }, {}, { caller: 'unit.test', subjects: ['13800000000', '1.2.3.4'] });
+    const res = await decide(
+      { kind: 'list', key: 'risk_blacklist' },
+      {},
+      { caller: 'unit.test', subjects: ['13800000000', '1.2.3.4'] },
+    );
     expect(res.matched).toBe(true);
     expect(res.outputs).toMatchObject({ hit: true, listType: 'black' });
-    expect(recordMock).toHaveBeenCalledWith(expect.objectContaining({
-      refKind: 'list', refId: 5, matched: true, matchedRowIds: ['13800000000'],
-    }));
+    expect(recordMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        refKind: 'list',
+        refId: 5,
+        matched: true,
+        matchedRowIds: ['13800000000'],
+      }),
+    );
   });
 
   it('未命中 → matched=false 且不留痕', async () => {
@@ -141,15 +177,36 @@ describe('decide · list', () => {
 
 describe('decide · scorecard', () => {
   it('发布快照求值 → outputs 含 totalScore/grade/decision 并留痕', async () => {
-    dbMock.select.mockReturnValueOnce(createChain([{
-      id: 7, key: 'credit_score', status: 'published', version: 2, tenantId: null,
-      publishedSnapshot: {
-        baseScore: 100,
-        variables: [{ key: 'age', label: '年龄', expr: 'form.age', weight: 1, missingScore: 0, bands: [{ op: 'default', score: 50 }] }],
-        grades: [{ minScore: 120, grade: 'A', decision: 'approve' }],
-      },
-    }]));
-    const res = await decide({ kind: 'scorecard', key: 'credit_score' }, { form: { age: 30 } }, { caller: 'unit.test' });
+    dbMock.select.mockReturnValueOnce(
+      createChain([
+        {
+          id: 7,
+          key: 'credit_score',
+          status: 'published',
+          version: 2,
+          tenantId: null,
+          publishedSnapshot: {
+            baseScore: 100,
+            variables: [
+              {
+                key: 'age',
+                label: '年龄',
+                expr: 'form.age',
+                weight: 1,
+                missingScore: 0,
+                bands: [{ op: 'default', score: 50 }],
+              },
+            ],
+            grades: [{ minScore: 120, grade: 'A', decision: 'approve' }],
+          },
+        },
+      ]),
+    );
+    const res = await decide(
+      { kind: 'scorecard', key: 'credit_score' },
+      { form: { age: 30 } },
+      { caller: 'unit.test' },
+    );
     expect(res.matched).toBe(true);
     expect(res.outputs).toMatchObject({ totalScore: 150, grade: 'A', decision: 'approve' });
     expect(res.ref.version).toBe(2);
@@ -165,18 +222,30 @@ describe('decide · scorecard', () => {
 
 describe('decide · flow', () => {
   it('publishedSteps 逐步执行 → 输出合并，每步 + 流级各留痕', async () => {
-    dbMock.select.mockReturnValueOnce(createChain([{
-      id: 9, key: 'member_benefit_flow', status: 'published', version: 4, tenantId: null,
-      publishedSteps: [{ id: 's1', tableKey: 'member_level' }],
-    }]));
+    dbMock.select.mockReturnValueOnce(
+      createChain([
+        {
+          id: 9,
+          key: 'member_benefit_flow',
+          status: 'published',
+          version: 4,
+          tenantId: null,
+          publishedSteps: [{ id: 's1', tableKey: 'member_level' }],
+        },
+      ]),
+    );
     resolveTableMock.mockResolvedValue(tableSnapshot);
-    const res = await decide({ kind: 'flow', key: 'member_benefit_flow' }, { form: { amount: 500 } }, { caller: 'unit.test' });
+    const res = await decide(
+      { kind: 'flow', key: 'member_benefit_flow' },
+      { form: { amount: 500 } },
+      { caller: 'unit.test' },
+    );
     expect(res.matched).toBe(true);
     expect(res.outputs).toEqual({ level: 'vip' });
     expect(res.ref.version).toBe(4);
     const kinds = recordMock.mock.calls.map(([row]) => row.refKind);
     expect(kinds).toContain('table'); // 步骤留痕
-    expect(kinds).toContain('flow');  // 流级留痕
+    expect(kinds).toContain('flow'); // 流级留痕
     const flowRow = recordMock.mock.calls.map(([row]) => row).find((r) => r.refKind === 'flow');
     expect(flowRow).toMatchObject({ refId: 9, version: 4, matched: true });
   });

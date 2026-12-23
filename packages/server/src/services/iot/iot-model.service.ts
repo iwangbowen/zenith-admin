@@ -7,15 +7,29 @@
 import { HTTPException } from 'hono/http-exception';
 import { asc, eq, and } from 'drizzle-orm';
 import {
-  iotProductEventSchema, iotProductServiceSchema,
-  type CreateIotEventInput, type CreateIotPropertyInput, type CreateIotServiceInput, type ImportIotTslInput, type IotProductEvent, type IotProductService,
-  type UpdateIotEventInput, type UpdateIotPropertyInput, type UpdateIotServiceInput,
+  iotProductEventSchema,
+  iotProductServiceSchema,
+  type CreateIotEventInput,
+  type CreateIotPropertyInput,
+  type CreateIotServiceInput,
+  type ImportIotTslInput,
+  type IotProductEvent,
+  type IotProductService,
+  type UpdateIotEventInput,
+  type UpdateIotPropertyInput,
+  type UpdateIotServiceInput,
 } from '@zenith/shared/iot';
 import { pickEntity } from '../../lib/entity-map';
 import { db } from '../../db';
 import {
-  iotProductEvents, iotProductProperties, iotProducts, iotProductServices,
-  type IotProductEventRow, type IotProductPropertyRow, type IotProductRow, type IotProductServiceRow,
+  iotProductEvents,
+  iotProductProperties,
+  iotProducts,
+  iotProductServices,
+  type IotProductEventRow,
+  type IotProductPropertyRow,
+  type IotProductRow,
+  type IotProductServiceRow,
 } from '../../db/schema';
 import { formatTimestamps } from '../../lib/datetime';
 import { requireFirstRow, requireRow } from '../../lib/db-assert';
@@ -26,8 +40,11 @@ import { invalidateAnomalyBaselines } from './iot-anomaly.service';
 
 /** 管理端物模型操作只读取当前视角可访问的产品。 */
 async function ensureProductRow(productId: number): Promise<void> {
-  const [row] = await db.select({ id: iotProducts.id }).from(iotProducts)
-    .where(and(eq(iotProducts.id, productId), tenantScope(iotProducts))).limit(1);
+  const [row] = await db
+    .select({ id: iotProducts.id })
+    .from(iotProducts)
+    .where(and(eq(iotProducts.id, productId), tenantScope(iotProducts)))
+    .limit(1);
   requireRow(row, '产品不存在');
 }
 
@@ -83,14 +100,27 @@ export function invalidateThingModelCache(productId: number): void {
 export function loadThingModel(productId: number): Promise<ThingModelRuntime> {
   return modelCache.get(productId, async () => {
     const [properties, services, events, product] = await Promise.all([
-      db.select().from(iotProductProperties).where(eq(iotProductProperties.productId, productId))
+      db
+        .select()
+        .from(iotProductProperties)
+        .where(eq(iotProductProperties.productId, productId))
         .orderBy(asc(iotProductProperties.sort), asc(iotProductProperties.id)),
-      db.select().from(iotProductServices).where(eq(iotProductServices.productId, productId))
+      db
+        .select()
+        .from(iotProductServices)
+        .where(eq(iotProductServices.productId, productId))
         .orderBy(asc(iotProductServices.sort), asc(iotProductServices.id)),
-      db.select().from(iotProductEvents).where(eq(iotProductEvents.productId, productId))
+      db
+        .select()
+        .from(iotProductEvents)
+        .where(eq(iotProductEvents.productId, productId))
         .orderBy(asc(iotProductEvents.sort), asc(iotProductEvents.id)),
-      db.select({ validationMode: iotProducts.validationMode }).from(iotProducts)
-        .where(eq(iotProducts.id, productId)).limit(1).then((rows) => rows[0]),
+      db
+        .select({ validationMode: iotProducts.validationMode })
+        .from(iotProducts)
+        .where(eq(iotProducts.id, productId))
+        .limit(1)
+        .then((rows) => rows[0]),
     ]);
     return { properties, services, events, validationMode: product?.validationMode ?? 'loose' };
   });
@@ -111,21 +141,24 @@ export async function getThingModel(productId: number) {
 export async function createIotProperty(productId: number, data: CreateIotPropertyInput) {
   await ensureProductRow(productId);
   try {
-    const [row] = await db.insert(iotProductProperties).values({
-      productId,
-      identifier: data.identifier,
-      name: data.name,
-      dataType: data.dataType,
-      accessMode: data.accessMode,
-      unit: data.unit ?? null,
-      minValue: data.minValue ?? null,
-      maxValue: data.maxValue ?? null,
-      enumOptions: data.enumOptions ?? null,
-      featured: data.featured,
-      anomalyEnabled: data.anomalyEnabled,
-      sort: data.sort,
-      description: data.description ?? null,
-    }).returning();
+    const [row] = await db
+      .insert(iotProductProperties)
+      .values({
+        productId,
+        identifier: data.identifier,
+        name: data.name,
+        dataType: data.dataType,
+        accessMode: data.accessMode,
+        unit: data.unit ?? null,
+        minValue: data.minValue ?? null,
+        maxValue: data.maxValue ?? null,
+        enumOptions: data.enumOptions ?? null,
+        featured: data.featured,
+        anomalyEnabled: data.anomalyEnabled,
+        sort: data.sort,
+        description: data.description ?? null,
+      })
+      .returning();
     invalidateThingModelCache(productId);
     return mapIotProperty(row);
   } catch (err) {
@@ -136,7 +169,9 @@ export async function createIotProperty(productId: number, data: CreateIotProper
 
 export async function ensureIotPropertyExists(productId: number, propertyId: number): Promise<IotProductPropertyRow> {
   return requireFirstRow(
-    db.select().from(iotProductProperties)
+    db
+      .select()
+      .from(iotProductProperties)
       .where(and(eq(iotProductProperties.id, propertyId), eq(iotProductProperties.productId, productId)))
       .limit(1),
     '属性不存在',
@@ -145,19 +180,23 @@ export async function ensureIotPropertyExists(productId: number, propertyId: num
 
 export async function updateIotProperty(productId: number, propertyId: number, data: UpdateIotPropertyInput) {
   await ensureIotPropertyExists(productId, propertyId);
-  const [row] = await db.update(iotProductProperties).set({
-    ...(data.name !== undefined ? { name: data.name } : {}),
-    ...(data.dataType !== undefined ? { dataType: data.dataType } : {}),
-    ...(data.accessMode !== undefined ? { accessMode: data.accessMode } : {}),
-    ...(data.unit !== undefined ? { unit: data.unit } : {}),
-    ...(data.minValue !== undefined ? { minValue: data.minValue } : {}),
-    ...(data.maxValue !== undefined ? { maxValue: data.maxValue } : {}),
-    ...(data.enumOptions !== undefined ? { enumOptions: data.enumOptions } : {}),
-    ...(data.featured !== undefined ? { featured: data.featured } : {}),
-    ...(data.anomalyEnabled !== undefined ? { anomalyEnabled: data.anomalyEnabled } : {}),
-    ...(data.sort !== undefined ? { sort: data.sort } : {}),
-    ...(data.description !== undefined ? { description: data.description } : {}),
-  }).where(eq(iotProductProperties.id, propertyId)).returning();
+  const [row] = await db
+    .update(iotProductProperties)
+    .set({
+      ...(data.name !== undefined ? { name: data.name } : {}),
+      ...(data.dataType !== undefined ? { dataType: data.dataType } : {}),
+      ...(data.accessMode !== undefined ? { accessMode: data.accessMode } : {}),
+      ...(data.unit !== undefined ? { unit: data.unit } : {}),
+      ...(data.minValue !== undefined ? { minValue: data.minValue } : {}),
+      ...(data.maxValue !== undefined ? { maxValue: data.maxValue } : {}),
+      ...(data.enumOptions !== undefined ? { enumOptions: data.enumOptions } : {}),
+      ...(data.featured !== undefined ? { featured: data.featured } : {}),
+      ...(data.anomalyEnabled !== undefined ? { anomalyEnabled: data.anomalyEnabled } : {}),
+      ...(data.sort !== undefined ? { sort: data.sort } : {}),
+      ...(data.description !== undefined ? { description: data.description } : {}),
+    })
+    .where(eq(iotProductProperties.id, propertyId))
+    .returning();
   invalidateThingModelCache(productId);
   return mapIotProperty(row);
 }
@@ -172,15 +211,18 @@ export async function deleteIotProperty(productId: number, propertyId: number): 
 export async function createIotService(productId: number, data: CreateIotServiceInput) {
   await ensureProductRow(productId);
   try {
-    const [row] = await db.insert(iotProductServices).values({
-      productId,
-      identifier: data.identifier,
-      name: data.name,
-      params: data.params,
-      danger: data.danger,
-      sort: data.sort,
-      description: data.description ?? null,
-    }).returning();
+    const [row] = await db
+      .insert(iotProductServices)
+      .values({
+        productId,
+        identifier: data.identifier,
+        name: data.name,
+        params: data.params,
+        danger: data.danger,
+        sort: data.sort,
+        description: data.description ?? null,
+      })
+      .returning();
     invalidateThingModelCache(productId);
     return mapIotService(row);
   } catch (err) {
@@ -191,7 +233,9 @@ export async function createIotService(productId: number, data: CreateIotService
 
 export async function ensureIotServiceExists(productId: number, serviceId: number): Promise<IotProductServiceRow> {
   return requireFirstRow(
-    db.select().from(iotProductServices)
+    db
+      .select()
+      .from(iotProductServices)
       .where(and(eq(iotProductServices.id, serviceId), eq(iotProductServices.productId, productId)))
       .limit(1),
     '服务不存在',
@@ -200,13 +244,17 @@ export async function ensureIotServiceExists(productId: number, serviceId: numbe
 
 export async function updateIotService(productId: number, serviceId: number, data: UpdateIotServiceInput) {
   await ensureIotServiceExists(productId, serviceId);
-  const [row] = await db.update(iotProductServices).set({
-    ...(data.name !== undefined ? { name: data.name } : {}),
-    ...(data.params !== undefined ? { params: data.params } : {}),
-    ...(data.danger !== undefined ? { danger: data.danger } : {}),
-    ...(data.sort !== undefined ? { sort: data.sort } : {}),
-    ...(data.description !== undefined ? { description: data.description } : {}),
-  }).where(eq(iotProductServices.id, serviceId)).returning();
+  const [row] = await db
+    .update(iotProductServices)
+    .set({
+      ...(data.name !== undefined ? { name: data.name } : {}),
+      ...(data.params !== undefined ? { params: data.params } : {}),
+      ...(data.danger !== undefined ? { danger: data.danger } : {}),
+      ...(data.sort !== undefined ? { sort: data.sort } : {}),
+      ...(data.description !== undefined ? { description: data.description } : {}),
+    })
+    .where(eq(iotProductServices.id, serviceId))
+    .returning();
   invalidateThingModelCache(productId);
   return mapIotService(row);
 }
@@ -221,15 +269,18 @@ export async function deleteIotService(productId: number, serviceId: number): Pr
 export async function createIotEvent(productId: number, data: CreateIotEventInput) {
   await ensureProductRow(productId);
   try {
-    const [row] = await db.insert(iotProductEvents).values({
-      productId,
-      identifier: data.identifier,
-      name: data.name,
-      level: data.level,
-      params: data.params,
-      sort: data.sort,
-      description: data.description ?? null,
-    }).returning();
+    const [row] = await db
+      .insert(iotProductEvents)
+      .values({
+        productId,
+        identifier: data.identifier,
+        name: data.name,
+        level: data.level,
+        params: data.params,
+        sort: data.sort,
+        description: data.description ?? null,
+      })
+      .returning();
     invalidateThingModelCache(productId);
     return mapIotEvent(row);
   } catch (err) {
@@ -240,7 +291,9 @@ export async function createIotEvent(productId: number, data: CreateIotEventInpu
 
 export async function ensureIotEventExists(productId: number, eventId: number): Promise<IotProductEventRow> {
   return requireFirstRow(
-    db.select().from(iotProductEvents)
+    db
+      .select()
+      .from(iotProductEvents)
       .where(and(eq(iotProductEvents.id, eventId), eq(iotProductEvents.productId, productId)))
       .limit(1),
     '事件不存在',
@@ -249,13 +302,17 @@ export async function ensureIotEventExists(productId: number, eventId: number): 
 
 export async function updateIotEvent(productId: number, eventId: number, data: UpdateIotEventInput) {
   await ensureIotEventExists(productId, eventId);
-  const [row] = await db.update(iotProductEvents).set({
-    ...(data.name !== undefined ? { name: data.name } : {}),
-    ...(data.level !== undefined ? { level: data.level } : {}),
-    ...(data.params !== undefined ? { params: data.params } : {}),
-    ...(data.sort !== undefined ? { sort: data.sort } : {}),
-    ...(data.description !== undefined ? { description: data.description } : {}),
-  }).where(eq(iotProductEvents.id, eventId)).returning();
+  const [row] = await db
+    .update(iotProductEvents)
+    .set({
+      ...(data.name !== undefined ? { name: data.name } : {}),
+      ...(data.level !== undefined ? { level: data.level } : {}),
+      ...(data.params !== undefined ? { params: data.params } : {}),
+      ...(data.sort !== undefined ? { sort: data.sort } : {}),
+      ...(data.description !== undefined ? { description: data.description } : {}),
+    })
+    .where(eq(iotProductEvents.id, eventId))
+    .returning();
   invalidateThingModelCache(productId);
   return mapIotEvent(row);
 }
@@ -269,50 +326,65 @@ export async function deleteIotEvent(productId: number, eventId: number): Promis
 // ─── TSL 导入（全量替换）──────────────────────────────────────────────────────
 export async function importIotTsl(productId: number, data: ImportIotTslInput) {
   await ensureProductRow(productId);
-  ensureUniqueIdentifiers(data.properties.map((p) => p.identifier), '属性');
-  ensureUniqueIdentifiers(data.services.map((s) => s.identifier), '服务');
-  ensureUniqueIdentifiers(data.events.map((e) => e.identifier), '事件');
+  ensureUniqueIdentifiers(
+    data.properties.map((p) => p.identifier),
+    '属性',
+  );
+  ensureUniqueIdentifiers(
+    data.services.map((s) => s.identifier),
+    '服务',
+  );
+  ensureUniqueIdentifiers(
+    data.events.map((e) => e.identifier),
+    '事件',
+  );
   await db.transaction(async (tx) => {
     await tx.delete(iotProductProperties).where(eq(iotProductProperties.productId, productId));
     await tx.delete(iotProductServices).where(eq(iotProductServices.productId, productId));
     await tx.delete(iotProductEvents).where(eq(iotProductEvents.productId, productId));
     if (data.properties.length > 0) {
-      await tx.insert(iotProductProperties).values(data.properties.map((p) => ({
-        productId,
-        identifier: p.identifier,
-        name: p.name,
-        dataType: p.dataType,
-        accessMode: p.accessMode,
-        unit: p.unit ?? null,
-        minValue: p.minValue ?? null,
-        maxValue: p.maxValue ?? null,
-        enumOptions: p.enumOptions ?? null,
-        featured: p.featured,
-        sort: p.sort,
-        description: p.description ?? null,
-      })));
+      await tx.insert(iotProductProperties).values(
+        data.properties.map((p) => ({
+          productId,
+          identifier: p.identifier,
+          name: p.name,
+          dataType: p.dataType,
+          accessMode: p.accessMode,
+          unit: p.unit ?? null,
+          minValue: p.minValue ?? null,
+          maxValue: p.maxValue ?? null,
+          enumOptions: p.enumOptions ?? null,
+          featured: p.featured,
+          sort: p.sort,
+          description: p.description ?? null,
+        })),
+      );
     }
     if (data.services.length > 0) {
-      await tx.insert(iotProductServices).values(data.services.map((s) => ({
-        productId,
-        identifier: s.identifier,
-        name: s.name,
-        params: s.params,
-        danger: s.danger,
-        sort: s.sort,
-        description: s.description ?? null,
-      })));
+      await tx.insert(iotProductServices).values(
+        data.services.map((s) => ({
+          productId,
+          identifier: s.identifier,
+          name: s.name,
+          params: s.params,
+          danger: s.danger,
+          sort: s.sort,
+          description: s.description ?? null,
+        })),
+      );
     }
     if (data.events.length > 0) {
-      await tx.insert(iotProductEvents).values(data.events.map((e) => ({
-        productId,
-        identifier: e.identifier,
-        name: e.name,
-        level: e.level,
-        params: e.params,
-        sort: e.sort,
-        description: e.description ?? null,
-      })));
+      await tx.insert(iotProductEvents).values(
+        data.events.map((e) => ({
+          productId,
+          identifier: e.identifier,
+          name: e.name,
+          level: e.level,
+          params: e.params,
+          sort: e.sort,
+          description: e.description ?? null,
+        })),
+      );
     }
   });
   invalidateThingModelCache(productId);

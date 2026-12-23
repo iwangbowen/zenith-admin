@@ -1,9 +1,37 @@
-import { reportEnvironmentContract, reportGovernanceContract, reportResourceTransferSchema, reportPublishApprovalSchema, reportEnvironmentSchema } from '@zenith/shared/report';
+import {
+  reportEnvironmentContract,
+  reportGovernanceContract,
+  reportResourceTransferSchema,
+  reportPublishApprovalSchema,
+  reportEnvironmentSchema,
+} from '@zenith/shared/report';
 import type { QueryOutputOf } from '@zenith/shared/core';
 import { requireRow } from '../../lib/db-assert';
 import { HTTPException } from 'hono/http-exception';
 import { and, desc, eq, or } from 'drizzle-orm';
-import type { CreateReportEnvironmentInput, CreateReportEnvironmentPromotionInput, CreateReportPublishApprovalInput, CreateReportResourceTransferInput, DecideReportPublishApprovalInput, DecideReportResourceTransferInput, ReportApprovalStatus, ReportDashboardSnapshot, ReportCanvasItem, ReportDashboardConfig, ReportFilter, ReportGridItem, ReportWidget, ReportEnvironment, ReportEnvironmentPromotion, ReportEnvironmentPromotionActionInput, ReportPublishApproval, ReportResourceTransfer, ReportResourceType, ReportTransferStatus, UpdateReportEnvironmentInput } from '@zenith/shared/report';
+import type {
+  CreateReportEnvironmentInput,
+  CreateReportEnvironmentPromotionInput,
+  CreateReportPublishApprovalInput,
+  CreateReportResourceTransferInput,
+  DecideReportPublishApprovalInput,
+  DecideReportResourceTransferInput,
+  ReportApprovalStatus,
+  ReportDashboardSnapshot,
+  ReportCanvasItem,
+  ReportDashboardConfig,
+  ReportFilter,
+  ReportGridItem,
+  ReportWidget,
+  ReportEnvironment,
+  ReportEnvironmentPromotion,
+  ReportEnvironmentPromotionActionInput,
+  ReportPublishApproval,
+  ReportResourceTransfer,
+  ReportResourceType,
+  ReportTransferStatus,
+  UpdateReportEnvironmentInput,
+} from '@zenith/shared/report';
 import { db } from '../../db';
 import {
   reportDashboards,
@@ -43,7 +71,6 @@ type ApprovalRow = typeof reportPublishApprovals.$inferSelect & {
   decidedByUser?: { nickname: string | null; username: string } | null;
 };
 
-
 export function assertGovernedResourceRevision(
   currentRevision: number | null,
   expectedRevision: number,
@@ -63,15 +90,16 @@ function canonicalSnapshotValue(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(canonicalSnapshotValue);
   if (value && typeof value === 'object') {
     const record = value as Record<string, unknown>;
-    return Object.fromEntries(Object.keys(record).sort().map((key) => [key, canonicalSnapshotValue(record[key])]));
+    return Object.fromEntries(
+      Object.keys(record)
+        .sort()
+        .map((key) => [key, canonicalSnapshotValue(record[key])]),
+    );
   }
   return value;
 }
 
-export function reportResourceSnapshotsEqual(
-  left: Record<string, unknown>,
-  right: Record<string, unknown>,
-): boolean {
+export function reportResourceSnapshotsEqual(left: Record<string, unknown>, right: Record<string, unknown>): boolean {
   return JSON.stringify(canonicalSnapshotValue(left)) === JSON.stringify(canonicalSnapshotValue(right));
 }
 
@@ -80,19 +108,21 @@ function userName(user: { nickname: string | null; username: string } | null | u
 }
 
 function dashboardSnapshotFromRecord(snapshot: Record<string, unknown>): ReportDashboardSnapshot {
-  if (typeof snapshot.name !== 'string'
-    || !Array.isArray(snapshot.layout)
-    || !Array.isArray(snapshot.widgets)
-    || !Array.isArray(snapshot.filters)
-    || !snapshot.config
-    || typeof snapshot.config !== 'object'
-    || Array.isArray(snapshot.config)) {
+  if (
+    typeof snapshot.name !== 'string' ||
+    !Array.isArray(snapshot.layout) ||
+    !Array.isArray(snapshot.widgets) ||
+    !Array.isArray(snapshot.filters) ||
+    !snapshot.config ||
+    typeof snapshot.config !== 'object' ||
+    Array.isArray(snapshot.config)
+  ) {
     throw new HTTPException(409, { message: '审批快照不完整，无法发布' });
   }
   return {
     name: snapshot.name,
     layout: snapshot.layout as ReportGridItem[],
-    canvasLayout: Array.isArray(snapshot.canvasLayout) ? snapshot.canvasLayout as ReportCanvasItem[] : [],
+    canvasLayout: Array.isArray(snapshot.canvasLayout) ? (snapshot.canvasLayout as ReportCanvasItem[]) : [],
     widgets: snapshot.widgets as ReportWidget[],
     filters: snapshot.filters as ReportFilter[],
     config: snapshot.config as ReportDashboardConfig,
@@ -117,24 +147,30 @@ export async function createReportResourceTransfer(
     throw new HTTPException(400, { message: '目标负责人已经是当前负责人' });
   }
   await ensureReportOwner(input.toOwnerId, resource.tenantId);
-  const pending = await db.$count(reportResourceTransfers, reportScopedWhere(
+  const pending = await db.$count(
     reportResourceTransfers,
-    and(
-      eq(reportResourceTransfers.resourceType, input.resourceType),
-      eq(reportResourceTransfers.resourceId, input.resourceId),
-      eq(reportResourceTransfers.status, 'pending'),
-    )!,
-  ));
+    reportScopedWhere(
+      reportResourceTransfers,
+      and(
+        eq(reportResourceTransfers.resourceType, input.resourceType),
+        eq(reportResourceTransfers.resourceId, input.resourceId),
+        eq(reportResourceTransfers.status, 'pending'),
+      )!,
+    ),
+  );
   if (pending > 0) throw new HTTPException(409, { message: '该资源已有待处理的转移申请' });
-  const [row] = await db.insert(reportResourceTransfers).values({
-    tenantId: resource.tenantId,
-    resourceType: input.resourceType,
-    resourceId: input.resourceId,
-    fromOwnerId: resource.ownerId ?? resource.createdBy,
-    toOwnerId: input.toOwnerId,
-    reason: input.reason ?? null,
-    requestedBy: currentUserId(),
-  }).returning();
+  const [row] = await db
+    .insert(reportResourceTransfers)
+    .values({
+      tenantId: resource.tenantId,
+      resourceType: input.resourceType,
+      resourceId: input.resourceId,
+      fromOwnerId: resource.ownerId ?? resource.createdBy,
+      toOwnerId: input.toOwnerId,
+      reason: input.reason ?? null,
+      requestedBy: currentUserId(),
+    })
+    .returning();
   return mapReportResourceTransfer(row, resource.name);
 }
 
@@ -152,17 +188,19 @@ export async function listReportResourceTransfers(query: QueryOutputOf<typeof re
     count: () => db.$count(reportResourceTransfers, where),
     rows: async () => {
       const rows = await db.query.reportResourceTransfers.findMany({
-      where,
-      with: {
-        fromOwner: { columns: { nickname: true, username: true } },
-        toOwner: { columns: { nickname: true, username: true } },
-      },
-      orderBy: desc(reportResourceTransfers.id),
-      limit: pageSize,
-      offset: pageOffset(page, pageSize),
+        where,
+        with: {
+          fromOwner: { columns: { nickname: true, username: true } },
+          toOwner: { columns: { nickname: true, username: true } },
+        },
+        orderBy: desc(reportResourceTransfers.id),
+        limit: pageSize,
+        offset: pageOffset(page, pageSize),
       });
       const names = await resolveReportResourceNames(rows);
-      return rows.map((row) => mapReportResourceTransfer(row, names.get(`${row.resourceType}:${row.resourceId}`) ?? null));
+      return rows.map((row) =>
+        mapReportResourceTransfer(row, names.get(`${row.resourceType}:${row.resourceId}`) ?? null),
+      );
     },
   });
 }
@@ -199,12 +237,16 @@ export async function decideReportResourceTransfer(
       await ensureReportOwner(transfer.toOwnerId, resource.tenantId);
       await setReportResourceOwner(tx, transfer.resourceType, transfer.resourceId, transfer.toOwnerId);
     }
-    const [updated] = await tx.update(reportResourceTransfers).set({
-      status,
-      decidedBy: userId,
-      decidedAt: new Date(),
-      decisionNote: input.note ?? null,
-    }).where(and(eq(reportResourceTransfers.id, id), eq(reportResourceTransfers.status, 'pending'))).returning();
+    const [updated] = await tx
+      .update(reportResourceTransfers)
+      .set({
+        status,
+        decidedBy: userId,
+        decidedAt: new Date(),
+        decisionNote: input.note ?? null,
+      })
+      .where(and(eq(reportResourceTransfers.id, id), eq(reportResourceTransfers.status, 'pending')))
+      .returning();
     return updated;
   });
   const row = requireRow(rowOrUndefined, '资源转移申请已处理', 409);
@@ -215,13 +257,18 @@ export async function cancelReportResourceTransfer(id: number, reason?: string):
   const transfer = await ensureTransfer(id);
   assertPendingGovernanceStatus(transfer.status, '资源转移申请');
   const userId = currentUserId();
-  if (!isSuperAdmin() && transfer.requestedBy !== userId) throw new HTTPException(403, { message: '仅申请人可取消转移' });
-  const [rowOrUndefined] = await db.update(reportResourceTransfers).set({
-    status: 'cancelled',
-    decidedBy: userId,
-    decidedAt: new Date(),
-    decisionNote: reason ?? null,
-  }).where(and(eq(reportResourceTransfers.id, id), eq(reportResourceTransfers.status, 'pending'))).returning();
+  if (!isSuperAdmin() && transfer.requestedBy !== userId)
+    throw new HTTPException(403, { message: '仅申请人可取消转移' });
+  const [rowOrUndefined] = await db
+    .update(reportResourceTransfers)
+    .set({
+      status: 'cancelled',
+      decidedBy: userId,
+      decidedAt: new Date(),
+      decisionNote: reason ?? null,
+    })
+    .where(and(eq(reportResourceTransfers.id, id), eq(reportResourceTransfers.status, 'pending')))
+    .returning();
   const row = requireRow(rowOrUndefined, '资源转移申请已处理', 409);
   return mapReportResourceTransfer(row);
 }
@@ -245,26 +292,32 @@ export async function createReportPublishApproval(
   if (input.action === 'deprecate' && input.resourceType !== 'metric') {
     throw new HTTPException(400, { message: '仅指标支持废弃审批' });
   }
-  const pending = await db.$count(reportPublishApprovals, reportScopedWhere(
+  const pending = await db.$count(
     reportPublishApprovals,
-    and(
-      eq(reportPublishApprovals.resourceType, input.resourceType),
-      eq(reportPublishApprovals.resourceId, input.resourceId),
-      eq(reportPublishApprovals.action, input.action),
-      eq(reportPublishApprovals.status, 'pending'),
-    )!,
-  ));
+    reportScopedWhere(
+      reportPublishApprovals,
+      and(
+        eq(reportPublishApprovals.resourceType, input.resourceType),
+        eq(reportPublishApprovals.resourceId, input.resourceId),
+        eq(reportPublishApprovals.action, input.action),
+        eq(reportPublishApprovals.status, 'pending'),
+      )!,
+    ),
+  );
   if (pending > 0) throw new HTTPException(409, { message: '该资源已有待处理的审批申请' });
-  const [row] = await db.insert(reportPublishApprovals).values({
-    tenantId: resource.tenantId,
-    resourceType: input.resourceType,
-    resourceId: input.resourceId,
-    action: input.action,
-    requestedRevision: resource.revision,
-    snapshot: resource.snapshot,
-    requestedBy: currentUserId(),
-    decisionNote: input.note ?? null,
-  }).returning();
+  const [row] = await db
+    .insert(reportPublishApprovals)
+    .values({
+      tenantId: resource.tenantId,
+      resourceType: input.resourceType,
+      resourceId: input.resourceId,
+      action: input.action,
+      requestedRevision: resource.revision,
+      snapshot: resource.snapshot,
+      requestedBy: currentUserId(),
+      decisionNote: input.note ?? null,
+    })
+    .returning();
   return mapReportPublishApproval(row, resource.name);
 }
 
@@ -292,7 +345,9 @@ export async function listReportPublishApprovals(query: QueryOutputOf<typeof rep
         offset: pageOffset(page, pageSize),
       });
       const names = await resolveReportResourceNames(rows);
-      return rows.map((row) => mapReportPublishApproval(row, names.get(`${row.resourceType}:${row.resourceId}`) ?? null));
+      return rows.map((row) =>
+        mapReportPublishApproval(row, names.get(`${row.resourceType}:${row.resourceId}`) ?? null),
+      );
     },
   });
 }
@@ -323,49 +378,61 @@ export async function decideReportPublishApproval(
   const rowOrUndefined = await db.transaction(async (tx) => {
     if (input.decision === 'approved' && approval.action === 'publish') {
       if (approval.resourceType === 'dashboard') {
-        const [updatedOrUndefined] = await tx.update(reportDashboards).set({
-          lifecycleStatus: 'published',
-          publishedSnapshot: dashboardSnapshotFromRecord(approval.snapshot),
-          publishedAt: new Date(),
-          publishedBy: decidedBy,
-          revision: approval.requestedRevision + 1,
-        }).where(and(
-          eq(reportDashboards.id, approval.resourceId),
-          eq(reportDashboards.revision, approval.requestedRevision),
-        )).returning({ id: reportDashboards.id });
+        const [updatedOrUndefined] = await tx
+          .update(reportDashboards)
+          .set({
+            lifecycleStatus: 'published',
+            publishedSnapshot: dashboardSnapshotFromRecord(approval.snapshot),
+            publishedAt: new Date(),
+            publishedBy: decidedBy,
+            revision: approval.requestedRevision + 1,
+          })
+          .where(
+            and(
+              eq(reportDashboards.id, approval.resourceId),
+              eq(reportDashboards.revision, approval.requestedRevision),
+            ),
+          )
+          .returning({ id: reportDashboards.id });
         requireRow(updatedOrUndefined, '仪表盘版本已变更，审批请求已失效', 409);
       } else if (approval.resourceType === 'metric') {
-        const [updatedOrUndefined] = await tx.update(reportMetrics).set({
-          lifecycleStatus: 'published',
-          publishedSnapshot: approval.snapshot,
-          publishedAt: new Date(),
-          publishedBy: decidedBy,
-          revision: approval.requestedRevision + 1,
-        }).where(and(
-          eq(reportMetrics.id, approval.resourceId),
-          eq(reportMetrics.revision, approval.requestedRevision),
-        )).returning({ id: reportMetrics.id });
+        const [updatedOrUndefined] = await tx
+          .update(reportMetrics)
+          .set({
+            lifecycleStatus: 'published',
+            publishedSnapshot: approval.snapshot,
+            publishedAt: new Date(),
+            publishedBy: decidedBy,
+            revision: approval.requestedRevision + 1,
+          })
+          .where(and(eq(reportMetrics.id, approval.resourceId), eq(reportMetrics.revision, approval.requestedRevision)))
+          .returning({ id: reportMetrics.id });
         requireRow(updatedOrUndefined, '指标版本已变更，审批请求已失效', 409);
       }
     } else if (input.decision === 'approved' && approval.action === 'deprecate' && approval.resourceType === 'metric') {
-      const [updatedOrUndefined] = await tx.update(reportMetrics).set({
-        lifecycleStatus: 'deprecated',
-        deprecatedAt: new Date(),
-        deprecatedBy: decidedBy,
-        deprecationReason: input.note ?? null,
-        revision: approval.requestedRevision + 1,
-      }).where(and(
-        eq(reportMetrics.id, approval.resourceId),
-        eq(reportMetrics.revision, approval.requestedRevision),
-      )).returning({ id: reportMetrics.id });
+      const [updatedOrUndefined] = await tx
+        .update(reportMetrics)
+        .set({
+          lifecycleStatus: 'deprecated',
+          deprecatedAt: new Date(),
+          deprecatedBy: decidedBy,
+          deprecationReason: input.note ?? null,
+          revision: approval.requestedRevision + 1,
+        })
+        .where(and(eq(reportMetrics.id, approval.resourceId), eq(reportMetrics.revision, approval.requestedRevision)))
+        .returning({ id: reportMetrics.id });
       requireRow(updatedOrUndefined, '指标版本已变更，审批请求已失效', 409);
     }
-    const [updatedApproval] = await tx.update(reportPublishApprovals).set({
-      status: input.decision,
-      decidedBy,
-      decidedAt: new Date(),
-      decisionNote: input.note ?? null,
-    }).where(and(eq(reportPublishApprovals.id, id), eq(reportPublishApprovals.status, 'pending'))).returning();
+    const [updatedApproval] = await tx
+      .update(reportPublishApprovals)
+      .set({
+        status: input.decision,
+        decidedBy,
+        decidedAt: new Date(),
+        decisionNote: input.note ?? null,
+      })
+      .where(and(eq(reportPublishApprovals.id, id), eq(reportPublishApprovals.status, 'pending')))
+      .returning();
     return updatedApproval;
   });
   const row = requireRow(rowOrUndefined, '发布审批已处理', 409);
@@ -376,13 +443,18 @@ export async function cancelReportPublishApproval(id: number, reason?: string): 
   const approval = await ensureApproval(id);
   assertPendingGovernanceStatus(approval.status, '发布审批');
   const userId = currentUserId();
-  if (!isSuperAdmin() && approval.requestedBy !== userId) throw new HTTPException(403, { message: '仅申请人可取消审批' });
-  const [rowOrUndefined] = await db.update(reportPublishApprovals).set({
-    status: 'cancelled',
-    decidedBy: userId,
-    decidedAt: new Date(),
-    decisionNote: reason ?? null,
-  }).where(and(eq(reportPublishApprovals.id, id), eq(reportPublishApprovals.status, 'pending'))).returning();
+  if (!isSuperAdmin() && approval.requestedBy !== userId)
+    throw new HTTPException(403, { message: '仅申请人可取消审批' });
+  const [rowOrUndefined] = await db
+    .update(reportPublishApprovals)
+    .set({
+      status: 'cancelled',
+      decidedBy: userId,
+      decidedAt: new Date(),
+      decisionNote: reason ?? null,
+    })
+    .where(and(eq(reportPublishApprovals.id, id), eq(reportPublishApprovals.status, 'pending')))
+    .returning();
   const row = requireRow(rowOrUndefined, '发布审批已处理', 409);
   return mapReportPublishApproval(row);
 }
@@ -394,14 +466,20 @@ export function mapReportEnvironment(row: typeof reportEnvironments.$inferSelect
 }
 
 export async function listReportEnvironments(): Promise<ReportEnvironment[]> {
-  const rows = await db.select().from(reportEnvironments)
-    .where(reportTenantScope(reportEnvironments)).orderBy(desc(reportEnvironments.isDefault), desc(reportEnvironments.id));
+  const rows = await db
+    .select()
+    .from(reportEnvironments)
+    .where(reportTenantScope(reportEnvironments))
+    .orderBy(desc(reportEnvironments.isDefault), desc(reportEnvironments.id));
   return rows.map(mapReportEnvironment);
 }
 
 export async function getReportEnvironment(id: number) {
-  const [rowOrUndefined] = await db.select().from(reportEnvironments)
-    .where(reportScopedWhere(reportEnvironments, eq(reportEnvironments.id, id))).limit(1);
+  const [rowOrUndefined] = await db
+    .select()
+    .from(reportEnvironments)
+    .where(reportScopedWhere(reportEnvironments, eq(reportEnvironments.id, id)))
+    .limit(1);
   const row = requireRow(rowOrUndefined, '报表环境不存在');
   return row;
 }
@@ -411,18 +489,22 @@ export async function createReportEnvironment(input: CreateReportEnvironmentInpu
   try {
     const row = await db.transaction(async (tx) => {
       // 同租户内至多一个默认环境（平台级 tenantId 为 null）
-      if (input.isDefault) await clearDefaultFlag(tx, reportEnvironments, exactTenantCondition(reportEnvironments.tenantId, tenantId));
-      const [created] = await tx.insert(reportEnvironments).values({
-        tenantId,
-        code: input.code,
-        name: input.name,
-        kind: input.kind,
-        description: input.description ?? null,
-        baseUrl: input.baseUrl ?? null,
-        config: input.config ?? {},
-        isDefault: input.isDefault ?? false,
-        status: input.status ?? 'enabled',
-      }).returning();
+      if (input.isDefault)
+        await clearDefaultFlag(tx, reportEnvironments, exactTenantCondition(reportEnvironments.tenantId, tenantId));
+      const [created] = await tx
+        .insert(reportEnvironments)
+        .values({
+          tenantId,
+          code: input.code,
+          name: input.name,
+          kind: input.kind,
+          description: input.description ?? null,
+          baseUrl: input.baseUrl ?? null,
+          config: input.config ?? {},
+          isDefault: input.isDefault ?? false,
+          status: input.status ?? 'enabled',
+        })
+        .returning();
       return created;
     });
     return mapReportEnvironment(row);
@@ -439,16 +521,25 @@ export async function updateReportEnvironment(
   const existing = await getReportEnvironment(id);
   try {
     const rowOrUndefined = await db.transaction(async (tx) => {
-      if (input.isDefault) await clearDefaultFlag(tx, reportEnvironments, exactTenantCondition(reportEnvironments.tenantId, existing.tenantId));
-      const [updated] = await tx.update(reportEnvironments).set({
-        name: input.name,
-        kind: input.kind,
-        description: input.description,
-        baseUrl: input.baseUrl,
-        config: input.config,
-        isDefault: input.isDefault,
-        status: input.status,
-      }).where(eq(reportEnvironments.id, id)).returning();
+      if (input.isDefault)
+        await clearDefaultFlag(
+          tx,
+          reportEnvironments,
+          exactTenantCondition(reportEnvironments.tenantId, existing.tenantId),
+        );
+      const [updated] = await tx
+        .update(reportEnvironments)
+        .set({
+          name: input.name,
+          kind: input.kind,
+          description: input.description,
+          baseUrl: input.baseUrl,
+          config: input.config,
+          isDefault: input.isDefault,
+          status: input.status,
+        })
+        .where(eq(reportEnvironments.id, id))
+        .returning();
       return updated;
     });
     const row = requireRow(rowOrUndefined, '报表环境不存在');
@@ -461,13 +552,16 @@ export async function updateReportEnvironment(
 
 export async function deleteReportEnvironment(id: number): Promise<void> {
   await getReportEnvironment(id);
-  const refs = await db.$count(reportEnvironmentPromotions, reportScopedWhere(
+  const refs = await db.$count(
     reportEnvironmentPromotions,
-    or(
-      eq(reportEnvironmentPromotions.sourceEnvironmentId, id),
-      eq(reportEnvironmentPromotions.targetEnvironmentId, id),
-    )!,
-  ));
+    reportScopedWhere(
+      reportEnvironmentPromotions,
+      or(
+        eq(reportEnvironmentPromotions.sourceEnvironmentId, id),
+        eq(reportEnvironmentPromotions.targetEnvironmentId, id),
+      )!,
+    ),
+  );
   if (refs > 0) throw new HTTPException(400, { message: '环境已有发布历史，不能删除' });
   await db.delete(reportEnvironments).where(eq(reportEnvironments.id, id));
 }
@@ -478,16 +572,19 @@ async function ensureApprovedPromotionRequest(
   revision: number,
 ): Promise<void> {
   if (isSuperAdmin()) return;
-  const approved = await db.$count(reportPublishApprovals, reportScopedWhere(
+  const approved = await db.$count(
     reportPublishApprovals,
-    and(
-      eq(reportPublishApprovals.resourceType, resourceType),
-      eq(reportPublishApprovals.resourceId, resourceId),
-      eq(reportPublishApprovals.action, 'promote'),
-      eq(reportPublishApprovals.requestedRevision, revision),
-      eq(reportPublishApprovals.status, 'approved'),
-    )!,
-  ));
+    reportScopedWhere(
+      reportPublishApprovals,
+      and(
+        eq(reportPublishApprovals.resourceType, resourceType),
+        eq(reportPublishApprovals.resourceId, resourceId),
+        eq(reportPublishApprovals.action, 'promote'),
+        eq(reportPublishApprovals.requestedRevision, revision),
+        eq(reportPublishApprovals.status, 'approved'),
+      )!,
+    ),
+  );
   if (approved === 0) throw new HTTPException(403, { message: '生产环境发布必须先通过发布审批' });
 }
 
@@ -503,40 +600,49 @@ export async function createReportEnvironmentPromotion(
   if (source.tenantId !== resource.tenantId || target.tenantId !== resource.tenantId) {
     throw new HTTPException(400, { message: '环境与资源不属于同一租户' });
   }
-  if (source.status !== 'enabled' || target.status !== 'enabled') throw new HTTPException(400, { message: '来源或目标环境已停用' });
+  if (source.status !== 'enabled' || target.status !== 'enabled')
+    throw new HTTPException(400, { message: '来源或目标环境已停用' });
   if (target.kind === 'production') {
     await ensureApprovedPromotionRequest(input.resourceType, input.resourceId, input.sourceRevision);
   }
   const previous = await db.query.reportEnvironmentPromotions.findFirst({
-    where: reportScopedWhere(reportEnvironmentPromotions, and(
-      eq(reportEnvironmentPromotions.resourceType, input.resourceType),
-      eq(reportEnvironmentPromotions.resourceId, input.resourceId),
-      eq(reportEnvironmentPromotions.targetEnvironmentId, input.targetEnvironmentId),
-      eq(reportEnvironmentPromotions.status, 'succeeded'),
-    )!),
+    where: reportScopedWhere(
+      reportEnvironmentPromotions,
+      and(
+        eq(reportEnvironmentPromotions.resourceType, input.resourceType),
+        eq(reportEnvironmentPromotions.resourceId, input.resourceId),
+        eq(reportEnvironmentPromotions.targetEnvironmentId, input.targetEnvironmentId),
+        eq(reportEnvironmentPromotions.status, 'succeeded'),
+      )!,
+    ),
     orderBy: desc(reportEnvironmentPromotions.completedAt),
   });
-  const [row] = await db.insert(reportEnvironmentPromotions).values({
-    tenantId: resource.tenantId,
-    resourceType: input.resourceType,
-    resourceId: input.resourceId,
-    sourceEnvironmentId: input.sourceEnvironmentId,
-    targetEnvironmentId: input.targetEnvironmentId,
-    sourceRevision: resource.revision,
-    sourceSnapshot: resource.snapshot,
-    targetSnapshot: previous?.sourceSnapshot ?? null,
-    rollbackSnapshot: previous?.sourceSnapshot ?? null,
-    status: isSuperAdmin() ? 'approved' : 'pending',
-    requestedBy: currentUserId(),
-    approvedBy: isSuperAdmin() ? currentUserId() : null,
-  }).returning();
+  const [row] = await db
+    .insert(reportEnvironmentPromotions)
+    .values({
+      tenantId: resource.tenantId,
+      resourceType: input.resourceType,
+      resourceId: input.resourceId,
+      sourceEnvironmentId: input.sourceEnvironmentId,
+      targetEnvironmentId: input.targetEnvironmentId,
+      sourceRevision: resource.revision,
+      sourceSnapshot: resource.snapshot,
+      targetSnapshot: previous?.sourceSnapshot ?? null,
+      rollbackSnapshot: previous?.sourceSnapshot ?? null,
+      status: isSuperAdmin() ? 'approved' : 'pending',
+      requestedBy: currentUserId(),
+      approvedBy: isSuperAdmin() ? currentUserId() : null,
+    })
+    .returning();
   return mapReportEnvironmentPromotion(
     { ...row, sourceEnvironment: { name: source.name }, targetEnvironment: { name: target.name } },
     resource.name,
   );
 }
 
-export async function listReportEnvironmentPromotions(query: QueryOutputOf<typeof reportEnvironmentContract.promotions>) {
+export async function listReportEnvironmentPromotions(
+  query: QueryOutputOf<typeof reportEnvironmentContract.promotions>,
+) {
   const { page, pageSize, status, resourceType } = query;
   const tenantScope = reportTenantScope(reportEnvironmentPromotions);
   const where = buildWhere(
@@ -560,7 +666,9 @@ export async function listReportEnvironmentPromotions(query: QueryOutputOf<typeo
         offset: pageOffset(page, pageSize),
       });
       const names = await resolveReportResourceNames(rows);
-      return rows.map((row) => mapReportEnvironmentPromotion(row, names.get(`${row.resourceType}:${row.resourceId}`) ?? null));
+      return rows.map((row) =>
+        mapReportEnvironmentPromotion(row, names.get(`${row.resourceType}:${row.resourceId}`) ?? null),
+      );
     },
   });
 }
@@ -600,25 +708,26 @@ export async function transitionReportEnvironmentPromotion(
     }
   }
   const now = new Date();
-  const changes = input.action === 'approve'
-    ? { status: 'approved' as const, approvedBy: currentUserId() }
-    : input.action === 'deploy'
-      ? {
-          status: 'succeeded' as const,
-          deployedBy: currentUserId(),
-          startedAt: now,
-          completedAt: now,
-          targetSnapshot: promotion.sourceSnapshot,
-          errorMessage: null,
-        }
-      : input.action === 'cancel'
-        ? { status: 'cancelled' as const, completedAt: now, errorMessage: input.note ?? null }
-        : { status: 'rolled_back' as const, completedAt: now, targetSnapshot: promotion.rollbackSnapshot };
-  const [rowOrUndefined] = await db.update(reportEnvironmentPromotions).set(changes)
-    .where(and(
-      eq(reportEnvironmentPromotions.id, id),
-      eq(reportEnvironmentPromotions.status, input.expectedStatus),
-    )).returning();
+  const changes =
+    input.action === 'approve'
+      ? { status: 'approved' as const, approvedBy: currentUserId() }
+      : input.action === 'deploy'
+        ? {
+            status: 'succeeded' as const,
+            deployedBy: currentUserId(),
+            startedAt: now,
+            completedAt: now,
+            targetSnapshot: promotion.sourceSnapshot,
+            errorMessage: null,
+          }
+        : input.action === 'cancel'
+          ? { status: 'cancelled' as const, completedAt: now, errorMessage: input.note ?? null }
+          : { status: 'rolled_back' as const, completedAt: now, targetSnapshot: promotion.rollbackSnapshot };
+  const [rowOrUndefined] = await db
+    .update(reportEnvironmentPromotions)
+    .set(changes)
+    .where(and(eq(reportEnvironmentPromotions.id, id), eq(reportEnvironmentPromotions.status, input.expectedStatus)))
+    .returning();
   const row = requireRow(rowOrUndefined, '环境发布状态已变化', 409);
   return mapReportEnvironmentPromotion(
     { ...row, sourceEnvironment: promotion.sourceEnvironment, targetEnvironment: promotion.targetEnvironment },

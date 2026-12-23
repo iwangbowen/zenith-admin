@@ -241,7 +241,9 @@ interface FlowStationPlacement {
 }
 
 function collectBands(
-  columns: readonly FlowColumnInput[], routes: readonly FlowRouteInput[], weights: ReadonlyMap<string, FlowBandWeight>,
+  columns: readonly FlowColumnInput[],
+  routes: readonly FlowRouteInput[],
+  weights: ReadonlyMap<string, FlowBandWeight>,
 ) {
   const columnOf = new Map<string, number>();
   columns.forEach((column, columnIndex) => {
@@ -258,7 +260,12 @@ function collectBands(
     const weighted = weights.get(id);
     const weight = weighted && weighted.count > 0 ? weighted.count : 0;
     bands.push({
-      id, routeIndex, from: route.from, to: route.to, fromColumn, toColumn,
+      id,
+      routeIndex,
+      from: route.from,
+      to: route.to,
+      fromColumn,
+      toColumn,
       tone: weighted?.tone ?? route.tone,
       kind: weighted?.kind ?? route.kind ?? 'live',
       state: weighted?.state,
@@ -296,25 +303,53 @@ function allocateSlots(edges: readonly RawBand[], anchor: number, maxSpan: numbe
 }
 
 function makeBandGeometry(
-  band: RawBand, p0: FlowPoint, p3: FlowPoint, thickness0: number, thickness3: number, orientation: FlowOrientation,
+  band: RawBand,
+  p0: FlowPoint,
+  p3: FlowPoint,
+  thickness0: number,
+  thickness3: number,
+  orientation: FlowOrientation,
 ): FlowBandGeometry {
   const dx = p3.x - p0.x;
   const dy = p3.y - p0.y;
-  const p1 = orientation === 'horizontal'
-    ? { x: p0.x + dx * CONTROL_FACTOR, y: p0.y }
-    : { x: p0.x, y: p0.y + dy * CONTROL_FACTOR };
-  const p2 = orientation === 'horizontal'
-    ? { x: p3.x - dx * CONTROL_FACTOR, y: p3.y }
-    : { x: p3.x, y: p3.y - dy * CONTROL_FACTOR };
+  const p1 =
+    orientation === 'horizontal'
+      ? { x: p0.x + dx * CONTROL_FACTOR, y: p0.y }
+      : { x: p0.x, y: p0.y + dy * CONTROL_FACTOR };
+  const p2 =
+    orientation === 'horizontal'
+      ? { x: p3.x - dx * CONTROL_FACTOR, y: p3.y }
+      : { x: p3.x, y: p3.y - dy * CONTROL_FACTOR };
   return {
-    id: band.id, from: band.from, to: band.to, fromColumn: band.fromColumn, toColumn: band.toColumn,
-    tone: band.tone, kind: band.kind, state: band.state, weight: band.weight,
-    p0, p1, p2, p3, thickness0, thickness3, length: Math.max(1, cubicLength(p0, p1, p2, p3)),
+    id: band.id,
+    from: band.from,
+    to: band.to,
+    fromColumn: band.fromColumn,
+    toColumn: band.toColumn,
+    tone: band.tone,
+    kind: band.kind,
+    state: band.state,
+    weight: band.weight,
+    p0,
+    p1,
+    p2,
+    p3,
+    thickness0,
+    thickness3,
+    length: Math.max(1, cubicLength(p0, p1, p2, p3)),
   };
 }
 
 function emptyLayout(orientation: FlowOrientation, width: number, height: number): FlowFieldLayout {
-  return { orientation, width: Math.max(0, width), height: Math.max(0, height), compact: false, bands: [], stations: [], labels: [] };
+  return {
+    orientation,
+    width: Math.max(0, width),
+    height: Math.max(0, height),
+    compact: false,
+    bands: [],
+    stations: [],
+    labels: [],
+  };
 }
 
 function buildHorizontalLayout(input: FlowFieldLayoutInput): FlowFieldLayout {
@@ -323,16 +358,17 @@ function buildHorizontalLayout(input: FlowFieldLayoutInput): FlowFieldLayout {
   const fullPillWidth = Math.max(COMPACT_PILL_MIN, input.fullPillWidth ?? DEFAULT_FULL_PILL_WIDTH);
   const compactPillMax = Math.max(COMPACT_PILL_MIN, input.compactPillMax ?? DEFAULT_COMPACT_PILL_MAX);
   const compactPillMin = Math.min(COMPACT_PILL_MIN, compactPillMax);
-  const fullMinWidth = 2 * (fullPillWidth + HORIZONTAL_SIDE_PAD_FULL + HORIZONTAL_OUTER_PAD)
-    + (stageCount - 1) * (fullPillWidth + HORIZONTAL_MIN_BAND_FULL);
+  const fullMinWidth =
+    2 * (fullPillWidth + HORIZONTAL_SIDE_PAD_FULL + HORIZONTAL_OUTER_PAD) +
+    (stageCount - 1) * (fullPillWidth + HORIZONTAL_MIN_BAND_FULL);
   const compact = width < fullMinWidth;
   let pillWidth = fullPillWidth;
   let sidePad = HORIZONTAL_SIDE_PAD_FULL;
   if (compact) {
     sidePad = HORIZONTAL_SIDE_PAD_COMPACT;
     const raw = Math.floor(
-      (width - 2 * HORIZONTAL_OUTER_PAD - 2 * sidePad - (stageCount - 1) * HORIZONTAL_MIN_BAND_COMPACT)
-      / (stageCount + 1),
+      (width - 2 * HORIZONTAL_OUTER_PAD - 2 * sidePad - (stageCount - 1) * HORIZONTAL_MIN_BAND_COMPACT) /
+        (stageCount + 1),
     );
     pillWidth = clamp(raw, compactPillMin, compactPillMax);
   }
@@ -340,9 +376,8 @@ function buildHorizontalLayout(input: FlowFieldLayoutInput): FlowFieldLayout {
   const rightInset = leftInset;
   const railStart = leftInset;
   const railEnd = Math.max(railStart, width - rightInset);
-  const railX = (columnIndex: number) => (stageCount <= 1
-    ? width / 2
-    : railStart + ((railEnd - railStart) * columnIndex) / (stageCount - 1));
+  const railX = (columnIndex: number) =>
+    stageCount <= 1 ? width / 2 : railStart + ((railEnd - railStart) * columnIndex) / (stageCount - 1);
   const usableHeight = Math.max(PILL_HEIGHT, height - HORIZONTAL_TOP - HORIZONTAL_BOTTOM);
   const stations: FlowStationPlacement[] = [];
   const stationMap = new Map<string, FlowStationPlacement>();
@@ -361,7 +396,10 @@ function buildHorizontalLayout(input: FlowFieldLayoutInput): FlowFieldLayout {
       else boxX = x - pillWidth / 2;
       const blockTop = HORIZONTAL_TOP + blockHeight * rowIndex;
       const geometry: FlowStationGeometry = {
-        id: station.id, columnIndex, tone: station.tone, state: station.state,
+        id: station.id,
+        columnIndex,
+        tone: station.tone,
+        state: station.state,
         box: { x: boxX, y: centerY - PILL_HEIGHT / 2, width: pillWidth, height: PILL_HEIGHT },
         anchor: { x, y: centerY },
         rail: { x1: x, y1: blockTop + 3, x2: x, y2: blockTop + blockHeight - 3 },
@@ -374,13 +412,16 @@ function buildHorizontalLayout(input: FlowFieldLayoutInput): FlowFieldLayout {
       stationMap.set(station.id, placement);
     });
     if (column.title) {
-      const box: FlowRect = columnIndex === 0
-        ? { x: HORIZONTAL_OUTER_PAD, y: 8, width: pillWidth, height: 16 }
-        : columnIndex === stageCount - 1
-          ? { x: x + sidePad, y: 8, width: pillWidth, height: 16 }
-          : { x: x - 60, y: 8, width: 120, height: 16 };
+      const box: FlowRect =
+        columnIndex === 0
+          ? { x: HORIZONTAL_OUTER_PAD, y: 8, width: pillWidth, height: 16 }
+          : columnIndex === stageCount - 1
+            ? { x: x + sidePad, y: 8, width: pillWidth, height: 16 }
+            : { x: x - 60, y: 8, width: 120, height: 16 };
       labels.push({
-        columnIndex, title: column.title, box,
+        columnIndex,
+        title: column.title,
+        box,
         align: columnIndex === 0 || columnIndex === stageCount - 1 ? 'left' : 'center',
       });
     }
@@ -390,8 +431,8 @@ function buildHorizontalLayout(input: FlowFieldLayoutInput): FlowFieldLayout {
   const outgoing = new Map<string, RawBand[]>();
   const incoming = new Map<string, RawBand[]>();
   rawBands.forEach((band) => {
-    outgoing.set(band.from, [...outgoing.get(band.from) ?? [], band]);
-    incoming.set(band.to, [...incoming.get(band.to) ?? [], band]);
+    outgoing.set(band.from, [...(outgoing.get(band.from) ?? []), band]);
+    incoming.set(band.to, [...(incoming.get(band.to) ?? []), band]);
   });
   const fromSlots = new Map<string, Slot>();
   const toSlots = new Map<string, Slot>();
@@ -410,8 +451,13 @@ function buildHorizontalLayout(input: FlowFieldLayoutInput): FlowFieldLayout {
     return makeBandGeometry(band, p0, p3, fromSlot?.thickness ?? 0, toSlot?.thickness ?? 0, 'horizontal');
   });
   return {
-    orientation: 'horizontal', width, height, compact, bands,
-    stations: stations.map(({ geometry }) => geometry), labels,
+    orientation: 'horizontal',
+    width,
+    height,
+    compact,
+    bands,
+    stations: stations.map(({ geometry }) => geometry),
+    labels,
   };
 }
 
@@ -426,9 +472,10 @@ function buildVerticalLayout(input: FlowFieldLayoutInput): FlowFieldLayout {
   let compact = false;
 
   columns.forEach((column, columnIndex) => {
-    const rowY = stageCount <= 1
-      ? VERTICAL_PAD_TOP + usableHeight / 2
-      : VERTICAL_PAD_TOP + (usableHeight * columnIndex) / (stageCount - 1);
+    const rowY =
+      stageCount <= 1
+        ? VERTICAL_PAD_TOP + usableHeight / 2
+        : VERTICAL_PAD_TOP + (usableHeight * columnIndex) / (stageCount - 1);
     const count = Math.max(1, column.stations.length);
     const slotWidth = usableWidth / count;
     const pillWidth = Math.max(32, Math.min(92, Math.floor(slotWidth - 8)));
@@ -438,12 +485,17 @@ function buildVerticalLayout(input: FlowFieldLayoutInput): FlowFieldLayout {
     column.stations.forEach((station, index) => {
       const centerX = VERTICAL_LABEL_WIDTH + slotWidth * (index + 0.5);
       const geometry: FlowStationGeometry = {
-        id: station.id, columnIndex, tone: station.tone, state: station.state,
+        id: station.id,
+        columnIndex,
+        tone: station.tone,
+        state: station.state,
         box: { x: centerX - pillWidth / 2, y: rowY - PILL_HEIGHT / 2, width: pillWidth, height: PILL_HEIGHT },
         anchor: { x: centerX, y: rowY },
         rail: {
-          x1: VERTICAL_LABEL_WIDTH + slotWidth * index + 3, y1: rowY,
-          x2: VERTICAL_LABEL_WIDTH + slotWidth * (index + 1) - 3, y2: rowY,
+          x1: VERTICAL_LABEL_WIDTH + slotWidth * index + 3,
+          y1: rowY,
+          x2: VERTICAL_LABEL_WIDTH + slotWidth * (index + 1) - 3,
+          y2: rowY,
         },
         compact: pillWidth < 88,
         showTitle,
@@ -455,7 +507,8 @@ function buildVerticalLayout(input: FlowFieldLayoutInput): FlowFieldLayout {
     });
     if (column.title) {
       labels.push({
-        columnIndex, title: column.shortTitle ?? column.title,
+        columnIndex,
+        title: column.shortTitle ?? column.title,
         box: { x: 0, y: rowY - 8, width: VERTICAL_LABEL_WIDTH - 2, height: 16 },
         align: 'left',
       });
@@ -466,8 +519,8 @@ function buildVerticalLayout(input: FlowFieldLayoutInput): FlowFieldLayout {
   const outgoing = new Map<string, RawBand[]>();
   const incoming = new Map<string, RawBand[]>();
   rawBands.forEach((band) => {
-    outgoing.set(band.from, [...outgoing.get(band.from) ?? [], band]);
-    incoming.set(band.to, [...incoming.get(band.to) ?? [], band]);
+    outgoing.set(band.from, [...(outgoing.get(band.from) ?? []), band]);
+    incoming.set(band.to, [...(incoming.get(band.to) ?? []), band]);
   });
   const fromSlots = new Map<string, Slot>();
   const toSlots = new Map<string, Slot>();
@@ -486,8 +539,13 @@ function buildVerticalLayout(input: FlowFieldLayoutInput): FlowFieldLayout {
     return makeBandGeometry(band, p0, p3, fromSlot?.thickness ?? 0, toSlot?.thickness ?? 0, 'vertical');
   });
   return {
-    orientation: 'vertical', width, height, compact, bands,
-    stations: stations.map(({ geometry }) => geometry), labels,
+    orientation: 'vertical',
+    width,
+    height,
+    compact,
+    bands,
+    stations: stations.map(({ geometry }) => geometry),
+    labels,
   };
 }
 

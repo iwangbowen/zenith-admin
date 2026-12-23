@@ -20,10 +20,15 @@ afterEach(() => {
 
 async function call<Op extends AnyOperation>(operation: Op, input: InputOf<Op>) {
   const { params } = input as { params: Record<string, unknown> };
-  const request = new Request(new URL(fillPath(operation.fullPath, params), MOCK_ORIGIN), { method: operation.method.toUpperCase() });
+  const request = new Request(new URL(fillPath(operation.fullPath, params), MOCK_ORIGIN), {
+    method: operation.method.toUpperCase(),
+  });
   for (const handler of [...directorySyncHandlers, ...dbAdminBackupsHandlers]) {
-    const result = await (handler as unknown as { run: (args: unknown) => Promise<{ response?: Response } | null> }).run({ request, requestId: 'manual-closure-test' });
-    if (result?.response) return { status: result.response.status, body: await result.response.json() as ApiResponse<OutputOf<Op>> };
+    const result = await (
+      handler as unknown as { run: (args: unknown) => Promise<{ response?: Response } | null> }
+    ).run({ request, requestId: 'manual-closure-test' });
+    if (result?.response)
+      return { status: result.response.status, body: (await result.response.json()) as ApiResponse<OutputOf<Op>> };
   }
   throw new Error('No matching mark-failed handler');
 }
@@ -34,7 +39,9 @@ describe('manual job closure mock contracts', () => {
     expect(result.status).toBe(200);
     expect(directorySyncRunSchema.safeParse(result.body.data).success).toBe(true);
     expect(result.body.data).toMatchObject({ status: 'failed', message: '管理员手动标记卡死同步为失败' });
-    expect(mockDirectorySyncSources.find((source) => source.id === result.body.data.sourceId)?.lastRunStatus).toBe('failed');
+    expect(mockDirectorySyncSources.find((source) => source.id === result.body.data.sourceId)?.lastRunStatus).toBe(
+      'failed',
+    );
     expect((await call(directorySyncContract.markRunFailed, { params: { id: 3 } })).status).toBe(409);
   });
 

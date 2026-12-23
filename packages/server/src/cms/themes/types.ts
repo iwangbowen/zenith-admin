@@ -1,5 +1,16 @@
 import type { ComponentType, ReactNode } from 'react';
-import type { CmsContentAttachment, CmsFormField, CmsInteractionQuestionType, CmsSearchResult, CmsThemeSettingField, CmsTitleStyle, CmsResolvedWidget, CmsWidgetRendererKey, CmsWidgetType, CmsWidgetSlotKey } from '@zenith/shared/cms';
+import type {
+  CmsContentAttachment,
+  CmsFormField,
+  CmsInteractionQuestionType,
+  CmsSearchResult,
+  CmsThemeSettingField,
+  CmsTitleStyle,
+  CmsResolvedWidget,
+  CmsWidgetRendererKey,
+  CmsWidgetType,
+  CmsWidgetSlotKey,
+} from '@zenith/shared/cms';
 import type { CmsWidgetRendererDefinition } from './widgets';
 
 /** 渲染上下文：站点信息 */
@@ -207,7 +218,12 @@ export interface CmsBaseContext {
    * jsHref：前台岛脚本（/_assets/islands.{hash}.js，type=module 外链），正式与预览渲染均输出，
    * 站点无关；null 时不输出脚本标签（如快照 / 部件缩略图等无交互场景）。
    */
-  assets: { cssHref: string | null; inlineCss: string | null; darkMode: 'auto' | 'light' | 'dark'; jsHref: string | null };
+  assets: {
+    cssHref: string | null;
+    inlineCss: string | null;
+    darkMode: 'auto' | 'light' | 'dark';
+    jsHref: string | null;
+  };
 }
 
 export interface CmsHomeContext extends CmsBaseContext {

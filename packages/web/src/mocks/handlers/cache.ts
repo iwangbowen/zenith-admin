@@ -19,7 +19,8 @@ const mockCacheItems: MockCacheItem[] = [
     type: 'string',
     ttl: 28800,
     size: 210,
-    value: '{"tokenId":"550e8400-e29b-41d4-a716-446655440000","userId":1,"username":"admin","nickname":"超级管理员","ip":"127.0.0.1"…',
+    value:
+      '{"tokenId":"550e8400-e29b-41d4-a716-446655440000","userId":1,"username":"admin","nickname":"超级管理员","ip":"127.0.0.1"…',
   },
   {
     key: 'zenith:session:6ba7b810-9dad-11d1-80b4-00c04fd430c8',
@@ -29,7 +30,8 @@ const mockCacheItems: MockCacheItem[] = [
     type: 'string',
     ttl: 14400,
     size: 198,
-    value: '{"tokenId":"6ba7b810-9dad-11d1-80b4-00c04fd430c8","userId":2,"username":"user01","nickname":"测试用户","ip":"192.168.1.1"…',
+    value:
+      '{"tokenId":"6ba7b810-9dad-11d1-80b4-00c04fd430c8","userId":2,"username":"user01","nickname":"测试用户","ip":"192.168.1.1"…',
   },
   {
     key: 'zenith:blacklist:3f2504e0-4f89-11d3-9a0c-0305e82c3301',
@@ -120,7 +122,8 @@ const mockCacheItems: MockCacheItem[] = [
     ttl: 3600 * 16,
     size: 5,
     value: null,
-    fullValue: '{"scan_rows":"152400","result_rows":"3200","query_count":"18","exceeded":"0","updated_at":"1752885000"}',
+    fullValue:
+      '{"scan_rows":"152400","result_rows":"3200","query_count":"18","exceeded":"0","updated_at":"1752885000"}',
   },
   {
     key: 'zenith:member-session:9f1c2b3a-4d5e-6f70-8192-a3b4c5d6e7f8',

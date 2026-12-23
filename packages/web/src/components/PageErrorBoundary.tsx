@@ -42,7 +42,9 @@ interface State {
 function isChunkLoadError(error: Error): boolean {
   return (
     error.name === 'ChunkLoadError' ||
-    /Failed to fetch dynamically imported module|error loading dynamically imported module|Importing a module script failed/i.test(error.message)
+    /Failed to fetch dynamically imported module|error loading dynamically imported module|Importing a module script failed/i.test(
+      error.message,
+    )
   );
 }
 
@@ -91,8 +93,13 @@ export class PageErrorBoundary extends React.Component<Props, State> {
       `${error.name}: ${error.message}`,
       error.stack ? `\n堆栈:\n${error.stack}` : '',
       componentStack ? `\n组件栈:${componentStack}` : '',
-    ].filter(Boolean).join('\n');
-    void copyTextWithToast(report, { success: '错误信息已复制，可粘贴给开发人员排查', error: '复制失败，请手动选择复制' });
+    ]
+      .filter(Boolean)
+      .join('\n');
+    void copyTextWithToast(report, {
+      success: '错误信息已复制，可粘贴给开发人员排查',
+      error: '复制失败，请手动选择复制',
+    });
   };
 
   render() {
@@ -121,9 +128,11 @@ export class PageErrorBoundary extends React.Component<Props, State> {
         <Empty
           {...emptyIllustration('Failure', 120)}
           title={chunkFailed ? '页面资源加载失败' : '页面加载出错'}
-          description={chunkFailed
-            ? '可能是网络不稳定，或系统刚刚发布了新版本。点击重新加载获取最新页面。'
-            : '当前页面遇到了一个意外错误。你可以尝试刷新页面，或返回首页继续操作。'}
+          description={
+            chunkFailed
+              ? '可能是网络不稳定，或系统刚刚发布了新版本。点击重新加载获取最新页面。'
+              : '当前页面遇到了一个意外错误。你可以尝试刷新页面，或返回首页继续操作。'
+          }
         >
           {isDev && (
             <details
@@ -147,35 +156,34 @@ export class PageErrorBoundary extends React.Component<Props, State> {
                 {error.name}: {error.message}
               </div>
               {error.stack && (
-                <pre style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-all', margin: 0, color: 'var(--semi-color-text-2)' }}>
+                <pre
+                  style={{
+                    whiteSpace: 'pre-wrap',
+                    wordBreak: 'break-all',
+                    margin: 0,
+                    color: 'var(--semi-color-text-2)',
+                  }}
+                >
                   {error.stack}
                 </pre>
               )}
             </details>
           )}
           <div style={{ display: 'flex', gap: 12, marginTop: 16, justifyContent: 'center' }}>
-            <Button
-              icon={<RefreshCw size={14} />}
-              theme="solid"
-              type="primary"
-              onClick={this.handleRetry}
-            >
+            <Button icon={<RefreshCw size={14} />} theme="solid" type="primary" onClick={this.handleRetry}>
               重新加载
             </Button>
             <Button
               icon={<Home size={14} />}
               theme="light"
               type="primary"
-              onClick={() => { globalThis.location.href = import.meta.env.BASE_URL; }}
+              onClick={() => {
+                globalThis.location.href = import.meta.env.BASE_URL;
+              }}
             >
               返回首页
             </Button>
-            <Button
-              icon={<Copy size={14} />}
-              theme="light"
-              type="tertiary"
-              onClick={this.handleCopy}
-            >
+            <Button icon={<Copy size={14} />} theme="light" type="tertiary" onClick={this.handleCopy}>
               复制错误信息
             </Button>
           </div>
@@ -193,9 +201,5 @@ export class PageErrorBoundary extends React.Component<Props, State> {
  */
 export function RouteErrorBoundary({ children }: { readonly children: React.ReactNode }) {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
-  return (
-    <PageErrorBoundary resetKey={pathname}>
-      {children}
-    </PageErrorBoundary>
-  );
+  return <PageErrorBoundary resetKey={pathname}>{children}</PageErrorBoundary>;
 }

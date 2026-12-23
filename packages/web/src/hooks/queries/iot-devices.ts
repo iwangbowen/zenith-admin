@@ -13,8 +13,12 @@ export const {
   useSave: useSaveIotDevice,
   useDelete: useDeleteIotDevices,
 } = createResourceQueries(iotDeviceContract, {
-  onSaved: (qc) => { void invalidateEntityRelations(qc); },
-  onDeleted: (qc) => { void invalidateEntityRelations(qc); },
+  onSaved: (qc) => {
+    void invalidateEntityRelations(qc);
+  },
+  onDeleted: (qc) => {
+    void invalidateEntityRelations(qc);
+  },
 });
 
 /** 重置接入密钥：详情（凭证展示）与列表都要刷新 */
@@ -35,9 +39,13 @@ export const iotTelemetryKeys = {
 };
 
 export function useIotTelemetry(deviceId: number | null, days = 1) {
-  return useApiQuery(iotDeviceContract.telemetry, { params: { id: deviceId ?? 0 }, query: { days } }, {
-    enabled: deviceId !== null,
-  });
+  return useApiQuery(
+    iotDeviceContract.telemetry,
+    { params: { id: deviceId ?? 0 }, query: { days } },
+    {
+      enabled: deviceId !== null,
+    },
+  );
 }
 
 /** 清空遥测：遥测点列与列表快照（reported 列）都失效 */
@@ -52,9 +60,13 @@ export function useClearIotTelemetry() {
 
 // ─── 遥测聚合（长窗口图表：min/max/avg 区间带）────────────────────────────────
 export function useIotTelemetryAgg(deviceId: number | null, property: string | null, days: number) {
-  return useApiQuery(iotDeviceContract.telemetryAgg, { params: { id: deviceId ?? 0 }, query: { property: property ?? '', days } }, {
-    enabled: deviceId !== null && property !== null,
-  });
+  return useApiQuery(
+    iotDeviceContract.telemetryAgg,
+    { params: { id: deviceId ?? 0 }, query: { property: property ?? '', days } },
+    {
+      enabled: deviceId !== null && property !== null,
+    },
+  );
 }
 
 // ─── 指令 ─────────────────────────────────────────────────────────────────────
@@ -66,9 +78,13 @@ export const iotCommandKeys = {
 };
 
 export function useIotCommands(deviceId: number | null, params: IotCommandListParams) {
-  return useApiQuery(iotDeviceContract.listCommands, { params: { id: deviceId ?? 0 }, query: params }, {
-    enabled: deviceId !== null,
-  });
+  return useApiQuery(
+    iotDeviceContract.listCommands,
+    { params: { id: deviceId ?? 0 }, query: params },
+    {
+      enabled: deviceId !== null,
+    },
+  );
 }
 
 export function useSendIotCommand() {
@@ -86,11 +102,15 @@ export const iotShadowKeys = {
 };
 
 export function useIotDeviceShadow(deviceId: number | null) {
-  return useApiQuery(iotDeviceContract.shadow, { params: { id: deviceId ?? 0 } }, {
-    enabled: deviceId !== null,
-    // 详情面板打开期间轮询：设备回报后 desired 收敛、reported 更新
-    refetchInterval: 10_000,
-  });
+  return useApiQuery(
+    iotDeviceContract.shadow,
+    { params: { id: deviceId ?? 0 } },
+    {
+      enabled: deviceId !== null,
+      // 详情面板打开期间轮询：设备回报后 desired 收敛、reported 更新
+      refetchInterval: 10_000,
+    },
+  );
 }
 
 /** 设置/清空期望属性后：影子直接写入缓存，设备详情与列表快照（desired 列）失效 */
@@ -120,9 +140,13 @@ export const iotDeviceEventKeys = {
 };
 
 export function useIotDeviceEvents(deviceId: number | null, params: IotDeviceEventListParams) {
-  return useApiQuery(iotDeviceContract.events, { params: { id: deviceId ?? 0 }, query: params }, {
-    enabled: deviceId !== null,
-  });
+  return useApiQuery(
+    iotDeviceContract.events,
+    { params: { id: deviceId ?? 0 }, query: params },
+    {
+      enabled: deviceId !== null,
+    },
+  );
 }
 
 // ─── 批量操作（任务中心执行，进度走全局 TaskTray，无缓存联动）──────────────────
@@ -140,15 +164,23 @@ export const iotTopologyKeys = {
 };
 
 export function useIotDeviceTopology(deviceId: number | null, enabled = true) {
-  return useApiQuery(iotDeviceContract.topology, { params: { id: deviceId ?? 0 } }, {
-    enabled: enabled && deviceId !== null,
-  });
+  return useApiQuery(
+    iotDeviceContract.topology,
+    { params: { id: deviceId ?? 0 } },
+    {
+      enabled: enabled && deviceId !== null,
+    },
+  );
 }
 
 export type IotDeviceLogListParams = NonNullable<QueryOf<typeof iotDeviceContract.logs>>;
 
 export function useIotDeviceLogs(deviceId: number | null, params: IotDeviceLogListParams, enabled = true) {
-  return useApiQuery(iotDeviceContract.logs, { params: { id: deviceId ?? 0 }, query: params }, {
-    enabled: enabled && deviceId !== null,
-  });
+  return useApiQuery(
+    iotDeviceContract.logs,
+    { params: { id: deviceId ?? 0 }, query: params },
+    {
+      enabled: enabled && deviceId !== null,
+    },
+  );
 }

@@ -27,7 +27,9 @@ export function buildPaymentEventPayload(
     tenantId: order.tenantId,
     subjectRefs: [
       { type: 'payment.order', key: String(order.id), role: extra?.refundId === undefined ? 'primary' : 'related' },
-      ...(extra?.refundId === undefined ? [] : [{ type: 'payment.refund', key: String(extra.refundId), role: 'primary' as const }]),
+      ...(extra?.refundId === undefined
+        ? []
+        : [{ type: 'payment.refund', key: String(extra.refundId), role: 'primary' as const }]),
     ],
     refundNo: extra?.refundNo,
     refundAmount: extra?.refundAmount,

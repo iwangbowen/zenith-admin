@@ -39,7 +39,10 @@ describe('datetime utilities', () => {
 
   it('formatTimestamps 只映射 createdAt / updatedAt 两列，可展开进 mapXxx', () => {
     const row = { id: 1, name: 'x', createdAt: '2026-03-22 20:09:37', updatedAt: new Date(2026, 2, 23, 8, 0, 0) };
-    expect(formatTimestamps(row)).toEqual({ createdAt: '2026-03-22 20:09:37', updatedAt: formatDateTime(row.updatedAt) });
+    expect(formatTimestamps(row)).toEqual({
+      createdAt: '2026-03-22 20:09:37',
+      updatedAt: formatDateTime(row.updatedAt),
+    });
     expect(Object.keys(formatTimestamps(row))).toEqual(['createdAt', 'updatedAt']);
   });
 
@@ -72,7 +75,10 @@ describe('datetime utilities', () => {
     // 覆盖 1970–2100 随机时刻与整点边界（含午夜：hourCycle h23 必须输出 00 而非 24）
     const samples: Date[] = [];
     let seed = 20260903;
-    const rand = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+    const rand = () => {
+      seed = (seed * 1103515245 + 12345) % 2147483648;
+      return seed / 2147483648;
+    };
     for (let i = 0; i < 1500; i++) samples.push(new Date(Math.floor(rand() * 4_102_444_800_000)));
     for (let d = 0; d < 40; d++) samples.push(new Date(Date.UTC(2026, 0, 1 + d * 9, 16, 0, 0)));
     for (const date of samples) {

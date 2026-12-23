@@ -26,11 +26,16 @@ async function loadProviderConfig(type: OAuthProviderType): Promise<OAuthProvide
 
 function createProvider(type: OAuthProviderType, cfg: OAuthProviderConfig): OAuthProvider {
   switch (type) {
-    case 'github': return new GitHubProvider(cfg);
-    case 'dingtalk': return new DingTalkProvider(cfg);
-    case 'wechat_work': return new WeChatWorkProvider(cfg);
-    case 'feishu': return new FeishuProvider(cfg);
-    default: throw new Error(`Unsupported OAuth provider: ${type}`);
+    case 'github':
+      return new GitHubProvider(cfg);
+    case 'dingtalk':
+      return new DingTalkProvider(cfg);
+    case 'wechat_work':
+      return new WeChatWorkProvider(cfg);
+    case 'feishu':
+      return new FeishuProvider(cfg);
+    default:
+      throw new Error(`Unsupported OAuth provider: ${type}`);
   }
 }
 
@@ -56,7 +61,10 @@ export async function isProviderConfigured(type: OAuthProviderType): Promise<boo
 
 /** 当前可发起登录的提供方，按 OAUTH_PROVIDERS 固定顺序返回（登录页 / 账号绑定按此渲染入口） */
 export async function listConfiguredProviders(): Promise<OAuthProviderType[]> {
-  const rows = await db.select().from(oauthConfigs).where(inArray(oauthConfigs.provider, [...OAUTH_PROVIDERS]));
+  const rows = await db
+    .select()
+    .from(oauthConfigs)
+    .where(inArray(oauthConfigs.provider, [...OAUTH_PROVIDERS]));
   const usable = new Set(rows.filter(isOauthConfigUsable).map((row) => row.provider));
   return OAUTH_PROVIDERS.filter((provider) => usable.has(provider));
 }

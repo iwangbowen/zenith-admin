@@ -3,13 +3,15 @@ import { aiConversationContract } from '@zenith/shared/ai';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
 
-
-
 import { getActiveGeneration } from '../../lib/ai/generation-buffer';
 import { lazyService } from '../../lib/lazy-service';
-const { shareConversation, getConversationShare, revokeConversationShare } = lazyService(() => import('../../services/ai/ai-share.service'));
+const { shareConversation, getConversationShare, revokeConversationShare } = lazyService(
+  () => import('../../services/ai/ai-share.service'),
+);
 const { setConversationKnowledgeBase } = lazyService(() => import('../../services/ai/ai-knowledge.service'));
-const { updateConversationTags, switchConversationBranch, ensureConversationOwner } = lazyService(() => import('../../services/ai/ai-conversations.service'));
+const { updateConversationTags, switchConversationBranch, ensureConversationOwner } = lazyService(
+  () => import('../../services/ai/ai-conversations.service'),
+);
 
 /** 会话资源的扩展能力：分享管理 + 知识库挂载 + 标签 / 分支 / 生成续传 */
 const router = new OpenAPIHono({ defaultHook: validationHook });

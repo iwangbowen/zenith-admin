@@ -5,7 +5,15 @@ import { okBody, validationHook } from '../../lib/openapi-schemas';
 
 import { mountCrud } from '../_crud';
 import { lazyService } from '../../lib/lazy-service';
-const { listWorkflowTemplates, createWorkflowTemplate, updateWorkflowTemplate, deleteWorkflowTemplate, cloneTemplateToDefinition, saveAsTemplate, getWorkflowTemplate } = lazyService(() => import('../../services/workflow/workflow-templates.service'));
+const {
+  listWorkflowTemplates,
+  createWorkflowTemplate,
+  updateWorkflowTemplate,
+  deleteWorkflowTemplate,
+  cloneTemplateToDefinition,
+  saveAsTemplate,
+  getWorkflowTemplate,
+} = lazyService(() => import('../../services/workflow/workflow-templates.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 
@@ -14,10 +22,13 @@ const saveAsRoute = defineContractRoute(workflowTemplateContract.saveAs, {
 });
 
 const cloneRoute = defineContractRoute(workflowTemplateContract.clone, {
-  handler: async (c) => c.json(okBody(await cloneTemplateToDefinition(c.req.valid('param').id, c.req.valid('json')), '已创建'), 200),
+  handler: async (c) =>
+    c.json(okBody(await cloneTemplateToDefinition(c.req.valid('param').id, c.req.valid('json')), '已创建'), 200),
 });
 
-mountCrud(router, workflowTemplateContract,
+mountCrud(
+  router,
+  workflowTemplateContract,
   {
     list: listWorkflowTemplates,
     get: getWorkflowTemplate,

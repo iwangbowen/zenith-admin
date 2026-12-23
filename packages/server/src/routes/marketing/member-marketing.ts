@@ -12,7 +12,8 @@ import { okBody, validationHook } from '../../lib/openapi-schemas';
 import { currentMember, currentMemberOrNull } from '../../lib/member-context';
 import { idempotencyGuard } from '../../middleware/idempotency';
 import { lazyService } from '../../lib/lazy-service';
-const { drawMarketingLottery, getPublicMarketingCampaign, listMyParticipations, listPublicMarketingCampaigns } = lazyService(() => import('../../services/marketing/marketing-campaigns.service'));
+const { drawMarketingLottery, getPublicMarketingCampaign, listMyParticipations, listPublicMarketingCampaigns } =
+  lazyService(() => import('../../services/marketing/marketing-campaigns.service'));
 
 const memberMarketing = new OpenAPIHono({ defaultHook: validationHook });
 
@@ -38,7 +39,10 @@ const detailRoute = defineContractRoute(memberMarketingContract.campaign, {
   handler: async (c) => {
     const session = memberForPublicActivity(c.req.header('Authorization'));
     c.header('Cache-Control', 'private, no-store');
-    return c.json(okBody(await getPublicMarketingCampaign(c.req.valid('param').id, session?.tenantId ?? null, session?.memberId)), 200);
+    return c.json(
+      okBody(await getPublicMarketingCampaign(c.req.valid('param').id, session?.tenantId ?? null, session?.memberId)),
+      200,
+    );
   },
 });
 
@@ -46,7 +50,10 @@ const drawRoute = defineContractRoute(memberMarketingContract.draw, {
   middleware: [memberAuthMiddleware, idempotencyGuard({ ttlSeconds: 10 })],
   handler: async (c) => {
     const session = currentMember();
-    return c.json(okBody(await drawMarketingLottery(c.req.valid('param').id, session.memberId, session.tenantId ?? null)), 200);
+    return c.json(
+      okBody(await drawMarketingLottery(c.req.valid('param').id, session.memberId, session.tenantId ?? null)),
+      200,
+    );
   },
 });
 
@@ -54,7 +61,10 @@ const myRecordsRoute = defineContractRoute(memberMarketingContract.myRecords, {
   middleware: member,
   handler: async (c) => {
     const session = currentMember();
-    return c.json(okBody(await listMyParticipations(c.req.valid('param').id, session.memberId, session.tenantId ?? null)), 200);
+    return c.json(
+      okBody(await listMyParticipations(c.req.valid('param').id, session.memberId, session.tenantId ?? null)),
+      200,
+    );
   },
 });
 

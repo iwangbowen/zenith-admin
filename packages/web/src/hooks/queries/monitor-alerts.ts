@@ -71,7 +71,11 @@ export function useBatchHandleMonitorAlertEvents() {
 }
 
 export function useMonitorAlertOverview(range: MonitorAlertOverviewRange, enabled = true) {
-  return useApiQuery(monitorAlertContract.overview, { query: { range } }, { placeholderData: keepPreviousData, enabled });
+  return useApiQuery(
+    monitorAlertContract.overview,
+    { query: { range } },
+    { placeholderData: keepPreviousData, enabled },
+  );
 }
 
 export function useMonitorAlertEventList(params: MonitorAlertEventListParams) {

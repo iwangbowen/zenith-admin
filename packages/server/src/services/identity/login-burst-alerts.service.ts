@@ -35,13 +35,24 @@ export interface LoginBurstContext {
 export async function resolveLoginAlertUserIds(tenantId: number | null): Promise<number[]> {
   const tenantScope = inheritedTenantCondition(users.tenantId, tenantId);
   const [byPermission, superAdmins] = await Promise.all([
-    db.selectDistinct({ id: users.id }).from(users)
+    db
+      .selectDistinct({ id: users.id })
+      .from(users)
       .innerJoin(userRoles, eq(userRoles.userId, users.id))
       .innerJoin(roles, eq(roles.id, userRoles.roleId))
       .innerJoin(roleMenus, eq(roleMenus.roleId, userRoles.roleId))
       .innerJoin(menus, eq(menus.id, roleMenus.menuId))
-      .where(and(inArray(menus.permission, ALERT_PERMISSIONS), eq(users.status, 'enabled'), eq(roles.status, 'enabled'), tenantScope)),
-    db.selectDistinct({ id: users.id }).from(users)
+      .where(
+        and(
+          inArray(menus.permission, ALERT_PERMISSIONS),
+          eq(users.status, 'enabled'),
+          eq(roles.status, 'enabled'),
+          tenantScope,
+        ),
+      ),
+    db
+      .selectDistinct({ id: users.id })
+      .from(users)
       .innerJoin(userRoles, eq(userRoles.userId, users.id))
       .innerJoin(roles, eq(roles.id, userRoles.roleId))
       .where(and(eq(roles.code, 'super_admin'), eq(roles.status, 'enabled'), eq(users.status, 'enabled'), tenantScope)),

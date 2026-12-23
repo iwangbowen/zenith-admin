@@ -55,6 +55,30 @@ export const mockBackups: DbBackup[] = [
 ];
 
 mockBackups.unshift(
-  { ...mockBackups[0], id: 4, name: '卡死备份示例', status: 'running', fileId: null, fileSize: null, startedAt: mockDateTimeOffset(-3 * 3600_000), completedAt: null, durationMs: null, createdAt: mockDateTimeOffset(-3 * 3600_000), updatedAt: mockDateTimeOffset(-3 * 3600_000) },
-  { ...mockBackups[0], id: 5, name: '等待超时备份示例', status: 'pending', fileId: null, fileSize: null, startedAt: null, completedAt: null, durationMs: null, createdAt: mockDateTimeOffset(-20 * 60_000), updatedAt: mockDateTimeOffset(-20 * 60_000) },
+  {
+    ...mockBackups[0],
+    id: 4,
+    name: '卡死备份示例',
+    status: 'running',
+    fileId: null,
+    fileSize: null,
+    startedAt: mockDateTimeOffset(-3 * 3600_000),
+    completedAt: null,
+    durationMs: null,
+    createdAt: mockDateTimeOffset(-3 * 3600_000),
+    updatedAt: mockDateTimeOffset(-3 * 3600_000),
+  },
+  {
+    ...mockBackups[0],
+    id: 5,
+    name: '等待超时备份示例',
+    status: 'pending',
+    fileId: null,
+    fileSize: null,
+    startedAt: null,
+    completedAt: null,
+    durationMs: null,
+    createdAt: mockDateTimeOffset(-20 * 60_000),
+    updatedAt: mockDateTimeOffset(-20 * 60_000),
+  },
 );

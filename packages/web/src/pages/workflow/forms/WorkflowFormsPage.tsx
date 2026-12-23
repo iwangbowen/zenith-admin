@@ -45,14 +45,7 @@ export default function WorkflowFormsPage() {
   const navigate = useNavigate();
   const { items: statusItems } = useDictItems('common_status');
   const { sort, sortColumn, changeSort } = useServerTableSort(workflowFormSortFields);
-  const {
-    bind,
-    bindKeyword,
-    handleSearch,
-    handleReset,
-    tableProps,
-    resetPage,
-  } = useListPage({
+  const { bind, bindKeyword, handleSearch, handleReset, tableProps, resetPage } = useListPage({
     extraQuery: sort,
     defaults: defaultSearchParams,
     listKey: workflowFormKeys.lists,
@@ -88,7 +81,10 @@ export default function WorkflowFormsPage() {
     edit: (record) => void navigate({ href: `/workflow/forms/designer?id=${record.id}` }),
     remove: (record) => deleteMutation.mutateAsync({ params: { id: record.id } }),
     title: '确定要删除该表单吗？',
-    disabled: { remove: (record) => (record.usageCount ?? 0) > 0, reason: (record) => `该表单正被 ${record.usageCount} 个流程引用，解除引用后才能删除` },
+    disabled: {
+      remove: (record) => (record.usageCount ?? 0) > 0,
+      reason: (record) => `该表单正被 ${record.usageCount} 个流程引用，解除引用后才能删除`,
+    },
     extraBetween: (record) => [
       {
         key: 'duplicate',
@@ -118,9 +114,10 @@ export default function WorkflowFormsPage() {
       title: '分类',
       dataIndex: 'categoryName',
       width: 140,
-      render: (_value: unknown, record: WorkflowForm) => (
-        record.categoryName || (record.categoryId === null ? null : categoryNameMap.get(record.categoryId)) || EMPTY_PLACEHOLDER
-      ),
+      render: (_value: unknown, record: WorkflowForm) =>
+        record.categoryName ||
+        (record.categoryId === null ? null : categoryNameMap.get(record.categoryId)) ||
+        EMPTY_PLACEHOLDER,
     },
     {
       title: '字段数',
@@ -158,23 +155,22 @@ export default function WorkflowFormsPage() {
     <div className="page-container">
       <ListSearchToolbar
         keyword={<KeywordInput placeholder="搜索表单名称/标识" {...bindKeyword('keyword')} />}
-        filters={(
+        filters={
           <>
-            <StatusSelect
-              items={statusItems}
-              {...bind('status', (value) => toStatus(value))}
-            />
-            <FilterSelect
-              placeholder="全部分类"
-              items={categoryOptions}
-              {...bind('categoryId')}
-              width={160}
-            />
+            <StatusSelect items={statusItems} {...bind('status', (value) => toStatus(value))} />
+            <FilterSelect placeholder="全部分类" items={categoryOptions} {...bind('categoryId')} width={160} />
           </>
-        )}
+        }
         onSearch={handleSearch}
         onReset={handleReset}
-        create={<CreateButton permission="workflow:form:create" onClick={() => void navigate({ href: '/workflow/forms/designer' })}>新建表单</CreateButton>}
+        create={
+          <CreateButton
+            permission="workflow:form:create"
+            onClick={() => void navigate({ href: '/workflow/forms/designer' })}
+          >
+            新建表单
+          </CreateButton>
+        }
         filterTitle="表单筛选"
       />
 

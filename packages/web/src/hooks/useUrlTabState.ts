@@ -37,9 +37,7 @@ export function useUrlTabState<T extends string>(
   const syncToUrl = prefs ? (prefs.preferences.syncPageStateToUrl ?? false) : true;
   const validRef = useRef(validTabs);
   validRef.current = validTabs;
-  const [activeTab, setActiveTab] = useState<T>(
-    () => parseTab(searchParams, paramName, validRef.current, defaultTab),
-  );
+  const [activeTab, setActiveTab] = useState<T>(() => parseTab(searchParams, paramName, validRef.current, defaultTab));
   const search = searchParams.toString();
   const configKey = [paramName, defaultTab, ...validTabs].join('\0');
   const activeTabRef = useRef(activeTab);
@@ -81,16 +79,7 @@ export function useUrlTabState<T extends string>(
 
     if (nextTab !== activeTab) setActiveTab(nextTab);
     if (nextSearch !== search) replaceSearch(nextSearch);
-  }, [
-    activeTab,
-    searchParams,
-    configKey,
-    defaultTab,
-    paramName,
-    search,
-    replaceSearch,
-    syncToUrl,
-  ]);
+  }, [activeTab, searchParams, configKey, defaultTab, paramName, search, replaceSearch, syncToUrl]);
 
   return [activeTab, setActiveTab];
 }

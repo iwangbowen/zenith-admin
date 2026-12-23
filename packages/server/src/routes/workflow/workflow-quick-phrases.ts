@@ -4,11 +4,14 @@ import { validationHook } from '../../lib/openapi-schemas';
 
 import { mountCrud } from '../_crud';
 import { lazyService } from '../../lib/lazy-service';
-const { listMyQuickPhrases, createMyQuickPhrase, updateMyQuickPhrase, deleteMyQuickPhrase, getMyQuickPhrase } = lazyService(() => import('../../services/workflow/workflow-quick-phrases.service'));
+const { listMyQuickPhrases, createMyQuickPhrase, updateMyQuickPhrase, deleteMyQuickPhrase, getMyQuickPhrase } =
+  lazyService(() => import('../../services/workflow/workflow-quick-phrases.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 
-mountCrud(router, workflowQuickPhraseContract,
+mountCrud(
+  router,
+  workflowQuickPhraseContract,
   {
     list: listMyQuickPhrases,
     get: getMyQuickPhrase,

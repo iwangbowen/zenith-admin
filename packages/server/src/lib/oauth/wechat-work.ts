@@ -43,7 +43,8 @@ export class WeChatWorkProvider implements OAuthProvider {
       timeout: 10_000,
       retries: 1,
     });
-    if (!resp.ok) throw new HttpClientError('WeChatWork userinfo request failed', { status: resp.status, url: resp.url });
+    if (!resp.ok)
+      throw new HttpClientError('WeChatWork userinfo request failed', { status: resp.status, url: resp.url });
     const data = await resp.json<Record<string, unknown>>();
     if (data.errcode) throw new Error(`WeChatWork userinfo error: ${data.errmsg}`);
 
@@ -53,7 +54,11 @@ export class WeChatWorkProvider implements OAuthProvider {
       timeout: 10_000,
       retries: 1,
     });
-    if (!detailResp.ok) throw new HttpClientError('WeChatWork user/get request failed', { status: detailResp.status, url: detailResp.url });
+    if (!detailResp.ok)
+      throw new HttpClientError('WeChatWork user/get request failed', {
+        status: detailResp.status,
+        url: detailResp.url,
+      });
     const detail = await detailResp.json<Record<string, unknown>>();
 
     const email = detail.email as string | undefined;

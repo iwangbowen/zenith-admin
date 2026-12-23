@@ -75,64 +75,122 @@ export function FilterBar({
   ) {
     const popupContainer = fullWidth ? () => document.body : undefined;
     return filters.map((f) => {
-        const v = currentValues[f.id];
-        const w = f.width ? f.width * 30 : 180;
-        const controlWidth = fullWidth ? '100%' : w;
-        const labelId = `${labelPrefix}-${f.id.replaceAll(/[^a-zA-Z0-9_-]/g, '-')}`;
-        let control;
-        switch (f.type) {
-          case 'date':
-            control = <DatePicker type="date" placeholder={f.label} value={v as string | undefined} style={{ width: controlWidth }}
-              disabled={disabled} getPopupContainer={popupContainer}
+      const v = currentValues[f.id];
+      const w = f.width ? f.width * 30 : 180;
+      const controlWidth = fullWidth ? '100%' : w;
+      const labelId = `${labelPrefix}-${f.id.replaceAll(/[^a-zA-Z0-9_-]/g, '-')}`;
+      let control;
+      switch (f.type) {
+        case 'date':
+          control = (
+            <DatePicker
+              type="date"
+              placeholder={f.label}
+              value={v as string | undefined}
+              style={{ width: controlWidth }}
+              disabled={disabled}
+              getPopupContainer={popupContainer}
               aria-labelledby={fullWidth ? labelId : undefined}
-              onChange={(d) => change(f.id, d ? formatDateForApi(d as Date) : null)} />;
-            break;
-          case 'daterange':
-            control = <DateRangeFilter type="dateRange" placeholder={[`${f.label}起`, '止']} value={toDateRange(v)} width={fullWidth ? '100%' : Math.max(w, DATE_RANGE_FILTER_WIDTH)}
-              disabled={disabled} getPopupContainer={popupContainer}
+              onChange={(d) => change(f.id, d ? formatDateForApi(d as Date) : null)}
+            />
+          );
+          break;
+        case 'daterange':
+          control = (
+            <DateRangeFilter
+              type="dateRange"
+              placeholder={[`${f.label}起`, '止']}
+              value={toDateRange(v)}
+              width={fullWidth ? '100%' : Math.max(w, DATE_RANGE_FILTER_WIDTH)}
+              disabled={disabled}
+              getPopupContainer={popupContainer}
               aria-labelledby={fullWidth ? labelId : undefined}
-              onChange={(range) => change(f.id, range ? range.map((x) => formatDateForApi(x)) : null)} />;
-            break;
-          case 'select':
-            control = <Select placeholder={f.label} value={v as string | undefined} style={{ width: controlWidth }} showClear filter
-              disabled={disabled} getPopupContainer={popupContainer}
+              onChange={(range) => change(f.id, range ? range.map((x) => formatDateForApi(x)) : null)}
+            />
+          );
+          break;
+        case 'select':
+          control = (
+            <Select
+              placeholder={f.label}
+              value={v as string | undefined}
+              style={{ width: controlWidth }}
+              showClear
+              filter
+              disabled={disabled}
+              getPopupContainer={popupContainer}
               aria-labelledby={fullWidth ? labelId : undefined}
-              optionList={optionsOf(f)} onChange={(val) => change(f.id, val ?? null)} />;
-            break;
-          case 'multiSelect':
-            control = <Select multiple placeholder={f.label} value={v as string[] | undefined} style={{ width: fullWidth ? '100%' : Math.max(w, 200) }} maxTagCount={1} showRestTagsPopover showClear filter
-              disabled={disabled} getPopupContainer={popupContainer}
+              optionList={optionsOf(f)}
+              onChange={(val) => change(f.id, val ?? null)}
+            />
+          );
+          break;
+        case 'multiSelect':
+          control = (
+            <Select
+              multiple
+              placeholder={f.label}
+              value={v as string[] | undefined}
+              style={{ width: fullWidth ? '100%' : Math.max(w, 200) }}
+              maxTagCount={1}
+              showRestTagsPopover
+              showClear
+              filter
+              disabled={disabled}
+              getPopupContainer={popupContainer}
               aria-labelledby={fullWidth ? labelId : undefined}
-              optionList={optionsOf(f)} onChange={(val) => change(f.id, val ?? [])} />;
-            break;
-          case 'numberRange':
-            control = (
-              <Space spacing={4} style={fullWidth ? { width: '100%' } : undefined}>
-                <InputNumber placeholder={`${f.label}min`} value={(v as [number, number])?.[0]} style={{ width: fullWidth ? 'calc(50% - 10px)' : 90 }}
-                  disabled={disabled}
-                  aria-labelledby={fullWidth ? labelId : undefined}
-                  onChange={(n) => change(f.id, [n, (v as [number, number])?.[1]])} />
-                <span style={{ color: 'var(--semi-color-text-2)' }}>~</span>
-                <InputNumber placeholder="max" value={(v as [number, number])?.[1]} style={{ width: fullWidth ? 'calc(50% - 10px)' : 90 }}
-                  disabled={disabled}
-                  aria-labelledby={fullWidth ? labelId : undefined}
-                  onChange={(n) => change(f.id, [(v as [number, number])?.[0], n])} />
-              </Space>
-            );
-            break;
-          default:
-            control = <Input placeholder={f.label} value={v as string | undefined} style={{ width: controlWidth }} showClear
+              optionList={optionsOf(f)}
+              onChange={(val) => change(f.id, val ?? [])}
+            />
+          );
+          break;
+        case 'numberRange':
+          control = (
+            <Space spacing={4} style={fullWidth ? { width: '100%' } : undefined}>
+              <InputNumber
+                placeholder={`${f.label}min`}
+                value={(v as [number, number])?.[0]}
+                style={{ width: fullWidth ? 'calc(50% - 10px)' : 90 }}
+                disabled={disabled}
+                aria-labelledby={fullWidth ? labelId : undefined}
+                onChange={(n) => change(f.id, [n, (v as [number, number])?.[1]])}
+              />
+              <span style={{ color: 'var(--semi-color-text-2)' }}>~</span>
+              <InputNumber
+                placeholder="max"
+                value={(v as [number, number])?.[1]}
+                style={{ width: fullWidth ? 'calc(50% - 10px)' : 90 }}
+                disabled={disabled}
+                aria-labelledby={fullWidth ? labelId : undefined}
+                onChange={(n) => change(f.id, [(v as [number, number])?.[0], n])}
+              />
+            </Space>
+          );
+          break;
+        default:
+          control = (
+            <Input
+              placeholder={f.label}
+              value={v as string | undefined}
+              style={{ width: controlWidth }}
+              showClear
               disabled={disabled}
               aria-labelledby={fullWidth ? labelId : undefined}
-              onChange={(val) => change(f.id, val)} />;
-        }
-        return fullWidth ? (
-          <div key={f.id} className="report-filter-compact__field">
-            <span id={labelId} className="report-filter-compact__label">{f.label}</span>
-            {control}
-          </div>
-        ) : <Fragment key={f.id}>{control}</Fragment>;
-      });
+              onChange={(val) => change(f.id, val)}
+            />
+          );
+      }
+      return fullWidth ? (
+        <div key={f.id} className="report-filter-compact__field">
+          <span id={labelId} className="report-filter-compact__label">
+            {f.label}
+          </span>
+          {control}
+        </div>
+      ) : (
+        <Fragment key={f.id}>{control}</Fragment>
+      );
+    });
   }
 
   if (!compact) {
@@ -174,7 +232,7 @@ export function FilterBar({
         onCancel={() => setVisible(false)}
         placement="bottom"
         height="min(78vh, 560px)"
-        footer={(
+        footer={
           <Space style={{ width: '100%' }}>
             <Button
               type="tertiary"
@@ -185,17 +243,11 @@ export function FilterBar({
             >
               重置
             </Button>
-            <Button
-              type="primary"
-              icon={<Check size={15} />}
-              style={{ flex: 1 }}
-              disabled={disabled}
-              onClick={apply}
-            >
+            <Button type="primary" icon={<Check size={15} />} style={{ flex: 1 }} disabled={disabled} onClick={apply}>
               应用
             </Button>
           </Space>
-        )}
+        }
       >
         <div className="report-filter-compact__controls">
           {renderControls(

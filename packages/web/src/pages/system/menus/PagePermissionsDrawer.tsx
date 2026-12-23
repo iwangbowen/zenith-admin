@@ -19,7 +19,7 @@ export default function PagePermissionsDrawer({ menu, visible, onClose }: Props)
     [catalogQuery.data, menu],
   );
   const items = useMemo(
-    () => menu ? data.permissions.filter(item => item.pageId === menu.id) : [],
+    () => (menu ? data.permissions.filter((item) => item.pageId === menu.id) : []),
     [data.permissions, menu],
   );
 
@@ -38,23 +38,23 @@ export default function PagePermissionsDrawer({ menu, visible, onClose }: Props)
         style={{ marginBottom: 12 }}
         description="操作权限由代码权限注册表和权限目录维护，这里只读展示当前页面可用能力；菜单管理不直接编辑权限码。"
       />
-      {catalogQuery.isLoading
-        ? <Spin />
-        : catalogQuery.error
-          ? <Banner type="danger" closeIcon={null} description={catalogQuery.error.message} />
-          : (
-            <PermissionScopePermissionList
-              key={menu?.id ?? 'empty'}
-              items={items}
-              selectedPermissionCodes={menu?.permission ? [menu.permission] : []}
-              pageIds={menu ? [menu.id] : []}
-              readonly
-              defaultExpandAll
-              height={520}
-              showPolicy
-              emptyText="该页面暂未登记页面读权限或操作权限"
-            />
-          )}
+      {catalogQuery.isLoading ? (
+        <Spin />
+      ) : catalogQuery.error ? (
+        <Banner type="danger" closeIcon={null} description={catalogQuery.error.message} />
+      ) : (
+        <PermissionScopePermissionList
+          key={menu?.id ?? 'empty'}
+          items={items}
+          selectedPermissionCodes={menu?.permission ? [menu.permission] : []}
+          pageIds={menu ? [menu.id] : []}
+          readonly
+          defaultExpandAll
+          height={520}
+          showPolicy
+          emptyText="该页面暂未登记页面读权限或操作权限"
+        />
+      )}
     </SideSheet>
   );
 }

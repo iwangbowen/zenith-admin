@@ -6,7 +6,19 @@ import { validationHook, conflictResponse, okBody } from '../../lib/openapi-sche
 
 import { mountCrud } from '../_crud';
 import { lazyService } from '../../lib/lazy-service';
-const { listUserMenuTree, listMenuPaths, listMenuTree, listMenusFlat, getMenu, createMenu, updateMenu, reorderMenus, deleteMenu, getMenuBeforeAudit, getMenuCascadeBeforeAudit } = lazyService(() => import('../../services/identity/menus.service'));
+const {
+  listUserMenuTree,
+  listMenuPaths,
+  listMenuTree,
+  listMenusFlat,
+  getMenu,
+  createMenu,
+  updateMenu,
+  reorderMenus,
+  deleteMenu,
+  getMenuBeforeAudit,
+  getMenuCascadeBeforeAudit,
+} = lazyService(() => import('../../services/identity/menus.service'));
 
 const menusRouter = new OpenAPIHono({ defaultHook: validationHook });
 
@@ -56,10 +68,15 @@ const deleteMenuRoute = defineContractRoute(menuContract.remove, {
   },
 });
 
-mountCrud(menusRouter, menuContract,
-  { get: getMenu },
-  { exclude: ['create', 'update', 'remove'] },
-  [userMenuRoute, pathsRoute, listRoute, flatRoute, createMenuRoute, updateMenuRoute, reorderMenuRoute, deleteMenuRoute],
-);
+mountCrud(menusRouter, menuContract, { get: getMenu }, { exclude: ['create', 'update', 'remove'] }, [
+  userMenuRoute,
+  pathsRoute,
+  listRoute,
+  flatRoute,
+  createMenuRoute,
+  updateMenuRoute,
+  reorderMenuRoute,
+  deleteMenuRoute,
+]);
 
 export default menusRouter;

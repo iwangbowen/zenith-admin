@@ -26,7 +26,12 @@ const RULES: FieldRules<DirectoryLoginValues> = {
 };
 
 /** LDAP / AD 目录账号登录弹窗：用户点击企业登录入口后才加载（Modal 不进登录页关键路径） */
-export default function DirectoryLoginModal({ provider, loading, onCancel, onSubmit }: Readonly<DirectoryLoginModalProps>) {
+export default function DirectoryLoginModal({
+  provider,
+  loading,
+  onCancel,
+  onSubmit,
+}: Readonly<DirectoryLoginModalProps>) {
   return (
     <AppModal
       title={provider ? `${provider.name} 登录` : '目录账号登录'}

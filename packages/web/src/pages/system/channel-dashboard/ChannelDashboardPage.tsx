@@ -71,114 +71,191 @@ export default function ChannelDashboardPage() {
 
   const overview = data?.overview;
   const statItems: StatItem[] = [
-    { key: 'businessChannelCount', label: '运营号数', icon: <Radio size={20} />, color: '#4A90E2', value: overview?.businessChannelCount ?? EMPTY_PLACEHOLDER },
-    { key: 'subscriptionCount', label: '订阅总数', icon: <Users size={20} />, color: '#13C2C2', value: overview?.subscriptionCount ?? EMPTY_PLACEHOLDER },
-    { key: 'messageCount', label: '消息总数', icon: <MessageSquare size={20} />, color: '#722ED1', value: overview?.messageCount ?? EMPTY_PLACEHOLDER },
-    { key: 'todayPushCount', label: '今日推送', icon: <Send size={20} />, color: '#52C41A', value: overview?.todayPushCount ?? EMPTY_PLACEHOLDER },
-    { key: 'openConversationCount', label: '待处理会话', icon: <Inbox size={20} />, color: '#FA8C16', value: overview?.openConversationCount ?? EMPTY_PLACEHOLDER },
+    {
+      key: 'businessChannelCount',
+      label: '运营号数',
+      icon: <Radio size={20} />,
+      color: '#4A90E2',
+      value: overview?.businessChannelCount ?? EMPTY_PLACEHOLDER,
+    },
+    {
+      key: 'subscriptionCount',
+      label: '订阅总数',
+      icon: <Users size={20} />,
+      color: '#13C2C2',
+      value: overview?.subscriptionCount ?? EMPTY_PLACEHOLDER,
+    },
+    {
+      key: 'messageCount',
+      label: '消息总数',
+      icon: <MessageSquare size={20} />,
+      color: '#722ED1',
+      value: overview?.messageCount ?? EMPTY_PLACEHOLDER,
+    },
+    {
+      key: 'todayPushCount',
+      label: '今日推送',
+      icon: <Send size={20} />,
+      color: '#52C41A',
+      value: overview?.todayPushCount ?? EMPTY_PLACEHOLDER,
+    },
+    {
+      key: 'openConversationCount',
+      label: '待处理会话',
+      icon: <Inbox size={20} />,
+      color: '#FA8C16',
+      value: overview?.openConversationCount ?? EMPTY_PLACEHOLDER,
+    },
     {
       key: 'avgResponseMinutes',
       label: '平均响应',
       icon: <Clock size={20} />,
       color: '#EB2F96',
-      value: overview ? (overview.avgResponseMinutes == null ? EMPTY_PLACEHOLDER : `${overview.avgResponseMinutes} 分钟`) : EMPTY_PLACEHOLDER,
+      value: overview
+        ? overview.avgResponseMinutes == null
+          ? EMPTY_PLACEHOLDER
+          : `${overview.avgResponseMinutes} 分钟`
+        : EMPTY_PLACEHOLDER,
     },
   ];
 
-  const statusData = useMemo(() => (data
-    ? (Object.keys(data.statusDist) as Array<keyof ChannelDashboard['statusDist']>).map((k) => ({
-        key: k,
-        name: CHANNEL_CONVERSATION_STATUS_LABELS[k],
-        value: data.statusDist[k],
-        fill: STATUS_COLORS[k],
-      }))
-    : []), [data]);
+  const statusData = useMemo(
+    () =>
+      data
+        ? (Object.keys(data.statusDist) as Array<keyof ChannelDashboard['statusDist']>).map((k) => ({
+            key: k,
+            name: CHANNEL_CONVERSATION_STATUS_LABELS[k],
+            value: data.statusDist[k],
+            fill: STATUS_COLORS[k],
+          }))
+        : [],
+    [data],
+  );
   const statusTotal = statusData.reduce((sum, item) => sum + item.value, 0);
-  const trendSpec = useMemo(() => makeLineSpec({
-    data: data?.trend ?? [],
-    xField: 'date',
-    series: [
-      { field: 'inbound', name: '用户来信', color: '#4A90E2' },
-      { field: 'outbound', name: '频道发出', color: '#52C41A' },
-    ],
-    palette,
-    point: true,
-    axis: { xLabel: shortDate },
-  }), [data, palette]);
-  const statusPieSpec = useMemo(() => makePieSpec({
-    data: statusData,
-    categoryField: 'name',
-    valueField: 'value',
-    donut: false,
-    colors: statusData.map((d) => d.fill),
-    palette,
-    label: 'percent',
-  }), [palette, statusData]);
+  const trendSpec = useMemo(
+    () =>
+      makeLineSpec({
+        data: data?.trend ?? [],
+        xField: 'date',
+        series: [
+          { field: 'inbound', name: '用户来信', color: '#4A90E2' },
+          { field: 'outbound', name: '频道发出', color: '#52C41A' },
+        ],
+        palette,
+        point: true,
+        axis: { xLabel: shortDate },
+      }),
+    [data, palette],
+  );
+  const statusPieSpec = useMemo(
+    () =>
+      makePieSpec({
+        data: statusData,
+        categoryField: 'name',
+        valueField: 'value',
+        donut: false,
+        colors: statusData.map((d) => d.fill),
+        palette,
+        label: 'percent',
+      }),
+    [palette, statusData],
+  );
 
-  const subscriptionTrendSpec = useMemo(() => makeAreaSpec({
-    data: data?.subscriptionTrend ?? [],
-    xField: 'date',
-    series: [{ field: 'count', name: '新增订阅', color: '#13C2C2' }],
-    palette,
-    axis: { xLabel: shortDate },
-    tooltip: { title: (x) => `日期：${x}`, value: (v) => `${v} 人` },
-  }), [data, palette]);
+  const subscriptionTrendSpec = useMemo(
+    () =>
+      makeAreaSpec({
+        data: data?.subscriptionTrend ?? [],
+        xField: 'date',
+        series: [{ field: 'count', name: '新增订阅', color: '#13C2C2' }],
+        palette,
+        axis: { xLabel: shortDate },
+        tooltip: { title: (x) => `日期：${x}`, value: (v) => `${v} 人` },
+      }),
+    [data, palette],
+  );
 
-  const hourlySpec = useMemo(() => makeBarSpec({
-    data: data?.hourlyDist ?? [],
-    xField: 'hour',
-    series: [{ field: 'count', name: '消息数', color: '#722ED1' }],
-    palette,
-    axis: { xLabel: (v) => `${String(v).padStart(2, '0')}h` },
-    tooltip: {
-      title: (x) => `${String(x).padStart(2, '0')}:00 – ${String(x).padStart(2, '0')}:59`,
-      value: (v) => `${v} 条`,
-    },
-  }), [data, palette]);
+  const hourlySpec = useMemo(
+    () =>
+      makeBarSpec({
+        data: data?.hourlyDist ?? [],
+        xField: 'hour',
+        series: [{ field: 'count', name: '消息数', color: '#722ED1' }],
+        palette,
+        axis: { xLabel: (v) => `${String(v).padStart(2, '0')}h` },
+        tooltip: {
+          title: (x) => `${String(x).padStart(2, '0')}:00 – ${String(x).padStart(2, '0')}:59`,
+          value: (v) => `${v} 条`,
+        },
+      }),
+    [data, palette],
+  );
 
-  const messageTypeData = useMemo(() => (data?.messageTypeDist ?? []).map((d) => ({
-    ...d,
-    name: CHANNEL_MESSAGE_TYPE_LABELS[d.type],
-    fill: MESSAGE_TYPE_COLORS[d.type],
-  })), [data]);
-  const messageTypeSpec = useMemo(() => makePieSpec({
-    data: messageTypeData,
-    categoryField: 'name',
-    valueField: 'count',
-    donut: true,
-    colors: messageTypeData.map((d) => d.fill),
-    palette,
-    label: 'none',
-    valueUnit: '条',
-  }), [messageTypeData, palette]);
+  const messageTypeData = useMemo(
+    () =>
+      (data?.messageTypeDist ?? []).map((d) => ({
+        ...d,
+        name: CHANNEL_MESSAGE_TYPE_LABELS[d.type],
+        fill: MESSAGE_TYPE_COLORS[d.type],
+      })),
+    [data],
+  );
+  const messageTypeSpec = useMemo(
+    () =>
+      makePieSpec({
+        data: messageTypeData,
+        categoryField: 'name',
+        valueField: 'count',
+        donut: true,
+        colors: messageTypeData.map((d) => d.fill),
+        palette,
+        label: 'none',
+        valueUnit: '条',
+      }),
+    [messageTypeData, palette],
+  );
 
   const ratingDist = data?.ratingDist;
-  const ratingData = useMemo(() => (ratingDist?.dist ?? []).map((d) => ({ ...d, name: `${d.rating} 星` })), [ratingDist]);
+  const ratingData = useMemo(
+    () => (ratingDist?.dist ?? []).map((d) => ({ ...d, name: `${d.rating} 星` })),
+    [ratingDist],
+  );
   const ratingTotal = ratingData.reduce((sum, d) => sum + d.count, 0);
-  const ratingSpec = useMemo(() => makeBarSpec({
-    data: ratingData,
-    xField: 'name',
-    series: [{ field: 'count', name: '会话数', color: '#FA8C16' }],
-    palette,
-    showLabel: true,
-    tooltip: { value: (v) => `${v} 个会话` },
-  }), [ratingData, palette]);
+  const ratingSpec = useMemo(
+    () =>
+      makeBarSpec({
+        data: ratingData,
+        xField: 'name',
+        series: [{ field: 'count', name: '会话数', color: '#FA8C16' }],
+        palette,
+        showLabel: true,
+        tooltip: { value: (v) => `${v} 个会话` },
+      }),
+    [ratingData, palette],
+  );
 
-  const matchDistData = useMemo(() => (data?.autoReplyMatchDist ?? []).map((d) => ({
-    ...d,
-    name: CHANNEL_AUTO_REPLY_MATCH_LABELS[d.matchType],
-    fill: MATCH_TYPE_COLORS[d.matchType],
-  })), [data]);
-  const matchDistSpec = useMemo(() => makePieSpec({
-    data: matchDistData,
-    categoryField: 'name',
-    valueField: 'count',
-    donut: true,
-    colors: matchDistData.map((d) => d.fill),
-    palette,
-    label: 'percent',
-    valueUnit: '次',
-  }), [matchDistData, palette]);
+  const matchDistData = useMemo(
+    () =>
+      (data?.autoReplyMatchDist ?? []).map((d) => ({
+        ...d,
+        name: CHANNEL_AUTO_REPLY_MATCH_LABELS[d.matchType],
+        fill: MATCH_TYPE_COLORS[d.matchType],
+      })),
+    [data],
+  );
+  const matchDistSpec = useMemo(
+    () =>
+      makePieSpec({
+        data: matchDistData,
+        categoryField: 'name',
+        valueField: 'count',
+        donut: true,
+        colors: matchDistData.map((d) => d.fill),
+        palette,
+        label: 'percent',
+        valueUnit: '次',
+      }),
+    [matchDistData, palette],
+  );
 
   const replyColumns = [
     { title: '频道', dataIndex: 'channelName', key: 'channelName', ellipsis: true },
@@ -224,7 +301,9 @@ export default function ChannelDashboardPage() {
       <div className="channel-dashboard-header">
         <div className="channel-dashboard-header__title">
           <BarChart3 size={20} />
-          <Title heading={4} style={{ margin: 0 }}>频道数据看板</Title>
+          <Title heading={4} style={{ margin: 0 }}>
+            频道数据看板
+          </Title>
         </div>
         <Button
           icon={<RotateCcw size={14} />}
@@ -238,26 +317,24 @@ export default function ChannelDashboardPage() {
 
       {/* ===== 概览统计卡 ===== */}
       <StatGrid minItemWidth={170}>
-        {statItems.map((item) => (
+        {statItems.map((item) =>
           initialLoading ? (
             <div key={item.key}>
-              <Skeleton active loading placeholder={
-                <div>
-                  <Skeleton.Title style={{ width: 64, height: 26, marginBottom: 10 }} />
-                  <Skeleton.Paragraph rows={1} style={{ width: 80, marginBottom: 0 }} />
-                </div>
-              } />
+              <Skeleton
+                active
+                loading
+                placeholder={
+                  <div>
+                    <Skeleton.Title style={{ width: 64, height: 26, marginBottom: 10 }} />
+                    <Skeleton.Paragraph rows={1} style={{ width: 80, marginBottom: 0 }} />
+                  </div>
+                }
+              />
             </div>
           ) : (
-            <StatCard
-              key={item.key}
-              title={item.label}
-              value={item.value}
-              icon={item.icon}
-              accent={item.color}
-            />
-          )
-        ))}
+            <StatCard key={item.key} title={item.label} value={item.value} icon={item.icon} accent={item.color} />
+          ),
+        )}
       </StatGrid>
 
       {/* ===== 图表区 ===== */}
@@ -294,7 +371,11 @@ export default function ChannelDashboardPage() {
           <BarChart {...hourlySpec} options={chartOptions} height={220} />
         </ChartCard>
 
-        <ChartCard title="消息类型分布" loading={initialLoading} empty={messageTypeData.length === 0 ? '暂无已发送消息' : null}>
+        <ChartCard
+          title="消息类型分布"
+          loading={initialLoading}
+          empty={messageTypeData.length === 0 ? '暂无已发送消息' : null}
+        >
           <PieChart {...messageTypeSpec} options={chartOptions} height={220} />
         </ChartCard>
       </div>
@@ -303,14 +384,24 @@ export default function ChannelDashboardPage() {
       <div className="chart-grid">
         <ChartCard
           title="会话评分分布"
-          extra={ratingDist?.avgRating != null ? <Text type="tertiary" size="small">平均 {ratingDist.avgRating} 分</Text> : null}
+          extra={
+            ratingDist?.avgRating != null ? (
+              <Text type="tertiary" size="small">
+                平均 {ratingDist.avgRating} 分
+              </Text>
+            ) : null
+          }
           loading={initialLoading}
           empty={ratingTotal === 0 ? '暂无评分数据' : null}
         >
           <BarChart {...ratingSpec} options={chartOptions} height={220} />
         </ChartCard>
 
-        <ChartCard title="自动回复命中类型占比" loading={initialLoading} empty={matchDistData.length === 0 ? '暂无命中记录' : null}>
+        <ChartCard
+          title="自动回复命中类型占比"
+          loading={initialLoading}
+          empty={matchDistData.length === 0 ? '暂无命中记录' : null}
+        >
           <PieChart {...matchDistSpec} options={chartOptions} height={220} />
         </ChartCard>
       </div>
@@ -322,7 +413,9 @@ export default function ChannelDashboardPage() {
           title={
             <div className="channel-dashboard-header__title">
               <Reply size={14} />
-              <Text strong style={{ fontSize: 14 }}>热门自动回复</Text>
+              <Text strong style={{ fontSize: 14 }}>
+                热门自动回复
+              </Text>
             </div>
           }
           bodyStyle={{ padding: '4px 8px 8px' }}
@@ -343,7 +436,9 @@ export default function ChannelDashboardPage() {
           title={
             <div className="channel-dashboard-header__title">
               <BarChart3 size={14} />
-              <Text strong style={{ fontSize: 14 }}>运营号消息排行</Text>
+              <Text strong style={{ fontSize: 14 }}>
+                运营号消息排行
+              </Text>
             </div>
           }
           bodyStyle={{ padding: '4px 8px 8px' }}

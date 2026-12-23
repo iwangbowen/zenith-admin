@@ -28,8 +28,17 @@ const TRANSPORT = arg('transport', 'http') as 'http' | 'ws';
 const CLEANUP = flag('cleanup');
 const SN_PREFIX = 'SN-LOAD-';
 
-interface ApiEnvelope<T> { code: number; message: string; data: T }
-interface Device { id: number; sn: string; secret: string; name: string }
+interface ApiEnvelope<T> {
+  code: number;
+  message: string;
+  data: T;
+}
+interface Device {
+  id: number;
+  sn: string;
+  secret: string;
+  name: string;
+}
 
 let token = '';
 
@@ -45,16 +54,25 @@ async function api<T>(method: string, path: string, body?: unknown): Promise<T> 
 }
 
 async function login(): Promise<void> {
-  const data = await api<{ token: { accessToken: string } }>('POST', '/api/auth/login', { username: USERNAME, password: PASSWORD });
+  const data = await api<{ token: { accessToken: string } }>('POST', '/api/auth/login', {
+    username: USERNAME,
+    password: PASSWORD,
+  });
   token = data.token.accessToken;
 }
 
 async function ensureProduct(): Promise<number> {
-  const page = await api<{ list: Array<{ id: number; name: string }> }>('GET', `/api/iot/products?keyword=${encodeURIComponent(PRODUCT_NAME)}&pageSize=50`);
+  const page = await api<{ list: Array<{ id: number; name: string }> }>(
+    'GET',
+    `/api/iot/products?keyword=${encodeURIComponent(PRODUCT_NAME)}&pageSize=50`,
+  );
   const hit = page.list.find((p) => p.name === PRODUCT_NAME);
   if (hit) return hit.id;
   const created = await api<{ id: number }>('POST', '/api/iot/products', {
-    name: PRODUCT_NAME, description: '压测脚本自动创建（可删除）', validationMode: 'loose', status: 'enabled',
+    name: PRODUCT_NAME,
+    description: '压测脚本自动创建（可删除）',
+    validationMode: 'loose',
+    status: 'enabled',
   });
   return created.id;
 }
@@ -62,7 +80,10 @@ async function ensureProduct(): Promise<number> {
 async function listProductDevices(productId: number): Promise<Device[]> {
   const out: Device[] = [];
   for (let page = 1; ; page++) {
-    const res = await api<{ list: Device[]; total: number }>('GET', `/api/iot/devices?productId=${productId}&page=${page}&pageSize=200`);
+    const res = await api<{ list: Device[]; total: number }>(
+      'GET',
+      `/api/iot/devices?productId=${productId}&page=${page}&pageSize=200`,
+    );
     out.push(...res.list);
     if (out.length >= res.total || res.list.length === 0) break;
   }
@@ -78,21 +99,34 @@ async function ensureDevices(productId: number, count: number): Promise<Device[]
     console.log(`[load] 创建 ${missing.length} 台压测设备...`);
     const concurrency = 10;
     let cursor = 0;
-    await Promise.all(Array.from({ length: concurrency }, async () => {
-      while (cursor < missing.length) {
-        const sn = missing[cursor++];
-        const created = await api<Device>('POST', '/api/iot/devices', { productId, name: `压测设备 ${sn.slice(SN_PREFIX.length)}`, sn, nodeType: 'direct' });
-        bySn.set(sn, created);
-      }
-    }));
+    await Promise.all(
+      Array.from({ length: concurrency }, async () => {
+        while (cursor < missing.length) {
+          const sn = missing[cursor++];
+          const created = await api<Device>('POST', '/api/iot/devices', {
+            productId,
+            name: `压测设备 ${sn.slice(SN_PREFIX.length)}`,
+            sn,
+            nodeType: 'direct',
+          });
+          bySn.set(sn, created);
+        }
+      }),
+    );
   }
   return wanted.map((sn) => bySn.get(sn)!);
 }
 
 async function cleanup(): Promise<void> {
-  const page = await api<{ list: Array<{ id: number; name: string }> }>('GET', `/api/iot/products?keyword=${encodeURIComponent(PRODUCT_NAME)}&pageSize=50`);
+  const page = await api<{ list: Array<{ id: number; name: string }> }>(
+    'GET',
+    `/api/iot/products?keyword=${encodeURIComponent(PRODUCT_NAME)}&pageSize=50`,
+  );
   const product = page.list.find((p) => p.name === PRODUCT_NAME);
-  if (!product) { console.log('[load] 未找到压测产品，无需清理'); return; }
+  if (!product) {
+    console.log('[load] 未找到压测产品，无需清理');
+    return;
+  }
   const devices = await listProductDevices(product.id);
   for (let i = 0; i < devices.length; i += 100) {
     await api('DELETE', '/api/iot/devices/batch', { ids: devices.slice(i, i + 100).map((d) => d.id) });
@@ -130,7 +164,14 @@ function percentile(sorted: number[], p: number): number {
 
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
-interface Stats { sent: number; ok: number; failed: number; latencies: number[]; errors: Map<string, number>; timeline: Map<number, number[]> }
+interface Stats {
+  sent: number;
+  ok: number;
+  failed: number;
+  latencies: number[];
+  errors: Map<string, number>;
+  timeline: Map<number, number[]>;
+}
 
 function record(stats: Stats, startedAt: number, latency: number): void {
   stats.latencies.push(latency);
@@ -145,43 +186,45 @@ async function runHttp(devices: Device[]): Promise<Stats> {
   const intervalMs = 1000 / RATE;
   const startedAt = Date.now();
   const endAt = startedAt + DURATION * 1000;
-  await Promise.all(devices.map(async (device, idx) => {
-    // 错峰起步，避免全部设备同相位齐发
-    await sleep((idx / devices.length) * intervalMs);
-    let seq = 0;
-    while (Date.now() < endAt) {
-      const started = performance.now();
-      const body = JSON.stringify(buildFrame(seq++));
-      const ts = String(Math.floor(Date.now() / 1000));
-      stats.sent += 1;
-      try {
-        const res = await fetch(`${SERVER}/api/iot/ingest/telemetry`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'X-IoT-Sn': device.sn,
-            'X-IoT-Timestamp': ts,
-            'X-IoT-Sign': sign(device.secret, device.sn, ts, body),
-          },
-          body,
-        });
-        await res.arrayBuffer();
-        if (res.ok) stats.ok += 1;
-        else {
+  await Promise.all(
+    devices.map(async (device, idx) => {
+      // 错峰起步，避免全部设备同相位齐发
+      await sleep((idx / devices.length) * intervalMs);
+      let seq = 0;
+      while (Date.now() < endAt) {
+        const started = performance.now();
+        const body = JSON.stringify(buildFrame(seq++));
+        const ts = String(Math.floor(Date.now() / 1000));
+        stats.sent += 1;
+        try {
+          const res = await fetch(`${SERVER}/api/iot/ingest/telemetry`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'X-IoT-Sn': device.sn,
+              'X-IoT-Timestamp': ts,
+              'X-IoT-Sign': sign(device.secret, device.sn, ts, body),
+            },
+            body,
+          });
+          await res.arrayBuffer();
+          if (res.ok) stats.ok += 1;
+          else {
+            stats.failed += 1;
+            stats.errors.set(`HTTP ${res.status}`, (stats.errors.get(`HTTP ${res.status}`) ?? 0) + 1);
+          }
+        } catch (err) {
           stats.failed += 1;
-          stats.errors.set(`HTTP ${res.status}`, (stats.errors.get(`HTTP ${res.status}`) ?? 0) + 1);
+          const key = (err as Error).message.slice(0, 60);
+          stats.errors.set(key, (stats.errors.get(key) ?? 0) + 1);
         }
-      } catch (err) {
-        stats.failed += 1;
-        const key = (err as Error).message.slice(0, 60);
-        stats.errors.set(key, (stats.errors.get(key) ?? 0) + 1);
+        const elapsed = performance.now() - started;
+        record(stats, startedAt, elapsed);
+        const wait = intervalMs - elapsed;
+        if (wait > 0) await sleep(wait);
       }
-      const elapsed = performance.now() - started;
-      record(stats, startedAt, elapsed);
-      const wait = intervalMs - elapsed;
-      if (wait > 0) await sleep(wait);
-    }
-  }));
+    }),
+  );
   return stats;
 }
 
@@ -189,37 +232,55 @@ async function runWs(devices: Device[]): Promise<Stats> {
   const stats: Stats = { sent: 0, ok: 0, failed: 0, latencies: [], errors: new Map(), timeline: new Map() };
   const intervalMs = 1000 / RATE;
   const endAt = Date.now() + DURATION * 1000;
-  const sockets = await Promise.all(devices.map((device) => new Promise<WebSocket | null>((resolve) => {
-    const ts = String(Math.floor(Date.now() / 1000));
-    const url = `${SERVER.replace(/^http/, 'ws')}/api/iot/ws?sn=${encodeURIComponent(device.sn)}&ts=${ts}&sign=${sign(device.secret, device.sn, ts, '')}`;
-    const ws = new WebSocket(url);
-    ws.onopen = () => resolve(ws);
-    ws.onerror = () => { stats.errors.set('ws connect error', (stats.errors.get('ws connect error') ?? 0) + 1); resolve(null); };
-    ws.onclose = (evt) => { if (Date.now() < endAt) stats.errors.set(`ws closed ${evt.code}`, (stats.errors.get(`ws closed ${evt.code}`) ?? 0) + 1); };
-  })));
+  const sockets = await Promise.all(
+    devices.map(
+      (device) =>
+        new Promise<WebSocket | null>((resolve) => {
+          const ts = String(Math.floor(Date.now() / 1000));
+          const url = `${SERVER.replace(/^http/, 'ws')}/api/iot/ws?sn=${encodeURIComponent(device.sn)}&ts=${ts}&sign=${sign(device.secret, device.sn, ts, '')}`;
+          const ws = new WebSocket(url);
+          ws.onopen = () => resolve(ws);
+          ws.onerror = () => {
+            stats.errors.set('ws connect error', (stats.errors.get('ws connect error') ?? 0) + 1);
+            resolve(null);
+          };
+          ws.onclose = (evt) => {
+            if (Date.now() < endAt)
+              stats.errors.set(`ws closed ${evt.code}`, (stats.errors.get(`ws closed ${evt.code}`) ?? 0) + 1);
+          };
+        }),
+    ),
+  );
   const live = sockets.filter((s): s is WebSocket => s !== null);
   console.log(`[load] WS 已建立 ${live.length}/${devices.length} 条连接`);
-  await Promise.all(live.map(async (ws, idx) => {
-    await sleep((idx / live.length) * intervalMs);
-    let seq = 0;
-    while (Date.now() < endAt && ws.readyState === WebSocket.OPEN) {
-      ws.send(JSON.stringify({ type: 'telemetry', payload: buildFrame(seq++) }));
-      stats.sent += 1;
-      stats.ok += 1;
-      await sleep(intervalMs);
-    }
-  }));
+  await Promise.all(
+    live.map(async (ws, idx) => {
+      await sleep((idx / live.length) * intervalMs);
+      let seq = 0;
+      while (Date.now() < endAt && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ type: 'telemetry', payload: buildFrame(seq++) }));
+        stats.sent += 1;
+        stats.ok += 1;
+        await sleep(intervalMs);
+      }
+    }),
+  );
   for (const ws of live) ws.close();
   return stats;
 }
 
 async function main(): Promise<void> {
   await login();
-  if (CLEANUP) { await cleanup(); return; }
+  if (CLEANUP) {
+    await cleanup();
+    return;
+  }
 
   const productId = await ensureProduct();
   const devices = await ensureDevices(productId, DEVICES);
-  console.log(`[load] 产品 #${productId}，设备 ${devices.length} 台，${TRANSPORT.toUpperCase()} 接入，每台 ${RATE} 帧/s × ${BATCH} 点/帧，持续 ${DURATION}s`);
+  console.log(
+    `[load] 产品 #${productId}，设备 ${devices.length} 台，${TRANSPORT.toUpperCase()} 接入，每台 ${RATE} 帧/s × ${BATCH} 点/帧，持续 ${DURATION}s`,
+  );
   console.log(`[load] 目标吞吐 ≈ ${devices.length * RATE} 帧/s（${devices.length * RATE * BATCH} 点/s）`);
 
   const before = await telemetryToday();
@@ -242,11 +303,19 @@ async function main(): Promise<void> {
   console.log(`发送帧数       ${stats.sent}（成功 ${stats.ok}，失败 ${stats.failed}）`);
   console.log(`实际吞吐       ${fmt(stats.ok / elapsedSec)} 帧/s，${fmt((stats.ok * BATCH) / elapsedSec)} 点/s`);
   if (sorted.length > 0) {
-    console.log(`HTTP 延迟      p50 ${fmt(percentile(sorted, 50))} ms | p95 ${fmt(percentile(sorted, 95))} ms | p99 ${fmt(percentile(sorted, 99))} ms | max ${fmt(sorted[sorted.length - 1])} ms`);
-    console.log('按 5s 窗口     ' + [...stats.timeline.entries()].sort((a, b) => a[0] - b[0]).map(([bucket, lat]) => {
-      const s = [...lat].sort((a, b) => a - b);
-      return `[${bucket * 5}-${bucket * 5 + 5}s] ${(lat.length / 5).toFixed(0)}帧/s p50=${fmt(percentile(s, 50))} p95=${fmt(percentile(s, 95))}`;
-    }).join('\n               '));
+    console.log(
+      `HTTP 延迟      p50 ${fmt(percentile(sorted, 50))} ms | p95 ${fmt(percentile(sorted, 95))} ms | p99 ${fmt(percentile(sorted, 99))} ms | max ${fmt(sorted[sorted.length - 1])} ms`,
+    );
+    console.log(
+      '按 5s 窗口     ' +
+        [...stats.timeline.entries()]
+          .sort((a, b) => a[0] - b[0])
+          .map(([bucket, lat]) => {
+            const s = [...lat].sort((a, b) => a - b);
+            return `[${bucket * 5}-${bucket * 5 + 5}s] ${(lat.length / 5).toFixed(0)}帧/s p50=${fmt(percentile(s, 50))} p95=${fmt(percentile(s, 95))}`;
+          })
+          .join('\n               '),
+    );
   }
   console.log(`服务端今日上报 ${before} → ${after}（+${after - before}，期望 +${stats.ok * BATCH}）`);
   if (stats.errors.size > 0) {

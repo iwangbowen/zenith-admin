@@ -6,16 +6,20 @@
  */
 export async function getPreciseOs(timeoutMs = 500): Promise<string | undefined> {
   try {
-    const nav = globalThis.navigator as (Navigator & {
-      userAgentData?: { getHighEntropyValues: (hints: string[]) => Promise<{ platformVersion?: string }> };
-    }) | undefined;
+    const nav = globalThis.navigator as
+      | (Navigator & {
+          userAgentData?: { getHighEntropyValues: (hints: string[]) => Promise<{ platformVersion?: string }> };
+        })
+      | undefined;
     const uaData = nav?.userAgentData;
     if (typeof uaData?.getHighEntropyValues !== 'function') return undefined;
     // UA 不是冻结的 Win10 就没必要问：服务端解析已足够准
     if (!/Windows NT 10\.0/.test(nav?.userAgent ?? '')) return undefined;
     const result = await Promise.race([
       uaData.getHighEntropyValues(['platformVersion']),
-      new Promise<null>((resolve) => { setTimeout(() => resolve(null), timeoutMs); }),
+      new Promise<null>((resolve) => {
+        setTimeout(() => resolve(null), timeoutMs);
+      }),
     ]);
     const major = Number.parseInt((result?.platformVersion ?? '').replace(/"/g, '').split('.')[0] ?? '', 10);
     // Client Hints 平台版本 major ≥ 13 即 Win11（Chromium 约定）

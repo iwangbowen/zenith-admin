@@ -60,8 +60,7 @@ describe('cms-resource-uri', () => {
     });
 
     it('标量列整串即 URL 时同样能被识别', () => {
-      expect(extractCandidateUrls({ coverImage: '/api/files/abc/content' }))
-        .toContain('/api/files/abc/content');
+      expect(extractCandidateUrls({ coverImage: '/api/files/abc/content' })).toContain('/api/files/abc/content');
     });
   });
 
@@ -81,7 +80,10 @@ describe('cms-resource-uri', () => {
     it('长 URL 优先匹配，避免前缀相同的地址被抢先替换', () => {
       const out = canonicalizeCmsResourceUris(
         { body: '<a href="/uploads/a.jpg.bak"><img src="/uploads/a.jpg">' },
-        new Map([['/uploads/a.jpg', 1], ['/uploads/a.jpg.bak', 2]]),
+        new Map([
+          ['/uploads/a.jpg', 1],
+          ['/uploads/a.jpg.bak', 2],
+        ]),
       );
       expect(out.body).toBe('<a href="cms-res://2"><img src="cms-res://1">');
     });
@@ -94,9 +96,8 @@ describe('cms-resource-uri', () => {
 
   describe('resolveCmsResourceUris', () => {
     it('句柄还原为真实 URL', () => {
-      const out = resolveCmsResourceUris(
-        { body: `<img src="${cmsResourceUri(3)}">`, cover: cmsResourceUri(4) },
-        (id) => (id === 3 ? '/uploads/three.jpg' : '/uploads/four.jpg'),
+      const out = resolveCmsResourceUris({ body: `<img src="${cmsResourceUri(3)}">`, cover: cmsResourceUri(4) }, (id) =>
+        id === 3 ? '/uploads/three.jpg' : '/uploads/four.jpg',
       );
       expect(out.body).toBe('<img src="/uploads/three.jpg">');
       expect(out.cover).toBe('/uploads/four.jpg');

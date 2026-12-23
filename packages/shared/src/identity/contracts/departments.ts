@@ -47,12 +47,48 @@ export const departmentTreeQuery = z.object({
   status: z.string().optional(),
 });
 
-export const departmentContract = defineContract('/api/departments', {
-  tree: op.get('/', { access: { permission: 'system:department:list' }, query: departmentTreeQuery, response: z.array(departmentSchema), summary: '部门树' }),
-  flat: op.get('/flat', { access: { permission: 'system:department:list' }, response: z.array(departmentSchema), summary: '部门扁平列表' }),
-  detail: op.get('/{id}', { access: { permission: 'system:department:list' }, params: idParam, response: departmentSchema, summary: '部门详情' }),
-  create: op.post('/', { access: { permission: 'system:department:create' }, audit: '创建部门', body: createDepartmentSchema, response: departmentSchema, summary: '创建部门' }),
-  update: op.put('/{id}', { access: { permission: 'system:department:update' }, audit: '更新部门', params: idParam, body: updateDepartmentSchema, response: departmentSchema, summary: '更新部门' }),
-  remove: op.delete('/{id}', { access: { permission: 'system:department:delete' }, audit: '删除部门', params: idParam, summary: '删除部门' }),
-  memberPreview: memberPreviewOp('部门成员分页预览', 'system:department:list'),
-}, { auditModule: '部门管理', tags: ['Departments'] });
+export const departmentContract = defineContract(
+  '/api/departments',
+  {
+    tree: op.get('/', {
+      access: { permission: 'system:department:list' },
+      query: departmentTreeQuery,
+      response: z.array(departmentSchema),
+      summary: '部门树',
+    }),
+    flat: op.get('/flat', {
+      access: { permission: 'system:department:list' },
+      response: z.array(departmentSchema),
+      summary: '部门扁平列表',
+    }),
+    detail: op.get('/{id}', {
+      access: { permission: 'system:department:list' },
+      params: idParam,
+      response: departmentSchema,
+      summary: '部门详情',
+    }),
+    create: op.post('/', {
+      access: { permission: 'system:department:create' },
+      audit: '创建部门',
+      body: createDepartmentSchema,
+      response: departmentSchema,
+      summary: '创建部门',
+    }),
+    update: op.put('/{id}', {
+      access: { permission: 'system:department:update' },
+      audit: '更新部门',
+      params: idParam,
+      body: updateDepartmentSchema,
+      response: departmentSchema,
+      summary: '更新部门',
+    }),
+    remove: op.delete('/{id}', {
+      access: { permission: 'system:department:delete' },
+      audit: '删除部门',
+      params: idParam,
+      summary: '删除部门',
+    }),
+    memberPreview: memberPreviewOp('部门成员分页预览', 'system:department:list'),
+  },
+  { auditModule: '部门管理', tags: ['Departments'] },
+);

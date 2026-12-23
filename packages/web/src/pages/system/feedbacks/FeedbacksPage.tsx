@@ -14,7 +14,12 @@ import { dateTimeColumn, EMPTY_PLACEHOLDER, renderEllipsis, useServerTableSort }
 import { formatDateRangeForApi } from '@/utils/date';
 import { usePermission } from '@/hooks/usePermission';
 import { useMySettings } from '@/hooks/queries/settings-projections';
-import { useDeleteFeedbacks, useHandleFeedback, useUserFeedbackList, userFeedbackKeys } from '@/hooks/queries/user-feedbacks';
+import {
+  useDeleteFeedbacks,
+  useHandleFeedback,
+  useUserFeedbackList,
+  userFeedbackKeys,
+} from '@/hooks/queries/user-feedbacks';
 import { useEditModal } from '@/hooks/useEditModal';
 import { abortSubmit } from '@/lib/abort-submit';
 import { BatchDeleteButton } from '@/components/toolbar-controls';
@@ -63,30 +68,30 @@ export default function FeedbacksPage() {
 
   // ─── 搜索状态 ──────────────────────────────────────────────────────────
 
-
   // ─── 批量选择 ──────────────────────────────────────────────────────────
   const { selectedRowKeys, setSelectedRowKeys, clear: clearSelection, rowSelection } = useRowSelection();
   const { sort, sortColumn, changeSort } = useServerTableSort(['createdAt'] as const);
-  const {
-    bind,
-    bindKeyword,
-    handleSearch,
-    handleReset,
-    setPage,
-    tableProps,
-    filterQuery,
-  } = useListPage({
+  const { bind, bindKeyword, handleSearch, handleReset, setPage, tableProps, filterQuery } = useListPage({
     defaults: defaultSearchParams,
     listKey: userFeedbackKeys.lists,
     extraQuery: sort,
     useList: useUserFeedbackList,
-    toQuery: (s) => ({ keyword: s.keyword, category: s.category, status: s.status, ...formatDateRangeForApi(s.dateRange) }),
+    toQuery: (s) => ({
+      keyword: s.keyword,
+      category: s.category,
+      status: s.status,
+      ...formatDateRangeForApi(s.dateRange),
+    }),
     table: { rowSelection },
   });
 
   // ─── 处理弹窗 ──────────────────────────────────────────────────────────
   const handleMutation = useHandleFeedback();
-  const handleModal = useEditModal<UserFeedback, { status: UserFeedbackStatus; handleRemark?: string }, { status: UserFeedbackStatus; handleRemark: string | null }>({
+  const handleModal = useEditModal<
+    UserFeedback,
+    { status: UserFeedbackStatus; handleRemark?: string },
+    { status: UserFeedbackStatus; handleRemark: string | null }
+  >({
     save: {
       isPending: handleMutation.isPending,
       mutateAsync: ({ id, values }) => {
@@ -109,7 +114,6 @@ export default function FeedbacksPage() {
   });
   const deleteMutation = useDeleteFeedbacks();
 
-
   function confirmBatchDelete() {
     confirmAndDelete({
       title: `确认删除选中的 ${selectedRowKeys.length} 条反馈？`,
@@ -121,62 +125,92 @@ export default function FeedbacksPage() {
   }
 
   // ─── 表格列 ────────────────────────────────────────────────────────────
-  const columns: ColumnProps<UserFeedback>[] = useMemo(() => [
-    { title: '提交人', dataIndex: 'userNickname', width: 110, render: (v: string | null, r: UserFeedback) => v || `#${r.userId}` },
-    {
-      title: '评分', dataIndex: 'score', width: 150,
-      render: (v: number | null) => v ? <Rating value={v} disabled size="small" /> : EMPTY_PLACEHOLDER,
-    },
-    {
-      title: '分类', dataIndex: 'category', width: 100,
-      render: (v: UserFeedbackCategory) => {
-        const o = categoryMap.get(v);
-        return <Tag color={o?.color ?? 'grey'}>{o?.label ?? v}</Tag>;
+  const columns: ColumnProps<UserFeedback>[] = useMemo(
+    () => [
+      {
+        title: '提交人',
+        dataIndex: 'userNickname',
+        width: 110,
+        render: (v: string | null, r: UserFeedback) => v || `#${r.userId}`,
       },
-    },
-    { title: '反馈内容', dataIndex: 'content', minWidth: 260, render: renderEllipsis },
-    { title: '来源页面', dataIndex: 'pagePath', width: 150, render: renderEllipsis },
-    { title: '处理人', dataIndex: 'handlerNickname', width: 100, render: (v: string | null) => v ?? EMPTY_PLACEHOLDER },
-    { title: '处理备注', dataIndex: 'handleRemark', width: 180, render: renderEllipsis },
-    { ...dateTimeColumn('提交时间', 'createdAt'), ...sortColumn('createdAt') },
-    {
-      title: '状态', dataIndex: 'status', width: 90, fixed: 'right',
-      render: (v: UserFeedbackStatus) => {
-        const o = statusMap.get(v);
-        return <Tag color={o?.color ?? 'grey'}>{o?.label ?? v}</Tag>;
+      {
+        title: '评分',
+        dataIndex: 'score',
+        width: 150,
+        render: (v: number | null) => (v ? <Rating value={v} disabled size="small" /> : EMPTY_PLACEHOLDER),
       },
-    },
-    createOperationColumn<UserFeedback>({
-      width: 180,
-      desktopInlineKeys: ['handle', 'delete'],
-      actions: (record) => [
-        ...(record.replayId && hasPermission('monitor:replay:list') ? [{
-          key: 'replay',
-          label: '查看回放',
-          onClick: () => void navigate({ href: `/analytics/replays?replay=${encodeURIComponent(record.replayId!)}` }),
-        }] : []),
-        ...(hasPermission('system:feedback:handle') ? [{
-          key: 'handle',
-          label: '处理',
-          onClick: () => handleModal.openEdit(record),
-        }] : []),
-        deleteAction({
-          hidden: !hasPermission('system:feedback:delete'),
-          title: '确定要删除这条反馈吗？',
-          content: '删除后不可恢复',
-          run: () => deleteMutation.mutateAsync([record.id]),
-          onDeleted: () => setSelectedRowKeys((prev) => prev.filter((k) => k !== record.id)),
-        }),
-      ],
-    }),
-    // oxlint-disable-next-line react/exhaustive-deps
-  ], [hasPermission]);
+      {
+        title: '分类',
+        dataIndex: 'category',
+        width: 100,
+        render: (v: UserFeedbackCategory) => {
+          const o = categoryMap.get(v);
+          return <Tag color={o?.color ?? 'grey'}>{o?.label ?? v}</Tag>;
+        },
+      },
+      { title: '反馈内容', dataIndex: 'content', minWidth: 260, render: renderEllipsis },
+      { title: '来源页面', dataIndex: 'pagePath', width: 150, render: renderEllipsis },
+      {
+        title: '处理人',
+        dataIndex: 'handlerNickname',
+        width: 100,
+        render: (v: string | null) => v ?? EMPTY_PLACEHOLDER,
+      },
+      { title: '处理备注', dataIndex: 'handleRemark', width: 180, render: renderEllipsis },
+      { ...dateTimeColumn('提交时间', 'createdAt'), ...sortColumn('createdAt') },
+      {
+        title: '状态',
+        dataIndex: 'status',
+        width: 90,
+        fixed: 'right',
+        render: (v: UserFeedbackStatus) => {
+          const o = statusMap.get(v);
+          return <Tag color={o?.color ?? 'grey'}>{o?.label ?? v}</Tag>;
+        },
+      },
+      createOperationColumn<UserFeedback>({
+        width: 180,
+        desktopInlineKeys: ['handle', 'delete'],
+        actions: (record) => [
+          ...(record.replayId && hasPermission('monitor:replay:list')
+            ? [
+                {
+                  key: 'replay',
+                  label: '查看回放',
+                  onClick: () =>
+                    void navigate({ href: `/analytics/replays?replay=${encodeURIComponent(record.replayId!)}` }),
+                },
+              ]
+            : []),
+          ...(hasPermission('system:feedback:handle')
+            ? [
+                {
+                  key: 'handle',
+                  label: '处理',
+                  onClick: () => handleModal.openEdit(record),
+                },
+              ]
+            : []),
+          deleteAction({
+            hidden: !hasPermission('system:feedback:delete'),
+            title: '确定要删除这条反馈吗？',
+            content: '删除后不可恢复',
+            run: () => deleteMutation.mutateAsync([record.id]),
+            onDeleted: () => setSelectedRowKeys((prev) => prev.filter((k) => k !== record.id)),
+          }),
+        ],
+      }),
+      // oxlint-disable-next-line react/exhaustive-deps
+    ],
+    [hasPermission],
+  );
 
   // ─── 搜索区渲染 ────────────────────────────────────────────────────────
 
-  const batchDeleteButton = selectedRowKeys.length > 0 && hasPermission('system:feedback:delete') ? (
-    <BatchDeleteButton count={selectedRowKeys.length} onClick={confirmBatchDelete} />
-  ) : null;
+  const batchDeleteButton =
+    selectedRowKeys.length > 0 && hasPermission('system:feedback:delete') ? (
+      <BatchDeleteButton count={selectedRowKeys.length} onClick={confirmBatchDelete} />
+    ) : null;
 
   return (
     <div className="page-container">
@@ -185,43 +219,40 @@ export default function FeedbacksPage() {
           type="warning"
           closeIcon={null}
           style={{ marginBottom: 12 }}
-          description={(
+          description={
             <span>
               意见反馈入口当前已关闭（系统设置 · 界面与体验 · 意见反馈入口），用户暂时无法提交新反馈。
               {hasPermission('system:setting:update') && (
-                <Typography.Text link style={{ marginLeft: 8 }} onClick={() => void navigate({ href: '/system/settings?module=ui' })}>
+                <Typography.Text
+                  link
+                  style={{ marginLeft: 8 }}
+                  onClick={() => void navigate({ href: '/system/settings?module=ui' })}
+                >
                   前往系统设置开启
                 </Typography.Text>
               )}
             </span>
-          )}
+          }
         />
       )}
 
       <ListSearchToolbar
         keyword={<KeywordInput placeholder="搜索反馈内容..." {...bindKeyword('keyword')} />}
-        filters={(
+        filters={
           <>
-            <FilterSelect
-              placeholder="全部分类"
-              items={CATEGORY_OPTIONS}
-              {...bind('category')}
-            />
-            <StatusSelect
-              items={STATUS_OPTIONS}
-              {...bind('status')}
-            />
+            <FilterSelect placeholder="全部分类" items={CATEGORY_OPTIONS} {...bind('category')} />
+            <StatusSelect items={STATUS_OPTIONS} {...bind('status')} />
             <DateRangeFilter type="dateRange" {...bind('dateRange')} />
           </>
-        )}
+        }
         onSearch={handleSearch}
         onReset={handleReset}
-        actions={(
+        actions={
           <>
             {batchDeleteButton}
             <ExportButton entity="system.userFeedbacks" query={filterQuery} permission="system:feedback:list" />
           </>
-        )}
+        }
         filterTitle="筛选条件"
       />
 
@@ -232,12 +263,7 @@ export default function FeedbacksPage() {
         {...tableProps}
       />
 
-      <AppModal
-        {...handleModal.modalProps}
-        title="处理反馈"
-        width={520}
-        closeOnEsc
-      >
+      <AppModal {...handleModal.modalProps} title="处理反馈" width={520} closeOnEsc>
         {handleModal.editing && (
           <>
             <Descriptions
@@ -246,16 +272,24 @@ export default function FeedbacksPage() {
               style={{ marginBottom: 16 }}
               data={[
                 { key: '提交人', value: handleModal.editing.userNickname || `#${handleModal.editing.userId}` },
-                { key: '评分', value: handleModal.editing.score ? <Rating value={handleModal.editing.score} disabled size="small" /> : EMPTY_PLACEHOLDER },
-                { key: '分类', value: categoryMap.get(handleModal.editing.category)?.label ?? handleModal.editing.category },
+                {
+                  key: '评分',
+                  value: handleModal.editing.score ? (
+                    <Rating value={handleModal.editing.score} disabled size="small" />
+                  ) : (
+                    EMPTY_PLACEHOLDER
+                  ),
+                },
+                {
+                  key: '分类',
+                  value: categoryMap.get(handleModal.editing.category)?.label ?? handleModal.editing.category,
+                },
                 { key: '反馈内容', value: handleModal.editing.content ?? EMPTY_PLACEHOLDER },
                 { key: '来源页面', value: handleModal.editing.pagePath ?? EMPTY_PLACEHOLDER },
                 { key: '提交时间', value: handleModal.editing.createdAt },
               ]}
             />
-            <Form
-              key={handleModal.formKey} {...handleModal.formProps}
-            >
+            <Form key={handleModal.formKey} {...handleModal.formProps}>
               <Form.Select
                 field="status"
                 label="处理状态"

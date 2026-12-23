@@ -58,7 +58,9 @@ export default function WikiTagsPage() {
 
   const columns: ColumnProps<WikiTag>[] = [
     {
-      title: '标签', dataIndex: 'name', minWidth: 200,
+      title: '标签',
+      dataIndex: 'name',
+      minWidth: 200,
       render: (_: unknown, record: WikiTag) => (
         <Tag style={record.color ? { backgroundColor: record.color, color: '#fff' } : undefined}>{record.name}</Tag>
       ),
@@ -69,9 +71,15 @@ export default function WikiTagsPage() {
       width: 150,
       desktopInlineKeys: ['edit', 'delete'],
       actions: (record) => [
-        ...(hasPermission('wiki:tag:edit') ? [{
-          key: 'edit', label: '编辑', onClick: () => openEdit(record),
-        }] : []),
+        ...(hasPermission('wiki:tag:edit')
+          ? [
+              {
+                key: 'edit',
+                label: '编辑',
+                onClick: () => openEdit(record),
+              },
+            ]
+          : []),
         deleteAction({
           hidden: !hasPermission('wiki:tag:delete'),
           title: `确定要删除标签「${record.name}」吗？`,
@@ -90,15 +98,21 @@ export default function WikiTagsPage() {
         create={<CreateButton permission="wiki:tag:create" onClick={openCreate} />}
       />
 
-      <ConfigurableTable<WikiTag>
-        columns={columns}
-        empty="暂无标签"
-        {...tableProps}
-      />
+      <ConfigurableTable<WikiTag> columns={columns} empty="暂无标签" {...tableProps} />
 
-      <EditFormModal modal={modal} afterClose={() => { setColorValue(''); }} width={480}>
-        <Form.Input field="name" label="名称" placeholder="请输入标签名称"
-          rules={[{ required: true, message: '标签名称不能为空' }]} />
+      <EditFormModal
+        modal={modal}
+        afterClose={() => {
+          setColorValue('');
+        }}
+        width={480}
+      >
+        <Form.Input
+          field="name"
+          label="名称"
+          placeholder="请输入标签名称"
+          rules={[{ required: true, message: '标签名称不能为空' }]}
+        />
         <Form.Slot label="颜色">
           <SwatchColorPicker
             value={colorValue}

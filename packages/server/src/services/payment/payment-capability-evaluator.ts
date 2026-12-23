@@ -5,11 +5,7 @@ import type { PaymentMethod } from '@zenith/shared/payment';
 import { config } from '../../config';
 import { db } from '../../db';
 import { exactTenantCondition } from '../../lib/tenant';
-import {
-  paymentMethodConfigs,
-  type PaymentChannelConfigRow,
-  type PaymentMethodConfigRow,
-} from '../../db/schema';
+import { paymentMethodConfigs, type PaymentChannelConfigRow, type PaymentMethodConfigRow } from '../../db/schema';
 import {
   getProviderManifest,
   initPaymentAdapters,
@@ -51,8 +47,9 @@ export function hasPaymentConfigField(row: PaymentChannelConfigRow, field: strin
     wechatPrivateKey: Boolean(row.wechatPrivateKeyEncrypted),
     wechatSerialNo: Boolean(row.wechatSerialNo),
     // 手工证书和自动下载证书两条路径都可满足回调验签。
-    wechatPlatformCert: Boolean(row.wechatPlatformCert || (row.wechatPublicKeyId && row.wechatPublicKey))
-      || Boolean(row.wechatApiV3KeyEncrypted && row.wechatPrivateKeyEncrypted && row.wechatSerialNo),
+    wechatPlatformCert:
+      Boolean(row.wechatPlatformCert || (row.wechatPublicKeyId && row.wechatPublicKey)) ||
+      Boolean(row.wechatApiV3KeyEncrypted && row.wechatPrivateKeyEncrypted && row.wechatSerialNo),
     alipayAppId: Boolean(row.alipayAppId),
     alipaySellerId: Boolean(row.alipaySellerId),
     alipayPrivateKey: Boolean(row.alipayPrivateKeyEncrypted),
@@ -158,9 +155,7 @@ export function decidePaymentCapability(input: {
       missingConfigFields: [],
     };
   }
-  const requiredFields = environment === 'sandbox'
-    ? input.manifestSandboxFields
-    : capability.requiredConfigFields;
+  const requiredFields = environment === 'sandbox' ? input.manifestSandboxFields : capability.requiredConfigFields;
   const missingConfigFields = requiredFields.filter((field) => !hasPaymentConfigField(row, field));
   if (missingConfigFields.length > 0) {
     return {
@@ -170,8 +165,14 @@ export function decidePaymentCapability(input: {
       missingConfigFields,
     };
   }
-  return (input.recovery ? null : methodDecision(row, capability, method, methodByCode))
-    ?? { supported: true, reasonCode: null, reason: null, missingConfigFields: [] };
+  return (
+    (input.recovery ? null : methodDecision(row, capability, method, methodByCode)) ?? {
+      supported: true,
+      reasonCode: null,
+      reason: null,
+      missingConfigFields: [],
+    }
+  );
 }
 
 function declaredCapability(
@@ -183,8 +184,10 @@ function declaredCapability(
   const operationCapabilities = manifest.capabilities.filter((item) => item.operation === operation);
   if (operationCapabilities.length === 0) return null;
   if (!method) return operationCapabilities[0];
-  return operationCapabilities.find((item) => !item.paymentMethods || item.paymentMethods.includes(method))
-    ?? operationCapabilities[0];
+  return (
+    operationCapabilities.find((item) => !item.paymentMethods || item.paymentMethods.includes(method)) ??
+    operationCapabilities[0]
+  );
 }
 
 /** 核心资金路径使用的权威能力判断；支付方式当前按现有全局唯一模型读取。 */
@@ -215,13 +218,15 @@ export async function evaluateEffectivePaymentOperation(input: {
   // not make a disabled or unconfigured method valid.
   const methodRows = input.method
     ? await db
-      .select()
-      .from(paymentMethodConfigs)
-      .where(and(
-        eq(paymentMethodConfigs.method, input.method),
-        exactTenantCondition(paymentMethodConfigs.tenantId, input.configRow.tenantId),
-      ))
-      .limit(1)
+        .select()
+        .from(paymentMethodConfigs)
+        .where(
+          and(
+            eq(paymentMethodConfigs.method, input.method),
+            exactTenantCondition(paymentMethodConfigs.tenantId, input.configRow.tenantId),
+          ),
+        )
+        .limit(1)
     : [];
   const methodByCode = new Map(methodRows.map((item) => [item.method, item]));
   return {
@@ -247,11 +252,8 @@ export async function assertEffectivePaymentOperation(input: {
 }): Promise<PaymentProviderCapability> {
   const { capability, decision } = await evaluateEffectivePaymentOperation(input);
   if (capability && decision.supported) return capability;
-  const status = decision.reasonCode === 'ENGINE_OFF'
-    ? 503
-    : decision.reasonCode === 'ENGINE_MODE_MISMATCH'
-      ? 403
-      : 400;
+  const status =
+    decision.reasonCode === 'ENGINE_OFF' ? 503 : decision.reasonCode === 'ENGINE_MODE_MISMATCH' ? 403 : 400;
   throw new HTTPException(status, {
     message: `${decision.reasonCode ?? 'CAPABILITY_UNSUPPORTED'}: ${decision.reason ?? '支付能力不可用'}`,
   });

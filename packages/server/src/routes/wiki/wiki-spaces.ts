@@ -6,7 +6,18 @@ import { validationHook, okBody } from '../../lib/openapi-schemas';
 
 import { mountCrud } from '../_crud';
 import { lazyService } from '../../lib/lazy-service';
-const { createWikiSpace, deleteWikiSpace, getWikiSpace, getWikiSpaceMembersBeforeAudit, listMyWikiSpaces, listMentionableWikiUsers, listWikiSpaceMembers, listWikiSpaces, saveWikiSpaceMembers, updateWikiSpace } = lazyService(() => import('../../services/wiki/spaces.service'));
+const {
+  createWikiSpace,
+  deleteWikiSpace,
+  getWikiSpace,
+  getWikiSpaceMembersBeforeAudit,
+  listMyWikiSpaces,
+  listMentionableWikiUsers,
+  listWikiSpaceMembers,
+  listWikiSpaces,
+  saveWikiSpaceMembers,
+  updateWikiSpace,
+} = lazyService(() => import('../../services/wiki/spaces.service'));
 
 const spacesRouter = new OpenAPIHono({ defaultHook: validationHook });
 
@@ -37,7 +48,9 @@ const saveMembersRoute = defineContractRoute(wikiSpaceContract.saveMembers, {
   },
 });
 
-mountCrud(spacesRouter, wikiSpaceContract,
+mountCrud(
+  spacesRouter,
+  wikiSpaceContract,
   {
     list: listWikiSpaces,
     get: getWikiSpace,

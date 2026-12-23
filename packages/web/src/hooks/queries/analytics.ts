@@ -25,7 +25,11 @@ export type AnalyticsSessionsParams = QueryOf<typeof analyticsContract.sessions>
 export type AnalyticsRetentionParams = BodyOf<typeof analyticsContract.retention>;
 export type AnalyticsAcquisitionParams = QueryOf<typeof analyticsContract.acquisition>;
 export type AnalyticsPerfParams = QueryOf<typeof analyticsContract.perfStats>;
-export type AnalyticsScopeParams = { siteId?: number; appId?: string; environment?: import('@zenith/shared/analytics').AnalyticsEnvironment };
+export type AnalyticsScopeParams = {
+  siteId?: number;
+  appId?: string;
+  environment?: import('@zenith/shared/analytics').AnalyticsEnvironment;
+};
 export type AnalyticsEventsParams = QueryOf<typeof analyticsContract.events>;
 export type AnalyticsMetaParams = QueryOf<typeof analyticsContract.eventMeta>;
 export type AnalyticsOverrideParams = QueryOf<typeof analyticsContract.eventOverrides>;
@@ -54,14 +58,22 @@ export type { AnalyticsDrillUsersInput, AnalyticsEventQueryInput };
 
 /** 数据管理面（事件 / 字典 / 覆盖 / 质量 / 聚合 / 设置 / 分群 / 触达 / 站点 / 实验）的全部查询 */
 const ANALYTICS_DATA_OPS: readonly AnyOperation[] = [
-  analyticsContract.events, analyticsContract.eventDetail,
-  analyticsContract.eventMeta, analyticsContract.eventMetaReferences,
-  analyticsContract.eventOverrides, analyticsContract.quality, analyticsContract.debugEvents,
+  analyticsContract.events,
+  analyticsContract.eventDetail,
+  analyticsContract.eventMeta,
+  analyticsContract.eventMetaReferences,
+  analyticsContract.eventOverrides,
+  analyticsContract.quality,
+  analyticsContract.debugEvents,
   analyticsContract.rollup,
-  analyticsContract.segments, analyticsContract.segmentDetail, analyticsContract.segmentMembers,
+  analyticsContract.segments,
+  analyticsContract.segmentDetail,
+  analyticsContract.segmentMembers,
   analyticsCampaignContract.campaigns,
   analyticsSiteContract.sites,
-  analyticsExperimentContract.experiments, analyticsExperimentContract.experimentDetail, analyticsExperimentContract.experimentReport,
+  analyticsExperimentContract.experiments,
+  analyticsExperimentContract.experimentDetail,
+  analyticsExperimentContract.experimentReport,
 ];
 
 export const analyticsKeys = {
@@ -85,16 +97,19 @@ export const analyticsKeys = {
     ingestDiagnostics: contractKey(analyticsContract.ingestDiagnostics),
     ingestReceipts: contractKey(analyticsContract.ingestReceipts),
     segmentsLists: contractKey(analyticsContract.segments),
-    segmentDetail: (id: number | undefined) => contractKey(analyticsContract.segmentDetail, { params: { id: id ?? 0 } }),
+    segmentDetail: (id: number | undefined) =>
+      contractKey(analyticsContract.segmentDetail, { params: { id: id ?? 0 } }),
     campaignsLists: contractKey(analyticsCampaignContract.campaigns),
     sitesLists: contractKey(analyticsSiteContract.sites),
     experimentsLists: contractKey(analyticsExperimentContract.experiments),
-    experimentDetail: (id: number | undefined) => contractKey(analyticsExperimentContract.experimentDetail, { params: { id: id ?? 0 } }),
+    experimentDetail: (id: number | undefined) =>
+      contractKey(analyticsExperimentContract.experimentDetail, { params: { id: id ?? 0 } }),
   },
   frontendErrors: {
     all: [resourceKeyOf(frontendErrorContract.basePath)] as const,
     groupsLists: contractKey(frontendErrorContract.groups),
-    groupDetail: (id: number | undefined) => contractKey(frontendErrorContract.groupDetail, { params: { id: id ?? 0 } }),
+    groupDetail: (id: number | undefined) =>
+      contractKey(frontendErrorContract.groupDetail, { params: { id: id ?? 0 } }),
     sourceMapsLists: contractKey(frontendErrorContract.sourceMaps),
     alertsLists: contractKey(frontendErrorContract.alerts),
     adminUsers: contractKey(userContract.list, { query: { page: 1, pageSize: 100 } }),
@@ -125,10 +140,14 @@ export function useAnalyticsTrends(range: AnalyticsRangeParams, compare = false)
 }
 
 export function useAnalyticsRealtime(scope: AnalyticsScopeParams = {}) {
-  return useApiQuery(analyticsContract.realtime, { query: scope }, {
-    refetchInterval: 10_000,
-    requestOptions: { silent: true },
-  });
+  return useApiQuery(
+    analyticsContract.realtime,
+    { query: scope },
+    {
+      refetchInterval: 10_000,
+      requestOptions: { silent: true },
+    },
+  );
 }
 
 export function useAnalyticsPerfStats(params: AnalyticsPerfParams) {
@@ -137,37 +156,84 @@ export function useAnalyticsPerfStats(params: AnalyticsPerfParams) {
 
 // ─── 页面 / 功能 / 会话 / 用户 ────────────────────────────────────────────────
 
-export type AnalyticsPageStatsSort = { sortBy?: (typeof analyticsPageStatsSortFields)[number]; sortOrder?: 'asc' | 'desc' };
-export type AnalyticsFeatureStatsSort = { sortBy?: (typeof analyticsFeatureStatsSortFields)[number]; sortOrder?: 'asc' | 'desc' };
+export type AnalyticsPageStatsSort = {
+  sortBy?: (typeof analyticsPageStatsSortFields)[number];
+  sortOrder?: 'asc' | 'desc';
+};
+export type AnalyticsFeatureStatsSort = {
+  sortBy?: (typeof analyticsFeatureStatsSortFields)[number];
+  sortOrder?: 'asc' | 'desc';
+};
 
-export function useAnalyticsPageStats(days: number, page = 1, pageSize = 20, scope: AnalyticsScopeParams = {}, sort: AnalyticsPageStatsSort = {}) {
-  return useApiQuery(analyticsContract.pageStats, { query: { days, page, pageSize, ...scope, ...sort } }, { placeholderData: keepPreviousData });
+export function useAnalyticsPageStats(
+  days: number,
+  page = 1,
+  pageSize = 20,
+  scope: AnalyticsScopeParams = {},
+  sort: AnalyticsPageStatsSort = {},
+) {
+  return useApiQuery(
+    analyticsContract.pageStats,
+    { query: { days, page, pageSize, ...scope, ...sort } },
+    { placeholderData: keepPreviousData },
+  );
 }
 
-export function useAnalyticsFeatureStats(days: number, page = 1, pageSize = 20, scope: AnalyticsScopeParams = {}, sort: AnalyticsFeatureStatsSort = {}) {
-  return useApiQuery(analyticsContract.featureStats, { query: { days, page, pageSize, ...scope, ...sort } }, { placeholderData: keepPreviousData });
+export function useAnalyticsFeatureStats(
+  days: number,
+  page = 1,
+  pageSize = 20,
+  scope: AnalyticsScopeParams = {},
+  sort: AnalyticsFeatureStatsSort = {},
+) {
+  return useApiQuery(
+    analyticsContract.featureStats,
+    { query: { days, page, pageSize, ...scope, ...sort } },
+    { placeholderData: keepPreviousData },
+  );
 }
 
 export function useAnalyticsSessions(params: AnalyticsSessionsParams) {
   return useApiQuery(analyticsContract.sessions, { query: params }, { placeholderData: keepPreviousData });
 }
 
-export type AnalyticsUserStatsSort = { sortBy?: (typeof analyticsUserStatsSortFields)[number]; sortOrder?: 'asc' | 'desc' };
+export type AnalyticsUserStatsSort = {
+  sortBy?: (typeof analyticsUserStatsSortFields)[number];
+  sortOrder?: 'asc' | 'desc';
+};
 
-export function useAnalyticsUserStats(days: number, page = 1, pageSize = 20, scope: AnalyticsScopeParams = {}, sort: AnalyticsUserStatsSort = {}) {
-  return useApiQuery(analyticsContract.userStats, { query: { days, page, pageSize, ...scope, ...sort } }, { placeholderData: keepPreviousData });
+export function useAnalyticsUserStats(
+  days: number,
+  page = 1,
+  pageSize = 20,
+  scope: AnalyticsScopeParams = {},
+  sort: AnalyticsUserStatsSort = {},
+) {
+  return useApiQuery(
+    analyticsContract.userStats,
+    { query: { days, page, pageSize, ...scope, ...sort } },
+    { placeholderData: keepPreviousData },
+  );
 }
 
 export function useAnalyticsUserTimeline(subject: { distinctId: string; tenantId: number | null } | null) {
-  return useApiQuery(analyticsContract.userTimeline, { query: { distinctId: subject?.distinctId ?? '', tenantId: subject?.tenantId ?? undefined, limit: 100 } }, {
-    enabled: subject != null,
-  });
+  return useApiQuery(
+    analyticsContract.userTimeline,
+    { query: { distinctId: subject?.distinctId ?? '', tenantId: subject?.tenantId ?? undefined, limit: 100 } },
+    {
+      enabled: subject != null,
+    },
+  );
 }
 
 export function useSessionTimeline(id: number | null) {
-  return useApiQuery(analyticsContract.sessionTimeline, { query: { id: id ?? 0 } }, {
-    enabled: id != null,
-  });
+  return useApiQuery(
+    analyticsContract.sessionTimeline,
+    { query: { id: id ?? 0 } },
+    {
+      enabled: id != null,
+    },
+  );
 }
 
 // ─── 漏斗 / 留存 / 下钻 / 获客 / 事件分析 / 路径 ──────────────────────────────
@@ -186,10 +252,14 @@ export function useAnalyticsRetention(params: AnalyticsRetentionParams) {
 
 /** 图表下钻用户列表：漏斗某步流失 / 留存某周期未回访 → 具体是谁；未打开抽屉时不发请求 */
 export function useAnalyticsDrillUsers(input: AnalyticsDrillUsersInput | null) {
-  return useApiQuery(analyticsContract.drillUsers, { body: input! }, {
-    enabled: input !== null,
-    placeholderData: keepPreviousData,
-  });
+  return useApiQuery(
+    analyticsContract.drillUsers,
+    { body: input! },
+    {
+      enabled: input !== null,
+      placeholderData: keepPreviousData,
+    },
+  );
 }
 
 export function useAnalyticsAcquisition(params: AnalyticsAcquisitionParams) {
@@ -198,16 +268,24 @@ export function useAnalyticsAcquisition(params: AnalyticsAcquisitionParams) {
 
 /** 事件分析是读操作，用 query 而非 mutation：翻页只需改 key，不必手动重放提交 */
 export function useAnalyticsEventQuery(input: AnalyticsEventQueryInput | null) {
-  return useApiQuery(analyticsContract.queryEvents, { body: input! }, {
-    enabled: input !== null,
-    placeholderData: keepPreviousData,
-  });
+  return useApiQuery(
+    analyticsContract.queryEvents,
+    { body: input! },
+    {
+      enabled: input !== null,
+      placeholderData: keepPreviousData,
+    },
+  );
 }
 
 export function useAnalyticsPath(days: number, startPage?: string, limit = 30, scope: AnalyticsScopeParams = {}) {
-  return useApiQuery(analyticsContract.path, { query: { days, limit, startPage: startPage || undefined, ...scope } }, {
-    placeholderData: keepPreviousData,
-  });
+  return useApiQuery(
+    analyticsContract.path,
+    { query: { days, limit, startPage: startPage || undefined, ...scope } },
+    {
+      placeholderData: keepPreviousData,
+    },
+  );
 }
 
 // ─── 保存的分析报表 ───────────────────────────────────────────────────────────
@@ -256,10 +334,21 @@ export function useAnalyticsHeatmapPages(days: number, scope: AnalyticsScopePara
   return useApiQuery(analyticsContract.heatmapPages, { query: { days, ...scope } });
 }
 
-export function useAnalyticsHeatmap(pagePath: string, componentArea: string, days: number, deviceType?: AnalyticsDeviceType, source?: AnalyticsEventSource, scope: AnalyticsScopeParams = {}) {
-  return useApiQuery(analyticsContract.heatmap, { query: { pagePath, componentArea: componentArea || undefined, days, deviceType, source, ...scope } }, {
-    enabled: !!pagePath,
-  });
+export function useAnalyticsHeatmap(
+  pagePath: string,
+  componentArea: string,
+  days: number,
+  deviceType?: AnalyticsDeviceType,
+  source?: AnalyticsEventSource,
+  scope: AnalyticsScopeParams = {},
+) {
+  return useApiQuery(
+    analyticsContract.heatmap,
+    { query: { pagePath, componentArea: componentArea || undefined, days, deviceType, source, ...scope } },
+    {
+      enabled: !!pagePath,
+    },
+  );
 }
 
 // ─── 事件数据管理 ─────────────────────────────────────────────────────────────
@@ -269,7 +358,11 @@ export function useAnalyticsEvents(params: AnalyticsEventsParams) {
 }
 
 export function useAnalyticsEventDetail(id: number | undefined, enabled = true) {
-  return useApiQuery(analyticsContract.eventDetail, { params: { id: id ?? 0 } }, { enabled: enabled && id !== undefined });
+  return useApiQuery(
+    analyticsContract.eventDetail,
+    { params: { id: id ?? 0 } },
+    { enabled: enabled && id !== undefined },
+  );
 }
 
 export function useCleanAnalyticsEvents() {
@@ -289,14 +382,22 @@ const EVENT_META_REFERENCES_STALE_TIME = 30_000;
 
 /** 事件字典下游引用查询配置：删除确认的 fetchQuery 与 hook 共用同一 key / 新鲜期 */
 export function eventMetaReferencesQueryOptions(eventName: string) {
-  return apiQueryOptions(analyticsContract.eventMetaReferences, { query: { eventName } }, { staleTime: EVENT_META_REFERENCES_STALE_TIME });
+  return apiQueryOptions(
+    analyticsContract.eventMetaReferences,
+    { query: { eventName } },
+    { staleTime: EVENT_META_REFERENCES_STALE_TIME },
+  );
 }
 
 export function useEventMetaReferences(eventName: string | undefined, enabled = true) {
-  return useApiQuery(analyticsContract.eventMetaReferences, { query: { eventName: eventName ?? '' } }, {
-    staleTime: EVENT_META_REFERENCES_STALE_TIME,
-    enabled: enabled && !!eventName,
-  });
+  return useApiQuery(
+    analyticsContract.eventMetaReferences,
+    { query: { eventName: eventName ?? '' } },
+    {
+      staleTime: EVENT_META_REFERENCES_STALE_TIME,
+      enabled: enabled && !!eventName,
+    },
+  );
 }
 
 export function useSaveAnalyticsEventMeta() {
@@ -322,7 +423,11 @@ export function useRebuildAnalyticsRollup() {
 // ─── 租户级事件启停覆盖 ───────────────────────────────────────────────────────
 
 export function useAnalyticsEventOverrides(params: AnalyticsOverrideParams, enabled = true) {
-  return useApiQuery(analyticsContract.eventOverrides, { query: params }, { placeholderData: keepPreviousData, enabled });
+  return useApiQuery(
+    analyticsContract.eventOverrides,
+    { query: params },
+    { placeholderData: keepPreviousData, enabled },
+  );
 }
 
 export function useSaveAnalyticsEventOverride() {
@@ -342,28 +447,44 @@ export function useAnalyticsQuality(params: AnalyticsQualityParams, enabled = tr
 }
 
 export function useAnalyticsDebugEvents(params: AnalyticsDebugEventsParams, enabled = true) {
-  return useApiQuery(analyticsContract.debugEvents, { query: params }, {
-    enabled,
-    placeholderData: keepPreviousData,
-    requestOptions: { silent: true },
-  });
+  return useApiQuery(
+    analyticsContract.debugEvents,
+    { query: params },
+    {
+      enabled,
+      placeholderData: keepPreviousData,
+      requestOptions: { silent: true },
+    },
+  );
 }
 
 // ─── 采集接入诊断 ─────────────────────────────────────────────────────────────
 
 export function useAnalyticsIngestDiagnostics(params: AnalyticsIngestDiagnosticsParams, enabled = true) {
-  return useApiQuery(analyticsContract.ingestDiagnostics, { query: params }, { enabled, placeholderData: keepPreviousData });
+  return useApiQuery(
+    analyticsContract.ingestDiagnostics,
+    { query: params },
+    { enabled, placeholderData: keepPreviousData },
+  );
 }
 
 export function useAnalyticsIngestReceipts(params: AnalyticsIngestReceiptsParams, enabled = true) {
-  return useApiQuery(analyticsContract.ingestReceipts, { query: params }, { enabled, placeholderData: keepPreviousData });
+  return useApiQuery(
+    analyticsContract.ingestReceipts,
+    { query: params },
+    { enabled, placeholderData: keepPreviousData },
+  );
 }
 
 export function useAnalyticsIngestLookup(eventId: string | null) {
-  return useApiQuery(analyticsContract.ingestLookup, { params: { eventId: eventId ?? '' } }, {
-    enabled: !!eventId,
-    requestOptions: { silent: true },
-  });
+  return useApiQuery(
+    analyticsContract.ingestLookup,
+    { params: { eventId: eventId ?? '' } },
+    {
+      enabled: !!eventId,
+      requestOptions: { silent: true },
+    },
+  );
 }
 
 // ─── 站点管理 ─────────────────────────────────────────────────────────────────
@@ -401,10 +522,15 @@ export function useExperiments(params: AnalyticsExperimentListParams) {
 }
 
 export function useExperiment(id: number | undefined, enabled = true) {
-  return useApiQuery(analyticsExperimentContract.experimentDetail, { params: { id: id ?? 0 } }, { enabled: enabled && id !== undefined });
+  return useApiQuery(
+    analyticsExperimentContract.experimentDetail,
+    { params: { id: id ?? 0 } },
+    { enabled: enabled && id !== undefined },
+  );
 }
 
-const invalidateExperiments = (qc: QueryClient) => void qc.invalidateQueries({ queryKey: analyticsKeys.data.experimentsLists });
+const invalidateExperiments = (qc: QueryClient) =>
+  void qc.invalidateQueries({ queryKey: analyticsKeys.data.experimentsLists });
 
 /** 列表与详情都会随状态 / 配置变化，报告口径不变故不失效 */
 const invalidateExperiment = (qc: QueryClient, _output: unknown, input: { params: { id: number } }) => {
@@ -435,9 +561,13 @@ export function useExperimentAction(action: keyof typeof EXPERIMENT_ACTIONS) {
 }
 
 export function useExperimentReport(id: number | undefined, params: AnalyticsExperimentReportParams, enabled = true) {
-  return useApiQuery(analyticsExperimentContract.experimentReport, { params: { id: id ?? 0 }, query: params }, {
-    enabled: enabled && id !== undefined,
-  });
+  return useApiQuery(
+    analyticsExperimentContract.experimentReport,
+    { params: { id: id ?? 0 }, query: params },
+    {
+      enabled: enabled && id !== undefined,
+    },
+  );
 }
 
 // ─── 用户分群 ─────────────────────────────────────────────────────────────────
@@ -447,17 +577,30 @@ export function useAnalyticsSegments(params: AnalyticsSegmentListParams) {
 }
 
 export function useAnalyticsSegmentDetail(id: number | undefined, enabled = true) {
-  return useApiQuery(analyticsContract.segmentDetail, { params: { id: id ?? 0 } }, { enabled: enabled && id !== undefined });
+  return useApiQuery(
+    analyticsContract.segmentDetail,
+    { params: { id: id ?? 0 } },
+    { enabled: enabled && id !== undefined },
+  );
 }
 
-export function useAnalyticsSegmentMembers(id: number | undefined, params: AnalyticsSegmentMembersParams, enabled = true) {
-  return useApiQuery(analyticsContract.segmentMembers, { params: { id: id ?? 0 }, query: params }, {
-    placeholderData: keepPreviousData,
-    enabled: enabled && id !== undefined,
-  });
+export function useAnalyticsSegmentMembers(
+  id: number | undefined,
+  params: AnalyticsSegmentMembersParams,
+  enabled = true,
+) {
+  return useApiQuery(
+    analyticsContract.segmentMembers,
+    { params: { id: id ?? 0 }, query: params },
+    {
+      placeholderData: keepPreviousData,
+      enabled: enabled && id !== undefined,
+    },
+  );
 }
 
-const invalidateSegments = (qc: QueryClient) => void qc.invalidateQueries({ queryKey: analyticsKeys.data.segmentsLists });
+const invalidateSegments = (qc: QueryClient) =>
+  void qc.invalidateQueries({ queryKey: analyticsKeys.data.segmentsLists });
 
 export function useSaveAnalyticsSegment() {
   return useSaveMutation(analyticsContract.createSegment, analyticsContract.updateSegment, {
@@ -480,14 +623,19 @@ export function useMaterializeAnalyticsSegment() {
 // ─── 分群触达 ─────────────────────────────────────────────────────────────────
 
 export function useCampaigns(params: AnalyticsCampaignListParams, enabled = true, refetchInterval?: number | false) {
-  return useApiQuery(analyticsCampaignContract.campaigns, { query: params }, {
-    placeholderData: keepPreviousData,
-    enabled,
-    refetchInterval,
-  });
+  return useApiQuery(
+    analyticsCampaignContract.campaigns,
+    { query: params },
+    {
+      placeholderData: keepPreviousData,
+      enabled,
+      refetchInterval,
+    },
+  );
 }
 
-const invalidateCampaigns = (qc: QueryClient) => void qc.invalidateQueries({ queryKey: analyticsKeys.data.campaignsLists });
+const invalidateCampaigns = (qc: QueryClient) =>
+  void qc.invalidateQueries({ queryKey: analyticsKeys.data.campaignsLists });
 
 export function useCreateCampaign() {
   return useApiMutation(analyticsCampaignContract.createCampaign, { invalidate: invalidateCampaigns });
@@ -506,11 +654,22 @@ export function useExecuteCampaign() {
 }
 
 export function useCampaignPreview(id: number | null) {
-  return useApiQuery(analyticsCampaignContract.previewCampaign, { params: { id: id ?? 0 } }, { enabled: id !== null, staleTime: 0 });
+  return useApiQuery(
+    analyticsCampaignContract.previewCampaign,
+    { params: { id: id ?? 0 } },
+    { enabled: id !== null, staleTime: 0 },
+  );
 }
 
-export function useCampaignDeliveries(id: number | null, query: QueryOf<typeof analyticsCampaignContract.campaignDeliveries>) {
-  return useApiQuery(analyticsCampaignContract.campaignDeliveries, { params: { id: id ?? 0 }, query }, { enabled: id !== null, refetchInterval: 3000 });
+export function useCampaignDeliveries(
+  id: number | null,
+  query: QueryOf<typeof analyticsCampaignContract.campaignDeliveries>,
+) {
+  return useApiQuery(
+    analyticsCampaignContract.campaignDeliveries,
+    { params: { id: id ?? 0 }, query },
+    { enabled: id !== null, refetchInterval: 3000 },
+  );
 }
 
 // ─── 前端错误监控 ─────────────────────────────────────────────────────────────
@@ -524,18 +683,27 @@ export function useFrontendErrorGroups(params: FrontendErrorGroupParams, enabled
 }
 
 export function useFrontendErrorGroupDetail(id: number | undefined, enabled = true) {
-  return useApiQuery(frontendErrorContract.groupDetail, { params: { id: id ?? 0 } }, { enabled: enabled && id !== undefined });
+  return useApiQuery(
+    frontendErrorContract.groupDetail,
+    { params: { id: id ?? 0 } },
+    { enabled: enabled && id !== undefined },
+  );
 }
 
 /** 错误分组指派人候选：后台用户列表（identity 域契约） */
 export function useFrontendAdminUsers(enabled = true) {
-  return useApiQuery(userContract.list, { query: { page: 1, pageSize: 100 } }, {
-    staleTime: 5 * 60 * 1000,
-    enabled,
-  });
+  return useApiQuery(
+    userContract.list,
+    { query: { page: 1, pageSize: 100 } },
+    {
+      staleTime: 5 * 60 * 1000,
+      enabled,
+    },
+  );
 }
 
-const invalidateFrontendErrors = (qc: QueryClient) => void qc.invalidateQueries({ queryKey: analyticsKeys.frontendErrors.all });
+const invalidateFrontendErrors = (qc: QueryClient) =>
+  void qc.invalidateQueries({ queryKey: analyticsKeys.frontendErrors.all });
 
 export function useUpdateFrontendErrorGroup() {
   return useApiMutation(frontendErrorContract.updateGroup, { invalidate: invalidateFrontendErrors });
@@ -554,10 +722,15 @@ export function useFrontendErrorEvents(params: FrontendErrorEventParams, enabled
 }
 
 export function useFrontendSourceMaps(params: FrontendSourceMapParams, enabled = true) {
-  return useApiQuery(frontendErrorContract.sourceMaps, { query: params }, { placeholderData: keepPreviousData, enabled });
+  return useApiQuery(
+    frontendErrorContract.sourceMaps,
+    { query: params },
+    { placeholderData: keepPreviousData, enabled },
+  );
 }
 
-const invalidateSourceMaps = (qc: QueryClient) => void qc.invalidateQueries({ queryKey: analyticsKeys.frontendErrors.sourceMapsLists });
+const invalidateSourceMaps = (qc: QueryClient) =>
+  void qc.invalidateQueries({ queryKey: analyticsKeys.frontendErrors.sourceMapsLists });
 
 export function useDeleteFrontendSourceMap() {
   return useApiMutation(frontendErrorContract.removeSourceMap, { invalidate: invalidateSourceMaps });
@@ -571,7 +744,8 @@ export function useFrontendAlerts(params: FrontendSimplePageParams, enabled = tr
   return useApiQuery(frontendErrorContract.alerts, { query: params }, { placeholderData: keepPreviousData, enabled });
 }
 
-const invalidateAlerts = (qc: QueryClient) => void qc.invalidateQueries({ queryKey: analyticsKeys.frontendErrors.alertsLists });
+const invalidateAlerts = (qc: QueryClient) =>
+  void qc.invalidateQueries({ queryKey: analyticsKeys.frontendErrors.alertsLists });
 
 export function useSaveFrontendAlert() {
   return useSaveMutation(frontendErrorContract.createAlert, frontendErrorContract.updateAlert, {
@@ -584,7 +758,11 @@ export function useDeleteFrontendAlert() {
 }
 
 export function useFrontendAlertLogs(params: FrontendAlertLogParams, enabled = true) {
-  return useApiQuery(frontendErrorContract.alertLogs, { query: params }, { placeholderData: keepPreviousData, enabled });
+  return useApiQuery(
+    frontendErrorContract.alertLogs,
+    { query: params },
+    { placeholderData: keepPreviousData, enabled },
+  );
 }
 
 export function useTestFrontendAlert() {

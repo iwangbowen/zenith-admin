@@ -10,12 +10,14 @@ const sampling = vi.hoisted(() => ({
 }));
 vi.mock('../config', () => ({ config: { roles: sampling.roles } }));
 vi.mock('./logger', () => ({ default: { warn: vi.fn() } }));
-vi.mock('./metrics-sampler', () => ({ metricsSampler: {
-  subscribe: vi.fn((fn: () => void) => {
-    sampling.listeners.add(fn);
-    return () => sampling.listeners.delete(fn);
-  }),
-} }));
+vi.mock('./metrics-sampler', () => ({
+  metricsSampler: {
+    subscribe: vi.fn((fn: () => void) => {
+      sampling.listeners.add(fn);
+      return () => sampling.listeners.delete(fn);
+    }),
+  },
+}));
 vi.mock('./process-identity', () => ({ PROCESS_ID: 'worker:1' }));
 
 const snapshot = {
@@ -31,10 +33,7 @@ const snapshot = {
   heartbeats: [],
   nodes: [],
   topics: [],
-  connections: [
-    { lastActivityAt: 0 },
-    { lastActivityAt: 0 },
-  ],
+  connections: [{ lastActivityAt: 0 }, { lastActivityAt: 0 }],
   recentDisconnects: [],
   fanout: { nodes: [] as Array<{ nodeId: string; state: 'idle' | 'subscribed' | 'degraded' }> },
 };
@@ -43,7 +42,15 @@ vi.mock('../lib/ws-manager', () => ({
   getWsClusterSnapshot: () => snapshot,
 }));
 
-const { WS_TREND_CAPACITY, getWsTrend, recordWsTrendSample, resetWsTrend, takeWsTrendWindow, startWsTrendSampling, stopWsTrendSampling } = await import('./ws-trend');
+const {
+  WS_TREND_CAPACITY,
+  getWsTrend,
+  recordWsTrendSample,
+  resetWsTrend,
+  takeWsTrendWindow,
+  startWsTrendSampling,
+  stopWsTrendSampling,
+} = await import('./ws-trend');
 
 afterEach(() => stopWsTrendSampling());
 

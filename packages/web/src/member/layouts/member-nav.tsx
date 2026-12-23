@@ -81,7 +81,11 @@ export function MemberNavIcon({
 }) {
   const Icon = size === 20 && item.mobileIcon ? item.mobileIcon : item.icon;
   const icon = <Icon size={size} />;
-  return item.key === '/messages' && unread > 0
-    ? <Badge count={unread > 99 ? '99+' : unread} type="danger">{icon}</Badge>
-    : icon;
+  return item.key === '/messages' && unread > 0 ? (
+    <Badge count={unread > 99 ? '99+' : unread} type="danger">
+      {icon}
+    </Badge>
+  ) : (
+    icon
+  );
 }

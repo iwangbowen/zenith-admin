@@ -3,16 +3,55 @@ import type { KeyboardEvent as ReactKeyboardEvent, ReactNode, SetStateAction } f
 import { useDebouncedValue } from '@tanstack/react-pacer';
 import { matchesLogCorrelationId } from '@zenith/shared/ops';
 import { createLabelOptionsFromMap } from '@zenith/shared/core';
-import { Button, Dropdown, Input, InputNumber, Modal, Radio, RadioGroup, Select, Spin, Tag, Toast, Tooltip, Typography } from '@douyinfe/semi-ui';
 import {
-  Activity, AlertTriangle, ArrowDown, ArrowUp, CaseSensitive, Copy, FileDown, FileText, Hash,
-  ListFilter, ListOrdered, MoreHorizontal, Palette, Pause, Play, RefreshCw, Regex, Search, StopCircle, WrapText,
+  Button,
+  Dropdown,
+  Input,
+  InputNumber,
+  Modal,
+  Radio,
+  RadioGroup,
+  Select,
+  Spin,
+  Tag,
+  Toast,
+  Tooltip,
+  Typography,
+} from '@douyinfe/semi-ui';
+import {
+  Activity,
+  AlertTriangle,
+  ArrowDown,
+  ArrowUp,
+  CaseSensitive,
+  Copy,
+  FileDown,
+  FileText,
+  Hash,
+  ListFilter,
+  ListOrdered,
+  MoreHorizontal,
+  Palette,
+  Pause,
+  Play,
+  RefreshCw,
+  Regex,
+  Search,
+  StopCircle,
+  WrapText,
 } from 'lucide-react';
 import { FilterSelect } from '@/components/search-filters';
 import { copyTextWithToast } from '@/utils/clipboard';
 import { logSourceName, logSourceTailUrl, useLogSourceContent, type LogSource } from '@/hooks/queries/log-source';
 import { hasAnsi, stripAnsi } from './ansi';
-import { buildSearchIndex, compileSearchPattern, computeEffectiveLevels, type LogLevel, type MatchRange, type SearchMatch } from './log-search';
+import {
+  buildSearchIndex,
+  compileSearchPattern,
+  computeEffectiveLevels,
+  type LogLevel,
+  type MatchRange,
+  type SearchMatch,
+} from './log-search';
 import { LogContentView, type LogContentViewHandle } from './LogContentView';
 import { MAX_TAIL_LINES, useLogTail } from './useLogTail';
 import { DEFAULT_LOG_PALETTE, LOG_PALETTES, resolveLogPalette } from './log-palettes';
@@ -39,18 +78,25 @@ function usePersistentState<T>(key: string, initialValue: T) {
     try {
       const raw = localStorage.getItem(storageKey);
       if (raw !== null) return JSON.parse(raw) as T;
-    } catch { /* ignore */ }
+    } catch {
+      /* ignore */
+    }
     return initialValue;
   });
-  const set = useCallback((next: SetStateAction<T>) => {
-    setValue((prev) => {
-      const resolved = typeof next === 'function' ? (next as (p: T) => T)(prev) : next;
-      try {
-        localStorage.setItem(storageKey, JSON.stringify(resolved));
-      } catch { /* ignore */ }
-      return resolved;
-    });
-  }, [storageKey]);
+  const set = useCallback(
+    (next: SetStateAction<T>) => {
+      setValue((prev) => {
+        const resolved = typeof next === 'function' ? (next as (p: T) => T)(prev) : next;
+        try {
+          localStorage.setItem(storageKey, JSON.stringify(resolved));
+        } catch {
+          /* ignore */
+        }
+        return resolved;
+      });
+    },
+    [storageKey],
+  );
   return [value, set] as const;
 }
 
@@ -62,7 +108,8 @@ export interface LogWorkbenchProps {
   /** 允许实时追踪（压缩归档 / 无权限时传 false） */
   canTail?: boolean;
   /** 打开时自动实时追踪；旧的文件 / 路径查看页面默认保持静态读取 */
-  autoTail?: boolean; initialLoadingFallback?: ReactNode;
+  autoTail?: boolean;
+  initialLoadingFallback?: ReactNode;
   /** 初始级别过滤（深链 `?level=`），仅挂载时读取 */
   initialLevel?: LogLevel;
   /** 初始搜索关键词（深链 `?keyword=`），仅挂载时读取 */
@@ -83,7 +130,20 @@ export interface LogWorkbenchProps {
  * 日志工作台：末尾 N 行 / 服务端全文过滤 / 实时追踪 + 虚拟滚动查看器 + 搜索 / 级别筛选 / 复制导出。
  * 「日志文件」与「日志查看器」两个页面共用，只需提供来源与页面专属动作。
  */
-export function LogWorkbench({ source, title, canTail = true, autoTail = false, initialLoadingFallback, initialLevel, initialKeyword, initialCorrelationId, onCorrelationIdChange, headerExtra, menuExtra, exportName }: LogWorkbenchProps) {
+export function LogWorkbench({
+  source,
+  title,
+  canTail = true,
+  autoTail = false,
+  initialLoadingFallback,
+  initialLevel,
+  initialKeyword,
+  initialCorrelationId,
+  onCorrelationIdChange,
+  headerExtra,
+  menuExtra,
+  exportName,
+}: LogWorkbenchProps) {
   const [correlationId, setCorrelationId] = useState(source.kind !== 'path' ? initialCorrelationId : undefined);
   // 内容搜索：输入即时高亮（防抖），全文模式回车提交服务端过滤
   const [searchDraft, setSearchDraft] = useState(initialKeyword ?? correlationId ?? '');
@@ -140,13 +200,16 @@ export function LogWorkbench({ source, title, canTail = true, autoTail = false, 
   // 链路只决定定位与高亮，不隐藏窗口内的其他日志；实时追踪同样保留连续行。
   const rawLines = tailing ? tail.lines : (contentQuery.data?.lines ?? EMPTY_LINES);
   const renderedLines = useMemo(
-    () => source.kind === 'console' && consoleFormat === 'pretty' ? rawLines.map(formatConsoleLogLine) : rawLines,
+    () => (source.kind === 'console' && consoleFormat === 'pretty' ? rawLines.map(formatConsoleLogLine) : rawLines),
     [source.kind, consoleFormat, rawLines],
   );
   // 链路归属始终读取原始 NDJSON，展示格式中的正文即使提及另一个 correlationId 也不会误归属。
   const rawPlainLines = useMemo(() => (rawLines.some(hasAnsi) ? rawLines.map(stripAnsi) : rawLines), [rawLines]);
   // 搜索 / 级别识别 / 复制导出都基于去色文本；无 ANSI 时复用同一数组，不多占内存
-  const plainLines = useMemo(() => (renderedLines.some(hasAnsi) ? renderedLines.map(stripAnsi) : renderedLines), [renderedLines]);
+  const plainLines = useMemo(
+    () => (renderedLines.some(hasAnsi) ? renderedLines.map(stripAnsi) : renderedLines),
+    [renderedLines],
+  );
   const levels = useMemo(() => computeEffectiveLevels(plainLines), [plainLines]);
 
   const levelCounts = useMemo(() => {
@@ -179,13 +242,17 @@ export function LogWorkbench({ source, title, canTail = true, autoTail = false, 
     [debouncedSearch, searchRegex, searchCaseSensitive],
   );
   const searchInvalid = searchRegex && debouncedSearch !== '' && searchPattern === null;
-  const searchIndex = useMemo(() => buildSearchIndex(
-    baseLines,
-    searchPattern,
-    correlationId && debouncedSearch === correlationId && !searchRegex
-      ? (_line, index) => matchesLogCorrelationId(rawPlainLines[baseIndexes[index]], correlationId)
-      : undefined,
-  ), [baseLines, searchPattern, correlationId, debouncedSearch, searchRegex, rawPlainLines, baseIndexes]);
+  const searchIndex = useMemo(
+    () =>
+      buildSearchIndex(
+        baseLines,
+        searchPattern,
+        correlationId && debouncedSearch === correlationId && !searchRegex
+          ? (_line, index) => matchesLogCorrelationId(rawPlainLines[baseIndexes[index]], correlationId)
+          : undefined,
+      ),
+    [baseLines, searchPattern, correlationId, debouncedSearch, searchRegex, rawPlainLines, baseIndexes],
+  );
 
   const grepActive = matchesOnly && searchPattern !== null;
   const { displayIndexes, displayLines, displayRanges, displayMatches } = useMemo(() => {
@@ -209,7 +276,10 @@ export function LogWorkbench({ source, title, canTail = true, autoTail = false, 
       displayIndexes: matchedBase.map((b) => baseIndexes[b]),
       displayLines: matchedBase.map((b) => baseLines[b]),
       displayRanges: ranges,
-      displayMatches: searchIndex.matches.map((m): SearchMatch => ({ ...m, lineIndex: baseToDisplay.get(m.lineIndex) ?? 0 })),
+      displayMatches: searchIndex.matches.map((m): SearchMatch => ({
+        ...m,
+        lineIndex: baseToDisplay.get(m.lineIndex) ?? 0,
+      })),
     };
   }, [grepActive, baseIndexes, baseLines, searchIndex]);
 
@@ -230,13 +300,16 @@ export function LogWorkbench({ source, title, canTail = true, autoTail = false, 
     void tail.start();
   };
 
-  const jumpToMatch = useCallback((direction: -1 | 1) => {
-    if (matches.length === 0 || (tailing && !tailPaused)) return;
-    setActiveMatchIndex((prev) => {
-      const current = Math.min(prev, matches.length - 1);
-      return (current + direction + matches.length) % matches.length;
-    });
-  }, [matches.length, tailing, tailPaused]);
+  const jumpToMatch = useCallback(
+    (direction: -1 | 1) => {
+      if (matches.length === 0 || (tailing && !tailPaused)) return;
+      setActiveMatchIndex((prev) => {
+        const current = Math.min(prev, matches.length - 1);
+        return (current + direction + matches.length) % matches.length;
+      });
+    },
+    [matches.length, tailing, tailPaused],
+  );
 
   const handleSearchChange = (value: string) => {
     setSearchDraft(value);
@@ -269,7 +342,10 @@ export function LogWorkbench({ source, title, canTail = true, autoTail = false, 
       Toast.info('没有可复制的内容');
       return;
     }
-    await copyTextWithToast(text.join('\n'), { success: `已复制 ${text.length} 行`, error: '复制失败，请检查浏览器剪贴板权限' });
+    await copyTextWithToast(text.join('\n'), {
+      success: `已复制 ${text.length} 行`,
+      error: '复制失败，请检查浏览器剪贴板权限',
+    });
   };
 
   const handleExportView = () => {
@@ -324,14 +400,16 @@ export function LogWorkbench({ source, title, canTail = true, autoTail = false, 
   return (
     <>
       {/* 顶部工具栏 */}
-      <div style={{
-        padding: '10px 16px',
-        borderBottom: '1px solid var(--semi-color-border)',
-        display: 'flex',
-        alignItems: 'center',
-        gap: 8,
-        flexWrap: 'wrap',
-      }}>
+      <div
+        style={{
+          padding: '10px 16px',
+          borderBottom: '1px solid var(--semi-color-border)',
+          display: 'flex',
+          alignItems: 'center',
+          gap: 8,
+          flexWrap: 'wrap',
+        }}
+      >
         {title ?? (
           <>
             <FileText size={14} style={{ flexShrink: 0, color: 'var(--semi-color-primary)' }} />
@@ -342,7 +420,8 @@ export function LogWorkbench({ source, title, canTail = true, autoTail = false, 
         )}
         {tailing && !tailPaused && (
           <Tag color="green" size="small">
-            <Activity size={10} style={{ marginRight: 4 }} />实时追踪中
+            <Activity size={10} style={{ marginRight: 4 }} />
+            实时追踪中
           </Tag>
         )}
         {tailing && tailPaused && (
@@ -352,10 +431,14 @@ export function LogWorkbench({ source, title, canTail = true, autoTail = false, 
           </Tag>
         )}
         {tailing && tail.reconnecting && (
-          <Tag color="red" size="small">连接中断，重连中…</Tag>
+          <Tag color="red" size="small">
+            连接中断，重连中…
+          </Tag>
         )}
         {tailing && tail.capped && (
-          <Tag color="orange" size="small">仅保留最近 {MAX_TAIL_LINES} 行</Tag>
+          <Tag color="orange" size="small">
+            仅保留最近 {MAX_TAIL_LINES} 行
+          </Tag>
         )}
         {!tailing && fullText && serverKeyword && (
           <Tag color="purple" size="small" closable onClose={() => setServerKeyword('')}>
@@ -364,7 +447,9 @@ export function LogWorkbench({ source, title, canTail = true, autoTail = false, 
         )}
         {correlationId && (
           <Tag
-            color="blue" size="small" closable
+            color="blue"
+            size="small"
+            closable
             onClose={() => {
               setCorrelationId(undefined);
               if (searchDraft === correlationId) setSearchDraft('');
@@ -376,7 +461,16 @@ export function LogWorkbench({ source, title, canTail = true, autoTail = false, 
           </Tag>
         )}
         {headerExtra}
-        <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+        <div
+          style={{
+            marginLeft: 'auto',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 6,
+            flexWrap: 'wrap',
+            justifyContent: 'flex-end',
+          }}
+        >
           {source.kind === 'console' && (
             <RadioGroup
               type="button"
@@ -388,7 +482,11 @@ export function LogWorkbench({ source, title, canTail = true, autoTail = false, 
                 setActiveMatchIndex(0);
               }}
             >
-              {CONSOLE_FORMAT_OPTIONS.map(({ value, label }) => <Radio key={value} value={value}>{label}</Radio>)}
+              {CONSOLE_FORMAT_OPTIONS.map(({ value, label }) => (
+                <Radio key={value} value={value}>
+                  {label}
+                </Radio>
+              ))}
             </RadioGroup>
           )}
           <Input
@@ -409,7 +507,10 @@ export function LogWorkbench({ source, title, canTail = true, autoTail = false, 
               theme={searchRegex ? 'light' : 'borderless'}
               type={searchInvalid ? 'danger' : searchRegex ? 'primary' : 'tertiary'}
               icon={<Regex size={13} />}
-              onClick={() => { setSearchRegex((v) => !v); setActiveMatchIndex(0); }}
+              onClick={() => {
+                setSearchRegex((v) => !v);
+                setActiveMatchIndex(0);
+              }}
             />
           </Tooltip>
           <Tooltip content="区分大小写">
@@ -418,7 +519,10 @@ export function LogWorkbench({ source, title, canTail = true, autoTail = false, 
               theme={searchCaseSensitive ? 'light' : 'borderless'}
               type={searchCaseSensitive ? 'primary' : 'tertiary'}
               icon={<CaseSensitive size={15} />}
-              onClick={() => { setSearchCaseSensitive((v) => !v); setActiveMatchIndex(0); }}
+              onClick={() => {
+                setSearchCaseSensitive((v) => !v);
+                setActiveMatchIndex(0);
+              }}
             />
           </Tooltip>
           <Tooltip content="仅显示匹配行（grep 模式）">
@@ -427,7 +531,10 @@ export function LogWorkbench({ source, title, canTail = true, autoTail = false, 
               theme={matchesOnly ? 'light' : 'borderless'}
               type={matchesOnly ? 'primary' : 'tertiary'}
               icon={<ListFilter size={13} />}
-              onClick={() => { setMatchesOnly((v) => !v); setActiveMatchIndex(0); }}
+              onClick={() => {
+                setMatchesOnly((v) => !v);
+                setActiveMatchIndex(0);
+              }}
             />
           </Tooltip>
           <Tooltip content="上一个匹配（Shift+Enter）">
@@ -473,7 +580,10 @@ export function LogWorkbench({ source, title, canTail = true, autoTail = false, 
             placeholder="全部级别"
             items={levelOptions}
             value={levelFilter}
-            onChange={(value) => { setLevelFilter(value); setActiveMatchIndex(0); }}
+            onChange={(value) => {
+              setLevelFilter(value);
+              setActiveMatchIndex(0);
+            }}
             size="small"
           />
           {/* 追踪中隐藏而非置灰：行数/全文/刷新此时不生效，腾出的宽度正好容纳暂停/停止，避免工具栏换行跳动 */}
@@ -486,8 +596,8 @@ export function LogWorkbench({ source, title, canTail = true, autoTail = false, 
               style={{ width: 122 }}
             />
           )}
-          {canTail && (
-            tailing ? (
+          {canTail &&
+            (tailing ? (
               <>
                 <Button
                   size="small"
@@ -497,28 +607,15 @@ export function LogWorkbench({ source, title, canTail = true, autoTail = false, 
                 >
                   {tailPaused ? '继续' : '暂停'}
                 </Button>
-                <Button
-                  size="small"
-                  icon={<StopCircle size={13} />}
-                  type="danger"
-                  theme="light"
-                  onClick={toggleTail}
-                >
+                <Button size="small" icon={<StopCircle size={13} />} type="danger" theme="light" onClick={toggleTail}>
                   停止
                 </Button>
               </>
             ) : (
-              <Button
-                size="small"
-                icon={<Activity size={13} />}
-                type="primary"
-                theme="light"
-                onClick={toggleTail}
-              >
+              <Button size="small" icon={<Activity size={13} />} type="primary" theme="light" onClick={toggleTail}>
                 实时追踪
               </Button>
-            )
-          )}
+            ))}
           {!tailing && (
             <Tooltip content="刷新">
               <Button
@@ -533,11 +630,15 @@ export function LogWorkbench({ source, title, canTail = true, autoTail = false, 
           <Tooltip content="日志配色随明暗模式自动切换">
             <Select
               aria-labelledby={paletteLabelId}
-              prefix={(
-                <span id={paletteLabelId} aria-label="日志配色" style={{ display: 'inline-flex', alignItems: 'center', margin: '0 8px', lineHeight: 1 }}>
+              prefix={
+                <span
+                  id={paletteLabelId}
+                  aria-label="日志配色"
+                  style={{ display: 'inline-flex', alignItems: 'center', margin: '0 8px', lineHeight: 1 }}
+                >
                   <Palette size={13} />
                 </span>
-              )}
+              }
               size="small"
               value={palette.id}
               onChange={(value) => setPalettePreference(resolveLogPalette(value).id)}
@@ -598,10 +699,25 @@ export function LogWorkbench({ source, title, canTail = true, autoTail = false, 
 
       {/* 日志内容 */}
       {contentError ? (
-        <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 12 }}>
+        <div
+          style={{
+            flex: 1,
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 12,
+          }}
+        >
           <AlertTriangle size={32} style={{ color: 'var(--semi-color-danger)' }} />
           <Typography.Text type="tertiary">日志内容加载失败</Typography.Text>
-          <Button size="small" theme="light" type="primary" icon={<RefreshCw size={13} />} onClick={() => void refetchContent()}>
+          <Button
+            size="small"
+            theme="light"
+            type="primary"
+            icon={<RefreshCw size={13} />}
+            onClick={() => void refetchContent()}
+          >
             重试
           </Button>
         </div>
@@ -631,7 +747,10 @@ export function LogWorkbench({ source, title, canTail = true, autoTail = false, 
         visible={gotoVisible}
         closeOnEsc
         onCancel={() => setGotoVisible(false)}
-        onOk={() => { handleGotoLine(); setGotoVisible(false); }}
+        onOk={() => {
+          handleGotoLine();
+          setGotoVisible(false);
+        }}
         okText="跳转"
         cancelText="取消"
         okButtonProps={{ disabled: !gotoValue }}
@@ -641,7 +760,10 @@ export function LogWorkbench({ source, title, canTail = true, autoTail = false, 
           max={Math.max(1, rawLines.length)}
           value={gotoValue ?? undefined}
           onChange={(v) => setGotoValue(Number(v) || null)}
-          onEnterPress={() => { handleGotoLine(); setGotoVisible(false); }}
+          onEnterPress={() => {
+            handleGotoLine();
+            setGotoVisible(false);
+          }}
           placeholder={`1 - ${rawLines.length}`}
           style={{ width: '100%' }}
         />

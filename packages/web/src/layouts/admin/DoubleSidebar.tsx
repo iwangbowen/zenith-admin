@@ -50,7 +50,10 @@ export function DoubleSidebar({
   const decoratedSubItems = useMemo(() => decorateNavItemsWithBadges(doubleSubItems), [doubleSubItems]);
   const showRailText = railStyle === 'icon-text';
   return (
-    <aside ref={sidebarRef} className={`admin-sidebar admin-sidebar--double admin-sidebar--double-${railStyle}${doubleSubItems.length === 0 ? ' admin-sidebar--double-no-sub' : ''}${stickyNavClass}${darkClassName}`}>
+    <aside
+      ref={sidebarRef}
+      className={`admin-sidebar admin-sidebar--double admin-sidebar--double-${railStyle}${doubleSubItems.length === 0 ? ' admin-sidebar--double-no-sub' : ''}${stickyNavClass}${darkClassName}`}
+    >
       <ConfigProvider getPopupContainer={getPopupContainer}>
         {/* Left rail：仅图标时名称只走 Tooltip / aria-label */}
         <div className="double-sidebar__rail">
@@ -81,7 +84,9 @@ export function DoubleSidebar({
                         <Badge count={item.badge.count} overflowCount={item.badge.overflowCount ?? 99} type="danger">
                           {item.icon}
                         </Badge>
-                      ) : item.icon}
+                      ) : (
+                        item.icon
+                      )}
                     </span>
                     {showRailText && <span className="double-sidebar__rail-label">{item.text}</span>}
                   </button>

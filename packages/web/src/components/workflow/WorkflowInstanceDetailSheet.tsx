@@ -30,15 +30,12 @@ export default function WorkflowInstanceDetailSheet({
   }, [visible, instanceId]);
 
   return (
-    <WorkflowSideSheet
-      title={title}
-      visible={visible}
-      onCancel={onClose}
-      variant="split"
-    >
+    <WorkflowSideSheet title={title} visible={visible} onCancel={onClose} variant="split">
       {/* 占位符只在首次加载时出现，后台 refetch 不能卸载面板（否则 Tabs 页签与面板内状态会重置） */}
       {loading && !data ? (
-        <div style={{ textAlign: 'center', padding: 40 }}><Spin /></div>
+        <div style={{ textAlign: 'center', padding: 40 }}>
+          <Spin />
+        </div>
       ) : (
         <WorkflowInstanceDetailPanel
           instance={data}

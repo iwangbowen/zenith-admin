@@ -14,8 +14,16 @@ import { buildWhere } from '../../../lib/where-helpers';
  */
 export function laterActivationsWhere(instanceId: number, activationId: string): SQL {
   const scope = tenantScope(workflowNodeActivations);
-  const enteredAt = db.select({ at: workflowNodeActivations.createdAt }).from(workflowNodeActivations)
-    .where(buildWhere(eq(workflowNodeActivations.id, activationId), eq(workflowNodeActivations.instanceId, instanceId), scope));
+  const enteredAt = db
+    .select({ at: workflowNodeActivations.createdAt })
+    .from(workflowNodeActivations)
+    .where(
+      buildWhere(
+        eq(workflowNodeActivations.id, activationId),
+        eq(workflowNodeActivations.instanceId, instanceId),
+        scope,
+      ),
+    );
   return buildWhere(
     eq(workflowNodeActivations.instanceId, instanceId),
     scope,

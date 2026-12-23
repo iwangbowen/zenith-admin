@@ -24,14 +24,21 @@ export function useMyAsyncTasks(options: UseMyAsyncTasksOptions = {}) {
   const taskTypesKey = options.taskTypes?.join(',') ?? '';
   const queryClient = useQueryClient();
   const [manualLoading, setManualLoading] = useState(false);
-  const queryKey = useMemo(() => ['async-tasks', 'mine', { pageSize, taskTypes: taskTypesKey }] as const, [pageSize, taskTypesKey]);
+  const queryKey = useMemo(
+    () => ['async-tasks', 'mine', { pageSize, taskTypes: taskTypesKey }] as const,
+    [pageSize, taskTypesKey],
+  );
 
   const tasksQuery = useQuery({
     queryKey,
     queryFn: async () => {
-      const data = await api(asyncTaskContract.mine, {
-        query: { page: 1, pageSize, taskTypes: options.taskTypes?.length ? options.taskTypes : undefined },
-      }, { silent: true });
+      const data = await api(
+        asyncTaskContract.mine,
+        {
+          query: { page: 1, pageSize, taskTypes: options.taskTypes?.length ? options.taskTypes : undefined },
+        },
+        { silent: true },
+      );
       return data.list;
     },
     refetchInterval: (query) =>
@@ -40,20 +47,26 @@ export function useMyAsyncTasks(options: UseMyAsyncTasksOptions = {}) {
   const tasks = tasksQuery.data ?? [];
   const { refetch, isLoading } = tasksQuery;
 
-  const refresh = useCallback(async (opts?: { silent?: boolean }) => {
-    if (!opts?.silent) setManualLoading(true);
-    try {
-      await refetch();
-    } finally {
-      if (!opts?.silent) setManualLoading(false);
-    }
-  }, [refetch]);
+  const refresh = useCallback(
+    async (opts?: { silent?: boolean }) => {
+      if (!opts?.silent) setManualLoading(true);
+      try {
+        await refetch();
+      } finally {
+        if (!opts?.silent) setManualLoading(false);
+      }
+    },
+    [refetch],
+  );
 
   useWebSocket(
-    useCallback((message: WsMessage) => {
-      if (message.type !== 'task:changed') return;
-      void queryClient.invalidateQueries({ queryKey, exact: true }, { cancelRefetch: false });
-    }, [queryClient, queryKey]),
+    useCallback(
+      (message: WsMessage) => {
+        if (message.type !== 'task:changed') return;
+        void queryClient.invalidateQueries({ queryKey, exact: true }, { cancelRefetch: false });
+      },
+      [queryClient, queryKey],
+    ),
   );
 
   // 轮询兜底：仅当存在进行中任务时轮询（Demo 模式无 WS，全靠这里驱动进度）

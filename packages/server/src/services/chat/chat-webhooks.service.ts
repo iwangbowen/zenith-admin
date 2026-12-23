@@ -18,7 +18,14 @@ import { rethrowPgUniqueViolation } from '../../lib/db-errors';
 import { keywordCondition } from '../../lib/where-helpers';
 import { HTTPException } from 'hono/http-exception';
 import type { QueryOutputOf } from '@zenith/shared/core';
-import { chatBotContract, type ChatWebhook, type CreateChatWebhookInput, type UpdateChatWebhookInput, type ChatWebhookPayloadInput, type ChatMessageExtra } from '@zenith/shared/chat';
+import {
+  chatBotContract,
+  type ChatWebhook,
+  type CreateChatWebhookInput,
+  type UpdateChatWebhookInput,
+  type ChatWebhookPayloadInput,
+  type ChatMessageExtra,
+} from '@zenith/shared/chat';
 import { postBotMessage } from './chat.service';
 
 const TOKEN_PREFIX = 'cwh_';
@@ -53,7 +60,10 @@ function redactWebhookToken(webhook: ChatWebhook) {
   return {
     ...webhook,
     token: webhook.token ? '[REDACTED]' : '',
-    webhookUrl: webhook.webhookUrl.replace(/\/api\/public\/chat\/webhook\/[^/]+$/, '/api/public/chat/webhook/[REDACTED]'),
+    webhookUrl: webhook.webhookUrl.replace(
+      /\/api\/public\/chat\/webhook\/[^/]+$/,
+      '/api/public/chat/webhook/[REDACTED]',
+    ),
   };
 }
 
@@ -73,20 +83,24 @@ export async function listChatWebhooks(q: QueryOutputOf<typeof chatBotContract.l
     page,
     pageSize,
     count: () => db.$count(chatWebhooks, where),
-    rows: () => db.query.chatWebhooks.findMany({
-      where,
-      with: { conversation: { columns: { name: true } } },
-      orderBy: desc(chatWebhooks.id),
-      limit: pageSize,
-      offset: pageOffset(page, pageSize),
-    }),
+    rows: () =>
+      db.query.chatWebhooks.findMany({
+        where,
+        with: { conversation: { columns: { name: true } } },
+        orderBy: desc(chatWebhooks.id),
+        limit: pageSize,
+        offset: pageOffset(page, pageSize),
+      }),
     map: (r) => mapChatWebhook(r, r.conversation?.name ?? null),
   });
 }
 
 export async function getChatWebhookBeforeAudit(id: number) {
   const row = await getWebhookOr404(id);
-  const conv = await db.query.chatConversations.findFirst({ where: eq(chatConversations.id, row.conversationId), columns: { name: true } });
+  const conv = await db.query.chatConversations.findFirst({
+    where: eq(chatConversations.id, row.conversationId),
+    columns: { name: true },
+  });
   return redactWebhookToken(mapChatWebhook(row, conv?.name ?? null));
 }
 
@@ -98,16 +112,22 @@ export async function createChatWebhook(input: CreateChatWebhookInput): Promise<
   await ensureConversationExists(input.conversationId);
   const me = currentUser();
   try {
-    const [row] = await db.insert(chatWebhooks).values({
-      name: input.name,
-      avatar: input.avatar ?? null,
-      description: input.description ?? null,
-      conversationId: input.conversationId,
-      enabled: input.enabled ?? true,
-      token: generateToken(),
-      tenantId: me.tenantId,
-    }).returning();
-    const conv = await db.query.chatConversations.findFirst({ where: eq(chatConversations.id, row.conversationId), columns: { name: true } });
+    const [row] = await db
+      .insert(chatWebhooks)
+      .values({
+        name: input.name,
+        avatar: input.avatar ?? null,
+        description: input.description ?? null,
+        conversationId: input.conversationId,
+        enabled: input.enabled ?? true,
+        token: generateToken(),
+        tenantId: me.tenantId,
+      })
+      .returning();
+    const conv = await db.query.chatConversations.findFirst({
+      where: eq(chatConversations.id, row.conversationId),
+      columns: { name: true },
+    });
     return mapChatWebhook(row, conv?.name ?? null);
   } catch (err) {
     rethrowPgUniqueViolation(err, '令牌冲突，请重试');
@@ -122,20 +142,34 @@ async function getWebhookOr404(id: number): Promise<WebhookRow> {
 
 export async function updateChatWebhook(id: number, input: UpdateChatWebhookInput): Promise<ChatWebhook> {
   await getWebhookOr404(id);
-  const [row] = await db.update(chatWebhooks).set({
-    ...(input.name === undefined ? {} : { name: input.name }),
-    ...(input.avatar === undefined ? {} : { avatar: input.avatar }),
-    ...(input.description === undefined ? {} : { description: input.description }),
-    ...(input.enabled === undefined ? {} : { enabled: input.enabled }),
-  }).where(eq(chatWebhooks.id, id)).returning();
-  const conv = await db.query.chatConversations.findFirst({ where: eq(chatConversations.id, row.conversationId), columns: { name: true } });
+  const [row] = await db
+    .update(chatWebhooks)
+    .set({
+      ...(input.name === undefined ? {} : { name: input.name }),
+      ...(input.avatar === undefined ? {} : { avatar: input.avatar }),
+      ...(input.description === undefined ? {} : { description: input.description }),
+      ...(input.enabled === undefined ? {} : { enabled: input.enabled }),
+    })
+    .where(eq(chatWebhooks.id, id))
+    .returning();
+  const conv = await db.query.chatConversations.findFirst({
+    where: eq(chatConversations.id, row.conversationId),
+    columns: { name: true },
+  });
   return mapChatWebhook(row, conv?.name ?? null);
 }
 
 export async function regenerateChatWebhookToken(id: number): Promise<ChatWebhook> {
   await getWebhookOr404(id);
-  const [row] = await db.update(chatWebhooks).set({ token: generateToken() }).where(eq(chatWebhooks.id, id)).returning();
-  const conv = await db.query.chatConversations.findFirst({ where: eq(chatConversations.id, row.conversationId), columns: { name: true } });
+  const [row] = await db
+    .update(chatWebhooks)
+    .set({ token: generateToken() })
+    .where(eq(chatWebhooks.id, id))
+    .returning();
+  const conv = await db.query.chatConversations.findFirst({
+    where: eq(chatConversations.id, row.conversationId),
+    columns: { name: true },
+  });
   return mapChatWebhook(row, conv?.name ?? null);
 }
 

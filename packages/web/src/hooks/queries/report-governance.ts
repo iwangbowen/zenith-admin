@@ -25,7 +25,11 @@ const silent = { requestOptions: { silent: true } } as const;
  * 治理页面之外真正展示这些字段的是所有者域的列表与详情，以及跨类型汇总 ownerName / lifecycleStatus 的资产目录。
  * 只按资源类型触达对应域，其余六类资源与治理列表自身都不在此处失效。
  */
-export function invalidateGovernedReportResource(qc: QueryClient, resourceType: ReportResourceType, resourceId: number) {
+export function invalidateGovernedReportResource(
+  qc: QueryClient,
+  resourceType: ReportResourceType,
+  resourceId: number,
+) {
   switch (resourceType) {
     case 'datasource':
       void qc.invalidateQueries({ queryKey: reportDatasourceKeys.lists });
@@ -84,19 +88,24 @@ export function useReportResourceAcls(params: ReportResourceAclParams, enabled =
 export function useGrantReportResourceAcl() {
   return useApiMutation(reportGovernanceContract.grantAcl, {
     ...silent,
-    invalidate: (qc, acl) => void qc.invalidateQueries({ queryKey: reportAclKeys.of(acl.resourceType, acl.resourceId) }),
+    invalidate: (qc, acl) =>
+      void qc.invalidateQueries({ queryKey: reportAclKeys.of(acl.resourceType, acl.resourceId) }),
   });
 }
 
 export function useUpdateReportResourceAcl() {
   return useApiMutation(reportGovernanceContract.updateAcl, {
     ...silent,
-    invalidate: (qc, acl) => void qc.invalidateQueries({ queryKey: reportAclKeys.of(acl.resourceType, acl.resourceId) }),
+    invalidate: (qc, acl) =>
+      void qc.invalidateQueries({ queryKey: reportAclKeys.of(acl.resourceType, acl.resourceId) }),
   });
 }
 
 export function useRevokeReportResourceAcl() {
-  return useApiMutation(reportGovernanceContract.revokeAcl, { ...silent, invalidate: (qc) => void qc.invalidateQueries({ queryKey: reportAclKeys.all }) });
+  return useApiMutation(reportGovernanceContract.revokeAcl, {
+    ...silent,
+    invalidate: (qc) => void qc.invalidateQueries({ queryKey: reportAclKeys.all }),
+  });
 }
 
 /** 权限检查是纯读操作，结果不进入缓存 */
@@ -126,19 +135,24 @@ export function useReportApprovalList(params: ReportApprovalListParams) {
 export function invalidateAfterReportApprovalDecision(qc: QueryClient, approval: ReportPublishApproval) {
   void qc.invalidateQueries({ queryKey: reportApprovalKeys.all });
   if (approval.status !== 'approved') return;
-  const touchesResource = approval.action === 'publish'
-    ? approval.resourceType === 'dashboard' || approval.resourceType === 'metric'
-    : approval.action === 'deprecate' && approval.resourceType === 'metric';
+  const touchesResource =
+    approval.action === 'publish'
+      ? approval.resourceType === 'dashboard' || approval.resourceType === 'metric'
+      : approval.action === 'deprecate' && approval.resourceType === 'metric';
   if (!touchesResource) return;
   invalidateGovernedReportResource(qc, approval.resourceType, approval.resourceId);
-  if (approval.resourceType === 'dashboard') void qc.invalidateQueries({ queryKey: reportDashboardKeys.dataOf(approval.resourceId) });
+  if (approval.resourceType === 'dashboard')
+    void qc.invalidateQueries({ queryKey: reportDashboardKeys.dataOf(approval.resourceId) });
   // 指标下拉源按生命周期状态过滤
   if (approval.resourceType === 'metric') void qc.invalidateQueries({ queryKey: reportMetricKeys.lookup });
 }
 
 /** 申请 / 取消只新增或改写审批记录本身 */
 export function useCreateReportApproval() {
-  return useApiMutation(reportGovernanceContract.createApproval, { ...silent, invalidate: (qc) => void qc.invalidateQueries({ queryKey: reportApprovalKeys.all }) });
+  return useApiMutation(reportGovernanceContract.createApproval, {
+    ...silent,
+    invalidate: (qc) => void qc.invalidateQueries({ queryKey: reportApprovalKeys.all }),
+  });
 }
 
 export function useDecideReportApproval() {
@@ -149,7 +163,10 @@ export function useDecideReportApproval() {
 }
 
 export function useCancelReportApproval() {
-  return useApiMutation(reportGovernanceContract.cancelApproval, { ...silent, invalidate: (qc) => void qc.invalidateQueries({ queryKey: reportApprovalKeys.all }) });
+  return useApiMutation(reportGovernanceContract.cancelApproval, {
+    ...silent,
+    invalidate: (qc) => void qc.invalidateQueries({ queryKey: reportApprovalKeys.all }),
+  });
 }
 
 // ─── 资源转移 ───────────────────────────────────────────────────────────────
@@ -174,7 +191,10 @@ export function invalidateAfterReportTransferDecision(qc: QueryClient, transfer:
 
 /** 申请 / 取消只新增或改写转移记录本身 */
 export function useCreateReportTransfer() {
-  return useApiMutation(reportGovernanceContract.createTransfer, { ...silent, invalidate: (qc) => void qc.invalidateQueries({ queryKey: reportTransferKeys.all }) });
+  return useApiMutation(reportGovernanceContract.createTransfer, {
+    ...silent,
+    invalidate: (qc) => void qc.invalidateQueries({ queryKey: reportTransferKeys.all }),
+  });
 }
 
 export function useDecideReportTransfer() {
@@ -185,7 +205,10 @@ export function useDecideReportTransfer() {
 }
 
 export function useCancelReportTransfer() {
-  return useApiMutation(reportGovernanceContract.cancelTransfer, { ...silent, invalidate: (qc) => void qc.invalidateQueries({ queryKey: reportTransferKeys.all }) });
+  return useApiMutation(reportGovernanceContract.cancelTransfer, {
+    ...silent,
+    invalidate: (qc) => void qc.invalidateQueries({ queryKey: reportTransferKeys.all }),
+  });
 }
 
 // ─── 环境 ───────────────────────────────────────────────────────────────────
@@ -226,7 +249,10 @@ export function useSaveReportEnvironment() {
 
 /** 服务端拒绝删除已有发布历史的环境，因此删除只影响环境列表 */
 export function useDeleteReportEnvironment() {
-  return useApiMutation(reportEnvironmentContract.remove, { ...silent, invalidate: (qc) => void qc.invalidateQueries({ queryKey: reportEnvironmentKeys.all }) });
+  return useApiMutation(reportEnvironmentContract.remove, {
+    ...silent,
+    invalidate: (qc) => void qc.invalidateQueries({ queryKey: reportEnvironmentKeys.all }),
+  });
 }
 
 // ─── 资源发布 ───────────────────────────────────────────────────────────────
@@ -237,9 +263,15 @@ export function useReportPromotionList(params: ReportPromotionListParams) {
 
 /** 创建 / 流转（审批、部署、取消、回滚）只改发布记录自身的状态与快照，不改写资源 */
 export function useCreateReportPromotion() {
-  return useApiMutation(reportEnvironmentContract.createPromotion, { ...silent, invalidate: (qc) => void qc.invalidateQueries({ queryKey: reportPromotionKeys.all }) });
+  return useApiMutation(reportEnvironmentContract.createPromotion, {
+    ...silent,
+    invalidate: (qc) => void qc.invalidateQueries({ queryKey: reportPromotionKeys.all }),
+  });
 }
 
 export function useTransitionReportPromotion() {
-  return useApiMutation(reportEnvironmentContract.transitionPromotion, { ...silent, invalidate: (qc) => void qc.invalidateQueries({ queryKey: reportPromotionKeys.all }) });
+  return useApiMutation(reportEnvironmentContract.transitionPromotion, {
+    ...silent,
+    invalidate: (qc) => void qc.invalidateQueries({ queryKey: reportPromotionKeys.all }),
+  });
 }

@@ -24,14 +24,16 @@ export interface ImpersonationMarker {
 function isMarker(value: unknown): value is ImpersonationMarker {
   if (typeof value !== 'object' || value === null) return false;
   const v = value as Record<string, unknown>;
-  return typeof v.impersonationId === 'number'
-    && typeof v.operatorUserId === 'number'
-    && typeof v.operatorUsername === 'string'
-    && typeof v.targetUserId === 'number'
-    && typeof v.targetUsername === 'string'
-    && typeof v.targetNickname === 'string'
-    && typeof v.readOnly === 'boolean'
-    && typeof v.expiresAt === 'string';
+  return (
+    typeof v.impersonationId === 'number' &&
+    typeof v.operatorUserId === 'number' &&
+    typeof v.operatorUsername === 'string' &&
+    typeof v.targetUserId === 'number' &&
+    typeof v.targetUsername === 'string' &&
+    typeof v.targetNickname === 'string' &&
+    typeof v.readOnly === 'boolean' &&
+    typeof v.expiresAt === 'string'
+  );
 }
 
 export function readImpersonationMarker(): ImpersonationMarker | null {

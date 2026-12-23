@@ -36,7 +36,7 @@ const MOCK_METHOD_STATS = [
 ];
 
 // Simulate realistic hourly traffic (night low, morning spike, noon drop, afternoon high)
-const MOCK_HOURLY_BASE = [1,1,0,0,1,2,5,18,32,38,35,28,22,30,36,40,38,34,28,20,14,9,5,3];
+const MOCK_HOURLY_BASE = [1, 1, 0, 0, 1, 2, 5, 18, 32, 38, 35, 28, 22, 30, 36, 40, 38, 34, 28, 20, 14, 9, 5, 3];
 
 const MOCK_SLOW_PATHS = [
   { path: '/api/reports/export', avgMs: 1240, maxMs: 4820 },
@@ -51,13 +51,21 @@ const MOCK_SLOW_PATHS = [
   { path: '/api/departments', avgMs: 60, maxMs: 150 },
 ];
 
-function buildMockDailyStats(days: number): { date: string; count: number; successCount: number; failCount: number; avgMs: number | null }[] {
+function buildMockDailyStats(
+  days: number,
+): { date: string; count: number; successCount: number; failCount: number; avgMs: number | null }[] {
   const today = dayjs().startOf('day');
   return Array.from({ length: days }, (_, i) => {
     const date = mockDate(today.subtract(days - 1 - i, 'day').valueOf());
     const total = i === days - 1 ? 12 : Math.floor(Math.random() * 40 + 5);
     const failCount = Math.floor(total * (0.02 + Math.random() * 0.06));
-    return { date, count: total, successCount: total - failCount, failCount, avgMs: Math.round(60 + Math.random() * 180) };
+    return {
+      date,
+      count: total,
+      successCount: total - failCount,
+      failCount,
+      avgMs: Math.round(60 + Math.random() * 180),
+    };
   });
 }
 
@@ -75,24 +83,32 @@ export const operationLogsHandlers = [
       if (username && log.username && !log.username.includes(username)) return false;
       if (module && log.module && !log.module.includes(module)) return false;
       if (ip && log.ip && !log.ip.includes(ip)) return false;
-      if (content && !(
-        log.beforeData?.toLowerCase().includes(content)
-        || log.afterData?.toLowerCase().includes(content)
-        || log.requestBody?.toLowerCase().includes(content)
-      )) return false;
+      if (
+        content &&
+        !(
+          log.beforeData?.toLowerCase().includes(content) ||
+          log.afterData?.toLowerCase().includes(content) ||
+          log.requestBody?.toLowerCase().includes(content)
+        )
+      )
+        return false;
       if (minDurationMs !== null && (log.durationMs === null || log.durationMs < minDurationMs)) return false;
       if (maxDurationMs !== null && (log.durationMs === null || log.durationMs > maxDurationMs)) return false;
       return true;
     });
     if (query.sortBy === 'createdAt' || query.sortBy === 'durationMs') {
       const direction = query.sortOrder === 'asc' ? 1 : -1;
-      const value = (log: (typeof list)[number]) => query.sortBy === 'durationMs' ? log.durationMs : log.createdAt;
+      const value = (log: (typeof list)[number]) => (query.sortBy === 'durationMs' ? log.durationMs : log.createdAt);
       list.sort((a, b) => {
         const [va, vb] = [value(a), value(b)];
         if (va == null && vb == null) return b.id - a.id;
         if (va == null) return 1;
         if (vb == null) return -1;
-        return direction * (typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb))) || b.id - a.id;
+        return (
+          direction *
+            (typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb))) ||
+          b.id - a.id
+        );
       });
     }
     return ok(paginate(list));
@@ -115,7 +131,9 @@ export const operationLogsHandlers = [
         maxMs: Math.round(avgMs * (1.5 + Math.random() * 2)),
         count: Math.round(m.count * scale * (0.8 + Math.random() * 0.4)),
       };
-    }).sort((a, b) => b.avgMs - a.avgMs).slice(0, 10);
+    })
+      .sort((a, b) => b.avgMs - a.avgMs)
+      .slice(0, 10);
 
     const userStats = MOCK_USER_STATS.map((u) => ({
       username: u.username,
@@ -160,10 +178,13 @@ export const operationLogsHandlers = [
       count: Math.round(20 * scale * (0.6 + Math.random() * 0.8)) + 1,
     }));
 
-    const failModuleStats = moduleStats.slice(0, 6).map((m) => ({
-      module: m.module,
-      count: Math.max(1, Math.round(m.count * 0.05 * (0.5 + Math.random()))),
-    })).sort((a, b) => b.count - a.count);
+    const failModuleStats = moduleStats
+      .slice(0, 6)
+      .map((m) => ({
+        module: m.module,
+        count: Math.max(1, Math.round(m.count * 0.05 * (0.5 + Math.random()))),
+      }))
+      .sort((a, b) => b.count - a.count);
 
     // 用户 × 模块交叉流向：按双方权重派生
     const userModuleFlows = userStats.flatMap((u) =>
@@ -208,10 +229,7 @@ export const operationLogsHandlers = [
 
   mock(operationLogContract.clean, ({ query, ok }) => {
     const cutoff = new Date(Date.now() - (query.days ?? 180) * 24 * 3600 * 1000);
-    const deleted = removeWhere(
-      mockOperationLogs,
-      (log) => query.days === 0 || new Date(log.createdAt) < cutoff,
-    );
+    const deleted = removeWhere(mockOperationLogs, (log) => query.days === 0 || new Date(log.createdAt) < cutoff);
     return ok(null, `共删除 ${deleted} 条操作日志`);
   }),
 ];

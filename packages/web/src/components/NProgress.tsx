@@ -64,9 +64,7 @@ export default function NProgress() {
       style={{
         transform: `scaleX(${progress / 100})`,
         opacity: progress === 100 ? 0 : 1,
-        transition: progress === 100
-          ? 'transform 0.1s ease, opacity 0.3s ease'
-          : 'transform 0.2s ease',
+        transition: progress === 100 ? 'transform 0.1s ease, opacity 0.3s ease' : 'transform 0.2s ease',
       }}
     />
   );

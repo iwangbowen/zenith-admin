@@ -6,7 +6,13 @@ import { memberCheckins, memberCoupons, memberPointBatches, memberPointTransacti
 import type { DbTransaction } from '../../db/types';
 import { runMemberLifecycleReminders } from './member-lifecycle-reminders.service';
 
-const mocks = vi.hoisted(() => ({ settings: vi.fn(), notify: vi.fn(), scan: vi.fn(), select: vi.fn(), transaction: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  settings: vi.fn(),
+  notify: vi.fn(),
+  scan: vi.fn(),
+  select: vi.fn(),
+  transaction: vi.fn(),
+}));
 vi.mock('../../db', () => ({ db: { select: mocks.scan, transaction: mocks.transaction } }));
 vi.mock('../../lib/settings', () => ({ getSettings: mocks.settings }));
 vi.mock('../messaging/notification-outbox.service', () => ({ notifyWithin: mocks.notify }));
@@ -42,7 +48,8 @@ describe('会员生命周期模板', () => {
   it('所有模板关闭时不扫描或入队', async () => {
     mocks.settings.mockResolvedValue({ onboardingReminderDays: 0, expiryReminderDays: 0 });
     await expect(runMemberLifecycleReminders(now)).resolves.toEqual({
-      onboarding: { queued: 0, failed: 0 }, expiry: { queued: 0, failed: 0 },
+      onboarding: { queued: 0, failed: 0 },
+      expiry: { queued: 0, failed: 0 },
     });
     expect(db.select).not.toHaveBeenCalled();
     expect(mocks.notify).not.toHaveBeenCalled();
@@ -57,8 +64,11 @@ describe('会员生命周期模板', () => {
       const exchanges = chain();
       mocks.scan.mockReturnValueOnce(sc).mockReturnValueOnce(chain()).mockReturnValueOnce(chain());
       const lock = chain([{ id: recipient.id, createdAt }]);
-      mocks.select.mockReturnValueOnce(lock).mockReturnValueOnce(chain(activated ? [] : [recipient]))
-        .mockReturnValueOnce(checkins).mockReturnValueOnce(exchanges);
+      mocks.select
+        .mockReturnValueOnce(lock)
+        .mockReturnValueOnce(chain(activated ? [] : [recipient]))
+        .mockReturnValueOnce(checkins)
+        .mockReturnValueOnce(exchanges);
       mocks.notify.mockResolvedValueOnce(index === 0 ? 1 : null);
       const result = await runMemberLifecycleReminders(now);
       expect(result.onboarding).toEqual({ queued: index === 0 ? 1 : 0, failed: 0 });
@@ -67,7 +77,8 @@ describe('会员生命周期模板', () => {
       expect(exchanges.from).toHaveBeenCalledWith(memberPointTransactions);
     }
     const expected = expect.objectContaining({
-      tenantId: 7, recipients: [{ type: 'member', id: 21 }],
+      tenantId: 7,
+      recipients: [{ type: 'member', id: 21 }],
       dedupeKey: 'member-onboarding:21:2026-11-29T03:00:00.000Z',
     });
     expect(mocks.notify).toHaveBeenCalledTimes(2);
@@ -77,13 +88,20 @@ describe('会员生命周期模板', () => {
 
   it('卡券和积分按最近到期日合并，已注销的扫描候选不入队', async () => {
     mocks.settings.mockResolvedValue({ onboardingReminderDays: 0, expiryReminderDays: 7 });
-    mocks.scan.mockReturnValueOnce(chain([recipient, { id: 22, tenantId: 7 }])).mockReturnValueOnce(chain()).mockReturnValueOnce(chain());
+    mocks.scan
+      .mockReturnValueOnce(chain([recipient, { id: 22, tenantId: 7 }]))
+      .mockReturnValueOnce(chain())
+      .mockReturnValueOnce(chain());
     const active = chain([recipient]);
     const points = chain([{ date: '2026-12-06', total: 40 }]);
     const coupons = chain([{ date: '2026-12-06' }]);
     const couponSnapshot = chain([{ id: 8 }, { id: 14 }]);
-    mocks.select.mockReturnValueOnce(active).mockReturnValueOnce(points).mockReturnValueOnce(coupons)
-      .mockReturnValueOnce(couponSnapshot).mockReturnValueOnce(chain());
+    mocks.select
+      .mockReturnValueOnce(active)
+      .mockReturnValueOnce(points)
+      .mockReturnValueOnce(coupons)
+      .mockReturnValueOnce(couponSnapshot)
+      .mockReturnValueOnce(chain());
 
     expect((await runMemberLifecycleReminders(now)).expiry).toEqual({ queued: 1, failed: 0 });
     expect(active.from).toHaveBeenCalledWith(members);
@@ -91,8 +109,13 @@ describe('会员生命周期模板', () => {
     expect(coupons.from).toHaveBeenCalledWith(memberCoupons);
     expect(dialect.sqlToQuery(active.where.mock.calls[0][0]!).sql).toContain('"deactivation_requested_at" is null');
     expect(mocks.notify).toHaveBeenCalledTimes(1);
-    expect(mocks.notify).toHaveBeenCalledWith(tx, 'member.lifecycle.expiring', expect.objectContaining({
-      dedupeKey: 'member-expiry:21:2026-12-06', vars: { expiresOn: '2026-12-06', assets: '40 积分及2 张优惠券', couponIds: [8, 14] },
-    }));
+    expect(mocks.notify).toHaveBeenCalledWith(
+      tx,
+      'member.lifecycle.expiring',
+      expect.objectContaining({
+        dedupeKey: 'member-expiry:21:2026-12-06',
+        vars: { expiresOn: '2026-12-06', assets: '40 积分及2 张优惠券', couponIds: [8, 14] },
+      }),
+    );
   });
 });

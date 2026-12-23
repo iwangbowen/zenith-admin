@@ -9,7 +9,7 @@ import { buildListResult } from '../../lib/list-query';
 import { requireFirstRow } from '../../lib/db-assert';
 import { buildWhere, dateRangeConditions, withPagination, keywordCondition } from '../../lib/where-helpers';
 import { getSettings } from '../../lib/settings';
-import { localDate } from "../../lib/datetime-sql";
+import { localDate } from '../../lib/datetime-sql';
 
 export interface CreateRecordingInput {
   title: string;
@@ -21,9 +21,15 @@ export interface CreateRecordingInput {
 }
 
 type RecordingRow = {
-  id: number; title: string; userId: number; shell: string | null;
-  cols: number; rows: number; duration: number;
-  createdAt: Date; updatedAt: Date;
+  id: number;
+  title: string;
+  userId: number;
+  shell: string | null;
+  cols: number;
+  rows: number;
+  duration: number;
+  createdAt: Date;
+  updatedAt: Date;
   nickname?: string | null;
   sizeBytes?: number | string | null;
   commandCount?: number | null;
@@ -93,7 +99,10 @@ export async function listRecordings(params: QueryOutputOf<typeof terminalRecord
   const { page, pageSize, keyword, operatorUserId, startTime, endTime } = params;
   const direction = params.sortOrder === 'asc' ? asc : desc;
   const orderBy = params.sortBy
-    ? [sql`${direction(params.sortBy === 'commandCount' ? commandCountExpr : terminalRecordings[params.sortBy])} nulls last`, desc(terminalRecordings.id)]
+    ? [
+        sql`${direction(params.sortBy === 'commandCount' ? commandCountExpr : terminalRecordings[params.sortBy])} nulls last`,
+        desc(terminalRecordings.id),
+      ]
     : [desc(terminalRecordings.createdAt), desc(terminalRecordings.id)];
   const where = buildWhere(
     keywordCondition(keyword, [terminalRecordings.title], 'ilike'),

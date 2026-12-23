@@ -24,7 +24,10 @@ const columns: ExportColumn[] = [
   { key: 'expireAt', header: '过期时间', width: 22, type: 'datetime' },
 ];
 
-export const memberCouponRecordsExportDefinition = defineExport<Query & Record<string, unknown>, Record<string, unknown>>({
+export const memberCouponRecordsExportDefinition = defineExport<
+  Query & Record<string, unknown>,
+  Record<string, unknown>
+>({
   entity: 'member.coupon-records',
   moduleName: '优惠券',
   filenamePrefix: '领券记录',
@@ -38,17 +41,18 @@ export const memberCouponRecordsExportDefinition = defineExport<Query & Record<s
   streamRows: async (query) => {
     const where = buildMemberCouponWhere(query);
     return batchIterable(async (limit, offset) => {
-      const rows = await db.select({
-        id: memberCoupons.id,
-        couponName: coupons.name,
-        code: memberCoupons.code,
-        memberId: memberCoupons.memberId,
-        memberName: members.nickname,
-        status: memberCoupons.status,
-        receivedAt: memberCoupons.receivedAt,
-        usedAt: memberCoupons.usedAt,
-        expireAt: memberCoupons.expireAt,
-      })
+      const rows = await db
+        .select({
+          id: memberCoupons.id,
+          couponName: coupons.name,
+          code: memberCoupons.code,
+          memberId: memberCoupons.memberId,
+          memberName: members.nickname,
+          status: memberCoupons.status,
+          receivedAt: memberCoupons.receivedAt,
+          usedAt: memberCoupons.usedAt,
+          expireAt: memberCoupons.expireAt,
+        })
         .from(memberCoupons)
         .leftJoin(coupons, eq(coupons.id, memberCoupons.couponId))
         .leftJoin(members, eq(members.id, memberCoupons.memberId))

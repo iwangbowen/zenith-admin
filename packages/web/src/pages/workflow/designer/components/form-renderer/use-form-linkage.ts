@@ -6,7 +6,11 @@ import type { RefObject } from 'react';
 import { Toast } from '@douyinfe/semi-ui';
 import type { FormApi } from '@douyinfe/semi-ui/lib/es/form';
 import type { WorkflowFormField } from '@zenith/shared/workflow';
-import { createWorkflowDerivedValueComputer, initializeWorkflowFormValues, stripWorkflowSerialNumberValues } from '@zenith/shared/workflow';
+import {
+  createWorkflowDerivedValueComputer,
+  initializeWorkflowFormValues,
+  stripWorkflowSerialNumberValues,
+} from '@zenith/shared/workflow';
 import { fetchWorkflowDataSourceRecord } from '@/hooks/queries/workflow-designer';
 import { getCascadeAllowedOptions } from './field-utils';
 import { createFormValuesStore } from './contexts';
@@ -21,7 +25,7 @@ function syncCascadeFields(api: FormApi, cascadeFields: WorkflowFormField[], nex
     const cur = next[f.key];
     if (cur === undefined || cur === null || cur === '') continue;
     if (Array.isArray(cur)) {
-      const filtered = cur.filter(v => allowed.includes(String(v)));
+      const filtered = cur.filter((v) => allowed.includes(String(v)));
       if (filtered.length !== cur.length) {
         api.setValue(f.key, filtered);
         Toast.info(`${f.label}已按父字段选项自动调整`);
@@ -43,14 +47,26 @@ interface UseFormLinkageOptions {
   onValueChange?: (values: Values) => void;
 }
 
-export function useFormLinkage({ fields, all, initValues, readOnly, formApiRef, onValueChange }: UseFormLinkageOptions) {
-  const [enrichedInitValues] = useState<Values>(() => stripWorkflowSerialNumberValues(fields, readOnly ? initValues ?? {} : initializeWorkflowFormValues(fields, initValues)));
+export function useFormLinkage({
+  fields,
+  all,
+  initValues,
+  readOnly,
+  formApiRef,
+  onValueChange,
+}: UseFormLinkageOptions) {
+  const [enrichedInitValues] = useState<Values>(() =>
+    stripWorkflowSerialNumberValues(
+      fields,
+      readOnly ? (initValues ?? {}) : initializeWorkflowFormValues(fields, initValues),
+    ),
+  );
 
   const [valuesStore] = useState(() => createFormValuesStore(enrichedInitValues));
   const applyingDerivedValues = useRef(false);
 
-  const cascadeFields = useMemo(() => all.filter(f => f.optionsFrom), [all]);
-  const autoFillFields = useMemo(() => all.filter(f => f.autoFill && f.autoFill.targets.length > 0), [all]);
+  const cascadeFields = useMemo(() => all.filter((f) => f.optionsFrom), [all]);
+  const autoFillFields = useMemo(() => all.filter((f) => f.autoFill && f.autoFill.targets.length > 0), [all]);
   const computeDerivedValues = useMemo(() => createWorkflowDerivedValueComputer(fields), [fields]);
   const previousComputer = useRef(readOnly ? undefined : computeDerivedValues);
 
@@ -68,7 +84,7 @@ export function useFormLinkage({ fields, all, initValues, readOnly, formApiRef, 
         if (!sourceField) continue;
         const raw = record[sourceField];
         if (raw === undefined) continue;
-        const tf = all.find(x => x.key === targetKey);
+        const tf = all.find((x) => x.key === targetKey);
         let val: unknown = raw;
         if (tf && (tf.type === 'number' || tf.type === 'amount')) {
           val = raw === '' || raw === null ? undefined : Number(raw);
@@ -101,10 +117,8 @@ export function useFormLinkage({ fields, all, initValues, readOnly, formApiRef, 
       for (const targetKey of f.autoFill.targets) {
         const raw = fillMap[targetKey];
         if (raw === undefined) continue;
-        const tf = all.find(x => x.key === targetKey);
-        const val = tf && (tf.type === 'number' || tf.type === 'amount')
-          ? (raw === '' ? undefined : Number(raw))
-          : raw;
+        const tf = all.find((x) => x.key === targetKey);
+        const val = tf && (tf.type === 'number' || tf.type === 'amount') ? (raw === '' ? undefined : Number(raw)) : raw;
         api.setValue(targetKey, val);
       }
     }
@@ -115,7 +129,10 @@ export function useFormLinkage({ fields, all, initValues, readOnly, formApiRef, 
     if (applyingDerivedValues.current) return;
     const prev = valuesStore.getSnapshot();
     const compute = readOnly ? undefined : computeDerivedValues;
-    const next = stripWorkflowSerialNumberValues(fields, compute ? compute(raw, compute === previousComputer.current ? prev : undefined) : raw);
+    const next = stripWorkflowSerialNumberValues(
+      fields,
+      compute ? compute(raw, compute === previousComputer.current ? prev : undefined) : raw,
+    );
     previousComputer.current = compute;
     valuesStore.update(next);
     const api = formApiRef.current;

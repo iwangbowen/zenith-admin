@@ -37,7 +37,10 @@ export interface JsSdkConfig {
 }
 
 /** 生成 JS-SDK wx.config 注入参数（对 jsapi_ticket + noncestr + timestamp + url 做 sha1 签名）。 */
-export async function buildJsSdkConfig(account: MpCredential & { id: number; appId: string }, url: string): Promise<JsSdkConfig> {
+export async function buildJsSdkConfig(
+  account: MpCredential & { id: number; appId: string },
+  url: string,
+): Promise<JsSdkConfig> {
   const ticket = await getJsapiTicket(account);
   const nonceStr = randomBytes(8).toString('hex');
   const timestamp = Math.floor(Date.now() / 1000);

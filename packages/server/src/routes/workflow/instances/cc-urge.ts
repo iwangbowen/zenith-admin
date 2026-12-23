@@ -4,7 +4,16 @@ import { setAuditAfterData, setAuditBeforeData } from '../../../middleware/guard
 import { defineContractRoute } from '../../../lib/contract-route';
 import { ErrorResponse, jsonContent, okBody } from '../../../lib/openapi-schemas';
 import { lazyService } from '../../../lib/lazy-service';
-const { getWorkflowInstanceBeforeAudit, urgeTask, listTaskUrges, listInstanceUrges, urgeInstance, addInstanceCc, markCcRead, forwardInstance } = lazyService(() => import('../../../services/workflow/workflow-instances.service'));
+const {
+  getWorkflowInstanceBeforeAudit,
+  urgeTask,
+  listTaskUrges,
+  listInstanceUrges,
+  urgeInstance,
+  addInstanceCc,
+  markCcRead,
+  forwardInstance,
+} = lazyService(() => import('../../../services/workflow/workflow-instances.service'));
 
 export const ccReadRoute = defineContractRoute(workflowInstanceContract.ccRead, {
   handler: async (c) => {

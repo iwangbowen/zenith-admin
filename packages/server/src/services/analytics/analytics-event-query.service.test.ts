@@ -46,14 +46,17 @@ describe('queryEvents — groupBy 白名单 + 属性注入防护 + tenantScope +
 
   it('rejects a groupBy dimension outside the whitelist (defense-in-depth even if the type system were bypassed)', async () => {
     select.mockReturnValue(makeChain([]));
-    await expect(queryEvents({ ...queryDefaults, groupBy: ['__proto__'] as unknown as AnalyticsEventQuery['groupBy'] })).rejects.toThrow(HTTPException);
+    await expect(
+      queryEvents({ ...queryDefaults, groupBy: ['__proto__'] as unknown as AnalyticsEventQuery['groupBy'] }),
+    ).rejects.toThrow(HTTPException);
     expect(select).not.toHaveBeenCalled();
   });
 
   it('rejects a property filter whose key fails the injection-safety regex', async () => {
     select.mockReturnValue(makeChain([]));
-    await expect(queryEvents({ ...queryDefaults, propertyFilters: [{ key: "x'; DROP TABLE t;--", op: 'eq', value: 1 }] }))
-      .rejects.toThrow(HTTPException);
+    await expect(
+      queryEvents({ ...queryDefaults, propertyFilters: [{ key: "x'; DROP TABLE t;--", op: 'eq', value: 1 }] }),
+    ).rejects.toThrow(HTTPException);
     expect(select).not.toHaveBeenCalled();
   });
 

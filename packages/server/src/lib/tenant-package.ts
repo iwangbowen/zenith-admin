@@ -18,7 +18,9 @@ import { onInvalidate, onInvalidationReset } from './invalidation-bus';
  */
 const FEATURE_SET_CACHE_TTL_MS = 60_000;
 
-const featureSets = new TtlCache<number, ReadonlySet<string> | null>(FEATURE_SET_CACHE_TTL_MS, { staleWhileRevalidate: false });
+const featureSets = new TtlCache<number, ReadonlySet<string> | null>(FEATURE_SET_CACHE_TTL_MS, {
+  staleWhileRevalidate: false,
+});
 
 /** 清空全部套餐功能集副本（监听重建 / 测试） */
 export function resetTenantPackageFeatureCache(): void {
@@ -66,7 +68,10 @@ async function loadFeatureSet(tenantId: number, executor: DbExecutor = db): Prom
  *
  * 结果经进程内副本读取（见上），返回的集合在调用方之间共享，只读。
  */
-export async function getTenantPackageFeatureSet(tenantId: number | null | undefined, executor?: DbExecutor): Promise<ReadonlySet<string> | null> {
+export async function getTenantPackageFeatureSet(
+  tenantId: number | null | undefined,
+  executor?: DbExecutor,
+): Promise<ReadonlySet<string> | null> {
   if (!config.multiTenantMode) return null;
   if (tenantId == null) return null;
   if (executor) return loadFeatureSet(tenantId, executor);

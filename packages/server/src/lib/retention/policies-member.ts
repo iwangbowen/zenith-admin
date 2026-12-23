@@ -1,6 +1,5 @@
 import type { RetentionPolicyDefinition } from './types';
 
-
 export const MEMBER_POLICIES: readonly RetentionPolicyDefinition[] = [
   // ── 会员中心 ───────────────────────────────────────────────────────────────
   {
@@ -21,5 +20,4 @@ export const MEMBER_POLICIES: readonly RetentionPolicyDefinition[] = [
     defaultDays: 365,
     description: '生日礼 / 券到期 / 积分变动等会员站内通知，与管理端站内信同保留口径。',
   },
-
 ];

@@ -37,16 +37,27 @@ export async function workflowHttp(url: string, opts: WorkflowHttpOptions = {}):
   await assertSafeWorkflowUrl(url);
   await markWorkflowExternalEffect(opts.method ?? 'GET', url);
   return httpRequest(url, {
-    ...opts, headers, signal, retries: 0,
-    ssrfProtection: true, ssrfAllowlist: workflowOutboundAllowlist(),
+    ...opts,
+    headers,
+    signal,
+    retries: 0,
+    ssrfProtection: true,
+    ssrfAllowlist: workflowOutboundAllowlist(),
   });
 }
 
-export function workflowHttpGet(url: string, opts: Omit<WorkflowHttpOptions, 'method' | 'body'> = {}): Promise<HttpResponse> {
+export function workflowHttpGet(
+  url: string,
+  opts: Omit<WorkflowHttpOptions, 'method' | 'body'> = {},
+): Promise<HttpResponse> {
   return workflowHttp(url, { ...opts, method: 'GET' });
 }
 
-export function workflowHttpPost(url: string, body: HttpRequestOptions['body'], opts: Omit<WorkflowHttpOptions, 'method' | 'body'> = {}): Promise<HttpResponse> {
+export function workflowHttpPost(
+  url: string,
+  body: HttpRequestOptions['body'],
+  opts: Omit<WorkflowHttpOptions, 'method' | 'body'> = {},
+): Promise<HttpResponse> {
   return workflowHttp(url, { ...opts, method: 'POST', body });
 }
 

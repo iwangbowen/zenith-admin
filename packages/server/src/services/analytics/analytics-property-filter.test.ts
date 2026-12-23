@@ -38,13 +38,15 @@ describe('PROPERTY_KEY_RE — 属性 key 白名单', () => {
 
 describe('buildJsonPropertyCondition — jsonb ->> key 安全比较', () => {
   it('rejects a key containing SQL injection payloads before ever touching the DB column', () => {
-    expect(() => buildJsonPropertyCondition(userEvents.properties, { key: "amount'; DROP TABLE users;--", op: 'eq', value: 1 }))
-      .toThrow(HTTPException);
+    expect(() =>
+      buildJsonPropertyCondition(userEvents.properties, { key: "amount'; DROP TABLE users;--", op: 'eq', value: 1 }),
+    ).toThrow(HTTPException);
   });
 
   it('rejects a jsonb-path-traversal-style key (e.g. attempting ->> chaining)', () => {
-    expect(() => buildJsonPropertyCondition(userEvents.properties, { key: 'a->>b', op: 'eq', value: 1 }))
-      .toThrow(HTTPException);
+    expect(() => buildJsonPropertyCondition(userEvents.properties, { key: 'a->>b', op: 'eq', value: 1 })).toThrow(
+      HTTPException,
+    );
   });
 
   it('binds eq comparison value as a parameter, never inlined into SQL text', () => {
@@ -72,26 +74,33 @@ describe('buildJsonPropertyCondition — jsonb ->> key 安全比较', () => {
   });
 
   it('in operator binds every array element as a separate parameter', () => {
-    const cond = buildJsonPropertyCondition(userEvents.properties, { key: 'tier', op: 'in', value: ['gold', 'platinum'] });
+    const cond = buildJsonPropertyCondition(userEvents.properties, {
+      key: 'tier',
+      op: 'in',
+      value: ['gold', 'platinum'],
+    });
     const { sql, params } = render(cond);
     expect(sql).toMatch(/IN \(\$\d+, \$\d+\)/);
     expect(params).toEqual(['tier', 'tier', 'gold', 'platinum']);
   });
 
   it('rejects an empty in-array', () => {
-    expect(() => buildJsonPropertyCondition(userEvents.properties, { key: 'tier', op: 'in', value: [] }))
-      .toThrow(HTTPException);
+    expect(() => buildJsonPropertyCondition(userEvents.properties, { key: 'tier', op: 'in', value: [] })).toThrow(
+      HTTPException,
+    );
   });
 
   it('rejects an in-array exceeding 100 elements', () => {
     const values = Array.from({ length: 101 }, (_, i) => `v${i}`);
-    expect(() => buildJsonPropertyCondition(userEvents.properties, { key: 'tier', op: 'in', value: values }))
-      .toThrow(HTTPException);
+    expect(() => buildJsonPropertyCondition(userEvents.properties, { key: 'tier', op: 'in', value: values })).toThrow(
+      HTTPException,
+    );
   });
 
   it('rejects an unsupported compare operator', () => {
-    expect(() => buildJsonPropertyCondition(userEvents.properties, { key: 'tier', op: 'contains' as never, value: 'x' }))
-      .toThrow(HTTPException);
+    expect(() =>
+      buildJsonPropertyCondition(userEvents.properties, { key: 'tier', op: 'contains' as never, value: 'x' }),
+    ).toThrow(HTTPException);
   });
 
   // GIN 索引可用性：属性过滤的实际瓶颈是「时间窗内逐行求值 jsonb 表达式」。
@@ -101,17 +110,23 @@ describe('buildJsonPropertyCondition — jsonb ->> key 安全比较', () => {
       const { sql } = render(buildJsonPropertyCondition(userEvents.properties, { key: 'tier', op, value: 1 }));
       expect(sql, `op=${op}`).toMatch(/"properties" \? \$\d+::text/);
     }
-    const { sql: inSql } = render(buildJsonPropertyCondition(userEvents.properties, { key: 'tier', op: 'in', value: ['a'] }));
+    const { sql: inSql } = render(
+      buildJsonPropertyCondition(userEvents.properties, { key: 'tier', op: 'in', value: ['a'] }),
+    );
     expect(inSql).toMatch(/"properties" \? \$\d+::text/);
   });
 
   it('omits the key-existence conjunct for neq — neq deliberately matches rows where the key is absent', () => {
-    const { sql } = render(buildJsonPropertyCondition(userEvents.properties, { key: 'tier', op: 'neq', value: 'gold' }));
+    const { sql } = render(
+      buildJsonPropertyCondition(userEvents.properties, { key: 'tier', op: 'neq', value: 'gold' }),
+    );
     expect(sql).not.toMatch(/"properties" \? \$\d+::text/);
   });
 
   it('applies the same key-existence optimisation to the user-profile properties column', () => {
-    const { sql } = render(buildJsonPropertyCondition(analyticsUserProfiles.properties, { key: 'city', op: 'eq', value: 'sh' }));
+    const { sql } = render(
+      buildJsonPropertyCondition(analyticsUserProfiles.properties, { key: 'city', op: 'eq', value: 'sh' }),
+    );
     expect(sql).toMatch(/"properties" \? \$\d+::text/);
   });
 });

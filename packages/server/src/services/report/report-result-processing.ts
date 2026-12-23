@@ -4,7 +4,10 @@ import { pageOffset } from '../../lib/pagination';
 
 export const PREVIEW_LIMIT = 100;
 export const MAX_LIMIT = 5000;
-export type ReportResultQueryOptions = Pick<ReportDatasetQueryOptions, 'limit' | 'page' | 'pageSize' | 'sortField' | 'sortOrder'>;
+export type ReportResultQueryOptions = Pick<
+  ReportDatasetQueryOptions,
+  'limit' | 'page' | 'pageSize' | 'sortField' | 'sortOrder'
+>;
 
 const collator = new Intl.Collator('zh-CN', { numeric: true });
 
@@ -54,7 +57,9 @@ export function applyInMemoryQuery(
       if (a === b) return 0;
       if (a === null || a === undefined) return 1;
       if (b === null || b === undefined) return -1;
-      return (typeof a === 'number' && typeof b === 'number' ? a - b : collator.compare(String(a), String(b))) * direction;
+      return (
+        (typeof a === 'number' && typeof b === 'number' ? a - b : collator.compare(String(a), String(b))) * direction
+      );
     });
   }
   // total 语义与实时 SQL 路径统一：仅分页请求返回满足条件的总行数，非分页恒为 null

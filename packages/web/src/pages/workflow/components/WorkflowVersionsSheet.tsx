@@ -12,7 +12,11 @@ import { createOperationColumn } from '@/components/ResponsiveTableActions';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import type { WorkflowDefinition, WorkflowDefinitionVersion, WorkflowVersionDiff } from '@zenith/shared/workflow';
 import WorkflowVersionDiffView from './WorkflowVersionDiffView';
-import { useRestoreWorkflowDefinitionVersion, useWorkflowDefinitionDiff, useWorkflowDefinitionVersions } from '@/hooks/queries/workflow-definitions';
+import {
+  useRestoreWorkflowDefinitionVersion,
+  useWorkflowDefinitionDiff,
+  useWorkflowDefinitionVersions,
+} from '@/hooks/queries/workflow-definitions';
 import { usePagination } from '@/hooks/usePagination';
 import { EMPTY_PLACEHOLDER, dateTimeColumn } from '@/utils/table-columns';
 
@@ -111,7 +115,15 @@ export default function WorkflowVersionsSheet({
     <WorkflowSideSheet title="历史版本" visible={visible} onCancel={onCancel} width={860}>
       {diff ? (
         <div>
-          <Button size="small" theme="borderless" icon={<ArrowLeft size={14} />} onClick={() => setDiff(null)} style={{ marginBottom: 8 }}>返回版本列表</Button>
+          <Button
+            size="small"
+            theme="borderless"
+            icon={<ArrowLeft size={14} />}
+            onClick={() => setDiff(null)}
+            style={{ marginBottom: 8 }}
+          >
+            返回版本列表
+          </Button>
           <WorkflowVersionDiffView diff={diff} />
         </div>
       ) : (
@@ -122,7 +134,9 @@ export default function WorkflowVersionsSheet({
               icon={<GitCompare size={14} />}
               disabled={selectedIds.length !== 2}
               onClick={compareSelected}
-            >对比所选两个版本</Button>
+            >
+              对比所选两个版本
+            </Button>
           </div>
           <ConfigurableTable
             columnSettingsKey="workflow-definition-versions"

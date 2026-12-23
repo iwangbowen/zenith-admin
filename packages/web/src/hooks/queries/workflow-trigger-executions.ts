@@ -7,7 +7,8 @@ export type WorkflowTriggerExecutionListParams = QueryOf<typeof workflowTriggerE
 
 export const workflowTriggerExecutionKeys = {
   lists: contractKey(workflowTriggerExecutionContract.list),
-  list: (params: WorkflowTriggerExecutionListParams) => contractKey(workflowTriggerExecutionContract.list, { query: params }),
+  list: (params: WorkflowTriggerExecutionListParams) =>
+    contractKey(workflowTriggerExecutionContract.list, { query: params }),
   detail: (id: number) => contractKey(workflowTriggerExecutionContract.detail, { params: { id } }),
 };
 
@@ -16,5 +17,9 @@ export function useWorkflowTriggerExecutionList(params: WorkflowTriggerExecution
 }
 
 export function useWorkflowTriggerExecutionDetail(id: number | null | undefined, enabled = true) {
-  return useApiQuery(workflowTriggerExecutionContract.detail, { params: { id: id ?? 0 } }, { enabled: enabled && !!id });
+  return useApiQuery(
+    workflowTriggerExecutionContract.detail,
+    { params: { id: id ?? 0 } },
+    { enabled: enabled && !!id },
+  );
 }

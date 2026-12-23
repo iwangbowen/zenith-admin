@@ -41,12 +41,16 @@ describe('listPolicyRows', () => {
 
     const result = await listPolicyRows('operation_logs', query);
 
-    expect(getTableRows).toHaveBeenCalledWith('public', 'operation_logs', expect.objectContaining({
-      page: 1,
-      pageSize: 20,
-      orderBy: 'created_at',
-      orderDir: 'desc',
-    }));
+    expect(getTableRows).toHaveBeenCalledWith(
+      'public',
+      'operation_logs',
+      expect.objectContaining({
+        page: 1,
+        pageSize: 20,
+        orderBy: 'created_at',
+        orderDir: 'desc',
+      }),
+    );
     expect(result).toMatchObject({ key: 'operation_logs', tableName: 'operation_logs', timeColumn: 'created_at' });
   });
 

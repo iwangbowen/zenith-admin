@@ -28,7 +28,9 @@ export function warmupOpenApiDoc(): void {
   worker.once('message', ({ json, gzip }: { json: string; gzip: Uint8Array }) => {
     // 懒生成可能已抢先完成，避免用旧结果覆盖（内容一致，纯防御）
     if (!getCachedOpenApiDoc()) setCachedOpenApiDoc(json, gzip);
-    logger.info(`[openapi] 文档预热完成（${Date.now() - startedAt}ms, 原文 ${Math.round(json.length / 1024)}kB / gzip ${Math.round(gzip.byteLength / 1024)}kB）`);
+    logger.info(
+      `[openapi] 文档预热完成（${Date.now() - startedAt}ms, 原文 ${Math.round(json.length / 1024)}kB / gzip ${Math.round(gzip.byteLength / 1024)}kB）`,
+    );
   });
   worker.once('error', (err) => {
     logger.warn('[openapi] 预热 worker 执行失败，首个文档请求将走懒生成', err);

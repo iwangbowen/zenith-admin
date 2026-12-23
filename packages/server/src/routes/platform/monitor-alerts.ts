@@ -6,7 +6,22 @@ import { okBody, validationHook } from '../../lib/openapi-schemas';
 
 import { mountCrud } from '../_crud';
 import { lazyService } from '../../lib/lazy-service';
-const { listRules, createRule, updateRule, deleteRule, deleteRules, setRuleEnabled, setRulesEnabled, listEvents, handleEvent, handleEvents, getAlertOverview, testRule, getMonitorAlertRuleBeforeAudit, getMonitorAlertEventBeforeAudit } = lazyService(() => import('../../services/platform/monitor-alert.service'));
+const {
+  listRules,
+  createRule,
+  updateRule,
+  deleteRule,
+  deleteRules,
+  setRuleEnabled,
+  setRulesEnabled,
+  listEvents,
+  handleEvent,
+  handleEvents,
+  getAlertOverview,
+  testRule,
+  getMonitorAlertRuleBeforeAudit,
+  getMonitorAlertEventBeforeAudit,
+} = lazyService(() => import('../../services/platform/monitor-alert.service'));
 
 const monitorAlertsRouter = new OpenAPIHono({ defaultHook: validationHook });
 
@@ -55,7 +70,9 @@ const ruleTest = defineContractRoute(monitorAlertContract.test, {
   handler: async (c) => c.json(okBody(await testRule(c.req.valid('param').id), '测试通知已发送'), 200),
 });
 
-mountCrud(monitorAlertsRouter, monitorAlertContract,
+mountCrud(
+  monitorAlertsRouter,
+  monitorAlertContract,
   {
     list: listRules,
     get: getMonitorAlertRuleBeforeAudit,

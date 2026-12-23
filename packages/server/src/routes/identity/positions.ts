@@ -7,7 +7,20 @@ import { defineScopeMembersRoute } from './_scope-members';
 
 import { mountCrud } from '../_crud';
 import { lazyService } from '../../lib/lazy-service';
-const { listAllPositions, listPositions, createPosition, updatePosition, deletePosition, batchDeletePositions, getPositionsBeforeAudit, getPositionBeforeAudit, getPosition, listPositionMembers, setPositionMembers, getPositionMembersBeforeAudit } = lazyService(() => import('../../services/identity/positions.service'));
+const {
+  listAllPositions,
+  listPositions,
+  createPosition,
+  updatePosition,
+  deletePosition,
+  batchDeletePositions,
+  getPositionsBeforeAudit,
+  getPositionBeforeAudit,
+  getPosition,
+  listPositionMembers,
+  setPositionMembers,
+  getPositionMembersBeforeAudit,
+} = lazyService(() => import('../../services/identity/positions.service'));
 
 const positionsRouter = new OpenAPIHono({ defaultHook: validationHook });
 
@@ -56,17 +69,12 @@ const setMembersRoute = defineContractRoute(positionContract.setMembers, {
   },
 });
 
-mountCrud(positionsRouter, positionContract,
+mountCrud(
+  positionsRouter,
+  positionContract,
   { list: listPositions, get: getPosition, create: createPosition, remove: deletePosition },
   { exclude: ['update', 'removeBatch'] },
-  [
-    allRoute,
-    updatePositionRoute,
-    batchDeleteRoute,
-    listMembersRoute,
-    memberPreviewRoute,
-    setMembersRoute,
-  ],
+  [allRoute, updatePositionRoute, batchDeleteRoute, listMembersRoute, memberPreviewRoute, setMembersRoute],
 );
 
 export default positionsRouter;

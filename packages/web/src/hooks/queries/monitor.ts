@@ -27,11 +27,15 @@ export function useMonitorSnapshot(refetchInterval: number | false, enabled = tr
 }
 
 export function useMonitorHistory(range: MonitorHistoryRange, enabled = true, refetchInterval: number | false = false) {
-  return useApiQuery(monitorContract.history, { query: { range } }, {
-    enabled,
-    refetchInterval,
-    requestOptions: { silent: true },
-  });
+  return useApiQuery(
+    monitorContract.history,
+    { query: { range } },
+    {
+      enabled,
+      refetchInterval,
+      requestOptions: { silent: true },
+    },
+  );
 }
 
 /** WebSocket 连接监控独立页面使用的轻量查询，不拉取整机监控快照。 */
@@ -58,8 +62,12 @@ export function useMonitorWsTrend(refetchInterval: number | false = 10000) {
  * 只在切到历史范围时才请求（`enabled`），实时曲线不为此多打一次接口。
  */
 export function useMonitorWsTrendHistory(range: MonitorHistoryRange, enabled = true) {
-  return useApiQuery(monitorContract.wsTrendHistory, { query: { range } }, {
-    enabled,
-    requestOptions: { silent: true },
-  });
+  return useApiQuery(
+    monitorContract.wsTrendHistory,
+    { query: { range } },
+    {
+      enabled,
+      requestOptions: { silent: true },
+    },
+  );
 }

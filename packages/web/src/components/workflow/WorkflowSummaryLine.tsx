@@ -21,10 +21,7 @@ export default function WorkflowSummaryLine({ items }: Readonly<{ items?: Workfl
       {items.map((it) => (
         <span key={it.key} style={{ display: 'inline-flex', gap: 4, minWidth: 0, maxWidth: 220 }}>
           <span style={{ flexShrink: 0 }}>{it.label}:</span>
-          <span
-            style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
-            title={it.value}
-          >
+          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={it.value}>
             {it.value}
           </span>
         </span>

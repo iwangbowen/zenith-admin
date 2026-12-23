@@ -18,7 +18,10 @@ import { useFilterQuery } from '@/hooks/useFilterQuery';
  * 带权限门的导出按钮。金额列与新增 / 调整弹窗由各页自定。
  */
 
-export interface MemberLedgerSearchParams { memberKeyword?: string; type?: string }
+export interface MemberLedgerSearchParams {
+  memberKeyword?: string;
+  type?: string;
+}
 
 /** 类型标签表 → 下拉选项 */
 export function ledgerTypeOptions<L extends Record<string, string>>(labels: L) {
@@ -36,12 +39,22 @@ export function useMemberLedgerSearch(listKey: QueryKey, sort?: Record<string, u
 }
 
 /** 会员列：昵称优先展示名，180 宽单行省略 + tooltip（`memberName` 是昵称，比账号名长） */
-export function ledgerMemberColumn<T extends Data & { memberName?: string | null; memberId: number }>(): ColumnProps<T> {
+export function ledgerMemberColumn<
+  T extends Data & { memberName?: string | null; memberId: number },
+>(): ColumnProps<T> {
   type Field = Extract<keyof T, string>;
-  return memberCellColumn<T>({ width: 180, nameField: 'memberName' as Field, idField: 'memberId' as Field, ellipsis: true });
+  return memberCellColumn<T>({
+    width: 180,
+    nameField: 'memberName' as Field,
+    idField: 'memberId' as Field,
+    ellipsis: true,
+  });
 }
 
-export function ledgerTypeColumn<T extends Data>(labels: Record<string, string>, colors: Record<string, string>): ColumnProps<T> {
+export function ledgerTypeColumn<T extends Data>(
+  labels: Record<string, string>,
+  colors: Record<string, string>,
+): ColumnProps<T> {
   return {
     title: '类型',
     dataIndex: 'type',
@@ -53,7 +66,12 @@ export function ledgerTypeColumn<T extends Data>(labels: Record<string, string>,
 /** 业务类型 / 备注 / 创建时间三列 */
 export function ledgerTailColumns<T extends Data>(createdAtOverride?: ColumnProps<T>): ColumnProps<T>[] {
   return [
-    { title: '业务类型', dataIndex: 'bizType', width: 130, render: (v: string | null) => (v ? (MEMBER_BIZ_TYPE_LABELS[v] ?? v) : EMPTY_PLACEHOLDER) },
+    {
+      title: '业务类型',
+      dataIndex: 'bizType',
+      width: 130,
+      render: (v: string | null) => (v ? (MEMBER_BIZ_TYPE_LABELS[v] ?? v) : EMPTY_PLACEHOLDER),
+    },
     { title: '备注', dataIndex: 'remark', width: 200, render: renderEllipsis },
     createdAtOverride ? { ...createdAtColumn, ...createdAtOverride } : createdAtColumn,
   ];
@@ -70,7 +88,14 @@ interface MemberLedgerToolbarProps {
   create?: ReactNode;
 }
 
-export function MemberLedgerToolbar({ search, typeOptions, exportEntity, exportPermission, filterTitle, create }: Readonly<MemberLedgerToolbarProps>) {
+export function MemberLedgerToolbar({
+  search,
+  typeOptions,
+  exportEntity,
+  exportPermission,
+  filterTitle,
+  create,
+}: Readonly<MemberLedgerToolbarProps>) {
   const { bind, bindKeyword, submittedParams, handleSearch, handleReset } = search;
   const exportQuery = useFilterQuery({
     memberKeyword: submittedParams.memberKeyword,
@@ -79,13 +104,7 @@ export function MemberLedgerToolbar({ search, typeOptions, exportEntity, exportP
   return (
     <ListSearchToolbar
       keyword={<KeywordInput placeholder="会员ID/昵称" {...bindKeyword('memberKeyword')} width={180} />}
-      filters={(
-        <FilterSelect
-          placeholder="全部类型"
-          items={typeOptions}
-          {...bind('type')}
-        />
-      )}
+      filters={<FilterSelect placeholder="全部类型" items={typeOptions} {...bind('type')} />}
       onSearch={handleSearch}
       onReset={handleReset}
       create={create}

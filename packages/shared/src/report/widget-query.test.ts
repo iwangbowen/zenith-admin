@@ -10,8 +10,11 @@ describe('report widget query policy', () => {
     expect(resolveReportWidgetQuery(table(20), 5000, undefined)).not.toHaveProperty('limit');
   });
   it('retains explicit page, page size and sorting overrides', () => {
-    expect(resolveReportWidgetQuery(table(20), 100, { table: { page: 3, pageSize: 50, sortField: 'amount', sortOrder: 'desc' } }))
-      .toMatchObject({ page: 3, pageSize: 50, sortField: 'amount', sortOrder: 'desc' });
+    expect(
+      resolveReportWidgetQuery(table(20), 100, {
+        table: { page: 3, pageSize: 50, sortField: 'amount', sortOrder: 'desc' },
+      }),
+    ).toMatchObject({ page: 3, pageSize: 50, sortField: 'amount', sortOrder: 'desc' });
   });
   it('keeps non-paginated tables and their sorting free of count requests', () => {
     const query = resolveReportWidgetQuery(table(), 100, { table: { sortField: 'amount', sortOrder: 'asc' } });
@@ -20,7 +23,8 @@ describe('report widget query policy', () => {
     expect(query).not.toHaveProperty('pageSize');
   });
   it('charts only use bounded rows, even if a stale table override is present', () => {
-    expect(resolveReportWidgetQuery({ ...table(20), type: 'bar' }, 1000, { table: { page: 1, pageSize: 20, limit: 300 } }))
-      .toEqual({ limit: 300 });
+    expect(
+      resolveReportWidgetQuery({ ...table(20), type: 'bar' }, 1000, { table: { page: 1, pageSize: 20, limit: 300 } }),
+    ).toEqual({ limit: 300 });
   });
 });

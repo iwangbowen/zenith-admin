@@ -1,7 +1,18 @@
 import { useState, type ReactNode } from 'react';
 import { Button, RadioGroup, SideSheet, Space, Tag, Typography } from '@douyinfe/semi-ui';
 import { Globe, Lock, RefreshCw, ShieldAlert, ShieldCheck, ShieldQuestion, TriangleAlert } from 'lucide-react';
-import { AZURE_CONTAINER_ACCESS_LABELS, AZURE_CONTAINER_ACCESS_OPTIONS, FILE_BUCKET_ACL_LABELS, FILE_BUCKET_ACL_OPTIONS, type AzureContainerAccessLevel, type FileBucketAccessInfo, type FileBucketAcl, type FileStorageProvider, type UpdateFileBucketAccess, type fileStorageConfigContract } from '@zenith/shared/platform';
+import {
+  AZURE_CONTAINER_ACCESS_LABELS,
+  AZURE_CONTAINER_ACCESS_OPTIONS,
+  FILE_BUCKET_ACL_LABELS,
+  FILE_BUCKET_ACL_OPTIONS,
+  type AzureContainerAccessLevel,
+  type FileBucketAccessInfo,
+  type FileBucketAcl,
+  type FileStorageProvider,
+  type UpdateFileBucketAccess,
+  type fileStorageConfigContract,
+} from '@zenith/shared/platform';
 import type { OutputOf } from '@zenith/shared/core';
 import './BucketAccessPanel.css';
 
@@ -53,7 +64,8 @@ function isKnown(info: FileBucketAccessInfo | null, error?: string | null): bool
 }
 
 function toneOf(info: FileBucketAccessInfo | null, error?: string | null): Tone {
-  if (!isKnown(info, error) || (info?.aclUnavailableReason && info.bucketAcl == null && info.policyPublic == null)) return 'unknown';
+  if (!isKnown(info, error) || (info?.aclUnavailableReason && info.bucketAcl == null && info.policyPublic == null))
+    return 'unknown';
   return info!.effectivePublic ? 'public' : 'private';
 }
 
@@ -82,10 +94,19 @@ function verdictHint(info: FileBucketAccessInfo | null, error?: string | null): 
 function CorsStatus({ cors }: Readonly<{ cors: NonNullable<BucketAccessBaseProps['cors']> }>) {
   const status = cors.result?.status;
   const color = status === 'allowed' ? 'green' : status === 'blocked' ? 'red' : 'grey';
-  const label = status === 'allowed' ? '可直传'
-    : status === 'blocked' ? '直传受阻'
-      : status === 'unverified' || cors.probeFailed ? '未能确认' : '尚未探测';
-  return <Tag size="small" color={color}>CORS {label}</Tag>;
+  const label =
+    status === 'allowed'
+      ? '可直传'
+      : status === 'blocked'
+        ? '直传受阻'
+        : status === 'unverified' || cors.probeFailed
+          ? '未能确认'
+          : '尚未探测';
+  return (
+    <Tag size="small" color={color}>
+      CORS {label}
+    </Tag>
+  );
 }
 
 function aclLabel(info: FileBucketAccessInfo | null): string {
@@ -116,7 +137,9 @@ export function BucketAccessSummary({
 
   return (
     <div className="bucket-access-summary" data-tone={tone}>
-      <span className="bucket-access-summary__icon"><VerdictIcon tone={tone} /></span>
+      <span className="bucket-access-summary__icon">
+        <VerdictIcon tone={tone} />
+      </span>
       <div className="bucket-access-summary__body">
         <div className="bucket-access-summary__title">
           <Text strong>{cors?.serviceLevel ? '云端存储权限' : '云端 Bucket 权限'}</Text>
@@ -129,13 +152,25 @@ export function BucketAccessSummary({
           {error
             ? '云端状态未确认；请修复后重新探测'
             : known
-              ? `Bucket ACL ${aclLabel(info)} · ${info?.blockPublicAccess === null || info?.blockPublicAccess === undefined
-                ? '阻止公共访问未知'
-                : info.blockPublicAccess ? '阻止公共访问开启' : '阻止公共访问关闭'}${info?.checkedAt ? ` · 检测于 ${info.checkedAt}` : ''}`
+              ? `Bucket ACL ${aclLabel(info)} · ${
+                  info?.blockPublicAccess === null || info?.blockPublicAccess === undefined
+                    ? '阻止公共访问未知'
+                    : info.blockPublicAccess
+                      ? '阻止公共访问开启'
+                      : '阻止公共访问关闭'
+                }${info?.checkedAt ? ` · 检测于 ${info.checkedAt}` : ''}`
               : '尚未探测；探测只读，不会修改云端权限'}
         </Text>
-        {error && <Text type="danger" size="small" className="bucket-access-summary__error">最近一次探测失败，可在权限面板中查看原因</Text>}
-        {!canManage && <Text type="tertiary" size="small" className="bucket-access-summary__error">当前账号只能查看，不能修改云端权限</Text>}
+        {error && (
+          <Text type="danger" size="small" className="bucket-access-summary__error">
+            最近一次探测失败，可在权限面板中查看原因
+          </Text>
+        )}
+        {!canManage && (
+          <Text type="tertiary" size="small" className="bucket-access-summary__error">
+            当前账号只能查看，不能修改云端权限
+          </Text>
+        )}
       </div>
       <div className="bucket-access-summary__actions">
         {(support?.probe || cors) && (
@@ -169,14 +204,23 @@ function ActionRow({
     <div className="bucket-access-action">
       <div className="bucket-access-action__text">
         <Text strong>{title}</Text>
-        <Text type="secondary" size="small">{description}</Text>
+        <Text type="secondary" size="small">
+          {description}
+        </Text>
       </div>
       {action}
     </div>
   );
 }
 
-function BucketAclEditor({ provider, info, options, disabled, updating, onApply }: Readonly<{
+function BucketAclEditor({
+  provider,
+  info,
+  options,
+  disabled,
+  updating,
+  onApply,
+}: Readonly<{
   provider: FileStorageProvider;
   info: FileBucketAccessInfo | null;
   options: readonly FileBucketAcl[];
@@ -190,15 +234,25 @@ function BucketAclEditor({ provider, info, options, disabled, updating, onApply 
   const accountBlocked = info?.accountBlockPublicAccess === true;
   const bucketBlocked = info?.blockPublicAccess === true;
   const publicBlocked = accountBlocked || bucketBlocked;
-  const optionList = azure ? AZURE_CONTAINER_ACCESS_OPTIONS : FILE_BUCKET_ACL_OPTIONS.filter(({ value }) => options.includes(value));
+  const optionList = azure
+    ? AZURE_CONTAINER_ACCESS_OPTIONS
+    : FILE_BUCKET_ACL_OPTIONS.filter(({ value }) => options.includes(value));
   const choice = optionList.find(({ value }) => value === selected)?.value;
   const unavailable = info?.aclUnavailableReason;
-  const confirmDisabled = disabled || Boolean(unavailable) || !choice || choice === current || (publicBlocked && choice !== 'private');
-  const helpText = choice === 'public-read-write'
-    ? provider === 'cos' ? '匿名用户将获得此 Bucket 的完全控制权限。' : '匿名用户将获得此 Bucket 的读写权限。'
-    : choice === 'container' ? '匿名用户可以读取 Blob，并列举此容器中的 Blob。'
-      : choice === 'private' ? '取消 ACL 授予的匿名访问，已有访问策略仍会生效。'
-        : choice ? '允许匿名读取，写入仍需授权。' : '选择要应用到云端的读写权限。';
+  const confirmDisabled =
+    disabled || Boolean(unavailable) || !choice || choice === current || (publicBlocked && choice !== 'private');
+  const helpText =
+    choice === 'public-read-write'
+      ? provider === 'cos'
+        ? '匿名用户将获得此 Bucket 的完全控制权限。'
+        : '匿名用户将获得此 Bucket 的读写权限。'
+      : choice === 'container'
+        ? '匿名用户可以读取 Blob，并列举此容器中的 Blob。'
+        : choice === 'private'
+          ? '取消 ACL 授予的匿名访问，已有访问策略仍会生效。'
+          : choice
+            ? '允许匿名读取，写入仍需授权。'
+            : '选择要应用到云端的读写权限。';
 
   return (
     <div className="bucket-access-acl">
@@ -211,18 +265,28 @@ function BucketAclEditor({ provider, info, options, disabled, updating, onApply 
         disabled={disabled || Boolean(unavailable)}
         onChange={(event) => setSelected(String(event.target.value))}
       />
-      <Text type={choice === 'public-read-write' ? 'danger' : 'secondary'} size="small">{helpText}</Text>
+      <Text type={choice === 'public-read-write' ? 'danger' : 'secondary'} size="small">
+        {helpText}
+      </Text>
       {(unavailable || publicBlocked) && (
         <Text type="warning" size="small">
           {unavailable ?? (accountBlocked ? '账号级阻止公共访问已开启。' : 'Bucket 级阻止公共访问已开启。')}
         </Text>
       )}
       <div className="bucket-access-acl__confirm">
-        <Button size="small" theme="solid" type={choice === 'public-read-write' ? 'danger' : 'primary'} loading={updating}
-          disabled={confirmDisabled} onClick={() => {
+        <Button
+          size="small"
+          theme="solid"
+          type={choice === 'public-read-write' ? 'danger' : 'primary'}
+          loading={updating}
+          disabled={confirmDisabled}
+          onClick={() => {
             if (!choice || confirmDisabled) return;
-            onApply(azure ? { azurePublicAccess: choice as AzureContainerAccessLevel } : { acl: choice as FileBucketAcl });
-          }}>
+            onApply(
+              azure ? { azurePublicAccess: choice as AzureContainerAccessLevel } : { acl: choice as FileBucketAcl },
+            );
+          }}
+        >
           确认授权
         </Button>
       </div>
@@ -252,11 +316,7 @@ export function BucketAccessPanel({
   const known = isKnown(info, error);
   const tone = toneOf(info, error);
   const busy = probeLoading || updateLoading;
-  const reason = !canManage
-    ? '需要 system:file:config:bucket-access 权限'
-    : !known
-      ? '请先成功探测当前权限'
-      : null;
+  const reason = !canManage ? '需要 system:file:config:bucket-access 权限' : !known ? '请先成功探测当前权限' : null;
   const close = () => {
     setConfirmUnblock(false);
     onClose();
@@ -269,7 +329,11 @@ export function BucketAccessPanel({
       title={cors?.serviceLevel ? '云端存储权限' : '云端 Bucket 权限'}
       width={560}
       closeOnEsc
-      footer={<div className="bucket-access-acl__confirm"><Button onClick={close}>关闭</Button></div>}
+      footer={
+        <div className="bucket-access-acl__confirm">
+          <Button onClick={close}>关闭</Button>
+        </div>
+      }
     >
       <div className="bucket-access-panel">
         <div className="bucket-access-warning">
@@ -284,21 +348,27 @@ export function BucketAccessPanel({
 
         <section className="bucket-access-section">
           <div className="bucket-access-verdict" data-tone={tone}>
-            <span className="bucket-access-verdict__icon"><VerdictIcon tone={tone} /></span>
+            <span className="bucket-access-verdict__icon">
+              <VerdictIcon tone={tone} />
+            </span>
             <div className="bucket-access-verdict__body">
-              <Text strong className="bucket-access-verdict__title">{verdictText(info, error)}</Text>
-              <Text type="secondary" size="small">{verdictHint(info, error)}</Text>
+              <Text strong className="bucket-access-verdict__title">
+                {verdictText(info, error)}
+              </Text>
+              <Text type="secondary" size="small">
+                {verdictHint(info, error)}
+              </Text>
             </div>
           </div>
 
           <dl className="bucket-access-facts">
             <Fact label={provider === 'azure' ? '当前容器访问级别' : 'Bucket ACL'}>{aclLabel(info)}</Fact>
             <Fact label="Bucket 级阻止公共访问">{booleanLabel(info?.blockPublicAccess, '开启', '关闭')}</Fact>
-            {(info?.accountBlockPublicAccess !== null && info?.accountBlockPublicAccess !== undefined) && (
+            {info?.accountBlockPublicAccess !== null && info?.accountBlockPublicAccess !== undefined && (
               <Fact label="账号级阻止公共访问">{booleanLabel(info.accountBlockPublicAccess, '开启', '关闭')}</Fact>
             )}
             <Fact label="Bucket Policy 公共访问">{booleanLabel(info?.policyPublic, '是', '否')}</Fact>
-            {(info?.publicStatus !== null && info?.publicStatus !== undefined) && (
+            {info?.publicStatus !== null && info?.publicStatus !== undefined && (
               <Fact label="云端公共状态">{info.publicStatus ? '公共' : '私有'}</Fact>
             )}
             <Fact label="检测时间">{info?.checkedAt || '尚未探测'}</Fact>
@@ -306,8 +376,12 @@ export function BucketAccessPanel({
 
           {error && (
             <div className="bucket-access-error">
-              <Text type="danger" strong>最近一次探测失败</Text>
-              <Text type="danger" size="small">{error}</Text>
+              <Text type="danger" strong>
+                最近一次探测失败
+              </Text>
+              <Text type="danger" size="small">
+                {error}
+              </Text>
             </div>
           )}
 
@@ -330,21 +404,37 @@ export function BucketAccessPanel({
               {cors.requestHeaders.length > 0 && <Fact label="允许请求头">{cors.requestHeaders.join('、')}</Fact>}
               {cors.exposeHeaders.length > 0 && <Fact label="暴露响应头">{cors.exposeHeaders.join('、')}</Fact>}
             </dl>
-            {cors.result && <Text type="secondary" size="small">{cors.result.message}</Text>}
-            {cors.probeFailed && <Text type="warning" size="small">CORS 探测失败，请重试。</Text>}
+            {cors.result && (
+              <Text type="secondary" size="small">
+                {cors.result.message}
+              </Text>
+            )}
+            {cors.probeFailed && (
+              <Text type="warning" size="small">
+                CORS 探测失败，请重试。
+              </Text>
+            )}
             <ActionRow
               title="允许当前站点直传"
-              description={cors.serviceLevel ? '规则应用于存储账号的 Blob 服务，影响其中所有容器。' : '将当前站点的直传规则合并到 Bucket，保留已有规则。'}
-              action={(
+              description={
+                cors.serviceLevel
+                  ? '规则应用于存储账号的 Blob 服务，影响其中所有容器。'
+                  : '将当前站点的直传规则合并到 Bucket，保留已有规则。'
+              }
+              action={
                 <Space className="bucket-access-action__buttons" spacing={8}>
-                  <Button size="small" disabled={!canManage || busy || cors.result?.status === 'allowed'} onClick={onConfigureCors}>
+                  <Button
+                    size="small"
+                    disabled={!canManage || busy || cors.result?.status === 'allowed'}
+                    onClick={onConfigureCors}
+                  >
                     配置 CORS
                   </Button>
                   <Button size="small" disabled={!canManage || busy} loading={editingCors} onClick={onEditCors}>
                     编辑来源域名
                   </Button>
                 </Space>
-              )}
+              }
             />
           </section>
         )}
@@ -352,59 +442,89 @@ export function BucketAccessPanel({
         <section className="bucket-access-section">
           <div className="bucket-access-section__head">
             <Text strong>修改云端权限</Text>
-            <Tag size="small" color="red">立即生效</Tag>
+            <Tag size="small" color="red">
+              立即生效
+            </Tag>
           </div>
           <Text type="secondary" size="small" className="bucket-access-section__desc">
             这些操作直接影响 Bucket，不会随配置「取消」回滚。
           </Text>
-          {reason && <Text type="tertiary" size="small" className="bucket-access-disabled-reason">{reason}</Text>}
+          {reason && (
+            <Text type="tertiary" size="small" className="bucket-access-disabled-reason">
+              {reason}
+            </Text>
+          )}
 
           {visible && support && (
-            <BucketAclEditor key={`${provider}:${info?.checkedAt}:${info?.bucketAcl}:${info?.azurePublicAccess}`} provider={provider}
-              info={info} options={support.aclOptions} disabled={Boolean(reason) || busy} updating={updateLoading} onApply={onChangeAccess} />
+            <BucketAclEditor
+              key={`${provider}:${info?.checkedAt}:${info?.bucketAcl}:${info?.azurePublicAccess}`}
+              provider={provider}
+              info={info}
+              options={support.aclOptions}
+              disabled={Boolean(reason) || busy}
+              updating={updateLoading}
+              onApply={onChangeAccess}
+            />
           )}
 
           {support?.setBlockPublicAccess && info?.blockPublicAccess != null && (
             <ActionRow
               title={info?.blockPublicAccess ? '关闭 Bucket 级阻止公共访问' : '开启 Bucket 级阻止公共访问'}
-              description={info?.blockPublicAccess
-                ? '关闭后，已存在的公共读对象或 Policy 可能立即暴露。'
-                : '开启后，云端会拦截所有公共读 ACL 与 Policy。'}
-              action={info.blockPublicAccess && confirmUnblock ? (
-                <Space spacing={8} className="bucket-access-action__buttons">
-                  <Button size="small" onClick={() => setConfirmUnblock(false)}>取消</Button>
-                  <Button size="small" type="danger" disabled={Boolean(reason) || busy} onClick={() => {
-                    setConfirmUnblock(false);
-                    onChangeAccess({ blockPublicAccess: false });
-                  }}>确认关闭</Button>
-                </Space>
-              ) : (
-                <Button
-                  size="small"
-                  type={info?.blockPublicAccess ? 'danger' : 'primary'}
-                  disabled={Boolean(reason) || busy}
-                  loading={updateLoading}
-                  onClick={() => {
-                    if (info.blockPublicAccess) setConfirmUnblock(true);
-                    else onChangeAccess({ blockPublicAccess: true });
-                  }}
-                >
-                  {info?.blockPublicAccess ? '关闭阻止' : '开启阻止'}
-                </Button>
-              )}
+              description={
+                info?.blockPublicAccess
+                  ? '关闭后，已存在的公共读对象或 Policy 可能立即暴露。'
+                  : '开启后，云端会拦截所有公共读 ACL 与 Policy。'
+              }
+              action={
+                info.blockPublicAccess && confirmUnblock ? (
+                  <Space spacing={8} className="bucket-access-action__buttons">
+                    <Button size="small" onClick={() => setConfirmUnblock(false)}>
+                      取消
+                    </Button>
+                    <Button
+                      size="small"
+                      type="danger"
+                      disabled={Boolean(reason) || busy}
+                      onClick={() => {
+                        setConfirmUnblock(false);
+                        onChangeAccess({ blockPublicAccess: false });
+                      }}
+                    >
+                      确认关闭
+                    </Button>
+                  </Space>
+                ) : (
+                  <Button
+                    size="small"
+                    type={info?.blockPublicAccess ? 'danger' : 'primary'}
+                    disabled={Boolean(reason) || busy}
+                    loading={updateLoading}
+                    onClick={() => {
+                      if (info.blockPublicAccess) setConfirmUnblock(true);
+                      else onChangeAccess({ blockPublicAccess: true });
+                    }}
+                  >
+                    {info?.blockPublicAccess ? '关闭阻止' : '开启阻止'}
+                  </Button>
+                )
+              }
             />
           )}
 
           {!canManage && (
             <div className="bucket-access-lock">
               <Lock size={14} />
-              <Text type="tertiary" size="small">当前账号没有修改云端权限的权限，以上操作不可用。</Text>
+              <Text type="tertiary" size="small">
+                当前账号没有修改云端权限的权限，以上操作不可用。
+              </Text>
             </div>
           )}
           {canManage && (
             <div className="bucket-access-lock">
               <Globe size={14} />
-              <Text type="tertiary" size="small">修改成功后会自动刷新状态；同 Bucket 的其他应用可能同时受影响。</Text>
+              <Text type="tertiary" size="small">
+                修改成功后会自动刷新状态；同 Bucket 的其他应用可能同时受影响。
+              </Text>
             </div>
           )}
         </section>

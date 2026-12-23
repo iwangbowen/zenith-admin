@@ -40,18 +40,19 @@ export const memberWalletTxExportDefinition = defineExport<Query & Record<string
   streamRows: async (query) => {
     const where = buildWalletTxWhere(query);
     return batchIterable(async (limit, offset) => {
-      const rows = await db.select({
-        id: memberWalletTransactions.id,
-        memberId: memberWalletTransactions.memberId,
-        memberName: members.nickname,
-        type: memberWalletTransactions.type,
-        amount: memberWalletTransactions.amount,
-        balanceAfter: memberWalletTransactions.balanceAfter,
-        bizType: memberWalletTransactions.bizType,
-        bizId: memberWalletTransactions.bizId,
-        remark: memberWalletTransactions.remark,
-        createdAt: memberWalletTransactions.createdAt,
-      })
+      const rows = await db
+        .select({
+          id: memberWalletTransactions.id,
+          memberId: memberWalletTransactions.memberId,
+          memberName: members.nickname,
+          type: memberWalletTransactions.type,
+          amount: memberWalletTransactions.amount,
+          balanceAfter: memberWalletTransactions.balanceAfter,
+          bizType: memberWalletTransactions.bizType,
+          bizId: memberWalletTransactions.bizId,
+          remark: memberWalletTransactions.remark,
+          createdAt: memberWalletTransactions.createdAt,
+        })
         .from(memberWalletTransactions)
         .leftJoin(members, eq(members.id, memberWalletTransactions.memberId))
         .where(where)

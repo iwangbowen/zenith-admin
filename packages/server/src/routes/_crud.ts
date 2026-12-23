@@ -21,7 +21,15 @@ import type { Context, MiddlewareHandler } from 'hono';
 import type { AnyOperation } from '@zenith/shared/core';
 import { defineContractRoute } from '../lib/contract-route';
 import type {
-  CrudContractLike, CrudCreateInputOf, CrudCreateResponseOf, CrudDetailOf, CrudIdOf, CrudListQueryOf, CrudListResponseOf, CrudUpdateInputOf, CrudUpdateResponseOf,
+  CrudContractLike,
+  CrudCreateInputOf,
+  CrudCreateResponseOf,
+  CrudDetailOf,
+  CrudIdOf,
+  CrudListQueryOf,
+  CrudListResponseOf,
+  CrudUpdateInputOf,
+  CrudUpdateResponseOf,
 } from '../lib/crud-service';
 import { okBody } from '../lib/openapi-schemas';
 import { setAuditBeforeData } from '../middleware/guard';
@@ -86,7 +94,12 @@ function valid<T>(c: Context, target: 'query' | 'param' | 'json'): T {
 }
 
 /** 门禁（认证 / 平台超管 / 权限 / 审计 / 功能门控）全部由契约 `access` 驱动，这里只透传追加中间件与额外响应 */
-function route(op: AnyOperation, options: CrudMountOptions, handler: Handler, responses?: ExtraResponses): ContractRoute {
+function route(
+  op: AnyOperation,
+  options: CrudMountOptions,
+  handler: Handler,
+  responses?: ExtraResponses,
+): ContractRoute {
   return defineContractRoute(op, {
     ...(options.middleware?.length ? { middleware: options.middleware } : {}),
     handler,
@@ -102,7 +115,10 @@ function required<C extends CrudContractLike, K extends keyof CrudServiceLike<C>
   op: CrudOpName,
 ): NonNullable<CrudServiceLike<C>[K]> {
   const fn = service[key];
-  if (!fn) throw new Error(`${contract.basePath} 派生 ${op} 路由需要服务提供 ${String(key)}；缺少时请 exclude 该操作后显式书写`);
+  if (!fn)
+    throw new Error(
+      `${contract.basePath} 派生 ${op} 路由需要服务提供 ${String(key)}；缺少时请 exclude 该操作后显式书写`,
+    );
   return fn;
 }
 
@@ -118,12 +134,15 @@ export function crudRoutes<C extends CrudContractLike>(
   const routes: ContractRoute[] = [];
   const messages = options.messages ?? {};
   /** `null` = 不带成功提示 */
-  const message = (op: 'create' | 'update' | 'remove', fallback: string) => (messages[op] === null ? undefined : (messages[op] ?? fallback));
-  const snapshot = service.snapshot ?? (async (ids: CrudIdOf<C>[]) => {
-    const get = required(service, 'get', contract, 'removeBatch');
-    const rows = await Promise.all(ids.map((id) => get(id).catch(() => null)));
-    return rows.filter((row) => row !== null);
-  });
+  const message = (op: 'create' | 'update' | 'remove', fallback: string) =>
+    messages[op] === null ? undefined : (messages[op] ?? fallback);
+  const snapshot =
+    service.snapshot ??
+    (async (ids: CrudIdOf<C>[]) => {
+      const get = required(service, 'get', contract, 'removeBatch');
+      const rows = await Promise.all(ids.map((id) => get(id).catch(() => null)));
+      return rows.filter((row) => row !== null);
+    });
   for (const name of CRUD_OPS) {
     const op = contract[name] as AnyOperation | undefined;
     if (!op || options.exclude?.includes(name)) continue;
@@ -131,51 +150,96 @@ export function crudRoutes<C extends CrudContractLike>(
       case 'list': {
         const list = required(service, 'list', contract, name);
         // 无 query 的列表（「我的 xxx」一类）：服务函数不取参
-        routes.push(route(op, options, async (c) => c.json(okBody(await list(op.query ? valid(c, 'query') : (undefined as never))), 200), options.responses?.list));
+        routes.push(
+          route(
+            op,
+            options,
+            async (c) => c.json(okBody(await list(op.query ? valid(c, 'query') : (undefined as never))), 200),
+            options.responses?.list,
+          ),
+        );
         break;
       }
       case 'detail': {
         const get = required(service, 'get', contract, name);
-        routes.push(route(op, options, async (c) => c.json(okBody(await get(valid<{ id: CrudIdOf<C> }>(c, 'param').id)), 200), options.responses?.detail));
+        routes.push(
+          route(
+            op,
+            options,
+            async (c) => c.json(okBody(await get(valid<{ id: CrudIdOf<C> }>(c, 'param').id)), 200),
+            options.responses?.detail,
+          ),
+        );
         break;
       }
       case 'create': {
         const create = required(service, 'create', contract, name);
-        routes.push(route(op, options, async (c) => c.json(okBody(await create(valid(c, 'json')), message('create', '创建成功')), 200), options.responses?.create));
+        routes.push(
+          route(
+            op,
+            options,
+            async (c) => c.json(okBody(await create(valid(c, 'json')), message('create', '创建成功')), 200),
+            options.responses?.create,
+          ),
+        );
         break;
       }
       case 'update': {
         const get = required(service, 'get', contract, name);
         const update = required(service, 'update', contract, name);
-        routes.push(route(op, options, async (c) => {
-          const { id } = valid<{ id: CrudIdOf<C> }>(c, 'param');
-          setAuditBeforeData(c, await get(id));
-          return c.json(okBody(await update(id, valid(c, 'json')), message('update', '更新成功')), 200);
-        }, options.responses?.update));
+        routes.push(
+          route(
+            op,
+            options,
+            async (c) => {
+              const { id } = valid<{ id: CrudIdOf<C> }>(c, 'param');
+              setAuditBeforeData(c, await get(id));
+              return c.json(okBody(await update(id, valid(c, 'json')), message('update', '更新成功')), 200);
+            },
+            options.responses?.update,
+          ),
+        );
         break;
       }
       case 'removeBatch': {
         const removeMany = required(service, 'removeMany', contract, name);
-        routes.push(route(op, options, async (c) => {
-          const { ids } = valid<{ ids: CrudIdOf<C>[] }>(c, 'json');
-          const before = await snapshot(ids);
-          if (before.length > 0) setAuditBeforeData(c, before);
-          const result = await removeMany(ids);
-          const count = typeof result === 'number' ? result : before.length;
-          const message = typeof messages.removeBatch === 'function' ? messages.removeBatch(count) : (messages.removeBatch ?? '批量删除成功');
-          return c.json(okBody(null, message), 200);
-        }, options.responses?.removeBatch));
+        routes.push(
+          route(
+            op,
+            options,
+            async (c) => {
+              const { ids } = valid<{ ids: CrudIdOf<C>[] }>(c, 'json');
+              const before = await snapshot(ids);
+              if (before.length > 0) setAuditBeforeData(c, before);
+              const result = await removeMany(ids);
+              const count = typeof result === 'number' ? result : before.length;
+              const message =
+                typeof messages.removeBatch === 'function'
+                  ? messages.removeBatch(count)
+                  : (messages.removeBatch ?? '批量删除成功');
+              return c.json(okBody(null, message), 200);
+            },
+            options.responses?.removeBatch,
+          ),
+        );
         break;
       }
       case 'remove': {
         const get = required(service, 'get', contract, name);
         const remove = required(service, 'remove', contract, name);
-        routes.push(route(op, options, async (c) => {
-          const { id } = valid<{ id: CrudIdOf<C> }>(c, 'param');
-          setAuditBeforeData(c, await get(id));
-          await remove(id);
-          return c.json(okBody(null, message('remove', '删除成功')), 200);
-        }, options.responses?.remove));
+        routes.push(
+          route(
+            op,
+            options,
+            async (c) => {
+              const { id } = valid<{ id: CrudIdOf<C> }>(c, 'param');
+              setAuditBeforeData(c, await get(id));
+              await remove(id);
+              return c.json(okBody(null, message('remove', '删除成功')), 200);
+            },
+            options.responses?.remove,
+          ),
+        );
         break;
       }
     }
@@ -183,7 +247,8 @@ export function crudRoutes<C extends CrudContractLike>(
   return routes;
 }
 
-const paramSegments = (path: string) => path.split('/').filter((seg) => seg.startsWith('{') || seg.startsWith(':')).length;
+const paramSegments = (path: string) =>
+  path.split('/').filter((seg) => seg.startsWith('{') || seg.startsWith(':')).length;
 
 /**
  * 路由注册顺序：静态路径先于参数路径（`GET /groups` 先于 `GET /{id}`，`DELETE /batch` 先于 `DELETE /{id}`），

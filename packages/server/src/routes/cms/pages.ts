@@ -4,11 +4,14 @@ import { setAuditBeforeData } from '../../middleware/guard';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
 
-
 import { mountCrud } from '../_crud';
 import { lazyService } from '../../lib/lazy-service';
-const { listCmsPages, getCmsPage, createCmsPage, updateCmsPage, deleteCmsPage } = lazyService(() => import('../../services/cms/cms-pages.service'));
-const { listCmsPageBlockAcls, setCmsPageBlockAcls } = lazyService(() => import('../../services/cms/cms-page-acl.service'));
+const { listCmsPages, getCmsPage, createCmsPage, updateCmsPage, deleteCmsPage } = lazyService(
+  () => import('../../services/cms/cms-pages.service'),
+);
+const { listCmsPageBlockAcls, setCmsPageBlockAcls } = lazyService(
+  () => import('../../services/cms/cms-page-acl.service'),
+);
 const { getCmsPageQuality } = lazyService(() => import('../../services/cms/cms-page-quality.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
@@ -25,10 +28,8 @@ const updateRouteDef = defineContractRoute(cmsPageContract.update, {
   },
 });
 const listBlockAclsRoute = defineContractRoute(cmsPageContract.blockAcls, {
-  handler: async (c) => c.json(okBody(await listCmsPageBlockAcls(
-    c.req.valid('param').id,
-    c.req.valid('query').blockId,
-  )), 200),
+  handler: async (c) =>
+    c.json(okBody(await listCmsPageBlockAcls(c.req.valid('param').id, c.req.valid('query').blockId)), 200),
 });
 
 const setBlockAclsRoute = defineContractRoute(cmsPageContract.setBlockAcls, {
@@ -39,10 +40,19 @@ const setBlockAclsRoute = defineContractRoute(cmsPageContract.setBlockAcls, {
   },
 });
 
-mountCrud(router, cmsPageContract,
+mountCrud(
+  router,
+  cmsPageContract,
   { list: listCmsPages, get: getCmsPage, create: createCmsPage, remove: deleteCmsPage },
   { exclude: ['update'] },
-  [listBlockAclsRoute, setBlockAclsRoute, updateRouteDef, defineContractRoute(cmsPageContract.quality, { handler: async c => c.json(okBody(await getCmsPageQuality(c.req.valid('param').id)), 200) })],
+  [
+    listBlockAclsRoute,
+    setBlockAclsRoute,
+    updateRouteDef,
+    defineContractRoute(cmsPageContract.quality, {
+      handler: async (c) => c.json(okBody(await getCmsPageQuality(c.req.valid('param').id)), 200),
+    }),
+  ],
 );
 
 export default router;

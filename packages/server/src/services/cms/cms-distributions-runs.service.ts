@@ -1,25 +1,10 @@
 import { requireFirstRow } from '../../lib/db-assert';
 import { buildListResult } from '../../lib/list-query';
 import { enumValueOf, type QueryOutputOf } from '@zenith/shared/core';
-import {
-  and,
-  asc,
-  desc,
-  eq,
-  inArray,
-  isNotNull,
-  lte,
-  sql,
-  type SQL,
-} from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNotNull, lte, sql, type SQL } from 'drizzle-orm';
 import { CMS_DISTRIBUTION_TASK_STATUSES, cmsDistributionContract } from '@zenith/shared/cms';
 import { db } from '../../db';
-import {
-  asyncTaskItems,
-  asyncTasks,
-  cmsDistributionRules,
-  cmsSites,
-} from '../../db/schema';
+import { asyncTaskItems, asyncTasks, cmsDistributionRules, cmsSites } from '../../db/schema';
 import { formatDateTime } from '../../lib/datetime';
 import { buildWhere, dateRangeConditions, withPagination } from '../../lib/where-helpers';
 import logger from '../../lib/logger';
@@ -29,36 +14,58 @@ import { assertSiteAccess, getAccessibleSiteIds } from './cms-sites.service';
 import { DISTRIBUTION_TASK_TYPE, nextSchedule, SYSTEM_USER } from './cms-distributions-shared';
 import { submitCmsDistributionRun } from './cms-distributions-sync.service';
 import { mapAsyncTaskItem } from '../../lib/task-center';
-import { collectScheduledJobs, listOverdueScheduledJobs, type ScheduledMonitorQuery } from '../../lib/job-monitor/scheduled';
+import {
+  collectScheduledJobs,
+  listOverdueScheduledJobs,
+  type ScheduledMonitorQuery,
+} from '../../lib/job-monitor/scheduled';
 
 export function cmsDistributionDueCondition(asOf: Date) {
-  return and(eq(cmsDistributionRules.mode, 'scheduled'), eq(cmsDistributionRules.status, 'enabled'),
-    isNotNull(cmsDistributionRules.nextRunAt), lte(cmsDistributionRules.nextRunAt, asOf));
+  return and(
+    eq(cmsDistributionRules.mode, 'scheduled'),
+    eq(cmsDistributionRules.status, 'enabled'),
+    isNotNull(cmsDistributionRules.nextRunAt),
+    lte(cmsDistributionRules.nextRunAt, asOf),
+  );
 }
 
 const scheduledMonitor: ScheduledMonitorQuery = {
-  key: 'cms-distribution', label: 'CMS 分发规则', table: cmsDistributionRules, due: cmsDistributionDueCondition,
-  id: cmsDistributionRules.id, title: cmsDistributionRules.name, status: cmsDistributionRules.status,
-  dueAt: cmsDistributionRules.nextRunAt, dateColumn: cmsDistributionRules.nextRunAt,
+  key: 'cms-distribution',
+  label: 'CMS 分发规则',
+  table: cmsDistributionRules,
+  due: cmsDistributionDueCondition,
+  id: cmsDistributionRules.id,
+  title: cmsDistributionRules.name,
+  status: cmsDistributionRules.status,
+  dueAt: cmsDistributionRules.nextRunAt,
+  dateColumn: cmsDistributionRules.nextRunAt,
   drillDown: { path: '/cms/distribution', label: '查看内容分发' },
 };
 
-export function getCmsDistributionScheduledHealth() { return collectScheduledJobs(scheduledMonitor); }
-export function listOverdueCmsDistributionScheduled(limit: number) { return listOverdueScheduledJobs(scheduledMonitor, limit); }
+export function getCmsDistributionScheduledHealth() {
+  return collectScheduledJobs(scheduledMonitor);
+}
+export function listOverdueCmsDistributionScheduled(limit: number) {
+  return listOverdueScheduledJobs(scheduledMonitor, limit);
+}
 
-export type CmsDistributionRunListFilter = Omit<QueryOutputOf<typeof cmsDistributionContract.runs>, 'page' | 'pageSize'>;
+export type CmsDistributionRunListFilter = Omit<
+  QueryOutputOf<typeof cmsDistributionContract.runs>,
+  'page' | 'pageSize'
+>;
 
 /** 分发同步记录共用的任务级范围条件：任务类型 + 站点可见性 + 列表筛选 */
-export async function buildCmsDistributionRunWhere(
-  query: CmsDistributionRunListFilter,
-): Promise<SQL | undefined> {
+export async function buildCmsDistributionRunWhere(query: CmsDistributionRunListFilter): Promise<SQL | undefined> {
   const accessible = await getAccessibleSiteIds();
   let accessibleSourceCondition: SQL | undefined;
   let accessibleTargetCondition: SQL | undefined;
   if (accessible !== null) {
     if (!accessible.length) accessibleSourceCondition = sql`false`;
     else {
-      const values = sql.join(accessible.map((id) => sql`${String(id)}`), sql`, `);
+      const values = sql.join(
+        accessible.map((id) => sql`${String(id)}`),
+        sql`, `,
+      );
       accessibleSourceCondition = sql`${asyncTasks.payload}->>'sourceSiteId' in (${values})`;
       accessibleTargetCondition = sql`${asyncTasks.payload}->>'targetSiteId' in (${values})`;
     }
@@ -84,14 +91,19 @@ export async function buildCmsDistributionRunWhere(
 
 async function mapRuns(rows: Array<typeof asyncTasks.$inferSelect>) {
   const ruleIds = [...new Set(rows.map((row) => Number(row.payload.ruleId)).filter((id) => id > 0))];
-  const siteIds = [...new Set(rows.flatMap((row) => [
-    Number(row.payload.sourceSiteId),
-    Number(row.payload.targetSiteId),
-  ]).filter((id) => id > 0))];
+  const siteIds = [
+    ...new Set(
+      rows
+        .flatMap((row) => [Number(row.payload.sourceSiteId), Number(row.payload.targetSiteId)])
+        .filter((id) => id > 0),
+    ),
+  ];
   const [rules, sites] = await Promise.all([
     ruleIds.length
-      ? db.select({ id: cmsDistributionRules.id, name: cmsDistributionRules.name }).from(cmsDistributionRules)
-        .where(inArray(cmsDistributionRules.id, ruleIds))
+      ? db
+          .select({ id: cmsDistributionRules.id, name: cmsDistributionRules.name })
+          .from(cmsDistributionRules)
+          .where(inArray(cmsDistributionRules.id, ruleIds))
       : Promise.resolve([]),
     siteIds.length
       ? db.select({ id: cmsSites.id, name: cmsSites.name }).from(cmsSites).where(inArray(cmsSites.id, siteIds))
@@ -112,8 +124,8 @@ async function mapRuns(rows: Array<typeof asyncTasks.$inferSelect>) {
       targetSiteId,
       targetSiteName: sites.find((site) => site.id === targetSiteId)?.name ?? null,
       trigger: ['scheduled', 'mapping-update'].includes(String(row.payload.trigger))
-        ? row.payload.trigger as 'scheduled' | 'mapping-update'
-        : 'manual' as const,
+        ? (row.payload.trigger as 'scheduled' | 'mapping-update')
+        : ('manual' as const),
       succeeded: Number(result.succeeded ?? 0),
       skipped: Number(result.skipped ?? 0),
       conflicts: Number(result.conflicts ?? 0),
@@ -127,19 +139,35 @@ export async function listCmsDistributionRuns(query: QueryOutputOf<typeof cmsDis
     page: query.page,
     pageSize: query.pageSize,
     count: () => db.$count(asyncTasks, where),
-    rows: async () => mapRuns(await withPagination(db.select().from(asyncTasks).where(where).orderBy(desc(asyncTasks.id)).$dynamic(), query.page, query.pageSize)),
+    rows: async () =>
+      mapRuns(
+        await withPagination(
+          db.select().from(asyncTasks).where(where).orderBy(desc(asyncTasks.id)).$dynamic(),
+          query.page,
+          query.pageSize,
+        ),
+      ),
   });
 }
 
 async function ensureDistributionRunAccessible(id: number) {
   const runWhere = await buildCmsDistributionRunWhere({});
-  return requireFirstRow(db.select().from(asyncTasks).where(and(eq(asyncTasks.id, id), runWhere)).limit(1), '分发同步记录不存在');
+  return requireFirstRow(
+    db
+      .select()
+      .from(asyncTasks)
+      .where(and(eq(asyncTasks.id, id), runWhere))
+      .limit(1),
+    '分发同步记录不存在',
+  );
 }
 
 export async function getCmsDistributionRunDetail(id: number) {
   const row = await ensureDistributionRunAccessible(id);
   const [run] = await mapRuns([row]);
-  const items = await db.select().from(asyncTaskItems)
+  const items = await db
+    .select()
+    .from(asyncTaskItems)
     .where(eq(asyncTaskItems.taskId, id))
     .orderBy(asc(asyncTaskItems.id))
     .limit(5000);
@@ -158,7 +186,8 @@ export async function loadCmsDistributionExportRows(query: Record<string, unknow
     startTime: typeof query.startTime === 'string' ? query.startTime : undefined,
     endTime: typeof query.endTime === 'string' ? query.endTime : undefined,
   });
-  const rows = await db.select({ task: asyncTasks, item: asyncTaskItems })
+  const rows = await db
+    .select({ task: asyncTasks, item: asyncTaskItems })
     .from(asyncTaskItems)
     .innerJoin(asyncTasks, eq(asyncTaskItems.taskId, asyncTasks.id))
     .where(where)
@@ -187,37 +216,55 @@ export async function loadCmsDistributionExportRows(query: Record<string, unknow
 
 export async function dispatchDueCmsDistributionRules(): Promise<string> {
   const now = new Date();
-  const due = await db.select({ id: cmsDistributionRules.id }).from(cmsDistributionRules).where(cmsDistributionDueCondition(now))
-    .orderBy(asc(cmsDistributionRules.nextRunAt)).limit(100);
+  const due = await db
+    .select({ id: cmsDistributionRules.id })
+    .from(cmsDistributionRules)
+    .where(cmsDistributionDueCondition(now))
+    .orderBy(asc(cmsDistributionRules.nextRunAt))
+    .limit(100);
   let submitted = 0;
   let failures = 0;
   for (const { id } of due) {
     const claimed = await db.transaction(async (tx) => {
-      const lock = await tx.execute(sql`select pg_try_advisory_xact_lock(hashtext('cms-distribution-schedule'), ${id}) as locked`);
+      const lock = await tx.execute(
+        sql`select pg_try_advisory_xact_lock(hashtext('cms-distribution-schedule'), ${id}) as locked`,
+      );
       if (!(lock[0] as { locked?: boolean } | undefined)?.locked) return null;
-      const [rule] = await tx.select().from(cmsDistributionRules).where(and(
-        eq(cmsDistributionRules.id, id),
-        cmsDistributionDueCondition(now),
-      )).for('update').limit(1);
+      const [rule] = await tx
+        .select()
+        .from(cmsDistributionRules)
+        .where(and(eq(cmsDistributionRules.id, id), cmsDistributionDueCondition(now)))
+        .for('update')
+        .limit(1);
       if (!rule) return null;
       const slot = formatDateTime(rule.nextRunAt!);
-      await tx.update(cmsDistributionRules).set({
-        nextRunAt: nextSchedule(rule.scheduleCron, rule.nextRunAt!),
-      }).where(eq(cmsDistributionRules.id, id));
+      await tx
+        .update(cmsDistributionRules)
+        .set({
+          nextRunAt: nextSchedule(rule.scheduleCron, rule.nextRunAt!),
+        })
+        .where(eq(cmsDistributionRules.id, id));
       return { rule, slot };
     });
     if (!claimed) continue;
     try {
-      await runWithCurrentUser(SYSTEM_USER, () => submitCmsDistributionRun(claimed.rule.id, 'scheduled', {
-        system: true,
-        watermark: claimed.slot,
-      }));
+      await runWithCurrentUser(SYSTEM_USER, () =>
+        submitCmsDistributionRun(claimed.rule.id, 'scheduled', {
+          system: true,
+          watermark: claimed.slot,
+        }),
+      );
     } catch (error) {
-      await db.update(cmsDistributionRules).set({ nextRunAt: now }).where(and(
-        eq(cmsDistributionRules.id, claimed.rule.id),
-        eq(cmsDistributionRules.revision, claimed.rule.revision),
-        eq(cmsDistributionRules.status, 'enabled'),
-      ));
+      await db
+        .update(cmsDistributionRules)
+        .set({ nextRunAt: now })
+        .where(
+          and(
+            eq(cmsDistributionRules.id, claimed.rule.id),
+            eq(cmsDistributionRules.revision, claimed.rule.revision),
+            eq(cmsDistributionRules.status, 'enabled'),
+          ),
+        );
       failures += 1;
       logger.error(`[cms-distribution] 定时规则 #${claimed.rule.id} 提交失败，将在下一轮重试`, error);
       continue;
@@ -226,4 +273,3 @@ export async function dispatchDueCmsDistributionRules(): Promise<string> {
   }
   return `CMS 定时分发扫描完成：提交 ${submitted} 条规则，待重试 ${failures} 条`;
 }
-

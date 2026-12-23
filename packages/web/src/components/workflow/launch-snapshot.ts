@@ -13,10 +13,14 @@ export function sameLaunchValues(left: unknown, right: unknown): boolean {
     if (value instanceof Date) return value.toISOString();
     if (typeof value !== 'object') return value;
     const record = value as Record<string, unknown>;
-    return Object.fromEntries(Object.keys(record).sort().flatMap((key) => {
-      const normalized = normalize(record[key]);
-      return normalized === undefined ? [] : [[key, normalized]];
-    }));
+    return Object.fromEntries(
+      Object.keys(record)
+        .sort()
+        .flatMap((key) => {
+          const normalized = normalize(record[key]);
+          return normalized === undefined ? [] : [[key, normalized]];
+        }),
+    );
   };
   return JSON.stringify(normalize(left)) === JSON.stringify(normalize(right));
 }

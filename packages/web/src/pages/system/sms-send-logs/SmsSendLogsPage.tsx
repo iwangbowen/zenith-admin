@@ -20,7 +20,12 @@ import {
 import { parseTemplateVariables } from '../send-log-constants';
 import { KeywordInput } from '@/components/search-filters';
 import { SendLogStatusSourceFilters } from '../send-log-ui';
-import { sendLogErrorColumn, sendLogOperatorColumn, sendLogSourceColumn, sendLogStatusColumn } from '../send-log-columns';
+import {
+  sendLogErrorColumn,
+  sendLogOperatorColumn,
+  sendLogSourceColumn,
+  sendLogStatusColumn,
+} from '../send-log-columns';
 import { useListPage } from '@/hooks/useListPage';
 import { EditFormModal } from '@/components/EditFormModal';
 
@@ -35,17 +40,19 @@ export default function SmsSendLogsPage() {
   const { sort, sortColumn, changeSort } = useServerTableSort(smsSendLogSortFields);
   const { hasPermission: can } = usePermission();
 
-  interface SearchParams { keyword: string; phone: string; filterStatus?: SendStatus; filterSource?: SendSource }
-  const defaultSearchParams: SearchParams = { keyword: '', phone: '', filterStatus: undefined, filterSource: undefined };
-  const {
-    bind,
-    bindKeyword,
-    handleSearch,
-    handleReset,
-    setPage,
-    tableProps,
-    filterQuery,
-  } = useListPage({
+  interface SearchParams {
+    keyword: string;
+    phone: string;
+    filterStatus?: SendStatus;
+    filterSource?: SendSource;
+  }
+  const defaultSearchParams: SearchParams = {
+    keyword: '',
+    phone: '',
+    filterStatus: undefined,
+    filterSource: undefined,
+  };
+  const { bind, bindKeyword, handleSearch, handleReset, setPage, tableProps, filterQuery } = useListPage({
     defaults: defaultSearchParams,
     listKey: smsSendLogKeys.lists,
     useList: useSmsSendLogList,
@@ -69,12 +76,13 @@ export default function SmsSendLogsPage() {
   const templates = templatesQuery.data?.list ?? [];
   const deleteMutation = useDeleteSmsSendLog();
 
-
   const columns = [
     { title: '手机号', dataIndex: 'phone', width: 130 },
     { title: '模板', dataIndex: 'templateName', width: 140, render: (v: string | null) => v || EMPTY_PLACEHOLDER },
     {
-      title: '服务商', dataIndex: 'provider', width: 100,
+      title: '服务商',
+      dataIndex: 'provider',
+      width: 100,
       render: (v: string) => SMS_PROVIDER_OPTIONS.find((p) => p.value === v)?.label ?? v,
     },
     { title: '内容', dataIndex: 'content', render: renderEllipsis },
@@ -99,20 +107,24 @@ export default function SmsSendLogsPage() {
     <div className="page-container">
       <ListSearchToolbar
         keyword={<KeywordInput placeholder="内容关键词" {...bindKeyword('keyword')} width={180} />}
-        filters={(
+        filters={
           <>
             <KeywordInput placeholder="手机号" {...bindKeyword('phone')} width={160} />
             <SendLogStatusSourceFilters status={bind('filterStatus')} source={bind('filterSource')} />
           </>
-        )}
+        }
         onSearch={handleSearch}
         onReset={handleReset}
-        create={can('system:sms-send-log:test') && (
-          <Button type="primary" icon={<Plus size={14} />} onClick={testModal.openCreate}>测试发送</Button>
-        )}
-        actions={(
+        create={
+          can('system:sms-send-log:test') && (
+            <Button type="primary" icon={<Plus size={14} />} onClick={testModal.openCreate}>
+              测试发送
+            </Button>
+          )
+        }
+        actions={
           <ExportButton entity="system.sms-send-logs" query={filterQuery} permission="system:sms-send-log:export" />
-        )}
+        }
         filterTitle="短信发送日志筛选"
         actionTitle="短信日志操作"
       />
@@ -124,9 +136,13 @@ export default function SmsSendLogsPage() {
       />
 
       <EditFormModal modal={testModal} title="测试发送短信" width={520}>
-        <Form.Select field="templateId" label="模板" style={{ width: '100%' }}
+        <Form.Select
+          field="templateId"
+          label="模板"
+          style={{ width: '100%' }}
           optionList={templates.map((t) => ({ label: `${t.name} (${t.code})`, value: t.id }))}
-          rules={[{ required: true, message: '请选择模板' }]} />
+          rules={[{ required: true, message: '请选择模板' }]}
+        />
         <Form.Input field="phone" label="手机号" rules={[{ required: true, message: '请输入手机号' }]} />
         <Form.Input field="variables" label="变量" placeholder='如：{"code":"1234"}' />
       </EditFormModal>

@@ -10,8 +10,12 @@ import { MonoIcon } from './icons/MonoIcon';
  * 单色图标（codicon 等）需跟随文字颜色，走内联的 MonoIcon。未知 id 退回通用文件图标。
  */
 const FILE_ICON_URLS: Record<string, string> = Object.fromEntries(
-  Object.entries(import.meta.glob('../assets/file-icons/*.svg', { query: '?url', import: 'default', eager: true }) as Record<string, string>)
-    .map(([file, url]) => [`vscode-icons:${file.slice(file.lastIndexOf('/') + 1, -'.svg'.length)}`, url]),
+  Object.entries(
+    import.meta.glob('../assets/file-icons/*.svg', { query: '?url', import: 'default', eager: true }) as Record<
+      string,
+      string
+    >,
+  ).map(([file, url]) => [`vscode-icons:${file.slice(file.lastIndexOf('/') + 1, -'.svg'.length)}`, url]),
 );
 
 const FALLBACK_ICON = 'vscode-icons:default-file';

@@ -69,9 +69,9 @@ export function readChartPalette(isDark: boolean): ChartPalette {
     bg1: cssVar('--semi-color-bg-1', isDark ? '#16161a' : '#ffffff'),
     tooltipBg: cssVar('--semi-color-bg-2', isDark ? '#2f3037' : '#ffffff'),
     tooltipShadow: isDark ? 'rgba(0, 0, 0, 0.35)' : 'rgba(0, 0, 0, 0.10)',
-    dataColors: SEMI_SMALL_DATA_COLOR_INDICES.map((index, i) => (
-      cssVar(`--semi-color-data-${index}`, SEMI_SMALL_DATA_COLOR_FALLBACKS[i])
-    )),
+    dataColors: SEMI_SMALL_DATA_COLOR_INDICES.map((index, i) =>
+      cssVar(`--semi-color-data-${index}`, SEMI_SMALL_DATA_COLOR_FALLBACKS[i]),
+    ),
   };
 }
 

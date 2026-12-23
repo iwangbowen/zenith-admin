@@ -6,10 +6,20 @@ import { assertRemoteHostAccess } from '../../lib/host-access';
 import { defineContractRoute } from '../../lib/contract-route';
 import { ErrorResponse, jsonContent, okBody, validationHook } from '../../lib/openapi-schemas';
 
-
 import { attachmentDisposition } from '../../lib/content-disposition';
 import { lazyService } from '../../lib/lazy-service';
-const { hostFileChmod, hostFileCreate, hostFileDelete, hostFileDownload, hostFileHome, hostFileList, hostFileReadText, hostFileRename, hostFileUpload, hostFileWriteText } = lazyService(() => import('../../services/ops/host-files.service'));
+const {
+  hostFileChmod,
+  hostFileCreate,
+  hostFileDelete,
+  hostFileDownload,
+  hostFileHome,
+  hostFileList,
+  hostFileReadText,
+  hostFileRename,
+  hostFileUpload,
+  hostFileWriteText,
+} = lazyService(() => import('../../services/ops/host-files.service'));
 const { assertContentLengthWithinLimit } = lazyService(() => import('../../services/ops/terminal-files.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
@@ -109,13 +119,24 @@ const uploadRoute = defineContractRoute(hostFileContract.upload, {
     const body = await c.req.parseBody();
     const file = body.file;
     if (!(file instanceof File)) throw new HTTPException(400, { message: '未选择文件' });
-    return c.json(okBody(await hostFileUpload(hostId, typeof body.path === 'string' ? body.path : '/', file), '上传成功'), 200);
+    return c.json(
+      okBody(await hostFileUpload(hostId, typeof body.path === 'string' ? body.path : '/', file), '上传成功'),
+      200,
+    );
   },
 });
 
 router.openapiRoutes([
-  homeRoute, listRoute, readRoute, writeRoute, createEntryRoute,
-  renameRoute, deleteRoute, chmodRoute, downloadRoute, uploadRoute,
+  homeRoute,
+  listRoute,
+  readRoute,
+  writeRoute,
+  createEntryRoute,
+  renameRoute,
+  deleteRoute,
+  chmodRoute,
+  downloadRoute,
+  uploadRoute,
 ] as const);
 
 export default router;

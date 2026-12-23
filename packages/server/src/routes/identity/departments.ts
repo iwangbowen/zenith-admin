@@ -6,7 +6,8 @@ import { defineScopeMembersRoute } from './_scope-members';
 
 import { mountCrud } from '../_crud';
 import { lazyService } from '../../lib/lazy-service';
-const { listDepartmentTree, listDepartmentsFlat, createDepartment, updateDepartment, deleteDepartment, getDepartment } = lazyService(() => import('../../services/identity/departments.service'));
+const { listDepartmentTree, listDepartmentsFlat, createDepartment, updateDepartment, deleteDepartment, getDepartment } =
+  lazyService(() => import('../../services/identity/departments.service'));
 
 const memberPreviewRoute = defineScopeMembersRoute({
   op: departmentContract.memberPreview,
@@ -23,7 +24,9 @@ const flatRoute = defineContractRoute(departmentContract.flat, {
   handler: async (c) => c.json(okBody(await listDepartmentsFlat()), 200),
 });
 
-mountCrud(departmentsRouter, departmentContract,
+mountCrud(
+  departmentsRouter,
+  departmentContract,
   { get: getDepartment, create: createDepartment, update: updateDepartment, remove: deleteDepartment },
   {},
   [listRoute, flatRoute, memberPreviewRoute],

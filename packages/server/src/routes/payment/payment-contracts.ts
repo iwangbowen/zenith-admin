@@ -9,7 +9,23 @@ import { idempotencyGuard } from '../../middleware/idempotency';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
 import { lazyService } from '../../lib/lazy-service';
-const { adminCreateContract, createDeductPlan, deductContractById, deleteDeductPlan, ensureWritableContract, ensureDeductPlan, getContract, allDeductPlans, listContracts, listDeductPlans, pauseContract, recoverContract, resumeContract, terminateContract, updateDeductPlan } = lazyService(() => import('../../services/payment/payment-contract.service'));
+const {
+  adminCreateContract,
+  createDeductPlan,
+  deductContractById,
+  deleteDeductPlan,
+  ensureWritableContract,
+  ensureDeductPlan,
+  getContract,
+  allDeductPlans,
+  listContracts,
+  listDeductPlans,
+  pauseContract,
+  recoverContract,
+  resumeContract,
+  terminateContract,
+  updateDeductPlan,
+} = lazyService(() => import('../../services/payment/payment-contract.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 
@@ -51,7 +67,8 @@ const listContractsRoute = defineContractRoute(paymentSigningContract.contracts,
 });
 
 const contractDetailRoute = defineContractRoute(paymentSigningContract.contractDetail, {
-  handler: async (c) => c.json(okBody(await getContract(c.req.valid('param').id, c.req.valid('query').applicationId)), 200),
+  handler: async (c) =>
+    c.json(okBody(await getContract(c.req.valid('param').id, c.req.valid('query').applicationId)), 200),
 });
 
 const createContractRoute = defineContractRoute(paymentSigningContract.createContract, {
@@ -68,25 +85,43 @@ const terminateRoute = defineContractRoute(paymentSigningContract.terminateContr
 });
 
 const pauseRoute = defineContractRoute(paymentSigningContract.pauseContract, {
-  handler: async (c) => c.json(okBody(await pauseContract(c.req.valid('param').id, c.req.valid('query').applicationId), '已暂停'), 200),
+  handler: async (c) =>
+    c.json(okBody(await pauseContract(c.req.valid('param').id, c.req.valid('query').applicationId), '已暂停'), 200),
 });
 
 const resumeRoute = defineContractRoute(paymentSigningContract.resumeContract, {
-  handler: async (c) => c.json(okBody(await resumeContract(c.req.valid('param').id, c.req.valid('query').applicationId), '已恢复'), 200),
+  handler: async (c) =>
+    c.json(okBody(await resumeContract(c.req.valid('param').id, c.req.valid('query').applicationId), '已恢复'), 200),
 });
 
 const deductNowRoute = defineContractRoute(paymentSigningContract.deductContract, {
   middleware: [idempotencyGuard({ ttlSeconds: 10 })],
-  handler: async (c) => c.json(okBody(await deductContractById(c.req.valid('param').id, c.req.valid('query').applicationId), '扣款执行完成'), 200),
+  handler: async (c) =>
+    c.json(
+      okBody(await deductContractById(c.req.valid('param').id, c.req.valid('query').applicationId), '扣款执行完成'),
+      200,
+    ),
 });
 
 const recoverContractRoute = defineContractRoute(paymentSigningContract.recoverContract, {
-  handler: async (c) => c.json(okBody(await recoverContract(c.req.valid('param').id, c.req.valid('query').applicationId), '查询完成'), 200),
+  handler: async (c) =>
+    c.json(okBody(await recoverContract(c.req.valid('param').id, c.req.valid('query').applicationId), '查询完成'), 200),
 });
 
 router.openapiRoutes([
-  listPlansRoute, allPlansRoute, createPlanRoute, updatePlanRoute, deletePlanRoute,
-  listContractsRoute, contractDetailRoute, createContractRoute, terminateRoute, pauseRoute, resumeRoute, deductNowRoute, recoverContractRoute,
+  listPlansRoute,
+  allPlansRoute,
+  createPlanRoute,
+  updatePlanRoute,
+  deletePlanRoute,
+  listContractsRoute,
+  contractDetailRoute,
+  createContractRoute,
+  terminateRoute,
+  pauseRoute,
+  resumeRoute,
+  deductNowRoute,
+  recoverContractRoute,
 ] as const);
 
 export default router;

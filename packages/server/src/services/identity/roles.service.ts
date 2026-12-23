@@ -16,7 +16,14 @@ import { rethrowPgUniqueViolation } from '../../lib/db-errors';
 import { formatTimestamps } from '../../lib/datetime';
 import { getScopeMemberSummaries, validateScopeUserIds } from './user-scope.service';
 import { RESERVED_ROLE_CODES } from './role-grant';
-import { assertAuthorityActor, lockIdentityAuthority, roleBeneficiaries, publishRoleVersion, replaceRoleMembers, replaceRolePermissions } from './authority-write.service';
+import {
+  assertAuthorityActor,
+  lockIdentityAuthority,
+  roleBeneficiaries,
+  publishRoleVersion,
+  replaceRoleMembers,
+  replaceRolePermissions,
+} from './authority-write.service';
 
 export function mapRole(row: typeof roles.$inferSelect, menuIds?: number[], deptScopeIds?: number[]) {
   return {
@@ -53,8 +60,15 @@ export async function listRoles(q: QueryOutputOf<typeof roleContract.list>) {
     pageSize,
     count: () => db.$count(roles, finalWhere),
     rows: async () => {
-      const list = await withPagination(db.select().from(roles).where(finalWhere).orderBy(roles.id).$dynamic(), page, pageSize);
-      const memberSummaries = await getScopeMemberSummaries('role', list.map((row) => row.id));
+      const list = await withPagination(
+        db.select().from(roles).where(finalWhere).orderBy(roles.id).$dynamic(),
+        page,
+        pageSize,
+      );
+      const memberSummaries = await getScopeMemberSummaries(
+        'role',
+        list.map((row) => row.id),
+      );
       return list.map((row) => ({
         ...mapRole(row),
         userCount: memberSummaries.get(row.id)?.count ?? 0,
@@ -66,13 +80,16 @@ export async function listRoles(q: QueryOutputOf<typeof roleContract.list>) {
 
 export async function getRole(id: number) {
   const user = currentUser();
-  const role = requireRow(await db.query.roles.findFirst({
-    where: and(eq(roles.id, id), tenantCondition(roles, user)),
-    with: {
-      roleMenus: { columns: { menuId: true } },
-      deptScopes: { columns: { deptId: true } },
-    },
-  }), '角色不存在');
+  const role = requireRow(
+    await db.query.roles.findFirst({
+      where: and(eq(roles.id, id), tenantCondition(roles, user)),
+      with: {
+        roleMenus: { columns: { menuId: true } },
+        deptScopes: { columns: { deptId: true } },
+      },
+    }),
+    '角色不存在',
+  );
   const menuIds = role.roleMenus.map(({ menuId }) => menuId);
   const deptScopeIds = role.deptScopes.map(({ deptId }) => deptId);
   return mapRole(role, menuIds, deptScopeIds);
@@ -110,7 +127,10 @@ export async function createRole(data: CreateRoleInput) {
   const { deptScopeIds, ...rest } = data;
   try {
     return await db.transaction(async (tx) => {
-      const [role] = await tx.insert(roles).values({ ...rest, tenantId: getCreateTenantId(user) }).returning();
+      const [role] = await tx
+        .insert(roles)
+        .values({ ...rest, tenantId: getCreateTenantId(user) })
+        .returning();
       if (deptScopeIds !== undefined && deptScopeIds !== null) {
         await syncRoleDeptScopes(tx, role.id, deptScopeIds);
       }
@@ -126,7 +146,11 @@ export async function updateRole(id: number, data: Partial<CreateRoleInput>) {
   const user = currentUser();
   const { deptScopeIds, ...rest } = data;
   const { published, beneficiaries } = await db.transaction(async (tx) => {
-    const [existing] = await tx.select({ code: roles.code, tenantId: roles.tenantId }).from(roles).where(and(eq(roles.id, id), tenantCondition(roles, user))).limit(1);
+    const [existing] = await tx
+      .select({ code: roles.code, tenantId: roles.tenantId })
+      .from(roles)
+      .where(and(eq(roles.id, id), tenantCondition(roles, user)))
+      .limit(1);
     requireRow(existing, '角色不存在');
     // 保护仅针对平台超管角色（tenantId=null）；租户遗留的同名伪造角色允许禁用/清理
     const isPlatformSuperRole = existing.code === SUPER_ADMIN_CODE && existing.tenantId === null;
@@ -144,7 +168,11 @@ export async function updateRole(id: number, data: Partial<CreateRoleInput>) {
     const changesAccess = rest.dataScope !== undefined || deptScopeIds !== undefined || rest.status !== undefined;
     const beneficiaries = changesAccess || rest.name !== undefined ? await roleBeneficiaries(tx, id) : [];
     if (changesAccess) await assertAuthorityActor(tx, existing.tenantId, 'system:role:assign', beneficiaries);
-    const [role] = await tx.update(roles).set({ ...rest }).where(and(eq(roles.id, id), tenantCondition(roles, user))).returning();
+    const [role] = await tx
+      .update(roles)
+      .set({ ...rest })
+      .where(and(eq(roles.id, id), tenantCondition(roles, user)))
+      .returning();
     requireRow(role, '角色不存在');
     if (deptScopeIds !== undefined && deptScopeIds !== null) {
       await syncRoleDeptScopes(tx, id, deptScopeIds);
@@ -158,7 +186,11 @@ export async function updateRole(id: number, data: Partial<CreateRoleInput>) {
 
 export async function deleteRole(id: number) {
   const user = currentUser();
-  const [existing] = await db.select({ code: roles.code, tenantId: roles.tenantId }).from(roles).where(and(eq(roles.id, id), tenantCondition(roles, user))).limit(1);
+  const [existing] = await db
+    .select({ code: roles.code, tenantId: roles.tenantId })
+    .from(roles)
+    .where(and(eq(roles.id, id), tenantCondition(roles, user)))
+    .limit(1);
   requireRow(existing, '角色不存在');
   // 保护仅针对平台超管角色（tenantId=null）；租户遗留的同名伪造角色允许清理
   if (existing.code === SUPER_ADMIN_CODE && existing.tenantId === null) {
@@ -169,13 +201,20 @@ export async function deleteRole(id: number) {
   if (boundUsers > 0) {
     throw new HTTPException(409, { message: `该角色已分配给 ${boundUsers} 个用户，请先解除用户关联后再删除` });
   }
-  const [deleted] = await db.delete(roles).where(and(eq(roles.id, id), tenantCondition(roles, user))).returning();
+  const [deleted] = await db
+    .delete(roles)
+    .where(and(eq(roles.id, id), tenantCondition(roles, user)))
+    .returning();
   requireRow(deleted, '角色不存在');
 }
 
 async function ensureRoleBelongsToTenant(id: number): Promise<{ tenantId: number | null; code: string }> {
   const user = currentUser();
-  const [role] = await db.select({ id: roles.id, tenantId: roles.tenantId, code: roles.code }).from(roles).where(and(eq(roles.id, id), tenantCondition(roles, user))).limit(1);
+  const [role] = await db
+    .select({ id: roles.id, tenantId: roles.tenantId, code: roles.code })
+    .from(roles)
+    .where(and(eq(roles.id, id), tenantCondition(roles, user)))
+    .limit(1);
   requireRow(role, '角色不存在');
   return { tenantId: role.tenantId, code: role.code };
 }
@@ -194,14 +233,21 @@ export async function assignRoleMenus(id: number, menuIds: number[], permissionC
 
 export async function getRoleUsers(id: number) {
   const user = currentUser();
-  const role = requireRow(await db.query.roles.findFirst({
-    where: and(eq(roles.id, id), tenantCondition(roles, user)),
-    columns: {},
-    with: { userRoles: { columns: {}, with: { user: true } } },
-  }), '角色不存在');
+  const role = requireRow(
+    await db.query.roles.findFirst({
+      where: and(eq(roles.id, id), tenantCondition(roles, user)),
+      columns: {},
+      with: { userRoles: { columns: {}, with: { user: true } } },
+    }),
+    '角色不存在',
+  );
   return role.userRoles.map(({ user: u }) => ({
-    id: u.id, username: u.username, nickname: u.nickname, email: u.email,
-    avatar: u.avatar, status: u.status,
+    id: u.id,
+    username: u.username,
+    nickname: u.nickname,
+    email: u.email,
+    avatar: u.avatar,
+    status: u.status,
     ...formatTimestamps(u),
   }));
 }
@@ -211,7 +257,7 @@ export async function assignRoleUsers(id: number, userIds: number[]) {
   const uniqueUserIds = await validateScopeUserIds(userIds, roleInfo.tenantId);
   // 平台超管角色：JWT 中的 roles 在 2h 内不随 DB 变化，被移出者须立即撤销会话防权限残留
   const isPlatformSuperRole = roleInfo.code === SUPER_ADMIN_CODE && roleInfo.tenantId === null;
-  const { added, removed } = await db.transaction(tx => replaceRoleMembers(tx, id, uniqueUserIds, roleInfo.tenantId));
+  const { added, removed } = await db.transaction((tx) => replaceRoleMembers(tx, id, uniqueUserIds, roleInfo.tenantId));
   await Promise.all([...added, ...removed].map(notifyUserPermissionsChanged));
   if (isPlatformSuperRole && removed.length > 0) {
     try {
@@ -234,7 +280,11 @@ export async function getRoleBeforeAudit(id: number) {
   });
   if (!role) return null;
   return {
-    ...mapRole(role, role.roleMenus.map(({ menuId }) => menuId), role.deptScopes.map(({ deptId }) => deptId)),
+    ...mapRole(
+      role,
+      role.roleMenus.map(({ menuId }) => menuId),
+      role.deptScopes.map(({ deptId }) => deptId),
+    ),
     userIds: role.userRoles.map(({ userId }) => userId),
   };
 }

@@ -43,12 +43,20 @@ describe('TtlCache', () => {
 
   it('刷新失败保留旧值，首次加载失败向调用方抛出且不缓存', async () => {
     const cache = new TtlCache<string, number>(1_000, { jitter: 0 });
-    await expect(cache.get('k', async () => { throw new Error('boom'); })).rejects.toThrow('boom');
+    await expect(
+      cache.get('k', async () => {
+        throw new Error('boom');
+      }),
+    ).rejects.toThrow('boom');
     expect(cache.peek('k')).toBeUndefined();
 
     expect(await cache.get('k', async () => 1)).toBe(1);
     vi.advanceTimersByTime(1_500);
-    expect(await cache.get('k', async () => { throw new Error('boom'); })).toBe(1);
+    expect(
+      await cache.get('k', async () => {
+        throw new Error('boom');
+      }),
+    ).toBe(1);
     await vi.advanceTimersByTimeAsync(0);
     expect(cache.peek('k')).toBe(1);
   });

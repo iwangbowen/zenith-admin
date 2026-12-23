@@ -24,10 +24,12 @@ import type { JobSourceRawSummary } from '../../lib/job-monitor/registry';
 import { deleteLogRows } from '../platform/log-cleanup';
 import { parseCronExpression } from '../../lib/lazy-cron-parser';
 
-
 /** 超时策略来自任务配置，未设阈值时按半小时识别未收尾运行。 */
 export function overdueSchedulerRunCondition(asOf = new Date()) {
-  return and(eq(systemSchedulerRuns.status, 'running'), sql`${systemSchedulerRuns.startedAt} + coalesce(${systemSchedulerTaskConfigs.timeoutMs}, 1800000) * interval '1 millisecond' < ${sql.param(asOf, systemSchedulerRuns.startedAt)}`);
+  return and(
+    eq(systemSchedulerRuns.status, 'running'),
+    sql`${systemSchedulerRuns.startedAt} + coalesce(${systemSchedulerTaskConfigs.timeoutMs}, 1800000) * interval '1 millisecond' < ${sql.param(asOf, systemSchedulerRuns.startedAt)}`,
+  );
 }
 
 function formatTimeoutMs(timeoutMs: number) {
@@ -43,15 +45,22 @@ export async function getSchedulerRunHealth(): Promise<JobSourceRawSummary> {
   const hour = new Date(now.getTime() - 3_600_000);
   const [depthsResult, runsResult, oldestResult] = await Promise.allSettled([
     getQueueDepths(),
-    db.select({
-      running: sql<number>`count(*) filter (where ${systemSchedulerRuns.status} = 'running')::int`,
-      stuck: sql<number>`count(*) filter (where ${overdueSchedulerRunCondition(now)})::int`,
-      failed24h: sql<number>`count(*) filter (where ${systemSchedulerRuns.status} = 'failed' and ${systemSchedulerRuns.endedAt} >= ${sql.param(since, systemSchedulerRuns.startedAt)})::int`,
-      succeeded24h: sql<number>`count(*) filter (where ${systemSchedulerRuns.status} = 'success' and ${systemSchedulerRuns.endedAt} >= ${sql.param(since, systemSchedulerRuns.startedAt)})::int`,
-      failed1h: sql<number>`count(*) filter (where ${systemSchedulerRuns.status} = 'failed' and ${systemSchedulerRuns.endedAt} >= ${sql.param(hour, systemSchedulerRuns.startedAt)})::int`,
-    }).from(systemSchedulerRuns)
+    db
+      .select({
+        running: sql<number>`count(*) filter (where ${systemSchedulerRuns.status} = 'running')::int`,
+        stuck: sql<number>`count(*) filter (where ${overdueSchedulerRunCondition(now)})::int`,
+        failed24h: sql<number>`count(*) filter (where ${systemSchedulerRuns.status} = 'failed' and ${systemSchedulerRuns.endedAt} >= ${sql.param(since, systemSchedulerRuns.startedAt)})::int`,
+        succeeded24h: sql<number>`count(*) filter (where ${systemSchedulerRuns.status} = 'success' and ${systemSchedulerRuns.endedAt} >= ${sql.param(since, systemSchedulerRuns.startedAt)})::int`,
+        failed1h: sql<number>`count(*) filter (where ${systemSchedulerRuns.status} = 'failed' and ${systemSchedulerRuns.endedAt} >= ${sql.param(hour, systemSchedulerRuns.startedAt)})::int`,
+      })
+      .from(systemSchedulerRuns)
       .leftJoin(systemSchedulerTaskConfigs, eq(systemSchedulerTaskConfigs.taskName, systemSchedulerRuns.taskName))
-      .where(or(eq(systemSchedulerRuns.status, 'running'), and(inArray(systemSchedulerRuns.status, ['success', 'failed']), gte(systemSchedulerRuns.endedAt, since)))),
+      .where(
+        or(
+          eq(systemSchedulerRuns.status, 'running'),
+          and(inArray(systemSchedulerRuns.status, ['success', 'failed']), gte(systemSchedulerRuns.endedAt, since)),
+        ),
+      ),
     db.execute<{ age: number | null }>(sql`
       select floor(extract(epoch from (${sql.param(now, systemSchedulerRuns.startedAt)}::timestamptz - min(start_after))))::int as age
       from pgboss.job
@@ -66,7 +75,14 @@ export async function getSchedulerRunHealth(): Promise<JobSourceRawSummary> {
   const [row] = runsResult.value;
   const oldestRows = oldestResult.value;
   return {
-    counts: { pending: depths.reduce((sum, queue) => sum + queue.ready, 0), running: row?.running ?? 0, stuck: row?.stuck ?? 0, dead: null, failed24h: row?.failed24h ?? 0, succeeded24h: row?.succeeded24h ?? 0 },
+    counts: {
+      pending: depths.reduce((sum, queue) => sum + queue.ready, 0),
+      running: row?.running ?? 0,
+      stuck: row?.stuck ?? 0,
+      dead: null,
+      failed24h: row?.failed24h ?? 0,
+      succeeded24h: row?.succeeded24h ?? 0,
+    },
     oldestPendingAgeSec: oldestRows[0]?.age ?? null,
     failed1h: row?.failed1h ?? 0,
     issues: [],
@@ -75,21 +91,40 @@ export async function getSchedulerRunHealth(): Promise<JobSourceRawSummary> {
 
 export async function listOverdueSchedulerRuns(limit: number): Promise<JobStuckItem[]> {
   const now = new Date();
-  const rows = await db.select({
-    id: systemSchedulerRuns.id, taskName: systemSchedulerRuns.taskName, taskTitle: systemSchedulerRuns.taskTitle, status: systemSchedulerRuns.status,
-    startedAt: systemSchedulerRuns.startedAt, nodeId: systemSchedulerRuns.nodeId,
-    errorMessage: systemSchedulerRuns.errorMessage, resultMessage: systemSchedulerRuns.resultMessage,
-    timeoutMs: systemSchedulerTaskConfigs.timeoutMs,
-  }).from(systemSchedulerRuns)
+  const rows = await db
+    .select({
+      id: systemSchedulerRuns.id,
+      taskName: systemSchedulerRuns.taskName,
+      taskTitle: systemSchedulerRuns.taskTitle,
+      status: systemSchedulerRuns.status,
+      startedAt: systemSchedulerRuns.startedAt,
+      nodeId: systemSchedulerRuns.nodeId,
+      errorMessage: systemSchedulerRuns.errorMessage,
+      resultMessage: systemSchedulerRuns.resultMessage,
+      timeoutMs: systemSchedulerTaskConfigs.timeoutMs,
+    })
+    .from(systemSchedulerRuns)
     .leftJoin(systemSchedulerTaskConfigs, eq(systemSchedulerTaskConfigs.taskName, systemSchedulerRuns.taskName))
-    .where(overdueSchedulerRunCondition(now)).orderBy(systemSchedulerRuns.startedAt, systemSchedulerRuns.id).limit(limit);
+    .where(overdueSchedulerRunCondition(now))
+    .orderBy(systemSchedulerRuns.startedAt, systemSchedulerRuns.id)
+    .limit(limit);
   return rows.map((row) => ({
-    source: 'scheduler-queue', refId: String(row.id), title: row.taskTitle, status: row.status,
-    startedAt: formatDateTime(row.startedAt), lastSeenAt: formatDateTime(row.startedAt),
+    source: 'scheduler-queue',
+    refId: String(row.id),
+    title: row.taskTitle,
+    status: row.status,
+    startedAt: formatDateTime(row.startedAt),
+    lastSeenAt: formatDateTime(row.startedAt),
     ageSec: Math.max(0, Math.floor((now.getTime() - row.startedAt.getTime()) / 1000)),
     nodeId: row.nodeId,
-    detail: row.errorMessage ?? row.resultMessage ?? `运行已超过任务超时阈值 ${formatTimeoutMs(Number(row.timeoutMs ?? 1800000))}`,
-    drillDown: { path: `/system/scheduler?tab=runs&status=running&taskName=${encodeURIComponent(row.taskName)}`, label: '查看运行记录' },
+    detail:
+      row.errorMessage ??
+      row.resultMessage ??
+      `运行已超过任务超时阈值 ${formatTimeoutMs(Number(row.timeoutMs ?? 1800000))}`,
+    drillDown: {
+      path: `/system/scheduler?tab=runs&status=running&taskName=${encodeURIComponent(row.taskName)}`,
+      label: '查看运行记录',
+    },
   }));
 }
 
@@ -149,10 +184,13 @@ function mapRun(row: typeof systemSchedulerRuns.$inferSelect) {
   };
 }
 
-function mapRunWithAckUser(row: typeof systemSchedulerRuns.$inferSelect, ackUser?: { nickname: string | null; username: string } | null) {
+function mapRunWithAckUser(
+  row: typeof systemSchedulerRuns.$inferSelect,
+  ackUser?: { nickname: string | null; username: string } | null,
+) {
   return {
     ...mapRun(row),
-    alertAckByName: ackUser ? (ackUser.nickname || ackUser.username) : null,
+    alertAckByName: ackUser ? ackUser.nickname || ackUser.username : null,
   };
 }
 
@@ -177,7 +215,9 @@ function mapNode(row: typeof systemSchedulerNodes.$inferSelect) {
 
 function registeredTaskOrThrow(name: string): SystemSchedulerTaskInfo {
   const scheduler = getSchedulerIntrospection();
-  const maybeTask = [...scheduler.systemRecurringJobs, ...scheduler.systemQueueWorkers].find((item) => item.name === name);
+  const maybeTask = [...scheduler.systemRecurringJobs, ...scheduler.systemQueueWorkers].find(
+    (item) => item.name === name,
+  );
   const task = requireRow(maybeTask, '系统调度任务不存在或尚未注册');
   return task;
 }
@@ -202,18 +242,26 @@ export async function listSystemSchedulerTasks() {
       .as('latest');
     const latestIds = db
       .select({ id: latest.id })
-      .from(sql`unnest(array[${sql.join(taskNames.map((name) => sql`${name}`), sql`, `)}]::varchar[]) as t(name)`)
+      .from(
+        sql`unnest(array[${sql.join(
+          taskNames.map((name) => sql`${name}`),
+          sql`, `,
+        )}]::varchar[]) as t(name)`,
+      )
       .crossJoinLateral(latest);
     return db.select().from(systemSchedulerRuns).where(inArray(systemSchedulerRuns.id, latestIds));
   };
   const [statsRows, configRows, latestRows, latestAlertRows, queueMetrics] = await Promise.all([
-    db.select({
-      taskName: systemSchedulerRuns.taskName,
-      totalRuns: sql<number>`cast(count(*) as int)`,
-      successCount: sql<number>`cast(count(*) filter (where ${systemSchedulerRuns.status} = 'success') as int)`,
-      failedCount: sql<number>`cast(count(*) filter (where ${systemSchedulerRuns.status} = 'failed') as int)`,
-      alertCount: sql<number>`cast(count(*) filter (where ${systemSchedulerRuns.alertMessage} is not null) as int)`,
-    }).from(systemSchedulerRuns).groupBy(systemSchedulerRuns.taskName),
+    db
+      .select({
+        taskName: systemSchedulerRuns.taskName,
+        totalRuns: sql<number>`cast(count(*) as int)`,
+        successCount: sql<number>`cast(count(*) filter (where ${systemSchedulerRuns.status} = 'success') as int)`,
+        failedCount: sql<number>`cast(count(*) filter (where ${systemSchedulerRuns.status} = 'failed') as int)`,
+        alertCount: sql<number>`cast(count(*) filter (where ${systemSchedulerRuns.alertMessage} is not null) as int)`,
+      })
+      .from(systemSchedulerRuns)
+      .groupBy(systemSchedulerRuns.taskName),
     db.select().from(systemSchedulerTaskConfigs),
     latestRunPerTask(),
     latestRunPerTask(isNotNull(systemSchedulerRuns.alertMessage)),
@@ -264,7 +312,10 @@ export async function listSystemSchedulerTasks() {
         alertEmails: config?.alertEmails ?? task.alertEmails,
         alertWebhookUrl: config?.alertWebhookUrl ?? task.alertWebhookUrl,
         manualSingleton: config?.manualSingleton ?? task.manualSingleton,
-        nextRunAt: task.taskType === 'recurring' && task.cronExpression && (config?.enabled ?? task.enabled) ? nextCronRun(task.cronExpression) : null,
+        nextRunAt:
+          task.taskType === 'recurring' && task.cronExpression && (config?.enabled ?? task.enabled)
+            ? nextCronRun(task.cronExpression)
+            : null,
         running: (wipMap.get(task.name) ?? 0) > 0 || latest?.status === 'running',
         lastRunAt: latest ? formatDateTime(latest.startedAt) : task.lastRunAt,
         lastRunStatus: latest?.status ?? task.lastRunStatus,
@@ -296,7 +347,9 @@ export async function listSystemSchedulerRuns(query: QueryOutputOf<typeof system
     query.triggerType ? eq(systemSchedulerRuns.triggerType, query.triggerType) : undefined,
     query.status ? eq(systemSchedulerRuns.status, query.status) : undefined,
     query.alertStatus === 'alerted' ? isNotNull(systemSchedulerRuns.alertMessage) : undefined,
-    query.alertStatus === 'unacked' ? and(isNotNull(systemSchedulerRuns.alertMessage), sql`${systemSchedulerRuns.alertAckAt} is null`) : undefined,
+    query.alertStatus === 'unacked'
+      ? and(isNotNull(systemSchedulerRuns.alertMessage), sql`${systemSchedulerRuns.alertAckAt} is null`)
+      : undefined,
     ...dateRangeConditions(systemSchedulerRuns.startedAt, query.startTime, query.endTime),
   );
   const direction = query.sortOrder === 'asc' ? asc : desc;
@@ -313,7 +366,8 @@ export async function listSystemSchedulerRuns(query: QueryOutputOf<typeof system
 }
 
 export async function getSystemSchedulerRun(id: number) {
-  const [record] = await db.select({ run: systemSchedulerRuns, ackUser: { username: users.username, nickname: users.nickname } })
+  const [record] = await db
+    .select({ run: systemSchedulerRuns, ackUser: { username: users.username, nickname: users.nickname } })
     .from(systemSchedulerRuns)
     .leftJoin(users, eq(systemSchedulerRuns.alertAckBy, users.id))
     .where(eq(systemSchedulerRuns.id, id))
@@ -324,13 +378,20 @@ export async function getSystemSchedulerRun(id: number) {
 
 export async function acknowledgeSystemSchedulerRunAlert(id: number, note?: string | null) {
   const user = currentUserOrNull();
-  const row = requireRow(await db.query.systemSchedulerRuns.findFirst({ where: eq(systemSchedulerRuns.id, id) }), '运行日志不存在');
+  const row = requireRow(
+    await db.query.systemSchedulerRuns.findFirst({ where: eq(systemSchedulerRuns.id, id) }),
+    '运行日志不存在',
+  );
   if (!row.alertMessage) throw new HTTPException(400, { message: '该运行日志没有告警' });
-  const [updated] = await db.update(systemSchedulerRuns).set({
-    alertAckAt: new Date(),
-    alertAckBy: user?.userId ?? null,
-    alertAckNote: note?.trim() || null,
-  }).where(eq(systemSchedulerRuns.id, id)).returning();
+  const [updated] = await db
+    .update(systemSchedulerRuns)
+    .set({
+      alertAckAt: new Date(),
+      alertAckBy: user?.userId ?? null,
+      alertAckNote: note?.trim() || null,
+    })
+    .where(eq(systemSchedulerRuns.id, id))
+    .returning();
   return mapRun(updated);
 }
 
@@ -340,11 +401,16 @@ export async function listSystemSchedulerNodes(query: QueryOutputOf<typeof syste
     page,
     pageSize,
     count: () => db.$count(systemSchedulerNodes),
-    rows: () => withPagination(
-      db.select().from(systemSchedulerNodes)
-        .orderBy(desc(systemSchedulerNodes.active), desc(systemSchedulerNodes.lastHeartbeatAt)).$dynamic(),
-      page, pageSize,
-    ),
+    rows: () =>
+      withPagination(
+        db
+          .select()
+          .from(systemSchedulerNodes)
+          .orderBy(desc(systemSchedulerNodes.active), desc(systemSchedulerNodes.lastHeartbeatAt))
+          .$dynamic(),
+        page,
+        pageSize,
+      ),
     map: mapNode,
   });
 }
@@ -362,7 +428,13 @@ export async function runSystemSchedulerTask(name: string) {
 
 export async function updateSystemSchedulerTaskConfig(name: string, input: UpdateSystemSchedulerTaskConfigInput) {
   const task = registeredTaskOrThrow(name);
-  const alertChannels: SystemSchedulerAlertChannel[] = Array.from(new Set((input.alertChannels ?? []).filter((item): item is SystemSchedulerAlertChannel => item === 'inapp' || item === 'email' || item === 'webhook')));
+  const alertChannels: SystemSchedulerAlertChannel[] = Array.from(
+    new Set(
+      (input.alertChannels ?? []).filter(
+        (item): item is SystemSchedulerAlertChannel => item === 'inapp' || item === 'email' || item === 'webhook',
+      ),
+    ),
+  );
   const normalized: SystemSchedulerTaskPolicy = {
     enabled: task.taskType === 'queue' ? true : Boolean(input.enabled),
     logRetentionDays: Math.max(1, input.logRetentionDays),
@@ -372,20 +444,26 @@ export async function updateSystemSchedulerTaskConfig(name: string, input: Updat
     alertEnabled: input.alertEnabled,
     alertChannels: alertChannels.length > 0 ? alertChannels : ['inapp'],
     alertUserIds: uniquePositiveInts(input.alertUserIds),
-    alertEmails: Array.from(new Set((input.alertEmails ?? []).map((item) => String(item ?? '').trim()).filter(Boolean))),
+    alertEmails: Array.from(
+      new Set((input.alertEmails ?? []).map((item) => String(item ?? '').trim()).filter(Boolean)),
+    ),
     alertWebhookUrl: input.alertWebhookUrl?.trim() || null,
     manualSingleton: task.allowManualRun ? input.manualSingleton : false,
   };
-  const [row] = await db.insert(systemSchedulerTaskConfigs).values({
-    taskName: name,
-    ...normalized,
-  }).onConflictDoUpdate({
-    target: systemSchedulerTaskConfigs.taskName,
-    set: {
+  const [row] = await db
+    .insert(systemSchedulerTaskConfigs)
+    .values({
+      taskName: name,
       ...normalized,
-      updatedAt: new Date(),
-    },
-  }).returning();
+    })
+    .onConflictDoUpdate({
+      target: systemSchedulerTaskConfigs.taskName,
+      set: {
+        ...normalized,
+        updatedAt: new Date(),
+      },
+    })
+    .returning();
   await updateSystemTaskRuntimePolicy(name, normalized);
   return { ...row, ...formatTimestamps(row) };
 }

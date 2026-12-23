@@ -24,16 +24,38 @@ const dist = resolve(opt('--dist', join(webRoot, 'dist')));
 const channel = opt('--channel', process.env.SMOKE_CHANNEL);
 
 const MIME = {
-  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
-  '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.map': 'application/json',
-  '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif',
-  '.webp': 'image/webp', '.ico': 'image/x-icon', '.woff': 'font/woff', '.woff2': 'font/woff2', '.ttf': 'font/ttf',
-  '.otf': 'font/otf', '.wasm': 'application/wasm', '.txt': 'text/plain; charset=utf-8',
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json',
+  '.map': 'application/json',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.gif': 'image/gif',
+  '.webp': 'image/webp',
+  '.ico': 'image/x-icon',
+  '.woff': 'font/woff',
+  '.woff2': 'font/woff2',
+  '.ttf': 'font/ttf',
+  '.otf': 'font/otf',
+  '.wasm': 'application/wasm',
+  '.txt': 'text/plain; charset=utf-8',
 };
 
 const publicSettings = {
   auth: { captchaEnabled: false, captchaComplexity: 'medium', allowRegistration: false, forgotPasswordEnabled: false },
-  identitySecurity: { password: { minLength: 6, requireUppercase: false, requireSpecialChar: false, expiryEnabled: false, expiryDays: 90 } },
+  identitySecurity: {
+    password: {
+      minLength: 6,
+      requireUppercase: false,
+      requireSpecialChar: false,
+      expiryEnabled: false,
+      expiryDays: 90,
+    },
+  },
 };
 let mySettings = {
   ...publicSettings,
@@ -48,7 +70,13 @@ let mySettings = {
     feedbackEntryEnabled: false,
     preferencesEntryEnabled: true,
     preferences: {
-      defaults: { multiSelectLayout: 'single-line', terminal: {}, grayscale: false, colorBlind: false, reduceMotion: false },
+      defaults: {
+        multiSelectLayout: 'single-line',
+        terminal: {},
+        grayscale: false,
+        colorBlind: false,
+        reduceMotion: false,
+      },
       allowUserOverride: {},
     },
   },
@@ -66,7 +94,13 @@ const adminUser = {
   tenantId: null,
   viewingTenantId: null,
   roles: [{ id: 1, code: 'super_admin', name: '超级管理员' }],
-  permissions: ['workflow:instance:create', 'workflow:task:list', 'workflow:task:handle', 'workflow:instance:list', 'drive:admin:link:list'],
+  permissions: [
+    'workflow:instance:create',
+    'workflow:task:list',
+    'workflow:task:handle',
+    'workflow:instance:list',
+    'drive:admin:link:list',
+  ],
   permissionBoundaryAt: null,
 };
 
@@ -81,12 +115,31 @@ async function loadPreferencePolicy() {
   }
 }
 const menu = (id, parentId, title, name, path, component, type = 'menu', children) => ({
-  id, parentId, title, name, path, component, icon: 'Folder', type, sort: id, status: 'enabled', visible: true,
-  createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z', ...(children ? { children } : {}),
+  id,
+  parentId,
+  title,
+  name,
+  path,
+  component,
+  icon: 'Folder',
+  type,
+  sort: id,
+  status: 'enabled',
+  visible: true,
+  createdAt: '2026-01-01T00:00:00.000Z',
+  updatedAt: '2026-01-01T00:00:00.000Z',
+  ...(children ? { children } : {}),
 });
 const menus = [
   menu(100, 0, '企业网盘', 'DriveRoot', null, null, 'directory', [
-    menu(101, 100, '合规治理', 'DriveAdminGovernance', '/drive/admin/governance', 'drive/admin/DriveAdminGovernancePage'),
+    menu(
+      101,
+      100,
+      '合规治理',
+      'DriveAdminGovernance',
+      '/drive/admin/governance',
+      'drive/admin/DriveAdminGovernancePage',
+    ),
   ]),
   menu(200, 0, '工作流引擎', 'WorkflowRoot', null, null, 'directory', [
     menu(201, 200, '发起申请', 'WorkflowLaunchpad', '/workflow/launchpad', 'workflow/launchpad/WorkflowLaunchpadPage'),
@@ -102,8 +155,19 @@ function apiData(url) {
   if (pathname === '/api/settings/public') return publicSettings;
   if (pathname === '/api/settings/me') return mySettings;
   if (pathname === '/api/auth/preferences') return { overrides: {} };
-  if (pathname === '/api/auth/favorite-menus' || pathname === '/api/chat/conversations' || pathname === '/api/async-tasks/mine' || pathname === '/api/announcements/published' || pathname.startsWith('/api/dicts/') || pathname.endsWith('/definitions')) return [];
-  if (/\/instances\/(?:handled-mine|pending-mine|cc-mine|drafts\/mine)$/.test(pathname) || pathname === '/api/workflows/instances') {
+  if (
+    pathname === '/api/auth/favorite-menus' ||
+    pathname === '/api/chat/conversations' ||
+    pathname === '/api/async-tasks/mine' ||
+    pathname === '/api/announcements/published' ||
+    pathname.startsWith('/api/dicts/') ||
+    pathname.endsWith('/definitions')
+  )
+    return [];
+  if (
+    /\/instances\/(?:handled-mine|pending-mine|cc-mine|drafts\/mine)$/.test(pathname) ||
+    pathname === '/api/workflows/instances'
+  ) {
     return { list: [], total: 0, page: 1, pageSize: 10 };
   }
   if (/\/list|\/all\b|menus|options|tree|children|paths/.test(pathname)) return [];
@@ -137,7 +201,11 @@ function startServer() {
           res.end('Not Found');
           return;
         }
-        const html = pathname.startsWith('/member') ? 'member.html' : pathname.startsWith('/approval') ? 'approval.html' : 'index.html';
+        const html = pathname.startsWith('/member')
+          ? 'member.html'
+          : pathname.startsWith('/approval')
+            ? 'approval.html'
+            : 'index.html';
         file = join(dist, html);
       }
       try {
@@ -202,7 +270,9 @@ async function check(name, run) {
 
 async function main() {
   if (!existsSync(join(dist, 'index.html'))) {
-    throw new Error(`未找到构建产物：${dist}，请先构建 @zenith/web（例如设置 VITE_DEPLOYMENT_ID 后执行 pnpm --filter @zenith/web run build）`);
+    throw new Error(
+      `未找到构建产物：${dist}，请先构建 @zenith/web（例如设置 VITE_DEPLOYMENT_ID 后执行 pnpm --filter @zenith/web run build）`,
+    );
   }
   const preferencePolicy = await loadPreferencePolicy();
   if (preferencePolicy) mySettings = { ...mySettings, ui: { ...mySettings.ui, preferences: preferencePolicy } };
@@ -282,16 +352,25 @@ async function main() {
     await attachApiMocks(approvalAuthPage);
 
     await check('approval(bundle): 已登录恢复 tab/keyword/priority 查询', async () => {
-      await approvalAuthPage.goto(`${base}/approval.html#/?tab=handled&keyword=smoke&priority=high`, { waitUntil: 'domcontentloaded' });
-      await approvalAuthPage.getByText(/优先级：高/).first().waitFor({ timeout: 20_000 });
+      await approvalAuthPage.goto(`${base}/approval.html#/?tab=handled&keyword=smoke&priority=high`, {
+        waitUntil: 'domcontentloaded',
+      });
+      await approvalAuthPage
+        .getByText(/优先级：高/)
+        .first()
+        .waitFor({ timeout: 20_000 });
       const selected = await approvalAuthPage.locator('[role="tab"][aria-selected="true"]').allInnerTexts();
       if (!selected.some((text) => text.includes('已办'))) {
-        const tabs = await approvalAuthPage.locator('[role="tab"]').evaluateAll((els) => els.map((el) => ({
-          text: el.textContent,
-          selected: el.getAttribute('aria-selected'),
-          disabled: el.hasAttribute('disabled'),
-        })));
-        throw new Error(`未恢复已办页签：selected=${JSON.stringify(selected)} tabs=${JSON.stringify(tabs)} body=${(await approvalAuthPage.locator('body').innerText()).slice(0, 160)}`);
+        const tabs = await approvalAuthPage.locator('[role="tab"]').evaluateAll((els) =>
+          els.map((el) => ({
+            text: el.textContent,
+            selected: el.getAttribute('aria-selected'),
+            disabled: el.hasAttribute('disabled'),
+          })),
+        );
+        throw new Error(
+          `未恢复已办页签：selected=${JSON.stringify(selected)} tabs=${JSON.stringify(tabs)} body=${(await approvalAuthPage.locator('body').innerText()).slice(0, 160)}`,
+        );
       }
     });
     await approvalAuthContext.close();

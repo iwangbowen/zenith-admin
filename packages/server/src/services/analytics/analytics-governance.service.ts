@@ -13,7 +13,13 @@ import { eq, sql } from 'drizzle-orm';
 import { db } from '../../db';
 import { analyticsEventMeta, analyticsEventOverrides, analyticsEventQualityDaily } from '../../db/schema';
 import type { DbExecutor } from '../../db/types';
-import type { AnalyticsEventMetaStatus, AnalyticsEventPropertyDef, AnalyticsEventPropertyType, AnalyticsQualityIssueType, TrackEventInput } from '@zenith/shared/analytics';
+import type {
+  AnalyticsEventMetaStatus,
+  AnalyticsEventPropertyDef,
+  AnalyticsEventPropertyType,
+  AnalyticsQualityIssueType,
+  TrackEventInput,
+} from '@zenith/shared/analytics';
 import { formatDate } from '../../lib/datetime';
 import { scrubAnalyticsProperties } from './analytics-privacy';
 
@@ -37,20 +43,29 @@ let loadingPromise: Promise<GovernanceCache> | null = null;
 
 async function loadCacheUncached(executor: Pick<DbExecutor, 'select'> = db): Promise<GovernanceCache> {
   const [metaRows, overrideRows] = await Promise.all([
-    executor.select({
-      eventName: analyticsEventMeta.eventName,
-      status: analyticsEventMeta.status,
-      strictMode: analyticsEventMeta.strictMode,
-      propertySchema: analyticsEventMeta.propertySchema,
-    }).from(analyticsEventMeta),
-    executor.select({
-      tenantId: analyticsEventOverrides.tenantId,
-      eventName: analyticsEventOverrides.eventName,
-    }).from(analyticsEventOverrides).where(eq(analyticsEventOverrides.status, 'disabled')),
+    executor
+      .select({
+        eventName: analyticsEventMeta.eventName,
+        status: analyticsEventMeta.status,
+        strictMode: analyticsEventMeta.strictMode,
+        propertySchema: analyticsEventMeta.propertySchema,
+      })
+      .from(analyticsEventMeta),
+    executor
+      .select({
+        tenantId: analyticsEventOverrides.tenantId,
+        eventName: analyticsEventOverrides.eventName,
+      })
+      .from(analyticsEventOverrides)
+      .where(eq(analyticsEventOverrides.status, 'disabled')),
   ]);
   const metaByName = new Map<string, MetaCacheEntry>();
   for (const row of metaRows) {
-    metaByName.set(row.eventName, { status: row.status, strictMode: row.strictMode, propertySchema: row.propertySchema ?? null });
+    metaByName.set(row.eventName, {
+      status: row.status,
+      strictMode: row.strictMode,
+      propertySchema: row.propertySchema ?? null,
+    });
   }
   const disabledOverrides = new Set<string>();
   for (const row of overrideRows) disabledOverrides.add(`${row.tenantId}:${row.eventName}`);
@@ -63,8 +78,13 @@ async function loadGovernanceCache(): Promise<GovernanceCache> {
   // 并发请求共享同一次加载，避免缓存过期瞬间的惊群查询
   if (!loadingPromise) {
     loadingPromise = loadCacheUncached()
-      .then((loaded) => { cache = loaded; return loaded; })
-      .finally(() => { loadingPromise = null; });
+      .then((loaded) => {
+        cache = loaded;
+        return loaded;
+      })
+      .finally(() => {
+        loadingPromise = null;
+      });
   }
   return loadingPromise;
 }
@@ -94,9 +114,12 @@ function actualTypeLabel(value: unknown): string {
 
 function typeMatches(type: AnalyticsEventPropertyType, value: unknown): boolean {
   switch (type) {
-    case 'string': return typeof value === 'string';
-    case 'number': return typeof value === 'number' && Number.isFinite(value);
-    case 'boolean': return typeof value === 'boolean';
+    case 'string':
+      return typeof value === 'string';
+    case 'number':
+      return typeof value === 'number' && Number.isFinite(value);
+    case 'boolean':
+      return typeof value === 'boolean';
     case 'datetime':
       return value instanceof Date || (typeof value === 'string' && !Number.isNaN(Date.parse(value)));
     case 'object':
@@ -117,9 +140,11 @@ export function detectSchemaIssues(
   const issues: SchemaIssue[] = [];
   const props = properties ?? {};
   for (const def of propertySchema) {
-    const present = Object.prototype.hasOwnProperty.call(props, def.key) && props[def.key] !== undefined && props[def.key] !== null;
+    const present =
+      Object.prototype.hasOwnProperty.call(props, def.key) && props[def.key] !== undefined && props[def.key] !== null;
     if (!present) {
-      if (def.required) issues.push({ key: def.key, issueType: 'missing_required', expected: def.type, actualType: 'undefined' });
+      if (def.required)
+        issues.push({ key: def.key, issueType: 'missing_required', expected: def.type, actualType: 'undefined' });
       continue;
     }
     const value = props[def.key];
@@ -127,8 +152,18 @@ export function detectSchemaIssues(
       issues.push({ key: def.key, issueType: 'type_mismatch', expected: def.type, actualType: actualTypeLabel(value) });
       continue;
     }
-    if (def.type === 'string' && def.enumValues && def.enumValues.length > 0 && !def.enumValues.includes(value as string)) {
-      issues.push({ key: def.key, issueType: 'invalid_enum', expected: def.enumValues.join('|'), actualType: 'string' });
+    if (
+      def.type === 'string' &&
+      def.enumValues &&
+      def.enumValues.length > 0 &&
+      !def.enumValues.includes(value as string)
+    ) {
+      issues.push({
+        key: def.key,
+        issueType: 'invalid_enum',
+        expected: def.enumValues.join('|'),
+        actualType: 'string',
+      });
     }
   }
   return issues;
@@ -145,9 +180,14 @@ async function upsertQualityDaily(
 ): Promise<void> {
   const statDate = formatDate(new Date());
   const now = new Date();
-  const sample = sampleIssues.length > 0
-    ? { issues: sampleIssues.slice(0, MAX_SAMPLE_ISSUES).map(({ key, expected, actualType }) => ({ key, expected, actualType })) }
-    : null;
+  const sample =
+    sampleIssues.length > 0
+      ? {
+          issues: sampleIssues
+            .slice(0, MAX_SAMPLE_ISSUES)
+            .map(({ key, expected, actualType }) => ({ key, expected, actualType })),
+        }
+      : null;
   await db
     .insert(analyticsEventQualityDaily)
     .values({ tenantId, statDate, eventName, issueType, count: 1, sample, lastSeenAt: now })
@@ -167,7 +207,11 @@ async function upsertQualityDaily(
 }
 
 /** 记录一次质量问题（不区分事件是否落库，供 disabled/schema 拒收与 fresh 事件后置计数复用）。 */
-export async function recordQualityIssue(tenantId: number, eventName: string, issueType: AnalyticsQualityIssueType): Promise<void> {
+export async function recordQualityIssue(
+  tenantId: number,
+  eventName: string,
+  issueType: AnalyticsQualityIssueType,
+): Promise<void> {
   await upsertQualityDaily(tenantId, eventName, issueType, []);
 }
 
@@ -179,7 +223,9 @@ export async function recordSchemaIssues(tenantId: number, eventName: string, is
     list.push(issue);
     grouped.set(issue.issueType, list);
   }
-  await Promise.all([...grouped.entries()].map(([issueType, list]) => upsertQualityDaily(tenantId, eventName, issueType, list)));
+  await Promise.all(
+    [...grouped.entries()].map(([issueType, list]) => upsertQualityDaily(tenantId, eventName, issueType, list)),
+  );
 }
 
 // ─── 拒收事件的 eventId 去重缓存（避免客户端重放/重试重复计数）───────────────────
@@ -222,7 +268,11 @@ export interface GovernanceOutcome {
  * 治理过滤：必须在生成兜底 eventId / 开启采集事务之前调用，使用客户端原始 eventId（可能为空）
  * 作为拒收去重 key —— 落库前生成的兜底 UUID 每次重试都不同，无法用于去重。
  */
-export async function evaluateEvents(events: TrackEventInput[], tenantId: number | null, executor?: DbExecutor): Promise<GovernanceOutcome> {
+export async function evaluateEvents(
+  events: TrackEventInput[],
+  tenantId: number | null,
+  executor?: DbExecutor,
+): Promise<GovernanceOutcome> {
   const rejected = new Map<string, string>();
   if (events.length === 0) return { accepted: [], pendingSchemaIssues: [], rejected };
   const scopeTenantId = tenantId ?? 0;
@@ -240,7 +290,9 @@ export async function evaluateEvents(events: TrackEventInput[], tenantId: number
     if (event.eventName && loaded.disabledOverrides.has(`${scopeTenantId}:${event.eventName}`)) {
       if (event.eventId) rejected.set(event.eventId, 'event_disabled');
       if (shouldRecordRejected(event.eventId)) {
-        void recordQualityIssue(scopeTenantId, event.eventName, 'event_disabled').catch(() => { /* best-effort，不阻断采集 */ });
+        void recordQualityIssue(scopeTenantId, event.eventName, 'event_disabled').catch(() => {
+          /* best-effort，不阻断采集 */
+        });
       }
       continue;
     }
@@ -249,12 +301,16 @@ export async function evaluateEvents(events: TrackEventInput[], tenantId: number
     if (issues.length > 0 && meta?.strictMode) {
       if (event.eventId) rejected.set(event.eventId, 'invalid_properties');
       if (event.eventName && shouldRecordRejected(event.eventId)) {
-        void recordSchemaIssues(scopeTenantId, event.eventName, issues).catch(() => { /* best-effort，不阻断采集 */ });
+        void recordSchemaIssues(scopeTenantId, event.eventName, issues).catch(() => {
+          /* best-effort，不阻断采集 */
+        });
       }
       continue;
     }
 
-    const clean = event.properties ? { ...event, properties: scrubAnalyticsProperties(event.properties, meta?.propertySchema) } : event;
+    const clean = event.properties
+      ? { ...event, properties: scrubAnalyticsProperties(event.properties, meta?.propertySchema) }
+      : event;
     accepted.push(clean);
     if (issues.length > 0) pendingSchemaIssues.push({ event: clean, tenantId: scopeTenantId, issues });
   }

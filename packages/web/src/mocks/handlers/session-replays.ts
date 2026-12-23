@@ -67,22 +67,44 @@ const sessions: ReplaySession[] = [
 ];
 
 export const sessionReplaysHandlers = [
-  mock(sessionReplayContract.stats, ({ ok }) => ok({
-    totalBytes: 2_254_000, totalCount: 2, todayBytes: 384_000, todayCount: 1, quotaMb: 4096, usagePercent: 1,
-  })),
+  mock(sessionReplayContract.stats, ({ ok }) =>
+    ok({
+      totalBytes: 2_254_000,
+      totalCount: 2,
+      todayBytes: 384_000,
+      todayCount: 1,
+      quotaMb: 4096,
+      usagePercent: 1,
+    }),
+  ),
   mock(sessionReplayContract.heatmapPages, ({ ok }) => ok(['/orders', '/dashboard'])),
-  mock(sessionReplayContract.heatmap, ({ ok }) => ok({
-    points: [
-      { x: 20, y: 15, count: 12 },
-      { x: 48, y: 32, count: 30 },
-      { x: 80, y: 12, count: 7 },
-      { x: 52, y: 60, count: 18 },
-    ],
-    total: 67,
-  })),
-  mock(sessionReplayContract.accessLogs, ({ ok, paginate }) => ok(paginate([
-    { id: 1, replayId: '11111111-1111-4111-8111-111111111111', replayOwner: '管理员', userId: 1, username: '管理员', action: 'view', ip: '127.0.0.1', createdAt: mockDateTimeOffset(-1800_000) },
-  ]))),
+  mock(sessionReplayContract.heatmap, ({ ok }) =>
+    ok({
+      points: [
+        { x: 20, y: 15, count: 12 },
+        { x: 48, y: 32, count: 30 },
+        { x: 80, y: 12, count: 7 },
+        { x: 52, y: 60, count: 18 },
+      ],
+      total: 67,
+    }),
+  ),
+  mock(sessionReplayContract.accessLogs, ({ ok, paginate }) =>
+    ok(
+      paginate([
+        {
+          id: 1,
+          replayId: '11111111-1111-4111-8111-111111111111',
+          replayOwner: '管理员',
+          userId: 1,
+          username: '管理员',
+          action: 'view',
+          ip: '127.0.0.1',
+          createdAt: mockDateTimeOffset(-1800_000),
+        },
+      ]),
+    ),
+  ),
   mock(sessionReplayContract.list, ({ ok, paginate }) => ok(paginate(sessions))),
   mock(sessionReplayContract.detail, ({ params, ok }) => {
     const found = sessions.find((s) => s.id === params.id) ?? sessions[0];
@@ -90,9 +112,19 @@ export const sessionReplaysHandlers = [
       ...found,
       // Demo 模式无真实 rrweb 分片：播放器显示「暂无回放数据」空态
       segments: [],
-      errors: found.errorCount > 0
-        ? [{ id: 9001, groupId: 1, errorType: 'js_error', level: 'error', message: "TypeError: Cannot read properties of undefined (reading 'status')", createdAt: found.triggers[0]?.at ?? found.startedAt }]
-        : [],
+      errors:
+        found.errorCount > 0
+          ? [
+              {
+                id: 9001,
+                groupId: 1,
+                errorType: 'js_error',
+                level: 'error',
+                message: "TypeError: Cannot read properties of undefined (reading 'status')",
+                createdAt: found.triggers[0]?.at ?? found.startedAt,
+              },
+            ]
+          : [],
       missingSegments: [],
       perfEvents: [
         { metricName: 'LCP', metricValue: 1830, createdAt: found.startedAt },

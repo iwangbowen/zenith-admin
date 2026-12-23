@@ -37,7 +37,10 @@ import { dispatchLoginBurstAlerts, resolveLoginAlertUserIds } from './login-burs
 
 const CTX = { username: 'alice', ip: '1.1.1.1', tenantId: 7, windowMinutes: 30, link: '/system/login-logs' };
 
-function outcome(bursts: LoginFailureOutcome['bursts'], overrides: Partial<LoginFailureOutcome> = {}): LoginFailureOutcome {
+function outcome(
+  bursts: LoginFailureOutcome['bursts'],
+  overrides: Partial<LoginFailureOutcome> = {},
+): LoginFailureOutcome {
   return { remaining: 0, sourceCount: 4, failureCount: 62, bursts, ...overrides };
 }
 
@@ -49,7 +52,10 @@ beforeEach(() => {
 
 describe('resolveLoginAlertUserIds', () => {
   it('合并权限命中用户与平台超管并去重', async () => {
-    state.results = [[{ id: 1 }, { id: 2 }], [{ id: 2 }, { id: 3 }]];
+    state.results = [
+      [{ id: 1 }, { id: 2 }],
+      [{ id: 2 }, { id: 3 }],
+    ];
     expect(await resolveLoginAlertUserIds(7)).toEqual([1, 2, 3]);
   });
 });

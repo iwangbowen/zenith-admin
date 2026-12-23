@@ -99,9 +99,7 @@ function NotificationPopover<T extends NotificationItem>({
             )}
           </div>
           {items.length === 0 ? (
-            <Empty
-              {...emptyIllustration('Idle', 80)}
-              description={emptyText} style={{ padding: '24px 0' }} />
+            <Empty {...emptyIllustration('Idle', 80)} description={emptyText} style={{ padding: '24px 0' }} />
           ) : (
             <List
               className="notification-popover__list"
@@ -125,7 +123,16 @@ function NotificationPopover<T extends NotificationItem>({
                         </Typography.Text>
                         {labelOf?.(item)}
                       </div>
-                      <div style={{ fontSize: 12, color: 'var(--semi-color-text-2)', margin: '3px 0 4px', maxHeight: 40, overflow: 'hidden', lineHeight: 1.5 }}>
+                      <div
+                        style={{
+                          fontSize: 12,
+                          color: 'var(--semi-color-text-2)',
+                          margin: '3px 0 4px',
+                          maxHeight: 40,
+                          overflow: 'hidden',
+                          lineHeight: 1.5,
+                        }}
+                      >
                         {summaryOf(item)}
                       </div>
                       <div className="notification-popover__time-row">
@@ -143,7 +150,10 @@ function NotificationPopover<T extends NotificationItem>({
                               aria-label="标为已读"
                               title="标为已读"
                               // 阻止冒泡：条目 onClick 会关闭弹层并跳转，与「只标已读」的语义冲突
-                              onClick={(e) => { e.stopPropagation(); onMarkRead(item); }}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onMarkRead(item);
+                              }}
                             >
                               标为已读
                             </Button>
@@ -157,14 +167,27 @@ function NotificationPopover<T extends NotificationItem>({
             />
           )}
           <div style={{ padding: '8px 16px', borderTop: '1px solid var(--semi-color-border)', textAlign: 'center' }}>
-            <Button theme="borderless" type="primary" size="small" onClick={() => { setVisible(false); navigate(viewAllPath); }}>
+            <Button
+              theme="borderless"
+              type="primary"
+              size="small"
+              onClick={() => {
+                setVisible(false);
+                navigate(viewAllPath);
+              }}
+            >
               查看全部
             </Button>
           </div>
         </div>
       }
     >
-      <div className={`admin-header-action ${actionClassName}`} style={{ display: 'inline-flex', cursor: 'pointer' }} tabIndex={-1} {...triggerProps}>
+      <div
+        className={`admin-header-action ${actionClassName}`}
+        style={{ display: 'inline-flex', cursor: 'pointer' }}
+        tabIndex={-1}
+        {...triggerProps}
+      >
         <Badge dot={unreadCount > 0} className="admin-notify-badge" style={{ zIndex: 1 }}>
           <Tooltip content={iconTitle} position="bottom" clickTriggerToHide condition={tooltipEnabled}>
             <button type="button" className="admin-theme-btn" aria-label={iconTitle}>

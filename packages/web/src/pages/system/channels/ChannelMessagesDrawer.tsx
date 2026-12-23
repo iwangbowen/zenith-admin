@@ -53,11 +53,15 @@ export function ChannelMessagesDrawer({ channel, visible, onClose }: Readonly<Pr
   const [editing, setEditing] = useState<ChannelMessage | null>(null);
   const [editVisible, setEditVisible] = useState(false);
 
-  const listQuery = useChannelMessages(channel?.id, {
-    page,
-    pageSize,
-    status: tab === 'all' ? undefined : tab,
-  }, visible && !!channel);
+  const listQuery = useChannelMessages(
+    channel?.id,
+    {
+      page,
+      pageSize,
+      status: tab === 'all' ? undefined : tab,
+    },
+    visible && !!channel,
+  );
   const deleteMutation = useDeleteChannelMessage();
   const publishNowMutation = usePublishChannelMessageNow();
   const retractMutation = useRetractChannelMessage();
@@ -75,8 +79,10 @@ export function ChannelMessagesDrawer({ channel, visible, onClose }: Readonly<Pr
     setPage(1);
   };
 
-  const openEdit = (m: ChannelMessage) => { setEditing(m); setEditVisible(true); };
-
+  const openEdit = (m: ChannelMessage) => {
+    setEditing(m);
+    setEditVisible(true);
+  };
 
   const handleSendNow = async (m: ChannelMessage) => {
     await publishNowMutation.mutateAsync({ params: { id: m.id } });
@@ -90,25 +96,40 @@ export function ChannelMessagesDrawer({ channel, visible, onClose }: Readonly<Pr
 
   const columns: ColumnProps<ChannelMessage>[] = [
     {
-      title: '类型', dataIndex: 'type', width: 80,
+      title: '类型',
+      dataIndex: 'type',
+      width: 80,
       render: (v: ChannelMessage['type']) => (
-        <Tag size="small" color={v === 'news' ? 'blue' : 'grey'}>{CHANNEL_MESSAGE_TYPE_LABELS[v] ?? v}</Tag>
+        <Tag size="small" color={v === 'news' ? 'blue' : 'grey'}>
+          {CHANNEL_MESSAGE_TYPE_LABELS[v] ?? v}
+        </Tag>
       ),
     },
     {
-      title: '内容', dataIndex: 'content',
-      render: (_: string, r: ChannelMessage) => renderEllipsis(`${r.title ? `${r.title} · ` : ''}${r.content || EMPTY_PLACEHOLDER}`),
+      title: '内容',
+      dataIndex: 'content',
+      render: (_: string, r: ChannelMessage) =>
+        renderEllipsis(`${r.title ? `${r.title} · ` : ''}${r.content || EMPTY_PLACEHOLDER}`),
     },
     {
-      title: '状态', dataIndex: 'status', width: 100,
-      render: (v: ChannelMessageStatus, r: ChannelMessage) => (
-        r.isRetracted
-          ? <Tag size="small" color="grey">已撤回</Tag>
-          : <Tag size="small" color={STATUS_COLOR[v] ?? 'grey'}>{CHANNEL_MESSAGE_STATUS_LABELS[v] ?? v}</Tag>
-      ),
+      title: '状态',
+      dataIndex: 'status',
+      width: 100,
+      render: (v: ChannelMessageStatus, r: ChannelMessage) =>
+        r.isRetracted ? (
+          <Tag size="small" color="grey">
+            已撤回
+          </Tag>
+        ) : (
+          <Tag size="small" color={STATUS_COLOR[v] ?? 'grey'}>
+            {CHANNEL_MESSAGE_STATUS_LABELS[v] ?? v}
+          </Tag>
+        ),
     },
     {
-      title: '受众', dataIndex: 'audienceType', width: 70,
+      title: '受众',
+      dataIndex: 'audienceType',
+      width: 70,
       render: (v: string) => <Typography.Text type="tertiary">{AUDIENCE_TEXT[v] ?? v}</Typography.Text>,
     },
     dateTimeColumn('创建时间', 'createdAt'),
@@ -129,7 +150,9 @@ export function ChannelMessagesDrawer({ channel, visible, onClose }: Readonly<Pr
               onClick: () => {
                 confirmDanger({
                   title: '确定撤回？撤回后用户将看不到此消息',
-                  onOk: () => { void handleRetract(record); },
+                  onOk: () => {
+                    void handleRetract(record);
+                  },
                 });
               },
             },
@@ -147,7 +170,9 @@ export function ChannelMessagesDrawer({ channel, visible, onClose }: Readonly<Pr
             onClick: () => {
               Modal.confirm({
                 title: '确定立即发送该消息？',
-                onOk: () => { void handleSendNow(record); },
+                onOk: () => {
+                  void handleSendNow(record);
+                },
               });
             },
           },
@@ -185,7 +210,10 @@ export function ChannelMessagesDrawer({ channel, visible, onClose }: Readonly<Pr
         channel={channel}
         editing={editing}
         visible={editVisible}
-        onClose={() => { setEditVisible(false); setEditing(null); }}
+        onClose={() => {
+          setEditVisible(false);
+          setEditing(null);
+        }}
         onSuccess={() => void listQuery.refetch()}
       />
     </SideSheet>

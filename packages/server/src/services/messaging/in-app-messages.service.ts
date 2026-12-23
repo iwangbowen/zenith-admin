@@ -42,19 +42,30 @@ function buildInboxWhere(q: InAppMessageListFilter, recipientId: number) {
 /** 历史手工站内信的收件人必须与记录同租户，才能显示或参与管理操作。 */
 function managedRecipientCondition() {
   if (!config.multiTenantMode) return undefined;
-  return or(ne(inAppMessages.source, 'manual'), exists(db.select({ id: users.id }).from(users).where(and(
-    eq(users.id, inAppMessages.userId),
-    sql`${users.tenantId} IS NOT DISTINCT FROM ${inAppMessages.tenantId}`,
-  ))));
+  return or(
+    ne(inAppMessages.source, 'manual'),
+    exists(
+      db
+        .select({ id: users.id })
+        .from(users)
+        .where(
+          and(
+            eq(users.id, inAppMessages.userId),
+            sql`${users.tenantId} IS NOT DISTINCT FROM ${inAppMessages.tenantId}`,
+          ),
+        ),
+    ),
+  );
 }
 
 /** 站内信联表基础查询（消息 + 模板名 + 发送人用户名） */
 function selectMessageWithJoins() {
-  return db.select({
-    msg: inAppMessages,
-    templateName: inAppTemplates.name,
-    senderName: users.username,
-  })
+  return db
+    .select({
+      msg: inAppMessages,
+      templateName: inAppTemplates.name,
+      senderName: users.username,
+    })
     .from(inAppMessages)
     .leftJoin(inAppTemplates, eq(inAppMessages.templateId, inAppTemplates.id))
     .leftJoin(users, eq(inAppMessages.senderId, users.id));
@@ -91,12 +102,16 @@ function mapInAppMessageRow(r: JoinedMessageRow, username: string | null = null)
 /** 按 id（可选限定归属用户）+ 租户范围加载站内信，不存在时抛 404 */
 async function ensureInAppMessageExists(id: number, ownedBy?: number) {
   return requireFirstRow(
-    db.select().from(inAppMessages)
-      .where(buildWhere(
-        eq(inAppMessages.id, id),
-        ownedBy === undefined ? managedRecipientCondition() : eq(inAppMessages.userId, ownedBy),
-        tenantScope(inAppMessages),
-      ))
+    db
+      .select()
+      .from(inAppMessages)
+      .where(
+        buildWhere(
+          eq(inAppMessages.id, id),
+          ownedBy === undefined ? managedRecipientCondition() : eq(inAppMessages.userId, ownedBy),
+          tenantScope(inAppMessages),
+        ),
+      )
       .limit(1),
     '消息不存在',
   );
@@ -111,14 +126,12 @@ export async function listMyInAppMessages(q: InAppMessageListQuery) {
     page: q.page,
     pageSize: q.pageSize,
     count: () => db.$count(inAppMessages, where),
-    rows: () => withPagination(
-      selectMessageWithJoins()
-        .where(where)
-        .orderBy(desc(inAppMessages.id))
-        .$dynamic(),
-      q.page,
-      q.pageSize,
-    ),
+    rows: () =>
+      withPagination(
+        selectMessageWithJoins().where(where).orderBy(desc(inAppMessages.id)).$dynamic(),
+        q.page,
+        q.pageSize,
+      ),
     map: (r) => mapInAppMessageRow(r),
   });
 }
@@ -164,24 +177,26 @@ export async function listAllInAppMessages(q: InAppMessageAdminListQuery) {
     page: q.page,
     pageSize: q.pageSize,
     count: () => db.$count(inAppMessages, where),
-    rows: () => withPagination(
-      db.select({
-        msg: inAppMessages,
-        templateName: inAppTemplates.name,
-        senderName: sender.username,
-        recipientName: recipient.username,
-        recipientNickname: recipient.nickname,
-      })
-        .from(inAppMessages)
-        .leftJoin(inAppTemplates, eq(inAppMessages.templateId, inAppTemplates.id))
-        .leftJoin(sender, eq(inAppMessages.senderId, sender.id))
-        .leftJoin(recipient, eq(inAppMessages.userId, recipient.id))
-        .where(where)
-        .orderBy(desc(inAppMessages.id))
-        .$dynamic(),
-      q.page,
-      q.pageSize,
-    ),
+    rows: () =>
+      withPagination(
+        db
+          .select({
+            msg: inAppMessages,
+            templateName: inAppTemplates.name,
+            senderName: sender.username,
+            recipientName: recipient.username,
+            recipientNickname: recipient.nickname,
+          })
+          .from(inAppMessages)
+          .leftJoin(inAppTemplates, eq(inAppMessages.templateId, inAppTemplates.id))
+          .leftJoin(sender, eq(inAppMessages.senderId, sender.id))
+          .leftJoin(recipient, eq(inAppMessages.userId, recipient.id))
+          .where(where)
+          .orderBy(desc(inAppMessages.id))
+          .$dynamic(),
+        q.page,
+        q.pageSize,
+      ),
     map: (r) => mapInAppMessageRow(r, r.recipientNickname || r.recipientName || null),
   });
 }
@@ -210,7 +225,8 @@ export async function adminMarkAsRead(id: number) {
 /** 把满足条件的未读站内信批量置为已读（自动附加租户范围），返回受影响的 id 与收件人 */
 async function markUnreadMessagesRead(...conditions: (SQL | undefined)[]) {
   const where = buildWhere(eq(inAppMessages.isRead, false), tenantScope(inAppMessages), ...conditions);
-  return db.update(inAppMessages)
+  return db
+    .update(inAppMessages)
     .set({ isRead: true, readAt: new Date() })
     .where(where)
     .returning({ id: inAppMessages.id, userId: inAppMessages.userId });
@@ -220,7 +236,10 @@ export async function adminMarkAllAsRead() {
   const result = await markUnreadMessagesRead(managedRecipientCondition());
   const userIds = [...new Set(result.map((row) => row.userId))];
   if (userIds.length > 0) {
-    scheduleSendToUsers(userIds.map((userId) => ({ userId })), { type: 'in-app-message:read-all', payload: {} });
+    scheduleSendToUsers(
+      userIds.map((userId) => ({ userId })),
+      { type: 'in-app-message:read-all', payload: {} },
+    );
   }
   return { count: result.length };
 }
@@ -268,12 +287,11 @@ export async function deleteInAppMessage(id: number) {
 export async function batchDeleteInAppMessages(ids: number[]) {
   if (ids.length === 0) return { count: 0 };
   const me = currentUser();
-  const where = buildWhere(and(
-    inArray(inAppMessages.id, ids),
-    eq(inAppMessages.userId, me.userId),
-    tenantScope(inAppMessages),
-  ));
-  const result = await db.delete(inAppMessages)
+  const where = buildWhere(
+    and(inArray(inAppMessages.id, ids), eq(inAppMessages.userId, me.userId), tenantScope(inAppMessages)),
+  );
+  const result = await db
+    .delete(inAppMessages)
     .where(where ?? sql`false`)
     .returning({ id: inAppMessages.id });
   for (const row of result) {
@@ -283,23 +301,30 @@ export async function batchDeleteInAppMessages(ids: number[]) {
 }
 
 async function manualRecipientCondition(senderId: number, executor: DbExecutor) {
-  return and(eq(users.status, 'enabled'), await getDataScopeCondition({
-    currentUserId: senderId,
-    permissions: ['system:in-app-message:send'],
-    deptColumn: users.departmentId,
-    ownerColumn: users.id,
-    executor,
-  }));
+  return and(
+    eq(users.status, 'enabled'),
+    await getDataScopeCondition({
+      currentUserId: senderId,
+      permissions: ['system:in-app-message:send'],
+      deptColumn: users.departmentId,
+      ownerColumn: users.id,
+      executor,
+    }),
+  );
 }
 
 export async function listManualInAppRecipients() {
   const actor = currentUser();
   const tenantId = getEffectiveTenantId(actor);
-  const rows = await db.select({ id: users.id, nickname: users.nickname, username: users.username }).from(users)
-    .where(buildWhere(
-      config.multiTenantMode ? exactTenantCondition(users.tenantId, tenantId) : undefined,
-      await manualRecipientCondition(actor.userId, db),
-    ))
+  const rows = await db
+    .select({ id: users.id, nickname: users.nickname, username: users.username })
+    .from(users)
+    .where(
+      buildWhere(
+        config.multiTenantMode ? exactTenantCondition(users.tenantId, tenantId) : undefined,
+        await manualRecipientCondition(actor.userId, db),
+      ),
+    )
     .orderBy(users.id);
   return rows.map(({ id, nickname, username }) => ({ id, label: nickname ? `${nickname} (${username})` : username }));
 }
@@ -313,17 +338,33 @@ export function sendJobInApp(input: SendInAppInput, sender: InAppSender) {
 
 export function sendInApp(input: SendInAppInput) {
   const actor = currentUser();
-  return writeInApp(input, { senderId: actor.userId, tenantId: getEffectiveTenantId(actor) },
-    (tx) => manualRecipientCondition(actor.userId, tx));
+  return writeInApp(input, { senderId: actor.userId, tenantId: getEffectiveTenantId(actor) }, (tx) =>
+    manualRecipientCondition(actor.userId, tx),
+  );
 }
 
-async function writeInApp(input: SendInAppInput, { senderId, tenantId }: InAppSender, scope?: (executor: DbExecutor) => Promise<SQL | undefined>) {
+async function writeInApp(
+  input: SendInAppInput,
+  { senderId, tenantId }: InAppSender,
+  scope?: (executor: DbExecutor) => Promise<SQL | undefined>,
+) {
   const ids = [...new Set(input.userIds)];
   const { inserted, templateId, title, content, type } = await db.transaction(async (tx) => {
-    const template = input.templateId ? await requireFirstRow(tx.select().from(inAppTemplates).where(buildWhere(
-      eq(inAppTemplates.id, input.templateId),
-      config.multiTenantMode ? exactTenantCondition(inAppTemplates.tenantId, tenantId) : undefined,
-    )).limit(1), '站内信模板不存在') : null;
+    const template = input.templateId
+      ? await requireFirstRow(
+          tx
+            .select()
+            .from(inAppTemplates)
+            .where(
+              buildWhere(
+                eq(inAppTemplates.id, input.templateId),
+                config.multiTenantMode ? exactTenantCondition(inAppTemplates.tenantId, tenantId) : undefined,
+              ),
+            )
+            .limit(1),
+          '站内信模板不存在',
+        )
+      : null;
     if (template && template.status !== 'enabled') throw new HTTPException(400, { message: '模板已禁用' });
 
     const variables = input.variables ?? {};
@@ -333,45 +374,66 @@ async function writeInApp(input: SendInAppInput, { senderId, tenantId }: InAppSe
     const templateId = template?.id ?? null;
     if (!title || !content) throw new HTTPException(400, { message: '标题与内容不能为空' });
 
-    const recipients = await tx.select({ id: users.id }).from(users).where(buildWhere(
-      inArray(users.id, ids),
-      config.multiTenantMode ? exactTenantCondition(users.tenantId, tenantId) : undefined,
-      await scope?.(tx),
-    )).orderBy(users.id).for('share');
+    const recipients = await tx
+      .select({ id: users.id })
+      .from(users)
+      .where(
+        buildWhere(
+          inArray(users.id, ids),
+          config.multiTenantMode ? exactTenantCondition(users.tenantId, tenantId) : undefined,
+          await scope?.(tx),
+        ),
+      )
+      .orderBy(users.id)
+      .for('share');
     if (!ids.length || recipients.length !== ids.length) {
       throw new HTTPException(404, { message: '部分收件人不存在或超出发送范围' });
     }
 
-    const inserted = await tx.insert(inAppMessages).values(recipients.map(({ id }) => ({
-      templateId, senderId, source: 'manual' as const, userId: id, title, content, type, tenantId,
-    }))).returning({ id: inAppMessages.id, userId: inAppMessages.userId, createdAt: inAppMessages.createdAt });
+    const inserted = await tx
+      .insert(inAppMessages)
+      .values(
+        recipients.map(({ id }) => ({
+          templateId,
+          senderId,
+          source: 'manual' as const,
+          userId: id,
+          title,
+          content,
+          type,
+          tenantId,
+        })),
+      )
+      .returning({ id: inAppMessages.id, userId: inAppMessages.userId, createdAt: inAppMessages.createdAt });
     return { inserted, templateId, title, content, type };
   });
 
   // 提交后才派发。载荷对应已持久化的消息，收件方可直接更新铃铛缓存。
-  scheduleSendPerUserReliable(inserted.map((row) => ({
-    userId: row.userId,
-    message: {
-      type: 'in-app-message:new',
-      payload: {
-        id: row.id,
-        templateId,
-        templateName: null,
-        userId: row.userId,
-        username: null,
-        title,
-        content,
-        type,
-        isRead: false,
-        readAt: null,
-        source: 'manual',
-        eventKey: null,
-        senderId,
-        senderName: null,
-        link: null,
-        createdAt: formatDateTime(row.createdAt),
+  scheduleSendPerUserReliable(
+    inserted.map((row) => ({
+      userId: row.userId,
+      message: {
+        type: 'in-app-message:new',
+        payload: {
+          id: row.id,
+          templateId,
+          templateName: null,
+          userId: row.userId,
+          username: null,
+          title,
+          content,
+          type,
+          isRead: false,
+          readAt: null,
+          source: 'manual',
+          eventKey: null,
+          senderId,
+          senderName: null,
+          link: null,
+          createdAt: formatDateTime(row.createdAt),
+        },
       },
-    },
-  })));
+    })),
+  );
   return { sentCount: inserted.length };
 }

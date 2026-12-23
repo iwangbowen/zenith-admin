@@ -1,14 +1,38 @@
-import type { RuleDecisionTable, RuleDecisionOutput, RuleDecisionRow, RuleDecisionTableVersion, RuleEvaluateResult, RuleTestRunResult, RuleUsageItem, RuleVersionChange } from '@zenith/shared/rules';
-import { decisionTableContract, matchDecisionRows, resolveDecisionHits, ruleExecutionContract } from '@zenith/shared/rules';
+import type {
+  RuleDecisionTable,
+  RuleDecisionOutput,
+  RuleDecisionRow,
+  RuleDecisionTableVersion,
+  RuleEvaluateResult,
+  RuleTestRunResult,
+  RuleUsageItem,
+  RuleVersionChange,
+} from '@zenith/shared/rules';
+import {
+  decisionTableContract,
+  matchDecisionRows,
+  resolveDecisionHits,
+  ruleExecutionContract,
+} from '@zenith/shared/rules';
 import { mock } from '@/mocks/utils/contract';
 import { requireItem, updateItem } from '@/mocks/utils/crud';
 import { badRequest, notFound, conflict } from '@/mocks/utils/handlers';
-import { mockDecisionTables, getNextTableId, mockDecisionVersions, getNextVersionId, mockTestCases, getNextCaseId, mockExecutions, getNextExecId } from '@/mocks/data/decision-tables';
+import {
+  mockDecisionTables,
+  getNextTableId,
+  mockDecisionVersions,
+  getNextVersionId,
+  mockTestCases,
+  getNextCaseId,
+  mockExecutions,
+  getNextExecId,
+} from '@/mocks/data/decision-tables';
 import { mockDateTime } from '@/mocks/utils/date';
 import { filterByKeyword } from '@/mocks/utils/filter';
 import { mockResource, sortMockRows } from '@/mocks/utils/resource';
 
-const get = (obj: Record<string, unknown>, path: string) => path.split('.').reduce<unknown>((o, k) => (o == null ? o : (o as Record<string, unknown>)[k]), obj);
+const get = (obj: Record<string, unknown>, path: string) =>
+  path.split('.').reduce<unknown>((o, k) => (o == null ? o : (o as Record<string, unknown>)[k]), obj);
 const SIMPLE_PATH = /^[a-zA-Z_$][\w$]*(\.[a-zA-Z_$][\w$]*)*$/;
 
 /** mock 侧输出单元格：字面量或 '=' 简单路径表达式（demo 不引入表达式引擎） */
@@ -34,7 +58,10 @@ function evaluate(table: RuleDecisionTable, input: Record<string, unknown>): Rul
 }
 
 /** 供决策流 mock 复用的决策表求值（与后端引擎语义对齐） */
-export function evaluateMockDecisionTable(table: RuleDecisionTable, input: Record<string, unknown>): RuleEvaluateResult {
+export function evaluateMockDecisionTable(
+  table: RuleDecisionTable,
+  input: Record<string, unknown>,
+): RuleEvaluateResult {
   return evaluate(table, input);
 }
 
@@ -50,8 +77,17 @@ function computeDirty(row: RuleDecisionTable): boolean {
 /** 固化当前编辑态为发布快照（新版本在前） */
 function snapshotVersion(r: RuleDecisionTable): RuleDecisionTableVersion {
   return {
-    id: getNextVersionId(), tableId: r.id, version: r.version, name: r.name, hitPolicy: r.hitPolicy,
-    inputs: r.inputs, outputs: r.outputs, rules: r.rules, settings: r.settings ?? {}, publishedAt: mockDateTime(), publishedBy: 1,
+    id: getNextVersionId(),
+    tableId: r.id,
+    version: r.version,
+    name: r.name,
+    hitPolicy: r.hitPolicy,
+    inputs: r.inputs,
+    outputs: r.outputs,
+    rules: r.rules,
+    settings: r.settings ?? {},
+    publishedAt: mockDateTime(),
+    publishedBy: 1,
   };
 }
 
@@ -59,11 +95,30 @@ function runCases(id: number): RuleTestRunResult {
   const r = mockDecisionTables.find((t) => t.id === id);
   const list = mockTestCases[id] ?? [];
   const covered = new Set<string>();
-  const cases = list.map((c) => { const res = r ? evaluate(r, c.input) : { matched: false, outputs: {}, matchedRowIds: [] as string[], hitPolicy: 'first' as const }; res.matchedRowIds.forEach((x) => covered.add(x)); return { id: c.id, name: c.name, pass: JSON.stringify(res.outputs) === JSON.stringify(c.expected), expected: c.expected, actual: res.outputs }; });
+  const cases = list.map((c) => {
+    const res = r
+      ? evaluate(r, c.input)
+      : { matched: false, outputs: {}, matchedRowIds: [] as string[], hitPolicy: 'first' as const };
+    res.matchedRowIds.forEach((x) => covered.add(x));
+    return {
+      id: c.id,
+      name: c.name,
+      pass: JSON.stringify(res.outputs) === JSON.stringify(c.expected),
+      expected: c.expected,
+      actual: res.outputs,
+    };
+  });
   const allIds = (r?.rules ?? []).map((x) => x.id);
   const uncoveredRowIds = allIds.filter((x) => !covered.has(x));
-  const coverage = allIds.length ? Math.round((allIds.length - uncoveredRowIds.length) / allIds.length * 100) : 100;
-  return { total: cases.length, passed: cases.filter((c) => c.pass).length, failed: cases.filter((c) => !c.pass).length, coverage, uncoveredRowIds, cases };
+  const coverage = allIds.length ? Math.round(((allIds.length - uncoveredRowIds.length) / allIds.length) * 100) : 100;
+  return {
+    total: cases.length,
+    passed: cases.filter((c) => c.pass).length,
+    failed: cases.filter((c) => !c.pass).length,
+    coverage,
+    uncoveredRowIds,
+    cases,
+  };
 }
 
 export const decisionTablesHandlers = [
@@ -76,16 +131,18 @@ export const decisionTablesHandlers = [
   }),
   mock(ruleExecutionContract.list, ({ query, ok, paginate }) => {
     const { refKind, refId, caller, bizRef, ruleKey, source, matched, dateStart, dateEnd } = query;
-    const list = mockExecutions.filter((e) =>
-      (!refKind || e.refKind === refKind)
-      && (!refId || e.refId === refId)
-      && (!caller || e.caller === caller)
-      && (!bizRef || (e.bizRef ?? '').startsWith(bizRef))
-      && (!ruleKey || e.ruleKey.includes(ruleKey))
-      && (!source || e.source === source)
-      && (matched === undefined || e.matched === matched)
-      && (!dateStart || e.createdAt >= dateStart)
-      && (!dateEnd || e.createdAt <= dateEnd));
+    const list = mockExecutions.filter(
+      (e) =>
+        (!refKind || e.refKind === refKind) &&
+        (!refId || e.refId === refId) &&
+        (!caller || e.caller === caller) &&
+        (!bizRef || (e.bizRef ?? '').startsWith(bizRef)) &&
+        (!ruleKey || e.ruleKey.includes(ruleKey)) &&
+        (!source || e.source === source) &&
+        (matched === undefined || e.matched === matched) &&
+        (!dateStart || e.createdAt >= dateStart) &&
+        (!dateEnd || e.createdAt <= dateEnd),
+    );
     if (query.sortBy === 'createdAt') {
       const direction = query.sortOrder === 'asc' ? 1 : -1;
       list.sort((a, b) => direction * a.createdAt.localeCompare(b.createdAt) || b.id - a.id);
@@ -94,9 +151,10 @@ export const decisionTablesHandlers = [
   }),
   mock(decisionTableContract.usages, ({ params, ok }) => {
     const r = requireItem(mockDecisionTables, params.id, '决策表不存在', { status: 404 });
-    const usages: RuleUsageItem[] = r.key === 'coupon_eligibility'
-      ? [{ type: 'coupon', id: null, name: '优惠券领取资格判定（内置消费方）', status: null }]
-      : [];
+    const usages: RuleUsageItem[] =
+      r.key === 'coupon_eligibility'
+        ? [{ type: 'coupon', id: null, name: '优惠券领取资格判定（内置消费方）', status: null }]
+        : [];
     return ok(usages);
   }),
   mock(decisionTableContract.stats, ({ params, query, ok }) => {
@@ -118,7 +176,10 @@ export const decisionTablesHandlers = [
       sourceMap.set(e.source, (sourceMap.get(e.source) ?? 0) + 1);
     }
     return ok({
-      days, total, matched, unmatched: total - matched,
+      days,
+      total,
+      matched,
+      unmatched: total - matched,
       byDay: [...byDayMap.entries()].map(([date, v]) => ({ date, ...v })).sort((a, b) => a.date.localeCompare(b.date)),
       rowHits: [...rowHitMap.entries()].map(([rowId, count]) => ({ rowId, count })).sort((a, b) => b.count - a.count),
       bySource: [...sourceMap.entries()].map(([source, count]) => ({ source, count })),
@@ -127,31 +188,55 @@ export const decisionTablesHandlers = [
   mock(decisionTableContract.shadowRun, ({ params, body, ok }) => {
     const r = requireItem(mockDecisionTables, params.id, '决策表不存在', { status: 404 });
     const execs = mockExecutions.filter((e) => e.refKind === 'table' && e.refId === r.id).slice(0, body.limit);
-    const samples: Array<{ executionId: number; input: Record<string, unknown>; before: Record<string, unknown>; after: Record<string, unknown>; beforeMatched: boolean; afterMatched: boolean }> = [];
+    const samples: Array<{
+      executionId: number;
+      input: Record<string, unknown>;
+      before: Record<string, unknown>;
+      after: Record<string, unknown>;
+      beforeMatched: boolean;
+      afterMatched: boolean;
+    }> = [];
     let same = 0;
     for (const e of execs) {
       const res = evaluate(r, e.input);
       const after = res.matched || res.usedFallback ? res.outputs : {};
       // 存量记录 outputs 已是"生效输出"，与后端一致做对称比较
       if (JSON.stringify(e.outputs) === JSON.stringify(after) && e.matched === res.matched) same += 1;
-      else if (samples.length < 20) samples.push({ executionId: e.id, input: e.input, before: e.outputs, after, beforeMatched: e.matched, afterMatched: res.matched });
+      else if (samples.length < 20)
+        samples.push({
+          executionId: e.id,
+          input: e.input,
+          before: e.outputs,
+          after,
+          beforeMatched: e.matched,
+          afterMatched: res.matched,
+        });
     }
     return ok({ total: execs.length, same, changed: execs.length - same, samples });
   }),
   mock(decisionTableContract.submitReview, ({ params, ok }) => {
     const r = requireItem(mockDecisionTables, params.id, '决策表不存在', { status: 404 });
     if (r.reviewStatus === 'pending') return badRequest('已有待审批的发布申请', { status: 400 });
-    r.reviewStatus = 'pending'; r.reviewRequestedBy = 1; r.reviewRequestedAt = mockDateTime(); r.reviewComment = null;
+    r.reviewStatus = 'pending';
+    r.reviewRequestedBy = 1;
+    r.reviewRequestedAt = mockDateTime();
+    r.reviewComment = null;
     return ok(r, '已提交审批');
   }),
   mock(decisionTableContract.review, ({ params, body, ok }) => {
     const r = requireItem(mockDecisionTables, params.id, '决策表不存在', { status: 404 });
     if (r.reviewStatus !== 'pending') return badRequest('该决策表没有待审批的发布申请', { status: 400 });
     const { approve, comment } = body;
-    r.reviewStatus = null; r.reviewRequestedBy = null; r.reviewRequestedAt = null;
+    r.reviewStatus = null;
+    r.reviewRequestedBy = null;
+    r.reviewRequestedAt = null;
     if (approve) {
       (mockDecisionVersions[r.id] ??= []).unshift(snapshotVersion(r));
-      r.status = 'published'; r.publishedAt = mockDateTime(); r.version += 1; r.dirty = false; r.reviewComment = null;
+      r.status = 'published';
+      r.publishedAt = mockDateTime();
+      r.version += 1;
+      r.dirty = false;
+      r.reviewComment = null;
       return ok(r, '已批准并发布');
     }
     r.reviewComment = comment?.trim() || '发布申请已驳回';
@@ -165,8 +250,15 @@ export const decisionTablesHandlers = [
     const v = (mockDecisionVersions[params.id] ?? []).find((x) => x.version === from);
     const changes: RuleVersionChange[] = [];
     if (r && v) {
-      if (v.name !== r.name) changes.push({ kind: 'meta', op: 'changed', ref: 'name', detail: `${v.name} → ${r.name}` });
-      if (v.rules.length !== r.rules.length) changes.push({ kind: 'rule', op: 'changed', ref: 'count', detail: `规则数 ${v.rules.length} → ${r.rules.length}` });
+      if (v.name !== r.name)
+        changes.push({ kind: 'meta', op: 'changed', ref: 'name', detail: `${v.name} → ${r.name}` });
+      if (v.rules.length !== r.rules.length)
+        changes.push({
+          kind: 'rule',
+          op: 'changed',
+          ref: 'count',
+          detail: `规则数 ${v.rules.length} → ${r.rules.length}`,
+        });
     }
     return ok({ from, to, changes });
   }),
@@ -174,7 +266,15 @@ export const decisionTablesHandlers = [
     const r = mockDecisionTables.find((t) => t.id === params.id);
     const v = (mockDecisionVersions[params.id] ?? []).find((x) => x.version === params.version);
     if (!r || !v) return notFound('版本不存在', { status: 404 });
-    Object.assign(r, { name: v.name, hitPolicy: v.hitPolicy, inputs: v.inputs, outputs: v.outputs, rules: v.rules, settings: v.settings ?? {}, status: 'draft' });
+    Object.assign(r, {
+      name: v.name,
+      hitPolicy: v.hitPolicy,
+      inputs: v.inputs,
+      outputs: v.outputs,
+      rules: v.rules,
+      settings: v.settings ?? {},
+      status: 'draft',
+    });
     r.dirty = computeDirty(r);
     return ok(r);
   }),
@@ -186,11 +286,27 @@ export const decisionTablesHandlers = [
   mock(decisionTableContract.create, ({ body, ok }) => {
     const now = mockDateTime();
     const row: RuleDecisionTable = {
-      id: getNextTableId(), key: body.key, name: body.name, description: body.description ?? null, categoryId: body.categoryId ?? null,
-      status: 'draft', hitPolicy: body.hitPolicy, inputs: body.inputs, outputs: body.outputs, rules: body.rules, settings: body.settings ?? {},
-      version: 1, publishedAt: null, gray: null, dirty: false,
-      reviewStatus: null, reviewRequestedBy: null, reviewRequestedAt: null, reviewComment: null,
-      createdAt: now, updatedAt: now,
+      id: getNextTableId(),
+      key: body.key,
+      name: body.name,
+      description: body.description ?? null,
+      categoryId: body.categoryId ?? null,
+      status: 'draft',
+      hitPolicy: body.hitPolicy,
+      inputs: body.inputs,
+      outputs: body.outputs,
+      rules: body.rules,
+      settings: body.settings ?? {},
+      version: 1,
+      publishedAt: null,
+      gray: null,
+      dirty: false,
+      reviewStatus: null,
+      reviewRequestedBy: null,
+      reviewRequestedAt: null,
+      reviewComment: null,
+      createdAt: now,
+      updatedAt: now,
     };
     mockDecisionTables.unshift(row);
     return ok(row);
@@ -199,7 +315,8 @@ export const decisionTablesHandlers = [
     const i = mockDecisionTables.findIndex((t) => t.id === params.id);
     if (i === -1) return notFound('决策表不存在', { status: 404 });
     const { expectedUpdatedAt, ...patch } = body;
-    if (expectedUpdatedAt && expectedUpdatedAt !== mockDecisionTables[i].updatedAt) return conflict('决策表已被他人修改，请刷新后重试', { status: 409 });
+    if (expectedUpdatedAt && expectedUpdatedAt !== mockDecisionTables[i].updatedAt)
+      return conflict('决策表已被他人修改，请刷新后重试', { status: 409 });
     mockDecisionTables[i] = { ...mockDecisionTables[i], ...patch, updatedAt: mockDateTime() };
     mockDecisionTables[i].dirty = computeDirty(mockDecisionTables[i]);
     return ok(mockDecisionTables[i]);
@@ -215,20 +332,35 @@ export const decisionTablesHandlers = [
     if (run.failed > 0) return badRequest(`发布受阻：${run.failed}/${run.total} 个用例未通过`, { status: 400 });
     if (run.total > 0 && run.coverage < 100) return badRequest(`发布受阻：覆盖率 ${run.coverage}%`, { status: 400 });
     (mockDecisionVersions[r.id] ??= []).unshift(snapshotVersion(r));
-    r.status = 'published'; r.publishedAt = mockDateTime(); r.version += 1; r.dirty = false;
+    r.status = 'published';
+    r.publishedAt = mockDateTime();
+    r.version += 1;
+    r.dirty = false;
     return ok(r);
   }),
   mock(decisionTableContract.cases, ({ params, ok }) => ok(mockTestCases[params.id] ?? [])),
   mock(decisionTableContract.createCase, ({ params, body, ok }) => {
     const now = mockDateTime();
-    const c = { id: getNextCaseId(), tableId: params.id, name: body.name, input: body.input, expected: body.expected, createdAt: now, updatedAt: now };
+    const c = {
+      id: getNextCaseId(),
+      tableId: params.id,
+      name: body.name,
+      input: body.input,
+      expected: body.expected,
+      createdAt: now,
+      updatedAt: now,
+    };
     (mockTestCases[params.id] ??= []).unshift(c);
     return ok(c);
   }),
   mock(decisionTableContract.runCases, ({ params, ok }) => ok(runCases(params.id))),
   mock(decisionTableContract.updateCase, ({ params, body, ok }) => {
     const arr = mockTestCases[params.id] ?? [];
-    const updated = updateItem(arr, params.caseId, body, { notFoundMessage: '测试用例不存在', now: mockDateTime, init: { status: 404 } });
+    const updated = updateItem(arr, params.caseId, body, {
+      notFoundMessage: '测试用例不存在',
+      now: mockDateTime,
+      init: { status: 404 },
+    });
     return ok(updated);
   }),
   mock(decisionTableContract.removeCase, ({ params, ok }) => {
@@ -241,7 +373,23 @@ export const decisionTablesHandlers = [
     const r = requireItem(mockDecisionTables, params.id, '决策表不存在', { status: 404 });
     const { input } = body;
     const res = evaluate(r, input);
-    mockExecutions.unshift({ id: getNextExecId(), refKind: 'table', refId: r.id, ruleKey: r.key, version: null, caller: 'admin.test', callerName: '后台测试', bizRef: null, source: 'test', matched: res.matched, hitPolicy: r.hitPolicy, input, outputs: res.outputs, matchedRowIds: res.matchedRowIds, createdAt: mockDateTime() });
+    mockExecutions.unshift({
+      id: getNextExecId(),
+      refKind: 'table',
+      refId: r.id,
+      ruleKey: r.key,
+      version: null,
+      caller: 'admin.test',
+      callerName: '后台测试',
+      bizRef: null,
+      source: 'test',
+      matched: res.matched,
+      hitPolicy: r.hitPolicy,
+      input,
+      outputs: res.outputs,
+      matchedRowIds: res.matchedRowIds,
+      createdAt: mockDateTime(),
+    });
     return ok(res);
   }),
   mock(decisionTableContract.evaluate, ({ body, ok }) => {
@@ -250,7 +398,23 @@ export const decisionTablesHandlers = [
     if (!r) return notFound('决策表不存在', { status: 404 });
     if (r.status === 'disabled') return badRequest('决策表已禁用', { status: 400 });
     const res = evaluate(r, input);
-    mockExecutions.unshift({ id: getNextExecId(), refKind: 'table', refId: r.id, ruleKey: r.key, version: r.status === 'published' ? r.version : null, caller: 'admin.evaluate', callerName: '后台求值', bizRef: null, source: 'manual', matched: res.matched, hitPolicy: r.hitPolicy, input, outputs: res.outputs, matchedRowIds: res.matchedRowIds, createdAt: mockDateTime() });
+    mockExecutions.unshift({
+      id: getNextExecId(),
+      refKind: 'table',
+      refId: r.id,
+      ruleKey: r.key,
+      version: r.status === 'published' ? r.version : null,
+      caller: 'admin.evaluate',
+      callerName: '后台求值',
+      bizRef: null,
+      source: 'manual',
+      matched: res.matched,
+      hitPolicy: r.hitPolicy,
+      input,
+      outputs: res.outputs,
+      matchedRowIds: res.matchedRowIds,
+      createdAt: mockDateTime(),
+    });
     return ok(res);
   }),
 ];

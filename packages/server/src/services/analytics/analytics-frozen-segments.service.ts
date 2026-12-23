@@ -15,29 +15,34 @@ import { mapSegment } from './analytics-segments.service';
 const FROZEN_SEGMENT_MAX_MEMBERS = 50_000;
 
 export async function createFrozenSegment(input: CreateFrozenSegmentInput) {
-  const drillSql = input.context.type === 'funnel'
-    ? buildFunnelDrillSql(input.context)
-    : buildRetentionDrillSql(input.context);
+  const drillSql =
+    input.context.type === 'funnel' ? buildFunnelDrillSql(input.context) : buildRetentionDrillSql(input.context);
   const now = new Date();
 
   try {
     return await db.transaction(async (tx) => {
-      const [segment] = await tx.insert(analyticsUserSegments).values({
-        tenantId: currentCreateTenantId(),
-        name: input.name,
-        description: input.description ?? null,
-        // 冻结分群不使用规则圈选；保留一个可展示的占位条件，防止 rules 为空破坏列表渲染
-        rules: { operator: 'AND', conditions: [{ type: 'attribute', field: 'identityType', op: 'neq', value: '__frozen__' }] },
-        sourceType: input.sourceType,
-        sourceConfig: input.context as unknown as Record<string, unknown>,
-        frozenAt: now,
-        status: 'enabled',
-        estimatedSize: 0,
-        snapshotAt: now,
-        ruleVersion: 1,
-        snapshotVersion: 1,
-        snapshotRuleVersion: 1,
-      }).returning();
+      const [segment] = await tx
+        .insert(analyticsUserSegments)
+        .values({
+          tenantId: currentCreateTenantId(),
+          name: input.name,
+          description: input.description ?? null,
+          // 冻结分群不使用规则圈选；保留一个可展示的占位条件，防止 rules 为空破坏列表渲染
+          rules: {
+            operator: 'AND',
+            conditions: [{ type: 'attribute', field: 'identityType', op: 'neq', value: '__frozen__' }],
+          },
+          sourceType: input.sourceType,
+          sourceConfig: input.context as unknown as Record<string, unknown>,
+          frozenAt: now,
+          status: 'enabled',
+          estimatedSize: 0,
+          snapshotAt: now,
+          ruleVersion: 1,
+          snapshotVersion: 1,
+          snapshotRuleVersion: 1,
+        })
+        .returning();
 
       await tx.execute(sql`
         INSERT INTO ${analyticsSegmentMembers} (segment_id, tenant_id, distinct_id, identity_type, user_id, member_id, snapshot_at)
@@ -55,7 +60,8 @@ export async function createFrozenSegment(input: CreateFrozenSegmentInput) {
         .select({ count: sql<number>`COUNT(*)::int` })
         .from(analyticsSegmentMembers)
         .where(eq(analyticsSegmentMembers.segmentId, segment.id));
-      const [updated] = await tx.update(analyticsUserSegments)
+      const [updated] = await tx
+        .update(analyticsUserSegments)
         .set({ estimatedSize: count, snapshotAt: new Date() })
         .where(eq(analyticsUserSegments.id, segment.id))
         .returning();

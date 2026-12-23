@@ -34,7 +34,14 @@ type ParseDateInput = string | Date | null | undefined;
 // dayjs.tz() 每次调用都要重建 Intl 格式器并做多轮偏移换算（实测单次 ~1ms），在遥测接入这类
 // 每帧都要格式化时间的热路径上是头号 CPU 项。这里复用一个 Intl.DateTimeFormat 直接取字段
 // （formatToParts 约 10µs），输出与 dayjs 路径逐字符一致；字符串输入仍走 dayjs 解析。
-interface ZonedParts { year: string; month: string; day: string; hour: string; minute: string; second: string }
+interface ZonedParts {
+  year: string;
+  month: string;
+  day: string;
+  hour: string;
+  minute: string;
+  second: string;
+}
 
 let partsFormatter: Intl.DateTimeFormat | null | undefined;
 
@@ -44,7 +51,12 @@ function getPartsFormatter(): Intl.DateTimeFormat | null {
     partsFormatter = new Intl.DateTimeFormat('en-US', {
       timeZone: APP_TIME_ZONE,
       hourCycle: 'h23',
-      year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
     });
   } catch {
     // 时区名 Intl 不识别时回落 dayjs（其错误语义保持原样）
@@ -100,7 +112,10 @@ export function formatNullableDateTime(date: NullableDateInput): string | null {
  * 审计时间戳列（`timestampColumns()` 的 `createdAt` / `updatedAt`）→ 契约字符串。
  * `mapXxx` 里写 `...formatTimestamps(row)`，不再逐个 `createdAt: formatDateTime(row.createdAt)`。
  */
-export function formatTimestamps(row: { createdAt: DateInput; updatedAt: DateInput }): { createdAt: string; updatedAt: string } {
+export function formatTimestamps(row: { createdAt: DateInput; updatedAt: DateInput }): {
+  createdAt: string;
+  updatedAt: string;
+} {
   return { createdAt: formatDateTime(row.createdAt), updatedAt: formatDateTime(row.updatedAt) };
 }
 

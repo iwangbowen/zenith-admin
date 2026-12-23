@@ -1,18 +1,35 @@
 import { MOCK_ORIGIN } from '@/mocks/utils/origin';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cmsDeliveryContract, type CmsDeliveryConfig, type CmsDeliveryRun, type CmsDeliveryRunSummary } from '@zenith/shared/cms';
+import {
+  cmsDeliveryContract,
+  type CmsDeliveryConfig,
+  type CmsDeliveryRun,
+  type CmsDeliveryRunSummary,
+} from '@zenith/shared/cms';
 import { urlOf } from '@/lib/contract-query';
 import { cmsDeliveryHandlers, queueMockCmsDelivery, resetMockCmsDelivery } from './handlers/cms-delivery';
 import { mockCmsSites } from './data/cms';
 
 const siteId = mockCmsSites[0].id;
-beforeEach(() => { resetMockCmsDelivery(); vi.useFakeTimers(); vi.setSystemTime(new Date('2026-09-30T04:00:00Z')); });
-afterEach(() => { vi.clearAllTimers(); vi.useRealTimers(); resetMockCmsDelivery(); });
+beforeEach(() => {
+  resetMockCmsDelivery();
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date('2026-09-30T04:00:00Z'));
+});
+afterEach(() => {
+  vi.clearAllTimers();
+  vi.useRealTimers();
+  resetMockCmsDelivery();
+});
 async function call<T>(method: string, path: string, body?: unknown) {
   for (const handler of cmsDeliveryHandlers) {
-    const request = new Request(new URL(path, MOCK_ORIGIN), { method, headers: { 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
+    const request = new Request(new URL(path, MOCK_ORIGIN), {
+      method,
+      headers: { 'Content-Type': 'application/json' },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
     const result = await handler.run({ request, requestId: `delivery-${Math.random()}` });
-    if (result?.response) return { status: result.response.status, ...(await result.response.json() as { data: T }) };
+    if (result?.response) return { status: result.response.status, ...((await result.response.json()) as { data: T }) };
   }
   throw new Error('No matching delivery handler');
 }
@@ -25,7 +42,12 @@ describe('CMS delivery Demo evidence', () => {
     const started = await call<CmsDeliveryRun>('POST', urlOf(cmsDeliveryContract.start), { siteId });
     expect(started.status).toBe(200);
     expect(started.data.configVersion).toBe(0);
-    const values = { expectedVersion: 0, sourceBaseUrl: 'https://origin.example.com', publicBaseUrl: 'https://www.example.com', paths: ['/', '/news/'] };
+    const values = {
+      expectedVersion: 0,
+      sourceBaseUrl: 'https://origin.example.com',
+      publicBaseUrl: 'https://www.example.com',
+      paths: ['/', '/news/'],
+    };
     expect((await call<CmsDeliveryConfig>('PUT', configPath(), values)).data.version).toBe(1);
     expect((await call('PUT', configPath(), values)).status).toBe(409);
     expect((await call<CmsDeliveryConfig>('GET', configPath())).data.paths).toEqual(['/', '/news/']);
@@ -51,8 +73,11 @@ describe('CMS delivery Demo evidence', () => {
     expect(result.data.status).toBe('unverified');
     expect(result.data.purgeStatus).toBe('not_configured');
     expect(result.data.observations).toHaveLength(2);
-    expect(result.data.observations.every(row => row.status === 'unverified' && row.httpStatus === null)).toBe(true);
-    const list = await call<{ list: CmsDeliveryRunSummary[] }>('GET', urlOf(cmsDeliveryContract.list, { query: { siteId } }));
+    expect(result.data.observations.every((row) => row.status === 'unverified' && row.httpStatus === null)).toBe(true);
+    const list = await call<{ list: CmsDeliveryRunSummary[] }>(
+      'GET',
+      urlOf(cmsDeliveryContract.list, { query: { siteId } }),
+    );
     expect(list.data.list).toHaveLength(2);
     expect(list.data.list[0]).not.toHaveProperty('observations');
     expect(list.data.list[0]).not.toHaveProperty('paths');

@@ -55,14 +55,17 @@ export async function addCustomEmoji(input: {
     throw new HTTPException(400, { message: `自定义表情最多 ${MAX_EMOJIS} 个` });
   }
 
-  const [row] = await db.insert(chatCustomEmojis).values({
-    userId: me.userId,
-    url: input.url,
-    fileId: input.fileId ?? null,
-    name: input.name ?? null,
-    width: input.width ?? null,
-    height: input.height ?? null,
-  }).returning();
+  const [row] = await db
+    .insert(chatCustomEmojis)
+    .values({
+      userId: me.userId,
+      url: input.url,
+      fileId: input.fileId ?? null,
+      name: input.name ?? null,
+      width: input.width ?? null,
+      height: input.height ?? null,
+    })
+    .returning();
   return mapEmoji(row);
 }
 

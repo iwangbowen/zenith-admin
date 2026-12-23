@@ -77,17 +77,23 @@ export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
     enabled: hasCredentials,
   });
 
-  useWebSocket(message => {
-    if (message.type === 'identity:permissions-changed'
-      && (message.payload.userId === null || message.payload.userId === sessionQuery.data?.user.id)) {
+  useWebSocket((message) => {
+    if (
+      message.type === 'identity:permissions-changed' &&
+      (message.payload.userId === null || message.payload.userId === sessionQuery.data?.user.id)
+    ) {
       invalidateCurrentUserAccess(queryClient, message.payload.userId === null);
-      void import('@/hooks/queries/identity-access-governance').then(({ identityAccessGovernanceKeys }) => { void queryClient.invalidateQueries({ queryKey: identityAccessGovernanceKeys.workflowResults }); });
+      void import('@/hooks/queries/identity-access-governance').then(({ identityAccessGovernanceKeys }) => {
+        void queryClient.invalidateQueries({ queryKey: identityAccessGovernanceKeys.workflowResults });
+      });
     }
   }, hasCredentials);
 
   useEffect(() => {
     if (!hasCredentials) return;
-    return subscribeWsStatus(connected => { if (connected) invalidateCurrentUserAccess(queryClient); });
+    return subscribeWsStatus((connected) => {
+      if (connected) invalidateCurrentUserAccess(queryClient);
+    });
   }, [hasCredentials, queryClient]);
 
   useEffect(() => {
@@ -96,9 +102,14 @@ export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
     if (!boundary) return;
     const refresh = () => invalidateCurrentUserAccess(queryClient);
     const timer = setTimeout(refresh, Math.min(Math.max(0, boundary - Date.now() + 100), 2_147_000_000));
-    const onVisible = () => { if (document.visibilityState === 'visible' && Date.now() >= boundary) refresh(); };
+    const onVisible = () => {
+      if (document.visibilityState === 'visible' && Date.now() >= boundary) refresh();
+    };
     document.addEventListener('visibilitychange', onVisible);
-    return () => { clearTimeout(timer); document.removeEventListener('visibilitychange', onVisible); };
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
   }, [hasCredentials, sessionQuery.data?.permissionBoundaryAt, sessionQuery.dataUpdatedAt, queryClient]);
 
   const setCredentialPresence = useCallback((present: boolean) => {
@@ -129,17 +140,20 @@ export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
     }
   }, [queryClient, transitionToAnonymous]);
 
-  const activateSession = useCallback(async (token: LoginResponse['token']) => {
-    hasCredentialsRef.current = true;
-    await clearIdentityCache();
-    clearImpersonationMarker();
-    localStorage.setItem(TOKEN_KEY, token.accessToken);
-    localStorage.setItem(REFRESH_TOKEN_KEY, token.refreshToken);
-    setHasCredentials(true);
-    const session = fetchCurrentSession();
-    prefetchLoggedInShell(queryClient, session);
-    await session;
-  }, [clearIdentityCache, fetchCurrentSession, queryClient]);
+  const activateSession = useCallback(
+    async (token: LoginResponse['token']) => {
+      hasCredentialsRef.current = true;
+      await clearIdentityCache();
+      clearImpersonationMarker();
+      localStorage.setItem(TOKEN_KEY, token.accessToken);
+      localStorage.setItem(REFRESH_TOKEN_KEY, token.refreshToken);
+      setHasCredentials(true);
+      const session = fetchCurrentSession();
+      prefetchLoggedInShell(queryClient, session);
+      await session;
+    },
+    [clearIdentityCache, fetchCurrentSession, queryClient],
+  );
 
   // ─── 账号切换器 ────────────────────────────────────────────────────
   const [parkedAccounts, setParkedAccounts] = useState<StoredAccount[]>(() => listParkedAccounts());
@@ -164,103 +178,137 @@ export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
   }, [queryClient]);
 
   /** 添加账号模式登录成功：停靠原账号 → 写入新账号凭证 → 整页重载 */
-  const activateAddedAccount = useCallback((data: LoginResponse) => {
-    const current = snapshotCurrentAccount();
-    if (current && current.userId !== data.user.id) parkAccount(current);
-    removeParkedAccount(data.user.id);
-    clearImpersonationMarker();
-    localStorage.setItem(TOKEN_KEY, data.token.accessToken);
-    localStorage.setItem(REFRESH_TOKEN_KEY, data.token.refreshToken);
-    clearAccountScopedData();
-    broadcastSwitchAndReload();
-  }, [snapshotCurrentAccount]);
+  const activateAddedAccount = useCallback(
+    (data: LoginResponse) => {
+      const current = snapshotCurrentAccount();
+      if (current && current.userId !== data.user.id) parkAccount(current);
+      removeParkedAccount(data.user.id);
+      clearImpersonationMarker();
+      localStorage.setItem(TOKEN_KEY, data.token.accessToken);
+      localStorage.setItem(REFRESH_TOKEN_KEY, data.token.refreshToken);
+      clearAccountScopedData();
+      broadcastSwitchAndReload();
+    },
+    [snapshotCurrentAccount],
+  );
 
   // ─── 模拟登录 ──────────────────────────────────────────────────────
-  const [impersonationMarker, setImpersonationMarker] = useState<ImpersonationMarker | null>(() => readImpersonationMarker());
+  const [impersonationMarker, setImpersonationMarker] = useState<ImpersonationMarker | null>(() =>
+    readImpersonationMarker(),
+  );
 
   /**
    * 回到操作者身份：用停靠的操作者 refreshToken 换发会话并整页重载；
    * 凭证已失效则回登录页（登录页保留操作者快捷入口）。目标身份的 access token 一并丢弃。
    */
-  const restoreOperator = useCallback(async (marker: ImpersonationMarker) => {
-    clearImpersonationMarker();
-    const operator = getParkedAccount(marker.operatorUserId);
-    if (!operator) {
+  const restoreOperator = useCallback(
+    async (marker: ImpersonationMarker) => {
+      clearImpersonationMarker();
+      const operator = getParkedAccount(marker.operatorUserId);
+      if (!operator) {
+        transitionToAnonymous();
+        return;
+      }
+      // 不提前清 TOKEN_KEY：其他标签页会把「token 被移除」当成退出登录而闪回登录页；成功后直接覆盖并广播重载
+      const res = await apiRaw(
+        authContract.refresh,
+        { body: { refreshToken: operator.refreshToken } },
+        { silent: true, skipAuth: true },
+      );
+      if (res.code === 0 && res.data?.accessToken) {
+        takeParkedAccount(operator.userId);
+        localStorage.setItem(TOKEN_KEY, res.data.accessToken);
+        localStorage.setItem(REFRESH_TOKEN_KEY, res.data.refreshToken ?? operator.refreshToken);
+        clearAccountScopedData();
+        // 模拟令牌失效触发的 401 已写入「登录状态已失效」提示；成功回切后不该在下次登录页出现
+        try {
+          sessionStorage.removeItem(AUTH_INVALIDATED_REASON_KEY);
+        } catch {
+          /* ignore */
+        }
+        broadcastSwitchAndReload();
+        return;
+      }
+      // 网络异常：不误删可能仍有效的操作者会话
+      if (res.code !== -1) removeParkedAccount(operator.userId);
       transitionToAnonymous();
-      return;
-    }
-    // 不提前清 TOKEN_KEY：其他标签页会把「token 被移除」当成退出登录而闪回登录页；成功后直接覆盖并广播重载
-    const res = await apiRaw(authContract.refresh, { body: { refreshToken: operator.refreshToken } }, { silent: true, skipAuth: true });
-    if (res.code === 0 && res.data?.accessToken) {
-      takeParkedAccount(operator.userId);
-      localStorage.setItem(TOKEN_KEY, res.data.accessToken);
-      localStorage.setItem(REFRESH_TOKEN_KEY, res.data.refreshToken ?? operator.refreshToken);
+    },
+    [transitionToAnonymous],
+  );
+
+  const startImpersonation = useCallback<AuthContextValue['startImpersonation']>(
+    (result) => {
+      const operator = snapshotCurrentAccount();
+      if (!operator) {
+        // 没有可回切的操作者凭证（理论上不会发生）：拒绝进入模拟态，避免结束后无处可去
+        throw new Error('当前登录态缺少可回切的凭证，请重新登录后再试');
+      }
+      parkAccount(operator);
       clearAccountScopedData();
-      // 模拟令牌失效触发的 401 已写入「登录状态已失效」提示；成功回切后不该在下次登录页出现
-      try { sessionStorage.removeItem(AUTH_INVALIDATED_REASON_KEY); } catch { /* ignore */ }
+      writeImpersonationMarker({
+        impersonationId: result.impersonation.id,
+        operatorUserId: operator.userId,
+        operatorUsername: operator.username,
+        targetUserId: result.target.id,
+        targetUsername: result.target.username,
+        targetNickname: result.target.nickname,
+        readOnly: result.impersonation.readOnly,
+        expiresAt: result.impersonation.expiresAt,
+      });
+      // 模拟态只持有目标身份的 access token：无 refresh token → 不可续签、不会被停靠
+      localStorage.setItem(TOKEN_KEY, result.accessToken);
+      localStorage.removeItem(REFRESH_TOKEN_KEY);
       broadcastSwitchAndReload();
-      return;
-    }
-    // 网络异常：不误删可能仍有效的操作者会话
-    if (res.code !== -1) removeParkedAccount(operator.userId);
-    transitionToAnonymous();
-  }, [transitionToAnonymous]);
+    },
+    [snapshotCurrentAccount],
+  );
 
-  const startImpersonation = useCallback<AuthContextValue['startImpersonation']>((result) => {
-    const operator = snapshotCurrentAccount();
-    if (!operator) {
-      // 没有可回切的操作者凭证（理论上不会发生）：拒绝进入模拟态，避免结束后无处可去
-      throw new Error('当前登录态缺少可回切的凭证，请重新登录后再试');
-    }
-    parkAccount(operator);
-    clearAccountScopedData();
-    writeImpersonationMarker({
-      impersonationId: result.impersonation.id,
-      operatorUserId: operator.userId,
-      operatorUsername: operator.username,
-      targetUserId: result.target.id,
-      targetUsername: result.target.username,
-      targetNickname: result.target.nickname,
-      readOnly: result.impersonation.readOnly,
-      expiresAt: result.impersonation.expiresAt,
-    });
-    // 模拟态只持有目标身份的 access token：无 refresh token → 不可续签、不会被停靠
-    localStorage.setItem(TOKEN_KEY, result.accessToken);
-    localStorage.removeItem(REFRESH_TOKEN_KEY);
-    broadcastSwitchAndReload();
-  }, [snapshotCurrentAccount]);
+  const endImpersonation = useCallback<AuthContextValue['endImpersonation']>(
+    async (options) => {
+      const marker = readImpersonationMarker();
+      if (!marker) return;
+      // skipAuth：模拟令牌已过期 / 被吊销时服务端返回 401，不能再触发刷新与跳登录页
+      if (!options?.skipServer) {
+        await apiRaw(impersonationContract.end, { silent: true, skipAuth: true }).catch(() => {});
+      }
+      await restoreOperator(marker);
+    },
+    [restoreOperator],
+  );
 
-  const endImpersonation = useCallback<AuthContextValue['endImpersonation']>(async (options) => {
-    const marker = readImpersonationMarker();
-    if (!marker) return;
-    // skipAuth：模拟令牌已过期 / 被吊销时服务端返回 401，不能再触发刷新与跳登录页
-    if (!options?.skipServer) {
-      await apiRaw(impersonationContract.end, { silent: true, skipAuth: true }).catch(() => {});
-    }
-    await restoreOperator(marker);
-  }, [restoreOperator]);
-
-  const switchAccount = useCallback<AuthContextValue['switchAccount']>(async (userId) => {
-    const target = getParkedAccount(userId);
-    if (!target) return { ok: false, message: '该账号不在已登录列表中' };
-    // 用停靠的 refreshToken 换发新令牌：既拿到凭证也校验了会话有效性（服务端会轮换 refreshToken，旧值随即失效）
-    const res = await apiRaw(authContract.refresh, { body: { refreshToken: target.refreshToken } }, { silent: true, skipAuth: true });
-    if (res.code !== 0 || !res.data?.accessToken) {
-      if (res.code === -1) return { ok: false, message: res.message || '网络异常，切换失败，请稍后重试' };
-      // 会话已失效（过期 / 被管理员下线）：移除死账号并引导重新登录
-      removeParkedAccount(userId);
-      syncParkedAccounts();
-      return { ok: false, expired: true, username: target.username, message: res.message || '该账号登录状态已失效，请重新登录' };
-    }
-    const current = snapshotCurrentAccount();
-    takeParkedAccount(userId);
-    if (current && current.userId !== userId) parkAccount(current);
-    localStorage.setItem(TOKEN_KEY, res.data.accessToken);
-    localStorage.setItem(REFRESH_TOKEN_KEY, res.data.refreshToken ?? target.refreshToken);
-    clearAccountScopedData();
-    broadcastSwitchAndReload();
-    return { ok: true };
-  }, [snapshotCurrentAccount, syncParkedAccounts]);
+  const switchAccount = useCallback<AuthContextValue['switchAccount']>(
+    async (userId) => {
+      const target = getParkedAccount(userId);
+      if (!target) return { ok: false, message: '该账号不在已登录列表中' };
+      // 用停靠的 refreshToken 换发新令牌：既拿到凭证也校验了会话有效性（服务端会轮换 refreshToken，旧值随即失效）
+      const res = await apiRaw(
+        authContract.refresh,
+        { body: { refreshToken: target.refreshToken } },
+        { silent: true, skipAuth: true },
+      );
+      if (res.code !== 0 || !res.data?.accessToken) {
+        if (res.code === -1) return { ok: false, message: res.message || '网络异常，切换失败，请稍后重试' };
+        // 会话已失效（过期 / 被管理员下线）：移除死账号并引导重新登录
+        removeParkedAccount(userId);
+        syncParkedAccounts();
+        return {
+          ok: false,
+          expired: true,
+          username: target.username,
+          message: res.message || '该账号登录状态已失效，请重新登录',
+        };
+      }
+      const current = snapshotCurrentAccount();
+      takeParkedAccount(userId);
+      if (current && current.userId !== userId) parkAccount(current);
+      localStorage.setItem(TOKEN_KEY, res.data.accessToken);
+      localStorage.setItem(REFRESH_TOKEN_KEY, res.data.refreshToken ?? target.refreshToken);
+      clearAccountScopedData();
+      broadcastSwitchAndReload();
+      return { ok: true };
+    },
+    [snapshotCurrentAccount, syncParkedAccounts],
+  );
 
   /** 退出当前账号后自动切到最近使用的停靠账号；全部失效则回登录页 */
   const switchToNextParked = useCallback(async () => {
@@ -270,7 +318,11 @@ export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
         transitionToAnonymous();
         return;
       }
-      const res = await apiRaw(authContract.refresh, { body: { refreshToken: next.refreshToken } }, { silent: true, skipAuth: true });
+      const res = await apiRaw(
+        authContract.refresh,
+        { body: { refreshToken: next.refreshToken } },
+        { silent: true, skipAuth: true },
+      );
       if (res.code === 0 && res.data?.accessToken) {
         takeParkedAccount(next.userId);
         localStorage.setItem(TOKEN_KEY, res.data.accessToken);
@@ -288,20 +340,33 @@ export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
     }
   }, [transitionToAnonymous]);
 
-  const removeAccount = useCallback<AuthContextValue['removeAccount']>(async (userId) => {
-    const target = getParkedAccount(userId);
-    if (!target) return;
-    // 服务端按 refreshToken 注销对应会话；网络失败也照常移除本地条目
-    await apiRaw(authContract.logoutByRefresh, { body: { refreshToken: target.refreshToken } }, { silent: true, skipAuth: true }).catch(() => {});
-    removeParkedAccount(userId);
-    syncParkedAccounts();
-  }, [syncParkedAccounts]);
+  const removeAccount = useCallback<AuthContextValue['removeAccount']>(
+    async (userId) => {
+      const target = getParkedAccount(userId);
+      if (!target) return;
+      // 服务端按 refreshToken 注销对应会话；网络失败也照常移除本地条目
+      await apiRaw(
+        authContract.logoutByRefresh,
+        { body: { refreshToken: target.refreshToken } },
+        { silent: true, skipAuth: true },
+      ).catch(() => {});
+      removeParkedAccount(userId);
+      syncParkedAccounts();
+    },
+    [syncParkedAccounts],
+  );
 
   const logoutAllAccounts = useCallback<AuthContextValue['logoutAllAccounts']>(async () => {
     const parked = listParkedAccounts();
-    await Promise.allSettled(parked.map((a) =>
-      apiRaw(authContract.logoutByRefresh, { body: { refreshToken: a.refreshToken } }, { silent: true, skipAuth: true }),
-    ));
+    await Promise.allSettled(
+      parked.map((a) =>
+        apiRaw(
+          authContract.logoutByRefresh,
+          { body: { refreshToken: a.refreshToken } },
+          { silent: true, skipAuth: true },
+        ),
+      ),
+    );
     clearParkedAccounts();
     syncParkedAccounts();
     apiRaw(authContract.logout, { silent: true, skipAuth: true }).catch(() => {});
@@ -340,7 +405,9 @@ export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
         queryClient.removeQueries({ queryKey: authKeys.all });
       }
     });
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, [clearIdentityCache, hasCredentials, queryClient]);
 
   useEffect(() => {
@@ -397,67 +464,75 @@ export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
     return () => globalThis.removeEventListener('storage', handleStorage);
   }, [clearIdentityCache, fetchCurrentSession, syncParkedAccounts, transitionToAnonymous]);
 
-  const login = useCallback<AuthContextValue['login']>(async (
-    username,
-    password,
-    captchaId,
-    captchaCode,
-    tenantCode,
-    options,
-  ) => {
-    // 登录类接口保留原始响应包络：限流 429 的 retryAfterSeconds 由登录页展示倒计时，不能被 api() 解包吞掉
-    const res = await apiRaw(authContract.login, {
-      body: {
-        username,
-        password,
-        captchaId,
-        captchaCode,
-        tenantCode,
-        deviceInfo: collectDeviceInfo(),
-        deviceId: getDeviceId(),
-        rememberDevice: true,
-        // 精确 OS 自报（Win11 等 UA 冻结的系统）；拿不到时服务端回退 UA 解析
-        os: await getPreciseOs(),
-      },
-    }, { silent: true });
-    if (res.code === 0 && isLoginResponse(res.data)) {
-      if (options?.addAccount) activateAddedAccount(res.data);
-      else await activateSession(res.data.token);
-    }
-    return res;
-  }, [activateAddedAccount, activateSession]);
+  const login = useCallback<AuthContextValue['login']>(
+    async (username, password, captchaId, captchaCode, tenantCode, options) => {
+      // 登录类接口保留原始响应包络：限流 429 的 retryAfterSeconds 由登录页展示倒计时，不能被 api() 解包吞掉
+      const res = await apiRaw(
+        authContract.login,
+        {
+          body: {
+            username,
+            password,
+            captchaId,
+            captchaCode,
+            tenantCode,
+            deviceInfo: collectDeviceInfo(),
+            deviceId: getDeviceId(),
+            rememberDevice: true,
+            // 精确 OS 自报（Win11 等 UA 冻结的系统）；拿不到时服务端回退 UA 解析
+            os: await getPreciseOs(),
+          },
+        },
+        { silent: true },
+      );
+      if (res.code === 0 && isLoginResponse(res.data)) {
+        if (options?.addAccount) activateAddedAccount(res.data);
+        else await activateSession(res.data.token);
+      }
+      return res;
+    },
+    [activateAddedAccount, activateSession],
+  );
 
-  const verifyMfaLogin = useCallback<AuthContextValue['verifyMfaLogin']>(async (
-    challengeId,
-    code,
-    rememberDevice,
-    options,
-  ) => {
-    const res = await apiRaw(authContract.mfaVerify, { body: { challengeId, code, rememberDevice } }, { silent: true });
-    if (res.code === 0) {
-      if (options?.addAccount) activateAddedAccount(res.data);
-      else await activateSession(res.data.token);
-    }
-    return res;
-  }, [activateAddedAccount, activateSession]);
+  const verifyMfaLogin = useCallback<AuthContextValue['verifyMfaLogin']>(
+    async (challengeId, code, rememberDevice, options) => {
+      const res = await apiRaw(
+        authContract.mfaVerify,
+        { body: { challengeId, code, rememberDevice } },
+        { silent: true },
+      );
+      if (res.code === 0) {
+        if (options?.addAccount) activateAddedAccount(res.data);
+        else await activateSession(res.data.token);
+      }
+      return res;
+    },
+    [activateAddedAccount, activateSession],
+  );
 
-  const resolveSessionConflict = useCallback<AuthContextValue['resolveSessionConflict']>(async (ticket, options) => {
-    const res = await apiRaw(authContract.resolveSessionConflict, { body: { ticket } }, { silent: true });
-    if (res.code === 0 && isLoginResponse(res.data)) {
-      if (options?.addAccount) activateAddedAccount(res.data);
-      else await activateSession(res.data.token);
-    }
-    return res;
-  }, [activateAddedAccount, activateSession]);
+  const resolveSessionConflict = useCallback<AuthContextValue['resolveSessionConflict']>(
+    async (ticket, options) => {
+      const res = await apiRaw(authContract.resolveSessionConflict, { body: { ticket } }, { silent: true });
+      if (res.code === 0 && isLoginResponse(res.data)) {
+        if (options?.addAccount) activateAddedAccount(res.data);
+        else await activateSession(res.data.token);
+      }
+      return res;
+    },
+    [activateAddedAccount, activateSession],
+  );
 
-  const register = useCallback<AuthContextValue['register']>(async (data, options) => {
-    const res = await apiRaw(authContract.register, { body: data }, { silent: true });
-    if (res.code === 0) {
-      if (options?.addAccount) activateAddedAccount(res.data);
-      else await activateSession(res.data.token);
-    }
-    return res;
-  }, [activateAddedAccount, activateSession]);
+  const register = useCallback<AuthContextValue['register']>(
+    async (data, options) => {
+      const res = await apiRaw(authContract.register, { body: data }, { silent: true });
+      if (res.code === 0) {
+        if (options?.addAccount) activateAddedAccount(res.data);
+        else await activateSession(res.data.token);
+      }
+      return res;
+    },
+    [activateAddedAccount, activateSession],
+  );
 
   const logout = useCallback(() => {
     // 模拟态下「退出」= 结束模拟并回到操作者身份
@@ -478,9 +553,12 @@ export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
     await fetchCurrentSession();
   }, [fetchCurrentSession]);
 
-  const updateUser = useCallback<AuthContextValue['updateUser']>((user) => {
-    updateCachedAuthUser(queryClient, user);
-  }, [queryClient]);
+  const updateUser = useCallback<AuthContextValue['updateUser']>(
+    (user) => {
+      updateCachedAuthUser(queryClient, user);
+    },
+    [queryClient],
+  );
 
   const session = hasCredentials ? sessionQuery.data : undefined;
 
@@ -513,54 +591,55 @@ export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
   else if (sessionQuery.isFetching || sessionQuery.isPending) status = 'checking';
   else status = 'unavailable';
 
-  const value = useMemo<AuthContextValue>(() => ({
-    user: session?.user ?? null,
-    permissions: session?.permissions ?? [],
-    status,
-    loading: status === 'checking',
-    refreshing: sessionQuery.isFetching,
-    error: sessionQuery.error,
-    parkedAccounts,
-    canAddAccount: parkedAccounts.length + (session?.user ? 1 : 0) < MAX_STORED_ACCOUNTS,
-    login,
-    verifyMfaLogin,
-    resolveSessionConflict,
-    register,
-    logout,
-    refresh,
-    updateUser,
-    switchAccount,
-    removeAccount,
-    logoutAllAccounts,
-    impersonation,
-    startImpersonation,
-    endImpersonation,
-  }), [
-    endImpersonation,
-    impersonation,
-    login,
-    logout,
-    logoutAllAccounts,
-    parkedAccounts,
-    refresh,
-    register,
-    removeAccount,
-    resolveSessionConflict,
-    session,
-    sessionQuery.error,
-    sessionQuery.isFetching,
-    startImpersonation,
-    status,
-    switchAccount,
-    updateUser,
-    verifyMfaLogin,
-  ]);
+  const value = useMemo<AuthContextValue>(
+    () => ({
+      user: session?.user ?? null,
+      permissions: session?.permissions ?? [],
+      status,
+      loading: status === 'checking',
+      refreshing: sessionQuery.isFetching,
+      error: sessionQuery.error,
+      parkedAccounts,
+      canAddAccount: parkedAccounts.length + (session?.user ? 1 : 0) < MAX_STORED_ACCOUNTS,
+      login,
+      verifyMfaLogin,
+      resolveSessionConflict,
+      register,
+      logout,
+      refresh,
+      updateUser,
+      switchAccount,
+      removeAccount,
+      logoutAllAccounts,
+      impersonation,
+      startImpersonation,
+      endImpersonation,
+    }),
+    [
+      endImpersonation,
+      impersonation,
+      login,
+      logout,
+      logoutAllAccounts,
+      parkedAccounts,
+      refresh,
+      register,
+      removeAccount,
+      resolveSessionConflict,
+      session,
+      sessionQuery.error,
+      sessionQuery.isFetching,
+      startImpersonation,
+      status,
+      switchAccount,
+      updateUser,
+      verifyMfaLogin,
+    ],
+  );
 
   return (
     <AuthContext.Provider value={value}>
-      <PermissionContext.Provider value={value.permissions}>
-        {children}
-      </PermissionContext.Provider>
+      <PermissionContext.Provider value={value.permissions}>{children}</PermissionContext.Provider>
     </AuthContext.Provider>
   );
 }

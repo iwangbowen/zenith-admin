@@ -20,11 +20,13 @@ export const aiProviderIdSchema = z
   .regex(/^[a-z][a-z0-9_-]*$/, 'provider ID 仅限小写字母/数字/连字符/下划线');
 
 /** 模型能力标签（vision=图片理解 / tools=函数调用 / contextWindow=上下文长度） */
-export const aiModelCapabilitiesSchema = z.object({
-  vision: z.boolean().optional(),
-  tools: z.boolean().optional(),
-  contextWindow: z.number().int().min(0).max(100000000).optional(),
-}).meta({ id: 'AiModelCapabilities' });
+export const aiModelCapabilitiesSchema = z
+  .object({
+    vision: z.boolean().optional(),
+    tools: z.boolean().optional(),
+    contextWindow: z.number().int().min(0).max(100000000).optional(),
+  })
+  .meta({ id: 'AiModelCapabilities' });
 
 export type AiModelCapabilities = z.infer<typeof aiModelCapabilitiesSchema>;
 
@@ -32,24 +34,28 @@ export type AiModelCapabilities = z.infer<typeof aiModelCapabilitiesSchema>;
  * 模型调用设置（Mastra ModelSettings 子集,调用时透传）。
  * 分层覆盖:降级链条目 > 调用时 > 配置默认。
  */
-export const aiModelSettingsSchema = z.object({
-  temperature: z.number().min(0).max(2).optional(),
-  maxOutputTokens: z.number().int().min(1).max(10000000).optional(),
-  topP: z.number().min(0).max(1).optional(),
-  frequencyPenalty: z.number().min(-2).max(2).optional(),
-  presencePenalty: z.number().min(-2).max(2).optional(),
-  /** 推理力度（仅支持 reasoning 的模型生效） */
-  reasoning: z.enum(AI_REASONING_LEVELS).optional(),
-}).meta({ id: 'AiModelSettings' });
+export const aiModelSettingsSchema = z
+  .object({
+    temperature: z.number().min(0).max(2).optional(),
+    maxOutputTokens: z.number().int().min(1).max(10000000).optional(),
+    topP: z.number().min(0).max(1).optional(),
+    frequencyPenalty: z.number().min(-2).max(2).optional(),
+    presencePenalty: z.number().min(-2).max(2).optional(),
+    /** 推理力度（仅支持 reasoning 的模型生效） */
+    reasoning: z.enum(AI_REASONING_LEVELS).optional(),
+  })
+  .meta({ id: 'AiModelSettings' });
 
 export type AiModelSettings = z.infer<typeof aiModelSettingsSchema>;
 
 /** 降级链条目:引用另一个服务商配置下的某个模型（Mastra ModelWithRetries 的持久化形态） */
-export const aiModelFallbackRefSchema = z.object({
-  configId: z.number().int().positive().meta({ description: '目标服务商配置 ID' }),
-  model: z.string().min(1).max(100).meta({ description: '目标模型 ID（裸模型名,不含 provider 前缀）' }),
-  maxRetries: z.number().int().min(0).max(5).optional().meta({ description: '该级重试次数,默认 1' }),
-}).meta({ id: 'AiModelFallbackRef' });
+export const aiModelFallbackRefSchema = z
+  .object({
+    configId: z.number().int().positive().meta({ description: '目标服务商配置 ID' }),
+    model: z.string().min(1).max(100).meta({ description: '目标模型 ID（裸模型名,不含 provider 前缀）' }),
+    maxRetries: z.number().int().min(0).max(5).optional().meta({ description: '该级重试次数,默认 1' }),
+  })
+  .meta({ id: 'AiModelFallbackRef' });
 
 export type AiModelFallbackRef = z.infer<typeof aiModelFallbackRefSchema>;
 
@@ -63,7 +69,10 @@ export const createAiProviderConfigSchema = z.object({
   models: z.array(z.string().min(1).max(100)).min(1, '至少启用一个模型').max(100),
   defaultModel: z.string().min(1, '默认模型不能为空').max(100),
   modelSettings: aiModelSettingsSchema.nullable().optional(),
-  providerOptions: z.record(z.string().max(50), z.record(z.string().max(100), z.unknown())).nullable().optional(),
+  providerOptions: z
+    .record(z.string().max(50), z.record(z.string().max(100), z.unknown()))
+    .nullable()
+    .optional(),
   fallbacks: z.array(aiModelFallbackRefSchema).max(5).nullable().optional(),
   capabilities: aiModelCapabilitiesSchema.nullable().optional(),
   priceInputPerM: z.number().int().min(0).max(100000000).nullable().optional(),
@@ -123,21 +132,23 @@ export const setAiConversationKnowledgeBaseSchema = z.object({
 export type SetAiConversationKnowledgeBaseInput = z.infer<typeof setAiConversationKnowledgeBaseSchema>;
 
 /** 流式对话请求体：regenerate 模式不追加新的 user 消息，否则 message 必填 */
-export const sendAiChatMessageSchema = z.object({
-  message: z.string().min(1).max(8192).optional(),
-  /** 重新生成模式：不追加/保存新的 user 消息，基于激活路径重新回答（生成 assistant 兄弟分支） */
-  regenerate: z.boolean().optional(),
-  /** 编辑重发：新 user 消息挂到该父节点形成兄弟分支（null = 作为根消息） */
-  parentMsgId: z.number().int().positive().nullable().optional(),
-  configSource: z.enum(['system', 'user']).optional(),
-  configId: z.number().int().positive().optional(),
-  /** 多模型配置下选择的具体模型 */
-  model: z.string().max(100).optional(),
-  /** 推理力度(会话级覆盖,优先级高于智能体/服务商配置;AI SDK 统一档位) */
-  reasoning: z.enum(AI_REASONING_LEVELS).optional(),
-  /** vision 图片（data URL，base64），仅当轮上下文生效 */
-  images: z.array(z.string().regex(/^data:image\//, '仅支持 data:image 格式')).optional(),
-}).refine((d) => d.regenerate || !!d.message?.trim(), { message: '消息不能为空' });
+export const sendAiChatMessageSchema = z
+  .object({
+    message: z.string().min(1).max(8192).optional(),
+    /** 重新生成模式：不追加/保存新的 user 消息，基于激活路径重新回答（生成 assistant 兄弟分支） */
+    regenerate: z.boolean().optional(),
+    /** 编辑重发：新 user 消息挂到该父节点形成兄弟分支（null = 作为根消息） */
+    parentMsgId: z.number().int().positive().nullable().optional(),
+    configSource: z.enum(['system', 'user']).optional(),
+    configId: z.number().int().positive().optional(),
+    /** 多模型配置下选择的具体模型 */
+    model: z.string().max(100).optional(),
+    /** 推理力度(会话级覆盖,优先级高于智能体/服务商配置;AI SDK 统一档位) */
+    reasoning: z.enum(AI_REASONING_LEVELS).optional(),
+    /** vision 图片（data URL，base64），仅当轮上下文生效 */
+    images: z.array(z.string().regex(/^data:image\//, '仅支持 data:image 格式')).optional(),
+  })
+  .refine((d) => d.regenerate || !!d.message?.trim(), { message: '消息不能为空' });
 
 export type SendAiChatMessageInput = z.infer<typeof sendAiChatMessageSchema>;
 
@@ -159,7 +170,10 @@ export const saveUserAiConfigSchema = z.object({
   models: z.array(z.string().min(1).max(100)).max(100).optional(),
   defaultModel: z.string().max(100).nullable().optional(),
   modelSettings: aiModelSettingsSchema.nullable().optional(),
-  providerOptions: z.record(z.string().max(50), z.record(z.string().max(100), z.unknown())).nullable().optional(),
+  providerOptions: z
+    .record(z.string().max(50), z.record(z.string().max(100), z.unknown()))
+    .nullable()
+    .optional(),
   capabilities: aiModelCapabilitiesSchema.nullable().optional(),
   systemPrompt: z.string().max(5000).nullable().optional(),
   isEnabled: z.boolean().optional(),
@@ -272,13 +286,15 @@ export type UpdateAiAgentInput = z.infer<typeof updateAiAgentSchema>;
 // ─── P3：HTTP API 工具 ────────────────────────────────────────────────────────
 
 /** HTTP 工具参数定义（写入校验与实体字段同构） */
-export const aiHttpToolParamSchema = z.object({
-  name: z.string().regex(/^[a-zA-Z][a-zA-Z0-9_]{0,39}$/, '参数名仅限字母/数字/下划线，字母开头'),
-  type: z.enum(AI_HTTP_TOOL_PARAM_TYPES),
-  description: z.string().min(1, '参数说明不能为空').max(200),
-  required: z.boolean(),
-  location: z.enum(AI_HTTP_TOOL_PARAM_LOCATIONS),
-}).meta({ id: 'AiHttpToolParam' });
+export const aiHttpToolParamSchema = z
+  .object({
+    name: z.string().regex(/^[a-zA-Z][a-zA-Z0-9_]{0,39}$/, '参数名仅限字母/数字/下划线，字母开头'),
+    type: z.enum(AI_HTTP_TOOL_PARAM_TYPES),
+    description: z.string().min(1, '参数说明不能为空').max(200),
+    required: z.boolean(),
+    location: z.enum(AI_HTTP_TOOL_PARAM_LOCATIONS),
+  })
+  .meta({ id: 'AiHttpToolParam' });
 
 export type AiHttpToolParam = z.infer<typeof aiHttpToolParamSchema>;
 
@@ -360,14 +376,18 @@ export type ArenaVoteInput = z.infer<typeof arenaVoteSchema>;
 
 /** 用户级 AI 设置写入 schema(深度可选;域内字段逐个合并,未知键拒绝) */
 export const saveAiUserSettingsSchema = z.strictObject({
-  instructions: z.strictObject({
-    enabled: z.boolean().optional(),
-    aboutMe: z.string().max(2000).nullable().optional(),
-    replyStyle: z.string().max(2000).nullable().optional(),
-  }).optional(),
-  memory: z.strictObject({
-    enabled: z.boolean().optional(),
-  }).optional(),
+  instructions: z
+    .strictObject({
+      enabled: z.boolean().optional(),
+      aboutMe: z.string().max(2000).nullable().optional(),
+      replyStyle: z.string().max(2000).nullable().optional(),
+    })
+    .optional(),
+  memory: z
+    .strictObject({
+      enabled: z.boolean().optional(),
+    })
+    .optional(),
 });
 
 export type SaveAiUserSettingsInput = z.infer<typeof saveAiUserSettingsSchema>;

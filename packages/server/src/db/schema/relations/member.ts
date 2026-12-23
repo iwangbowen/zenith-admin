@@ -1,6 +1,22 @@
 import { relations } from 'drizzle-orm';
 import { tenants } from '../core';
-import { checkinMilestones, coupons, memberCheckinMilestoneAwards, memberCheckins, memberCoupons, memberLevels, memberNotifications, memberPointAccounts, memberPointTransactions, members, memberTagBindings, memberTags, memberVipRenewals, memberWallets, memberWalletTransactions } from '../member';
+import {
+  checkinMilestones,
+  coupons,
+  memberCheckinMilestoneAwards,
+  memberCheckins,
+  memberCoupons,
+  memberLevels,
+  memberNotifications,
+  memberPointAccounts,
+  memberPointTransactions,
+  members,
+  memberTagBindings,
+  memberTags,
+  memberVipRenewals,
+  memberWallets,
+  memberWalletTransactions,
+} from '../member';
 
 export const memberVipRenewalsRelations = relations(memberVipRenewals, ({ one }) => ({
   member: one(members, { fields: [memberVipRenewals.memberId], references: [members.id] }),
@@ -45,7 +61,10 @@ export const checkinMilestonesRelations = relations(checkinMilestones, ({ one })
 
 export const memberCheckinMilestoneAwardsRelations = relations(memberCheckinMilestoneAwards, ({ one }) => ({
   member: one(members, { fields: [memberCheckinMilestoneAwards.memberId], references: [members.id] }),
-  milestone: one(checkinMilestones, { fields: [memberCheckinMilestoneAwards.milestoneId], references: [checkinMilestones.id] }),
+  milestone: one(checkinMilestones, {
+    fields: [memberCheckinMilestoneAwards.milestoneId],
+    references: [checkinMilestones.id],
+  }),
 }));
 
 export const membersRelations = relations(members, ({ one, many }) => ({

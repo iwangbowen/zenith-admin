@@ -36,7 +36,9 @@ function MessagesVirtuosoFooter({ context }: Readonly<{ context?: MessagesVirtuo
   if (!context) return null;
   return (
     <UploadingFooter
-      uploadingItems={context.uploadingItems} activeConvId={context.activeConvId} isQuick={context.isQuick}
+      uploadingItems={context.uploadingItems}
+      activeConvId={context.activeConvId}
+      isQuick={context.isQuick}
     />
   );
 }
@@ -45,17 +47,23 @@ function MessagesVirtuosoHeader({ context }: Readonly<{ context?: MessagesVirtuo
   if (!context) return null;
   return (
     <MessagesListHeader
-      isQuick={context.isQuick} wsConnected={context.wsConnected} pinnedMessages={context.pinnedMessages}
-      scrollToMessage={context.scrollToMessage} handleTogglePinMessage={context.handleTogglePinMessage}
-      hasMore={context.hasMore} loadingMsgs={context.loadingMsgs}
+      isQuick={context.isQuick}
+      wsConnected={context.wsConnected}
+      pinnedMessages={context.pinnedMessages}
+      scrollToMessage={context.scrollToMessage}
+      handleTogglePinMessage={context.handleTogglePinMessage}
+      hasMore={context.hasMore}
+      loadingMsgs={context.loadingMsgs}
     />
   );
 }
 
-type ChatListItem = ChatMessage | {
-  kind: 'uploading-image';
-  item: UploadingItem;
-};
+type ChatListItem =
+  | ChatMessage
+  | {
+      kind: 'uploading-image';
+      item: UploadingItem;
+    };
 
 function isUploadingImage(item: ChatListItem): item is Extract<ChatListItem, { kind: 'uploading-image' }> {
   return 'kind' in item && item.kind === 'uploading-image';
@@ -66,17 +74,33 @@ const MESSAGES_VIRTUOSO_COMPONENTS: Components<ChatListItem, MessagesVirtuosoCon
   Header: MessagesVirtuosoHeader,
 };
 
-const computeMessageItemKey = (_idx: number, item: ChatListItem) => (
-  isUploadingImage(item) ? item.item.id : item.id
-);
+const computeMessageItemKey = (_idx: number, item: ChatListItem) => (isUploadingImage(item) ? item.item.id : item.id);
 
 type BubbleProps = ComponentProps<typeof MessageBubble>;
 
 /** 透传给每条 MessageBubble 的稳定回调（身份稳定以配合其 memo） */
-export type MessageBubbleHandlers = Pick<BubbleProps,
-  | 'onReply' | 'onRecall' | 'onOpenImage' | 'getReplyMessage' | 'onScrollToMessage' | 'onToggleFavorite' | 'onTogglePin'
-  | 'onEditRecalled' | 'onToggleSelect' | 'onForwardSingle' | 'onOpenForwardView' | 'onDeleteMessage' | 'onReaction'
-  | 'onPickReactionEmoji' | 'onEdit' | 'onVote' | 'onSaveAsEmoji' | 'onOpenFilePreview' | 'onCardAction' | 'onOpenWorkflow'
+export type MessageBubbleHandlers = Pick<
+  BubbleProps,
+  | 'onReply'
+  | 'onRecall'
+  | 'onOpenImage'
+  | 'getReplyMessage'
+  | 'onScrollToMessage'
+  | 'onToggleFavorite'
+  | 'onTogglePin'
+  | 'onEditRecalled'
+  | 'onToggleSelect'
+  | 'onForwardSingle'
+  | 'onOpenForwardView'
+  | 'onDeleteMessage'
+  | 'onReaction'
+  | 'onPickReactionEmoji'
+  | 'onEdit'
+  | 'onVote'
+  | 'onSaveAsEmoji'
+  | 'onOpenFilePreview'
+  | 'onCardAction'
+  | 'onOpenWorkflow'
 >;
 
 interface ChatMessageListProps {
@@ -120,22 +144,70 @@ interface ChatMessageListProps {
 
 /** 消息区：首载 Spin / 空态 / Virtuoso 虚拟列表（含未读分隔线与置顶头、上传底栏）、发送失败重试列表与「N 条新消息」按钮 */
 export function ChatMessageList({
-  isQuick, activeConvId, currentUserId, currentUserNickname, currentUserAvatar, messages, displayMessages, loadingMsgs, hasMore, wsConnected, pinnedMessages,
-  uploadingItems, virtuosoRef, firstItemIndex, handleStartReached, handleAtBottomStateChange, scrollToMessage,
-  handleTogglePinMessage, unreadDivider, bubbleHandlers, recalledDrafts, multiSelectMode, selectedMessageIds,
-  highlightedMessageId, readReceiptMap, canPinInActiveConv,
-  failedMessages, setFailedMessages, setInput, inputRef,
-  pendingNewMsgCount, setPendingNewMsgCount, setConversations,
+  isQuick,
+  activeConvId,
+  currentUserId,
+  currentUserNickname,
+  currentUserAvatar,
+  messages,
+  displayMessages,
+  loadingMsgs,
+  hasMore,
+  wsConnected,
+  pinnedMessages,
+  uploadingItems,
+  virtuosoRef,
+  firstItemIndex,
+  handleStartReached,
+  handleAtBottomStateChange,
+  scrollToMessage,
+  handleTogglePinMessage,
+  unreadDivider,
+  bubbleHandlers,
+  recalledDrafts,
+  multiSelectMode,
+  selectedMessageIds,
+  highlightedMessageId,
+  readReceiptMap,
+  canPinInActiveConv,
+  failedMessages,
+  setFailedMessages,
+  setInput,
+  inputRef,
+  pendingNewMsgCount,
+  setPendingNewMsgCount,
+  setConversations,
 }: Readonly<ChatMessageListProps>) {
-  const virtuosoContext = useMemo<MessagesVirtuosoContext>(() => ({
-    uploadingItems, activeConvId, isQuick, wsConnected, pinnedMessages,
-    scrollToMessage, handleTogglePinMessage, hasMore, loadingMsgs,
-  }), [uploadingItems, activeConvId, isQuick, wsConnected, pinnedMessages, scrollToMessage, handleTogglePinMessage, hasMore, loadingMsgs]);
+  const virtuosoContext = useMemo<MessagesVirtuosoContext>(
+    () => ({
+      uploadingItems,
+      activeConvId,
+      isQuick,
+      wsConnected,
+      pinnedMessages,
+      scrollToMessage,
+      handleTogglePinMessage,
+      hasMore,
+      loadingMsgs,
+    }),
+    [
+      uploadingItems,
+      activeConvId,
+      isQuick,
+      wsConnected,
+      pinnedMessages,
+      scrollToMessage,
+      handleTogglePinMessage,
+      hasMore,
+      loadingMsgs,
+    ],
+  );
 
   const pendingImageItems = useMemo(
-    () => uploadingItems
-      .filter((item) => item.convId === activeConvId && item.type === 'image')
-      .map((item) => ({ kind: 'uploading-image' as const, item })),
+    () =>
+      uploadingItems
+        .filter((item) => item.convId === activeConvId && item.type === 'image')
+        .map((item) => ({ kind: 'uploading-image' as const, item })),
     [activeConvId, uploadingItems],
   );
   const listItems = useMemo<ChatListItem[]>(
@@ -158,14 +230,32 @@ export function ChatMessageList({
   const isInitialLoadingMessages = loadingMsgs && messages.length === 0;
 
   return (
-    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0, position: 'relative', overflow: 'hidden' }}>
+    <div
+      style={{
+        flex: 1,
+        display: 'flex',
+        flexDirection: 'column',
+        minWidth: 0,
+        position: 'relative',
+        overflow: 'hidden',
+      }}
+    >
       {isInitialLoadingMessages && (
         <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
           <PageLoading inline />
         </div>
       )}
       {!isInitialLoadingMessages && isEmptyMessagesView && (
-        <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', flexDirection: 'column', gap: 8 }}>
+        <div
+          style={{
+            flex: 1,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            flexDirection: 'column',
+            gap: 8,
+          }}
+        >
           {!wsConnected && <WsDisconnectedBanner />}
           <Empty description="发送第一条消息吧" imageStyle={{ width: 80 }} />
         </div>
@@ -185,7 +275,8 @@ export function ChatMessageList({
           increaseViewportBy={{ top: 600, bottom: 200 }}
           computeItemKey={computeMessageItemKey}
           components={MESSAGES_VIRTUOSO_COMPONENTS}
-          itemContent={(virtualIndex, item) => { // NOSONAR
+          itemContent={(virtualIndex, item) => {
+            // NOSONAR
             const realIndex = virtualIndex - firstItemIndex;
             if (isUploadingImage(item)) {
               return (
@@ -228,12 +319,26 @@ export function ChatMessageList({
       {/* ⑥ 发送失败重试 */}
       {hasFailedInCurrentConv && (
         <FailedMessagesList
-          isQuick={isQuick} failedMessages={failedMessages} activeConvId={activeConvId}
-          setFailedMessages={setFailedMessages} setInput={setInput} inputRef={inputRef}
+          isQuick={isQuick}
+          failedMessages={failedMessages}
+          activeConvId={activeConvId}
+          setFailedMessages={setFailedMessages}
+          setInput={setInput}
+          inputRef={inputRef}
         />
       )}
       {pendingNewMsgCount > 0 && (
-        <div style={{ position: 'absolute', bottom: 10, left: 0, right: 0, display: 'flex', justifyContent: 'center', pointerEvents: 'none' }}>
+        <div
+          style={{
+            position: 'absolute',
+            bottom: 10,
+            left: 0,
+            right: 0,
+            display: 'flex',
+            justifyContent: 'center',
+            pointerEvents: 'none',
+          }}
+        >
           <Button
             size="small"
             theme="solid"
@@ -243,7 +348,9 @@ export function ChatMessageList({
               virtuosoRef.current?.scrollToIndex({ index: 'LAST', behavior: 'smooth' });
               setPendingNewMsgCount(0);
               if (activeConvId) {
-                void api(chatContract.markRead, { params: { id: activeConvId } }, { silent: true }).catch(() => undefined);
+                void api(chatContract.markRead, { params: { id: activeConvId } }, { silent: true }).catch(
+                  () => undefined,
+                );
                 setConversations(markConversationReadById(activeConvId));
               }
             }}

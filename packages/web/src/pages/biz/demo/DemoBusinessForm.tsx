@@ -14,12 +14,7 @@ import { ClipboardList } from 'lucide-react';
 import type { WorkflowBusinessFormProps } from '@/components/workflow/BusinessFormHost';
 import { EMPTY_PLACEHOLDER } from '@/utils/table-columns';
 
-export default function DemoBusinessForm({
-  mode,
-  value,
-  readOnly,
-  getFormApi,
-}: Readonly<WorkflowBusinessFormProps>) {
+export default function DemoBusinessForm({ mode, value, readOnly, getFormApi }: Readonly<WorkflowBusinessFormProps>) {
   // useEditModal 例外：工作流运行时业务表单（由流程发起 / 审批页承载提交，本组件只渲染字段）
   const formApiRef = useRef<FormApi | null>(null);
 
@@ -63,7 +58,9 @@ export default function DemoBusinessForm({
       />
       <Form
         initValues={value}
-        getFormApi={(api) => { formApiRef.current = api; }}
+        getFormApi={(api) => {
+          formApiRef.current = api;
+        }}
         labelPosition="top"
       >
         <Form.InputNumber
@@ -74,11 +71,7 @@ export default function DemoBusinessForm({
           min={0}
           rules={[{ required: true, message: '请输入金额' }]}
         />
-        <Form.Input
-          field="reason"
-          label="事由"
-          rules={[{ required: true, message: '请输入事由' }]}
-        />
+        <Form.Input field="reason" label="事由" rules={[{ required: true, message: '请输入事由' }]} />
         <Form.TextArea field="remark" label="备注" autosize rows={2} />
       </Form>
     </div>

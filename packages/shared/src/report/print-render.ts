@@ -1,6 +1,30 @@
-import type { ReportPrintCell, ReportPrintContent, ReportPrintGrid, ReportPrintMerge, ReportPrintPageConfig, ReportPrintRenderPage, ReportPrintRenderResult, ReportPrintRowRange, ReportPrintSheet, ReportPrintSheetRenderResult } from './contracts';
+import type {
+  ReportPrintCell,
+  ReportPrintContent,
+  ReportPrintGrid,
+  ReportPrintMerge,
+  ReportPrintPageConfig,
+  ReportPrintRenderPage,
+  ReportPrintRenderResult,
+  ReportPrintRowRange,
+  ReportPrintSheet,
+  ReportPrintSheetRenderResult,
+} from './contracts';
 import type { ReportPrintRenderOptions } from './types';
-import { DEFAULT_ROW_HEIGHT, MM_TO_PX, PAPER_SIZE_MM, ReportPrintValidationError, buildCellsByRow, buildDatasetContext, cloneCellStyle, findPrintMerge, normalizeRange, rowHeight, rowsForDataset, substituteCell } from './print-internal';
+import {
+  DEFAULT_ROW_HEIGHT,
+  MM_TO_PX,
+  PAPER_SIZE_MM,
+  ReportPrintValidationError,
+  buildCellsByRow,
+  buildDatasetContext,
+  cloneCellStyle,
+  findPrintMerge,
+  normalizeRange,
+  rowHeight,
+  rowsForDataset,
+  substituteCell,
+} from './print-internal';
 import type { DatasetContext, RenderedGridState, Row, TokenContext } from './print-internal';
 import { renderHorizontalSheet, renderVerticalSheet } from './print-sheets';
 import { renderCrosstabSheet } from './print-crosstab';
@@ -48,7 +72,9 @@ function appendGridFragments(fragments: ReportPrintGrid[]): ReportPrintGrid {
     fragment.colWidths?.forEach((width, index) => {
       if (typeof width === 'number') colWidths[index] = Math.max(colWidths[index] ?? 0, width);
     });
-    fragment.rowHeights?.forEach((height, index) => { rowHeights[rowOffset + index] = height; });
+    fragment.rowHeights?.forEach((height, index) => {
+      rowHeights[rowOffset + index] = height;
+    });
     for (const cell of fragment.cells ?? []) cells.push({ ...cell, row: cell.row + rowOffset });
     for (const merge of fragment.merges ?? []) merges.push({ ...merge, row: merge.row + rowOffset });
     rowOffset += fragment.rows;
@@ -65,7 +91,8 @@ function appendGridFragments(fragments: ReportPrintGrid[]): ReportPrintGrid {
 }
 
 function sliceGridRows(grid: ReportPrintGrid, startRow: number, endRow: number): ReportPrintGrid {
-  if (endRow < startRow) return { rows: 0, cols: grid.cols, colWidths: grid.colWidths ? [...grid.colWidths] : undefined, cells: [] };
+  if (endRow < startRow)
+    return { rows: 0, cols: grid.cols, colWidths: grid.colWidths ? [...grid.colWidths] : undefined, cells: [] };
   const cells = grid.cells
     .filter((cell) => cell.row >= startRow && cell.row <= endRow)
     .map((cell) => ({ ...cell, row: cell.row - startRow }));
@@ -86,7 +113,10 @@ function sliceGridRows(grid: ReportPrintGrid, startRow: number, endRow: number):
 function pageContentHeightPx(config: ReportPrintPageConfig, headerRowsHeight = 0): number {
   const paper = config.paper ?? 'A4';
   const [paperWidth, paperHeight] = PAPER_SIZE_MM[paper] ?? PAPER_SIZE_MM.A4;
-  const usableHeightMm = (config.orientation === 'landscape' ? paperWidth : paperHeight) - (config.margin?.top ?? 12) - (config.margin?.bottom ?? 12);
+  const usableHeightMm =
+    (config.orientation === 'landscape' ? paperWidth : paperHeight) -
+    (config.margin?.top ?? 12) -
+    (config.margin?.bottom ?? 12);
   const bandPaddingPx = (config.header ? 24 : 0) + (config.footer ? 24 : 0) + headerRowsHeight;
   return Math.max(0, usableHeightMm * MM_TO_PX - bandPaddingPx);
 }
@@ -114,21 +144,30 @@ function adjustWrappedRowHeights(grid: ReportPrintGrid, config: ReportPrintPageC
   const widths = Array.from({ length: grid.cols }, (_, col) => grid.colWidths?.[col] ?? 96);
   const [paperWidth, paperHeight] = PAPER_SIZE_MM[config.paper ?? 'A4'] ?? PAPER_SIZE_MM.A4;
   const orientedWidth = config.orientation === 'landscape' ? paperHeight : paperWidth;
-  const availableWidth = Math.max(1, (orientedWidth - (config.margin?.left ?? 12) - (config.margin?.right ?? 12)) * MM_TO_PX);
+  const availableWidth = Math.max(
+    1,
+    (orientedWidth - (config.margin?.left ?? 12) - (config.margin?.right ?? 12)) * MM_TO_PX,
+  );
   const gridWidth = widths.reduce((sum, width) => sum + width, 0);
   const widthScale = gridWidth > availableWidth ? availableWidth / gridWidth : 1;
   const merges = grid.merges ?? [];
   for (const cell of grid.cells) {
-    if (!cell.s?.wrap || cell.v == null || cell.kind === 'image' || cell.kind === 'qrcode' || cell.kind === 'barcode') continue;
+    if (!cell.s?.wrap || cell.v == null || cell.kind === 'image' || cell.kind === 'qrcode' || cell.kind === 'barcode')
+      continue;
     const merge = findPrintMerge(cell.row, cell.col, merges);
     const colSpan = merge?.colSpan ?? 1;
     const rowSpan = merge?.rowSpan ?? 1;
     const width = widths.slice(cell.col, cell.col + colSpan).reduce((sum, value) => sum + value, 0) * widthScale;
     const fontSize = cell.s.fontSize ?? 12;
     // 行高 = 行数 × 字号 × 1.5（CJK 字体 ascender+descender ≈ 1.45em）+ 上下内边距；宁高勿截（导出端超高即省略号）
-    const requiredHeight = Math.ceil(estimatedWrappedLineCount(String(cell.v), width, fontSize) * fontSize * PT_TO_PX * 1.5 + 12);
+    const requiredHeight = Math.ceil(
+      estimatedWrappedLineCount(String(cell.v), width, fontSize) * fontSize * PT_TO_PX * 1.5 + 12,
+    );
     if (requiredHeight > 4096) {
-      throw new ReportPrintValidationError('PRINT_ROW_HEIGHT_LIMIT', `单元格 R${cell.row + 1}C${cell.col + 1} 自动换行后的高度超过 4096px`);
+      throw new ReportPrintValidationError(
+        'PRINT_ROW_HEIGHT_LIMIT',
+        `单元格 R${cell.row + 1}C${cell.col + 1} 自动换行后的高度超过 4096px`,
+      );
     }
     const currentHeight = heights.slice(cell.row, cell.row + rowSpan).reduce((sum, value) => sum + value, 0);
     if (requiredHeight > currentHeight) heights[cell.row + rowSpan - 1] += requiredHeight - currentHeight;
@@ -150,13 +189,17 @@ function paginateSheet(
   }
 
   const headerRange = normalizeRange(cfg.repeatHeaderRows, sheet.grid.rows);
-  const headerStart = headerRange ? rendered.templateRowToOutputRows[headerRange.start]?.[0] ?? 0 : null;
-  const headerEndRows = headerRange ? rendered.templateRowToOutputRows[headerRange.end] ?? [] : [];
-  const headerEnd = headerRange ? headerEndRows[headerEndRows.length - 1] ?? headerStart ?? 0 : null;
+  const headerStart = headerRange ? (rendered.templateRowToOutputRows[headerRange.start]?.[0] ?? 0) : null;
+  const headerEndRows = headerRange ? (rendered.templateRowToOutputRows[headerRange.end] ?? []) : [];
+  const headerEnd = headerRange ? (headerEndRows[headerEndRows.length - 1] ?? headerStart ?? 0) : null;
   const headerFragment = headerStart != null && headerEnd != null ? sliceGridRows(grid, headerStart, headerEnd) : null;
   const bodyStart = headerEnd != null ? headerEnd + 1 : 0;
-  const headerRowsHeight = headerFragment?.rowHeights?.reduce((sum, value) => sum + (value ?? DEFAULT_ROW_HEIGHT), 0) ?? 0;
-  const heightLimit = cfg.calculateRowsPerPage || !cfg.rowsPerPage ? pageContentHeightPx(cfg, headerRowsHeight) : Number.POSITIVE_INFINITY;
+  const headerRowsHeight =
+    headerFragment?.rowHeights?.reduce((sum, value) => sum + (value ?? DEFAULT_ROW_HEIGHT), 0) ?? 0;
+  const heightLimit =
+    cfg.calculateRowsPerPage || !cfg.rowsPerPage
+      ? pageContentHeightPx(cfg, headerRowsHeight)
+      : Number.POSITIVE_INFINITY;
   const rowLimit = cfg.rowsPerPage ?? Number.POSITIVE_INFINITY;
   const pageBreaks = new Set((cfg.pageBreaks ?? []).filter((value) => value > 0));
   const pages: ReportPrintRenderPage[] = [];
@@ -190,22 +233,34 @@ function paginateSheet(
     }
 
     const fragments: ReportPrintGrid[] = [];
-    if (headerFragment) fragments.push(pageNumber === 1 ? sliceGridRows(grid, headerStart!, headerEnd!) : headerFragment);
+    if (headerFragment)
+      fragments.push(pageNumber === 1 ? sliceGridRows(grid, headerStart!, headerEnd!) : headerFragment);
     if (bodyRows.length) fragments.push(sliceGridRows(grid, bodyRows[0]!, bodyRows[bodyRows.length - 1]!));
 
     const pageSubtotalRows = normalizeRange(cfg.pageSubtotalRows, sheet.grid.rows);
     if (pageSubtotalRows && pageRows.length) {
-      fragments.push(renderTemplateRange(sheet.grid, pageSubtotalRows, () => ({
-        row: pageRows[0] ?? null,
-        rows,
-        groupRows: pageRows,
-        pageRows,
-        params,
-        paramNames: new Set(Object.keys(params ?? {})),
-      }), datasetContext));
+      fragments.push(
+        renderTemplateRange(
+          sheet.grid,
+          pageSubtotalRows,
+          () => ({
+            row: pageRows[0] ?? null,
+            rows,
+            groupRows: pageRows,
+            pageRows,
+            params,
+            paramNames: new Set(Object.keys(params ?? {})),
+          }),
+          datasetContext,
+        ),
+      );
     }
 
-    const pageGrid = appendGridFragments(fragments.length ? fragments : [{ rows: 1, cols: grid.cols, cells: [], colWidths: grid.colWidths, rowHeights: [DEFAULT_ROW_HEIGHT] }]);
+    const pageGrid = appendGridFragments(
+      fragments.length
+        ? fragments
+        : [{ rows: 1, cols: grid.cols, cells: [], colWidths: grid.colWidths, rowHeights: [DEFAULT_ROW_HEIGHT] }],
+    );
     pages.push({
       sheetId: sheet.id,
       sheetName: sheet.name,
@@ -239,13 +294,15 @@ function embedSubreportGrid(
   for (const merge of grid.merges ?? []) {
     const mergeEnd = merge.row + merge.rowSpan - 1;
     if (merge.row < anchorRow && mergeEnd >= anchorRow) {
-      throw new ReportPrintValidationError('PRINT_SUBREPORT_MERGE_CONFLICT', `子报表单元格第 ${anchorRow + 1} 行与跨行合并区域冲突`);
+      throw new ReportPrintValidationError(
+        'PRINT_SUBREPORT_MERGE_CONFLICT',
+        `子报表单元格第 ${anchorRow + 1} 行与跨行合并区域冲突`,
+      );
     }
   }
-  const conflictingCell = grid.cells.find((cell) =>
-    cell.row === anchorRow
-    && cell.col > anchorCol
-    && cell.col < anchorCol + subGrid.cols);
+  const conflictingCell = grid.cells.find(
+    (cell) => cell.row === anchorRow && cell.col > anchorCol && cell.col < anchorCol + subGrid.cols,
+  );
   if (conflictingCell) {
     throw new ReportPrintValidationError(
       'PRINT_SUBREPORT_CELL_CONFLICT',
@@ -254,7 +311,7 @@ function embedSubreportGrid(
   }
   const cells = grid.cells
     .filter((cell) => !(cell.row === anchorRow && cell.col === anchorCol))
-    .map((cell) => cell.row > anchorRow ? { ...cell, row: cell.row + extraRows } : { ...cell });
+    .map((cell) => (cell.row > anchorRow ? { ...cell, row: cell.row + extraRows } : { ...cell }));
   for (const cell of subGrid.cells) {
     cells.push({
       ...cell,
@@ -274,7 +331,8 @@ function embedSubreportGrid(
     merges.push({ ...merge, row: anchorRow + merge.row, col: anchorCol + merge.col });
   }
   const rowHeights = [...(grid.rowHeights ?? [])];
-  if (extraRows > 0) rowHeights.splice(anchorRow + 1, 0, ...Array.from({ length: extraRows }, () => DEFAULT_ROW_HEIGHT));
+  if (extraRows > 0)
+    rowHeights.splice(anchorRow + 1, 0, ...Array.from({ length: extraRows }, () => DEFAULT_ROW_HEIGHT));
   subGrid.rowHeights?.forEach((height, index) => {
     if (typeof height === 'number') rowHeights[anchorRow + index] = height;
   });
@@ -298,12 +356,8 @@ function shiftRowRangeAfterInsertions(
   insertions: Array<{ row: number; count: number }>,
 ): ReportPrintRowRange {
   return {
-    start: range.start + insertions
-      .filter((item) => item.row < range.start)
-      .reduce((sum, item) => sum + item.count, 0),
-    end: range.end + insertions
-      .filter((item) => item.row <= range.end)
-      .reduce((sum, item) => sum + item.count, 0),
+    start: range.start + insertions.filter((item) => item.row < range.start).reduce((sum, item) => sum + item.count, 0),
+    end: range.end + insertions.filter((item) => item.row <= range.end).reduce((sum, item) => sum + item.count, 0),
   };
 }
 
@@ -312,9 +366,7 @@ function shiftRowIndexAfterInsertions(
   insertions: Array<{ row: number; count: number }>,
 ): number | undefined {
   if (row == null) return undefined;
-  return row + insertions
-    .filter((item) => item.row < row)
-    .reduce((sum, item) => sum + item.count, 0);
+  return row + insertions.filter((item) => item.row < row).reduce((sum, item) => sum + item.count, 0);
 }
 
 function applyResolvedSubreports(sheet: ReportPrintSheet, options?: ReportPrintRenderOptions): ReportPrintSheet {
@@ -326,17 +378,21 @@ function applyResolvedSubreports(sheet: ReportPrintSheet, options?: ReportPrintR
   const insertedRows: Array<{ row: number; count: number }> = [];
   for (const match of matches) {
     if (match.result.sheets.length !== 1) {
-      throw new ReportPrintValidationError('PRINT_SUBREPORT_MULTISHEET_UNSUPPORTED', '单元格子报表必须只包含一个 Sheet');
+      throw new ReportPrintValidationError(
+        'PRINT_SUBREPORT_MULTISHEET_UNSUPPORTED',
+        '单元格子报表必须只包含一个 Sheet',
+      );
     }
-    const anchorRow = match.row + insertedRows
-      .filter((item) => item.row < match.row)
-      .reduce((sum, item) => sum + item.count, 0);
-    const anchor = grid.cells.find((cell) =>
-      cell.row === anchorRow
-      && cell.col === match.col
-      && cell.subreport?.templateId === match.templateId);
+    const anchorRow =
+      match.row + insertedRows.filter((item) => item.row < match.row).reduce((sum, item) => sum + item.count, 0);
+    const anchor = grid.cells.find(
+      (cell) => cell.row === anchorRow && cell.col === match.col && cell.subreport?.templateId === match.templateId,
+    );
     if (!anchor) {
-      throw new ReportPrintValidationError('PRINT_SUBREPORT_ANCHOR_MISSING', `找不到子报表模板 ${match.templateId} 的锚点单元格`);
+      throw new ReportPrintValidationError(
+        'PRINT_SUBREPORT_ANCHOR_MISSING',
+        `找不到子报表模板 ${match.templateId} 的锚点单元格`,
+      );
     }
     const subGrid = match.result.sheets[0]?.grid;
     if (!subGrid) continue;
@@ -386,29 +442,36 @@ function normalizeSheets(
     return content.sheets.map((rawSheet, index) => {
       const sheet = applyResolvedSubreports(rawSheet, options);
       return {
-      id: sheet.id || `sheet-${String(index + 1).padStart(2, '0')}`,
-      name: sheet.name || `Sheet${index + 1}`,
-      ...(sheet.datasetKey ? { datasetKey: sheet.datasetKey } : {}),
-      grid: sheet.grid,
-      pageConfig: { ...pageConfig, ...(sheet.pageConfig ?? {}) },
-      ...(sheet.repeatBlocks?.length ? { repeatBlocks: sheet.repeatBlocks } : {}),
+        id: sheet.id || `sheet-${String(index + 1).padStart(2, '0')}`,
+        name: sheet.name || `Sheet${index + 1}`,
+        ...(sheet.datasetKey ? { datasetKey: sheet.datasetKey } : {}),
+        grid: sheet.grid,
+        pageConfig: { ...pageConfig, ...(sheet.pageConfig ?? {}) },
+        ...(sheet.repeatBlocks?.length ? { repeatBlocks: sheet.repeatBlocks } : {}),
       };
     });
   }
   if (content?.grid) {
-    return [applyResolvedSubreports({
+    return [
+      applyResolvedSubreports(
+        {
+          id: 'sheet-01',
+          name: 'Sheet1',
+          grid: content.grid,
+          pageConfig: { ...pageConfig },
+        },
+        options,
+      ),
+    ];
+  }
+  return [
+    {
       id: 'sheet-01',
       name: 'Sheet1',
-      grid: content.grid,
+      grid: { rows: 1, cols: 1, cells: [] },
       pageConfig: { ...pageConfig },
-    }, options)];
-  }
-  return [{
-    id: 'sheet-01',
-    name: 'Sheet1',
-    grid: { rows: 1, cols: 1, cells: [] },
-    pageConfig: { ...pageConfig },
-  }];
+    },
+  ];
 }
 
 export function renderPrintContent(
@@ -441,8 +504,16 @@ export function renderPrintContent(
   flatPages.forEach((page, index) => {
     page.pageNumber = index + 1;
     page.totalPages = totalPages;
-    page.headerText = resolvePrintBandText(page.pageConfig.header, params, { page: page.pageNumber, pages: totalPages, date });
-    page.footerText = resolvePrintBandText(page.pageConfig.footer, params, { page: page.pageNumber, pages: totalPages, date });
+    page.headerText = resolvePrintBandText(page.pageConfig.header, params, {
+      page: page.pageNumber,
+      pages: totalPages,
+      date,
+    });
+    page.footerText = resolvePrintBandText(page.pageConfig.footer, params, {
+      page: page.pageNumber,
+      pages: totalPages,
+      date,
+    });
   });
 
   const firstSheet = sheets[0] ?? {

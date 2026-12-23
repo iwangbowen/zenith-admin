@@ -34,9 +34,9 @@ describe('CMS untrusted HTML sanitizer', () => {
    */
   it('preserves cms-res:// resource handles so re-sanitizing stored bodies keeps media', () => {
     const clean = sanitizeCmsHtml(
-      '<p><img src="cms-res://5" alt="a"><a href="cms-res://7">附件</a>'
-      + '<video src="cms-res://9" controls></video><audio src="cms-res://11" controls></audio>'
-      + '<video><source src="cms-res://13" type="video/mp4"></video></p>',
+      '<p><img src="cms-res://5" alt="a"><a href="cms-res://7">附件</a>' +
+        '<video src="cms-res://9" controls></video><audio src="cms-res://11" controls></audio>' +
+        '<video><source src="cms-res://13" type="video/mp4"></video></p>',
     );
     expect(clean).toContain('src="cms-res://5"');
     expect(clean).toContain('href="cms-res://7"');
@@ -63,7 +63,8 @@ describe('CMS 内联样式白名单', () => {
   const styleOf = (html: string) => /style="([^"]*)"/.exec(sanitizeCmsHtml(html))?.[1] ?? '';
 
   it('保留 seed 横幅的渐变排版（此前会被整段抹平）', () => {
-    const banner = '<div style="padding:28px 24px;background:linear-gradient(120deg,#1f6feb,#0969da);border-radius:10px;color:#fff">x</div>';
+    const banner =
+      '<div style="padding:28px 24px;background:linear-gradient(120deg,#1f6feb,#0969da);border-radius:10px;color:#fff">x</div>';
     const style = styleOf(banner);
     expect(style).toContain('linear-gradient(120deg,#1f6feb,#0969da)');
     expect(style).toContain('border-radius:10px');
@@ -71,10 +72,22 @@ describe('CMS 内联样式白名单', () => {
   });
 
   it.each([
-    ['排版', '<p style="color:#333;font-size:14px;text-align:center;line-height:1.6">x</p>', ['color:#333', 'font-size:14px', 'text-align:center']],
-    ['弹性布局', '<div style="display:flex;gap:12px;justify-content:space-between">x</div>', ['display:flex', 'gap:12px', 'justify-content:space-between']],
+    [
+      '排版',
+      '<p style="color:#333;font-size:14px;text-align:center;line-height:1.6">x</p>',
+      ['color:#333', 'font-size:14px', 'text-align:center'],
+    ],
+    [
+      '弹性布局',
+      '<div style="display:flex;gap:12px;justify-content:space-between">x</div>',
+      ['display:flex', 'gap:12px', 'justify-content:space-between'],
+    ],
     ['居中容器', '<div style="margin:0 auto;max-width:960px">x</div>', ['margin:0 auto', 'max-width:960px']],
-    ['边框简写', '<div style="border:1px solid #ddd;border-radius:8px">x</div>', ['border:1px solid #ddd', 'border-radius:8px']],
+    [
+      '边框简写',
+      '<div style="border:1px solid #ddd;border-radius:8px">x</div>',
+      ['border:1px solid #ddd', 'border-radius:8px'],
+    ],
   ])('保留合法的 %s', (_label, html, expected) => {
     const style = styleOf(html);
     for (const fragment of expected) expect(style).toContain(fragment);
@@ -111,19 +124,40 @@ describe('CMS 内联样式白名单', () => {
     ['换行', '<div style="background-image:linear-gradient(red,red)\n,url(https://evil.example/b.png)">x</div>'],
     ['回车', '<div style="background-image:linear-gradient(red,red)\r,url(https://evil.example/b.png)">x</div>'],
     ['CRLF', '<div style="background-image:linear-gradient(red,red)\r\n,url(https://evil.example/b.png)">x</div>'],
-    ['行分隔符 U+2028', '<div style="background-image:linear-gradient(red,red)\u2028,url(https://evil.example/b.png)">x</div>'],
-    ['CSS 转义 \\75 rl(', '<div style="background-image:linear-gradient(red,red),\\75 rl(https://evil.example/p.png)">x</div>'],
+    [
+      '行分隔符 U+2028',
+      '<div style="background-image:linear-gradient(red,red)\u2028,url(https://evil.example/b.png)">x</div>',
+    ],
+    [
+      'CSS 转义 \\75 rl(',
+      '<div style="background-image:linear-gradient(red,red),\\75 rl(https://evil.example/p.png)">x</div>',
+    ],
     ['CSS 转义大写', '<div style="background:linear-gradient(red,red),\\55 RL(https://evil/p.png)">x</div>'],
     ['换行后接 expression', '<div style="background:linear-gradient(red,red)\nexpression(alert(1))">x</div>'],
-    ['image-set 单引号', '<div style="background-image:linear-gradient(red,red),image-set(\'https://evil/b.png\' 1x)">x</div>'],
-    ['image-set 双引号', '<div style="background-image:linear-gradient(red,red),image-set(&quot;https://evil/b.png&quot; 1x)">x</div>'],
-    ['-webkit-image-set', '<div style="background:linear-gradient(red,red),-webkit-image-set(\'https://evil/b.png\' 1x)">x</div>'],
-    ['image-set + type()', '<div style="background:linear-gradient(red,red),image-set(\'https://evil/b.png\' type(\'image/png\'))">x</div>'],
+    [
+      'image-set 单引号',
+      '<div style="background-image:linear-gradient(red,red),image-set(\'https://evil/b.png\' 1x)">x</div>',
+    ],
+    [
+      'image-set 双引号',
+      '<div style="background-image:linear-gradient(red,red),image-set(&quot;https://evil/b.png&quot; 1x)">x</div>',
+    ],
+    [
+      '-webkit-image-set',
+      '<div style="background:linear-gradient(red,red),-webkit-image-set(\'https://evil/b.png\' 1x)">x</div>',
+    ],
+    [
+      'image-set + type()',
+      "<div style=\"background:linear-gradient(red,red),image-set('https://evil/b.png' type('image/png'))\">x</div>",
+    ],
     ['src()', '<div style="background:linear-gradient(red,red),src(\'https://evil/b.png\')">x</div>'],
     ['image()', '<div style="background:linear-gradient(red,red),image(\'//evil/b.png\')">x</div>'],
     ['element()', '<div style="background:linear-gradient(red,red),element(#x)">x</div>'],
     ['paint() worklet', '<div style="background:linear-gradient(red,red),paint(myworklet)">x</div>'],
-    ['cross-fade() 套 image-set', '<div style="background:linear-gradient(red,red),cross-fade(image-set(\'https://evil/x.png\') 50%)">x</div>'],
+    [
+      'cross-fade() 套 image-set',
+      '<div style="background:linear-gradient(red,red),cross-fade(image-set(\'https://evil/x.png\') 50%)">x</div>',
+    ],
     ['协议相对裸写', '<div style="background:linear-gradient(red,red),image-set(//evil/b.png 1x)">x</div>'],
     ['var() 间接引用', '<div style="background:linear-gradient(red,red),var(--x)">x</div>'],
     ['尚不存在的新函数', '<div style="background:linear-gradient(red,red),brand-new-fn(https)">x</div>'],
@@ -133,11 +167,20 @@ describe('CMS 内联样式白名单', () => {
 
   it.each([
     ['线性渐变', '<div style="background:linear-gradient(120deg,#1f6feb,#0969da)">x</div>'],
-    ['重复渐变多色标', '<div style="background-image:repeating-linear-gradient(45deg,#fff 0 10px,#eee 10px 20px)">x</div>'],
-    ['径向渐变含 rgba', '<div style="background:radial-gradient(circle at 50% 50%, rgba(0,0,0,.6), transparent)">x</div>'],
+    [
+      '重复渐变多色标',
+      '<div style="background-image:repeating-linear-gradient(45deg,#fff 0 10px,#eee 10px 20px)">x</div>',
+    ],
+    [
+      '径向渐变含 rgba',
+      '<div style="background:radial-gradient(circle at 50% 50%, rgba(0,0,0,.6), transparent)">x</div>',
+    ],
     ['圆锥渐变', '<div style="background:conic-gradient(from 90deg,#f00,#00f)">x</div>'],
     ['turn 单位', '<div style="background:conic-gradient(from 0.25turn,#f00,#00f)">x</div>'],
-    ['空格斜杠 rgb', '<div style="background:linear-gradient(to right, rgb(0 0 0 / 50%), rgb(255 255 255 / 80%))">x</div>'],
+    [
+      '空格斜杠 rgb',
+      '<div style="background:linear-gradient(to right, rgb(0 0 0 / 50%), rgb(255 255 255 / 80%))">x</div>',
+    ],
     ['hsl / hsla', '<div style="background:linear-gradient(hsl(200 50% 40%), hsla(0,0%,0%,.5))">x</div>'],
     ['calc 色标', '<div style="background:linear-gradient(red calc(10% + 2px), blue)">x</div>'],
     ['负角度', '<div style="background:linear-gradient(-45deg,#000,#fff)">x</div>'],

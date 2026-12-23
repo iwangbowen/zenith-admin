@@ -18,15 +18,33 @@ import { assertAllCmsSiteChannelsAccess, getAccessibleChannelIds } from './cms-c
 import { listSummaryOf } from './cms-content-columns';
 import { cmsGenerationContext } from './cms-generation-context';
 import {
-  TSVECTOR_CONFIG, buildCmsTokenQuery, buildSearchVector, buildSnippet, ensureCmsSearchDictionary,
-  extendSearchTexts, highlightTokens, segmentForQuery, stripHtml, usesAppSegmentation,
+  TSVECTOR_CONFIG,
+  buildCmsTokenQuery,
+  buildSearchVector,
+  buildSnippet,
+  ensureCmsSearchDictionary,
+  extendSearchTexts,
+  highlightTokens,
+  segmentForQuery,
+  stripHtml,
+  usesAppSegmentation,
 } from './cms-search-vector';
 
 export {
-  buildCmsSearchCondition, buildSnippet, contentSearchVector, contentSearchVectorOnUpdate,
-  ensureCmsSearchDictionary, extendSearchTexts, filterCmsSearchTokens, highlightTokens,
-  reloadCmsSearchDict, releaseCmsGenerationSearchDictionary, segmentForIndex, segmentForQuery,
-  stripHtml, usesAppSegmentation,
+  buildCmsSearchCondition,
+  buildSnippet,
+  contentSearchVector,
+  contentSearchVectorOnUpdate,
+  ensureCmsSearchDictionary,
+  extendSearchTexts,
+  filterCmsSearchTokens,
+  highlightTokens,
+  reloadCmsSearchDict,
+  releaseCmsGenerationSearchDictionary,
+  segmentForIndex,
+  segmentForQuery,
+  stripHtml,
+  usesAppSegmentation,
 } from './cms-search-vector';
 export type { ContentSearchSource, SearchVectorInput } from './cms-search-vector';
 
@@ -43,7 +61,9 @@ export function recordSearchKeyword(siteId: number, keyword: string): void {
 export async function getHotKeywords(siteId: number, limit = 20): Promise<{ keyword: string; count: number }[]> {
   await assertSiteAccess(siteId);
   await assertAllCmsSiteChannelsAccess(siteId);
-  const raw = await redis.zrevrange(`${HOTWORD_PREFIX}${siteId}`, 0, limit - 1, 'WITHSCORES').catch(() => [] as string[]);
+  const raw = await redis
+    .zrevrange(`${HOTWORD_PREFIX}${siteId}`, 0, limit - 1, 'WITHSCORES')
+    .catch(() => [] as string[]);
   const out: { keyword: string; count: number }[] = [];
   for (let i = 0; i < raw.length; i += 2) {
     out.push({ keyword: raw[i], count: Number(raw[i + 1]) || 0 });
@@ -57,7 +77,10 @@ export async function clearHotKeywords(siteId: number): Promise<void> {
   await redis.del(`${HOTWORD_PREFIX}${siteId}`).catch(() => undefined);
 }
 
-export type CmsSearchQuery = QueryOutputOf<typeof cmsSearchContract.test> & { skipAccessCheck?: boolean; trackKeyword?: boolean };
+export type CmsSearchQuery = QueryOutputOf<typeof cmsSearchContract.test> & {
+  skipAccessCheck?: boolean;
+  trackKeyword?: boolean;
+};
 
 interface SearchRowShape {
   id: number;
@@ -85,13 +108,21 @@ function mapSearchRow(row: SearchRowShape, tokens: string[], resolveLink?: CmsLi
   // 否则归档目录（detailPathRule）与自定义 staticPath 的内容会得到指向 404 的手拼链接
   const resolvedLink = row.externalLink ? resolveLink?.(row.externalLink) : null;
   const isExternal = resolvedLink?.isExternal === true;
-  const url = resolvedLink?.url ?? (row.externalLink
-    ? '#'
-    : contentUrl(
-        '',
-        { path: row.channelPath ?? '', detailPathRule: row.channelDetailPathRule ?? 'none' },
-        { id: row.id, slug: row.slug, staticPath: row.staticPath, publishedAt: row.publishedAt, createdAt: row.createdAt },
-      ));
+  const url =
+    resolvedLink?.url ??
+    (row.externalLink
+      ? '#'
+      : contentUrl(
+          '',
+          { path: row.channelPath ?? '', detailPathRule: row.channelDetailPathRule ?? 'none' },
+          {
+            id: row.id,
+            slug: row.slug,
+            staticPath: row.staticPath,
+            publishedAt: row.publishedAt,
+            createdAt: row.createdAt,
+          },
+        ));
   return {
     id: row.id,
     siteId: row.siteId,
@@ -108,7 +139,9 @@ function mapSearchRow(row: SearchRowShape, tokens: string[], resolveLink?: CmsLi
 }
 
 /** 站内全文检索：精确 AND 命中 → 前缀 OR 近似召回 → 标题 ILIKE 兜底，三级召回逐级放宽 */
-export async function searchCmsContents(q: CmsSearchQuery): Promise<{ list: CmsSearchResult[]; total: number; page: number; pageSize: number; tokens: string[] }> {
+export async function searchCmsContents(
+  q: CmsSearchQuery,
+): Promise<{ list: CmsSearchResult[]; total: number; page: number; pageSize: number; tokens: string[] }> {
   const { siteId, keyword, page, pageSize } = q;
   if (!q.skipAccessCheck) {
     await ensureCmsSiteExists(siteId);
@@ -157,7 +190,8 @@ export async function searchCmsContents(q: CmsSearchQuery): Promise<{ list: CmsS
     createdAt: cmsContents.createdAt,
   };
   const countMatching = async (where: SQL | undefined): Promise<number> => {
-    const [result] = await db.select({ count: sql<number>`count(*)::int` })
+    const [result] = await db
+      .select({ count: sql<number>`count(*)::int` })
       .from(cmsContents)
       .innerJoin(cmsChannels, eq(cmsContents.channelId, cmsChannels.id))
       .where(where);
@@ -167,15 +201,25 @@ export async function searchCmsContents(q: CmsSearchQuery): Promise<{ list: CmsS
   const ftsWhere = and(baseWhere, sql`${cmsContents.searchVector} @@ ${tsquery}`);
   const [total, rows] = await Promise.all([
     countMatching(ftsWhere),
-    withPagination(db.select({ ...selectShape, rank: sql<number>`ts_rank_cd(${cmsContents.searchVector}, ${tsquery})`.as('rank') })
-      .from(cmsContents)
-      .leftJoin(cmsChannels, eq(cmsContents.channelId, cmsChannels.id))
-      .where(ftsWhere)
-      .orderBy(sql`rank desc`, sql`${cmsContents.publishedAt} desc nulls last`).$dynamic(), page, pageSize),
+    withPagination(
+      db
+        .select({ ...selectShape, rank: sql<number>`ts_rank_cd(${cmsContents.searchVector}, ${tsquery})`.as('rank') })
+        .from(cmsContents)
+        .leftJoin(cmsChannels, eq(cmsContents.channelId, cmsChannels.id))
+        .where(ftsWhere)
+        .orderBy(sql`rank desc`, sql`${cmsContents.publishedAt} desc nulls last`)
+        .$dynamic(),
+      page,
+      pageSize,
+    ),
   ]);
 
   if (total > 0) {
-    const resolveLink = await buildCmsLinkResolver(siteId, '', rows.map((r) => r.externalLink));
+    const resolveLink = await buildCmsLinkResolver(
+      siteId,
+      '',
+      rows.map((r) => r.externalLink),
+    );
     return { list: rows.map((r) => mapSearchRow(r, tokens, resolveLink)), total, page, pageSize, tokens };
   }
 
@@ -188,15 +232,34 @@ export async function searchCmsContents(q: CmsSearchQuery): Promise<{ list: CmsS
       const orWhere = and(baseWhere, sql`${cmsContents.searchVector} @@ ${orTsquery}`);
       const [orTotal, orRows] = await Promise.all([
         countMatching(orWhere),
-        withPagination(db.select({ ...selectShape, rank: sql<number>`ts_rank_cd(${cmsContents.searchVector}, ${orTsquery})`.as('rank') })
-          .from(cmsContents)
-          .leftJoin(cmsChannels, eq(cmsContents.channelId, cmsChannels.id))
-          .where(orWhere)
-          .orderBy(sql`rank desc`, sql`${cmsContents.publishedAt} desc nulls last`).$dynamic(), page, pageSize),
+        withPagination(
+          db
+            .select({
+              ...selectShape,
+              rank: sql<number>`ts_rank_cd(${cmsContents.searchVector}, ${orTsquery})`.as('rank'),
+            })
+            .from(cmsContents)
+            .leftJoin(cmsChannels, eq(cmsContents.channelId, cmsChannels.id))
+            .where(orWhere)
+            .orderBy(sql`rank desc`, sql`${cmsContents.publishedAt} desc nulls last`)
+            .$dynamic(),
+          page,
+          pageSize,
+        ),
       ]);
       if (orTotal > 0) {
-        const resolveLink = await buildCmsLinkResolver(siteId, '', orRows.map((r) => r.externalLink));
-        return { list: orRows.map((r) => mapSearchRow(r, tokens, resolveLink)), total: orTotal, page, pageSize, tokens };
+        const resolveLink = await buildCmsLinkResolver(
+          siteId,
+          '',
+          orRows.map((r) => r.externalLink),
+        );
+        return {
+          list: orRows.map((r) => mapSearchRow(r, tokens, resolveLink)),
+          total: orTotal,
+          page,
+          pageSize,
+          tokens,
+        };
       }
     }
   }
@@ -206,14 +269,30 @@ export async function searchCmsContents(q: CmsSearchQuery): Promise<{ list: CmsS
     const likeWhere = and(baseWhere, keywordCondition(keyword, [cmsContents.title], 'ilike'));
     const [likeTotal, likeRows] = await Promise.all([
       countMatching(likeWhere),
-      withPagination(db.select({ ...selectShape, rank: sql<number>`0`.as('rank') })
-        .from(cmsContents)
-        .leftJoin(cmsChannels, eq(cmsContents.channelId, cmsChannels.id))
-        .where(likeWhere)
-        .orderBy(sql`${cmsContents.publishedAt} desc nulls last`).$dynamic(), page, pageSize),
+      withPagination(
+        db
+          .select({ ...selectShape, rank: sql<number>`0`.as('rank') })
+          .from(cmsContents)
+          .leftJoin(cmsChannels, eq(cmsContents.channelId, cmsChannels.id))
+          .where(likeWhere)
+          .orderBy(sql`${cmsContents.publishedAt} desc nulls last`)
+          .$dynamic(),
+        page,
+        pageSize,
+      ),
     ]);
-    const resolveLink = await buildCmsLinkResolver(siteId, '', likeRows.map((r) => r.externalLink));
-    return { list: likeRows.map((r) => mapSearchRow(r, [keyword.trim()], resolveLink)), total: likeTotal, page, pageSize, tokens };
+    const resolveLink = await buildCmsLinkResolver(
+      siteId,
+      '',
+      likeRows.map((r) => r.externalLink),
+    );
+    return {
+      list: likeRows.map((r) => mapSearchRow(r, [keyword.trim()], resolveLink)),
+      total: likeTotal,
+      page,
+      pageSize,
+      tokens,
+    };
   }
 
   return empty;
@@ -228,7 +307,9 @@ export async function rebuildSearchIndex(options: {
   onProgress?: (processed: number, total: number, lastId: number) => Promise<boolean | void>;
 }): Promise<number> {
   const { siteId, batchSize = 200, onProgress } = options;
-  const contentIds = options.contentIds ? [...new Set(options.contentIds.filter(id => Number.isSafeInteger(id) && id > 0))] : null;
+  const contentIds = options.contentIds
+    ? [...new Set(options.contentIds.filter((id) => Number.isSafeInteger(id) && id > 0))]
+    : null;
   if (contentIds && !contentIds.length) return 0;
   const scope = siteId ? eq(cmsContents.siteId, siteId) : undefined;
   const idScope = contentIds ? inArray(cmsContents.id, contentIds) : undefined;
@@ -237,29 +318,51 @@ export async function rebuildSearchIndex(options: {
   let lastId = options.startAfterId ?? 0;
   for (;;) {
     const cursor = sql`${cmsContents.id} > ${lastId}`;
-    const rows = await db.select({
-      id: cmsContents.id,
-      title: cmsContents.title,
-      seoKeywords: cmsContents.seoKeywords,
-      summary: cmsContents.summary,
-      body: cmsContents.body,
-      extend: cmsContents.extend,
-      siteId: cmsContents.siteId,
-      modelVersionId: cmsContents.modelVersionId,
-    })
+    const rows = await db
+      .select({
+        id: cmsContents.id,
+        title: cmsContents.title,
+        seoKeywords: cmsContents.seoKeywords,
+        summary: cmsContents.summary,
+        body: cmsContents.body,
+        extend: cmsContents.extend,
+        siteId: cmsContents.siteId,
+        modelVersionId: cmsContents.modelVersionId,
+      })
       .from(cmsContents)
-      .where(buildWhere(scope, idScope, cursor, cmsGenerationContext()?.candidate ? undefined : isNull(cmsContents.lockedAt)))
+      .where(
+        buildWhere(
+          scope,
+          idScope,
+          cursor,
+          cmsGenerationContext()?.candidate ? undefined : isNull(cmsContents.lockedAt),
+        ),
+      )
       .orderBy(cmsContents.id)
       .limit(batchSize);
     if (rows.length === 0) break;
     const versionIds = [...new Set(rows.map((row) => row.modelVersionId).filter((id): id is number => id != null))];
-    const versions = versionIds.length ? await db.select({ id: cmsModelVersions.id, fields: cmsModelVersions.fields }).from(cmsModelVersions).where(inArray(cmsModelVersions.id, versionIds)) : [];
-    const searchableByVersion = new Map(versions.map((version) => [version.id, new Set(version.fields.filter((field) => field.searchable).map((field) => field.name))]));
+    const versions = versionIds.length
+      ? await db
+          .select({ id: cmsModelVersions.id, fields: cmsModelVersions.fields })
+          .from(cmsModelVersions)
+          .where(inArray(cmsModelVersions.id, versionIds))
+      : [];
+    const searchableByVersion = new Map(
+      versions.map((version) => [
+        version.id,
+        new Set(version.fields.filter((field) => field.searchable).map((field) => field.name)),
+      ]),
+    );
     for (const row of rows) {
       const searchable = row.modelVersionId ? searchableByVersion.get(row.modelVersionId) : undefined;
-      const extendTexts = extendSearchTexts(Object.fromEntries(Object.entries(row.extend ?? {}).filter(([key]) => searchable?.has(key))));
+      const extendTexts = extendSearchTexts(
+        Object.fromEntries(Object.entries(row.extend ?? {}).filter(([key]) => searchable?.has(key))),
+      );
       // Rebuilding a derived index must not change the business modification time or audit owner.
-      await db.execute(sql`UPDATE ${cmsContents} SET search_vector=${buildSearchVector({ ...row, extendTexts })} WHERE ${cmsContents.id}=${row.id}`);
+      await db.execute(
+        sql`UPDATE ${cmsContents} SET search_vector=${buildSearchVector({ ...row, extendTexts })} WHERE ${cmsContents.id}=${row.id}`,
+      );
       processed += 1;
       lastId = row.id;
     }

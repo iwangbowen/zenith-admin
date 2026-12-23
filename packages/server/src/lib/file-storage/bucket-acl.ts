@@ -39,20 +39,32 @@ const S3_ACL_UNSUPPORTED = '当前 S3 端点不支持 Bucket ACL。';
 
 function s3AclUnavailableReason(config: FileStorageConfigRow) {
   if (config.s3Bucket?.endsWith('--x-s3')) return 'S3 目录桶不支持 Bucket ACL。';
-  if (config.s3Endpoint && URL.canParse(config.s3Endpoint)
-    && new URL(config.s3Endpoint).hostname.endsWith('.r2.cloudflarestorage.com')) return S3_ACL_UNSUPPORTED;
+  if (
+    config.s3Endpoint &&
+    URL.canParse(config.s3Endpoint) &&
+    new URL(config.s3Endpoint).hostname.endsWith('.r2.cloudflarestorage.com')
+  )
+    return S3_ACL_UNSUPPORTED;
 }
 
 function isUnsupportedS3Acl(error: unknown): boolean {
   const detail = error as { name?: string; $metadata?: { httpStatusCode?: number } } | null;
-  return detail?.$metadata?.httpStatusCode === 501
-    || ['NotImplemented', 'MethodNotAllowed', 'UnsupportedOperation'].includes(detail?.name ?? '');
+  return (
+    detail?.$metadata?.httpStatusCode === 501 ||
+    ['NotImplemented', 'MethodNotAllowed', 'UnsupportedOperation'].includes(detail?.name ?? '')
+  );
 }
 
 function unavailableBucketAcl(reason: string): FileBucketAccessInfo {
   return {
-    bucketAcl: null, blockPublicAccess: null, policyPublic: null, publicStatus: null,
-    accountBlockPublicAccess: null, effectivePublic: false, checkedAt: new Date(), aclUnavailableReason: reason,
+    bucketAcl: null,
+    blockPublicAccess: null,
+    policyPublic: null,
+    publicStatus: null,
+    accountBlockPublicAccess: null,
+    effectivePublic: false,
+    checkedAt: new Date(),
+    aclUnavailableReason: reason,
   };
 }
 
@@ -75,10 +87,14 @@ function jsonPolicyAllowsPublic(policy: unknown): boolean | null {
     const value = statement as Record<string, unknown>;
     if (String(value.Effect ?? '').toLowerCase() !== 'allow') continue;
     const principal = value.Principal;
-    const principalPublic = principal === '*'
-      || (Array.isArray(principal) && principal.includes('*'))
-      || (principal && typeof principal === 'object'
-        && Object.values(principal as Record<string, unknown>).some((entry) => Array.isArray(entry) && entry.includes('*')));
+    const principalPublic =
+      principal === '*' ||
+      (Array.isArray(principal) && principal.includes('*')) ||
+      (principal &&
+        typeof principal === 'object' &&
+        Object.values(principal as Record<string, unknown>).some(
+          (entry) => Array.isArray(entry) && entry.includes('*'),
+        ));
     if (!principalPublic) continue;
     const actions = Array.isArray(value.Action) ? value.Action : [value.Action];
     const canRead = actions.some((action) => {
@@ -99,16 +115,17 @@ function publicAccessBlockEnabled(source: unknown): boolean | null {
   const configuration = (record.PublicAccessBlockConfiguration ?? record) as Record<string, unknown>;
   const keys = ['BlockPublicAcls', 'IgnorePublicAcls', 'BlockPublicPolicy', 'RestrictPublicBuckets'];
   if (!keys.some((key) => key in configuration)) return null;
-  return Boolean(configuration.BlockPublicAcls
-    || configuration.IgnorePublicAcls
-    || configuration.BlockPublicPolicy
-    || configuration.RestrictPublicBuckets);
+  return Boolean(
+    configuration.BlockPublicAcls ||
+    configuration.IgnorePublicAcls ||
+    configuration.BlockPublicPolicy ||
+    configuration.RestrictPublicBuckets,
+  );
 }
 
 function normalizeBucketAcl(value: unknown): FileBucketAcl | null {
   return value === 'private' || value === 'public-read' || value === 'public-read-write' ? value : null;
 }
-
 
 function toBooleanOrNull(value: unknown): boolean | null {
   if (value === true || value === 'true') return true;
@@ -121,7 +138,7 @@ export async function getBucketAccessInfo(config: FileStorageConfigRow): Promise
   if (config.provider === 'oss') {
     const client = createOssClient(config);
     const info = await client.getBucketInfo(config.ossBucket!);
-    const bucket = (info as { bucket?: Record<string, unknown> }).bucket ?? info as Record<string, unknown>;
+    const bucket = (info as { bucket?: Record<string, unknown> }).bucket ?? (info as Record<string, unknown>);
     const acl = normalizeBucketAcl((bucket.AccessControlList as { Grant?: unknown } | undefined)?.Grant);
     const oss = client as unknown as {
       request(params: Record<string, unknown>): Promise<{ data?: Buffer | string }>;
@@ -176,9 +193,8 @@ export async function getBucketAccessInfo(config: FileStorageConfigRow): Promise
       policyPublic,
       publicStatus: null,
       accountBlockPublicAccess,
-      effectivePublic: accountBlockPublicAccess !== true
-        && (aclPublic || policyPublic === true)
-        && blockPublicAccess === false,
+      effectivePublic:
+        accountBlockPublicAccess !== true && (aclPublic || policyPublic === true) && blockPublicAccess === false,
       checkedAt: new Date(),
     };
   }
@@ -194,19 +210,32 @@ export async function getBucketAccessInfo(config: FileStorageConfigRow): Promise
     });
     if (!aclResult) return unavailableBucketAcl(S3_ACL_UNSUPPORTED);
     const ownership = await client.send(new s3.GetBucketOwnershipControlsCommand(bucket)).catch(() => null);
-    const aclUnavailableReason = ownership?.OwnershipControls?.Rules?.some(({ ObjectOwnership }) => ObjectOwnership === 'BucketOwnerEnforced')
+    const aclUnavailableReason = ownership?.OwnershipControls?.Rules?.some(
+      ({ ObjectOwnership }) => ObjectOwnership === 'BucketOwnerEnforced',
+    )
       ? '此 Bucket 启用了 Bucket owner enforced，无法修改 ACL。'
       : undefined;
     const grants = aclResult.Grants ?? [];
     const publicGrants = grants.filter((grant) => String(grant.Grantee?.URI ?? '').includes('AllUsers'));
     const publicRead = publicGrants.some((grant) => grant.Permission === 'READ' || grant.Permission === 'FULL_CONTROL');
-    const publicWrite = publicGrants.some((grant) => grant.Permission === 'WRITE' || grant.Permission === 'FULL_CONTROL');
-    const acl: FileBucketAcl | null = publicRead && publicWrite ? 'public-read-write' : publicRead ? 'public-read' : publicGrants.length > 0 ? null : 'private';
+    const publicWrite = publicGrants.some(
+      (grant) => grant.Permission === 'WRITE' || grant.Permission === 'FULL_CONTROL',
+    );
+    const acl: FileBucketAcl | null =
+      publicRead && publicWrite
+        ? 'public-read-write'
+        : publicRead
+          ? 'public-read'
+          : publicGrants.length > 0
+            ? null
+            : 'private';
     let blockPublicAccess: boolean | null;
     try {
       const pab = await client.send(new s3.GetPublicAccessBlockCommand({ Bucket: config.s3Bucket! }));
       const value = pab.PublicAccessBlockConfiguration;
-      blockPublicAccess = Boolean(value?.BlockPublicAcls || value?.IgnorePublicAcls || value?.BlockPublicPolicy || value?.RestrictPublicBuckets);
+      blockPublicAccess = Boolean(
+        value?.BlockPublicAcls || value?.IgnorePublicAcls || value?.BlockPublicPolicy || value?.RestrictPublicBuckets,
+      );
     } catch (err) {
       if ((err as { name?: string }).name === 'NoSuchPublicAccessBlockConfiguration') blockPublicAccess = false;
       else blockPublicAccess = null;
@@ -225,10 +254,9 @@ export async function getBucketAccessInfo(config: FileStorageConfigRow): Promise
         const controlSdk = loadS3Control();
         const pab = await control.send(new controlSdk.GetPublicAccessBlockCommand({ AccountId: config.s3AccountId }));
         const value = pab.PublicAccessBlockConfiguration;
-        accountBlockPublicAccess = Boolean(value?.BlockPublicAcls
-          || value?.IgnorePublicAcls
-          || value?.BlockPublicPolicy
-          || value?.RestrictPublicBuckets);
+        accountBlockPublicAccess = Boolean(
+          value?.BlockPublicAcls || value?.IgnorePublicAcls || value?.BlockPublicPolicy || value?.RestrictPublicBuckets,
+        );
       } catch {
         accountBlockPublicAccess = null;
       }
@@ -240,9 +268,8 @@ export async function getBucketAccessInfo(config: FileStorageConfigRow): Promise
       policyPublic,
       publicStatus: null,
       accountBlockPublicAccess,
-      effectivePublic: accountBlockPublicAccess !== true
-        && (publicRead || policyPublic === true)
-        && blockPublicAccess === false,
+      effectivePublic:
+        accountBlockPublicAccess !== true && (publicRead || policyPublic === true) && blockPublicAccess === false,
       checkedAt: new Date(),
     };
   }
@@ -281,22 +308,39 @@ export async function getBucketAccessInfo(config: FileStorageConfigRow): Promise
   }
   if (config.provider === 'bos') {
     const bos = createBosClient(config) as unknown as {
-      getBucketAcl(bucket: string): Promise<{ body?: { accessControlList?: Array<{ grantee?: Array<{ id?: string }>; permission?: string[] }> } }>;
+      getBucketAcl(
+        bucket: string,
+      ): Promise<{ body?: { accessControlList?: Array<{ grantee?: Array<{ id?: string }>; permission?: string[] }> } }>;
     };
     const result = await bos.getBucketAcl(config.bosBucket!);
     const entries = result.body?.accessControlList ?? [];
     const publicGrants = entries.filter((entry) => entry.grantee?.some((g) => g.id === 'AllUsers'));
-    const publicRead = publicGrants.some((entry) => entry.permission?.some((permission) => permission === 'READ' || permission === 'FULL_CONTROL'));
-    const publicWrite = publicGrants.some((entry) => entry.permission?.some((permission) => permission === 'WRITE' || permission === 'FULL_CONTROL'));
-    const acl: FileBucketAcl | null = publicRead && publicWrite ? 'public-read-write' : publicRead ? 'public-read' : publicGrants.length > 0 ? null : 'private';
+    const publicRead = publicGrants.some((entry) =>
+      entry.permission?.some((permission) => permission === 'READ' || permission === 'FULL_CONTROL'),
+    );
+    const publicWrite = publicGrants.some((entry) =>
+      entry.permission?.some((permission) => permission === 'WRITE' || permission === 'FULL_CONTROL'),
+    );
+    const acl: FileBucketAcl | null =
+      publicRead && publicWrite
+        ? 'public-read-write'
+        : publicRead
+          ? 'public-read'
+          : publicGrants.length > 0
+            ? null
+            : 'private';
     let policyPublic: boolean | null;
     try {
       const client = createBosClient(config) as unknown as {
-        sendRequest(method: string, params: { bucketName: string; params: Record<string, string> }): Promise<{ body?: unknown }>;
+        sendRequest(
+          method: string,
+          params: { bucketName: string; params: Record<string, string> },
+        ): Promise<{ body?: unknown }>;
       };
       const result = await client.sendRequest('GET', { bucketName: config.bosBucket!, params: { policy: '' } });
       const raw = result.body;
-      const policy = typeof raw === 'string' ? JSON.parse(raw) : (raw as { policy?: unknown } | undefined)?.policy ?? raw;
+      const policy =
+        typeof raw === 'string' ? JSON.parse(raw) : ((raw as { policy?: unknown } | undefined)?.policy ?? raw);
       policyPublic = jsonPolicyAllowsPublic(policy);
     } catch (error) {
       const code = String((error as { code?: unknown }).code ?? '');
@@ -316,9 +360,11 @@ export async function getBucketAccessInfo(config: FileStorageConfigRow): Promise
     const { mac, conf } = createKodoUploader(config);
     const bucketManager = new (loadQiniu().rs.BucketManager)(mac, conf);
     const result = await bucketManager.getBucketInfo(config.kodoBucket!);
-    const data = (result as unknown as {
-      data?: { private?: number | string; anti_leech_mode?: number | string; token_anti_leech?: number | string };
-    }).data;
+    const data = (
+      result as unknown as {
+        data?: { private?: number | string; anti_leech_mode?: number | string; token_anti_leech?: number | string };
+      }
+    ).data;
     const accessMode = Number(data?.private);
     const antiLeech = Number(data?.anti_leech_mode) > 0 || Number(data?.token_anti_leech) > 0;
     const acl: FileBucketAcl | null = accessMode === 1 ? 'private' : accessMode === 0 ? 'public-read' : null;
@@ -339,21 +385,29 @@ export async function getBucketAccessInfo(config: FileStorageConfigRow): Promise
     const publicAccess = access === 'container' || access === 'blob';
     const acl: FileBucketAcl = publicAccess ? 'public-read' : 'private';
     let accountBlockPublicAccess: boolean | null = null;
-    if (config.azureTenantId && config.azureClientId && config.azureClientSecret
-      && config.azureSubscriptionId && config.azureResourceGroup && config.azureAccountName) {
+    if (
+      config.azureTenantId &&
+      config.azureClientId &&
+      config.azureClientSecret &&
+      config.azureSubscriptionId &&
+      config.azureResourceGroup &&
+      config.azureAccountName
+    ) {
       try {
         const { ClientSecretCredential } = loadAzureIdentity();
         const { StorageManagementClient } = loadAzureArmStorage();
-        const cloudSetting = config.azureCloud === 'china'
-          ? 'AZURE_CHINA_CLOUD'
-          : config.azureCloud === 'us-government'
-            ? 'AZURE_US_GOVERNMENT'
-            : 'AZURE_PUBLIC_CLOUD';
-        const authorityHost = config.azureCloud === 'china'
-          ? 'https://login.chinacloudapi.cn'
-          : config.azureCloud === 'us-government'
-            ? 'https://login.microsoftonline.us'
-            : 'https://login.microsoftonline.com';
+        const cloudSetting =
+          config.azureCloud === 'china'
+            ? 'AZURE_CHINA_CLOUD'
+            : config.azureCloud === 'us-government'
+              ? 'AZURE_US_GOVERNMENT'
+              : 'AZURE_PUBLIC_CLOUD';
+        const authorityHost =
+          config.azureCloud === 'china'
+            ? 'https://login.chinacloudapi.cn'
+            : config.azureCloud === 'us-government'
+              ? 'https://login.microsoftonline.us'
+              : 'https://login.microsoftonline.com';
         const credential = new ClientSecretCredential(
           config.azureTenantId,
           config.azureClientId,
@@ -367,9 +421,8 @@ export async function getBucketAccessInfo(config: FileStorageConfigRow): Promise
           config.azureResourceGroup,
           config.azureAccountName,
         );
-        accountBlockPublicAccess = account.allowBlobPublicAccess === false
-          ? true
-          : account.allowBlobPublicAccess === true ? false : null;
+        accountBlockPublicAccess =
+          account.allowBlobPublicAccess === false ? true : account.allowBlobPublicAccess === true ? false : null;
       } catch {
         accountBlockPublicAccess = null;
       }
@@ -386,42 +439,65 @@ export async function getBucketAccessInfo(config: FileStorageConfigRow): Promise
     };
   }
   if (config.provider === 'obs') {
-    type ObsAcl = { Grants?: Array<{ Grantee?: { URI?: string }; Permission?: string }>; GrantsV2?: ObsAcl['Grants']; AccessControlList?: { Grants?: ObsAcl['Grants'] } };
+    type ObsAcl = {
+      Grants?: Array<{ Grantee?: { URI?: string }; Permission?: string }>;
+      GrantsV2?: ObsAcl['Grants'];
+      AccessControlList?: { Grants?: ObsAcl['Grants'] };
+    };
     const obs = createObsClient(config) as unknown as Record<string, unknown> & {
-      getBucketAcl(params: Record<string, unknown>, cb: (err: unknown, result: ObsMultipartResult<ObsAcl>) => void): void;
+      getBucketAcl(
+        params: Record<string, unknown>,
+        cb: (err: unknown, result: ObsMultipartResult<ObsAcl>) => void,
+      ): void;
     };
     const result = await new Promise<ObsAcl>((resolve, reject) => {
       obs.getBucketAcl({ Bucket: config.obsBucket! }, (err, data) => {
         if (err) reject(err instanceof Error ? err : new Error(String(err)));
-        else if ((data.CommonMsg?.Status ?? 0) >= 300) reject(new Error(`OBS 读取 Bucket ACL 失败（${data.CommonMsg?.Code ?? data.CommonMsg?.Status}）`));
+        else if ((data.CommonMsg?.Status ?? 0) >= 300)
+          reject(new Error(`OBS 读取 Bucket ACL 失败（${data.CommonMsg?.Code ?? data.CommonMsg?.Status}）`));
         else resolve(data.InterfaceResult ?? {});
       });
     });
-    const grants = result.Grants?.length ? result.Grants : result.GrantsV2 ?? result.AccessControlList?.Grants ?? [];
+    const grants = result.Grants?.length ? result.Grants : (result.GrantsV2 ?? result.AccessControlList?.Grants ?? []);
     const publicGrants = grants.filter((grant) => grant.Grantee?.URI?.includes('AllUsers'));
     const publicRead = publicGrants.some((grant) => grant.Permission === 'READ' || grant.Permission === 'FULL_CONTROL');
-    const publicWrite = publicGrants.some((grant) => grant.Permission === 'WRITE' || grant.Permission === 'FULL_CONTROL');
-    const acl: FileBucketAcl | null = publicRead && publicWrite ? 'public-read-write' : publicRead ? 'public-read' : publicGrants.length > 0 ? null : 'private';
+    const publicWrite = publicGrants.some(
+      (grant) => grant.Permission === 'WRITE' || grant.Permission === 'FULL_CONTROL',
+    );
+    const acl: FileBucketAcl | null =
+      publicRead && publicWrite
+        ? 'public-read-write'
+        : publicRead
+          ? 'public-read'
+          : publicGrants.length > 0
+            ? null
+            : 'private';
 
     const optional = async (method: string): Promise<Record<string, unknown> | null> => {
       const fn = obs[method];
       if (typeof fn !== 'function') return null;
       return new Promise((resolve) => {
-        (fn as (params: Record<string, unknown>, cb: (err: unknown, data?: { InterfaceResult?: Record<string, unknown> }) => void) => void)
-          .call(obs, { Bucket: config.obsBucket! }, (err, data) => {
-            if (err) resolve(null);
-            else resolve(data?.InterfaceResult ?? null);
-          });
+        (
+          fn as (
+            params: Record<string, unknown>,
+            cb: (err: unknown, data?: { InterfaceResult?: Record<string, unknown> }) => void,
+          ) => void
+        ).call(obs, { Bucket: config.obsBucket! }, (err, data) => {
+          if (err) resolve(null);
+          else resolve(data?.InterfaceResult ?? null);
+        });
       });
     };
     const bpa = await optional('getBucketPublicAccessBlock');
     const policy = await optional('getBucketPolicyPublicStatus');
     const status = await optional('getBucketPublicStatus');
     const blockPublicAccess = publicAccessBlockEnabled(bpa);
-    const policyPublic = nestedBoolean(policy, ['IsPublic'])
-      ?? nestedBoolean((policy?.PolicyStatus as Record<string, unknown> | undefined), ['IsPublic']);
-    const publicStatus = nestedBoolean(status, ['IsPublic'])
-      ?? nestedBoolean((status?.BucketStatus as Record<string, unknown> | undefined), ['IsPublic']);
+    const policyPublic =
+      nestedBoolean(policy, ['IsPublic']) ??
+      nestedBoolean(policy?.PolicyStatus as Record<string, unknown> | undefined, ['IsPublic']);
+    const publicStatus =
+      nestedBoolean(status, ['IsPublic']) ??
+      nestedBoolean(status?.BucketStatus as Record<string, unknown> | undefined, ['IsPublic']);
     return {
       bucketAcl: acl,
       blockPublicAccess,
@@ -447,7 +523,9 @@ export async function setBucketAccessInfo(
     if (wantsPublicAcl) {
       const current = await getBucketAccessInfo(config);
       if (current.accountBlockPublicAccess === true) {
-        throw new HTTPException(400, { message: '账号级阻止公共访问已开启，无法设置公共 ACL；请在阿里云控制台关闭账号级阻止公共访问' });
+        throw new HTTPException(400, {
+          message: '账号级阻止公共访问已开启，无法设置公共 ACL；请在阿里云控制台关闭账号级阻止公共访问',
+        });
       }
       if (input.blockPublicAccess !== false && current.blockPublicAccess === true) {
         throw new HTTPException(400, { message: '请先关闭阿里云 OSS Bucket 的阻止公共访问，再设置公共 ACL' });
@@ -477,27 +555,38 @@ export async function setBucketAccessInfo(
     if (input.acl && input.acl !== 'private') {
       const current = await getBucketAccessInfo(config);
       if (current.aclUnavailableReason) throw new HTTPException(400, { message: current.aclUnavailableReason });
-      if (current.accountBlockPublicAccess === true || (input.blockPublicAccess !== false && current.blockPublicAccess === true)) {
+      if (
+        current.accountBlockPublicAccess === true ||
+        (input.blockPublicAccess !== false && current.blockPublicAccess === true)
+      ) {
         throw new HTTPException(400, { message: 'S3 已开启阻止公共访问，无法设置公共 ACL。' });
       }
     }
-    const setPublicAccessBlock = (enabled: boolean) => client.send(new s3.PutPublicAccessBlockCommand({
-      Bucket: config.s3Bucket!,
-      PublicAccessBlockConfiguration: {
-        BlockPublicAcls: enabled,
-        IgnorePublicAcls: enabled,
-        BlockPublicPolicy: enabled,
-        RestrictPublicBuckets: enabled,
-      },
-    }));
+    const setPublicAccessBlock = (enabled: boolean) =>
+      client.send(
+        new s3.PutPublicAccessBlockCommand({
+          Bucket: config.s3Bucket!,
+          PublicAccessBlockConfiguration: {
+            BlockPublicAcls: enabled,
+            IgnorePublicAcls: enabled,
+            BlockPublicPolicy: enabled,
+            RestrictPublicBuckets: enabled,
+          },
+        }),
+      );
     if (input.blockPublicAccess === false) await setPublicAccessBlock(false);
     if (input.acl) {
-      await client.send(new s3.PutBucketAclCommand({ Bucket: config.s3Bucket!, ACL: input.acl })).catch((error: unknown) => {
-        if (isUnsupportedS3Acl(error) || (error as { name?: string } | null)?.name === 'AccessControlListNotSupported') {
-          throw new HTTPException(400, { message: '此 S3 Bucket 不允许修改 ACL，请检查对象所有权设置或端点能力。' });
-        }
-        throw error;
-      });
+      await client
+        .send(new s3.PutBucketAclCommand({ Bucket: config.s3Bucket!, ACL: input.acl }))
+        .catch((error: unknown) => {
+          if (
+            isUnsupportedS3Acl(error) ||
+            (error as { name?: string } | null)?.name === 'AccessControlListNotSupported'
+          ) {
+            throw new HTTPException(400, { message: '此 S3 Bucket 不允许修改 ACL，请检查对象所有权设置或端点能力。' });
+          }
+          throw error;
+        });
     }
     if (input.blockPublicAccess === true) await setPublicAccessBlock(true);
     return getBucketAccessInfo(config);
@@ -524,13 +613,17 @@ export async function setBucketAccessInfo(
     if (input.acl === 'public-read-write') throw new HTTPException(400, { message: '七牛云不支持 Bucket 公共写' });
     const { mac, conf } = createKodoUploader(config);
     const bucketManager = new (loadQiniu().rs.BucketManager)(mac, conf);
-    const result = await bucketManager.putBucketAccessMode(config.kodoBucket!, { private: input.acl === 'private' ? 1 : 0 });
+    const result = await bucketManager.putBucketAccessMode(config.kodoBucket!, {
+      private: input.acl === 'private' ? 1 : 0,
+    });
     if (!result.ok()) throw new Error('七牛云修改空间访问模式失败');
     return getBucketAccessInfo(config);
   }
   if (config.provider === 'azure') {
-    if (!input.acl && !input.azurePublicAccess) throw new HTTPException(400, { message: 'Azure 仅支持修改 Container 访问级别' });
-    if (input.acl === 'public-read-write') throw new HTTPException(400, { message: 'Azure Blob 不支持 Container 公共写' });
+    if (!input.acl && !input.azurePublicAccess)
+      throw new HTTPException(400, { message: 'Azure 仅支持修改 Container 访问级别' });
+    if (input.acl === 'public-read-write')
+      throw new HTTPException(400, { message: 'Azure Blob 不支持 Container 公共写' });
     const access = input.azurePublicAccess ?? (input.acl === 'private' ? 'private' : 'blob');
     const client = createAzureBlobClient(config);
     const { signedIdentifiers } = await client.getAccessPolicy();
@@ -542,7 +635,10 @@ export async function setBucketAccessInfo(
       throw new HTTPException(400, { message: 'OBS 需要提供 Bucket ACL 或阻止公共访问设置' });
     }
     const obs = createObsClient(config) as unknown as Record<string, unknown> & {
-      setBucketAcl(params: Record<string, unknown>, cb: (err: unknown, result: ObsMultipartResult<unknown>) => void): void;
+      setBucketAcl(
+        params: Record<string, unknown>,
+        cb: (err: unknown, result: ObsMultipartResult<unknown>) => void,
+      ): void;
     };
     const setBlockPublicAccess = async (enabled: boolean) => {
       // 关闭 BPA 使用 DeleteBucketPublicAccessBlock；Put 全 false 在 OBS 上可能被视为空配置。
@@ -550,19 +646,24 @@ export async function setBucketAccessInfo(
       const fn = obs[method];
       if (typeof fn !== 'function') throw new HTTPException(400, { message: '当前 OBS SDK 不支持阻止公共访问设置' });
       await new Promise<void>((resolve, reject) => {
-        (fn as (params: Record<string, unknown>, cb: (err: unknown) => void) => void)
-          .call(obs, {
+        (fn as (params: Record<string, unknown>, cb: (err: unknown) => void) => void).call(
+          obs,
+          {
             Bucket: config.obsBucket!,
-            ...(enabled ? {
-              BlockPublicAcls: true,
-              IgnorePublicAcls: true,
-              BlockPublicPolicy: true,
-              RestrictPublicBuckets: true,
-            } : {}),
-          }, (err) => {
+            ...(enabled
+              ? {
+                  BlockPublicAcls: true,
+                  IgnorePublicAcls: true,
+                  BlockPublicPolicy: true,
+                  RestrictPublicBuckets: true,
+                }
+              : {}),
+          },
+          (err) => {
             if (err) reject(err instanceof Error ? err : new Error(String(err)));
             else resolve();
-          });
+          },
+        );
       });
     };
     if (input.blockPublicAccess === false) await setBlockPublicAccess(false);
@@ -576,7 +677,8 @@ export async function setBucketAccessInfo(
       await new Promise<void>((resolve, reject) => {
         obs.setBucketAcl({ Bucket: config.obsBucket!, ACL: input.acl }, (err, result) => {
           if (err) reject(err instanceof Error ? err : new Error(String(err)));
-          else if ((result?.CommonMsg?.Status ?? 0) >= 300) reject(new Error(`OBS 修改 Bucket ACL 失败（${result.CommonMsg?.Code ?? result.CommonMsg?.Status}）`));
+          else if ((result?.CommonMsg?.Status ?? 0) >= 300)
+            reject(new Error(`OBS 修改 Bucket ACL 失败（${result.CommonMsg?.Code ?? result.CommonMsg?.Status}）`));
           else resolve();
         });
       });

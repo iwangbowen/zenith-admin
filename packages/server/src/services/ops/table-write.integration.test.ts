@@ -6,9 +6,13 @@ function getIsolatedDatabaseUrl(): string | undefined {
   const value = process.env.TEST_DB_ADMIN_DATABASE_URL;
   if (!value) return undefined;
   const url = new URL(value);
-  if (!['postgres:', 'postgresql:'].includes(url.protocol)
-    || !['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)
-    || !/^\/zenith_db_admin_qa_\d+$/.test(url.pathname) || url.search || url.hash) {
+  if (
+    !['postgres:', 'postgresql:'].includes(url.protocol) ||
+    !['localhost', '127.0.0.1', '[::1]'].includes(url.hostname) ||
+    !/^\/zenith_db_admin_qa_\d+$/.test(url.pathname) ||
+    url.search ||
+    url.hash
+  ) {
     throw new Error('TEST_DB_ADMIN_DATABASE_URL must name a disposable localhost Zenith database');
   }
   return url.href;
@@ -25,7 +29,12 @@ describe.skipIf(!databaseUrl)('db-admin writes against PostgreSQL', () => {
 
   beforeAll(async () => {
     vi.stubEnv('DATABASE_URL', databaseUrl!);
-    [storage, read, write, imports] = await Promise.all([import('../../db'), import('./table-crud'), import('./table-write'), import('./table-import')]);
+    [storage, read, write, imports] = await Promise.all([
+      import('../../db'),
+      import('./table-crud'),
+      import('./table-write'),
+      import('./table-import'),
+    ]);
     await storage.db.execute(sql`CREATE TABLE db_admin_qa_rows (
       id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
       description text NOT NULL DEFAULT 'initial',
@@ -59,16 +68,23 @@ describe.skipIf(!databaseUrl)('db-admin writes against PostgreSQL', () => {
   });
 
   const browse = () => read.getTableRows('public', table, { page: 1, pageSize: 20, orderDir: 'asc' });
-  const change = (input: Parameters<typeof write.batchMutateTableRows>[2]) => write.batchMutateTableRows('public', table, input);
+  const change = (input: Parameters<typeof write.batchMutateTableRows>[2]) =>
+    write.batchMutateTableRows('public', table, input);
 
   it('previews without writing and preserves exact numbers / JSON / array values and defaults', async () => {
-    const input = { inserts: [{}, {
-      description: 'NULL',
-      note: null,
-      amount: '123456789012345.123456',
-      details: '{"id":9007199254740993}',
-      items: ['9007199254740993', null],
-    }, { details: 'null', note: '', amount: '1.1234567' }] };
+    const input = {
+      inserts: [
+        {},
+        {
+          description: 'NULL',
+          note: null,
+          amount: '123456789012345.123456',
+          details: '{"id":9007199254740993}',
+          items: ['9007199254740993', null],
+        },
+        { details: 'null', note: '', amount: '1.1234567' },
+      ],
+    };
     const preview = await write.previewBatchTableRows('public', table, input);
     expect(preview.sql).toContain('DEFAULT VALUES');
     expect(preview.warnings.join(' ')).toContain('1.123457');
@@ -77,7 +93,13 @@ describe.skipIf(!databaseUrl)('db-admin writes against PostgreSQL', () => {
     const rows = await browse();
     expect(rows.list).toMatchObject([
       { description: 'initial', note: 'note', amount: '0.000000', details: null, derived: 'INITIAL' },
-      { description: 'NULL', note: null, amount: '123456789012345.123456', details: '{"id": 9007199254740993}', items: '{9007199254740993,NULL}' },
+      {
+        description: 'NULL',
+        note: null,
+        amount: '123456789012345.123456',
+        details: '{"id": 9007199254740993}',
+        items: '{9007199254740993,NULL}',
+      },
       { details: 'null', note: '', amount: '1.123457' },
     ]);
     expect(rows.rowVersions).toHaveLength(3);
@@ -88,28 +110,40 @@ describe.skipIf(!databaseUrl)('db-admin writes against PostgreSQL', () => {
     await change({ inserts: [{}, {}] });
     const initial = await browse();
     await change({ updates: [{ pk: { id: '1' }, changes: { note: 'new note' }, originals: { note: 'note' } }] });
-    const independent = await change({ updates: [{ pk: { id: '1' }, changes: { description: 'edited' }, originals: { description: 'initial' } }] });
+    const independent = await change({
+      updates: [{ pk: { id: '1' }, changes: { description: 'edited' }, originals: { description: 'initial' } }],
+    });
     expect(independent.auditBefore.rows).toMatchObject([{ values: { id: '1', description: 'initial' } }]);
     expect(independent.auditAfter.rows).toMatchObject([{ values: { id: '1', description: 'edited' } }]);
-    await expect(change({
-      inserts: [{ description: 'rolled back' }],
-      updates: [{ pk: { id: '2' }, changes: { note: 'rolled back' }, originals: { note: 'note' } }],
-      deletes: [{ pk: { id: '1' }, version: initial.rowVersions[0]! }],
-    })).rejects.toMatchObject({ status: 409 });
-    await expect(change({
-      updates: [{ pk: { id: '1' }, changes: { description: 'stale' }, originals: { description: 'initial' } }],
-    })).rejects.toMatchObject({ status: 409 });
+    await expect(
+      change({
+        inserts: [{ description: 'rolled back' }],
+        updates: [{ pk: { id: '2' }, changes: { note: 'rolled back' }, originals: { note: 'note' } }],
+        deletes: [{ pk: { id: '1' }, version: initial.rowVersions[0]! }],
+      }),
+    ).rejects.toMatchObject({ status: 409 });
+    await expect(
+      change({
+        updates: [{ pk: { id: '1' }, changes: { description: 'stale' }, originals: { description: 'initial' } }],
+      }),
+    ).rejects.toMatchObject({ status: 409 });
     const latest = await browse();
-    expect(latest.list).toMatchObject([{ description: 'edited', note: 'new note' }, { description: 'initial', note: 'note' }]);
-    await expect(change({ deletes: [{ pk: { id: '1' }, version: latest.rowVersions[0]! }] }))
-      .resolves.toMatchObject({ result: { deleted: 1 } });
+    expect(latest.list).toMatchObject([
+      { description: 'edited', note: 'new note' },
+      { description: 'initial', note: 'note' },
+    ]);
+    await expect(change({ deletes: [{ pk: { id: '1' }, version: latest.rowVersions[0]! }] })).resolves.toMatchObject({
+      result: { deleted: 1 },
+    });
   });
 
   it('lets only one concurrent update commit when both sessions edited the same original value', async () => {
     await change({ inserts: [{}] });
-    const requests = ['left', 'right'].map((description) => change({
-      updates: [{ pk: { id: '1' }, changes: { description }, originals: { description: 'initial' } }],
-    }));
+    const requests = ['left', 'right'].map((description) =>
+      change({
+        updates: [{ pk: { id: '1' }, changes: { description }, originals: { description: 'initial' } }],
+      }),
+    );
     const results = await Promise.allSettled(requests);
     expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
     expect(results.find((result) => result.status === 'rejected')).toMatchObject({ reason: { status: 409 } });
@@ -121,54 +155,78 @@ describe.skipIf(!databaseUrl)('db-admin writes against PostgreSQL', () => {
     const initial = await browse();
     await change({
       updates: [
-        { pk: { id: '1' }, changes: { details: '{"id":9007199254740993}', note: null }, originals: { details: 'null', note: 'note' } },
+        {
+          pk: { id: '1' },
+          changes: { details: '{"id":9007199254740993}', note: null },
+          originals: { details: 'null', note: 'note' },
+        },
         { pk: { id: '3' }, changes: { note: 'new' }, originals: { note: 'note' } },
       ],
       deletes: [{ pk: { id: '2' }, version: initial.rowVersions[1]! }],
     });
     const draft = {
       updates: [
-        { pk: { id: '1' }, changes: { details: '{}', note: 'draft', description: 'mine' }, originals: { details: 'null', note: 'note', description: 'initial' } },
+        {
+          pk: { id: '1' },
+          changes: { details: '{}', note: 'draft', description: 'mine' },
+          originals: { details: 'null', note: 'note', description: 'initial' },
+        },
         { pk: { id: '2' }, changes: { note: 'draft' }, originals: { note: 'note' } },
       ],
       deletes: [{ pk: { id: '3' }, version: initial.rowVersions[2]! }],
     };
     expect((await write.previewBatchTableRows('public', table, draft)).conflicts).toEqual([]);
     const preview = await write.previewBatchTableRows('public', table, { ...draft, inspectConflicts: true });
-    expect(preview.conflicts).toEqual(expect.arrayContaining([
-      { operation: 'update', pk: { id: '1' }, reason: 'changed', fields: [
-        { column: 'details', current: '{"id": 9007199254740993}', truncated: false },
-        { column: 'note', current: null, truncated: false },
-      ] },
-      { operation: 'update', pk: { id: '2' }, reason: 'missing', fields: [] },
-      { operation: 'delete', pk: { id: '3' }, reason: 'changed', fields: [] },
-    ]));
-    expect((await browse()).list).toMatchObject([{ id: '1', description: 'initial', note: null }, { id: '3', note: 'new' }]);
+    expect(preview.conflicts).toEqual(
+      expect.arrayContaining([
+        {
+          operation: 'update',
+          pk: { id: '1' },
+          reason: 'changed',
+          fields: [
+            { column: 'details', current: '{"id": 9007199254740993}', truncated: false },
+            { column: 'note', current: null, truncated: false },
+          ],
+        },
+        { operation: 'update', pk: { id: '2' }, reason: 'missing', fields: [] },
+        { operation: 'delete', pk: { id: '3' }, reason: 'changed', fields: [] },
+      ]),
+    );
+    expect((await browse()).list).toMatchObject([
+      { id: '1', description: 'initial', note: null },
+      { id: '3', note: 'new' },
+    ]);
   });
 
   it('rejects unknown, computed and protected columns before executing a change', async () => {
     for (const row of [{ typo: 'x' }, { derived: 'x' }, { id: '9' }, { short_text: 'abcd' }]) {
       await expect(change({ inserts: [row] })).rejects.toMatchObject({ status: 400 });
     }
-    await expect(write.batchMutateTableRows('public', 'operation_logs', { inserts: [{}] }))
-      .rejects.toMatchObject({ status: 403 });
+    await expect(write.batchMutateTableRows('public', 'operation_logs', { inserts: [{}] })).rejects.toMatchObject({
+      status: 403,
+    });
     expect((await browse()).list).toHaveLength(0);
   });
 
   it('applies type-aware rules before paging and keeps equal sort values in primary-key order', async () => {
-    await change({ inserts: [
-      { description: 'one', amount: '90' },
-      { description: 'two', amount: '9' },
-      { description: 'three', amount: '90' },
-      { description: 'four', amount: '90', note: null },
-    ] });
+    await change({
+      inserts: [
+        { description: 'one', amount: '90' },
+        { description: 'two', amount: '9' },
+        { description: 'three', amount: '90' },
+        { description: 'four', amount: '90', note: null },
+      ],
+    });
     const criteria = {
       filters: [
         { column: 'amount', op: 'between' as const, values: ['9.0', '100'] },
         { column: 'amount', op: 'in' as const, values: ['090.000', '9.000'] },
       ],
       join: 'and' as const,
-      sort: [{ column: 'amount', dir: 'desc' as const }, { column: 'note', dir: 'asc' as const }],
+      sort: [
+        { column: 'amount', dir: 'desc' as const },
+        { column: 'note', dir: 'asc' as const },
+      ],
     };
     const first = await read.getTableBrowseRows('public', table, { ...criteria, mode: 'page', page: 1, pageSize: 2 });
     const second = await read.getTableBrowseRows('public', table, { ...criteria, mode: 'page', page: 2, pageSize: 2 });
@@ -182,12 +240,14 @@ describe.skipIf(!databaseUrl)('db-admin writes against PostgreSQL', () => {
   });
 
   it('seeks with exact microseconds, stable primary-key ties and nulls last', async () => {
-    await change({ inserts: [
-      { observed_at: '2026-12-17 04:00:00.123456+00' },
-      { observed_at: '2026-12-17 04:00:00.123456+00' },
-      { observed_at: '2026-12-17 04:00:00.123455+00' },
-      {},
-    ] });
+    await change({
+      inserts: [
+        { observed_at: '2026-12-17 04:00:00.123456+00' },
+        { observed_at: '2026-12-17 04:00:00.123456+00' },
+        { observed_at: '2026-12-17 04:00:00.123455+00' },
+        {},
+      ],
+    });
     const criteria = { mode: 'scroll' as const, pageSize: 1, sort: [{ column: 'observed_at', dir: 'desc' as const }] };
     const observed: unknown[] = [];
     let cursor: string | undefined;
@@ -198,8 +258,9 @@ describe.skipIf(!databaseUrl)('db-admin writes against PostgreSQL', () => {
       cursor = result.nextCursor ?? undefined;
       if (page === 1) {
         expect(cursor).toBeTruthy();
-        await expect(read.getTableBrowseRows('public', table, { ...criteria, search: 'different', page: 2, cursor }))
-          .rejects.toMatchObject({ status: 400 });
+        await expect(
+          read.getTableBrowseRows('public', table, { ...criteria, search: 'different', page: 2, cursor }),
+        ).rejects.toMatchObject({ status: 400 });
       }
     }
     expect(observed).toEqual(['1', '2', '3', '4']);

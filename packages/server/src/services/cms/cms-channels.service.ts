@@ -7,7 +7,15 @@ import { slugifyCmsName, resolveCmsSlug } from './cms-slug';
 import { cmsChannelContract, cmsChannelFieldsSchema } from '@zenith/shared/cms';
 import { pickEntity } from '../../lib/entity-map';
 import { db } from '../../db';
-import { cmsChannels, cmsContents, cmsModels, cmsCollectRules, cmsChannelUsers, cmsPages, users } from '../../db/schema';
+import {
+  cmsChannels,
+  cmsContents,
+  cmsModels,
+  cmsCollectRules,
+  cmsChannelUsers,
+  cmsPages,
+  users,
+} from '../../db/schema';
 import type { CmsChannelRow } from '../../db/schema';
 import type { DbExecutor } from '../../db/types';
 import { buildWhere } from '../../lib/where-helpers';
@@ -16,14 +24,17 @@ import { currentCmsOpenApiAccess, currentUser } from '../../lib/context';
 import type { CreateCmsChannelInput, UpdateCmsChannelInput, CmsChannel } from '@zenith/shared/cms';
 import { ensureCmsLinkTargetExists, isCmsLinkToChannel } from './cms-link.service';
 import { assertChannelTemplatesBySite } from './cms-template-refs.service';
-import {
-  assertCompleteCmsBatch, isCmsPlatformAdmin,
-} from './cms-access';
+import { assertCompleteCmsBatch, isCmsPlatformAdmin } from './cms-access';
 import { assertSiteAccess, assertSitesAccess, ensureCmsSiteExists } from './cms-sites.service';
 import { assertCmsContentsUnlocked } from './cms-content-lock.service';
 import { bumpCmsTemplateRefsRevision, lockCmsSiteForMutation } from './cms-site-publish-lock.service';
 import { enqueueCmsPublishOutboxes, insertCmsSiteRefsRebuildOutbox } from './cms-publish-outbox.service';
-import { canonicalizeCmsResourceFields, deleteCmsResourceRefsForOwner, syncCmsResourceRefs, resolveCmsResourcePayload } from './cms-resource-refs.service';
+import {
+  canonicalizeCmsResourceFields,
+  deleteCmsResourceRefsForOwner,
+  syncCmsResourceRefs,
+  resolveCmsResourcePayload,
+} from './cms-resource-refs.service';
 import { assertCmsWidgetChannelVisibilityMutable, assertCmsWidgetSourcesMutable } from './cms-widgets.service';
 import { submitCmsWidgetChannelRefreshSideEffect } from './cms-widget-tasks';
 import { sanitizeCmsHtml } from './cms-html-sanitizer';
@@ -53,7 +64,9 @@ export async function ensureCmsChannelExists(id: number): Promise<CmsChannelRow>
 
 /** 按栏目标识查栏目（开放 API / 模板按 code 引用栏目时用） */
 export async function findCmsChannelByCode(siteId: number, code: string): Promise<CmsChannelRow | null> {
-  const [row] = await db.select().from(cmsChannels)
+  const [row] = await db
+    .select()
+    .from(cmsChannels)
     .where(and(eq(cmsChannels.siteId, siteId), eq(cmsChannels.code, code)))
     .limit(1);
   return row ?? null;
@@ -94,10 +107,13 @@ export async function listCmsChannelTree(
     with: { model: { columns: { name: true } } },
     orderBy: [asc(cmsChannels.sort), asc(cmsChannels.id)],
   });
-  const channelStates = q.status === 'enabled'
-    ? await db.select({ id: cmsChannels.id, parentId: cmsChannels.parentId, status: cmsChannels.status })
-      .from(cmsChannels).where(eq(cmsChannels.siteId, q.siteId))
-    : [];
+  const channelStates =
+    q.status === 'enabled'
+      ? await db
+          .select({ id: cmsChannels.id, parentId: cmsChannels.parentId, status: cmsChannels.status })
+          .from(cmsChannels)
+          .where(eq(cmsChannels.siteId, q.siteId))
+      : [];
   const enabledIds = q.status === 'enabled' ? resolveEffectivelyEnabledChannelIds(channelStates) : null;
   const visibleRows = enabledIds ? rows.filter((row) => enabledIds.has(row.id)) : rows;
   return resolveCmsResourcePayload(buildChannelTree(visibleRows.map((r) => mapCmsChannel(r, r.model?.name))), q.siteId);
@@ -106,9 +122,11 @@ export async function listCmsChannelTree(
 /** 校验 modelId 有效性（含站群可见性：专属模型仅归属站点可绑定） */
 async function ensureModelValid(modelId: number | null | undefined, siteId: number) {
   if (!modelId) return;
-  const [row] = await db.select({ id: cmsModels.id, name: cmsModels.name, ownerSiteId: cmsModels.ownerSiteId }).from(cmsModels).where(and(
-    eq(cmsModels.id, modelId),
-  )).limit(1);
+  const [row] = await db
+    .select({ id: cmsModels.id, name: cmsModels.name, ownerSiteId: cmsModels.ownerSiteId })
+    .from(cmsModels)
+    .where(and(eq(cmsModels.id, modelId)))
+    .limit(1);
   requireRow(row, `指定的内容模型（id=${modelId}）不存在`, 400);
   if (row.ownerSiteId != null && row.ownerSiteId !== siteId) {
     throw new HTTPException(400, { message: `模型「${row.name}」归属其他站点，当前站点不可绑定` });
@@ -122,7 +140,9 @@ async function ensureModelValid(modelId: number | null | undefined, siteId: numb
  * 因此两侧对称拦截（页面侧见 cms-pages.service 的 assertCustomPagePathFree）。
  */
 async function assertChannelPathFree(executor: DbExecutor, siteId: number, path: string): Promise<void> {
-  const pages = await executor.select({ name: cmsPages.name, path: cmsPages.path }).from(cmsPages)
+  const pages = await executor
+    .select({ name: cmsPages.name, path: cmsPages.path })
+    .from(cmsPages)
     .where(and(eq(cmsPages.siteId, siteId), isNotNull(cmsPages.path)));
   const hit = pages.find((p) => p.path && (p.path === path || p.path.startsWith(`${path}/`)));
   if (hit) {
@@ -131,11 +151,19 @@ async function assertChannelPathFree(executor: DbExecutor, siteId: number, path:
 }
 
 /** 计算完整路径（父路径 + 本级 slug）并校验父栏目合法性 */
-async function computePath(executor: DbExecutor, siteId: number, parentId: number, slug: string, selfId?: number): Promise<string> {
+async function computePath(
+  executor: DbExecutor,
+  siteId: number,
+  parentId: number,
+  slug: string,
+  selfId?: number,
+): Promise<string> {
   if (parentId === 0) return slug;
-  const [parent] = await executor.select().from(cmsChannels).where(and(
-    eq(cmsChannels.id, parentId),
-  )).limit(1);
+  const [parent] = await executor
+    .select()
+    .from(cmsChannels)
+    .where(and(eq(cmsChannels.id, parentId)))
+    .limit(1);
   requireRow(parent, '父栏目不存在', 400);
   if (parent.siteId !== siteId) throw new HTTPException(400, { message: '父栏目不属于当前站点' });
   if (selfId && parent.id === selfId) throw new HTTPException(400, { message: '父栏目不能是自身' });
@@ -144,14 +172,16 @@ async function computePath(executor: DbExecutor, siteId: number, parentId: numbe
 
 /** 递归重算子树 path（栏目改 slug / 挪动后调用） */
 async function recomputeChildPaths(executor: DbExecutor, channelId: number, newPath: string): Promise<void> {
-  const children = await executor.select().from(cmsChannels).where(and(
-    eq(cmsChannels.parentId, channelId),
-  ));
+  const children = await executor
+    .select()
+    .from(cmsChannels)
+    .where(and(eq(cmsChannels.parentId, channelId)));
   for (const child of children) {
     const childPath = `${newPath}/${child.slug}`;
-    await executor.update(cmsChannels).set({ path: childPath }).where(and(
-      eq(cmsChannels.id, child.id),
-    ));
+    await executor
+      .update(cmsChannels)
+      .set({ path: childPath })
+      .where(and(eq(cmsChannels.id, child.id)));
     await recomputeChildPaths(executor, child.id, childPath);
   }
 }
@@ -162,7 +192,9 @@ async function listChannelSubtreeIds(executor: DbExecutor, rootId: number): Prom
   while (queue.length > 0) {
     const current = queue.shift()!;
     result.push(current);
-    const children = await executor.select({ id: cmsChannels.id }).from(cmsChannels)
+    const children = await executor
+      .select({ id: cmsChannels.id })
+      .from(cmsChannels)
       .where(eq(cmsChannels.parentId, current));
     queue.push(...children.map((child) => child.id));
   }
@@ -183,8 +215,10 @@ async function resolveChannelCode(
   selfId?: number,
 ): Promise<string> {
   const base = (preferred?.trim() || fallbackSlug).slice(0, 50);
-  const taken = await executor.select({ code: cmsChannels.code, id: cmsChannels.id })
-    .from(cmsChannels).where(eq(cmsChannels.siteId, siteId));
+  const taken = await executor
+    .select({ code: cmsChannels.code, id: cmsChannels.id })
+    .from(cmsChannels)
+    .where(eq(cmsChannels.siteId, siteId));
   const used = new Set(taken.filter((r) => r.id !== selfId).map((r) => r.code));
   if (!used.has(base)) return base;
   // 用户显式填了 code 却撞车时直接报错，不要偷偷改成别的值
@@ -219,12 +253,15 @@ export async function createCmsChannel(data: CreateCmsChannelInput) {
       const path = await computePath(tx, data.siteId, data.parentId ?? 0, slug);
       await assertChannelPathFree(tx, data.siteId, path);
       const code = await resolveChannelCode(tx, data.siteId, data.code, slug);
-      const [created] = await tx.insert(cmsChannels).values({
-        ...await canonicalizeCmsResourceFields(tx, data.siteId, safeData, 'channel'),
-        slug,
-        code,
-        path,
-      }).returning();
+      const [created] = await tx
+        .insert(cmsChannels)
+        .values({
+          ...(await canonicalizeCmsResourceFields(tx, data.siteId, safeData, 'channel')),
+          slug,
+          code,
+          path,
+        })
+        .returning();
       await syncCmsResourceRefs(tx, 'channel', created.id, created.siteId, created);
       if (!isCmsPlatformAdmin()) {
         await tx.insert(cmsChannelUsers).values({
@@ -264,7 +301,8 @@ export async function updateCmsChannel(id: number, data: UpdateCmsChannelInput) 
   });
 
   const nextParentId = data.parentId ?? current.parentId;
-  const nextSlug = data.slug === undefined ? current.slug : resolveCmsSlug(data.slug, data.name ?? current.name, 'channel');
+  const nextSlug =
+    data.slug === undefined ? current.slug : resolveCmsSlug(data.slug, data.name ?? current.name, 'channel');
   if (nextParentId === id) throw new HTTPException(400, { message: '父栏目不能是自身' });
   if (nextParentId !== 0 && nextParentId !== current.parentId) {
     await assertChannelAccess(nextParentId);
@@ -298,31 +336,44 @@ export async function updateCmsChannel(id: number, data: UpdateCmsChannelInput) 
         let cursor: number = nextParentId;
         while (cursor !== 0) {
           if (cursor === id) throw new HTTPException(400, { message: '父栏目不能是自身的子栏目' });
-          const [p] = await tx.select({ parentId: cmsChannels.parentId }).from(cmsChannels).where(and(
-            eq(cmsChannels.id, cursor),
-          )).limit(1);
+          const [p] = await tx
+            .select({ parentId: cmsChannels.parentId })
+            .from(cmsChannels)
+            .where(and(eq(cmsChannels.id, cursor)))
+            .limit(1);
           if (!p) break;
           cursor = p.parentId;
         }
       }
       const path = await computePath(tx, current.siteId, nextParentId, nextSlug, id);
       await assertChannelPathFree(tx, current.siteId, path);
-      const code = data.code === undefined
-        ? current.code
-        : await resolveChannelCode(tx, current.siteId, data.code, nextSlug, id);
-      const [updated] = await tx.update(cmsChannels)
-        .set({ ...await canonicalizeCmsResourceFields(tx, current.siteId, safeData, 'channel'), slug: nextSlug, code, path })
-        .where(and(
-          eq(cmsChannels.id, id),
-        )).returning();
+      const code =
+        data.code === undefined ? current.code : await resolveChannelCode(tx, current.siteId, data.code, nextSlug, id);
+      const [updated] = await tx
+        .update(cmsChannels)
+        .set({
+          ...(await canonicalizeCmsResourceFields(tx, current.siteId, safeData, 'channel')),
+          slug: nextSlug,
+          code,
+          path,
+        })
+        .where(and(eq(cmsChannels.id, id)))
+        .returning();
       requireRow(updated, '栏目不存在');
-      if (updated.status !== current.status || updated.path !== current.path
-        || updated.code !== current.code || updated.detailPathRule !== current.detailPathRule) {
+      if (
+        updated.status !== current.status ||
+        updated.path !== current.path ||
+        updated.code !== current.code ||
+        updated.detailPathRule !== current.detailPathRule
+      ) {
         // 栏目启停等同其下内容的整体上下线（publicWhere / 增量同步都按栏目状态判定可见性）。
         // 内容行本身没被改动，不 bump updated_at 的话 Headless 增量同步永远推不出这批变更，
         // 集成方本地会残留一批前台已经看不到的内容。
         const affectedChannelIds = await listChannelSubtreeIds(tx, id);
-        await tx.update(cmsContents).set({ updatedAt: new Date() }).where(inArray(cmsContents.channelId, affectedChannelIds));
+        await tx
+          .update(cmsContents)
+          .set({ updatedAt: new Date() })
+          .where(inArray(cmsContents.channelId, affectedChannelIds));
       }
       await syncCmsResourceRefs(tx, 'channel', updated.id, updated.siteId, updated);
       if (path !== current.path) {
@@ -358,7 +409,8 @@ export async function deleteCmsChannel(id: number) {
   ]);
   if (childCount > 0) throw new HTTPException(400, { message: '存在子栏目，请先删除子栏目' });
   if (contentCount > 0) throw new HTTPException(400, { message: `栏目下存在 ${contentCount} 条内容，请先移除内容` });
-  if (collectRuleCount > 0) throw new HTTPException(400, { message: `栏目被 ${collectRuleCount} 条采集规则引用，请先调整采集规则` });
+  if (collectRuleCount > 0)
+    throw new HTTPException(400, { message: `栏目被 ${collectRuleCount} 条采集规则引用，请先调整采集规则` });
   const mutation = await db.transaction(async (tx) => {
     const site = await lockCmsSiteForMutation(tx, current.siteId);
     await assertCmsWidgetSourcesMutable('channel', [id], tx);
@@ -399,24 +451,31 @@ function parseBatchChannelEntry(entry: string, strategy: 'initials' | 'pinyin'):
  */
 export async function mergeCmsChannels(sourceIds: number[], targetId: number): Promise<number> {
   const uniqueSources = [...new Set(sourceIds)].filter((id) => id !== targetId);
-  if (uniqueSources.length === 0) throw new HTTPException(400, { message: '请选择至少一个来源栏目（不能是目标栏目自身）' });
+  if (uniqueSources.length === 0)
+    throw new HTTPException(400, { message: '请选择至少一个来源栏目（不能是目标栏目自身）' });
   const target = await ensureCmsChannelExists(targetId);
   await assertSiteAccess(target.siteId);
   await assertChannelsAccess([...uniqueSources, targetId]);
   if (target.type !== 'list') throw new HTTPException(400, { message: '目标栏目须为列表栏目' });
-  const sources = await db.select().from(cmsChannels).where(and(
-    inArray(cmsChannels.id, uniqueSources),
-  ));
-  assertCompleteCmsBatch(uniqueSources, sources.map((row) => row.id), '栏目');
+  const sources = await db
+    .select()
+    .from(cmsChannels)
+    .where(and(inArray(cmsChannels.id, uniqueSources)));
+  assertCompleteCmsBatch(
+    uniqueSources,
+    sources.map((row) => row.id),
+    '栏目',
+  );
   for (const src of sources) {
-    if (src.siteId !== target.siteId) throw new HTTPException(400, { message: `栏目「${src.name}」与目标栏目不属于同一站点` });
+    if (src.siteId !== target.siteId)
+      throw new HTTPException(400, { message: `栏目「${src.name}」与目标栏目不属于同一站点` });
     if (src.type !== 'list') throw new HTTPException(400, { message: `栏目「${src.name}」不是列表栏目，无法合并` });
   }
-  const childCount = await db.$count(cmsChannels, and(
-    inArray(cmsChannels.parentId, uniqueSources),
-  ));
+  const childCount = await db.$count(cmsChannels, and(inArray(cmsChannels.parentId, uniqueSources)));
   if (childCount > 0) throw new HTTPException(400, { message: '来源栏目存在子栏目，请先处理子栏目' });
-  const sourceContents = await db.select({ id: cmsContents.id }).from(cmsContents)
+  const sourceContents = await db
+    .select({ id: cmsContents.id })
+    .from(cmsContents)
     .where(inArray(cmsContents.channelId, uniqueSources));
   await assertCmsContentsUnlocked(sourceContents.map((row) => row.id));
   await assertCmsWidgetSourcesMutable('channel', uniqueSources);
@@ -424,9 +483,16 @@ export async function mergeCmsChannels(sourceIds: number[], targetId: number): P
   // A merge changes draft placements first. Source channels remain until those placements are published.
   const contentIds = sourceContents.map((row) => row.id);
   if (!contentIds.length) return 0;
-  const copies = await db.select({ id: cmsContentWorkingCopies.contentId, version: cmsContentWorkingCopies.version }).from(cmsContentWorkingCopies).where(inArray(cmsContentWorkingCopies.contentId, contentIds));
+  const copies = await db
+    .select({ id: cmsContentWorkingCopies.contentId, version: cmsContentWorkingCopies.version })
+    .from(cmsContentWorkingCopies)
+    .where(inArray(cmsContentWorkingCopies.contentId, contentIds));
   const { batchMoveCmsContents } = await import('./cms-contents.service');
-  return batchMoveCmsContents(contentIds, targetId, Object.fromEntries(copies.map((row) => [String(row.id), row.version])));
+  return batchMoveCmsContents(
+    contentIds,
+    targetId,
+    Object.fromEntries(copies.map((row) => [String(row.id), row.version])),
+  );
 }
 
 /** 清空栏目：栏目下全部未删除内容移入回收站（不含子栏目） */
@@ -434,13 +500,20 @@ export async function clearCmsChannel(id: number): Promise<number> {
   const channel = await ensureCmsChannelExists(id);
   await assertSiteAccess(channel.siteId);
   await assertChannelAccess(id);
-  const contents = await db.select({ id: cmsContents.id }).from(cmsContents)
+  const contents = await db
+    .select({ id: cmsContents.id })
+    .from(cmsContents)
     .where(and(eq(cmsContents.channelId, id), isNull(cmsContents.deletedAt)));
   await assertCmsContentsUnlocked(contents.map((row) => row.id));
   const { recycleCmsContents } = await import('./cms-contents.service');
   const contentIds = contents.map((row) => row.id);
-  const versions = contentIds.length ? await db.select().from(cmsContentWorkingCopies).where(inArray(cmsContentWorkingCopies.contentId, contentIds)) : [];
-  return recycleCmsContents(contentIds, Object.fromEntries(versions.map((row) => [String(row.contentId), row.version])));
+  const versions = contentIds.length
+    ? await db.select().from(cmsContentWorkingCopies).where(inArray(cmsContentWorkingCopies.contentId, contentIds))
+    : [];
+  return recycleCmsContents(
+    contentIds,
+    Object.fromEntries(versions.map((row) => [String(row.contentId), row.version])),
+  );
 }
 
 /**
@@ -468,12 +541,15 @@ export async function batchCreateCmsChannels(
     await assertChannelAccess(parentId);
     if (parent.siteId !== siteId) throw new HTTPException(400, { message: '父栏目不属于当前站点' });
   }
-  const existing = await db.select({ code: cmsChannels.code, path: cmsChannels.path }).from(cmsChannels).where(and(
-    eq(cmsChannels.siteId, siteId),
-  ));
+  const existing = await db
+    .select({ code: cmsChannels.code, path: cmsChannels.path })
+    .from(cmsChannels)
+    .where(and(eq(cmsChannels.siteId, siteId)));
   const usedPaths = new Set(existing.map((r) => r.path));
   // 搭建页自定义路径一并占位：批量建栏目时按冲突自动改名，而不是中途报错
-  const pagePaths = await db.select({ path: cmsPages.path }).from(cmsPages)
+  const pagePaths = await db
+    .select({ path: cmsPages.path })
+    .from(cmsPages)
     .where(and(eq(cmsPages.siteId, siteId), isNotNull(cmsPages.path)));
   for (const row of pagePaths) if (row.path) usedPaths.add(row.path);
   const usedCodes = new Set(existing.map((r) => r.code));
@@ -497,15 +573,18 @@ export async function batchCreateCmsChannels(
           code = `${slug.slice(0, 50 - String(i).length - 1)}-${i}`;
         }
         usedCodes.add(code);
-        const [createdRow] = await tx.insert(cmsChannels).values({
-          siteId,
-          parentId,
-          name,
-          code,
-          slug,
-          path,
-          type: 'list',
-        }).returning({ id: cmsChannels.id });
+        const [createdRow] = await tx
+          .insert(cmsChannels)
+          .values({
+            siteId,
+            parentId,
+            name,
+            code,
+            slug,
+            path,
+            type: 'list',
+          })
+          .returning({ id: cmsChannels.id });
         if (!isCmsPlatformAdmin()) {
           await tx.insert(cmsChannelUsers).values({
             channelId: createdRow.id,
@@ -540,9 +619,10 @@ export async function getAccessibleChannelIds(): Promise<number[] | null> {
   if (openAccess) return openAccess.channelIds.length > 0 ? [...openAccess.channelIds] : null;
   const user = currentUser();
   if (isCmsPlatformAdmin(user)) return null;
-  const rows = await db.select({ channelId: cmsChannelUsers.channelId }).from(cmsChannelUsers).where(and(
-    eq(cmsChannelUsers.userId, user.userId),
-  ));
+  const rows = await db
+    .select({ channelId: cmsChannelUsers.channelId })
+    .from(cmsChannelUsers)
+    .where(and(eq(cmsChannelUsers.userId, user.userId)));
   return rows.map((r) => r.channelId);
 }
 
@@ -567,12 +647,22 @@ export async function assertChannelAccess(channelId: number): Promise<void> {
 export async function assertChannelsAccess(channelIds: number[]): Promise<void> {
   const unique = [...new Set(channelIds)];
   if (unique.length === 0) return;
-  const rows = await db.select({
-    id: cmsChannels.id,
-    siteId: cmsChannels.siteId,
-  }).from(cmsChannels).where(inArray(cmsChannels.id, unique));
-  assertCompleteCmsBatch(unique, rows.map((row) => row.id), '栏目');
-  await assertSitesAccess(rows.map((row) => row.siteId), '无权管理该站点');
+  const rows = await db
+    .select({
+      id: cmsChannels.id,
+      siteId: cmsChannels.siteId,
+    })
+    .from(cmsChannels)
+    .where(inArray(cmsChannels.id, unique));
+  assertCompleteCmsBatch(
+    unique,
+    rows.map((row) => row.id),
+    '栏目',
+  );
+  await assertSitesAccess(
+    rows.map((row) => row.siteId),
+    '无权管理该站点',
+  );
   const openAccess = currentCmsOpenApiAccess();
   if (openAccess) {
     if (rows.some((row) => row.siteId !== openAccess.siteId)) {
@@ -589,24 +679,22 @@ export async function assertChannelsAccess(channelIds: number[]): Promise<void> 
   if (denied.length > 0) {
     throw new HTTPException(403, { message: '所选内容中包含无权管理的栏目' });
   }
-
 }
 
 export async function assertAllCmsSiteChannelsAccess(siteId: number): Promise<void> {
   await ensureCmsSiteExists(siteId);
   await assertSiteAccess(siteId);
-  const rows = await db.select({ id: cmsChannels.id }).from(cmsChannels).where(and(
-    eq(cmsChannels.siteId, siteId),
-  ));
+  const rows = await db
+    .select({ id: cmsChannels.id })
+    .from(cmsChannels)
+    .where(and(eq(cmsChannels.siteId, siteId)));
   await assertChannelsAccess(rows.map((row) => row.id));
 }
 
 /** 栏目授权用户列表 */
 async function loadCmsChannelUsers(channel: CmsChannelRow) {
   const rows = await db.query.cmsChannelUsers.findMany({
-    where: and(
-      eq(cmsChannelUsers.channelId, channel.id),
-    ),
+    where: and(eq(cmsChannelUsers.channelId, channel.id)),
     with: { user: { columns: { id: true, username: true, nickname: true } } },
   });
   return {
@@ -631,14 +719,14 @@ export async function setCmsChannelUsers(channelId: number, userIds: number[]) {
     if (valid.length !== unique.length) throw new HTTPException(400, { message: '存在无效用户' });
   }
   await db.transaction(async (tx) => {
-    await tx.delete(cmsChannelUsers).where(and(
-      eq(cmsChannelUsers.channelId, channelId),
-    ));
+    await tx.delete(cmsChannelUsers).where(and(eq(cmsChannelUsers.channelId, channelId)));
     if (unique.length > 0) {
-      await tx.insert(cmsChannelUsers).values(unique.map((userId) => ({
-        channelId,
-        userId,
-      })));
+      await tx.insert(cmsChannelUsers).values(
+        unique.map((userId) => ({
+          channelId,
+          userId,
+        })),
+      );
     }
   });
   return loadCmsChannelUsers(channel);

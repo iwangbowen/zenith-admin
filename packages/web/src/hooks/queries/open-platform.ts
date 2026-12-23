@@ -108,8 +108,16 @@ export function useTestWebhook(scope: WebhookApiScope = 'open') {
   return useApiMutation(webhookContractOf(scope).test, { invalidate: invalidateWebhookCaches });
 }
 
-export function useWebhookDeliveries(params: WebhookDeliveryListParams, enabled = true, scope: WebhookApiScope = 'open') {
-  return useApiQuery(webhookContractOf(scope).deliveries, { query: params }, { placeholderData: keepPreviousData, enabled });
+export function useWebhookDeliveries(
+  params: WebhookDeliveryListParams,
+  enabled = true,
+  scope: WebhookApiScope = 'open',
+) {
+  return useApiQuery(
+    webhookContractOf(scope).deliveries,
+    { query: params },
+    { placeholderData: keepPreviousData, enabled },
+  );
 }
 
 export function useBatchRetryWebhookDeliveries(scope: WebhookApiScope = 'open') {
@@ -157,11 +165,19 @@ export function useOpenApiStatsTrend(params: OpenApiStatsTrendParams) {
 }
 
 export function useOpenApiStatsByApp(params: OpenApiStatsRangeParams) {
-  return useApiQuery(openApiStatsContract.byApp, { query: { ...params, limit: STATS_GROUP_LIMIT } }, { requestOptions: { silent: true } });
+  return useApiQuery(
+    openApiStatsContract.byApp,
+    { query: { ...params, limit: STATS_GROUP_LIMIT } },
+    { requestOptions: { silent: true } },
+  );
 }
 
 export function useOpenApiStatsByEndpoint(params: OpenApiStatsRangeParams) {
-  return useApiQuery(openApiStatsContract.byEndpoint, { query: { ...params, limit: STATS_GROUP_LIMIT } }, { requestOptions: { silent: true } });
+  return useApiQuery(
+    openApiStatsContract.byEndpoint,
+    { query: { ...params, limit: STATS_GROUP_LIMIT } },
+    { requestOptions: { silent: true } },
+  );
 }
 
 export function useOpenApiCallLogs(params: OpenApiLogListParams) {

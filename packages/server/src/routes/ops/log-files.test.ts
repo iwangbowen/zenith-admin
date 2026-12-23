@@ -11,15 +11,32 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 // 门禁与审计在本文件之外，路由分发才是被测对象
 vi.mock('../../middleware/guard', () => ({
   setAuditBeforeData: vi.fn(),
-  guard: () => async (_c: unknown, next: () => Promise<void>) => { await next(); },
+  guard: () => async (_c: unknown, next: () => Promise<void>) => {
+    await next();
+  },
 }));
-vi.mock('../../middleware/auth', () => ({ authMiddleware: async (_c: unknown, next: () => Promise<void>) => { await next(); } }));
-vi.mock('../../middleware/platform-admin', () => ({ platformAdminOnly: () => async (_c: unknown, next: () => Promise<void>) => { await next(); } }));
+vi.mock('../../middleware/auth', () => ({
+  authMiddleware: async (_c: unknown, next: () => Promise<void>) => {
+    await next();
+  },
+}));
+vi.mock('../../middleware/platform-admin', () => ({
+  platformAdminOnly: () => async (_c: unknown, next: () => Promise<void>) => {
+    await next();
+  },
+}));
 
 const batchDeleteLogFiles = vi.fn(async (_names: string[]) => 2);
 const deleteLogFile = vi.fn(async (_name: string) => {});
-const getLogFileBeforeAudit = vi.fn(async (name: string) => ({ name, size: 1, modifiedAt: '2026-10-13 00:00:00', isGzip: false }));
-const getLogFilesBeforeAudit = vi.fn(async (names: string[]) => names.map((name) => ({ name, size: 1, modifiedAt: '2026-10-13 00:00:00', isGzip: false })));
+const getLogFileBeforeAudit = vi.fn(async (name: string) => ({
+  name,
+  size: 1,
+  modifiedAt: '2026-10-13 00:00:00',
+  isGzip: false,
+}));
+const getLogFilesBeforeAudit = vi.fn(async (names: string[]) =>
+  names.map((name) => ({ name, size: 1, modifiedAt: '2026-10-13 00:00:00', isGzip: false })),
+);
 const listLogFiles = vi.fn(async () => []);
 const locateCorrelationLogs = vi.fn(async (query: { correlationId: string; context?: number }) => ({
   correlationId: query.correlationId,
@@ -121,11 +138,12 @@ describe('DELETE /api/log-files/batch 的分发归属', () => {
 });
 
 describe('POST /api/log-files/batch-download 的双模响应', () => {
-  const post = (filenames: unknown) => app.request('/batch-download', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ filenames }),
-  });
+  const post = (filenames: unknown) =>
+    app.request('/batch-download', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ filenames }),
+    });
 
   it('同步模式下响应体是 zip 流（含附件文件名，不套 JSON 外壳）', async () => {
     const bytes = new Uint8Array([0x50, 0x4b, 0x03, 0x04]);

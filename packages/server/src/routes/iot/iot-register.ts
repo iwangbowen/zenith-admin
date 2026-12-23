@@ -10,7 +10,14 @@ import { ErrorResponse, jsonContent, okBody, validationHook } from '../../lib/op
 
 import { mountCrud } from '../_crud';
 import { lazyService } from '../../lib/lazy-service';
-const { createIotWhitelistEntries, deleteIotWhitelistEntry, disableIotRegistration, getIotWhitelistStats, listIotWhitelist, resetIotRegistrationSecret } = lazyService(() => import('../../services/iot/iot-register.service'));
+const {
+  createIotWhitelistEntries,
+  deleteIotWhitelistEntry,
+  disableIotRegistration,
+  getIotWhitelistStats,
+  listIotWhitelist,
+  resetIotRegistrationSecret,
+} = lazyService(() => import('../../services/iot/iot-register.service'));
 
 export const iotWhitelistRouter = new OpenAPIHono({ defaultHook: validationHook });
 
@@ -52,8 +59,10 @@ const disableSecretRoute = defineContractRoute(iotWhitelistContract.disableRegis
   },
 });
 
-mountCrud(iotWhitelistRouter, iotWhitelistContract,
-  { list: listIotWhitelist },
-  { exclude: ['remove'] },
-  [statsRoute, importRoute, deleteRoute_, resetSecretRoute, disableSecretRoute],
-);
+mountCrud(iotWhitelistRouter, iotWhitelistContract, { list: listIotWhitelist }, { exclude: ['remove'] }, [
+  statsRoute,
+  importRoute,
+  deleteRoute_,
+  resetSecretRoute,
+  disableSecretRoute,
+]);

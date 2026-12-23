@@ -21,7 +21,9 @@ export function declareSchedulerQueues(): void {
       pollingIntervalMs: 1000,
       summarizeSuccessfulRuns: true,
       claim: async (available) => {
-        const rows = await (await import('../lib/domain-events/engine')).claimEventConsumers(available * batchSize, lane);
+        const rows = await (
+          await import('../lib/domain-events/engine')
+        ).claimEventConsumers(available * batchSize, lane);
         const batches: ClaimedDelivery[][] = [];
         for (let index = 0; index < rows.length; index += batchSize) batches.push(rows.slice(index, index + batchSize));
         return batches;
@@ -66,7 +68,8 @@ export function declareSchedulerQueues(): void {
     description: '领取持久化投递意图，执行授权复检、限流外呼和独立重试',
     concurrency: 10,
     pollingIntervalMs: 2000,
-    claim: async (available) => (await import('../services/open-platform/app-webhooks/worker')).claimAppWebhookWork(available),
+    claim: async (available) =>
+      (await import('../services/open-platform/app-webhooks/worker')).claimAppWebhookWork(available),
     execute: async (item) => (await import('../services/open-platform/app-webhooks/worker')).runAppWebhookWork(item),
     onError: (error) => logger.error('[app-webhook] worker failed', { error }),
   });

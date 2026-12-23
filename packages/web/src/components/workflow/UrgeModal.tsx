@@ -58,11 +58,14 @@ function TargetList({ targets }: Readonly<{ targets: UrgeTarget[] }>) {
   if (targets.length === 0) return null;
   return (
     <div style={{ marginTop: 12 }}>
-      <Typography.Text type="tertiary" size="small">将向以下 {targets.length} 个待办的处理人发送催办：</Typography.Text>
+      <Typography.Text type="tertiary" size="small">
+        将向以下 {targets.length} 个待办的处理人发送催办：
+      </Typography.Text>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
         {targets.map((target) => (
           <Tag key={target.taskId} size="small" color="blue">
-            {target.assigneeName ?? '未指定处理人'}{target.nodeName ? ` · ${target.nodeName}` : ''}
+            {target.assigneeName ?? '未指定处理人'}
+            {target.nodeName ? ` · ${target.nodeName}` : ''}
           </Tag>
         ))}
       </div>
@@ -77,7 +80,9 @@ function UrgeResultView({ result }: Readonly<{ result: WorkflowUrgeResult }>) {
       <Banner type="success" description={result.message} closeIcon={null} style={{ marginBottom: 12 }} />
       {people.length > 0 && (
         <div style={{ marginBottom: 12 }}>
-          <Typography.Text strong size="small">已催办</Typography.Text>
+          <Typography.Text strong size="small">
+            已催办
+          </Typography.Text>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
             {people.map((person) => (
               <Tag key={person.key} size="small" color="green">
@@ -91,11 +96,14 @@ function UrgeResultView({ result }: Readonly<{ result: WorkflowUrgeResult }>) {
       )}
       {result.skipped.length > 0 && (
         <div>
-          <Typography.Text strong size="small">未发送</Typography.Text>
+          <Typography.Text strong size="small">
+            未发送
+          </Typography.Text>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
             {result.skipped.map((row) => (
               <Tag key={`${row.taskId}-${row.reason}`} size="small" color="orange">
-                {row.assigneeName ?? `任务 #${row.taskId}`}{row.nodeName ? ` · ${row.nodeName}` : ''}：{SKIP_REASON_LABELS[row.reason]}
+                {row.assigneeName ?? `任务 #${row.taskId}`}
+                {row.nodeName ? ` · ${row.nodeName}` : ''}：{SKIP_REASON_LABELS[row.reason]}
               </Tag>
             ))}
           </div>

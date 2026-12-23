@@ -1,11 +1,83 @@
-import { SEED_CMS_SITES, SEED_CMS_MODELS, SEED_CMS_CHANNELS, SEED_CMS_CONTENTS, SEED_CMS_TAGS, SEED_CMS_FRIEND_LINK_GROUPS, SEED_CMS_FRIEND_LINKS, SEED_CMS_AD_SLOTS, SEED_CMS_ADS, SEED_CMS_FORMS, SEED_CMS_SENSITIVE_WORDS, SEED_CMS_ERROR_PRONE_WORDS, SEED_CMS_LINK_WORDS, SEED_CMS_COMMENTS, SEED_CMS_INTERACTIONS, SEED_CMS_INTERACTION_RESPONSES, SEED_CMS_INTERACTION_ANSWERS, SEED_CMS_SUBSCRIPTIONS, SEED_CMS_AD_EVENTS, SEED_CMS_PAGE_BLOCK_ACLS, SEED_CMS_RESOURCES, SEED_CMS_RESOURCE_FOLDERS, SEED_CMS_SEARCH_WORDS, SEED_CMS_HOTWORD_GROUPS, SEED_CMS_HOTWORDS, SEED_CMS_COLLECT_RULES, SEED_CMS_COLLECT_ITEMS, SEED_CMS_PAGES, SEED_CMS_WIDGETS, SEED_CMS_WIDGET_REFS, SEED_CMS_CONTENT_VERSIONS } from '@zenith/shared/seed';
-import type { CmsSite, CmsModel, CmsChannel, CmsContent, CmsTag, CmsFriendLink, CmsFriendLinkGroup, CmsAdSlot, CmsAd, CmsAdEvent, CmsForm, CmsFormSubmission, CmsSensitiveWord, CmsErrorProneWord, CmsLinkWord, CmsComment, CmsRedirect, CmsPushLog, CmsContentVersion, CmsSearchWord, CmsHotKeyword, CmsContentOpLog, CmsInteraction, CmsInteractionAnswerDetail, CmsInteractionResponse, CmsMemberSubscription, CmsPageBlockAcl, CmsResource, CmsResourceFolder, CmsHotwordGroup, CmsCollectRule, CmsCollectItem, CmsPage, CmsOpenAppGrant, CmsWidget, CmsWidgetRef } from '@zenith/shared/cms';
+import {
+  SEED_CMS_SITES,
+  SEED_CMS_MODELS,
+  SEED_CMS_CHANNELS,
+  SEED_CMS_CONTENTS,
+  SEED_CMS_TAGS,
+  SEED_CMS_FRIEND_LINK_GROUPS,
+  SEED_CMS_FRIEND_LINKS,
+  SEED_CMS_AD_SLOTS,
+  SEED_CMS_ADS,
+  SEED_CMS_FORMS,
+  SEED_CMS_SENSITIVE_WORDS,
+  SEED_CMS_ERROR_PRONE_WORDS,
+  SEED_CMS_LINK_WORDS,
+  SEED_CMS_COMMENTS,
+  SEED_CMS_INTERACTIONS,
+  SEED_CMS_INTERACTION_RESPONSES,
+  SEED_CMS_INTERACTION_ANSWERS,
+  SEED_CMS_SUBSCRIPTIONS,
+  SEED_CMS_AD_EVENTS,
+  SEED_CMS_PAGE_BLOCK_ACLS,
+  SEED_CMS_RESOURCES,
+  SEED_CMS_RESOURCE_FOLDERS,
+  SEED_CMS_SEARCH_WORDS,
+  SEED_CMS_HOTWORD_GROUPS,
+  SEED_CMS_HOTWORDS,
+  SEED_CMS_COLLECT_RULES,
+  SEED_CMS_COLLECT_ITEMS,
+  SEED_CMS_PAGES,
+  SEED_CMS_WIDGETS,
+  SEED_CMS_WIDGET_REFS,
+  SEED_CMS_CONTENT_VERSIONS,
+} from '@zenith/shared/seed';
+import type {
+  CmsSite,
+  CmsModel,
+  CmsChannel,
+  CmsContent,
+  CmsTag,
+  CmsFriendLink,
+  CmsFriendLinkGroup,
+  CmsAdSlot,
+  CmsAd,
+  CmsAdEvent,
+  CmsForm,
+  CmsFormSubmission,
+  CmsSensitiveWord,
+  CmsErrorProneWord,
+  CmsLinkWord,
+  CmsComment,
+  CmsRedirect,
+  CmsPushLog,
+  CmsContentVersion,
+  CmsSearchWord,
+  CmsHotKeyword,
+  CmsContentOpLog,
+  CmsInteraction,
+  CmsInteractionAnswerDetail,
+  CmsInteractionResponse,
+  CmsMemberSubscription,
+  CmsPageBlockAcl,
+  CmsResource,
+  CmsResourceFolder,
+  CmsHotwordGroup,
+  CmsCollectRule,
+  CmsCollectItem,
+  CmsPage,
+  CmsOpenAppGrant,
+  CmsWidget,
+  CmsWidgetRef,
+} from '@zenith/shared/cms';
 import { nextIdFrom } from '@/mocks/utils/handlers';
 import { buildTree } from '@zenith/shared/core';
 
 // 从共享种子数据派生（禁止重复定义静态数组）
 export const mockCmsSites: CmsSite[] = SEED_CMS_SITES.map((s) => ({ ...s }));
-export const mockCmsModels: CmsModel[] = SEED_CMS_MODELS.map((m) => ({ ...m, fields: m.fields.map((f) => ({ ...f })) }));
+export const mockCmsModels: CmsModel[] = SEED_CMS_MODELS.map((m) => ({
+  ...m,
+  fields: m.fields.map((f) => ({ ...f })),
+}));
 export const mockCmsChannels: CmsChannel[] = SEED_CMS_CHANNELS.map((c) => ({ ...c }));
 export const mockCmsContents: (CmsContent & { tagIds: number[] })[] = SEED_CMS_CONTENTS.map((c) => ({
   ...c,
@@ -41,28 +113,69 @@ export function buildMockChannelTree(list: CmsChannel[]): CmsChannel[] {
 }
 
 // ─── P2 ───────────────────────────────────────────────────────────────────────
-export const mockCmsAdSlots: CmsAdSlot[] = SEED_CMS_AD_SLOTS.map((s) => ({ ...s, adCount: SEED_CMS_ADS.filter((a) => a.slotId === s.id).length }));
-export const mockCmsAds: CmsAd[] = SEED_CMS_ADS.map((a) => ({ ...a, slotName: SEED_CMS_AD_SLOTS.find((s) => s.id === a.slotId)?.name ?? null }));
+export const mockCmsAdSlots: CmsAdSlot[] = SEED_CMS_AD_SLOTS.map((s) => ({
+  ...s,
+  adCount: SEED_CMS_ADS.filter((a) => a.slotId === s.id).length,
+}));
+export const mockCmsAds: CmsAd[] = SEED_CMS_ADS.map((a) => ({
+  ...a,
+  slotName: SEED_CMS_AD_SLOTS.find((s) => s.id === a.slotId)?.name ?? null,
+}));
 export const mockCmsAdEvents: CmsAdEvent[] = SEED_CMS_AD_EVENTS.map((event) => ({
   ...event,
   siteName: SEED_CMS_SITES.find((site) => site.id === event.siteId)?.name ?? null,
   adName: SEED_CMS_ADS.find((ad) => ad.id === event.adId)?.name ?? null,
   slotName: SEED_CMS_AD_SLOTS.find((slot) => slot.id === event.slotId)?.name ?? null,
 }));
-export const mockCmsForms: (CmsForm & { submissionCount: number })[] = SEED_CMS_FORMS.map((f) => ({ ...f, fields: f.fields.map((x) => ({ ...x })), submissionCount: 1 }));
+export const mockCmsForms: (CmsForm & { submissionCount: number })[] = SEED_CMS_FORMS.map((f) => ({
+  ...f,
+  fields: f.fields.map((x) => ({ ...x })),
+  submissionCount: 1,
+}));
 export const mockCmsFormSubmissions: CmsFormSubmission[] = [
-  { id: 1, formId: 1, data: { name: '张三', phone: '13800000000', message: '想了解企业版报价' }, ip: '127.0.0.1', userAgent: null, createdAt: '2024-01-01 00:00:00' },
+  {
+    id: 1,
+    formId: 1,
+    data: { name: '张三', phone: '13800000000', message: '想了解企业版报价' },
+    ip: '127.0.0.1',
+    userAgent: null,
+    createdAt: '2024-01-01 00:00:00',
+  },
 ];
 export const mockCmsSensitiveWords: CmsSensitiveWord[] = SEED_CMS_SENSITIVE_WORDS.map((w) => ({ ...w }));
 export const mockCmsErrorProneWords: CmsErrorProneWord[] = SEED_CMS_ERROR_PRONE_WORDS.map((w) => ({ ...w }));
 export const mockCmsLinkWords: CmsLinkWord[] = SEED_CMS_LINK_WORDS.map((w) => ({ ...w }));
-export const mockCmsComments: CmsComment[] = SEED_CMS_COMMENTS.map((c) => ({ ...c, contentTitle: SEED_CMS_CONTENTS.find((x) => x.id === c.contentId)?.title ?? null }));
+export const mockCmsComments: CmsComment[] = SEED_CMS_COMMENTS.map((c) => ({
+  ...c,
+  contentTitle: SEED_CMS_CONTENTS.find((x) => x.id === c.contentId)?.title ?? null,
+}));
 export const mockCmsRedirects: CmsRedirect[] = [];
 export const mockCmsPushLogs: CmsPushLog[] = [];
-export const mockCmsContentVersions: CmsContentVersion[] = SEED_CMS_CONTENT_VERSIONS.map((version) => ({ ...version, snapshot: { ...version.snapshot } }));
+export const mockCmsContentVersions: CmsContentVersion[] = SEED_CMS_CONTENT_VERSIONS.map((version) => ({
+  ...version,
+  snapshot: { ...version.snapshot },
+}));
 export const mockCmsContentOpLogs: CmsContentOpLog[] = [
-  { id: 1, contentId: 1, action: 'created', actionLabel: '创建', detail: null, operatorId: 1, operatorName: 'admin', createdAt: '2024-01-01 09:00:00' },
-  { id: 2, contentId: 1, action: 'published', actionLabel: '发布', detail: null, operatorId: 1, operatorName: 'admin', createdAt: '2024-01-01 10:00:00' },
+  {
+    id: 1,
+    contentId: 1,
+    action: 'created',
+    actionLabel: '创建',
+    detail: null,
+    operatorId: 1,
+    operatorName: 'admin',
+    createdAt: '2024-01-01 09:00:00',
+  },
+  {
+    id: 2,
+    contentId: 1,
+    action: 'published',
+    actionLabel: '发布',
+    detail: null,
+    operatorId: 1,
+    operatorName: 'admin',
+    createdAt: '2024-01-01 10:00:00',
+  },
 ];
 
 export const getNextCmsAdSlotId = nextIdFactory(nextIdFrom(mockCmsAdSlots));
@@ -111,9 +224,10 @@ export function buildMockAnswerDetails(
 
 export const mockCmsInteractionResponses: CmsInteractionResponse[] = SEED_CMS_INTERACTION_RESPONSES.map((response) => {
   const answers = Object.fromEntries(
-    SEED_CMS_INTERACTION_ANSWERS
-      .filter((answer) => answer.responseId === response.id)
-      .map((answer) => [String(answer.questionId), answer.value]),
+    SEED_CMS_INTERACTION_ANSWERS.filter((answer) => answer.responseId === response.id).map((answer) => [
+      String(answer.questionId),
+      answer.value,
+    ]),
   );
   const interaction = SEED_CMS_INTERACTIONS.find((item) => item.id === response.interactionId);
   return {
@@ -192,15 +306,14 @@ export const getNextCmsPageId = nextIdFactory(nextIdFrom(mockCmsPages));
 export const mockCmsWidgets: CmsWidget[] = SEED_CMS_WIDGETS.map((widget) => ({
   ...widget,
   draftData: { items: widget.draftData.items.map((item) => ({ ...item })) },
-  publishedData: widget.publishedData
-    ? { items: widget.publishedData.items.map((item) => ({ ...item })) }
-    : null,
+  publishedData: widget.publishedData ? { items: widget.publishedData.items.map((item) => ({ ...item })) } : null,
 }));
 export const mockCmsWidgetRefs: CmsWidgetRef[] = SEED_CMS_WIDGET_REFS.map((ref) => ({
   ...ref,
-  ownerName: ref.ownerType === 'page'
-    ? mockCmsPages.find((page) => page.id === ref.ownerId)?.name ?? null
-    : mockCmsSites.find((site) => site.id === ref.ownerId)?.name ?? null,
+  ownerName:
+    ref.ownerType === 'page'
+      ? (mockCmsPages.find((page) => page.id === ref.ownerId)?.name ?? null)
+      : (mockCmsSites.find((site) => site.id === ref.ownerId)?.name ?? null),
 }));
 export const getNextCmsWidgetId = nextIdFactory(nextIdFrom(mockCmsWidgets));
 export const getNextCmsWidgetRefId = nextIdFactory(nextIdFrom(mockCmsWidgetRefs));

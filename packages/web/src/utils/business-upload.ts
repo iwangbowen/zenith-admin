@@ -4,7 +4,12 @@
  */
 import type { UploadSessionInit, UploadSessionStatus } from '@zenith/shared/platform';
 import { ApiError } from '@/lib/query';
-import { CHUNK_SIZE, CHUNKED_UPLOAD_CANCELLED, uploadChunksToSession, type ChunkedUploadChannel } from './chunked-upload';
+import {
+  CHUNK_SIZE,
+  CHUNKED_UPLOAD_CANCELLED,
+  uploadChunksToSession,
+  type ChunkedUploadChannel,
+} from './chunked-upload';
 import { directMultipartUpload, type DirectUploadChannel } from './direct-multipart-upload';
 import { request } from './request';
 import { scopedStorageKey } from './storage';
@@ -63,7 +68,10 @@ async function probeCheckpoint<TFile>(
     if (checkpoint.mode === 'browser-direct') {
       return await endpoints.direct.status(checkpoint.uploadId);
     }
-    const body = await request.get<UploadSessionStatus>(endpoints.proxy.status(checkpoint.uploadId), { silent: true, signal });
+    const body = await request.get<UploadSessionStatus>(endpoints.proxy.status(checkpoint.uploadId), {
+      silent: true,
+      signal,
+    });
     return body.code === 0 ? body.data : null;
   } catch (error) {
     if (error instanceof ApiError && error.code === 404) return null;
@@ -82,24 +90,33 @@ export async function uploadBusinessFile<TFile>(options: BusinessUploadOptions<T
     if (status?.status === 'uploading') {
       return saved.mode === 'browser-direct'
         ? directMultipartUpload<TFile>({
-          file,
-          endpoints: { ...endpoints.direct, init: async () => { throw new Error('续传会话已存在'); } },
-          session: {
-            uploadId: status.uploadId,
-            chunkSize: status.chunkSize,
-            totalChunks: status.totalChunks,
-            received: status.received,
-          },
-          resumeKey: key,
-          onProgress,
-          signal,
-        })
-        : uploadChunksToSession<TFile>(file, {
-          uploadId: status.uploadId,
-          chunkSize: status.chunkSize,
-          totalChunks: status.totalChunks,
-          received: status.received,
-        }, { endpoints: endpoints.proxy, resumeKey: key, onProgress, signal });
+            file,
+            endpoints: {
+              ...endpoints.direct,
+              init: async () => {
+                throw new Error('续传会话已存在');
+              },
+            },
+            session: {
+              uploadId: status.uploadId,
+              chunkSize: status.chunkSize,
+              totalChunks: status.totalChunks,
+              received: status.received,
+            },
+            resumeKey: key,
+            onProgress,
+            signal,
+          })
+        : uploadChunksToSession<TFile>(
+            file,
+            {
+              uploadId: status.uploadId,
+              chunkSize: status.chunkSize,
+              totalChunks: status.totalChunks,
+              received: status.received,
+            },
+            { endpoints: endpoints.proxy, resumeKey: key, onProgress, signal },
+          );
     }
     if (status?.status === 'completing') throw new Error('上一次上传正在服务端合并中，请稍后重试');
     localStorage.removeItem(key);
@@ -112,7 +129,10 @@ export async function uploadBusinessFile<TFile>(options: BusinessUploadOptions<T
     mimeType: file.type || undefined,
     chunkSize: CHUNK_SIZE,
   });
-  localStorage.setItem(key, JSON.stringify({ uploadId: session.uploadId, mode: session.mode } satisfies BusinessResumeCheckpoint));
+  localStorage.setItem(
+    key,
+    JSON.stringify({ uploadId: session.uploadId, mode: session.mode } satisfies BusinessResumeCheckpoint),
+  );
 
   if (session.mode === 'browser-direct') {
     return directMultipartUpload<TFile>({

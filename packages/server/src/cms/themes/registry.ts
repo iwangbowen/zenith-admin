@@ -71,16 +71,25 @@ export function resolveListTemplate(theme: CmsTheme, name: string | null | undef
   if (name) {
     const variant = theme.extraListTemplates?.[name];
     if (variant) return variant.component;
-    warnOnce(`${theme.code}:list:${name}`, `[CMS] 列表模板 "${name}" 在主题 "${theme.code}" 中不存在，已回退主题默认模板`);
+    warnOnce(
+      `${theme.code}:list:${name}`,
+      `[CMS] 列表模板 "${name}" 在主题 "${theme.code}" 中不存在，已回退主题默认模板`,
+    );
   }
   return theme.templates.list;
 }
 
-export function resolveDetailTemplate(theme: CmsTheme, name: string | null | undefined): ComponentType<CmsDetailContext> {
+export function resolveDetailTemplate(
+  theme: CmsTheme,
+  name: string | null | undefined,
+): ComponentType<CmsDetailContext> {
   if (name) {
     const variant = theme.extraDetailTemplates?.[name];
     if (variant) return variant.component;
-    warnOnce(`${theme.code}:detail:${name}`, `[CMS] 详情模板 "${name}" 在主题 "${theme.code}" 中不存在，已回退主题默认模板`);
+    warnOnce(
+      `${theme.code}:detail:${name}`,
+      `[CMS] 详情模板 "${name}" 在主题 "${theme.code}" 中不存在，已回退主题默认模板`,
+    );
   }
   return theme.templates.detail;
 }
@@ -130,7 +139,11 @@ export function resolveThemeWidgetRenderer(code: string, type: CmsWidgetType, ke
 
 /** 按字段类型宽容解析单个主题参数值；非法值回退 undefined（走默认值） */
 function isThemeLinkField(field: CmsThemeSettingField): boolean {
-  return field.fieldType === 'image' || field.name === 'serviceLinks' || /(?:url|link|logo|favicon|poster|image)$/i.test(field.name);
+  return (
+    field.fieldType === 'image' ||
+    field.name === 'serviceLinks' ||
+    /(?:url|link|logo|favicon|poster|image)$/i.test(field.name)
+  );
 }
 
 function parseThemeConfigValue(field: CmsThemeSettingField, raw: unknown): unknown {
@@ -158,10 +171,15 @@ function parseThemeConfigValue(field: CmsThemeSettingField, raw: unknown): unkno
       // text / textarea / color / image：非空字符串
       if (typeof raw !== 'string' || raw.trim() === '') return undefined;
       if (isThemeLinkField(field) && field.name === 'serviceLinks') {
-        return raw.split(/\r?\n/).filter((line) => {
-          const [, url] = line.split('|', 2);
-          return url ? isDirectCmsHref(url.trim()) : false;
-        }).join('\n') || undefined;
+        return (
+          raw
+            .split(/\r?\n/)
+            .filter((line) => {
+              const [, url] = line.split('|', 2);
+              return url ? isDirectCmsHref(url.trim()) : false;
+            })
+            .join('\n') || undefined
+        );
       }
       return isThemeLinkField(field) ? (isDirectCmsHref(raw) ? raw.trim() : undefined) : raw;
   }
@@ -171,7 +189,10 @@ function parseThemeConfigValue(field: CmsThemeSettingField, raw: unknown): unkno
  * 解析站点主题参数：settingsSchema 默认值 ⊕ settings.themeConfig（按字段类型宽容解析）。
  * 渲染上下文 site.themeConfig 由此产出，模板无需自行处理缺省与类型。
  */
-export function resolveThemeConfig(themeCode: string, settings: Record<string, unknown> | null | undefined): Record<string, unknown> {
+export function resolveThemeConfig(
+  themeCode: string,
+  settings: Record<string, unknown> | null | undefined,
+): Record<string, unknown> {
   const schema = getThemeSettingsSchema(themeCode);
   const raw = (settings?.themeConfig ?? {}) as Record<string, unknown>;
   const out: Record<string, unknown> = {};

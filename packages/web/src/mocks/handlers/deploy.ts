@@ -15,7 +15,14 @@ import { mockDateTime } from '@/mocks/utils/date';
 import { badRequest } from '@/mocks/utils/handlers';
 import { filterByKeyword, matchesFilter, withinDateRange } from '@/mocks/utils/filter';
 import { mockClientApps } from '../data/app-releases';
-import { getNextDeployTargetId, mockDeployReleases, mockDeployRunHosts, mockDeployRunLogs, mockDeployRuns, mockDeployTargets } from '../data/deploy';
+import {
+  getNextDeployTargetId,
+  mockDeployReleases,
+  mockDeployRunHosts,
+  mockDeployRunLogs,
+  mockDeployRuns,
+  mockDeployTargets,
+} from '../data/deploy';
 
 /** 主机基本信息与 ops-hosts mock 对齐（那边的数组是模块私有，这里只需展示字段） */
 const MOCK_HOSTS: Record<number, { hostName: string; host: string }> = {
@@ -28,7 +35,10 @@ function hostsFromIds(hostIds: number[], existing: DeployTargetHost[] = []): Dep
     const keep = existing.find((h) => h.hostId === hostId);
     const info = MOCK_HOSTS[hostId] ?? { hostName: `主机 #${hostId}`, host: '10.0.0.0' };
     return {
-      hostId, order, hostEnabled: true, ...info,
+      hostId,
+      order,
+      hostEnabled: true,
+      ...info,
       currentVersion: keep?.currentVersion ?? null,
       currentReleaseName: keep?.currentReleaseName ?? null,
       currentSince: keep?.currentSince ?? null,
@@ -42,17 +52,21 @@ export const deployHandlers = [
     let list = mockDeployTargets;
     if (query.appId !== undefined) list = list.filter((t) => t.appId === query.appId);
     if (query.enabled !== undefined) list = list.filter((t) => t.enabled === query.enabled);
-    if (query.keyword) list = filterByKeyword(list, query.keyword, [(t) => t.name, (t) => t.appName ?? '', (t) => t.appKey ?? '']);
+    if (query.keyword)
+      list = filterByKeyword(list, query.keyword, [(t) => t.name, (t) => t.appName ?? '', (t) => t.appKey ?? '']);
     return ok(list);
   }),
 
-  mock(deployTargetContract.detail, ({ params, ok }) => ok(requireItem(mockDeployTargets, params.id, '部署目标不存在', { status: 404 }))),
+  mock(deployTargetContract.detail, ({ params, ok }) =>
+    ok(requireItem(mockDeployTargets, params.id, '部署目标不存在', { status: 404 })),
+  ),
 
   mock(deployTargetContract.create, ({ body, ok }) => {
     const app = mockClientApps.find((a) => a.id === body.appId);
     if (!app) return badRequest('应用不存在');
     if (app.kind !== 'service') return badRequest('只有服务端应用（kind = service）可以配置部署目标');
-    if (mockDeployTargets.some((t) => t.appId === body.appId && t.name === body.name)) return badRequest('该应用下已存在同名部署目标');
+    if (mockDeployTargets.some((t) => t.appId === body.appId && t.name === body.name))
+      return badRequest('该应用下已存在同名部署目标');
     const now = mockDateTime();
     const { hostIds, ...rest } = body;
     const target: DeployTarget = {
@@ -64,7 +78,12 @@ export const deployHandlers = [
       serviceName: rest.serviceName ?? null,
       remark: rest.remark ?? null,
       scripts: { beforeSwitch: rest.scripts.beforeSwitch ?? null, restart: rest.scripts.restart ?? null },
-      healthCheck: { ...rest.healthCheck, url: rest.healthCheck.url ?? null, port: rest.healthCheck.port ?? null, command: rest.healthCheck.command ?? null },
+      healthCheck: {
+        ...rest.healthCheck,
+        url: rest.healthCheck.url ?? null,
+        port: rest.healthCheck.port ?? null,
+        command: rest.healthCheck.command ?? null,
+      },
       hosts: hostsFromIds(hostIds),
       lastRun: null,
       createdAt: now,
@@ -79,7 +98,13 @@ export const deployHandlers = [
     const { hostIds, scripts, healthCheck, ...rest } = body;
     Object.assign(target, Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== undefined)));
     if (scripts) target.scripts = { beforeSwitch: scripts.beforeSwitch ?? null, restart: scripts.restart ?? null };
-    if (healthCheck) target.healthCheck = { ...healthCheck, url: healthCheck.url ?? null, port: healthCheck.port ?? null, command: healthCheck.command ?? null };
+    if (healthCheck)
+      target.healthCheck = {
+        ...healthCheck,
+        url: healthCheck.url ?? null,
+        port: healthCheck.port ?? null,
+        command: healthCheck.command ?? null,
+      };
     if (hostIds) target.hosts = hostsFromIds(hostIds, target.hosts);
     target.updatedAt = mockDateTime();
     return ok(target, '已更新');
@@ -100,7 +125,12 @@ export const deployHandlers = [
     if (query.appId !== undefined) list = list.filter((r) => r.appId === query.appId);
     if (query.targetId !== undefined) list = list.filter((r) => r.targetId === query.targetId);
     list = list.filter((r) => matchesFilter(r.kind, query.kind) && matchesFilter(r.status, query.status));
-    if (query.keyword) list = filterByKeyword(list, query.keyword, [(r) => r.version ?? '', (r) => r.remark ?? '', (r) => r.releaseName ?? '']);
+    if (query.keyword)
+      list = filterByKeyword(list, query.keyword, [
+        (r) => r.version ?? '',
+        (r) => r.remark ?? '',
+        (r) => r.releaseName ?? '',
+      ]);
     list = list.filter((r) => withinDateRange(r.createdAt, query.startTime, query.endTime));
     return ok(paginate(list.map(({ snapshot: _s, hosts: _h, ...brief }) => brief)));
   }),
@@ -125,7 +155,9 @@ export const deployHandlers = [
     if (query.hostId !== undefined) list = list.filter((r) => r.hostId === query.hostId);
     if (!query.includeRemoved) list = list.filter((r) => r.removedAt === null);
     if (query.keyword) list = filterByKeyword(list, query.keyword, [(r) => r.version, (r) => r.releaseName]);
-    const sorted = [...list].sort((a, b) => Number(b.isCurrent) - Number(a.isCurrent) || b.releaseName.localeCompare(a.releaseName));
+    const sorted = [...list].sort(
+      (a, b) => Number(b.isCurrent) - Number(a.isCurrent) || b.releaseName.localeCompare(a.releaseName),
+    );
     return ok(paginate(sorted));
   }),
 ];

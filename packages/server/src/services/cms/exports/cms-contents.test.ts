@@ -12,10 +12,12 @@ vi.mock('../../../db/index', () => ({
   db: { select: vi.fn(), $count: vi.fn(), query: {}, transaction: vi.fn(), execute: vi.fn() },
   readSnapshot: vi.fn(),
 }));
-vi.mock('../../../lib/redis', () => ({ default: { get: vi.fn(), set: vi.fn(), del: vi.fn(), scan: vi.fn(), incrby: vi.fn(), hgetall: vi.fn() } }));
+vi.mock('../../../lib/redis', () => ({
+  default: { get: vi.fn(), set: vi.fn(), del: vi.fn(), scan: vi.fn(), incrby: vi.fn(), hgetall: vi.fn() },
+}));
 vi.mock('../../../lib/logger', () => ({ default: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() } }));
 vi.mock('../../../lib/context', async (importOriginal) => ({
-  ...await importOriginal<typeof import('../../../lib/context')>(),
+  ...(await importOriginal<typeof import('../../../lib/context')>()),
   currentUser: vi.fn(() => ({ userId: 7, username: 'editor', roles: [], tenantId: null })),
   currentUserOrNull: vi.fn(() => ({ userId: 7, username: 'editor', roles: [], tenantId: null })),
 }));

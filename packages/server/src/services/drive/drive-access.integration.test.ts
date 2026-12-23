@@ -19,8 +19,16 @@ afterAll(() => client.end());
 describe.skipIf(process.env.DRIVE_DB_TESTS !== '1')('drive ACL PostgreSQL parity', () => {
   it('uses the same role matrix for SQL visibility, totals and resolved roles', async () => {
     await testDb.transaction(async (executor) => {
-      for (const table of ['drive_nodes', 'drive_spaces', 'drive_space_members', 'drive_node_permissions', 'departments']) {
-        await executor.execute(sql.raw(`CREATE TEMP TABLE ${table} ON COMMIT DROP AS SELECT * FROM public.${table} WITH NO DATA`));
+      for (const table of [
+        'drive_nodes',
+        'drive_spaces',
+        'drive_space_members',
+        'drive_node_permissions',
+        'departments',
+      ]) {
+        await executor.execute(
+          sql.raw(`CREATE TEMP TABLE ${table} ON COMMIT DROP AS SELECT * FROM public.${table} WITH NO DATA`),
+        );
       }
       await executor.execute(sql`
         INSERT INTO drive_spaces (id, type, owner_id, default_member_role, status)
@@ -37,15 +45,32 @@ describe.skipIf(process.env.DRIVE_DB_TESTS !== '1')('drive ACL PostgreSQL parity
           (6, 'user', 10, 'manager', null), (7, 'user', 10, 'manager', now() - interval '1 second')
       `);
       const subjects: DriveSubjectSet = {
-        userId: 10, user: new Set([10]), role: new Set([30]), department: new Set(),
-        user_group: new Set(), departmentId: null, isAdmin: false,
+        userId: 10,
+        user: new Set([10]),
+        role: new Set([30]),
+        department: new Set(),
+        user_group: new Set(),
+        departmentId: null,
+        isAdmin: false,
       };
       const nodes = await executor.select().from(schema.driveNodes).orderBy(schema.driveNodes.id);
       const roles = await resolveNodeRoles(nodes, subjects, executor);
-      expect(nodes.map((n) => roles.get(n.id)?.role)).toEqual(['viewer', 'downloader', 'downloader', 'editor', 'manager', null, null]);
+      expect(nodes.map((n) => roles.get(n.id)?.role)).toEqual([
+        'viewer',
+        'downloader',
+        'downloader',
+        'editor',
+        'manager',
+        null,
+        null,
+      ]);
       for (const role of DRIVE_ROLES) {
         const where = visibleNodeCondition(subjects, role);
-        const visible = await executor.select({ id: schema.driveNodes.id }).from(schema.driveNodes).where(where).orderBy(schema.driveNodes.id);
+        const visible = await executor
+          .select({ id: schema.driveNodes.id })
+          .from(schema.driveNodes)
+          .where(where)
+          .orderBy(schema.driveNodes.id);
         const expected = nodes.filter((n) => driveRoleAtLeast(roles.get(n.id)?.role, role)).map((n) => n.id);
         expect(visible.map((n) => n.id)).toEqual(expected);
         expect(await executor.$count(schema.driveNodes, where)).toBe(expected.length);
@@ -56,7 +81,9 @@ describe.skipIf(process.env.DRIVE_DB_TESTS !== '1')('drive ACL PostgreSQL parity
 
   it('counts duplicate references and refuses to resurrect a GC tombstone', async () => {
     await testDb.transaction(async (executor) => {
-      await executor.execute(sql`CREATE TEMP TABLE managed_files ON COMMIT DROP AS SELECT * FROM public.managed_files WITH NO DATA`);
+      await executor.execute(
+        sql`CREATE TEMP TABLE managed_files ON COMMIT DROP AS SELECT * FROM public.managed_files WITH NO DATA`,
+      );
       const id = '00000000-0000-4000-8000-000000000001';
       await executor.execute(sql`INSERT INTO managed_files (id, ref_count, gc_state, orphaned_at)
         VALUES (${id}, 0, 'orphan', now() - interval '2 days')`);

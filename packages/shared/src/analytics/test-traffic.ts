@@ -4,8 +4,7 @@
  */
 export function isAnalyticsTestEvent(properties: Record<string, unknown> | null | undefined): boolean {
   if (!properties) return false;
-  return properties.test === true
-    || properties.isTest === true
-    || properties.$test === true
-    || properties.traffic === 'test';
+  return (
+    properties.test === true || properties.isTest === true || properties.$test === true || properties.traffic === 'test'
+  );
 }

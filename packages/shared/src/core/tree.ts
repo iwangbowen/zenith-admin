@@ -22,7 +22,10 @@ export function buildTree<T extends { children?: T[] }>(list: readonly T[], opti
     const seen = new Set<unknown>();
     let cursor: unknown = getId(node);
     while (cursor != null && map.has(cursor)) {
-      if (seen.has(cursor)) { cycleBreakers.add(cursor); break; }
+      if (seen.has(cursor)) {
+        cycleBreakers.add(cursor);
+        break;
+      }
       seen.add(cursor);
       cursor = getParentId(map.get(cursor)!);
     }
@@ -50,7 +53,9 @@ export function mapTree<T extends { children?: T[] }, R extends { children?: R[]
   nodes: readonly T[],
   map: (node: T) => Omit<R, 'children'>,
 ): R[] {
-  return nodes.map((node) => ({ ...map(node), children: node.children ? mapTree(node.children, map) : undefined }) as R);
+  return nodes.map(
+    (node) => ({ ...map(node), children: node.children ? mapTree(node.children, map) : undefined }) as R,
+  );
 }
 
 /** 树 → 先序平铺列表（父节点在其子树之前），节点原样返回不拷贝；用于树形下拉源的查找 / 计数 */

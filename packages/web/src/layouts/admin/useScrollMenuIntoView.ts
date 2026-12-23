@@ -36,8 +36,13 @@ export function useScrollMenuIntoView(
       const relTop = offsetTop - container.scrollTop;
       const centerRatio = (relTop + height / 2) / container.clientHeight;
       // 已完整可见且落在中部舒适区（20%~80%）则不滚动，避免相邻菜单之间来回抖动
-      if (relTop >= SAFE_TOP && relTop + height <= container.clientHeight - SAFE_BOTTOM
-        && centerRatio >= 0.2 && centerRatio <= 0.8) return;
+      if (
+        relTop >= SAFE_TOP &&
+        relTop + height <= container.clientHeight - SAFE_BOTTOM &&
+        centerRatio >= 0.2 &&
+        centerRatio <= 0.8
+      )
+        return;
       const target = Math.min(Math.max(offsetTop - (container.clientHeight - height) / 2, 0), maxScroll);
       if (Math.abs(target - container.scrollTop) < 2) return;
       container.scrollTo({ top: target, behavior: reduceMotion ? 'auto' : 'smooth' });
@@ -59,7 +64,10 @@ export function useScrollMenuIntoView(
       // 用「选中项绝对位置 + 内容总高」判定布局是否稳定（不受自身平滑滚动影响）
       const key = `${Math.round(offsetTop)}|${container.scrollHeight}`;
       if (key === prevKey) stableFrames += 1;
-      else { prevKey = key; stableFrames = 0; }
+      else {
+        prevKey = key;
+        stableFrames = 0;
+      }
       if (stableFrames >= 2 && key !== settledKey) {
         settledKey = key;
         settle(container, el, offsetTop);

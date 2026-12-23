@@ -21,13 +21,16 @@ class DrizzleLogger implements Logger {
 }
 
 const dbRole = config.roles?.worker ? (config.roles.api ? 'all' : 'worker') : 'api';
-const client = instrumentPostgresClient(createPgClient(config.databaseUrl, {
-  max: config.database.maxConnections,
-  idle_timeout: config.database.idleTimeoutSeconds,
-  connect_timeout: config.database.connectTimeoutSeconds,
-  connection: { application_name: `zenith-${dbRole}-${process.pid}` },
-  ssl: config.database.ssl,
-}), config.log.sql ? undefined : runWithTransactionDriver);
+const client = instrumentPostgresClient(
+  createPgClient(config.databaseUrl, {
+    max: config.database.maxConnections,
+    idle_timeout: config.database.idleTimeoutSeconds,
+    connect_timeout: config.database.connectTimeoutSeconds,
+    connection: { application_name: `zenith-${dbRole}-${process.pid}` },
+    ssl: config.database.ssl,
+  }),
+  config.log.sql ? undefined : runWithTransactionDriver,
+);
 
 const rawDb = drizzle(client, {
   schema,
@@ -63,7 +66,11 @@ function injectOnUpdate(table: unknown, data: unknown): unknown {
   return { updatedBy: userId, ...(data as object) };
 }
 
-type AnyBuilder = { values?: (...args: unknown[]) => unknown; set?: (...args: unknown[]) => unknown; onConflictDoUpdate?: (...args: unknown[]) => unknown };
+type AnyBuilder = {
+  values?: (...args: unknown[]) => unknown;
+  set?: (...args: unknown[]) => unknown;
+  onConflictDoUpdate?: (...args: unknown[]) => unknown;
+};
 
 function wrapInsertReturn(insert: AnyBuilder, table: unknown): AnyBuilder {
   // 同时拦截 .onConflictDoUpdate({ set })：冲突时也注入 updated_by
@@ -104,11 +111,15 @@ function wrapExecutor<T extends object>(executor: T): T {
       }
       if (prop === 'transaction' && typeof value === 'function') {
         return (cb: (tx: object) => unknown, ...rest: unknown[]) =>
-          value.call(target, (tx: object) => {
-            const wrapped = wrapExecutor(tx);
-            bindTransactionDriver(wrapped);
-            return cb(wrapped);
-          }, ...rest);
+          value.call(
+            target,
+            (tx: object) => {
+              const wrapped = wrapExecutor(tx);
+              bindTransactionDriver(wrapped);
+              return cb(wrapped);
+            },
+            ...rest,
+          );
       }
       return typeof value === 'function' ? value.bind(target) : value;
     },
@@ -126,7 +137,9 @@ export function withDbExecutor<T>(executor: DbTransaction, fn: () => Promise<T>)
   return executorScope.run(executor, fn);
 }
 /** Runtime writes such as telemetry must not inherit a read-only publication transaction. */
-export function withoutDbExecutor<T>(fn: () => T): T { return executorScope.exit(fn); }
+export function withoutDbExecutor<T>(fn: () => T): T {
+  return executorScope.exit(fn);
+}
 
 export const db = new Proxy(auditedDb, {
   get(target, property, receiver) {

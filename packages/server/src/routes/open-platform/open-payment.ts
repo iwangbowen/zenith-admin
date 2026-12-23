@@ -6,11 +6,7 @@ import { openPaymentContract } from '@zenith/shared/payment';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
 import { idempotencyGuard } from '../../middleware/idempotency';
-import {
-  requireOpenScope,
-  requireOpenSignatureChannel,
-  type OpenPrincipal,
-} from '../../middleware/open-gateway';
+import { requireOpenScope, requireOpenSignatureChannel, type OpenPrincipal } from '../../middleware/open-gateway';
 import { getClientIp } from '../../lib/request-helpers';
 import {
   cancelOpenPaymentIntent,
@@ -47,20 +43,24 @@ const createIntentRoute = defineContractRoute(openPaymentContract.createIntent, 
     requireOpenScope(OPEN_PAYMENT_SCOPES.createIntent),
     idempotencyGuard({ ttlSeconds: 300, autoFingerprint: false }),
   ],
-  handler: async (c) => c.json(okBody(await createOpenPaymentIntent({
-    principal: principalOf(c),
-    data: c.req.valid('json'),
-    idempotencyKey: c.req.valid('header')['x-idempotency-key'],
-    clientIp: getClientIp(c),
-  }), '支付意图已创建'), 200),
+  handler: async (c) =>
+    c.json(
+      okBody(
+        await createOpenPaymentIntent({
+          principal: principalOf(c),
+          data: c.req.valid('json'),
+          idempotencyKey: c.req.valid('header')['x-idempotency-key'],
+          clientIp: getClientIp(c),
+        }),
+        '支付意图已创建',
+      ),
+      200,
+    ),
 });
 
 const getIntentRoute = defineContractRoute(openPaymentContract.intentDetail, {
   middleware: [requireOpenScope(OPEN_PAYMENT_SCOPES.intentDetail)],
-  handler: async (c) => c.json(okBody(await getOpenPaymentIntent(
-    principalOf(c),
-    c.req.valid('param').paymentNo,
-  )), 200),
+  handler: async (c) => c.json(okBody(await getOpenPaymentIntent(principalOf(c), c.req.valid('param').paymentNo)), 200),
 });
 
 const getIntentByBusinessRoute = defineContractRoute(openPaymentContract.intentByBusiness, {
@@ -70,7 +70,8 @@ const getIntentByBusinessRoute = defineContractRoute(openPaymentContract.intentB
 
 const cancelIntentRoute = defineContractRoute(openPaymentContract.cancelIntent, {
   middleware: [requireOpenSignatureChannel, requireOpenScope(OPEN_PAYMENT_SCOPES.cancelIntent)],
-  handler: async (c) => c.json(okBody(await cancelOpenPaymentIntent(principalOf(c), c.req.valid('param').paymentNo)), 200),
+  handler: async (c) =>
+    c.json(okBody(await cancelOpenPaymentIntent(principalOf(c), c.req.valid('param').paymentNo)), 200),
 });
 
 const createRefundRoute = defineContractRoute(openPaymentContract.createRefund, {
@@ -79,19 +80,23 @@ const createRefundRoute = defineContractRoute(openPaymentContract.createRefund, 
     requireOpenScope(OPEN_PAYMENT_SCOPES.createRefund),
     idempotencyGuard({ ttlSeconds: 300, autoFingerprint: false }),
   ],
-  handler: async (c) => c.json(okBody(await createOpenPaymentRefund({
-    principal: principalOf(c),
-    data: c.req.valid('json'),
-    idempotencyKey: c.req.valid('header')['x-idempotency-key'],
-  }), '退款已受理'), 200),
+  handler: async (c) =>
+    c.json(
+      okBody(
+        await createOpenPaymentRefund({
+          principal: principalOf(c),
+          data: c.req.valid('json'),
+          idempotencyKey: c.req.valid('header')['x-idempotency-key'],
+        }),
+        '退款已受理',
+      ),
+      200,
+    ),
 });
 
 const getRefundRoute = defineContractRoute(openPaymentContract.refundDetail, {
   middleware: [requireOpenScope(OPEN_PAYMENT_SCOPES.refundDetail)],
-  handler: async (c) => c.json(okBody(await getOpenPaymentRefund(
-    principalOf(c),
-    c.req.valid('param').refundNo,
-  )), 200),
+  handler: async (c) => c.json(okBody(await getOpenPaymentRefund(principalOf(c), c.req.valid('param').refundNo)), 200),
 });
 
 const capabilitiesRoute = defineContractRoute(openPaymentContract.capabilities, {
@@ -110,10 +115,16 @@ router.openapiRoutes([
 ] as const);
 
 /** 供 API 调试台展示的端点目录，由契约派生 */
-export const OPEN_PAYMENT_ENDPOINTS: Array<{ method: string; path: string; summary: string; scope: string | null }> =
-  (Object.keys(OPEN_PAYMENT_SCOPES) as Array<keyof typeof OPEN_PAYMENT_SCOPES>).map((name) => {
-    const operation = openPaymentContract[name];
-    return { method: operation.method.toUpperCase(), path: operation.fullPath, summary: operation.summary, scope: OPEN_PAYMENT_SCOPES[name] };
-  });
+export const OPEN_PAYMENT_ENDPOINTS: Array<{ method: string; path: string; summary: string; scope: string | null }> = (
+  Object.keys(OPEN_PAYMENT_SCOPES) as Array<keyof typeof OPEN_PAYMENT_SCOPES>
+).map((name) => {
+  const operation = openPaymentContract[name];
+  return {
+    method: operation.method.toUpperCase(),
+    path: operation.fullPath,
+    summary: operation.summary,
+    scope: OPEN_PAYMENT_SCOPES[name],
+  };
+});
 
 export default router;

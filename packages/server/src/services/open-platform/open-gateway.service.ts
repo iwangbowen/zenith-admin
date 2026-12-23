@@ -107,7 +107,9 @@ export function emitOpenAppEvent(app: OpenApiAppContext, type: string, data: Rec
       }
       await db.transaction(async (tx) => {
         await publishOpenEventInTx(tx, {
-          type, clientId: app.clientId, tenantId: app.tenantId,
+          type,
+          clientId: app.clientId,
+          tenantId: app.tenantId,
           businessKey: `gateway:${type}:${app.clientId}:${randomUUID()}`,
           orderingKey: `application:${app.clientId}`,
           subjects: [{ type: 'open-platform.app', key: String(app.id), role: 'primary' }],

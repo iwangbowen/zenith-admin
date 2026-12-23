@@ -4,16 +4,32 @@ import { defineContractRoute } from '../../lib/contract-route';
 import { ErrorResponse, apiResponse, errBody, jsonContent, okBody, validationHook } from '../../lib/openapi-schemas';
 import { supportsRange, rangeContentHeaders } from '../../lib/http-range';
 
-
-
-
-
 import { attachmentDisposition, inlineOrAttachmentDisposition } from '../../lib/content-disposition';
 import { mountCrud } from '../_crud';
 import { lazyService } from '../../lib/lazy-service';
-const { copyDriveNodes, createDriveFolder, deleteDriveNodes, emptyRecycle, listDriveNodes, listRecycleNodes, moveDriveNodes, purgeDriveNodes, restoreDriveNodes } = lazyService(() => import('../../services/drive/drive-nodes.service'));
-const { abortDriveUpload, completeDriveUpload, getDriveUploadStatus, initDriveUpload, precheckDriveUpload, simpleDriveUpload, uploadDriveChunk } = lazyService(() => import('../../services/drive/drive-upload.service'));
-const { listRecentNodes, listSharedWithMe, listStarredNodes, searchDriveNodes } = lazyService(() => import('../../services/drive/drive-views.service'));
+const {
+  copyDriveNodes,
+  createDriveFolder,
+  deleteDriveNodes,
+  emptyRecycle,
+  listDriveNodes,
+  listRecycleNodes,
+  moveDriveNodes,
+  purgeDriveNodes,
+  restoreDriveNodes,
+} = lazyService(() => import('../../services/drive/drive-nodes.service'));
+const {
+  abortDriveUpload,
+  completeDriveUpload,
+  getDriveUploadStatus,
+  initDriveUpload,
+  precheckDriveUpload,
+  simpleDriveUpload,
+  uploadDriveChunk,
+} = lazyService(() => import('../../services/drive/drive-upload.service'));
+const { listRecentNodes, listSharedWithMe, listStarredNodes, searchDriveNodes } = lazyService(
+  () => import('../../services/drive/drive-views.service'),
+);
 const { batchDownloadDriveNodes } = lazyService(() => import('../../services/drive/drive-tasks.service'));
 const { ensureDriveUploadDirectories } = lazyService(() => import('../../services/drive/drive-directories.service'));
 
@@ -166,7 +182,9 @@ const uploadRoute = defineContractRoute(driveNodeContract.upload, {
     const parentRaw = body.parentId ? Number(body.parentId) : null;
     const parentId = parentRaw && Number.isInteger(parentRaw) && parentRaw > 0 ? parentRaw : null;
     const policyRaw = typeof body.conflictPolicy === 'string' ? body.conflictPolicy : 'rename';
-    const conflictPolicy = (DRIVE_UPLOAD_CONFLICT_POLICIES as readonly string[]).includes(policyRaw) ? policyRaw as typeof DRIVE_UPLOAD_CONFLICT_POLICIES[number] : 'rename';
+    const conflictPolicy = (DRIVE_UPLOAD_CONFLICT_POLICIES as readonly string[]).includes(policyRaw)
+      ? (policyRaw as (typeof DRIVE_UPLOAD_CONFLICT_POLICIES)[number])
+      : 'rename';
     const node = await simpleDriveUpload(file as File, { spaceId, parentId, conflictPolicy });
     return c.json(okBody(node, '上传成功'), 200);
   },
@@ -205,32 +223,28 @@ const uploadAbortRoute = defineContractRoute(driveNodeContract.uploadAbort, {
   },
 });
 
-mountCrud(router, driveNodeContract,
-  { list: listDriveNodes },
-  { exclude: ['detail', 'removeBatch'] },
-  [
-    searchRoute,
-    sharedRoute,
-    starredRoute,
-    recentRoute,
-    recycleListRoute,
-    recycleRestoreRoute,
-    recyclePurgeRoute,
-    recycleEmptyRoute,
-    createFolderRoute,
-    moveRoute,
-    copyRoute,
-    batchDeleteRoute,
-    batchDownloadRoute,
-    ensureDirectoriesRoute,
-    precheckRoute,
-    uploadRoute,
-    uploadInitRoute,
-    uploadChunkRoute,
-    uploadCompleteRoute,
-    uploadStatusRoute,
-    uploadAbortRoute,
-  ],
-);
+mountCrud(router, driveNodeContract, { list: listDriveNodes }, { exclude: ['detail', 'removeBatch'] }, [
+  searchRoute,
+  sharedRoute,
+  starredRoute,
+  recentRoute,
+  recycleListRoute,
+  recycleRestoreRoute,
+  recyclePurgeRoute,
+  recycleEmptyRoute,
+  createFolderRoute,
+  moveRoute,
+  copyRoute,
+  batchDeleteRoute,
+  batchDownloadRoute,
+  ensureDirectoriesRoute,
+  precheckRoute,
+  uploadRoute,
+  uploadInitRoute,
+  uploadChunkRoute,
+  uploadCompleteRoute,
+  uploadStatusRoute,
+  uploadAbortRoute,
+]);
 
 export default router;

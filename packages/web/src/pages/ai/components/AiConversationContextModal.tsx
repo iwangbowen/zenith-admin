@@ -17,7 +17,14 @@ interface AiConversationContextModalProps {
 }
 
 /** 管理端「对话上下文」弹窗：AI 审计与 AI 反馈页共用 */
-export function AiConversationContextModal({ visible, loading, context, onClose, targetLabel, targetColor }: Readonly<AiConversationContextModalProps>) {
+export function AiConversationContextModal({
+  visible,
+  loading,
+  context,
+  onClose,
+  targetLabel,
+  targetColor,
+}: Readonly<AiConversationContextModalProps>) {
   return (
     <AppModal
       title={context?.conversationTitle ? `对话上下文 — ${context.conversationTitle}` : '对话上下文'}

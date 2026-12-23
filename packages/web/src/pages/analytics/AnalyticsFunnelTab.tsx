@@ -1,12 +1,34 @@
 /** 转化漏斗：组合页面 / 事件步骤按时间先后分析转化，支持转化窗口、分群对比、配置保存与用户下钻 */
 import { useMemo, useState } from 'react';
-import { Button, Card, Dropdown, Input, InputNumber, Modal, Select, Space, Tag, Toast, Typography } from '@douyinfe/semi-ui';
+import {
+  Button,
+  Card,
+  Dropdown,
+  Input,
+  InputNumber,
+  Modal,
+  Select,
+  Space,
+  Tag,
+  Toast,
+  Typography,
+} from '@douyinfe/semi-ui';
 import { Bookmark, Plus, Target, Trash2 } from 'lucide-react';
 import { DataBar } from '@/components/data-viz/DataBar';
 import { BarChart, chartOptions, makeBarSpec, useChartPalette } from '@/components/charts';
-import { useAnalyzeFunnel, useSavedFunnelReports, useSaveFunnelReport, useDeleteFunnelReport } from '@/hooks/queries/analytics';
+import {
+  useAnalyzeFunnel,
+  useSavedFunnelReports,
+  useSaveFunnelReport,
+  useDeleteFunnelReport,
+} from '@/hooks/queries/analytics';
 import { usePermission } from '@/hooks/usePermission';
-import type { AnalyticsComparison, AnalyticsEnvironment, AnalyticsSavedReport, AnalyticsSegmentPropertyFilter } from '@zenith/shared/analytics';
+import type {
+  AnalyticsComparison,
+  AnalyticsEnvironment,
+  AnalyticsSavedReport,
+  AnalyticsSegmentPropertyFilter,
+} from '@zenith/shared/analytics';
 import { ANALYTICS_SEGMENT_COMPARE_OP_OPTIONS } from '@zenith/shared/analytics';
 import { ComparisonPicker, DrillUsersSheet, isComparisonReady, useDrillSheet } from './AnalyticsComparison';
 import { useBehaviorDays } from './behavior-days-context';
@@ -30,7 +52,13 @@ function buildStepProperties(step: FunnelStepDraft): AnalyticsSegmentPropertyFil
   if (!key) return undefined;
   const op = step.propOp ?? 'eq';
   const raw = step.propValue?.trim() ?? '';
-  const value = op === 'in' ? raw.split(',').map((v) => v.trim()).filter(Boolean) : raw;
+  const value =
+    op === 'in'
+      ? raw
+          .split(',')
+          .map((v) => v.trim())
+          .filter(Boolean)
+      : raw;
   return [{ key, op, value }];
 }
 
@@ -60,7 +88,10 @@ export default function AnalyticsFunnelTab() {
 
   const saveReport = async () => {
     const name = saveName.trim();
-    if (!name) { Toast.warning('请输入报表名称'); return; }
+    if (!name) {
+      Toast.warning('请输入报表名称');
+      return;
+    }
     await saveReportMutation.mutateAsync({
       body: {
         name,
@@ -72,7 +103,15 @@ export default function AnalyticsFunnelTab() {
           conversionWindowHours,
           comparison,
           // 保存为契约口径 properties 数组（与查询/下钻一致），同时保留扁平字段兼容旧配置读取
-          steps: steps.map((step) => ({ label: step.label, pagePath: step.pagePath, eventName: step.eventName, properties: buildStepProperties(step), propKey: step.propKey, propOp: step.propOp, propValue: step.propValue })),
+          steps: steps.map((step) => ({
+            label: step.label,
+            pagePath: step.pagePath,
+            eventName: step.eventName,
+            properties: buildStepProperties(step),
+            propKey: step.propKey,
+            propOp: step.propOp,
+            propValue: step.propValue,
+          })),
         },
       },
     });
@@ -89,26 +128,42 @@ export default function AnalyticsFunnelTab() {
       environment?: AnalyticsEnvironment;
       conversionWindowHours?: number;
       comparison?: AnalyticsComparison;
-      steps?: Array<{ label?: string; pagePath?: string; eventName?: string; propKey?: string; propOp?: AnalyticsSegmentPropertyFilter['op']; propValue?: string; properties?: Array<{ key: string; op: AnalyticsSegmentPropertyFilter['op']; value: unknown }> }>;
+      steps?: Array<{
+        label?: string;
+        pagePath?: string;
+        eventName?: string;
+        propKey?: string;
+        propOp?: AnalyticsSegmentPropertyFilter['op'];
+        propValue?: string;
+        properties?: Array<{ key: string; op: AnalyticsSegmentPropertyFilter['op']; value: unknown }>;
+      }>;
     };
     if (config.days) setDays(config.days);
     setScope({ siteId: config.siteId, appId: config.appId, environment: config.environment });
     setConversionWindowHours(config.conversionWindowHours ?? 72);
     setComparison(config.comparison ?? { type: 'none' });
     if (Array.isArray(config.steps) && config.steps.length >= 2) {
-      setSteps(config.steps.map((s, i) => {
-        // 兼容两种保存格式：契约口径 properties 数组（首条映射为单条件构建器）与历史扁平字段
-        const firstProp = s.properties?.[0];
-        return {
-          id: `step-${Date.now()}-${i}`,
-          label: s.label ?? `步骤 ${i + 1}`,
-          pagePath: s.pagePath,
-          eventName: s.eventName,
-          propKey: s.propKey ?? firstProp?.key,
-          propOp: s.propOp ?? firstProp?.op,
-          propValue: s.propValue ?? (firstProp ? (Array.isArray(firstProp.value) ? firstProp.value.join(',') : String(firstProp.value ?? '')) : undefined),
-        };
-      }));
+      setSteps(
+        config.steps.map((s, i) => {
+          // 兼容两种保存格式：契约口径 properties 数组（首条映射为单条件构建器）与历史扁平字段
+          const firstProp = s.properties?.[0];
+          return {
+            id: `step-${Date.now()}-${i}`,
+            label: s.label ?? `步骤 ${i + 1}`,
+            pagePath: s.pagePath,
+            eventName: s.eventName,
+            propKey: s.propKey ?? firstProp?.key,
+            propOp: s.propOp ?? firstProp?.op,
+            propValue:
+              s.propValue ??
+              (firstProp
+                ? Array.isArray(firstProp.value)
+                  ? firstProp.value.join(',')
+                  : String(firstProp.value ?? '')
+                : undefined),
+          };
+        }),
+      );
     }
     Toast.info(`已加载「${report.name}」`);
   };
@@ -134,7 +189,9 @@ export default function AnalyticsFunnelTab() {
     }
     return (series[0].steps ?? []).map((step, stepIndex) => {
       const row: Record<string, unknown> = { label: step.label };
-      series.forEach((s) => { row[s.key] = s.steps[stepIndex]?.conversionRate ?? 0; });
+      series.forEach((s) => {
+        row[s.key] = s.steps[stepIndex]?.conversionRate ?? 0;
+      });
       return row;
     });
   }, [palette.primary, result?.series]);
@@ -157,22 +214,49 @@ export default function AnalyticsFunnelTab() {
     });
   }, [funnelChartData, palette, result?.series]);
 
-  const funnelSteps = useMemo(() => steps.map((step) => ({
-    label: step.label.trim(),
-    pagePath: step.pagePath?.trim() || undefined,
-    eventName: step.eventName?.trim() || undefined,
-    properties: buildStepProperties(step),
-  })), [steps]);
+  const funnelSteps = useMemo(
+    () =>
+      steps.map((step) => ({
+        label: step.label.trim(),
+        pagePath: step.pagePath?.trim() || undefined,
+        eventName: step.eventName?.trim() || undefined,
+        properties: buildStepProperties(step),
+      })),
+    [steps],
+  );
 
   const analyze = async () => {
-    if (!isComparisonReady(comparison)) { Toast.warning('请至少选择一个对比分群'); return; }
-    await analyzeMutation.mutateAsync({ body: { days, siteId, appId, environment, conversionWindowHours, comparison, steps: funnelSteps } });
+    if (!isComparisonReady(comparison)) {
+      Toast.warning('请至少选择一个对比分群');
+      return;
+    }
+    await analyzeMutation.mutateAsync({
+      body: { days, siteId, appId, environment, conversionWindowHours, comparison, steps: funnelSteps },
+    });
   };
 
   /** 点击某序列某步的「已转化 / 已流失」→ 下钻出具体用户 */
-  const openDrill = (seriesKey: string, seriesLabel: string, stepIndex: number, outcome: 'converted' | 'dropped', stepLabel: string) => {
+  const openDrill = (
+    seriesKey: string,
+    seriesLabel: string,
+    stepIndex: number,
+    outcome: 'converted' | 'dropped',
+    stepLabel: string,
+  ) => {
     drill.open(
-      { type: 'funnel', days, siteId, appId, environment, steps: funnelSteps, conversionWindowHours, comparison, seriesKey, stepIndex, outcome },
+      {
+        type: 'funnel',
+        days,
+        siteId,
+        appId,
+        environment,
+        steps: funnelSteps,
+        conversionWindowHours,
+        comparison,
+        seriesKey,
+        stepIndex,
+        outcome,
+      },
       `${stepLabel} · ${outcome === 'converted' ? '已转化用户' : '流失用户'}`,
       comparison.type === 'none' ? undefined : `对比序列：${seriesLabel}`,
     );
@@ -183,71 +267,137 @@ export default function AnalyticsFunnelTab() {
       <SectionHeader
         title="转化漏斗"
         description="组合页面与事件步骤，按时间先后顺序分析用户转化（支持转化窗口与分群过滤）"
-        extra={<Select value={days} optionList={DAYS_OPTIONS} onChange={(v) => setDays(Number(v))} style={{ width: 120 }} />}
+        extra={
+          <Select value={days} optionList={DAYS_OPTIONS} onChange={(v) => setDays(Number(v))} style={{ width: 120 }} />
+        }
       />
       <Card bodyStyle={{ padding: 16 }}>
         <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginBottom: 14 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-            <Typography.Text type="tertiary" size="small">转化窗口（小时）</Typography.Text>
-            <InputNumber value={conversionWindowHours} min={1} max={720} onChange={(v) => setConversionWindowHours(Number(v) || 72)} style={{ width: 120 }} />
+            <Typography.Text type="tertiary" size="small">
+              转化窗口（小时）
+            </Typography.Text>
+            <InputNumber
+              value={conversionWindowHours}
+              min={1}
+              max={720}
+              onChange={(v) => setConversionWindowHours(Number(v) || 72)}
+              style={{ width: 120 }}
+            />
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-            <Typography.Text type="tertiary" size="small">对比</Typography.Text>
+            <Typography.Text type="tertiary" size="small">
+              对比
+            </Typography.Text>
             <ComparisonPicker value={comparison} onChange={setComparison} />
           </div>
         </div>
         <div style={{ display: 'grid', gap: 10 }}>
           {steps.map((step, index) => (
-            <div key={step.id} style={{ display: 'grid', gridTemplateColumns: '40px minmax(110px, 0.9fr) minmax(120px, 0.9fr) minmax(120px, 0.9fr) minmax(100px, 0.7fr) 84px minmax(100px, 0.7fr) 36px', gap: 8, alignItems: 'center' }}>
+            <div
+              key={step.id}
+              style={{
+                display: 'grid',
+                gridTemplateColumns:
+                  '40px minmax(110px, 0.9fr) minmax(120px, 0.9fr) minmax(120px, 0.9fr) minmax(100px, 0.7fr) 84px minmax(100px, 0.7fr) 36px',
+                gap: 8,
+                alignItems: 'center',
+              }}
+            >
               <Tag color="blue">#{index + 1}</Tag>
-              <Input placeholder="步骤名称" value={step.label} onChange={(value) => updateStep(step.id, { label: value })} />
-              <Input placeholder="页面路径（可选）" value={step.pagePath ?? ''} onChange={(value) => updateStep(step.id, { pagePath: value })} />
-              <Input placeholder="事件名（可选）" value={step.eventName ?? ''} onChange={(value) => updateStep(step.id, { eventName: value })} />
-              <Input placeholder="属性key（可选）" value={step.propKey ?? ''} onChange={(value) => updateStep(step.id, { propKey: value })} />
+              <Input
+                placeholder="步骤名称"
+                value={step.label}
+                onChange={(value) => updateStep(step.id, { label: value })}
+              />
+              <Input
+                placeholder="页面路径（可选）"
+                value={step.pagePath ?? ''}
+                onChange={(value) => updateStep(step.id, { pagePath: value })}
+              />
+              <Input
+                placeholder="事件名（可选）"
+                value={step.eventName ?? ''}
+                onChange={(value) => updateStep(step.id, { eventName: value })}
+              />
+              <Input
+                placeholder="属性key（可选）"
+                value={step.propKey ?? ''}
+                onChange={(value) => updateStep(step.id, { propKey: value })}
+              />
               <Select
                 value={step.propOp ?? 'eq'}
                 optionList={ANALYTICS_SEGMENT_COMPARE_OP_OPTIONS}
                 onChange={(v) => updateStep(step.id, { propOp: v as AnalyticsSegmentPropertyFilter['op'] })}
                 disabled={!step.propKey}
               />
-              <Input placeholder="属性值" value={step.propValue ?? ''} onChange={(value) => updateStep(step.id, { propValue: value })} disabled={!step.propKey} />
-              <Button icon={<Trash2 size={14} />} type="danger" theme="borderless" disabled={steps.length <= 2} onClick={() => removeStep(step.id)} />
+              <Input
+                placeholder="属性值"
+                value={step.propValue ?? ''}
+                onChange={(value) => updateStep(step.id, { propValue: value })}
+                disabled={!step.propKey}
+              />
+              <Button
+                icon={<Trash2 size={14} />}
+                type="danger"
+                theme="borderless"
+                disabled={steps.length <= 2}
+                onClick={() => removeStep(step.id)}
+              />
             </div>
           ))}
         </div>
         <div style={{ display: 'flex', gap: 8, marginTop: 14, flexWrap: 'wrap' }}>
-          <Button icon={<Plus size={14} />} onClick={addStep}>添加步骤</Button>
-          <Button type="primary" icon={<Target size={14} />} loading={loading} disabled={steps.length < 2} onClick={() => void analyze()}>分析</Button>
-          {canManageReports && <Button icon={<Bookmark size={14} />} onClick={() => setSaveVisible(true)}>保存配置</Button>}
+          <Button icon={<Plus size={14} />} onClick={addStep}>
+            添加步骤
+          </Button>
+          <Button
+            type="primary"
+            icon={<Target size={14} />}
+            loading={loading}
+            disabled={steps.length < 2}
+            onClick={() => void analyze()}
+          >
+            分析
+          </Button>
+          {canManageReports && (
+            <Button icon={<Bookmark size={14} />} onClick={() => setSaveVisible(true)}>
+              保存配置
+            </Button>
+          )}
           <Dropdown
             trigger="click"
             position="bottomLeft"
-            render={(
+            render={
               <Dropdown.Menu>
                 {savedReports.length === 0 && <Dropdown.Item disabled>暂无保存的漏斗</Dropdown.Item>}
                 {savedReports.map((report) => (
                   <Dropdown.Item key={report.id}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%' }}>
-                      <span style={{ flex: 1, cursor: 'pointer' }} onClick={() => loadReport(report)}>{report.name}</span>
-                      {canManageReports && <Button
-                        theme="borderless"
-                        type="danger"
-                        size="small"
-                        icon={<Trash2 size={12} />}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          confirmAndDelete({
-                            title: `删除报表「${report.name}」？`,
-                            run: () => deleteReportMutation.mutateAsync({ params: { id: report.id } }),
-                            successMessage: '已删除',
-                          });
-                        }}
-                      />}
+                      <span style={{ flex: 1, cursor: 'pointer' }} onClick={() => loadReport(report)}>
+                        {report.name}
+                      </span>
+                      {canManageReports && (
+                        <Button
+                          theme="borderless"
+                          type="danger"
+                          size="small"
+                          icon={<Trash2 size={12} />}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            confirmAndDelete({
+                              title: `删除报表「${report.name}」？`,
+                              run: () => deleteReportMutation.mutateAsync({ params: { id: report.id } }),
+                              successMessage: '已删除',
+                            });
+                          }}
+                        />
+                      )}
                     </div>
                   </Dropdown.Item>
                 ))}
               </Dropdown.Menu>
-            )}
+            }
           >
             <Button loading={savedReportsQuery.isFetching}>加载配置 ({savedReports.length})</Button>
           </Dropdown>
@@ -264,7 +414,9 @@ export default function AnalyticsFunnelTab() {
         </Modal>
       </Card>
       <Card title="漏斗结果" bodyStyle={{ padding: 16 }}>
-        {!result || result.series.length === 0 ? <ChartPlaceholder loading={loading} description="请配置步骤后点击分析" /> : (
+        {!result || result.series.length === 0 ? (
+          <ChartPlaceholder loading={loading} description="请配置步骤后点击分析" />
+        ) : (
           <div style={{ display: 'grid', gap: 18 }}>
             <BarChart {...funnelBarSpec} options={chartOptions} height={300} />
             {result.series.map((series, seriesIndex) => (
@@ -274,7 +426,13 @@ export default function AnalyticsFunnelTab() {
                     <Space spacing={6} align="center">
                       <span
                         aria-hidden
-                        style={{ width: 8, height: 8, borderRadius: '50%', background: chartColor(seriesIndex, palette.primary), display: 'inline-block' }}
+                        style={{
+                          width: 8,
+                          height: 8,
+                          borderRadius: '50%',
+                          background: chartColor(seriesIndex, palette.primary),
+                          display: 'inline-block',
+                        }}
                       />
                       <Typography.Text strong>{series.label}</Typography.Text>
                     </Space>
@@ -284,16 +442,41 @@ export default function AnalyticsFunnelTab() {
                 </div>
                 {series.steps.map((step, index) => (
                   <div key={`${series.key}-${step.label}-${index}`}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, marginBottom: 6, flexWrap: 'wrap' }}>
+                    <div
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        gap: 12,
+                        marginBottom: 6,
+                        flexWrap: 'wrap',
+                      }}
+                    >
                       <Typography.Text strong>{step.label}</Typography.Text>
                       <Space spacing={8} wrap>
                         <Typography.Text>
-                          {numberText(step.users)} 人 · 总转化 {percentText(step.conversionRate)} · 上步转化 {percentText(step.stepConversionRate)} · 流失 {numberText(step.dropoff)}
-                          {step.averageConversionMs != null ? ` · 平均耗时 ${msToReadable(step.averageConversionMs)}` : ''}
+                          {numberText(step.users)} 人 · 总转化 {percentText(step.conversionRate)} · 上步转化{' '}
+                          {percentText(step.stepConversionRate)} · 流失 {numberText(step.dropoff)}
+                          {step.averageConversionMs != null
+                            ? ` · 平均耗时 ${msToReadable(step.averageConversionMs)}`
+                            : ''}
                         </Typography.Text>
-                        <Button theme="borderless" size="small" disabled={step.users === 0} onClick={() => openDrill(series.key, series.label, index, 'converted', step.label)}>看用户</Button>
+                        <Button
+                          theme="borderless"
+                          size="small"
+                          disabled={step.users === 0}
+                          onClick={() => openDrill(series.key, series.label, index, 'converted', step.label)}
+                        >
+                          看用户
+                        </Button>
                         {index > 0 && (
-                          <Button theme="borderless" size="small" disabled={step.dropoff === 0} onClick={() => openDrill(series.key, series.label, index, 'dropped', step.label)}>看流失</Button>
+                          <Button
+                            theme="borderless"
+                            size="small"
+                            disabled={step.dropoff === 0}
+                            onClick={() => openDrill(series.key, series.label, index, 'dropped', step.label)}
+                          >
+                            看流失
+                          </Button>
                         )}
                       </Space>
                     </div>
@@ -313,7 +496,12 @@ export default function AnalyticsFunnelTab() {
           </div>
         )}
       </Card>
-      <DrillUsersSheet context={drill.context} title={drill.title} description={drill.description} onClose={drill.close} />
+      <DrillUsersSheet
+        context={drill.context}
+        title={drill.title}
+        description={drill.description}
+        onClose={drill.close}
+      />
     </div>
   );
 }

@@ -5,7 +5,9 @@ import { okBody } from '../../../lib/openapi-schemas';
 export const compactAuditData = <T>(items: Array<T | null | undefined>) =>
   items.filter((item): item is T => item != null);
 
-interface BatchOutcome { readonly success: boolean }
+interface BatchOutcome {
+  readonly success: boolean;
+}
 
 /**
  * 批量操作的统一收尾：按 id 列表取审计前 / 后快照（缺失项忽略），执行后以「成功 n 条，失败 m 条」返回

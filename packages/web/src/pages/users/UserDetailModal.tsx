@@ -31,11 +31,7 @@ function DetailField({ label, value }: DetailFieldProps) {
   );
 }
 
-function DetailSection({
-  icon,
-  title,
-  children,
-}: Readonly<{ icon: ReactNode; title: string; children: ReactNode }>) {
+function DetailSection({ icon, title, children }: Readonly<{ icon: ReactNode; title: string; children: ReactNode }>) {
   return (
     <section className="users-detail-section">
       <div className="users-detail-section-title">
@@ -57,7 +53,9 @@ export function UserDetailModal({ userId, visible, onClose }: UserDetailModalPro
         <div className="users-detail-modal">
           {query.isError ? (
             <Empty title="用户详情加载失败" description={query.error.message}>
-              <RefreshButton onClick={() => void query.refetch()} loading={query.isFetching}>重试</RefreshButton>
+              <RefreshButton onClick={() => void query.refetch()} loading={query.isFetching}>
+                重试
+              </RefreshButton>
             </Empty>
           ) : user ? (
             <>
@@ -77,7 +75,8 @@ export function UserDetailModal({ userId, visible, onClose }: UserDetailModalPro
                   <div className="users-detail-username">@{user.username}</div>
                   <div className="users-detail-meta">
                     <span className={`users-detail-presence ${user.isOnline ? 'is-online' : ''}`}>
-                      <span aria-hidden="true" />{user.isOnline ? '在线' : '离线'}
+                      <span aria-hidden="true" />
+                      {user.isOnline ? '在线' : '离线'}
                     </span>
                     <span className="users-detail-meta-divider" aria-hidden="true" />
                     <span>{user.departmentName || '未分配部门'}</span>
@@ -93,8 +92,14 @@ export function UserDetailModal({ userId, visible, onClose }: UserDetailModalPro
                 <DetailSection icon={<UserRound size={15} />} title="基本资料">
                   <DetailField label="昵称" value={user.nickname || EMPTY_PLACEHOLDER} />
                   <DetailField label="性别" value={<DictTag dictCode="user_gender" value={user.gender} />} />
-                  <DetailField label="手机号码" value={<SensitiveText entity="User" id={user.id} field="phone" value={user.phone} />} />
-                  <DetailField label="邮箱" value={<SensitiveText entity="User" id={user.id} field="email" value={user.email} />} />
+                  <DetailField
+                    label="手机号码"
+                    value={<SensitiveText entity="User" id={user.id} field="phone" value={user.phone} />}
+                  />
+                  <DetailField
+                    label="邮箱"
+                    value={<SensitiveText entity="User" id={user.id} field="email" value={user.email} />}
+                  />
                   <DetailField label="出生日期" value={user.birthDate || EMPTY_PLACEHOLDER} />
                 </DetailSection>
 
@@ -102,19 +107,35 @@ export function UserDetailModal({ userId, visible, onClose }: UserDetailModalPro
                   <DetailField label="所属部门" value={user.departmentName || EMPTY_PLACEHOLDER} />
                   <DetailField
                     label="岗位"
-                    value={user.positions?.length ? (
-                      <span className="users-detail-tags">
-                        {user.positions.map((position) => <Tag key={position.id} size="small" color="purple">{position.name}</Tag>)}
-                      </span>
-                    ) : EMPTY_PLACEHOLDER}
+                    value={
+                      user.positions?.length ? (
+                        <span className="users-detail-tags">
+                          {user.positions.map((position) => (
+                            <Tag key={position.id} size="small" color="purple">
+                              {position.name}
+                            </Tag>
+                          ))}
+                        </span>
+                      ) : (
+                        EMPTY_PLACEHOLDER
+                      )
+                    }
                   />
                   <DetailField
                     label="角色"
-                    value={user.roles.length ? (
-                      <span className="users-detail-tags">
-                        {user.roles.map((role) => <Tag key={role.id} size="small" color="blue">{role.name}</Tag>)}
-                      </span>
-                    ) : EMPTY_PLACEHOLDER}
+                    value={
+                      user.roles.length ? (
+                        <span className="users-detail-tags">
+                          {user.roles.map((role) => (
+                            <Tag key={role.id} size="small" color="blue">
+                              {role.name}
+                            </Tag>
+                          ))}
+                        </span>
+                      ) : (
+                        EMPTY_PLACEHOLDER
+                      )
+                    }
                   />
                 </DetailSection>
 
@@ -127,7 +148,9 @@ export function UserDetailModal({ userId, visible, onClose }: UserDetailModalPro
                 </DetailSection>
               </div>
             </>
-          ) : !query.isFetching ? <Empty description="暂无用户信息" /> : null}
+          ) : !query.isFetching ? (
+            <Empty description="暂无用户信息" />
+          ) : null}
         </div>
       </Spin>
     </AppModal>

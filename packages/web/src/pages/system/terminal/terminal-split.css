@@ -82,7 +82,9 @@
   color: var(--color-text-secondary);
   white-space: nowrap;
   user-select: none;
-  transition: color 0.15s, background 0.15s;
+  transition:
+    color 0.15s,
+    background 0.15s;
   position: relative;
   min-width: 0;
 }
@@ -141,7 +143,9 @@
   cursor: pointer;
   color: var(--semi-color-text-2);
   opacity: 0;
-  transition: opacity 0.15s, background 0.15s;
+  transition:
+    opacity 0.15s,
+    background 0.15s;
   padding: 0;
 }
 
@@ -341,7 +345,9 @@
   color: var(--semi-color-text-2);
   background: var(--semi-color-bg-2);
   box-shadow: var(--semi-shadow-elevated);
-  transition: color 0.15s ease, background 0.15s ease;
+  transition:
+    color 0.15s ease,
+    background 0.15s ease;
 }
 
 .terminal-pane__btn:hover {

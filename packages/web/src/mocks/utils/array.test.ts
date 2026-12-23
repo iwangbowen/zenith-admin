@@ -21,10 +21,12 @@ describe('removeWhere', () => {
     const list = ['a', 'b', 'c'];
     const visitedIndexes: number[] = [];
 
-    expect(removeWhere(list, (_item, index) => {
-      visitedIndexes.push(index);
-      return true;
-    })).toBe(3);
+    expect(
+      removeWhere(list, (_item, index) => {
+        visitedIndexes.push(index);
+        return true;
+      }),
+    ).toBe(3);
     expect(visitedIndexes).toEqual([2, 1, 0]);
     expect(list).toEqual([]);
   });

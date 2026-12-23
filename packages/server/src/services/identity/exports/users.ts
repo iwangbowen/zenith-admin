@@ -40,9 +40,16 @@ function normalizeQuery(query: Record<string, unknown>): UsersListFilter {
   };
 }
 
-async function loadUserRows(query: Record<string, unknown>, user: JwtPayload, ctx?: Pick<ExportRuntimeContext, 'rowIds'>): Promise<UserExportRow[]> {
+async function loadUserRows(
+  query: Record<string, unknown>,
+  user: JwtPayload,
+  ctx?: Pick<ExportRuntimeContext, 'rowIds'>,
+): Promise<UserExportRow[]> {
   const ids = ctx?.rowIds?.map(asPositiveInt).filter((id): id is number => id !== undefined && id <= 2_147_483_647);
-  const where = buildWhere(await buildUsersListWhere(normalizeQuery(query), user), ids ? inArray(users.id, ids) : undefined);
+  const where = buildWhere(
+    await buildUsersListWhere(normalizeQuery(query), user),
+    ids ? inArray(users.id, ids) : undefined,
+  );
   const rawList = await findUsersWithRelations({ where, orderBy: users.id });
   const list = mapUsers(rawList);
   return list.map((item) => ({

@@ -41,10 +41,13 @@ describe('tokenizeLogLine', () => {
   });
 
   it('空行不抛错', () => {
-    expect(tokenizeLogLine('')!.map((t) => t.text).join('')).toBe('');
+    expect(
+      tokenizeLogLine('')!
+        .map((t) => t.text)
+        .join(''),
+    ).toBe('');
   });
 });
-
 
 describe('日志原文与资源边界', () => {
   it.each(['[ERROR] failed', '[WARN] retry', '[worker] started'])('保留级别与来源标记的完整文本：%s', (line) => {

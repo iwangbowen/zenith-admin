@@ -37,7 +37,8 @@ export async function asyncTaskScopedWhere(access: AsyncTaskAccess = 'read'): Pr
   const user = currentUser();
   const tenantId = getTenantScopeId(user);
   const write = access === 'manage' || access === 'remove';
-  const canOperate = access !== 'own' && await hasPermission(write ? 'system:async-task:manage' : 'system:async-task:list');
+  const canOperate =
+    access !== 'own' && (await hasPermission(write ? 'system:async-task:manage' : 'system:async-task:list'));
   if (access === 'remove' && !canOperate) return sql`false`;
   const standard = buildWhere(
     notInArray(asyncTasks.taskType, [...CMS_PUBLISH_TASK_TYPES]),

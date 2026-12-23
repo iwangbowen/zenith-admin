@@ -7,7 +7,7 @@ async function workbookBuffer(headers: string[], rows: string[][]) {
   const book = new ExcelJS.Workbook();
   const sheet = book.addWorksheet('导入');
   sheet.addRow(headers);
-  rows.forEach(row => sheet.addRow(row));
+  rows.forEach((row) => sheet.addRow(row));
   return book.xlsx.writeBuffer();
 }
 
@@ -21,7 +21,9 @@ describe('import workbook mapping and inspection', () => {
     const Excel = await import('exceljs');
     const ExcelJS = (Excel as unknown as { default?: typeof Excel }).default ?? Excel;
     const book = new ExcelJS.Workbook();
-    await book.xlsx.load(await buildImportTemplate('用户', [{ key: 'username', header: '用户名', required: true, example: 'demo-user' }]));
+    await book.xlsx.load(
+      await buildImportTemplate('用户', [{ key: 'username', header: '用户名', required: true, example: 'demo-user' }]),
+    );
     expect(book.worksheets[0].getRow(2).getCell(1).value).toBeNull();
     expect(book.getWorksheet('填写说明')?.getCell('B4').value).toBe('demo-user');
   });
@@ -36,11 +38,20 @@ describe('import workbook mapping and inspection', () => {
   });
 
   it('redacts sensitive sample columns and never echoes unmapped source values', async () => {
-    const buffer = await workbookBuffer(['登录名', '初始密码', '自定义秘密'], [['alice', 'Sup3rSecret!', 'hidden-value']]);
-    const inspection = await inspectImportWorkbook(buffer, 'identity.users', [
-      { key: 'username', header: '用户名', aliases: ['登录名'] },
-      { key: 'password', header: '密码', aliases: ['初始密码'], sensitive: true },
-    ], 10, 'users.xlsx');
+    const buffer = await workbookBuffer(
+      ['登录名', '初始密码', '自定义秘密'],
+      [['alice', 'Sup3rSecret!', 'hidden-value']],
+    );
+    const inspection = await inspectImportWorkbook(
+      buffer,
+      'identity.users',
+      [
+        { key: 'username', header: '用户名', aliases: ['登录名'] },
+        { key: 'password', header: '密码', aliases: ['初始密码'], sensitive: true },
+      ],
+      10,
+      'users.xlsx',
+    );
     expect(inspection.sample).toEqual([{ 登录名: 'alice', 初始密码: '••••••', 自定义秘密: '（未映射）' }]);
     expect(JSON.stringify(inspection)).not.toContain('Sup3rSecret!');
     expect(JSON.stringify(inspection)).not.toContain('hidden-value');
@@ -49,8 +60,10 @@ describe('import workbook mapping and inspection', () => {
   it('keeps source column positions when headers contain blank spacer columns', async () => {
     const book = new ExcelJS.Workbook();
     const sheet = book.addWorksheet('导入');
-    sheet.getCell('A1').value = '姓名'; sheet.getCell('C1').value = '联系邮箱';
-    sheet.getCell('A2').value = '张三'; sheet.getCell('C2').value = 'a@example.com';
+    sheet.getCell('A1').value = '姓名';
+    sheet.getCell('C1').value = '联系邮箱';
+    sheet.getCell('A2').value = '张三';
+    sheet.getCell('C2').value = 'a@example.com';
     const buffer = await book.xlsx.writeBuffer();
     const inspection = await inspectImportWorkbook(buffer, 'test', columns, 10, 'test.xlsx');
     expect(inspection.sample[0]).toEqual({ 姓名: '张三', 联系邮箱: 'a@example.com' });
@@ -72,11 +85,29 @@ describe('import workbook mapping and inspection', () => {
     await expect(parseImportWorkbook(missing, columns, 10, 'test.xlsx')).rejects.toThrow('必需列');
   });
   it('counts physical non-empty rows before sample redaction and permits explicit optional-field omission', async () => {
-    const buffer = await workbookBuffer(['姓名', '邮箱', '密码'], [['张三', 'a@example.com', 'secret'], ['', '', '']]);
-    const inspection = await inspectImportWorkbook(buffer, 'test', [...columns, { key: 'password', header: '密码', sensitive: true }], 10, 'test.xlsx');
+    const buffer = await workbookBuffer(
+      ['姓名', '邮箱', '密码'],
+      [
+        ['张三', 'a@example.com', 'secret'],
+        ['', '', ''],
+      ],
+    );
+    const inspection = await inspectImportWorkbook(
+      buffer,
+      'test',
+      [...columns, { key: 'password', header: '密码', sensitive: true }],
+      10,
+      'test.xlsx',
+    );
     expect(inspection.rowCount).toBe(1);
-    expect(await parseImportWorkbook(buffer, columns, 10, 'test.xlsx', { name: '姓名', email: null })).toEqual([{ rowNum: 2, cells: { name: '张三', email: '' } }]);
-    await expect(parseImportWorkbook(buffer, columns, 10, 'test.xlsx', { name: '姓名', email: '姓名' })).rejects.toThrow('同一文件列');
-    await expect(parseImportWorkbook(buffer, columns, 10, 'test.xlsx', { name: '姓名', email: '不存在' })).rejects.toThrow('不存在');
+    expect(await parseImportWorkbook(buffer, columns, 10, 'test.xlsx', { name: '姓名', email: null })).toEqual([
+      { rowNum: 2, cells: { name: '张三', email: '' } },
+    ]);
+    await expect(
+      parseImportWorkbook(buffer, columns, 10, 'test.xlsx', { name: '姓名', email: '姓名' }),
+    ).rejects.toThrow('同一文件列');
+    await expect(
+      parseImportWorkbook(buffer, columns, 10, 'test.xlsx', { name: '姓名', email: '不存在' }),
+    ).rejects.toThrow('不存在');
   });
 });

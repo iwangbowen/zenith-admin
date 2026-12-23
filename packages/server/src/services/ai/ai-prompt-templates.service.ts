@@ -51,7 +51,12 @@ export async function listPromptTemplates(q: QueryOutputOf<typeof aiPromptTempla
     .select()
     .from(aiPromptTemplates)
     .where(where)
-    .orderBy(...listOrderBy(q.sortBy ? aiPromptTemplates[q.sortBy] : undefined, q.sortOrder, [asc(aiPromptTemplates.sort), desc(aiPromptTemplates.createdAt)]));
+    .orderBy(
+      ...listOrderBy(q.sortBy ? aiPromptTemplates[q.sortBy] : undefined, q.sortOrder, [
+        asc(aiPromptTemplates.sort),
+        desc(aiPromptTemplates.createdAt),
+      ]),
+    );
 
   return buildListResult({
     page: page,

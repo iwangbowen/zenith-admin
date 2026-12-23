@@ -29,18 +29,11 @@ const statusOptions = [
 ];
 
 export default function MemberLoginLogsPage() {
-  const { sort, sortColumn, changeSort } = useServerTableSort(memberLoginLogSortFields, { defaultSort: { sortBy: 'createdAt', sortOrder: 'desc' } });
+  const { sort, sortColumn, changeSort } = useServerTableSort(memberLoginLogSortFields, {
+    defaultSort: { sortBy: 'createdAt', sortOrder: 'desc' },
+  });
   const [detailLog, setDetailLog] = useState<MemberLoginLog | null>(null);
-  const {
-    bind,
-    bindKeyword,
-    handleSearch,
-    handleReset,
-    applySearch,
-    setPage,
-    tableProps,
-    filterQuery,
-  } = useListPage({
+  const { bind, bindKeyword, handleSearch, handleReset, applySearch, setPage, tableProps, filterQuery } = useListPage({
     defaults: defaultSearch,
     listKey: memberAdminKeys.loginLogLists,
     useList: useMemberLoginLogList,
@@ -51,7 +44,10 @@ export default function MemberLoginLogsPage() {
     },
     table: { empty: '暂无登录日志' },
   });
-  useMemberKeywordDeepLink<SearchParams>({ applySearch, buildParams: (memberKeyword) => ({ keyword: memberKeyword, dateRange: null }) });
+  useMemberKeywordDeepLink<SearchParams>({
+    applySearch,
+    buildParams: (memberKeyword) => ({ keyword: memberKeyword, dateRange: null }),
+  });
 
   const columns: ColumnProps<MemberLoginLog>[] = [
     memberCellColumn<MemberLoginLog>({ width: 140, nameField: 'memberNickname', idField: 'memberId' }),
@@ -61,12 +57,18 @@ export default function MemberLoginLogsPage() {
     { title: '操作系统', dataIndex: 'os', width: 130, render: (v: string | null) => renderEllipsis(v ?? '—') },
     { title: '说明', dataIndex: 'message', render: (v: string | null) => renderEllipsis(v ?? '—') },
     { ...dateTimeColumn('登录时间', 'createdAt', { fixed: 'right' }), ...sortColumn('createdAt') },
-    { title: '状态', dataIndex: 'status', width: 90, fixed: 'right', render: (v: 'success' | 'fail') => <Tag color={v === 'success' ? 'green' : 'red'}>{v === 'success' ? '成功' : '失败'}</Tag> },
+    {
+      title: '状态',
+      dataIndex: 'status',
+      width: 90,
+      fixed: 'right',
+      render: (v: 'success' | 'fail') => (
+        <Tag color={v === 'success' ? 'green' : 'red'}>{v === 'success' ? '成功' : '失败'}</Tag>
+      ),
+    },
     createOperationColumn<MemberLoginLog>({
       width: 80,
-      actions: (record) => [
-        { key: 'detail', label: '详情', onClick: () => setDetailLog(record) },
-      ],
+      actions: (record) => [{ key: 'detail', label: '详情', onClick: () => setDetailLog(record) }],
     }),
   ];
 
@@ -74,7 +76,7 @@ export default function MemberLoginLogsPage() {
     <div className="page-container">
       <ListSearchToolbar
         keyword={<KeywordInput placeholder="会员昵称/手机号/用户名" {...bindKeyword('keyword')} />}
-        filters={(
+        filters={
           <>
             <StatusSelect
               items={statusOptions}
@@ -82,7 +84,7 @@ export default function MemberLoginLogsPage() {
             />
             <DateRangeFilter type="dateRange" {...bind('dateRange')} />
           </>
-        )}
+        }
         onSearch={handleSearch}
         onReset={handleReset}
         actions={<ExportButton entity="member.login-logs" query={filterQuery} permission="member:loginlog:list" />}
@@ -98,18 +100,33 @@ export default function MemberLoginLogsPage() {
         title="会员登录日志详情"
         visible={detailLog !== null}
         onCancel={() => setDetailLog(null)}
-        items={detailLog ? [
-          { key: 'ID', value: String(detailLog.id) },
-          { key: '状态', value: <Tag color={detailLog.status === 'success' ? 'green' : 'red'}>{detailLog.status === 'success' ? '成功' : '失败'}</Tag> },
-          { key: '会员', value: renderMemberName({ nickname: detailLog.memberNickname, memberId: detailLog.memberId }), span: 2 },
-          { key: 'IP 地址', value: detailLog.ip ?? '—' },
-          { key: '地点', value: detailLog.location ?? '—' },
-          { key: '浏览器', value: detailLog.browser ?? '—' },
-          { key: '操作系统', value: detailLog.os ?? '—' },
-          { key: '说明', value: detailLog.message ?? '—', span: 2 },
-          { key: '登录时间', value: formatDateTime(detailLog.createdAt), span: 2 },
-          { key: 'User-Agent', value: detailLog.userAgent ?? '—', span: 2 },
-        ] : []}
+        items={
+          detailLog
+            ? [
+                { key: 'ID', value: String(detailLog.id) },
+                {
+                  key: '状态',
+                  value: (
+                    <Tag color={detailLog.status === 'success' ? 'green' : 'red'}>
+                      {detailLog.status === 'success' ? '成功' : '失败'}
+                    </Tag>
+                  ),
+                },
+                {
+                  key: '会员',
+                  value: renderMemberName({ nickname: detailLog.memberNickname, memberId: detailLog.memberId }),
+                  span: 2,
+                },
+                { key: 'IP 地址', value: detailLog.ip ?? '—' },
+                { key: '地点', value: detailLog.location ?? '—' },
+                { key: '浏览器', value: detailLog.browser ?? '—' },
+                { key: '操作系统', value: detailLog.os ?? '—' },
+                { key: '说明', value: detailLog.message ?? '—', span: 2 },
+                { key: '登录时间', value: formatDateTime(detailLog.createdAt), span: 2 },
+                { key: 'User-Agent', value: detailLog.userAgent ?? '—', span: 2 },
+              ]
+            : []
+        }
       />
     </div>
   );

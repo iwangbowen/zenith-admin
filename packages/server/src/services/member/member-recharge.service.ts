@@ -81,38 +81,50 @@ export async function listMemberRecharges(q: MemberRechargeQuery) {
   const where = buildRechargeWhere(q);
   const joinOn = sql`${members.id}::text = ${paymentOrders.bizId}`;
   const direction = q.sortOrder === 'asc' ? asc : desc;
-  const orderBy = [q.sortBy ? sql`${direction(paymentOrders[q.sortBy])} nulls last` : desc(paymentOrders.id), desc(paymentOrders.id)];
+  const orderBy = [
+    q.sortBy ? sql`${direction(paymentOrders[q.sortBy])} nulls last` : desc(paymentOrders.id),
+    desc(paymentOrders.id),
+  ];
   return buildListResult({
     page: q.page,
     pageSize: q.pageSize,
-    count: () => db.select({ value: count() })
-      .from(paymentOrders)
-      .leftJoin(members, joinOn)
-      .where(where)
-      .then((r) => r[0]?.value ?? 0),
-    rows: () => withPagination(db.select({
-      id: paymentOrders.id,
-      orderNo: paymentOrders.orderNo,
-      outTradeNo: paymentOrders.outTradeNo,
-      channelTradeNo: paymentOrders.channelTradeNo,
-      bizId: paymentOrders.bizId,
-      subject: paymentOrders.subject,
-      amount: paymentOrders.amount,
-      channel: paymentOrders.channel,
-      payMethod: paymentOrders.payMethod,
-      status: paymentOrders.status,
-      paidAmount: paymentOrders.paidAmount,
-      paidAt: paymentOrders.paidAt,
-      expiredAt: paymentOrders.expiredAt,
-      errorMessage: paymentOrders.errorMessage,
-      createdAt: paymentOrders.createdAt,
-      memberNickname: members.nickname,
-      memberPhone: members.phone,
-    })
-      .from(paymentOrders)
-      .leftJoin(members, joinOn)
-      .where(where)
-      .orderBy(...orderBy).$dynamic(), q.page, q.pageSize),
+    count: () =>
+      db
+        .select({ value: count() })
+        .from(paymentOrders)
+        .leftJoin(members, joinOn)
+        .where(where)
+        .then((r) => r[0]?.value ?? 0),
+    rows: () =>
+      withPagination(
+        db
+          .select({
+            id: paymentOrders.id,
+            orderNo: paymentOrders.orderNo,
+            outTradeNo: paymentOrders.outTradeNo,
+            channelTradeNo: paymentOrders.channelTradeNo,
+            bizId: paymentOrders.bizId,
+            subject: paymentOrders.subject,
+            amount: paymentOrders.amount,
+            channel: paymentOrders.channel,
+            payMethod: paymentOrders.payMethod,
+            status: paymentOrders.status,
+            paidAmount: paymentOrders.paidAmount,
+            paidAt: paymentOrders.paidAt,
+            expiredAt: paymentOrders.expiredAt,
+            errorMessage: paymentOrders.errorMessage,
+            createdAt: paymentOrders.createdAt,
+            memberNickname: members.nickname,
+            memberPhone: members.phone,
+          })
+          .from(paymentOrders)
+          .leftJoin(members, joinOn)
+          .where(where)
+          .orderBy(...orderBy)
+          .$dynamic(),
+        q.page,
+        q.pageSize,
+      ),
     map: (r) => mapRecharge(r as RechargeRow),
   });
 }

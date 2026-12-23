@@ -69,7 +69,10 @@ export function SpreadsheetPasteTab({ onData }: Readonly<SpreadsheetPasteTabProp
     let lastCol = 0;
     for (const line of rows) {
       for (let c = line.length - 1; c >= 0; c--) {
-        if (nonEmpty(line[c])) { lastCol = Math.max(lastCol, c + 1); break; }
+        if (nonEmpty(line[c])) {
+          lastCol = Math.max(lastCol, c + 1);
+          break;
+        }
       }
     }
     const grid = rows.map((line) => line.slice(0, lastCol));

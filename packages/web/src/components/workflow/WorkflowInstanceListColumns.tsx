@@ -31,9 +31,14 @@ export function workflowInitiatorColumn<T extends Data>(): ColumnProps<T> {
     title: '发起人',
     dataIndex: 'initiatorName',
     width: 150,
-    render: (value: string | null) => (value
-      ? <Typography.Text ellipsis={{ showTooltip: true }} style={{ maxWidth: '100%' }}>{value}</Typography.Text>
-      : <span style={{ color: 'var(--semi-color-text-2)' }}>{EMPTY_PLACEHOLDER}</span>),
+    render: (value: string | null) =>
+      value ? (
+        <Typography.Text ellipsis={{ showTooltip: true }} style={{ maxWidth: '100%' }}>
+          {value}
+        </Typography.Text>
+      ) : (
+        <span style={{ color: 'var(--semi-color-text-2)' }}>{EMPTY_PLACEHOLDER}</span>
+      ),
   };
 }
 

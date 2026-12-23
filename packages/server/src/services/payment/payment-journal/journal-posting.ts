@@ -1,6 +1,11 @@
 /** 资金日记账记账、冲正与系统记账（原 payment-journal.service.ts）。 */
 import { db } from '../../../db';
-import { paymentFundReservations, paymentJournalLines, paymentJournals, paymentLedgerAccounts } from '../../../db/schema';
+import {
+  paymentFundReservations,
+  paymentJournalLines,
+  paymentJournals,
+  paymentLedgerAccounts,
+} from '../../../db/schema';
 import type { DbExecutor } from '../../../db/types';
 import { runAsUser } from '../../../lib/audit-context';
 import { currentUser } from '../../../lib/context';
@@ -8,29 +13,44 @@ import { requireRow } from '../../../lib/db-assert';
 import { isPgUniqueViolation } from '../../../lib/db-errors';
 import { requireTenantScopeId, tenantCondition, exactTenantCondition } from '../../../lib/tenant';
 import { buildWhere } from '../../../lib/where-helpers';
-import { assertScopeOwnership, accountScopeMatches, ensureStandardLedgerAccountsInternal, type JournalActor, type PaymentMoneyScope, type PostSystemPaymentJournalInput } from './accounts';
+import {
+  assertScopeOwnership,
+  accountScopeMatches,
+  ensureStandardLedgerAccountsInternal,
+  type JournalActor,
+  type PaymentMoneyScope,
+  type PostSystemPaymentJournalInput,
+} from './accounts';
 import { loadJournalLines, loadReversalMap, mapJournal, getJournalRow, getJournal } from './journal-query';
 import { type PaymentJournal, type PostPaymentJournalInput } from '@zenith/shared/payment';
 import { and, eq, gt, inArray, isNull, or, sql } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import { createHash, randomUUID } from 'node:crypto';
 
-export function journalRequestHash(input: PostPaymentJournalInput, reversalOfJournalId: number | null, channelAccountId: number): string {
-  return createHash('sha256').update(JSON.stringify({
-    sourceType: input.sourceType,
-    sourceId: input.sourceId,
-    description: input.description,
-    appId: input.appId,
-    channelAccountId,
-    currency: input.currency,
-    reversalOfJournalId,
-    lines: input.lines.map((line) => ({
-      accountId: line.accountId,
-      debitAmount: line.debitAmount,
-      creditAmount: line.creditAmount,
-      memo: line.memo ?? null,
-    })),
-  })).digest('hex');
+export function journalRequestHash(
+  input: PostPaymentJournalInput,
+  reversalOfJournalId: number | null,
+  channelAccountId: number,
+): string {
+  return createHash('sha256')
+    .update(
+      JSON.stringify({
+        sourceType: input.sourceType,
+        sourceId: input.sourceId,
+        description: input.description,
+        appId: input.appId,
+        channelAccountId,
+        currency: input.currency,
+        reversalOfJournalId,
+        lines: input.lines.map((line) => ({
+          accountId: line.accountId,
+          debitAmount: line.debitAmount,
+          creditAmount: line.creditAmount,
+          memo: line.memo ?? null,
+        })),
+      }),
+    )
+    .digest('hex');
 }
 
 /**
@@ -44,19 +64,23 @@ export function systemJournalRequestHash(
   reversalOfJournalId: number | null,
   channelAccountId: number,
 ): string {
-  return createHash('sha256').update(JSON.stringify({
-    sourceType: input.sourceType,
-    sourceId: input.sourceId,
-    appId: input.appId,
-    channelAccountId,
-    currency: input.currency,
-    reversalOfJournalId,
-    lines: input.lines.map((line) => ({
-      accountCode: line.accountCode,
-      debitAmount: line.debitAmount ?? '0',
-      creditAmount: line.creditAmount ?? '0',
-    })),
-  })).digest('hex');
+  return createHash('sha256')
+    .update(
+      JSON.stringify({
+        sourceType: input.sourceType,
+        sourceId: input.sourceId,
+        appId: input.appId,
+        channelAccountId,
+        currency: input.currency,
+        reversalOfJournalId,
+        lines: input.lines.map((line) => ({
+          accountCode: line.accountCode,
+          debitAmount: line.debitAmount ?? '0',
+          creditAmount: line.creditAmount ?? '0',
+        })),
+      }),
+    )
+    .digest('hex');
 }
 
 export function journalSourceWhere(scope: PaymentMoneyScope, sourceType: string, sourceId: string) {
@@ -115,10 +139,7 @@ export async function getJournalForTenant(id: number, tenantId: number | null): 
     .limit(1);
   requireRow(row, '资金凭证不存在');
   const tenantScope = exactTenantCondition(paymentJournals.tenantId, tenantId);
-  const [lines, reversalMap] = await Promise.all([
-    loadJournalLines([row.id]),
-    loadReversalMap([row.id], tenantScope),
-  ]);
+  const [lines, reversalMap] = await Promise.all([loadJournalLines([row.id]), loadReversalMap([row.id], tenantScope)]);
   return mapJournal(row, lines.get(row.id) ?? [], reversalMap.get(row.id));
 }
 
@@ -145,28 +166,37 @@ export async function postJournalInternal(
 
       await assertScopeOwnership(tx, scope);
       const accountIds = [...new Set(normalized.map((line) => line.accountId))];
-      const accounts = await tx.select().from(paymentLedgerAccounts).where(inArray(paymentLedgerAccounts.id, accountIds));
-      if (accounts.length !== accountIds.length) throw new HTTPException(400, { message: '资金凭证包含不存在的账本账户' });
+      const accounts = await tx
+        .select()
+        .from(paymentLedgerAccounts)
+        .where(inArray(paymentLedgerAccounts.id, accountIds));
+      if (accounts.length !== accountIds.length)
+        throw new HTTPException(400, { message: '资金凭证包含不存在的账本账户' });
       for (const account of accounts) {
-        if (account.status !== 'enabled') throw new HTTPException(400, { message: `账本账户 ${account.accountNo} 已停用` });
-        if (!accountScopeMatches(account, scope)) throw new HTTPException(400, { message: `账本账户 ${account.accountNo} 与凭证作用域不一致` });
+        if (account.status !== 'enabled')
+          throw new HTTPException(400, { message: `账本账户 ${account.accountNo} 已停用` });
+        if (!accountScopeMatches(account, scope))
+          throw new HTTPException(400, { message: `账本账户 ${account.accountNo} 与凭证作用域不一致` });
       }
 
-      const [journal] = await tx.insert(paymentJournals).values({
-        journalNo: `JRN${randomUUID().replaceAll('-', '')}`,
-        sourceType: input.sourceType,
-        sourceId: input.sourceId,
-        requestHash,
-        description: input.description,
-        appId: scope.appId,
-        channelConfigId: scope.channelConfigId,
-        channelAccountId: scope.channelAccountId!,
-        currency: scope.currency,
-        reversalOfJournalId,
-        credentialVersion: scope.credentialVersion!,
-        operatorId: actor.operatorId,
-        tenantId: scope.tenantId,
-      }).returning({ id: paymentJournals.id });
+      const [journal] = await tx
+        .insert(paymentJournals)
+        .values({
+          journalNo: `JRN${randomUUID().replaceAll('-', '')}`,
+          sourceType: input.sourceType,
+          sourceId: input.sourceId,
+          requestHash,
+          description: input.description,
+          appId: scope.appId,
+          channelConfigId: scope.channelConfigId,
+          channelAccountId: scope.channelAccountId!,
+          currency: scope.currency,
+          reversalOfJournalId,
+          credentialVersion: scope.credentialVersion!,
+          operatorId: actor.operatorId,
+          tenantId: scope.tenantId,
+        })
+        .returning({ id: paymentJournals.id });
       await tx.insert(paymentJournalLines).values(normalized.map((line) => ({ ...line, journalId: journal.id })));
       return journal.id;
     });
@@ -195,7 +225,6 @@ export function postJournal(input: PostPaymentJournalInput): Promise<PaymentJour
     operatorId: user.userId,
   });
 }
-
 
 export async function postSystemJournalWithExecutor(
   executor: DbExecutor,
@@ -232,12 +261,45 @@ export async function postSystemJournalWithExecutor(
   const posted = await findPostedJournalId(executor, scope, input, requestHash);
   if (posted !== undefined) return posted;
   if (reversalOfJournalId != null) {
-    const [original] = await executor.select().from(paymentJournals).where(and(eq(paymentJournals.id, reversalOfJournalId), exactTenantCondition(paymentJournals.tenantId, scope.tenantId))).for('update').limit(1);
+    const [original] = await executor
+      .select()
+      .from(paymentJournals)
+      .where(
+        and(
+          eq(paymentJournals.id, reversalOfJournalId),
+          exactTenantCondition(paymentJournals.tenantId, scope.tenantId),
+        ),
+      )
+      .for('update')
+      .limit(1);
     requireRow(original, '原资金凭证不存在', 400);
-    if (original.reversalOfJournalId != null || original.appId !== scope.appId || original.channelAccountId !== scope.channelAccountId || original.currency !== scope.currency) throw new HTTPException(400, { message: '冲正凭证作用域与原凭证不一致或原凭证已是冲正' });
-    const originalLines = await executor.select().from(paymentJournalLines).where(eq(paymentJournalLines.journalId, original.id)).orderBy(paymentJournalLines.lineNo);
-    if (originalLines.length !== normalized.length || originalLines.some((line, i) => line.accountId !== normalized[i]?.accountId || line.debitAmount !== normalized[i]?.creditAmount || line.creditAmount !== normalized[i]?.debitAmount)) throw new HTTPException(400, { message: '冲正必须完整反转原凭证逐行借贷金额' });
-    const [reversed] = await executor.select({ id: paymentJournals.id }).from(paymentJournals).where(eq(paymentJournals.reversalOfJournalId, original.id)).limit(1);
+    if (
+      original.reversalOfJournalId != null ||
+      original.appId !== scope.appId ||
+      original.channelAccountId !== scope.channelAccountId ||
+      original.currency !== scope.currency
+    )
+      throw new HTTPException(400, { message: '冲正凭证作用域与原凭证不一致或原凭证已是冲正' });
+    const originalLines = await executor
+      .select()
+      .from(paymentJournalLines)
+      .where(eq(paymentJournalLines.journalId, original.id))
+      .orderBy(paymentJournalLines.lineNo);
+    if (
+      originalLines.length !== normalized.length ||
+      originalLines.some(
+        (line, i) =>
+          line.accountId !== normalized[i]?.accountId ||
+          line.debitAmount !== normalized[i]?.creditAmount ||
+          line.creditAmount !== normalized[i]?.debitAmount,
+      )
+    )
+      throw new HTTPException(400, { message: '冲正必须完整反转原凭证逐行借贷金额' });
+    const [reversed] = await executor
+      .select({ id: paymentJournals.id })
+      .from(paymentJournals)
+      .where(eq(paymentJournals.reversalOfJournalId, original.id))
+      .limit(1);
     if (reversed) throw new HTTPException(409, { message: '原资金凭证已被冲正' });
   }
   // Idempotency must win before any balance check. A retry after a crash may
@@ -246,11 +308,18 @@ export async function postSystemJournalWithExecutor(
   const availableAccount = accounts.get('merchant_available');
   const availableDebit = availableAccount
     ? normalized
-      .filter((line) => line.accountId === availableAccount.id)
-      .reduce((total, line) => total + line.debitAmount, 0n)
+        .filter((line) => line.accountId === availableAccount.id)
+        .reduce((total, line) => total + line.debitAmount, 0n)
     : 0n;
   if (availableAccount && availableDebit > 0n && !allowsMerchantReceivableDebit(input.sourceType)) {
-    await assertMerchantAvailableDebit(executor, scope, availableAccount.id, availableDebit, input.sourceType, input.sourceId);
+    await assertMerchantAvailableDebit(
+      executor,
+      scope,
+      availableAccount.id,
+      availableDebit,
+      input.sourceType,
+      input.sourceId,
+    );
   }
   const [journal] = await executor
     .insert(paymentJournals)
@@ -317,23 +386,28 @@ export async function assertMerchantAvailableDebit(
 ): Promise<void> {
   await executor.execute(sql`SELECT id FROM payment_ledger_accounts WHERE id = ${accountId} FOR UPDATE`);
   const [balance] = await executor
-    .select({ amount: sql<string>`coalesce(sum(${paymentJournalLines.creditAmount} - ${paymentJournalLines.debitAmount}), 0)::text` })
+    .select({
+      amount: sql<string>`coalesce(sum(${paymentJournalLines.creditAmount} - ${paymentJournalLines.debitAmount}), 0)::text`,
+    })
     .from(paymentJournalLines)
     .where(eq(paymentJournalLines.accountId, accountId));
-  const excludeCurrentTransfer = sourceType === 'payment.transfer'
-    ? sql`not (${paymentFundReservations.sourceType} = 'payment.transfer' and ${paymentFundReservations.sourceId} = ${sourceId})`
-    : undefined;
+  const excludeCurrentTransfer =
+    sourceType === 'payment.transfer'
+      ? sql`not (${paymentFundReservations.sourceType} = 'payment.transfer' and ${paymentFundReservations.sourceId} = ${sourceId})`
+      : undefined;
   if (sourceType === 'payment.transfer') {
     const [own] = await executor
       .select({ amount: paymentFundReservations.amount })
       .from(paymentFundReservations)
-      .where(and(
-        eq(paymentFundReservations.accountId, accountId),
-        eq(paymentFundReservations.sourceType, 'payment.transfer'),
-        eq(paymentFundReservations.sourceId, sourceId),
-        eq(paymentFundReservations.status, 'active'),
-        exactTenantCondition(paymentFundReservations.tenantId, scope.tenantId),
-      ))
+      .where(
+        and(
+          eq(paymentFundReservations.accountId, accountId),
+          eq(paymentFundReservations.sourceType, 'payment.transfer'),
+          eq(paymentFundReservations.sourceId, sourceId),
+          eq(paymentFundReservations.status, 'active'),
+          exactTenantCondition(paymentFundReservations.tenantId, scope.tenantId),
+        ),
+      )
       .limit(1);
     const ownTransferReservation = own?.amount ?? 0n;
     if (ownTransferReservation < debitAmount) {
@@ -343,13 +417,15 @@ export async function assertMerchantAvailableDebit(
   const [reserved] = await executor
     .select({ amount: sql<string>`coalesce(sum(${paymentFundReservations.amount}), 0)::text` })
     .from(paymentFundReservations)
-    .where(buildWhere(
-      eq(paymentFundReservations.accountId, accountId),
-      eq(paymentFundReservations.status, 'active'),
-      or(isNull(paymentFundReservations.expiresAt), gt(paymentFundReservations.expiresAt, new Date())),
-      exactTenantCondition(paymentFundReservations.tenantId, scope.tenantId),
-      excludeCurrentTransfer,
-    ));
+    .where(
+      buildWhere(
+        eq(paymentFundReservations.accountId, accountId),
+        eq(paymentFundReservations.status, 'active'),
+        or(isNull(paymentFundReservations.expiresAt), gt(paymentFundReservations.expiresAt, new Date())),
+        exactTenantCondition(paymentFundReservations.tenantId, scope.tenantId),
+        excludeCurrentTransfer,
+      ),
+    );
   const available = BigInt(balance?.amount ?? '0') - BigInt(reserved?.amount ?? '0');
   if (available < debitAmount) {
     throw new HTTPException(409, { message: `商户可用余额不足，拒绝过账（可用 ${available.toString()} 分）` });
@@ -357,10 +433,7 @@ export async function assertMerchantAvailableDebit(
 }
 
 /** 在调用方事务内过账，供“业务终态 + Journal”原子提交。 */
-export function postSystemJournalWithin(
-  executor: DbExecutor,
-  input: PostSystemPaymentJournalInput,
-): Promise<number> {
+export function postSystemJournalWithin(executor: DbExecutor, input: PostSystemPaymentJournalInput): Promise<number> {
   const work = () => postSystemJournalWithExecutor(executor, input);
   return input.operatorId == null ? work() : runAsUser(input.operatorId, work);
 }
@@ -391,21 +464,25 @@ export async function reverseJournal(id: number, reason: string): Promise<Paymen
   const lineMap = await loadJournalLines([original.id]);
   const lines = lineMap.get(original.id) ?? [];
   if (lines.length === 0) throw new HTTPException(409, { message: '原凭证没有可冲正的分录行' });
-  return postJournalInternal({
-    sourceType: 'journal.reversal',
-    sourceId: original.journalNo,
-    description: `冲正 ${original.journalNo}：${reason}`,
-    appId: original.appId,
-    channelConfigId: original.channelConfigId,
-    currency: original.currency,
-    lines: lines.map((line) => ({
-      accountId: line.accountId,
-      debitAmount: line.creditAmount,
-      creditAmount: line.debitAmount,
-      memo: `冲正：${line.memo ?? original.description}`,
-    })),
-  }, original.id, {
-    tenantId,
-    operatorId: user.userId,
-  });
+  return postJournalInternal(
+    {
+      sourceType: 'journal.reversal',
+      sourceId: original.journalNo,
+      description: `冲正 ${original.journalNo}：${reason}`,
+      appId: original.appId,
+      channelConfigId: original.channelConfigId,
+      currency: original.currency,
+      lines: lines.map((line) => ({
+        accountId: line.accountId,
+        debitAmount: line.creditAmount,
+        creditAmount: line.debitAmount,
+        memo: `冲正：${line.memo ?? original.description}`,
+      })),
+    },
+    original.id,
+    {
+      tenantId,
+      operatorId: user.userId,
+    },
+  );
 }

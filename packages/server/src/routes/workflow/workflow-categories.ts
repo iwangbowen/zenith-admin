@@ -14,10 +14,6 @@ const allRoute = defineContractRoute(workflowCategoryContract.all, {
   handler: async (c) => c.json(okBody(await listAllWorkflowCategories()), 200),
 });
 
-mountCrud(router, workflowCategoryContract,
-  workflowCategoryService,
-  {},
-  [allRoute],
-);
+mountCrud(router, workflowCategoryContract, workflowCategoryService, {}, [allRoute]);
 
 export default router;

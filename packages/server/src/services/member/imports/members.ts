@@ -51,13 +51,27 @@ export function registerMembersImport(): void {
       { key: 'status', header: '状态', enumValues: Object.values(MEMBER_STATUS_LABELS), example: '正常' },
       { key: 'remark', header: '备注' },
     ],
-    duplicateKey: (row) => row.phone ? `phone:${row.phone}` : row.email ? `email:${row.email}` : row.username ? `username:${row.username}` : null,
-    duplicateKeys: (row) => [row.phone ? `phone:${row.phone}` : null, row.email ? `email:${row.email}` : null, row.username ? `username:${row.username}` : null].filter((key): key is string => Boolean(key)),
+    duplicateKey: (row) =>
+      row.phone
+        ? `phone:${row.phone}`
+        : row.email
+          ? `email:${row.email}`
+          : row.username
+            ? `username:${row.username}`
+            : null,
+    duplicateKeys: (row) =>
+      [
+        row.phone ? `phone:${row.phone}` : null,
+        row.email ? `email:${row.email}` : null,
+        row.username ? `username:${row.username}` : null,
+      ].filter((key): key is string => Boolean(key)),
     async prepare() {
       const [levels, existing] = await Promise.all([
         db.select({ id: memberLevels.id, name: memberLevels.name }).from(memberLevels),
-        db.select({ phone: members.phone, email: members.email, username: members.username })
-          .from(members).where(isNull(members.deletedAt)),
+        db
+          .select({ phone: members.phone, email: members.email, username: members.username })
+          .from(members)
+          .where(isNull(members.deletedAt)),
       ]);
       return {
         levelByName: new Map(levels.map((l) => [l.name, l.id])),
@@ -95,7 +109,8 @@ export function registerMembersImport(): void {
       let status: MemberStatus = 'active';
       if (cells.status) {
         const mapped = STATUS_BY_LABEL.get(cells.status);
-        if (!mapped) throw new Error(`状态值无效：${cells.status}（可选：${Object.values(MEMBER_STATUS_LABELS).join(' / ')}）`);
+        if (!mapped)
+          throw new Error(`状态值无效：${cells.status}（可选：${Object.values(MEMBER_STATUS_LABELS).join(' / ')}）`);
         status = mapped;
       }
       return {

@@ -21,7 +21,9 @@ vi.mock('../report/report-print.service', () => ({ loadEntityPrintTemplate: mock
 vi.mock('../platform/dicts.service', () => ({ listDictItemsByCodes: mocks.listDictItemsByCodes }));
 vi.mock('./workflow-user-helpers', () => ({ loadWorkflowUserDisplays: mocks.loadWorkflowUserDisplays }));
 vi.mock('../../lib/data-mask/policies', () => ({ resolveMaskDecisions: mocks.resolveMaskDecisions }));
-vi.mock('../../lib/context', () => ({ currentUser: () => ({ userId: 9, username: 'printer', roles: [], tenantId: null }) }));
+vi.mock('../../lib/context', () => ({
+  currentUser: () => ({ userId: 9, username: 'printer', roles: [], tenantId: null }),
+}));
 vi.mock('../../db', () => ({
   db: {
     select: vi.fn(() => ({
@@ -41,9 +43,27 @@ const instance: WorkflowInstance = {
   definitionName: '报销申请',
   title: '张三的报销申请',
   serialNo: 'BX/2026-0042',
-  formData: { amount: 1280.5, reason: '客户拜访差旅', phone: '13812345678', sign: { dataUrl: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', source: 'drawn', signerId: 1, signerName: '张三', signedAt: '2026-09-11 09:00:00', signatureId: null, signatureVersion: null } },
+  formData: {
+    amount: 1280.5,
+    reason: '客户拜访差旅',
+    phone: '13812345678',
+    sign: {
+      dataUrl:
+        'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+      source: 'drawn',
+      signerId: 1,
+      signerName: '张三',
+      signedAt: '2026-09-11 09:00:00',
+      signatureId: null,
+      signatureVersion: null,
+    },
+  },
   formSnapshot: {
-    formType: 'designer', formId: 1, formName: '报销单', settings: null, customForm: null,
+    formType: 'designer',
+    formId: 1,
+    formName: '报销单',
+    settings: null,
+    customForm: null,
     fields: [
       { key: 'amount', label: '报销金额', type: 'amount', unit: '元', columnSpan: 12 },
       { key: 'reason', label: '事由', type: 'textarea' },
@@ -57,8 +77,25 @@ const instance: WorkflowInstance = {
   initiatorName: '张三',
   tenantId: null,
   tasks: [
-    { id: 1, instanceId: 42, nodeKey: 'n1', nodeName: '部门经理', nodeType: 'approve', activationId: null, slotId: null, taskKind: 'approval', waitReason: null,
-      activatedAt: null, signPosition: null, assigneeId: 2, assigneeName: '李四', status: 'approved', comment: '同意报销', actionAt: '2026-09-11 10:00:00', createdAt: '2026-09-11 09:00:00' },
+    {
+      id: 1,
+      instanceId: 42,
+      nodeKey: 'n1',
+      nodeName: '部门经理',
+      nodeType: 'approve',
+      activationId: null,
+      slotId: null,
+      taskKind: 'approval',
+      waitReason: null,
+      activatedAt: null,
+      signPosition: null,
+      assigneeId: 2,
+      assigneeName: '李四',
+      status: 'approved',
+      comment: '同意报销',
+      actionAt: '2026-09-11 10:00:00',
+      createdAt: '2026-09-11 09:00:00',
+    },
   ],
   comments: [],
   createdAt: '2026-09-11 09:00:00',
@@ -69,7 +106,12 @@ beforeEach(() => {
   mocks.getInstanceDetail.mockReset().mockResolvedValue(instance);
   mocks.loadEntityPrintTemplate.mockReset();
   mocks.listDictItemsByCodes.mockReset().mockResolvedValue(new Map());
-  mocks.loadWorkflowUserDisplays.mockReset().mockImplementation(async (ids: number[]) => new Map(ids.map((id) => [id, { name: id === 9 ? '打印员' : `用户${id}`, avatar: null }])));
+  mocks.loadWorkflowUserDisplays
+    .mockReset()
+    .mockImplementation(
+      async (ids: number[]) =>
+        new Map(ids.map((id) => [id, { name: id === 9 ? '打印员' : `用户${id}`, avatar: null }])),
+    );
   mocks.findFirstUser.mockReset().mockResolvedValue({ id: 1, department: { name: '销售部' } });
   mocks.resolveMaskDecisions.mockReset().mockResolvedValue([]);
   mocks.definitionRow.printTemplateId = null;
@@ -96,14 +138,30 @@ describe('renderWorkflowInstancePdf', () => {
   it('流程绑定了实体模板时用模板渲染；请求 templateId 优先于流程绑定', async () => {
     mocks.definitionRow.printTemplateId = 7;
     mocks.loadEntityPrintTemplate.mockResolvedValue({
-      id: 7, name: '报销专用单', sourceType: 'entity', entityKind: 'workflow_instance', status: 'enabled', tenantId: null,
+      id: 7,
+      name: '报销专用单',
+      sourceType: 'entity',
+      entityKind: 'workflow_instance',
+      status: 'enabled',
+      tenantId: null,
       pageConfig: { paper: 'A5' },
       content: {
         entityDatasets: ['instance', 'form'],
-        sheets: [{ id: 's', name: '单', grid: { rows: 2, cols: 2, cells: [
-          { row: 0, col: 0, v: '${printTitle}' },
-          { row: 1, col: 0, v: '金额' }, { row: 1, col: 1, v: '${amount}', datasetKey: 'form' },
-        ] } }],
+        sheets: [
+          {
+            id: 's',
+            name: '单',
+            grid: {
+              rows: 2,
+              cols: 2,
+              cells: [
+                { row: 0, col: 0, v: '${printTitle}' },
+                { row: 1, col: 0, v: '金额' },
+                { row: 1, col: 1, v: '${amount}', datasetKey: 'form' },
+              ],
+            },
+          },
+        ],
       },
     });
     const bound = await renderWorkflowInstancePdf(42);
@@ -137,7 +195,11 @@ describe('renderWorkflowInstancePdf', () => {
 
   it('水印开关：按模板替换 {printer} / {time} / {serialNo}，关闭时不传水印', async () => {
     const spy = await captureRender();
-    mocks.definitionRow.flowData = { nodes: [], edges: [], settings: { print: { watermark: true, watermarkText: '{serialNo} 由 {printer} 打印' } } };
+    mocks.definitionRow.flowData = {
+      nodes: [],
+      edges: [],
+      settings: { print: { watermark: true, watermarkText: '{serialNo} 由 {printer} 打印' } },
+    };
     await renderWorkflowInstancePdf(42);
     expect(spy).toHaveBeenLastCalledWith(expect.anything(), { watermark: 'BX/2026-0042 由 打印员 打印' });
 
@@ -155,7 +217,16 @@ describe('renderWorkflowInstancePdf', () => {
   it('表单 PII 字段按查看者的脱敏决策打码；豁免 / 超管（无决策）原样输出', async () => {
     const spy = await captureRender();
     mocks.resolveMaskDecisions.mockResolvedValue([
-      { ref: { path: ['formData', 'phone'], entity: 'WorkflowForm', field: 'phone', kind: 'phone', label: '审批表单·手机号' }, decision: { maskType: 'phone', customRule: null } },
+      {
+        ref: {
+          path: ['formData', 'phone'],
+          entity: 'WorkflowForm',
+          field: 'phone',
+          kind: 'phone',
+          label: '审批表单·手机号',
+        },
+        decision: { maskType: 'phone', customRule: null },
+      },
     ]);
     await renderWorkflowInstancePdf(42);
     const masked = spy.mock.lastCall![0];
@@ -172,7 +243,7 @@ describe('renderWorkflowInstancePdf', () => {
   it('已绑定的预置权限申请模板通过实例字段快照渲染权限明细', async () => {
     const spy = await captureRender();
     const definitionId = SEED_ACCESS_REQUEST_PRINT_TEMPLATE.entityRefId;
-    const definition = SEED_WORKFLOW_DEFINITIONS.find(item => item.id === definitionId)!;
+    const definition = SEED_WORKFLOW_DEFINITIONS.find((item) => item.id === definitionId)!;
     mocks.definitionRow.printTemplateId = 7;
     mocks.loadEntityPrintTemplate.mockResolvedValue({ id: 7, ...SEED_ACCESS_REQUEST_PRINT_TEMPLATE });
     mocks.getInstanceDetail.mockResolvedValue({
@@ -194,7 +265,11 @@ describe('renderWorkflowInstancePdf', () => {
         ],
       },
       formSnapshot: {
-        formType: 'custom', formId: null, formName: null, fields: [], settings: null,
+        formType: 'custom',
+        formId: null,
+        formName: null,
+        fields: [],
+        settings: null,
         customForm: definition.customForm,
       },
     });

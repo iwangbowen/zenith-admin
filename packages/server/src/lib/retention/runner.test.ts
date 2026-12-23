@@ -51,12 +51,14 @@ describe('registerRetentionPolicies', () => {
     await registerRetentionPolicies();
 
     expect(insert).toHaveBeenCalledExactlyOnceWith(retentionPolicies);
-    expect(values).toHaveBeenCalledExactlyOnceWith(RETENTION_POLICIES.map((policy) => ({
-      policyKey: policy.key,
-      enabled: true,
-      retentionDays: policy.defaultDays,
-      batchSize: policy.batchSize ?? 5000,
-    })));
+    expect(values).toHaveBeenCalledExactlyOnceWith(
+      RETENTION_POLICIES.map((policy) => ({
+        policyKey: policy.key,
+        enabled: true,
+        retentionDays: policy.defaultDays,
+        batchSize: policy.batchSize ?? 5000,
+      })),
+    );
     expect(onConflictDoUpdate).toHaveBeenCalledExactlyOnceWith({
       target: retentionPolicies.policyKey,
       set: { updatedAt: expect.any(Date) },
@@ -140,12 +142,21 @@ describe('previewPolicy', () => {
 
 describe('API access log retention', () => {
   it('registers one global 90-day source-data policy, separate from operation audit', () => {
-    expect(findPolicy('api_access_logs')).toMatchObject({ key: 'api_access_logs', title: 'API 访问日志', tableName: 'api_access_logs', timeColumn: 'created_at', defaultDays: 90 });
+    expect(findPolicy('api_access_logs')).toMatchObject({
+      key: 'api_access_logs',
+      title: 'API 访问日志',
+      tableName: 'api_access_logs',
+      timeColumn: 'created_at',
+      defaultDays: 90,
+    });
     expect(findPolicy('api_access_logs')?.perTenant).toBeUndefined();
     expect(findPolicy('operation_logs')?.defaultDays).toBe(180);
   });
 
-  it.each([{ enabled: false, retentionDays: 90 }, { enabled: true, retentionDays: 0 }])('does not delete while disabled or permanently retained: %j', async (policy) => {
+  it.each([
+    { enabled: false, retentionDays: 90 },
+    { enabled: true, retentionDays: 0 },
+  ])('does not delete while disabled or permanently retained: %j', async (policy) => {
     mockConfig({ ...BASE_CONFIG, policyKey: 'api_access_logs', ...policy });
     await expect(runPolicy('api_access_logs')).resolves.toBe(0);
     expect(execute).not.toHaveBeenCalled();

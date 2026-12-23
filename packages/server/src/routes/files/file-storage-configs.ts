@@ -6,7 +6,26 @@ import { ErrorResponse, jsonContent, okBody, validationHook } from '../../lib/op
 
 import { mountCrud } from '../_crud';
 import { lazyService } from '../../lib/lazy-service';
-const { configureOssUploadCors, configureStorageUploadCors, readUploadCorsRules, saveUploadCorsOrigins, listFileStorageConfigs, getDefaultFileStorageConfig, createFileStorageConfig, updateFileStorageConfig, setDefaultFileStorageConfig, deleteFileStorageConfig, getFileStorageConfigBeforeAudit, getFileStorageConfig, probeFileStorageConfigBucketAccess, probeDraftFileStorageConfigBucketAccess, updateDraftFileStorageConfigBucketAccess, updateFileStorageConfigBucketAccess, testFileStorageConfig, testExistingFileStorageConfig } = lazyService(() => import('../../services/files/file-storage-configs.service'));
+const {
+  configureOssUploadCors,
+  configureStorageUploadCors,
+  readUploadCorsRules,
+  saveUploadCorsOrigins,
+  listFileStorageConfigs,
+  getDefaultFileStorageConfig,
+  createFileStorageConfig,
+  updateFileStorageConfig,
+  setDefaultFileStorageConfig,
+  deleteFileStorageConfig,
+  getFileStorageConfigBeforeAudit,
+  getFileStorageConfig,
+  probeFileStorageConfigBucketAccess,
+  probeDraftFileStorageConfigBucketAccess,
+  updateDraftFileStorageConfigBucketAccess,
+  updateFileStorageConfigBucketAccess,
+  testFileStorageConfig,
+  testExistingFileStorageConfig,
+} = lazyService(() => import('../../services/files/file-storage-configs.service'));
 const { probeOssUploadCors } = lazyService(() => import('../../services/files/oss-upload-cors'));
 const { probeStorageUploadCors } = lazyService(() => import('../../services/files/storage-upload-cors'));
 
@@ -50,7 +69,10 @@ const configureUploadCorsRoute = defineContractRoute(fileStorageConfigContract.c
   handler: async (c) => {
     const input = c.req.valid('json');
     const result = await configureStorageUploadCors(input);
-    const target = input.target === 'saved' ? { id: input.id, provider: input.storage.provider } : { provider: input.config.provider };
+    const target =
+      input.target === 'saved'
+        ? { id: input.id, provider: input.storage.provider }
+        : { provider: input.config.provider };
     setAuditAfterData(c, { ...target, origin: input.origin, ...result });
     return c.json(okBody(result), 200);
   },
@@ -101,7 +123,9 @@ const updateBucketAccessRoute = defineContractRoute(fileStorageConfigContract.up
   },
 });
 
-mountCrud(fileStorageConfigsRouter, fileStorageConfigContract,
+mountCrud(
+  fileStorageConfigsRouter,
+  fileStorageConfigContract,
   {
     list: listFileStorageConfigs,
     get: getFileStorageConfig,
@@ -110,7 +134,22 @@ mountCrud(fileStorageConfigsRouter, fileStorageConfigContract,
     remove: deleteFileStorageConfig,
   },
   {},
-  [defaultRoute, testRoute, testExistingRoute, probeOssUploadCorsRoute, configureOssUploadCorsRoute, probeUploadCorsRoute, configureUploadCorsRoute, readUploadCorsRulesRoute, updateUploadCorsOriginsRoute, probeDraftBucketAccessRoute, updateDraftBucketAccessRoute, setDefaultRoute, probeBucketAccessRoute, updateBucketAccessRoute],
+  [
+    defaultRoute,
+    testRoute,
+    testExistingRoute,
+    probeOssUploadCorsRoute,
+    configureOssUploadCorsRoute,
+    probeUploadCorsRoute,
+    configureUploadCorsRoute,
+    readUploadCorsRulesRoute,
+    updateUploadCorsOriginsRoute,
+    probeDraftBucketAccessRoute,
+    updateDraftBucketAccessRoute,
+    setDefaultRoute,
+    probeBucketAccessRoute,
+    updateBucketAccessRoute,
+  ],
 );
 
 export default fileStorageConfigsRouter;

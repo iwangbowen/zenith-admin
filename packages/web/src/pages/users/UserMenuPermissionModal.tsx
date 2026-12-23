@@ -35,10 +35,7 @@ export function UserMenuPermissionModal({ userId, userName, visible, onClose }: 
   const [activeTab, setActiveTab] = useState('direct');
   const compact = useMediaQuery(mediaDown('lg'));
   const scopeQuery = useAssignmentScope('user', userId, visible);
-  const scopeData = useMemo(
-    () => createAccessScopeData(scopeQuery.data),
-    [scopeQuery.data],
-  );
+  const scopeData = useMemo(() => createAccessScopeData(scopeQuery.data), [scopeQuery.data]);
   const permissionsQuery = useUserEffectivePermissions(userId, visible);
   const saveMenusMutation = useSaveUserMenus();
 
@@ -58,7 +55,10 @@ export function UserMenuPermissionModal({ userId, userName, visible, onClose }: 
   }, [visible, permissionsQuery.data]);
 
   const handleSave = async () => {
-    await saveMenusMutation.mutateAsync({ params: { id: userId }, body: { menuIds: directMenuIds, permissionCodes: directPermissionCodes } });
+    await saveMenusMutation.mutateAsync({
+      params: { id: userId },
+      body: { menuIds: directMenuIds, permissionCodes: directPermissionCodes },
+    });
     Toast.success('页面与权限已更新');
     const effectiveSet = new Set([...directMenuIds, ...roleMenuIds, ...groupMenuIds]);
     setEffectiveMenuIds([...effectiveSet]);
@@ -70,19 +70,24 @@ export function UserMenuPermissionModal({ userId, userName, visible, onClose }: 
       title={`页面与权限 — ${userName}`}
       visible={visible}
       onCancel={onClose}
-      footer={activeTab === 'effective' ? null : (
-        <ModalFooter
-          onCancel={onClose}
-          onOk={handleSave}
-          okText="保存"
-          loading={saveMenusMutation.isPending}
-          disabled={!permissionsQuery.isSuccess || !scopeQuery.isSuccess || scopeQuery.isFetching}
-        />
-      )}
+      footer={
+        activeTab === 'effective' ? null : (
+          <ModalFooter
+            onCancel={onClose}
+            onOk={handleSave}
+            okText="保存"
+            loading={saveMenusMutation.isPending}
+            disabled={!permissionsQuery.isSuccess || !scopeQuery.isSuccess || scopeQuery.isFetching}
+          />
+        )
+      }
       width={compact ? Math.max(320, Math.floor(window.innerWidth * 0.94)) : 1180}
     >
       <Tabs collapsible="auto" activeKey={activeTab} onChange={setActiveTab}>
-        <TabPane tab={`直接授权 ${directMenuIds.length} 个页面 / ${directPermissionCodes.length} 项权限`} itemKey="direct">
+        <TabPane
+          tab={`直接授权 ${directMenuIds.length} 个页面 / ${directPermissionCodes.length} 项权限`}
+          itemKey="direct"
+        >
           <div style={{ marginBottom: 8, fontSize: 12, color: 'var(--semi-color-text-2)' }}>
             这里只编辑用户直接授权；角色、用户组或审批继承的权限请在「最终有效权限」查看。
           </div>

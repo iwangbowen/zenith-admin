@@ -24,7 +24,7 @@ import { sanitizeCmsHtml } from './cms-html-sanitizer';
 
 // 惰性加载：cheerio 模块图大（实测 ~3s），仅在执行采集任务时加载
 const require = createRequire(import.meta.url);
-const load: typeof import('cheerio')['load'] = (...args: Parameters<typeof import('cheerio')['load']>) =>
+const load: (typeof import('cheerio'))['load'] = (...args: Parameters<(typeof import('cheerio'))['load']>) =>
   (require('cheerio') as typeof import('cheerio')).load(...args);
 import { canonicalizeCmsResourceFields, syncCmsResourceRefs } from './cms-resource-refs.service';
 import { publishCmsContent } from './cms-contents.service';
@@ -71,27 +71,30 @@ export async function listCollectRules(params: { page: number; pageSize: number;
     page: params.page,
     pageSize: params.pageSize,
     count: () => db.$count(cmsCollectRules, where),
-    rows: () => withPagination(
-      db.select({ rule: cmsCollectRules, channelName: cmsChannels.name })
-        .from(cmsCollectRules)
-        .leftJoin(cmsChannels, and(
-          eq(cmsCollectRules.channelId, cmsChannels.id),
-        ))
-        .where(where)
-        .orderBy(desc(cmsCollectRules.id)).$dynamic(),
-      params.page, params.pageSize,
-    ),
+    rows: () =>
+      withPagination(
+        db
+          .select({ rule: cmsCollectRules, channelName: cmsChannels.name })
+          .from(cmsCollectRules)
+          .leftJoin(cmsChannels, and(eq(cmsCollectRules.channelId, cmsChannels.id)))
+          .where(where)
+          .orderBy(desc(cmsCollectRules.id))
+          .$dynamic(),
+        params.page,
+        params.pageSize,
+      ),
     map: (r) => mapCollectRule(r.rule, r.channelName),
   });
 }
 
 async function ensureRuleChannel(siteId: number, channelId: number) {
-  const [channel] = await db.select().from(cmsChannels)
-    .where(and(
-      eq(cmsChannels.id, channelId),
-      eq(cmsChannels.siteId, siteId),
-    )).limit(1);
-  if (!channel || channel.type !== 'list') throw new HTTPException(400, { message: '目标栏目必须是本站点的列表型栏目' });
+  const [channel] = await db
+    .select()
+    .from(cmsChannels)
+    .where(and(eq(cmsChannels.id, channelId), eq(cmsChannels.siteId, siteId)))
+    .limit(1);
+  if (!channel || channel.type !== 'list')
+    throw new HTTPException(400, { message: '目标栏目必须是本站点的列表型栏目' });
   return channel;
 }
 
@@ -135,9 +138,12 @@ export async function createCollectRule(input: CollectRuleInput) {
   const pageStart = input.pageStart ?? 1;
   const pageEnd = input.pageEnd ?? 1;
   validateCmsCollectPageRange(pageStart, pageEnd);
-  const [created] = await db.insert(cmsCollectRules).values({
-    ...input,
-  }).returning();
+  const [created] = await db
+    .insert(cmsCollectRules)
+    .values({
+      ...input,
+    })
+    .returning();
   return mapCollectRule(created);
 }
 
@@ -155,9 +161,11 @@ export async function updateCollectRule(id: number, input: Partial<CollectRuleIn
   const pageEnd = input.pageEnd ?? current.pageEnd;
   validateCmsCollectPageRange(pageStart, pageEnd);
   const { siteId: _ignored, ...rest } = input;
-  const [updated] = await db.update(cmsCollectRules).set(rest).where(and(
-    eq(cmsCollectRules.id, id),
-  )).returning();
+  const [updated] = await db
+    .update(cmsCollectRules)
+    .set(rest)
+    .where(and(eq(cmsCollectRules.id, id)))
+    .returning();
   return mapCollectRule(updated);
 }
 
@@ -166,9 +174,7 @@ export async function deleteCollectRule(id: number) {
   requireRow(current, '采集规则不存在');
   await assertSiteAccess(current.siteId);
   await assertChannelAccess(current.channelId);
-  await db.delete(cmsCollectRules).where(and(
-    eq(cmsCollectRules.id, id),
-  ));
+  await db.delete(cmsCollectRules).where(and(eq(cmsCollectRules.id, id)));
 }
 
 export async function ensureCollectRuleRunnable(id: number): Promise<CmsCollectRuleRow> {
@@ -181,7 +187,10 @@ export async function ensureCollectRuleRunnable(id: number): Promise<CmsCollectR
 }
 
 async function ensureCollectRuleExists(id: number): Promise<CmsCollectRuleRow> {
-  return requireFirstRow(db.select().from(cmsCollectRules).where(eq(cmsCollectRules.id, id)).limit(1), '采集规则不存在');
+  return requireFirstRow(
+    db.select().from(cmsCollectRules).where(eq(cmsCollectRules.id, id)).limit(1),
+    '采集规则不存在',
+  );
 }
 
 // ─── 采集明细 ─────────────────────────────────────────────────────────────────
@@ -200,8 +209,13 @@ export async function listCollectItems(params: { page: number; pageSize: number;
     where,
     orderBy: [desc(cmsCollectItems.id)],
     map: (r) => ({
-      id: r.id, ruleId: r.ruleId, url: r.url, title: r.title ?? null,
-      status: r.status, contentId: r.contentId ?? null, error: r.error ?? null,
+      id: r.id,
+      ruleId: r.ruleId,
+      url: r.url,
+      title: r.title ?? null,
+      status: r.status,
+      contentId: r.contentId ?? null,
+      error: r.error ?? null,
       createdAt: formatDateTime(r.createdAt),
     }),
   });
@@ -214,11 +228,19 @@ const IMAGE_MAX_BYTES = 5 * 1024 * 1024;
 
 /** 内网源站白名单（逗号分隔 hostname），用于企业内网系统作为采集源的场景 */
 function collectSsrfAllowlist(): string[] {
-  return (process.env.CMS_COLLECT_SSRF_ALLOWLIST ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+  return (process.env.CMS_COLLECT_SSRF_ALLOWLIST ?? '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
 }
 
 async function fetchHtml(url: string): Promise<string> {
-  const res = await httpRequest(url, { method: 'GET', timeout: FETCH_TIMEOUT, ssrfProtection: true, ssrfAllowlist: collectSsrfAllowlist() });
+  const res = await httpRequest(url, {
+    method: 'GET',
+    timeout: FETCH_TIMEOUT,
+    ssrfProtection: true,
+    ssrfAllowlist: collectSsrfAllowlist(),
+  });
   if (res.status >= 400) throw new Error(`HTTP ${res.status}`);
   return res.text();
 }
@@ -232,7 +254,9 @@ function absolutize(base: string, href: string): string | null {
 }
 
 /** 列表页抽取条目链接（去重、绝对化、限量） */
-export async function extractListLinks(rule: Pick<CmsCollectRuleRow, 'listUrl' | 'pageStart' | 'pageEnd' | 'listSelector' | 'maxItems'>): Promise<string[]> {
+export async function extractListLinks(
+  rule: Pick<CmsCollectRuleRow, 'listUrl' | 'pageStart' | 'pageEnd' | 'listSelector' | 'maxItems'>,
+): Promise<string[]> {
   const links: string[] = [];
   const seen = new Set<string>();
   const hasPagePlaceholder = rule.listUrl.includes('{page}');
@@ -266,7 +290,14 @@ interface ExtractedArticle {
 }
 
 /** 详情页按选择器抽取并清洗 */
-export function extractArticle(html: string, pageUrl: string, rule: Pick<CmsCollectRuleRow, 'titleSelector' | 'bodySelector' | 'summarySelector' | 'coverSelector' | 'removeSelectors'>): ExtractedArticle {
+export function extractArticle(
+  html: string,
+  pageUrl: string,
+  rule: Pick<
+    CmsCollectRuleRow,
+    'titleSelector' | 'bodySelector' | 'summarySelector' | 'coverSelector' | 'removeSelectors'
+  >,
+): ExtractedArticle {
   const $ = load(html);
   const title = $(rule.titleSelector).first().text().trim();
   if (!title) throw new Error('未匹配到标题');
@@ -308,13 +339,19 @@ async function localizeArticleImages(bodyHtml: string, createdBy: number): Promi
   for (const el of imgs) {
     const src = String($(el).attr('src'));
     try {
-      const res = await httpRequest(src, { method: 'GET', timeout: FETCH_TIMEOUT, ssrfProtection: true, ssrfAllowlist: collectSsrfAllowlist() });
+      const res = await httpRequest(src, {
+        method: 'GET',
+        timeout: FETCH_TIMEOUT,
+        ssrfProtection: true,
+        ssrfAllowlist: collectSsrfAllowlist(),
+      });
       if (res.status >= 400) continue;
       const buf = Buffer.from(await res.arrayBuffer());
       if (buf.length === 0 || buf.length > IMAGE_MAX_BYTES) continue;
       const mime = res.headers.get('content-type')?.split(';')[0] ?? 'image/jpeg';
       if (!mime.startsWith('image/')) continue;
-      const ext = mime === 'image/png' ? '.png' : mime === 'image/webp' ? '.webp' : mime === 'image/gif' ? '.gif' : '.jpg';
+      const ext =
+        mime === 'image/png' ? '.png' : mime === 'image/webp' ? '.webp' : mime === 'image/gif' ? '.gif' : '.jpg';
       const saved = await saveGeneratedManagedFile({
         buffer: buf,
         filename: `collect-${Date.now()}-${Math.random().toString(36).slice(2, 8)}${ext}`,
@@ -343,9 +380,11 @@ export function registerCmsCollectTaskHandler(): void {
       const operatorId = Number((ctx.payload as { operatorId?: number })?.operatorId) || 1;
       if (!ruleId) throw new Error('缺少 ruleId 参数');
       const rule = await ensureCollectRuleRunnable(ruleId);
-      const [channel] = await db.select().from(cmsChannels).where(and(
-        eq(cmsChannels.id, rule.channelId),
-      )).limit(1);
+      const [channel] = await db
+        .select()
+        .from(cmsChannels)
+        .where(and(eq(cmsChannels.id, rule.channelId)))
+        .limit(1);
       if (!channel) throw new Error('目标栏目不存在');
 
       await ctx.progress({ processed: 0, total: 0, note: '抓取列表页…' });
@@ -359,11 +398,11 @@ export function registerCmsCollectTaskHandler(): void {
       for (const url of links) {
         processed += 1;
         // URL 级去重
-        const [dup] = await db.select({ id: cmsCollectItems.id }).from(cmsCollectItems)
-          .where(and(
-            eq(cmsCollectItems.ruleId, rule.id),
-            eq(cmsCollectItems.url, url),
-          )).limit(1);
+        const [dup] = await db
+          .select({ id: cmsCollectItems.id })
+          .from(cmsCollectItems)
+          .where(and(eq(cmsCollectItems.ruleId, rule.id), eq(cmsCollectItems.url, url)))
+          .limit(1);
         if (dup) {
           skipped += 1;
           const { cancelRequested } = await ctx.progress({ processed, total, note: `跳过重复 ${skipped} 条` });
@@ -387,52 +426,71 @@ export function registerCmsCollectTaskHandler(): void {
               { body: bodyHtml, coverImage: article.coverImage },
               'content',
             );
-            const [row] = await tx.insert(cmsContents).values({
-              siteId: rule.siteId,
-              channelId: rule.channelId,
-              modelId: channel.modelId ?? null,
-              title: article.title,
-              summary: article.summary,
-              coverImage: canonical.coverImage,
-              body: canonical.body,
-              source: '采集',
-              status: 'draft',
-              searchVector: contentSearchVector(rule.siteId, { title: article.title, summary: article.summary, body: bodyHtml }),
-            }).returning();
+            const [row] = await tx
+              .insert(cmsContents)
+              .values({
+                siteId: rule.siteId,
+                channelId: rule.channelId,
+                modelId: channel.modelId ?? null,
+                title: article.title,
+                summary: article.summary,
+                coverImage: canonical.coverImage,
+                body: canonical.body,
+                source: '采集',
+                status: 'draft',
+                searchVector: contentSearchVector(rule.siteId, {
+                  title: article.title,
+                  summary: article.summary,
+                  body: bodyHtml,
+                }),
+              })
+              .returning();
             await initializeCmsContentWorkingCopy(tx, row);
             await syncCmsResourceRefs(tx, 'content', row.id, row.siteId, row);
             return row;
           });
-          if (rule.autoPublish) await publishCmsContent(content.id, { expectedVersion: (await requireCmsWorkingCopy(db, content.id)).version });
-          await db.insert(cmsCollectItems).values({
-            ruleId: rule.id,
-            url,
-            title: article.title,
-            status: 'success',
-            contentId: content.id,
-          })
+          if (rule.autoPublish)
+            await publishCmsContent(content.id, {
+              expectedVersion: (await requireCmsWorkingCopy(db, content.id)).version,
+            });
+          await db
+            .insert(cmsCollectItems)
+            .values({
+              ruleId: rule.id,
+              url,
+              title: article.title,
+              status: 'success',
+              contentId: content.id,
+            })
             .onConflictDoNothing();
           success += 1;
           await ctx.reportItems([{ key: url.slice(0, 200), label: article.title, status: 'success' }]);
         } catch (err) {
           failed += 1;
           const message = err instanceof Error ? err.message.slice(0, 500) : '采集失败';
-          await db.insert(cmsCollectItems).values({
-            ruleId: rule.id,
-            url,
-            status: 'failed',
-            error: message,
-          })
+          await db
+            .insert(cmsCollectItems)
+            .values({
+              ruleId: rule.id,
+              url,
+              status: 'failed',
+              error: message,
+            })
             .onConflictDoNothing();
           await ctx.reportItems([{ key: url.slice(0, 200), label: url, status: 'failed', message }]);
         }
-        const { cancelRequested } = await ctx.progress({ processed, total, note: `成功 ${success} / 跳过 ${skipped} / 失败 ${failed}` });
+        const { cancelRequested } = await ctx.progress({
+          processed,
+          total,
+          note: `成功 ${success} / 跳过 ${skipped} / 失败 ${failed}`,
+        });
         if (cancelRequested) break;
       }
 
-      await db.update(cmsCollectRules).set({ lastRunAt: new Date() }).where(and(
-        eq(cmsCollectRules.id, rule.id),
-      ));
+      await db
+        .update(cmsCollectRules)
+        .set({ lastRunAt: new Date() })
+        .where(and(eq(cmsCollectRules.id, rule.id)));
       return { total, success, skipped, failed };
     },
   });

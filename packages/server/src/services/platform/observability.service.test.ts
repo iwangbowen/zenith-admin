@@ -10,7 +10,14 @@ const state = vi.hoisted(() => ({
   queue: {
     status: 'ok' as 'ok' | 'unavailable' | 'error',
     generatedAt: '2026-11-06T00:00:00.000Z' as string | null,
-    queues: [{ queue: 'jobs', ready: 4, active: 1, deferred: 2, failed: 0, total: 7 }] as Array<{ queue: string; ready: number; active: number; deferred: number; failed: number; total: number }> | null,
+    queues: [{ queue: 'jobs', ready: 4, active: 1, deferred: 2, failed: 0, total: 7 }] as Array<{
+      queue: string;
+      ready: number;
+      active: number;
+      deferred: number;
+      failed: number;
+      total: number;
+    }> | null,
     error: null as string | null,
   },
   workerRequired: null as number | null,
@@ -19,7 +26,9 @@ const state = vi.hoisted(() => ({
 vi.mock('../../config', () => ({
   config: {
     database: { maxConnections: 20 },
-    get workerRequired() { return state.workerRequired; },
+    get workerRequired() {
+      return state.workerRequired;
+    },
   },
 }));
 vi.mock('../../lib/health-checks', () => ({ checkInfraHealth: vi.fn(async () => state.infra) }));
@@ -39,7 +48,7 @@ vi.mock('../../lib/metrics-sampler', () => {
   const slow = { qps: 1, total: 1000, errors: 10, errorRate: 1, latestAt: Date.now() - 1000 };
   return {
     metricsSampler: {
-      http: { windowStats: vi.fn((seconds: number) => seconds <= 300 ? fast : slow) },
+      http: { windowStats: vi.fn((seconds: number) => (seconds <= 300 ? fast : slow)) },
     },
   };
 });
@@ -75,7 +84,11 @@ describe('observability pure calculations', () => {
 
   it('does not invent freshness for an unsampled source and marks old samples stale', () => {
     const now = Date.parse('2026-11-06T00:00:30.000Z');
-    expect(observabilityInternals.source('missing', null, now)).toMatchObject({ status: 'not_sampled', generatedAt: null, ageSeconds: null });
+    expect(observabilityInternals.source('missing', null, now)).toMatchObject({
+      status: 'not_sampled',
+      generatedAt: null,
+      ageSeconds: null,
+    });
     expect(observabilityInternals.source('old', now - 31_000, now)).toMatchObject({ status: 'stale', ageSeconds: 31 });
     expect(observabilityInternals.source('failed', now - 1000, now, 'read_error').status).toBe('degraded');
   });
@@ -84,7 +97,12 @@ describe('observability pure calculations', () => {
 describe('getObservabilitySummary', () => {
   it('uses pool limit as DB denominator, leaves Redis utilization unknown without maxclients, and exposes both burns', async () => {
     const result = await getObservabilitySummary();
-    expect(result.capacity.database).toMatchObject({ activeConnections: 3, observedConnections: 8, poolLimit: 20, utilization: 0.15 });
+    expect(result.capacity.database).toMatchObject({
+      activeConnections: 3,
+      observedConnections: 8,
+      poolLimit: 20,
+      utilization: 0.15,
+    });
     expect(result.capacity.redis).toMatchObject({ connectedClients: 20, maxClients: null, utilization: null });
     expect(result.capacity.workers.required).toBeNull();
     expect(result.capacity.queues.items).toEqual([{ name: 'jobs', ready: 4, active: 1, deferred: 2, failed: 0 }]);
@@ -108,7 +126,11 @@ describe('getObservabilitySummary', () => {
 
     state.queue = { status: 'unavailable', generatedAt: null, queues: null, error: 'scheduler_not_initialized' };
     const unavailable = await getObservabilitySummary();
-    expect(unavailable.capacity.queues).toMatchObject({ status: 'unavailable', items: null, error: 'scheduler_not_initialized' });
+    expect(unavailable.capacity.queues).toMatchObject({
+      status: 'unavailable',
+      items: null,
+      error: 'scheduler_not_initialized',
+    });
     expect(unavailable.status).toBe('unavailable');
     vi.useRealTimers();
   });

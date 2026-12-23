@@ -4,12 +4,14 @@ import { pickPendingConditionValues } from './workflow-snapshot';
 
 const flow = {
   nodes: [],
-  edges: [{
-    id: 'e1',
-    source: 'gw',
-    target: 'next',
-    conditions: [{ type: 'and', rules: [{ field: 'action', operator: 'eq', value: '正常' }] }],
-  }],
+  edges: [
+    {
+      id: 'e1',
+      source: 'gw',
+      target: 'next',
+      conditions: [{ type: 'and', rules: [{ field: 'action', operator: 'eq', value: '正常' }] }],
+    },
+  ],
 } as unknown as WorkflowFlowData;
 
 describe('pickPendingConditionValues', () => {

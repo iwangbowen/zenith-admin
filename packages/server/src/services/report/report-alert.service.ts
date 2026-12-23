@@ -1,8 +1,17 @@
 import { requireRow } from '../../lib/db-assert';
-import { collectScheduledJobs, listOverdueScheduledJobs, type ScheduledMonitorQuery } from '../../lib/job-monitor/scheduled';
+import {
+  collectScheduledJobs,
+  listOverdueScheduledJobs,
+  type ScheduledMonitorQuery,
+} from '../../lib/job-monitor/scheduled';
 import { buildListResult } from '../../lib/list-query';
 import { HTTPException } from 'hono/http-exception';
-import { aggregateReportRows, compare as compareReportValue, reportAlertContract, reportAlertRuleSchema } from '@zenith/shared/report';
+import {
+  aggregateReportRows,
+  compare as compareReportValue,
+  reportAlertContract,
+  reportAlertRuleSchema,
+} from '@zenith/shared/report';
 import { and, asc, desc, eq, inArray, isNotNull, lte, sql } from 'drizzle-orm';
 import { db } from '../../db';
 import { reportAlertRules, reportDeliveryRuns } from '../../db/schema';
@@ -37,11 +46,18 @@ import { dispatchReportNotification } from './report-delivery-dispatch';
 import { reportCreateTenantId, reportScopedWhere, reportTenantScope } from './report-access';
 import { maskReportSecret, prepareReportSecret } from './report-secrets';
 import type { ReportAlertRuleRow, ReportDeliveryRunRow } from '../../db/schema';
-import type { CreateReportAlertInput, ReportAlertAggregate, ReportAlertEvalHit, ReportAlertEvalResult, ReportAlertOp, ReportAlertRule, ReportDeliveryStatus, ReportNotifyChannel, UpdateReportAlertInput } from '@zenith/shared/report';
-import {
-  buildReportFieldMetadataMap,
-  isNumericReportField,
-} from './report-field-metadata';
+import type {
+  CreateReportAlertInput,
+  ReportAlertAggregate,
+  ReportAlertEvalHit,
+  ReportAlertEvalResult,
+  ReportAlertOp,
+  ReportAlertRule,
+  ReportDeliveryStatus,
+  ReportNotifyChannel,
+  UpdateReportAlertInput,
+} from '@zenith/shared/report';
+import { buildReportFieldMetadataMap, isNumericReportField } from './report-field-metadata';
 import { runtimeHasNumericValue } from './report-dataset-shared';
 import { pickEntity } from '../../lib/entity-map';
 
@@ -106,7 +122,9 @@ export function mapAlert(row: AlertRowExt): ReportAlertRule {
 }
 
 export async function ensureAlertExists(id: number): Promise<ReportAlertRuleRow> {
-  const [rowOrUndefined] = await db.select().from(reportAlertRules)
+  const [rowOrUndefined] = await db
+    .select()
+    .from(reportAlertRules)
     .where(reportScopedWhere(reportAlertRules, eq(reportAlertRules.id, id)))
     .limit(1);
   const row = requireRow(rowOrUndefined, '预警规则不存在');
@@ -139,13 +157,16 @@ export async function listAlerts(query: QueryOutputOf<typeof reportAlertContract
     count: () => db.$count(reportAlertRules, where),
     rows: async () => {
       const rows = await db.query.reportAlertRules.findMany({
-      where,
-      with: { dataset: { columns: { name: true } }, metric: { columns: { name: true } } },
-      orderBy: query.sortBy
-        ? [sql`${query.sortOrder === 'asc' ? asc(reportAlertRules[query.sortBy]) : desc(reportAlertRules[query.sortBy])} nulls last`, desc(reportAlertRules.id)]
-        : desc(reportAlertRules.id),
-      limit: pageSize,
-      offset: pageOffset(page, pageSize),
+        where,
+        with: { dataset: { columns: { name: true } }, metric: { columns: { name: true } } },
+        orderBy: query.sortBy
+          ? [
+              sql`${query.sortOrder === 'asc' ? asc(reportAlertRules[query.sortBy]) : desc(reportAlertRules[query.sortBy])} nulls last`,
+              desc(reportAlertRules.id),
+            ]
+          : desc(reportAlertRules.id),
+        limit: pageSize,
+        offset: pageOffset(page, pageSize),
       });
       const latestRunMap = await loadLatestAlertRuns(rows.map((row) => row.id));
       return rows.map((row) => mapAlert({ ...row, latestDelivery: latestRunMap.get(row.id) ?? null }));
@@ -154,33 +175,51 @@ export async function listAlerts(query: QueryOutputOf<typeof reportAlertContract
 }
 
 export async function createAlert(input: CreateReportAlertInput): Promise<ReportAlertRule> {
-  await validateAlertDefinition(input.datasetId, input.metricId, input.field, input.groupByField, input.aggregate ?? 'sum');
+  await validateAlertDefinition(
+    input.datasetId,
+    input.metricId,
+    input.field,
+    input.groupByField,
+    input.aggregate ?? 'sum',
+  );
   ensureValidReportSchedule(input.cron, input.timezone ?? REPORT_DEFAULT_TIMEZONE);
-  validateNotifyChannels(input.channels as ReportNotifyChannel[] | undefined ?? [], input.recipients, input.webhookUrl, currentUserOrNull()?.userId ?? null);
+  validateNotifyChannels(
+    (input.channels as ReportNotifyChannel[] | undefined) ?? [],
+    input.recipients,
+    input.webhookUrl,
+    currentUserOrNull()?.userId ?? null,
+  );
   const webhookUrl = prepareReportSecret(input.webhookUrl, null);
   try {
-    const [row] = await db.insert(reportAlertRules).values({
-      tenantId: reportCreateTenantId(),
-      name: input.name,
-      datasetId: input.datasetId ?? null,
-      metricId: input.metricId ?? null,
-      field: input.field ?? null,
-      groupByField: input.groupByField ?? null,
-      aggregate: input.aggregate ?? 'sum',
-      op: input.op ?? 'gt',
-      threshold: input.threshold,
-      cron: input.cron ?? null,
-      timezone: input.timezone ?? REPORT_DEFAULT_TIMEZONE,
-      misfirePolicy: input.misfirePolicy ?? 'fire_once',
-      nextRunAt: resolveNextRunAt(input.cron ?? null, input.enabled ?? true, input.timezone ?? REPORT_DEFAULT_TIMEZONE),
-      channels: (input.channels ?? []) as ReportNotifyChannel[],
-      recipients: input.recipients,
-      webhookUrl: webhookUrl ?? null,
-      silenceMins: input.silenceMins ?? 60,
-      notifyOnRecover: input.notifyOnRecover ?? false,
-      enabled: input.enabled ?? true,
-      remark: input.remark,
-    }).returning();
+    const [row] = await db
+      .insert(reportAlertRules)
+      .values({
+        tenantId: reportCreateTenantId(),
+        name: input.name,
+        datasetId: input.datasetId ?? null,
+        metricId: input.metricId ?? null,
+        field: input.field ?? null,
+        groupByField: input.groupByField ?? null,
+        aggregate: input.aggregate ?? 'sum',
+        op: input.op ?? 'gt',
+        threshold: input.threshold,
+        cron: input.cron ?? null,
+        timezone: input.timezone ?? REPORT_DEFAULT_TIMEZONE,
+        misfirePolicy: input.misfirePolicy ?? 'fire_once',
+        nextRunAt: resolveNextRunAt(
+          input.cron ?? null,
+          input.enabled ?? true,
+          input.timezone ?? REPORT_DEFAULT_TIMEZONE,
+        ),
+        channels: (input.channels ?? []) as ReportNotifyChannel[],
+        recipients: input.recipients,
+        webhookUrl: webhookUrl ?? null,
+        silenceMins: input.silenceMins ?? 60,
+        notifyOnRecover: input.notifyOnRecover ?? false,
+        enabled: input.enabled ?? true,
+        remark: input.remark,
+      })
+      .returning();
     return getAlert(row.id);
   } catch (error) {
     rethrowPgUniqueViolation(error, '预警规则名称已存在');
@@ -207,27 +246,31 @@ export async function updateAlert(id: number, input: UpdateReportAlertInput): Pr
     current.createdBy ?? null,
   );
   const webhookUrl = prepareReportSecret(input.webhookUrl, current.webhookUrl);
-  const [rowOrUndefined] = await db.update(reportAlertRules).set({
-    name: input.name,
-    datasetId: input.datasetId,
-    metricId: input.metricId,
-    field: input.field,
-    groupByField: input.groupByField,
-    aggregate: input.aggregate,
-    op: input.op,
-    threshold: input.threshold,
-    cron: input.cron,
-    timezone: input.timezone,
-    misfirePolicy: input.misfirePolicy,
-    nextRunAt: resolveNextRunAt(cron, enabled, timezone),
-    channels: input.channels as ReportNotifyChannel[] | undefined,
-    recipients: input.recipients,
-    webhookUrl,
-    silenceMins: input.silenceMins,
-    notifyOnRecover: input.notifyOnRecover,
-    enabled: input.enabled,
-    remark: input.remark,
-  }).where(eq(reportAlertRules.id, id)).returning();
+  const [rowOrUndefined] = await db
+    .update(reportAlertRules)
+    .set({
+      name: input.name,
+      datasetId: input.datasetId,
+      metricId: input.metricId,
+      field: input.field,
+      groupByField: input.groupByField,
+      aggregate: input.aggregate,
+      op: input.op,
+      threshold: input.threshold,
+      cron: input.cron,
+      timezone: input.timezone,
+      misfirePolicy: input.misfirePolicy,
+      nextRunAt: resolveNextRunAt(cron, enabled, timezone),
+      channels: input.channels as ReportNotifyChannel[] | undefined,
+      recipients: input.recipients,
+      webhookUrl,
+      silenceMins: input.silenceMins,
+      notifyOnRecover: input.notifyOnRecover,
+      enabled: input.enabled,
+      remark: input.remark,
+    })
+    .where(eq(reportAlertRules.id, id))
+    .returning();
   const row = requireRow(rowOrUndefined, '预警规则不存在');
   return getAlert(row.id);
 }
@@ -243,10 +286,13 @@ export async function batchSetAlertEnabled(ids: number[], enabled: boolean): Pro
     where: reportScopedWhere(reportAlertRules, inArray(reportAlertRules.id, ids)),
   });
   for (const row of rows) {
-    await db.update(reportAlertRules).set({
-      enabled,
-      nextRunAt: resolveNextRunAt(row.cron ?? null, enabled, row.timezone ?? REPORT_DEFAULT_TIMEZONE),
-    }).where(eq(reportAlertRules.id, row.id));
+    await db
+      .update(reportAlertRules)
+      .set({
+        enabled,
+        nextRunAt: resolveNextRunAt(row.cron ?? null, enabled, row.timezone ?? REPORT_DEFAULT_TIMEZONE),
+      })
+      .where(eq(reportAlertRules.id, row.id));
   }
   return rows.length;
 }
@@ -275,12 +321,19 @@ export function evaluateGroups(
     if (extreme === null || (preferMax ? value > extreme : value < extreme)) extreme = value;
   }
   const value = hits.length
-    ? (preferMax ? Math.max(...hits.map((item) => item.value)) : Math.min(...hits.map((item) => item.value)))
+    ? preferMax
+      ? Math.max(...hits.map((item) => item.value))
+      : Math.min(...hits.map((item) => item.value))
     : (extreme ?? 0);
   return { value, triggered: hits.length > 0, hits };
 }
 
-export function shouldNotifyTrigger(wasTriggered: boolean, silenceMins: number, lastNotifiedAt: Date | null, now: Date): boolean {
+export function shouldNotifyTrigger(
+  wasTriggered: boolean,
+  silenceMins: number,
+  lastNotifiedAt: Date | null,
+  now: Date,
+): boolean {
   if (!wasTriggered) return true;
   const silenceMs = Math.max(0, silenceMins) * 60_000;
   if (silenceMs === 0 || !lastNotifiedAt) return true;
@@ -338,7 +391,13 @@ async function evaluateAlertState(row: ReportAlertRuleRow): Promise<{
   hits: ReportAlertEvalHit[];
   condition: string;
 }> {
-  await validateAlertDefinition(row.datasetId, row.metricId, row.field, row.groupByField, row.aggregate as ReportAlertAggregate);
+  await validateAlertDefinition(
+    row.datasetId,
+    row.metricId,
+    row.field,
+    row.groupByField,
+    row.aggregate as ReportAlertAggregate,
+  );
   if (row.metricId) {
     const result = await evaluateReportMetric(row.metricId);
     const op = row.op as ReportAlertOp;
@@ -375,24 +434,30 @@ async function evaluateAlertState(row: ReportAlertRuleRow): Promise<{
   };
 }
 
-async function markAlertEvaluation(row: ReportAlertRuleRow, input: {
-  checkedAt: Date;
-  value: number;
-  triggered: boolean;
-  lastNotifiedAt?: Date | null;
-  lastDeliveryAt?: Date;
-  lastDeliveryStatus?: ReportDeliveryStatus;
-  lastDeliveryError?: string | null;
-}): Promise<void> {
-  await db.update(reportAlertRules).set({
-    lastCheckedAt: input.checkedAt,
-    lastTriggered: input.triggered,
-    lastValue: input.value,
-    ...(input.lastNotifiedAt !== undefined ? { lastNotifiedAt: input.lastNotifiedAt } : {}),
-    ...(input.lastDeliveryAt ? { lastDeliveryAt: input.lastDeliveryAt } : {}),
-    ...(input.lastDeliveryStatus ? { lastDeliveryStatus: input.lastDeliveryStatus } : {}),
-    ...(input.lastDeliveryError !== undefined ? { lastDeliveryError: input.lastDeliveryError } : {}),
-  }).where(eq(reportAlertRules.id, row.id));
+async function markAlertEvaluation(
+  row: ReportAlertRuleRow,
+  input: {
+    checkedAt: Date;
+    value: number;
+    triggered: boolean;
+    lastNotifiedAt?: Date | null;
+    lastDeliveryAt?: Date;
+    lastDeliveryStatus?: ReportDeliveryStatus;
+    lastDeliveryError?: string | null;
+  },
+): Promise<void> {
+  await db
+    .update(reportAlertRules)
+    .set({
+      lastCheckedAt: input.checkedAt,
+      lastTriggered: input.triggered,
+      lastValue: input.value,
+      ...(input.lastNotifiedAt !== undefined ? { lastNotifiedAt: input.lastNotifiedAt } : {}),
+      ...(input.lastDeliveryAt ? { lastDeliveryAt: input.lastDeliveryAt } : {}),
+      ...(input.lastDeliveryStatus ? { lastDeliveryStatus: input.lastDeliveryStatus } : {}),
+      ...(input.lastDeliveryError !== undefined ? { lastDeliveryError: input.lastDeliveryError } : {}),
+    })
+    .where(eq(reportAlertRules.id, row.id));
 }
 
 async function performAlertNotification(
@@ -592,14 +657,19 @@ async function evaluateAndMaybeNotify(
     triggerType: eventType,
     payloadSummary: run.payloadSummary as Record<string, unknown>,
   });
-  const channelResult = await performAlertNotification(row, running, {
-    eventType,
-    checkedAt: now,
-    value: evaluation.value,
-    triggered: evaluation.triggered,
-    condition: evaluation.condition,
-    hitCount: evaluation.hits.length,
-  }, { isCancelRequested: options?.isCancelRequested });
+  const channelResult = await performAlertNotification(
+    row,
+    running,
+    {
+      eventType,
+      checkedAt: now,
+      value: evaluation.value,
+      triggered: evaluation.triggered,
+      condition: evaluation.condition,
+      hitCount: evaluation.hits.length,
+    },
+    { isCancelRequested: options?.isCancelRequested },
+  );
   if (channelResult.status === 'success') {
     await markAlertEvaluation(row, {
       checkedAt: now,
@@ -640,7 +710,12 @@ export async function runAlertTask(
       'manual',
       buildRunIdempotencyKey(['report-alert-evaluate', context.taskId]),
       requestedByUserId(),
-      { isCancelRequested: context.isCancelRequested, maxAttempts: context.maxAttempts, taskAttempt: context.attempt, taskId: context.taskId },
+      {
+        isCancelRequested: context.isCancelRequested,
+        maxAttempts: context.maxAttempts,
+        taskAttempt: context.attempt,
+        taskId: context.taskId,
+      },
     );
     if (result.status !== 'success') {
       const retryRow = await markDeliveryRunRetryable({
@@ -649,10 +724,13 @@ export async function runAlertTask(
         maxAttempts: context.maxAttempts,
         errorMessage: '预警投递失败',
       });
-      await db.update(reportAlertRules).set({
-        lastDeliveryStatus: retryRow.status,
-        lastDeliveryError: '预警投递失败',
-      }).where(eq(reportAlertRules.id, row.id));
+      await db
+        .update(reportAlertRules)
+        .set({
+          lastDeliveryStatus: retryRow.status,
+          lastDeliveryError: '预警投递失败',
+        })
+        .where(eq(reportAlertRules.id, row.id));
       throw new Error('预警投递失败');
     }
     return result;
@@ -668,11 +746,14 @@ export async function runAlertTask(
         maxAttempts: context.maxAttempts,
         errorMessage: error instanceof Error ? error.message : String(error),
       });
-      await db.update(reportAlertRules).set({
-        lastDeliveryAt: new Date(),
-        lastDeliveryStatus: retryRow.status,
-        lastDeliveryError: trimNullableText(error) ?? '预警评估失败',
-      }).where(eq(reportAlertRules.id, row.id));
+      await db
+        .update(reportAlertRules)
+        .set({
+          lastDeliveryAt: new Date(),
+          lastDeliveryStatus: retryRow.status,
+          lastDeliveryError: trimNullableText(error) ?? '预警评估失败',
+        })
+        .where(eq(reportAlertRules.id, row.id));
     }
     throw error;
   }
@@ -681,13 +762,10 @@ export async function runAlertTask(
 async function processScheduledAlert(row: ReportAlertRuleRow, scheduledFor: Date): Promise<boolean> {
   const idempotencyKey = buildRunIdempotencyKey(['report-alert-evaluate', row.id, scheduledFor.getTime()]);
   try {
-    const result = await evaluateAndMaybeNotify(
-      row,
-      'scheduled',
-      idempotencyKey,
-      null,
-      { maxAttempts: SCHEDULE_MAX_ATTEMPTS, taskAttempt: 1 },
-    );
+    const result = await evaluateAndMaybeNotify(row, 'scheduled', idempotencyKey, null, {
+      maxAttempts: SCHEDULE_MAX_ATTEMPTS,
+      taskAttempt: 1,
+    });
     if (result.status === 'success') return result.triggered;
     const retryRow = await markDeliveryRunRetryable({
       runId: result.deliveryRunId!,
@@ -695,28 +773,37 @@ async function processScheduledAlert(row: ReportAlertRuleRow, scheduledFor: Date
       maxAttempts: SCHEDULE_MAX_ATTEMPTS,
       errorMessage: '预警投递失败',
     });
-    await db.update(reportAlertRules).set({
-      lastDeliveryStatus: retryRow.status,
-      lastDeliveryError: '预警投递失败',
-    }).where(eq(reportAlertRules.id, row.id));
+    await db
+      .update(reportAlertRules)
+      .set({
+        lastDeliveryStatus: retryRow.status,
+        lastDeliveryError: '预警投递失败',
+      })
+      .where(eq(reportAlertRules.id, row.id));
     return result.triggered;
   } catch (error) {
-    const [deliveryRun] = await db.select().from(reportDeliveryRuns)
+    const [deliveryRun] = await db
+      .select()
+      .from(reportDeliveryRuns)
       .where(eq(reportDeliveryRuns.idempotencyKey, idempotencyKey))
       .limit(1);
-    const retryRow = deliveryRun?.status === 'running'
-      ? await markDeliveryRunRetryable({
-          runId: deliveryRun.id,
-          attempt: Math.max(1, deliveryRun.attempt),
-          maxAttempts: SCHEDULE_MAX_ATTEMPTS,
-          errorMessage: error instanceof Error ? error.message : String(error),
-        })
-      : deliveryRun;
-    await db.update(reportAlertRules).set({
-      lastDeliveryAt: new Date(),
-      lastDeliveryStatus: retryRow?.status ?? 'failed',
-      lastDeliveryError: trimNullableText(error) ?? '预警评估失败',
-    }).where(eq(reportAlertRules.id, row.id));
+    const retryRow =
+      deliveryRun?.status === 'running'
+        ? await markDeliveryRunRetryable({
+            runId: deliveryRun.id,
+            attempt: Math.max(1, deliveryRun.attempt),
+            maxAttempts: SCHEDULE_MAX_ATTEMPTS,
+            errorMessage: error instanceof Error ? error.message : String(error),
+          })
+        : deliveryRun;
+    await db
+      .update(reportAlertRules)
+      .set({
+        lastDeliveryAt: new Date(),
+        lastDeliveryStatus: retryRow?.status ?? 'failed',
+        lastDeliveryError: trimNullableText(error) ?? '预警评估失败',
+      })
+      .where(eq(reportAlertRules.id, row.id));
     return false;
   }
 }
@@ -759,21 +846,34 @@ async function retryAlertRun(runId: number): Promise<boolean> {
     maxAttempts: running.maxAttempts,
     errorMessage: channelResult.errorMessage ?? '预警投递失败',
   });
-  await db.update(reportAlertRules).set({
-    lastDeliveryAt: new Date(),
-    lastDeliveryStatus: retryRow.status,
-    lastDeliveryError: channelResult.errorMessage ?? '预警投递失败',
-  }).where(eq(reportAlertRules.id, row.id));
+  await db
+    .update(reportAlertRules)
+    .set({
+      lastDeliveryAt: new Date(),
+      lastDeliveryStatus: retryRow.status,
+      lastDeliveryError: channelResult.errorMessage ?? '预警投递失败',
+    })
+    .where(eq(reportAlertRules.id, row.id));
   return Boolean(running.triggered);
 }
 
 export function reportAlertDueCondition(asOf: Date) {
-  return and(eq(reportAlertRules.enabled, true), isNotNull(reportAlertRules.nextRunAt), lte(reportAlertRules.nextRunAt, asOf));
+  return and(
+    eq(reportAlertRules.enabled, true),
+    isNotNull(reportAlertRules.nextRunAt),
+    lte(reportAlertRules.nextRunAt, asOf),
+  );
 }
 const alertMonitorQuery: ScheduledMonitorQuery = {
-  key: 'report-alert', label: '报表预警', table: reportAlertRules, due: reportAlertDueCondition,
-  id: reportAlertRules.id, title: reportAlertRules.name, status: sql<string>`'scheduled'`,
-  dueAt: reportAlertRules.nextRunAt, dateColumn: reportAlertRules.nextRunAt,
+  key: 'report-alert',
+  label: '报表预警',
+  table: reportAlertRules,
+  due: reportAlertDueCondition,
+  id: reportAlertRules.id,
+  title: reportAlertRules.name,
+  status: sql<string>`'scheduled'`,
+  dueAt: reportAlertRules.nextRunAt,
+  dateColumn: reportAlertRules.nextRunAt,
   drillDown: { path: '/report/alerts', label: '查看报表预警' },
 };
 export const getReportAlertScheduledHealth = () => collectScheduledJobs(alertMonitorQuery);
@@ -783,8 +883,7 @@ export async function dispatchDueAlerts(): Promise<{ checked: number; triggered:
   const now = new Date();
   const baseWhere = reportAlertDueCondition(now)!;
   const dueWhere = reportScopedWhere(reportAlertRules, baseWhere) ?? baseWhere;
-  const rows = await db.select().from(reportAlertRules)
-    .where(dueWhere);
+  const rows = await db.select().from(reportAlertRules).where(dueWhere);
   const retryRunIds = await listDueRetryRunIds('alert');
   let triggered = 0;
   let checked = 0;
@@ -802,8 +901,16 @@ export async function dispatchDueAlerts(): Promise<{ checked: number; triggered:
       nextRunAt,
       now,
     });
-    const [claimed] = await db.update(reportAlertRules).set({ nextRunAt: claim.nextRunAt })
-      .where(and(eq(reportAlertRules.id, row.id), eq(reportAlertRules.enabled, true), eq(reportAlertRules.nextRunAt, nextRunAt)))
+    const [claimed] = await db
+      .update(reportAlertRules)
+      .set({ nextRunAt: claim.nextRunAt })
+      .where(
+        and(
+          eq(reportAlertRules.id, row.id),
+          eq(reportAlertRules.enabled, true),
+          eq(reportAlertRules.nextRunAt, nextRunAt),
+        ),
+      )
       .returning();
     if (!claimed || !claim.shouldExecute) continue;
     if (await processScheduledAlert(row, nextRunAt)) triggered++;

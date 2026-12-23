@@ -9,7 +9,11 @@ import { EMPTY_PLACEHOLDER, dateTimeColumn, renderEllipsis, useServerTableSort }
 import { analyticsKeys, useAnalyticsSessions, useSessionTimeline } from '@/hooks/queries/analytics';
 import { useBehaviorScope } from './behavior-scope-context';
 import type { SessionListItem } from '@zenith/shared/analytics';
-import { ANALYTICS_DEVICE_TYPE_OPTIONS, USER_BEHAVIOR_EVENT_TYPE_LABELS, analyticsSessionSortFields } from '@zenith/shared/analytics';
+import {
+  ANALYTICS_DEVICE_TYPE_OPTIONS,
+  USER_BEHAVIOR_EVENT_TYPE_LABELS,
+  analyticsSessionSortFields,
+} from '@zenith/shared/analytics';
 import { FilterSelect, KeywordInput } from '@/components/search-filters';
 import { msToReadable, sectionStyle, type DeviceFilter } from './analytics-format';
 import { useListPage } from '@/hooks/useListPage';
@@ -22,7 +26,10 @@ interface SearchParams {
 const defaultSearchParams: SearchParams = { username: '', deviceType: undefined };
 
 // 标签取 shared SSOT；颜色是时间轴 UI 表现，留在页面侧
-const TIMELINE_EVENT_META: Record<string, { label: string; color: 'blue' | 'green' | 'orange' | 'grey' | 'red' | 'purple' }> = {
+const TIMELINE_EVENT_META: Record<
+  string,
+  { label: string; color: 'blue' | 'green' | 'orange' | 'grey' | 'red' | 'purple' }
+> = {
   page_view: { label: USER_BEHAVIOR_EVENT_TYPE_LABELS.page_view, color: 'blue' },
   page_leave: { label: USER_BEHAVIOR_EVENT_TYPE_LABELS.page_leave, color: 'grey' },
   feature_use: { label: USER_BEHAVIOR_EVENT_TYPE_LABELS.feature_use, color: 'green' },
@@ -38,22 +45,23 @@ function SessionTimelineSheet({ id, onClose }: { id: number | null; onClose: () 
   const data = timelineQuery.data ?? null;
 
   return (
-    <SideSheet
-      title="会话时间轴"
-      visible={id != null}
-      onCancel={onClose}
-      width={560}
-    >
+    <SideSheet title="会话时间轴" visible={id != null} onCancel={onClose} width={560}>
       <Spin spinning={timelineQuery.isFetching}>
-        {!data ? <Empty description="暂无数据" /> : (
+        {!data ? (
+          <Empty description="暂无数据" />
+        ) : (
           <div style={{ display: 'grid', gap: 16 }}>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               <Tag color="blue">{data.username || (data.userId == null ? '匿名访客' : `用户 #${data.userId}`)}</Tag>
-              <Tag>{data.deviceType || 'unknown'} · {data.browser || EMPTY_PLACEHOLDER} / {data.os || EMPTY_PLACEHOLDER}</Tag>
+              <Tag>
+                {data.deviceType || 'unknown'} · {data.browser || EMPTY_PLACEHOLDER} / {data.os || EMPTY_PLACEHOLDER}
+              </Tag>
               {data.startedAt && <Tag color="grey">开始 {data.startedAt}</Tag>}
               {data.durationMs != null && <Tag color="grey">时长 {msToReadable(data.durationMs)}</Tag>}
             </div>
-            {data.items.length === 0 ? <Empty description="该会话暂无事件明细" /> : (
+            {data.items.length === 0 ? (
+              <Empty description="该会话暂无事件明细" />
+            ) : (
               <Timeline mode="left">
                 {data.items.map((item) => {
                   const meta = TIMELINE_EVENT_META[item.eventType] ?? { label: item.eventType, color: 'grey' as const };
@@ -61,18 +69,31 @@ function SessionTimelineSheet({ id, onClose }: { id: number | null; onClose: () 
                     <Timeline.Item
                       key={item.id}
                       time={item.createdAt.slice(11)}
-                      type={item.eventType === 'api_request' ? 'warning' : item.eventType === 'page_view' ? 'ongoing' : 'default'}
+                      type={
+                        item.eventType === 'api_request'
+                          ? 'warning'
+                          : item.eventType === 'page_view'
+                            ? 'ongoing'
+                            : 'default'
+                      }
                     >
                       <div style={{ display: 'grid', gap: 2 }}>
                         <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
-                          <Tag size="small" color={meta.color}>{meta.label}</Tag>
+                          <Tag size="small" color={meta.color}>
+                            {meta.label}
+                          </Tag>
                           <Typography.Text strong ellipsis={{ showTooltip: true }} style={{ maxWidth: 320 }}>
                             {item.eventType === 'feature_use' || item.eventType === 'area_click'
                               ? item.elementLabel || item.eventName || EMPTY_PLACEHOLDER
                               : item.pageTitle || item.pagePath}
                           </Typography.Text>
                         </div>
-                        <Typography.Text size="small" type="tertiary" ellipsis={{ showTooltip: true }} style={{ maxWidth: 420 }}>
+                        <Typography.Text
+                          size="small"
+                          type="tertiary"
+                          ellipsis={{ showTooltip: true }}
+                          style={{ maxWidth: 420 }}
+                        >
                           {item.pagePath}
                           {item.componentArea ? ` · ${item.componentArea}` : ''}
                           {item.durationMs != null ? ` · ${msToReadable(item.durationMs)}` : ''}
@@ -93,15 +114,10 @@ function SessionTimelineSheet({ id, onClose }: { id: number | null; onClose: () 
 export default function AnalyticsSessionsTab() {
   const { siteId, appId, environment } = useBehaviorScope();
   // 搜索状态：draft 绑输入框，submitted 进 query key；查询 / 重置回到第 1 页并失效会话列表
-  const { sort, sortColumn, changeSort } = useServerTableSort(analyticsSessionSortFields, { defaultSort: { sortBy: 'startedAt', sortOrder: 'desc' } });
-  const {
-    bind,
-    bindKeyword,
-    handleSearch,
-    handleReset,
-    resetPage,
-    tableProps,
-  } = useListPage({
+  const { sort, sortColumn, changeSort } = useServerTableSort(analyticsSessionSortFields, {
+    defaultSort: { sortBy: 'startedAt', sortOrder: 'desc' },
+  });
+  const { bind, bindKeyword, handleSearch, handleReset, resetPage, tableProps } = useListPage({
     defaults: defaultSearchParams,
     listKey: analyticsKeys.sessionsLists,
     pageSize: 20,
@@ -113,12 +129,29 @@ export default function AnalyticsSessionsTab() {
   const [timelineSessionId, setTimelineSessionId] = useState<number | null>(null);
 
   const columns: ColumnProps<SessionListItem>[] = [
-    { title: '用户', dataIndex: 'username', width: 150, render: (_value, record) => record.username || (record.userId == null ? '匿名访客' : `用户 #${record.userId}`) },
-    { title: '入口页', dataIndex: 'entryPage', minWidth: 200, render: (_value, record) => renderEllipsis(record.entryPage) },
+    {
+      title: '用户',
+      dataIndex: 'username',
+      width: 150,
+      render: (_value, record) => record.username || (record.userId == null ? '匿名访客' : `用户 #${record.userId}`),
+    },
+    {
+      title: '入口页',
+      dataIndex: 'entryPage',
+      minWidth: 200,
+      render: (_value, record) => renderEllipsis(record.entryPage),
+    },
     { title: '出口页', dataIndex: 'exitPage', width: 200, render: (_value, record) => renderEllipsis(record.exitPage) },
     { title: '页数', dataIndex: 'pageCount', width: 90, align: 'right', ...sortColumn('pageCount') },
     { title: '事件', dataIndex: 'eventCount', width: 90, align: 'right', ...sortColumn('eventCount') },
-    { title: '时长', dataIndex: 'durationMs', width: 120, align: 'right', ...sortColumn('durationMs'), render: (_value, record) => msToReadable(record.durationMs) },
+    {
+      title: '时长',
+      dataIndex: 'durationMs',
+      width: 120,
+      align: 'right',
+      ...sortColumn('durationMs'),
+      render: (_value, record) => msToReadable(record.durationMs),
+    },
     {
       title: '设备 / 浏览器 / 系统',
       dataIndex: 'deviceType',
@@ -130,7 +163,12 @@ export default function AnalyticsSessionsTab() {
       ),
     },
     { title: '地域', dataIndex: 'region', width: 120, render: (_value, record) => record.region || EMPTY_PLACEHOLDER },
-    { title: '跳出', dataIndex: 'isBounce', width: 90, render: (_value, record) => <Tag color={record.isBounce ? 'red' : 'green'}>{record.isBounce ? '是' : '否'}</Tag> },
+    {
+      title: '跳出',
+      dataIndex: 'isBounce',
+      width: 90,
+      render: (_value, record) => <Tag color={record.isBounce ? 'red' : 'green'}>{record.isBounce ? '是' : '否'}</Tag>,
+    },
     { ...dateTimeColumn('开始时间', 'startedAt'), ...sortColumn('startedAt') },
     createOperationColumn<SessionListItem>({
       width: 110,
@@ -142,14 +180,14 @@ export default function AnalyticsSessionsTab() {
     <div style={sectionStyle}>
       <ListSearchToolbar
         keyword={<KeywordInput placeholder="用户名" {...bindKeyword('username')} width={200} />}
-        filters={(
+        filters={
           <FilterSelect
             placeholder="全部设备"
             items={ANALYTICS_DEVICE_TYPE_OPTIONS}
             {...bind('deviceType')}
             width={150}
           />
-        )}
+        }
         onSearch={handleSearch}
         onReset={handleReset}
         filterTitle="会话筛选"

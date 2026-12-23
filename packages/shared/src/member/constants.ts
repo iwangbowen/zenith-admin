@@ -13,39 +13,39 @@ export const MEMBER_ANALYTICS_CONSENT_VERSION = 1;
 
 export const MEMBER_STATUSES = ['active', 'inactive', 'banned'] as const;
 
-export type MemberStatus = typeof MEMBER_STATUSES[number];
+export type MemberStatus = (typeof MEMBER_STATUSES)[number];
 
 export const POINT_TX_TYPES = ['earn', 'redeem', 'expire', 'adjust', 'refund'] as const;
 
-export type PointTxType = typeof POINT_TX_TYPES[number];
+export type PointTxType = (typeof POINT_TX_TYPES)[number];
 
 export const WALLET_TX_TYPES = ['recharge', 'consume', 'refund', 'adjust'] as const;
 
-export type WalletTxType = typeof WALLET_TX_TYPES[number];
+export type WalletTxType = (typeof WALLET_TX_TYPES)[number];
 
 export const COUPON_TYPES = ['amount', 'percent'] as const;
 
-export type CouponType = typeof COUPON_TYPES[number];
+export type CouponType = (typeof COUPON_TYPES)[number];
 
 export const COUPON_VALID_TYPES = ['fixed', 'relative'] as const;
 
-export type CouponValidType = typeof COUPON_VALID_TYPES[number];
+export type CouponValidType = (typeof COUPON_VALID_TYPES)[number];
 
 export const COUPON_TEMPLATE_STATUSES = ['draft', 'active', 'paused', 'expired'] as const;
 
-export type CouponTemplateStatus = typeof COUPON_TEMPLATE_STATUSES[number];
+export type CouponTemplateStatus = (typeof COUPON_TEMPLATE_STATUSES)[number];
 
 export const MEMBER_COUPON_STATUSES = ['unused', 'used', 'expired', 'reserved', 'revoked'] as const;
 
-export type MemberCouponStatus = typeof MEMBER_COUPON_STATUSES[number];
+export type MemberCouponStatus = (typeof MEMBER_COUPON_STATUSES)[number];
 
 export const MEMBER_REGISTER_SOURCES = ['web', 'h5', 'app', 'admin', 'import'] as const;
 
-export type MemberRegisterSource = typeof MEMBER_REGISTER_SOURCES[number];
+export type MemberRegisterSource = (typeof MEMBER_REGISTER_SOURCES)[number];
 
 export const CHECKIN_MILESTONE_REWARD_TYPES = ['points', 'coupon'] as const;
 
-export type CheckinMilestoneRewardType = typeof CHECKIN_MILESTONE_REWARD_TYPES[number];
+export type CheckinMilestoneRewardType = (typeof CHECKIN_MILESTONE_REWARD_TYPES)[number];
 
 export const CHECKIN_MILESTONE_REWARD_TYPE_LABELS: Record<CheckinMilestoneRewardType, string> = {
   points: '积分',
@@ -55,17 +55,25 @@ export const CHECKIN_MILESTONE_REWARD_TYPE_LABELS: Record<CheckinMilestoneReward
 /** 会员短信验证码场景 */
 export const MEMBER_SMS_SCENES = ['register', 'login', 'reset'] as const;
 
-export type MemberSmsScene = typeof MEMBER_SMS_SCENES[number];
+export type MemberSmsScene = (typeof MEMBER_SMS_SCENES)[number];
 
 /** 后台充值记录可筛选的支付单状态：不含瞬态的 `unknown`（渠道结果待确认，不作为筛选口径） */
-export const MEMBER_RECHARGE_STATUSES = ['pending', 'paying', 'success', 'closed', 'refunding', 'refunded', 'failed'] as const;
+export const MEMBER_RECHARGE_STATUSES = [
+  'pending',
+  'paying',
+  'success',
+  'closed',
+  'refunding',
+  'refunded',
+  'failed',
+] as const;
 
-export type MemberRechargeStatus = typeof MEMBER_RECHARGE_STATUSES[number];
+export type MemberRechargeStatus = (typeof MEMBER_RECHARGE_STATUSES)[number];
 
 /** 会员自动续费单期扣款结果 */
 export const MEMBER_RENEWAL_DEDUCT_STATUSES = ['success', 'processing', 'failed'] as const;
 
-export type MemberRenewalDeductStatus = typeof MEMBER_RENEWAL_DEDUCT_STATUSES[number];
+export type MemberRenewalDeductStatus = (typeof MEMBER_RENEWAL_DEDUCT_STATUSES)[number];
 
 export const MEMBER_STATUS_LABELS: Record<MemberStatus, string> = {
   active: '正常',

@@ -1,4 +1,7 @@
-vi.mock('./workflow-access', () => ({ workflowJobScope: vi.fn(async () => undefined), requirePlatformWorkflowAccess: vi.fn(async () => undefined) }));
+vi.mock('./workflow-access', () => ({
+  workflowJobScope: vi.fn(async () => undefined),
+  requirePlatformWorkflowAccess: vi.fn(async () => undefined),
+}));
 vi.mock('./operation-preview', () => ({ issueWorkflowPreview: () => 'proof', assertWorkflowPreview: vi.fn() }));
 import { beforeEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
 import {
@@ -24,7 +27,9 @@ vi.mock('../../lib/domain-events', () => ({ wakeEventConsumers }));
 vi.mock('../../lib/workflow-jobs', () => ({ retryJob: vi.fn(), skipJob: vi.fn(), drainWorkflowJobs: drain }));
 vi.mock('../../lib/workflow-jobs/engine', () => ({ expiredWorkflowJobCondition: vi.fn() }));
 vi.mock('./workflow-engine-introspection.service', () => ({
-  getWorkflowEngineIntrospection: vi.fn(), getWorkflowEngineThresholds: vi.fn(), severityFromHealth: vi.fn(),
+  getWorkflowEngineIntrospection: vi.fn(),
+  getWorkflowEngineThresholds: vi.fn(),
+  severityFromHealth: vi.fn(),
 }));
 
 import { getWorkflowJobChain, getWorkflowJobDetail } from './workflow-jobs.service';
@@ -33,8 +38,12 @@ import { formatDateTime } from '../../lib/datetime';
 
 function queryResult(rows: unknown[]) {
   return {
-    from: vi.fn().mockReturnThis(), leftJoin: vi.fn().mockReturnThis(), innerJoin: vi.fn().mockReturnThis(), where: vi.fn().mockReturnThis(),
-    limit: vi.fn().mockResolvedValue(rows), orderBy: vi.fn().mockResolvedValue(rows),
+    from: vi.fn().mockReturnThis(),
+    leftJoin: vi.fn().mockReturnThis(),
+    innerJoin: vi.fn().mockReturnThis(),
+    where: vi.fn().mockReturnThis(),
+    limit: vi.fn().mockResolvedValue(rows),
+    orderBy: vi.fn().mockResolvedValue(rows),
   };
 }
 
@@ -42,15 +51,45 @@ const startedAt = new Date('2026-09-08T00:00:00Z');
 const leaseUntil = new Date('2026-09-08T00:01:00Z');
 const executionDeadline = new Date('2026-09-08T00:10:00Z');
 const job = {
-  id: 1, jobType: 'webhook_delivery', status: 'running', instanceId: 2, taskId: null, nodeKey: null,
-  idempotencyKey: 'job-1', correlationId: 'trace-1', payload: {}, priority: 0, attempts: 2, maxAttempts: 5,
-  generation: 3, executionTimeoutMs: 600_000, leaseToken: 'private-lease', leaseUntil, executionDeadline,
-  runAt: startedAt, lockedAt: startedAt, lockedBy: 'worker-1', effectStatus: 'not_started', effectEvidence: null, lastError: null, result: null, tenantId: 1,
-  createdAt: startedAt, updatedAt: startedAt,
+  id: 1,
+  jobType: 'webhook_delivery',
+  status: 'running',
+  instanceId: 2,
+  taskId: null,
+  nodeKey: null,
+  idempotencyKey: 'job-1',
+  correlationId: 'trace-1',
+  payload: {},
+  priority: 0,
+  attempts: 2,
+  maxAttempts: 5,
+  generation: 3,
+  executionTimeoutMs: 600_000,
+  leaseToken: 'private-lease',
+  leaseUntil,
+  executionDeadline,
+  runAt: startedAt,
+  lockedAt: startedAt,
+  lockedBy: 'worker-1',
+  effectStatus: 'not_started',
+  effectEvidence: null,
+  lastError: null,
+  result: null,
+  tenantId: 1,
+  createdAt: startedAt,
+  updatedAt: startedAt,
 };
 const execution = {
-  id: 10, jobId: 1, jobType: 'webhook_delivery', attempt: 2, generation: 3, leaseToken: 'private-lease',
-  status: 'running', startedAt, finishedAt: null, createdAt: startedAt,
+  id: 10,
+  jobId: 1,
+  jobType: 'webhook_delivery',
+  attempt: 2,
+  generation: 3,
+  leaseToken: 'private-lease',
+  status: 'running',
+  startedAt,
+  finishedAt: null,
+  createdAt: startedAt,
 };
 
 beforeEach(() => {
@@ -66,14 +105,19 @@ beforeEach(() => {
 
 describe('workflow job API mapping', () => {
   it('maps lease timing and execution generation without exposing the lease token', async () => {
-    select.mockReturnValueOnce(queryResult([{ job, instanceTitle: 'Instance', definitionName: 'Definition' }]))
+    select
+      .mockReturnValueOnce(queryResult([{ job, instanceTitle: 'Instance', definitionName: 'Definition' }]))
       .mockReturnValueOnce(queryResult([execution]));
 
     const detail = await getWorkflowJobDetail(1);
 
     expect(workflowJobDetailSchema.safeParse(detail).success).toBe(true);
-    expect(detail).toMatchObject({ generation: 3, executionTimeoutMs: 600_000,
-      leaseUntil: formatDateTime(leaseUntil), executionDeadline: formatDateTime(executionDeadline) });
+    expect(detail).toMatchObject({
+      generation: 3,
+      executionTimeoutMs: 600_000,
+      leaseUntil: formatDateTime(leaseUntil),
+      executionDeadline: formatDateTime(executionDeadline),
+    });
     expect(detail.executions[0]).toMatchObject({ generation: 3, attempt: 2 });
     expect(detail).not.toHaveProperty('leaseToken');
     expect(detail.executions[0]).not.toHaveProperty('leaseToken');
@@ -83,7 +127,10 @@ describe('workflow job API mapping', () => {
   });
 
   it('includes paused jobs in chain totals and preserves their execution history', async () => {
-    select.mockReturnValueOnce(queryResult([{ job: { ...job, status: 'paused', leaseUntil: null, executionDeadline: null } }]))
+    select
+      .mockReturnValueOnce(
+        queryResult([{ job: { ...job, status: 'paused', leaseUntil: null, executionDeadline: null } }]),
+      )
       .mockReturnValueOnce(queryResult([execution]));
 
     const chain = await getWorkflowJobChain('trace-1');
@@ -99,9 +146,20 @@ describe('workflow recovery response', () => {
     drain.mockResolvedValue({ recovered: 2, requeued: 1, dead: 1 });
 
     select.mockReturnValue(queryResult([]));
-    const result = await runWorkflowEngineAction('recover-webhooks', { instanceId: 2, limit: 3, reason: '修复恢复', previewToken: 'proof' });
+    const result = await runWorkflowEngineAction('recover-webhooks', {
+      instanceId: 2,
+      limit: 3,
+      reason: '修复恢复',
+      previewToken: 'proof',
+    });
 
-    expect(drain).toHaveBeenCalledWith({ jobTypes: ['webhook_delivery'], instanceId: 2, olderThanMinutes: undefined, limit: 3, scope: undefined });
+    expect(drain).toHaveBeenCalledWith({
+      jobTypes: ['webhook_delivery'],
+      instanceId: 2,
+      olderThanMinutes: undefined,
+      limit: 3,
+      scope: undefined,
+    });
     expect(result).toMatchObject({ ok: true, detail: { recovered: 2, requeued: 1, dead: 1 } });
     expect(result.message).toContain('已提交补投');
     expect(result.detail).not.toHaveProperty('processed');
@@ -145,7 +203,11 @@ describe('workflow recovery response', () => {
     transaction.mockImplementation(async (callback: (executor: typeof tx) => unknown) => callback(tx));
 
     select.mockReturnValue(queryResult([]));
-    const result = await runWorkflowEngineAction('replay-outbox', { limit: 1, reason: '恢复消费者', previewToken: 'proof' });
+    const result = await runWorkflowEngineAction('replay-outbox', {
+      limit: 1,
+      reason: '恢复消费者',
+      previewToken: 'proof',
+    });
 
     expect(result).toMatchObject({ ok: true, detail: { recovered: 0, requeued: 0, dead: 0 } });
     expect(transaction).toHaveBeenCalledTimes(1);

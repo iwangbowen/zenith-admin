@@ -13,7 +13,15 @@ import { formatTimestamps } from '../../lib/datetime';
 import { buildListResult } from '../../lib/list-query';
 import { requireFirstRow, requireRow } from '../../lib/db-assert';
 import { renameWorkflowFormFieldKeys } from '@zenith/shared/workflow';
-import type { CreateWorkflowFormInput, UpdateWorkflowFormInput, WorkflowFlowData, WorkflowFormField, WorkflowFormSchema, WorkflowFormSettings, WorkflowFormStatus } from '@zenith/shared/workflow';
+import type {
+  CreateWorkflowFormInput,
+  UpdateWorkflowFormInput,
+  WorkflowFlowData,
+  WorkflowFormField,
+  WorkflowFormSchema,
+  WorkflowFormSettings,
+  WorkflowFormStatus,
+} from '@zenith/shared/workflow';
 import type { DbExecutor, DbTransaction } from '../../db/types';
 
 // ─── 数据映射 ─────────────────────────────────────────────────────────────────
@@ -53,7 +61,8 @@ export async function ensureFormExists(id: number) {
 
 /** 读取流程定义所属租户的表单，供预览、发布和实例快照使用。 */
 export async function loadDefinitionForm(
-  formId: number | null | undefined, tenantId: number | null,
+  formId: number | null | undefined,
+  tenantId: number | null,
   executor: DbExecutor = db,
 ) {
   if (!formId) return null;
@@ -67,7 +76,8 @@ export async function loadDefinitionForm(
 
 /** 解析同租户表单字段及设置。 */
 export async function resolveFormSnapshot(
-  formId: number | null | undefined, tenantId: number | null,
+  formId: number | null | undefined,
+  tenantId: number | null,
   executor: DbExecutor = db,
 ): Promise<{ fields: WorkflowFormField[]; settings?: WorkflowFormSettings; name: string } | null> {
   const row = await loadDefinitionForm(formId, tenantId, executor);
@@ -110,16 +120,19 @@ export async function listWorkflowForms(query: QueryOutputOf<typeof workflowForm
     count: () => db.$count(workflowForms, where),
     rows: async () => {
       const rows = await db.query.workflowForms.findMany({
-      where,
-      with: {
-        category: { columns: { name: true } },
-        createdByUser: { columns: { nickname: true } },
-      },
-      orderBy: query.sortBy
-        ? [sql`${query.sortOrder === 'asc' ? asc(workflowForms[query.sortBy]) : desc(workflowForms[query.sortBy])} nulls last`, desc(workflowForms.id)]
-        : desc(workflowForms.id),
-      limit: pageSize,
-      offset: pageOffset(page, pageSize),
+        where,
+        with: {
+          category: { columns: { name: true } },
+          createdByUser: { columns: { nickname: true } },
+        },
+        orderBy: query.sortBy
+          ? [
+              sql`${query.sortOrder === 'asc' ? asc(workflowForms[query.sortBy]) : desc(workflowForms[query.sortBy])} nulls last`,
+              desc(workflowForms.id),
+            ]
+          : desc(workflowForms.id),
+        limit: pageSize,
+        offset: pageOffset(page, pageSize),
       });
       const usage = await countUsage(rows.map((r) => r.id));
       return rows.map((r) => mapForm(r, usage.get(r.id) ?? 0));
@@ -138,28 +151,34 @@ export async function listEnabledWorkflowForms() {
 }
 
 export async function getWorkflowForm(id: number) {
-  const row = requireRow(await db.query.workflowForms.findFirst({
-    where: findForm(id),
-    with: {
-      category: { columns: { name: true } },
-      createdByUser: { columns: { nickname: true } },
-    },
-  }), '表单不存在');
+  const row = requireRow(
+    await db.query.workflowForms.findFirst({
+      where: findForm(id),
+      with: {
+        category: { columns: { name: true } },
+        createdByUser: { columns: { nickname: true } },
+      },
+    }),
+    '表单不存在',
+  );
   const usage = await db.$count(workflowDefinitions, eq(workflowDefinitions.formId, id));
   return mapForm(row, usage);
 }
 
 export async function createWorkflowForm(input: CreateWorkflowFormInput) {
   try {
-    const [row] = await db.insert(workflowForms).values({
-      name: input.name,
-      code: input.code ?? null,
-      description: input.description ?? null,
-      categoryId: input.categoryId ?? null,
-      schema: input.schema ?? null,
-      status: input.status ?? 'enabled',
-      tenantId: getCreateTenantId(currentUser()),
-    }).returning();
+    const [row] = await db
+      .insert(workflowForms)
+      .values({
+        name: input.name,
+        code: input.code ?? null,
+        description: input.description ?? null,
+        categoryId: input.categoryId ?? null,
+        schema: input.schema ?? null,
+        status: input.status ?? 'enabled',
+        tenantId: getCreateTenantId(currentUser()),
+      })
+      .returning();
     return mapForm(row);
   } catch (err) {
     rethrowPgUniqueViolation(err, '表单编码已存在');
@@ -169,15 +188,18 @@ export async function createWorkflowForm(input: CreateWorkflowFormInput) {
 /** 复制表单：以源表单为模板创建新表单，名称追加「副本」，标识置空避免唯一冲突。 */
 export async function duplicateWorkflowForm(id: number) {
   const src = await ensureFormExists(id);
-  const [row] = await db.insert(workflowForms).values({
-    name: `${src.name} 副本`,
-    code: null,
-    description: src.description ?? null,
-    categoryId: src.categoryId ?? null,
-    schema: src.schema ?? null,
-    status: src.status,
-    tenantId: getCreateTenantId(currentUser()),
-  }).returning();
+  const [row] = await db
+    .insert(workflowForms)
+    .values({
+      name: `${src.name} 副本`,
+      code: null,
+      description: src.description ?? null,
+      categoryId: src.categoryId ?? null,
+      schema: src.schema ?? null,
+      status: src.status,
+      tenantId: getCreateTenantId(currentUser()),
+    })
+    .returning();
   return getWorkflowForm(row.id);
 }
 
@@ -216,11 +238,10 @@ export async function updateWorkflowForm(id: number, input: UpdateWorkflowFormIn
     if (input.categoryId !== undefined) patch.categoryId = input.categoryId;
     if (input.schema !== undefined) patch.schema = input.schema;
     if (input.status !== undefined) patch.status = input.status;
-    const renames = Object.fromEntries(
-      Object.entries(input.renamedKeys ?? {}).filter(([o, n]) => o && n && o !== n),
-    );
+    const renames = Object.fromEntries(Object.entries(input.renamedKeys ?? {}).filter(([o, n]) => o && n && o !== n));
     const row = await db.transaction(async (tx) => {
-      const [updated] = await tx.update(workflowForms)
+      const [updated] = await tx
+        .update(workflowForms)
         .set({ ...patch, revision: sql`${workflowForms.revision} + 1` })
         .where(where)
         .returning();

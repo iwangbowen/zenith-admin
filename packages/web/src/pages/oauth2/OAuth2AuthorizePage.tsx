@@ -84,25 +84,32 @@ export default function OAuth2AuthorizePage() {
         response_type: responseType,
         scope,
       },
-    }).then(setInfo).catch((err: Error) => {
-      setError(err.message || '应用信息加载失败');
-    }).finally(() => setLoading(false));
+    })
+      .then(setInfo)
+      .catch((err: Error) => {
+        setError(err.message || '应用信息加载失败');
+      })
+      .finally(() => setLoading(false));
   }, [clientId, redirectUri, responseType, scope, codeChallenge, codeChallengeMethod, navigate]);
 
   const handleApprove = async () => {
     setSubmitting(true);
     try {
-      const { redirectUrl } = await api(oauth2AuthContract.authorize, {
-        body: {
-          client_id: clientId,
-          redirect_uri: redirectUri,
-          response_type: 'code',
-          scope,
-          state: state || undefined,
-          code_challenge: codeChallenge,
-          code_challenge_method: 'S256',
+      const { redirectUrl } = await api(
+        oauth2AuthContract.authorize,
+        {
+          body: {
+            client_id: clientId,
+            redirect_uri: redirectUri,
+            response_type: 'code',
+            scope,
+            state: state || undefined,
+            code_challenge: codeChallenge,
+            code_challenge_method: 'S256',
+          },
         },
-      }, { silent: true });
+        { silent: true },
+      );
       if (!isSafeOAuthRedirectUri(redirectUrl)) {
         Toast.error('服务端返回了不安全的跳转地址');
         return;
@@ -179,7 +186,9 @@ export default function OAuth2AuthorizePage() {
               <ShieldCheck size={32} color="#fff" />
             </div>
           )}
-          <Title heading={4} style={{ marginBottom: 4 }}>{info.name}</Title>
+          <Title heading={4} style={{ marginBottom: 4 }}>
+            {info.name}
+          </Title>
           {info.description && <Text type="tertiary">{info.description}</Text>}
         </div>
 
@@ -199,11 +208,15 @@ export default function OAuth2AuthorizePage() {
                   borderBottom: '1px solid var(--semi-color-border)',
                 }}
               >
-                <Tag color="blue" size="small" style={{ marginTop: 2, flexShrink: 0 }}>{item.code}</Tag>
+                <Tag color="blue" size="small" style={{ marginTop: 2, flexShrink: 0 }}>
+                  {item.code}
+                </Tag>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
                   <Text style={{ fontSize: 13 }}>{item.name}</Text>
                   {item.description && (
-                    <Text type="tertiary" size="small">{item.description}</Text>
+                    <Text type="tertiary" size="small">
+                      {item.description}
+                    </Text>
                   )}
                 </div>
               </div>
@@ -212,8 +225,17 @@ export default function OAuth2AuthorizePage() {
         </div>
 
         {info.alreadyGranted && (
-          <div style={{ marginBottom: 12, padding: '8px 12px', background: 'var(--semi-color-success-light-default)', borderRadius: 'var(--semi-border-radius-medium)' }}>
-            <Text type="success" size="small">✓ 您之前已授权该应用相同的权限，确认即可继续</Text>
+          <div
+            style={{
+              marginBottom: 12,
+              padding: '8px 12px',
+              background: 'var(--semi-color-success-light-default)',
+              borderRadius: 'var(--semi-border-radius-medium)',
+            }}
+          >
+            <Text type="success" size="small">
+              ✓ 您之前已授权该应用相同的权限，确认即可继续
+            </Text>
           </div>
         )}
 

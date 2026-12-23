@@ -11,11 +11,34 @@ import PageLoading from '@/components/PageLoading';
 import { listTableProps } from '@/components/list-page';
 import { formatDateRangeValuesForApi } from '@/utils/date';
 import { EMPTY_PLACEHOLDER } from '@/utils/table-columns';
-import { analyticsKeys, useAnalyticsEventMeta, useAnalyticsEventQuery, useAnalyticsSegments } from '@/hooks/queries/analytics';
+import {
+  analyticsKeys,
+  useAnalyticsEventMeta,
+  useAnalyticsEventQuery,
+  useAnalyticsSegments,
+} from '@/hooks/queries/analytics';
 import { useListSearch } from '@/hooks/useListSearch';
 import { compactParams } from '@/lib/query';
-import type { AnalyticsDeviceType, AnalyticsEnvironment, AnalyticsEventQueryGroupByField, AnalyticsEventQueryInput, AnalyticsEventQueryMetric, AnalyticsEventQueryRow, AnalyticsEventSource, AnalyticsSegmentPropertyFilter } from '@zenith/shared/analytics';
-import { ANALYTICS_DEVICE_TYPE_OPTIONS, ANALYTICS_ENVIRONMENT_OPTIONS, ANALYTICS_EVENT_QUERY_GROUP_BY_LABELS, ANALYTICS_EVENT_QUERY_GROUP_BY_OPTIONS, ANALYTICS_EVENT_QUERY_METRIC_OPTIONS, ANALYTICS_EVENT_SOURCE_OPTIONS, ANALYTICS_SEGMENT_COMPARE_OP_OPTIONS, analyticsMetricRequiresProperty } from '@zenith/shared/analytics';
+import type {
+  AnalyticsDeviceType,
+  AnalyticsEnvironment,
+  AnalyticsEventQueryGroupByField,
+  AnalyticsEventQueryInput,
+  AnalyticsEventQueryMetric,
+  AnalyticsEventQueryRow,
+  AnalyticsEventSource,
+  AnalyticsSegmentPropertyFilter,
+} from '@zenith/shared/analytics';
+import {
+  ANALYTICS_DEVICE_TYPE_OPTIONS,
+  ANALYTICS_ENVIRONMENT_OPTIONS,
+  ANALYTICS_EVENT_QUERY_GROUP_BY_LABELS,
+  ANALYTICS_EVENT_QUERY_GROUP_BY_OPTIONS,
+  ANALYTICS_EVENT_QUERY_METRIC_OPTIONS,
+  ANALYTICS_EVENT_SOURCE_OPTIONS,
+  ANALYTICS_SEGMENT_COMPARE_OP_OPTIONS,
+  analyticsMetricRequiresProperty,
+} from '@zenith/shared/analytics';
 import { ResetButton, SearchButton } from '@/components/toolbar-controls';
 import { DateRangeFilter, FilterSelect } from '@/components/search-filters';
 import { AnalyticsSavedReportControls } from './analytics-saved-reports';
@@ -71,7 +94,10 @@ function toPropertyFilter(draft: PropertyFilterDraft): AnalyticsSegmentPropertyF
   const key = draft.key.trim();
   if (!key) return null;
   if (draft.op === 'in') {
-    const values = draft.value.split(',').map((v) => v.trim()).filter(Boolean);
+    const values = draft.value
+      .split(',')
+      .map((v) => v.trim())
+      .filter(Boolean);
     return values.length ? { key, op: 'in', value: values } : null;
   }
   const value = draft.value.trim();
@@ -79,7 +105,10 @@ function toPropertyFilter(draft: PropertyFilterDraft): AnalyticsSegmentPropertyF
 }
 
 /** 已提交条件 → 查询 body（分页参数不在其中：翻页只改 page/pageSize，不算一次新的查询提交） */
-function toQueryInput(submitted: EventQueryDraft, scope?: { siteId?: number; appId?: string; environment?: AnalyticsEnvironment }): AnalyticsEventQueryInput {
+function toQueryInput(
+  submitted: EventQueryDraft,
+  scope?: { siteId?: number; appId?: string; environment?: AnalyticsEnvironment },
+): AnalyticsEventQueryInput {
   const propertyFilters = submitted.propertyFilters
     .map(toPropertyFilter)
     .filter((f): f is AnalyticsSegmentPropertyFilter => f != null);
@@ -122,33 +151,48 @@ function formatMetricValue(value: number, metric: AnalyticsEventQueryMetric): st
 
 export default function AnalyticsEventQueryTab() {
   const {
-    page, pageSize, buildPagination,
-    draftParams: draft, setDraftParams, setField, bind, submittedParams,
-    handleSearch, handleReset, applySearch,
+    page,
+    pageSize,
+    buildPagination,
+    draftParams: draft,
+    setDraftParams,
+    setField,
+    bind,
+    submittedParams,
+    handleSearch,
+    handleReset,
+    applySearch,
   } = useListSearch<EventQueryDraft>({ defaults: defaultDraft, listKey: analyticsKeys.eventQueries });
   const palette = useChartPalette();
   const { siteId, appId: scopeAppId, environment: scopeEnvironment } = useBehaviorScope();
-  const submittedBody = useMemo(() => toQueryInput(submittedParams, { siteId, appId: scopeAppId, environment: scopeEnvironment }), [submittedParams, siteId, scopeAppId, scopeEnvironment]);
-  const savedConfig = useMemo<Record<string, unknown>>(() => ({
-    days: submittedParams.days,
-    dateRange: submittedParams.dateRange ? submittedParams.dateRange.map((date) => date.toISOString()) : null,
-    eventNames: submittedParams.eventNames,
-    source: submittedParams.source ?? null,
-    appId: submittedParams.appId ?? null,
-    environment: submittedParams.environment ?? null,
-    deviceType: submittedParams.deviceType ?? null,
-    segmentId: submittedParams.segmentId ?? null,
-    propertyFilters: submittedParams.propertyFilters.map(({ key, op, value }) => ({ key, op, value })),
-    groupBy: submittedParams.groupBy,
-    metric: submittedParams.metric,
-    metricProperty: submittedParams.metricProperty ?? null,
-  }), [submittedParams]);
+  const submittedBody = useMemo(
+    () => toQueryInput(submittedParams, { siteId, appId: scopeAppId, environment: scopeEnvironment }),
+    [submittedParams, siteId, scopeAppId, scopeEnvironment],
+  );
+  const savedConfig = useMemo<Record<string, unknown>>(
+    () => ({
+      days: submittedParams.days,
+      dateRange: submittedParams.dateRange ? submittedParams.dateRange.map((date) => date.toISOString()) : null,
+      eventNames: submittedParams.eventNames,
+      source: submittedParams.source ?? null,
+      appId: submittedParams.appId ?? null,
+      environment: submittedParams.environment ?? null,
+      deviceType: submittedParams.deviceType ?? null,
+      segmentId: submittedParams.segmentId ?? null,
+      propertyFilters: submittedParams.propertyFilters.map(({ key, op, value }) => ({ key, op, value })),
+      groupBy: submittedParams.groupBy,
+      metric: submittedParams.metric,
+      metricProperty: submittedParams.metricProperty ?? null,
+    }),
+    [submittedParams],
+  );
 
   const loadReport = (config: Record<string, unknown>) => {
     const raw = config as EventQueryReportConfig;
-    const dateRange = Array.isArray(raw.dateRange) && raw.dateRange.length === 2
-      ? [new Date(raw.dateRange[0]), new Date(raw.dateRange[1])] as [Date, Date]
-      : undefined;
+    const dateRange =
+      Array.isArray(raw.dateRange) && raw.dateRange.length === 2
+        ? ([new Date(raw.dateRange[0]), new Date(raw.dateRange[1])] as [Date, Date])
+        : undefined;
     applySearch({
       ...defaultDraft,
       days: typeof raw.days === 'number' ? raw.days : 30,
@@ -184,7 +228,11 @@ export default function AnalyticsEventQueryTab() {
   // 事件名 lookup：从事件字典拉取，供多选下拉使用（最多展示 200 条，业务量级下足够覆盖）
   const eventMetaQuery = useAnalyticsEventMeta({ page: 1, pageSize: 200 });
   const eventNameOptions = useMemo(
-    () => (eventMetaQuery.data?.list ?? []).map((m) => ({ value: m.eventName, label: m.displayName ? `${m.displayName}（${m.eventName}）` : m.eventName })),
+    () =>
+      (eventMetaQuery.data?.list ?? []).map((m) => ({
+        value: m.eventName,
+        label: m.displayName ? `${m.displayName}（${m.eventName}）` : m.eventName,
+      })),
     [eventMetaQuery.data?.list],
   );
 
@@ -198,7 +246,10 @@ export default function AnalyticsEventQueryTab() {
 
   const addPropertyFilter = () => {
     if (draft.propertyFilters.length >= MAX_PROPERTY_FILTERS) return;
-    setPropertyFilters([...draft.propertyFilters, { id: `pf-${Date.now()}-${draft.propertyFilters.length}`, key: '', op: 'eq', value: '' }]);
+    setPropertyFilters([
+      ...draft.propertyFilters,
+      { id: `pf-${Date.now()}-${draft.propertyFilters.length}`, key: '', op: 'eq', value: '' },
+    ]);
   };
 
   const updatePropertyFilter = (id: string, patch: Partial<Omit<PropertyFilterDraft, 'id'>>) => {
@@ -223,17 +274,25 @@ export default function AnalyticsEventQueryTab() {
   const metricLabel = ANALYTICS_EVENT_QUERY_METRIC_OPTIONS.find((o) => o.value === resultMetric)?.label ?? '指标值';
 
   const chartData = useMemo(
-    () => (result?.list ?? []).map((row) => ({ __label: primaryDim ? row.dimensions[primaryDim] ?? EMPTY_PLACEHOLDER : EMPTY_PLACEHOLDER, value: row.value })),
+    () =>
+      (result?.list ?? []).map((row) => ({
+        __label: primaryDim ? (row.dimensions[primaryDim] ?? EMPTY_PLACEHOLDER) : EMPTY_PLACEHOLDER,
+        value: row.value,
+      })),
     [result?.list, primaryDim],
   );
 
-  const barSpec = useMemo(() => makeBarSpec({
-    data: chartData,
-    xField: '__label',
-    series: [{ field: 'value', name: metricLabel, color: palette.primary }],
-    palette,
-    tooltip: { value: (v) => formatMetricValue(Number(v), resultMetric) },
-  }), [chartData, metricLabel, palette, resultMetric]);
+  const barSpec = useMemo(
+    () =>
+      makeBarSpec({
+        data: chartData,
+        xField: '__label',
+        series: [{ field: 'value', name: metricLabel, color: palette.primary }],
+        palette,
+        tooltip: { value: (v) => formatMetricValue(Number(v), resultMetric) },
+      }),
+    [chartData, metricLabel, palette, resultMetric],
+  );
 
   const columns: ColumnProps<AnalyticsEventQueryRow>[] = useMemo(() => {
     const groupBy = result?.queryMeta.groupBy ?? draft.groupBy;
@@ -244,7 +303,12 @@ export default function AnalyticsEventQueryTab() {
     }));
     return [
       ...dimCols,
-      { title: metricLabel, dataIndex: 'value', width: 140, render: (value: number) => formatMetricValue(value, resultMetric) },
+      {
+        title: metricLabel,
+        dataIndex: 'value',
+        width: 140,
+        render: (value: number) => formatMetricValue(value, resultMetric),
+      },
     ];
   }, [result?.queryMeta.groupBy, draft.groupBy, metricLabel, resultMetric]);
 
@@ -255,9 +319,13 @@ export default function AnalyticsEventQueryTab() {
         自由组合事件、维度、属性与指标进行探索性分析；支持最多 2 个分组维度、{MAX_PROPERTY_FILTERS} 个属性过滤条件。
       </Typography.Text>
       <Card bodyStyle={{ padding: 16 }}>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(200px, 100%), 1fr))', gap: 12 }}>
+        <div
+          style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(200px, 100%), 1fr))', gap: 12 }}
+        >
           <div>
-            <Typography.Text type="tertiary" size="small">事件（最多 20 个，留空表示全部）</Typography.Text>
+            <Typography.Text type="tertiary" size="small">
+              事件（最多 20 个，留空表示全部）
+            </Typography.Text>
             <Select
               multiple
               filter
@@ -272,7 +340,9 @@ export default function AnalyticsEventQueryTab() {
             />
           </div>
           <div>
-            <Typography.Text type="tertiary" size="small">分组维度（1~2 个）</Typography.Text>
+            <Typography.Text type="tertiary" size="small">
+              分组维度（1~2 个）
+            </Typography.Text>
             <Select
               multiple
               placeholder="按日期"
@@ -283,12 +353,20 @@ export default function AnalyticsEventQueryTab() {
             />
           </div>
           <div>
-            <Typography.Text type="tertiary" size="small">指标</Typography.Text>
-            <Select optionList={ANALYTICS_EVENT_QUERY_METRIC_OPTIONS} {...bind('metric', (v) => v as AnalyticsEventQueryMetric)} style={{ width: '100%' }} />
+            <Typography.Text type="tertiary" size="small">
+              指标
+            </Typography.Text>
+            <Select
+              optionList={ANALYTICS_EVENT_QUERY_METRIC_OPTIONS}
+              {...bind('metric', (v) => v as AnalyticsEventQueryMetric)}
+              style={{ width: '100%' }}
+            />
           </div>
           {analyticsMetricRequiresProperty(draft.metric) && (
             <div>
-              <Typography.Text type="tertiary" size="small">数值属性 key（必填）</Typography.Text>
+              <Typography.Text type="tertiary" size="small">
+                数值属性 key（必填）
+              </Typography.Text>
               <Input
                 placeholder="如 amount"
                 {...bind('metricProperty')}
@@ -298,7 +376,9 @@ export default function AnalyticsEventQueryTab() {
             </div>
           )}
           <div>
-            <Typography.Text type="tertiary" size="small">来源</Typography.Text>
+            <Typography.Text type="tertiary" size="small">
+              来源
+            </Typography.Text>
             <FilterSelect
               placeholder="全部来源"
               items={ANALYTICS_EVENT_SOURCE_OPTIONS}
@@ -307,7 +387,9 @@ export default function AnalyticsEventQueryTab() {
             />
           </div>
           <div>
-            <Typography.Text type="tertiary" size="small">环境</Typography.Text>
+            <Typography.Text type="tertiary" size="small">
+              环境
+            </Typography.Text>
             <FilterSelect
               placeholder="全部环境"
               items={ANALYTICS_ENVIRONMENT_OPTIONS}
@@ -316,7 +398,9 @@ export default function AnalyticsEventQueryTab() {
             />
           </div>
           <div>
-            <Typography.Text type="tertiary" size="small">设备</Typography.Text>
+            <Typography.Text type="tertiary" size="small">
+              设备
+            </Typography.Text>
             <FilterSelect
               placeholder="全部设备"
               items={ANALYTICS_DEVICE_TYPE_OPTIONS}
@@ -325,7 +409,9 @@ export default function AnalyticsEventQueryTab() {
             />
           </div>
           <div>
-            <Typography.Text type="tertiary" size="small">仅统计分群</Typography.Text>
+            <Typography.Text type="tertiary" size="small">
+              仅统计分群
+            </Typography.Text>
             <FilterSelect
               placeholder="全部用户"
               items={segmentOptions}
@@ -335,7 +421,9 @@ export default function AnalyticsEventQueryTab() {
             />
           </div>
           <div>
-            <Typography.Text type="tertiary" size="small">日期</Typography.Text>
+            <Typography.Text type="tertiary" size="small">
+              日期
+            </Typography.Text>
             <div style={{ display: 'flex', gap: 8 }}>
               {/* 「最近 N 天」与自定义区间互斥：选天数即清空区间 */}
               <Select
@@ -361,7 +449,12 @@ export default function AnalyticsEventQueryTab() {
             {draft.propertyFilters.map((filter) => (
               <div
                 key={filter.id}
-                style={{ display: 'grid', gridTemplateColumns: 'minmax(120px, 1fr) 110px minmax(120px, 1.4fr) 36px', gap: 8, alignItems: 'center' }}
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'minmax(120px, 1fr) 110px minmax(120px, 1.4fr) 36px',
+                  gap: 8,
+                  alignItems: 'center',
+                }}
               >
                 <Input
                   placeholder="属性 key（如 plan）"
@@ -401,7 +494,12 @@ export default function AnalyticsEventQueryTab() {
         <div style={{ display: 'flex', gap: 8, marginTop: 14 }}>
           <SearchButton onClick={handleQuery} loading={loading} />
           <ResetButton onClick={handleReset} />
-          <AnalyticsSavedReportControls reportType="event_query" config={savedConfig} onLoad={loadReport} saveDisabled={!result} />
+          <AnalyticsSavedReportControls
+            reportType="event_query"
+            config={savedConfig}
+            onLoad={loadReport}
+            saveDisabled={!result}
+          />
         </div>
       </Card>
 
@@ -417,9 +515,7 @@ export default function AnalyticsEventQueryTab() {
             <Typography.Text type="tertiary" size="small">
               区间 {result.queryMeta.startDate} ~ {result.queryMeta.endDate} · 共 {result.total} 行
             </Typography.Text>
-            {result.queryMeta.groupBy.length === 1 && (
-              <BarChart {...barSpec} options={chartOptions} height={280} />
-            )}
+            {result.queryMeta.groupBy.length === 1 && <BarChart {...barSpec} options={chartOptions} height={280} />}
             <ConfigurableTable
               columns={columns}
               empty="暂无数据"

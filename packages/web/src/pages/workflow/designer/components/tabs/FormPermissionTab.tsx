@@ -27,7 +27,6 @@ export default function FormPermissionTab({
   editDisabled = false,
   editDisabledHint,
 }: Readonly<FormPermissionTabProps>) {
-
   // 编辑列被禁用时，历史配置中的 edit 降级显示为 read（保存时也按 read 处理）
   const getPermission = (key: string): FieldPermission => {
     const perm = fieldPermissions[key] ?? 'read';
@@ -51,7 +50,9 @@ export default function FormPermissionTab({
   if (formFields.length === 0) {
     return (
       <div className="fd-drawer-tab-content">
-        <Typography.Title heading={6} style={{ marginBottom: 16 }}>表单权限</Typography.Title>
+        <Typography.Title heading={6} style={{ marginBottom: 16 }}>
+          表单权限
+        </Typography.Title>
         <div style={{ textAlign: 'center', padding: '40px 0', color: 'var(--semi-color-text-2)' }}>
           当前流程未配置表单字段
         </div>
@@ -61,7 +62,9 @@ export default function FormPermissionTab({
 
   return (
     <div className="fd-drawer-tab-content">
-      <Typography.Title heading={6} style={{ marginBottom: 12 }}>表单权限</Typography.Title>
+      <Typography.Title heading={6} style={{ marginBottom: 12 }}>
+        表单权限
+      </Typography.Title>
 
       {editDisabled && (
         <Typography.Text type="tertiary" size="small" style={{ display: 'block', marginBottom: 10 }}>
@@ -77,7 +80,7 @@ export default function FormPermissionTab({
       </div>
 
       {/* 字段行 */}
-      {formFields.map(field => {
+      {formFields.map((field) => {
         const perm = getPermission(field.key);
         return (
           <div key={field.key} className="fd-form-perm-row">

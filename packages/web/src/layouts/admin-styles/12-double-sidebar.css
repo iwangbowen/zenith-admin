@@ -81,7 +81,9 @@
   border: none;
   cursor: pointer;
   color: var(--color-sidebar-text);
-  transition: background 0.15s, color 0.15s;
+  transition:
+    background 0.15s,
+    color 0.15s;
 }
 
 /* 仅图标：条目压到单列收起态的高度，20 个一级模块约 720px，常规窗口不再触发滚动 */
@@ -161,4 +163,3 @@
 .admin-sidebar--double-no-sub .double-sidebar__sub {
   display: none;
 }
-

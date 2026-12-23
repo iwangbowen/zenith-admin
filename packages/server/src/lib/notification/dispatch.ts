@@ -71,21 +71,26 @@ function dispatchRowBase(row: NotificationOutboxRow, recipient: NotificationReci
  * outbox 行因为某个渠道失败而重试时，靠它避免给已经收到的人重复发送。
  */
 async function loadAlreadySent(outboxId: number): Promise<Set<string>> {
-  const rows = await db.select({
-    recipientType: notificationDispatches.recipientType,
-    recipientId: notificationDispatches.recipientId,
-    recipientAddress: notificationDispatches.recipientAddress,
-    channel: notificationDispatches.channel,
-  }).from(notificationDispatches).where(and(
-    eq(notificationDispatches.outboxId, outboxId),
-    inArray(notificationDispatches.decision, ['sent', 'deduped']),
-  ));
-  return new Set(rows.map((r) => {
-    const tag = r.recipientType === 'external'
-      ? `external:${r.channel}:${r.recipientAddress ?? ''}`
-      : `${r.recipientType}:${r.recipientId ?? ''}`;
-    return `${tag}|${r.channel}`;
-  }));
+  const rows = await db
+    .select({
+      recipientType: notificationDispatches.recipientType,
+      recipientId: notificationDispatches.recipientId,
+      recipientAddress: notificationDispatches.recipientAddress,
+      channel: notificationDispatches.channel,
+    })
+    .from(notificationDispatches)
+    .where(
+      and(eq(notificationDispatches.outboxId, outboxId), inArray(notificationDispatches.decision, ['sent', 'deduped'])),
+    );
+  return new Set(
+    rows.map((r) => {
+      const tag =
+        r.recipientType === 'external'
+          ? `external:${r.channel}:${r.recipientAddress ?? ''}`
+          : `${r.recipientType}:${r.recipientId ?? ''}`;
+      return `${tag}|${r.channel}`;
+    }),
+  );
 }
 
 /**
@@ -94,33 +99,70 @@ async function loadAlreadySent(outboxId: number): Promise<Set<string>> {
  */
 async function enqueueDeferred(
   row: NotificationOutboxRow,
-  deferrals: Array<{ recipient: NotificationRecipient; channel: NotificationChannel; deferUntil: Date; digestKey: string | null }>,
+  deferrals: Array<{
+    recipient: NotificationRecipient;
+    channel: NotificationChannel;
+    deferUntil: Date;
+    digestKey: string | null;
+  }>,
 ): Promise<void> {
   if (deferrals.length === 0) return;
   await db.transaction(async (tx) => {
-    const subjects = await tx.select({ entityType: notificationOutboxSubjects.entityType, entityKey: notificationOutboxSubjects.entityKey, role: notificationOutboxSubjects.role })
-      .from(notificationOutboxSubjects).where(and(eq(notificationOutboxSubjects.outboxId, row.id), exactTenantCondition(notificationOutboxSubjects.tenantId, row.tenantId)));
-    const deferredRows = await tx.insert(notificationOutbox).values(deferrals.map((item) => ({
-      eventKey: row.eventKey,
-      recipients: [item.recipient],
-      vars: row.eventKey === 'platform.entity.changed' && item.digestKey ? { ...row.vars, entityWatchDigestReady: true } : row.vars,
-      channelPolicy: { only: [item.channel] },
-      channelOptions: row.channelOptions,
-      link: row.link,
-      // Guarded notifications retain a per-window key so retrying their original row cannot multiply delayed copies.
-      dedupeKey: row.eventKey === 'platform.entity.changed' && item.recipient.type === 'user'
-        ? `entity-watch-deferred:${String(row.vars.eventId)}:${item.recipient.id}:${item.channel}:${Math.floor(item.deferUntil.getTime() / 60_000)}` : null,
-      scheduledAt: item.deferUntil,
-      digestKey: row.eventKey === 'platform.entity.changed' ? null : item.digestKey,
-      correlationId: row.correlationId,
-      parentRef: row.parentRef,
-      traceParent: row.traceParent,
-      traceState: row.traceState,
-      tenantId: row.tenantId,
-    }))).onConflictDoNothing({ target: notificationOutbox.dedupeKey, where: sql`${notificationOutbox.dedupeKey} is not null` }).returning({ id: notificationOutbox.id });
-    if (subjects.length) await tx.insert(notificationOutboxSubjects).values(deferredRows.flatMap((deferred) => subjects.map((subject) => ({
-      ...subject, outboxId: deferred.id, tenantId: row.tenantId,
-    }))));
+    const subjects = await tx
+      .select({
+        entityType: notificationOutboxSubjects.entityType,
+        entityKey: notificationOutboxSubjects.entityKey,
+        role: notificationOutboxSubjects.role,
+      })
+      .from(notificationOutboxSubjects)
+      .where(
+        and(
+          eq(notificationOutboxSubjects.outboxId, row.id),
+          exactTenantCondition(notificationOutboxSubjects.tenantId, row.tenantId),
+        ),
+      );
+    const deferredRows = await tx
+      .insert(notificationOutbox)
+      .values(
+        deferrals.map((item) => ({
+          eventKey: row.eventKey,
+          recipients: [item.recipient],
+          vars:
+            row.eventKey === 'platform.entity.changed' && item.digestKey
+              ? { ...row.vars, entityWatchDigestReady: true }
+              : row.vars,
+          channelPolicy: { only: [item.channel] },
+          channelOptions: row.channelOptions,
+          link: row.link,
+          // Guarded notifications retain a per-window key so retrying their original row cannot multiply delayed copies.
+          dedupeKey:
+            row.eventKey === 'platform.entity.changed' && item.recipient.type === 'user'
+              ? `entity-watch-deferred:${String(row.vars.eventId)}:${item.recipient.id}:${item.channel}:${Math.floor(item.deferUntil.getTime() / 60_000)}`
+              : null,
+          scheduledAt: item.deferUntil,
+          digestKey: row.eventKey === 'platform.entity.changed' ? null : item.digestKey,
+          correlationId: row.correlationId,
+          parentRef: row.parentRef,
+          traceParent: row.traceParent,
+          traceState: row.traceState,
+          tenantId: row.tenantId,
+        })),
+      )
+      .onConflictDoNothing({
+        target: notificationOutbox.dedupeKey,
+        where: sql`${notificationOutbox.dedupeKey} is not null`,
+      })
+      .returning({ id: notificationOutbox.id });
+    if (subjects.length)
+      await tx.insert(notificationOutboxSubjects).values(
+        deferredRows.flatMap((deferred) =>
+          subjects.map((subject) => ({
+            ...subject,
+            outboxId: deferred.id,
+            tenantId: row.tenantId,
+          })),
+        ),
+      );
   });
 }
 
@@ -142,14 +184,22 @@ export async function deliverOutboxRow(row: NotificationOutboxRow): Promise<Deli
       recipients: row.recipients,
       tenantId: row.tenantId,
       policy: row.channelPolicy ?? null,
-      digestWindowElapsed: row.eventKey === 'platform.entity.changed' && row.vars.entityWatchDigestReady === true
-        && row.scheduledAt !== null && row.scheduledAt <= new Date(),
+      digestWindowElapsed:
+        row.eventKey === 'platform.entity.changed' &&
+        row.vars.entityWatchDigestReady === true &&
+        row.scheduledAt !== null &&
+        row.scheduledAt <= new Date(),
     }),
     loadAlreadySent(row.id),
   ]);
 
   const records: NewNotificationDispatch[] = [];
-  const deferrals: Array<{ recipient: NotificationRecipient; channel: NotificationChannel; deferUntil: Date; digestKey: string | null }> = [];
+  const deferrals: Array<{
+    recipient: NotificationRecipient;
+    channel: NotificationChannel;
+    deferUntil: Date;
+    digestKey: string | null;
+  }> = [];
   const summary: DeliverSummary = { sent: 0, suppressed: 0, deferred: 0, failed: 0 };
 
   const deliveries: Array<Promise<void>> = [];
@@ -165,16 +215,23 @@ export async function deliverOutboxRow(row: NotificationOutboxRow): Promise<Deli
         pushSuppressed(row, recipient, resolution, records, deferrals, summary);
         continue;
       }
-      deliveries.push(deliveryLimiter.run(() => deliverOne(row, event, eventKey, recipient, resolution, title, content, vars, records, summary)));
+      deliveries.push(
+        deliveryLimiter.run(() =>
+          deliverOne(row, event, eventKey, recipient, resolution, title, content, vars, records, summary),
+        ),
+      );
     }
   }
 
   await Promise.all(deliveries);
   if (records.length > 0) {
-    await db.insert(notificationDispatches).values(records).onConflictDoNothing({
-      target: notificationDispatches.dedupeKey,
-      where: sql`${notificationDispatches.dedupeKey} is not null`,
-    });
+    await db
+      .insert(notificationDispatches)
+      .values(records)
+      .onConflictDoNothing({
+        target: notificationDispatches.dedupeKey,
+        where: sql`${notificationDispatches.dedupeKey} is not null`,
+      });
   }
   await enqueueDeferred(row, deferrals);
   return summary;
@@ -185,7 +242,12 @@ function pushSuppressed(
   recipient: NotificationRecipient,
   resolution: ChannelResolution,
   records: NewNotificationDispatch[],
-  deferrals: Array<{ recipient: NotificationRecipient; channel: NotificationChannel; deferUntil: Date; digestKey: string | null }>,
+  deferrals: Array<{
+    recipient: NotificationRecipient;
+    channel: NotificationChannel;
+    deferUntil: Date;
+    digestKey: string | null;
+  }>,
   summary: DeliverSummary,
 ): void {
   const deferred = resolution.deferUntil !== null;
@@ -201,9 +263,8 @@ function pushSuppressed(
       channel: resolution.channel,
       deferUntil: resolution.deferUntil,
       // 同一收件人同一窗口共享一个 digestKey，聚合任务据此合并
-      digestKey: resolution.deferKind === 'digest'
-        ? `${recipientTag(recipient)}:${resolution.deferUntil.getTime()}`
-        : null,
+      digestKey:
+        resolution.deferKind === 'digest' ? `${recipientTag(recipient)}:${resolution.deferUntil.getTime()}` : null,
     });
     summary.deferred += 1;
   } else {
@@ -224,16 +285,23 @@ async function isRateLimited(
 ): Promise<boolean> {
   if (!event.rateLimit || (event.rateLimit.memberOnly && base.recipientType !== 'member')) return false;
   const since = new Date(Date.now() - event.rateLimit.windowMinutes * 60_000);
-  const recipientCondition = base.recipientId !== null
-    ? and(eq(notificationDispatches.recipientType, base.recipientType), eq(notificationDispatches.recipientId, base.recipientId))
-    : eq(notificationDispatches.recipientAddress, base.recipientAddress ?? '');
-  const count = await db.$count(notificationDispatches, and(
-    recipientCondition,
-    eq(notificationDispatches.eventKey, base.eventKey),
-    event.rateLimit.acrossChannels ? undefined : eq(notificationDispatches.channel, base.channel),
-    eq(notificationDispatches.decision, 'sent'),
-    gte(notificationDispatches.createdAt, since),
-  ));
+  const recipientCondition =
+    base.recipientId !== null
+      ? and(
+          eq(notificationDispatches.recipientType, base.recipientType),
+          eq(notificationDispatches.recipientId, base.recipientId),
+        )
+      : eq(notificationDispatches.recipientAddress, base.recipientAddress ?? '');
+  const count = await db.$count(
+    notificationDispatches,
+    and(
+      recipientCondition,
+      eq(notificationDispatches.eventKey, base.eventKey),
+      event.rateLimit.acrossChannels ? undefined : eq(notificationDispatches.channel, base.channel),
+      eq(notificationDispatches.decision, 'sent'),
+      gte(notificationDispatches.createdAt, since),
+    ),
+  );
   return count >= event.rateLimit.limit;
 }
 
@@ -252,16 +320,27 @@ async function deliverOne(
   const { channel } = resolution;
   const base = dispatchRowBase(row, recipient, channel);
   const workflowTaskNotification = eventKey === 'workflow.task.transferred' || eventKey === 'workflow.task.urged';
-  if (workflowTaskNotification && (recipient.type !== 'user' || !await findEnabledUserInTenant(db, recipient.id, row.tenantId))) {
+  if (
+    workflowTaskNotification &&
+    (recipient.type !== 'user' || !(await findEnabledUserInTenant(db, recipient.id, row.tenantId)))
+  ) {
     records.push({ ...base, decision: 'suppressed', reasonCode: 'source_unavailable', reasonDetail: null });
     summary.suppressed += 1;
     return;
   }
   if (recipient.type === 'member' && (channel === 'inapp' || eventKey === 'analytics.segment.campaign')) {
-    const [member] = await db.select({ id: members.id }).from(members).where(and(
-      eq(members.id, recipient.id), exactTenantCondition(members.tenantId, row.tenantId),
-      eq(members.status, 'active'), isNull(members.deletedAt),
-    )).limit(1);
+    const [member] = await db
+      .select({ id: members.id })
+      .from(members)
+      .where(
+        and(
+          eq(members.id, recipient.id),
+          exactTenantCondition(members.tenantId, row.tenantId),
+          eq(members.status, 'active'),
+          isNull(members.deletedAt),
+        ),
+      )
+      .limit(1);
     if (!member) {
       records.push({ ...base, decision: 'suppressed', reasonCode: 'source_unavailable', reasonDetail: null });
       summary.suppressed += 1;
@@ -282,7 +361,7 @@ async function deliverOne(
   }
 
   let address: string | null;
-  const deliveryOptions = row.eventKey === 'platform.entity.changed' ? null : row.channelOptions ?? null;
+  const deliveryOptions = row.eventKey === 'platform.entity.changed' ? null : (row.channelOptions ?? null);
   try {
     address = await adapter.resolveAddress(recipient, deliveryOptions);
   } catch (err) {
@@ -345,7 +424,13 @@ async function deliverOne(
       summary.suppressed += 1;
       return;
     }
-    records.push({ ...base, decision: 'sent', reasonCode: null, reasonDetail: null, providerMsgId: result.providerMsgId ?? null });
+    records.push({
+      ...base,
+      decision: 'sent',
+      reasonCode: null,
+      reasonDetail: null,
+      providerMsgId: result.providerMsgId ?? null,
+    });
     summary.sent += 1;
   } catch (err) {
     const detail = describeError(err);

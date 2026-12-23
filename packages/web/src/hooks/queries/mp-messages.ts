@@ -1,6 +1,12 @@
 import { useMemo } from 'react';
 import { keepPreviousData } from '@tanstack/react-query';
-import { mpDraftContract, mpMaterialContract, mpMessageContract, type MpDraft, type MpMaterial } from '@zenith/shared/mp';
+import {
+  mpDraftContract,
+  mpMaterialContract,
+  mpMessageContract,
+  type MpDraft,
+  type MpMaterial,
+} from '@zenith/shared/mp';
 import { contractKey, useApiMutation, useApiQuery } from '@/lib/contract-query';
 
 /** 会话线程固定拉最近 50 条，最新在后 */
@@ -27,10 +33,14 @@ export interface MpMessageMediaOptions {
 }
 
 export function useMpConversations(accountId: number | null | undefined) {
-  return useApiQuery(mpMessageContract.conversations, { query: { accountId: accountId ?? 0 } }, {
-    enabled: !!accountId,
-    placeholderData: keepPreviousData,
-  });
+  return useApiQuery(
+    mpMessageContract.conversations,
+    { query: { accountId: accountId ?? 0 } },
+    {
+      enabled: !!accountId,
+      placeholderData: keepPreviousData,
+    },
+  );
 }
 
 /** 会话线程：缓存里是分页载荷，select 派生「最新在后」的消息数组 */

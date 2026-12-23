@@ -31,7 +31,11 @@ function SiteStaticPanel({ site, canBuild }: { site: CmsSite; canBuild: boolean 
 
   const columns: ColumnProps<AsyncTask>[] = [
     { title: '任务', dataIndex: 'title', width: 200, render: renderEllipsis },
-    { title: '进度', width: 190, render: (_: unknown, record) => <AsyncTaskProgress task={record} noteDisplay="tooltip" /> },
+    {
+      title: '进度',
+      width: 190,
+      render: (_: unknown, record) => <AsyncTaskProgress task={record} noteDisplay="tooltip" />,
+    },
     dateTimeColumn('提交时间', 'createdAt'),
     dateTimeColumn('完成时间', 'completedAt'),
   ];
@@ -40,11 +44,18 @@ function SiteStaticPanel({ site, canBuild }: { site: CmsSite; canBuild: boolean 
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       <div style={{ display: 'flex', gap: 8 }}>
         {canBuild ? (
-          <Button type="primary" icon={<Zap size={14} />} loading={buildMutation.isPending} onClick={() => void handleBuild()}>
+          <Button
+            type="primary"
+            icon={<Zap size={14} />}
+            loading={buildMutation.isPending}
+            onClick={() => void handleBuild()}
+          >
             全站生成
           </Button>
         ) : null}
-        <Button icon={<ExternalLink size={14} />} onClick={() => window.open(cmsPreviewUrl(site.code), '_blank')}>访问站点</Button>
+        <Button icon={<ExternalLink size={14} />} onClick={() => window.open(cmsPreviewUrl(site.code), '_blank')}>
+          访问站点
+        </Button>
       </div>
       <ConfigurableTable
         bordered

@@ -2,10 +2,22 @@
 import { useState } from 'react';
 import { Button, Input, Toast, Typography, withField } from '@douyinfe/semi-ui';
 
-interface LocationValue { lng?: number; lat?: number; address?: string }
+interface LocationValue {
+  lng?: number;
+  lat?: number;
+  address?: string;
+}
 
-function LocationInput({ value, onChange, disabled, placeholder }: Readonly<{
-  value?: LocationValue; onChange?: (v: LocationValue | undefined) => void; disabled?: boolean; placeholder?: string;
+function LocationInput({
+  value,
+  onChange,
+  disabled,
+  placeholder,
+}: Readonly<{
+  value?: LocationValue;
+  onChange?: (v: LocationValue | undefined) => void;
+  disabled?: boolean;
+  placeholder?: string;
 }>) {
   const val = value ?? {};
   const [locating, setLocating] = useState(false);
@@ -46,10 +58,14 @@ function LocationInput({ value, onChange, disabled, placeholder }: Readonly<{
           placeholder={placeholder ?? '详细地址'}
           disabled={disabled}
         />
-        <Button loading={locating} disabled={disabled} onClick={locate}>获取定位</Button>
+        <Button loading={locating} disabled={disabled} onClick={locate}>
+          获取定位
+        </Button>
       </div>
       {val.lng != null && val.lat != null && (
-        <Typography.Text type="tertiary" size="small">经度 {val.lng} · 纬度 {val.lat}</Typography.Text>
+        <Typography.Text type="tertiary" size="small">
+          经度 {val.lng} · 纬度 {val.lat}
+        </Typography.Text>
       )}
     </div>
   );

@@ -72,7 +72,14 @@ function buildApp(guardOpts: Parameters<typeof guard>[0], userOs?: string) {
   const app = new Hono();
   app.use('*', contextStorage());
   app.use('*', async (c, next) => {
-    c.set('user', { userId: 1, username: 'alice', roles: ['user'], tenantId: null, jti: 'j1', ...(userOs === undefined ? {} : { os: userOs }) });
+    c.set('user', {
+      userId: 1,
+      username: 'alice',
+      roles: ['user'],
+      tenantId: null,
+      jti: 'j1',
+      ...(userOs === undefined ? {} : { os: userOs }),
+    });
     await next();
   });
   app.post('/target', guard(guardOpts), (c) => c.json({ code: 0, message: 'success', data: { ok: true } }));
@@ -162,10 +169,13 @@ describe('guard - 审计日志', () => {
       await next();
     });
     app.post('/order', guard({ audit: { description: '退款' } }), (c) => {
-      setAuditSubjects([
-        { type: 'payment.order', key: '41', role: 'related' },
-        { type: 'payment.refund', key: '9', role: 'primary' },
-      ], 7);
+      setAuditSubjects(
+        [
+          { type: 'payment.order', key: '41', role: 'related' },
+          { type: 'payment.refund', key: '9', role: 'primary' },
+        ],
+        7,
+      );
       return c.json({ code: 0, data: null });
     });
     await app.request('/order', { method: 'POST' });
@@ -228,7 +238,12 @@ describe('guard - 审计日志', () => {
     const res = await buildApp({ audit: { description: '创建用户' } }).request('/target', { method: 'POST' });
     expect(res.status).toBe(200);
     expect((await res.json()).code).toBe(0);
-    await vi.waitFor(() => expect(logger.error).toHaveBeenCalledWith('[audit] operation and subjects were not persisted', expect.objectContaining({ err: expect.any(Error) })));
+    await vi.waitFor(() =>
+      expect(logger.error).toHaveBeenCalledWith(
+        '[audit] operation and subjects were not persisted',
+        expect.objectContaining({ err: expect.any(Error) }),
+      ),
+    );
   });
 
   it('GET 请求（无 JSON body）审计不记录请求体且不报错', async () => {
@@ -241,7 +256,9 @@ describe('guard - 审计日志', () => {
 
   it('UA 冻结歧义（Win10）时回退令牌 OS 断言', async () => {
     vi.mocked(parseUserAgent).mockReturnValueOnce({ browser: 'Chrome 120', os: 'Windows 10' });
-    const res = await buildApp({ audit: { description: '创建用户' } }, 'Windows 11').request('/target', { method: 'POST' });
+    const res = await buildApp({ audit: { description: '创建用户' } }, 'Windows 11').request('/target', {
+      method: 'POST',
+    });
     expect(res.status).toBe(200);
 
     await flushAudit();
@@ -251,7 +268,9 @@ describe('guard - 审计日志', () => {
   });
 
   it('CH 已判出 Win11 时不断言覆盖（令牌 stale 也不回退）', async () => {
-    const res = await buildApp({ audit: { description: '创建用户' } }, 'Windows 10').request('/target', { method: 'POST' });
+    const res = await buildApp({ audit: { description: '创建用户' } }, 'Windows 10').request('/target', {
+      method: 'POST',
+    });
     expect(res.status).toBe(200);
 
     await flushAudit();

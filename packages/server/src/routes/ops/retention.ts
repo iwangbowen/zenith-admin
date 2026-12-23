@@ -6,7 +6,9 @@ import { okBody, validationHook } from '../../lib/openapi-schemas';
 
 import { mountCrud } from '../_crud';
 import { lazyService } from '../../lib/lazy-service';
-const { listPolicies, listPolicyRows, previewPolicyPending, runPolicyNow, updatePolicy } = lazyService(() => import('../../services/ops/retention.service'));
+const { listPolicies, listPolicyRows, previewPolicyPending, runPolicyNow, updatePolicy } = lazyService(
+  () => import('../../services/ops/retention.service'),
+);
 
 const retentionRouter = new OpenAPIHono({ defaultHook: validationHook });
 
@@ -14,7 +16,10 @@ const updateRoute = defineContractRoute(retentionPolicyContract.update, {
   handler: async (c) => {
     const { key } = c.req.valid('param');
     const list = await listPolicies();
-    setAuditBeforeData(c, list.find((item) => item.key === key));
+    setAuditBeforeData(
+      c,
+      list.find((item) => item.key === key),
+    );
     const updated = await updatePolicy(key, c.req.valid('json'));
     setAuditAfterData(c, updated);
     return c.json(okBody(updated), 200);
@@ -42,10 +47,11 @@ const runRoute = defineContractRoute(retentionPolicyContract.run, {
   },
 });
 
-mountCrud(retentionRouter, retentionPolicyContract,
-  { list: listPolicies },
-  { exclude: ['update'] },
-  [updateRoute, previewRoute, rowsRoute, runRoute],
-);
+mountCrud(retentionRouter, retentionPolicyContract, { list: listPolicies }, { exclude: ['update'] }, [
+  updateRoute,
+  previewRoute,
+  rowsRoute,
+  runRoute,
+]);
 
 export default retentionRouter;

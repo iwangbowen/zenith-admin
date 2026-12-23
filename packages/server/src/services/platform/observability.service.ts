@@ -61,7 +61,7 @@ function burnRate(stats: HttpWindowStats, target: number): number | null {
   if (stats.total <= 0) return null;
   const allowedBadRate = 1 - target;
   if (allowedBadRate <= 0) return null;
-  const value = Math.max(0, (stats.errors / stats.total) / allowedBadRate);
+  const value = Math.max(0, stats.errors / stats.total / allowedBadRate);
   return Math.round(value * 10_000) / 10_000;
 }
 
@@ -99,16 +99,20 @@ export async function getObservabilitySummary(): Promise<ObservabilitySummary> {
   const monitorValue = monitor.status === 'fulfilled' ? monitor.value.value : null;
   const infraValue = infra.status === 'fulfilled' ? infra.value.value : null;
   const activeWorkers = workers.status === 'fulfilled' ? workers.value.value : null;
-  const queueSnapshot = queues.status === 'fulfilled'
-    ? queues.value
-    : { status: 'error' as const, generatedAt: null, queues: null, error: 'queue_read_error' };
+  const queueSnapshot =
+    queues.status === 'fulfilled'
+      ? queues.value
+      : { status: 'error' as const, generatedAt: null, queues: null, error: 'queue_read_error' };
   const db = monitorValue?.database ?? null;
   const redis = monitorValue?.redis ?? null;
   const monitorSampleState = getMonitorSampleState();
   const telemetry = getTelemetryStatus();
-  const telemetryStatus: ObservabilitySummary['status'] = telemetry.status === 'ready' || telemetry.status === 'disabled'
-    ? 'ok'
-    : telemetry.status === 'starting' ? 'degraded' : 'unavailable';
+  const telemetryStatus: ObservabilitySummary['status'] =
+    telemetry.status === 'ready' || telemetry.status === 'disabled'
+      ? 'ok'
+      : telemetry.status === 'starting'
+        ? 'degraded'
+        : 'unavailable';
 
   const dependencies: Record<string, ObservabilitySummary['status']> = {
     database: dependencyStatus(infraValue?.database),
@@ -136,11 +140,12 @@ export async function getObservabilitySummary(): Promise<ObservabilitySummary> {
     slowWindow: windowOf(SLOW_WINDOW_SECONDS, now),
   };
 
-  const infraError = infraValue && Object.values(infraValue).some((value) => value === 'error')
-    ? 'infrastructure_check_failed'
-    : infraValue && Object.values(infraValue).some((value) => value === 'degraded')
-      ? 'infrastructure_degraded'
-      : null;
+  const infraError =
+    infraValue && Object.values(infraValue).some((value) => value === 'error')
+      ? 'infrastructure_check_failed'
+      : infraValue && Object.values(infraValue).some((value) => value === 'degraded')
+        ? 'infrastructure_degraded'
+        : null;
   const sourceRows = [
     infra.status === 'fulfilled'
       ? source('infrastructure', infra.value.sampledAt, now, infraError)
@@ -157,13 +162,7 @@ export async function getObservabilitySummary(): Promise<ObservabilitySummary> {
       now,
       queueSnapshot.error,
     ),
-    source(
-      'slo-engine',
-      fastStats.latestAt,
-      now,
-      fastStats.total > 0 ? null : 'no_http_samples',
-      FAST_WINDOW_SECONDS,
-    ),
+    source('slo-engine', fastStats.latestAt, now, fastStats.total > 0 ? null : 'no_http_samples', FAST_WINDOW_SECONDS),
     source(
       'telemetry',
       telemetry.status === 'ready' || telemetry.status === 'disabled' ? now : null,
@@ -172,18 +171,21 @@ export async function getObservabilitySummary(): Promise<ObservabilitySummary> {
     ),
   ];
 
-  const hasUnavailable = sourceRows.some((row) => sourceStatusIsUnavailable(row.status))
-    || Object.values(dependencies).includes('unavailable');
-  const hasDegraded = sourceRows.some((row) => row.status === 'degraded' || row.status === 'stale')
-    || Object.values(dependencies).includes('degraded')
-    || apiSlo.status === 'degraded';
-  const queueItems = queueSnapshot.queues?.map((queue) => ({
-    name: queue.queue,
-    ready: queue.ready,
-    active: queue.active,
-    deferred: queue.deferred,
-    failed: queue.failed,
-  })) ?? null;
+  const hasUnavailable =
+    sourceRows.some((row) => sourceStatusIsUnavailable(row.status)) ||
+    Object.values(dependencies).includes('unavailable');
+  const hasDegraded =
+    sourceRows.some((row) => row.status === 'degraded' || row.status === 'stale') ||
+    Object.values(dependencies).includes('degraded') ||
+    apiSlo.status === 'degraded';
+  const queueItems =
+    queueSnapshot.queues?.map((queue) => ({
+      name: queue.queue,
+      ready: queue.ready,
+      active: queue.active,
+      deferred: queue.deferred,
+      failed: queue.failed,
+    })) ?? null;
   const poolLimit = config.database.maxConnections;
 
   return {
@@ -204,9 +206,7 @@ export async function getObservabilitySummary(): Promise<ObservabilitySummary> {
       redis: {
         connectedClients: redis?.connectedClients ?? null,
         maxClients: redis && redis.maxClients > 0 ? redis.maxClients : null,
-        utilization: redis && redis.maxClients > 0
-          ? Math.min(1, redis.connectedClients / redis.maxClients)
-          : null,
+        utilization: redis && redis.maxClients > 0 ? Math.min(1, redis.connectedClients / redis.maxClients) : null,
         usedMemory: redis?.usedMemory ?? null,
       },
       workers: { active: activeWorkers, required: config.workerRequired },

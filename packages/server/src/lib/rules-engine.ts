@@ -13,7 +13,14 @@
  *   - collectAggregate  → collect 策略聚合方式（list/sum/min/max/count/distinct）
  *   - fallbackToDefaults → 未命中时回退输出列默认值（matched 仍为 false，usedFallback=true）
  */
-import type { RuleDecisionInput, RuleDecisionOutput, RuleDecisionRow, RuleHitPolicy, RuleEvaluateResult, RuleDecisionTableSettings } from '@zenith/shared/rules';
+import type {
+  RuleDecisionInput,
+  RuleDecisionOutput,
+  RuleDecisionRow,
+  RuleHitPolicy,
+  RuleEvaluateResult,
+  RuleDecisionTableSettings,
+} from '@zenith/shared/rules';
 import { matchDecisionRows, resolveDecisionHits } from '@zenith/shared/rules';
 import { evaluateExpression } from './workflow-expression';
 
@@ -37,7 +44,11 @@ export function isOutputExpression(raw: unknown): raw is string {
   return typeof raw === 'string' && raw.trim().startsWith('=');
 }
 
-function buildOutputs(row: RuleDecisionRow, outputs: RuleDecisionOutput[], scope: Record<string, unknown>): Record<string, unknown> {
+function buildOutputs(
+  row: RuleDecisionRow,
+  outputs: RuleDecisionOutput[],
+  scope: Record<string, unknown>,
+): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const o of outputs) {
     const raw = row.then?.[o.key];
@@ -45,7 +56,11 @@ function buildOutputs(row: RuleDecisionRow, outputs: RuleDecisionOutput[], scope
       out[o.key] = o.default ?? null;
     } else if (isOutputExpression(raw)) {
       let value: unknown;
-      try { value = evaluateExpression(raw.trim().slice(1), scope); } catch { value = null; }
+      try {
+        value = evaluateExpression(raw.trim().slice(1), scope);
+      } catch {
+        value = null;
+      }
       out[o.key] = value == null ? (o.default ?? null) : coerce(value, o.type);
     } else {
       out[o.key] = coerce(raw, o.type);

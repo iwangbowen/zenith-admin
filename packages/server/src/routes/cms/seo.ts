@@ -4,10 +4,20 @@ import { setAuditBeforeData } from '../../middleware/guard';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
 import {
-  listCmsRedirects, createCmsRedirect, updateCmsRedirect, deleteCmsRedirect, ensureCmsRedirectExists, mapCmsRedirect,
+  listCmsRedirects,
+  createCmsRedirect,
+  updateCmsRedirect,
+  deleteCmsRedirect,
+  ensureCmsRedirectExists,
+  mapCmsRedirect,
 } from '../../services/cms/cms-redirects.service';
 import {
-  listCmsLinkWords, createCmsLinkWord, updateCmsLinkWord, deleteCmsLinkWord, ensureCmsLinkWordExists, mapCmsLinkWord,
+  listCmsLinkWords,
+  createCmsLinkWord,
+  updateCmsLinkWord,
+  deleteCmsLinkWord,
+  ensureCmsLinkWordExists,
+  mapCmsLinkWord,
 } from '../../services/cms/cms-link-words.service';
 
 import { mapAsyncTask, submitAsyncTask } from '../../lib/task-center';
@@ -99,9 +109,17 @@ const deadlinkRoute = defineContractRoute(cmsSeoContract.deadlinkCheck, {
 });
 
 router.openapiRoutes([
-  listRedirects, createRedirect, updateRedirect, deleteRedirect,
-  listLinkWords, createLinkWord, updateLinkWord, deleteLinkWord,
-  pushRoute, pushLogsRoute, deadlinkRoute,
+  listRedirects,
+  createRedirect,
+  updateRedirect,
+  deleteRedirect,
+  listLinkWords,
+  createLinkWord,
+  updateLinkWord,
+  deleteLinkWord,
+  pushRoute,
+  pushLogsRoute,
+  deadlinkRoute,
 ] as const);
 
 export default router;

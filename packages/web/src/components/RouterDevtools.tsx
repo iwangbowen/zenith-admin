@@ -13,12 +13,13 @@ function readCurrentSearch(): string {
 }
 
 // 保留直接的 `import.meta.env.DEV &&` 条件，确保生产构建能静态消除 Devtools 动态 import。
-const Devtools = import.meta.env.DEV && isRouterDevtoolsEnabled(readCurrentSearch(), true)
-  ? lazy(async () => {
-      const module = await import('@tanstack/react-router-devtools');
-      return { default: module.TanStackRouterDevtools };
-    })
-  : null;
+const Devtools =
+  import.meta.env.DEV && isRouterDevtoolsEnabled(readCurrentSearch(), true)
+    ? lazy(async () => {
+        const module = await import('@tanstack/react-router-devtools');
+        return { default: module.TanStackRouterDevtools };
+      })
+    : null;
 
 /** 开发模式下通过 ?tanstack-devtools 按需加载 TanStack Router Devtools；生产构建不包含该面板。 */
 export function RouterDevtoolsHost() {

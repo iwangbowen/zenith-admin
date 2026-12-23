@@ -8,11 +8,19 @@ import type { ReportPrintRenderPage, ReportPrintRenderResult } from '@zenith/sha
 vi.mock('./logger', () => ({ default: { warn: vi.fn(), info: vi.fn(), error: vi.fn(), debug: vi.fn() } }));
 vi.mock('./pdf-font', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./pdf-font')>();
-  return { ...actual, resolvePdfFont: vi.fn(() => ({ path: actual.BUNDLED_PDF_FONT_FULL_PATH, source: 'bundled-subset' as const })) };
+  return {
+    ...actual,
+    resolvePdfFont: vi.fn(() => ({ path: actual.BUNDLED_PDF_FONT_FULL_PATH, source: 'bundled-subset' as const })),
+  };
 });
 
 import logger from './logger';
-import { findUncoveredChars, renderPrintResultToDocx, renderPrintResultToPdf, renderPrintResultToWorkbook } from './report-print-export';
+import {
+  findUncoveredChars,
+  renderPrintResultToDocx,
+  renderPrintResultToPdf,
+  renderPrintResultToWorkbook,
+} from './report-print-export';
 
 describe('report-print-export', () => {
   const result = renderPrintContent(
@@ -28,7 +36,13 @@ describe('report-print-export', () => {
             cells: [
               { row: 0, col: 0, v: '名称', s: { bold: true, border: true } },
               { row: 0, col: 1, v: '金额', s: { bold: true, border: true } },
-              { row: 1, col: 0, v: '${name}', kind: 'text', s: { border: { left: { color: '#ff0000' }, right: { color: '#00ff00' } } } },
+              {
+                row: 1,
+                col: 0,
+                v: '${name}',
+                kind: 'text',
+                s: { border: { left: { color: '#ff0000' }, right: { color: '#00ff00' } } },
+              },
               { row: 1, col: 1, v: '${amount}', numFmt: '#,##0.00', formula: '=1+1' },
               { row: 2, col: 0, v: '二维码' },
               { row: 2, col: 1, v: '${QRCODE(name)}' },
@@ -65,32 +79,45 @@ describe('report-print-export', () => {
   });
 
   it('生成真实 DOCX ZIP，包含分节、横向纸张、合并单元格与图片', async () => {
-    const docxResult = renderPrintContent('Word 测试', {
-      grid: {
-        rows: 3,
-        cols: 3,
-        colWidths: [90, 90, 100],
-        rowHeights: [30, 28, 28],
-        cells: [
-          { row: 0, col: 0, v: '合并标题', s: { bold: true, align: 'center', background: '#eeeeee', border: true } },
-          { row: 0, col: 2, v: '图片', image: { src: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=' } },
-          { row: 1, col: 0, v: '纵向合并' },
-          { row: 1, col: 1, v: 'A' },
-          { row: 1, col: 2, v: 'B' },
-          { row: 2, col: 1, v: 'C' },
-          { row: 2, col: 2, v: 'D' },
-        ],
-        merges: [
-          { row: 0, col: 0, rowSpan: 1, colSpan: 2 },
-          { row: 1, col: 0, rowSpan: 2, colSpan: 1 },
-        ],
+    const docxResult = renderPrintContent(
+      'Word 测试',
+      {
+        grid: {
+          rows: 3,
+          cols: 3,
+          colWidths: [90, 90, 100],
+          rowHeights: [30, 28, 28],
+          cells: [
+            { row: 0, col: 0, v: '合并标题', s: { bold: true, align: 'center', background: '#eeeeee', border: true } },
+            {
+              row: 0,
+              col: 2,
+              v: '图片',
+              image: {
+                src: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+              },
+            },
+            { row: 1, col: 0, v: '纵向合并' },
+            { row: 1, col: 1, v: 'A' },
+            { row: 1, col: 2, v: 'B' },
+            { row: 2, col: 1, v: 'C' },
+            { row: 2, col: 2, v: 'D' },
+          ],
+          merges: [
+            { row: 0, col: 0, rowSpan: 1, colSpan: 2 },
+            { row: 1, col: 0, rowSpan: 2, colSpan: 1 },
+          ],
+        },
       },
-    }, [], {}, {
-      paper: 'A4',
-      orientation: 'landscape',
-      margin: { top: 10, right: 11, bottom: 12, left: 13 },
-      repeatHeaderRows: { start: 0, end: 0 },
-    });
+      [],
+      {},
+      {
+        paper: 'A4',
+        orientation: 'landscape',
+        margin: { top: 10, right: 11, bottom: 12, left: 13 },
+        repeatHeaderRows: { start: 0, end: 0 },
+      },
+    );
 
     const buffer = await renderPrintResultToDocx(docxResult);
     expect(buffer.subarray(0, 2).toString()).toBe('PK');
@@ -108,7 +135,19 @@ describe('report-print-export', () => {
   });
 
   it('keeps QR graphics square in a wide Word table cell', async () => {
-    const value = renderPrintContent('QR aspect', { grid: { rows: 1, cols: 1, colWidths: [400], rowHeights: [40], cells: [{ row: 0, col: 0, v: '${QRCODE(code)}' }] } }, [{ code: 'test' }]);
+    const value = renderPrintContent(
+      'QR aspect',
+      {
+        grid: {
+          rows: 1,
+          cols: 1,
+          colWidths: [400],
+          rowHeights: [40],
+          cells: [{ row: 0, col: 0, v: '${QRCODE(code)}' }],
+        },
+      },
+      [{ code: 'test' }],
+    );
     const archive = await JSZip.loadAsync(await renderPrintResultToDocx(value));
     const xml = await archive.file('word/document.xml')!.async('string');
     const extent = /<wp:extent cx="(\d+)" cy="(\d+)"/u.exec(xml);
@@ -143,16 +182,20 @@ describe('report-print-export', () => {
   // 60s 超时：发布流程四路并行下 pdfkit 惰性加载与转译资源被抢，默认 5s 会被压穿
   // （单独跑 ~1s 即过；参照 app.contract/app.routes 的放宽先例）
   it('PDF 对超宽合并单元格和长文本进行页面内裁剪', async () => {
-    const pdfResult = renderPrintContent('PDF overflow', {
-      grid: {
-        rows: 1,
-        cols: 2,
-        colWidths: [1200, 1200],
-        rowHeights: [28],
-        cells: [{ row: 0, col: 0, v: 'very long text '.repeat(100), s: { wrap: true, border: true } }],
-        merges: [{ row: 0, col: 0, rowSpan: 1, colSpan: 2 }],
+    const pdfResult = renderPrintContent(
+      'PDF overflow',
+      {
+        grid: {
+          rows: 1,
+          cols: 2,
+          colWidths: [1200, 1200],
+          rowHeights: [28],
+          cells: [{ row: 0, col: 0, v: 'very long text '.repeat(100), s: { wrap: true, border: true } }],
+          merges: [{ row: 0, col: 0, rowSpan: 1, colSpan: 2 }],
+        },
       },
-    }, []);
+      [],
+    );
     const buffer = await renderPrintResultToPdf(pdfResult);
     expect(buffer.subarray(0, 4).toString()).toBe('%PDF');
     expect(buffer.length).toBeGreaterThan(500);
@@ -170,21 +213,29 @@ describe('report-print-export', () => {
     it('导出文本含字体没有字形的字符时记 warn 并列出缺字与切换全量字体的提示', async () => {
       const warn = vi.mocked(logger.warn);
       warn.mockClear();
-      const ok = renderPrintContent('覆盖', { grid: { rows: 1, cols: 1, cells: [{ row: 0, col: 0, v: '审批单：张三（财务部）￥1,234.56 ①' }] } }, []);
+      const ok = renderPrintContent(
+        '覆盖',
+        { grid: { rows: 1, cols: 1, cells: [{ row: 0, col: 0, v: '审批单：张三（财务部）￥1,234.56 ①' }] } },
+        [],
+      );
       await renderPrintResultToPdf(ok, { watermark: '打印人 时间' });
       expect(warn).not.toHaveBeenCalled();
 
       // 泰文与 emoji 不在 Noto Sans SC 内；二维码单元格的值不参与文本绘制，不应计入
-      const missing = renderPrintContent('覆盖', {
-        grid: {
-          rows: 1,
-          cols: 2,
-          cells: [
-            { row: 0, col: 0, v: '备注：ก 😀' },
-            { row: 0, col: 1, v: 'ยยย', kind: 'qrcode' },
-          ],
+      const missing = renderPrintContent(
+        '覆盖',
+        {
+          grid: {
+            rows: 1,
+            cols: 2,
+            cells: [
+              { row: 0, col: 0, v: '备注：ก 😀' },
+              { row: 0, col: 1, v: 'ยยย', kind: 'qrcode' },
+            ],
+          },
         },
-      }, []);
+        [],
+      );
       await renderPrintResultToPdf(missing);
       expect(warn).toHaveBeenCalledTimes(1);
       const message = warn.mock.calls[0][0] as string;

@@ -28,7 +28,15 @@ import {
 } from '../../services/iot/iot-model.service';
 import { mountCrud } from '../_crud';
 import { lazyService } from '../../lib/lazy-service';
-const { listIotProducts, listAllIotProducts, getIotProduct, createIotProduct, updateIotProduct, deleteIotProduct, ensureIotProductExists } = lazyService(() => import('../../services/iot/iot-devices.service'));
+const {
+  listIotProducts,
+  listAllIotProducts,
+  getIotProduct,
+  createIotProduct,
+  updateIotProduct,
+  deleteIotProduct,
+  ensureIotProductExists,
+} = lazyService(() => import('../../services/iot/iot-devices.service'));
 
 const iotProductsRouter = new OpenAPIHono({ defaultHook: validationHook });
 
@@ -134,7 +142,9 @@ const deleteEventRoute = defineContractRoute(iotProductContract.removeEvent, {
   },
 });
 
-mountCrud(iotProductsRouter, iotProductContract,
+mountCrud(
+  iotProductsRouter,
+  iotProductContract,
   {
     list: listIotProducts,
     get: getIotProduct,

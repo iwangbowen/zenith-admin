@@ -13,11 +13,16 @@ type TaskRow = typeof workflowTasks.$inferSelect;
 
 /** Audit this action's instance and task using the fields visible at its approval node. */
 export function mapWorkflowApprovalAudit(instance: WorkflowInstanceRow, task: TaskRow, viewerId: number) {
-  return redactWorkflowSignatureImages(mapInstance({
-    ...instance,
-    draftIntent: null,
-    formData: sanitizeDetailFormDataForViewer({ ...instance, tasks: [task] }, viewerId),
-  }, { tasks: [mapTask(task)] }));
+  return redactWorkflowSignatureImages(
+    mapInstance(
+      {
+        ...instance,
+        draftIntent: null,
+        formData: sanitizeDetailFormDataForViewer({ ...instance, tasks: [task] }, viewerId),
+      },
+      { tasks: [mapTask(task)] },
+    ),
+  );
 }
 
 export async function getWorkflowInstanceBeforeAudit(id: number) {

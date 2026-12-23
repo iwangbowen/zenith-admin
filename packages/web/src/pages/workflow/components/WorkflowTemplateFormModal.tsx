@@ -62,7 +62,9 @@ export default function WorkflowTemplateFormModal({
       title={title}
       visible={visible}
       onCancel={onCancel}
-      onOk={() => { void formApi.current?.submitForm(); }}
+      onOk={() => {
+        void formApi.current?.submitForm();
+      }}
       confirmLoading={confirmLoading}
       okText={okText}
       okButtonProps={okIcon ? { icon: okIcon } : undefined}
@@ -70,7 +72,9 @@ export default function WorkflowTemplateFormModal({
     >
       <Form<WorkflowTemplateFormValues>
         key={formKey ?? 'workflow-template-form'}
-        getFormApi={(api) => { formApi.current = api; }}
+        getFormApi={(api) => {
+          formApi.current = api;
+        }}
         onSubmit={onSubmit}
         labelPosition="left"
         labelWidth={90}

@@ -60,17 +60,18 @@ type MemberJwtCheck =
 const SUBJECT_CACHE_TTL_MS = 5_000;
 
 async function loadSubjectRow(memberId: number) {
-  const [row] = await db.select({
-    id: members.id,
-    nickname: members.nickname,
-    phone: members.phone,
-    username: members.username,
-    email: members.email,
-    status: members.status,
-    tenantId: members.tenantId,
-    tenantStatus: tenants.status,
-    tenantExpireAt: tenants.expireAt,
-  })
+  const [row] = await db
+    .select({
+      id: members.id,
+      nickname: members.nickname,
+      phone: members.phone,
+      username: members.username,
+      email: members.email,
+      status: members.status,
+      tenantId: members.tenantId,
+      tenantStatus: tenants.status,
+      tenantExpireAt: tenants.expireAt,
+    })
     .from(members)
     .leftJoin(tenants, eq(members.tenantId, tenants.id))
     .where(and(eq(members.id, memberId), isNull(members.deletedAt)))
@@ -81,7 +82,9 @@ async function loadSubjectRow(memberId: number) {
 type MemberSubjectRow = NonNullable<Awaited<ReturnType<typeof loadSubjectRow>>>;
 
 /** memberId → 会员行（含所属租户状态）；不存在 / 已删除的会员缓存为 null，避免伪造主体反复回源 */
-const subjectRows = new TtlCache<number, MemberSubjectRow | null>(SUBJECT_CACHE_TTL_MS, { staleWhileRevalidate: false });
+const subjectRows = new TtlCache<number, MemberSubjectRow | null>(SUBJECT_CACHE_TTL_MS, {
+  staleWhileRevalidate: false,
+});
 
 /** 清空全部会员主体副本（监听重建 / 测试） */
 export function resetMemberSubjectCache(): void {
@@ -146,7 +149,11 @@ export const memberAuthMiddleware = createMiddleware<MemberAuthEnv>(async (c, ne
     // 吊销检查与会话续期相互独立——并行执行（均 best-effort，Redis 故障不阻断请求）
     if (payload.jti) {
       const jti = payload.jti;
-      const { revoked, touched } = await checkSessionLiveness(jti, { revocation: getMemberTokenRevocation, touch: touchMemberSession, logPrefix: '[MemberAuth]' });
+      const { revoked, touched } = await checkSessionLiveness(jti, {
+        revocation: getMemberTokenRevocation,
+        touch: touchMemberSession,
+        logPrefix: '[MemberAuth]',
+      });
       if (revoked) {
         return c.json(sessionRevokedBody(revoked), 401);
       }
@@ -164,7 +171,9 @@ export const memberAuthMiddleware = createMiddleware<MemberAuthEnv>(async (c, ne
               ...fingerprint,
               location: null,
               loginAt: new Date(),
-            }).catch(() => { /* best-effort */ });
+            }).catch(() => {
+              /* best-effort */
+            });
           }
         } catch (err) {
           logger.warn('[MemberAuth] Session lazy re-register failed, allowing request:', err);

@@ -70,8 +70,10 @@ export const SESSION_CLIENT_KIND_LABELS: Record<SessionClientKind, string> = {
   desktop: '桌面端',
 };
 
-export const SESSION_CLIENT_KIND_OPTIONS: Array<{ value: SessionClientKind; label: string }> =
-  createLabelOptions(SESSION_CLIENT_KINDS, SESSION_CLIENT_KIND_LABELS);
+export const SESSION_CLIENT_KIND_OPTIONS: Array<{ value: SessionClientKind; label: string }> = createLabelOptions(
+  SESSION_CLIENT_KINDS,
+  SESSION_CLIENT_KIND_LABELS,
+);
 
 /** 请求头：前端各入口自报终端类型，服务端只接受 SESSION_CLIENT_KINDS 内的值，其余按 web */
 export const SESSION_CLIENT_HEADER = 'x-zenith-client';
@@ -97,7 +99,13 @@ export const SESSION_EXCEED_ACTION_LABELS: Record<SessionExceedAction, string> =
 };
 
 /** 会话被吊销的原因：写入黑名单值，认证中间件据此返回精确的 401 文案 */
-export const SESSION_REVOKE_REASONS = ['logout', 'force-logout', 'concurrent-login', 'rotated', 'password-changed'] as const;
+export const SESSION_REVOKE_REASONS = [
+  'logout',
+  'force-logout',
+  'concurrent-login',
+  'rotated',
+  'password-changed',
+] as const;
 
 export type SessionRevokeReason = (typeof SESSION_REVOKE_REASONS)[number];
 
@@ -123,8 +131,10 @@ export const IMPERSONATION_STATUS_LABELS: Record<ImpersonationStatus, string> = 
   ended: '已结束',
 };
 
-export const IMPERSONATION_STATUS_OPTIONS: Array<{ value: ImpersonationStatus; label: string }> =
-  createLabelOptions(IMPERSONATION_STATUSES, IMPERSONATION_STATUS_LABELS);
+export const IMPERSONATION_STATUS_OPTIONS: Array<{ value: ImpersonationStatus; label: string }> = createLabelOptions(
+  IMPERSONATION_STATUSES,
+  IMPERSONATION_STATUS_LABELS,
+);
 
 /** 模拟会话时长选项（分钟），实际上限由身份安全设置 `impersonation.maxMinutes` 决定；超出上限的选项不会展示 */
 export const IMPERSONATION_DURATION_OPTIONS = [1, 5, 10, 15, 30, 45, 60, 90, 120] as const;
@@ -139,8 +149,10 @@ export const IMPERSONATION_REASON_PRESETS = [
   '功能培训与演示',
 ] as const;
 
-export const LOGIN_EVENT_TYPE_OPTIONS: Array<{ value: LoginEventType; label: string }> =
-  createLabelOptions(LOGIN_EVENT_TYPES, LOGIN_EVENT_TYPE_LABELS);
+export const LOGIN_EVENT_TYPE_OPTIONS: Array<{ value: LoginEventType; label: string }> = createLabelOptions(
+  LOGIN_EVENT_TYPES,
+  LOGIN_EVENT_TYPE_LABELS,
+);
 
 export const LOGIN_STATUSES = ['success', 'fail'] as const;
 
@@ -151,8 +163,10 @@ export const LOGIN_STATUS_LABELS: Record<LoginStatus, string> = {
   fail: '失败',
 };
 
-export const LOGIN_STATUS_OPTIONS: Array<{ value: LoginStatus; label: string }> =
-  createLabelOptions(LOGIN_STATUSES, LOGIN_STATUS_LABELS);
+export const LOGIN_STATUS_OPTIONS: Array<{ value: LoginStatus; label: string }> = createLabelOptions(
+  LOGIN_STATUSES,
+  LOGIN_STATUS_LABELS,
+);
 
 export const IDENTITY_PROVIDER_TYPES = ['oidc', 'saml', 'ldap', 'ad'] as const;
 

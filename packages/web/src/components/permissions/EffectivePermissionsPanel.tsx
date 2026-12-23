@@ -59,10 +59,7 @@ export function EffectivePermissionsPanel({
     () => pageIds.filter((id) => menuIndex.get(id)?.type === 'menu').length,
     [menuIndex, pageIds],
   );
-  const sources = useMemo(
-    () => [...new Set(Object.values(pageSources).flat())],
-    [pageSources],
-  );
+  const sources = useMemo(() => [...new Set(Object.values(pageSources).flat())], [pageSources]);
   const sourceText = useMemo(() => {
     const values = [...sources, ...groups.map((group) => `用户组：${group.name}`)];
     return [...new Set(values)].join(' · ');
@@ -78,7 +75,11 @@ export function EffectivePermissionsPanel({
     for (const id of pageIds) {
       const sourceList = pageSources[String(id)] ?? [];
       if (!sourceList.length) continue;
-      result[String(id)] = <Typography.Text type="tertiary" size="small">{sourceList.join('、')}</Typography.Text>;
+      result[String(id)] = (
+        <Typography.Text type="tertiary" size="small">
+          {sourceList.join('、')}
+        </Typography.Text>
+      );
     }
     return result;
   }, [pageIds, pageSources, sourceSignatures]);
@@ -88,8 +89,9 @@ export function EffectivePermissionsPanel({
     const codeSet = new Set(permissionCodes);
     return {
       pages: base.pages,
-      permissions: base.permissions.filter(item => codeSet.has(item.code))
-        .map(item => ({ ...item, sources: permissionSources[item.code] })),
+      permissions: base.permissions
+        .filter((item) => codeSet.has(item.code))
+        .map((item) => ({ ...item, sources: permissionSources[item.code] })),
     };
   }, [catalogQuery.data, effectiveMenus, permissionCodes, permissionSources]);
 
@@ -109,7 +111,12 @@ export function EffectivePermissionsPanel({
   );
 
   if (catalogQuery.error) {
-    return <div>{summary}<Banner type="warning" closeIcon={null} description={catalogQuery.error.message} /></div>;
+    return (
+      <div>
+        {summary}
+        <Banner type="warning" closeIcon={null} description={catalogQuery.error.message} />
+      </div>
+    );
   }
 
   return (

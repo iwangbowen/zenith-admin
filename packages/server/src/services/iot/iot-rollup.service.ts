@@ -51,12 +51,16 @@ export async function listIotTelemetryAgg(deviceId: number, property: string, da
   await ensureIotDeviceExists(deviceId);
   const days = clampDays(daysInput, 7, 90);
   const since = new Date(Date.now() - days * 86_400_000);
-  const rows = await db.select().from(iotTelemetryHourly)
-    .where(and(
-      eq(iotTelemetryHourly.deviceId, deviceId),
-      eq(iotTelemetryHourly.property, property),
-      gte(iotTelemetryHourly.bucket, since),
-    ))
+  const rows = await db
+    .select()
+    .from(iotTelemetryHourly)
+    .where(
+      and(
+        eq(iotTelemetryHourly.deviceId, deviceId),
+        eq(iotTelemetryHourly.property, property),
+        gte(iotTelemetryHourly.bucket, since),
+      ),
+    )
     .orderBy(asc(iotTelemetryHourly.bucket));
   return rows.map((r) => ({
     bucket: formatDateTime(r.bucket),
@@ -69,10 +73,11 @@ export async function listIotTelemetryAgg(deviceId: number, property: string, da
 
 /** 在线率采样（离线扫描任务每分钟调用，以持久化 online 标记为准） */
 export async function sampleIotOnlineSnapshot(): Promise<void> {
-  const [row] = await db.select({
-    total: sql<number>`count(*)::int`,
-    online: sql<number>`count(*) FILTER (WHERE ${iotDeviceState.online})::int`,
-  })
+  const [row] = await db
+    .select({
+      total: sql<number>`count(*)::int`,
+      online: sql<number>`count(*) FILTER (WHERE ${iotDeviceState.online})::int`,
+    })
     .from(iotDevices)
     .leftJoin(iotDeviceState, eq(iotDevices.id, iotDeviceState.deviceId))
     .where(eq(iotDevices.status, 'enabled'));

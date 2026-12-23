@@ -67,7 +67,10 @@ export const mpAccountsHandlers = [
       createdAt: now,
       updatedAt: now,
     };
-    if (item.isDefault) mockMpAccounts.forEach((a) => { a.isDefault = false; });
+    if (item.isDefault)
+      mockMpAccounts.forEach((a) => {
+        a.isDefault = false;
+      });
     mockMpAccounts.push(item);
     return ok(maskSafe(item), '创建成功');
   }),
@@ -81,14 +84,19 @@ export const mpAccountsHandlers = [
     if (!next.appSecret) delete next.appSecret; // 留空表示保持原值
     if (!next.token || next.token === SECRET_PLACEHOLDER) delete next.token;
     if (!next.encodingAesKey || next.encodingAesKey === SECRET_PLACEHOLDER) delete next.encodingAesKey;
-    if (next.isDefault) mockMpAccounts.forEach((x) => { if (x.id !== a.id) x.isDefault = false; });
+    if (next.isDefault)
+      mockMpAccounts.forEach((x) => {
+        if (x.id !== a.id) x.isDefault = false;
+      });
     Object.assign(a, next, { updatedAt: mockDateTime() });
     return ok(maskSafe(a), '更新成功');
   }),
 
   mock(mpAccountContract.setDefault, ({ params, ok }) => {
     const a = requireItem(mockMpAccounts, params.id, '公众号不存在', { status: 404 });
-    mockMpAccounts.forEach((x) => { x.isDefault = x.id === a.id; });
+    mockMpAccounts.forEach((x) => {
+      x.isDefault = x.id === a.id;
+    });
     a.updatedAt = mockDateTime();
     return ok(maskSafe(a), '操作成功');
   }),

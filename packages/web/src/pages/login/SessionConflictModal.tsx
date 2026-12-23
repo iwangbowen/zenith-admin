@@ -29,17 +29,22 @@ export default function SessionConflictModal({ conflict, loading, onConfirm, onC
       onCancel={onCancel}
       maskClosable={false}
       width={440}
-      footer={(
+      footer={
         <div className="session-conflict-footer">
-          <Button theme="borderless" type="tertiary" onClick={onCancel} disabled={loading}>取消</Button>
-          <Button type="danger" theme="solid" loading={loading} onClick={onConfirm}>下线其他设备并登录</Button>
+          <Button theme="borderless" type="tertiary" onClick={onCancel} disabled={loading}>
+            取消
+          </Button>
+          <Button type="danger" theme="solid" loading={loading} onClick={onConfirm}>
+            下线其他设备并登录
+          </Button>
         </div>
-      )}
+      }
     >
       <div className="session-conflict-intro">
         <ShieldAlert size={18} aria-hidden />
         <Text type="secondary">
-          受安全策略限制，该账号最多同时在 {conflict?.maxSessions ?? 1} 处登录。下线以下设备后即可继续；如不是您本人的登录，请尽快修改密码。
+          受安全策略限制，该账号最多同时在 {conflict?.maxSessions ?? 1}{' '}
+          处登录。下线以下设备后即可继续；如不是您本人的登录，请尽快修改密码。
         </Text>
       </div>
       <ul className="session-conflict-list" aria-label="占用名额的设备">
@@ -48,7 +53,9 @@ export default function SessionConflictModal({ conflict, loading, onConfirm, onC
             <SessionClientIcon client={s.client} size={20} className="session-conflict-icon" />
             <div className="session-conflict-body">
               <div className="session-conflict-title">
-                <Text strong>{SESSION_CLIENT_KIND_LABELS[s.client] ?? s.client} · {s.browser} / {s.os}</Text>
+                <Text strong>
+                  {SESSION_CLIENT_KIND_LABELS[s.client] ?? s.client} · {s.browser} / {s.os}
+                </Text>
               </div>
               <Text type="tertiary" size="small" className="session-conflict-meta">
                 {s.location ? `${s.location}（${s.ip}）` : `IP: ${s.ip}`}

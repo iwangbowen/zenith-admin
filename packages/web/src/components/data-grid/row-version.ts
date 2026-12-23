@@ -7,7 +7,9 @@ export const DATA_GRID_PREVIEW_COLUMNS: unique symbol = Symbol('DATA_GRID_PREVIE
 
 /** 部分读取的字段留在行元数据中，避免与真实列重名。 */
 export function previewColumnsOf(row: Record<string, unknown> | null | undefined): readonly string[] {
-  return (row as { [DATA_GRID_PREVIEW_COLUMNS]?: readonly string[] } | null | undefined)?.[DATA_GRID_PREVIEW_COLUMNS] ?? [];
+  return (
+    (row as { [DATA_GRID_PREVIEW_COLUMNS]?: readonly string[] } | null | undefined)?.[DATA_GRID_PREVIEW_COLUMNS] ?? []
+  );
 }
 
 interface VersionedRow {

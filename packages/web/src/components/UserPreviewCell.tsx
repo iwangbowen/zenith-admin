@@ -60,7 +60,9 @@ export function UserPreviewCell({ preview, count, scope }: UserPreviewCellProps)
           </Avatar>
         ))}
       </AvatarGroup>
-      <Tag color="blue" style={{ flexShrink: 0 }}>{total}</Tag>
+      <Tag color="blue" style={{ flexShrink: 0 }}>
+        {total}
+      </Tag>
     </Space>
   );
 
@@ -74,8 +76,14 @@ export function UserPreviewCell({ preview, count, scope }: UserPreviewCellProps)
         onClick={() => setOpen(true)}
         aria-label={`查看${SCOPE_LABEL[scope.type]}「${scope.name}」的 ${total} 名成员`}
         style={{
-          display: 'inline-flex', alignItems: 'center', padding: 0, border: 'none',
-          background: 'transparent', cursor: 'pointer', font: 'inherit', color: 'inherit',
+          display: 'inline-flex',
+          alignItems: 'center',
+          padding: 0,
+          border: 'none',
+          background: 'transparent',
+          cursor: 'pointer',
+          font: 'inherit',
+          color: 'inherit',
         }}
       >
         {content}
@@ -124,12 +132,10 @@ function ScopeMemberModal({ scope, total, onClose }: ScopeMemberModalProps) {
       closeOnEsc
     >
       <Space style={{ width: '100%', marginBottom: 8 }}>
-        <KeywordInput
-          placeholder="搜索昵称 / 用户名"
-          value={keywordDraft}
-          onChange={setKeywordDraft}
-        />
-        <Typography.Text type="tertiary" size="small">共 {total} 人</Typography.Text>
+        <KeywordInput placeholder="搜索昵称 / 用户名" value={keywordDraft} onChange={setKeywordDraft} />
+        <Typography.Text type="tertiary" size="small">
+          共 {total} 人
+        </Typography.Text>
       </Space>
       <List<ScopeMember>
         size="small"
@@ -141,21 +147,28 @@ function ScopeMemberModal({ scope, total, onClose }: ScopeMemberModalProps) {
           <List.Item
             key={member.id}
             style={{ padding: '8px 4px' }}
-            header={(
+            header={
               <Avatar size="small" src={member.avatar ?? undefined} color="light-blue" alt={member.nickname}>
                 {member.nickname?.[0]}
               </Avatar>
-            )}
-            main={(
+            }
+            main={
               <div style={{ minWidth: 0 }}>
-                <Typography.Text ellipsis={{ showTooltip: true }} style={{ maxWidth: '100%' }}>{member.nickname}</Typography.Text>
+                <Typography.Text ellipsis={{ showTooltip: true }} style={{ maxWidth: '100%' }}>
+                  {member.nickname}
+                </Typography.Text>
                 <div>
-                  <Typography.Text type="tertiary" size="small" ellipsis={{ showTooltip: true }} style={{ maxWidth: '100%' }}>
+                  <Typography.Text
+                    type="tertiary"
+                    size="small"
+                    ellipsis={{ showTooltip: true }}
+                    style={{ maxWidth: '100%' }}
+                  >
                     {member.username}
                   </Typography.Text>
                 </div>
               </div>
-            )}
+            }
           />
         )}
       />

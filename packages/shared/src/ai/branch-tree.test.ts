@@ -15,7 +15,12 @@ import {
 } from './branch-tree';
 
 const t = (sec: number) => new Date(2026, 0, 1, 0, 0, sec);
-const node = (id: number, parentId: number | null, role: string, sec: number): BranchTreeNode => ({ id, parentId, role, createdAt: t(sec) });
+const node = (id: number, parentId: number | null, role: string, sec: number): BranchTreeNode => ({
+  id,
+  parentId,
+  role,
+  createdAt: t(sec),
+});
 
 /**
  * 1(user) ─ 2(assistant) ─ 3(user) ─ 4(assistant)
@@ -46,7 +51,11 @@ describe('sortMessagesByTime', () => {
 
 describe('buildEffectiveParents', () => {
   it('显式 parentId 原样保留；指向不存在的节点视为根', () => {
-    const parents = buildEffectiveParents([node(1, null, 'user', 1), node(2, 1, 'assistant', 2), node(3, 999, 'user', 3)]);
+    const parents = buildEffectiveParents([
+      node(1, null, 'user', 1),
+      node(2, 1, 'assistant', 2),
+      node(3, 999, 'user', 3),
+    ]);
     expect(parents.get(2)).toBe(1);
     expect(parents.get(3)).toBeNull();
   });

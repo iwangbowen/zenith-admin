@@ -65,10 +65,15 @@ describe('addGrowthValue', () => {
     await addGrowthValue(7, 200);
 
     expect(updateChain.set).toHaveBeenCalledWith({ growthValue: 1100, levelId: 3 });
-    expect(recordDomainEvent).toHaveBeenCalledWith(db, expect.objectContaining({
-      eventType: 'member.growth.changed', tenantId: 8, source: { type: 'member.member', key: '7' },
-      payload: { reason: 'admin', growthBefore: 900, growthAfter: 1100, levelBefore: 2, levelAfter: 3 },
-    }));
+    expect(recordDomainEvent).toHaveBeenCalledWith(
+      db,
+      expect.objectContaining({
+        eventType: 'member.growth.changed',
+        tenantId: 8,
+        source: { type: 'member.member', key: '7' },
+        payload: { reason: 'admin', growthBefore: 900, growthAfter: 1100, levelBefore: 2, levelAfter: 3 },
+      }),
+    );
   });
 
   it('扣减成长值（负 delta）自动降级', async () => {
@@ -103,15 +108,57 @@ describe('addGrowthValue', () => {
 });
 
 const LEVEL_ROWS = [
-  { id: 1, name: '青铜', level: 1, growthThreshold: 0, discount: 100, icon: null, benefits: null, description: null, sort: 0, status: 'enabled', createdAt: new Date(), updatedAt: new Date() },
-  { id: 2, name: '白银', level: 2, growthThreshold: 100, discount: 95, icon: null, benefits: null, description: null, sort: 1, status: 'enabled', createdAt: new Date(), updatedAt: new Date() },
-  { id: 3, name: '黄金', level: 3, growthThreshold: 500, discount: 90, icon: null, benefits: null, description: null, sort: 2, status: 'enabled', createdAt: new Date(), updatedAt: new Date() },
+  {
+    id: 1,
+    name: '青铜',
+    level: 1,
+    growthThreshold: 0,
+    discount: 100,
+    icon: null,
+    benefits: null,
+    description: null,
+    sort: 0,
+    status: 'enabled',
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  },
+  {
+    id: 2,
+    name: '白银',
+    level: 2,
+    growthThreshold: 100,
+    discount: 95,
+    icon: null,
+    benefits: null,
+    description: null,
+    sort: 1,
+    status: 'enabled',
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  },
+  {
+    id: 3,
+    name: '黄金',
+    level: 3,
+    growthThreshold: 500,
+    discount: 90,
+    icon: null,
+    benefits: null,
+    description: null,
+    sort: 2,
+    status: 'enabled',
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  },
 ];
 
 describe('listLevels', () => {
   it('无论多少等级都只发一条聚合查询（不退化为按行 count）', async () => {
     dbMock.select.mockReturnValueOnce(createChain(LEVEL_ROWS));
-    const countChain = createChain([{ levelId: 1, n: 8 }, { levelId: 3, n: 1 }]);
+    const countChain = createChain([
+      { levelId: 1, n: 8 },
+      { levelId: 3, n: 1 },
+    ]);
     dbMock.select.mockReturnValueOnce(countChain);
 
     await listLevels();
@@ -126,7 +173,12 @@ describe('listLevels', () => {
 
   it('聚合结果按 levelId 对号入座，无会员的等级计 0', async () => {
     dbMock.select.mockReturnValueOnce(createChain(LEVEL_ROWS));
-    dbMock.select.mockReturnValueOnce(createChain([{ levelId: 1, n: 8 }, { levelId: 3, n: 1 }]));
+    dbMock.select.mockReturnValueOnce(
+      createChain([
+        { levelId: 1, n: 8 },
+        { levelId: 3, n: 1 },
+      ]),
+    );
 
     const list = await listLevels();
 

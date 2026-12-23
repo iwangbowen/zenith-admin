@@ -117,7 +117,10 @@ function hslToHex(h: number, s: number, l: number): string {
     g = hueToRgb(p, q, hh);
     b = hueToRgb(p, q, hh - 1 / 3);
   }
-  const toHex = (x: number) => Math.round(x * 255).toString(16).padStart(2, '0');
+  const toHex = (x: number) =>
+    Math.round(x * 255)
+      .toString(16)
+      .padStart(2, '0');
   return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
 }
 
@@ -134,9 +137,15 @@ function rgbToHsl(r: number, g: number, b: number): { h: number; s: number; l: n
     const d = max - min;
     s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
     switch (max) {
-      case rr: h = ((gg - bb) / d + (gg < bb ? 6 : 0)) / 6; break;
-      case gg: h = ((bb - rr) / d + 2) / 6; break;
-      case bb: h = ((rr - gg) / d + 4) / 6; break;
+      case rr:
+        h = ((gg - bb) / d + (gg < bb ? 6 : 0)) / 6;
+        break;
+      case gg:
+        h = ((bb - rr) / d + 2) / 6;
+        break;
+      case bb:
+        h = ((rr - gg) / d + 4) / 6;
+        break;
     }
   }
   return { h: h * 360, s: s * 100, l: l * 100 };
@@ -147,9 +156,13 @@ function deriveColorVars(hex: string, isDark: boolean): ColorVars {
   const rgb = hexToRgb(hex);
   if (!rgb) {
     return {
-      primary: hex, hover: hex, active: hex,
-      lightDefault: 'rgba(0,0,0,0.10)', lightHover: 'rgba(0,0,0,0.15)',
-      lightActive: 'rgba(0,0,0,0.20)', sidebarActive: 'rgba(0,0,0,0.10)',
+      primary: hex,
+      hover: hex,
+      active: hex,
+      lightDefault: 'rgba(0,0,0,0.10)',
+      lightHover: 'rgba(0,0,0,0.15)',
+      lightActive: 'rgba(0,0,0,0.20)',
+      sidebarActive: 'rgba(0,0,0,0.10)',
     };
   }
   const { r, g, b } = rgb;
@@ -158,7 +171,9 @@ function deriveColorVars(hex: string, isDark: boolean): ColorVars {
     const primary = hslToHex(h, s, Math.min(l + 15, 88));
     const hover = hslToHex(h, s, Math.min(l + 8, 82));
     return {
-      primary, hover, active: hex,
+      primary,
+      hover,
+      active: hex,
       lightDefault: `rgba(${r},${g},${b},0.15)`,
       lightHover: `rgba(${r},${g},${b},0.20)`,
       lightActive: `rgba(${r},${g},${b},0.25)`,
@@ -168,7 +183,9 @@ function deriveColorVars(hex: string, isDark: boolean): ColorVars {
     const hover = hslToHex(h, s, Math.max(l - 9, 8));
     const active = hslToHex(h, s, Math.max(l - 18, 5));
     return {
-      primary: hex, hover, active,
+      primary: hex,
+      hover,
+      active,
       lightDefault: `rgba(${r},${g},${b},0.10)`,
       lightHover: `rgba(${r},${g},${b},0.15)`,
       lightActive: `rgba(${r},${g},${b},0.20)`,

@@ -16,11 +16,7 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { HTTPException } from 'hono/http-exception';
 import { formatBytes } from '@zenith/shared/core';
-import {
-  LOG_SYNC_ZIP_MAX_BYTES,
-  LOG_SYNC_ZIP_MAX_FILES,
-  type LogFileBatchDownloadResult,
-} from '@zenith/shared/ops';
+import { LOG_SYNC_ZIP_MAX_BYTES, LOG_SYNC_ZIP_MAX_FILES, type LogFileBatchDownloadResult } from '@zenith/shared/ops';
 import { currentUser } from '../../lib/context';
 import { managedFileDeepLink } from '../../lib/managed-file-deep-link';
 import logger from '../../lib/logger';
@@ -45,7 +41,9 @@ export interface LogZipEntry {
  * 已被日志轮转 / 外部清理掉的文件跳过而不是整体失败：轮转按天发生，
  * 用户选中后到提交前文件就可能消失，为此让整批下载失败没有意义。
  */
-export async function collectLogZipEntries(filenames: string[]): Promise<{ entries: LogZipEntry[]; totalBytes: number }> {
+export async function collectLogZipEntries(
+  filenames: string[],
+): Promise<{ entries: LogZipEntry[]; totalBytes: number }> {
   const entries: LogZipEntry[] = [];
   let totalBytes = 0;
   for (const filename of [...new Set(filenames)]) {
@@ -86,9 +84,10 @@ export async function buildLogZipStream(
 /**
  * 批量下载：低于阈值直接流式返回 zip；否则提交任务中心异步打包。
  */
-export async function batchDownloadLogFiles(filenames: string[]): Promise<
-  | { mode: 'sync'; stream: ReadableStream; filename: string }
-  | { mode: 'task'; result: LogFileBatchDownloadResult }
+export async function batchDownloadLogFiles(
+  filenames: string[],
+): Promise<
+  { mode: 'sync'; stream: ReadableStream; filename: string } | { mode: 'task'; result: LogFileBatchDownloadResult }
 > {
   const { entries, totalBytes } = await collectLogZipEntries(filenames);
   if (entries.length === 0) throw new HTTPException(404, { message: '所选的日志文件都已不存在' });
@@ -180,7 +179,14 @@ export function registerLogFileTaskHandlers(): void {
 
       // 任务产物保留取件用的 API 路径（任务详情的 JSON 会原样展示）；通知只发站内路由
       const downloadUrl = `/api/files/${file.id}/content`;
-      await notifyLogZipReady(user.userId, user.tenantId ?? null, entries.length, totalBytes, managedFileDeepLink(zipName), `log-zip:${ctx.taskId}`);
+      await notifyLogZipReady(
+        user.userId,
+        user.tenantId ?? null,
+        entries.length,
+        totalBytes,
+        managedFileDeepLink(zipName),
+        `log-zip:${ctx.taskId}`,
+      );
       return { fileId: file.id, downloadUrl, fileCount: entries.length, bytes: file.size };
     },
   });

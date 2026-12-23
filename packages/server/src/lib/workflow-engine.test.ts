@@ -39,8 +39,16 @@ function makeExclusiveFlow(): WorkflowFlowData {
     nodes: [
       { id: 'n1', position: { x: 0, y: 0 }, data: { key: 'start', type: 'start', label: '发起' } },
       { id: 'n2', position: { x: 1, y: 0 }, data: { key: 'gw1', type: 'exclusiveGateway', label: '金额判断' } },
-      { id: 'n3', position: { x: 2, y: 0 }, data: { key: 'a-director', type: 'approve', label: '总监审批', assigneeId: 20 } },
-      { id: 'n4', position: { x: 2, y: 1 }, data: { key: 'a-manager', type: 'approve', label: '主管审批', assigneeId: 10, isDefault: true } },
+      {
+        id: 'n3',
+        position: { x: 2, y: 0 },
+        data: { key: 'a-director', type: 'approve', label: '总监审批', assigneeId: 20 },
+      },
+      {
+        id: 'n4',
+        position: { x: 2, y: 1 },
+        data: { key: 'a-manager', type: 'approve', label: '主管审批', assigneeId: 10, isDefault: true },
+      },
       { id: 'n5', position: { x: 3, y: 0 }, data: { key: 'end', type: 'end', label: '结束' } },
     ],
     edges: [
@@ -129,14 +137,20 @@ describe('evaluateCondition', () => {
   });
 
   it('contains: substring check', () => {
-    expect(evaluateCondition({ field: 'reason', operator: 'contains', value: '请假' }, { reason: '因事请假' })).toBe(true);
+    expect(evaluateCondition({ field: 'reason', operator: 'contains', value: '请假' }, { reason: '因事请假' })).toBe(
+      true,
+    );
     expect(evaluateCondition({ field: 'reason', operator: 'contains', value: '请假' }, { reason: '出差' })).toBe(false);
   });
 
   it('does not stringify complex object values for scalar comparisons', () => {
     const formData = { payload: { status: 'approved' }, rows: [{ amount: 1 }] };
-    expect(evaluateCondition({ field: 'payload', operator: 'eq', value: '{"status":"approved"}' }, formData)).toBe(false);
-    expect(evaluateCondition({ field: 'payload', operator: 'neq', value: '{"status":"approved"}' }, formData)).toBe(false);
+    expect(evaluateCondition({ field: 'payload', operator: 'eq', value: '{"status":"approved"}' }, formData)).toBe(
+      false,
+    );
+    expect(evaluateCondition({ field: 'payload', operator: 'neq', value: '{"status":"approved"}' }, formData)).toBe(
+      false,
+    );
     expect(evaluateCondition({ field: 'rows', operator: 'contains', value: '{"amount":1}' }, formData)).toBe(false);
   });
 
@@ -196,7 +210,7 @@ describe('validateFlowData', () => {
     };
     const result = validateFlowData(flow);
     expect(result.valid).toBe(false);
-    expect(result.errors.some(e => e.includes('开始'))).toBe(true);
+    expect(result.errors.some((e) => e.includes('开始'))).toBe(true);
   });
 
   it('reports missing end node', () => {
@@ -209,7 +223,7 @@ describe('validateFlowData', () => {
     };
     const result = validateFlowData(flow);
     expect(result.valid).toBe(false);
-    expect(result.errors.some(e => e.includes('结束'))).toBe(true);
+    expect(result.errors.some((e) => e.includes('结束'))).toBe(true);
   });
 
   it('reports missing approve node', () => {
@@ -222,7 +236,7 @@ describe('validateFlowData', () => {
     };
     const result = validateFlowData(flow);
     expect(result.valid).toBe(false);
-    expect(result.errors.some(e => e.includes('审批'))).toBe(true);
+    expect(result.errors.some((e) => e.includes('审批'))).toBe(true);
   });
 
   it('reports unreachable nodes', () => {
@@ -240,19 +254,23 @@ describe('validateFlowData', () => {
     };
     const result = validateFlowData(flow);
     expect(result.valid).toBe(false);
-    expect(result.errors.some(e => e.includes('孤立节点'))).toBe(true);
+    expect(result.errors.some((e) => e.includes('孤立节点'))).toBe(true);
   });
 
   it('reports malformed topology before publish', () => {
     const flow = makeLinearFlow();
-    flow.nodes.push({ id: 'n2', position: { x: 9, y: 9 }, data: { key: 'duplicate-id', type: 'approve', label: '重复 ID', assigneeId: 1 } });
+    flow.nodes.push({
+      id: 'n2',
+      position: { x: 9, y: 9 },
+      data: { key: 'duplicate-id', type: 'approve', label: '重复 ID', assigneeId: 1 },
+    });
     flow.edges.push({ id: 'broken-edge', source: 'n-missing', target: 'n3' });
 
     const result = validateFlowData(flow);
 
     expect(result.valid).toBe(false);
-    expect(result.errors.some(e => e.includes('节点 ID"n2"重复'))).toBe(true);
-    expect(result.errors.some(e => e.includes('起点节点不存在'))).toBe(true);
+    expect(result.errors.some((e) => e.includes('节点 ID"n2"重复'))).toBe(true);
+    expect(result.errors.some((e) => e.includes('起点节点不存在'))).toBe(true);
   });
 
   it('accepts terminating exception catch nodes without requiring normal-path reachability', () => {
@@ -261,7 +279,11 @@ describe('validateFlowData', () => {
         { id: 'n1', position: { x: 0, y: 0 }, data: { key: 'start', type: 'start', label: '开始' } },
         { id: 'n2', position: { x: 1, y: 0 }, data: { key: 'a1', type: 'approve', label: '审批', assigneeId: 1 } },
         { id: 'n3', position: { x: 2, y: 0 }, data: { key: 'end', type: 'end', label: '结束' } },
-        { id: 'n4', position: { x: 1, y: 1 }, data: { key: 'catch', type: 'catchNode', label: '异常捕获', catchAction: 'terminate' } },
+        {
+          id: 'n4',
+          position: { x: 1, y: 1 },
+          data: { key: 'catch', type: 'catchNode', label: '异常捕获', catchAction: 'terminate' },
+        },
       ],
       edges: [
         { id: 'e1', source: 'n1', target: 'n2' },
@@ -282,8 +304,16 @@ describe('validateFlowData', () => {
         { id: 'n1', position: { x: 0, y: 0 }, data: { key: 'start', type: 'start', label: '开始' } },
         { id: 'n2', position: { x: 1, y: 0 }, data: { key: 'a1', type: 'approve', label: '审批', assigneeId: 1 } },
         { id: 'n3', position: { x: 3, y: 0 }, data: { key: 'end', type: 'end', label: '结束' } },
-        { id: 'n4', position: { x: 1, y: 1 }, data: { key: 'catch', type: 'catchNode', label: '异常捕获', catchAction: 'toAdmin' } },
-        { id: 'n5', position: { x: 2, y: 1 }, data: { key: 'recover', type: 'approve', label: '恢复审批', assigneeId: 2 } },
+        {
+          id: 'n4',
+          position: { x: 1, y: 1 },
+          data: { key: 'catch', type: 'catchNode', label: '异常捕获', catchAction: 'toAdmin' },
+        },
+        {
+          id: 'n5',
+          position: { x: 2, y: 1 },
+          data: { key: 'recover', type: 'approve', label: '恢复审批', assigneeId: 2 },
+        },
       ],
       edges: [
         { id: 'e1', source: 'n1', target: 'n2' },
@@ -317,46 +347,52 @@ describe('validateFlowData', () => {
     const result = validateFlowData(flow);
 
     expect(result.valid).toBe(false);
-    expect(result.errors.some(e => e.includes('异常入边'))).toBe(true);
+    expect(result.errors.some((e) => e.includes('异常入边'))).toBe(true);
   });
 
   it('reports exclusive gateway without conditions', () => {
     const flow = makeExclusiveFlow();
-    flow.edges = flow.edges.map(e => ({ ...e, condition: undefined }));
+    flow.edges = flow.edges.map((e) => ({ ...e, condition: undefined }));
     const result = validateFlowData(flow);
     expect(result.valid).toBe(false);
-    expect(result.errors.some(e => e.includes('条件'))).toBe(true);
+    expect(result.errors.some((e) => e.includes('条件'))).toBe(true);
   });
 
   it('reports gateway with multiple condition-less (default-like) branches', () => {
     const flow = makeExclusiveFlow();
-    flow.nodes.push({ id: 'n6', position: { x: 2, y: 2 }, data: { key: 'a-extra', type: 'approve', label: '额外审批', assigneeId: 50 } });
+    flow.nodes.push({
+      id: 'n6',
+      position: { x: 2, y: 2 },
+      data: { key: 'a-extra', type: 'approve', label: '额外审批', assigneeId: 50 },
+    });
     flow.edges.push({ id: 'e6', source: 'n2', target: 'n6' }); // 无条件、非默认
     flow.edges.push({ id: 'e7', source: 'n6', target: 'n5' });
     const result = validateFlowData(flow);
     expect(result.valid).toBe(false);
-    expect(result.errors.some(e => e.includes('条件'))).toBe(true);
+    expect(result.errors.some((e) => e.includes('条件'))).toBe(true);
   });
 
   it('reports subProcess node without a selected definition', () => {
     const flow = makeSubProcessFlow({});
     const result = validateFlowData(flow);
     expect(result.valid).toBe(false);
-    expect(result.errors.some(e => e.includes('未选择要调用的流程定义'))).toBe(true);
+    expect(result.errors.some((e) => e.includes('未选择要调用的流程定义'))).toBe(true);
   });
 
   it('reports multi-instance subProcess without a loop source', () => {
     const flow = makeSubProcessFlow({ subProcessId: 7, subProcessMode: 'multi' });
     const result = validateFlowData(flow);
     expect(result.valid).toBe(false);
-    expect(result.errors.some(e => e.includes('循环数据源'))).toBe(true);
+    expect(result.errors.some((e) => e.includes('循环数据源'))).toBe(true);
   });
 
   it('accepts a valid single subProcess and a valid multi subProcess', () => {
     const single = validateFlowData(makeSubProcessFlow({ subProcessId: 7 }));
-    expect(single.errors.some(e => e.includes('子流程'))).toBe(false);
-    const multi = validateFlowData(makeSubProcessFlow({ subProcessId: 7, subProcessMode: 'multi', subProcessMultiSource: 'items' }));
-    expect(multi.errors.some(e => e.includes('子流程'))).toBe(false);
+    expect(single.errors.some((e) => e.includes('子流程'))).toBe(false);
+    const multi = validateFlowData(
+      makeSubProcessFlow({ subProcessId: 7, subProcessMode: 'multi', subProcessMultiSource: 'items' }),
+    );
+    expect(multi.errors.some((e) => e.includes('子流程'))).toBe(false);
   });
 });
 
@@ -432,8 +468,16 @@ describe('normalizeFlowData (schema 版本兼容迁移)', () => {
   it('v1→v2 清洗 operations 中的按钮值，仅保留审批要求（canonical nodes）', () => {
     const v1 = {
       nodes: [
-        { id: 'n1', position: { x: 0, y: 0 }, data: { key: 'a', type: 'approve', label: '审批', operations: ['approve', 'reject', 'comment', 'signature'] } },
-        { id: 'n2', position: { x: 0, y: 0 }, data: { key: 'b', type: 'approve', label: '审批2', operations: ['approve', 'reject'] } },
+        {
+          id: 'n1',
+          position: { x: 0, y: 0 },
+          data: { key: 'a', type: 'approve', label: '审批', operations: ['approve', 'reject', 'comment', 'signature'] },
+        },
+        {
+          id: 'n2',
+          position: { x: 0, y: 0 },
+          data: { key: 'b', type: 'approve', label: '审批2', operations: ['approve', 'reject'] },
+        },
       ],
       edges: [],
     } as unknown as WorkflowFlowData;
@@ -442,27 +486,43 @@ describe('normalizeFlowData (schema 版本兼容迁移)', () => {
     expect((v2.nodes[0].data as unknown as Record<string, unknown>).operations).toEqual(['signature']);
     expect('operations' in (v2.nodes[1].data as unknown as Record<string, unknown>)).toBe(false);
     // 源对象不被修改
-    expect((v1.nodes[0].data as unknown as Record<string, unknown>).operations).toEqual(['approve', 'reject', 'comment', 'signature']);
+    expect((v1.nodes[0].data as unknown as Record<string, unknown>).operations).toEqual([
+      'approve',
+      'reject',
+      'comment',
+      'signature',
+    ]);
   });
 });
-
-
 
 describe('remaining path prediction', () => {
   it('uses the token frontier rather than repeating its current node', () => {
     const flow = makeLinearFlow();
     const result = predictRemainingPath(flow, ['a1'], {});
-    expect(result.filter(node => node.status !== 'excluded').map(node => node.key)).toEqual(['a2']);
-    expect(result.find(node => node.key === 'a2')?.status).toBe('matched');
+    expect(result.filter((node) => node.status !== 'excluded').map((node) => node.key)).toEqual(['a2']);
+    expect(result.find((node) => node.key === 'a2')?.status).toBe('matched');
   });
   it('keeps future editable conditions uncertain and does not recompute saved formula values', () => {
     const flow = makeLinearFlow();
     flow.nodes[1].data.fieldPermissions = { amount: 'edit' };
-    flow.nodes.splice(2, 0, { id: 'gateway', position: { x: 0, y: 0 }, data: { key: 'gate', type: 'exclusiveGateway', label: '金额分支' } });
-    flow.edges = [{ id: 'a', source: 'n2', target: 'gateway' }, { id: 'b', source: 'gateway', target: 'n3', condition: { field: 'amount', operator: 'gt', value: 100 } }, { id: 'c', source: 'gateway', target: 'n4' }];
+    flow.nodes.splice(2, 0, {
+      id: 'gateway',
+      position: { x: 0, y: 0 },
+      data: { key: 'gate', type: 'exclusiveGateway', label: '金额分支' },
+    });
+    flow.edges = [
+      { id: 'a', source: 'n2', target: 'gateway' },
+      { id: 'b', source: 'gateway', target: 'n3', condition: { field: 'amount', operator: 'gt', value: 100 } },
+      { id: 'c', source: 'gateway', target: 'n4' },
+    ];
     const values = { amount: 150, total: 999 };
-    const result = predictRemainingPath(flow, ['a1'], values, undefined, { formFields: [{ key: 'amount', label: '金额', type: 'amount' }, { key: 'total', label: '合计', type: 'formula', formula: '{amount} * 2' }] });
-    expect(result.find(node => node.key === 'a2')?.status).toBe('unknown');
+    const result = predictRemainingPath(flow, ['a1'], values, undefined, {
+      formFields: [
+        { key: 'amount', label: '金额', type: 'amount' },
+        { key: 'total', label: '合计', type: 'formula', formula: '{amount} * 2' },
+      ],
+    });
+    expect(result.find((node) => node.key === 'a2')?.status).toBe('unknown');
     expect(values).toEqual({ amount: 150, total: 999 });
   });
 
@@ -470,7 +530,11 @@ describe('remaining path prediction', () => {
     const flow: WorkflowFlowData = {
       nodes: [
         { id: 'n1', position: { x: 0, y: 0 }, data: { key: 'start', type: 'start', label: '开始' } },
-        { id: 'n2', position: { x: 0, y: 0 }, data: { key: 'wait', type: 'trigger', label: '等待回调', triggerConfig: { triggerType: 'callback' } } },
+        {
+          id: 'n2',
+          position: { x: 0, y: 0 },
+          data: { key: 'wait', type: 'trigger', label: '等待回调', triggerConfig: { triggerType: 'callback' } },
+        },
         { id: 'n3', position: { x: 0, y: 0 }, data: { key: 'approve', type: 'approve', label: '审批' } },
         { id: 'n4', position: { x: 0, y: 0 }, data: { key: 'end', type: 'end', label: '结束' } },
       ],
@@ -488,16 +552,34 @@ describe('remaining path prediction', () => {
 });
 
 describe('canonical branch semantics', () => {
-  const node = (id: string, type: WorkflowFlowData['nodes'][number]['data']['type'], label = id): WorkflowFlowData['nodes'][number] => ({
-    id, position: { x: 0, y: 0 }, data: { key: id, type, label },
+  const node = (
+    id: string,
+    type: WorkflowFlowData['nodes'][number]['data']['type'],
+    label = id,
+  ): WorkflowFlowData['nodes'][number] => ({
+    id,
+    position: { x: 0, y: 0 },
+    data: { key: id, type, label },
   });
   const branchFlow = (gatewayEdgePatch: { defaultHasCondition?: boolean } = {}): WorkflowFlowData => ({
-    nodes: [node('start', 'start'), node('gw', 'exclusiveGateway'), node('a', 'approve'), node('b', 'approve'), node('end', 'end')],
+    nodes: [
+      node('start', 'start'),
+      node('gw', 'exclusiveGateway'),
+      node('a', 'approve'),
+      node('b', 'approve'),
+      node('end', 'end'),
+    ],
     edges: [
       { id: 'e1', source: 'start', target: 'gw' },
       { id: 'e2', source: 'gw', target: 'a', condition: { field: 'kind', operator: 'eq', value: 'a' } },
       gatewayEdgePatch.defaultHasCondition
-        ? { id: 'e3', source: 'gw', target: 'b', isDefault: true, condition: { field: 'kind', operator: 'eq', value: 'b' } }
+        ? {
+            id: 'e3',
+            source: 'gw',
+            target: 'b',
+            isDefault: true,
+            condition: { field: 'kind', operator: 'eq', value: 'b' },
+          }
         : { id: 'e3', source: 'gw', target: 'b' },
       { id: 'e4', source: 'a', target: 'end' },
       { id: 'e5', source: 'b', target: 'end' },
@@ -513,7 +595,10 @@ describe('canonical branch semantics', () => {
 
   it('rejects duplicate conditions inside one gateway', () => {
     const flow = branchFlow();
-    flow.edges[2] = { ...flow.edges[2], conditions: [{ type: 'and', rules: [{ field: 'kind', operator: 'eq', value: 'a' }] }] };
+    flow.edges[2] = {
+      ...flow.edges[2],
+      conditions: [{ type: 'and', rules: [{ field: 'kind', operator: 'eq', value: 'a' }] }],
+    };
     const result = validateFlowData(flow);
     expect(result.valid).toBe(false);
     expect(result.errors.some((error) => error.includes('条件完全相同'))).toBe(true);

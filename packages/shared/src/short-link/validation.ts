@@ -24,12 +24,7 @@ export const createShortLinkSchema = z.object({
   /** YYYY-MM-DD HH:mm:ss；null = 永久有效 */
   expiresAt: z.string().max(19).nullable().optional(),
   maxVisits: z.number().int().positive().max(1_000_000_000).nullable().optional(),
-  password: z
-    .string()
-    .min(4, '访问密码至少 4 位')
-    .max(32)
-    .nullable()
-    .optional(),
+  password: z.string().min(4, '访问密码至少 4 位').max(32).nullable().optional(),
   utmSource: z.string().max(128).nullable().optional(),
   utmMedium: z.string().max(128).nullable().optional(),
   utmCampaign: z.string().max(128).nullable().optional(),

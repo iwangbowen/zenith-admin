@@ -8,7 +8,7 @@ type IdLike = number | string;
 type WithRecord<R, T> = T | ((record: R) => T);
 
 const resolve = <R, T>(value: WithRecord<R, T> | undefined, record: R): T | undefined =>
-  (typeof value === 'function' ? (value as (record: R) => T)(record) : value);
+  typeof value === 'function' ? (value as (record: R) => T)(record) : value;
 
 export interface CrudOperationColumnOptions<R extends { id: IdLike }> {
   /** 权限前缀（`workflow:datasource`）：编辑要求 `:update`，删除要求 `:delete`，两码都须在注册表；不按约定时用 `permissions` 逐项指定 */
@@ -21,7 +21,10 @@ export interface CrudOperationColumnOptions<R extends { id: IdLike }> {
   /** 编辑：`useEditModal` 的返回（取其 `openEdit`）或回调；缺省 / `false` = 无编辑动作 */
   readonly edit?: { readonly openEdit: (record: R) => void } | ((record: R) => void) | false;
   /** 删除：`useDelete()` 的 mutation（按 `[record.id]` 调用）或自定义执行函数；缺省 / `false` = 无删除动作 */
-  readonly remove?: { readonly mutateAsync: (ids: R['id'][]) => Promise<unknown> } | ((record: R) => Promise<unknown>) | false;
+  readonly remove?:
+    | { readonly mutateAsync: (ids: R['id'][]) => Promise<unknown> }
+    | ((record: R) => Promise<unknown>)
+    | false;
   /** 删除确认标题里的对象名：`(r) => r.name` → 「确定要删除「xxx」吗？」；缺省「确定要删除吗？」 */
   readonly label?: (record: R) => string;
   /** 完全自定义的删除确认标题（优先于 `label`） */
@@ -67,21 +70,39 @@ export interface CrudOperationColumnOptions<R extends { id: IdLike }> {
 export function useCrudOperationColumn<R extends { id: IdLike }>(options: CrudOperationColumnOptions<R>) {
   const { hasPermission } = usePermission();
   const {
-    permission, permissions, allow, hidden, edit, remove, label, title, content, successMessage, onDeleted, disabled,
-    extra, extraBetween, extraAfter, width, desktopInlineKeys, editLabel, removeLabel, columnTitle, menuAriaLabel, emptyContent,
+    permission,
+    permissions,
+    allow,
+    hidden,
+    edit,
+    remove,
+    label,
+    title,
+    content,
+    successMessage,
+    onDeleted,
+    disabled,
+    extra,
+    extraBetween,
+    extraAfter,
+    width,
+    desktopInlineKeys,
+    editLabel,
+    removeLabel,
+    columnTitle,
+    menuAriaLabel,
+    emptyContent,
   } = options;
   // CrudPermissionPrefix 已保证 `${prefix}:update` / `${prefix}:delete` 都在注册表，模板拼接结果按 Permission 使用
   const editPermission = permissions?.edit ?? (permission ? (`${permission}:update` as Permission) : undefined);
   const removePermission = permissions?.remove ?? (permission ? (`${permission}:delete` as Permission) : undefined);
   const canEdit = Boolean(edit) && (allow?.edit ?? true) && (!editPermission || hasPermission(editPermission));
-  const canRemove = Boolean(remove) && (allow?.remove ?? true) && (!removePermission || hasPermission(removePermission));
+  const canRemove =
+    Boolean(remove) && (allow?.remove ?? true) && (!removePermission || hasPermission(removePermission));
 
   const openEdit = typeof edit === 'function' ? edit : edit ? edit.openEdit : undefined;
-  const runRemove = typeof remove === 'function'
-    ? remove
-    : remove
-      ? (record: R) => remove.mutateAsync([record.id])
-      : undefined;
+  const runRemove =
+    typeof remove === 'function' ? remove : remove ? (record: R) => remove.mutateAsync([record.id]) : undefined;
 
   const groups = (extra ? 1 : 0) + (extraBetween ? 1 : 0) + (extraAfter ? 1 : 0);
   return createOperationColumn<R>({
@@ -92,20 +113,31 @@ export function useCrudOperationColumn<R extends { id: IdLike }>(options: CrudOp
     emptyContent,
     actions: (record) => [
       ...(extra ? extra(record) : []),
-      ...(openEdit ? [{ key: 'edit', label: editLabel ?? '编辑', hidden: !canEdit || Boolean(hidden?.edit?.(record)), onClick: () => openEdit(record) }] : []),
+      ...(openEdit
+        ? [
+            {
+              key: 'edit',
+              label: editLabel ?? '编辑',
+              hidden: !canEdit || Boolean(hidden?.edit?.(record)),
+              onClick: () => openEdit(record),
+            },
+          ]
+        : []),
       ...(extraBetween ? extraBetween(record) : []),
       ...(runRemove
-        ? [deleteAction<unknown>({
-          hidden: !canRemove || Boolean(hidden?.remove?.(record)),
-          disabled: disabled?.remove?.(record),
-          disabledReason: resolve(disabled?.reason, record),
-          label: removeLabel,
-          title: resolve(title, record) ?? (label ? `确定要删除「${label(record)}」吗？` : '确定要删除吗？'),
-          content: resolve(content, record),
-          run: () => runRemove(record),
-          ...(successMessage !== undefined ? { successMessage } : {}),
-          ...(onDeleted ? { onDeleted: (result: unknown) => onDeleted(record, result) } : {}),
-        })]
+        ? [
+            deleteAction<unknown>({
+              hidden: !canRemove || Boolean(hidden?.remove?.(record)),
+              disabled: disabled?.remove?.(record),
+              disabledReason: resolve(disabled?.reason, record),
+              label: removeLabel,
+              title: resolve(title, record) ?? (label ? `确定要删除「${label(record)}」吗？` : '确定要删除吗？'),
+              content: resolve(content, record),
+              run: () => runRemove(record),
+              ...(successMessage !== undefined ? { successMessage } : {}),
+              ...(onDeleted ? { onDeleted: (result: unknown) => onDeleted(record, result) } : {}),
+            }),
+          ]
         : []),
       ...(extraAfter ? extraAfter(record) : []),
     ],

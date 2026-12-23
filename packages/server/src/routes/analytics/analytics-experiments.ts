@@ -39,7 +39,8 @@ const createExperimentRoute = defineContractRoute(analyticsExperimentContract.cr
 });
 
 const updateExperimentRoute = defineContractRoute(analyticsExperimentContract.updateExperiment, {
-  handler: async (c) => c.json(okBody(await updateExperiment(c.req.valid('param').id, c.req.valid('json')), '更新成功'), 200),
+  handler: async (c) =>
+    c.json(okBody(await updateExperiment(c.req.valid('param').id, c.req.valid('json')), '更新成功'), 200),
 });
 
 const deleteExperimentRoute = defineContractRoute(analyticsExperimentContract.removeExperiment, {
@@ -62,7 +63,11 @@ const completeRoute = defineContractRoute(analyticsExperimentContract.completeEx
 });
 
 const reportRoute = defineContractRoute(analyticsExperimentContract.experimentReport, {
-  handler: async (c) => c.json(okBody(await runAnalyticsQuery(() => getExperimentReport(c.req.valid('param').id, c.req.valid('query')))), 200),
+  handler: async (c) =>
+    c.json(
+      okBody(await runAnalyticsQuery(() => getExperimentReport(c.req.valid('param').id, c.req.valid('query')))),
+      200,
+    ),
 });
 
 const assignmentsRoute = defineContractRoute(analyticsExperimentContract.assignments, {
@@ -73,15 +78,27 @@ const assignmentsRoute = defineContractRoute(analyticsExperimentContract.assignm
     const { siteKey, keys: rawKeys, distinctId: queryDistinctId } = c.req.valid('query');
     const requestedSite = c.req.header(ANALYTICS_SITE_KEY_HEADER) ?? siteKey;
     const site = !user && !member ? await resolveSiteByKey(requestedSite) : null;
-    if (!user && !member && requestedSite && (!site || !isSiteOriginAllowed(c.req.header('origin'), site.allowedOrigins))) {
+    if (
+      !user &&
+      !member &&
+      requestedSite &&
+      (!site || !isSiteOriginAllowed(c.req.header('origin'), site.allowedOrigins))
+    ) {
       return c.json(okBody([]), 200);
     }
     // 匿名 distinctId 禁止伪造登录态前缀（与 ingest resolveDistinctId 反伪造规则一致）
-    const anonDistinctId = queryDistinctId && !queryDistinctId.startsWith('u:') && !queryDistinctId.startsWith('m:') ? queryDistinctId : undefined;
+    const anonDistinctId =
+      queryDistinctId && !queryDistinctId.startsWith('u:') && !queryDistinctId.startsWith('m:')
+        ? queryDistinctId
+        : undefined;
     const distinctId = user ? `u:${user.userId}` : member ? `m:${member.memberId}` : anonDistinctId;
     if (!distinctId) return c.json(okBody([]), 200);
     const tenantId = user ? getCreateTenantId(user) : member ? (member.tenantId ?? null) : (site?.tenantId ?? null);
-    const keys = rawKeys?.split(',').map((key) => key.trim()).filter(Boolean).slice(0, 20);
+    const keys = rawKeys
+      ?.split(',')
+      .map((key) => key.trim())
+      .filter(Boolean)
+      .slice(0, 20);
     return c.json(okBody(await getAssignments(distinctId, tenantId, keys)), 200);
   },
 });

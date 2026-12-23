@@ -9,13 +9,7 @@ const entry = (q: string, type?: SearchHistoryEntry['type']): SearchHistoryEntry
 
 describe('sanitizeSearchHistory', () => {
   it('drops shorter typing intermediates and keeps the final query', () => {
-    const result = sanitizeSearchHistory([
-      entry('admin'),
-      entry('admi'),
-      entry('adm'),
-      entry('ad'),
-      entry("a'd"),
-    ]);
+    const result = sanitizeSearchHistory([entry('admin'), entry('admi'), entry('adm'), entry('ad'), entry("a'd")]);
     expect(result.map((item) => item.q)).toEqual(['admin', "a'd"]);
   });
 
@@ -39,9 +33,7 @@ describe('sanitizeSearchHistory', () => {
       { q: 'order', type: 'not-a-type' },
       'admin',
     ]);
-    expect(result).toEqual([
-      { q: 'order', type: undefined, label: 'order' },
-    ]);
+    expect(result).toEqual([{ q: 'order', type: undefined, label: 'order' }]);
   });
 
   it('honors the limit and keeps newest first', () => {

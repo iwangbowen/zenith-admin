@@ -87,7 +87,10 @@ function loadAndDecode(url: string): Promise<boolean> {
         settle(true);
         return;
       }
-      img.decode().then(() => settle(true), () => settle(img?.naturalWidth > 0));
+      img.decode().then(
+        () => settle(true),
+        () => settle(img?.naturalWidth > 0),
+      );
     };
     img.onerror = () => settle(false);
     img.src = url;

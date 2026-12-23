@@ -2,9 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { FlowProcess } from './types';
 import { createBranch, duplicateNode, findFlowNode, validateConditionBranches } from './utils';
 
-const conditions = [
-  { type: 'and' as const, rules: [{ field: 'amount', operator: 'gt' as const, value: 100 }] },
-];
+const conditions = [{ type: 'and' as const, rules: [{ field: 'amount', operator: 'gt' as const, value: 100 }] }];
 
 function gatewayProcess(): FlowProcess {
   return {
@@ -20,7 +18,12 @@ function gatewayProcess(): FlowProcess {
         props: {},
         branches: [
           { id: 'b1', name: '条件1', conditions, graphEdge: { id: 'edge-1', source: 'gw', target: 'join' } },
-          { id: 'b2', name: '条件2', conditions: [{ type: 'and', rules: [{ field: 'amount', operator: 'lte', value: 100 }] }], graphEdge: { id: 'edge-2', source: 'gw', target: 'join' } },
+          {
+            id: 'b2',
+            name: '条件2',
+            conditions: [{ type: 'and', rules: [{ field: 'amount', operator: 'lte', value: 100 }] }],
+            graphEdge: { id: 'edge-2', source: 'gw', target: 'join' },
+          },
         ],
       },
     },
@@ -54,9 +57,7 @@ describe('validateConditionBranches', () => {
   it('拦截跨分支完全相同的条件', () => {
     const process = gatewayProcess();
     process.initiator.children!.branches![1].conditions = structuredClone(conditions);
-    expect(validateConditionBranches(process)).toEqual([
-      expect.stringContaining('条件与「条件1」完全相同'),
-    ]);
+    expect(validateConditionBranches(process)).toEqual([expect.stringContaining('条件与「条件1」完全相同')]);
   });
 
   it('条件不同的分支通过校验', () => {

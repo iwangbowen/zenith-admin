@@ -1,8 +1,19 @@
 import * as z from 'zod';
 import { dateTimeStringSchema, httpUrl, partialForUpdate } from '../core/validation';
-import { reportIdentifierSchema, reportResourceRefSchema, reportResourceTypeSchema, timezoneSchema } from './validation-shared';
+import {
+  reportIdentifierSchema,
+  reportResourceRefSchema,
+  reportResourceTypeSchema,
+  timezoneSchema,
+} from './validation-shared';
 import { reportNotifyChannelSchema } from './validation-delivery';
-import { reportDqRuleTypeSchema, reportDqSeveritySchema, reportMaterializationStrategySchema, reportQuotaScopeSchema, reportSlaTypeSchema } from './validation-platform';
+import {
+  reportDqRuleTypeSchema,
+  reportDqSeveritySchema,
+  reportMaterializationStrategySchema,
+  reportQuotaScopeSchema,
+  reportSlaTypeSchema,
+} from './validation-platform';
 
 export const reportDqRuleConfigSchema = z.object({
   min: z.number().nullable().optional(),
@@ -27,7 +38,11 @@ const reportDqRuleSchemaBase = z.object({
 });
 
 function refineReportDqRule(
-  value: { type?: z.infer<typeof reportDqRuleTypeSchema>; field?: string | null; config?: z.infer<typeof reportDqRuleConfigSchema> },
+  value: {
+    type?: z.infer<typeof reportDqRuleTypeSchema>;
+    field?: string | null;
+    config?: z.infer<typeof reportDqRuleConfigSchema>;
+  },
   ctx: z.RefinementCtx,
 ) {
   const config = value.config ?? {};
@@ -41,7 +56,11 @@ function refineReportDqRule(
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['config', 'pattern'], message: '模式规则必须提供正则表达式' });
   }
   if (value.type === 'freshness' && !config.maxAgeMinutes) {
-    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['config', 'maxAgeMinutes'], message: '新鲜度规则必须提供最大延迟' });
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['config', 'maxAgeMinutes'],
+      message: '新鲜度规则必须提供最大延迟',
+    });
   }
   if (value.type === 'custom_sql' && !config.sql) {
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['config', 'sql'], message: '自定义 SQL 规则必须提供 SQL' });
@@ -70,16 +89,18 @@ export type RunReportDqRuleInput = z.input<typeof runReportDqRuleSchema>;
 
 export type UpdateReportDqAnomalyStatusInput = z.input<typeof updateReportDqAnomalyStatusSchema>;
 
-export const requestReportMaterializationSchema = z.object({
-  strategy: reportMaterializationStrategySchema.default('full'),
-  keyField: reportIdentifierSchema('增量键').nullable().optional(),
-  deltaWindowMinutes: z.number().int().positive().max(525_600).nullable().optional(),
-  expiresAt: dateTimeStringSchema.nullable().optional(),
-}).superRefine((value, ctx) => {
-  if (value.strategy === 'incremental' && !value.keyField) {
-    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['keyField'], message: '增量物化必须指定增量键' });
-  }
-});
+export const requestReportMaterializationSchema = z
+  .object({
+    strategy: reportMaterializationStrategySchema.default('full'),
+    keyField: reportIdentifierSchema('增量键').nullable().optional(),
+    deltaWindowMinutes: z.number().int().positive().max(525_600).nullable().optional(),
+    expiresAt: dateTimeStringSchema.nullable().optional(),
+  })
+  .superRefine((value, ctx) => {
+    if (value.strategy === 'incremental' && !value.keyField) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['keyField'], message: '增量物化必须指定增量键' });
+    }
+  });
 
 export const expireReportMaterializationSchema = z.object({ reason: z.string().max(500).optional() });
 
@@ -111,7 +132,8 @@ function refineReportQueryQuota(
 
 export const createReportQueryQuotaSchema = reportQueryQuotaSchemaBase.superRefine(refineReportQueryQuota);
 
-export const updateReportQueryQuotaSchema = partialForUpdate(reportQueryQuotaSchemaBase).superRefine(refineReportQueryQuota);
+export const updateReportQueryQuotaSchema =
+  partialForUpdate(reportQueryQuotaSchemaBase).superRefine(refineReportQueryQuota);
 
 export const resetReportQueryQuotaSchema = z.object({ scopeDate: z.string().date().optional() });
 
@@ -146,7 +168,10 @@ export const createReportSlaRuleSchema = reportSlaRuleSchemaBase.superRefine((va
 });
 
 export const updateReportSlaRuleSchema = partialForUpdate(reportSlaRuleSchemaBase).extend({
-  webhookUrl: z.union([httpUrl('Webhook 地址必须是合法的 http(s) URL').max(512), z.literal('******')]).nullable().optional(),
+  webhookUrl: z
+    .union([httpUrl('Webhook 地址必须是合法的 http(s) URL').max(512), z.literal('******')])
+    .nullable()
+    .optional(),
 });
 
 export const updateReportSlaViolationSchema = z.object({
@@ -170,17 +195,25 @@ const reportDeprecationNoticeSchemaBase = reportResourceRefSchema.extend({
 });
 
 function refineReportDeprecationNotice(
-  value: { replacementResourceType?: z.infer<typeof reportResourceTypeSchema> | null; replacementResourceId?: number | null },
+  value: {
+    replacementResourceType?: z.infer<typeof reportResourceTypeSchema> | null;
+    replacementResourceId?: number | null;
+  },
   ctx: z.RefinementCtx,
 ) {
   const hasType = value.replacementResourceType != null;
   const hasId = value.replacementResourceId != null;
   if (hasType !== hasId) {
-    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['replacementResourceId'], message: '替代资源类型和 ID 必须同时提供' });
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['replacementResourceId'],
+      message: '替代资源类型和 ID 必须同时提供',
+    });
   }
 }
 
-export const createReportDeprecationNoticeSchema = reportDeprecationNoticeSchemaBase.superRefine(refineReportDeprecationNotice);
+export const createReportDeprecationNoticeSchema =
+  reportDeprecationNoticeSchemaBase.superRefine(refineReportDeprecationNotice);
 
 export const updateReportDeprecationNoticeSchema = partialForUpdate(
   reportDeprecationNoticeSchemaBase.omit({ resourceType: true, resourceId: true }),

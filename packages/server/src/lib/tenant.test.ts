@@ -1,12 +1,22 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { HTTPException } from 'hono/http-exception';
-import { isPlatformAdmin, getEffectiveTenantId, tenantCondition, resolveManagedTenantId, isTenantActive, isTenantExpired, exactTenantCondition, optionalExactTenantCondition, inheritedTenantCondition } from './tenant';
+import {
+  isPlatformAdmin,
+  getEffectiveTenantId,
+  tenantCondition,
+  resolveManagedTenantId,
+  isTenantActive,
+  isTenantExpired,
+  exactTenantCondition,
+  optionalExactTenantCondition,
+  inheritedTenantCondition,
+} from './tenant';
 import { config } from '../config';
 import { currentUser } from './context';
 import type { JwtPayload } from '../middleware/auth';
 
 vi.mock('../config', () => ({
-  config: { multiTenantMode: true, log: { level: 'silent', dir: 'logs', maxFiles: '30d' } }
+  config: { multiTenantMode: true, log: { level: 'silent', dir: 'logs', maxFiles: '30d' } },
 }));
 
 vi.mock('drizzle-orm', () => ({
@@ -76,14 +86,12 @@ describe('tenant utility', () => {
 
     it('returns viewingTenantId if user is platform admin and it is set', () => {
       expect(
-        getEffectiveTenantId({ roles: ['super_admin'], tenantId: null, viewingTenantId: 5 } as unknown as JwtPayload)
+        getEffectiveTenantId({ roles: ['super_admin'], tenantId: null, viewingTenantId: 5 } as unknown as JwtPayload),
       ).toBe(5);
     });
 
     it('returns null if platform admin and viewingTenantId is not set', () => {
-      expect(
-        getEffectiveTenantId({ roles: ['super_admin'], tenantId: null } as unknown as JwtPayload)
-      ).toBe(null);
+      expect(getEffectiveTenantId({ roles: ['super_admin'], tenantId: null } as unknown as JwtPayload)).toBe(null);
     });
 
     it('returns tenantId for normal users', () => {
@@ -99,7 +107,7 @@ describe('tenant utility', () => {
 
     it('returns undefined if user is platform admin without viewingTenantId', () => {
       expect(
-        tenantCondition({ tenantId: 'tenantCol' }, { roles: ['super_admin'], tenantId: null } as unknown as JwtPayload)
+        tenantCondition({ tenantId: 'tenantCol' }, { roles: ['super_admin'], tenantId: null } as unknown as JwtPayload),
       ).toBeUndefined();
     });
 
@@ -115,10 +123,11 @@ describe('tenant utility', () => {
     });
 
     it('returns eq condition with viewingTenantId for platform admin', () => {
-      const cond = tenantCondition(
-        { tenantId: 'tenantCol' },
-        { roles: ['super_admin'], tenantId: null, viewingTenantId: 4 } as unknown as JwtPayload
-      );
+      const cond = tenantCondition({ tenantId: 'tenantCol' }, {
+        roles: ['super_admin'],
+        tenantId: null,
+        viewingTenantId: 4,
+      } as unknown as JwtPayload);
       expect(cond).toEqual({ op: 'eq', col: 'tenantCol', val: 4 });
     });
   });
@@ -191,6 +200,12 @@ describe('exact / inherited tenant conditions', () => {
 
   it('inheritedTenantCondition：null → IS NULL，数字 → IS NULL OR =', () => {
     expect(inheritedTenantCondition(column as never, null)).toEqual({ op: 'isNull', col: column });
-    expect(inheritedTenantCondition(column as never, 5)).toEqual({ op: 'or', conds: [{ op: 'isNull', col: column }, { op: 'eq', col: column, val: 5 }] });
+    expect(inheritedTenantCondition(column as never, 5)).toEqual({
+      op: 'or',
+      conds: [
+        { op: 'isNull', col: column },
+        { op: 'eq', col: column, val: 5 },
+      ],
+    });
   });
 });

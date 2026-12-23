@@ -61,7 +61,7 @@ function mergeStyle(...styles: Array<Partial<ExcelJS.Style> | undefined>): Parti
 }
 
 export function leafColumns<TRow extends Record<string, unknown>>(columns: ExportColumn<TRow>[]): ExportColumn<TRow>[] {
-  return columns.flatMap((column) => column.children?.length ? leafColumns(column.children) : [column]);
+  return columns.flatMap((column) => (column.children?.length ? leafColumns(column.children) : [column]));
 }
 
 /** 解析定义的列：优先动态 resolveColumns，否则用静态 columns */
@@ -76,7 +76,7 @@ async function resolveDefinitionColumns(
 }
 
 function maxDepth(columns: ExportColumn[]): number {
-  return Math.max(...columns.map((column) => column.children?.length ? 1 + maxDepth(column.children) : 1), 1);
+  return Math.max(...columns.map((column) => (column.children?.length ? 1 + maxDepth(column.children) : 1)), 1);
 }
 
 function countLeaves<TRow extends Record<string, unknown>>(column: ExportColumn<TRow>): number {
@@ -115,7 +115,10 @@ function selectedColumns<TRow extends Record<string, unknown>>(
 ): ExportColumn<TRow>[] {
   if (!selected?.length) return columns;
   const leaves = leafColumns(columns);
-  return selected.flatMap(key => { const column = leaves.find(item => item.key === key); return column ? [column] : []; });
+  return selected.flatMap((key) => {
+    const column = leaves.find((item) => item.key === key);
+    return column ? [column] : [];
+  });
 }
 
 async function writeTableSheetStreaming(
@@ -296,8 +299,10 @@ export async function renderExportToPath(
   async function* countedRows() {
     await ctx.progress?.(0, total);
     for await (const row of rows) {
-      if (ctx.rowLimit && written >= ctx.rowLimit) throw new HTTPException(400, { message: `导出行数超过上限 ${ctx.rowLimit} 行，请收窄筛选条件` });
-      if (output.bytesWritten > (ctx.byteLimit ?? 128 * 1024 * 1024)) throw new HTTPException(400, { message: '导出文件超过字节预算，请收窄条件' });
+      if (ctx.rowLimit && written >= ctx.rowLimit)
+        throw new HTTPException(400, { message: `导出行数超过上限 ${ctx.rowLimit} 行，请收窄筛选条件` });
+      if (output.bytesWritten > (ctx.byteLimit ?? 128 * 1024 * 1024))
+        throw new HTTPException(400, { message: '导出文件超过字节预算，请收窄条件' });
       yield row;
       written += 1;
       if (written % 250 === 0) await ctx.progress?.(written, total);
@@ -305,10 +310,15 @@ export async function renderExportToPath(
   }
   try {
     if (ctx.format === 'csv') {
-      const columns = leafColumns(selectedColumns(await resolveDefinitionColumns(definition, ctx), ctx.selectedColumns));
-      const write = async (line: string) => { if (!output.write(line)) await once(output, 'drain'); };
+      const columns = leafColumns(
+        selectedColumns(await resolveDefinitionColumns(definition, ctx), ctx.selectedColumns),
+      );
+      const write = async (line: string) => {
+        if (!output.write(line)) await once(output, 'drain');
+      };
       await write('\uFEFF' + columns.map((column) => csvEscapeCell(column.header)).join(',') + '\r\n');
-      for await (const row of countedRows()) await write(columns.map((column) => csvEscapeCell(formatExportCell(column, row, ctx))).join(',') + '\r\n');
+      for await (const row of countedRows())
+        await write(columns.map((column) => csvEscapeCell(formatExportCell(column, row, ctx))).join(',') + '\r\n');
       output.end();
     } else {
       const workbook = new (loadExcelJS().stream.xlsx.WorkbookWriter)({ stream: output, useStyles: true });
@@ -319,7 +329,8 @@ export async function renderExportToPath(
       await workbook.commit();
     }
     await done;
-    if (output.bytesWritten > (ctx.byteLimit ?? 128 * 1024 * 1024)) throw new HTTPException(400, { message: '导出文件超过字节预算，请收窄条件' });
+    if (output.bytesWritten > (ctx.byteLimit ?? 128 * 1024 * 1024))
+      throw new HTTPException(400, { message: '导出文件超过字节预算，请收窄条件' });
     await ctx.progress?.(written, total);
     return written;
   } catch (error) {

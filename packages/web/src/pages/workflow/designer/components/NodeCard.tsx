@@ -5,8 +5,23 @@
  */
 import { ChevronRight, Copy, X } from 'lucide-react';
 import { Popconfirm, Tooltip } from '@douyinfe/semi-ui';
-import type { FlowNode, AssigneeType, ApproveMethod, ApprovalType, FieldPermission, NodeRuntimeInfo, NodeHealthInfo } from '../types';
-import { NODE_COLOR_MAP, ADDABLE_NODE_TYPES, ASSIGNEE_TYPE_OPTIONS, APPROVE_METHOD_OPTIONS, APPROVAL_TYPE_OPTIONS, RUNTIME_STATUS_HEADER_COLOR } from '../constants';
+import type {
+  FlowNode,
+  AssigneeType,
+  ApproveMethod,
+  ApprovalType,
+  FieldPermission,
+  NodeRuntimeInfo,
+  NodeHealthInfo,
+} from '../types';
+import {
+  NODE_COLOR_MAP,
+  ADDABLE_NODE_TYPES,
+  ASSIGNEE_TYPE_OPTIONS,
+  APPROVE_METHOD_OPTIONS,
+  APPROVAL_TYPE_OPTIONS,
+  RUNTIME_STATUS_HEADER_COLOR,
+} from '../constants';
 import { UserAvatar } from '@/components/UserAvatar';
 import DateTimeText from '@/components/DateTimeText';
 import NodeHealthBadge from './NodeHealthBadge';
@@ -47,17 +62,23 @@ const RT_NODE_STATUS: Record<NodeRuntimeInfo['status'], { label: string }> = {
 function approverStatusLabel(nodeType: FlowNode['type'], status: NodeRuntimeInfo['status']): string {
   if (nodeType === 'cc') return '已抄送';
   switch (status) {
-    case 'approved': return '已同意';
-    case 'rejected': return '已拒绝';
-    case 'pending': return '审批中';
-    case 'waiting': return '待审批';
-    case 'skipped': return '已跳过';
-    default: return '';
+    case 'approved':
+      return '已同意';
+    case 'rejected':
+      return '已拒绝';
+    case 'pending':
+      return '审批中';
+    case 'waiting':
+      return '待审批';
+    case 'skipped':
+      return '已跳过';
+    default:
+      return '';
   }
 }
 
 function getNodeInfo(type: FlowNode['type']) {
-  return ADDABLE_NODE_TYPES.find(n => n.type === type);
+  return ADDABLE_NODE_TYPES.find((n) => n.type === type);
 }
 
 /** 生成节点 Body 摘要文本 */
@@ -70,13 +91,13 @@ function getBodySummary(node: FlowNode, formFields: ReadonlyArray<{ key: string;
       const approvalType = p.approvalType as ApprovalType | undefined;
       // 自动通过/自动拒绝时显示类型而非审批人
       if (node.type === 'approver' && approvalType && approvalType !== 'manual') {
-        return APPROVAL_TYPE_OPTIONS.find(o => o.value === approvalType)?.label ?? '';
+        return APPROVAL_TYPE_OPTIONS.find((o) => o.value === approvalType)?.label ?? '';
       }
 
       const assigneeType = p.assigneeType as AssigneeType | undefined;
       if (!assigneeType) return '请设置';
 
-      const typeLabel = ASSIGNEE_TYPE_OPTIONS.find(o => o.value === assigneeType)?.label ?? '';
+      const typeLabel = ASSIGNEE_TYPE_OPTIONS.find((o) => o.value === assigneeType)?.label ?? '';
       const parts: string[] = [];
 
       if (assigneeType === 'user') {
@@ -89,14 +110,14 @@ function getBodySummary(node: FlowNode, formFields: ReadonlyArray<{ key: string;
         const level = p.managerLevel as number | undefined;
         parts.push(`${level ?? 1}级主管`);
       } else if (assigneeType === 'formUser') {
-        parts.push(formFields.find(field => field.key === p.formUserField)?.label ?? typeLabel);
+        parts.push(formFields.find((field) => field.key === p.formUserField)?.label ?? typeLabel);
       } else {
         parts.push(typeLabel);
       }
 
       if (node.type === 'approver') {
         const method = p.approveMethod as ApproveMethod | undefined;
-        const methodLabel = APPROVE_METHOD_OPTIONS.find(o => o.value === (method ?? 'or'))?.label;
+        const methodLabel = APPROVE_METHOD_OPTIONS.find((o) => o.value === (method ?? 'or'))?.label;
         if (methodLabel) parts.push(methodLabel);
       }
 
@@ -111,7 +132,7 @@ function getBodySummary(node: FlowNode, formFields: ReadonlyArray<{ key: string;
         const names = p.assigneeNames as string[] | undefined;
         parts.push(names?.length ? names.join('、') : '请选择抄送人');
       } else {
-        parts.push(ASSIGNEE_TYPE_OPTIONS.find(o => o.value === assigneeType)?.label ?? '请设置');
+        parts.push(ASSIGNEE_TYPE_OPTIONS.find((o) => o.value === assigneeType)?.label ?? '请设置');
       }
       if (p.onlyOnApprove) parts.push('仅同意时抄送');
       return parts.join(' · ');
@@ -151,7 +172,7 @@ function getBodySummary(node: FlowNode, formFields: ReadonlyArray<{ key: string;
     }
 
     default:
-      return p.description as string || '请设置';
+      return (p.description as string) || '请设置';
   }
 }
 
@@ -171,7 +192,7 @@ function getNodeTags(node: FlowNode): string[] {
 
     const fp = p.fieldPermissions as Record<string, FieldPermission> | undefined;
     if (fp) {
-      const editCount = Object.values(fp).filter(v => v === 'edit').length;
+      const editCount = Object.values(fp).filter((v) => v === 'edit').length;
       if (editCount > 0) tags.push(`${editCount}字段可编辑`);
     }
 
@@ -202,7 +223,11 @@ export default function NodeCard({
   // 抄送节点送达即完成：skipped 视作成功送达
   const isDeliveredCc = node.type === 'cc' && runtime?.status === 'skipped';
   const headerBg = runtime
-    ? (runtime.active ? 'var(--semi-color-primary)' : (isDeliveredCc ? 'var(--semi-color-success)' : RUNTIME_STATUS_HEADER_COLOR[runtime.status] ?? color))
+    ? runtime.active
+      ? 'var(--semi-color-primary)'
+      : isDeliveredCc
+        ? 'var(--semi-color-success)'
+        : (RUNTIME_STATUS_HEADER_COLOR[runtime.status] ?? color)
     : color;
   const Icon = info?.icon;
 
@@ -225,11 +250,15 @@ export default function NodeCard({
       data-fd-node-id={node.id}
       data-fd-node-key={node.key ?? node.id}
       onClick={clickable ? handleClick : undefined}
-      onContextMenu={onSimulationNodeContextMenu ? (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        onSimulationNodeContextMenu(node);
-      } : undefined}
+      onContextMenu={
+        onSimulationNodeContextMenu
+          ? (e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              onSimulationNodeContextMenu(node);
+            }
+          : undefined
+      }
       tabIndex={clickable ? 0 : -1}
       title={simulationInteractive ? '点击跳转到仿真步骤；右键切换断点' : undefined}
     >
@@ -240,7 +269,10 @@ export default function NodeCard({
           aria-label={simulationBreakpoint ? '取消断点' : '设为断点'}
           className={`fd-node-card__bp-toggle${simulationBreakpoint ? ' is-active' : ''}`}
           title={simulationBreakpoint ? '取消断点' : '设为断点'}
-          onClick={(e) => { e.stopPropagation(); onSimulationNodeContextMenu(node); }}
+          onClick={(e) => {
+            e.stopPropagation();
+            onSimulationNodeContextMenu(node);
+          }}
         />
       )}
 
@@ -253,44 +285,47 @@ export default function NodeCard({
         )}
         <span className="fd-node-card__header-title">{node.name || info?.label || '节点'}</span>
         {!runtime && health && (
-          <span className="fd-node-card__header-health" style={{ marginLeft: 'auto', display: 'inline-flex', alignItems: 'center' }}>
+          <span
+            className="fd-node-card__header-health"
+            style={{ marginLeft: 'auto', display: 'inline-flex', alignItems: 'center' }}
+          >
             <NodeHealthBadge health={health} />
           </span>
         )}
         {runtime && (
-          <span className={`fd-node-card__rt-badge fd-node-card__rt-badge--${isDeliveredCc ? 'approved' : runtime.status}`}>
+          <span
+            className={`fd-node-card__rt-badge fd-node-card__rt-badge--${isDeliveredCc ? 'approved' : runtime.status}`}
+          >
             {isDeliveredCc ? '已抄送' : RT_NODE_STATUS[runtime.status]?.label}
           </span>
         )}
         {!readOnly && (
-        <span className="fd-node-card__header-actions">
-          {onDuplicate && (
-            <Tooltip content="复制节点">
-              <span
-                role="none"
-                className="fd-node-card__delete-btn"
-                onClick={(e) => { e.stopPropagation(); onDuplicate(node.id); }}
-              >
-                <Copy size={12} />
-              </span>
-            </Tooltip>
-          )}
-          <Popconfirm
-            title="确认删除此节点？"
-            content="节点上的配置将一并被删除"
-            position="top"
-            onConfirm={() => onDelete(node.id)}
-          >
-            <span
-              role="none"
-              className="fd-node-card__delete-btn"
-              onClick={(e) => e.stopPropagation()}
-              title="删除"
+          <span className="fd-node-card__header-actions">
+            {onDuplicate && (
+              <Tooltip content="复制节点">
+                <span
+                  role="none"
+                  className="fd-node-card__delete-btn"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onDuplicate(node.id);
+                  }}
+                >
+                  <Copy size={12} />
+                </span>
+              </Tooltip>
+            )}
+            <Popconfirm
+              title="确认删除此节点？"
+              content="节点上的配置将一并被删除"
+              position="top"
+              onConfirm={() => onDelete(node.id)}
             >
-              <X size={12} />
-            </span>
-          </Popconfirm>
-        </span>
+              <span role="none" className="fd-node-card__delete-btn" onClick={(e) => e.stopPropagation()} title="删除">
+                <X size={12} />
+              </span>
+            </Popconfirm>
+          </span>
         )}
       </div>
 
@@ -299,9 +334,13 @@ export default function NodeCard({
         <div className="fd-node-card__body fd-node-card__body--rt">
           <div className="fd-node-card__rt-summary">
             {typeof runtime.step === 'number' && typeof runtime.totalSteps === 'number' && (
-              <span>第 {runtime.step} / {runtime.totalSteps} 步</span>
+              <span>
+                第 {runtime.step} / {runtime.totalSteps} 步
+              </span>
             )}
-            {(runtime.active || runtime.statusLabel) && <span>{runtime.active ? '当前步骤' : runtime.statusLabel}</span>}
+            {(runtime.active || runtime.statusLabel) && (
+              <span>{runtime.active ? '当前步骤' : runtime.statusLabel}</span>
+            )}
           </div>
           {runtime.approvers.length === 0 ? (
             <span className="fd-node-card__body-text">{bodyText}</span>
@@ -317,7 +356,9 @@ export default function NodeCard({
                   />
                   <div className="fd-node-card__rt-info">
                     <div className="fd-node-card__rt-line">
-                      <span className="fd-node-card__rt-name" title={a.name}>{a.name || '未指定'}</span>
+                      <span className="fd-node-card__rt-name" title={a.name}>
+                        {a.name || '未指定'}
+                      </span>
                       {(runtime.approvers.length > 1 || node.type === 'cc') && (
                         <span className={`fd-node-card__rt-status fd-node-card__rt-status--${a.status}`}>
                           {approverStatusLabel(node.type, a.status)}
@@ -325,10 +366,14 @@ export default function NodeCard({
                       )}
                     </div>
                     {a.actionAt && (
-                      <span className="fd-node-card__rt-time"><DateTimeText value={a.actionAt} /></span>
+                      <span className="fd-node-card__rt-time">
+                        <DateTimeText value={a.actionAt} />
+                      </span>
                     )}
                     {a.comment && (
-                      <span className="fd-node-card__rt-comment" title={a.comment}>{a.comment}</span>
+                      <span className="fd-node-card__rt-comment" title={a.comment}>
+                        {a.comment}
+                      </span>
                     )}
                   </div>
                 </div>
@@ -350,17 +395,25 @@ export default function NodeCard({
                     />
                     <div className="fd-node-card__rt-info">
                       <div className="fd-node-card__rt-line">
-                        <span className="fd-node-card__rt-name" title={c.consulteeName}>{c.consulteeName}</span>
+                        <span className="fd-node-card__rt-name" title={c.consulteeName}>
+                          {c.consulteeName}
+                        </span>
                         <span className="fd-node-card__rt-consult-label">协办</span>
-                        <span className={`fd-node-card__rt-consult-status fd-node-card__rt-consult-status--${replied ? 'replied' : 'pending'}`}>
+                        <span
+                          className={`fd-node-card__rt-consult-status fd-node-card__rt-consult-status--${replied ? 'replied' : 'pending'}`}
+                        >
                           {replied ? '已回复' : '待回复'}
                         </span>
                       </div>
                       {c.repliedAt && (
-                        <span className="fd-node-card__rt-time"><DateTimeText value={c.repliedAt} /></span>
+                        <span className="fd-node-card__rt-time">
+                          <DateTimeText value={c.repliedAt} />
+                        </span>
                       )}
                       {text && (
-                        <span className="fd-node-card__rt-comment" title={text}>{text}</span>
+                        <span className="fd-node-card__rt-comment" title={text}>
+                          {text}
+                        </span>
                       )}
                     </div>
                   </div>
@@ -385,8 +438,10 @@ export default function NodeCard({
             <span className="fd-node-card__body-text">{bodyText}</span>
             {tags.length > 0 && (
               <div className="fd-node-card__body-tags">
-                {tags.map(tag => (
-                  <span key={tag} className="fd-node-card__tag">{tag}</span>
+                {tags.map((tag) => (
+                  <span key={tag} className="fd-node-card__tag">
+                    {tag}
+                  </span>
                 ))}
               </div>
             )}

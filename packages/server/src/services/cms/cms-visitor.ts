@@ -2,9 +2,7 @@ import { createHash } from 'node:crypto';
 import { config } from '../../config';
 
 function digest(scope: string, value: string): string {
-  return createHash('sha256')
-    .update(`${config.jwtSecret}\0${scope}\0${value}`)
-    .digest('hex');
+  return createHash('sha256').update(`${config.jwtSecret}\0${scope}\0${value}`).digest('hex');
 }
 
 export function hashCmsIp(ip: string | null | undefined): string {

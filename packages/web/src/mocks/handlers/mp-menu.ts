@@ -22,7 +22,15 @@ export const mpMenuHandlers = [
       menu.status = 'draft';
       menu.updatedAt = now;
     } else {
-      menu = { id: mockMpMenus.length + 1, accountId: body.accountId, buttons: body.buttons, status: 'draft', publishedAt: null, createdAt: now, updatedAt: now };
+      menu = {
+        id: mockMpMenus.length + 1,
+        accountId: body.accountId,
+        buttons: body.buttons,
+        status: 'draft',
+        publishedAt: null,
+        createdAt: now,
+        updatedAt: now,
+      };
       mockMpMenus.push(menu);
     }
     return ok(menu, '保存成功');
@@ -44,7 +52,12 @@ export const mpMenuHandlers = [
 
   mock(mpMenuContract.remove, ({ body, ok }) => {
     const menu = mockMpMenus.find((m) => m.accountId === body.accountId);
-    if (menu) { menu.buttons = []; menu.status = 'draft'; menu.publishedAt = null; menu.updatedAt = mockDateTime(); }
+    if (menu) {
+      menu.buttons = [];
+      menu.status = 'draft';
+      menu.publishedAt = null;
+      menu.updatedAt = mockDateTime();
+    }
     return ok(menu ?? emptyMenu(body.accountId), '删除成功');
   }),
 ];

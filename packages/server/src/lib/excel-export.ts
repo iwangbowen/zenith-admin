@@ -61,7 +61,7 @@ export function streamToCsv(
         let batch: string[] = [];
         for await (const row of data) {
           counter.value++;
-          const val = (c: ExcelColumn) => c.transform ? c.transform(row[c.key]) : row[c.key];
+          const val = (c: ExcelColumn) => (c.transform ? c.transform(row[c.key]) : row[c.key]);
           batch.push(columns.map((c) => csvEscapeCell(val(c))).join(','));
           if (batch.length >= BATCH_SIZE) {
             controller.enqueue(encoder.encode(batch.join('\n') + '\n'));
@@ -97,7 +97,7 @@ function applyTransforms(columns: ExcelColumn[], row: Record<string, unknown>): 
 export async function exportToExcel(
   columns: ExcelColumn[],
   data: Record<string, unknown>[],
-  sheetName = 'Sheet1'
+  sheetName = 'Sheet1',
 ): Promise<ArrayBuffer> {
   const workbook = new (loadExcelJS().Workbook)();
   const sheet = workbook.addWorksheet(sheetName);
@@ -123,7 +123,7 @@ export async function exportToExcel(
       sheet.addRow(applyTransforms(columns, row));
     }
     if (i + BATCH_SIZE < data.length) {
-      await new Promise<void>(resolve => setImmediate(resolve));
+      await new Promise<void>((resolve) => setImmediate(resolve));
     }
   }
 
@@ -146,7 +146,7 @@ export async function exportToExcel(
  */
 export async function* batchIterable<T>(
   fetchFn: (limit: number, offset: number) => Promise<T[]>,
-  batchSize = 2000
+  batchSize = 2000,
 ): AsyncIterable<T> {
   let offset = 0;
   while (true) {
@@ -167,40 +167,42 @@ export async function* batchIterable<T>(
 export function streamToExcel(
   columns: ExcelColumn[],
   data: AsyncIterable<Record<string, unknown>> | Iterable<Record<string, unknown>>,
-  sheetName = 'Sheet1'
+  sheetName = 'Sheet1',
 ): Promise<ReadableStream> {
   return new Promise((resolve, reject) => {
-    import('node:stream').then(({ PassThrough, Readable }) => {
-      const passThrough = new PassThrough();
-      // 立即返回 Web ReadableStream：HTTP 响应边消费边由 ExcelJS 异步写入
-      const webStream = Readable.toWeb(passThrough) as ReadableStream;
-      const counter = { value: 0 };
-      streamRowCounts.set(webStream, counter);
-      resolve(webStream);
+    import('node:stream')
+      .then(({ PassThrough, Readable }) => {
+        const passThrough = new PassThrough();
+        // 立即返回 Web ReadableStream：HTTP 响应边消费边由 ExcelJS 异步写入
+        const webStream = Readable.toWeb(passThrough) as ReadableStream;
+        const counter = { value: 0 };
+        streamRowCounts.set(webStream, counter);
+        resolve(webStream);
 
-      const workbook = new (loadExcelJS().stream.xlsx.WorkbookWriter)({ stream: passThrough });
-      const sheet = workbook.addWorksheet(sheetName);
+        const workbook = new (loadExcelJS().stream.xlsx.WorkbookWriter)({ stream: passThrough });
+        const sheet = workbook.addWorksheet(sheetName);
 
-      sheet.columns = columns.map((col) => ({
-        key: col.key,
-        width: col.width ?? 18,
-      }));
+        sheet.columns = columns.map((col) => ({
+          key: col.key,
+          width: col.width ?? 18,
+        }));
 
-      const headerRow = sheet.addRow(columns.map((col) => col.header));
-      headerRow.font = { bold: true };
-      headerRow.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE8E8E8' } };
-      headerRow.commit();
+        const headerRow = sheet.addRow(columns.map((col) => col.header));
+        headerRow.font = { bold: true };
+        headerRow.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE8E8E8' } };
+        headerRow.commit();
 
-      // `for await...of` handles both sync Iterable (arrays) and AsyncIterable (generators,
-      // batchIterable cursors, etc.) so callers can pass either without any conversion.
-      (async () => {
-        for await (const row of data) {
-          counter.value++;
-          sheet.addRow(applyTransforms(columns, row)).commit();
-        }
-        sheet.commit();
-        await workbook.commit();
-      })().catch((err: Error) => passThrough.destroy(err));
-    }).catch(reject);
+        // `for await...of` handles both sync Iterable (arrays) and AsyncIterable (generators,
+        // batchIterable cursors, etc.) so callers can pass either without any conversion.
+        (async () => {
+          for await (const row of data) {
+            counter.value++;
+            sheet.addRow(applyTransforms(columns, row)).commit();
+          }
+          sheet.commit();
+          await workbook.commit();
+        })().catch((err: Error) => passThrough.destroy(err));
+      })
+      .catch(reject);
   });
 }

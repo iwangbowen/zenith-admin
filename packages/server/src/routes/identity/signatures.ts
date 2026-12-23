@@ -3,7 +3,9 @@ import { defineContractRoute } from '../../lib/contract-route';
 import { okBody } from '../../lib/openapi-schemas';
 import { setAuditAfterData, setAuditBeforeData } from '../../middleware/guard';
 import { lazyService } from '../../lib/lazy-service';
-const { getMySignature, getMySignatureAuditMetadata, saveMySignature, deleteMySignature } = lazyService(() => import('../../services/identity/user-signatures.service'));
+const { getMySignature, getMySignatureAuditMetadata, saveMySignature, deleteMySignature } = lazyService(
+  () => import('../../services/identity/user-signatures.service'),
+);
 
 const mySignatureRoute = defineContractRoute(authContract.mySignature, {
   handler: async (c) => {

@@ -1,6 +1,10 @@
 import { OpenAPIHono, z } from '@hono/zod-openapi';
 import { HTTPException } from 'hono/http-exception';
-import { ANALYTICS_SITE_KEY_HEADER, replaySegmentUploadMetaSchema, sessionReplayContract } from '@zenith/shared/analytics';
+import {
+  ANALYTICS_SITE_KEY_HEADER,
+  replaySegmentUploadMetaSchema,
+  sessionReplayContract,
+} from '@zenith/shared/analytics';
 import { optionalAuthMiddleware } from '../../middleware/optional-auth';
 import { namedRateLimit } from '../../middleware/rate-limit';
 import { defineContractRoute } from '../../lib/contract-route';
@@ -39,7 +43,8 @@ const ingestRoute = defineContractRoute(sessionReplayContract.ingestSegment, {
       throw new HTTPException(400, { message: 'meta 不是合法 JSON' });
     }
     const parsed = compiledReplaySegmentMeta.safeParse(meta);
-    if (!parsed.success) throw new HTTPException(400, { message: `meta 校验失败：${parsed.error.issues[0]?.message ?? '未知错误'}` });
+    if (!parsed.success)
+      throw new HTTPException(400, { message: `meta 校验失败：${parsed.error.issues[0]?.message ?? '未知错误'}` });
     const file = body.data;
     if (typeof (file as File)?.arrayBuffer !== 'function') throw new HTTPException(400, { message: '缺少分片数据' });
     if ((file as File).size > REPLAY_SEGMENT_MAX_BYTES) throw new HTTPException(400, { message: '分片超出大小上限' });
@@ -97,19 +102,15 @@ const batchDeleteRoute = defineContractRoute(sessionReplayContract.removeBatch, 
   },
 });
 
-mountCrud(r, sessionReplayContract,
-  { list: listReplaySessions },
-  { exclude: ['detail', 'removeBatch'] },
-  [
-    ingestRoute,
-    statsRoute,
-    heatmapPagesRoute,
-    heatmapRoute,
-    accessLogsRoute,
-    batchDeleteRoute,
-    detailRoute,
-    segmentDataRoute,
-  ],
-);
+mountCrud(r, sessionReplayContract, { list: listReplaySessions }, { exclude: ['detail', 'removeBatch'] }, [
+  ingestRoute,
+  statsRoute,
+  heatmapPagesRoute,
+  heatmapRoute,
+  accessLogsRoute,
+  batchDeleteRoute,
+  detailRoute,
+  segmentDataRoute,
+]);
 
 export default r;

@@ -21,7 +21,7 @@ import { formatDateTime } from './datetime';
 import { redactBody } from './sanitize';
 
 // 惰性加载：pino-roll 依赖 date-fns 模块图（300+ 模块），仅在首次写入独立流量日志时加载
-type PinoRoll = typeof import('pino-roll')['default'];
+type PinoRoll = (typeof import('pino-roll'))['default'];
 const require = createRequire(import.meta.url);
 let pinoRollLoader: PinoRoll | null = null;
 function loadPinoRoll(): PinoRoll {
@@ -53,7 +53,9 @@ export function redactHeaders(headers: Record<string, string>): Record<string, s
 /** 将标准 `Headers` 对象转换为普通 `Record<string, string>` */
 export function headersToRecord(headers: Headers): Record<string, string> {
   const out: Record<string, string> = {};
-  headers.forEach((v, k) => { out[k] = v; });
+  headers.forEach((v, k) => {
+    out[k] = v;
+  });
   return out;
 }
 
@@ -129,9 +131,7 @@ function textFormat(entry: HttpLogEntry): string {
       }
     }
     if (entry.requestBody !== undefined) {
-      const bodyStr = typeof entry.requestBody === 'string'
-        ? entry.requestBody
-        : JSON.stringify(entry.requestBody);
+      const bodyStr = typeof entry.requestBody === 'string' ? entry.requestBody : JSON.stringify(entry.requestBody);
       lines.push(`   body: ${bodyStr}`);
     }
   } else {
@@ -144,9 +144,7 @@ function textFormat(entry: HttpLogEntry): string {
       }
     }
     if (entry.responseBody !== undefined) {
-      const bodyStr = typeof entry.responseBody === 'string'
-        ? entry.responseBody
-        : JSON.stringify(entry.responseBody);
+      const bodyStr = typeof entry.responseBody === 'string' ? entry.responseBody : JSON.stringify(entry.responseBody);
       lines.push(`   body: ${bodyStr}`);
     }
     if (entry.error) {
@@ -171,9 +169,7 @@ function curlFormat(entry: HttpLogEntry): string {
     }
   }
   if (entry.requestBody !== undefined) {
-    const body = typeof entry.requestBody === 'string'
-      ? entry.requestBody
-      : JSON.stringify(entry.requestBody);
+    const body = typeof entry.requestBody === 'string' ? entry.requestBody : JSON.stringify(entry.requestBody);
     parts.push(`  -d '${body.replaceAll("'", ESCAPE_SINGLE_QUOTE)}'`);
   }
   return parts.join(' \\\n');
@@ -181,10 +177,13 @@ function curlFormat(entry: HttpLogEntry): string {
 
 export function formatEntry(entry: HttpLogEntry, format: HttpLogFormat): string {
   switch (format) {
-    case 'json': return jsonFormat(entry);
-    case 'curl': return curlFormat(entry);
+    case 'json':
+      return jsonFormat(entry);
+    case 'curl':
+      return curlFormat(entry);
     case 'text':
-    default:     return textFormat(entry);
+    default:
+      return textFormat(entry);
   }
 }
 
@@ -296,17 +295,15 @@ export function safeRedactBodyForLog(body: unknown, maxBytes: number): unknown {
  * @param format      输出格式（json / text / curl）
  * @param separateFile 是否写入独立的 http-traffic.*.log（false = 合并进 app.*.log）
  */
-export function writeHttpLogEntry(
-  entry: HttpLogEntry,
-  format: HttpLogFormat,
-  separateFile: boolean,
-): void {
+export function writeHttpLogEntry(entry: HttpLogEntry, format: HttpLogFormat, separateFile: boolean): void {
   const msg = formatEntry(entry, format);
   if (separateFile) {
     const line = `${formatDateTime(new Date())} ${msg}\n`;
     // 同一 Promise 上顺序注册 then 回调，写入顺序与调用顺序一致
     void getHttpTrafficStream()
-      .then((stream) => { stream.write(line); })
+      .then((stream) => {
+        stream.write(line);
+      })
       .catch((err: unknown) => appLogger.warn('[http-log] 独立流量日志写入失败', err));
   } else {
     // 合并进主日志，带方向前缀便于 grep

@@ -1,7 +1,21 @@
 import { useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { toHistoryState } from '@/lib/router-core';
-import { Banner, Button, Col, Form, Modal, Row, SideSheet, Space, Steps, TabPane, Tabs, Tag, Toast } from '@douyinfe/semi-ui';
+import {
+  Banner,
+  Button,
+  Col,
+  Form,
+  Modal,
+  Row,
+  SideSheet,
+  Space,
+  Steps,
+  TabPane,
+  Tabs,
+  Tag,
+  Toast,
+} from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { Copy, Eye } from 'lucide-react';
 import { REPORT_FILL_TEMPLATE_STATUS_LABELS, REPORT_FILL_TEMPLATE_STATUS_OPTIONS } from '@zenith/shared/report';
@@ -50,22 +64,18 @@ const DEFAULT_SCHEMA: { fields: WorkflowFormField[]; settings: WorkflowFormSetti
 
 function templateStatusTag(status: ReportFillTemplate['status']) {
   const color = status === 'published' ? 'green' : status === 'disabled' ? 'orange' : 'grey';
-  return <Tag size="small" color={color}>{REPORT_FILL_TEMPLATE_STATUS_LABELS[status]}</Tag>;
+  return (
+    <Tag size="small" color={color}>
+      {REPORT_FILL_TEMPLATE_STATUS_LABELS[status]}
+    </Tag>
+  );
 }
 
 export default function FillTemplatesPage() {
   const navigate = useNavigate();
   const { hasPermission } = usePermission();
   const { sort, sortColumn, changeSort } = useServerTableSort(reportFillTemplateSortFields);
-  const {
-    bind,
-    bindKeyword,
-    handleSearch,
-    handleReset,
-    tableProps,
-    listQuery,
-    resetPage,
-  } = useListPage({
+  const { bind, bindKeyword, handleSearch, handleReset, tableProps, listQuery, resetPage } = useListPage({
     defaults: DEFAULT_SEARCH,
     listKey: reportFillKeys.templateLists,
     useList: useReportFillTemplateList,
@@ -81,7 +91,9 @@ export default function FillTemplatesPage() {
   const [conflictMessage, setConflictMessage] = useState<string | null>(null);
 
   const { userOptions, folderOptions } = useReportOwnerFolderOptions('fill_template');
-  const definitions = (useWorkflowDefinitionOptions().data ?? []).filter((definition) => definition.status === 'published' && definition.formType === 'external');
+  const definitions = (useWorkflowDefinitionOptions().data ?? []).filter(
+    (definition) => definition.status === 'published' && definition.formType === 'external',
+  );
   const createMutation = useCreateReportFillTemplate();
   const updateMutation = useUpdateReportFillTemplate();
   const lifecycleMutation = useChangeReportFillTemplateLifecycle();
@@ -91,7 +103,9 @@ export default function FillTemplatesPage() {
     entityName: '填报模板',
     save: {
       isPending: createMutation.isPending || updateMutation.isPending,
-      mutateAsync: async () => { abortSubmit('editor-submit-is-handled-by-custom-footer'); },
+      mutateAsync: async () => {
+        abortSubmit('editor-submit-is-handled-by-custom-footer');
+      },
     },
     defaults: { needReview: false },
     toValues: (template) => ({
@@ -108,14 +122,15 @@ export default function FillTemplatesPage() {
   const cloneModal = useEditModal<ReportFillTemplate, Record<string, unknown>>({
     save: {
       isPending: cloneMutation.isPending,
-      mutateAsync: ({ id, values }) => cloneMutation.mutateAsync({
-        params: { id: id! },
-        body: {
-          code: String(values.code),
-          name: String(values.name),
-          folderId: values.folderId ? Number(values.folderId) : null,
-        },
-      }),
+      mutateAsync: ({ id, values }) =>
+        cloneMutation.mutateAsync({
+          params: { id: id! },
+          body: {
+            code: String(values.code),
+            name: String(values.name),
+            folderId: values.folderId ? Number(values.folderId) : null,
+          },
+        }),
     },
     labelWidth: 90,
     toValues: (template) => ({
@@ -135,15 +150,19 @@ export default function FillTemplatesPage() {
     setFields(template?.formSchema.fields ?? []);
     setSettings(template?.formSchema.settings ?? DEFAULT_SCHEMA.settings);
     setEditorStep(0);
-    setEditorBasicValues(template ? {
-      code: template.code,
-      name: template.name,
-      description: template.description,
-      ownerId: template.ownerId,
-      folderId: template.folderId,
-      needReview: template.needReview,
-      workflowDefinitionId: template.workflowDefinitionId,
-    } : { needReview: false });
+    setEditorBasicValues(
+      template
+        ? {
+            code: template.code,
+            name: template.name,
+            description: template.description,
+            ownerId: template.ownerId,
+            folderId: template.folderId,
+            needReview: template.needReview,
+            workflowDefinitionId: template.workflowDefinitionId,
+          }
+        : { needReview: false },
+    );
     setConflictMessage(null);
     setEditorTab('designer');
     if (template) editorModal.openEdit(template);
@@ -152,7 +171,7 @@ export default function FillTemplatesPage() {
 
   async function goToDesignStep() {
     try {
-      const values = await editorModal.formApi.current?.validate() as Record<string, unknown>;
+      const values = (await editorModal.formApi.current?.validate()) as Record<string, unknown>;
       setEditorBasicValues(values);
       setEditorStep(1);
     } catch {
@@ -169,9 +188,8 @@ export default function FillTemplatesPage() {
       name: String(values.name ?? '').trim(),
       description: values.description ? String(values.description) : null,
       formSchema,
-      workflowDefinitionId: values.needReview && values.workflowDefinitionId
-        ? Number(values.workflowDefinitionId)
-        : null,
+      workflowDefinitionId:
+        values.needReview && values.workflowDefinitionId ? Number(values.workflowDefinitionId) : null,
       needReview: Boolean(values.needReview),
     };
     try {
@@ -227,15 +245,24 @@ export default function FillTemplatesPage() {
   const columns: ColumnProps<ReportFillTemplate>[] = [
     { title: '模板名称', dataIndex: 'name', minWidth: 190, ...sortColumn('name'), render: renderEllipsis },
     { title: '编码', dataIndex: 'code', width: 220, ...sortColumn('code'), render: renderEllipsis },
-    { title: '负责人', dataIndex: 'ownerName', width: 110, render: (value: string | null) => value || EMPTY_PLACEHOLDER },
-    { title: '目录', dataIndex: 'folderName', width: 130, render: (value: string | null) => value || EMPTY_PLACEHOLDER },
+    {
+      title: '负责人',
+      dataIndex: 'ownerName',
+      width: 110,
+      render: (value: string | null) => value || EMPTY_PLACEHOLDER,
+    },
+    {
+      title: '目录',
+      dataIndex: 'folderName',
+      width: 130,
+      render: (value: string | null) => value || EMPTY_PLACEHOLDER,
+    },
     {
       title: '审核',
       dataIndex: 'needReview',
       width: 130,
-      render: (_value: boolean, record) => record.needReview
-        ? record.workflowDefinitionName || '人工审核'
-        : '无需审核',
+      render: (_value: boolean, record) =>
+        record.needReview ? record.workflowDefinitionName || '人工审核' : '无需审核',
     },
     { title: '版本', dataIndex: 'revision', width: 72 },
     { title: '描述', dataIndex: 'description', width: 180, render: renderEllipsis },
@@ -255,7 +282,11 @@ export default function FillTemplatesPage() {
           key: 'entry',
           label: '填报入口',
           hidden: record.status !== 'published' || !hasPermission('report:fill:record:create'),
-          onClick: () => void navigate({ href: `/report/fill/${encodeURIComponent(record.code)}`, state: toHistoryState({ tabTitle: `填报·${record.name}` }) }),
+          onClick: () =>
+            void navigate({
+              href: `/report/fill/${encodeURIComponent(record.code)}`,
+              state: toHistoryState({ tabTitle: `填报·${record.name}` }),
+            }),
         },
         {
           key: 'edit',
@@ -296,37 +327,29 @@ export default function FillTemplatesPage() {
     }),
   ];
 
-  const keywordInput = (
-    <KeywordInput placeholder="搜索模板名称/编码" {...bindKeyword('keyword')} />
-  );
+  const keywordInput = <KeywordInput placeholder="搜索模板名称/编码" {...bindKeyword('keyword')} />;
   const filters = (
     <>
-      <StatusSelect
-        items={REPORT_FILL_TEMPLATE_STATUS_OPTIONS}
-        {...bind('status')}
-      />
-      <ReportOwnerFilter
-        items={userOptions}
-        {...bind('ownerId')}
-      />
-      <ReportFolderFilter
-        items={folderOptions}
-        {...bind('folderId')}
-        width={150}
-      />
+      <StatusSelect items={REPORT_FILL_TEMPLATE_STATUS_OPTIONS} {...bind('status')} />
+      <ReportOwnerFilter items={userOptions} {...bind('ownerId')} />
+      <ReportFolderFilter items={folderOptions} {...bind('folderId')} width={150} />
     </>
   );
   const editorSaving = createMutation.isPending || updateMutation.isPending;
   const editorFooter = (
     <Space>
-      <Button disabled={editorSaving} onClick={editorModal.close}>取消</Button>
+      <Button disabled={editorSaving} onClick={editorModal.close}>
+        取消
+      </Button>
       {editorStep === 1 && (
-        <Button disabled={editorSaving} onClick={() => setEditorStep(0)}>上一步</Button>
+        <Button disabled={editorSaving} onClick={() => setEditorStep(0)}>
+          上一步
+        </Button>
       )}
       <Button
         type="primary"
         loading={editorStep === 1 && editorSaving}
-        onClick={() => editorStep === 0 ? void goToDesignStep() : void saveTemplate()}
+        onClick={() => (editorStep === 0 ? void goToDesignStep() : void saveTemplate())}
       >
         {editorStep === 0 ? '下一步' : editing ? '保存修改' : '创建模板'}
       </Button>
@@ -372,10 +395,7 @@ export default function FillTemplatesPage() {
           </Steps>
           {conflictMessage && <Banner type="danger" closeIcon={null} description={conflictMessage} />}
           {editorStep === 0 ? (
-            <Form
-              key={editorModal.formKey} {...editorModal.formProps}
-              initValues={editorBasicValues}
-            >
+            <Form key={editorModal.formKey} {...editorModal.formProps} initValues={editorBasicValues}>
               <Row gutter={16}>
                 <Col xs={24} md={12}>
                   <Form.Input
@@ -447,7 +467,16 @@ export default function FillTemplatesPage() {
                   />
                 </div>
               </TabPane>
-              <TabPane tab={<Space><Eye size={14} />预览</Space>} itemKey="preview" style={{ height: '100%', overflow: 'auto' }}>
+              <TabPane
+                tab={
+                  <Space>
+                    <Eye size={14} />
+                    预览
+                  </Space>
+                }
+                itemKey="preview"
+                style={{ height: '100%', overflow: 'auto' }}
+              >
                 {fields.length ? (
                   <WorkflowFormRenderer
                     attachmentMode="public"
@@ -466,7 +495,12 @@ export default function FillTemplatesPage() {
       </SideSheet>
 
       <EditFormModal modal={cloneModal} title={`克隆模板 · ${cloneModal.editing?.name ?? ''}`} width={520}>
-        <Form.Input field="name" label="模板名称" prefix={<Copy size={14} />} rules={[{ required: true, message: '请输入名称' }]} />
+        <Form.Input
+          field="name"
+          label="模板名称"
+          prefix={<Copy size={14} />}
+          rules={[{ required: true, message: '请输入名称' }]}
+        />
         <Form.Input field="code" label="模板编码" rules={[{ required: true, message: '请输入编码' }]} />
         <Form.Select
           field="folderId"

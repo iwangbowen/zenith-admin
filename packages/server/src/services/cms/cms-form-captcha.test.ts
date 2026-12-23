@@ -9,9 +9,7 @@ vi.mock('./cms-captcha.service', () => ({
 
 import { httpPost } from '../../lib/http-client';
 import { isCaptchaEnabled } from './cms-captcha.service';
-import {
-  resolveCmsFormCaptcha, TURNSTILE_VERIFY_ENDPOINT, verifyCmsFormCaptcha,
-} from './cms-form-captcha.service';
+import { resolveCmsFormCaptcha, TURNSTILE_VERIFY_ENDPOINT, verifyCmsFormCaptcha } from './cms-form-captcha.service';
 
 function form(overrides: Partial<CmsFormRow> = {}): CmsFormRow {
   return {
@@ -38,16 +36,18 @@ describe('CMS form captcha adapters', () => {
       ok: true,
       json: async () => ({ success: true }),
     } as Awaited<ReturnType<typeof httpPost>>);
-    await expect(verifyCmsFormCaptcha({
-      form: form({
-        captchaProvider: 'turnstile',
-        turnstileSiteKey: 'site-key',
-        turnstileSecret: 'secret-key',
+    await expect(
+      verifyCmsFormCaptcha({
+        form: form({
+          captchaProvider: 'turnstile',
+          turnstileSiteKey: 'site-key',
+          turnstileSecret: 'secret-key',
+        }),
+        site,
+        raw: { 'cf-turnstile-response': 'verified-token' },
+        ip: '203.0.113.10',
       }),
-      site,
-      raw: { 'cf-turnstile-response': 'verified-token' },
-      ip: '203.0.113.10',
-    })).resolves.toBeUndefined();
+    ).resolves.toBeUndefined();
     expect(httpPost).toHaveBeenCalledWith(
       TURNSTILE_VERIFY_ENDPOINT,
       expect.any(URLSearchParams),

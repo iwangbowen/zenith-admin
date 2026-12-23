@@ -49,7 +49,12 @@ export default function MpMaterialsPage() {
   const syncMutation = useSyncMpMaterials();
   const uploadMutation = useUploadMpMaterial();
 
-  const ACCEPT_MAP: Record<MpMaterialType, string> = { image: 'image/*', thumb: 'image/*', voice: 'audio/*', video: 'video/*' };
+  const ACCEPT_MAP: Record<MpMaterialType, string> = {
+    image: 'image/*',
+    thumb: 'image/*',
+    voice: 'audio/*',
+    video: 'video/*',
+  };
 
   const handleSync = async () => {
     if (!currentId) return;
@@ -70,17 +75,37 @@ export default function MpMaterialsPage() {
 
   const columns = [
     {
-      title: '预览', dataIndex: 'url', width: 90,
-      render: (v: string | null, r: MpMaterial) => (
-        (r.type === 'image' || r.type === 'thumb') && v
-          ? <img src={v} alt={r.name} style={{ width: 56, height: 42, objectFit: 'cover', borderRadius: 'var(--semi-border-radius-small)', border: '1px solid var(--semi-color-border)' }} />
-          : <Tag type="light">{MP_MATERIAL_TYPE_LABELS[r.type]}</Tag>
-      ),
+      title: '预览',
+      dataIndex: 'url',
+      width: 90,
+      render: (v: string | null, r: MpMaterial) =>
+        (r.type === 'image' || r.type === 'thumb') && v ? (
+          <img
+            src={v}
+            alt={r.name}
+            style={{
+              width: 56,
+              height: 42,
+              objectFit: 'cover',
+              borderRadius: 'var(--semi-border-radius-small)',
+              border: '1px solid var(--semi-color-border)',
+            }}
+          />
+        ) : (
+          <Tag type="light">{MP_MATERIAL_TYPE_LABELS[r.type]}</Tag>
+        ),
     },
     { title: '名称', dataIndex: 'name', ...sortColumn('name'), minWidth: 180, render: renderEllipsis },
     { title: '类型', dataIndex: 'type', width: 90, render: (v: MpMaterialType) => MP_MATERIAL_TYPE_LABELS[v] },
     { title: '微信 MediaID', dataIndex: 'wechatMediaId', width: 200, render: (v: string | null) => v || '— 未同步' },
-    { title: '大小', dataIndex: 'fileSize', ...sortColumn('fileSize'), width: 100, align: 'right' as const, render: (v: number | null) => (v == null ? EMPTY_PLACEHOLDER : formatBytes(v)) },
+    {
+      title: '大小',
+      dataIndex: 'fileSize',
+      ...sortColumn('fileSize'),
+      width: 100,
+      align: 'right' as const,
+      render: (v: number | null) => (v == null ? EMPTY_PLACEHOLDER : formatBytes(v)),
+    },
     { ...createdAtColumn, ...sortColumn('createdAt') },
     createOperationColumn<MpMaterial>({
       width: 170,
@@ -98,19 +123,44 @@ export default function MpMaterialsPage() {
   ];
 
   const syncButton = can('mp:material:sync') ? (
-    <Button icon={<RefreshCw size={14} />} loading={syncMutation.isPending} disabled={!currentId} onClick={() => void handleSync()}>从微信同步</Button>
+    <Button
+      icon={<RefreshCw size={14} />}
+      loading={syncMutation.isPending}
+      disabled={!currentId}
+      onClick={() => void handleSync()}
+    >
+      从微信同步
+    </Button>
   ) : null;
   const uploadButton = can('mp:material:create') ? (
-    <Button icon={<UploadCloud size={14} />} disabled={!currentId} onClick={() => { setUploadType('image'); setUploadName(''); setUploadVisible(true); }}>上传素材</Button>
+    <Button
+      icon={<UploadCloud size={14} />}
+      disabled={!currentId}
+      onClick={() => {
+        setUploadType('image');
+        setUploadName('');
+        setUploadVisible(true);
+      }}
+    >
+      上传素材
+    </Button>
   ) : null;
-  const materialActions = syncButton || uploadButton ? <>{syncButton}{uploadButton}</> : null;
+  const materialActions =
+    syncButton || uploadButton ? (
+      <>
+        {syncButton}
+        {uploadButton}
+      </>
+    ) : null;
 
   return (
     <div className="page-container">
       <ListSearchToolbar
         page={page}
         filters={['keyword', 'type']}
-        extraFilters={<MpAccountSwitcher accounts={accounts} value={currentId} onChange={setCurrentId} loading={accountsLoading} />}
+        extraFilters={
+          <MpAccountSwitcher accounts={accounts} value={currentId} onChange={setCurrentId} loading={accountsLoading} />
+        }
         create={<CreateButton permission="mp:material:create" onClick={modal.openCreate} disabled={!currentId} />}
         actions={materialActions}
         filterTitle="素材筛选"
@@ -119,30 +169,52 @@ export default function MpMaterialsPage() {
 
       <MpAccountRequiredBanner loading={accountsLoading} accountCount={accounts.length} />
 
-      <ConfigurableTable columns={columns}
-        onChange={(change) => changeSort(change, page.resetPage)}
-        {...tableProps}
-      />
+      <ConfigurableTable columns={columns} onChange={(change) => changeSort(change, page.resetPage)} {...tableProps} />
 
       <EditFormModal modal={modal} title={modal.isEdit ? '重命名素材' : '新增素材'} width={520}>
         {!modal.isEdit && (
           <Form.Select field="type" label="素材类型" style={{ width: '100%' }} optionList={MP_MATERIAL_TYPE_OPTIONS} />
         )}
-        <Form.Input field="name" label="素材名称" placeholder="请输入素材名称" rules={[{ required: true, message: '请输入素材名称' }]} />
-        {!modal.isEdit && (
-          <Form.Input field="url" label="素材URL" placeholder="图片/媒体可访问 URL（选填）" />
-        )}
+        <Form.Input
+          field="name"
+          label="素材名称"
+          placeholder="请输入素材名称"
+          rules={[{ required: true, message: '请输入素材名称' }]}
+        />
+        {!modal.isEdit && <Form.Input field="url" label="素材URL" placeholder="图片/媒体可访问 URL（选填）" />}
       </EditFormModal>
 
-      <Modal title="上传素材到微信" visible={uploadVisible} closeOnEsc footer={null} onCancel={() => setUploadVisible(false)} width={520}>
+      <Modal
+        title="上传素材到微信"
+        visible={uploadVisible}
+        closeOnEsc
+        footer={null}
+        onCancel={() => setUploadVisible(false)}
+        width={520}
+      >
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14, paddingTop: 4 }}>
           <div>
-            <Typography.Text type="secondary" size="small">素材类型</Typography.Text>
-            <Select style={{ width: '100%', marginTop: 4 }} value={uploadType} onChange={(v) => setUploadType(v as MpMaterialType)} optionList={MP_MATERIAL_TYPE_OPTIONS} />
+            <Typography.Text type="secondary" size="small">
+              素材类型
+            </Typography.Text>
+            <Select
+              style={{ width: '100%', marginTop: 4 }}
+              value={uploadType}
+              onChange={(v) => setUploadType(v as MpMaterialType)}
+              optionList={MP_MATERIAL_TYPE_OPTIONS}
+            />
           </div>
           <div>
-            <Typography.Text type="secondary" size="small">素材名称（选填，默认取文件名）</Typography.Text>
-            <Input style={{ marginTop: 4 }} value={uploadName} onChange={setUploadName} placeholder="请输入素材名称" maxLength={200} />
+            <Typography.Text type="secondary" size="small">
+              素材名称（选填，默认取文件名）
+            </Typography.Text>
+            <Input
+              style={{ marginTop: 4 }}
+              value={uploadName}
+              onChange={setUploadName}
+              placeholder="请输入素材名称"
+              maxLength={200}
+            />
           </div>
           <Upload
             action=""
@@ -160,7 +232,10 @@ export default function MpMaterialsPage() {
                 formData.append('type', uploadType);
                 if (uploadName) formData.append('name', uploadName);
                 if (uploadType === 'video' && uploadName) formData.append('title', uploadName);
-                await uploadMutation.mutateAsync({ formData, onProgress: (percent) => onProgress?.({ total: 100, loaded: percent }) });
+                await uploadMutation.mutateAsync({
+                  formData,
+                  onProgress: (percent) => onProgress?.({ total: 100, loaded: percent }),
+                });
                 Toast.success('上传成功');
                 setUploadVisible(false);
                 onSuccess?.({});

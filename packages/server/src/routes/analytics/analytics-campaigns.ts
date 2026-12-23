@@ -5,7 +5,15 @@ import { okBody, validationHook } from '../../lib/openapi-schemas';
 
 import { mapAsyncTask } from '../../lib/task-center';
 import { lazyService } from '../../lib/lazy-service';
-const { listCampaigns, createCampaign, updateCampaign, deleteCampaign, executeCampaign, previewCampaign, listCampaignDeliveries } = lazyService(() => import('../../services/analytics/analytics-campaigns.service'));
+const {
+  listCampaigns,
+  createCampaign,
+  updateCampaign,
+  deleteCampaign,
+  executeCampaign,
+  previewCampaign,
+  listCampaignDeliveries,
+} = lazyService(() => import('../../services/analytics/analytics-campaigns.service'));
 
 const r = new OpenAPIHono({ defaultHook: validationHook });
 
@@ -18,7 +26,8 @@ const campaignCreateRoute = defineContractRoute(analyticsCampaignContract.create
 });
 
 const campaignUpdateRoute = defineContractRoute(analyticsCampaignContract.updateCampaign, {
-  handler: async (c) => c.json(okBody(await updateCampaign(c.req.valid('param').id, c.req.valid('json')), '更新成功'), 200),
+  handler: async (c) =>
+    c.json(okBody(await updateCampaign(c.req.valid('param').id, c.req.valid('json')), '更新成功'), 200),
 });
 
 const campaignDeleteRoute = defineContractRoute(analyticsCampaignContract.removeCampaign, {
@@ -29,7 +38,14 @@ const campaignDeleteRoute = defineContractRoute(analyticsCampaignContract.remove
 });
 
 const campaignExecuteRoute = defineContractRoute(analyticsCampaignContract.executeCampaign, {
-  handler: async (c) => c.json(okBody(mapAsyncTask(await executeCampaign(c.req.valid('param').id, c.req.valid('json'))), '任务已提交，可在任务中心查看进度'), 200),
+  handler: async (c) =>
+    c.json(
+      okBody(
+        mapAsyncTask(await executeCampaign(c.req.valid('param').id, c.req.valid('json'))),
+        '任务已提交，可在任务中心查看进度',
+      ),
+      200,
+    ),
 });
 
 const campaignPreviewRoute = defineContractRoute(analyticsCampaignContract.previewCampaign, {
@@ -37,7 +53,8 @@ const campaignPreviewRoute = defineContractRoute(analyticsCampaignContract.previ
 });
 
 const campaignDeliveriesRoute = defineContractRoute(analyticsCampaignContract.campaignDeliveries, {
-  handler: async (c) => c.json(okBody(await listCampaignDeliveries(c.req.valid('param').id, c.req.valid('query'))), 200),
+  handler: async (c) =>
+    c.json(okBody(await listCampaignDeliveries(c.req.valid('param').id, c.req.valid('query'))), 200),
 });
 
 r.openapiRoutes([

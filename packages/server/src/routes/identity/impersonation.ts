@@ -8,7 +8,9 @@ import { okBody, validationHook } from '../../lib/openapi-schemas';
 
 import { mountCrud } from '../_crud';
 import { lazyService } from '../../lib/lazy-service';
-const { endImpersonation, forceEndImpersonation, listImpersonationSessions, startImpersonation } = lazyService(() => import('../../services/identity/impersonation.service'));
+const { endImpersonation, forceEndImpersonation, listImpersonationSessions, startImpersonation } = lazyService(
+  () => import('../../services/identity/impersonation.service'),
+);
 
 // 权限 / 审计已在契约 access / audit 上声明，门禁由 defineContractRoute 装配；路由只剩 handler
 const impersonationRouter = new OpenAPIHono({ defaultHook: validationHook });
@@ -36,6 +38,10 @@ const forceEndRoute = defineContractRoute(impersonationContract.forceEnd, {
   },
 });
 
-mountCrud(impersonationRouter, impersonationContract, { list: listImpersonationSessions }, {}, [startRoute, endRoute, forceEndRoute]);
+mountCrud(impersonationRouter, impersonationContract, { list: listImpersonationSessions }, {}, [
+  startRoute,
+  endRoute,
+  forceEndRoute,
+]);
 
 export default impersonationRouter;

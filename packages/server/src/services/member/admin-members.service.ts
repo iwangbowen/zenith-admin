@@ -8,7 +8,19 @@ import { hashPassword } from '../../lib/password';
 import { and, asc, desc, eq, lte, inArray, isNull, or, count, sql, type SQL } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import { db } from '../../db';
-import { members, memberLevels, memberPointAccounts, memberWallets, memberPointTransactions, memberWalletTransactions, memberCoupons, memberLoginLogs, memberTagBindings, memberCheckins, mpFans } from '../../db/schema';
+import {
+  members,
+  memberLevels,
+  memberPointAccounts,
+  memberWallets,
+  memberPointTransactions,
+  memberWalletTransactions,
+  memberCoupons,
+  memberLoginLogs,
+  memberTagBindings,
+  memberCheckins,
+  mpFans,
+} from '../../db/schema';
 import type { MemberRow } from '../../db/schema';
 import { mapMember, ensureMemberExists } from './member-auth.service';
 import { forceLogoutAllByMember } from '../../lib/member-session-manager';
@@ -27,7 +39,12 @@ import { currentUser } from '../../lib/context';
 import { tenantCondition } from '../../lib/tenant';
 import { getDataScopeCondition } from '../../lib/data-scope';
 
-export function buildMemberWhere(q: { keyword?: string; status?: MemberStatus; levelId?: number; tagId?: number }): SQL | undefined {
+export function buildMemberWhere(q: {
+  keyword?: string;
+  status?: MemberStatus;
+  levelId?: number;
+  tagId?: number;
+}): SQL | undefined {
   // 软删除的会员对列表/下拉/导出一律不可见
   return buildWhere(
     isNull(members.deletedAt),
@@ -37,7 +54,10 @@ export function buildMemberWhere(q: { keyword?: string; status?: MemberStatus; l
     q.tagId
       ? inArray(
           members.id,
-          db.select({ id: memberTagBindings.memberId }).from(memberTagBindings).where(eq(memberTagBindings.tagId, q.tagId)),
+          db
+            .select({ id: memberTagBindings.memberId })
+            .from(memberTagBindings)
+            .where(eq(memberTagBindings.tagId, q.tagId)),
         )
       : undefined,
   );
@@ -77,13 +97,14 @@ export async function listMembers(q: QueryOutputOf<typeof memberContract.list>) 
     page: q.page,
     pageSize: q.pageSize,
     count: () => db.$count(members, where),
-    rows: () => db.query.members.findMany({
-      where,
-      with: memberRelationSelect,
-      orderBy,
-      limit: q.pageSize,
-      offset: pageOffset(q.page, q.pageSize),
-    }),
+    rows: () =>
+      db.query.members.findMany({
+        where,
+        with: memberRelationSelect,
+        orderBy,
+        limit: q.pageSize,
+        offset: pageOffset(q.page, q.pageSize),
+      }),
     map: (r) =>
       mapMember(r, {
         levelName: r.level?.name ?? null,
@@ -226,10 +247,14 @@ export interface AdminUpdateMemberInput {
 
 /** 手动指定等级时抬升成长值至该等级门槛，避免下一次成长值变动触发自动定级时被回退 */
 async function raiseGrowthToLevelThreshold(ids: number[], levelId: number): Promise<void> {
-  const [lvl] = await db.select({ growthThreshold: memberLevels.growthThreshold })
-    .from(memberLevels).where(eq(memberLevels.id, levelId)).limit(1);
+  const [lvl] = await db
+    .select({ growthThreshold: memberLevels.growthThreshold })
+    .from(memberLevels)
+    .where(eq(memberLevels.id, levelId))
+    .limit(1);
   if (!lvl || lvl.growthThreshold <= 0) return;
-  await db.update(members)
+  await db
+    .update(members)
     .set({ growthValue: sql`GREATEST(${members.growthValue}, ${lvl.growthThreshold})` })
     .where(and(inArray(members.id, ids), isNull(members.deletedAt)));
 }
@@ -286,7 +311,9 @@ export async function resetMemberPasswordByAdmin(id: number, newPassword: string
 // ─── 批量操作 ─────────────────────────────────────────────────────────────────
 export async function batchSetMemberStatus(ids: number[], status: MemberStatus): Promise<number> {
   if (ids.length === 0) return 0;
-  const updated = await db.update(members).set({ status })
+  const updated = await db
+    .update(members)
+    .set({ status })
     .where(and(inArray(members.id, ids), isNull(members.deletedAt)))
     .returning({ id: members.id });
   if (status !== 'active') {
@@ -297,11 +324,16 @@ export async function batchSetMemberStatus(ids: number[], status: MemberStatus):
 
 export async function batchSetMemberLevel(ids: number[], levelId: number | null): Promise<number> {
   if (ids.length === 0) return 0;
-  const updated = await db.update(members).set({ levelId })
+  const updated = await db
+    .update(members)
+    .set({ levelId })
     .where(and(inArray(members.id, ids), isNull(members.deletedAt)))
     .returning({ id: members.id });
   if (typeof levelId === 'number' && updated.length > 0) {
-    await raiseGrowthToLevelThreshold(updated.map((r) => r.id), levelId);
+    await raiseGrowthToLevelThreshold(
+      updated.map((r) => r.id),
+      levelId,
+    );
   }
   return updated.length;
 }
@@ -312,7 +344,11 @@ export async function getMemberOverview(id: number) {
   const visibility = buildWhere(
     isNull(members.deletedAt),
     tenantCondition(members, user),
-    await getDataScopeCondition({ currentUserId: user.userId, ownerColumn: members.createdBy, permissions: ['member:member:list'] }),
+    await getDataScopeCondition({
+      currentUserId: user.userId,
+      ownerColumn: members.createdBy,
+      permissions: ['member:member:list'],
+    }),
   );
   const row = await db.query.members.findFirst({
     where: and(eq(members.id, id), visibility),
@@ -320,32 +356,56 @@ export async function getMemberOverview(id: number) {
   });
   const member = requireRow(row, '会员不存在');
 
-  const [pointAcc, wallet, recentPointRows, recentWalletRows, recentLoginRows, activeCouponCount, loginLogCount, checkinTotal, mpFanRows, inviterRow, invitedCount] =
-    await Promise.all([
-      ensurePointAccount(id),
-      ensureWallet(id),
-      db.select().from(memberPointTransactions)
-        .where(eq(memberPointTransactions.memberId, id))
-        .orderBy(desc(memberPointTransactions.id))
-        .limit(5),
-      db.select().from(memberWalletTransactions)
-        .where(eq(memberWalletTransactions.memberId, id))
-        .orderBy(desc(memberWalletTransactions.id))
-        .limit(5),
-      db.select().from(memberLoginLogs)
-        .where(eq(memberLoginLogs.memberId, id))
-        .orderBy(desc(memberLoginLogs.createdAt))
-        .limit(5),
-      db.$count(memberCoupons, and(eq(memberCoupons.memberId, id), eq(memberCoupons.status, 'unused'))),
-      db.$count(memberLoginLogs, eq(memberLoginLogs.memberId, id)),
-      db.$count(memberCheckins, eq(memberCheckins.memberId, id)),
-      db.select({ id: mpFans.id, nickname: mpFans.nickname, openid: mpFans.openid })
-        .from(mpFans).where(eq(mpFans.memberId, id)).limit(5),
-      member.invitedBy
-        ? db.select({ id: members.id, nickname: members.nickname }).from(members).where(and(eq(members.id, member.invitedBy), visibility)).limit(1)
-        : Promise.resolve([]),
-      db.$count(members, and(eq(members.invitedBy, id), visibility)),
-    ]);
+  const [
+    pointAcc,
+    wallet,
+    recentPointRows,
+    recentWalletRows,
+    recentLoginRows,
+    activeCouponCount,
+    loginLogCount,
+    checkinTotal,
+    mpFanRows,
+    inviterRow,
+    invitedCount,
+  ] = await Promise.all([
+    ensurePointAccount(id),
+    ensureWallet(id),
+    db
+      .select()
+      .from(memberPointTransactions)
+      .where(eq(memberPointTransactions.memberId, id))
+      .orderBy(desc(memberPointTransactions.id))
+      .limit(5),
+    db
+      .select()
+      .from(memberWalletTransactions)
+      .where(eq(memberWalletTransactions.memberId, id))
+      .orderBy(desc(memberWalletTransactions.id))
+      .limit(5),
+    db
+      .select()
+      .from(memberLoginLogs)
+      .where(eq(memberLoginLogs.memberId, id))
+      .orderBy(desc(memberLoginLogs.createdAt))
+      .limit(5),
+    db.$count(memberCoupons, and(eq(memberCoupons.memberId, id), eq(memberCoupons.status, 'unused'))),
+    db.$count(memberLoginLogs, eq(memberLoginLogs.memberId, id)),
+    db.$count(memberCheckins, eq(memberCheckins.memberId, id)),
+    db
+      .select({ id: mpFans.id, nickname: mpFans.nickname, openid: mpFans.openid })
+      .from(mpFans)
+      .where(eq(mpFans.memberId, id))
+      .limit(5),
+    member.invitedBy
+      ? db
+          .select({ id: members.id, nickname: members.nickname })
+          .from(members)
+          .where(and(eq(members.id, member.invitedBy), visibility))
+          .limit(1)
+      : Promise.resolve([]),
+    db.$count(members, and(eq(members.invitedBy, id), visibility)),
+  ]);
 
   return {
     member: mapMember(member, {
@@ -423,31 +483,44 @@ export async function listMemberLoginLogs(q: MemberLoginLogQuery) {
   return buildListResult({
     page: q.page,
     pageSize: q.pageSize,
-    count: () => db.select({ value: count() })
-      .from(memberLoginLogs)
-      .leftJoin(members, eq(members.id, memberLoginLogs.memberId))
-      .where(where)
-      .then((r) => r[0]?.value ?? 0),
-    rows: () => withPagination(db.select({
-      id: memberLoginLogs.id,
-      memberId: memberLoginLogs.memberId,
-      memberNickname: members.nickname,
-      ip: memberLoginLogs.ip,
-      location: memberLoginLogs.location,
-      browser: memberLoginLogs.browser,
-      os: memberLoginLogs.os,
-      userAgent: memberLoginLogs.userAgent,
-      status: memberLoginLogs.status,
-      message: memberLoginLogs.message,
-      createdAt: memberLoginLogs.createdAt,
-    })
-      .from(memberLoginLogs)
-      .leftJoin(members, eq(members.id, memberLoginLogs.memberId))
-      .where(where)
-      .orderBy(...(q.sortBy
-        ? [q.sortOrder === 'asc' ? asc(memberLoginLogs[q.sortBy]) : desc(memberLoginLogs[q.sortBy]), desc(memberLoginLogs.id)]
-        : [desc(memberLoginLogs.createdAt)]))
-      .$dynamic(), q.page, q.pageSize),
+    count: () =>
+      db
+        .select({ value: count() })
+        .from(memberLoginLogs)
+        .leftJoin(members, eq(members.id, memberLoginLogs.memberId))
+        .where(where)
+        .then((r) => r[0]?.value ?? 0),
+    rows: () =>
+      withPagination(
+        db
+          .select({
+            id: memberLoginLogs.id,
+            memberId: memberLoginLogs.memberId,
+            memberNickname: members.nickname,
+            ip: memberLoginLogs.ip,
+            location: memberLoginLogs.location,
+            browser: memberLoginLogs.browser,
+            os: memberLoginLogs.os,
+            userAgent: memberLoginLogs.userAgent,
+            status: memberLoginLogs.status,
+            message: memberLoginLogs.message,
+            createdAt: memberLoginLogs.createdAt,
+          })
+          .from(memberLoginLogs)
+          .leftJoin(members, eq(members.id, memberLoginLogs.memberId))
+          .where(where)
+          .orderBy(
+            ...(q.sortBy
+              ? [
+                  q.sortOrder === 'asc' ? asc(memberLoginLogs[q.sortBy]) : desc(memberLoginLogs[q.sortBy]),
+                  desc(memberLoginLogs.id),
+                ]
+              : [desc(memberLoginLogs.createdAt)]),
+          )
+          .$dynamic(),
+        q.page,
+        q.pageSize,
+      ),
     map: mapMemberLoginLog,
   });
 }

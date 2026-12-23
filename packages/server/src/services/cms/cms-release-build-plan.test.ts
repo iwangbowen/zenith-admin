@@ -10,7 +10,9 @@ import { cmsStaticBuildResumeAfterKey, reportCmsStaticBuildProgress } from './cm
 
 describe('CMS release build progress', () => {
   it('restores the static build cursor from a saved task checkpoint', () => {
-    expect(cmsStaticBuildResumeAfterKey({ phase: 'content', lastKey: '~site|2|000000000003', lastId: 3 })).toBe('~site|2|000000000003');
+    expect(cmsStaticBuildResumeAfterKey({ phase: 'content', lastKey: '~site|2|000000000003', lastId: 3 })).toBe(
+      '~site|2|000000000003',
+    );
     expect(cmsStaticBuildResumeAfterKey(null)).toBeNull();
     expect(cmsStaticBuildResumeAfterKey({ phase: 'home' })).toBeNull();
   });

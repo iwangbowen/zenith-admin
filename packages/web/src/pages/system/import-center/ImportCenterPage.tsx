@@ -68,9 +68,16 @@ export default function ImportCenterPage() {
   const [activeTab, setActiveTab] = useUrlTabState(['list', 'stats'] as const, 'list');
   const { sort, sortColumn, changeSort } = useServerTableSort(asyncTaskSortFields);
   const {
-    page, pageSize, resetPage, buildPagination,
-    bind, bindKeyword, submittedParams, searchVersion,
-    handleSearch, handleReset,
+    page,
+    pageSize,
+    resetPage,
+    buildPagination,
+    bind,
+    bindKeyword,
+    submittedParams,
+    searchVersion,
+    handleSearch,
+    handleReset,
   } = useListSearch<SearchParams>({ defaults: defaultSearchParams, listKey: asyncTaskKeys.lists });
 
   const [newImportVisible, setNewImportVisible] = useState(false);
@@ -105,9 +112,20 @@ export default function ImportCenterPage() {
 
   const columns: ColumnProps<AsyncTask>[] = [
     { title: 'ID', dataIndex: 'id', width: 70 },
-    { title: '任务', dataIndex: 'title', minWidth: 280, ellipsis: { showTitle: false }, render: (v: string) => <Text ellipsis={{ showTooltip: true }} style={{ maxWidth: '100%' }}>{v}</Text> },
     {
-      title: '实体', width: 110,
+      title: '任务',
+      dataIndex: 'title',
+      minWidth: 280,
+      ellipsis: { showTitle: false },
+      render: (v: string) => (
+        <Text ellipsis={{ showTooltip: true }} style={{ maxWidth: '100%' }}>
+          {v}
+        </Text>
+      ),
+    },
+    {
+      title: '实体',
+      width: 110,
       render: (_: unknown, r: AsyncTask) => {
         const { entity } = parsePayload(r);
         if (!entity) return EMPTY_PLACEHOLDER;
@@ -115,20 +133,35 @@ export default function ImportCenterPage() {
       },
     },
     {
-      title: '模式', width: 80,
-      render: (_: unknown, r: AsyncTask) => parsePayload(r).dryRun
-        ? <Tag size="small" color="orange">预检</Tag>
-        : <Tag size="small" color="light-blue">导入</Tag>,
+      title: '模式',
+      width: 80,
+      render: (_: unknown, r: AsyncTask) =>
+        parsePayload(r).dryRun ? (
+          <Tag size="small" color="orange">
+            预检
+          </Tag>
+        ) : (
+          <Tag size="small" color="light-blue">
+            导入
+          </Tag>
+        ),
     },
     {
-      title: '状态', dataIndex: 'status', width: 90,
+      title: '状态',
+      dataIndex: 'status',
+      width: 90,
       render: (v: AsyncTask['status']) => {
         const meta = TASK_STATUS_META[v] ?? { label: v, color: 'grey' as const };
-        return <Tag size="small" color={meta.color as 'grey'}>{meta.label}</Tag>;
+        return (
+          <Tag size="small" color={meta.color as 'grey'}>
+            {meta.label}
+          </Tag>
+        );
       },
     },
     {
-      title: '进度', width: 220,
+      title: '进度',
+      width: 220,
       render: (_: unknown, r: AsyncTask) => <AsyncTaskProgress task={r} noteDisplay="tooltip" />,
     },
     { title: '提交人', dataIndex: 'createdByName', width: 110, render: (v: string | null) => v ?? EMPTY_PLACEHOLDER },
@@ -160,27 +193,21 @@ export default function ImportCenterPage() {
       >
         <Tabs.TabPane tab="导入记录" itemKey="list">
           <ListSearchToolbar
-            keyword={(
-              <KeywordInput
-                placeholder="搜索任务名/文件名"
-                {...bindKeyword('keyword')}
-                width={220}
-              />
-            )}
-            filters={(
+            keyword={<KeywordInput placeholder="搜索任务名/文件名" {...bindKeyword('keyword')} width={220} />}
+            filters={
               <>
                 <FilterSelect
                   placeholder="全部导入实体"
-                  groups={entityOptions.map(([module, items]) => ({ label: module, items: items.map((e) => ({ value: e.entity, label: e.title })) }))}
+                  groups={entityOptions.map(([module, items]) => ({
+                    label: module,
+                    items: items.map((e) => ({ value: e.entity, label: e.title })),
+                  }))}
                   {...bind('entity')}
                   width={160}
                 />
-                <StatusSelect
-                  items={statusOptions}
-                  {...bind('status')}
-                />
+                <StatusSelect items={statusOptions} {...bind('status')} />
               </>
-            )}
+            }
             onSearch={handleSearch}
             onReset={handleReset}
             create={<CreateButton onClick={() => setNewImportVisible(true)}>新建导入</CreateButton>}
@@ -189,7 +216,12 @@ export default function ImportCenterPage() {
           <ConfigurableTable
             columns={columns}
             onChange={(change) => changeSort(change, resetPage)}
-            {...listTableProps(listQuery, { pagination: buildPagination, empty: '暂无导入记录，点击「新建导入」开始', loadingMode: 'initial', manualLoading })}
+            {...listTableProps(listQuery, {
+              pagination: buildPagination,
+              empty: '暂无导入记录，点击「新建导入」开始',
+              loadingMode: 'initial',
+              manualLoading,
+            })}
           />
         </Tabs.TabPane>
 

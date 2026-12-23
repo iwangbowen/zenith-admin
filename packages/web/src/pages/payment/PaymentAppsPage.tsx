@@ -8,9 +8,22 @@ import { useEditModal } from '@/hooks/useEditModal';
 import { useAllPaymentChannelConfigsLookup } from '@/hooks/queries/payment-channels';
 import { useDeletePaymentApp, usePaymentAppList, useSavePaymentApp } from '@/hooks/queries/payment-apps';
 import { useOpenAppOptions } from '@/hooks/queries/open-platform';
-import { EMPTY_PLACEHOLDER, copyableNoColumn, createdAtColumn, renderEllipsis, renderEnabledStatusTag, useServerTableSort } from '@/utils/table-columns';
+import {
+  EMPTY_PLACEHOLDER,
+  copyableNoColumn,
+  createdAtColumn,
+  renderEllipsis,
+  renderEnabledStatusTag,
+  useServerTableSort,
+} from '@/utils/table-columns';
 import { paymentAppSortFields } from '@zenith/shared/payment';
-import { paymentAppContract, type CreatePaymentAppInput, type PaymentApp, type PaymentChannel, type PaymentChannelConfig } from '@zenith/shared/payment';
+import {
+  paymentAppContract,
+  type CreatePaymentAppInput,
+  type PaymentApp,
+  type PaymentChannel,
+  type PaymentChannelConfig,
+} from '@zenith/shared/payment';
 import { useDictItems } from '@/hooks/useDictItems';
 import { CreateButton } from '@/components/toolbar-controls';
 import { deleteAction, ListSearchToolbar } from '@/components/list-page';
@@ -26,9 +39,19 @@ interface AppFormValues {
   remark?: string;
 }
 
-function channelOptions(configs: PaymentChannelConfig[], channel: PaymentChannel, environment: PaymentApp['environment'] | null) {
+function channelOptions(
+  configs: PaymentChannelConfig[],
+  channel: PaymentChannel,
+  environment: PaymentApp['environment'] | null,
+) {
   return configs
-    .filter((item) => item.channel === channel && item.status === 'enabled' && environment != null && item.sandbox === (environment === 'sandbox'))
+    .filter(
+      (item) =>
+        item.channel === channel &&
+        item.status === 'enabled' &&
+        environment != null &&
+        item.sandbox === (environment === 'sandbox'),
+    )
     .map((item) => ({ value: item.id, label: item.name }));
 }
 
@@ -73,17 +96,24 @@ export default function PaymentAppsPage() {
   const openClientQuery = useOpenAppOptions({ enabled: modal.visible && !modal.isEdit });
   const deleteMutation = useDeletePaymentApp();
   const eligibleOpenClients = useMemo(
-    () => (openClientQuery.data ?? []).filter((client) => client.reviewStatus === 'approved' && !client.isPublic && client.signEnabled),
+    () =>
+      (openClientQuery.data ?? []).filter(
+        (client) => client.reviewStatus === 'approved' && !client.isPublic && client.signEnabled,
+      ),
     [openClientQuery.data],
   );
   const openClientOptions = useMemo(
-    () => eligibleOpenClients.map((client) => ({
-      value: client.id,
-      label: `${client.name} · ${client.clientId} · ${client.environment === 'sandbox' ? '沙箱' : '生产'}`,
-    })),
+    () =>
+      eligibleOpenClients.map((client) => ({
+        value: client.id,
+        label: `${client.name} · ${client.clientId} · ${client.environment === 'sandbox' ? '沙箱' : '生产'}`,
+      })),
     [eligibleOpenClients],
   );
-  const openClientById = useMemo(() => new Map(eligibleOpenClients.map((client) => [client.id, client])), [eligibleOpenClients]);
+  const openClientById = useMemo(
+    () => new Map(eligibleOpenClients.map((client) => [client.id, client])),
+    [eligibleOpenClients],
+  );
   const channelSelectOptions = useMemo(() => {
     const configs = channelLookupQuery.data ?? [];
     return {
@@ -107,7 +137,14 @@ export default function PaymentAppsPage() {
     { title: '应用名称', dataIndex: 'name', minWidth: 180, ...sortColumn('name'), render: renderEllipsis },
     { title: '开放客户端', dataIndex: 'openClientName', width: 180, render: renderEllipsis },
     copyableNoColumn('Client ID', 'openClientKey', { width: 260 }),
-    { title: '环境', dataIndex: 'environment', width: 90, render: (v: PaymentApp['environment']) => <Tag color={v === 'sandbox' ? 'orange' : 'blue'}>{v === 'sandbox' ? '沙箱' : '生产'}</Tag> },
+    {
+      title: '环境',
+      dataIndex: 'environment',
+      width: 90,
+      render: (v: PaymentApp['environment']) => (
+        <Tag color={v === 'sandbox' ? 'orange' : 'blue'}>{v === 'sandbox' ? '沙箱' : '生产'}</Tag>
+      ),
+    },
     { title: '微信配置', dataIndex: 'wechatConfigName', width: 160, render: renderEllipsis },
     { title: '支付宝配置', dataIndex: 'alipayConfigName', width: 160, render: renderEllipsis },
     { title: '云闪付配置', dataIndex: 'unionpayConfigName', width: 160, render: renderEllipsis },
@@ -116,22 +153,29 @@ export default function PaymentAppsPage() {
     { title: '状态', dataIndex: 'status', width: 90, fixed: 'right', render: renderEnabledStatusTag },
     createOperationColumn<PaymentApp>({
       width: 150,
-      actions: (r) => canManage ? [
-        { key: 'edit', label: '编辑', onClick: () => openEdit(r) },
-        // oxlint-disable-next-line eslint-js/no-restricted-syntax -- 按权限条件拼装的动作数组，保留 createOperationColumn
-        deleteAction({
-          title: '确定要删除吗？',
-          content: `删除应用「${r.name}」后不可恢复`,
-          run: () => deleteMutation.mutateAsync([r.id]),
-        }),
-      ] : [],
+      actions: (r) =>
+        canManage
+          ? [
+              { key: 'edit', label: '编辑', onClick: () => openEdit(r) },
+              // oxlint-disable-next-line eslint-js/no-restricted-syntax -- 按权限条件拼装的动作数组，保留 createOperationColumn
+              deleteAction({
+                title: '确定要删除吗？',
+                content: `删除应用「${r.name}」后不可恢复`,
+                run: () => deleteMutation.mutateAsync([r.id]),
+              }),
+            ]
+          : [],
     }),
   ];
 
   return (
     <div className="page-container">
-      <Banner type="info" closeIcon={null} style={{ marginBottom: 12 }}
-        description="支付应用绑定已审核的 Open OAuth 客户端，并按客户端环境路由同环境商户配置" />
+      <Banner
+        type="info"
+        closeIcon={null}
+        style={{ marginBottom: 12 }}
+        description="支付应用绑定已审核的 Open OAuth 客户端，并按客户端环境路由同环境商户配置"
+      />
       <ListSearchToolbar
         page={page}
         filters={['keyword', 'status']}
@@ -147,7 +191,12 @@ export default function PaymentAppsPage() {
       />
 
       <EditFormModal modal={modal} width={620}>
-        <Form.Input field="name" label="应用名称" placeholder="如：官网商城" rules={[{ required: true, message: '应用名称不能为空' }]} />
+        <Form.Input
+          field="name"
+          label="应用名称"
+          placeholder="如：官网商城"
+          rules={[{ required: true, message: '应用名称不能为空' }]}
+        />
         {modal.isEdit ? (
           <Form.Slot label="开放客户端">
             {modal.editing ? `${modal.editing.openClientName} · ${modal.editing.openClientKey}` : EMPTY_PLACEHOLDER}
@@ -169,10 +218,37 @@ export default function PaymentAppsPage() {
             rules={[{ required: true, message: '请选择已审核的开放客户端' }]}
           />
         )}
-        <Form.Select field="wechatConfigId" label="微信配置" style={{ width: '100%' }} optionList={channelSelectOptions.wechat} showClear placeholder="可选" />
-        <Form.Select field="alipayConfigId" label="支付宝配置" style={{ width: '100%' }} optionList={channelSelectOptions.alipay} showClear placeholder="可选" />
-        <Form.Select field="unionpayConfigId" label="云闪付配置" style={{ width: '100%' }} optionList={channelSelectOptions.unionpay} showClear placeholder="可选" />
-        <Form.Select field="status" label="状态" style={{ width: '100%' }} optionList={statusOptions} rules={[{ required: true, message: '请选择状态' }]} />
+        <Form.Select
+          field="wechatConfigId"
+          label="微信配置"
+          style={{ width: '100%' }}
+          optionList={channelSelectOptions.wechat}
+          showClear
+          placeholder="可选"
+        />
+        <Form.Select
+          field="alipayConfigId"
+          label="支付宝配置"
+          style={{ width: '100%' }}
+          optionList={channelSelectOptions.alipay}
+          showClear
+          placeholder="可选"
+        />
+        <Form.Select
+          field="unionpayConfigId"
+          label="云闪付配置"
+          style={{ width: '100%' }}
+          optionList={channelSelectOptions.unionpay}
+          showClear
+          placeholder="可选"
+        />
+        <Form.Select
+          field="status"
+          label="状态"
+          style={{ width: '100%' }}
+          optionList={statusOptions}
+          rules={[{ required: true, message: '请选择状态' }]}
+        />
         <Form.TextArea field="remark" label="备注" autosize rows={1} placeholder="可选" />
       </EditFormModal>
     </div>

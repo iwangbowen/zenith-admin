@@ -21,7 +21,11 @@ export function useEnabledPaymentMethods(enabled = true) {
 }
 
 export function usePaymentMethodDetail(id: number | undefined, enabled = true) {
-  return useApiQuery(paymentMethodContract.detail, { params: { id: id ?? 0 } }, { enabled: enabled && id !== undefined });
+  return useApiQuery(
+    paymentMethodContract.detail,
+    { params: { id: id ?? 0 } },
+    { enabled: enabled && id !== undefined },
+  );
 }
 
 /**

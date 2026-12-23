@@ -1,6 +1,17 @@
 import type { CSSProperties } from 'react';
 import { Badge, Button, Tooltip } from '@douyinfe/semi-ui';
-import { ArrowLeft, Download, ExternalLink, History, Images, MoreHorizontal, Phone, Search, Video, X } from 'lucide-react';
+import {
+  ArrowLeft,
+  Download,
+  ExternalLink,
+  History,
+  Images,
+  MoreHorizontal,
+  Phone,
+  Search,
+  Video,
+  X,
+} from 'lucide-react';
 import type { ChatConversation } from '@zenith/shared/chat';
 import { MasterDetailLayout } from '@/components/MasterDetailLayout';
 import type { GroupAvatarMap, Setter } from '../types';
@@ -39,11 +50,30 @@ interface ChatDetailHeaderProps {
 
 /** 会话头部：标题 / 在线状态 + 右侧工具（公告历史、通话、通知设置、聊天记录、媒体库、导出、群信息；快捷面板仅保留返回 / 前往 / 关闭） */
 export function ChatDetailHeader({
-  activeConv, activeConvId, isQuick, onOpenFullPage, onClose, setActiveConvId,
-  announcementHistoryVisible, setAnnouncementHistoryVisible, handleStartCall, notifyPrefs,
-  showSearchPanel, setShowSearchPanel, showMediaPanel, setShowMediaPanel, showMembers, setShowMembers,
-  canExport, exportingChat, handleExportChat, pendingJoinRequestCount,
-  onlineUserIds, lastSeenMap, groupAvatarMap, style,
+  activeConv,
+  activeConvId,
+  isQuick,
+  onOpenFullPage,
+  onClose,
+  setActiveConvId,
+  announcementHistoryVisible,
+  setAnnouncementHistoryVisible,
+  handleStartCall,
+  notifyPrefs,
+  showSearchPanel,
+  setShowSearchPanel,
+  showMediaPanel,
+  setShowMediaPanel,
+  showMembers,
+  setShowMembers,
+  canExport,
+  exportingChat,
+  handleExportChat,
+  pendingJoinRequestCount,
+  onlineUserIds,
+  lastSeenMap,
+  groupAvatarMap,
+  style,
 }: Readonly<ChatDetailHeaderProps>) {
   return (
     <MasterDetailLayout.Header
@@ -88,8 +118,11 @@ export function ChatDetailHeader({
                 />
               </Tooltip>
               <NotifySettingsPopover
-                notifyDesktop={notifyPrefs.notifyDesktop} notifyPermission={notifyPrefs.notifyPermission} notifySound={notifyPrefs.notifySound}
-                handleToggleNotifyDesktop={notifyPrefs.handleToggleNotifyDesktop} handleToggleNotifySound={notifyPrefs.handleToggleNotifySound}
+                notifyDesktop={notifyPrefs.notifyDesktop}
+                notifyPermission={notifyPrefs.notifyPermission}
+                notifySound={notifyPrefs.notifySound}
+                handleToggleNotifyDesktop={notifyPrefs.handleToggleNotifyDesktop}
+                handleToggleNotifySound={notifyPrefs.handleToggleNotifySound}
               />
               <Tooltip content={showSearchPanel ? '关闭聊天记录' : '聊天记录'}>
                 <Button
@@ -101,7 +134,10 @@ export function ChatDetailHeader({
                   onClick={() => {
                     setShowSearchPanel((v) => {
                       const next = !v;
-                      if (next) { setShowMembers(false); setShowMediaPanel(false); }
+                      if (next) {
+                        setShowMembers(false);
+                        setShowMediaPanel(false);
+                      }
                       return next;
                     });
                   }}
@@ -117,7 +153,10 @@ export function ChatDetailHeader({
                   onClick={() => {
                     setShowMediaPanel((v) => {
                       const next = !v;
-                      if (next) { setShowMembers(false); setShowSearchPanel(false); }
+                      if (next) {
+                        setShowMembers(false);
+                        setShowSearchPanel(false);
+                      }
                       return next;
                     });
                   }}
@@ -132,7 +171,9 @@ export function ChatDetailHeader({
                     icon={<Download size={15} />}
                     aria-label="导出聊天记录"
                     loading={exportingChat}
-                    onClick={() => { if (activeConvId) void handleExportChat(activeConvId); }}
+                    onClick={() => {
+                      if (activeConvId) void handleExportChat(activeConvId);
+                    }}
                   />
                 </Tooltip>
               )}
@@ -140,13 +181,18 @@ export function ChatDetailHeader({
                 <Tooltip content={showMembers ? '关闭群信息' : '群信息'}>
                   <Badge count={pendingJoinRequestCount > 0 ? pendingJoinRequestCount : undefined} type="danger">
                     <Button
-                      size="small" theme="borderless" type={showMembers ? 'primary' : 'tertiary'}
+                      size="small"
+                      theme="borderless"
+                      type={showMembers ? 'primary' : 'tertiary'}
                       icon={<MoreHorizontal size={15} />}
                       aria-label={showMembers ? '关闭群信息' : '群信息'}
                       onClick={() => {
                         setShowMembers((v) => {
                           const next = !v;
-                          if (next) { setShowSearchPanel(false); setShowMediaPanel(false); }
+                          if (next) {
+                            setShowSearchPanel(false);
+                            setShowMediaPanel(false);
+                          }
                           return next;
                         });
                       }}
@@ -170,13 +216,7 @@ export function ChatDetailHeader({
           )}
           {isQuick && onClose && (
             <Tooltip content="关闭">
-              <Button
-                size="small"
-                theme="borderless"
-                type="tertiary"
-                icon={<X size={15} />}
-                onClick={onClose}
-              />
+              <Button size="small" theme="borderless" type="tertiary" icon={<X size={15} />} onClick={onClose} />
             </Tooltip>
           )}
         </div>
@@ -194,8 +234,11 @@ export function ChatDetailHeader({
         </Tooltip>
       )}
       <ChatConvTitle
-        activeConv={activeConv} isQuick={isQuick} onlineUserIds={onlineUserIds}
-        lastSeenMap={lastSeenMap} groupAvatarMap={groupAvatarMap}
+        activeConv={activeConv}
+        isQuick={isQuick}
+        onlineUserIds={onlineUserIds}
+        lastSeenMap={lastSeenMap}
+        groupAvatarMap={groupAvatarMap}
       />
     </MasterDetailLayout.Header>
   );

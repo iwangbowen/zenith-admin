@@ -10,7 +10,13 @@ import { findEnabledUserInTenant } from '../../lib/user-nicknames';
 import { formatNullableDateTime, formatTimestamps } from '../../lib/datetime';
 import { HTTPException } from 'hono/http-exception';
 import type { ChatConversation } from '@zenith/shared/chat';
-import { fetchUserBrief, getUserNickname, listConversationMemberIds, requireChatGroup, requireGroupMember } from './chat-shared';
+import {
+  fetchUserBrief,
+  getUserNickname,
+  listConversationMemberIds,
+  requireChatGroup,
+  requireGroupMember,
+} from './chat-shared';
 import { appendSystemMessage } from './chat-messages.service';
 
 // ─── 创建群聊 ──────────────────────────────────────────────────────────────────
@@ -21,29 +27,42 @@ export async function createGroupConversation(name: string, memberIds: number[] 
 
   // 过滤自己 + 去重 + 校验用户存在，容量上限 20（含群主）
   const uniqueIds = [...new Set(memberIds)].filter((id) => id !== me.userId);
-  const validMembers = uniqueIds.length > 0
-    ? await db.query.users.findMany({
-        where: and(inArray(users.id, uniqueIds), eq(users.status, 'enabled'), exactTenantCondition(users.tenantId, me.tenantId)),
-        columns: { id: true, nickname: true },
-      })
-    : [];
+  const validMembers =
+    uniqueIds.length > 0
+      ? await db.query.users.findMany({
+          where: and(
+            inArray(users.id, uniqueIds),
+            eq(users.status, 'enabled'),
+            exactTenantCondition(users.tenantId, me.tenantId),
+          ),
+          columns: { id: true, nickname: true },
+        })
+      : [];
   if (validMembers.length !== uniqueIds.length) throw new HTTPException(400, { message: '群成员须为同租户的启用账号' });
   if (validMembers.length + 1 > 20) {
     throw new HTTPException(400, { message: '群成员已达上限（20人）' });
   }
 
   const conv = await db.transaction(async (tx) => {
-    const [created] = await tx.insert(chatConversations).values({ type: 'group', name, tenantId: me.tenantId }).returning();
-    await tx.insert(chatConversationMembers).values([
-      { conversationId: created.id, userId: me.userId, role: 'owner' as const },
-      ...validMembers.map((u) => ({ conversationId: created.id, userId: u.id })),
-    ]);
+    const [created] = await tx
+      .insert(chatConversations)
+      .values({ type: 'group', name, tenantId: me.tenantId })
+      .returning();
+    await tx
+      .insert(chatConversationMembers)
+      .values([
+        { conversationId: created.id, userId: me.userId, role: 'owner' as const },
+        ...validMembers.map((u) => ({ conversationId: created.id, userId: u.id })),
+      ]);
     return created;
   });
 
   await appendSystemMessage(conv.id, `${myNickname ?? '群主'} 创建了群聊`);
   if (validMembers.length > 0) {
-    const names = validMembers.slice(0, 5).map((u) => u.nickname).join('、');
+    const names = validMembers
+      .slice(0, 5)
+      .map((u) => u.nickname)
+      .join('、');
     const suffix = validMembers.length > 5 ? ` 等 ${validMembers.length} 人` : '';
     await appendSystemMessage(conv.id, `${myNickname ?? '群主'} 邀请 ${names}${suffix} 加入了群聊`);
   }
@@ -71,11 +90,15 @@ export async function createGroupConversation(name: string, memberIds: number[] 
 
 export async function addGroupMember(conversationId: number, targetUserId: number): Promise<void> {
   const { conversation } = await requireGroupMember(conversationId, ['owner', 'admin', 'member'], {
-    notGroup: '只有群聊才能添加成员', forbidden: '无权操作该群聊',
+    notGroup: '只有群聊才能添加成员',
+    forbidden: '无权操作该群聊',
   });
 
   // 成员上限
-  const memberCount = await db.$count(chatConversationMembers, eq(chatConversationMembers.conversationId, conversationId));
+  const memberCount = await db.$count(
+    chatConversationMembers,
+    eq(chatConversationMembers.conversationId, conversationId),
+  );
   if (memberCount >= 20) throw new HTTPException(400, { message: '群成员已达上限（20人）' });
 
   const target = await fetchUserBrief(targetUserId, conversation.tenantId);
@@ -105,18 +128,27 @@ export async function addGroupMember(conversationId: number, targetUserId: numbe
 
 export async function listGroupMembers(conversationId: number) {
   const { conversation } = await requireGroupMember(conversationId, ['owner', 'admin', 'member'], {
-    notGroup: '仅群聊支持该操作', forbidden: '无权访问该会话',
+    notGroup: '仅群聊支持该操作',
+    forbidden: '无权访问该会话',
   });
 
   const rows = await db
     .select({
-      id: users.id, nickname: users.nickname, username: users.username, avatar: users.avatar,
+      id: users.id,
+      nickname: users.nickname,
+      username: users.username,
+      avatar: users.avatar,
       role: chatConversationMembers.role,
       mutedUntil: chatConversationMembers.mutedUntil,
     })
     .from(chatConversationMembers)
     .innerJoin(users, eq(chatConversationMembers.userId, users.id))
-    .where(and(eq(chatConversationMembers.conversationId, conversationId), exactTenantCondition(users.tenantId, conversation.tenantId)))
+    .where(
+      and(
+        eq(chatConversationMembers.conversationId, conversationId),
+        exactTenantCondition(users.tenantId, conversation.tenantId),
+      ),
+    )
     .orderBy(
       sql`case when ${chatConversationMembers.role} = 'owner' then 0 when ${chatConversationMembers.role} = 'admin' then 1 else 2 end`,
       asc(chatConversationMembers.joinedAt),
@@ -135,7 +167,8 @@ export async function removeGroupMember(conversationId: number, targetUserId: nu
 
   // 操作者必须是群主或管理员
   const { conversation, member: operatorMember } = await requireGroupMember(conversationId, ['owner', 'admin'], {
-    notGroup: '只有群聊才能移除成员', forbidden: '只有群主或管理员才能移除成员',
+    notGroup: '只有群聊才能移除成员',
+    forbidden: '只有群主或管理员才能移除成员',
   });
   if (targetUserId === me.userId) {
     throw new HTTPException(400, { message: '不能移除自己，请使用退出群聊' });
@@ -158,21 +191,22 @@ export async function removeGroupMember(conversationId: number, targetUserId: nu
 
   const targetUser = await fetchUserBrief(targetUserId, conversation.tenantId);
 
-  await db.delete(chatConversationMembers).where(and(
-    eq(chatConversationMembers.conversationId, conversationId),
-    eq(chatConversationMembers.userId, targetUserId),
-  ));
+  await db
+    .delete(chatConversationMembers)
+    .where(
+      and(eq(chatConversationMembers.conversationId, conversationId), eq(chatConversationMembers.userId, targetUserId)),
+    );
   invalidateConversationMembers(conversationId);
 
-  await appendSystemMessage(
-    conversationId,
-    `${targetUser?.nickname ?? '成员'} 被 ${myNickname ?? '群主'} 移出群聊`,
-  );
+  await appendSystemMessage(conversationId, `${targetUser?.nickname ?? '成员'} 被 ${myNickname ?? '群主'} 移出群聊`);
 
   // 推送成员离开通知
   const remaining = await listConversationMemberIds(conversationId);
 
-  scheduleSendToUsers([...remaining, { userId: targetUserId }], { type: 'chat:member-leave', payload: { conversationId, userId: targetUserId } });
+  scheduleSendToUsers([...remaining, { userId: targetUserId }], {
+    type: 'chat:member-leave',
+    payload: { conversationId, userId: targetUserId },
+  });
 }
 
 // ─── 更新群聊信息 ─────────────────────────────────────────────────────────────
@@ -186,13 +220,15 @@ export async function updateGroupInfo(
 
   // owner / admin 可改
   const { conversation } = await requireGroupMember(conversationId, ['owner', 'admin'], {
-    notGroup: '只有群聊才能修改信息', forbidden: '只有群主或管理员才能修改群聊信息',
+    notGroup: '只有群聊才能修改信息',
+    forbidden: '只有群主或管理员才能修改群聊信息',
   });
 
-  const normalizedName = updates.name === undefined ? undefined : (updates.name.trim() || null);
+  const normalizedName = updates.name === undefined ? undefined : updates.name.trim() || null;
   const normalizedAnnouncement = 'announcement' in updates ? (updates.announcement ?? null) : undefined;
   const nameChanged = normalizedName !== undefined && normalizedName !== (conversation.name ?? null);
-  const announcementChanged = normalizedAnnouncement !== undefined && normalizedAnnouncement !== (conversation.announcement ?? null);
+  const announcementChanged =
+    normalizedAnnouncement !== undefined && normalizedAnnouncement !== (conversation.announcement ?? null);
 
   const set: Record<string, unknown> = {};
   if (normalizedName !== undefined) set.name = normalizedName;
@@ -206,7 +242,11 @@ export async function updateGroupInfo(
 
   scheduleSendToUsers(members, {
     type: 'chat:group-update',
-    payload: { conversationId, ...('name' in set ? { name: set.name as string | null } : {}), ...('announcement' in set ? { announcement: set.announcement as string | null } : {}) },
+    payload: {
+      conversationId,
+      ...('name' in set ? { name: set.name as string | null } : {}),
+      ...('announcement' in set ? { announcement: set.announcement as string | null } : {}),
+    },
   });
 
   if (nameChanged) {
@@ -234,7 +274,8 @@ export async function transferGroupOwnership(conversationId: number, newOwnerId:
   }
 
   const { conversation } = await requireGroupMember(conversationId, ['owner'], {
-    notGroup: '只有群聊才能转让群主', forbidden: '只有群主才能转让群主',
+    notGroup: '只有群聊才能转让群主',
+    forbidden: '只有群主才能转让群主',
   });
 
   const targetMember = await db.query.chatConversationMembers.findFirst({
@@ -246,21 +287,29 @@ export async function transferGroupOwnership(conversationId: number, newOwnerId:
   requireRow(targetMember, '目标用户不在群聊中');
 
   const newOwner = await db.transaction(async (tx) => {
-    const target = requireRow(await findEnabledUserInTenant(tx, newOwnerId, conversation.tenantId, true), '目标成员不存在或已停用');
-    const [outgoing] = await tx.update(chatConversationMembers)
+    const target = requireRow(
+      await findEnabledUserInTenant(tx, newOwnerId, conversation.tenantId, true),
+      '目标成员不存在或已停用',
+    );
+    const [outgoing] = await tx
+      .update(chatConversationMembers)
       .set({ role: 'member' })
-      .where(and(
-        eq(chatConversationMembers.conversationId, conversationId),
-        eq(chatConversationMembers.userId, me.userId),
-        eq(chatConversationMembers.role, 'owner'),
-      )).returning({ userId: chatConversationMembers.userId });
+      .where(
+        and(
+          eq(chatConversationMembers.conversationId, conversationId),
+          eq(chatConversationMembers.userId, me.userId),
+          eq(chatConversationMembers.role, 'owner'),
+        ),
+      )
+      .returning({ userId: chatConversationMembers.userId });
     requireRow(outgoing, '只有群主才能转让群主', 403);
-    const [incoming] = await tx.update(chatConversationMembers)
+    const [incoming] = await tx
+      .update(chatConversationMembers)
       .set({ role: 'owner' })
-      .where(and(
-        eq(chatConversationMembers.conversationId, conversationId),
-        eq(chatConversationMembers.userId, newOwnerId),
-      )).returning({ userId: chatConversationMembers.userId });
+      .where(
+        and(eq(chatConversationMembers.conversationId, conversationId), eq(chatConversationMembers.userId, newOwnerId)),
+      )
+      .returning({ userId: chatConversationMembers.userId });
     requireRow(incoming, '目标用户不在群聊中');
     return target;
   });
@@ -270,10 +319,7 @@ export async function transferGroupOwnership(conversationId: number, newOwnerId:
 
   scheduleSendToUsers(members, { type: 'chat:member-update', payload: { conversationId } });
 
-  await appendSystemMessage(
-    conversationId,
-    `${myNickname ?? '原群主'} 将群主转让给 ${newOwner.nickname ?? '新群主'}`,
-  );
+  await appendSystemMessage(conversationId, `${myNickname ?? '原群主'} 将群主转让给 ${newOwner.nickname ?? '新群主'}`);
 }
 
 // ─── 群管理员 / 禁言管理 ──────────────────────────────────────────────────────
@@ -283,10 +329,7 @@ const MUTE_FOREVER = new Date('9999-12-31T00:00:00Z');
 
 async function getConversationMember(conversationId: number, userId: number) {
   return db.query.chatConversationMembers.findFirst({
-    where: and(
-      eq(chatConversationMembers.conversationId, conversationId),
-      eq(chatConversationMembers.userId, userId),
-    ),
+    where: and(eq(chatConversationMembers.conversationId, conversationId), eq(chatConversationMembers.userId, userId)),
   });
 }
 
@@ -302,7 +345,11 @@ function formatMuteDuration(minutes: number): string {
 }
 
 /** 设置/取消群管理员（群主专属） */
-export async function setMemberRole(conversationId: number, targetUserId: number, role: 'admin' | 'member'): Promise<void> {
+export async function setMemberRole(
+  conversationId: number,
+  targetUserId: number,
+  role: 'admin' | 'member',
+): Promise<void> {
   const me = currentUser();
   await requireChatGroup(conversationId);
 
@@ -319,25 +366,30 @@ export async function setMemberRole(conversationId: number, targetUserId: number
   if (targetMember.role === 'owner') throw new HTTPException(400, { message: '不能修改群主角色' });
   if (targetMember.role === role) return;
 
-  await db.update(chatConversationMembers)
+  await db
+    .update(chatConversationMembers)
     .set({ role })
-    .where(and(
-      eq(chatConversationMembers.conversationId, conversationId),
-      eq(chatConversationMembers.userId, targetUserId),
-    ));
+    .where(
+      and(eq(chatConversationMembers.conversationId, conversationId), eq(chatConversationMembers.userId, targetUserId)),
+    );
 
-  const [myNickname, targetNickname] = await Promise.all([
-    getUserNickname(me.userId),
-    getUserNickname(targetUserId),
-  ]);
-  await appendSystemMessage(conversationId, role === 'admin'
-    ? `${myNickname ?? '群主'} 将 ${targetNickname ?? '成员'} 设为管理员`
-    : `${myNickname ?? '群主'} 取消了 ${targetNickname ?? '成员'} 的管理员身份`);
+  const [myNickname, targetNickname] = await Promise.all([getUserNickname(me.userId), getUserNickname(targetUserId)]);
+  await appendSystemMessage(
+    conversationId,
+    role === 'admin'
+      ? `${myNickname ?? '群主'} 将 ${targetNickname ?? '成员'} 设为管理员`
+      : `${myNickname ?? '群主'} 取消了 ${targetNickname ?? '成员'} 的管理员身份`,
+  );
   await broadcastMemberUpdate(conversationId);
 }
 
 /** 禁言/解除禁言群成员（群主/管理员；管理员不能禁言管理员） */
-export async function muteMember(conversationId: number, targetUserId: number, mute: boolean, durationMinutes?: number): Promise<void> {
+export async function muteMember(
+  conversationId: number,
+  targetUserId: number,
+  mute: boolean,
+  durationMinutes?: number,
+): Promise<void> {
   const me = currentUser();
   await requireChatGroup(conversationId);
 
@@ -357,23 +409,26 @@ export async function muteMember(conversationId: number, targetUserId: number, m
   }
 
   const mutedUntil = mute
-    ? (durationMinutes && durationMinutes > 0 ? new Date(Date.now() + durationMinutes * 60_000) : MUTE_FOREVER)
+    ? durationMinutes && durationMinutes > 0
+      ? new Date(Date.now() + durationMinutes * 60_000)
+      : MUTE_FOREVER
     : null;
-  await db.update(chatConversationMembers)
+  await db
+    .update(chatConversationMembers)
     .set({ mutedUntil })
-    .where(and(
-      eq(chatConversationMembers.conversationId, conversationId),
-      eq(chatConversationMembers.userId, targetUserId),
-    ));
+    .where(
+      and(eq(chatConversationMembers.conversationId, conversationId), eq(chatConversationMembers.userId, targetUserId)),
+    );
 
-  const [myNickname, targetNickname] = await Promise.all([
-    getUserNickname(me.userId),
-    getUserNickname(targetUserId),
-  ]);
-  const durationText = durationMinutes && durationMinutes > 0 ? `（${formatMuteDuration(durationMinutes)}）` : '（永久）';
-  await appendSystemMessage(conversationId, mute
-    ? `${targetNickname ?? '成员'} 已被 ${myNickname ?? '管理员'} 禁言${durationText}`
-    : `${targetNickname ?? '成员'} 已被 ${myNickname ?? '管理员'} 解除禁言`);
+  const [myNickname, targetNickname] = await Promise.all([getUserNickname(me.userId), getUserNickname(targetUserId)]);
+  const durationText =
+    durationMinutes && durationMinutes > 0 ? `（${formatMuteDuration(durationMinutes)}）` : '（永久）';
+  await appendSystemMessage(
+    conversationId,
+    mute
+      ? `${targetNickname ?? '成员'} 已被 ${myNickname ?? '管理员'} 禁言${durationText}`
+      : `${targetNickname ?? '成员'} 已被 ${myNickname ?? '管理员'} 解除禁言`,
+  );
   await broadcastMemberUpdate(conversationId);
 }
 
@@ -388,15 +443,14 @@ export async function setMuteAll(conversationId: number, muteAll: boolean): Prom
   }
   if (conv.muteAll === muteAll) return;
 
-  await db.update(chatConversations)
-    .set({ muteAll })
-    .where(eq(chatConversations.id, conversationId));
+  await db.update(chatConversations).set({ muteAll }).where(eq(chatConversations.id, conversationId));
 
   const members = await listConversationMemberIds(conversationId);
   scheduleSendToUsers(members, { type: 'chat:group-update', payload: { conversationId, muteAll } });
 
   const myNickname = await getUserNickname(me.userId);
-  await appendSystemMessage(conversationId, muteAll
-    ? `${myNickname ?? '管理员'} 开启了全员禁言`
-    : `${myNickname ?? '管理员'} 解除了全员禁言`);
+  await appendSystemMessage(
+    conversationId,
+    muteAll ? `${myNickname ?? '管理员'} 开启了全员禁言` : `${myNickname ?? '管理员'} 解除了全员禁言`,
+  );
 }

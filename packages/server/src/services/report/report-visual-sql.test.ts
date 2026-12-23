@@ -6,7 +6,14 @@ import { describe, it, expect } from 'vitest';
 import { buildVisualSql, visualMetricAlias } from '@zenith/shared/report';
 import type { ReportVisualModel } from '@zenith/shared/report';
 
-const base: ReportVisualModel = { table: 'orders', dimensions: [], metrics: [], filters: [], orderBy: null, limit: null };
+const base: ReportVisualModel = {
+  table: 'orders',
+  dimensions: [],
+  metrics: [],
+  filters: [],
+  orderBy: null,
+  limit: null,
+};
 
 describe('buildVisualSql', () => {
   it('无维度无指标 → SELECT *', () => {
@@ -48,7 +55,9 @@ describe('buildVisualSql', () => {
     const sql = buildVisualSql({
       ...base,
       alias: 'o',
-      joins: [{ type: 'left', table: 'users', alias: 'u', sourceAlias: 'o', sourceField: 'user_id', targetField: 'id' }],
+      joins: [
+        { type: 'left', table: 'users', alias: 'u', sourceAlias: 'o', sourceField: 'user_id', targetField: 'id' },
+      ],
       dimensions: ['u.name'],
       metrics: [{ field: 'o.amount', aggregate: 'sum', alias: 'total_amount' }],
       filters: [{ field: 'o.status', op: 'eq', value: 'paid' }],
@@ -63,8 +72,15 @@ describe('buildVisualSql', () => {
   it('非法标识符（注入尝试）抛错', () => {
     expect(() => buildVisualSql({ ...base, table: 'orders; DROP TABLE users' })).toThrow('非法标识符');
     expect(() => buildVisualSql({ ...base, dimensions: ['a"b'] })).toThrow('非法标识符');
-    expect(() => buildVisualSql({ ...base, metrics: [{ field: 'v', aggregate: 'sum', alias: 'x y' }] })).toThrow('非法别名');
-    expect(() => buildVisualSql({ ...base, joins: [{ type: 'left', table: 'users', alias: 'u-1', sourceField: 'id', targetField: 'id' }] })).toThrow('非法标识符');
+    expect(() => buildVisualSql({ ...base, metrics: [{ field: 'v', aggregate: 'sum', alias: 'x y' }] })).toThrow(
+      '非法别名',
+    );
+    expect(() =>
+      buildVisualSql({
+        ...base,
+        joins: [{ type: 'left', table: 'users', alias: 'u-1', sourceField: 'id', targetField: 'id' }],
+      }),
+    ).toThrow('非法标识符');
   });
   it('生成结果不含分号（只读执行器单语句约束）', () => {
     const sql = buildVisualSql({

@@ -26,22 +26,44 @@ interface AlertHit {
 async function scanBulkDownloads(since: Date, threshold: number): Promise<AlertHit[]> {
   const base = and(eq(driveActivities.action, 'download'), gte(driveActivities.createdAt, since));
   const [byActor, byIp] = await Promise.all([
-    db.select({ actorId: driveActivities.actorId, tenantId: driveActivities.tenantId, count: sql<number>`count(*)::int` })
-      .from(driveActivities).where(and(base, isNotNull(driveActivities.actorId)))
-      .groupBy(driveActivities.actorId, driveActivities.tenantId).having(sql`count(*) >= ${threshold}`),
-    db.select({ clientIp: driveActivities.clientIp, tenantId: driveActivities.tenantId, count: sql<number>`count(*)::int` })
-      .from(driveActivities).where(and(base, isNotNull(driveActivities.clientIp)))
-      .groupBy(driveActivities.clientIp, driveActivities.tenantId).having(sql`count(*) >= ${threshold}`),
+    db
+      .select({
+        actorId: driveActivities.actorId,
+        tenantId: driveActivities.tenantId,
+        count: sql<number>`count(*)::int`,
+      })
+      .from(driveActivities)
+      .where(and(base, isNotNull(driveActivities.actorId)))
+      .groupBy(driveActivities.actorId, driveActivities.tenantId)
+      .having(sql`count(*) >= ${threshold}`),
+    db
+      .select({
+        clientIp: driveActivities.clientIp,
+        tenantId: driveActivities.tenantId,
+        count: sql<number>`count(*)::int`,
+      })
+      .from(driveActivities)
+      .where(and(base, isNotNull(driveActivities.clientIp)))
+      .groupBy(driveActivities.clientIp, driveActivities.tenantId)
+      .having(sql`count(*) >= ${threshold}`),
   ]);
   const names = await resolveUserNames(byActor.map((r) => r.actorId));
   return [
     ...byActor.map((r) => ({
-      kind: '短时批量下载', subjectKey: `user:${r.actorId}`, subject: `用户「${names.get(r.actorId!) ?? r.actorId}」`,
-      count: r.count, detail: '下载', tenantId: r.tenantId ?? null,
+      kind: '短时批量下载',
+      subjectKey: `user:${r.actorId}`,
+      subject: `用户「${names.get(r.actorId!) ?? r.actorId}」`,
+      count: r.count,
+      detail: '下载',
+      tenantId: r.tenantId ?? null,
     })),
     ...byIp.map((r) => ({
-      kind: '短时批量下载', subjectKey: `ip:${r.clientIp}`, subject: `IP ${r.clientIp}`,
-      count: r.count, detail: '下载', tenantId: r.tenantId ?? null,
+      kind: '短时批量下载',
+      subjectKey: `ip:${r.clientIp}`,
+      subject: `IP ${r.clientIp}`,
+      count: r.count,
+      detail: '下载',
+      tenantId: r.tenantId ?? null,
     })),
   ];
 }
@@ -49,21 +71,40 @@ async function scanBulkDownloads(since: Date, threshold: number): Promise<AlertH
 async function scanShareBruteForce(since: Date, threshold: number): Promise<AlertHit[]> {
   const base = and(eq(driveShareAccessLogs.ok, false), gte(driveShareAccessLogs.createdAt, since));
   const [byIp, byShare] = await Promise.all([
-    db.select({ clientIp: driveShareAccessLogs.clientIp, count: sql<number>`count(*)::int` })
-      .from(driveShareAccessLogs).where(and(base, isNotNull(driveShareAccessLogs.clientIp)))
-      .groupBy(driveShareAccessLogs.clientIp).having(sql`count(*) >= ${threshold}`),
-    db.select({ shareId: driveShareAccessLogs.shareId, tenantId: driveShareLinks.tenantId, count: sql<number>`count(*)::int` })
-      .from(driveShareAccessLogs).innerJoin(driveShareLinks, eq(driveShareLinks.id, driveShareAccessLogs.shareId))
-      .where(base).groupBy(driveShareAccessLogs.shareId, driveShareLinks.tenantId).having(sql`count(*) >= ${threshold}`),
+    db
+      .select({ clientIp: driveShareAccessLogs.clientIp, count: sql<number>`count(*)::int` })
+      .from(driveShareAccessLogs)
+      .where(and(base, isNotNull(driveShareAccessLogs.clientIp)))
+      .groupBy(driveShareAccessLogs.clientIp)
+      .having(sql`count(*) >= ${threshold}`),
+    db
+      .select({
+        shareId: driveShareAccessLogs.shareId,
+        tenantId: driveShareLinks.tenantId,
+        count: sql<number>`count(*)::int`,
+      })
+      .from(driveShareAccessLogs)
+      .innerJoin(driveShareLinks, eq(driveShareLinks.id, driveShareAccessLogs.shareId))
+      .where(base)
+      .groupBy(driveShareAccessLogs.shareId, driveShareLinks.tenantId)
+      .having(sql`count(*) >= ${threshold}`),
   ]);
   return [
     ...byIp.map((r) => ({
-      kind: '外链爆破', subjectKey: `ip:${r.clientIp}`, subject: `IP ${r.clientIp}`,
-      count: r.count, detail: '外链访问被拒绝', tenantId: null,
+      kind: '外链爆破',
+      subjectKey: `ip:${r.clientIp}`,
+      subject: `IP ${r.clientIp}`,
+      count: r.count,
+      detail: '外链访问被拒绝',
+      tenantId: null,
     })),
     ...byShare.map((r) => ({
-      kind: '外链爆破', subjectKey: `share:${r.shareId}`, subject: `外链 #${r.shareId}`,
-      count: r.count, detail: '访问被拒绝', tenantId: r.tenantId ?? null,
+      kind: '外链爆破',
+      subjectKey: `share:${r.shareId}`,
+      subject: `外链 #${r.shareId}`,
+      count: r.count,
+      detail: '访问被拒绝',
+      tenantId: r.tenantId ?? null,
     })),
   ];
 }
@@ -74,8 +115,10 @@ export async function dispatchDriveSecurityAlerts(): Promise<{ alerts: number }>
   const windowMinutes = settings.alertWindowMinutes;
   const since = new Date(Date.now() - windowMinutes * 60_000);
   const hits: AlertHit[] = [];
-  if (settings.alertBulkDownloadCount > 0) hits.push(...await scanBulkDownloads(since, settings.alertBulkDownloadCount));
-  if (settings.alertShareFailureCount > 0) hits.push(...await scanShareBruteForce(since, settings.alertShareFailureCount));
+  if (settings.alertBulkDownloadCount > 0)
+    hits.push(...(await scanBulkDownloads(since, settings.alertBulkDownloadCount)));
+  if (settings.alertShareFailureCount > 0)
+    hits.push(...(await scanShareBruteForce(since, settings.alertShareFailureCount)));
   if (hits.length === 0) return { alerts: 0 };
 
   const bucket = Math.floor(Date.now() / (windowMinutes * 60_000));

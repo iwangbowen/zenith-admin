@@ -42,7 +42,11 @@ function emptyMenu(accountId: number): MpMenu {
 
 export async function getMpMenu(accountId: number): Promise<MpMenu> {
   await ensureMpAccountExists(accountId);
-  const [row] = await db.select().from(mpMenus).where(and(eq(mpMenus.accountId, accountId), tenantScope(mpMenus))).limit(1);
+  const [row] = await db
+    .select()
+    .from(mpMenus)
+    .where(and(eq(mpMenus.accountId, accountId), tenantScope(mpMenus)))
+    .limit(1);
   return row ? mapMpMenu(row) : emptyMenu(accountId);
 }
 
@@ -51,7 +55,8 @@ export async function saveMpMenu(accountId: number, buttons: MpMenuButton[]): Pr
   // 先校验原始结构（深度/类型），再归一化剔除父级动作字段，避免深层嵌套被静默拍平
   assertMenuButtons(buttons, false);
   const normalized = normalizeMenuButtons(buttons);
-  const [row] = await db.insert(mpMenus)
+  const [row] = await db
+    .insert(mpMenus)
     .values({ accountId, buttons: normalized, status: 'draft', tenantId: account.tenantId })
     .onConflictDoUpdate({ target: mpMenus.accountId, set: { buttons: normalized, status: 'draft', publishedAt: null } })
     .returning();
@@ -70,7 +75,11 @@ export async function publishMpMenu(accountId: number): Promise<MpMenu> {
   } catch (err) {
     mapWechatError(err);
   }
-  const [row] = await db.update(mpMenus).set({ status: 'published', publishedAt: new Date() }).where(eq(mpMenus.accountId, accountId)).returning();
+  const [row] = await db
+    .update(mpMenus)
+    .set({ status: 'published', publishedAt: new Date() })
+    .where(eq(mpMenus.accountId, accountId))
+    .returning();
   return mapMpMenu(row);
 }
 
@@ -99,6 +108,10 @@ export async function deleteMpMenu(accountId: number): Promise<MpMenu> {
   } catch (err) {
     mapWechatError(err);
   }
-  const [row] = await db.update(mpMenus).set({ buttons: [], status: 'draft', publishedAt: null }).where(eq(mpMenus.accountId, accountId)).returning();
+  const [row] = await db
+    .update(mpMenus)
+    .set({ buttons: [], status: 'draft', publishedAt: null })
+    .where(eq(mpMenus.accountId, accountId))
+    .returning();
   return row ? mapMpMenu(row) : emptyMenu(accountId);
 }

@@ -31,14 +31,17 @@ describe('License 签发载荷工厂', () => {
   });
 
   it('有效期从指定生效时刻开始，保留时区、零宽限与指定维护时间', () => {
-    const payload = createLicensePayload({
-      ...input,
-      validDays: 1,
-      graceDays: 0,
-      notBefore: '2028-03-01T08:00:00+08:00',
-      maintenanceUntil: '2028-04-01T00:00:00Z',
-      limits: { maxUsers: 1, maxNodes: 3 },
-    }, context);
+    const payload = createLicensePayload(
+      {
+        ...input,
+        validDays: 1,
+        graceDays: 0,
+        notBefore: '2028-03-01T08:00:00+08:00',
+        maintenanceUntil: '2028-04-01T00:00:00Z',
+        limits: { maxUsers: 1, maxNodes: 3 },
+      },
+      context,
+    );
     expect(payload.notBefore).toBe('2028-03-01T08:00:00+08:00');
     expect(payload.expiresAt).toBe('2028-03-02T00:00:00.000Z');
     expect(payload.graceUntil).toBe(payload.expiresAt);

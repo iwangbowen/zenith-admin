@@ -15,7 +15,12 @@ export type RouteFact =
   // 这两种门禁仅接受 Authorization Bearer，不允许 Cookie 认证回退。
   | { readonly kind: 'auth' }
   | { readonly kind: 'member-auth' }
-  | { readonly kind: 'guard'; readonly permission: readonly string[] | null; readonly audit: Record<string, unknown> | null; readonly feature: LicenseFeatureKey | null }
+  | {
+      readonly kind: 'guard';
+      readonly permission: readonly string[] | null;
+      readonly audit: Record<string, unknown> | null;
+      readonly feature: LicenseFeatureKey | null;
+    }
   | { readonly kind: 'platform'; readonly onlyInMultiTenant: boolean };
 
 /** 给中间件函数挂上事实标记（原函数返回，便于 `Object.assign` 风格链式使用） */

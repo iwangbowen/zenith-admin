@@ -10,7 +10,18 @@ import { streamToCsv } from '../../lib/excel-export';
 import { HTTPException } from 'hono/http-exception';
 import { resolveAgentForChat, incrementAgentUsage } from './ai-agents.service';
 import type { QueryOutputOf } from '@zenith/shared/core';
-import { aiAuditContract, aiConversationContract, buildChildrenMap, buildEffectiveParents, descendToLeaf, resolveActivePath, resolveAncestorPath, sortMessagesByTime, type AiFeedbackStatus, type BranchTreeNode } from '@zenith/shared/ai';
+import {
+  aiAuditContract,
+  aiConversationContract,
+  buildChildrenMap,
+  buildEffectiveParents,
+  descendToLeaf,
+  resolveActivePath,
+  resolveAncestorPath,
+  sortMessagesByTime,
+  type AiFeedbackStatus,
+  type BranchTreeNode,
+} from '@zenith/shared/ai';
 
 function mapConversation(row: typeof aiConversations.$inferSelect) {
   return {
@@ -66,7 +77,6 @@ interface MsgNode extends BranchTreeNode {
   createdAt: Date;
 }
 
-
 async function loadMsgNodes(conversationId: number): Promise<MsgNode[]> {
   return db
     .select({
@@ -82,14 +92,20 @@ async function loadMsgNodes(conversationId: number): Promise<MsgNode[]> {
 }
 
 /** 当前激活路径的叶子消息 ID（发送新消息时作为 user 消息的父节点） */
-export async function getActivePathLeafId(conversationId: number, activeLeafMsgId: number | null): Promise<number | null> {
+export async function getActivePathLeafId(
+  conversationId: number,
+  activeLeafMsgId: number | null,
+): Promise<number | null> {
   const rows = await loadMsgNodes(conversationId);
   const path = resolveActivePath(rows, activeLeafMsgId);
   return path.length > 0 ? path[path.length - 1].id : null;
 }
 
 /** 激活路径末条 user 消息 ID（重新生成时 assistant 兄弟分支的父节点） */
-export async function getActivePathLastUserId(conversationId: number, activeLeafMsgId: number | null): Promise<number | null> {
+export async function getActivePathLastUserId(
+  conversationId: number,
+  activeLeafMsgId: number | null,
+): Promise<number | null> {
   const rows = await loadMsgNodes(conversationId);
   const path = resolveActivePath(rows, activeLeafMsgId);
   for (let i = path.length - 1; i >= 0; i--) {
@@ -112,7 +128,10 @@ export async function switchConversationBranch(conversationId: number, msgId: nu
 }
 
 /** 会话列表的过滤条件（与 currentUser 解耦，便于对生成的 SQL 形状做断言） */
-export function conversationListWhere(userId: number, q: Pick<QueryOutputOf<typeof aiConversationContract.list>, 'archived' | 'keyword' | 'tag'>) {
+export function conversationListWhere(
+  userId: number,
+  q: Pick<QueryOutputOf<typeof aiConversationContract.list>, 'archived' | 'keyword' | 'tag'>,
+) {
   const archived = q.archived ?? false;
   const tag = q.tag?.trim();
   // 命中条件：对话标题匹配，或对话内存在内容匹配的消息。
@@ -122,16 +141,19 @@ export function conversationListWhere(userId: number, q: Pick<QueryOutputOf<type
   const messageMatch = keywordCondition(q.keyword, [aiMessages.content], 'ilike');
   const hasMatchingMessage = messageMatch
     ? exists(
-      db.select({ one: sql`1` })
-        .from(aiMessages)
-        .where(and(eq(aiMessages.conversationId, aiConversations.id), messageMatch)),
-    )
+        db
+          .select({ one: sql`1` })
+          .from(aiMessages)
+          .where(and(eq(aiMessages.conversationId, aiConversations.id), messageMatch)),
+      )
     : undefined;
   return buildWhere(
     eq(aiConversations.userId, userId),
     eq(aiConversations.isArchived, archived),
     tag ? arrayContains(aiConversations.tags, [tag]) : undefined,
-    hasMatchingMessage ? or(keywordCondition(q.keyword, [aiConversations.title], 'ilike'), hasMatchingMessage) : undefined,
+    hasMatchingMessage
+      ? or(keywordCondition(q.keyword, [aiConversations.title], 'ilike'), hasMatchingMessage)
+      : undefined,
   );
 }
 
@@ -223,10 +245,7 @@ export async function renameConversation(id: number, title: string) {
 
 export async function togglePinConversation(id: number) {
   const row = await ensureConversationOwner(id);
-  await db
-    .update(aiConversations)
-    .set({ isPinned: !row.isPinned })
-    .where(eq(aiConversations.id, id));
+  await db.update(aiConversations).set({ isPinned: !row.isPinned }).where(eq(aiConversations.id, id));
   return !row.isPinned;
 }
 
@@ -243,10 +262,7 @@ export async function toggleArchiveConversation(id: number) {
 export async function setConversationSystemPrompt(id: number, systemPrompt: string | null) {
   await ensureConversationOwner(id);
   const value = systemPrompt?.trim() ? systemPrompt.trim().slice(0, 5000) : null;
-  await db
-    .update(aiConversations)
-    .set({ systemPromptOverride: value })
-    .where(eq(aiConversations.id, id));
+  await db.update(aiConversations).set({ systemPromptOverride: value }).where(eq(aiConversations.id, id));
   return value;
 }
 
@@ -334,11 +350,21 @@ export async function saveMessages(
   /** user 消息附带的图片（managed file id 数组） */
   userImages: string[] | null = null,
 ) {
-  const [userRow] = await db.insert(aiMessages).values(
-    { conversationId, parentId: userParentId, role: 'user', content: userContent, tokensInput: 0, tokensOutput: 0, images: userImages },
-  ).returning({ id: aiMessages.id });
-  const [assistantRow] = await db.insert(aiMessages).values(
-    {
+  const [userRow] = await db
+    .insert(aiMessages)
+    .values({
+      conversationId,
+      parentId: userParentId,
+      role: 'user',
+      content: userContent,
+      tokensInput: 0,
+      tokensOutput: 0,
+      images: userImages,
+    })
+    .returning({ id: aiMessages.id });
+  const [assistantRow] = await db
+    .insert(aiMessages)
+    .values({
       conversationId,
       parentId: userRow?.id ?? null,
       role: 'assistant',
@@ -352,8 +378,8 @@ export async function saveMessages(
       trace: meta.trace ?? null,
       toolCalls: meta.toolCalls ?? null,
       kbReferences: meta.kbReferences ?? null,
-    },
-  ).returning({ id: aiMessages.id });
+    })
+    .returning({ id: aiMessages.id });
   await db
     .update(aiConversations)
     .set({ activeLeafMsgId: assistantRow?.id ?? null, ...(snapshot ? { providerSnapshot: snapshot } : {}) })
@@ -373,21 +399,24 @@ export async function saveAssistantMessage(
   meta: AssistantMessageMeta = {},
   parentId: number | null = null,
 ) {
-  const [assistantRow] = await db.insert(aiMessages).values({
-    conversationId,
-    parentId,
-    role: 'assistant',
-    content: assistantContent,
-    reasoning: meta.reasoning ?? null,
-    model: snapshot?.model ?? null,
-    tokensInput,
-    tokensOutput,
-    ttftMs: meta.ttftMs ?? null,
-    durationMs: meta.durationMs ?? null,
-    trace: meta.trace ?? null,
-    toolCalls: meta.toolCalls ?? null,
-    kbReferences: meta.kbReferences ?? null,
-  }).returning({ id: aiMessages.id });
+  const [assistantRow] = await db
+    .insert(aiMessages)
+    .values({
+      conversationId,
+      parentId,
+      role: 'assistant',
+      content: assistantContent,
+      reasoning: meta.reasoning ?? null,
+      model: snapshot?.model ?? null,
+      tokensInput,
+      tokensOutput,
+      ttftMs: meta.ttftMs ?? null,
+      durationMs: meta.durationMs ?? null,
+      trace: meta.trace ?? null,
+      toolCalls: meta.toolCalls ?? null,
+      kbReferences: meta.kbReferences ?? null,
+    })
+    .returning({ id: aiMessages.id });
   await db
     .update(aiConversations)
     .set({ activeLeafMsgId: assistantRow?.id ?? null, ...(snapshot ? { providerSnapshot: snapshot } : {}) })
@@ -457,7 +486,9 @@ export async function deleteMessageCascade(conversationId: number, messageId: nu
   }
   const parents = buildEffectiveParents(nodes);
   const parentOfDeleted = parents.get(messageId) ?? null;
-  await db.delete(aiMessages).where(and(eq(aiMessages.conversationId, conversationId), inArray(aiMessages.id, [...toDelete])));
+  await db
+    .delete(aiMessages)
+    .where(and(eq(aiMessages.conversationId, conversationId), inArray(aiMessages.id, [...toDelete])));
 
   // 修复激活叶子
   const remaining = nodes.filter((n) => !toDelete.has(n.id));
@@ -472,7 +503,8 @@ export async function deleteMessageCascade(conversationId: number, messageId: nu
   if (conv.activeLeafMsgId === null || toDelete.has(conv.activeLeafMsgId) || newLeaf === null) {
     await db.update(aiConversations).set({ activeLeafMsgId: newLeaf }).where(eq(aiConversations.id, conversationId));
   }
-  const finalLeaf = conv.activeLeafMsgId !== null && !toDelete.has(conv.activeLeafMsgId) ? conv.activeLeafMsgId : newLeaf;
+  const finalLeaf =
+    conv.activeLeafMsgId !== null && !toDelete.has(conv.activeLeafMsgId) ? conv.activeLeafMsgId : newLeaf;
   const { rebuildThreadMirror } = await import('./ai-memory.service');
   await rebuildThreadMirror(conversationId, conv.userId, { activeLeafMsgId: finalLeaf });
 }
@@ -501,7 +533,14 @@ export async function listAuditMessages(params: QueryOutputOf<typeof aiAuditCont
     .innerJoin(aiConversations, eq(aiMessages.conversationId, aiConversations.id))
     .leftJoin(users, eq(aiConversations.userId, users.id))
     .where(where)
-    .orderBy(params.sortBy ? (params.sortOrder === 'asc' ? asc(aiMessages.createdAt) : desc(aiMessages.createdAt)) : desc(aiMessages.createdAt), desc(aiMessages.id));
+    .orderBy(
+      params.sortBy
+        ? params.sortOrder === 'asc'
+          ? asc(aiMessages.createdAt)
+          : desc(aiMessages.createdAt)
+        : desc(aiMessages.createdAt),
+      desc(aiMessages.id),
+    );
 
   const countQuery = db
     .select({ count: sql<number>`count(*)::int` })
@@ -529,7 +568,12 @@ export async function listAuditMessages(params: QueryOutputOf<typeof aiAuditCont
  * 给 assistant 消息提交用户反馈（点赞 +1 / 点踩 -1 / 撤销 null）。
  * 只允许对 assistant 消息打分；会话所有者限制。
  */
-export async function submitMessageFeedback(conversationId: number, messageId: number, feedback: 1 | -1 | null, reason?: string | null) {
+export async function submitMessageFeedback(
+  conversationId: number,
+  messageId: number,
+  feedback: 1 | -1 | null,
+  reason?: string | null,
+) {
   await ensureConversationOwner(conversationId);
   const [msg] = await db
     .select()
@@ -538,13 +582,16 @@ export async function submitMessageFeedback(conversationId: number, messageId: n
   requireRow(msg, '消息不存在');
   if (msg.role !== 'assistant') throw new HTTPException(400, { message: '只能对 AI 回复打分' });
   const isDislike = feedback === -1;
-  await db.update(aiMessages).set({
-    feedback,
-    feedbackReason: isDislike ? (reason?.trim() || null) : null,
-    feedbackStatus: isDislike ? 'pending' : null,
-    feedbackRemark: null,
-    feedbackHandledAt: null,
-  }).where(eq(aiMessages.id, messageId));
+  await db
+    .update(aiMessages)
+    .set({
+      feedback,
+      feedbackReason: isDislike ? reason?.trim() || null : null,
+      feedbackStatus: isDislike ? 'pending' : null,
+      feedbackRemark: null,
+      feedbackHandledAt: null,
+    })
+    .where(eq(aiMessages.id, messageId));
 }
 
 /**
@@ -554,11 +601,14 @@ export async function updateFeedbackStatus(messageId: number, status: AiFeedback
   const [msg] = await db.select().from(aiMessages).where(eq(aiMessages.id, messageId));
   requireRow(msg, '消息不存在');
   if (msg.feedback === null) throw new HTTPException(400, { message: '该消息没有用户反馈' });
-  await db.update(aiMessages).set({
-    feedbackStatus: status,
-    feedbackRemark: remark?.trim() || null,
-    feedbackHandledAt: new Date(),
-  }).where(eq(aiMessages.id, messageId));
+  await db
+    .update(aiMessages)
+    .set({
+      feedbackStatus: status,
+      feedbackRemark: remark?.trim() || null,
+      feedbackHandledAt: new Date(),
+    })
+    .where(eq(aiMessages.id, messageId));
 }
 
 /**
@@ -647,16 +697,22 @@ export async function getFeedbackContext(msgId: number, before = 8, after = 2) {
   const [conv] = await db.select().from(aiConversations).where(eq(aiConversations.id, msg.conversationId));
   // 会话属主(发送人)信息:回放时展示真实用户名与头像
   const [owner] = conv
-    ? await db.select({ id: users.id, username: users.username, nickname: users.nickname, avatar: users.avatar })
-        .from(users).where(eq(users.id, conv.userId))
+    ? await db
+        .select({ id: users.id, username: users.username, nickname: users.nickname, avatar: users.avatar })
+        .from(users)
+        .where(eq(users.id, conv.userId))
     : [];
 
   const [prevRows, nextRows] = await Promise.all([
-    db.select().from(aiMessages)
+    db
+      .select()
+      .from(aiMessages)
       .where(and(eq(aiMessages.conversationId, msg.conversationId), lte(aiMessages.id, msg.id)))
       .orderBy(desc(aiMessages.createdAt), desc(aiMessages.id))
       .limit(before + 1),
-    db.select().from(aiMessages)
+    db
+      .select()
+      .from(aiMessages)
       .where(and(eq(aiMessages.conversationId, msg.conversationId), gt(aiMessages.id, msg.id)))
       .orderBy(aiMessages.createdAt, aiMessages.id)
       .limit(after),

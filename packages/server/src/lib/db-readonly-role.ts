@@ -28,7 +28,8 @@ let availability: Promise<boolean> | null = null;
  */
 async function ensureSchemaGrants(): Promise<void> {
   try {
-    await db.execute(sql.raw(`
+    await db.execute(
+      sql.raw(`
       DO $$
       DECLARE r record;
       BEGIN
@@ -43,7 +44,8 @@ async function ensureSchemaGrants(): Promise<void> {
           EXECUTE format('GRANT SELECT ON ALL SEQUENCES IN SCHEMA %I TO ${DB_READONLY_ROLE}', r.nspname);
         END LOOP;
       END $$
-    `));
+    `),
+    );
   } catch (err) {
     logger.debug('[db-readonly-role] 补齐 schema 授权失败（非致命）', err);
   }
@@ -51,13 +53,15 @@ async function ensureSchemaGrants(): Promise<void> {
 
 async function probe(): Promise<boolean> {
   try {
-    const rows = await db.execute(sql`
+    const rows = (await db.execute(sql`
       SELECT pg_has_role(current_user, ${DB_READONLY_ROLE}, 'MEMBER') AS member
       FROM pg_roles WHERE rolname = ${DB_READONLY_ROLE}
-    `) as unknown as Array<{ member: boolean }>;
+    `)) as unknown as Array<{ member: boolean }>;
     const ok = rows.length > 0 && rows[0].member === true;
     if (!ok) {
-      logger.warn(`[db-readonly-role] 角色 ${DB_READONLY_ROLE} 不存在或当前数据库用户不是其成员，用户 SQL 将仅依赖只读事务 + 白名单执行；请确认 0001_extensions.sql 已执行且应用用户具备 CREATEROLE`);
+      logger.warn(
+        `[db-readonly-role] 角色 ${DB_READONLY_ROLE} 不存在或当前数据库用户不是其成员，用户 SQL 将仅依赖只读事务 + 白名单执行；请确认 0001_extensions.sql 已执行且应用用户具备 CREATEROLE`,
+      );
       return false;
     }
     await ensureSchemaGrants();

@@ -31,8 +31,11 @@ export async function ensureIotTopologyValid(
   if (data.nodeType === 'sub') {
     if (!data.gatewayId) throw new HTTPException(400, { message: '子设备必须指定所属网关' });
     if (selfId && data.gatewayId === selfId) throw new HTTPException(400, { message: '子设备不能挂在自身之下' });
-    const [maybeGateway] = await db.select({ id: iotDevices.id, nodeType: iotDevices.nodeType })
-      .from(iotDevices).where(and(eq(iotDevices.id, data.gatewayId), exactTenantCondition(iotDevices.tenantId, tenantId))).limit(1);
+    const [maybeGateway] = await db
+      .select({ id: iotDevices.id, nodeType: iotDevices.nodeType })
+      .from(iotDevices)
+      .where(and(eq(iotDevices.id, data.gatewayId), exactTenantCondition(iotDevices.tenantId, tenantId)))
+      .limit(1);
     const gateway = requireRow(maybeGateway, '指定的网关不存在', 400);
     if (gateway.nodeType !== 'gateway') throw new HTTPException(400, { message: '所属设备不是网关（仅支持一层拓扑）' });
   }
@@ -50,7 +53,9 @@ export async function getIotDeviceTopology(gateway: IotDeviceRow) {
   if (gateway.nodeType !== 'gateway') {
     throw new HTTPException(400, { message: '该设备不是网关，无拓扑视图' });
   }
-  const children = await db.select().from(iotDevices)
+  const children = await db
+    .select()
+    .from(iotDevices)
     .where(eq(iotDevices.gatewayId, gateway.id))
     .orderBy(iotDevices.id);
   const childIds = children.map((c) => c.id);
@@ -58,9 +63,11 @@ export async function getIotDeviceTopology(gateway: IotDeviceRow) {
     getOnlineMap(childIds),
     isDeviceOnline(gateway.id),
     childIds.length > 0
-      ? db.select({ deviceId: iotAlarms.deviceId, cnt: count() }).from(iotAlarms)
-        .where(and(inArray(iotAlarms.deviceId, childIds), eq(iotAlarms.status, 'firing')))
-        .groupBy(iotAlarms.deviceId)
+      ? db
+          .select({ deviceId: iotAlarms.deviceId, cnt: count() })
+          .from(iotAlarms)
+          .where(and(inArray(iotAlarms.deviceId, childIds), eq(iotAlarms.status, 'firing')))
+          .groupBy(iotAlarms.deviceId)
       : Promise.resolve([]),
   ]);
   const alarmMap = new Map(alarmRows.map((r) => [r.deviceId, Number(r.cnt)]));
@@ -87,18 +94,24 @@ export async function resolveGatewaySubDevices(
   subSns: string[],
 ): Promise<Map<string, IotDeviceRow>> {
   if (gateway.nodeType !== 'gateway' || subSns.length === 0) return new Map();
-  const rows = await db.select().from(iotDevices)
-    .where(and(
-      inArray(iotDevices.sn, [...new Set(subSns)]),
-      eq(iotDevices.gatewayId, gateway.id),
-      eq(iotDevices.status, 'enabled'),
-    ));
+  const rows = await db
+    .select()
+    .from(iotDevices)
+    .where(
+      and(
+        inArray(iotDevices.sn, [...new Set(subSns)]),
+        eq(iotDevices.gatewayId, gateway.id),
+        eq(iotDevices.status, 'enabled'),
+      ),
+    );
   return new Map(rows.map((r) => [r.sn, r]));
 }
 
 /** 网关下全部启用子设备 id（心跳批量续期用） */
 export async function listGatewaySubDeviceIds(gatewayId: number): Promise<number[]> {
-  const rows = await db.select({ id: iotDevices.id }).from(iotDevices)
+  const rows = await db
+    .select({ id: iotDevices.id })
+    .from(iotDevices)
     .where(and(eq(iotDevices.gatewayId, gatewayId), eq(iotDevices.status, 'enabled')));
   return rows.map((r) => r.id);
 }
@@ -116,7 +129,10 @@ export async function ingestGatewayBatch(
   if (gateway.nodeType !== 'gateway') {
     throw new HTTPException(400, { message: '该设备不是网关，不能代理上报' });
   }
-  const subMap = await resolveGatewaySubDevices(gateway, input.items.map((i) => i.subSn));
+  const subMap = await resolveGatewaySubDevices(
+    gateway,
+    input.items.map((i) => i.subSn),
+  );
   const bySn = new Map<string, { metrics: IotGatewayBatchInput['items'][number]['metrics']; reportedAt?: string }[]>();
   let rejected = 0;
   for (const item of input.items) {

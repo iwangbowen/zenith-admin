@@ -102,7 +102,14 @@ export function useInfiniteTableRows({
   const hasMore = rows.length > 0 && rows.length < Math.min(total, maxRows);
 
   const loadMore = useCallback(() => {
-    if (fetchingMoreRef.current || loadMoreFailedRef.current || !hasMore || !enabled || loadedFetcher.current !== fetchPage) return;
+    if (
+      fetchingMoreRef.current ||
+      loadMoreFailedRef.current ||
+      !hasMore ||
+      !enabled ||
+      loadedFetcher.current !== fetchPage
+    )
+      return;
     fetchingMoreRef.current = true;
     setLoadingMore(true);
     const gen = generationRef.current;
@@ -137,9 +144,7 @@ export function useInfiniteTableRows({
     loadMoreFailedRef.current = false;
     setRefreshing(true);
     try {
-      const results = await Promise.all(
-        Array.from({ length: pages }, (_, i) => fetchPage(i + 1)),
-      );
+      const results = await Promise.all(Array.from({ length: pages }, (_, i) => fetchPage(i + 1)));
       if (gen !== generationRef.current) return;
       const list: Array<Record<string, unknown>> = [];
       let newTotal = 0;

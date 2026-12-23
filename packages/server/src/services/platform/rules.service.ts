@@ -1,10 +1,32 @@
 import { and, asc, desc, eq, inArray, gte, sql } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import type { QueryOutputOf } from '@zenith/shared/core';
-import { ruleDecisionTableVersionSchema, type RuleDecisionInput, type RuleDecisionOutput, type RuleDecisionRow, type RuleHitPolicy, type RuleEvaluateResult, type RuleTestRunResult, type RuleCaseResult, type RuleDecisionTableSettings, type RuleUsageItem, type RuleTableStats, type RuleShadowRunResult, type RuleShadowDiffSample, type RuleSimulateResult, type RuleSimulateRowResult } from '@zenith/shared/rules';
+import {
+  ruleDecisionTableVersionSchema,
+  type RuleDecisionInput,
+  type RuleDecisionOutput,
+  type RuleDecisionRow,
+  type RuleHitPolicy,
+  type RuleEvaluateResult,
+  type RuleTestRunResult,
+  type RuleCaseResult,
+  type RuleDecisionTableSettings,
+  type RuleUsageItem,
+  type RuleTableStats,
+  type RuleShadowRunResult,
+  type RuleShadowDiffSample,
+  type RuleSimulateResult,
+  type RuleSimulateRowResult,
+} from '@zenith/shared/rules';
 import { decisionTableContract } from '@zenith/shared/rules';
 import { db } from '../../db';
-import { ruleDecisionTables, ruleDecisionTableVersions, ruleTestCases, ruleExecutions, workflowDefinitions } from '../../db/schema';
+import {
+  ruleDecisionTables,
+  ruleDecisionTableVersions,
+  ruleTestCases,
+  ruleExecutions,
+  workflowDefinitions,
+} from '../../db/schema';
 import { getSettings } from '../../lib/settings';
 import { currentUser, currentUserOrNull } from '../../lib/context';
 import { tenantCondition, getCreateTenantId, pickTenantScopedRow } from '../../lib/tenant';
@@ -20,19 +42,38 @@ import { diffDecisionSnapshots } from '../../lib/rules-version-diff';
 import { cachedRuleRuntime, invalidateRuleRuntimeCache } from './rules-runtime-cache';
 import { recordRuleExecution, flushRuleExecutionQueue, snapshotRuleScope } from './rules-executions.service';
 import { pickEntity } from '../../lib/entity-map';
-import { localDate } from "../../lib/datetime-sql";
+import { localDate } from '../../lib/datetime-sql';
 
 type TableRow = typeof ruleDecisionTables.$inferSelect;
 type VersionRow = typeof ruleDecisionTableVersions.$inferSelect;
 
 /** 发布快照会固化的字段序列化（用于 dirty 判定：编辑态 vs 最新快照） */
-const snapshotComparable = (r: { name: string; description: string | null; hitPolicy: string; inputs: unknown; outputs: unknown; rules: unknown; settings?: unknown }) =>
-  JSON.stringify([r.name, r.description ?? null, r.hitPolicy, r.inputs ?? [], r.outputs ?? [], r.rules ?? [], r.settings ?? {}]);
+const snapshotComparable = (r: {
+  name: string;
+  description: string | null;
+  hitPolicy: string;
+  inputs: unknown;
+  outputs: unknown;
+  rules: unknown;
+  settings?: unknown;
+}) =>
+  JSON.stringify([
+    r.name,
+    r.description ?? null,
+    r.hitPolicy,
+    r.inputs ?? [],
+    r.outputs ?? [],
+    r.rules ?? [],
+    r.settings ?? {},
+  ]);
 
 async function latestVersionOf(tableId: number): Promise<VersionRow | null> {
-  const [v] = await db.select().from(ruleDecisionTableVersions)
+  const [v] = await db
+    .select()
+    .from(ruleDecisionTableVersions)
     .where(eq(ruleDecisionTableVersions.tableId, tableId))
-    .orderBy(desc(ruleDecisionTableVersions.version)).limit(1);
+    .orderBy(desc(ruleDecisionTableVersions.version))
+    .limit(1);
   return v ?? null;
 }
 
@@ -58,10 +99,16 @@ export function mapDecisionTable(row: TableRow, latestVersion?: VersionRow | nul
     ...toDecisionTableDefinition(row),
     version: row.version,
     publishedAt: formatNullableDateTime(row.publishedAt),
-    gray: row.grayPercent != null && row.grayVersion != null
-      ? { grayPercent: row.grayPercent, grayDimension: row.grayDimension ?? null, grayVersion: row.grayVersion }
-      : null,
-    dirty: latestVersion === undefined ? undefined : (latestVersion ? snapshotComparable(row) !== snapshotComparable(latestVersion) : false),
+    gray:
+      row.grayPercent != null && row.grayVersion != null
+        ? { grayPercent: row.grayPercent, grayDimension: row.grayDimension ?? null, grayVersion: row.grayVersion }
+        : null,
+    dirty:
+      latestVersion === undefined
+        ? undefined
+        : latestVersion
+          ? snapshotComparable(row) !== snapshotComparable(latestVersion)
+          : false,
     reviewStatus: (row.reviewStatus ?? null) as 'pending' | null,
     reviewRequestedBy: row.reviewRequestedBy ?? null,
     reviewRequestedAt: formatNullableDateTime(row.reviewRequestedAt),
@@ -81,7 +128,11 @@ export function mapDecisionTableVersion(row: VersionRow) {
 export async function ensureDecisionTable(id: number): Promise<TableRow> {
   const tc = tenantCondition(ruleDecisionTables, currentUser());
   return requireFirstRow(
-    db.select().from(ruleDecisionTables).where(buildWhere(eq(ruleDecisionTables.id, id), tc)).limit(1),
+    db
+      .select()
+      .from(ruleDecisionTables)
+      .where(buildWhere(eq(ruleDecisionTables.id, id), tc))
+      .limit(1),
     '决策表不存在',
   );
 }
@@ -98,13 +149,31 @@ export async function listDecisionTables(q: QueryOutputOf<typeof decisionTableCo
     pageSize,
     count: () => db.$count(ruleDecisionTables, where),
     rows: async () => {
-      const rows = await withPagination(db.select().from(ruleDecisionTables).where(where).orderBy(...(q.sortBy
-        ? [sql`${q.sortOrder === 'asc' ? asc(ruleDecisionTables[q.sortBy]) : desc(ruleDecisionTables[q.sortBy])} nulls last`, desc(ruleDecisionTables.id)]
-        : [desc(ruleDecisionTables.id)])).$dynamic(), page, pageSize);
+      const rows = await withPagination(
+        db
+          .select()
+          .from(ruleDecisionTables)
+          .where(where)
+          .orderBy(
+            ...(q.sortBy
+              ? [
+                  sql`${q.sortOrder === 'asc' ? asc(ruleDecisionTables[q.sortBy]) : desc(ruleDecisionTables[q.sortBy])} nulls last`,
+                  desc(ruleDecisionTables.id),
+                ]
+              : [desc(ruleDecisionTables.id)]),
+          )
+          .$dynamic(),
+        page,
+        pageSize,
+      );
       // dirty 标记：批量取本页各表最新快照并与编辑态对比
       const ids = rows.map((r) => r.id);
       const versionRows = ids.length
-        ? await db.select().from(ruleDecisionTableVersions).where(inArray(ruleDecisionTableVersions.tableId, ids)).orderBy(desc(ruleDecisionTableVersions.version))
+        ? await db
+            .select()
+            .from(ruleDecisionTableVersions)
+            .where(inArray(ruleDecisionTableVersions.tableId, ids))
+            .orderBy(desc(ruleDecisionTableVersions.version))
         : [];
       const latestByTable = new Map<number, VersionRow>();
       for (const v of versionRows) if (!latestByTable.has(v.tableId)) latestByTable.set(v.tableId, v);
@@ -140,18 +209,21 @@ export interface CreateDecisionTableInput {
 
 export async function createDecisionTable(input: CreateDecisionTableInput) {
   try {
-    const [row] = await db.insert(ruleDecisionTables).values({
-      key: input.key,
-      name: input.name,
-      description: input.description ?? null,
-      categoryId: input.categoryId ?? null,
-      hitPolicy: input.hitPolicy ?? 'first',
-      inputs: input.inputs ?? [],
-      outputs: input.outputs ?? [],
-      rules: input.rules ?? [],
-      settings: input.settings ?? {},
-      tenantId: getCreateTenantId(currentUser()),
-    }).returning();
+    const [row] = await db
+      .insert(ruleDecisionTables)
+      .values({
+        key: input.key,
+        name: input.name,
+        description: input.description ?? null,
+        categoryId: input.categoryId ?? null,
+        hitPolicy: input.hitPolicy ?? 'first',
+        inputs: input.inputs ?? [],
+        outputs: input.outputs ?? [],
+        rules: input.rules ?? [],
+        settings: input.settings ?? {},
+        tenantId: getCreateTenantId(currentUser()),
+      })
+      .returning();
     return mapDecisionTable(row, null);
   } catch (err) {
     rethrowPgUniqueViolation(err, '决策表 key 已存在');
@@ -178,8 +250,9 @@ export async function updateDecisionTable(id: number, input: UpdateDecisionTable
   if (input.rules !== undefined) patch.rules = input.rules;
   if (input.settings !== undefined) patch.settings = input.settings;
   // 四眼原则：待审批期间修改快照内容会使已提交的申请失效，需重新申请（防"提交后偷改再获批"）
-  const touchesSnapshotContent = ['name', 'description', 'hitPolicy', 'inputs', 'outputs', 'rules', 'settings']
-    .some((k) => (input as Record<string, unknown>)[k] !== undefined);
+  const touchesSnapshotContent = ['name', 'description', 'hitPolicy', 'inputs', 'outputs', 'rules', 'settings'].some(
+    (k) => (input as Record<string, unknown>)[k] !== undefined,
+  );
   if (current.reviewStatus === 'pending' && touchesSnapshotContent) {
     patch.reviewStatus = null;
     patch.reviewRequestedBy = null;
@@ -222,21 +295,31 @@ export async function listDecisionTableUsages(id: number): Promise<RuleUsageItem
  * 工作流网关引用扫描（decisionRuleKey + decisionRefKind 精确匹配，供决策表/流/评分卡删除保护共用）。
  * 租户资产只可能被本租户的工作流引用；平台级（null）资产可被任意租户引用，保持全量扫描。
  */
-export async function findWorkflowGatewayUsages(key: string, kind: 'table' | 'scorecard' | 'flow', assetTenantId: number | null): Promise<RuleUsageItem[]> {
+export async function findWorkflowGatewayUsages(
+  key: string,
+  kind: 'table' | 'scorecard' | 'flow',
+  assetTenantId: number | null,
+): Promise<RuleUsageItem[]> {
   // jsonb @> containment 走 flow_data 的 GIN 索引粗筛（穿透 nodes 数组），替代逐行 ::text LIKE 全表扫描
   const needle = JSON.stringify({ nodes: [{ data: { decisionRuleKey: key } }] });
   const where = buildWhere(
     sql`${workflowDefinitions.flowData} @> ${needle}::jsonb`,
     assetTenantId != null ? eq(workflowDefinitions.tenantId, assetTenantId) : undefined,
   );
-  const defs = await db.select({ id: workflowDefinitions.id, name: workflowDefinitions.name, status: workflowDefinitions.status, flowData: workflowDefinitions.flowData })
+  const defs = await db
+    .select({
+      id: workflowDefinitions.id,
+      name: workflowDefinitions.name,
+      status: workflowDefinitions.status,
+      flowData: workflowDefinitions.flowData,
+    })
     .from(workflowDefinitions)
     .where(where);
   // containment 只做粗筛；kind 与 key 的精确匹配在 JS 侧完成（防止同 key 不同类型资产误报）
   type GatewayNode = { data?: { type?: string; decisionRuleKey?: string | null; decisionRefKind?: string | null } };
   return defs
     .filter((d) => {
-      const nodes = ((d.flowData as { nodes?: GatewayNode[] } | null)?.nodes ?? []);
+      const nodes = (d.flowData as { nodes?: GatewayNode[] } | null)?.nodes ?? [];
       return nodes.some((n) => n.data?.decisionRuleKey === key && (n.data?.decisionRefKind ?? 'table') === kind);
     })
     .map((d) => ({ type: 'workflow' as const, id: d.id, name: d.name, status: d.status }));
@@ -257,17 +340,25 @@ async function findUsagesByKey(key: string, tableTenantId: number | null): Promi
 async function ensureNotReferenced(row: TableRow): Promise<void> {
   const usages = await findUsagesByKey(row.key, row.tenantId ?? null);
   if (usages.length === 0) return;
-  const names = usages.slice(0, 3).map((u) => u.name).join('、');
-  throw new HTTPException(400, { message: `决策表「${row.name}」被 ${usages.length} 处引用（${names}${usages.length > 3 ? ' 等' : ''}），请先解除引用后再删除` });
+  const names = usages
+    .slice(0, 3)
+    .map((u) => u.name)
+    .join('、');
+  throw new HTTPException(400, {
+    message: `决策表「${row.name}」被 ${usages.length} 处引用（${names}${usages.length > 3 ? ' 等' : ''}），请先解除引用后再删除`,
+  });
 }
 
 /** 启用/停用：停用后运行时求值不可用；启用恢复为已发布（曾发布过）或草稿 */
 export async function toggleDecisionTable(id: number, enabled: boolean) {
   const row = await ensureDecisionTable(id);
-  const nextStatus = enabled ? (row.publishedAt ? 'published' as const : 'draft' as const) : 'disabled' as const;
+  const nextStatus = enabled ? (row.publishedAt ? ('published' as const) : ('draft' as const)) : ('disabled' as const);
   if (row.status === nextStatus) return mapDecisionTable(row, await latestVersionOf(id));
-  const [updated] = await db.update(ruleDecisionTables).set({ status: nextStatus })
-    .where(eq(ruleDecisionTables.id, id)).returning();
+  const [updated] = await db
+    .update(ruleDecisionTables)
+    .set({ status: nextStatus })
+    .where(eq(ruleDecisionTables.id, id))
+    .returning();
   invalidateRuleRuntimeCache();
   return mapDecisionTable(updated, await latestVersionOf(id));
 }
@@ -296,7 +387,9 @@ function ensurePublishable(row: TableRow): void {
     });
   });
   if (errors.length > 0) {
-    throw new HTTPException(400, { message: `发布受阻：${errors.slice(0, 5).join('；')}${errors.length > 5 ? `（等 ${errors.length} 项）` : ''}` });
+    throw new HTTPException(400, {
+      message: `发布受阻：${errors.slice(0, 5).join('；')}${errors.length > 5 ? `（等 ${errors.length} 项）` : ''}`,
+    });
   }
 }
 
@@ -307,20 +400,30 @@ export async function isPublishApprovalRequired(): Promise<boolean> {
 
 /** 发布门禁（结构 + 静态校验 + 用例门禁），提交审批与直接发布共用 */
 async function ensurePublishGates(row: TableRow): Promise<void> {
-  if (!row.inputs || (row.inputs as RuleDecisionInput[]).length === 0) throw new HTTPException(400, { message: '决策表至少需要一个输入列' });
-  if (!row.outputs || (row.outputs as RuleDecisionOutput[]).length === 0) throw new HTTPException(400, { message: '决策表至少需要一个输出列' });
-  if (!row.rules || (row.rules as RuleDecisionRow[]).length === 0) throw new HTTPException(400, { message: '决策表至少需要一条规则' });
+  if (!row.inputs || (row.inputs as RuleDecisionInput[]).length === 0)
+    throw new HTTPException(400, { message: '决策表至少需要一个输入列' });
+  if (!row.outputs || (row.outputs as RuleDecisionOutput[]).length === 0)
+    throw new HTTPException(400, { message: '决策表至少需要一个输出列' });
+  if (!row.rules || (row.rules as RuleDecisionRow[]).length === 0)
+    throw new HTTPException(400, { message: '决策表至少需要一条规则' });
   ensurePublishable(row);
   // 发布门禁：用例必须全部通过；存在用例时规则行需 100% 覆盖
   const run = await runTestCases(row.id);
-  if (run.failed > 0) throw new HTTPException(400, { message: `发布受阻：${run.failed}/${run.total} 个测试用例未通过` });
-  if (run.total > 0 && run.coverage < 100) throw new HTTPException(400, { message: `发布受阻：规则覆盖率 ${run.coverage}%，未覆盖行 ${run.uncoveredRowIds.join(', ')}` });
+  if (run.failed > 0)
+    throw new HTTPException(400, { message: `发布受阻：${run.failed}/${run.total} 个测试用例未通过` });
+  if (run.total > 0 && run.coverage < 100)
+    throw new HTTPException(400, {
+      message: `发布受阻：规则覆盖率 ${run.coverage}%，未覆盖行 ${run.uncoveredRowIds.join(', ')}`,
+    });
 }
 
 /** 发布：写版本快照、版本号 +1、状态置 published、记录发布时间；可选灰度参数（新版本按主体分桶生效） */
-export async function publishDecisionTable(id: number, opts?: { skipApprovalCheck?: boolean; gray?: { grayPercent: number; grayDimension?: string | null } }) {
+export async function publishDecisionTable(
+  id: number,
+  opts?: { skipApprovalCheck?: boolean; gray?: { grayPercent: number; grayDimension?: string | null } },
+) {
   const row = await ensureDecisionTable(id);
-  if (!opts?.skipApprovalCheck && await isPublishApprovalRequired()) {
+  if (!opts?.skipApprovalCheck && (await isPublishApprovalRequired())) {
     throw new HTTPException(400, { message: '已开启发布审批，请通过「申请发布」提交，由审批人批准后生效' });
   }
   if (opts?.gray) {
@@ -349,16 +452,23 @@ export async function publishDecisionTable(id: number, opts?: { skipApprovalChec
         publishedBy: currentUser()?.userId ?? null,
         tenantId: row.tenantId,
       });
-      const [updated] = await tx.update(ruleDecisionTables)
+      const [updated] = await tx
+        .update(ruleDecisionTables)
         .set({
-          status: 'published', publishedAt: new Date(), version: row.version + 1,
-          reviewStatus: null, reviewRequestedBy: null, reviewRequestedAt: null, reviewComment: null,
+          status: 'published',
+          publishedAt: new Date(),
+          version: row.version + 1,
+          reviewStatus: null,
+          reviewRequestedBy: null,
+          reviewRequestedAt: null,
+          reviewComment: null,
           // 全量发布清空既有灰度；灰度发布则以本次快照版本为灰度新版本
           grayPercent: opts?.gray ? opts.gray.grayPercent : null,
-          grayDimension: opts?.gray ? opts.gray.grayDimension ?? null : null,
+          grayDimension: opts?.gray ? (opts.gray.grayDimension ?? null) : null,
           grayVersion: opts?.gray ? row.version : null,
         })
-        .where(eq(ruleDecisionTables.id, id)).returning();
+        .where(eq(ruleDecisionTables.id, id))
+        .returning();
       // 刚发布：编辑态与最新快照必然一致
       return { ...mapDecisionTable(updated), dirty: false };
     });
@@ -382,17 +492,22 @@ export async function grayActionDecisionTable(id: number, action: 'complete' | '
     throw new HTTPException(400, { message: '该决策表不在灰度发布中' });
   }
   if (action === 'complete') {
-    const [updated] = await db.update(ruleDecisionTables)
+    const [updated] = await db
+      .update(ruleDecisionTables)
       .set({ grayPercent: null, grayDimension: null, grayVersion: null })
-      .where(eq(ruleDecisionTables.id, id)).returning();
+      .where(eq(ruleDecisionTables.id, id))
+      .returning();
     invalidateRuleRuntimeCache();
     return mapDecisionTable(updated, await latestVersionOf(id));
   }
   // cancel：旧版本前滚为新版本（roll-forward），运行时全量回到灰度前行为
   const prevVersion = row.grayVersion - 1;
   const prev = await requireFirstRow(
-    db.select().from(ruleDecisionTableVersions)
-      .where(and(eq(ruleDecisionTableVersions.tableId, id), eq(ruleDecisionTableVersions.version, prevVersion))).limit(1),
+    db
+      .select()
+      .from(ruleDecisionTableVersions)
+      .where(and(eq(ruleDecisionTableVersions.tableId, id), eq(ruleDecisionTableVersions.version, prevVersion)))
+      .limit(1),
     `灰度前版本 v${prevVersion} 不存在，无法取消`,
   );
   let mapped;
@@ -411,14 +526,25 @@ export async function grayActionDecisionTable(id: number, action: 'complete' | '
         publishedBy: currentUser()?.userId ?? null,
         tenantId: row.tenantId,
       });
-      const [updated] = await tx.update(ruleDecisionTables)
+      const [updated] = await tx
+        .update(ruleDecisionTables)
         .set({
-          name: prev.name, description: prev.description, hitPolicy: prev.hitPolicy,
-          inputs: prev.inputs, outputs: prev.outputs, rules: prev.rules, settings: prev.settings ?? {},
-          status: 'published', publishedAt: new Date(), version: row.version + 1,
-          grayPercent: null, grayDimension: null, grayVersion: null,
+          name: prev.name,
+          description: prev.description,
+          hitPolicy: prev.hitPolicy,
+          inputs: prev.inputs,
+          outputs: prev.outputs,
+          rules: prev.rules,
+          settings: prev.settings ?? {},
+          status: 'published',
+          publishedAt: new Date(),
+          version: row.version + 1,
+          grayPercent: null,
+          grayDimension: null,
+          grayVersion: null,
         })
-        .where(eq(ruleDecisionTables.id, id)).returning();
+        .where(eq(ruleDecisionTables.id, id))
+        .returning();
       return { ...mapDecisionTable(updated), dirty: false };
     });
   } catch (err) {
@@ -435,9 +561,16 @@ export async function submitDecisionTableReview(id: number) {
   if (!(await isPublishApprovalRequired())) throw new HTTPException(400, { message: '未开启发布审批，请直接发布' });
   if (row.reviewStatus === 'pending') throw new HTTPException(400, { message: '已有待审批的发布申请' });
   await ensurePublishGates(row);
-  const [updated] = await db.update(ruleDecisionTables)
-    .set({ reviewStatus: 'pending', reviewRequestedBy: currentUser().userId, reviewRequestedAt: new Date(), reviewComment: null })
-    .where(eq(ruleDecisionTables.id, id)).returning();
+  const [updated] = await db
+    .update(ruleDecisionTables)
+    .set({
+      reviewStatus: 'pending',
+      reviewRequestedBy: currentUser().userId,
+      reviewRequestedAt: new Date(),
+      reviewComment: null,
+    })
+    .where(eq(ruleDecisionTables.id, id))
+    .returning();
   return mapDecisionTable(updated, await latestVersionOf(id));
 }
 
@@ -451,16 +584,26 @@ export async function reviewDecisionTable(id: number, approve: boolean, comment?
   if (approve) {
     return publishDecisionTable(id, { skipApprovalCheck: true });
   }
-  const [updated] = await db.update(ruleDecisionTables)
-    .set({ reviewStatus: null, reviewRequestedBy: null, reviewRequestedAt: null, reviewComment: comment?.trim() || '发布申请已驳回' })
-    .where(eq(ruleDecisionTables.id, id)).returning();
+  const [updated] = await db
+    .update(ruleDecisionTables)
+    .set({
+      reviewStatus: null,
+      reviewRequestedBy: null,
+      reviewRequestedAt: null,
+      reviewComment: comment?.trim() || '发布申请已驳回',
+    })
+    .where(eq(ruleDecisionTables.id, id))
+    .returning();
   return mapDecisionTable(updated, await latestVersionOf(id));
 }
 
 export async function listDecisionTableVersions(id: number) {
   await ensureDecisionTable(id);
-  const rows = await db.select().from(ruleDecisionTableVersions)
-    .where(eq(ruleDecisionTableVersions.tableId, id)).orderBy(desc(ruleDecisionTableVersions.version));
+  const rows = await db
+    .select()
+    .from(ruleDecisionTableVersions)
+    .where(eq(ruleDecisionTableVersions.tableId, id))
+    .orderBy(desc(ruleDecisionTableVersions.version));
   return rows.map(mapDecisionTableVersion);
 }
 
@@ -480,7 +623,11 @@ interface RuntimeSnapshot {
 }
 
 /** 灰度配置 */
-interface GrayConfigCached { percent: number; dimension: string | null; version: number }
+interface GrayConfigCached {
+  percent: number;
+  dimension: string | null;
+  version: number;
+}
 
 // ─── 灰度分桶：FNV-1a 哈希主体 → 0-99 桶号，桶号 < grayPercent 走新版本 ─────────
 function fnv1a(str: string): number {
@@ -493,7 +640,7 @@ function fnv1a(str: string): number {
 }
 
 async function loadGrayConfig(key: string, tenantId: number | null | undefined): Promise<GrayConfigCached | null> {
-  const cacheKey = `${tenantId === undefined ? 'ctxless' : tenantId ?? 'global'}|${key}`;
+  const cacheKey = `${tenantId === undefined ? 'ctxless' : (tenantId ?? 'global')}|${key}`;
   return cachedRuleRuntime('table-gray', cacheKey, async () => {
     const row = await resolveTableRowByKey(key, tenantId);
     return row && row.status === 'published' && row.grayPercent != null && row.grayVersion != null
@@ -506,16 +653,28 @@ async function loadGrayConfig(key: string, tenantId: number | null | undefined):
  * 灰度选版：主体表达式取灰度维度（缺省对整包输入哈希），稳定分桶——
  * 同一主体在灰度期内始终命中同一版本。非灰度返回 undefined（走最新版本）。
  */
-export async function resolveGrayPinnedVersion(key: string, scope: Record<string, unknown>, tenantId?: number | null): Promise<number | undefined> {
+export async function resolveGrayPinnedVersion(
+  key: string,
+  scope: Record<string, unknown>,
+  tenantId?: number | null,
+): Promise<number | undefined> {
   const gray = await loadGrayConfig(key, runtimeTenantId(tenantId));
   if (!gray) return undefined;
   let subject: unknown = null;
   if (gray.dimension) {
-    try { subject = evaluateExpression(gray.dimension, scope); } catch { subject = null; }
+    try {
+      subject = evaluateExpression(gray.dimension, scope);
+    } catch {
+      subject = null;
+    }
   }
   let basis: string;
   if (subject == null || subject === '') {
-    try { basis = JSON.stringify(scope ?? {}); } catch { basis = String(scope); }
+    try {
+      basis = JSON.stringify(scope ?? {});
+    } catch {
+      basis = String(scope);
+    }
   } else {
     basis = String(subject);
   }
@@ -542,18 +701,27 @@ async function resolveTableRowByKey(key: string, tenantId: number | null | undef
  * 编辑态修改不影响线上；disabled 或从未发布的草稿运行时不可用。
  * published 但无快照的历史数据回退当前配置（兼容旧库）。
  */
-async function loadRuntimeSnapshot(key: string, opts?: { tenantId?: number | null; version?: number }): Promise<RuntimeSnapshot | null> {
+async function loadRuntimeSnapshot(
+  key: string,
+  opts?: { tenantId?: number | null; version?: number },
+): Promise<RuntimeSnapshot | null> {
   const tenantId = runtimeTenantId(opts?.tenantId);
-  const cacheKey = `${tenantId === undefined ? 'ctxless' : tenantId ?? 'global'}|${key}|${opts?.version ?? 'latest'}`;
+  const cacheKey = `${tenantId === undefined ? 'ctxless' : (tenantId ?? 'global')}|${key}|${opts?.version ?? 'latest'}`;
 
   const resolve = async (): Promise<RuntimeSnapshot | null> => {
     const row = await resolveTableRowByKey(key, tenantId);
     if (!row || row.status === 'disabled') return null;
-    const [snapshot] = await db.select().from(ruleDecisionTableVersions)
-      .where(buildWhere(
-        eq(ruleDecisionTableVersions.tableId, row.id),
-        opts?.version !== undefined ? eq(ruleDecisionTableVersions.version, opts.version) : undefined,
-      )).orderBy(desc(ruleDecisionTableVersions.version)).limit(1);
+    const [snapshot] = await db
+      .select()
+      .from(ruleDecisionTableVersions)
+      .where(
+        buildWhere(
+          eq(ruleDecisionTableVersions.tableId, row.id),
+          opts?.version !== undefined ? eq(ruleDecisionTableVersions.version, opts.version) : undefined,
+        ),
+      )
+      .orderBy(desc(ruleDecisionTableVersions.version))
+      .limit(1);
     if (snapshot) {
       return {
         tableId: row.id,
@@ -563,7 +731,7 @@ async function loadRuntimeSnapshot(key: string, opts?: { tenantId?: number | nul
       };
     }
     if (opts?.version !== undefined) return null; // pin 的版本不存在
-    if (row.status !== 'published') return null;  // 从未发布的草稿运行时不可用
+    if (row.status !== 'published') return null; // 从未发布的草稿运行时不可用
     return {
       tableId: row.id,
       tenantId: row.tenantId ?? null,
@@ -576,10 +744,17 @@ async function loadRuntimeSnapshot(key: string, opts?: { tenantId?: number | nul
 }
 
 /** 按 key 求值（对外通用）：已发布用最新发布快照；草稿直接跑编辑态（便于联调）；禁用报错。留痕 source=manual */
-export async function evaluateDecisionTableByKey(key: string, input: Record<string, unknown>): Promise<RuleEvaluateResult> {
+export async function evaluateDecisionTableByKey(
+  key: string,
+  input: Record<string, unknown>,
+): Promise<RuleEvaluateResult> {
   const tc = tenantCondition(ruleDecisionTables, currentUser());
   const row = await requireFirstRow(
-    db.select().from(ruleDecisionTables).where(buildWhere(eq(ruleDecisionTables.key, key), tc)).limit(1),
+    db
+      .select()
+      .from(ruleDecisionTables)
+      .where(buildWhere(eq(ruleDecisionTables.key, key), tc))
+      .limit(1),
     '决策表不存在',
   );
   if (row.status === 'disabled') throw new HTTPException(400, { message: '决策表已禁用' });
@@ -587,16 +762,18 @@ export async function evaluateDecisionTableByKey(key: string, input: Record<stri
   let version: number | null = null;
   if (row.status === 'published') {
     // 灰度中按主体分桶选版本；非灰度取最新快照
-    const pinned = row.grayPercent != null && row.grayVersion != null
-      ? await resolveGrayPinnedVersion(key, input)
-      : undefined;
+    const pinned =
+      row.grayPercent != null && row.grayVersion != null ? await resolveGrayPinnedVersion(key, input) : undefined;
     const versionWhere = buildWhere(
       eq(ruleDecisionTableVersions.tableId, row.id),
       pinned !== undefined ? eq(ruleDecisionTableVersions.version, pinned) : undefined,
     );
-    const [snapshot] = await db.select().from(ruleDecisionTableVersions)
+    const [snapshot] = await db
+      .select()
+      .from(ruleDecisionTableVersions)
       .where(versionWhere)
-      .orderBy(desc(ruleDecisionTableVersions.version)).limit(1);
+      .orderBy(desc(ruleDecisionTableVersions.version))
+      .limit(1);
     if (snapshot) {
       version = snapshot.version;
       def = toDecisionTableDefinition(snapshot);
@@ -605,27 +782,51 @@ export async function evaluateDecisionTableByKey(key: string, input: Record<stri
   def ??= toDecisionTableDefinition(row);
   const res = evaluateDecisionTable(def, input);
   recordRuleExecution({
-    refKind: 'table', refId: row.id, ruleKey: key, version, caller: 'admin.evaluate',
-    source: 'manual', matched: res.matched, hitPolicy: res.hitPolicy,
-    input: snapshotRuleScope(input), outputs: res.outputs, matchedRowIds: res.matchedRowIds, tenantId: row.tenantId ?? null,
+    refKind: 'table',
+    refId: row.id,
+    ruleKey: key,
+    version,
+    caller: 'admin.evaluate',
+    source: 'manual',
+    matched: res.matched,
+    hitPolicy: res.hitPolicy,
+    input: snapshotRuleScope(input),
+    outputs: res.outputs,
+    matchedRowIds: res.matchedRowIds,
+    tenantId: row.tenantId ?? null,
   });
   return res;
 }
 
 /** 测试求值：按 id 跑当前编辑态配置，无需发布。留痕 source=test */
-export async function testEvaluateDecisionTable(id: number, input: Record<string, unknown>): Promise<RuleEvaluateResult> {
+export async function testEvaluateDecisionTable(
+  id: number,
+  input: Record<string, unknown>,
+): Promise<RuleEvaluateResult> {
   const row = await ensureDecisionTable(id);
   const res = evaluateDecisionTable(toDecisionTableDefinition(row), input);
   recordRuleExecution({
-    refKind: 'table', refId: row.id, ruleKey: row.key, version: null, caller: 'admin.test',
-    source: 'test', matched: res.matched, hitPolicy: res.hitPolicy,
-    input: snapshotRuleScope(input), outputs: res.outputs, matchedRowIds: res.matchedRowIds, tenantId: row.tenantId ?? null,
+    refKind: 'table',
+    refId: row.id,
+    ruleKey: row.key,
+    version: null,
+    caller: 'admin.test',
+    source: 'test',
+    matched: res.matched,
+    hitPolicy: res.hitPolicy,
+    input: snapshotRuleScope(input),
+    outputs: res.outputs,
+    matchedRowIds: res.matchedRowIds,
+    tenantId: row.tenantId ?? null,
   });
   return res;
 }
 
 /** 批量仿真：逐行以编辑态求值（评估「若现在发布」的批量表现），汇总命中率与规则行命中分布 */
-export async function simulateDecisionTable(id: number, rows: Array<Record<string, unknown>>): Promise<RuleSimulateResult> {
+export async function simulateDecisionTable(
+  id: number,
+  rows: Array<Record<string, unknown>>,
+): Promise<RuleSimulateResult> {
   const row = await ensureDecisionTable(id);
   const def = toDecisionTableDefinition(row);
   const results: RuleSimulateRowResult[] = [];
@@ -640,7 +841,13 @@ export async function simulateDecisionTable(id: number, rows: Array<Record<strin
       results.push({ index, matched: res.matched, outputs: res.outputs, matchedRowIds: res.matchedRowIds });
     } catch (err) {
       errors += 1;
-      results.push({ index, matched: false, outputs: {}, matchedRowIds: [], error: err instanceof Error ? err.message : String(err) });
+      results.push({
+        index,
+        matched: false,
+        outputs: {},
+        matchedRowIds: [],
+        error: err instanceof Error ? err.message : String(err),
+      });
     }
   }
   return {
@@ -654,7 +861,10 @@ export async function simulateDecisionTable(id: number, rows: Array<Record<strin
 }
 
 /** 供统一门面（rules-runtime）与决策流运行时使用：按 key 解析发布快照（含缓存/租户语义），不可用返回 null */
-export async function resolveRuntimeDecisionTable(key: string, opts?: { tenantId?: number | null; version?: number }): Promise<(RuntimeSnapshot & { settings: RuleDecisionTableSettings }) | null> {
+export async function resolveRuntimeDecisionTable(
+  key: string,
+  opts?: { tenantId?: number | null; version?: number },
+): Promise<(RuntimeSnapshot & { settings: RuleDecisionTableSettings }) | null> {
   return loadRuntimeSnapshot(key, opts);
 }
 
@@ -678,17 +888,27 @@ export async function getDecisionTableStats(id: number, days = 30): Promise<Rule
   await flushRuleExecutionQueue();
   const span = Number.isFinite(days) && days > 0 ? Math.min(days, 365) : 30;
   const cutoff = new Date(Date.now() - span * 24 * 60 * 60 * 1000);
-  const where = and(eq(ruleExecutions.refKind, 'table'), eq(ruleExecutions.refId, row.id), gte(ruleExecutions.createdAt, cutoff));
+  const where = and(
+    eq(ruleExecutions.refKind, 'table'),
+    eq(ruleExecutions.refId, row.id),
+    gte(ruleExecutions.createdAt, cutoff),
+  );
   const [totals, byDay, rowHits, bySource] = await Promise.all([
-    db.select({
-      total: sql<number>`count(*)::int`,
-      matched: sql<number>`count(*) filter (where ${ruleExecutions.matched})::int`,
-    }).from(ruleExecutions).where(where),
-    db.select({
-      date: localDate(ruleExecutions.createdAt),
-      total: sql<number>`count(*)::int`,
-      matched: sql<number>`count(*) filter (where ${ruleExecutions.matched})::int`,
-    }).from(ruleExecutions).where(where)
+    db
+      .select({
+        total: sql<number>`count(*)::int`,
+        matched: sql<number>`count(*) filter (where ${ruleExecutions.matched})::int`,
+      })
+      .from(ruleExecutions)
+      .where(where),
+    db
+      .select({
+        date: localDate(ruleExecutions.createdAt),
+        total: sql<number>`count(*)::int`,
+        matched: sql<number>`count(*) filter (where ${ruleExecutions.matched})::int`,
+      })
+      .from(ruleExecutions)
+      .where(where)
       .groupBy(localDate(ruleExecutions.createdAt))
       .orderBy(localDate(ruleExecutions.createdAt)),
     db.execute(sql`
@@ -697,14 +917,21 @@ export async function getDecisionTableStats(id: number, days = 30): Promise<Rule
       WHERE ${ruleExecutions.refKind} = 'table' AND ${ruleExecutions.refId} = ${row.id} AND ${ruleExecutions.createdAt} >= ${sql.param(cutoff, ruleExecutions.createdAt)}
       GROUP BY elem ORDER BY cnt DESC LIMIT 50
     `),
-    db.select({
-      source: ruleExecutions.source,
-      count: sql<number>`count(*)::int`,
-    }).from(ruleExecutions).where(where).groupBy(ruleExecutions.source),
+    db
+      .select({
+        source: ruleExecutions.source,
+        count: sql<number>`count(*)::int`,
+      })
+      .from(ruleExecutions)
+      .where(where)
+      .groupBy(ruleExecutions.source),
   ]);
   const total = totals[0]?.total ?? 0;
   const matched = totals[0]?.matched ?? 0;
-  const hitRows = ([...rowHits] as unknown as Array<{ row_id: string; cnt: number }>).map((r) => ({ rowId: r.row_id, count: Number(r.cnt) }));
+  const hitRows = ([...rowHits] as unknown as Array<{ row_id: string; cnt: number }>).map((r) => ({
+    rowId: r.row_id,
+    count: Number(r.cnt),
+  }));
   return {
     days: span,
     total,
@@ -722,9 +949,12 @@ export async function shadowRunDecisionTable(id: number, limit = 100): Promise<R
   await flushRuleExecutionQueue();
   const draft = toDecisionTableDefinition(row);
   const cap = Number.isFinite(limit) && limit > 0 ? Math.min(limit, 500) : 100;
-  const execs = await db.select().from(ruleExecutions)
+  const execs = await db
+    .select()
+    .from(ruleExecutions)
     .where(and(eq(ruleExecutions.refKind, 'table'), eq(ruleExecutions.refId, row.id)))
-    .orderBy(desc(ruleExecutions.id)).limit(cap);
+    .orderBy(desc(ruleExecutions.id))
+    .limit(cap);
   const samples: RuleShadowDiffSample[] = [];
   let same = 0;
   for (const exec of execs) {
@@ -735,7 +965,9 @@ export async function shadowRunDecisionTable(id: number, limit = 100): Promise<R
       const res = evaluateDecisionTable(draft, input);
       afterMatched = res.matched;
       after = res.matched || res.usedFallback ? res.outputs : {};
-    } catch { after = {}; }
+    } catch {
+      after = {};
+    }
     // 存量记录的 outputs 已是"生效输出"（纯未命中={}，回退=默认值，命中=输出），直接对称比较
     const before = (exec.outputs ?? {}) as Record<string, unknown>;
     if (JSON.stringify(before) === JSON.stringify(after) && exec.matched === afterMatched) {
@@ -749,30 +981,65 @@ export async function shadowRunDecisionTable(id: number, limit = 100): Promise<R
 
 /** 测试用例 CRUD + 批跑 + 覆盖率 */
 type CaseRow = typeof ruleTestCases.$inferSelect;
-const mapCase = (r: CaseRow) => ({ id: r.id, tableId: r.tableId, name: r.name, input: (r.input ?? {}) as Record<string, unknown>, expected: (r.expected ?? {}) as Record<string, unknown>, ...formatTimestamps(r) });
+const mapCase = (r: CaseRow) => ({
+  id: r.id,
+  tableId: r.tableId,
+  name: r.name,
+  input: (r.input ?? {}) as Record<string, unknown>,
+  expected: (r.expected ?? {}) as Record<string, unknown>,
+  ...formatTimestamps(r),
+});
 
 export async function listTestCases(tableId: number) {
   await ensureDecisionTable(tableId);
-  const rows = await db.select().from(ruleTestCases).where(eq(ruleTestCases.tableId, tableId)).orderBy(desc(ruleTestCases.id));
+  const rows = await db
+    .select()
+    .from(ruleTestCases)
+    .where(eq(ruleTestCases.tableId, tableId))
+    .orderBy(desc(ruleTestCases.id));
   return rows.map(mapCase);
 }
-export async function createTestCase(tableId: number, input: { name: string; input?: Record<string, unknown>; expected?: Record<string, unknown> }) {
+export async function createTestCase(
+  tableId: number,
+  input: { name: string; input?: Record<string, unknown>; expected?: Record<string, unknown> },
+) {
   await ensureDecisionTable(tableId);
   try {
-    const [row] = await db.insert(ruleTestCases).values({ tableId, name: input.name, input: input.input ?? {}, expected: input.expected ?? {}, tenantId: getCreateTenantId(currentUser()) }).returning();
+    const [row] = await db
+      .insert(ruleTestCases)
+      .values({
+        tableId,
+        name: input.name,
+        input: input.input ?? {},
+        expected: input.expected ?? {},
+        tenantId: getCreateTenantId(currentUser()),
+      })
+      .returning();
     return mapCase(row);
-  } catch (err) { rethrowPgUniqueViolation(err, '用例名称已存在'); }
+  } catch (err) {
+    rethrowPgUniqueViolation(err, '用例名称已存在');
+  }
 }
-export async function updateTestCase(tableId: number, caseId: number, input: { name?: string; input?: Record<string, unknown>; expected?: Record<string, unknown> }) {
+export async function updateTestCase(
+  tableId: number,
+  caseId: number,
+  input: { name?: string; input?: Record<string, unknown>; expected?: Record<string, unknown> },
+) {
   await ensureDecisionTable(tableId);
   const patch: Partial<typeof ruleTestCases.$inferInsert> = {};
   if (input.name !== undefined) patch.name = input.name;
   if (input.input !== undefined) patch.input = input.input;
   if (input.expected !== undefined) patch.expected = input.expected;
   try {
-    const [row] = await db.update(ruleTestCases).set(patch).where(and(eq(ruleTestCases.id, caseId), eq(ruleTestCases.tableId, tableId))).returning();
+    const [row] = await db
+      .update(ruleTestCases)
+      .set(patch)
+      .where(and(eq(ruleTestCases.id, caseId), eq(ruleTestCases.tableId, tableId)))
+      .returning();
     return mapCase(requireRow(row, '测试用例不存在'));
-  } catch (err) { rethrowPgUniqueViolation(err, '用例名称已存在'); }
+  } catch (err) {
+    rethrowPgUniqueViolation(err, '用例名称已存在');
+  }
 }
 export async function deleteTestCase(tableId: number, caseId: number): Promise<void> {
   await db.delete(ruleTestCases).where(and(eq(ruleTestCases.id, caseId), eq(ruleTestCases.tableId, tableId)));
@@ -783,31 +1050,71 @@ const deepEqual = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringi
 /** 批跑用例：逐例求值对比 expected，并统计规则行覆盖率 */
 export async function runTestCases(tableId: number): Promise<RuleTestRunResult> {
   const row = await ensureDecisionTable(tableId);
-  const table = { hitPolicy: row.hitPolicy, inputs: (row.inputs ?? []) as RuleDecisionInput[], outputs: (row.outputs ?? []) as RuleDecisionOutput[], rules: (row.rules ?? []) as RuleDecisionRow[], settings: (row.settings ?? {}) as RuleDecisionTableSettings };
+  const table = {
+    hitPolicy: row.hitPolicy,
+    inputs: (row.inputs ?? []) as RuleDecisionInput[],
+    outputs: (row.outputs ?? []) as RuleDecisionOutput[],
+    rules: (row.rules ?? []) as RuleDecisionRow[],
+    settings: (row.settings ?? {}) as RuleDecisionTableSettings,
+  };
   const cases = await db.select().from(ruleTestCases).where(eq(ruleTestCases.tableId, tableId));
   const covered = new Set<string>();
   const results: RuleCaseResult[] = cases.map((c) => {
     const res = evaluateDecisionTable(table, (c.input ?? {}) as Record<string, unknown>);
     res.matchedRowIds.forEach((id) => covered.add(id));
-    return { id: c.id, name: c.name, pass: deepEqual(res.outputs, c.expected), expected: (c.expected ?? {}) as Record<string, unknown>, actual: res.outputs };
+    return {
+      id: c.id,
+      name: c.name,
+      pass: deepEqual(res.outputs, c.expected),
+      expected: (c.expected ?? {}) as Record<string, unknown>,
+      actual: res.outputs,
+    };
   });
-  const total = results.length, passed = results.filter((r) => r.pass).length;
+  const total = results.length,
+    passed = results.filter((r) => r.pass).length;
   const allRowIds = table.rules.map((r) => r.id);
   const uncoveredRowIds = allRowIds.filter((id) => !covered.has(id));
-  const coverage = allRowIds.length ? Math.round((allRowIds.length - uncoveredRowIds.length) / allRowIds.length * 100) : 100;
+  const coverage = allRowIds.length
+    ? Math.round(((allRowIds.length - uncoveredRowIds.length) / allRowIds.length) * 100)
+    : 100;
   return { total, passed, failed: total - passed, coverage, uncoveredRowIds, cases: results };
 }
 
-const toSnapshot = (r: { name: string; hitPolicy: string; inputs: unknown; outputs: unknown; rules: unknown; settings?: unknown }) => ({
-  name: r.name, hitPolicy: r.hitPolicy,
-  inputs: (r.inputs ?? []) as RuleDecisionInput[], outputs: (r.outputs ?? []) as RuleDecisionOutput[], rules: (r.rules ?? []) as RuleDecisionRow[],
+const toSnapshot = (r: {
+  name: string;
+  hitPolicy: string;
+  inputs: unknown;
+  outputs: unknown;
+  rules: unknown;
+  settings?: unknown;
+}) => ({
+  name: r.name,
+  hitPolicy: r.hitPolicy,
+  inputs: (r.inputs ?? []) as RuleDecisionInput[],
+  outputs: (r.outputs ?? []) as RuleDecisionOutput[],
+  rules: (r.rules ?? []) as RuleDecisionRow[],
   settings: (r.settings ?? {}) as RuleDecisionTableSettings,
 });
 
-async function loadSnapshot(id: number, version: number, current: TableRow): Promise<{ name: string; hitPolicy: string; inputs: RuleDecisionInput[]; outputs: RuleDecisionOutput[]; rules: RuleDecisionRow[]; settings: RuleDecisionTableSettings }> {
+async function loadSnapshot(
+  id: number,
+  version: number,
+  current: TableRow,
+): Promise<{
+  name: string;
+  hitPolicy: string;
+  inputs: RuleDecisionInput[];
+  outputs: RuleDecisionOutput[];
+  rules: RuleDecisionRow[];
+  settings: RuleDecisionTableSettings;
+}> {
   if (version === 0) return toSnapshot(current);
   const v = await requireFirstRow(
-    db.select().from(ruleDecisionTableVersions).where(and(eq(ruleDecisionTableVersions.tableId, id), eq(ruleDecisionTableVersions.version, version))).limit(1),
+    db
+      .select()
+      .from(ruleDecisionTableVersions)
+      .where(and(eq(ruleDecisionTableVersions.tableId, id), eq(ruleDecisionTableVersions.version, version)))
+      .limit(1),
     `版本 v${version} 不存在`,
   );
   return toSnapshot(v);
@@ -824,12 +1131,27 @@ export async function diffDecisionTableVersions(id: number, from: number, to: nu
 export async function rollbackDecisionTable(id: number, version: number) {
   await ensureDecisionTable(id);
   const v = await requireFirstRow(
-    db.select().from(ruleDecisionTableVersions).where(and(eq(ruleDecisionTableVersions.tableId, id), eq(ruleDecisionTableVersions.version, version))).limit(1),
+    db
+      .select()
+      .from(ruleDecisionTableVersions)
+      .where(and(eq(ruleDecisionTableVersions.tableId, id), eq(ruleDecisionTableVersions.version, version)))
+      .limit(1),
     `版本 v${version} 不存在`,
   );
-  const [row] = await db.update(ruleDecisionTables)
-    .set({ name: v.name, description: v.description, hitPolicy: v.hitPolicy, inputs: v.inputs, outputs: v.outputs, rules: v.rules, settings: v.settings ?? {}, status: 'draft' })
-    .where(eq(ruleDecisionTables.id, id)).returning();
+  const [row] = await db
+    .update(ruleDecisionTables)
+    .set({
+      name: v.name,
+      description: v.description,
+      hitPolicy: v.hitPolicy,
+      inputs: v.inputs,
+      outputs: v.outputs,
+      rules: v.rules,
+      settings: v.settings ?? {},
+      status: 'draft',
+    })
+    .where(eq(ruleDecisionTables.id, id))
+    .returning();
   invalidateRuleRuntimeCache();
   return mapDecisionTable(row, await latestVersionOf(id));
 }

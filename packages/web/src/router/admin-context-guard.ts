@@ -15,8 +15,9 @@ export function createAdminContextRouteGuard(pattern: string) {
     const menus = await context.queryClient.ensureQueryData(userMenuTreeQueryOptions());
     const assignedKeys = new Set(flattenMenus(menus ?? []).map((menu) => menu.name));
     const permissions = context.auth?.permissions ?? [];
-    const allowed = (!definition.owner || assignedKeys.has(definition.owner))
-      && (permissions.includes('*') || definition.anyPermission.some((code) => permissions.includes(code)));
+    const allowed =
+      (!definition.owner || assignedKeys.has(definition.owner)) &&
+      (permissions.includes('*') || definition.anyPermission.some((code) => permissions.includes(code)));
     if (!allowed) throw notFound();
   };
 }

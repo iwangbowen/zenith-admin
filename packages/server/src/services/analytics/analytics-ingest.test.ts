@@ -37,7 +37,8 @@ vi.mock('../../lib/tenant', async () => {
     tenantScope: () => undefined,
     getEffectiveTenantId: () => 11,
     isPlatformAdmin: () => false,
-    exactTenantCondition: (column: Parameters<typeof eq>[0], tenantId: number | null) => (tenantId == null ? isNull(column) : eq(column, tenantId)),
+    exactTenantCondition: (column: Parameters<typeof eq>[0], tenantId: number | null) =>
+      tenantId == null ? isNull(column) : eq(column, tenantId),
   };
 });
 
@@ -58,7 +59,13 @@ vi.mock('../../lib/analytics-helpers', () => ({
     input: { source?: string; appId?: string; environment?: string },
     identity: { hasAdmin: boolean; hasMember: boolean },
   ) => ({
-    source: identity.hasMember ? 'web_member' : identity.hasAdmin ? 'web_admin' : (input.source === 'web_member' ? 'web_member' : 'web_admin'),
+    source: identity.hasMember
+      ? 'web_member'
+      : identity.hasAdmin
+        ? 'web_admin'
+        : input.source === 'web_member'
+          ? 'web_member'
+          : 'web_admin',
     appId: input.appId ?? (identity.hasMember ? 'member' : 'admin'),
     environment: input.environment ?? 'production',
   }),
@@ -74,7 +81,17 @@ vi.mock('./analytics-governance.service', () => ({
 }));
 
 vi.mock('./analytics-settings.service', () => ({
-  getIngestPolicy: async () => ({ enabled: true, respectDnt: false, trackPageviews: true, trackClicks: true, trackPerformance: true, trackApi: true, trackErrors: true, blacklistPaths: [], anonymizeIp: false }),
+  getIngestPolicy: async () => ({
+    enabled: true,
+    respectDnt: false,
+    trackPageviews: true,
+    trackClicks: true,
+    trackPerformance: true,
+    trackApi: true,
+    trackErrors: true,
+    blacklistPaths: [],
+    anonymizeIp: false,
+  }),
 }));
 
 vi.mock('../../lib/ws-manager', () => ({
@@ -86,8 +103,10 @@ import { batchInsertEvents } from './analytics.service';
 describe('analytics event ingest transaction', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    transaction.mockImplementation(async (callback: (tx: { insert: typeof txInsert; update: typeof txUpdate }) => Promise<unknown>) =>
-      callback({ insert: txInsert, update: txUpdate }));
+    transaction.mockImplementation(
+      async (callback: (tx: { insert: typeof txInsert; update: typeof txUpdate }) => Promise<unknown>) =>
+        callback({ insert: txInsert, update: txUpdate }),
+    );
   });
 
   it('writes a fresh event, its session, and its user profile in one transaction', async () => {
@@ -115,13 +134,18 @@ describe('analytics event ingest transaction', () => {
       }),
     });
 
-    await batchInsertEvents([{
-      eventId: '0ec7ca87-c75a-42a2-b523-8f7f96a06f2a',
-      sessionId: 'cd18cffd-badc-4d8b-8365-a49d77797fd0',
-      distinctId: 'u:forged',
-      eventType: 'page_view',
-      pagePath: '/',
-    }], { ip: '127.0.0.1', ua: 'test' });
+    await batchInsertEvents(
+      [
+        {
+          eventId: '0ec7ca87-c75a-42a2-b523-8f7f96a06f2a',
+          sessionId: 'cd18cffd-badc-4d8b-8365-a49d77797fd0',
+          distinctId: 'u:forged',
+          eventType: 'page_view',
+          pagePath: '/',
+        },
+      ],
+      { ip: '127.0.0.1', ua: 'test' },
+    );
 
     expect(transaction).toHaveBeenCalledTimes(1);
     expect(txInsert).toHaveBeenCalledTimes(3);
@@ -138,12 +162,17 @@ describe('analytics event ingest transaction', () => {
       }),
     });
 
-    await batchInsertEvents([{
-      eventId: '0ec7ca87-c75a-42a2-b523-8f7f96a06f2a',
-      sessionId: 'cd18cffd-badc-4d8b-8365-a49d77797fd0',
-      eventType: 'page_view',
-      pagePath: '/',
-    }], { ip: '127.0.0.1', ua: 'test' });
+    await batchInsertEvents(
+      [
+        {
+          eventId: '0ec7ca87-c75a-42a2-b523-8f7f96a06f2a',
+          sessionId: 'cd18cffd-badc-4d8b-8365-a49d77797fd0',
+          eventType: 'page_view',
+          pagePath: '/',
+        },
+      ],
+      { ip: '127.0.0.1', ua: 'test' },
+    );
 
     expect(txInsert).toHaveBeenCalledTimes(1);
     expect(txUpdate).not.toHaveBeenCalled();
@@ -151,14 +180,22 @@ describe('analytics event ingest transaction', () => {
   });
 
   it('returns one accepted receipt for duplicate IDs submitted together', async () => {
-    const event = { eventId: '0ec7ca87-c75a-42a2-b523-8f7f96a06f2a', eventType: 'page_view' as const, pagePath: '/', sessionId: 'session' };
-    const values = vi.fn(() => ({ onConflictDoNothing: () => ({ returning: async () => [{ id: 42, eventId: event.eventId }] }) }));
-    txInsert.mockReturnValueOnce({ values })
+    const event = {
+      eventId: '0ec7ca87-c75a-42a2-b523-8f7f96a06f2a',
+      eventType: 'page_view' as const,
+      pagePath: '/',
+      sessionId: 'session',
+    };
+    const values = vi.fn(() => ({
+      onConflictDoNothing: () => ({ returning: async () => [{ id: 42, eventId: event.eventId }] }),
+    }));
+    txInsert
+      .mockReturnValueOnce({ values })
       .mockReturnValueOnce({ values: () => ({ onConflictDoUpdate: async () => undefined }) })
       .mockReturnValueOnce({ values: () => ({ onConflictDoNothing: async () => undefined }) });
     txUpdate.mockReturnValue({ set: () => ({ where: async () => undefined }) });
     const receipt = await batchInsertEvents([event, event], { ip: '127.0.0.1', ua: 'fixture' });
-    expect(receipt.results.map(row => row.status)).toEqual(['accepted', 'duplicate']);
+    expect(receipt.results.map((row) => row.status)).toEqual(['accepted', 'duplicate']);
     expect(values).toHaveBeenCalledWith([expect.objectContaining({ eventId: event.eventId })]);
   });
 });

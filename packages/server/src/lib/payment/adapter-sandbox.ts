@@ -48,9 +48,19 @@ export interface SandboxContractPreauthOptions {
   };
 }
 
-type SandboxContractPreauthOps = Required<Pick<PaymentChannelAdapter,
-  'signContract' | 'terminateContract' | 'queryContract' | 'deductContract'
-  | 'preauthFreeze' | 'preauthCapture' | 'preauthRelease' | 'queryPreauth'>>;
+type SandboxContractPreauthOps = Required<
+  Pick<
+    PaymentChannelAdapter,
+    | 'signContract'
+    | 'terminateContract'
+    | 'queryContract'
+    | 'deductContract'
+    | 'preauthFreeze'
+    | 'preauthCapture'
+    | 'preauthRelease'
+    | 'queryPreauth'
+  >
+>;
 
 /**
  * 签约代扣 + 资金预授权的沙箱模拟实现（支付宝 / 微信共用）：
@@ -61,8 +71,13 @@ export function sandboxContractPreauthOps(options: SandboxContractPreauthOptions
   return {
     async signContract(ctx: AdapterContext, input: ContractSignInput): Promise<ContractSignResult> {
       if (ctx.config.sandbox) {
-        logger.info(`${logPrefix} simulate contract sign (sandbox)`, { outContractNo: input.outContractNo, plan: input.planName });
-        const signed = buildSignedSandboxOperation(ctx, refs.contract, 'contract.sign', { outContractNo: input.outContractNo });
+        logger.info(`${logPrefix} simulate contract sign (sandbox)`, {
+          outContractNo: input.outContractNo,
+          plan: input.planName,
+        });
+        const signed = buildSignedSandboxOperation(ctx, refs.contract, 'contract.sign', {
+          outContractNo: input.outContractNo,
+        });
         await Promise.resolve();
         return { channelContractNo: signed.reference, status: 'signed', raw: signed.raw };
       }
@@ -80,7 +95,9 @@ export function sandboxContractPreauthOps(options: SandboxContractPreauthOptions
 
     async queryContract(ctx: AdapterContext, input: ContractQueryInput): Promise<ContractQueryResult> {
       requireSandboxOperation(ctx, 'contract.query', label);
-      const signed = buildSignedSandboxOperation(ctx, refs.contract, 'contract.sign', { outContractNo: input.outContractNo });
+      const signed = buildSignedSandboxOperation(ctx, refs.contract, 'contract.sign', {
+        outContractNo: input.outContractNo,
+      });
       await Promise.resolve();
       return {
         status: input.operation === 'terminate' ? 'terminated' : 'signed',
@@ -91,7 +108,10 @@ export function sandboxContractPreauthOps(options: SandboxContractPreauthOptions
 
     async deductContract(ctx: AdapterContext, input: ContractDeductInput): Promise<ContractDeductResult> {
       if (ctx.config.sandbox) {
-        logger.info(`${logPrefix} simulate contract deduct (sandbox)`, { outTradeNo: input.outTradeNo, amount: input.amount });
+        logger.info(`${logPrefix} simulate contract deduct (sandbox)`, {
+          outTradeNo: input.outTradeNo,
+          amount: input.amount,
+        });
         await Promise.resolve();
         return { channelTradeNo: `${refs.deduct}${Date.now()}${deductSuffix()}`, status: 'success' };
       }
@@ -100,8 +120,13 @@ export function sandboxContractPreauthOps(options: SandboxContractPreauthOptions
 
     async preauthFreeze(ctx: AdapterContext, input: PreauthFreezeInput): Promise<PreauthFreezeResult> {
       if (ctx.config.sandbox) {
-        logger.info(`${logPrefix} simulate preauth freeze (sandbox)`, { outPreauthNo: input.outPreauthNo, amount: input.amount });
-        const signed = buildSignedSandboxOperation(ctx, refs.preauth, 'preauth.freeze', { outPreauthNo: input.outPreauthNo });
+        logger.info(`${logPrefix} simulate preauth freeze (sandbox)`, {
+          outPreauthNo: input.outPreauthNo,
+          amount: input.amount,
+        });
+        const signed = buildSignedSandboxOperation(ctx, refs.preauth, 'preauth.freeze', {
+          outPreauthNo: input.outPreauthNo,
+        });
         await Promise.resolve();
         return { channelPreauthNo: signed.reference, status: 'frozen', raw: signed.raw };
       }
@@ -110,8 +135,14 @@ export function sandboxContractPreauthOps(options: SandboxContractPreauthOptions
 
     async preauthCapture(ctx: AdapterContext, input: PreauthCaptureInput): Promise<PreauthCaptureResult> {
       if (ctx.config.sandbox) {
-        logger.info(`${logPrefix} simulate preauth capture (sandbox)`, { outPreauthNo: input.outPreauthNo, captureAmount: input.captureAmount });
-        const signed = buildSignedSandboxOperation(ctx, refs.preauthCapture, 'preauth.capture', { outPreauthNo: input.outPreauthNo, outTradeNo: input.outTradeNo });
+        logger.info(`${logPrefix} simulate preauth capture (sandbox)`, {
+          outPreauthNo: input.outPreauthNo,
+          captureAmount: input.captureAmount,
+        });
+        const signed = buildSignedSandboxOperation(ctx, refs.preauthCapture, 'preauth.capture', {
+          outPreauthNo: input.outPreauthNo,
+          outTradeNo: input.outTradeNo,
+        });
         await Promise.resolve();
         return { channelTradeNo: signed.reference, status: 'success', raw: signed.raw };
       }
@@ -130,10 +161,20 @@ export function sandboxContractPreauthOps(options: SandboxContractPreauthOptions
     async queryPreauth(ctx: AdapterContext, input: PreauthQueryInput): Promise<PreauthQueryResult> {
       requireSandboxOperation(ctx, 'preauth.query', label);
       if (input.operation === 'capture') {
-        const signed = buildSignedSandboxOperation(ctx, refs.preauthCapture, 'preauth.capture', { outPreauthNo: input.outPreauthNo, outTradeNo: input.outTradeNo });
-        return { status: 'captured', channelPreauthNo: input.channelPreauthNo, channelTradeNo: signed.reference, raw: signed.raw };
+        const signed = buildSignedSandboxOperation(ctx, refs.preauthCapture, 'preauth.capture', {
+          outPreauthNo: input.outPreauthNo,
+          outTradeNo: input.outTradeNo,
+        });
+        return {
+          status: 'captured',
+          channelPreauthNo: input.channelPreauthNo,
+          channelTradeNo: signed.reference,
+          raw: signed.raw,
+        };
       }
-      const signed = buildSignedSandboxOperation(ctx, refs.preauth, 'preauth.freeze', { outPreauthNo: input.outPreauthNo });
+      const signed = buildSignedSandboxOperation(ctx, refs.preauth, 'preauth.freeze', {
+        outPreauthNo: input.outPreauthNo,
+      });
       return {
         status: input.operation === 'release' ? 'released' : 'frozen',
         channelPreauthNo: input.channelPreauthNo ?? signed.reference,

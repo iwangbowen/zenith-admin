@@ -20,7 +20,9 @@ const mocks = vi.hoisted(() => {
 
 vi.mock('@tanstack/react-router', () => ({
   useRouter: () => mocks.router,
-  useRouterState: ({ select }: {
+  useRouterState: ({
+    select,
+  }: {
     select: (state: { location: { pathname: string; searchStr: string; hash: string; state: unknown } }) => unknown;
   }) => select({ location: mocks.router.state.location }),
   useParams: () => mocks.params,
@@ -63,11 +65,13 @@ function setLocation(overrides: Partial<{ pathname: string; searchStr: string; h
 }
 
 function lastNavigateOptions() {
-  const call = mocks.router.navigate.mock.calls.at(-1)?.[0] as {
-    href: string;
-    replace?: boolean;
-    state?: unknown;
-  } | undefined;
+  const call = mocks.router.navigate.mock.calls.at(-1)?.[0] as
+    | {
+        href: string;
+        replace?: boolean;
+        state?: unknown;
+      }
+    | undefined;
   if (!call) throw new Error('navigate was not called');
   return call;
 }
@@ -82,7 +86,10 @@ describe('router-core', () => {
   it('normalizes search strings and builds native hrefs', () => {
     expect(normalizeSearchString('?a=1&b=2')).toBe('a=1&b=2');
     expect(normalizeSearchString('a=1')).toBe('a=1');
-    expect([...searchParamsFromLocation('?a=1&b=2').entries()]).toEqual([['a', '1'], ['b', '2']]);
+    expect([...searchParamsFromLocation('?a=1&b=2').entries()]).toEqual([
+      ['a', '1'],
+      ['b', '2'],
+    ]);
     expect(buildLocationHref({ pathname: '/demo', hash: 'section' }, 'x=1')).toBe('/demo?x=1#section');
     expect(buildLocationHref({ pathname: '/demo', hash: '#section' }, '?x=1')).toBe('/demo?x=1#section');
     expect(buildLocationHref({ pathname: '/demo', hash: '' }, '')).toBe('/demo');
@@ -91,14 +98,16 @@ describe('router-core', () => {
   });
 
   it('strips internal TanStack history state and reads history keys', () => {
-    expect(stripRouterInternalState({
-      key: 'history-key',
-      custom: 'value',
-      __TSR_key: 'ignored-key',
-      __TSR_index: 3,
-      __tempLocation: {},
-      __tempKey: 'ignored-temp',
-    })).toEqual({ custom: 'value' });
+    expect(
+      stripRouterInternalState({
+        key: 'history-key',
+        custom: 'value',
+        __TSR_key: 'ignored-key',
+        __TSR_index: 3,
+        __tempLocation: {},
+        __tempKey: 'ignored-temp',
+      }),
+    ).toEqual({ custom: 'value' });
     expect(stripRouterInternalState(null)).toBeNull();
     expect(readRouterHistoryKey({ key: 'history-key' })).toBe('history-key');
     expect(readRouterHistoryKey({ __TSR_key: 'tsr-key' })).toBe('tsr-key');

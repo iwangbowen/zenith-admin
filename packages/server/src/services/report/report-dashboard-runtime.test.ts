@@ -6,7 +6,9 @@ const left: ReportDashboardSnapshot = {
   name: '左侧',
   layout: [{ i: 'w1', x: 0, y: 0, w: 4, h: 4 }],
   canvasLayout: [],
-  widgets: [{ i: 'w1', type: 'bar', title: '柱状图', datasetId: 1, options: { categoryField: 'name', valueFields: ['value'] } }],
+  widgets: [
+    { i: 'w1', type: 'bar', title: '柱状图', datasetId: 1, options: { categoryField: 'name', valueFields: ['value'] } },
+  ],
   filters: [],
   config: { theme: 'light' },
   categoryId: null,
@@ -15,13 +17,35 @@ const left: ReportDashboardSnapshot = {
 
 const right: ReportDashboardSnapshot = {
   name: '右侧',
-  layout: [{ i: 'w1', x: 0, y: 0, w: 6, h: 4 }, { i: 'w2', x: 6, y: 0, w: 6, h: 4 }],
+  layout: [
+    { i: 'w1', x: 0, y: 0, w: 6, h: 4 },
+    { i: 'w2', x: 6, y: 0, w: 6, h: 4 },
+  ],
   canvasLayout: [],
   widgets: [
-    { i: 'w1', type: 'bar', title: '柱状图（新）', datasetId: 1, options: { categoryField: 'name', valueFields: ['value'] } },
-    { i: 'w2', type: 'table', title: '明细表', datasetId: 2, options: { columns: [{ name: 'name', label: '名称', type: 'string' }] } },
+    {
+      i: 'w1',
+      type: 'bar',
+      title: '柱状图（新）',
+      datasetId: 1,
+      options: { categoryField: 'name', valueFields: ['value'] },
+    },
+    {
+      i: 'w2',
+      type: 'table',
+      title: '明细表',
+      datasetId: 2,
+      options: { columns: [{ name: 'name', label: '名称', type: 'string' }] },
+    },
   ],
-  filters: [{ id: 'f1', label: '状态', type: 'select', optionSource: { kind: 'static', options: [{ value: 'enabled', label: '启用' }] } }],
+  filters: [
+    {
+      id: 'f1',
+      label: '状态',
+      type: 'select',
+      optionSource: { kind: 'static', options: [{ value: 'enabled', label: '启用' }] },
+    },
+  ],
   config: { theme: 'dark' },
   categoryId: 1,
   remark: 'changed',

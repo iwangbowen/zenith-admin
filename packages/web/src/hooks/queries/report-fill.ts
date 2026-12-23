@@ -13,7 +13,8 @@ export type ReportFillAdminParams = NonNullable<QueryOf<typeof reportFillContrac
 export const reportFillKeys = {
   templateLists: contractKey(reportFillContract.templates),
   templateList: (params: ReportFillTemplateListParams) => contractKey(reportFillContract.templates, { query: params }),
-  templateDetail: (id: number | undefined) => contractKey(reportFillContract.templateDetail, { params: { id: id ?? 0 } }),
+  templateDetail: (id: number | undefined) =>
+    contractKey(reportFillContract.templateDetail, { params: { id: id ?? 0 } }),
   templateLookup: contractKey(reportFillContract.templateLookup),
   recordMineLists: contractKey(reportFillContract.myRecords),
   recordMine: (params: ReportFillMineParams) => contractKey(reportFillContract.myRecords, { query: params }),
@@ -25,35 +26,59 @@ export const reportFillKeys = {
 const silent = { silent: true } as const;
 
 export function useReportFillTemplateList(params: ReportFillTemplateListParams) {
-  return useApiQuery(reportFillContract.templates, { query: params }, { placeholderData: keepPreviousData, requestOptions: silent });
+  return useApiQuery(
+    reportFillContract.templates,
+    { query: params },
+    { placeholderData: keepPreviousData, requestOptions: silent },
+  );
 }
 
 export function useReportFillTemplateDetail(id: number | undefined, enabled = true) {
-  return useApiQuery(reportFillContract.templateDetail, { params: { id: id ?? 0 } }, { enabled: enabled && !!id, requestOptions: silent });
+  return useApiQuery(
+    reportFillContract.templateDetail,
+    { params: { id: id ?? 0 } },
+    { enabled: enabled && !!id, requestOptions: silent },
+  );
 }
 
 export function useReportFillTemplateLookup(enabled = true) {
-  return useApiQuery(reportFillContract.templateLookup, { enabled, staleTime: LOOKUP_STALE_TIME, requestOptions: silent });
+  return useApiQuery(reportFillContract.templateLookup, {
+    enabled,
+    staleTime: LOOKUP_STALE_TIME,
+    requestOptions: silent,
+  });
 }
 
 export function useReportFillRecordMine(params: ReportFillMineParams) {
-  return useApiQuery(reportFillContract.myRecords, { query: params }, { placeholderData: keepPreviousData, requestOptions: silent });
+  return useApiQuery(
+    reportFillContract.myRecords,
+    { query: params },
+    { placeholderData: keepPreviousData, requestOptions: silent },
+  );
 }
 
 export function useReportFillRecordAdmin(params: ReportFillAdminParams, enabled = true) {
-  return useApiQuery(reportFillContract.adminRecords, { query: params }, { placeholderData: keepPreviousData, enabled, requestOptions: silent });
+  return useApiQuery(
+    reportFillContract.adminRecords,
+    { query: params },
+    { placeholderData: keepPreviousData, enabled, requestOptions: silent },
+  );
 }
 
 /** 同步进行中的记录轮询直到落库完成 */
 export function useReportFillRecordDetail(id: number | undefined, enabled = true) {
-  return useApiQuery(reportFillContract.recordDetail, { params: { id: id ?? 0 } }, {
-    enabled: enabled && id !== undefined,
-    requestOptions: silent,
-    refetchInterval: (query) => {
-      const record = query.state.data;
-      return record && (record.syncStatus === 'pending' || record.syncStatus === 'running') ? 3000 : false;
+  return useApiQuery(
+    reportFillContract.recordDetail,
+    { params: { id: id ?? 0 } },
+    {
+      enabled: enabled && id !== undefined,
+      requestOptions: silent,
+      refetchInterval: (query) => {
+        const record = query.state.data;
+        return record && (record.syncStatus === 'pending' || record.syncStatus === 'running') ? 3000 : false;
+      },
     },
-  });
+  );
 }
 
 // ─── 模板 ───────────────────────────────────────────────────────────────────

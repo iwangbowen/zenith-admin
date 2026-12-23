@@ -21,9 +21,16 @@ export function signRelationCursor(value: string, scope: string): string {
   const cipher = createCipheriv('aes-256-gcm', cursorKey(), iv);
   cipher.setAAD(Buffer.from(scope));
   const encrypted = Buffer.concat([cipher.update(JSON.stringify({ value }), 'utf8'), cipher.final()]);
-  return ['2', iv.toString('base64url'), encrypted.toString('base64url'), cipher.getAuthTag().toString('base64url')].join('.');
+  return [
+    '2',
+    iv.toString('base64url'),
+    encrypted.toString('base64url'),
+    cipher.getAuthTag().toString('base64url'),
+  ].join('.');
 }
-function cursorKey() { return createHash('sha256').update('zenith:relation-cursor:v2\0').update(config.jwtSecret).digest(); }
+function cursorKey() {
+  return createHash('sha256').update('zenith:relation-cursor:v2\0').update(config.jwtSecret).digest();
+}
 function decodePart(value: string) {
   if (!/^[A-Za-z0-9_-]+$/.test(value)) throw new Error('format');
   const decoded = Buffer.from(value, 'base64url');
@@ -35,12 +42,15 @@ export function readRelationCursor(cursor: string | undefined, scope: string): s
   try {
     const [version, nonce, data, tag, extra] = cursor.split('.');
     if (version !== '2' || !nonce || !data || !tag || extra || cursor.length > 4096) throw new Error('format');
-    const iv = decodePart(nonce), authTag = decodePart(tag);
+    const iv = decodePart(nonce),
+      authTag = decodePart(tag);
     if (iv.length !== 12 || authTag.length !== 16) throw new Error('format');
     const decipher = createDecipheriv('aes-256-gcm', cursorKey(), iv);
     decipher.setAAD(Buffer.from(scope));
     decipher.setAuthTag(authTag);
-    const payload = JSON.parse(Buffer.concat([decipher.update(decodePart(data)), decipher.final()]).toString('utf8')) as { value: string };
+    const payload = JSON.parse(
+      Buffer.concat([decipher.update(decodePart(data)), decipher.final()]).toString('utf8'),
+    ) as { value: string };
     if (typeof payload.value !== 'string') throw new Error('format');
     return payload.value;
   } catch {

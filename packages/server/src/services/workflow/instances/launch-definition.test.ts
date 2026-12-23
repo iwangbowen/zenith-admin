@@ -3,7 +3,8 @@ import type { WorkflowFlowData, WorkflowNodeConfig } from '@zenith/shared/workfl
 import { launchNeedsStarter } from './launch-definition';
 
 const flow = (data: WorkflowNodeConfig): WorkflowFlowData => ({
-  nodes: [{ id: 'n', position: { x: 0, y: 0 }, data }], edges: [],
+  nodes: [{ id: 'n', position: { x: 0, y: 0 }, data }],
+  edges: [],
 });
 
 describe('launch starter context', () => {
@@ -12,10 +13,16 @@ describe('launch starter context', () => {
   });
 
   it('reads the starter for rule tables or starter-dependent conditions', () => {
-    expect(launchNeedsStarter(flow({ key: 'gate', label: 'Gate', type: 'routeGateway', decisionRuleKey: 'required' }))).toBe(true);
+    expect(
+      launchNeedsStarter(flow({ key: 'gate', label: 'Gate', type: 'routeGateway', decisionRuleKey: 'required' })),
+    ).toBe(true);
     const conditional = flow({ key: 'gate', label: 'Gate', type: 'routeGateway' });
-    conditional.edges.push({ id: 'e', source: 'n', target: 'a',
-      condition: { source: 'starter', field: 'role', operator: 'in', value: '5' } });
+    conditional.edges.push({
+      id: 'e',
+      source: 'n',
+      target: 'a',
+      condition: { source: 'starter', field: 'role', operator: 'in', value: '5' },
+    });
     expect(launchNeedsStarter(conditional)).toBe(true);
   });
 });

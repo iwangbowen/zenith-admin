@@ -16,10 +16,18 @@ export const userFeedbacksRelations = relations(userFeedbacks, ({ one }) => ({
 }));
 
 export const systemSettingsRelations = relations(systemSettings, ({ one, many }) => ({
-  currentRevision: one(systemSettingsRevisions, { fields: [systemSettings.currentRevisionId], references: [systemSettingsRevisions.id], relationName: 'settingsCurrentRevision' }),
+  currentRevision: one(systemSettingsRevisions, {
+    fields: [systemSettings.currentRevisionId],
+    references: [systemSettingsRevisions.id],
+    relationName: 'settingsCurrentRevision',
+  }),
   revisions: many(systemSettingsRevisions, { relationName: 'settingsRevisionOwner' }),
 }));
 
 export const systemSettingsRevisionsRelations = relations(systemSettingsRevisions, ({ one }) => ({
-  settings: one(systemSettings, { fields: [systemSettingsRevisions.settingsId], references: [systemSettings.id], relationName: 'settingsRevisionOwner' }),
+  settings: one(systemSettings, {
+    fields: [systemSettingsRevisions.settingsId],
+    references: [systemSettings.id],
+    relationName: 'settingsRevisionOwner',
+  }),
 }));

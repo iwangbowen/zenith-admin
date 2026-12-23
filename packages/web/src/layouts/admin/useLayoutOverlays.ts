@@ -7,8 +7,11 @@ export function useLayoutOverlays() {
   const [shortcutsVisible, setShortcutsVisible] = useState<boolean>();
   const [isContentFullscreen, setIsContentFullscreen] = useState(false);
   return {
-    feedbackVisible, setFeedbackVisible,
-    shortcutsVisible, setShortcutsVisible,
-    isContentFullscreen, setIsContentFullscreen,
+    feedbackVisible,
+    setFeedbackVisible,
+    shortcutsVisible,
+    setShortcutsVisible,
+    isContentFullscreen,
+    setIsContentFullscreen,
   };
 }

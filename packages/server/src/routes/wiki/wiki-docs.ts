@@ -194,7 +194,9 @@ const purgeRoute = defineContractRoute(wikiDocContract.purge, {
   },
 });
 
-mountCrud(docsRouter, wikiDocContract,
+mountCrud(
+  docsRouter,
+  wikiDocContract,
   { list: listWikiDocs, get: getWikiDoc, create: createWikiDoc, update: updateWikiDoc, remove: deleteWikiDoc },
   {
     messages: { remove: '已移入回收站' },

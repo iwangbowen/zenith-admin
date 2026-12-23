@@ -7,13 +7,18 @@ import { Button } from '@douyinfe/semi-ui';
 import { useState } from 'react';
 import { useAnalyticsConsent } from '../hooks/useAnalyticsConsent';
 
-const CONSENT_DESCRIPTION = '为了持续改善会员中心的使用体验，我们希望收集你的匿名页面浏览与功能点击等行为数据，仅用于产品分析，不会用于身份识别之外的用途。';
+const CONSENT_DESCRIPTION =
+  '为了持续改善会员中心的使用体验，我们希望收集你的匿名页面浏览与功能点击等行为数据，仅用于产品分析，不会用于身份识别之外的用途。';
 
 function ConsentActions({ onReject, onAccept }: Readonly<{ onReject: () => void; onAccept: () => void }>) {
   return (
     <div className="mc-consent-banner-actions">
-      <Button type="tertiary" onClick={onReject} aria-label="拒绝体验分析采集">暂不同意</Button>
-      <Button type="primary" onClick={onAccept} aria-label="同意体验分析采集">同意</Button>
+      <Button type="tertiary" onClick={onReject} aria-label="拒绝体验分析采集">
+        暂不同意
+      </Button>
+      <Button type="primary" onClick={onAccept} aria-label="同意体验分析采集">
+        同意
+      </Button>
     </div>
   );
 }
@@ -49,8 +54,14 @@ export function AnalyticsConsentSettings() {
           </div>
         </div>
         <ConsentActions
-          onReject={() => { reject(); setEditing(false); }}
-          onAccept={() => { accept(); setEditing(false); }}
+          onReject={() => {
+            reject();
+            setEditing(false);
+          }}
+          onAccept={() => {
+            accept();
+            setEditing(false);
+          }}
         />
       </div>
     );

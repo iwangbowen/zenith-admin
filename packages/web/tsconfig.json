@@ -13,8 +13,5 @@
     "noEmit": true
   },
   "include": ["src"],
-  "references": [
-    { "path": "../analytics-sdk" },
-    { "path": "../shared" }
-  ]
+  "references": [{ "path": "../analytics-sdk" }, { "path": "../shared" }]
 }

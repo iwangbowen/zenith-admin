@@ -17,7 +17,9 @@ const KEY_BYTES = 32;
 function getKey(): Buffer {
   const key = Buffer.from(config.fieldEncryptionKey, 'hex');
   if (key.length !== KEY_BYTES) {
-    throw new Error('FIELD_ENCRYPTION_KEY must be a 64-character hexadecimal value（运行 `pnpm run secret:generate` 生成）');
+    throw new Error(
+      'FIELD_ENCRYPTION_KEY must be a 64-character hexadecimal value（运行 `pnpm run secret:generate` 生成）',
+    );
   }
   return key;
 }

@@ -3,11 +3,12 @@ import { aiSettingsContract } from '@zenith/shared/ai';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
 
-
 import { currentUser } from '../../lib/context';
 import { lazyService } from '../../lib/lazy-service';
 const { getMyAiSettings, saveMyAiSettings } = lazyService(() => import('../../services/ai/ai-user-settings.service'));
-const { getMemoryProfile, updateMemoryProfile, clearMemoryProfile } = lazyService(() => import('../../services/ai/ai-memory.service'));
+const { getMemoryProfile, updateMemoryProfile, clearMemoryProfile } = lazyService(
+  () => import('../../services/ai/ai-memory.service'),
+);
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 

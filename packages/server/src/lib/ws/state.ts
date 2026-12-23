@@ -1,6 +1,14 @@
 /** WS 连接登记状态与监控采样缓冲（原 ws-manager.ts）。 */
 import { PROCESS_ID } from '../process-identity';
-import { isWsControlMessage, isWsMessageException, WS_BUSINESS_MESSAGE_SAMPLE_LIMIT, WS_CONTROL_MESSAGE_SAMPLE_LIMIT, WS_EXCEPTION_MESSAGE_SAMPLE_LIMIT, type MonitorWsHeartbeat, type MonitorWsMessage } from '@zenith/shared/platform';
+import {
+  isWsControlMessage,
+  isWsMessageException,
+  WS_BUSINESS_MESSAGE_SAMPLE_LIMIT,
+  WS_CONTROL_MESSAGE_SAMPLE_LIMIT,
+  WS_EXCEPTION_MESSAGE_SAMPLE_LIMIT,
+  type MonitorWsHeartbeat,
+  type MonitorWsMessage,
+} from '@zenith/shared/platform';
 import type { WSContext } from 'hono/ws';
 
 // ─── 连接登记 ──────────────────────────────────────────────────────────
@@ -69,7 +77,10 @@ export function retainWsSample(buffer: WsMonitorMessage[], message: WsMonitorMes
 
 export function collectHeartbeatSummaries(): MonitorWsHeartbeat[] {
   return [...connections.values()].map((meta) => ({
-    nodeId: meta.nodeId, connId: meta.connId, userId: meta.userId, ...meta.heartbeat,
+    nodeId: meta.nodeId,
+    connId: meta.connId,
+    userId: meta.userId,
+    ...meta.heartbeat,
   }));
 }
 
@@ -101,9 +112,13 @@ export function recordWsMessage(
     success,
   };
   const control = isWsControlMessage(message);
-  retainWsSample(control ? recentControlMessages : recentMessages, message,
-    control ? WS_CONTROL_MESSAGE_SAMPLE_LIMIT : WS_BUSINESS_MESSAGE_SAMPLE_LIMIT);
-  if (isWsMessageException(message)) retainWsSample(recentExceptionMessages, message, WS_EXCEPTION_MESSAGE_SAMPLE_LIMIT);
+  retainWsSample(
+    control ? recentControlMessages : recentMessages,
+    message,
+    control ? WS_CONTROL_MESSAGE_SAMPLE_LIMIT : WS_BUSINESS_MESSAGE_SAMPLE_LIMIT,
+  );
+  if (isWsMessageException(message))
+    retainWsSample(recentExceptionMessages, message, WS_EXCEPTION_MESSAGE_SAMPLE_LIMIT);
   if (meta && !control) {
     meta.lastMessageType = type;
     meta.lastMessageAt = now;

@@ -6,7 +6,15 @@ import { okBody, validationHook } from '../../lib/openapi-schemas';
 
 import { mountCrud } from '../_crud';
 import { lazyService } from '../../lib/lazy-service';
-const { listMpConditionalMenus, createMpConditionalMenu, updateMpConditionalMenu, deleteMpConditionalMenu, publishMpConditionalMenu, tryMatchMpMenu, getMpConditionalMenuBeforeAudit } = lazyService(() => import('../../services/mp/mp-conditional-menu.service'));
+const {
+  listMpConditionalMenus,
+  createMpConditionalMenu,
+  updateMpConditionalMenu,
+  deleteMpConditionalMenu,
+  publishMpConditionalMenu,
+  tryMatchMpMenu,
+  getMpConditionalMenuBeforeAudit,
+} = lazyService(() => import('../../services/mp/mp-conditional-menu.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 
@@ -28,7 +36,9 @@ const publishRoute = defineContractRoute(mpConditionalMenuContract.publish, {
   },
 });
 
-mountCrud(router, mpConditionalMenuContract,
+mountCrud(
+  router,
+  mpConditionalMenuContract,
   {
     get: getMpConditionalMenuBeforeAudit,
     create: createMpConditionalMenu,

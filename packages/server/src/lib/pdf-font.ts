@@ -74,7 +74,7 @@ export function logPdfFontStatus(logger: { info: (msg: string) => void; warn: (m
     return;
   }
   logger.warn(
-    `[pdf-font] 未找到 CJK 字体（内置字体 ${BUNDLED_PDF_FONT_SUBSET_PATH} 缺失），报表打印 / 审批单 PDF 导出含中文时将失败；`
-    + '请恢复 assets/fonts 目录或通过 REPORT_PDF_FONT_PATH 指定字体文件',
+    `[pdf-font] 未找到 CJK 字体（内置字体 ${BUNDLED_PDF_FONT_SUBSET_PATH} 缺失），报表打印 / 审批单 PDF 导出含中文时将失败；` +
+      '请恢复 assets/fonts 目录或通过 REPORT_PDF_FONT_PATH 指定字体文件',
   );
 }

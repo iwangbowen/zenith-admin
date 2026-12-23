@@ -7,8 +7,19 @@ import type { MaskDecision } from '@zenith/shared/core';
 import { db } from '../../db';
 import { dataMaskPolicies } from '../../db/schema';
 import { hasPermission } from '../../lib/context';
-import { getPolicyMap, invalidatePolicyCache, resolveEffectivePolicy, resolveEnabledRules, resolveMaskDecisions, type EffectiveMaskPolicy } from '../../lib/data-mask/policies';
-import { findSensitiveFieldEntry, listSensitiveFieldEntries, type SensitiveFieldEntry } from '../../lib/data-mask/registry';
+import {
+  getPolicyMap,
+  invalidatePolicyCache,
+  resolveEffectivePolicy,
+  resolveEnabledRules,
+  resolveMaskDecisions,
+  type EffectiveMaskPolicy,
+} from '../../lib/data-mask/policies';
+import {
+  findSensitiveFieldEntry,
+  listSensitiveFieldEntries,
+  type SensitiveFieldEntry,
+} from '../../lib/data-mask/registry';
 import { loadRevealValue } from '../../lib/data-mask/reveal';
 import { formatDateTime } from '../../lib/datetime';
 import { rethrowPgUniqueViolation } from '../../lib/db-errors';
@@ -55,7 +66,9 @@ async function fieldView(entry: SensitiveFieldEntry): Promise<DataMaskField> {
 
 // ─── 查询 ─────────────────────────────────────────────────────────────────────
 
-export async function listDataMaskFields(query: QueryOutputOf<typeof dataMaskContract.fields>): Promise<DataMaskField[]> {
+export async function listDataMaskFields(
+  query: QueryOutputOf<typeof dataMaskContract.fields>,
+): Promise<DataMaskField[]> {
   const map = await getPolicyMap();
   return listSensitiveFieldEntries()
     .map((entry) => mapField(resolveEffectivePolicy(entry, map.get(entry.key))))
@@ -66,7 +79,15 @@ export async function listDataMaskFields(query: QueryOutputOf<typeof dataMaskCon
 export async function getEffectiveMaskForViewer(): Promise<DataMaskEffective> {
   const entries = listSensitiveFieldEntries();
   const [decisions, canReveal] = await Promise.all([
-    resolveMaskDecisions(entries.map((entry) => ({ path: [entry.field], entity: entry.entity, field: entry.field, kind: entry.kind, label: entry.label }))),
+    resolveMaskDecisions(
+      entries.map((entry) => ({
+        path: [entry.field],
+        entity: entry.entity,
+        field: entry.field,
+        kind: entry.kind,
+        label: entry.label,
+      })),
+    ),
     hasPermission(DATA_MASK_REVEAL_PERMISSION),
   ]);
   return { masked: decisions.map(({ ref }) => `${ref.entity}.${ref.field}`), canReveal };
@@ -74,7 +95,11 @@ export async function getEffectiveMaskForViewer(): Promise<DataMaskEffective> {
 
 // ─── 策略写入 ─────────────────────────────────────────────────────────────────
 
-export async function saveDataMaskPolicy(entity: string, field: string, input: SaveDataMaskPolicyInput): Promise<DataMaskField> {
+export async function saveDataMaskPolicy(
+  entity: string,
+  field: string,
+  input: SaveDataMaskPolicyInput,
+): Promise<DataMaskField> {
   const entry = requireEntry(entity, field);
   const maskType = input.maskType ?? entry.kind;
   const values = {
@@ -85,7 +110,8 @@ export async function saveDataMaskPolicy(entity: string, field: string, input: S
     remark: input.remark?.trim() || null,
   };
   try {
-    await db.insert(dataMaskPolicies)
+    await db
+      .insert(dataMaskPolicies)
       .values({ entity, field, ...values })
       .onConflictDoUpdate({ target: [dataMaskPolicies.entity, dataMaskPolicies.field], set: values });
   } catch (err) {
@@ -106,7 +132,11 @@ export async function resetDataMaskPolicy(entity: string, field: string): Promis
 
 // ─── 按需查看明文 ─────────────────────────────────────────────────────────────
 
-export async function revealSensitiveValue(entity: string, id: number, field: string): Promise<{ value: string | null }> {
+export async function revealSensitiveValue(
+  entity: string,
+  id: number,
+  field: string,
+): Promise<{ value: string | null }> {
   requireEntry(entity, field);
   return { value: await loadRevealValue(entity, id, field) };
 }

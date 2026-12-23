@@ -16,13 +16,27 @@ import { HTTPException } from 'hono/http-exception';
 import { db } from '../../db';
 import { buildListResult } from '../../lib/list-query';
 import {
-  mpKfSessions, mpKfSessionEvents, mpKfRoutingConfigs, mpKfAccounts, mpFans, mpMessages, mpAccounts, users, members, memberLevels,
+  mpKfSessions,
+  mpKfSessionEvents,
+  mpKfRoutingConfigs,
+  mpKfAccounts,
+  mpFans,
+  mpMessages,
+  mpAccounts,
+  users,
+  members,
+  memberLevels,
 } from '../../db/schema';
-import type {
-  MpKfSessionRow, MpKfRoutingConfigRow, MpAccountRow,
-} from '../../db/schema';
+import type { MpKfSessionRow, MpKfRoutingConfigRow, MpAccountRow } from '../../db/schema';
 import { buildWhere, withPagination, keywordCondition } from '../../lib/where-helpers';
-import { formatDate, formatDateTime, formatNullableDateTime, formatTimestamps, startOfRecentDays, startOfToday } from '../../lib/datetime';
+import {
+  formatDate,
+  formatDateTime,
+  formatNullableDateTime,
+  formatTimestamps,
+  startOfRecentDays,
+  startOfToday,
+} from '../../lib/datetime';
 import { tenantScope, currentCreateTenantId } from '../../lib/tenant';
 import { currentUserOrNull } from '../../lib/context';
 import { ensureMpAccountExists } from './mp-account.service';
@@ -31,10 +45,23 @@ import { assertContentSafe } from './mp-security.service';
 import { sendCustomServiceMessage, WechatApiError } from '../../lib/wechat';
 import { broadcast } from '../../lib/ws-manager';
 import logger from '../../lib/logger';
-import type { MpKfSession, MpKfSessionDetail, MpKfSessionEvent, MpKfRoutingConfig, MpKfSessionStats, MpKfSessionEventType, MpKfSessionCloseReason, MpKfRoutingStrategy, MpMessageType, TransferMpKfSessionInput, UpdateMpKfRoutingConfigInput, mpKfSessionContract } from '@zenith/shared/mp';
+import type {
+  MpKfSession,
+  MpKfSessionDetail,
+  MpKfSessionEvent,
+  MpKfRoutingConfig,
+  MpKfSessionStats,
+  MpKfSessionEventType,
+  MpKfSessionCloseReason,
+  MpKfRoutingStrategy,
+  MpMessageType,
+  TransferMpKfSessionInput,
+  UpdateMpKfRoutingConfigInput,
+  mpKfSessionContract,
+} from '@zenith/shared/mp';
 import type { QueryOutputOf } from '@zenith/shared/core';
 import type { AcceptMpKfSessionInput, CloseMpKfSessionInput, ReplyMpKfSessionInput } from '@zenith/shared/platform';
-import { localDate } from "../../lib/datetime-sql";
+import { localDate } from '../../lib/datetime-sql';
 
 // ─── 映射 ────────────────────────────────────────────────────────────────────
 interface SessionJoinRow {
@@ -122,10 +149,29 @@ async function notifySession(type: 'mp-kf:session-new' | 'mp-kf:session-update',
   }
 }
 
-function notifyMessage(payload: { sessionId: number; accountId: number; openid: string; direction: 'in' | 'out'; msgType: MpMessageType; content: string | null; createdAt: string }): void {
+function notifyMessage(payload: {
+  sessionId: number;
+  accountId: number;
+  openid: string;
+  direction: 'in' | 'out';
+  msgType: MpMessageType;
+  content: string | null;
+  createdAt: string;
+}): void {
   try {
-    broadcast({ type: 'mp-kf:session-message', payload: { sessionId: payload.sessionId, accountId: payload.accountId, direction: payload.direction, msgType: payload.msgType, createdAt: payload.createdAt } });
-  } catch { /* ignore */ }
+    broadcast({
+      type: 'mp-kf:session-message',
+      payload: {
+        sessionId: payload.sessionId,
+        accountId: payload.accountId,
+        direction: payload.direction,
+        msgType: payload.msgType,
+        createdAt: payload.createdAt,
+      },
+    });
+  } catch {
+    /* ignore */
+  }
 }
 
 // ─── 内部工具 ──────────────────────────────────────────────────────────────────
@@ -146,9 +192,14 @@ async function getEnabledConfigRow(accountId: number): Promise<MpKfRoutingConfig
 
 /** 写一条会话事件流水 */
 async function logEvent(p: {
-  sessionId: number; accountId: number; type: MpKfSessionEventType;
-  fromKfId?: number | null; toKfId?: number | null; operatorId?: number | null;
-  detail?: string | null; tenantId: number | null;
+  sessionId: number;
+  accountId: number;
+  type: MpKfSessionEventType;
+  fromKfId?: number | null;
+  toKfId?: number | null;
+  operatorId?: number | null;
+  detail?: string | null;
+  tenantId: number | null;
 }): Promise<void> {
   await db.insert(mpKfSessionEvents).values({
     sessionId: p.sessionId,
@@ -181,10 +232,15 @@ async function pickKf(accountId: number, strategy: MpKfRoutingStrategy, maxConcu
     db
       .select({ kfId: mpKfSessions.kfId, n: sql<number>`count(*)::int` })
       .from(mpKfSessions)
-      .where(and(eq(mpKfSessions.accountId, accountId), eq(mpKfSessions.status, 'active'), inArray(mpKfSessions.kfId, ids)))
+      .where(
+        and(eq(mpKfSessions.accountId, accountId), eq(mpKfSessions.status, 'active'), inArray(mpKfSessions.kfId, ids)),
+      )
       .groupBy(mpKfSessions.kfId),
     db
-      .select({ kfId: mpKfSessions.kfId, t: sql<number>`coalesce(extract(epoch from max(${mpKfSessions.acceptedAt})), 0)::float` })
+      .select({
+        kfId: mpKfSessions.kfId,
+        t: sql<number>`coalesce(extract(epoch from max(${mpKfSessions.acceptedAt})), 0)::float`,
+      })
       .from(mpKfSessions)
       .where(and(eq(mpKfSessions.accountId, accountId), inArray(mpKfSessions.kfId, ids)))
       .groupBy(mpKfSessions.kfId),
@@ -198,7 +254,10 @@ async function pickKf(accountId: number, strategy: MpKfRoutingStrategy, maxConcu
   if (available.length === 0) return null;
 
   if (strategy === 'least_active') {
-    available.sort((a, b) => (countMap.get(a) ?? 0) - (countMap.get(b) ?? 0) || (lastMap.get(a) ?? 0) - (lastMap.get(b) ?? 0) || a - b);
+    available.sort(
+      (a, b) =>
+        (countMap.get(a) ?? 0) - (countMap.get(b) ?? 0) || (lastMap.get(a) ?? 0) - (lastMap.get(b) ?? 0) || a - b,
+    );
   } else {
     available.sort((a, b) => (lastMap.get(a) ?? 0) - (lastMap.get(b) ?? 0) || a - b);
   }
@@ -206,7 +265,13 @@ async function pickKf(accountId: number, strategy: MpKfRoutingStrategy, maxConcu
 }
 
 /** 接入后异步发送欢迎语（最佳努力，不阻塞主流程；假账号 40013 仅告警） */
-function scheduleWelcome(accountId: number, openid: string, sessionId: number, welcomeText: string, tenantId: number | null): void {
+function scheduleWelcome(
+  accountId: number,
+  openid: string,
+  sessionId: number,
+  welcomeText: string,
+  tenantId: number | null,
+): void {
   setImmediate(() => {
     void (async () => {
       try {
@@ -215,10 +280,26 @@ function scheduleWelcome(accountId: number, openid: string, sessionId: number, w
         await sendCustomServiceMessage(account, openid, { msgType: 'text', content: welcomeText });
         const now = new Date();
         await Promise.all([
-          db.insert(mpMessages).values({ accountId, openid, direction: 'out', msgType: 'text', content: welcomeText, status: 'sent', tenantId }),
+          db.insert(mpMessages).values({
+            accountId,
+            openid,
+            direction: 'out',
+            msgType: 'text',
+            content: welcomeText,
+            status: 'sent',
+            tenantId,
+          }),
           db.update(mpKfSessions).set({ lastKfMsgAt: now, lastMsgAt: now }).where(eq(mpKfSessions.id, sessionId)),
         ]);
-        notifyMessage({ sessionId, accountId, openid, direction: 'out', msgType: 'text', content: welcomeText, createdAt: formatDateTime(now) });
+        notifyMessage({
+          sessionId,
+          accountId,
+          openid,
+          direction: 'out',
+          msgType: 'text',
+          content: welcomeText,
+          createdAt: formatDateTime(now),
+        });
       } catch (err) {
         logger.warn(`[mp-kf-session] 欢迎语发送失败（已忽略）: ${(err as Error).message}`);
       }
@@ -228,18 +309,35 @@ function scheduleWelcome(accountId: number, openid: string, sessionId: number, w
 
 /** 分配/改派会话给指定客服并落事件，返回是否应发欢迎语由调用方决定 */
 async function assignKf(p: {
-  session: MpKfSessionRow; toKfId: number; type: MpKfSessionEventType;
-  operatorId: number | null; cfg: MpKfRoutingConfigRow; detail: string; sendWelcome: boolean;
+  session: MpKfSessionRow;
+  toKfId: number;
+  type: MpKfSessionEventType;
+  operatorId: number | null;
+  cfg: MpKfRoutingConfigRow;
+  detail: string;
+  sendWelcome: boolean;
 }): Promise<void> {
   const now = new Date();
   const fromKfId = p.session.kfId ?? null;
   await db
     .update(mpKfSessions)
-    .set({ kfId: p.toKfId, status: 'active', acceptedAt: p.session.acceptedAt ?? now, waitingSince: null, lastMsgAt: now })
+    .set({
+      kfId: p.toKfId,
+      status: 'active',
+      acceptedAt: p.session.acceptedAt ?? now,
+      waitingSince: null,
+      lastMsgAt: now,
+    })
     .where(eq(mpKfSessions.id, p.session.id));
   await logEvent({
-    sessionId: p.session.id, accountId: p.session.accountId, type: p.type,
-    fromKfId, toKfId: p.toKfId, operatorId: p.operatorId, detail: p.detail, tenantId: p.session.tenantId,
+    sessionId: p.session.id,
+    accountId: p.session.accountId,
+    type: p.type,
+    fromKfId,
+    toKfId: p.toKfId,
+    operatorId: p.operatorId,
+    detail: p.detail,
+    tenantId: p.session.tenantId,
   });
   if (p.sendWelcome && p.cfg.welcomeText) {
     scheduleWelcome(p.session.accountId, p.session.openid, p.session.id, p.cfg.welcomeText, p.session.tenantId);
@@ -249,9 +347,18 @@ async function assignKf(p: {
 // ─── 回调接入钩子（公开回调调用，无登录上下文）─────────────────────────────────
 /** 绑定会员的粉丝按会员等级提升排队优先级（VIP 优先接入）；未绑定返回 0。 */
 async function memberPriority(accountId: number, openid: string): Promise<number> {
-  const [fan] = await db.select({ memberId: mpFans.memberId }).from(mpFans).where(and(eq(mpFans.accountId, accountId), eq(mpFans.openid, openid))).limit(1);
+  const [fan] = await db
+    .select({ memberId: mpFans.memberId })
+    .from(mpFans)
+    .where(and(eq(mpFans.accountId, accountId), eq(mpFans.openid, openid)))
+    .limit(1);
   if (!fan?.memberId) return 0;
-  const [m] = await db.select({ level: memberLevels.level }).from(members).leftJoin(memberLevels, eq(memberLevels.id, members.levelId)).where(eq(members.id, fan.memberId)).limit(1);
+  const [m] = await db
+    .select({ level: memberLevels.level })
+    .from(members)
+    .leftJoin(memberLevels, eq(memberLevels.id, members.levelId))
+    .where(eq(members.id, fan.memberId))
+    .limit(1);
   return m?.level ?? 0;
 }
 
@@ -259,7 +366,12 @@ async function memberPriority(accountId: number, openid: string): Promise<number
  * 粉丝入站消息触发会话接入。
  * 已有未结束会话 → 累加未读并刷新时间；无会话 → 建排队会话并按策略尝试自动分配。
  */
-export async function onFanInboundMessage(accountId: number, tenantId: number | null, openid: string, source: string): Promise<void> {
+export async function onFanInboundMessage(
+  accountId: number,
+  tenantId: number | null,
+  openid: string,
+  source: string,
+): Promise<void> {
   const cfg = await getEnabledConfigRow(accountId);
   if (!cfg) return;
   const now = new Date();
@@ -267,7 +379,9 @@ export async function onFanInboundMessage(accountId: number, tenantId: number | 
   const [open] = await db
     .select()
     .from(mpKfSessions)
-    .where(and(eq(mpKfSessions.accountId, accountId), eq(mpKfSessions.openid, openid), ne(mpKfSessions.status, 'closed')))
+    .where(
+      and(eq(mpKfSessions.accountId, accountId), eq(mpKfSessions.openid, openid), ne(mpKfSessions.status, 'closed')),
+    )
     .limit(1);
 
   if (open) {
@@ -275,7 +389,15 @@ export async function onFanInboundMessage(accountId: number, tenantId: number | 
       .update(mpKfSessions)
       .set({ lastFanMsgAt: now, lastMsgAt: now, unreadCount: sql`${mpKfSessions.unreadCount} + 1` })
       .where(eq(mpKfSessions.id, open.id));
-    notifyMessage({ sessionId: open.id, accountId, openid, direction: 'in', msgType: source as MpMessageType, content: null, createdAt: formatDateTime(now) });
+    notifyMessage({
+      sessionId: open.id,
+      accountId,
+      openid,
+      direction: 'in',
+      msgType: source as MpMessageType,
+      content: null,
+      createdAt: formatDateTime(now),
+    });
     void notifySession('mp-kf:session-update', open.id);
     return;
   }
@@ -285,7 +407,18 @@ export async function onFanInboundMessage(accountId: number, tenantId: number | 
     const priority = await memberPriority(accountId, openid);
     const [row] = await db
       .insert(mpKfSessions)
-      .values({ accountId, openid, status: 'waiting', source, unreadCount: 1, priority, lastFanMsgAt: now, lastMsgAt: now, waitingSince: now, tenantId })
+      .values({
+        accountId,
+        openid,
+        status: 'waiting',
+        source,
+        unreadCount: 1,
+        priority,
+        lastFanMsgAt: now,
+        lastMsgAt: now,
+        waitingSince: now,
+        tenantId,
+      })
       .returning();
     created = row;
   } catch {
@@ -293,7 +426,9 @@ export async function onFanInboundMessage(accountId: number, tenantId: number | 
     const [again] = await db
       .select()
       .from(mpKfSessions)
-      .where(and(eq(mpKfSessions.accountId, accountId), eq(mpKfSessions.openid, openid), ne(mpKfSessions.status, 'closed')))
+      .where(
+        and(eq(mpKfSessions.accountId, accountId), eq(mpKfSessions.openid, openid), ne(mpKfSessions.status, 'closed')),
+      )
       .limit(1);
     if (!again) return;
     await db
@@ -308,7 +443,15 @@ export async function onFanInboundMessage(accountId: number, tenantId: number | 
 
   const kfId = await pickKf(accountId, cfg.strategy, cfg.maxConcurrent);
   if (kfId) {
-    await assignKf({ session: created, toKfId: kfId, type: 'assign', operatorId: null, cfg, detail: '系统自动分配', sendWelcome: true });
+    await assignKf({
+      session: created,
+      toKfId: kfId,
+      type: 'assign',
+      operatorId: null,
+      cfg,
+      detail: '系统自动分配',
+      sendWelcome: true,
+    });
   }
   void notifySession('mp-kf:session-new', created.id);
 }
@@ -324,30 +467,51 @@ export async function listMpKfSessions(q: QueryOutputOf<typeof mpKfSessionContra
     keywordCondition(q.keyword, [mpKfSessions.openid, mpFans.nickname], 'ilike'),
   );
 
-  const order = q.status === 'waiting'
-    ? [desc(mpKfSessions.priority), asc(mpKfSessions.waitingSince)]
-    : [desc(mpKfSessions.lastMsgAt), desc(mpKfSessions.id)];
+  const order =
+    q.status === 'waiting'
+      ? [desc(mpKfSessions.priority), asc(mpKfSessions.waitingSince)]
+      : [desc(mpKfSessions.lastMsgAt), desc(mpKfSessions.id)];
 
   return buildListResult({
     page: q.page,
     pageSize: q.pageSize,
-    count: () => db
-      .select({ n: sql<number>`count(*)::int` })
-      .from(mpKfSessions)
-      .leftJoin(mpFans, and(eq(mpFans.accountId, mpKfSessions.accountId), eq(mpFans.openid, mpKfSessions.openid)))
-      .where(where)
-      .then((r) => r[0]?.n ?? 0),
-    rows: () => withPagination(sessionSelection().where(where).orderBy(...order).$dynamic(), q.page, q.pageSize),
+    count: () =>
+      db
+        .select({ n: sql<number>`count(*)::int` })
+        .from(mpKfSessions)
+        .leftJoin(mpFans, and(eq(mpFans.accountId, mpKfSessions.accountId), eq(mpFans.openid, mpKfSessions.openid)))
+        .where(where)
+        .then((r) => r[0]?.n ?? 0),
+    rows: () =>
+      withPagination(
+        sessionSelection()
+          .where(where)
+          .orderBy(...order)
+          .$dynamic(),
+        q.page,
+        q.pageSize,
+      ),
     map: mapSession,
   });
 }
 
 async function ensureSession(id: number): Promise<MpKfSessionRow> {
-  return requireFirstRow(db.select().from(mpKfSessions).where(and(eq(mpKfSessions.id, id), tenantScope(mpKfSessions))).limit(1), '会话不存在');
+  return requireFirstRow(
+    db
+      .select()
+      .from(mpKfSessions)
+      .where(and(eq(mpKfSessions.id, id), tenantScope(mpKfSessions)))
+      .limit(1),
+    '会话不存在',
+  );
 }
 
 async function ensureKf(accountId: number, kfId: number) {
-  const [row] = await db.select().from(mpKfAccounts).where(and(eq(mpKfAccounts.id, kfId), eq(mpKfAccounts.accountId, accountId))).limit(1);
+  const [row] = await db
+    .select()
+    .from(mpKfAccounts)
+    .where(and(eq(mpKfAccounts.id, kfId), eq(mpKfAccounts.accountId, accountId)))
+    .limit(1);
   requireRow(row, '客服账号不存在');
   if (row.status !== 'enabled') throw new HTTPException(400, { message: '该客服账号已禁用' });
   return row;
@@ -422,7 +586,15 @@ export async function getMpKfSessionStats(accountId: number): Promise<MpKfSessio
         avgRating: sql<number>`coalesce(avg(${mpKfSessions.rating}), 0)::float`,
       })
       .from(mpKfSessions)
-      .where(scoped(and(eq(mpKfSessions.accountId, accountId), eq(mpKfSessions.status, 'closed'), gte(mpKfSessions.closedAt, todayStart))!)),
+      .where(
+        scoped(
+          and(
+            eq(mpKfSessions.accountId, accountId),
+            eq(mpKfSessions.status, 'closed'),
+            gte(mpKfSessions.closedAt, todayStart),
+          )!,
+        ),
+      ),
     db
       .select({
         kfId: mpKfAccounts.id,
@@ -457,7 +629,9 @@ export async function getMpKfSessionStats(accountId: number): Promise<MpKfSessio
 export async function rateMpKfSession(id: number, rating: number, remark?: string): Promise<MpKfSession> {
   const session = await ensureSession(id);
   if (session.status !== 'closed') throw new HTTPException(400, { message: '会话结束后才能评分' });
-  const updated = await db.update(mpKfSessions).set({ rating, ratingRemark: remark ?? null })
+  const updated = await db
+    .update(mpKfSessions)
+    .set({ rating, ratingRemark: remark ?? null })
     .where(and(eq(mpKfSessions.id, session.id), eq(mpKfSessions.status, 'closed'), isNull(mpKfSessions.rating)))
     .returning({ id: mpKfSessions.id });
   if (updated.length === 0) throw new HTTPException(400, { message: '该会话已评分，不可重复评分' });
@@ -465,25 +639,38 @@ export async function rateMpKfSession(id: number, rating: number, remark?: strin
 }
 
 /** 会话数据报表：近 N 天每日新建/结束会话量、平均接入等待、平均评分。 */
-export async function getMpKfSessionReport(accountId: number, days: number): Promise<{ date: string; created: number; closed: number; avgWaitSeconds: number; avgRating: number }[]> {
+export async function getMpKfSessionReport(
+  accountId: number,
+  days: number,
+): Promise<{ date: string; created: number; closed: number; avgWaitSeconds: number; avgRating: number }[]> {
   await ensureMpAccountExists(accountId);
   const tenant = tenantScope(mpKfSessions);
   const since = startOfRecentDays(days);
   const base = (extra: SQL) => buildWhere(tenant ? and(extra, tenant) : extra);
 
   const [createdRows, closedRows] = await Promise.all([
-    db.select({ d: localDate(mpKfSessions.createdAt), n: sql<number>`count(*)::int` })
+    db
+      .select({ d: localDate(mpKfSessions.createdAt), n: sql<number>`count(*)::int` })
       .from(mpKfSessions)
       .where(base(and(eq(mpKfSessions.accountId, accountId), gte(mpKfSessions.createdAt, since))!))
       .groupBy(localDate(mpKfSessions.createdAt)),
-    db.select({
-      d: localDate(mpKfSessions.closedAt),
-      n: sql<number>`count(*)::int`,
-      avgWait: sql<number>`coalesce(avg(extract(epoch from (${mpKfSessions.acceptedAt} - ${mpKfSessions.createdAt}))), 0)::float`,
-      avgRating: sql<number>`coalesce(avg(${mpKfSessions.rating}), 0)::float`,
-    })
+    db
+      .select({
+        d: localDate(mpKfSessions.closedAt),
+        n: sql<number>`count(*)::int`,
+        avgWait: sql<number>`coalesce(avg(extract(epoch from (${mpKfSessions.acceptedAt} - ${mpKfSessions.createdAt}))), 0)::float`,
+        avgRating: sql<number>`coalesce(avg(${mpKfSessions.rating}), 0)::float`,
+      })
       .from(mpKfSessions)
-      .where(base(and(eq(mpKfSessions.accountId, accountId), eq(mpKfSessions.status, 'closed'), gte(mpKfSessions.closedAt, since))!))
+      .where(
+        base(
+          and(
+            eq(mpKfSessions.accountId, accountId),
+            eq(mpKfSessions.status, 'closed'),
+            gte(mpKfSessions.closedAt, since),
+          )!,
+        ),
+      )
       .groupBy(localDate(mpKfSessions.closedAt)),
   ]);
 
@@ -513,7 +700,15 @@ export async function acceptMpKfSession(id: number, data: AcceptMpKfSessionInput
   await ensureKf(session.accountId, data.kfId);
   await assertKfCapacity(session.accountId, data.kfId);
   const cfg = (await getEnabledConfigRow(session.accountId)) ?? defaultRoutingConfigRow(session.accountId);
-  await assignKf({ session, toKfId: data.kfId, type: 'accept', operatorId: operatorId(), cfg, detail: '人工接入', sendWelcome: true });
+  await assignKf({
+    session,
+    toKfId: data.kfId,
+    type: 'accept',
+    operatorId: operatorId(),
+    cfg,
+    detail: '人工接入',
+    sendWelcome: true,
+  });
   void notifySession('mp-kf:session-update', id);
   return (await loadMappedSession(id))!;
 }
@@ -527,9 +722,14 @@ export async function transferMpKfSession(id: number, data: TransferMpKfSessionI
   const now = new Date();
   await db.update(mpKfSessions).set({ kfId: data.toKfId, lastMsgAt: now }).where(eq(mpKfSessions.id, id));
   await logEvent({
-    sessionId: id, accountId: session.accountId, type: 'transfer',
-    fromKfId: session.kfId, toKfId: data.toKfId, operatorId: operatorId(),
-    detail: data.remark ? `转接：${data.remark}` : '人工转接', tenantId: session.tenantId,
+    sessionId: id,
+    accountId: session.accountId,
+    type: 'transfer',
+    fromKfId: session.kfId,
+    toKfId: data.toKfId,
+    operatorId: operatorId(),
+    detail: data.remark ? `转接：${data.remark}` : '人工转接',
+    tenantId: session.tenantId,
   });
   void notifySession('mp-kf:session-update', id);
   return (await loadMappedSession(id))!;
@@ -543,10 +743,26 @@ export async function closeMpKfSession(id: number, data: CloseMpKfSessionInput):
   return (await loadMappedSession(id))!;
 }
 
-async function closeSessionRow(session: MpKfSessionRow, reason: MpKfSessionCloseReason, detail: string, opId: number | null): Promise<void> {
+async function closeSessionRow(
+  session: MpKfSessionRow,
+  reason: MpKfSessionCloseReason,
+  detail: string,
+  opId: number | null,
+): Promise<void> {
   const now = new Date();
-  await db.update(mpKfSessions).set({ status: 'closed', closedAt: now, closeReason: reason, unreadCount: 0 }).where(eq(mpKfSessions.id, session.id));
-  await logEvent({ sessionId: session.id, accountId: session.accountId, type: 'close', fromKfId: session.kfId, operatorId: opId, detail, tenantId: session.tenantId });
+  await db
+    .update(mpKfSessions)
+    .set({ status: 'closed', closedAt: now, closeReason: reason, unreadCount: 0 })
+    .where(eq(mpKfSessions.id, session.id));
+  await logEvent({
+    sessionId: session.id,
+    accountId: session.accountId,
+    type: 'close',
+    fromKfId: session.kfId,
+    operatorId: opId,
+    detail,
+    tenantId: session.tenantId,
+  });
 }
 
 export async function replyMpKfSession(id: number, data: ReplyMpKfSessionInput): Promise<MpKfSession> {
@@ -556,27 +772,52 @@ export async function replyMpKfSession(id: number, data: ReplyMpKfSessionInput):
 
   try {
     await assertContentSafe(account, data.content);
-    await sendCustomServiceMessage(account, session.openid, { msgType: data.msgType, content: data.content, mediaId: data.mediaId });
+    await sendCustomServiceMessage(account, session.openid, {
+      msgType: data.msgType,
+      content: data.content,
+      mediaId: data.mediaId,
+    });
   } catch (err) {
     if (err instanceof WechatApiError) throw new HTTPException(400, { message: err.message });
     throw new HTTPException(502, { message: '调用微信接口失败，请检查网络或稍后重试' });
   }
 
   const storedType: MpMessageType = data.msgType === 'news' ? 'text' : data.msgType;
-  const storedContent = data.msgType === 'text' ? (data.content ?? '')
-    : data.msgType === 'image' ? '[图片消息]'
-      : data.msgType === 'voice' ? '[语音消息]'
-        : data.msgType === 'video' ? (data.content ? `[视频] ${data.content}` : '[视频消息]')
-          : '[图文消息]';
+  const storedContent =
+    data.msgType === 'text'
+      ? (data.content ?? '')
+      : data.msgType === 'image'
+        ? '[图片消息]'
+        : data.msgType === 'voice'
+          ? '[语音消息]'
+          : data.msgType === 'video'
+            ? data.content
+              ? `[视频] ${data.content}`
+              : '[视频消息]'
+            : '[图文消息]';
   const now = new Date();
   await Promise.all([
     db.insert(mpMessages).values({
-      accountId: session.accountId, openid: session.openid, direction: 'out', msgType: storedType,
-      content: storedContent, mediaId: data.msgType === 'text' ? null : (data.mediaId ?? null), status: 'sent', tenantId: session.tenantId,
+      accountId: session.accountId,
+      openid: session.openid,
+      direction: 'out',
+      msgType: storedType,
+      content: storedContent,
+      mediaId: data.msgType === 'text' ? null : (data.mediaId ?? null),
+      status: 'sent',
+      tenantId: session.tenantId,
     }),
     db.update(mpKfSessions).set({ lastKfMsgAt: now, lastMsgAt: now, unreadCount: 0 }).where(eq(mpKfSessions.id, id)),
   ]);
-  notifyMessage({ sessionId: id, accountId: session.accountId, openid: session.openid, direction: 'out', msgType: storedType, content: storedContent, createdAt: formatDateTime(now) });
+  notifyMessage({
+    sessionId: id,
+    accountId: session.accountId,
+    openid: session.openid,
+    direction: 'out',
+    msgType: storedType,
+    content: storedContent,
+    createdAt: formatDateTime(now),
+  });
   void notifySession('mp-kf:session-update', id);
   return (await loadMappedSession(id))!;
 }
@@ -603,14 +844,25 @@ function defaultRoutingConfigRow(accountId: number): MpKfRoutingConfigRow {
 }
 
 async function getOrCreateConfigRow(accountId: number): Promise<MpKfRoutingConfigRow> {
-  const [existing] = await db.select().from(mpKfRoutingConfigs).where(and(eq(mpKfRoutingConfigs.accountId, accountId), tenantScope(mpKfRoutingConfigs))).limit(1);
+  const [existing] = await db
+    .select()
+    .from(mpKfRoutingConfigs)
+    .where(and(eq(mpKfRoutingConfigs.accountId, accountId), tenantScope(mpKfRoutingConfigs)))
+    .limit(1);
   if (existing) return existing;
   try {
     const account = await getAccountRowById(accountId);
-    const [row] = await db.insert(mpKfRoutingConfigs).values({ accountId, tenantId: account?.tenantId ?? currentCreateTenantId() }).returning();
+    const [row] = await db
+      .insert(mpKfRoutingConfigs)
+      .values({ accountId, tenantId: account?.tenantId ?? currentCreateTenantId() })
+      .returning();
     return row;
   } catch {
-    const [row] = await db.select().from(mpKfRoutingConfigs).where(eq(mpKfRoutingConfigs.accountId, accountId)).limit(1);
+    const [row] = await db
+      .select()
+      .from(mpKfRoutingConfigs)
+      .where(eq(mpKfRoutingConfigs.accountId, accountId))
+      .limit(1);
     return row;
   }
 }
@@ -618,14 +870,20 @@ async function getOrCreateConfigRow(accountId: number): Promise<MpKfRoutingConfi
 export async function getMpKfRoutingConfig(accountId: number): Promise<MpKfRoutingConfig> {
   await ensureMpAccountExists(accountId);
   // 只读：无行时返回默认关闭视图，不落库（避免打开配置页即把治理打开）
-  const [existing] = await db.select().from(mpKfRoutingConfigs).where(and(eq(mpKfRoutingConfigs.accountId, accountId), tenantScope(mpKfRoutingConfigs))).limit(1);
+  const [existing] = await db
+    .select()
+    .from(mpKfRoutingConfigs)
+    .where(and(eq(mpKfRoutingConfigs.accountId, accountId), tenantScope(mpKfRoutingConfigs)))
+    .limit(1);
   return mapConfig(existing ?? defaultRoutingConfigRow(accountId));
 }
 
 /** 人工接入/转接容量守卫：目标客服进行中会话数不得达到配置并发上限 */
 async function assertKfCapacity(accountId: number, kfId: number): Promise<void> {
   const cfg = (await getEnabledConfigRow(accountId)) ?? defaultRoutingConfigRow(accountId);
-  const [{ n }] = await db.select({ n: sql<number>`count(*)::int` }).from(mpKfSessions)
+  const [{ n }] = await db
+    .select({ n: sql<number>`count(*)::int` })
+    .from(mpKfSessions)
     .where(and(eq(mpKfSessions.accountId, accountId), eq(mpKfSessions.kfId, kfId), eq(mpKfSessions.status, 'active')));
   if (n >= cfg.maxConcurrent) throw new HTTPException(400, { message: '该客服已达到最大并发会话数' });
 }
@@ -634,7 +892,10 @@ export async function getMpKfRoutingConfigBeforeAudit(accountId: number): Promis
   return getMpKfRoutingConfig(accountId);
 }
 
-export async function updateMpKfRoutingConfig(accountId: number, data: UpdateMpKfRoutingConfigInput): Promise<MpKfRoutingConfig> {
+export async function updateMpKfRoutingConfig(
+  accountId: number,
+  data: UpdateMpKfRoutingConfigInput,
+): Promise<MpKfRoutingConfig> {
   await ensureMpAccountExists(accountId);
   const current = await getOrCreateConfigRow(accountId);
   const [row] = await db
@@ -667,15 +928,32 @@ export async function runMpKfSessionTimeouts(): Promise<{ rerouted: number; idle
       const stale = await db
         .select()
         .from(mpKfSessions)
-        .where(and(eq(mpKfSessions.accountId, cfg.accountId), eq(mpKfSessions.status, 'waiting'), lt(mpKfSessions.waitingSince, waitCutoff)));
+        .where(
+          and(
+            eq(mpKfSessions.accountId, cfg.accountId),
+            eq(mpKfSessions.status, 'waiting'),
+            lt(mpKfSessions.waitingSince, waitCutoff),
+          ),
+        );
       for (const s of stale) {
         const kfId = await pickKf(cfg.accountId, cfg.strategy, cfg.maxConcurrent);
         if (kfId) {
-          await assignKf({ session: s, toKfId: kfId, type: 'reroute', operatorId: null, cfg, detail: '排队超时自动路由', sendWelcome: false });
+          await assignKf({
+            session: s,
+            toKfId: kfId,
+            type: 'reroute',
+            operatorId: null,
+            cfg,
+            detail: '排队超时自动路由',
+            sendWelcome: false,
+          });
           rerouted += 1;
           void notifySession('mp-kf:session-update', s.id);
         } else {
-          await db.update(mpKfSessions).set({ priority: sql`${mpKfSessions.priority} + 1` }).where(eq(mpKfSessions.id, s.id));
+          await db
+            .update(mpKfSessions)
+            .set({ priority: sql`${mpKfSessions.priority} + 1` })
+            .where(eq(mpKfSessions.id, s.id));
         }
       }
     }
@@ -686,7 +964,13 @@ export async function runMpKfSessionTimeouts(): Promise<{ rerouted: number; idle
       const idle = await db
         .select()
         .from(mpKfSessions)
-        .where(and(eq(mpKfSessions.accountId, cfg.accountId), eq(mpKfSessions.status, 'active'), lt(mpKfSessions.lastMsgAt, idleCutoff)));
+        .where(
+          and(
+            eq(mpKfSessions.accountId, cfg.accountId),
+            eq(mpKfSessions.status, 'active'),
+            lt(mpKfSessions.lastMsgAt, idleCutoff),
+          ),
+        );
       for (const s of idle) {
         await closeSessionRow(s, 'idle_timeout', `空闲超过 ${cfg.idleTimeoutMinutes} 分钟自动结束`, null);
         idleClosed += 1;

@@ -8,8 +8,6 @@ const { listChatModels } = lazyService(() => import('../../services/ai/ai-provid
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 
-mountCrud(router, aiChatModelContract,
-  { list: listChatModels },
-);
+mountCrud(router, aiChatModelContract, { list: listChatModels });
 
 export default router;

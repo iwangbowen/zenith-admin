@@ -21,20 +21,35 @@ export function invalidateEntityRelations(queryClient: QueryClient) {
 
 /** 单个后台壳层订阅；合并事件突发，仅任务状态/标题变化影响关系摘要，进度计数不触发回源。 */
 export function createEntityRelationEventHandler(queryClient: QueryClient) {
-  const refresh = new Throttler(() => { void invalidateEntityRelations(queryClient); }, { wait: 200, leading: false, trailing: true });
+  const refresh = new Throttler(
+    () => {
+      void invalidateEntityRelations(queryClient);
+    },
+    { wait: 200, leading: false, trailing: true },
+  );
   const schedule = () => refresh.maybeExecute();
   return {
     onMessage(message: WsMessage) {
       if (message.type === 'task:changed') {
         if (message.payload.stateChanged) schedule();
-      } else if (message.type === 'workflow:taskCreated' || message.type === 'workflow:taskFinished'
-        || message.type === 'workflow:instanceFinished' || message.type === 'in-app-message:new'
-        || message.type === 'payment:success' || message.type === 'payment:closed' || message.type === 'payment:failed'
-        || message.type === 'payment:refunded' || message.type === 'payment:refund-failed' || message.type === 'iot:device-event') {
+      } else if (
+        message.type === 'workflow:taskCreated' ||
+        message.type === 'workflow:taskFinished' ||
+        message.type === 'workflow:instanceFinished' ||
+        message.type === 'in-app-message:new' ||
+        message.type === 'payment:success' ||
+        message.type === 'payment:closed' ||
+        message.type === 'payment:failed' ||
+        message.type === 'payment:refunded' ||
+        message.type === 'payment:refund-failed' ||
+        message.type === 'iot:device-event'
+      ) {
         schedule();
       }
     },
     reconnect: schedule,
-    dispose() { refresh.cancel(); },
+    dispose() {
+      refresh.cancel();
+    },
   };
 }

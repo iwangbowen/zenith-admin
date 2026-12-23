@@ -38,8 +38,12 @@ const LockScreen = lazy(() => import('@/components/LockScreen').then((m) => ({ d
 const AnnouncementDetailModal = lazy(() => import('@/components/AnnouncementDetailModal'));
 // 偏好抽屉正文（ColorPicker / Radio / Select 等仅此处使用）首次打开时才下载
 const PreferencesSheetBody = lazy(() => import('./admin/PreferencesSheetBody'));
-const FeedbackWidget = lazy(() => import('@/components/FeedbackWidget').then(({ FeedbackWidget }) => ({ default: FeedbackWidget })));
-const ShortcutsModal = lazy(() => import('./admin/ShortcutsModal').then(({ ShortcutsModal }) => ({ default: ShortcutsModal })));
+const FeedbackWidget = lazy(() =>
+  import('@/components/FeedbackWidget').then(({ FeedbackWidget }) => ({ default: FeedbackWidget })),
+);
+const ShortcutsModal = lazy(() =>
+  import('./admin/ShortcutsModal').then(({ ShortcutsModal }) => ({ default: ShortcutsModal })),
+);
 import TaskTray from '@/components/TaskTray';
 import { KeywordInput } from '@/components/search-filters';
 import { TabSwitcher } from './TabSwitcher';
@@ -61,7 +65,15 @@ import { useInAppNotifications, useChatUnread } from './admin/useInAppNotificati
 import { useLayoutWs } from './admin/useLayoutWs';
 import { useSidebarOpenKeys } from './admin/useSidebarOpenKeys';
 import { useLayoutShortcuts } from './admin/useLayoutShortcuts';
-import { useFlatMenus, useBreadcrumbData, useNavItems, useMenuMaps, useAutoTopKey, useMixedNavItems, useKeepAlivePaths } from './admin/useMenuDerived';
+import {
+  useFlatMenus,
+  useBreadcrumbData,
+  useNavItems,
+  useMenuMaps,
+  useAutoTopKey,
+  useMixedNavItems,
+  useKeepAlivePaths,
+} from './admin/useMenuDerived';
 import { useNavInteractions } from './admin/useNavInteractions';
 import { useScrollMenuIntoView } from './admin/useScrollMenuIntoView';
 import { useSidebarTransition } from './admin/useSidebarTransition';
@@ -132,10 +144,12 @@ export default function AdminLayout({ user, onLogout, menus: menuTree }: AdminLa
   const flatMenus = useFlatMenus(menuTree);
   const { mode, themeColor, isDark, setThemeMode, setThemeColor } = useThemeController();
 
-  const handleThemeModeChange = useCallback((newMode: ThemeMode) => {
-    setThemeMode(newMode);
-  }, [setThemeMode]);
-
+  const handleThemeModeChange = useCallback(
+    (newMode: ThemeMode) => {
+      setThemeMode(newMode);
+    },
+    [setThemeMode],
+  );
 
   const { reduceMotion, routeAnimation } = useAppearanceEffects(preferences);
 
@@ -150,15 +164,28 @@ export default function AdminLayout({ user, onLogout, menus: menuTree }: AdminLa
     void endImpersonation().finally(() => setEndingImpersonation(false));
   }, [endImpersonation]);
   const watermarkConfig = impersonation
-    ? { enabled: true, content: `模拟登录 ${impersonation.operatorUsername} → ${impersonation.targetUsername}`, fontSize: 14, opacity: 0.18 }
-    : { enabled: watermark?.enabled ?? false, content: watermark?.content ?? '', fontSize: watermark?.fontSize ?? 14, opacity: (watermark?.opacity ?? 15) / 100 };
+    ? {
+        enabled: true,
+        content: `模拟登录 ${impersonation.operatorUsername} → ${impersonation.targetUsername}`,
+        fontSize: 14,
+        opacity: 0.18,
+      }
+    : {
+        enabled: watermark?.enabled ?? false,
+        content: watermark?.content ?? '',
+        fontSize: watermark?.fontSize ?? 14,
+        opacity: (watermark?.opacity ?? 15) / 100,
+      };
   const quickChatEnabled = mySettings?.ui.quickChatEnabled ?? false;
   const feedbackEntryEnabled = mySettings?.ui.feedbackEntryEnabled ?? false;
   const preferencesEntryEnabled = mySettings?.ui.preferencesEntryEnabled ?? true;
   const {
-    feedbackVisible, setFeedbackVisible,
-    shortcutsVisible, setShortcutsVisible,
-    isContentFullscreen, setIsContentFullscreen,
+    feedbackVisible,
+    setFeedbackVisible,
+    shortcutsVisible,
+    setShortcutsVisible,
+    isContentFullscreen,
+    setIsContentFullscreen,
   } = useLayoutOverlays();
 
   // Fullscreen
@@ -166,7 +193,21 @@ export default function AdminLayout({ user, onLogout, menus: menuTree }: AdminLa
 
   // 自动回收仅在当前浏览器会话首次提示；刷新或页签数量回落后不重置。
   const evictNoticeShownRef = useRef(false);
-  const { tabs, activeKey, setActiveKey, addTab, setTabMeta, removeTab, closeOthers, closeLeft, closeRight, closeAll, reorderTabs, pinTab, unpinTab } = useTabsStore(
+  const {
+    tabs,
+    activeKey,
+    setActiveKey,
+    addTab,
+    setTabMeta,
+    removeTab,
+    closeOthers,
+    closeLeft,
+    closeRight,
+    closeAll,
+    reorderTabs,
+    pinTab,
+    unpinTab,
+  } = useTabsStore(
     preferences.tabsMaxCount,
     (evicted, reason) => {
       if (reason === 'limit-reduced') {
@@ -195,32 +236,46 @@ export default function AdminLayout({ user, onLogout, menus: menuTree }: AdminLa
     preferences.openTabBehavior ?? 'append',
   );
   const {
-    prefsVisible, setPrefsVisible,
-    prefsSearch, setPrefsSearch,
+    prefsVisible,
+    setPrefsVisible,
+    prefsSearch,
+    setPrefsSearch,
     prefsBodyRef,
-    matchesPref, prefSection, handleCopyPreferences, handleExportPreferences,
-    importPrefsVisible, setImportPrefsVisible,
-    importPrefsText, setImportPrefsText,
+    matchesPref,
+    prefSection,
+    handleCopyPreferences,
+    handleExportPreferences,
+    importPrefsVisible,
+    setImportPrefsVisible,
+    importPrefsText,
+    setImportPrefsText,
     handleImportPreferences,
   } = usePreferencesPanel();
 
   // 默认首页候选：当前用户可见的菜单页面
-  const homePathOptions = useMemo(() => [
-    { value: '/', label: '首页（默认）' },
-    ...flatMenus.map((m) => ({
-      value: m.path,
-      label: m.breadcrumb.length ? `${m.breadcrumb.join(' / ')} / ${m.title}` : m.title,
-    })),
-  ], [flatMenus]);
+  const homePathOptions = useMemo(
+    () => [
+      { value: '/', label: '首页（默认）' },
+      ...flatMenus.map((m) => ({
+        value: m.path,
+        label: m.breadcrumb.length ? `${m.breadcrumb.join(' / ')} / ${m.title}` : m.title,
+      })),
+    ],
+    [flatMenus],
+  );
   const { favorites, isFavorite, toggle: toggleFavorite } = useFavoriteMenus();
   const {
-    lockPasswordModalVisible, setLockPasswordModalVisible,
+    lockPasswordModalVisible,
+    setLockPasswordModalVisible,
     lockPasswordModalMode,
-    newLockPassword, setNewLockPassword,
-    confirmLockPassword, setConfirmLockPassword,
+    newLockPassword,
+    setNewLockPassword,
+    confirmLockPassword,
+    setConfirmLockPassword,
     handleOpenLockPasswordModal,
   } = useLockPasswordModal();
-  const { isLocked, lock, verifyLockPassword, doUnlock, setLockPassword, clearLockPassword, hasPassword } = useLockScreen();
+  const { isLocked, lock, verifyLockPassword, doUnlock, setLockPassword, clearLockPassword, hasPassword } =
+    useLockScreen();
 
   // ─── 无操作自动锁屏 ─────────────────────────────────────────────────────────
   const autoLockMinutes = Number(preferences.autoLockMinutes) || 0;
@@ -239,32 +294,49 @@ export default function AdminLayout({ user, onLogout, menus: menuTree }: AdminLa
   );
   usePageTracker(currentPageTitle);
 
-
   // ─── Tabs 滚动 ─────────────────────────────────────────────────────────────
-  const { activeTabRef, tabsBarRef, tabsScrollRef } = useTabsBarScroll(activeKey, tabs.length, preferences.enableTabs, preferences.tabsPosition === 'left' || preferences.tabsPosition === 'right');
+  const { activeTabRef, tabsBarRef, tabsScrollRef } = useTabsBarScroll(
+    activeKey,
+    tabs.length,
+    preferences.enableTabs,
+    preferences.tabsPosition === 'left' || preferences.tabsPosition === 'right',
+  );
 
   // ─── 租户切换（仅平台管理员） ─────────────────────────────────────────────
   const isPlatformAdmin = config.multiTenantMode && !user.tenantId && user.roles?.some((r) => r.code === 'super_admin');
   const isSuperAdmin = user.roles?.some((r) => r.code === 'super_admin') ?? false;
 
   // ─── 维护模式横幅（超管提示） ─────────────────────────────────────────
-  const { maintenanceBannerEnabled, maintenanceBannerMsg, disablingMaintenance, handleDisableMaintenance } = useMaintenanceBanner(isSuperAdmin);
+  const { maintenanceBannerEnabled, maintenanceBannerMsg, disablingMaintenance, handleDisableMaintenance } =
+    useMaintenanceBanner(isSuperAdmin);
   const { tenantList, viewingTenantId, handleSwitchTenant } = useTenantSwitch(isPlatformAdmin, user.viewingTenantId);
 
   // ─── 公告 ──────────────────────────────────────────────────────────────────
   const {
-    inAppMessages, setInAppMessages,
-    unreadCount, setUnreadCount,
+    inAppMessages,
+    setInAppMessages,
+    unreadCount,
+    setUnreadCount,
     announcementUnreadCount,
-    announcementPopVisible, setAnnouncementPopVisible,
+    announcementPopVisible,
+    setAnnouncementPopVisible,
     recentAnnouncements,
-    selectedAnnouncement, setSelectedAnnouncement,
-    messagePopVisible, setMessagePopVisible,
-    selectedMessage, setSelectedMessage,
+    selectedAnnouncement,
+    setSelectedAnnouncement,
+    messagePopVisible,
+    setMessagePopVisible,
+    selectedMessage,
+    setSelectedMessage,
     recentInAppMessageRef,
-    fetchRecentAnnouncements, markAnnouncementAsRead, markAllAnnouncementsAsRead,
-    markAllAnnouncementReadPending, fetchInAppMessages,
-    prependInAppMessage, refreshInboxLists, applyAnnouncementEvent, refetchAfterReconnect,
+    fetchRecentAnnouncements,
+    markAnnouncementAsRead,
+    markAllAnnouncementsAsRead,
+    markAllAnnouncementReadPending,
+    fetchInAppMessages,
+    prependInAppMessage,
+    refreshInboxLists,
+    applyAnnouncementEvent,
+    refetchAfterReconnect,
   } = useInAppNotifications();
 
   // ─── 聊天未读数 ────────────────────────────────────────────────────────────
@@ -293,27 +365,39 @@ export default function AdminLayout({ user, onLogout, menus: menuTree }: AdminLa
 
   const markMyMessageRead = useMarkMyInAppMessageRead();
   const markAsRead = (id: number) => {
-    markMyMessageRead.mutate({ params: { id } }, {
-      onSuccess: () => {
-        setInAppMessages(updateMessageRead(id));
-        setUnreadCount((c) => Math.max(0, c - 1));
+    markMyMessageRead.mutate(
+      { params: { id } },
+      {
+        onSuccess: () => {
+          setInAppMessages(updateMessageRead(id));
+          setUnreadCount((c) => Math.max(0, c - 1));
+        },
       },
-    });
+    );
   };
 
   // 铃铛「全部已读」：与收件箱页共用同一契约操作与失效（列表 / 详情 / 未读数），
   // 成功回调内同步写入铃铛列表与未读数，避免两个回源 GET 先后到达造成两段跳变
   const markAllInboxRead = useMarkAllInboxMessagesRead();
   const markAllAsRead = useCallback(() => {
-    markAllInboxRead.mutate({ body: {} }, {
-      onSuccess: () => {
-        setInAppMessages((prev) => (prev.some((m) => !m.isRead) ? prev.map((m) => (m.isRead ? m : { ...m, isRead: true })) : prev));
-        setUnreadCount(0);
+    markAllInboxRead.mutate(
+      { body: {} },
+      {
+        onSuccess: () => {
+          setInAppMessages((prev) =>
+            prev.some((m) => !m.isRead) ? prev.map((m) => (m.isRead ? m : { ...m, isRead: true })) : prev,
+          );
+          setUnreadCount(0);
+        },
       },
-    });
+    );
   }, [markAllInboxRead, setInAppMessages, setUnreadCount]);
 
-  const { currentSectionKeys, displayBreadcrumbs } = useBreadcrumbData(menuTree, location.pathname, preferences.breadcrumbShowHome);
+  const { currentSectionKeys, displayBreadcrumbs } = useBreadcrumbData(
+    menuTree,
+    location.pathname,
+    preferences.breadcrumbShowHome,
+  );
   const { openKeys, setOpenKeys } = useSidebarOpenKeys(currentSectionKeys, preferences.sidebarAccordion);
 
   // ─── 锁屏快捷键 Alt+L / 侧边栏 toggle Alt+S ────────────────────────────────
@@ -369,16 +453,20 @@ export default function AdminLayout({ user, onLogout, menus: menuTree }: AdminLa
 
   const effectiveTopKey = manualTopKey ?? autoTopKey;
 
-  const { mixedTopNavItems, mixedSidebarItems, doubleSubItems } = useMixedNavItems(navLayout, navItems, effectiveTopKey);
+  const { mixedTopNavItems, mixedSidebarItems, doubleSubItems } = useMixedNavItems(
+    navLayout,
+    navItems,
+    effectiveTopKey,
+  );
 
-  const showSidebar = navLayout === 'vertical' || (navLayout === 'mixed' && mixedSidebarItems.length > 0) || navLayout === 'double';
+  const showSidebar =
+    navLayout === 'vertical' || (navLayout === 'mixed' && mixedSidebarItems.length > 0) || navLayout === 'double';
 
   useEffect(() => {
     const pageTitle = resolveTitle(location.pathname);
     const isDynamic = preferences.dynamicTitle ?? true;
-    document.title = isDynamic && pageTitle !== location.pathname
-      ? `${pageTitle} - ${config.appTitle}`
-      : config.appTitle;
+    document.title =
+      isDynamic && pageTitle !== location.pathname ? `${pageTitle} - ${config.appTitle}` : config.appTitle;
   }, [location.pathname, resolveTitle, preferences.dynamicTitle]);
 
   // Sync current route to tabs
@@ -395,12 +483,22 @@ export default function AdminLayout({ user, onLogout, menus: menuTree }: AdminLa
       if (navState?.tabTitle || navState?.tabIcon || fallbackTitle !== location.pathname || fallbackIcon) {
         setTabMeta(location.pathname, {
           // 动态子页面由 useTabMeta 命名；前缀菜单只提供首次兜底，切回时不能覆盖页面标题。
-          title: navState?.tabTitle ?? (isExactMenuPath && fallbackTitle !== location.pathname ? fallbackTitle : undefined),
+          title:
+            navState?.tabTitle ?? (isExactMenuPath && fallbackTitle !== location.pathname ? fallbackTitle : undefined),
           icon: navState?.tabIcon ?? fallbackIcon,
         });
       }
     }
-  }, [location.pathname, location.state, preferences.enableTabs, resolveTitle, resolveIcon, flatMenus, addTab, setTabMeta]);
+  }, [
+    location.pathname,
+    location.state,
+    preferences.enableTabs,
+    resolveTitle,
+    resolveIcon,
+    flatMenus,
+    addTab,
+    setTabMeta,
+  ]);
 
   const tabsMetaValue = useMemo(
     () => ({ enabled: !!preferences.enableTabs, setTabMeta, closeTab: removeTab }),
@@ -438,7 +536,6 @@ export default function AdminLayout({ user, onLogout, menus: menuTree }: AdminLa
     toggleFavorite,
     setIsContentFullscreen,
   });
-
 
   // 页面缓存白名单：菜单开启 keepAlive 的路径（外链内嵌菜单取内部路由 /embed/{id}）
   const keepAlivePaths = useKeepAlivePaths(menuTree);
@@ -515,7 +612,16 @@ export default function AdminLayout({ user, onLogout, menus: menuTree }: AdminLa
   // ─── Header actions (reused in both topbar and vertical header) ────────────
   const headerActions = (
     <div className="admin-header__actions">
-      {(preferences.showMenuSearch ?? true) && <div className="admin-menu-search"><MenuSearchInput menus={flatMenus} recentMenus={recentMenus} onClearRecents={clearRecents} onRemoveRecent={removeRecent} /></div>}
+      {(preferences.showMenuSearch ?? true) && (
+        <div className="admin-menu-search">
+          <MenuSearchInput
+            menus={flatMenus}
+            recentMenus={recentMenus}
+            onClearRecents={clearRecents}
+            onRemoveRecent={removeRecent}
+          />
+        </div>
+      )}
       {/* 收藏菜单快捷入口 */}
       {(preferences.showFavorites ?? false) && (
         <FavoritesPopover
@@ -612,12 +718,15 @@ export default function AdminLayout({ user, onLogout, menus: menuTree }: AdminLa
   );
 
   const navigateHome = useCallback(() => navigate('/'), [navigate]);
-  const handleNavigateHomeKey = useCallback((e: React.KeyboardEvent) => {
-    if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault();
-      navigate('/');
-    }
-  }, [navigate]);
+  const handleNavigateHomeKey = useCallback(
+    (e: React.KeyboardEvent) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        navigate('/');
+      }
+    },
+    [navigate],
+  );
 
   const mixedTopSelectedKeys = effectiveTopKey ? [effectiveTopKey] : [];
   // 水平布局：把当前路径的祖先目录 key 一并加入 selectedKeys，
@@ -638,9 +747,10 @@ export default function AdminLayout({ user, onLogout, menus: menuTree }: AdminLa
   const alwaysDarkClass = ' semi-always-dark';
   const sidebarClassName = `admin-sidebar${effectiveCollapsed ? ' admin-sidebar--collapsed' : ''}${stickyNavClass}${sidebarDark ? alwaysDarkClass : ''}`;
 
-  const sidebarTransitionKey = navLayout === 'double'
-    ? `double:${doubleSubItems.length === 0}:${preferences.doubleRailStyle ?? 'icon'}`
-    : `single:${effectiveCollapsed}`;
+  const sidebarTransitionKey =
+    navLayout === 'double'
+      ? `double:${doubleSubItems.length === 0}:${preferences.doubleRailStyle ?? 'icon'}`
+      : `single:${effectiveCollapsed}`;
   useScrollMenuIntoView(currentSelectedKeys, effectiveCollapsed, preferences.scrollMenuIntoView, reduceMotion);
   useSidebarTransition(sidebarRef, mainRef, contentRef, sidebarTransitionKey, reduceMotion);
   // 收起态由 hook 直接切 class，不经过 React state：滚动时 setState 会重渲染整棵布局，
@@ -659,7 +769,9 @@ export default function AdminLayout({ user, onLogout, menus: menuTree }: AdminLa
     preferences.darkSidebarTone === 'bg-0' ? 'admin-layout--dark-sidebar-deep' : '',
     preferences.darkHeaderTone === 'bg-0' ? 'admin-layout--dark-header-deep' : '',
     preferences.darkContentTone === 'bg-0' ? 'admin-layout--dark-content-deep' : '',
-  ].filter(Boolean).join(' ');
+  ]
+    .filter(Boolean)
+    .join(' ');
   // .semi-always-dark 会把 --semi-color-primary 复位成 Semi 默认蓝，品牌主色需按深色档重新注入
   const sectionDarkVars = useMemo((): Record<string, string> => {
     if (!sidebarDark && !headerDark) return {};
@@ -689,70 +801,89 @@ export default function AdminLayout({ user, onLogout, menus: menuTree }: AdminLa
   const canCollapseTabs = canEditPreference('sideTabsCollapsed');
   const tabsAutoHide = Boolean(preferences.autoHideTabs);
   useSideTabsTransition(tabsBarRef, contentRef, tabsPosition, sideCollapsed, tabsAutoHide, reduceMotion);
-  const rawTabsBarNode = preferences.enableTabs && tabs.length > 0 ? (
-    <div ref={tabsBarRef} className={`admin-tabs-bar${preferences.compactTabs ? ' admin-tabs-bar--compact' : ''}${preferences.showBreadcrumb ? ' admin-tabs-bar--with-breadcrumb' : ''}${tabsAutoHide ? ' admin-tabs-bar--autohide' : ''}${reduceMotion ? ' admin-tabs-bar--autohide-no-motion' : ''}${tabsAtBottom ? ' admin-tabs-bar--bottom' : ''}${tabsAtLeft ? ' admin-tabs-bar--left' : ''}${tabsAtRight ? ' admin-tabs-bar--right' : ''}${sideCollapsed ? ' admin-tabs-bar--collapsed' : ''}`} data-tab-animation={reduceMotion ? 'none' : preferences.tabAnimation} data-tab-style={preferences.tabStyle ?? 'outline'}>
-      {tabsOnSide && canCollapseTabs && (
-        <button
-          type="button"
-          className="admin-tabs-bar__edge-toggle"
-          onClick={() => setPreferences({ sideTabsCollapsed: !sideCollapsed })}
-          title={sideCollapsed ? '展开页签栏' : '折叠页签栏'}
-          aria-label={sideCollapsed ? '展开页签栏' : '折叠页签栏'}
-          aria-expanded={!sideCollapsed}
-        >
-          {tabsAtLeft
-            ? (sideCollapsed ? <ChevronRight size={14} /> : <ChevronLeft size={14} />)
-            : (sideCollapsed ? <ChevronLeft size={14} /> : <ChevronRight size={14} />)}
-        </button>
-      )}
-      <div ref={tabsScrollRef} className="admin-tabs-bar__scroll">
-      {tabs.map((tab, tabIndex) => {
-          const favMenuId = tabFavMenuIds?.[tabIndex] ?? null;
-          return (
-            <TabBarItem
-              key={tab.key}
-              tab={tab}
-              actions={tabActions}
-              isActive={tab.key === activeKey}
-              isEntering={enteringTabKeys.has(tab.key)}
-              isExiting={exitingTabKeys.has(tab.key)}
-              isDragging={dragSrcKey.current === tab.key}
-              isDragOver={dragOverKey === tab.key}
-              hasClosableLeft={tabClosableFlags[tabIndex].hasClosableLeft}
-              hasClosableRight={tabClosableFlags[tabIndex].hasClosableRight}
-              hasClosableOthers={tabClosableFlags[tabIndex].hasClosableOthers}
-              hasAnyClosable={tabClosableFlags[tabIndex].hasAnyClosable}
-              favMenuId={favMenuId}
-              faved={favMenuId !== null && isFavorite(favMenuId)}
-              showIcon={!!preferences.showTabIcon}
-              iconName={tab.icon ?? resolveIcon(tab.key)}
-              iconOnly={sideCollapsed}
-              hoverTitle={tabHoverTitles[tabIndex]}
-              isContentFullscreen={isContentFullscreen}
-              innerRef={tab.key === activeKey ? activeTabRef : undefined}
-            />
-          );
-      })}
+  const rawTabsBarNode =
+    preferences.enableTabs && tabs.length > 0 ? (
+      <div
+        ref={tabsBarRef}
+        className={`admin-tabs-bar${preferences.compactTabs ? ' admin-tabs-bar--compact' : ''}${preferences.showBreadcrumb ? ' admin-tabs-bar--with-breadcrumb' : ''}${tabsAutoHide ? ' admin-tabs-bar--autohide' : ''}${reduceMotion ? ' admin-tabs-bar--autohide-no-motion' : ''}${tabsAtBottom ? ' admin-tabs-bar--bottom' : ''}${tabsAtLeft ? ' admin-tabs-bar--left' : ''}${tabsAtRight ? ' admin-tabs-bar--right' : ''}${sideCollapsed ? ' admin-tabs-bar--collapsed' : ''}`}
+        data-tab-animation={reduceMotion ? 'none' : preferences.tabAnimation}
+        data-tab-style={preferences.tabStyle ?? 'outline'}
+      >
+        {tabsOnSide && canCollapseTabs && (
+          <button
+            type="button"
+            className="admin-tabs-bar__edge-toggle"
+            onClick={() => setPreferences({ sideTabsCollapsed: !sideCollapsed })}
+            title={sideCollapsed ? '展开页签栏' : '折叠页签栏'}
+            aria-label={sideCollapsed ? '展开页签栏' : '折叠页签栏'}
+            aria-expanded={!sideCollapsed}
+          >
+            {tabsAtLeft ? (
+              sideCollapsed ? (
+                <ChevronRight size={14} />
+              ) : (
+                <ChevronLeft size={14} />
+              )
+            ) : sideCollapsed ? (
+              <ChevronLeft size={14} />
+            ) : (
+              <ChevronRight size={14} />
+            )}
+          </button>
+        )}
+        <div ref={tabsScrollRef} className="admin-tabs-bar__scroll">
+          {tabs.map((tab, tabIndex) => {
+            const favMenuId = tabFavMenuIds?.[tabIndex] ?? null;
+            return (
+              <TabBarItem
+                key={tab.key}
+                tab={tab}
+                actions={tabActions}
+                isActive={tab.key === activeKey}
+                isEntering={enteringTabKeys.has(tab.key)}
+                isExiting={exitingTabKeys.has(tab.key)}
+                isDragging={dragSrcKey.current === tab.key}
+                isDragOver={dragOverKey === tab.key}
+                hasClosableLeft={tabClosableFlags[tabIndex].hasClosableLeft}
+                hasClosableRight={tabClosableFlags[tabIndex].hasClosableRight}
+                hasClosableOthers={tabClosableFlags[tabIndex].hasClosableOthers}
+                hasAnyClosable={tabClosableFlags[tabIndex].hasAnyClosable}
+                favMenuId={favMenuId}
+                faved={favMenuId !== null && isFavorite(favMenuId)}
+                showIcon={!!preferences.showTabIcon}
+                iconName={tab.icon ?? resolveIcon(tab.key)}
+                iconOnly={sideCollapsed}
+                hoverTitle={tabHoverTitles[tabIndex]}
+                isContentFullscreen={isContentFullscreen}
+                innerRef={tab.key === activeKey ? activeTabRef : undefined}
+              />
+            );
+          })}
+        </div>
+        {(preferences.showTabSwitcher ?? true) && (
+          <TabSwitcher
+            tabs={tabs}
+            activeKey={activeKey}
+            resolveIcon={resolveIcon}
+            onNavigate={handleTabChange}
+            onClose={(key) => handleTabClose(key)}
+            recentlyClosed={recentlyClosed}
+            onReopen={handleTabReopen}
+            vertical={tabsOnSide}
+          />
+        )}
       </div>
-      {(preferences.showTabSwitcher ?? true) && (
-      <TabSwitcher
-        tabs={tabs}
-        activeKey={activeKey}
-        resolveIcon={resolveIcon}
-        onNavigate={handleTabChange}
-        onClose={(key) => handleTabClose(key)}
-        recentlyClosed={recentlyClosed}
-        onReopen={handleTabReopen}
-        vertical={tabsOnSide}
-      />
-      )}
-    </div>
-  ) : null;
-  const tabsBarNode = rawTabsBarNode && tabsAutoHide ? (
-    <div className={`admin-tabs-autohide-anchor admin-tabs-autohide-anchor--${tabsPosition}${reduceMotion ? ' admin-tabs-autohide-anchor--no-motion' : ''}`}>
-      {rawTabsBarNode}
-    </div>
-  ) : rawTabsBarNode;
+    ) : null;
+  const tabsBarNode =
+    rawTabsBarNode && tabsAutoHide ? (
+      <div
+        className={`admin-tabs-autohide-anchor admin-tabs-autohide-anchor--${tabsPosition}${reduceMotion ? ' admin-tabs-autohide-anchor--no-motion' : ''}`}
+      >
+        {rawTabsBarNode}
+      </div>
+    ) : (
+      rawTabsBarNode
+    );
   const isShellFixedRoute = isAdminFixedPath(location.pathname);
   const fixedOutletKey = `${location.pathname}:${tabRefreshVersion[location.pathname] ?? 0}`;
   const contentNode = (
@@ -788,8 +919,6 @@ export default function AdminLayout({ user, onLogout, menus: menuTree }: AdminLa
     </div>
   );
 
-
-
   const handleOpenImportPrefs = useCallback(() => {
     setImportPrefsVisible(true);
   }, [setImportPrefsVisible]);
@@ -805,7 +934,7 @@ export default function AdminLayout({ user, onLogout, menus: menuTree }: AdminLa
       style={{
         ...(sectionDarkVars as CSSProperties),
         ...(preferences.sidebarWidth && preferences.sidebarWidth !== DEFAULT_SIDEBAR_WIDTH
-          ? { '--sidebar-width': `${preferences.sidebarWidth}px` } as CSSProperties
+          ? ({ '--sidebar-width': `${preferences.sidebarWidth}px` } as CSSProperties)
           : {}),
       }}
     >
@@ -870,10 +999,10 @@ export default function AdminLayout({ user, onLogout, menus: menuTree }: AdminLa
       )}
 
       <div className="admin-body">
-
-{/* Sidebar — always in vertical, conditional in mixed, always in double */}
-        {!isMobileNav && showSidebar && (
-          navLayout === 'double' ? (
+        {/* Sidebar — always in vertical, conditional in mixed, always in double */}
+        {!isMobileNav &&
+          showSidebar &&
+          (navLayout === 'double' ? (
             <DoubleSidebar
               sidebarRef={sidebarRef}
               doubleSubItems={doubleSubItems}
@@ -912,9 +1041,7 @@ export default function AdminLayout({ user, onLogout, menus: menuTree }: AdminLa
               getPopupContainer={getSidebarPopupContainer}
               toggleIconPosition={preferences.sidebarToggleIconPosition ?? 'right'}
             />
-          )
-        )}
-
+          ))}
 
         {/* Main area */}
         <div className="admin-main" ref={mainRef}>
@@ -940,7 +1067,9 @@ export default function AdminLayout({ user, onLogout, menus: menuTree }: AdminLa
                     isFavorite={isFavorite}
                     toggleFavorite={toggleFavorite}
                   />
-                ) : <div />}
+                ) : (
+                  <div />
+                )}
               </div>
               {headerActions}
             </header>
@@ -953,10 +1082,16 @@ export default function AdminLayout({ user, onLogout, menus: menuTree }: AdminLa
               {contentNode}
               {tabsAtRight && tabsBarNode}
             </div>
-          ) : contentNode}
+          ) : (
+            contentNode
+          )}
           {tabsAtBottom && tabsBarNode}
 
-          {entityNavigation && <Suspense fallback={null}><EntityRelationBackButton /></Suspense>}
+          {entityNavigation && (
+            <Suspense fallback={null}>
+              <EntityRelationBackButton />
+            </Suspense>
+          )}
 
           {/* Preferences SideSheet */}
           <AppSideSheet
@@ -967,9 +1102,20 @@ export default function AdminLayout({ user, onLogout, menus: menuTree }: AdminLa
             width={380}
           >
             <div ref={prefsBodyRef} className="preferences-sidesheet__body">
-              <KeywordInput placeholder="搜索设置项…" value={prefsSearch} onChange={(v) => setPrefsSearch(v)} width="100%" />
+              <KeywordInput
+                placeholder="搜索设置项…"
+                value={prefsSearch}
+                onChange={(v) => setPrefsSearch(v)}
+                width="100%"
+              />
 
-              <Suspense fallback={<div style={{ display: 'flex', justifyContent: 'center', padding: 24 }}><Spin /></div>}>
+              <Suspense
+                fallback={
+                  <div style={{ display: 'flex', justifyContent: 'center', padding: 24 }}>
+                    <Spin />
+                  </div>
+                }
+              >
                 <PreferencesSheetBody
                   prefSection={prefSection}
                   matchesPref={matchesPref}
@@ -998,7 +1144,11 @@ export default function AdminLayout({ user, onLogout, menus: menuTree }: AdminLa
           </AppSideSheet>
 
           {/* ─── 快捷键 Modal ─── */}
-          {shortcutsVisible !== undefined && <Suspense fallback={null}><ShortcutsModal shortcutsVisible={shortcutsVisible} setShortcutsVisible={setShortcutsVisible} /></Suspense>}
+          {shortcutsVisible !== undefined && (
+            <Suspense fallback={null}>
+              <ShortcutsModal shortcutsVisible={shortcutsVisible} setShortcutsVisible={setShortcutsVisible} />
+            </Suspense>
+          )}
 
           {/* ─── 导入偏好 Modal ─── */}
           <ImportPreferencesModal
@@ -1031,7 +1181,11 @@ export default function AdminLayout({ user, onLogout, menus: menuTree }: AdminLa
             user={user}
             onVerify={verifyLockPassword}
             onUnlocked={doUnlock}
-            onReLogin={() => { clearLockPassword(); disconnectWs(); onLogout(); }}
+            onReLogin={() => {
+              clearLockPassword();
+              disconnectWs();
+              onLogout();
+            }}
           />
         </Suspense>
       )}
@@ -1039,13 +1193,23 @@ export default function AdminLayout({ user, onLogout, menus: menuTree }: AdminLa
       {/* ===== 快捷聊天浮动按钮 ===== */}
       {quickChatEnabled && (preferences.showQuickChat ?? true) && (
         <Suspense fallback={null}>
-          <QuickChatButton onHide={canEditPreference('showQuickChat') ? () => { setPreferences({ showQuickChat: false }); } : undefined} />
+          <QuickChatButton
+            onHide={
+              canEditPreference('showQuickChat')
+                ? () => {
+                    setPreferences({ showQuickChat: false });
+                  }
+                : undefined
+            }
+          />
         </Suspense>
       )}
 
       {/* ===== 意见反馈弹层 ===== */}
       {feedbackEntryEnabled && feedbackVisible !== undefined && (
-        <Suspense fallback={null}><FeedbackWidget visible={feedbackVisible} onClose={() => setFeedbackVisible(false)} /></Suspense>
+        <Suspense fallback={null}>
+          <FeedbackWidget visible={feedbackVisible} onClose={() => setFeedbackVisible(false)} />
+        </Suspense>
       )}
 
       {/* ===== 音视频通话全局宿主 ===== */}
@@ -1074,7 +1238,6 @@ export default function AdminLayout({ user, onLogout, menus: menuTree }: AdminLa
       )}
     </div>
   );
-
 
   if (!watermarkConfig.enabled) return adminLayoutEl;
   return (

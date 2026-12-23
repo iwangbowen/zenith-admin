@@ -68,14 +68,18 @@ export default function CheckinPage() {
 
   return (
     <MemberPage title="每日签到">
-      <div style={{
-        background: 'linear-gradient(135deg, var(--m-primary-dark) 0%, var(--m-primary) 100%)',
-        borderRadius: 16,
-        color: '#fff',
-        padding: 24,
-        marginBottom: 20,
-      }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 16, alignItems: 'center', flexWrap: 'wrap' }}>
+      <div
+        style={{
+          background: 'linear-gradient(135deg, var(--m-primary-dark) 0%, var(--m-primary) 100%)',
+          borderRadius: 16,
+          color: '#fff',
+          padding: 24,
+          marginBottom: 20,
+        }}
+      >
+        <div
+          style={{ display: 'flex', justifyContent: 'space-between', gap: 16, alignItems: 'center', flexWrap: 'wrap' }}
+        >
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 16, fontWeight: 700 }}>
               <CalendarCheck size={20} />
@@ -85,11 +89,17 @@ export default function CheckinPage() {
               +{status?.todayPoints ?? 0} 积分 / +{status?.todayExperience ?? 0} 经验
             </div>
             <div style={{ marginTop: 8, opacity: 0.9 }}>
-              {status?.checkedToday ? '今日已完成签到' : `明日可得 ${status?.nextDayPoints ?? 0} 积分 / ${status?.nextDayExperience ?? 0} 经验`}
+              {status?.checkedToday
+                ? '今日已完成签到'
+                : `明日可得 ${status?.nextDayPoints ?? 0} 积分 / ${status?.nextDayExperience ?? 0} 经验`}
             </div>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            {status?.checkedToday && <Tag color="green" shape="circle">已签到</Tag>}
+            {status?.checkedToday && (
+              <Tag color="green" shape="circle">
+                已签到
+              </Tag>
+            )}
             <Button
               type="primary"
               theme="solid"
@@ -112,7 +122,10 @@ export default function CheckinPage() {
         </div>
       </div>
 
-      <div className="auto-grid" style={{ ['--auto-grid-min' as string]: '150px', ['--auto-grid-cols' as string]: 2, marginBottom: 20 }}>
+      <div
+        className="auto-grid"
+        style={{ ['--auto-grid-min' as string]: '150px', ['--auto-grid-cols' as string]: 2, marginBottom: 20 }}
+      >
         <div style={{ background: '#fff', border: '1px solid var(--m-border)', borderRadius: 12, padding: 18 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: 'var(--m-text-secondary)' }}>
             <Trophy size={16} color="var(--m-primary)" />
@@ -132,7 +145,15 @@ export default function CheckinPage() {
       </div>
 
       {milestones && milestones.milestones.length > 0 && (
-        <div style={{ background: '#fff', border: '1px solid var(--m-border)', borderRadius: 12, padding: 18, marginBottom: 20 }}>
+        <div
+          style={{
+            background: '#fff',
+            border: '1px solid var(--m-border)',
+            borderRadius: 12,
+            padding: 18,
+            marginBottom: 20,
+          }}
+        >
           <div className="mc-card-title" style={{ marginBottom: 14, display: 'flex', alignItems: 'center', gap: 8 }}>
             <Gift size={16} color="var(--m-primary)" />
             签到里程碑
@@ -168,7 +189,16 @@ export default function CheckinPage() {
       )}
 
       {/* 卡片自身提供留白：MonthCalendar 不再给头部加内边距，否则选择器会与月历栅格错开 */}
-      <div style={{ background: '#fff', border: '1px solid var(--m-border)', borderRadius: 12, overflow: 'hidden', marginBottom: 20, padding: '12px 16px 0' }}>
+      <div
+        style={{
+          background: '#fff',
+          border: '1px solid var(--m-border)',
+          borderRadius: 12,
+          overflow: 'hidden',
+          marginBottom: 20,
+          padding: '12px 16px 0',
+        }}
+      >
         <Spin spinning={calendarQuery.isFetching} size="middle">
           <MonthCalendar
             month={displayMonth}
@@ -180,16 +210,17 @@ export default function CheckinPage() {
               const dateStr = dayjs(date).format('YYYY-MM-DD');
               if (!calendarDates.has(dateStr)) return null;
               return (
-                <div style={{
-                  position: 'absolute',
-                  bottom: 6,
-                  left: '50%',
-                  transform: 'translateX(-50%)',
-                  width: 8,
-                  height: 8,
-                  borderRadius: '50%',
-                  background: 'var(--m-primary)',
-                }}
+                <div
+                  style={{
+                    position: 'absolute',
+                    bottom: 6,
+                    left: '50%',
+                    transform: 'translateX(-50%)',
+                    width: 8,
+                    height: 8,
+                    borderRadius: '50%',
+                    background: 'var(--m-primary)',
+                  }}
                 />
               );
             }}
@@ -228,7 +259,10 @@ export default function CheckinPage() {
       <AppModal
         title="补签"
         visible={makeupVisible}
-        onCancel={() => { setMakeupVisible(false); setMakeupDate(null); }}
+        onCancel={() => {
+          setMakeupVisible(false);
+          setMakeupDate(null);
+        }}
         onOk={handleMakeup}
         okButtonProps={{ loading: makeupMutation.isPending }}
         okText="确认补签"

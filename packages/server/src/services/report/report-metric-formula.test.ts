@@ -1,10 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { HTTPException } from 'hono/http-exception';
-import {
-  aggregateMetricRows,
-  analyzeMetricFormula,
-  evaluateMetricFormula,
-} from './report-metric-formula';
+import { aggregateMetricRows, analyzeMetricFormula, evaluateMetricFormula } from './report-metric-formula';
 
 const rows = [
   { amount: 10, user_id: 1 },
@@ -39,9 +35,11 @@ describe('safe metric formulas', () => {
 
   it('rejects unsafe syntax, missing references, and division by zero', async () => {
     expect(() => analyzeMetricFormula('obj.value')).toThrow(HTTPException);
-    await expect(evaluateMetricFormula('missing + 1', rows, async (code) => {
-      throw new HTTPException(400, { message: `指标引用不存在：${code}` });
-    })).rejects.toThrow('指标引用不存在');
+    await expect(
+      evaluateMetricFormula('missing + 1', rows, async (code) => {
+        throw new HTTPException(400, { message: `指标引用不存在：${code}` });
+      }),
+    ).rejects.toThrow('指标引用不存在');
     await expect(evaluateMetricFormula('sum(amount) / 0', rows, async () => 0)).rejects.toThrow('除数不能为 0');
   });
 });

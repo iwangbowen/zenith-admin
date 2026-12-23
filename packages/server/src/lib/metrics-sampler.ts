@@ -133,11 +133,16 @@ class RingBuffer<T> {
 // ─── GC 类型常量 → 名称 ────────────────────────────────────────────────
 function gcKindName(kind: number): string {
   switch (kind) {
-    case perfConstants.NODE_PERFORMANCE_GC_MAJOR: return 'major';
-    case perfConstants.NODE_PERFORMANCE_GC_MINOR: return 'minor';
-    case perfConstants.NODE_PERFORMANCE_GC_INCREMENTAL: return 'incremental';
-    case perfConstants.NODE_PERFORMANCE_GC_WEAKCB: return 'weakCallback';
-    default: return `kind_${kind}`;
+    case perfConstants.NODE_PERFORMANCE_GC_MAJOR:
+      return 'major';
+    case perfConstants.NODE_PERFORMANCE_GC_MINOR:
+      return 'minor';
+    case perfConstants.NODE_PERFORMANCE_GC_INCREMENTAL:
+      return 'incremental';
+    case perfConstants.NODE_PERFORMANCE_GC_WEAKCB:
+      return 'weakCallback';
+    default:
+      return `kind_${kind}`;
   }
 }
 
@@ -281,7 +286,7 @@ class MetricsSampler {
         });
       }
     }
-    ifaces.sort((a, b) => (b.rxBps + b.txBps) - (a.rxBps + a.txBps));
+    ifaces.sort((a, b) => b.rxBps + b.txBps - (a.rxBps + a.txBps));
     this.latestNetwork = ifaces;
     this.lastNet = { at: tNow, ifaces: netNow };
 
@@ -304,9 +309,7 @@ class MetricsSampler {
     const memPercent = Math.round(((totalMem - freeMem) / totalMem) * 100);
 
     const procMem = process.memoryUsage();
-    const heapPercent = procMem.heapTotal > 0
-      ? Math.round((procMem.heapUsed / procMem.heapTotal) * 100)
-      : 0;
+    const heapPercent = procMem.heapTotal > 0 ? Math.round((procMem.heapUsed / procMem.heapTotal) * 100) : 0;
 
     const elStats = this.eventLoopStats();
     // 窗口化：读完即重置直方图，使每帧 mean/p99 反映「自上一帧以来（约 10s）」的
@@ -335,7 +338,11 @@ class MetricsSampler {
     this.latest = sample;
     this.series.push(sample);
     for (const fn of this.subscribers) {
-      try { fn(sample); } catch (err) { logger.warn('[metrics] subscriber error', { err: String(err) }); }
+      try {
+        fn(sample);
+      } catch (err) {
+        logger.warn('[metrics] subscriber error', { err: String(err) });
+      }
     }
 
     // 触发外部慢指标采集（异步，结果并入下一帧；上次未完成则跳过）
@@ -358,7 +365,9 @@ class MetricsSampler {
           this.latestExtAt = null;
           this.latestExtError = 'external_metrics_unavailable';
         })
-        .finally(() => { this.extPending = false; });
+        .finally(() => {
+          this.extPending = false;
+        });
     }
   }
 
@@ -375,7 +384,9 @@ class MetricsSampler {
   /** 订阅采样事件（SSE 推送），返回取消函数 */
   subscribe(fn: (s: MetricsSample) => void): () => void {
     this.subscribers.add(fn);
-    return () => { this.subscribers.delete(fn); };
+    return () => {
+      this.subscribers.delete(fn);
+    };
   }
 
   /** 最新的每核 CPU 使用率 */
@@ -423,10 +434,13 @@ class MetricsSampler {
       totalCount: this.gcAcc.totalCount,
       totalDurationMs: Math.round(this.gcAcc.totalDurationMs * 100) / 100,
       byKind: Object.fromEntries(
-        Object.entries(this.gcAcc.byKind).map(([k, v]) => [k, {
-          count: v.count,
-          durationMs: Math.round(v.durationMs * 100) / 100,
-        }]),
+        Object.entries(this.gcAcc.byKind).map(([k, v]) => [
+          k,
+          {
+            count: v.count,
+            durationMs: Math.round(v.durationMs * 100) / 100,
+          },
+        ]),
       ),
     };
   }
@@ -474,7 +488,12 @@ function readCpuTimes(): { total: number; idle: number } {
   return { total, idle };
 }
 
-interface PerCoreRaw { user: number; system: number; idle: number; total: number }
+interface PerCoreRaw {
+  user: number;
+  system: number;
+  idle: number;
+  total: number;
+}
 function readPerCpuTimes(): PerCoreRaw[] {
   return os.cpus().map((c) => {
     const total = c.times.user + c.times.nice + c.times.sys + c.times.idle + c.times.irq;
@@ -501,7 +520,14 @@ function computePerCore(prev: PerCoreRaw[] | null, cur: PerCoreRaw[]): PerCoreCp
   });
 }
 
-interface NetSnapshot { rxBytes: number; txBytes: number; rxPackets: number; txPackets: number; rxErrors: number; txErrors: number }
+interface NetSnapshot {
+  rxBytes: number;
+  txBytes: number;
+  rxPackets: number;
+  txPackets: number;
+  rxErrors: number;
+  txErrors: number;
+}
 /**
  * 读取各网口计数。Linux 优先从 /proc/net/dev 读取；其他平台下返回空对象。
  * /proc/net/dev 列顺序：face | rxBytes packets errs drop fifo frame compressed multicast | txBytes packets errs drop fifo colls carrier compressed
@@ -516,7 +542,11 @@ function readNetSnapshot(): Record<string, NetSnapshot> {
       if (colon === -1) continue;
       const name = line.slice(0, colon).trim();
       if (!name || name === 'lo') continue;
-      const cols = line.slice(colon + 1).trim().split(/\s+/).map(Number);
+      const cols = line
+        .slice(colon + 1)
+        .trim()
+        .split(/\s+/)
+        .map(Number);
       if (cols.length < 16) continue;
       result[name] = {
         rxBytes: cols[0] || 0,

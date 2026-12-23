@@ -55,9 +55,13 @@ export default function LevelPage() {
       </div>
 
       {levelsQuery.isFetching ? (
-        <div className="m-loading-wrap"><Spin /></div>
+        <div className="m-loading-wrap">
+          <Spin />
+        </div>
       ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(260px, 100%), 1fr))', gap: 16 }}>
+        <div
+          style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(260px, 100%), 1fr))', gap: 16 }}
+        >
           {levels.map((lv) => {
             const current = member?.levelId === lv.id;
             return (
@@ -67,12 +71,17 @@ export default function LevelPage() {
                 title={
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                     {lv.name}
-                    {current && <Tag color="green" size="small">当前等级</Tag>}
+                    {current && (
+                      <Tag color="green" size="small">
+                        当前等级
+                      </Tag>
+                    )}
                   </div>
                 }
               >
                 <div style={{ fontSize: 13, color: 'var(--m-text-secondary)', marginBottom: 8 }}>
-                  成长值 ≥ {lv.growthThreshold}{'　·　'}消费折扣：{discountText(lv.discount)}
+                  成长值 ≥ {lv.growthThreshold}
+                  {'　·　'}消费折扣：{discountText(lv.discount)}
                 </div>
                 {lv.benefits.length > 0 && (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>

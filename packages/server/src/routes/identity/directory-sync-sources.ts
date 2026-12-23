@@ -5,7 +5,15 @@ import { validationHook, okBody } from '../../lib/openapi-schemas';
 
 import { mountCrud } from '../_crud';
 import { lazyService } from '../../lib/lazy-service';
-const { listDirectorySyncSources, getDirectorySyncSource, createDirectorySyncSource, updateDirectorySyncSource, deleteDirectorySyncSource, testDirectorySyncSourceConnection, submitDirectorySyncTask } = lazyService(() => import('../../services/identity/directory-sync.service'));
+const {
+  listDirectorySyncSources,
+  getDirectorySyncSource,
+  createDirectorySyncSource,
+  updateDirectorySyncSource,
+  deleteDirectorySyncSource,
+  testDirectorySyncSourceConnection,
+  submitDirectorySyncTask,
+} = lazyService(() => import('../../services/identity/directory-sync.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 
@@ -27,7 +35,9 @@ const runSourceRoute = defineContractRoute(directorySyncSourceContract.run, {
   },
 });
 
-mountCrud(router, directorySyncSourceContract,
+mountCrud(
+  router,
+  directorySyncSourceContract,
   {
     list: listDirectorySyncSources,
     get: getDirectorySyncSource,

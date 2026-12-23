@@ -10,7 +10,10 @@ export function stripLeadingH1(content: string): string {
   return content.replace(/^\s*#[^#\n].*(\r?\n|$)/, (match) => (match.endsWith('\n') ? '' : ''));
 }
 
-export function toTreeData(nodes: WikiDocTreeNode[], renderNodeActions?: (node: WikiDocTreeNode) => React.ReactNode): TreeNodeData[] {
+export function toTreeData(
+  nodes: WikiDocTreeNode[],
+  renderNodeActions?: (node: WikiDocTreeNode) => React.ReactNode,
+): TreeNodeData[] {
   return nodes.map((n) => ({
     key: String(n.id),
     value: n.id,
@@ -22,16 +25,14 @@ export function toTreeData(nodes: WikiDocTreeNode[], renderNodeActions?: (node: 
           {n.isPinned ? <Pin size={12} style={{ color: 'var(--semi-color-warning)', flexShrink: 0 }} /> : null}
           <span>{n.title}</span>
           {n.status !== 'published' ? (
-            <Tag size="small" color={WIKI_DOC_STATUS_TAG_COLOR[n.status]}>{WIKI_DOC_STATUS_LABELS[n.status]}</Tag>
+            <Tag size="small" color={WIKI_DOC_STATUS_TAG_COLOR[n.status]}>
+              {WIKI_DOC_STATUS_LABELS[n.status]}
+            </Tag>
           ) : null}
         </Space>
         {renderNodeActions ? (
           // 阻止冒泡：点操作菜单不应选中/展开节点
-          <span
-            className="wiki-tree-node-actions"
-            role="presentation"
-            onClick={(e) => e.stopPropagation()}
-          >
+          <span className="wiki-tree-node-actions" role="presentation" onClick={(e) => e.stopPropagation()}>
             {renderNodeActions(n)}
           </span>
         ) : null}

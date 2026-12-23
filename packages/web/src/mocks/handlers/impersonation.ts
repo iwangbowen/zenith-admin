@@ -46,7 +46,8 @@ export const impersonationHandlers = [
     const policy = getMockSettings('identitySecurity').impersonation;
     if (!policy.enabled) return forbidden('模拟登录功能已关闭', { status: 403 });
     if (!body.readOnly && !policy.allowWrite) return badRequest('当前安全策略只允许只读模拟', { status: 400 });
-    if (body.password !== session.user.password) return badRequest('当前账号密码错误，无法发起模拟登录', { status: 400 });
+    if (body.password !== session.user.password)
+      return badRequest('当前账号密码错误，无法发起模拟登录', { status: 400 });
     const target = mockUsers.find((u) => u.id === body.userId);
     if (!target) return notFound('目标用户不存在', { status: 404 });
     if (target.id === session.user.id) return badRequest('不能模拟自己', { status: 400 });
@@ -88,11 +89,22 @@ export const impersonationHandlers = [
       startedAt,
       expiresAt,
     };
-    return ok({
-      accessToken: mockAccessToken(target.username, undefined, { id: record.id, byUserId: session.user.id, byUsername: session.user.username, readOnly: record.readOnly, reason: record.reason, startedAt, expiresAt }),
-      impersonation,
-      target: { id: target.id, username: target.username, nickname: target.nickname },
-    }, '已进入模拟登录');
+    return ok(
+      {
+        accessToken: mockAccessToken(target.username, undefined, {
+          id: record.id,
+          byUserId: session.user.id,
+          byUsername: session.user.username,
+          readOnly: record.readOnly,
+          reason: record.reason,
+          startedAt,
+          expiresAt,
+        }),
+        impersonation,
+        target: { id: target.id, username: target.username, nickname: target.nickname },
+      },
+      '已进入模拟登录',
+    );
   }),
 
   mock(impersonationContract.end, ({ request, ok }) => {
@@ -109,11 +121,18 @@ export const impersonationHandlers = [
   }),
 
   mock(impersonationContract.list, ({ query, ok, paginate }) => {
-    const list = filterByKeyword(mockImpersonationSessions, query.keyword, [(r) => r.impersonatorName, (r) => r.targetUsername, (r) => r.reason])
-      .filter((r) => matchesFilter(r.status, query.status) && withinDateRange(r.startedAt, query.startTime, query.endTime));
+    const list = filterByKeyword(mockImpersonationSessions, query.keyword, [
+      (r) => r.impersonatorName,
+      (r) => r.targetUsername,
+      (r) => r.reason,
+    ]).filter(
+      (r) => matchesFilter(r.status, query.status) && withinDateRange(r.startedAt, query.startTime, query.endTime),
+    );
     const direction = query.sortOrder === 'asc' ? 1 : -1;
-    if (query.sortBy === 'startedAt') list.sort((a, b) => direction * a.startedAt.localeCompare(b.startedAt) || b.id - a.id);
-    else if (query.sortBy === 'expiresAt') list.sort((a, b) => direction * a.expiresAt.localeCompare(b.expiresAt) || b.id - a.id);
+    if (query.sortBy === 'startedAt')
+      list.sort((a, b) => direction * a.startedAt.localeCompare(b.startedAt) || b.id - a.id);
+    else if (query.sortBy === 'expiresAt')
+      list.sort((a, b) => direction * a.expiresAt.localeCompare(b.expiresAt) || b.id - a.id);
     return ok(paginate(list));
   }),
 

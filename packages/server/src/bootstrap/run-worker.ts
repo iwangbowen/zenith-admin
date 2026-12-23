@@ -44,11 +44,15 @@ function schedulerCheck(): HealthCheckResult {
 }
 
 function startupProbe() {
-  return buildHealthProbe({
-    process: 'ok',
-    application: isApplicationStartupReady() ? 'ok' : 'error',
-    scheduler: schedulerCheck(),
-  }, STARTUP_REQUIRED_CHECKS, probeContext());
+  return buildHealthProbe(
+    {
+      process: 'ok',
+      application: isApplicationStartupReady() ? 'ok' : 'error',
+      scheduler: schedulerCheck(),
+    },
+    STARTUP_REQUIRED_CHECKS,
+    probeContext(),
+  );
 }
 
 async function readinessProbe() {
@@ -78,12 +82,15 @@ export function createWorkerApp(): Hono {
     checks.scheduler = schedulerCheck();
     // 执行面恰是本进程：声明残余失败必须在此可见（非 critical 降级 / critical 错误），与 api 健康检查同口径
     checks.backgroundJobs = backgroundJobsHealth();
-    return c.json(okBody({
-      status: overallHealthStatus(checks),
-      version: appVersion,
-      roles: config.roles.list,
-      checks,
-    }), 200);
+    return c.json(
+      okBody({
+        status: overallHealthStatus(checks),
+        version: appVersion,
+        roles: config.roles.list,
+        checks,
+      }),
+      200,
+    );
   });
   app.get('/livez', (c) => {
     const probe = buildHealthProbe({ process: 'ok' }, ['process'], probeContext());
@@ -104,12 +111,16 @@ export function createWorkerApp(): Hono {
     return c.json(okBody({ ready: probe.body.ready, roles: config.roles.list }), probe.httpStatus);
   });
   // 与 api 主端口同一口径：设置 METRICS_TOKEN 后探针端口的 /metrics 同样要求 Bearer
-  app.get('/metrics', (c, next) => {
-    if (!isMetricsRequestAuthorized(c.req.header('authorization'), config.metricsToken)) {
-      return c.json(errBody('Unauthorized', 401), 401);
-    }
-    return next();
-  }, printMetrics);
+  app.get(
+    '/metrics',
+    (c, next) => {
+      if (!isMetricsRequestAuthorized(c.req.header('authorization'), config.metricsToken)) {
+        return c.json(errBody('Unauthorized', 401), 401);
+      }
+      return next();
+    },
+    printMetrics,
+  );
   app.notFound((c) => c.json(errBody('接口不存在', 404), 404));
   return app;
 }
@@ -149,14 +160,17 @@ export async function startWorkerRole(): Promise<WorkerRoleHandle> {
  * 对账清理代码中已移除的任务与队列，并做启动期 best-effort 补齐。
  */
 export async function activateWorkerJobs(): Promise<void> {
-  const { reconcileCronJobs, reconcileSystemSchedules, purgeOrphanSystemTasks } = await import('../lib/pg-boss-scheduler');
+  const { reconcileCronJobs, reconcileSystemSchedules, purgeOrphanSystemTasks } =
+    await import('../lib/pg-boss-scheduler');
   await reconcileCronJobs();
   await reconcileSystemSchedules();
   await purgeOrphanSystemTasks();
   // 埋点聚合断档自愈：上次每日聚合与昨日之间的缺口在启动时补齐（best-effort）
   const { catchUpRollupGaps } = await import('../services/analytics/analytics-rollup.service');
   void catchUpRollupGaps()
-    .then((n) => { if (n > 0) logger.info(`[analytics] rollup catch-up rebuilt ${n} rows`); })
+    .then((n) => {
+      if (n > 0) logger.info(`[analytics] rollup catch-up rebuilt ${n} rows`);
+    })
     .catch((err) => logger.warn('[analytics] rollup catch-up failed', err));
   // 主题代码指纹检测：变更自动重建受影响站点静态页（零维护，详见 cms-theme-watch.service）
   const { checkThemeChangesAndRebuild } = await import('../services/cms/cms-theme-watch.service');
@@ -166,7 +180,8 @@ export async function activateWorkerJobs(): Promise<void> {
 export async function prepareWorkflowJobHandlers(): Promise<void> {
   await import('../lib/workflow-jobs/handlers');
   const [{ WORKFLOW_JOB_TYPES }, { getRegisteredJobTypes }] = await Promise.all([
-    import('@zenith/shared/workflow'), import('../lib/workflow-jobs/registry'),
+    import('@zenith/shared/workflow'),
+    import('../lib/workflow-jobs/registry'),
   ]);
   const registered = new Set(getRegisteredJobTypes());
   const missing = WORKFLOW_JOB_TYPES.filter((jobType) => !registered.has(jobType));

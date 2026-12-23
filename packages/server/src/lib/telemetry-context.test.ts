@@ -26,16 +26,20 @@ describe('telemetry context', () => {
     const span = { end: vi.fn(), recordException: vi.fn(), setStatus: vi.fn() };
     const startActiveSpan = vi.fn((name: string, options: unknown, callback: (span: unknown) => unknown) => {
       expect(name).toBe('test.async');
-      expect(options).toMatchObject({ attributes: { short: 'ok', long: 'x'.repeat(128), values: ['a'.repeat(128), 'b'] } });
+      expect(options).toMatchObject({
+        attributes: { short: 'ok', long: 'x'.repeat(128), values: ['a'.repeat(128), 'b'] },
+      });
       return callback(span);
     });
     vi.spyOn(trace, 'getTracer').mockReturnValue({ startActiveSpan } as never);
-    await expect(withAsyncSpan('test.async', () => 'done', {
-      short: 'ok',
-      long: 'x'.repeat(300),
-      values: ['a'.repeat(300), 'b'],
-      ignored: undefined,
-    })).resolves.toBe('done');
+    await expect(
+      withAsyncSpan('test.async', () => 'done', {
+        short: 'ok',
+        long: 'x'.repeat(300),
+        values: ['a'.repeat(300), 'b'],
+        ignored: undefined,
+      }),
+    ).resolves.toBe('done');
     expect(span.end).toHaveBeenCalledOnce();
     expect(span.recordException).not.toHaveBeenCalled();
   });
@@ -43,10 +47,16 @@ describe('telemetry context', () => {
   it('records failure, marks the span error, ends it, and rethrows', async () => {
     const span = { end: vi.fn(), recordException: vi.fn(), setStatus: vi.fn() };
     vi.spyOn(trace, 'getTracer').mockReturnValue({
-      startActiveSpan: vi.fn((_name: string, _options: unknown, callback: (span: unknown) => unknown) => callback(span)),
+      startActiveSpan: vi.fn((_name: string, _options: unknown, callback: (span: unknown) => unknown) =>
+        callback(span),
+      ),
     } as never);
     const error = new Error('boom');
-    await expect(withAsyncSpan('test.async', async () => { throw error; })).rejects.toBe(error);
+    await expect(
+      withAsyncSpan('test.async', async () => {
+        throw error;
+      }),
+    ).rejects.toBe(error);
     expect(span.recordException).toHaveBeenCalledWith(error);
     expect(span.setStatus).toHaveBeenCalledWith({ code: SpanStatusCode.ERROR, message: 'boom' });
     expect(span.end).toHaveBeenCalledOnce();

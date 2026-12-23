@@ -44,7 +44,10 @@ export function MobileQuickPagesPanel({
               const isActive = tab.key === activeKey;
               const iconName = tab.icon ?? resolveIcon(tab.key);
               return (
-                <div key={tab.key} className={`mobile-quick-pages-item${isActive ? ' mobile-quick-pages-item--active' : ''}`}>
+                <div
+                  key={tab.key}
+                  className={`mobile-quick-pages-item${isActive ? ' mobile-quick-pages-item--active' : ''}`}
+                >
                   <button
                     type="button"
                     className="mobile-quick-pages-item__main"
@@ -82,7 +85,9 @@ export function MobileQuickPagesPanel({
         <div className="mobile-quick-pages-section__header">
           <span>最近访问</span>
           {recentMenus.length > 0 && (
-            <button type="button" onClick={clearRecents}>清空</button>
+            <button type="button" onClick={clearRecents}>
+              清空
+            </button>
           )}
         </div>
         {recentMenus.length === 0 ? (
@@ -99,7 +104,9 @@ export function MobileQuickPagesPanel({
                     navigate(menu.path);
                   }}
                 >
-                  <span className="mobile-quick-pages-item__icon">{(menu.icon ? renderLucideIcon(menu.icon, 14) : null) ?? <Clock size={14} />}</span>
+                  <span className="mobile-quick-pages-item__icon">
+                    {(menu.icon ? renderLucideIcon(menu.icon, 14) : null) ?? <Clock size={14} />}
+                  </span>
                   <span className="mobile-quick-pages-item__title">{menu.title}</span>
                   <span className="mobile-quick-pages-item__meta">{menu.breadcrumb.at(-1) ?? ''}</span>
                 </button>
@@ -119,7 +126,6 @@ export function MobileQuickPagesPanel({
           </div>
         )}
       </div>
-
     </div>
   );
 }

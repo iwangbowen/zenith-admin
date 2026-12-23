@@ -1,5 +1,10 @@
 import { authContract, type MfaFactor, type TotpSetupResult, type UserSession } from '@zenith/shared/identity';
-import { canOverridePreference, getPreferenceValue, preferenceDefinitions, type UserPreferencesDocument } from '@zenith/shared/preferences';
+import {
+  canOverridePreference,
+  getPreferenceValue,
+  preferenceDefinitions,
+  type UserPreferencesDocument,
+} from '@zenith/shared/preferences';
 import { mock } from '@/mocks/utils/contract';
 import { removeByIds, requireItem } from '@/mocks/utils/crud';
 import { badRequest, unauthorized, forbidden, notFound, nextIdFrom } from '@/mocks/utils/handlers';
@@ -7,7 +12,15 @@ import { mockUsers } from '@/mocks/data/users';
 import { mockMenus } from '@/mocks/data/menus';
 import { mockLoginLogs, mockOperationLogs } from '@/mocks/data/logs';
 import { mockDateTime, mockDateTimeOffset } from '@/mocks/utils/date';
-import { currentMockSession, isMockPlatformAdmin, mockAccessToken, mockRefreshToken, mockUserPermissions, resolveMockSession, MOCK_REFRESH_TOKEN_PREFIX } from '@/mocks/utils/auth';
+import {
+  currentMockSession,
+  isMockPlatformAdmin,
+  mockAccessToken,
+  mockRefreshToken,
+  mockUserPermissions,
+  resolveMockSession,
+  MOCK_REFRESH_TOKEN_PREFIX,
+} from '@/mocks/utils/auth';
 import { includesKeyword, matchesFilter, withinDateRange } from '@/mocks/utils/filter';
 import { getMockSettings } from '@/mocks/data/settings';
 import { deleteMockMySignature, getMockMySignature, saveMockMySignature } from '@/mocks/utils/personal-signature';
@@ -58,15 +71,16 @@ const mockMySessionStore: UserSession[] = [
 
 /** 获取所有叶子菜单权限 */
 function getAllPermissions(): string[] {
-  return mockMenus
-    .filter((m): m is typeof m & { permission: string } => !!m.permission)
-    .map((m) => m.permission);
+  return mockMenus.filter((m): m is typeof m & { permission: string } => !!m.permission).map((m) => m.permission);
 }
 
 export const authHandlers = [
   mock(authContract.mySignature, ({ request, ok }) => ok(getMockMySignature(request))),
   mock(authContract.saveMySignature, ({ request, body, ok }) => ok(saveMockMySignature(request, body.dataUrl))),
-  mock(authContract.deleteMySignature, ({ request, ok }) => { deleteMockMySignature(request); return ok(null); }),
+  mock(authContract.deleteMySignature, ({ request, ok }) => {
+    deleteMockMySignature(request);
+    return ok(null);
+  }),
   // 验证码（演示模式永远禁用）
   mock(authContract.captcha, ({ ok }) => {
     return ok({ enabled: false, captchaId: '', svg: '' });
@@ -106,18 +120,27 @@ export const authHandlers = [
     // 下线其它设备：只保留当前设备
     mockMySessionStore.splice(0, mockMySessionStore.length, ...mockMySessionStore.filter((s) => s.isCurrent));
     const { password: _, ...userWithoutPassword } = user;
-    return ok({
-      user: userWithoutPassword,
-      token: { accessToken: mockAccessToken(user.username), refreshToken: mockRefreshToken(user.username) },
-    }, '登录成功');
+    return ok(
+      {
+        user: userWithoutPassword,
+        token: { accessToken: mockAccessToken(user.username), refreshToken: mockRefreshToken(user.username) },
+      },
+      '登录成功',
+    );
   }),
 
   mock(authContract.mfaVerify, ({ ok }) => {
     const { password: _, ...userWithoutPassword } = mockUsers[0];
-    return ok({
-      user: userWithoutPassword,
-      token: { accessToken: mockAccessToken(mockUsers[0].username), refreshToken: mockRefreshToken(mockUsers[0].username) },
-    }, '登录成功');
+    return ok(
+      {
+        user: userWithoutPassword,
+        token: {
+          accessToken: mockAccessToken(mockUsers[0].username),
+          refreshToken: mockRefreshToken(mockUsers[0].username),
+        },
+      },
+      '登录成功',
+    );
   }),
 
   // 当前用户信息（含权限）
@@ -128,7 +151,9 @@ export const authHandlers = [
     const granted = mockUserPermissions(current);
     const permissions = granted.includes('*') ? getAllPermissions() : granted;
     // 取最近第 1 条成功登录记录模拟本次登录（mockLoginLogs 按 newest-first 维护）
-    const myLogs = mockLoginLogs.filter((l) => l.userId === current.id && (l.eventType ?? 'login') === 'login' && l.status === 'success');
+    const myLogs = mockLoginLogs.filter(
+      (l) => l.userId === current.id && (l.eventType ?? 'login') === 'login' && l.status === 'success',
+    );
     const latestLogin = myLogs[0] ?? null;
     const imp = session?.impersonation;
     return ok({
@@ -138,7 +163,15 @@ export const authHandlers = [
       lastLoginIp: latestLogin?.ip ?? null,
       lastLoginLocation: latestLogin ? '广东省 深圳市 电信（Mock）' : null,
       impersonation: imp
-        ? { id: imp.id, impersonatorId: imp.byUserId, impersonatorName: imp.byUsername, readOnly: imp.readOnly, reason: imp.reason, startedAt: imp.startedAt, expiresAt: imp.expiresAt }
+        ? {
+            id: imp.id,
+            impersonatorId: imp.byUserId,
+            impersonatorName: imp.byUsername,
+            readOnly: imp.readOnly,
+            reason: imp.reason,
+            startedAt: imp.startedAt,
+            expiresAt: imp.expiresAt,
+          }
         : null,
     });
   }),
@@ -147,7 +180,10 @@ export const authHandlers = [
   mock(authContract.refresh, ({ body, ok }) => {
     const session = resolveMockSession(body.refreshToken, MOCK_REFRESH_TOKEN_PREFIX);
     if (!session) return unauthorized('登录已过期', { status: 401 });
-    return ok({ accessToken: mockAccessToken(session.user.username, session.viewingTenantId), refreshToken: mockRefreshToken(session.user.username, session.viewingTenantId) });
+    return ok({
+      accessToken: mockAccessToken(session.user.username, session.viewingTenantId),
+      refreshToken: mockRefreshToken(session.user.username, session.viewingTenantId),
+    });
   }),
 
   // 按 refresh token 注销停靠账号（账号切换器）
@@ -205,11 +241,13 @@ export const authHandlers = [
   // 我的登录记录（仅返回当前 mock 用户的记录）
   mock(authContract.myLoginLogs, ({ query, ok, paginate }) => {
     const userId = mockUsers[0].id;
-    const list = mockLoginLogs.filter((l) =>
-      l.userId === userId
-      && matchesFilter(l.eventType ?? 'login', query.eventType)
-      && matchesFilter(l.status, query.status)
-      && withinDateRange(l.createdAt, query.startTime, query.endTime));
+    const list = mockLoginLogs.filter(
+      (l) =>
+        l.userId === userId &&
+        matchesFilter(l.eventType ?? 'login', query.eventType) &&
+        matchesFilter(l.status, query.status) &&
+        withinDateRange(l.createdAt, query.startTime, query.endTime),
+    );
     return ok(paginate(list));
   }),
 
@@ -217,22 +255,30 @@ export const authHandlers = [
   mock(authContract.myOperationLogs, ({ query, ok, paginate }) => {
     const userId = mockUsers[0].id;
     const content = (query.content ?? '').toLowerCase();
-    const list = mockOperationLogs.filter((l) =>
-      l.userId === userId
-      && includesKeyword(query.module, l.module)
-      && includesKeyword(query.description, l.description)
-      && matchesFilter(l.method, query.method)
-      && includesKeyword(query.path, l.path)
-      && includesKeyword(query.ip, l.ip)
-      && (!content || l.beforeData?.toLowerCase().includes(content)
-        || l.afterData?.toLowerCase().includes(content)
-        || l.requestBody?.toLowerCase().includes(content))
-      && (query.status === 'success'
-        ? (l.responseCode ?? 0) >= 200 && (l.responseCode ?? 0) < 400
-        : query.status === 'fail' ? (l.responseCode ?? 0) >= 400 : true)
-      && (query.impersonated === true ? l.impersonatorId != null
-        : query.impersonated === false ? l.impersonatorId == null : true)
-      && withinDateRange(l.createdAt, query.startTime, query.endTime));
+    const list = mockOperationLogs.filter(
+      (l) =>
+        l.userId === userId &&
+        includesKeyword(query.module, l.module) &&
+        includesKeyword(query.description, l.description) &&
+        matchesFilter(l.method, query.method) &&
+        includesKeyword(query.path, l.path) &&
+        includesKeyword(query.ip, l.ip) &&
+        (!content ||
+          l.beforeData?.toLowerCase().includes(content) ||
+          l.afterData?.toLowerCase().includes(content) ||
+          l.requestBody?.toLowerCase().includes(content)) &&
+        (query.status === 'success'
+          ? (l.responseCode ?? 0) >= 200 && (l.responseCode ?? 0) < 400
+          : query.status === 'fail'
+            ? (l.responseCode ?? 0) >= 400
+            : true) &&
+        (query.impersonated === true
+          ? l.impersonatorId != null
+          : query.impersonated === false
+            ? l.impersonatorId == null
+            : true) &&
+        withinDateRange(l.createdAt, query.startTime, query.endTime),
+    );
     return ok(paginate(list));
   }),
 
@@ -244,11 +290,7 @@ export const authHandlers = [
   // 退出其他所有设备（必须在 /{tokenId} 之前注册，否则 MSW 会把 "others" 当作 tokenId）
   mock(authContract.deleteOtherSessions, ({ ok }) => {
     const before = mockMySessionStore.length;
-    mockMySessionStore.splice(
-      0,
-      mockMySessionStore.length,
-      ...mockMySessionStore.filter((s) => s.isCurrent),
-    );
+    mockMySessionStore.splice(0, mockMySessionStore.length, ...mockMySessionStore.filter((s) => s.isCurrent));
     const count = before - mockMySessionStore.length;
     return ok({ count }, `已退出其他 ${count} 台设备`);
   }),

@@ -10,7 +10,11 @@ import { currentUser } from '../../lib/context';
 import { tenantCondition, getCreateTenantId } from '../../lib/tenant';
 import { formatTimestamps } from '../../lib/datetime';
 import { rethrowPgUniqueViolation } from '../../lib/db-errors';
-import type { WorkflowSimulationCase, WorkflowSimulationDecision, SaveWorkflowSimulationCaseInput } from '@zenith/shared/workflow';
+import type {
+  WorkflowSimulationCase,
+  WorkflowSimulationDecision,
+  SaveWorkflowSimulationCaseInput,
+} from '@zenith/shared/workflow';
 import { requireRow } from '../../lib/db-assert';
 import { buildWhere } from '../../lib/where-helpers';
 
@@ -32,15 +36,25 @@ function mapCase(row: WorkflowSimulationCaseRow): WorkflowSimulationCase {
 
 /** 校验流程定义在当前租户可见（越权 / 不存在抛 404）。 */
 async function ensureDefinitionAccess(definitionId: number): Promise<void> {
-  const [def] = await db.select({ id: workflowDefinitions.id }).from(workflowDefinitions)
-    .where(buildWhere(eq(workflowDefinitions.id, definitionId), tenantCondition(workflowDefinitions, currentUser()))).limit(1);
+  const [def] = await db
+    .select({ id: workflowDefinitions.id })
+    .from(workflowDefinitions)
+    .where(buildWhere(eq(workflowDefinitions.id, definitionId), tenantCondition(workflowDefinitions, currentUser())))
+    .limit(1);
   requireRow(def, '流程定义不存在');
 }
 
 export async function listSimulationCases(definitionId: number): Promise<WorkflowSimulationCase[]> {
   await ensureDefinitionAccess(definitionId);
-  const rows = await db.select().from(workflowSimulationCases)
-    .where(buildWhere(eq(workflowSimulationCases.definitionId, definitionId), tenantCondition(workflowSimulationCases, currentUser())))
+  const rows = await db
+    .select()
+    .from(workflowSimulationCases)
+    .where(
+      buildWhere(
+        eq(workflowSimulationCases.definitionId, definitionId),
+        tenantCondition(workflowSimulationCases, currentUser()),
+      ),
+    )
     .orderBy(desc(workflowSimulationCases.id));
   return rows.map(mapCase);
 }
@@ -51,7 +65,8 @@ export async function saveSimulationCase(input: SaveWorkflowSimulationCaseInput)
   const formData = (input.formData ?? {}) as Record<string, unknown>;
   const decisions = (input.decisions ?? []) as WorkflowSimulationDecision[];
   try {
-    const [row] = await db.insert(workflowSimulationCases)
+    const [row] = await db
+      .insert(workflowSimulationCases)
       .values({
         definitionId: input.definitionId,
         name: input.name,
@@ -66,7 +81,14 @@ export async function saveSimulationCase(input: SaveWorkflowSimulationCaseInput)
       // 同名（同一定义内）覆盖：更新场景内容而非新增
       .onConflictDoUpdate({
         target: [workflowSimulationCases.definitionId, workflowSimulationCases.name],
-        set: { starterUserId: input.starterUserId ?? null, formData, decisions, runtimeConfig: input.runtimeConfig, updatedBy: user.userId, updatedAt: new Date() },
+        set: {
+          starterUserId: input.starterUserId ?? null,
+          formData,
+          decisions,
+          runtimeConfig: input.runtimeConfig,
+          updatedBy: user.userId,
+          updatedAt: new Date(),
+        },
       })
       .returning();
     return mapCase(row);
@@ -77,8 +99,11 @@ export async function saveSimulationCase(input: SaveWorkflowSimulationCaseInput)
 }
 
 export async function deleteSimulationCase(id: number): Promise<void> {
-  const [row] = await db.select({ id: workflowSimulationCases.id }).from(workflowSimulationCases)
-    .where(buildWhere(eq(workflowSimulationCases.id, id), tenantCondition(workflowSimulationCases, currentUser()))).limit(1);
+  const [row] = await db
+    .select({ id: workflowSimulationCases.id })
+    .from(workflowSimulationCases)
+    .where(buildWhere(eq(workflowSimulationCases.id, id), tenantCondition(workflowSimulationCases, currentUser())))
+    .limit(1);
   requireRow(row, '仿真用例不存在');
   await db.delete(workflowSimulationCases).where(eq(workflowSimulationCases.id, row.id));
 }

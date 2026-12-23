@@ -68,7 +68,10 @@ export function SessionPolicyFields() {
         label="统计范围"
         disabled={unlimited}
         style={{ width: 260 }}
-        optionList={SESSION_CONCURRENCY_SCOPES.map((value) => ({ value, label: SESSION_CONCURRENCY_SCOPE_LABELS[value] }))}
+        optionList={SESSION_CONCURRENCY_SCOPES.map((value) => ({
+          value,
+          label: SESSION_CONCURRENCY_SCOPE_LABELS[value],
+        }))}
         extraText="按终端分别计算时，网页、移动审批、桌面端各占一份名额"
       />
       <Form.RadioGroup

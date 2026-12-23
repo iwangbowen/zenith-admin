@@ -53,7 +53,8 @@ export default function SmsTemplatesPage() {
   const toggleStatusMutation = useSaveSmsTemplate();
   const deleteMutation = useDeleteSmsTemplate();
   const status = useStatusToggle<SmsTemplate>({
-    toggle: (record, enabled) => toggleStatusMutation.mutateAsync({ id: record.id, values: { status: enabled ? 'enabled' : 'disabled' } }),
+    toggle: (record, enabled) =>
+      toggleStatusMutation.mutateAsync({ id: record.id, values: { status: enabled ? 'enabled' : 'disabled' } }),
     confirmDisable: (record) => ({ danger: true, title: `确认禁用模板「${record.name}」？`, okText: '确认禁用' }),
     disabled: !can('system:sms-template:update'),
     messages: { disabled: '已禁用' },
@@ -73,7 +74,9 @@ export default function SmsTemplatesPage() {
     { title: '服务商模板号', dataIndex: 'templateCode', width: 180, render: renderEllipsis },
     { title: '签名', dataIndex: 'signName', width: 120, render: (v: string | null) => v || EMPTY_PLACEHOLDER },
     {
-      title: '服务商', dataIndex: 'provider', width: 100,
+      title: '服务商',
+      dataIndex: 'provider',
+      width: 100,
       render: (v: string) => SMS_PROVIDER_OPTIONS.find((p) => p.value === v)?.label ?? v,
     },
     { title: '内容', dataIndex: 'content', render: renderEllipsis },
@@ -101,8 +104,12 @@ export default function SmsTemplatesPage() {
         <TemplateNameCodeRow isEdit={templateModal.isEdit} codePlaceholder="如：order_paid" />
         <Row gutter={16}>
           <Col span={12}>
-            <Form.Input field="templateCode" label="服务商模板号" placeholder="请输入服务商模板号"
-              rules={[{ required: true, message: '请输入服务商模板号' }]} />
+            <Form.Input
+              field="templateCode"
+              label="服务商模板号"
+              placeholder="请输入服务商模板号"
+              rules={[{ required: true, message: '请输入服务商模板号' }]}
+            />
           </Col>
           <Col span={12}>
             <Form.Input field="signName" label="短信签名" placeholder="可选" />
@@ -110,19 +117,34 @@ export default function SmsTemplatesPage() {
         </Row>
         <Row gutter={16}>
           <Col span={12}>
-            <Form.Select field="provider" label="服务商" style={{ width: '100%' }} optionList={SMS_PROVIDER_OPTIONS}
-              placeholder="请选择服务商" rules={[{ required: true, message: '请选择服务商' }]} />
+            <Form.Select
+              field="provider"
+              label="服务商"
+              style={{ width: '100%' }}
+              optionList={SMS_PROVIDER_OPTIONS}
+              placeholder="请选择服务商"
+              rules={[{ required: true, message: '请选择服务商' }]}
+            />
           </Col>
           <Col span={12}>
-            <Form.Select field="status" label="状态" style={{ width: '100%' }} placeholder="请选择状态"
-              optionList={statusOptions} />
+            <Form.Select
+              field="status"
+              label="状态"
+              style={{ width: '100%' }}
+              placeholder="请选择状态"
+              optionList={statusOptions}
+            />
           </Col>
         </Row>
         <Row gutter={16}>
           <Col span={24}>
-            <Form.TextArea field="content" label="模板内容" rows={4} placeholder="请输入模板内容"
+            <Form.TextArea
+              field="content"
+              label="模板内容"
+              rows={4}
+              placeholder="请输入模板内容"
               rules={[{ required: true, message: '请输入模板内容' }]}
-              extraText={(
+              extraText={
                 <InsertShortLinkButton
                   onInsert={(url) => {
                     const api = templateModal.formApi.current;
@@ -131,7 +153,8 @@ export default function SmsTemplatesPage() {
                     api.setValue('content', current ? `${current} ${url}` : url);
                   }}
                 />
-              )} />
+              }
+            />
           </Col>
         </Row>
         <TemplateVariablesRemarkRows variablesPlaceholder='如：{"code":"验证码"}' />

@@ -12,7 +12,9 @@
   border-radius: 50%;
   cursor: pointer;
   border: 2px solid transparent;
-  transition: transform 0.15s, box-shadow 0.15s;
+  transition:
+    transform 0.15s,
+    box-shadow 0.15s;
   flex-shrink: 0;
   padding: 0;
 }
@@ -22,7 +24,9 @@
 }
 
 .swatch-color-swatch--active {
-  box-shadow: 0 0 0 2px var(--color-layout-bg), 0 0 0 4px currentColor;
+  box-shadow:
+    0 0 0 2px var(--color-layout-bg),
+    0 0 0 4px currentColor;
 }
 
 .swatch-color-swatch__check {
@@ -35,13 +39,13 @@
 }
 
 .swatch-color-swatch--custom {
-  background: conic-gradient(
-    #e11d48, #f59e0b, #059669, #0891b2, #4f46e5, #c026d3, #e11d48
-  ) !important;
+  background: conic-gradient(#e11d48, #f59e0b, #059669, #0891b2, #4f46e5, #c026d3, #e11d48) !important;
 }
 
 .swatch-color-swatch--custom.swatch-color-swatch--active {
-  box-shadow: 0 0 0 2px var(--color-layout-bg), 0 0 0 4px var(--semi-color-primary);
+  box-shadow:
+    0 0 0 2px var(--color-layout-bg),
+    0 0 0 4px var(--semi-color-primary);
 }
 
 .swatch-color-swatch__icon {
@@ -51,12 +55,12 @@
   align-items: center;
   justify-content: center;
   color: #fff;
-  filter: drop-shadow(0 1px 1px rgba(0,0,0,0.3));
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.3));
 }
 
 .swatch-color-swatch--clear {
   background: transparent;
-  border-color: var(--semi-color-border, rgba(0,0,0,0.15));
+  border-color: var(--semi-color-border, rgba(0, 0, 0, 0.15));
   border-style: dashed;
 }
 

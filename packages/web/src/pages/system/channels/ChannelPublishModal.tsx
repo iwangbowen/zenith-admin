@@ -5,11 +5,29 @@
  */
 import { useEffect, useMemo, useState } from 'react';
 import { useDebouncer } from '@tanstack/react-pacer';
-import { Button, Col, Form, Input, Row, Select, SideSheet, Space, Toast, Typography, withField } from '@douyinfe/semi-ui';
+import {
+  Button,
+  Col,
+  Form,
+  Input,
+  Row,
+  Select,
+  SideSheet,
+  Space,
+  Toast,
+  Typography,
+  withField,
+} from '@douyinfe/semi-ui';
 import type { FormApi } from '@douyinfe/semi-ui/lib/es/form/interface';
 import { Eye, Save, Send, Settings2, Users } from 'lucide-react';
 import type { ChatCard, ChatMessageExtra } from '@zenith/shared/chat';
-import type { ChannelAdmin, ChannelMessage, ChannelMessageTemplate, ChannelPublishAudienceMode, ChannelSendMode } from '@zenith/shared/messaging';
+import type {
+  ChannelAdmin,
+  ChannelMessage,
+  ChannelMessageTemplate,
+  ChannelPublishAudienceMode,
+  ChannelSendMode,
+} from '@zenith/shared/messaging';
 import { CHANNEL_PUBLISH_AUDIENCE_MODE_LABELS, CHANNEL_SEND_MODE_LABELS } from '@zenith/shared/messaging';
 import type { PublishChannelInput } from '@zenith/shared/mp';
 import { createLabelOptionsFromMap } from '@zenith/shared/core';
@@ -18,11 +36,7 @@ import { EMPTY_PLACEHOLDER } from '@/utils/table-columns';
 import { AppModal } from '@/components/AppModal';
 import UserSelect from '@/components/UserSelect';
 import DepartmentSelect from '@/components/DepartmentSelect';
-import {
-  ChannelContentFields,
-  ChannelNewsBodyField,
-  ChannelNewsPreviewModal,
-} from './ChannelContentEditor';
+import { ChannelContentFields, ChannelNewsBodyField, ChannelNewsPreviewModal } from './ChannelContentEditor';
 import { EMPTY_CHANNEL_CONTENT, validateChannelContent, type ChannelContentValue } from './channel-content';
 import { ChannelTemplateDrawer } from './ChannelTemplateDrawer';
 import { useAllRoles } from '@/hooks/queries/roles';
@@ -89,7 +103,10 @@ export function ChannelPublishModal({ channel, editing, visible, onClose, onSucc
   const [modalType, setModalType] = useState<PublishType>('text');
 
   const [audienceSel, setAudienceSel] = useState<AudienceSelection>({
-    mode: 'all', userIds: [], departmentIds: [], roleIds: [],
+    mode: 'all',
+    userIds: [],
+    departmentIds: [],
+    roleIds: [],
   });
   const [estimateCount, setEstimateCount] = useState<number | null>(null);
 
@@ -100,7 +117,10 @@ export function ChannelPublishModal({ channel, editing, visible, onClose, onSucc
   const rolesQuery = useAllRoles({ enabled: visible });
   const templatesQuery = useChannelTemplates(visible);
   const templates = templatesQuery.data ?? [];
-  const roleOptions = useMemo(() => (rolesQuery.data ?? []).map((r) => ({ label: r.name, value: r.id })), [rolesQuery.data]);
+  const roleOptions = useMemo(
+    () => (rolesQuery.data ?? []).map((r) => ({ label: r.name, value: r.id })),
+    [rolesQuery.data],
+  );
   const publishMutation = usePublishChannelMessage();
   const updateDraftMutation = useUpdateChannelDraft();
   const submitting = publishMutation.isPending || updateDraftMutation.isPending;
@@ -109,9 +129,8 @@ export function ChannelPublishModal({ channel, editing, visible, onClose, onSucc
   const audienceEstimateMutation = useAudienceEstimate();
 
   const card = editing?.extra?.card ?? null;
-  const initSendMode: ChannelSendMode = editing?.status === 'draft'
-    ? 'draft'
-    : editing?.status === 'scheduled' ? 'scheduled' : 'now';
+  const initSendMode: ChannelSendMode =
+    editing?.status === 'draft' ? 'draft' : editing?.status === 'scheduled' ? 'scheduled' : 'now';
 
   useEffect(() => {
     if (!visible) return;
@@ -131,11 +150,15 @@ export function ChannelPublishModal({ channel, editing, visible, onClose, onSucc
   }, [visible, editing?.id]);
 
   const audienceKey = JSON.stringify(audienceSel);
-  const estimateDebouncer = useDebouncer((audience: AudienceSelection) => {
-    audienceEstimateMutation.mutateAsync({ body: { audience } })
-      .then((res) => setEstimateCount(res.count))
-      .catch(() => setEstimateCount(null));
-  }, { wait: 300 });
+  const estimateDebouncer = useDebouncer(
+    (audience: AudienceSelection) => {
+      audienceEstimateMutation
+        .mutateAsync({ body: { audience } })
+        .then((res) => setEstimateCount(res.count))
+        .catch(() => setEstimateCount(null));
+    },
+    { wait: 300 },
+  );
   useEffect(() => {
     estimateDebouncer.cancel();
     if (!visible) return;
@@ -144,9 +167,18 @@ export function ChannelPublishModal({ channel, editing, visible, onClose, onSucc
     const departmentIds = audienceSel.departmentIds ?? [];
     const roleIds = audienceSel.roleIds ?? [];
 
-    if (mode === 'users' && userIds.length === 0) { setEstimateCount(0); return; }
-    if (mode === 'departments' && departmentIds.length === 0) { setEstimateCount(0); return; }
-    if (mode === 'roles' && roleIds.length === 0) { setEstimateCount(0); return; }
+    if (mode === 'users' && userIds.length === 0) {
+      setEstimateCount(0);
+      return;
+    }
+    if (mode === 'departments' && departmentIds.length === 0) {
+      setEstimateCount(0);
+      return;
+    }
+    if (mode === 'roles' && roleIds.length === 0) {
+      setEstimateCount(0);
+      return;
+    }
 
     const audience: AudienceSelection = { mode };
     if (mode === 'users') audience.userIds = userIds;
@@ -158,7 +190,7 @@ export function ChannelPublishModal({ channel, editing, visible, onClose, onSucc
   }, [visible, audienceKey]);
 
   const initValues: PublishFormValues = {
-    type: (editing?.type === 'news' ? 'news' : editing?.type === 'image' ? 'image' : 'text'),
+    type: editing?.type === 'news' ? 'news' : editing?.type === 'image' ? 'image' : 'text',
     audienceMode: 'all',
     userIds: [],
     departmentIds: [],
@@ -170,16 +202,31 @@ export function ChannelPublishModal({ channel, editing, visible, onClose, onSucc
   const buildBody = (values: PublishFormValues) => {
     const type = values.type;
     const contentErr = validateChannelContent(type, content, { requireCover: true });
-    if (contentErr) { Toast.error(contentErr); return null; }
+    if (contentErr) {
+      Toast.error(contentErr);
+      return null;
+    }
     const text = content.content.trim();
     const title = content.title.trim();
 
     const mode = values.audienceMode;
-    if (mode === 'users' && !(values.userIds?.length)) { Toast.error('请选择指定用户'); return null; }
-    if (mode === 'departments' && !(values.departmentIds?.length)) { Toast.error('请选择部门'); return null; }
-    if (mode === 'roles' && !(values.roleIds?.length)) { Toast.error('请选择角色'); return null; }
+    if (mode === 'users' && !values.userIds?.length) {
+      Toast.error('请选择指定用户');
+      return null;
+    }
+    if (mode === 'departments' && !values.departmentIds?.length) {
+      Toast.error('请选择部门');
+      return null;
+    }
+    if (mode === 'roles' && !values.roleIds?.length) {
+      Toast.error('请选择角色');
+      return null;
+    }
 
-    if (values.sendMode === 'scheduled' && !values.scheduledAt) { Toast.error('请选择定时发送时间'); return null; }
+    if (values.sendMode === 'scheduled' && !values.scheduledAt) {
+      Toast.error('请选择定时发送时间');
+      return null;
+    }
 
     const audience: {
       mode: ChannelPublishAudienceMode;
@@ -193,18 +240,17 @@ export function ChannelPublishModal({ channel, editing, visible, onClose, onSucc
 
     return {
       type,
-      title: type === 'news' ? title : (title || null),
+      title: type === 'news' ? title : title || null,
       content: type === 'image' || type === 'news' ? '' : text,
-      bodyHtml: type === 'news' ? (content.bodyHtml.trim() || null) : null,
-      imageUrl: type === 'image' ? (content.imageUrl || null) : null,
-      cover: type === 'news' ? (content.cover || null) : null,
-      summary: type === 'news' ? (content.summary.trim() || null) : null,
-      linkUrl: type === 'news' ? (content.linkUrl.trim() || null) : null,
+      bodyHtml: type === 'news' ? content.bodyHtml.trim() || null : null,
+      imageUrl: type === 'image' ? content.imageUrl || null : null,
+      cover: type === 'news' ? content.cover || null : null,
+      summary: type === 'news' ? content.summary.trim() || null : null,
+      linkUrl: type === 'news' ? content.linkUrl.trim() || null : null,
       audience,
       sendMode: values.sendMode,
-      scheduledAt: values.sendMode === 'scheduled' && values.scheduledAt
-        ? formatDateTimeForApi(values.scheduledAt as Date)
-        : null,
+      scheduledAt:
+        values.sendMode === 'scheduled' && values.scheduledAt ? formatDateTimeForApi(values.scheduledAt as Date) : null,
     };
   };
 
@@ -225,8 +271,8 @@ export function ChannelPublishModal({ channel, editing, visible, onClose, onSucc
     } else {
       await publishMutation.mutateAsync({ params: { id: channel.id }, body });
     }
-    const okMsg = values.sendMode === 'draft' ? '已保存草稿'
-      : values.sendMode === 'scheduled' ? '已设置定时发送' : '已群发';
+    const okMsg =
+      values.sendMode === 'draft' ? '已保存草稿' : values.sendMode === 'scheduled' ? '已设置定时发送' : '已群发';
     Toast.success(editing ? '已保存' : okMsg);
     onClose();
     onSuccess();
@@ -248,7 +294,9 @@ export function ChannelPublishModal({ channel, editing, visible, onClose, onSucc
   };
 
   /** 把当前表单内容抽取为模板内容（不含受众/发送方式） */
-  const buildTemplateContent = (values: PublishFormValues): {
+  const buildTemplateContent = (
+    values: PublishFormValues,
+  ): {
     type: PublishType;
     title: string | null;
     content: string;
@@ -267,9 +315,7 @@ export function ChannelPublishModal({ channel, editing, visible, onClose, onSucc
         cover: content.cover || null,
         bodyHtml: content.bodyHtml.trim() || null,
         text: summary || null,
-        actions: linkUrl
-          ? [{ key: 'link', label: '查看详情', action: 'link', url: linkUrl }]
-          : [],
+        actions: linkUrl ? [{ key: 'link', label: '查看详情', action: 'link', url: linkUrl }] : [],
       };
       return { type, title: title || null, content: '', extra: { card } };
     }
@@ -303,12 +349,24 @@ export function ChannelPublishModal({ channel, editing, visible, onClose, onSucc
   const handleSaveTemplate = async () => {
     if (!formApi) return;
     const name = saveTplName.trim();
-    if (!name) { Toast.error('请填写模板名称'); return; }
+    if (!name) {
+      Toast.error('请填写模板名称');
+      return;
+    }
     const values = formApi.getValues();
     const tpl = buildTemplateContent(values);
-    if (tpl.type === 'text' && !tpl.content) { Toast.error('请先填写文本内容'); return; }
-    if (tpl.type === 'image' && !tpl.content) { Toast.error('请先上传图片'); return; }
-    if (tpl.type === 'news' && !tpl.title) { Toast.error('图文模板请先填写标题'); return; }
+    if (tpl.type === 'text' && !tpl.content) {
+      Toast.error('请先填写文本内容');
+      return;
+    }
+    if (tpl.type === 'image' && !tpl.content) {
+      Toast.error('请先上传图片');
+      return;
+    }
+    if (tpl.type === 'news' && !tpl.title) {
+      Toast.error('图文模板请先填写标题');
+      return;
+    }
 
     await saveTemplateMutation.mutateAsync({ values: { name, ...tpl } });
     Toast.success('已存为模板');
@@ -351,169 +409,190 @@ export function ChannelPublishModal({ channel, editing, visible, onClose, onSucc
 
   return (
     <>
-    <SideSheet
-      title={titleText}
-      visible={visible}
-      onCancel={onClose}
-      footer={footer}
-      closeOnEsc
-      width="min(1100px, 96vw)"
-    >
-      <Form<PublishFormValues>
-        key={editing?.id ?? channel?.id ?? 'new'}
-        getFormApi={(api) => setFormApi(api as FormApi<PublishFormValues>)}
-        labelPosition="left"
-        labelWidth={90}
-        initValues={initValues}
-        onValueChange={(vals) => {
-          const v = vals as PublishFormValues;
-          setModalType(v.type ?? 'text');
-          setAudienceSel({
-            mode: v.audienceMode ?? 'all',
-            userIds: v.userIds ?? [],
-            departmentIds: v.departmentIds ?? [],
-            roleIds: v.roleIds ?? [],
-          });
-        }}
+      <SideSheet
+        title={titleText}
+        visible={visible}
+        onCancel={onClose}
+        footer={footer}
+        closeOnEsc
+        width="min(1100px, 96vw)"
       >
-        {({ formState }) => {
-          const values = formState.values as PublishFormValues;
-          const type = values.type ?? 'text';
-          const audienceMode = values.audienceMode ?? 'all';
-          const sendMode = values.sendMode ?? 'now';
-          return (
-            <>
-              <Form.Slot label="从模板载入">
-                <Space wrap>
-                  <Select
-                    placeholder="选择模板载入内容"
-                    style={{ width: 220 }}
-                    optionList={templateOptions}
-                    showClear
-                    filter
-                    value={undefined}
-                    onChange={(val) => {
-                      const tpl = templates.find((t) => t.id === (val as unknown as number));
-                      if (tpl) applyTemplate(tpl);
-                    }}
-                    emptyContent="暂无模板"
-                  />
-                  <Button icon={<Save size={14} />} onClick={() => { setSaveTplName(''); setSaveTplVisible(true); }}>
-                    存为模板
-                  </Button>
-                  <Button theme="borderless" icon={<Settings2 size={14} />} onClick={() => setTplDrawerVisible(true)}>
-                    模板管理
-                  </Button>
-                </Space>
-              </Form.Slot>
+        <Form<PublishFormValues>
+          key={editing?.id ?? channel?.id ?? 'new'}
+          getFormApi={(api) => setFormApi(api as FormApi<PublishFormValues>)}
+          labelPosition="left"
+          labelWidth={90}
+          initValues={initValues}
+          onValueChange={(vals) => {
+            const v = vals as PublishFormValues;
+            setModalType(v.type ?? 'text');
+            setAudienceSel({
+              mode: v.audienceMode ?? 'all',
+              userIds: v.userIds ?? [],
+              departmentIds: v.departmentIds ?? [],
+              roleIds: v.roleIds ?? [],
+            });
+          }}
+        >
+          {({ formState }) => {
+            const values = formState.values as PublishFormValues;
+            const type = values.type ?? 'text';
+            const audienceMode = values.audienceMode ?? 'all';
+            const sendMode = values.sendMode ?? 'now';
+            return (
+              <>
+                <Form.Slot label="从模板载入">
+                  <Space wrap>
+                    <Select
+                      placeholder="选择模板载入内容"
+                      style={{ width: 220 }}
+                      optionList={templateOptions}
+                      showClear
+                      filter
+                      value={undefined}
+                      onChange={(val) => {
+                        const tpl = templates.find((t) => t.id === (val as unknown as number));
+                        if (tpl) applyTemplate(tpl);
+                      }}
+                      emptyContent="暂无模板"
+                    />
+                    <Button
+                      icon={<Save size={14} />}
+                      onClick={() => {
+                        setSaveTplName('');
+                        setSaveTplVisible(true);
+                      }}
+                    >
+                      存为模板
+                    </Button>
+                    <Button theme="borderless" icon={<Settings2 size={14} />} onClick={() => setTplDrawerVisible(true)}>
+                      模板管理
+                    </Button>
+                  </Space>
+                </Form.Slot>
 
-              <Form.RadioGroup field="type" label="消息类型" type="button">
-                {TYPE_OPTIONS.map((o) => (
-                  <Form.Radio key={o.value} value={o.value}>{o.label}</Form.Radio>
-                ))}
-              </Form.RadioGroup>
+                <Form.RadioGroup field="type" label="消息类型" type="button">
+                  {TYPE_OPTIONS.map((o) => (
+                    <Form.Radio key={o.value} value={o.value}>
+                      {o.label}
+                    </Form.Radio>
+                  ))}
+                </Form.RadioGroup>
 
-              {(() => {
-                const sendSettings = (
-                  <>
-                    <Form.Select field="audienceMode" label="接收范围" style={{ width: '100%' }} optionList={AUDIENCE_OPTIONS} />
-                    {audienceMode === 'users' && (
-                      <FormUserSelect field="userIds" label="指定用户" multiple placeholder="请选择用户" />
-                    )}
-                    {audienceMode === 'departments' && (
-                      <FormDeptSelect field="departmentIds" label="选择部门" multiple placeholder="请选择部门" />
-                    )}
-                    {audienceMode === 'roles' && (
-                      <Form.Select field="roleIds" label="选择角色" multiple filter style={{ width: '100%' }} placeholder="请选择角色" optionList={roleOptions} maxTagCount={3} showRestTagsPopover />
-                    )}
-
-                    <Form.Slot label=" ">
-                      <Space align="center" style={{ color: 'var(--semi-color-text-2)' }}>
-                        <Users size={14} />
-                        <Typography.Text type="tertiary" size="small">
-                          {audienceEstimateMutation.isPending
-                            ? '计算中...'
-                            : <>预计触达 <Typography.Text strong>{estimateCount ?? EMPTY_PLACEHOLDER}</Typography.Text> 人</>}
-                        </Typography.Text>
-                      </Space>
-                    </Form.Slot>
-
-                    <Form.RadioGroup field="sendMode" label="发送方式" type="button">
-                      {SEND_OPTIONS.map((o) => (
-                        <Form.Radio key={o.value} value={o.value}>{o.label}</Form.Radio>
-                      ))}
-                    </Form.RadioGroup>
-                    {sendMode === 'scheduled' && (
-                      <Form.DatePicker
-                        field="scheduledAt"
-                        label="定时时间"
-                        type="dateTime"
-                        style={{ width: '100%' }}
-                        position="topLeft"
-                        rules={[{ required: true, message: '请选择定时发送时间' }]}
-                      />
-                    )}
-                  </>
-                );
-
-
-                if (type === 'news') {
-                  return (
+                {(() => {
+                  const sendSettings = (
                     <>
-                      <Row gutter={24}>
-                        <Col span={12}><ChannelContentFields type="news" value={content} onChange={updateContent} /></Col>
-                        <Col span={12}>{sendSettings}</Col>
-                      </Row>
-                      {/* 正文整行独占，给富文本最大编辑空间；预览走底部「预览」按钮弹窗 */}
-                      <ChannelNewsBodyField value={content} onChange={updateContent} height={440} />
+                      <Form.Select
+                        field="audienceMode"
+                        label="接收范围"
+                        style={{ width: '100%' }}
+                        optionList={AUDIENCE_OPTIONS}
+                      />
+                      {audienceMode === 'users' && (
+                        <FormUserSelect field="userIds" label="指定用户" multiple placeholder="请选择用户" />
+                      )}
+                      {audienceMode === 'departments' && (
+                        <FormDeptSelect field="departmentIds" label="选择部门" multiple placeholder="请选择部门" />
+                      )}
+                      {audienceMode === 'roles' && (
+                        <Form.Select
+                          field="roleIds"
+                          label="选择角色"
+                          multiple
+                          filter
+                          style={{ width: '100%' }}
+                          placeholder="请选择角色"
+                          optionList={roleOptions}
+                          maxTagCount={3}
+                          showRestTagsPopover
+                        />
+                      )}
+
+                      <Form.Slot label=" ">
+                        <Space align="center" style={{ color: 'var(--semi-color-text-2)' }}>
+                          <Users size={14} />
+                          <Typography.Text type="tertiary" size="small">
+                            {audienceEstimateMutation.isPending ? (
+                              '计算中...'
+                            ) : (
+                              <>
+                                预计触达 <Typography.Text strong>{estimateCount ?? EMPTY_PLACEHOLDER}</Typography.Text>{' '}
+                                人
+                              </>
+                            )}
+                          </Typography.Text>
+                        </Space>
+                      </Form.Slot>
+
+                      <Form.RadioGroup field="sendMode" label="发送方式" type="button">
+                        {SEND_OPTIONS.map((o) => (
+                          <Form.Radio key={o.value} value={o.value}>
+                            {o.label}
+                          </Form.Radio>
+                        ))}
+                      </Form.RadioGroup>
+                      {sendMode === 'scheduled' && (
+                        <Form.DatePicker
+                          field="scheduledAt"
+                          label="定时时间"
+                          type="dateTime"
+                          style={{ width: '100%' }}
+                          position="topLeft"
+                          rules={[{ required: true, message: '请选择定时发送时间' }]}
+                        />
+                      )}
                     </>
                   );
-                }
 
-                return (
-                  <Row gutter={24}>
-                    <Col span={12}>
-                      <ChannelContentFields type={type} value={content} onChange={updateContent} showTextTitle />
-                    </Col>
-                    <Col span={12}>{sendSettings}</Col>
-                  </Row>
-                );
-              })()}
-            </>
-          );
-        }}
-      </Form>
-    </SideSheet>
+                  if (type === 'news') {
+                    return (
+                      <>
+                        <Row gutter={24}>
+                          <Col span={12}>
+                            <ChannelContentFields type="news" value={content} onChange={updateContent} />
+                          </Col>
+                          <Col span={12}>{sendSettings}</Col>
+                        </Row>
+                        {/* 正文整行独占，给富文本最大编辑空间；预览走底部「预览」按钮弹窗 */}
+                        <ChannelNewsBodyField value={content} onChange={updateContent} height={440} />
+                      </>
+                    );
+                  }
 
-    <AppModal
-      title="存为模板"
-      visible={saveTplVisible}
-      onCancel={() => setSaveTplVisible(false)}
-      onOk={() => void handleSaveTemplate()}
-      okText="保存"
-      confirmLoading={saveTemplateMutation.isPending}
-      width={420}
-    >
-      <Input
-        placeholder="请输入模板名称"
-        value={saveTplName}
-        onChange={setSaveTplName}
-        maxLength={100}
-        showClear
+                  return (
+                    <Row gutter={24}>
+                      <Col span={12}>
+                        <ChannelContentFields type={type} value={content} onChange={updateContent} showTextTitle />
+                      </Col>
+                      <Col span={12}>{sendSettings}</Col>
+                    </Row>
+                  );
+                })()}
+              </>
+            );
+          }}
+        </Form>
+      </SideSheet>
+
+      <AppModal
+        title="存为模板"
+        visible={saveTplVisible}
+        onCancel={() => setSaveTplVisible(false)}
+        onOk={() => void handleSaveTemplate()}
+        okText="保存"
+        confirmLoading={saveTemplateMutation.isPending}
+        width={420}
+      >
+        <Input placeholder="请输入模板名称" value={saveTplName} onChange={setSaveTplName} maxLength={100} showClear />
+      </AppModal>
+
+      <ChannelTemplateDrawer
+        visible={tplDrawerVisible}
+        onClose={() => setTplDrawerVisible(false)}
+        onChanged={() => void templatesQuery.refetch()}
       />
-    </AppModal>
 
-    <ChannelTemplateDrawer
-      visible={tplDrawerVisible}
-      onClose={() => setTplDrawerVisible(false)}
-      onChanged={() => void templatesQuery.refetch()}
-    />
-
-    <ChannelNewsPreviewModal
-      visible={previewVisible}
-      onCancel={() => setPreviewVisible(false)}
-      value={content}
-    />
+      <ChannelNewsPreviewModal visible={previewVisible} onCancel={() => setPreviewVisible(false)} value={content} />
     </>
   );
 }

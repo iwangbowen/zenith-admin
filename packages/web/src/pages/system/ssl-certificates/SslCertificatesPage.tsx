@@ -143,7 +143,9 @@ export default function SslCertificatesPage() {
         {
           key: 'detail',
           label: '查看详情',
-          onClick: () => { void openDetail(record); },
+          onClick: () => {
+            void openDetail(record);
+          },
         },
         deleteAction({
           hidden: !canDelete,
@@ -166,26 +168,34 @@ export default function SslCertificatesPage() {
       <ListSearchToolbar
         page={page}
         filters={['keyword', 'type']}
-        create={canCreate ? (
-          <>
-            <Button type="primary" icon={<Lock size={14} />} onClick={generateModal.openCreate}>生成自签名证书</Button>
-            <Button type="primary" icon={<Upload size={14} />} onClick={uploadModal.openCreate}>上传证书</Button>
-          </>
-        ) : null}
-        mobileActions={canCreate ? (
-          <>
-            <Button icon={<Lock size={14} />} onClick={generateModal.openCreate}>生成</Button>
-            <Button icon={<Upload size={14} />} onClick={uploadModal.openCreate}>上传</Button>
-          </>
-        ) : null}
+        create={
+          canCreate ? (
+            <>
+              <Button type="primary" icon={<Lock size={14} />} onClick={generateModal.openCreate}>
+                生成自签名证书
+              </Button>
+              <Button type="primary" icon={<Upload size={14} />} onClick={uploadModal.openCreate}>
+                上传证书
+              </Button>
+            </>
+          ) : null
+        }
+        mobileActions={
+          canCreate ? (
+            <>
+              <Button icon={<Lock size={14} />} onClick={generateModal.openCreate}>
+                生成
+              </Button>
+              <Button icon={<Upload size={14} />} onClick={uploadModal.openCreate}>
+                上传
+              </Button>
+            </>
+          ) : null
+        }
         filterTitle="证书筛选"
       />
 
-      <ConfigurableTable
-        columns={columns}
-        onChange={(change) => changeSort(change, page.resetPage)}
-        {...tableProps}
-      />
+      <ConfigurableTable columns={columns} onChange={(change) => changeSort(change, page.resetPage)} {...tableProps} />
 
       <EditFormModal modal={generateModal} title="生成自签名证书" width={520}>
         <Form.Input field="name" label="名称" rules={[{ required: true, message: '请输入名称' }]} />
@@ -198,8 +208,18 @@ export default function SslCertificatesPage() {
       <EditFormModal modal={uploadModal} title="上传证书" width={660}>
         <Form.Input field="name" label="名称" rules={[{ required: true, message: '请输入名称' }]} />
         <Form.Input field="domain" label="域名" rules={[{ required: true, message: '请输入域名' }]} />
-        <Form.TextArea field="certContent" label="证书内容" rows={8} rules={[{ required: true, message: '请输入证书内容' }]} />
-        <Form.TextArea field="keyContent" label="私钥内容" rows={8} rules={[{ required: true, message: '请输入私钥内容' }]} />
+        <Form.TextArea
+          field="certContent"
+          label="证书内容"
+          rows={8}
+          rules={[{ required: true, message: '请输入证书内容' }]}
+        />
+        <Form.TextArea
+          field="keyContent"
+          label="私钥内容"
+          rows={8}
+          rules={[{ required: true, message: '请输入私钥内容' }]}
+        />
       </EditFormModal>
 
       <SideSheet
@@ -212,7 +232,9 @@ export default function SslCertificatesPage() {
           {displayDetail && (
             <div style={{ padding: '8px 0 24px' }}>
               <Space style={{ marginBottom: 16 }}>
-                <Button type="primary" onClick={() => void handleDownload('cert')}>下载证书</Button>
+                <Button type="primary" onClick={() => void handleDownload('cert')}>
+                  下载证书
+                </Button>
                 <Button onClick={() => void handleDownload('key')}>下载私钥</Button>
               </Space>
               <Descriptions
@@ -225,9 +247,22 @@ export default function SslCertificatesPage() {
                   { key: '名称', value: displayDetail.name },
                   { key: '域名', value: displayDetail.domain },
                   { key: '类型', value: SSL_CERT_TYPE_LABELS[displayDetail.type] },
-                  { key: '状态', value: <Tag color={STATUS_COLORS[displayDetail.status]} size="small">{SSL_CERT_STATUS_LABELS[displayDetail.status]}</Tag> },
-                  { key: '生效时间', value: displayDetail.validFrom ? formatDateTime(displayDetail.validFrom) : EMPTY_PLACEHOLDER },
-                  { key: '失效时间', value: displayDetail.validTo ? formatDateTime(displayDetail.validTo) : EMPTY_PLACEHOLDER },
+                  {
+                    key: '状态',
+                    value: (
+                      <Tag color={STATUS_COLORS[displayDetail.status]} size="small">
+                        {SSL_CERT_STATUS_LABELS[displayDetail.status]}
+                      </Tag>
+                    ),
+                  },
+                  {
+                    key: '生效时间',
+                    value: displayDetail.validFrom ? formatDateTime(displayDetail.validFrom) : EMPTY_PLACEHOLDER,
+                  },
+                  {
+                    key: '失效时间',
+                    value: displayDetail.validTo ? formatDateTime(displayDetail.validTo) : EMPTY_PLACEHOLDER,
+                  },
                   { key: '剩余天数', value: renderDaysRemaining(displayDetail.daysRemaining) },
                   { key: '自动续期', value: displayDetail.autoRenew ? '是' : '否' },
                   { key: '创建时间', value: formatDateTime(displayDetail.createdAt) },

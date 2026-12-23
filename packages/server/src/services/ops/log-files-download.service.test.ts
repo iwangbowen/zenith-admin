@@ -28,7 +28,8 @@ vi.mock('../../lib/task-center', () => ({
 vi.mock('../files/files.service', () => ({ saveGeneratedManagedFile: vi.fn() }));
 vi.mock('../messaging/notification-outbox.service', () => ({ notify: vi.fn() }));
 
-const { batchDownloadLogFiles, collectLogZipEntries, registerLogFileTaskHandlers } = await import('./log-files-download.service');
+const { batchDownloadLogFiles, collectLogZipEntries, registerLogFileTaskHandlers } =
+  await import('./log-files-download.service');
 const { LOG_SYNC_ZIP_MAX_FILES } = await import('@zenith/shared/ops');
 const { notify } = await import('../messaging/notification-outbox.service');
 const { saveGeneratedManagedFile } = await import('../files/files.service');
@@ -47,7 +48,9 @@ const countLocalHeaders = (buf: Buffer) => {
   return count;
 };
 
-beforeAll(() => { fs.mkdirSync(logDir, { recursive: true }); });
+beforeAll(() => {
+  fs.mkdirSync(logDir, { recursive: true });
+});
 afterAll(() => fs.rmSync(tmpRoot, { recursive: true, force: true }));
 beforeEach(() => submitAsyncTask.mockClear());
 
@@ -103,10 +106,12 @@ describe('batchDownloadLogFiles', () => {
 
     expect(result).toEqual({ mode: 'task', result: { mode: 'task', taskId: 7 } });
     expect(submitAsyncTask).toHaveBeenCalledTimes(1);
-    expect(submitAsyncTask).toHaveBeenCalledWith(expect.objectContaining({
-      taskType: 'log-files-batch-download',
-      payload: { filenames: names },
-    }));
+    expect(submitAsyncTask).toHaveBeenCalledWith(
+      expect.objectContaining({
+        taskType: 'log-files-batch-download',
+        payload: { filenames: names },
+      }),
+    );
   });
 
   it('所选文件全部不存在时 404，且不提交任务', async () => {
@@ -118,8 +123,9 @@ describe('batchDownloadLogFiles', () => {
 describe('registerLogFileTaskHandlers：完成通知的 link', () => {
   it('是站内路由而不是 API 路径（站内信按 navigate(link) 消费，/api/... 会落到前端 404）', async () => {
     registerLogFileTaskHandlers();
-    const registration = vi.mocked(registerTaskHandler).mock.calls
-      .map(([entry]) => entry as TaskHandlerRegistration)
+    const registration = vi
+      .mocked(registerTaskHandler)
+      .mock.calls.map(([entry]) => entry as TaskHandlerRegistration)
       .find((entry) => entry.taskType === 'log-files-batch-download');
     expect(registration).toBeDefined();
 

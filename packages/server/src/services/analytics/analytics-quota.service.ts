@@ -26,7 +26,11 @@ export interface SiteQuotaCheckResult {
   current: number;
 }
 
-export async function checkAndConsumeSiteQuota(siteId: number, quota: number, count: number): Promise<SiteQuotaCheckResult> {
+export async function checkAndConsumeSiteQuota(
+  siteId: number,
+  quota: number,
+  count: number,
+): Promise<SiteQuotaCheckResult> {
   if (count <= 0) return { allowed: true, current: 0 };
   const key = quotaKey(siteId);
   try {

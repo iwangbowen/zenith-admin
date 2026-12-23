@@ -1,9 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CellPos, SelectionState } from './types';
-import {
-  EMPTY_SELECTION,
-  buildSelectionSnapshot,
-} from './useGridSelection';
+import { EMPTY_SELECTION, buildSelectionSnapshot } from './useGridSelection';
 
 function fresh(): SelectionState {
   return { ...EMPTY_SELECTION, discrete: new Set(), rows: new Set() };

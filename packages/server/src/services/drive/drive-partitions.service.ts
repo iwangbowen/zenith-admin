@@ -9,7 +9,8 @@ export function driveLogMonth(date: Date) {
   if (!Number.isFinite(date.getTime())) throw new Error('Invalid drive log date');
   const year = date.getUTCFullYear();
   const month = date.getUTCMonth();
-  const literal = (value: Date) => `${value.getUTCFullYear()}-${String(value.getUTCMonth() + 1).padStart(2, '0')}-01 00:00:00+00`;
+  const literal = (value: Date) =>
+    `${value.getUTCFullYear()}-${String(value.getUTCMonth() + 1).padStart(2, '0')}-01 00:00:00+00`;
   return {
     suffix: `${year}${String(month + 1).padStart(2, '0')}`,
     from: literal(new Date(Date.UTC(year, month, 1))),
@@ -23,10 +24,12 @@ export async function ensureDriveLogPartitions(date = new Date(), executor: DbEx
   const create = async (tx: DbExecutor) => {
     await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext('drive-log-partitions'))`);
     for (const table of TABLES) {
-      await tx.execute(sql.raw(
-        `CREATE TABLE IF NOT EXISTS "${table}_p${month.suffix}" PARTITION OF "${table}" `
-        + `FOR VALUES FROM ('${month.from}') TO ('${month.to}')`,
-      ));
+      await tx.execute(
+        sql.raw(
+          `CREATE TABLE IF NOT EXISTS "${table}_p${month.suffix}" PARTITION OF "${table}" ` +
+            `FOR VALUES FROM ('${month.from}') TO ('${month.to}')`,
+        ),
+      );
     }
   };
   if (executor === db) {
@@ -46,7 +49,7 @@ export async function prepareDriveLogPartitions(): Promise<string> {
   return '网盘日志月分区已就绪';
 }
 
-async function expiredPartitionNames(table: typeof TABLES[number], days: number): Promise<string[]> {
+async function expiredPartitionNames(table: (typeof TABLES)[number], days: number): Promise<string[]> {
   if (days <= 0) return [];
   const cutoff = new Date(Date.now() - days * 86_400_000);
   const rows = await db.execute(sql`
@@ -67,7 +70,11 @@ async function expiredPartitionNames(table: typeof TABLES[number], days: number)
   return names.sort();
 }
 
-export async function cleanDriveLogPartitions(table: typeof TABLES[number], days: number, preview = false): Promise<number> {
+export async function cleanDriveLogPartitions(
+  table: (typeof TABLES)[number],
+  days: number,
+  preview = false,
+): Promise<number> {
   let count = 0;
   for (const name of await expiredPartitionNames(table, days)) {
     count += await db.transaction(async (tx) => {

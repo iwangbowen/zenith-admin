@@ -66,17 +66,29 @@ class CallManager {
 
   private buildIdleSnapshot(): CallSnapshot {
     return {
-      phase: 'idle', callId: null, conversationId: null, conversationName: null,
-      callType: 'audio', mode: 'p2p', incoming: null, participants: [],
-      localStream: null, muted: false, cameraOff: false, screenSharing: false,
-      startedAt: null, minimized: false,
+      phase: 'idle',
+      callId: null,
+      conversationId: null,
+      conversationName: null,
+      callType: 'audio',
+      mode: 'p2p',
+      incoming: null,
+      participants: [],
+      localStream: null,
+      muted: false,
+      cameraOff: false,
+      screenSharing: false,
+      startedAt: null,
+      minimized: false,
     };
   }
 
   // ── 订阅（useSyncExternalStore）──
   subscribe = (cb: () => void): (() => void) => {
     this.listeners.add(cb);
-    return () => { this.listeners.delete(cb); };
+    return () => {
+      this.listeners.delete(cb);
+    };
   };
 
   getSnapshot = (): CallSnapshot => this.snapshot;
@@ -88,7 +100,9 @@ class CallManager {
 
   private syncParticipants(): void {
     const participants: CallParticipant[] = [...this.peers.values()].map((p) => ({
-      info: p.info, stream: p.stream, connected: p.connected,
+      info: p.info,
+      stream: p.stream,
+      connected: p.connected,
     }));
     this.emit({ participants });
   }
@@ -135,8 +149,13 @@ class CallManager {
 
     const pc = new RTCPeerConnection({ iceServers: this.iceServers ?? [] });
     const entry: PeerEntry = {
-      pc, info, polite: (this.self?.userId ?? 0) > info.userId,
-      makingOffer: false, ignoreOffer: false, stream: null, connected: false,
+      pc,
+      info,
+      polite: (this.self?.userId ?? 0) > info.userId,
+      makingOffer: false,
+      ignoreOffer: false,
+      stream: null,
+      connected: false,
     };
     this.peers.set(info.userId, entry);
 
@@ -146,7 +165,15 @@ class CallManager {
 
     pc.onicecandidate = (e) => {
       if (e.candidate && this.self) {
-        this.send({ type: 'rtc:ice', payload: { callId: this.snapshot.callId ?? '', to: info.userId, from: this.self.userId, candidate: e.candidate.toJSON() as RtcIceCandidateInit } });
+        this.send({
+          type: 'rtc:ice',
+          payload: {
+            callId: this.snapshot.callId ?? '',
+            to: info.userId,
+            from: this.self.userId,
+            candidate: e.candidate.toJSON() as RtcIceCandidateInit,
+          },
+        });
       }
     };
     pc.ontrack = (e) => {
@@ -159,16 +186,30 @@ class CallManager {
         entry.makingOffer = true;
         await pc.setLocalDescription();
         if (pc.localDescription) {
-          this.send({ type: 'rtc:offer', payload: { callId: this.snapshot.callId ?? '', to: info.userId, from: this.self.userId, sdp: pc.localDescription.sdp } });
+          this.send({
+            type: 'rtc:offer',
+            payload: {
+              callId: this.snapshot.callId ?? '',
+              to: info.userId,
+              from: this.self.userId,
+              sdp: pc.localDescription.sdp,
+            },
+          });
         }
-      } catch { /* ignore */ } finally {
+      } catch {
+        /* ignore */
+      } finally {
         entry.makingOffer = false;
       }
     };
     pc.onconnectionstatechange = () => {
       const st = pc.connectionState;
-      if (st === 'connected') { entry.connected = true; this.syncParticipants(); }
-      else if (st === 'failed' || st === 'closed') { this.removePeer(info.userId); }
+      if (st === 'connected') {
+        entry.connected = true;
+        this.syncParticipants();
+      } else if (st === 'failed' || st === 'closed') {
+        this.removePeer(info.userId);
+      }
     };
 
     this.syncParticipants();
@@ -178,7 +219,11 @@ class CallManager {
   private removePeer(userId: number): void {
     const entry = this.peers.get(userId);
     if (!entry) return;
-    try { entry.pc.close(); } catch { /* ignore */ }
+    try {
+      entry.pc.close();
+    } catch {
+      /* ignore */
+    }
     this.peers.delete(userId);
     this.syncParticipants();
     // 1v1：对端离开即结束；群聊：保持通话
@@ -191,17 +236,38 @@ class CallManager {
   handleSignal = async (msg: WsMessage): Promise<void> => {
     if (!this.self || !msg.type.startsWith('rtc:')) return;
     switch (msg.type) {
-      case 'rtc:invite': this.onInvite(msg.payload); return;
-      case 'rtc:accept': await this.onAccept(msg.payload); return;
-      case 'rtc:reject': this.onReject(); return;
-      case 'rtc:busy': this.onBusy(); return;
-      case 'rtc:cancel': this.onCancel(msg.payload); return;
-      case 'rtc:room-participants': this.onRoomParticipants(msg.payload); return;
-      case 'rtc:leave': this.onLeave(msg.payload); return;
-      case 'rtc:offer': await this.onOffer(msg.payload); return;
-      case 'rtc:answer': await this.onAnswer(msg.payload); return;
-      case 'rtc:ice': await this.onIce(msg.payload); return;
-      default: return;
+      case 'rtc:invite':
+        this.onInvite(msg.payload);
+        return;
+      case 'rtc:accept':
+        await this.onAccept(msg.payload);
+        return;
+      case 'rtc:reject':
+        this.onReject();
+        return;
+      case 'rtc:busy':
+        this.onBusy();
+        return;
+      case 'rtc:cancel':
+        this.onCancel(msg.payload);
+        return;
+      case 'rtc:room-participants':
+        this.onRoomParticipants(msg.payload);
+        return;
+      case 'rtc:leave':
+        this.onLeave(msg.payload);
+        return;
+      case 'rtc:offer':
+        await this.onOffer(msg.payload);
+        return;
+      case 'rtc:answer':
+        await this.onAnswer(msg.payload);
+        return;
+      case 'rtc:ice':
+        await this.onIce(msg.payload);
+        return;
+      default:
+        return;
     }
   };
 
@@ -212,9 +278,15 @@ class CallManager {
       return;
     }
     this.emit({
-      phase: 'incoming', callId: p.callId, conversationId: p.conversationId,
-      conversationName: p.conversationName ?? null, callType: p.callType, mode: p.mode,
-      incoming: p, participants: [], minimized: false,
+      phase: 'incoming',
+      callId: p.callId,
+      conversationId: p.conversationId,
+      conversationName: p.conversationName ?? null,
+      callType: p.callType,
+      mode: p.mode,
+      incoming: p,
+      participants: [],
+      minimized: false,
     });
   }
 
@@ -265,9 +337,19 @@ class CallManager {
       await pc.setRemoteDescription({ type: 'offer', sdp: p.sdp });
       await pc.setLocalDescription();
       if (pc.localDescription) {
-        this.send({ type: 'rtc:answer', payload: { callId: this.snapshot.callId ?? '', to: p.from, from: this.self.userId, sdp: pc.localDescription.sdp } });
+        this.send({
+          type: 'rtc:answer',
+          payload: {
+            callId: this.snapshot.callId ?? '',
+            to: p.from,
+            from: this.self.userId,
+            sdp: pc.localDescription.sdp,
+          },
+        });
       }
-    } catch { /* ignore */ }
+    } catch {
+      /* ignore */
+    }
   }
 
   private async onAnswer(p: { from: number; sdp: string }): Promise<void> {
@@ -277,7 +359,9 @@ class CallManager {
       if (entry.pc.signalingState === 'have-local-offer') {
         await entry.pc.setRemoteDescription({ type: 'answer', sdp: p.sdp });
       }
-    } catch { /* ignore */ }
+    } catch {
+      /* ignore */
+    }
   }
 
   private async onIce(p: { from: number; candidate: RtcIceCandidateInit }): Promise<void> {
@@ -285,7 +369,9 @@ class CallManager {
     if (!entry) return;
     try {
       await entry.pc.addIceCandidate(p.candidate as RTCIceCandidateInit);
-    } catch { /* ignore (may be discarded during glare) */ }
+    } catch {
+      /* ignore (may be discarded during glare) */
+    }
   }
 
   private resolvePeerInfo(userId: number): RtcPeerInfo {
@@ -296,13 +382,24 @@ class CallManager {
   }
 
   // ── 对外动作 ──
-  async startDirectCall(target: RtcPeerInfo, conversationId: number, conversationName: string | null, callType: RtcCallType): Promise<void> {
+  async startDirectCall(
+    target: RtcPeerInfo,
+    conversationId: number,
+    conversationName: string | null,
+    callType: RtcCallType,
+  ): Promise<void> {
     if (this.snapshot.phase !== 'idle' || !this.self) return;
     const callId = crypto.randomUUID();
     // 先展示呼叫界面再申请设备：getUserMedia 弹权限框期间用户能看到「正在呼叫」而非毫无反馈
     this.emit({
-      phase: 'outgoing', callId, conversationId, conversationName, callType, mode: 'p2p',
-      participants: [{ info: target, stream: null, connected: false }], minimized: false,
+      phase: 'outgoing',
+      callId,
+      conversationId,
+      conversationName,
+      callType,
+      mode: 'p2p',
+      participants: [{ info: target, stream: null, connected: false }],
+      minimized: false,
     });
     await this.getIce();
     try {
@@ -316,7 +413,10 @@ class CallManager {
     // 等待设备期间用户可能已挂断（emit 会替换 snapshot，显式注解避免 TS 沿用早前的收窄）
     const afterMedia: CallSnapshot = this.snapshot;
     if (afterMedia.phase !== 'outgoing' || afterMedia.callId !== callId) return;
-    this.send({ type: 'rtc:invite', payload: { callId, conversationId, callType, mode: 'p2p', from: this.self, to: target.userId, conversationName } });
+    this.send({
+      type: 'rtc:invite',
+      payload: { callId, conversationId, callType, mode: 'p2p', from: this.self, to: target.userId, conversationName },
+    });
     this.ringTimer = setTimeout(() => {
       if (this.snapshot.phase === 'outgoing') {
         this.send({ type: 'rtc:cancel', payload: { callId, conversationId, to: target.userId } });
@@ -331,8 +431,14 @@ class CallManager {
     const callId = `g-${conversationId}-${crypto.randomUUID()}`;
     // 同上：先给出可见的呼叫准备状态
     this.emit({
-      phase: 'outgoing', callId, conversationId, conversationName, callType, mode: 'group',
-      participants: [], minimized: false,
+      phase: 'outgoing',
+      callId,
+      conversationId,
+      conversationName,
+      callType,
+      mode: 'group',
+      participants: [],
+      minimized: false,
     });
     await this.getIce();
     try {
@@ -345,7 +451,10 @@ class CallManager {
     const afterMedia: CallSnapshot = this.snapshot;
     if (afterMedia.phase !== 'outgoing' || afterMedia.callId !== callId) return;
     this.emit({ phase: 'connected', startedAt: Date.now() });
-    this.send({ type: 'rtc:invite', payload: { callId, conversationId, callType, mode: 'group', from: this.self, conversationName } });
+    this.send({
+      type: 'rtc:invite',
+      payload: { callId, conversationId, callType, mode: 'group', from: this.self, conversationName },
+    });
     this.send({ type: 'rtc:join', payload: { callId, conversationId, from: this.self } });
   }
 
@@ -363,13 +472,19 @@ class CallManager {
     if (inc.mode === 'p2p') {
       this.send({ type: 'rtc:accept', payload: { callId: inc.callId, to: inc.from.userId, from: this.self } });
     } else {
-      this.send({ type: 'rtc:join', payload: { callId: inc.callId, conversationId: inc.conversationId, from: this.self } });
+      this.send({
+        type: 'rtc:join',
+        payload: { callId: inc.callId, conversationId: inc.conversationId, from: this.self },
+      });
     }
   }
 
   reject(): void {
     const inc = this.snapshot.incoming;
-    if (!inc || !this.self) { this.cleanup('idle'); return; }
+    if (!inc || !this.self) {
+      this.cleanup('idle');
+      return;
+    }
     if (inc.mode === 'p2p') {
       this.send({ type: 'rtc:reject', payload: { callId: inc.callId, to: inc.from.userId } });
     }
@@ -382,14 +497,28 @@ class CallManager {
     if (s.mode === 'p2p') {
       const peerId = s.participants[0]?.info.userId ?? s.incoming?.from.userId;
       if (s.phase === 'outgoing' && peerId != null) {
-        this.send({ type: 'rtc:cancel', payload: { callId: s.callId ?? '', conversationId: s.conversationId ?? 0, to: peerId } });
+        this.send({
+          type: 'rtc:cancel',
+          payload: { callId: s.callId ?? '', conversationId: s.conversationId ?? 0, to: peerId },
+        });
         void this.postCallRecord('canceled');
       } else if (peerId != null) {
-        this.send({ type: 'rtc:leave', payload: { callId: s.callId ?? '', conversationId: s.conversationId ?? 0, from: this.self.userId, to: peerId } });
+        this.send({
+          type: 'rtc:leave',
+          payload: {
+            callId: s.callId ?? '',
+            conversationId: s.conversationId ?? 0,
+            from: this.self.userId,
+            to: peerId,
+          },
+        });
         if (s.startedAt) void this.postCallRecord('completed');
       }
     } else {
-      this.send({ type: 'rtc:leave', payload: { callId: s.callId ?? '', conversationId: s.conversationId ?? 0, from: this.self.userId } });
+      this.send({
+        type: 'rtc:leave',
+        payload: { callId: s.callId ?? '', conversationId: s.conversationId ?? 0, from: this.self.userId },
+      });
     }
     this.cleanup('hangup');
   }
@@ -428,14 +557,20 @@ class CallManager {
       this.localStream.addTrack(screenTrack);
       screenTrack.onended = () => this.stopScreenShare();
       this.emit({ screenSharing: true, localStream: this.localStream });
-    } catch { /* 用户取消选择 */ }
+    } catch {
+      /* 用户取消选择 */
+    }
   }
 
   private stopScreenShare(): void {
     if (!this.localStream) return;
     const screenTrack = this.screenStream?.getVideoTracks()[0] ?? null;
     if (screenTrack) {
-      try { this.localStream.removeTrack(screenTrack); } catch { /* ignore */ }
+      try {
+        this.localStream.removeTrack(screenTrack);
+      } catch {
+        /* ignore */
+      }
       screenTrack.stop();
     }
     this.screenStream = null;
@@ -456,25 +591,42 @@ class CallManager {
     if (s.mode !== 'p2p' || s.conversationId == null) return;
     const durationSec = s.startedAt ? Math.round((Date.now() - s.startedAt) / 1000) : 0;
     try {
-      await api(chatContract.postCallRecord, {
-        params: { id: s.conversationId },
-        body: { callType: s.callType, mode: s.mode, status, durationSec },
-      }, { silent: true });
-    } catch { /* ignore */ }
+      await api(
+        chatContract.postCallRecord,
+        {
+          params: { id: s.conversationId },
+          body: { callType: s.callType, mode: s.mode, status, durationSec },
+        },
+        { silent: true },
+      );
+    } catch {
+      /* ignore */
+    }
   }
 
   private clearRing(): void {
-    if (this.ringTimer) { clearTimeout(this.ringTimer); this.ringTimer = undefined; }
+    if (this.ringTimer) {
+      clearTimeout(this.ringTimer);
+      this.ringTimer = undefined;
+    }
   }
 
   private cleanup(_reason: string): void {
     this.clearRing();
     for (const entry of this.peers.values()) {
-      try { entry.pc.close(); } catch { /* ignore */ }
+      try {
+        entry.pc.close();
+      } catch {
+        /* ignore */
+      }
     }
     this.peers.clear();
-    if (this.localStream) { for (const t of this.localStream.getTracks()) t.stop(); }
-    if (this.screenStream) { for (const t of this.screenStream.getTracks()) t.stop(); }
+    if (this.localStream) {
+      for (const t of this.localStream.getTracks()) t.stop();
+    }
+    if (this.screenStream) {
+      for (const t of this.screenStream.getTracks()) t.stop();
+    }
     this.localStream = null;
     this.screenStream = null;
     this.cameraTrack = null;

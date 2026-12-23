@@ -13,7 +13,14 @@ import { HTTPException } from 'hono/http-exception';
 
 vi.mock('../../lib/settings', () => ({ getSettings: vi.fn(async () => ({ uploadMaxSizeMb: 10 })) }));
 
-import { copyEntry, createEntry, moveEntry, openDownloadStream, readTextFile, renameEntry } from './terminal-files.service';
+import {
+  copyEntry,
+  createEntry,
+  moveEntry,
+  openDownloadStream,
+  readTextFile,
+  renameEntry,
+} from './terminal-files.service';
 
 let root = '';
 
@@ -27,7 +34,10 @@ afterEach(async () => {
 });
 
 async function expect400(promise: Promise<unknown>, message: string) {
-  const err = await promise.then(() => null, (e: unknown) => e);
+  const err = await promise.then(
+    () => null,
+    (e: unknown) => e,
+  );
   expect(err).toBeInstanceOf(HTTPException);
   expect((err as HTTPException).status).toBe(400);
   expect((err as HTTPException).message).toBe(message);

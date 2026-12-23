@@ -80,9 +80,7 @@ export async function getRedisInfo(): Promise<RedisInfo | null> {
     const info = parseRedisInfo(infoStr);
     const commandStats = parseRedisCommandStats(commandInfoStr || infoStr);
     const keyspace = parseRedisKeyspace(keyspaceInfoStr || infoStr);
-    const keyCount = keyspace.length > 0
-      ? keyspace.reduce((sum, entry) => sum + entry.keys, 0)
-      : dbSize;
+    const keyCount = keyspace.length > 0 ? keyspace.reduce((sum, entry) => sum + entry.keys, 0) : dbSize;
     const slowLog: RedisSlowEntry[] = Array.isArray(slowRaw)
       ? (slowRaw as Array<[number, number, number, string[]]>).map((entry) => ({
           id: Number(entry[0] ?? 0),

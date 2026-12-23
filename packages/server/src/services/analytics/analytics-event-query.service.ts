@@ -12,7 +12,12 @@ import type { PgColumn } from 'drizzle-orm/pg-core';
 import { HTTPException } from 'hono/http-exception';
 import { db } from '../../db';
 import { userEvents } from '../../db/schema';
-import type { AnalyticsEventQuery, AnalyticsEventQueryResult, AnalyticsEventQueryGroupByField, AnalyticsEventQueryMetric } from '@zenith/shared/analytics';
+import type {
+  AnalyticsEventQuery,
+  AnalyticsEventQueryResult,
+  AnalyticsEventQueryGroupByField,
+  AnalyticsEventQueryMetric,
+} from '@zenith/shared/analytics';
 import { ANALYTICS_EVENT_QUERY_METRICS, analyticsMetricRequiresProperty } from '@zenith/shared/analytics';
 import { analyticsEventScope } from './analytics-scope';
 import { buildWhere, withPagination } from '../../lib/where-helpers';
@@ -76,7 +81,10 @@ function resolveDateRange(input: { startDate?: string; endDate?: string; days?: 
  * 因此统一先用正则筛出合法数值再转换，非数值行按「不参与计算」处理，
  * 与 SQL 聚合函数忽略 NULL 的语义一致。
  */
-function metricExpr(metric: AnalyticsEventQueryMetric, metricProperty: string | null): { value: SQL<number>; order: SQL } {
+function metricExpr(
+  metric: AnalyticsEventQueryMetric,
+  metricProperty: string | null,
+): { value: SQL<number>; order: SQL } {
   const visitors = sql`COUNT(DISTINCT (${userEvents.tenantId}, ${userEvents.distinctId})) FILTER (WHERE ${userEvents.distinctId} IS NOT NULL)`;
   if (metric === 'uv') {
     return { value: sql<number>`(${visitors})::int`, order: sql`${visitors} DESC` };
@@ -101,13 +109,20 @@ function metricExpr(metric: AnalyticsEventQueryMetric, metricProperty: string | 
 
   const agg = (() => {
     switch (metric) {
-      case 'sum': return sql`SUM(${numeric})`;
-      case 'avg': return sql`AVG(${numeric})`;
-      case 'min': return sql`MIN(${numeric})`;
-      case 'max': return sql`MAX(${numeric})`;
-      case 'p50': return sql`PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY ${numeric})`;
-      case 'p90': return sql`PERCENTILE_CONT(0.9) WITHIN GROUP (ORDER BY ${numeric})`;
-      case 'p95': return sql`PERCENTILE_CONT(0.95) WITHIN GROUP (ORDER BY ${numeric})`;
+      case 'sum':
+        return sql`SUM(${numeric})`;
+      case 'avg':
+        return sql`AVG(${numeric})`;
+      case 'min':
+        return sql`MIN(${numeric})`;
+      case 'max':
+        return sql`MAX(${numeric})`;
+      case 'p50':
+        return sql`PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY ${numeric})`;
+      case 'p90':
+        return sql`PERCENTILE_CONT(0.9) WITHIN GROUP (ORDER BY ${numeric})`;
+      case 'p95':
+        return sql`PERCENTILE_CONT(0.95) WITHIN GROUP (ORDER BY ${numeric})`;
       default:
         throw new HTTPException(400, { message: `不支持的指标：${metric as string}` });
     }
@@ -130,8 +145,12 @@ function metricPropertyGuard(metric: AnalyticsEventQueryMetric, metricProperty: 
 
 /** 通用事件分析：白名单维度分组 + 多指标统计，返回 rows/total/queryMeta。 */
 export async function queryEvents(input: AnalyticsEventQuery): Promise<AnalyticsEventQueryResult> {
-  const groupBy = (input.groupBy && input.groupBy.length > 0 ? input.groupBy : (['date'] as AnalyticsEventQueryGroupByField[])).slice(0, 2);
-  const metric: AnalyticsEventQueryMetric = (ANALYTICS_EVENT_QUERY_METRICS as readonly string[]).includes(input.metric ?? '')
+  const groupBy = (
+    input.groupBy && input.groupBy.length > 0 ? input.groupBy : (['date'] as AnalyticsEventQueryGroupByField[])
+  ).slice(0, 2);
+  const metric: AnalyticsEventQueryMetric = (ANALYTICS_EVENT_QUERY_METRICS as readonly string[]).includes(
+    input.metric ?? '',
+  )
     ? (input.metric as AnalyticsEventQueryMetric)
     : 'events';
   const metricProperty = input.metricProperty?.trim() || null;
@@ -142,13 +161,17 @@ export async function queryEvents(input: AnalyticsEventQuery): Promise<Analytics
   const where = buildWhere(
     gte(userEvents.createdAt, start),
     lte(userEvents.createdAt, end),
-    input.eventNames && input.eventNames.length > 0 ? inArray(userEvents.eventName, input.eventNames.slice(0, 20)) : undefined,
+    input.eventNames && input.eventNames.length > 0
+      ? inArray(userEvents.eventName, input.eventNames.slice(0, 20))
+      : undefined,
     input.source ? eq(userEvents.source, input.source) : undefined,
     input.siteId ? eq(userEvents.siteId, input.siteId) : undefined,
     input.appId ? eq(userEvents.appId, input.appId) : undefined,
     input.environment ? eq(userEvents.environment, input.environment) : undefined,
     input.deviceType ? eq(userEvents.deviceType, input.deviceType) : undefined,
-    ...(input.propertyFilters ?? []).slice(0, 10).map((filter) => buildJsonPropertyCondition(userEvents.properties, filter)),
+    ...(input.propertyFilters ?? [])
+      .slice(0, 10)
+      .map((filter) => buildJsonPropertyCondition(userEvents.properties, filter)),
     metricPropertyGuard(metric, metricProperty) ?? undefined,
     input.segmentId ? inArray(userEvents.distinctId, segmentMemberDistinctIdSubquery(input.segmentId)) : undefined,
     analyticsEventScope(),
@@ -161,12 +184,21 @@ export async function queryEvents(input: AnalyticsEventQuery): Promise<Analytics
   // 避免 Drizzle 对同一 sql`` 片段重复绑参后 PG 认不出与 SELECT 表达式相同（42803）。
   const selectPos = [sql`1`, sql`2`] as const;
   const groupByPositions = groupBy.map((_, i) => selectPos[i]);
-  const orderByExprs: SQL[] = dateIndex >= 0
-    ? [selectPos[dateIndex], ...groupBy.map((_, i) => i).filter((i) => i !== dateIndex).map((i) => selectPos[i])]
-    : [orderExpr];
+  const orderByExprs: SQL[] =
+    dateIndex >= 0
+      ? [
+          selectPos[dateIndex],
+          ...groupBy
+            .map((_, i) => i)
+            .filter((i) => i !== dateIndex)
+            .map((i) => selectPos[i]),
+        ]
+      : [orderExpr];
 
   const selectShape: Record<string, SQL | PgColumn> = {};
-  groupBy.forEach((_, i) => { selectShape[`d${i}`] = groupByExprs[i]; });
+  groupBy.forEach((_, i) => {
+    selectShape[`d${i}`] = groupByExprs[i];
+  });
   selectShape.value = valueExpr;
   selectShape.__total = sql<number>`COUNT(*) OVER()::int`;
 

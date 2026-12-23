@@ -69,37 +69,58 @@ export default function AnalyticsFeatureTab() {
   const { siteId, appId, environment } = useBehaviorScope();
   // 天数切换回到第 1 页（resetKey），不会先用旧页码请求一次
   const { page, pageSize, buildPagination, resetPage } = usePagination({ resetKey: days });
-  const { sort, sortColumn, changeSort } = useServerTableSort(analyticsFeatureStatsSortFields, { defaultSort: { sortBy: 'count', sortOrder: 'desc' } });
+  const { sort, sortColumn, changeSort } = useServerTableSort(analyticsFeatureStatsSortFields, {
+    defaultSort: { sortBy: 'count', sortOrder: 'desc' },
+  });
   const chartQuery = useAnalyticsFeatureStats(days, 1, CHART_TOP_N, { siteId, appId, environment });
   const featureStatsQuery = useAnalyticsFeatureStats(days, page, pageSize, { siteId, appId, environment }, sort);
   const data = featureStatsQuery.data ?? null;
   const loading = featureStatsQuery.isFetching;
   // 排名是全局序号，不能用当前页下标，否则第 2 页又从 #1 开始
-  const rows = useMemo<FeatureStatsRow[]>(() => (data?.list ?? []).map((item, index) => ({
-    ...item,
-    id: `${item.pagePath}:${item.elementKey}:${index}`,
-    rank: (page - 1) * pageSize + index + 1,
-  })), [data, page, pageSize]);
-  const chartRows = useMemo<FeatureStatsRow[]>(() => (chartQuery.data?.list ?? []).map((item, index) => ({
-    ...item,
-    id: `${item.pagePath}:${item.elementKey}:${index}`,
-    rank: index + 1,
-  })), [chartQuery.data]);
+  const rows = useMemo<FeatureStatsRow[]>(
+    () =>
+      (data?.list ?? []).map((item, index) => ({
+        ...item,
+        id: `${item.pagePath}:${item.elementKey}:${index}`,
+        rank: (page - 1) * pageSize + index + 1,
+      })),
+    [data, page, pageSize],
+  );
+  const chartRows = useMemo<FeatureStatsRow[]>(
+    () =>
+      (chartQuery.data?.list ?? []).map((item, index) => ({
+        ...item,
+        id: `${item.pagePath}:${item.elementKey}:${index}`,
+        rank: index + 1,
+      })),
+    [chartQuery.data],
+  );
   const treemapData = useMemo(() => buildFeatureTreemap(chartRows), [chartRows]);
-  const treemapSpec = useMemo(() => makeTreemapSpec({
-    data: treemapData,
-    palette,
-    valueFormatter: numberText,
-  }), [palette, treemapData]);
+  const treemapSpec = useMemo(
+    () =>
+      makeTreemapSpec({
+        data: treemapData,
+        palette,
+        valueFormatter: numberText,
+      }),
+    [palette, treemapData],
+  );
 
   const columns: ColumnProps<FeatureStatsRow>[] = [
-    { title: '排名', dataIndex: 'rank', width: 90, render: (value) => <Tag color={Number(value) <= 3 ? 'orange' : 'grey'}>#{String(value)}</Tag> },
+    {
+      title: '排名',
+      dataIndex: 'rank',
+      width: 90,
+      render: (value) => <Tag color={Number(value) <= 3 ? 'orange' : 'grey'}>#{String(value)}</Tag>,
+    },
     {
       title: '功能',
       dataIndex: 'elementLabel',
       width: 170,
       render: (_value, record) => (
-        <Typography.Text strong ellipsis={{ showTooltip: true }}>{elementDisplayName(record.elementLabel, record.elementKey)}</Typography.Text>
+        <Typography.Text strong ellipsis={{ showTooltip: true }}>
+          {elementDisplayName(record.elementLabel, record.elementKey)}
+        </Typography.Text>
       ),
     },
     {
@@ -108,7 +129,13 @@ export default function AnalyticsFeatureTab() {
       minWidth: 160,
       render: (value) => renderEllipsis(String(value)),
     },
-    { title: 'UI区域', dataIndex: 'componentArea', width: 140, render: (_value, record) => (record.componentArea ? <Tag color="blue">{record.componentArea}</Tag> : <Tag color="grey">未标记</Tag>) },
+    {
+      title: 'UI区域',
+      dataIndex: 'componentArea',
+      width: 140,
+      render: (_value, record) =>
+        record.componentArea ? <Tag color="blue">{record.componentArea}</Tag> : <Tag color="grey">未标记</Tag>,
+    },
     { title: '所在页面', dataIndex: 'pagePath', width: 260, render: (value) => renderEllipsis(String(value)) },
     {
       title: '使用次数',
@@ -116,9 +143,7 @@ export default function AnalyticsFeatureTab() {
       dataIndex: 'count',
       width: 132,
       ...sortColumn('count'),
-      render: (_value, record) => (
-        <Typography.Text strong>{numberText(record.count)}</Typography.Text>
-      ),
+      render: (_value, record) => <Typography.Text strong>{numberText(record.count)}</Typography.Text>,
     },
   ];
 
@@ -127,10 +152,14 @@ export default function AnalyticsFeatureTab() {
       <SectionHeader
         title="功能使用"
         description={`总事件 ${numberText(data?.totalEvents ?? 0)}`}
-        extra={<Select value={days} optionList={DAYS_OPTIONS} onChange={(v) => setDays(Number(v))} style={{ width: 120 }} />}
+        extra={
+          <Select value={days} optionList={DAYS_OPTIONS} onChange={(v) => setDays(Number(v))} style={{ width: 120 }} />
+        }
       />
       <Card title={`功能热点 TOP ${CHART_TOP_N}`} bodyStyle={{ padding: 16 }}>
-        {chartQuery.isLoading ? <PageLoading inline /> : !chartRows.length ? (
+        {chartQuery.isLoading ? (
+          <PageLoading inline />
+        ) : !chartRows.length ? (
           <Empty description={chartQuery.isError ? '功能使用数据加载失败' : '暂无功能使用数据'} />
         ) : (
           <TreemapChart {...treemapSpec} options={chartOptions} height={360} />

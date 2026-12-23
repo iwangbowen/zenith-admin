@@ -49,9 +49,13 @@ export function fetchDbAdminTableStructure(schema: string, table: string) {
 }
 
 export function useDbAdminTableStructure(schema: string | undefined, table: string | undefined, enabled = true) {
-  return useApiQuery(dbAdminContract.tableStructure, { params: tableParams(schema ?? '', table ?? '') }, {
-    enabled: enabled && !!schema && !!table,
-  });
+  return useApiQuery(
+    dbAdminContract.tableStructure,
+    { params: tableParams(schema ?? '', table ?? '') },
+    {
+      enabled: enabled && !!schema && !!table,
+    },
+  );
 }
 
 export function useDbAdminHistory(params: DbAdminHistoryParams, enabled = true) {
@@ -231,12 +235,16 @@ const DB_BACKUP_ACTIVE_STATUSES: ReadonlySet<DbBackupStatus> = new Set(['pending
 
 /** 备份任务在后台执行：面板可见且列表里仍有未完成记录时每 3 秒轮询，直到全部落到 success / failed */
 export function useDbBackups(params: DbBackupListParams, enabled = true) {
-  return useApiQuery(dbAdminContract.backups, { query: params }, {
-    enabled,
-    placeholderData: keepPreviousData,
-    refetchInterval: (query) =>
-      (enabled && query.state.data?.list.some((item) => DB_BACKUP_ACTIVE_STATUSES.has(item.status)) ? 3000 : false),
-  });
+  return useApiQuery(
+    dbAdminContract.backups,
+    { query: params },
+    {
+      enabled,
+      placeholderData: keepPreviousData,
+      refetchInterval: (query) =>
+        enabled && query.state.data?.list.some((item) => DB_BACKUP_ACTIVE_STATUSES.has(item.status)) ? 3000 : false,
+    },
+  );
 }
 
 /** 创建只返回任务回执；新记录经列表失效回源，后续状态由轮询跟进 */

@@ -25,7 +25,10 @@ const columns: ExportColumn[] = [
   { key: 'createdAt', header: '提交时间', width: 22, type: 'datetime' },
 ];
 
-export const userFeedbacksExportDefinition = defineExport<UserFeedbackListFilter & Record<string, unknown>, Record<string, unknown>>({
+export const userFeedbacksExportDefinition = defineExport<
+  UserFeedbackListFilter & Record<string, unknown>,
+  Record<string, unknown>
+>({
   entity: 'system.userFeedbacks',
   moduleName: '意见反馈',
   filenamePrefix: '意见反馈',

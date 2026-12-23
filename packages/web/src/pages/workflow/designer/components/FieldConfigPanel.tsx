@@ -26,45 +26,54 @@ interface FieldConfigPanelProps {
   onRenameKey?: (newKey: string) => void;
 }
 
-export default function FieldConfigPanel({
-  field,
-  allFields,
-  onChange,
-  onRenameKey,
-}: Readonly<FieldConfigPanelProps>) {
-
+export default function FieldConfigPanel({ field, allFields, onChange, onRenameKey }: Readonly<FieldConfigPanelProps>) {
   const [activeSection, setActiveSection] = useState<'basic' | 'validation' | 'visibility'>('basic');
   const [configQuery, setConfigQuery] = useState('');
   // 配置项搜索支持拼音；词典就绪即重渲染补齐命中（searchHits 每次渲染重算）
   usePinyinReady();
-  const fieldInfo = FORM_FIELD_TYPES.find(t => t.type === field.type);
+  const fieldInfo = FORM_FIELD_TYPES.find((t) => t.type === field.type);
   const flatFields = useMemo(() => flattenAllFields(allFields), [allFields]);
 
   // select 选项来源模式（静态/远程）：以显式状态跟踪，避免「无可用数据源时切换不生效」
   const [isRemoteSource, setIsRemoteSource] = useState(field.dataSourceId != null);
   // 切换字段时按该字段是否绑定数据源重置（同字段内的切换保持本地状态）
-  useEffect(() => { setIsRemoteSource(field.dataSourceId != null); }, [field.key, field.dataSourceId]);
-  const otherKeys = useMemo(() => new Set(flatFields.filter(f => f.key !== field.key).map(f => f.key)), [flatFields, field.key]);
+  useEffect(() => {
+    setIsRemoteSource(field.dataSourceId != null);
+  }, [field.key, field.dataSourceId]);
+  const otherKeys = useMemo(
+    () => new Set(flatFields.filter((f) => f.key !== field.key).map((f) => f.key)),
+    [flatFields, field.key],
+  );
 
   // 可用作条件依赖的字段（具备明确可比较值的类型，且不是当前字段）
-  const conditionFields = useMemo(() => flatFields.filter(
-    f => f.key !== field.key && CONDITION_FIELD_TYPES.has(f.type),
-  ), [flatFields, field.key]);
+  const conditionFields = useMemo(
+    () => flatFields.filter((f) => f.key !== field.key && CONDITION_FIELD_TYPES.has(f.type)),
+    [flatFields, field.key],
+  );
 
   const flags = getFieldTypeFlags(field);
-  const duplicateKey = flatFields.filter(f => f.key === field.key).length > 1;
+  const duplicateKey = flatFields.filter((f) => f.key === field.key).length > 1;
 
   // Tab 已配置徽标（F08）：一眼看出该字段配了哪些规则
   const hasValidationConfig = !!(
-    field.minLength !== undefined || field.maxLength !== undefined
-    || field.min !== undefined || field.max !== undefined
-    || field.pattern || field.unique || field.compareRules?.length
-    || field.validationFormula || (field.dateLimit && field.dateLimit !== 'none')
-    || field.maxSize || field.accept
+    field.minLength !== undefined ||
+    field.maxLength !== undefined ||
+    field.min !== undefined ||
+    field.max !== undefined ||
+    field.pattern ||
+    field.unique ||
+    field.compareRules?.length ||
+    field.validationFormula ||
+    (field.dateLimit && field.dateLimit !== 'none') ||
+    field.maxSize ||
+    field.accept
   );
   const hasVisibilityConfig = !!(
-    field.visibilityRules?.rules?.length || field.requiredRules?.rules?.length
-    || field.readOnlyRules?.rules?.length || field.visibilityCondition?.field || field.hidden
+    field.visibilityRules?.rules?.length ||
+    field.requiredRules?.rules?.length ||
+    field.readOnlyRules?.rules?.length ||
+    field.visibilityCondition?.field ||
+    field.hidden
   );
 
   // 配置项搜索（F08）：关键词 → 所在 Tab
@@ -112,7 +121,10 @@ export default function FieldConfigPanel({
                 key={hit.label}
                 type="button"
                 className="fd-form-config__search-hit"
-                onClick={() => { setActiveSection(hit.tab); setConfigQuery(''); }}
+                onClick={() => {
+                  setActiveSection(hit.tab);
+                  setConfigQuery('');
+                }}
               >
                 {hit.label}
               </button>
@@ -186,12 +198,7 @@ export default function FieldConfigPanel({
 
       {/* 显隐设置 */}
       {activeSection === 'visibility' && (
-        <VisibilitySection
-          field={field}
-          conditionFields={conditionFields}
-          flags={flags}
-          onChange={onChange}
-        />
+        <VisibilitySection field={field} conditionFields={conditionFields} flags={flags} onChange={onChange} />
       )}
     </div>
   );

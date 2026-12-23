@@ -22,15 +22,17 @@ export function isChatMediaContentSafe(type: string, content: string): boolean {
   return linkUrl().validate(content);
 }
 
-export const sendChatMessageSchema = z.object({
-  content: z.string().min(1, '消息不能为空').max(4096),
-  type: z.enum(CHAT_SENDABLE_MESSAGE_TYPES).default('text'),
-  replyToId: z.number().int().positive().nullable().optional(),
-  extra: chatMessageExtraSchema.nullable().optional(),
-}).refine((value) => isChatMediaContentSafe(value.type, value.content), {
-  path: ['content'],
-  message: '媒体消息地址仅支持 http(s) URL 或站内路径',
-});
+export const sendChatMessageSchema = z
+  .object({
+    content: z.string().min(1, '消息不能为空').max(4096),
+    type: z.enum(CHAT_SENDABLE_MESSAGE_TYPES).default('text'),
+    replyToId: z.number().int().positive().nullable().optional(),
+    extra: chatMessageExtraSchema.nullable().optional(),
+  })
+  .refine((value) => isChatMediaContentSafe(value.type, value.content), {
+    path: ['content'],
+    message: '媒体消息地址仅支持 http(s) URL 或站内路径',
+  });
 
 export type SendChatMessageInput = z.infer<typeof sendChatMessageSchema>;
 
@@ -216,13 +218,15 @@ export const chatWebhookCardSchema = z.object({
 });
 
 /** 入站 Webhook 推送 body：文本或卡片 */
-export const chatWebhookPayloadSchema = z.object({
-  type: z.enum(['text', 'card']).default('text'),
-  text: z.string().max(4096).optional(),
-  card: chatWebhookCardSchema.optional(),
-}).refine((v) => (v.type === 'card' ? !!v.card : !!v.text), {
-  message: 'text 或 card 至少提供一个',
-});
+export const chatWebhookPayloadSchema = z
+  .object({
+    type: z.enum(['text', 'card']).default('text'),
+    text: z.string().max(4096).optional(),
+    card: chatWebhookCardSchema.optional(),
+  })
+  .refine((v) => (v.type === 'card' ? !!v.card : !!v.text), {
+    message: 'text 或 card 至少提供一个',
+  });
 
 export type ChatWebhookPayloadInput = z.infer<typeof chatWebhookPayloadSchema>;
 

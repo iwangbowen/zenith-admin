@@ -89,7 +89,7 @@
   color: var(--semi-color-primary);
 }
 
-.db-admin-directory__schema[aria-expanded="true"] > .db-admin-directory__schema-icon {
+.db-admin-directory__schema[aria-expanded='true'] > .db-admin-directory__schema-icon {
   transform: rotate(90deg);
 }
 

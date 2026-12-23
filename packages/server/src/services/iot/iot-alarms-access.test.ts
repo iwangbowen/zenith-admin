@@ -3,13 +3,16 @@ import type { JwtPayload } from '../../middleware/auth';
 
 const state = vi.hoisted(() => ({
   user: { userId: 9, username: 'operator', roles: ['operator'], tenantId: 7 } as JwtPayload,
-  emitted: vi.fn(), forwarded: vi.fn(),
+  emitted: vi.fn(),
+  forwarded: vi.fn(),
 }));
 vi.mock('../../config', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../config')>();
   return { ...actual, config: { ...actual.config, multiTenantMode: true } };
 });
-vi.mock('../../db', async () => ({ db: (await import('drizzle-orm/postgres-js')).drizzle.mock({ casing: 'snake_case' }) }));
+vi.mock('../../db', async () => ({
+  db: (await import('drizzle-orm/postgres-js')).drizzle.mock({ casing: 'snake_case' }),
+}));
 vi.mock('../../lib/context', () => ({ currentUser: () => state.user, currentUserId: () => state.user.userId }));
 vi.mock('../../lib/redis', () => ({ default: {} }));
 vi.mock('./iot-forward.service', () => ({ dispatchIotForward: state.forwarded }));
@@ -25,7 +28,9 @@ type Statement = { sql: string; params: unknown[] };
 type Executable = { execute: () => Promise<unknown[]>; toSQL: () => Statement };
 
 beforeEach(() => {
-  vi.restoreAllMocks(); state.emitted.mockClear(); state.forwarded.mockClear();
+  vi.restoreAllMocks();
+  state.emitted.mockClear();
+  state.forwarded.mockClear();
   vi.spyOn(db, 'transaction').mockImplementation(async (run) => run(db as unknown as DbTransaction));
   state.user = { userId: 9, username: 'operator', roles: ['operator'], tenantId: 7 };
 });
@@ -33,7 +38,10 @@ beforeEach(() => {
 function captureQueries() {
   const statements: Statement[] = [];
   const intercept = (query: Executable) => {
-    query.execute = async () => { statements.push(query.toSQL()); return []; };
+    query.execute = async () => {
+      statements.push(query.toSQL());
+      return [];
+    };
     return query;
   };
   const select = db.select.bind(db);
@@ -60,16 +68,21 @@ function expectTenant(statement: Statement, tenantId: number) {
 }
 
 describe('alarm details and mutations retain the owning device tenant boundary', () => {
-  it.each(['acknowledge', 'resolve'] as const)('%s authorizes in the UPDATE and has no side effects for an invisible alarm', async (action) => {
-    const statements = captureQueries();
-    await expect(action === 'acknowledge' ? acknowledgeIotAlarm(88) : resolveIotAlarm(88, 'done')).rejects.toMatchObject({ status: 404 });
-    expect(statements).toHaveLength(1);
-    expect(statements[0].sql).toContain('exists (select');
-    expect(statements[0].sql).toContain('"iot_devices"."id" = "iot_alarms"."device_id"');
-    expectTenant(statements[0], 7);
-    expect(state.emitted).not.toHaveBeenCalled();
-    expect(state.forwarded).not.toHaveBeenCalled();
-  });
+  it.each(['acknowledge', 'resolve'] as const)(
+    '%s authorizes in the UPDATE and has no side effects for an invisible alarm',
+    async (action) => {
+      const statements = captureQueries();
+      await expect(
+        action === 'acknowledge' ? acknowledgeIotAlarm(88) : resolveIotAlarm(88, 'done'),
+      ).rejects.toMatchObject({ status: 404 });
+      expect(statements).toHaveLength(1);
+      expect(statements[0].sql).toContain('exists (select');
+      expect(statements[0].sql).toContain('"iot_devices"."id" = "iot_alarms"."device_id"');
+      expectTenant(statements[0], 7);
+      expect(state.emitted).not.toHaveBeenCalled();
+      expect(state.forwarded).not.toHaveBeenCalled();
+    },
+  );
 
   it('uses the selected tenant for platform-admin detail reads and updates', async () => {
     state.user = { userId: 1, username: 'admin', roles: ['super_admin'], tenantId: null, viewingTenantId: 23 };

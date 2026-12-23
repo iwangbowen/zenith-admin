@@ -44,7 +44,9 @@ const regenerate = defineContractRoute(chatBotContract.regenerateToken, {
   },
 });
 
-mountCrud(chatBotsRoute, chatBotContract,
+mountCrud(
+  chatBotsRoute,
+  chatBotContract,
   { list: listChatWebhooks, get: getChatWebhookBeforeAudit, remove: deleteChatWebhook },
   { exclude: ['create', 'update'] },
   [create, update, regenerate],

@@ -47,21 +47,25 @@ export async function listConversations(accountId: number) {
   const where = scope ? and(eq(mpMessages.accountId, accountId), scope) : eq(mpMessages.accountId, accountId);
 
   const [rows, counts] = await Promise.all([
-    db.selectDistinctOn([mpMessages.openid], {
-      openid: mpMessages.openid,
-      lastContent: mpMessages.content,
-      lastMsgType: mpMessages.msgType,
-      lastDirection: mpMessages.direction,
-      lastTime: mpMessages.createdAt,
-      nickname: mpFans.nickname,
-      avatar: mpFans.avatar,
-    })
+    db
+      .selectDistinctOn([mpMessages.openid], {
+        openid: mpMessages.openid,
+        lastContent: mpMessages.content,
+        lastMsgType: mpMessages.msgType,
+        lastDirection: mpMessages.direction,
+        lastTime: mpMessages.createdAt,
+        nickname: mpFans.nickname,
+        avatar: mpFans.avatar,
+      })
       .from(mpMessages)
       .leftJoin(mpFans, and(eq(mpFans.accountId, mpMessages.accountId), eq(mpFans.openid, mpMessages.openid)))
       .where(where)
       .orderBy(mpMessages.openid, desc(mpMessages.createdAt), desc(mpMessages.id)),
-    db.select({ openid: mpMessages.openid, n: sql<number>`count(*)::int` })
-      .from(mpMessages).where(where).groupBy(mpMessages.openid),
+    db
+      .select({ openid: mpMessages.openid, n: sql<number>`count(*)::int` })
+      .from(mpMessages)
+      .where(where)
+      .groupBy(mpMessages.openid),
   ]);
 
   const countMap = new Map(counts.map((c) => [c.openid, c.n]));
@@ -86,28 +90,42 @@ export async function sendCustomMessage(input: SendMpMessageInput) {
   const tenantId = account.tenantId;
   try {
     await assertContentSafe(account, input.content);
-    await sendCustomServiceMessage(account, input.openid, { msgType: input.msgType, content: input.content, mediaId: input.mediaId });
+    await sendCustomServiceMessage(account, input.openid, {
+      msgType: input.msgType,
+      content: input.content,
+      mediaId: input.mediaId,
+    });
   } catch (err) {
     if (err instanceof WechatApiError) throw new HTTPException(400, { message: err.message });
     throw new HTTPException(502, { message: '调用微信接口失败，请检查网络或稍后重试' });
   }
   // 出站落库（mp_messages 枚举无 news，图文记为 text 摘要）
   const storedType: MpMessageType = input.msgType === 'news' ? 'text' : input.msgType;
-  const storedContent = input.msgType === 'text' ? (input.content ?? '')
-    : input.msgType === 'image' ? '[图片消息]'
-      : input.msgType === 'voice' ? '[语音消息]'
-        : input.msgType === 'video' ? (input.content ? `[视频] ${input.content}` : '[视频消息]')
-          : '[图文消息]';
-  const [row] = await db.insert(mpMessages).values({
-    accountId: input.accountId,
-    openid: input.openid,
-    direction: 'out',
-    msgType: storedType,
-    content: storedContent,
-    mediaId: input.msgType === 'text' ? null : (input.mediaId ?? null),
-    status: 'sent',
-    tenantId,
-  }).returning();
+  const storedContent =
+    input.msgType === 'text'
+      ? (input.content ?? '')
+      : input.msgType === 'image'
+        ? '[图片消息]'
+        : input.msgType === 'voice'
+          ? '[语音消息]'
+          : input.msgType === 'video'
+            ? input.content
+              ? `[视频] ${input.content}`
+              : '[视频消息]'
+            : '[图文消息]';
+  const [row] = await db
+    .insert(mpMessages)
+    .values({
+      accountId: input.accountId,
+      openid: input.openid,
+      direction: 'out',
+      msgType: storedType,
+      content: storedContent,
+      mediaId: input.msgType === 'text' ? null : (input.mediaId ?? null),
+      status: 'sent',
+      tenantId,
+    })
+    .returning();
   return mapMpMessage(row);
 }
 
@@ -127,22 +145,26 @@ export interface InboundMessageParams {
 export async function storeInboundMessage(p: InboundMessageParams): Promise<boolean> {
   // 有 msgId：依赖 (account_id, msg_id) 部分唯一索引原子去重，避免 SELECT→INSERT 竞态
   if (p.msgId) {
-    const inserted = await db.insert(mpMessages).values({
-      accountId: p.accountId,
-      openid: p.openid,
-      direction: 'in',
-      msgType: p.msgType,
-      content: p.content ?? null,
-      mediaId: p.mediaId ?? null,
-      mediaUrl: p.mediaUrl ?? null,
-      event: p.event ?? null,
-      msgId: p.msgId,
-      status: 'received',
-      tenantId: p.tenantId,
-    }).onConflictDoNothing({
-      target: [mpMessages.accountId, mpMessages.msgId],
-      where: sql`${mpMessages.msgId} IS NOT NULL`,
-    }).returning({ id: mpMessages.id });
+    const inserted = await db
+      .insert(mpMessages)
+      .values({
+        accountId: p.accountId,
+        openid: p.openid,
+        direction: 'in',
+        msgType: p.msgType,
+        content: p.content ?? null,
+        mediaId: p.mediaId ?? null,
+        mediaUrl: p.mediaUrl ?? null,
+        event: p.event ?? null,
+        msgId: p.msgId,
+        status: 'received',
+        tenantId: p.tenantId,
+      })
+      .onConflictDoNothing({
+        target: [mpMessages.accountId, mpMessages.msgId],
+        where: sql`${mpMessages.msgId} IS NOT NULL`,
+      })
+      .returning({ id: mpMessages.id });
     return inserted.length > 0;
   }
   // 无 msgId（理论上仅极少数场景）：直接插入

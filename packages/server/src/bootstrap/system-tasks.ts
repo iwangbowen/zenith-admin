@@ -10,22 +10,59 @@ import { registerSystemRecurringJobs, type SystemRecurringJobRegistration } from
  */
 export function declareSystemTasks(): void {
   const registrations: SystemRecurringJobRegistration[] = [];
-  registrations.push({ name: 'maintenance-lifecycle', title: '维护计划与自动恢复', module: '维护模式', cronExpression: '* * * * *', allowManualRun: true, manualSingleton: true,
-    description: '每分钟执行维护提醒、到点开始和显式设置的自动恢复；读取当前时段，过期窗口取消，重复执行幂等。', run: async () => (await import('../services/ops/maintenance.service')).runMaintenanceLifecycle() });
-  registrations.push({ name: 'export-preset-dispatch', title: '定时导出调度', module: '导出中心', cronExpression: '* * * * *', allowManualRun: true, description: '按创建人当前权限生成脱敏导出，结果通过任务通知触达；不发送文件附件。', run: async () => (await import('../services/tasks/export-presets.service')).dispatchExportPresets() });
-  registrations.push({ name: 'cms-deployment-retention', title: 'CMS 部署存储保留治理', module: 'CMS内容管理', cronExpression: '15 * * * *', allowManualRun: true,
-    description: '每小时对启用自动回收的站点（默认启用，可在发布中心「部署容量」按站点关闭）提交存储治理任务，执行时重新保护在线、重要、构建基础及交付引用的代次。', run: async () => (await import('../services/cms/cms-deployment-retention-tasks')).dispatchCmsDeploymentRetention() });
   registrations.push({
-    name: 'cms-content-review-scan', title: 'CMS 内容定期复核巡检', module: 'CMS内容管理', cronExpression: '10 * * * *', allowManualRun: true,
-    description: '按策略检查当前在线修订、资料有效期、素材授权和失效链接，将风险分派至编辑事项，不自动发布。', run: async () => (await import('../services/cms/cms-content-review-tasks')).dispatchCmsContentReviewScans(),
+    name: 'maintenance-lifecycle',
+    title: '维护计划与自动恢复',
+    module: '维护模式',
+    cronExpression: '* * * * *',
+    allowManualRun: true,
+    manualSingleton: true,
+    description: '每分钟执行维护提醒、到点开始和显式设置的自动恢复；读取当前时段，过期窗口取消，重复执行幂等。',
+    run: async () => (await import('../services/ops/maintenance.service')).runMaintenanceLifecycle(),
   });
   registrations.push({
-    name:'cms-editorial-outcome-observation',title:'CMS 编辑事项效果复盘',module:'CMS内容管理',cronExpression:'*/15 * * * *',allowManualRun:true,
-    description:'按实际解决修订的激活时点建立7天/30天观察，覆盖不足或样本不足不认定改善。',run:async () => (await import('../services/cms/cms-editorial-outcomes.service')).observeCmsEditorialTaskOutcomes(),
+    name: 'export-preset-dispatch',
+    title: '定时导出调度',
+    module: '导出中心',
+    cronExpression: '* * * * *',
+    allowManualRun: true,
+    description: '按创建人当前权限生成脱敏导出，结果通过任务通知触达；不发送文件附件。',
+    run: async () => (await import('../services/tasks/export-presets.service')).dispatchExportPresets(),
   });
   registrations.push({
-    name: 'cms-telemetry-delivery', title: 'CMS 成功转化可靠投递', module: 'CMS内容管理',
-    cronExpression: '* * * * *', allowManualRun: true,
+    name: 'cms-deployment-retention',
+    title: 'CMS 部署存储保留治理',
+    module: 'CMS内容管理',
+    cronExpression: '15 * * * *',
+    allowManualRun: true,
+    description:
+      '每小时对启用自动回收的站点（默认启用，可在发布中心「部署容量」按站点关闭）提交存储治理任务，执行时重新保护在线、重要、构建基础及交付引用的代次。',
+    run: async () => (await import('../services/cms/cms-deployment-retention-tasks')).dispatchCmsDeploymentRetention(),
+  });
+  registrations.push({
+    name: 'cms-content-review-scan',
+    title: 'CMS 内容定期复核巡检',
+    module: 'CMS内容管理',
+    cronExpression: '10 * * * *',
+    allowManualRun: true,
+    description: '按策略检查当前在线修订、资料有效期、素材授权和失效链接，将风险分派至编辑事项，不自动发布。',
+    run: async () => (await import('../services/cms/cms-content-review-tasks')).dispatchCmsContentReviewScans(),
+  });
+  registrations.push({
+    name: 'cms-editorial-outcome-observation',
+    title: 'CMS 编辑事项效果复盘',
+    module: 'CMS内容管理',
+    cronExpression: '*/15 * * * *',
+    allowManualRun: true,
+    description: '按实际解决修订的激活时点建立7天/30天观察，覆盖不足或样本不足不认定改善。',
+    run: async () => (await import('../services/cms/cms-editorial-outcomes.service')).observeCmsEditorialTaskOutcomes(),
+  });
+  registrations.push({
+    name: 'cms-telemetry-delivery',
+    title: 'CMS 成功转化可靠投递',
+    module: 'CMS内容管理',
+    cronExpression: '* * * * *',
+    allowManualRun: true,
     description: '按站点公平领取、短事务与指数退避连续排空成功转化；与内容定时发布独立运行。',
     run: async () => {
       const { drainCmsTelemetryOutbox } = await import('../services/cms/cms-telemetry-business');
@@ -34,8 +71,11 @@ export function declareSystemTasks(): void {
     },
   });
   registrations.push({
-    name: 'cms-telemetry-attribution', title: 'CMS 延迟转化归因', module: 'CMS内容管理',
-    cronExpression: '* * * * *', allowManualRun: true,
+    name: 'cms-telemetry-attribution',
+    title: 'CMS 延迟转化归因',
+    module: 'CMS内容管理',
+    cronExpression: '* * * * *',
+    allowManualRun: true,
     description: '在客户端迟到窗口内重算归因读模型，业务成功事实不变；窗口结束后结算。',
     run: async () => {
       const { drainCmsTelemetryAttributions } = await import('../services/cms/cms-telemetry-business');
@@ -43,14 +83,20 @@ export function declareSystemTasks(): void {
     },
   });
   registrations.push({
-    name: 'entity-watch-delivery', title: '对象关注通知补投', module: '跨对象关联',
-    cronExpression: '* * * * *', allowManualRun: true,
+    name: 'entity-watch-delivery',
+    title: '对象关注通知补投',
+    module: '跨对象关联',
+    cronExpression: '* * * * *',
+    allowManualRun: true,
     description: '处理与业务事件同事务保存的关注通知，重新校验对象和收件人权限，并通过通知中心可靠派发。',
     run: async () => (await import('../services/platform/entity-watch-worker')).drainEntityWatchEvents(),
   });
   registrations.push({
-    name: 'payment-reconciliation-coverage', title: '支付账单覆盖与补跑', module: '支付中心',
-    cronExpression: '*/15 * * * *', allowManualRun: true,
+    name: 'payment-reconciliation-coverage',
+    title: '支付账单覆盖与补跑',
+    module: '支付中心',
+    cronExpression: '*/15 * * * *',
+    allowManualRun: true,
     description: '按渠道账户和出账时间补齐账期、重新获取未出账文件并通知逾期事项。',
     run: async () => {
       const { planPaymentReconciliation } = await import('../services/payment/payment-recon-tasks');
@@ -80,7 +126,8 @@ export function declareSystemTasks(): void {
     run: async () => {
       const { persistMetricSample } = await import('../services/platform/monitor-sampling.service');
       const result = await persistMetricSample();
-      if (!result.systemMetricStored && result.sqlQuerySamples === 0 && !result.wsTrendStored) return '本次无可用采样数据';
+      if (!result.systemMetricStored && result.sqlQuerySamples === 0 && !result.wsTrendStored)
+        return '本次无可用采样数据';
       return `已记录系统指标 ${result.systemMetricStored ? '1' : '0'} 条、SQL 查询 ${result.sqlQuerySamples} 条、WS 趋势 ${result.wsTrendStored ? '1' : '0'} 条`;
     },
   });
@@ -113,7 +160,8 @@ export function declareSystemTasks(): void {
     title: '短链访问日聚合',
     module: '短链服务',
     cronExpression: '30 2 * * *',
-    description: '把今天之前的短链点击明细按日物化到 short_link_daily_stats（幂等 upsert），先于数据保留清理执行，保证明细裁剪后长周期趋势仍可用。',
+    description:
+      '把今天之前的短链点击明细按日物化到 short_link_daily_stats（幂等 upsert），先于数据保留清理执行，保证明细裁剪后长周期趋势仍可用。',
     allowManualRun: true,
     run: async () => {
       const { rollupShortLinkDailyStats } = await import('../services/short-link/short-link-rollup.service');
@@ -183,16 +231,26 @@ export function declareSystemTasks(): void {
   });
 
   registrations.push({
-    name: 'identity-access-review-due', title: '权限复核截止与复审扫描', module: '权限治理', cronExpression: '*/5 * * * *',
-    description: '维护复核截止状态，并为到期例外和已完成复核的下次复审准备批次。', allowManualRun: true, manualSingleton: true,
+    name: 'identity-access-review-due',
+    title: '权限复核截止与复审扫描',
+    module: '权限治理',
+    cronExpression: '*/5 * * * *',
+    description: '维护复核截止状态，并为到期例外和已完成复核的下次复审准备批次。',
+    allowManualRun: true,
+    manualSingleton: true,
     run: async () => {
       const { runAccessReviewLifecycle } = await import('../services/identity/access-review.service');
       return runAccessReviewLifecycle();
     },
   });
   registrations.push({
-    name: 'identity-access-review-scan', title: '周期权限复核范围扫描', module: '权限治理', cronExpression: '0 2 * * *',
-    description: '按权限策略周期扫描角色、用户组、直接授权和临时授权；分批准备需要复核的来源快照。', allowManualRun: true, manualSingleton: true,
+    name: 'identity-access-review-scan',
+    title: '周期权限复核范围扫描',
+    module: '权限治理',
+    cronExpression: '0 2 * * *',
+    description: '按权限策略周期扫描角色、用户组、直接授权和临时授权；分批准备需要复核的来源快照。',
+    allowManualRun: true,
+    manualSingleton: true,
     run: async () => {
       const { runAccessReviewLifecycle } = await import('../services/identity/access-review.service');
       return runAccessReviewLifecycle({ scanNewSources: true });
@@ -302,7 +360,8 @@ export function declareSystemTasks(): void {
     cronExpression: '*/5 * * * *',
     description: '每 5 分钟采集平台级流程引擎健康快照，驱动健康趋势图与引擎健康告警指标。',
     allowManualRun: true,
-    run: async () => (await import('../services/workflow/workflow-engine-ops.service')).runWorkflowEngineHealthCapture(),
+    run: async () =>
+      (await import('../services/workflow/workflow-engine-ops.service')).runWorkflowEngineHealthCapture(),
   });
 
   registrations.push({
@@ -324,10 +383,12 @@ export function declareSystemTasks(): void {
     title: '下线节点队列回收与孤儿对账',
     module: '任务中心',
     cronExpression: '*/10 * * * *',
-    description: '每 10 分钟回收已下线进程遗留的节点亲和队列，并周期重试受对账围栏保护的孤儿清理（滚动发布窗口跳过删除，旧副本下线后由 leader 补清）；进程被强杀/崩溃时不会走优雅停机的队列删除。',
+    description:
+      '每 10 分钟回收已下线进程遗留的节点亲和队列，并周期重试受对账围栏保护的孤儿清理（滚动发布窗口跳过删除，旧副本下线后由 leader 补清）；进程被强杀/崩溃时不会走优雅停机的队列删除。',
     allowManualRun: true,
     run: async () => {
-      const { gcDeadNodeQueues, reconcileCronJobs, reconcileSystemSchedules, purgeOrphanSystemTasks } = await import('../lib/pg-boss-scheduler');
+      const { gcDeadNodeQueues, reconcileCronJobs, reconcileSystemSchedules, purgeOrphanSystemTasks } =
+        await import('../lib/pg-boss-scheduler');
       const purged = await gcDeadNodeQueues();
       // 破坏性对账只在启动时执行一次时，滚动窗口跳过后无人重试；挂到周期任务上由围栏（版本/摘要/leader）门控后补清
       await reconcileCronJobs();
@@ -366,7 +427,8 @@ export function declareSystemTasks(): void {
     title: 'License 授权巡检',
     module: '系统设置',
     cronExpression: '10 1 * * *',
-    description: '每天重新验签当前 License 并同步状态（宽限/过期迁移、时钟回拨检测），到期前 30/7/3/1 天及状态变化时通知平台超管。LICENSE_MODE=off 时自动跳过。',
+    description:
+      '每天重新验签当前 License 并同步状态（宽限/过期迁移、时钟回拨检测），到期前 30/7/3/1 天及状态变化时通知平台超管。LICENSE_MODE=off 时自动跳过。',
     allowManualRun: true,
     run: async () => (await import('../services/platform/licensing.service')).runLicenseInspection(),
   });
@@ -376,7 +438,8 @@ export function declareSystemTasks(): void {
     title: '动态用户组成员校准',
     module: '系统管理',
     cronExpression: '50 1 * * *',
-    description: '每天全量重算动态用户组的成员物化结果，修复错过实时同步触发点（身份源批量变更、异常中断等）造成的漂移。',
+    description:
+      '每天全量重算动态用户组的成员物化结果，修复错过实时同步触发点（身份源批量变更、异常中断等）造成的漂移。',
     allowManualRun: true,
     run: async () => (await import('../services/identity/user-group-rules.service')).runUserGroupRuleSync(),
   });
@@ -427,7 +490,8 @@ export function declareSystemTasks(): void {
     description: '每天清理已过期或超过保留期的持久化物化快照及托管文件。',
     allowManualRun: true,
     run: async () => {
-      const { cleanupStaleMaterializationSnapshots } = await import('../services/report/report-materialization.service');
+      const { cleanupStaleMaterializationSnapshots } =
+        await import('../services/report/report-materialization.service');
       const count = await cleanupStaleMaterializationSnapshots();
       return `清理了 ${count} 个物化快照`;
     },
@@ -486,7 +550,8 @@ export function declareSystemTasks(): void {
     title: 'IoT 设备离线扫描',
     module: 'IoT 设备',
     cronExpression: '* * * * *',
-    description: '每分钟收敛设备持久化在线标记（Redis TTL 对账 + 离线事件打点），按启用的离线告警规则触发告警，并顺带落一条在线率快照（仪表盘趋势数据源）。',
+    description:
+      '每分钟收敛设备持久化在线标记（Redis TTL 对账 + 离线事件打点），按启用的离线告警规则触发告警，并顺带落一条在线率快照（仪表盘趋势数据源）。',
     allowManualRun: true,
     run: async () => {
       const { sweepIotOfflineAlarms } = await import('../services/iot/iot-alarms.service');
@@ -502,7 +567,8 @@ export function declareSystemTasks(): void {
     title: 'IoT 遥测小时聚合',
     module: 'IoT 设备',
     cronExpression: '*/10 * * * *',
-    description: '每 10 分钟重算最近两个小时桶的数值属性聚合（min/max/avg/last，upsert 幂等），长窗口图表与仪表盘查聚合而非扫明细，图表滞后不超过 10 分钟。',
+    description:
+      '每 10 分钟重算最近两个小时桶的数值属性聚合（min/max/avg/last，upsert 幂等），长窗口图表与仪表盘查聚合而非扫明细，图表滞后不超过 10 分钟。',
     allowManualRun: true,
     run: async () => (await import('../services/iot/iot-rollup.service')).rollupIotTelemetryHourly(),
   });
@@ -512,7 +578,8 @@ export function declareSystemTasks(): void {
     title: 'IoT 遥测分区维护',
     module: 'IoT 设备',
     cronExpression: '20 * * * *',
-    description: '每小时滚动预建遥测明细表未来 7 天的日分区（写入命中缺失分区时也会按需补建）；超期分区由「数据保留清理」任务整表 DROP。',
+    description:
+      '每小时滚动预建遥测明细表未来 7 天的日分区（写入命中缺失分区时也会按需补建）；超期分区由「数据保留清理」任务整表 DROP。',
     allowManualRun: true,
     run: async () => (await import('../services/iot/iot-partitions.service')).ensureIotTelemetryPartitions(),
   });
@@ -531,7 +598,8 @@ export function declareSystemTasks(): void {
     title: 'IoT 告警升级扫描',
     module: 'IoT 设备',
     cronExpression: '* * * * *',
-    description: '每分钟扫描超过规则升级时长仍未认领/未恢复的告警，升级通知升级接收人（每条告警至多一次；维护窗口内跳过）。',
+    description:
+      '每分钟扫描超过规则升级时长仍未认领/未恢复的告警，升级通知升级接收人（每条告警至多一次；维护窗口内跳过）。',
     allowManualRun: true,
     run: async () => (await import('../services/iot/iot-alarms.service')).sweepIotAlarmEscalations(),
   });
@@ -546,32 +614,68 @@ export function declareSystemTasks(): void {
     run: async () => (await import('../services/iot/iot-schedules.service')).dispatchDueIotSchedules(),
   });
   registrations.push(
-    { name: 'files-gc', title: '托管文件孤儿对象回收', module: '文件与存储', cronExpression: '15 * * * *', allowManualRun: true,
+    {
+      name: 'files-gc',
+      title: '托管文件孤儿对象回收',
+      module: '文件与存储',
+      cronExpression: '15 * * * *',
+      allowManualRun: true,
       description: '回收超过宽限期且引用计数为零的托管文件对象和记录。',
-      run: async () => (await import('../services/files/file-gc.service')).drainManagedFileGc() },
-    { name: 'drive-log-partitions', title: '网盘日志分区维护', module: '企业网盘', cronExpression: '5 * * * *', allowManualRun: true,
-      run: async () => (await import('../services/drive/drive-partitions.service')).prepareDriveLogPartitions() },
-    { name: 'drive-renditions-reconcile', title: '网盘渲染任务补投', module: '企业网盘', cronExpression: '*/5 * * * *', allowManualRun: true,
-      run: async () => (await import('../services/drive/drive-renditions.service')).reconcileDriveRenditions() },
-    { name: 'drive-subscription-changes', title: '网盘关注变更通知', module: '企业网盘', cronExpression: '* * * * *', allowManualRun: true,
+      run: async () => (await import('../services/files/file-gc.service')).drainManagedFileGc(),
+    },
+    {
+      name: 'drive-log-partitions',
+      title: '网盘日志分区维护',
+      module: '企业网盘',
+      cronExpression: '5 * * * *',
+      allowManualRun: true,
+      run: async () => (await import('../services/drive/drive-partitions.service')).prepareDriveLogPartitions(),
+    },
+    {
+      name: 'drive-renditions-reconcile',
+      title: '网盘渲染任务补投',
+      module: '企业网盘',
+      cronExpression: '*/5 * * * *',
+      allowManualRun: true,
+      run: async () => (await import('../services/drive/drive-renditions.service')).reconcileDriveRenditions(),
+    },
+    {
+      name: 'drive-subscription-changes',
+      title: '网盘关注变更通知',
+      module: '企业网盘',
+      cronExpression: '* * * * *',
+      allowManualRun: true,
       run: async () => {
         const { dispatchDriveSubscriptionChanges } = await import('../services/drive/drive-collaboration.service');
         const count = await dispatchDriveSubscriptionChanges();
         const { reportOrphanDriveSpaces } = await import('../services/drive/drive-handoff.service');
         await reportOrphanDriveSpaces();
         return '已派发 ' + count + ' 条变更摘要';
-      } },
-    { name: 'drive-expiry-reminders', title: '网盘外链 / 临时授权到期提醒', module: '企业网盘', cronExpression: '15 * * * *', allowManualRun: true,
+      },
+    },
+    {
+      name: 'drive-expiry-reminders',
+      title: '网盘外链 / 临时授权到期提醒',
+      module: '企业网盘',
+      cronExpression: '15 * * * *',
+      allowManualRun: true,
       run: async () => {
         const { dispatchDriveExpiryReminders } = await import('../services/drive/drive-reminders.service');
         const result = await dispatchDriveExpiryReminders();
         return '已提醒外链 ' + result.shares + ' 条、临时授权 ' + result.grants + ' 条';
-      } },
-    { name: 'drive-security-alerts', title: '网盘异常行为告警', module: '企业网盘', cronExpression: '*/5 * * * *', allowManualRun: true,
+      },
+    },
+    {
+      name: 'drive-security-alerts',
+      title: '网盘异常行为告警',
+      module: '企业网盘',
+      cronExpression: '*/5 * * * *',
+      allowManualRun: true,
       run: async () => {
         const { dispatchDriveSecurityAlerts } = await import('../services/drive/drive-security-alerts.service');
         return '本轮触发告警 ' + (await dispatchDriveSecurityAlerts()).alerts + ' 条';
-      } },
+      },
+    },
   );
   registerSystemRecurringJobs(registrations);
 }

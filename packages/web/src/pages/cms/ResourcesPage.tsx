@@ -1,10 +1,43 @@
 import { useRef, useState, useEffect, useMemo } from 'react';
 import type { ReactNode } from 'react';
 import { useNavigate } from '@tanstack/react-router';
-import { Button, Dropdown, Form, Modal, Space, Spin, TabPane, Tabs, Tag, Toast, Tooltip, Typography, Empty, Tree } from '@douyinfe/semi-ui';
+import {
+  Button,
+  Dropdown,
+  Form,
+  Modal,
+  Space,
+  Spin,
+  TabPane,
+  Tabs,
+  Tag,
+  Toast,
+  Tooltip,
+  Typography,
+  Empty,
+  Tree,
+} from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import type { TreeNodeData } from '@douyinfe/semi-ui/lib/es/tree/interface';
-import { Upload, FileText, Film, Music, File as FileIcon, Folder, FolderPlus, FolderPen, FolderX, Image as ImageIcon, Inbox, LayoutGrid, Move, ShieldCheck, MoreHorizontal, CheckCircle2, XCircle } from 'lucide-react';
+import {
+  Upload,
+  FileText,
+  Film,
+  Music,
+  File as FileIcon,
+  Folder,
+  FolderPlus,
+  FolderPen,
+  FolderX,
+  Image as ImageIcon,
+  Inbox,
+  LayoutGrid,
+  Move,
+  ShieldCheck,
+  MoreHorizontal,
+  CheckCircle2,
+  XCircle,
+} from 'lucide-react';
 import ConfigurableTable from '@/components/ConfigurableTable';
 import { createOperationColumn } from '@/components/ResponsiveTableActions';
 import { SearchToolbar } from '@/components/SearchToolbar';
@@ -19,15 +52,30 @@ import { useListSearch } from '@/hooks/useListSearch';
 import { useFilePreview } from '@/hooks/useFilePreview';
 import { useUrlTabState } from '@/hooks/useUrlTabState';
 import {
-  cmsResourceKeys, useCmsResourceList, useCmsResourceReferences,
-  useUpdateCmsResource, useCropCmsResource, useDeleteCmsResources,
-  useCmsResourceFolders, useSaveCmsResourceFolder, useDeleteCmsResourceFolder,
-  useCmsResourceGovernance, useMoveCmsResources, useReplaceCmsResource, useRebuildCmsResourceRefs,
+  cmsResourceKeys,
+  useCmsResourceList,
+  useCmsResourceReferences,
+  useUpdateCmsResource,
+  useCropCmsResource,
+  useDeleteCmsResources,
+  useCmsResourceFolders,
+  useSaveCmsResourceFolder,
+  useDeleteCmsResourceFolder,
+  useCmsResourceGovernance,
+  useMoveCmsResources,
+  useReplaceCmsResource,
+  useRebuildCmsResourceRefs,
 } from '@/hooks/queries/cms';
 import { useMyAsyncTasks } from '@/hooks/useAsyncTasks';
 import { CMS_RESOURCE_OWNER_TYPE_LABELS, CMS_RESOURCE_TYPE_LABELS, CMS_RESOURCE_TYPES } from '@zenith/shared/cms';
 import { enumValueOf } from '@zenith/shared/core';
-import type { CmsResource, CmsResourceFolder, CmsResourceReference, CmsResourceOwnerType, CmsResourceType } from '@zenith/shared/cms';
+import type {
+  CmsResource,
+  CmsResourceFolder,
+  CmsResourceReference,
+  CmsResourceOwnerType,
+  CmsResourceType,
+} from '@zenith/shared/cms';
 import { CmsSiteSelect } from './CmsSiteSelect';
 import { formatDateTimeRangeForApi } from '@/utils/date';
 import { DateRangeFilter, FilterSelect, KeywordInput } from '@/components/search-filters';
@@ -54,7 +102,11 @@ import CmsMediaProcessingSheet from './components/CmsMediaProcessingSheet';
 import { cmsResourceMediaSummary, cmsResourceThumbnail } from './components/cms-media';
 
 const TYPE_COLORS: Record<CmsResourceType, 'blue' | 'purple' | 'cyan' | 'orange' | 'grey'> = {
-  image: 'blue', video: 'purple', audio: 'cyan', document: 'orange', other: 'grey',
+  image: 'blue',
+  video: 'purple',
+  audio: 'cyan',
+  document: 'orange',
+  other: 'grey',
 };
 interface SearchParams {
   keyword: string;
@@ -151,14 +203,15 @@ function CropModal({ resource, onClose }: Readonly<{ resource: CmsResource | nul
   const img = imgRef.current;
   const scale = img && resource?.width ? resource.width / img.clientWidth : 1;
 
-  const originalRect = rect && rect.w > 4 && rect.h > 4
-    ? {
-        left: Math.round(rect.x * scale),
-        top: Math.round(rect.y * scale),
-        width: Math.round(rect.w * scale),
-        height: Math.round(rect.h * scale),
-      }
-    : null;
+  const originalRect =
+    rect && rect.w > 4 && rect.h > 4
+      ? {
+          left: Math.round(rect.x * scale),
+          top: Math.round(rect.y * scale),
+          width: Math.round(rect.w * scale),
+          height: Math.round(rect.h * scale),
+        }
+      : null;
 
   async function handleConfirm() {
     if (!resource || !originalRect) return;
@@ -178,8 +231,15 @@ function CropModal({ resource, onClose }: Readonly<{ resource: CmsResource | nul
       footer={
         <Space>
           <Button onClick={onClose}>取消</Button>
-          <Button onClick={() => setRect(null)} disabled={!rect}>清除选区</Button>
-          <Button type="primary" loading={cropMutation.isPending} disabled={!originalRect} onClick={() => void handleConfirm()}>
+          <Button onClick={() => setRect(null)} disabled={!rect}>
+            清除选区
+          </Button>
+          <Button
+            type="primary"
+            loading={cropMutation.isPending}
+            disabled={!originalRect}
+            onClick={() => void handleConfirm()}
+          >
             裁剪并另存
           </Button>
         </Space>
@@ -189,24 +249,46 @@ function CropModal({ resource, onClose }: Readonly<{ resource: CmsResource | nul
         <>
           <Typography.Text type="tertiary" style={{ display: 'block', marginBottom: 8, fontSize: 12 }}>
             在图片上按住鼠标拖拽框选裁剪区域（原图 {resource.width ?? '?'}×{resource.height ?? '?'}）
-            {originalRect ? `，当前选区 ${originalRect.width}×${originalRect.height} @ (${originalRect.left}, ${originalRect.top})` : ''}
+            {originalRect
+              ? `，当前选区 ${originalRect.width}×${originalRect.height} @ (${originalRect.left}, ${originalRect.top})`
+              : ''}
           </Typography.Text>
           {/* 阻断默认拖图行为，覆盖层画选区 */}
           <div
             ref={boxRef}
             role="presentation"
-            style={{ position: 'relative', display: 'inline-block', cursor: 'crosshair', userSelect: 'none', maxWidth: '100%' }}
+            style={{
+              position: 'relative',
+              display: 'inline-block',
+              cursor: 'crosshair',
+              userSelect: 'none',
+              maxWidth: '100%',
+            }}
             onMouseDown={handleMouseDown}
             onMouseMove={handleMouseMove}
             onMouseUp={handleMouseUp}
             onMouseLeave={handleMouseUp}
           >
-            <img ref={imgRef} src={resource.url} alt={resource.name} draggable={false} style={{ maxWidth: '100%', maxHeight: 420, display: 'block' }} />
+            <img
+              ref={imgRef}
+              src={resource.url}
+              alt={resource.name}
+              draggable={false}
+              style={{ maxWidth: '100%', maxHeight: 420, display: 'block' }}
+            />
             {rect ? (
-              <div style={{
-                position: 'absolute', left: rect.x, top: rect.y, width: rect.w, height: rect.h,
-                border: '1px dashed var(--semi-color-primary)', background: 'rgba(0, 100, 250, 0.15)', pointerEvents: 'none',
-              }} />
+              <div
+                style={{
+                  position: 'absolute',
+                  left: rect.x,
+                  top: rect.y,
+                  width: rect.w,
+                  height: rect.h,
+                  border: '1px dashed var(--semi-color-primary)',
+                  background: 'rgba(0, 100, 250, 0.15)',
+                  pointerEvents: 'none',
+                }}
+              />
             ) : null}
           </div>
         </>
@@ -222,15 +304,38 @@ function ReferencesModal({ resource, onClose }: Readonly<{ resource: CmsResource
   const refs = refsQuery.data ?? [];
   const columns: ColumnProps<CmsResourceReference>[] = [
     {
-      title: '引用方', dataIndex: 'kind', width: 110,
+      title: '引用方',
+      dataIndex: 'kind',
+      width: 110,
       render: (v: CmsResourceOwnerType) => <Tag size="small">{REFERENCE_KIND_LABELS[v]}</Tag>,
     },
     { title: 'ID', dataIndex: 'id', width: 80 },
     { title: '标题', dataIndex: 'title', render: renderEllipsis },
-    { title: '查看', width: 80, render: (_value, row) => row.href ? <Button theme="borderless" onClick={() => { onClose(); void navigate({ href: row.href! }); }}>打开</Button> : null },
     {
-      title: '引用字段', dataIndex: 'field', width: 140,
-      render: (v: string) => <Typography.Text type="tertiary" ellipsis={{ showTooltip: true }} style={{ maxWidth: 120, display: 'block' }}>{v}</Typography.Text>,
+      title: '查看',
+      width: 80,
+      render: (_value, row) =>
+        row.href ? (
+          <Button
+            theme="borderless"
+            onClick={() => {
+              onClose();
+              void navigate({ href: row.href! });
+            }}
+          >
+            打开
+          </Button>
+        ) : null,
+    },
+    {
+      title: '引用字段',
+      dataIndex: 'field',
+      width: 140,
+      render: (v: string) => (
+        <Typography.Text type="tertiary" ellipsis={{ showTooltip: true }} style={{ maxWidth: 120, display: 'block' }}>
+          {v}
+        </Typography.Text>
+      ),
     },
   ];
   return (
@@ -250,11 +355,14 @@ function ReferencesModal({ resource, onClose }: Readonly<{ resource: CmsResource
           columnSettings={false}
           columns={columns}
           scroll={{ y: 360 }}
-          {...listTableProps({ ...refsQuery, data: refs }, {
-            // 同一属主可以在多个字段上引用同一素材（如封面 + 正文），仅用 kind+id 会产生重复 key
-            rowKey: (record) => `${record?.kind}-${record?.id}-${record?.field}`,
-            empty: '该素材未被站内内容、栏目或广告引用，可安全删除',
-          })}
+          {...listTableProps(
+            { ...refsQuery, data: refs },
+            {
+              // 同一属主可以在多个字段上引用同一素材（如封面 + 正文），仅用 kind+id 会产生重复 key
+              rowKey: (record) => `${record?.kind}-${record?.id}-${record?.field}`,
+              empty: '该素材未被站内内容、栏目或广告引用，可安全删除',
+            },
+          )}
         />
       )}
     </AppModal>
@@ -276,33 +384,74 @@ function UploadQueueStatus({ queue }: Readonly<{ queue: ReturnType<typeof useCms
   const settled = done + failed.length;
 
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 8, paddingRight: 8, color: 'var(--semi-color-text-2)', fontSize: 12 }}>
-      <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: 14, height: 14, flexShrink: 0 }}>
-        {queue.busy
-          ? <Spin size="small" />
-          : failed.length > 0
-            ? <XCircle size={14} color="var(--semi-color-danger)" />
-            : <CheckCircle2 size={14} color="var(--semi-color-success)" />}
+    <div
+      style={{
+        display: 'flex',
+        alignItems: 'center',
+        gap: 8,
+        paddingRight: 8,
+        color: 'var(--semi-color-text-2)',
+        fontSize: 12,
+      }}
+    >
+      <span
+        style={{
+          display: 'inline-flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          width: 14,
+          height: 14,
+          flexShrink: 0,
+        }}
+      >
+        {queue.busy ? (
+          <Spin size="small" />
+        ) : failed.length > 0 ? (
+          <XCircle size={14} color="var(--semi-color-danger)" />
+        ) : (
+          <CheckCircle2 size={14} color="var(--semi-color-success)" />
+        )}
       </span>
-      <span style={{ whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>素材上传 {done}/{total}</span>
+      <span style={{ whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
+        素材上传 {done}/{total}
+      </span>
       <Progress percent={Math.round((settled / total) * 100)} showInfo={false} width={80} strokeWidth={4} />
       {failed.length > 0 && (
-        <Tooltip content={<div style={{ maxWidth: 320 }}>
-          {failed.map((item) => <div key={item.id}>{item.file.name}：{item.error}</div>)}
-        </div>}>
-          <Tag size="small" color="red" style={{ cursor: 'default' }}>{failed.length} 个失败</Tag>
+        <Tooltip
+          content={
+            <div style={{ maxWidth: 320 }}>
+              {failed.map((item) => (
+                <div key={item.id}>
+                  {item.file.name}：{item.error}
+                </div>
+              ))}
+            </div>
+          }
+        >
+          <Tag size="small" color="red" style={{ cursor: 'default' }}>
+            {failed.length} 个失败
+          </Tag>
         </Tooltip>
       )}
       {failed.length > 0 && (
-        <Button theme="borderless" size="small" disabled={queue.busy} onClick={queue.retry}>重试</Button>
+        <Button theme="borderless" size="small" disabled={queue.busy} onClick={queue.retry}>
+          重试
+        </Button>
       )}
-      <Button theme="borderless" size="small" disabled={queue.busy} onClick={queue.clear}>清除</Button>
+      <Button theme="borderless" size="small" disabled={queue.busy} onClick={queue.clear}>
+        清除
+      </Button>
     </div>
   );
 }
 
 /** CmsResource → 预览设施的最小文件形状（预览列点击与图集构建共用） */
-const toPreviewFile = (r: CmsResource) => ({ id: String(r.id), url: r.url, originalName: r.name, mimeType: r.mimeType });
+const toPreviewFile = (r: CmsResource) => ({
+  id: String(r.id),
+  url: r.url,
+  originalName: r.name,
+  mimeType: r.mimeType,
+});
 
 export default function ResourcesPage() {
   const { hasPermission } = usePermission();
@@ -318,9 +467,16 @@ export default function ResourcesPage() {
   const [activeTab, setActiveTab] = useUrlTabState(['resources', 'governance'] as const, 'resources');
   const [governanceRange, setGovernanceRange] = useState<[Date, Date] | null>(null);
   const {
-    page, pageSize, setPage, buildPagination,
-    bind, bindKeyword, submittedParams, applySearch,
-    handleSearch, handleReset,
+    page,
+    pageSize,
+    setPage,
+    buildPagination,
+    bind,
+    bindKeyword,
+    submittedParams,
+    applySearch,
+    handleSearch,
+    handleReset,
   } = useListSearch<SearchParams>({
     defaults: defaultSearchParams,
     listKey: cmsResourceKeys.lists,
@@ -340,20 +496,26 @@ export default function ResourcesPage() {
 
   const folderId = folderKey === 'all' ? undefined : Number(folderKey);
   // 已提交筛选 → 契约查询参数：列表与导出共用同一份映射
-  const filterQuery = useMemo(() => ({
-    siteId: siteId ?? 0,
-    ...compactParams({
-      type: submittedParams.type,
-      keyword: submittedParams.keyword,
-      folderId,
+  const filterQuery = useMemo(
+    () => ({
+      siteId: siteId ?? 0,
+      ...compactParams({
+        type: submittedParams.type,
+        keyword: submittedParams.keyword,
+        folderId,
+      }),
     }),
-  }), [submittedParams, siteId, folderId]);
-  const listQuery = useCmsResourceList({
-    page,
-    pageSize,
-    ...filterQuery,
-    ...sort,
-  }, siteId !== undefined);
+    [submittedParams, siteId, folderId],
+  );
+  const listQuery = useCmsResourceList(
+    {
+      page,
+      pageSize,
+      ...filterQuery,
+      ...sort,
+    },
+    siteId !== undefined,
+  );
   // 点击预览列内容进入预览，与文件列表页同一套设施（图集 / 文件弹窗 / 兜底新窗口）
   const preview = useFilePreview(() => (listQuery.data?.list ?? []).map(toPreviewFile));
   const foldersQuery = useCmsResourceFolders(siteId);
@@ -420,13 +582,29 @@ export default function ResourcesPage() {
   const replaceMutation = useReplaceCmsResource();
   const uploadQueue = useCmsUploadQueue();
   const rightsModal = useEditModal<CmsAssetRightsRecord, BodyOf<typeof cmsResourceContract.updateRights>>({
-    entityName: '素材授权', save: useSaveCmsAssetRights(), useDetail: useCmsAssetRights,
+    entityName: '素材授权',
+    save: useSaveCmsAssetRights(),
+    useDetail: useCmsAssetRights,
     labelWidth: 110,
-    toValues: (record) => ({ source: record.source, license: record.license, expiresAt: record.expiresAt, revoked: record.revoked, tags: record.tags, alt: record.alt }),
-    beforeSave: (values) => ({ ...values, expiresAt: values.expiresAt ? formatDateTimeForApi(values.expiresAt) : null }),
+    toValues: (record) => ({
+      source: record.source,
+      license: record.license,
+      expiresAt: record.expiresAt,
+      revoked: record.revoked,
+      tags: record.tags,
+      alt: record.alt,
+    }),
+    beforeSave: (values) => ({
+      ...values,
+      expiresAt: values.expiresAt ? formatDateTimeForApi(values.expiresAt) : null,
+    }),
   });
   const rebuildRefsMutation = useRebuildCmsResourceRefs();
-  const { tasks, loading: tasksLoading, refresh: refreshTasks } = useMyAsyncTasks({ taskTypes: ['cms-resource-governance', 'cms-resource-ref-rebuild'] });
+  const {
+    tasks,
+    loading: tasksLoading,
+    refresh: refreshTasks,
+  } = useMyAsyncTasks({ taskTypes: ['cms-resource-governance', 'cms-resource-ref-rebuild'] });
 
   const canUpload = hasPermission('cms:resource:upload');
   const canUpdate = hasPermission('cms:resource:update');
@@ -481,9 +659,29 @@ export default function ResourcesPage() {
         </span>
         <NavListItemActions
           items={[
-            { key: 'create-child', label: '新建子文件夹', icon: <FolderPlus size={14} />, hidden: !canUpdate, onClick: () => openCreateFolderWithParent(record.id) },
-            { key: 'rename', label: '重命名文件夹', icon: <FolderPen size={14} />, hidden: !canUpdate, onClick: () => folderModal.openEdit(record) },
-            { key: 'delete', label: '删除文件夹', icon: <FolderX size={14} />, danger: true, dividerBefore: true, hidden: !canDelete, onClick: () => handleDeleteFolderRecord(record) },
+            {
+              key: 'create-child',
+              label: '新建子文件夹',
+              icon: <FolderPlus size={14} />,
+              hidden: !canUpdate,
+              onClick: () => openCreateFolderWithParent(record.id),
+            },
+            {
+              key: 'rename',
+              label: '重命名文件夹',
+              icon: <FolderPen size={14} />,
+              hidden: !canUpdate,
+              onClick: () => folderModal.openEdit(record),
+            },
+            {
+              key: 'delete',
+              label: '删除文件夹',
+              icon: <FolderX size={14} />,
+              danger: true,
+              dividerBefore: true,
+              hidden: !canDelete,
+              onClick: () => handleDeleteFolderRecord(record),
+            },
           ]}
         />
       </div>
@@ -552,14 +750,44 @@ export default function ResourcesPage() {
 
   const columns: ColumnProps<CmsResource>[] = [
     {
-      title: '预览', dataIndex: 'url', width: 72,
+      title: '预览',
+      dataIndex: 'url',
+      width: 72,
       render: (_: string, record: CmsResource) => {
         // 与文件列表页一致：仅可预览类型渲染为可点击
         const previewable = canPreviewFile(record.mimeType, record.name);
         const thumbnail = cmsResourceThumbnail(record);
-        const content = thumbnail
-          ? <img src={thumbnail} alt={record.name} draggable={false} style={{ width: 32, height: 32, objectFit: 'cover', objectPosition: record.media ? `${record.media.focalPoint.x * 100}% ${record.media.focalPoint.y * 100}%` : undefined, borderRadius: 'var(--semi-border-radius-small)' }} />
-          : <div style={{ width: 32, height: 32, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--semi-color-text-2)', background: 'var(--semi-color-fill-0)', borderRadius: 'var(--semi-border-radius-small)' }}><TypeIcon type={record.type} /></div>;
+        const content = thumbnail ? (
+          <img
+            src={thumbnail}
+            alt={record.name}
+            draggable={false}
+            style={{
+              width: 32,
+              height: 32,
+              objectFit: 'cover',
+              objectPosition: record.media
+                ? `${record.media.focalPoint.x * 100}% ${record.media.focalPoint.y * 100}%`
+                : undefined,
+              borderRadius: 'var(--semi-border-radius-small)',
+            }}
+          />
+        ) : (
+          <div
+            style={{
+              width: 32,
+              height: 32,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              color: 'var(--semi-color-text-2)',
+              background: 'var(--semi-color-fill-0)',
+              borderRadius: 'var(--semi-border-radius-small)',
+            }}
+          >
+            <TypeIcon type={record.type} />
+          </div>
+        );
         if (!previewable) return content;
         return (
           <button
@@ -568,7 +796,11 @@ export default function ResourcesPage() {
             aria-label={`预览 ${record.name}`}
             onClick={() => void preview.handlePreview(toPreviewFile(record))}
             style={{
-              padding: 0, border: 'none', background: 'none', lineHeight: 0, cursor: 'pointer',
+              padding: 0,
+              border: 'none',
+              background: 'none',
+              lineHeight: 0,
+              cursor: 'pointer',
               borderRadius: 'var(--semi-border-radius-medium)',
               opacity: preview.previewLoadingId === String(record.id) ? 0.6 : 1,
             }}
@@ -580,40 +812,107 @@ export default function ResourcesPage() {
     },
     { title: '名称', dataIndex: 'name', minWidth: 240, render: renderEllipsis },
     {
-      title: '备注', dataIndex: 'remark', width: 200,
-      render: (v: string | null) => (v
-        ? <Typography.Text type="tertiary" ellipsis={{ showTooltip: true }} style={{ maxWidth: 180, display: 'block' }}>{v}</Typography.Text>
-        : EMPTY_PLACEHOLDER),
+      title: '备注',
+      dataIndex: 'remark',
+      width: 200,
+      render: (v: string | null) =>
+        v ? (
+          <Typography.Text type="tertiary" ellipsis={{ showTooltip: true }} style={{ maxWidth: 180, display: 'block' }}>
+            {v}
+          </Typography.Text>
+        ) : (
+          EMPTY_PLACEHOLDER
+        ),
     },
     {
-      title: '类型', dataIndex: 'type', width: 90,
-      render: (v: CmsResourceType) => <Tag size="small" color={TYPE_COLORS[v]}>{CMS_RESOURCE_TYPE_LABELS[v]}</Tag>,
+      title: '类型',
+      dataIndex: 'type',
+      width: 90,
+      render: (v: CmsResourceType) => (
+        <Tag size="small" color={TYPE_COLORS[v]}>
+          {CMS_RESOURCE_TYPE_LABELS[v]}
+        </Tag>
+      ),
     },
     {
-      title: '媒体信息', dataIndex: 'width', width: 160,
+      title: '媒体信息',
+      dataIndex: 'width',
+      width: 160,
       render: (_: number | null, record: CmsResource) => cmsResourceMediaSummary(record) || EMPTY_PLACEHOLDER,
     },
-    { title: '大小', dataIndex: 'size', width: 104, align: 'right', ...sortColumn('size'), render: (v: number) => formatBytes(v) },
     {
-      title: '引用数', dataIndex: 'refCount', width: 90, align: 'right',
-      render: (v: number | undefined) => (v ? <Tag size="small" color="blue">{v}</Tag> : <Tag size="small" color="grey">孤立</Tag>),
+      title: '大小',
+      dataIndex: 'size',
+      width: 104,
+      align: 'right',
+      ...sortColumn('size'),
+      render: (v: number) => formatBytes(v),
+    },
+    {
+      title: '引用数',
+      dataIndex: 'refCount',
+      width: 90,
+      align: 'right',
+      render: (v: number | undefined) =>
+        v ? (
+          <Tag size="small" color="blue">
+            {v}
+          </Tag>
+        ) : (
+          <Tag size="small" color="grey">
+            孤立
+          </Tag>
+        ),
     },
     { ...dateTimeColumn('上传时间', 'createdAt'), ...sortColumn('createdAt') },
     createOperationColumn<CmsResource>({
       width: 240,
       desktopInlineKeys: ['references', 'rename', 'delete'],
       actions: (record) => [
-        { key: 'media', label: '媒体处理', hidden: !['image', 'video', 'audio'].includes(record.type), onClick: () => setMediaTarget(record) },
-        { key: 'rights', label: '版本与授权', hidden: !canUpdate, onClick: () => rightsModal.openEdit({ id: record.id, resourceId: record.id, source: null, license: null, expiresAt: null, revoked: false, tags: [], alt: null }) },
+        {
+          key: 'media',
+          label: '媒体处理',
+          hidden: !['image', 'video', 'audio'].includes(record.type),
+          onClick: () => setMediaTarget(record),
+        },
+        {
+          key: 'rights',
+          label: '版本与授权',
+          hidden: !canUpdate,
+          onClick: () =>
+            rightsModal.openEdit({
+              id: record.id,
+              resourceId: record.id,
+              source: null,
+              license: null,
+              expiresAt: null,
+              revoked: false,
+              tags: [],
+              alt: null,
+            }),
+        },
         { key: 'references', label: '引用', onClick: () => setRefsTarget(record) },
-        ...(canUpdate ? [{
-          key: 'replace',
-          label: '替换',
-          onClick: () => { setReplaceTarget(record); replaceInputRef.current?.click(); },
-        }] : []),
-        ...(canUpdate && record.type === 'image' && record.fileId ? [{
-          key: 'crop', label: '裁剪', onClick: () => setCropTarget(record),
-        }] : []),
+        ...(canUpdate
+          ? [
+              {
+                key: 'replace',
+                label: '替换',
+                onClick: () => {
+                  setReplaceTarget(record);
+                  replaceInputRef.current?.click();
+                },
+              },
+            ]
+          : []),
+        ...(canUpdate && record.type === 'image' && record.fileId
+          ? [
+              {
+                key: 'crop',
+                label: '裁剪',
+                onClick: () => setCropTarget(record),
+              },
+            ]
+          : []),
         ...(canUpdate ? [{ key: 'rename', label: '编辑', onClick: () => setRenameTarget(record) }] : []),
         deleteAction({
           hidden: !canDelete,
@@ -636,14 +935,19 @@ export default function ResourcesPage() {
         style={{ flex: 1, minHeight: 0, overflow: 'hidden' }}
         showDetail={showListOnNarrow}
         onBack={() => setShowListOnNarrow(false)}
-        master={(
+        master={
           <>
             <MasterDetailLayout.Header
-              extra={(
+              extra={
                 <>
                   {canUpdate ? (
                     <Tooltip content="新建文件夹">
-                      <Button size="small" theme="borderless" icon={<FolderPlus size={15} />} onClick={folderModal.openCreate} />
+                      <Button
+                        size="small"
+                        theme="borderless"
+                        icon={<FolderPlus size={15} />}
+                        onClick={folderModal.openCreate}
+                      />
                     </Tooltip>
                   ) : null}
                   {selectedFolder && (canUpdate || canDelete) ? (
@@ -651,12 +955,14 @@ export default function ResourcesPage() {
                       trigger="click"
                       clickToHide
                       position="bottomRight"
-                      render={(
+                      render={
                         <Dropdown.Menu>
                           {canUpdate ? (
                             <Dropdown.Item
                               icon={<FolderPen size={14} />}
-                              onClick={() => { folderModal.openEdit(selectedFolder); }}
+                              onClick={() => {
+                                folderModal.openEdit(selectedFolder);
+                              }}
                             >
                               重命名文件夹
                             </Dropdown.Item>
@@ -679,62 +985,80 @@ export default function ResourcesPage() {
                             </Dropdown.Item>
                           ) : null}
                         </Dropdown.Menu>
-                      )}
+                      }
                     >
                       <Button size="small" theme="borderless" type="tertiary" icon={<MoreHorizontal size={16} />} />
                     </Dropdown>
                   ) : null}
                 </>
-              )}
+              }
             >
               <CmsSiteSelect value={siteId} onChange={handleSiteChange} width="100%" />
             </MasterDetailLayout.Header>
             <MasterDetailLayout.Body padding={8}>
-              {foldersQuery.isError ? <Empty title="文件夹加载失败" description="请刷新重试" /> : <Tree
-                treeData={[
-                  {
-                    key: 'all',
-                    label: '全部素材',
-                    icon: <LayoutGrid size={14} style={{ marginRight: 6, color: 'var(--semi-color-primary)' }} />,
-                    children: CMS_RESOURCE_TYPES.map((t) => ({
-                      key: `type:${t}`,
-                      label: CMS_RESOURCE_TYPE_LABELS[t],
-                      icon: <TypeTreeIcon type={t} />,
-                    })),
-                  },
-                  { key: '0', label: '根目录（未分类）', icon: <Inbox size={14} style={{ marginRight: 6, color: 'var(--semi-color-text-2)' }} /> },
-                  ...foldersToTree(foldersQuery.data ?? []),
-                ]}
-                value={submittedParams.type ? `type:${submittedParams.type}` : folderKey}
-                expandedKeys={expandedKeys}
-                onExpand={(keys) => setExpandedKeys((keys as (string | number)[]).map(String))}
-                renderLabel={renderFolderLabel}
-                // 树单选即范围唯一真相：类型节点按类型筛并回到全部；目录节点清空类型
-                onChange={(raw) => {
-                  const key = String(raw);
-                  if (key.startsWith('type:')) {
-                    const type = enumValueOf(CMS_RESOURCE_TYPES, key.slice('type:'.length));
-                    if (!type) return;
-                    setFolderKey('all');
-                    applySearch({ ...submittedParams, type });
-                  } else {
-                    setFolderKey(key);
-                    if (submittedParams.type === undefined) {
-                      setPage(1);
-                      setSelectedIds([]);
+              {foldersQuery.isError ? (
+                <Empty title="文件夹加载失败" description="请刷新重试" />
+              ) : (
+                <Tree
+                  treeData={[
+                    {
+                      key: 'all',
+                      label: '全部素材',
+                      icon: <LayoutGrid size={14} style={{ marginRight: 6, color: 'var(--semi-color-primary)' }} />,
+                      children: CMS_RESOURCE_TYPES.map((t) => ({
+                        key: `type:${t}`,
+                        label: CMS_RESOURCE_TYPE_LABELS[t],
+                        icon: <TypeTreeIcon type={t} />,
+                      })),
+                    },
+                    {
+                      key: '0',
+                      label: '根目录（未分类）',
+                      icon: <Inbox size={14} style={{ marginRight: 6, color: 'var(--semi-color-text-2)' }} />,
+                    },
+                    ...foldersToTree(foldersQuery.data ?? []),
+                  ]}
+                  value={submittedParams.type ? `type:${submittedParams.type}` : folderKey}
+                  expandedKeys={expandedKeys}
+                  onExpand={(keys) => setExpandedKeys((keys as (string | number)[]).map(String))}
+                  renderLabel={renderFolderLabel}
+                  // 树单选即范围唯一真相：类型节点按类型筛并回到全部；目录节点清空类型
+                  onChange={(raw) => {
+                    const key = String(raw);
+                    if (key.startsWith('type:')) {
+                      const type = enumValueOf(CMS_RESOURCE_TYPES, key.slice('type:'.length));
+                      if (!type) return;
+                      setFolderKey('all');
+                      applySearch({ ...submittedParams, type });
                     } else {
-                      applySearch({ ...submittedParams, type: undefined });
+                      setFolderKey(key);
+                      if (submittedParams.type === undefined) {
+                        setPage(1);
+                        setSelectedIds([]);
+                      } else {
+                        applySearch({ ...submittedParams, type: undefined });
+                      }
                     }
-                  }
-                  setShowListOnNarrow(true);
-                  setActiveTab('resources');
-                }}
-              />}
+                    setShowListOnNarrow(true);
+                    setActiveTab('resources');
+                  }}
+                />
+              )}
             </MasterDetailLayout.Body>
           </>
-        )}
-        detail={(
-          <div style={{ flex: 1, minWidth: 0, minHeight: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column', padding: '0 0 0 16px' }}>
+        }
+        detail={
+          <div
+            style={{
+              flex: 1,
+              minWidth: 0,
+              minHeight: 0,
+              overflow: 'hidden',
+              display: 'flex',
+              flexDirection: 'column',
+              padding: '0 0 0 16px',
+            }}
+          >
             {/* 页签栏固定，内容区独立滚动（同 ContentsPage）：矮窗口下表尾与分页不会被裁掉 */}
             <Tabs
               collapsible="auto"
@@ -750,25 +1074,35 @@ export default function ResourcesPage() {
               <TabPane tab="素材列表" itemKey="resources">
                 <ListSearchToolbar
                   keyword={<KeywordInput placeholder="搜索素材名称" {...bindKeyword('keyword')} width={200} />}
-                  filters={(
+                  filters={
                     <FilterSelect
                       placeholder="全部素材类型"
                       items={CMS_RESOURCE_TYPES.map((t) => ({ label: CMS_RESOURCE_TYPE_LABELS[t], value: t }))}
                       {...bind('type')}
                       width={140}
                     />
-                  )}
+                  }
                   onSearch={handleSearch}
                   onReset={handleReset}
-                  create={canUpload ? (
-                    <Button type="primary" icon={<Upload size={14} />} loading={uploadQueue.busy} disabled={siteId === undefined} onClick={() => fileInputRef.current?.click()}>
-                      上传素材
-                    </Button>
-                  ) : null}
-                  actions={(
+                  create={
+                    canUpload ? (
+                      <Button
+                        type="primary"
+                        icon={<Upload size={14} />}
+                        loading={uploadQueue.busy}
+                        disabled={siteId === undefined}
+                        onClick={() => fileInputRef.current?.click()}
+                      >
+                        上传素材
+                      </Button>
+                    ) : null
+                  }
+                  actions={
                     <>
                       {selectedIds.length > 0 && canDelete ? (
-                        <Button type="danger" onClick={() => handleDelete(selectedIds)}>批量删除（{selectedIds.length}）</Button>
+                        <Button type="danger" onClick={() => handleDelete(selectedIds)}>
+                          批量删除（{selectedIds.length}）
+                        </Button>
                       ) : null}
                       {selectedIds.length > 0 && canUpdate ? (
                         <Button icon={<Move size={14} />} onClick={() => setMoveModalVisible(true)}>
@@ -776,10 +1110,21 @@ export default function ResourcesPage() {
                         </Button>
                       ) : null}
                     </>
-                  )}
+                  }
                 />
-                <input ref={fileInputRef} type="file" multiple style={{ display: 'none' }} onChange={(e) => void handleUploadFile(e)} />
-                <input ref={replaceInputRef} type="file" style={{ display: 'none' }} onChange={(e) => void handleReplaceFile(e)} />
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  multiple
+                  style={{ display: 'none' }}
+                  onChange={(e) => void handleUploadFile(e)}
+                />
+                <input
+                  ref={replaceInputRef}
+                  type="file"
+                  style={{ display: 'none' }}
+                  onChange={(e) => void handleReplaceFile(e)}
+                />
                 <ConfigurableTable<CmsResource>
                   columns={columns}
                   onChange={(change) => changeSort(change, () => setPage(1))}
@@ -798,50 +1143,84 @@ export default function ResourcesPage() {
                 <SearchToolbar>
                   {siteId && canDelete ? (
                     <>
-                      <Button icon={<ShieldCheck size={14} />} onClick={() => void submitGovernance('scan', true)}>孤立扫描</Button>
-                      <Button type="danger" onClick={() => {
-                        confirmDelete({
-                          title: '清理全部孤立素材？',
-                          content: '任务会逐项复核完整引用后删除底层文件，支持取消与明细报告。',
-                          onOk: () => submitGovernance('cleanup', false),
-                        });
-                      }}>清理孤立素材</Button>
+                      <Button icon={<ShieldCheck size={14} />} onClick={() => void submitGovernance('scan', true)}>
+                        孤立扫描
+                      </Button>
+                      <Button
+                        type="danger"
+                        onClick={() => {
+                          confirmDelete({
+                            title: '清理全部孤立素材？',
+                            content: '任务会逐项复核完整引用后删除底层文件，支持取消与明细报告。',
+                            onOk: () => submitGovernance('cleanup', false),
+                          });
+                        }}
+                      >
+                        清理孤立素材
+                      </Button>
                     </>
                   ) : null}
                   {siteId && canUpdate ? (
-                    <Button onClick={() => {
-                      Modal.confirm({
-                        title: '重建素材引用索引？',
-                        content: '引用索引由内容写入时实时维护，一般无需重建。存量数据首次接入或怀疑索引漂移时使用。',
-                        onOk: () => submitRebuildRefs(),
-                      });
-                    }}>重建引用索引</Button>
+                    <Button
+                      onClick={() => {
+                        Modal.confirm({
+                          title: '重建素材引用索引？',
+                          content: '引用索引由内容写入时实时维护，一般无需重建。存量数据首次接入或怀疑索引漂移时使用。',
+                          onOk: () => submitRebuildRefs(),
+                        });
+                      }}
+                    >
+                      重建引用索引
+                    </Button>
                   ) : null}
-                  <DateRangeFilter placeholder={['治理开始时间', '治理结束时间']} value={governanceRange} onChange={setGovernanceRange} />
-                  {siteId ? <ExportButton entity="cms.resource-governance" permission="cms:resource:list" query={{
-                    siteId,
-                    ...formatDateTimeRangeForApi(governanceRange),
-                  }} label="导出治理报告" /> : null}
+                  <DateRangeFilter
+                    placeholder={['治理开始时间', '治理结束时间']}
+                    value={governanceRange}
+                    onChange={setGovernanceRange}
+                  />
+                  {siteId ? (
+                    <ExportButton
+                      entity="cms.resource-governance"
+                      permission="cms:resource:list"
+                      query={{
+                        siteId,
+                        ...formatDateTimeRangeForApi(governanceRange),
+                      }}
+                      label="导出治理报告"
+                    />
+                  ) : null}
                 </SearchToolbar>
-                {siteId ? <ConfigurableTable
-                  columns={[
-                    { title: '任务', dataIndex: 'title', width: 240 },
-                    { title: '进度', width: 190, render: (_: unknown, record) => <AsyncTaskProgress task={record} noteDisplay="tooltip" /> },
-                    {
-                      title: '结果',
-                      width: 220,
-                      render: (_: unknown, record) => record.result
-                        ? `孤立 ${Number(record.result.orphanCount ?? 0)} / 清理 ${Number(record.result.deletedCount ?? 0)}`
-                        : (record.errorMessage ?? EMPTY_PLACEHOLDER),
-                    },
-                    dateTimeColumn('提交时间', 'createdAt'),
-                  ]}
-                  {...listTableProps({ data: tasks, isFetching: tasksLoading, refetch: refreshTasks }, { empty: '暂无素材治理任务' })}
-                /> : <Empty description="请先选择站点后执行素材治理" style={{ padding: 48 }} />}
+                {siteId ? (
+                  <ConfigurableTable
+                    columns={[
+                      { title: '任务', dataIndex: 'title', width: 240 },
+                      {
+                        title: '进度',
+                        width: 190,
+                        render: (_: unknown, record) => <AsyncTaskProgress task={record} noteDisplay="tooltip" />,
+                      },
+                      {
+                        title: '结果',
+                        width: 220,
+                        render: (_: unknown, record) =>
+                          record.result
+                            ? `孤立 ${Number(record.result.orphanCount ?? 0)} / 清理 ${Number(record.result.deletedCount ?? 0)}`
+                            : (record.errorMessage ?? EMPTY_PLACEHOLDER),
+                      },
+                      dateTimeColumn('提交时间', 'createdAt'),
+                    ]}
+                    {...listTableProps(
+                      { data: tasks, isFetching: tasksLoading, refetch: refreshTasks },
+                      { empty: '暂无素材治理任务' },
+                    )}
+                  />
+                ) : (
+                  <Empty description="请先选择站点后执行素材治理" style={{ padding: 48 }} />
+                )}
               </TabPane>
             </Tabs>
           </div>
-        )}
+        }
       />
 
       <Modal
@@ -870,7 +1249,12 @@ export default function ResourcesPage() {
                 defaultExpandAll
               />
               <div style={{ marginTop: 16 }}>
-                <ModalFooter onCancel={() => setMoveModalVisible(false)} onOk={() => formApi.submitForm()} okText="移动" loading={moveMutation.isPending} />
+                <ModalFooter
+                  onCancel={() => setMoveModalVisible(false)}
+                  onOk={() => formApi.submitForm()}
+                  okText="移动"
+                  loading={moveMutation.isPending}
+                />
               </div>
             </>
           )}
@@ -893,17 +1277,30 @@ export default function ResourcesPage() {
             labelWidth={80}
             initValues={{ name: renameTarget.name, remark: renameTarget.remark ?? '' }}
             onSubmit={async (values: { name: string; remark: string }) => {
-              await updateMutation.mutateAsync({ params: { id: renameTarget.id }, body: { name: values.name, remark: values.remark || null } });
+              await updateMutation.mutateAsync({
+                params: { id: renameTarget.id },
+                body: { name: values.name, remark: values.remark || null },
+              });
               Toast.success('已保存');
               setRenameTarget(null);
             }}
           >
             {({ formApi }) => (
               <>
-                <Form.Input field="name" label="名称" rules={[{ required: true, message: '请输入素材名称' }]} maxLength={255} />
+                <Form.Input
+                  field="name"
+                  label="名称"
+                  rules={[{ required: true, message: '请输入素材名称' }]}
+                  maxLength={255}
+                />
                 <Form.Input field="remark" label="备注" maxLength={200} />
                 <div style={{ marginTop: 8, paddingBottom: 12 }}>
-                  <ModalFooter onCancel={() => setRenameTarget(null)} onOk={() => formApi.submitForm()} okText="保存" loading={updateMutation.isPending} />
+                  <ModalFooter
+                    onCancel={() => setRenameTarget(null)}
+                    onOk={() => formApi.submitForm()}
+                    okText="保存"
+                    loading={updateMutation.isPending}
+                  />
                 </div>
               </>
             )}
@@ -912,7 +1309,12 @@ export default function ResourcesPage() {
       </AppModal>
 
       <EditFormModal modal={folderModal} title={folderModal.isEdit ? '编辑素材文件夹' : '新建素材文件夹'} width={480}>
-        <Form.Input field="name" label="名称" maxLength={100} rules={[{ required: true, message: '请输入文件夹名称' }]} />
+        <Form.Input
+          field="name"
+          label="名称"
+          maxLength={100}
+          rules={[{ required: true, message: '请输入文件夹名称' }]}
+        />
         <Form.TreeSelect
           field="parentId"
           label="父文件夹"
@@ -925,7 +1327,9 @@ export default function ResourcesPage() {
       <CropModal resource={cropTarget} onClose={() => setCropTarget(null)} />
       <FilePreviewLayer preview={preview} />
       {mediaTarget ? <CmsMediaProcessingSheet resource={mediaTarget} onClose={() => setMediaTarget(null)} /> : null}
-      <EditFormSheet modal={rightsModal} width={760} title="素材版本与授权"><AssetRightsFields resourceId={rightsModal.editing?.id} /></EditFormSheet>
+      <EditFormSheet modal={rightsModal} width={760} title="素材版本与授权">
+        <AssetRightsFields resourceId={rightsModal.editing?.id} />
+      </EditFormSheet>
       <ReferencesModal resource={refsTarget} onClose={() => setRefsTarget(null)} />
     </div>
   );

@@ -9,7 +9,11 @@ interface PaymentCapabilityNoticeProps {
 }
 
 /** Shared empty state for forms whose selected app has no effective payment capability. */
-export function PaymentCapabilityNotice({ visible, operationLabel, capabilities }: Readonly<PaymentCapabilityNoticeProps>) {
+export function PaymentCapabilityNotice({
+  visible,
+  operationLabel,
+  capabilities,
+}: Readonly<PaymentCapabilityNoticeProps>) {
   if (!visible) return null;
   const reason = paymentCapabilityReason(capabilities);
   const description = reason

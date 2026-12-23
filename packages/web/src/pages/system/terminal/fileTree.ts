@@ -91,10 +91,15 @@ export type FsDialogState =
 
 export function fsDialogTitle(mode: FsDialogState['mode'] | undefined): string {
   switch (mode) {
-    case 'createDir': return '新建文件夹';
-    case 'createFile': return '新建文件';
-    case 'rename': return '重命名';
-    case 'chmod': return '修改权限（八进制）';
-    default: return '';
+    case 'createDir':
+      return '新建文件夹';
+    case 'createFile':
+      return '新建文件';
+    case 'rename':
+      return '重命名';
+    case 'chmod':
+      return '修改权限（八进制）';
+    default:
+      return '';
   }
 }

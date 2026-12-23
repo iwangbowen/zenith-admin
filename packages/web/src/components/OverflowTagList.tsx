@@ -59,12 +59,16 @@ export default function OverflowTagList({
       role={onClick ? 'button' : undefined}
       tabIndex={onClick ? 0 : undefined}
       onClick={onClick}
-      onKeyDown={onClick ? (event) => {
-        if (event.key === 'Enter' || event.key === ' ') {
-          event.preventDefault();
-          onClick();
-        }
-      } : undefined}
+      onKeyDown={
+        onClick
+          ? (event) => {
+              if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault();
+                onClick();
+              }
+            }
+          : undefined
+      }
     >
       {maxTagCount != null ? (
         // TagGroup 的 size 只认 small / large，default 走不传；tagKey 只接受 string | number
@@ -86,16 +90,21 @@ export default function OverflowTagList({
           renderMode="collapse"
           style={{ width: contentWidth, maxWidth: '100%', minWidth: 0 }}
           visibleItemRenderer={(item) => (
-            <Tag key={item.key} size={tagSize} color={item.color ?? tagColor} style={{ flex: '0 0 auto', marginRight: 4 }}>
+            <Tag
+              key={item.key}
+              size={tagSize}
+              color={item.color ?? tagColor}
+              style={{ flex: '0 0 auto', marginRight: 4 }}
+            >
               {item.label}
             </Tag>
           )}
-          overflowRenderer={(overflowItems) => (
+          overflowRenderer={(overflowItems) =>
             overflowItems.length > 0 ? (
               <Popover
                 position="bottomLeft"
                 trigger={popoverTrigger}
-                content={(
+                content={
                   <Space spacing={4} wrap style={{ maxWidth: popoverWidth }}>
                     {overflowItems.map((item) => (
                       <Tag key={item.key} size={tagSize} color={item.color ?? tagColor}>
@@ -103,14 +112,14 @@ export default function OverflowTagList({
                       </Tag>
                     ))}
                   </Space>
-                )}
+                }
               >
                 <Tag size={tagSize} color="grey" style={{ flex: '0 0 auto', cursor: 'pointer' }}>
                   +{overflowItems.length}
                 </Tag>
               </Popover>
             ) : null
-          )}
+          }
         />
       )}
     </div>

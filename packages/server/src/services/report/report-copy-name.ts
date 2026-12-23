@@ -1,10 +1,5 @@
-export function buildReportCopyName(
-  baseName: string,
-  existingNames: ReadonlySet<string>,
-): string {
-  const normalized = new Set(
-    [...existingNames].map((name) => name.trim().toLowerCase()),
-  );
+export function buildReportCopyName(baseName: string, existingNames: ReadonlySet<string>): string {
+  const normalized = new Set([...existingNames].map((name) => name.trim().toLowerCase()));
   const base = baseName.trim() || '未命名副本';
   const direct = `${base} 副本`;
   if (!normalized.has(direct.toLowerCase())) return direct;

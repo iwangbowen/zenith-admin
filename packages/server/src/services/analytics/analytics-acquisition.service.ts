@@ -55,8 +55,13 @@ export async function getAcquisitionReport(input: AcquisitionQuery): Promise<Ana
 
   const dimExpr = breakdownValueSql(dimension);
   const now = new Date();
-  const where = buildWhere(gte(userEvents.createdAt, start), lt(userEvents.createdAt, now),
-    isNotNull(userEvents.distinctId), ...analyticsEventScopeFilters(input), analyticsEventScope())!;
+  const where = buildWhere(
+    gte(userEvents.createdAt, start),
+    lt(userEvents.createdAt, now),
+    isNotNull(userEvents.distinctId),
+    ...analyticsEventScopeFilters(input),
+    analyticsEventScope(),
+  )!;
   const startParam = sql`${start.toISOString()}::timestamptz`;
   const touchOrder = model === 'first_touch' ? sql`ASC` : sql`DESC`;
   const conversionCondition = conversionEvent ? eq(userEvents.eventName, conversionEvent) : sql`FALSE`;
@@ -110,14 +115,25 @@ export async function getAcquisitionReport(input: AcquisitionQuery): Promise<Ana
     SELECT dim_value, SUM(users)::int AS users, SUM(new_users)::int AS new_users,
            SUM(sessions)::int AS sessions, SUM(conversions)::int AS conversions
     FROM bounded GROUP BY dim_value ORDER BY (dim_value = '__other__'), SUM(users) DESC, dim_value
-  `)) as unknown as Array<{ dim_value: string; users: number; new_users: number; sessions: number; conversions: number }>;
+  `)) as unknown as Array<{
+    dim_value: string;
+    users: number;
+    new_users: number;
+    sessions: number;
+    conversions: number;
+  }>;
 
   const list: AnalyticsAcquisitionRow[] = rows.map((r) => {
     const users = Number(r.users ?? 0);
     const conversions = Number(r.conversions ?? 0);
     return {
       key: r.dim_value ?? '',
-      label: r.dim_value === noTouch ? '无可归因触点' : r.dim_value === '__other__' ? '其他' : labelOf(dimension, r.dim_value ?? ''),
+      label:
+        r.dim_value === noTouch
+          ? '无可归因触点'
+          : r.dim_value === '__other__'
+            ? '其他'
+            : labelOf(dimension, r.dim_value ?? ''),
       users,
       newUsers: Number(r.new_users ?? 0),
       sessions: Number(r.sessions ?? 0),

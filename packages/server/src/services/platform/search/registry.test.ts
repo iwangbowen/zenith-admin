@@ -32,7 +32,11 @@ describe('global search adapter registry', () => {
   });
 
   it('requires every registered adapter to declare a discovery permission', () => {
-    expect(globalSearchAdapters.every((adapter) => adapter.permissions === 'authenticated' || adapter.permissions.length > 0)).toBe(true);
+    expect(
+      globalSearchAdapters.every(
+        (adapter) => adapter.permissions === 'authenticated' || adapter.permissions.length > 0,
+      ),
+    ).toBe(true);
   });
 
   it('keeps successful results when one authorized adapter fails', async () => {
@@ -41,7 +45,9 @@ describe('global search adapter registry', () => {
       undefined,
       [
         adapter('user', async () => [item('user', '1')]),
-        adapter('member', async () => { throw new Error('simulated adapter failure'); }),
+        adapter('member', async () => {
+          throw new Error('simulated adapter failure');
+        }),
         adapter('order', async () => [item('order', '3')]),
       ],
       50,
@@ -54,10 +60,12 @@ describe('global search adapter registry', () => {
   it('times out a slow adapter without appending its late result', async () => {
     const slow = Promise.withResolvers<ReturnType<typeof item>[]>();
     try {
-      const result = await runGlobalSearch({ q: 'QA', limit: 5 }, undefined, [
-        adapter('user', async () => [item('user', '1')]),
-        adapter('file', () => slow.promise),
-      ], 5);
+      const result = await runGlobalSearch(
+        { q: 'QA', limit: 5 },
+        undefined,
+        [adapter('user', async () => [item('user', '1')]), adapter('file', () => slow.promise)],
+        5,
+      );
 
       expect(result.results.map((row) => row.id)).toEqual(['1']);
       expect(result.failedTypes).toEqual(['file']);
@@ -70,10 +78,12 @@ describe('global search adapter registry', () => {
     const blockers: Array<() => void> = [];
     const block = () => new Promise<never[]>((resolve) => blockers.push(() => resolve([])));
     const search = vi.fn().mockResolvedValue([item('user', 'expired')]);
-    const result = await runGlobalSearch({ q: 'QA', limit: 5 }, undefined, [
-      ...Array.from({ length: 6 }, () => adapter('user', block)),
-      adapter('user', search),
-    ], 10);
+    const result = await runGlobalSearch(
+      { q: 'QA', limit: 5 },
+      undefined,
+      [...Array.from({ length: 6 }, () => adapter('user', block)), adapter('user', search)],
+      10,
+    );
     try {
       expect(blockers).toHaveLength(6);
       expect(result.failedTypes).toHaveLength(7);
@@ -96,9 +106,17 @@ describe('global search adapter registry', () => {
   });
 
   it.each([
-    ['iot-device', 'iot'], ['iot-alarm', 'iot'], ['member', 'member'], ['order', 'payment'],
-    ['workflow', 'workflow'], ['file', 'drive'], ['cms-content', 'cms'], ['wiki-document', 'wiki'],
-    ['chat-message', 'chat'], ['report-dashboard', 'report'], ['report-dataset', 'report'],
+    ['iot-device', 'iot'],
+    ['iot-alarm', 'iot'],
+    ['member', 'member'],
+    ['order', 'payment'],
+    ['workflow', 'workflow'],
+    ['file', 'drive'],
+    ['cms-content', 'cms'],
+    ['wiki-document', 'wiki'],
+    ['chat-message', 'chat'],
+    ['report-dashboard', 'report'],
+    ['report-dataset', 'report'],
     ['ai-knowledge-base', 'ai'],
   ] as const)('skips unlicensed %s searches before querying business data', async (type, feature) => {
     vi.mocked(isFeatureEnabled).mockResolvedValue(false);
@@ -125,7 +143,8 @@ describe('global search adapter registry', () => {
   });
 
   it.each(['user', 'announcement', 'biz-leave', 'async-task', 'operation-log', 'exception-log'] as const)(
-    'keeps core %s search available without a License', async (type) => {
+    'keeps core %s search available without a License',
+    async (type) => {
       vi.mocked(isFeatureEnabled).mockResolvedValue(false);
       const search = vi.fn().mockResolvedValue([item(type, 'core')]);
       const result = await runGlobalSearch({ q: 'core', limit: 5 }, undefined, [adapter(type, search)]);
@@ -151,10 +170,12 @@ describe('global search adapter registry', () => {
 
   it('keeps other results when permission lookup itself fails', async () => {
     vi.mocked(hasPermission).mockRejectedValueOnce(new Error('permission store unavailable'));
-    const result = await runGlobalSearch({ q: 'QA', limit: 5 }, undefined, [
-      adapter('user', async () => [item('user', '1')]),
-      adapter('member', async () => [item('member', '2')]),
-    ], 50);
+    const result = await runGlobalSearch(
+      { q: 'QA', limit: 5 },
+      undefined,
+      [adapter('user', async () => [item('user', '1')]), adapter('member', async () => [item('member', '2')])],
+      50,
+    );
 
     expect(result.results.map((row) => row.id)).toEqual(['2']);
     expect(result.failedTypes).toEqual(['user']);

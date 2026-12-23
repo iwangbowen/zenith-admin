@@ -8,7 +8,12 @@ import type { WorkflowFormField } from '@zenith/shared/workflow';
 import { usePinyinReady } from '@/hooks/usePinyinReady';
 import { textMatches } from '@/utils/pinyin';
 import { FORM_FIELD_TYPE_GROUPS, type FormFieldTypeInfo } from '../form-types';
-import { loadFieldTemplates, removeFieldTemplate, FIELD_TEMPLATES_CHANGED_EVENT, type FieldTemplateEntry } from '../form-field-templates';
+import {
+  loadFieldTemplates,
+  removeFieldTemplate,
+  FIELD_TEMPLATES_CHANGED_EVENT,
+  type FieldTemplateEntry,
+} from '../form-field-templates';
 
 interface FieldPaletteProps {
   onAddField: (type: FormFieldTypeInfo['type']) => void;
@@ -34,16 +39,15 @@ export default function FieldPalette({ onAddField, onAddTemplateField }: Readonl
   // 候选不过几十项，逐次渲染重算即可；词典就绪（usePinyinReady 触发的重渲染）自然补上拼音命中。
   const groups = !normalizedKeyword
     ? FORM_FIELD_TYPE_GROUPS
-    : FORM_FIELD_TYPE_GROUPS
-      .map((group) => ({
+    : FORM_FIELD_TYPE_GROUPS.map((group) => ({
         ...group,
-        types: group.types.filter((info) =>
-          textMatches(info.label, normalizedKeyword)
-          || textMatches(info.type, normalizedKeyword)
-          || textMatches(info.description ?? '', normalizedKeyword),
+        types: group.types.filter(
+          (info) =>
+            textMatches(info.label, normalizedKeyword) ||
+            textMatches(info.type, normalizedKeyword) ||
+            textMatches(info.description ?? '', normalizedKeyword),
         ),
-      }))
-      .filter((group) => group.types.length > 0);
+      })).filter((group) => group.types.length > 0);
 
   const visibleTemplates = !normalizedKeyword
     ? myTemplates
@@ -76,7 +80,12 @@ export default function FieldPalette({ onAddField, onAddTemplateField }: Readonl
                   <BookmarkPlus size={16} />
                   <span>{tpl.name}</span>
                 </button>
-                <Popconfirm title={`删除模板「${tpl.name}」？`} okText="删除" cancelText="取消" onConfirm={() => removeFieldTemplate(tpl.id)}>
+                <Popconfirm
+                  title={`删除模板「${tpl.name}」？`}
+                  okText="删除"
+                  cancelText="取消"
+                  onConfirm={() => removeFieldTemplate(tpl.id)}
+                >
                   <button type="button" className="fd-form-palette__tpl-del" title="删除模板">
                     <X size={11} />
                   </button>
@@ -86,13 +95,13 @@ export default function FieldPalette({ onAddField, onAddTemplateField }: Readonl
           </div>
         </div>
       )}
-      {groups.map(group => (
+      {groups.map((group) => (
         <div key={group.label} className="fd-form-palette__group">
           <Typography.Text type="tertiary" size="small" style={{ display: 'block', marginBottom: 8, fontWeight: 600 }}>
             {group.label}
           </Typography.Text>
           <div className="fd-form-palette__grid">
-            {group.types.map(info => (
+            {group.types.map((info) => (
               <button
                 key={info.type}
                 type="button"
@@ -113,7 +122,9 @@ export default function FieldPalette({ onAddField, onAddTemplateField }: Readonl
         </div>
       ))}
       {groups.length === 0 && (
-        <Typography.Text type="tertiary" size="small">未找到匹配控件</Typography.Text>
+        <Typography.Text type="tertiary" size="small">
+          未找到匹配控件
+        </Typography.Text>
       )}
     </div>
   );

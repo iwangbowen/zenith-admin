@@ -1,6 +1,12 @@
 import { sqlMonitorContract } from '@zenith/shared/platform';
 import { mock } from '@/mocks/utils/contract';
-import { sqlMonitorHistory, sqlMonitorLocks, sqlMonitorQueries, sqlMonitorSessions, getSqlMonitorOverview } from '@/mocks/data/sql-monitor';
+import {
+  sqlMonitorHistory,
+  sqlMonitorLocks,
+  sqlMonitorQueries,
+  sqlMonitorSessions,
+  getSqlMonitorOverview,
+} from '@/mocks/data/sql-monitor';
 
 export const sqlMonitorHandlers = [
   mock(sqlMonitorContract.overview, ({ ok }) => ok(getSqlMonitorOverview(), 'success')),
@@ -9,7 +15,10 @@ export const sqlMonitorHandlers = [
     const keyword = query.keyword?.trim().toLowerCase();
     const direction = query.sortOrder === 'asc' ? 1 : -1;
     const list = [...sqlMonitorQueries]
-      .filter((item) => !keyword || item.queryId.toLowerCase().includes(keyword) || item.query?.toLowerCase().includes(keyword))
+      .filter(
+        (item) =>
+          !keyword || item.queryId.toLowerCase().includes(keyword) || item.query?.toLowerCase().includes(keyword),
+      )
       .sort((a, b) => {
         const sort = query.sort ?? 'totalMs';
         return direction * (a[sort] - b[sort]) || a.queryId.localeCompare(b.queryId, 'en', { numeric: true });
@@ -21,13 +30,20 @@ export const sqlMonitorHandlers = [
   mock(sqlMonitorContract.sessions, ({ ok }) => ok({ list: sqlMonitorSessions }, 'success')),
   mock(sqlMonitorContract.locks, ({ ok }) => ok({ list: sqlMonitorLocks }, 'success')),
 
-  mock(sqlMonitorContract.history, ({ ok }) => ok({
-    stats: { available: true, reason: null },
-    points: sqlMonitorHistory,
-  }, 'success')),
+  mock(sqlMonitorContract.history, ({ ok }) =>
+    ok(
+      {
+        stats: { available: true, reason: null },
+        points: sqlMonitorHistory,
+      },
+      'success',
+    ),
+  ),
 
   mock(sqlMonitorContract.sessionAction, ({ body, ok }) => {
-    const session = sqlMonitorSessions.find((item) => item.pid === body.pid && item.backendStartToken === body.backendStartToken);
+    const session = sqlMonitorSessions.find(
+      (item) => item.pid === body.pid && item.backendStartToken === body.backendStartToken,
+    );
     if (!session) {
       return ok({ ok: false, message: '会话不存在或已发生变化' }, '会话不存在或已发生变化');
     }

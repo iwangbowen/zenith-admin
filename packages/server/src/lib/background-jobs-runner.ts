@@ -81,12 +81,25 @@ export async function runBackgroundJobModules(
     for (let attempt = 1; attempt <= maxAttempts; attempt++) {
       try {
         await runOnce(module, moduleTimeoutMs);
-        return { name: module.name, critical: module.critical ?? false, ok: true, attempts: attempt, durationMs: Date.now() - startedAt };
+        return {
+          name: module.name,
+          critical: module.critical ?? false,
+          ok: true,
+          attempts: attempt,
+          durationMs: Date.now() - startedAt,
+        };
       } catch (err) {
         lastError = err instanceof Error ? err.message : String(err);
       }
     }
-    return { name: module.name, critical: module.critical ?? false, ok: false, attempts: maxAttempts, durationMs: Date.now() - startedAt, error: lastError };
+    return {
+      name: module.name,
+      critical: module.critical ?? false,
+      ok: false,
+      attempts: maxAttempts,
+      durationMs: Date.now() - startedAt,
+      error: lastError,
+    };
   };
 
   for (const module of modules) {

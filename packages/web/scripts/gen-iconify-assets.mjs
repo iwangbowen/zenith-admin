@@ -46,9 +46,15 @@ expected.set(manifestPath, renderManifest({ fileIcons, monoIcons, sources }));
 expected.set(monoModulePath, renderMonoModule(monoIcons));
 
 const stale = fs.existsSync(fileIconsDir)
-  ? fs.readdirSync(fileIconsDir).filter((f) => f.endsWith('.svg')).map((f) => path.join(fileIconsDir, f)).filter((p) => !expected.has(p))
+  ? fs
+      .readdirSync(fileIconsDir)
+      .filter((f) => f.endsWith('.svg'))
+      .map((f) => path.join(fileIconsDir, f))
+      .filter((p) => !expected.has(p))
   : [];
-const changed = [...expected].filter(([file, content]) => !fs.existsSync(file) || fs.readFileSync(file, 'utf8') !== content);
+const changed = [...expected].filter(
+  ([file, content]) => !fs.existsSync(file) || fs.readFileSync(file, 'utf8') !== content,
+);
 
 if (checkOnly) {
   if (changed.length === 0 && stale.length === 0) {
@@ -65,4 +71,6 @@ fs.mkdirSync(fileIconsDir, { recursive: true });
 fs.mkdirSync(path.dirname(monoModulePath), { recursive: true });
 for (const [file, content] of changed) fs.writeFileSync(file, content, 'utf8');
 for (const file of stale) fs.unlinkSync(file);
-console.log(`✔ 生成 ${fileIcons.size} 个文件图标、${monoIcons.size} 个单色图标（更新 ${changed.length} 个文件，删除 ${stale.length} 个）`);
+console.log(
+  `✔ 生成 ${fileIcons.size} 个文件图标、${monoIcons.size} 个单色图标（更新 ${changed.length} 个文件，删除 ${stale.length} 个）`,
+);

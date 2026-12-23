@@ -1,9 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { HTTPException } from 'hono/http-exception';
-import {
-  assertReportFillRecordRevision,
-  isReportFillRecordActionAllowed,
-} from './report-fill-state';
+import { assertReportFillRecordRevision, isReportFillRecordActionAllowed } from './report-fill-state';
 
 describe('report fill state machine', () => {
   it('allows only valid lifecycle actions', () => {

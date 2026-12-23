@@ -60,6 +60,9 @@ describe('事务内禁止读取运行时设置', () => {
     }
     // 扫描器自检：仓库里事务用法众多，扫不到说明路径或正则失效
     expect(scanned).toBeGreaterThan(50);
-    expect(violations, '在事务外读取设置并以参数传入（见 drive-upload.service appendVersion 的 settings 形参）').toEqual([]);
+    expect(
+      violations,
+      '在事务外读取设置并以参数传入（见 drive-upload.service appendVersion 的 settings 形参）',
+    ).toEqual([]);
   });
 });

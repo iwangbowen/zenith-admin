@@ -49,23 +49,15 @@ export default function FillEntryPage() {
   const updateMutation = useUpdateReportFillRecord();
   const submitMutation = useSubmitReportFillRecord();
 
-  const template = useMemo(
-    () => (lookupQuery.data ?? []).find((item) => item.code === code),
-    [code, lookupQuery.data],
-  );
+  const template = useMemo(() => (lookupQuery.data ?? []).find((item) => item.code === code), [code, lookupQuery.data]);
   const record = savedRecord ?? detailQuery.data;
-  const recordTemplate = record
-    ? (lookupQuery.data ?? []).find((item) => item.id === record.templateId)
-    : undefined;
+  const recordTemplate = record ? (lookupQuery.data ?? []).find((item) => item.id === record.templateId) : undefined;
   const codeMismatch = Boolean(recordTemplate && recordTemplate.code !== code);
   const schema = record?.templateSchemaSnapshot ?? template?.publishedSchema;
   const editable = record ? canRunFillRecordAction(record, 'edit') : Boolean(template);
-  const canSave = editable && hasPermission(
-    record ? 'report:fill:record:update' : 'report:fill:record:create',
-  );
-  const canSubmit = editable
-    && hasPermission('report:fill:record:submit')
-    && (!record || canRunFillRecordAction(record, 'submit'));
+  const canSave = editable && hasPermission(record ? 'report:fill:record:update' : 'report:fill:record:create');
+  const canSubmit =
+    editable && hasPermission('report:fill:record:submit') && (!record || canRunFillRecordAction(record, 'submit'));
   const pending = createMutation.isPending || updateMutation.isPending || submitMutation.isPending;
 
   async function collectValues(): Promise<Record<string, unknown> | null> {
@@ -102,9 +94,9 @@ export default function FillEntryPage() {
       setSavedRecord(next);
       Toast.success('草稿已保存');
     } catch (error) {
-      setOperationError(isRevisionConflict(error)
-        ? '保存冲突：记录已在其他窗口被更新，请返回列表后重新打开。'
-        : getErrorMessage(error));
+      setOperationError(
+        isRevisionConflict(error) ? '保存冲突：记录已在其他窗口被更新，请返回列表后重新打开。' : getErrorMessage(error),
+      );
     }
   }
 
@@ -112,19 +104,17 @@ export default function FillEntryPage() {
     try {
       const values = await collectValues();
       if (!values) return;
-      const submitted = await submitFillEntryValues(
-        values,
-        persistDraft,
-        (id, expectedRevision) => submitMutation.mutateAsync({
+      const submitted = await submitFillEntryValues(values, persistDraft, (id, expectedRevision) =>
+        submitMutation.mutateAsync({
           params: { id },
           body: { expectedRevision },
         }),
       );
       setSavedRecord(submitted);
     } catch (error) {
-      setOperationError(isRevisionConflict(error)
-        ? '提交冲突：记录状态已变化，请返回列表刷新后重试。'
-        : getErrorMessage(error));
+      setOperationError(
+        isRevisionConflict(error) ? '提交冲突：记录状态已变化，请返回列表刷新后重试。' : getErrorMessage(error),
+      );
     }
   }
 
@@ -137,7 +127,9 @@ export default function FillEntryPage() {
           title="无法打开填报"
           description={codeMismatch ? '记录与当前模板地址不匹配。' : '填报地址参数无效。'}
         />
-        <Button icon={<ArrowLeft size={14} />} onClick={() => void navigate({ href: '/report/fill-records' })}>返回填报记录</Button>
+        <Button icon={<ArrowLeft size={14} />} onClick={() => void navigate({ href: '/report/fill-records' })}>
+          返回填报记录
+        </Button>
       </div>
     );
   }
@@ -156,7 +148,9 @@ export default function FillEntryPage() {
           title="填报不可用"
           description={queryError?.message || '模板不存在、未发布、已下线，或记录不属于当前用户。'}
         />
-        <Button icon={<ArrowLeft size={14} />} onClick={() => void navigate({ href: '/report/fill-records' })}>返回填报记录</Button>
+        <Button icon={<ArrowLeft size={14} />} onClick={() => void navigate({ href: '/report/fill-records' })}>
+          返回填报记录
+        </Button>
       </div>
     );
   }
@@ -184,12 +178,7 @@ export default function FillEntryPage() {
         {!submitted && (
           <Space>
             {canSave && (
-              <Button
-                icon={<Save size={14} />}
-                loading={pending}
-                disabled={pending}
-                onClick={() => void handleSave()}
-              >
+              <Button icon={<Save size={14} />} loading={pending} disabled={pending} onClick={() => void handleSave()}>
                 保存草稿
               </Button>
             )}
@@ -208,14 +197,7 @@ export default function FillEntryPage() {
         )}
       </div>
 
-      {operationError && (
-        <Banner
-          type="danger"
-          closeIcon={null}
-          title="操作失败"
-          description={operationError}
-        />
-      )}
+      {operationError && <Banner type="danger" closeIcon={null} title="操作失败" description={operationError} />}
       {submitted && (
         <div>
           <Banner
@@ -242,9 +224,11 @@ export default function FillEntryPage() {
           data={[
             {
               key: '状态',
-              value: <Tag color={record.status === 'approved' ? 'green' : record.status === 'rejected' ? 'red' : 'blue'}>
-                {REPORT_FILL_RECORD_STATUS_LABELS[record.status]}
-              </Tag>,
+              value: (
+                <Tag color={record.status === 'approved' ? 'green' : record.status === 'rejected' ? 'red' : 'blue'}>
+                  {REPORT_FILL_RECORD_STATUS_LABELS[record.status]}
+                </Tag>
+              ),
             },
             { key: '创建时间', value: formatDateTime(record.createdAt) },
             { key: '更新时间', value: formatDateTime(record.updatedAt) },
@@ -260,7 +244,9 @@ export default function FillEntryPage() {
           key={`${record?.id ?? template?.id}-${record?.revision ?? template?.revision}`}
           fields={schema?.fields ?? []}
           initValues={record?.data ?? {}}
-          getFormApi={(api) => { formApi.current = api; }}
+          getFormApi={(api) => {
+            formApi.current = api;
+          }}
           readOnly={!editable || Boolean(submitted)}
           settings={schema?.settings}
         />

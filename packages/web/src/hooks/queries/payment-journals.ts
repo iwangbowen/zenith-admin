@@ -12,9 +12,11 @@ export const paymentLedgerAccountKeys = {
   lists: contractKey(paymentJournalContract.accounts),
   list: (params: PaymentLedgerAccountListParams) => contractKey(paymentJournalContract.accounts, { query: params }),
   activeReservations: contractKey(paymentJournalContract.activeReservation),
-  activeReservation: (accountId: number | undefined) => contractKey(paymentJournalContract.activeReservation, { params: { id: accountId ?? 0 } }),
+  activeReservation: (accountId: number | undefined) =>
+    contractKey(paymentJournalContract.activeReservation, { params: { id: accountId ?? 0 } }),
   balances: contractKey(paymentJournalContract.accountBalance),
-  balance: (accountId: number | undefined) => contractKey(paymentJournalContract.accountBalance, { params: { id: accountId ?? 0 } }),
+  balance: (accountId: number | undefined) =>
+    contractKey(paymentJournalContract.accountBalance, { params: { id: accountId ?? 0 } }),
 };
 
 export const paymentJournalKeys = {
@@ -26,11 +28,16 @@ export const paymentJournalKeys = {
 
 export const paymentFundReservationKeys = {
   lists: contractKey(paymentJournalContract.reservations),
-  list: (params: PaymentFundReservationListParams) => contractKey(paymentJournalContract.reservations, { query: params }),
+  list: (params: PaymentFundReservationListParams) =>
+    contractKey(paymentJournalContract.reservations, { query: params }),
 };
 
 export function usePaymentLedgerAccountList(params: PaymentLedgerAccountListParams, enabled = true) {
-  return useApiQuery(paymentJournalContract.accounts, { query: params }, { placeholderData: keepPreviousData, enabled });
+  return useApiQuery(
+    paymentJournalContract.accounts,
+    { query: params },
+    { placeholderData: keepPreviousData, enabled },
+  );
 }
 
 export function useCreatePaymentLedgerAccount() {
@@ -40,11 +47,19 @@ export function useCreatePaymentLedgerAccount() {
 }
 
 export function usePaymentActiveReservationAmount(accountId: number | undefined, enabled = true) {
-  return useApiQuery(paymentJournalContract.activeReservation, { params: { id: accountId ?? 0 } }, { enabled: enabled && accountId !== undefined });
+  return useApiQuery(
+    paymentJournalContract.activeReservation,
+    { params: { id: accountId ?? 0 } },
+    { enabled: enabled && accountId !== undefined },
+  );
 }
 
 export function usePaymentLedgerAccountBalance(accountId: number | undefined, enabled = true) {
-  return useApiQuery(paymentJournalContract.accountBalance, { params: { id: accountId ?? 0 } }, { enabled: enabled && accountId !== undefined });
+  return useApiQuery(
+    paymentJournalContract.accountBalance,
+    { params: { id: accountId ?? 0 } },
+    { enabled: enabled && accountId !== undefined },
+  );
 }
 
 export function usePaymentJournalList(params: PaymentJournalListParams, enabled = true) {
@@ -52,7 +67,11 @@ export function usePaymentJournalList(params: PaymentJournalListParams, enabled 
 }
 
 export function usePaymentJournalDetail(id: number | undefined, enabled = true) {
-  return useApiQuery(paymentJournalContract.detail, { params: { id: id ?? 0 } }, { enabled: enabled && id !== undefined });
+  return useApiQuery(
+    paymentJournalContract.detail,
+    { params: { id: id ?? 0 } },
+    { enabled: enabled && id !== undefined },
+  );
 }
 
 /** 过账后把凭证写入详情缓存，列表回源 */
@@ -81,7 +100,11 @@ export function useReversePaymentJournal() {
 }
 
 export function usePaymentFundReservationList(params: PaymentFundReservationListParams, enabled = true) {
-  return useApiQuery(paymentJournalContract.reservations, { query: params }, { placeholderData: keepPreviousData, enabled });
+  return useApiQuery(
+    paymentJournalContract.reservations,
+    { query: params },
+    { placeholderData: keepPreviousData, enabled },
+  );
 }
 
 /** 预占改变账户的有效预占金额 */
@@ -97,11 +120,14 @@ export function useCreatePaymentFundReservation() {
 
 /** 核销 / 释放预占：预占列表与所属账户的有效预占金额回源 */
 export function useTransitionPaymentFundReservation(action: 'capture' | 'release') {
-  return useApiMutation(action === 'capture' ? paymentJournalContract.captureReservation : paymentJournalContract.releaseReservation, {
-    invalidate: (qc, reservation) => {
-      void qc.invalidateQueries({ queryKey: paymentFundReservationKeys.lists });
-      void qc.invalidateQueries({ queryKey: paymentLedgerAccountKeys.activeReservation(reservation.accountId) });
-      void qc.invalidateQueries({ queryKey: paymentLedgerAccountKeys.balances });
+  return useApiMutation(
+    action === 'capture' ? paymentJournalContract.captureReservation : paymentJournalContract.releaseReservation,
+    {
+      invalidate: (qc, reservation) => {
+        void qc.invalidateQueries({ queryKey: paymentFundReservationKeys.lists });
+        void qc.invalidateQueries({ queryKey: paymentLedgerAccountKeys.activeReservation(reservation.accountId) });
+        void qc.invalidateQueries({ queryKey: paymentLedgerAccountKeys.balances });
+      },
     },
-  });
+  );
 }

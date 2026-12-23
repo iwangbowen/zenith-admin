@@ -6,7 +6,12 @@ import {
   type WsTopology,
 } from '@zenith/shared/platform';
 import {
-  flowEdgeId, type FlowBandKind, type FlowBandWeight, type FlowColumnInput, type FlowRouteInput, type FlowTone,
+  flowEdgeId,
+  type FlowBandKind,
+  type FlowBandWeight,
+  type FlowColumnInput,
+  type FlowRouteInput,
+  type FlowTone,
 } from '@/components/flow-field/flow-field-layout';
 
 export interface WsFlowCaps {
@@ -19,11 +24,16 @@ export const WS_FLOW_CAPS_DESKTOP: WsFlowCaps = { gateways: 4, users: 10, topics
 export const WS_FLOW_CAPS_MOBILE: WsFlowCaps = { gateways: 3, users: 5, topics: 4 };
 
 const NODE_TONES: Record<WsTopoNodeKind, FlowTone> = {
-  bus: 'amber', gateway: 'blue', user: 'green', topic: 'cyan',
+  bus: 'amber',
+  gateway: 'blue',
+  user: 'green',
+  topic: 'cyan',
 };
 
 const EDGE_TONES: Record<WsTopoEdgeKind, FlowTone> = {
-  fanout: 'neutral', attach: 'green', deliver: 'cyan',
+  fanout: 'neutral',
+  attach: 'green',
+  deliver: 'cyan',
 };
 
 export type WsFlowAction =
@@ -145,7 +155,11 @@ export function buildWsTopologyFlowModel(
   const stationInput = (node: WsTopoNode) => ({ id: node.id, tone: NODE_TONES[node.kind] });
   if (bus) {
     stations.set(bus.id, {
-      id: bus.id, kind: 'bus', label: bus.label, shortTitle: shortTitleFor(bus), tone: NODE_TONES.bus,
+      id: bus.id,
+      kind: 'bus',
+      label: bus.label,
+      shortTitle: shortTitleFor(bus),
+      tone: NODE_TONES.bus,
       summary: bus.sub,
       details: [`在线用户 ${bus.users} 人`, `扇出到 ${gateways.length} 个网关`],
       action: { type: 'none' },
@@ -154,7 +168,11 @@ export function buildWsTopologyFlowModel(
   for (const node of gateways) {
     const rate = node.nodeId ? nodeRates[node.nodeId] : undefined;
     stations.set(node.id, {
-      id: node.id, kind: 'gateway', label: node.label, shortTitle: shortTitleFor(node), tone: NODE_TONES.gateway,
+      id: node.id,
+      kind: 'gateway',
+      label: node.label,
+      shortTitle: shortTitleFor(node),
+      tone: NODE_TONES.gateway,
       badge: attachOut.get(node.id) ?? 0,
       summary: node.sub,
       details: rate ? [`实时速率 ${rate.sentPerSec}↑ ${rate.recvPerSec}↓ 条/秒`] : [],
@@ -169,7 +187,11 @@ export function buildWsTopologyFlowModel(
     if (node.idle) details.push('当前空闲');
     const kinds = node.kinds.map((kind) => WS_CLIENT_KIND_LABELS[kind]).join(' / ');
     stations.set(node.id, {
-      id: node.id, kind: 'user', label: node.label, shortTitle: shortTitleFor(node), tone: NODE_TONES.user,
+      id: node.id,
+      kind: 'user',
+      label: node.label,
+      shortTitle: shortTitleFor(node),
+      tone: NODE_TONES.user,
       badge: attachIn.get(node.id) ?? 0,
       summary: `${node.connections} 连接${kinds ? ` · ${kinds}` : ''}`,
       details,
@@ -179,7 +201,11 @@ export function buildWsTopologyFlowModel(
   }
   for (const node of topics) {
     stations.set(node.id, {
-      id: node.id, kind: 'topic', label: node.label, shortTitle: shortTitleFor(node), tone: NODE_TONES.topic,
+      id: node.id,
+      kind: 'topic',
+      label: node.label,
+      shortTitle: shortTitleFor(node),
+      tone: NODE_TONES.topic,
       badge: deliverOut.get(node.id) ?? 0,
       summary: node.sub,
       details: [`投递到 ${node.users} 个用户`],
@@ -190,7 +216,8 @@ export function buildWsTopologyFlowModel(
 
   const columns: FlowColumnInput[] = [
     {
-      title: '推送来源', shortTitle: '来源',
+      title: '推送来源',
+      shortTitle: '来源',
       stations: [...(bus ? [stationInput(bus)] : []), ...topics.map(stationInput)],
     },
     { title: '网关节点', shortTitle: '网关', stations: gateways.map(stationInput) },
@@ -198,7 +225,12 @@ export function buildWsTopologyFlowModel(
   ];
 
   return {
-    columns, routes, weights, stations, edgeActions, adjacency,
+    columns,
+    routes,
+    weights,
+    stations,
+    edgeActions,
+    adjacency,
     totals: { users: topology.userCount, topics: topology.topicCount, gateways: allGateways.length },
     visible: { users: users.length, topics: topics.length, gateways: gateways.length },
     omitted: {

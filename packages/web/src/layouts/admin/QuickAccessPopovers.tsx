@@ -51,7 +51,14 @@ export function FavoritesPopover({
       showArrow
       content={
         <div style={{ width: 260, maxHeight: 400, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
-          <div style={{ padding: '10px 14px 8px', fontWeight: 600, fontSize: 13, borderBottom: '1px solid var(--semi-color-border)' }}>
+          <div
+            style={{
+              padding: '10px 14px 8px',
+              fontWeight: 600,
+              fontSize: 13,
+              borderBottom: '1px solid var(--semi-color-border)',
+            }}
+          >
             我的收藏
           </div>
           {favorites.length === 0 ? (
@@ -69,12 +76,38 @@ export function FavoritesPopover({
                     main={
                       <button
                         type="button"
-                        onClick={() => { setVisible(false); navigate(menu!.path); }}
-                        style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '7px 0 7px 14px', cursor: 'pointer', minWidth: 0, flex: 1, border: 0, background: 'transparent', textAlign: 'left' }}
+                        onClick={() => {
+                          setVisible(false);
+                          navigate(menu!.path);
+                        }}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 8,
+                          padding: '7px 0 7px 14px',
+                          cursor: 'pointer',
+                          minWidth: 0,
+                          flex: 1,
+                          border: 0,
+                          background: 'transparent',
+                          textAlign: 'left',
+                        }}
                       >
                         <FavoriteMenuIcon icon={menu!.icon} />
-                        <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: 13 }}>{menu!.title}</span>
-                        <span style={{ fontSize: 11, color: 'var(--semi-color-text-3)', flexShrink: 0 }}>{menu!.breadcrumb.at(-1) ?? ''}</span>
+                        <span
+                          style={{
+                            flex: 1,
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            whiteSpace: 'nowrap',
+                            fontSize: 13,
+                          }}
+                        >
+                          {menu!.title}
+                        </span>
+                        <span style={{ fontSize: 11, color: 'var(--semi-color-text-3)', flexShrink: 0 }}>
+                          {menu!.breadcrumb.at(-1) ?? ''}
+                        </span>
                       </button>
                     }
                     extra={
@@ -84,7 +117,10 @@ export function FavoritesPopover({
                         type="tertiary"
                         size="small"
                         title="移除收藏"
-                        onClick={(e) => { e.stopPropagation(); toggleFavorite(menu!.id); }}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          toggleFavorite(menu!.id);
+                        }}
                       />
                     }
                   />
@@ -95,13 +131,14 @@ export function FavoritesPopover({
         </div>
       }
     >
-      <div className="admin-header-action" style={{ display: 'inline-flex', cursor: 'pointer' }} tabIndex={-1} {...triggerProps}>
+      <div
+        className="admin-header-action"
+        style={{ display: 'inline-flex', cursor: 'pointer' }}
+        tabIndex={-1}
+        {...triggerProps}
+      >
         <Tooltip content="我的收藏" position="bottom" clickTriggerToHide condition={tooltipEnabled}>
-          <button
-            type="button"
-            className="admin-theme-btn"
-            aria-label="我的收藏"
-          >
+          <button type="button" className="admin-theme-btn" aria-label="我的收藏">
             <Star size={16} strokeWidth={1.5} />
           </button>
         </Tooltip>

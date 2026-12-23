@@ -20,8 +20,16 @@
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import {
-  pino, destination, levels, multistream, stdSerializers, transport,
-  type DestinationStream, type Logger, type LogFn, type TransportTargetOptions,
+  pino,
+  destination,
+  levels,
+  multistream,
+  stdSerializers,
+  transport,
+  type DestinationStream,
+  type Logger,
+  type LogFn,
+  type TransportTargetOptions,
 } from 'pino';
 import type { PrettyOptions } from 'pino-pretty';
 import { trace, isSpanContextValid } from '@opentelemetry/api';
@@ -120,15 +128,18 @@ function logMethod(this: Logger, args: Parameters<LogFn>, method: LogFn, level: 
     if (picked) {
       try {
         loggedErrorSink({ err: picked.err, message: picked.message, level: level >= FATAL ? 'fatal' : 'error' });
-      } catch { /* 兜底网自身失败不影响写日志 */ }
+      } catch {
+        /* 兜底网自身失败不影响写日志 */
+      }
     }
   }
   if (typeof first === 'string' && second !== undefined && rest.length === 0 && !PRINTF_TOKEN_RE.test(first)) {
-    const merge = second instanceof Error
-      ? { err: second }
-      : typeof second === 'object' && second !== null
-        ? second
-        : { meta: second };
+    const merge =
+      second instanceof Error
+        ? { err: second }
+        : typeof second === 'object' && second !== null
+          ? second
+          : { meta: second };
     (method as (obj: object, msg: string) => void).call(this, merge, first);
     return;
   }
@@ -210,10 +221,13 @@ function createLogger(): Logger {
     ? loadPinoPretty()({ ...prettyOptions, destination: process.stdout })
     : process.stdout;
   // multistream 各路 level 缺省同样是 'info'，必须显式跟随 logger 级别
-  return pino(options, multistream([
-    { level: config.log.level, stream: transport({ targets: [fileTarget] }) },
-    { level: config.log.level, stream: consoleStream },
-  ]));
+  return pino(
+    options,
+    multistream([
+      { level: config.log.level, stream: transport({ targets: [fileTarget] }) },
+      { level: config.log.level, stream: consoleStream },
+    ]),
+  );
 }
 
 const logger = createLogger() as unknown as AppLogger;

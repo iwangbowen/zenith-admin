@@ -57,7 +57,8 @@ export const cronJobKeys = {
   logs: logsKey,
   allLogs: (params: CronJobAllLogsParams) => contractKey(cronJobContract.logs, { query: params }),
   jobLogs: jobLogsKey,
-  jobLogList: ({ jobId, ...query }: CronJobLogsParams) => contractKey(cronJobContract.jobLogs, { params: { id: jobId }, query }),
+  jobLogList: ({ jobId, ...query }: CronJobLogsParams) =>
+    contractKey(cronJobContract.jobLogs, { params: { id: jobId }, query }),
 };
 
 export function useCronJobHandlers() {
@@ -69,23 +70,35 @@ export const CRON_STATS_REFETCH_INTERVAL_MS = 30_000;
 
 /** 执行概览：切换统计周期时保留上一周期数据，避免整页闪成骨架；页面可见时定时轮询 */
 export function useCronJobStats(params: CronJobStatsParams = {}) {
-  return useApiQuery(cronJobContract.stats, { query: params }, {
-    placeholderData: keepPreviousData,
-    refetchInterval: CRON_STATS_REFETCH_INTERVAL_MS,
-    refetchIntervalInBackground: false,
-  });
+  return useApiQuery(
+    cronJobContract.stats,
+    { query: params },
+    {
+      placeholderData: keepPreviousData,
+      refetchInterval: CRON_STATS_REFETCH_INTERVAL_MS,
+      refetchIntervalInBackground: false,
+    },
+  );
 }
 
 /** 单任务下钻统计（抽屉打开时才拉取） */
 export function useCronJobDetailStats(jobId: number | null, params: CronJobStatsParams = {}) {
-  return useApiQuery(cronJobContract.jobStats, { params: { id: jobId ?? 0 }, query: params }, {
-    enabled: jobId != null,
-    placeholderData: keepPreviousData,
-  });
+  return useApiQuery(
+    cronJobContract.jobStats,
+    { params: { id: jobId ?? 0 }, query: params },
+    {
+      enabled: jobId != null,
+      placeholderData: keepPreviousData,
+    },
+  );
 }
 
 export function useCronJobLogs({ jobId, ...query }: CronJobLogsParams, enabled = true) {
-  return useApiQuery(cronJobContract.jobLogs, { params: { id: jobId }, query }, { enabled, placeholderData: keepPreviousData });
+  return useApiQuery(
+    cronJobContract.jobLogs,
+    { params: { id: jobId }, query },
+    { enabled, placeholderData: keepPreviousData },
+  );
 }
 
 export function useCronJobAllLogs(params: CronJobAllLogsParams, enabled = true) {

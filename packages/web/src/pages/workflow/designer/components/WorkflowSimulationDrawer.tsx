@@ -4,22 +4,94 @@
 import { JsonEditor } from '@/components/JsonEditor';
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react';
 import { HotkeysProvider } from '@tanstack/react-hotkeys';
-import { Banner, Button, Checkbox, Input, InputNumber, Select, Space, Switch, Tag, Toast, Tooltip, Typography } from '@douyinfe/semi-ui';
+import {
+  Banner,
+  Button,
+  Checkbox,
+  Input,
+  InputNumber,
+  Select,
+  Space,
+  Switch,
+  Tag,
+  Toast,
+  Tooltip,
+  Typography,
+} from '@douyinfe/semi-ui';
 import { AppSideSheet } from '@/components/AppSideSheet';
 import type { FormApi } from '@douyinfe/semi-ui/lib/es/form';
-import { Bookmark, Bug, CheckCircle2, ChevronLeft, ChevronRight, CircleDashed, Clock, FastForward, GitCompare, Keyboard, ListChecks, Minus, PanelRightClose, Pause, Play, Plus, RotateCcw, RotateCw, Save, SlidersHorizontal, Trash2, Wand2, XCircle } from 'lucide-react';
-import type { WorkflowFlowData, WorkflowFormField, WorkflowFormSettings, WorkflowSimulationDecision, WorkflowSimulationResult } from '@zenith/shared/workflow';
+import {
+  Bookmark,
+  Bug,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  CircleDashed,
+  Clock,
+  FastForward,
+  GitCompare,
+  Keyboard,
+  ListChecks,
+  Minus,
+  PanelRightClose,
+  Pause,
+  Play,
+  Plus,
+  RotateCcw,
+  RotateCw,
+  Save,
+  SlidersHorizontal,
+  Trash2,
+  Wand2,
+  XCircle,
+} from 'lucide-react';
+import type {
+  WorkflowFlowData,
+  WorkflowFormField,
+  WorkflowFormSettings,
+  WorkflowSimulationDecision,
+  WorkflowSimulationResult,
+} from '@zenith/shared/workflow';
 import { computeWorkflowDerivedValues, initializeWorkflowFormValues } from '@zenith/shared/workflow';
 import { EMPTY_PLACEHOLDER } from '@/utils/table-columns';
 import AppModal from '@/components/AppModal';
 import WorkflowFormRenderer from './WorkflowFormRenderer';
 import FlowRenderer from './FlowRenderer';
 import type { FlowBranch, FlowNode, FlowProcess, NodeRuntimeInfo } from '../types';
-import { useDeleteWorkflowSimulationCase, useSaveWorkflowSimulationCase, useWorkflowDesignerSimulation, useWorkflowSimulationCases, workflowSimulationInput } from '@/hooks/queries/workflow-designer';
-import { BLOCK_META, EMPTY_SIMULATION_CASES, HEALTH_META, RESULT_META, SIMULATION_LEGEND, STATUS_META, formatSimDuration } from './simulation/meta';
+import {
+  useDeleteWorkflowSimulationCase,
+  useSaveWorkflowSimulationCase,
+  useWorkflowDesignerSimulation,
+  useWorkflowSimulationCases,
+  workflowSimulationInput,
+} from '@/hooks/queries/workflow-designer';
+import {
+  BLOCK_META,
+  EMPTY_SIMULATION_CASES,
+  HEALTH_META,
+  RESULT_META,
+  SIMULATION_LEGEND,
+  STATUS_META,
+  formatSimDuration,
+} from './simulation/meta';
 import { defaultFormDataFromFields, generateMockFormData, type UserOption } from './simulation/mock-data';
-import { buildLocalHealthIssues, pathText, uniquePath, uniqueKeys, nodeLabel, nodeTypeCanDecide, runtimeNodeKey, flowDataEntryKeys, branchGatewayKeys } from './simulation/health';
-import { cssAttrValue, edgeMatchesSelectedBranch, keepNodeVisibleInCanvas, type SelectedSimulationBranch } from './simulation/canvas';
+import {
+  buildLocalHealthIssues,
+  pathText,
+  uniquePath,
+  uniqueKeys,
+  nodeLabel,
+  nodeTypeCanDecide,
+  runtimeNodeKey,
+  flowDataEntryKeys,
+  branchGatewayKeys,
+} from './simulation/health';
+import {
+  cssAttrValue,
+  edgeMatchesSelectedBranch,
+  keepNodeVisibleInCanvas,
+  type SelectedSimulationBranch,
+} from './simulation/canvas';
 import WorkflowSimulationHotkeys from './WorkflowSimulationHotkeys';
 
 /** 仿真抽屉内的快捷键注册在 workflow-simulation scope，抽屉独占时需保持该 scope 可用。 */
@@ -128,9 +200,12 @@ export default function WorkflowSimulationDrawer({
   const submitting = simulationMutation.isPending;
   const caseSaving = saveCaseMutation.isPending;
 
-  useEffect(() => () => {
-    if (replayTimer.current !== null) window.clearInterval(replayTimer.current);
-  }, []);
+  useEffect(
+    () => () => {
+      if (replayTimer.current !== null) window.clearInterval(replayTimer.current);
+    },
+    [],
+  );
 
   const userOptions = useMemo(
     () => users.map((user) => ({ value: user.id, label: `${user.nickname} (#${user.id})` })),
@@ -208,7 +283,7 @@ export default function WorkflowSimulationDrawer({
   const effectiveFormData = async () => {
     if (formFields.length > 0 && formApi.current) {
       try {
-        const values = await formApi.current.validate() as Record<string, unknown>;
+        const values = (await formApi.current.validate()) as Record<string, unknown>;
         return computeWorkflowDerivedValues(formFields, values);
       } catch (err) {
         Toast.warning(pickValidationMessage(err));
@@ -228,27 +303,29 @@ export default function WorkflowSimulationDrawer({
     overrideDecisions?: WorkflowSimulationDecision[],
     toastText = '仿真已启动',
   ) => {
-    const input = overrideValues ?? simulationInput ?? await effectiveFormData();
+    const input = overrideValues ?? simulationInput ?? (await effectiveFormData());
     if (!input) return;
     const values = computeWorkflowDerivedValues(formFields, input);
     const nextDecisions = overrideDecisions ?? decisions;
     stopReplay();
     try {
-      const nextResult = await simulationMutation.mutateAsync(workflowSimulationInput({
-        definitionId: definitionId ?? undefined,
-        flowData,
-        formData: values,
-        formFields,
-        selectedInitiatorApprovers: simulationInput ? initialSelections : selectedApprovers,
-        starterUserId,
-        decisions: nextDecisions,
-        options: {
-          maxSteps: 160,
-          autoApprove: false,
-          seed: 1,
-          now: initialTime,
-        },
-      }));
+      const nextResult = await simulationMutation.mutateAsync(
+        workflowSimulationInput({
+          definitionId: definitionId ?? undefined,
+          flowData,
+          formData: values,
+          formFields,
+          selectedInitiatorApprovers: simulationInput ? initialSelections : selectedApprovers,
+          starterUserId,
+          decisions: nextDecisions,
+          options: {
+            maxSteps: 160,
+            autoApprove: false,
+            seed: 1,
+            now: initialTime,
+          },
+        }),
+      );
       if (nextResult.runtime && nextResult.runtime.commandCount < nextDecisions.length) {
         Toast.warning(nextResult.warnings.at(-1) ?? '仿真操作未通过校验');
         return;
@@ -330,26 +407,42 @@ export default function WorkflowSimulationDrawer({
   };
 
   const generateTestData = () => {
-    const values = formFields.length > 0
-      ? generateMockFormData(formFields, users)
-      : { amount: 1200, reason: '测试申请', urgent: false };
+    const values =
+      formFields.length > 0
+        ? generateMockFormData(formFields, users)
+        : { amount: 1200, reason: '测试申请', urgent: false };
     applyFormValues(values);
     Toast.success('已生成测试表单数据');
   };
 
   const upsertDecision = (action: WorkflowSimulationDecision['action']) => {
     if (!currentItem) return;
-    const task = result?.runtime?.tasks.find(item => item.id === currentItem.taskId);
-    if (!task) { Toast.info('请在当前待办列表中选择可操作任务'); return; }
-    const reason = action === 'approve'
-      ? '调试器手动通过'
-      : action === 'reject'
-        ? '调试器手动拒绝'
-        : action === 'skip'
-          ? '调试器手动跳过'
-          : '调试器暂停等待';
-    const next = [...decisions, { nodeKey: task.nodeKey, executionPath: task.executionPath, taskId: task.id, assigneeId: task.assigneeId ?? undefined,
-      action, reason, selectedNextApprovers: selectedApprovers, requirementsConfirmed: confirmRequirements }];
+    const task = result?.runtime?.tasks.find((item) => item.id === currentItem.taskId);
+    if (!task) {
+      Toast.info('请在当前待办列表中选择可操作任务');
+      return;
+    }
+    const reason =
+      action === 'approve'
+        ? '调试器手动通过'
+        : action === 'reject'
+          ? '调试器手动拒绝'
+          : action === 'skip'
+            ? '调试器手动跳过'
+            : '调试器暂停等待';
+    const next = [
+      ...decisions,
+      {
+        nodeKey: task.nodeKey,
+        executionPath: task.executionPath,
+        taskId: task.id,
+        assigneeId: task.assigneeId ?? undefined,
+        action,
+        reason,
+        selectedNextApprovers: selectedApprovers,
+        requirementsConfirmed: confirmRequirements,
+      },
+    ];
     setDecisions(next);
     void runSimulation(undefined, next, `已按「${reason.replace('调试器手动', '').replace('调试器', '')}」重放仿真`);
   };
@@ -401,7 +494,10 @@ export default function WorkflowSimulationDrawer({
   };
 
   const openSaveCase = async () => {
-    if (!definitionId) { Toast.warning('请先保存流程后再保存用例'); return; }
+    if (!definitionId) {
+      Toast.warning('请先保存流程后再保存用例');
+      return;
+    }
     const values = await effectiveFormData();
     if (!values) return;
     setCaseName(`仿真用例 ${savedCases.length + 1}`);
@@ -411,13 +507,26 @@ export default function WorkflowSimulationDrawer({
   const confirmSaveCase = async () => {
     if (!definitionId) return;
     const name = caseName.trim();
-    if (!name) { Toast.warning('请输入用例名称'); return; }
+    if (!name) {
+      Toast.warning('请输入用例名称');
+      return;
+    }
     const values = await effectiveFormData();
     if (!values) return;
     try {
       const saved = await saveCaseMutation.mutateAsync({
-        body: { definitionId, name, starterUserId: starterUserId ?? null, formData: values, decisions,
-          runtimeConfig: { now: initialTime, seed: 1, selectedInitiatorApprovers: simulationInput ? initialSelections : selectedApprovers } },
+        body: {
+          definitionId,
+          name,
+          starterUserId: starterUserId ?? null,
+          formData: values,
+          decisions,
+          runtimeConfig: {
+            now: initialTime,
+            seed: 1,
+            selectedInitiatorApprovers: simulationInput ? initialSelections : selectedApprovers,
+          },
+        },
       });
       Toast.success('仿真用例已保存');
       setSaveCaseModalVisible(false);
@@ -461,7 +570,9 @@ export default function WorkflowSimulationDrawer({
 
   const simulationNodeRuntime = useMemo(() => {
     if (!result || currentStep <= 0) return undefined;
-    const visibleTimeline = result.timeline.slice(0, currentStep).filter(item => !item.executionPath || item.executionPath === 'root');
+    const visibleTimeline = result.timeline
+      .slice(0, currentStep)
+      .filter((item) => !item.executionPath || item.executionPath === 'root');
     const current = visibleTimeline[visibleTimeline.length - 1];
     const byNode = new Map<string, WorkflowSimulationResult['timeline']>();
     for (const item of visibleTimeline) {
@@ -479,9 +590,10 @@ export default function WorkflowSimulationDrawer({
       else if (last.status === 'waiting' || last.status === 'blocked') status = 'waiting';
       else if (last.status === 'skipped') status = 'skipped';
       else status = 'approved';
-      const statusLabel = active && !['rejected', 'waiting', 'blocked', 'skipped'].includes(last.status)
-        ? '当前步骤'
-        : STATUS_META[last.status].label;
+      const statusLabel =
+        active && !['rejected', 'waiting', 'blocked', 'skipped'].includes(last.status)
+          ? '当前步骤'
+          : STATUS_META[last.status].label;
       const nodeReason = last.detail ?? last.reason ?? null;
       const nextNodeNames = last.nextNodeKeys?.map((key) => nodeLabel(flowData, key)).filter(Boolean) ?? [];
       const approvers = items
@@ -490,7 +602,7 @@ export default function WorkflowSimulationDrawer({
           name: user.name,
           status,
           actionAt: null,
-          comment: active ? nodeReason ?? '当前仿真步骤' : nodeReason,
+          comment: active ? (nodeReason ?? '当前仿真步骤') : nodeReason,
         }));
       map.set(nodeKey, {
         status,
@@ -501,20 +613,38 @@ export default function WorkflowSimulationDrawer({
         reason: last.reason ?? null,
         detail: last.detail ?? null,
         nextNodeNames,
-        approvers: approvers.length > 0
-          ? approvers
-          : [{ name: active ? '当前步骤' : last.nodeName || '仿真经过', status, actionAt: null, comment: nodeReason }],
+        approvers:
+          approvers.length > 0
+            ? approvers
+            : [
+                {
+                  name: active ? '当前步骤' : last.nodeName || '仿真经过',
+                  status,
+                  actionAt: null,
+                  comment: nodeReason,
+                },
+              ],
       });
     });
     if (currentStep === totalSteps) {
-      const pending = result.runtime?.tasks.filter(task => task.executionPath === 'root') ?? [];
-      for (const nodeKey of new Set(pending.map(task => task.nodeKey))) {
-        const tasks = pending.filter(task => task.nodeKey === nodeKey);
+      const pending = result.runtime?.tasks.filter((task) => task.executionPath === 'root') ?? [];
+      for (const nodeKey of new Set(pending.map((task) => task.nodeKey))) {
+        const tasks = pending.filter((task) => task.nodeKey === nodeKey);
         const previous = map.get(nodeKey);
-        map.set(nodeKey, { ...previous, status: tasks.some(task => task.status === 'pending') ? 'pending' : 'waiting', active: true,
-          statusLabel: tasks.some(task => task.status === 'pending') ? '待处理' : '等待中',
-          approvers: tasks.map(task => ({ name: task.assigneeId ? users.find(user => user.id === task.assigneeId)?.nickname ?? ('成员#' + task.assigneeId) : '系统任务',
-            status: task.status === 'pending' ? 'pending' : 'waiting', actionAt: null, comment: task.waitReason })) });
+        map.set(nodeKey, {
+          ...previous,
+          status: tasks.some((task) => task.status === 'pending') ? 'pending' : 'waiting',
+          active: true,
+          statusLabel: tasks.some((task) => task.status === 'pending') ? '待处理' : '等待中',
+          approvers: tasks.map((task) => ({
+            name: task.assigneeId
+              ? (users.find((user) => user.id === task.assigneeId)?.nickname ?? '成员#' + task.assigneeId)
+              : '系统任务',
+            status: task.status === 'pending' ? 'pending' : 'waiting',
+            actionAt: null,
+            comment: task.waitReason,
+          })),
+        });
       }
     }
     return map;
@@ -533,9 +663,10 @@ export default function WorkflowSimulationDrawer({
       if (!node) return;
       node.branches?.forEach((branch) => {
         const first = branch.children;
-        const branchStartKeys = node.branches
-          ?.map((item) => item.children ? item.children.key ?? item.children.id : null)
-          .filter((key): key is string => !!key) ?? [];
+        const branchStartKeys =
+          node.branches
+            ?.map((item) => (item.children ? (item.children.key ?? item.children.id) : null))
+            .filter((key): key is string => !!key) ?? [];
         const hasReachedThisDecision = branchStartKeys.some((key) => visibleNodeKeys.has(key));
         if (first && hasReachedThisDecision && skippedNodeKeys.has(first.key ?? first.id)) dimmed.add(branch.id);
         visit(first);
@@ -546,19 +677,22 @@ export default function WorkflowSimulationDrawer({
     return dimmed;
   }, [currentStep, process, result]);
 
-  const simulationInstanceStatus = result && currentStep >= totalSteps
-    ? result.result === 'finished'
-      ? 'approved'
-      : result.result === 'rejected'
-        ? 'rejected'
-        : undefined
-    : undefined;
+  const simulationInstanceStatus =
+    result && currentStep >= totalSteps
+      ? result.result === 'finished'
+        ? 'approved'
+        : result.result === 'rejected'
+          ? 'rejected'
+          : undefined
+      : undefined;
 
   const resultMeta = result ? RESULT_META[result.result] : null;
-  const canDecide = nodeTypeCanDecide(currentItem) && !!result?.runtime?.tasks.some(task => task.id === currentItem?.taskId);
+  const canDecide =
+    nodeTypeCanDecide(currentItem) && !!result?.runtime?.tasks.some((task) => task.id === currentItem?.taskId);
   const currentAssigneeText = currentItem?.assignees?.map((user) => user.name).join('、') || EMPTY_PLACEHOLDER;
-  const currentNextText = currentItem?.nextNodeKeys?.map((key) => nodeLabel(flowData, key)).join('、') || EMPTY_PLACEHOLDER;
-  const currentReasonText = currentItem ? currentItem.detail ?? currentItem.reason ?? '' : '';
+  const currentNextText =
+    currentItem?.nextNodeKeys?.map((key) => nodeLabel(flowData, key)).join('、') || EMPTY_PLACEHOLDER;
+  const currentReasonText = currentItem ? (currentItem.detail ?? currentItem.reason ?? '') : '';
   // 摘要 chip 优先展示实际被走的边——多条出边时首条可能是未命中的默认边，误报「默认分支被采用」
   const primaryEdge = currentEdges.find((edge) => edge.taken) ?? currentEdges[0];
   const hasBranchNotice = !!selectedBranch || !!pathCompare || !!primaryEdge;
@@ -571,7 +705,10 @@ export default function WorkflowSimulationDrawer({
     return (
       <div className="fd-simulation-scrubber" role="group" aria-label="步骤时间轴">
         <div className="fd-simulation-scrubber__rail">
-          <span className="fd-simulation-scrubber__fill" style={{ transform: `translateY(-50%) scaleX(${fillPct / 100})` }} />
+          <span
+            className="fd-simulation-scrubber__fill"
+            style={{ transform: `translateY(-50%) scaleX(${fillPct / 100})` }}
+          />
           {result.timeline.map((item, index) => {
             const step = index + 1;
             const meta = STATUS_META[item.status];
@@ -599,7 +736,9 @@ export default function WorkflowSimulationDrawer({
     if (!result || totalSteps === 0) {
       return (
         <div className="fd-simulation-transport fd-simulation-transport--empty">
-          <Typography.Text size="small" type="tertiary">启动后按当前待办逐人操作；延迟通过虚拟时间推进，外部调用仅提交模拟回调。时间线按钮用于查看执行记录。</Typography.Text>
+          <Typography.Text size="small" type="tertiary">
+            启动后按当前待办逐人操作；延迟通过虚拟时间推进，外部调用仅提交模拟回调。时间线按钮用于查看执行记录。
+          </Typography.Text>
         </div>
       );
     }
@@ -607,34 +746,82 @@ export default function WorkflowSimulationDrawer({
       <div className="fd-simulation-transport" aria-live="polite">
         <div className="fd-simulation-transport__zone fd-simulation-transport__zone--playback">
           <Tooltip content="上一步 (←)">
-            <Button size="small" theme="borderless" icon={<ChevronLeft size={16} />} onClick={() => moveStep(currentStep - 1)} disabled={currentStep <= 1} aria-label="上一步" />
+            <Button
+              size="small"
+              theme="borderless"
+              icon={<ChevronLeft size={16} />}
+              onClick={() => moveStep(currentStep - 1)}
+              disabled={currentStep <= 1}
+              aria-label="上一步"
+            />
           </Tooltip>
           <Tooltip content={isPlaying ? '暂停自动播放 (空格)' : '自动播放，遇断点暂停 (空格)'}>
-            <Button size="small" type="tertiary" theme="borderless" icon={isPlaying ? <Pause size={16} /> : <Play size={16} />} onClick={togglePlay} aria-label={isPlaying ? '暂停' : '自动播放'} />
+            <Button
+              size="small"
+              type="tertiary"
+              theme="borderless"
+              icon={isPlaying ? <Pause size={16} /> : <Play size={16} />}
+              onClick={togglePlay}
+              aria-label={isPlaying ? '暂停' : '自动播放'}
+            />
           </Tooltip>
           <Tooltip content="下一步 (→)">
-            <Button size="small" type="primary" icon={<ChevronRight size={16} />} onClick={() => moveStep(currentStep + 1)} disabled={currentStep >= totalSteps} aria-label="下一步">下一步</Button>
+            <Button
+              size="small"
+              type="primary"
+              icon={<ChevronRight size={16} />}
+              onClick={() => moveStep(currentStep + 1)}
+              disabled={currentStep >= totalSteps}
+              aria-label="下一步"
+            >
+              下一步
+            </Button>
           </Tooltip>
           <Tooltip content="快捷键：← 上一步 · → 下一步 · 空格 播放/暂停">
-            <span className="fd-simulation-transport__hint"><Keyboard size={14} /></span>
+            <span className="fd-simulation-transport__hint">
+              <Keyboard size={14} />
+            </span>
           </Tooltip>
         </div>
         <div className="fd-simulation-transport__zone fd-simulation-transport__zone--progress">
           <div className="fd-simulation-transport__track">{renderScrubber()}</div>
           <div className="fd-simulation-transport__meta">
             <ListChecks size={14} />
-            <Typography.Text strong>第 {currentStep} / {totalSteps} 步</Typography.Text>
-            {resultMeta && <Tag size="small" color={resultMeta.color}>{resultMeta.label}</Tag>}
+            <Typography.Text strong>
+              第 {currentStep} / {totalSteps} 步
+            </Typography.Text>
+            {resultMeta && (
+              <Tag size="small" color={resultMeta.color}>
+                {resultMeta.label}
+              </Tag>
+            )}
           </div>
         </div>
         <div className="fd-simulation-transport__zone fd-simulation-transport__zone--run">
           {debugMode && (
             <Tooltip content="运行到下一个断点">
-              <Button size="small" type="tertiary" icon={<FastForward size={14} />} onClick={runToBreakpoint} disabled={breakpoints.size === 0}>运行到断点</Button>
+              <Button
+                size="small"
+                type="tertiary"
+                icon={<FastForward size={14} />}
+                onClick={runToBreakpoint}
+                disabled={breakpoints.size === 0}
+              >
+                运行到断点
+              </Button>
             </Tooltip>
           )}
-          <Button size="small" icon={<RotateCw size={14} />} loading={submitting} onClick={() => void runSimulation(undefined, undefined, '已重新运行仿真')}>重新运行</Button>
-          <Button size="small" type="tertiary" theme="borderless" onClick={resetResult}>重置</Button>
+          <Button
+            size="small"
+            icon={<RotateCw size={14} />}
+            loading={submitting}
+            onClick={() => void runSimulation(undefined, undefined, '已重新运行仿真')}
+          >
+            重新运行
+          </Button>
+          <Button size="small" type="tertiary" theme="borderless" onClick={resetResult}>
+            重置
+          </Button>
         </div>
       </div>
     );
@@ -644,7 +831,12 @@ export default function WorkflowSimulationDrawer({
     if (!result || !currentItem) return null;
     if (!inspectorOpen) {
       return (
-        <button type="button" className="fd-simulation-inspector-tab" onClick={() => setInspectorOpen(true)} title="展开节点详情">
+        <button
+          type="button"
+          className="fd-simulation-inspector-tab"
+          onClick={() => setInspectorOpen(true)}
+          title="展开节点详情"
+        >
           <ChevronLeft size={14} />
           <span>详情</span>
         </button>
@@ -655,33 +847,56 @@ export default function WorkflowSimulationDrawer({
       <aside className="fd-simulation-inspector" style={{ '--accent': meta.color } as CSSProperties}>
         <header className="fd-simulation-inspector__head">
           <div className="fd-simulation-inspector__head-main">
-            <Tag size="small" className="fd-simulation-inspector__status">{meta.label}</Tag>
-            <Typography.Text strong ellipsis={{ showTooltip: true }}>{currentItem.nodeName}</Typography.Text>
+            <Tag size="small" className="fd-simulation-inspector__status">
+              {meta.label}
+            </Tag>
+            <Typography.Text strong ellipsis={{ showTooltip: true }}>
+              {currentItem.nodeName}
+            </Typography.Text>
           </div>
           <Tooltip content="收起详情">
-            <Button size="small" type="tertiary" theme="borderless" icon={<PanelRightClose size={15} />} onClick={() => setInspectorOpen(false)} aria-label="收起详情" />
+            <Button
+              size="small"
+              type="tertiary"
+              theme="borderless"
+              icon={<PanelRightClose size={15} />}
+              onClick={() => setInspectorOpen(false)}
+              aria-label="收起详情"
+            />
           </Tooltip>
         </header>
-        <div className="fd-simulation-inspector__step">第 {currentStep} / {totalSteps} 步</div>
+        <div className="fd-simulation-inspector__step">
+          第 {currentStep} / {totalSteps} 步
+        </div>
 
         <div className="fd-simulation-inspector__grid">
-          <span>处理人</span><strong title={currentAssigneeText}>{currentAssigneeText}</strong>
-          <span>下一步</span><strong title={currentNextText}>{currentNextText}</strong>
-          <span>原因</span><strong title={currentReasonText}>{currentReasonText || EMPTY_PLACEHOLDER}</strong>
+          <span>处理人</span>
+          <strong title={currentAssigneeText}>{currentAssigneeText}</strong>
+          <span>下一步</span>
+          <strong title={currentNextText}>{currentNextText}</strong>
+          <span>原因</span>
+          <strong title={currentReasonText}>{currentReasonText || EMPTY_PLACEHOLDER}</strong>
         </div>
 
         {hasBranchNotice && (
           <div className="fd-simulation-inspector__section">
-            <div className="fd-simulation-inspector__section-title"><GitCompare size={13} /> 路径与分支</div>
-            <div className="fd-simulation-inspector__path" title={pathText(result, flowData)}>{pathText(result, flowData)}</div>
+            <div className="fd-simulation-inspector__section-title">
+              <GitCompare size={13} /> 路径与分支
+            </div>
+            <div className="fd-simulation-inspector__path" title={pathText(result, flowData)}>
+              {pathText(result, flowData)}
+            </div>
             <div className="fd-simulation-inspector__chips">
               {selectedBranch && (
-                <Tag color="blue" closable onClose={() => setSelectedBranch(null)}>分支 · {selectedBranch.branchNodeName} / {selectedBranch.name}</Tag>
+                <Tag color="blue" closable onClose={() => setSelectedBranch(null)}>
+                  分支 · {selectedBranch.branchNodeName} / {selectedBranch.name}
+                </Tag>
               )}
               {pathCompare?.changedAt ? <Tag color="orange">第 {pathCompare.changedAt} 步分叉</Tag> : null}
               {primaryEdge && (
                 <Tag color={primaryEdge.taken ? 'green' : 'grey'}>
-                  {primaryEdge.taken ? '命中' : '未命中'}：{primaryEdge.reason ?? primaryEdge.conditionSummary ?? primaryEdge.label ?? '普通连线'}
+                  {primaryEdge.taken ? '命中' : '未命中'}：
+                  {primaryEdge.reason ?? primaryEdge.conditionSummary ?? primaryEdge.label ?? '普通连线'}
                 </Tag>
               )}
             </div>
@@ -690,22 +905,66 @@ export default function WorkflowSimulationDrawer({
 
         {canDecide && (
           <div className="fd-simulation-inspector__section">
-            <div className="fd-simulation-inspector__section-title">节点操作<Typography.Text size="small" type="tertiary">&nbsp;预设人工动作</Typography.Text></div>
+            <div className="fd-simulation-inspector__section-title">
+              节点操作
+              <Typography.Text size="small" type="tertiary">
+                &nbsp;预设人工动作
+              </Typography.Text>
+            </div>
             <Space wrap spacing={6}>
-              <Button size="small" type={currentDecision?.action === 'approve' ? 'primary' : 'tertiary'} icon={<CheckCircle2 size={13} />} onClick={() => upsertDecision('approve')}>通过</Button>
-              <Button size="small" type={currentDecision?.action === 'reject' ? 'danger' : 'tertiary'} icon={<XCircle size={13} />} onClick={() => upsertDecision('reject')}>拒绝</Button>
-              <Button size="small" type={currentDecision?.action === 'skip' ? 'primary' : 'tertiary'} icon={<CircleDashed size={13} />} onClick={() => upsertDecision('skip')}>跳过</Button>
-              <Button size="small" type={currentDecision?.action === 'wait' ? 'primary' : 'tertiary'} icon={<Pause size={13} />} onClick={() => upsertDecision('wait')}>等待</Button>
-              {currentDecision && <Button size="small" theme="borderless" onClick={clearCurrentDecision}>清除</Button>}
+              <Button
+                size="small"
+                type={currentDecision?.action === 'approve' ? 'primary' : 'tertiary'}
+                icon={<CheckCircle2 size={13} />}
+                onClick={() => upsertDecision('approve')}
+              >
+                通过
+              </Button>
+              <Button
+                size="small"
+                type={currentDecision?.action === 'reject' ? 'danger' : 'tertiary'}
+                icon={<XCircle size={13} />}
+                onClick={() => upsertDecision('reject')}
+              >
+                拒绝
+              </Button>
+              <Button
+                size="small"
+                type={currentDecision?.action === 'skip' ? 'primary' : 'tertiary'}
+                icon={<CircleDashed size={13} />}
+                onClick={() => upsertDecision('skip')}
+              >
+                跳过
+              </Button>
+              <Button
+                size="small"
+                type={currentDecision?.action === 'wait' ? 'primary' : 'tertiary'}
+                icon={<Pause size={13} />}
+                onClick={() => upsertDecision('wait')}
+              >
+                等待
+              </Button>
+              {currentDecision && (
+                <Button size="small" theme="borderless" onClick={clearCurrentDecision}>
+                  清除
+                </Button>
+              )}
             </Space>
           </div>
         )}
 
         {debugMode && (
           <div className="fd-simulation-inspector__section">
-            <div className="fd-simulation-inspector__section-title"><Bug size={13} /> 调试</div>
+            <div className="fd-simulation-inspector__section-title">
+              <Bug size={13} /> 调试
+            </div>
             <Space wrap spacing={6}>
-              <Button size="small" type={breakpoints.has(currentItem.nodeKey) ? 'primary' : 'tertiary'} icon={<Bookmark size={13} />} onClick={toggleBreakpoint}>
+              <Button
+                size="small"
+                type={breakpoints.has(currentItem.nodeKey) ? 'primary' : 'tertiary'}
+                icon={<Bookmark size={13} />}
+                onClick={toggleBreakpoint}
+              >
                 {breakpoints.has(currentItem.nodeKey) ? '取消断点' : '设为断点'}
               </Button>
             </Space>
@@ -723,279 +982,599 @@ export default function WorkflowSimulationDrawer({
         onNext={() => moveStep(currentStep + 1)}
         onTogglePlay={togglePlay}
       />
-    <>
-    <AppSideSheet
-      title="流程仿真"
-      visible={visible}
-      placement="right"
-      width="96vw"
-      onCancel={onClose}
-      className="fd-simulation-drawer"
-      allowHotkeyScopes={SIMULATION_HOTKEY_SCOPES}
-    >
-      <div className="fd-simulation-drawer__body">
-        <aside className="fd-simulation-panel">
-          <section className="fd-simulation-section fd-simulation-section--input">
-            <div className="fd-simulation-section__title fd-simulation-section__title--stack">
-              <span>仿真输入</span>
-              <Space spacing={4} wrap>
-                <Button size="small" type="tertiary" icon={<Wand2 size={13} />} onClick={generateTestData}>生成测试数据</Button>
-                <Tooltip content={definitionId ? '' : '请先保存流程后再保存用例'} trigger={definitionId ? 'custom' : 'hover'}>
-                  <Button size="small" type="tertiary" icon={<Save size={13} />} disabled={!definitionId} onClick={() => void openSaveCase()}>保存用例</Button>
-                </Tooltip>
-              </Space>
-            </div>
-            <Select
-              style={{ width: '100%', marginBottom: 10 }}
-              placeholder="默认使用当前登录用户发起"
-              showClear
-              filter
-              optionList={userOptions}
-              value={starterUserId}
-              onChange={(v) => setStarterUserId(typeof v === 'number' ? v : undefined)}
-            />
-            <div style={{ display: 'flex', gap: 6, marginBottom: 12 }}>
-              <Select
-                style={{ flex: 1 }}
-                placeholder={definitionId ? '载入已保存的仿真用例' : '保存流程后可载入用例'}
-                showClear
-                filter
-                disabled={!definitionId}
-                optionList={savedCaseOptions}
-                value={selectedCaseId}
-                onChange={loadCase}
-              />
-              {selectedCaseId != null && (
-                <Tooltip content="删除该用例">
-                  <Button size="small" type="danger" theme="borderless" icon={<Trash2 size={14} />} onClick={() => void deleteCase()} />
-                </Tooltip>
-              )}
-            </div>
-            {formFields.length > 0 ? (
-              <div className="fd-simulation-form-box">
-                <WorkflowFormRenderer
-                  key={formRenderKey}
-                  fields={formFields}
-                  readOnly={!!result && result.result !== 'returned'}
-                  initValues={formData}
-                  getFormApi={(api) => { formApi.current = api; }}
-                  onValueChange={setFormData}
-                  settings={formSettings}
-                />
-              </div>
-            ) : (
-              <JsonEditor value={jsonDraft} onChange={setJsonDraft} height={200} aria-label="仿真表单数据 JSON" />
-            )}
-            {!result && (
-              <Button block type="primary" size="large" icon={<Play size={15} />} loading={submitting} onClick={() => void runSimulation()} className="fd-simulation-run-cta">
-                启动仿真
-              </Button>
-            )}
-            {flowData.nodes.filter(node => ['initiatorSelect', 'initiatorSelectScope'].includes(node.data.assigneeType ?? '')).map(node => (
-              <div key={node.data.key} style={{ marginTop: 12 }}>
-                <Typography.Text strong>{node.data.label} · 发起自选审批人</Typography.Text>
-                <Select multiple filter style={{ width: '100%' }} optionList={userOptions} value={selectedApprovers[node.data.key] ?? []}
-                  onChange={value => setSelectedApprovers(previous => ({ ...previous, [node.data.key]: value as number[] }))} />
-              </div>
-            ))}
-            {result?.runtime && (
-              <section style={{ marginTop: 16 }}>
-                <Typography.Title heading={6}>当前待办</Typography.Title>
-                {result.runtime.tasks.map(task => (
-                  <div key={task.id} style={{ padding: '12px 0', borderBottom: '1px solid var(--semi-color-border)' }}>
-                    <Typography.Text strong>{task.nodeName}</Typography.Text>
-                    <Typography.Paragraph type="tertiary" size="small" style={{ marginBottom: 8 }}>
-                      {task.executionPath === 'root' ? '主流程' : task.executionPath} · {task.assigneeId ? users.find(user => user.id === task.assigneeId)?.nickname ?? ('成员#' + task.assigneeId) : '系统任务'} · {task.waitReason ?? '待处理'}
-                    </Typography.Paragraph>
-                    {task.selectableNext.map(next => (
-                      <Select key={next.nodeKey} multiple filter style={{ width: '100%', marginBottom: 8 }} placeholder={next.label + '：选择下一审批人'}
-                        optionList={next.users.map(user => ({ value: user.id, label: user.name }))} value={selectedApprovers[next.nodeKey] ?? []}
-                        onChange={value => setSelectedApprovers(previous => ({ ...previous, [next.nodeKey]: value as number[] }))} />
-                    ))}
-                    {task.requirements.length > 0 && <Typography.Paragraph type="warning" size="small">需模拟满足：{task.requirements.join('、')}</Typography.Paragraph>}
-                    {task.editableFields.length > 0 && <WorkflowFormRenderer key={task.id} fields={task.editableFields}
-                      initValues={task.formData} onValueChange={values => setTaskFormPatch(previous => ({ ...previous, [task.id]: values }))}
-                      readOnlyAsText settings={formSettings} />}
-                    <Space spacing={8}>
-                      <Button size="small" type="primary" disabled={!task.actions.includes('approve') || ['sequence', 'subprocess', 'delay', 'beforeSign', 'afterSign'].includes(task.waitReason ?? '')} loading={submitting}
-                        onClick={() => void runSimulation(undefined, [...decisions, { nodeKey: task.nodeKey, taskId: task.id, executionPath: task.executionPath, action: 'approve',
-                          selectedNextApprovers: selectedApprovers, requirementsConfirmed: confirmRequirements, formPatch: taskFormPatch[task.id] }], '仿真任务已处理')}>
-                        {task.waitReason === 'external' || task.waitReason === 'trigger' ? '模拟成功回调' : '通过'}
+      <>
+        <AppSideSheet
+          title="流程仿真"
+          visible={visible}
+          placement="right"
+          width="96vw"
+          onCancel={onClose}
+          className="fd-simulation-drawer"
+          allowHotkeyScopes={SIMULATION_HOTKEY_SCOPES}
+        >
+          <div className="fd-simulation-drawer__body">
+            <aside className="fd-simulation-panel">
+              <section className="fd-simulation-section fd-simulation-section--input">
+                <div className="fd-simulation-section__title fd-simulation-section__title--stack">
+                  <span>仿真输入</span>
+                  <Space spacing={4} wrap>
+                    <Button size="small" type="tertiary" icon={<Wand2 size={13} />} onClick={generateTestData}>
+                      生成测试数据
+                    </Button>
+                    <Tooltip
+                      content={definitionId ? '' : '请先保存流程后再保存用例'}
+                      trigger={definitionId ? 'custom' : 'hover'}
+                    >
+                      <Button
+                        size="small"
+                        type="tertiary"
+                        icon={<Save size={13} />}
+                        disabled={!definitionId}
+                        onClick={() => void openSaveCase()}
+                      >
+                        保存用例
                       </Button>
-                      <Button size="small" type="danger" disabled={!task.actions.includes('reject') || ['sequence', 'subprocess', 'delay', 'beforeSign', 'afterSign'].includes(task.waitReason ?? '')} loading={submitting}
-                        onClick={() => void runSimulation(undefined, [...decisions, { nodeKey: task.nodeKey, taskId: task.id, executionPath: task.executionPath, action: 'reject', requirementsConfirmed: confirmRequirements }], '已模拟拒绝')}>拒绝</Button>
-                      {['external', 'trigger'].includes(task.waitReason ?? '') && <Button size="small" type="warning" loading={submitting}
-                        onClick={() => void runSimulation(undefined, [...decisions, { nodeKey: task.nodeKey, taskId: task.id, executionPath: task.executionPath, action: 'approve', outcome: 'failed' }], '已模拟执行失败')}>模拟失败</Button>}
-                    </Space>
-                    {task.actions.some(action => ['transfer', 'delegate', 'addSign'].includes(action)) && <Select multiple filter style={{ width: '100%', marginTop: 8 }}
-                      placeholder="选择协作成员" optionList={userOptions} value={collaborationUsers} onChange={value => setCollaborationUsers(value as number[])} />}
-                    <Space wrap spacing={6} style={{ marginTop: 8 }}>
-                      {(['transfer', 'delegate'] as const).filter(action => task.actions.includes(action)).map(action => <Button key={action} size="small" loading={submitting} disabled={task.status !== 'pending' || collaborationUsers.length !== 1}
-                        onClick={() => void runSimulation(undefined, [...decisions, { nodeKey: task.nodeKey, taskId: task.id, executionPath: task.executionPath, action, targetUserIds: collaborationUsers }], action === 'transfer' ? '已模拟转办' : '已模拟委派')}>{action === 'transfer' ? '转办' : '委派'}</Button>)}
-                      {task.actions.includes('addSign') && (['before', 'after', 'parallel'] as const).map(position => <Button key={position} size="small" loading={submitting} disabled={task.status !== 'pending' || !collaborationUsers.length || task.groupId != null}
-                        onClick={() => void runSimulation(undefined, [...decisions, { nodeKey: task.nodeKey, taskId: task.id, executionPath: task.executionPath, action: 'addSign', targetUserIds: collaborationUsers, position }], '已模拟加签')}>{position === 'before' ? '前加签' : position === 'after' ? '后加签' : '并行加签'}</Button>)}
-                      {task.actions.includes('reduceSign') && task.groupId != null && task.slotId != null && <Button size="small" loading={submitting}
-                        onClick={() => void runSimulation(undefined, [...decisions, { nodeKey: task.nodeKey, taskId: task.id, executionPath: task.executionPath, action: 'reduceSign', groupId: task.groupId!, targetSlotIds: [task.slotId!] }], '已模拟减签')}>取消此加签</Button>}
-                    </Space>
-                  </div>
-                ))}
-                <Checkbox checked={confirmRequirements} onChange={event => setConfirmRequirements(!!event.target.checked)} style={{ marginTop: 12 }}>模拟已满足意见、签名和附件要求</Checkbox>
-                <Space style={{ marginTop: 12 }}>
-                  <InputNumber min={0} max={525600} value={advanceMinutes} onChange={value => setAdvanceMinutes(Number(value) || 0)} style={{ width: 110 }} suffix="分钟" />
-                  <Button size="small" loading={submitting} onClick={() => void runSimulation(undefined, [...decisions, { nodeKey: 'clock', action: 'advanceTime', minutes: advanceMinutes }], '虚拟时间已推进')}>推进时间</Button>
-                </Space>
-                {result.result === 'returned' && <Button block style={{ marginTop: 12 }} loading={submitting}
-                  onClick={() => void runSimulation(undefined, [...decisions, { nodeKey: 'start', action: 'resubmit', formPatch: formData }], '已重新提交')}>修改表单后重新提交</Button>}
-              </section>
-            )}
-          </section>
-
-          <section className="fd-simulation-section fd-simulation-section--health">
-            <div className="fd-simulation-section__title">
-              <span><Bug size={14} /> 体检</span>
-              <Tag color={healthIssues.some((item) => item.level === 'error') ? 'red' : healthIssues.length ? 'orange' : 'green'}>
-                {healthIssues.length ? `${healthIssues.length} 项` : '通过'}
-              </Tag>
-            </div>
-            {healthIssues.length > 0 ? (
-              <div className="fd-simulation-health-list">
-                {healthIssues.slice(0, 5).map((item, index) => {
-                  const meta = HEALTH_META[item.level];
-                  return (
-                    <div className="fd-simulation-health-item" key={`${item.scope}-${item.nodeKey ?? item.edgeId ?? index}`}>
-                      <Tag size="small" color={meta.color}>{meta.label}</Tag>
-                      <div>
-                        <Typography.Text size="small">{item.message}</Typography.Text>
-                        {item.suggestion && <Typography.Text size="small" type="tertiary">{item.suggestion}</Typography.Text>}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            ) : (
-              <Typography.Text size="small" type="tertiary">流程结构未发现阻塞级问题。</Typography.Text>
-            )}
-          </section>
-
-          {result && (
-            <section className="fd-simulation-section">
-              <div className="fd-simulation-section__title">
-                <span><Clock size={14} /> 预估耗时</span>
-                <Tag color="blue">{formatSimDuration(result.estimatedDurationMinutes)}</Tag>
-              </div>
-              {result.blockingPoints.length > 0 ? (
-                <div className="fd-simulation-health-list">
-                  {result.blockingPoints.slice(0, 6).map((bp, index) => {
-                    const meta = BLOCK_META[bp.kind];
-                    return (
-                      <div className="fd-simulation-health-item" key={`${bp.nodeKey}-${index}`}>
-                        <Tag size="small" color={meta.color}>{meta.label}</Tag>
-                        <div>
-                          <Typography.Text size="small">{bp.nodeName}{bp.estimatedMinutes > 0 ? ` · 约 ${formatSimDuration(bp.estimatedMinutes)}` : ''}</Typography.Text>
-                          <Typography.Text size="small" type="tertiary">{bp.reason}</Typography.Text>
-                        </div>
-                      </div>
-                    );
-                  })}
+                    </Tooltip>
+                  </Space>
                 </div>
-              ) : (
-                <Typography.Text size="small" type="tertiary">路径上无明显阻塞点。</Typography.Text>
-              )}
-            </section>
-          )}
-
-        </aside>
-
-        <section className="fd-simulation-graph">
-          <div className="fd-simulation-graph__toolbar">
-            <div className="fd-simulation-graph__title">
-              <Typography.Text strong>流程图仿真</Typography.Text>
-              {!result && (
-                <Typography.Text type="tertiary" size="small">启动后在这里逐步呈现节点状态</Typography.Text>
-              )}
-            </div>
-            <div className="fd-simulation-graph__tools">
-              <Tooltip content="开启后显示断点等高级调试功能">
-                <label className="fd-simulation-debug-toggle">
-                  <SlidersHorizontal size={13} />
-                  <span>调试模式</span>
-                  <Switch size="small" checked={debugMode} onChange={setDebugMode} />
-                </label>
-              </Tooltip>
-              <div className="fd-toolbar__zoom">
-                <Button icon={<Minus size={14} />} type="tertiary" theme="borderless" size="small" onClick={() => setGraphZoom((z) => Math.max(z - 10, 50))} />
-                <span>{graphZoom}%</span>
-                <Button icon={<Plus size={14} />} type="tertiary" theme="borderless" size="small" onClick={() => setGraphZoom((z) => Math.min(z + 10, 160))} />
-                <Button icon={<RotateCcw size={12} />} type="tertiary" theme="borderless" size="small" onClick={() => setGraphZoom(90)} />
-              </div>
-            </div>
-          </div>
-          <div className="fd-simulation-graph__status">
-            {result?.warnings.length ? (
-              <Banner type={result.valid ? 'warning' : 'danger'} description={result.warnings.join('；')} />
-            ) : null}
-            {renderTransport()}
-          </div>
-          <div className="fd-simulation-graph__viewport">
-            <div className="fd-simulation-graph__stage">
-              <div className="fd-simulation-graph__canvas" ref={graphCanvasRef}>
-                <div style={{ transform: `scale(${graphZoom / 100})`, transformOrigin: 'top center' }}>
-                  <FlowRenderer
-                    process={process}
-                    readOnly
-                    formFields={formFields}
-                    nodeRuntime={simulationNodeRuntime}
-                    dimmedBranchIds={simulationDimmedBranchIds}
-                    instanceStatus={simulationInstanceStatus}
-                    onSimulationNodeClick={jumpToNode}
-                    onSimulationNodeContextMenu={debugMode ? toggleBreakpointForNode : undefined}
-                    onSimulationBranchClick={selectBranch}
-                    selectedSimulationBranchId={selectedBranch?.id}
-                    simulationBreakpoints={breakpoints}
-                    simulationDebug={debugMode}
+                <Select
+                  style={{ width: '100%', marginBottom: 10 }}
+                  placeholder="默认使用当前登录用户发起"
+                  showClear
+                  filter
+                  optionList={userOptions}
+                  value={starterUserId}
+                  onChange={(v) => setStarterUserId(typeof v === 'number' ? v : undefined)}
+                />
+                <div style={{ display: 'flex', gap: 6, marginBottom: 12 }}>
+                  <Select
+                    style={{ flex: 1 }}
+                    placeholder={definitionId ? '载入已保存的仿真用例' : '保存流程后可载入用例'}
+                    showClear
+                    filter
+                    disabled={!definitionId}
+                    optionList={savedCaseOptions}
+                    value={selectedCaseId}
+                    onChange={loadCase}
                   />
+                  {selectedCaseId != null && (
+                    <Tooltip content="删除该用例">
+                      <Button
+                        size="small"
+                        type="danger"
+                        theme="borderless"
+                        icon={<Trash2 size={14} />}
+                        onClick={() => void deleteCase()}
+                      />
+                    </Tooltip>
+                  )}
+                </div>
+                {formFields.length > 0 ? (
+                  <div className="fd-simulation-form-box">
+                    <WorkflowFormRenderer
+                      key={formRenderKey}
+                      fields={formFields}
+                      readOnly={!!result && result.result !== 'returned'}
+                      initValues={formData}
+                      getFormApi={(api) => {
+                        formApi.current = api;
+                      }}
+                      onValueChange={setFormData}
+                      settings={formSettings}
+                    />
+                  </div>
+                ) : (
+                  <JsonEditor value={jsonDraft} onChange={setJsonDraft} height={200} aria-label="仿真表单数据 JSON" />
+                )}
+                {!result && (
+                  <Button
+                    block
+                    type="primary"
+                    size="large"
+                    icon={<Play size={15} />}
+                    loading={submitting}
+                    onClick={() => void runSimulation()}
+                    className="fd-simulation-run-cta"
+                  >
+                    启动仿真
+                  </Button>
+                )}
+                {flowData.nodes
+                  .filter((node) => ['initiatorSelect', 'initiatorSelectScope'].includes(node.data.assigneeType ?? ''))
+                  .map((node) => (
+                    <div key={node.data.key} style={{ marginTop: 12 }}>
+                      <Typography.Text strong>{node.data.label} · 发起自选审批人</Typography.Text>
+                      <Select
+                        multiple
+                        filter
+                        style={{ width: '100%' }}
+                        optionList={userOptions}
+                        value={selectedApprovers[node.data.key] ?? []}
+                        onChange={(value) =>
+                          setSelectedApprovers((previous) => ({ ...previous, [node.data.key]: value as number[] }))
+                        }
+                      />
+                    </div>
+                  ))}
+                {result?.runtime && (
+                  <section style={{ marginTop: 16 }}>
+                    <Typography.Title heading={6}>当前待办</Typography.Title>
+                    {result.runtime.tasks.map((task) => (
+                      <div
+                        key={task.id}
+                        style={{ padding: '12px 0', borderBottom: '1px solid var(--semi-color-border)' }}
+                      >
+                        <Typography.Text strong>{task.nodeName}</Typography.Text>
+                        <Typography.Paragraph type="tertiary" size="small" style={{ marginBottom: 8 }}>
+                          {task.executionPath === 'root' ? '主流程' : task.executionPath} ·{' '}
+                          {task.assigneeId
+                            ? (users.find((user) => user.id === task.assigneeId)?.nickname ?? '成员#' + task.assigneeId)
+                            : '系统任务'}{' '}
+                          · {task.waitReason ?? '待处理'}
+                        </Typography.Paragraph>
+                        {task.selectableNext.map((next) => (
+                          <Select
+                            key={next.nodeKey}
+                            multiple
+                            filter
+                            style={{ width: '100%', marginBottom: 8 }}
+                            placeholder={next.label + '：选择下一审批人'}
+                            optionList={next.users.map((user) => ({ value: user.id, label: user.name }))}
+                            value={selectedApprovers[next.nodeKey] ?? []}
+                            onChange={(value) =>
+                              setSelectedApprovers((previous) => ({ ...previous, [next.nodeKey]: value as number[] }))
+                            }
+                          />
+                        ))}
+                        {task.requirements.length > 0 && (
+                          <Typography.Paragraph type="warning" size="small">
+                            需模拟满足：{task.requirements.join('、')}
+                          </Typography.Paragraph>
+                        )}
+                        {task.editableFields.length > 0 && (
+                          <WorkflowFormRenderer
+                            key={task.id}
+                            fields={task.editableFields}
+                            initValues={task.formData}
+                            onValueChange={(values) =>
+                              setTaskFormPatch((previous) => ({ ...previous, [task.id]: values }))
+                            }
+                            readOnlyAsText
+                            settings={formSettings}
+                          />
+                        )}
+                        <Space spacing={8}>
+                          <Button
+                            size="small"
+                            type="primary"
+                            disabled={
+                              !task.actions.includes('approve') ||
+                              ['sequence', 'subprocess', 'delay', 'beforeSign', 'afterSign'].includes(
+                                task.waitReason ?? '',
+                              )
+                            }
+                            loading={submitting}
+                            onClick={() =>
+                              void runSimulation(
+                                undefined,
+                                [
+                                  ...decisions,
+                                  {
+                                    nodeKey: task.nodeKey,
+                                    taskId: task.id,
+                                    executionPath: task.executionPath,
+                                    action: 'approve',
+                                    selectedNextApprovers: selectedApprovers,
+                                    requirementsConfirmed: confirmRequirements,
+                                    formPatch: taskFormPatch[task.id],
+                                  },
+                                ],
+                                '仿真任务已处理',
+                              )
+                            }
+                          >
+                            {task.waitReason === 'external' || task.waitReason === 'trigger' ? '模拟成功回调' : '通过'}
+                          </Button>
+                          <Button
+                            size="small"
+                            type="danger"
+                            disabled={
+                              !task.actions.includes('reject') ||
+                              ['sequence', 'subprocess', 'delay', 'beforeSign', 'afterSign'].includes(
+                                task.waitReason ?? '',
+                              )
+                            }
+                            loading={submitting}
+                            onClick={() =>
+                              void runSimulation(
+                                undefined,
+                                [
+                                  ...decisions,
+                                  {
+                                    nodeKey: task.nodeKey,
+                                    taskId: task.id,
+                                    executionPath: task.executionPath,
+                                    action: 'reject',
+                                    requirementsConfirmed: confirmRequirements,
+                                  },
+                                ],
+                                '已模拟拒绝',
+                              )
+                            }
+                          >
+                            拒绝
+                          </Button>
+                          {['external', 'trigger'].includes(task.waitReason ?? '') && (
+                            <Button
+                              size="small"
+                              type="warning"
+                              loading={submitting}
+                              onClick={() =>
+                                void runSimulation(
+                                  undefined,
+                                  [
+                                    ...decisions,
+                                    {
+                                      nodeKey: task.nodeKey,
+                                      taskId: task.id,
+                                      executionPath: task.executionPath,
+                                      action: 'approve',
+                                      outcome: 'failed',
+                                    },
+                                  ],
+                                  '已模拟执行失败',
+                                )
+                              }
+                            >
+                              模拟失败
+                            </Button>
+                          )}
+                        </Space>
+                        {task.actions.some((action) => ['transfer', 'delegate', 'addSign'].includes(action)) && (
+                          <Select
+                            multiple
+                            filter
+                            style={{ width: '100%', marginTop: 8 }}
+                            placeholder="选择协作成员"
+                            optionList={userOptions}
+                            value={collaborationUsers}
+                            onChange={(value) => setCollaborationUsers(value as number[])}
+                          />
+                        )}
+                        <Space wrap spacing={6} style={{ marginTop: 8 }}>
+                          {(['transfer', 'delegate'] as const)
+                            .filter((action) => task.actions.includes(action))
+                            .map((action) => (
+                              <Button
+                                key={action}
+                                size="small"
+                                loading={submitting}
+                                disabled={task.status !== 'pending' || collaborationUsers.length !== 1}
+                                onClick={() =>
+                                  void runSimulation(
+                                    undefined,
+                                    [
+                                      ...decisions,
+                                      {
+                                        nodeKey: task.nodeKey,
+                                        taskId: task.id,
+                                        executionPath: task.executionPath,
+                                        action,
+                                        targetUserIds: collaborationUsers,
+                                      },
+                                    ],
+                                    action === 'transfer' ? '已模拟转办' : '已模拟委派',
+                                  )
+                                }
+                              >
+                                {action === 'transfer' ? '转办' : '委派'}
+                              </Button>
+                            ))}
+                          {task.actions.includes('addSign') &&
+                            (['before', 'after', 'parallel'] as const).map((position) => (
+                              <Button
+                                key={position}
+                                size="small"
+                                loading={submitting}
+                                disabled={
+                                  task.status !== 'pending' || !collaborationUsers.length || task.groupId != null
+                                }
+                                onClick={() =>
+                                  void runSimulation(
+                                    undefined,
+                                    [
+                                      ...decisions,
+                                      {
+                                        nodeKey: task.nodeKey,
+                                        taskId: task.id,
+                                        executionPath: task.executionPath,
+                                        action: 'addSign',
+                                        targetUserIds: collaborationUsers,
+                                        position,
+                                      },
+                                    ],
+                                    '已模拟加签',
+                                  )
+                                }
+                              >
+                                {position === 'before' ? '前加签' : position === 'after' ? '后加签' : '并行加签'}
+                              </Button>
+                            ))}
+                          {task.actions.includes('reduceSign') && task.groupId != null && task.slotId != null && (
+                            <Button
+                              size="small"
+                              loading={submitting}
+                              onClick={() =>
+                                void runSimulation(
+                                  undefined,
+                                  [
+                                    ...decisions,
+                                    {
+                                      nodeKey: task.nodeKey,
+                                      taskId: task.id,
+                                      executionPath: task.executionPath,
+                                      action: 'reduceSign',
+                                      groupId: task.groupId!,
+                                      targetSlotIds: [task.slotId!],
+                                    },
+                                  ],
+                                  '已模拟减签',
+                                )
+                              }
+                            >
+                              取消此加签
+                            </Button>
+                          )}
+                        </Space>
+                      </div>
+                    ))}
+                    <Checkbox
+                      checked={confirmRequirements}
+                      onChange={(event) => setConfirmRequirements(!!event.target.checked)}
+                      style={{ marginTop: 12 }}
+                    >
+                      模拟已满足意见、签名和附件要求
+                    </Checkbox>
+                    <Space style={{ marginTop: 12 }}>
+                      <InputNumber
+                        min={0}
+                        max={525600}
+                        value={advanceMinutes}
+                        onChange={(value) => setAdvanceMinutes(Number(value) || 0)}
+                        style={{ width: 110 }}
+                        suffix="分钟"
+                      />
+                      <Button
+                        size="small"
+                        loading={submitting}
+                        onClick={() =>
+                          void runSimulation(
+                            undefined,
+                            [...decisions, { nodeKey: 'clock', action: 'advanceTime', minutes: advanceMinutes }],
+                            '虚拟时间已推进',
+                          )
+                        }
+                      >
+                        推进时间
+                      </Button>
+                    </Space>
+                    {result.result === 'returned' && (
+                      <Button
+                        block
+                        style={{ marginTop: 12 }}
+                        loading={submitting}
+                        onClick={() =>
+                          void runSimulation(
+                            undefined,
+                            [...decisions, { nodeKey: 'start', action: 'resubmit', formPatch: formData }],
+                            '已重新提交',
+                          )
+                        }
+                      >
+                        修改表单后重新提交
+                      </Button>
+                    )}
+                  </section>
+                )}
+              </section>
+
+              <section className="fd-simulation-section fd-simulation-section--health">
+                <div className="fd-simulation-section__title">
+                  <span>
+                    <Bug size={14} /> 体检
+                  </span>
+                  <Tag
+                    color={
+                      healthIssues.some((item) => item.level === 'error')
+                        ? 'red'
+                        : healthIssues.length
+                          ? 'orange'
+                          : 'green'
+                    }
+                  >
+                    {healthIssues.length ? `${healthIssues.length} 项` : '通过'}
+                  </Tag>
+                </div>
+                {healthIssues.length > 0 ? (
+                  <div className="fd-simulation-health-list">
+                    {healthIssues.slice(0, 5).map((item, index) => {
+                      const meta = HEALTH_META[item.level];
+                      return (
+                        <div
+                          className="fd-simulation-health-item"
+                          key={`${item.scope}-${item.nodeKey ?? item.edgeId ?? index}`}
+                        >
+                          <Tag size="small" color={meta.color}>
+                            {meta.label}
+                          </Tag>
+                          <div>
+                            <Typography.Text size="small">{item.message}</Typography.Text>
+                            {item.suggestion && (
+                              <Typography.Text size="small" type="tertiary">
+                                {item.suggestion}
+                              </Typography.Text>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <Typography.Text size="small" type="tertiary">
+                    流程结构未发现阻塞级问题。
+                  </Typography.Text>
+                )}
+              </section>
+
+              {result && (
+                <section className="fd-simulation-section">
+                  <div className="fd-simulation-section__title">
+                    <span>
+                      <Clock size={14} /> 预估耗时
+                    </span>
+                    <Tag color="blue">{formatSimDuration(result.estimatedDurationMinutes)}</Tag>
+                  </div>
+                  {result.blockingPoints.length > 0 ? (
+                    <div className="fd-simulation-health-list">
+                      {result.blockingPoints.slice(0, 6).map((bp, index) => {
+                        const meta = BLOCK_META[bp.kind];
+                        return (
+                          <div className="fd-simulation-health-item" key={`${bp.nodeKey}-${index}`}>
+                            <Tag size="small" color={meta.color}>
+                              {meta.label}
+                            </Tag>
+                            <div>
+                              <Typography.Text size="small">
+                                {bp.nodeName}
+                                {bp.estimatedMinutes > 0 ? ` · 约 ${formatSimDuration(bp.estimatedMinutes)}` : ''}
+                              </Typography.Text>
+                              <Typography.Text size="small" type="tertiary">
+                                {bp.reason}
+                              </Typography.Text>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <Typography.Text size="small" type="tertiary">
+                      路径上无明显阻塞点。
+                    </Typography.Text>
+                  )}
+                </section>
+              )}
+            </aside>
+
+            <section className="fd-simulation-graph">
+              <div className="fd-simulation-graph__toolbar">
+                <div className="fd-simulation-graph__title">
+                  <Typography.Text strong>流程图仿真</Typography.Text>
+                  {!result && (
+                    <Typography.Text type="tertiary" size="small">
+                      启动后在这里逐步呈现节点状态
+                    </Typography.Text>
+                  )}
+                </div>
+                <div className="fd-simulation-graph__tools">
+                  <Tooltip content="开启后显示断点等高级调试功能">
+                    <label className="fd-simulation-debug-toggle">
+                      <SlidersHorizontal size={13} />
+                      <span>调试模式</span>
+                      <Switch size="small" checked={debugMode} onChange={setDebugMode} />
+                    </label>
+                  </Tooltip>
+                  <div className="fd-toolbar__zoom">
+                    <Button
+                      icon={<Minus size={14} />}
+                      type="tertiary"
+                      theme="borderless"
+                      size="small"
+                      onClick={() => setGraphZoom((z) => Math.max(z - 10, 50))}
+                    />
+                    <span>{graphZoom}%</span>
+                    <Button
+                      icon={<Plus size={14} />}
+                      type="tertiary"
+                      theme="borderless"
+                      size="small"
+                      onClick={() => setGraphZoom((z) => Math.min(z + 10, 160))}
+                    />
+                    <Button
+                      icon={<RotateCcw size={12} />}
+                      type="tertiary"
+                      theme="borderless"
+                      size="small"
+                      onClick={() => setGraphZoom(90)}
+                    />
+                  </div>
                 </div>
               </div>
-              {result && (
-                <div className="fd-simulation-legend" aria-hidden="true">
-                  {SIMULATION_LEGEND.map((legend) => (
-                    <span className="fd-simulation-legend__item" key={legend.label}>
-                      <i style={{ background: legend.color }} />
-                      {legend.label}
-                    </span>
-                  ))}
+              <div className="fd-simulation-graph__status">
+                {result?.warnings.length ? (
+                  <Banner type={result.valid ? 'warning' : 'danger'} description={result.warnings.join('；')} />
+                ) : null}
+                {renderTransport()}
+              </div>
+              <div className="fd-simulation-graph__viewport">
+                <div className="fd-simulation-graph__stage">
+                  <div className="fd-simulation-graph__canvas" ref={graphCanvasRef}>
+                    <div style={{ transform: `scale(${graphZoom / 100})`, transformOrigin: 'top center' }}>
+                      <FlowRenderer
+                        process={process}
+                        readOnly
+                        formFields={formFields}
+                        nodeRuntime={simulationNodeRuntime}
+                        dimmedBranchIds={simulationDimmedBranchIds}
+                        instanceStatus={simulationInstanceStatus}
+                        onSimulationNodeClick={jumpToNode}
+                        onSimulationNodeContextMenu={debugMode ? toggleBreakpointForNode : undefined}
+                        onSimulationBranchClick={selectBranch}
+                        selectedSimulationBranchId={selectedBranch?.id}
+                        simulationBreakpoints={breakpoints}
+                        simulationDebug={debugMode}
+                      />
+                    </div>
+                  </div>
+                  {result && (
+                    <div className="fd-simulation-legend" aria-hidden="true">
+                      {SIMULATION_LEGEND.map((legend) => (
+                        <span className="fd-simulation-legend__item" key={legend.label}>
+                          <i style={{ background: legend.color }} />
+                          {legend.label}
+                        </span>
+                      ))}
+                    </div>
+                  )}
                 </div>
-              )}
-            </div>
-            {renderInspector()}
+                {renderInspector()}
+              </div>
+            </section>
           </div>
-        </section>
-      </div>
-    </AppSideSheet>
+        </AppSideSheet>
 
-    <AppModal
-      title="保存仿真用例"
-      visible={saveCaseModalVisible}
-      onCancel={() => setSaveCaseModalVisible(false)}
-      onOk={() => void confirmSaveCase()}
-      confirmLoading={caseSaving}
-      okText="保存"
-      closeOnEsc
-      width={420}
-    >
-      <Typography.Text size="small" type="tertiary" style={{ display: 'block', marginBottom: 8 }}>
-        将当前测试发起人、表单数据与决策序列保存为用例，归档到该流程下，团队共享；同名将覆盖。
-      </Typography.Text>
-      <Input
-        value={caseName}
-        onChange={setCaseName}
-        maxLength={64}
-        showClear
-        placeholder="请输入用例名称"
-        onEnterPress={() => void confirmSaveCase()}
-      />
-    </AppModal>
-    </>
+        <AppModal
+          title="保存仿真用例"
+          visible={saveCaseModalVisible}
+          onCancel={() => setSaveCaseModalVisible(false)}
+          onOk={() => void confirmSaveCase()}
+          confirmLoading={caseSaving}
+          okText="保存"
+          closeOnEsc
+          width={420}
+        >
+          <Typography.Text size="small" type="tertiary" style={{ display: 'block', marginBottom: 8 }}>
+            将当前测试发起人、表单数据与决策序列保存为用例，归档到该流程下，团队共享；同名将覆盖。
+          </Typography.Text>
+          <Input
+            value={caseName}
+            onChange={setCaseName}
+            maxLength={64}
+            showClear
+            placeholder="请输入用例名称"
+            onEnterPress={() => void confirmSaveCase()}
+          />
+        </AppModal>
+      </>
     </HotkeysProvider>
   );
 }

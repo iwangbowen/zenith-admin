@@ -3,11 +3,7 @@ import { mpDraftContract } from '@zenith/shared/mp';
 import { setAuditBeforeData } from '../../middleware/guard';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
-import {
-  getMpDraft,
-  mpDraftService,
-  pushMpDraft,
-} from '../../services/mp/mp-draft.service';
+import { getMpDraft, mpDraftService, pushMpDraft } from '../../services/mp/mp-draft.service';
 import { mountCrud } from '../_crud';
 
 const mpDraftsRouter = new OpenAPIHono({ defaultHook: validationHook });
@@ -20,10 +16,6 @@ const pushRoute = defineContractRoute(mpDraftContract.push, {
   },
 });
 
-mountCrud(mpDraftsRouter, mpDraftContract,
-  mpDraftService,
-  {},
-  [pushRoute],
-);
+mountCrud(mpDraftsRouter, mpDraftContract, mpDraftService, {}, [pushRoute]);
 
 export default mpDraftsRouter;

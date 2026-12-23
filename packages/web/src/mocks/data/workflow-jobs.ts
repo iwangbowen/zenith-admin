@@ -4,9 +4,20 @@ import { mockDateTime, mockDateTimeOffset } from '@/mocks/utils/date';
 /** 相对当前时间偏移（分钟）生成时间字符串 */
 const offMin = (minutes: number) => mockDateTimeOffset(minutes * 60_000);
 
-
 /** 统一作业账本（workflow_jobs）演示数据，可被 retry/skip handler 原地变更 */
-const baseWorkflowJobs: Array<Omit<WorkflowJob, 'instanceTitle' | 'definitionName' | 'tenantId' | 'capabilities' | 'generation' | 'leaseUntil' | 'executionDeadline' | 'executionTimeoutMs'>> = [
+const baseWorkflowJobs: Array<
+  Omit<
+    WorkflowJob,
+    | 'instanceTitle'
+    | 'definitionName'
+    | 'tenantId'
+    | 'capabilities'
+    | 'generation'
+    | 'leaseUntil'
+    | 'executionDeadline'
+    | 'executionTimeoutMs'
+  >
+> = [
   {
     id: 9001,
     jobType: 'webhook_delivery',
@@ -23,7 +34,8 @@ const baseWorkflowJobs: Array<Omit<WorkflowJob, 'instanceTitle' | 'definitionNam
     runAt: offMin(-42),
     lockedAt: null,
     lockedBy: null,
-    effectStatus: 'not_started', effectEvidence: null,
+    effectStatus: 'not_started',
+    effectEvidence: null,
     lastError: 'POST https://erp.example.com/hooks/wf 503 Service Unavailable',
     result: null,
     createdAt: offMin(-180),
@@ -45,7 +57,8 @@ const baseWorkflowJobs: Array<Omit<WorkflowJob, 'instanceTitle' | 'definitionNam
     runAt: offMin(2),
     lockedAt: null,
     lockedBy: null,
-    effectStatus: 'not_started', effectEvidence: null,
+    effectStatus: 'not_started',
+    effectEvidence: null,
     lastError: 'connect ETIMEDOUT 10.20.30.40:443',
     result: null,
     createdAt: offMin(-30),
@@ -67,7 +80,8 @@ const baseWorkflowJobs: Array<Omit<WorkflowJob, 'instanceTitle' | 'definitionNam
     runAt: offMin(-120),
     lockedAt: null,
     lockedBy: null,
-    effectStatus: 'not_started', effectEvidence: null,
+    effectStatus: 'not_started',
+    effectEvidence: null,
     lastError: null,
     result: { ok: true, status: 200 },
     createdAt: offMin(-121),
@@ -89,7 +103,8 @@ const baseWorkflowJobs: Array<Omit<WorkflowJob, 'instanceTitle' | 'definitionNam
     runAt: offMin(240),
     lockedAt: null,
     lockedBy: null,
-    effectStatus: 'not_started', effectEvidence: null,
+    effectStatus: 'not_started',
+    effectEvidence: null,
     lastError: null,
     result: null,
     createdAt: offMin(-15),
@@ -111,7 +126,8 @@ const baseWorkflowJobs: Array<Omit<WorkflowJob, 'instanceTitle' | 'definitionNam
     runAt: offMin(-1),
     lockedAt: offMin(-1),
     lockedBy: 'worker-mock-01',
-    effectStatus: 'not_started', effectEvidence: null,
+    effectStatus: 'not_started',
+    effectEvidence: null,
     lastError: null,
     result: null,
     createdAt: offMin(-130),
@@ -133,7 +149,8 @@ const baseWorkflowJobs: Array<Omit<WorkflowJob, 'instanceTitle' | 'definitionNam
     runAt: offMin(-300),
     lockedAt: null,
     lockedBy: null,
-    effectStatus: 'not_started', effectEvidence: null,
+    effectStatus: 'not_started',
+    effectEvidence: null,
     lastError: null,
     result: { resumed: true },
     createdAt: offMin(-301),
@@ -156,7 +173,8 @@ const baseWorkflowJobs: Array<Omit<WorkflowJob, 'instanceTitle' | 'definitionNam
     runAt: offMin(-20),
     lockedAt: null,
     lockedBy: null,
-    effectStatus: 'not_started', effectEvidence: null,
+    effectStatus: 'not_started',
+    effectEvidence: null,
     lastError: null,
     result: { dispatched: 0 },
     createdAt: offMin(-20),
@@ -178,7 +196,8 @@ const baseWorkflowJobs: Array<Omit<WorkflowJob, 'instanceTitle' | 'definitionNam
     runAt: offMin(-20),
     lockedAt: null,
     lockedBy: null,
-    effectStatus: 'not_started', effectEvidence: null,
+    effectStatus: 'not_started',
+    effectEvidence: null,
     lastError: null,
     result: { dispatched: 0 },
     createdAt: offMin(-20),
@@ -200,7 +219,8 @@ const baseWorkflowJobs: Array<Omit<WorkflowJob, 'instanceTitle' | 'definitionNam
     runAt: offMin(-20),
     lockedAt: null,
     lockedBy: null,
-    effectStatus: 'not_started', effectEvidence: null,
+    effectStatus: 'not_started',
+    effectEvidence: null,
     lastError: null,
     result: { dispatched: 1 },
     createdAt: offMin(-20),
@@ -222,7 +242,8 @@ const baseWorkflowJobs: Array<Omit<WorkflowJob, 'instanceTitle' | 'definitionNam
     runAt: offMin(-8),
     lockedAt: null,
     lockedBy: null,
-    effectStatus: 'not_started', effectEvidence: null,
+    effectStatus: 'not_started',
+    effectEvidence: null,
     lastError: null,
     result: null,
     createdAt: offMin(-16),
@@ -244,7 +265,8 @@ const baseWorkflowJobs: Array<Omit<WorkflowJob, 'instanceTitle' | 'definitionNam
     runAt: offMin(-3),
     lockedAt: null,
     lockedBy: null,
-    effectStatus: 'not_started', effectEvidence: null,
+    effectStatus: 'not_started',
+    effectEvidence: null,
     lastError: null,
     result: null,
     createdAt: offMin(-22),
@@ -266,7 +288,8 @@ const baseWorkflowJobs: Array<Omit<WorkflowJob, 'instanceTitle' | 'definitionNam
     runAt: offMin(-5),
     lockedAt: null,
     lockedBy: null,
-    effectStatus: 'not_started', effectEvidence: null,
+    effectStatus: 'not_started',
+    effectEvidence: null,
     lastError: null,
     result: null,
     createdAt: offMin(-18),
@@ -288,7 +311,8 @@ const baseWorkflowJobs: Array<Omit<WorkflowJob, 'instanceTitle' | 'definitionNam
     runAt: offMin(-14),
     lockedAt: offMin(-14),
     lockedBy: 'worker-1:demo',
-    effectStatus: 'not_started', effectEvidence: null,
+    effectStatus: 'not_started',
+    effectEvidence: null,
     lastError: null,
     result: null,
     createdAt: offMin(-40),
@@ -309,7 +333,12 @@ const DEMO_JOB_FLOWS: Record<number, { flow: string; title: string }> = {
 
 export const mockWorkflowJobs: WorkflowJob[] = baseWorkflowJobs.map((j) => ({
   ...j,
-  capabilities: { retry: ['dead', 'failed', 'canceled'].includes(j.status), cancel: !['succeeded', 'canceled'].includes(j.status), confirmResult: false, reason: null },
+  capabilities: {
+    retry: ['dead', 'failed', 'canceled'].includes(j.status),
+    cancel: !['succeeded', 'canceled'].includes(j.status),
+    confirmResult: false,
+    reason: null,
+  },
   generation: 0,
   executionTimeoutMs: 600_000,
   leaseUntil: j.status === 'running' ? offMin(j.id === 9013 ? -10 : 1) : null,

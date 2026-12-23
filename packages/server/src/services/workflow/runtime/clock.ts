@@ -8,5 +8,9 @@ export function runtimeDelayWakeAt(config: WorkflowNodeConfig, form: Record<stri
     return value?.isValid() ? value.toDate() : now;
   }
   const value = Number(config.delayValue ?? 0);
-  return Number.isFinite(value) && value > 0 ? dayjs(now).add(value, config.delayUnit ?? 'hour').toDate() : now;
+  return Number.isFinite(value) && value > 0
+    ? dayjs(now)
+        .add(value, config.delayUnit ?? 'hour')
+        .toDate()
+    : now;
 }

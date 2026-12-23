@@ -24,10 +24,7 @@ export function DetailChildrenEditor({
 
   const addChild = () => {
     const key = createLocalFieldKey('text');
-    onChange([
-      ...items,
-      { key, label: `列${items.length + 1}`, type: 'text' },
-    ]);
+    onChange([...items, { key, label: `列${items.length + 1}`, type: 'text' }]);
   };
 
   const updateChild = (index: number, updates: Partial<WorkflowFormField>) => {
@@ -45,79 +42,79 @@ export function DetailChildrenEditor({
       {items.map((child, i) => (
         <div key={child.key}>
           <div className="fd-detail-children__row">
-          <Input
-            size="small"
-            value={child.label}
-            onChange={(v) => updateChild(i, { label: v })}
-            placeholder="列名"
-            style={{ flex: 1 }}
-          />
-          <Select
-            size="small"
-            value={child.type}
-            onChange={(v) => updateChild(i, { type: v as WorkflowFormFieldType })}
-            placeholder="选择类型"
-            style={{ width: 90 }}
-            optionList={DETAIL_CHILD_TYPES}
-          />
-          {(child.type === 'select') && (
-            <TagInput
+            <Input
               size="small"
-              value={child.options ?? []}
-              onChange={(v) => updateChild(i, { options: v })}
-              placeholder="选项"
+              value={child.label}
+              onChange={(v) => updateChild(i, { label: v })}
+              placeholder="列名"
               style={{ flex: 1 }}
             />
-          )}
-          {(child.type === 'number' || child.type === 'amount') && (
+            <Select
+              size="small"
+              value={child.type}
+              onChange={(v) => updateChild(i, { type: v as WorkflowFormFieldType })}
+              placeholder="选择类型"
+              style={{ width: 90 }}
+              optionList={DETAIL_CHILD_TYPES}
+            />
+            {child.type === 'select' && (
+              <TagInput
+                size="small"
+                value={child.options ?? []}
+                onChange={(v) => updateChild(i, { options: v })}
+                placeholder="选项"
+                style={{ flex: 1 }}
+              />
+            )}
+            {(child.type === 'number' || child.type === 'amount') && (
+              <button
+                type="button"
+                className={`fd-detail-children__sum ${child.detailSummary ? 'fd-detail-children__sum--active' : ''}`}
+                title={child.detailSummary ? '取消合计' : '在底部显示合计'}
+                onClick={() => updateChild(i, { detailSummary: !child.detailSummary })}
+              >
+                Σ
+              </button>
+            )}
+            <Tooltip content="列宽（px），留空自动均分">
+              <InputNumber
+                size="small"
+                value={child.detailColumnWidth}
+                onChange={(v) =>
+                  updateChild(i, { detailColumnWidth: v === undefined || v === '' ? undefined : Number(v) })
+                }
+                min={40}
+                max={800}
+                placeholder="宽"
+                hideButtons
+                style={{ width: 56 }}
+              />
+            </Tooltip>
             <button
               type="button"
-              className={`fd-detail-children__sum ${child.detailSummary ? 'fd-detail-children__sum--active' : ''}`}
-              title={child.detailSummary ? '取消合计' : '在底部显示合计'}
-              onClick={() => updateChild(i, { detailSummary: !child.detailSummary })}
+              className={`fd-detail-children__sum ${child.unique ? 'fd-detail-children__sum--active' : ''}`}
+              title={child.unique ? '取消禁止重复' : '该列值不可重复'}
+              onClick={() => updateChild(i, { unique: !child.unique || undefined })}
             >
-              Σ
+              唯
             </button>
-          )}
-          <Tooltip content="列宽（px），留空自动均分">
-            <InputNumber
-              size="small"
-              value={child.detailColumnWidth}
-              onChange={(v) => updateChild(i, { detailColumnWidth: v === undefined || v === '' ? undefined : Number(v) })}
-              min={40}
-              max={800}
-              placeholder="宽"
-              hideButtons
-              style={{ width: 56 }}
-            />
-          </Tooltip>
-          <button
-            type="button"
-            className={`fd-detail-children__sum ${child.unique ? 'fd-detail-children__sum--active' : ''}`}
-            title={child.unique ? '取消禁止重复' : '该列值不可重复'}
-            onClick={() => updateChild(i, { unique: !child.unique || undefined })}
-          >
-            唯
-          </button>
-          <button
-            type="button"
-            className={`fd-detail-children__sum ${(child.formula || child.validationFormula || expandedIndex === i) ? 'fd-detail-children__sum--active' : ''}`}
-            title="列设置：key / 行内公式 / 校验公式"
-            onClick={() => setExpandedIndex(expandedIndex === i ? null : i)}
-          >
-            fx
-          </button>
-          <button
-            type="button"
-            className="fd-detail-children__delete"
-            onClick={() => removeChild(i)}
-          >
-            <Trash2 size={12} />
-          </button>
+            <button
+              type="button"
+              className={`fd-detail-children__sum ${child.formula || child.validationFormula || expandedIndex === i ? 'fd-detail-children__sum--active' : ''}`}
+              title="列设置：key / 行内公式 / 校验公式"
+              onClick={() => setExpandedIndex(expandedIndex === i ? null : i)}
+            >
+              fx
+            </button>
+            <button type="button" className="fd-detail-children__delete" onClick={() => removeChild(i)}>
+              <Trash2 size={12} />
+            </button>
           </div>
           {expandedIndex === i && (
             <div className="fd-detail-children__fx">
-              <Typography.Text strong size="small">列标识 key</Typography.Text>
+              <Typography.Text strong size="small">
+                列标识 key
+              </Typography.Text>
               <Input
                 key={`key-editor-${child.key}`}
                 size="small"
@@ -137,14 +134,18 @@ export function DetailChildrenEditor({
               <Typography.Text type="tertiary" size="small" style={{ display: 'block', marginBottom: 6 }}>
                 {'行内公式用 {key} 引用本列，主表汇总用 {明细key.列key} 引用'}
               </Typography.Text>
-              <Typography.Text strong size="small">行内公式</Typography.Text>
+              <Typography.Text strong size="small">
+                行内公式
+              </Typography.Text>
               <TextArea
                 value={child.formula ?? ''}
                 onChange={(v) => updateChild(i, { formula: v || undefined })}
                 placeholder={'引用同行其它列，如 {qty}*{price}；设置后该列只读自动计算'}
                 rows={2}
               />
-              <Typography.Text strong size="small" style={{ marginTop: 6, display: 'block' }}>行内校验公式</Typography.Text>
+              <Typography.Text strong size="small" style={{ marginTop: 6, display: 'block' }}>
+                行内校验公式
+              </Typography.Text>
               <TextArea
                 value={child.validationFormula ?? ''}
                 onChange={(v) => updateChild(i, { validationFormula: v || undefined })}
@@ -164,12 +165,7 @@ export function DetailChildrenEditor({
           )}
         </div>
       ))}
-      <Button
-        size="small"
-        type="tertiary"
-        icon={<Plus size={12} />}
-        onClick={addChild}
-      >
+      <Button size="small" type="tertiary" icon={<Plus size={12} />} onClick={addChild}>
         添加列
       </Button>
     </div>

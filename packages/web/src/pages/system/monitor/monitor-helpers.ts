@@ -74,7 +74,7 @@ export function loadPrefs(): MonitorPrefs {
   }
 }
 
-export const SKELETON_ROW_KEYS = ['r0','r1','r2','r3','r4','r5','r6','r7','r8','r9','r10','r11'] as const;
+export const SKELETON_ROW_KEYS = ['r0', 'r1', 'r2', 'r3', 'r4', 'r5', 'r6', 'r7', 'r8', 'r9', 'r10', 'r11'] as const;
 
 export function formatBitrate(bps: number): string {
   if (!Number.isFinite(bps) || bps < 0) return '0 B/s';
@@ -85,5 +85,18 @@ export function formatBitrate(bps: number): string {
 }
 
 /** 页面级 Tab 全集（URL ?tab= 定位与偏好记忆共用） */
-export const MONITOR_TABS = ['overview', 'observability', 'history', 'cpu', 'mem', 'disk', 'net', 'node', 'http', 'db', 'redis', 'ws'] as const;
-export type MonitorTab = typeof MONITOR_TABS[number];
+export const MONITOR_TABS = [
+  'overview',
+  'observability',
+  'history',
+  'cpu',
+  'mem',
+  'disk',
+  'net',
+  'node',
+  'http',
+  'db',
+  'redis',
+  'ws',
+] as const;
+export type MonitorTab = (typeof MONITOR_TABS)[number];

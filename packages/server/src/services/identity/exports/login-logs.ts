@@ -23,7 +23,10 @@ const columns: ExportColumn[] = [
   { key: 'createdAt', header: '操作时间', width: 22, type: 'datetime' },
 ];
 
-export const loginLogsExportDefinition = defineExport<LoginLogListFilter & Record<string, unknown>, Record<string, unknown>>({
+export const loginLogsExportDefinition = defineExport<
+  LoginLogListFilter & Record<string, unknown>,
+  Record<string, unknown>
+>({
   entity: 'system.login-logs',
   moduleName: '登录日志',
   filenamePrefix: '登录日志',

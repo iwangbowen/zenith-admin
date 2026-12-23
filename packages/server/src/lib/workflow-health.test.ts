@@ -8,7 +8,11 @@ function buildFlow(): WorkflowFlowData {
     nodes: [
       { id: 'start', type: 'start', data: { key: 'start', type: 'start', label: '开始' } },
       { id: 'gw', type: 'exclusiveGateway', data: { key: 'gw', type: 'exclusiveGateway', label: '网关' } },
-      { id: 'ap', type: 'approve', data: { key: 'ap', type: 'approve', label: '审批', assigneeType: 'user', assigneeIds: [42] } },
+      {
+        id: 'ap',
+        type: 'approve',
+        data: { key: 'ap', type: 'approve', label: '审批', assigneeType: 'user', assigneeIds: [42] },
+      },
       { id: 'end', type: 'end', data: { key: 'end', type: 'end', label: '结束' } },
     ],
     edges: [
@@ -21,12 +25,15 @@ function buildFlow(): WorkflowFlowData {
 }
 
 describe('analyzeWorkflowHealth 3D 增强', () => {
-  it.each(['autoApprove', 'autoReject'] as const)('does not require people for an automatic %s node', approvalType => {
-    const flow = buildFlow();
-    flow.nodes[2].data = { key: 'ap', type: 'approve', label: '策略处理', approvalType };
-    const report = analyzeWorkflowHealth(flow);
-    expect(report.checks.find(check => check.key === 'approver')?.issues).toEqual([]);
-  });
+  it.each(['autoApprove', 'autoReject'] as const)(
+    'does not require people for an automatic %s node',
+    (approvalType) => {
+      const flow = buildFlow();
+      flow.nodes[2].data = { key: 'ap', type: 'approve', label: '策略处理', approvalType };
+      const report = analyzeWorkflowHealth(flow);
+      expect(report.checks.find((check) => check.key === 'approver')?.issues).toEqual([]);
+    },
+  );
 
   it('排他网关条件区间重叠时告警', () => {
     const flow = {
@@ -47,31 +54,25 @@ describe('analyzeWorkflowHealth 3D 增强', () => {
   });
 
   it('对文本字段使用数值比较操作符时给出类型兼容性告警', () => {
-    const report = analyzeWorkflowHealth(
-      buildFlow(),
-      new Set(['remark']),
-      { fieldTypes: new Map([['remark', 'text']]) },
-    );
+    const report = analyzeWorkflowHealth(buildFlow(), new Set(['remark']), {
+      fieldTypes: new Map([['remark', 'text']]),
+    });
     const expr = report.checks.find((c) => c.key === 'expression');
     expect(expr?.issues.some((i) => i.severity === 'warning' && i.message.includes('数值/大小比较'))).toBe(true);
   });
 
   it('数值字段使用数值比较操作符时不告警', () => {
-    const report = analyzeWorkflowHealth(
-      buildFlow(),
-      new Set(['remark']),
-      { fieldTypes: new Map([['remark', 'number']]) },
-    );
+    const report = analyzeWorkflowHealth(buildFlow(), new Set(['remark']), {
+      fieldTypes: new Map([['remark', 'number']]),
+    });
     const expr = report.checks.find((c) => c.key === 'expression');
     expect(expr?.issues.some((i) => i.message.includes('数值/大小比较'))).toBe(false);
   });
 
   it('注入的审批人不可用信息会进入审批人维度告警', () => {
-    const report = analyzeWorkflowHealth(
-      buildFlow(),
-      null,
-      { approverAvailability: new Map([['ap', ['指定审批人「张三」已停用']]]) },
-    );
+    const report = analyzeWorkflowHealth(buildFlow(), null, {
+      approverAvailability: new Map([['ap', ['指定审批人「张三」已停用']]]),
+    });
     const approver = report.checks.find((c) => c.key === 'approver');
     expect(approver?.issues.some((i) => i.severity === 'warning' && i.message.includes('已停用'))).toBe(true);
   });
@@ -86,14 +87,26 @@ describe('analyzeWorkflowHealth 3D 增强', () => {
 });
 
 /** 开始 → 审批 → 结束：审批节点是否配置超时由入参决定 */
-function buildTimeoutFlow(timeout?: { enabled: boolean; duration: number; unit: 'hours'; action: 'remind' }): WorkflowFlowData {
+function buildTimeoutFlow(timeout?: {
+  enabled: boolean;
+  duration: number;
+  unit: 'hours';
+  action: 'remind';
+}): WorkflowFlowData {
   return {
     nodes: [
       { id: 'start', type: 'start', data: { key: 'start', type: 'start', label: '开始' } },
       {
         id: 'ap',
         type: 'approve',
-        data: { key: 'ap', type: 'approve', label: '审批', assigneeType: 'user', assigneeIds: [42], ...(timeout ? { timeout } : {}) },
+        data: {
+          key: 'ap',
+          type: 'approve',
+          label: '审批',
+          assigneeType: 'user',
+          assigneeIds: [42],
+          ...(timeout ? { timeout } : {}),
+        },
       },
       { id: 'end', type: 'end', data: { key: 'end', type: 'end', label: '结束' } },
     ],
@@ -116,7 +129,9 @@ describe('超时/SLA 维度状态', () => {
   });
 
   it('审批节点已配置超时时该维度为 pass 且无问题', () => {
-    const report = analyzeWorkflowHealth(buildTimeoutFlow({ enabled: true, duration: 8, unit: 'hours', action: 'remind' }));
+    const report = analyzeWorkflowHealth(
+      buildTimeoutFlow({ enabled: true, duration: 8, unit: 'hours', action: 'remind' }),
+    );
     const timeout = report.checks.find((c) => c.key === 'timeout')!;
     expect(timeout.issues).toHaveLength(0);
     expect(timeout.status).toBe('pass');

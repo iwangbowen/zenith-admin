@@ -5,15 +5,27 @@ import { PgDialect } from 'drizzle-orm/pg-core';
 import './app-releases.service';
 
 const { select, countActiveDevices, getDeviceVersionDistribution } = vi.hoisted(() => ({
-  select: vi.fn(), countActiveDevices: vi.fn(), getDeviceVersionDistribution: vi.fn(),
+  select: vi.fn(),
+  countActiveDevices: vi.fn(),
+  getDeviceVersionDistribution: vi.fn(),
 }));
 vi.mock('../../db', () => ({ db: { select } }));
 vi.mock('../../lib/context', () => ({ currentUser: vi.fn() }));
 vi.mock('../../lib/logger', () => ({ default: { error: vi.fn(), warn: vi.fn() } }));
 vi.mock('../files/files.service', () => ({ deleteManagedFile: vi.fn(), saveGeneratedManagedFile: vi.fn() }));
 vi.mock('../files/upload-bindings.service', () => ({ bindUploadSession: vi.fn(), requireUploadBinding: vi.fn() }));
-vi.mock('../files/upload-sessions.service', () => ({ abortChunkUpload: vi.fn(), completeChunkUpload: vi.fn(), getUploadStatus: vi.fn(), initChunkUpload: vi.fn(), uploadChunk: vi.fn() }));
-vi.mock('./client-devices.service', () => ({ countActiveDevices, getDeviceVersionDistribution, upsertDeviceHeartbeat: vi.fn() }));
+vi.mock('../files/upload-sessions.service', () => ({
+  abortChunkUpload: vi.fn(),
+  completeChunkUpload: vi.fn(),
+  getUploadStatus: vi.fn(),
+  initChunkUpload: vi.fn(),
+  uploadChunk: vi.fn(),
+}));
+vi.mock('./client-devices.service', () => ({
+  countActiveDevices,
+  getDeviceVersionDistribution,
+  upsertDeviceHeartbeat: vi.fn(),
+}));
 
 const dialect = new PgDialect({ casing: 'snake_case' });
 
@@ -57,7 +69,10 @@ function mockStatsQuery(instants: string[], timeZone: string) {
     };
     const query = {
       from: () => query,
-      where: (where: SQL) => { condition = where; return query; },
+      where: (where: SQL) => {
+        condition = where;
+        return query;
+      },
       groupBy: () => query,
       limit: () => query,
       then: (resolve: (value: object[]) => unknown) => Promise.resolve(counts()).then(resolve),
@@ -69,7 +84,10 @@ function mockStatsQuery(instants: string[], timeZone: string) {
 
 describe('app release statistics business-day window', () => {
   it('uses the same complete natural days for events, device activity and the trend axis', async () => {
-    const windows = mockStatsQuery(['2026-09-28T15:59:59Z', '2026-09-28T16:00:00Z', '2026-09-30T16:10:00Z'], 'Asia/Shanghai');
+    const windows = mockStatsQuery(
+      ['2026-09-28T15:59:59Z', '2026-09-28T16:00:00Z', '2026-09-30T16:10:00Z'],
+      'Asia/Shanghai',
+    );
     const { getAppReleaseStats } = await import('./app-releases.service');
     const result = await getAppReleaseStats(42, 3);
     expect(windows).toEqual(Array(3).fill('2026-09-28T16:00:00.000Z'));
@@ -77,7 +95,9 @@ describe('app release statistics business-day window', () => {
     expect(getDeviceVersionDistribution).toHaveBeenCalledWith(42, new Date('2026-09-28T16:00:00Z'));
     expect(result.totals).toMatchObject({ checks: 2, devices: 2 });
     expect(result.trend.map((day) => [day.date, day.checks])).toEqual([
-      ['2026-09-29', 1], ['2026-09-30', 0], ['2026-10-01', 1],
+      ['2026-09-29', 1],
+      ['2026-09-30', 0],
+      ['2026-10-01', 1],
     ]);
   });
 

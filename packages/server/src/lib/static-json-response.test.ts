@@ -52,25 +52,28 @@ describe('static JSON response', () => {
     expect(responder.representation()).toBe(representation);
   });
 
-  it.each(['identity', 'gzip'])('returns bodyless 304 for %s validators, with the same cache metadata', async (encoding) => {
-    const { app } = setup();
-    const headers = { 'Accept-Encoding': encoding };
-    const first = await app.request('/', { headers });
-    const etag = first.headers.get('ETag')!;
-    await first.arrayBuffer();
+  it.each(['identity', 'gzip'])(
+    'returns bodyless 304 for %s validators, with the same cache metadata',
+    async (encoding) => {
+      const { app } = setup();
+      const headers = { 'Accept-Encoding': encoding };
+      const first = await app.request('/', { headers });
+      const etag = first.headers.get('ETag')!;
+      await first.arrayBuffer();
 
-    for (const validator of [etag, `W/${etag}`, `"older", W/${etag}`, '*']) {
-      const response = await app.request('/', { headers: { ...headers, 'If-None-Match': validator } });
-      expect(response.status).toBe(304);
-      expect(response.body).toBeNull();
-      expect(await response.text()).toBe('');
-      for (const name of ['ETag', 'Cache-Control', 'Vary']) {
-        expect(response.headers.get(name)).toBe(first.headers.get(name));
+      for (const validator of [etag, `W/${etag}`, `"older", W/${etag}`, '*']) {
+        const response = await app.request('/', { headers: { ...headers, 'If-None-Match': validator } });
+        expect(response.status).toBe(304);
+        expect(response.body).toBeNull();
+        expect(await response.text()).toBe('');
+        for (const name of ['ETag', 'Cache-Control', 'Vary']) {
+          expect(response.headers.get(name)).toBe(first.headers.get(name));
+        }
+        expect(response.headers.has('Content-Encoding')).toBe(false);
+        expect(response.headers.has('Content-Type')).toBe(false);
       }
-      expect(response.headers.has('Content-Encoding')).toBe(false);
-      expect(response.headers.has('Content-Type')).toBe(false);
-    }
-  });
+    },
+  );
 
   it('sends 200 for changed content or another content encoding', async () => {
     const { app: previous } = setup(() => ({ version: 1 }));
@@ -89,14 +92,17 @@ describe('static JSON response', () => {
     expect(JSON.parse(gunzipSync(Buffer.from(await gzip.arrayBuffer())).toString())).toEqual({ version: 2 });
   });
 
-  it.each(['gzip;q=0, *;q=1', '*;q=1, gzip;q=0', 'deflate', 'identity'])('keeps identity bytes and strong ETag when gzip is unavailable: %s', async (encoding) => {
-    const { app } = setup();
-    const response = await app.request('/', { headers: { 'Accept-Encoding': encoding } });
-    expect(response.headers.has('Content-Encoding')).toBe(false);
-    const body = await response.text();
-    expect(response.headers.get('ETag')).toBe(hash(body));
-    expect(JSON.parse(body)).toEqual(payload);
-  });
+  it.each(['gzip;q=0, *;q=1', '*;q=1, gzip;q=0', 'deflate', 'identity'])(
+    'keeps identity bytes and strong ETag when gzip is unavailable: %s',
+    async (encoding) => {
+      const { app } = setup();
+      const response = await app.request('/', { headers: { 'Accept-Encoding': encoding } });
+      expect(response.headers.has('Content-Encoding')).toBe(false);
+      const body = await response.text();
+      expect(response.headers.get('ETag')).toBe(hash(body));
+      expect(JSON.parse(body)).toEqual(payload);
+    },
+  );
 
   it.each(['*', 'Origin, Accept-Encoding'])('preserves existing Vary: %s', async (vary) => {
     const { app } = setup(undefined, vary);
@@ -106,10 +112,17 @@ describe('static JSON response', () => {
 
 describe('conditional request headers', () => {
   it.each([
-    [undefined, false], ['', false], ['br, deflate', false], ['gzip', true],
-    ['br, GZip;q=0.5', true], ['gzip;q=0', false], ['*;q=0.5', true],
-    ['gzip;q=0, *;q=1', false], ['*;q=1, gzip;q=0', false],
-    ['*;q=0, gzip;q=1', true], ['gzip;q=invalid', false],
+    [undefined, false],
+    ['', false],
+    ['br, deflate', false],
+    ['gzip', true],
+    ['br, GZip;q=0.5', true],
+    ['gzip;q=0', false],
+    ['*;q=0.5', true],
+    ['gzip;q=0, *;q=1', false],
+    ['*;q=1, gzip;q=0', false],
+    ['*;q=0, gzip;q=1', true],
+    ['gzip;q=invalid', false],
   ])('negotiates gzip from %s', (header, expected) => {
     expect(acceptsGzip(header)).toBe(expected);
   });

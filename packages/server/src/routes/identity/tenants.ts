@@ -6,7 +6,8 @@ import { validationHook, okBody } from '../../lib/openapi-schemas';
 
 import { mountCrud } from '../_crud';
 import { lazyService } from '../../lib/lazy-service';
-const { listTenants, listAllTenants, getTenant, getTenantStats, createTenant, updateTenant, deleteTenant } = lazyService(() => import('../../services/identity/tenants.service'));
+const { listTenants, listAllTenants, getTenant, getTenantStats, createTenant, updateTenant, deleteTenant } =
+  lazyService(() => import('../../services/identity/tenants.service'));
 
 const tenantsRoute = new OpenAPIHono({ defaultHook: validationHook });
 
@@ -24,12 +25,19 @@ const createRouteDef = defineContractRoute(tenantContract.create, {
     const created = await createTenant(c.req.valid('json'));
     // 审计快照剔除初始密码
     const { initialAdmin, ...tenantOnly } = created;
-    setAuditAfterData(c, initialAdmin ? { ...tenantOnly, initialAdmin: { username: initialAdmin.username, email: initialAdmin.email } } : tenantOnly);
+    setAuditAfterData(
+      c,
+      initialAdmin
+        ? { ...tenantOnly, initialAdmin: { username: initialAdmin.username, email: initialAdmin.email } }
+        : tenantOnly,
+    );
     return c.json(okBody(created, '创建成功'), 200);
   },
 });
 
-mountCrud(tenantsRoute, tenantContract,
+mountCrud(
+  tenantsRoute,
+  tenantContract,
   { list: listTenants, get: getTenant, update: updateTenant, remove: deleteTenant },
   {
     exclude: ['create'],

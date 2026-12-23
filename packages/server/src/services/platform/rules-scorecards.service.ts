@@ -5,11 +5,7 @@
 import { and, asc, desc, eq, sql } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import type { QueryOutputOf } from '@zenith/shared/core';
-import type {
-  RuleScorecardEvaluateResult,
-  RuleScorecardGrade,
-  RuleScorecardVariable,
-} from '@zenith/shared/rules';
+import type { RuleScorecardEvaluateResult, RuleScorecardGrade, RuleScorecardVariable } from '@zenith/shared/rules';
 import { stableStringify } from '@zenith/shared/core';
 import type { CreateRuleScorecardInput, UpdateRuleScorecardInput } from '@zenith/shared/rules';
 import { ruleScorecardContract } from '@zenith/shared/rules';
@@ -45,9 +41,10 @@ function draftSnapshot(row: Row): ScorecardSnapshot {
 
 export function mapRuleScorecard(row: Row) {
   const snapshot = row.publishedSnapshot as ScorecardSnapshot | null;
-  const dirty = row.status === 'published' && snapshot != null
-    ? stableStringify(draftSnapshot(row)) !== stableStringify(snapshot)
-    : undefined;
+  const dirty =
+    row.status === 'published' && snapshot != null
+      ? stableStringify(draftSnapshot(row)) !== stableStringify(snapshot)
+      : undefined;
   return {
     id: row.id,
     key: row.key,
@@ -67,7 +64,11 @@ export function mapRuleScorecard(row: Row) {
 export async function ensureRuleScorecard(id: number): Promise<Row> {
   const tc = tenantCondition(ruleScorecards, currentUser());
   return requireFirstRow(
-    db.select().from(ruleScorecards).where(buildWhere(eq(ruleScorecards.id, id), tc)).limit(1),
+    db
+      .select()
+      .from(ruleScorecards)
+      .where(buildWhere(eq(ruleScorecards.id, id), tc))
+      .limit(1),
     '评分卡不存在',
   );
 }
@@ -85,9 +86,12 @@ export async function listRuleScorecards(q: QueryOutputOf<typeof ruleScorecardCo
     table: ruleScorecards,
     where,
     orderBy: q.sortBy
-      ? [sql`${q.sortOrder === 'asc' ? asc(ruleScorecards[q.sortBy]) : desc(ruleScorecards[q.sortBy])} nulls last`, desc(ruleScorecards.id)]
+      ? [
+          sql`${q.sortOrder === 'asc' ? asc(ruleScorecards[q.sortBy]) : desc(ruleScorecards[q.sortBy])} nulls last`,
+          desc(ruleScorecards.id),
+        ]
       : [desc(ruleScorecards.id)],
-        map: mapRuleScorecard,
+    map: mapRuleScorecard,
   });
 }
 
@@ -98,15 +102,18 @@ export async function getRuleScorecard(id: number) {
 export async function createRuleScorecard(input: CreateRuleScorecardInput) {
   ensureVariableKeysUnique((input.variables ?? []) as RuleScorecardVariable[]);
   try {
-    const [row] = await db.insert(ruleScorecards).values({
-      key: input.key,
-      name: input.name,
-      description: input.description ?? null,
-      baseScore: input.baseScore ?? 0,
-      variables: input.variables ?? [],
-      grades: input.grades ?? [],
-      tenantId: getCreateTenantId(currentUser()),
-    }).returning();
+    const [row] = await db
+      .insert(ruleScorecards)
+      .values({
+        key: input.key,
+        name: input.name,
+        description: input.description ?? null,
+        baseScore: input.baseScore ?? 0,
+        variables: input.variables ?? [],
+        grades: input.grades ?? [],
+        tenantId: getCreateTenantId(currentUser()),
+      })
+      .returning();
     return mapRuleScorecard(row);
   } catch (err) {
     rethrowPgUniqueViolation(err, '评分卡 key 已存在');
@@ -121,13 +128,17 @@ export async function updateRuleScorecard(id: number, input: UpdateRuleScorecard
     throw new HTTPException(409, { message: '评分卡已被他人修改，请刷新后重试' });
   }
   if (input.variables !== undefined) ensureVariableKeysUnique(input.variables as RuleScorecardVariable[]);
-  const [row] = await db.update(ruleScorecards).set({
-    ...(input.name !== undefined ? { name: input.name } : {}),
-    ...(input.description !== undefined ? { description: input.description ?? null } : {}),
-    ...(input.baseScore !== undefined ? { baseScore: input.baseScore } : {}),
-    ...(input.variables !== undefined ? { variables: input.variables } : {}),
-    ...(input.grades !== undefined ? { grades: input.grades } : {}),
-  }).where(eq(ruleScorecards.id, id)).returning();
+  const [row] = await db
+    .update(ruleScorecards)
+    .set({
+      ...(input.name !== undefined ? { name: input.name } : {}),
+      ...(input.description !== undefined ? { description: input.description ?? null } : {}),
+      ...(input.baseScore !== undefined ? { baseScore: input.baseScore } : {}),
+      ...(input.variables !== undefined ? { variables: input.variables } : {}),
+      ...(input.grades !== undefined ? { grades: input.grades } : {}),
+    })
+    .where(eq(ruleScorecards.id, id))
+    .returning();
   invalidateRuleRuntimeCache();
   return mapRuleScorecard(row);
 }
@@ -136,8 +147,13 @@ export async function deleteRuleScorecard(id: number): Promise<void> {
   const row = await ensureRuleScorecard(id);
   const usages = await findWorkflowGatewayUsages(row.key, 'scorecard', row.tenantId ?? null);
   if (usages.length > 0) {
-    const names = usages.slice(0, 3).map((u) => u.name).join('、');
-    throw new HTTPException(400, { message: `评分卡「${row.name}」被 ${usages.length} 处工作流引用（${names}${usages.length > 3 ? ' 等' : ''}），请先解除引用后再删除` });
+    const names = usages
+      .slice(0, 3)
+      .map((u) => u.name)
+      .join('、');
+    throw new HTTPException(400, {
+      message: `评分卡「${row.name}」被 ${usages.length} 处工作流引用（${names}${usages.length > 3 ? ' 等' : ''}），请先解除引用后再删除`,
+    });
   }
   await db.delete(ruleScorecards).where(eq(ruleScorecards.id, id));
   invalidateRuleRuntimeCache();
@@ -156,7 +172,8 @@ function ensureScorecardPublishable(row: Row): void {
   const variables = (row.variables ?? []) as RuleScorecardVariable[];
   if (variables.length === 0) throw new HTTPException(400, { message: '评分卡至少需要一个变量' });
   for (const v of variables) {
-    if (!v.bands || v.bands.length === 0) throw new HTTPException(400, { message: `变量「${v.label || v.key}」至少需要一个分段` });
+    if (!v.bands || v.bands.length === 0)
+      throw new HTTPException(400, { message: `变量「${v.label || v.key}」至少需要一个分段` });
   }
   const grades = (row.grades ?? []) as RuleScorecardGrade[];
   const mins = new Set<number>();
@@ -172,18 +189,27 @@ export async function publishRuleScorecard(id: number) {
   ensureScorecardPublishable(row);
   const nextVersion = row.publishedSnapshot == null ? row.version : row.version + 1;
   const updated = await db.transaction(async (tx) => {
-    const [u] = await tx.update(ruleScorecards).set({
-      status: 'published',
-      publishedAt: new Date(),
-      publishedSnapshot: draftSnapshot(row),
-      version: nextVersion,
-    }).where(eq(ruleScorecards.id, id)).returning();
-    await tx.insert(ruleAssetVersions).values({
-      refKind: 'scorecard', refId: id, version: nextVersion,
-      snapshot: { name: row.name, description: row.description, ...draftSnapshot(row) },
-      publishedBy: currentUser()?.userId ?? null,
-      tenantId: row.tenantId,
-    }).onConflictDoNothing();
+    const [u] = await tx
+      .update(ruleScorecards)
+      .set({
+        status: 'published',
+        publishedAt: new Date(),
+        publishedSnapshot: draftSnapshot(row),
+        version: nextVersion,
+      })
+      .where(eq(ruleScorecards.id, id))
+      .returning();
+    await tx
+      .insert(ruleAssetVersions)
+      .values({
+        refKind: 'scorecard',
+        refId: id,
+        version: nextVersion,
+        snapshot: { name: row.name, description: row.description, ...draftSnapshot(row) },
+        publishedBy: currentUser()?.userId ?? null,
+        tenantId: row.tenantId,
+      })
+      .onConflictDoNothing();
     return u;
   });
   invalidateRuleRuntimeCache();
@@ -193,10 +219,16 @@ export async function publishRuleScorecard(id: number) {
 /** 版本历史（元信息，不含快照体） */
 export async function listRuleScorecardVersions(id: number) {
   await ensureRuleScorecard(id);
-  const rows = await db.select({
-    id: ruleAssetVersions.id, refKind: ruleAssetVersions.refKind, refId: ruleAssetVersions.refId,
-    version: ruleAssetVersions.version, publishedBy: ruleAssetVersions.publishedBy, publishedAt: ruleAssetVersions.publishedAt,
-  }).from(ruleAssetVersions)
+  const rows = await db
+    .select({
+      id: ruleAssetVersions.id,
+      refKind: ruleAssetVersions.refKind,
+      refId: ruleAssetVersions.refId,
+      version: ruleAssetVersions.version,
+      publishedBy: ruleAssetVersions.publishedBy,
+      publishedAt: ruleAssetVersions.publishedAt,
+    })
+    .from(ruleAssetVersions)
     .where(and(eq(ruleAssetVersions.refKind, 'scorecard'), eq(ruleAssetVersions.refId, id)))
     .orderBy(desc(ruleAssetVersions.version));
   return rows.map((r) => ({ ...r, refKind: 'scorecard' as const, publishedAt: formatDateTime(r.publishedAt) }));
@@ -206,18 +238,38 @@ export async function listRuleScorecardVersions(id: number) {
 export async function rollbackRuleScorecard(id: number, version: number) {
   await ensureRuleScorecard(id);
   const v = await requireFirstRow(
-    db.select().from(ruleAssetVersions)
-      .where(and(eq(ruleAssetVersions.refKind, 'scorecard'), eq(ruleAssetVersions.refId, id), eq(ruleAssetVersions.version, version))).limit(1),
+    db
+      .select()
+      .from(ruleAssetVersions)
+      .where(
+        and(
+          eq(ruleAssetVersions.refKind, 'scorecard'),
+          eq(ruleAssetVersions.refId, id),
+          eq(ruleAssetVersions.version, version),
+        ),
+      )
+      .limit(1),
     `版本 v${version} 不存在`,
   );
-  const snapshot = v.snapshot as { name: string; description: string | null; baseScore: number; variables: RuleScorecardVariable[]; grades: RuleScorecardGrade[] };
-  const [row] = await db.update(ruleScorecards)
+  const snapshot = v.snapshot as {
+    name: string;
+    description: string | null;
+    baseScore: number;
+    variables: RuleScorecardVariable[];
+    grades: RuleScorecardGrade[];
+  };
+  const [row] = await db
+    .update(ruleScorecards)
     .set({
-      name: snapshot.name, description: snapshot.description ?? null,
-      baseScore: snapshot.baseScore ?? 0, variables: snapshot.variables ?? [], grades: snapshot.grades ?? [],
+      name: snapshot.name,
+      description: snapshot.description ?? null,
+      baseScore: snapshot.baseScore ?? 0,
+      variables: snapshot.variables ?? [],
+      grades: snapshot.grades ?? [],
       status: 'draft',
     })
-    .where(eq(ruleScorecards.id, id)).returning();
+    .where(eq(ruleScorecards.id, id))
+    .returning();
   invalidateRuleRuntimeCache();
   return mapRuleScorecard(row);
 }
@@ -227,45 +279,66 @@ export async function toggleRuleScorecard(id: number, enabled: boolean) {
   if (enabled && row.publishedSnapshot == null) {
     throw new HTTPException(400, { message: '评分卡尚未发布过，请先发布' });
   }
-  const [updated] = await db.update(ruleScorecards)
+  const [updated] = await db
+    .update(ruleScorecards)
     .set({ status: enabled ? 'published' : 'disabled' })
-    .where(eq(ruleScorecards.id, id)).returning();
+    .where(eq(ruleScorecards.id, id))
+    .returning();
   invalidateRuleRuntimeCache();
   return mapRuleScorecard(updated);
 }
 
 /** 测试求值：按编辑态（草稿）求值，评估「若现在发布」的行为。留痕 source=test */
-export async function testEvaluateRuleScorecard(id: number, input: Record<string, unknown>): Promise<RuleScorecardEvaluateResult> {
+export async function testEvaluateRuleScorecard(
+  id: number,
+  input: Record<string, unknown>,
+): Promise<RuleScorecardEvaluateResult> {
   const row = await ensureRuleScorecard(id);
   const res = evaluateScorecard(draftSnapshot(row), snapshotRuleScope(input));
   recordRuleExecution({
-    refKind: 'scorecard', refId: row.id, ruleKey: row.key, version: null, caller: 'admin.test',
-    source: 'test', matched: true, hitPolicy: null,
+    refKind: 'scorecard',
+    refId: row.id,
+    ruleKey: row.key,
+    version: null,
+    caller: 'admin.test',
+    source: 'test',
+    matched: true,
+    hitPolicy: null,
     input: snapshotRuleScope(input),
     outputs: { totalScore: res.totalScore, baseScore: res.baseScore, grade: res.grade, decision: res.decision },
-    matchedRowIds: [], tenantId: row.tenantId ?? null,
+    matchedRowIds: [],
+    tenantId: row.tenantId ?? null,
   });
   return res;
 }
 
 /** 运行时求值：按 key 取发布快照执行（disabled/未发布视为不可用）。留痕 source=manual */
-export async function evaluateRuleScorecardByKey(key: string, input: Record<string, unknown>): Promise<RuleScorecardEvaluateResult> {
+export async function evaluateRuleScorecardByKey(
+  key: string,
+  input: Record<string, unknown>,
+): Promise<RuleScorecardEvaluateResult> {
   const tc = tenantCondition(ruleScorecards, currentUser());
-  const [row] = await db.select().from(ruleScorecards).where(buildWhere(
-    eq(ruleScorecards.key, key),
-    eq(ruleScorecards.status, 'published'),
-    tc,
-  )).limit(1);
+  const [row] = await db
+    .select()
+    .from(ruleScorecards)
+    .where(buildWhere(eq(ruleScorecards.key, key), eq(ruleScorecards.status, 'published'), tc))
+    .limit(1);
   requireRow(row, `评分卡不可用：${key}`);
   if (row.publishedSnapshot == null) throw new HTTPException(404, { message: `评分卡不可用：${key}` });
   const res = evaluateScorecard(row.publishedSnapshot as ScorecardLike, snapshotRuleScope(input));
   recordRuleExecution({
-    refKind: 'scorecard', refId: row.id, ruleKey: key, version: row.version,
-    caller: 'admin.evaluate', source: 'manual',
-    matched: true, hitPolicy: null,
+    refKind: 'scorecard',
+    refId: row.id,
+    ruleKey: key,
+    version: row.version,
+    caller: 'admin.evaluate',
+    source: 'manual',
+    matched: true,
+    hitPolicy: null,
     input: snapshotRuleScope(input),
     outputs: { totalScore: res.totalScore, baseScore: res.baseScore, grade: res.grade, decision: res.decision },
-    matchedRowIds: [], tenantId: row.tenantId ?? null,
+    matchedRowIds: [],
+    tenantId: row.tenantId ?? null,
   });
   return res;
 }

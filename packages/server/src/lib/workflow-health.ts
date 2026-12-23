@@ -7,7 +7,16 @@
  *  - branch    分支覆盖（网关默认分支缺失 / 条件重叠 / 死路 / 路由字段缺失）
  *  - timeout   超时/SLA 策略完整性（审批节点是否配置超时提醒）
  */
-import type { WorkflowDefinitionBranchCoverageItem, WorkflowDefinitionHealthCheckItem, WorkflowDefinitionHealthIssue, WorkflowDefinitionHealthReport, WorkflowEdge, WorkflowEdgeCondition, WorkflowFlowData, WorkflowNodeConfig } from '@zenith/shared/workflow';
+import type {
+  WorkflowDefinitionBranchCoverageItem,
+  WorkflowDefinitionHealthCheckItem,
+  WorkflowDefinitionHealthIssue,
+  WorkflowDefinitionHealthReport,
+  WorkflowEdge,
+  WorkflowEdgeCondition,
+  WorkflowFlowData,
+  WorkflowNodeConfig,
+} from '@zenith/shared/workflow';
 import { edgeHasCondition, validateFlowData, workflowConditionSignature } from './workflow-engine';
 import { validateExpression } from './workflow-expression';
 import { formatDateTime } from './datetime';
@@ -40,7 +49,16 @@ type FlowNode = { id: string; type?: string; data: WorkflowNodeConfig };
 const GATEWAY_TYPES = new Set(['exclusiveGateway', 'inclusiveGateway', 'routeGateway']);
 const ASSIGNEE_NODE_TYPES = new Set(['approve', 'handler', 'ccNode']);
 /** 需要运行时动态解析、应配置空审批人兜底策略的来源类型 */
-const DYNAMIC_ASSIGNEE_TYPES = new Set(['role', 'department', 'deptMember', 'userGroup', 'post', 'manager', 'expression', 'startUserDeptResponsible']);
+const DYNAMIC_ASSIGNEE_TYPES = new Set([
+  'role',
+  'department',
+  'deptMember',
+  'userGroup',
+  'post',
+  'manager',
+  'expression',
+  'startUserDeptResponsible',
+]);
 
 /**
  * 运行时可能解析到同一人的「负责人」来源桶。
@@ -73,8 +91,19 @@ const EQUIVALENT_BUCKET_LABELS = {
   'upper-dept-leader': '均为发起人上级部门的负责人',
 } as const;
 
-function issue(severity: WorkflowDefinitionHealthIssue['severity'], message: string, suggestion: string | null, node?: FlowNode | null): WorkflowDefinitionHealthIssue {
-  return { severity, message, suggestion, nodeKey: node?.data.key ?? null, nodeName: node ? (node.data.label || node.data.key) : null };
+function issue(
+  severity: WorkflowDefinitionHealthIssue['severity'],
+  message: string,
+  suggestion: string | null,
+  node?: FlowNode | null,
+): WorkflowDefinitionHealthIssue {
+  return {
+    severity,
+    message,
+    suggestion,
+    nodeKey: node?.data.key ?? null,
+    nodeName: node ? node.data.label || node.data.key : null,
+  };
 }
 
 /** 维度状态：critical→fail、warning→warn；info 仅为提示，不改变维度状态 */
@@ -91,17 +120,24 @@ function numericInterval(e: WorkflowEdge): { field: string; lo: number; hi: numb
   const v = Number(c.value);
   if (Number.isNaN(v)) return null;
   switch (c.operator) {
-    case 'gt': return { field: c.field, lo: v + 1e-9, hi: Infinity };
-    case 'gte': return { field: c.field, lo: v, hi: Infinity };
-    case 'lt': return { field: c.field, lo: -Infinity, hi: v - 1e-9 };
-    case 'lte': return { field: c.field, lo: -Infinity, hi: v };
-    case 'eq': return { field: c.field, lo: v, hi: v };
-    default: return null;
+    case 'gt':
+      return { field: c.field, lo: v + 1e-9, hi: Infinity };
+    case 'gte':
+      return { field: c.field, lo: v, hi: Infinity };
+    case 'lt':
+      return { field: c.field, lo: -Infinity, hi: v - 1e-9 };
+    case 'lte':
+      return { field: c.field, lo: -Infinity, hi: v };
+    case 'eq':
+      return { field: c.field, lo: v, hi: v };
+    default:
+      return null;
   }
 }
 
 function rangesOverlap(a: WorkflowEdge, b: WorkflowEdge): boolean {
-  const x = numericInterval(a), y = numericInterval(b);
+  const x = numericInterval(a),
+    y = numericInterval(b);
   if (!x || !y || x.field !== y.field) return false;
   return x.lo <= y.hi && y.lo <= x.hi;
 }
@@ -111,19 +147,29 @@ function isApproverResolvable(cfg: WorkflowNodeConfig): boolean {
   if (cfg.assigneeId != null) return true;
   if (Array.isArray(cfg.assigneeIds) && cfg.assigneeIds.length > 0) return true;
   switch (cfg.assigneeType) {
-    case 'user': return Boolean(cfg.userIds?.length);
-    case 'role': return Boolean(cfg.roleIds?.length);
+    case 'user':
+      return Boolean(cfg.userIds?.length);
+    case 'role':
+      return Boolean(cfg.roleIds?.length);
     // department：指定了部门取部门成员；未指定部门时运行时兜底解析为「发起人所在部门的负责人」（动态来源），
     // 与 workflow-assignee-resolver 保持一致，不再作为不可解析阻断发布
-    case 'department': return true;
-    case 'userGroup': return Boolean(cfg.userGroupIds?.length);
-    case 'post': return Boolean(cfg.postIds?.length);
-    case 'deptMember': return Boolean(cfg.deptMemberDeptIds?.length);
-    case 'expression': return Boolean(cfg.assigneeExpression && cfg.assigneeExpression.trim());
-    case 'decision': return Boolean(cfg.decisionRuleKey);
-    case undefined: return false;
+    case 'department':
+      return true;
+    case 'userGroup':
+      return Boolean(cfg.userGroupIds?.length);
+    case 'post':
+      return Boolean(cfg.postIds?.length);
+    case 'deptMember':
+      return Boolean(cfg.deptMemberDeptIds?.length);
+    case 'expression':
+      return Boolean(cfg.assigneeExpression && cfg.assigneeExpression.trim());
+    case 'decision':
+      return Boolean(cfg.decisionRuleKey);
+    case undefined:
+      return false;
     // 其余动态来源（发起人 / 主管 / 表单字段 / 自选 等）运行时解析，视为已配置
-    default: return true;
+    default:
+      return true;
   }
 }
 
@@ -146,11 +192,12 @@ export function analyzeWorkflowHealth(
   const edgesBySource = new Map<string, WorkflowEdge[]>();
   for (const e of edges) {
     const list = edgesBySource.get(e.source);
-    if (list) list.push(e); else edgesBySource.set(e.source, [e]);
+    if (list) list.push(e);
+    else edgesBySource.set(e.source, [e]);
   }
   const nodeName = (id: string): string => {
     const n = nodeById.get(id);
-    return n ? (n.data.label || n.data.key || id) : id;
+    return n ? n.data.label || n.data.key || id : id;
   };
 
   // ── structure ──
@@ -158,7 +205,10 @@ export function analyzeWorkflowHealth(
   const structureIssues: WorkflowDefinitionHealthIssue[] = validation.errors.map((e) => issue('critical', e, null));
   const structureScore = validation.valid ? 100 : toScore(100 - structureIssues.length * 15);
   const structureCheck: WorkflowDefinitionHealthCheckItem = {
-    key: 'structure', title: '结构合法性', weight: 0.30, score: structureScore,
+    key: 'structure',
+    title: '结构合法性',
+    weight: 0.3,
+    score: structureScore,
     status: validation.valid ? 'pass' : 'fail',
     summary: validation.valid ? '流程结构合法' : `发现 ${structureIssues.length} 处结构问题`,
     issues: structureIssues,
@@ -172,11 +222,25 @@ export function analyzeWorkflowHealth(
     if (isApproverResolvable(n.data)) {
       resolvable += 1;
       if (n.data.assigneeType && DYNAMIC_ASSIGNEE_TYPES.has(n.data.assigneeType) && !n.data.emptyStrategy) {
-        approverIssues.push(issue('info', `节点「${n.data.label || n.data.key}」审批人为动态来源但未配置空审批人兜底策略`, '设置 emptyStrategy（自动通过 / 转交管理员等）避免运行时无人可审', n));
+        approverIssues.push(
+          issue(
+            'info',
+            `节点「${n.data.label || n.data.key}」审批人为动态来源但未配置空审批人兜底策略`,
+            '设置 emptyStrategy（自动通过 / 转交管理员等）避免运行时无人可审',
+            n,
+          ),
+        );
       }
     } else {
       const sev = n.data.type === 'ccNode' ? 'warning' : 'critical';
-      approverIssues.push(issue(sev, `节点「${n.data.label || n.data.key}」未配置可解析的审批人来源`, '为该节点指定审批人（成员 / 角色 / 部门 / 岗位 / 发起人相关等）', n));
+      approverIssues.push(
+        issue(
+          sev,
+          `节点「${n.data.label || n.data.key}」未配置可解析的审批人来源`,
+          '为该节点指定审批人（成员 / 角色 / 部门 / 岗位 / 发起人相关等）',
+          n,
+        ),
+      );
     }
   }
   // 3D-1 指定审批人可用性（service 层预解析的停用/缺失用户）→ 注入审批人维度告警
@@ -186,7 +250,14 @@ export function analyzeWorkflowHealth(
       const msgs = availability.get(n.data.key);
       if (msgs && msgs.length > 0) {
         for (const m of msgs) {
-          approverIssues.push(issue('warning', `节点「${n.data.label || n.data.key}」${m}`, '更换为在用的审批人，或改用动态来源并配置空审批人兜底策略', n));
+          approverIssues.push(
+            issue(
+              'warning',
+              `节点「${n.data.label || n.data.key}」${m}`,
+              '更换为在用的审批人，或改用动态来源并配置空审批人兜底策略',
+              n,
+            ),
+          );
         }
       }
     }
@@ -206,19 +277,27 @@ export function analyzeWorkflowHealth(
     for (const [bucket, group] of buckets) {
       if (group.length < 2) continue;
       const labels = group.map((n) => `「${n.data.label || n.data.key}」`).join('、');
-      approverIssues.push(issue(
-        'warning',
-        `${labels} 在运行时可能解析到同一位审批人（${EQUIVALENT_BUCKET_LABELS[bucket]}），而本流程已开启「全流程去重」`,
-        '同一层级只需保留一个节点，或把流程级去重改为「不自动通过」；被去重跳过的节点请配置合理的空审批人兑底策略',
-        group[0],
-      ));
+      approverIssues.push(
+        issue(
+          'warning',
+          `${labels} 在运行时可能解析到同一位审批人（${EQUIVALENT_BUCKET_LABELS[bucket]}），而本流程已开启「全流程去重」`,
+          '同一层级只需保留一个节点，或把流程级去重改为「不自动通过」；被去重跳过的节点请配置合理的空审批人兑底策略',
+          group[0],
+        ),
+      );
     }
   }
   const approverScore = assigneeNodes.length === 0 ? 100 : toScore((resolvable / assigneeNodes.length) * 100);
   const approverCheck: WorkflowDefinitionHealthCheckItem = {
-    key: 'approver', title: '审批人可解析性', weight: 0.25, score: approverScore,
+    key: 'approver',
+    title: '审批人可解析性',
+    weight: 0.25,
+    score: approverScore,
     status: statusFromIssues(approverIssues),
-    summary: assigneeNodes.length === 0 ? '无审批/办理/抄送节点' : `${resolvable}/${assigneeNodes.length} 个审批节点已配齐审批人`,
+    summary:
+      assigneeNodes.length === 0
+        ? '无审批/办理/抄送节点'
+        : `${resolvable}/${assigneeNodes.length} 个审批节点已配齐审批人`,
     issues: approverIssues,
   };
 
@@ -233,19 +312,46 @@ export function analyzeWorkflowHealth(
     const gwIssues: WorkflowDefinitionHealthIssue[] = [];
 
     if (out.length === 0) {
-      gwIssues.push(issue('critical', `网关「${gw.data.label || gw.data.key}」没有任何出口分支`, '至少连接一条出边', gw));
-    } else if ((gw.data.type === 'exclusiveGateway' || gw.data.type === 'inclusiveGateway') && conditional.length > 0 && !hasDefault) {
-      gwIssues.push(issue('warning', `网关「${gw.data.label || gw.data.key}」缺少默认分支`, '添加一条默认分支兜底，避免所有条件都不满足时流程卡死', gw));
+      gwIssues.push(
+        issue('critical', `网关「${gw.data.label || gw.data.key}」没有任何出口分支`, '至少连接一条出边', gw),
+      );
+    } else if (
+      (gw.data.type === 'exclusiveGateway' || gw.data.type === 'inclusiveGateway') &&
+      conditional.length > 0 &&
+      !hasDefault
+    ) {
+      gwIssues.push(
+        issue(
+          'warning',
+          `网关「${gw.data.label || gw.data.key}」缺少默认分支`,
+          '添加一条默认分支兜底，避免所有条件都不满足时流程卡死',
+          gw,
+        ),
+      );
     }
     if (defaults.length > 1) {
-      gwIssues.push(issue('warning', `网关「${gw.data.label || gw.data.key}」存在 ${defaults.length} 条默认分支`, '默认分支应唯一', gw));
+      gwIssues.push(
+        issue(
+          'warning',
+          `网关「${gw.data.label || gw.data.key}」存在 ${defaults.length} 条默认分支`,
+          '默认分支应唯一',
+          gw,
+        ),
+      );
     }
     const seen = new Map<string, string>();
     for (const e of conditional) {
       const sig = workflowConditionSignature(e) ?? '';
       const tName = nodeName(e.target);
       if (seen.has(sig)) {
-        gwIssues.push(issue('warning', `网关「${gw.data.label || gw.data.key}」分支「${seen.get(sig)}」与「${tName}」条件完全相同（重叠）`, '合并或区分这两条分支的条件', gw));
+        gwIssues.push(
+          issue(
+            'warning',
+            `网关「${gw.data.label || gw.data.key}」分支「${seen.get(sig)}」与「${tName}」条件完全相同（重叠）`,
+            '合并或区分这两条分支的条件',
+            gw,
+          ),
+        );
       } else {
         seen.set(sig, tName);
       }
@@ -254,15 +360,30 @@ export function analyzeWorkflowHealth(
     if (gw.data.type === 'exclusiveGateway' || gw.data.type === 'routeGateway') {
       for (let i = 0; i < conditional.length; i++) {
         for (let j = i + 1; j < conditional.length; j++) {
-          const a = conditional[i], b = conditional[j];
+          const a = conditional[i],
+            b = conditional[j];
           if (workflowConditionSignature(a) !== workflowConditionSignature(b) && rangesOverlap(a, b)) {
-            gwIssues.push(issue('warning', `网关「${gw.data.label || gw.data.key}」分支「${nodeName(a.target)}」与「${nodeName(b.target)}」条件区间重叠`, '排他网关要求条件互斥，请收紧区间或改用包容网关', gw));
+            gwIssues.push(
+              issue(
+                'warning',
+                `网关「${gw.data.label || gw.data.key}」分支「${nodeName(a.target)}」与「${nodeName(b.target)}」条件区间重叠`,
+                '排他网关要求条件互斥，请收紧区间或改用包容网关',
+                gw,
+              ),
+            );
           }
         }
       }
     }
 
-    branchCoverage.push({ nodeKey: gw.data.key, nodeName: gw.data.label || gw.data.key, nodeType: gw.data.type, branchCount: out.length, hasDefault, issues: gwIssues });
+    branchCoverage.push({
+      nodeKey: gw.data.key,
+      nodeName: gw.data.label || gw.data.key,
+      nodeType: gw.data.type,
+      branchCount: out.length,
+      hasDefault,
+      issues: gwIssues,
+    });
     branchIssues.push(...gwIssues);
   }
   // 死路：非开始/结束节点却没有任何后继连线
@@ -270,12 +391,27 @@ export function analyzeWorkflowHealth(
     if (n.data.type === 'start' || n.data.type === 'end' || n.data.type === 'catchNode') continue;
     const out = edgesBySource.get(n.id) ?? [];
     if (out.length === 0) {
-      branchIssues.push(issue('warning', `节点「${n.data.label || n.data.key}」是死路：没有后继连线，流程到此中断`, '连接到后续节点或结束节点', n));
+      branchIssues.push(
+        issue(
+          'warning',
+          `节点「${n.data.label || n.data.key}」是死路：没有后继连线，流程到此中断`,
+          '连接到后续节点或结束节点',
+          n,
+        ),
+      );
     }
   }
-  const branchScore = toScore(100 - branchIssues.filter((i) => i.severity === 'critical').length * 30 - branchIssues.filter((i) => i.severity === 'warning').length * 12 - branchIssues.filter((i) => i.severity === 'info').length * 4);
+  const branchScore = toScore(
+    100 -
+      branchIssues.filter((i) => i.severity === 'critical').length * 30 -
+      branchIssues.filter((i) => i.severity === 'warning').length * 12 -
+      branchIssues.filter((i) => i.severity === 'info').length * 4,
+  );
   const branchCheck: WorkflowDefinitionHealthCheckItem = {
-    key: 'branch', title: '分支覆盖', weight: 0.20, score: branchScore,
+    key: 'branch',
+    title: '分支覆盖',
+    weight: 0.2,
+    score: branchScore,
     status: statusFromIssues(branchIssues),
     summary: branchIssues.length === 0 ? '分支覆盖完整，未发现死路/重叠' : `发现 ${branchIssues.length} 处分支问题`,
     issues: branchIssues,
@@ -288,12 +424,22 @@ export function analyzeWorkflowHealth(
   const timeoutIssues: WorkflowDefinitionHealthIssue[] = [];
   for (const n of nodes.filter((x) => x.data.type === 'approve' || x.data.type === 'handler')) {
     if (!n.data.timeout?.enabled) {
-      timeoutIssues.push(issue('warning', `节点「${n.data.label || n.data.key}」未配置超时/SLA 提醒`, '配置超时时长，便于超时预警与自动催办', n));
+      timeoutIssues.push(
+        issue(
+          'warning',
+          `节点「${n.data.label || n.data.key}」未配置超时/SLA 提醒`,
+          '配置超时时长，便于超时预警与自动催办',
+          n,
+        ),
+      );
     }
   }
   const timeoutScore = toScore(100 - timeoutIssues.length * 5);
   const timeoutCheck: WorkflowDefinitionHealthCheckItem = {
-    key: 'timeout', title: '超时/SLA 策略', weight: 0.10, score: timeoutScore,
+    key: 'timeout',
+    title: '超时/SLA 策略',
+    weight: 0.1,
+    score: timeoutScore,
     status: statusFromIssues(timeoutIssues),
     summary: timeoutIssues.length === 0 ? '审批节点均已配置超时策略' : `${timeoutIssues.length} 个审批节点未配置超时`,
     issues: timeoutIssues,
@@ -318,7 +464,14 @@ export function analyzeWorkflowHealth(
     exprChecks += 1;
     const res = validateExpression(expr, EXPR_ROOTS);
     if (!res.valid) {
-      exprIssues.push(issue('critical', `节点「${n.data.label || n.data.key}」审批人表达式非法：${res.error}`, '修正表达式语法（仅支持纯运算，禁止函数调用），变量只能引用 form.* / starter.*', n));
+      exprIssues.push(
+        issue(
+          'critical',
+          `节点「${n.data.label || n.data.key}」审批人表达式非法：${res.error}`,
+          '修正表达式语法（仅支持纯运算，禁止函数调用），变量只能引用 form.* / starter.*',
+          n,
+        ),
+      );
     } else if (hasFields) {
       const refs = res.references
         .filter((p) => p.startsWith('form.'))
@@ -326,7 +479,14 @@ export function analyzeWorkflowHealth(
         .filter((f) => f && !knownFields!.has(f));
       const uniq = [...new Set(refs)];
       if (uniq.length > 0) {
-        exprIssues.push(issue('warning', `节点「${n.data.label || n.data.key}」审批人表达式引用了表单中不存在的字段：${uniq.join('、')}`, '确认这些字段存在于绑定表单中，或更正字段 key', n));
+        exprIssues.push(
+          issue(
+            'warning',
+            `节点「${n.data.label || n.data.key}」审批人表达式引用了表单中不存在的字段：${uniq.join('、')}`,
+            '确认这些字段存在于绑定表单中，或更正字段 key',
+            n,
+          ),
+        );
       }
     }
   }
@@ -340,7 +500,14 @@ export function analyzeWorkflowHealth(
         if (!c.field) continue;
         exprChecks += 1;
         if (!knownFields!.has(c.field)) {
-          exprIssues.push(issue('warning', `分支「→ ${nodeName(e.target)}」条件引用了表单中不存在的字段「${c.field}」`, '确认该字段存在于绑定表单中，或更正条件字段 key', src));
+          exprIssues.push(
+            issue(
+              'warning',
+              `分支「→ ${nodeName(e.target)}」条件引用了表单中不存在的字段「${c.field}」`,
+              '确认该字段存在于绑定表单中，或更正条件字段 key',
+              src,
+            ),
+          );
         }
       }
     }
@@ -357,29 +524,54 @@ export function analyzeWorkflowHealth(
         if (!ft || AMBIGUOUS_FIELD_TYPES.has(ft)) continue;
         if (NUMERIC_OPERATORS.has(c.operator) && !NUMERIC_DATE_FIELD_TYPES.has(ft)) {
           exprChecks += 1;
-          exprIssues.push(issue('warning', `分支「→ ${nodeName(e.target)}」对字段「${c.field}」（${ft}）使用了数值/大小比较操作符`, '数值比较请用于数字/金额/日期型字段，或更换操作符（如等于/包含）', src));
+          exprIssues.push(
+            issue(
+              'warning',
+              `分支「→ ${nodeName(e.target)}」对字段「${c.field}」（${ft}）使用了数值/大小比较操作符`,
+              '数值比较请用于数字/金额/日期型字段，或更换操作符（如等于/包含）',
+              src,
+            ),
+          );
         } else if (DATE_OPERATORS.has(c.operator) && !DATE_FIELD_TYPES.has(ft)) {
           exprChecks += 1;
-          exprIssues.push(issue('warning', `分支「→ ${nodeName(e.target)}」对字段「${c.field}」（${ft}）使用了日期相对比较操作符`, '相对日期比较请用于日期型字段', src));
+          exprIssues.push(
+            issue(
+              'warning',
+              `分支「→ ${nodeName(e.target)}」对字段「${c.field}」（${ft}）使用了日期相对比较操作符`,
+              '相对日期比较请用于日期型字段',
+              src,
+            ),
+          );
         }
       }
     }
   }
 
-  const exprScore = toScore(100 - exprIssues.filter((i) => i.severity === 'critical').length * 30 - exprIssues.filter((i) => i.severity === 'warning').length * 12);
+  const exprScore = toScore(
+    100 -
+      exprIssues.filter((i) => i.severity === 'critical').length * 30 -
+      exprIssues.filter((i) => i.severity === 'warning').length * 12,
+  );
   const expressionCheck: WorkflowDefinitionHealthCheckItem = {
-    key: 'expression', title: '表达式与字段引用', weight: 0.15, score: exprScore,
+    key: 'expression',
+    title: '表达式与字段引用',
+    weight: 0.15,
+    score: exprScore,
     status: statusFromIssues(exprIssues),
-    summary: exprChecks === 0
-      ? '无表达式审批人/条件字段需校验'
-      : (exprIssues.length === 0 ? '表达式语法与字段引用均合法' : `发现 ${exprIssues.length} 处表达式/字段引用问题`),
+    summary:
+      exprChecks === 0
+        ? '无表达式审批人/条件字段需校验'
+        : exprIssues.length === 0
+          ? '表达式语法与字段引用均合法'
+          : `发现 ${exprIssues.length} 处表达式/字段引用问题`,
     issues: exprIssues,
   };
 
   const checks = [structureCheck, approverCheck, branchCheck, timeoutCheck, expressionCheck];
   const totalWeight = checks.reduce((s, c) => s + c.weight, 0);
   const score = toScore(checks.reduce((s, c) => s + c.score * c.weight, 0) / totalWeight);
-  const grade: WorkflowDefinitionHealthReport['grade'] = score >= 90 ? 'A' : score >= 75 ? 'B' : score >= 60 ? 'C' : 'D';
+  const grade: WorkflowDefinitionHealthReport['grade'] =
+    score >= 90 ? 'A' : score >= 75 ? 'B' : score >= 60 ? 'C' : 'D';
 
   return { score, grade, valid: validation.valid, checks, branchCoverage, generatedAt: formatDateTime(new Date()) };
 }

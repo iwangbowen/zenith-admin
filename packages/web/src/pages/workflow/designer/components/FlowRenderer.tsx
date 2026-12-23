@@ -44,7 +44,9 @@ interface FlowRendererProps {
   simulationDebug?: boolean;
 }
 
-const noop = () => { /* noop */ };
+const noop = () => {
+  /* noop */
+};
 
 export default function FlowRenderer({
   process,
@@ -71,7 +73,6 @@ export default function FlowRenderer({
   simulationBreakpoints,
   simulationDebug,
 }: Readonly<FlowRendererProps>) {
-
   const editNode = onEditNode ?? noop;
   const deleteNode = onDeleteNode ?? noop;
   const addAfter = onAddNodeAfter ?? noop;
@@ -138,7 +139,9 @@ export default function FlowRenderer({
           />
         )}
 
-        {(!isBranchNode(node.type) || node.children) && !readOnly && <AddNodeButton onAdd={(type) => addAfter(node.id, type)} />}
+        {(!isBranchNode(node.type) || node.children) && !readOnly && (
+          <AddNodeButton onAdd={(type) => addAfter(node.id, type)} />
+        )}
         {(!isBranchNode(node.type) || node.children) && readOnly && <AddNodeButton onAdd={noop} readOnly />}
 
         {node.children && renderNodeChain(node.children, node.id)}
@@ -155,7 +158,9 @@ export default function FlowRenderer({
         runtime={nodeRuntime?.get(process.initiator.key ?? 'start') ?? nodeRuntime?.get('start')}
         onSimulationNodeClick={onSimulationNodeClick}
         onSimulationNodeContextMenu={onSimulationNodeContextMenu}
-        simulationBreakpoint={simulationBreakpoints?.has(process.initiator.key ?? 'start') || simulationBreakpoints?.has('start')}
+        simulationBreakpoint={
+          simulationBreakpoints?.has(process.initiator.key ?? 'start') || simulationBreakpoints?.has('start')
+        }
         simulationDebug={simulationDebug}
       />
 

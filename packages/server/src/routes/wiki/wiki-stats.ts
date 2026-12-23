@@ -3,7 +3,9 @@ import { wikiStatsContract } from '@zenith/shared/wiki';
 import { defineContractRoute } from '../../lib/contract-route';
 import { validationHook, okBody } from '../../lib/openapi-schemas';
 import { lazyService } from '../../lib/lazy-service';
-const { getWikiStatsOverview, listWikiContributors, listWikiHotDocs, listWikiStaleDocs } = lazyService(() => import('../../services/wiki/stats.service'));
+const { getWikiStatsOverview, listWikiContributors, listWikiHotDocs, listWikiStaleDocs } = lazyService(
+  () => import('../../services/wiki/stats.service'),
+);
 const { getWikiOpsStats } = lazyService(() => import('../../services/wiki/governance.service'));
 
 const statsRouter = new OpenAPIHono({ defaultHook: validationHook });
@@ -37,12 +39,6 @@ const opsStatsRoute = defineContractRoute(wikiStatsContract.ops, {
   handler: async (c) => c.json(okBody(await getWikiOpsStats()), 200),
 });
 
-statsRouter.openapiRoutes([
-  overviewRoute,
-  hotDocsRoute,
-  contributorsRoute,
-  staleDocsRoute,
-  opsStatsRoute,
-] as const);
+statsRouter.openapiRoutes([overviewRoute, hotDocsRoute, contributorsRoute, staleDocsRoute, opsStatsRoute] as const);
 
 export default statsRouter;

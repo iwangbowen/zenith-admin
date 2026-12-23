@@ -11,7 +11,10 @@ function tablePath(suffix: string, schema = 'public', name = 'departments'): str
   return `/api/db-admin/tables/${schema}/${name}/${suffix}`;
 }
 
-async function requestJson(path: string, init?: RequestInit): Promise<{ status: number; body: { code: number; message: string; data: unknown } }> {
+async function requestJson(
+  path: string,
+  init?: RequestInit,
+): Promise<{ status: number; body: { code: number; message: string; data: unknown } }> {
   const response = await fetch(url(path), {
     ...init,
     headers: init?.body ? { 'Content-Type': 'application/json', ...init.headers } : init?.headers,
@@ -19,7 +22,11 @@ async function requestJson(path: string, init?: RequestInit): Promise<{ status: 
   return { status: response.status, body: await response.json() };
 }
 
-async function tableRows(schema: string, name: string, query = ''): Promise<{
+async function tableRows(
+  schema: string,
+  name: string,
+  query = '',
+): Promise<{
   list: Array<Record<string, unknown>>;
   rowVersions: Array<string | null>;
   total: number;
@@ -50,7 +57,10 @@ describe('Demo db-admin contract parity', () => {
       method: 'POST',
       body: JSON.stringify({ ...criteria, page: 2, pageSize: 1 }),
     });
-    expect(browse).toMatchObject({ status: 200, body: { data: { list: [{ id: 3 }], page: 2, total: null, hasMore: false } } });
+    expect(browse).toMatchObject({
+      status: 200,
+      body: { data: { list: [{ id: 3 }], page: 2, total: null, hasMore: false } },
+    });
     const counted = await requestJson(tablePath('browse-count', 'public', 'roles'), {
       method: 'POST',
       body: JSON.stringify(criteria),
@@ -60,7 +70,10 @@ describe('Demo db-admin contract parity', () => {
       method: 'POST',
       body: JSON.stringify(criteria),
     });
-    expect(handoff).toMatchObject({ status: 200, body: { data: { sql: expect.stringContaining('ORDER BY "id" DESC') } } });
+    expect(handoff).toMatchObject({
+      status: 200,
+      body: { data: { sql: expect.stringContaining('ORDER BY "id" DESC') } },
+    });
   });
 
   it('exposes identity/generated column metadata and aligned rowVersions', async () => {
@@ -102,14 +115,18 @@ describe('Demo db-admin contract parity', () => {
       body: JSON.stringify({ pk: { id: row.id }, version: 'stale-version' }),
     });
     expect(stale.status).toBe(409);
-    expect((await tableRows('public', 'departments', '?page=1&pageSize=100')).list.some((item) => item.id === row.id)).toBe(true);
+    expect(
+      (await tableRows('public', 'departments', '?page=1&pageSize=100')).list.some((item) => item.id === row.id),
+    ).toBe(true);
 
     const deleted = await requestJson(tablePath('rows'), {
       method: 'DELETE',
       body: JSON.stringify({ pk: { id: row.id }, version }),
     });
     expect(deleted.status).toBe(200);
-    expect((await tableRows('public', 'departments', '?page=1&pageSize=100')).list.some((item) => item.id === row.id)).toBe(false);
+    expect(
+      (await tableRows('public', 'departments', '?page=1&pageSize=100')).list.some((item) => item.id === row.id),
+    ).toBe(false);
   });
 
   it('previews batch SQL without writing data', async () => {
@@ -130,7 +147,7 @@ describe('Demo db-admin contract parity', () => {
     expect(data.sql).toContain('INSERT INTO "public"."roles"');
     expect(data.sql).toContain('UPDATE "public"."roles" SET "remark" = \'预览备注\'');
     expect(data.sql).toContain('DELETE FROM "public"."roles"');
-    expect(data.sql).toContain('(tableoid::text || \':\' || ctid::text || \':\' || xmin::text) =');
+    expect(data.sql).toContain("(tableoid::text || ':' || ctid::text || ':' || xmin::text) =");
     expect(Array.isArray(data.warnings)).toBe(true);
 
     const after = await tableRows('public', 'roles', '?page=1&pageSize=100');
@@ -179,7 +196,12 @@ describe('Demo db-admin contract parity', () => {
       { inserts: [{ id: 99, name: 'x', code: 'x' }] },
       { inserts: [{ typo: 'x' }] },
       { updates: [{ pk: { id: 1 }, changes: { id: 99 }, originals: { id: 1 } }] },
-      { updates: [{ pk: { id: 1 }, changes: { remark: 'x' }, originals: { remark: role1.remark } }, { pk: { id: 1 }, changes: { remark: 'y' }, originals: { remark: role1.remark } }] },
+      {
+        updates: [
+          { pk: { id: 1 }, changes: { remark: 'x' }, originals: { remark: role1.remark } },
+          { pk: { id: 1 }, changes: { remark: 'y' }, originals: { remark: role1.remark } },
+        ],
+      },
     ]) {
       const rejected = await requestJson(tablePath('batch-mutate', 'public', 'roles'), {
         method: 'POST',
@@ -270,7 +292,11 @@ describe('Demo db-admin contract parity', () => {
     for (const name of ['operation_logs', 'operation_log_subjects']) {
       const attempts = [
         { path: tablePath('rows', 'public', name), method: 'POST', body: { values: {} } },
-        { path: tablePath('rows', 'public', name), method: 'PATCH', body: { pk: { id: 1 }, changes: { description: 'x' }, originals: { description: null } } },
+        {
+          path: tablePath('rows', 'public', name),
+          method: 'PATCH',
+          body: { pk: { id: 1 }, changes: { description: 'x' }, originals: { description: null } },
+        },
         { path: tablePath('rows', 'public', name), method: 'DELETE', body: { pk: { id: 1 }, version: 'x' } },
         { path: tablePath('batch-mutate', 'public', name), method: 'POST', body: { inserts: [{}] } },
         { path: tablePath('batch-preview', 'public', name), method: 'POST', body: { inserts: [{}] } },
@@ -311,7 +337,7 @@ describe('Demo db-admin contract parity', () => {
 
     const badUnknown = await requestJson(tablePath('import', 'public', 'roles'), {
       method: 'POST',
-      body: JSON.stringify({ rows: [{ name: '有效'} , { typo: 'x' }] }),
+      body: JSON.stringify({ rows: [{ name: '有效' }, { typo: 'x' }] }),
     });
     expect(badUnknown.status).toBe(400);
     const afterBad = await tableRows('public', 'roles', '?page=1&pageSize=100');
@@ -337,7 +363,13 @@ describe('Demo db-admin contract parity', () => {
       body: JSON.stringify({ values: { name: '单行插入', parent_id: 1, sort: 2, status: 'enabled' } }),
     });
     expect(response.status).toBe(200);
-    expect(response.body.data).toMatchObject({ id: expect.any(Number), name: '单行插入', parent_id: 1, sort: 2, status: 'enabled' });
+    expect(response.body.data).toMatchObject({
+      id: expect.any(Number),
+      name: '单行插入',
+      parent_id: 1,
+      sort: 2,
+      status: 'enabled',
+    });
   });
 
   it('exports reimportable and Excel-safe CSV through the same POST route with explicit modes', async () => {

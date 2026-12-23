@@ -12,15 +12,19 @@ export type NumberingBindingRef = z.infer<typeof numberingBindingRefSchema>;
 const RESERVED_FIELD_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
 export const NUMBERING_PARAMETER_ALIASES: Readonly<Record<string, string>> = {
-  DEPT: 'departmentName', DEPT_CODE: 'departmentCode', USER: 'username',
-  NICKNAME: 'nickname', TENANT: 'tenantId',
+  DEPT: 'departmentName',
+  DEPT_CODE: 'departmentCode',
+  USER: 'username',
+  NICKNAME: 'nickname',
+  TENANT: 'tenantId',
 };
 
 /** Preserve literal form keys while using the same trusted context for old and new system tokens. */
 export function normalizeNumberingParameter(parameter: string): string {
   if (/^FORM\./i.test(parameter)) return `FORM.${parameter.slice('FORM.'.length)}`;
   return Object.hasOwn(NUMBERING_PARAMETER_ALIASES, parameter.toUpperCase())
-    ? NUMBERING_PARAMETER_ALIASES[parameter.toUpperCase()]! : parameter;
+    ? NUMBERING_PARAMETER_ALIASES[parameter.toUpperCase()]!
+    : parameter;
 }
 
 /** FORM uses one exact key or label, including dots; it never denotes a traversed path. */

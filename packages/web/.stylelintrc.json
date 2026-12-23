@@ -1,8 +1,5 @@
 {
-  "ignoreFiles": [
-    "src/member/**",
-    "src/approval/**"
-  ],
+  "ignoreFiles": ["src/member/**", "src/approval/**"],
   "rules": {
     "declaration-property-value-disallowed-list": [
       {

@@ -1,6 +1,19 @@
 import { createLabelOptionsFromMap } from '../core/enum-options';
 import { NUMERIC_COMPARE_OPS } from '../core/compare';
-import type { ReportAlertAggregate, ReportApprovalStatus, ReportChatbiSessionStatus, ReportDatasourceType, ReportDeliveryStatus, ReportDeliveryTriggerType, ReportFieldType, ReportFillRecordStatus, ReportFillSyncStatus, ReportFillTemplateStatus, ReportScheduleMisfirePolicy, ReportTransferStatus } from './types';
+import type {
+  ReportAlertAggregate,
+  ReportApprovalStatus,
+  ReportChatbiSessionStatus,
+  ReportDatasourceType,
+  ReportDeliveryStatus,
+  ReportDeliveryTriggerType,
+  ReportFieldType,
+  ReportFillRecordStatus,
+  ReportFillSyncStatus,
+  ReportFillTemplateStatus,
+  ReportScheduleMisfirePolicy,
+  ReportTransferStatus,
+} from './types';
 
 /** 数据集字段（列）数据类型 */
 export const REPORT_FIELD_TYPES = ['string', 'number', 'date', 'boolean'] as const;
@@ -79,8 +92,7 @@ export const REPORT_AGGREGATE_LABELS: Record<ReportAlertAggregate, string> = {
 export const REPORT_AGGREGATE_OPTIONS: Array<{ value: ReportAlertAggregate; label: string }> =
   createLabelOptionsFromMap(REPORT_AGGREGATE_LABELS);
 
-export const REPORT_VISUAL_AGGREGATE_OPTIONS = REPORT_AGGREGATE_OPTIONS
-  .filter((option) => option.value !== 'first');
+export const REPORT_VISUAL_AGGREGATE_OPTIONS = REPORT_AGGREGATE_OPTIONS.filter((option) => option.value !== 'first');
 
 export const REPORT_DELIVERY_STATUS_LABELS: Record<ReportDeliveryStatus, string> = {
   pending: '待执行',
@@ -109,7 +121,7 @@ export const REPORT_MISFIRE_POLICY_LABELS: Record<ReportScheduleMisfirePolicy, s
 export const REPORT_MISFIRE_POLICY_OPTIONS: Array<{ value: ReportScheduleMisfirePolicy; label: string }> =
   createLabelOptionsFromMap(REPORT_MISFIRE_POLICY_LABELS);
 
-export const REPORT_DQ_TRIGGER_LABELS: Record<typeof REPORT_DQ_TRIGGER_TYPES[number], string> = {
+export const REPORT_DQ_TRIGGER_LABELS: Record<(typeof REPORT_DQ_TRIGGER_TYPES)[number], string> = {
   manual: '手动',
   scheduled: '定时',
   dataset_refresh: '数据集刷新',
@@ -162,20 +174,19 @@ export const REPORT_DATASOURCE_TYPE_DESCRIPTIONS: Record<ReportDatasourceType, s
   static: 'JSON/文件',
 };
 
-export const REPORT_DATASOURCE_TYPE_OPTIONS: Array<{ value: ReportDatasourceType; label: string }> =
-  (Object.keys(REPORT_DATASOURCE_TYPE_LABELS) as ReportDatasourceType[])
-    .map((value) => ({
-      value,
-      label: `${REPORT_DATASOURCE_TYPE_LABELS[value]}（${REPORT_DATASOURCE_TYPE_DESCRIPTIONS[value]}）`,
-    }));
+export const REPORT_DATASOURCE_TYPE_OPTIONS: Array<{ value: ReportDatasourceType; label: string }> = (
+  Object.keys(REPORT_DATASOURCE_TYPE_LABELS) as ReportDatasourceType[]
+).map((value) => ({
+  value,
+  label: `${REPORT_DATASOURCE_TYPE_LABELS[value]}（${REPORT_DATASOURCE_TYPE_DESCRIPTIONS[value]}）`,
+}));
 
 export const REPORT_CHATBI_SESSION_STATUS_LABELS: Record<ReportChatbiSessionStatus, string> = {
   active: '进行中',
   archived: '已归档',
 };
 
-export const REPORT_CHATBI_SESSION_STATUS_OPTIONS =
-  createLabelOptionsFromMap(REPORT_CHATBI_SESSION_STATUS_LABELS);
+export const REPORT_CHATBI_SESSION_STATUS_OPTIONS = createLabelOptionsFromMap(REPORT_CHATBI_SESSION_STATUS_LABELS);
 
 export const REPORT_FILL_TEMPLATE_STATUS_LABELS: Record<ReportFillTemplateStatus, string> = {
   draft: '草稿',
@@ -183,8 +194,7 @@ export const REPORT_FILL_TEMPLATE_STATUS_LABELS: Record<ReportFillTemplateStatus
   disabled: '已下线',
 };
 
-export const REPORT_FILL_TEMPLATE_STATUS_OPTIONS =
-  createLabelOptionsFromMap(REPORT_FILL_TEMPLATE_STATUS_LABELS);
+export const REPORT_FILL_TEMPLATE_STATUS_OPTIONS = createLabelOptionsFromMap(REPORT_FILL_TEMPLATE_STATUS_LABELS);
 
 export const REPORT_FILL_RECORD_STATUS_LABELS: Record<ReportFillRecordStatus, string> = {
   draft: '草稿',
@@ -195,8 +205,7 @@ export const REPORT_FILL_RECORD_STATUS_LABELS: Record<ReportFillRecordStatus, st
   cancelled: '已取消',
 };
 
-export const REPORT_FILL_RECORD_STATUS_OPTIONS =
-  createLabelOptionsFromMap(REPORT_FILL_RECORD_STATUS_LABELS);
+export const REPORT_FILL_RECORD_STATUS_OPTIONS = createLabelOptionsFromMap(REPORT_FILL_RECORD_STATUS_LABELS);
 
 export const REPORT_FILL_SYNC_STATUS_LABELS: Record<ReportFillSyncStatus, string> = {
   pending: '待同步',

@@ -15,17 +15,17 @@ services:
     container_name: zenith-dev-postgres
     restart: unless-stopped
     # SQL 监控依赖 pg_stat_statements 在 PostgreSQL 启动时预加载。
-    command: ["postgres", "-c", "shared_preload_libraries=pg_stat_statements"]
+    command: ['postgres', '-c', 'shared_preload_libraries=pg_stat_statements']
     environment:
       POSTGRES_DB: zenith_admin
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
     ports:
-      - "5432:5432"
+      - '5432:5432'
     volumes:
       - postgres_dev_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d zenith_admin"]
+      test: ['CMD-SHELL', 'pg_isready -U postgres -d zenith_admin']
       interval: 10s
       timeout: 5s
       retries: 5
@@ -36,11 +36,11 @@ services:
     restart: unless-stopped
     command: redis-server --appendonly yes --appendfsync everysec
     ports:
-      - "6379:6379"
+      - '6379:6379'
     volumes:
       - redis_dev_data:/data
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: ['CMD', 'redis-cli', 'ping']
       interval: 10s
       timeout: 5s
       retries: 5

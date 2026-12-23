@@ -14,8 +14,9 @@ describe('monitor alert metric sources', () => {
     registerMonitorMetricSource({ scope: 'global', metrics: ['workflowHealth'], read: workflow });
     registerMonitorMetricSource({ scope: 'tenant', metrics: ['paymentFailureRate'], read: payment });
 
-    expect(await collectMonitorMetrics([{ metric: 'schedulerWorkerNodes', tenantId: null }]))
-      .toEqual(new Map([[null, { schedulerWorkerNodes: 0 }]]));
+    expect(await collectMonitorMetrics([{ metric: 'schedulerWorkerNodes', tenantId: null }])).toEqual(
+      new Map([[null, { schedulerWorkerNodes: 0 }]]),
+    );
     expect(heartbeat).toHaveBeenCalledOnce();
     expect(queue).not.toHaveBeenCalled();
     expect(workflow).not.toHaveBeenCalled();
@@ -30,7 +31,11 @@ describe('monitor alert metric sources', () => {
       return { paymentFailureRate: tenantId ?? 30, paymentStuckPaying: 1 };
     });
     registerMonitorMetricSource({ scope: 'global', metrics: ['workflowHealth', 'workflowBacklog'], read: workflow });
-    registerMonitorMetricSource({ scope: 'tenant', metrics: ['paymentFailureRate', 'paymentStuckPaying'], read: payment });
+    registerMonitorMetricSource({
+      scope: 'tenant',
+      metrics: ['paymentFailureRate', 'paymentStuckPaying'],
+      read: payment,
+    });
 
     const results = await collectMonitorMetrics([
       { metric: 'workflowHealth', tenantId: 1 },
@@ -42,17 +47,20 @@ describe('monitor alert metric sources', () => {
     ]);
     expect(workflow).toHaveBeenCalledOnce();
     expect(payment.mock.calls).toEqual([[1], [2], [null]]);
-    expect(results).toEqual(new Map([
-      [1, { workflowHealth: 100, paymentFailureRate: 1, paymentStuckPaying: 1 }],
-      [2, { workflowBacklog: 0, paymentFailureRate: null }],
-      [null, { paymentFailureRate: 30 }],
-    ]));
+    expect(results).toEqual(
+      new Map([
+        [1, { workflowHealth: 100, paymentFailureRate: 1, paymentStuckPaying: 1 }],
+        [2, { workflowBacklog: 0, paymentFailureRate: null }],
+        [null, { paymentFailureRate: 30 }],
+      ]),
+    );
   });
 
   it('reports invalid scope, duplicate sources and missing metric names at composition time', async () => {
     const { registerMonitorMetricSource, sealMonitorMetricSources } = await import('./monitor-alert-metrics');
-    expect(() => registerMonitorMetricSource({ scope: 'global', metrics: ['paymentFailureRate'], read: () => ({}) }))
-      .toThrow('paymentFailureRate');
+    expect(() =>
+      registerMonitorMetricSource({ scope: 'global', metrics: ['paymentFailureRate'], read: () => ({}) }),
+    ).toThrow('paymentFailureRate');
     const cpu = { scope: 'global', metrics: ['cpu'], read: () => ({ cpu: 0 }) } as const;
     registerMonitorMetricSource(cpu);
     expect(() => registerMonitorMetricSource(cpu)).toThrow('cpu');

@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { memberAuthSearch, memberReturnFromHash, memberReturnFromSearch, safeMemberReturnTo } from './member-auth-return';
+import {
+  memberAuthSearch,
+  memberReturnFromHash,
+  memberReturnFromSearch,
+  safeMemberReturnTo,
+} from './member-auth-return';
 
 describe('会员登录回跳', () => {
   it('保留会员页面及活动详情的参数、锚点和邀请码', () => {
@@ -16,7 +21,16 @@ describe('会员登录回跳', () => {
   });
 
   it('拒绝外部地址、非会员路由和认证循环', () => {
-    for (const target of ['//other.test', 'https://other.test', '/\\other.test', '/wallet/../login', '/%2Fwallet', '/login', '/admin', '/wallet\n']) {
+    for (const target of [
+      '//other.test',
+      'https://other.test',
+      '/\\other.test',
+      '/wallet/../login',
+      '/%2Fwallet',
+      '/login',
+      '/admin',
+      '/wallet\n',
+    ]) {
       expect(safeMemberReturnTo(target)).toBeNull();
       expect(memberAuthSearch(target)).toBe('');
     }

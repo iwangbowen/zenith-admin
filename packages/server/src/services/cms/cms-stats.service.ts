@@ -8,6 +8,7 @@ export function detectDeviceType(userAgent: string | null | undefined): CmsDevic
   return 'pc';
 }
 
-
-export { getCmsVisitStatsV2 as getCmsVisitStats, getCmsSearchAnalyticsV2 as getCmsSearchAnalytics } from './cms-stats-query';
-
+export {
+  getCmsVisitStatsV2 as getCmsVisitStats,
+  getCmsSearchAnalyticsV2 as getCmsSearchAnalytics,
+} from './cms-stats-query';

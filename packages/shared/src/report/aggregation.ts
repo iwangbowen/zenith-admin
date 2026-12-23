@@ -13,9 +13,7 @@ function toFiniteNumber(value: unknown): number | null {
 }
 
 function collectNumericValues(rows: Record<string, unknown>[], field: string): number[] {
-  return rows
-    .map((row) => toFiniteNumber(row[field]))
-    .filter((value): value is number => value !== null);
+  return rows.map((row) => toFiniteNumber(row[field])).filter((value): value is number => value !== null);
 }
 
 /**
@@ -50,4 +48,3 @@ export function aggregateReportRows(
 export function compare(value: number, op: ReportAlertOp, threshold: number): boolean {
   return compareNumber(value, op, threshold);
 }
-

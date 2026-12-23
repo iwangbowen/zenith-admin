@@ -12,7 +12,10 @@ import { pickEntity } from '../../lib/entity-map';
 import { buildListResult } from '../../lib/list-query';
 import { buildWhere, keywordCondition, withPagination } from '../../lib/where-helpers';
 
-export function mapDeployRelease(row: DeployReleaseRow, join: { appKey?: string; appName?: string; targetName?: string; hostName?: string } = {}): DeployRelease {
+export function mapDeployRelease(
+  row: DeployReleaseRow,
+  join: { appKey?: string; appName?: string; targetName?: string; hostName?: string } = {},
+): DeployRelease {
   return pickEntity(deployReleaseSchema, row, join);
 }
 
@@ -25,14 +28,21 @@ export async function listDeployReleases(q: QueryOutputOf<typeof deployReleaseCo
     q.includeRemoved ? undefined : isNull(deployReleases.removedAt),
     keywordCondition(q.keyword, [deployReleases.version, deployReleases.releaseName]),
   );
-  const base = () => db
-    .select({ release: deployReleases, appKey: clientApps.appKey, appName: clientApps.name, targetName: deployTargets.name, hostName: opsHosts.name })
-    .from(deployReleases)
-    .innerJoin(clientApps, eq(clientApps.id, deployReleases.appId))
-    .innerJoin(deployTargets, eq(deployTargets.id, deployReleases.targetId))
-    .innerJoin(opsHosts, eq(opsHosts.id, deployReleases.hostId))
-    .where(where)
-    .$dynamic();
+  const base = () =>
+    db
+      .select({
+        release: deployReleases,
+        appKey: clientApps.appKey,
+        appName: clientApps.name,
+        targetName: deployTargets.name,
+        hostName: opsHosts.name,
+      })
+      .from(deployReleases)
+      .innerJoin(clientApps, eq(clientApps.id, deployReleases.appId))
+      .innerJoin(deployTargets, eq(deployTargets.id, deployReleases.targetId))
+      .innerJoin(opsHosts, eq(opsHosts.id, deployReleases.hostId))
+      .where(where)
+      .$dynamic();
   return buildListResult({
     page,
     pageSize,

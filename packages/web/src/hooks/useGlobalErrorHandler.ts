@@ -28,15 +28,21 @@ import { SubmitAborted } from '@/lib/abort-submit';
 function isBenignFrameworkNoise(message: string): boolean {
   // React <ViewTransition>：导航在新过渡完成前被另一导航抢占（快速切页签/连续路由跳转），
   // 过渡动画中止但页面照常渲染；连打字机的 React 内部计时也统一归为此噪声
-  return message.includes('ViewTransition timed out')
-    || message.includes('A ViewTransition timed out');
+  return message.includes('ViewTransition timed out') || message.includes('A ViewTransition timed out');
 }
 
-function reportError(type: FrontendErrorType, message: string, options: ReportErrorOptions, breadcrumb?: Omit<ErrorBreadcrumb, 'timestamp'>) {
-  void loadTracker().then(tracker => {
-    if (breadcrumb) tracker.addBreadcrumb(breadcrumb);
-    tracker.reportError(type, message, options);
-  }).catch(() => {});
+function reportError(
+  type: FrontendErrorType,
+  message: string,
+  options: ReportErrorOptions,
+  breadcrumb?: Omit<ErrorBreadcrumb, 'timestamp'>,
+) {
+  void loadTracker()
+    .then((tracker) => {
+      if (breadcrumb) tracker.addBreadcrumb(breadcrumb);
+      tracker.reportError(type, message, options);
+    })
+    .catch(() => {});
 }
 
 export function useGlobalErrorHandler() {
@@ -81,8 +87,12 @@ export function useGlobalErrorHandler() {
       if (target && target !== (globalThis as unknown as EventTarget) && target.tagName) {
         const url = target.src || target.href || '';
         if (!url) return;
-        reportError('resource_error', `资源加载失败: ${target.tagName.toLowerCase()} ${url}`, { level: 'warning', sourceUrl: url },
-          { type: 'custom', message: `资源加载失败: ${target.tagName} ${url}`, level: 'warning' });
+        reportError(
+          'resource_error',
+          `资源加载失败: ${target.tagName.toLowerCase()} ${url}`,
+          { level: 'warning', sourceUrl: url },
+          { type: 'custom', message: `资源加载失败: ${target.tagName} ${url}`, level: 'warning' },
+        );
         return;
       }
 
@@ -107,7 +117,13 @@ export function useGlobalErrorHandler() {
     function formatConsoleArg(value: unknown): string {
       if (value instanceof Error) return value.message;
       if (typeof value === 'string') return value;
-      if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'bigint' || typeof value === 'symbol' || typeof value === 'undefined') {
+      if (
+        typeof value === 'number' ||
+        typeof value === 'boolean' ||
+        typeof value === 'bigint' ||
+        typeof value === 'symbol' ||
+        typeof value === 'undefined'
+      ) {
         return String(value);
       }
       try {
@@ -121,10 +137,16 @@ export function useGlobalErrorHandler() {
         const msg = args.map(formatConsoleArg).join(' ').slice(0, 500);
         if (!msg.startsWith('[GlobalErrorHandler]')) {
           const err = args.find((a) => a instanceof Error) as Error | undefined;
-          reportError('console_error', msg, { level: 'warning', stack: err?.stack },
-            { type: 'console', message: msg.slice(0, 200), level: 'error' });
+          reportError(
+            'console_error',
+            msg,
+            { level: 'warning', stack: err?.stack },
+            { type: 'console', message: msg.slice(0, 200), level: 'error' },
+          );
         }
-      } catch { /* ignore */ }
+      } catch {
+        /* ignore */
+      }
       origConsoleError(...args);
     }
     console.error = patchedConsoleError;

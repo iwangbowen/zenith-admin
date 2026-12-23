@@ -7,19 +7,55 @@ vi.mock('../../lib/http-client', () => ({ httpRequest: vi.fn() }));
 
 const origin = 'http://localhost:5373';
 const targets = [
-  [{ provider: 's3', s3Region: 'us-east-1', s3Bucket: 'test-bucket', s3ForcePathStyle: true, s3Endpoint: 'https://storage.example.com' }, 'storage.example.com', undefined],
-  [{ provider: 'cos', cosRegion: 'ap-beijing', cosBucket: 'test-bucket-1234567890' }, 'test-bucket-1234567890.cos.ap-beijing.myqcloud.com', undefined],
-  [{ provider: 'obs', obsEndpoint: 'https://obs.cn-north-4.myhuaweicloud.com', obsBucket: 'test-bucket' }, 'test-bucket.obs.cn-north-4.myhuaweicloud.com', undefined],
-  [{ provider: 'bos', bosEndpoint: 'https://bj.bcebos.com', bosBucket: 'test-bucket' }, 'test-bucket.bj.bcebos.com', undefined],
-  [{ provider: 'kodo', kodoBucket: 'test-bucket', kodoAccessKey: 'testkey', kodoRegion: 'Zone_z0' }, 'up.qiniup.com', 'authorization,content-md5,content-type'],
-  [{ provider: 'azure', azureAccountName: 'testaccount', azureContainerName: 'test-container' }, 'testaccount.blob.core.windows.net', 'x-ms-version'],
+  [
+    {
+      provider: 's3',
+      s3Region: 'us-east-1',
+      s3Bucket: 'test-bucket',
+      s3ForcePathStyle: true,
+      s3Endpoint: 'https://storage.example.com',
+    },
+    'storage.example.com',
+    undefined,
+  ],
+  [
+    { provider: 'cos', cosRegion: 'ap-beijing', cosBucket: 'test-bucket-1234567890' },
+    'test-bucket-1234567890.cos.ap-beijing.myqcloud.com',
+    undefined,
+  ],
+  [
+    { provider: 'obs', obsEndpoint: 'https://obs.cn-north-4.myhuaweicloud.com', obsBucket: 'test-bucket' },
+    'test-bucket.obs.cn-north-4.myhuaweicloud.com',
+    undefined,
+  ],
+  [
+    { provider: 'bos', bosEndpoint: 'https://bj.bcebos.com', bosBucket: 'test-bucket' },
+    'test-bucket.bj.bcebos.com',
+    undefined,
+  ],
+  [
+    { provider: 'kodo', kodoBucket: 'test-bucket', kodoAccessKey: 'testkey', kodoRegion: 'Zone_z0' },
+    'up.qiniup.com',
+    'authorization,content-md5,content-type',
+  ],
+  [
+    { provider: 'azure', azureAccountName: 'testaccount', azureContainerName: 'test-container' },
+    'testaccount.blob.core.windows.net',
+    'x-ms-version',
+  ],
 ] as const satisfies readonly (readonly [UploadCorsTarget, string, string | undefined])[];
 
 function mockPreflight(status: number, headers: Record<string, string>, body?: string) {
   const raw = new Response(body, { status, headers });
   vi.mocked(httpRequest).mockResolvedValue({
-    status, ok: raw.ok, headers: raw.headers, url: raw.url, raw,
-    text: () => raw.text(), json: () => raw.json(), arrayBuffer: () => raw.arrayBuffer(),
+    status,
+    ok: raw.ok,
+    headers: raw.headers,
+    url: raw.url,
+    raw,
+    text: () => raw.text(),
+    json: () => raw.json(),
+    arrayBuffer: () => raw.arrayBuffer(),
   });
 }
 
@@ -30,7 +66,9 @@ describe('跨厂商直传预检', () => {
     mockPreflight(200, {
       'Access-Control-Allow-Origin': origin,
       'Access-Control-Allow-Methods': 'PUT',
-      ...(requestedHeaders ? { 'Access-Control-Allow-Headers': requestedHeaders } : { 'Access-Control-Expose-Headers': 'ETag' }),
+      ...(requestedHeaders
+        ? { 'Access-Control-Allow-Headers': requestedHeaders }
+        : { 'Access-Control-Expose-Headers': 'ETag' }),
     });
     expect(await probeStorageUploadCors({ storage, origin })).toMatchObject({ status: 'allowed' });
     const [url, options] = vi.mocked(httpRequest).mock.calls[0];

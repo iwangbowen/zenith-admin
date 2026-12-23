@@ -11,7 +11,7 @@ export async function hashDriveBlob(
   for (let offset = 0; offset < blob.size; offset += HASH_CHUNK_BYTES) {
     const end = Math.min(offset + HASH_CHUNK_BYTES, blob.size);
     hash.update(new Uint8Array(await blob.slice(offset, end).arrayBuffer()));
-    progress?.(Math.floor(end / blob.size * 100));
+    progress?.(Math.floor((end / blob.size) * 100));
   }
   return hash.digest('hex');
 }

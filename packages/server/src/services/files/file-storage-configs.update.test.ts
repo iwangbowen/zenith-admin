@@ -108,7 +108,9 @@ beforeEach(() => {
   const where = vi.fn(() => ({ returning }));
   const set = vi.fn(() => ({ where }));
   const update = vi.fn(() => ({ set }));
-  dbMock.transaction.mockImplementation(async (callback: (tx: { update: typeof update }) => unknown) => callback({ update }));
+  dbMock.transaction.mockImplementation(async (callback: (tx: { update: typeof update }) => unknown) =>
+    callback({ update }),
+  );
 });
 
 describe('updateFileStorageConfig', () => {

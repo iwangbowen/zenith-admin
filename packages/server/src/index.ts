@@ -64,9 +64,7 @@ logger.info(`Process roles: ${config.roles.label}${config.roles.explicit ? '' : 
 // 指标采集副作用（不属于 app 装配，故不放进 createApp）：
 // 监控页轻量采样器 + DB/Redis 时序指标（连接数 / 内存 / 命中率）；worker 的 /metrics 同样读它
 metricsSampler.start();
-void import('./services/platform/monitor.service')
-  .then((m) => m.registerMonitorExtCollector())
-  .catch(() => {});
+void import('./services/platform/monitor.service').then((m) => m.registerMonitorExtCollector()).catch(() => {});
 
 // PDF 导出字体自检（api 同步导出 / worker 异步导出都会用到）：记录选用的字体（全量 / 子集 / 自定义），缺失只告警，不阻断启动
 logPdfFontStatus(logger);
@@ -125,11 +123,26 @@ async function shutdown(signal: NodeJS.Signals) {
 
 // 重复收到信号（如连续 Ctrl+C）或 fatal 兜底处理期间收到信号时立即强退，
 // 不进入优雅停机路径——fatal 与 graceful 两条清理链并发会互相踩踏
-process.on('SIGINT', () => { if (shuttingDown || isFatalShutdownInProgress()) process.exit(130); void shutdown('SIGINT'); });
-process.on('SIGTERM', () => { if (shuttingDown || isFatalShutdownInProgress()) process.exit(143); void shutdown('SIGTERM'); });
+process.on('SIGINT', () => {
+  if (shuttingDown || isFatalShutdownInProgress()) process.exit(130);
+  void shutdown('SIGINT');
+});
+process.on('SIGTERM', () => {
+  if (shuttingDown || isFatalShutdownInProgress()) process.exit(143);
+  void shutdown('SIGTERM');
+});
 
 const startupStarted = performance.now();
-const [{ declareApplicationCatalogs }, { registerEventSubscribers }, { declareTaskHandlers }, scheduler, apiRuntime, workerRuntime, { declareSchedulerQueues }, { declareSystemTasks }] = await Promise.all([
+const [
+  { declareApplicationCatalogs },
+  { registerEventSubscribers },
+  { declareTaskHandlers },
+  scheduler,
+  apiRuntime,
+  workerRuntime,
+  { declareSchedulerQueues },
+  { declareSystemTasks },
+] = await Promise.all([
   import('./bootstrap/catalogs'),
   import('./bootstrap/subscribers'),
   import('./bootstrap/workers'),
@@ -174,10 +187,14 @@ await heartbeatSystemSchedulerNode();
 startSchedulerHeartbeat();
 if (apiRuntime) apiRole = await apiRuntime.startApiRole();
 markApplicationStartupReady();
-logger.info('Application startup complete', { roles: config.roles.list, durationMs: Math.round(performance.now() - startupStarted) });
+logger.info('Application startup complete', {
+  roles: config.roles.list,
+  durationMs: Math.round(performance.now() - startupStarted),
+});
 
 if (!shuttingDown) apiRole?.warmupOpenApiDoc();
-if (workerRuntime) void workerRuntime.activateWorkerJobs().catch((err) => logger.error('Worker maintenance failed', err));
+if (workerRuntime)
+  void workerRuntime.activateWorkerJobs().catch((err) => logger.error('Worker maintenance failed', err));
 void import('./services/cms/cms-search.service')
   .then((module) => module.reloadCmsSearchDict())
   .catch((err) => logger.warn('Failed to load CMS search dictionary', err));

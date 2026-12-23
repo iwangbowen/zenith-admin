@@ -36,17 +36,19 @@ export function useSqlMonitorQueries(
   query: SqlMonitorQueriesParams,
   options: { enabled?: boolean; refetchInterval?: number | false } = {},
 ) {
-  return useApiQuery(sqlMonitorContract.queries, { query }, {
-    enabled: options.enabled ?? true,
-    placeholderData: keepPreviousData,
-    refetchInterval: options.refetchInterval ?? SQL_MONITOR_REFETCH_INTERVAL_MS,
-    refetchIntervalInBackground: false,
-  });
+  return useApiQuery(
+    sqlMonitorContract.queries,
+    { query },
+    {
+      enabled: options.enabled ?? true,
+      placeholderData: keepPreviousData,
+      refetchInterval: options.refetchInterval ?? SQL_MONITOR_REFETCH_INTERVAL_MS,
+      refetchIntervalInBackground: false,
+    },
+  );
 }
 
-export function useSqlMonitorSessions(
-  options: { enabled?: boolean; refetchInterval?: number | false } = {},
-) {
+export function useSqlMonitorSessions(options: { enabled?: boolean; refetchInterval?: number | false } = {}) {
   return useApiQuery(sqlMonitorContract.sessions, undefined, {
     enabled: options.enabled ?? true,
     placeholderData: keepPreviousData,
@@ -55,9 +57,7 @@ export function useSqlMonitorSessions(
   });
 }
 
-export function useSqlMonitorLocks(
-  options: { enabled?: boolean; refetchInterval?: number | false } = {},
-) {
+export function useSqlMonitorLocks(options: { enabled?: boolean; refetchInterval?: number | false } = {}) {
   return useApiQuery(sqlMonitorContract.locks, undefined, {
     enabled: options.enabled ?? true,
     placeholderData: keepPreviousData,
@@ -70,12 +70,16 @@ export function useSqlMonitorHistory(
   query: SqlMonitorHistoryParams,
   options: { enabled?: boolean; refetchInterval?: number | false } = {},
 ) {
-  return useApiQuery(sqlMonitorContract.history, { query }, {
-    enabled: options.enabled ?? true,
-    placeholderData: keepPreviousData,
-    refetchInterval: options.refetchInterval ?? 60_000,
-    refetchIntervalInBackground: false,
-  });
+  return useApiQuery(
+    sqlMonitorContract.history,
+    { query },
+    {
+      enabled: options.enabled ?? true,
+      placeholderData: keepPreviousData,
+      refetchInterval: options.refetchInterval ?? 60_000,
+      refetchIntervalInBackground: false,
+    },
+  );
 }
 
 export function useSqlMonitorSessionAction() {

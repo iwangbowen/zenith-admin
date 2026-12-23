@@ -12,7 +12,13 @@ import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { Info } from 'lucide-react';
 import { enumValueOf } from '@zenith/shared/core';
 import { PAYMENT_CASHIER_METHODS, PAYMENT_METHOD_CHANNEL, PAYMENT_METHOD_LABELS } from '@zenith/shared/payment';
-import { BIZ_PAY_DEMO_STATUS_LABELS, type BizPayDemo, type BizPayDemoStatus, type CreateBizPayDemoInput, bizPayDemoContract } from '@zenith/shared/biz';
+import {
+  BIZ_PAY_DEMO_STATUS_LABELS,
+  type BizPayDemo,
+  type BizPayDemoStatus,
+  type CreateBizPayDemoInput,
+  bizPayDemoContract,
+} from '@zenith/shared/biz';
 import type { CreatePaymentResult, PaymentMethod } from '@zenith/shared/payment';
 import ConfigurableTable from '@/components/ConfigurableTable';
 import { createOperationColumn } from '@/components/ResponsiveTableActions';
@@ -49,8 +55,13 @@ const PAY_METHOD_OPTIONS = PAYMENT_CASHIER_METHODS.map((value) => ({ value, labe
 const yuan = (cents: number) => `¥${(cents / 100).toFixed(2)}`;
 
 const codeStyle: CSSProperties = {
-  background: 'var(--semi-color-fill-0)', borderRadius: 'var(--semi-border-radius-medium)', padding: 12, margin: 0,
-  overflowX: 'auto', fontSize: 12, lineHeight: 1.6,
+  background: 'var(--semi-color-fill-0)',
+  borderRadius: 'var(--semi-border-radius-medium)',
+  padding: 12,
+  margin: 0,
+  overflowX: 'auto',
+  fontSize: 12,
+  lineHeight: 1.6,
   fontFamily: 'var(--semi-font-family-mono, ui-monospace, monospace)',
 };
 
@@ -101,7 +112,6 @@ interface CreatePayDemoFormValues {
 }
 
 export default function PayDemoPage() {
-
   const page = useListPage({
     contract: bizPayDemoContract,
     useList: useBizPayDemoList,
@@ -117,15 +127,26 @@ export default function PayDemoPage() {
   const [selectedPayAppId, setSelectedPayAppId] = useState<number | undefined>(undefined);
   const appQuery = usePaymentAppList({ page: 1, pageSize: 100, status: 'enabled' });
   const paymentMethodQuery = usePaymentMethodList();
-  const enabledPaymentMethods = new Set(paymentMethodQuery.data?.filter((config) => config.enabled).map((config) => config.method) ?? []);
+  const enabledPaymentMethods = new Set(
+    paymentMethodQuery.data?.filter((config) => config.enabled).map((config) => config.method) ?? [],
+  );
   const appOptions = (appQuery.data?.list ?? []).map((app) => ({ value: app.id, label: app.name }));
   const selectedAppId = selectedPayAppId ?? appOptions[0]?.value;
   const selectedApp = (appQuery.data?.list ?? []).find((app) => app.id === selectedAppId) ?? appQuery.data?.list?.[0];
-  const allowedConfigIds = new Set([selectedApp?.wechatConfigId, selectedApp?.alipayConfigId, selectedApp?.unionpayConfigId].filter((value): value is number => value != null));
+  const allowedConfigIds = new Set(
+    [selectedApp?.wechatConfigId, selectedApp?.alipayConfigId, selectedApp?.unionpayConfigId].filter(
+      (value): value is number => value != null,
+    ),
+  );
   const payMethodOptions = PAY_METHOD_OPTIONS.filter((option) => {
     if (!paymentMethodQuery.data || !enabledPaymentMethods.has(option.value)) return false;
     const channel = PAYMENT_METHOD_CHANNEL[option.value as PaymentMethod];
-    const configId = channel === 'wechat' ? selectedApp?.wechatConfigId : channel === 'alipay' ? selectedApp?.alipayConfigId : selectedApp?.unionpayConfigId;
+    const configId =
+      channel === 'wechat'
+        ? selectedApp?.wechatConfigId
+        : channel === 'alipay'
+          ? selectedApp?.alipayConfigId
+          : selectedApp?.unionpayConfigId;
     return configId != null && allowedConfigIds.has(configId);
   });
 
@@ -155,9 +176,16 @@ export default function PayDemoPage() {
   const handlePay = async () => {
     if (!payTarget || !payFormApi.current) return;
     let values: Record<string, unknown>;
-    try { values = await payFormApi.current.validate() as Record<string, unknown>; } catch { abortSubmit('validation'); }
+    try {
+      values = (await payFormApi.current.validate()) as Record<string, unknown>;
+    } catch {
+      abortSubmit('validation');
+    }
     const payMethod = enumValueOf(PAYMENT_CASHIER_METHODS, values.payMethod);
-    if (!payMethod) { Toast.warning('请选择支付方式'); return; }
+    if (!payMethod) {
+      Toast.warning('请选择支付方式');
+      return;
+    }
     const data = await payMutation.mutateAsync({
       params: { id: payTarget.id },
       body: { applicationId: Number(values.applicationId), payMethod },
@@ -176,33 +204,33 @@ export default function PayDemoPage() {
     { title: '示例事项', dataIndex: 'subject', minWidth: 220 },
     { title: '金额', dataIndex: 'amount', width: 120, align: 'right', render: (v: number) => yuan(v) },
     {
-      title: '支付方式', dataIndex: 'payMethod', width: 130,
-      render: (v: PaymentMethod | null) => (v ? PAYMENT_METHOD_LABELS[v] : <Typography.Text type="tertiary">—</Typography.Text>),
+      title: '支付方式',
+      dataIndex: 'payMethod',
+      width: 130,
+      render: (v: PaymentMethod | null) =>
+        v ? PAYMENT_METHOD_LABELS[v] : <Typography.Text type="tertiary">—</Typography.Text>,
     },
     dateTimeColumn('支付时间', 'paidAt'),
     createdAtColumn as ColumnProps<BizPayDemo>,
     {
-      title: '状态', dataIndex: 'status', width: 100, fixed: 'right',
-      render: (v: BizPayDemoStatus) => <Tag color={STATUS_COLORS[v] ?? 'grey'}>{BIZ_PAY_DEMO_STATUS_LABELS[v] ?? v}</Tag>,
+      title: '状态',
+      dataIndex: 'status',
+      width: 100,
+      fixed: 'right',
+      render: (v: BizPayDemoStatus) => (
+        <Tag color={STATUS_COLORS[v] ?? 'grey'}>{BIZ_PAY_DEMO_STATUS_LABELS[v] ?? v}</Tag>
+      ),
     },
     createOperationColumn<BizPayDemo>({
       width: 300,
-      emptyContent: (record) => (
-        record.status === 'paid'
-          ? (
-            <Tooltip content={record.fulfillRemark ?? '已履约'}>
-              <Typography.Text
-                type="tertiary"
-                size="small"
-                ellipsis
-                style={{ maxWidth: 260 }}
-              >
-                {record.fulfillRemark ?? '已履约'}
-              </Typography.Text>
-            </Tooltip>
-          )
-          : undefined
-      ),
+      emptyContent: (record) =>
+        record.status === 'paid' ? (
+          <Tooltip content={record.fulfillRemark ?? '已履约'}>
+            <Typography.Text type="tertiary" size="small" ellipsis style={{ maxWidth: 260 }}>
+              {record.fulfillRemark ?? '已履约'}
+            </Typography.Text>
+          </Tooltip>
+        ) : undefined,
       actions: (record) => [
         {
           key: 'pay',
@@ -253,11 +281,7 @@ export default function PayDemoPage() {
         filterTitle="支付示例筛选"
       />
 
-      <ConfigurableTable
-        columns={columns}
-        columnSettingsKey="biz-pay-demo"
-        {...tableProps}
-      />
+      <ConfigurableTable columns={columns} columnSettingsKey="biz-pay-demo" {...tableProps} />
 
       <Collapse style={{ marginTop: 16 }}>
         <Collapse.Panel header="前后端集成示例代码" itemKey="code">
@@ -266,15 +290,28 @@ export default function PayDemoPage() {
             <CodeBlock title="② 后端在支付本地结算消费者中履约" code={SNIPPET_BACKEND_SUB} />
             <CodeBlock title="③ 前端发起支付并展示二维码" code={SNIPPET_FRONTEND} />
             <Typography.Text type="tertiary" size="small">
-              金额全链路使用整数分；履约必须幂等（持久化消费者按至少一次语义投递，失败会重试）。详见文档站「支付中心 · 业务接入实战示例」。
+              金额全链路使用整数分；履约必须幂等（持久化消费者按至少一次语义投递，失败会重试）。详见文档站「支付中心 ·
+              业务接入实战示例」。
             </Typography.Text>
           </Space>
         </Collapse.Panel>
       </Collapse>
 
       <EditFormModal modal={createModal} title="新建支付示例单" width={480}>
-        <Form.Input field="subject" label="示例事项" placeholder="如 示例商品 A / 示例服务开通" rules={[{ required: true, message: '请输入示例事项名称' }]} />
-        <Form.InputNumber field="amount" label="金额(元)" min={0.01} precision={2} style={{ width: '100%' }} rules={[{ required: true, message: '请输入金额' }]} />
+        <Form.Input
+          field="subject"
+          label="示例事项"
+          placeholder="如 示例商品 A / 示例服务开通"
+          rules={[{ required: true, message: '请输入示例事项名称' }]}
+        />
+        <Form.InputNumber
+          field="amount"
+          label="金额(元)"
+          min={0.01}
+          precision={2}
+          style={{ width: '100%' }}
+          rules={[{ required: true, message: '请输入金额' }]}
+        />
       </EditFormModal>
 
       <AppModal
@@ -287,21 +324,51 @@ export default function PayDemoPage() {
         closeOnEsc
         width={480}
       >
-        <Form getFormApi={(api) => { payFormApi.current = api; }} labelPosition="left" labelWidth={90} initValues={{ applicationId: appOptions[0]?.value, payMethod: 'wechat_native' }}>
-          <Form.Select field="applicationId" label="支付应用" style={{ width: '100%' }} optionList={appOptions} filter loading={appQuery.isFetching} onChange={(value) => { setSelectedPayAppId(value as number); payFormApi.current?.setValue('payMethod', undefined); }} rules={[{ required: true, message: '请选择支付应用' }]} />
-          <Form.Select field="payMethod" label="支付方式" style={{ width: '100%' }} optionList={payMethodOptions} rules={[{ required: true, message: '请选择当前应用支持的支付方式' }]} />
+        <Form
+          getFormApi={(api) => {
+            payFormApi.current = api;
+          }}
+          labelPosition="left"
+          labelWidth={90}
+          initValues={{ applicationId: appOptions[0]?.value, payMethod: 'wechat_native' }}
+        >
+          <Form.Select
+            field="applicationId"
+            label="支付应用"
+            style={{ width: '100%' }}
+            optionList={appOptions}
+            filter
+            loading={appQuery.isFetching}
+            onChange={(value) => {
+              setSelectedPayAppId(value as number);
+              payFormApi.current?.setValue('payMethod', undefined);
+            }}
+            rules={[{ required: true, message: '请选择支付应用' }]}
+          />
+          <Form.Select
+            field="payMethod"
+            label="支付方式"
+            style={{ width: '100%' }}
+            optionList={payMethodOptions}
+            rules={[{ required: true, message: '请选择当前应用支持的支付方式' }]}
+          />
         </Form>
       </AppModal>
 
       <PaymentResultModal
         result={payResult}
         method={payResultMethod}
-        onClose={() => { setPayResult(null); setPayResultMethod(null); }}
-        extra={(
+        onClose={() => {
+          setPayResult(null);
+          setPayResultMethod(null);
+        }}
+        extra={
           <div style={{ marginTop: 12 }}>
-            <Typography.Text type="tertiary" size="small">扫码支付成功后，后端支付事件消费者会自动履约（本演示可关闭弹窗后点「模拟支付成功」）。</Typography.Text>
+            <Typography.Text type="tertiary" size="small">
+              扫码支付成功后，后端支付事件消费者会自动履约（本演示可关闭弹窗后点「模拟支付成功」）。
+            </Typography.Text>
           </div>
-        )}
+        }
       />
     </div>
   );
@@ -310,7 +377,9 @@ export default function PayDemoPage() {
 function CodeBlock({ title, code }: { title: string; code: string }) {
   return (
     <div style={{ width: '100%' }}>
-      <Typography.Text strong style={{ display: 'block', marginBottom: 6 }}>{title}</Typography.Text>
+      <Typography.Text strong style={{ display: 'block', marginBottom: 6 }}>
+        {title}
+      </Typography.Text>
       <Typography.Paragraph copyable={{ content: code }} component="div" style={{ margin: 0 }}>
         <pre style={codeStyle}>{code}</pre>
       </Typography.Paragraph>

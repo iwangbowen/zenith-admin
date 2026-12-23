@@ -29,14 +29,31 @@
   margin: 1.5em 0 0.5em;
   line-height: 1.4;
 }
-.md-preview-content h1 { font-size: 1.75em; border-bottom: 1px solid var(--semi-color-border); padding-bottom: 0.3em; }
-.md-preview-content h2 { font-size: 1.4em; border-bottom: 1px solid var(--semi-color-border); padding-bottom: 0.2em; }
-.md-preview-content h3 { font-size: 1.15em; }
+.md-preview-content h1 {
+  font-size: 1.75em;
+  border-bottom: 1px solid var(--semi-color-border);
+  padding-bottom: 0.3em;
+}
+.md-preview-content h2 {
+  font-size: 1.4em;
+  border-bottom: 1px solid var(--semi-color-border);
+  padding-bottom: 0.2em;
+}
+.md-preview-content h3 {
+  font-size: 1.15em;
+}
 
 /* ── 段落与链接 ── */
-.md-preview-content p { margin: 0.75em 0; }
-.md-preview-content a { color: var(--semi-color-primary); text-decoration: none; }
-.md-preview-content a:hover { text-decoration: underline; }
+.md-preview-content p {
+  margin: 0.75em 0;
+}
+.md-preview-content a {
+  color: var(--semi-color-primary);
+  text-decoration: none;
+}
+.md-preview-content a:hover {
+  text-decoration: underline;
+}
 
 /* ── 代码块 ── */
 .md-preview-content pre {
@@ -81,7 +98,9 @@
   background: var(--semi-color-fill-0);
   border-radius: 0 var(--semi-border-radius-small) var(--semi-border-radius-small) 0;
 }
-.md-preview-content blockquote p { margin: 0; }
+.md-preview-content blockquote p {
+  margin: 0;
+}
 
 /* ── 表格 ── */
 .md-preview-content table {
@@ -109,7 +128,9 @@
   padding-left: 1.5em;
   margin: 0.75em 0;
 }
-.md-preview-content li { margin: 0.25em 0; }
+.md-preview-content li {
+  margin: 0.25em 0;
+}
 
 /* ── 任务列表（GFM）── */
 .md-preview-content input[type='checkbox'] {

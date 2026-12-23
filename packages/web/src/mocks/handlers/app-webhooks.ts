@@ -1,5 +1,11 @@
 import { sortMockRows } from '../utils/resource';
-import { appWebhookContract, paymentWebhookContract, OPEN_WEBHOOK_EVENTS, OPEN_WEBHOOK_EVENT_LABELS, PAYMENT_WEBHOOK_EVENTS } from '@zenith/shared/open-platform';
+import {
+  appWebhookContract,
+  paymentWebhookContract,
+  OPEN_WEBHOOK_EVENTS,
+  OPEN_WEBHOOK_EVENT_LABELS,
+  PAYMENT_WEBHOOK_EVENTS,
+} from '@zenith/shared/open-platform';
 import type { AppWebhookContract, AppWebhookSubscription, AppWebhookDelivery } from '@zenith/shared/open-platform';
 import { mock } from '@/mocks/utils/contract';
 import { badRequest, notFound, nextIdFrom } from '@/mocks/utils/handlers';
@@ -11,7 +17,8 @@ const subs: AppWebhookSubscription[] = mockWebhookSubscriptions.map((s) => ({ ..
 let deliveries: AppWebhookDelivery[] = mockWebhookDeliveries.map((d) => ({ ...d }));
 let nextSubId = nextIdFrom(subs);
 let nextDeliveryId = nextIdFrom(deliveries);
-const randomSecret = () => `whsec_${Array.from({ length: 48 }, () => Math.floor(Math.random() * 16).toString(16)).join('')}`;
+const randomSecret = () =>
+  `whsec_${Array.from({ length: 48 }, () => Math.floor(Math.random() * 16).toString(16)).join('')}`;
 const sensitiveEvents = new Set<string>(PAYMENT_WEBHOOK_EVENTS);
 
 function isPaymentSubscription(subscription: AppWebhookSubscription): boolean {
@@ -46,11 +53,15 @@ function createAppWebhookHandlers(contract: AppWebhookContract, paymentScope = f
   const scopedEvents = paymentScope ? PAYMENT_WEBHOOK_EVENTS : OPEN_WEBHOOK_EVENTS;
 
   return [
-    mock(contract.events, ({ ok }) => ok(scopedEvents.map((code) => ({ code, label: OPEN_WEBHOOK_EVENT_LABELS[code] ?? code })))),
+    mock(contract.events, ({ ok }) =>
+      ok(scopedEvents.map((code) => ({ code, label: OPEN_WEBHOOK_EVENT_LABELS[code] ?? code }))),
+    ),
 
     mock(contract.deliveries, ({ query, ok, paginate }) => {
       const scopedIds = new Set(subs.filter(inScope).map((subscription) => subscription.id));
-      let filtered = deliveries.filter((delivery) => scopedIds.has(delivery.subscriptionId)).sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
+      let filtered = deliveries
+        .filter((delivery) => scopedIds.has(delivery.subscriptionId))
+        .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
       if (query.subscriptionId) filtered = filtered.filter((d) => d.subscriptionId === query.subscriptionId);
       if (query.clientId) filtered = filtered.filter((d) => d.clientId === query.clientId);
       if (query.status) filtered = filtered.filter((d) => d.status === query.status);
@@ -104,7 +115,12 @@ function createAppWebhookHandlers(contract: AppWebhookContract, paymentScope = f
         return badRequest('支付中心 Webhook 必须显式选择支付或退款事件', { status: 400 });
       }
       const secret = body.signMode === 'hmacSha256' ? randomSecret() : '';
-      const error = policyError({ events: body.events, signMode: body.signMode, headers: body.headers, hasSecret: Boolean(secret) });
+      const error = policyError({
+        events: body.events,
+        signMode: body.signMode,
+        headers: body.headers,
+        hasSecret: Boolean(secret),
+      });
       if (error) return badRequest(error, { status: 400 });
       const now = mockDateTime();
       const created: AppWebhookSubscription = {
@@ -172,11 +188,22 @@ function createAppWebhookHandlers(contract: AppWebhookContract, paymentScope = f
       if (!sub) return notFound('Webhook 订阅不存在', { status: 404 });
       const now = mockDateTime();
       const delivery: AppWebhookDelivery = {
-        id: nextDeliveryId++, subscriptionId: sub.id, clientId: sub.clientId,
+        id: nextDeliveryId++,
+        subscriptionId: sub.id,
+        clientId: sub.clientId,
         tenantId: sub.tenantId,
-        eventType: 'app.test', eventId: `evt-test-${Date.now()}`, status: 'success', attempt: 1,
-        requestUrl: sub.url, responseStatus: 200, responseBody: '{"received":true}', errorMessage: null,
-        durationMs: 35, nextRetryAt: null, finishedAt: now, createdAt: now,
+        eventType: 'app.test',
+        eventId: `evt-test-${Date.now()}`,
+        status: 'success',
+        attempt: 1,
+        requestUrl: sub.url,
+        responseStatus: 200,
+        responseBody: '{"received":true}',
+        errorMessage: null,
+        durationMs: 35,
+        nextRetryAt: null,
+        finishedAt: now,
+        createdAt: now,
       };
       deliveries.unshift(delivery);
       sub.lastDeliveryAt = now;

@@ -13,30 +13,23 @@ describe('memberReferenceCondition', () => {
   });
 
   it('prefers an explicit member id over a keyword', () => {
-    const query = toQuery(memberReferenceCondition(
-      memberWalletTransactions.memberId,
-      { memberId: 42, memberKeyword: 'ignored' },
-    ));
+    const query = toQuery(
+      memberReferenceCondition(memberWalletTransactions.memberId, { memberId: 42, memberKeyword: 'ignored' }),
+    );
 
     expect(query.sql).not.toContain('ilike');
     expect(query.params).toEqual([42]);
   });
 
   it('treats a numeric keyword as a member id', () => {
-    const query = toQuery(memberReferenceCondition(
-      memberWalletTransactions.memberId,
-      { memberKeyword: '42' },
-    ));
+    const query = toQuery(memberReferenceCondition(memberWalletTransactions.memberId, { memberKeyword: '42' }));
 
     expect(query.sql).not.toContain('ilike');
     expect(query.params).toEqual([42]);
   });
 
   it('searches nicknames and escapes LIKE metacharacters', () => {
-    const query = toQuery(memberReferenceCondition(
-      memberWalletTransactions.memberId,
-      { memberKeyword: 'name%_' },
-    ));
+    const query = toQuery(memberReferenceCondition(memberWalletTransactions.memberId, { memberKeyword: 'name%_' }));
 
     expect(query.sql).toContain(' in ');
     expect(query.sql).toContain(' ilike ');

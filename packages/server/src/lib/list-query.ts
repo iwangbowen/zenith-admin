@@ -27,7 +27,13 @@ export interface ListPageInput<Row, Item = Row> {
  *   map: mapTag,
  * });
  */
-export async function buildListResult<Row, Item = Row>({ page, pageSize, count, rows, map }: ListPageInput<Row, Item>): Promise<PaginatedResponse<Item>> {
+export async function buildListResult<Row, Item = Row>({
+  page,
+  pageSize,
+  count,
+  rows,
+  map,
+}: ListPageInput<Row, Item>): Promise<PaginatedResponse<Item>> {
   const [total, rawRows] = await Promise.all([count(), rows()]);
   const list = map ? await Promise.all(rawRows.map((row) => map(row))) : (rawRows as unknown as Item[]);
   return { list, total, page, pageSize };
@@ -61,15 +67,30 @@ export interface ListRowsInput<TTable extends PgTable, Item> {
  * @example
  * return listRows({ page, pageSize, table: tags, where, orderBy: [desc(tags.id)], map: mapTag });
  */
-export function listRows<TTable extends PgTable, Item = TTable['$inferSelect']>(
-  { page, pageSize, table, where, orderBy, map }: ListRowsInput<TTable, Item>,
-): Promise<PaginatedResponse<Item>> {
+export function listRows<TTable extends PgTable, Item = TTable['$inferSelect']>({
+  page,
+  pageSize,
+  table,
+  where,
+  orderBy,
+  map,
+}: ListRowsInput<TTable, Item>): Promise<PaginatedResponse<Item>> {
   return buildListResult<TTable['$inferSelect'], Item>({
     page,
     pageSize,
     count: () => db.$count(table, where),
     // 泛型表在 from() 的条件类型上无法收窄，按基类传入后由 $inferSelect 还原行类型
-    rows: () => withPagination(db.select().from(table as PgTable).where(where).orderBy(...orderBy).$dynamic(), page, pageSize) as unknown as Promise<TTable['$inferSelect'][]>,
+    rows: () =>
+      withPagination(
+        db
+          .select()
+          .from(table as PgTable)
+          .where(where)
+          .orderBy(...orderBy)
+          .$dynamic(),
+        page,
+        pageSize,
+      ) as unknown as Promise<TTable['$inferSelect'][]>,
     map,
   });
 }

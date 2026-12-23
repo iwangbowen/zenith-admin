@@ -5,40 +5,72 @@ vi.mock('../../db', async () => {
   const { getTableName } = await import('drizzle-orm');
   const select = () => {
     const result = state.rows.shift() ?? [];
-    const chain = { from: () => chain, where: () => chain, orderBy: () => chain,
-      for: () => { state.events.push('lock'); return chain; }, limit: () => chain,
-      then: (resolve: (rows: unknown[]) => unknown) => Promise.resolve(result).then(resolve) };
+    const chain = {
+      from: () => chain,
+      where: () => chain,
+      orderBy: () => chain,
+      for: () => {
+        state.events.push('lock');
+        return chain;
+      },
+      limit: () => chain,
+      then: (resolve: (rows: unknown[]) => unknown) => Promise.resolve(result).then(resolve),
+    };
     return chain;
   };
-  const db = { select, $count: async () => 2,
+  const db = {
+    select,
+    $count: async () => 2,
     delete: (table: Parameters<typeof getTableName>[0]) => {
       state.events.push('delete:' + getTableName(table));
-      const chain = { where: () => chain, returning: async () => [{ id: 7 }, { id: 8 }],
-        then: (resolve: (rows: unknown[]) => unknown) => Promise.resolve([]).then(resolve) };
+      const chain = {
+        where: () => chain,
+        returning: async () => [{ id: 7 }, { id: 8 }],
+        then: (resolve: (rows: unknown[]) => unknown) => Promise.resolve([]).then(resolve),
+      };
       return chain;
     },
     transaction: async (fn: (tx: unknown) => Promise<unknown>) => {
       state.events.push('begin');
-      try { const result = await fn(db); state.events.push('commit'); return result; }
-      catch (error) { state.events.push('rollback'); throw error; }
+      try {
+        const result = await fn(db);
+        state.events.push('commit');
+        return result;
+      } catch (error) {
+        state.events.push('rollback');
+        throw error;
+      }
     },
   };
   return { db };
 });
-vi.mock('../../lib/context', () => ({ currentUser: () => ({ userId: 1, username: 'admin', tenantId: null, roles: ['super_admin'] }) }));
+vi.mock('../../lib/context', () => ({
+  currentUser: () => ({ userId: 1, username: 'admin', tenantId: null, roles: ['super_admin'] }),
+}));
 vi.mock('../../lib/data-scope', () => ({ getDataScopeCondition: async () => undefined }));
-vi.mock('../../lib/session-manager', () => ({ forceLogoutAllByUsers: async () => [], unlockUser: vi.fn(), batchLoginChallengeRequired: vi.fn(async () => new Set()), getOnlineSessions: vi.fn() }));
+vi.mock('../../lib/session-manager', () => ({
+  forceLogoutAllByUsers: async () => [],
+  unlockUser: vi.fn(),
+  batchLoginChallengeRequired: vi.fn(async () => new Set()),
+  getOnlineSessions: vi.fn(),
+}));
 vi.mock('../../lib/data-mask/reveal', () => ({ registerRevealSource: vi.fn() }));
 vi.mock('../../lib/identity-lifecycle', () => ({ emitIdentityRemoval: vi.fn() }));
-vi.mock('../../lib/domain-events', () => ({ publishEventInTx: vi.fn(async () => ({ id: 1, eventId: 'identity-test' })) }));
+vi.mock('../../lib/domain-events', () => ({
+  publishEventInTx: vi.fn(async () => ({ id: 1, eventId: 'identity-test' })),
+}));
 vi.mock('./user-signature-lifecycle', () => ({ releaseIdentitySignatures: state.release }));
 
 import { deleteUser, batchDeleteUsers } from './users.service';
 import { deleteTenant } from './tenants.service';
 
 beforeEach(() => {
-  vi.clearAllMocks(); state.rows = []; state.events = [];
-  state.release.mockImplementation(async () => { state.events.push('release'); });
+  vi.clearAllMocks();
+  state.rows = [];
+  state.events = [];
+  state.release.mockImplementation(async () => {
+    state.events.push('release');
+  });
 });
 describe('identity deletion includes signature cleanup', () => {
   it('single user deletion releases signatures before the user cascade', async () => {
@@ -48,7 +80,13 @@ describe('identity deletion includes signature cleanup', () => {
     expect(new PgDialect().sqlToQuery(state.release.mock.calls[0][1]).params).toEqual([7]);
   });
   it('batch user deletion releases exactly the locked user identities', async () => {
-    state.rows = [[{ id: 7, username: 'member' }, { id: 8, username: 'member2' }], [{ id: 7 }, { id: 8 }]];
+    state.rows = [
+      [
+        { id: 7, username: 'member' },
+        { id: 8, username: 'member2' },
+      ],
+      [{ id: 7 }, { id: 8 }],
+    ];
     expect(await batchDeleteUsers([7, 8])).toBe(2);
     expect(state.events).toEqual(['begin', 'lock', 'release', 'delete:users', 'commit']);
     expect(new PgDialect().sqlToQuery(state.release.mock.calls[0][1]).params).toEqual([7, 8]);

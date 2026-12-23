@@ -45,11 +45,14 @@ function isHumanStep(node: WorkflowApproverPreviewNode): boolean {
  * - 并行网关（所有分支都会经过）不参与聚合，由服务端只标注互斥 / 包容 / 路由网关。
  */
 export function groupUnknownBranches(nodes: readonly WorkflowApproverPreviewNode[]): GroupedPreview {
-  const gateways = new Map<string, {
-    label: string;
-    order: number;
-    branches: Map<string, { label: string; status: string }>;
-  }>();
+  const gateways = new Map<
+    string,
+    {
+      label: string;
+      order: number;
+      branches: Map<string, { label: string; status: string }>;
+    }
+  >();
 
   nodes.forEach((node) => {
     for (const ref of node.branchPath ?? []) {
@@ -88,8 +91,11 @@ export function groupUnknownBranches(nodes: readonly WorkflowApproverPreviewNode
     const rows: PreviewBranchRow[] = [];
     for (const [branchKey, branch] of gateway.branches) {
       if (branch.status === 'excluded') continue;
-      const branchNodes = nodes.filter((node) => gatewayOfNode.get(node.nodeKey) === gatewayKey
-        && (node.branchPath ?? []).some((ref) => ref.gatewayKey === gatewayKey && ref.branchKey === branchKey));
+      const branchNodes = nodes.filter(
+        (node) =>
+          gatewayOfNode.get(node.nodeKey) === gatewayKey &&
+          (node.branchPath ?? []).some((ref) => ref.gatewayKey === gatewayKey && ref.branchKey === branchKey),
+      );
       if (branchNodes.length === 0) continue;
       rows.push({
         branchKey,
@@ -102,7 +108,11 @@ export function groupUnknownBranches(nodes: readonly WorkflowApproverPreviewNode
     const indexes = rows.flatMap((row) => row.nodes.map((node) => indexOfNode.get(node.nodeKey) ?? 0));
     const firstIndex = Math.min(...indexes);
     const lastIndex = Math.max(...indexes);
-    const reason = rows.flatMap((row) => row.nodes).map((node) => node.reason).find(Boolean) ?? null;
+    const reason =
+      rows
+        .flatMap((row) => row.nodes)
+        .map((node) => node.reason)
+        .find(Boolean) ?? null;
     groups.push({
       gatewayKey,
       gatewayLabel: gateway.label,

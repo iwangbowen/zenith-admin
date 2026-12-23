@@ -206,7 +206,9 @@ async function buildMastra(): Promise<Mastra> {
       ]);
       const cfg = await getRawDefaultProviderConfig();
       if (!cfg) throw new Error('没有可用的默认 AI 服务商配置');
-      return buildModelChain([{ source: cfg, model: cfg.defaultModel, maxRetries: 1, modelSettings: cfg.modelSettings ?? undefined }]);
+      return buildModelChain([
+        { source: cfg, model: cfg.defaultModel, maxRetries: 1, modelSettings: cfg.modelSettings ?? undefined },
+      ]);
     }) as never,
     tools: (({ requestContext }: { requestContext: { get: (k: string) => unknown } }) =>
       requestContext.get(CHAT_TOOLS_KEY) ?? {}) as never,

@@ -55,9 +55,13 @@ export async function listPositions(q: QueryOutputOf<typeof positionContract.lis
     rows: async () => {
       const list = await withPagination(
         db.select().from(positions).where(finalWhere).orderBy(asc(positions.sort), asc(positions.id)).$dynamic(),
-        page, pageSize,
+        page,
+        pageSize,
       );
-      const memberSummaries = await getScopeMemberSummaries('position', list.map((row) => row.id));
+      const memberSummaries = await getScopeMemberSummaries(
+        'position',
+        list.map((row) => row.id),
+      );
       return list.map((row) => ({
         ...mapPosition(row),
         userCount: memberSummaries.get(row.id)?.count ?? 0,
@@ -97,7 +101,11 @@ export async function updatePosition(id: number, input: UpdatePositionInput) {
 
 export async function deletePosition(id: number): Promise<void> {
   const tc = tenantCondition(positions, currentUser());
-  const [pos] = await db.select({ id: positions.id }).from(positions).where(and(eq(positions.id, id), tc)).limit(1);
+  const [pos] = await db
+    .select({ id: positions.id })
+    .from(positions)
+    .where(and(eq(positions.id, id), tc))
+    .limit(1);
   requireRow(pos, '岗位不存在');
 
   const [binding] = await db
@@ -129,20 +137,32 @@ export async function getPositionsBeforeAudit(ids: number[]) {
   const validIds = ids.filter((id): id is number => typeof id === 'number' && Number.isInteger(id));
   if (validIds.length === 0) return [];
   const tc = tenantCondition(positions, currentUser());
-  const rows = await db.select().from(positions).where(and(inArray(positions.id, validIds), tc)).orderBy(asc(positions.sort), asc(positions.id));
+  const rows = await db
+    .select()
+    .from(positions)
+    .where(and(inArray(positions.id, validIds), tc))
+    .orderBy(asc(positions.sort), asc(positions.id));
   return rows.map(mapPosition);
 }
 
 export async function getPosition(id: number) {
   const tc = tenantCondition(positions, currentUser());
-  const [row] = await db.select().from(positions).where(and(eq(positions.id, id), tc)).limit(1);
+  const [row] = await db
+    .select()
+    .from(positions)
+    .where(and(eq(positions.id, id), tc))
+    .limit(1);
   requireRow(row, '岗位不存在');
   return mapPosition(row);
 }
 
 export async function getPositionBeforeAudit(id: number) {
   const tc = tenantCondition(positions, currentUser());
-  const [row] = await db.select().from(positions).where(and(eq(positions.id, id), tc)).limit(1);
+  const [row] = await db
+    .select()
+    .from(positions)
+    .where(and(eq(positions.id, id), tc))
+    .limit(1);
   if (!row) return null;
   return mapPosition(row);
 }
@@ -193,7 +213,7 @@ export async function listPositionMembers(positionId: number) {
     .where(eq(userPositions.positionId, positionId))
     .orderBy(asc(users.id));
 
-  return rows.map(r => ({
+  return rows.map((r) => ({
     id: r.id,
     username: r.username,
     nickname: r.nickname,
@@ -210,7 +230,7 @@ export async function setPositionMembers(positionId: number, userIds: number[]) 
   await db.transaction(async (tx) => {
     await tx.delete(userPositions).where(eq(userPositions.positionId, positionId));
     if (uniqueUserIds.length > 0) {
-      await tx.insert(userPositions).values(uniqueUserIds.map(userId => ({ positionId, userId })));
+      await tx.insert(userPositions).values(uniqueUserIds.map((userId) => ({ positionId, userId })));
     }
   });
 }

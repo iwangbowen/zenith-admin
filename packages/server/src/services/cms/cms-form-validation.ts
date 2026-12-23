@@ -9,10 +9,7 @@ function fail(field: CmsFormField, fallback: string): never {
   throw new HTTPException(400, { message: field.errorMessage?.trim() || `「${field.label}」${fallback}` });
 }
 
-export function validateCmsFormFields(
-  fields: CmsFormField[],
-  raw: Record<string, unknown>,
-): Record<string, string> {
+export function validateCmsFormFields(fields: CmsFormField[], raw: Record<string, unknown>): Record<string, string> {
   const data: Record<string, string> = {};
   for (const field of fields) {
     const rawValue = raw[field.name];
@@ -25,7 +22,7 @@ export function validateCmsFormFields(
     if (field.minLength != null && value.length < field.minLength) fail(field, `长度不能少于 ${field.minLength}`);
     if (field.maxLength != null && value.length > field.maxLength) fail(field, `长度不能超过 ${field.maxLength}`);
     if (value.length > 2000) fail(field, '内容过长');
-    if ((field.fieldType === 'select' || field.fieldType === 'radio')) {
+    if (field.fieldType === 'select' || field.fieldType === 'radio') {
       const allowed = (field.options ?? []).map((option) => option.value);
       if (!allowed.includes(value)) fail(field, '选项无效');
     }

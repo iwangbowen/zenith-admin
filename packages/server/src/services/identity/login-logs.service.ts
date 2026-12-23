@@ -11,7 +11,7 @@ import { formatDateTime, resolveStatsWindow } from '../../lib/datetime';
 import { getNicknameMap, findUsernamesByNickname } from '../../lib/user-nicknames';
 import type { QueryOutputOf } from '@zenith/shared/core';
 import type { loginLogContract } from '@zenith/shared/identity';
-import { localDate, localTime } from "../../lib/datetime-sql";
+import { localDate, localTime } from '../../lib/datetime-sql';
 import { deleteLogRows } from '../platform/log-cleanup';
 
 export type LoginLogListFilter = Omit<QueryOutputOf<typeof loginLogContract.list>, 'page' | 'pageSize'>;
@@ -22,7 +22,8 @@ export async function buildLoginLogsWhere(q: LoginLogListFilter): Promise<SQL | 
   if (q.username) {
     const byNickname = await findUsernamesByNickname(q.username);
     const usernameLike = keywordCondition(q.username, [loginLogs.username]);
-    usernameCondition = byNickname.length > 0 ? or(usernameLike, inArray(loginLogs.username, byNickname)) : usernameLike;
+    usernameCondition =
+      byNickname.length > 0 ? or(usernameLike, inArray(loginLogs.username, byNickname)) : usernameLike;
   }
   return buildWhere(
     q.userId ? eq(loginLogs.userId, q.userId) : undefined,
@@ -42,11 +43,26 @@ export async function listLoginLogs(q: QueryOutputOf<typeof loginLogContract.lis
     pageSize,
     count: () => db.$count(loginLogs, finalWhere),
     rows: async () => {
-      const rows = await withPagination(db.select().from(loginLogs).where(finalWhere).orderBy(...(q.sortBy
-        ? [q.sortOrder === 'asc' ? asc(loginLogs[q.sortBy]) : desc(loginLogs[q.sortBy]), desc(loginLogs.id)]
-        : [desc(loginLogs.createdAt), desc(loginLogs.id)])).$dynamic(), page, pageSize);
+      const rows = await withPagination(
+        db
+          .select()
+          .from(loginLogs)
+          .where(finalWhere)
+          .orderBy(
+            ...(q.sortBy
+              ? [q.sortOrder === 'asc' ? asc(loginLogs[q.sortBy]) : desc(loginLogs[q.sortBy]), desc(loginLogs.id)]
+              : [desc(loginLogs.createdAt), desc(loginLogs.id)]),
+          )
+          .$dynamic(),
+        page,
+        pageSize,
+      );
       const nicknameMap = await getNicknameMap(rows.map((r) => r.username));
-      return rows.map((r) => ({ ...r, nickname: nicknameMap.get(r.username) ?? null, createdAt: formatDateTime(r.createdAt) }));
+      return rows.map((r) => ({
+        ...r,
+        nickname: nicknameMap.get(r.username) ?? null,
+        createdAt: formatDateTime(r.createdAt),
+      }));
     },
   });
 }
@@ -68,7 +84,12 @@ async function computeLoginLogStats(user: JwtPayload, daysRaw?: number) {
   const { startDate, startDateLabel, prevStartDate } = resolveStatsWindow(daysRaw);
   const tc = tenantCondition(loginLogs, user);
   const baseWhere = buildWhere(gte(loginLogs.createdAt, startDate), eq(loginLogs.eventType, 'login'), tc);
-  const prevWhere = buildWhere(gte(loginLogs.createdAt, prevStartDate), lt(loginLogs.createdAt, startDate), eq(loginLogs.eventType, 'login'), tc);
+  const prevWhere = buildWhere(
+    gte(loginLogs.createdAt, prevStartDate),
+    lt(loginLogs.createdAt, startDate),
+    eq(loginLogs.eventType, 'login'),
+    tc,
+  );
 
   const summarySelect = {
     total: count(),
@@ -78,40 +99,121 @@ async function computeLoginLogStats(user: JwtPayload, daysRaw?: number) {
 
   const loginDay = localDate(loginLogs.createdAt);
   const [
-    summaryRows, prevSummaryRows, dailyStats, userStats, ipStats, ipFailStats, browserStats, osStats, hourlyRaw,
-    failReasonStats, locationStats, dowHourRaw, resolutionStats, gpuStats,
+    summaryRows,
+    prevSummaryRows,
+    dailyStats,
+    userStats,
+    ipStats,
+    ipFailStats,
+    browserStats,
+    osStats,
+    hourlyRaw,
+    failReasonStats,
+    locationStats,
+    dowHourRaw,
+    resolutionStats,
+    gpuStats,
   ] = await Promise.all([
     db.select(summarySelect).from(loginLogs).where(baseWhere),
     db.select(summarySelect).from(loginLogs).where(prevWhere),
-    db.select({
-      date: loginDay,
-      count: count(),
-      successCount: sql<number>`(count(case when ${loginLogs.status} = 'success' then 1 end))::integer`,
-      failCount: sql<number>`(count(case when ${loginLogs.status} = 'fail' then 1 end))::integer`,
-    }).from(loginLogs).where(baseWhere).groupBy(loginDay).orderBy(loginDay),
-    db.select({ username: loginLogs.username, cnt: count() }).from(loginLogs).where(baseWhere).groupBy(loginLogs.username).orderBy(desc(count())).limit(10),
-    db.select({ ip: loginLogs.ip, cnt: count() }).from(loginLogs).where(and(baseWhere, sql`${loginLogs.ip} is not null`)).groupBy(loginLogs.ip).orderBy(desc(count())).limit(10),
-    db.select({ ip: loginLogs.ip, cnt: count() }).from(loginLogs).where(and(baseWhere, eq(loginLogs.status, 'fail'), sql`${loginLogs.ip} is not null`)).groupBy(loginLogs.ip).orderBy(desc(count())).limit(10),
-    db.select({ browser: loginLogs.browser, cnt: count() }).from(loginLogs).where(and(baseWhere, sql`${loginLogs.browser} is not null`)).groupBy(loginLogs.browser).orderBy(desc(count())).limit(10),
-    db.select({ os: loginLogs.os, cnt: count() }).from(loginLogs).where(and(baseWhere, sql`${loginLogs.os} is not null`)).groupBy(loginLogs.os).orderBy(desc(count())).limit(10),
-    db.select({
-      hour: sql<number>`(extract(hour from ${localTime(loginLogs.createdAt)}))::integer`,
-      cnt: count(),
-    }).from(loginLogs).where(baseWhere).groupBy(sql`extract(hour from ${localTime(loginLogs.createdAt)})`).orderBy(sql`extract(hour from ${localTime(loginLogs.createdAt)})`),
-    db.select({ message: loginLogs.message, cnt: count() }).from(loginLogs).where(and(baseWhere, eq(loginLogs.status, 'fail'), sql`${loginLogs.message} is not null`)).groupBy(loginLogs.message).orderBy(desc(count())).limit(8),
-    db.select({ location: loginLogs.location, cnt: count() }).from(loginLogs).where(and(baseWhere, sql`${loginLogs.location} is not null`)).groupBy(loginLogs.location).orderBy(desc(count())).limit(10),
-    db.select({
-      dow: sql<number>`(extract(isodow from ${localTime(loginLogs.createdAt)}))::integer`,
-      hour: sql<number>`(extract(hour from ${localTime(loginLogs.createdAt)}))::integer`,
-      cnt: count(),
-    }).from(loginLogs).where(baseWhere)
-      .groupBy(sql`extract(isodow from ${localTime(loginLogs.createdAt)})`, sql`extract(hour from ${localTime(loginLogs.createdAt)})`),
-    db.select({
-      resolution: sql<string>`(${loginLogs.screenWidth} || '×' || ${loginLogs.screenHeight})`,
-      cnt: count(),
-    }).from(loginLogs).where(and(baseWhere, sql`${loginLogs.screenWidth} is not null`, sql`${loginLogs.screenHeight} is not null`))
-      .groupBy(loginLogs.screenWidth, loginLogs.screenHeight).orderBy(desc(count())).limit(8),
-    db.select({ gpu: loginLogs.gpu, cnt: count() }).from(loginLogs).where(and(baseWhere, sql`${loginLogs.gpu} is not null`)).groupBy(loginLogs.gpu).orderBy(desc(count())).limit(8),
+    db
+      .select({
+        date: loginDay,
+        count: count(),
+        successCount: sql<number>`(count(case when ${loginLogs.status} = 'success' then 1 end))::integer`,
+        failCount: sql<number>`(count(case when ${loginLogs.status} = 'fail' then 1 end))::integer`,
+      })
+      .from(loginLogs)
+      .where(baseWhere)
+      .groupBy(loginDay)
+      .orderBy(loginDay),
+    db
+      .select({ username: loginLogs.username, cnt: count() })
+      .from(loginLogs)
+      .where(baseWhere)
+      .groupBy(loginLogs.username)
+      .orderBy(desc(count()))
+      .limit(10),
+    db
+      .select({ ip: loginLogs.ip, cnt: count() })
+      .from(loginLogs)
+      .where(and(baseWhere, sql`${loginLogs.ip} is not null`))
+      .groupBy(loginLogs.ip)
+      .orderBy(desc(count()))
+      .limit(10),
+    db
+      .select({ ip: loginLogs.ip, cnt: count() })
+      .from(loginLogs)
+      .where(and(baseWhere, eq(loginLogs.status, 'fail'), sql`${loginLogs.ip} is not null`))
+      .groupBy(loginLogs.ip)
+      .orderBy(desc(count()))
+      .limit(10),
+    db
+      .select({ browser: loginLogs.browser, cnt: count() })
+      .from(loginLogs)
+      .where(and(baseWhere, sql`${loginLogs.browser} is not null`))
+      .groupBy(loginLogs.browser)
+      .orderBy(desc(count()))
+      .limit(10),
+    db
+      .select({ os: loginLogs.os, cnt: count() })
+      .from(loginLogs)
+      .where(and(baseWhere, sql`${loginLogs.os} is not null`))
+      .groupBy(loginLogs.os)
+      .orderBy(desc(count()))
+      .limit(10),
+    db
+      .select({
+        hour: sql<number>`(extract(hour from ${localTime(loginLogs.createdAt)}))::integer`,
+        cnt: count(),
+      })
+      .from(loginLogs)
+      .where(baseWhere)
+      .groupBy(sql`extract(hour from ${localTime(loginLogs.createdAt)})`)
+      .orderBy(sql`extract(hour from ${localTime(loginLogs.createdAt)})`),
+    db
+      .select({ message: loginLogs.message, cnt: count() })
+      .from(loginLogs)
+      .where(and(baseWhere, eq(loginLogs.status, 'fail'), sql`${loginLogs.message} is not null`))
+      .groupBy(loginLogs.message)
+      .orderBy(desc(count()))
+      .limit(8),
+    db
+      .select({ location: loginLogs.location, cnt: count() })
+      .from(loginLogs)
+      .where(and(baseWhere, sql`${loginLogs.location} is not null`))
+      .groupBy(loginLogs.location)
+      .orderBy(desc(count()))
+      .limit(10),
+    db
+      .select({
+        dow: sql<number>`(extract(isodow from ${localTime(loginLogs.createdAt)}))::integer`,
+        hour: sql<number>`(extract(hour from ${localTime(loginLogs.createdAt)}))::integer`,
+        cnt: count(),
+      })
+      .from(loginLogs)
+      .where(baseWhere)
+      .groupBy(
+        sql`extract(isodow from ${localTime(loginLogs.createdAt)})`,
+        sql`extract(hour from ${localTime(loginLogs.createdAt)})`,
+      ),
+    db
+      .select({
+        resolution: sql<string>`(${loginLogs.screenWidth} || '×' || ${loginLogs.screenHeight})`,
+        cnt: count(),
+      })
+      .from(loginLogs)
+      .where(and(baseWhere, sql`${loginLogs.screenWidth} is not null`, sql`${loginLogs.screenHeight} is not null`))
+      .groupBy(loginLogs.screenWidth, loginLogs.screenHeight)
+      .orderBy(desc(count()))
+      .limit(8),
+    db
+      .select({ gpu: loginLogs.gpu, cnt: count() })
+      .from(loginLogs)
+      .where(and(baseWhere, sql`${loginLogs.gpu} is not null`))
+      .groupBy(loginLogs.gpu)
+      .orderBy(desc(count()))
+      .limit(8),
   ]);
 
   const s = summaryRows[0] ?? { total: 0, successCount: 0, failCount: 0 };
@@ -137,7 +239,11 @@ async function computeLoginLogStats(user: JwtPayload, daysRaw?: number) {
       successCount: Number(r.successCount),
       failCount: Number(r.failCount),
     })),
-    userStats: userStats.map((r) => ({ username: r.username, nickname: nicknameMap.get(r.username) ?? null, count: r.cnt })),
+    userStats: userStats.map((r) => ({
+      username: r.username,
+      nickname: nicknameMap.get(r.username) ?? null,
+      count: r.cnt,
+    })),
     ipStats: ipStats.map((r) => ({ ip: r.ip ?? '未知', count: r.cnt })),
     ipFailStats: ipFailStats.map((r) => ({ ip: r.ip ?? '未知', count: r.cnt })),
     browserStats: browserStats.map((r) => ({ browser: r.browser ?? '未知', count: r.cnt })),

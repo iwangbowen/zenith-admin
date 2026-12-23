@@ -17,15 +17,16 @@ import { getEffectiveTenantId } from '../../lib/tenant';
 export function wikiSpaceAccessCondition(): SQL | undefined {
   if (isSuperAdmin()) return undefined;
   const uid = currentUserId();
-  const publicSpaceIds = db.select({ id: wikiSpaces.id }).from(wikiSpaces)
+  const publicSpaceIds = db
+    .select({ id: wikiSpaces.id })
+    .from(wikiSpaces)
     .where(and(eq(wikiSpaces.visibility, 'public'), eq(wikiSpaces.status, 'enabled')));
-  const memberSpaceIds = db.select({ id: wikiSpaceMembers.spaceId }).from(wikiSpaceMembers)
+  const memberSpaceIds = db
+    .select({ id: wikiSpaceMembers.spaceId })
+    .from(wikiSpaceMembers)
     .innerJoin(wikiSpaces, eq(wikiSpaces.id, wikiSpaceMembers.spaceId))
     .where(and(eq(wikiSpaceMembers.userId, uid), eq(wikiSpaces.status, 'enabled')));
-  return or(
-    inArray(wikiDocs.spaceId, publicSpaceIds),
-    inArray(wikiDocs.spaceId, memberSpaceIds),
-  );
+  return or(inArray(wikiDocs.spaceId, publicSpaceIds), inArray(wikiDocs.spaceId, memberSpaceIds));
 }
 
 /**
@@ -41,13 +42,17 @@ export function wikiInheritedTenantCondition(column: PgColumn): SQL | undefined 
 
 /** 我担任 editor 及以上角色的启用空间 ID 子查询 */
 function editorSpaceIdsSubquery(uid: number) {
-  return db.select({ id: wikiSpaceMembers.spaceId }).from(wikiSpaceMembers)
+  return db
+    .select({ id: wikiSpaceMembers.spaceId })
+    .from(wikiSpaceMembers)
     .innerJoin(wikiSpaces, eq(wikiSpaces.id, wikiSpaceMembers.spaceId))
-    .where(and(
-      eq(wikiSpaceMembers.userId, uid),
-      inArray(wikiSpaceMembers.role, ['owner', 'admin', 'editor']),
-      eq(wikiSpaces.status, 'enabled'),
-    ));
+    .where(
+      and(
+        eq(wikiSpaceMembers.userId, uid),
+        inArray(wikiSpaceMembers.role, ['owner', 'admin', 'editor']),
+        eq(wikiSpaces.status, 'enabled'),
+      ),
+    );
 }
 
 /**
@@ -68,8 +73,5 @@ export function wikiDocStatusVisibilityCondition(): SQL | undefined {
 export function wikiDeletedDocVisibilityCondition(): SQL | undefined {
   if (isSuperAdmin()) return undefined;
   const uid = currentUserId();
-  return or(
-    eq(wikiDocs.createdBy, uid),
-    inArray(wikiDocs.spaceId, editorSpaceIdsSubquery(uid)),
-  );
+  return or(eq(wikiDocs.createdBy, uid), inArray(wikiDocs.spaceId, editorSpaceIdsSubquery(uid)));
 }

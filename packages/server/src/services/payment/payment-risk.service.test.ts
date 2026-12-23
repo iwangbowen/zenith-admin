@@ -58,16 +58,34 @@ function createChain(result: unknown[]): any {
 }
 
 const baseInput: RiskCheckInput = {
-  channel: 'wechat', bizType: 'membership', bizId: 'ORD1', amount: 10000,
-  openId: 'oUSER1', userId: 7, clientIp: '1.2.3.4', tenantId: null,
+  channel: 'wechat',
+  bizType: 'membership',
+  bizId: 'ORD1',
+  amount: 10000,
+  openId: 'oUSER1',
+  userId: 7,
+  clientIp: '1.2.3.4',
+  tenantId: null,
 };
 
 function makeRule(overrides: Record<string, unknown> = {}) {
   return {
-    id: 1, name: '测试规则', scope: 'global', channel: null, bizType: null,
-    singleLimit: null, dailyLimit: null, dailyCountLimit: null,
-    blockListKeys: [], allowListKeys: [], action: 'block', status: 'enabled',
-    remark: null, tenantId: null, createdAt: new Date(), updatedAt: new Date(),
+    id: 1,
+    name: '测试规则',
+    scope: 'global',
+    channel: null,
+    bizType: null,
+    singleLimit: null,
+    dailyLimit: null,
+    dailyCountLimit: null,
+    blockListKeys: [],
+    allowListKeys: [],
+    action: 'block',
+    status: 'enabled',
+    remark: null,
+    tenantId: null,
+    createdAt: new Date(),
+    updatedAt: new Date(),
     ...overrides,
   };
 }
@@ -91,23 +109,56 @@ describe('evaluateRisk · L1 名单库', () => {
     dbMock.select.mockReturnValueOnce(createChain([makeRule({ blockListKeys: ['risk_blacklist'] })]));
     batchMock.mockResolvedValue({
       lists: [{ key: 'risk_blacklist', id: 5, type: 'black', tenantId: null }],
-      hits: [{ key: 'risk_blacklist', listId: 5, value: 'oUSER1', listType: 'black', label: null, matchMode: 'exact', expiresAt: null }],
+      hits: [
+        {
+          key: 'risk_blacklist',
+          listId: 5,
+          value: 'oUSER1',
+          listType: 'black',
+          label: null,
+          matchMode: 'exact',
+          expiresAt: null,
+        },
+      ],
     });
     const res = await evaluateRisk(baseInput);
-    expect(res).toMatchObject({ action: 'block', ruleId: 1, dimension: 'blocklist', dimensionValue: 'oUSER1@risk_blacklist' });
+    expect(res).toMatchObject({
+      action: 'block',
+      ruleId: 1,
+      dimension: 'blocklist',
+      dimensionValue: 'oUSER1@risk_blacklist',
+    });
     expect(batchMock).toHaveBeenCalledWith(['risk_blacklist'], ['oUSER1', '7', '1.2.3.4'], { tenantId: null });
   });
 
   it('白名单命中 → 跳过本规则全部检查（含黑名单与限额）', async () => {
-    dbMock.select.mockReturnValueOnce(createChain([makeRule({ blockListKeys: ['risk_blacklist'], allowListKeys: ['vip_whitelist'], singleLimit: 1 })]));
+    dbMock.select.mockReturnValueOnce(
+      createChain([makeRule({ blockListKeys: ['risk_blacklist'], allowListKeys: ['vip_whitelist'], singleLimit: 1 })]),
+    );
     batchMock.mockResolvedValue({
       lists: [
         { key: 'risk_blacklist', id: 5, type: 'black', tenantId: null },
         { key: 'vip_whitelist', id: 6, type: 'white', tenantId: null },
       ],
       hits: [
-        { key: 'vip_whitelist', listId: 6, value: 'oUSER1', listType: 'white', label: null, matchMode: 'exact', expiresAt: null },
-        { key: 'risk_blacklist', listId: 5, value: '1.2.3.4', listType: 'black', label: null, matchMode: 'exact', expiresAt: null },
+        {
+          key: 'vip_whitelist',
+          listId: 6,
+          value: 'oUSER1',
+          listType: 'white',
+          label: null,
+          matchMode: 'exact',
+          expiresAt: null,
+        },
+        {
+          key: 'risk_blacklist',
+          listId: 5,
+          value: '1.2.3.4',
+          listType: 'black',
+          label: null,
+          matchMode: 'exact',
+          expiresAt: null,
+        },
       ],
     });
     expect(await evaluateRisk(baseInput)).toEqual({ action: 'pass' });
@@ -121,7 +172,16 @@ describe('evaluateRisk · L1 名单库', () => {
 });
 
 describe('evaluateRisk · L2 决策表策略', () => {
-  const publishedSnapshot = { tableId: 2, tenantId: null, version: 1, hitPolicy: 'first', inputs: [], outputs: [], rules: [], settings: {} };
+  const publishedSnapshot = {
+    tableId: 2,
+    tenantId: null,
+    version: 1,
+    hitPolicy: 'first',
+    inputs: [],
+    outputs: [],
+    rules: [],
+    settings: {},
+  };
 
   function mockL2(outputs: Record<string, unknown>, matched = true) {
     snapshotMock.mockResolvedValue(publishedSnapshot as never);
@@ -140,7 +200,12 @@ describe('evaluateRisk · L2 决策表策略', () => {
     expect(res).toMatchObject({ action: 'block', ruleId: null, dimension: 'decision', message: '策略拦截' });
     expect(decideMock).toHaveBeenCalledWith(
       { kind: 'table', key: 'payment_risk' },
-      expect.objectContaining({ order: expect.objectContaining({ amount: 10000 }), today: expect.any(Object), hit: expect.any(Object), subject: expect.any(Object) }),
+      expect.objectContaining({
+        order: expect.objectContaining({ amount: 10000 }),
+        today: expect.any(Object),
+        hit: expect.any(Object),
+        subject: expect.any(Object),
+      }),
       expect.objectContaining({ caller: 'payment.risk' }),
     );
   });

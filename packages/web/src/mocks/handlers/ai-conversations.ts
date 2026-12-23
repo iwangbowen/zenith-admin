@@ -17,7 +17,7 @@ function enrichFeedbackItem(m: AiMessage): AiFeedbackItem {
   const conv = convStore.find((c) => c.id === m.conversationId);
   const msgs = msgStore[m.conversationId] ?? [];
   const idx = msgs.findIndex((x) => x.id === m.id);
-  const question = idx > 0 ? [...msgs.slice(0, idx)].reverse().find((x) => x.role === 'user')?.content ?? null : null;
+  const question = idx > 0 ? ([...msgs.slice(0, idx)].reverse().find((x) => x.role === 'user')?.content ?? null) : null;
   return {
     ...m,
     userId: conv?.userId ?? 1,
@@ -29,8 +29,16 @@ function enrichFeedbackItem(m: AiMessage): AiFeedbackItem {
 }
 
 /** 有反馈的 assistant 消息，按筛选条件过滤并按时间倒序 */
-function listFeedbackMessages(filters: { feedback?: '1' | '-1'; status?: string; model?: string; startDate?: string; endDate?: string }) {
-  let allMsgs: AiMessage[] = Object.values(msgStore).flat().filter((m) => m.feedback !== null);
+function listFeedbackMessages(filters: {
+  feedback?: '1' | '-1';
+  status?: string;
+  model?: string;
+  startDate?: string;
+  endDate?: string;
+}) {
+  let allMsgs: AiMessage[] = Object.values(msgStore)
+    .flat()
+    .filter((m) => m.feedback !== null);
   if (filters.feedback) allMsgs = allMsgs.filter((m) => m.feedback === Number(filters.feedback));
   if (filters.status) allMsgs = allMsgs.filter((m) => m.feedbackStatus === filters.status);
   if (filters.model) allMsgs = allMsgs.filter((m) => m.model === filters.model);
@@ -46,13 +54,14 @@ export const aiConversationsHandlers = [
     const keyword = (query.keyword ?? '').trim().toLowerCase();
     let list = convStore.filter((c) => c.isArchived === archived);
     if (keyword) {
-      list = list.filter((c) =>
-        includesKeyword(keyword, c.title, { caseInsensitive: true }) ||
-        (msgStore[c.id] ?? []).some((m) => includesKeyword(keyword, m.content, { caseInsensitive: true })),
+      list = list.filter(
+        (c) =>
+          includesKeyword(keyword, c.title, { caseInsensitive: true }) ||
+          (msgStore[c.id] ?? []).some((m) => includesKeyword(keyword, m.content, { caseInsensitive: true })),
       );
     }
-    let sorted = [...list].sort((a, b) =>
-      (Number(b.isPinned) - Number(a.isPinned)) || b.updatedAt.localeCompare(a.updatedAt),
+    let sorted = [...list].sort(
+      (a, b) => Number(b.isPinned) - Number(a.isPinned) || b.updatedAt.localeCompare(a.updatedAt),
     );
     if (query.limit) sorted = sorted.slice(query.offset ?? 0, (query.offset ?? 0) + query.limit);
     return ok(sorted);
@@ -82,16 +91,24 @@ export const aiConversationsHandlers = [
   }),
 
   // ── 管理员反馈（/admin/feedback 静态段早于动态 /:id）────────────────────
-  mock(aiConversationContract.feedbackList, ({ query, ok, paginate }) =>
-    ok(paginate(listFeedbackMessages(query)))),
+  mock(aiConversationContract.feedbackList, ({ query, ok, paginate }) => ok(paginate(listFeedbackMessages(query)))),
 
   mock(aiConversationContract.feedbackExport, ({ query }) => {
     const rows = listFeedbackMessages(query);
     const header = '消息 ID,反馈,处理状态,模型,反馈用户,对话标题,用户提问,AI 回复,反馈时间';
-    const lines = rows.map((r) => [
-      r.id, r.feedback === 1 ? '点赞' : '点踩', r.feedbackStatus ?? '', r.model ?? '',
-      r.username ?? '', r.conversationTitle ?? '', JSON.stringify(r.question ?? ''), JSON.stringify(r.content.slice(0, 100)), r.createdAt,
-    ].join(','));
+    const lines = rows.map((r) =>
+      [
+        r.id,
+        r.feedback === 1 ? '点赞' : '点踩',
+        r.feedbackStatus ?? '',
+        r.model ?? '',
+        r.username ?? '',
+        r.conversationTitle ?? '',
+        JSON.stringify(r.question ?? ''),
+        JSON.stringify(r.content.slice(0, 100)),
+        r.createdAt,
+      ].join(','),
+    );
     return new HttpResponse(`\uFEFF${header}\n${lines.join('\n')}`, {
       headers: {
         'Content-Type': 'text/csv; charset=utf-8',
@@ -206,7 +223,11 @@ export const aiConversationsHandlers = [
     let contentType: string;
     if (query.format === 'json') {
       content = JSON.stringify(
-        { id: conv.id, title: conv.title, messages: msgs.map((m) => ({ role: m.role, content: m.content, model: m.model })) },
+        {
+          id: conv.id,
+          title: conv.title,
+          messages: msgs.map((m) => ({ role: m.role, content: m.content, model: m.model })),
+        },
         null,
         2,
       );
@@ -336,9 +357,7 @@ export const aiConversationsHandlers = [
       feedbackStatus: null,
       feedbackRemark: null,
       feedbackHandledAt: null,
-      trace: [
-        { type: 'llm_round', label: 'LLM 生成', durationMs: 3200, meta: { model: 'qwen (demo)', toolCalls: 0 } },
-      ],
+      trace: [{ type: 'llm_round', label: 'LLM 生成', durationMs: 3200, meta: { model: 'qwen (demo)', toolCalls: 0 } }],
       toolCalls: null,
       references: null,
       images: null,

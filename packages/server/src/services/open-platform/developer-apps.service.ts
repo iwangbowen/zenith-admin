@@ -25,11 +25,13 @@ import { getDefaultRatePlanRow, getRatePlanRowById } from './rate-plans.service'
 async function ensureOwnedApp(id: number) {
   const user = currentUser();
   return requireFirstRow(
-    db.select().from(oauth2Clients).where(and(
-      eq(oauth2Clients.id, id),
-      eq(oauth2Clients.ownerId, user.userId),
-      tenantCondition(oauth2Clients, user),
-    )).limit(1),
+    db
+      .select()
+      .from(oauth2Clients)
+      .where(
+        and(eq(oauth2Clients.id, id), eq(oauth2Clients.ownerId, user.userId), tenantCondition(oauth2Clients, user)),
+      )
+      .limit(1),
     '应用不存在或不属于当前用户',
   );
 }
@@ -59,16 +61,20 @@ export async function updateMyOAuth2Client(id: number, input: UpdateDeveloperOAu
   if (app.reviewStatus === 'pending') {
     throw new HTTPException(400, { message: '应用正在审核中，暂不可修改' });
   }
-  return updateOAuth2Client(id, {
-    ...input,
-    ratePlanId: undefined,
-    status: undefined,
-  }, {
-    resetReview: true,
-    revokeTokens: true,
-    ownerId: user.userId,
-    allowedReviewStatuses: ['draft', 'approved', 'rejected'],
-  });
+  return updateOAuth2Client(
+    id,
+    {
+      ...input,
+      ratePlanId: undefined,
+      status: undefined,
+    },
+    {
+      resetReview: true,
+      revokeTokens: true,
+      ownerId: user.userId,
+      allowedReviewStatuses: ['draft', 'approved', 'rejected'],
+    },
+  );
 }
 
 export async function deleteMyOAuth2Client(id: number) {
@@ -90,29 +96,32 @@ export async function regenerateMyOAuth2ClientSecret(id: number) {
 
 export async function submitMyOAuth2ClientForReview(id: number) {
   const user = currentUser();
-  const [updated] = await db.update(oauth2Clients).set({
-    reviewStatus: 'pending',
-    submittedAt: new Date(),
-    reviewComment: null,
-    reviewedAt: null,
-    reviewedBy: null,
-  }).where(and(
-    eq(oauth2Clients.id, id),
-    eq(oauth2Clients.ownerId, user.userId),
-    tenantCondition(oauth2Clients, user),
-    inArray(oauth2Clients.reviewStatus, ['draft', 'rejected']),
-  )).returning();
+  const [updated] = await db
+    .update(oauth2Clients)
+    .set({
+      reviewStatus: 'pending',
+      submittedAt: new Date(),
+      reviewComment: null,
+      reviewedAt: null,
+      reviewedBy: null,
+    })
+    .where(
+      and(
+        eq(oauth2Clients.id, id),
+        eq(oauth2Clients.ownerId, user.userId),
+        tenantCondition(oauth2Clients, user),
+        inArray(oauth2Clients.reviewStatus, ['draft', 'rejected']),
+      ),
+    )
+    .returning();
   requireRow(updated, '应用状态已变化，请刷新后重试', 409);
 
-  const reviewers = await db.selectDistinct({ userId: users.id })
+  const reviewers = await db
+    .selectDistinct({ userId: users.id })
     .from(users)
     .innerJoin(userRoles, eq(users.id, userRoles.userId))
     .innerJoin(roles, eq(userRoles.roleId, roles.id))
-    .where(and(
-      eq(roles.code, 'super_admin'),
-      eq(roles.status, 'enabled'),
-      isNull(users.tenantId),
-    ));
+    .where(and(eq(roles.code, 'super_admin'), eq(roles.status, 'enabled'), isNull(users.tenantId)));
   await notify('open-platform.app.review_requested', {
     recipients: reviewers.map((reviewer) => ({ type: 'user', id: reviewer.userId })),
     vars: { appName: updated.name },
@@ -166,13 +175,15 @@ export async function getMyOAuth2ClientQuotaUsage(id: number) {
 }
 
 export async function notifyAppReviewResult(id: number): Promise<void> {
-  const [app] = await db.select({
-    name: oauth2Clients.name,
-    ownerId: oauth2Clients.ownerId,
-    reviewStatus: oauth2Clients.reviewStatus,
-    reviewComment: oauth2Clients.reviewComment,
-    tenantId: oauth2Clients.tenantId,
-  }).from(oauth2Clients)
+  const [app] = await db
+    .select({
+      name: oauth2Clients.name,
+      ownerId: oauth2Clients.ownerId,
+      reviewStatus: oauth2Clients.reviewStatus,
+      reviewComment: oauth2Clients.reviewComment,
+      tenantId: oauth2Clients.tenantId,
+    })
+    .from(oauth2Clients)
     .leftJoin(users, eq(oauth2Clients.ownerId, users.id))
     .where(eq(oauth2Clients.id, id))
     .limit(1);
@@ -181,9 +192,10 @@ export async function notifyAppReviewResult(id: number): Promise<void> {
     recipients: [{ type: 'user', id: app.ownerId }],
     vars: {
       appName: app.name,
-      resultText: app.reviewStatus === 'approved'
-        ? `已于 ${formatDateTime(new Date())} 审核通过。`
-        : `审核未通过：${app.reviewComment || '未填写原因'}`,
+      resultText:
+        app.reviewStatus === 'approved'
+          ? `已于 ${formatDateTime(new Date())} 审核通过。`
+          : `审核未通过：${app.reviewComment || '未填写原因'}`,
     },
     tenantId: app.tenantId,
     link: '/open-platform/my-apps',

@@ -13,10 +13,7 @@ export interface CmsAdRenderProofPayload {
 
 const codec = createSignedTokenCodec<CmsAdRenderProofPayload>({ version: PROOF_VERSION });
 
-export function resolveCmsRenderedPagePath(input: {
-  baseUrl: string;
-  canonical: string | null;
-}): string {
+export function resolveCmsRenderedPagePath(input: { baseUrl: string; canonical: string | null }): string {
   let canonicalPath = '/';
   if (input.canonical) {
     try {
@@ -39,15 +36,15 @@ export function verifyCmsAdRenderProof(token: string): CmsAdRenderProofPayload {
   if (!payload) throw new HTTPException(403, { message: '广告渲染凭证无效' });
   try {
     if (
-      payload.version !== 1
-      || !Number.isInteger(payload.siteId)
-      || !/^[a-z0-9-]+$/.test(payload.siteCode)
-      || !Array.isArray(payload.adIds)
-      || payload.adIds.length === 0
-      || payload.adIds.some((id) => !Number.isInteger(id) || id <= 0)
-      || !payload.path.startsWith('/')
-      || payload.path.startsWith('//')
-      || payload.path.length > 500
+      payload.version !== 1 ||
+      !Number.isInteger(payload.siteId) ||
+      !/^[a-z0-9-]+$/.test(payload.siteCode) ||
+      !Array.isArray(payload.adIds) ||
+      payload.adIds.length === 0 ||
+      payload.adIds.some((id) => !Number.isInteger(id) || id <= 0) ||
+      !payload.path.startsWith('/') ||
+      payload.path.startsWith('//') ||
+      payload.path.length > 500
     ) {
       throw new Error('invalid proof');
     }

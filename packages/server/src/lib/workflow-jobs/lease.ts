@@ -21,15 +21,24 @@ export function ownedJobCondition(context: WorkflowJobContext, requireLive = tru
 }
 
 /** Business transactions share the instance -> job lock order with cancellation. */
-export async function assertWorkflowJobOwnership(tx: DbTransaction, context = currentWorkflowJobContext()): Promise<void> {
+export async function assertWorkflowJobOwnership(
+  tx: DbTransaction,
+  context = currentWorkflowJobContext(),
+): Promise<void> {
   if (!context) return;
   context.signal.throwIfAborted();
   if (context.job.instanceId != null) {
-    await tx.select({ id: workflowInstances.id }).from(workflowInstances)
-      .where(eq(workflowInstances.id, context.job.instanceId)).for('update');
+    await tx
+      .select({ id: workflowInstances.id })
+      .from(workflowInstances)
+      .where(eq(workflowInstances.id, context.job.instanceId))
+      .for('update');
   }
-  const [owned] = await tx.select({ id: workflowJobs.id }).from(workflowJobs)
-    .where(ownedJobCondition(context)).for('update');
+  const [owned] = await tx
+    .select({ id: workflowJobs.id })
+    .from(workflowJobs)
+    .where(ownedJobCondition(context))
+    .for('update');
   if (!owned) throw new WorkflowJobLeaseLostError();
   context.signal.throwIfAborted();
 }
@@ -48,7 +57,10 @@ export async function withWorkflowJobTransaction<T>(
 
 async function commitWorkflowTransaction<T>(fn: (tx: DbTransaction) => Promise<T>): Promise<T> {
   let committedExecutor: DbTransaction | undefined;
-  const result = await db.transaction((tx) => { committedExecutor = tx; return fn(tx); });
+  const result = await db.transaction((tx) => {
+    committedExecutor = tx;
+    return fn(tx);
+  });
   await flushWorkflowJobPickups(committedExecutor!);
   await flushTransactionEffects(committedExecutor!);
   return result;

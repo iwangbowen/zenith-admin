@@ -9,7 +9,13 @@
  */
 import { and, desc, eq, gte, inArray, isNotNull, sql } from 'drizzle-orm';
 import type { QueryOutputOf } from '@zenith/shared/core';
-import { clientDeviceSchema, type AppArch, type AppPlatform, type BindPushDeviceInput, type DeviceSubjectType } from '@zenith/shared/ops';
+import {
+  clientDeviceSchema,
+  type AppArch,
+  type AppPlatform,
+  type BindPushDeviceInput,
+  type DeviceSubjectType,
+} from '@zenith/shared/ops';
 import { clientDeviceContract } from '@zenith/shared/ops';
 import { db } from '../../db';
 import { clientApps, clientDevices, members, type ClientDeviceRow } from '../../db/schema';
@@ -85,11 +91,13 @@ export async function bindPushDevice(subjectType: DeviceSubjectType, subjectId: 
     await tx
       .update(clientDevices)
       .set({ pushProvider: null, pushRegistrationId: null })
-      .where(and(
-        eq(clientDevices.pushProvider, input.provider),
-        eq(clientDevices.pushRegistrationId, input.registrationId),
-        sql`${clientDevices.deviceId} <> ${input.deviceId}`,
-      ));
+      .where(
+        and(
+          eq(clientDevices.pushProvider, input.provider),
+          eq(clientDevices.pushRegistrationId, input.registrationId),
+          sql`${clientDevices.deviceId} <> ${input.deviceId}`,
+        ),
+      );
 
     const [row] = await tx
       .insert(clientDevices)
@@ -134,28 +142,35 @@ export async function unbindPushDevice(subjectType: DeviceSubjectType, subjectId
   await db
     .update(clientDevices)
     .set({ subjectType: null, subjectId: null })
-    .where(and(
-      eq(clientDevices.deviceId, deviceId),
-      eq(clientDevices.subjectType, subjectType),
-      eq(clientDevices.subjectId, subjectId),
-    ));
+    .where(
+      and(
+        eq(clientDevices.deviceId, deviceId),
+        eq(clientDevices.subjectType, subjectType),
+        eq(clientDevices.subjectId, subjectId),
+      ),
+    );
 }
 
 // ─── 推送寻址（渠道适配器使用）────────────────────────────────────────────────
 
 /** 收件人的全部在活可推送设备（pushEnabled 且窗口内活跃） */
-export async function findPushableDevices(subjectType: DeviceSubjectType, subjectId: number): Promise<ClientDeviceRow[]> {
+export async function findPushableDevices(
+  subjectType: DeviceSubjectType,
+  subjectId: number,
+): Promise<ClientDeviceRow[]> {
   const since = new Date(Date.now() - DEVICE_ACTIVE_WINDOW_DAYS * 24 * 60 * 60 * 1000);
   return db
     .select()
     .from(clientDevices)
-    .where(and(
-      eq(clientDevices.subjectType, subjectType),
-      eq(clientDevices.subjectId, subjectId),
-      eq(clientDevices.pushEnabled, true),
-      isNotNull(clientDevices.pushRegistrationId),
-      gte(clientDevices.lastActiveAt, since),
-    ));
+    .where(
+      and(
+        eq(clientDevices.subjectType, subjectType),
+        eq(clientDevices.subjectId, subjectId),
+        eq(clientDevices.pushEnabled, true),
+        isNotNull(clientDevices.pushRegistrationId),
+        gte(clientDevices.lastActiveAt, since),
+      ),
+    );
 }
 
 /**
@@ -168,13 +183,17 @@ export async function clearInvalidPushRegistrations(provider: string, registrati
     const rows = await db
       .update(clientDevices)
       .set({ pushProvider: null, pushRegistrationId: null })
-      .where(and(
-        eq(clientDevices.pushProvider, provider as ClientDeviceRow['pushProvider'] & string),
-        inArray(clientDevices.pushRegistrationId, registrationIds),
-      ))
+      .where(
+        and(
+          eq(clientDevices.pushProvider, provider as ClientDeviceRow['pushProvider'] & string),
+          inArray(clientDevices.pushRegistrationId, registrationIds),
+        ),
+      )
       .returning({ deviceId: clientDevices.deviceId });
     if (rows.length > 0) {
-      logger.info(`[client-devices] 已清理 ${rows.length} 台设备的无效推送绑定: ${rows.map((r) => r.deviceId).join(', ')}`);
+      logger.info(
+        `[client-devices] 已清理 ${rows.length} 台设备的无效推送绑定: ${rows.map((r) => r.deviceId).join(', ')}`,
+      );
     }
   } catch (err) {
     logger.warn(`[client-devices] 清理无效推送绑定失败: ${err instanceof Error ? err.message : String(err)}`);
@@ -206,27 +225,37 @@ export async function listClientDevices(q: QueryOutputOf<typeof clientDeviceCont
       });
 
       // 绑定人显示名（user → 昵称,member → 昵称/手机号）
-      const memberIds = [...new Set(rows.filter((r) => r.subjectType === 'member' && r.subjectId).map((r) => r.subjectId as number))];
+      const memberIds = [
+        ...new Set(rows.filter((r) => r.subjectType === 'member' && r.subjectId).map((r) => r.subjectId as number)),
+      ];
       const [userNameMap, memberRows] = await Promise.all([
         resolveUserNames(rows.filter((r) => r.subjectType === 'user').map((r) => r.subjectId)),
-        memberIds.length ? db.select({ id: members.id, nickname: members.nickname }).from(members).where(inArray(members.id, memberIds)) : [],
+        memberIds.length
+          ? db
+              .select({ id: members.id, nickname: members.nickname })
+              .from(members)
+              .where(inArray(members.id, memberIds))
+          : [],
       ]);
       const memberNameMap = new Map(memberRows.map((r) => [r.id, r.nickname]));
 
-      return rows.map((row) => mapClientDevice(
-        row,
-        row.app?.name,
-        row.subjectType === 'user' ? userNameMap.get(row.subjectId ?? -1) : row.subjectType === 'member' ? memberNameMap.get(row.subjectId ?? -1) : null,
-      ));
+      return rows.map((row) =>
+        mapClientDevice(
+          row,
+          row.app?.name,
+          row.subjectType === 'user'
+            ? userNameMap.get(row.subjectId ?? -1)
+            : row.subjectType === 'member'
+              ? memberNameMap.get(row.subjectId ?? -1)
+              : null,
+        ),
+      );
     },
   });
 }
 
 export async function ensureClientDeviceExists(id: number): Promise<ClientDeviceRow> {
-  return requireFirstRow(
-    db.select().from(clientDevices).where(eq(clientDevices.id, id)).limit(1),
-    '设备不存在',
-  );
+  return requireFirstRow(db.select().from(clientDevices).where(eq(clientDevices.id, id)).limit(1), '设备不存在');
 }
 
 export async function getClientDeviceBeforeAudit(id: number) {
@@ -259,11 +288,9 @@ export async function getDeviceVersionDistribution(appId: number, since: Date) {
   return db
     .select({ version: clientDevices.appVersion, devices: sql<number>`count(*)::int` })
     .from(clientDevices)
-    .where(and(
-      eq(clientDevices.appId, appId),
-      gte(clientDevices.lastActiveAt, since),
-      isNotNull(clientDevices.appVersion),
-    ))
+    .where(
+      and(eq(clientDevices.appId, appId), gte(clientDevices.lastActiveAt, since), isNotNull(clientDevices.appVersion)),
+    )
     .groupBy(clientDevices.appVersion)
     .orderBy(desc(sql`count(*)`))
     .limit(20);

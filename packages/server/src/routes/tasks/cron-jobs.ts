@@ -96,21 +96,17 @@ const statsRoute = defineContractRoute(cronJobContract.stats, {
   handler: async (c) => c.json(okBody(await getCronJobStats(c.req.valid('query'))), 200),
 });
 
-mountCrud(cronJobsRoute, cronJobContract,
-  cronJobService,
-  {},
-  [
-    handlersRoute,
-    validateRoute,
-    logsRoute,
-    clearAllLogsRoute,
-    statsRoute,
-    runRoute,
-    statusRoute,
-    idLogsRoute,
-    jobStatsRoute,
-    clearJobLogsRoute,
-  ],
-);
+mountCrud(cronJobsRoute, cronJobContract, cronJobService, {}, [
+  handlersRoute,
+  validateRoute,
+  logsRoute,
+  clearAllLogsRoute,
+  statsRoute,
+  runRoute,
+  statusRoute,
+  idLogsRoute,
+  jobStatsRoute,
+  clearJobLogsRoute,
+]);
 
 export default cronJobsRoute;

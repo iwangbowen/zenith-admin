@@ -21,7 +21,13 @@ describe('preferenceSearchMatches', () => {
   });
 
   it('一组控件可以共用多个 path', () => {
-    const tablePaths = ['tableBordered', 'tableStriped', 'tableSize', 'tablePageSize', 'showTableColumnSettings'] as const;
+    const tablePaths = [
+      'tableBordered',
+      'tableStriped',
+      'tableSize',
+      'tablePageSize',
+      'showTableColumnSettings',
+    ] as const;
     expect(preferenceSearchMatches([], '启用表格斑马纹', tablePaths)).toBe(true);
     expect(preferenceSearchMatches([], '显示表格边框', tablePaths)).toBe(true);
   });

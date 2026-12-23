@@ -1,11 +1,7 @@
 import dayjs from 'dayjs';
 import { describe, expect, it } from 'vitest';
 import type { ReportDqRuleConfig } from '@zenith/shared/report';
-import {
-  boundFailureSamples,
-  evaluateBuiltinDqRule,
-  validateCustomDqSql,
-} from './report-dq.service';
+import { boundFailureSamples, evaluateBuiltinDqRule, validateCustomDqSql } from './report-dq.service';
 
 const rows = [
   { id: 1, name: 'Alice', score: 10, updatedAt: '2026-03-10 10:00:00' },
@@ -44,19 +40,23 @@ describe('report data-quality evaluators', () => {
   });
 
   it('restricts custom SQL to the bound dataset CTE', () => {
-    expect(validateCustomDqSql("select row from dataset where row->>'name' is null"))
-      .toContain('dataset');
-    expect(validateCustomDqSql("select d.row from dataset as d where lower(d.row->>'name') = 'alice'"))
-      .toContain('dataset');
-    expect(validateCustomDqSql("select row from dataset where (row->>'id')::int > 0"))
-      .toContain('where');
+    expect(validateCustomDqSql("select row from dataset where row->>'name' is null")).toContain('dataset');
+    expect(validateCustomDqSql("select d.row from dataset as d where lower(d.row->>'name') = 'alice'")).toContain(
+      'dataset',
+    );
+    expect(validateCustomDqSql("select row from dataset where (row->>'id')::int > 0")).toContain('where');
     expect(() => validateCustomDqSql('select * from users')).toThrow('当前数据集');
     expect(() => validateCustomDqSql('select row from dataset d, users u')).toThrow('dataset');
-    expect(() => validateCustomDqSql('select row from dataset where row->>\'id\' in (select id from users)')).toThrow('dataset');
+    expect(() => validateCustomDqSql("select row from dataset where row->>'id' in (select id from users)")).toThrow(
+      'dataset',
+    );
     expect(() => validateCustomDqSql('select row from"users"')).toThrow('带引号');
     // query_to_xml 现已进入通用危险函数黑名单（report-sql-safety），在 DQ 专属校验之前即被拒绝
-    expect(() => validateCustomDqSql("select row from dataset where query_to_xml('select * from users', true, true, '') is not null"))
-      .toThrow(/未允许的函数|禁止的函数：query_to_xml/);
+    expect(() =>
+      validateCustomDqSql(
+        "select row from dataset where query_to_xml('select * from users', true, true, '') is not null",
+      ),
+    ).toThrow(/未允许的函数|禁止的函数：query_to_xml/);
     expect(() => validateCustomDqSql('delete from dataset')).toThrow();
   });
 });

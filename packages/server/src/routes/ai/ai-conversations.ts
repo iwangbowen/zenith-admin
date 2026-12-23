@@ -5,7 +5,25 @@ import { csvStreamBody, fileBody, okBody, validationHook } from '../../lib/opena
 
 import { mountCrud } from '../_crud';
 import { lazyService } from '../../lib/lazy-service';
-const { listConversations, createConversation, getConversation, deleteConversation, listMessages, submitMessageFeedback, listFeedbackMessages, getFeedbackContext, exportFeedbackMessages, deleteMessage, deleteMessageCascade, renameConversation, togglePinConversation, toggleArchiveConversation, setConversationSystemPrompt, updateFeedbackStatus, exportConversation } = lazyService(() => import('../../services/ai/ai-conversations.service'));
+const {
+  listConversations,
+  createConversation,
+  getConversation,
+  deleteConversation,
+  listMessages,
+  submitMessageFeedback,
+  listFeedbackMessages,
+  getFeedbackContext,
+  exportFeedbackMessages,
+  deleteMessage,
+  deleteMessageCascade,
+  renameConversation,
+  togglePinConversation,
+  toggleArchiveConversation,
+  setConversationSystemPrompt,
+  updateFeedbackStatus,
+  exportConversation,
+} = lazyService(() => import('../../services/ai/ai-conversations.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 
@@ -113,7 +131,9 @@ const setSystemPrompt = defineContractRoute(aiConversationContract.setSystemProm
   },
 });
 
-mountCrud(router, aiConversationContract,
+mountCrud(
+  router,
+  aiConversationContract,
   { list: listConversations, get: getConversation, create: createConversation, remove: deleteConversation },
   { messages: { create: null } },
   [

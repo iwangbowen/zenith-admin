@@ -6,7 +6,14 @@ import { QRCodeSVG } from 'qrcode.react';
 import ConfigurableTable from '@/components/ConfigurableTable';
 import ExportButton from '@/components/ExportButton';
 import { createOperationColumn } from '@/components/ResponsiveTableActions';
-import { batchStatusHandler, confirmAndDelete, deleteAction, ListSearchToolbar, useRowSelection, useStatusToggle } from '@/components/list-page';
+import {
+  batchStatusHandler,
+  confirmAndDelete,
+  deleteAction,
+  ListSearchToolbar,
+  useRowSelection,
+  useStatusToggle,
+} from '@/components/list-page';
 import { BatchDeleteButton, BatchStatusButtons, CreateButton } from '@/components/toolbar-controls';
 import { copyableNoColumn, createdAtColumn, dateTimeColumn, renderEllipsis } from '@/utils/table-columns';
 import { useDictItems } from '@/hooks/useDictItems';
@@ -106,7 +113,8 @@ export default function ShortLinksPage() {
   const deleteMutation = useDeleteShortLinks();
   const batchStatusMutation = useBatchUpdateShortLinkStatus();
   const status = useStatusToggle<ShortLink>({
-    toggle: (record, enabled) => toggleStatusMutation.mutateAsync({ id: record.id, values: { status: enabled ? 'enabled' : 'disabled' } }),
+    toggle: (record, enabled) =>
+      toggleStatusMutation.mutateAsync({ id: record.id, values: { status: enabled ? 'enabled' : 'disabled' } }),
     confirmDisable: (record) => ({
       title: '确认停用',
       content: `停用后短链「${record.code}」将无法访问，确认停用？`,
@@ -151,17 +159,21 @@ export default function ShortLinksPage() {
     { title: '标题', dataIndex: 'title', width: 160, render: renderEllipsis },
     { title: '目标地址', dataIndex: 'targetUrl', minWidth: 240, render: renderEllipsis },
     {
-      title: '来源', dataIndex: 'bizType', width: 100,
+      title: '来源',
+      dataIndex: 'bizType',
+      width: 100,
       render: (v: ShortLink['bizType']) => (
-        <Tag color={v === 'custom' ? 'blue' : 'cyan'} size="small">{SHORT_LINK_BIZ_TYPE_LABELS[v] ?? v}</Tag>
+        <Tag color={v === 'custom' ? 'blue' : 'cyan'} size="small">
+          {SHORT_LINK_BIZ_TYPE_LABELS[v] ?? v}
+        </Tag>
       ),
     },
     {
-      title: '访问量', dataIndex: 'totalPv', width: 104,
+      title: '访问量',
+      dataIndex: 'totalPv',
+      width: 104,
       ...sortColumn('totalPv'),
-      render: (v: number, record: ShortLink) => (
-        <Text type={record.expired ? 'tertiary' : undefined}>{v}</Text>
-      ),
+      render: (v: number, record: ShortLink) => <Text type={record.expired ? 'tertiary' : undefined}>{v}</Text>,
     },
     { ...dateTimeColumn('有效期', 'expiresAt', { empty: '永久' }), ...sortColumn('expiresAt') },
     { ...createdAtColumn, ...sortColumn('createdAt') },
@@ -170,12 +182,24 @@ export default function ShortLinksPage() {
       width: 180,
       desktopInlineKeys: ['stats', 'edit'],
       actions: (record) => [
-        ...(hasPermission('shortlink:stats:view') ? [{
-          key: 'stats', label: '统计', onClick: () => setStatsLink(record),
-        }] : []),
-        ...(hasPermission('shortlink:link:update') ? [{
-          key: 'edit', label: '编辑', onClick: () => modal.openEdit(record),
-        }] : []),
+        ...(hasPermission('shortlink:stats:view')
+          ? [
+              {
+                key: 'stats',
+                label: '统计',
+                onClick: () => setStatsLink(record),
+              },
+            ]
+          : []),
+        ...(hasPermission('shortlink:link:update')
+          ? [
+              {
+                key: 'edit',
+                label: '编辑',
+                onClick: () => modal.openEdit(record),
+              },
+            ]
+          : []),
         { key: 'qrcode', label: '二维码', onClick: () => setQrLink(record) },
         deleteAction({
           hidden: !hasPermission('shortlink:link:delete'),
@@ -187,16 +211,17 @@ export default function ShortLinksPage() {
     }),
   ];
 
-  const renderBatchButtons = () => selectedRowKeys.length > 0 ? (
-    <>
-      {hasPermission('shortlink:link:update') && (
-        <BatchStatusButtons count={selectedRowKeys.length} onChange={handleBatchStatus} disableLabel="批量禁用" />
-      )}
-      {hasPermission('shortlink:link:delete') && (
-        <BatchDeleteButton count={selectedRowKeys.length} onClick={handleBatchDelete} />
-      )}
-    </>
-  ) : null;
+  const renderBatchButtons = () =>
+    selectedRowKeys.length > 0 ? (
+      <>
+        {hasPermission('shortlink:link:update') && (
+          <BatchStatusButtons count={selectedRowKeys.length} onChange={handleBatchStatus} disableLabel="批量禁用" />
+        )}
+        {hasPermission('shortlink:link:delete') && (
+          <BatchDeleteButton count={selectedRowKeys.length} onClick={handleBatchDelete} />
+        )}
+      </>
+    ) : null;
 
   return (
     <div className="page-container">
@@ -204,10 +229,12 @@ export default function ShortLinksPage() {
         page={page}
         filters={['keyword', 'status', 'bizType', ['startTime', 'endTime']]}
         create={<CreateButton permission="shortlink:link:create" onClick={modal.openCreate} />}
-        actions={<>
-          {renderBatchButtons()}
-          <ExportButton entity="shortlink.links" query={filterQuery} permission="shortlink:link:export" />
-        </>}
+        actions={
+          <>
+            {renderBatchButtons()}
+            <ExportButton entity="shortlink.links" query={filterQuery} permission="shortlink:link:export" />
+          </>
+        }
         filterTitle="筛选条件"
       />
 
@@ -220,7 +247,9 @@ export default function ShortLinksPage() {
 
       <EditFormSheet modal={modal} width={660}>
         <Form.Input
-          field="targetUrl" label="目标地址" placeholder="https://example.com/landing"
+          field="targetUrl"
+          label="目标地址"
+          placeholder="https://example.com/landing"
           rules={[
             { required: true, message: '目标地址不能为空' },
             { validator: (_r, v: string) => !v || /^https?:\/\//.test(v), message: '仅支持 http/https 地址' },
@@ -229,7 +258,9 @@ export default function ShortLinksPage() {
         <Row gutter={16}>
           <Col span={12}>
             <Form.Input
-              field="code" label="自定义短码" placeholder="留空自动生成"
+              field="code"
+              label="自定义短码"
+              placeholder="留空自动生成"
               disabled={modal.isEdit}
               extraText={modal.isEdit ? '短码一经分发不可修改' : '4-32 位字母 / 数字 / - / _'}
             />
@@ -241,7 +272,9 @@ export default function ShortLinksPage() {
         <Row gutter={16}>
           <Col span={12}>
             <Form.Select
-              field="redirectType" label="跳转方式" style={{ width: '100%' }}
+              field="redirectType"
+              label="跳转方式"
+              style={{ width: '100%' }}
               optionList={SHORT_LINK_REDIRECT_TYPE_OPTIONS.map((o) => ({ value: o.value, label: o.label }))}
               rules={[{ required: true, message: '请选择跳转方式' }]}
               extraText="301 会被浏览器缓存，改址与统计不生效，营销场景建议 302"
@@ -249,7 +282,9 @@ export default function ShortLinksPage() {
           </Col>
           <Col span={12}>
             <Form.Select
-              field="status" label="状态" style={{ width: '100%' }}
+              field="status"
+              label="状态"
+              style={{ width: '100%' }}
               optionList={statusOptions}
               rules={[{ required: true, message: '请选择状态' }]}
             />
@@ -258,14 +293,22 @@ export default function ShortLinksPage() {
         <Row gutter={16}>
           <Col span={12}>
             <Form.DatePicker
-              field="expiresAt" label="过期时间" type="dateTime"
-              style={{ width: '100%' }} placeholder="留空永久有效" showClear
+              field="expiresAt"
+              label="过期时间"
+              type="dateTime"
+              style={{ width: '100%' }}
+              placeholder="留空永久有效"
+              showClear
             />
           </Col>
           <Col span={12}>
             <Form.InputNumber
-              field="maxVisits" label="访问上限" style={{ width: '100%' }}
-              placeholder="留空不限次数" min={1} showClear
+              field="maxVisits"
+              label="访问上限"
+              style={{ width: '100%' }}
+              placeholder="留空不限次数"
+              min={1}
+              showClear
             />
           </Col>
         </Row>
@@ -276,7 +319,12 @@ export default function ShortLinksPage() {
         </Row>
         {/* UTM 低频选填：默认折叠压缩弹窗高度；编辑已填 UTM 的记录时自动展开。
             keepDOM 保证折叠时字段仍注册在表单中，提交不丢值 */}
-        <Collapse keepDOM key={modal.formKey} defaultActiveKey={editingHasUtm ? ['utm'] : []} style={{ marginBottom: 12 }}>
+        <Collapse
+          keepDOM
+          key={modal.formKey}
+          defaultActiveKey={editingHasUtm ? ['utm'] : []}
+          style={{ marginBottom: 12 }}
+        >
           <Collapse.Panel header="UTM 跟踪参数（选填，跳转时自动拼接）" itemKey="utm">
             <Row gutter={16}>
               <Col span={12}>
@@ -314,7 +362,9 @@ export default function ShortLinksPage() {
         width={360}
       >
         {qrLink && (
-          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 16, padding: '8px 0 20px' }}>
+          <div
+            style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 16, padding: '8px 0 20px' }}
+          >
             <QRCodeSVG value={qrLink.shortUrl} size={200} marginSize={2} />
             <Text copyable={{ content: qrLink.shortUrl }} style={{ wordBreak: 'break-all', textAlign: 'center' }}>
               {qrLink.shortUrl}

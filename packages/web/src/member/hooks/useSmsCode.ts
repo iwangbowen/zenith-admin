@@ -14,9 +14,12 @@ export function useSmsCode(scene: MemberSmsScene) {
   const [counting, setCounting] = useState(0);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  useEffect(() => () => {
-    if (timerRef.current) clearInterval(timerRef.current);
-  }, []);
+  useEffect(
+    () => () => {
+      if (timerRef.current) clearInterval(timerRef.current);
+    },
+    [],
+  );
 
   const send = async (phone: string): Promise<boolean> => {
     if (!PHONE_REGEX.test(phone)) {

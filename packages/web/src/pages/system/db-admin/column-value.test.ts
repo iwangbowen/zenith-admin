@@ -29,16 +29,16 @@ describe('column-value 字段转换', () => {
     const numeric = column({ name: 'amount', dataType: 'numeric(30,10)', isNullable: false });
     const large = '123456789012345678901234567890.1234567890';
     expect(parseFieldDraft({ mode: 'value', text: large }, numeric)).toEqual({ ok: true, value: large });
-    const changes = buildUpdateChanges(
-      { amount: { mode: 'value', text: large } },
-      [numeric],
-      { amount: '1.0000000000' },
-    );
+    const changes = buildUpdateChanges({ amount: { mode: 'value', text: large } }, [numeric], {
+      amount: '1.0000000000',
+    });
     expect(changes).toEqual({ ok: true, values: { amount: large } });
 
     const integer = column({ name: 'big_id', dataType: 'bigint', isNullable: false });
-    expect(parseFieldDraft({ mode: 'value', text: '9007199254740993' }, integer))
-      .toEqual({ ok: true, value: '9007199254740993' });
+    expect(parseFieldDraft({ mode: 'value', text: '9007199254740993' }, integer)).toEqual({
+      ok: true,
+      value: '9007199254740993',
+    });
     expect(parseFieldDraft({ mode: 'value', text: '1.5' }, integer).ok).toBe(false);
   });
 
@@ -55,15 +55,19 @@ describe('column-value 字段转换', () => {
     const json = column({ name: 'payload', dataType: 'jsonb' });
     expect(parseFieldDraft({ mode: 'null' }, json)).toEqual({ ok: true, value: null });
     expect(parseFieldDraft({ mode: 'value', text: 'null' }, json)).toEqual({ ok: true, value: 'null' });
-    expect(parseFieldDraft({ mode: 'value', text: '{"n":12345678901234567890}' }, json))
-      .toEqual({ ok: true, value: '{"n":12345678901234567890}' });
+    expect(parseFieldDraft({ mode: 'value', text: '{"n":12345678901234567890}' }, json)).toEqual({
+      ok: true,
+      value: '{"n":12345678901234567890}',
+    });
     expect(parseFieldDraft({ mode: 'value', text: '{bad' }, json).ok).toBe(false);
   });
 
   it('PG 数组按字面量文本提交', () => {
     const array = column({ name: 'tags', dataType: 'integer[]' });
-    expect(parseFieldDraft({ mode: 'value', text: '{1,2,9007199254740993}' }, array))
-      .toEqual({ ok: true, value: '{1,2,9007199254740993}' });
+    expect(parseFieldDraft({ mode: 'value', text: '{1,2,9007199254740993}' }, array)).toEqual({
+      ok: true,
+      value: '{1,2,9007199254740993}',
+    });
     expect(parseFieldDraft({ mode: 'value', text: '[1,2]' }, array).ok).toBe(false);
   });
 
@@ -99,16 +103,20 @@ describe('column-value 字段转换', () => {
       name: { mode: 'value', text: 'changed' },
       flag: { mode: 'value', text: 'true' },
     };
-    expect(buildUpdateChanges(drafts, columns, { id: 7, name: 'old', flag: true }))
-      .toEqual({ ok: true, values: { name: 'changed' } });
+    expect(buildUpdateChanges(drafts, columns, { id: 7, name: 'old', flag: true })).toEqual({
+      ok: true,
+      values: { name: 'changed' },
+    });
   });
 
   it('保留 JSON 大整数的改变，允许创建全默认行', () => {
     const payload = column({ name: 'payload', dataType: 'jsonb', defaultValue: "'{}'::jsonb" });
     const original = { payload: '{"id": 9007199254740992}' };
     const next = { payload: { mode: 'value' as const, text: '{"id":9007199254740993}' } };
-    expect(buildUpdateChanges(next, [payload], original))
-      .toEqual({ ok: true, values: { payload: '{"id":9007199254740993}' } });
+    expect(buildUpdateChanges(next, [payload], original)).toEqual({
+      ok: true,
+      values: { payload: '{"id":9007199254740993}' },
+    });
     expect(buildInsertValues({ payload: { mode: 'default' } }, [payload])).toEqual({ ok: true, values: {} });
   });
 

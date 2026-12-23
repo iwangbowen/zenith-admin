@@ -18,13 +18,15 @@ async function lookupPhone(recipient: NotificationRecipient): Promise<string | n
     return recipient.channel === 'sms' ? recipient.address : null;
   }
   if (recipient.type === 'user') {
-    const [row] = await db.select({ phone: users.phone, status: users.status })
-      .from(users).where(eq(users.id, recipient.id)).limit(1);
+    const [row] = await db
+      .select({ phone: users.phone, status: users.status })
+      .from(users)
+      .where(eq(users.id, recipient.id))
+      .limit(1);
     if (!row || row.status !== 'enabled') return null;
     return row.phone || null;
   }
-  const [row] = await db.select({ phone: members.phone })
-    .from(members).where(eq(members.id, recipient.id)).limit(1);
+  const [row] = await db.select({ phone: members.phone }).from(members).where(eq(members.id, recipient.id)).limit(1);
   return row?.phone || null;
 }
 
@@ -39,10 +41,12 @@ export function buildTemplateVariables(
   templateContent: string,
   source: Record<string, string>,
 ): Record<string, string> {
-  return Object.fromEntries(getNotificationTemplatePlaceholders(templateContent).map(name => [
-    name,
-    Object.hasOwn(source, name) ? source[name] ?? '' : '',
-  ]));
+  return Object.fromEntries(
+    getNotificationTemplatePlaceholders(templateContent).map((name) => [
+      name,
+      Object.hasOwn(source, name) ? (source[name] ?? '') : '',
+    ]),
+  );
 }
 
 export const smsAdapter: NotificationChannelAdapter = {
@@ -77,17 +81,20 @@ export const smsAdapter: NotificationChannelAdapter = {
     }
 
     const renderedContent = renderTemplate(template.content, variables);
-    const [log] = await db.insert(smsSendLogs).values({
-      configId: config.id,
-      templateId: template.id,
-      provider: config.provider,
-      phone: ctx.target.address,
-      content: renderedContent,
-      status: 'pending',
-      source: 'system',
-      userId: ctx.target.recipient.type === 'user' ? ctx.target.subjectId : null,
-      tenantId: ctx.tenantId,
-    }).returning({ id: smsSendLogs.id });
+    const [log] = await db
+      .insert(smsSendLogs)
+      .values({
+        configId: config.id,
+        templateId: template.id,
+        provider: config.provider,
+        phone: ctx.target.address,
+        content: renderedContent,
+        status: 'pending',
+        source: 'system',
+        userId: ctx.target.recipient.type === 'user' ? ctx.target.subjectId : null,
+        tenantId: ctx.tenantId,
+      })
+      .returning({ id: smsSendLogs.id });
 
     const result = await sendSmsByProvider({
       config,
@@ -97,12 +104,15 @@ export const smsAdapter: NotificationChannelAdapter = {
       renderedContent,
     });
 
-    await db.update(smsSendLogs).set({
-      status: result.success ? 'success' : 'failed',
-      bizId: result.bizId,
-      errorMsg: result.errorMsg,
-      sentAt: new Date(),
-    }).where(eq(smsSendLogs.id, log.id));
+    await db
+      .update(smsSendLogs)
+      .set({
+        status: result.success ? 'success' : 'failed',
+        bizId: result.bizId,
+        errorMsg: result.errorMsg,
+        sentAt: new Date(),
+      })
+      .where(eq(smsSendLogs.id, log.id));
 
     if (!result.success) throw new Error(result.errorMsg || '短信发送失败');
     return { providerMsgId: result.bizId ?? String(log.id) };

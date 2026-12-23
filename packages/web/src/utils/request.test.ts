@@ -42,27 +42,53 @@ afterEach(() => vi.unstubAllGlobals());
 describe('payment contracts through the real request client', () => {
   it.each([
     {
-      name: 'refund', contract: paymentRefundContract.createRefund, url: '/api/payment/refunds',
-      send: (options: ApiCallOptions) => api(paymentRefundContract.createRefund, {
-        headers: intentHeaders, body: { orderNo: 'PAY-1', refundAmount: 100 },
-      }, options),
+      name: 'refund',
+      contract: paymentRefundContract.createRefund,
+      url: '/api/payment/refunds',
+      send: (options: ApiCallOptions) =>
+        api(
+          paymentRefundContract.createRefund,
+          {
+            headers: intentHeaders,
+            body: { orderNo: 'PAY-1', refundAmount: 100 },
+          },
+          options,
+        ),
     },
     {
-      name: 'transfer', contract: paymentTransferContract.create, url: '/api/payment/transfers',
-      send: (options: ApiCallOptions) => api(paymentTransferContract.create, {
-        headers: intentHeaders,
-        body: { applicationId: 1, channel: 'wechat', receiverAccount: 'receiver', amount: 100, remark: 'transfer' },
-      }, options),
+      name: 'transfer',
+      contract: paymentTransferContract.create,
+      url: '/api/payment/transfers',
+      send: (options: ApiCallOptions) =>
+        api(
+          paymentTransferContract.create,
+          {
+            headers: intentHeaders,
+            body: { applicationId: 1, channel: 'wechat', receiverAccount: 'receiver', amount: 100, remark: 'transfer' },
+          },
+          options,
+        ),
     },
     {
-      name: 'sharing reversal', contract: paymentSharingContract.reverse, url: '/api/payment/sharing/orders/1/reverse',
-      send: (options: ApiCallOptions) => api(paymentSharingContract.reverse, {
-        params: { id: 1 }, headers: intentHeaders, body: { reason: 'reversal' },
-      }, options),
+      name: 'sharing reversal',
+      contract: paymentSharingContract.reverse,
+      url: '/api/payment/sharing/orders/1/reverse',
+      send: (options: ApiCallOptions) =>
+        api(
+          paymentSharingContract.reverse,
+          {
+            params: { id: 1 },
+            headers: intentHeaders,
+            body: { reason: 'reversal' },
+          },
+          options,
+        ),
     },
   ])('sends valid $name headers and lets contract values override request options', async ({ contract, url, send }) => {
     const headers = new Headers({
-      'X-Idempotency-Key': 'request-option-intent', 'X-Trace': 'trace-1', Authorization: 'Bearer snapshot',
+      'X-Idempotency-Key': 'request-option-intent',
+      'X-Trace': 'trace-1',
+      Authorization: 'Bearer snapshot',
     });
 
     await send({ headers });
@@ -73,7 +99,11 @@ describe('payment contracts through the real request client', () => {
     expect(options?.method).toBe('POST');
     const actualHeaders = Object.fromEntries(new Headers(options?.headers));
     expect(actualHeaders).toEqual({
-      ...intentHeaders, authorization: 'Bearer admin-token', 'content-type': 'application/json', 'x-trace': 'trace-1', 'x-zenith-client': 'web',
+      ...intentHeaders,
+      authorization: 'Bearer admin-token',
+      'content-type': 'application/json',
+      'x-trace': 'trace-1',
+      'x-zenith-client': 'web',
     });
     expect(contract.headers.safeParse(actualHeaders).success).toBe(true);
     expect(headers.get('x-idempotency-key')).toBe('request-option-intent');
@@ -87,7 +117,11 @@ describe('request.postForm headers', () => {
     { name: 'Headers', create: (values: Record<string, string>): HeadersInit => new Headers(values) },
     { name: 'tuples', create: (values: Record<string, string>): HeadersInit => Object.entries(values) },
   ])('sends $name business headers consistently with and without upload progress', async ({ create }) => {
-    const headers = create({ 'X-Upload': 'upload-1', 'Content-Type': 'multipart/form-data', authorization: 'Bearer snapshot' });
+    const headers = create({
+      'X-Upload': 'upload-1',
+      'Content-Type': 'multipart/form-data',
+      authorization: 'Bearer snapshot',
+    });
     const original = Array.from(new Headers(headers));
     const body = new FormData();
     body.append('description', 'upload');
@@ -99,8 +133,14 @@ describe('request.postForm headers', () => {
     const xhr = UploadXhr.instances[0];
     expect(xhr.open).toHaveBeenCalledWith('POST', '/upload');
     expect(xhr.send).toHaveBeenCalledWith(body);
-    expect(Object.fromEntries(xhr.headers)).toEqual({ authorization: 'Bearer admin-token', 'x-upload': 'upload-1', 'x-zenith-client': 'web' });
-    expect(Object.fromEntries(new Headers(fetchMock.mock.calls[0][1]?.headers))).toEqual(Object.fromEntries(xhr.headers));
+    expect(Object.fromEntries(xhr.headers)).toEqual({
+      authorization: 'Bearer admin-token',
+      'x-upload': 'upload-1',
+      'x-zenith-client': 'web',
+    });
+    expect(Object.fromEntries(new Headers(fetchMock.mock.calls[0][1]?.headers))).toEqual(
+      Object.fromEntries(xhr.headers),
+    );
     expect(result.data).toEqual({ id: 1 });
     expect(onProgress).toHaveBeenCalledWith(50);
     expect(Array.from(new Headers(headers))).toEqual(original);
@@ -114,13 +154,16 @@ describe('request.postForm headers', () => {
     localStorage.removeItem(TOKEN_KEY);
     await request.postForm('/upload', new FormData(), options);
 
-    expect(UploadXhr.instances.map((xhr) => xhr.headers.get('authorization')))
-      .toEqual(['Bearer admin-token', 'Bearer new-admin-token', null]);
+    expect(UploadXhr.instances.map((xhr) => xhr.headers.get('authorization'))).toEqual([
+      'Bearer admin-token',
+      'Bearer new-admin-token',
+      null,
+    ]);
   });
 });
 
 describe('download outcomes', () => {
-  it.each([403, 404, 410, 500])('rejects HTTP %s instead of reporting success', async status => {
+  it.each([403, 404, 410, 500])('rejects HTTP %s instead of reporting success', async (status) => {
     fetchMock.mockResolvedValueOnce(Response.json({ message: 'file unavailable' }, { status }));
     await expect(request.download('/file', 'file.csv')).rejects.toThrow('下载失败');
   });

@@ -54,15 +54,36 @@ export async function freezeCampaignRecipients(executor: DbExecutor, campaign: C
   `);
 }
 
-export async function loadCampaignRecipient(executor: DbExecutor, campaign: CampaignRecipientScope, row: typeof analyticsCampaignDeliveries.$inferSelect) {
+export async function loadCampaignRecipient(
+  executor: DbExecutor,
+  campaign: CampaignRecipientScope,
+  row: typeof analyticsCampaignDeliveries.$inferSelect,
+) {
   if (row.identityType === 'admin' && row.userId) {
-    const [user] = await executor.select({ name: users.nickname, email: users.email, phone: users.phone }).from(users)
-      .where(and(eq(users.id, row.userId), exactTenantCondition(users.tenantId, campaign.tenantId), eq(users.status, 'enabled')));
+    const [user] = await executor
+      .select({ name: users.nickname, email: users.email, phone: users.phone })
+      .from(users)
+      .where(
+        and(
+          eq(users.id, row.userId),
+          exactTenantCondition(users.tenantId, campaign.tenantId),
+          eq(users.status, 'enabled'),
+        ),
+      );
     return user && { recipient: { type: 'user' as const, id: row.userId }, ...user };
   }
   if (row.identityType === 'member' && row.memberId) {
-    const [member] = await executor.select({ name: members.nickname, email: members.email, phone: members.phone }).from(members)
-      .where(and(eq(members.id, row.memberId), exactTenantCondition(members.tenantId, campaign.tenantId), eq(members.status, 'active'), isNull(members.deletedAt)));
+    const [member] = await executor
+      .select({ name: members.nickname, email: members.email, phone: members.phone })
+      .from(members)
+      .where(
+        and(
+          eq(members.id, row.memberId),
+          exactTenantCondition(members.tenantId, campaign.tenantId),
+          eq(members.status, 'active'),
+          isNull(members.deletedAt),
+        ),
+      );
     return member && { recipient: { type: 'member' as const, id: row.memberId }, ...member };
   }
   return undefined;

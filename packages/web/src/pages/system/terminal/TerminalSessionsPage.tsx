@@ -17,11 +17,7 @@ import { useListSearch, useManualSearchLoading } from '@/hooks/useListSearch';
 import { dateTimeColumn, overflowTagColumn, renderEllipsis, useServerTableSort } from '@/utils/table-columns';
 import { useTerminalPreferences } from './useTerminalPreferences';
 import { resolveTheme, toXtermTheme } from './themes';
-import {
-  terminalKeys,
-  useTerminateTerminalSession,
-  useTerminalSessionList,
-} from '@/hooks/queries/terminal';
+import { terminalKeys, useTerminateTerminalSession, useTerminalSessionList } from '@/hooks/queries/terminal';
 import type { TerminalSession, TerminalSessionKind } from '@zenith/shared/ops';
 import { terminalSessionSortFields } from '@zenith/shared/ops';
 import { FilterSelect, KeywordInput } from '@/components/search-filters';
@@ -34,7 +30,10 @@ const KIND_META: Record<TerminalSessionKind, { label: string; color: 'blue' | 'g
   docker: { label: 'Docker', color: 'cyan' },
   db: { label: '数据库', color: 'purple' },
 };
-const KIND_FILTER_OPTIONS = (Object.keys(KIND_META) as TerminalSessionKind[]).map((value) => ({ value, label: KIND_META[value].label }));
+const KIND_FILTER_OPTIONS = (Object.keys(KIND_META) as TerminalSessionKind[]).map((value) => ({
+  value,
+  label: KIND_META[value].label,
+}));
 
 function buildMonitorWsUrl(sessionId: string, takeover: boolean): string {
   let wsBase = config.wsBaseUrl;
@@ -72,12 +71,27 @@ function MonitorTerminal({ sessionId, takeover }: { readonly sessionId: string; 
     const fit = new FitAddon();
     term.loadAddon(fit);
     term.open(container);
-    setTimeout(() => { try { fit.fit(); } catch { /* ignore */ } }, 0);
-    const ro = new ResizeObserver(() => { try { fit.fit(); } catch { /* ignore */ } });
+    setTimeout(() => {
+      try {
+        fit.fit();
+      } catch {
+        /* ignore */
+      }
+    }, 0);
+    const ro = new ResizeObserver(() => {
+      try {
+        fit.fit();
+      } catch {
+        /* ignore */
+      }
+    });
     ro.observe(container);
 
     // access token 经 Sec-WebSocket-Protocol 子协议传递，不进 URL
-    const ws = new WebSocket(buildMonitorWsUrl(sessionId, takeover), wsAuthProtocols(localStorage.getItem(TOKEN_KEY) ?? ''));
+    const ws = new WebSocket(
+      buildMonitorWsUrl(sessionId, takeover),
+      wsAuthProtocols(localStorage.getItem(TOKEN_KEY) ?? ''),
+    );
     ws.onmessage = (evt) => {
       try {
         const m = JSON.parse(evt.data as string) as { type: string; data?: string };
@@ -89,7 +103,9 @@ function MonitorTerminal({ sessionId, takeover }: { readonly sessionId: string; 
         } else if (m.type === 'monitor:not-found') {
           setStatus('error');
         }
-      } catch { /* ignore */ }
+      } catch {
+        /* ignore */
+      }
     };
     ws.onerror = () => setStatus('error');
 
@@ -101,7 +117,11 @@ function MonitorTerminal({ sessionId, takeover }: { readonly sessionId: string; 
 
     return () => {
       ro.disconnect();
-      try { ws.close(); } catch { /* ignore */ }
+      try {
+        ws.close();
+      } catch {
+        /* ignore */
+      }
       term.dispose();
     };
   }, [sessionId, takeover, themeDef, terminal.fontSize, terminal.fontFamily]);
@@ -109,12 +129,37 @@ function MonitorTerminal({ sessionId, takeover }: { readonly sessionId: string; 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
       <div style={{ marginBottom: 6 }}>
-        {status === 'connecting' && <Typography.Text type="tertiary" size="small">连接中…</Typography.Text>}
-        {status === 'attached' && <Typography.Text type="success" size="small">● 实时监控中{takeover ? '（已接管输入）' : '（只读）'}</Typography.Text>}
-        {status === 'ended' && <Typography.Text type="warning" size="small">会话已结束</Typography.Text>}
-        {status === 'error' && <Typography.Text type="danger" size="small">会话不存在或连接失败</Typography.Text>}
+        {status === 'connecting' && (
+          <Typography.Text type="tertiary" size="small">
+            连接中…
+          </Typography.Text>
+        )}
+        {status === 'attached' && (
+          <Typography.Text type="success" size="small">
+            ● 实时监控中{takeover ? '（已接管输入）' : '（只读）'}
+          </Typography.Text>
+        )}
+        {status === 'ended' && (
+          <Typography.Text type="warning" size="small">
+            会话已结束
+          </Typography.Text>
+        )}
+        {status === 'error' && (
+          <Typography.Text type="danger" size="small">
+            会话不存在或连接失败
+          </Typography.Text>
+        )}
       </div>
-      <div ref={ref} style={{ flex: 1, minHeight: 0, background: toXtermTheme(themeDef).background, borderRadius: 'var(--semi-border-radius-small)', padding: 4 }} />
+      <div
+        ref={ref}
+        style={{
+          flex: 1,
+          minHeight: 0,
+          background: toXtermTheme(themeDef).background,
+          borderRadius: 'var(--semi-border-radius-small)',
+          padding: 4,
+        }}
+      />
     </div>
   );
 }
@@ -123,12 +168,23 @@ export default function TerminalSessionsPage() {
   const { hasPermission } = usePermission();
   const [autoRefresh, setAutoRefresh] = useState(false);
 
-  interface SearchParams { keyword: string; kind?: TerminalSessionKind }
+  interface SearchParams {
+    keyword: string;
+    kind?: TerminalSessionKind;
+  }
   const defaultSearchParams: SearchParams = { keyword: '', kind: undefined };
   const {
-    page, pageSize, resetPage, buildPagination,
-    draftParams, bindKeyword, submittedParams, searchVersion,
-    handleSearch, applySearch, handleReset,
+    page,
+    pageSize,
+    resetPage,
+    buildPagination,
+    draftParams,
+    bindKeyword,
+    submittedParams,
+    searchVersion,
+    handleSearch,
+    applySearch,
+    handleReset,
   } = useListSearch<SearchParams>({ defaults: defaultSearchParams, listKey: terminalKeys.sessionLists });
 
   // 监控 SideSheet 状态
@@ -142,7 +198,10 @@ export default function TerminalSessionsPage() {
   });
 
   const { sort, sortColumn, changeSort } = useServerTableSort(terminalSessionSortFields);
-  const listQuery = useTerminalSessionList({ page, pageSize, ...filterQuery, ...sort }, { refetchInterval: autoRefresh ? 5000 : false });
+  const listQuery = useTerminalSessionList(
+    { page, pageSize, ...filterQuery, ...sort },
+    { refetchInterval: autoRefresh ? 5000 : false },
+  );
   const manualLoading = useManualSearchLoading(searchVersion, listQuery.isFetching);
   const terminateMutation = useTerminateTerminalSession();
 
@@ -159,8 +218,14 @@ export default function TerminalSessionsPage() {
   const columns: ColumnProps<TerminalSession>[] = [
     { title: '用户', dataIndex: 'username', width: 140, render: renderEllipsis },
     {
-      title: '类型', dataIndex: 'kind', width: 90,
-      render: (k: TerminalSessionKind) => <Tag size="small" color={KIND_META[k].color}>{KIND_META[k].label}</Tag>,
+      title: '类型',
+      dataIndex: 'kind',
+      width: 90,
+      render: (k: TerminalSessionKind) => (
+        <Tag size="small" color={KIND_META[k].color}>
+          {KIND_META[k].label}
+        </Tag>
+      ),
     },
     { title: '标签 / 主机', dataIndex: 'label', minWidth: 200, render: renderEllipsis },
     { title: '客户端 IP', dataIndex: 'clientIp', width: 140, render: renderEllipsis },
@@ -173,7 +238,11 @@ export default function TerminalSessionsPage() {
     },
     { ...dateTimeColumn('开始时间', 'startedAt'), ...sortColumn('startedAt') },
     {
-      title: '空闲', dataIndex: 'idleSeconds', ...sortColumn('idleSeconds'), width: 100, align: 'right',
+      title: '空闲',
+      dataIndex: 'idleSeconds',
+      ...sortColumn('idleSeconds'),
+      width: 100,
+      align: 'right',
       render: (s: number) => (s < 60 ? `${s}s` : `${Math.floor(s / 60)}m`),
     },
     overflowTagColumn<TerminalSession>({
@@ -190,7 +259,8 @@ export default function TerminalSessionsPage() {
         },
         ...(record.takenOver ? [{ key: 'takeover', label: '接管中', color: 'orange' as const }] : []),
         ...(record.observerCount > 0
-          ? [{ key: 'observers', label: `监控${record.observerCount}`, color: 'light-blue' as const }] : []),
+          ? [{ key: 'observers', label: `监控${record.observerCount}`, color: 'light-blue' as const }]
+          : []),
       ],
       tagSize: 'small',
     }),
@@ -210,7 +280,9 @@ export default function TerminalSessionsPage() {
           onClick: () => {
             confirmDanger({
               title: '确定强制终止该会话？',
-              onOk: () => { void handleTerminate(record); },
+              onOk: () => {
+                void handleTerminate(record);
+              },
             });
           },
         },
@@ -222,22 +294,24 @@ export default function TerminalSessionsPage() {
     <div className="page-container">
       <ListSearchToolbar
         keyword={<KeywordInput placeholder="搜索用户/主机/IP" {...bindKeyword('keyword')} />}
-        filters={(
+        filters={
           <FilterSelect
             placeholder="全部类型"
             items={KIND_FILTER_OPTIONS}
             value={draftParams.kind}
             onChange={(kind) => applySearch({ ...draftParams, kind })}
           />
-        )}
+        }
         onSearch={handleSearch}
         onReset={handleReset}
-        actions={(
+        actions={
           <Space spacing={4} style={{ marginLeft: 4 }}>
             <Switch size="small" checked={autoRefresh} onChange={setAutoRefresh} />
-            <Typography.Text type="tertiary" size="small">自动刷新</Typography.Text>
+            <Typography.Text type="tertiary" size="small">
+              自动刷新
+            </Typography.Text>
           </Space>
-        )}
+        }
         filterTitle="终端会话筛选"
         actionTitle="终端会话操作"
       />
@@ -245,16 +319,22 @@ export default function TerminalSessionsPage() {
       <ConfigurableTable<TerminalSession>
         columns={columns}
         onChange={(change) => changeSort(change, resetPage)}
-        {...listTableProps(listQuery, { rowKey: 'sessionId', pagination: buildPagination, empty: '暂无活动终端会话', loadingMode: 'initial', manualLoading })}
+        {...listTableProps(listQuery, {
+          rowKey: 'sessionId',
+          pagination: buildPagination,
+          empty: '暂无活动终端会话',
+          loadingMode: 'initial',
+          manualLoading,
+        })}
       />
 
       <SideSheet
-        title={(
+        title={
           <Space>
             <MonitorIcon size={16} />
             <span>实时监控{watching ? ` — ${watching.username} · ${watching.label}` : ''}</span>
           </Space>
-        )}
+        }
         visible={!!watching}
         onCancel={() => setWatching(null)}
         width={760}
@@ -266,11 +346,17 @@ export default function TerminalSessionsPage() {
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
               <Switch checked={takeover} onChange={setTakeover} />
               <Typography.Text>接管输入</Typography.Text>
-              <Typography.Text type="tertiary" size="small">开启后你的键盘输入将直接发送到该会话，请谨慎操作</Typography.Text>
+              <Typography.Text type="tertiary" size="small">
+                开启后你的键盘输入将直接发送到该会话，请谨慎操作
+              </Typography.Text>
             </div>
             <div style={{ flex: 1, minHeight: 0 }}>
               {/* key 包含 takeover：切换接管时重建连接 */}
-              <MonitorTerminal key={`${watching.sessionId}:${takeover}`} sessionId={watching.sessionId} takeover={takeover} />
+              <MonitorTerminal
+                key={`${watching.sessionId}:${takeover}`}
+                sessionId={watching.sessionId}
+                takeover={takeover}
+              />
             </div>
           </>
         )}

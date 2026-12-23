@@ -18,18 +18,24 @@ process.env.LOG_SQL = 'false';
 
 const { closeDb, db } = await import('../src/db');
 const { closeRedis } = await import('../src/lib/redis');
-const { cmsDeployments, cmsDeploymentStorage, cmsReleases, cmsSiteGenerations, cmsSites } = await import('../src/db/schema');
+const { cmsDeployments, cmsDeploymentStorage, cmsReleases, cmsSiteGenerations, cmsSites } =
+  await import('../src/db/schema');
 const { withCmsPublicGeneration } = await import('../src/services/cms/cms-generation-storage.service');
 
 async function benchmark(depth: number) {
-  const [site] = await db.insert(cmsSites).values({ name: 'Read-path benchmark', code: `perf-${randomUUID().slice(0, 8)}` }).returning();
+  const [site] = await db
+    .insert(cmsSites)
+    .values({ name: 'Read-path benchmark', code: `perf-${randomUUID().slice(0, 8)}` })
+    .returning();
   const ids: number[] = [];
   const samples: number[] = [];
   try {
     const [release] = await db.insert(cmsReleases).values({ siteId: site.id, name: 'Read-path fixture' }).returning();
     for (let level = 0; level < depth; level++) {
-      const [generation] = await db.insert(cmsDeployments).values({ siteId: site.id, releaseId: release.id,
-        configGenerationId: ids.at(-1) ?? null, status: 'retired' }).returning();
+      const [generation] = await db
+        .insert(cmsDeployments)
+        .values({ siteId: site.id, releaseId: release.id, configGenerationId: ids.at(-1) ?? null, status: 'retired' })
+        .returning();
       ids.push(generation.id);
       const schema = sql.identifier(`cms_generation_${generation.id}`);
       await db.insert(cmsDeploymentStorage).values({ deploymentId: generation.id });
@@ -62,8 +68,23 @@ async function benchmark(depth: number) {
 try {
   const results = [await benchmark(1), await benchmark(5)];
   console.table(results.map(({ samples: _, ...row }) => row));
-  if (values.output) await writeFile(values.output, `${JSON.stringify({ measuredAt: new Date().toISOString(),
-    revision: values.revision, node: process.version, warmups: 5, runs: 50, results }, null, 2)}\n`, 'utf8');
+  if (values.output)
+    await writeFile(
+      values.output,
+      `${JSON.stringify(
+        {
+          measuredAt: new Date().toISOString(),
+          revision: values.revision,
+          node: process.version,
+          warmups: 5,
+          runs: 50,
+          results,
+        },
+        null,
+        2,
+      )}\n`,
+      'utf8',
+    );
 } finally {
   await Promise.all([closeDb(), closeRedis()]);
 }

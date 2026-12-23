@@ -57,11 +57,7 @@ describe('路由表快照', () => {
   it('完整路由表保持不变', () => {
     // routes 含中间件条目（method 为 ALL），只取真正的端点；
     // 排序保证快照稳定——注册顺序不在本快照的锁定范围内。
-    const table = [...new Set(
-      routes
-        .filter((r) => r.method !== 'ALL')
-        .map((r) => `${r.method} ${r.path}`),
-    )].sort();
+    const table = [...new Set(routes.filter((r) => r.method !== 'ALL').map((r) => `${r.method} ${r.path}`))].sort();
 
     expect(table.length).toBeGreaterThan(1500);
     expect(table).toMatchSnapshot();
@@ -77,10 +73,15 @@ function producesJson(op: RouteOperation): boolean {
 describe('路由装配', () => {
   it('每个登记的授权功能都有实际 API 门控，新增功能不能只补矩阵', async () => {
     const { ROUTE_DOMAINS } = await import('./routes');
-    const features = new Set(ROUTE_DOMAINS.flatMap((domain) =>
-      domain.mounts().flatMap(([, , options]) => options?.feature ? [options.feature] : []),
-    ));
-    expect(LICENSE_FEATURES.filter((feature) => !features.has(feature)), '以下功能只有授权登记、没有 API 门控').toEqual([]);
+    const features = new Set(
+      ROUTE_DOMAINS.flatMap((domain) =>
+        domain.mounts().flatMap(([, , options]) => (options?.feature ? [options.feature] : [])),
+      ),
+    );
+    expect(
+      LICENSE_FEATURES.filter((feature) => !features.has(feature)),
+      '以下功能只有授权登记、没有 API 门控',
+    ).toEqual([]);
   });
 
   it('OpenAPI 文档暴露了预期规模的操作', () => {
@@ -95,9 +96,7 @@ describe('路由装配', () => {
       const operation = doc.paths[path]?.get;
       const responses = operation?.responses ?? {};
       const response = responses['503'];
-      return !operation || !responses['200'] || !response?.content?.['application/json']
-        ? [path]
-        : [];
+      return !operation || !responses['200'] || !response?.content?.['application/json'] ? [path] : [];
     });
 
     expect(violations).toEqual([]);
@@ -119,18 +118,17 @@ describe('路由装配', () => {
     expect(await res.json()).toMatchObject({ code: 404 });
   });
 
-  it.each([
-    '/api/wiki/docs/2147483647',
-    '/api/wiki/tags/2147483647',
-    '/api/wiki/comments/2147483647',
-  ])('无 Origin 的 Bearer DELETE 进入真实认证门禁：%s', async (path) => {
-    const res = await app.request(path, {
-      method: 'DELETE',
-      headers: { Authorization: 'Bearer csrf-regression-invalid-token' },
-    });
-    expect(res.status).toBe(401);
-    expect(await res.json()).toMatchObject({ code: 401, message: '登录已过期' });
-  });
+  it.each(['/api/wiki/docs/2147483647', '/api/wiki/tags/2147483647', '/api/wiki/comments/2147483647'])(
+    '无 Origin 的 Bearer DELETE 进入真实认证门禁：%s',
+    async (path) => {
+      const res = await app.request(path, {
+        method: 'DELETE',
+        headers: { Authorization: 'Bearer csrf-regression-invalid-token' },
+      });
+      expect(res.status).toBe(401);
+      expect(await res.json()).toMatchObject({ code: 401, message: '登录已过期' });
+    },
+  );
 
   it('CSRF 拒绝经全局错误处理返回明确文案', async () => {
     const res = await app.request('/api/wiki/docs/2147483647', { method: 'DELETE' });
@@ -151,7 +149,13 @@ describe('路由装配', () => {
    */
   it('契约里的操作不会被同方法下先注册的参数路径遮蔽', () => {
     const escapeSegment = (segment: string) => segment.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const pattern = (path: string) => new RegExp(`^${path.split('/').map((segment) => (segment.startsWith(':') ? '[^/]+' : escapeSegment(segment))).join('/')}$`);
+    const pattern = (path: string) =>
+      new RegExp(
+        `^${path
+          .split('/')
+          .map((segment) => (segment.startsWith(':') ? '[^/]+' : escapeSegment(segment)))
+          .join('/')}$`,
+      );
     // 只有「同方法 + 同段数」才可能互相匹配：按这两个维度分桶，避免 2500×2500 全量比对
     const buckets = new Map<string, { path: string; re: RegExp }[]>();
     for (const route of routes) {
@@ -165,7 +169,9 @@ describe('路由装配', () => {
     for (const { op } of listAllOperations()) {
       const method = op.method.toUpperCase();
       const path = toHonoPath(op.fullPath);
-      const winner = (buckets.get(`${method} ${path.split('/').length}`) ?? []).find((candidate) => candidate.re.test(path));
+      const winner = (buckets.get(`${method} ${path.split('/').length}`) ?? []).find((candidate) =>
+        candidate.re.test(path),
+      );
       if (winner && winner.path !== path) shadowed.push(`${method} ${path} → 先被 ${winner.path} 匹配`);
     }
 
@@ -230,7 +236,8 @@ describe('认证契约：声明与运行时行为必须一致', () => {
     // 游客可以浏览会员活动目录与公示详情，参与与个人记录仍需会员认证。
     const publicMarketingOps = publicOps.filter((op) => op.path.startsWith('/api/member/marketing/'));
     expect(publicMarketingOps.map((op) => op.path).sort()).toEqual([
-      '/api/member/marketing/campaigns', '/api/member/marketing/campaigns/{id}',
+      '/api/member/marketing/campaigns',
+      '/api/member/marketing/campaigns/{id}',
     ]);
     expect(publicOps.length - publicMarketingOps.length).toBeLessThanOrEqual(74);
   });
@@ -246,7 +253,10 @@ describe('权限契约：契约 access 与运行时门禁必须一致', () => {
    * 权限矩阵、Demo Mock 与前端按钮都从契约读取访问要求，这条断言保证它们读到的与线上生效的是同一份。
    */
   it('每个后台登录令牌操作生效的门禁等于契约声明', () => {
-    const result = accessMismatches(listAllOperations().map(({ op }) => op), accessFacts);
+    const result = accessMismatches(
+      listAllOperations().map(({ op }) => op),
+      accessFacts,
+    );
     expect(result.checked).toBeGreaterThan(2000);
     expect(result.violations).toEqual([]);
   });
@@ -324,7 +334,6 @@ describe('部分更新契约', () => {
    * 此时 `default` 是该记录的创建默认值而非对既有字段的静默改写。
    * 新增例外必须在此登记并写明理由；条目一旦不再命中会被下方断言清理。
    */
-
 
   it('PUT / PATCH 请求体的顶层属性不得声明 default', () => {
     const violations = operations

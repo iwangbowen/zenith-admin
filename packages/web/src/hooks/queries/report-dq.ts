@@ -28,7 +28,8 @@ export const reportDqKeys = {
   currentScores: contractKey(reportDqContract.currentScore),
   scores: (datasetId: number | undefined, params: { page: number; pageSize: number }) =>
     contractKey(reportDqContract.scores, { params: { id: datasetId ?? 0 }, query: params }),
-  currentScore: (datasetId: number | undefined) => contractKey(reportDqContract.currentScore, { params: { id: datasetId ?? 0 } }),
+  currentScore: (datasetId: number | undefined) =>
+    contractKey(reportDqContract.currentScore, { params: { id: datasetId ?? 0 } }),
 };
 
 const silent = { requestOptions: { silent: true } } as const;
@@ -101,15 +102,27 @@ export function useReportDqRunList(params: ReportDqRunListParams) {
   return useApiQuery(reportDqContract.runs, { query: params }, { placeholderData: keepPreviousData });
 }
 
-export function useReportDqScoreHistory(datasetId: number | undefined, params: { page: number; pageSize: number }, enabled = true) {
-  return useApiQuery(reportDqContract.scores, { params: { id: datasetId ?? 0 }, query: params }, {
-    placeholderData: keepPreviousData,
-    enabled: enabled && !!datasetId,
-  });
+export function useReportDqScoreHistory(
+  datasetId: number | undefined,
+  params: { page: number; pageSize: number },
+  enabled = true,
+) {
+  return useApiQuery(
+    reportDqContract.scores,
+    { params: { id: datasetId ?? 0 }, query: params },
+    {
+      placeholderData: keepPreviousData,
+      enabled: enabled && !!datasetId,
+    },
+  );
 }
 
 export function useCurrentReportDqScore(datasetId: number | undefined, enabled = true) {
-  return useApiQuery(reportDqContract.currentScore, { params: { id: datasetId ?? 0 } }, { enabled: enabled && !!datasetId });
+  return useApiQuery(
+    reportDqContract.currentScore,
+    { params: { id: datasetId ?? 0 } },
+    { enabled: enabled && !!datasetId },
+  );
 }
 
 export function useReportDqAnomalyList(params: ReportDqAnomalyListParams, enabled = true) {

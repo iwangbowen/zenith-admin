@@ -5,7 +5,7 @@ import { createRequire } from 'node:module';
 import type { CronExpression, CronExpressionOptions } from 'cron-parser';
 
 const require = createRequire(import.meta.url);
-type CronParserCtor = typeof import('cron-parser')['CronExpressionParser'];
+type CronParserCtor = (typeof import('cron-parser'))['CronExpressionParser'];
 let parser: CronParserCtor | null = null;
 
 function loadParser(): CronParserCtor {

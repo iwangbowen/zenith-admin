@@ -9,13 +9,14 @@ import './read-only-detail.css';
 
 export function ReadOnlyDetailTable({ field, value }: Readonly<{ field: WorkflowFormField; value: unknown }>) {
   const columns = field.children ?? [];
-  const rows = Array.isArray(value)
-    ? value.filter((row): row is Record<string, unknown> => isPlainObject(row))
-    : [];
-  const cellText = (column: WorkflowFormField, row: Record<string, unknown>) => isWorkflowFieldVisible(column, row)
-    ? formatReadOnlyValue(column, row[column.key]) || EMPTY_PLACEHOLDER
-    : EMPTY_PLACEHOLDER;
-  const hasSummary = columns.some((column) => column.detailSummary && (column.type === 'number' || column.type === 'amount'));
+  const rows = Array.isArray(value) ? value.filter((row): row is Record<string, unknown> => isPlainObject(row)) : [];
+  const cellText = (column: WorkflowFormField, row: Record<string, unknown>) =>
+    isWorkflowFieldVisible(column, row)
+      ? formatReadOnlyValue(column, row[column.key]) || EMPTY_PLACEHOLDER
+      : EMPTY_PLACEHOLDER;
+  const hasSummary = columns.some(
+    (column) => column.detailSummary && (column.type === 'number' || column.type === 'amount'),
+  );
   const summaryText = (column: WorkflowFormField) => {
     if (!column.detailSummary || (column.type !== 'number' && column.type !== 'amount')) return '';
     const total = rows.reduce((sum, row) => {
@@ -44,19 +45,44 @@ export function ReadOnlyDetailTable({ field, value }: Readonly<{ field: Workflow
         <table className="wf-readonly-detail-table" aria-label={field.label}>
           <thead>
             <tr>
-              <th scope="col" className="wf-readonly-detail-index">#</th>
-              {columns.map((column) => <th scope="col" key={column.key} style={{ minWidth: column.detailColumnWidth ?? 140 }}>{readOnlyFieldLabel(column)}</th>)}
+              <th scope="col" className="wf-readonly-detail-index">
+                #
+              </th>
+              {columns.map((column) => (
+                <th scope="col" key={column.key} style={{ minWidth: column.detailColumnWidth ?? 140 }}>
+                  {readOnlyFieldLabel(column)}
+                </th>
+              ))}
             </tr>
           </thead>
           <tbody>
-            {rows.length ? rows.map((row, index) => (
-              <tr key={index}>
-                <td className="wf-readonly-detail-index">{index + 1}</td>
-                {columns.map((column) => <td key={column.key}>{cellText(column, row)}</td>)}
+            {rows.length ? (
+              rows.map((row, index) => (
+                <tr key={index}>
+                  <td className="wf-readonly-detail-index">{index + 1}</td>
+                  {columns.map((column) => (
+                    <td key={column.key}>{cellText(column, row)}</td>
+                  ))}
+                </tr>
+              ))
+            ) : (
+              <tr>
+                <td colSpan={columns.length + 1} className="wf-readonly-detail-empty">
+                  暂无明细
+                </td>
               </tr>
-            )) : <tr><td colSpan={columns.length + 1} className="wf-readonly-detail-empty">暂无明细</td></tr>}
+            )}
           </tbody>
-          {hasSummary && rows.length > 0 && <tfoot><tr><th scope="row">合计</th>{columns.map((column) => <td key={column.key}>{summaryText(column)}</td>)}</tr></tfoot>}
+          {hasSummary && rows.length > 0 && (
+            <tfoot>
+              <tr>
+                <th scope="row">合计</th>
+                {columns.map((column) => (
+                  <td key={column.key}>{summaryText(column)}</td>
+                ))}
+              </tr>
+            </tfoot>
+          )}
         </table>
       </div>
     </Form.Slot>

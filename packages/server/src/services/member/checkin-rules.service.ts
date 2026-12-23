@@ -33,12 +33,15 @@ export async function createCheckinRule(data: {
   remark?: string | null;
 }) {
   try {
-    const [row] = await db.insert(checkinRules).values({
-      dayNumber: data.dayNumber,
-      points: data.points,
-      experience: data.experience,
-      remark: data.remark ?? null,
-    }).returning();
+    const [row] = await db
+      .insert(checkinRules)
+      .values({
+        dayNumber: data.dayNumber,
+        points: data.points,
+        experience: data.experience,
+        remark: data.remark ?? null,
+      })
+      .returning();
     return mapCheckinRule(row);
   } catch (err) {
     rethrowPgUniqueViolation(err, `第 ${data.dayNumber} 天的签到规则已存在`);
@@ -46,12 +49,15 @@ export async function createCheckinRule(data: {
   }
 }
 
-export async function updateCheckinRule(id: number, data: Partial<{
-  dayNumber: number;
-  points: number;
-  experience: number;
-  remark: string | null;
-}>) {
+export async function updateCheckinRule(
+  id: number,
+  data: Partial<{
+    dayNumber: number;
+    points: number;
+    experience: number;
+    remark: string | null;
+  }>,
+) {
   await ensureCheckinRuleExists(id);
   const patch: Record<string, unknown> = {};
   if (data.dayNumber !== undefined) patch.dayNumber = data.dayNumber;

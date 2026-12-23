@@ -1,12 +1,29 @@
 import { describe, expect, it } from 'vitest';
-import { canTransitionCmsFeedback, createCmsEditorialTaskSchema, updateCmsFeedbackSchema } from './operations-validation';
+import {
+  canTransitionCmsFeedback,
+  createCmsEditorialTaskSchema,
+  updateCmsFeedbackSchema,
+} from './operations-validation';
 
 describe('CMS reader feedback contracts', () => {
   it('requires evidence identity to match the editorial source', () => {
     expect(createCmsEditorialTaskSchema.safeParse({ siteId: 1, title: '任务', source: 'search' }).success).toBe(false);
-    expect(createCmsEditorialTaskSchema.safeParse({ siteId: 1, title: '任务', source: 'submission', sourceKeyword: '价格表', feedbackId: 2 }).success).toBe(false);
-    expect(createCmsEditorialTaskSchema.safeParse({ siteId: 1, title: '任务', source: 'manual', feedbackId: 2 }).success).toBe(false);
-    expect(createCmsEditorialTaskSchema.safeParse({ siteId: 1, title: '任务', source: 'search', sourceKeyword: '价格表' }).success).toBe(true);
+    expect(
+      createCmsEditorialTaskSchema.safeParse({
+        siteId: 1,
+        title: '任务',
+        source: 'submission',
+        sourceKeyword: '价格表',
+        feedbackId: 2,
+      }).success,
+    ).toBe(false);
+    expect(
+      createCmsEditorialTaskSchema.safeParse({ siteId: 1, title: '任务', source: 'manual', feedbackId: 2 }).success,
+    ).toBe(false);
+    expect(
+      createCmsEditorialTaskSchema.safeParse({ siteId: 1, title: '任务', source: 'search', sourceKeyword: '价格表' })
+        .success,
+    ).toBe(true);
   });
   it('requires a meaningful change and a positive compare-and-swap version', () => {
     expect(updateCmsFeedbackSchema.safeParse({ expectedVersion: 1, note: '  ' }).success).toBe(false);

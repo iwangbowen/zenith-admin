@@ -4,8 +4,15 @@ import { and, desc, eq, sql, inArray } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import { db } from '../../db';
 import {
-  cmsContents, cmsContentLikes, cmsContentFavorites, cmsMemberViewHistory, cmsChannels, cmsComments, cmsSites,
-  memberPointAccounts, memberPointTransactions,
+  cmsContents,
+  cmsContentLikes,
+  cmsContentFavorites,
+  cmsMemberViewHistory,
+  cmsChannels,
+  cmsComments,
+  cmsSites,
+  memberPointAccounts,
+  memberPointTransactions,
 } from '../../db/schema';
 import type { CmsContentRow } from '../../db/schema';
 import { config } from '../../config';
@@ -41,7 +48,11 @@ type InteractionAction = 'view' | 'like' | 'favorite' | 'contribution';
  * - 每内容防重：{prefix}cms:pts:{action}:{memberId}:{contentId} SET NX（30 天窗口）
  * - 每日限额：{prefix}cms:pts:daily:{action}:{memberId}:{yyyymmdd} INCR（view/like/favorite）
  */
-export async function awardInteractionPoints(memberId: number, contentId: number, action: InteractionAction): Promise<void> {
+export async function awardInteractionPoints(
+  memberId: number,
+  contentId: number,
+  action: InteractionAction,
+): Promise<void> {
   const amount = CMS_INTERACTION_POINTS[action];
   if (!amount) return;
   try {
@@ -78,39 +89,76 @@ export async function awardContributionPoints(row: Pick<CmsContentRow, 'id' | 'm
   await ensurePointAccount(memberId);
   await db.transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext('cms-contribution-points'), ${row.id})`);
-    const [existing] = await tx.select({ id: memberPointTransactions.id }).from(memberPointTransactions).where(and(
-      eq(memberPointTransactions.memberId, memberId), eq(memberPointTransactions.bizType, 'cms_interaction'), eq(memberPointTransactions.bizId, `contribution:${row.id}`),
-    )).limit(1);
+    const [existing] = await tx
+      .select({ id: memberPointTransactions.id })
+      .from(memberPointTransactions)
+      .where(
+        and(
+          eq(memberPointTransactions.memberId, memberId),
+          eq(memberPointTransactions.bizType, 'cms_interaction'),
+          eq(memberPointTransactions.bizId, `contribution:${row.id}`),
+        ),
+      )
+      .limit(1);
     if (existing) return;
-    await tx.select({ id: memberPointAccounts.id }).from(memberPointAccounts).where(eq(memberPointAccounts.memberId, memberId)).for('update');
-    await changePointsInTransaction({ memberId, type: 'earn', amount, bizType: 'cms_interaction', bizId: `contribution:${row.id}`, remark: 'CMS 投稿发布奖励' }, tx);
+    await tx
+      .select({ id: memberPointAccounts.id })
+      .from(memberPointAccounts)
+      .where(eq(memberPointAccounts.memberId, memberId))
+      .for('update');
+    await changePointsInTransaction(
+      {
+        memberId,
+        type: 'earn',
+        amount,
+        bizType: 'cms_interaction',
+        bizId: `contribution:${row.id}`,
+        remark: 'CMS 投稿发布奖励',
+      },
+      tx,
+    );
   });
 }
 
 // ─── 前置校验 ─────────────────────────────────────────────────────────────────
 async function ensureInteractableContent(contentId: number): Promise<CmsContentRow> {
-  const [identity] = await db.select({ siteId: cmsContents.siteId }).from(cmsContents).where(eq(cmsContents.id, contentId)).limit(1);
+  const [identity] = await db
+    .select({ siteId: cmsContents.siteId })
+    .from(cmsContents)
+    .where(eq(cmsContents.id, contentId))
+    .limit(1);
   if (!identity) throw new HTTPException(404, { message: '内容不存在或未发布' });
   return withCmsPublicGeneration(identity.siteId, async () => {
-  const [row] = await db.select().from(cmsContents).where(eq(cmsContents.id, contentId)).limit(1);
-  if (!row || !isCmsContentPubliclyVisible(row)) {
-    throw new HTTPException(404, { message: '内容不存在或未发布' });
-  }
-  const [site] = await db.select({ id: cmsSites.id, status: cmsSites.status }).from(cmsSites).where(eq(cmsSites.id, row.siteId)).limit(1);
-  const effectiveSite = site ? await resolveEffectiveCmsSite(row.siteId).catch(() => null) : null;
-  const channels = await getEffectivelyEnabledCmsChannelIds(row.siteId);
-  if (!site || site.status !== 'enabled' || !effectiveSite || !effectiveSite.chain.every((item) => item.status === 'enabled') || !channels.has(row.channelId)) {
-    throw new HTTPException(404, { message: '内容不存在或未发布' });
-  }
-  return row;
+    const [row] = await db.select().from(cmsContents).where(eq(cmsContents.id, contentId)).limit(1);
+    if (!row || !isCmsContentPubliclyVisible(row)) {
+      throw new HTTPException(404, { message: '内容不存在或未发布' });
+    }
+    const [site] = await db
+      .select({ id: cmsSites.id, status: cmsSites.status })
+      .from(cmsSites)
+      .where(eq(cmsSites.id, row.siteId))
+      .limit(1);
+    const effectiveSite = site ? await resolveEffectiveCmsSite(row.siteId).catch(() => null) : null;
+    const channels = await getEffectivelyEnabledCmsChannelIds(row.siteId);
+    if (
+      !site ||
+      site.status !== 'enabled' ||
+      !effectiveSite ||
+      !effectiveSite.chain.every((item) => item.status === 'enabled') ||
+      !channels.has(row.channelId)
+    ) {
+      throw new HTTPException(404, { message: '内容不存在或未发布' });
+    }
+    return row;
   });
 }
 
 // ─── 点赞 / 收藏 ──────────────────────────────────────────────────────────────
 export async function likeContent(contentId: number): Promise<CmsInteractionState> {
- const memberId = currentMemberId();
- const content = await ensureInteractableContent(contentId);
- const inserted = await db.insert(cmsContentLikes)
+  const memberId = currentMemberId();
+  const content = await ensureInteractableContent(contentId);
+  const inserted = await db
+    .insert(cmsContentLikes)
     .values({ memberId, contentId })
     .onConflictDoNothing()
     .returning({ memberId: cmsContentLikes.memberId });
@@ -125,7 +173,8 @@ export async function likeContent(contentId: number): Promise<CmsInteractionStat
 export async function unlikeContent(contentId: number): Promise<CmsInteractionState> {
   const memberId = currentMemberId();
   const content = await ensureInteractableContent(contentId);
-  const deleted = await db.delete(cmsContentLikes)
+  const deleted = await db
+    .delete(cmsContentLikes)
     .where(and(eq(cmsContentLikes.memberId, memberId), eq(cmsContentLikes.contentId, contentId)))
     .returning({ memberId: cmsContentLikes.memberId });
   if (deleted.length > 0) {
@@ -138,7 +187,8 @@ export async function unlikeContent(contentId: number): Promise<CmsInteractionSt
 export async function favoriteContent(contentId: number): Promise<CmsInteractionState> {
   const memberId = currentMemberId();
   const content = await ensureInteractableContent(contentId);
-  const inserted = await db.insert(cmsContentFavorites)
+  const inserted = await db
+    .insert(cmsContentFavorites)
     .values({ memberId, contentId })
     .onConflictDoNothing()
     .returning({ memberId: cmsContentFavorites.memberId });
@@ -153,11 +203,14 @@ export async function favoriteContent(contentId: number): Promise<CmsInteraction
 export async function unfavoriteContent(contentId: number): Promise<CmsInteractionState> {
   const memberId = currentMemberId();
   const content = await ensureInteractableContent(contentId);
-  const deleted = await db.delete(cmsContentFavorites)
+  const deleted = await db
+    .delete(cmsContentFavorites)
     .where(and(eq(cmsContentFavorites.memberId, memberId), eq(cmsContentFavorites.contentId, contentId)))
     .returning({ memberId: cmsContentFavorites.memberId });
   if (deleted.length > 0) {
-    await db.execute(sql`update ${cmsContents} set favorite_count = greatest(favorite_count - 1, 0) where id = ${contentId}`);
+    await db.execute(
+      sql`update ${cmsContents} set favorite_count = greatest(favorite_count - 1, 0) where id = ${contentId}`,
+    );
     await invalidateCmsSiteCaches(content.siteId);
   }
   return getInteractionState(contentId);
@@ -168,10 +221,17 @@ export async function getInteractionState(contentId: number): Promise<CmsInterac
   const memberId = currentMemberId();
   await ensureInteractableContent(contentId);
   const [row, liked, favorited] = await Promise.all([
-    db.select({ likeCount: cmsContents.likeCount, favoriteCount: cmsContents.favoriteCount })
-      .from(cmsContents).where(eq(cmsContents.id, contentId)).limit(1).then((r) => r[0]),
+    db
+      .select({ likeCount: cmsContents.likeCount, favoriteCount: cmsContents.favoriteCount })
+      .from(cmsContents)
+      .where(eq(cmsContents.id, contentId))
+      .limit(1)
+      .then((r) => r[0]),
     db.$count(cmsContentLikes, and(eq(cmsContentLikes.memberId, memberId), eq(cmsContentLikes.contentId, contentId))),
-    db.$count(cmsContentFavorites, and(eq(cmsContentFavorites.memberId, memberId), eq(cmsContentFavorites.contentId, contentId))),
+    db.$count(
+      cmsContentFavorites,
+      and(eq(cmsContentFavorites.memberId, memberId), eq(cmsContentFavorites.contentId, contentId)),
+    ),
   ]);
   requireRow(row, '内容不存在');
   return { liked: liked > 0, favorited: favorited > 0, likeCount: row.likeCount, favoriteCount: row.favoriteCount };
@@ -182,27 +242,41 @@ export async function getInteractionState(contentId: number): Promise<CmsInterac
 export async function recordMemberView(contentId: number): Promise<void> {
   const memberId = currentMemberId();
   const content = await ensureInteractableContent(contentId);
-  await db.insert(cmsMemberViewHistory)
+  await db
+    .insert(cmsMemberViewHistory)
     .values({ memberId, contentId, siteId: content.siteId })
     .onConflictDoUpdate({
       target: [cmsMemberViewHistory.memberId, cmsMemberViewHistory.contentId],
       set: { viewCount: sql`${cmsMemberViewHistory.viewCount} + 1`, updatedAt: new Date() },
     });
   // 裁剪最旧记录（超出上限时）
-  const staleIds = db.select({ id: cmsMemberViewHistory.id })
+  const staleIds = db
+    .select({ id: cmsMemberViewHistory.id })
     .from(cmsMemberViewHistory)
     .where(eq(cmsMemberViewHistory.memberId, memberId))
     .orderBy(desc(cmsMemberViewHistory.updatedAt), desc(cmsMemberViewHistory.id))
     .offset(VIEW_HISTORY_LIMIT);
-  await db.delete(cmsMemberViewHistory).where(and(
-    inArray(cmsMemberViewHistory.id, staleIds),
-  ));
+  await db.delete(cmsMemberViewHistory).where(and(inArray(cmsMemberViewHistory.id, staleIds)));
   void awardInteractionPoints(memberId, contentId, 'view');
 }
 
 /** 内容行 → 会员中心条目（URL 拼站内详情路径） */
 function toMemberContentItem(
-  content: Pick<CmsContentRow, 'id' | 'title' | 'slug' | 'staticPath' | 'publishedAt' | 'createdAt' | 'coverImage' | 'contentType' | 'status' | 'deletedAt' | 'archivedAt' | 'expireAt'>,
+  content: Pick<
+    CmsContentRow,
+    | 'id'
+    | 'title'
+    | 'slug'
+    | 'staticPath'
+    | 'publishedAt'
+    | 'createdAt'
+    | 'coverImage'
+    | 'contentType'
+    | 'status'
+    | 'deletedAt'
+    | 'archivedAt'
+    | 'expireAt'
+  >,
   channel: CmsUrlChannel | undefined,
   extra: { createdAt: Date; updatedAt?: Date; viewCount?: number },
   cover: { coverImage: string | null; coverThumb: string | null },
@@ -226,28 +300,52 @@ async function resolveMemberCovers(
   const resolved = new Array<{ coverImage: string | null; coverThumb: string | null }>(rows.length);
   const groups = new Map<number, number[]>();
   rows.forEach((row, index) => groups.set(row.content.siteId, [...(groups.get(row.content.siteId) ?? []), index]));
-  await Promise.all([...groups].map(async ([siteId, indexes]) => {
-    const covers = await resolveCmsResourceCovers(indexes.map((index) => rows[index].content.coverImage), siteId);
-    indexes.forEach((index, offset) => { resolved[index] = covers[offset]; });
-  }));
+  await Promise.all(
+    [...groups].map(async ([siteId, indexes]) => {
+      const covers = await resolveCmsResourceCovers(
+        indexes.map((index) => rows[index].content.coverImage),
+        siteId,
+      );
+      indexes.forEach((index, offset) => {
+        resolved[index] = covers[offset];
+      });
+    }),
+  );
   return resolved;
 }
 
 async function loadChannelPaths(channelIds: number[]): Promise<Map<number, CmsUrlChannel>> {
   if (channelIds.length === 0) return new Map();
-  const rows = await db.select({ id: cmsChannels.id, siteId: cmsChannels.siteId, path: cmsChannels.path, detailPathRule: cmsChannels.detailPathRule })
-    .from(cmsChannels).where(inArray(cmsChannels.id, [...new Set(channelIds)]));
+  const rows = await db
+    .select({
+      id: cmsChannels.id,
+      siteId: cmsChannels.siteId,
+      path: cmsChannels.path,
+      detailPathRule: cmsChannels.detailPathRule,
+    })
+    .from(cmsChannels)
+    .where(inArray(cmsChannels.id, [...new Set(channelIds)]));
   const bySite = new Map<number, Set<number>>();
   for (const siteId of new Set(rows.map((row) => row.siteId))) {
     const effectiveSite = await resolveEffectiveCmsSite(siteId).catch(() => null);
-    bySite.set(siteId, effectiveSite?.chain.every((site) => site.status === 'enabled')
-      ? await getEffectivelyEnabledCmsChannelIds(siteId)
-      : new Set());
+    bySite.set(
+      siteId,
+      effectiveSite?.chain.every((site) => site.status === 'enabled')
+        ? await getEffectivelyEnabledCmsChannelIds(siteId)
+        : new Set(),
+    );
   }
-  return new Map(rows.filter((row) => bySite.get(row.siteId)?.has(row.id)).map((r) => [r.id, {
-    path: r.path,
-    detailPathRule: r.detailPathRule as CmsChannelDetailPathRule,
-  }]));
+  return new Map(
+    rows
+      .filter((row) => bySite.get(row.siteId)?.has(row.id))
+      .map((r) => [
+        r.id,
+        {
+          path: r.path,
+          detailPathRule: r.detailPathRule as CmsChannelDetailPathRule,
+        },
+      ]),
+  );
 }
 
 /** 我的收藏（分页，新→旧） */
@@ -261,14 +359,20 @@ export async function listMyFavorites(page: number, pageSize: number) {
     rows: async () => {
       const rows = await db.query.cmsContentFavorites.findMany({
         where,
-        with: { content: { columns: { body: false, searchVector: false, extend: false, mediaData: false, attachments: false } } },
+        with: {
+          content: {
+            columns: { body: false, searchVector: false, extend: false, mediaData: false, attachments: false },
+          },
+        },
         orderBy: desc(cmsContentFavorites.createdAt),
         limit: pageSize,
         offset: pageOffset(page, pageSize),
       });
       const paths = await loadChannelPaths(rows.map((r) => r.content.channelId));
       const covers = await resolveMemberCovers(rows);
-      return rows.map((r, index) => toMemberContentItem(r.content, paths.get(r.content.channelId), { createdAt: r.createdAt }, covers[index]));
+      return rows.map((r, index) =>
+        toMemberContentItem(r.content, paths.get(r.content.channelId), { createdAt: r.createdAt }, covers[index]),
+      );
     },
   });
 }
@@ -284,16 +388,29 @@ export async function listMyViewHistory(page: number, pageSize: number) {
     rows: async () => {
       const rows = await db.query.cmsMemberViewHistory.findMany({
         where,
-        with: { content: { columns: { body: false, searchVector: false, extend: false, mediaData: false, attachments: false } } },
+        with: {
+          content: {
+            columns: { body: false, searchVector: false, extend: false, mediaData: false, attachments: false },
+          },
+        },
         orderBy: desc(cmsMemberViewHistory.updatedAt),
         limit: pageSize,
         offset: pageOffset(page, pageSize),
       });
       const paths = await loadChannelPaths(rows.map((r) => r.content.channelId));
       const covers = await resolveMemberCovers(rows);
-      return rows.map((r, index) => toMemberContentItem(r.content, paths.get(r.content.channelId), {
-        createdAt: r.createdAt, updatedAt: r.updatedAt, viewCount: r.viewCount,
-      }, covers[index]));
+      return rows.map((r, index) =>
+        toMemberContentItem(
+          r.content,
+          paths.get(r.content.channelId),
+          {
+            createdAt: r.createdAt,
+            updatedAt: r.updatedAt,
+            viewCount: r.viewCount,
+          },
+          covers[index],
+        ),
+      );
     },
   });
 }
@@ -301,7 +418,8 @@ export async function listMyViewHistory(page: number, pageSize: number) {
 /** 清空我的浏览历史 */
 export async function clearMyViewHistory(): Promise<number> {
   const memberId = currentMemberId();
-  const rows = await db.delete(cmsMemberViewHistory)
+  const rows = await db
+    .delete(cmsMemberViewHistory)
     .where(eq(cmsMemberViewHistory.memberId, memberId))
     .returning({ id: cmsMemberViewHistory.id });
   return rows.length;
@@ -314,7 +432,11 @@ export async function removeFavorite(contentId: number): Promise<void> {
 
 // ─── 会员评论（P1 评论会员化）──────────────────────────────────────────────────
 /** 会员提交评论：昵称自动取会员资料快照，复用游客评论管道（限流+敏感词+待审核） */
-export async function submitMemberComment(contentId: number, input: { content: string; parentId?: number }, meta: { ip: string; userAgent: string | null }) {
+export async function submitMemberComment(
+  contentId: number,
+  input: { content: string; parentId?: number },
+  meta: { ip: string; userAgent: string | null },
+) {
   const memberId = currentMemberId();
   const member = await db.query.members.findFirst({
     columns: { id: true, nickname: true, username: true, status: true },
@@ -342,25 +464,30 @@ export async function listMyComments(page: number, pageSize: number): Promise<Pa
     count: () => db.$count(cmsComments, where),
     rows: async () => {
       const rows = await withPagination(
-          db.select({ comment: cmsComments, content: {
-            id: cmsContents.id,
-            title: cmsContents.title,
-            slug: cmsContents.slug,
-            staticPath: cmsContents.staticPath,
-            publishedAt: cmsContents.publishedAt,
-            createdAt: cmsContents.createdAt,
-            channelId: cmsContents.channelId,
-            status: cmsContents.status,
-            deletedAt: cmsContents.deletedAt,
-            archivedAt: cmsContents.archivedAt,
-            expireAt: cmsContents.expireAt,
-          } })
+        db
+          .select({
+            comment: cmsComments,
+            content: {
+              id: cmsContents.id,
+              title: cmsContents.title,
+              slug: cmsContents.slug,
+              staticPath: cmsContents.staticPath,
+              publishedAt: cmsContents.publishedAt,
+              createdAt: cmsContents.createdAt,
+              channelId: cmsContents.channelId,
+              status: cmsContents.status,
+              deletedAt: cmsContents.deletedAt,
+              archivedAt: cmsContents.archivedAt,
+              expireAt: cmsContents.expireAt,
+            },
+          })
           .from(cmsComments)
           .leftJoin(cmsContents, eq(cmsComments.contentId, cmsContents.id))
           .where(where)
           .orderBy(desc(cmsComments.id))
           .$dynamic(),
-        page, pageSize,
+        page,
+        pageSize,
       );
       const paths = await loadChannelPaths(rows.flatMap((r) => (r.content ? [r.content.channelId] : [])));
       return rows.map((r) => {
@@ -385,7 +512,8 @@ export async function listMyComments(page: number, pageSize: number): Promise<Pa
 /** 删除自己的评论；返回内容 id（已审核评论删除需刷新详情页静态文件，否则 null） */
 export async function deleteMyComment(commentId: number): Promise<number | null> {
   const memberId = currentMemberId();
-  const [row] = await db.delete(cmsComments)
+  const [row] = await db
+    .delete(cmsComments)
     .where(and(eq(cmsComments.id, commentId), eq(cmsComments.memberId, memberId)))
     .returning({ contentId: cmsComments.contentId, status: cmsComments.status });
   requireRow(row, '评论不存在或无权删除');

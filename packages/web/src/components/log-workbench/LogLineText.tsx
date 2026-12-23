@@ -7,7 +7,12 @@ import { hasAnsi, parseAnsi, type AnsiSpan } from './ansi';
  * 渲染一段文本并标出落在其中的匹配区间。`base` 是该段在整行（去色文本）中的起始偏移，
  * 匹配区间以整行偏移表示，跨片段的匹配会在两段各标一半。
  */
-function renderHighlightedSegment(text: string, ranges: MatchRange[] | undefined, activeStart: number | null, base = 0): ReactNode {
+function renderHighlightedSegment(
+  text: string,
+  ranges: MatchRange[] | undefined,
+  activeStart: number | null,
+  base = 0,
+): ReactNode {
   if (!ranges || ranges.length === 0) return text;
 
   const parts: ReactNode[] = [];
@@ -52,7 +57,15 @@ function ansiSpanStyle(span: AnsiSpan): CSSProperties | undefined {
 }
 
 /** 渲染整行：带 ANSI 颜色的行按片段着色，匹配高亮映射到去色文本的偏移上 */
-export const LogLineText = memo(function LogLineText({ raw, ranges, activeStart }: { raw: string; ranges?: MatchRange[]; activeStart: number | null }) {
+export const LogLineText = memo(function LogLineText({
+  raw,
+  ranges,
+  activeStart,
+}: {
+  raw: string;
+  ranges?: MatchRange[];
+  activeStart: number | null;
+}) {
   if (!hasAnsi(raw)) {
     // 无 ANSI 的行（NDJSON / pretty 文本）先做语法切分，token 拼接恒等于原行，
     // 搜索区间按同一偏移系映射；超长行 tokenize 返回 null，退回纯文本。

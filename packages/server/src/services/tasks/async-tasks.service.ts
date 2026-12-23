@@ -36,23 +36,37 @@ import { asyncTaskWithCreator } from './public/queries';
 
 async function ensureTaskAccessible(id: number, access: 'read' | 'manage') {
   const scope = await asyncTaskScopedWhere(access);
-  const [row] = await db.select({ taskType: asyncTasks.taskType }).from(asyncTasks)
-    .where(and(eq(asyncTasks.id, id), scope)).limit(1);
+  const [row] = await db
+    .select({ taskType: asyncTasks.taskType })
+    .from(asyncTasks)
+    .where(and(eq(asyncTasks.id, id), scope))
+    .limit(1);
   return { task: requireRow(row, '任务不存在或无权访问'), scope };
 }
 
 export async function getAsyncTask(id: number) {
-  const [row] = await db.select(asyncTaskWithCreator).from(asyncTasks)
+  const [row] = await db
+    .select(asyncTaskWithCreator)
+    .from(asyncTasks)
     .leftJoin(users, eq(users.id, asyncTasks.createdBy))
-    .where(and(eq(asyncTasks.id, id), await asyncTaskScopedWhere())).limit(1);
+    .where(and(eq(asyncTasks.id, id), await asyncTaskScopedWhere()))
+    .limit(1);
   return mapAsyncTask(requireRow(row, '任务不存在或无权访问'));
 }
 
 export async function getAsyncTaskForCreator(id: number) {
   const user = currentUser();
-  const [row] = await db.select().from(asyncTasks).where(and(
-    eq(asyncTasks.id, id), eq(asyncTasks.createdBy, user.userId), exactTenantCondition(asyncTasks.tenantId, getCreateTenantId(user)),
-  )).limit(1);
+  const [row] = await db
+    .select()
+    .from(asyncTasks)
+    .where(
+      and(
+        eq(asyncTasks.id, id),
+        eq(asyncTasks.createdBy, user.userId),
+        exactTenantCondition(asyncTasks.tenantId, getCreateTenantId(user)),
+      ),
+    )
+    .limit(1);
   return mapAsyncTask(requireRow(row, '任务不存在或无权访问'));
 }
 
@@ -71,15 +85,18 @@ export async function restartTask(id: number) {
 
 async function retryTask(id: number, action: 'resume' | 'restart') {
   const { task, scope } = await ensureTaskAccessible(id, 'manage');
-  if (CMS_PUBLISH_TASK_TYPES.some(type => type === task.taskType)) return retryCmsPublishingTask(id, action);
+  if (CMS_PUBLISH_TASK_TYPES.some((type) => type === task.taskType)) return retryCmsPublishingTask(id, action);
   return mapAsyncTask(await (action === 'resume' ? resumeAsyncTask : restartAsyncTask)(id, scope));
 }
 
 export async function deleteAsyncTask(id: number) {
   const scope = await asyncTaskScopedWhere('remove');
   const where = and(eq(asyncTasks.id, id), scope);
-  const row = await db.transaction(async tx => {
-    const [deleted] = await tx.delete(asyncTasks).where(and(where, inArray(asyncTasks.status, ASYNC_TASK_TERMINAL_STATUSES))).returning();
+  const row = await db.transaction(async (tx) => {
+    const [deleted] = await tx
+      .delete(asyncTasks)
+      .where(and(where, inArray(asyncTasks.status, ASYNC_TASK_TERMINAL_STATUSES)))
+      .returning();
     if (!deleted) {
       const [existing] = await tx.select({ id: asyncTasks.id }).from(asyncTasks).where(where).limit(1);
       requireRow(existing, '任务不存在或无权访问');
@@ -110,8 +127,9 @@ export async function batchCancelTasks(ids: number[]) {
 /** 批量删除（仅已结束的任务），返回删除数 */
 export async function batchDeleteTasks(ids: number[]) {
   const scope = await asyncTaskScopedWhere('remove');
-  return db.transaction(async tx => {
-    const rows = await tx.delete(asyncTasks)
+  return db.transaction(async (tx) => {
+    const rows = await tx
+      .delete(asyncTasks)
       .where(and(inArray(asyncTasks.id, ids), inArray(asyncTasks.status, ASYNC_TASK_TERMINAL_STATUSES), scope))
       .returning();
     await cleanupTaskState(tx, rows);
@@ -128,7 +146,9 @@ export async function cleanupFinishedTasks() {
 /** 任务类型列表（注册默认值 + DB 运行时策略合并后的生效值） */
 export async function listAsyncTaskTypes() {
   const configs = await listTaskTypeConfigs().catch(() => new Map());
-  return listTaskHandlers().map((handler) => buildTaskTypeMeta(handler, configs.get(handler.taskType) ?? registrationDefaults(handler)));
+  return listTaskHandlers().map((handler) =>
+    buildTaskTypeMeta(handler, configs.get(handler.taskType) ?? registrationDefaults(handler)),
+  );
 }
 
 /** 更新任务类型运行时策略 */
@@ -146,7 +166,12 @@ export async function listAsyncTaskItems(taskId: number, query: QueryOutputOf<ty
   const { page, pageSize } = query;
   const where = buildWhere(
     eq(asyncTaskItems.taskId, taskId),
-    exists(db.select({ id: asyncTasks.id }).from(asyncTasks).where(and(eq(asyncTasks.id, asyncTaskItems.taskId), scope))),
+    exists(
+      db
+        .select({ id: asyncTasks.id })
+        .from(asyncTasks)
+        .where(and(eq(asyncTasks.id, asyncTaskItems.taskId), scope)),
+    ),
     query.status ? eq(asyncTaskItems.status, query.status) : undefined,
     keywordCondition(query.keyword, [asyncTaskItems.itemKey, asyncTaskItems.label, asyncTaskItems.message], 'ilike'),
   );
@@ -157,9 +182,10 @@ export async function listAsyncTaskItems(taskId: number, query: QueryOutputOf<ty
     where,
     orderBy: [desc(asyncTaskItems.id)],
     // Import rows persist the private duplicate-key journal in item data.
-    map: task.taskType === IMPORT_TASK_TYPE || task.taskType === IMPORT_PREVIEW_TASK_TYPE
-      ? row => mapAsyncTaskItem({ ...row, data: null })
-      : mapAsyncTaskItem,
+    map:
+      task.taskType === IMPORT_TASK_TYPE || task.taskType === IMPORT_PREVIEW_TASK_TYPE
+        ? (row) => mapAsyncTaskItem({ ...row, data: null })
+        : mapAsyncTaskItem,
   });
 }
 
@@ -192,97 +218,138 @@ export async function getAsyncTaskStats(): Promise<AsyncTaskStats> {
   const todayStartParam = todayStart.toISOString();
   const durationMsExpr = sql`extract(epoch from (${asyncTasks.completedAt} - ${asyncTasks.startedAt})) * 1000`;
   // 档位与上界以字面量内联：同一表达式在 SELECT 与 GROUP BY 中必须文本一致，绑定参数会生成不同占位符。
-  const durationBucketExpr = sql<string>`case ${sql.join(DURATION_BUCKETS.map((bucket) => (
-    sql`when ${durationMsExpr} < ${sql.raw(String(bucket.maxMs))} then ${sql.raw(`'${bucket.label}'`)}`
-  )), sql` `)} else ${sql.raw(`'${DURATION_OVERFLOW_BUCKET}'`)} end`;
+  const durationBucketExpr = sql<string>`case ${sql.join(
+    DURATION_BUCKETS.map(
+      (bucket) => sql`when ${durationMsExpr} < ${sql.raw(String(bucket.maxMs))} then ${sql.raw(`'${bucket.label}'`)}`,
+    ),
+    sql` `,
+  )} else ${sql.raw(`'${DURATION_OVERFLOW_BUCKET}'`)} end`;
   const weekdayExpr = sql<number>`extract(isodow from ${localTime(asyncTasks.createdAt)})::int`;
   const hourOfDayExpr = sql<number>`extract(hour from ${localTime(asyncTasks.createdAt)})::int`;
   const [
-    statusRows, [duration], dailyRows, hourlyRows, [todayRow],
-    [backlogRow], [retriedRow], [itemsRow], submitterRows, typeRows,
-    durationRows, weekdayHourRows,
+    statusRows,
+    [duration],
+    dailyRows,
+    hourlyRows,
+    [todayRow],
+    [backlogRow],
+    [retriedRow],
+    [itemsRow],
+    submitterRows,
+    typeRows,
+    durationRows,
+    weekdayHourRows,
   ] = await Promise.all([
-    db.select({ status: asyncTasks.status, count: sql<number>`count(*)::int` })
-      .from(asyncTasks).where(scope).groupBy(asyncTasks.status),
-    db.select({
-      avgMs: sql<number | null>`avg(${durationMsExpr})`,
-      p50: sql<number | null>`percentile_cont(0.5) within group (order by ${durationMsExpr})`,
-      p95: sql<number | null>`percentile_cont(0.95) within group (order by ${durationMsExpr})`,
-      maxMs: sql<number | null>`max(${durationMsExpr})`,
-    }).from(asyncTasks)
+    db
+      .select({ status: asyncTasks.status, count: sql<number>`count(*)::int` })
+      .from(asyncTasks)
+      .where(scope)
+      .groupBy(asyncTasks.status),
+    db
+      .select({
+        avgMs: sql<number | null>`avg(${durationMsExpr})`,
+        p50: sql<number | null>`percentile_cont(0.5) within group (order by ${durationMsExpr})`,
+        p95: sql<number | null>`percentile_cont(0.95) within group (order by ${durationMsExpr})`,
+        maxMs: sql<number | null>`max(${durationMsExpr})`,
+      })
+      .from(asyncTasks)
       .where(and(scope, eq(asyncTasks.status, 'success'), gte(asyncTasks.completedAt, since24h))),
-    db.select({
-      date: dailyBucket,
-      submitted: sql<number>`count(*)::int`,
-      success: sql<number>`count(*) filter (where ${asyncTasks.status} = 'success')::int`,
-      failed: sql<number>`count(*) filter (where ${asyncTasks.status} = 'failed')::int`,
-    }).from(asyncTasks)
+    db
+      .select({
+        date: dailyBucket,
+        submitted: sql<number>`count(*)::int`,
+        success: sql<number>`count(*) filter (where ${asyncTasks.status} = 'success')::int`,
+        failed: sql<number>`count(*) filter (where ${asyncTasks.status} = 'failed')::int`,
+      })
+      .from(asyncTasks)
       .where(and(scope, gte(asyncTasks.createdAt, dailyStart)))
       .groupBy(dailyBucket)
       .orderBy(dailyBucket),
-    db.select({
-      hour: hourlyBucket,
-      submitted: sql<number>`count(*)::int`,
-      failed: sql<number>`count(*) filter (where ${asyncTasks.status} = 'failed')::int`,
-    }).from(asyncTasks)
+    db
+      .select({
+        hour: hourlyBucket,
+        submitted: sql<number>`count(*)::int`,
+        failed: sql<number>`count(*) filter (where ${asyncTasks.status} = 'failed')::int`,
+      })
+      .from(asyncTasks)
       .where(and(scope, gte(asyncTasks.createdAt, hourlyStart)))
       .groupBy(hourlyBucket)
       .orderBy(hourlyBucket),
-    db.select({
-      submitted: sql<number>`count(*) filter (where ${asyncTasks.createdAt} >= ${todayStartParam})::int`,
-      success: sql<number>`count(*) filter (where ${asyncTasks.createdAt} >= ${todayStartParam} and ${asyncTasks.status} = 'success')::int`,
-      failed: sql<number>`count(*) filter (where ${asyncTasks.createdAt} >= ${todayStartParam} and ${asyncTasks.status} = 'failed')::int`,
-      yesterdaySubmitted: sql<number>`count(*) filter (where ${asyncTasks.createdAt} < ${todayStartParam})::int`,
-    }).from(asyncTasks)
+    db
+      .select({
+        submitted: sql<number>`count(*) filter (where ${asyncTasks.createdAt} >= ${todayStartParam})::int`,
+        success: sql<number>`count(*) filter (where ${asyncTasks.createdAt} >= ${todayStartParam} and ${asyncTasks.status} = 'success')::int`,
+        failed: sql<number>`count(*) filter (where ${asyncTasks.createdAt} >= ${todayStartParam} and ${asyncTasks.status} = 'failed')::int`,
+        yesterdaySubmitted: sql<number>`count(*) filter (where ${asyncTasks.createdAt} < ${todayStartParam})::int`,
+      })
+      .from(asyncTasks)
       .where(and(scope, gte(asyncTasks.createdAt, yesterdayStart))),
-    db.select({
-      oldestMinutes: sql<number | null>`
+    db
+      .select({
+        oldestMinutes: sql<number | null>`
         extract(epoch from (now() - min(${asyncTasks.createdAt}))) / 60
       `,
-    }).from(asyncTasks).where(and(scope, eq(asyncTasks.status, 'pending'))),
-    db.select({
-      retried: sql<number>`count(*)::int`,
-      recovered: sql<number>`count(*) filter (where ${asyncTasks.status} = 'success')::int`,
-    }).from(asyncTasks).where(and(scope, sql`${asyncTasks.attempts} > 1`)),
-    db.select({
-      processed: sql<number>`coalesce(sum(${asyncTasks.processedCount}), 0)::int`,
-      failed: sql<number>`coalesce(sum(${asyncTasks.failedCount}), 0)::int`,
-    }).from(asyncTasks).where(scope),
-    db.select({
-      userId: asyncTasks.createdBy,
-      username: sql<string | null>`max(coalesce(nullif(${users.nickname}, ''), ${users.username}))`,
-      count: sql<number>`count(*)::int`,
-      failed: sql<number>`count(*) filter (where ${asyncTasks.status} = 'failed')::int`,
-    }).from(asyncTasks)
+      })
+      .from(asyncTasks)
+      .where(and(scope, eq(asyncTasks.status, 'pending'))),
+    db
+      .select({
+        retried: sql<number>`count(*)::int`,
+        recovered: sql<number>`count(*) filter (where ${asyncTasks.status} = 'success')::int`,
+      })
+      .from(asyncTasks)
+      .where(and(scope, sql`${asyncTasks.attempts} > 1`)),
+    db
+      .select({
+        processed: sql<number>`coalesce(sum(${asyncTasks.processedCount}), 0)::int`,
+        failed: sql<number>`coalesce(sum(${asyncTasks.failedCount}), 0)::int`,
+      })
+      .from(asyncTasks)
+      .where(scope),
+    db
+      .select({
+        userId: asyncTasks.createdBy,
+        username: sql<string | null>`max(coalesce(nullif(${users.nickname}, ''), ${users.username}))`,
+        count: sql<number>`count(*)::int`,
+        failed: sql<number>`count(*) filter (where ${asyncTasks.status} = 'failed')::int`,
+      })
+      .from(asyncTasks)
       .leftJoin(users, eq(users.id, asyncTasks.createdBy))
       .where(and(scope, gte(asyncTasks.createdAt, since30d)))
       .groupBy(asyncTasks.createdBy)
       .orderBy(sql`count(*) desc`)
       .limit(5),
-    db.select({
-      taskType: asyncTasks.taskType,
-      total: sql<number>`count(*)::int`,
-      running: sql<number>`count(*) filter (where ${asyncTasks.status} = 'running')::int`,
-      success: sql<number>`count(*) filter (where ${asyncTasks.status} = 'success')::int`,
-      failed: sql<number>`count(*) filter (where ${asyncTasks.status} = 'failed')::int`,
-      avgMs: sql<number | null>`
+    db
+      .select({
+        taskType: asyncTasks.taskType,
+        total: sql<number>`count(*)::int`,
+        running: sql<number>`count(*) filter (where ${asyncTasks.status} = 'running')::int`,
+        success: sql<number>`count(*) filter (where ${asyncTasks.status} = 'success')::int`,
+        failed: sql<number>`count(*) filter (where ${asyncTasks.status} = 'failed')::int`,
+        avgMs: sql<number | null>`
         avg(extract(epoch from (${asyncTasks.completedAt} - ${asyncTasks.startedAt})) * 1000)
           filter (where ${asyncTasks.status} = 'success')
       `,
-    }).from(asyncTasks).where(scope)
+      })
+      .from(asyncTasks)
+      .where(scope)
       .groupBy(asyncTasks.taskType)
       .orderBy(sql`count(*) desc`),
-    db.select({
-      bucket: durationBucketExpr,
-      count: sql<number>`count(*)::int`,
-    }).from(asyncTasks)
+    db
+      .select({
+        bucket: durationBucketExpr,
+        count: sql<number>`count(*)::int`,
+      })
+      .from(asyncTasks)
       .where(and(scope, inArray(asyncTasks.status, ['success', 'failed']), gte(asyncTasks.completedAt, since7d)))
       .groupBy(durationBucketExpr),
-    db.select({
-      weekday: weekdayExpr,
-      hour: hourOfDayExpr,
-      count: sql<number>`count(*)::int`,
-    }).from(asyncTasks)
+    db
+      .select({
+        weekday: weekdayExpr,
+        hour: hourOfDayExpr,
+        count: sql<number>`count(*)::int`,
+      })
+      .from(asyncTasks)
       .where(and(scope, gte(asyncTasks.createdAt, since28d)))
       .groupBy(weekdayExpr, hourOfDayExpr),
   ]);
@@ -331,15 +398,16 @@ export async function getAsyncTaskStats(): Promise<AsyncTaskStats> {
       yesterdaySubmitted: todayRow?.yesterdaySubmitted ?? 0,
     },
     daily: dailyRows.map((row) => ({
-      date: row.date, submitted: row.submitted, success: row.success, failed: row.failed,
+      date: row.date,
+      submitted: row.submitted,
+      success: row.success,
+      failed: row.failed,
     })),
     hourly: hourlyRows.map((row) => ({ hour: row.hour, submitted: row.submitted, failed: row.failed })),
     successRate: percentOf(success, settled),
     backlog: {
       pending: counts.pending ?? 0,
-      oldestPendingMinutes: backlogRow?.oldestMinutes != null
-        ? Math.round(Number(backlogRow.oldestMinutes))
-        : null,
+      oldestPendingMinutes: backlogRow?.oldestMinutes != null ? Math.round(Number(backlogRow.oldestMinutes)) : null,
     },
     retried: retriedRow?.retried ?? 0,
     retriedRecovered: retriedRow?.recovered ?? 0,

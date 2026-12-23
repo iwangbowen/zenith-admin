@@ -1,4 +1,9 @@
-import { dataMaskContract, matchesDataMaskFieldQuery, type DataMaskField, type DataMaskPolicy } from '@zenith/shared/platform';
+import {
+  dataMaskContract,
+  matchesDataMaskFieldQuery,
+  type DataMaskField,
+  type DataMaskPolicy,
+} from '@zenith/shared/platform';
 import { previewMask, valuesAtPath, type MaskType } from '@zenith/shared/core';
 import { mock } from '@/mocks/utils/contract';
 import { badRequest, nextIdFrom, notFound } from '@/mocks/utils/handlers';
@@ -69,7 +74,13 @@ export const dataMaskHandlers = [
     if (existing) {
       Object.assign(existing, values);
     } else {
-      mockDataMaskPolicies.push({ id: nextIdFrom(mockDataMaskPolicies), entity: params.entity, field: params.field, ...values, createdAt: values.updatedAt });
+      mockDataMaskPolicies.push({
+        id: nextIdFrom(mockDataMaskPolicies),
+        entity: params.entity,
+        field: params.field,
+        ...values,
+        createdAt: values.updatedAt,
+      });
     }
     return ok(toField(entry), '策略已保存');
   }),

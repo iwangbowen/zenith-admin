@@ -1,7 +1,26 @@
 import type { Dispatch, SetStateAction } from 'react';
-import { Button, Card, Collapse, Descriptions, Empty, Form, Select, SideSheet, Space, Switch, Tag, TextArea, Typography } from '@douyinfe/semi-ui';
+import {
+  Button,
+  Card,
+  Collapse,
+  Descriptions,
+  Empty,
+  Form,
+  Select,
+  SideSheet,
+  Space,
+  Switch,
+  Tag,
+  TextArea,
+  Typography,
+} from '@douyinfe/semi-ui';
 import { JsonBlock } from '@/components/JsonBlock';
-import { CodeBlock as TextBlock, ErrorLevelTag as LevelTag, ErrorStatusTag as StatusTag, ErrorTypeTag as TypeTag } from '@/components/error-tracking';
+import {
+  CodeBlock as TextBlock,
+  ErrorLevelTag as LevelTag,
+  ErrorStatusTag as StatusTag,
+  ErrorTypeTag as TypeTag,
+} from '@/components/error-tracking';
 import { LineChart, chartOptions, makeLineSpec } from '@/components/charts';
 import { formatDateTime } from '@/utils/date';
 import { EMPTY_PLACEHOLDER } from '@/utils/table-columns';
@@ -40,7 +59,22 @@ interface ErrorDetailDrawerProps {
 }
 
 /** 错误详情抽屉（原 FrontendErrorsPage 内嵌 SideSheet）。 */
-export function ErrorDetailDrawer({ visible, onClose, detail, loading, showSymbolicated, onShowSymbolicatedChange, activeStack, trendSpec, canManage, groupForm, onGroupFormChange: setGroupForm, adminOptions, saving, onSave }: Readonly<ErrorDetailDrawerProps>) {
+export function ErrorDetailDrawer({
+  visible,
+  onClose,
+  detail,
+  loading,
+  showSymbolicated,
+  onShowSymbolicatedChange,
+  activeStack,
+  trendSpec,
+  canManage,
+  groupForm,
+  onGroupFormChange: setGroupForm,
+  adminOptions,
+  saving,
+  onSave,
+}: Readonly<ErrorDetailDrawerProps>) {
   return (
     <SideSheet
       title={detail ? `Issue #${detail.group.id}` : '错误详情'}
@@ -66,12 +100,16 @@ export function ErrorDetailDrawer({ visible, onClose, detail, loading, showSymbo
           <Card
             title="堆栈"
             style={{ width: '100%' }}
-            headerExtraContent={detail.symbolicatedStack ? (
-              <Space spacing={8}>
-                <Text size="small" type="tertiary">{showSymbolicated ? '源码还原' : '原始堆栈'}</Text>
-                <Switch size="small" checked={showSymbolicated} onChange={onShowSymbolicatedChange} />
-              </Space>
-            ) : null}
+            headerExtraContent={
+              detail.symbolicatedStack ? (
+                <Space spacing={8}>
+                  <Text size="small" type="tertiary">
+                    {showSymbolicated ? '源码还原' : '原始堆栈'}
+                  </Text>
+                  <Switch size="small" checked={showSymbolicated} onChange={onShowSymbolicatedChange} />
+                </Space>
+              ) : null
+            }
           >
             <TextBlock>{activeStack}</TextBlock>
           </Card>
@@ -82,9 +120,16 @@ export function ErrorDetailDrawer({ visible, onClose, detail, loading, showSymbo
             </div>
           </Card>
 
-          <div className="auto-grid" style={{ ['--auto-grid-min' as string]: '260px', ['--auto-grid-cols' as string]: 2, width: '100%' }}>
-            <Card title="浏览器分布"><SmallDistribution data={detail.browsers} /></Card>
-            <Card title="系统分布"><SmallDistribution data={detail.os} /></Card>
+          <div
+            className="auto-grid"
+            style={{ ['--auto-grid-min' as string]: '260px', ['--auto-grid-cols' as string]: 2, width: '100%' }}
+          >
+            <Card title="浏览器分布">
+              <SmallDistribution data={detail.browsers} />
+            </Card>
+            <Card title="系统分布">
+              <SmallDistribution data={detail.os} />
+            </Card>
           </div>
 
           <Card title="处理" style={{ width: '100%' }}>
@@ -128,7 +173,11 @@ export function ErrorDetailDrawer({ visible, onClose, detail, loading, showSymbo
                   onChange={(value) => setGroupForm((prev) => ({ ...prev, note: value }))}
                 />
               </Form.Slot>
-              {canManage && <Button type="primary" loading={saving} onClick={onSave}>保存</Button>}
+              {canManage && (
+                <Button type="primary" loading={saving} onClick={onSave}>
+                  保存
+                </Button>
+              )}
             </Form>
           </Card>
 
@@ -151,17 +200,26 @@ export function ErrorDetailDrawer({ visible, onClose, detail, loading, showSymbo
                         { key: '会话', value: event.sessionId || EMPTY_PLACEHOLDER },
                       ]}
                     />
-                    <Title heading={6} style={{ margin: '12px 0 8px' }}>Context <TraceJumpButton event={event} /><ReplayJumpButton replayId={event.replayId} /></Title>
+                    <Title heading={6} style={{ margin: '12px 0 8px' }}>
+                      Context <TraceJumpButton event={event} />
+                      <ReplayJumpButton replayId={event.replayId} />
+                    </Title>
                     <JsonBlock maxHeight={180} value={event.context} />
-                    <Title heading={6} style={{ margin: '12px 0 8px' }}>Breadcrumbs</Title>
+                    <Title heading={6} style={{ margin: '12px 0 8px' }}>
+                      Breadcrumbs
+                    </Title>
                     <BreadcrumbTimeline breadcrumbs={event.breadcrumbs} />
                   </Collapse.Panel>
                 ))}
               </Collapse>
-            ) : <Empty title="暂无最近事件" />}
+            ) : (
+              <Empty title="暂无最近事件" />
+            )}
           </Card>
         </Space>
-      ) : <Empty title="正在加载错误详情..." />}
+      ) : (
+        <Empty title="正在加载错误详情..." />
+      )}
     </SideSheet>
   );
 }

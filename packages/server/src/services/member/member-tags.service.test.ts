@@ -36,9 +36,36 @@ function createChain(result: unknown[]): any {
 }
 
 const TAG_ROWS = [
-  { id: 1, name: 'VIP', color: null, description: null, sort: 0, status: 'enabled', createdAt: new Date(), updatedAt: new Date() },
-  { id: 2, name: '沉默', color: null, description: null, sort: 1, status: 'enabled', createdAt: new Date(), updatedAt: new Date() },
-  { id: 3, name: '新客', color: null, description: null, sort: 2, status: 'enabled', createdAt: new Date(), updatedAt: new Date() },
+  {
+    id: 1,
+    name: 'VIP',
+    color: null,
+    description: null,
+    sort: 0,
+    status: 'enabled',
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  },
+  {
+    id: 2,
+    name: '沉默',
+    color: null,
+    description: null,
+    sort: 1,
+    status: 'enabled',
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  },
+  {
+    id: 3,
+    name: '新客',
+    color: null,
+    description: null,
+    sort: 2,
+    status: 'enabled',
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  },
 ];
 
 beforeEach(() => {
@@ -64,10 +91,12 @@ describe('listMemberTags', () => {
 
   it('聚合结果按 tagId 对号入座，无绑定的标签计 0', async () => {
     dbMock.select.mockReturnValueOnce(createChain(TAG_ROWS));
-    dbMock.select.mockReturnValueOnce(createChain([
-      { tagId: 1, n: 5 },
-      { tagId: 3, n: 2 },
-    ]));
+    dbMock.select.mockReturnValueOnce(
+      createChain([
+        { tagId: 1, n: 5 },
+        { tagId: 3, n: 2 },
+      ]),
+    );
 
     const list = await listMemberTags();
 

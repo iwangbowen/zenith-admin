@@ -4,15 +4,28 @@ import { cmsResourceContract } from '@zenith/shared/cms';
 import { defineContractRoute } from '../../lib/contract-route';
 import { ErrorResponse, jsonContent, okBody, validationHook } from '../../lib/openapi-schemas';
 
-
 import { mapAsyncTask } from '../../lib/task-center';
 
 import { mountCrud } from '../_crud';
 import { lazyService } from '../../lib/lazy-service';
-const { listCmsResources, getCmsResourceSelection, uploadCmsResource, updateCmsResource, deleteCmsResources, listCmsResourceReferences, cropCmsResource, replaceCmsResource } = lazyService(() => import('../../services/cms/cms-resources.service'));
-const { createCmsResourceFolder, deleteCmsResourceFolder, listCmsResourceFolderTree, updateCmsResourceFolder } = lazyService(() => import('../../services/cms/cms-resource-folders.service'));
-const { submitCmsResourceTask, submitCmsResourceRefRebuildTask } = lazyService(() => import('../../services/cms/cms-resource-task-submit.service'));
-const { getCmsAssetRights, listCmsAssetVersions, updateCmsAssetRights } = lazyService(() => import('../../services/cms/cms-asset-rights.service'));
+const {
+  listCmsResources,
+  getCmsResourceSelection,
+  uploadCmsResource,
+  updateCmsResource,
+  deleteCmsResources,
+  listCmsResourceReferences,
+  cropCmsResource,
+  replaceCmsResource,
+} = lazyService(() => import('../../services/cms/cms-resources.service'));
+const { createCmsResourceFolder, deleteCmsResourceFolder, listCmsResourceFolderTree, updateCmsResourceFolder } =
+  lazyService(() => import('../../services/cms/cms-resource-folders.service'));
+const { submitCmsResourceTask, submitCmsResourceRefRebuildTask } = lazyService(
+  () => import('../../services/cms/cms-resource-task-submit.service'),
+);
+const { getCmsAssetRights, listCmsAssetVersions, updateCmsAssetRights } = lazyService(
+  () => import('../../services/cms/cms-asset-rights.service'),
+);
 const { getCmsMedia, submitCmsMediaProcessing } = lazyService(() => import('../../services/cms/cms-media.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
@@ -31,7 +44,8 @@ const uploadRoute = defineContractRoute(cmsResourceContract.upload, {
 });
 
 const updateRoute = defineContractRoute(cmsResourceContract.update, {
-  handler: async (c) => c.json(okBody(await updateCmsResource(c.req.valid('param').id, c.req.valid('json')), '已保存'), 200),
+  handler: async (c) =>
+    c.json(okBody(await updateCmsResource(c.req.valid('param').id, c.req.valid('json')), '已保存'), 200),
 });
 
 const referencesRoute = defineContractRoute(cmsResourceContract.references, {
@@ -39,7 +53,11 @@ const referencesRoute = defineContractRoute(cmsResourceContract.references, {
 });
 
 const cropRoute = defineContractRoute(cmsResourceContract.crop, {
-  handler: async (c) => c.json(okBody(await cropCmsResource(c.req.valid('param').id, c.req.valid('json')), '裁剪成功，已另存为新素材'), 200),
+  handler: async (c) =>
+    c.json(
+      okBody(await cropCmsResource(c.req.valid('param').id, c.req.valid('json')), '裁剪成功，已另存为新素材'),
+      200,
+    ),
 });
 
 const deleteRoute = defineContractRoute(cmsResourceContract.batchDelete, {
@@ -59,7 +77,8 @@ const createFolderRoute = defineContractRoute(cmsResourceContract.folderCreate, 
 });
 
 const updateFolderRoute = defineContractRoute(cmsResourceContract.folderUpdate, {
-  handler: async (c) => c.json(okBody(await updateCmsResourceFolder(c.req.valid('param').id, c.req.valid('json')), '更新成功'), 200),
+  handler: async (c) =>
+    c.json(okBody(await updateCmsResourceFolder(c.req.valid('param').id, c.req.valid('json')), '更新成功'), 200),
 });
 
 const deleteFolderRoute = defineContractRoute(cmsResourceContract.folderRemove, {
@@ -74,7 +93,7 @@ const governanceRoute = defineContractRoute(cmsResourceContract.governance, {
     const payload = c.req.valid('json');
     const row = await submitCmsResourceTask(
       payload,
-      payload.operation === 'scan' ? 'CMS 孤立素材扫描' : (payload.dryRun ? 'CMS 素材清理预演' : 'CMS 孤立素材清理'),
+      payload.operation === 'scan' ? 'CMS 孤立素材扫描' : payload.dryRun ? 'CMS 素材清理预演' : 'CMS 孤立素材清理',
     );
     return c.json(okBody(mapAsyncTask(row), '任务已提交'), 200);
   },
@@ -83,12 +102,15 @@ const governanceRoute = defineContractRoute(cmsResourceContract.governance, {
 const moveResourcesRoute = defineContractRoute(cmsResourceContract.move, {
   handler: async (c) => {
     const body = c.req.valid('json');
-    const row = await submitCmsResourceTask({
-      operation: 'move',
-      siteId: body.siteId,
-      resourceIds: body.ids,
-      folderId: body.folderId,
-    }, 'CMS 素材批量移动');
+    const row = await submitCmsResourceTask(
+      {
+        operation: 'move',
+        siteId: body.siteId,
+        resourceIds: body.ids,
+        folderId: body.folderId,
+      },
+      'CMS 素材批量移动',
+    );
     return c.json(okBody(mapAsyncTask(row), '移动任务已提交'), 200);
   },
 });
@@ -113,19 +135,41 @@ const rebuildRefsRoute = defineContractRoute(cmsResourceContract.rebuildRefs, {
   },
 });
 
-mountCrud(router, cmsResourceContract,
+mountCrud(
+  router,
+  cmsResourceContract,
   { list: listCmsResources },
   {
     messages: { update: '已保存' },
     exclude: ['update'],
   },
   [
-    defineContractRoute(cmsResourceContract.selection, { handler: async (c) => c.json(okBody(await getCmsResourceSelection(c.req.valid('query'))), 200) }),
-    defineContractRoute(cmsResourceContract.versions, { handler: async (c) => c.json(okBody(await listCmsAssetVersions(c.req.valid('param').id)), 200) }),
-    defineContractRoute(cmsResourceContract.rights, { handler: async (c) => c.json(okBody(await getCmsAssetRights(c.req.valid('param').id)), 200) }),
-    defineContractRoute(cmsResourceContract.updateRights, { handler: async (c) => c.json(okBody(await updateCmsAssetRights(c.req.valid('param').id, c.req.valid('json'))), 200) }),
-    defineContractRoute(cmsResourceContract.media, { handler: async (c) => c.json(okBody(await getCmsMedia(c.req.valid('param').id)), 200) }),
-    defineContractRoute(cmsResourceContract.processMedia, { handler: async (c) => c.json(okBody(mapAsyncTask(await submitCmsMediaProcessing(c.req.valid('param').id, c.req.valid('json'))), '媒体处理任务已提交'), 200) }),
+    defineContractRoute(cmsResourceContract.selection, {
+      handler: async (c) => c.json(okBody(await getCmsResourceSelection(c.req.valid('query'))), 200),
+    }),
+    defineContractRoute(cmsResourceContract.versions, {
+      handler: async (c) => c.json(okBody(await listCmsAssetVersions(c.req.valid('param').id)), 200),
+    }),
+    defineContractRoute(cmsResourceContract.rights, {
+      handler: async (c) => c.json(okBody(await getCmsAssetRights(c.req.valid('param').id)), 200),
+    }),
+    defineContractRoute(cmsResourceContract.updateRights, {
+      handler: async (c) =>
+        c.json(okBody(await updateCmsAssetRights(c.req.valid('param').id, c.req.valid('json'))), 200),
+    }),
+    defineContractRoute(cmsResourceContract.media, {
+      handler: async (c) => c.json(okBody(await getCmsMedia(c.req.valid('param').id)), 200),
+    }),
+    defineContractRoute(cmsResourceContract.processMedia, {
+      handler: async (c) =>
+        c.json(
+          okBody(
+            mapAsyncTask(await submitCmsMediaProcessing(c.req.valid('param').id, c.req.valid('json'))),
+            '媒体处理任务已提交',
+          ),
+          200,
+        ),
+    }),
     folderTreeRoute,
     createFolderRoute,
     updateFolderRoute,

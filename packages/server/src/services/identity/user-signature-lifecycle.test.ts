@@ -14,7 +14,10 @@ function executor(fileIds: string[]) {
   const value = { delete: vi.fn(() => ({ where })), update: vi.fn(() => ({ set })) };
   return { value: value as unknown as DbExecutor, where, set, detach };
 }
-beforeEach(() => { vi.clearAllMocks(); release.mockResolvedValue(undefined); });
+beforeEach(() => {
+  vi.clearAllMocks();
+  release.mockResolvedValue(undefined);
+});
 
 describe('signature references during identity removal', () => {
   it('releases every deleted account template in the caller transaction', async () => {
@@ -42,7 +45,9 @@ describe('signature references during identity removal', () => {
   it('propagates release errors so the identity transaction rolls back', async () => {
     const tx = executor(['file-a']);
     release.mockRejectedValueOnce(new Error('reference count mismatch'));
-    await expect(releaseIdentitySignatures(tx.value, eq(userSignatures.userId, 7), 3)).rejects.toThrow('reference count mismatch');
+    await expect(releaseIdentitySignatures(tx.value, eq(userSignatures.userId, 7), 3)).rejects.toThrow(
+      'reference count mismatch',
+    );
     expect(tx.set).not.toHaveBeenCalled();
   });
 });

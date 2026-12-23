@@ -11,7 +11,11 @@ export const paymentLogKeys = {
 };
 
 export function usePaymentLogDetail(id: number | undefined, enabled = true) {
-  return useApiQuery(paymentNotifyLogContract.logDetail, { params: { id: id ?? 0 } }, { enabled: enabled && id !== undefined });
+  return useApiQuery(
+    paymentNotifyLogContract.logDetail,
+    { params: { id: id ?? 0 } },
+    { enabled: enabled && id !== undefined },
+  );
 }
 
 export function usePaymentLogList(params: PaymentLogListParams) {

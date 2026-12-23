@@ -1,7 +1,21 @@
 import { useState, useEffect, useCallback, useRef, memo } from 'react';
 import { Button, Toast, Tooltip, Dropdown, Typography, Popconfirm } from '@douyinfe/semi-ui';
 import {
-  CornerDownLeft, RotateCcw, Copy, Bookmark, Pin, Trash2, Forward, CheckSquare, Square, Download, Pencil, Check, X as XIcon, BadgeCheck, SmilePlus,
+  CornerDownLeft,
+  RotateCcw,
+  Copy,
+  Bookmark,
+  Pin,
+  Trash2,
+  Forward,
+  CheckSquare,
+  Square,
+  Download,
+  Pencil,
+  Check,
+  X as XIcon,
+  BadgeCheck,
+  SmilePlus,
 } from 'lucide-react';
 import { formatDateTime } from '@/utils/date';
 import { downloadBlob } from '@/utils/download';
@@ -25,7 +39,10 @@ function imageToPngBlob(src: string): Promise<Blob> {
       canvas.width = img.naturalWidth;
       canvas.height = img.naturalHeight;
       const ctx = canvas.getContext('2d');
-      if (!ctx) { reject(new Error('canvas unavailable')); return; }
+      if (!ctx) {
+        reject(new Error('canvas unavailable'));
+        return;
+      }
       ctx.drawImage(img, 0, 0);
       canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('toBlob failed'))), 'image/png');
     };
@@ -39,10 +56,36 @@ function imageToPngBlob(src: string): Promise<Blob> {
  * handler/readReceipt 身份,让未变化的气泡在高频渲染下直接跳过。
  */
 export const MessageBubble = memo(function MessageBubble({
-  msg, isSelf, onReply, onRecall, onOpenImage, shouldShowTime, getReplyMessage, onScrollToMessage,
-  onToggleFavorite, onTogglePin, onEditRecalled, recalledDraft, multiSelectMode, isSelected,
-  onToggleSelect, onForwardSingle, onOpenForwardView, onDeleteMessage, onReaction, onPickReactionEmoji,
-  currentUserId, onEdit, onVote, isHighlighted, onOpenFilePreview, readReceipt, onCardAction, onOpenWorkflow, verifiedSender, onSaveAsEmoji,
+  msg,
+  isSelf,
+  onReply,
+  onRecall,
+  onOpenImage,
+  shouldShowTime,
+  getReplyMessage,
+  onScrollToMessage,
+  onToggleFavorite,
+  onTogglePin,
+  onEditRecalled,
+  recalledDraft,
+  multiSelectMode,
+  isSelected,
+  onToggleSelect,
+  onForwardSingle,
+  onOpenForwardView,
+  onDeleteMessage,
+  onReaction,
+  onPickReactionEmoji,
+  currentUserId,
+  onEdit,
+  onVote,
+  isHighlighted,
+  onOpenFilePreview,
+  readReceipt,
+  onCardAction,
+  onOpenWorkflow,
+  verifiedSender,
+  onSaveAsEmoji,
   canPin = true,
 }: Readonly<{
   msg: ChatMessage;
@@ -102,16 +145,22 @@ export const MessageBubble = memo(function MessageBubble({
     if (!isSelf || msg.isRecalled) return;
     const elapsed = Date.now() - new Date(msg.createdAt.replace(' ', 'T')).getTime();
     const remaining = TWO_MINUTES_MS - elapsed;
-    if (remaining <= 0) { setCanRecall(false); return; }
+    if (remaining <= 0) {
+      setCanRecall(false);
+      return;
+    }
     const timer = setTimeout(() => setCanRecall(false), remaining);
     return () => clearTimeout(timer);
-  // oxlint-disable-next-line react/exhaustive-deps
+    // oxlint-disable-next-line react/exhaustive-deps
   }, [msg.id, msg.createdAt, isSelf, msg.isRecalled]);
 
   // 24 小时内可编辑（文本消息且为自己发送）
   const ONE_DAY_MS = 24 * 60 * 60 * 1000;
-  const canEdit = isSelf && !msg.isRecalled && msg.type === 'text'
-    && (Date.now() - new Date(msg.createdAt.replace(' ', 'T')).getTime() < ONE_DAY_MS);
+  const canEdit =
+    isSelf &&
+    !msg.isRecalled &&
+    msg.type === 'text' &&
+    Date.now() - new Date(msg.createdAt.replace(' ', 'T')).getTime() < ONE_DAY_MS;
 
   const handleStartInlineEdit = useCallback(() => {
     setInlineEditContent(msg.content);
@@ -131,7 +180,10 @@ export const MessageBubble = memo(function MessageBubble({
     setInlineEditContent('');
   }, [inlineEditContent, msg, onEdit]);
 
-  const handleCopyText = useCallback(() => copyTextWithToast(msg.content, { success: '文本已复制', error: '复制失败' }), [msg.content]);
+  const handleCopyText = useCallback(
+    () => copyTextWithToast(msg.content, { success: '文本已复制', error: '复制失败' }),
+    [msg.content],
+  );
 
   const handleCopyImage = useCallback(async () => {
     try {
@@ -171,7 +223,9 @@ export const MessageBubble = memo(function MessageBubble({
           await navigator.clipboard.write([new ClipboardItem({ [mimeType]: blob })]);
           Toast.success('文件已复制到剪贴板');
           return;
-        } catch { /* fall through to download */ }
+        } catch {
+          /* fall through to download */
+        }
       }
 
       downloadBlob(blob, getAssetMeta(msg)?.name ?? '文件');
@@ -186,7 +240,8 @@ export const MessageBubble = memo(function MessageBubble({
       <div // NOSONAR
         id={`msg-${msg.id}`}
         style={{
-          textAlign: 'center', padding: '0 0 4px',
+          textAlign: 'center',
+          padding: '0 0 4px',
           background: isHighlighted ? 'var(--semi-color-primary-light-hover)' : undefined,
           borderRadius: isHighlighted ? 8 : undefined,
           transition: 'background 0.3s ease',
@@ -207,7 +262,9 @@ export const MessageBubble = memo(function MessageBubble({
             cursor: 'default',
           }}
         >
-          <Text type="tertiary" style={{ fontSize: 12 }}>{msg.content}</Text>
+          <Text type="tertiary" style={{ fontSize: 12 }}>
+            {msg.content}
+          </Text>
         </span>
         <Text
           type="quaternary"
@@ -234,7 +291,8 @@ export const MessageBubble = memo(function MessageBubble({
       <div
         id={`msg-${msg.id}`}
         style={{
-          textAlign: 'center', padding: '4px 0',
+          textAlign: 'center',
+          padding: '4px 0',
           background: isHighlighted ? 'var(--semi-color-primary-light-hover)' : undefined,
           borderRadius: isHighlighted ? 8 : undefined,
           transition: 'background 0.3s ease',
@@ -273,7 +331,13 @@ export const MessageBubble = memo(function MessageBubble({
     if (readReceipt.kind === 'direct') {
       return (
         <div style={wrapStyle}>
-          <Text style={{ fontSize: 11, whiteSpace: 'nowrap', color: readReceipt.read ? 'var(--semi-color-success)' : 'var(--semi-color-text-3)' }}>
+          <Text
+            style={{
+              fontSize: 11,
+              whiteSpace: 'nowrap',
+              color: readReceipt.read ? 'var(--semi-color-success)' : 'var(--semi-color-text-3)',
+            }}
+          >
             {readReceipt.read ? '已读' : '未读'}
           </Text>
         </div>
@@ -303,7 +367,14 @@ export const MessageBubble = memo(function MessageBubble({
     return (
       <div style={wrapStyle}>
         <Tooltip content={detail}>
-          <Text style={{ fontSize: 11, whiteSpace: 'nowrap', cursor: 'pointer', color: allRead ? 'var(--semi-color-success)' : 'var(--semi-color-primary)' }}>
+          <Text
+            style={{
+              fontSize: 11,
+              whiteSpace: 'nowrap',
+              cursor: 'pointer',
+              color: allRead ? 'var(--semi-color-success)' : 'var(--semi-color-primary)',
+            }}
+          >
             {allRead ? '全部已读' : `${readReceipt.readCount}人已读`}
           </Text>
         </Tooltip>
@@ -315,7 +386,10 @@ export const MessageBubble = memo(function MessageBubble({
     <div // NOSONAR
       id={`msg-${msg.id}`}
       style={{
-        display: 'flex', flexDirection: isSelf ? 'row-reverse' : 'row', gap: 8, alignItems: 'flex-end',
+        display: 'flex',
+        flexDirection: isSelf ? 'row-reverse' : 'row',
+        gap: 8,
+        alignItems: 'flex-end',
         background: bubbleBackground,
         borderRadius: 'var(--semi-border-radius-medium)',
         padding: bubblePadding,
@@ -325,7 +399,15 @@ export const MessageBubble = memo(function MessageBubble({
       onClick={multiSelectMode ? () => onToggleSelect?.(msg) : undefined} // NOSONAR
     >
       {multiSelectMode && (
-        <div style={{ display: 'flex', alignItems: 'center', flexShrink: 0, paddingBottom: 4, color: isSelected ? 'var(--semi-color-primary)' : 'var(--semi-color-text-3)' }}>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            flexShrink: 0,
+            paddingBottom: 4,
+            color: isSelected ? 'var(--semi-color-primary)' : 'var(--semi-color-text-3)',
+          }}
+        >
           {isSelected ? <CheckSquare size={16} /> : <Square size={16} />}
         </div>
       )}
@@ -354,38 +436,56 @@ export const MessageBubble = memo(function MessageBubble({
             {displayName}
           </Text>
         )}
-        {msg.replyToId && (() => {
-          const replied = msg.replyToMessage ?? (getReplyMessage(msg.replyToId) ?? null);
-          let replyText = '原消息已不在';
-          let replySender = '';
-          if (replied) {
-            replySender = replied.senderName ?? '';
-            if (replied.isRecalled) replyText = '消息已撤回';
-            else if (replied.type === 'image') replyText = '[图片]';
-            else if (replied.type === 'file') replyText = `[文件] ${replied.extra?.asset?.name ?? ''}`;
-            else if (replied.type === 'voice') replyText = '[语音]';
-            else replyText = replied.content.length > 40 ? `${replied.content.slice(0, 40)}…` : replied.content;
-          }
-          return (
-            <button
-              type="button"
-              onClick={() => { if (msg.replyToId) onScrollToMessage(msg.replyToId); }}
-              style={{
-                border: 'none',
-                background: 'var(--semi-color-fill-1)', borderLeft: '3px solid var(--semi-color-primary)',
-                padding: '4px 8px', borderRadius: 'var(--semi-border-radius-small)', marginBottom: 4, fontSize: 12,
-                color: 'var(--semi-color-text-2)',
-                cursor: replied ? 'pointer' : 'default',
-                textAlign: 'left', display: 'block', width: '100%', maxWidth: '100%',
-              }}
-            >
-              {replySender && <span style={{ fontWeight: 600, marginRight: 4, color: 'var(--semi-color-primary)' }}>{replySender}</span>}
-              <span>{replyText}</span>
-            </button>
-          );
-        })()}
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: isSelf ? 'flex-end' : 'flex-start', gap: 4 }}>
-          <div style={{ display: 'flex', alignItems: 'flex-end', gap: 4, flexDirection: isSelf ? 'row-reverse' : 'row' }}>
+        {msg.replyToId &&
+          (() => {
+            const replied = msg.replyToMessage ?? getReplyMessage(msg.replyToId) ?? null;
+            let replyText = '原消息已不在';
+            let replySender = '';
+            if (replied) {
+              replySender = replied.senderName ?? '';
+              if (replied.isRecalled) replyText = '消息已撤回';
+              else if (replied.type === 'image') replyText = '[图片]';
+              else if (replied.type === 'file') replyText = `[文件] ${replied.extra?.asset?.name ?? ''}`;
+              else if (replied.type === 'voice') replyText = '[语音]';
+              else replyText = replied.content.length > 40 ? `${replied.content.slice(0, 40)}…` : replied.content;
+            }
+            return (
+              <button
+                type="button"
+                onClick={() => {
+                  if (msg.replyToId) onScrollToMessage(msg.replyToId);
+                }}
+                style={{
+                  border: 'none',
+                  background: 'var(--semi-color-fill-1)',
+                  borderLeft: '3px solid var(--semi-color-primary)',
+                  padding: '4px 8px',
+                  borderRadius: 'var(--semi-border-radius-small)',
+                  marginBottom: 4,
+                  fontSize: 12,
+                  color: 'var(--semi-color-text-2)',
+                  cursor: replied ? 'pointer' : 'default',
+                  textAlign: 'left',
+                  display: 'block',
+                  width: '100%',
+                  maxWidth: '100%',
+                }}
+              >
+                {replySender && (
+                  <span style={{ fontWeight: 600, marginRight: 4, color: 'var(--semi-color-primary)' }}>
+                    {replySender}
+                  </span>
+                )}
+                <span>{replyText}</span>
+              </button>
+            );
+          })()}
+        <div
+          style={{ display: 'flex', flexDirection: 'column', alignItems: isSelf ? 'flex-end' : 'flex-start', gap: 4 }}
+        >
+          <div
+            style={{ display: 'flex', alignItems: 'flex-end', gap: 4, flexDirection: isSelf ? 'row-reverse' : 'row' }}
+          >
             <div style={{ display: 'flex', cursor: 'default' }}>
               {inlineEditing ? (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 6, minWidth: 220, maxWidth: 360 }}>
@@ -404,8 +504,10 @@ export const MessageBubble = memo(function MessageBubble({
                       value={inlineEditContent}
                       onChange={(e) => setInlineEditContent(e.target.value)}
                       onKeyDown={(e) => {
-                        if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleConfirmInlineEdit(); }
-                        else if (e.key === 'Escape') handleCancelInlineEdit();
+                        if (e.key === 'Enter' && !e.shiftKey) {
+                          e.preventDefault();
+                          handleConfirmInlineEdit();
+                        } else if (e.key === 'Escape') handleCancelInlineEdit();
                       }}
                       rows={Math.min(6, Math.max(2, inlineEditContent.split('\n').length))}
                       style={{
@@ -436,10 +538,7 @@ export const MessageBubble = memo(function MessageBubble({
                       gap: 6,
                     }}
                   >
-                    <Text
-                      type="quaternary"
-                      style={{ fontSize: 11, lineHeight: 1, userSelect: 'none' }}
-                    >
+                    <Text type="quaternary" style={{ fontSize: 11, lineHeight: 1, userSelect: 'none' }}>
                       Enter 保存 · Esc 取消
                     </Text>
                     <Button
@@ -482,7 +581,9 @@ export const MessageBubble = memo(function MessageBubble({
                   <Tooltip content="撤回（2分钟内有效）" position="top">
                     <div style={{ display: 'flex' }}>
                       <Button
-                        size="small" theme="borderless" type="tertiary"
+                        size="small"
+                        theme="borderless"
+                        type="tertiary"
                         icon={<RotateCcw size={12} />}
                         onClick={() => onRecall(msg)}
                         style={{ padding: '2px 4px', height: 'auto', minWidth: 'auto' }}
@@ -496,7 +597,15 @@ export const MessageBubble = memo(function MessageBubble({
         </div>
         {/* Reaction bar */}
         {(msg.reactions?.length ?? 0) > 0 && (
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 4, justifyContent: isSelf ? 'flex-end' : 'flex-start' }}>
+          <div
+            style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              gap: 4,
+              marginTop: 4,
+              justifyContent: isSelf ? 'flex-end' : 'flex-start',
+            }}
+          >
             {(msg.reactions ?? []).map((r) => {
               const reacted = currentUserId !== null && r.userIds.includes(currentUserId ?? 0);
               return (
@@ -506,15 +615,24 @@ export const MessageBubble = memo(function MessageBubble({
                   title={`${r.count} 人`}
                   onClick={() => onReaction?.(msg.id, r.emoji)}
                   style={{
-                    display: 'inline-flex', alignItems: 'center', gap: 3,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 3,
                     background: reacted ? 'var(--semi-color-primary-light-default)' : 'var(--semi-color-fill-1)',
                     border: reacted ? '1px solid var(--semi-color-primary)' : '1px solid var(--semi-color-border)',
-                    borderRadius: 'var(--semi-border-radius-large)', padding: '1px 7px', fontSize: 13, cursor: 'pointer',
+                    borderRadius: 'var(--semi-border-radius-large)',
+                    padding: '1px 7px',
+                    fontSize: 13,
+                    cursor: 'pointer',
                     lineHeight: 1.5,
                   }}
                 >
                   <span>{r.emoji}</span>
-                  <span style={{ fontSize: 11, color: reacted ? 'var(--semi-color-primary)' : 'var(--semi-color-text-2)' }}>{r.count}</span>
+                  <span
+                    style={{ fontSize: 11, color: reacted ? 'var(--semi-color-primary)' : 'var(--semi-color-text-2)' }}
+                  >
+                    {r.count}
+                  </span>
                 </button>
               );
             })}
@@ -523,11 +641,17 @@ export const MessageBubble = memo(function MessageBubble({
               title="添加表情回应"
               onClick={(e) => onPickReactionEmoji?.(msg.id, e)}
               style={{
-                display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-                width: 26, height: 26,
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                width: 26,
+                height: 26,
                 background: 'var(--semi-color-fill-0)',
                 border: '1px dashed var(--semi-color-border)',
-                borderRadius: 'var(--semi-border-radius-large)', cursor: 'pointer', fontSize: 14, color: 'var(--semi-color-text-3)',
+                borderRadius: 'var(--semi-border-radius-large)',
+                cursor: 'pointer',
+                fontSize: 14,
+                color: 'var(--semi-color-text-3)',
               }}
             >
               +
@@ -551,23 +675,43 @@ export const MessageBubble = memo(function MessageBubble({
             padding: '0 2px',
           }}
         >
-          {fullTimeStr}{msg.isEdited && <span style={{ marginLeft: 4, color: 'var(--semi-color-text-3)', fontStyle: 'italic' }}>已编辑</span>}
+          {fullTimeStr}
+          {msg.isEdited && (
+            <span style={{ marginLeft: 4, color: 'var(--semi-color-text-3)', fontStyle: 'italic' }}>已编辑</span>
+          )}
         </Text>
         {contextMenuPos && (
           <CursorContextDropdown
             point={contextMenuPos}
             contextKey={msg.id}
             onClose={() => setContextMenuPos(null)}
-            render={(
+            render={
               <Dropdown.Menu>
                 {!msg.isRecalled && (
-                  <div style={{ display: 'flex', gap: 4, padding: '4px 8px', borderBottom: '1px solid var(--semi-color-border)' }}>
+                  <div
+                    style={{
+                      display: 'flex',
+                      gap: 4,
+                      padding: '4px 8px',
+                      borderBottom: '1px solid var(--semi-color-border)',
+                    }}
+                  >
                     {['👍', '❤️', '😂', '😮', '😢', '👎'].map((emoji) => (
                       <button
                         key={emoji}
                         type="button"
-                        onClick={() => { onReaction?.(msg.id, emoji); setContextMenuPos(null); }}
-                        style={{ fontSize: 18, background: 'none', border: 'none', cursor: 'pointer', padding: '0 2px', lineHeight: 1 }}
+                        onClick={() => {
+                          onReaction?.(msg.id, emoji);
+                          setContextMenuPos(null);
+                        }}
+                        style={{
+                          fontSize: 18,
+                          background: 'none',
+                          border: 'none',
+                          cursor: 'pointer',
+                          padding: '0 2px',
+                          lineHeight: 1,
+                        }}
                       >
                         {emoji}
                       </button>
@@ -576,14 +720,20 @@ export const MessageBubble = memo(function MessageBubble({
                 )}
                 <Dropdown.Item
                   icon={<CornerDownLeft size={12} />}
-                  onClick={() => { onReply(msg); setContextMenuPos(null); }}
+                  onClick={() => {
+                    onReply(msg);
+                    setContextMenuPos(null);
+                  }}
                 >
                   回复
                 </Dropdown.Item>
                 {isSelf && canRecall && !msg.isRecalled && (
                   <Dropdown.Item
                     icon={<RotateCcw size={12} />}
-                    onClick={() => { onRecall(msg); setContextMenuPos(null); }}
+                    onClick={() => {
+                      onRecall(msg);
+                      setContextMenuPos(null);
+                    }}
                   >
                     撤回
                   </Dropdown.Item>
@@ -591,7 +741,10 @@ export const MessageBubble = memo(function MessageBubble({
                 {canEdit && (
                   <Dropdown.Item
                     icon={<Pencil size={12} />}
-                    onClick={() => { handleStartInlineEdit(); setContextMenuPos(null); }}
+                    onClick={() => {
+                      handleStartInlineEdit();
+                      setContextMenuPos(null);
+                    }}
                   >
                     编辑
                   </Dropdown.Item>
@@ -599,7 +752,10 @@ export const MessageBubble = memo(function MessageBubble({
                 {msg.type === 'text' && (
                   <Dropdown.Item
                     icon={<Copy size={12} />}
-                    onClick={() => { void handleCopyText(); setContextMenuPos(null); }}
+                    onClick={() => {
+                      void handleCopyText();
+                      setContextMenuPos(null);
+                    }}
                   >
                     复制
                   </Dropdown.Item>
@@ -607,7 +763,10 @@ export const MessageBubble = memo(function MessageBubble({
                 {msg.type === 'image' && (
                   <Dropdown.Item
                     icon={<Copy size={12} />}
-                    onClick={() => { void handleCopyImage(); setContextMenuPos(null); }}
+                    onClick={() => {
+                      void handleCopyImage();
+                      setContextMenuPos(null);
+                    }}
                   >
                     复制
                   </Dropdown.Item>
@@ -615,7 +774,10 @@ export const MessageBubble = memo(function MessageBubble({
                 {msg.type === 'image' && !msg.isRecalled && onSaveAsEmoji && (
                   <Dropdown.Item
                     icon={<SmilePlus size={12} />}
-                    onClick={() => { onSaveAsEmoji(msg); setContextMenuPos(null); }}
+                    onClick={() => {
+                      onSaveAsEmoji(msg);
+                      setContextMenuPos(null);
+                    }}
                   >
                     收藏为表情
                   </Dropdown.Item>
@@ -623,7 +785,10 @@ export const MessageBubble = memo(function MessageBubble({
                 {msg.type === 'file' && (
                   <Dropdown.Item
                     icon={<Copy size={12} />}
-                    onClick={() => { void handleCopyFile(); setContextMenuPos(null); }}
+                    onClick={() => {
+                      void handleCopyFile();
+                      setContextMenuPos(null);
+                    }}
                   >
                     复制
                   </Dropdown.Item>
@@ -644,14 +809,20 @@ export const MessageBubble = memo(function MessageBubble({
                 )}
                 <Dropdown.Item
                   icon={<Bookmark size={12} />}
-                  onClick={() => { onToggleFavorite(msg); setContextMenuPos(null); }}
+                  onClick={() => {
+                    onToggleFavorite(msg);
+                    setContextMenuPos(null);
+                  }}
                 >
                   {msg.extra?.isFavorited ? '取消收藏' : '收藏'}
                 </Dropdown.Item>
                 {canPin && (
                   <Dropdown.Item
                     icon={<Pin size={12} />}
-                    onClick={() => { onTogglePin(msg); setContextMenuPos(null); }}
+                    onClick={() => {
+                      onTogglePin(msg);
+                      setContextMenuPos(null);
+                    }}
                   >
                     {msg.extra?.isPinned ? '取消置顶消息' : '置顶消息'}
                   </Dropdown.Item>
@@ -672,7 +843,10 @@ export const MessageBubble = memo(function MessageBubble({
                 {!msg.isRecalled && (
                   <Dropdown.Item
                     icon={<Forward size={12} />}
-                    onClick={() => { onForwardSingle?.(msg); setContextMenuPos(null); }}
+                    onClick={() => {
+                      onForwardSingle?.(msg);
+                      setContextMenuPos(null);
+                    }}
                   >
                     转发
                   </Dropdown.Item>
@@ -680,13 +854,16 @@ export const MessageBubble = memo(function MessageBubble({
                 {!msg.isRecalled && (
                   <Dropdown.Item
                     icon={<CheckSquare size={12} />}
-                    onClick={() => { onToggleSelect?.(msg); setContextMenuPos(null); }}
+                    onClick={() => {
+                      onToggleSelect?.(msg);
+                      setContextMenuPos(null);
+                    }}
                   >
                     多选
                   </Dropdown.Item>
                 )}
               </Dropdown.Menu>
-            )}
+            }
           />
         )}
         {deleteConfirmPos && (
@@ -695,10 +872,22 @@ export const MessageBubble = memo(function MessageBubble({
             content="删除后不可恢复"
             trigger="custom"
             visible={Boolean(deleteConfirmPos)}
-            onConfirm={() => { onDeleteMessage?.(msg); setDeleteConfirmPos(null); }}
+            onConfirm={() => {
+              onDeleteMessage?.(msg);
+              setDeleteConfirmPos(null);
+            }}
             onCancel={() => setDeleteConfirmPos(null)}
           >
-            <span style={{ position: 'fixed', left: deleteConfirmPos.x, top: deleteConfirmPos.y, pointerEvents: 'none', width: 1, height: 1 }} />
+            <span
+              style={{
+                position: 'fixed',
+                left: deleteConfirmPos.x,
+                top: deleteConfirmPos.y,
+                pointerEvents: 'none',
+                width: 1,
+                height: 1,
+              }}
+            />
           </Popconfirm>
         )}
       </div>

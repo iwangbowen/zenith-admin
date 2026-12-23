@@ -20,7 +20,9 @@ import {
   restoreSettings,
 } from '../../lib/settings';
 import { lazyService } from '../../lib/lazy-service';
-const { listSettingsVersions, getSettingsVersion, compareSettingsVersions, previewSettingsRestore } = lazyService(() => import('../../services/platform/settings-history.service'));
+const { listSettingsVersions, getSettingsVersion, compareSettingsVersions, previewSettingsRestore } = lazyService(
+  () => import('../../services/platform/settings-history.service'),
+);
 
 const settingsRoutes = new OpenAPIHono({ defaultHook: validationHook });
 
@@ -44,7 +46,16 @@ const meRoute = defineContractRoute(settingsContract.me, {
  * 响应形状由 `lib/settings` 单一代码路径产出，并由 `settings.test.ts` / 路由测试在运行期校验。
  */
 type WideGetOp = Operation<'get', string, undefined, undefined, undefined, z.ZodType<unknown>, 'json', undefined>;
-type WideUpdateOp = Operation<'put', string, undefined, undefined, z.ZodType<{ baseToken: string; overrides: Record<string, unknown>; note?: string }>, z.ZodType<unknown>, 'json', undefined>;
+type WideUpdateOp = Operation<
+  'put',
+  string,
+  undefined,
+  undefined,
+  z.ZodType<{ baseToken: string; overrides: Record<string, unknown>; note?: string }>,
+  z.ZodType<unknown>,
+  'json',
+  undefined
+>;
 
 function moduleRoutes(module: SettingsModuleKey) {
   const getOp = settingsGetOp(module) as unknown as WideGetOp;
@@ -69,11 +80,37 @@ for (const module of SETTINGS_MODULE_KEYS) {
   const history = settingsHistoryOps(module);
   const router = new OpenAPIHono({ defaultHook: validationHook });
   router.openapiRoutes([
-    defineContractRoute(history.list, { handler: async (c) => c.json(okBody(await listSettingsVersions(module, c.get('user'), c.req.valid('query'))), 200) }),
-    defineContractRoute(history.compare, { handler: async (c) => c.json(okBody(await compareSettingsVersions(module, c.get('user'), c.req.valid('query'))), 200) }),
-    defineContractRoute(history.detail, { handler: async (c) => c.json(okBody(await getSettingsVersion(module, c.get('user'), c.req.valid('param').version)), 200) }),
-    defineContractRoute(history.preview, { handler: async (c) => c.json(okBody(await previewSettingsRestore(module, c.get('user'), c.req.valid('param').version, c.req.valid('json'))), 200) }),
-    defineContractRoute(history.restore, { handler: async (c) => c.json(okBody(await restoreSettings(module, c.get('user'), c.req.valid('param').version, c.req.valid('json')), '设置版本已恢复'), 200) }),
+    defineContractRoute(history.list, {
+      handler: async (c) =>
+        c.json(okBody(await listSettingsVersions(module, c.get('user'), c.req.valid('query'))), 200),
+    }),
+    defineContractRoute(history.compare, {
+      handler: async (c) =>
+        c.json(okBody(await compareSettingsVersions(module, c.get('user'), c.req.valid('query'))), 200),
+    }),
+    defineContractRoute(history.detail, {
+      handler: async (c) =>
+        c.json(okBody(await getSettingsVersion(module, c.get('user'), c.req.valid('param').version)), 200),
+    }),
+    defineContractRoute(history.preview, {
+      handler: async (c) =>
+        c.json(
+          okBody(
+            await previewSettingsRestore(module, c.get('user'), c.req.valid('param').version, c.req.valid('json')),
+          ),
+          200,
+        ),
+    }),
+    defineContractRoute(history.restore, {
+      handler: async (c) =>
+        c.json(
+          okBody(
+            await restoreSettings(module, c.get('user'), c.req.valid('param').version, c.req.valid('json')),
+            '设置版本已恢复',
+          ),
+          200,
+        ),
+    }),
   ] as const);
   settingsRoutes.route(history.basePath.slice(settingsContract.basePath.length), router);
 }

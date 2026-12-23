@@ -36,7 +36,12 @@ import { getSettings } from '../../lib/settings';
 import { getCreateTenantId, tenantCondition } from '../../lib/tenant';
 import { buildWhere, keywordCondition, nullableEq, withPagination } from '../../lib/where-helpers';
 import { listBusinessFiles, saveBusinessFiles } from '../files/business-files.service';
-import { wikiDeletedDocVisibilityCondition, wikiDocStatusVisibilityCondition, wikiInheritedTenantCondition, wikiSpaceAccessCondition } from './access';
+import {
+  wikiDeletedDocVisibilityCondition,
+  wikiDocStatusVisibilityCondition,
+  wikiInheritedTenantCondition,
+  wikiSpaceAccessCondition,
+} from './access';
 import { notifyWikiDocPublished, notifyWikiDocReviewed } from './notifications.service';
 import { removeWikiDocFromAiKb, syncPublishedWikiDocToAiKb } from './ai-sync.service';
 import { ensureSpaceRole, getMySpaceRole, spaceRoleAtLeast } from './spaces.service';
@@ -45,15 +50,35 @@ import { buildTree } from '@zenith/shared/core';
 import { resolveUserNames } from '../../lib/user-nicknames';
 import { wikiDocListColumns, type WikiDocListRow } from './wiki-doc-columns';
 
-export { subscribeWikiDoc, confirmWikiDocRead, getWikiDocReadReceipts, listWikiDocReviewRecords, listMyProcessedReviews, listWikiDocVersions, getWikiDocVersion } from './wiki-doc-versions.service';
+export {
+  subscribeWikiDoc,
+  confirmWikiDocRead,
+  getWikiDocReadReceipts,
+  listWikiDocReviewRecords,
+  listMyProcessedReviews,
+  listWikiDocVersions,
+  getWikiDocVersion,
+} from './wiki-doc-versions.service';
 
 // ─── 数据映射 ─────────────────────────────────────────────────────────────────
 
 /** 文档行投影：实体去掉关联 / 视角字段（标签、作者名、收藏与阅读状态等由各查询按需拼装） */
 const wikiDocRowSchema = wikiDocSchema.omit({
-  spaceName: true, content: true, ownerName: true, tags: true, tagIds: true, authorName: true, attachments: true,
-  snippet: true, favorited: true, favoriteCount: true, commentCount: true, commentsEnabled: true, subscribed: true,
-  readConfirmed: true, readReceiptCount: true,
+  spaceName: true,
+  content: true,
+  ownerName: true,
+  tags: true,
+  tagIds: true,
+  authorName: true,
+  attachments: true,
+  snippet: true,
+  favorited: true,
+  favoriteCount: true,
+  commentCount: true,
+  commentsEnabled: true,
+  subscribed: true,
+  readConfirmed: true,
+  readReceiptCount: true,
 });
 
 export function mapWikiDoc(row: WikiDocListRow) {
@@ -81,12 +106,12 @@ function buildWikiDocWhere(q: WikiDocWhereInput) {
     q.mine ? eq(wikiDocs.createdBy, currentUserId()) : undefined,
     q.submitted
       ? inArray(
-        wikiDocs.id,
-        db.select({ id: wikiReviewRecords.docId }).from(wikiReviewRecords).where(buildWhere(
-          eq(wikiReviewRecords.actorId, currentUserId()),
-          eq(wikiReviewRecords.action, 'submit'),
-        )),
-      )
+          wikiDocs.id,
+          db
+            .select({ id: wikiReviewRecords.docId })
+            .from(wikiReviewRecords)
+            .where(buildWhere(eq(wikiReviewRecords.actorId, currentUserId()), eq(wikiReviewRecords.action, 'submit'))),
+        )
       : undefined,
     // 归档文档默认从所有读取口隐藏，仅治理页显式查询
     q.id === undefined ? eq(wikiDocs.isArchived, q.archived ?? false) : undefined,
@@ -102,15 +127,17 @@ async function attachDocExtras(rows: WikiDocListRow[], opts: { spaceName?: boole
   if (ids.length === 0) return [];
 
   const [tagRows, authorMap, spaceRows] = await Promise.all([
-    db.select({ docId: wikiDocTags.docId, id: wikiTags.id, name: wikiTags.name, color: wikiTags.color })
+    db
+      .select({ docId: wikiDocTags.docId, id: wikiTags.id, name: wikiTags.name, color: wikiTags.color })
       .from(wikiDocTags)
       .innerJoin(wikiTags, eq(wikiDocTags.tagId, wikiTags.id))
       .where(inArray(wikiDocTags.docId, ids)),
     resolveUserNames(rows.flatMap((r) => [r.createdBy, r.ownerId])),
     opts.spaceName
-      ? db.select({ id: wikiSpaces.id, name: wikiSpaces.name })
-        .from(wikiSpaces)
-        .where(inArray(wikiSpaces.id, [...new Set(rows.map((r) => r.spaceId))]))
+      ? db
+          .select({ id: wikiSpaces.id, name: wikiSpaces.name })
+          .from(wikiSpaces)
+          .where(inArray(wikiSpaces.id, [...new Set(rows.map((r) => r.spaceId))]))
       : Promise.resolve([]),
   ]);
 
@@ -140,7 +167,10 @@ export async function listWikiDocs(q: WikiDocListQuery) {
   if (q.tagId !== undefined) {
     where = and(
       where,
-      inArray(wikiDocs.id, db.select({ id: wikiDocTags.docId }).from(wikiDocTags).where(eq(wikiDocTags.tagId, q.tagId))),
+      inArray(
+        wikiDocs.id,
+        db.select({ id: wikiDocTags.docId }).from(wikiDocTags).where(eq(wikiDocTags.tagId, q.tagId)),
+      ),
     );
   }
 
@@ -148,17 +178,33 @@ export async function listWikiDocs(q: WikiDocListQuery) {
     page,
     pageSize,
     count: () => db.$count(wikiDocs, where),
-    rows: async () => attachDocExtras(await withPagination(
-      db.select(wikiDocListColumns).from(wikiDocs).where(where)
-        .orderBy(...listOrderBy(q.sortBy ? wikiDocs[q.sortBy] : undefined, q.sortOrder, [desc(wikiDocs.isPinned), asc(wikiDocs.sort), desc(wikiDocs.updatedAt)])).$dynamic(),
-      page,
-      pageSize,
-    ), { spaceName: true }),
+    rows: async () =>
+      attachDocExtras(
+        await withPagination(
+          db
+            .select(wikiDocListColumns)
+            .from(wikiDocs)
+            .where(where)
+            .orderBy(
+              ...listOrderBy(q.sortBy ? wikiDocs[q.sortBy] : undefined, q.sortOrder, [
+                desc(wikiDocs.isPinned),
+                asc(wikiDocs.sort),
+                desc(wikiDocs.updatedAt),
+              ]),
+            )
+            .$dynamic(),
+          page,
+          pageSize,
+        ),
+        { spaceName: true },
+      ),
   });
 }
 
 export async function ensureWikiDocExists(id: number, opts: { allowDeleted?: boolean } = {}) {
-  const [row] = await db.select().from(wikiDocs)
+  const [row] = await db
+    .select()
+    .from(wikiDocs)
     .where(buildWhere(eq(wikiDocs.id, id), tenantCondition(wikiDocs, currentUser())))
     .limit(1);
   const doc = requireRow(row, '文档不存在');
@@ -228,26 +274,38 @@ export async function getWikiDocTree(spaceId: number): Promise<WikiDocTreeNode[]
   if (!role) throw new HTTPException(403, { message: '没有该知识空间的访问权限' });
 
   const canSeeAll = spaceRoleAtLeast(role, 'editor');
-  const rows = await db.select({
-    id: wikiDocs.id,
-    parentId: wikiDocs.parentId,
-    title: wikiDocs.title,
-    status: wikiDocs.status,
-    isPinned: wikiDocs.isPinned,
-    sort: wikiDocs.sort,
-    createdBy: wikiDocs.createdBy,
-  }).from(wikiDocs)
-    .where(buildWhere(
-      eq(wikiDocs.spaceId, spaceId),
-      isNull(wikiDocs.deletedAt),
-      eq(wikiDocs.isArchived, false),
-      canSeeAll ? undefined : sql`(${wikiDocs.status} = 'published' or ${wikiDocs.createdBy} = ${currentUserId()})`,
-    ))
+  const rows = await db
+    .select({
+      id: wikiDocs.id,
+      parentId: wikiDocs.parentId,
+      title: wikiDocs.title,
+      status: wikiDocs.status,
+      isPinned: wikiDocs.isPinned,
+      sort: wikiDocs.sort,
+      createdBy: wikiDocs.createdBy,
+    })
+    .from(wikiDocs)
+    .where(
+      buildWhere(
+        eq(wikiDocs.spaceId, spaceId),
+        isNull(wikiDocs.deletedAt),
+        eq(wikiDocs.isArchived, false),
+        canSeeAll ? undefined : sql`(${wikiDocs.status} = 'published' or ${wikiDocs.createdBy} = ${currentUserId()})`,
+      ),
+    )
     .orderBy(desc(wikiDocs.isPinned), asc(wikiDocs.sort), asc(wikiDocs.id));
 
   // 父节点被过滤掉（未发布等）时提升为根节点，保证子文档可达
   return buildTree<WikiDocTreeNode>(
-    rows.map((r) => ({ id: r.id, parentId: r.parentId ?? null, title: r.title, status: r.status, isPinned: r.isPinned, sort: r.sort, createdBy: r.createdBy ?? null })),
+    rows.map((r) => ({
+      id: r.id,
+      parentId: r.parentId ?? null,
+      title: r.title,
+      status: r.status,
+      isPinned: r.isPinned,
+      sort: r.sort,
+      createdBy: r.createdBy ?? null,
+    })),
     { keepEmptyChildren: true },
   );
 }
@@ -258,7 +316,9 @@ export async function getWikiDocTree(spaceId: number): Promise<WikiDocTreeNode[]
 async function setWikiDocTags(executor: DbExecutor, docId: number, tagIds: number[]) {
   const uniqueIds = [...new Set(tagIds)];
   if (uniqueIds.length > 0) {
-    const visible = await executor.select({ id: wikiTags.id }).from(wikiTags)
+    const visible = await executor
+      .select({ id: wikiTags.id })
+      .from(wikiTags)
       .where(buildWhere(inArray(wikiTags.id, uniqueIds), wikiInheritedTenantCondition(wikiTags.tenantId)));
     if (visible.length !== uniqueIds.length) {
       throw new HTTPException(400, { message: '标签不存在或无权使用' });
@@ -272,7 +332,8 @@ async function setWikiDocTags(executor: DbExecutor, docId: number, tagIds: numbe
 
 async function ensureParentValid(spaceId: number, parentId: number | null | undefined, selfId?: number) {
   if (!parentId) return;
-  const [parent] = await db.select({ id: wikiDocs.id, spaceId: wikiDocs.spaceId, parentId: wikiDocs.parentId })
+  const [parent] = await db
+    .select({ id: wikiDocs.id, spaceId: wikiDocs.spaceId, parentId: wikiDocs.parentId })
     .from(wikiDocs)
     .where(buildWhere(eq(wikiDocs.id, parentId), isNull(wikiDocs.deletedAt), eq(wikiDocs.isArchived, false)))
     .limit(1);
@@ -287,8 +348,11 @@ async function ensureParentValid(spaceId: number, parentId: number | null | unde
     if (cursor === selfId) throw new HTTPException(400, { message: '不能把文档移动到自己的子层级下' });
     if (seen.has(cursor)) break;
     seen.add(cursor);
-    const [row]: { parentId: number | null }[] = await db.select({ parentId: wikiDocs.parentId })
-      .from(wikiDocs).where(eq(wikiDocs.id, cursor)).limit(1);
+    const [row]: { parentId: number | null }[] = await db
+      .select({ parentId: wikiDocs.parentId })
+      .from(wikiDocs)
+      .where(eq(wikiDocs.id, cursor))
+      .limit(1);
     cursor = row?.parentId ?? null;
   }
 }
@@ -303,17 +367,20 @@ export async function createWikiDoc(data: CreateWikiDocInput) {
   const row = await db.transaction(async (tx) => {
     // 新文档追加到目标层级末尾，保持手工排序不被打乱
     const sort = await nextWikiDocSort(tx, data.spaceId, data.parentId);
-    const [created] = await tx.insert(wikiDocs).values({
-      spaceId: data.spaceId,
-      parentId: data.parentId ?? null,
-      title: data.title,
-      summary: data.summary ?? null,
-      content: data.content,
-      sort,
-      requireReadReceipt: data.requireReadReceipt,
-      ownerId: currentUserId(),
-      tenantId: getCreateTenantId(currentUser()),
-    }).returning();
+    const [created] = await tx
+      .insert(wikiDocs)
+      .values({
+        spaceId: data.spaceId,
+        parentId: data.parentId ?? null,
+        title: data.title,
+        summary: data.summary ?? null,
+        content: data.content,
+        sort,
+        requireReadReceipt: data.requireReadReceipt,
+        ownerId: currentUserId(),
+        tenantId: getCreateTenantId(currentUser()),
+      })
+      .returning();
     await setWikiDocTags(tx, created.id, data.tagIds);
     if (data.fileIds.length > 0) await saveBusinessFiles(tx, 'wiki_doc', created.id, data.fileIds);
     await tx.insert(wikiDocVersions).values({
@@ -348,7 +415,11 @@ export async function updateWikiDoc(id: number, data: UpdateWikiDocInput) {
     throw new HTTPException(400, { message: '已归档文档不可编辑，请先取消归档' });
   }
   // 正文上限仅在内容变更时校验：存量超限文档标题/标签等其他编辑不被误拦
-  if (data.content !== undefined && data.content.length > WIKI_DOC_CONTENT_MAX_CHARS && data.content !== before.content) {
+  if (
+    data.content !== undefined &&
+    data.content.length > WIKI_DOC_CONTENT_MAX_CHARS &&
+    data.content !== before.content
+  ) {
     throw new HTTPException(400, { message: `正文不能超过 ${WIKI_DOC_CONTENT_MAX_CHARS} 字符` });
   }
   // 乐观锁：前端携带其加载时的 revision，不一致说明已被他人修改
@@ -380,19 +451,23 @@ export async function updateWikiDoc(id: number, data: UpdateWikiDocInput) {
     const versionChanged = lockedContentChanged || lockedTitleChanged;
     const nextVersion = versionChanged ? current.currentVersion + 1 : current.currentVersion;
     // 标题/摘要/正文任一变更，已发布文档都回草稿需重新审核（标签等元数据变更不降级）
-    const downgrade = (lockedContentChanged || lockedTitleChanged || lockedSummaryChanged) && current.status === 'published';
+    const downgrade =
+      (lockedContentChanged || lockedTitleChanged || lockedSummaryChanged) && current.status === 'published';
 
-    await tx.update(wikiDocs).set({
-      ...(data.title !== undefined ? { title: data.title } : {}),
-      ...(data.summary !== undefined ? { summary: data.summary } : {}),
-      ...(data.content !== undefined ? { content: data.content } : {}),
-      ...(data.sort !== undefined ? { sort: data.sort } : {}),
-      ...(data.isPinned !== undefined ? { isPinned: data.isPinned } : {}),
-      ...(data.requireReadReceipt !== undefined ? { requireReadReceipt: data.requireReadReceipt } : {}),
-      currentVersion: nextVersion,
-      revision: sql`${wikiDocs.revision} + 1`,
-      ...(downgrade ? { status: 'draft' as const } : {}),
-    }).where(eq(wikiDocs.id, id));
+    await tx
+      .update(wikiDocs)
+      .set({
+        ...(data.title !== undefined ? { title: data.title } : {}),
+        ...(data.summary !== undefined ? { summary: data.summary } : {}),
+        ...(data.content !== undefined ? { content: data.content } : {}),
+        ...(data.sort !== undefined ? { sort: data.sort } : {}),
+        ...(data.isPinned !== undefined ? { isPinned: data.isPinned } : {}),
+        ...(data.requireReadReceipt !== undefined ? { requireReadReceipt: data.requireReadReceipt } : {}),
+        currentVersion: nextVersion,
+        revision: sql`${wikiDocs.revision} + 1`,
+        ...(downgrade ? { status: 'draft' as const } : {}),
+      })
+      .where(eq(wikiDocs.id, id));
 
     if (data.tagIds !== undefined) await setWikiDocTags(tx, id, data.tagIds);
     if (data.fileIds !== undefined) await saveBusinessFiles(tx, 'wiki_doc', id, data.fileIds);
@@ -408,7 +483,8 @@ export async function updateWikiDoc(id: number, data: UpdateWikiDocInput) {
     }
   });
   // 已发布文档被打回草稿后，移除 AI 知识库中的旧副本
-  if ((contentChanged || titleChanged || summaryChanged) && before.status === 'published') await removeWikiDocFromAiKb(id);
+  if ((contentChanged || titleChanged || summaryChanged) && before.status === 'published')
+    await removeWikiDocFromAiKb(id);
   return getWikiDoc(id);
 }
 
@@ -423,8 +499,12 @@ export async function moveWikiDoc(id: number, data: MoveWikiDocInput) {
   await db.transaction(async (tx) => {
     // 按 id 序锁住文档与目标父节点（防死锁），事务内复验父链杜绝并发成环
     const lockIds = [...new Set([id, ...(data.parentId ? [data.parentId] : [])])].sort((a, b) => a - b);
-    await tx.select({ id: wikiDocs.id }).from(wikiDocs)
-      .where(inArray(wikiDocs.id, lockIds)).orderBy(asc(wikiDocs.id)).for('update');
+    await tx
+      .select({ id: wikiDocs.id })
+      .from(wikiDocs)
+      .where(inArray(wikiDocs.id, lockIds))
+      .orderBy(asc(wikiDocs.id))
+      .for('update');
     if (data.parentId) {
       const chainSeen = new Set<number>();
       let cursor: number | null = data.parentId;
@@ -432,25 +512,32 @@ export async function moveWikiDoc(id: number, data: MoveWikiDocInput) {
         if (cursor === id) throw new HTTPException(400, { message: '不能把文档移动到自己的子层级下' });
         if (chainSeen.has(cursor)) throw new HTTPException(400, { message: '父文档层级异常（存在循环引用）' });
         chainSeen.add(cursor);
-        const [ancestor] = await tx.select({ parentId: wikiDocs.parentId }).from(wikiDocs)
-          .where(eq(wikiDocs.id, cursor)).limit(1);
+        const [ancestor] = await tx
+          .select({ parentId: wikiDocs.parentId })
+          .from(wikiDocs)
+          .where(eq(wikiDocs.id, cursor))
+          .limit(1);
         cursor = ancestor?.parentId ?? null;
       }
     }
     // 目标层级兄弟（不含自身；排除回收站与归档，与拖拽方看到的树一致），按展示序取出
-    const siblings = await tx.select({
-      id: wikiDocs.id,
-      sort: wikiDocs.sort,
-      updatedAt: wikiDocs.updatedAt,
-      updatedBy: wikiDocs.updatedBy,
-    }).from(wikiDocs)
-      .where(buildWhere(
-        eq(wikiDocs.spaceId, row.spaceId),
-        nullableEq(wikiDocs.parentId, data.parentId),
-        isNull(wikiDocs.deletedAt),
-        eq(wikiDocs.isArchived, false),
-        ne(wikiDocs.id, id),
-      ))
+    const siblings = await tx
+      .select({
+        id: wikiDocs.id,
+        sort: wikiDocs.sort,
+        updatedAt: wikiDocs.updatedAt,
+        updatedBy: wikiDocs.updatedBy,
+      })
+      .from(wikiDocs)
+      .where(
+        buildWhere(
+          eq(wikiDocs.spaceId, row.spaceId),
+          nullableEq(wikiDocs.parentId, data.parentId),
+          isNull(wikiDocs.deletedAt),
+          eq(wikiDocs.isArchived, false),
+          ne(wikiDocs.id, id),
+        ),
+      )
       .orderBy(desc(wikiDocs.isPinned), asc(wikiDocs.sort), asc(wikiDocs.id));
 
     const ordered = siblings.map((s) => s.id);
@@ -459,14 +546,18 @@ export async function moveWikiDoc(id: number, data: MoveWikiDocInput) {
 
     for (const [position, docId] of ordered.entries()) {
       if (docId === id) {
-        await tx.update(wikiDocs).set({ parentId: data.parentId, sort: position, revision: sql`${wikiDocs.revision} + 1` }).where(eq(wikiDocs.id, id));
+        await tx
+          .update(wikiDocs)
+          .set({ parentId: data.parentId, sort: position, revision: sql`${wikiDocs.revision} + 1` })
+          .where(eq(wikiDocs.id, id));
         continue;
       }
       const sibling = siblings.find((s) => s.id === docId)!;
       if (sibling.sort === position) continue;
       // 兄弟文档只是让位重排，不算内容变更：显式回填原 updatedAt/updatedBy，
       // 覆盖 $onUpdate 与审计代理的自动注入，避免「更新于」被批量刷新
-      await tx.update(wikiDocs)
+      await tx
+        .update(wikiDocs)
         .set({ sort: position, updatedAt: sibling.updatedAt, updatedBy: sibling.updatedBy })
         .where(eq(wikiDocs.id, docId));
     }
@@ -491,18 +582,34 @@ export async function submitWikiDoc(id: number) {
     : { status: 'published' as const, rejectReason: null, publishedAt: new Date() };
   await db.transaction(async (tx) => {
     // 条件更新：期望状态 + revision 双守卫，0 行即并发已流转
-    const [updated] = await tx.update(wikiDocs)
+    const [updated] = await tx
+      .update(wikiDocs)
       .set({ ...next, revision: sql`${wikiDocs.revision} + 1` })
-      .where(and(eq(wikiDocs.id, id), inArray(wikiDocs.status, ['draft', 'rejected']), eq(wikiDocs.revision, row.revision), isNull(wikiDocs.deletedAt), eq(wikiDocs.isArchived, false)))
+      .where(
+        and(
+          eq(wikiDocs.id, id),
+          inArray(wikiDocs.status, ['draft', 'rejected']),
+          eq(wikiDocs.revision, row.revision),
+          isNull(wikiDocs.deletedAt),
+          eq(wikiDocs.isArchived, false),
+        ),
+      )
       .returning({ id: wikiDocs.id });
     if (!updated) throw new HTTPException(409, { message: '文档状态已变更，请刷新后重试' });
     await tx.insert(wikiReviewRecords).values({
-      docId: id, version: row.currentVersion, action: 'submit', actorId: currentUserId(),
+      docId: id,
+      version: row.currentVersion,
+      action: 'submit',
+      actorId: currentUserId(),
     });
     if (next.status === 'published') {
       // 审批关闭：提交即发布，补一条自动通过记录使时间线完整
       await tx.insert(wikiReviewRecords).values({
-        docId: id, version: row.currentVersion, action: 'approve', actorId: currentUserId(), reason: '审批未开启，提交即发布',
+        docId: id,
+        version: row.currentVersion,
+        action: 'approve',
+        actorId: currentUserId(),
+        reason: '审批未开启，提交即发布',
       });
     }
   });
@@ -519,21 +626,36 @@ export async function withdrawWikiDoc(id: number) {
   if (row.isArchived) throw new HTTPException(400, { message: '已归档文档不可撤回' });
   if (row.status !== 'pending') throw new HTTPException(400, { message: '只有待审核的文档可以撤回' });
   // 停用空间冻结写口的例外：提交人撤回自有待审在停用期仍放行（仅退出审核、不产生新发布）
-  const [lastSubmit] = await db.select({ actorId: wikiReviewRecords.actorId }).from(wikiReviewRecords)
+  const [lastSubmit] = await db
+    .select({ actorId: wikiReviewRecords.actorId })
+    .from(wikiReviewRecords)
     .where(and(eq(wikiReviewRecords.docId, id), eq(wikiReviewRecords.action, 'submit')))
-    .orderBy(desc(wikiReviewRecords.id)).limit(1);
+    .orderBy(desc(wikiReviewRecords.id))
+    .limit(1);
   const submitterId = lastSubmit?.actorId ?? row.createdBy;
   if (submitterId !== currentUserId() && !isSuperAdmin()) {
     throw new HTTPException(403, { message: '只有提交人可以撤回审核' });
   }
   await db.transaction(async (tx) => {
-    const [updated] = await tx.update(wikiDocs)
+    const [updated] = await tx
+      .update(wikiDocs)
       .set({ status: 'draft', revision: sql`${wikiDocs.revision} + 1` })
-      .where(and(eq(wikiDocs.id, id), eq(wikiDocs.status, 'pending'), eq(wikiDocs.revision, row.revision), eq(wikiDocs.isArchived, false), isNull(wikiDocs.deletedAt)))
+      .where(
+        and(
+          eq(wikiDocs.id, id),
+          eq(wikiDocs.status, 'pending'),
+          eq(wikiDocs.revision, row.revision),
+          eq(wikiDocs.isArchived, false),
+          isNull(wikiDocs.deletedAt),
+        ),
+      )
       .returning({ id: wikiDocs.id });
     if (!updated) throw new HTTPException(409, { message: '文档状态已变更，请刷新后重试' });
     await tx.insert(wikiReviewRecords).values({
-      docId: id, version: row.currentVersion, action: 'withdraw', actorId: currentUserId(),
+      docId: id,
+      version: row.currentVersion,
+      action: 'withdraw',
+      actorId: currentUserId(),
     });
   });
   return getWikiDoc(id);
@@ -545,9 +667,12 @@ async function assertCanReview(row: WikiDocRow) {
   if (row.isArchived) throw new HTTPException(400, { message: '已归档文档不可审核' });
   if (isSuperAdmin()) return;
   const me = currentUserId();
-  const [lastSubmit] = await db.select({ actorId: wikiReviewRecords.actorId }).from(wikiReviewRecords)
+  const [lastSubmit] = await db
+    .select({ actorId: wikiReviewRecords.actorId })
+    .from(wikiReviewRecords)
     .where(and(eq(wikiReviewRecords.docId, row.id), eq(wikiReviewRecords.action, 'submit')))
-    .orderBy(desc(wikiReviewRecords.id)).limit(1);
+    .orderBy(desc(wikiReviewRecords.id))
+    .limit(1);
   if (row.createdBy === me || row.updatedBy === me || lastSubmit?.actorId === me) {
     throw new HTTPException(403, { message: '不能审核自己提交的文档' });
   }
@@ -560,13 +685,25 @@ export async function reviewWikiDoc(id: number, data: ReviewWikiDocInput) {
   if (row.status !== 'pending') throw new HTTPException(400, { message: '只有待审核的文档可以审核' });
   setAuditBefore(mapWikiDoc(row));
 
-  const next = data.action === 'approve'
-    ? { status: 'published' as const, rejectReason: null, publishedAt: new Date() }
-    : { status: 'rejected' as const, rejectReason: data.reason ?? null };
+  const next =
+    data.action === 'approve'
+      ? { status: 'published' as const, rejectReason: null, publishedAt: new Date() }
+      : { status: 'rejected' as const, rejectReason: data.reason ?? null };
   await db.transaction(async (tx) => {
     // 条件更新：状态在校验后被并发撤回/流转时不覆盖，0 行即冲突
-    const [updated] = await tx.update(wikiDocs).set({ ...next, revision: sql`${wikiDocs.revision} + 1` })
-      .where(and(eq(wikiDocs.id, id), eq(wikiDocs.status, 'pending'), eq(wikiDocs.revision, row.revision), eq(wikiDocs.isArchived, false), isNull(wikiDocs.deletedAt))).returning({ id: wikiDocs.id });
+    const [updated] = await tx
+      .update(wikiDocs)
+      .set({ ...next, revision: sql`${wikiDocs.revision} + 1` })
+      .where(
+        and(
+          eq(wikiDocs.id, id),
+          eq(wikiDocs.status, 'pending'),
+          eq(wikiDocs.revision, row.revision),
+          eq(wikiDocs.isArchived, false),
+          isNull(wikiDocs.deletedAt),
+        ),
+      )
+      .returning({ id: wikiDocs.id });
     if (!updated) throw new HTTPException(409, { message: '文档状态已变更，请刷新后重试' });
     await tx.insert(wikiReviewRecords).values({
       docId: id,
@@ -602,14 +739,17 @@ export async function rollbackWikiDoc(docId: number, version: number) {
     const current = requireRow(locked, '文档不存在');
     if (current.status === 'pending') throw new HTTPException(400, { message: '文档正在审核中，请先撤回再回滚' });
     const nextVersion = current.currentVersion + 1;
-    await tx.update(wikiDocs).set({
-      title: targetVersion.title,
-      content: targetVersion.content,
-      currentVersion: nextVersion,
-      revision: sql`${wikiDocs.revision} + 1`,
-      // 回滚后回到草稿，需重新发布
-      status: 'draft',
-    }).where(eq(wikiDocs.id, docId));
+    await tx
+      .update(wikiDocs)
+      .set({
+        title: targetVersion.title,
+        content: targetVersion.content,
+        currentVersion: nextVersion,
+        revision: sql`${wikiDocs.revision} + 1`,
+        // 回滚后回到草稿，需重新发布
+        status: 'draft',
+      })
+      .where(eq(wikiDocs.id, docId));
     await tx.insert(wikiDocVersions).values({
       docId,
       version: nextVersion,
@@ -633,7 +773,10 @@ export async function deleteWikiDoc(id: number) {
   if (row.isArchived) throw new HTTPException(400, { message: '已归档文档不可删除，请先取消归档' });
   const childCount = await db.$count(wikiDocs, and(eq(wikiDocs.parentId, id), isNull(wikiDocs.deletedAt)));
   if (childCount > 0) throw new HTTPException(400, { message: '该文档下还有子文档，请先移动或删除子文档' });
-  await db.update(wikiDocs).set({ deletedAt: new Date(), revision: sql`${wikiDocs.revision} + 1` }).where(eq(wikiDocs.id, id));
+  await db
+    .update(wikiDocs)
+    .set({ deletedAt: new Date(), revision: sql`${wikiDocs.revision} + 1` })
+    .where(eq(wikiDocs.id, id));
   await removeWikiDocFromAiKb(id);
 }
 
@@ -648,8 +791,11 @@ export async function restoreWikiDoc(id: number) {
   // 父节点已被删除时还原到空间根级
   let parentId = row.parentId;
   if (parentId !== null) {
-    const [parent] = await db.select({ id: wikiDocs.id }).from(wikiDocs)
-      .where(and(eq(wikiDocs.id, parentId), isNull(wikiDocs.deletedAt))).limit(1);
+    const [parent] = await db
+      .select({ id: wikiDocs.id })
+      .from(wikiDocs)
+      .where(and(eq(wikiDocs.id, parentId), isNull(wikiDocs.deletedAt)))
+      .limit(1);
     if (!parent) parentId = null;
   }
   await db.update(wikiDocs).set({ deletedAt: null, parentId }).where(eq(wikiDocs.id, id));
@@ -670,7 +816,9 @@ export async function purgeWikiDoc(id: number) {
   await removeWikiDocFromAiKb(id);
   await db.transaction(async (tx) => {
     // business_files 是多态关联，无 FK 级联，需随文档一并清理
-    await tx.delete(businessFiles).where(and(eq(businessFiles.businessType, 'wiki_doc'), eq(businessFiles.businessId, id)));
+    await tx
+      .delete(businessFiles)
+      .where(and(eq(businessFiles.businessType, 'wiki_doc'), eq(businessFiles.businessId, id)));
     await tx.delete(wikiDocs).where(eq(wikiDocs.id, id));
   });
 }
@@ -682,14 +830,17 @@ export async function favoriteWikiDoc(docId: number, favorite: boolean) {
   if (favorite) {
     await db.insert(wikiDocFavorites).values({ docId, userId: currentUserId() }).onConflictDoNothing();
   } else {
-    await db.delete(wikiDocFavorites)
+    await db
+      .delete(wikiDocFavorites)
       .where(and(eq(wikiDocFavorites.docId, docId), eq(wikiDocFavorites.userId, currentUserId())));
   }
 }
 
 export async function listMyFavoriteWikiDocs(q: QueryOutputOf<typeof wikiDocContract.favorites>) {
   const { page, pageSize } = q;
-  const favoriteIds = db.select({ id: wikiDocFavorites.docId }).from(wikiDocFavorites)
+  const favoriteIds = db
+    .select({ id: wikiDocFavorites.docId })
+    .from(wikiDocFavorites)
     .where(eq(wikiDocFavorites.userId, currentUserId()));
   const where = buildWhere(
     inArray(wikiDocs.id, favoriteIds),
@@ -706,11 +857,15 @@ export async function listMyFavoriteWikiDocs(q: QueryOutputOf<typeof wikiDocCont
     page,
     pageSize,
     count: () => db.$count(wikiDocs, where),
-    rows: async () => attachDocExtras(await withPagination(
-      db.select(wikiDocListColumns).from(wikiDocs).where(where).orderBy(desc(wikiDocs.updatedAt)).$dynamic(),
-      page,
-      pageSize,
-    ), { spaceName: true }),
+    rows: async () =>
+      attachDocExtras(
+        await withPagination(
+          db.select(wikiDocListColumns).from(wikiDocs).where(where).orderBy(desc(wikiDocs.updatedAt)).$dynamic(),
+          page,
+          pageSize,
+        ),
+        { spaceName: true },
+      ),
   });
 }
 
@@ -721,13 +876,24 @@ export async function recordWikiDocView(docId: number) {
   if (!role) throw new HTTPException(403, { message: '没有该知识空间的访问权限' });
   if (row.status !== 'published' || row.isArchived) return;
   const hourAgo = new Date(Date.now() - 60 * 60 * 1000);
-  const [recent] = await db.select({ id: wikiDocViews.id }).from(wikiDocViews)
-    .where(and(eq(wikiDocViews.docId, docId), eq(wikiDocViews.userId, currentUserId()), gte(wikiDocViews.createdAt, hourAgo)))
+  const [recent] = await db
+    .select({ id: wikiDocViews.id })
+    .from(wikiDocViews)
+    .where(
+      and(
+        eq(wikiDocViews.docId, docId),
+        eq(wikiDocViews.userId, currentUserId()),
+        gte(wikiDocViews.createdAt, hourAgo),
+      ),
+    )
     .limit(1);
   if (recent) return;
   await db.transaction(async (tx) => {
     await tx.insert(wikiDocViews).values({ docId, userId: currentUserId() });
-    await tx.update(wikiDocs).set({ viewCount: sql`${wikiDocs.viewCount} + 1` }).where(eq(wikiDocs.id, docId));
+    await tx
+      .update(wikiDocs)
+      .set({ viewCount: sql`${wikiDocs.viewCount} + 1` })
+      .where(eq(wikiDocs.id, docId));
   });
 }
 
@@ -764,7 +930,10 @@ export async function searchWikiDocs(q: QueryOutputOf<typeof wikiDocContract.sea
   if (q.tagId !== undefined) {
     where = and(
       where,
-      inArray(wikiDocs.id, db.select({ id: wikiDocTags.docId }).from(wikiDocTags).where(eq(wikiDocTags.tagId, q.tagId))),
+      inArray(
+        wikiDocs.id,
+        db.select({ id: wikiDocTags.docId }).from(wikiDocTags).where(eq(wikiDocTags.tagId, q.tagId)),
+      ),
     );
   }
 
@@ -785,11 +954,27 @@ export async function searchWikiDocs(q: QueryOutputOf<typeof wikiDocContract.sea
       let rows: WikiDocListRow[];
       let snippets: string[] | undefined;
       if (options.includeSnippet === false) {
-        rows = await withPagination(db.select(wikiDocListColumns).from(wikiDocs).where(where)
-          .orderBy(desc(rank), desc(wikiDocs.updatedAt)).$dynamic(), page, pageSize);
+        rows = await withPagination(
+          db
+            .select(wikiDocListColumns)
+            .from(wikiDocs)
+            .where(where)
+            .orderBy(desc(rank), desc(wikiDocs.updatedAt))
+            .$dynamic(),
+          page,
+          pageSize,
+        );
       } else {
-        const fullRows = await withPagination(db.select({ ...wikiDocListColumns, content: wikiDocs.content }).from(wikiDocs).where(where)
-          .orderBy(desc(rank), desc(wikiDocs.updatedAt)).$dynamic(), page, pageSize);
+        const fullRows = await withPagination(
+          db
+            .select({ ...wikiDocListColumns, content: wikiDocs.content })
+            .from(wikiDocs)
+            .where(where)
+            .orderBy(desc(rank), desc(wikiDocs.updatedAt))
+            .$dynamic(),
+          page,
+          pageSize,
+        );
         rows = fullRows;
         snippets = fullRows.map((row) => extractSnippet(row.content, kw));
       }
@@ -814,7 +999,9 @@ export async function searchWikiDocs(q: QueryOutputOf<typeof wikiDocContract.sea
 /** 搜索点击回报：把当前用户最近一条同关键词日志标记为已点击（目标文档须当前可访问，防伪造污染统计） */
 export async function reportWikiSearchClick(keyword: string, docId: number) {
   await getWikiDoc(docId);
-  const [latest] = await db.select({ id: wikiSearchLogs.id }).from(wikiSearchLogs)
+  const [latest] = await db
+    .select({ id: wikiSearchLogs.id })
+    .from(wikiSearchLogs)
     .where(and(eq(wikiSearchLogs.userId, currentUserId()), eq(wikiSearchLogs.keyword, keyword.trim().slice(0, 200))))
     .orderBy(desc(wikiSearchLogs.id))
     .limit(1);
@@ -825,10 +1012,12 @@ export async function reportWikiSearchClick(keyword: string, docId: number) {
 
 /** 最近访问：按当前用户浏览记录去重取最近 N 篇（经访问边界过滤；limit/offset 供「加载更多」分页） */
 export async function listRecentWikiDocs(limit = 20, offset = 0) {
-  const recent = await db.select({
-    docId: wikiDocViews.docId,
-    lastViewedAt: sql<string>`max(${wikiDocViews.createdAt})`,
-  }).from(wikiDocViews)
+  const recent = await db
+    .select({
+      docId: wikiDocViews.docId,
+      lastViewedAt: sql<string>`max(${wikiDocViews.createdAt})`,
+    })
+    .from(wikiDocViews)
     .where(eq(wikiDocViews.userId, currentUserId()))
     .groupBy(wikiDocViews.docId)
     .orderBy(desc(sql`max(${wikiDocViews.createdAt})`))
@@ -837,7 +1026,9 @@ export async function listRecentWikiDocs(limit = 20, offset = 0) {
   if (recent.length === 0) return [];
 
   const ids = recent.map((r) => r.docId);
-  const rows = await db.select(wikiDocListColumns).from(wikiDocs)
+  const rows = await db
+    .select(wikiDocListColumns)
+    .from(wikiDocs)
     .where(buildWhere(inArray(wikiDocs.id, ids), buildWikiDocWhere({})));
   const orderMap = new Map(ids.map((id, i) => [id, i]));
   const sorted = [...rows].sort((a, b) => (orderMap.get(a.id) ?? 0) - (orderMap.get(b.id) ?? 0));

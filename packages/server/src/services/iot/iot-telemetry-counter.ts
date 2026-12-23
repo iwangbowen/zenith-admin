@@ -19,7 +19,11 @@ function counterKey(date: Date): string {
 export function bumpIotTelemetryCounter(count: number): void {
   if (count <= 0) return;
   const key = counterKey(new Date());
-  void redis.multi().incrby(key, count).expire(key, COUNTER_TTL_SECONDS).exec()
+  void redis
+    .multi()
+    .incrby(key, count)
+    .expire(key, COUNTER_TTL_SECONDS)
+    .exec()
     .catch((err) => logger.debug(`[iot] 今日上报计数失败: ${(err as Error).message}`));
 }
 

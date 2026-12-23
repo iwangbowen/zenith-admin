@@ -65,9 +65,16 @@ export default function PendingApprovalsPage() {
   const queryClient = useQueryClient();
   const { sort, sortColumn, changeSort } = useServerTableSort(workflowPendingMineSortFields);
   const {
-    page, pageSize, setPage, buildPagination,
-    bind, bindKeyword, submittedParams,
-    handleSearch, applySearch, handleReset,
+    page,
+    pageSize,
+    setPage,
+    buildPagination,
+    bind,
+    bindKeyword,
+    submittedParams,
+    handleSearch,
+    applySearch,
+    handleReset,
   } = useListSearch<SearchParams>({ defaults: defaultSearchParams, listKey: workflowTaskKeys.pendingLists });
   const [sheet, setSheet] = useState<SheetState | null>(null);
   const [mySignGroupsVisible, setMySignGroupsVisible] = useState(false);
@@ -81,12 +88,25 @@ export default function PendingApprovalsPage() {
     // oxlint-disable-next-line react/exhaustive-deps
   }, []);
   const { renderPhraseBar, phraseManageModal } = useQuickPhrases();
-  const { selectedRowKeys, setSelectedRowKeys, clear: clearSelection, rowSelection } = useRowSelection<number, PendingItem>({
-    extra: { getCheckboxProps: (record: PendingItem) => ({ disabled: !!record.requiresIndividual || record.pendingSignaturePolicy === 'handwritten' }) },
+  const {
+    selectedRowKeys,
+    setSelectedRowKeys,
+    clear: clearSelection,
+    rowSelection,
+  } = useRowSelection<number, PendingItem>({
+    extra: {
+      getCheckboxProps: (record: PendingItem) => ({
+        disabled: !!record.requiresIndividual || record.pendingSignaturePolicy === 'handwritten',
+      }),
+    },
   });
   const [batch, setBatch] = useState<BatchState>(null);
   const [batchSignature, setBatchSignature] = useState<SignatureInput | null>(null);
-  const [batchResult, setBatchResult] = useState<{ result: WorkflowBatchActionResponse; titles: Record<number, string>; instances: Record<number, number> } | null>(null);
+  const [batchResult, setBatchResult] = useState<{
+    result: WorkflowBatchActionResponse;
+    titles: Record<number, string>;
+    instances: Record<number, number>;
+  } | null>(null);
   const [consult, setConsult] = useState<ConsultState>(null);
   const [myConsultsVisible, setMyConsultsVisible] = useState(false);
   const [replyDraft, setReplyDraft] = useState<Record<number, string>>({});
@@ -113,17 +133,31 @@ export default function PendingApprovalsPage() {
   const myConsults = myConsultsQuery.data?.list ?? [];
   const batchSubmitting = batchApproveMutation.isPending || batchRejectMutation.isPending;
   const submitting = consultMutation.isPending;
-  const selectedSignatureCount = (listQuery.data?.list ?? []).filter((item) => selectedRowKeys.includes(item.pendingTaskId) && item.pendingSignaturePolicy === 'reusable').length;
+  const selectedSignatureCount = (listQuery.data?.list ?? []).filter(
+    (item) => selectedRowKeys.includes(item.pendingTaskId) && item.pendingSignaturePolicy === 'reusable',
+  ).length;
   const selectedRequiresSignature = selectedSignatureCount > 0;
-  const openBatch = (mode: BatchMode) => { setBatchSignature(null); setBatch({ mode, comment: '' }); };
+  const openBatch = (mode: BatchMode) => {
+    setBatchSignature(null);
+    setBatch({ mode, comment: '' });
+  };
 
   const handleBatch = async () => {
     if (batchSubmitting || !batch) return;
     // 行键即待办任务 ID（同一实例可能有多条并行待办，各自独立勾选/审批）
     const taskIds = selectedRowKeys;
-    if (taskIds.length === 0) { Toast.warning('请先选择待审批项'); return; }
-    if (batch.mode === 'reject' && !batch.comment.trim()) { Toast.error('请填写驳回原因'); return; }
-    if (batch.mode === 'signedApprove' && batchSignature?.source !== 'saved') { Toast.error('请先确认本次使用的个人签名'); return; }
+    if (taskIds.length === 0) {
+      Toast.warning('请先选择待审批项');
+      return;
+    }
+    if (batch.mode === 'reject' && !batch.comment.trim()) {
+      Toast.error('请填写驳回原因');
+      return;
+    }
+    if (batch.mode === 'signedApprove' && batchSignature?.source !== 'saved') {
+      Toast.error('请先确认本次使用的个人签名');
+      return;
+    }
     try {
       const latest = await fetchPendingWorkflowTasks(listParams);
       const latestTaskIds = new Set((latest?.list ?? []).map((item) => item.pendingTaskId));
@@ -140,21 +174,27 @@ export default function PendingApprovalsPage() {
         Toast.warning('所选待办包含签名要求，请使用「使用我的签名并批量同意」');
         return;
       }
-      const res = batch.mode === 'reject'
-        ? await batchRejectMutation.mutateAsync({ body: { taskIds, comment: batch.comment.trim() } })
-        : await batchApproveMutation.mutateAsync({ body: {
-            taskIds, comment: batch.comment.trim() || undefined,
-            signature: batch.mode === 'signedApprove' && batchSignature?.source === 'saved' ? batchSignature : undefined,
-          } });
-      setBatchResult({ result: res,
+      const res =
+        batch.mode === 'reject'
+          ? await batchRejectMutation.mutateAsync({ body: { taskIds, comment: batch.comment.trim() } })
+          : await batchApproveMutation.mutateAsync({
+              body: {
+                taskIds,
+                comment: batch.comment.trim() || undefined,
+                signature:
+                  batch.mode === 'signedApprove' && batchSignature?.source === 'saved' ? batchSignature : undefined,
+              },
+            });
+      setBatchResult({
+        result: res,
         titles: Object.fromEntries(selectedItems.map((item) => [item.pendingTaskId, item.title])),
         instances: Object.fromEntries(selectedItems.map((item) => [item.pendingTaskId, item.id])),
       });
       const failed = res.failed ?? 0;
       if (failed > 0) {
-        const reasons = [...new Set((res.results ?? [])
-          .filter((r) => !r.success && r.message)
-          .map((r) => r.message as string))];
+        const reasons = [
+          ...new Set((res.results ?? []).filter((r) => !r.success && r.message).map((r) => r.message as string)),
+        ];
         Toast.warning(reasons.length > 0 ? `批量处理完成（${reasons.join('；')}）` : '部分任务未处理');
       } else {
         Toast.success('批量处理完成');
@@ -178,17 +218,28 @@ export default function PendingApprovalsPage() {
 
   const submitConsult = async () => {
     if (!consult) return;
-    if (consult.userIds.length === 0) { Toast.warning('请选择协办人'); return; }
-    await consultMutation.mutateAsync({ params: { taskId: consult.taskId }, body: { consulteeIds: consult.userIds, question: consult.question || undefined } });
+    if (consult.userIds.length === 0) {
+      Toast.warning('请选择协办人');
+      return;
+    }
+    await consultMutation.mutateAsync({
+      params: { taskId: consult.taskId },
+      body: { consulteeIds: consult.userIds, question: consult.question || undefined },
+    });
     Toast.success('已发起协办');
     setConsult(null);
   };
 
-  const openMyConsults = () => { setMyConsultsVisible(true); };
+  const openMyConsults = () => {
+    setMyConsultsVisible(true);
+  };
 
   const submitReply = async (id: number) => {
     const opinion = (replyDraft[id] ?? '').trim();
-    if (!opinion) { Toast.warning('请填写协办意见'); return; }
+    if (!opinion) {
+      Toast.warning('请填写协办意见');
+      return;
+    }
     await replyMutation.mutateAsync({ params: { id }, body: { opinion } });
     Toast.success('已回复');
   };
@@ -200,25 +251,36 @@ export default function PendingApprovalsPage() {
       minWidth: 220,
       render: (v: string, record: PendingItem) => {
         const titleTags: OverflowTagItem[] = [
-          ...(record.pendingDelegatedFromName ? [{
-            key: 'delegated',
-            label: (
-              <Tooltip content={record.pendingDelegationMode === 'suggest'
-                ? `${record.pendingDelegatedFromName} 委托你提出审批建议，最终由其确认`
-                : `代 ${record.pendingDelegatedFromName} 审批，你的操作将直接推进流程`}>
-                代 {record.pendingDelegatedFromName}
-              </Tooltip>
-            ),
-            color: 'cyan' as const,
-          }] : []),
+          ...(record.pendingDelegatedFromName
+            ? [
+                {
+                  key: 'delegated',
+                  label: (
+                    <Tooltip
+                      content={
+                        record.pendingDelegationMode === 'suggest'
+                          ? `${record.pendingDelegatedFromName} 委托你提出审批建议，最终由其确认`
+                          : `代 ${record.pendingDelegatedFromName} 审批，你的操作将直接推进流程`
+                      }
+                    >
+                      代 {record.pendingDelegatedFromName}
+                    </Tooltip>
+                  ),
+                  color: 'cyan' as const,
+                },
+              ]
+            : []),
           ...(record.requiresIndividual ? [{ key: 'individual', label: '需单独审批', color: 'amber' as const }] : []),
           ...(!record.requiresIndividual && record.pendingSignaturePolicy === 'reusable'
-            ? [{ key: 'signature', label: '需签名', color: 'blue' as const }] : []),
+            ? [{ key: 'signature', label: '需签名', color: 'blue' as const }]
+            : []),
         ];
         return (
           <div style={{ minWidth: 0 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
-              <Typography.Text ellipsis={{ showTooltip: true }} style={{ flex: 1, minWidth: 0 }}>{v}</Typography.Text>
+              <Typography.Text ellipsis={{ showTooltip: true }} style={{ flex: 1, minWidth: 0 }}>
+                {v}
+              </Typography.Text>
               {titleTags.length > 0 && (
                 <div style={{ minWidth: 0, maxWidth: 240 }}>
                   <OverflowTagList items={titleTags} contentWidth="100%" tagSize="small" />
@@ -241,7 +303,9 @@ export default function PendingApprovalsPage() {
       title: '时限',
       dataIndex: 'slaLevel',
       width: 150,
-      render: (_: unknown, record: PendingItem) => <WorkflowSLATag level={record.slaLevel} overdueSec={record.slaOverdueSec} deadline={record.slaDeadline} />,
+      render: (_: unknown, record: PendingItem) => (
+        <WorkflowSLATag level={record.slaLevel} overdueSec={record.slaOverdueSec} deadline={record.slaDeadline} />
+      ),
     },
     {
       title: '流程名称',
@@ -253,9 +317,14 @@ export default function PendingApprovalsPage() {
       title: '申请人',
       dataIndex: 'initiatorName',
       width: 150,
-      render: (v: string | null) => (v
-        ? <Typography.Text ellipsis={{ showTooltip: true }} style={{ maxWidth: '100%' }}>{v}</Typography.Text>
-        : <span style={{ color: 'var(--semi-color-text-2)' }}>{EMPTY_PLACEHOLDER}</span>),
+      render: (v: string | null) =>
+        v ? (
+          <Typography.Text ellipsis={{ showTooltip: true }} style={{ maxWidth: '100%' }}>
+            {v}
+          </Typography.Text>
+        ) : (
+          <span style={{ color: 'var(--semi-color-text-2)' }}>{EMPTY_PLACEHOLDER}</span>
+        ),
     },
     { ...dateTimeColumn('提交时间', 'createdAt'), ...sortColumn('createdAt') },
     createOperationColumn<PendingItem>({
@@ -296,34 +365,50 @@ export default function PendingApprovalsPage() {
       />
       <ListSearchToolbar
         className="workflow-approval-search"
-        keyword={<KeywordInput placeholder="搜索申请标题 / 业务编号 / 流程名称" {...bindKeyword('keyword')} width={360} />}
-        filters={(
+        keyword={
+          <KeywordInput placeholder="搜索申请标题 / 业务编号 / 流程名称" {...bindKeyword('keyword')} width={360} />
+        }
+        filters={
           <FilterSelect<number>
             placeholder="全部流程类型"
             items={definitions.map((d) => ({ value: d.id, label: d.name }))}
             {...bind('definitionId')}
             width={180}
           />
-        )}
+        }
         onSearch={handleSearch}
         onReset={handleReset}
-        actions={(
+        actions={
           <>
-            <Button type="tertiary" onClick={openMyConsults}>我的协办</Button>
-            <Button type="tertiary" onClick={() => setMySignGroupsVisible(true)}>我的加签</Button>
+            <Button type="tertiary" onClick={openMyConsults}>
+              我的协办
+            </Button>
+            <Button type="tertiary" onClick={() => setMySignGroupsVisible(true)}>
+              我的加签
+            </Button>
             {selectedRowKeys.length > 0 ? (
               <>
-                <Button type="primary" theme="solid" icon={<Plus size={14} />} disabled={selectedRequiresSignature} onClick={() => openBatch('approve')}>
+                <Button
+                  type="primary"
+                  theme="solid"
+                  icon={<Plus size={14} />}
+                  disabled={selectedRequiresSignature}
+                  onClick={() => openBatch('approve')}
+                >
                   批量同意（{selectedRowKeys.length}）
                 </Button>
-                {selectedRequiresSignature && <Button type="primary" theme="solid" onClick={() => openBatch('signedApprove')}>使用我的签名并批量同意</Button>}
+                {selectedRequiresSignature && (
+                  <Button type="primary" theme="solid" onClick={() => openBatch('signedApprove')}>
+                    使用我的签名并批量同意
+                  </Button>
+                )}
                 <Button type="danger" theme="solid" onClick={() => openBatch('reject')}>
                   批量拒绝（{selectedRowKeys.length}）
                 </Button>
               </>
             ) : null}
           </>
-        )}
+        }
         filterTitle="待办审批筛选"
       />
       <ConfigurableTable<PendingItem>
@@ -343,20 +428,39 @@ export default function PendingApprovalsPage() {
         visible={!!sheet}
         onClose={() => setSheet(null)}
       />
-      <WorkflowMySignGroupsModal visible={mySignGroupsVisible} onClose={() => setMySignGroupsVisible(false)}
-        onOpenInstance={(instanceId) => setSheet({ instanceId, taskId: null, action: null })} />
+      <WorkflowMySignGroupsModal
+        visible={mySignGroupsVisible}
+        onClose={() => setMySignGroupsVisible(false)}
+        onOpenInstance={(instanceId) => setSheet({ instanceId, taskId: null, action: null })}
+      />
 
       <AppModal
-        title={batch?.mode === 'signedApprove' ? `使用我的签名并批量同意（${selectedRowKeys.length}）` : batch?.mode === 'approve' ? `批量同意（${selectedRowKeys.length}）` : `批量拒绝（${selectedRowKeys.length}）`}
+        title={
+          batch?.mode === 'signedApprove'
+            ? `使用我的签名并批量同意（${selectedRowKeys.length}）`
+            : batch?.mode === 'approve'
+              ? `批量同意（${selectedRowKeys.length}）`
+              : `批量拒绝（${selectedRowKeys.length}）`
+        }
         visible={!!batch}
-        onCancel={() => { if (!batchSubmitting) { setBatch(null); setBatchSignature(null); } }}
+        onCancel={() => {
+          if (!batchSubmitting) {
+            setBatch(null);
+            setBatchSignature(null);
+          }
+        }}
         onOk={() => void handleBatch()}
-        okButtonProps={{ loading: batchSubmitting, type: batch?.mode === 'reject' ? 'danger' : 'primary', disabled: batch?.mode === 'signedApprove' && batchSignature?.source !== 'saved' }}
+        okButtonProps={{
+          loading: batchSubmitting,
+          type: batch?.mode === 'reject' ? 'danger' : 'primary',
+          disabled: batch?.mode === 'signedApprove' && batchSignature?.source !== 'saved',
+        }}
         okText={batch?.mode === 'signedApprove' ? '使用我的签名并批量同意' : '确认'}
         style={{ width: 480 }}
       >
         <Typography.Text type="tertiary" style={{ display: 'block', marginBottom: 8 }}>
-          将对选中的 {selectedRowKeys.length} 条待办执行{batch?.mode === 'reject' ? '拒绝' : '同意'}操作。每条任务会独立校验并展示处理结果，必须现场手写的任务请单独处理。
+          将对选中的 {selectedRowKeys.length} 条待办执行{batch?.mode === 'reject' ? '拒绝' : '同意'}
+          操作。每条任务会独立校验并展示处理结果，必须现场手写的任务请单独处理。
         </Typography.Text>
         <TextArea
           value={batch?.comment ?? ''}
@@ -365,17 +469,45 @@ export default function PendingApprovalsPage() {
           autosize={{ minRows: 2, maxRows: 4 }}
           maxCount={500}
         />
-        <div style={{ marginTop: 8 }}>{renderPhraseBar((t) => setBatch((b) => (b ? { ...b, comment: b.comment ? `${b.comment} ${t}` : t } : b)))}</div>
-        {batch?.mode === 'signedApprove' && <div style={{ marginTop: 12 }}>
-          <Typography.Paragraph>其中 {selectedSignatureCount} 项使用以下个人签名，其余按节点规则同意。请确认本次批量签署。</Typography.Paragraph>
-          <Suspense fallback={<Spin size="small" />}><SignatureField policy="reusable" savedOnly autoSelectSaved value={batchSignature} onChange={setBatchSignature} /></Suspense>
-        </div>}
+        <div style={{ marginTop: 8 }}>
+          {renderPhraseBar((t) => setBatch((b) => (b ? { ...b, comment: b.comment ? `${b.comment} ${t}` : t } : b)))}
+        </div>
+        {batch?.mode === 'signedApprove' && (
+          <div style={{ marginTop: 12 }}>
+            <Typography.Paragraph>
+              其中 {selectedSignatureCount} 项使用以下个人签名，其余按节点规则同意。请确认本次批量签署。
+            </Typography.Paragraph>
+            <Suspense fallback={<Spin size="small" />}>
+              <SignatureField
+                policy="reusable"
+                savedOnly
+                autoSelectSaved
+                value={batchSignature}
+                onChange={setBatchSignature}
+              />
+            </Suspense>
+          </div>
+        )}
       </AppModal>
-      <AppModal title="批量审批结果" visible={batchResult !== null} onCancel={() => setBatchResult(null)} footer={null} width={600}>
-        {batchResult && <WorkflowBatchResults {...batchResult} onOpenTask={(taskId) => {
-          const instanceId = batchResult.instances[taskId];
-          if (instanceId) { setBatchResult(null); setSheet({ instanceId, taskId, action: null }); }
-        }} />}
+      <AppModal
+        title="批量审批结果"
+        visible={batchResult !== null}
+        onCancel={() => setBatchResult(null)}
+        footer={null}
+        width={600}
+      >
+        {batchResult && (
+          <WorkflowBatchResults
+            {...batchResult}
+            onOpenTask={(taskId) => {
+              const instanceId = batchResult.instances[taskId];
+              if (instanceId) {
+                setBatchResult(null);
+                setSheet({ instanceId, taskId, action: null });
+              }
+            }}
+          />
+        )}
       </AppModal>
       {phraseManageModal}
 
@@ -399,7 +531,8 @@ export default function PendingApprovalsPage() {
           placeholder="选择协办人"
           optionList={userOptions}
           value={consult?.userIds ?? []}
-          maxTagCount={2} showRestTagsPopover
+          maxTagCount={2}
+          showRestTagsPopover
           onChange={(v) => setConsult((s) => (s ? { ...s, userIds: (v as number[]) ?? [] } : s))}
         />
         <TextArea
@@ -423,28 +556,55 @@ export default function PendingApprovalsPage() {
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             {myConsults.map((c) => (
-              <div key={c.id} style={{ border: '1px solid var(--semi-color-border)', borderRadius: 'var(--semi-border-radius-medium)', padding: 12 }}>
+              <div
+                key={c.id}
+                style={{
+                  border: '1px solid var(--semi-color-border)',
+                  borderRadius: 'var(--semi-border-radius-medium)',
+                  padding: 12,
+                }}
+              >
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 6 }}>
                   <Typography.Text strong>{c.inviterName ?? `用户#${c.inviterId}`}</Typography.Text>
-                  <Typography.Text type="tertiary" size="small">邀请你协办</Typography.Text>
-                  {c.nodeName && <Tag size="small" color="grey">{c.nodeName}</Tag>}
-                  {c.status === 'pending' ? <Tag size="small" color="amber">待回复</Tag> : <Tag size="small" color="green">已回复</Tag>}
-                </div>
-                {c.question && <div style={{ marginBottom: 6, color: 'var(--semi-color-text-2)' }}>问题：{c.question}</div>}
-                {c.status === 'replied'
-                  ? <div>我的意见：{c.opinion}</div>
-                  : (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                      <TextArea
-                        value={replyDraft[c.id] ?? ''}
-                        onChange={(v) => setReplyDraft((prev) => ({ ...prev, [c.id]: v }))}
-                        placeholder="填写协办意见"
-                        autosize={{ minRows: 2, maxRows: 4 }}
-                        maxCount={1000}
-                      />
-                      <div><Button type="primary" size="small" onClick={() => void submitReply(c.id)}>回复</Button></div>
-                    </div>
+                  <Typography.Text type="tertiary" size="small">
+                    邀请你协办
+                  </Typography.Text>
+                  {c.nodeName && (
+                    <Tag size="small" color="grey">
+                      {c.nodeName}
+                    </Tag>
                   )}
+                  {c.status === 'pending' ? (
+                    <Tag size="small" color="amber">
+                      待回复
+                    </Tag>
+                  ) : (
+                    <Tag size="small" color="green">
+                      已回复
+                    </Tag>
+                  )}
+                </div>
+                {c.question && (
+                  <div style={{ marginBottom: 6, color: 'var(--semi-color-text-2)' }}>问题：{c.question}</div>
+                )}
+                {c.status === 'replied' ? (
+                  <div>我的意见：{c.opinion}</div>
+                ) : (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                    <TextArea
+                      value={replyDraft[c.id] ?? ''}
+                      onChange={(v) => setReplyDraft((prev) => ({ ...prev, [c.id]: v }))}
+                      placeholder="填写协办意见"
+                      autosize={{ minRows: 2, maxRows: 4 }}
+                      maxCount={1000}
+                    />
+                    <div>
+                      <Button type="primary" size="small" onClick={() => void submitReply(c.id)}>
+                        回复
+                      </Button>
+                    </div>
+                  </div>
+                )}
               </div>
             ))}
           </div>

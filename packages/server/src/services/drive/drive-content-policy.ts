@@ -10,9 +10,15 @@ import { blockedExtensionSet, getDriveSettings } from './drive-settings.service'
 
 /** 伪装扩展名也拦得住：按魔数识别出的可执行 / 动态库类型 */
 const EXECUTABLE_MIME_TYPES = new Set([
-  'application/x-msdownload', 'application/x-dosexec', 'application/vnd.microsoft.portable-executable',
-  'application/x-executable', 'application/x-elf', 'application/x-sharedlib', 'application/x-mach-binary',
-  'application/x-ms-shortcut', 'application/x-msi',
+  'application/x-msdownload',
+  'application/x-dosexec',
+  'application/vnd.microsoft.portable-executable',
+  'application/x-executable',
+  'application/x-elf',
+  'application/x-sharedlib',
+  'application/x-mach-binary',
+  'application/x-ms-shortcut',
+  'application/x-msi',
 ]);
 
 export async function assertDriveFileAllowed(fileName: string, head?: Buffer) {

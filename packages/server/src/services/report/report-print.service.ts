@@ -7,7 +7,12 @@ import { requireRow } from '../../lib/db-assert';
 import { buildListResult, emptyListResult } from '../../lib/list-query';
 import { HTTPException } from 'hono/http-exception';
 import { asc, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
-import { reportPrintContract, ReportPrintValidationError, renderPrintContent, reportPrintTemplateSchema } from '@zenith/shared/report';
+import {
+  reportPrintContract,
+  ReportPrintValidationError,
+  renderPrintContent,
+  reportPrintTemplateSchema,
+} from '@zenith/shared/report';
 import { db } from '../../db';
 import { reportDatasets, reportPrintTemplates } from '../../db/schema';
 import { pageOffset } from '../../lib/pagination';
@@ -20,14 +25,28 @@ import { ensureDatasetExists, getDatasetData, resolveDatasetParams } from './rep
 import { reportCreateTenantId, reportScopedWhere, reportTenantScope } from './report-access';
 import {
   ensureReportResourceAccess,
-  listAccessibleReportResourceIds, accessibleReportResourceCondition,
+  listAccessibleReportResourceIds,
+  accessibleReportResourceCondition,
 } from './report-resource-acl.service';
-import {
-  defaultReportOwnerId,
-  validateReportResourcePlacement,
-} from './report-resource.service';
+import { defaultReportOwnerId, validateReportResourcePlacement } from './report-resource.service';
 import type { ReportPrintTemplateRow } from '../../db/schema';
-import type { ReportPrintTemplate, ReportPrintContent, ReportPrintPageConfig, ReportDatasetParam, ReportPrintDatasetBinding, ReportPrintDatasetRows, ReportPrintRenderResult, ReportPrintResolvedSubreport, ReportPrintSubreportCell, CreateReportPrintTemplateInput, UpdateReportPrintTemplateInput, ReportPrintRenderInput, ReportLookupOption, ReportPrintEntityKind, ReportPrintSourceType } from '@zenith/shared/report';
+import type {
+  ReportPrintTemplate,
+  ReportPrintContent,
+  ReportPrintPageConfig,
+  ReportDatasetParam,
+  ReportPrintDatasetBinding,
+  ReportPrintDatasetRows,
+  ReportPrintRenderResult,
+  ReportPrintResolvedSubreport,
+  ReportPrintSubreportCell,
+  CreateReportPrintTemplateInput,
+  UpdateReportPrintTemplateInput,
+  ReportPrintRenderInput,
+  ReportLookupOption,
+  ReportPrintEntityKind,
+  ReportPrintSourceType,
+} from '@zenith/shared/report';
 import { pickEntity } from '../../lib/entity-map';
 
 type PrintRowExt = ReportPrintTemplateRow & {
@@ -49,7 +68,9 @@ export function mapPrintTemplate(row: PrintRowExt): ReportPrintTemplate {
 }
 
 export async function ensurePrintTemplateExists(id: number): Promise<ReportPrintTemplateRow> {
-  const [rowOrUndefined] = await db.select().from(reportPrintTemplates)
+  const [rowOrUndefined] = await db
+    .select()
+    .from(reportPrintTemplates)
     .where(reportScopedWhere(reportPrintTemplates, eq(reportPrintTemplates.id, id)))
     .limit(1);
   const row = requireRow(rowOrUndefined, '打印报表不存在');
@@ -79,19 +100,29 @@ export async function loadEntityPrintTemplate(
 }
 
 /** sourceType / entityKind / entityRefId 三者一致性：实体模板必须声明实体类型；数据集模板不得携带实体字段 */
-function normalizeEntitySource(input: {
-  sourceType?: ReportPrintSourceType;
-  entityKind?: ReportPrintEntityKind | null;
-  entityRefId?: number | null;
-}, current?: { sourceType: ReportPrintSourceType; entityKind: string | null; entityRefId: number | null }) {
+function normalizeEntitySource(
+  input: {
+    sourceType?: ReportPrintSourceType;
+    entityKind?: ReportPrintEntityKind | null;
+    entityRefId?: number | null;
+  },
+  current?: { sourceType: ReportPrintSourceType; entityKind: string | null; entityRefId: number | null },
+) {
   const sourceType = input.sourceType ?? current?.sourceType ?? 'dataset';
-  const entityKind = input.entityKind === undefined ? (current?.entityKind as ReportPrintEntityKind | null | undefined) ?? null : input.entityKind;
-  const entityRefId = input.entityRefId === undefined ? current?.entityRefId ?? null : input.entityRefId;
+  const entityKind =
+    input.entityKind === undefined
+      ? ((current?.entityKind as ReportPrintEntityKind | null | undefined) ?? null)
+      : input.entityKind;
+  const entityRefId = input.entityRefId === undefined ? (current?.entityRefId ?? null) : input.entityRefId;
   if (sourceType === 'entity' && !entityKind) throw new HTTPException(400, { message: '实体模板必须选择实体类型' });
   if (sourceType === 'dataset' && (entityKind || entityRefId != null)) {
     throw new HTTPException(400, { message: '数据集模板不能携带实体类型 / 实体参照' });
   }
-  return { sourceType, entityKind: sourceType === 'entity' ? entityKind : null, entityRefId: sourceType === 'entity' ? entityRefId : null };
+  return {
+    sourceType,
+    entityKind: sourceType === 'entity' ? entityKind : null,
+    entityRefId: sourceType === 'entity' ? entityRefId : null,
+  };
 }
 
 export async function getPrintTemplate(id: number): Promise<ReportPrintTemplate> {
@@ -121,7 +152,9 @@ export async function listPrintTemplates(query: QueryOutputOf<typeof reportPrint
     sourceType ? eq(reportPrintTemplates.sourceType, sourceType) : undefined,
     entityKind ? eq(reportPrintTemplates.entityKind, entityKind) : undefined,
     // 指定参照时同时命中该参照的专用模板与通用模板（entityRefId 为空）
-    entityRefId ? or(eq(reportPrintTemplates.entityRefId, entityRefId), isNull(reportPrintTemplates.entityRefId)) : undefined,
+    entityRefId
+      ? or(eq(reportPrintTemplates.entityRefId, entityRefId), isNull(reportPrintTemplates.entityRefId))
+      : undefined,
     keywordCondition(keyword, [reportPrintTemplates.name, reportPrintTemplates.remark], 'ilike'),
     status ? eq(reportPrintTemplates.status, status) : undefined,
   );
@@ -129,19 +162,23 @@ export async function listPrintTemplates(query: QueryOutputOf<typeof reportPrint
     page,
     pageSize,
     count: () => db.$count(reportPrintTemplates, where),
-    rows: () => db.query.reportPrintTemplates.findMany({
-            where,
-            with: {
-              dataset: { columns: { name: true } },
-              folder: { columns: { name: true } },
-              owner: { columns: { nickname: true, username: true } },
-            },
-            orderBy: query.sortBy
-              ? [sql`${query.sortOrder === 'asc' ? asc(reportPrintTemplates[query.sortBy]) : desc(reportPrintTemplates[query.sortBy])} nulls last`, desc(reportPrintTemplates.id)]
-              : desc(reportPrintTemplates.id),
-            limit: pageSize,
-            offset: pageOffset(page, pageSize),
-          }),
+    rows: () =>
+      db.query.reportPrintTemplates.findMany({
+        where,
+        with: {
+          dataset: { columns: { name: true } },
+          folder: { columns: { name: true } },
+          owner: { columns: { nickname: true, username: true } },
+        },
+        orderBy: query.sortBy
+          ? [
+              sql`${query.sortOrder === 'asc' ? asc(reportPrintTemplates[query.sortBy]) : desc(reportPrintTemplates[query.sortBy])} nulls last`,
+              desc(reportPrintTemplates.id),
+            ]
+          : desc(reportPrintTemplates.id),
+        limit: pageSize,
+        offset: pageOffset(page, pageSize),
+      }),
     map: mapPrintTemplate,
   });
 }
@@ -161,13 +198,15 @@ export async function listPrintTemplateLookup(query: {
     keywordCondition(keyword, [reportPrintTemplates.name, reportPrintTemplates.remark], 'ilike'),
     status ? eq(reportPrintTemplates.status, status) : undefined,
   );
-  const rows = await db.select({
-    id: reportPrintTemplates.id,
-    name: reportPrintTemplates.name,
-    status: reportPrintTemplates.status,
-    datasetId: reportPrintTemplates.datasetId,
-    datasourceName: reportDatasets.name,
-  }).from(reportPrintTemplates)
+  const rows = await db
+    .select({
+      id: reportPrintTemplates.id,
+      name: reportPrintTemplates.name,
+      status: reportPrintTemplates.status,
+      datasetId: reportPrintTemplates.datasetId,
+      datasourceName: reportDatasets.name,
+    })
+    .from(reportPrintTemplates)
     .leftJoin(reportDatasets, eq(reportDatasets.id, reportPrintTemplates.datasetId))
     .where(where)
     .orderBy(desc(reportPrintTemplates.id))
@@ -186,7 +225,11 @@ export async function batchSetPrintTemplateStatus(ids: number[], status: 'enable
   const accessible = await listAccessibleReportResourceIds('print_template', 'editor');
   const allowedIds = accessible ? ids.filter((id) => accessible.includes(id)) : ids;
   if (allowedIds.length === 0) return 0;
-  const result = await db.update(reportPrintTemplates).set({ status }).where(reportScopedWhere(reportPrintTemplates, inArray(reportPrintTemplates.id, allowedIds))).returning({ id: reportPrintTemplates.id });
+  const result = await db
+    .update(reportPrintTemplates)
+    .set({ status })
+    .where(reportScopedWhere(reportPrintTemplates, inArray(reportPrintTemplates.id, allowedIds)))
+    .returning({ id: reportPrintTemplates.id });
   return result.length;
 }
 
@@ -199,24 +242,30 @@ export async function clonePrintTemplate(id: number, input?: { name?: string | n
     folderId: current.folderId,
     tenantId: current.tenantId ?? reportCreateTenantId(),
   });
-  const rows = await db.select({ name: reportPrintTemplates.name }).from(reportPrintTemplates).where(reportTenantScope(reportPrintTemplates));
+  const rows = await db
+    .select({ name: reportPrintTemplates.name })
+    .from(reportPrintTemplates)
+    .where(reportTenantScope(reportPrintTemplates));
   const name = input?.name?.trim() || buildReportCopyName(current.name, new Set(rows.map((row) => row.name)));
   try {
-    const [row] = await db.insert(reportPrintTemplates).values({
-      tenantId: current.tenantId ?? reportCreateTenantId(),
-      ownerId,
-      folderId: current.folderId ?? null,
-      name,
-      datasetId: current.datasetId ?? null,
-      sourceType: current.sourceType,
-      entityKind: current.entityKind,
-      entityRefId: current.entityRefId,
-      content: (current.content ?? {}) as ReportPrintContent,
-      params: (current.params ?? []) as ReportDatasetParam[],
-      pageConfig: (current.pageConfig ?? {}) as ReportPrintPageConfig,
-      status: current.status,
-      remark: current.remark ?? null,
-    }).returning();
+    const [row] = await db
+      .insert(reportPrintTemplates)
+      .values({
+        tenantId: current.tenantId ?? reportCreateTenantId(),
+        ownerId,
+        folderId: current.folderId ?? null,
+        name,
+        datasetId: current.datasetId ?? null,
+        sourceType: current.sourceType,
+        entityKind: current.entityKind,
+        entityRefId: current.entityRefId,
+        content: (current.content ?? {}) as ReportPrintContent,
+        params: (current.params ?? []) as ReportDatasetParam[],
+        pageConfig: (current.pageConfig ?? {}) as ReportPrintPageConfig,
+        status: current.status,
+        remark: current.remark ?? null,
+      })
+      .returning();
     return mapPrintTemplate(row);
   } catch (err) {
     rethrowPgUniqueViolation(err, '复制后的打印报表名称已存在，请修改后重试');
@@ -228,25 +277,29 @@ export async function createPrintTemplate(input: CreateReportPrintTemplateInput)
   const tenantId = reportCreateTenantId();
   if (input.datasetId) {
     const dataset = await ensureDatasetExists(input.datasetId);
-    if ((dataset.tenantId ?? null) !== tenantId) throw new HTTPException(400, { message: '打印报表与数据集不属于同一租户' });
+    if ((dataset.tenantId ?? null) !== tenantId)
+      throw new HTTPException(400, { message: '打印报表与数据集不属于同一租户' });
   }
   const ownerId = input.ownerId ?? defaultReportOwnerId();
   await validateReportResourcePlacement('print_template', { ownerId, folderId: input.folderId, tenantId });
   const entitySource = normalizeEntitySource(input);
   try {
-    const [row] = await db.insert(reportPrintTemplates).values({
-      tenantId,
-      ownerId,
-      folderId: input.folderId ?? null,
-      name: input.name,
-      datasetId: input.datasetId ?? null,
-      ...entitySource,
-      content: (input.content ?? {}) as ReportPrintContent,
-      params: (input.params ?? []) as ReportDatasetParam[],
-      pageConfig: (input.pageConfig ?? {}) as ReportPrintPageConfig,
-      status: input.status ?? 'enabled',
-      remark: input.remark,
-    }).returning();
+    const [row] = await db
+      .insert(reportPrintTemplates)
+      .values({
+        tenantId,
+        ownerId,
+        folderId: input.folderId ?? null,
+        name: input.name,
+        datasetId: input.datasetId ?? null,
+        ...entitySource,
+        content: (input.content ?? {}) as ReportPrintContent,
+        params: (input.params ?? []) as ReportDatasetParam[],
+        pageConfig: (input.pageConfig ?? {}) as ReportPrintPageConfig,
+        status: input.status ?? 'enabled',
+        remark: input.remark,
+      })
+      .returning();
     return mapPrintTemplate(row);
   } catch (err) {
     rethrowPgUniqueViolation(err, '打印报表名称已存在');
@@ -254,7 +307,10 @@ export async function createPrintTemplate(input: CreateReportPrintTemplateInput)
   }
 }
 
-export async function updatePrintTemplate(id: number, input: UpdateReportPrintTemplateInput): Promise<ReportPrintTemplate> {
+export async function updatePrintTemplate(
+  id: number,
+  input: UpdateReportPrintTemplateInput,
+): Promise<ReportPrintTemplate> {
   await ensureReportResourceAccess('print_template', id, 'editor');
   const current = await ensurePrintTemplateExists(id);
   if (input.ownerId !== undefined && input.ownerId !== current.ownerId) {
@@ -271,22 +327,27 @@ export async function updatePrintTemplate(id: number, input: UpdateReportPrintTe
     folderId: input.folderId,
     tenantId: current.tenantId ?? null,
   });
-  const entitySource = input.sourceType !== undefined || input.entityKind !== undefined || input.entityRefId !== undefined
-    ? normalizeEntitySource(input, current)
-    : {};
+  const entitySource =
+    input.sourceType !== undefined || input.entityKind !== undefined || input.entityRefId !== undefined
+      ? normalizeEntitySource(input, current)
+      : {};
   try {
-    const [rowOrUndefined] = await db.update(reportPrintTemplates).set({
-      ownerId: input.ownerId,
-      folderId: input.folderId,
-      name: input.name,
-      datasetId: input.datasetId,
-      ...entitySource,
-      content: input.content as ReportPrintContent | undefined,
-      params: input.params as ReportDatasetParam[] | undefined,
-      pageConfig: input.pageConfig as ReportPrintPageConfig | undefined,
-      status: input.status,
-      remark: input.remark,
-    }).where(eq(reportPrintTemplates.id, id)).returning();
+    const [rowOrUndefined] = await db
+      .update(reportPrintTemplates)
+      .set({
+        ownerId: input.ownerId,
+        folderId: input.folderId,
+        name: input.name,
+        datasetId: input.datasetId,
+        ...entitySource,
+        content: input.content as ReportPrintContent | undefined,
+        params: input.params as ReportDatasetParam[] | undefined,
+        pageConfig: input.pageConfig as ReportPrintPageConfig | undefined,
+        status: input.status,
+        remark: input.remark,
+      })
+      .where(eq(reportPrintTemplates.id, id))
+      .returning();
     const row = requireRow(rowOrUndefined, '打印报表不存在');
     return mapPrintTemplate(row);
   } catch (err) {
@@ -298,15 +359,21 @@ export async function updatePrintTemplate(id: number, input: UpdateReportPrintTe
 export async function deletePrintTemplate(id: number): Promise<void> {
   await ensureReportResourceAccess('print_template', id, 'owner');
   await ensurePrintTemplateExists(id);
-  const candidates = await db.select({
-    id: reportPrintTemplates.id,
-    name: reportPrintTemplates.name,
-    content: reportPrintTemplates.content,
-  }).from(reportPrintTemplates).where(reportTenantScope(reportPrintTemplates));
-  const referencedBy = candidates.filter((candidate) =>
-    candidate.id !== id
-    && printContentCells((candidate.content ?? {}) as ReportPrintContent)
-      .some((cell) => cell.subreport?.templateId === id));
+  const candidates = await db
+    .select({
+      id: reportPrintTemplates.id,
+      name: reportPrintTemplates.name,
+      content: reportPrintTemplates.content,
+    })
+    .from(reportPrintTemplates)
+    .where(reportTenantScope(reportPrintTemplates));
+  const referencedBy = candidates.filter(
+    (candidate) =>
+      candidate.id !== id &&
+      printContentCells((candidate.content ?? {}) as ReportPrintContent).some(
+        (cell) => cell.subreport?.templateId === id,
+      ),
+  );
   if (referencedBy.length) {
     throw new HTTPException(400, {
       message: `该打印报表正被子报表引用，无法删除：${referencedBy.map((item) => `《${item.name}》`).join('、')}`,
@@ -347,7 +414,10 @@ function stableSerialize(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(stableSerialize).join(',')}]`;
   if (value && typeof value === 'object') {
     const record = value as Record<string, unknown>;
-    return `{${Object.keys(record).sort().map((key) => `${JSON.stringify(key)}:${stableSerialize(record[key])}`).join(',')}}`;
+    return `{${Object.keys(record)
+      .sort()
+      .map((key) => `${JSON.stringify(key)}:${stableSerialize(record[key])}`)
+      .join(',')}}`;
   }
   return JSON.stringify(value) ?? 'null';
 }
@@ -392,7 +462,8 @@ function resolveBindingParams(
   const sourceNames = new Set(templateParams.map((param) => param.name));
   const staticParams = binding.params ?? {};
   for (const name of Object.keys(staticParams)) {
-    if (!targetNames.has(name)) throw new HTTPException(400, { message: `绑定「${binding.key}」使用了数据集未声明参数：${name}` });
+    if (!targetNames.has(name))
+      throw new HTTPException(400, { message: `绑定「${binding.key}」使用了数据集未声明参数：${name}` });
   }
   const mapped: Record<string, unknown> = {};
   for (const [targetName, sourceName] of Object.entries(binding.paramBindings ?? {})) {
@@ -437,35 +508,38 @@ export async function resolvePrintDatasetBindings(
 ): Promise<ReportPrintDatasetRows> {
   validateBindingKeys(bindings);
   const schedule = executionContext?.schedule ?? createPrintConcurrencyLimiter();
-  const descriptorCache = executionContext?.datasetDescriptors ?? new Map<number, Promise<PrintBindingDatasetDescriptor>>();
+  const descriptorCache =
+    executionContext?.datasetDescriptors ?? new Map<number, Promise<PrintBindingDatasetDescriptor>>();
   const queryCache = executionContext?.datasetQueries ?? new Map<string, Promise<PrintDataRow[]>>();
   const resolvedRows: ReportPrintDatasetRows = {};
 
-  await Promise.all(bindings.map(async (binding) => {
-    let descriptorPromise = descriptorCache.get(binding.datasetId);
-    if (!descriptorPromise) {
-      descriptorPromise = schedule(() => dependencies.loadDataset(binding.datasetId));
-      descriptorCache.set(binding.datasetId, descriptorPromise);
-    }
-    const descriptor = await descriptorPromise;
-    if (descriptor.tenantId !== input.tenantId) {
-      throw new HTTPException(400, { message: `绑定「${binding.key}」与打印报表不属于同一租户` });
-    }
-    const params = resolveBindingParams(
-      binding,
-      descriptor.params,
-      input.templateParams,
-      input.resolvedTemplateParams,
-    );
-    const limit = Math.min(input.limit, binding.rowLimit ?? input.limit);
-    const queryKey = `${descriptor.id}:${limit}:${stableSerialize(params)}`;
-    let rowsPromise = queryCache.get(queryKey);
-    if (!rowsPromise) {
-      rowsPromise = schedule(() => dependencies.fetchRows(descriptor.id, params, limit, binding.key));
-      queryCache.set(queryKey, rowsPromise);
-    }
-    resolvedRows[binding.key.trim().toLowerCase()] = await rowsPromise;
-  }));
+  await Promise.all(
+    bindings.map(async (binding) => {
+      let descriptorPromise = descriptorCache.get(binding.datasetId);
+      if (!descriptorPromise) {
+        descriptorPromise = schedule(() => dependencies.loadDataset(binding.datasetId));
+        descriptorCache.set(binding.datasetId, descriptorPromise);
+      }
+      const descriptor = await descriptorPromise;
+      if (descriptor.tenantId !== input.tenantId) {
+        throw new HTTPException(400, { message: `绑定「${binding.key}」与打印报表不属于同一租户` });
+      }
+      const params = resolveBindingParams(
+        binding,
+        descriptor.params,
+        input.templateParams,
+        input.resolvedTemplateParams,
+      );
+      const limit = Math.min(input.limit, binding.rowLimit ?? input.limit);
+      const queryKey = `${descriptor.id}:${limit}:${stableSerialize(params)}`;
+      let rowsPromise = queryCache.get(queryKey);
+      if (!rowsPromise) {
+        rowsPromise = schedule(() => dependencies.fetchRows(descriptor.id, params, limit, binding.key));
+        queryCache.set(queryKey, rowsPromise);
+      }
+      resolvedRows[binding.key.trim().toLowerCase()] = await rowsPromise;
+    }),
+  );
   return resolvedRows;
 }
 
@@ -515,28 +589,33 @@ async function renderPrintTemplateInternal(
     });
   }
   const bindings = content.datasetBindings ?? [];
-  const datasets = await resolvePrintDatasetBindings(bindings, {
-    templateParams,
-    resolvedTemplateParams: resolved,
-    tenantId: tpl.tenantId ?? null,
-    limit,
-  }, {
-    loadDataset: async (datasetId) => {
-      const dataset = await ensureDatasetExists(datasetId);
-      return {
-        id: dataset.id,
-        tenantId: dataset.tenantId ?? null,
-        params: (dataset.params ?? []) as ReportDatasetParam[],
-      };
+  const datasets = await resolvePrintDatasetBindings(
+    bindings,
+    {
+      templateParams,
+      resolvedTemplateParams: resolved,
+      tenantId: tpl.tenantId ?? null,
+      limit,
     },
-    fetchRows: async (datasetId, params, rowLimit, bindingKey) => {
-      const data = await getDatasetData(datasetId, params, rowLimit, {
-        scene: 'print_binding',
-        sourceRefId: `${tpl.id}:${bindingKey}`,
-      });
-      return data.rows;
+    {
+      loadDataset: async (datasetId) => {
+        const dataset = await ensureDatasetExists(datasetId);
+        return {
+          id: dataset.id,
+          tenantId: dataset.tenantId ?? null,
+          params: (dataset.params ?? []) as ReportDatasetParam[],
+        };
+      },
+      fetchRows: async (datasetId, params, rowLimit, bindingKey) => {
+        const data = await getDatasetData(datasetId, params, rowLimit, {
+          scene: 'print_binding',
+          sourceRefId: `${tpl.id}:${bindingKey}`,
+        });
+        return data.rows;
+      },
     },
-  }, execution);
+    execution,
+  );
 
   const subreports: ReportPrintResolvedSubreport[] = [];
   const nextPath = [...templatePath, id];
@@ -550,7 +629,9 @@ async function renderPrintTemplateInternal(
       const childParams = (child.params ?? []) as ReportDatasetParam[];
       const mapped = resolvePrintSubreportParams(cell.subreport, childParams, templateParams, resolved);
       const overrideRows = cell.subreport.datasetKey
-        ? (cell.subreport.datasetKey.toLowerCase() === 'main' ? rows : datasets[cell.subreport.datasetKey.toLowerCase()])
+        ? cell.subreport.datasetKey.toLowerCase() === 'main'
+          ? rows
+          : datasets[cell.subreport.datasetKey.toLowerCase()]
         : undefined;
       if (cell.subreport.datasetKey && !overrideRows) {
         throw new HTTPException(400, { message: `子报表引用了不存在的数据集绑定：${cell.subreport.datasetKey}` });
@@ -572,19 +653,12 @@ async function renderPrintTemplateInternal(
     }
   }
   try {
-    return renderPrintContent(
-      tpl.name,
-      content,
-      rows,
-      resolved,
-      (tpl.pageConfig ?? {}) as ReportPrintPageConfig,
-      {
-        datasets,
-        bindings,
-        subreports,
-        renderedAt: currentDateTime(),
-      },
-    );
+    return renderPrintContent(tpl.name, content, rows, resolved, (tpl.pageConfig ?? {}) as ReportPrintPageConfig, {
+      datasets,
+      bindings,
+      subreports,
+      renderedAt: currentDateTime(),
+    });
   } catch (error) {
     if (error instanceof ReportPrintValidationError) {
       throw new HTTPException(400, { message: error.message, cause: error });
@@ -594,6 +668,9 @@ async function renderPrintTemplateInternal(
 }
 
 /** 取数渲染：拉取数据集数据 → 填充模板网格 → 返回填充结果（供预览/打印/导出复用）*/
-export async function renderPrintTemplate(id: number, input?: ReportPrintRenderInput): Promise<ReportPrintRenderResult> {
+export async function renderPrintTemplate(
+  id: number,
+  input?: ReportPrintRenderInput,
+): Promise<ReportPrintRenderResult> {
   return renderPrintTemplateInternal(id, input, createPrintExecutionContext(), []);
 }

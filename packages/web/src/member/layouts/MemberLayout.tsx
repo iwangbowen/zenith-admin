@@ -57,7 +57,9 @@ export default function MemberLayout() {
     ({ itemElement, props }: { itemElement: React.ReactNode; props: { itemKey?: string | number } }) => {
       const key = String(props.itemKey ?? '');
       if (key === '__logout__' || key === '__home__') {
-        return <div className={key === '__logout__' ? 'mc-nav-logout-wrapper' : 'mc-nav-home-wrapper'}>{itemElement}</div>;
+        return (
+          <div className={key === '__logout__' ? 'mc-nav-logout-wrapper' : 'mc-nav-home-wrapper'}>{itemElement}</div>
+        );
       }
       if (!key.startsWith('/')) return itemElement;
       return (
@@ -87,9 +89,15 @@ export default function MemberLayout() {
         {/* 移动端底部 TabBar */}
         <nav
           style={{
-            position: 'fixed', left: 0, right: 0, bottom: 0, zIndex: 100,
-            display: 'flex', height: 56,
-            background: '#fff', borderTop: '1px solid var(--m-border)',
+            position: 'fixed',
+            left: 0,
+            right: 0,
+            bottom: 0,
+            zIndex: 100,
+            display: 'flex',
+            height: 56,
+            background: '#fff',
+            borderTop: '1px solid var(--m-border)',
             paddingBottom: 'env(safe-area-inset-bottom)',
           }}
         >
@@ -102,8 +110,17 @@ export default function MemberLayout() {
                 type="button"
                 onClick={() => navigate(tab.key)}
                 style={{
-                  flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
-                  gap: 2, background: 'none', border: 'none', cursor: 'pointer', color, minHeight: 44,
+                  flex: 1,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 2,
+                  background: 'none',
+                  border: 'none',
+                  cursor: 'pointer',
+                  color,
+                  minHeight: 44,
                 }}
               >
                 <MemberNavIcon item={tab} active={active} unread={unread} size={20} />
@@ -139,7 +156,15 @@ export default function MemberLayout() {
           ),
           text: (
             <div style={{ lineHeight: 1.35, minWidth: 0 }}>
-              <div style={{ fontSize: 14, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              <div
+                style={{
+                  fontSize: 14,
+                  fontWeight: 600,
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  whiteSpace: 'nowrap',
+                }}
+              >
                 {member?.nickname ?? '会员'}
               </div>
               {member?.levelName && (

@@ -4,7 +4,13 @@ import { memberCheckinContract, memberSelfContract } from '@zenith/shared/member
 import { and, asc, count, desc, eq, gte, isNull, lt, lte, sql, type SQL } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import { db } from '../../db';
-import { checkinRules, checkinMilestones, memberCheckins, memberCheckinMilestoneAwards, members } from '../../db/schema';
+import {
+  checkinRules,
+  checkinMilestones,
+  memberCheckins,
+  memberCheckinMilestoneAwards,
+  members,
+} from '../../db/schema';
 import type { MemberCheckinRow } from '../../db/schema';
 import type { DbTransaction } from '../../db/types';
 import { formatDateTime } from '../../lib/datetime';
@@ -23,7 +29,18 @@ import { publishAnalyticsFactWithin } from '../analytics/analytics-server-events
 import { ANALYTICS_EVENT_NAMES } from '@zenith/shared/analytics';
 import { memberReferenceCondition } from './member-query-helpers';
 
-type MemberCheckinFields = Pick<MemberCheckinRow, 'id' | 'memberId' | 'checkinDate' | 'consecutiveDays' | 'pointsAwarded' | 'experienceAwarded' | 'isMakeup' | 'remark' | 'createdAt'>;
+type MemberCheckinFields = Pick<
+  MemberCheckinRow,
+  | 'id'
+  | 'memberId'
+  | 'checkinDate'
+  | 'consecutiveDays'
+  | 'pointsAwarded'
+  | 'experienceAwarded'
+  | 'isMakeup'
+  | 'remark'
+  | 'createdAt'
+>;
 
 function mapMemberCheckin(row: MemberCheckinFields, memberNickname?: string | null) {
   return {
@@ -40,7 +57,12 @@ function mapMemberCheckin(row: MemberCheckinFields, memberNickname?: string | nu
   };
 }
 
-export function buildCheckinWhere(params: { memberId?: number; memberKeyword?: string; dateStart?: string; dateEnd?: string }): SQL | undefined {
+export function buildCheckinWhere(params: {
+  memberId?: number;
+  memberKeyword?: string;
+  dateStart?: string;
+  dateEnd?: string;
+}): SQL | undefined {
   return buildWhere(
     memberReferenceCondition(memberCheckins.memberId, params),
     params.dateStart ? gte(memberCheckins.checkinDate, params.dateStart) : undefined,
@@ -75,17 +97,20 @@ export function selectCheckinRows(
     .$dynamic();
 }
 
-export async function listMemberCheckins(params: QueryOutputOf<typeof memberCheckinContract.list> & { memberId?: number }) {
+export async function listMemberCheckins(
+  params: QueryOutputOf<typeof memberCheckinContract.list> & { memberId?: number },
+) {
   const where = buildCheckinWhere(params);
   return buildListResult({
     page: params.page,
     pageSize: params.pageSize,
     count: () => db.$count(memberCheckins, where),
-    rows: () => withPagination(
-      selectCheckinRows(where, params.sortBy ? { by: params.sortBy, order: params.sortOrder } : undefined),
-      params.page,
-      params.pageSize,
-    ),
+    rows: () =>
+      withPagination(
+        selectCheckinRows(where, params.sortBy ? { by: params.sortBy, order: params.sortOrder } : undefined),
+        params.page,
+        params.pageSize,
+      ),
     map: (row) => mapMemberCheckin(row, row.memberNickname),
   });
 }
@@ -142,9 +167,7 @@ async function getRewardForConsecutiveDays(consecutiveDays: number): Promise<{ p
   if (consecutiveDays > lastRule.dayNumber) {
     return { points: lastRule.points, experience: lastRule.experience };
   }
-  const fallbackRule = rules
-    .filter((rule) => rule.dayNumber <= consecutiveDays)
-    .at(-1) ?? rules[0];
+  const fallbackRule = rules.filter((rule) => rule.dayNumber <= consecutiveDays).at(-1) ?? rules[0];
   return { points: fallbackRule.points, experience: fallbackRule.experience };
 }
 
@@ -155,12 +178,15 @@ async function getRewardForConsecutiveDays(consecutiveDays: number): Promise<{ p
  * - 发放记录唯一约束 (memberId, milestoneId) 防重复。
  */
 async function awardMilestones(tx: DbTransaction, memberId: number, totalDays: number) {
-  const milestones = await tx.select().from(checkinMilestones)
+  const milestones = await tx
+    .select()
+    .from(checkinMilestones)
     .where(and(eq(checkinMilestones.enabled, true), lte(checkinMilestones.cumulativeDays, totalDays)))
     .orderBy(asc(checkinMilestones.cumulativeDays));
   if (milestones.length === 0) return;
 
-  const awardedRows = await tx.select({ milestoneId: memberCheckinMilestoneAwards.milestoneId })
+  const awardedRows = await tx
+    .select({ milestoneId: memberCheckinMilestoneAwards.milestoneId })
     .from(memberCheckinMilestoneAwards)
     .where(eq(memberCheckinMilestoneAwards.memberId, memberId));
   const awardedSet = new Set(awardedRows.map((a) => a.milestoneId));
@@ -179,17 +205,36 @@ async function awardMilestones(tx: DbTransaction, memberId: number, totalDays: n
           remark: `累计签到 ${m.cumulativeDays} 天里程碑奖励`,
         });
       }
-      await tx.insert(memberCheckinMilestoneAwards).values({
-        memberId, milestoneId: m.id, cumulativeDays: m.cumulativeDays,
-        rewardType: 'points', rewardPoints: m.rewardPoints, couponId: null, memberCouponId: null,
-      }).onConflictDoNothing();
+      await tx
+        .insert(memberCheckinMilestoneAwards)
+        .values({
+          memberId,
+          milestoneId: m.id,
+          cumulativeDays: m.cumulativeDays,
+          rewardType: 'points',
+          rewardPoints: m.rewardPoints,
+          couponId: null,
+          memberCouponId: null,
+        })
+        .onConflictDoNothing();
     } else if (m.rewardType === 'coupon' && m.couponId) {
       try {
-        const mc = await grantCouponInTx(tx, m.couponId, memberId, { bizType: 'checkin_milestone', bizId: String(m.id) });
-        await tx.insert(memberCheckinMilestoneAwards).values({
-          memberId, milestoneId: m.id, cumulativeDays: m.cumulativeDays,
-          rewardType: 'coupon', rewardPoints: 0, couponId: m.couponId, memberCouponId: mc.id,
-        }).onConflictDoNothing();
+        const mc = await grantCouponInTx(tx, m.couponId, memberId, {
+          bizType: 'checkin_milestone',
+          bizId: String(m.id),
+        });
+        await tx
+          .insert(memberCheckinMilestoneAwards)
+          .values({
+            memberId,
+            milestoneId: m.id,
+            cumulativeDays: m.cumulativeDays,
+            rewardType: 'coupon',
+            rewardPoints: 0,
+            couponId: m.couponId,
+            memberCouponId: mc.id,
+          })
+          .onConflictDoNothing();
       } catch (err) {
         if (err instanceof HTTPException) continue;
         throw err;
@@ -206,21 +251,28 @@ export async function getMemberCheckinStatus() {
   const monthEnd = dayjs().endOf('month').format('YYYY-MM-DD');
 
   const [todayRows, lastRows, totalDays, monthRows] = await Promise.all([
-    db.select().from(memberCheckins)
+    db
+      .select()
+      .from(memberCheckins)
       .where(and(eq(memberCheckins.memberId, memberId), eq(memberCheckins.checkinDate, todayStr)))
       .limit(1),
-    db.select().from(memberCheckins)
+    db
+      .select()
+      .from(memberCheckins)
       .where(eq(memberCheckins.memberId, memberId))
       .orderBy(desc(memberCheckins.checkinDate))
       .limit(1),
     db.$count(memberCheckins, eq(memberCheckins.memberId, memberId)),
-    db.select({ checkinDate: memberCheckins.checkinDate })
+    db
+      .select({ checkinDate: memberCheckins.checkinDate })
       .from(memberCheckins)
-      .where(and(
-        eq(memberCheckins.memberId, memberId),
-        gte(memberCheckins.checkinDate, monthStart),
-        lte(memberCheckins.checkinDate, monthEnd),
-      ))
+      .where(
+        and(
+          eq(memberCheckins.memberId, memberId),
+          gte(memberCheckins.checkinDate, monthStart),
+          lte(memberCheckins.checkinDate, monthEnd),
+        ),
+      )
       .orderBy(asc(memberCheckins.checkinDate)),
   ]);
 
@@ -239,9 +291,9 @@ export async function getMemberCheckinStatus() {
   const [todayReward, nextDayReward] = await Promise.all([
     checkedToday
       ? Promise.resolve({
-        points: todayRow.pointsAwarded,
-        experience: todayRow.experienceAwarded,
-      })
+          points: todayRow.pointsAwarded,
+          experience: todayRow.experienceAwarded,
+        })
       : getRewardForConsecutiveDays(potentialTodayDays),
     getRewardForConsecutiveDays(potentialTodayDays + 1),
   ]);
@@ -263,12 +315,16 @@ export async function doCheckin() {
   const todayStr = dayjs().format('YYYY-MM-DD');
   const yesterdayStr = dayjs().subtract(1, 'day').format('YYYY-MM-DD');
 
-  const [existing] = await db.select().from(memberCheckins)
+  const [existing] = await db
+    .select()
+    .from(memberCheckins)
     .where(and(eq(memberCheckins.memberId, memberId), eq(memberCheckins.checkinDate, todayStr)))
     .limit(1);
   if (existing) throw new HTTPException(400, { message: '今天已经签到过了' });
 
-  const [yesterdayRow] = await db.select().from(memberCheckins)
+  const [yesterdayRow] = await db
+    .select()
+    .from(memberCheckins)
     .where(and(eq(memberCheckins.memberId, memberId), eq(memberCheckins.checkinDate, yesterdayStr)))
     .limit(1);
   const consecutiveDays = yesterdayRow ? yesterdayRow.consecutiveDays + 1 : 1;
@@ -297,19 +353,35 @@ export async function doCheckin() {
       }
 
       if (experience > 0) {
-        await tx.update(members).set({
-          experience: sql`${members.experience} + ${experience}`,
-        }).where(eq(members.id, memberId));
+        await tx
+          .update(members)
+          .set({
+            experience: sql`${members.experience} + ${experience}`,
+          })
+          .where(eq(members.id, memberId));
         // 经验值同步累加成长值并按阈值自动重定级（等级成长闭环）
         await applyGrowthDeltaInTx(tx, memberId, experience, 'checkin');
       }
 
       const totalDays = await tx.$count(memberCheckins, eq(memberCheckins.memberId, memberId));
       await awardMilestones(tx, memberId, totalDays);
-      await publishAnalyticsFactWithin(tx, {
-        eventName: ANALYTICS_EVENT_NAMES.memberCheckinCompleted, memberId, tenantId: tenantId ?? null,
-        properties: { memberId, consecutiveDays, pointsAwarded: points, experienceAwarded: experience, checkinDate: todayStr },
-      }, { type: 'member.member', key: String(memberId), role: 'primary' }, `${memberId}:${todayStr}`);
+      await publishAnalyticsFactWithin(
+        tx,
+        {
+          eventName: ANALYTICS_EVENT_NAMES.memberCheckinCompleted,
+          memberId,
+          tenantId: tenantId ?? null,
+          properties: {
+            memberId,
+            consecutiveDays,
+            pointsAwarded: points,
+            experienceAwarded: experience,
+            checkinDate: todayStr,
+          },
+        },
+        { type: 'member.member', key: String(memberId), role: 'primary' },
+        `${memberId}:${todayStr}`,
+      );
     });
   } catch (err) {
     rethrowPgUniqueViolation(err, '今天已经签到过了');
@@ -345,7 +417,12 @@ function isValidDateStr(value: string): boolean {
  * mode='self' 会员自助补签（消耗设置中的积分）。
  * 仅可补签 [今天-makeupMaxDays, 昨天] 区间内、尚未签到的日期；连续天数以补签日前一天为基准计算。
  */
-export async function doMakeupCheckin(params: { memberId: number; date: string; mode: 'admin' | 'self'; reason?: string }) {
+export async function doMakeupCheckin(params: {
+  memberId: number;
+  date: string;
+  mode: 'admin' | 'self';
+  reason?: string;
+}) {
   const { memberId, date, mode, reason } = params;
   if (!isValidDateStr(date)) throw new HTTPException(400, { message: '补签日期格式不正确' });
   const target = dayjs(date);
@@ -356,19 +433,29 @@ export async function doMakeupCheckin(params: { memberId: number; date: string; 
   const settings = await getCheckinSettingsRow();
   if (mode === 'self' && !settings.makeupEnabled) throw new HTTPException(400, { message: '补签功能未开启' });
   const earliestStr = dayjs().subtract(settings.makeupMaxDays, 'day').format('YYYY-MM-DD');
-  if (dateStr < earliestStr) throw new HTTPException(400, { message: `仅可补签最近 ${settings.makeupMaxDays} 天内的签到` });
+  if (dateStr < earliestStr)
+    throw new HTTPException(400, { message: `仅可补签最近 ${settings.makeupMaxDays} 天内的签到` });
 
-  const [member] = await db.select({ id: members.id }).from(members)
-    .where(and(eq(members.id, memberId), isNull(members.deletedAt))).limit(1);
+  const [member] = await db
+    .select({ id: members.id })
+    .from(members)
+    .where(and(eq(members.id, memberId), isNull(members.deletedAt)))
+    .limit(1);
   requireRow(member, '会员不存在');
 
-  const [existing] = await db.select({ id: memberCheckins.id }).from(memberCheckins)
-    .where(and(eq(memberCheckins.memberId, memberId), eq(memberCheckins.checkinDate, dateStr))).limit(1);
+  const [existing] = await db
+    .select({ id: memberCheckins.id })
+    .from(memberCheckins)
+    .where(and(eq(memberCheckins.memberId, memberId), eq(memberCheckins.checkinDate, dateStr)))
+    .limit(1);
   if (existing) throw new HTTPException(400, { message: '该日期已签到，无需补签' });
 
   const prevStr = target.subtract(1, 'day').format('YYYY-MM-DD');
-  const [prevRow] = await db.select().from(memberCheckins)
-    .where(and(eq(memberCheckins.memberId, memberId), eq(memberCheckins.checkinDate, prevStr))).limit(1);
+  const [prevRow] = await db
+    .select()
+    .from(memberCheckins)
+    .where(and(eq(memberCheckins.memberId, memberId), eq(memberCheckins.checkinDate, prevStr)))
+    .limit(1);
   const consecutiveDays = prevRow ? prevRow.consecutiveDays + 1 : 1;
   const { points, experience } = await getRewardForConsecutiveDays(consecutiveDays);
   const costPoints = mode === 'self' ? settings.makeupCostPoints : 0;
@@ -410,9 +497,12 @@ export async function doMakeupCheckin(params: { memberId: number; date: string; 
       }
 
       if (experience > 0) {
-        await tx.update(members).set({
-          experience: sql`${members.experience} + ${experience}`,
-        }).where(eq(members.id, memberId));
+        await tx
+          .update(members)
+          .set({
+            experience: sql`${members.experience} + ${experience}`,
+          })
+          .where(eq(members.id, memberId));
         // 经验值同步累加成长值并按阈值自动重定级（等级成长闭环）
         await applyGrowthDeltaInTx(tx, memberId, experience, 'makeup');
       }
@@ -420,7 +510,13 @@ export async function doMakeupCheckin(params: { memberId: number; date: string; 
       const totalDays = await tx.$count(memberCheckins, eq(memberCheckins.memberId, memberId));
       await awardMilestones(tx, memberId, totalDays);
 
-      return { checkinDate: dateStr, pointsAwarded: points, experienceAwarded: experience, costPoints, consecutiveDays };
+      return {
+        checkinDate: dateStr,
+        pointsAwarded: points,
+        experienceAwarded: experience,
+        costPoints,
+        consecutiveDays,
+      };
     });
   } catch (err) {
     rethrowPgUniqueViolation(err, '该日期已签到，无需补签');
@@ -443,10 +539,13 @@ export async function getMyMilestones() {
       with: { coupon: { columns: { name: true } } },
       orderBy: asc(checkinMilestones.cumulativeDays),
     }),
-    db.select({
-      milestoneId: memberCheckinMilestoneAwards.milestoneId,
-      createdAt: memberCheckinMilestoneAwards.createdAt,
-    }).from(memberCheckinMilestoneAwards).where(eq(memberCheckinMilestoneAwards.memberId, memberId)),
+    db
+      .select({
+        milestoneId: memberCheckinMilestoneAwards.milestoneId,
+        createdAt: memberCheckinMilestoneAwards.createdAt,
+      })
+      .from(memberCheckinMilestoneAwards)
+      .where(eq(memberCheckinMilestoneAwards.memberId, memberId)),
   ]);
 
   const awardedMap = new Map(awardedRows.map((a) => [a.milestoneId, a.createdAt]));

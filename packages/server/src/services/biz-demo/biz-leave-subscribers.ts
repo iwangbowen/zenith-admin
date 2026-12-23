@@ -32,7 +32,14 @@ export function registerBizLeaveSubscribers(): void {
 async function updateLeaveStatus(tx: DbTransaction, instance: WorkflowInstance, status: BizLeaveStatus): Promise<void> {
   const id = Number(instance.bizId);
   if (!Number.isSafeInteger(id) || id <= 0) throw new Error('Invalid leave workflow business identity');
-  await tx.update(bizLeaves).set({ status, workflowStatus: instance.status }).where(and(
-    eq(bizLeaves.id, id), eq(bizLeaves.workflowInstanceId, instance.id), exactTenantCondition(bizLeaves.tenantId, instance.tenantId),
-  ));
+  await tx
+    .update(bizLeaves)
+    .set({ status, workflowStatus: instance.status })
+    .where(
+      and(
+        eq(bizLeaves.id, id),
+        eq(bizLeaves.workflowInstanceId, instance.id),
+        exactTenantCondition(bizLeaves.tenantId, instance.tenantId),
+      ),
+    );
 }

@@ -42,7 +42,11 @@ export function TemplateGalleryModal({ visible, onCancel, categoryId = null, onC
     if (!picked || creating) return;
     const res = await cloneMutation.mutateAsync({
       params: { id: picked.id },
-      body: { name: name.trim(), description: description?.trim() || null, ...(categoryId == null ? {} : { categoryId }) },
+      body: {
+        name: name.trim(),
+        description: description?.trim() || null,
+        ...(categoryId == null ? {} : { categoryId }),
+      },
     });
     Toast.success('已从模板创建流程');
     onCreated(res.id);
@@ -53,14 +57,29 @@ export function TemplateGalleryModal({ visible, onCancel, categoryId = null, onC
       title={picked ? '配置新流程' : '从模板新建流程'}
       visible={visible}
       onCancel={onCancel}
-      footer={picked ? <ModalFooter onCancel={() => setPicked(null)} onOk={() => formApi.current?.submitForm()} okText="创建流程" loading={creating} /> : null}
+      footer={
+        picked ? (
+          <ModalFooter
+            onCancel={() => setPicked(null)}
+            onOk={() => formApi.current?.submitForm()}
+            okText="创建流程"
+            loading={creating}
+          />
+        ) : null
+      }
       width={880}
       bodyStyle={{ paddingBottom: 24, maxHeight: '70vh', overflowY: 'auto' }}
       closeOnEsc
     >
       {picked ? (
         <div>
-          <Button size="small" theme="borderless" icon={<ArrowLeft size={14} />} onClick={() => setPicked(null)} style={{ marginBottom: 12 }}>
+          <Button
+            size="small"
+            theme="borderless"
+            icon={<ArrowLeft size={14} />}
+            onClick={() => setPicked(null)}
+            style={{ marginBottom: 12 }}
+          >
             返回模板列表
           </Button>
           <div style={{ marginBottom: 8, fontSize: 12, color: 'var(--semi-color-text-2)' }}>
@@ -71,7 +90,9 @@ export function TemplateGalleryModal({ visible, onCancel, categoryId = null, onC
             labelPosition="left"
             labelWidth={96}
             initValues={{ name: picked.name, description: picked.description ?? '' }}
-            getFormApi={(api) => { formApi.current = api; }}
+            getFormApi={(api) => {
+              formApi.current = api;
+            }}
             onSubmit={handleCreate}
           >
             <Form.Input
@@ -82,7 +103,14 @@ export function TemplateGalleryModal({ visible, onCancel, categoryId = null, onC
               showClear
               placeholder="请输入新流程名称"
             />
-            <Form.TextArea field="description" label="流程描述" maxCount={512} autosize rows={3} placeholder="可选，简要描述该流程用途" />
+            <Form.TextArea
+              field="description"
+              label="流程描述"
+              maxCount={512}
+              autosize
+              rows={3}
+              placeholder="可选，简要描述该流程用途"
+            />
           </Form>
           <div style={{ marginTop: 16 }}>
             <Suspense fallback={<PageLoading inline />}>
@@ -148,9 +176,7 @@ export function TemplateGalleryModal({ visible, onCancel, categoryId = null, onC
                   </span>
                 </div>
                 {tpl.categoryName && (
-                  <span style={{ fontSize: 11, color: 'var(--semi-color-text-2)' }}>
-                    {tpl.categoryName}
-                  </span>
+                  <span style={{ fontSize: 11, color: 'var(--semi-color-text-2)' }}>{tpl.categoryName}</span>
                 )}
                 <p
                   style={{

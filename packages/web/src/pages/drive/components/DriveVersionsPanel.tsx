@@ -4,7 +4,13 @@ import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { Upload } from 'lucide-react';
 import { formatBytes } from '@zenith/shared/core';
 import type { DriveFileVersion, DriveNode } from '@zenith/shared/drive';
-import { useDeleteDriveNodeVersion, useDriveNodeVersions, useRestoreDriveNodeVersion, useUploadDriveNodeVersion, useUploadDriveNodeVersionChunked } from '@/hooks/queries/drive';
+import {
+  useDeleteDriveNodeVersion,
+  useDriveNodeVersions,
+  useRestoreDriveNodeVersion,
+  useUploadDriveNodeVersion,
+  useUploadDriveNodeVersionChunked,
+} from '@/hooks/queries/drive';
 import { useChunkUploadThreshold } from '@/hooks/queries/files';
 import { usePermission } from '@/hooks/usePermission';
 import { createOperationColumn, type ResponsiveTableAction } from '@/components/ResponsiveTableActions';
@@ -45,7 +51,13 @@ export function DriveVersionsPanel({ node }: DriveVersionsPanelProps) {
       setChunkPercent(0);
       try {
         const contentHash = await hashDriveFile(file, controller.signal, () => undefined);
-        await uploadChunked.mutateAsync({ node, file, contentHash, signal: controller.signal, onProgress: setChunkPercent });
+        await uploadChunked.mutateAsync({
+          node,
+          file,
+          contentHash,
+          signal: controller.signal,
+          onProgress: setChunkPercent,
+        });
       } finally {
         setChunkPercent(null);
       }
@@ -60,15 +72,33 @@ export function DriveVersionsPanel({ node }: DriveVersionsPanelProps) {
 
   const columns: ColumnProps<DriveFileVersion>[] = [
     {
-      title: '版本', dataIndex: 'version', minWidth: 120,
+      title: '版本',
+      dataIndex: 'version',
+      minWidth: 120,
       render: (v: number, r: DriveFileVersion) => (
         <div className="drive-name-cell">
-          <span className="drive-nowrap">v{v} {r.isCurrent && <Tag color="green" size="small">当前</Tag>}</span>
-          {r.comment && <Typography.Text type="tertiary" size="small" ellipsis={{ showTooltip: true }} style={{ minWidth: 0 }}>{r.comment}</Typography.Text>}
+          <span className="drive-nowrap">
+            v{v}{' '}
+            {r.isCurrent && (
+              <Tag color="green" size="small">
+                当前
+              </Tag>
+            )}
+          </span>
+          {r.comment && (
+            <Typography.Text type="tertiary" size="small" ellipsis={{ showTooltip: true }} style={{ minWidth: 0 }}>
+              {r.comment}
+            </Typography.Text>
+          )}
         </div>
       ),
     },
-    { title: '大小', dataIndex: 'size', width: 100, render: (v: number) => <span className="drive-nowrap">{formatBytes(v)}</span> },
+    {
+      title: '大小',
+      dataIndex: 'size',
+      width: 100,
+      render: (v: number) => <span className="drive-nowrap">{formatBytes(v)}</span>,
+    },
     { title: '上传人', dataIndex: 'authorName', width: 100, render: renderEllipsis },
     dateTimeColumn('时间', 'createdAt'),
     createOperationColumn<DriveFileVersion>({
@@ -77,12 +107,17 @@ export function DriveVersionsPanel({ node }: DriveVersionsPanelProps) {
       actions: (r): ResponsiveTableAction[] => [
         { key: 'download', label: '下载', hidden: !canDownload, onClick: () => download(r) },
         {
-          key: 'restore', label: '回滚', hidden: !canEdit || r.isCurrent,
+          key: 'restore',
+          label: '回滚',
+          hidden: !canEdit || r.isCurrent,
           onClick: () => {
             confirmDanger({
               title: `回滚到版本 v${r.version}？`,
               content: '将以该版本内容生成一个新版本，当前版本保留在历史中。',
-              onOk: () => restore.mutateAsync({ params: { id: node.id, version: r.version } }).then(() => Toast.success('已回滚')),
+              onOk: () =>
+                restore
+                  .mutateAsync({ params: { id: node.id, version: r.version } })
+                  .then(() => Toast.success('已回滚')),
             });
           },
         },
@@ -100,17 +135,40 @@ export function DriveVersionsPanel({ node }: DriveVersionsPanelProps) {
   return (
     <div className="drive-panel">
       <div className="drive-panel__section-head">
-        <Typography.Text type="tertiary" size="small">共 {query.data?.length ?? 0} 个版本；覆盖上传同名文件或此处上传都会生成新版本。</Typography.Text>
+        <Typography.Text type="tertiary" size="small">
+          共 {query.data?.length ?? 0} 个版本；覆盖上传同名文件或此处上传都会生成新版本。
+        </Typography.Text>
         {canEdit && (
           <>
-            <input ref={inputRef} type="file" hidden onChange={(e) => { void handleFile(e.target.files?.[0]); e.target.value = ''; }} />
-            <Button size="small" icon={<Upload size={14} />} loading={uploading} onClick={() => inputRef.current?.click()}>
+            <input
+              ref={inputRef}
+              type="file"
+              hidden
+              onChange={(e) => {
+                void handleFile(e.target.files?.[0]);
+                e.target.value = '';
+              }}
+            />
+            <Button
+              size="small"
+              icon={<Upload size={14} />}
+              loading={uploading}
+              onClick={() => inputRef.current?.click()}
+            >
               {chunkPercent === null ? '上传新版本' : `上传中 ${chunkPercent}%`}
             </Button>
           </>
         )}
       </div>
-      <Table<DriveFileVersion> size="small" columns={columns} dataSource={query.data ?? []} loading={query.isFetching} pagination={false} rowKey="id" empty="暂无版本" />
+      <Table<DriveFileVersion>
+        size="small"
+        columns={columns}
+        dataSource={query.data ?? []}
+        loading={query.isFetching}
+        pagination={false}
+        rowKey="id"
+        empty="暂无版本"
+      />
     </div>
   );
 }

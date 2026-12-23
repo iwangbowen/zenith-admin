@@ -2,12 +2,7 @@ import { requireRow } from '../../lib/db-assert';
 import { HTTPException } from 'hono/http-exception';
 import { eq, inArray } from 'drizzle-orm';
 import { db } from '../../db';
-import {
-  reportDashboardCategories,
-  reportDashboards,
-  reportDatasets,
-  reportMetrics,
-} from '../../db/schema';
+import { reportDashboardCategories, reportDashboards, reportDatasets, reportMetrics } from '../../db/schema';
 import { currentUserOrNull } from '../../lib/context';
 import { reportScopedWhere } from './report-access';
 import { filterReportResourceRowsByAccess } from './report-resource-acl.service';
@@ -66,25 +61,38 @@ export async function ensureDashboardReferences(
   }
   const [datasets, metrics, targetDashboards] = await Promise.all([
     loadReferencedReportResources('dataset', datasetIds, '数据集不存在', (ids) =>
-      db.select({ id: reportDatasets.id, tenantId: reportDatasets.tenantId, params: reportDatasets.params }).from(reportDatasets)
-        .where(reportScopedWhere(reportDatasets, inArray(reportDatasets.id, ids)))),
+      db
+        .select({ id: reportDatasets.id, tenantId: reportDatasets.tenantId, params: reportDatasets.params })
+        .from(reportDatasets)
+        .where(reportScopedWhere(reportDatasets, inArray(reportDatasets.id, ids))),
+    ),
     loadReferencedReportResources('metric', metricIds, '指标不存在', (ids) =>
-      db.select({ id: reportMetrics.id, tenantId: reportMetrics.tenantId, datasetId: reportMetrics.datasetId }).from(reportMetrics)
-        .where(reportScopedWhere(reportMetrics, inArray(reportMetrics.id, ids)))),
+      db
+        .select({ id: reportMetrics.id, tenantId: reportMetrics.tenantId, datasetId: reportMetrics.datasetId })
+        .from(reportMetrics)
+        .where(reportScopedWhere(reportMetrics, inArray(reportMetrics.id, ids))),
+    ),
     loadReferencedReportResources('dashboard', targetDashboardIds, '仪表盘不存在', (ids) =>
-      db.select({ id: reportDashboards.id, tenantId: reportDashboards.tenantId }).from(reportDashboards)
-        .where(reportScopedWhere(reportDashboards, inArray(reportDashboards.id, ids)))),
+      db
+        .select({ id: reportDashboards.id, tenantId: reportDashboards.tenantId })
+        .from(reportDashboards)
+        .where(reportScopedWhere(reportDashboards, inArray(reportDashboards.id, ids))),
+    ),
   ]);
   if (tenantId !== undefined) {
-    const crossTenant = [...datasets, ...metrics, ...targetDashboards]
-      .some((resource) => (resource.tenantId ?? null) !== tenantId);
+    const crossTenant = [...datasets, ...metrics, ...targetDashboards].some(
+      (resource) => (resource.tenantId ?? null) !== tenantId,
+    );
     if (crossTenant) throw new HTTPException(400, { message: '仪表盘引用了其他租户的报表资源' });
   }
-  const metricDatasetIds = [...new Set(metrics.map((metric) => metric.datasetId).filter((id): id is number => typeof id === 'number'))]
-    .filter((id) => !datasets.some((dataset) => dataset.id === id));
+  const metricDatasetIds = [
+    ...new Set(metrics.map((metric) => metric.datasetId).filter((id): id is number => typeof id === 'number')),
+  ].filter((id) => !datasets.some((dataset) => dataset.id === id));
   const metricDatasets = metricDatasetIds.length
-    ? await db.select({ id: reportDatasets.id, tenantId: reportDatasets.tenantId, params: reportDatasets.params }).from(reportDatasets)
-      .where(reportScopedWhere(reportDatasets, inArray(reportDatasets.id, metricDatasetIds)))
+    ? await db
+        .select({ id: reportDatasets.id, tenantId: reportDatasets.tenantId, params: reportDatasets.params })
+        .from(reportDatasets)
+        .where(reportScopedWhere(reportDatasets, inArray(reportDatasets.id, metricDatasetIds)))
     : [];
   if (tenantId !== undefined && metricDatasets.some((dataset) => (dataset.tenantId ?? null) !== tenantId)) {
     throw new HTTPException(400, { message: '仪表盘引用的指标绑定了其他租户的数据集' });
@@ -100,7 +108,8 @@ export async function ensureDashboardReferences(
   );
   if (bindingIssues.length) throw new HTTPException(400, { message: bindingIssues[0] });
   if (categoryId) {
-    const [categoryOrUndefined] = await db.select({ id: reportDashboardCategories.id, tenantId: reportDashboardCategories.tenantId })
+    const [categoryOrUndefined] = await db
+      .select({ id: reportDashboardCategories.id, tenantId: reportDashboardCategories.tenantId })
       .from(reportDashboardCategories)
       .where(reportScopedWhere(reportDashboardCategories, eq(reportDashboardCategories.id, categoryId)))
       .limit(1);

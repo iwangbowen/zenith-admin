@@ -16,7 +16,9 @@ interface PdfFontCharsetModule {
   readonly readCharsetFile: (file: string) => Set<number>;
 }
 
-const charset = await import(/* @vite-ignore */ new URL('../../scripts/pdf-font-charset/charset.mjs', import.meta.url).href) as unknown as PdfFontCharsetModule;
+const charset = (await import(
+  /* @vite-ignore */ new URL('../../scripts/pdf-font-charset/charset.mjs', import.meta.url).href
+)) as unknown as PdfFontCharsetModule;
 const { buildPdfFontCodePoints, HANZI_CHARSET_FILES, readCharsetFile, SYMBOL_RANGES } = charset;
 
 const state = vi.hoisted(() => ({ existing: new Set<string>(), customFontPath: '' as string | undefined }));
@@ -27,7 +29,15 @@ vi.mock('node:fs', async (importOriginal) => {
   const fsDefault = (actual as unknown as { default?: typeof actual }).default ?? actual;
   return { ...actual, default: { ...fsDefault, existsSync: (file: string) => state.existing.has(file) } };
 });
-vi.mock('../config', () => ({ config: { report: { get pdfFontPath() { return state.customFontPath || undefined; } } } }));
+vi.mock('../config', () => ({
+  config: {
+    report: {
+      get pdfFontPath() {
+        return state.customFontPath || undefined;
+      },
+    },
+  },
+}));
 
 async function loadModule() {
   vi.resetModules();
@@ -62,7 +72,10 @@ describe('resolvePdfFont', () => {
   it('内置字体缺失时兜底到系统字体，且首次结果被缓存', async () => {
     const mod = await loadModule();
     state.existing.add('/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc');
-    expect(mod.resolvePdfFont()).toEqual({ path: '/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc', source: 'system' });
+    expect(mod.resolvePdfFont()).toEqual({
+      path: '/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc',
+      source: 'system',
+    });
     state.existing.add(mod.BUNDLED_PDF_FONT_FULL_PATH);
     expect(mod.resolvePdfFont()?.source).toBe('system');
   });
@@ -133,7 +146,32 @@ describe('pdf-font-charset（内置子集字符集）', () => {
 
   it('常用字、人名用字与报表符号在子集内', () => {
     for (const ch of ['中', '国', '鑫', '壹', '贰', '叁', '喆', '玥', '淼', '昇', '㵐']) expect(has(ch), ch).toBe(true);
-    for (const ch of ['A', '9', '￥', '¥', '€', '％', '，', '。', '《', '》', '①', '⑩', 'Ⅲ', '℃', '㎡', '√', '×', '≤', '☑', '✓', '—', '…', 'ā', 'ǔ']) {
+    for (const ch of [
+      'A',
+      '9',
+      '￥',
+      '¥',
+      '€',
+      '％',
+      '，',
+      '。',
+      '《',
+      '》',
+      '①',
+      '⑩',
+      'Ⅲ',
+      '℃',
+      '㎡',
+      '√',
+      '×',
+      '≤',
+      '☑',
+      '✓',
+      '—',
+      '…',
+      'ā',
+      'ǔ',
+    ]) {
       expect(has(ch), ch).toBe(true);
     }
   });

@@ -21,15 +21,35 @@ export function cmsPreviewDocument(html: string, nonce: string): string {
     },true);
     document.addEventListener('submit',function(e){e.preventDefault()});
   })();</script>`;
-  const style = '<style>.cms-preview-locate [data-cms-preview-edit]{cursor:crosshair!important}.cms-preview-locate [data-cms-preview-edit]:hover,.cms-preview-selected{outline:2px solid #00a67d!important;outline-offset:3px}.cms-preview-locate [data-cms-page-block]:hover>*,[data-cms-page-block].cms-preview-selected>*{outline:2px solid #00a67d;outline-offset:3px}</style>';
-  return html.replace(/<head([^>]*)>/i, `<head$1><meta http-equiv="Content-Security-Policy" content="${policy}">${style}`).replace('</body>', `${script}</body>`);
+  const style =
+    '<style>.cms-preview-locate [data-cms-preview-edit]{cursor:crosshair!important}.cms-preview-locate [data-cms-preview-edit]:hover,.cms-preview-selected{outline:2px solid #00a67d!important;outline-offset:3px}.cms-preview-locate [data-cms-page-block]:hover>*,[data-cms-page-block].cms-preview-selected>*{outline:2px solid #00a67d;outline-offset:3px}</style>';
+  return html
+    .replace(/<head([^>]*)>/i, `<head$1><meta http-equiv="Content-Security-Policy" content="${policy}">${style}`)
+    .replace('</body>', `${script}</body>`);
 }
 
 export type CmsPreviewPosition = { x: number; y: number; selectedKey: string | null; anchorOffset: number | null };
 export function readCmsPreviewPosition(value: Record<string, unknown>): CmsPreviewPosition | null {
-  if (typeof value.x !== 'number' || typeof value.y !== 'number' || !Number.isFinite(value.x) || !Number.isFinite(value.y) || value.x < 0 || value.y < 0 || value.x > 1e7 || value.y > 1e7) return null;
-  if (value.selectedKey !== null && (typeof value.selectedKey !== 'string' || value.selectedKey.length > 200)) return null;
-  if (value.anchorOffset !== null && (typeof value.anchorOffset !== 'number' || !Number.isFinite(value.anchorOffset) || Math.abs(value.anchorOffset) > 1e7)) return null;
+  if (
+    typeof value.x !== 'number' ||
+    typeof value.y !== 'number' ||
+    !Number.isFinite(value.x) ||
+    !Number.isFinite(value.y) ||
+    value.x < 0 ||
+    value.y < 0 ||
+    value.x > 1e7 ||
+    value.y > 1e7
+  )
+    return null;
+  if (value.selectedKey !== null && (typeof value.selectedKey !== 'string' || value.selectedKey.length > 200))
+    return null;
+  if (
+    value.anchorOffset !== null &&
+    (typeof value.anchorOffset !== 'number' ||
+      !Number.isFinite(value.anchorOffset) ||
+      Math.abs(value.anchorOffset) > 1e7)
+  )
+    return null;
   return { x: value.x, y: value.y, selectedKey: value.selectedKey, anchorOffset: value.anchorOffset };
 }
 

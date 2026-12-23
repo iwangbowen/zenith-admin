@@ -59,8 +59,10 @@ type FilterSelectSource<V extends string | number> =
   | { readonly items: readonly FilterOption<V>[]; readonly groups?: never }
   | { readonly groups: readonly FilterOptionGroup<V>[]; readonly items?: never };
 
-interface FilterSelectBaseProps<V extends string | number>
-  extends Omit<SelectProps, 'onChange' | 'value' | 'optionList' | 'placeholder' | 'showClear' | 'multiple' | 'children'> {
+interface FilterSelectBaseProps<V extends string | number> extends Omit<
+  SelectProps,
+  'onChange' | 'value' | 'optionList' | 'placeholder' | 'showClear' | 'multiple' | 'children'
+> {
   /** `undefined` = 不过滤 */
   readonly value: V | undefined;
   /** 清空时回调 `undefined` */
@@ -104,7 +106,9 @@ function FilterSelectInner<V extends string | number = string>({
         {groups.map((group) => (
           <Select.OptGroup key={group.label} label={group.label}>
             {group.items.map((option) => (
-              <Select.Option key={option.value} value={option.value} disabled={option.disabled}>{option.label}</Select.Option>
+              <Select.Option key={option.value} value={option.value} disabled={option.disabled}>
+                {option.label}
+              </Select.Option>
             ))}
           </Select.OptGroup>
         ))}
@@ -116,7 +120,8 @@ function FilterSelectInner<V extends string | number = string>({
 
 export const FilterSelect = memo(FilterSelectInner) as typeof FilterSelectInner;
 
-export type StatusSelectProps<V extends string = string> = Omit<FilterSelectBaseProps<V>, 'placeholder'> & FilterSelectSource<V>;
+export type StatusSelectProps<V extends string = string> = Omit<FilterSelectBaseProps<V>, 'placeholder'> &
+  FilterSelectSource<V>;
 
 /** 状态筛选：`FilterSelect` 的特化，占位固定为「全部状态」 */
 export function StatusSelect<V extends string = string>(props: StatusSelectProps<V>) {
@@ -144,7 +149,7 @@ export function NumberFilter({ value, onChange, width = 130, style, ...rest }: N
     <InputNumber
       value={value}
       onChange={(v) => {
-        const parsed = typeof v === 'number' ? v : (v === '' || v == null ? Number.NaN : Number(v));
+        const parsed = typeof v === 'number' ? v : v === '' || v == null ? Number.NaN : Number(v);
         onChange(Number.isFinite(parsed) ? parsed : undefined);
       }}
       hideButtons
@@ -194,7 +199,11 @@ export function DateRangeFilter({
         const [from, to] = Array.isArray(v) ? v : [];
         onChange(from instanceof Date && to instanceof Date ? [from, to] : null);
       }}
-      style={{ width: width ?? (isDateTime ? DATE_TIME_RANGE_FILTER_WIDTH : DATE_RANGE_FILTER_WIDTH), maxWidth: '100%', ...style }}
+      style={{
+        width: width ?? (isDateTime ? DATE_TIME_RANGE_FILTER_WIDTH : DATE_RANGE_FILTER_WIDTH),
+        maxWidth: '100%',
+        ...style,
+      }}
       {...rest}
     />
   );

@@ -16,7 +16,16 @@ import { db } from '../../db';
 import { fileStorageConfigs, uploadChunks, uploadSessions, type UploadSessionRow } from '../../db/schema';
 import { requireFirstRow, requireRow } from '../../lib/db-assert';
 import { currentUser } from '../../lib/context';
-import { buildUploadObjectKey, createDirectPartTarget, extractBucketName, getDirectMultipartDriver, mapObjectAclError, resolveObjectAcl, resolvePublicAccess, withFileBucket } from '../../lib/file-storage';
+import {
+  buildUploadObjectKey,
+  createDirectPartTarget,
+  extractBucketName,
+  getDirectMultipartDriver,
+  mapObjectAclError,
+  resolveObjectAcl,
+  resolvePublicAccess,
+  withFileBucket,
+} from '../../lib/file-storage';
 import { tenantCondition, getCreateTenantId } from '../../lib/tenant';
 import { formatDateTime } from '../../lib/datetime';
 import { getSettings } from '../../lib/settings';
@@ -50,7 +59,11 @@ async function resolveConfig(storageConfigId?: number) {
 
 async function ensureOwnedSession(uploadId: string) {
   const user = currentUser();
-  const where = buildWhere(eq(uploadSessions.uploadId, uploadId), eq(uploadSessions.createdBy, user.userId), tenantCondition(uploadSessions, user));
+  const where = buildWhere(
+    eq(uploadSessions.uploadId, uploadId),
+    eq(uploadSessions.createdBy, user.userId),
+    tenantCondition(uploadSessions, user),
+  );
   return requireFirstRow(db.select().from(uploadSessions).where(where).limit(1), '直传会话不存在或已过期');
 }
 
@@ -68,7 +81,11 @@ async function ensureBusinessSession(uploadId: string) {
 }
 
 async function getSessionConfig(session: UploadSessionRow) {
-  const [config] = await db.select().from(fileStorageConfigs).where(eq(fileStorageConfigs.id, session.storageConfigId)).limit(1);
+  const [config] = await db
+    .select()
+    .from(fileStorageConfigs)
+    .where(eq(fileStorageConfigs.id, session.storageConfigId))
+    .limit(1);
   const current = requireRow(config, '文件存储配置不存在', 400);
   if (current.provider !== session.provider) throw new HTTPException(400, { message: '存储类型已变更，请重新上传' });
   return withFileBucket(session, current);
@@ -79,12 +96,15 @@ export async function createDirectUpload(input: DirectUploadInit, options: Direc
   const settings = await getSettings('files');
   await assertUploadSizeAllowed(input.fileSize, settings);
   if (settings.directUploadMaxActiveSessions > 0) {
-    const activeSessions = await db.$count(uploadSessions, and(
-      eq(uploadSessions.createdBy, user.userId),
-      eq(uploadSessions.uploadMode, 'browser-direct'),
-      options.module ? eq(uploadSessions.module, options.module) : isNull(uploadSessions.module),
-      inArray(uploadSessions.status, ['uploading', 'completing']),
-    ));
+    const activeSessions = await db.$count(
+      uploadSessions,
+      and(
+        eq(uploadSessions.createdBy, user.userId),
+        eq(uploadSessions.uploadMode, 'browser-direct'),
+        options.module ? eq(uploadSessions.module, options.module) : isNull(uploadSessions.module),
+        inArray(uploadSessions.status, ['uploading', 'completing']),
+      ),
+    );
     if (activeSessions >= settings.directUploadMaxActiveSessions) {
       throw new HTTPException(429, {
         message: `同时进行的浏览器直传会话过多（上限 ${settings.directUploadMaxActiveSessions} 个），请完成或取消后再试`,
@@ -100,13 +120,15 @@ export async function createDirectUpload(input: DirectUploadInit, options: Direc
 
   // restricted 会话必须落到私有对象：强制 private ACL + proxy 访问策略
   if (options.visibility === 'restricted') assertRestrictedStorageSafe(config);
-  const uploadConfig = options.visibility === 'restricted'
-    ? { ...config, objectAcl: 'private' as const, accessStrategy: 'proxy' as const }
-    : config;
+  const uploadConfig =
+    options.visibility === 'restricted'
+      ? { ...config, objectAcl: 'private' as const, accessStrategy: 'proxy' as const }
+      : config;
 
-  const chunkSize = config.provider === 'kodo'
-    ? KODO_CHUNK_SIZE
-    : resolveUploadChunkSize(input.fileSize, settings.chunkSizeMb * 1024 * 1024);
+  const chunkSize =
+    config.provider === 'kodo'
+      ? KODO_CHUNK_SIZE
+      : resolveUploadChunkSize(input.fileSize, settings.chunkSizeMb * 1024 * 1024);
   if (chunkSize === null) throw new HTTPException(400, { message: '文件过大，超过分片上传上限' });
   const totalChunks = countUploadChunks(input.fileSize, chunkSize);
   if (totalChunks > UPLOAD_MAX_CHUNKS) {
@@ -115,8 +137,11 @@ export async function createDirectUpload(input: DirectUploadInit, options: Direc
 
   const { objectKey } = buildUploadObjectKey(input.fileName, config.basePath);
   const uploadId = randomUUID();
-  const multipartUploadId = await driver.init(uploadConfig, objectKey, { mimeType: input.mimeType, originalName: input.fileName })
-    .catch((error) => { throw mapObjectAclError(error); });
+  const multipartUploadId = await driver
+    .init(uploadConfig, objectKey, { mimeType: input.mimeType, originalName: input.fileName })
+    .catch((error) => {
+      throw mapObjectAclError(error);
+    });
   const objectAcl = resolveObjectAcl(uploadConfig);
   const publicAccess = resolvePublicAccess(uploadConfig, objectAcl);
   const bucketName = extractBucketName(config);
@@ -173,41 +198,85 @@ async function partUrlForSession(session: UploadSessionRow, partNumber: number) 
   }
   if (!session.multipartUploadId) throw new HTTPException(400, { message: '分片上传会话无效' });
   const config = await getSessionConfig(session);
-  const target = await createDirectPartTarget(config, session.objectKey, session.multipartUploadId,
-    partNumber, config.presignedExpirySeconds || 900);
-  return { partNumber, url: target.url, method: target.method, headers: target.headers, partTag: target.partTag, expiresAt: formatDateTime(target.expiresAt) };
+  const target = await createDirectPartTarget(
+    config,
+    session.objectKey,
+    session.multipartUploadId,
+    partNumber,
+    config.presignedExpirySeconds || 900,
+  );
+  return {
+    partNumber,
+    url: target.url,
+    method: target.method,
+    headers: target.headers,
+    partTag: target.partTag,
+    expiresAt: formatDateTime(target.expiresAt),
+  };
 }
 
 export async function getDirectUploadPartUrl(uploadId: string, partNumber: number) {
   return partUrlForSession(await ensureDirectSession(uploadId), partNumber);
 }
 
-async function acknowledgePartForSession(session: UploadSessionRow, partNumber: number, input: { etag: string; size: number }) {
+async function acknowledgePartForSession(
+  session: UploadSessionRow,
+  partNumber: number,
+  input: { etag: string; size: number },
+) {
   if (session.status !== 'uploading') throw new HTTPException(400, { message: '上传会话已结束' });
   const index = partNumber - 1;
-  if (!Number.isInteger(partNumber) || index < 0 || index >= session.totalChunks) throw new HTTPException(400, { message: '分片序号越界' });
+  if (!Number.isInteger(partNumber) || index < 0 || index >= session.totalChunks)
+    throw new HTTPException(400, { message: '分片序号越界' });
   const expectedSize = expectedUploadChunkSize(session.fileSize, session.chunkSize, index);
-  if (input.size !== expectedSize) throw new HTTPException(400, { message: `分片 ${partNumber} 大小不匹配：期望 ${expectedSize} 字节，实际 ${input.size} 字节` });
+  if (input.size !== expectedSize)
+    throw new HTTPException(400, {
+      message: `分片 ${partNumber} 大小不匹配：期望 ${expectedSize} 字节，实际 ${input.size} 字节`,
+    });
   await db.transaction(async (tx) => {
-    const [locked] = await tx.select({ status: uploadSessions.status }).from(uploadSessions)
-      .where(eq(uploadSessions.id, session.id)).for('update');
+    const [locked] = await tx
+      .select({ status: uploadSessions.status })
+      .from(uploadSessions)
+      .where(eq(uploadSessions.id, session.id))
+      .for('update');
     if (!locked || locked.status !== 'uploading') throw new HTTPException(409, { message: '上传正在合并或会话已结束' });
-    await tx.insert(uploadChunks).values({ uploadSessionId: session.id, index, size: input.size, etag: input.etag })
-      .onConflictDoUpdate({ target: [uploadChunks.uploadSessionId, uploadChunks.index], set: { size: input.size, etag: input.etag, createdAt: new Date() } });
+    await tx
+      .insert(uploadChunks)
+      .values({ uploadSessionId: session.id, index, size: input.size, etag: input.etag })
+      .onConflictDoUpdate({
+        target: [uploadChunks.uploadSessionId, uploadChunks.index],
+        set: { size: input.size, etag: input.etag, createdAt: new Date() },
+      });
   });
-  const rows = await db.select({ index: uploadChunks.index }).from(uploadChunks)
-    .where(eq(uploadChunks.uploadSessionId, session.id)).orderBy(asc(uploadChunks.index));
+  const rows = await db
+    .select({ index: uploadChunks.index })
+    .from(uploadChunks)
+    .where(eq(uploadChunks.uploadSessionId, session.id))
+    .orderBy(asc(uploadChunks.index));
   return { index, receivedCount: rows.length };
 }
 
-export async function acknowledgeDirectUploadPart(uploadId: string, partNumber: number, input: { etag: string; size: number }) {
+export async function acknowledgeDirectUploadPart(
+  uploadId: string,
+  partNumber: number,
+  input: { etag: string; size: number },
+) {
   return acknowledgePartForSession(await ensureDirectSession(uploadId), partNumber, input);
 }
 
 async function statusForSession(session: UploadSessionRow) {
-  const rows = await db.select({ index: uploadChunks.index }).from(uploadChunks)
-    .where(eq(uploadChunks.uploadSessionId, session.id)).orderBy(asc(uploadChunks.index));
-  return { uploadId: session.uploadId, status: session.status, chunkSize: session.chunkSize, totalChunks: session.totalChunks, received: rows.map((row) => row.index) };
+  const rows = await db
+    .select({ index: uploadChunks.index })
+    .from(uploadChunks)
+    .where(eq(uploadChunks.uploadSessionId, session.id))
+    .orderBy(asc(uploadChunks.index));
+  return {
+    uploadId: session.uploadId,
+    status: session.status,
+    chunkSize: session.chunkSize,
+    totalChunks: session.totalChunks,
+    received: rows.map((row) => row.index),
+  };
 }
 
 export async function getDirectUploadStatus(uploadId: string) {
@@ -223,7 +292,11 @@ export async function getBusinessUploadPartUrl(uploadId: string, partNumber: num
   return partUrlForSession(session, partNumber);
 }
 
-export async function acknowledgeBusinessUploadPart(uploadId: string, partNumber: number, input: { etag: string; size: number }) {
+export async function acknowledgeBusinessUploadPart(
+  uploadId: string,
+  partNumber: number,
+  input: { etag: string; size: number },
+) {
   const session = await ensureBusinessSession(uploadId);
   if (session.uploadMode !== 'browser-direct') throw new HTTPException(404, { message: '该会话不是浏览器直传' });
   return acknowledgePartForSession(session, partNumber, input);

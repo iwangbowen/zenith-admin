@@ -44,22 +44,40 @@ export const dictService = defineCrudService(dictContract, {
   }),
 });
 
-export const { list: listDicts, get: getDict, create: createDict, update: updateDict, remove: deleteDict } = dictService;
+export const {
+  list: listDicts,
+  get: getDict,
+  create: createDict,
+  update: updateDict,
+  remove: deleteDict,
+} = dictService;
 
 export async function listDictItems(dictId: number) {
   const user = currentUser();
   await requireFirstRow(
-    db.select({ id: dicts.id }).from(dicts).where(and(eq(dicts.id, dictId), tenantCondition(dicts, user))).limit(1),
+    db
+      .select({ id: dicts.id })
+      .from(dicts)
+      .where(and(eq(dicts.id, dictId), tenantCondition(dicts, user)))
+      .limit(1),
     '字典不存在',
   );
-  const items = await db.select().from(dictItems).where(eq(dictItems.dictId, dictId)).orderBy(asc(dictItems.sort), asc(dictItems.id));
+  const items = await db
+    .select()
+    .from(dictItems)
+    .where(eq(dictItems.dictId, dictId))
+    .orderBy(asc(dictItems.sort), asc(dictItems.id));
   return items.map(mapDictItem);
 }
 
 export async function listDictItemsByCode(code: string) {
   const user = currentUser();
   const dict = await requireFirstRow(
-    db.select({ id: dicts.id }).from(dicts).where(and(eq(dicts.code, code), tenantCondition(dicts, user))).limit(1),
+    db
+      .select({ id: dicts.id })
+      .from(dicts)
+      .where(and(eq(dicts.code, code), tenantCondition(dicts, user)))
+      .limit(1),
     '字典不存在',
   );
   const items = await db.select().from(dictItems).where(eq(dictItems.dictId, dict.id)).orderBy(asc(dictItems.sort));
@@ -75,11 +93,15 @@ export async function listDictItemsByCodes(codes: string[]) {
   const uniqueCodes = [...new Set(codes)];
   if (uniqueCodes.length === 0) return result;
   const user = currentUser();
-  const dictRows = await db.select({ id: dicts.id, code: dicts.code }).from(dicts)
+  const dictRows = await db
+    .select({ id: dicts.id, code: dicts.code })
+    .from(dicts)
     .where(and(inArray(dicts.code, uniqueCodes), tenantCondition(dicts, user)));
   if (dictRows.length === 0) return result;
   const codeById = new Map(dictRows.map((row) => [row.id, row.code]));
-  const items = await db.select().from(dictItems)
+  const items = await db
+    .select()
+    .from(dictItems)
     .where(inArray(dictItems.dictId, [...codeById.keys()]))
     .orderBy(asc(dictItems.dictId), asc(dictItems.sort), asc(dictItems.id));
   for (const row of dictRows) result.set(row.code, []);
@@ -90,7 +112,11 @@ export async function listDictItemsByCodes(codes: string[]) {
 export async function createDictItem(dictId: number, data: Omit<typeof dictItems.$inferInsert, 'dictId'>) {
   const user = currentUser();
   await requireFirstRow(
-    db.select({ id: dicts.id }).from(dicts).where(and(eq(dicts.id, dictId), tenantCondition(dicts, user))).limit(1),
+    db
+      .select({ id: dicts.id })
+      .from(dicts)
+      .where(and(eq(dicts.id, dictId), tenantCondition(dicts, user)))
+      .limit(1),
     '字典不存在',
   );
   if (data.parentId) {
@@ -101,7 +127,10 @@ export async function createDictItem(dictId: number, data: Omit<typeof dictItems
       .limit(1);
     requireRow(parentItem, '父级字典项不存在或不属于当前字典', 400);
   }
-  const [row] = await db.insert(dictItems).values({ ...data, dictId }).returning();
+  const [row] = await db
+    .insert(dictItems)
+    .values({ ...data, dictId })
+    .returning();
   return mapDictItem(row);
 }
 
@@ -124,7 +153,11 @@ export async function updateDictItem(itemId: number, data: Partial<typeof dictIt
     requireRow(parentItem, '父级字典项不存在', 400);
     // 循环引用检测：新父级不能是当前项的子孙节点
     const isDescendant = async (checkId: number): Promise<boolean> => {
-      const [row] = await db.select({ parentId: dictItems.parentId }).from(dictItems).where(eq(dictItems.id, checkId)).limit(1);
+      const [row] = await db
+        .select({ parentId: dictItems.parentId })
+        .from(dictItems)
+        .where(eq(dictItems.id, checkId))
+        .limit(1);
       if (row?.parentId == null) return false;
       if (row.parentId === itemId) return true;
       return isDescendant(row.parentId);
@@ -133,7 +166,11 @@ export async function updateDictItem(itemId: number, data: Partial<typeof dictIt
       throw new HTTPException(400, { message: '不能将父级设置为自身的子孙节点（循环引用）' });
     }
   }
-  const [row] = await db.update(dictItems).set({ ...data }).where(eq(dictItems.id, itemId)).returning();
+  const [row] = await db
+    .update(dictItems)
+    .set({ ...data })
+    .where(eq(dictItems.id, itemId))
+    .returning();
   return mapDictItem(row);
 }
 
@@ -154,11 +191,19 @@ export async function deleteDictItem(itemId: number) {
 export async function getDictItem(dictId: number, itemId: number) {
   const user = currentUser();
   await requireFirstRow(
-    db.select({ id: dicts.id }).from(dicts).where(and(eq(dicts.id, dictId), tenantCondition(dicts, user))).limit(1),
+    db
+      .select({ id: dicts.id })
+      .from(dicts)
+      .where(and(eq(dicts.id, dictId), tenantCondition(dicts, user)))
+      .limit(1),
     '字典不存在',
   );
   const row = await requireFirstRow(
-    db.select().from(dictItems).where(and(eq(dictItems.id, itemId), eq(dictItems.dictId, dictId))).limit(1),
+    db
+      .select()
+      .from(dictItems)
+      .where(and(eq(dictItems.id, itemId), eq(dictItems.dictId, dictId)))
+      .limit(1),
     '字典项不存在',
   );
   return mapDictItem(row);
@@ -167,7 +212,11 @@ export async function getDictItem(dictId: number, itemId: number) {
 export async function getDictBeforeAudit(id: number) {
   const user = currentUser();
   const tc = tenantCondition(dicts, user);
-  const [row] = await db.select().from(dicts).where(and(eq(dicts.id, id), tc)).limit(1);
+  const [row] = await db
+    .select()
+    .from(dicts)
+    .where(and(eq(dicts.id, id), tc))
+    .limit(1);
   if (!row) return null;
   return mapDict(row);
 }

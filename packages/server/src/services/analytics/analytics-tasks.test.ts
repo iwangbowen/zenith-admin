@@ -5,12 +5,19 @@ const { rebuildRollup, materializeSegment } = vi.hoisted(() => ({
   materializeSegment: vi.fn(async () => ({ estimatedSize: 7 })),
 }));
 
-vi.mock('../../lib/context', () => ({ currentUser: () => ({ userId: 1, tenantId: null, roles: ['super_admin'] }), hasPermission: async () => true }));
+vi.mock('../../lib/context', () => ({
+  currentUser: () => ({ userId: 1, tenantId: null, roles: ['super_admin'] }),
+  hasPermission: async () => true,
+}));
 vi.mock('./analytics-rollup.service', () => ({ rebuildRollup }));
 vi.mock('./analytics-segments.service', () => ({ materializeSegment }));
 
 import { getTaskHandler } from '../../lib/task-center';
-import { ANALYTICS_ROLLUP_REBUILD_TASK_TYPE, ANALYTICS_SEGMENT_MATERIALIZE_TASK_TYPE, registerAnalyticsTaskHandlers } from './analytics-tasks';
+import {
+  ANALYTICS_ROLLUP_REBUILD_TASK_TYPE,
+  ANALYTICS_SEGMENT_MATERIALIZE_TASK_TYPE,
+  registerAnalyticsTaskHandlers,
+} from './analytics-tasks';
 import type { TaskProgressUpdate, TaskRunContext } from '../../lib/task-center/types';
 
 describe('analytics-tasks — rollup rebuild task-center registration', () => {
@@ -31,9 +38,18 @@ describe('analytics-tasks — rollup rebuild task-center registration', () => {
     const handler = getTaskHandler(ANALYTICS_ROLLUP_REBUILD_TASK_TYPE)!;
     const progress = vi.fn(async (_update: TaskProgressUpdate) => ({ cancelRequested: false }));
     const ctx: TaskRunContext = {
-      taskId: 1, tenantId: null, dispatchToken: 'test-run', attempt: 1, payload: { days: 14, tenantId: 'all' }, checkpoint: null,
-      progress, reportItems: vi.fn(async () => undefined), isCancelRequested: async () => false,
-      transaction: async () => { throw new Error('unexpected transaction'); },
+      taskId: 1,
+      tenantId: null,
+      dispatchToken: 'test-run',
+      attempt: 1,
+      payload: { days: 14, tenantId: 'all' },
+      checkpoint: null,
+      progress,
+      reportItems: vi.fn(async () => undefined),
+      isCancelRequested: async () => false,
+      transaction: async () => {
+        throw new Error('unexpected transaction');
+      },
       signal: new AbortController().signal,
     };
     const result = await handler.run(ctx);
@@ -48,9 +64,18 @@ describe('analytics-tasks — rollup rebuild task-center registration', () => {
     const handler = getTaskHandler(ANALYTICS_ROLLUP_REBUILD_TASK_TYPE)!;
     const progress = vi.fn(async (_update: TaskProgressUpdate) => ({ cancelRequested: false }));
     const ctx: TaskRunContext = {
-      taskId: 2, tenantId: null, dispatchToken: 'test-run', attempt: 1, payload: { days: 99999, tenantId: 'all' }, checkpoint: null,
-      progress, reportItems: vi.fn(async () => undefined), isCancelRequested: async () => false,
-      transaction: async () => { throw new Error('unexpected transaction'); },
+      taskId: 2,
+      tenantId: null,
+      dispatchToken: 'test-run',
+      attempt: 1,
+      payload: { days: 99999, tenantId: 'all' },
+      checkpoint: null,
+      progress,
+      reportItems: vi.fn(async () => undefined),
+      isCancelRequested: async () => false,
+      transaction: async () => {
+        throw new Error('unexpected transaction');
+      },
       signal: new AbortController().signal,
     };
     await handler.run(ctx);
@@ -76,9 +101,18 @@ describe('analytics-tasks — segment materialize task-center registration', () 
     const handler = getTaskHandler(ANALYTICS_SEGMENT_MATERIALIZE_TASK_TYPE)!;
     const progress = vi.fn(async (_update: TaskProgressUpdate) => ({ cancelRequested: false }));
     const ctx: TaskRunContext = {
-      taskId: 3, tenantId: null, dispatchToken: 'test-run', attempt: 1, payload: { segmentId: 9 }, checkpoint: null,
-      progress, reportItems: vi.fn(async () => undefined), isCancelRequested: async () => false,
-      transaction: async () => { throw new Error('unexpected transaction'); },
+      taskId: 3,
+      tenantId: null,
+      dispatchToken: 'test-run',
+      attempt: 1,
+      payload: { segmentId: 9 },
+      checkpoint: null,
+      progress,
+      reportItems: vi.fn(async () => undefined),
+      isCancelRequested: async () => false,
+      transaction: async () => {
+        throw new Error('unexpected transaction');
+      },
       signal: new AbortController().signal,
     };
     const result = await handler.run(ctx);
@@ -93,9 +127,18 @@ describe('analytics-tasks — segment materialize task-center registration', () 
     const handler = getTaskHandler(ANALYTICS_SEGMENT_MATERIALIZE_TASK_TYPE)!;
     const progress = vi.fn(async (_update: TaskProgressUpdate) => ({ cancelRequested: false }));
     const ctx: TaskRunContext = {
-      taskId: 4, tenantId: null, dispatchToken: 'test-run', attempt: 1, payload: { segmentId: -1 }, checkpoint: null,
-      progress, reportItems: vi.fn(async () => undefined), isCancelRequested: async () => false,
-      transaction: async () => { throw new Error('unexpected transaction'); },
+      taskId: 4,
+      tenantId: null,
+      dispatchToken: 'test-run',
+      attempt: 1,
+      payload: { segmentId: -1 },
+      checkpoint: null,
+      progress,
+      reportItems: vi.fn(async () => undefined),
+      isCancelRequested: async () => false,
+      transaction: async () => {
+        throw new Error('unexpected transaction');
+      },
       signal: new AbortController().signal,
     };
     await expect(handler.run(ctx)).rejects.toThrow('无效的分群 ID');
@@ -106,13 +149,21 @@ describe('analytics-tasks — segment materialize task-center registration', () 
     const handler = getTaskHandler(ANALYTICS_SEGMENT_MATERIALIZE_TASK_TYPE)!;
     const progress = vi.fn(async (_update: TaskProgressUpdate) => ({ cancelRequested: false }));
     const ctx: TaskRunContext = {
-      taskId: 5, tenantId: null, dispatchToken: 'test-run', attempt: 1, payload: { segmentId: 'not-a-number' }, checkpoint: null,
-      progress, reportItems: vi.fn(async () => undefined), isCancelRequested: async () => false,
-      transaction: async () => { throw new Error('unexpected transaction'); },
+      taskId: 5,
+      tenantId: null,
+      dispatchToken: 'test-run',
+      attempt: 1,
+      payload: { segmentId: 'not-a-number' },
+      checkpoint: null,
+      progress,
+      reportItems: vi.fn(async () => undefined),
+      isCancelRequested: async () => false,
+      transaction: async () => {
+        throw new Error('unexpected transaction');
+      },
       signal: new AbortController().signal,
     };
     await expect(handler.run(ctx)).rejects.toThrow('无效的分群 ID');
     expect(materializeSegment).not.toHaveBeenCalled();
   });
 });
-

@@ -8,20 +8,41 @@ import { notFound } from './handlers';
 
 const itemSchema = z.object({ id: z.int(), name: z.string() });
 const itemContract = defineContract('/api/items', {
-  list: op.get('/', { access: 'authenticated', query: paginationQuery.extend({ keyword: z.string().optional() }), response: paginated(itemSchema), summary: '列表' }),
+  list: op.get('/', {
+    access: 'authenticated',
+    query: paginationQuery.extend({ keyword: z.string().optional() }),
+    response: paginated(itemSchema),
+    summary: '列表',
+  }),
   detail: op.get('/{id}', { access: 'authenticated', params: idParam, response: itemSchema, summary: '详情' }),
-  create: op.post('/', { access: 'authenticated', body: z.object({ name: z.string().min(1, '名称不能为空') }), response: itemSchema, summary: '创建' }),
-  clone: op.post('/{id}/clone', { access: 'authenticated', params: idParam, body: z.object({ name: z.string().optional() }), response: itemSchema, summary: '克隆' }),
+  create: op.post('/', {
+    access: 'authenticated',
+    body: z.object({ name: z.string().min(1, '名称不能为空') }),
+    response: itemSchema,
+    summary: '创建',
+  }),
+  clone: op.post('/{id}/clone', {
+    access: 'authenticated',
+    params: idParam,
+    body: z.object({ name: z.string().optional() }),
+    response: itemSchema,
+    summary: '克隆',
+  }),
   remove: op.delete('/{id}', { access: 'authenticated', params: idParam, summary: '删除' }),
 });
 
 const ORIGIN = MOCK_ORIGIN;
 
-const store = [{ id: 1, name: 'alpha' }, { id: 2, name: 'beta' }, { id: 3, name: 'gamma' }];
+const store = [
+  { id: 1, name: 'alpha' },
+  { id: 2, name: 'beta' },
+  { id: 3, name: 'gamma' },
+];
 
 const handlers: HttpHandler[] = [
   mock(itemContract.list, ({ query, ok, paginate }) =>
-    ok(paginate(store.filter((x) => !query.keyword || x.name.includes(query.keyword))))),
+    ok(paginate(store.filter((x) => !query.keyword || x.name.includes(query.keyword)))),
+  ),
   mock(itemContract.detail, ({ params, ok }) => {
     const item = store.find((x) => x.id === params.id);
     return item ? ok(item) : notFound('不存在', { status: 404 });
@@ -38,10 +59,16 @@ async function call(method: string, path: string, body?: unknown, init?: { json?
       headers: init?.json === false ? {} : { 'content-type': 'application/json' },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
-    const result = await (handler as unknown as {
-      run: (args: unknown) => Promise<{ response?: Response } | null>;
-    }).run({ request, requestId: `contract-${Math.random()}` });
-    if (result?.response) return { status: result.response.status, body: await result.response.json() as { code: number; message: string; data: unknown } };
+    const result = await (
+      handler as unknown as {
+        run: (args: unknown) => Promise<{ response?: Response } | null>;
+      }
+    ).run({ request, requestId: `contract-${Math.random()}` });
+    if (result?.response)
+      return {
+        status: result.response.status,
+        body: (await result.response.json()) as { code: number; message: string; data: unknown },
+      };
   }
   return null;
 }
@@ -96,9 +123,11 @@ describe('mock(op, resolver)', () => {
     ];
     const handler = errorHandlers[0];
     const request = new Request(`${ORIGIN}/api/items/1`, { method: 'GET' });
-    const result = await (handler as unknown as {
-      run: (args: unknown) => Promise<{ response?: Response } | null>;
-    }).run({ request, requestId: 'mock-http-error' });
+    const result = await (
+      handler as unknown as {
+        run: (args: unknown) => Promise<{ response?: Response } | null>;
+      }
+    ).run({ request, requestId: 'mock-http-error' });
     expect(result?.response?.status).toBe(404);
     await expect(result?.response?.json()).resolves.toEqual({ code: 404, message: '抛出的不存在', data: null });
   });
@@ -111,8 +140,12 @@ describe('mock(op, resolver)', () => {
     ];
     const handler = errorHandlers[0];
     const request = new Request(`${ORIGIN}/api/items/1`, { method: 'GET' });
-    await expect((handler as unknown as {
-      run: (args: unknown) => Promise<{ response?: Response } | null>;
-    }).run({ request, requestId: 'plain-error' })).rejects.toThrow('boom');
+    await expect(
+      (
+        handler as unknown as {
+          run: (args: unknown) => Promise<{ response?: Response } | null>;
+        }
+      ).run({ request, requestId: 'plain-error' }),
+    ).rejects.toThrow('boom');
   });
 });

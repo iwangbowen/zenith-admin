@@ -12,7 +12,8 @@ export const opsNotificationEvents = defineNotificationEvents({
     bypassQuietHours: true,
     vars: eventVars<{ tenantName: string; days: number; expireAt: string }>(),
     title: '租户「{{tenantName}}」将于 {{days}} 天后到期',
-    content: '租户「{{tenantName}}」将于 {{expireAt}} 到期（剩余 {{days}} 天），到期后系统将自动停用该租户，请及时续期。',
+    content:
+      '租户「{{tenantName}}」将于 {{expireAt}} 到期（剩余 {{days}} 天），到期后系统将自动停用该租户，请及时续期。',
   },
   'identity.tenant.expired': {
     group: 'identity',
@@ -25,7 +26,8 @@ export const opsNotificationEvents = defineNotificationEvents({
     bypassQuietHours: true,
     vars: eventVars<{ tenantName: string; expireAt: string }>(),
     title: '租户「{{tenantName}}」已到期停用',
-    content: '租户「{{tenantName}}」已于 {{expireAt}} 到期，系统已自动停用，该租户用户将无法登录。如需继续使用请联系平台管理员续期。',
+    content:
+      '租户「{{tenantName}}」已于 {{expireAt}} 到期，系统已自动停用，该租户用户将无法登录。如需继续使用请联系平台管理员续期。',
   },
   'identity.impersonation.started': {
     group: 'identity',
@@ -39,7 +41,8 @@ export const opsNotificationEvents = defineNotificationEvents({
     bypassQuietHours: true,
     vars: eventVars<{ impersonatorName: string; reason: string; mode: string; expiresAt: string }>(),
     title: '管理员 {{impersonatorName}} 正以你的身份登录系统',
-    content: '管理员 {{impersonatorName}} 已开始以你的账号身份进入系统（{{mode}}），原因：{{reason}}。该会话将于 {{expiresAt}} 自动结束，全部操作均记录为该管理员所为。',
+    content:
+      '管理员 {{impersonatorName}} 已开始以你的账号身份进入系统（{{mode}}），原因：{{reason}}。该会话将于 {{expiresAt}} 自动结束，全部操作均记录为该管理员所为。',
   },
   'identity.login.burst_alert': {
     group: 'identity',
@@ -51,9 +54,17 @@ export const opsNotificationEvents = defineNotificationEvents({
     // 攻击进行中的告警，等免打扰时段结束再送达就失去了处置窗口；
     // 幂等由登录守卫按「账号 + 原因 + 窗口」去重，无需再配 rateLimit
     bypassQuietHours: true,
-    vars: eventVars<{ username: string; kindLabel: string; failureCount: number; sourceCount: number; windowMinutes: number; ip: string }>(),
+    vars: eventVars<{
+      username: string;
+      kindLabel: string;
+      failureCount: number;
+      sourceCount: number;
+      windowMinutes: number;
+      ip: string;
+    }>(),
     title: '[安全告警] 账号「{{username}}」登录失败突增',
-    content: '{{kindLabel}}：窗口 {{windowMinutes}} 分钟内该账号失败 {{failureCount}} 次、涉及 {{sourceCount}} 个来源 IP（最近来源 {{ip}}）。账号不会被锁定，请前往登录日志核查是否为真实攻击。',
+    content:
+      '{{kindLabel}}：窗口 {{windowMinutes}} 分钟内该账号失败 {{failureCount}} 次、涉及 {{sourceCount}} 个来源 IP（最近来源 {{ip}}）。账号不会被锁定，请前往登录日志核查是否为真实攻击。',
   },
   'ops.log_files.zip_ready': {
     group: 'ops',
@@ -117,7 +128,8 @@ export const opsNotificationEvents = defineNotificationEvents({
     // 告警必达，不配 rateLimit——单次启动的补投量已由服务侧上限约束
     vars: eventVars<{ kind: string; message: string; crashedAt: string; pid: number; uptimeSec: number }>(),
     title: '[系统] 服务进程崩溃后已自动重启',
-    content: '服务进程于 {{crashedAt}} 异常退出（{{kind}}：{{message}}，pid {{pid}}，已运行 {{uptimeSec}} 秒），现已自动重启。请前往「日志查看器」排查崩溃原因。',
+    content:
+      '服务进程于 {{crashedAt}} 异常退出（{{kind}}：{{message}}，pid {{pid}}，已运行 {{uptimeSec}} 秒），现已自动重启。请前往「日志查看器」排查崩溃原因。',
   },
   'ops.ssl.cert_expiring': {
     group: 'ops',
@@ -137,7 +149,15 @@ export const opsNotificationEvents = defineNotificationEvents({
     defaultChannels: ['inapp'],
     availableChannels: ['inapp', 'email', 'webhook', 'chat'],
     // 一次 run 一条，发给发起人；失败即时可见，成功也留痕（部署是需要回看的运维动作）
-    vars: eventVars<{ appName: string; targetName: string; kindLabel: string; version: string; statusLabel: string; summary: string; subject: string }>(),
+    vars: eventVars<{
+      appName: string;
+      targetName: string;
+      kindLabel: string;
+      version: string;
+      statusLabel: string;
+      summary: string;
+      subject: string;
+    }>(),
     title: '[部署] {{appName}} · {{targetName}} {{kindLabel}}{{statusLabel}}',
     content: '{{subject}} → {{targetName}}：{{summary}}',
   },
@@ -163,7 +183,8 @@ export const opsNotificationEvents = defineNotificationEvents({
     // 派发侧按 规则+小时 携带 dedupeKey，同一小时只告警一次，无需再配 rateLimit
     vars: eventVars<{ ruleName: string; blockedCount: number; threshold: number; hour: string }>(),
     title: '[限流告警] {{ruleName}} 拦截突增',
-    content: '限流规则「{{ruleName}}」在 {{hour}} 时段已拦截 {{blockedCount}} 次，达到告警阈值 {{threshold}}。请在「系统设置 → 接口限流」检查是否为攻击流量或阈值配置过严。',
+    content:
+      '限流规则「{{ruleName}}」在 {{hour}} 时段已拦截 {{blockedCount}} 次，达到告警阈值 {{threshold}}。请在「系统设置 → 接口限流」检查是否为攻击流量或阈值配置过严。',
   },
   'ops.scheduler.task_alert': {
     group: 'ops',
@@ -187,7 +208,8 @@ export const opsNotificationEvents = defineNotificationEvents({
     // 巡检任务按天触发并带 dedupeKey，无需再配 rateLimit
     vars: eventVars<{ statusText: string; expiresAt: string; graceUntil: string }>(),
     title: '[License] {{statusText}}',
-    content: '部署授权{{statusText}}（到期 {{expiresAt}}，宽限截止 {{graceUntil}}），请及时联系供应商续期并在「系统设置 → License 授权」中激活新文件。',
+    content:
+      '部署授权{{statusText}}（到期 {{expiresAt}}，宽限截止 {{graceUntil}}），请及时联系供应商续期并在「系统设置 → License 授权」中激活新文件。',
   },
   'ops.license.invalid': {
     group: 'ops',

@@ -1,10 +1,27 @@
-import type { AnalyticsEnvironment, AnalyticsEventSource, ErrorLevel, ErrorType, ServerErrorType } from '@zenith/shared/analytics';
+import type {
+  AnalyticsEnvironment,
+  AnalyticsEventSource,
+  ErrorLevel,
+  ErrorType,
+  ServerErrorType,
+} from '@zenith/shared/analytics';
 import type { NewErrorEvent } from '../../db/schema';
 
 /** 事件行里由「分组 / 来源 / 级别」等公共字段之外的列（原样写入 error_events） */
 export type ErrorEventColumns = Omit<
   NewErrorEvent,
-  'id' | 'tenantId' | 'groupId' | 'fingerprint' | 'errorType' | 'level' | 'message' | 'release' | 'source' | 'appId' | 'environment' | 'createdAt'
+  | 'id'
+  | 'tenantId'
+  | 'groupId'
+  | 'fingerprint'
+  | 'errorType'
+  | 'level'
+  | 'message'
+  | 'release'
+  | 'source'
+  | 'appId'
+  | 'environment'
+  | 'createdAt'
 >;
 
 /** 一条待落库的错误事件：前端上报与服务端采集都归一到这个形状再进入 recordErrorEvent */

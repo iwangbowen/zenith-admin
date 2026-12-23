@@ -67,7 +67,11 @@ function settingsRow(overrides: Record<string, unknown> = {}) {
   };
 }
 
-function resolve(event: NotificationEventDef, options: Parameters<typeof resolveDispatchPlan>[0]['policy'] = null, now?: Date) {
+function resolve(
+  event: NotificationEventDef,
+  options: Parameters<typeof resolveDispatchPlan>[0]['policy'] = null,
+  now?: Date,
+) {
   return resolveDispatchPlan({
     // oxlint-disable-next-line typescript/no-explicit-any
     eventKey: 'wiki.doc.commented' as any,
@@ -90,14 +94,30 @@ beforeEach(() => {
 
 describe('resolveDispatchPlan 渠道优先级', () => {
   it('honors a completed guarded-watch digest window while retaining mute and channel preferences', async () => {
-    const input = { eventKey: 'platform.entity.changed' as const, event: baseEvent, recipients: [{ type: 'user' as const, id: 1 }],
-      tenantId: 10, policy: { only: ['email' as const] }, digestWindowElapsed: true };
+    const input = {
+      eventKey: 'platform.entity.changed' as const,
+      event: baseEvent,
+      recipients: [{ type: 'user' as const, id: 1 }],
+      tenantId: 10,
+      policy: { only: ['email' as const] },
+      digestWindowElapsed: true,
+    };
     mockQueries([], [], [settingsRow({ digestMode: 'hourly' })]);
     expect(channelOf(await resolveDispatchPlan(input), 'email')).toMatchObject({ allowed: true });
     mockQueries([], [], [settingsRow({ digestMode: 'hourly', globalMuted: true })]);
-    expect(channelOf(await resolveDispatchPlan(input), 'email')).toMatchObject({ allowed: false, reasonCode: 'globally_muted' });
-    mockQueries([], [{ recipientType: 'user', recipientId: 1, channel: 'email', enabled: false }], [settingsRow({ digestMode: 'hourly' })]);
-    expect(channelOf(await resolveDispatchPlan(input), 'email')).toMatchObject({ allowed: false, reasonCode: 'user_preference_off' });
+    expect(channelOf(await resolveDispatchPlan(input), 'email')).toMatchObject({
+      allowed: false,
+      reasonCode: 'globally_muted',
+    });
+    mockQueries(
+      [],
+      [{ recipientType: 'user', recipientId: 1, channel: 'email', enabled: false }],
+      [settingsRow({ digestMode: 'hourly' })],
+    );
+    expect(channelOf(await resolveDispatchPlan(input), 'email')).toMatchObject({
+      allowed: false,
+      reasonCode: 'user_preference_off',
+    });
   });
   it('无任何覆盖时按事件默认渠道投递，非默认的可选渠道保持关闭', async () => {
     mockQueries([], [], []);
@@ -107,20 +127,28 @@ describe('resolveDispatchPlan 渠道优先级', () => {
   });
 
   it('用户偏好可以关闭默认渠道，也可以打开非默认渠道', async () => {
-    mockQueries([], [
-      { recipientType: 'user', recipientId: 1, channel: 'inapp', enabled: false },
-      { recipientType: 'user', recipientId: 1, channel: 'email', enabled: true },
-    ], []);
+    mockQueries(
+      [],
+      [
+        { recipientType: 'user', recipientId: 1, channel: 'inapp', enabled: false },
+        { recipientType: 'user', recipientId: 1, channel: 'email', enabled: true },
+      ],
+      [],
+    );
     const plan = await resolve(baseEvent);
     expect(channelOf(plan, 'inapp')).toMatchObject({ allowed: false, reasonCode: 'user_preference_off' });
     expect(channelOf(plan, 'email')).toMatchObject({ allowed: true });
   });
 
   it('mandatory 事件忽略用户偏好，强制投递', async () => {
-    mockQueries([], [
-      { recipientType: 'user', recipientId: 1, channel: 'inapp', enabled: false },
-      { recipientType: 'user', recipientId: 1, channel: 'email', enabled: false },
-    ], []);
+    mockQueries(
+      [],
+      [
+        { recipientType: 'user', recipientId: 1, channel: 'inapp', enabled: false },
+        { recipientType: 'user', recipientId: 1, channel: 'email', enabled: false },
+      ],
+      [],
+    );
     const plan = await resolve({ ...baseEvent, mandatory: true });
     expect(channelOf(plan, 'inapp')).toMatchObject({ allowed: true });
     expect(channelOf(plan, 'email')).toMatchObject({ allowed: false, reasonCode: 'channel_default_off' });
@@ -139,7 +167,10 @@ describe('resolveDispatchPlan 渠道优先级', () => {
       [{ recipientType: 'user', recipientId: 1, channel: 'email', enabled: false }],
       [],
     );
-    expect(channelOf(await resolve(baseEvent), 'email')).toMatchObject({ allowed: false, reasonCode: 'user_preference_off' });
+    expect(channelOf(await resolve(baseEvent), 'email')).toMatchObject({
+      allowed: false,
+      reasonCode: 'user_preference_off',
+    });
   });
 
   it('以生效的管理员关闭策略归因，区分平台默认和被锁定忽略的个人偏好', async () => {
@@ -155,10 +186,14 @@ describe('resolveDispatchPlan 渠道优先级', () => {
   });
 
   it('租户级覆盖优先于平台级覆盖', async () => {
-    mockQueries([
-      { tenantId: null, channel: 'email', enabled: false, locked: false },
-      { tenantId: 10, channel: 'email', enabled: true, locked: false },
-    ], [], []);
+    mockQueries(
+      [
+        { tenantId: null, channel: 'email', enabled: false, locked: false },
+        { tenantId: 10, channel: 'email', enabled: true, locked: false },
+      ],
+      [],
+      [],
+    );
     expect(channelOf(await resolve(baseEvent), 'email')).toMatchObject({ allowed: true });
   });
 
@@ -185,9 +220,11 @@ describe('resolveDispatchPlan 免打扰与全局静音', () => {
   });
 
   it('免打扰时段内延后外发渠道，站内信照常落库', async () => {
-    mockQueries([], [{ recipientType: 'user', recipientId: 1, channel: 'email', enabled: true }], [
-      settingsRow({ quietStart: '22:00', quietEnd: '08:00', timezone: 'UTC' }),
-    ]);
+    mockQueries(
+      [],
+      [{ recipientType: 'user', recipientId: 1, channel: 'email', enabled: true }],
+      [settingsRow({ quietStart: '22:00', quietEnd: '08:00', timezone: 'UTC' })],
+    );
     // UTC 23:30 落在 22:00–08:00 的跨零点窗口内
     const plan = await resolve(baseEvent, null, new Date('2026-08-18T23:30:00Z'));
     const email = channelOf(plan, 'email');
@@ -198,21 +235,21 @@ describe('resolveDispatchPlan 免打扰与全局静音', () => {
   });
 
   it('critical 事件穿透免打扰', async () => {
-    mockQueries([], [{ recipientType: 'user', recipientId: 1, channel: 'email', enabled: true }], [
-      settingsRow({ quietStart: '22:00', quietEnd: '08:00', timezone: 'UTC' }),
-    ]);
-    const plan = await resolve(
-      { ...baseEvent, severity: 'critical' },
-      null,
-      new Date('2026-08-18T23:30:00Z'),
+    mockQueries(
+      [],
+      [{ recipientType: 'user', recipientId: 1, channel: 'email', enabled: true }],
+      [settingsRow({ quietStart: '22:00', quietEnd: '08:00', timezone: 'UTC' })],
     );
+    const plan = await resolve({ ...baseEvent, severity: 'critical' }, null, new Date('2026-08-18T23:30:00Z'));
     expect(channelOf(plan, 'email')).toMatchObject({ allowed: true });
   });
 
   it('免打扰窗口外不做延后', async () => {
-    mockQueries([], [{ recipientType: 'user', recipientId: 1, channel: 'email', enabled: true }], [
-      settingsRow({ quietStart: '22:00', quietEnd: '08:00', timezone: 'UTC' }),
-    ]);
+    mockQueries(
+      [],
+      [{ recipientType: 'user', recipientId: 1, channel: 'email', enabled: true }],
+      [settingsRow({ quietStart: '22:00', quietEnd: '08:00', timezone: 'UTC' })],
+    );
     const plan = await resolve(baseEvent, null, new Date('2026-08-18T12:00:00Z'));
     expect(channelOf(plan, 'email')).toMatchObject({ allowed: true, deferUntil: null });
   });
@@ -245,6 +282,9 @@ describe('resolveDispatchPlan 渠道策略与外部收件人', () => {
       policy: null,
     });
     expect(plan[0].channels.find((item) => item.channel === 'email')).toMatchObject({ allowed: true });
-    expect(plan[0].channels.find((item) => item.channel === 'inapp')).toMatchObject({ allowed: false, reasonCode: 'recipient_channel_mismatch' });
+    expect(plan[0].channels.find((item) => item.channel === 'inapp')).toMatchObject({
+      allowed: false,
+      reasonCode: 'recipient_channel_mismatch',
+    });
   });
 });

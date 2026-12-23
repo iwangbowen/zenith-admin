@@ -34,9 +34,15 @@ export function ConversationTagModal({ channelId, conversation, visible, onClose
     for (const raw of incoming) {
       const v = raw.trim();
       if (!v) continue;
-      if (v.length > MAX_TAG_LEN) { Toast.warning(`标签不能超过 ${MAX_TAG_LEN} 字`); continue; }
+      if (v.length > MAX_TAG_LEN) {
+        Toast.warning(`标签不能超过 ${MAX_TAG_LEN} 字`);
+        continue;
+      }
       if (next.includes(v)) continue;
-      if (next.length >= MAX_TAGS) { Toast.warning(`最多 ${MAX_TAGS} 个标签`); break; }
+      if (next.length >= MAX_TAGS) {
+        Toast.warning(`最多 ${MAX_TAGS} 个标签`);
+        break;
+      }
       next.push(v);
     }
     setTags(next);

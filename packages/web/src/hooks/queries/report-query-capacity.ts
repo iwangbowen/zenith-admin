@@ -23,7 +23,8 @@ export const reportQueryCapacityKeys = {
     contractKey(reportQueryCapacityContract.quotaUsage, { params: { id: id ?? 0 }, query: { scopeDate } }),
   costLogs: (params: ReportQueryCostLogParams) => contractKey(reportQueryCapacityContract.costLogs, { query: params }),
   costStats: (params: ReportQueryCostParams) => contractKey(reportQueryCapacityContract.costStats, { query: params }),
-  costTrend: (params: ReportQueryCostTrendParams) => contractKey(reportQueryCapacityContract.costTrend, { query: params }),
+  costTrend: (params: ReportQueryCostTrendParams) =>
+    contractKey(reportQueryCapacityContract.costTrend, { query: params }),
   /** 成本日志 / 统计 / 趋势的公共前缀：成本筛选条「查询」时一并回源 */
   costLogsLists: contractKey(reportQueryCapacityContract.costLogs),
   costStatsAll: contractKey(reportQueryCapacityContract.costStats),
@@ -37,7 +38,11 @@ export function useReportQueryQuotaList(params: ReportQueryQuotaListParams) {
 }
 
 export function useReportQueryQuotaDetail(id: number | undefined, enabled = true) {
-  return useApiQuery(reportQueryCapacityContract.quotaDetail, { params: { id: id ?? 0 } }, { enabled: enabled && !!id });
+  return useApiQuery(
+    reportQueryCapacityContract.quotaDetail,
+    { params: { id: id ?? 0 } },
+    { enabled: enabled && !!id },
+  );
 }
 
 export type SaveReportQueryQuotaValues = Partial<BodyOf<typeof reportQueryCapacityContract.createQuota>>;
@@ -70,14 +75,19 @@ export function useDeleteReportQueryQuota() {
 }
 
 export function useReportQueryQuotaUsage(id: number | undefined, scopeDate?: string, enabled = true) {
-  return useApiQuery(reportQueryCapacityContract.quotaUsage, { params: { id: id ?? 0 }, query: { scopeDate } }, { enabled: enabled && !!id });
+  return useApiQuery(
+    reportQueryCapacityContract.quotaUsage,
+    { params: { id: id ?? 0 }, query: { scopeDate } },
+    { enabled: enabled && !!id },
+  );
 }
 
 /** 重置只清零当日计量：配额本身（列表 / 详情）与成本流水都不变，只有该配额的用量回源 */
 export function useResetReportQueryQuota() {
   return useApiMutation(reportQueryCapacityContract.resetQuota, {
     ...silent,
-    invalidate: (qc, _output, { params }) => void qc.invalidateQueries({ queryKey: reportQueryCapacityKeys.usageOf(params.id) }),
+    invalidate: (qc, _output, { params }) =>
+      void qc.invalidateQueries({ queryKey: reportQueryCapacityKeys.usageOf(params.id) }),
   });
 }
 

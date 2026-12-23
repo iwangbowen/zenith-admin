@@ -8,19 +8,24 @@ import { Button, Form, SideSheet, Tag, Toast, Typography } from '@douyinfe/semi-
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import type { FormApi } from '@douyinfe/semi-ui/lib/es/form/interface';
 import { Eye } from 'lucide-react';
-import type { ChannelAutoReply, ChannelMessageType, ChannelRichReplyExtra, CreateChannelAutoReplyInput } from '@zenith/shared/messaging';
-import { CHANNEL_AUTO_REPLY_MATCH_LABELS, CHANNEL_AUTO_REPLY_KEYWORD_MODE_LABELS, CHANNEL_MESSAGE_TYPE_LABELS as REPLY_TYPE_LABELS } from '@zenith/shared/messaging';
+import type {
+  ChannelAutoReply,
+  ChannelMessageType,
+  ChannelRichReplyExtra,
+  CreateChannelAutoReplyInput,
+} from '@zenith/shared/messaging';
+import {
+  CHANNEL_AUTO_REPLY_MATCH_LABELS,
+  CHANNEL_AUTO_REPLY_KEYWORD_MODE_LABELS,
+  CHANNEL_MESSAGE_TYPE_LABELS as REPLY_TYPE_LABELS,
+} from '@zenith/shared/messaging';
 import { enumValueOf } from '@zenith/shared/core';
 import { usePermission } from '@/hooks/usePermission';
 import { useDictItems } from '@/hooks/useDictItems';
 import { AppModal } from '@/components/AppModal';
 import { ConfigurableTable } from '@/components/ConfigurableTable';
 import { listTableProps, useCrudOperationColumn } from '@/components/list-page';
-import {
-  ChannelContentFields,
-  ChannelNewsBodyField,
-  ChannelNewsPreviewModal,
-} from './ChannelContentEditor';
+import { ChannelContentFields, ChannelNewsBodyField, ChannelNewsPreviewModal } from './ChannelContentEditor';
 import { EMPTY_CHANNEL_CONTENT, validateChannelContent, type ChannelContentValue } from './channel-content';
 import {
   useChannelAutoReplies,
@@ -102,9 +107,15 @@ export function ChannelAutoReplyDrawer({ channelId, channelName, visible, onClos
     const values = formApi.getValues();
     const replyType: AutoReplyType = values.replyType ?? 'text';
 
-    if (values.matchType === 'keyword' && !values.keyword?.trim()) { Toast.error('关键词回复必须填写关键词'); return; }
+    if (values.matchType === 'keyword' && !values.keyword?.trim()) {
+      Toast.error('关键词回复必须填写关键词');
+      return;
+    }
     const contentErr = validateChannelContent(replyType, content);
-    if (contentErr) { Toast.error(contentErr); return; }
+    if (contentErr) {
+      Toast.error(contentErr);
+      return;
+    }
 
     let replyExtra: ChannelRichReplyExtra | null = null;
     if (replyType === 'image') {
@@ -131,7 +142,10 @@ export function ChannelAutoReplyDrawer({ channelId, channelName, visible, onClos
     if (editing) {
       await updateMutation.mutateAsync({ params: { channelId, replyId: editing.id }, body: payload });
     } else {
-      await createMutation.mutateAsync({ params: { id: channelId }, body: { matchType: values.matchType, ...payload } });
+      await createMutation.mutateAsync({
+        params: { id: channelId },
+        body: { matchType: values.matchType, ...payload },
+      });
     }
     Toast.success(editing ? '已更新' : '已创建');
     setEditVisible(false);
@@ -148,37 +162,59 @@ export function ChannelAutoReplyDrawer({ channelId, channelName, visible, onClos
 
   const columns: ColumnProps<ChannelAutoReply>[] = [
     {
-      title: '类型', dataIndex: 'matchType', width: 120,
-      render: (v: string) => <Tag color={MATCH_COLOR[v] ?? 'grey'} size="small">{CHANNEL_AUTO_REPLY_MATCH_LABELS[v as keyof typeof CHANNEL_AUTO_REPLY_MATCH_LABELS] ?? v}</Tag>,
+      title: '类型',
+      dataIndex: 'matchType',
+      width: 120,
+      render: (v: string) => (
+        <Tag color={MATCH_COLOR[v] ?? 'grey'} size="small">
+          {CHANNEL_AUTO_REPLY_MATCH_LABELS[v as keyof typeof CHANNEL_AUTO_REPLY_MATCH_LABELS] ?? v}
+        </Tag>
+      ),
     },
     {
-      title: '关键词', dataIndex: 'keyword', width: 170,
-      render: (v: string | null, r: ChannelAutoReply) => (r.matchType === 'keyword'
-        ? (
+      title: '关键词',
+      dataIndex: 'keyword',
+      width: 170,
+      render: (v: string | null, r: ChannelAutoReply) =>
+        r.matchType === 'keyword' ? (
           <Typography.Text ellipsis={{ showTooltip: true }} style={{ maxWidth: 150 }}>
             {v}
-            <Typography.Text type="tertiary" size="small">（{CHANNEL_AUTO_REPLY_KEYWORD_MODE_LABELS[r.keywordMode]}）</Typography.Text>
+            <Typography.Text type="tertiary" size="small">
+              （{CHANNEL_AUTO_REPLY_KEYWORD_MODE_LABELS[r.keywordMode]}）
+            </Typography.Text>
           </Typography.Text>
-        )
-        : <Typography.Text type="tertiary">—</Typography.Text>),
+        ) : (
+          <Typography.Text type="tertiary">—</Typography.Text>
+        ),
     },
     {
-      title: '回复类型', dataIndex: 'replyType', width: 90,
-      render: (v: ChannelMessageType) => <Tag color={CHANNEL_MESSAGE_TYPE_COLOR[v] ?? 'grey'} size="small">{REPLY_TYPE_LABELS[v] ?? v}</Tag>,
+      title: '回复类型',
+      dataIndex: 'replyType',
+      width: 90,
+      render: (v: ChannelMessageType) => (
+        <Tag color={CHANNEL_MESSAGE_TYPE_COLOR[v] ?? 'grey'} size="small">
+          {REPLY_TYPE_LABELS[v] ?? v}
+        </Tag>
+      ),
     },
     {
-      title: '回复内容', dataIndex: 'replyContent',
+      title: '回复内容',
+      dataIndex: 'replyContent',
       render: (v: string, r: ChannelAutoReply) => {
-        const text = r.replyType === 'image'
-          ? (r.replyExtra?.imageUrl ?? '')
-          : r.replyType === 'news'
-            ? (r.replyExtra?.title ?? v)
-            : v;
+        const text =
+          r.replyType === 'image'
+            ? (r.replyExtra?.imageUrl ?? '')
+            : r.replyType === 'news'
+              ? (r.replyExtra?.title ?? v)
+              : v;
         return renderEllipsis(text);
       },
     },
     {
-      title: '命中', dataIndex: 'hitCount', width: 70, align: 'right',
+      title: '命中',
+      dataIndex: 'hitCount',
+      width: 70,
+      align: 'right',
       render: (v: number) => <Typography.Text>{Number(v) || 0}</Typography.Text>,
     },
     { title: '状态', dataIndex: 'status', width: 80, render: renderEnabledStatusTag },
@@ -187,16 +223,21 @@ export function ChannelAutoReplyDrawer({ channelId, channelName, visible, onClos
   ];
 
   return (
-    <SideSheet title={`自动回复 · ${channelName}`} visible={visible} onCancel={onClose} width="min(1000px, 95vw)" placement="right" closeOnEsc>
+    <SideSheet
+      title={`自动回复 · ${channelName}`}
+      visible={visible}
+      onCancel={onClose}
+      width="min(1000px, 95vw)"
+      placement="right"
+      closeOnEsc
+    >
       <div style={{ marginBottom: 12, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <Typography.Text type="tertiary" size="small">优先级：关注欢迎语 → 关键词（完全匹配优先）→ 默认兜底</Typography.Text>
+        <Typography.Text type="tertiary" size="small">
+          优先级：关注欢迎语 → 关键词（完全匹配优先）→ 默认兜底
+        </Typography.Text>
         {canSave && <CreateButton onClick={openCreate}>新增规则</CreateButton>}
       </div>
-      <ConfigurableTable
-        columnSettingsKey="channel-auto-replies"
-        columns={columns}
-        {...listTableProps(listQuery)}
-      />
+      <ConfigurableTable columnSettingsKey="channel-auto-replies" columns={columns} {...listTableProps(listQuery)} />
 
       <AppModal
         title={editing ? '编辑自动回复' : '新增自动回复'}
@@ -263,29 +304,22 @@ export function ChannelAutoReplyDrawer({ channelId, channelName, visible, onClos
                   <>
                     <ChannelNewsBodyField value={content} onChange={updateContent} height={280} />
                     <Form.Slot label=" ">
-                      <Button icon={<Eye size={14} />} onClick={() => setPreviewVisible(true)}>预览图文</Button>
+                      <Button icon={<Eye size={14} />} onClick={() => setPreviewVisible(true)}>
+                        预览图文
+                      </Button>
                     </Form.Slot>
                   </>
                 )}
 
                 <Form.InputNumber field="sort" label="排序" min={0} style={{ width: '100%' }} />
-                <Form.Select
-                  field="status"
-                  label="状态"
-                  style={{ width: '100%' }}
-                  optionList={statusOptions}
-                />
+                <Form.Select field="status" label="状态" style={{ width: '100%' }} optionList={statusOptions} />
               </>
             );
           }}
         </Form>
       </AppModal>
 
-      <ChannelNewsPreviewModal
-        visible={previewVisible}
-        onCancel={() => setPreviewVisible(false)}
-        value={content}
-      />
+      <ChannelNewsPreviewModal visible={previewVisible} onCancel={() => setPreviewVisible(false)} value={content} />
     </SideSheet>
   );
 }

@@ -17,46 +17,55 @@ import { invalidateWorkflowPendingViews } from '@/hooks/queries/workflow-tasks';
 export function useWorkflowRealtime() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
-  const handler = useCallback((msg: WsMessage) => {
-    if (msg.type === 'workflow:taskCreated') {
-      void import('@/hooks/queries/business-workflow-cache').then(({ invalidateBusinessWorkflow }) => invalidateBusinessWorkflow(queryClient, msg.payload.instanceId));
-      invalidateWorkflowPendingViews(queryClient);
-      const { instanceId, taskId, instanceTitle, nodeName } = msg.payload;
-      const notifyId = `workflow-task-${taskId}`;
-      Notification.info({
-        id: notifyId,
-        title: '新的审批待办',
-        content: (
-          <span
-            style={{ cursor: 'pointer' }}
-            role="link"
-            tabIndex={0}
-            onClick={() => {
-              Notification.close(notifyId);
-              void navigate({ href: `/workflow/pending?instanceId=${instanceId}&taskId=${taskId}` }).catch(() => {});
-            }}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') {
+  const handler = useCallback(
+    (msg: WsMessage) => {
+      if (msg.type === 'workflow:taskCreated') {
+        void import('@/hooks/queries/business-workflow-cache').then(({ invalidateBusinessWorkflow }) =>
+          invalidateBusinessWorkflow(queryClient, msg.payload.instanceId),
+        );
+        invalidateWorkflowPendingViews(queryClient);
+        const { instanceId, taskId, instanceTitle, nodeName } = msg.payload;
+        const notifyId = `workflow-task-${taskId}`;
+        Notification.info({
+          id: notifyId,
+          title: '新的审批待办',
+          content: (
+            <span
+              style={{ cursor: 'pointer' }}
+              role="link"
+              tabIndex={0}
+              onClick={() => {
                 Notification.close(notifyId);
                 void navigate({ href: `/workflow/pending?instanceId=${instanceId}&taskId=${taskId}` }).catch(() => {});
-              }
-            }}
-          >
-            「{instanceTitle}」等待你处理（节点：{nodeName}），点击查看
-          </span>
-        ),
-        duration: 5,
-        position: 'topRight',
-      });
-    } else if (msg.type === 'workflow:taskFinished') {
-      void import('@/hooks/queries/business-workflow-cache').then(({ invalidateBusinessWorkflow }) => invalidateBusinessWorkflow(queryClient, msg.payload.instanceId));
-      // 自己的任务被超时自动处理/或签抢占/管理员改派等场景，同步刷新待办
-      invalidateWorkflowPendingViews(queryClient);
-    } else if (msg.type === 'workflow:instanceFinished') {
-      // 发起人视角：申请结束（通过/驳回/撤回），刷新实例运行态缓存（我的申请/抄送/已办/待办/监控/作业）。
-      // helper 刻意不碰 definitions/designer/forms 等编辑态查询：被动 refetch 会覆盖设计器未保存的画布。
-      invalidateAfterInstanceChange(queryClient, msg.payload.instanceId);
-    }
-  }, [queryClient, navigate]);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  Notification.close(notifyId);
+                  void navigate({ href: `/workflow/pending?instanceId=${instanceId}&taskId=${taskId}` }).catch(
+                    () => {},
+                  );
+                }
+              }}
+            >
+              「{instanceTitle}」等待你处理（节点：{nodeName}），点击查看
+            </span>
+          ),
+          duration: 5,
+          position: 'topRight',
+        });
+      } else if (msg.type === 'workflow:taskFinished') {
+        void import('@/hooks/queries/business-workflow-cache').then(({ invalidateBusinessWorkflow }) =>
+          invalidateBusinessWorkflow(queryClient, msg.payload.instanceId),
+        );
+        // 自己的任务被超时自动处理/或签抢占/管理员改派等场景，同步刷新待办
+        invalidateWorkflowPendingViews(queryClient);
+      } else if (msg.type === 'workflow:instanceFinished') {
+        // 发起人视角：申请结束（通过/驳回/撤回），刷新实例运行态缓存（我的申请/抄送/已办/待办/监控/作业）。
+        // helper 刻意不碰 definitions/designer/forms 等编辑态查询：被动 refetch 会覆盖设计器未保存的画布。
+        invalidateAfterInstanceChange(queryClient, msg.payload.instanceId);
+      }
+    },
+    [queryClient, navigate],
+  );
   useWebSocket(handler);
 }

@@ -6,7 +6,15 @@ import { conflictResponse, okBody, validationHook } from '../../lib/openapi-sche
 
 import { mountCrud } from '../_crud';
 import { lazyService } from '../../lib/lazy-service';
-const { listWorkflowForms, listEnabledWorkflowForms, getWorkflowForm, createWorkflowForm, duplicateWorkflowForm, updateWorkflowForm, deleteWorkflowForm } = lazyService(() => import('../../services/workflow/workflow-forms.service'));
+const {
+  listWorkflowForms,
+  listEnabledWorkflowForms,
+  getWorkflowForm,
+  createWorkflowForm,
+  duplicateWorkflowForm,
+  updateWorkflowForm,
+  deleteWorkflowForm,
+} = lazyService(() => import('../../services/workflow/workflow-forms.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 
@@ -38,7 +46,9 @@ const deleteRoute = defineContractRoute(workflowFormContract.remove, {
   },
 });
 
-mountCrud(router, workflowFormContract,
+mountCrud(
+  router,
+  workflowFormContract,
   { list: listWorkflowForms, get: getWorkflowForm, create: createWorkflowForm },
   { exclude: ['update', 'remove'] },
   [enabledRoute, duplicateRoute, updateRoute, deleteRoute],

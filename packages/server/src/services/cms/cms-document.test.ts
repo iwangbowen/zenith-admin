@@ -3,7 +3,9 @@ import { normalizeCmsContentDocument, renderCmsContentDocument } from './cms-doc
 
 describe('canonical CMS document', () => {
   it('roundtrips text, lists, images and captions through the canonical document', () => {
-    const document = normalizeCmsContentDocument('<h2>目录</h2><ul><li>A &amp; B</li></ul><figure><img src="/image.png" alt="示例" /><figcaption>说明</figcaption></figure>');
+    const document = normalizeCmsContentDocument(
+      '<h2>目录</h2><ul><li>A &amp; B</li></ul><figure><img src="/image.png" alt="示例" /><figcaption>说明</figcaption></figure>',
+    );
     const html = renderCmsContentDocument(document);
     expect(html).toContain('<h2>目录</h2>');
     expect(html).toContain('A &amp; B');
@@ -24,7 +26,9 @@ describe('canonical CMS document', () => {
     expect(inserted.nodes[0].id).not.toBe(first.nodes[0].id);
   });
   it('cleans unsafe imports before creating the authority tree', () => {
-    const document = normalizeCmsContentDocument('<p onclick="alert(1)">ok<script>alert(1)</script><a href="javascript:alert(2)">link</a></p>');
+    const document = normalizeCmsContentDocument(
+      '<p onclick="alert(1)">ok<script>alert(1)</script><a href="javascript:alert(2)">link</a></p>',
+    );
     const html = renderCmsContentDocument(document);
     expect(html).not.toMatch(/onclick|javascript:|<script/);
     expect(html).toContain('ok');

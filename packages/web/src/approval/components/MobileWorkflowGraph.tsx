@@ -89,7 +89,7 @@ export default function MobileWorkflowGraph({
     if (activeGesture.mode === 'pinch' && points.length >= 2) {
       const currentCenter = center(points[0], points[1]);
       const currentDistance = Math.max(distance(points[0], points[1]), 1);
-      setClampedZoom(activeGesture.startZoom * currentDistance / activeGesture.startDistance);
+      setClampedZoom((activeGesture.startZoom * currentDistance) / activeGesture.startDistance);
       setPan({
         x: activeGesture.startPan.x + currentCenter.x - activeGesture.startCenter.x,
         y: activeGesture.startPan.y + currentCenter.y - activeGesture.startCenter.y,
@@ -99,7 +99,8 @@ export default function MobileWorkflowGraph({
 
   const handlePointerUp = (event: PointerEvent<HTMLDivElement>) => {
     pointers.current.delete(event.pointerId);
-    if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
+    if (event.currentTarget.hasPointerCapture(event.pointerId))
+      event.currentTarget.releasePointerCapture(event.pointerId);
     const remaining = [...pointers.current.values()];
     if (remaining.length === 1) {
       gesture.current = { mode: 'pan', startPoint: remaining[0], startPan: pan };
@@ -111,13 +112,7 @@ export default function MobileWorkflowGraph({
 
   return (
     <>
-      <Button
-        theme="borderless"
-        size="small"
-        icon={<Workflow size={16} />}
-        onClick={openGraph}
-        aria-label="查看流程图"
-      >
+      <Button theme="borderless" size="small" icon={<Workflow size={16} />} onClick={openGraph} aria-label="查看流程图">
         {label}
       </Button>
       <SideSheet
@@ -134,10 +129,30 @@ export default function MobileWorkflowGraph({
             <div className="ap-mobile-graph__toolbar">
               <span className="ap-mobile-graph__toolbar-label">拖动查看流程，使用缩放调整大小</span>
               <div className="ap-mobile-graph__zoom-controls">
-                <Button theme="borderless" size="small" icon={<Minus size={15} />} onClick={() => setClampedZoom(zoom - 0.1)} aria-label="缩小流程图" disabled={zoom <= 0.6} />
+                <Button
+                  theme="borderless"
+                  size="small"
+                  icon={<Minus size={15} />}
+                  onClick={() => setClampedZoom(zoom - 0.1)}
+                  aria-label="缩小流程图"
+                  disabled={zoom <= 0.6}
+                />
                 <span className="ap-mobile-graph__zoom-value">{Math.round(zoom * 100)}%</span>
-                <Button theme="borderless" size="small" icon={<Plus size={15} />} onClick={() => setClampedZoom(zoom + 0.1)} aria-label="放大流程图" disabled={zoom >= 1.4} />
-                <Button theme="borderless" size="small" icon={<RotateCcw size={14} />} onClick={resetGraph} aria-label="重置流程图缩放和位置" />
+                <Button
+                  theme="borderless"
+                  size="small"
+                  icon={<Plus size={15} />}
+                  onClick={() => setClampedZoom(zoom + 0.1)}
+                  aria-label="放大流程图"
+                  disabled={zoom >= 1.4}
+                />
+                <Button
+                  theme="borderless"
+                  size="small"
+                  icon={<RotateCcw size={14} />}
+                  onClick={resetGraph}
+                  aria-label="重置流程图缩放和位置"
+                />
               </div>
             </div>
             <div
@@ -148,7 +163,13 @@ export default function MobileWorkflowGraph({
               onPointerCancel={handlePointerUp}
               aria-label="流程图画布，可拖动查看"
             >
-              <Suspense fallback={<div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100%' }}><Spin size="large" /></div>}>
+              <Suspense
+                fallback={
+                  <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100%' }}>
+                    <Spin size="large" />
+                  </div>
+                }
+              >
                 <WorkflowGraphView
                   flowData={flowData}
                   tasks={tasks}

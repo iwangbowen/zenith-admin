@@ -50,10 +50,14 @@ export function MemberAnalyticsBridge() {
       return;
     }
     let current = true;
-    void loadTracker().then(tracker => {
-      if (current) tracker.identifyMember(member.id, member.nickname || member.username || undefined);
-    }).catch(() => {});
-    return () => { current = false; };
+    void loadTracker()
+      .then((tracker) => {
+        if (current) tracker.identifyMember(member.id, member.nickname || member.username || undefined);
+      })
+      .catch(() => {});
+    return () => {
+      current = false;
+    };
   }, [member]);
 
   return null;

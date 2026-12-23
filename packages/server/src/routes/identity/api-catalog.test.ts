@@ -21,7 +21,7 @@ vi.mock('../../lib/session-manager', () => ({
   registerSession: vi.fn(),
 }));
 vi.mock('../../lib/subject-liveness', async (importOriginal) => ({
-  ...await importOriginal<typeof import('../../lib/subject-liveness')>(),
+  ...(await importOriginal<typeof import('../../lib/subject-liveness')>()),
   loadSubjectRow: vi.fn(),
 }));
 vi.mock('../../lib/permissions', () => ({
@@ -49,15 +49,19 @@ function buildApp() {
 
 async function authorization() {
   const now = Math.floor(Date.now() / 1000);
-  const token = await sign({
-    userId: 1,
-    username: 'catalog-reader',
-    roles: ['operator'],
-    tenantId: null,
-    jti: 'catalog-test-session',
-    iat: now,
-    exp: now + 3600,
-  }, config.jwtSecret, 'HS256');
+  const token = await sign(
+    {
+      userId: 1,
+      username: 'catalog-reader',
+      roles: ['operator'],
+      tenantId: null,
+      jti: 'catalog-test-session',
+      iat: now,
+      exp: now + 3600,
+    },
+    config.jwtSecret,
+    'HS256',
+  );
   return { Authorization: `Bearer ${token}` };
 }
 
@@ -94,10 +98,12 @@ describe('GET /api/api-catalog conditional responses', () => {
     expect(body.message).toBe('success');
     expect(apiCatalogSchema.safeParse(body.data).success).toBe(true);
     expect(body.data.items.length).toBeGreaterThan(0);
-    expect(body.data.items).toContainEqual(expect.objectContaining({
-      fullPath: apiCatalogContract.get.fullPath,
-      permissions: ['system:access-catalog:view'],
-    }));
+    expect(body.data.items).toContainEqual(
+      expect.objectContaining({
+        fullPath: apiCatalogContract.get.fullPath,
+        permissions: ['system:access-catalog:view'],
+      }),
+    );
   });
 
   it('serves identical catalog content as gzip with a separate strong ETag', async () => {
@@ -116,38 +122,44 @@ describe('GET /api/api-catalog conditional responses', () => {
     expect(gunzipSync(compressedBody).toString('utf8')).toBe(await plain.text());
   });
 
-  it.each(['identity', 'gzip'])('returns an empty 304 for a matching %s ETag and 200 for an old one', async (encoding) => {
-    const app = buildApp();
-    const headers = { ...await authorization(), 'Accept-Encoding': encoding };
-    const first = await app.request(endpoint, { headers });
-    const etag = first.headers.get('ETag')!;
-    const unchanged = await app.request(endpoint, { headers: { ...headers, 'If-None-Match': etag } });
-    const changed = await app.request(endpoint, { headers: { ...headers, 'If-None-Match': '"previous-release"' } });
+  it.each(['identity', 'gzip'])(
+    'returns an empty 304 for a matching %s ETag and 200 for an old one',
+    async (encoding) => {
+      const app = buildApp();
+      const headers = { ...(await authorization()), 'Accept-Encoding': encoding };
+      const first = await app.request(endpoint, { headers });
+      const etag = first.headers.get('ETag')!;
+      const unchanged = await app.request(endpoint, { headers: { ...headers, 'If-None-Match': etag } });
+      const changed = await app.request(endpoint, { headers: { ...headers, 'If-None-Match': '"previous-release"' } });
 
-    expect(unchanged.status).toBe(304);
-    expect(unchanged.body).toBeNull();
-    expect(await unchanged.text()).toBe('');
-    expect(unchanged.headers.get('ETag')).toBe(etag);
-    expect(unchanged.headers.get('Cache-Control')).toBe(cacheControl);
-    expect(unchanged.headers.get('Vary')).toBe('Accept-Encoding');
-    expect(unchanged.headers.get('Content-Type')).toBeNull();
-    expect(changed.status).toBe(200);
-    expect(changed.headers.get('ETag')).toBe(etag);
-    expect(await changed.arrayBuffer()).toEqual(await first.arrayBuffer());
-  });
+      expect(unchanged.status).toBe(304);
+      expect(unchanged.body).toBeNull();
+      expect(await unchanged.text()).toBe('');
+      expect(unchanged.headers.get('ETag')).toBe(etag);
+      expect(unchanged.headers.get('Cache-Control')).toBe(cacheControl);
+      expect(unchanged.headers.get('Vary')).toBe('Accept-Encoding');
+      expect(unchanged.headers.get('Content-Type')).toBeNull();
+      expect(changed.status).toBe(200);
+      expect(changed.headers.get('ETag')).toBe(etag);
+      expect(await changed.arrayBuffer()).toEqual(await first.arrayBuffer());
+    },
+  );
 
-  it.each([false, true])('still requires authentication after warming the cache (conditional=%s)', async (conditional) => {
-    const app = buildApp();
-    const warm = await app.request(endpoint, { headers: await authorization() });
-    expect(warm.status).toBe(200);
-    const response = await app.request(endpoint, {
-      headers: conditional ? { 'If-None-Match': warm.headers.get('ETag')! } : {},
-    });
+  it.each([false, true])(
+    'still requires authentication after warming the cache (conditional=%s)',
+    async (conditional) => {
+      const app = buildApp();
+      const warm = await app.request(endpoint, { headers: await authorization() });
+      expect(warm.status).toBe(200);
+      const response = await app.request(endpoint, {
+        headers: conditional ? { 'If-None-Match': warm.headers.get('ETag')! } : {},
+      });
 
-    expect(response.status).toBe(401);
-    expect((await response.json()).code).toBe(401);
-    expect(response.headers.get('ETag')).toBeNull();
-  });
+      expect(response.status).toBe(401);
+      expect((await response.json()).code).toBe(401);
+      expect(response.headers.get('ETag')).toBeNull();
+    },
+  );
 
   it.each([false, true])('checks current permissions after warming the cache (conditional=%s)', async (conditional) => {
     const app = buildApp();

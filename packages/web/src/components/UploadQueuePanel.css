@@ -78,11 +78,15 @@
 }
 
 @keyframes upload-queue-spin {
-  to { transform: rotate(360deg); }
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .upload-queue__spin { animation: none; }
+  .upload-queue__spin {
+    animation: none;
+  }
 }
 
 @media (width <= 640px) {

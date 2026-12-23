@@ -4,13 +4,28 @@ import type { QueryOutputOf } from '@zenith/shared/core';
 import type { DriveRecentItem, DriveSearchItem, DriveSharedItem, DriveSubjectType } from '@zenith/shared/drive';
 import { driveNodeContract } from '@zenith/shared/drive';
 import { db } from '../../db';
-import { driveNodePermissions, driveNodes, driveNodeStars, driveNodeTags, driveNodeTexts, driveRecentAccess, driveSpaces, type DriveNodeRow } from '../../db/schema';
+import {
+  driveNodePermissions,
+  driveNodes,
+  driveNodeStars,
+  driveNodeTags,
+  driveNodeTexts,
+  driveRecentAccess,
+  driveSpaces,
+  type DriveNodeRow,
+} from '../../db/schema';
 import { currentUser, currentUserId } from '../../lib/context';
 import { formatDateTime } from '../../lib/datetime';
 import { buildListResult } from '../../lib/list-query';
 import { tenantCondition } from '../../lib/tenant';
 import { buildWhere, dateRangeConditions, keywordCondition, withPagination } from '../../lib/where-helpers';
-import { attachNodeRoles, ensureNodeRole, loadDriveSubjects, subjectPairsCondition, visibleNodeCondition } from './drive-access.service';
+import {
+  attachNodeRoles,
+  ensureNodeRole,
+  loadDriveSubjects,
+  subjectPairsCondition,
+  visibleNodeCondition,
+} from './drive-access.service';
 import { decorateNodes, ensureDriveNodeExists } from './drive-nodes.service';
 
 type DriveNodeViewQuery = QueryOutputOf<typeof driveNodeContract.starred>;
@@ -18,7 +33,10 @@ type DriveNodeViewQuery = QueryOutputOf<typeof driveNodeContract.starred>;
 async function spaceNameMap(rows: Array<{ spaceId: number }>): Promise<Map<number, string>> {
   const ids = [...new Set(rows.map((r) => r.spaceId))];
   if (ids.length === 0) return new Map();
-  const spaces = await db.select({ id: driveSpaces.id, name: driveSpaces.name }).from(driveSpaces).where(inArray(driveSpaces.id, ids));
+  const spaces = await db
+    .select({ id: driveSpaces.id, name: driveSpaces.name })
+    .from(driveSpaces)
+    .where(inArray(driveSpaces.id, ids));
   return new Map(spaces.map((s) => [s.id, s.name]));
 }
 
@@ -41,7 +59,11 @@ async function decorateVisibleNodes(rows: DriveNodeRow[], subjects: DriveSubject
  * 四个视图共用的节点可见性 + 类型 / 关键字筛选：未删除、类型、名称关键字、租户、ACL 可见；
  * 各视图只在 `scope` 里追加自己的范围条件（收藏 / 最近 / 授权子查询、搜索的匹配条件…）。
  */
-function viewNodeWhere(q: { type?: DriveNodeViewQuery['type']; keyword?: string }, subjects: DriveSubjects, ...scope: (SQL | undefined)[]) {
+function viewNodeWhere(
+  q: { type?: DriveNodeViewQuery['type']; keyword?: string },
+  subjects: DriveSubjects,
+  ...scope: (SQL | undefined)[]
+) {
   return buildWhere(
     ...scope,
     isNull(driveNodes.deletedAt),
@@ -54,7 +76,11 @@ function viewNodeWhere(q: { type?: DriveNodeViewQuery['type']; keyword?: string 
 
 /** 视图的节点行：按更新时间倒序取当前页 */
 function selectViewNodes(where: SQL | undefined, page: number, pageSize: number) {
-  return withPagination(db.select().from(driveNodes).where(where).orderBy(desc(driveNodes.updatedAt), desc(driveNodes.id)).$dynamic(), page, pageSize);
+  return withPagination(
+    db.select().from(driveNodes).where(where).orderBy(desc(driveNodes.updatedAt), desc(driveNodes.id)).$dynamic(),
+    page,
+    pageSize,
+  );
 }
 
 // ─── 收藏 ─────────────────────────────────────────────────────────────────────
@@ -75,8 +101,13 @@ export async function listStarredNodes(q: DriveNodeViewQuery) {
   const { page, pageSize } = q;
   const uid = currentUserId();
   const subjects = await loadDriveSubjects();
-  const where = viewNodeWhere(q, subjects,
-    inArray(driveNodes.id, db.select({ id: driveNodeStars.nodeId }).from(driveNodeStars).where(eq(driveNodeStars.userId, uid))),
+  const where = viewNodeWhere(
+    q,
+    subjects,
+    inArray(
+      driveNodes.id,
+      db.select({ id: driveNodeStars.nodeId }).from(driveNodeStars).where(eq(driveNodeStars.userId, uid)),
+    ),
   );
   return buildListResult({
     page,
@@ -93,7 +124,8 @@ export async function listRecentNodes(q: DriveNodeViewQuery) {
   const uid = currentUserId();
   const subjects = await loadDriveSubjects();
   const where = viewNodeWhere(q, subjects, eq(driveRecentAccess.userId, uid));
-  const base = db.select({ node: driveNodes, lastAccessAt: driveRecentAccess.lastAccessAt, lastAction: driveRecentAccess.action })
+  const base = db
+    .select({ node: driveNodes, lastAccessAt: driveRecentAccess.lastAccessAt, lastAction: driveRecentAccess.action })
     .from(driveRecentAccess)
     .innerJoin(driveNodes, eq(driveNodes.id, driveRecentAccess.nodeId))
     .where(where);
@@ -101,18 +133,24 @@ export async function listRecentNodes(q: DriveNodeViewQuery) {
     page,
     pageSize,
     count: async () => {
-      const [row] = await db.select({ count: sql<number>`count(*)::int` }).from(driveRecentAccess).innerJoin(driveNodes, eq(driveNodes.id, driveRecentAccess.nodeId)).where(where);
+      const [row] = await db
+        .select({ count: sql<number>`count(*)::int` })
+        .from(driveRecentAccess)
+        .innerJoin(driveNodes, eq(driveNodes.id, driveRecentAccess.nodeId))
+        .where(where);
       return row?.count ?? 0;
     },
     rows: async () => {
       const rows = await withPagination(base.orderBy(desc(driveRecentAccess.lastAccessAt)).$dynamic(), page, pageSize);
-      const { byId } = await decorateVisibleNodes(rows.map((r) => r.node), subjects);
-      return rows
-        .map((r): DriveRecentItem => ({
-          ...byId.get(r.node.id)!,
-          lastAccessAt: formatDateTime(r.lastAccessAt),
-          lastAction: r.lastAction,
-        }));
+      const { byId } = await decorateVisibleNodes(
+        rows.map((r) => r.node),
+        subjects,
+      );
+      return rows.map((r): DriveRecentItem => ({
+        ...byId.get(r.node.id)!,
+        lastAccessAt: formatDateTime(r.lastAccessAt),
+        lastAction: r.lastAction,
+      }));
     },
   });
 }
@@ -126,7 +164,9 @@ export async function listSharedWithMe(q: DriveNodeViewQuery) {
     subjectPairsCondition(driveNodePermissions, subjects),
     or(isNull(driveNodePermissions.expireAt), gt(driveNodePermissions.expireAt, new Date())),
   );
-  const where = viewNodeWhere(q, subjects,
+  const where = viewNodeWhere(
+    q,
+    subjects,
     inArray(driveNodes.id, db.select({ id: driveNodePermissions.nodeId }).from(driveNodePermissions).where(grantWhere)),
   );
   return buildListResult({
@@ -136,14 +176,26 @@ export async function listSharedWithMe(q: DriveNodeViewQuery) {
     rows: async () => {
       const rows = await selectViewNodes(where, page, pageSize);
       const grants = rows.length
-        ? await db.select().from(driveNodePermissions).where(and(inArray(driveNodePermissions.nodeId, rows.map((r) => r.id)), grantWhere))
+        ? await db
+            .select()
+            .from(driveNodePermissions)
+            .where(
+              and(
+                inArray(
+                  driveNodePermissions.nodeId,
+                  rows.map((r) => r.id),
+                ),
+                grantWhere,
+              ),
+            )
         : [];
       // 同一节点多条命中：直接授权给本人优先，其次角色高者
       const priority: Record<DriveSubjectType, number> = { user: 4, user_group: 3, role: 2, department: 1 };
-      const grantMap = new Map<number, { via: DriveSubjectType; role: typeof grants[number]['role'] }>();
+      const grantMap = new Map<number, { via: DriveSubjectType; role: (typeof grants)[number]['role'] }>();
       for (const g of grants) {
         const cur = grantMap.get(g.nodeId);
-        if (!cur || priority[g.subjectType] > priority[cur.via]) grantMap.set(g.nodeId, { via: g.subjectType, role: g.role });
+        if (!cur || priority[g.subjectType] > priority[cur.via])
+          grantMap.set(g.nodeId, { via: g.subjectType, role: g.role });
       }
       const { list } = await decorateVisibleNodes(rows, subjects);
       return list.map((n): DriveSharedItem => ({
@@ -186,11 +238,18 @@ export async function searchDriveNodes(q: QueryOutputOf<typeof driveNodeContract
     ? or(nameCondition!, inArray(driveNodes.id, textSub))
     : nameCondition;
   // 搜索的关键字走 matchCondition（名称 / 正文二选一），故只把 type 交给公共筛选
-  const where = viewNodeWhere({ type: q.type }, subjects,
+  const where = viewNodeWhere(
+    { type: q.type },
+    subjects,
     matchCondition,
     q.spaceId !== undefined ? eq(driveNodes.spaceId, q.spaceId) : undefined,
     q.extension ? eq(driveNodes.extension, q.extension.toLowerCase().replace(/^\./, '')) : undefined,
-    q.tagId ? inArray(driveNodes.id, db.select({ id: driveNodeTags.nodeId }).from(driveNodeTags).where(eq(driveNodeTags.tagId, q.tagId))) : undefined,
+    q.tagId
+      ? inArray(
+          driveNodes.id,
+          db.select({ id: driveNodeTags.nodeId }).from(driveNodeTags).where(eq(driveNodeTags.tagId, q.tagId)),
+        )
+      : undefined,
     q.createdBy ? eq(driveNodes.createdBy, q.createdBy) : undefined,
     ...dateRangeConditions(driveNodes.updatedAt, q.startTime, q.endTime),
   );
@@ -202,18 +261,29 @@ export async function searchDriveNodes(q: QueryOutputOf<typeof driveNodeContract
       const rows = await selectViewNodes(where, page, pageSize);
       const { visible, list } = await decorateVisibleNodes(rows, subjects);
       const isCjk = CJK_PATTERN.test(keyword);
-      const snippets = q.fullText && visible.length
-        ? await db.select({
-          nodeId: driveNodeTexts.nodeId,
-          snippet: isCjk
-            ? driveNodeTexts.content
-            : sql<string>`ts_headline('simple', ${driveNodeTexts.content}, plainto_tsquery('simple', ${keyword}), 'MaxFragments=2, MaxWords=24, MinWords=8')`,
-        }).from(driveNodeTexts).where(and(
-          inArray(driveNodeTexts.nodeId, visible.map((v) => v.id)),
-          textMatchCondition(keyword),
-        ))
-        : [];
-      const snippetMap = new Map(snippets.map((s) => [s.nodeId, isCjk ? substringSnippet(s.snippet, keyword) : s.snippet]));
+      const snippets =
+        q.fullText && visible.length
+          ? await db
+              .select({
+                nodeId: driveNodeTexts.nodeId,
+                snippet: isCjk
+                  ? driveNodeTexts.content
+                  : sql<string>`ts_headline('simple', ${driveNodeTexts.content}, plainto_tsquery('simple', ${keyword}), 'MaxFragments=2, MaxWords=24, MinWords=8')`,
+              })
+              .from(driveNodeTexts)
+              .where(
+                and(
+                  inArray(
+                    driveNodeTexts.nodeId,
+                    visible.map((v) => v.id),
+                  ),
+                  textMatchCondition(keyword),
+                ),
+              )
+          : [];
+      const snippetMap = new Map(
+        snippets.map((s) => [s.nodeId, isCjk ? substringSnippet(s.snippet, keyword) : s.snippet]),
+      );
       return list.map((n): DriveSearchItem => ({
         ...n,
         snippet: snippetMap.get(n.id) ?? null,

@@ -8,9 +8,15 @@ export async function workflowVisibility(access: { user: { userId: number }; db:
   if (await hasPermission('workflow:instance:monitor')) return undefined;
   return or(
     eq(workflowInstances.initiatorId, access.user.userId),
-    exists(access.db.select({ id: workflowTasks.id }).from(workflowTasks).where(and(
-      eq(workflowTasks.instanceId, workflowInstances.id), eq(workflowTasks.assigneeId, access.user.userId),
-    )).limit(1)),
+    exists(
+      access.db
+        .select({ id: workflowTasks.id })
+        .from(workflowTasks)
+        .where(
+          and(eq(workflowTasks.instanceId, workflowInstances.id), eq(workflowTasks.assigneeId, access.user.userId)),
+        )
+        .limit(1),
+    ),
     sql`exists (
       with recursive ancestors as (
         select parent.id, parent.initiator_id, parent.parent_instance_id, 1 as depth
@@ -29,6 +35,13 @@ export async function workflowVisibility(access: { user: { userId: number }; db:
 
 /** Running instances need attention only when a real pending approval task exists. */
 export function workflowInstanceAttention(access: { db: DbExecutor }) {
-  return and(eq(workflowInstances.status, 'running'), exists(access.db.select({ id: workflowTasks.id }).from(workflowTasks)
-    .where(and(eq(workflowTasks.instanceId, workflowInstances.id), eq(workflowTasks.status, 'pending')))));
+  return and(
+    eq(workflowInstances.status, 'running'),
+    exists(
+      access.db
+        .select({ id: workflowTasks.id })
+        .from(workflowTasks)
+        .where(and(eq(workflowTasks.instanceId, workflowInstances.id), eq(workflowTasks.status, 'pending'))),
+    ),
+  );
 }

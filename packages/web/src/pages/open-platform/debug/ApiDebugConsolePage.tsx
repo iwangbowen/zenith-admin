@@ -94,7 +94,10 @@ export default function ApiDebugConsolePage() {
     // 路径参数（如 /cms/contents/{id}）由使用者填入实际值后替换
     let resolvedPath = endpoint.path;
     if (hasPathParams) {
-      const values = pathParams.split(',').map((s) => s.trim()).filter(Boolean);
+      const values = pathParams
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
       const placeholders = endpoint.path.match(/\{[^}]+\}/g) ?? [];
       if (values.length !== placeholders.length) {
         Toast.error(`该端点需要 ${placeholders.length} 个路径参数：${placeholders.join('、')}`);
@@ -108,7 +111,7 @@ export default function ApiDebugConsolePage() {
     let body: unknown;
     let parsedQuery: unknown;
     try {
-      parsedQuery = queryText.trim() ? JSON.parse(queryText) as unknown : undefined;
+      parsedQuery = queryText.trim() ? (JSON.parse(queryText) as unknown) : undefined;
       body = supportsBody && bodyText.trim() ? JSON.parse(bodyText) : undefined;
     } catch {
       Toast.error('Query 与 Body 必须是合法 JSON');
@@ -149,7 +152,13 @@ export default function ApiDebugConsolePage() {
       />
       <Row gutter={16}>
         <Col xs={24} md={10}>
-          <Card title={<Title heading={6} style={{ margin: 0 }}>构造请求</Title>}>
+          <Card
+            title={
+              <Title heading={6} style={{ margin: 0 }}>
+                构造请求
+              </Title>
+            }
+          >
             <Form labelPosition="left" labelWidth={90}>
               <Select
                 prefix="应用"
@@ -177,8 +186,12 @@ export default function ApiDebugConsolePage() {
               />
               {endpoint?.scope && (
                 <div style={{ marginBottom: 16 }}>
-                  <Text type="tertiary" size="small">所需 scope：</Text>
-                  <Tag size="small" color="blue" style={{ marginLeft: 6 }}>{endpoint.scope}</Tag>
+                  <Text type="tertiary" size="small">
+                    所需 scope：
+                  </Text>
+                  <Tag size="small" color="blue" style={{ marginLeft: 6 }}>
+                    {endpoint.scope}
+                  </Tag>
                 </div>
               )}
               {hasPathParams && (
@@ -192,23 +205,48 @@ export default function ApiDebugConsolePage() {
               )}
               <div style={{ marginBottom: 16 }}>
                 <Text strong>Query JSON</Text>
-                <JsonEditor value={queryText} onChange={setQueryText} height={140} aria-label="Query JSON" style={{ marginTop: 6 }} />
+                <JsonEditor
+                  value={queryText}
+                  onChange={setQueryText}
+                  height={140}
+                  aria-label="Query JSON"
+                  style={{ marginTop: 6 }}
+                />
               </div>
               {supportsBody && (
                 <div style={{ marginBottom: 16 }}>
                   <Text strong>Body JSON</Text>
-                  <JsonEditor value={bodyText} onChange={setBodyText} height={180} aria-label="Body JSON" style={{ marginTop: 6 }} />
+                  <JsonEditor
+                    value={bodyText}
+                    onChange={setBodyText}
+                    height={180}
+                    aria-label="Body JSON"
+                    style={{ marginTop: 6 }}
+                  />
                 </div>
               )}
               <Space style={{ marginTop: 8 }}>
-                <Button type="primary" icon={<Play size={14} />} loading={debugMutation.isPending} onClick={() => void execute()}>发送请求</Button>
+                <Button
+                  type="primary"
+                  icon={<Play size={14} />}
+                  loading={debugMutation.isPending}
+                  onClick={() => void execute()}
+                >
+                  发送请求
+                </Button>
                 <ResetButton onClick={reset} />
               </Space>
             </Form>
           </Card>
         </Col>
         <Col xs={24} md={14}>
-          <Card title={<Title heading={6} style={{ margin: 0 }}>响应与签名过程</Title>}>
+          <Card
+            title={
+              <Title heading={6} style={{ margin: 0 }}>
+                响应与签名过程
+              </Title>
+            }
+          >
             {!result ? (
               <div style={{ padding: '56px 0', textAlign: 'center' }}>
                 <Text type="tertiary">发送请求后将在这里展示网关响应与待签名串</Text>
@@ -221,24 +259,45 @@ export default function ApiDebugConsolePage() {
                   <Text>{result.durationMs} ms</Text>
                 </Space>
                 <Text strong>请求地址</Text>
-                <Paragraph copyable style={{ wordBreak: 'break-all', padding: 8, background: 'var(--semi-color-fill-0)' }}>{result.requestUrl}</Paragraph>
-                <Text strong copyable={{ content: JSON.stringify(result.requestHeaders, null, 2) }}>请求头</Text>
+                <Paragraph
+                  copyable
+                  style={{ wordBreak: 'break-all', padding: 8, background: 'var(--semi-color-fill-0)' }}
+                >
+                  {result.requestUrl}
+                </Paragraph>
+                <Text strong copyable={{ content: JSON.stringify(result.requestHeaders, null, 2) }}>
+                  请求头
+                </Text>
                 <JsonBlock value={result.requestHeaders} maxHeight={180} />
                 {result.stringToSign && (
                   <>
                     <Text strong>待签名串</Text>
-                    <Paragraph copyable style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-all', padding: 8, background: 'var(--semi-color-fill-0)', maxHeight: 180, overflow: 'auto' }}>
+                    <Paragraph
+                      copyable
+                      style={{
+                        whiteSpace: 'pre-wrap',
+                        wordBreak: 'break-all',
+                        padding: 8,
+                        background: 'var(--semi-color-fill-0)',
+                        maxHeight: 180,
+                        overflow: 'auto',
+                      }}
+                    >
                       {result.stringToSign}
                     </Paragraph>
                   </>
                 )}
                 {Object.keys(result.responseHeaders).length > 0 && (
                   <>
-                    <Text strong copyable={{ content: JSON.stringify(result.responseHeaders, null, 2) }}>响应头</Text>
+                    <Text strong copyable={{ content: JSON.stringify(result.responseHeaders, null, 2) }}>
+                      响应头
+                    </Text>
                     <JsonBlock value={result.responseHeaders} maxHeight={180} />
                   </>
                 )}
-                <Text strong copyable={{ content: prettyJson(result.responseBody) }}>响应体</Text>
+                <Text strong copyable={{ content: prettyJson(result.responseBody) }}>
+                  响应体
+                </Text>
                 <JsonBlock value={prettyJson(result.responseBody)} maxHeight={320} />
               </>
             )}

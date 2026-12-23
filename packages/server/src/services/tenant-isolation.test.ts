@@ -18,8 +18,8 @@ describe('租户隔离静态扫描', () => {
       .map(([key, lines]) => `${key} @${lines.join(',')}`);
     expect(
       unregistered,
-      '以下函数按请求侧 id 访问带 tenantId 列的表却没有租户条件：请叠加 tenantScope(T) / 用 defineCrudService 的 whereId / 经 ensureXxx(id) 校验；'
-        + '确属平台级或系统上下文的，在 services/_tenant-isolation-baseline.ts 登记并写明理由',
+      '以下函数按请求侧 id 访问带 tenantId 列的表却没有租户条件：请叠加 tenantScope(T) / 用 defineCrudService 的 whereId / 经 ensureXxx(id) 校验；' +
+        '确属平台级或系统上下文的，在 services/_tenant-isolation-baseline.ts 登记并写明理由',
     ).toEqual([]);
   });
 

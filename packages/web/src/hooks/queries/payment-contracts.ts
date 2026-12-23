@@ -15,7 +15,10 @@ export const paymentContractKeys = {
   list: (params: PaymentContractListParams) => contractKey(paymentSigningContract.contracts, { query: params }),
   details: contractKey(paymentSigningContract.contractDetail),
   detail: (id: number | undefined, applicationId?: number) =>
-    contractKey(paymentSigningContract.contractDetail, { params: { id: id ?? 0 }, query: { applicationId: applicationId ?? 0 } }),
+    contractKey(paymentSigningContract.contractDetail, {
+      params: { id: id ?? 0 },
+      query: { applicationId: applicationId ?? 0 },
+    }),
   planLists: contractKey(paymentDeductPlanContract.deductPlans),
   planList: (params: DeductPlanListParams) => contractKey(paymentDeductPlanContract.deductPlans, { query: params }),
   planOptions: contractKey(paymentDeductPlanContract.deductPlansAll),
@@ -35,7 +38,11 @@ function invalidateContract(qc: QueryClient, id?: number, applicationId?: number
 }
 
 export function usePaymentContractList(params: PaymentContractListParams, enabled = true) {
-  return useApiQuery(paymentSigningContract.contracts, { query: params }, { placeholderData: keepPreviousData, enabled });
+  return useApiQuery(
+    paymentSigningContract.contracts,
+    { query: params },
+    { placeholderData: keepPreviousData, enabled },
+  );
 }
 
 export function useCreatePaymentContract() {

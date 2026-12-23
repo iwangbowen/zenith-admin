@@ -5,7 +5,9 @@
 export function matchesLogCorrelationId(line: string, correlationId: string): boolean {
   try {
     const entry: unknown = JSON.parse(line);
-    return typeof entry === 'object' && entry !== null && 'correlationId' in entry && entry.correlationId === correlationId;
+    return (
+      typeof entry === 'object' && entry !== null && 'correlationId' in entry && entry.correlationId === correlationId
+    );
   } catch {
     return false;
   }

@@ -6,27 +6,28 @@ import { flattenAllFields } from '../../form-tree';
 import { AUTOFILL_EXCLUDE, createsCascadeCycle } from './helpers';
 
 export function DateRangeLinkageEditor({
-  field, allFields, onChange,
+  field,
+  allFields,
+  onChange,
 }: Readonly<{
   field: WorkflowFormField;
   allFields: WorkflowFormField[];
   onChange: (updates: Partial<WorkflowFormField>) => void;
 }>) {
-  const rangeFields = flattenAllFields(allFields).filter(f => f.type === 'dateRange' && f.key !== field.key);
+  const rangeFields = flattenAllFields(allFields).filter((f) => f.type === 'dateRange' && f.key !== field.key);
   if (rangeFields.length === 0) return null;
   return (
     <div className="fd-form-config__field">
-      <Typography.Text strong size="small">联动：自动计算天数</Typography.Text>
+      <Typography.Text strong size="small">
+        联动：自动计算天数
+      </Typography.Text>
       <Select
         value={field.daysFromKey ?? ''}
         onChange={(v) => onChange({ daysFromKey: v as string | undefined })}
         placeholder="选择日期范围字段（不联动则留空）"
         style={{ width: '100%' }}
         showClear
-        optionList={[
-          { value: '', label: '不联动' },
-          ...rangeFields.map(f => ({ value: f.key, label: f.label })),
-        ]}
+        optionList={[{ value: '', label: '不联动' }, ...rangeFields.map((f) => ({ value: f.key, label: f.label }))]}
       />
       <Typography.Text type="tertiary" size="small" style={{ display: 'block', marginTop: 4 }}>
         选定后，此字段会根据日期范围自动填入「结束-开始+1」天数并禁用手填
@@ -41,7 +42,10 @@ export function DateRangeLinkageEditor({
 // ─── select 选项来源：静态 / 远程数据源 ───────────────────────────────
 
 export function DataSourceSourceEditor({
-  field, remote, onRemoteChange, onChange,
+  field,
+  remote,
+  onRemoteChange,
+  onChange,
 }: Readonly<{
   field: WorkflowFormField;
   remote: boolean;
@@ -53,7 +57,9 @@ export function DataSourceSourceEditor({
 
   return (
     <div className="fd-form-config__field">
-      <Typography.Text strong size="small">选项来源</Typography.Text>
+      <Typography.Text strong size="small">
+        选项来源
+      </Typography.Text>
       <div style={{ marginTop: 4 }}>
         <RadioGroup
           type="button"
@@ -61,7 +67,12 @@ export function DataSourceSourceEditor({
           onChange={(e) => {
             if (e.target.value === 'remote') {
               onRemoteChange(true);
-              onChange({ options: undefined, optionsFrom: undefined, autoFill: undefined, ...(sources[0] ? { dataSourceId: sources[0].id } : {}) });
+              onChange({
+                options: undefined,
+                optionsFrom: undefined,
+                autoFill: undefined,
+                ...(sources[0] ? { dataSourceId: sources[0].id } : {}),
+              });
             } else {
               onRemoteChange(false);
               onChange({ dataSourceId: undefined });
@@ -87,7 +98,9 @@ export function DataSourceSourceEditor({
 }
 
 export function AutoFillEditor({
-  field, allFields, onChange,
+  field,
+  allFields,
+  onChange,
 }: Readonly<{
   field: WorkflowFormField;
   allFields: WorkflowFormField[];
@@ -104,7 +117,10 @@ export function AutoFillEditor({
   if ((!remoteMode && options.length === 0) || candidates.length === 0) return null;
 
   const setTargets = (next: string[]) => {
-    if (next.length === 0) { onChange({ autoFill: undefined }); return; }
+    if (next.length === 0) {
+      onChange({ autoFill: undefined });
+      return;
+    }
     if (remoteMode) {
       const map = Object.fromEntries(
         next.map((t) => [t, current?.dataSourceFieldMap?.[t] ?? '']).filter(([, v]) => v !== undefined),
@@ -123,23 +139,28 @@ export function AutoFillEditor({
   const setCell = (opt: string, targetKey: string, value: string) => {
     if (!current) return;
     const optMap = { ...(current.byOption[opt] ?? {}) };
-    if (value === '') delete optMap[targetKey]; else optMap[targetKey] = value;
+    if (value === '') delete optMap[targetKey];
+    else optMap[targetKey] = value;
     onChange({ autoFill: { ...current, byOption: { ...current.byOption, [opt]: optMap } } });
   };
 
   const setSourceField = (targetKey: string, sourceField: string) => {
     if (!current) return;
     const map = { ...(current.dataSourceFieldMap ?? {}) };
-    if (sourceField === '') delete map[targetKey]; else map[targetKey] = sourceField;
+    if (sourceField === '') delete map[targetKey];
+    else map[targetKey] = sourceField;
     onChange({ autoFill: { ...current, dataSourceFieldMap: map } });
   };
 
   return (
     <div className="fd-form-config__field">
-      <Typography.Text strong size="small">联动赋值（选择后自动填充）</Typography.Text>
+      <Typography.Text strong size="small">
+        联动赋值（选择后自动填充）
+      </Typography.Text>
       <Select
         multiple
-        maxTagCount={2} showRestTagsPopover
+        maxTagCount={2}
+        showRestTagsPopover
         value={targets}
         onChange={(v) => setTargets((v as string[]) ?? [])}
         placeholder="选择要自动填充的目标字段（留空不启用）"
@@ -176,12 +197,23 @@ export function AutoFillEditor({
           {targets.map((tk) => {
             const tf = candidates.find((c) => c.key === tk);
             return (
-              <div key={tk} style={{ border: '1px solid var(--semi-color-border)', borderRadius: 'var(--semi-border-radius-medium)', padding: 8 }}>
-                <Typography.Text size="small" strong>{tf?.label ?? tk}</Typography.Text>
+              <div
+                key={tk}
+                style={{
+                  border: '1px solid var(--semi-color-border)',
+                  borderRadius: 'var(--semi-border-radius-medium)',
+                  padding: 8,
+                }}
+              >
+                <Typography.Text size="small" strong>
+                  {tf?.label ?? tk}
+                </Typography.Text>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 6 }}>
                   {options.map((opt) => (
                     <div key={opt} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                      <Typography.Text size="small" style={{ width: 80, flexShrink: 0 }}>{opt}</Typography.Text>
+                      <Typography.Text size="small" style={{ width: 80, flexShrink: 0 }}>
+                        {opt}
+                      </Typography.Text>
                       <Input
                         size="small"
                         value={current?.byOption[opt]?.[tk] ?? ''}
@@ -195,7 +227,9 @@ export function AutoFillEditor({
               </div>
             );
           })}
-          <Typography.Text type="tertiary" size="small">选择某选项时，按上表把对应值写入目标字段（留空则不填充）。</Typography.Text>
+          <Typography.Text type="tertiary" size="small">
+            选择某选项时，按上表把对应值写入目标字段（留空则不填充）。
+          </Typography.Text>
         </div>
       )}
     </div>
@@ -205,7 +239,9 @@ export function AutoFillEditor({
 // ─── select 级联：依赖父字段的选项映射 ────────────────────────────
 
 export function CascadeEditor({
-  field, allFields, onChange,
+  field,
+  allFields,
+  onChange,
 }: Readonly<{
   field: WorkflowFormField;
   allFields: WorkflowFormField[];
@@ -213,12 +249,12 @@ export function CascadeEditor({
 }>) {
   const flatFields = flattenAllFields(allFields);
   const parentCandidates = flatFields.filter(
-    f => (f.type === 'select') && f.key !== field.key && (f.options?.length ?? 0) > 0,
+    (f) => f.type === 'select' && f.key !== field.key && (f.options?.length ?? 0) > 0,
   );
   if (parentCandidates.length === 0) return null;
 
   const current = field.optionsFrom;
-  const parent = current ? parentCandidates.find(f => f.key === current.sourceKey) : null;
+  const parent = current ? parentCandidates.find((f) => f.key === current.sourceKey) : null;
   const currentCreatesCycle = current ? createsCascadeCycle(field.key, current.sourceKey, flatFields) : false;
 
   const setParent = (sourceKey: string | undefined) => {
@@ -227,7 +263,7 @@ export function CascadeEditor({
       return;
     }
     if (createsCascadeCycle(field.key, sourceKey, flatFields)) return;
-    const pf = parentCandidates.find(f => f.key === sourceKey);
+    const pf = parentCandidates.find((f) => f.key === sourceKey);
     const mapping: Record<string, string[]> = {};
     for (const opt of pf?.options ?? []) mapping[opt] = current?.mapping[opt] ?? [];
     onChange({ optionsFrom: { sourceKey, mapping } });
@@ -240,7 +276,9 @@ export function CascadeEditor({
 
   return (
     <div className="fd-form-config__field">
-      <Typography.Text strong size="small">级联：选项依赖父字段</Typography.Text>
+      <Typography.Text strong size="small">
+        级联：选项依赖父字段
+      </Typography.Text>
       <Select
         value={current?.sourceKey ?? ''}
         onChange={(v) => setParent(v as string | undefined)}
@@ -249,7 +287,7 @@ export function CascadeEditor({
         showClear
         optionList={[
           { value: '', label: '不级联' },
-          ...parentCandidates.map(f => {
+          ...parentCandidates.map((f) => {
             const disabled = createsCascadeCycle(field.key, f.key, flatFields);
             return { value: f.key, label: disabled ? `${f.label}（会形成循环）` : f.label, disabled };
           }),
@@ -262,9 +300,11 @@ export function CascadeEditor({
       )}
       {current && parent && (
         <div style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 6 }}>
-          {(parent.options ?? []).map(opt => (
+          {(parent.options ?? []).map((opt) => (
             <div key={opt} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-              <Typography.Text size="small" style={{ width: 80, flexShrink: 0 }}>{opt}</Typography.Text>
+              <Typography.Text size="small" style={{ width: 80, flexShrink: 0 }}>
+                {opt}
+              </Typography.Text>
               <TagInput
                 size="small"
                 value={current.mapping[opt] ?? []}
@@ -277,10 +317,12 @@ export function CascadeEditor({
           <Typography.Text type="tertiary" size="small">
             为每个父选项配置可见的子选项；父值变化时已选的子值会被自动清空
           </Typography.Text>
-          {(parent.options ?? []).some(opt => (current.mapping[opt]?.length ?? 0) > 0) && (
+          {(parent.options ?? []).some((opt) => (current.mapping[opt]?.length ?? 0) > 0) && (
             <div className="fd-form-config__cascade-preview">
-              <Typography.Text strong size="small">级联预览</Typography.Text>
-              {(parent.options ?? []).map(parentValue => {
+              <Typography.Text strong size="small">
+                级联预览
+              </Typography.Text>
+              {(parent.options ?? []).map((parentValue) => {
                 const opts = current.mapping[parentValue] ?? [];
                 return (
                   <div key={parentValue} className="fd-form-config__cascade-preview-row">

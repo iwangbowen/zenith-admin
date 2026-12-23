@@ -15,11 +15,13 @@ export function accessMismatches(operations: readonly AnyOperation[], accessFact
     if (!fact.auth) problems.push('missing authentication');
     const expected = [...accessPermissions(op.access)].sort();
     const actual = [...new Set(fact.permission ?? [])].sort();
-    if (JSON.stringify(expected) !== JSON.stringify(actual)) problems.push(`permission ${JSON.stringify(actual)} != ${JSON.stringify(expected)}`);
+    if (JSON.stringify(expected) !== JSON.stringify(actual))
+      problems.push(`permission ${JSON.stringify(actual)} != ${JSON.stringify(expected)}`);
     if (fact.platformOnly !== accessPlatformOnly(op.access)) problems.push('platform guard mismatch');
     if ((fact.audit?.description ?? null) !== (op.audit?.description ?? null)) problems.push('audit mismatch');
     if ((fact.feature ?? null) !== (op.feature ?? null)) problems.push('license feature mismatch');
-    if (fact.gateCounts.auth > 1 || fact.gateCounts.platform > 1 || fact.gateCounts.guard > 1) problems.push('duplicate gate');
+    if (fact.gateCounts.auth > 1 || fact.gateCounts.platform > 1 || fact.gateCounts.guard > 1)
+      problems.push('duplicate gate');
     if (problems.length) violations.push(`${key}: ${problems.join('; ')}`);
   }
   return { checked, violations };

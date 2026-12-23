@@ -5,13 +5,18 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import postgres from 'postgres';
 
-const { values } = parseArgs({ options: {
-  url: { type: 'string', default: 'http://127.0.0.1:3300' }, sizes: { type: 'string', default: '100,1000,2000' },
-  output: { type: 'string' }, revision: { type: 'string' },
-} });
+const { values } = parseArgs({
+  options: {
+    url: { type: 'string', default: 'http://127.0.0.1:3300' },
+    sizes: { type: 'string', default: '100,1000,2000' },
+    output: { type: 'string' },
+    revision: { type: 'string' },
+  },
+});
 const base = new URL(values.url);
 const sizes = values.sizes.split(',').map(Number);
-if (sizes.some(count => !Number.isSafeInteger(count) || count < 1 || count > 10_000)) throw new Error('sizes must be between 1 and 10000');
+if (sizes.some((count) => !Number.isSafeInteger(count) || count < 1 || count > 10_000))
+  throw new Error('sizes must be between 1 and 10000');
 const password = process.env.ZENITH_PERF_PASSWORD;
 if (!password) throw new Error('Set ZENITH_PERF_PASSWORD for the benchmark account');
 process.loadEnvFile(fileURLToPath(new URL('../.env', import.meta.url)));
@@ -36,7 +41,10 @@ function post(path, body) {
 
 async function benchmark(rows) {
   const slug = `zenith-perf-${randomUUID().slice(0, 8)}`;
-  const csv = ['字典编码,项标签,项值', ...Array.from({ length: rows }, (_, i) => `common_status,基准行 ${i + 1},${slug}-${i + 1}`)].join('\r\n');
+  const csv = [
+    '字典编码,项标签,项值',
+    ...Array.from({ length: rows }, (_, i) => `common_status,基准行 ${i + 1},${slug}-${i + 1}`),
+  ].join('\r\n');
   const upload = new FormData();
   upload.set('visibility', 'restricted');
   upload.set('file', new Blob([csv], { type: 'text/csv' }), `${slug}.csv`);
@@ -52,7 +60,9 @@ async function benchmark(rows) {
       task = await request(taskPath);
     }
     if (task.status !== 'success' || task.processedCount !== rows || task.failedCount !== 0) {
-      throw new Error(`Preview ${task.id} returned ${task.status}, ${task.processedCount} processed, ${task.failedCount} failed`);
+      throw new Error(
+        `Preview ${task.id} returned ${task.status}, ${task.processedCount} processed, ${task.failedCount} failed`,
+      );
     }
     const [timing] = await db`select queue_lane as lane,
       extract(epoch from (started_at - created_at))::float * 1000 as "queueMs",
@@ -82,8 +92,23 @@ try {
     samples.push(await benchmark(rows));
     console.log(samples.at(-1));
   }
-  if (values.output) await writeFile(values.output, `${JSON.stringify({ measuredAt: new Date().toISOString(),
-    revision: values.revision, base: base.origin, node: process.version, mode: 'preview', samples }, null, 2)}\n`, 'utf8');
+  if (values.output)
+    await writeFile(
+      values.output,
+      `${JSON.stringify(
+        {
+          measuredAt: new Date().toISOString(),
+          revision: values.revision,
+          base: base.origin,
+          node: process.version,
+          mode: 'preview',
+          samples,
+        },
+        null,
+        2,
+      )}\n`,
+      'utf8',
+    );
 } finally {
   try {
     if (token) await request('/api/auth/logout', { method: 'POST' });

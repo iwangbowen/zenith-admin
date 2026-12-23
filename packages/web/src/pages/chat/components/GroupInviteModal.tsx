@@ -16,7 +16,10 @@ function inviteUrl(token: string): string {
 
 /** 群邀请弹窗：链接 + 二维码 + 复制 + 重置 */
 export function GroupInviteModal({
-  conversationId, groupName, visible, onClose,
+  conversationId,
+  groupName,
+  visible,
+  onClose,
 }: Readonly<{
   conversationId: number;
   groupName: string;
@@ -29,16 +32,20 @@ export function GroupInviteModal({
 
   useEffect(() => {
     if (!visible) return;
-    getInviteMutation.mutateAsync({ params: { id: conversationId } }).then(setInvite).catch(() => setInvite(null));
-  // oxlint-disable-next-line react/exhaustive-deps
+    getInviteMutation
+      .mutateAsync({ params: { id: conversationId } })
+      .then(setInvite)
+      .catch(() => setInvite(null));
+    // oxlint-disable-next-line react/exhaustive-deps
   }, [visible, conversationId]);
 
   const url = invite ? inviteUrl(invite.token) : '';
 
-  const handleCopy = () => copyTextWithToast(
-    `邀请你加入群聊「${groupName}」，打开链接即可加入：${url}`,
-    { success: '邀请链接已复制', error: '复制失败，请手动复制' },
-  );
+  const handleCopy = () =>
+    copyTextWithToast(`邀请你加入群聊「${groupName}」，打开链接即可加入：${url}`, {
+      success: '邀请链接已复制',
+      error: '复制失败，请手动复制',
+    });
 
   const handleReset = async () => {
     try {
@@ -53,11 +60,20 @@ export function GroupInviteModal({
   return (
     <AppModal title={`邀请加入「${groupName}」`} visible={visible} onCancel={onClose} footer={null} width={400}>
       {getInviteMutation.isPending && (
-        <div style={{ display: 'flex', justifyContent: 'center', padding: 32 }}><Spin /></div>
+        <div style={{ display: 'flex', justifyContent: 'center', padding: 32 }}>
+          <Spin />
+        </div>
       )}
       {!getInviteMutation.isPending && invite && (
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12 }}>
-          <div style={{ padding: 12, background: '#fff', borderRadius: 'var(--semi-border-radius-medium)', border: '1px solid var(--semi-color-border)' }}>
+          <div
+            style={{
+              padding: 12,
+              background: '#fff',
+              borderRadius: 'var(--semi-border-radius-medium)',
+              border: '1px solid var(--semi-color-border)',
+            }}
+          >
             <QRCodeSVG value={url} size={168} />
           </div>
           <Text
@@ -71,8 +87,23 @@ export function GroupInviteModal({
             {invite.expiresAt ? `有效期至 ${invite.expiresAt}` : '永久有效'} · 已使用 {invite.usedCount} 次
           </Text>
           <div style={{ display: 'flex', gap: 8 }}>
-            <Button type="primary" icon={<Copy size={14} />} onClick={() => { void handleCopy(); }}>复制邀请</Button>
-            <ResetButton onClick={() => { void handleReset(); }} loading={resetInviteMutation.isPending}>重置链接</ResetButton>
+            <Button
+              type="primary"
+              icon={<Copy size={14} />}
+              onClick={() => {
+                void handleCopy();
+              }}
+            >
+              复制邀请
+            </Button>
+            <ResetButton
+              onClick={() => {
+                void handleReset();
+              }}
+              loading={resetInviteMutation.isPending}
+            >
+              重置链接
+            </ResetButton>
           </div>
         </div>
       )}

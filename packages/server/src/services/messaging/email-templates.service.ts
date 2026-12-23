@@ -36,6 +36,10 @@ export const {
 export const getEmailTemplateBeforeAudit = emailTemplateService.get;
 
 export async function findEmailTemplateByCode(code: string) {
-  const [row] = await db.select().from(emailTemplates).where(buildWhere(eq(emailTemplates.code, code), tenantScope(emailTemplates))).limit(1);
+  const [row] = await db
+    .select()
+    .from(emailTemplates)
+    .where(buildWhere(eq(emailTemplates.code, code), tenantScope(emailTemplates)))
+    .limit(1);
   return row ?? null;
 }

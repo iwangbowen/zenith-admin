@@ -10,8 +10,13 @@ import type { DbExecutor } from '../../db/types';
 import logger from '../logger';
 import { PROCESS_ID } from '../process-identity';
 import {
-  assertExecutesJobs, getBoss, getBossOrNull, schedulerExecutesJobs,
-  systemQueueWorkers, systemRecurringJobs, type SystemSchedulerQueueMetrics,
+  assertExecutesJobs,
+  getBoss,
+  getBossOrNull,
+  schedulerExecutesJobs,
+  systemQueueWorkers,
+  systemRecurringJobs,
+  type SystemSchedulerQueueMetrics,
 } from './state';
 import { shouldRunSchedulerReconcile } from './reconcile-gate';
 
@@ -59,7 +64,10 @@ export async function provisionScheduledQueue(name: string): Promise<void> {
  * 每个进程对同一队列只注册一次 worker，返回 workerId 供 notifyWorker 唤醒。
  * 非执行角色（api）返回 null：队列已声明，作业由 worker 进程轮询领取。
  */
-export async function ensureScheduledWorker<T extends object>(name: string, handler: (job: JobWithMetadata<T>) => Promise<void>): Promise<string | null> {
+export async function ensureScheduledWorker<T extends object>(
+  name: string,
+  handler: (job: JobWithMetadata<T>) => Promise<void>,
+): Promise<string | null> {
   if (!schedulerExecutesJobs()) return null;
   const existing = scheduledQueueWorkerIds.get(name);
   if (existing) return existing;
@@ -78,13 +86,19 @@ export async function ensureScheduledWorker<T extends object>(name: string, hand
  * 超时判定由 worker 内的计时器负责，pg-boss 的过期只作兜底：比业务超时多留 30 秒，未配置超时时取上限，
  * 否则默认过期会把仍在正常执行的作业判死、释放 stately 锁而导致重叠执行；进程崩溃由队列心跳兜底。
  */
-export function scheduledSendOptions(key: string, retry: { retryLimit: number; retryDelay?: number; retryBackoff?: boolean }, timeoutSeconds: number | null): SendOptions {
+export function scheduledSendOptions(
+  key: string,
+  retry: { retryLimit: number; retryDelay?: number; retryBackoff?: boolean },
+  timeoutSeconds: number | null,
+): SendOptions {
   return {
     singletonKey: key,
     retryLimit: Math.max(retry.retryLimit, 0),
     retryDelay: Math.max(retry.retryDelay ?? 0, 0),
     retryBackoff: retry.retryBackoff ?? false,
-    expireInSeconds: timeoutSeconds ? Math.min(Math.max(timeoutSeconds, 1) + 30, MAX_EXPIRE_SECONDS) : MAX_EXPIRE_SECONDS,
+    expireInSeconds: timeoutSeconds
+      ? Math.min(Math.max(timeoutSeconds, 1) + 30, MAX_EXPIRE_SECONDS)
+      : MAX_EXPIRE_SECONDS,
   };
 }
 
@@ -92,7 +106,11 @@ export function scheduledSendOptions(key: string, retry: { retryLimit: number; r
 export async function cancelQueuedJobs(queue: string, key: string): Promise<void> {
   const b = getBoss();
   const queued = await b.findJobs(queue, { key, queued: true });
-  if (queued.length > 0) await b.cancel(queue, queued.map((j) => j.id));
+  if (queued.length > 0)
+    await b.cancel(
+      queue,
+      queued.map((j) => j.id),
+    );
 }
 
 /** 队列上的 schedule 必须与声明的 key 集合一致：多余的删除，返回删掉的 key */
@@ -101,7 +119,9 @@ export async function pruneSchedules(queue: string, declaredKeys: ReadonlySet<st
   const schedules = await b.getSchedules(queue);
   const orphans = schedules.map((s) => s.key ?? '').filter((key) => !declaredKeys.has(key));
   for (const key of orphans) {
-    await b.unschedule(queue, key || undefined).catch((err) => logger.warn(`pg-boss: 删除多余 schedule ${queue}/${key} 失败`, err));
+    await b
+      .unschedule(queue, key || undefined)
+      .catch((err) => logger.warn(`pg-boss: 删除多余 schedule ${queue}/${key} 失败`, err));
     if (key) await cancelQueuedJobs(queue, key).catch(() => undefined);
   }
   return orphans;
@@ -136,7 +156,8 @@ function isNodeQueue(name: string): boolean {
 /** 最近仍在上报心跳的节点 ID 集合（任何角色都上报心跳） */
 async function activeSchedulerNodeIds(): Promise<Set<string>> {
   const staleBefore = new Date(Date.now() - CRON_HEALTH_RULES.schedulerHeartbeatStaleMs);
-  const rows = await db.select({ nodeId: systemSchedulerNodes.nodeId })
+  const rows = await db
+    .select({ nodeId: systemSchedulerNodes.nodeId })
     .from(systemSchedulerNodes)
     .where(and(eq(systemSchedulerNodes.active, true), gte(systemSchedulerNodes.lastHeartbeatAt, staleBefore)));
   return new Set(rows.map((r) => r.nodeId));
@@ -154,11 +175,14 @@ export async function isSchedulerNodeAlive(nodeId: string): Promise<boolean> {
  */
 export async function countActiveWorkerNodes(executor: DbExecutor = db): Promise<number> {
   const staleBefore = new Date(Date.now() - CRON_HEALTH_RULES.schedulerHeartbeatStaleMs);
-  return executor.$count(systemSchedulerNodes, and(
-    eq(systemSchedulerNodes.active, true),
-    gte(systemSchedulerNodes.lastHeartbeatAt, staleBefore),
-    sql`${systemSchedulerNodes.roles} @> ARRAY['worker']::process_role[]`,
-  ));
+  return executor.$count(
+    systemSchedulerNodes,
+    and(
+      eq(systemSchedulerNodes.active, true),
+      gte(systemSchedulerNodes.lastHeartbeatAt, staleBefore),
+      sql`${systemSchedulerNodes.roles} @> ARRAY['worker']::process_role[]`,
+    ),
+  );
 }
 
 export interface QueueDepth {
@@ -183,7 +207,10 @@ export interface QueueDepthSnapshot {
 const QUEUE_DEPTH_CACHE_MS = 10_000;
 let queueDepthCache: { at: number; value: QueueDepth[] } | null = null;
 let queueDepthSnapshot: QueueDepthSnapshot = {
-  status: 'unavailable', generatedAt: null, queues: null, error: 'scheduler_not_initialized',
+  status: 'unavailable',
+  generatedAt: null,
+  queues: null,
+  error: 'scheduler_not_initialized',
 };
 
 export function resetQueueDepthCache(): void {
@@ -197,7 +224,12 @@ async function readQueueDepthSnapshot(): Promise<QueueDepthSnapshot> {
   }
   const now = Date.now();
   if (queueDepthCache && now - queueDepthCache.at < QUEUE_DEPTH_CACHE_MS) {
-    return { status: 'ok', generatedAt: new Date(queueDepthCache.at).toISOString(), queues: queueDepthCache.value, error: null };
+    return {
+      status: 'ok',
+      generatedAt: new Date(queueDepthCache.at).toISOString(),
+      queues: queueDepthCache.value,
+      error: null,
+    };
   }
   try {
     const queues = await b.getQueues();
@@ -217,7 +249,10 @@ async function readQueueDepthSnapshot(): Promise<QueueDepthSnapshot> {
     return queueDepthSnapshot;
   } catch {
     const failure: QueueDepthSnapshot = {
-      status: 'error', generatedAt: null, queues: null, error: 'queue_read_error',
+      status: 'error',
+      generatedAt: null,
+      queues: null,
+      error: 'queue_read_error',
     };
     queueDepthSnapshot = failure;
     return failure;
@@ -310,7 +345,8 @@ async function purgeDeadNodeQueues(queues: Array<{ name: string }>): Promise<num
   const nodeQueues = queues.filter((q) => isNodeQueue(q.name));
   if (nodeQueues.length === 0) return 0;
   const staleBefore = new Date(Date.now() - CRON_HEALTH_RULES.schedulerHeartbeatStaleMs * 2);
-  const recent = await db.select({ nodeId: systemSchedulerNodes.nodeId })
+  const recent = await db
+    .select({ nodeId: systemSchedulerNodes.nodeId })
     .from(systemSchedulerNodes)
     .where(gte(systemSchedulerNodes.lastHeartbeatAt, staleBefore));
   const alive = new Set(recent.map((r) => nodeQueueSuffix(r.nodeId)));
@@ -348,11 +384,13 @@ export async function gcDeadNodeQueues(): Promise<number> {
 export async function reconcileSchedulerQueues(): Promise<void> {
   assertExecutesJobs('队列对账');
   // 对账围栏：混版本/异注册表/非 leader 时跳过（删除未声明队列属破坏性操作，见 reconcile-gate.ts）
-  if (!await shouldRunSchedulerReconcile('队列对账')) return;
+  if (!(await shouldRunSchedulerReconcile('队列对账'))) return;
   const b = getBoss();
   const declared = declaredQueueNames();
   const queues = await b.getQueues();
-  const undeclared = queues.filter((q) => !declared.has(q.name) && !isPgBossInternalQueue(q.name) && !isNodeQueue(q.name));
+  const undeclared = queues.filter(
+    (q) => !declared.has(q.name) && !isPgBossInternalQueue(q.name) && !isNodeQueue(q.name),
+  );
   for (const queue of undeclared) {
     const schedules = await b.getSchedules(queue.name).catch(() => []);
     if (schedules.length || queue.queuedCount > 0 || queue.activeCount > 0) {
@@ -361,7 +399,9 @@ export async function reconcileSchedulerQueues(): Promise<void> {
   }
   const orphanSystemSchedules = await pruneSchedules(SYSTEM_RECURRING_QUEUE, new Set(systemRecurringJobs.keys()));
   if (orphanSystemSchedules.length > 0) {
-    logger.warn(`pg-boss: 已删除 ${orphanSystemSchedules.length} 条无对应系统任务的 schedule：${orphanSystemSchedules.join('、')}`);
+    logger.warn(
+      `pg-boss: 已删除 ${orphanSystemSchedules.length} 条无对应系统任务的 schedule：${orphanSystemSchedules.join('、')}`,
+    );
   }
   await purgeDeadNodeQueues(queues).catch((err) => logger.warn('pg-boss: 回收下线节点队列失败', err));
 }
@@ -372,21 +412,37 @@ export async function reconcileSchedulerQueues(): Promise<void> {
  */
 export async function getSystemQueueMetrics(names: string[]): Promise<Record<string, SystemSchedulerQueueMetrics>> {
   const emptyMetrics = (): SystemSchedulerQueueMetrics => ({
-    queuedCount: 0, activeCount: 0, deferredCount: 0, totalCount: 0, failedCount: 0, completedCount: 0, stateCounts: {},
+    queuedCount: 0,
+    activeCount: 0,
+    deferredCount: 0,
+    totalCount: 0,
+    failedCount: 0,
+    completedCount: 0,
+    stateCounts: {},
   });
-  const result: Record<string, SystemSchedulerQueueMetrics> = Object.fromEntries(names.map((name) => [name, emptyMetrics()]));
+  const result: Record<string, SystemSchedulerQueueMetrics> = Object.fromEntries(
+    names.map((name) => [name, emptyMetrics()]),
+  );
   if (names.length === 0) return result;
   const recurringNames = names.filter((name) => systemRecurringJobs.has(name));
   const queueNames = names.filter((name) => !systemRecurringJobs.has(name));
   const conditions = [
     recurringNames.length > 0
-      ? sql`(name = ${SYSTEM_RECURRING_QUEUE} and singleton_key in (${sql.join(recurringNames.map((n) => sql`${n}`), sql`, `)}))`
+      ? sql`(name = ${SYSTEM_RECURRING_QUEUE} and singleton_key in (${sql.join(
+          recurringNames.map((n) => sql`${n}`),
+          sql`, `,
+        )}))`
       : null,
-    queueNames.length > 0 ? sql`name in (${sql.join(queueNames.map((n) => sql`${n}`), sql`, `)})` : null,
+    queueNames.length > 0
+      ? sql`name in (${sql.join(
+          queueNames.map((n) => sql`${n}`),
+          sql`, `,
+        )})`
+      : null,
   ].filter((c): c is SQL => c !== null);
   let rows: Array<{ task: string; state: string; count: number; deferred: number }> = [];
   try {
-    rows = await db.execute(sql`
+    rows = (await db.execute(sql`
       select case when name = ${SYSTEM_RECURRING_QUEUE} then singleton_key else name end as task,
              state::text as state,
              count(*)::int as count,
@@ -394,7 +450,7 @@ export async function getSystemQueueMetrics(names: string[]): Promise<Record<str
       from pgboss.job
       where ${sql.join(conditions, sql` or `)}
       group by 1, 2
-    `) as unknown as typeof rows;
+    `)) as unknown as typeof rows;
   } catch (err) {
     logger.warn('pg-boss: failed to load job state counts', err);
     return result;

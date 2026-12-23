@@ -6,7 +6,21 @@ import { okBody, validationHook } from '../../lib/openapi-schemas';
 
 import { mountCrud } from '../_crud';
 import { lazyService } from '../../lib/lazy-service';
-const { listMpKfSessions, getMpKfSessionDetail, getMpKfSessionStats, acceptMpKfSession, transferMpKfSession, closeMpKfSession, replyMpKfSession, getMpKfRoutingConfig, updateMpKfRoutingConfig, rateMpKfSession, getMpKfSessionReport, getMpKfRoutingConfigBeforeAudit, getMpKfSessionBeforeAudit } = lazyService(() => import('../../services/mp/mp-kf-session.service'));
+const {
+  listMpKfSessions,
+  getMpKfSessionDetail,
+  getMpKfSessionStats,
+  acceptMpKfSession,
+  transferMpKfSession,
+  closeMpKfSession,
+  replyMpKfSession,
+  getMpKfRoutingConfig,
+  updateMpKfRoutingConfig,
+  rateMpKfSession,
+  getMpKfSessionReport,
+  getMpKfRoutingConfigBeforeAudit,
+  getMpKfSessionBeforeAudit,
+} = lazyService(() => import('../../services/mp/mp-kf-session.service'));
 
 const mpKfSessionRouter = new OpenAPIHono({ defaultHook: validationHook });
 
@@ -79,20 +93,16 @@ const rateRoute = defineContractRoute(mpKfSessionContract.rate, {
   },
 });
 
-mountCrud(mpKfSessionRouter, mpKfSessionContract,
-  { list: listMpKfSessions, get: getMpKfSessionDetail },
-  {},
-  [
-    statsRoute,
-    reportRoute,
-    getConfigRoute,
-    updateConfigRoute,
-    acceptRoute,
-    transferRoute,
-    closeRoute,
-    replyRoute,
-    rateRoute,
-  ],
-);
+mountCrud(mpKfSessionRouter, mpKfSessionContract, { list: listMpKfSessions, get: getMpKfSessionDetail }, {}, [
+  statsRoute,
+  reportRoute,
+  getConfigRoute,
+  updateConfigRoute,
+  acceptRoute,
+  transferRoute,
+  closeRoute,
+  replyRoute,
+  rateRoute,
+]);
 
 export default mpKfSessionRouter;

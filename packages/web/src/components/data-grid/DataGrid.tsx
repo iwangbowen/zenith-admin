@@ -1,13 +1,4 @@
-import {
-  forwardRef,
-  useCallback,
-  useEffect,
-  useImperativeHandle,
-  useMemo,
-  useReducer,
-  useRef,
-  useState,
-} from 'react';
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useReducer, useRef, useState } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { Spin, Toast } from '@douyinfe/semi-ui';
 
@@ -53,23 +44,41 @@ const DEFAULT_COL_WIDTH = 140;
 
 export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataGrid(props, ref) {
   const {
-    columns, rows: rawRows, totalRows, hasMore, loadingMore, onLoadMore,
-    sortState, onSortChange, showSortTip = true, refreshing,
-    onOpenDetail, onRowDoubleClick, onCellContextMenu,
-    headerFilterRender, onFkClick, onSelectedRowsChange,
-    editable, isColumnEditable, nullKeywordAsNull, onPendingCountChange,
-    rowHeight = DEFAULT_ROW_HEIGHT, suspendRows = false,
-    storageKey, statusExtra, statusHint, statusActions, showStatusBar = true,
-    className, emptyText = '暂无数据',
+    columns,
+    rows: rawRows,
+    totalRows,
+    hasMore,
+    loadingMore,
+    onLoadMore,
+    sortState,
+    onSortChange,
+    showSortTip = true,
+    refreshing,
+    onOpenDetail,
+    onRowDoubleClick,
+    onCellContextMenu,
+    headerFilterRender,
+    onFkClick,
+    onSelectedRowsChange,
+    editable,
+    isColumnEditable,
+    nullKeywordAsNull,
+    onPendingCountChange,
+    rowHeight = DEFAULT_ROW_HEIGHT,
+    suspendRows = false,
+    storageKey,
+    statusExtra,
+    statusHint,
+    statusActions,
+    showStatusBar = true,
+    className,
+    emptyText = '暂无数据',
   } = props;
 
   const scrollRef = useRef<HTMLDivElement>(null);
 
   // ── 内联编辑：暂存层（需先于行管线声明，行状态筛选依赖它） ──
-  const pkColumns = useMemo(
-    () => columns.filter((c) => c.isPrimaryKey).map((c) => c.name),
-    [columns],
-  );
+  const pkColumns = useMemo(() => columns.filter((c) => c.isPrimaryKey).map((c) => c.name), [columns]);
   const gridEditor = useGridEditor({ pkColumns, onCountsChange: onPendingCountChange });
   const gridEditorRef = useRef(gridEditor);
   gridEditorRef.current = gridEditor;
@@ -125,9 +134,12 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
     if (rows.length > 0) estimatedRef.current = true;
   }, [columns, rows]);
 
-  const persistColState = useCallback((widths: Record<string, number>, hidden: Set<string>) => {
-    saveStored(storageKey, { widths, hidden: Array.from(hidden) });
-  }, [storageKey]);
+  const persistColState = useCallback(
+    (widths: Record<string, number>, hidden: Set<string>) => {
+      saveStored(storageKey, { widths, hidden: Array.from(hidden) });
+    },
+    [storageKey],
+  );
 
   // ── 可见列：pinned 优先 ──
   const visibleColumns = useMemo(() => {
@@ -137,10 +149,7 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
     return [...pinned, ...normal];
   }, [columns, hiddenColumns]);
 
-  const kinds = useMemo(
-    () => visibleColumns.map(columnDisplayKind),
-    [visibleColumns],
-  );
+  const kinds = useMemo(() => visibleColumns.map(columnDisplayKind), [visibleColumns]);
 
   const widths = useMemo(
     () => visibleColumns.map((c) => Math.round(colWidths[c.name] ?? DEFAULT_COL_WIDTH)),
@@ -178,7 +187,9 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
   const draggingRef = useRef(false);
 
   useEffect(() => {
-    const stop = () => { draggingRef.current = false; };
+    const stop = () => {
+      draggingRef.current = false;
+    };
     window.addEventListener('mouseup', stop);
     return () => window.removeEventListener('mouseup', stop);
   }, []);
@@ -240,10 +251,11 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
     const prev = prevRowsForEditRef.current;
     prevRowsForEditRef.current = rows;
     if (prev === rows) return;
-    const isAppend = rows.length >= prev.length
-      && prev.length > 0
-      && rows[0] === prev[0]
-      && rows[prev.length - 1] === prev[prev.length - 1];
+    const isAppend =
+      rows.length >= prev.length &&
+      prev.length > 0 &&
+      rows[0] === prev[0] &&
+      rows[prev.length - 1] === prev[prev.length - 1];
     if (!isAppend) setEditing(null);
   }, [rows]);
 
@@ -264,23 +276,32 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
   const totalRowCount = displayRows.length;
 
   /** 行下标 → 新增行草稿（不在新增区间返回 undefined） */
-  const newRowAt = useCallback((rowIndex: number): { clientId: number; values: Record<string, unknown> } | undefined => {
-    const idx = rowIndex - dataRowCountRef.current;
-    return idx >= 0 ? gridEditor.state.newRows[idx] : undefined;
-  }, [gridEditor.state.newRows]);
+  const newRowAt = useCallback(
+    (rowIndex: number): { clientId: number; values: Record<string, unknown> } | undefined => {
+      const idx = rowIndex - dataRowCountRef.current;
+      return idx >= 0 ? gridEditor.state.newRows[idx] : undefined;
+    },
+    [gridEditor.state.newRows],
+  );
   const newRowAtRef = useRef(newRowAt);
   newRowAtRef.current = newRowAt;
 
-  const canEditColumn = useCallback((col: DataGridColumn | undefined): boolean => {
-    if (!editable || !col || pkColumns.length === 0) return false;
-    if (isHardReadOnlyColumn(col)) return false;
-    if (isColumnEditable) return isColumnEditable(col);
-    return !col.isPrimaryKey;
-  }, [editable, pkColumns, isColumnEditable]);
-  const canEditNewRowColumn = useCallback((col: DataGridColumn | undefined): boolean => {
-    if (!editable || !col) return false;
-    return isNewRowColumnInputAllowed(col);
-  }, [editable]);
+  const canEditColumn = useCallback(
+    (col: DataGridColumn | undefined): boolean => {
+      if (!editable || !col || pkColumns.length === 0) return false;
+      if (isHardReadOnlyColumn(col)) return false;
+      if (isColumnEditable) return isColumnEditable(col);
+      return !col.isPrimaryKey;
+    },
+    [editable, pkColumns, isColumnEditable],
+  );
+  const canEditNewRowColumn = useCallback(
+    (col: DataGridColumn | undefined): boolean => {
+      if (!editable || !col) return false;
+      return isNewRowColumnInputAllowed(col);
+    },
+    [editable],
+  );
 
   // ── 虚拟滚动 ──
   const rowVirtualizer = useVirtualizer({
@@ -306,26 +327,33 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
   }, [lastVisibleIndex, hasMore, loadingMore, rows.length, rowStatusFilter, suspendRows]);
 
   // ── 滚动定位 ──
-  const ensureCellVisible = useCallback((pos: CellPos) => {
-    rowVirtualizer.scrollToIndex(pos.row);
-    const el = scrollRef.current;
-    if (!el) return;
-    if (visibleColumns[pos.col]?.pinned) return;
-    const left = colOffsets[pos.col];
-    const right = left + (widths[pos.col] ?? DEFAULT_COL_WIDTH);
-    const viewLeft = el.scrollLeft + pinnedTotalWidth;
-    const viewRight = el.scrollLeft + el.clientWidth;
-    if (left < viewLeft) el.scrollLeft = Math.max(0, left - pinnedTotalWidth);
-    else if (right > viewRight) el.scrollLeft = right - el.clientWidth;
-  }, [rowVirtualizer, visibleColumns, colOffsets, widths, pinnedTotalWidth]);
+  const ensureCellVisible = useCallback(
+    (pos: CellPos) => {
+      rowVirtualizer.scrollToIndex(pos.row);
+      const el = scrollRef.current;
+      if (!el) return;
+      if (visibleColumns[pos.col]?.pinned) return;
+      const left = colOffsets[pos.col];
+      const right = left + (widths[pos.col] ?? DEFAULT_COL_WIDTH);
+      const viewLeft = el.scrollLeft + pinnedTotalWidth;
+      const viewRight = el.scrollLeft + el.clientWidth;
+      if (left < viewLeft) el.scrollLeft = Math.max(0, left - pinnedTotalWidth);
+      else if (right > viewRight) el.scrollLeft = right - el.clientWidth;
+    },
+    [rowVirtualizer, visibleColumns, colOffsets, widths, pinnedTotalWidth],
+  );
 
   // ── 复制 ──
   const doCopySelection = useCallback(async (): Promise<boolean> => {
     const snap = buildSelectionSnapshot(selectionRef.current, visibleColumns.length);
     if (snap.cellCount === 0) return false;
-    if (snap.matrix.some((line) => line.some(({ row, col }) =>
-      previewColumnsOf(displayRowsRef.current[row]).includes(visibleColumns[col]?.name ?? ''),
-    ))) {
+    if (
+      snap.matrix.some((line) =>
+        line.some(({ row, col }) =>
+          previewColumnsOf(displayRowsRef.current[row]).includes(visibleColumns[col]?.name ?? ''),
+        ),
+      )
+    ) {
       Toast.warning('选区含长字段预览，请在详情复制完整值或导出筛选结果');
       return false;
     }
@@ -346,62 +374,72 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
   const canEditNewRowColumnRef = useRef(canEditNewRowColumn);
   canEditNewRowColumnRef.current = canEditNewRowColumn;
 
-  const startEdit = useCallback((pos: CellPos, initialText?: string): boolean => {
-    if (!editable) return false;
-    const col = visibleColumnsRef.current[pos.col];
-    if (!col) return false;
-    const isNewRow = pos.row >= dataRowCountRef.current;
-    let newRowClientId: number | undefined;
-    if (isNewRow) {
-      // 新增行草稿：主键可填（留空走 DB 默认值），但只读/生成列/identity always 禁止输入
-      if (!canEditNewRowColumnRef.current(col)) return false;
-      const draft = newRowAtRef.current(pos.row);
-      if (!draft) return false;
-      newRowClientId = draft.clientId;
-    } else {
-      if (!canEditColumnRef.current(col)) return false;
-      const row = rowsRef.current[pos.row];
-      if (!row || previewColumnsOf(row).includes(col.name)) return false;
-      // 已标记删除的行不可编辑
-      if (gridEditorRef.current.isRowDeleted(row)) return false;
-    }
-    ensureCellVisible(pos);
-    dispatchSel({ type: 'moveTo', pos, shift: false });
-    setEditing({ pos, initialText, newRowClientId });
-    return true;
-  }, [ensureCellVisible, editable]);
+  const startEdit = useCallback(
+    (pos: CellPos, initialText?: string): boolean => {
+      if (!editable) return false;
+      const col = visibleColumnsRef.current[pos.col];
+      if (!col) return false;
+      const isNewRow = pos.row >= dataRowCountRef.current;
+      let newRowClientId: number | undefined;
+      if (isNewRow) {
+        // 新增行草稿：主键可填（留空走 DB 默认值），但只读/生成列/identity always 禁止输入
+        if (!canEditNewRowColumnRef.current(col)) return false;
+        const draft = newRowAtRef.current(pos.row);
+        if (!draft) return false;
+        newRowClientId = draft.clientId;
+      } else {
+        if (!canEditColumnRef.current(col)) return false;
+        const row = rowsRef.current[pos.row];
+        if (!row || previewColumnsOf(row).includes(col.name)) return false;
+        // 已标记删除的行不可编辑
+        if (gridEditorRef.current.isRowDeleted(row)) return false;
+      }
+      ensureCellVisible(pos);
+      dispatchSel({ type: 'moveTo', pos, shift: false });
+      setEditing({ pos, initialText, newRowClientId });
+      return true;
+    },
+    [ensureCellVisible, editable],
+  );
 
   const totalRowCountRef = useRef(totalRowCount);
   totalRowCountRef.current = totalRowCount;
 
-  const finishEdit = useCallback((move: CommitMove) => {
-    setEditing(null);
-    const el = scrollRef.current;
-    el?.focus({ preventScroll: true });
-    if (move === 'none') return;
-    const cur = selectionRef.current.anchor;
-    if (!cur) return;
-    const next: CellPos = move === 'down'
-      ? { row: Math.min(cur.row + 1, totalRowCountRef.current - 1), col: cur.col }
-      : { row: cur.row, col: Math.min(cur.col + 1, visibleColCountRef.current - 1) };
-    dispatchSel({ type: 'moveTo', pos: next, shift: false });
-    ensureCellVisible(next);
-  }, [ensureCellVisible]);
+  const finishEdit = useCallback(
+    (move: CommitMove) => {
+      setEditing(null);
+      const el = scrollRef.current;
+      el?.focus({ preventScroll: true });
+      if (move === 'none') return;
+      const cur = selectionRef.current.anchor;
+      if (!cur) return;
+      const next: CellPos =
+        move === 'down'
+          ? { row: Math.min(cur.row + 1, totalRowCountRef.current - 1), col: cur.col }
+          : { row: cur.row, col: Math.min(cur.col + 1, visibleColCountRef.current - 1) };
+      dispatchSel({ type: 'moveTo', pos: next, shift: false });
+      ensureCellVisible(next);
+    },
+    [ensureCellVisible],
+  );
 
-  const handleEditorCommit = useCallback((value: unknown, move: CommitMove) => {
-    const cur = editingRef.current;
-    if (cur) {
-      const col = visibleColumnsRef.current[cur.pos.col];
-      if (col && cur.newRowClientId !== undefined) {
-        // 新增行草稿：clientId 直达，免疫行下标漂移
-        gridEditorRef.current.updateNewRowCell(cur.newRowClientId, col.name, value);
-      } else if (col) {
-        const row = rowsRef.current[cur.pos.row];
-        if (row && !previewColumnsOf(row).includes(col.name)) gridEditorRef.current.stageCell(row, col.name, value);
+  const handleEditorCommit = useCallback(
+    (value: unknown, move: CommitMove) => {
+      const cur = editingRef.current;
+      if (cur) {
+        const col = visibleColumnsRef.current[cur.pos.col];
+        if (col && cur.newRowClientId !== undefined) {
+          // 新增行草稿：clientId 直达，免疫行下标漂移
+          gridEditorRef.current.updateNewRowCell(cur.newRowClientId, col.name, value);
+        } else if (col) {
+          const row = rowsRef.current[cur.pos.row];
+          if (row && !previewColumnsOf(row).includes(col.name)) gridEditorRef.current.stageCell(row, col.name, value);
+        }
       }
-    }
-    finishEdit(move);
-  }, [finishEdit]);
+      finishEdit(move);
+    },
+    [finishEdit],
+  );
 
   const handleEditorCancel = useCallback(() => {
     finishEdit('none');
@@ -418,99 +456,128 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
       const el = scrollRef.current;
       return el ? Math.max(1, Math.floor(el.clientHeight / rowHeight) - 1) : 20;
     },
-    onCopy: () => { void doCopySelection(); },
+    onCopy: () => {
+      void doCopySelection();
+    },
     onOpenDetail,
     isEditing: () => editingRef.current !== null,
     onStartEdit: startEdit,
   });
 
-  const handleKeyDown = useCallback((e: React.KeyboardEvent) => {
-    // 撤销 / 重做（编辑器打开时交给编辑器）
-    if (editable && !editingRef.current && (e.ctrlKey || e.metaKey)) {
-      const key = e.key.toLowerCase();
-      if (key === 'z' && !e.shiftKey) {
-        e.preventDefault();
-        if (gridEditorRef.current.undo()) Toast.success('已撤销');
-        return;
-      }
-      if ((key === 'z' && e.shiftKey) || key === 'y') {
-        e.preventDefault();
-        if (gridEditorRef.current.redo()) Toast.success('已重做');
-        return;
-      }
-    }
-    gridKeyDown(e);
-  }, [editable, gridKeyDown]);
-
-  // ── 粘贴：TSV → 选区（Excel 往返；逐格类型 coercion） ──
-  const handlePaste = useCallback((e: React.ClipboardEvent) => {
-    if (!editable || editingRef.current) return;
-    const anchor = selectionRef.current.anchor;
-    if (!anchor) return;
-    const text = e.clipboardData.getData('text/plain');
-    if (!text) return;
-    e.preventDefault();
-
-    const lines = text.replace(/\r\n?/g, '\n').split('\n');
-    while (lines.length > 0 && lines[lines.length - 1] === '') lines.pop();
-    if (lines.length === 0) return;
-    const matrix = lines.map((l) => l.split('\t'));
-
-    // 单格粘贴 + 多格选区 → 填充整个选区（Excel 行为）
-    let targets: CellPos[] = [];
-    const snap = buildSelectionSnapshot(selectionRef.current, visibleColCountRef.current);
-    if (matrix.length === 1 && matrix[0].length === 1 && snap.cellCount > 1) {
-      targets = snap.matrix.flat();
-    } else {
-      for (let r = 0; r < matrix.length; r++) {
-        for (let c = 0; c < matrix[r].length; c++) {
-          targets.push({ row: anchor.row + r, col: anchor.col + c });
+  const handleKeyDown = useCallback(
+    (e: React.KeyboardEvent) => {
+      // 撤销 / 重做（编辑器打开时交给编辑器）
+      if (editable && !editingRef.current && (e.ctrlKey || e.metaKey)) {
+        const key = e.key.toLowerCase();
+        if (key === 'z' && !e.shiftKey) {
+          e.preventDefault();
+          if (gridEditorRef.current.undo()) Toast.success('已撤销');
+          return;
+        }
+        if ((key === 'z' && e.shiftKey) || key === 'y') {
+          e.preventDefault();
+          if (gridEditorRef.current.redo()) Toast.success('已重做');
+          return;
         }
       }
-    }
-    if (targets.length > 5000) {
-      Toast.warning('粘贴区域过大（上限 5000 格）');
-      return;
-    }
+      gridKeyDown(e);
+    },
+    [editable, gridKeyDown],
+  );
 
-    const cols = visibleColumnsRef.current;
-    const editor = gridEditorRef.current;
-    const batch: Array<
-      { kind: 'existing'; row: Record<string, unknown>; columnName: string; value: unknown }
-      | { kind: 'new'; clientId: number; columnName: string; value: unknown }
-    > = [];
-    let skipped = 0;
-    for (const pos of targets) {
-      if (pos.row >= totalRowCountRef.current || pos.col >= cols.length) { skipped++; continue; }
-      const col = cols[pos.col];
-      const srcR = matrix.length === 1 && matrix[0].length === 1 ? 0 : pos.row - anchor.row;
-      const srcC = matrix.length === 1 && matrix[0].length === 1 ? 0 : pos.col - anchor.col;
-      const textValue = matrix[srcR]?.[srcC];
-      if (textValue === undefined) { skipped++; continue; }
-      const draft = newRowAtRef.current(pos.row);
-      if (draft ? !canEditNewRowColumnRef.current(col) : !canEditColumnRef.current(col)) { skipped++; continue; }
-      const row = draft ? draft.values : rowsRef.current[pos.row];
-      if (!row) { skipped++; continue; }
-      if (previewColumnsOf(row).includes(col.name)) { skipped++; continue; }
-      if (!draft && editor.isRowDeleted(row)) { skipped++; continue; }
-      const result = coerceCellInput(textValue, {
-        kind: columnKind(col.dataType),
-        original: row[col.name],
-        nullable: col.nullable,
-        dataType: col.dataType,
-        nullKeywordAsNull: nullKeywordAsNullRef.current,
-      });
-      if (!result.ok) { skipped++; continue; }
-      if (draft) batch.push({ kind: 'new', clientId: draft.clientId, columnName: col.name, value: result.value });
-      else batch.push({ kind: 'existing', row: rowsRef.current[pos.row], columnName: col.name, value: result.value });
-    }
-    // 单快照提交：一次 Ctrl+Z 撤销整次粘贴
-    if (batch.length > 0) editor.stageCellsBatch(batch);
-    const staged = batch.length;
-    if (staged > 0 && skipped === 0) Toast.success(`已粘贴 ${staged} 格（暂存）`);
-    else if (staged > 0) Toast.warning(`已粘贴 ${staged} 格，跳过 ${skipped} 格（只读列 / 类型不符）`);
-    else Toast.warning('没有可粘贴的目标（检查列类型与只读限制）');
-  }, [editable]);
+  // ── 粘贴：TSV → 选区（Excel 往返；逐格类型 coercion） ──
+  const handlePaste = useCallback(
+    (e: React.ClipboardEvent) => {
+      if (!editable || editingRef.current) return;
+      const anchor = selectionRef.current.anchor;
+      if (!anchor) return;
+      const text = e.clipboardData.getData('text/plain');
+      if (!text) return;
+      e.preventDefault();
+
+      const lines = text.replace(/\r\n?/g, '\n').split('\n');
+      while (lines.length > 0 && lines[lines.length - 1] === '') lines.pop();
+      if (lines.length === 0) return;
+      const matrix = lines.map((l) => l.split('\t'));
+
+      // 单格粘贴 + 多格选区 → 填充整个选区（Excel 行为）
+      let targets: CellPos[] = [];
+      const snap = buildSelectionSnapshot(selectionRef.current, visibleColCountRef.current);
+      if (matrix.length === 1 && matrix[0].length === 1 && snap.cellCount > 1) {
+        targets = snap.matrix.flat();
+      } else {
+        for (let r = 0; r < matrix.length; r++) {
+          for (let c = 0; c < matrix[r].length; c++) {
+            targets.push({ row: anchor.row + r, col: anchor.col + c });
+          }
+        }
+      }
+      if (targets.length > 5000) {
+        Toast.warning('粘贴区域过大（上限 5000 格）');
+        return;
+      }
+
+      const cols = visibleColumnsRef.current;
+      const editor = gridEditorRef.current;
+      const batch: Array<
+        | { kind: 'existing'; row: Record<string, unknown>; columnName: string; value: unknown }
+        | { kind: 'new'; clientId: number; columnName: string; value: unknown }
+      > = [];
+      let skipped = 0;
+      for (const pos of targets) {
+        if (pos.row >= totalRowCountRef.current || pos.col >= cols.length) {
+          skipped++;
+          continue;
+        }
+        const col = cols[pos.col];
+        const srcR = matrix.length === 1 && matrix[0].length === 1 ? 0 : pos.row - anchor.row;
+        const srcC = matrix.length === 1 && matrix[0].length === 1 ? 0 : pos.col - anchor.col;
+        const textValue = matrix[srcR]?.[srcC];
+        if (textValue === undefined) {
+          skipped++;
+          continue;
+        }
+        const draft = newRowAtRef.current(pos.row);
+        if (draft ? !canEditNewRowColumnRef.current(col) : !canEditColumnRef.current(col)) {
+          skipped++;
+          continue;
+        }
+        const row = draft ? draft.values : rowsRef.current[pos.row];
+        if (!row) {
+          skipped++;
+          continue;
+        }
+        if (previewColumnsOf(row).includes(col.name)) {
+          skipped++;
+          continue;
+        }
+        if (!draft && editor.isRowDeleted(row)) {
+          skipped++;
+          continue;
+        }
+        const result = coerceCellInput(textValue, {
+          kind: columnKind(col.dataType),
+          original: row[col.name],
+          nullable: col.nullable,
+          dataType: col.dataType,
+          nullKeywordAsNull: nullKeywordAsNullRef.current,
+        });
+        if (!result.ok) {
+          skipped++;
+          continue;
+        }
+        if (draft) batch.push({ kind: 'new', clientId: draft.clientId, columnName: col.name, value: result.value });
+        else batch.push({ kind: 'existing', row: rowsRef.current[pos.row], columnName: col.name, value: result.value });
+      }
+      // 单快照提交：一次 Ctrl+Z 撤销整次粘贴
+      if (batch.length > 0) editor.stageCellsBatch(batch);
+      const staged = batch.length;
+      if (staged > 0 && skipped === 0) Toast.success(`已粘贴 ${staged} 格（暂存）`);
+      else if (staged > 0) Toast.warning(`已粘贴 ${staged} 格，跳过 ${skipped} 格（只读列 / 类型不符）`);
+      else Toast.warning('没有可粘贴的目标（检查列类型与只读限制）');
+    },
+    [editable],
+  );
 
   // ── 行内回调（stable） ──
   const onOpenDetailRef = useRef(onOpenDetail);
@@ -524,140 +591,158 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
   const startEditRef = useRef(startEdit);
   startEditRef.current = startEdit;
 
-  const rowCallbacks = useMemo<RowCallbacks>(() => ({
-    cellMouseDown: (pos, shift, ctrl) => {
-      // 点击其他单元格时关闭未提交的编辑器（单行编辑器已先经 blur 提交）
-      if (editingRef.current) setEditing(null);
-      scrollRef.current?.focus({ preventScroll: true });
-      draggingRef.current = !shift && !ctrl;
-      dispatchSel({ type: 'cellMouseDown', pos, shift, ctrl });
-    },
-    cellDragOver: (pos) => {
-      if (draggingRef.current) dispatchSel({ type: 'cellDragOver', pos });
-    },
-    cellDoubleClick: (rowIndex, columnName) => {
-      // 可编辑列：双击进入内联编辑；否则交给外部（详情等）
-      const colIdx = visibleColumnsRef.current.findIndex((c) => c.name === columnName);
-      if (colIdx >= 0 && startEditRef.current({ row: rowIndex, col: colIdx })) return;
-      onRowDoubleClickRef.current?.(rowIndex, columnName);
-    },
-    cellContextMenu: (e, pos) => {
-      const handler = onCellContextMenuRef.current;
-      if (!handler) return;
-      e.preventDefault();
-      scrollRef.current?.focus({ preventScroll: true });
-      // 同步计算 ensure 后的选区快照，避免 setState 异步导致菜单读到旧选区
-      const nextState = selectionReducer(selectionRef.current, { type: 'ensureCellSelected', pos });
-      dispatchSel({ type: 'ensureCellSelected', pos });
-      handler(e, pos, buildSelectionSnapshot(nextState, visibleColCountRef.current));
-    },
-    rowNumMouseDown: (row, shift, ctrl) => {
-      if (editingRef.current) setEditing(null);
-      scrollRef.current?.focus({ preventScroll: true });
-      dispatchSel({ type: 'rowClick', row, shift, ctrl });
-    },
-    rowNumContextMenu: (e, row) => {
-      const handler = onCellContextMenuRef.current;
-      if (!handler) return;
-      e.preventDefault();
-      let st = selectionRef.current;
-      if (!st.rows.has(row)) {
-        st = selectionReducer(st, { type: 'rowClick', row, shift: false, ctrl: false });
-        dispatchSel({ type: 'rowClick', row, shift: false, ctrl: false });
-      }
-      handler(e, { row, col: 0 }, buildSelectionSnapshot(st, visibleColCountRef.current));
-    },
-    openDetail: (pos) => {
-      dispatchSel({ type: 'moveTo', pos, shift: false });
-      onOpenDetailRef.current?.(pos);
-    },
-    fkClick: (columnName, value, rowIndex) => {
-      onFkClickRef.current?.(columnName, value, rowIndex);
-    },
-  }), []);
+  const rowCallbacks = useMemo<RowCallbacks>(
+    () => ({
+      cellMouseDown: (pos, shift, ctrl) => {
+        // 点击其他单元格时关闭未提交的编辑器（单行编辑器已先经 blur 提交）
+        if (editingRef.current) setEditing(null);
+        scrollRef.current?.focus({ preventScroll: true });
+        draggingRef.current = !shift && !ctrl;
+        dispatchSel({ type: 'cellMouseDown', pos, shift, ctrl });
+      },
+      cellDragOver: (pos) => {
+        if (draggingRef.current) dispatchSel({ type: 'cellDragOver', pos });
+      },
+      cellDoubleClick: (rowIndex, columnName) => {
+        // 可编辑列：双击进入内联编辑；否则交给外部（详情等）
+        const colIdx = visibleColumnsRef.current.findIndex((c) => c.name === columnName);
+        if (colIdx >= 0 && startEditRef.current({ row: rowIndex, col: colIdx })) return;
+        onRowDoubleClickRef.current?.(rowIndex, columnName);
+      },
+      cellContextMenu: (e, pos) => {
+        const handler = onCellContextMenuRef.current;
+        if (!handler) return;
+        e.preventDefault();
+        scrollRef.current?.focus({ preventScroll: true });
+        // 同步计算 ensure 后的选区快照，避免 setState 异步导致菜单读到旧选区
+        const nextState = selectionReducer(selectionRef.current, { type: 'ensureCellSelected', pos });
+        dispatchSel({ type: 'ensureCellSelected', pos });
+        handler(e, pos, buildSelectionSnapshot(nextState, visibleColCountRef.current));
+      },
+      rowNumMouseDown: (row, shift, ctrl) => {
+        if (editingRef.current) setEditing(null);
+        scrollRef.current?.focus({ preventScroll: true });
+        dispatchSel({ type: 'rowClick', row, shift, ctrl });
+      },
+      rowNumContextMenu: (e, row) => {
+        const handler = onCellContextMenuRef.current;
+        if (!handler) return;
+        e.preventDefault();
+        let st = selectionRef.current;
+        if (!st.rows.has(row)) {
+          st = selectionReducer(st, { type: 'rowClick', row, shift: false, ctrl: false });
+          dispatchSel({ type: 'rowClick', row, shift: false, ctrl: false });
+        }
+        handler(e, { row, col: 0 }, buildSelectionSnapshot(st, visibleColCountRef.current));
+      },
+      openDetail: (pos) => {
+        dispatchSel({ type: 'moveTo', pos, shift: false });
+        onOpenDetailRef.current?.(pos);
+      },
+      fkClick: (columnName, value, rowIndex) => {
+        onFkClickRef.current?.(columnName, value, rowIndex);
+      },
+    }),
+    [],
+  );
 
   // ── 列宽拖拽 ──
   const [resizingCol, setResizingCol] = useState<string | null>(null);
   const resizeRef = useRef<{ name: string; startX: number; startW: number } | null>(null);
 
-  const handleResizeStart = useCallback((e: React.MouseEvent, name: string) => {
-    e.preventDefault();
-    e.stopPropagation();
-    resizeRef.current = { name, startX: e.clientX, startW: colWidths[name] ?? DEFAULT_COL_WIDTH };
-    setResizingCol(name);
+  const handleResizeStart = useCallback(
+    (e: React.MouseEvent, name: string) => {
+      e.preventDefault();
+      e.stopPropagation();
+      resizeRef.current = { name, startX: e.clientX, startW: colWidths[name] ?? DEFAULT_COL_WIDTH };
+      setResizingCol(name);
 
-    const onMove = (me: MouseEvent) => {
-      const r = resizeRef.current;
-      if (!r) return;
-      const w = Math.max(COL_MIN_WIDTH, r.startW + (me.clientX - r.startX));
-      setColWidths((prev) => ({ ...prev, [r.name]: w }));
-    };
-    const onUp = () => {
-      window.removeEventListener('mousemove', onMove);
-      window.removeEventListener('mouseup', onUp);
-      resizeRef.current = null;
-      setResizingCol(null);
+      const onMove = (me: MouseEvent) => {
+        const r = resizeRef.current;
+        if (!r) return;
+        const w = Math.max(COL_MIN_WIDTH, r.startW + (me.clientX - r.startX));
+        setColWidths((prev) => ({ ...prev, [r.name]: w }));
+      };
+      const onUp = () => {
+        window.removeEventListener('mousemove', onMove);
+        window.removeEventListener('mouseup', onUp);
+        resizeRef.current = null;
+        setResizingCol(null);
+        setColWidths((prev) => {
+          persistColState(prev, hiddenColumns);
+          return prev;
+        });
+      };
+      window.addEventListener('mousemove', onMove);
+      window.addEventListener('mouseup', onUp);
+    },
+    [colWidths, hiddenColumns, persistColState],
+  );
+
+  const handleAutoFit = useCallback(
+    (name: string) => {
+      const col = columns.find((c) => c.name === name);
+      if (!col) return;
+      const est = estimateColumnWidths([col], rows.slice(0, 200))[name];
       setColWidths((prev) => {
-        persistColState(prev, hiddenColumns);
-        return prev;
+        const next = { ...prev, [name]: est };
+        persistColState(next, hiddenColumns);
+        return next;
       });
-    };
-    window.addEventListener('mousemove', onMove);
-    window.addEventListener('mouseup', onUp);
-  }, [colWidths, hiddenColumns, persistColState]);
-
-  const handleAutoFit = useCallback((name: string) => {
-    const col = columns.find((c) => c.name === name);
-    if (!col) return;
-    const est = estimateColumnWidths([col], rows.slice(0, 200))[name];
-    setColWidths((prev) => {
-      const next = { ...prev, [name]: est };
-      persistColState(next, hiddenColumns);
-      return next;
-    });
-  }, [columns, rows, hiddenColumns, persistColState]);
+    },
+    [columns, rows, hiddenColumns, persistColState],
+  );
 
   // ── 排序 ──
-  const handleHeaderClick = useCallback((name: string) => {
-    if (!onSortChange) return;
-    setLocalSort(null);
-    dispatchSel({ type: 'clear' });
-    if (sortState?.column === name) {
-      if (sortState.dir === 'asc') onSortChange({ column: name, dir: 'desc' });
-      else onSortChange(null);
-    } else {
-      onSortChange({ column: name, dir: 'asc' });
-    }
-  }, [sortState, onSortChange]);
+  const handleHeaderClick = useCallback(
+    (name: string) => {
+      if (!onSortChange) return;
+      setLocalSort(null);
+      dispatchSel({ type: 'clear' });
+      if (sortState?.column === name) {
+        if (sortState.dir === 'asc') onSortChange({ column: name, dir: 'desc' });
+        else onSortChange(null);
+      } else {
+        onSortChange({ column: name, dir: 'asc' });
+      }
+    },
+    [sortState, onSortChange],
+  );
 
   /** 排序菜单动作：server（数据库排序）/ local（当前页排序）/ 清除 */
-  const applySort = useCallback((mode: 'server' | 'local' | 'clear', name: string, dir?: 'asc' | 'desc') => {
-    dispatchSel({ type: 'clear' });
-    if (mode === 'clear') {
-      setLocalSort(null);
-      onSortChange?.(null);
-      return;
-    }
-    if (mode === 'server') {
-      setLocalSort(null);
-      onSortChange?.(dir ? { column: name, dir } : null);
-      return;
-    }
-    // 本地排序与服务端排序互斥
-    if (sortState) onSortChange?.(null);
-    setLocalSort(dir ? { column: name, dir } : null);
-  }, [onSortChange, sortState]);
+  const applySort = useCallback(
+    (mode: 'server' | 'local' | 'clear', name: string, dir?: 'asc' | 'desc') => {
+      dispatchSel({ type: 'clear' });
+      if (mode === 'clear') {
+        setLocalSort(null);
+        onSortChange?.(null);
+        return;
+      }
+      if (mode === 'server') {
+        setLocalSort(null);
+        onSortChange?.(dir ? { column: name, dir } : null);
+        return;
+      }
+      // 本地排序与服务端排序互斥
+      if (sortState) onSortChange?.(null);
+      setLocalSort(dir ? { column: name, dir } : null);
+    },
+    [onSortChange, sortState],
+  );
 
   // ── 列设置 ──
-  const handleToggleColumn = useCallback((name: string, visible: boolean) => {
-    setHiddenColumns((prev) => {
-      const next = new Set(prev);
-      if (visible) next.delete(name);
-      else next.add(name);
-      persistColState(colWidths, next);
-      return next;
-    });
-  }, [colWidths, persistColState]);
+  const handleToggleColumn = useCallback(
+    (name: string, visible: boolean) => {
+      setHiddenColumns((prev) => {
+        const next = new Set(prev);
+        if (visible) next.delete(name);
+        else next.add(name);
+        persistColState(colWidths, next);
+        return next;
+      });
+    },
+    [colWidths, persistColState],
+  );
 
   const handleResetColumns = useCallback(() => {
     setHiddenColumns(new Set());
@@ -667,168 +752,188 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
   }, [columns, rows, storageKey]);
 
   // ── 快速输入草稿行（借鉴 dbx quickEntry：表尾常驻空行，点击即升级为正式新增行） ──
-  const startNewRowEditAt = useCallback((col: number, initialText?: string) => {
-    const clientId = gridEditorRef.current.addNewRow({});
-    requestAnimationFrame(() => {
-      // 用 clientId 实时解析行下标：期间若滚动加载追加了数据也不会漂移
-      const draftIdx = gridEditorRef.current.state.newRows.findIndex((d) => d.clientId === clientId);
-      if (draftIdx === -1) return;
-      const liveRow = dataRowCountRef.current + draftIdx;
-      rowVirtualizer.scrollToIndex(liveRow);
-      const cols = visibleColumnsRef.current;
-      const targetCol = cols[col] && canEditNewRowColumnRef.current(cols[col])
-        ? col
-        : cols.findIndex((c) => canEditNewRowColumnRef.current(c));
-      if (targetCol < 0) {
-        // 全部为只读/生成列时仍保留全默认新增草稿（{}），无需进入编辑
-        dispatchSel({ type: 'rowClick', row: liveRow, shift: false, ctrl: false });
-        return;
-      }
-      const pos = { row: liveRow, col: targetCol };
-      dispatchSel({ type: 'moveTo', pos, shift: false });
-      setEditing({ pos, initialText, newRowClientId: clientId });
-    });
-    return clientId;
-  }, [rowVirtualizer]);
-
-  const quickEntryEnabled = editable && pkColumns.length > 0 && rowStatusFilter === 'all' && !loadingMore && rawRows.length > 0;
-
-  // ── 对外句柄 ──
-  useImperativeHandle(ref, () => ({
-    getSelectionSnapshot: (): SelectionSnapshot =>
-      buildSelectionSnapshot(selectionRef.current, visibleColCountRef.current),
-    getVisibleColumns: () => visibleColumnsRef.current,
-    clearSelection: () => dispatchSel({ type: 'clear' }),
-    scrollToTop: () => { scrollRef.current?.scrollTo({ top: 0 }); },
-    getScrollPosition: () => ({ top: scrollRef.current?.scrollTop ?? 0, left: scrollRef.current?.scrollLeft ?? 0 }),
-    scrollToPosition: (position) => { scrollRef.current?.scrollTo(position); },
-    focusCell: (position) => {
-      if (!displayRowsRef.current[position.row] || !visibleColumnsRef.current[position.col]) return;
-      dispatchSel({ type: 'moveTo', pos: position, shift: false });
-      ensureCellVisible(position);
-    },
-    copySelection: doCopySelection,
-    getMutations: () => gridEditorRef.current.getMutations(),
-    discardMutation: (target) => gridEditorRef.current.discardMutation(target),
-    resolveDraftCell: (pk, column, current, keepDraft) => gridEditorRef.current.resolveDraftCell(pk, column, current, keepDraft),
-    discardPending: () => {
-      gridEditorRef.current.discardAll();
-      setEditing(null);
-    },
-    stageCellValue: (rowIndex: number, columnName: string, value: unknown) => {
-      const col = columnsRef.current.find((c) => c.name === columnName);
-      if (!col) return;
-      const draft = newRowAtRef.current(rowIndex);
-      if (draft) {
-        if (!isNewRowColumnInputAllowed(col)) return;
-        gridEditorRef.current.updateNewRowCell(draft.clientId, columnName, value);
-        return;
-      }
-      const row = rowsRef.current[rowIndex];
-      if (!row || !canEditColumnRef.current(col) || previewColumnsOf(row).includes(columnName) || gridEditorRef.current.isRowDeleted(row)) return;
-      gridEditorRef.current.stageCell(row, columnName, value);
-    },
-    stageRowValues: (rowIndex: number, values: Record<string, unknown>) => {
-      const colMap = new Map(columnsRef.current.map((c) => [c.name, c]));
-      const items: StageCellsBatchItem[] = [];
-      const draft = newRowAtRef.current(rowIndex);
-      if (draft) {
-        for (const [columnName, value] of Object.entries(values)) {
-          // undefined = 未提供（保持 DB 默认态），只有显式 null 才写入 SQL NULL
-          if (value === undefined) continue;
-          const col = colMap.get(columnName);
-          if (!col || !canEditNewRowColumnRef.current(col)) continue;
-          items.push({ kind: 'new', clientId: draft.clientId, columnName, value });
-        }
-      } else {
-        const row = rowsRef.current[rowIndex];
-        if (!row || gridEditorRef.current.isRowDeleted(row)) return;
-        for (const [columnName, value] of Object.entries(values)) {
-          if (value === undefined) continue;
-          const col = colMap.get(columnName);
-          if (!col || !canEditColumnRef.current(col) || previewColumnsOf(row).includes(columnName)) continue;
-          items.push({ kind: 'existing', row, columnName, value });
-        }
-      }
-      if (items.length > 0) gridEditorRef.current.stageCellsBatch(items);
-    },
-    getEffectiveRows: () => displayRowsRef.current,
-    getSourceRows: () => rowsRef.current,
-    addNewRow: (initial?: Record<string, unknown>) => {
-      const targetRow = dataRowCountRef.current + gridEditorRef.current.state.newRows.length;
-      const colMap = new Map(columnsRef.current.map((c) => [c.name, c]));
-      const sanitized: Record<string, unknown> = {};
-      for (const [k, v] of Object.entries(initial ?? {})) {
-        if (v === undefined) continue;
-        const col = colMap.get(k);
-        // 禁止 generated / identity always / readOnly 列进入新增输入
-        if (col && !isNewRowColumnInputAllowed(col)) continue;
-        sanitized[k] = v;
-      }
-      const clientId = gridEditorRef.current.addNewRow(sanitized);
+  const startNewRowEditAt = useCallback(
+    (col: number, initialText?: string) => {
+      const clientId = gridEditorRef.current.addNewRow({});
       requestAnimationFrame(() => {
         // 用 clientId 实时解析行下标：期间若滚动加载追加了数据也不会漂移
         const draftIdx = gridEditorRef.current.state.newRows.findIndex((d) => d.clientId === clientId);
         if (draftIdx === -1) return;
         const liveRow = dataRowCountRef.current + draftIdx;
-        const firstEditable = visibleColumnsRef.current.findIndex((c) => canEditNewRowColumnRef.current(c));
         rowVirtualizer.scrollToIndex(liveRow);
-        if (firstEditable < 0) {
+        const cols = visibleColumnsRef.current;
+        const targetCol =
+          cols[col] && canEditNewRowColumnRef.current(cols[col])
+            ? col
+            : cols.findIndex((c) => canEditNewRowColumnRef.current(c));
+        if (targetCol < 0) {
+          // 全部为只读/生成列时仍保留全默认新增草稿（{}），无需进入编辑
           dispatchSel({ type: 'rowClick', row: liveRow, shift: false, ctrl: false });
           return;
         }
-        const pos = { row: liveRow, col: firstEditable };
+        const pos = { row: liveRow, col: targetCol };
         dispatchSel({ type: 'moveTo', pos, shift: false });
-        setEditing({ pos, newRowClientId: clientId });
+        setEditing({ pos, initialText, newRowClientId: clientId });
       });
-      return targetRow;
+      return clientId;
     },
-    stageDeleteRows: (rowIndexes: number[]) => {
-      const existing: Array<Record<string, unknown>> = [];
-      const draftIds: number[] = [];
-      for (const idx of rowIndexes) {
-        const draft = newRowAtRef.current(idx);
-        if (draft) draftIds.push(draft.clientId);
-        else if (rowsRef.current[idx]) existing.push(rowsRef.current[idx]);
-      }
-      if (draftIds.length > 0) gridEditorRef.current.removeNewRows(draftIds);
-      if (existing.length > 0) gridEditorRef.current.stageDeleteRows(existing);
-      dispatchSel({ type: 'clear' });
-    },
-    unstageDeleteRows: (rowIndexes: number[]) => {
-      const existing = rowIndexes
-        .map((idx) => rowsRef.current[idx])
-        .filter((r): r is Record<string, unknown> => Boolean(r));
-      if (existing.length > 0) gridEditorRef.current.unstageDeleteRows(existing);
-    },
-    cloneRows: (rowIndexes: number[]) => {
-      // 克隆自暂存后的有效值，清空主键列（由 DB 默认值生成），跳过只读/生成列
-      const pkSet = new Set(pkColumnsRef.current);
-      const colMap = new Map(columnsRef.current.map((c) => [c.name, c]));
-      let cloned = 0;
-      for (const idx of rowIndexes.slice().sort((a, b) => a - b)) {
-        const src = displayRowsRef.current[idx];
-        if (!src || previewColumnsOf(src).length) continue;
-        const initial: Record<string, unknown> = {};
-        for (const [k, v] of Object.entries(src)) {
-          if (pkSet.has(k) || v === undefined) continue;
-          const col = colMap.get(k);
-          if (col && !isNewRowColumnInputAllowed(col)) continue;
-          initial[k] = v;
+    [rowVirtualizer],
+  );
+
+  const quickEntryEnabled =
+    editable && pkColumns.length > 0 && rowStatusFilter === 'all' && !loadingMore && rawRows.length > 0;
+
+  // ── 对外句柄 ──
+  useImperativeHandle(
+    ref,
+    () => ({
+      getSelectionSnapshot: (): SelectionSnapshot =>
+        buildSelectionSnapshot(selectionRef.current, visibleColCountRef.current),
+      getVisibleColumns: () => visibleColumnsRef.current,
+      clearSelection: () => dispatchSel({ type: 'clear' }),
+      scrollToTop: () => {
+        scrollRef.current?.scrollTo({ top: 0 });
+      },
+      getScrollPosition: () => ({ top: scrollRef.current?.scrollTop ?? 0, left: scrollRef.current?.scrollLeft ?? 0 }),
+      scrollToPosition: (position) => {
+        scrollRef.current?.scrollTo(position);
+      },
+      focusCell: (position) => {
+        if (!displayRowsRef.current[position.row] || !visibleColumnsRef.current[position.col]) return;
+        dispatchSel({ type: 'moveTo', pos: position, shift: false });
+        ensureCellVisible(position);
+      },
+      copySelection: doCopySelection,
+      getMutations: () => gridEditorRef.current.getMutations(),
+      discardMutation: (target) => gridEditorRef.current.discardMutation(target),
+      resolveDraftCell: (pk, column, current, keepDraft) =>
+        gridEditorRef.current.resolveDraftCell(pk, column, current, keepDraft),
+      discardPending: () => {
+        gridEditorRef.current.discardAll();
+        setEditing(null);
+      },
+      stageCellValue: (rowIndex: number, columnName: string, value: unknown) => {
+        const col = columnsRef.current.find((c) => c.name === columnName);
+        if (!col) return;
+        const draft = newRowAtRef.current(rowIndex);
+        if (draft) {
+          if (!isNewRowColumnInputAllowed(col)) return;
+          gridEditorRef.current.updateNewRowCell(draft.clientId, columnName, value);
+          return;
         }
-        gridEditorRef.current.addNewRow(initial);
-        cloned++;
-      }
-      if (cloned > 0) {
+        const row = rowsRef.current[rowIndex];
+        if (
+          !row ||
+          !canEditColumnRef.current(col) ||
+          previewColumnsOf(row).includes(columnName) ||
+          gridEditorRef.current.isRowDeleted(row)
+        )
+          return;
+        gridEditorRef.current.stageCell(row, columnName, value);
+      },
+      stageRowValues: (rowIndex: number, values: Record<string, unknown>) => {
+        const colMap = new Map(columnsRef.current.map((c) => [c.name, c]));
+        const items: StageCellsBatchItem[] = [];
+        const draft = newRowAtRef.current(rowIndex);
+        if (draft) {
+          for (const [columnName, value] of Object.entries(values)) {
+            // undefined = 未提供（保持 DB 默认态），只有显式 null 才写入 SQL NULL
+            if (value === undefined) continue;
+            const col = colMap.get(columnName);
+            if (!col || !canEditNewRowColumnRef.current(col)) continue;
+            items.push({ kind: 'new', clientId: draft.clientId, columnName, value });
+          }
+        } else {
+          const row = rowsRef.current[rowIndex];
+          if (!row || gridEditorRef.current.isRowDeleted(row)) return;
+          for (const [columnName, value] of Object.entries(values)) {
+            if (value === undefined) continue;
+            const col = colMap.get(columnName);
+            if (!col || !canEditColumnRef.current(col) || previewColumnsOf(row).includes(columnName)) continue;
+            items.push({ kind: 'existing', row, columnName, value });
+          }
+        }
+        if (items.length > 0) gridEditorRef.current.stageCellsBatch(items);
+      },
+      getEffectiveRows: () => displayRowsRef.current,
+      getSourceRows: () => rowsRef.current,
+      addNewRow: (initial?: Record<string, unknown>) => {
+        const targetRow = dataRowCountRef.current + gridEditorRef.current.state.newRows.length;
+        const colMap = new Map(columnsRef.current.map((c) => [c.name, c]));
+        const sanitized: Record<string, unknown> = {};
+        for (const [k, v] of Object.entries(initial ?? {})) {
+          if (v === undefined) continue;
+          const col = colMap.get(k);
+          // 禁止 generated / identity always / readOnly 列进入新增输入
+          if (col && !isNewRowColumnInputAllowed(col)) continue;
+          sanitized[k] = v;
+        }
+        const clientId = gridEditorRef.current.addNewRow(sanitized);
         requestAnimationFrame(() => {
-          rowVirtualizer.scrollToIndex(dataRowCountRef.current + gridEditorRef.current.state.newRows.length - 1);
+          // 用 clientId 实时解析行下标：期间若滚动加载追加了数据也不会漂移
+          const draftIdx = gridEditorRef.current.state.newRows.findIndex((d) => d.clientId === clientId);
+          if (draftIdx === -1) return;
+          const liveRow = dataRowCountRef.current + draftIdx;
+          const firstEditable = visibleColumnsRef.current.findIndex((c) => canEditNewRowColumnRef.current(c));
+          rowVirtualizer.scrollToIndex(liveRow);
+          if (firstEditable < 0) {
+            dispatchSel({ type: 'rowClick', row: liveRow, shift: false, ctrl: false });
+            return;
+          }
+          const pos = { row: liveRow, col: firstEditable };
+          dispatchSel({ type: 'moveTo', pos, shift: false });
+          setEditing({ pos, newRowClientId: clientId });
         });
-      }
-      return cloned;
-    },
-    undo: () => gridEditorRef.current.undo(),
-    redo: () => gridEditorRef.current.redo(),
-  }), [doCopySelection, ensureCellVisible, rowVirtualizer]);
+        return targetRow;
+      },
+      stageDeleteRows: (rowIndexes: number[]) => {
+        const existing: Array<Record<string, unknown>> = [];
+        const draftIds: number[] = [];
+        for (const idx of rowIndexes) {
+          const draft = newRowAtRef.current(idx);
+          if (draft) draftIds.push(draft.clientId);
+          else if (rowsRef.current[idx]) existing.push(rowsRef.current[idx]);
+        }
+        if (draftIds.length > 0) gridEditorRef.current.removeNewRows(draftIds);
+        if (existing.length > 0) gridEditorRef.current.stageDeleteRows(existing);
+        dispatchSel({ type: 'clear' });
+      },
+      unstageDeleteRows: (rowIndexes: number[]) => {
+        const existing = rowIndexes
+          .map((idx) => rowsRef.current[idx])
+          .filter((r): r is Record<string, unknown> => Boolean(r));
+        if (existing.length > 0) gridEditorRef.current.unstageDeleteRows(existing);
+      },
+      cloneRows: (rowIndexes: number[]) => {
+        // 克隆自暂存后的有效值，清空主键列（由 DB 默认值生成），跳过只读/生成列
+        const pkSet = new Set(pkColumnsRef.current);
+        const colMap = new Map(columnsRef.current.map((c) => [c.name, c]));
+        let cloned = 0;
+        for (const idx of rowIndexes.slice().sort((a, b) => a - b)) {
+          const src = displayRowsRef.current[idx];
+          if (!src || previewColumnsOf(src).length) continue;
+          const initial: Record<string, unknown> = {};
+          for (const [k, v] of Object.entries(src)) {
+            if (pkSet.has(k) || v === undefined) continue;
+            const col = colMap.get(k);
+            if (col && !isNewRowColumnInputAllowed(col)) continue;
+            initial[k] = v;
+          }
+          gridEditorRef.current.addNewRow(initial);
+          cloned++;
+        }
+        if (cloned > 0) {
+          requestAnimationFrame(() => {
+            rowVirtualizer.scrollToIndex(dataRowCountRef.current + gridEditorRef.current.state.newRows.length - 1);
+          });
+        }
+        return cloned;
+      },
+      undo: () => gridEditorRef.current.undo(),
+      redo: () => gridEditorRef.current.redo(),
+    }),
+    [doCopySelection, ensureCellVisible, rowVirtualizer],
+  );
 
   // ── 渲染 ──
   // 暂停时保留固定行高撑起的空间，防止浏览器把 scrollTop 裁成 0。
@@ -886,7 +991,13 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
                   pinnedLefts={pinnedLefts}
                   rowHeight={rowHeight}
                   selSig={rowSelectionSignature(selection, vi.index, visibleColumns.length)}
-                  dirtySig={dirtyCols ? Array.from(dirtyCols).sort((a, b) => a.localeCompare(b)).join('\u0001') : ''}
+                  dirtySig={
+                    dirtyCols
+                      ? Array.from(dirtyCols)
+                          .sort((a, b) => a.localeCompare(b))
+                          .join('\u0001')
+                      : ''
+                  }
                   rowStatus={rowStatus}
                   selectionRef={selectionRef}
                   hasDetailHandler={Boolean(onOpenDetail)}
@@ -895,41 +1006,42 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
                 />
               );
             })}
-            {editing && (() => {
-              const col = visibleColumns[editing.pos.col];
-              if (!col) return null;
-              // 新增行草稿按 clientId 实时解析行下标（免疫滚动加载导致的下标漂移）
-              let liveRow = editing.pos.row;
-              if (editing.newRowClientId !== undefined) {
-                const draftIdx = gridEditor.state.newRows.findIndex((d) => d.clientId === editing.newRowClientId);
-                if (draftIdx === -1) return null; // 草稿已被移除
-                liveRow = dataRowCount + draftIdx;
-              }
-              const displayRow = displayRows[liveRow];
-              if (!displayRow) return null;
-              const pinned = pinnedLefts[editing.pos.col] !== undefined;
-              const left = pinned
-                ? (scrollRef.current?.scrollLeft ?? 0) + (pinnedLefts[editing.pos.col] ?? 0)
-                : colOffsets[editing.pos.col];
-              return (
-                <CellEditorOverlay
-                  key={`${editing.newRowClientId ?? liveRow}:${col.name}`}
-                  column={col}
-                  kind={kinds[editing.pos.col]}
-                  value={displayRow[col.name]}
-                  rect={{
-                    left,
-                    top: liveRow * rowHeight,
-                    width: widths[editing.pos.col],
-                    height: rowHeight,
-                  }}
-                  initialText={editing.initialText}
-                  nullKeywordAsNull={nullKeywordAsNull}
-                  onCommit={handleEditorCommit}
-                  onCancel={handleEditorCancel}
-                />
-              );
-            })()}
+            {editing &&
+              (() => {
+                const col = visibleColumns[editing.pos.col];
+                if (!col) return null;
+                // 新增行草稿按 clientId 实时解析行下标（免疫滚动加载导致的下标漂移）
+                let liveRow = editing.pos.row;
+                if (editing.newRowClientId !== undefined) {
+                  const draftIdx = gridEditor.state.newRows.findIndex((d) => d.clientId === editing.newRowClientId);
+                  if (draftIdx === -1) return null; // 草稿已被移除
+                  liveRow = dataRowCount + draftIdx;
+                }
+                const displayRow = displayRows[liveRow];
+                if (!displayRow) return null;
+                const pinned = pinnedLefts[editing.pos.col] !== undefined;
+                const left = pinned
+                  ? (scrollRef.current?.scrollLeft ?? 0) + (pinnedLefts[editing.pos.col] ?? 0)
+                  : colOffsets[editing.pos.col];
+                return (
+                  <CellEditorOverlay
+                    key={`${editing.newRowClientId ?? liveRow}:${col.name}`}
+                    column={col}
+                    kind={kinds[editing.pos.col]}
+                    value={displayRow[col.name]}
+                    rect={{
+                      left,
+                      top: liveRow * rowHeight,
+                      width: widths[editing.pos.col],
+                      height: rowHeight,
+                    }}
+                    initialText={editing.initialText}
+                    nullKeywordAsNull={nullKeywordAsNull}
+                    onCommit={handleEditorCommit}
+                    onCancel={handleEditorCancel}
+                  />
+                );
+              })()}
             {!suspendRows && quickEntryEnabled && (
               <DataGridQuickEntryRow
                 visibleColumns={visibleColumns}

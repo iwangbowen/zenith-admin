@@ -29,9 +29,7 @@ export type MountOptions =
   | { licenseExempt: string; feature?: never };
 
 /** 每个域必须明确默认授权分类；公开入口的例外必须在挂载上注明原因。 */
-export type RouteLicensePolicy =
-  | { feature: LicenseFeatureKey; core?: never }
-  | { core: string; feature?: never };
+export type RouteLicensePolicy = { feature: LicenseFeatureKey; core?: never } | { core: string; feature?: never };
 
 export interface RouteDomain {
   /** 域名，用于日志与按域裁剪装载 */
@@ -53,22 +51,23 @@ export function defineRouteDomain(domain: RouteDomain): RouteDomain {
     throw new Error(`路由域「${domain.name}」的 License 分类无效：${policy.feature}`);
   }
 
-  const classify = (mounts: Mount[], fallback = false): Mount[] => mounts.map(([path, router, options]) => {
-    if (options?.licenseExempt !== undefined) {
-      if (!options.licenseExempt.trim() || options.feature !== undefined) {
-        throw new Error(`路由挂载「${domain.name}:${path}」必须提供明确且独立的 License 豁免原因`);
+  const classify = (mounts: Mount[], fallback = false): Mount[] =>
+    mounts.map(([path, router, options]) => {
+      if (options?.licenseExempt !== undefined) {
+        if (!options.licenseExempt.trim() || options.feature !== undefined) {
+          throw new Error(`路由挂载「${domain.name}:${path}」必须提供明确且独立的 License 豁免原因`);
+        }
+        return [path, router, options];
       }
-      return [path, router, options];
-    }
-    if (options?.feature !== undefined && !isLicenseFeatureKey(options.feature)) {
-      throw new Error(`路由挂载「${domain.name}:${path}」的 License 功能未登记：${options.feature}`);
-    }
-    if (fallback && (options?.feature || policy.feature)) {
-      throw new Error(`兜底挂载「${domain.name}:${path}」必须明确声明 License 豁免原因`);
-    }
-    const feature = options?.feature ?? policy.feature;
-    return feature ? [path, router, { feature }] : [path, router];
-  });
+      if (options?.feature !== undefined && !isLicenseFeatureKey(options.feature)) {
+        throw new Error(`路由挂载「${domain.name}:${path}」的 License 功能未登记：${options.feature}`);
+      }
+      if (fallback && (options?.feature || policy.feature)) {
+        throw new Error(`兜底挂载「${domain.name}:${path}」必须明确声明 License 豁免原因`);
+      }
+      const feature = options?.feature ?? policy.feature;
+      return feature ? [path, router, { feature }] : [path, router];
+    });
 
   return {
     ...domain,

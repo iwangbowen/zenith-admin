@@ -23,7 +23,15 @@ describe('runReportData empty-result field metadata', () => {
   });
 
   it('leaves non-empty result columns untouched (only adds computed columns)', async () => {
-    const result = await runReportData('static', {}, { columns: ['name'], data: [{ name: 'x' }] }, {}, 100, fields, computed);
+    const result = await runReportData(
+      'static',
+      {},
+      { columns: ['name'], data: [{ name: 'x' }] },
+      {},
+      100,
+      fields,
+      computed,
+    );
 
     expect(result.columns).toEqual(['name', 'doubleValue']);
     expect(result.fields.map((field) => field.name)).toEqual(['name', 'doubleValue']);

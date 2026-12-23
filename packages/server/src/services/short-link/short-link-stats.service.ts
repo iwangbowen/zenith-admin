@@ -6,13 +6,17 @@
  */
 import { and, count, countDistinct, desc, eq, gte, sql } from 'drizzle-orm';
 import type { ShortLinkStats, ShortLinkTrendPoint } from '@zenith/shared/short-link';
-import { SHORT_LINK_STATS_DEFAULT_DAYS, SHORT_LINK_STATS_MAX_DAYS, SHORT_LINK_STATS_TOP_LIMIT } from '@zenith/shared/short-link';
+import {
+  SHORT_LINK_STATS_DEFAULT_DAYS,
+  SHORT_LINK_STATS_MAX_DAYS,
+  SHORT_LINK_STATS_TOP_LIMIT,
+} from '@zenith/shared/short-link';
 import { db } from '../../db';
 import { shortLinkClicks, shortLinkDailyStats } from '../../db/schema';
 import { formatDate, startOfRecentDays, startOfToday } from '../../lib/datetime';
 import { clampDays } from '../../lib/analytics-helpers';
 import { ensureShortLinkExists } from './short-link.service';
-import { localDate } from "../../lib/datetime-sql";
+import { localDate } from '../../lib/datetime-sql';
 
 /** 维度分布查询（非爬虫口径，窗口内 Top N；数据源为点击明细） */
 async function dimensionBreakdown(linkId: number, since: Date, column: 'deviceType' | 'os' | 'browser' | 'province') {
@@ -20,7 +24,9 @@ async function dimensionBreakdown(linkId: number, since: Date, column: 'deviceTy
   const rows = await db
     .select({ name: col, count: count() })
     .from(shortLinkClicks)
-    .where(and(eq(shortLinkClicks.linkId, linkId), eq(shortLinkClicks.isBot, false), gte(shortLinkClicks.clickedAt, since)))
+    .where(
+      and(eq(shortLinkClicks.linkId, linkId), eq(shortLinkClicks.isBot, false), gte(shortLinkClicks.clickedAt, since)),
+    )
     .groupBy(col)
     .orderBy(desc(count()))
     .limit(SHORT_LINK_STATS_TOP_LIMIT);
@@ -33,14 +39,19 @@ async function refererBreakdown(linkId: number, since: Date) {
   const rows = await db
     .select({ name: host, count: count() })
     .from(shortLinkClicks)
-    .where(and(eq(shortLinkClicks.linkId, linkId), eq(shortLinkClicks.isBot, false), gte(shortLinkClicks.clickedAt, since)))
+    .where(
+      and(eq(shortLinkClicks.linkId, linkId), eq(shortLinkClicks.isBot, false), gte(shortLinkClicks.clickedAt, since)),
+    )
     .groupBy(host)
     .orderBy(desc(count()))
     .limit(SHORT_LINK_STATS_TOP_LIMIT);
   return rows.map((r) => ({ name: r.name, count: Number(r.count) }));
 }
 
-interface DayAgg { pv: number; uv: number }
+interface DayAgg {
+  pv: number;
+  uv: number;
+}
 
 /** 管理端入口：行级访问校验（租户边界）后计算 */
 export async function getShortLinkStats(id: number, days?: number): Promise<ShortLinkStats> {

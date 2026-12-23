@@ -68,13 +68,16 @@ const ping = defineContractRoute(openGatewayContract.ping, {
   middleware: [],
   handler: (c) => {
     const principal = c.get('openPrincipal');
-    return c.json(okBody({
-      pong: true,
-      app: principal?.app.name ?? null,
-      environment: principal?.app.environment ?? 'production',
-      channel: principal?.channel ?? null,
-      time: formatDateTime(new Date()),
-    }), 200);
+    return c.json(
+      okBody({
+        pong: true,
+        app: principal?.app.name ?? null,
+        environment: principal?.app.environment ?? 'production',
+        channel: principal?.channel ?? null,
+        time: formatDateTime(new Date()),
+      }),
+      200,
+    );
   },
 });
 
@@ -103,14 +106,17 @@ const userinfo = defineContractRoute(openGatewayContract.userinfo, {
   handler: (c) => {
     if (!hasScope(c, CORE_ENDPOINT_SCOPES.userinfo)) return c.json(scopeDenied(CORE_ENDPOINT_SCOPES.userinfo), 403);
     const principal = c.get('openPrincipal');
-    return c.json(okBody({
-      appKey: principal?.app.clientId ?? null,
-      appName: principal?.app.name ?? null,
-      environment: principal?.app.environment ?? 'production',
-      channel: principal?.channel ?? null,
-      userId: principal?.userId ?? null,
-      scopes: principal?.scopes ?? [],
-    }), 200);
+    return c.json(
+      okBody({
+        appKey: principal?.app.clientId ?? null,
+        appName: principal?.app.name ?? null,
+        environment: principal?.app.environment ?? 'production',
+        channel: principal?.channel ?? null,
+        userId: principal?.userId ?? null,
+        scopes: principal?.scopes ?? [],
+      }),
+      200,
+    );
   },
 });
 
@@ -119,21 +125,18 @@ const userinfo = defineContractRoute(openGatewayContract.userinfo, {
 const evaluateRule = defineContractRoute(openGatewayContract.evaluateRule, {
   middleware: [],
   handler: async (c) => {
-    if (!hasScope(c, CORE_ENDPOINT_SCOPES.evaluateRule)) return c.json(scopeDenied(CORE_ENDPOINT_SCOPES.evaluateRule), 403);
+    if (!hasScope(c, CORE_ENDPOINT_SCOPES.evaluateRule))
+      return c.json(scopeDenied(CORE_ENDPOINT_SCOPES.evaluateRule), 403);
     const { kind, key, facts, subjects } = c.req.valid('json');
     const principal = c.get('openPrincipal');
     try {
-      const decision = await decide(
-        { kind, key },
-        facts ?? {},
-        {
-          caller: `open.${principal?.app.clientId ?? 'unknown'}`.slice(0, 64),
-          mode: 'required',
-          source: 'open',
-          tenantId: principal?.app.tenantId ?? null,
-          subjects,
-        },
-      );
+      const decision = await decide({ kind, key }, facts ?? {}, {
+        caller: `open.${principal?.app.clientId ?? 'unknown'}`.slice(0, 64),
+        mode: 'required',
+        source: 'open',
+        tenantId: principal?.app.tenantId ?? null,
+        subjects,
+      });
       return c.json(okBody(decision), 200);
     } catch (err) {
       if (err instanceof HTTPException) return c.json(errBody(err.message, err.status), err.status as 400);
@@ -147,17 +150,26 @@ const evaluateRule = defineContractRoute(openGatewayContract.evaluateRule, {
 const createShortLink = defineContractRoute(openGatewayContract.createShortLink, {
   middleware: [],
   handler: async (c) => {
-    if (!hasScope(c, CORE_ENDPOINT_SCOPES.createShortLink)) return c.json(scopeDenied(CORE_ENDPOINT_SCOPES.createShortLink), 403);
+    if (!hasScope(c, CORE_ENDPOINT_SCOPES.createShortLink))
+      return c.json(scopeDenied(CORE_ENDPOINT_SCOPES.createShortLink), 403);
     const body = c.req.valid('json');
     const principal = c.get('openPrincipal');
     const { createOpenShortLink } = await import('../../services/short-link/short-link.service');
     try {
       const link = await createOpenShortLink(
-        { targetUrl: body.targetUrl.trim(), code: body.code, title: body.title?.trim() || null, expiresAt: body.expiresAt?.trim() || null },
+        {
+          targetUrl: body.targetUrl.trim(),
+          code: body.code,
+          title: body.title?.trim() || null,
+          expiresAt: body.expiresAt?.trim() || null,
+        },
         principal?.app.name ?? principal?.app.clientId ?? 'unknown',
         principal?.app.clientId,
       );
-      return c.json(okBody({ code: link.code, shortUrl: link.shortUrl, targetUrl: link.targetUrl, expiresAt: link.expiresAt }), 200);
+      return c.json(
+        okBody({ code: link.code, shortUrl: link.shortUrl, targetUrl: link.targetUrl, expiresAt: link.expiresAt }),
+        200,
+      );
     } catch (err) {
       if (err instanceof HTTPException) return c.json(errBody(err.message, err.status), err.status as 400);
       throw err;
@@ -169,7 +181,8 @@ const createShortLink = defineContractRoute(openGatewayContract.createShortLink,
 const shortLinkStats = defineContractRoute(openGatewayContract.shortLinkStats, {
   middleware: [],
   handler: async (c) => {
-    if (!hasScope(c, CORE_ENDPOINT_SCOPES.shortLinkStats)) return c.json(scopeDenied(CORE_ENDPOINT_SCOPES.shortLinkStats), 403);
+    if (!hasScope(c, CORE_ENDPOINT_SCOPES.shortLinkStats))
+      return c.json(scopeDenied(CORE_ENDPOINT_SCOPES.shortLinkStats), 403);
     const { code } = c.req.valid('param');
     const { days } = c.req.valid('query');
     const { buildShortUrl, getShortLinkRowByCode } = await import('../../services/short-link/short-link.service');
@@ -181,7 +194,10 @@ const shortLinkStats = defineContractRoute(openGatewayContract.shortLinkStats, {
     }
     const { computeShortLinkStats } = await import('../../services/short-link/short-link-stats.service');
     const stats = await computeShortLinkStats(link.id, days);
-    return c.json(okBody({ code: link.code, shortUrl: buildShortUrl(link.code), totals: stats.totals, trend: stats.trend }), 200);
+    return c.json(
+      okBody({ code: link.code, shortUrl: buildShortUrl(link.code), totals: stats.totals, trend: stats.trend }),
+      200,
+    );
   },
 });
 
@@ -201,7 +217,12 @@ export const OPEN_GATEWAY_ENDPOINTS: Array<{
 }> = [
   ...(Object.keys(CORE_ENDPOINT_SCOPES) as Array<keyof typeof CORE_ENDPOINT_SCOPES>).map((name) => {
     const operation = openGatewayContract[name];
-    return { method: operation.method.toUpperCase(), path: operation.fullPath, summary: operation.summary, scope: CORE_ENDPOINT_SCOPES[name] };
+    return {
+      method: operation.method.toUpperCase(),
+      path: operation.fullPath,
+      summary: operation.summary,
+      scope: CORE_ENDPOINT_SCOPES[name],
+    };
   }),
   ...OPEN_CMS_ENDPOINTS,
   ...OPEN_IOT_ENDPOINTS,

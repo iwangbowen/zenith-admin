@@ -3,7 +3,10 @@ import { describe, expect, it } from 'vitest';
 import { config } from '../config';
 import { constantTimeEqual, createSignedTokenCodec, hmacSha256 } from './signed-token';
 
-interface Payload { id: number; tag?: string }
+interface Payload {
+  id: number;
+  tag?: string;
+}
 
 describe('createSignedTokenCodec', () => {
   it('带版本段：<version>.<data>.<sig>，签名输入 <version>.<data>', () => {

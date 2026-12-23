@@ -5,7 +5,6 @@ import { namedRateLimit } from '../../middleware/rate-limit';
 import { defineContractRoute } from '../../lib/contract-route';
 import { ErrorResponse, errBody, jsonContent, okBody, validationHook } from '../../lib/openapi-schemas';
 
-
 import { recordAiRequest, recordAiError } from '../../lib/ai/reliability';
 import { addDailyTokensUsed, getDailyTokensUsed } from '../../lib/ai/quota';
 import { checkSensitiveContent } from '../../lib/ai/content-filter';
@@ -43,19 +42,21 @@ const chat = defineContractRoute(aiArenaContract.chat, {
       stream.onAbort(() => ac.abort());
       let tokens = 0;
       try {
-        for await (const chunk of streamAiChat(
-          [{ role: 'user', content: message }],
-          'system',
-          configId,
-          { signal: ac.signal, model, enableTools: false },
-        )) {
+        for await (const chunk of streamAiChat([{ role: 'user', content: message }], 'system', configId, {
+          signal: ac.signal,
+          model,
+          enableTools: false,
+        })) {
           if (chunk.type === 'delta') {
             await stream.writeSSE({ event: 'delta', data: JSON.stringify({ content: chunk.content }) });
           } else if (chunk.type === 'reasoning') {
             await stream.writeSSE({ event: 'reasoning', data: JSON.stringify({ content: chunk.content }) });
           } else if (chunk.type === 'done') {
             tokens = chunk.tokensInput + chunk.tokensOutput;
-            await stream.writeSSE({ event: 'done', data: JSON.stringify({ tokensInput: chunk.tokensInput, tokensOutput: chunk.tokensOutput }) });
+            await stream.writeSSE({
+              event: 'done',
+              data: JSON.stringify({ tokensInput: chunk.tokensInput, tokensOutput: chunk.tokensOutput }),
+            });
           } else if (chunk.type === 'error') {
             recordAiError();
             await stream.writeSSE({ event: 'error', data: JSON.stringify({ message: chunk.error }) });

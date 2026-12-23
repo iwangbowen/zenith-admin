@@ -13,17 +13,36 @@ import { useFilterQuery } from '@/hooks/useFilterQuery';
 import { useTreeExpansion, type TreeRowKey } from '@/hooks/useTreeExpansion';
 import { useListSearch } from '@/hooks/useListSearch';
 import {
-  useCmsAdSlots, useSaveCmsAdSlot, useDeleteCmsAdSlot,
-  useCmsAdList, useSaveCmsAd, useDeleteCmsAds,
-  cmsAdKeys, cmsAdEventKeys, useCleanupCmsAdEvents, useCmsAdEventList, useCmsAdEventStats,
+  useCmsAdSlots,
+  useSaveCmsAdSlot,
+  useDeleteCmsAdSlot,
+  useCmsAdList,
+  useSaveCmsAd,
+  useDeleteCmsAds,
+  cmsAdKeys,
+  cmsAdEventKeys,
+  useCleanupCmsAdEvents,
+  useCmsAdEventList,
+  useCmsAdEventStats,
 } from '@/hooks/queries/cms';
-import { CMS_AD_EVENT_TYPE_LABELS, CMS_DEVICE_TYPE_LABELS, CMS_AD_EVENT_TYPE_OPTIONS, CMS_DEVICE_TYPE_OPTIONS } from '@zenith/shared/cms';
+import {
+  CMS_AD_EVENT_TYPE_LABELS,
+  CMS_DEVICE_TYPE_LABELS,
+  CMS_AD_EVENT_TYPE_OPTIONS,
+  CMS_DEVICE_TYPE_OPTIONS,
+} from '@zenith/shared/cms';
 import type { CmsAdEvent, CmsAdSlot, CmsAd } from '@zenith/shared/cms';
 import { percentOf } from '@zenith/shared/core';
 import { CmsSiteSelect } from './CmsSiteSelect';
 import { CreateButton } from '@/components/toolbar-controls';
 import { DateRangeFilter, FilterSelect, KeywordInput } from '@/components/search-filters';
-import { EMPTY_PLACEHOLDER, dateColumn, dateTimeColumn, renderEllipsis, enabledStatusColumn } from '@/utils/table-columns';
+import {
+  EMPTY_PLACEHOLDER,
+  dateColumn,
+  dateTimeColumn,
+  renderEllipsis,
+  enabledStatusColumn,
+} from '@/utils/table-columns';
 import { abortSubmit } from '@/lib/abort-submit';
 import { confirmAndDelete, deleteAction, listTableProps, ListSearchToolbar } from '@/components/list-page';
 import { compactParams } from '@/lib/query';
@@ -36,8 +55,14 @@ import { CmsAssetUrlField } from './CmsAssetUrlField';
 /** 广告图片：外链手填与上传/选择共用同一 `image` 值（留空显示文字条） */
 const FormAdImage = withField(CmsAssetUrlField);
 // ─── 广告位管理：独立抽屉内做广告位 CRUD，避免广告 Tab 承载两套实体的表单 ──
-function AdSlotSheet({ siteId, visible, onClose }: Readonly<{
-  siteId: number | undefined; visible: boolean; onClose: () => void;
+function AdSlotSheet({
+  siteId,
+  visible,
+  onClose,
+}: Readonly<{
+  siteId: number | undefined;
+  visible: boolean;
+  onClose: () => void;
 }>) {
   const { hasPermission } = usePermission();
   const slotsQuery = useCmsAdSlots(siteId);
@@ -63,22 +88,27 @@ function AdSlotSheet({ siteId, visible, onClose }: Readonly<{
     createOperationColumn<CmsAdSlot>({
       width: 150,
       desktopInlineKeys: ['edit', 'delete'],
-      actions: (record) => canManage ? [
-        { key: 'edit', label: '编辑', onClick: () => slotModal.openEdit(record) },
-        // oxlint-disable-next-line eslint-js/no-restricted-syntax -- 按权限条件拼装的动作数组，保留 createOperationColumn
-        deleteAction({
-          title: '确定要删除该广告位吗？',
-          content: '需先清空广告位下的广告',
-          run: () => deleteMutation.mutateAsync({ params: { id: record.id } }),
-        }),
-      ] : [],
+      actions: (record) =>
+        canManage
+          ? [
+              { key: 'edit', label: '编辑', onClick: () => slotModal.openEdit(record) },
+              // oxlint-disable-next-line eslint-js/no-restricted-syntax -- 按权限条件拼装的动作数组，保留 createOperationColumn
+              deleteAction({
+                title: '确定要删除该广告位吗？',
+                content: '需先清空广告位下的广告',
+                run: () => deleteMutation.mutateAsync({ params: { id: record.id } }),
+              }),
+            ]
+          : [],
     }),
   ];
 
   return (
     <SideSheet title="广告位管理" visible={visible} onCancel={onClose} width={620}>
       <div style={{ marginBottom: 12 }}>
-        <CreateButton permission="cms:ad:manage" onClick={slotModal.openCreate}>新增广告位</CreateButton>
+        <CreateButton permission="cms:ad:manage" onClick={slotModal.openCreate}>
+          新增广告位
+        </CreateButton>
       </div>
       <ConfigurableTable<CmsAdSlot>
         columns={columns}
@@ -86,7 +116,13 @@ function AdSlotSheet({ siteId, visible, onClose }: Readonly<{
       />
       <EditFormModal modal={slotModal} width={480}>
         <Form.Input field="name" label="广告位名称" rules={[{ required: true, message: '请输入名称' }]} />
-        <Form.Input field="code" label="引用标识" disabled={slotModal.isEdit} placeholder="如 home-ad（主题模板中引用）" rules={[{ required: true, message: '请输入标识' }]} />
+        <Form.Input
+          field="code"
+          label="引用标识"
+          disabled={slotModal.isEdit}
+          placeholder="如 home-ad（主题模板中引用）"
+          rules={[{ required: true, message: '请输入标识' }]}
+        />
         <Form.Input field="remark" label="备注" />
       </EditFormModal>
     </SideSheet>
@@ -94,19 +130,22 @@ function AdSlotSheet({ siteId, visible, onClose }: Readonly<{
 }
 
 // ─── 广告投放 Tab（仿友情链接：列表视图 / 分组视图 + 广告位管理抽屉）───────────
-interface AdSearchParams { keyword: string; slotId?: number }
+interface AdSearchParams {
+  keyword: string;
+  slotId?: number;
+}
 const defaultAdSearch: AdSearchParams = { keyword: '', slotId: undefined };
 
-function AdsTab({ siteId, setSiteId }: Readonly<{
+function AdsTab({
+  siteId,
+  setSiteId,
+}: Readonly<{
   siteId: number | undefined;
   setSiteId: (siteId: number | undefined) => void;
 }>) {
   const { hasPermission } = usePermission();
-  const {
-    page, pageSize, setPage, buildPagination,
-    bind, bindKeyword, submittedParams,
-    handleSearch, handleReset,
-  } = useListSearch<AdSearchParams>({ defaults: defaultAdSearch, listKey: cmsAdKeys.lists });
+  const { page, pageSize, setPage, buildPagination, bind, bindKeyword, submittedParams, handleSearch, handleReset } =
+    useListSearch<AdSearchParams>({ defaults: defaultAdSearch, listKey: cmsAdKeys.lists });
   const [slotView, setSlotView] = useState(false);
   const [slotSheetVisible, setSlotSheetVisible] = useState(false);
   const slotsData = useCmsAdSlots(siteId).data;
@@ -117,15 +156,25 @@ function AdsTab({ siteId, setSiteId }: Readonly<{
     keyword: submittedParams.keyword,
     slotId: submittedParams.slotId,
   });
-  const listQuery = useCmsAdList({
-    page, pageSize, siteId: siteId ?? 0,
-    ...filterQuery,
-  }, siteId !== undefined && !slotView);
+  const listQuery = useCmsAdList(
+    {
+      page,
+      pageSize,
+      siteId: siteId ?? 0,
+      ...filterQuery,
+    },
+    siteId !== undefined && !slotView,
+  );
   // 分组视图不分页（同友链分组视图惯例）：一次取全量（接口上限 200），按广告位聚合展示
-  const groupListQuery = useCmsAdList({
-    page: 1, pageSize: 200, siteId: siteId ?? 0,
-    ...filterQuery,
-  }, siteId !== undefined && slotView);
+  const groupListQuery = useCmsAdList(
+    {
+      page: 1,
+      pageSize: 200,
+      siteId: siteId ?? 0,
+      ...filterQuery,
+    },
+    siteId !== undefined && slotView,
+  );
   const saveMutation = useSaveCmsAd();
   const adModal = useEditModal<CmsAd, Record<string, unknown>, Record<string, unknown>>({
     entityName: '广告',
@@ -167,14 +216,17 @@ function AdsTab({ siteId, setSiteId }: Readonly<{
   }, [groupListQuery.data, slotOrder]);
 
   const {
-    expandedRowKeys, allRowKeys: allSlotKeys,
-    isAllExpanded, toggleExpandAll, setExpandedRowKeys, onExpandedRowsChange,
+    expandedRowKeys,
+    allRowKeys: allSlotKeys,
+    isAllExpanded,
+    toggleExpandAll,
+    setExpandedRowKeys,
+    onExpandedRowsChange,
   } = useTreeExpansion(groupedData, {
     // 展开态的 key 是广告位 id；onExpandedRowsChange 回传 { slotKey } 行
     collectKeys: (rows) => [...new Set(rows.map((row) => row.slotId))],
-    getRowKey: (row) => (row && typeof row === 'object' && 'slotKey' in row
-      ? (row as { slotKey: TreeRowKey }).slotKey
-      : undefined),
+    getRowKey: (row) =>
+      row && typeof row === 'object' && 'slotKey' in row ? (row as { slotKey: TreeRowKey }).slotKey : undefined,
   });
 
   // 首次出现的广告位自动展开；已见过的保持用户展开/折叠状态，避免刷新时弹回展开
@@ -194,25 +246,44 @@ function AdsTab({ siteId, setSiteId }: Readonly<{
     }
     return counts;
   }, [groupedData]);
-  const slotNameOf = (key: number): string => slotNameMap.get(key)
-    ?? groupedData.find((item) => item.slotId === key)?.slotName
-    ?? `广告位 #${key}`;
+  const slotNameOf = (key: number): string =>
+    slotNameMap.get(key) ?? groupedData.find((item) => item.slotId === key)?.slotName ?? `广告位 #${key}`;
 
   const columns: ColumnProps<CmsAd>[] = [
     { title: '广告名称', dataIndex: 'name', width: 220, render: renderEllipsis },
     {
-      title: '图片', dataIndex: 'image', width: 72,
-      render: (v: string | null, record: CmsAd) => (v
-        ? <img src={v} alt={record.name} draggable={false} style={{ width: 32, height: 32, objectFit: 'contain', borderRadius: 'var(--semi-border-radius-small)', background: 'var(--semi-color-fill-0)' }} />
-        : EMPTY_PLACEHOLDER),
+      title: '图片',
+      dataIndex: 'image',
+      width: 72,
+      render: (v: string | null, record: CmsAd) =>
+        v ? (
+          <img
+            src={v}
+            alt={record.name}
+            draggable={false}
+            style={{
+              width: 32,
+              height: 32,
+              objectFit: 'contain',
+              borderRadius: 'var(--semi-border-radius-small)',
+              background: 'var(--semi-color-fill-0)',
+            }}
+          />
+        ) : (
+          EMPTY_PLACEHOLDER
+        ),
     },
     { title: '广告位', dataIndex: 'slotName', width: 180, render: renderEllipsis },
     { title: '跳转地址', dataIndex: 'linkUrl', minWidth: 200, render: renderEllipsis },
     { title: '曝光量', dataIndex: 'viewCount', width: 90, align: 'right' },
     { title: '点击量', dataIndex: 'clickCount', width: 90, align: 'right' },
     {
-      title: 'CTR', dataIndex: 'ctr', width: 90, align: 'right',
-      render: (_: unknown, record) => record.viewCount > 0 ? `${percentOf(record.clickCount, record.viewCount)}%` : EMPTY_PLACEHOLDER,
+      title: 'CTR',
+      dataIndex: 'ctr',
+      width: 90,
+      align: 'right',
+      render: (_: unknown, record) =>
+        record.viewCount > 0 ? `${percentOf(record.clickCount, record.viewCount)}%` : EMPTY_PLACEHOLDER,
     },
     dateTimeColumn('开始时间', 'startAt', { empty: '不限' }),
     dateTimeColumn('结束时间', 'endAt', { empty: '不限' }),
@@ -221,14 +292,17 @@ function AdsTab({ siteId, setSiteId }: Readonly<{
     createOperationColumn<CmsAd>({
       width: 150,
       desktopInlineKeys: ['edit', 'delete'],
-      actions: (record) => canManage ? [
-        { key: 'edit', label: '编辑', onClick: () => adModal.openEdit(record) },
-        // oxlint-disable-next-line eslint-js/no-restricted-syntax -- 按权限条件拼装的动作数组，保留 createOperationColumn
-        deleteAction({
-          title: '确定要删除该广告吗？',
-          run: () => deleteMutation.mutateAsync([record.id]),
-        }),
-      ] : [],
+      actions: (record) =>
+        canManage
+          ? [
+              { key: 'edit', label: '编辑', onClick: () => adModal.openEdit(record) },
+              // oxlint-disable-next-line eslint-js/no-restricted-syntax -- 按权限条件拼装的动作数组，保留 createOperationColumn
+              deleteAction({
+                title: '确定要删除该广告吗？',
+                run: () => deleteMutation.mutateAsync([record.id]),
+              }),
+            ]
+          : [],
     }),
   ];
 
@@ -238,13 +312,20 @@ function AdsTab({ siteId, setSiteId }: Readonly<{
   return (
     <>
       <ListSearchToolbar
-        keyword={(
+        keyword={
           <>
-            <CmsSiteSelect value={siteId} onChange={(v) => { setSiteId(v); setPage(1); }} width={180} />
+            <CmsSiteSelect
+              value={siteId}
+              onChange={(v) => {
+                setSiteId(v);
+                setPage(1);
+              }}
+              width={180}
+            />
             <KeywordInput placeholder="搜索广告名称..." {...bindKeyword('keyword')} width={200} />
           </>
-        )}
-        filters={(
+        }
+        filters={
           <FilterSelect
             placeholder="全部广告位"
             items={slotOptions.map((s) => ({ value: s.id, label: s.name }))}
@@ -252,16 +333,23 @@ function AdsTab({ siteId, setSiteId }: Readonly<{
             width={160}
             disabled={!siteId}
           />
-        )}
+        }
         onSearch={handleSearch}
         onReset={handleReset}
-        create={<CreateButton permission="cms:ad:manage" onClick={adModal.openCreate}>新增广告</CreateButton>}
-        actions={(
+        create={
+          <CreateButton permission="cms:ad:manage" onClick={adModal.openCreate}>
+            新增广告
+          </CreateButton>
+        }
+        actions={
           <>
             <Button
               type="tertiary"
               icon={slotView ? <ListIcon size={14} /> : <ListTree size={14} />}
-              onClick={() => { setSlotView((value) => !value); setPage(1); }}
+              onClick={() => {
+                setSlotView((value) => !value);
+                setPage(1);
+              }}
             >
               {slotView ? '列表视图' : '分组视图'}
             </Button>
@@ -274,9 +362,11 @@ function AdsTab({ siteId, setSiteId }: Readonly<{
                 {isAllExpanded ? '全部折叠' : '全部展开'}
               </Button>
             ) : null}
-            <Button icon={<LayoutGrid size={14} />} disabled={!siteId} onClick={() => setSlotSheetVisible(true)}>广告位管理</Button>
+            <Button icon={<LayoutGrid size={14} />} disabled={!siteId} onClick={() => setSlotSheetVisible(true)}>
+              广告位管理
+            </Button>
           </>
-        )}
+        }
       />
 
       {slotView ? (
@@ -311,23 +401,43 @@ function AdsTab({ siteId, setSiteId }: Readonly<{
         />
       )}
       <EditFormSheet modal={adModal} width={720}>
-        <Form.Select field="slotId" label="广告位" style={{ width: '100%' }} rules={[{ required: true, message: '请选择广告位' }]}
-          optionList={slotOptions.map((s) => ({ value: s.id, label: s.name }))} />
+        <Form.Select
+          field="slotId"
+          label="广告位"
+          style={{ width: '100%' }}
+          rules={[{ required: true, message: '请选择广告位' }]}
+          optionList={slotOptions.map((s) => ({ value: s.id, label: s.name }))}
+        />
         <Form.Input field="name" label="广告名称" rules={[{ required: true, message: '请输入名称' }]} />
-        <FormAdImage field="image" label="图片" siteId={siteId} allowUpload={hasPermission('cms:resource:upload')}
-          urlPlaceholder="外链图片地址（可选），或下方上传/选择；留空显示文字条" />
+        <FormAdImage
+          field="image"
+          label="图片"
+          siteId={siteId}
+          allowUpload={hasPermission('cms:resource:upload')}
+          urlPlaceholder="外链图片地址（可选），或下方上传/选择；留空显示文字条"
+        />
         <Form.Input field="linkUrl" label="跳转地址" placeholder="/products/enterprise.html 或 https://..." />
-        <Form.DatePicker field="startAt" label="开始时间" type="dateTime" density="compact" style={{ width: '100%' }} placeholder="不限" />
-        <Form.DatePicker field="endAt" label="结束时间" type="dateTime" density="compact" style={{ width: '100%' }} placeholder="不限" />
+        <Form.DatePicker
+          field="startAt"
+          label="开始时间"
+          type="dateTime"
+          density="compact"
+          style={{ width: '100%' }}
+          placeholder="不限"
+        />
+        <Form.DatePicker
+          field="endAt"
+          label="结束时间"
+          type="dateTime"
+          density="compact"
+          style={{ width: '100%' }}
+          placeholder="不限"
+        />
         <Form.InputNumber field="sort" label="排序" style={{ width: 160 }} />
         <FormStatusRadioGroup />
       </EditFormSheet>
 
-      <AdSlotSheet
-        siteId={siteId}
-        visible={slotSheetVisible}
-        onClose={() => setSlotSheetVisible(false)}
-      />
+      <AdSlotSheet siteId={siteId} visible={slotSheetVisible} onClose={() => setSlotSheetVisible(false)} />
     </>
   );
 }
@@ -340,15 +450,23 @@ interface AdEventSearch {
   timeRange?: [Date, Date] | null;
 }
 
-function EventsTab({ siteId, setSiteId }: Readonly<{
+function EventsTab({
+  siteId,
+  setSiteId,
+}: Readonly<{
   siteId: number | undefined;
   setSiteId: (siteId: number | undefined) => void;
 }>) {
   const { hasPermission } = usePermission();
   const {
-    page, pageSize, buildPagination,
-    bind, submittedParams: submitted,
-    handleSearch, handleReset, applySearch,
+    page,
+    pageSize,
+    buildPagination,
+    bind,
+    submittedParams: submitted,
+    handleSearch,
+    handleReset,
+    applySearch,
   } = useListSearch<AdEventSearch>({ defaults: {}, listKey: cmsAdEventKeys.lists });
   const [detail, setDetail] = useState<CmsAdEvent | null>(null);
   const slotsQuery = useCmsAdSlots(siteId);
@@ -356,16 +474,19 @@ function EventsTab({ siteId, setSiteId }: Readonly<{
   // contract; the event table itself remains independently paginated.
   const adsQuery = useCmsAdList({ page: 1, pageSize: 200, siteId: siteId ?? 0 }, !!siteId);
   // 已提交筛选 → 契约查询参数：列表与导出共用同一份映射
-  const filterQuery = useMemo(() => ({
-    siteId: siteId ?? 0,
-    ...compactParams({
-      adId: submitted.adId,
-      slotId: submitted.slotId,
-      eventType: submitted.eventType,
-      device: submitted.device,
-      ...formatDateTimeRangeForApi(submitted.timeRange),
+  const filterQuery = useMemo(
+    () => ({
+      siteId: siteId ?? 0,
+      ...compactParams({
+        adId: submitted.adId,
+        slotId: submitted.slotId,
+        eventType: submitted.eventType,
+        device: submitted.device,
+        ...formatDateTimeRangeForApi(submitted.timeRange),
+      }),
     }),
-  }), [submitted, siteId]);
+    [submitted, siteId],
+  );
   const listQuery = useCmsAdEventList({ page, pageSize, ...filterQuery }, !!siteId);
   const cleanupMutation = useCleanupCmsAdEvents();
 
@@ -390,17 +511,8 @@ function EventsTab({ siteId, setSiteId }: Readonly<{
         {...bind('slotId')}
         width={160}
       />
-      <FilterSelect
-        placeholder="全部事件类型"
-        items={CMS_AD_EVENT_TYPE_OPTIONS}
-        {...bind('eventType')}
-        width={140}
-      />
-      <FilterSelect
-        placeholder="全部设备"
-        items={CMS_DEVICE_TYPE_OPTIONS}
-        {...bind('device')}
-      />
+      <FilterSelect placeholder="全部事件类型" items={CMS_AD_EVENT_TYPE_OPTIONS} {...bind('eventType')} width={140} />
+      <FilterSelect placeholder="全部设备" items={CMS_DEVICE_TYPE_OPTIONS} {...bind('device')} />
       <DateRangeFilter placeholder={['发生开始时间', '发生结束时间']} {...bind('timeRange')} />
     </>
   );
@@ -408,17 +520,26 @@ function EventsTab({ siteId, setSiteId }: Readonly<{
   const columns: ColumnProps<CmsAdEvent>[] = [
     dateTimeColumn('发生时间', 'occurredAt'),
     {
-      title: '事件', dataIndex: 'eventType', width: 90,
+      title: '事件',
+      dataIndex: 'eventType',
+      width: 90,
       render: (value: CmsAdEvent['eventType']) => <Tag size="small">{CMS_AD_EVENT_TYPE_LABELS[value]}</Tag>,
     },
     { title: '广告', dataIndex: 'adName', width: 220, render: renderEllipsis },
     { title: '广告位', dataIndex: 'slotName', width: 220, render: renderEllipsis },
     {
-      title: '设备', dataIndex: 'device', width: 100,
+      title: '设备',
+      dataIndex: 'device',
+      width: 100,
       render: (value: CmsAdEvent['device']) => CMS_DEVICE_TYPE_LABELS[value],
     },
     { title: '页面路径', dataIndex: 'path', minWidth: 220, render: renderEllipsis },
-    { title: '会员 ID', dataIndex: 'memberId', width: 100, render: (value: number | null) => value ?? EMPTY_PLACEHOLDER },
+    {
+      title: '会员 ID',
+      dataIndex: 'memberId',
+      width: 100,
+      render: (value: number | null) => value ?? EMPTY_PLACEHOLDER,
+    },
     createOperationColumn<CmsAdEvent>({
       width: 100,
       desktopInlineKeys: ['view'],
@@ -426,17 +547,18 @@ function EventsTab({ siteId, setSiteId }: Readonly<{
     }),
   ];
 
-
   return (
     <>
       <ListSearchToolbar
-        keyword={(<CmsSiteSelect value={siteId} onChange={handleSiteChange} />)}
+        keyword={<CmsSiteSelect value={siteId} onChange={handleSiteChange} />}
         filters={filterFields}
         onSearch={handleSearch}
         onReset={handleReset}
-        actions={(
+        actions={
           <>
-            {siteId ? <ExportButton entity="cms.ad-events" permission="cms:ad-event:export" query={filterQuery} /> : null}
+            {siteId ? (
+              <ExportButton entity="cms.ad-events" permission="cms:ad-event:export" query={filterQuery} />
+            ) : null}
             {hasPermission('cms:ad-event:cleanup') ? (
               <Button
                 type="danger"
@@ -456,8 +578,10 @@ function EventsTab({ siteId, setSiteId }: Readonly<{
               </Button>
             ) : null}
           </>
-        )}
-        mobileActions={(siteId ? <ExportButton entity="cms.ad-events" permission="cms:ad-event:export" query={filterQuery} /> : null)}
+        }
+        mobileActions={
+          siteId ? <ExportButton entity="cms.ad-events" permission="cms:ad-event:export" query={filterQuery} /> : null
+        }
         filterTitle="广告事件筛选"
       />
       <ConfigurableTable<CmsAdEvent>
@@ -467,14 +591,30 @@ function EventsTab({ siteId, setSiteId }: Readonly<{
       <SideSheet title="广告事件详情" visible={!!detail} onCancel={() => setDetail(null)} width={520}>
         {detail ? (
           <dl className="detail-fields" style={{ '--detail-label-width': '110px' } as CSSProperties}>
-            <dt>事件</dt><dd>{CMS_AD_EVENT_TYPE_LABELS[detail.eventType]}</dd>
-            <dt>发生时间</dt><dd>{detail.occurredAt}</dd>
-            <dt>广告</dt><dd>{detail.adName}</dd>
-            <dt>页面路径</dt><dd>{detail.path ?? EMPTY_PLACEHOLDER}</dd>
-            <dt>来源</dt><dd style={{ wordBreak: 'break-all' }}>{detail.referrer ?? EMPTY_PLACEHOLDER}</dd>
-            <dt>访客哈希</dt><dd style={{ margin: 0, minWidth: 0, overflow: 'hidden' }}><Typography.Text code ellipsis={{ showTooltip: true }} copyable style={{ maxWidth: '100%' }}>{detail.visitorHash}</Typography.Text></dd>
-            <dt>IP 哈希</dt><dd style={{ margin: 0, minWidth: 0, overflow: 'hidden' }}><Typography.Text code ellipsis={{ showTooltip: true }} copyable style={{ maxWidth: '100%' }}>{detail.ipHash}</Typography.Text></dd>
-            <dt>User-Agent</dt><dd style={{ wordBreak: 'break-word' }}>{detail.userAgent ?? EMPTY_PLACEHOLDER}</dd>
+            <dt>事件</dt>
+            <dd>{CMS_AD_EVENT_TYPE_LABELS[detail.eventType]}</dd>
+            <dt>发生时间</dt>
+            <dd>{detail.occurredAt}</dd>
+            <dt>广告</dt>
+            <dd>{detail.adName}</dd>
+            <dt>页面路径</dt>
+            <dd>{detail.path ?? EMPTY_PLACEHOLDER}</dd>
+            <dt>来源</dt>
+            <dd style={{ wordBreak: 'break-all' }}>{detail.referrer ?? EMPTY_PLACEHOLDER}</dd>
+            <dt>访客哈希</dt>
+            <dd style={{ margin: 0, minWidth: 0, overflow: 'hidden' }}>
+              <Typography.Text code ellipsis={{ showTooltip: true }} copyable style={{ maxWidth: '100%' }}>
+                {detail.visitorHash}
+              </Typography.Text>
+            </dd>
+            <dt>IP 哈希</dt>
+            <dd style={{ margin: 0, minWidth: 0, overflow: 'hidden' }}>
+              <Typography.Text code ellipsis={{ showTooltip: true }} copyable style={{ maxWidth: '100%' }}>
+                {detail.ipHash}
+              </Typography.Text>
+            </dd>
+            <dt>User-Agent</dt>
+            <dd style={{ wordBreak: 'break-word' }}>{detail.userAgent ?? EMPTY_PLACEHOLDER}</dd>
           </dl>
         ) : null}
       </SideSheet>
@@ -482,21 +622,32 @@ function EventsTab({ siteId, setSiteId }: Readonly<{
   );
 }
 
-function StatsTab({ siteId, setSiteId }: Readonly<{
+function StatsTab({
+  siteId,
+  setSiteId,
+}: Readonly<{
   siteId: number | undefined;
   setSiteId: (siteId: number | undefined) => void;
 }>) {
-  const { bind, submittedParams: submitted, handleSearch, handleReset } = useListSearch<AdEventSearch>({ defaults: {}, listKey: cmsAdEventKeys.statsAll });
-  const statsFilterQuery = useMemo(() => ({
-    siteId: siteId ?? 0,
-    ...compactParams({
-      adId: submitted.adId,
-      slotId: submitted.slotId,
-      eventType: submitted.eventType,
-      device: submitted.device,
-      ...formatDateTimeRangeForApi(submitted.timeRange),
+  const {
+    bind,
+    submittedParams: submitted,
+    handleSearch,
+    handleReset,
+  } = useListSearch<AdEventSearch>({ defaults: {}, listKey: cmsAdEventKeys.statsAll });
+  const statsFilterQuery = useMemo(
+    () => ({
+      siteId: siteId ?? 0,
+      ...compactParams({
+        adId: submitted.adId,
+        slotId: submitted.slotId,
+        eventType: submitted.eventType,
+        device: submitted.device,
+        ...formatDateTimeRangeForApi(submitted.timeRange),
+      }),
     }),
-  }), [submitted, siteId]);
+    [submitted, siteId],
+  );
   const statsQuery = useCmsAdEventStats(statsFilterQuery, !!siteId);
   const columns: ColumnProps<NonNullable<typeof statsQuery.data>['trend'][number]>[] = [
     dateColumn('日期', 'date'),
@@ -508,7 +659,7 @@ function StatsTab({ siteId, setSiteId }: Readonly<{
     <>
       <ListSearchToolbar
         keyword={<CmsSiteSelect value={siteId} onChange={setSiteId} />}
-        filters={(
+        filters={
           <>
             <FilterSelect
               placeholder="全部事件类型"
@@ -516,37 +667,44 @@ function StatsTab({ siteId, setSiteId }: Readonly<{
               {...bind('eventType')}
               width={140}
             />
-            <FilterSelect
-              placeholder="全部设备"
-              items={CMS_DEVICE_TYPE_OPTIONS}
-              {...bind('device')}
-              width={140}
-            />
+            <FilterSelect placeholder="全部设备" items={CMS_DEVICE_TYPE_OPTIONS} {...bind('device')} width={140} />
             <DateRangeFilter placeholder={['统计开始时间', '统计结束时间']} {...bind('timeRange')} />
           </>
-        )}
+        }
         onSearch={handleSearch}
         onReset={handleReset}
       />
       {statsQuery.data ? (
         <div style={{ display: 'flex', gap: 24, marginBottom: 12 }} aria-label="广告事件统计摘要">
-          <Typography.Text>曝光 <strong>{statsQuery.data.summary.impressions}</strong></Typography.Text>
-          <Typography.Text>点击 <strong>{statsQuery.data.summary.clicks}</strong></Typography.Text>
-          <Typography.Text>CTR <strong>{statsQuery.data.summary.ctr}%</strong></Typography.Text>
+          <Typography.Text>
+            曝光 <strong>{statsQuery.data.summary.impressions}</strong>
+          </Typography.Text>
+          <Typography.Text>
+            点击 <strong>{statsQuery.data.summary.clicks}</strong>
+          </Typography.Text>
+          <Typography.Text>
+            CTR <strong>{statsQuery.data.summary.ctr}%</strong>
+          </Typography.Text>
         </div>
       ) : null}
       <ConfigurableTable<NonNullable<typeof statsQuery.data>['trend'][number]>
         columns={columns}
-        {...listTableProps({ ...statsQuery, data: statsQuery.data?.trend }, {
-          rowKey: 'date',
-          empty: siteId ? '暂无统计数据' : '请先选择站点',
-        })}
+        {...listTableProps(
+          { ...statsQuery, data: statsQuery.data?.trend },
+          {
+            rowKey: 'date',
+            empty: siteId ? '暂无统计数据' : '请先选择站点',
+          },
+        )}
       />
     </>
   );
 }
 
-function AdsManagementTab({ siteId, setSiteId }: Readonly<{
+function AdsManagementTab({
+  siteId,
+  setSiteId,
+}: Readonly<{
   siteId: number | undefined;
   setSiteId: (siteId: number | undefined) => void;
 }>) {
@@ -560,7 +718,14 @@ export default function AdsPage() {
 
   return (
     <div className="page-container page-tabs-page">
-      <Tabs collapsible="auto" activeKey={activeTab} onChange={(key) => setActiveTab(key as typeof activeTab)} type="line" lazyRender keepDOM={false}>
+      <Tabs
+        collapsible="auto"
+        activeKey={activeTab}
+        onChange={(key) => setActiveTab(key as typeof activeTab)}
+        type="line"
+        lazyRender
+        keepDOM={false}
+      >
         <TabPane tab="广告" itemKey="ads">
           <AdsManagementTab siteId={siteId} setSiteId={setSiteId} />
         </TabPane>

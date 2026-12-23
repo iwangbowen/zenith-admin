@@ -29,11 +29,21 @@ export function FormulaField({ field }: Readonly<FormulaFieldProps>) {
       labelPosition={labelPosition === 'inset' ? undefined : labelPosition}
       label={{ id: labelId, name: key, text, ...(labelAlign && { align: labelAlign }), ...(width && { width }) }}
     >
-      <div className={`semi-input-wrapper semi-input-wrapper-default semi-input-wrapper-disabled${inset ? ' semi-input-wrapper__with-prefix' : ''}`}>
-        {inset && <label id={labelId} htmlFor={key} className="semi-input-prefix semi-input-inset-label semi-input-prefix-text">{text}</label>}
+      <div
+        className={`semi-input-wrapper semi-input-wrapper-default semi-input-wrapper-disabled${inset ? ' semi-input-wrapper__with-prefix' : ''}`}
+      >
+        {inset && (
+          <label id={labelId} htmlFor={key} className="semi-input-prefix semi-input-inset-label semi-input-prefix-text">
+            {text}
+          </label>
+        )}
         <FormulaValue field={field} />
       </div>
-      {helpText && <div id={helpId} className="semi-form-field-extra semi-form-field-extra-string semi-form-field-extra-bottom">{helpText}</div>}
+      {helpText && (
+        <div id={helpId} className="semi-form-field-extra semi-form-field-extra-string semi-form-field-extra-bottom">
+          {helpText}
+        </div>
+      )}
     </Form.Slot>
   );
 }
@@ -42,8 +52,14 @@ function FormulaValue({ field, readOnlyAsText }: Readonly<{ field: WorkflowFormF
   const value = useFormValue(field.key);
   if (readOnlyAsText) return <ReadOnlyFieldValue field={field} value={value} />;
   return (
-    <input id={field.key} className="semi-input semi-input-default semi-input-disabled" disabled
-      aria-labelledby={`${field.key}-label`} aria-describedby={field.helpText ? `${field.key}-extraText` : undefined}
-      value={value == null ? '' : String(value)} placeholder="请填写依赖字段后自动计算" />
+    <input
+      id={field.key}
+      className="semi-input semi-input-default semi-input-disabled"
+      disabled
+      aria-labelledby={`${field.key}-label`}
+      aria-describedby={field.helpText ? `${field.key}-extraText` : undefined}
+      value={value == null ? '' : String(value)}
+      placeholder="请填写依赖字段后自动计算"
+    />
   );
 }

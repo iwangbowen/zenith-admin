@@ -18,12 +18,13 @@ export interface PublishedContentTarget {
  * 内容必须已发布、非外链，且站点已绑定域名；否则返回 null 由调用方静默跳过。
  */
 export async function loadPublishedContentTarget(contentId: number): Promise<PublishedContentTarget | null> {
-  const [row] = await db.select({
-    content: cmsContents,
-    channelPath: cmsChannels.path,
-    channelDetailPathRule: cmsChannels.detailPathRule,
-    site: cmsSites,
-  })
+  const [row] = await db
+    .select({
+      content: cmsContents,
+      channelPath: cmsChannels.path,
+      channelDetailPathRule: cmsChannels.detailPathRule,
+      site: cmsSites,
+    })
     .from(cmsContents)
     .innerJoin(cmsChannels, eq(cmsContents.channelId, cmsChannels.id))
     .innerJoin(cmsSites, eq(cmsContents.siteId, cmsSites.id))

@@ -5,7 +5,19 @@ const STACK_MAX = 16_384;
 const CAUSE_DEPTH_MAX = 5;
 
 /** PG（postgres.js）错误对象上值得留下的字段 */
-const PG_DETAIL_KEYS = ['detail', 'hint', 'constraint_name', 'constraint', 'table_name', 'table', 'column_name', 'column', 'schema_name', 'severity', 'routine'] as const;
+const PG_DETAIL_KEYS = [
+  'detail',
+  'hint',
+  'constraint_name',
+  'constraint',
+  'table_name',
+  'table',
+  'column_name',
+  'column',
+  'schema_name',
+  'severity',
+  'routine',
+] as const;
 /** Node 系统错误字段 */
 const SYS_DETAIL_KEYS = ['syscall', 'errno', 'address', 'port', 'path', 'hostname'] as const;
 
@@ -47,7 +59,9 @@ function stringifyUnknown(value: unknown): string {
 }
 
 function formatSingle(err: Error): string {
-  return err.stack && err.stack.includes(err.message.slice(0, 40)) ? err.stack : `${errorName(err)}: ${err.message}\n${err.stack ?? ''}`.trimEnd();
+  return err.stack && err.stack.includes(err.message.slice(0, 40))
+    ? err.stack
+    : `${errorName(err)}: ${err.message}\n${err.stack ?? ''}`.trimEnd();
 }
 
 /**

@@ -2,18 +2,35 @@ import { and, eq, gte, lt, lte, isNotNull, sql, countDistinct, inArray, type SQL
 import { type PgColumn } from 'drizzle-orm/pg-core';
 import { HTTPException } from 'hono/http-exception';
 import { db } from '../../db';
-import { userEvents, analyticsSessions, analyticsDailyRollup, analyticsUserProfiles, analyticsSites } from '../../db/schema';
+import {
+  userEvents,
+  analyticsSessions,
+  analyticsDailyRollup,
+  analyticsUserProfiles,
+  analyticsSites,
+} from '../../db/schema';
 import type { QueryOutputOf } from '@zenith/shared/core';
 import type { AnalyticsEnvironment } from '@zenith/shared/analytics';
 import { analyticsContract } from '@zenith/shared/analytics';
 import { tenantScope } from '../../lib/tenant';
 import { buildWhere, withPagination } from '../../lib/where-helpers';
-import { formatDate, parseDateRangeStart, parseDateRangeEnd, startOfRecentDays, buildDateAxis } from '../../lib/datetime';
+import {
+  formatDate,
+  parseDateRangeStart,
+  parseDateRangeEnd,
+  startOfRecentDays,
+  buildDateAxis,
+} from '../../lib/datetime';
 import { localDate } from '../../lib/datetime-sql';
 import { clampDays, startOfDaysAgo } from '../../lib/analytics-helpers';
 import { rollupTenantScope } from './analytics-rollup.service';
 import { config } from '../../config';
-import { analyticsEventScope, analyticsSessionScope, analyticsEventScopeFilters, analyticsSessionScopeFilters } from './analytics-scope';
+import {
+  analyticsEventScope,
+  analyticsSessionScope,
+  analyticsEventScopeFilters,
+  analyticsSessionScopeFilters,
+} from './analytics-scope';
 import { rangeUniqueVisitorsSql, dailyUniqueVisitorsSql } from './analytics-unique-visitors';
 import { uniqueVisitors } from './ingest';
 
@@ -26,16 +43,24 @@ function pctDelta(cur: number, prev: number): number | null {
   return Math.round(((cur - prev) / prev) * 1000) / 10;
 }
 
-export interface OverviewRangeInput { days?: unknown; startDate?: string; endDate?: string; siteId?: number; appId?: string; environment?: AnalyticsEnvironment }
+export interface OverviewRangeInput {
+  days?: unknown;
+  startDate?: string;
+  endDate?: string;
+  siteId?: number;
+  appId?: string;
+  environment?: AnalyticsEnvironment;
+}
 
 /** 概览和趋势共享同一组业务日及环比日。 */
 function resolveRange(input: OverviewRangeInput) {
   const days = clampDays(input.days, 30);
   const today = formatDate(new Date());
   if (!!input.startDate !== !!input.endDate) throw new HTTPException(400, { message: '请选择完整的统计日期区间' });
-  const dates = input.startDate && input.endDate
-    ? dateAxisRange(input.startDate, input.endDate < today ? input.endDate : today)
-    : dateAxis(days);
+  const dates =
+    input.startDate && input.endDate
+      ? dateAxisRange(input.startDate, input.endDate < today ? input.endDate : today)
+      : dateAxis(days);
   if (dates.length === 0) throw new HTTPException(400, { message: '统计日期区间无效' });
   const previousStart = new Date(Date.parse(dates[0]) - dates.length * DAY_MS).toISOString().slice(0, 10);
   const prevDates = buildDateAxis(previousStart, dates.length);
@@ -77,9 +102,17 @@ export async function getOverview(input: OverviewRangeInput) {
   const scoped = Boolean(input.siteId || input.appId || input.environment);
 
   const evScope = (s: Date, e: Date) =>
-    buildWhere(and(gte(userEvents.createdAt, s), lt(userEvents.createdAt, e)), ...analyticsEventScopeFilters(input), analyticsEventScope());
+    buildWhere(
+      and(gte(userEvents.createdAt, s), lt(userEvents.createdAt, e)),
+      ...analyticsEventScopeFilters(input),
+      analyticsEventScope(),
+    );
   const sessScope = (s: Date, e: Date) =>
-    buildWhere(and(gte(analyticsSessions.startedAt, s), lt(analyticsSessions.startedAt, e)), ...analyticsSessionScopeFilters(input), analyticsSessionScope());
+    buildWhere(
+      and(gte(analyticsSessions.startedAt, s), lt(analyticsSessions.startedAt, e)),
+      ...analyticsSessionScopeFilters(input),
+      analyticsSessionScope(),
+    );
 
   const eventAgg = (s: Date, e: Date) => {
     const where = evScope(s, e);
@@ -111,15 +144,25 @@ export async function getOverview(input: OverviewRangeInput) {
     sessionAgg(prevStart, start),
     scoped
       ? countScopedNewUsers(start, endExclusive, input)
-      : db.$count(analyticsUserProfiles, buildWhere(
-          gte(analyticsUserProfiles.firstSeenAt, start), lt(analyticsUserProfiles.firstSeenAt, endExclusive),
-          eq(analyticsUserProfiles.isTest, false),
-          tenantScope(analyticsUserProfiles),
-        )),
+      : db.$count(
+          analyticsUserProfiles,
+          buildWhere(
+            gte(analyticsUserProfiles.firstSeenAt, start),
+            lt(analyticsUserProfiles.firstSeenAt, endExclusive),
+            eq(analyticsUserProfiles.isTest, false),
+            tenantScope(analyticsUserProfiles),
+          ),
+        ),
     db
       .select({ n: uniqueVisitors })
       .from(userEvents)
-      .where(buildWhere(gte(userEvents.createdAt, new Date(now.getTime() - 5 * 60_000)), ...analyticsEventScopeFilters(input), analyticsEventScope())),
+      .where(
+        buildWhere(
+          gte(userEvents.createdAt, new Date(now.getTime() - 5 * 60_000)),
+          ...analyticsEventScopeFilters(input),
+          analyticsEventScope(),
+        ),
+      ),
   ]);
 
   const c = cur[0];
@@ -159,22 +202,26 @@ export async function getActiveAdminUserCount(): Promise<number> {
   const [row] = await db
     .select({ n: countDistinct(userEvents.userId) })
     .from(userEvents)
-    .where(buildWhere(
-      and(gte(userEvents.createdAt, new Date(Date.now() - 5 * 60_000)), isNotNull(userEvents.userId)),
-      analyticsEventScope(),
-    ));
+    .where(
+      buildWhere(
+        and(gte(userEvents.createdAt, new Date(Date.now() - 5 * 60_000)), isNotNull(userEvents.userId)),
+        analyticsEventScope(),
+      ),
+    );
   return Number(row?.n ?? 0);
 }
 
 /** 分析范围下拉：站点列表 + 事件中实际出现的应用 ID（不需要数据分析明细权限）。 */
 export async function getScopeOptions() {
   const [sites, appRows] = await Promise.all([
-    db.select({ id: analyticsSites.id, name: analyticsSites.name, appId: analyticsSites.appId })
+    db
+      .select({ id: analyticsSites.id, name: analyticsSites.name, appId: analyticsSites.appId })
       .from(analyticsSites)
       .where(tenantScope(analyticsSites))
       .orderBy(analyticsSites.name)
       .limit(200),
-    db.select({ appId: userEvents.appId })
+    db
+      .select({ appId: userEvents.appId })
       .from(userEvents)
       .where(analyticsEventScope())
       .groupBy(userEvents.appId)
@@ -206,7 +253,10 @@ function dateAxisRange(startDate: string, endDate: string, maxDays = 365): strin
 }
 
 /** 按日期轴取每日指标：历史完整日读预聚合，今天与缺失日期回退原始表。 */
-async function trendPointsForDates(dates: string[], scope?: { siteId?: number; appId?: string; environment?: AnalyticsEnvironment }): Promise<Map<string, TrendPoint>> {
+async function trendPointsForDates(
+  dates: string[],
+  scope?: { siteId?: number; appId?: string; environment?: AnalyticsEnvironment },
+): Promise<Map<string, TrendPoint>> {
   const byDay = new Map<string, TrendPoint>();
   if (dates.length === 0) return byDay;
   const today = formatDate(new Date());
@@ -215,23 +265,28 @@ async function trendPointsForDates(dates: string[], scope?: { siteId?: number; a
 
   const rollupScope = rollupTenantScope();
   // 平台合计可能包含不同租户的缺失日期，按原始事实计算完整结果；站点/应用/环境筛选无法走 overall 聚合。
-  const rollupRows = scoped || (config.multiTenantMode && !rollupScope) ? [] : await db
-    .select({
-      statDate: analyticsDailyRollup.statDate,
-      metric: analyticsDailyRollup.metric,
-      value: sql<number>`SUM(${analyticsDailyRollup.value})`,
-    })
-    .from(analyticsDailyRollup)
-    .where(buildWhere(
-      and(
-        eq(analyticsDailyRollup.dimType, 'overall'),
-        gte(analyticsDailyRollup.statDate, dates[0]),
-        lte(analyticsDailyRollup.statDate, dates[dates.length - 1]),
-        inArray(analyticsDailyRollup.metric, [...TREND_METRICS]),
-      ),
-      rollupScope,
-    ))
-    .groupBy(analyticsDailyRollup.statDate, analyticsDailyRollup.metric);
+  const rollupRows =
+    scoped || (config.multiTenantMode && !rollupScope)
+      ? []
+      : await db
+          .select({
+            statDate: analyticsDailyRollup.statDate,
+            metric: analyticsDailyRollup.metric,
+            value: sql<number>`SUM(${analyticsDailyRollup.value})`,
+          })
+          .from(analyticsDailyRollup)
+          .where(
+            buildWhere(
+              and(
+                eq(analyticsDailyRollup.dimType, 'overall'),
+                gte(analyticsDailyRollup.statDate, dates[0]),
+                lte(analyticsDailyRollup.statDate, dates[dates.length - 1]),
+                inArray(analyticsDailyRollup.metric, [...TREND_METRICS]),
+              ),
+              rollupScope,
+            ),
+          )
+          .groupBy(analyticsDailyRollup.statDate, analyticsDailyRollup.metric);
 
   for (const r of rollupRows) {
     const item = byDay.get(r.statDate) ?? { pv: 0, uv: 0, sessions: 0, events: 0 };
@@ -262,14 +317,17 @@ async function trendPointsForDates(dates: string[], scope?: { siteId?: number; a
         .where(where)
         .groupBy(sql`1`),
       db.execute(dailyUniqueVisitorsSql(where!)) as unknown as Promise<Array<{ day: string; uv: number }>>,
-      db.select({ day: localDate(analyticsSessions.startedAt), n: sql<number>`COUNT(*)::int` })
+      db
+        .select({ day: localDate(analyticsSessions.startedAt), n: sql<number>`COUNT(*)::int` })
         .from(analyticsSessions)
-        .where(buildWhere(
-          gte(analyticsSessions.startedAt, rawStart),
-          lt(analyticsSessions.startedAt, endExclusive),
-          ...analyticsSessionScopeFilters(scope ?? {}),
-          analyticsSessionScope(),
-        ))
+        .where(
+          buildWhere(
+            gte(analyticsSessions.startedAt, rawStart),
+            lt(analyticsSessions.startedAt, endExclusive),
+            ...analyticsSessionScopeFilters(scope ?? {}),
+            analyticsSessionScope(),
+          ),
+        )
         .groupBy(sql`1`),
     ]);
 
@@ -301,7 +359,15 @@ function buildTrendSeries(dates: string[], byDay: Map<string, TrendPoint>) {
   ];
 }
 
-export interface TrendsInput { days?: unknown; startDate?: string; endDate?: string; compare?: boolean; siteId?: number; appId?: string; environment?: AnalyticsEnvironment }
+export interface TrendsInput {
+  days?: unknown;
+  startDate?: string;
+  endDate?: string;
+  compare?: boolean;
+  siteId?: number;
+  appId?: string;
+  environment?: AnalyticsEnvironment;
+}
 
 export async function getTrends(input: TrendsInput) {
   const { dates, prevDates } = resolveRange(input);
@@ -371,7 +437,8 @@ export async function getPageStats(q: QueryOutputOf<typeof analyticsContract.pag
         .from(userEvents)
         .where(where)
         .groupBy(userEvents.pagePath)
-        .orderBy(pageStatsOrder, userEvents.pagePath).$dynamic(),
+        .orderBy(pageStatsOrder, userEvents.pagePath)
+        .$dynamic(),
       page,
       pageSize,
     ),
@@ -428,7 +495,12 @@ export async function getFeatureStats(q: QueryOutputOf<typeof analyticsContract.
         .from(userEvents)
         .where(where)
         .groupBy(userEvents.pagePath, userEvents.elementKey)
-        .orderBy(q.sortBy === 'count' && q.sortOrder === 'asc' ? sql`COUNT(*) ASC` : sql`COUNT(*) DESC`, userEvents.pagePath, userEvents.elementKey).$dynamic(),
+        .orderBy(
+          q.sortBy === 'count' && q.sortOrder === 'asc' ? sql`COUNT(*) ASC` : sql`COUNT(*) DESC`,
+          userEvents.pagePath,
+          userEvents.elementKey,
+        )
+        .$dynamic(),
       page,
       pageSize,
     ),

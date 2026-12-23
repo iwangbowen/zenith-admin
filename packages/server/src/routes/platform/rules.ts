@@ -7,7 +7,34 @@ import { okBody, validationHook } from '../../lib/openapi-schemas';
 
 import { mountCrud } from '../_crud';
 import { lazyService } from '../../lib/lazy-service';
-const { listDecisionTables, getDecisionTable, getDecisionTableBeforeAudit, createDecisionTable, updateDecisionTable, deleteDecisionTable, deleteDecisionTables, publishDecisionTable, listDecisionTableVersions, evaluateDecisionTableByKey, testEvaluateDecisionTable, diffDecisionTableVersions, rollbackDecisionTable, toggleDecisionTable, listDecisionTableUsages, listTestCases, createTestCase, updateTestCase, deleteTestCase, runTestCases, getDecisionTableStats, shadowRunDecisionTable, submitDecisionTableReview, reviewDecisionTable, grayActionDecisionTable, simulateDecisionTable } = lazyService(() => import('../../services/platform/rules.service'));
+const {
+  listDecisionTables,
+  getDecisionTable,
+  getDecisionTableBeforeAudit,
+  createDecisionTable,
+  updateDecisionTable,
+  deleteDecisionTable,
+  deleteDecisionTables,
+  publishDecisionTable,
+  listDecisionTableVersions,
+  evaluateDecisionTableByKey,
+  testEvaluateDecisionTable,
+  diffDecisionTableVersions,
+  rollbackDecisionTable,
+  toggleDecisionTable,
+  listDecisionTableUsages,
+  listTestCases,
+  createTestCase,
+  updateTestCase,
+  deleteTestCase,
+  runTestCases,
+  getDecisionTableStats,
+  shadowRunDecisionTable,
+  submitDecisionTableReview,
+  reviewDecisionTable,
+  grayActionDecisionTable,
+  simulateDecisionTable,
+} = lazyService(() => import('../../services/platform/rules.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 
@@ -39,7 +66,8 @@ const casesRoute = defineContractRoute(decisionTableContract.cases, {
 });
 
 const caseCreateRoute = defineContractRoute(decisionTableContract.createCase, {
-  handler: async (c) => c.json(okBody(await createTestCase(c.req.valid('param').id, c.req.valid('json')), '创建成功'), 200),
+  handler: async (c) =>
+    c.json(okBody(await createTestCase(c.req.valid('param').id, c.req.valid('json')), '创建成功'), 200),
 });
 
 const caseRunRoute = defineContractRoute(decisionTableContract.runCases, {
@@ -64,8 +92,14 @@ const publishRoute = defineContractRoute(decisionTableContract.publish, {
   handler: async (c) => {
     const { id } = c.req.valid('param');
     const body = c.req.valid('json');
-    const gray = body.grayPercent != null ? { grayPercent: body.grayPercent, grayDimension: body.grayDimension ?? null } : undefined;
-    return c.json(okBody(await publishDecisionTable(id, { gray }), gray ? `已灰度发布（${gray.grayPercent}% 流量）` : '发布成功'), 200);
+    const gray =
+      body.grayPercent != null
+        ? { grayPercent: body.grayPercent, grayDimension: body.grayDimension ?? null }
+        : undefined;
+    return c.json(
+      okBody(await publishDecisionTable(id, { gray }), gray ? `已灰度发布（${gray.grayPercent}% 流量）` : '发布成功'),
+      200,
+    );
   },
 });
 
@@ -73,12 +107,19 @@ const grayActionRoute = defineContractRoute(decisionTableContract.grayAction, {
   handler: async (c) => {
     const { id } = c.req.valid('param');
     const { action } = c.req.valid('json');
-    return c.json(okBody(await grayActionDecisionTable(id, action), action === 'complete' ? '灰度已转正，新版本全量生效' : '已放弃灰度，全量回到旧版本'), 200);
+    return c.json(
+      okBody(
+        await grayActionDecisionTable(id, action),
+        action === 'complete' ? '灰度已转正，新版本全量生效' : '已放弃灰度，全量回到旧版本',
+      ),
+      200,
+    );
   },
 });
 
 const simulateRoute = defineContractRoute(decisionTableContract.simulate, {
-  handler: async (c) => c.json(okBody(await simulateDecisionTable(c.req.valid('param').id, c.req.valid('json').rows)), 200),
+  handler: async (c) =>
+    c.json(okBody(await simulateDecisionTable(c.req.valid('param').id, c.req.valid('json').rows)), 200),
 });
 
 const toggleRoute = defineContractRoute(decisionTableContract.toggle, {
@@ -118,7 +159,8 @@ const reviewRoute = defineContractRoute(decisionTableContract.review, {
 });
 
 const testRoute = defineContractRoute(decisionTableContract.test, {
-  handler: async (c) => c.json(okBody(await testEvaluateDecisionTable(c.req.valid('param').id, c.req.valid('json').input)), 200),
+  handler: async (c) =>
+    c.json(okBody(await testEvaluateDecisionTable(c.req.valid('param').id, c.req.valid('json').input)), 200),
 });
 
 const evaluateRoute = defineContractRoute(decisionTableContract.evaluate, {
@@ -129,7 +171,9 @@ const evaluateRoute = defineContractRoute(decisionTableContract.evaluate, {
   },
 });
 
-mountCrud(router, decisionTableContract,
+mountCrud(
+  router,
+  decisionTableContract,
   {
     list: listDecisionTables,
     get: getDecisionTable,

@@ -28,7 +28,10 @@ export function keywordCondition(
 ): SQL | undefined {
   const trimmed = keyword?.trim();
   if (!trimmed || columns.length === 0) return undefined;
-  const escaped = trimmed.replaceAll('\\', String.raw`\\`).replaceAll('%', String.raw`\%`).replaceAll('_', String.raw`\_`);
+  const escaped = trimmed
+    .replaceAll('\\', String.raw`\\`)
+    .replaceAll('%', String.raw`\%`)
+    .replaceAll('_', String.raw`\_`);
   const pattern = match === 'prefix' ? `${escaped}%` : `%${escaped}%`;
   const op = mode === 'ilike' ? ilike : like;
   return or(...columns.map((column) => op(column, pattern)));

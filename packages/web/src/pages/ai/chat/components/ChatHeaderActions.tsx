@@ -7,7 +7,11 @@ export type DialogueMode = 'bubble' | 'noBubble' | 'userBubble';
 export type DialogueAlign = 'leftRight' | 'leftAlign';
 
 /** 挂载选择器只关心这三个字段（来自 aiKnowledgeBaseContract.all） */
-interface KnowledgeBaseItem { id: number; name: string; documentCount: number }
+interface KnowledgeBaseItem {
+  id: number;
+  name: string;
+  documentCount: number;
+}
 
 interface ChatHeaderActionsProps {
   activeConv: AiConversation | undefined;
@@ -27,8 +31,19 @@ interface ChatHeaderActionsProps {
 
 /** 会话头部右侧工具条：角色模板 / 知识库挂载 / Arena / 个性化 / 气泡模式 / 对齐 / 我的 AI 配置 */
 export const ChatHeaderActions = memo(function ChatHeaderActions({
-  activeConv, promptTemplates, onSelectTemplate, onApplyTemplate, knowledgeBases, onSetKb,
-  onOpenArena, onOpenPreference, mode, onModeChange, align, onAlignChange, onOpenSettings,
+  activeConv,
+  promptTemplates,
+  onSelectTemplate,
+  onApplyTemplate,
+  knowledgeBases,
+  onSetKb,
+  onOpenArena,
+  onOpenPreference,
+  mode,
+  onModeChange,
+  align,
+  onAlignChange,
+  onOpenSettings,
 }: Readonly<ChatHeaderActionsProps>) {
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -51,7 +66,9 @@ export const ChatHeaderActions = memo(function ChatHeaderActions({
             {activeConv?.systemPromptOverride && (
               <>
                 <Dropdown.Divider />
-                <Dropdown.Item type="danger" onClick={() => void onApplyTemplate(null)}>清除角色</Dropdown.Item>
+                <Dropdown.Item type="danger" onClick={() => void onApplyTemplate(null)}>
+                  清除角色
+                </Dropdown.Item>
               </>
             )}
           </Dropdown.Menu>
@@ -91,7 +108,9 @@ export const ChatHeaderActions = memo(function ChatHeaderActions({
             {activeConv?.knowledgeBaseId && (
               <>
                 <Dropdown.Divider />
-                <Dropdown.Item type="danger" onClick={() => void onSetKb(null)}>取消挂载</Dropdown.Item>
+                <Dropdown.Item type="danger" onClick={() => void onSetKb(null)}>
+                  取消挂载
+                </Dropdown.Item>
               </>
             )}
           </Dropdown.Menu>
@@ -113,20 +132,10 @@ export const ChatHeaderActions = memo(function ChatHeaderActions({
         </span>
       </Dropdown>
       <Tooltip content="模型对比（Arena）">
-        <Button
-          theme="borderless"
-          size="small"
-          icon={<Swords size={14} />}
-          onClick={onOpenArena}
-        />
+        <Button theme="borderless" size="small" icon={<Swords size={14} />} onClick={onOpenArena} />
       </Tooltip>
       <Tooltip content="AI 个性化设置（个人指令 / AI 记忆）">
-        <Button
-          theme="borderless"
-          size="small"
-          icon={<UserRoundPen size={14} />}
-          onClick={onOpenPreference}
-        />
+        <Button theme="borderless" size="small" icon={<UserRoundPen size={14} />} onClick={onOpenPreference} />
       </Tooltip>
       <Select
         value={mode}
@@ -146,16 +155,15 @@ export const ChatHeaderActions = memo(function ChatHeaderActions({
         onChange={(e) => onAlignChange(e.target.value as DialogueAlign)}
         buttonSize="small"
       >
-        <Radio value="leftRight"><AlignJustify size={12} /></Radio>
-        <Radio value="leftAlign"><AlignLeft size={12} /></Radio>
+        <Radio value="leftRight">
+          <AlignJustify size={12} />
+        </Radio>
+        <Radio value="leftAlign">
+          <AlignLeft size={12} />
+        </Radio>
       </RadioGroup>
       <Tooltip content="我的 AI 配置">
-        <Button
-          theme="borderless"
-          size="small"
-          icon={<Settings size={14} />}
-          onClick={onOpenSettings}
-        />
+        <Button theme="borderless" size="small" icon={<Settings size={14} />} onClick={onOpenSettings} />
       </Tooltip>
     </div>
   );

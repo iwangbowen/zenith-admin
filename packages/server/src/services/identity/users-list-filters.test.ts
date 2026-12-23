@@ -10,14 +10,22 @@ const mocks = vi.hoisted(() => ({ sessions: vi.fn(), count: vi.fn(), rows: vi.fn
 vi.mock('../../db', async () => {
   const { drizzle } = await import('drizzle-orm/node-postgres');
   const queryBuilder = drizzle.mock({ casing: 'snake_case' });
-  return { db: { select: queryBuilder.select.bind(queryBuilder), $count: mocks.count, query: { users: { findMany: mocks.rows } } } };
+  return {
+    db: {
+      select: queryBuilder.select.bind(queryBuilder),
+      $count: mocks.count,
+      query: { users: { findMany: mocks.rows } },
+    },
+  };
 });
 vi.mock('../../config', async (original) => {
   const actual = await original<typeof import('../../config')>();
   return { ...actual, config: { ...actual.config, multiTenantMode: true } };
 });
 vi.mock('../../lib/data-scope', () => ({ getDataScopeCondition: mocks.scope }));
-vi.mock('../../lib/context', () => ({ currentUser: () => ({ userId: 11, username: 'operator', roles: ['admin'], tenantId: 3 }) }));
+vi.mock('../../lib/context', () => ({
+  currentUser: () => ({ userId: 11, username: 'operator', roles: ['admin'], tenantId: 3 }),
+}));
 vi.mock('../../lib/session-manager', () => ({
   getOnlineSessions: mocks.sessions,
   batchLoginChallengeRequired: async () => new Set(),
@@ -31,8 +39,8 @@ import { usersExportDefinition } from './exports/users';
 
 const actor = { userId: 11, username: 'operator', roles: ['admin'], tenantId: 3 } as JwtPayload;
 const dialect = new PgDialect({ casing: 'snake_case' });
-const render = (where: SQL | undefined) => where ? dialect.sqlToQuery(where) : { sql: '', params: [] };
-const session = (userId: number) => ({ userId, lastActiveAt: new Date('2026-11-04T10:00:00Z') } as SessionInfo);
+const render = (where: SQL | undefined) => (where ? dialect.sqlToQuery(where) : { sql: '', params: [] });
+const session = (userId: number) => ({ userId, lastActiveAt: new Date('2026-11-04T10:00:00Z') }) as SessionInfo;
 
 beforeEach(() => {
   for (const mock of Object.values(mocks)) mock.mockReset();
@@ -66,10 +74,22 @@ describe('user list filtering', () => {
 
   it('uses one session snapshot for the count, page and rendered online state', async () => {
     const stamp = new Date('2026-11-04T10:00:00Z');
-    mocks.rows.mockResolvedValue([{
-      id: 8, username: 'user8', nickname: '用户八', email: null, status: 'enabled', departmentId: 7,
-      department: null, userRoles: [], userPositions: [], passwordUpdatedAt: stamp, createdAt: stamp, updatedAt: stamp,
-    } as unknown as UserWithRelations]);
+    mocks.rows.mockResolvedValue([
+      {
+        id: 8,
+        username: 'user8',
+        nickname: '用户八',
+        email: null,
+        status: 'enabled',
+        departmentId: 7,
+        department: null,
+        userRoles: [],
+        userPositions: [],
+        passwordUpdatedAt: stamp,
+        createdAt: stamp,
+        updatedAt: stamp,
+      } as unknown as UserWithRelations,
+    ]);
     mocks.count.mockResolvedValue(4);
     mocks.sessions.mockResolvedValueOnce([session(8)]).mockResolvedValueOnce([]);
 
@@ -96,7 +116,9 @@ describe('user list filtering', () => {
   });
 
   it('adds selected IDs to the otherwise identical export scope', async () => {
-    await usersExportDefinition.streamRows({ email: 'example.com' }, actor, { rowIds: [101, 102] } as unknown as ExportRuntimeContext);
+    await usersExportDefinition.streamRows({ email: 'example.com' }, actor, {
+      rowIds: [101, 102],
+    } as unknown as ExportRuntimeContext);
     const rowsWhere = render(mocks.rows.mock.calls[0][0].where);
     expect(rowsWhere.sql).toContain('"users"."id" in');
     expect(rowsWhere.params).toEqual(expect.arrayContaining(['%example.com%', 101, 102]));

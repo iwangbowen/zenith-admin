@@ -77,9 +77,7 @@ export function buildColumnMeta(
   if (column.fk !== undefined) {
     items.push({
       label: '外键',
-      value: column.fk
-        ? `${column.fk.schema}.${column.fk.table}(${column.fk.columns.join(', ')})`
-        : '无',
+      value: column.fk ? `${column.fk.schema}.${column.fk.table}(${column.fk.columns.join(', ')})` : '无',
     });
   }
   if (column.generated) items.push({ label: '生成列', value: '是' });
@@ -241,9 +239,10 @@ export function buildDetailContent(value: unknown, isJsonColumn: boolean): Detai
   }
   if (typeof value === 'string') {
     const trimmed = value.trim();
-    const looksLikeJson = isJsonColumn
-      || ((trimmed.startsWith('{') && trimmed.endsWith('}'))
-        || (trimmed.startsWith('[') && trimmed.endsWith(']')));
+    const looksLikeJson =
+      isJsonColumn ||
+      (trimmed.startsWith('{') && trimmed.endsWith('}')) ||
+      (trimmed.startsWith('[') && trimmed.endsWith(']'));
     if (looksLikeJson) {
       try {
         return {
@@ -266,8 +265,18 @@ export function buildDetailContent(value: unknown, isJsonColumn: boolean): Detai
 /** 单元格详情 Drawer：只读查看 + 整行转置视图 */
 export function CellDetailDrawer(props: CellDetailDrawerProps) {
   const {
-    visible, onClose, columns, row, rowNumber, columnName,
-    defaults, onNavigateRow, canPreviousRow = false, canNextRow = false, loadFullValue, previewColumns,
+    visible,
+    onClose,
+    columns,
+    row,
+    rowNumber,
+    columnName,
+    defaults,
+    onNavigateRow,
+    canPreviousRow = false,
+    canNextRow = false,
+    loadFullValue,
+    previewColumns,
   } = props;
   const { isDark } = useThemeController();
   const [activeTab, setActiveTab] = useState<string>('cell');
@@ -294,11 +303,13 @@ export function CellDetailDrawer(props: CellDetailDrawerProps) {
     if (!visible || !activeColumn || !isPreview || !loadFullValue || full) return;
     const controller = new AbortController();
     setLoadError('');
-    void loadFullValue(activeColumn, controller.signal).then((value) => {
-      if (!controller.signal.aborted) setFullValue({ row, column: activeColumn, value });
-    }).catch((error: unknown) => {
-      if (!controller.signal.aborted) setLoadError(error instanceof Error ? error.message : '完整值加载失败');
-    });
+    void loadFullValue(activeColumn, controller.signal)
+      .then((value) => {
+        if (!controller.signal.aborted) setFullValue({ row, column: activeColumn, value });
+      })
+      .catch((error: unknown) => {
+        if (!controller.signal.aborted) setLoadError(error instanceof Error ? error.message : '完整值加载失败');
+      });
     return () => controller.abort();
   }, [visible, activeColumn, isPreview, loadFullValue, full, retry, row]);
   const isJsonColumn = columnKind(column?.dataType) === 'json';
@@ -320,14 +331,22 @@ export function CellDetailDrawer(props: CellDetailDrawerProps) {
     else Toast.warning('复制失败');
   };
 
-  const titleText = rowNumber !== null
-    ? (activeColumn ? `第 ${rowNumber} 行 · ${activeColumn}` : `第 ${rowNumber} 行`)
-    : activeColumn ?? '单元格详情';
+  const titleText =
+    rowNumber !== null
+      ? activeColumn
+        ? `第 ${rowNumber} 行 · ${activeColumn}`
+        : `第 ${rowNumber} 行`
+      : (activeColumn ?? '单元格详情');
 
   const titleNode = (
-    <div style={{
-      display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingRight: 8,
-    }}
+    <div
+      style={{
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: 8,
+        paddingRight: 8,
+      }}
     >
       <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
         {titleText}
@@ -362,25 +381,20 @@ export function CellDetailDrawer(props: CellDetailDrawerProps) {
   );
 
   return (
-    <SideSheet
-      visible={visible}
-      onCancel={onClose}
-      width={560}
-      title={titleNode}
-      placement="right"
-    >
+    <SideSheet visible={visible} onCancel={onClose} width={560} title={titleNode} placement="right">
       <Tabs collapsible="auto" activeKey={activeTab} onChange={setActiveTab} type="line" size="small">
         <TabPane tab="单元格" itemKey="cell">
           {metaItems.length > 0 && (
-            <div style={{
-              display: 'flex',
-              flexWrap: 'wrap',
-              gap: '4px 12px',
-              marginBottom: 8,
-              fontSize: 12,
-              color: 'var(--semi-color-text-2)',
-              lineHeight: '18px',
-            }}
+            <div
+              style={{
+                display: 'flex',
+                flexWrap: 'wrap',
+                gap: '4px 12px',
+                marginBottom: 8,
+                fontSize: 12,
+                color: 'var(--semi-color-text-2)',
+                lineHeight: '18px',
+              }}
             >
               {metaItems.map((item) => (
                 <span key={item.label} style={{ maxWidth: '100%', wordBreak: 'break-word' }}>
@@ -393,7 +407,9 @@ export function CellDetailDrawer(props: CellDetailDrawerProps) {
           <div className="dg-detail-meta">
             {isPreview && !full && <span>{loadError || '正在加载完整值…'}</span>}
             {isPreview && !full && loadError && (
-              <Button size="small" onClick={() => setRetry((attempt) => attempt + 1)}>重新加载</Button>
+              <Button size="small" onClick={() => setRetry((attempt) => attempt + 1)}>
+                重新加载
+              </Button>
             )}
             {showJsonToggle && (
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
@@ -424,12 +440,23 @@ export function CellDetailDrawer(props: CellDetailDrawerProps) {
               title="复制当前显示内容"
               disabled={isPreview && !full}
               onClick={() => void handleCopy()}
-            >复制</Button>
+            >
+              复制
+            </Button>
           </div>
           {detail.isNull ? (
-            <div className="dg-empty"><span className="dg-null">NULL</span></div>
+            <div className="dg-empty">
+              <span className="dg-null">NULL</span>
+            </div>
           ) : (
-            <div style={{ height: 'calc(100vh - 260px)', border: '1px solid var(--semi-color-border)', borderRadius: 'var(--semi-border-radius-small)', overflow: 'hidden' }}>
+            <div
+              style={{
+                height: 'calc(100vh - 260px)',
+                border: '1px solid var(--semi-color-border)',
+                borderRadius: 'var(--semi-border-radius-small)',
+                overflow: 'hidden',
+              }}
+            >
               <Editor
                 value={displayText}
                 language={detail.language}
@@ -449,43 +476,47 @@ export function CellDetailDrawer(props: CellDetailDrawerProps) {
         </TabPane>
         <TabPane tab="整行（转置）" itemKey="row">
           <div style={{ maxHeight: 'calc(100vh - 180px)', overflow: 'auto' }}>
-            {row && columns.map((c) => {
-              const v = row[c.name];
-              const kind = columnDisplayKind(c);
-              const text = displayValue(v, kind);
-              const isActive = c.name === activeColumn;
-              return (
-                <div
-                  key={c.name}
-                  className={`dg-transpose-row${isActive ? ' dg-transpose-row--active' : ''}`}
-                >
-                  <span className="dg-transpose-key" title={c.name}>{c.name}</span>
-                  <span className="dg-transpose-type">{c.dataType ?? ''}</span>
-                  <span
-                    className="dg-transpose-value"
-                    role="button"
-                    tabIndex={0}
-                    title="点击在「单元格」页查看"
-                    onClick={() => {
-                      setActiveColumn(c.name);
-                      setActiveTab('cell');
-                      setJsonView('formatted');
-                    }}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
+            {row &&
+              columns.map((c) => {
+                const v = row[c.name];
+                const kind = columnDisplayKind(c);
+                const text = displayValue(v, kind);
+                const isActive = c.name === activeColumn;
+                return (
+                  <div key={c.name} className={`dg-transpose-row${isActive ? ' dg-transpose-row--active' : ''}`}>
+                    <span className="dg-transpose-key" title={c.name}>
+                      {c.name}
+                    </span>
+                    <span className="dg-transpose-type">{c.dataType ?? ''}</span>
+                    <span
+                      className="dg-transpose-value"
+                      role="button"
+                      tabIndex={0}
+                      title="点击在「单元格」页查看"
+                      onClick={() => {
                         setActiveColumn(c.name);
                         setActiveTab('cell');
                         setJsonView('formatted');
-                      }
-                    }}
-                  >
-                    {v === null || v === undefined
-                      ? <span className="dg-null">NULL</span>
-                      : (text.length > 300 ? text.slice(0, 300) + '…' : text)}
-                  </span>
-                </div>
-              );
-            })}
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          setActiveColumn(c.name);
+                          setActiveTab('cell');
+                          setJsonView('formatted');
+                        }
+                      }}
+                    >
+                      {v === null || v === undefined ? (
+                        <span className="dg-null">NULL</span>
+                      ) : text.length > 300 ? (
+                        text.slice(0, 300) + '…'
+                      ) : (
+                        text
+                      )}
+                    </span>
+                  </div>
+                );
+              })}
           </div>
         </TabPane>
       </Tabs>

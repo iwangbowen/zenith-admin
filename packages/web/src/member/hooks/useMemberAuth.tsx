@@ -1,7 +1,12 @@
 import { createContext, useContext, useState, useEffect, useCallback, useMemo, type ReactNode } from 'react';
 import { MEMBER_TOKEN_KEY, MEMBER_REFRESH_TOKEN_KEY } from '@zenith/shared/core';
 import type { ApiResponse, BodyOf } from '@zenith/shared/core';
-import { memberAuthContract, type Member, type MemberLoginResult, type MemberLoginResponse } from '@zenith/shared/member';
+import {
+  memberAuthContract,
+  type Member,
+  type MemberLoginResult,
+  type MemberLoginResponse,
+} from '@zenith/shared/member';
 import { apiRaw } from '@/lib/contract-query';
 import { getPreciseOs } from '@/utils/client-os';
 import { trackerPrepareLogout } from '@/lib/tracker-boot';
@@ -76,27 +81,44 @@ export function MemberAuthProvider({ children }: Readonly<{ children: ReactNode 
   }, [fetchMember, updateState]);
 
   /** 登录 / 注册成功后的统一落地：持久化双 token 并切换为已登录态 */
-  const applyLoginResult = useCallback((result: MemberLoginResult) => {
-    localStorage.setItem(MEMBER_TOKEN_KEY, result.token.accessToken);
-    localStorage.setItem(MEMBER_REFRESH_TOKEN_KEY, result.token.refreshToken);
-    updateState({ member: result.member, loading: false });
-  }, [updateState]);
+  const applyLoginResult = useCallback(
+    (result: MemberLoginResult) => {
+      localStorage.setItem(MEMBER_TOKEN_KEY, result.token.accessToken);
+      localStorage.setItem(MEMBER_REFRESH_TOKEN_KEY, result.token.refreshToken);
+      updateState({ member: result.member, loading: false });
+    },
+    [updateState],
+  );
 
-  const login = useCallback(async (params: MemberLoginParams) => {
-    // 直接消费响应包络：code / message 决定登录页的错误提示分支，不走 api() 解包
-    // 精确 OS 自报（Win11 等 UA 冻结的系统）；拿不到时服务端回退 UA 解析
-    const os = await getPreciseOs();
-    const res = await apiRaw(memberAuthContract.login, { body: { ...params, ...(os === undefined ? {} : { os }) } }, { client: memberRequest, silent: true, skipAuth: true });
-    // 失败防护命中的响应是验证码挑战（不是登录成功）：交给调用方展示验证码后重新提交
-    if (res.code === 0 && !('captchaRequired' in res.data)) applyLoginResult(res.data);
-    return res;
-  }, [applyLoginResult]);
+  const login = useCallback(
+    async (params: MemberLoginParams) => {
+      // 直接消费响应包络：code / message 决定登录页的错误提示分支，不走 api() 解包
+      // 精确 OS 自报（Win11 等 UA 冻结的系统）；拿不到时服务端回退 UA 解析
+      const os = await getPreciseOs();
+      const res = await apiRaw(
+        memberAuthContract.login,
+        { body: { ...params, ...(os === undefined ? {} : { os }) } },
+        { client: memberRequest, silent: true, skipAuth: true },
+      );
+      // 失败防护命中的响应是验证码挑战（不是登录成功）：交给调用方展示验证码后重新提交
+      if (res.code === 0 && !('captchaRequired' in res.data)) applyLoginResult(res.data);
+      return res;
+    },
+    [applyLoginResult],
+  );
 
-  const register = useCallback(async (params: MemberRegisterParams) => {
-    const res = await apiRaw(memberAuthContract.register, { body: params }, { client: memberRequest, silent: true, skipAuth: true });
-    if (res.code === 0) applyLoginResult(res.data);
-    return res;
-  }, [applyLoginResult]);
+  const register = useCallback(
+    async (params: MemberRegisterParams) => {
+      const res = await apiRaw(
+        memberAuthContract.register,
+        { body: params },
+        { client: memberRequest, silent: true, skipAuth: true },
+      );
+      if (res.code === 0) applyLoginResult(res.data);
+      return res;
+    },
+    [applyLoginResult],
+  );
 
   const logout = useCallback(() => {
     // 请求构造会在本行同步读取当前 token，随后再清理本地身份。
@@ -109,9 +131,12 @@ export function MemberAuthProvider({ children }: Readonly<{ children: ReactNode 
     updateState({ member: null, loading: false });
   }, [updateState]);
 
-  const updateMember = useCallback((member: Member) => {
-    updateState({ ...memberAuthSnapshot, member });
-  }, [updateState]);
+  const updateMember = useCallback(
+    (member: Member) => {
+      updateState({ ...memberAuthSnapshot, member });
+    },
+    [updateState],
+  );
 
   // 稳定引用：避免 Provider 每次渲染都生成新 value 导致所有消费组件级联重渲染
   const value = useMemo(
@@ -119,11 +144,7 @@ export function MemberAuthProvider({ children }: Readonly<{ children: ReactNode 
     [state, login, register, logout, fetchMember, updateMember],
   );
 
-  return (
-    <MemberAuthContext.Provider value={value}>
-      {children}
-    </MemberAuthContext.Provider>
-  );
+  return <MemberAuthContext.Provider value={value}>{children}</MemberAuthContext.Provider>;
 }
 
 // oxlint-disable-next-line react/only-export-components

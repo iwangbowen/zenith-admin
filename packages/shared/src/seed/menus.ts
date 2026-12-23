@@ -32,28 +32,33 @@ export { SEED_DATE };
  * 操作权限只存在于各域 permissions.ts 和权限目录；菜单种子不生成任何权限挂载节点。
  * 数组顺序决定菜单落库顺序。
  */
-export const SEED_MENUS: Menu[] = applyMenuFeatureKeys(expandPagePermissions([
-  ...SEED_MENUS_COMMON,
-  ...SEED_MENUS_SYSTEM,
-  ...SEED_MENUS_SETTINGS,
-  ...SEED_MENUS_ALERTS,
-  ...SEED_MENUS_AI,
-  ...SEED_MENUS_WORKFLOW,
-  ...SEED_MENUS_MESSAGING,
-  ...SEED_MENUS_RULES,
-  ...SEED_MENUS_ANALYTICS,
-  ...SEED_MENUS_PAYMENT,
-  ...SEED_MENUS_MEMBER,
-  ...SEED_MENUS_MP,
-  ...SEED_MENUS_BIZ,
-  ...SEED_MENUS_REPORT,
-  ...SEED_MENUS_OPEN_PLATFORM,
-  ...SEED_MENUS_CMS,
-  ...SEED_MENUS_WIKI,
-  ...SEED_MENUS_GROWTH,
-  ...SEED_MENUS_IOT,
-  ...SEED_MENUS_DRIVE,
-], ALL_PERMISSIONS));
+export const SEED_MENUS: Menu[] = applyMenuFeatureKeys(
+  expandPagePermissions(
+    [
+      ...SEED_MENUS_COMMON,
+      ...SEED_MENUS_SYSTEM,
+      ...SEED_MENUS_SETTINGS,
+      ...SEED_MENUS_ALERTS,
+      ...SEED_MENUS_AI,
+      ...SEED_MENUS_WORKFLOW,
+      ...SEED_MENUS_MESSAGING,
+      ...SEED_MENUS_RULES,
+      ...SEED_MENUS_ANALYTICS,
+      ...SEED_MENUS_PAYMENT,
+      ...SEED_MENUS_MEMBER,
+      ...SEED_MENUS_MP,
+      ...SEED_MENUS_BIZ,
+      ...SEED_MENUS_REPORT,
+      ...SEED_MENUS_OPEN_PLATFORM,
+      ...SEED_MENUS_CMS,
+      ...SEED_MENUS_WIKI,
+      ...SEED_MENUS_GROWTH,
+      ...SEED_MENUS_IOT,
+      ...SEED_MENUS_DRIVE,
+    ],
+    ALL_PERMISSIONS,
+  ),
+);
 
 /**
  * 把页面读权限写入页面节点。
@@ -63,7 +68,7 @@ export const SEED_MENUS: Menu[] = applyMenuFeatureKeys(expandPagePermissions([
  * - 页面按 `name` 匹配 `page-permissions.ts`，注册表引用了不存在的页面在构造期抛错。
  */
 export function expandPagePermissions(pages: Menu[], registry: Readonly<Record<string, PermissionMeta>>): Menu[] {
-  const pageByName = new Map(pages.flatMap(page => page.name ? [[page.name, page] as const] : []));
+  const pageByName = new Map(pages.flatMap((page) => (page.name ? [[page.name, page] as const] : [])));
   const pageReadCodes = new Map<number, string>();
   for (const page of pages) {
     if (!page.name) continue;
@@ -71,20 +76,20 @@ export function expandPagePermissions(pages: Menu[], registry: Readonly<Record<s
     if (!code) continue;
     const meta = registry[code];
     if (!meta) throw new Error(`页面 ${page.name} 的读权限 ${code} 未在权限注册表登记`);
-    const menuNames = typeof meta.menu === 'string' ? [meta.menu] : meta.menu ?? [];
+    const menuNames = typeof meta.menu === 'string' ? [meta.menu] : (meta.menu ?? []);
     if (!menuNames.includes(page.name)) throw new Error(`页面 ${page.name} 的读权限 ${code} 未声明绑定该页面`);
     pageReadCodes.set(page.id, code);
   }
   // 操作权限不生成节点，但仍校验注册表绑定的页面存在且不是目录，避免种子静默丢权限。
   for (const [code, meta] of Object.entries(registry)) {
-    const menuNames = typeof meta.menu === 'string' ? [meta.menu] : meta.menu ?? [];
+    const menuNames = typeof meta.menu === 'string' ? [meta.menu] : (meta.menu ?? []);
     for (const name of menuNames) {
       const page = pageByName.get(name);
       if (!page) throw new Error(`权限码 ${code} 引用了不存在的菜单页面 ${name}`);
       if (page.type !== 'menu') throw new Error(`权限码 ${code} 只能绑定页面菜单，当前绑定到 ${name}（${page.type}）`);
     }
   }
-  return pages.map(page => pageReadCodes.has(page.id) ? { ...page, permission: pageReadCodes.get(page.id) } : page);
+  return pages.map((page) => (pageReadCodes.has(page.id) ? { ...page, permission: pageReadCodes.get(page.id) } : page));
 }
 
 // ─── 菜单派生工具（基于 SEED_MENUS 结构化推导，避免硬编码 ID 漂移）───────────────
@@ -108,14 +113,17 @@ export function collectMenuSubtreeIds(rootId: number): number[] {
 }
 
 /** 为初始角色选择操作能力。所选页面自身的读能力随页面生效。 */
-export function explicitPermissionCodesForPageIds(pageIds: readonly number[], excluded: readonly string[] = []): string[] {
-  const pages = SEED_MENUS.filter(menu => menu.type === 'menu' && pageIds.includes(menu.id));
-  const pageNames = new Set(pages.map(menu => menu.name));
-  const excludedSet = new Set([...excluded, ...pages.flatMap(page => page.permission ?? [])]);
+export function explicitPermissionCodesForPageIds(
+  pageIds: readonly number[],
+  excluded: readonly string[] = [],
+): string[] {
+  const pages = SEED_MENUS.filter((menu) => menu.type === 'menu' && pageIds.includes(menu.id));
+  const pageNames = new Set(pages.map((menu) => menu.name));
+  const excludedSet = new Set([...excluded, ...pages.flatMap((page) => page.permission ?? [])]);
   return Object.entries(ALL_PERMISSIONS).flatMap(([code, meta]) => {
     if (excludedSet.has(code)) return [];
-    const menuNames = typeof meta.menu === 'string' ? [meta.menu] : meta.menu ?? [];
-    return menuNames.some(name => pageNames.has(name)) ? [code] : [];
+    const menuNames = typeof meta.menu === 'string' ? [meta.menu] : (meta.menu ?? []);
+    return menuNames.some((name) => pageNames.has(name)) ? [code] : [];
   });
 }
 

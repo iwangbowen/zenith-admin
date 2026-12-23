@@ -1,8 +1,6 @@
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import {
-  CMS_STATIC_ROOT, pathToStaticFile, resolveStaticFile, siteStaticDir,
-} from './cms-static-path';
+import { CMS_STATIC_ROOT, pathToStaticFile, resolveStaticFile, siteStaticDir } from './cms-static-path';
 
 describe('CMS static path containment', () => {
   it('resolves valid site files strictly below CMS_STATIC_ROOT', () => {
@@ -23,9 +21,8 @@ describe('CMS static path containment', () => {
     expect(resolveStaticFile('main-site', payload)).toBeNull();
   });
 
-  it.each(['..', '.', '../site', 'site/name', 'site\\name'])(
-    'rejects unsafe site code %s',
-    (code) => expect(() => siteStaticDir(code)).toThrow(),
+  it.each(['..', '.', '../site', 'site/name', 'site\\name'])('rejects unsafe site code %s', (code) =>
+    expect(() => siteStaticDir(code)).toThrow(),
   );
 
   it('maps directory paths to index.html', () => {

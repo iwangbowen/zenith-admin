@@ -10,9 +10,12 @@ export function resolveReportWidgetQuery(
   const override = widgetQueries?.[widget.i] ?? {};
   if (widget.type !== 'table') return { limit: override.limit ?? limit };
   const configuredSize = widget.options?.pageSize;
-  const pageSize = override.pageSize ?? (typeof configuredSize === 'number' && configuredSize > 0 ? configuredSize : undefined);
+  const pageSize =
+    override.pageSize ?? (typeof configuredSize === 'number' && configuredSize > 0 ? configuredSize : undefined);
   return {
-    ...(pageSize !== undefined ? { page: override.page ?? 1, pageSize: Math.min(500, Math.max(1, Math.floor(pageSize))) } : { limit: override.limit ?? limit }),
+    ...(pageSize !== undefined
+      ? { page: override.page ?? 1, pageSize: Math.min(500, Math.max(1, Math.floor(pageSize))) }
+      : { limit: override.limit ?? limit }),
     sortField: override.sortField,
     sortOrder: override.sortOrder,
   };

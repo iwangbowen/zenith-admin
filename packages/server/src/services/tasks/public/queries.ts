@@ -22,7 +22,14 @@ function buildAsyncTaskWhere(query: AsyncTaskListFilter, scope: SQL, creator?: S
     query.taskTypes ? inArray(asyncTasks.taskType, query.taskTypes) : undefined,
     asyncTaskStatusCondition(query.status),
     keywordCondition(query.keyword, [asyncTasks.title, asyncTasks.taskType], 'ilike'),
-    keywordCondition(query.content, [sql`(${asyncTasks.payload} - 'configurationCapture' - 'configurationCaptures')::text`, sql`${asyncTasks.result}::text`], 'ilike'),
+    keywordCondition(
+      query.content,
+      [
+        sql`(${asyncTasks.payload} - 'configurationCapture' - 'configurationCaptures')::text`,
+        sql`${asyncTasks.result}::text`,
+      ],
+      'ilike',
+    ),
     ...dateRangeConditions(asyncTasks.createdAt, query.startTime, query.endTime),
     scope,
     creator,
@@ -31,11 +38,16 @@ function buildAsyncTaskWhere(query: AsyncTaskListFilter, scope: SQL, creator?: S
 
 /** 提交人筛选：先按用户名/昵称匹配用户，再按 createdBy 过滤；无匹配返回 null（调用方直接返回空列表） */
 async function creatorCondition(createdBy: string): Promise<SQL | null> {
-  const matched = await db.select({ id: users.id }).from(users)
+  const matched = await db
+    .select({ id: users.id })
+    .from(users)
     .where(keywordCondition(createdBy, [users.username, users.nickname], 'ilike'))
     .limit(500);
   if (matched.length === 0) return null;
-  return inArray(asyncTasks.createdBy, matched.map((row) => row.id));
+  return inArray(
+    asyncTasks.createdBy,
+    matched.map((row) => row.id),
+  );
 }
 
 async function queryTasks(
@@ -52,9 +64,18 @@ async function queryTasks(
     page,
     pageSize,
     count: () => db.$count(asyncTasks, where),
-    rows: () => withPagination(db.select(asyncTaskWithCreator).from(asyncTasks)
-      .leftJoin(users, eq(users.id, asyncTasks.createdBy))
-      .where(where).orderBy(...orderBy).$dynamic(), page, pageSize),
+    rows: () =>
+      withPagination(
+        db
+          .select(asyncTaskWithCreator)
+          .from(asyncTasks)
+          .leftJoin(users, eq(users.id, asyncTasks.createdBy))
+          .where(where)
+          .orderBy(...orderBy)
+          .$dynamic(),
+        page,
+        pageSize,
+      ),
     map: mapAsyncTask,
   });
 }

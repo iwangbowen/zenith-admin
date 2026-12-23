@@ -50,7 +50,7 @@ import { formatDateTime, formatNullableDateTime } from '../../lib/datetime';
 import { defineCrudService } from '../../lib/crud-service';
 import { entityMapper } from '../../lib/entity-map';
 import type { JobSourceRawSummary } from '../../lib/job-monitor/registry';
-import { localDate, localDayStart, localTime } from "../../lib/datetime-sql";
+import { localDate, localDayStart, localTime } from '../../lib/datetime-sql';
 import { parseCronExpression } from '../../lib/lazy-cron-parser';
 
 export const mapCronJob = entityMapper(cronJobSchema);
@@ -111,7 +111,8 @@ export const cronJobService = defineCrudService(cronJobContract, {
   },
   update: {
     before: (data) => {
-      if (data.cronExpression && !validateCronExpression(data.cronExpression)) throw new HTTPException(400, { message: 'Cron 表达式无效' });
+      if (data.cronExpression && !validateCronExpression(data.cronExpression))
+        throw new HTTPException(400, { message: 'Cron 表达式无效' });
     },
     after: async (_entity, row) => {
       if (row.status === 'enabled') await scheduleJob(row);
@@ -125,7 +126,13 @@ export const cronJobService = defineCrudService(cronJobContract, {
   },
 });
 
-export const { list: listCronJobs, get: getCronJob, create: createCronJob, update: updateCronJob, remove: deleteCronJob } = cronJobService;
+export const {
+  list: listCronJobs,
+  get: getCronJob,
+  create: createCronJob,
+  update: updateCronJob,
+  remove: deleteCronJob,
+} = cronJobService;
 
 export async function getCronJobBeforeAudit(id: number) {
   const [row] = await db.select().from(cronJobs).where(eq(cronJobs.id, id)).limit(1);
@@ -162,7 +169,10 @@ export async function listAllCronJobLogs(q: QueryOutputOf<typeof cronJobContract
     table: cronJobLogs,
     where,
     orderBy: q.sortBy
-      ? [sql`${q.sortOrder === 'asc' ? asc(cronJobLogs[q.sortBy]) : desc(cronJobLogs[q.sortBy])} nulls last`, desc(cronJobLogs.id)]
+      ? [
+          sql`${q.sortOrder === 'asc' ? asc(cronJobLogs[q.sortBy]) : desc(cronJobLogs[q.sortBy])} nulls last`,
+          desc(cronJobLogs.id),
+        ]
       : [desc(cronJobLogs.startedAt), desc(cronJobLogs.id)],
     map: mapLog,
   });
@@ -174,7 +184,17 @@ export async function listCronJobLogs(jobId: number, q: QueryOutputOf<typeof cro
     page,
     pageSize,
     count: () => db.$count(cronJobLogs, eq(cronJobLogs.jobId, jobId)),
-    rows: () => withPagination(db.select().from(cronJobLogs).where(eq(cronJobLogs.jobId, jobId)).orderBy(desc(cronJobLogs.startedAt)).$dynamic(), page, pageSize),
+    rows: () =>
+      withPagination(
+        db
+          .select()
+          .from(cronJobLogs)
+          .where(eq(cronJobLogs.jobId, jobId))
+          .orderBy(desc(cronJobLogs.startedAt))
+          .$dynamic(),
+        page,
+        pageSize,
+      ),
     map: mapLog,
   });
 }
@@ -203,7 +223,6 @@ export async function clearCronJobLogs(days: number, jobId?: number) {
   return deleteLogRows(cronJobLogs, where);
 }
 
-
 // ─── 执行概览统计 ────────────────────────────────────────────────────────────
 
 const RECENT_RESULTS_LIMIT = 20;
@@ -214,20 +233,33 @@ const RUNNING_STATUS: CronRunStatus = 'running';
 const SCHEDULER_WARNINGS_LIMIT = 20;
 
 /** 节点心跳 metadata.warnings 的形状校验（jsonb，来源不可信） */
-function readNodeWarnings(metadata: Record<string, unknown> | null): Array<{ type: string; message: string; at: string }> {
+function readNodeWarnings(
+  metadata: Record<string, unknown> | null,
+): Array<{ type: string; message: string; at: string }> {
   const raw = metadata?.warnings;
   if (!Array.isArray(raw)) return [];
-  return raw.filter((w): w is { type: string; message: string; at: string } => (
-    typeof w === 'object' && w !== null
-    && typeof (w as { type?: unknown }).type === 'string'
-    && typeof (w as { message?: unknown }).message === 'string'
-    && typeof (w as { at?: unknown }).at === 'string'
-  ));
+  return raw.filter(
+    (w): w is { type: string; message: string; at: string } =>
+      typeof w === 'object' &&
+      w !== null &&
+      typeof (w as { type?: unknown }).type === 'string' &&
+      typeof (w as { message?: unknown }).message === 'string' &&
+      typeof (w as { at?: unknown }).at === 'string',
+  );
 }
 
 type JobRow = Pick<
   typeof cronJobs.$inferSelect,
-  'id' | 'name' | 'handler' | 'cronExpression' | 'status' | 'monitorTimeout' | 'lastRunAt' | 'lastRunStatus' | 'createdAt' | 'updatedAt'
+  | 'id'
+  | 'name'
+  | 'handler'
+  | 'cronExpression'
+  | 'status'
+  | 'monitorTimeout'
+  | 'lastRunAt'
+  | 'lastRunStatus'
+  | 'createdAt'
+  | 'updatedAt'
 >;
 
 /** APP_TIME_ZONE「n 天前」零点 */
@@ -245,18 +277,23 @@ const failureMessage = cronJobLogs.errorMessage;
 
 /** 单个时间窗内的执行汇总（成功 / 失败 / 超时 / 运行中 / 重试 / 手动 / 平均 / P95 / 调度延迟） */
 async function runSummary(tx: DbTransaction, window: SQL | undefined): Promise<CronJobRunSummary> {
-  const [row] = await tx.select({
-    total: sql<number>`CAST(COUNT(*) AS int)`,
-    successCount: sql<number>`CAST(COUNT(*) FILTER (WHERE ${runStatus} = 'success') AS int)`,
-    failCount: sql<number>`CAST(COUNT(*) FILTER (WHERE ${runStatus} = 'fail') AS int)`,
-    timeoutCount: sql<number>`CAST(COUNT(*) FILTER (WHERE ${runStatus} = 'timeout') AS int)`,
-    runningCount: sql<number>`CAST(COUNT(*) FILTER (WHERE ${runStatus} = 'running') AS int)`,
-    retryCount: sql<number>`CAST(COUNT(*) FILTER (WHERE ${runTrigger} = 'retry') AS int)`,
-    manualCount: sql<number>`CAST(COUNT(*) FILTER (WHERE ${runTrigger} = 'manual') AS int)`,
-    avgDurationMs: sql<number | null>`CAST(ROUND(AVG(${durationMs})) AS int)`,
-    p95DurationMs: sql<number | null>`CAST(ROUND(PERCENTILE_CONT(0.95) WITHIN GROUP (ORDER BY ${durationMs}) FILTER (WHERE ${durationMs} IS NOT NULL)) AS int)`,
-    avgLatencyMs: sql<number | null>`CAST(ROUND(AVG(${latencyMs}) FILTER (WHERE ${latencyMs} >= 0)) AS int)`,
-  }).from(cronJobLogs).where(window);
+  const [row] = await tx
+    .select({
+      total: sql<number>`CAST(COUNT(*) AS int)`,
+      successCount: sql<number>`CAST(COUNT(*) FILTER (WHERE ${runStatus} = 'success') AS int)`,
+      failCount: sql<number>`CAST(COUNT(*) FILTER (WHERE ${runStatus} = 'fail') AS int)`,
+      timeoutCount: sql<number>`CAST(COUNT(*) FILTER (WHERE ${runStatus} = 'timeout') AS int)`,
+      runningCount: sql<number>`CAST(COUNT(*) FILTER (WHERE ${runStatus} = 'running') AS int)`,
+      retryCount: sql<number>`CAST(COUNT(*) FILTER (WHERE ${runTrigger} = 'retry') AS int)`,
+      manualCount: sql<number>`CAST(COUNT(*) FILTER (WHERE ${runTrigger} = 'manual') AS int)`,
+      avgDurationMs: sql<number | null>`CAST(ROUND(AVG(${durationMs})) AS int)`,
+      p95DurationMs: sql<
+        number | null
+      >`CAST(ROUND(PERCENTILE_CONT(0.95) WITHIN GROUP (ORDER BY ${durationMs}) FILTER (WHERE ${durationMs} IS NOT NULL)) AS int)`,
+      avgLatencyMs: sql<number | null>`CAST(ROUND(AVG(${latencyMs}) FILTER (WHERE ${latencyMs} >= 0)) AS int)`,
+    })
+    .from(cronJobLogs)
+    .where(window);
   return {
     total: Number(row?.total ?? 0),
     successCount: Number(row?.successCount ?? 0),
@@ -278,7 +315,10 @@ function toNullableInt(value: number | string | null | undefined): number | null
 /** 与 pg-boss 同一口径：去掉秒位后按调度时区求值，否则「下次执行」会与实际触发对不上 */
 function parseCron(expression: string, currentDate?: Date) {
   try {
-    return parseCronExpression(toMinuteCron(expression), { tz: CRON_SCHEDULE_TZ, ...(currentDate ? { currentDate } : {}) });
+    return parseCronExpression(toMinuteCron(expression), {
+      tz: CRON_SCHEDULE_TZ,
+      ...(currentDate ? { currentDate } : {}),
+    });
   } catch {
     return null;
   }
@@ -287,7 +327,8 @@ function parseCron(expression: string, currentDate?: Date) {
 /** 每个启用任务在未来 24 小时内的下一次执行；日频次按相邻两次触发间隔估算，避免逐分钟任务迭代上千次 */
 function calcUpcomingRuns(jobs: JobRow[], now: Date): CronJobUpcomingRun[] {
   const deadline = now.getTime() + UPCOMING_WINDOW_MS;
-  const runs: Array<{ jobId: number; jobName: string; cronExpression: string; at: Date; runsPerDay: number | null }> = [];
+  const runs: Array<{ jobId: number; jobName: string; cronExpression: string; at: Date; runsPerDay: number | null }> =
+    [];
   for (const job of jobs) {
     if (job.status !== 'enabled') continue;
     const interval = parseCron(job.cronExpression, now);
@@ -312,7 +353,13 @@ function calcUpcomingRuns(jobs: JobRow[], now: Date): CronJobUpcomingRun[] {
   }
   return runs
     .sort((a, b) => a.at.getTime() - b.at.getTime())
-    .map((r) => ({ jobId: r.jobId, jobName: r.jobName, cronExpression: r.cronExpression, runAt: formatDateTime(r.at), runsPerDay: r.runsPerDay }));
+    .map((r) => ({
+      jobId: r.jobId,
+      jobName: r.jobName,
+      cronExpression: r.cronExpression,
+      runAt: formatDateTime(r.at),
+      runsPerDay: r.runsPerDay,
+    }));
 }
 
 /**
@@ -337,7 +384,10 @@ function detectMissedRun(job: JobRow, now: Date): Date | null {
 }
 
 export function stuckCronRunCondition(asOf = new Date()) {
-  return and(eq(cronJobLogs.status, 'running'), sql`${cronJobs.monitorTimeout} > 0 and ${cronJobLogs.startedAt} + ${cronJobs.monitorTimeout} * interval '1 second' < ${sql.param(asOf, cronJobLogs.startedAt)}`);
+  return and(
+    eq(cronJobLogs.status, 'running'),
+    sql`${cronJobs.monitorTimeout} > 0 and ${cronJobLogs.startedAt} + ${cronJobs.monitorTimeout} * interval '1 second' < ${sql.param(asOf, cronJobLogs.startedAt)}`,
+  );
 }
 
 /** 轻量监控读数；待执行请求由 pg-boss 来源统计，Cron 本域只检查运行和调度问题。 */
@@ -346,20 +396,37 @@ export async function getCronJobHealth(): Promise<JobSourceRawSummary> {
   const since = new Date(now.getTime() - 86_400_000);
   const hour = new Date(now.getTime() - 3_600_000);
   const [[row], jobs, recentRows] = await Promise.all([
-    db.select({
-      running: sql<number>`count(*) filter (where ${cronJobLogs.status} = 'running')::int`,
-      stuck: sql<number>`count(*) filter (where ${stuckCronRunCondition(now)})::int`,
-      failed24h: sql<number>`count(*) filter (where ${cronJobLogs.status} in ('fail', 'timeout') and ${cronJobLogs.endedAt} >= ${sql.param(since, cronJobLogs.startedAt)})::int`,
-      succeeded24h: sql<number>`count(*) filter (where ${cronJobLogs.status} = 'success' and ${cronJobLogs.endedAt} >= ${sql.param(since, cronJobLogs.startedAt)})::int`,
-      failed1h: sql<number>`count(*) filter (where ${cronJobLogs.status} in ('fail', 'timeout') and ${cronJobLogs.endedAt} >= ${sql.param(hour, cronJobLogs.startedAt)})::int`,
-    }).from(cronJobLogs).innerJoin(cronJobs, eq(cronJobs.id, cronJobLogs.jobId))
-      .where(or(eq(cronJobLogs.status, 'running'), and(inArray(cronJobLogs.status, ['success', 'fail', 'timeout']), gte(cronJobLogs.endedAt, since)))),
-    db.select({
-      id: cronJobs.id, name: cronJobs.name, handler: cronJobs.handler,
-      cronExpression: cronJobs.cronExpression, status: cronJobs.status,
-      monitorTimeout: cronJobs.monitorTimeout, lastRunAt: cronJobs.lastRunAt,
-      lastRunStatus: cronJobs.lastRunStatus, createdAt: cronJobs.createdAt, updatedAt: cronJobs.updatedAt,
-    }).from(cronJobs).where(eq(cronJobs.status, 'enabled')),
+    db
+      .select({
+        running: sql<number>`count(*) filter (where ${cronJobLogs.status} = 'running')::int`,
+        stuck: sql<number>`count(*) filter (where ${stuckCronRunCondition(now)})::int`,
+        failed24h: sql<number>`count(*) filter (where ${cronJobLogs.status} in ('fail', 'timeout') and ${cronJobLogs.endedAt} >= ${sql.param(since, cronJobLogs.startedAt)})::int`,
+        succeeded24h: sql<number>`count(*) filter (where ${cronJobLogs.status} = 'success' and ${cronJobLogs.endedAt} >= ${sql.param(since, cronJobLogs.startedAt)})::int`,
+        failed1h: sql<number>`count(*) filter (where ${cronJobLogs.status} in ('fail', 'timeout') and ${cronJobLogs.endedAt} >= ${sql.param(hour, cronJobLogs.startedAt)})::int`,
+      })
+      .from(cronJobLogs)
+      .innerJoin(cronJobs, eq(cronJobs.id, cronJobLogs.jobId))
+      .where(
+        or(
+          eq(cronJobLogs.status, 'running'),
+          and(inArray(cronJobLogs.status, ['success', 'fail', 'timeout']), gte(cronJobLogs.endedAt, since)),
+        ),
+      ),
+    db
+      .select({
+        id: cronJobs.id,
+        name: cronJobs.name,
+        handler: cronJobs.handler,
+        cronExpression: cronJobs.cronExpression,
+        status: cronJobs.status,
+        monitorTimeout: cronJobs.monitorTimeout,
+        lastRunAt: cronJobs.lastRunAt,
+        lastRunStatus: cronJobs.lastRunStatus,
+        createdAt: cronJobs.createdAt,
+        updatedAt: cronJobs.updatedAt,
+      })
+      .from(cronJobs)
+      .where(eq(cronJobs.status, 'enabled')),
     // 每任务仅探测最近 N 次，利用已有 (job_id, started_at) 索引，不扫描全部历史。
     db.execute<{ jobId: number; statuses: CronRunStatus[] }>(sql`
       select j.id as "jobId", array(
@@ -372,12 +439,21 @@ export async function getCronJobHealth(): Promise<JobSourceRawSummary> {
   const issues: JobSourceRawSummary['issues'] = [];
   for (const job of jobs) {
     const missedAt = detectMissedRun(job, now);
-    if (missedAt) issues.push({ level: 'warn', message: `${job.name} 应于 ${formatDateTime(missedAt)} 执行，至今无执行记录` });
+    if (missedAt)
+      issues.push({ level: 'warn', message: `${job.name} 应于 ${formatDateTime(missedAt)} 执行，至今无执行记录` });
     const consecutive = countConsecutiveFails([...(recentByJob.get(job.id) ?? [])].reverse());
-    if (consecutive >= CRON_HEALTH_RULES.consecutiveFailThreshold) issues.push({ level: 'critical', message: `${job.name} 连续失败 ${consecutive} 次` });
+    if (consecutive >= CRON_HEALTH_RULES.consecutiveFailThreshold)
+      issues.push({ level: 'critical', message: `${job.name} 连续失败 ${consecutive} 次` });
   }
   return {
-    counts: { pending: 0, running: row?.running ?? 0, stuck: row?.stuck ?? 0, dead: null, failed24h: row?.failed24h ?? 0, succeeded24h: row?.succeeded24h ?? 0 },
+    counts: {
+      pending: 0,
+      running: row?.running ?? 0,
+      stuck: row?.stuck ?? 0,
+      dead: null,
+      failed24h: row?.failed24h ?? 0,
+      succeeded24h: row?.succeeded24h ?? 0,
+    },
     oldestPendingAgeSec: null,
     failed1h: row?.failed1h ?? 0,
     issues,
@@ -386,17 +462,31 @@ export async function getCronJobHealth(): Promise<JobSourceRawSummary> {
 
 export async function listStuckCronRuns(limit: number): Promise<JobStuckItem[]> {
   const now = new Date();
-  const rows = await db.select({
-    id: cronJobLogs.id, jobName: cronJobLogs.jobName, status: cronJobLogs.status,
-    startedAt: cronJobLogs.startedAt, nodeId: cronJobLogs.nodeId, errorMessage: cronJobLogs.errorMessage,
-    monitorTimeout: cronJobs.monitorTimeout,
-  }).from(cronJobLogs).innerJoin(cronJobs, eq(cronJobs.id, cronJobLogs.jobId))
-    .where(stuckCronRunCondition(now)).orderBy(cronJobLogs.startedAt, cronJobLogs.id).limit(limit);
+  const rows = await db
+    .select({
+      id: cronJobLogs.id,
+      jobName: cronJobLogs.jobName,
+      status: cronJobLogs.status,
+      startedAt: cronJobLogs.startedAt,
+      nodeId: cronJobLogs.nodeId,
+      errorMessage: cronJobLogs.errorMessage,
+      monitorTimeout: cronJobs.monitorTimeout,
+    })
+    .from(cronJobLogs)
+    .innerJoin(cronJobs, eq(cronJobs.id, cronJobLogs.jobId))
+    .where(stuckCronRunCondition(now))
+    .orderBy(cronJobLogs.startedAt, cronJobLogs.id)
+    .limit(limit);
   return rows.map((row) => ({
-    source: 'cron-job', refId: String(row.id), title: row.jobName, status: row.status,
-    startedAt: formatDateTime(row.startedAt), lastSeenAt: formatDateTime(row.startedAt),
+    source: 'cron-job',
+    refId: String(row.id),
+    title: row.jobName,
+    status: row.status,
+    startedAt: formatDateTime(row.startedAt),
+    lastSeenAt: formatDateTime(row.startedAt),
     ageSec: Math.max(0, Math.floor((now.getTime() - row.startedAt.getTime()) / 1000)),
-    nodeId: row.nodeId, detail: row.errorMessage ?? `超过任务监控超时 ${row.monitorTimeout} 秒`,
+    nodeId: row.nodeId,
+    detail: row.errorMessage ?? `超过任务监控超时 ${row.monitorTimeout} 秒`,
     drillDown: { path: '/system/cron-jobs?tab=dashboard', label: '查看定时任务' },
   }));
 }
@@ -411,7 +501,13 @@ function buildAlerts(
   now: Date,
 ): CronJobAlert[] {
   const alerts: CronJobAlert[] = [];
-  const push = (type: CronJobAlert['type'], level: CronJobAlert['level'], job: JobRow, message: string, detail: string | null = null) => {
+  const push = (
+    type: CronJobAlert['type'],
+    level: CronJobAlert['level'],
+    job: JobRow,
+    message: string,
+    detail: string | null = null,
+  ) => {
     alerts.push({ type, level, jobId: job.id, jobName: job.name, message, detail });
   };
   const runningByJob = new Map<number, Date>();
@@ -426,40 +522,70 @@ function buildAlerts(
 
     const runningSince = runningByJob.get(job.id);
     if (runningSince && isCronRunningTimeout(runningSince.getTime(), now.getTime(), job.monitorTimeout)) {
-      push('running_timeout', 'danger', job,
+      push(
+        'running_timeout',
+        'danger',
+        job,
         `已运行 ${Math.round((now.getTime() - runningSince.getTime()) / 60_000)} 分钟，超过监控超时 ${job.monitorTimeout} 秒`,
-        `开始于 ${formatDateTime(runningSince)}`);
+        `开始于 ${formatDateTime(runningSince)}`,
+      );
     }
 
     if (stat.consecutiveFails >= CRON_HEALTH_RULES.consecutiveFailThreshold) {
       push('consecutive_fail', 'danger', job, `连续失败 ${stat.consecutiveFails} 次`, stat.lastError);
     } else if (isCronLowSuccessRate(stat.successRate, stat.runs)) {
-      push('low_success_rate', 'warning', job, `成功率仅 ${stat.successRate}%（失败 ${stat.failCount} · 超时 ${stat.timeoutCount} / ${stat.runs} 次）`, stat.lastError);
+      push(
+        'low_success_rate',
+        'warning',
+        job,
+        `成功率仅 ${stat.successRate}%（失败 ${stat.failCount} · 超时 ${stat.timeoutCount} / ${stat.runs} 次）`,
+        stat.lastError,
+      );
     }
 
     const missedAt = detectMissedRun(job, now);
     if (missedAt) {
-      push('missed_run', 'warning', job, `应于 ${formatDateTime(missedAt)} 执行，至今无执行记录`,
-        stat.lastRunAt ? `最近执行 ${stat.lastRunAt}` : '从未执行');
+      push(
+        'missed_run',
+        'warning',
+        job,
+        `应于 ${formatDateTime(missedAt)} 执行，至今无执行记录`,
+        stat.lastRunAt ? `最近执行 ${stat.lastRunAt}` : '从未执行',
+      );
     }
 
     if (isCronNearTimeout(stat.avgDurationMs, job.monitorTimeout)) {
-      push('near_timeout', 'warning', job,
-        `平均耗时 ${describeMs(stat.avgDurationMs)}，已达监控超时 ${job.monitorTimeout} 秒的 ${Math.round(((stat.avgDurationMs ?? 0) / 1000 / (job.monitorTimeout ?? 1)) * 100)}%，有超时风险`);
+      push(
+        'near_timeout',
+        'warning',
+        job,
+        `平均耗时 ${describeMs(stat.avgDurationMs)}，已达监控超时 ${job.monitorTimeout} 秒的 ${Math.round(((stat.avgDurationMs ?? 0) / 1000 / (job.monitorTimeout ?? 1)) * 100)}%，有超时风险`,
+      );
     }
 
     if (stat.runs >= CRON_HEALTH_RULES.successRateMinRuns && isCronSlowTail(stat.avgDurationMs, stat.p95DurationMs)) {
-      push('slow_tail', 'info', job,
-        `最慢 5% 的执行耗时约 ${describeMs(stat.p95DurationMs)}，是平均值 ${describeMs(stat.avgDurationMs)} 的 ${((stat.p95DurationMs ?? 0) / Math.max(stat.avgDurationMs ?? 1, 1)).toFixed(1)} 倍`);
+      push(
+        'slow_tail',
+        'info',
+        job,
+        `最慢 5% 的执行耗时约 ${describeMs(stat.p95DurationMs)}，是平均值 ${describeMs(stat.avgDurationMs)} 的 ${((stat.p95DurationMs ?? 0) / Math.max(stat.avgDurationMs ?? 1, 1)).toFixed(1)} 倍`,
+      );
     }
 
     if (job.status === 'enabled' && stat.totalRuns === 0 && !missedAt) {
-      push('never_run', 'info', job, CRON_ALERT_TYPE_LABELS.never_run,
-        stat.nextRunAt ? `下次执行 ${stat.nextRunAt}` : null);
+      push(
+        'never_run',
+        'info',
+        job,
+        CRON_ALERT_TYPE_LABELS.never_run,
+        stat.nextRunAt ? `下次执行 ${stat.nextRunAt}` : null,
+      );
     }
   }
 
-  return alerts.sort((a, b) => ALERT_LEVEL_ORDER[a.level] - ALERT_LEVEL_ORDER[b.level] || a.jobName.localeCompare(b.jobName));
+  return alerts.sort(
+    (a, b) => ALERT_LEVEL_ORDER[a.level] - ALERT_LEVEL_ORDER[b.level] || a.jobName.localeCompare(b.jobName),
+  );
 }
 
 interface PeriodWindows {
@@ -495,33 +621,48 @@ const jobColumns = {
  * 逐任务指标（概览任务表与单任务下钻共用）。
  * `jobId` 给定时只聚合该任务的日志，避免下钻时把全表重新扫一遍。
  */
-async function loadPerJobStats(tx: DbTransaction, windows: PeriodWindows, now: Date, jobId?: number): Promise<{ jobs: JobRow[]; perJob: CronJobStatsPerJob[] }> {
+async function loadPerJobStats(
+  tx: DbTransaction,
+  windows: PeriodWindows,
+  now: Date,
+  jobId?: number,
+): Promise<{ jobs: JobRow[]; perJob: CronJobStatsPerJob[] }> {
   const { inPeriod, inPrev, inToday } = windows;
   const jobCondition = jobId ? eq(cronJobLogs.jobId, jobId) : undefined;
-  const jobs: JobRow[] = await tx.select(jobColumns).from(cronJobs)
+  const jobs: JobRow[] = await tx
+    .select(jobColumns)
+    .from(cronJobs)
     .where(jobId ? eq(cronJobs.id, jobId) : undefined)
     .orderBy(cronJobs.id);
 
-  const perJobAggRows = await tx.select({
-    jobId: cronJobLogs.jobId,
-    totalRuns: sql<number>`CAST(COUNT(*) AS int)`,
-    runs: sql<number>`CAST(COUNT(*) FILTER (WHERE ${inPeriod}) AS int)`,
-    successCount: sql<number>`CAST(COUNT(*) FILTER (WHERE ${inPeriod} AND ${runStatus} = 'success') AS int)`,
-    failCount: sql<number>`CAST(COUNT(*) FILTER (WHERE ${inPeriod} AND ${runStatus} = 'fail') AS int)`,
-    timeoutCount: sql<number>`CAST(COUNT(*) FILTER (WHERE ${inPeriod} AND ${runStatus} = 'timeout') AS int)`,
-    retryCount: sql<number>`CAST(COUNT(*) FILTER (WHERE ${inPeriod} AND ${runTrigger} = 'retry') AS int)`,
-    avgLatencyMs: sql<number | null>`CAST(ROUND(AVG(${latencyMs}) FILTER (WHERE ${inPeriod} AND ${latencyMs} >= 0)) AS int)`,
-    avgDurationMs: sql<number | null>`CAST(ROUND(AVG(${durationMs}) FILTER (WHERE ${inPeriod})) AS int)`,
-    p95DurationMs: sql<number | null>`CAST(ROUND(PERCENTILE_CONT(0.95) WITHIN GROUP (ORDER BY ${durationMs}) FILTER (WHERE ${inPeriod} AND ${durationMs} IS NOT NULL)) AS int)`,
-    maxDurationMs: sql<number | null>`MAX(${durationMs}) FILTER (WHERE ${inPeriod})`,
-    prevRuns: sql<number>`CAST(COUNT(*) FILTER (WHERE ${inPrev}) AS int)`,
-    prevSuccessCount: sql<number>`CAST(COUNT(*) FILTER (WHERE ${inPrev} AND ${runStatus} = 'success') AS int)`,
-    prevAvgDurationMs: sql<number | null>`CAST(ROUND(AVG(${durationMs}) FILTER (WHERE ${inPrev})) AS int)`,
-    todayRuns: sql<number>`CAST(COUNT(*) FILTER (WHERE ${inToday}) AS int)`,
-    todayFailCount: sql<number>`CAST(COUNT(*) FILTER (WHERE ${inToday} AND ${runStatus} = 'fail') AS int)`,
-    lastSuccessAt: sql<Date | null>`MAX(${startedAt}) FILTER (WHERE ${runStatus} = 'success')`,
-    lastFailAt: sql<Date | null>`MAX(${startedAt}) FILTER (WHERE ${runStatus} IN ('fail', 'timeout'))`,
-  }).from(cronJobLogs).where(jobCondition).groupBy(cronJobLogs.jobId);
+  const perJobAggRows = await tx
+    .select({
+      jobId: cronJobLogs.jobId,
+      totalRuns: sql<number>`CAST(COUNT(*) AS int)`,
+      runs: sql<number>`CAST(COUNT(*) FILTER (WHERE ${inPeriod}) AS int)`,
+      successCount: sql<number>`CAST(COUNT(*) FILTER (WHERE ${inPeriod} AND ${runStatus} = 'success') AS int)`,
+      failCount: sql<number>`CAST(COUNT(*) FILTER (WHERE ${inPeriod} AND ${runStatus} = 'fail') AS int)`,
+      timeoutCount: sql<number>`CAST(COUNT(*) FILTER (WHERE ${inPeriod} AND ${runStatus} = 'timeout') AS int)`,
+      retryCount: sql<number>`CAST(COUNT(*) FILTER (WHERE ${inPeriod} AND ${runTrigger} = 'retry') AS int)`,
+      avgLatencyMs: sql<
+        number | null
+      >`CAST(ROUND(AVG(${latencyMs}) FILTER (WHERE ${inPeriod} AND ${latencyMs} >= 0)) AS int)`,
+      avgDurationMs: sql<number | null>`CAST(ROUND(AVG(${durationMs}) FILTER (WHERE ${inPeriod})) AS int)`,
+      p95DurationMs: sql<
+        number | null
+      >`CAST(ROUND(PERCENTILE_CONT(0.95) WITHIN GROUP (ORDER BY ${durationMs}) FILTER (WHERE ${inPeriod} AND ${durationMs} IS NOT NULL)) AS int)`,
+      maxDurationMs: sql<number | null>`MAX(${durationMs}) FILTER (WHERE ${inPeriod})`,
+      prevRuns: sql<number>`CAST(COUNT(*) FILTER (WHERE ${inPrev}) AS int)`,
+      prevSuccessCount: sql<number>`CAST(COUNT(*) FILTER (WHERE ${inPrev} AND ${runStatus} = 'success') AS int)`,
+      prevAvgDurationMs: sql<number | null>`CAST(ROUND(AVG(${durationMs}) FILTER (WHERE ${inPrev})) AS int)`,
+      todayRuns: sql<number>`CAST(COUNT(*) FILTER (WHERE ${inToday}) AS int)`,
+      todayFailCount: sql<number>`CAST(COUNT(*) FILTER (WHERE ${inToday} AND ${runStatus} = 'fail') AS int)`,
+      lastSuccessAt: sql<Date | null>`MAX(${startedAt}) FILTER (WHERE ${runStatus} = 'success')`,
+      lastFailAt: sql<Date | null>`MAX(${startedAt}) FILTER (WHERE ${runStatus} IN ('fail', 'timeout'))`,
+    })
+    .from(cronJobLogs)
+    .where(jobCondition)
+    .groupBy(cronJobLogs.jobId);
 
   // 每任务最近一次失败 / 超时的原因
   const lastErrorRows = await tx.execute<{ job_id: number; output: string | null }>(sql`
@@ -550,60 +691,70 @@ async function loadPerJobStats(tx: DbTransaction, windows: PeriodWindows, now: D
     recentMap.set(Number(row.job_id), list);
   }
 
-  const perJob: CronJobStatsPerJob[] = jobs.map((job) => {
-    const agg = aggMap.get(job.id);
-    const recent = recentMap.get(job.id) ?? [];
-    const recentResults = recent.map((r) => r.status);
-    const runs = Number(agg?.runs ?? 0);
-    const successCount = Number(agg?.successCount ?? 0);
-    const prevRuns = Number(agg?.prevRuns ?? 0);
-    const nextRun = job.status === 'enabled' ? parseCron(job.cronExpression, now) : null;
-    let nextRunAt: string | null = null;
-    if (nextRun) {
-      try {
-        nextRunAt = formatDateTime(nextRun.next().toDate());
-      } catch {
-        nextRunAt = null;
+  const perJob: CronJobStatsPerJob[] = jobs
+    .map((job) => {
+      const agg = aggMap.get(job.id);
+      const recent = recentMap.get(job.id) ?? [];
+      const recentResults = recent.map((r) => r.status);
+      const runs = Number(agg?.runs ?? 0);
+      const successCount = Number(agg?.successCount ?? 0);
+      const prevRuns = Number(agg?.prevRuns ?? 0);
+      const nextRun = job.status === 'enabled' ? parseCron(job.cronExpression, now) : null;
+      let nextRunAt: string | null = null;
+      if (nextRun) {
+        try {
+          nextRunAt = formatDateTime(nextRun.next().toDate());
+        } catch {
+          nextRunAt = null;
+        }
       }
-    }
-    return {
-      jobId: job.id,
-      jobName: job.name,
-      handler: job.handler,
-      enabled: job.status === 'enabled',
-      cronExpression: job.cronExpression,
-      monitorTimeout: job.monitorTimeout,
-      nextRunAt,
-      lastRunAt: formatNullableDateTime(job.lastRunAt),
-      lastRunStatus: job.lastRunStatus,
-      lastSuccessAt: formatNullableDateTime(agg?.lastSuccessAt ?? null),
-      lastFailAt: formatNullableDateTime(agg?.lastFailAt ?? null),
-      lastError: lastErrorMap.get(job.id) ?? null,
-      totalRuns: Number(agg?.totalRuns ?? 0),
-      runs,
-      successCount,
-      failCount: Number(agg?.failCount ?? 0),
-      timeoutCount: Number(agg?.timeoutCount ?? 0),
-      retryCount: Number(agg?.retryCount ?? 0),
-      successRate: cronSuccessRatePercent(successCount, runs),
-      prevSuccessRate: cronSuccessRatePercent(Number(agg?.prevSuccessCount ?? 0), prevRuns),
-      todayRuns: Number(agg?.todayRuns ?? 0),
-      todayFailCount: Number(agg?.todayFailCount ?? 0),
-      avgDurationMs: toNullableInt(agg?.avgDurationMs),
-      prevAvgDurationMs: toNullableInt(agg?.prevAvgDurationMs),
-      p95DurationMs: toNullableInt(agg?.p95DurationMs),
-      maxDurationMs: toNullableInt(agg?.maxDurationMs),
-      avgLatencyMs: toNullableInt(agg?.avgLatencyMs),
-      recentResults,
-      recentDurations: recent.map((r) => r.durationMs),
-      consecutiveFails: countConsecutiveFails(recentResults),
-    };
-  }).sort((a, b) => b.runs - a.runs || b.totalRuns - a.totalRuns || a.jobName.localeCompare(b.jobName));
+      return {
+        jobId: job.id,
+        jobName: job.name,
+        handler: job.handler,
+        enabled: job.status === 'enabled',
+        cronExpression: job.cronExpression,
+        monitorTimeout: job.monitorTimeout,
+        nextRunAt,
+        lastRunAt: formatNullableDateTime(job.lastRunAt),
+        lastRunStatus: job.lastRunStatus,
+        lastSuccessAt: formatNullableDateTime(agg?.lastSuccessAt ?? null),
+        lastFailAt: formatNullableDateTime(agg?.lastFailAt ?? null),
+        lastError: lastErrorMap.get(job.id) ?? null,
+        totalRuns: Number(agg?.totalRuns ?? 0),
+        runs,
+        successCount,
+        failCount: Number(agg?.failCount ?? 0),
+        timeoutCount: Number(agg?.timeoutCount ?? 0),
+        retryCount: Number(agg?.retryCount ?? 0),
+        successRate: cronSuccessRatePercent(successCount, runs),
+        prevSuccessRate: cronSuccessRatePercent(Number(agg?.prevSuccessCount ?? 0), prevRuns),
+        todayRuns: Number(agg?.todayRuns ?? 0),
+        todayFailCount: Number(agg?.todayFailCount ?? 0),
+        avgDurationMs: toNullableInt(agg?.avgDurationMs),
+        prevAvgDurationMs: toNullableInt(agg?.prevAvgDurationMs),
+        p95DurationMs: toNullableInt(agg?.p95DurationMs),
+        maxDurationMs: toNullableInt(agg?.maxDurationMs),
+        avgLatencyMs: toNullableInt(agg?.avgLatencyMs),
+        recentResults,
+        recentDurations: recent.map((r) => r.durationMs),
+        consecutiveFails: countConsecutiveFails(recentResults),
+      };
+    })
+    .sort((a, b) => b.runs - a.runs || b.totalRuns - a.totalRuns || a.jobName.localeCompare(b.jobName));
 
   return { jobs, perJob };
 }
 
-function mapDailyRow(r: { date: string; total: number; successCount: number; failCount: number; timeoutCount: number; avgDurationMs: number | null; p95DurationMs: number | null }) {
+function mapDailyRow(r: {
+  date: string;
+  total: number;
+  successCount: number;
+  failCount: number;
+  timeoutCount: number;
+  avgDurationMs: number | null;
+  p95DurationMs: number | null;
+}) {
   return {
     date: r.date,
     total: Number(r.total),
@@ -616,15 +767,19 @@ function mapDailyRow(r: { date: string; total: number; successCount: number; fai
 }
 
 function dailyStatsQuery(tx: DbTransaction, where: SQL | undefined) {
-  return tx.select({
-    date: localDate(startedAt),
-    total: sql<number>`CAST(COUNT(*) AS int)`,
-    successCount: sql<number>`CAST(COUNT(*) FILTER (WHERE ${runStatus} = 'success') AS int)`,
-    failCount: sql<number>`CAST(COUNT(*) FILTER (WHERE ${runStatus} = 'fail') AS int)`,
-    timeoutCount: sql<number>`CAST(COUNT(*) FILTER (WHERE ${runStatus} = 'timeout') AS int)`,
-    avgDurationMs: sql<number | null>`CAST(ROUND(AVG(${durationMs})) AS int)`,
-    p95DurationMs: sql<number | null>`CAST(ROUND(PERCENTILE_CONT(0.95) WITHIN GROUP (ORDER BY ${durationMs}) FILTER (WHERE ${durationMs} IS NOT NULL)) AS int)`,
-  }).from(cronJobLogs)
+  return tx
+    .select({
+      date: localDate(startedAt),
+      total: sql<number>`CAST(COUNT(*) AS int)`,
+      successCount: sql<number>`CAST(COUNT(*) FILTER (WHERE ${runStatus} = 'success') AS int)`,
+      failCount: sql<number>`CAST(COUNT(*) FILTER (WHERE ${runStatus} = 'fail') AS int)`,
+      timeoutCount: sql<number>`CAST(COUNT(*) FILTER (WHERE ${runStatus} = 'timeout') AS int)`,
+      avgDurationMs: sql<number | null>`CAST(ROUND(AVG(${durationMs})) AS int)`,
+      p95DurationMs: sql<
+        number | null
+      >`CAST(ROUND(PERCENTILE_CONT(0.95) WITHIN GROUP (ORDER BY ${durationMs}) FILTER (WHERE ${durationMs} IS NOT NULL)) AS int)`,
+    })
+    .from(cronJobLogs)
     .where(where)
     .groupBy(localDate(startedAt))
     .orderBy(localDate(startedAt));
@@ -654,38 +809,62 @@ export async function getCronJobStats(q: QueryOutputOf<typeof cronJobContract.st
 
     const dailyRows = await dailyStatsQuery(tx, periodWindow);
 
-    const dowHourRows = await tx.select({
-      dow: sql<number>`CAST(EXTRACT(ISODOW FROM ${localTime(startedAt)}) AS int)`,
-      hour: sql<number>`CAST(EXTRACT(HOUR FROM ${localTime(startedAt)}) AS int)`,
-      total: sql<number>`CAST(COUNT(*) AS int)`,
-      failCount: sql<number>`CAST(COUNT(*) FILTER (WHERE ${runStatus} IN ('fail', 'timeout')) AS int)`,
-    }).from(cronJobLogs)
+    const dowHourRows = await tx
+      .select({
+        dow: sql<number>`CAST(EXTRACT(ISODOW FROM ${localTime(startedAt)}) AS int)`,
+        hour: sql<number>`CAST(EXTRACT(HOUR FROM ${localTime(startedAt)}) AS int)`,
+        total: sql<number>`CAST(COUNT(*) AS int)`,
+        failCount: sql<number>`CAST(COUNT(*) FILTER (WHERE ${runStatus} IN ('fail', 'timeout')) AS int)`,
+      })
+      .from(cronJobLogs)
       .where(periodWindow)
       .groupBy(sql`EXTRACT(ISODOW FROM ${localTime(startedAt)})`, sql`EXTRACT(HOUR FROM ${localTime(startedAt)})`);
 
     // 失败原因归一化聚合：数字（ID / 时间 / 行数）替换为 # 后再分组，让同类错误合并
     const normalizedError = sql`left(regexp_replace(coalesce(${failureMessage}, ''), '[0-9]+', '#', 'g'), 200)`;
-    const topErrorRows = await tx.select({
-      message: sql<string>`${normalizedError}`,
-      count: sql<number>`CAST(COUNT(*) AS int)`,
-      jobNames: sql<string[]>`array_agg(DISTINCT ${cronJobLogs.jobName})`,
-      lastAt: sql<Date>`MAX(${startedAt})`,
-    }).from(cronJobLogs)
+    const topErrorRows = await tx
+      .select({
+        message: sql<string>`${normalizedError}`,
+        count: sql<number>`CAST(COUNT(*) AS int)`,
+        jobNames: sql<string[]>`array_agg(DISTINCT ${cronJobLogs.jobName})`,
+        lastAt: sql<Date>`MAX(${startedAt})`,
+      })
+      .from(cronJobLogs)
       .where(and(periodWindow, inArray(runStatus, ['fail', 'timeout'])))
       .groupBy(normalizedError)
       .orderBy(desc(sql`COUNT(*)`), desc(sql`MAX(${startedAt})`))
       .limit(TOP_ERRORS_LIMIT);
 
-    const runningLogs = await tx.select({ jobId: cronJobLogs.jobId, startedAt })
+    const runningLogs = await tx
+      .select({ jobId: cronJobLogs.jobId, startedAt })
       .from(cronJobLogs)
       .where(eq(runStatus, RUNNING_STATUS));
 
     const staleBefore = new Date(now.getTime() - CRON_HEALTH_RULES.schedulerHeartbeatStaleMs);
-    const nodeRows = await tx.select({ nodeId: systemSchedulerNodes.nodeId, lastHeartbeatAt: systemSchedulerNodes.lastHeartbeatAt, metadata: systemSchedulerNodes.metadata })
+    const nodeRows = await tx
+      .select({
+        nodeId: systemSchedulerNodes.nodeId,
+        lastHeartbeatAt: systemSchedulerNodes.lastHeartbeatAt,
+        metadata: systemSchedulerNodes.metadata,
+      })
       .from(systemSchedulerNodes)
       .where(and(eq(systemSchedulerNodes.active, true), gte(systemSchedulerNodes.lastHeartbeatAt, staleBefore)));
 
-    return { allJobs, perJob, today, yesterday, yesterdaySameTime, period, prevPeriod, runningJobs, dailyRows, dowHourRows, topErrorRows, runningLogs, nodeRows };
+    return {
+      allJobs,
+      perJob,
+      today,
+      yesterday,
+      yesterdaySameTime,
+      period,
+      prevPeriod,
+      runningJobs,
+      dailyRows,
+      dowHourRows,
+      topErrorRows,
+      runningLogs,
+      nodeRows,
+    };
   });
 
   const perJobMap = new Map(snapshot.perJob.map((p) => [p.jobId, p]));
@@ -701,9 +880,15 @@ export async function getCronJobStats(q: QueryOutputOf<typeof cronJobContract.st
   };
   for (const node of snapshot.nodeRows) collect(node.nodeId, readNodeWarnings(node.metadata));
   collect(scheduler.node.id, scheduler.warnings);
-  const schedulerWarnings = [...warningMap.values()].sort((a, b) => b.at.localeCompare(a.at)).slice(0, SCHEDULER_WARNINGS_LIMIT);
-  const thisNodeHeartbeat = snapshot.nodeRows.find((n) => n.nodeId === scheduler.node.id)?.lastHeartbeatAt
-    ?? snapshot.nodeRows.reduce<Date | null>((latest, n) => (latest && latest > n.lastHeartbeatAt ? latest : n.lastHeartbeatAt), null);
+  const schedulerWarnings = [...warningMap.values()]
+    .sort((a, b) => b.at.localeCompare(a.at))
+    .slice(0, SCHEDULER_WARNINGS_LIMIT);
+  const thisNodeHeartbeat =
+    snapshot.nodeRows.find((n) => n.nodeId === scheduler.node.id)?.lastHeartbeatAt ??
+    snapshot.nodeRows.reduce<Date | null>(
+      (latest, n) => (latest && latest > n.lastHeartbeatAt ? latest : n.lastHeartbeatAt),
+      null,
+    );
   const health = getSchedulerHealth();
   const [bam, scheduleReconcile] = await Promise.all([
     getSchedulerBamSummary().catch(() => ({ pending: 0, failed: 0 })),
@@ -771,7 +956,10 @@ const LATENCY_BUCKETS: ReadonlyArray<{ label: string; maxMs: number }> = [
 ];
 
 /** 单任务在统计周期内的明细：耗时散点、延迟分布、最近错误、未来执行 */
-export async function getCronJobDetailStats(jobId: number, q: QueryOutputOf<typeof cronJobContract.jobStats>): Promise<CronJobDetailStats> {
+export async function getCronJobDetailStats(
+  jobId: number,
+  q: QueryOutputOf<typeof cronJobContract.jobStats>,
+): Promise<CronJobDetailStats> {
   const { days } = q;
   const now = new Date();
   const jobFilter = eq(cronJobLogs.jobId, jobId);
@@ -788,38 +976,44 @@ export async function getCronJobDetailStats(jobId: number, q: QueryOutputOf<type
     const dailyRows = await dailyStatsQuery(tx, periodWindow);
 
     // 最近 N 条执行点：先按时间倒序截断，再翻回升序供散点图使用
-    const runRows = await tx.select({
-      id: cronJobLogs.id,
-      startedAt,
-      status: runStatus,
-      trigger: runTrigger,
-      durationMs,
-      latencyMs,
-    }).from(cronJobLogs)
+    const runRows = await tx
+      .select({
+        id: cronJobLogs.id,
+        startedAt,
+        status: runStatus,
+        trigger: runTrigger,
+        durationMs,
+        latencyMs,
+      })
+      .from(cronJobLogs)
       .where(periodWindow)
       .orderBy(desc(startedAt))
       .limit(DETAIL_RUN_POINTS_LIMIT);
 
-    const latencyRows = await tx.select({
-      bucket: sql<number>`CASE
+    const latencyRows = await tx
+      .select({
+        bucket: sql<number>`CASE
         WHEN ${latencyMs} < 1000 THEN 0
         WHEN ${latencyMs} < 5000 THEN 1
         WHEN ${latencyMs} < 30000 THEN 2
         ELSE 3 END`,
-      count: sql<number>`CAST(COUNT(*) AS int)`,
-    }).from(cronJobLogs)
+        count: sql<number>`CAST(COUNT(*) AS int)`,
+      })
+      .from(cronJobLogs)
       .where(and(periodWindow, gte(latencyMs, 0)))
       .groupBy(sql`1`);
 
-    const errorRows = await tx.select({
-      id: cronJobLogs.id,
-      startedAt,
-      status: runStatus,
-      trigger: runTrigger,
-      attempt: cronJobLogs.attempt,
-      durationMs,
-      message: sql<string>`coalesce(${failureMessage}, '')`,
-    }).from(cronJobLogs)
+    const errorRows = await tx
+      .select({
+        id: cronJobLogs.id,
+        startedAt,
+        status: runStatus,
+        trigger: runTrigger,
+        attempt: cronJobLogs.attempt,
+        durationMs,
+        message: sql<string>`coalesce(${failureMessage}, '')`,
+      })
+      .from(cronJobLogs)
       .where(and(periodWindow, inArray(runStatus, ['fail', 'timeout'])))
       .orderBy(desc(startedAt))
       .limit(DETAIL_RECENT_ERRORS_LIMIT);

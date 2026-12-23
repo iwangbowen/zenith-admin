@@ -8,5 +8,6 @@ export const mpJsSdkHandlers = [
       timestamp: Math.floor(Date.now() / 1000),
       nonceStr: Math.random().toString(36).slice(2, 12),
       signature: Math.random().toString(16).slice(2).padEnd(40, '0').slice(0, 40),
-    })),
+    }),
+  ),
 ];

@@ -1,5 +1,10 @@
 import { SEED_DIRECTORY_SYNC_SOURCES } from '@zenith/shared/seed';
-import type { DirectorySyncConflict, DirectorySyncRun, DirectorySyncRunItem, DirectorySyncSource } from '@zenith/shared/identity';
+import type {
+  DirectorySyncConflict,
+  DirectorySyncRun,
+  DirectorySyncRunItem,
+  DirectorySyncSource,
+} from '@zenith/shared/identity';
 import { mockDateTime, mockDateTimeOffset } from '@/mocks/utils/date';
 import { nextIdFrom } from '@/mocks/utils/handlers';
 
@@ -67,10 +72,23 @@ export const mockDirectorySyncRuns: DirectorySyncRun[] = [
 ];
 
 mockDirectorySyncRuns.unshift({
-  ...mockDirectorySyncRuns[0], id: 3, status: 'running', totalFetched: 0,
-  deptCreated: 0, deptUpdated: 0, userCreated: 0, userLinked: 0, userUpdated: 0, userDisabled: 0,
-  skipped: 0, conflictCount: 0, failedCount: 0, message: '同步进程停止后遗留的运行记录',
-  startedAt: mockDateTimeOffset(-90 * 60_000), finishedAt: null, createdAt: mockDateTimeOffset(-90 * 60_000),
+  ...mockDirectorySyncRuns[0],
+  id: 3,
+  status: 'running',
+  totalFetched: 0,
+  deptCreated: 0,
+  deptUpdated: 0,
+  userCreated: 0,
+  userLinked: 0,
+  userUpdated: 0,
+  userDisabled: 0,
+  skipped: 0,
+  conflictCount: 0,
+  failedCount: 0,
+  message: '同步进程停止后遗留的运行记录',
+  startedAt: mockDateTimeOffset(-90 * 60_000),
+  finishedAt: null,
+  createdAt: mockDateTimeOffset(-90 * 60_000),
 });
 
 let nextRunId = nextIdFrom(mockDirectorySyncRuns);
@@ -79,12 +97,78 @@ export function getNextDirectorySyncRunId(): number {
 }
 
 export const mockDirectorySyncRunItems: DirectorySyncRunItem[] = [
-  { id: 1, runId: 2, entityType: 'department', externalId: 'name:研发中心', name: '研发中心', action: 'create', applied: true, diff: null, message: null, createdAt: mockDateTimeOffset(-3595 * 1000) },
-  { id: 2, runId: 2, entityType: 'user', externalId: 'ad-1001', name: '王小明', action: 'create', applied: true, diff: null, message: null, createdAt: mockDateTimeOffset(-3595 * 1000) },
-  { id: 3, runId: 2, entityType: 'user', externalId: 'ad-1002', name: '陈静', action: 'update', applied: true, diff: { phone: { from: '13800000001', to: '13900000001' } }, message: null, createdAt: mockDateTimeOffset(-3595 * 1000) },
-  { id: 4, runId: 2, entityType: 'user', externalId: 'ad-0902', name: '离职员工A', action: 'disable', applied: true, diff: { status: { from: 'enabled', to: 'disabled' } }, message: '源侧已移除，账号已禁用', createdAt: mockDateTimeOffset(-3595 * 1000) },
-  { id: 5, runId: 1, entityType: 'user', externalId: 'dt-2001', name: '刘倩', action: 'conflict', applied: false, diff: { nickname: { from: '刘倩(本地改)', to: '刘倩' } }, message: '字段 nickname 两侧均有修改，已挂起待裁决', createdAt: mockDateTimeOffset(-86398 * 1000) },
-  { id: 6, runId: 1, entityType: 'user', externalId: 'dt-2002', name: '赵磊', action: 'fail', applied: false, diff: null, message: '手机号与既有账号唯一约束冲突', createdAt: mockDateTimeOffset(-86398 * 1000) },
+  {
+    id: 1,
+    runId: 2,
+    entityType: 'department',
+    externalId: 'name:研发中心',
+    name: '研发中心',
+    action: 'create',
+    applied: true,
+    diff: null,
+    message: null,
+    createdAt: mockDateTimeOffset(-3595 * 1000),
+  },
+  {
+    id: 2,
+    runId: 2,
+    entityType: 'user',
+    externalId: 'ad-1001',
+    name: '王小明',
+    action: 'create',
+    applied: true,
+    diff: null,
+    message: null,
+    createdAt: mockDateTimeOffset(-3595 * 1000),
+  },
+  {
+    id: 3,
+    runId: 2,
+    entityType: 'user',
+    externalId: 'ad-1002',
+    name: '陈静',
+    action: 'update',
+    applied: true,
+    diff: { phone: { from: '13800000001', to: '13900000001' } },
+    message: null,
+    createdAt: mockDateTimeOffset(-3595 * 1000),
+  },
+  {
+    id: 4,
+    runId: 2,
+    entityType: 'user',
+    externalId: 'ad-0902',
+    name: '离职员工A',
+    action: 'disable',
+    applied: true,
+    diff: { status: { from: 'enabled', to: 'disabled' } },
+    message: '源侧已移除，账号已禁用',
+    createdAt: mockDateTimeOffset(-3595 * 1000),
+  },
+  {
+    id: 5,
+    runId: 1,
+    entityType: 'user',
+    externalId: 'dt-2001',
+    name: '刘倩',
+    action: 'conflict',
+    applied: false,
+    diff: { nickname: { from: '刘倩(本地改)', to: '刘倩' } },
+    message: '字段 nickname 两侧均有修改，已挂起待裁决',
+    createdAt: mockDateTimeOffset(-86398 * 1000),
+  },
+  {
+    id: 6,
+    runId: 1,
+    entityType: 'user',
+    externalId: 'dt-2002',
+    name: '赵磊',
+    action: 'fail',
+    applied: false,
+    diff: null,
+    message: '手机号与既有账号唯一约束冲突',
+    createdAt: mockDateTimeOffset(-86398 * 1000),
+  },
 ];
 
 let nextRunItemId = nextIdFrom(mockDirectorySyncRunItems);
@@ -141,7 +225,10 @@ export function getNextDirectorySyncConflictId(): number {
 }
 
 /** 模拟一次同步执行：写入运行记录与明细，并回写源的最近状态 */
-export function simulateDirectorySyncRun(source: DirectorySyncSource, opts: { dryRun: boolean; triggerType: 'manual' | 'preview' }): DirectorySyncRun {
+export function simulateDirectorySyncRun(
+  source: DirectorySyncSource,
+  opts: { dryRun: boolean; triggerType: 'manual' | 'preview' },
+): DirectorySyncRun {
   const now = mockDateTime();
   const run: DirectorySyncRun = {
     id: getNextDirectorySyncRunId(),
@@ -171,9 +258,42 @@ export function simulateDirectorySyncRun(source: DirectorySyncSource, opts: { dr
   };
   mockDirectorySyncRuns.unshift(run);
   mockDirectorySyncRunItems.push(
-    { id: getNextDirectorySyncRunItemId(), runId: run.id, entityType: 'user', externalId: 'demo-3001', name: '新同事', action: 'create', applied: !opts.dryRun, diff: null, message: opts.dryRun ? '预览' : null, createdAt: now },
-    { id: getNextDirectorySyncRunItemId(), runId: run.id, entityType: 'user', externalId: 'demo-3002', name: '张三', action: 'update', applied: !opts.dryRun, diff: { email: { from: 'old@example.com', to: 'new@example.com' } }, message: opts.dryRun ? '预览' : null, createdAt: now },
-    { id: getNextDirectorySyncRunItemId(), runId: run.id, entityType: 'department', externalId: 'demo-dept-1', name: '市场部', action: 'update', applied: !opts.dryRun, diff: { name: { from: '市场一部', to: '市场部' } }, message: opts.dryRun ? '预览' : null, createdAt: now },
+    {
+      id: getNextDirectorySyncRunItemId(),
+      runId: run.id,
+      entityType: 'user',
+      externalId: 'demo-3001',
+      name: '新同事',
+      action: 'create',
+      applied: !opts.dryRun,
+      diff: null,
+      message: opts.dryRun ? '预览' : null,
+      createdAt: now,
+    },
+    {
+      id: getNextDirectorySyncRunItemId(),
+      runId: run.id,
+      entityType: 'user',
+      externalId: 'demo-3002',
+      name: '张三',
+      action: 'update',
+      applied: !opts.dryRun,
+      diff: { email: { from: 'old@example.com', to: 'new@example.com' } },
+      message: opts.dryRun ? '预览' : null,
+      createdAt: now,
+    },
+    {
+      id: getNextDirectorySyncRunItemId(),
+      runId: run.id,
+      entityType: 'department',
+      externalId: 'demo-dept-1',
+      name: '市场部',
+      action: 'update',
+      applied: !opts.dryRun,
+      diff: { name: { from: '市场一部', to: '市场部' } },
+      message: opts.dryRun ? '预览' : null,
+      createdAt: now,
+    },
   );
   if (!opts.dryRun) {
     source.lastRunAt = now;

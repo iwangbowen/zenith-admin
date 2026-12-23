@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { isCmsGenerationSchema, isDbAdminProtectedSchema, parseDbAdminColumnFilter, parseDbAdminFilterRange } from './db-admin-filters';
+import {
+  isCmsGenerationSchema,
+  isDbAdminProtectedSchema,
+  parseDbAdminColumnFilter,
+  parseDbAdminFilterRange,
+} from './db-admin-filters';
 
 describe('CMS generation schemas', () => {
   it.each(['cms_generation_1', 'cms_generation_123_build'])('recognizes and protects %s', (schema) => {

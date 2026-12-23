@@ -18,10 +18,20 @@ vi.mock('../../db', () => {
       const chain = { from: () => chain, where: () => chain, limit: result, for: result };
       return chain;
     }),
-    update: vi.fn(() => ({ set: (value: { preferences: unknown }) => ({ where: async () => { state.written = value.preferences; } }) })),
+    update: vi.fn(() => ({
+      set: (value: { preferences: unknown }) => ({
+        where: async () => {
+          state.written = value.preferences;
+        },
+      }),
+    })),
     transaction: vi.fn(async (callback: (tx: unknown) => unknown) => {
       state.insideTransaction = true;
-      try { return await callback(db); } finally { state.insideTransaction = false; }
+      try {
+        return await callback(db);
+      } finally {
+        state.insideTransaction = false;
+      }
     }),
   };
   return { db };
@@ -65,14 +75,18 @@ describe('个人偏好覆盖', () => {
 
   it('锁定后拒绝旧客户端新建覆盖，即便提交值等于系统值', async () => {
     policy.allowUserOverride.colorMode = false;
-    await expect(saveMyPreferences({ overrides: { colorMode: policy.defaults.colorMode } })).rejects.toMatchObject({ status: 403 });
+    await expect(saveMyPreferences({ overrides: { colorMode: policy.defaults.colorMode } })).rejects.toMatchObject({
+      status: 403,
+    });
     expect(state.written).toBeNull();
   });
 
   it('按终端叶子执行锁定，不能用嵌套对象绕过', async () => {
     policy.allowUserOverride.terminal.fontSize = false;
     state.stored = { overrides: { terminal: { fontSize: 16 } } };
-    await expect(saveMyPreferences({ overrides: { terminal: { fontSize: 18, cursorBlink: false } } })).rejects.toMatchObject({ status: 403 });
+    await expect(
+      saveMyPreferences({ overrides: { terminal: { fontSize: 18, cursorBlink: false } } }),
+    ).rejects.toMatchObject({ status: 403 });
     expect(state.written).toBeNull();
   });
 
@@ -97,10 +111,14 @@ describe('个人偏好覆盖', () => {
 describe('个人偏好写入契约', () => {
   it('必须显式提交 overrides；严格拒绝未知字段、非法枚举和越界值', () => {
     for (const document of [
-      {}, { colorMode: 'dark' }, { overrides: { mystery: true } },
-      { overrides: { colorMode: 'invalid' } }, { overrides: { tablePageSize: -1 } },
+      {},
+      { colorMode: 'dark' },
+      { overrides: { mystery: true } },
+      { overrides: { colorMode: 'invalid' } },
+      { overrides: { tablePageSize: -1 } },
       { overrides: { terminal: { fontSize: 1000 } } },
-    ]) expect(userPreferencesInputSchema.safeParse(document).success).toBe(false);
+    ])
+      expect(userPreferencesInputSchema.safeParse(document).success).toBe(false);
     expect(userPreferencesInputSchema.parse({ overrides: {} })).toEqual({ overrides: {} });
   });
 });

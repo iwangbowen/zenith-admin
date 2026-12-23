@@ -26,7 +26,11 @@ vi.mock('../../../../lib/context', () => ({
   runWithCurrentUser: async (user: JwtPayload, run: () => unknown) => {
     const previous = state.user;
     state.user = user;
-    try { return await run(); } finally { state.user = previous; }
+    try {
+      return await run();
+    } finally {
+      state.user = previous;
+    }
   },
   currentUser: () => state.user,
   currentUserOrNull: () => state.user,
@@ -34,13 +38,20 @@ vi.mock('../../../../lib/context', () => ({
   isSuperAdmin: () => state.user.tenantId === null && state.user.roles.includes('super_admin'),
 }));
 vi.mock('../../../../lib/data-scope', () => ({
-  getDataScopeCondition: async ({ ownerColumn, currentUserId }: { ownerColumn: AnyColumn; currentUserId: number }) => state.allData ? undefined : eq(ownerColumn, currentUserId),
+  getDataScopeCondition: async ({ ownerColumn, currentUserId }: { ownerColumn: AnyColumn; currentUserId: number }) =>
+    state.allData ? undefined : eq(ownerColumn, currentUserId),
 }));
 vi.mock('../../../payment/payment.service', async () => {
   const { paymentOrders } = await import('../../../../db/schema');
   const { buildWhere } = await import('../../../../lib/where-helpers');
   const { tenantCondition } = await import('../../../../lib/tenant');
-  return { buildOrdersWhere: async () => buildWhere(tenantCondition(paymentOrders, state.user), state.allData ? undefined : eq(paymentOrders.createdBy, state.user.userId)) };
+  return {
+    buildOrdersWhere: async () =>
+      buildWhere(
+        tenantCondition(paymentOrders, state.user),
+        state.allData ? undefined : eq(paymentOrders.createdBy, state.user.userId),
+      ),
+  };
 });
 vi.mock('../../../member/member-wallet.service', () => ({ WALLET_RECHARGE_BIZ_TYPE: 'member_recharge' }));
 vi.mock('../../../../lib/licensing', () => ({ isFeatureEnabled: async () => true }));
@@ -50,25 +61,51 @@ vi.mock('../../../cms/cms-channels.service', () => ({ getAccessibleChannelIds: a
 // normally queries role/group membership, which is independent of this suite.
 vi.mock('../../../drive/drive-access.service', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../../drive/drive-access.service')>();
-  return { ...actual, loadDriveSubjects: async () => ({
-    userId: state.user.userId, user: new Set([state.user.userId]), department: new Set([3]),
-    role: new Set([4]), user_group: new Set([6]), departmentId: 3, isAdmin: state.permissions.has('drive:admin:space:edit'),
-  }) };
+  return {
+    ...actual,
+    loadDriveSubjects: async () => ({
+      userId: state.user.userId,
+      user: new Set([state.user.userId]),
+      department: new Set([3]),
+      role: new Set([4]),
+      user_group: new Set([6]),
+      departmentId: 3,
+      isAdmin: state.permissions.has('drive:admin:space:edit'),
+    }),
+  };
 });
 
 import { identityUserAnchor } from '../../../identity/user-relation-anchor';
 import { memberAnchor } from '../../../member/member-relation-anchor';
-import { identityUserPaymentsProvider, memberPaymentsProvider } from '../../../payment/account-payment-relations.provider';
+import {
+  identityUserPaymentsProvider,
+  memberPaymentsProvider,
+} from '../../../payment/account-payment-relations.provider';
 import { iotAnchorResolvers, iotDeviceAlarmsProvider } from '../../../iot/iot-device-relations.provider';
 import { cmsContentAnchor, cmsContentRelatedProvider } from '../../../cms/cms-content-relations.provider';
-import { workflowAnchorResolvers, workflowRelationProviders, workflowInstanceChildrenProvider, workflowInstanceTasksProvider } from '../../../workflow/workflow-relations.provider';
+import {
+  workflowAnchorResolvers,
+  workflowRelationProviders,
+  workflowInstanceChildrenProvider,
+  workflowInstanceTasksProvider,
+} from '../../../workflow/workflow-relations.provider';
 import { driveAnchorResolvers, driveRelationProviders } from '../../../drive/drive-relations.provider';
 import { wikiAnchorResolvers, wikiRelationProviders } from '../../../wiki/wiki-relations.provider';
 import { taskAnchorResolvers } from '../../../tasks/tasks-relations.provider';
 
-const domainAnchorResolvers = [...workflowAnchorResolvers, ...driveAnchorResolvers, ...wikiAnchorResolvers, ...taskAnchorResolvers];
+const domainAnchorResolvers = [
+  ...workflowAnchorResolvers,
+  ...driveAnchorResolvers,
+  ...wikiAnchorResolvers,
+  ...taskAnchorResolvers,
+];
 const domainRelationProviders = [...workflowRelationProviders, ...driveRelationProviders, ...wikiRelationProviders];
-import { paymentAnchorResolvers, paymentOrderRefundsProvider, paymentOrderDisputesProvider, paymentOrderRiskReviewsProvider } from '../../../payment/payment-relations.service';
+import {
+  paymentAnchorResolvers,
+  paymentOrderRefundsProvider,
+  paymentOrderDisputesProvider,
+  paymentOrderRiskReviewsProvider,
+} from '../../../payment/payment-relations.service';
 import { subjectProviders } from './subjects.provider';
 import { memberFulfillmentProviders } from '../../../member/member-fulfillment-relations.provider';
 import { iotOtaProviders } from '../../../iot/iot-ota-relations.provider';
@@ -101,7 +138,10 @@ function captureAccess(results: unknown[][] = []) {
   return { access: { user: state.user, db: tx as unknown as RelationAccessContext['db'] }, statements, tx };
 }
 
-function anchor(type: VisibleEntityAnchor['ref']['type'], metadata: VisibleEntityAnchor['metadata'] = {}): VisibleEntityAnchor {
+function anchor(
+  type: VisibleEntityAnchor['ref']['type'],
+  metadata: VisibleEntityAnchor['metadata'] = {},
+): VisibleEntityAnchor {
   return { ref: { type, key: '21' }, title: 'source', tenantId: type === 'cms.content' ? null : 7, metadata };
 }
 
@@ -127,13 +167,36 @@ beforeEach(() => {
 });
 
 describe('domain anchor batch query cardinality', () => {
-  const resolvers = [identityUserAnchor, memberAnchor, ...iotAnchorResolvers, cmsContentAnchor, ...domainAnchorResolvers, ...paymentAnchorResolvers];
+  const resolvers = [
+    identityUserAnchor,
+    memberAnchor,
+    ...iotAnchorResolvers,
+    cmsContentAnchor,
+    ...domainAnchorResolvers,
+    ...paymentAnchorResolvers,
+  ];
   it.each(resolvers)('$type resolves 32 targets in one scoped SQL statement', async (resolver) => {
-    state.permissions = new Set(['system:user:list', 'member:member:list', 'iot:device:list', 'iot:alarm:list', 'cms:content:list',
-      'workflow:instance:monitor', 'wiki:doc:list', 'drive:node:list', 'system:async-task:list',
-      'payment:order:list', 'payment:refund:list', 'payment:dispute:list', 'payment:risk:list', 'payment:risk:review']);
+    state.permissions = new Set([
+      'system:user:list',
+      'member:member:list',
+      'iot:device:list',
+      'iot:alarm:list',
+      'cms:content:list',
+      'workflow:instance:monitor',
+      'wiki:doc:list',
+      'drive:node:list',
+      'system:async-task:list',
+      'payment:order:list',
+      'payment:refund:list',
+      'payment:dispute:list',
+      'payment:risk:list',
+      'payment:risk:review',
+    ]);
     const { access, statements } = captureAccess();
-    await resolver.resolveMany(Array.from({ length: 32 }, (_, i) => String(i + 1)), access);
+    await resolver.resolveMany(
+      Array.from({ length: 32 }, (_, i) => String(i + 1)),
+      access,
+    );
     expect(statements).toHaveLength(1);
     expect(statements[0].sql).toMatch(/"id" in \(/);
     expect(statements[0].params).toEqual(expect.arrayContaining(Array.from({ length: 32 }, (_, i) => i + 1)));
@@ -168,20 +231,27 @@ describe('whole-set relation attention SQL', () => {
     expect(review.sql.match(/"payment_risk_reviews"\."app_id" =/g)).toHaveLength(2);
   });
 
-  it.each(['notifications', 'tasks', 'audit'])('uses explicit subject identity for %s attention and existence', (suffix) => {
-    const { access } = captureAccess();
-    const provider = subjectProviders('payment.order').find((item) => item.key.endsWith(`.${suffix}`))!;
-    const statement = dialect.sqlToQuery(provider.summaryQuery!(anchor('payment.order'), { access }));
-    expect(statement.params).toEqual(expect.arrayContaining(['payment.order', '21', 7, suffix === 'audit' ? 400 : 'failed']));
-    expect(statement.sql.match(/"entity_type" =/g)).toHaveLength(2);
-    expect(statement.sql.match(/"entity_key" =/g)).toHaveLength(2);
-    expect(statement.sql).not.toMatch(/order by|limit|offset|count\(/i);
-    expect(statement.sql).not.toMatch(/"payload"|"request_body"|"recipient"/);
-  });
+  it.each(['notifications', 'tasks', 'audit'])(
+    'uses explicit subject identity for %s attention and existence',
+    (suffix) => {
+      const { access } = captureAccess();
+      const provider = subjectProviders('payment.order').find((item) => item.key.endsWith(`.${suffix}`))!;
+      const statement = dialect.sqlToQuery(provider.summaryQuery!(anchor('payment.order'), { access }));
+      expect(statement.params).toEqual(
+        expect.arrayContaining(['payment.order', '21', 7, suffix === 'audit' ? 400 : 'failed']),
+      );
+      expect(statement.sql.match(/"entity_type" =/g)).toHaveLength(2);
+      expect(statement.sql.match(/"entity_key" =/g)).toHaveLength(2);
+      expect(statement.sql).not.toMatch(/order by|limit|offset|count\(/i);
+      expect(statement.sql).not.toMatch(/"payload"|"request_body"|"recipient"/);
+    },
+  );
 
   it('checks pending tasks only within running, participant-visible workflow instances', async () => {
     const { access } = captureAccess();
-    const statement = dialect.sqlToQuery(await workflowInstanceTasksProvider.prepareSummaryQuery!(anchor('workflow.instance'), { access }));
+    const statement = dialect.sqlToQuery(
+      await workflowInstanceTasksProvider.prepareSummaryQuery!(anchor('workflow.instance'), { access }),
+    );
     expect(statement.params).toEqual(expect.arrayContaining([21, 7, 9, 'pending', 'running']));
     expect(statement.sql.match(/"workflow_instances"\."initiator_id" =/g)).toHaveLength(2);
     expect(statement.sql).not.toContain('"form_data"');
@@ -196,19 +266,31 @@ describe('domain relation permission and pagination boundaries', () => {
     expect(new Set(specialized.map((provider) => provider.key)).size).toBe(specialized.length);
     for (const provider of specialized) {
       expect(provider.descriptor.key).toBe(provider.key);
-      expect(['audit', 'notifications', 'tasks'].map((suffix) => `${provider.sourceType}.${suffix}`)).not.toContain(provider.key);
+      expect(['audit', 'notifications', 'tasks'].map((suffix) => `${provider.sourceType}.${suffix}`)).not.toContain(
+        provider.key,
+      );
     }
   });
 
-  it.each(providers.map((provider) => [provider.key, provider] as const))('%s never queries or exposes totals without target permission', async (_key, provider) => {
-    const { access, statements, tx } = captureAccess();
-    const result = await provider.list(anchor(provider.sourceType, { parentId: 20, spaceId: 2, instanceId: 3, siteId: 5, deviceId: 4 }), { limit: 2, access });
-    expect(result).toEqual({ items: [], nextCursor: null, hasMore: false });
-    expect(statements).toHaveLength(0);
-    expect(tx.select).not.toHaveBeenCalled();
-  });
+  it.each(providers.map((provider) => [provider.key, provider] as const))(
+    '%s never queries or exposes totals without target permission',
+    async (_key, provider) => {
+      const { access, statements, tx } = captureAccess();
+      const result = await provider.list(
+        anchor(provider.sourceType, { parentId: 20, spaceId: 2, instanceId: 3, siteId: 5, deviceId: 4 }),
+        { limit: 2, access },
+      );
+      expect(result).toEqual({ items: [], nextCursor: null, hasMore: false });
+      expect(statements).toHaveLength(0);
+      expect(tx.select).not.toHaveBeenCalled();
+    },
+  );
 
-  it.each([identityUserAnchor, memberAnchor, ...iotAnchorResolvers, cmsContentAnchor, ...domainAnchorResolvers].filter((resolver) => resolver.type !== 'tasks.async'))('%s anchors deny missing domain permission before querying', async (resolver) => {
+  it.each(
+    [identityUserAnchor, memberAnchor, ...iotAnchorResolvers, cmsContentAnchor, ...domainAnchorResolvers].filter(
+      (resolver) => resolver.type !== 'tasks.async',
+    ),
+  )('%s anchors deny missing domain permission before querying', async (resolver) => {
     const { access, tx } = captureAccess();
     expect(await resolver.resolve({ type: resolver.type, key: '21' }, access)).toBeNull();
     expect(tx.select).not.toHaveBeenCalled();
@@ -218,7 +300,13 @@ describe('domain relation permission and pagination boundaries', () => {
     state.user = { ...state.user, roles: ['super_admin'], tenantId: null };
     state.allData = true;
     state.permissions.add('payment:order:list');
-    const order = (id: number) => ({ id, orderNo: `PO-${id}`, subject: 'Order', status: 'success', createdAt: new Date('2026-09-20T00:00:00Z') });
+    const order = (id: number) => ({
+      id,
+      orderNo: `PO-${id}`,
+      subject: 'Order',
+      status: 'success',
+      createdAt: new Date('2026-09-20T00:00:00Z'),
+    });
     const { access, statements } = captureAccess([[order(100), order(80), order(20)], [order(20)]]);
     const first = await identityUserPaymentsProvider.list(anchor('identity.user'), { limit: 2, access });
     expect(first.items.map((item) => item.ref.key)).toEqual(['100', '80']);
@@ -230,7 +318,11 @@ describe('domain relation permission and pagination boundaries', () => {
     expect(statements[0].sql).toMatch(/order by "payment_orders"\."id" desc limit \$\d+$/);
     expect(statements[0].params.at(-1)).toBe(3);
     expect(statements[0].sql).not.toContain('offset');
-    const second = await identityUserPaymentsProvider.list(anchor('identity.user'), { limit: 2, cursor: first.nextCursor!, access });
+    const second = await identityUserPaymentsProvider.list(anchor('identity.user'), {
+      limit: 2,
+      cursor: first.nextCursor!,
+      access,
+    });
     expectBinding(statements[1], '"payment_orders"."id"', 80, '<');
     expect(second).toMatchObject({ nextCursor: null, hasMore: false });
   });
@@ -253,7 +345,9 @@ describe('domain relation permission and pagination boundaries', () => {
   it('audits use tenant-bound EXISTS so multiple subject roles cannot duplicate a page', async () => {
     state.permissions.add('system:log:operation');
     const { access, statements } = captureAccess();
-    await subjectProviders('identity.user').find((provider) => provider.key === 'identity.user.audit')!.list(anchor('identity.user'), { limit: 5, cursor: '40', access });
+    await subjectProviders('identity.user')
+      .find((provider) => provider.key === 'identity.user.audit')!
+      .list(anchor('identity.user'), { limit: 5, cursor: '40', access });
     const query = statements[0];
     expect(query.sql).toContain('exists (select');
     expect(query.sql).not.toContain(' join ');
@@ -303,8 +397,14 @@ describe('domain relation permission and pagination boundaries', () => {
   it('drive anchors and children preserve real per-node ACLs including broken inheritance', async () => {
     state.permissions.add('drive:node:list');
     const { access, statements } = captureAccess();
-    await domainAnchorResolvers.find((entry) => entry.type === 'drive.file')!.resolve({ type: 'drive.file', key: '21' }, access);
-    await findProvider('drive.file.children').list(anchor('drive.file', { spaceId: 4 }), { limit: 2, cursor: '80', access });
+    await domainAnchorResolvers
+      .find((entry) => entry.type === 'drive.file')!
+      .resolve({ type: 'drive.file', key: '21' }, access);
+    await findProvider('drive.file.children').list(anchor('drive.file', { spaceId: 4 }), {
+      limit: 2,
+      cursor: '80',
+      access,
+    });
     for (const query of statements) {
       expect(query.sql).toContain('"drive_nodes"."acl_open"');
       expect(query.sql).toContain('"drive_nodes"."acl_chain_ids" && ARRAY(');
@@ -320,12 +420,16 @@ describe('domain relation permission and pagination boundaries', () => {
   it('Wiki relation SQL hides private spaces and drafts from nonmembers and noneditors', async () => {
     state.permissions.add('wiki:doc:list');
     const { access, statements } = captureAccess();
-    await domainAnchorResolvers.find((entry) => entry.type === 'wiki.document')!.resolve({ type: 'wiki.document', key: '21' }, access);
+    await domainAnchorResolvers
+      .find((entry) => entry.type === 'wiki.document')!
+      .resolve({ type: 'wiki.document', key: '21' }, access);
     await findProvider('wiki.document.children').list(anchor('wiki.document', { spaceId: 4 }), { limit: 2, access });
     for (const query of statements) {
       expect(query.sql).toContain('"wiki_space_members"."user_id"');
       expect(query.sql).toContain('"wiki_space_members"."role" in');
-      expect(query.params).toEqual(expect.arrayContaining(['published', 'owner', 'admin', 'editor', 'public', 'enabled', 9]));
+      expect(query.params).toEqual(
+        expect.arrayContaining(['published', 'owner', 'admin', 'editor', 'public', 'enabled', 9]),
+      );
       expect(query.sql).not.toContain('"content"');
     }
     expectBinding(statements[1], '"wiki_docs"."is_archived"', false);
@@ -343,7 +447,9 @@ describe('domain relation permission and pagination boundaries', () => {
     expectBinding(query, '"workflow_tasks"."assignee_id"', 9);
     expect(query.sql).toContain('with recursive ancestors');
     expect(query.sql).toContain('ancestors.depth < 10');
-    expect(query.sql.match(/parent\.tenant_id is not distinct from "workflow_instances"\."tenant_id"/g)).toHaveLength(2);
+    expect(query.sql.match(/parent\.tenant_id is not distinct from "workflow_instances"\."tenant_id"/g)).toHaveLength(
+      2,
+    );
   });
 
   it('async task anchors allow owners but never drop tenant isolation for task admins', async () => {
@@ -358,21 +464,25 @@ describe('domain relation permission and pagination boundaries', () => {
     expect(statements[1].sql).not.toContain('"async_tasks"."created_by"');
   });
 
-  it.each(['0', '-1', '21x', '1.2', '001', '2147483648'])('rejects noncanonical integer identity %s without queries', async (key) => {
-    state.permissions.add('system:user:list');
-    const { access, tx } = captureAccess();
-    expect(await identityUserAnchor.resolve({ type: 'identity.user', key }, access)).toBeNull();
-    expect(tx.select).not.toHaveBeenCalled();
-  });
+  it.each(['0', '-1', '21x', '1.2', '001', '2147483648'])(
+    'rejects noncanonical integer identity %s without queries',
+    async (key) => {
+      state.permissions.add('system:user:list');
+      const { access, tx } = captureAccess();
+      expect(await identityUserAnchor.resolve({ type: 'identity.user', key }, access)).toBeNull();
+      expect(tx.select).not.toHaveBeenCalled();
+    },
+  );
 });
-
 
 describe('fulfillment, OTA and managed attachment chains', () => {
   it('joins wallet fulfillment through the immutable payment intention and applies member visibility before pagination', async () => {
     const { access, statements } = captureAccess();
     const provider = memberFulfillmentProviders.find((row) => row.key === 'payment.order.wallet-transactions')!;
     await provider.list(anchor('payment.order', { orderNo: 'INTENT-21', bizType: 'member_recharge' }), {
-      access, limit: 5, filters: { keyword: 'invoice', status: 'recharge' },
+      access,
+      limit: 5,
+      filters: { keyword: 'invoice', status: 'recharge' },
     });
     const statement = statements[0];
     expectBinding(statement, '"member_wallet_transactions"."payment_intent_no"', 'INTENT-21');
@@ -388,7 +498,9 @@ describe('fulfillment, OTA and managed attachment chains', () => {
   it('scopes OTA failure summaries to both the task tenant and device tenant over the complete set', () => {
     const { access } = captureAccess();
     const provider = iotOtaProviders.find((row) => row.key === 'iot.ota-task.ota-devices')!;
-    const statement = new PgDialect({ casing: 'snake_case' }).sqlToQuery(provider.summaryQuery!(anchor('iot.ota-task'), { access }));
+    const statement = new PgDialect({ casing: 'snake_case' }).sqlToQuery(
+      provider.summaryQuery!(anchor('iot.ota-task'), { access }),
+    );
     expect(statement.sql).toContain('"iot_ota_tasks"."tenant_id"');
     expect(statement.sql).toContain('"iot_devices"."tenant_id"');
     expect(statement.params).toEqual(expect.arrayContaining([7, 21, 'failed']));
@@ -406,7 +518,10 @@ describe('fulfillment, OTA and managed attachment chains', () => {
     state.permissions.add('wiki:doc:list');
     const { access, statements } = captureAccess();
     const provider = businessFileProviders.find((row) => row.key === 'platform.managed-file.wiki-usages')!;
-    const source = { ...anchor('platform.managed-file'), ref: { type: 'platform.managed-file' as const, key: '0197aabb-1111-7000-8000-000000000001' } };
+    const source = {
+      ...anchor('platform.managed-file'),
+      ref: { type: 'platform.managed-file' as const, key: '0197aabb-1111-7000-8000-000000000001' },
+    };
     await provider.list(source, { access, limit: 5, filters: { keyword: 'secret' } });
     const statement = statements[0];
     expectBinding(statement, '"business_files"."file_id"', source.ref.key);

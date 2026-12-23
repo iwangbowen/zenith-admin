@@ -65,11 +65,14 @@ export async function rollupOpenApiCallLogs(): Promise<{ statDate: string }> {
       updated_at = now()
   `);
 
-  await db.update(oauth2Clients).set({
-    previousClientSecretHash: null,
-    previousClientSecretEncrypted: null,
-    previousSecretExpiresAt: null,
-  }).where(lt(oauth2Clients.previousSecretExpiresAt, new Date()));
+  await db
+    .update(oauth2Clients)
+    .set({
+      previousClientSecretHash: null,
+      previousClientSecretEncrypted: null,
+      previousSecretExpiresAt: null,
+    })
+    .where(lt(oauth2Clients.previousSecretExpiresAt, new Date()));
   // Threshold facts only dedupe within their daily/monthly period, so old facts are safe to drop.
   await db.delete(openQuotaAlerts).where(lt(openQuotaAlerts.createdAt, now.subtract(180, 'day').toDate()));
 

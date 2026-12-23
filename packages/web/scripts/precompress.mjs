@@ -22,7 +22,9 @@ if (!isMainThread) {
   for (const p of workerData.files) {
     const buf = readFileSync(p);
     const gz = gzipSync(buf, { level: 9 });
-    const br = brotliCompressSync(buf, { params: { [zc.BROTLI_PARAM_QUALITY]: 11, [zc.BROTLI_PARAM_SIZE_HINT]: buf.length } });
+    const br = brotliCompressSync(buf, {
+      params: { [zc.BROTLI_PARAM_QUALITY]: 11, [zc.BROTLI_PARAM_SIZE_HINT]: buf.length },
+    });
     writeFileSync(`${p}.gz`, gz);
     writeFileSync(`${p}.br`, br);
     stats.files++;
@@ -43,20 +45,33 @@ if (!isMainThread) {
   const workers = Math.max(1, Math.min(availableParallelism(), files.length));
   const buckets = Array.from({ length: workers }, () => []);
   files.forEach((f, i) => buckets[i % workers].push(f));
-  const results = await Promise.all(buckets.map((bucket) => new Promise((resolve, reject) => {
-    const w = new Worker(new URL(import.meta.url), { workerData: { files: bucket } });
-    w.once('message', resolve);
-    w.once('error', reject);
-  })));
-  const total = results.reduce((a, s) => ({ files: a.files + s.files, raw: a.raw + s.raw, gz: a.gz + s.gz, br: a.br + s.br }), { files: 0, raw: 0, gz: 0, br: 0 });
-  console.log(`预压缩完成：${total.files} 个文件，raw ${mb(total.raw)} → gz ${mb(total.gz)} / br ${mb(total.br)}，${workers} 线程 ${((Date.now() - started) / 1000).toFixed(1)}s`);
+  const results = await Promise.all(
+    buckets.map(
+      (bucket) =>
+        new Promise((resolve, reject) => {
+          const w = new Worker(new URL(import.meta.url), { workerData: { files: bucket } });
+          w.once('message', resolve);
+          w.once('error', reject);
+        }),
+    ),
+  );
+  const total = results.reduce(
+    (a, s) => ({ files: a.files + s.files, raw: a.raw + s.raw, gz: a.gz + s.gz, br: a.br + s.br }),
+    { files: 0, raw: 0, gz: 0, br: 0 },
+  );
+  console.log(
+    `预压缩完成：${total.files} 个文件，raw ${mb(total.raw)} → gz ${mb(total.gz)} / br ${mb(total.br)}，${workers} 线程 ${((Date.now() - started) / 1000).toFixed(1)}s`,
+  );
 }
 
 function walk(dir, out) {
   for (const name of readdirSync(dir)) {
     const p = join(dir, name);
     const st = statSync(p);
-    if (st.isDirectory()) { walk(p, out); continue; }
+    if (st.isDirectory()) {
+      walk(p, out);
+      continue;
+    }
     if (!TEXT_EXT.has(extname(name)) || st.size < MIN_BYTES) continue;
     out.push(p);
   }

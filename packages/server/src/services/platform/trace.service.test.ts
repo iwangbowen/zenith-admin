@@ -5,7 +5,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../../db', () => ({ db: { select: vi.fn() } }));
-vi.mock('../../lib/context', () => ({ currentUser: () => ({ userId: 1, username: 'admin', tenantId: null, roles: [] }) }));
+vi.mock('../../lib/context', () => ({
+  currentUser: () => ({ userId: 1, username: 'admin', tenantId: null, roles: [] }),
+}));
 vi.mock('../../lib/tenant', () => ({ tenantCondition: () => undefined }));
 
 import { db } from '../../db';
@@ -127,20 +129,22 @@ describe('getTraceTimeline', () => {
     const correlationId = 'request-api-access-001';
     queueResults([
       [],
-      [{
-        id: 437,
-        correlationId: correlationId,
-        createdAt: T('2026-11-04T00:52:33Z'),
-        method: 'GET',
-        path: '/api/analytics/config',
-        responseCode: 200,
-        durationMs: 10,
-        operationName: 'SDK 公开采集配置',
-        module: 'Analytics',
-        accessorName: 'admin',
-        ip: '127.0.0.1',
-        requestBody: null,
-      }],
+      [
+        {
+          id: 437,
+          correlationId: correlationId,
+          createdAt: T('2026-11-04T00:52:33Z'),
+          method: 'GET',
+          path: '/api/analytics/config',
+          responseCode: 200,
+          durationMs: 10,
+          operationName: 'SDK 公开采集配置',
+          module: 'Analytics',
+          accessorName: 'admin',
+          ip: '127.0.0.1',
+          requestBody: null,
+        },
+      ],
       [],
       [],
       [],
@@ -148,14 +152,16 @@ describe('getTraceTimeline', () => {
 
     await expect(getTraceTimeline(correlationId)).resolves.toMatchObject({
       correlationId,
-      nodes: [{
-        kind: 'request',
-        refId: 437,
-        title: 'GET /api/analytics/config',
-        status: 'success',
-        durationMs: 10,
-        detail: { module: 'Analytics', accessorName: 'admin', correlationId: correlationId },
-      }],
+      nodes: [
+        {
+          kind: 'request',
+          refId: 437,
+          title: 'GET /api/analytics/config',
+          status: 'success',
+          durationMs: 10,
+          detail: { module: 'Analytics', accessorName: 'admin', correlationId: correlationId },
+        },
+      ],
     });
   });
 
@@ -167,36 +173,40 @@ describe('getTraceTimeline', () => {
       [],
       [],
       [],
-      [{
-        id: 98765,
-        jobId: 10,
-        jobName: '监控告警评估',
-        executionCount: 12,
-        startedAt: T('2026-11-07T02:55:13Z'),
-        endedAt: T('2026-11-07T02:55:14Z'),
-        durationMs: 1000,
-        status: 'success',
-        output: '完成评估',
-        trigger: 'schedule',
-        attempt: 0,
-        scheduledAt: null,
-        latencyMs: null,
-        errorMessage: null,
-        nodeId: 'ASUS-Vivobook:60100',
-        triggeredBy: null,
-      }],
+      [
+        {
+          id: 98765,
+          jobId: 10,
+          jobName: '监控告警评估',
+          executionCount: 12,
+          startedAt: T('2026-11-07T02:55:13Z'),
+          endedAt: T('2026-11-07T02:55:14Z'),
+          durationMs: 1000,
+          status: 'success',
+          output: '完成评估',
+          trigger: 'schedule',
+          attempt: 0,
+          scheduledAt: null,
+          latencyMs: null,
+          errorMessage: null,
+          nodeId: 'ASUS-Vivobook:60100',
+          triggeredBy: null,
+        },
+      ],
     ]);
 
     await expect(getTraceTimeline(correlationId)).resolves.toMatchObject({
       correlationId,
-      nodes: [{
-        kind: 'job',
-        refId: 98765,
-        title: '监控告警评估',
-        status: 'success',
-        durationMs: 1000,
-        detail: { jobId: 10, trigger: 'schedule', output: '完成评估' },
-      }],
+      nodes: [
+        {
+          kind: 'job',
+          refId: 98765,
+          title: '监控告警评估',
+          status: 'success',
+          durationMs: 1000,
+          detail: { jobId: 10, trigger: 'schedule', output: '完成评估' },
+        },
+      ],
     });
   });
 });

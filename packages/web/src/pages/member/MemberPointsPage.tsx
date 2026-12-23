@@ -25,7 +25,13 @@ import { useFilterQuery } from '@/hooks/useFilterQuery';
 import { EditFormModal } from '@/components/EditFormModal';
 
 const typeOptions = ledgerTypeOptions(POINT_TX_TYPE_LABELS);
-const TYPE_COLORS: Record<string, string> = { earn: 'green', redeem: 'orange', expire: 'grey', adjust: 'blue', refund: 'cyan' };
+const TYPE_COLORS: Record<string, string> = {
+  earn: 'green',
+  redeem: 'orange',
+  expire: 'grey',
+  adjust: 'blue',
+  refund: 'cyan',
+};
 
 type AdjustPointFormValues = AdjustMemberPointsInput;
 
@@ -51,16 +57,19 @@ export default function MemberPointsPage() {
   });
   const adjustMutation = useAdjustMemberPoints();
   const adjustment = useRef<{ payload: string; requestId: string } | null>(null);
-  const adjustSave = useMemo(() => ({
-    mutateAsync: async ({ values }: { id?: number; values: AdjustPointFormValues }) => {
-      const payload = JSON.stringify([values.memberId, values.delta, values.remark]);
-      if (adjustment.current?.payload !== payload) adjustment.current = { payload, requestId: crypto.randomUUID() };
-      await adjustMutation.mutateAsync({ body: { ...values, requestId: adjustment.current.requestId } });
-      adjustment.current = null;
-      return { id: 0 };
-    },
-    isPending: adjustMutation.isPending,
-  }), [adjustMutation]);
+  const adjustSave = useMemo(
+    () => ({
+      mutateAsync: async ({ values }: { id?: number; values: AdjustPointFormValues }) => {
+        const payload = JSON.stringify([values.memberId, values.delta, values.remark]);
+        if (adjustment.current?.payload !== payload) adjustment.current = { payload, requestId: crypto.randomUUID() };
+        await adjustMutation.mutateAsync({ body: { ...values, requestId: adjustment.current.requestId } });
+        adjustment.current = null;
+        return { id: 0 };
+      },
+      isPending: adjustMutation.isPending,
+    }),
+    [adjustMutation],
+  );
   const adjustModal = useEditModal<AdjustPointModalRecord, AdjustPointFormValues>({
     save: adjustSave,
     successMessage: () => '调整成功',
@@ -82,11 +91,20 @@ export default function MemberPointsPage() {
         exportEntity="member.point-transactions"
         exportPermission="member:point:list"
         filterTitle="积分流水筛选"
-        create={(
+        create={
           hasPermission('member:point:adjust') ? (
-            <Button type="primary" icon={<Coins size={14} />} onClick={() => { adjustment.current = null; adjustModal.openCreate(); }}>调整积分</Button>
+            <Button
+              type="primary"
+              icon={<Coins size={14} />}
+              onClick={() => {
+                adjustment.current = null;
+                adjustModal.openCreate();
+              }}
+            >
+              调整积分
+            </Button>
           ) : null
-        )}
+        }
       />
 
       <ConfigurableTable<MemberPointTransaction>
@@ -97,8 +115,13 @@ export default function MemberPointsPage() {
 
       <EditFormModal modal={adjustModal} title="调整会员积分" width={480}>
         <MemberSelect field="memberId" required />
-        <Form.InputNumber field="delta" label="变动量" style={{ width: '100%' }} placeholder="正数增加，负数扣减"
-          rules={[{ required: true, message: '请输入变动量' }]} />
+        <Form.InputNumber
+          field="delta"
+          label="变动量"
+          style={{ width: '100%' }}
+          placeholder="正数增加，负数扣减"
+          rules={[{ required: true, message: '请输入变动量' }]}
+        />
         <Form.TextArea field="remark" label="备注" placeholder="调整原因" maxCount={256} />
       </EditFormModal>
     </div>

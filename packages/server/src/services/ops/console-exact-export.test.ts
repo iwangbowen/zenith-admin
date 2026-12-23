@@ -20,7 +20,12 @@ const h = vi.hoisted(() => {
   };
 
   function decodeRows(
-    selector: ((column: { type: number; parser: ((raw: string) => unknown) | null }) => ((raw: string) => unknown) | null | undefined) | null,
+    selector:
+      | ((column: {
+          type: number;
+          parser: ((raw: string) => unknown) | null;
+        }) => ((raw: string) => unknown) | null | undefined)
+      | null,
   ): Array<Record<string, unknown>> {
     const rows = state.batches.flat().map((raw) => {
       const out: Record<string, unknown> = {};
@@ -110,15 +115,19 @@ function seedExactRow() {
     { name: 'created_at', type: 1184 },
     { name: 'flag', type: 16 },
   ];
-  h.state.batches = [[{
-    doc: '{"id":9007199254740993,"nested":{"amount":1.2300}}',
-    json_null: 'null',
-    sql_null: null,
-    amount: '9007199254740993.123456',
-    big: '9007199254740993',
-    created_at: '2026-01-02 03:04:05.123456+00',
-    flag: 't',
-  }]];
+  h.state.batches = [
+    [
+      {
+        doc: '{"id":9007199254740993,"nested":{"amount":1.2300}}',
+        json_null: 'null',
+        sql_null: null,
+        amount: '9007199254740993.123456',
+        big: '9007199254740993',
+        created_at: '2026-01-02 03:04:05.123456+00',
+        flag: 't',
+      },
+    ],
+  ];
 }
 
 describe('SQL 控制台精确值解码', () => {
@@ -139,7 +148,13 @@ describe('SQL 控制台精确值解码', () => {
       flag: true,
     });
     expect(result.columns.map((c) => c.dataType)).toEqual([
-      'jsonb', 'json', 'jsonb', 'numeric', 'int8', 'timestamptz', 'bool',
+      'jsonb',
+      'json',
+      'jsonb',
+      'numeric',
+      'int8',
+      'timestamptz',
+      'bool',
     ]);
   });
 

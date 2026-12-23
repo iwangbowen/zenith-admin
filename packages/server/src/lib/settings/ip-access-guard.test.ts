@@ -17,7 +17,10 @@ describe('IP policy write safety', () => {
   ] as const)('protects the current observed source %j', async (input, status) => {
     const app = new Hono();
     app.use('*', contextStorage());
-    app.post('/', (c) => { assertIpAccessChange(ipAccessSettingsSchema.parse(input)); return c.text('ok'); });
+    app.post('/', (c) => {
+      assertIpAccessChange(ipAccessSettingsSchema.parse(input));
+      return c.text('ok');
+    });
     expect((await app.request('/', { method: 'POST' })).status).toBe(status);
   });
   it('allows emergency disabling without request context', () => {

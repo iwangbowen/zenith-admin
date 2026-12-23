@@ -35,7 +35,10 @@ const BLOCKED_RANGES = [
 ];
 
 function normalizedHost(host: string): string {
-  return host.trim().toLowerCase().replace(/^\[|\]$/g, '');
+  return host
+    .trim()
+    .toLowerCase()
+    .replace(/^\[|\]$/g, '');
 }
 
 export function isBlockedOutboundIp(ip: string): boolean {
@@ -56,17 +59,11 @@ function isAllowlisted(host: string, ip: string | undefined, allowlist: string[]
   });
 }
 
-export async function assertSafeOutboundHost(
-  host: string,
-  allowlist: string[] = [],
-): Promise<void> {
+export async function assertSafeOutboundHost(host: string, allowlist: string[] = []): Promise<void> {
   await resolveSafeOutboundHost(host, allowlist);
 }
 
-export async function resolveSafeOutboundHost(
-  host: string,
-  allowlist: string[] = [],
-): Promise<LookupAddress[]> {
+export async function resolveSafeOutboundHost(host: string, allowlist: string[] = []): Promise<LookupAddress[]> {
   const normalized = normalizedHost(host);
   if (!normalized) throw new HTTPException(400, { message: '出站地址缺少主机名' });
   if (normalized === 'localhost' || normalized.endsWith('.localhost') || normalized.endsWith('.local')) {
@@ -91,10 +88,7 @@ export async function resolveSafeOutboundHost(
   return addresses;
 }
 
-export async function assertSafeOutboundUrl(
-  rawUrl: string,
-  allowlist: string[] = [],
-): Promise<URL> {
+export async function assertSafeOutboundUrl(rawUrl: string, allowlist: string[] = []): Promise<URL> {
   let url: URL;
   try {
     url = new URL(rawUrl);
@@ -111,20 +105,20 @@ export async function assertSafeOutboundUrl(
   return url;
 }
 
-export function createSafeOutboundLookup(
-  allowlist: string[] = [],
-): LookupFunction {
+export function createSafeOutboundLookup(allowlist: string[] = []): LookupFunction {
   return (hostname, options, callback) => {
-    void resolveSafeOutboundHost(hostname, allowlist).then((addresses) => {
-      const requestedFamily = Number(options.family ?? 0);
-      const candidates = requestedFamily
-        ? addresses.filter((address) => address.family === requestedFamily)
-        : addresses;
-      const selected = candidates.length ? candidates : addresses;
-      if (options.all) callback(null, selected);
-      else callback(null, selected[0].address, selected[0].family);
-    }).catch((error: unknown) => {
-      callback(error as NodeJS.ErrnoException, '', 0);
-    });
+    void resolveSafeOutboundHost(hostname, allowlist)
+      .then((addresses) => {
+        const requestedFamily = Number(options.family ?? 0);
+        const candidates = requestedFamily
+          ? addresses.filter((address) => address.family === requestedFamily)
+          : addresses;
+        const selected = candidates.length ? candidates : addresses;
+        if (options.all) callback(null, selected);
+        else callback(null, selected[0].address, selected[0].family);
+      })
+      .catch((error: unknown) => {
+        callback(error as NodeJS.ErrnoException, '', 0);
+      });
   };
 }

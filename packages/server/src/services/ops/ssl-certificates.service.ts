@@ -51,21 +51,20 @@ function emptyCertInfo(): ParsedCertInfo {
   };
 }
 
-async function updateStoredCertificate(
-  id: number,
-  stored: StoredCertificate,
-  parsed: ParsedCertInfo,
-) {
-  await db.update(sslCertificates).set({
-    ...stored,
-    issuer: parsed.issuer,
-    subject: parsed.subject,
-    validFrom: parsed.validFrom,
-    validTo: parsed.validTo,
-    fingerprint: parsed.fingerprint,
-    serialNumber: parsed.serialNumber,
-    status: calculateStatus(parsed.validTo),
-  }).where(eq(sslCertificates.id, id));
+async function updateStoredCertificate(id: number, stored: StoredCertificate, parsed: ParsedCertInfo) {
+  await db
+    .update(sslCertificates)
+    .set({
+      ...stored,
+      issuer: parsed.issuer,
+      subject: parsed.subject,
+      validFrom: parsed.validFrom,
+      validTo: parsed.validTo,
+      fingerprint: parsed.fingerprint,
+      serialNumber: parsed.serialNumber,
+      status: calculateStatus(parsed.validTo),
+    })
+    .where(eq(sslCertificates.id, id));
 }
 
 function getPreferredStorageRoot(overrideRoot?: string) {
@@ -138,13 +137,34 @@ async function parseCertInfo(certPath: string): Promise<ParsedCertInfo> {
       ['x509', '-in', certPath, '-noout', '-issuer', '-subject', '-dates', '-fingerprint', '-serial'],
       { windowsHide: true },
     );
-    const lines = stdout.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
-    const issuer = lines.find((line) => line.startsWith('issuer='))?.slice('issuer='.length).trim() ?? null;
-    const subject = lines.find((line) => line.startsWith('subject='))?.slice('subject='.length).trim() ?? null;
-    const validFromText = lines.find((line) => line.startsWith('notBefore='))?.slice('notBefore='.length).trim();
-    const validToText = lines.find((line) => line.startsWith('notAfter='))?.slice('notAfter='.length).trim();
+    const lines = stdout
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter(Boolean);
+    const issuer =
+      lines
+        .find((line) => line.startsWith('issuer='))
+        ?.slice('issuer='.length)
+        .trim() ?? null;
+    const subject =
+      lines
+        .find((line) => line.startsWith('subject='))
+        ?.slice('subject='.length)
+        .trim() ?? null;
+    const validFromText = lines
+      .find((line) => line.startsWith('notBefore='))
+      ?.slice('notBefore='.length)
+      .trim();
+    const validToText = lines
+      .find((line) => line.startsWith('notAfter='))
+      ?.slice('notAfter='.length)
+      .trim();
     const fingerprintLine = lines.find((line) => line.includes('Fingerprint='));
-    const serialNumber = lines.find((line) => line.startsWith('serial='))?.slice('serial='.length).trim() ?? null;
+    const serialNumber =
+      lines
+        .find((line) => line.startsWith('serial='))
+        ?.slice('serial='.length)
+        .trim() ?? null;
     return {
       issuer,
       subject,
@@ -204,10 +224,7 @@ async function syncRowStatuses(rows: SslCertificateRow[]) {
 }
 
 async function ensureSslCertificateExists(id: number) {
-  return requireFirstRow(
-    db.select().from(sslCertificates).where(eq(sslCertificates.id, id)).limit(1),
-    '证书不存在',
-  );
+  return requireFirstRow(db.select().from(sslCertificates).where(eq(sslCertificates.id, id)).limit(1), '证书不存在');
 }
 
 async function removeCertDirectory(row: SslCertificateRow) {
@@ -229,9 +246,10 @@ async function persistCertFiles(id: number, certContent: string, keyContent: str
 export async function listSslCertificates(query: QueryOutputOf<typeof sslCertificateContract.list>) {
   const where = buildCertificateWhere(query);
   const direction = query.sortOrder === 'asc' ? asc : desc;
-  const orderBy = query.sortBy === 'validTo'
-    ? sql`${direction(sslCertificates.validTo)} nulls last`
-    : desc(sslCertificates.createdAt);
+  const orderBy =
+    query.sortBy === 'validTo'
+      ? sql`${direction(sslCertificates.validTo)} nulls last`
+      : desc(sslCertificates.createdAt);
   return buildListResult({
     page: query.page,
     pageSize: query.pageSize,
@@ -260,18 +278,19 @@ export async function generateSelfSignedCert(input: GenerateSelfSignedCertInput)
   const days = input.days ?? 365;
   let row: SslCertificateRow | undefined;
   try {
-    [row] = await db.insert(sslCertificates).values({
-      name: input.name.trim(),
-      domain: input.domain.trim(),
-      type: 'self_signed',
-      autoRenew: false,
-    }).returning();
+    [row] = await db
+      .insert(sslCertificates)
+      .values({
+        name: input.name.trim(),
+        domain: input.domain.trim(),
+        type: 'self_signed',
+        autoRenew: false,
+      })
+      .returning();
 
     let certContent = createFakeCertPem(input.domain.trim());
     let keyContent = createFakeKeyPem(input.domain.trim());
-    let parsed = process.platform === 'win32'
-      ? createSimulatedCertInfo(input.domain.trim(), days)
-      : emptyCertInfo();
+    let parsed = process.platform === 'win32' ? createSimulatedCertInfo(input.domain.trim(), days) : emptyCertInfo();
 
     const certDir = await resolveCertDir(row.id, input.outputDir);
     const certPath = path.join(certDir, 'cert.pem');
@@ -306,12 +325,16 @@ export async function generateSelfSignedCert(input: GenerateSelfSignedCertInput)
       parsed = await parseCertInfo(certPath);
     }
 
-    await updateStoredCertificate(row.id, {
-      certPath,
-      keyPath,
-      certContent,
-      keyContent,
-    }, parsed);
+    await updateStoredCertificate(
+      row.id,
+      {
+        certPath,
+        keyPath,
+        certContent,
+        keyContent,
+      },
+      parsed,
+    );
 
     return { id: row.id };
   } catch (error) {
@@ -319,7 +342,12 @@ export async function generateSelfSignedCert(input: GenerateSelfSignedCertInput)
       await db.delete(sslCertificates).where(eq(sslCertificates.id, row.id));
       await removeCertDirectory(row).catch(() => {});
     }
-    if (process.platform !== 'win32' && error instanceof Error && 'code' in error && (error as { code?: string }).code === 'ENOENT') {
+    if (
+      process.platform !== 'win32' &&
+      error instanceof Error &&
+      'code' in error &&
+      (error as { code?: string }).code === 'ENOENT'
+    ) {
       throw new HTTPException(500, { message: '未找到 openssl 命令，无法生成自签名证书' });
     }
     rethrowPgUniqueViolation(error, '证书名称已存在');
@@ -338,22 +366,29 @@ export async function uploadCert(input: UploadCertSchemaInput): Promise<{ id: nu
 
   let row: SslCertificateRow | undefined;
   try {
-    [row] = await db.insert(sslCertificates).values({
-      name: input.name.trim(),
-      domain: input.domain.trim(),
-      type: 'uploaded',
-      autoRenew: false,
-    }).returning();
+    [row] = await db
+      .insert(sslCertificates)
+      .values({
+        name: input.name.trim(),
+        domain: input.domain.trim(),
+        type: 'uploaded',
+        autoRenew: false,
+      })
+      .returning();
 
     const { certPath, keyPath } = await persistCertFiles(row.id, certContent, keyContent);
     const parsed = await parseCertInfo(certPath);
 
-    await updateStoredCertificate(row.id, {
-      certPath,
-      keyPath,
-      certContent,
-      keyContent,
-    }, parsed);
+    await updateStoredCertificate(
+      row.id,
+      {
+        certPath,
+        keyPath,
+        certContent,
+        keyContent,
+      },
+      parsed,
+    );
 
     return { id: row.id };
   } catch (error) {
@@ -391,7 +426,11 @@ export async function getSslCertificateDownload(id: number, kind: DownloadKind) 
  * SSL 证书到期巡检(每日 cron):即将过期 / 已过期证书汇总通知平台管理员。
  * dedupeKey 按天幂等,任务重跑不会重复打扰。
  */
-export async function inspectExpiringSslCertificates(): Promise<{ expiring: number; expired: number; notified: boolean }> {
+export async function inspectExpiringSslCertificates(): Promise<{
+  expiring: number;
+  expired: number;
+  notified: boolean;
+}> {
   const { list } = await listSslCertificates({ page: 1, pageSize: 500 });
   const expiring = list.filter((c) => c.status === 'expiring');
   const expired = list.filter((c) => c.status === 'expired');
@@ -399,16 +438,29 @@ export async function inspectExpiringSslCertificates(): Promise<{ expiring: numb
     return { expiring: 0, expired: 0, notified: false };
   }
 
-  const [admin] = await db.select({ id: users.id }).from(users)
-    .where(and(eq(users.username, 'admin'), isNull(users.tenantId))).limit(1);
+  const [admin] = await db
+    .select({ id: users.id })
+    .from(users)
+    .where(and(eq(users.username, 'admin'), isNull(users.tenantId)))
+    .limit(1);
   if (!admin) return { expiring: expiring.length, expired: expired.length, notified: false };
 
   const parts: string[] = [];
   if (expired.length > 0) {
-    parts.push(`已过期 ${expired.length} 张:${expired.slice(0, 5).map((c) => c.domain).join('、')}${expired.length > 5 ? ' 等' : ''}`);
+    parts.push(
+      `已过期 ${expired.length} 张:${expired
+        .slice(0, 5)
+        .map((c) => c.domain)
+        .join('、')}${expired.length > 5 ? ' 等' : ''}`,
+    );
   }
   if (expiring.length > 0) {
-    parts.push(`30 天内到期 ${expiring.length} 张:${expiring.slice(0, 5).map((c) => `${c.domain}(剩 ${c.daysRemaining} 天)`).join('、')}${expiring.length > 5 ? ' 等' : ''}`);
+    parts.push(
+      `30 天内到期 ${expiring.length} 张:${expiring
+        .slice(0, 5)
+        .map((c) => `${c.domain}(剩 ${c.daysRemaining} 天)`)
+        .join('、')}${expiring.length > 5 ? ' 等' : ''}`,
+    );
   }
 
   const queued = await notify('ops.ssl.cert_expiring', {

@@ -89,20 +89,23 @@ function TableDataSheetContent({
   const [detail, setDetail] = useState<CellDetailState | null>(null);
   const gridRef = useRef<DataGridHandle>(null);
 
-  const fetchPage = useCallback(async (page: number) => {
-    const data = await loadPage({
-      page,
-      pageSize,
-      ...(sortState ? { orderBy: sortState.column, orderDir: sortState.dir } : {}),
-      ...(search ? { search } : {}),
-    });
-    if (!data) return null;
-    const nextColumns = data.columns;
-    if (nextColumns && nextColumns.length > 0) {
-      setColumns((prev) => (prev.length > 0 ? prev : nextColumns));
-    }
-    return { list: data.list, total: data.total };
-  }, [loadPage, pageSize, sortState, search]);
+  const fetchPage = useCallback(
+    async (page: number) => {
+      const data = await loadPage({
+        page,
+        pageSize,
+        ...(sortState ? { orderBy: sortState.column, orderDir: sortState.dir } : {}),
+        ...(search ? { search } : {}),
+      });
+      if (!data) return null;
+      const nextColumns = data.columns;
+      if (nextColumns && nextColumns.length > 0) {
+        setColumns((prev) => (prev.length > 0 ? prev : nextColumns));
+      }
+      return { list: data.list, total: data.total };
+    },
+    [loadPage, pageSize, sortState, search],
+  );
 
   const rowsData = useInfiniteTableRows({ enabled: visible, identity, fetchPage, pageSize, maxRows });
 
@@ -127,9 +130,7 @@ function TableDataSheetContent({
     setDetail({ rowIndex: pos.row, columnName: visibleColumns?.[pos.col]?.name ?? null });
   }, []);
 
-  const detailRow = detail
-    ? (gridRef.current?.getEffectiveRows() ?? rowsData.rows)[detail.rowIndex] ?? null
-    : null;
+  const detailRow = detail ? ((gridRef.current?.getEffectiveRows() ?? rowsData.rows)[detail.rowIndex] ?? null) : null;
 
   return (
     <SideSheet
@@ -141,18 +142,44 @@ function TableDataSheetContent({
       closeOnEsc
       bodyStyle={{ padding: 16, height: '100%', display: 'flex', flexDirection: 'column', overflow: 'hidden', gap: 12 }}
     >
-      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap', flexShrink: 0 }}>
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'flex-start',
+          justifyContent: 'space-between',
+          gap: 8,
+          flexWrap: 'wrap',
+          flexShrink: 0,
+        }}
+      >
         <div style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
-          {subtitle && <Text type="tertiary" size="small">{subtitle}</Text>}
+          {subtitle && (
+            <Text type="tertiary" size="small">
+              {subtitle}
+            </Text>
+          )}
           <Text type="tertiary" size="small">
-            {rowsData.loading && rowsData.rows.length === 0
-              ? '加载中…'
-              : `共 ${rowsData.total.toLocaleString()} 行`}
-            {sortState && <> · 排序 <Text code>{sortState.column} {sortState.dir}</Text></>}
-            {search && <> · 搜索 <Text code>{search}</Text></>}
+            {rowsData.loading && rowsData.rows.length === 0 ? '加载中…' : `共 ${rowsData.total.toLocaleString()} 行`}
+            {sortState && (
+              <>
+                {' '}
+                · 排序{' '}
+                <Text code>
+                  {sortState.column} {sortState.dir}
+                </Text>
+              </>
+            )}
+            {search && (
+              <>
+                {' '}
+                · 搜索 <Text code>{search}</Text>
+              </>
+            )}
           </Text>
           {rowsData.error && rowsData.rows.length > 0 && (
-            <Text type="danger" size="small">{rowsData.error}</Text>
+            <Text type="danger" size="small">
+              {rowsData.error}
+            </Text>
           )}
         </div>
         <Space wrap>
@@ -168,7 +195,9 @@ function TableDataSheetContent({
             onClear={clearSearch}
             style={{ width: 220 }}
           />
-          <Button size="small" onClick={applySearch}>搜索</Button>
+          <Button size="small" onClick={applySearch}>
+            搜索
+          </Button>
           <Button
             size="small"
             icon={<RefreshCw size={14} />}

@@ -62,62 +62,78 @@ export type ReportComputedField = z.infer<typeof reportComputedFieldSchema>;
 export type ReportDatasetParam = z.infer<typeof reportDatasetParamSchema>;
 
 /** 取数结果列：声明列 / 计算列 / 推断列 */
-export const reportResultFieldSchema = reportFieldSchema.extend({
-  source: z.enum(['declared', 'computed', 'inferred']).optional(),
-}).meta({ id: 'ReportResultField' });
+export const reportResultFieldSchema = reportFieldSchema
+  .extend({
+    source: z.enum(['declared', 'computed', 'inferred']).optional(),
+  })
+  .meta({ id: 'ReportResultField' });
 
 export type ReportResultField = z.infer<typeof reportResultFieldSchema>;
 
 // ─── 精简下拉项 ─────────────────────────────────────────────────────────────
 
-export const reportLookupOptionSchema = z.object({
-  id: z.int(),
-  name: z.string(),
-  status: reportStatusSchema.nullable().optional(),
-  type: z.enum(REPORT_DATASOURCE_TYPES).nullable().optional(),
-  categoryId: z.int().nullable().optional(),
-  categoryName: z.string().nullable().optional(),
-  datasourceId: z.int().nullable().optional(),
-  datasourceName: z.string().nullable().optional(),
-  dashboardCount: z.int().optional(),
-}).meta({ id: 'ReportLookupOption' });
+export const reportLookupOptionSchema = z
+  .object({
+    id: z.int(),
+    name: z.string(),
+    status: reportStatusSchema.nullable().optional(),
+    type: z.enum(REPORT_DATASOURCE_TYPES).nullable().optional(),
+    categoryId: z.int().nullable().optional(),
+    categoryName: z.string().nullable().optional(),
+    datasourceId: z.int().nullable().optional(),
+    datasourceName: z.string().nullable().optional(),
+    dashboardCount: z.int().optional(),
+  })
+  .meta({ id: 'ReportLookupOption' });
 
 export type ReportLookupOption = z.infer<typeof reportLookupOptionSchema>;
 
 // ─── 取数结果 ───────────────────────────────────────────────────────────────
 
-export const reportDataResultSchema = z.object({
-  columns: z.array(z.string()),
-  fields: z.array(reportResultFieldSchema),
-  rows: z.array(z.record(z.string(), z.unknown())).meta({ description: '数据行；键为列名' }),
-  total: z.number().nullable().optional().meta({ description: '精确总数；分页 SQL 计数，非分页 SQL 返回 null，内存数据源可返回已知行数' }),
-  bytes: z.int().nullable().optional(),
-  truncated: z.boolean().optional(),
-  truncatedReason: z.string().nullable().optional(),
-  quotaRemaining: z.number().nullable().optional(),
-  costUnits: z.number().nullable().optional(),
-  queueDurationMs: z.int().nullable().optional(),
-}).meta({ id: 'ReportDataResult' });
+export const reportDataResultSchema = z
+  .object({
+    columns: z.array(z.string()),
+    fields: z.array(reportResultFieldSchema),
+    rows: z.array(z.record(z.string(), z.unknown())).meta({ description: '数据行；键为列名' }),
+    total: z
+      .number()
+      .nullable()
+      .optional()
+      .meta({ description: '精确总数；分页 SQL 计数，非分页 SQL 返回 null，内存数据源可返回已知行数' }),
+    bytes: z.int().nullable().optional(),
+    truncated: z.boolean().optional(),
+    truncatedReason: z.string().nullable().optional(),
+    quotaRemaining: z.number().nullable().optional(),
+    costUnits: z.number().nullable().optional(),
+    queueDurationMs: z.int().nullable().optional(),
+  })
+  .meta({ id: 'ReportDataResult' });
 
 export type ReportDataResult = z.infer<typeof reportDataResultSchema>;
 
-export const reportWidgetDataErrorSchema = z.object({
-  code: z.int(),
-  message: z.string(),
-}).meta({ id: 'ReportWidgetDataError' });
+export const reportWidgetDataErrorSchema = z
+  .object({
+    code: z.int(),
+    message: z.string(),
+  })
+  .meta({ id: 'ReportWidgetDataError' });
 
 export type ReportWidgetDataError = z.infer<typeof reportWidgetDataErrorSchema>;
 
-export const reportWidgetDataResultSchema = z.object({
-  data: reportDataResultSchema.nullable(),
-  error: reportWidgetDataErrorSchema.nullable(),
-  durationMs: z.int(),
-  cacheHit: z.boolean(),
-}).meta({ id: 'ReportDashboardWidgetData' });
+export const reportWidgetDataResultSchema = z
+  .object({
+    data: reportDataResultSchema.nullable(),
+    error: reportWidgetDataErrorSchema.nullable(),
+    durationMs: z.int(),
+    cacheHit: z.boolean(),
+  })
+  .meta({ id: 'ReportDashboardWidgetData' });
 
 export type ReportWidgetDataResult = z.infer<typeof reportWidgetDataResultSchema>;
 
 /** 仪表盘批量取数结果：`{ [widgetId]: { data, error, durationMs, cacheHit } }` */
-export const reportDashboardDataSchema = z.record(z.string(), reportWidgetDataResultSchema).meta({ id: 'ReportDashboardData' });
+export const reportDashboardDataSchema = z
+  .record(z.string(), reportWidgetDataResultSchema)
+  .meta({ id: 'ReportDashboardData' });
 
 export type ReportDashboardData = z.infer<typeof reportDashboardDataSchema>;

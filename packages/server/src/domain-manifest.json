@@ -1,76 +1,24 @@
 {
   "domains": {
     "ops": {
-      "shared": [
-        "ops"
-      ],
-      "paths": [
-        "src/routes/ops/**",
-        "src/services/ops/**"
-      ],
-      "dependsOn": [
-        "files",
-        "identity",
-        "messaging",
-        "platform",
-        "tasks"
-      ]
+      "shared": ["ops"],
+      "paths": ["src/routes/ops/**", "src/services/ops/**"],
+      "dependsOn": ["files", "identity", "messaging", "platform", "tasks"]
     },
     "identity": {
-      "shared": [
-        "identity"
-      ],
-      "paths": [
-        "src/routes/identity/**",
-        "src/services/identity/**",
-        "src/integrations/access-approval/**"
-      ],
-      "dependsOn": [
-        "ai",
-        "drive",
-        "files",
-        "messaging",
-        "mp",
-        "platform",
-        "tasks",
-        "workflow"
-      ]
+      "shared": ["identity"],
+      "paths": ["src/routes/identity/**", "src/services/identity/**", "src/integrations/access-approval/**"],
+      "dependsOn": ["ai", "drive", "files", "messaging", "mp", "platform", "tasks", "workflow"]
     },
     "member": {
-      "shared": [
-        "member"
-      ],
-      "paths": [
-        "src/routes/member/**",
-        "src/services/member/**"
-      ],
-      "contracts": [
-        "member",
-        "cms"
-      ],
-      "dependsOn": [
-        "analytics",
-        "cms",
-        "identity",
-        "messaging",
-        "ops",
-        "payment",
-        "platform",
-        "tasks"
-      ]
+      "shared": ["member"],
+      "paths": ["src/routes/member/**", "src/services/member/**"],
+      "contracts": ["member", "cms"],
+      "dependsOn": ["analytics", "cms", "identity", "messaging", "ops", "payment", "platform", "tasks"]
     },
     "platform": {
-      "shared": [
-        "platform",
-        "rules",
-        "settings",
-        "licensing"
-      ],
-      "paths": [
-        "src/routes/platform/**",
-        "src/services/platform/**",
-        "src/lib/job-monitor/**"
-      ],
+      "shared": ["platform", "rules", "settings", "licensing"],
+      "paths": ["src/routes/platform/**", "src/services/platform/**", "src/lib/job-monitor/**"],
       "dependsOn": [
         "ai",
         "analytics",
@@ -95,24 +43,12 @@
     },
     "files": {
       "shared": [],
-      "paths": [
-        "src/routes/files/**",
-        "src/services/files/**"
-      ],
-      "contracts": [
-        "platform"
-      ],
-      "dependsOn": [
-        "cms",
-        "platform",
-        "tasks",
-        "wiki"
-      ]
+      "paths": ["src/routes/files/**", "src/services/files/**"],
+      "contracts": ["platform"],
+      "dependsOn": ["cms", "platform", "tasks", "wiki"]
     },
     "tasks": {
-      "shared": [
-        "tasks"
-      ],
+      "shared": ["tasks"],
       "paths": [
         "src/routes/tasks/**",
         "src/services/tasks/**",
@@ -120,263 +56,79 @@
         "src/lib/import-center/**",
         "src/lib/export-center/**"
       ],
-      "contracts": [
-        "tasks",
-        "platform"
-      ],
-      "dependsOn": [
-        "cms",
-        "files",
-        "messaging",
-        "platform"
-      ]
+      "contracts": ["tasks", "platform"],
+      "dependsOn": ["cms", "files", "messaging", "platform"]
     },
     "analytics": {
-      "shared": [
-        "analytics"
-      ],
-      "paths": [
-        "src/routes/analytics/**",
-        "src/services/analytics/**"
-      ],
-      "dependsOn": [
-        "cms",
-        "messaging",
-        "open-platform",
-        "payment",
-        "short-link",
-        "tasks",
-        "workflow"
-      ]
+      "shared": ["analytics"],
+      "paths": ["src/routes/analytics/**", "src/services/analytics/**"],
+      "dependsOn": ["cms", "messaging", "open-platform", "payment", "short-link", "tasks", "workflow"]
     },
     "report": {
-      "shared": [
-        "report"
-      ],
-      "paths": [
-        "src/routes/report/**",
-        "src/services/report/**"
-      ],
-      "dependsOn": [
-        "ai",
-        "cms",
-        "files",
-        "identity",
-        "messaging",
-        "platform",
-        "tasks",
-        "workflow"
-      ]
+      "shared": ["report"],
+      "paths": ["src/routes/report/**", "src/services/report/**"],
+      "dependsOn": ["ai", "cms", "files", "identity", "messaging", "platform", "tasks", "workflow"]
     },
     "messaging": {
-      "shared": [
-        "messaging"
-      ],
-      "paths": [
-        "src/routes/messaging/**",
-        "src/services/messaging/**",
-        "src/lib/notification/**"
-      ],
-      "dependsOn": [
-        "member",
-        "chat",
-        "cms",
-        "files",
-        "identity",
-        "mp",
-        "ops",
-        "platform",
-        "tasks"
-      ]
+      "shared": ["messaging"],
+      "paths": ["src/routes/messaging/**", "src/services/messaging/**", "src/lib/notification/**"],
+      "dependsOn": ["member", "chat", "cms", "files", "identity", "mp", "ops", "platform", "tasks"]
     },
     "payment": {
-      "shared": [
-        "payment"
-      ],
-      "paths": [
-        "src/routes/payment/**",
-        "src/services/payment/**",
-        "src/lib/payment/**",
-        "src/lib/payment-*.ts"
-      ],
-      "contracts": [
-        "payment",
-        "biz",
-        "open-platform"
-      ],
-      "dependsOn": [
-        "biz-demo",
-        "member",
-        "messaging",
-        "open-platform",
-        "platform",
-        "tasks",
-        "workflow"
-      ]
+      "shared": ["payment"],
+      "paths": ["src/routes/payment/**", "src/services/payment/**", "src/lib/payment/**", "src/lib/payment-*.ts"],
+      "contracts": ["payment", "biz", "open-platform"],
+      "dependsOn": ["biz-demo", "member", "messaging", "open-platform", "platform", "tasks", "workflow"]
     },
     "open-platform": {
-      "shared": [
-        "open-platform"
-      ],
-      "paths": [
-        "src/routes/open-platform/**",
-        "src/services/open-platform/**"
-      ],
-      "contracts": [
-        "open-platform",
-        "cms",
-        "drive",
-        "iot",
-        "payment"
-      ],
-      "dependsOn": [
-        "cms",
-        "drive",
-        "identity",
-        "iot",
-        "messaging",
-        "payment",
-        "platform",
-        "short-link",
-        "tasks"
-      ]
+      "shared": ["open-platform"],
+      "paths": ["src/routes/open-platform/**", "src/services/open-platform/**"],
+      "contracts": ["open-platform", "cms", "drive", "iot", "payment"],
+      "dependsOn": ["cms", "drive", "identity", "iot", "messaging", "payment", "platform", "short-link", "tasks"]
     },
     "workflow": {
-      "shared": [
-        "workflow"
-      ],
-      "paths": [
-        "src/routes/workflow/**",
-        "src/services/workflow/**",
-        "src/lib/workflow*/**",
-        "src/lib/workflow*.ts"
-      ],
-      "dependsOn": [
-        "chat",
-        "files",
-        "identity",
-        "messaging",
-        "payment",
-        "platform",
-        "report",
-        "tasks"
-      ]
+      "shared": ["workflow"],
+      "paths": ["src/routes/workflow/**", "src/services/workflow/**", "src/lib/workflow*/**", "src/lib/workflow*.ts"],
+      "dependsOn": ["chat", "files", "identity", "messaging", "payment", "platform", "report", "tasks"]
     },
     "chat": {
-      "shared": [
-        "chat"
-      ],
-      "paths": [
-        "src/routes/chat/**",
-        "src/services/chat/**"
-      ],
-      "dependsOn": [
-        "messaging",
-        "platform",
-        "tasks"
-      ]
+      "shared": ["chat"],
+      "paths": ["src/routes/chat/**", "src/services/chat/**"],
+      "dependsOn": ["messaging", "platform", "tasks"]
     },
     "mp": {
-      "shared": [
-        "mp"
-      ],
-      "paths": [
-        "src/routes/mp/**",
-        "src/services/mp/**"
-      ],
-      "dependsOn": [
-        "identity",
-        "member",
-        "messaging",
-        "platform"
-      ]
+      "shared": ["mp"],
+      "paths": ["src/routes/mp/**", "src/services/mp/**"],
+      "dependsOn": ["identity", "member", "messaging", "platform"]
     },
     "biz-demo": {
-      "shared": [
-        "biz"
-      ],
-      "paths": [
-        "src/routes/biz-demo/**",
-        "src/services/biz-demo/**"
-      ],
-      "dependsOn": [
-        "ai",
-        "payment",
-        "platform",
-        "workflow"
-      ]
+      "shared": ["biz"],
+      "paths": ["src/routes/biz-demo/**", "src/services/biz-demo/**"],
+      "dependsOn": ["ai", "payment", "platform", "workflow"]
     },
     "ai": {
-      "shared": [
-        "ai"
-      ],
-      "paths": [
-        "src/routes/ai/**",
-        "src/services/ai/**",
-        "src/lib/mastra/**"
-      ],
-      "dependsOn": [
-        "biz-demo",
-        "files",
-        "iot",
-        "tasks"
-      ]
+      "shared": ["ai"],
+      "paths": ["src/routes/ai/**", "src/services/ai/**", "src/lib/mastra/**"],
+      "dependsOn": ["biz-demo", "files", "iot", "tasks"]
     },
     "short-link": {
-      "shared": [
-        "short-link"
-      ],
-      "paths": [
-        "src/routes/short-link/**",
-        "src/services/short-link/**"
-      ],
-      "dependsOn": [
-        "analytics",
-        "messaging",
-        "tasks"
-      ]
+      "shared": ["short-link"],
+      "paths": ["src/routes/short-link/**", "src/services/short-link/**"],
+      "dependsOn": ["analytics", "messaging", "tasks"]
     },
     "marketing": {
-      "shared": [
-        "marketing"
-      ],
-      "paths": [
-        "src/routes/marketing/**",
-        "src/services/marketing/**"
-      ],
-      "dependsOn": [
-        "member",
-        "messaging",
-        "short-link"
-      ]
+      "shared": ["marketing"],
+      "paths": ["src/routes/marketing/**", "src/services/marketing/**"],
+      "dependsOn": ["member", "messaging", "short-link"]
     },
     "iot": {
-      "shared": [
-        "iot"
-      ],
-      "paths": [
-        "src/routes/iot/**",
-        "src/services/iot/**"
-      ],
-      "dependsOn": [
-        "ai",
-        "files",
-        "messaging",
-        "open-platform",
-        "platform",
-        "tasks",
-        "workflow"
-      ]
+      "shared": ["iot"],
+      "paths": ["src/routes/iot/**", "src/services/iot/**"],
+      "dependsOn": ["ai", "files", "messaging", "open-platform", "platform", "tasks", "workflow"]
     },
     "cms": {
-      "shared": [
-        "cms"
-      ],
-      "paths": [
-        "src/routes/cms/**",
-        "src/services/cms/**",
-        "src/cms/**"
-      ],
+      "shared": ["cms"],
+      "paths": ["src/routes/cms/**", "src/services/cms/**", "src/cms/**"],
       "dependsOn": [
         "analytics",
         "files",
@@ -391,37 +143,14 @@
       ]
     },
     "wiki": {
-      "shared": [
-        "wiki"
-      ],
-      "paths": [
-        "src/routes/wiki/**",
-        "src/services/wiki/**"
-      ],
-      "dependsOn": [
-        "ai",
-        "files",
-        "messaging",
-        "platform"
-      ]
+      "shared": ["wiki"],
+      "paths": ["src/routes/wiki/**", "src/services/wiki/**"],
+      "dependsOn": ["ai", "files", "messaging", "platform"]
     },
     "drive": {
-      "shared": [
-        "drive"
-      ],
-      "paths": [
-        "src/routes/drive/**",
-        "src/services/drive/**"
-      ],
-      "dependsOn": [
-        "chat",
-        "files",
-        "messaging",
-        "open-platform",
-        "platform",
-        "short-link",
-        "tasks"
-      ]
+      "shared": ["drive"],
+      "paths": ["src/routes/drive/**", "src/services/drive/**"],
+      "dependsOn": ["chat", "files", "messaging", "open-platform", "platform", "short-link", "tasks"]
     }
   },
   "integrationGroups": {
@@ -430,10 +159,7 @@
       "tests": ["src/services/tenant-isolation.integration.test.ts"]
     },
     "identity-workflow": {
-      "domains": [
-        "identity",
-        "workflow"
-      ],
+      "domains": ["identity", "workflow"],
       "tests": [
         "src/services/identity/access-governance-overlap.test.ts",
         "src/lib/workflow-business.test.ts",
@@ -446,10 +172,7 @@
       ]
     },
     "payment-member": {
-      "domains": [
-        "payment",
-        "member"
-      ],
+      "domains": ["payment", "member"],
       "tests": [
         "src/services/member/member-wallet.service.test.ts",
         "src/services/payment/payment-outbox.service.test.ts"
@@ -464,61 +187,34 @@
       "tests": ["src/services/marketing/marketing-rewards.integration.test.ts"]
     },
     "cms-workflow": {
-      "domains": [
-        "cms",
-        "workflow"
-      ],
+      "domains": ["cms", "workflow"],
       "tests": [
         "src/services/cms/cms-workflow-context.test.ts",
         "src/services/workflow/workflow-business-context.service.test.ts"
       ]
     },
     "cms-tasks": {
-      "domains": [
-        "cms",
-        "tasks"
-      ],
-      "tests": [
-        "src/services/tasks/async-task-scope.integration.test.ts"
-      ]
+      "domains": ["cms", "tasks"],
+      "tests": ["src/services/tasks/async-task-scope.integration.test.ts"]
     },
     "messaging-tasks": {
-      "domains": [
-        "messaging",
-        "tasks"
-      ],
+      "domains": ["messaging", "tasks"],
       "tests": [
         "src/services/messaging/notification-outbox.service.test.ts",
         "src/lib/task-center/transaction-submit.test.ts"
       ]
     },
     "workflow-messaging": {
-      "domains": [
-        "workflow",
-        "messaging"
-      ],
-      "tests": [
-        "src/services/workflow/runtime/timeout-isolation.postgres.test.ts"
-      ]
+      "domains": ["workflow", "messaging"],
+      "tests": ["src/services/workflow/runtime/timeout-isolation.postgres.test.ts"]
     },
     "report-messaging": {
-      "domains": [
-        "report",
-        "messaging"
-      ],
-      "tests": [
-        "src/services/report/report-in-app-delivery.integration.test.ts"
-      ]
+      "domains": ["report", "messaging"],
+      "tests": ["src/services/report/report-in-app-delivery.integration.test.ts"]
     },
     "log-cleanup": {
-      "domains": [
-        "identity",
-        "platform",
-        "tasks"
-      ],
-      "tests": [
-        "src/services/platform/log-cleanup-scopes.test.ts"
-      ]
+      "domains": ["identity", "platform", "tasks"],
+      "tests": ["src/services/platform/log-cleanup-scopes.test.ts"]
     }
   },
   "structuralTests": [
@@ -527,8 +223,6 @@
     "src/routes/crud-coverage.test.ts",
     "src/index.import-order.test.ts"
   ],
-  "fullAppTests": [
-    "src/app.contract.test.ts"
-  ],
+  "fullAppTests": ["src/app.contract.test.ts"],
   "domainContractTest": "src/domain-contract.test.ts"
 }

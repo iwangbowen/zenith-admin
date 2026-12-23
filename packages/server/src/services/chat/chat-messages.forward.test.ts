@@ -21,11 +21,14 @@ const mocks = vi.hoisted(() => {
   return { select, insert, update, query, scheduleSendToUsers };
 });
 
-vi.mock('../../db', () => ({ db: { select: mocks.select, insert: mocks.insert, update: mocks.update, query: mocks.query } }));
+vi.mock('../../db', () => ({
+  db: { select: mocks.select, insert: mocks.insert, update: mocks.update, query: mocks.query },
+}));
 vi.mock('../../lib/ws-manager', () => ({ scheduleSendToUsers: mocks.scheduleSendToUsers, sendToUser: vi.fn() }));
 // 可靠投递层在本用例隔离：委托到既有 scheduleSendToUsers mock，断言面不变（落库/重放由 ws-outbox 自身测试覆盖）
 vi.mock('../../lib/ws-outbox', () => ({
-  scheduleSendToUsersReliable: (members: { userId: number }[], message: unknown) => mocks.scheduleSendToUsers(members, message),
+  scheduleSendToUsersReliable: (members: { userId: number }[], message: unknown) =>
+    mocks.scheduleSendToUsers(members, message),
   scheduleSendPerUserReliable: (entries: Array<{ userId: number; message: unknown }>) => {
     for (const e of entries) mocks.scheduleSendToUsers([{ userId: e.userId }], e.message);
   },
@@ -40,8 +43,18 @@ const at = (sec: number) => new Date(T0.getTime() + sec * 1000);
 
 function sourceMessage(id: number, sec: number, overrides: Record<string, unknown> = {}) {
   return {
-    id, conversationId: 10, senderId: 2, type: 'text', content: `消息 ${id}`, replyToId: null, extra: null,
-    isRecalled: false, isEdited: false, createdAt: at(sec), updatedAt: at(sec), ...overrides,
+    id,
+    conversationId: 10,
+    senderId: 2,
+    type: 'text',
+    content: `消息 ${id}`,
+    replyToId: null,
+    extra: null,
+    isRecalled: false,
+    isEdited: false,
+    createdAt: at(sec),
+    updatedAt: at(sec),
+    ...overrides,
   };
 }
 
@@ -64,10 +77,17 @@ function stubInsertReturning() {
       valuesSpy(rows);
       const list = Array.isArray(rows) ? rows : [rows];
       return {
-        returning: async () => list.map((row) => ({
-          replyToId: null, extra: null, isRecalled: false, isEdited: false, createdAt: at(999), updatedAt: at(999),
-          ...row, id: nextId++,
-        })),
+        returning: async () =>
+          list.map((row) => ({
+            replyToId: null,
+            extra: null,
+            isRecalled: false,
+            isEdited: false,
+            createdAt: at(999),
+            updatedAt: at(999),
+            ...row,
+            id: nextId++,
+          })),
       };
     },
   }));
@@ -80,8 +100,19 @@ beforeEach(() => {
   mocks.update.mockImplementation(() => ({ set: () => ({ where: async () => undefined }) }));
   mocks.query.users.findFirst.mockResolvedValue({ id: 1, nickname: '我', avatar: null });
   mocks.query.users.findMany.mockResolvedValue([{ id: 2, nickname: '张三', avatar: null }]);
-  mocks.query.chatConversations.findFirst.mockResolvedValue({ id: 10, type: 'group', name: '研发群', muteAll: false, members: [] });
-  mocks.query.chatConversationMembers.findFirst.mockResolvedValue({ conversationId: 20, userId: 1, role: 'member', mutedUntil: null });
+  mocks.query.chatConversations.findFirst.mockResolvedValue({
+    id: 10,
+    type: 'group',
+    name: '研发群',
+    muteAll: false,
+    members: [],
+  });
+  mocks.query.chatConversationMembers.findFirst.mockResolvedValue({
+    conversationId: 20,
+    userId: 1,
+    role: 'member',
+    mutedUntil: null,
+  });
   // 时间乱序 + 一条系统消息：转发时按时间升序、系统消息跳过
   mocks.query.chatMessages.findMany.mockResolvedValue([
     sourceMessage(3, 30),
@@ -110,14 +141,18 @@ describe('forwardMessages —— 逐条转发', () => {
       expect(rows[1].extra).toEqual({ asset: { fileId: 5, name: 'a.png' } });
       expect(rows.every((r) => r.senderId === 1)).toBe(true);
     }
-    expect(new Set(values.mock.calls.map(([rows]) => (rows as Array<{ conversationId: number }>)[0].conversationId))).toEqual(new Set([20, 30]));
+    expect(
+      new Set(values.mock.calls.map(([rows]) => (rows as Array<{ conversationId: number }>)[0].conversationId)),
+    ).toEqual(new Set([20, 30]));
     // 会话触碰与成员列表各一次 / 会话；发送者展示信息只查一次
     expect(mocks.update).toHaveBeenCalledTimes(2);
     expect(mocks.query.users.findFirst).toHaveBeenCalledTimes(1);
     // 协议不变：每条消息一个 chat:message，载荷 id 随插入顺序递增
     expect(mocks.scheduleSendToUsers).toHaveBeenCalledTimes(6);
     const byConv = new Map<number, number[]>();
-    for (const [, msg] of mocks.scheduleSendToUsers.mock.calls as Array<[unknown, { type: string; payload: { id: number; conversationId: number } }]>) {
+    for (const [, msg] of mocks.scheduleSendToUsers.mock.calls as Array<
+      [unknown, { type: string; payload: { id: number; conversationId: number } }]
+    >) {
       expect(msg.type).toBe('chat:message');
       byConv.set(msg.payload.conversationId, [...(byConv.get(msg.payload.conversationId) ?? []), msg.payload.id]);
     }
@@ -134,7 +169,9 @@ describe('forwardMessages —— 逐条转发', () => {
       .mockResolvedValueOnce({ role: 'member', mutedUntil: null })
       .mockResolvedValueOnce({ role: 'member', mutedUntil: new Date(Date.now() + 3_600_000) });
 
-    await expect(forwardMessages({ messageIds: [1], targetConversationIds: [20, 30], mode: 'individual' })).rejects.toThrow(HTTPException);
+    await expect(
+      forwardMessages({ messageIds: [1], targetConversationIds: [20, 30], mode: 'individual' }),
+    ).rejects.toThrow(HTTPException);
     expect(values).toHaveBeenCalledTimes(1);
     expect((values.mock.calls[0][0] as Array<{ conversationId: number }>)[0].conversationId).toBe(20);
   });
@@ -151,7 +188,10 @@ describe('forwardMessages —— 合并转发', () => {
     const [rows] = values.mock.calls[0] as [Array<Record<string, unknown>>];
     expect(rows).toHaveLength(1);
     expect(rows[0].type).toBe('forward');
-    const extra = rows[0].extra as { forwardedMessages: Array<{ content: string; type: string }>; forwardSourceConvName: string };
+    const extra = rows[0].extra as {
+      forwardedMessages: Array<{ content: string; type: string }>;
+      forwardSourceConvName: string;
+    };
     expect(extra.forwardSourceConvName).toBe('研发群');
     expect(extra.forwardedMessages.map((m) => m.type)).toEqual(['text', 'image', 'text']);
     expect(String(rows[0].content).split('\n')).toEqual(['张三：消息 1', '张三：[图片]', '张三：消息 3']);
@@ -163,8 +203,9 @@ describe('forwardMessages —— 合并转发', () => {
     mocks.query.chatMessages.findMany.mockResolvedValue([sourceMessage(1, 10)]);
     const values = stubInsertReturning();
 
-    await expect(forwardMessages({ messageIds: [1], targetConversationIds: [20], mode: 'individual' }))
-      .rejects.toThrow('无权转发所选消息');
+    await expect(forwardMessages({ messageIds: [1], targetConversationIds: [20], mode: 'individual' })).rejects.toThrow(
+      '无权转发所选消息',
+    );
     expect(values).not.toHaveBeenCalled();
   });
 });

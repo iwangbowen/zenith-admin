@@ -7,7 +7,13 @@ import ConfigurableTable from '@/components/ConfigurableTable';
 import { createOperationColumn } from '@/components/ResponsiveTableActions';
 import { AppModal } from '@/components/AppModal';
 import { EditFormModal } from '@/components/EditFormModal';
-import { copyableNoColumn, createdAtColumn, dateTimeColumn, renderEllipsis, useServerTableSort } from '@/utils/table-columns';
+import {
+  copyableNoColumn,
+  createdAtColumn,
+  dateTimeColumn,
+  renderEllipsis,
+  useServerTableSort,
+} from '@/utils/table-columns';
 import { useListSearch } from '@/hooks/useListSearch';
 import { usePermission } from '@/hooks/usePermission';
 import { useEditModal } from '@/hooks/useEditModal';
@@ -20,9 +26,23 @@ import {
   useReleasePaymentPreauth,
 } from '@/hooks/queries/payment-preauths';
 import { enumValueOf } from '@zenith/shared/core';
-import { PAYMENT_CHANNELS, PAYMENT_PREAUTH_METHOD_LABELS, PAYMENT_PREAUTH_METHODS, PAYMENT_PREAUTH_STATUS_LABELS, PAYMENT_PREAUTH_STATUS_OPTIONS, PAYMENT_PREAUTH_STATUSES, PAYMENT_CHANNEL_OPTIONS } from '@zenith/shared/payment';
+import {
+  PAYMENT_CHANNELS,
+  PAYMENT_PREAUTH_METHOD_LABELS,
+  PAYMENT_PREAUTH_METHODS,
+  PAYMENT_PREAUTH_STATUS_LABELS,
+  PAYMENT_PREAUTH_STATUS_OPTIONS,
+  PAYMENT_PREAUTH_STATUSES,
+  PAYMENT_CHANNEL_OPTIONS,
+} from '@zenith/shared/payment';
 import { paymentPreauthSortFields } from '@zenith/shared/payment';
-import type { CreatePaymentPreauthInput, PaymentChannel, PaymentPreauth, PaymentPreauthMethod, PaymentPreauthStatus } from '@zenith/shared/payment';
+import type {
+  CreatePaymentPreauthInput,
+  PaymentChannel,
+  PaymentPreauth,
+  PaymentPreauthMethod,
+  PaymentPreauthStatus,
+} from '@zenith/shared/payment';
 import { FilterSelect, KeywordInput, StatusSelect } from '@/components/search-filters';
 import { listTableProps, ListSearchToolbar } from '@/components/list-page';
 import { PaymentChannelTag, paymentMoneyColumn } from './payment-display';
@@ -33,12 +53,33 @@ import { useFilterQuery } from '@/hooks/useFilterQuery';
 import { abortSubmit } from '@/lib/abort-submit';
 
 const yuan = formatYuan;
-const STATUS_COLOR = { pending: 'grey', unknown: 'orange', frozen: 'blue', captured: 'green', released: 'teal', failed: 'red' } as const satisfies Record<PaymentPreauthStatus, string>;
+const STATUS_COLOR = {
+  pending: 'grey',
+  unknown: 'orange',
+  frozen: 'blue',
+  captured: 'green',
+  released: 'teal',
+  failed: 'red',
+} as const satisfies Record<PaymentPreauthStatus, string>;
 const channelOptions = PAYMENT_CHANNEL_OPTIONS;
 
-interface PreauthFormValues { applicationId: number; payMethod: PaymentPreauthMethod; currency: 'CNY'; payerAccount: string; subject: string; amountYuan: number; bizType?: string; bizId: string; remark?: string; }
+interface PreauthFormValues {
+  applicationId: number;
+  payMethod: PaymentPreauthMethod;
+  currency: 'CNY';
+  payerAccount: string;
+  subject: string;
+  amountYuan: number;
+  bizType?: string;
+  bizId: string;
+  remark?: string;
+}
 
-interface SearchParams { keyword: string; status?: string; channel?: string }
+interface SearchParams {
+  keyword: string;
+  status?: string;
+  channel?: string;
+}
 const defaultSearchParams: SearchParams = { keyword: '', status: undefined, channel: '' };
 
 export default function PaymentPreauthsPage() {
@@ -46,16 +87,29 @@ export default function PaymentPreauthsPage() {
   const canManage = hasPermission('payment:preauth:manage');
   const latestCreateResult = useRef<PaymentPreauth | null>(null);
   const {
-    page, pageSize, setPage, resetPage, buildPagination,
-    bind, bindKeyword, submittedParams,
-    handleSearch, handleReset,
+    page,
+    pageSize,
+    setPage,
+    resetPage,
+    buildPagination,
+    bind,
+    bindKeyword,
+    submittedParams,
+    handleSearch,
+    handleReset,
   } = useListSearch({ defaults: defaultSearchParams, listKey: paymentPreauthKeys.lists });
   const [captureTarget, setCaptureTarget] = useState<PaymentPreauth | null>(null);
   const [captureAmountYuan, setCaptureAmountYuan] = useState('');
   const [selectedAppId, setSelectedAppId] = useState<number | null>(null);
   const [preauthAppId, setPreauthAppId] = useState<number | null>(null);
 
-  const { apps: paymentApps, appById, appOptions, isFetching: appsFetching, refetch: refetchApps } = useEnabledPaymentAppLookup();
+  const {
+    apps: paymentApps,
+    appById,
+    appOptions,
+    isFetching: appsFetching,
+    refetch: refetchApps,
+  } = useEnabledPaymentAppLookup();
   const effectivePreauthAppId = preauthAppId ?? paymentApps[0]?.id;
 
   // 已提交筛选 → 契约查询参数：只映射一次
@@ -65,13 +119,16 @@ export default function PaymentPreauthsPage() {
     channel: enumValueOf(PAYMENT_CHANNELS, submittedParams.channel),
   });
   const { sort, sortColumn, changeSort } = useServerTableSort(paymentPreauthSortFields);
-  const listQuery = usePaymentPreauthList({
-    ...sort,
-    applicationId: effectivePreauthAppId ?? 0,
-    page,
-    pageSize,
-    ...filterQuery,
-  }, effectivePreauthAppId != null);
+  const listQuery = usePaymentPreauthList(
+    {
+      ...sort,
+      applicationId: effectivePreauthAppId ?? 0,
+      page,
+      pageSize,
+      ...filterQuery,
+    },
+    effectivePreauthAppId != null,
+  );
   // 未选中 / 暂无支付应用时，刷新或查询退回刷新应用列表，避免向预授权接口发送 applicationId=0
   const refreshPreauthList = () => {
     if (effectivePreauthAppId != null) void listQuery.refetch();
@@ -153,7 +210,11 @@ export default function PaymentPreauthsPage() {
       Toast.warning('转支付金额不能超过冻结金额');
       return;
     }
-    const res = await captureMutation.mutateAsync({ params: { id: captureTarget.id }, query: { applicationId: captureTarget.appId }, body: { captureAmount: amount } });
+    const res = await captureMutation.mutateAsync({
+      params: { id: captureTarget.id },
+      query: { applicationId: captureTarget.appId },
+      body: { captureAmount: amount },
+    });
     Toast.success(`转支付成功（订单 ${res.captureOrderNo}）`);
     setCaptureTarget(null);
   }
@@ -170,51 +231,98 @@ export default function PaymentPreauthsPage() {
   }
 
   async function handleRecover(record: PaymentPreauth) {
-    const result = await recoverMutation.mutateAsync({ params: { id: record.id }, query: { applicationId: record.appId } });
+    const result = await recoverMutation.mutateAsync({
+      params: { id: record.id },
+      query: { applicationId: record.appId },
+    });
     Toast.info(`查询完成：${PAYMENT_PREAUTH_STATUS_LABELS[result.status]}`);
   }
 
   const columns: ColumnProps<PaymentPreauth>[] = [
     copyableNoColumn('预授权单号', 'preauthNo'),
-    { title: '支付应用', dataIndex: 'appId', width: 200, render: (value: number) => renderEllipsis(appById.get(value)?.name ?? `应用 #${value}`) },
-    { title: '渠道', dataIndex: 'channel', width: 90, render: (v: PaymentChannel) => <PaymentChannelTag channel={v} textOnly /> },
+    {
+      title: '支付应用',
+      dataIndex: 'appId',
+      width: 200,
+      render: (value: number) => renderEllipsis(appById.get(value)?.name ?? `应用 #${value}`),
+    },
+    {
+      title: '渠道',
+      dataIndex: 'channel',
+      width: 90,
+      render: (v: PaymentChannel) => <PaymentChannelTag channel={v} textOnly />,
+    },
     { title: '冻结事由', dataIndex: 'subject', minWidth: 180, render: renderEllipsis },
     { title: '付款人', dataIndex: 'payerAccount', width: 150, render: renderEllipsis },
     { ...paymentMoneyColumn<PaymentPreauth>('冻结金额', 'frozenAmount'), ...sortColumn('frozenAmount'), width: 124 },
-    { ...paymentMoneyColumn<PaymentPreauth>('转支付金额', 'capturedAmount'), ...sortColumn('capturedAmount'), width: 110 },
+    {
+      ...paymentMoneyColumn<PaymentPreauth>('转支付金额', 'capturedAmount'),
+      ...sortColumn('capturedAmount'),
+      width: 110,
+    },
     copyableNoColumn('转支付订单', 'captureOrderNo'),
-    { title: '币种/版本', width: 100, render: (_: unknown, record: PaymentPreauth) => `${record.currency} · v${record.version}` },
+    {
+      title: '币种/版本',
+      width: 100,
+      render: (_: unknown, record: PaymentPreauth) => `${record.currency} · v${record.version}`,
+    },
     dateTimeColumn('冻结时间', 'frozenAt'),
     { ...(createdAtColumn as ColumnProps<PaymentPreauth>), ...sortColumn('createdAt') },
-    { title: '状态', dataIndex: 'status', width: 110, fixed: 'right', render: (v: PaymentPreauthStatus) => <Tag color={STATUS_COLOR[v]}>{PAYMENT_PREAUTH_STATUS_LABELS[v]}</Tag> },
+    {
+      title: '状态',
+      dataIndex: 'status',
+      width: 110,
+      fixed: 'right',
+      render: (v: PaymentPreauthStatus) => <Tag color={STATUS_COLOR[v]}>{PAYMENT_PREAUTH_STATUS_LABELS[v]}</Tag>,
+    },
     createOperationColumn<PaymentPreauth>({
       width: 170,
-      actions: (r) => canManage ? [
-        ...(r.status === 'frozen' ? [{
-          key: 'capture',
-          label: '转支付',
-          onClick: () => openCapture(r),
-        }, {
-          key: 'release',
-          label: '解冻',
-          danger: true,
-          onClick: () => handleRelease(r),
-        }] : []),
-        ...(r.status === 'pending' || r.status === 'unknown' ? [{
-          key: 'recover',
-          label: '查单恢复',
-          loading: recoverMutation.isPending && recoverMutation.variables?.params.id === r.id,
-          onClick: () => { void handleRecover(r); },
-        }] : []),
-      ] : [],
+      actions: (r) =>
+        canManage
+          ? [
+              ...(r.status === 'frozen'
+                ? [
+                    {
+                      key: 'capture',
+                      label: '转支付',
+                      onClick: () => openCapture(r),
+                    },
+                    {
+                      key: 'release',
+                      label: '解冻',
+                      danger: true,
+                      onClick: () => handleRelease(r),
+                    },
+                  ]
+                : []),
+              ...(r.status === 'pending' || r.status === 'unknown'
+                ? [
+                    {
+                      key: 'recover',
+                      label: '查单恢复',
+                      loading: recoverMutation.isPending && recoverMutation.variables?.params.id === r.id,
+                      onClick: () => {
+                        void handleRecover(r);
+                      },
+                    },
+                  ]
+                : []),
+            ]
+          : [],
     }),
   ];
 
   return (
     <div className="page-container">
       <ListSearchToolbar
-        keyword={<KeywordInput placeholder="预授权单号/付款人/事由..." {...bindKeyword('keyword')} onSearch={handlePreauthSearch} />}
-        filters={(
+        keyword={
+          <KeywordInput
+            placeholder="预授权单号/付款人/事由..."
+            {...bindKeyword('keyword')}
+            onSearch={handlePreauthSearch}
+          />
+        }
+        filters={
           <>
             <PaymentAppFilterSelect
               value={effectivePreauthAppId}
@@ -226,20 +334,25 @@ export default function PaymentPreauthsPage() {
               loading={appsFetching}
             />
             <StatusSelect items={PAYMENT_PREAUTH_STATUS_OPTIONS} {...bind('status')} />
-            <FilterSelect
-              placeholder="全部渠道"
-              items={channelOptions}
-              {...bind('channel')}
-            />
+            <FilterSelect placeholder="全部渠道" items={channelOptions} {...bind('channel')} />
           </>
-        )}
+        }
         onSearch={handlePreauthSearch}
         onReset={handlePreauthReset}
-        create={(
+        create={
           canManage ? (
-            <Button type="primary" icon={<Plus size={14} />} onClick={() => { setSelectedAppId(null); createModal.openCreate(); }}>发起冻结</Button>
+            <Button
+              type="primary"
+              icon={<Plus size={14} />}
+              onClick={() => {
+                setSelectedAppId(null);
+                createModal.openCreate();
+              }}
+            >
+              发起冻结
+            </Button>
           ) : null
-        )}
+        }
         filterTitle="预授权筛选"
       />
       {!appsFetching && paymentApps.length === 0 && (
@@ -262,11 +375,29 @@ export default function PaymentPreauthsPage() {
         refreshLoading={appsFetching || listQuery.isFetching}
       />
 
-      <EditFormModal modal={createModal} title="发起预授权冻结" width={660} header={<Banner type="warning" closeIcon={null} style={{ marginBottom: 16 }} description="资金冻结操作（押金场景）：冻结成功计入渠道账户冻结余额，可转支付或解冻；沙箱渠道即时生效。" />}>
+      <EditFormModal
+        modal={createModal}
+        title="发起预授权冻结"
+        width={660}
+        header={
+          <Banner
+            type="warning"
+            closeIcon={null}
+            style={{ marginBottom: 16 }}
+            description="资金冻结操作（押金场景）：冻结成功计入渠道账户冻结余额，可转支付或解冻；沙箱渠道即时生效。"
+          />
+        }
+      >
         <Row gutter={16}>
           <Col span={12}>
-            <PaymentAppField optionList={appOptions} loading={appsFetching}
-              onChange={(appId) => { setSelectedAppId(appId); createModal.formApi.current?.setValue('payMethod', undefined); }} />
+            <PaymentAppField
+              optionList={appOptions}
+              loading={appsFetching}
+              onChange={(appId) => {
+                setSelectedAppId(appId);
+                createModal.formApi.current?.setValue('payMethod', undefined);
+              }}
+            />
           </Col>
           <Col span={12}>
             <Form.Select
@@ -275,16 +406,30 @@ export default function PaymentPreauthsPage() {
               style={{ width: '100%' }}
               optionList={preauthMethodOptions}
               loading={canReadCapabilities && capabilitiesQuery.isFetching}
-              disabled={selectedAppId == null || (canReadCapabilities && capabilitiesQuery.isFetching) || preauthMethodOptions.length === 0}
+              disabled={
+                selectedAppId == null ||
+                (canReadCapabilities && capabilitiesQuery.isFetching) ||
+                preauthMethodOptions.length === 0
+              }
               rules={[{ required: true, message: '请选择方式' }]}
             />
           </Col>
         </Row>
         {selectedAppId != null && capabilitiesQuery.isError && (
-          <Banner type="warning" closeIcon={null} style={{ marginBottom: 16 }} description="实时支付能力加载失败，已按当前配置提供可选方式；提交时仍会由服务端校验。" />
+          <Banner
+            type="warning"
+            closeIcon={null}
+            style={{ marginBottom: 16 }}
+            description="实时支付能力加载失败，已按当前配置提供可选方式；提交时仍会由服务端校验。"
+          />
         )}
         <PaymentCapabilityNotice
-          visible={selectedAppId != null && !capabilitiesQuery.isFetching && !capabilitiesQuery.isError && preauthMethodOptions.length === 0}
+          visible={
+            selectedAppId != null &&
+            !capabilitiesQuery.isFetching &&
+            !capabilitiesQuery.isError &&
+            preauthMethodOptions.length === 0
+          }
           operationLabel="预授权"
           capabilities={capabilitiesQuery.data}
         />
@@ -293,15 +438,33 @@ export default function PaymentPreauthsPage() {
             <PaymentCurrencyField disabled />
           </Col>
           <Col span={12}>
-            <Form.InputNumber field="amountYuan" label="冻结金额(元)" min={0.01} step={0.01} precision={2} style={{ width: '100%' }} rules={[{ required: true, message: '请输入冻结金额' }]} />
+            <Form.InputNumber
+              field="amountYuan"
+              label="冻结金额(元)"
+              min={0.01}
+              step={0.01}
+              precision={2}
+              style={{ width: '100%' }}
+              rules={[{ required: true, message: '请输入冻结金额' }]}
+            />
           </Col>
         </Row>
         <Row gutter={16}>
           <Col span={12}>
-            <Form.Input field="payerAccount" label="付款人账号" placeholder="微信 openid / 支付宝账号" rules={[{ required: true, message: '付款人账号不能为空' }]} />
+            <Form.Input
+              field="payerAccount"
+              label="付款人账号"
+              placeholder="微信 openid / 支付宝账号"
+              rules={[{ required: true, message: '付款人账号不能为空' }]}
+            />
           </Col>
           <Col span={12}>
-            <Form.Input field="subject" label="冻结事由" placeholder="如：民宿押金" rules={[{ required: true, message: '冻结事由不能为空' }]} />
+            <Form.Input
+              field="subject"
+              label="冻结事由"
+              placeholder="如：民宿押金"
+              rules={[{ required: true, message: '冻结事由不能为空' }]}
+            />
           </Col>
         </Row>
         <Row gutter={16}>
@@ -309,19 +472,37 @@ export default function PaymentPreauthsPage() {
             <Form.Input field="bizType" label="业务类型" placeholder="可选，默认 admin_preauth" />
           </Col>
           <Col span={12}>
-            <Form.Input field="bizId" label="业务单号" placeholder="业务侧唯一单号" rules={[{ required: true, message: '请输入业务单号' }]} />
+            <Form.Input
+              field="bizId"
+              label="业务单号"
+              placeholder="业务侧唯一单号"
+              rules={[{ required: true, message: '请输入业务单号' }]}
+            />
           </Col>
         </Row>
         <Form.TextArea field="remark" label="备注" autosize rows={1} placeholder="可选" />
       </EditFormModal>
 
-      <AppModal title="预授权转支付" visible={captureTarget != null} onOk={handleCaptureOk} onCancel={() => setCaptureTarget(null)} okButtonProps={{ loading: captureMutation.isPending }} width={460} closeOnEsc>
+      <AppModal
+        title="预授权转支付"
+        visible={captureTarget != null}
+        onOk={handleCaptureOk}
+        onCancel={() => setCaptureTarget(null)}
+        okButtonProps={{ loading: captureMutation.isPending }}
+        width={460}
+        closeOnEsc
+      >
         {captureTarget && (
           <>
             <Typography.Paragraph style={{ marginBottom: 12 }}>
-              冻结金额 <strong>{yuan(captureTarget.frozenAmount)}</strong>，转支付后剩余部分自动解冻，并生成正式交易订单。
+              冻结金额 <strong>{yuan(captureTarget.frozenAmount)}</strong>
+              ，转支付后剩余部分自动解冻，并生成正式交易订单。
             </Typography.Paragraph>
-            <Input placeholder={`转支付金额(元)，留空 = 全额 ${(captureTarget.frozenAmount / 100).toFixed(2)}`} value={captureAmountYuan} onChange={setCaptureAmountYuan} />
+            <Input
+              placeholder={`转支付金额(元)，留空 = 全额 ${(captureTarget.frozenAmount / 100).toFixed(2)}`}
+              value={captureAmountYuan}
+              onChange={setCaptureAmountYuan}
+            />
           </>
         )}
       </AppModal>

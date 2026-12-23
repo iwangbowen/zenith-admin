@@ -39,9 +39,7 @@ describe('shellQuoteArg(POSIX 单引号编码)', () => {
   });
 
   it('buildShellCommand 拼接 argv', () => {
-    expect(buildShellCommand('tail', ['-n', '100', '/var/log/a b.log']))
-      .toBe("'tail' '-n' '100' '/var/log/a b.log'");
-    expect(buildShellCommand('kill', ['-SIGTERM', '123; reboot']))
-      .toBe("'kill' '-SIGTERM' '123; reboot'");
+    expect(buildShellCommand('tail', ['-n', '100', '/var/log/a b.log'])).toBe("'tail' '-n' '100' '/var/log/a b.log'");
+    expect(buildShellCommand('kill', ['-SIGTERM', '123; reboot'])).toBe("'kill' '-SIGTERM' '123; reboot'");
   });
 });

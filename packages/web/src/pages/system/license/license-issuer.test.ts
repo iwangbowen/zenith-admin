@@ -45,7 +45,7 @@ describe('浏览器本地 License 签发', () => {
     expect(JSON.parse(rawPayload.toString('utf8'))).toEqual(payload);
     expect(verify(null, rawPayload, publicKey, Buffer.from(envelope.signature, 'base64url'))).toBe(true);
     // 真实导入结果不可导出；不是另一个可持久化的私钥副本。
-    const key = await imported.mock.results[0].value as CryptoKey;
+    const key = (await imported.mock.results[0].value) as CryptoKey;
     expect(key.extractable).toBe(false);
     await expect(webcrypto.subtle.exportKey('pkcs8', key as never)).rejects.toThrow();
   });
@@ -54,7 +54,9 @@ describe('浏览器本地 License 签发', () => {
     const pem = `-----BEGIN PRIVATE KEY-----\n${TEST_PRIVATE_KEY_BASE64}\n-----END PRIVATE KEY-----`;
     const envelope = await signLicenseEnvelope(payload, { keyId: 'issuer-private-2027', privateKey: pem });
     expect(envelope.keyId).toBe('issuer-private-2027');
-    expect(verify(null, Buffer.from(envelope.payload, 'base64url'), publicKey, Buffer.from(envelope.signature, 'base64url'))).toBe(true);
+    expect(
+      verify(null, Buffer.from(envelope.payload, 'base64url'), publicKey, Buffer.from(envelope.signature, 'base64url')),
+    ).toBe(true);
     for (const keyId of ['', 'x'.repeat(65)]) {
       await expect(signLicenseEnvelope(payload, { ...signingKey, keyId })).rejects.toThrow('密钥 ID');
     }
@@ -62,18 +64,42 @@ describe('浏览器本地 License 签发', () => {
 
   it('修改客户或功能字段后原签名失效', async () => {
     const envelope = await signLicenseEnvelope(payload, signingKey);
-    for (const changed of [{ ...payload, customerName: '另一客户' }, { ...payload, features: ['ai'] }]) {
-      expect(verify(null, Buffer.from(JSON.stringify(changed), 'utf8'), publicKey, Buffer.from(envelope.signature, 'base64url'))).toBe(false);
+    for (const changed of [
+      { ...payload, customerName: '另一客户' },
+      { ...payload, features: ['ai'] },
+    ]) {
+      expect(
+        verify(
+          null,
+          Buffer.from(JSON.stringify(changed), 'utf8'),
+          publicKey,
+          Buffer.from(envelope.signature, 'base64url'),
+        ),
+      ).toBe(false);
     }
   });
 
   it('拒绝不符合共享载荷 schema 的授权内容', async () => {
-    await expect(signLicenseEnvelope({ ...payload, audience: 'other-product' as never }, signingKey)).rejects.toThrow('授权内容格式无效');
-    await expect(signLicenseEnvelope({ ...payload, features: ['not-registered' as never] }, signingKey)).rejects.toThrow('授权内容格式无效');
-    await expect(signLicenseEnvelope({ ...payload, expiresAt: '2027-10-08' }, signingKey)).rejects.toThrow('授权内容格式无效');
+    await expect(signLicenseEnvelope({ ...payload, audience: 'other-product' as never }, signingKey)).rejects.toThrow(
+      '授权内容格式无效',
+    );
+    await expect(
+      signLicenseEnvelope({ ...payload, features: ['not-registered' as never] }, signingKey),
+    ).rejects.toThrow('授权内容格式无效');
+    await expect(signLicenseEnvelope({ ...payload, expiresAt: '2027-10-08' }, signingKey)).rejects.toThrow(
+      '授权内容格式无效',
+    );
   });
 
-  it.each(['', 'not-base64-private-secret!', 'AA=A', 'AAA', 'AB==', 'AAAA', '-----BEGIN RSA PRIVATE KEY-----\nAAAA\n-----END RSA PRIVATE KEY-----'])('损坏或错误的私钥输入返回可读错误且不泄露输入', async (privateKey) => {
+  it.each([
+    '',
+    'not-base64-private-secret!',
+    'AA=A',
+    'AAA',
+    'AB==',
+    'AAAA',
+    '-----BEGIN RSA PRIVATE KEY-----\nAAAA\n-----END RSA PRIVATE KEY-----',
+  ])('损坏或错误的私钥输入返回可读错误且不泄露输入', async (privateKey) => {
     const error = await signLicenseEnvelope(payload, { ...signingKey, privateKey }).catch((value: unknown) => value);
     expect(error).toBeInstanceOf(Error);
     expect((error as Error).message).toBe('私钥无效：请提供未加密的 Ed25519 PKCS8 base64 或 PRIVATE KEY PEM。');
@@ -92,14 +118,23 @@ describe('浏览器本地 License 签发', () => {
     vi.stubGlobal('isSecureContext', true);
     vi.stubGlobal('crypto', {});
     await expect(signLicenseEnvelope(payload, signingKey)).rejects.toThrow('Web Crypto');
-    vi.stubGlobal('crypto', { subtle: { importKey: async () => { throw new DOMException(TEST_PRIVATE_KEY_BASE64, 'NotSupportedError'); }, sign: async () => {} } });
+    vi.stubGlobal('crypto', {
+      subtle: {
+        importKey: async () => {
+          throw new DOMException(TEST_PRIVATE_KEY_BASE64, 'NotSupportedError');
+        },
+        sign: async () => {},
+      },
+    });
     const error = await signLicenseEnvelope(payload, signingKey).catch((value: unknown) => value);
     expect((error as Error).message).toContain('Ed25519');
     expect((error as Error).message).not.toContain(TEST_PRIVATE_KEY_BASE64);
   });
 
   it('成功与失败均不请求网络、存储私钥或写入日志', async () => {
-    const forbidden = vi.fn(() => { throw new Error('unexpected external side effect'); });
+    const forbidden = vi.fn(() => {
+      throw new Error('unexpected external side effect');
+    });
     vi.stubGlobal('fetch', forbidden);
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(forbidden);
     vi.spyOn(Storage.prototype, 'getItem').mockImplementation(forbidden);
@@ -107,8 +142,12 @@ describe('浏览器本地 License 签发', () => {
     vi.spyOn(console, 'warn').mockImplementation(forbidden);
     vi.spyOn(console, 'error').mockImplementation(forbidden);
     const envelope = await signLicenseEnvelope(payload, signingKey);
-    expect(verify(null, Buffer.from(envelope.payload, 'base64url'), publicKey, Buffer.from(envelope.signature, 'base64url'))).toBe(true);
-    await expect(signLicenseEnvelope(payload, { ...signingKey, privateKey: 'invalid-private-secret!' })).rejects.toThrow('私钥无效');
+    expect(
+      verify(null, Buffer.from(envelope.payload, 'base64url'), publicKey, Buffer.from(envelope.signature, 'base64url')),
+    ).toBe(true);
+    await expect(
+      signLicenseEnvelope(payload, { ...signingKey, privateKey: 'invalid-private-secret!' }),
+    ).rejects.toThrow('私钥无效');
     expect(forbidden).not.toHaveBeenCalled();
     expect(JSON.stringify(envelope)).not.toContain(TEST_PRIVATE_KEY_BASE64);
   });

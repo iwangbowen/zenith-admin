@@ -46,7 +46,8 @@ export interface ParsedDbAdminCsv {
 }
 
 const INTEGER_TYPE_RE = /^(?:smallint|integer|bigint|int2|int4|int8|serial|smallserial|bigserial)$/;
-const NUMERIC_TYPE_RE = /^(?:numeric|decimal|real|double precision|float4|float8|money)(?:\s*\(\s*\d+(?:\s*,\s*\d+)?\s*\))?$/;
+const NUMERIC_TYPE_RE =
+  /^(?:numeric|decimal|real|double precision|float4|float8|money)(?:\s*\(\s*\d+(?:\s*,\s*\d+)?\s*\))?$/;
 const NUMERIC_LITERAL_RE = /^-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?$/;
 
 /** 是否为 PostgreSQL 数值列（数组不参与；用于 Excel 模式区分普通负数值与文本公式前缀）。 */
@@ -86,13 +87,10 @@ export function encodeDbAdminCsvCell(
   return csvCell(raw);
 }
 
-export function encodeDbAdminCsvHeader(
-  columns: ReadonlyArray<DbAdminCsvColumn>,
-  mode: DbAdminCsvMode,
-): string {
-  return columns.map((column) => (
-    mode === 'reimport' ? quoteReimportText(column.name) : csvCell(column.name)
-  )).join(',');
+export function encodeDbAdminCsvHeader(columns: ReadonlyArray<DbAdminCsvColumn>, mode: DbAdminCsvMode): string {
+  return columns
+    .map((column) => (mode === 'reimport' ? quoteReimportText(column.name) : csvCell(column.name)))
+    .join(',');
 }
 
 export function encodeDbAdminCsvRow(
@@ -100,9 +98,7 @@ export function encodeDbAdminCsvRow(
   row: Readonly<Record<string, unknown>>,
   mode: DbAdminCsvMode,
 ): string {
-  return columns.map((column) => (
-    encodeDbAdminCsvCell(row[column.name], column.dataType, mode)
-  )).join(',');
+  return columns.map((column) => encodeDbAdminCsvCell(row[column.name], column.dataType, mode)).join(',');
 }
 
 /** 完整 CSV 文本（含表头，不含 BOM；下载时由调用方按需添加）。 */
@@ -128,10 +124,7 @@ interface ParsedRecord {
  * 解析 CSV：支持引号包裹、转义双引号、字段内逗号 / 换行与 BOM；第一行为表头。
  * 两种模式均保留字段原始内容且数字不经过 JS Number；短行缺失的尾部字段不写入对象（省略）。
  */
-export function parseDbAdminCsv(
-  text: string,
-  mode: DbAdminImportCsvMode = 'standard',
-): ParsedDbAdminCsv {
+export function parseDbAdminCsv(text: string, mode: DbAdminImportCsvMode = 'standard'): ParsedDbAdminCsv {
   const input = text.replace(/^\uFEFF/, '');
   const records: ParsedRecord[] = [];
   let fields: string[] = [];
@@ -215,14 +208,16 @@ export function parseDbAdminCsv(
   }
 
   if (records.length === 0) return { headers: [], rows: [] };
-  const headers = records[0]!.fields.map((header) => mode === 'reimport' ? header : header.trim());
-  const rows = records.slice(1).map((record) => Object.fromEntries(
-    headers.slice(0, record.fields.length).map((header, index) => {
-      const raw = record.fields[index] ?? '';
-      // 可回导模式：未加引号的空字段是 NULL，带引号（包括 `""`）保留为字符串；
-      // 文本 `NULL` 没有引号也保持字符串 `NULL`。普通模式沿用空字段 = 空串（不区分 NULL）。
-      return [header, mode === 'reimport' && !record.quoted[index] && raw === '' ? null : raw];
-    }),
-  ));
+  const headers = records[0]!.fields.map((header) => (mode === 'reimport' ? header : header.trim()));
+  const rows = records.slice(1).map((record) =>
+    Object.fromEntries(
+      headers.slice(0, record.fields.length).map((header, index) => {
+        const raw = record.fields[index] ?? '';
+        // 可回导模式：未加引号的空字段是 NULL，带引号（包括 `""`）保留为字符串；
+        // 文本 `NULL` 没有引号也保持字符串 `NULL`。普通模式沿用空字段 = 空串（不区分 NULL）。
+        return [header, mode === 'reimport' && !record.quoted[index] && raw === '' ? null : raw];
+      }),
+    ),
+  );
   return { headers, rows };
 }

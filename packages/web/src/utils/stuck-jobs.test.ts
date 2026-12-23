@@ -14,14 +14,22 @@ describe('manual job closure eligibility', () => {
   });
 
   it('uses the backup start time with the server creation-time fallback', () => {
-    expect(isDbBackupStuck({ status: 'running', startedAt: before(7200_000), createdAt: before(10800_000) }, now)).toBe(false);
-    expect(isDbBackupStuck({ status: 'running', startedAt: before(7201_000), createdAt: before(10800_000) }, now)).toBe(true);
+    expect(isDbBackupStuck({ status: 'running', startedAt: before(7200_000), createdAt: before(10800_000) }, now)).toBe(
+      false,
+    );
+    expect(isDbBackupStuck({ status: 'running', startedAt: before(7201_000), createdAt: before(10800_000) }, now)).toBe(
+      true,
+    );
     expect(isDbBackupStuck({ status: 'running', startedAt: null, createdAt: before(7201_000) }, now)).toBe(true);
-    expect(isDbBackupStuck({ status: 'success', startedAt: before(10800_000), createdAt: before(10800_000) }, now)).toBe(false);
+    expect(
+      isDbBackupStuck({ status: 'success', startedAt: before(10800_000), createdAt: before(10800_000) }, now),
+    ).toBe(false);
   });
 
   it('requires pending backups to exceed ten minutes regardless of a stray start time', () => {
-    expect(isDbBackupStuck({ status: 'pending', startedAt: before(7201_000), createdAt: before(600_000) }, now)).toBe(false);
+    expect(isDbBackupStuck({ status: 'pending', startedAt: before(7201_000), createdAt: before(600_000) }, now)).toBe(
+      false,
+    );
     expect(isDbBackupStuck({ status: 'pending', startedAt: null, createdAt: before(601_000) }, now)).toBe(true);
   });
 });

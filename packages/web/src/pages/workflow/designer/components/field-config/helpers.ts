@@ -20,9 +20,7 @@ export const DYNAMIC_DEFAULT_TOKENS: Array<{ token: string; label: string }> = [
 // 根据字段名称生成可读 key：中文转拼音（无声调），非中文连续保留，输出 camelCase
 export function slugifyToKey(label: string, fallbackType: string): string {
   const source = (label ?? '').trim();
-  const py = source
-    ? pinyin(source, { toneType: 'none', type: 'string', nonZh: 'consecutive', v: true })
-    : '';
+  const py = source ? pinyin(source, { toneType: 'none', type: 'string', nonZh: 'consecutive', v: true }) : '';
   const parts = py.split(/[^A-Za-z0-9]+/).filter(Boolean);
   let key = parts
     .map((p, i) => (i === 0 ? p.toLowerCase() : p.charAt(0).toUpperCase() + p.slice(1).toLowerCase()))
@@ -63,11 +61,16 @@ export function regexError(pattern?: string): string | null {
   }
 }
 
-export function formulaError(formula: string | undefined, fields: WorkflowFormField[], currentKey: string): string | null {
+export function formulaError(
+  formula: string | undefined,
+  fields: WorkflowFormField[],
+  currentKey: string,
+): string | null {
   const expr = formula?.trim();
   if (!expr) return null;
-  const refs = Array.from(expr.matchAll(/\{([^}]+)\}/g), (match) => match[1]?.trim())
-    .filter((key): key is string => Boolean(key));
+  const refs = Array.from(expr.matchAll(/\{([^}]+)\}/g), (match) => match[1]?.trim()).filter((key): key is string =>
+    Boolean(key),
+  );
   const keys = new Set(fields.map((field) => field.key));
   // 明细列引用 {明细key.列key} 取点号前的字段 key 校验
   const unknown = refs.filter((key) => {
@@ -108,9 +111,21 @@ export function createLocalFieldKey(type: WorkflowFormFieldType): string {
 
 // 可作为显隐条件依赖的字段类型
 export const CONDITION_FIELD_TYPES = new Set<WorkflowFormFieldType>([
-  'text', 'textarea', 'number', 'amount', 'slider', 'nps',
-  'select', 'multiSelect', 'radio', 'checkbox', 'switch', 'dictSelect', 'cascader',
-  'date', 'dateRange',
+  'text',
+  'textarea',
+  'number',
+  'amount',
+  'slider',
+  'nps',
+  'select',
+  'multiSelect',
+  'radio',
+  'checkbox',
+  'switch',
+  'dictSelect',
+  'cascader',
+  'date',
+  'dateRange',
 ]);
 
 const VISIBILITY_OP = {
@@ -131,11 +146,27 @@ export const NO_VALUE_OPERATORS = new Set<string>(['isEmpty', 'notEmpty']);
 // 按依赖字段类型给出合适的操作符
 export function operatorsForField(f: WorkflowFormField | undefined) {
   switch (f?.type) {
-    case 'number': case 'amount': case 'slider': case 'nps':
-      return [VISIBILITY_OP.eq, VISIBILITY_OP.neq, VISIBILITY_OP.gt, VISIBILITY_OP.lt, VISIBILITY_OP.gte, VISIBILITY_OP.lte, VISIBILITY_OP.isEmpty, VISIBILITY_OP.notEmpty];
-    case 'multiSelect': case 'checkbox': case 'cascader':
+    case 'number':
+    case 'amount':
+    case 'slider':
+    case 'nps':
+      return [
+        VISIBILITY_OP.eq,
+        VISIBILITY_OP.neq,
+        VISIBILITY_OP.gt,
+        VISIBILITY_OP.lt,
+        VISIBILITY_OP.gte,
+        VISIBILITY_OP.lte,
+        VISIBILITY_OP.isEmpty,
+        VISIBILITY_OP.notEmpty,
+      ];
+    case 'multiSelect':
+    case 'checkbox':
+    case 'cascader':
       return [VISIBILITY_OP.contains, VISIBILITY_OP.isEmpty, VISIBILITY_OP.notEmpty];
-    case 'select': case 'radio': case 'dictSelect':
+    case 'select':
+    case 'radio':
+    case 'dictSelect':
       return [VISIBILITY_OP.eq, VISIBILITY_OP.neq, VISIBILITY_OP.in, VISIBILITY_OP.isEmpty, VISIBILITY_OP.notEmpty];
     case 'switch':
       return [VISIBILITY_OP.eq, VISIBILITY_OP.neq];
@@ -155,4 +186,17 @@ export function deriveOptionItems(field: WorkflowFormField): WorkflowFormFieldOp
 
 // ─── select 联动赋值：选中某选项时自动填充其它字段 ──────────────────
 
-export const AUTOFILL_EXCLUDE = new Set<WorkflowFormFieldType>(['row', 'group', 'divider', 'description', 'detail', 'tabs', 'steps', 'matrix', 'location', 'attachment', 'image', 'signature']);
+export const AUTOFILL_EXCLUDE = new Set<WorkflowFormFieldType>([
+  'row',
+  'group',
+  'divider',
+  'description',
+  'detail',
+  'tabs',
+  'steps',
+  'matrix',
+  'location',
+  'attachment',
+  'image',
+  'signature',
+]);

@@ -56,19 +56,28 @@ export async function getOpenPlatformAlertMetrics(): Promise<OpenPlatformAlertMe
     db.$count(openApiCallLogs, gte(openApiCallLogs.createdAt, recentCutoff)),
     db.$count(openApiCallLogs, and(gte(openApiCallLogs.createdAt, recentCutoff), eq(openApiCallLogs.success, false))),
     getWorstAppErrorRate(recentCutoff),
-    db.$count(appWebhookDeliveries, and(
-      gte(appWebhookDeliveries.createdAt, recentCutoff),
-      eq(appWebhookDeliveries.status, 'success'),
-      isNotNull(appWebhookDeliveries.clientId),
-      sql`exists (select 1 from ${appWebhookSubscriptions} s where s.id = ${appWebhookDeliveries.subscriptionId} and s.internal = false)`,
-    )),
-    db.$count(appWebhookDeliveries, and(
-      gte(appWebhookDeliveries.createdAt, recentCutoff),
-      eq(appWebhookDeliveries.status, 'failed'),
-      isNotNull(appWebhookDeliveries.clientId),
-      sql`exists (select 1 from ${appWebhookSubscriptions} s where s.id = ${appWebhookDeliveries.subscriptionId} and s.internal = false)`,
-    )),
-    db.$count(appWebhookSubscriptions, and(isNotNull(appWebhookSubscriptions.autoDisabledAt), eq(appWebhookSubscriptions.internal, false))),
+    db.$count(
+      appWebhookDeliveries,
+      and(
+        gte(appWebhookDeliveries.createdAt, recentCutoff),
+        eq(appWebhookDeliveries.status, 'success'),
+        isNotNull(appWebhookDeliveries.clientId),
+        sql`exists (select 1 from ${appWebhookSubscriptions} s where s.id = ${appWebhookDeliveries.subscriptionId} and s.internal = false)`,
+      ),
+    ),
+    db.$count(
+      appWebhookDeliveries,
+      and(
+        gte(appWebhookDeliveries.createdAt, recentCutoff),
+        eq(appWebhookDeliveries.status, 'failed'),
+        isNotNull(appWebhookDeliveries.clientId),
+        sql`exists (select 1 from ${appWebhookSubscriptions} s where s.id = ${appWebhookDeliveries.subscriptionId} and s.internal = false)`,
+      ),
+    ),
+    db.$count(
+      appWebhookSubscriptions,
+      and(isNotNull(appWebhookSubscriptions.autoDisabledAt), eq(appWebhookSubscriptions.internal, false)),
+    ),
   ]);
 
   return {

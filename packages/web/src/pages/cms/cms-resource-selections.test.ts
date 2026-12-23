@@ -27,9 +27,24 @@ describe('CMS resource re-selection intent', () => {
   });
 
   it('adopts saved binary URLs without replacing new text, new media, or a repeated selection still pending', () => {
-    const submitted = { title: '保存时标题', mediaUrl: 'cms-res://2', coverImage: 'cms-res://1', extend: { file: 'cms-res://3' } };
+    const submitted = {
+      title: '保存时标题',
+      mediaUrl: 'cms-res://2',
+      coverImage: 'cms-res://1',
+      extend: { file: 'cms-res://3' },
+    };
     const current = { ...submitted, title: '保存期间的标题', coverImage: 'cms-res://4' };
-    const saved = { title: '保存时标题', mediaUrl: '/frozen-2.wav', coverImage: '/frozen-1.png', extend: { file: '/frozen-3.pdf' } };
-    expect(adoptCmsSavedResourceValues(current, submitted, saved, new Set([3]))).toEqual({ title: '保存期间的标题', mediaUrl: '/frozen-2.wav', coverImage: 'cms-res://4', extend: { file: 'cms-res://3' } });
+    const saved = {
+      title: '保存时标题',
+      mediaUrl: '/frozen-2.wav',
+      coverImage: '/frozen-1.png',
+      extend: { file: '/frozen-3.pdf' },
+    };
+    expect(adoptCmsSavedResourceValues(current, submitted, saved, new Set([3]))).toEqual({
+      title: '保存期间的标题',
+      mediaUrl: '/frozen-2.wav',
+      coverImage: 'cms-res://4',
+      extend: { file: 'cms-res://3' },
+    });
   });
 });

@@ -25,9 +25,12 @@ const resource = createResourceQueries(paymentLinkContract, {
 
 export const paymentLinkKeys = {
   ...resource.keys,
-  public: (token: string | undefined) => contractKey(paymentLinkPublicContract.detail, { params: { token: token ?? '' } }),
+  public: (token: string | undefined) =>
+    contractKey(paymentLinkPublicContract.detail, { params: { token: token ?? '' } }),
   publicSession: (token: string | undefined, sessionToken: string | undefined) =>
-    contractKey(paymentLinkPublicContract.session, { params: { token: token ?? '', sessionToken: sessionToken ?? '' } }),
+    contractKey(paymentLinkPublicContract.session, {
+      params: { token: token ?? '', sessionToken: sessionToken ?? '' },
+    }),
 };
 
 export const usePaymentLinkList = resource.useList;
@@ -79,14 +82,18 @@ export function publicCashierSessionRetryDelay(attempt: number, error: Error): n
   if (error instanceof ApiError && error.code === 429 && error.retryAfterSeconds) {
     return Math.min(error.retryAfterSeconds * 1_000, 60_000);
   }
-  return Math.min(1_000 * (2 ** attempt), 10_000);
+  return Math.min(1_000 * 2 ** attempt, 10_000);
 }
 
 export function usePublicPaymentLink(token: string | undefined) {
-  return useApiQuery(paymentLinkPublicContract.detail, { params: { token: token ?? '' } }, {
-    enabled: !!token,
-    requestOptions: publicRequestOptions,
-  });
+  return useApiQuery(
+    paymentLinkPublicContract.detail,
+    { params: { token: token ?? '' } },
+    {
+      enabled: !!token,
+      requestOptions: publicRequestOptions,
+    },
+  );
 }
 
 /** 下单后把收银台会话写入缓存，后续轮询直接复用同一 key */
@@ -101,11 +108,15 @@ export function usePayPublicPaymentLink() {
 
 /** 收银台会话恢复与轮询：刷新、第三方回跳均使用同一不可枚举 token */
 export function usePublicPaymentCashierSession(token: string, sessionToken: string | undefined) {
-  return useApiQuery(paymentLinkPublicContract.session, { params: { token, sessionToken: sessionToken ?? '' } }, {
-    enabled: !!token && !!sessionToken,
-    requestOptions: publicRequestOptions,
-    refetchInterval: (query) => publicCashierSessionPollInterval(query.state.data),
-    retry: shouldRetryPublicCashierSession,
-    retryDelay: publicCashierSessionRetryDelay,
-  });
+  return useApiQuery(
+    paymentLinkPublicContract.session,
+    { params: { token, sessionToken: sessionToken ?? '' } },
+    {
+      enabled: !!token && !!sessionToken,
+      requestOptions: publicRequestOptions,
+      refetchInterval: (query) => publicCashierSessionPollInterval(query.state.data),
+      retry: shouldRetryPublicCashierSession,
+      retryDelay: publicCashierSessionRetryDelay,
+    },
+  );
 }

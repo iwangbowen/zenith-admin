@@ -17,7 +17,16 @@ import dayjs from 'dayjs';
 import { config } from '../../config';
 import { db } from '../../db';
 import { listRows } from '../../lib/list-query';
-import { paymentChannelConfigs, paymentDisputeReplies, paymentDisputes, paymentOrders, paymentRefunds, type PaymentChannelConfigRow, type PaymentDisputeReplyRow, type PaymentDisputeRow } from '../../db/schema';
+import {
+  paymentChannelConfigs,
+  paymentDisputeReplies,
+  paymentDisputes,
+  paymentOrders,
+  paymentRefunds,
+  type PaymentChannelConfigRow,
+  type PaymentDisputeReplyRow,
+  type PaymentDisputeRow,
+} from '../../db/schema';
 import { requireRow } from '../../lib/db-assert';
 import { currentUser, currentUserOrNull, setAuditSubjects, addAuditSubject } from '../../lib/context';
 import type { DbExecutor, DbTransaction } from '../../db/types';
@@ -26,10 +35,28 @@ import { tenantCondition, exactTenantCondition } from '../../lib/tenant';
 import { buildWhere, dateRangeConditions, keywordCondition, nullableEq } from '../../lib/where-helpers';
 import { formatDate, formatNullableDateTime } from '../../lib/datetime';
 import { buildAdapterContext, refund } from './payment.service';
-import { getWechatComplaint, listWechatComplaints, readWechatComplaintNotification, respondToWechatComplaint, updateWechatComplaintRefundApproval, type WechatComplaint } from '../../lib/payment/wechat-complaints';
+import {
+  getWechatComplaint,
+  listWechatComplaints,
+  readWechatComplaintNotification,
+  respondToWechatComplaint,
+  updateWechatComplaintRefundApproval,
+  type WechatComplaint,
+} from '../../lib/payment/wechat-complaints';
 import { decide } from '../platform/rules-runtime.service';
 import logger from '../../lib/logger';
-import { paymentDisputeSchema, paymentDisputeReplySchema, type PaymentChannel, type PaymentDispute, type PaymentDisputeDetail, type PaymentDisputeReply, type PaymentDisputeStats, type PaymentDisputeStatus, type PaymentDisputeType, type RefundPaymentDisputeInput } from '@zenith/shared/payment';
+import {
+  paymentDisputeSchema,
+  paymentDisputeReplySchema,
+  type PaymentChannel,
+  type PaymentDispute,
+  type PaymentDisputeDetail,
+  type PaymentDisputeReply,
+  type PaymentDisputeStats,
+  type PaymentDisputeStatus,
+  type PaymentDisputeType,
+  type RefundPaymentDisputeInput,
+} from '@zenith/shared/payment';
 import { PAYMENT_DISPUTE_ROUTE_LABELS, paymentDisputeContract } from '@zenith/shared/payment';
 import { pickEntity } from '../../lib/entity-map';
 
@@ -49,7 +76,9 @@ export function mapDispute(row: PaymentDisputeRow): PaymentDispute {
   });
 }
 
-export function mapReply(row: PaymentDisputeReplyRow & { operator?: { nickname: string | null } | null }): PaymentDisputeReply {
+export function mapReply(
+  row: PaymentDisputeReplyRow & { operator?: { nickname: string | null } | null },
+): PaymentDisputeReply {
   return pickEntity(paymentDisputeReplySchema, row, {
     operatorName: row.operator?.nickname ?? null,
   });
@@ -95,18 +124,31 @@ export async function listDisputes(q: ListDisputesQuery) {
 }
 
 export async function ensureDispute(id: number): Promise<PaymentDisputeRow> {
-  const [row] = await db.select().from(paymentDisputes).where(and(eq(paymentDisputes.id, id), disputesTenantCondition())).limit(1);
+  const [row] = await db
+    .select()
+    .from(paymentDisputes)
+    .where(and(eq(paymentDisputes.id, id), disputesTenantCondition()))
+    .limit(1);
   requireRow(row, '投诉工单不存在');
   return row;
 }
 
 export async function getDisputeDetail(id: number): Promise<PaymentDisputeDetail> {
-  const row = requireRow(await db.query.paymentDisputes.findFirst({
-    where: buildWhere(eq(paymentDisputes.id, id), disputesTenantCondition()),
-    with: { replies: { with: { operator: { columns: { nickname: true } } }, orderBy: paymentDisputeReplies.id } },
-  }), '投诉工单不存在');
+  const row = requireRow(
+    await db.query.paymentDisputes.findFirst({
+      where: buildWhere(eq(paymentDisputes.id, id), disputesTenantCondition()),
+      with: { replies: { with: { operator: { columns: { nickname: true } } }, orderBy: paymentDisputeReplies.id } },
+    }),
+    '投诉工单不存在',
+  );
   const [order] = await db
-    .select({ orderNo: paymentOrders.orderNo, subject: paymentOrders.subject, amount: paymentOrders.amount, status: paymentOrders.status, paidAt: paymentOrders.paidAt })
+    .select({
+      orderNo: paymentOrders.orderNo,
+      subject: paymentOrders.subject,
+      amount: paymentOrders.amount,
+      status: paymentOrders.status,
+      paidAt: paymentOrders.paidAt,
+    })
     .from(paymentOrders)
     .where(and(eq(paymentOrders.orderNo, row.orderNo), exactTenantCondition(paymentOrders.tenantId, row.tenantId)))
     .limit(1);
@@ -125,16 +167,41 @@ export async function getDisputeStats(): Promise<PaymentDisputeStats> {
   const since30d = dayjs().subtract(30, 'day').toDate();
   const [open, overdue, last30dCount, last30dOrders, resolvedRows] = await Promise.all([
     db.$count(paymentDisputes, buildWhere(inArray(paymentDisputes.status, OPEN_STATUSES), tc)),
-    db.$count(paymentDisputes, buildWhere(and(inArray(paymentDisputes.status, OPEN_STATUSES), lt(paymentDisputes.deadline, new Date())), tc)),
+    db.$count(
+      paymentDisputes,
+      buildWhere(and(inArray(paymentDisputes.status, OPEN_STATUSES), lt(paymentDisputes.deadline, new Date())), tc),
+    ),
     db.$count(paymentDisputes, buildWhere(gte(paymentDisputes.createdAt, since30d), tc)),
-    db.$count(paymentOrders, buildWhere(and(inArray(paymentOrders.status, ['success', 'refunding', 'refunded']), gte(paymentOrders.createdAt, since30d)), orderTenant)),
+    db.$count(
+      paymentOrders,
+      buildWhere(
+        and(
+          inArray(paymentOrders.status, ['success', 'refunding', 'refunded']),
+          gte(paymentOrders.createdAt, since30d),
+        ),
+        orderTenant,
+      ),
+    ),
     db
-      .select({ avgHours: sql<number>`coalesce(avg(extract(epoch from (${paymentDisputes.resolvedAt} - ${paymentDisputes.createdAt})) / 3600), 0)` })
+      .select({
+        avgHours: sql<number>`coalesce(avg(extract(epoch from (${paymentDisputes.resolvedAt} - ${paymentDisputes.createdAt})) / 3600), 0)`,
+      })
       .from(paymentDisputes)
-      .where(buildWhere(and(notInArray(paymentDisputes.status, OPEN_STATUSES), sql`${paymentDisputes.resolvedAt} is not null`), tc)),
+      .where(
+        buildWhere(
+          and(notInArray(paymentDisputes.status, OPEN_STATUSES), sql`${paymentDisputes.resolvedAt} is not null`),
+          tc,
+        ),
+      ),
   ]);
   const rate = last30dOrders > 0 ? Number(((last30dCount / last30dOrders) * 100).toFixed(2)) : 0;
-  return { open, overdue, last30dCount, last30dRate: rate, avgResolveHours: Number(Number(resolvedRows[0]?.avgHours ?? 0).toFixed(1)) };
+  return {
+    open,
+    overdue,
+    last30dCount,
+    last30dRate: rate,
+    avgResolveHours: Number(Number(resolvedRows[0]?.avgHours ?? 0).toFixed(1)),
+  };
 }
 
 // ─── 智能分流（规则中心 dispute_triage 决策表，optional：未发布不影响工单创建）────
@@ -150,11 +217,14 @@ const DISPUTE_TRIAGE_TABLE_KEY = 'dispute_triage';
 export async function triageDispute(row: PaymentDisputeRow): Promise<void> {
   const complainant = row.complainant ?? '';
   const history90d = complainant
-    ? await db.$count(paymentDisputes, and(
-      eq(paymentDisputes.complainant, complainant),
-      gte(paymentDisputes.createdAt, dayjs().subtract(90, 'day').toDate()),
-      exactTenantCondition(paymentDisputes.tenantId, row.tenantId),
-    ))
+    ? await db.$count(
+        paymentDisputes,
+        and(
+          eq(paymentDisputes.complainant, complainant),
+          gte(paymentDisputes.createdAt, dayjs().subtract(90, 'day').toDate()),
+          exactTenantCondition(paymentDisputes.tenantId, row.tenantId),
+        ),
+      )
     : 0;
   const decision = await decide(
     { kind: 'table', key: DISPUTE_TRIAGE_TABLE_KEY },
@@ -168,7 +238,10 @@ export async function triageDispute(row: PaymentDisputeRow): Promise<void> {
   const route = typeof decision.outputs.route === 'string' && decision.outputs.route ? decision.outputs.route : null;
   if (!route) return;
   const priority = Number.isFinite(Number(decision.outputs.priority)) ? Number(decision.outputs.priority) : null;
-  const slaHours = Number.isFinite(Number(decision.outputs.slaHours)) && Number(decision.outputs.slaHours) > 0 ? Number(decision.outputs.slaHours) : null;
+  const slaHours =
+    Number.isFinite(Number(decision.outputs.slaHours)) && Number(decision.outputs.slaHours) > 0
+      ? Number(decision.outputs.slaHours)
+      : null;
   const patch: Partial<typeof paymentDisputes.$inferInsert> = { route, priority, slaHours };
   // SLA 只收紧不放松：分流 deadline 早于默认时效才覆盖
   if (slaHours != null) {
@@ -180,38 +253,69 @@ export async function triageDispute(row: PaymentDisputeRow): Promise<void> {
   const bits = [`路由：${label}`];
   if (priority != null) bits.push(`优先级 ${priority}`);
   if (slaHours != null) bits.push(`SLA ${slaHours} 小时`);
-  await appendReply(row.id, 'system', `智能分流（规则中心 ${DISPUTE_TRIAGE_TABLE_KEY} v${decision.ref.version ?? '-'}）：${bits.join(' · ')}`);
+  await appendReply(
+    row.id,
+    'system',
+    `智能分流（规则中心 ${DISPUTE_TRIAGE_TABLE_KEY} v${decision.ref.version ?? '-'}）：${bits.join(' · ')}`,
+  );
 }
 
 // ─── 处理动作 ─────────────────────────────────────────────────────────────────
 
-async function appendReply(disputeId: number, author: 'merchant' | 'user' | 'system', content: string, operatorId?: number | null, executor: DbExecutor = db): Promise<void> {
+async function appendReply(
+  disputeId: number,
+  author: 'merchant' | 'user' | 'system',
+  content: string,
+  operatorId?: number | null,
+  executor: DbExecutor = db,
+): Promise<void> {
   await executor.insert(paymentDisputeReplies).values({ disputeId, author, content, operatorId: operatorId ?? null });
 }
 
 /** The dispute owns its tenant and business links; response text and personal data never enter the event summary. */
 const disputeEventColumns = {
-  id: paymentDisputes.id, disputeNo: paymentDisputes.disputeNo, orderNo: paymentDisputes.orderNo,
-  refundNo: paymentDisputes.refundNo, status: paymentDisputes.status, tenantId: paymentDisputes.tenantId,
+  id: paymentDisputes.id,
+  disputeNo: paymentDisputes.disputeNo,
+  orderNo: paymentDisputes.orderNo,
+  refundNo: paymentDisputes.refundNo,
+  status: paymentDisputes.status,
+  tenantId: paymentDisputes.tenantId,
 };
 type DisputeEventRow = Pick<PaymentDisputeRow, keyof typeof disputeEventColumns>;
 
-async function recordDisputeEvent(tx: DbTransaction, eventType: Extract<DomainEventType, `payment.dispute.${string}`>, row: DisputeEventRow, dedupeKey?: string): Promise<void> {
+async function recordDisputeEvent(
+  tx: DbTransaction,
+  eventType: Extract<DomainEventType, `payment.dispute.${string}`>,
+  row: DisputeEventRow,
+  dedupeKey?: string,
+): Promise<void> {
   const source = { type: 'payment.dispute', key: String(row.id) };
   const subjects: SubjectRef[] = [{ ...source, role: 'primary' }];
-  const [order] = await tx.select({ id: paymentOrders.id }).from(paymentOrders).where(and(
-    eq(paymentOrders.orderNo, row.orderNo), exactTenantCondition(paymentOrders.tenantId, row.tenantId),
-  )).limit(1);
+  const [order] = await tx
+    .select({ id: paymentOrders.id })
+    .from(paymentOrders)
+    .where(and(eq(paymentOrders.orderNo, row.orderNo), exactTenantCondition(paymentOrders.tenantId, row.tenantId)))
+    .limit(1);
   if (order) subjects.push({ type: 'payment.order', key: String(order.id), role: 'related' });
   if (row.refundNo) {
-    const [relatedRefund] = await tx.select({ id: paymentRefunds.id }).from(paymentRefunds).where(and(
-      eq(paymentRefunds.refundNo, row.refundNo), exactTenantCondition(paymentRefunds.tenantId, row.tenantId),
-    )).limit(1);
+    const [relatedRefund] = await tx
+      .select({ id: paymentRefunds.id })
+      .from(paymentRefunds)
+      .where(
+        and(eq(paymentRefunds.refundNo, row.refundNo), exactTenantCondition(paymentRefunds.tenantId, row.tenantId)),
+      )
+      .limit(1);
     if (relatedRefund) subjects.push({ type: 'payment.refund', key: String(relatedRefund.id), role: 'related' });
   }
   setAuditSubjects(subjects, row.tenantId);
-  await recordDomainEvent(tx, { eventType, payload: { disputeNo: row.disputeNo, status: row.status }, subjects,
-    source, tenantId: row.tenantId, dedupeKey });
+  await recordDomainEvent(tx, {
+    eventType,
+    payload: { disputeNo: row.disputeNo, status: row.status },
+    subjects,
+    source,
+    tenantId: row.tenantId,
+    dedupeKey,
+  });
 }
 
 /** 商户回复：pending → processing */
@@ -220,9 +324,17 @@ export async function replyDispute(id: number, content: string): Promise<Payment
   if (!OPEN_STATUSES.includes(row.status)) throw new HTTPException(400, { message: '工单已完结，无法回复' });
   await sendWechatDisputeAction(row, content);
   await db.transaction(async (tx) => {
-    const [changed] = await tx.update(paymentDisputes).set({ status: 'processing' }).where(and(
-      eq(paymentDisputes.id, id), exactTenantCondition(paymentDisputes.tenantId, row.tenantId), inArray(paymentDisputes.status, OPEN_STATUSES),
-    )).returning();
+    const [changed] = await tx
+      .update(paymentDisputes)
+      .set({ status: 'processing' })
+      .where(
+        and(
+          eq(paymentDisputes.id, id),
+          exactTenantCondition(paymentDisputes.tenantId, row.tenantId),
+          inArray(paymentDisputes.status, OPEN_STATUSES),
+        ),
+      )
+      .returning();
     const updated = requireRow(changed, '工单已被其他操作完结', 409);
     await appendReply(id, 'merchant', content, currentUser().userId, tx);
     await recordDisputeEvent(tx, 'payment.dispute.replied', updated);
@@ -236,9 +348,17 @@ export async function resolveDispute(id: number, remark?: string): Promise<Payme
   if (!OPEN_STATUSES.includes(row.status)) throw new HTTPException(400, { message: '工单已完结' });
   await sendWechatDisputeAction(row, undefined, remark);
   await db.transaction(async (tx) => {
-    const [changed] = await tx.update(paymentDisputes).set({ status: 'resolved', resolvedAt: new Date() }).where(and(
-      eq(paymentDisputes.id, id), exactTenantCondition(paymentDisputes.tenantId, row.tenantId), inArray(paymentDisputes.status, OPEN_STATUSES),
-    )).returning();
+    const [changed] = await tx
+      .update(paymentDisputes)
+      .set({ status: 'resolved', resolvedAt: new Date() })
+      .where(
+        and(
+          eq(paymentDisputes.id, id),
+          exactTenantCondition(paymentDisputes.tenantId, row.tenantId),
+          inArray(paymentDisputes.status, OPEN_STATUSES),
+        ),
+      )
+      .returning();
     const updated = requireRow(changed, '工单已被其他操作完结', 409);
     await appendReply(id, 'system', remark ? `工单已完结：${remark}` : '工单已完结', currentUser().userId, tx);
     await recordDisputeEvent(tx, 'payment.dispute.resolved', updated, `dispute:${id}:resolved`);
@@ -254,10 +374,9 @@ export async function refundDispute(id: number, input: RefundPaymentDisputeInput
     const [existingRefund] = await db
       .select({ status: paymentRefunds.status })
       .from(paymentRefunds)
-      .where(and(
-        eq(paymentRefunds.refundNo, row.refundNo),
-        exactTenantCondition(paymentRefunds.tenantId, row.tenantId),
-      ))
+      .where(
+        and(eq(paymentRefunds.refundNo, row.refundNo), exactTenantCondition(paymentRefunds.tenantId, row.tenantId)),
+      )
       .limit(1);
     if (existingRefund?.status !== 'failed') {
       throw new HTTPException(400, { message: `该工单已有退款处理中（${row.refundNo}）` });
@@ -272,13 +391,35 @@ export async function refundDispute(id: number, input: RefundPaymentDisputeInput
     idempotencyKey: `dispute:${row.disputeNo}:${row.refundNo ?? 'initial'}`,
     operatorId: currentUser().userId,
     onPersisted: async (tx, createdRefund) => {
-      const [changed] = await tx.update(paymentDisputes).set({ refundNo: createdRefund.refundNo, status: 'processing', resolvedAt: null }).where(and(
-        eq(paymentDisputes.id, id), exactTenantCondition(paymentDisputes.tenantId, row.tenantId), inArray(paymentDisputes.status, OPEN_STATUSES),
-        or(nullableEq(paymentDisputes.refundNo, row.refundNo), eq(paymentDisputes.refundNo, createdRefund.refundNo)),
-      )).returning();
+      const [changed] = await tx
+        .update(paymentDisputes)
+        .set({ refundNo: createdRefund.refundNo, status: 'processing', resolvedAt: null })
+        .where(
+          and(
+            eq(paymentDisputes.id, id),
+            exactTenantCondition(paymentDisputes.tenantId, row.tenantId),
+            inArray(paymentDisputes.status, OPEN_STATUSES),
+            or(
+              nullableEq(paymentDisputes.refundNo, row.refundNo),
+              eq(paymentDisputes.refundNo, createdRefund.refundNo),
+            ),
+          ),
+        )
+        .returning();
       const updated = requireRow(changed, '工单状态已变化，无法发起退款', 409);
-      await appendReply(id, 'system', `已登记退款 ${createdRefund.refundNo}（${(refundAmount / 100).toFixed(2)} 元，状态：${createdRefund.status}）`, currentUser().userId, tx);
-      await recordDisputeEvent(tx, 'payment.dispute.refund-requested', updated, `dispute:${id}:refund-requested:${createdRefund.refundNo}`);
+      await appendReply(
+        id,
+        'system',
+        `已登记退款 ${createdRefund.refundNo}（${(refundAmount / 100).toFixed(2)} 元，状态：${createdRefund.status}）`,
+        currentUser().userId,
+        tx,
+      );
+      await recordDisputeEvent(
+        tx,
+        'payment.dispute.refund-requested',
+        updated,
+        `dispute:${id}:refund-requested:${createdRefund.refundNo}`,
+      );
     },
   });
   addAuditSubject({ type: 'payment.dispute', key: String(row.id), role: 'primary' }, row.tenantId);
@@ -291,11 +432,21 @@ export async function completeDisputeRefund(refundNo: string, tenantId: number |
   return db.transaction((tx) => completeDisputeRefundWithin(tx, refundNo, tenantId));
 }
 
-export async function completeDisputeRefundWithin(tx: DbTransaction, refundNo: string, tenantId: number | null): Promise<void> {
+export async function completeDisputeRefundWithin(
+  tx: DbTransaction,
+  refundNo: string,
+  tenantId: number | null,
+): Promise<void> {
   const updated = await tx
     .update(paymentDisputes)
     .set({ status: 'refunded', resolvedAt: new Date() })
-    .where(and(eq(paymentDisputes.refundNo, refundNo), exactTenantCondition(paymentDisputes.tenantId, tenantId), inArray(paymentDisputes.status, OPEN_STATUSES)))
+    .where(
+      and(
+        eq(paymentDisputes.refundNo, refundNo),
+        exactTenantCondition(paymentDisputes.tenantId, tenantId),
+        inArray(paymentDisputes.status, OPEN_STATUSES),
+      ),
+    )
     .returning();
   for (const row of updated) {
     await appendReply(row.id, 'system', `退款 ${refundNo} 已成功，投诉工单自动完结`, null, tx);
@@ -304,15 +455,32 @@ export async function completeDisputeRefundWithin(tx: DbTransaction, refundNo: s
 }
 
 /** 退款失败仅追加说明并保持工单开放，允许人工核实后再次发起。 */
-export async function recordDisputeRefundFailureWithin(tx: DbTransaction, refundNo: string, tenantId: number | null): Promise<void> {
+export async function recordDisputeRefundFailureWithin(
+  tx: DbTransaction,
+  refundNo: string,
+  tenantId: number | null,
+): Promise<void> {
   const rows = await tx
     .select(disputeEventColumns)
     .from(paymentDisputes)
-    .where(and(eq(paymentDisputes.refundNo, refundNo), exactTenantCondition(paymentDisputes.tenantId, tenantId), inArray(paymentDisputes.status, OPEN_STATUSES)))
+    .where(
+      and(
+        eq(paymentDisputes.refundNo, refundNo),
+        exactTenantCondition(paymentDisputes.tenantId, tenantId),
+        inArray(paymentDisputes.status, OPEN_STATUSES),
+      ),
+    )
     .for('update');
   for (const row of rows) {
     const content = `退款 ${refundNo} 未成功，工单保持处理中`;
-    const recorded = await tx.$count(paymentDisputeReplies, and(eq(paymentDisputeReplies.disputeId, row.id), eq(paymentDisputeReplies.author, 'system'), eq(paymentDisputeReplies.content, content)));
+    const recorded = await tx.$count(
+      paymentDisputeReplies,
+      and(
+        eq(paymentDisputeReplies.disputeId, row.id),
+        eq(paymentDisputeReplies.author, 'system'),
+        eq(paymentDisputeReplies.content, content),
+      ),
+    );
     if (recorded > 0) continue;
     await appendReply(row.id, 'system', content, null, tx);
     await recordDisputeEvent(tx, 'payment.dispute.refund-failed', row, `dispute:${row.id}:refund-failed:${refundNo}`);
@@ -332,10 +500,16 @@ const MOCK_COMPLAINTS: Array<{ type: PaymentDisputeType; content: string }> = [
 
 async function loadWechatDisputeContext(row: PaymentDisputeRow) {
   if (row.channel !== 'wechat' || row.channelConfigId == null || !row.channelDisputeNo) return;
-  const [channel] = await db.select().from(paymentChannelConfigs).where(and(
-    eq(paymentChannelConfigs.id, row.channelConfigId),
-    exactTenantCondition(paymentChannelConfigs.tenantId, row.tenantId),
-  )).limit(1);
+  const [channel] = await db
+    .select()
+    .from(paymentChannelConfigs)
+    .where(
+      and(
+        eq(paymentChannelConfigs.id, row.channelConfigId),
+        exactTenantCondition(paymentChannelConfigs.tenantId, row.tenantId),
+      ),
+    )
+    .limit(1);
   if (!channel || channel.sandbox || config.payment.engineMode !== 'live') {
     throw new HTTPException(409, { message: '微信投诉的生产商户配置不可用' });
   }
@@ -354,17 +528,32 @@ async function sendWechatDisputeAction(row: PaymentDisputeRow, content?: string,
 }
 
 export async function approveWechatComplaintBeforeRefund(refundNo: string, tenantId: number | null) {
-  const [dispute] = await db.select().from(paymentDisputes).where(and(
-    eq(paymentDisputes.refundNo, refundNo), eq(paymentDisputes.channel, 'wechat'),
-    eq(paymentDisputes.type, 'refund_request'), exactTenantCondition(paymentDisputes.tenantId, tenantId),
-  )).limit(1);
+  const [dispute] = await db
+    .select()
+    .from(paymentDisputes)
+    .where(
+      and(
+        eq(paymentDisputes.refundNo, refundNo),
+        eq(paymentDisputes.channel, 'wechat'),
+        eq(paymentDisputes.type, 'refund_request'),
+        exactTenantCondition(paymentDisputes.tenantId, tenantId),
+      ),
+    )
+    .limit(1);
   if (!dispute) return;
   const upstream = await loadWechatDisputeContext(dispute);
   if (!upstream) return;
-  const [confirmed] = await db.select({ id: paymentDisputeReplies.id }).from(paymentDisputeReplies).where(and(
-    eq(paymentDisputeReplies.disputeId, dispute.id), eq(paymentDisputeReplies.author, 'system'),
-    eq(paymentDisputeReplies.content, `微信投诉退款审批已同步：${refundNo}`),
-  )).limit(1);
+  const [confirmed] = await db
+    .select({ id: paymentDisputeReplies.id })
+    .from(paymentDisputeReplies)
+    .where(
+      and(
+        eq(paymentDisputeReplies.disputeId, dispute.id),
+        eq(paymentDisputeReplies.author, 'system'),
+        eq(paymentDisputeReplies.content, `微信投诉退款审批已同步：${refundNo}`),
+      ),
+    )
+    .limit(1);
   if (confirmed) return;
   await updateWechatComplaintRefundApproval(upstream.context, upstream.complaintId, 'APPROVE');
   await appendReply(dispute.id, 'system', `微信投诉退款审批已同步：${refundNo}`, null);
@@ -372,54 +561,113 @@ export async function approveWechatComplaintBeforeRefund(refundNo: string, tenan
 
 async function ingestWechatComplaint(channel: PaymentChannelConfigRow, complaint: WechatComplaint): Promise<boolean> {
   if (complaint.complainted_mchid && complaint.complainted_mchid !== channel.wechatMchId) return false;
-  const identities = complaint.complaint_order_info.flatMap(item => {
-    if (item.out_trade_no && item.transaction_id) return [and(eq(paymentOrders.outTradeNo, item.out_trade_no), eq(paymentOrders.channelTradeNo, item.transaction_id))];
+  const identities = complaint.complaint_order_info.flatMap((item) => {
+    if (item.out_trade_no && item.transaction_id)
+      return [
+        and(eq(paymentOrders.outTradeNo, item.out_trade_no), eq(paymentOrders.channelTradeNo, item.transaction_id)),
+      ];
     if (item.out_trade_no) return [eq(paymentOrders.outTradeNo, item.out_trade_no)];
     if (item.transaction_id) return [eq(paymentOrders.channelTradeNo, item.transaction_id)];
     return [];
   });
   if (!identities.length) return false;
-  const [order] = await db.select().from(paymentOrders).where(and(
-    eq(paymentOrders.channelAccountId, channel.channelAccountId),
-    exactTenantCondition(paymentOrders.tenantId, channel.tenantId), or(...identities),
-  )).orderBy(paymentOrders.id).limit(1);
+  const [order] = await db
+    .select()
+    .from(paymentOrders)
+    .where(
+      and(
+        eq(paymentOrders.channelAccountId, channel.channelAccountId),
+        exactTenantCondition(paymentOrders.tenantId, channel.tenantId),
+        or(...identities),
+      ),
+    )
+    .orderBy(paymentOrders.id)
+    .limit(1);
   if (!order) return false;
 
-  const requested = complaint.complaint_state === 'PROCESSED' ? complaint.complaint_full_refunded ? 'refunded' : 'resolved'
-    : complaint.complaint_state === 'PROCESSING' ? 'processing' : 'pending';
+  const requested =
+    complaint.complaint_state === 'PROCESSED'
+      ? complaint.complaint_full_refunded
+        ? 'refunded'
+        : 'resolved'
+      : complaint.complaint_state === 'PROCESSING'
+        ? 'processing'
+        : 'pending';
   const at = new Date();
   const occurrence = new Date(complaint.complaint_time);
   const text = complaint.complaint_detail?.trim().slice(0, 4000) || '微信支付消费者投诉';
-  const where = and(eq(paymentDisputes.channelAccountId, channel.channelAccountId),
-    eq(paymentDisputes.channelDisputeNo, complaint.complaint_id), exactTenantCondition(paymentDisputes.tenantId, channel.tenantId));
-  const created = await db.transaction(async tx => {
+  const where = and(
+    eq(paymentDisputes.channelAccountId, channel.channelAccountId),
+    eq(paymentDisputes.channelDisputeNo, complaint.complaint_id),
+    exactTenantCondition(paymentDisputes.tenantId, channel.tenantId),
+  );
+  const created = await db.transaction(async (tx) => {
     const [existing] = await tx.select().from(paymentDisputes).where(where).for('update').limit(1);
     if (existing) {
-      if (existing.status === 'refunded' || (existing.status === 'resolved' && !['resolved', 'refunded'].includes(requested))) return null;
+      if (
+        existing.status === 'refunded' ||
+        (existing.status === 'resolved' && !['resolved', 'refunded'].includes(requested))
+      )
+        return null;
       if (existing.status === 'processing' && requested === 'pending') return null;
       if (existing.status !== requested) {
-        await tx.update(paymentDisputes).set({ status: requested, providerUpdatedAt: at,
-          resolvedAt: requested === 'resolved' || requested === 'refunded' ? at : null }).where(where);
+        await tx
+          .update(paymentDisputes)
+          .set({
+            status: requested,
+            providerUpdatedAt: at,
+            resolvedAt: requested === 'resolved' || requested === 'refunded' ? at : null,
+          })
+          .where(where);
         await appendReply(existing.id, 'system', `微信投诉状态同步为 ${requested}`, null, tx);
       }
       return null;
     }
     const disputeNo = await allocateBusinessNumber(tx, {
-      scene: 'payment.dispute', tenantId: channel.tenantId, allocationKey: `wechat:${channel.channelAccountId}:${complaint.complaint_id}`,
+      scene: 'payment.dispute',
+      tenantId: channel.tenantId,
+      allocationKey: `wechat:${channel.channelAccountId}:${complaint.complaint_id}`,
     });
-    const orderAmount = complaint.complaint_order_info.find(item => item.out_trade_no === order.outTradeNo
-      || (order.channelTradeNo && item.transaction_id === order.channelTradeNo))?.amount ?? order.amount;
+    const orderAmount =
+      complaint.complaint_order_info.find(
+        (item) =>
+          item.out_trade_no === order.outTradeNo ||
+          (order.channelTradeNo && item.transaction_id === order.channelTradeNo),
+      )?.amount ?? order.amount;
     const amount = Math.min(orderAmount, complaint.apply_refund_amount || orderAmount);
-    const [row] = await tx.insert(paymentDisputes).values({
-      disputeNo, channelDisputeNo: complaint.complaint_id, channel: 'wechat',
-      channelConfigId: channel.id, channelAccountId: channel.channelAccountId, providerUpdatedAt: at,
-      orderNo: order.orderNo, complainant: complaint.payer_openid ?? null,
-      type: complaint.problem_type === 'REFUND' ? 'refund_request' : complaint.problem_type === 'SERVICE_NOT_WORK' ? 'service_issue' : 'other',
-      content: text, amount, status: requested, deadline: dayjs(occurrence).add(DEFAULT_DEADLINE_HOURS, 'hour').toDate(),
-      resolvedAt: requested === 'resolved' || requested === 'refunded' ? at : null, tenantId: order.tenantId,
-    }).onConflictDoNothing().returning();
+    const [row] = await tx
+      .insert(paymentDisputes)
+      .values({
+        disputeNo,
+        channelDisputeNo: complaint.complaint_id,
+        channel: 'wechat',
+        channelConfigId: channel.id,
+        channelAccountId: channel.channelAccountId,
+        providerUpdatedAt: at,
+        orderNo: order.orderNo,
+        complainant: complaint.payer_openid ?? null,
+        type:
+          complaint.problem_type === 'REFUND'
+            ? 'refund_request'
+            : complaint.problem_type === 'SERVICE_NOT_WORK'
+              ? 'service_issue'
+              : 'other',
+        content: text,
+        amount,
+        status: requested,
+        deadline: dayjs(occurrence).add(DEFAULT_DEADLINE_HOURS, 'hour').toDate(),
+        resolvedAt: requested === 'resolved' || requested === 'refunded' ? at : null,
+        tenantId: order.tenantId,
+      })
+      .onConflictDoNothing()
+      .returning();
     if (!row) return null;
-    await attachBusinessNumber(tx, { scene: 'payment.dispute', tenantId: channel.tenantId, number: disputeNo, businessKey: String(row.id) });
+    await attachBusinessNumber(tx, {
+      scene: 'payment.dispute',
+      tenantId: channel.tenantId,
+      number: disputeNo,
+      businessKey: String(row.id),
+    });
     await appendReply(row.id, 'user', text, null, tx);
     return row;
   });
@@ -435,16 +683,24 @@ async function ingestWechatComplaint(channel: PaymentChannelConfigRow, complaint
 }
 
 async function syncWechatDisputes(): Promise<number> {
-  const channels = await db.selectDistinctOn([paymentChannelConfigs.channelAccountId]).from(paymentChannelConfigs).where(and(
-    eq(paymentChannelConfigs.channel, 'wechat'), eq(paymentChannelConfigs.sandbox, false),
-    eq(paymentChannelConfigs.status, 'enabled'), eq(paymentChannelConfigs.wechatComplaintsEnabled, true),
-  )).orderBy(paymentChannelConfigs.channelAccountId, desc(paymentChannelConfigs.credentialVersion));
+  const channels = await db
+    .selectDistinctOn([paymentChannelConfigs.channelAccountId])
+    .from(paymentChannelConfigs)
+    .where(
+      and(
+        eq(paymentChannelConfigs.channel, 'wechat'),
+        eq(paymentChannelConfigs.sandbox, false),
+        eq(paymentChannelConfigs.status, 'enabled'),
+        eq(paymentChannelConfigs.wechatComplaintsEnabled, true),
+      ),
+    )
+    .orderBy(paymentChannelConfigs.channelAccountId, desc(paymentChannelConfigs.credentialVersion));
   let count = 0;
   const end = formatDate(new Date());
   const begin = formatDate(dayjs().subtract(29, 'day').toDate());
   for (const channel of channels) {
     try {
-      for (let offset = 0;;) {
+      for (let offset = 0; ;) {
         const page = await listWechatComplaints(buildAdapterContext(channel), begin, end, offset);
         if (!page.complaints.length) break;
         for (const complaint of page.complaints) {
@@ -460,11 +716,23 @@ async function syncWechatDisputes(): Promise<number> {
   return count;
 }
 
-export async function handleWechatComplaintNotification(callbackToken: string, body: string, headers: Headers): Promise<void> {
-  const [channel] = await db.select().from(paymentChannelConfigs).where(and(
-    eq(paymentChannelConfigs.callbackToken, callbackToken), eq(paymentChannelConfigs.channel, 'wechat'),
-    eq(paymentChannelConfigs.sandbox, false), eq(paymentChannelConfigs.wechatComplaintsEnabled, true),
-  )).limit(1);
+export async function handleWechatComplaintNotification(
+  callbackToken: string,
+  body: string,
+  headers: Headers,
+): Promise<void> {
+  const [channel] = await db
+    .select()
+    .from(paymentChannelConfigs)
+    .where(
+      and(
+        eq(paymentChannelConfigs.callbackToken, callbackToken),
+        eq(paymentChannelConfigs.channel, 'wechat'),
+        eq(paymentChannelConfigs.sandbox, false),
+        eq(paymentChannelConfigs.wechatComplaintsEnabled, true),
+      ),
+    )
+    .limit(1);
   if (!channel || config.payment.engineMode !== 'live') throw new HTTPException(404, { message: '微信投诉回调未配置' });
   const ctx = buildAdapterContext(channel);
   const complaintId = await readWechatComplaintNotification(ctx, body, headers);
@@ -472,33 +740,52 @@ export async function handleWechatComplaintNotification(callbackToken: string, b
 }
 
 /** 为一笔成功订单生成模拟投诉（演示：对标渠道投诉 API 拉单） */
-async function createMockDispute(order: { orderNo: string; channel: PaymentChannel; amount: number; openId: string | null; tenantId: number | null }): Promise<PaymentDisputeRow> {
+async function createMockDispute(order: {
+  orderNo: string;
+  channel: PaymentChannel;
+  amount: number;
+  openId: string | null;
+  tenantId: number | null;
+}): Promise<PaymentDisputeRow> {
   const tpl = MOCK_COMPLAINTS[randomInt(0, MOCK_COMPLAINTS.length)];
   const channelDisputeNo = `${order.channel === 'wechat' ? 'WXC' : order.channel === 'alipay' ? 'ALIC' : 'UPC'}${Date.now()}${randomInt(100, 999)}`;
   const row = await db.transaction(async (tx) => {
     const disputeNo = await allocateBusinessNumber(tx, {
-      scene: 'payment.dispute', tenantId: order.tenantId, allocationKey: `channel:${order.channel}:dispute:${channelDisputeNo}`,
+      scene: 'payment.dispute',
+      tenantId: order.tenantId,
+      allocationKey: `channel:${order.channel}:dispute:${channelDisputeNo}`,
     });
-    const [existing] = await tx.select().from(paymentDisputes).where(and(eq(paymentDisputes.disputeNo, disputeNo), exactTenantCondition(paymentDisputes.tenantId, order.tenantId))).limit(1);
+    const [existing] = await tx
+      .select()
+      .from(paymentDisputes)
+      .where(
+        and(eq(paymentDisputes.disputeNo, disputeNo), exactTenantCondition(paymentDisputes.tenantId, order.tenantId)),
+      )
+      .limit(1);
     if (existing) return existing;
     const [created] = await tx
-    .insert(paymentDisputes)
-    .values({
-      disputeNo,
-      channelDisputeNo,
-      channel: order.channel,
-      orderNo: order.orderNo,
-      complainant: order.openId ?? `user_${randomInt(1000, 9999)}`,
-      complainantPhone: `138****${String(randomInt(0, 9999)).padStart(4, '0')}`,
-      type: tpl.type,
-      content: tpl.content,
-      amount: order.amount,
-      status: 'pending',
-      deadline: dayjs().add(DEFAULT_DEADLINE_HOURS, 'hour').toDate(),
+      .insert(paymentDisputes)
+      .values({
+        disputeNo,
+        channelDisputeNo,
+        channel: order.channel,
+        orderNo: order.orderNo,
+        complainant: order.openId ?? `user_${randomInt(1000, 9999)}`,
+        complainantPhone: `138****${String(randomInt(0, 9999)).padStart(4, '0')}`,
+        type: tpl.type,
+        content: tpl.content,
+        amount: order.amount,
+        status: 'pending',
+        deadline: dayjs().add(DEFAULT_DEADLINE_HOURS, 'hour').toDate(),
+        tenantId: order.tenantId,
+      })
+      .returning();
+    await attachBusinessNumber(tx, {
+      scene: 'payment.dispute',
       tenantId: order.tenantId,
-    })
-    .returning();
-    await attachBusinessNumber(tx, { scene: 'payment.dispute', tenantId: order.tenantId, number: disputeNo, businessKey: String(created.id) });
+      number: disputeNo,
+      businessKey: String(created.id),
+    });
     await appendReply(created.id, 'user', tpl.content, null, tx);
     return created;
   });
@@ -506,7 +793,10 @@ async function createMockDispute(order: { orderNo: string; channel: PaymentChann
   try {
     await triageDispute(row);
   } catch (err) {
-    logger.warn('[payment-dispute] triage failed', { disputeNo: row.disputeNo, error: err instanceof Error ? err.message : String(err) });
+    logger.warn('[payment-dispute] triage failed', {
+      disputeNo: row.disputeNo,
+      error: err instanceof Error ? err.message : String(err),
+    });
   }
   const [fresh] = await db.select().from(paymentDisputes).where(eq(paymentDisputes.id, row.id)).limit(1);
   return fresh ?? row;
@@ -559,7 +849,16 @@ export async function simulateDispute(orderNo?: string): Promise<PaymentDispute>
   if (config.payment.engineMode !== 'sandbox') {
     throw new HTTPException(403, { message: '模拟投诉仅在支付沙箱模式开放' });
   }
-  let order: { orderNo: string; channel: PaymentChannel; amount: number; openId: string | null; tenantId: number | null; sandbox: boolean } | undefined;
+  let order:
+    | {
+        orderNo: string;
+        channel: PaymentChannel;
+        amount: number;
+        openId: string | null;
+        tenantId: number | null;
+        sandbox: boolean;
+      }
+    | undefined;
   const base = db
     .select({
       orderNo: paymentOrders.orderNo,
@@ -577,15 +876,26 @@ export async function simulateDispute(orderNo?: string): Promise<PaymentDispute>
     [order] = await base.where(buildWhere(eq(paymentOrders.orderNo, orderNo), orderTenant)).limit(1);
     requireRow(order, '支付订单不存在');
     if (!order.sandbox) throw new HTTPException(400, { message: '仅沙箱商户订单可模拟投诉' });
-    const dup = await db.$count(paymentDisputes, buildWhere(and(eq(paymentDisputes.orderNo, orderNo), inArray(paymentDisputes.status, OPEN_STATUSES)), disputeTenant));
+    const dup = await db.$count(
+      paymentDisputes,
+      buildWhere(
+        and(eq(paymentDisputes.orderNo, orderNo), inArray(paymentDisputes.status, OPEN_STATUSES)),
+        disputeTenant,
+      ),
+    );
     if (dup > 0) throw new HTTPException(400, { message: '该订单已存在未完结投诉' });
   } else {
     [order] = await base
-      .where(buildWhere(and(
-        eq(paymentOrders.status, 'success'),
-        eq(paymentChannelConfigs.sandbox, true),
-        sql`not exists (select 1 from ${paymentDisputes} where ${paymentDisputes.orderNo} = ${paymentOrders.orderNo})`,
-      ), orderTenant))
+      .where(
+        buildWhere(
+          and(
+            eq(paymentOrders.status, 'success'),
+            eq(paymentChannelConfigs.sandbox, true),
+            sql`not exists (select 1 from ${paymentDisputes} where ${paymentDisputes.orderNo} = ${paymentOrders.orderNo})`,
+          ),
+          orderTenant,
+        ),
+      )
       .orderBy(desc(paymentOrders.id))
       .limit(1);
     if (!order) throw new HTTPException(400, { message: '没有可用于模拟投诉的成功订单' });

@@ -88,7 +88,9 @@ const entities: ImportEntityMeta[] = [
 ];
 
 function buildMockImportStats(): ImportJobStats {
-  const importTasks = getMockAsyncTasks().filter((task) => (IMPORT_TASK_TYPES as readonly string[]).includes(task.taskType));
+  const importTasks = getMockAsyncTasks().filter((task) =>
+    (IMPORT_TASK_TYPES as readonly string[]).includes(task.taskType),
+  );
   const counts: Record<string, number> = { pending: 0, running: 0, success: 0, failed: 0, cancelled: 0 };
   for (const task of importTasks) counts[task.status] = (counts[task.status] ?? 0) + 1;
   const success = counts.success ?? 0;
@@ -112,7 +114,10 @@ function buildMockImportStats(): ImportJobStats {
     if (task.status === 'failed') hourly.failed += 1;
     hourlyMap.set(hour, hourly);
   }
-  const entityMap = new Map<string, { entity: string; total: number; success: number; failed: number; processedRows: number; failedRows: number }>();
+  const entityMap = new Map<
+    string,
+    { entity: string; total: number; success: number; failed: number; processedRows: number; failedRows: number }
+  >();
   for (const task of importTasks) {
     const entity = (task.payload as { entity?: string } | null)?.entity;
     if (!entity) continue;
@@ -127,13 +132,20 @@ function buildMockImportStats(): ImportJobStats {
   const submitterMap = new Map<string, { userId: number | null; username: string; count: number; failed: number }>();
   for (const task of importTasks) {
     const key = String(task.createdBy ?? 'system');
-    const row = submitterMap.get(key) ?? { userId: task.createdBy, username: task.createdByName ?? '系统', count: 0, failed: 0 };
+    const row = submitterMap.get(key) ?? {
+      userId: task.createdBy,
+      username: task.createdByName ?? '系统',
+      count: 0,
+      failed: 0,
+    };
     row.count += 1;
     if (task.status === 'failed') row.failed += 1;
     submitterMap.set(key, row);
   }
   const modeOf = (mode: 'preview' | 'import') => {
-    const rows = importTasks.filter((task) => (mode === 'preview' ? task.taskType === IMPORT_PREVIEW_TASK_TYPE : task.taskType === IMPORT_TASK_TYPE));
+    const rows = importTasks.filter((task) =>
+      mode === 'preview' ? task.taskType === IMPORT_PREVIEW_TASK_TYPE : task.taskType === IMPORT_TASK_TYPE,
+    );
     return {
       mode,
       total: rows.length,
@@ -151,20 +163,28 @@ function buildMockImportStats(): ImportJobStats {
     failed,
     cancelled: counts.cancelled ?? 0,
     successRate: percentOf(success, success + failed),
-    avgDurationMs: durations.length > 0 ? Math.round(durations.reduce((sum, value) => sum + value, 0) / durations.length) : null,
+    avgDurationMs:
+      durations.length > 0 ? Math.round(durations.reduce((sum, value) => sum + value, 0) / durations.length) : null,
     today: {
       submitted: importTasks.filter((task) => dayjs(task.createdAt).isAfter(today)).length,
       success: importTasks.filter((task) => dayjs(task.createdAt).isAfter(today) && task.status === 'success').length,
       failed: importTasks.filter((task) => dayjs(task.createdAt).isAfter(today) && task.status === 'failed').length,
-      yesterdaySubmitted: importTasks.filter((task) => dayjs(task.createdAt).isBefore(today) && dayjs(task.createdAt).isAfter(today.subtract(1, 'day'))).length,
+      yesterdaySubmitted: importTasks.filter(
+        (task) => dayjs(task.createdAt).isBefore(today) && dayjs(task.createdAt).isAfter(today.subtract(1, 'day')),
+      ).length,
     },
     daily: Array.from({ length: 14 }, (_, index) => {
-      const date = dayjs().subtract(13 - index, 'day').format('YYYY-MM-DD');
+      const date = dayjs()
+        .subtract(13 - index, 'day')
+        .format('YYYY-MM-DD');
       const row = dailyMap.get(date);
       return { date, submitted: row?.submitted ?? 0, success: row?.success ?? 0, failed: row?.failed ?? 0 };
     }),
     hourly: Array.from({ length: 24 }, (_, index) => {
-      const hour = dayjs().startOf('hour').subtract(23 - index, 'hour').format('YYYY-MM-DD HH:00');
+      const hour = dayjs()
+        .startOf('hour')
+        .subtract(23 - index, 'hour')
+        .format('YYYY-MM-DD HH:00');
       const row = hourlyMap.get(hour);
       return { hour, submitted: row?.submitted ?? 0, failed: row?.failed ?? 0 };
     }),
@@ -182,22 +202,38 @@ export const importJobsHandlers = [
   mock(importJobContract.stats, ({ ok }) => ok(buildMockImportStats())),
   mock(importJobContract.entities, ({ ok }) => ok(entities)),
   mock(importJobContract.inspect, ({ body, ok }) => {
-    const entity = entities.find(item => item.entity === body.entity);
-    const headers = entity?.columns.map(column => column.header) ?? [];
-    return ok({ entity: body.entity, filename: 'demo-import.xlsx', headers, rowCount: 1, sample: [Object.fromEntries(headers.map(header => [header, '示例值']))], suggestedMapping: Object.fromEntries(entity?.columns.map(column => [column.key, column.header]) ?? []) });
+    const entity = entities.find((item) => item.entity === body.entity);
+    const headers = entity?.columns.map((column) => column.header) ?? [];
+    return ok({
+      entity: body.entity,
+      filename: 'demo-import.xlsx',
+      headers,
+      rowCount: 1,
+      sample: [Object.fromEntries(headers.map((header) => [header, '示例值']))],
+      suggestedMapping: Object.fromEntries(entity?.columns.map((column) => [column.key, column.header]) ?? []),
+    });
   }),
   mock(importJobContract.submit, ({ body, ok }) => {
     const dryRun = body.dryRun ?? false;
     const title = entities.find((entity) => entity.entity === body.entity)?.title ?? '数据';
     const task = createImmediateMockTask({
       taskType: dryRun ? IMPORT_PREVIEW_TASK_TYPE : IMPORT_TASK_TYPE,
-      title: `${title}${dryRun ? '预检' : '导入'}`, module: '导入中心', payload: body, allowConcurrent: dryRun,
+      title: `${title}${dryRun ? '预检' : '导入'}`,
+      module: '导入中心',
+      payload: body,
+      allowConcurrent: dryRun,
     });
     task.result = { total: 1, succeeded: 1, failed: 0, dryRun, errorFileId: null, errorFileName: null };
     return ok(task, '任务已完成，可查看处理结果');
   }),
   mock(importJobContract.confirm, ({ params, ok }) => {
-    const task = createImmediateMockTask({ taskType: IMPORT_TASK_TYPE, title: '数据导入', module: '导入中心', payload: { previewTaskId: params.id }, allowConcurrent: false });
+    const task = createImmediateMockTask({
+      taskType: IMPORT_TASK_TYPE,
+      title: '数据导入',
+      module: '导入中心',
+      payload: { previewTaskId: params.id },
+      allowConcurrent: false,
+    });
     task.result = { total: 1, succeeded: 1, failed: 0, dryRun: false, errorFileId: null, errorFileName: null };
     return ok(task, '正式导入任务已提交');
   }),

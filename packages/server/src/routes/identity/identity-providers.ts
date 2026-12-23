@@ -5,7 +5,16 @@ import { validationHook, okBody } from '../../lib/openapi-schemas';
 
 import { mountCrud } from '../_crud';
 import { lazyService } from '../../lib/lazy-service';
-const { createIdentityProvider, deleteIdentityProvider, getIdentityProvider, listIdentityProviders, searchIdentityProviderUsers, syncIdentityProviderUsers, testIdentityProviderConnection, updateIdentityProvider } = lazyService(() => import('../../services/identity/identity-providers.service'));
+const {
+  createIdentityProvider,
+  deleteIdentityProvider,
+  getIdentityProvider,
+  listIdentityProviders,
+  searchIdentityProviderUsers,
+  syncIdentityProviderUsers,
+  testIdentityProviderConnection,
+  updateIdentityProvider,
+} = lazyService(() => import('../../services/identity/identity-providers.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 
@@ -14,14 +23,18 @@ const testConnectionRoute = defineContractRoute(identityProviderContract.test, {
 });
 
 const searchDirectoryUsersRoute = defineContractRoute(identityProviderContract.ldapUsers, {
-  handler: async (c) => c.json(okBody(await searchIdentityProviderUsers(c.req.valid('param').id, c.req.valid('query'))), 200),
+  handler: async (c) =>
+    c.json(okBody(await searchIdentityProviderUsers(c.req.valid('param').id, c.req.valid('query'))), 200),
 });
 
 const syncDirectoryUsersRoute = defineContractRoute(identityProviderContract.sync, {
-  handler: async (c) => c.json(okBody(await syncIdentityProviderUsers(c.req.valid('param').id, c.req.valid('json')), '同步完成'), 200),
+  handler: async (c) =>
+    c.json(okBody(await syncIdentityProviderUsers(c.req.valid('param').id, c.req.valid('json')), '同步完成'), 200),
 });
 
-mountCrud(router, identityProviderContract,
+mountCrud(
+  router,
+  identityProviderContract,
   {
     list: listIdentityProviders,
     get: getIdentityProvider,

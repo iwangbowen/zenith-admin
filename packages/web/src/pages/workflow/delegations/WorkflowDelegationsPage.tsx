@@ -56,11 +56,8 @@ function renderDelegationStatus(record: WorkflowDelegation) {
 export default function WorkflowDelegationsPage() {
   const { hasPermission } = usePermission();
   const { sort, sortColumn, changeSort } = useServerTableSort(workflowDelegationSortFields);
-  const {
-    page, pageSize, buildPagination, resetPage,
-    bind, submittedParams,
-    handleSearch, handleReset,
-  } = useListSearch<SearchParams>({ defaults: defaultSearchParams, listKey: workflowDelegationKeys.lists });
+  const { page, pageSize, buildPagination, resetPage, bind, submittedParams, handleSearch, handleReset } =
+    useListSearch<SearchParams>({ defaults: defaultSearchParams, listKey: workflowDelegationKeys.lists });
   const listQuery = useWorkflowDelegationList({ page, pageSize, scope: submittedParams.scope, ...sort });
   const usersQuery = useWorkflowSelectableUsers();
   const definitionsQuery = useWorkflowDefinitionList({ page: 1, pageSize: 200 });
@@ -82,13 +79,25 @@ export default function WorkflowDelegationsPage() {
   const delegationModal = useEditModal<WorkflowDelegation, FormValues, Record<string, unknown>>({
     entityName: '审批代理',
     save: saveMutation,
-    defaults: { principalId: undefined, delegateId: undefined, definitionId: undefined, mode: 'full', startAt: null, endAt: null, reason: '', enabled: true },
+    defaults: {
+      principalId: undefined,
+      delegateId: undefined,
+      definitionId: undefined,
+      mode: 'full',
+      startAt: null,
+      endAt: null,
+      reason: '',
+      enabled: true,
+    },
     toValues: (row) => ({
-      principalId: row.principalId, delegateId: row.delegateId, definitionId: row.definitionId ?? undefined,
+      principalId: row.principalId,
+      delegateId: row.delegateId,
+      definitionId: row.definitionId ?? undefined,
       mode: row.mode ?? 'full',
       startAt: row.startAt ? new Date(row.startAt.replace(' ', 'T')) : null,
       endAt: row.endAt ? new Date(row.endAt.replace(' ', 'T')) : null,
-      reason: row.reason ?? '', enabled: row.enabled,
+      reason: row.reason ?? '',
+      enabled: row.enabled,
     }),
     beforeSave: (vals) => ({
       ...(canManage && vals.principalId != null ? { principalId: Number(vals.principalId) } : {}),
@@ -118,7 +127,9 @@ export default function WorkflowDelegationsPage() {
       dataIndex: 'principalName',
       width: 150,
       render: (_v: unknown, r: WorkflowDelegation) => (
-        <Typography.Text ellipsis={{ showTooltip: true }} style={{ maxWidth: '100%' }}>{r.principalName ?? `#${r.principalId}`}</Typography.Text>
+        <Typography.Text ellipsis={{ showTooltip: true }} style={{ maxWidth: '100%' }}>
+          {r.principalName ?? `#${r.principalId}`}
+        </Typography.Text>
       ),
     },
     {
@@ -126,7 +137,9 @@ export default function WorkflowDelegationsPage() {
       dataIndex: 'delegateName',
       width: 150,
       render: (_v: unknown, r: WorkflowDelegation) => (
-        <Typography.Text ellipsis={{ showTooltip: true }} style={{ maxWidth: '100%' }}>{r.delegateName ?? `#${r.delegateId}`}</Typography.Text>
+        <Typography.Text ellipsis={{ showTooltip: true }} style={{ maxWidth: '100%' }}>
+          {r.delegateName ?? `#${r.delegateId}`}
+        </Typography.Text>
       ),
     },
     {
@@ -143,9 +156,8 @@ export default function WorkflowDelegationsPage() {
       title: '代理模式',
       dataIndex: 'mode',
       width: 110,
-      render: (v: WorkflowDelegation['mode']) => v === 'suggest'
-        ? <Tag color="orange">建议制</Tag>
-        : <Tag color="blue">直接代批</Tag>,
+      render: (v: WorkflowDelegation['mode']) =>
+        v === 'suggest' ? <Tag color="orange">建议制</Tag> : <Tag color="blue">直接代批</Tag>,
     },
     {
       title: '生效时间',
@@ -154,7 +166,11 @@ export default function WorkflowDelegationsPage() {
       render: (_v: unknown, r: WorkflowDelegation) => {
         const start = r.startAt ? formatDateTime(r.startAt) : '立即';
         const end = r.endAt ? formatDateTime(r.endAt) : '长期';
-        return <span style={{ whiteSpace: 'nowrap' }}>{start} ~ {end}</span>;
+        return (
+          <span style={{ whiteSpace: 'nowrap' }}>
+            {start} ~ {end}
+          </span>
+        );
       },
     },
     { ...dateTimeColumn('创建时间', 'createdAt'), ...sortColumn('createdAt') },
@@ -171,7 +187,7 @@ export default function WorkflowDelegationsPage() {
   return (
     <div className="page-container">
       <ListSearchToolbar
-        filters={(
+        filters={
           <Select
             {...bind('scope', (v) => v as Scope)}
             optionList={[
@@ -180,14 +196,10 @@ export default function WorkflowDelegationsPage() {
             ]}
             style={{ width: 140 }}
           />
-        )}
+        }
         onSearch={handleSearch}
         onReset={handleReset}
-        create={(
-          canManage ? (
-            <CreateButton onClick={delegationModal.openCreate} />
-          ) : null
-        )}
+        create={canManage ? <CreateButton onClick={delegationModal.openCreate} /> : null}
         filterTitle="审批代理筛选"
       />
 
@@ -251,12 +263,7 @@ export default function WorkflowDelegationsPage() {
             style={{ width: '100%' }}
             placeholder="不填则长期有效"
           />
-          <Form.Input
-            field="reason"
-            label="原因"
-            placeholder="可选"
-            maxLength={255}
-          />
+          <Form.Input field="reason" label="原因" placeholder="可选" maxLength={255} />
           <Form.Switch field="enabled" label="启用" initValue={true} />
         </EditFormModal>
       )}

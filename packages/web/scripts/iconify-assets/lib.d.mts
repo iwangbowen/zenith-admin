@@ -16,7 +16,10 @@ export interface ExtractResult {
   missing: string[];
 }
 
-export function scanIconLiterals(srcDir: string, excludes?: RegExp[]): { ids: Map<string, Set<string>>; unregistered: Map<string, Set<string>> };
+export function scanIconLiterals(
+  srcDir: string,
+  excludes?: RegExp[],
+): { ids: Map<string, Set<string>>; unregistered: Map<string, Set<string>> };
 export function loadIconSet(prefix: string, requireFrom?: string): { iconSet: unknown; version: string; pkg: string };
 export function folderOpenedVariant(id: string): string | null;
 export function extractIcons(ids: Iterable<string>, requireFrom?: string): ExtractResult;

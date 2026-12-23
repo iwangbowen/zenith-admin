@@ -10,8 +10,10 @@ export const dockerKeys = {
   volumes: contractKey(dockerContract.volumes),
   stats: (id: string | undefined) => contractKey(dockerContract.stats, { params: { id: id ?? '' } }),
   /** 某容器的全部目录浏览（`query: {}` 对任何 path 都子集匹配） */
-  filesOf: (containerId: string) => contractKey(dockerContract.containerFiles, { params: { id: containerId }, query: {} }),
-  files: (containerId: string, path: string) => contractKey(dockerContract.containerFiles, { params: { id: containerId }, query: { path } }),
+  filesOf: (containerId: string) =>
+    contractKey(dockerContract.containerFiles, { params: { id: containerId }, query: {} }),
+  files: (containerId: string, path: string) =>
+    contractKey(dockerContract.containerFiles, { params: { id: containerId }, query: { path } }),
 };
 
 /**
@@ -33,7 +35,11 @@ export function invalidateDockerInventory(qc: QueryClient) {
   }
 }
 
-export function useDockerContainers(options?: { enabled?: boolean; silent?: boolean; refetchInterval?: number | false }) {
+export function useDockerContainers(options?: {
+  enabled?: boolean;
+  silent?: boolean;
+  refetchInterval?: number | false;
+}) {
   return useApiQuery(dockerContract.containers, {
     requestOptions: { silent: options?.silent },
     enabled: options?.enabled ?? true,
@@ -71,7 +77,8 @@ const CONTAINER_ACTION_OPS = {
 export function useDockerContainerAction() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, action }: { id: string; action: DockerContainerAction }) => api(CONTAINER_ACTION_OPS[action], { params: { id } }),
+    mutationFn: ({ id, action }: { id: string; action: DockerContainerAction }) =>
+      api(CONTAINER_ACTION_OPS[action], { params: { id } }),
     onSuccess: (_data, { id }) => invalidateAfterContainerStateChange(qc, id),
   });
 }
@@ -82,12 +89,19 @@ export function fetchDockerContainerLogs(id: string, tail: number) {
 }
 
 /** 日志抽屉：追踪态按固定间隔轮询；关闭后不保留缓存（`gcTime: 0`），重开总是重新拉取 */
-export function useDockerContainerLogs(id: string | undefined, options: { tail: number; enabled: boolean; refetchInterval: number | false }) {
-  return useApiQuery(dockerContract.logs, { params: { id: id ?? '' }, query: { tail: options.tail } }, {
-    enabled: options.enabled && !!id,
-    refetchInterval: options.refetchInterval,
-    gcTime: 0,
-  });
+export function useDockerContainerLogs(
+  id: string | undefined,
+  options: { tail: number; enabled: boolean; refetchInterval: number | false },
+) {
+  return useApiQuery(
+    dockerContract.logs,
+    { params: { id: id ?? '' }, query: { tail: options.tail } },
+    {
+      enabled: options.enabled && !!id,
+      refetchInterval: options.refetchInterval,
+      gcTime: 0,
+    },
+  );
 }
 
 export function useDockerRemoveImage() {
@@ -152,11 +166,16 @@ export function useDockerPrune() {
   return useMutation({
     mutationFn: ({ scope, all }: DockerPruneVariables) => {
       switch (scope) {
-        case 'containers': return api(dockerContract.pruneContainers);
-        case 'images': return api(dockerContract.pruneImages, { query: { all: all || undefined } });
-        case 'networks': return api(dockerContract.pruneNetworks);
-        case 'volumes': return api(dockerContract.pruneVolumes);
-        case 'system': return api(dockerContract.pruneSystem);
+        case 'containers':
+          return api(dockerContract.pruneContainers);
+        case 'images':
+          return api(dockerContract.pruneImages, { query: { all: all || undefined } });
+        case 'networks':
+          return api(dockerContract.pruneNetworks);
+        case 'volumes':
+          return api(dockerContract.pruneVolumes);
+        case 'system':
+          return api(dockerContract.pruneSystem);
       }
     },
     onSuccess: () => invalidateDockerInventory(qc),

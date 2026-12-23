@@ -3,7 +3,11 @@ import { Button, Input, Select, Space, Toast, Typography } from '@douyinfe/semi-
 import { Copy, Link2Off } from 'lucide-react';
 import AppModal from '@/components/AppModal';
 import { copyTextWithToast } from '@/utils/clipboard';
-import { useConversationShare, useCreateConversationShare, useRevokeConversationShare } from '@/hooks/queries/ai-extras';
+import {
+  useConversationShare,
+  useCreateConversationShare,
+  useRevokeConversationShare,
+} from '@/hooks/queries/ai-extras';
 
 const { Text } = Typography;
 
@@ -38,26 +42,32 @@ export default function ShareModal({ convId, onClose }: ShareModalProps) {
   };
 
   return (
-    <AppModal
-      title="分享对话"
-      visible={convId !== null}
-      onCancel={onClose}
-      footer={null}
-      width={520}
-      closeOnEsc
-    >
+    <AppModal title="分享对话" visible={convId !== null} onCancel={onClose} footer={null} width={520} closeOnEsc>
       <Text type="tertiary" size="small" style={{ display: 'block', marginBottom: 12 }}>
         生成只读链接后，任何拿到链接的人无需登录即可查看当前对话内容（后续新消息也会可见）
       </Text>
       {share ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          <Input value={shareUrl} readOnly suffix={<Button theme="borderless" size="small" icon={<Copy size={14} />} onClick={handleCopy} />} />
+          <Input
+            value={shareUrl}
+            readOnly
+            suffix={<Button theme="borderless" size="small" icon={<Copy size={14} />} onClick={handleCopy} />}
+          />
           <Text type="tertiary" size="small">
             {share.expiresAt ? `有效期至 ${share.expiresAt}` : '永久有效'} · 创建于 {share.createdAt}
           </Text>
           <Space>
-            <Button icon={<Copy size={14} />} type="primary" onClick={handleCopy}>复制链接</Button>
-            <Button icon={<Link2Off size={14} />} type="danger" loading={revokeMutation.isPending} onClick={() => void handleRevoke()}>取消分享</Button>
+            <Button icon={<Copy size={14} />} type="primary" onClick={handleCopy}>
+              复制链接
+            </Button>
+            <Button
+              icon={<Link2Off size={14} />}
+              type="danger"
+              loading={revokeMutation.isPending}
+              onClick={() => void handleRevoke()}
+            >
+              取消分享
+            </Button>
           </Space>
         </div>
       ) : (

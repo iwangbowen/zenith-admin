@@ -8,7 +8,13 @@
  * `scopeMemberKeys.of(scope, id)`，用户保存 / 删除则调用 `invalidateScopeMemberPreviews`。
  */
 import { keepPreviousData, type QueryClient } from '@tanstack/react-query';
-import { departmentContract, positionContract, roleContract, userGroupContract, type ScopeMember } from '@zenith/shared/identity';
+import {
+  departmentContract,
+  positionContract,
+  roleContract,
+  userGroupContract,
+  type ScopeMember,
+} from '@zenith/shared/identity';
 import type { QueryOf } from '@zenith/shared/core';
 import { contractKey, useApiQuery } from '@/lib/contract-query';
 
@@ -58,9 +64,13 @@ export function useScopeMembers(
   params: ScopeMemberParams,
   enabled = true,
 ) {
-  return useApiQuery(SCOPE_OPS[scopeType], { params: { id: id ?? 0 }, query: params }, {
-    enabled: enabled && id !== undefined,
-    // 翻页/搜索时保留上一页数据，避免表格闪成空态
-    placeholderData: keepPreviousData,
-  });
+  return useApiQuery(
+    SCOPE_OPS[scopeType],
+    { params: { id: id ?? 0 }, query: params },
+    {
+      enabled: enabled && id !== undefined,
+      // 翻页/搜索时保留上一页数据，避免表格闪成空态
+      placeholderData: keepPreviousData,
+    },
+  );
 }

@@ -38,7 +38,9 @@ export default function NodeListenersTab({ value, onChange }: Readonly<NodeListe
   const list = value ?? [];
   const [headersText, setHeadersText] = useState<Record<number, string>>(() => {
     const init: Record<number, string> = {};
-    list.forEach((l, i) => { init[i] = l.headers ? JSON.stringify(l.headers, null, 2) : ''; });
+    list.forEach((l, i) => {
+      init[i] = l.headers ? JSON.stringify(l.headers, null, 2) : '';
+    });
     return init;
   });
 
@@ -82,7 +84,9 @@ export default function NodeListenersTab({ value, onChange }: Readonly<NodeListe
             <Space style={{ width: '100%', justifyContent: 'space-between', marginBottom: 8 }}>
               <Typography.Text strong>监听器 #{idx + 1}</Typography.Text>
               <Popconfirm title="确定删除该监听器？" onConfirm={() => removeItem(idx)}>
-                <Button icon={<Trash2 size={14} />} theme="borderless" type="danger" size="small">删除</Button>
+                <Button icon={<Trash2 size={14} />} theme="borderless" type="danger" size="small">
+                  删除
+                </Button>
               </Popconfirm>
             </Space>
 
@@ -113,7 +117,9 @@ export default function NodeListenersTab({ value, onChange }: Readonly<NodeListe
                 style={{ display: 'flex', flexDirection: 'column', gap: 4 }}
               >
                 {NODE_LISTENER_EVENT_OPTIONS.map((opt) => (
-                  <Checkbox key={opt.value} value={opt.value}>{opt.label}</Checkbox>
+                  <Checkbox key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </Checkbox>
                 ))}
               </Checkbox.Group>
             </div>
@@ -138,7 +144,9 @@ export default function NodeListenersTab({ value, onChange }: Readonly<NodeListe
           </div>
         ))}
 
-        <Button icon={<Plus size={14} />} onClick={addItem}>添加监听器</Button>
+        <Button icon={<Plus size={14} />} onClick={addItem}>
+          添加监听器
+        </Button>
       </Space>
     </div>
   );

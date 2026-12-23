@@ -17,7 +17,12 @@ vi.mock('./lease', () => ({
 
 import { runWorkflowJobStep } from './steps';
 
-interface Receipt { jobId: number; operationKey: string; effectKey: string; result: Record<string, unknown>; }
+interface Receipt {
+  jobId: number;
+  operationKey: string;
+  effectKey: string;
+  result: Record<string, unknown>;
+}
 let receipts: Receipt[];
 let businessCounter: number;
 let receiptWriteFails: boolean;
@@ -30,15 +35,25 @@ async function transaction<T>(fn: (tx: DbTransaction) => Promise<T>): Promise<T>
   const staged = structuredClone(receipts);
   let nextCounter = businessCounter;
   const tx = {
-    execute: async () => { nextCounter += 1; },
-    select: () => ({ from: () => ({ where: (predicate: SQL) => ({ limit: async () => {
-      const { params } = dialect.sqlToQuery(predicate);
-      return staged.filter((row) => row.operationKey === params[0] && row.effectKey === params[1]);
-    } }) }) }),
-    insert: () => ({ values: async (receipt: Receipt) => {
-      if (receiptWriteFails) throw new Error('receipt unavailable');
-      staged.push(structuredClone(receipt));
-    } }),
+    execute: async () => {
+      nextCounter += 1;
+    },
+    select: () => ({
+      from: () => ({
+        where: (predicate: SQL) => ({
+          limit: async () => {
+            const { params } = dialect.sqlToQuery(predicate);
+            return staged.filter((row) => row.operationKey === params[0] && row.effectKey === params[1]);
+          },
+        }),
+      }),
+    }),
+    insert: () => ({
+      values: async (receipt: Receipt) => {
+        if (receiptWriteFails) throw new Error('receipt unavailable');
+        staged.push(structuredClone(receipt));
+      },
+    }),
   } as unknown as DbTransaction;
   const result = await fn(tx);
   receipts = staged;
@@ -51,7 +66,12 @@ beforeEach(() => {
   receipts = [];
   businessCounter = 0;
   receiptWriteFails = false;
-  lease.context = { job: { id: 7 }, operationKey: 'operation-a', generation: 0, leaseToken: 'lease-a' } as WorkflowJobContext;
+  lease.context = {
+    job: { id: 7 },
+    operationKey: 'operation-a',
+    generation: 0,
+    leaseToken: 'lease-a',
+  } as WorkflowJobContext;
   lease.ownedTransaction.mockImplementation((_context, fn) => transaction(fn));
   lease.transaction.mockImplementation(transaction);
 });
@@ -90,10 +110,12 @@ describe('internal workflow step receipts', () => {
   });
 
   it('rolls back a business failure without leaving a success receipt', async () => {
-    await expect(runWorkflowJobStep('trigger-data', async (tx) => {
-      await change(tx);
-      throw new Error('business failed');
-    })).rejects.toThrow('business failed');
+    await expect(
+      runWorkflowJobStep('trigger-data', async (tx) => {
+        await change(tx);
+        throw new Error('business failed');
+      }),
+    ).rejects.toThrow('business failed');
     expect(businessCounter).toBe(0);
     expect(receipts).toEqual([]);
     await runWorkflowJobStep('trigger-data', change);

@@ -27,7 +27,9 @@ export function cmsContentScheduledDueCondition(asOf: Date) {
     sql`${cmsContentScheduledTime()} <= ${asOf.toISOString()}::timestamptz`,
     sql`${cmsContentWorkingCopies.publishedRevisionId} is distinct from ${cmsContentRevisions.id}`,
     sql`${cmsContentWorkingCopies.snapshot}->>'scheduledAt' = ${cmsContentRevisions.snapshot}->>'scheduledAt'`,
-    isNull(cmsContents.deletedAt), isNull(cmsContents.lockedAt), isNull(cmsContents.archivedAt),
+    isNull(cmsContents.deletedAt),
+    isNull(cmsContents.lockedAt),
+    isNull(cmsContents.archivedAt),
     // Once a release owns the revision, its own state machine owns retries and cancellation.
     sql`not exists (select 1 from ${cmsReleases} where ${cmsReleases.siteId}=${cmsContents.siteId}
       and ${cmsReleases.items} @> jsonb_build_array(jsonb_build_object('contentId',${cmsContents.id},'revisionId',${cmsContentRevisions.id},'action','publish')))`,
@@ -37,33 +39,59 @@ export function cmsContentScheduledDueCondition(asOf: Date) {
 export async function getCmsContentScheduledHealth(): Promise<JobSourceRawSummary> {
   const now = new Date();
   const grace = new Date(now.getTime() - JOB_MONITOR_SCHEDULE_GRACE_MS);
-  const [row] = await db.select({
-    pending: sql<number>`count(*)::int`,
-    stuck: sql<number>`count(*) filter (where ${cmsContentScheduledDueCondition(grace)})::int`,
-    oldestPendingAgeSec: sql<number | null>`greatest(0, floor(${now.getTime() / 1000} - extract(epoch from min(${cmsContentScheduledTime()}))))::int`,
-  }).from(cmsContentWorkingCopies)
+  const [row] = await db
+    .select({
+      pending: sql<number>`count(*)::int`,
+      stuck: sql<number>`count(*) filter (where ${cmsContentScheduledDueCondition(grace)})::int`,
+      oldestPendingAgeSec: sql<
+        number | null
+      >`greatest(0, floor(${now.getTime() / 1000} - extract(epoch from min(${cmsContentScheduledTime()}))))::int`,
+    })
+    .from(cmsContentWorkingCopies)
     .innerJoin(cmsContents, eq(cmsContents.id, cmsContentWorkingCopies.contentId))
     .innerJoin(cmsContentRevisions, eq(cmsContentRevisions.id, cmsContentWorkingCopies.approvedRevisionId))
     .where(cmsContentScheduledDueCondition(now));
   return {
-    counts: { pending: row?.pending ?? 0, running: 0, stuck: row?.stuck ?? 0, dead: null, failed24h: 0, succeeded24h: 0 },
-    oldestPendingAgeSec: row?.pending ? row.oldestPendingAgeSec : null, failed1h: 0, issues: [],
+    counts: {
+      pending: row?.pending ?? 0,
+      running: 0,
+      stuck: row?.stuck ?? 0,
+      dead: null,
+      failed24h: 0,
+      succeeded24h: 0,
+    },
+    oldestPendingAgeSec: row?.pending ? row.oldestPendingAgeSec : null,
+    failed1h: 0,
+    issues: [],
   };
 }
 
 export async function listOverdueCmsContentScheduled(limit: number): Promise<JobStuckItem[]> {
   const now = new Date();
-  const rows = await db.select({ id: cmsContents.id, siteId: cmsContents.siteId, title: cmsContentRevisions.title, status: cmsContentWorkingCopies.editorialStatus,
-    scheduledAt: cmsContentScheduledTime().mapWith(cmsContentWorkingCopies.createdAt),
-  }).from(cmsContentWorkingCopies)
+  const rows = await db
+    .select({
+      id: cmsContents.id,
+      siteId: cmsContents.siteId,
+      title: cmsContentRevisions.title,
+      status: cmsContentWorkingCopies.editorialStatus,
+      scheduledAt: cmsContentScheduledTime().mapWith(cmsContentWorkingCopies.createdAt),
+    })
+    .from(cmsContentWorkingCopies)
     .innerJoin(cmsContents, eq(cmsContents.id, cmsContentWorkingCopies.contentId))
     .innerJoin(cmsContentRevisions, eq(cmsContentRevisions.id, cmsContentWorkingCopies.approvedRevisionId))
     .where(cmsContentScheduledDueCondition(new Date(now.getTime() - JOB_MONITOR_SCHEDULE_GRACE_MS)))
-    .orderBy(asc(cmsContentScheduledTime()), asc(cmsContents.id)).limit(limit);
-  return rows.map(row => ({
-    source: 'scheduled-dispatch', refId: `cms-content:${row.id}`, title: row.title, status: row.status,
-    startedAt: null, lastSeenAt: formatDateTime(row.scheduledAt), ageSec: Math.max(0, Math.floor((now.getTime() - row.scheduledAt.getTime()) / 1000)),
-    nodeId: null, detail: '已审批修订的定时发布超过调度宽限期，尚未发布',
+    .orderBy(asc(cmsContentScheduledTime()), asc(cmsContents.id))
+    .limit(limit);
+  return rows.map((row) => ({
+    source: 'scheduled-dispatch',
+    refId: `cms-content:${row.id}`,
+    title: row.title,
+    status: row.status,
+    startedAt: null,
+    lastSeenAt: formatDateTime(row.scheduledAt),
+    ageSec: Math.max(0, Math.floor((now.getTime() - row.scheduledAt.getTime()) / 1000)),
+    nodeId: null,
+    detail: '已审批修订的定时发布超过调度宽限期，尚未发布',
     drillDown: { path: `/cms/contents/edit?id=${row.id}&siteId=${row.siteId}`, label: '查看内容' },
   }));
 }
@@ -80,16 +108,28 @@ export async function publishScheduledCmsContents(): Promise<string> {
   try {
     const now = new Date();
     const activatedReleases = await activateScheduledCmsReleases();
-    const due = await db.select({ id: cmsContents.id, title: cmsContentRevisions.title, revisionId: cmsContentRevisions.id, version: cmsContentWorkingCopies.version })
+    const due = await db
+      .select({
+        id: cmsContents.id,
+        title: cmsContentRevisions.title,
+        revisionId: cmsContentRevisions.id,
+        version: cmsContentWorkingCopies.version,
+      })
       .from(cmsContentWorkingCopies)
       .innerJoin(cmsContents, eq(cmsContents.id, cmsContentWorkingCopies.contentId))
       .innerJoin(cmsContentRevisions, eq(cmsContentRevisions.id, cmsContentWorkingCopies.approvedRevisionId))
-      .where(cmsContentScheduledDueCondition(now)).limit(200);
+      .where(cmsContentScheduledDueCondition(now))
+      .limit(200);
 
     let published = 0;
     for (const row of due) {
       try {
-        await publishCmsContent(row.id, { skipAccessCheck: true, scheduledAtBefore: now, revisionId: row.revisionId, expectedVersion: row.version });
+        await publishCmsContent(row.id, {
+          skipAccessCheck: true,
+          scheduledAtBefore: now,
+          revisionId: row.revisionId,
+          expectedVersion: row.version,
+        });
         published += 1;
       } catch (err) {
         logger.error(`[CMS] 定时发布内容 ${row.id} 失败`, err);
@@ -104,7 +144,14 @@ export async function publishScheduledCmsContents(): Promise<string> {
       logger.error('[CMS] 置顶到期取消失败', err);
       return [] as number[];
     });
-    if (due.length === 0 && activatedReleases === 0 && expired.offlined.length === 0 && expired.blocked.length === 0 && untopIds.length === 0 && expiryDeliveries === 0) {
+    if (
+      due.length === 0 &&
+      activatedReleases === 0 &&
+      expired.offlined.length === 0 &&
+      expired.blocked.length === 0 &&
+      untopIds.length === 0 &&
+      expiryDeliveries === 0
+    ) {
       return '无到期的定时发布/过期内容';
     }
     return `定时激活发布单 ${activatedReleases} 个，提交发布 ${published}/${due.length} 条，过期下线 ${expired.offlined.length} 条，部件引用阻塞 ${expired.blocked.length} 条，置顶到期取消 ${untopIds.length} 条，到期交付验证 ${expiryDeliveries} 项`;

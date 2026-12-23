@@ -1,4 +1,11 @@
-import { userContract, type Department, type ManagedUserPreferences, type Position, type Role, type User } from '@zenith/shared/identity';
+import {
+  userContract,
+  type Department,
+  type ManagedUserPreferences,
+  type Position,
+  type Role,
+  type User,
+} from '@zenith/shared/identity';
 import { mock } from '@/mocks/utils/contract';
 import { removeByIds, requireItem } from '@/mocks/utils/crud';
 import { badRequest, conflict } from '@/mocks/utils/handlers';
@@ -19,8 +26,11 @@ const DEMO_INITIAL_CREDENTIAL = ['1', '2', '3', '4', '5', '6'].join('');
 const userPreferencesMap = new Map<number, ManagedUserPreferences>();
 
 function removesProtectedAdminRole(user: MockUser, roleIds: number[]) {
-  return user.tenantId == null && user.username.trim().toLowerCase() === 'admin'
-    && user.roles.some(role => role.code === 'super_admin' && !roleIds.includes(role.id));
+  return (
+    user.tenantId == null &&
+    user.username.trim().toLowerCase() === 'admin' &&
+    user.roles.some((role) => role.code === 'super_admin' && !roleIds.includes(role.id))
+  );
 }
 
 function flattenDepts(depts: Department[]): Department[] {
@@ -55,15 +65,18 @@ function toUserResponse(user: MockUser): User {
 
 export const usersHandlers = [
   mock(userContract.alertRecipients, ({ ok }) => {
-    return ok(mockUsers
-      .filter((user) => user.status === 'enabled')
-      .map((user) => ({
-        id: user.id,
-        username: user.username,
-        nickname: user.nickname,
-        departmentName: flattenDepts(mockDepartments).find((department) => department.id === user.departmentId)?.name ?? null,
-        hasEmail: Boolean(user.email),
-      })));
+    return ok(
+      mockUsers
+        .filter((user) => user.status === 'enabled')
+        .map((user) => ({
+          id: user.id,
+          username: user.username,
+          nickname: user.nickname,
+          departmentName:
+            flattenDepts(mockDepartments).find((department) => department.id === user.departmentId)?.name ?? null,
+          hasEmail: Boolean(user.email),
+        })),
+    );
   }),
 
   // 全量用户（供下拉/穿梭框使用）
@@ -106,13 +119,21 @@ export const usersHandlers = [
       const prev = lastActiveMap.get(s.userId);
       if (!prev || s.lastActiveAt > prev) lastActiveMap.set(s.userId, s.lastActiveAt);
     }
-    return ok({ ...paged, list: paged.list.map((u) => ({ ...toUserResponse(u), isOnline: onlineUserIds.has(u.id), lastActiveAt: lastActiveMap.get(u.id) ?? null })) });
+    return ok({
+      ...paged,
+      list: paged.list.map((u) => ({
+        ...toUserResponse(u),
+        isOnline: onlineUserIds.has(u.id),
+        lastActiveAt: lastActiveMap.get(u.id) ?? null,
+      })),
+    });
   }),
 
   mock(userContract.create, ({ body, ok }) => {
-    const department = body.organization?.departmentId !== null && body.organization?.departmentId !== undefined
-      ? flattenDepts(mockDepartments).find((d) => d.id === body.organization?.departmentId)
-      : undefined;
+    const department =
+      body.organization?.departmentId !== null && body.organization?.departmentId !== undefined
+        ? flattenDepts(mockDepartments).find((d) => d.id === body.organization?.departmentId)
+        : undefined;
     const positionIds = body.organization?.positionIds ?? [];
     const newUser: MockUser = {
       id: getNextUserId(),
@@ -127,7 +148,7 @@ export const usersHandlers = [
       departmentName: department?.name ?? null,
       positionIds,
       positions: resolvePositions(positionIds),
-      roles: body.roles ? resolveRoles(body.roles.roleIds) : mockRoles.filter(role => role.code === 'user'),
+      roles: body.roles ? resolveRoles(body.roles.roleIds) : mockRoles.filter((role) => role.code === 'user'),
       status: 'enabled',
       passwordUpdatedAt: mockDateTime(),
       createdAt: mockDateTime(),
@@ -142,7 +163,10 @@ export const usersHandlers = [
     if (ids.size === 0) return badRequest('请选择要删除的用户', { status: 400 });
     const removed = removeWhere(mockUsers, (u) => ids.has(u.id));
     for (const space of mockDriveSpaces) {
-      if (space.ownerId !== null && ids.has(space.ownerId)) { space.ownerId = null; space.ownerName = null; }
+      if (space.ownerId !== null && ids.has(space.ownerId)) {
+        space.ownerId = null;
+        space.ownerName = null;
+      }
     }
     return ok(null, `已删除 ${removed} 个用户`);
   }),
@@ -180,7 +204,7 @@ export const usersHandlers = [
     const user = requireItem(mockUsers, params.id, '用户不存在', { status: 404 });
     const sessions = mockOnlineSessions.filter((session) => session.userId === user.id);
     const lastActive = sessions.reduce<string | null>(
-      (latest, session) => !latest || session.lastActiveAt > latest ? session.lastActiveAt : latest,
+      (latest, session) => (!latest || session.lastActiveAt > latest ? session.lastActiveAt : latest),
       null,
     );
     return ok({ ...toUserResponse(user), isOnline: sessions.length > 0, lastActiveAt: lastActive });
@@ -194,7 +218,8 @@ export const usersHandlers = [
 
   mock(userContract.manage, ({ params, body, ok }) => {
     const user = requireItem(mockUsers, params.id, '用户不存在', { status: 404 });
-    if (body.roles && removesProtectedAdminRole(user, body.roles.roleIds)) return conflict('不能移除 admin 管理员用户的超级管理员角色');
+    if (body.roles && removesProtectedAdminRole(user, body.roles.roleIds))
+      return conflict('不能移除 admin 管理员用户的超级管理员角色');
     Object.assign(user, body.profile ?? {}, { updatedAt: mockDateTime() });
     if (body.organization) {
       user.departmentId = body.organization.departmentId;
@@ -220,7 +245,10 @@ export const usersHandlers = [
     }
     removeByIds(mockUsers, [params.id]);
     for (const space of mockDriveSpaces) {
-      if (space.ownerId === params.id) { space.ownerId = null; space.ownerName = null; }
+      if (space.ownerId === params.id) {
+        space.ownerId = null;
+        space.ownerName = null;
+      }
     }
     return ok(null, '删除成功');
   }),

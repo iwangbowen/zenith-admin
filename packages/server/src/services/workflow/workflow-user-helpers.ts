@@ -5,8 +5,6 @@ export interface WorkflowUserDisplay {
   avatar: string | null;
 }
 
-export async function loadWorkflowUserDisplays(
-  ids: readonly number[],
-): Promise<Map<number, WorkflowUserDisplay>> {
+export async function loadWorkflowUserDisplays(ids: readonly number[]): Promise<Map<number, WorkflowUserDisplay>> {
   return workflowIdentity().loadUserDisplays(ids);
 }

@@ -53,8 +53,13 @@ vi.mock('./ws-manager', () => ({
 vi.mock('./logger', () => ({ default: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
 
 import {
-  ackWsDelivery, cleanupExpiredWsDeliveries, replayWsDeliveries,
-  scheduleSendPerUserReliable, scheduleSendToUsersReliable, sendToUserReliable, wrapReliableMessage,
+  ackWsDelivery,
+  cleanupExpiredWsDeliveries,
+  replayWsDeliveries,
+  scheduleSendPerUserReliable,
+  scheduleSendToUsersReliable,
+  sendToUserReliable,
+  wrapReliableMessage,
 } from './ws-outbox';
 
 const msg = { type: 'in-app-message:new', payload: { id: 5 } } as never;
@@ -70,7 +75,12 @@ beforeEach(() => {
 
 describe('ws-outbox reliable delivery', () => {
   it('wrapReliableMessage 保留原帧并带 id/kind', () => {
-    expect(wrapReliableMessage(7, 'business', msg)).toEqual({ type: '__reliable', id: 7, kind: 'business', message: msg });
+    expect(wrapReliableMessage(7, 'business', msg)).toEqual({
+      type: '__reliable',
+      id: 7,
+      kind: 'business',
+      message: msg,
+    });
     expect(wrapReliableMessage(7, 'business', msg, true)).toMatchObject({ replay: true });
   });
 
@@ -94,7 +104,13 @@ describe('ws-outbox reliable delivery', () => {
     const ws = { readyState: 1 } as unknown as WSContext;
     const count = await replayWsDeliveries(ws, 42, 100);
     expect(count).toBe(2);
-    expect(mocks.sendRaw.mock.calls.map(([w, frame]) => [w === ws, (frame as { id: number }).id, (frame as { replay?: boolean }).replay])).toEqual([
+    expect(
+      mocks.sendRaw.mock.calls.map(([w, frame]) => [
+        w === ws,
+        (frame as { id: number }).id,
+        (frame as { replay?: boolean }).replay,
+      ]),
+    ).toEqual([
       [true, 101, true],
       [true, 102, true],
     ]);
@@ -113,9 +129,15 @@ describe('ws-outbox reliable delivery', () => {
     ];
     const msgA = { type: 'in-app-message:new', payload: { id: 11 } } as never;
     const msgB = { type: 'in-app-message:new', payload: { id: 12 } } as never;
-    scheduleSendPerUserReliable([{ userId: 1, message: msgA }, { userId: 2, message: msgB }]);
+    scheduleSendPerUserReliable([
+      { userId: 1, message: msgA },
+      { userId: 2, message: msgB },
+    ]);
     await vi.waitFor(() => expect(mocks.scheduleSendPerUser).toHaveBeenCalledTimes(1));
-    const pushed = mocks.scheduleSendPerUser.mock.calls[0]![0] as Array<{ userId: number; message: { id: number; message: unknown } }>;
+    const pushed = mocks.scheduleSendPerUser.mock.calls[0]![0] as Array<{
+      userId: number;
+      message: { id: number; message: unknown };
+    }>;
     expect(pushed.map((entry) => [entry.userId, entry.message.id, entry.message.message])).toEqual([
       [2, 201, msgB],
       [1, 200, msgA],

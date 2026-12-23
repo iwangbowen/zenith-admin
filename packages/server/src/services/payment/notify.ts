@@ -1,12 +1,27 @@
 import { and, eq } from 'drizzle-orm';
 import { db } from '../../db';
-import { paymentChannelConfigs, paymentNotifyLogs, paymentOrders, paymentRefunds, type PaymentChannelConfigRow } from '../../db/schema';
+import {
+  paymentChannelConfigs,
+  paymentNotifyLogs,
+  paymentOrders,
+  paymentRefunds,
+  type PaymentChannelConfigRow,
+} from '../../db/schema';
 import logger from '../../lib/logger';
 import type { PaymentChannel } from '@zenith/shared/payment';
 import { getAdapter } from '../../lib/payment';
 import type { NotifyResult } from '../../lib/payment';
 import { assertPaymentEngineConfig } from './payment-channel-config-resolver';
-import { errMessage, buildAdapterContext, markOrderClosed, markRefundFailed, ProviderResultMismatchError, assertProviderResultMatchesOrder, markOrderFailedAfterQuery, settleRefundSuccess } from './context';
+import {
+  errMessage,
+  buildAdapterContext,
+  markOrderClosed,
+  markRefundFailed,
+  ProviderResultMismatchError,
+  assertProviderResultMatchesOrder,
+  markOrderFailedAfterQuery,
+  settleRefundSuccess,
+} from './context';
 import { markOrderPaid } from './orders';
 
 function serializeHeaders(headers: Headers): string {
@@ -23,13 +38,20 @@ async function applyNotify(
 ): Promise<{ orderNo: string; appId: number | null; outcome?: 'late_payment' }> {
   if (result.scene === 'refund') {
     if (!result.outRefundNo) throw new ProviderResultMismatchError('REFUND_NO_MISSING', '退款回调缺少商户退款单号');
-    const [refundRow] = await db.select().from(paymentRefunds).where(eq(paymentRefunds.outRefundNo, result.outRefundNo)).limit(1);
+    const [refundRow] = await db
+      .select()
+      .from(paymentRefunds)
+      .where(eq(paymentRefunds.outRefundNo, result.outRefundNo))
+      .limit(1);
     if (!refundRow) throw new ProviderResultMismatchError('REFUND_NOT_FOUND', '退款回调未匹配到本地退款单');
     const order = refundRow.orderId
-      ? (await db.select().from(paymentOrders).where(and(
-        eq(paymentOrders.id, refundRow.orderId),
-        eq(paymentOrders.channelConfigId, configRow.id),
-      )).limit(1))[0]
+      ? (
+          await db
+            .select()
+            .from(paymentOrders)
+            .where(and(eq(paymentOrders.id, refundRow.orderId), eq(paymentOrders.channelConfigId, configRow.id)))
+            .limit(1)
+        )[0]
       : undefined;
     if (!order) throw new ProviderResultMismatchError('ORDER_NOT_FOUND', '退款回调未匹配到绑定该商户配置的订单');
     await assertProviderResultMatchesOrder(
@@ -54,11 +76,13 @@ async function applyNotify(
   const [order] = await db
     .select()
     .from(paymentOrders)
-    .where(and(
-      eq(paymentOrders.outTradeNo, result.outTradeNo),
-      eq(paymentOrders.channel, configRow.channel),
-      eq(paymentOrders.channelConfigId, configRow.id),
-    ))
+    .where(
+      and(
+        eq(paymentOrders.outTradeNo, result.outTradeNo),
+        eq(paymentOrders.channel, configRow.channel),
+        eq(paymentOrders.channelConfigId, configRow.id),
+      ),
+    )
     .limit(1);
   if (!order) throw new ProviderResultMismatchError('ORDER_NOT_FOUND', '支付回调未匹配到绑定该商户配置的订单');
   await assertProviderResultMatchesOrder(
@@ -86,7 +110,11 @@ async function applyNotify(
 /** 业务处理失败时的渠道失败应答：渠道将按各自重试策略再次通知（与验签失败的安全拒绝区分开）。 */
 function buildFailureAck(channel: PaymentChannel): NotifyResult['ack'] {
   if (channel === 'wechat') {
-    return { body: JSON.stringify({ code: 'FAIL', message: '业务处理失败，请重试' }), contentType: 'application/json', status: 500 };
+    return {
+      body: JSON.stringify({ code: 'FAIL', message: '业务处理失败，请重试' }),
+      contentType: 'application/json',
+      status: 500,
+    };
   }
   return { body: 'failure', contentType: 'text/plain', status: 200 };
 }
@@ -102,10 +130,7 @@ export async function handleNotify(
   const [configRow] = await db
     .select()
     .from(paymentChannelConfigs)
-    .where(and(
-      eq(paymentChannelConfigs.channel, channel),
-      eq(paymentChannelConfigs.callbackToken, callbackToken),
-    ))
+    .where(and(eq(paymentChannelConfigs.channel, channel), eq(paymentChannelConfigs.callbackToken, callbackToken)))
     .limit(1);
   if (!configRow) {
     return { ack: { body: 'failure', contentType: 'text/plain', status: 401 } };
@@ -113,40 +138,50 @@ export async function handleNotify(
   try {
     assertPaymentEngineConfig(configRow, { recovery: true });
   } catch (err) {
-    logger.warn('[payment] callback rejected by engine mode', { channel, configId: configRow.id, err: errMessage(err) });
+    logger.warn('[payment] callback rejected by engine mode', {
+      channel,
+      configId: configRow.id,
+      err: errMessage(err),
+    });
     return { ack: buildFailureAck(channel) };
   }
 
   const result = await getAdapter(channel).verifyNotify(buildAdapterContext(configRow), rawBody, headers);
 
-  const [insertedLog] = await db.insert(paymentNotifyLogs).values({
-    channel,
-    channelConfigId: configRow.id,
-    providerEventId: result.providerEventId ?? null,
-    scene: result.scene,
-    orderNo: result.outTradeNo ?? result.outRefundNo ?? null,
-    rawBody: rawBody.slice(0, 8000),
-    headers: serializeHeaders(headers).slice(0, 2000),
-    signatureValid: result.valid,
-    merchantId: result.merchantId ?? null,
-    providerAppId: result.providerAppId ?? null,
-    paidAmount: result.paidAmount ?? null,
-    currency: result.currency ?? null,
-    result: result.valid ? `verified:${result.tradeStatus}` : 'invalid_sign',
-    message: result.message ?? null,
-    ip,
-    tenantId: configRow.tenantId ?? null,
-  }).onConflictDoNothing().returning({ id: paymentNotifyLogs.id });
+  const [insertedLog] = await db
+    .insert(paymentNotifyLogs)
+    .values({
+      channel,
+      channelConfigId: configRow.id,
+      providerEventId: result.providerEventId ?? null,
+      scene: result.scene,
+      orderNo: result.outTradeNo ?? result.outRefundNo ?? null,
+      rawBody: rawBody.slice(0, 8000),
+      headers: serializeHeaders(headers).slice(0, 2000),
+      signatureValid: result.valid,
+      merchantId: result.merchantId ?? null,
+      providerAppId: result.providerAppId ?? null,
+      paidAmount: result.paidAmount ?? null,
+      currency: result.currency ?? null,
+      result: result.valid ? `verified:${result.tradeStatus}` : 'invalid_sign',
+      message: result.message ?? null,
+      ip,
+      tenantId: configRow.tenantId ?? null,
+    })
+    .onConflictDoNothing()
+    .returning({ id: paymentNotifyLogs.id });
 
   let notifyLogId = insertedLog?.id ?? null;
   if (notifyLogId == null && result.providerEventId) {
     const [existingLog] = await db
       .select({ id: paymentNotifyLogs.id })
       .from(paymentNotifyLogs)
-      .where(and(
-        eq(paymentNotifyLogs.channelConfigId, configRow.id),
-        eq(paymentNotifyLogs.providerEventId, result.providerEventId),
-      ))
+      .where(
+        and(
+          eq(paymentNotifyLogs.channelConfigId, configRow.id),
+          eq(paymentNotifyLogs.providerEventId, result.providerEventId),
+        ),
+      )
       .limit(1);
     notifyLogId = existingLog?.id ?? null;
   }
@@ -172,7 +207,12 @@ export async function handleNotify(
           .set({ result: `rejected:${err.code}`, message: err.message.slice(0, 500) })
           .where(eq(paymentNotifyLogs.id, notifyLogId));
       }
-      logger.warn('[payment] provider callback rejected', { channel, configId: configRow.id, code: err.code, err: err.message });
+      logger.warn('[payment] provider callback rejected', {
+        channel,
+        configId: configRow.id,
+        code: err.code,
+        err: err.message,
+      });
       return { ack: result.ack };
     }
     // 验签已通过但本地落库失败：返回失败 ACK 让渠道重发通知（幂等保护已就位），避免静默吞错后只能依赖查单兜底

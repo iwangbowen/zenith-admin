@@ -2,9 +2,7 @@ import { formatDateTime } from '@/utils/date';
 import { isArrayDataType, type CellKind } from './grid-format';
 
 /** 编辑提交时的类型转换结果 */
-export type CoercionResult =
-  | { ok: true; value: unknown }
-  | { ok: false; error: string };
+export type CoercionResult = { ok: true; value: unknown } | { ok: false; error: string };
 
 const MAX_SAFE = Number.MAX_SAFE_INTEGER;
 const INT_RE = /^-?\d+$/;

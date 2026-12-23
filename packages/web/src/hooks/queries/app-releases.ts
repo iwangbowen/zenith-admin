@@ -8,7 +8,18 @@
 // oxlint-disable-next-line no-restricted-imports -- H5 保留：手写 useQuery / useMutation 的理由见本文件对应 hook 的注释；queryKey 仍由 contractKey 生成
 import { useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import type { InputOf, OutputOf, QueryOf } from '@zenith/shared/core';
-import { appArtifactContract, appReleaseContract, appReleaseStatsContract, clientAppContract, clientDeviceContract, type AppArch, type AppArtifact, type AppFileArtifactKind, type AppPlatform, type InitAppArtifactUploadInput } from '@zenith/shared/ops';
+import {
+  appArtifactContract,
+  appReleaseContract,
+  appReleaseStatsContract,
+  clientAppContract,
+  clientDeviceContract,
+  type AppArch,
+  type AppArtifact,
+  type AppFileArtifactKind,
+  type AppPlatform,
+  type InitAppArtifactUploadInput,
+} from '@zenith/shared/ops';
 import { fileContract } from '@zenith/shared/platform';
 import { api, contractKey, createResourceQueries, urlOf, useApiMutation, useApiQuery } from '@/lib/contract-query';
 import { unwrap } from '@/lib/query';
@@ -94,7 +105,8 @@ function artifactUploadEndpoints(releaseId: number): BusinessUploadEndpoints<App
     },
     direct: {
       partUrl: (uploadId, partNumber) => api(fileContract.businessUploadPartUrl, { params: { uploadId, partNumber } }),
-      partAck: (uploadId, partNumber, body) => api(fileContract.businessUploadPartAck, { params: { uploadId, partNumber }, body }),
+      partAck: (uploadId, partNumber, body) =>
+        api(fileContract.businessUploadPartAck, { params: { uploadId, partNumber }, body }),
       status: (uploadId) => api(fileContract.businessUploadStatus, { params: { uploadId } }),
       complete: (uploadId) => api(appReleaseContract.uploadComplete, { params: { id }, body: { uploadId } }),
       abort: (uploadId) => api(fileContract.businessUploadAbort, { params: { uploadId } }),
@@ -121,7 +133,15 @@ export function useUploadAppArtifact() {
   const qc = useQueryClient();
   const chunkThreshold = useChunkUploadThreshold();
   return useMutation({
-    mutationFn: ({ releaseId, file, platform, arch, kind, onProgress, signal }: UploadAppArtifactVariables): Promise<AppArtifact> => {
+    mutationFn: ({
+      releaseId,
+      file,
+      platform,
+      arch,
+      kind,
+      onProgress,
+      signal,
+    }: UploadAppArtifactVariables): Promise<AppArtifact> => {
       if (file.size > chunkThreshold) {
         return uploadBusinessFile<AppArtifact>({
           file,
@@ -137,11 +157,13 @@ export function useUploadAppArtifact() {
       formData.append('platform', platform);
       formData.append('arch', arch);
       formData.append('kind', kind);
-      return request.postForm<OutputOf<typeof appReleaseContract.uploadArtifact>>(
-        urlOf(appReleaseContract.uploadArtifact, { params: { id: releaseId } }),
-        formData,
-        { onProgress, signal },
-      ).then(unwrap);
+      return request
+        .postForm<OutputOf<typeof appReleaseContract.uploadArtifact>>(
+          urlOf(appReleaseContract.uploadArtifact, { params: { id: releaseId } }),
+          formData,
+          { onProgress, signal },
+        )
+        .then(unwrap);
     },
     onSuccess: (_data, { releaseId }) => invalidateReleaseArtifacts(qc, releaseId),
   });
@@ -166,21 +188,23 @@ export function useDeleteAppArtifact() {
 
 export const appReleaseStatsKeys = {
   all: contractKey(appReleaseStatsContract.stats),
-  of: (appId: number | undefined, days: number) => contractKey(appReleaseStatsContract.stats, { query: { appId: appId ?? 0, days } }),
+  of: (appId: number | undefined, days: number) =>
+    contractKey(appReleaseStatsContract.stats, { query: { appId: appId ?? 0, days } }),
 };
 
 export function useAppReleaseStats(appId: number | undefined, days: number) {
-  return useApiQuery(appReleaseStatsContract.stats, { query: { appId: appId ?? 0, days } }, { enabled: appId !== undefined });
+  return useApiQuery(
+    appReleaseStatsContract.stats,
+    { query: { appId: appId ?? 0, days } },
+    { enabled: appId !== undefined },
+  );
 }
 
 // ─── 统一设备中心（升级心跳 / 推送绑定共用的设备档案）───────────────────────
 
 export type ClientDeviceListParams = NonNullable<QueryOf<typeof clientDeviceContract.list>>;
 
-export const {
-  keys: clientDeviceKeys,
-  useList: useClientDeviceList,
-} = createResourceQueries(clientDeviceContract);
+export const { keys: clientDeviceKeys, useList: useClientDeviceList } = createResourceQueries(clientDeviceContract);
 
 /** 解绑推送：设备行的绑定人与推送标识变化，失效设备列表 */
 export function useUnbindDevicePush() {

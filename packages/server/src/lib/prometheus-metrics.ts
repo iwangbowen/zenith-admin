@@ -18,8 +18,12 @@ import type { WorkflowJobRuntimeStatus } from '@zenith/shared/workflow';
 let workflowMetricsCache: { until: number; value: Promise<WorkflowJobRuntimeStatus> } | null = null;
 function workflowMetrics(): Promise<WorkflowJobRuntimeStatus> {
   if (!workflowMetricsCache || workflowMetricsCache.until < Date.now()) {
-    workflowMetricsCache = { until: Date.now() + 5000,
-      value: import('../services/workflow/workflow-jobs.service').then(({ getWorkflowJobRuntimeStatus }) => getWorkflowJobRuntimeStatus()) };
+    workflowMetricsCache = {
+      until: Date.now() + 5000,
+      value: import('../services/workflow/workflow-jobs.service').then(({ getWorkflowJobRuntimeStatus }) =>
+        getWorkflowJobRuntimeStatus(),
+      ),
+    };
   }
   return workflowMetricsCache.value;
 }
@@ -81,42 +85,138 @@ export function registerZenithMetrics(registry: Registry): void {
     const stats = metricsSampler.http.windowStats(60);
     return stats.total > 0 ? stats.errorRate : null;
   });
-  counter('zenith_http_requests_total', 'Total HTTP requests since process start', () => metricsSampler.http.totals().total);
-  counter('zenith_http_errors_4xx_total', 'Total HTTP 4xx responses since process start', () => metricsSampler.http.totals().total4xx);
-  counter('zenith_http_errors_5xx_total', 'Total HTTP 5xx responses since process start', () => metricsSampler.http.totals().total5xx);
-  gauge('zenith_api_access_log_pending', 'Buffered API access records awaiting persistence', () => apiAccessLogStats().pending);
-  counter('zenith_api_access_log_dropped_total', 'API access records dropped since process start', () => apiAccessLogStats().dropped);
-  counter('zenith_api_access_log_flush_failures_total', 'Failed API access log batches since process start', () => apiAccessLogStats().flushFailures);
+  counter(
+    'zenith_http_requests_total',
+    'Total HTTP requests since process start',
+    () => metricsSampler.http.totals().total,
+  );
+  counter(
+    'zenith_http_errors_4xx_total',
+    'Total HTTP 4xx responses since process start',
+    () => metricsSampler.http.totals().total4xx,
+  );
+  counter(
+    'zenith_http_errors_5xx_total',
+    'Total HTTP 5xx responses since process start',
+    () => metricsSampler.http.totals().total5xx,
+  );
+  gauge(
+    'zenith_api_access_log_pending',
+    'Buffered API access records awaiting persistence',
+    () => apiAccessLogStats().pending,
+  );
+  counter(
+    'zenith_api_access_log_dropped_total',
+    'API access records dropped since process start',
+    () => apiAccessLogStats().dropped,
+  );
+  counter(
+    'zenith_api_access_log_flush_failures_total',
+    'Failed API access log batches since process start',
+    () => apiAccessLogStats().flushFailures,
+  );
 
   // ── 文件上传 ──
-  counter('zenith_file_direct_uploads_started_total', 'Browser direct upload sessions started', () => getFileUploadCounters().directStarted);
-  counter('zenith_file_direct_uploads_completed_total', 'Browser direct upload sessions completed', () => getFileUploadCounters().directCompleted);
-  counter('zenith_file_direct_uploads_failed_total', 'Browser direct upload sessions failed', () => getFileUploadCounters().directFailed);
-  counter('zenith_file_direct_uploads_aborted_total', 'Browser direct upload sessions aborted', () => getFileUploadCounters().directAborted);
-  counter('zenith_file_direct_upload_bytes_total', 'Bytes accepted through browser direct upload', () => getFileUploadCounters().directBytes);
-  counter('zenith_file_quick_upload_hits_total', 'Quick upload requests served from an existing object', () => getFileUploadCounters().quickUploadHits);
-  counter('zenith_file_quick_upload_misses_total', 'Quick upload requests that fell through to normal upload', () => getFileUploadCounters().quickUploadMisses);
+  counter(
+    'zenith_file_direct_uploads_started_total',
+    'Browser direct upload sessions started',
+    () => getFileUploadCounters().directStarted,
+  );
+  counter(
+    'zenith_file_direct_uploads_completed_total',
+    'Browser direct upload sessions completed',
+    () => getFileUploadCounters().directCompleted,
+  );
+  counter(
+    'zenith_file_direct_uploads_failed_total',
+    'Browser direct upload sessions failed',
+    () => getFileUploadCounters().directFailed,
+  );
+  counter(
+    'zenith_file_direct_uploads_aborted_total',
+    'Browser direct upload sessions aborted',
+    () => getFileUploadCounters().directAborted,
+  );
+  counter(
+    'zenith_file_direct_upload_bytes_total',
+    'Bytes accepted through browser direct upload',
+    () => getFileUploadCounters().directBytes,
+  );
+  counter(
+    'zenith_file_quick_upload_hits_total',
+    'Quick upload requests served from an existing object',
+    () => getFileUploadCounters().quickUploadHits,
+  );
+  counter(
+    'zenith_file_quick_upload_misses_total',
+    'Quick upload requests that fell through to normal upload',
+    () => getFileUploadCounters().quickUploadMisses,
+  );
 
   // ── WebSocket ──
   gauge('zenith_ws_connections', 'Current WebSocket connections', () => getWsSnapshot().currentConnections);
   gauge('zenith_ws_users', 'Current distinct WebSocket users', () => getWsSnapshot().currentUsers);
   // 跨进程 fan-out：published 为本进程发出的信封数，delivered / dropped 为本进程作为订阅方的处理结果
-  counter('zenith_ws_fanout_published_total', 'WS fan-out envelopes published by this process', () => getWsFanoutCounters().published);
-  counter('zenith_ws_fanout_publish_failed_total', 'WS fan-out envelopes that failed to publish', () => getWsFanoutCounters().publishFailed);
-  counter('zenith_ws_fanout_delivered_total', 'WS fan-out envelopes handled by this process', () => getWsFanoutCounters().delivered);
-  counter('zenith_ws_fanout_dropped_total', 'WS fan-out envelopes dropped (malformed / no handler / handler error)', () => getWsFanoutCounters().dropped);
+  counter(
+    'zenith_ws_fanout_published_total',
+    'WS fan-out envelopes published by this process',
+    () => getWsFanoutCounters().published,
+  );
+  counter(
+    'zenith_ws_fanout_publish_failed_total',
+    'WS fan-out envelopes that failed to publish',
+    () => getWsFanoutCounters().publishFailed,
+  );
+  counter(
+    'zenith_ws_fanout_delivered_total',
+    'WS fan-out envelopes handled by this process',
+    () => getWsFanoutCounters().delivered,
+  );
+  counter(
+    'zenith_ws_fanout_dropped_total',
+    'WS fan-out envelopes dropped (malformed / no handler / handler error)',
+    () => getWsFanoutCounters().dropped,
+  );
   counter('zenith_ws_sent_frames_total', 'WebSocket frames written by this process', () => getWsSnapshot().totalSent);
-  counter('zenith_ws_received_frames_total', 'WebSocket frames received by this process', () => getWsSnapshot().totalRecv);
-  counter('zenith_ws_sent_bytes_total', 'WebSocket bytes written by this process', () => getWsSnapshot().totalSentBytes);
-  counter('zenith_ws_received_bytes_total', 'WebSocket bytes received by this process', () => getWsSnapshot().totalRecvBytes);
-  counter('zenith_ws_write_failures_total', 'WebSocket frame write failures in this process', () => getWsSnapshot().totalWriteFailures);
-  counter('zenith_ws_parse_failures_total', 'WebSocket inbound parse or protocol validation failures in this process', () => getWsSnapshot().totalParseFailures);
-  counter('zenith_ws_heartbeat_failures_total', 'WebSocket heartbeat failures in this process', () => getWsSnapshot().totalHeartbeatFailures);
+  counter(
+    'zenith_ws_received_frames_total',
+    'WebSocket frames received by this process',
+    () => getWsSnapshot().totalRecv,
+  );
+  counter(
+    'zenith_ws_sent_bytes_total',
+    'WebSocket bytes written by this process',
+    () => getWsSnapshot().totalSentBytes,
+  );
+  counter(
+    'zenith_ws_received_bytes_total',
+    'WebSocket bytes received by this process',
+    () => getWsSnapshot().totalRecvBytes,
+  );
+  counter(
+    'zenith_ws_write_failures_total',
+    'WebSocket frame write failures in this process',
+    () => getWsSnapshot().totalWriteFailures,
+  );
+  counter(
+    'zenith_ws_parse_failures_total',
+    'WebSocket inbound parse or protocol validation failures in this process',
+    () => getWsSnapshot().totalParseFailures,
+  );
+  counter(
+    'zenith_ws_heartbeat_failures_total',
+    'WebSocket heartbeat failures in this process',
+    () => getWsSnapshot().totalHeartbeatFailures,
+  );
 
   // ── DB / Redis（外部采集器提供；未采样/失败时不导出伪造 0） ──
   gauge('zenith_db_connections', 'PostgreSQL connections to current database', () => latest()?.dbConnections);
   gauge('zenith_redis_memory_bytes', 'Redis used memory in bytes', () => latest()?.redisMemBytes);
-  gauge('zenith_redis_hit_rate_percent', 'Redis keyspace hit rate percent (sampling window delta)', () => latest()?.redisHitRate);
+  gauge(
+    'zenith_redis_hit_rate_percent',
+    'Redis keyspace hit rate percent (sampling window delta)',
+    () => latest()?.redisHitRate,
+  );
 
   // ── 后台调度（api / worker 拆分部署的执行面）──
   // 抓取时异步取数：队列读数来自 pg-boss 在 pgboss.queue 上的缓存统计（进程内再缓存 10s），worker 数来自节点心跳表。
@@ -155,7 +255,8 @@ export function registerZenithMetrics(registry: Registry): void {
   new Gauge({
     name: 'zenith_workflow_ledger_jobs',
     help: 'Business workflow ledger jobs, excluding coalesced hints and human approvals',
-    labelNames: ['state'], registers: [registry],
+    labelNames: ['state'],
+    registers: [registry],
     async collect() {
       this.reset();
       try {
@@ -166,7 +267,9 @@ export function registerZenithMetrics(registry: Registry): void {
         this.set({ state: 'dead' }, metrics.deadLetter);
         this.set({ state: 'slots' }, metrics.totalSlots);
         this.set({ state: 'active_slots' }, metrics.activeSlots);
-      } catch { /* unavailable: do not retain stale samples */ }
+      } catch {
+        /* unavailable: do not retain stale samples */
+      }
     },
   });
   new Gauge({
@@ -178,20 +281,25 @@ export function registerZenithMetrics(registry: Registry): void {
       try {
         const value = (await workflowMetrics()).oldestDueSeconds;
         if (value !== null && value !== undefined) this.set(value);
-      } catch { /* unavailable: do not retain stale samples */ }
+      } catch {
+        /* unavailable: do not retain stale samples */
+      }
     },
   });
   new Gauge({
     name: 'zenith_workflow_ledger_queue_wait_ms',
     help: 'Business ledger due-to-claim latency quantiles over the last hour',
-    labelNames: ['quantile'], registers: [registry],
+    labelNames: ['quantile'],
+    registers: [registry],
     async collect() {
       this.reset();
       try {
         const metrics = await workflowMetrics();
         if (metrics.queueP95Ms != null) this.set({ quantile: '0.95' }, metrics.queueP95Ms);
         if (metrics.queueP99Ms != null) this.set({ quantile: '0.99' }, metrics.queueP99Ms);
-      } catch { /* unavailable: do not retain stale samples */ }
+      } catch {
+        /* unavailable: do not retain stale samples */
+      }
     },
   });
 }

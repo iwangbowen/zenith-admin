@@ -64,10 +64,13 @@ const deleteItemRoute = defineContractRoute(dictContract.removeItem, {
   },
 });
 
-mountCrud(dictsRouter, dictContract,
-  dictService,
-  {},
-  [listItemsRoute, getItemsByCodeRoute, getItemRoute, createItemRoute, updateItemRoute, deleteItemRoute],
-);
+mountCrud(dictsRouter, dictContract, dictService, {}, [
+  listItemsRoute,
+  getItemsByCodeRoute,
+  getItemRoute,
+  createItemRoute,
+  updateItemRoute,
+  deleteItemRoute,
+]);
 
 export default dictsRouter;

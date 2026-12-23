@@ -29,7 +29,9 @@ const distLabel = (() => {
   return rel && !rel.startsWith('..') ? rel.replaceAll('\\', '/') : basename(dist);
 })();
 // 默认分析全部入口：清单唯一来源 entries.json（与 vite.config.ts / build.mjs 一致）
-const defaultEntries = Object.values(JSON.parse(readFileSync(join(webRoot, 'entries.json'), 'utf8')).entries).map((e) => e.input).join(',');
+const defaultEntries = Object.values(JSON.parse(readFileSync(join(webRoot, 'entries.json'), 'utf8')).entries)
+  .map((e) => e.input)
+  .join(',');
 const entries = (args.entries ?? defaultEntries).split(',').filter((h) => existsSync(join(dist, h)));
 const budgetFile = resolve(args.budget ?? join(webRoot, 'bundle-budget.json'));
 
@@ -47,7 +49,9 @@ await init();
  * @type {Map<string, { size: number; code: string; static: Set<string>; dynamic: Set<string>; assetsDir: string; file: string }>}
  */
 const chunks = new Map();
-const assetDirs = readdirSync(dist, { withFileTypes: true }).filter((d) => d.isDirectory() && /^assets/.test(d.name)).map((d) => d.name);
+const assetDirs = readdirSync(dist, { withFileTypes: true })
+  .filter((d) => d.isDirectory() && /^assets/.test(d.name))
+  .map((d) => d.name);
 for (const assetsDir of assetDirs) {
   for (const file of readdirSync(join(dist, assetsDir)).filter((f) => f.endsWith('.js'))) {
     const code = readFileSync(join(dist, assetsDir, file), 'utf8');
@@ -60,7 +64,14 @@ for (const assetsDir of assetDirs) {
       // `export * from` 记录为 reexport-star，与 static 同属首帧必达的静态边
       (imp.type === 'dynamic' ? dy : st).add(`${assetsDir}/${basename(imp.specifier)}`);
     }
-    chunks.set(`${assetsDir}/${file}`, { size: Buffer.byteLength(code), code, static: st, dynamic: dy, assetsDir, file });
+    chunks.set(`${assetsDir}/${file}`, {
+      size: Buffer.byteLength(code),
+      code,
+      static: st,
+      dynamic: dy,
+      assetsDir,
+      file,
+    });
   }
 }
 
@@ -153,7 +164,10 @@ function attribute(set, top = 30) {
     });
   }
   if (mapped === 0) return null;
-  return [...agg.entries()].sort((a, b) => b[1] - a[1]).slice(0, top).map(([k, v]) => ({ source: k, kb: kb(v) }));
+  return [...agg.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, top)
+    .map(([k, v]) => ({ source: k, kb: kb(v) }));
 }
 
 function groupKey(src) {
@@ -181,8 +195,10 @@ function entryInfo(html) {
 }
 
 // 路由 chunk 只在入口自己的 assetsDir 里找：分入口构建后审批端也有自己的 LoginPage / DashboardPage
-const findChunk = (re, assetsDir) => [...chunks.entries()].filter(([, c]) => re.test(c.file) && (!assetsDir || c.assetsDir === assetsDir)).map(([k]) => k);
-const heavyRe = /(?:^|\/)vendor-(univerjs|monaco|xterm|visactor|maplibre|mermaid|embedpdf|wangeditor|rrweb|emoji|heic2any|exceljs|file-viewer|xyflow|lottie)/;
+const findChunk = (re, assetsDir) =>
+  [...chunks.entries()].filter(([, c]) => re.test(c.file) && (!assetsDir || c.assetsDir === assetsDir)).map(([k]) => k);
+const heavyRe =
+  /(?:^|\/)vendor-(univerjs|monaco|xterm|visactor|maplibre|mermaid|embedpdf|wangeditor|rrweb|emoji|heic2any|exceljs|file-viewer|xyflow|lottie)/;
 
 const report = { generatedAt: new Date().toISOString(), dist: distLabel, totals: {}, entries: {} };
 
@@ -191,13 +207,18 @@ const report = { generatedAt: new Date().toISOString(), dist: distLabel, totals:
   const buckets = { '<4KB': 0, '4-10KB': 0, '10-50KB': 0, '50-200KB': 0, '200-900KB': 0, '>900KB': 0 };
   for (const c of all) {
     const k = c.size / 1024;
-    buckets[k < 4 ? '<4KB' : k < 10 ? '4-10KB' : k < 50 ? '10-50KB' : k < 200 ? '50-200KB' : k < 900 ? '200-900KB' : '>900KB']++;
+    buckets[
+      k < 4 ? '<4KB' : k < 10 ? '4-10KB' : k < 50 ? '10-50KB' : k < 200 ? '50-200KB' : k < 900 ? '200-900KB' : '>900KB'
+    ]++;
   }
   report.totals = {
     jsChunks: all.length,
     jsTotalMB: Math.round((all.reduce((s, c) => s + c.size, 0) / 1024 / 1024) * 10) / 10,
     histogram: buckets,
-    largest: [...chunks.entries()].sort((a, b) => b[1].size - a[1].size).slice(0, 12).map(([n, c]) => ({ file: n, kb: kb(c.size) })),
+    largest: [...chunks.entries()]
+      .sort((a, b) => b[1].size - a[1].size)
+      .slice(0, 12)
+      .map(([n, c]) => ({ file: n, kb: kb(c.size) })),
   };
 }
 
@@ -210,7 +231,11 @@ for (const html of entries) {
   const entry = {
     scripts: e.scripts,
     modulepreloadHints: e.preload.length,
-    critical: { ...measure(critical), css: measureCss(e.css), files_list: [...critical].sort((a, b) => chunks.get(b).size - chunks.get(a).size) },
+    critical: {
+      ...measure(critical),
+      css: measureCss(e.css),
+      files_list: [...critical].sort((a, b) => chunks.get(b).size - chunks.get(a).size),
+    },
     dynamicTargets: dynamicTargets.size,
     heavyInCritical: [...critical].filter((n) => heavyRe.test(n)),
     attribution: attribute(critical),
@@ -220,11 +245,21 @@ for (const html of entries) {
     routes: {},
   };
   if (html === 'index.html') {
-    for (const [label, re] of [['LoginPage', /^LoginPage-/], ['AdminLayout', /^AdminLayout-/], ['DashboardPage', /^DashboardPage-/]]) {
+    for (const [label, re] of [
+      ['LoginPage', /^LoginPage-/],
+      ['AdminLayout', /^AdminLayout-/],
+      ['DashboardPage', /^DashboardPage-/],
+    ]) {
       const roots = findChunk(re, entryAssetsDir);
       if (!roots.length) continue;
       const inc = closure(roots, critical);
-      entry.routes[label] = { ...measure(inc), largest: [...inc].sort((a, b) => chunks.get(b).size - chunks.get(a).size).slice(0, 8).map((n) => `${n}(${kb(chunks.get(n).size)}KB)`) };
+      entry.routes[label] = {
+        ...measure(inc),
+        largest: [...inc]
+          .sort((a, b) => chunks.get(b).size - chunks.get(a).size)
+          .slice(0, 8)
+          .map((n) => `${n}(${kb(chunks.get(n).size)}KB)`),
+      };
     }
     const shellRoots = [...findChunk(/^AdminLayout-/, entryAssetsDir), ...findChunk(/^DashboardPage-/, entryAssetsDir)];
     if (shellRoots.length) entry.authenticatedFirstScreen = measure(new Set([...critical, ...closure(shellRoots)]));
@@ -250,27 +285,42 @@ if (args.check) {
 
 function checkBudget(rep, budget) {
   const out = [];
-  if (budget.maxJsChunks !== undefined && rep.totals.jsChunks > budget.maxJsChunks) out.push(`JS chunk 总数 ${rep.totals.jsChunks} > ${budget.maxJsChunks}`);
+  if (budget.maxJsChunks !== undefined && rep.totals.jsChunks > budget.maxJsChunks)
+    out.push(`JS chunk 总数 ${rep.totals.jsChunks} > ${budget.maxJsChunks}`);
   for (const [html, limits] of Object.entries(budget.entries ?? {})) {
     const e = rep.entries[html];
-    if (!e) { out.push(`${html}：产物中不存在`); continue; }
-    if (limits.maxCriticalFiles !== undefined && e.critical.files > limits.maxCriticalFiles) out.push(`${html} 关键路径文件数 ${e.critical.files} > ${limits.maxCriticalFiles}`);
-    if (limits.maxCriticalGzKB !== undefined && e.critical.gzKB > limits.maxCriticalGzKB) out.push(`${html} 关键路径 gz ${e.critical.gzKB} KB > ${limits.maxCriticalGzKB} KB`);
-    if (limits.maxCriticalCssFiles !== undefined && e.critical.css.files > limits.maxCriticalCssFiles) out.push(`${html} 关键路径 CSS 文件数 ${e.critical.css.files} > ${limits.maxCriticalCssFiles}`);
+    if (!e) {
+      out.push(`${html}：产物中不存在`);
+      continue;
+    }
+    if (limits.maxCriticalFiles !== undefined && e.critical.files > limits.maxCriticalFiles)
+      out.push(`${html} 关键路径文件数 ${e.critical.files} > ${limits.maxCriticalFiles}`);
+    if (limits.maxCriticalGzKB !== undefined && e.critical.gzKB > limits.maxCriticalGzKB)
+      out.push(`${html} 关键路径 gz ${e.critical.gzKB} KB > ${limits.maxCriticalGzKB} KB`);
+    if (limits.maxCriticalCssFiles !== undefined && e.critical.css.files > limits.maxCriticalCssFiles)
+      out.push(`${html} 关键路径 CSS 文件数 ${e.critical.css.files} > ${limits.maxCriticalCssFiles}`);
     if (e.heavyInCritical.length) out.push(`${html} 关键路径包含重型库：${e.heavyInCritical.join(', ')}`);
-    if (limits.maxTotalJsChunks !== undefined && e.total.files > limits.maxTotalJsChunks) out.push(`${html} 入口产物 JS chunk 总数 ${e.total.files} > ${limits.maxTotalJsChunks}（是否误引了后台页面注册表？）`);
-    if (limits.maxTotalJsMB !== undefined && e.total.rawMB > limits.maxTotalJsMB) out.push(`${html} 入口产物 JS 总体积 ${e.total.rawMB} MB > ${limits.maxTotalJsMB} MB`);
+    if (limits.maxTotalJsChunks !== undefined && e.total.files > limits.maxTotalJsChunks)
+      out.push(
+        `${html} 入口产物 JS chunk 总数 ${e.total.files} > ${limits.maxTotalJsChunks}（是否误引了后台页面注册表？）`,
+      );
+    if (limits.maxTotalJsMB !== undefined && e.total.rawMB > limits.maxTotalJsMB)
+      out.push(`${html} 入口产物 JS 总体积 ${e.total.rawMB} MB > ${limits.maxTotalJsMB} MB`);
     for (const [route, rl] of Object.entries(limits.routes ?? {})) {
       const r = e.routes?.[route];
       if (!r) continue;
-      if (rl.maxFiles !== undefined && r.files > rl.maxFiles) out.push(`${html} ${route} 增量文件数 ${r.files} > ${rl.maxFiles}`);
-      if (rl.maxGzKB !== undefined && r.gzKB > rl.maxGzKB) out.push(`${html} ${route} 增量 gz ${r.gzKB} KB > ${rl.maxGzKB} KB`);
+      if (rl.maxFiles !== undefined && r.files > rl.maxFiles)
+        out.push(`${html} ${route} 增量文件数 ${r.files} > ${rl.maxFiles}`);
+      if (rl.maxGzKB !== undefined && r.gzKB > rl.maxGzKB)
+        out.push(`${html} ${route} 增量 gz ${r.gzKB} KB > ${rl.maxGzKB} KB`);
     }
     if (limits.authenticatedFirstScreen && e.authenticatedFirstScreen) {
       const a = e.authenticatedFirstScreen;
       const l = limits.authenticatedFirstScreen;
-      if (l.maxFiles !== undefined && a.files > l.maxFiles) out.push(`${html} 已登录首屏文件数 ${a.files} > ${l.maxFiles}`);
-      if (l.maxGzKB !== undefined && a.gzKB > l.maxGzKB) out.push(`${html} 已登录首屏 gz ${a.gzKB} KB > ${l.maxGzKB} KB`);
+      if (l.maxFiles !== undefined && a.files > l.maxFiles)
+        out.push(`${html} 已登录首屏文件数 ${a.files} > ${l.maxFiles}`);
+      if (l.maxGzKB !== undefined && a.gzKB > l.maxGzKB)
+        out.push(`${html} 已登录首屏 gz ${a.gzKB} KB > ${l.maxGzKB} KB`);
     }
   }
   return out;
@@ -279,16 +329,38 @@ function checkBudget(rep, budget) {
 function renderText(rep) {
   const L = [];
   L.push(`产物：${rep.dist}`);
-  L.push(`JS chunk：${rep.totals.jsChunks} 个，共 ${rep.totals.jsTotalMB} MB；体积分布 ${JSON.stringify(rep.totals.histogram)}`);
+  L.push(
+    `JS chunk：${rep.totals.jsChunks} 个，共 ${rep.totals.jsTotalMB} MB；体积分布 ${JSON.stringify(rep.totals.histogram)}`,
+  );
   for (const [html, e] of Object.entries(rep.entries)) {
     L.push(`\n===== ${html} =====`);
-    L.push(`入口脚本 ${e.scripts.length} 个，modulepreload ${e.modulepreloadHints} 条，静态闭包 ${e.critical.files} 个文件（${e.critical.tiny} 个 < 4KB）；入口产物 JS 共 ${e.total.files} 个 chunk / ${e.total.rawMB} MB`);
-    L.push(`关键路径 JS：${e.critical.rawKB} KB raw / ${e.critical.gzKB} KB gz / ${e.critical.brKB} KB br；CSS：${e.critical.css.files} 个 / ${e.critical.css.gzKB} KB gz`);
+    L.push(
+      `入口脚本 ${e.scripts.length} 个，modulepreload ${e.modulepreloadHints} 条，静态闭包 ${e.critical.files} 个文件（${e.critical.tiny} 个 < 4KB）；入口产物 JS 共 ${e.total.files} 个 chunk / ${e.total.rawMB} MB`,
+    );
+    L.push(
+      `关键路径 JS：${e.critical.rawKB} KB raw / ${e.critical.gzKB} KB gz / ${e.critical.brKB} KB br；CSS：${e.critical.css.files} 个 / ${e.critical.css.gzKB} KB gz`,
+    );
     if (e.heavyInCritical.length) L.push(`⚠ 关键路径含重型库：${e.heavyInCritical.join(', ')}`);
-    L.push(`最大文件：${e.critical.files_list.slice(0, 8).map((n) => `${n}(${kb(chunks.get(n).size)}KB)`).join(', ')}`);
-    for (const [route, r] of Object.entries(e.routes)) L.push(`${route} 增量：${r.files} 个文件 / ${r.gzKB} KB gz（${r.tiny} 个 < 4KB）`);
-    if (e.authenticatedFirstScreen) L.push(`已登录首屏合计：${e.authenticatedFirstScreen.files} 个文件 / ${e.authenticatedFirstScreen.gzKB} KB gz / ${e.authenticatedFirstScreen.brKB} KB br`);
-    if (e.attribution) L.push('关键路径归因（前 12）：' + e.attribution.slice(0, 12).map((a) => `${a.source} ${a.kb}KB`).join('，'));
+    L.push(
+      `最大文件：${e.critical.files_list
+        .slice(0, 8)
+        .map((n) => `${n}(${kb(chunks.get(n).size)}KB)`)
+        .join(', ')}`,
+    );
+    for (const [route, r] of Object.entries(e.routes))
+      L.push(`${route} 增量：${r.files} 个文件 / ${r.gzKB} KB gz（${r.tiny} 个 < 4KB）`);
+    if (e.authenticatedFirstScreen)
+      L.push(
+        `已登录首屏合计：${e.authenticatedFirstScreen.files} 个文件 / ${e.authenticatedFirstScreen.gzKB} KB gz / ${e.authenticatedFirstScreen.brKB} KB br`,
+      );
+    if (e.attribution)
+      L.push(
+        '关键路径归因（前 12）：' +
+          e.attribution
+            .slice(0, 12)
+            .map((a) => `${a.source} ${a.kb}KB`)
+            .join('，'),
+      );
   }
   return L.join('\n');
 }
@@ -296,14 +368,28 @@ function renderText(rep) {
 function renderMarkdown(rep) {
   const L = [`> 生成时间 ${rep.generatedAt}；口径见 \`packages/web/scripts/bundle-analyze.mjs\` 头部注释。`, ''];
   L.push('| 指标 | 值 |', '| --- | --- |');
-  L.push(`| JS chunk 总数 | ${rep.totals.jsChunks} |`, `| JS 总体积 | ${rep.totals.jsTotalMB} MB |`, `| < 4 KB 的 chunk | ${rep.totals.histogram['<4KB']} |`, `| > 900 KB 的 chunk | ${rep.totals.histogram['>900KB']} |`);
+  L.push(
+    `| JS chunk 总数 | ${rep.totals.jsChunks} |`,
+    `| JS 总体积 | ${rep.totals.jsTotalMB} MB |`,
+    `| < 4 KB 的 chunk | ${rep.totals.histogram['<4KB']} |`,
+    `| > 900 KB 的 chunk | ${rep.totals.histogram['>900KB']} |`,
+  );
   for (const [html, e] of Object.entries(rep.entries)) {
     L.push('', `### ${html}`, '', '| 指标 | 文件数 | raw KB | gz KB | br KB |', '| --- | --- | --- | --- | --- |');
-    L.push(`| 关键路径 JS | ${e.critical.files}（${e.critical.tiny} 个 < 4 KB） | ${e.critical.rawKB} | ${e.critical.gzKB} | ${e.critical.brKB} |`);
+    L.push(
+      `| 关键路径 JS | ${e.critical.files}（${e.critical.tiny} 个 < 4 KB） | ${e.critical.rawKB} | ${e.critical.gzKB} | ${e.critical.brKB} |`,
+    );
     L.push(`| 关键路径 CSS | ${e.critical.css.files} | ${e.critical.css.rawKB} | ${e.critical.css.gzKB} | — |`);
-    for (const [route, r] of Object.entries(e.routes)) L.push(`| ${route} 增量 | ${r.files}（${r.tiny} 个 < 4 KB） | ${r.rawKB} | ${r.gzKB} | ${r.brKB} |`);
-    if (e.authenticatedFirstScreen) L.push(`| 已登录首屏合计 | ${e.authenticatedFirstScreen.files} | ${e.authenticatedFirstScreen.rawKB} | ${e.authenticatedFirstScreen.gzKB} | ${e.authenticatedFirstScreen.brKB} |`);
-    L.push('', `modulepreload 提示 ${e.modulepreloadHints} 条；关键路径可达的动态 import 目标 ${e.dynamicTargets} 个${e.heavyInCritical.length ? `；**关键路径含重型库：${e.heavyInCritical.join(', ')}**` : ''}。`);
+    for (const [route, r] of Object.entries(e.routes))
+      L.push(`| ${route} 增量 | ${r.files}（${r.tiny} 个 < 4 KB） | ${r.rawKB} | ${r.gzKB} | ${r.brKB} |`);
+    if (e.authenticatedFirstScreen)
+      L.push(
+        `| 已登录首屏合计 | ${e.authenticatedFirstScreen.files} | ${e.authenticatedFirstScreen.rawKB} | ${e.authenticatedFirstScreen.gzKB} | ${e.authenticatedFirstScreen.brKB} |`,
+      );
+    L.push(
+      '',
+      `modulepreload 提示 ${e.modulepreloadHints} 条；关键路径可达的动态 import 目标 ${e.dynamicTargets} 个${e.heavyInCritical.length ? `；**关键路径含重型库：${e.heavyInCritical.join(', ')}**` : ''}。`,
+    );
     if (e.attribution) {
       L.push('', '关键路径体积归因（压缩前，前 15）：', '', '| 来源 | KB |', '| --- | --- |');
       for (const a of e.attribution.slice(0, 15)) L.push(`| \`${a.source}\` | ${a.kb} |`);
@@ -326,7 +412,10 @@ function parseArgs(argv) {
     if (!a.startsWith('--')) continue;
     const key = a.slice(2);
     const next = argv[i + 1];
-    if (next && !next.startsWith('--')) { out[key] = next; i++; } else out[key] = true;
+    if (next && !next.startsWith('--')) {
+      out[key] = next;
+      i++;
+    } else out[key] = true;
   }
   return out;
 }

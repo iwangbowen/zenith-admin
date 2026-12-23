@@ -4,8 +4,13 @@ import { defineContractRoute } from '../../lib/contract-route';
 import { validationHook, okBody } from '../../lib/openapi-schemas';
 import { getClientInfo } from '../../lib/request-helpers';
 import {
-  listOAuthAccounts, listEnabledOAuthProviders, generateAuthUrl, generateBindAuthUrl, handleOAuthCallback,
-  bindOAuthAccount, unbindOAuthAccount,
+  listOAuthAccounts,
+  listEnabledOAuthProviders,
+  generateAuthUrl,
+  generateBindAuthUrl,
+  handleOAuthCallback,
+  bindOAuthAccount,
+  unbindOAuthAccount,
 } from '../../services/identity/oauth.service';
 
 const oauth = new OpenAPIHono({ defaultHook: validationHook });
@@ -54,6 +59,14 @@ const unbindRoute = defineContractRoute(oauthContract.unbind, {
   },
 });
 
-oauth.openapiRoutes([accountsRoute, providersRoute, authUrlRoute, bindUrlRoute, callbackRoute, bindRoute, unbindRoute] as const);
+oauth.openapiRoutes([
+  accountsRoute,
+  providersRoute,
+  authUrlRoute,
+  bindUrlRoute,
+  callbackRoute,
+  bindRoute,
+  unbindRoute,
+] as const);
 
 export default oauth;

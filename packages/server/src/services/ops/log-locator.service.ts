@@ -56,9 +56,7 @@ interface OpenSnapshotFailure {
   reason: string;
 }
 
-type OpenSnapshotResult =
-  | { opened: OpenedFile }
-  | { failure: OpenSnapshotFailure };
+type OpenSnapshotResult = { opened: OpenedFile } | { failure: OpenSnapshotFailure };
 
 class LogLineTooLongError extends Error {}
 
@@ -98,12 +96,14 @@ function compareNewest(a: LocatorFile, b: LocatorFile): number {
 
 async function discoverFiles(): Promise<LocatorFile[]> {
   const entries = await fsp.readdir(logDirectory(), { withFileTypes: true });
-  return entries.flatMap((entry) => {
-    // Symlinks are deliberately excluded. The locator only scans regular files
-    // enumerated directly inside LOG_DIR, just like the console log reader.
-    const file = entry.isFile() ? parseFilename(entry.name) : undefined;
-    return file ? [file] : [];
-  }).sort(compareNewest);
+  return entries
+    .flatMap((entry) => {
+      // Symlinks are deliberately excluded. The locator only scans regular files
+      // enumerated directly inside LOG_DIR, just like the console log reader.
+      const file = entry.isFile() ? parseFilename(entry.name) : undefined;
+      return file ? [file] : [];
+    })
+    .sort(compareNewest);
 }
 
 async function openSnapshot(file: LocatorFile): Promise<OpenSnapshotResult> {
@@ -166,12 +166,11 @@ function matchingEntry(line: string, correlationId: string): { hostname: string;
   try {
     const value: unknown = JSON.parse(line);
     if (typeof value !== 'object' || value === null) return undefined;
-    const hostname = 'hostname' in value && typeof value.hostname === 'string' && value.hostname.length > 0
-      ? value.hostname
-      : PROCESS_HOSTNAME;
-    const pid = 'pid' in value && typeof value.pid === 'number' && Number.isSafeInteger(value.pid)
-      ? value.pid
-      : null;
+    const hostname =
+      'hostname' in value && typeof value.hostname === 'string' && value.hostname.length > 0
+        ? value.hostname
+        : PROCESS_HOSTNAME;
+    const pid = 'pid' in value && typeof value.pid === 'number' && Number.isSafeInteger(value.pid) ? value.pid : null;
     return { hostname, pid };
   } catch {
     return undefined;
@@ -289,7 +288,9 @@ function statusOf(
 
 export async function locateCorrelationLogs(query: LocatorQuery): Promise<LogLocatorResult> {
   const context = Math.min(query.context ?? 2, LOG_CORRELATION_LOCATOR_MAX_CONTEXT_LINES);
-  const sources = new Map<ConsoleLogRole, LogLocatorSource>(CONSOLE_LOG_ROLES.map((role) => [role, createSource(role)]));
+  const sources = new Map<ConsoleLogRole, LogLocatorSource>(
+    CONSOLE_LOG_ROLES.map((role) => [role, createSource(role)]),
+  );
   const matches: LogLocatorMatch[] = [];
   let scannedFiles = 0;
   let examinedFiles = 0;

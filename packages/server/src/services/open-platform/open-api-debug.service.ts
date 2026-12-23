@@ -13,13 +13,15 @@ import { issueDebugAccessToken } from './oauth2-auth.service';
 /** 把目录里的路径模板（/api/open/v1/cms/contents/{id}）与实际路径做匹配 */
 function findEndpoint(path: string, method: string): { path: string; method: string } | null {
   const normalizedMethod = method.toUpperCase();
-  return OPEN_GATEWAY_ENDPOINTS.find((item) => {
-    if (item.method !== normalizedMethod) return false;
-    if (item.path === path) return true;
-    // 路径参数按单段通配匹配
-    const pattern = new RegExp(`^${item.path.replace(/\{[^}]+\}/g, '[^/]+')}$`);
-    return pattern.test(path);
-  }) ?? null;
+  return (
+    OPEN_GATEWAY_ENDPOINTS.find((item) => {
+      if (item.method !== normalizedMethod) return false;
+      if (item.path === path) return true;
+      // 路径参数按单段通配匹配
+      const pattern = new RegExp(`^${item.path.replace(/\{[^}]+\}/g, '[^/]+')}$`);
+      return pattern.test(path);
+    }) ?? null
+  );
 }
 
 export async function executeOpenApiDebugRequest(

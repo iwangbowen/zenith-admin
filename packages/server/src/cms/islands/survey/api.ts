@@ -1,4 +1,9 @@
-import type { CmsAttributionContext, CmsInteractionPublicState, CmsInteractionPublicStats, CmsInteractionSubmitResult } from '@zenith/shared/cms';
+import type {
+  CmsAttributionContext,
+  CmsInteractionPublicState,
+  CmsInteractionPublicStats,
+  CmsInteractionSubmitResult,
+} from '@zenith/shared/cms';
 import { apiHeaders, apiJson, type ApiResult } from '../shared/api';
 
 export type SurveyState = CmsInteractionPublicState;
@@ -23,7 +28,9 @@ export function readContainer(el: HTMLElement): SurveyContainer {
 }
 
 export function fetchState(box: SurveyContainer, token: string | null): Promise<ApiResult<SurveyState>> {
-  return apiJson<SurveyState>(`/api/public/cms/interactions/${box.site}/${box.code}`, { headers: apiHeaders(token, false) });
+  return apiJson<SurveyState>(`/api/public/cms/interactions/${box.site}/${box.code}`, {
+    headers: apiHeaders(token, false),
+  });
 }
 
 export interface SubmitPayload {
@@ -39,12 +46,21 @@ export interface SubmitPayload {
 export function submitUrl(box: SurveyContainer, interactionId: number, token: string | null): string {
   if (!token) return `/api/public/cms/interactions/${box.site}/${box.code}/submit`;
   let memberUrl = box.memberSubmitApi;
-  if (!memberUrl && box.siteId) memberUrl = `/api/member/cms/interactions/${interactionId}/submit?siteId=${encodeURIComponent(box.siteId)}`;
+  if (!memberUrl && box.siteId)
+    memberUrl = `/api/member/cms/interactions/${interactionId}/submit?siteId=${encodeURIComponent(box.siteId)}`;
   return memberUrl || `/api/member/cms/interactions/${interactionId}/submit`;
 }
 
-export function submitAnswers(url: string, token: string | null, payload: SubmitPayload): Promise<ApiResult<CmsInteractionSubmitResult>> {
-  return apiJson<CmsInteractionSubmitResult>(url, { method: 'POST', headers: apiHeaders(token, true), body: JSON.stringify(payload) });
+export function submitAnswers(
+  url: string,
+  token: string | null,
+  payload: SubmitPayload,
+): Promise<ApiResult<CmsInteractionSubmitResult>> {
+  return apiJson<CmsInteractionSubmitResult>(url, {
+    method: 'POST',
+    headers: apiHeaders(token, true),
+    body: JSON.stringify(payload),
+  });
 }
 
 export function idempotencyKey(): string {

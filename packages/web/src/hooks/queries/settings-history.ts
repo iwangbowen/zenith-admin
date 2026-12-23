@@ -7,7 +7,11 @@ import { applySettingsSaved } from './settings';
 
 /** 历史记录不可变；分页时保留上一页，写入仅刷新历史清单。 */
 export function useSettingsVersions(module: SettingsModuleKey, page: number, pageSize: number, enabled = true) {
-  return useApiQuery(settingsHistoryOps(module).list, { query: { page, pageSize } }, { enabled, placeholderData: keepPreviousData });
+  return useApiQuery(
+    settingsHistoryOps(module).list,
+    { query: { page, pageSize } },
+    { enabled, placeholderData: keepPreviousData },
+  );
 }
 
 export function useSettingsVersion(module: SettingsModuleKey, version: number, enabled = true) {

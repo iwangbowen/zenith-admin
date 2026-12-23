@@ -25,24 +25,36 @@ import { rethrowPgUniqueViolation } from '../../lib/db-errors';
 import { currentUserOrNull } from '../../lib/context';
 import { buildReportCopyName } from './report-copy-name';
 import { ensureDatasourceExists } from './report-datasource.service';
-import {
-  reportCreateTenantId,
-  reportScopedWhere,
-  reportTenantScope,
-} from './report-access';
+import { reportCreateTenantId, reportScopedWhere, reportTenantScope } from './report-access';
 import {
   ensureReportResourceAccess,
-  listAccessibleReportResourceIds, accessibleReportResourceCondition,
+  listAccessibleReportResourceIds,
+  accessibleReportResourceCondition,
 } from './report-resource-acl.service';
-import {
-  defaultReportOwnerId,
-  validateReportResourcePlacement,
-} from './report-resource.service';
+import { defaultReportOwnerId, validateReportResourcePlacement } from './report-resource.service';
 import { assertMaterializable, normalizeDatasetContent, normalizeIdentifier } from './report-dataset-shared';
 import { clearDatasetCache } from './report-dataset-execution.service';
 import { isSqlLikeType, reportDatasetContract, reportDatasetSchema } from '@zenith/shared/report';
 import type { ReportDatasetRow } from '../../db/schema';
-import type { ReportDataset, ReportField, ReportDatasetContent, ReportDatasetParam, ReportDatasourceType, ReportComputedField, ReportDatasetMaterialize, ReportRowRule, ReportDatasetRefs, ReportWidget, ReportFilter, ReportSqlDatasetContent, ReportDashboardSnapshot, ReportPrintContent, ReportLookupOption, CreateReportDatasetInput, UpdateReportDatasetInput } from '@zenith/shared/report';
+import type {
+  ReportDataset,
+  ReportField,
+  ReportDatasetContent,
+  ReportDatasetParam,
+  ReportDatasourceType,
+  ReportComputedField,
+  ReportDatasetMaterialize,
+  ReportRowRule,
+  ReportDatasetRefs,
+  ReportWidget,
+  ReportFilter,
+  ReportSqlDatasetContent,
+  ReportDashboardSnapshot,
+  ReportPrintContent,
+  ReportLookupOption,
+  CreateReportDatasetInput,
+  UpdateReportDatasetInput,
+} from '@zenith/shared/report';
 import { pickEntity } from '../../lib/entity-map';
 
 type DatasetRowWithDs = ReportDatasetRow & {
@@ -96,7 +108,31 @@ function validateDatasetDefinitions(
   }
   const computedSet = new Set<string>();
   const exprIdRe = /[A-Za-z_\u4e00-\u9fa5][A-Za-z0-9_\u4e00-\u9fa5.]*/g;
-  const functions = new Set(['round', 'floor', 'ceil', 'abs', 'min', 'max', 'sqrt', 'pow', 'concat', 'upper', 'lower', 'trim', 'length', 'substr', 'number', 'string', 'coalesce', 'ifnull', 'if', 'now', 'true', 'false', 'null']);
+  const functions = new Set([
+    'round',
+    'floor',
+    'ceil',
+    'abs',
+    'min',
+    'max',
+    'sqrt',
+    'pow',
+    'concat',
+    'upper',
+    'lower',
+    'trim',
+    'length',
+    'substr',
+    'number',
+    'string',
+    'coalesce',
+    'ifnull',
+    'if',
+    'now',
+    'true',
+    'false',
+    'null',
+  ]);
   for (const item of computedFields ?? []) {
     if (!identRe.test(item.name) || item.name.startsWith('__')) {
       throw new HTTPException(400, { message: `计算字段名不合法：${item.name}` });
@@ -117,7 +153,9 @@ function validateDatasetDefinitions(
 }
 
 export async function ensureDatasetExists(id: number): Promise<ReportDatasetRow> {
-  const [rowOrUndefined] = await db.select().from(reportDatasets)
+  const [rowOrUndefined] = await db
+    .select()
+    .from(reportDatasets)
     .where(reportScopedWhere(reportDatasets, eq(reportDatasets.id, id)))
     .limit(1);
   const row = requireRow(rowOrUndefined, '数据集不存在');
@@ -134,11 +172,16 @@ export async function assertDatasetEvaluableGlobally(datasetId: number): Promise
   const row = await ensureDatasetExists(datasetId);
   const sqlText = isSqlLikeType(row.type) ? (((row.content ?? {}) as ReportSqlDatasetContent).sql ?? '') : '';
   if (/\$\{\s*__\w+\s*\}/.test(sqlText)) {
-    throw new HTTPException(400, { message: '该数据集使用了数据权限系统变量（${__userId} 等），无法用于全局评估（如预警/定时任务），请改用无数据权限变量的数据集' });
+    throw new HTTPException(400, {
+      message:
+        '该数据集使用了数据权限系统变量（${__userId} 等），无法用于全局评估（如预警/定时任务），请改用无数据权限变量的数据集',
+    });
   }
   const params = (row.params ?? []) as ReportDatasetParam[];
   if (params.some((p) => p.required)) {
-    throw new HTTPException(400, { message: '该数据集含必填参数，无法用于全局评估（预警/定时任务无运行时参数），请改用无必填参数的数据集' });
+    throw new HTTPException(400, {
+      message: '该数据集含必填参数，无法用于全局评估（预警/定时任务无运行时参数），请改用无必填参数的数据集',
+    });
   }
   const rowRules = (row.rowRules ?? []) as ReportRowRule[];
   if (rowRules.some((rule) => rule.enabled ?? true)) {
@@ -188,19 +231,23 @@ export async function listDatasets(query: QueryOutputOf<typeof reportDatasetCont
     page,
     pageSize,
     count: () => db.$count(reportDatasets, where),
-    rows: () => db.query.reportDatasets.findMany({
-            where,
-            with: {
-              datasource: { columns: { name: true } },
-              folder: { columns: { name: true } },
-              owner: { columns: { nickname: true, username: true } },
-            },
-            orderBy: query.sortBy
-              ? [sql`${query.sortOrder === 'asc' ? asc(reportDatasets[query.sortBy]) : desc(reportDatasets[query.sortBy])} nulls last`, desc(reportDatasets.id)]
-              : desc(reportDatasets.id),
-            limit: pageSize,
-            offset: pageOffset(page, pageSize),
-          }),
+    rows: () =>
+      db.query.reportDatasets.findMany({
+        where,
+        with: {
+          datasource: { columns: { name: true } },
+          folder: { columns: { name: true } },
+          owner: { columns: { nickname: true, username: true } },
+        },
+        orderBy: query.sortBy
+          ? [
+              sql`${query.sortOrder === 'asc' ? asc(reportDatasets[query.sortBy]) : desc(reportDatasets[query.sortBy])} nulls last`,
+              desc(reportDatasets.id),
+            ]
+          : desc(reportDatasets.id),
+        limit: pageSize,
+        offset: pageOffset(page, pageSize),
+      }),
     map: mapDataset,
   });
 }
@@ -220,14 +267,16 @@ export async function listDatasetLookup(query: {
     keywordCondition(keyword, [reportDatasets.name, reportDatasets.remark], 'ilike'),
     status ? eq(reportDatasets.status, status) : undefined,
   );
-  const rows = await db.select({
-    id: reportDatasets.id,
-    name: reportDatasets.name,
-    status: reportDatasets.status,
-    datasourceId: reportDatasets.datasourceId,
-    datasourceName: reportDatasources.name,
-    type: reportDatasets.type,
-  }).from(reportDatasets)
+  const rows = await db
+    .select({
+      id: reportDatasets.id,
+      name: reportDatasets.name,
+      status: reportDatasets.status,
+      datasourceId: reportDatasets.datasourceId,
+      datasourceName: reportDatasources.name,
+      type: reportDatasets.type,
+    })
+    .from(reportDatasets)
     .leftJoin(reportDatasources, eq(reportDatasources.id, reportDatasets.datasourceId))
     .where(where)
     .orderBy(desc(reportDatasets.id))
@@ -247,7 +296,11 @@ export async function batchSetDatasetStatus(ids: number[], status: 'enabled' | '
   const accessible = await listAccessibleReportResourceIds('dataset', 'editor');
   const allowedIds = accessible ? ids.filter((id) => accessible.includes(id)) : ids;
   if (allowedIds.length === 0) return 0;
-  const result = await db.update(reportDatasets).set({ status }).where(reportScopedWhere(reportDatasets, inArray(reportDatasets.id, allowedIds))).returning({ id: reportDatasets.id });
+  const result = await db
+    .update(reportDatasets)
+    .set({ status })
+    .where(reportScopedWhere(reportDatasets, inArray(reportDatasets.id, allowedIds)))
+    .returning({ id: reportDatasets.id });
   return result.length;
 }
 
@@ -260,26 +313,37 @@ export async function cloneDataset(id: number, input?: { name?: string | null })
     folderId: current.folderId,
     tenantId: current.tenantId ?? reportCreateTenantId(),
   });
-  const rows = await db.select({ name: reportDatasets.name }).from(reportDatasets).where(reportTenantScope(reportDatasets));
+  const rows = await db
+    .select({ name: reportDatasets.name })
+    .from(reportDatasets)
+    .where(reportTenantScope(reportDatasets));
   const name = input?.name?.trim() || buildReportCopyName(current.name, new Set(rows.map((row) => row.name)));
   try {
-    const [row] = await db.insert(reportDatasets).values({
-      tenantId: current.tenantId ?? reportCreateTenantId(),
-      ownerId,
-      folderId: current.folderId ?? null,
-      name,
-      datasourceId: current.datasourceId,
-      type: current.type,
-      content: (current.content ?? {}) as ReportDatasetContent,
-      fields: (current.fields ?? []) as ReportField[],
-      params: (current.params ?? []) as ReportDatasetParam[],
-      computedFields: (current.computedFields ?? []) as ReportComputedField[],
-      cacheTtl: current.cacheTtl ?? 0,
-      materialize: { ...(current.materialize ?? {}), enabled: false, refreshedAt: null, refreshedAtMs: null } as ReportDatasetMaterialize,
-      rowRules: (current.rowRules ?? []) as ReportRowRule[],
-      status: current.status,
-      remark: current.remark ?? null,
-    }).returning();
+    const [row] = await db
+      .insert(reportDatasets)
+      .values({
+        tenantId: current.tenantId ?? reportCreateTenantId(),
+        ownerId,
+        folderId: current.folderId ?? null,
+        name,
+        datasourceId: current.datasourceId,
+        type: current.type,
+        content: (current.content ?? {}) as ReportDatasetContent,
+        fields: (current.fields ?? []) as ReportField[],
+        params: (current.params ?? []) as ReportDatasetParam[],
+        computedFields: (current.computedFields ?? []) as ReportComputedField[],
+        cacheTtl: current.cacheTtl ?? 0,
+        materialize: {
+          ...(current.materialize ?? {}),
+          enabled: false,
+          refreshedAt: null,
+          refreshedAtMs: null,
+        } as ReportDatasetMaterialize,
+        rowRules: (current.rowRules ?? []) as ReportRowRule[],
+        status: current.status,
+        remark: current.remark ?? null,
+      })
+      .returning();
     return mapDataset(await loadDatasetWithRelations(row.id));
   } catch (err) {
     rethrowPgUniqueViolation(err, '复制后的数据集名称已存在，请修改后重试');
@@ -290,30 +354,43 @@ export async function cloneDataset(id: number, input?: { name?: string | null })
 export async function createDataset(input: CreateReportDatasetInput): Promise<ReportDataset> {
   const ds = await ensureDatasourceExists(input.datasourceId);
   const content = normalizeDatasetContent(ds.type, input.content);
-  validateDatasetDefinitions(input.fields as ReportField[] | undefined, input.params as ReportDatasetParam[] | undefined, input.computedFields as ReportComputedField[] | undefined);
-  assertMaterializable(input.materialize as ReportDatasetMaterialize | undefined, ds.type, content, input.params as ReportDatasetParam[] | undefined, input.rowRules as ReportRowRule[] | undefined);
+  validateDatasetDefinitions(
+    input.fields as ReportField[] | undefined,
+    input.params as ReportDatasetParam[] | undefined,
+    input.computedFields as ReportComputedField[] | undefined,
+  );
+  assertMaterializable(
+    input.materialize as ReportDatasetMaterialize | undefined,
+    ds.type,
+    content,
+    input.params as ReportDatasetParam[] | undefined,
+    input.rowRules as ReportRowRule[] | undefined,
+  );
   const tenantId = reportCreateTenantId();
   if ((ds.tenantId ?? null) !== tenantId) throw new HTTPException(400, { message: '数据集与数据源不属于同一租户' });
   const ownerId = input.ownerId ?? defaultReportOwnerId();
   await validateReportResourcePlacement('dataset', { ownerId, folderId: input.folderId, tenantId });
   try {
-    const [row] = await db.insert(reportDatasets).values({
-      tenantId,
-      ownerId,
-      folderId: input.folderId ?? null,
-      name: input.name,
-      datasourceId: input.datasourceId,
-      type: ds.type,
-      content,
-      fields: (input.fields ?? []) as ReportField[],
-      params: (input.params ?? []) as ReportDatasetParam[],
-      computedFields: (input.computedFields ?? []) as ReportComputedField[],
-      cacheTtl: input.cacheTtl ?? 0,
-      materialize: (input.materialize ?? {}) as ReportDatasetMaterialize,
-      rowRules: (input.rowRules ?? []) as ReportRowRule[],
-      status: input.status ?? 'enabled',
-      remark: input.remark,
-    }).returning();
+    const [row] = await db
+      .insert(reportDatasets)
+      .values({
+        tenantId,
+        ownerId,
+        folderId: input.folderId ?? null,
+        name: input.name,
+        datasourceId: input.datasourceId,
+        type: ds.type,
+        content,
+        fields: (input.fields ?? []) as ReportField[],
+        params: (input.params ?? []) as ReportDatasetParam[],
+        computedFields: (input.computedFields ?? []) as ReportComputedField[],
+        cacheTtl: input.cacheTtl ?? 0,
+        materialize: (input.materialize ?? {}) as ReportDatasetMaterialize,
+        rowRules: (input.rowRules ?? []) as ReportRowRule[],
+        status: input.status ?? 'enabled',
+        remark: input.remark,
+      })
+      .returning();
     return mapDataset(await loadDatasetWithRelations(row.id));
   } catch (err) {
     rethrowPgUniqueViolation(err, '数据集名称已存在');
@@ -352,22 +429,26 @@ export async function updateDataset(id: number, input: UpdateReportDatasetInput)
     tenantId: current.tenantId ?? null,
   });
   try {
-    const [rowOrUndefined] = await db.update(reportDatasets).set({
-      ownerId: input.ownerId,
-      folderId: input.folderId,
-      name: input.name,
-      datasourceId: input.datasourceId,
-      type: typeChanged ? type : undefined,
-      content,
-      fields: input.fields as ReportField[] | undefined,
-      params: input.params as ReportDatasetParam[] | undefined,
-      computedFields: input.computedFields as ReportComputedField[] | undefined,
-      cacheTtl: input.cacheTtl,
-      materialize: input.materialize as ReportDatasetMaterialize | undefined,
-      rowRules: input.rowRules as ReportRowRule[] | undefined,
-      status: input.status,
-      remark: input.remark,
-    }).where(eq(reportDatasets.id, id)).returning();
+    const [rowOrUndefined] = await db
+      .update(reportDatasets)
+      .set({
+        ownerId: input.ownerId,
+        folderId: input.folderId,
+        name: input.name,
+        datasourceId: input.datasourceId,
+        type: typeChanged ? type : undefined,
+        content,
+        fields: input.fields as ReportField[] | undefined,
+        params: input.params as ReportDatasetParam[] | undefined,
+        computedFields: input.computedFields as ReportComputedField[] | undefined,
+        cacheTtl: input.cacheTtl,
+        materialize: input.materialize as ReportDatasetMaterialize | undefined,
+        rowRules: input.rowRules as ReportRowRule[] | undefined,
+        status: input.status,
+        remark: input.remark,
+      })
+      .where(eq(reportDatasets.id, id))
+      .returning();
     const row = requireRow(rowOrUndefined, '数据集不存在');
     await clearDatasetCache(id);
     return mapDataset(await loadDatasetWithRelations(row.id));
@@ -388,24 +469,33 @@ export async function collectDatasetRefs(id: number): Promise<ReportDatasetRefs>
   });
   const dataset = requireRow(datasetOrUndefined, '数据集不存在');
   const [dashRows, printRows, metricRows, alertRows] = await Promise.all([
-    db.select({
-      id: reportDashboards.id,
-      name: reportDashboards.name,
-      widgets: reportDashboards.widgets,
-      filters: reportDashboards.filters,
-      publishedSnapshot: reportDashboards.publishedSnapshot,
-      categoryId: reportDashboards.categoryId,
-    })
-      .from(reportDashboards).where(reportTenantScope(reportDashboards)),
-    db.select({
-      id: reportPrintTemplates.id,
-      name: reportPrintTemplates.name,
-      datasetId: reportPrintTemplates.datasetId,
-      content: reportPrintTemplates.content,
-    }).from(reportPrintTemplates).where(reportTenantScope(reportPrintTemplates)),
-    db.select({ id: reportMetrics.id, code: reportMetrics.code, name: reportMetrics.name }).from(reportMetrics)
+    db
+      .select({
+        id: reportDashboards.id,
+        name: reportDashboards.name,
+        widgets: reportDashboards.widgets,
+        filters: reportDashboards.filters,
+        publishedSnapshot: reportDashboards.publishedSnapshot,
+        categoryId: reportDashboards.categoryId,
+      })
+      .from(reportDashboards)
+      .where(reportTenantScope(reportDashboards)),
+    db
+      .select({
+        id: reportPrintTemplates.id,
+        name: reportPrintTemplates.name,
+        datasetId: reportPrintTemplates.datasetId,
+        content: reportPrintTemplates.content,
+      })
+      .from(reportPrintTemplates)
+      .where(reportTenantScope(reportPrintTemplates)),
+    db
+      .select({ id: reportMetrics.id, code: reportMetrics.code, name: reportMetrics.name })
+      .from(reportMetrics)
       .where(reportScopedWhere(reportMetrics, eq(reportMetrics.datasetId, id))),
-    db.select({ id: reportAlertRules.id, name: reportAlertRules.name }).from(reportAlertRules)
+    db
+      .select({ id: reportAlertRules.id, name: reportAlertRules.name })
+      .from(reportAlertRules)
       .where(reportScopedWhere(reportAlertRules, eq(reportAlertRules.datasetId, id))),
   ]);
   const printRefs = printRows
@@ -438,41 +528,110 @@ export async function collectDatasetRefs(id: number): Promise<ReportDatasetRefs>
   const dashboardIds = dashboards.map((item) => item.id);
   const [subscriptionRows, shareRows, embedRows] = dashboardIds.length
     ? await Promise.all([
-      db.select({ id: reportDashboardSubscriptions.id, dashboardId: reportDashboardSubscriptions.dashboardId, name: reportDashboards.name })
-        .from(reportDashboardSubscriptions)
-        .innerJoin(reportDashboards, eq(reportDashboards.id, reportDashboardSubscriptions.dashboardId))
-        .where(reportScopedWhere(reportDashboardSubscriptions, inArray(reportDashboardSubscriptions.dashboardId, dashboardIds))),
-      db.select({ id: reportDashboardShares.id, dashboardId: reportDashboardShares.dashboardId, name: reportDashboards.name })
-        .from(reportDashboardShares)
-        .innerJoin(reportDashboards, eq(reportDashboards.id, reportDashboardShares.dashboardId))
-        .where(inArray(reportDashboardShares.dashboardId, dashboardIds)),
-      db.select({ id: reportDashboardEmbedTokens.id, dashboardId: reportDashboardEmbedTokens.dashboardId, name: reportDashboards.name })
-        .from(reportDashboardEmbedTokens)
-        .innerJoin(reportDashboards, eq(reportDashboards.id, reportDashboardEmbedTokens.dashboardId))
-        .where(inArray(reportDashboardEmbedTokens.dashboardId, dashboardIds)),
-    ])
+        db
+          .select({
+            id: reportDashboardSubscriptions.id,
+            dashboardId: reportDashboardSubscriptions.dashboardId,
+            name: reportDashboards.name,
+          })
+          .from(reportDashboardSubscriptions)
+          .innerJoin(reportDashboards, eq(reportDashboards.id, reportDashboardSubscriptions.dashboardId))
+          .where(
+            reportScopedWhere(
+              reportDashboardSubscriptions,
+              inArray(reportDashboardSubscriptions.dashboardId, dashboardIds),
+            ),
+          ),
+        db
+          .select({
+            id: reportDashboardShares.id,
+            dashboardId: reportDashboardShares.dashboardId,
+            name: reportDashboards.name,
+          })
+          .from(reportDashboardShares)
+          .innerJoin(reportDashboards, eq(reportDashboards.id, reportDashboardShares.dashboardId))
+          .where(inArray(reportDashboardShares.dashboardId, dashboardIds)),
+        db
+          .select({
+            id: reportDashboardEmbedTokens.id,
+            dashboardId: reportDashboardEmbedTokens.dashboardId,
+            name: reportDashboards.name,
+          })
+          .from(reportDashboardEmbedTokens)
+          .innerJoin(reportDashboards, eq(reportDashboards.id, reportDashboardEmbedTokens.dashboardId))
+          .where(inArray(reportDashboardEmbedTokens.dashboardId, dashboardIds)),
+      ])
     : [[], [], []];
 
   const nodes: NonNullable<ReportDatasetRefs['nodes']> = [];
   const edges: NonNullable<ReportDatasetRefs['edges']> = [];
   const datasourceNodeId = `datasource:${dataset.datasourceId}`;
   const datasetNodeId = `dataset:${dataset.id}`;
-  nodes.push({ id: datasourceNodeId, type: 'datasource', refId: dataset.datasourceId, label: dataset.datasource?.name ?? '数据源' });
-  nodes.push({ id: datasetNodeId, type: 'dataset', refId: dataset.id, parentId: datasourceNodeId, label: dataset.name });
-  edges.push({ id: `${datasourceNodeId}->${datasetNodeId}`, source: datasourceNodeId, target: datasetNodeId, label: '提供' });
+  nodes.push({
+    id: datasourceNodeId,
+    type: 'datasource',
+    refId: dataset.datasourceId,
+    label: dataset.datasource?.name ?? '数据源',
+  });
+  nodes.push({
+    id: datasetNodeId,
+    type: 'dataset',
+    refId: dataset.id,
+    parentId: datasourceNodeId,
+    label: dataset.name,
+  });
+  edges.push({
+    id: `${datasourceNodeId}->${datasetNodeId}`,
+    source: datasourceNodeId,
+    target: datasetNodeId,
+    label: '提供',
+  });
   dashboards.forEach((dashboard) => {
     const dashboardNodeId = `dashboard:${dashboard.id}`;
-    nodes.push({ id: dashboardNodeId, type: 'dashboard', refId: dashboard.id, parentId: datasetNodeId, label: dashboard.name });
-    edges.push({ id: `${datasetNodeId}->${dashboardNodeId}`, source: datasetNodeId, target: dashboardNodeId, label: '驱动' });
+    nodes.push({
+      id: dashboardNodeId,
+      type: 'dashboard',
+      refId: dashboard.id,
+      parentId: datasetNodeId,
+      label: dashboard.name,
+    });
+    edges.push({
+      id: `${datasetNodeId}->${dashboardNodeId}`,
+      source: datasetNodeId,
+      target: dashboardNodeId,
+      label: '驱动',
+    });
     dashboard.widgets.forEach((widgetLabel, index) => {
       const widgetNodeId = `widget:${dashboard.id}:${index}`;
-      nodes.push({ id: widgetNodeId, type: 'widget', parentId: dashboardNodeId, label: widgetLabel, meta: { dashboardId: dashboard.id } });
-      edges.push({ id: `${dashboardNodeId}->${widgetNodeId}`, source: dashboardNodeId, target: widgetNodeId, label: '组件' });
+      nodes.push({
+        id: widgetNodeId,
+        type: 'widget',
+        parentId: dashboardNodeId,
+        label: widgetLabel,
+        meta: { dashboardId: dashboard.id },
+      });
+      edges.push({
+        id: `${dashboardNodeId}->${widgetNodeId}`,
+        source: dashboardNodeId,
+        target: widgetNodeId,
+        label: '组件',
+      });
     });
     dashboard.filterIds.forEach((filterLabel, index) => {
       const filterNodeId = `filter:${dashboard.id}:${index}`;
-      nodes.push({ id: filterNodeId, type: 'filter', parentId: dashboardNodeId, label: filterLabel, meta: { dashboardId: dashboard.id } });
-      edges.push({ id: `${dashboardNodeId}->${filterNodeId}`, source: dashboardNodeId, target: filterNodeId, label: '筛选器' });
+      nodes.push({
+        id: filterNodeId,
+        type: 'filter',
+        parentId: dashboardNodeId,
+        label: filterLabel,
+        meta: { dashboardId: dashboard.id },
+      });
+      edges.push({
+        id: `${dashboardNodeId}->${filterNodeId}`,
+        source: dashboardNodeId,
+        target: filterNodeId,
+        label: '筛选器',
+      });
     });
   });
   printRefs.forEach((item) => {
@@ -493,7 +652,13 @@ export async function collectDatasetRefs(id: number): Promise<ReportDatasetRefs>
   subscriptionRows.forEach((item) => {
     const dashboardNodeId = `dashboard:${item.dashboardId}`;
     const nodeId = `subscription:${item.id}`;
-    nodes.push({ id: nodeId, type: 'subscription', refId: item.id, parentId: dashboardNodeId, label: `${item.name} · 订阅` });
+    nodes.push({
+      id: nodeId,
+      type: 'subscription',
+      refId: item.id,
+      parentId: dashboardNodeId,
+      label: `${item.name} · 订阅`,
+    });
     edges.push({ id: `${dashboardNodeId}->${nodeId}`, source: dashboardNodeId, target: nodeId, label: '订阅' });
   });
   shareRows.forEach((item) => {
@@ -535,7 +700,9 @@ export async function deleteDataset(id: number): Promise<void> {
   if (refs.shares?.length) parts.push(`分享 ${refs.shares.map((s) => `《${s.name}》`).join('、')}`);
   if (refs.embedTokens?.length) parts.push(`嵌入 ${refs.embedTokens.map((s) => `《${s.name}》`).join('、')}`);
   if (parts.length) {
-    throw new HTTPException(400, { message: `该数据集正被引用，无法删除：${parts.join('；')}。请先在「血缘」中查看并解除引用` });
+    throw new HTTPException(400, {
+      message: `该数据集正被引用，无法删除：${parts.join('；')}。请先在「血缘」中查看并解除引用`,
+    });
   }
   await db.delete(reportDatasets).where(eq(reportDatasets.id, id));
   await clearDatasetCache(id);

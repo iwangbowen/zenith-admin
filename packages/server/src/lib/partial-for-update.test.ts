@@ -17,7 +17,10 @@ const createSchema = z.object({
   defaultOverNullable: z.string().nullable().default('C'),
   stacked: z.string().default('x').default('y'),
   prefaulted: z.string().prefault('P'),
-  piped: z.string().default('D').transform((value) => value.toLowerCase()),
+  piped: z
+    .string()
+    .default('D')
+    .transform((value) => value.toLowerCase()),
   readonlyWithDefault: z.array(z.string()).default([]).readonly(),
 });
 

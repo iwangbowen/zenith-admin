@@ -14,7 +14,9 @@ export function streamProcessOutput(
 ): Response {
   return stream(c, async (s) => {
     let finish!: () => void;
-    const done = new Promise<void>((resolve) => { finish = resolve; });
+    const done = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
     let aborted = false;
     let handle: StreamHandle | null = null;
     let writes = Promise.resolve();
@@ -26,10 +28,17 @@ export function streamProcessOutput(
     handle = await spawn(
       (chunk) => {
         writes = writes
-          .then(async () => { await s.write(chunk); })
-          .catch(() => { handle?.kill(); finish(); });
+          .then(async () => {
+            await s.write(chunk);
+          })
+          .catch(() => {
+            handle?.kill();
+            finish();
+          });
       },
-      () => { void writes.finally(finish); },
+      () => {
+        void writes.finally(finish);
+      },
     );
     if (aborted) handle.kill();
     try {

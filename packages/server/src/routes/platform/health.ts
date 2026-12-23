@@ -27,11 +27,15 @@ function schedulerCheck(): HealthCheckResult {
 }
 
 function startupProbe() {
-  return buildHealthProbe({
-    process: 'ok',
-    application: isApplicationStartupReady() ? 'ok' : 'error',
-    scheduler: schedulerCheck(),
-  }, STARTUP_REQUIRED_CHECKS, probeContext());
+  return buildHealthProbe(
+    {
+      process: 'ok',
+      application: isApplicationStartupReady() ? 'ok' : 'error',
+      scheduler: schedulerCheck(),
+    },
+    STARTUP_REQUIRED_CHECKS,
+    probeContext(),
+  );
 }
 
 /**
@@ -77,13 +81,16 @@ const healthRoute = defineContractRoute(healthContract.check, {
       checks.wsFanout = wsFanoutState() === 'subscribed' ? 'ok' : 'degraded';
       checks.workers = await checkWorkers();
     }
-    return c.json(okBody({
-      status: overallHealthStatus(checks),
-      version: appVersion,
-      uptimeSeconds: Math.floor((Date.now() - startTime) / 1000),
-      roles: config.roles.list,
-      checks,
-    }), 200);
+    return c.json(
+      okBody({
+        status: overallHealthStatus(checks),
+        version: appVersion,
+        uptimeSeconds: Math.floor((Date.now() - startTime) / 1000),
+        roles: config.roles.list,
+        checks,
+      }),
+      200,
+    );
   },
 });
 

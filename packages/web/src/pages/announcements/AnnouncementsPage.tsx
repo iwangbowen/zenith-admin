@@ -1,8 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import {
-  Button, Tag, Space, Tabs, TabPane, Toast, Empty, Badge, List, Typography,
-} from '@douyinfe/semi-ui';
+import { Button, Tag, Space, Tabs, TabPane, Toast, Empty, Badge, List, Typography } from '@douyinfe/semi-ui';
 import { usePagination } from '@/hooks/usePagination';
 import type { TagColor } from '@douyinfe/semi-ui/lib/es/tag';
 import { ANNOUNCEMENT_PRIORITIES, ANNOUNCEMENT_PRIORITY_LABELS } from '@zenith/shared/messaging';
@@ -44,7 +42,6 @@ const PRIORITY_COLOR: Record<string, TagColor> = {
   medium: 'orange',
   high: 'red',
 };
-
 
 export default function AnnouncementsPage() {
   const queryClient = useQueryClient();
@@ -113,12 +110,7 @@ export default function AnnouncementsPage() {
     if (tab === 'read') return null;
 
     return (
-      <Button
-        type="primary"
-        icon={<CheckCheck size={14} />}
-        loading={markAllLoading}
-        onClick={handleMarkAllRead}
-      >
+      <Button type="primary" icon={<CheckCheck size={14} />} loading={markAllLoading} onClick={handleMarkAllRead}>
         全部标记为已读
       </Button>
     );
@@ -162,17 +154,39 @@ export default function AnnouncementsPage() {
                     <div style={{ width: '100%', minWidth: 0 }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
                         {!item.isRead && <Badge dot style={{ flexShrink: 0 }} />}
-                        <Typography.Text strong={!item.isRead} style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        <Typography.Text
+                          strong={!item.isRead}
+                          style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}
+                        >
                           {item.title}
                         </Typography.Text>
-                        <Tag size="small" style={{ flexShrink: 0 }}>{TYPE_LABEL[item.type] ?? item.type}</Tag>
+                        <Tag size="small" style={{ flexShrink: 0 }}>
+                          {TYPE_LABEL[item.type] ?? item.type}
+                        </Tag>
                         <Tag color={PRIORITY_COLOR[item.priority] ?? 'blue'} size="small" style={{ flexShrink: 0 }}>
                           {priorityLabel(item.priority)}
                         </Tag>
                       </div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 12, fontSize: 12, marginTop: 2, minWidth: 0 }}>
+                      <div
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 12,
+                          fontSize: 12,
+                          marginTop: 2,
+                          minWidth: 0,
+                        }}
+                      >
                         {preview && (
-                          <span style={{ color: 'var(--semi-color-text-2)', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          <span
+                            style={{
+                              color: 'var(--semi-color-text-2)',
+                              minWidth: 0,
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis',
+                              whiteSpace: 'nowrap',
+                            }}
+                          >
                             {preview}
                           </span>
                         )}
@@ -203,7 +217,9 @@ export default function AnnouncementsPage() {
             <Space spacing={4}>
               <span>未读公告</span>
               {unreadCount > 0 && (
-                <Tag color="red" size="small">{unreadCount}</Tag>
+                <Tag color="red" size="small">
+                  {unreadCount}
+                </Tag>
               )}
             </Space>
           }

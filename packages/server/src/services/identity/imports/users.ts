@@ -46,7 +46,14 @@ export function registerUsersImport(): void {
       { key: 'username', header: '用户名', aliases: ['账号', '登录名'], required: true, example: 'zhangsan' },
       { key: 'nickname', header: '昵称', aliases: ['姓名', '显示名称'], required: true, example: '张三' },
       { key: 'email', header: '邮箱', aliases: ['邮箱地址'], example: 'zhangsan@example.com' },
-      { key: 'password', header: '密码', aliases: ['初始密码', '登录密码'], required: true, sensitive: true, note: '按平台密码策略校验，每行独立加密' },
+      {
+        key: 'password',
+        header: '密码',
+        aliases: ['初始密码', '登录密码'],
+        required: true,
+        sensitive: true,
+        note: '按平台密码策略校验，每行独立加密',
+      },
     ],
     duplicateKey: (row) => `username:${row.username}`,
     duplicateKeys: (row) => [`username:${row.username}`, ...(row.email ? [`email:${row.email}`] : [])],
@@ -79,7 +86,8 @@ export function registerUsersImport(): void {
       if (prepared.usernames.has(username) || (email && prepared.emails.has(email))) {
         throw new Error(`用户名或邮箱已存在: ${username}${email ? ` / ${email}` : ''}`);
       }
-      if (cells.roleCodes || cells.departmentCode || cells.positionCodes || cells.status) throw new Error('导入只接受基础资料，组织和权限需独立管理');
+      if (cells.roleCodes || cells.departmentCode || cells.positionCodes || cells.status)
+        throw new Error('导入只接受基础资料，组织和权限需独立管理');
       if (prepared.tenantUserLimit != null && prepared.baseCount + prepared.inserted >= prepared.tenantUserLimit) {
         throw new Error(`超出租户用户数上限（${prepared.tenantUserLimit}）`);
       }
@@ -95,15 +103,18 @@ export function registerUsersImport(): void {
           prepared.basicRoleId = basicRole?.roleId ?? null;
           prepared.basicRoleResolved = true;
         }
-        const [newUser] = await tx.insert(users).values({
-          username: row.username,
-          nickname: row.nickname,
-          email: row.email,
-          password: row.hashedPassword,
-          departmentId: null,
-          status: 'enabled',
-          tenantId: prepared.tenantId,
-        }).returning();
+        const [newUser] = await tx
+          .insert(users)
+          .values({
+            username: row.username,
+            nickname: row.nickname,
+            email: row.email,
+            password: row.hashedPassword,
+            departmentId: null,
+            status: 'enabled',
+            tenantId: prepared.tenantId,
+          })
+          .returning();
         if (prepared.basicRoleId != null) await assignBasicUserRole(tx, newUser.id, prepared.basicRoleId);
         prepared.importedUserIds.push(newUser.id);
       });

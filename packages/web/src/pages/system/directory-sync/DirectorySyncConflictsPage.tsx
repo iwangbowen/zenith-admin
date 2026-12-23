@@ -16,10 +16,16 @@ import {
   useDirectorySyncSourceList,
 } from '@/hooks/queries/directory-sync';
 import { useAllUsers } from '@/hooks/queries/users';
-import { directorySyncContract, type DirectorySyncConflict, type DirectorySyncResolution } from '@zenith/shared/identity';
 import {
-  DIRECTORY_SYNC_CONFLICT_STATUSES, DIRECTORY_SYNC_CONFLICT_STATUS_LABELS,
-  DIRECTORY_SYNC_CONFLICT_TYPE_LABELS, DIRECTORY_SYNC_ENTITY_TYPE_LABELS,
+  directorySyncContract,
+  type DirectorySyncConflict,
+  type DirectorySyncResolution,
+} from '@zenith/shared/identity';
+import {
+  DIRECTORY_SYNC_CONFLICT_STATUSES,
+  DIRECTORY_SYNC_CONFLICT_STATUS_LABELS,
+  DIRECTORY_SYNC_CONFLICT_TYPE_LABELS,
+  DIRECTORY_SYNC_ENTITY_TYPE_LABELS,
 } from '@zenith/shared/identity';
 import { useListPage } from '@/hooks/useListPage';
 
@@ -37,7 +43,9 @@ function renderDataPreview(data: Record<string, unknown> | null) {
     <div>
       {entries.map(([field, value]) => (
         <div key={field} style={{ fontSize: 12 }}>
-          <Typography.Text type="tertiary" size="small">{field}：</Typography.Text>
+          <Typography.Text type="tertiary" size="small">
+            {field}：
+          </Typography.Text>
           <Typography.Text size="small">{String(value ?? '空')}</Typography.Text>
         </div>
       ))}
@@ -47,7 +55,11 @@ function renderDataPreview(data: Record<string, unknown> | null) {
 
 export default function DirectorySyncConflictsPage() {
   const { hasPermission } = usePermission();
-  const { selectedRowKeys, clear: clearSelection, rowSelection } = useRowSelection<number, DirectorySyncConflict>({
+  const {
+    selectedRowKeys,
+    clear: clearSelection,
+    rowSelection,
+  } = useRowSelection<number, DirectorySyncConflict>({
     // 只有挂起中的冲突可参与批量忽略
     extra: { getCheckboxProps: (record?: DirectorySyncConflict) => ({ disabled: record?.status !== 'pending' }) },
   });
@@ -109,62 +121,106 @@ export default function DirectorySyncConflictsPage() {
   }
 
   function handleIgnore(ids: number[]) {
-    ignoreMutation.mutate({ body: { ids } }, {
-      onSuccess: () => {
-        Toast.success(`已忽略 ${ids.length} 条冲突`);
-        clearSelection();
+    ignoreMutation.mutate(
+      { body: { ids } },
+      {
+        onSuccess: () => {
+          Toast.success(`已忽略 ${ids.length} 条冲突`);
+          clearSelection();
+        },
       },
-    });
+    );
   }
 
   const columns: ColumnProps<DirectorySyncConflict>[] = [
     { title: '同步源', dataIndex: 'sourceName', width: 130, render: renderEllipsis },
     {
-      title: '对象', dataIndex: 'name', minWidth: 150,
+      title: '对象',
+      dataIndex: 'name',
+      minWidth: 150,
       render: (_: unknown, r: DirectorySyncConflict) => (
         <div>
           <div>{r.name ?? EMPTY_PLACEHOLDER}</div>
-          <Typography.Text type="tertiary" size="small">{DIRECTORY_SYNC_ENTITY_TYPE_LABELS[r.entityType]} · {r.externalId}</Typography.Text>
+          <Typography.Text type="tertiary" size="small">
+            {DIRECTORY_SYNC_ENTITY_TYPE_LABELS[r.entityType]} · {r.externalId}
+          </Typography.Text>
         </div>
       ),
     },
     {
-      title: '冲突类型', dataIndex: 'conflictType', width: 150,
-      render: (_: unknown, r: DirectorySyncConflict) => DIRECTORY_SYNC_CONFLICT_TYPE_LABELS[r.conflictType] ?? r.conflictType,
+      title: '冲突类型',
+      dataIndex: 'conflictType',
+      width: 150,
+      render: (_: unknown, r: DirectorySyncConflict) =>
+        DIRECTORY_SYNC_CONFLICT_TYPE_LABELS[r.conflictType] ?? r.conflictType,
     },
     {
-      title: '源侧数据', dataIndex: 'sourceData', width: 200,
+      title: '源侧数据',
+      dataIndex: 'sourceData',
+      width: 200,
       render: (_: unknown, r: DirectorySyncConflict) => renderDataPreview(r.sourceData),
     },
     {
-      title: '本地数据', dataIndex: 'localData', width: 200,
-      render: (_: unknown, r: DirectorySyncConflict) => r.conflictType === 'multi_match'
-        ? <Typography.Text type="tertiary" size="small">候选账号 {r.candidateUserIds.length} 个</Typography.Text>
-        : renderDataPreview(r.localData),
+      title: '本地数据',
+      dataIndex: 'localData',
+      width: 200,
+      render: (_: unknown, r: DirectorySyncConflict) =>
+        r.conflictType === 'multi_match' ? (
+          <Typography.Text type="tertiary" size="small">
+            候选账号 {r.candidateUserIds.length} 个
+          </Typography.Text>
+        ) : (
+          renderDataPreview(r.localData)
+        ),
     },
     dateTimeColumn('发现时间', 'createdAt'),
     {
-      title: '裁决', dataIndex: 'resolvedByNickname', width: 130,
-      render: (_: unknown, r: DirectorySyncConflict) => r.status === 'pending'
-        ? EMPTY_PLACEHOLDER
-        : <Typography.Text size="small">{r.resolvedByNickname ?? EMPTY_PLACEHOLDER}</Typography.Text>,
+      title: '裁决',
+      dataIndex: 'resolvedByNickname',
+      width: 130,
+      render: (_: unknown, r: DirectorySyncConflict) =>
+        r.status === 'pending' ? (
+          EMPTY_PLACEHOLDER
+        ) : (
+          <Typography.Text size="small">{r.resolvedByNickname ?? EMPTY_PLACEHOLDER}</Typography.Text>
+        ),
     },
     {
-      title: '状态', dataIndex: 'status', width: 90, fixed: 'right',
+      title: '状态',
+      dataIndex: 'status',
+      width: 90,
+      fixed: 'right',
       render: (_: unknown, r: DirectorySyncConflict) => (
-        <Tag color={CONFLICT_STATUS_TAG_COLOR[r.status] ?? 'grey'}>{DIRECTORY_SYNC_CONFLICT_STATUS_LABELS[r.status]}</Tag>
+        <Tag color={CONFLICT_STATUS_TAG_COLOR[r.status] ?? 'grey'}>
+          {DIRECTORY_SYNC_CONFLICT_STATUS_LABELS[r.status]}
+        </Tag>
       ),
     },
     createOperationColumn<DirectorySyncConflict>({
       width: 150,
-      actions: (record) => record.status !== 'pending' ? [] : [
-        ...(hasPermission('system:dirsync-conflict:resolve') ? [{
-          key: 'resolve', label: '裁决', onClick: () => openResolve(record),
-        }] : []),
-        ...(hasPermission('system:dirsync-conflict:ignore') ? [{
-          key: 'ignore', label: '忽略', onClick: () => handleIgnore([record.id]),
-        }] : []),
-      ],
+      actions: (record) =>
+        record.status !== 'pending'
+          ? []
+          : [
+              ...(hasPermission('system:dirsync-conflict:resolve')
+                ? [
+                    {
+                      key: 'resolve',
+                      label: '裁决',
+                      onClick: () => openResolve(record),
+                    },
+                  ]
+                : []),
+              ...(hasPermission('system:dirsync-conflict:ignore')
+                ? [
+                    {
+                      key: 'ignore',
+                      label: '忽略',
+                      onClick: () => handleIgnore([record.id]),
+                    },
+                  ]
+                : []),
+            ],
     }),
   ];
 
@@ -175,33 +231,30 @@ export default function DirectorySyncConflictsPage() {
         filters={['keyword', 'sourceId', 'status']}
         overrides={{
           sourceId: (p) => (
-            <FilterSelect<number>
-              placeholder="全部同步源"
-              width={160}
-              items={sourceItems}
-              {...p.bind('sourceId')}
-            />
+            <FilterSelect<number> placeholder="全部同步源" width={160} items={sourceItems} {...p.bind('sourceId')} />
           ),
           status: (p) => (
             <StatusSelect
-              
-                            items={DIRECTORY_SYNC_CONFLICT_STATUSES.map((s) => ({ value: s, label: DIRECTORY_SYNC_CONFLICT_STATUS_LABELS[s] }))}
-                            {...p.bind('status')}
+              items={DIRECTORY_SYNC_CONFLICT_STATUSES.map((s) => ({
+                value: s,
+                label: DIRECTORY_SYNC_CONFLICT_STATUS_LABELS[s],
+              }))}
+              {...p.bind('status')}
             />
           ),
         }}
-        actions={selectedRowKeys.length > 0 && hasPermission('system:dirsync-conflict:ignore') && (
-          <Button theme="light" icon={<ListChecks size={14} />} onClick={() => handleIgnore(selectedRowKeys)}>
-            批量忽略 ({selectedRowKeys.length})
-          </Button>
-        )}
+        actions={
+          selectedRowKeys.length > 0 &&
+          hasPermission('system:dirsync-conflict:ignore') && (
+            <Button theme="light" icon={<ListChecks size={14} />} onClick={() => handleIgnore(selectedRowKeys)}>
+              批量忽略 ({selectedRowKeys.length})
+            </Button>
+          )
+        }
         filterTitle="筛选条件"
       />
 
-      <ConfigurableTable<DirectorySyncConflict>
-        columns={columns}
-        {...tableProps}
-      />
+      <ConfigurableTable<DirectorySyncConflict> columns={columns} {...tableProps} />
 
       <AppModal
         title="裁决冲突"
@@ -225,15 +278,17 @@ export default function DirectorySyncConflictsPage() {
                 label="处理方式"
                 initValue={resolution}
                 onChange={(e) => setResolution(e.target.value as DirectorySyncResolution)}
-                options={resolving.conflictType === 'multi_match'
-                  ? [
-                    { label: '绑定到指定本地账号（采用源数据）', value: 'source' },
-                    { label: '保持现状（不绑定）', value: 'local' },
-                  ]
-                  : [
-                    { label: '采用源侧值（覆盖本地修改）', value: 'source' },
-                    { label: '保留本地值', value: 'local' },
-                  ]}
+                options={
+                  resolving.conflictType === 'multi_match'
+                    ? [
+                        { label: '绑定到指定本地账号（采用源数据）', value: 'source' },
+                        { label: '保持现状（不绑定）', value: 'local' },
+                      ]
+                    : [
+                        { label: '采用源侧值（覆盖本地修改）', value: 'source' },
+                        { label: '保留本地值', value: 'local' },
+                      ]
+                }
               />
               {resolving.conflictType === 'multi_match' && resolution === 'source' && (
                 <Form.Slot label="绑定账号">

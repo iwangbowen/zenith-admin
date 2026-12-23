@@ -17,8 +17,16 @@ interface DetailTableInputProps {
   disabled?: boolean;
 }
 
-function DetailCell({ col, cellValue, disabled, onCellChange }: Readonly<{
-  col: WorkflowFormField; cellValue: unknown; disabled?: boolean; onCellChange: (v: unknown) => void;
+function DetailCell({
+  col,
+  cellValue,
+  disabled,
+  onCellChange,
+}: Readonly<{
+  col: WorkflowFormField;
+  cellValue: unknown;
+  disabled?: boolean;
+  onCellChange: (v: unknown) => void;
 }>) {
   // 行内公式列：只读展示自动计算结果
   if (col.formula?.trim()) {
@@ -39,7 +47,8 @@ function DetailCell({ col, cellValue, disabled, onCellChange }: Readonly<{
           onChange={(v) => onCellChange(v === '' || v === undefined ? undefined : Number(v))}
           precision={col.precision}
           prefix={col.type === 'amount' ? '¥' : undefined}
-          disabled={disabled} style={{ width: '100%' }}
+          disabled={disabled}
+          style={{ width: '100%' }}
         />
       );
     case 'date':
@@ -50,7 +59,8 @@ function DetailCell({ col, cellValue, disabled, onCellChange }: Readonly<{
           type={dateFormatHasTime(col.dateFormat) ? 'dateTime' : dateFormatHasDay(col.dateFormat) ? 'date' : 'month'}
           insetInput={dateFormatHasTime(col.dateFormat)}
           format={toDateFnsToken(col.dateFormat)}
-          disabled={disabled} style={{ width: '100%' }}
+          disabled={disabled}
+          style={{ width: '100%' }}
         />
       );
     case 'select':
@@ -59,7 +69,9 @@ function DetailCell({ col, cellValue, disabled, onCellChange }: Readonly<{
           value={cellValue as string | undefined}
           onChange={(v) => onCellChange(v)}
           optionList={(col.options ?? []).map((o) => ({ value: o, label: o }))}
-          disabled={disabled} showClear style={{ width: '100%' }}
+          disabled={disabled}
+          showClear
+          style={{ width: '100%' }}
         />
       );
     default:
@@ -80,7 +92,10 @@ function DetailTableInput({ value, onChange, columns, disabled }: Readonly<Detai
   const setRows = (next: DetailRow[]) => onChange?.(next);
   // 行内公式列重算（引用同行其它列 {列key}）
   const applyRowFormulas = (row: DetailRow): DetailRow => {
-    const normalized = computeWorkflowDerivedValues([{ key: 'rows', type: 'detail', label: '明细', children: columns }], { rows: [row] });
+    const normalized = computeWorkflowDerivedValues(
+      [{ key: 'rows', type: 'detail', label: '明细', children: columns }],
+      { rows: [row] },
+    );
     return (normalized.rows as DetailRow[])[0];
   };
   const addRow = () => setRows([...rows, applyRowFormulas({})]);
@@ -115,20 +130,25 @@ function DetailTableInput({ value, onChange, columns, disabled }: Readonly<Detai
       Toast.error('无法读取剪贴板：需 HTTPS 访问并允许剪贴板权限');
       return;
     }
-    const lines = text.replace(/\r/g, '').split('\n').filter((l) => l.trim() !== '');
+    const lines = text
+      .replace(/\r/g, '')
+      .split('\n')
+      .filter((l) => l.trim() !== '');
     if (lines.length === 0) {
       Toast.info('剪贴板没有可粘贴的内容');
       return;
     }
-    const parsed: DetailRow[] = lines.map((line) => {
-      const cells = line.split('\t');
-      const row: DetailRow = {};
-      columns.forEach((col, i) => {
-        const v = coerceCell(col, cells[i] ?? '');
-        if (v !== undefined) row[col.key] = v;
-      });
-      return row;
-    }).filter((row) => Object.keys(row).length > 0);
+    const parsed: DetailRow[] = lines
+      .map((line) => {
+        const cells = line.split('\t');
+        const row: DetailRow = {};
+        columns.forEach((col, i) => {
+          const v = coerceCell(col, cells[i] ?? '');
+          if (v !== undefined) row[col.key] = v;
+        });
+        return row;
+      })
+      .filter((row) => Object.keys(row).length > 0);
     if (parsed.length === 0) {
       Toast.info('未解析到有效数据（按列顺序、制表符分隔）');
       return;
@@ -144,7 +164,14 @@ function DetailTableInput({ value, onChange, columns, disabled }: Readonly<Detai
   }
 
   return (
-    <div className="wf-detail-table" style={{ border: '1px solid var(--semi-color-border)', borderRadius: 'var(--semi-border-radius-medium)', overflow: 'hidden' }}>
+    <div
+      className="wf-detail-table"
+      style={{
+        border: '1px solid var(--semi-color-border)',
+        borderRadius: 'var(--semi-border-radius-medium)',
+        overflow: 'hidden',
+      }}
+    >
       <table style={{ width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed' }}>
         <colgroup>
           <col style={{ width: 44 }} />
@@ -157,7 +184,16 @@ function DetailTableInput({ value, onChange, columns, disabled }: Readonly<Detai
           <tr style={{ background: 'var(--semi-color-fill-0)' }}>
             <th style={{ padding: '8px 10px', fontSize: 12, color: 'var(--semi-color-text-2)' }}>#</th>
             {columns.map((col) => (
-              <th key={col.key} style={{ padding: '8px 10px', textAlign: 'left', fontSize: 12, color: 'var(--semi-color-text-1)', fontWeight: 600 }}>
+              <th
+                key={col.key}
+                style={{
+                  padding: '8px 10px',
+                  textAlign: 'left',
+                  fontSize: 12,
+                  color: 'var(--semi-color-text-1)',
+                  fontWeight: 600,
+                }}
+              >
                 {col.label}
               </th>
             ))}
@@ -167,7 +203,10 @@ function DetailTableInput({ value, onChange, columns, disabled }: Readonly<Detai
         <tbody>
           {rows.length === 0 ? (
             <tr>
-              <td colSpan={columns.length + (disabled ? 1 : 2)} style={{ padding: '16px', textAlign: 'center', color: 'var(--semi-color-text-2)' }}>
+              <td
+                colSpan={columns.length + (disabled ? 1 : 2)}
+                style={{ padding: '16px', textAlign: 'center', color: 'var(--semi-color-text-2)' }}
+              >
                 暂无明细
               </td>
             </tr>
@@ -178,7 +217,12 @@ function DetailTableInput({ value, onChange, columns, disabled }: Readonly<Detai
                 {columns.map((col) => (
                   <td key={col.key} style={{ padding: '6px 8px' }}>
                     {isFieldVisible(col, row) ? (
-                      <DetailCell col={col} cellValue={row[col.key]} disabled={disabled} onCellChange={(v) => setCell(idx, col.key, v)} />
+                      <DetailCell
+                        col={col}
+                        cellValue={row[col.key]}
+                        disabled={disabled}
+                        onCellChange={(v) => setCell(idx, col.key, v)}
+                      />
                     ) : (
                       <span style={{ color: 'var(--semi-color-text-3)' }}>—</span>
                     )}
@@ -186,8 +230,22 @@ function DetailTableInput({ value, onChange, columns, disabled }: Readonly<Detai
                 ))}
                 {!disabled && (
                   <td style={{ padding: '6px 4px', textAlign: 'center', whiteSpace: 'nowrap' }}>
-                    <Button theme="borderless" size="small" icon={<Copy size={13} />} onClick={() => copyRow(idx)} aria-label="复制明细行" title="复制该行" />
-                    <Button type="danger" theme="borderless" size="small" icon={<Trash2 size={13} />} onClick={() => removeRow(idx)} aria-label="删除明细行" />
+                    <Button
+                      theme="borderless"
+                      size="small"
+                      icon={<Copy size={13} />}
+                      onClick={() => copyRow(idx)}
+                      aria-label="复制明细行"
+                      title="复制该行"
+                    />
+                    <Button
+                      type="danger"
+                      theme="borderless"
+                      size="small"
+                      icon={<Trash2 size={13} />}
+                      onClick={() => removeRow(idx)}
+                      aria-label="删除明细行"
+                    />
                   </td>
                 )}
               </tr>
@@ -208,8 +266,16 @@ function DetailTableInput({ value, onChange, columns, disabled }: Readonly<Detai
       </table>
       {!disabled && (
         <div style={{ padding: 8, display: 'flex', gap: 8 }}>
-          <Button size="small" theme="light" icon={<Plus size={13} />} onClick={addRow}>添加明细行</Button>
-          <Button size="small" theme="light" icon={<ClipboardPaste size={13} />} onClick={() => void pasteRows()} title="从 Excel 复制后粘贴，按列顺序、制表符分隔">
+          <Button size="small" theme="light" icon={<Plus size={13} />} onClick={addRow}>
+            添加明细行
+          </Button>
+          <Button
+            size="small"
+            theme="light"
+            icon={<ClipboardPaste size={13} />}
+            onClick={() => void pasteRows()}
+            title="从 Excel 复制后粘贴，按列顺序、制表符分隔"
+          >
             从剪贴板粘贴
           </Button>
         </div>

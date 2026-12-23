@@ -26,18 +26,34 @@ import MobileWorkflowGraph from '../components/MobileWorkflowGraph';
 import { recordRecentDefinition } from '../lib/recent';
 import { readApprovalRecovery, removeApprovalRecovery, saveApprovalRecovery } from '../lib/draft-recovery';
 import {
-  useApprovalChainPreview, useApprovalDraftEditor, useApprovalMe, useApprovalUsers, useLaunchInstance,
-  usePublishedDefinitions, useSubmitApprovalDraft, useUpdateApprovalDraft,
+  useApprovalChainPreview,
+  useApprovalDraftEditor,
+  useApprovalMe,
+  useApprovalUsers,
+  useLaunchInstance,
+  usePublishedDefinitions,
+  useSubmitApprovalDraft,
+  useUpdateApprovalDraft,
 } from '../lib/queries';
 import { approvalHref, useApprovalNavigate, useApprovalRouterInstance } from '../router';
 
 const CHAIN_ICON: Record<string, LucideIcon> = {
-  approve: Clock, handler: Clock, ccNode: Mail, subProcess: GitBranch,
+  approve: Clock,
+  handler: Clock,
+  ccNode: Mail,
+  subProcess: GitBranch,
 };
 
 /** 发起页审批链路（预测态）：竖向紧凑时间线，自选节点内联选人 */
 function ChainSection({
-  nodes, isLoading, isError, error, onRetry, selected, onSelect, highlightMissing,
+  nodes,
+  isLoading,
+  isError,
+  error,
+  onRetry,
+  selected,
+  onSelect,
+  highlightMissing,
 }: Readonly<{
   nodes: WorkflowApproverPreviewNode[];
   isLoading: boolean;
@@ -49,22 +65,41 @@ function ChainSection({
   highlightMissing: boolean;
 }>) {
   if (isLoading && nodes.length === 0) {
-    return <div style={{ textAlign: 'center', padding: '20px 0' }}><Spin /></div>;
+    return (
+      <div style={{ textAlign: 'center', padding: '20px 0' }}>
+        <Spin />
+      </div>
+    );
   }
   if (isError) {
     return (
       <div style={{ textAlign: 'center', padding: '12px 0' }}>
-        <Typography.Text type="warning" style={{ display: 'block', marginBottom: 8 }}>{error?.message || '暂时无法获取审批路径，请重试；若持续失败，请联系管理员检查组织关系与审批人配置。'}</Typography.Text>
-        <Button size="small" onClick={onRetry}>重试</Button>
+        <Typography.Text type="warning" style={{ display: 'block', marginBottom: 8 }}>
+          {error?.message || '暂时无法获取审批路径，请重试；若持续失败，请联系管理员检查组织关系与审批人配置。'}
+        </Typography.Text>
+        <Button size="small" onClick={onRetry}>
+          重试
+        </Button>
       </div>
     );
   }
   const startNode = nodes.find((n) => n.nodeType === 'start');
   const flowNodes = nodes.filter((n) => n.nodeType !== 'start' && n.status !== 'excluded');
   if (flowNodes.length === 0) {
-    return <Typography.Text type="tertiary" size="small">该流程无需审批，提交后自动通过</Typography.Text>;
+    return (
+      <Typography.Text type="tertiary" size="small">
+        该流程无需审批，提交后自动通过
+      </Typography.Text>
+    );
   }
-  const items: Array<{ key: string; name: string; icon: LucideIcon; warning: boolean; body: React.ReactNode; tag?: string }> = [];
+  const items: Array<{
+    key: string;
+    name: string;
+    icon: LucideIcon;
+    warning: boolean;
+    body: React.ReactNode;
+    tag?: string;
+  }> = [];
   items.push({
     key: '__start__',
     name: '发起申请',
@@ -98,7 +133,11 @@ function ChainSection({
         </div>
       );
     } else if (n.nodeType === 'subProcess') {
-      body = <Typography.Text size="small" type="tertiary">子流程</Typography.Text>;
+      body = (
+        <Typography.Text size="small" type="tertiary">
+          子流程
+        </Typography.Text>
+      );
     } else if (n.approvers.length > 0) {
       body = (
         <div className="ap-chain__approvers">
@@ -113,7 +152,11 @@ function ChainSection({
     } else {
       body = (
         <Typography.Text size="small" type="warning">
-          {n.approverState === 'empty' ? '无人可派，将按空审批人策略处理' : n.approverState === 'unknown' ? '审批人将在运行时确定' : '—'}
+          {n.approverState === 'empty'
+            ? '无人可派，将按空审批人策略处理'
+            : n.approverState === 'unknown'
+              ? '审批人将在运行时确定'
+              : '—'}
         </Typography.Text>
       );
     }
@@ -122,7 +165,15 @@ function ChainSection({
       name: n.branchLabel ? `${n.nodeName}（${n.branchLabel}）` : n.nodeName,
       icon: isSelect ? UserPlus : (CHAIN_ICON[n.nodeType] ?? Clock),
       warning: isSelect,
-      tag: n.automaticAction ? (n.automaticAction === 'approve' ? '自动通过' : '自动拒绝') : n.status === 'unknown' ? '待条件确认' : n.approveMethod ? METHOD_LABEL[n.approveMethod] : undefined,
+      tag: n.automaticAction
+        ? n.automaticAction === 'approve'
+          ? '自动通过'
+          : '自动拒绝'
+        : n.status === 'unknown'
+          ? '待条件确认'
+          : n.approveMethod
+            ? METHOD_LABEL[n.approveMethod]
+            : undefined,
       body,
     });
   }
@@ -133,13 +184,19 @@ function ChainSection({
         return (
           <div key={item.key} className="ap-chain__node">
             <div className="ap-chain__rail">
-              <span className={`ap-chain__icon${item.warning ? ' ap-chain__icon--warning' : ''}`}><Icon size={13} /></span>
+              <span className={`ap-chain__icon${item.warning ? ' ap-chain__icon--warning' : ''}`}>
+                <Icon size={13} />
+              </span>
               {idx < items.length - 1 && <span className="ap-chain__link" />}
             </div>
             <div className="ap-chain__content">
               <div className="ap-chain__name">
                 {item.name}
-                {item.tag && <Tag size="small" color="blue">{item.tag}</Tag>}
+                {item.tag && (
+                  <Tag size="small" color="blue">
+                    {item.tag}
+                  </Tag>
+                )}
               </div>
               {item.body}
             </div>
@@ -150,7 +207,10 @@ function ChainSection({
   );
 }
 
-export default function LaunchFormPage({ definitionId, instanceId }: Readonly<{ definitionId?: string; instanceId?: string }>) {
+export default function LaunchFormPage({
+  definitionId,
+  instanceId,
+}: Readonly<{ definitionId?: string; instanceId?: string }>) {
   return (
     <SignatureClientProvider client={approvalRequest}>
       <LaunchFormContent
@@ -162,7 +222,10 @@ export default function LaunchFormPage({ definitionId, instanceId }: Readonly<{ 
   );
 }
 
-function LaunchFormContent({ definitionId, instanceId: draftInstanceIdParam }: Readonly<{ definitionId?: string; instanceId?: string }>) {
+function LaunchFormContent({
+  definitionId,
+  instanceId: draftInstanceIdParam,
+}: Readonly<{ definitionId?: string; instanceId?: string }>) {
   const navigate = useApprovalNavigate();
   const router = useApprovalRouterInstance();
   const draftInstanceId = draftInstanceIdParam ? Number(draftInstanceIdParam) : null;
@@ -180,13 +243,10 @@ function LaunchFormContent({ definitionId, instanceId: draftInstanceIdParam }: R
   const businessApi = useRef<WorkflowBusinessFormApi | null>(null);
 
   const isEditingDraft = draftInstanceId != null;
-  const def = useMemo(
-    () => {
-      if (editorQuery.data) return editorQuery.data.definition;
-      return (defsQuery.data ?? []).find((d) => d.id === Number(definitionId)) ?? null;
-    },
-    [defsQuery.data, definitionId, editorQuery.data],
-  );
+  const def = useMemo(() => {
+    if (editorQuery.data) return editorQuery.data.definition;
+    return (defsQuery.data ?? []).find((d) => d.id === Number(definitionId)) ?? null;
+  }, [defsQuery.data, definitionId, editorQuery.data]);
 
   const defaultTitle = useMemo(() => {
     const who = meQuery.data?.nickname || meQuery.data?.username || '';
@@ -239,25 +299,50 @@ function LaunchFormContent({ definitionId, instanceId: draftInstanceIdParam }: R
 
   const canSubmit = def != null && canLaunchOnMobile(def);
 
-  const scheduleDraftAutosave = useDebouncedCallback(() => {
-    if (manualSubmission.current) return;
-    if (!dirty.current) return;
-    if (!isEditingDraft && def) saveApprovalRecovery(def.id, def.formFields ?? [], businessApi.current?.getValues?.() ?? formApi.current?.getValues() ?? {}, title ?? defaultTitle);
-    if (!isEditingDraft || draftInstanceId == null || !draftQuery.data || revision.current === undefined || !online
-      || launchMutation.isPending || draftMutation.isPending || submitDraftMutation.isPending) return;
-    if (editorQuery.data?.versionChanged && !versionAccepted) return;
-    if (saving.current) return;
-    const save = async () => {
-      while (dirty.current) {
-        dirty.current = false;
-        setAutosaveState('saving');
-        const saved = await persistDraft();
-        revision.current = saved.draftRevision;
-        setAutosaveState('saved');
-      }
-    };
-    saving.current = save().catch(() => { dirty.current = true; setAutosaveState('failed'); }).finally(() => { saving.current = null; });
-  }, { wait: 1200 });
+  const scheduleDraftAutosave = useDebouncedCallback(
+    () => {
+      if (manualSubmission.current) return;
+      if (!dirty.current) return;
+      if (!isEditingDraft && def)
+        saveApprovalRecovery(
+          def.id,
+          def.formFields ?? [],
+          businessApi.current?.getValues?.() ?? formApi.current?.getValues() ?? {},
+          title ?? defaultTitle,
+        );
+      if (
+        !isEditingDraft ||
+        draftInstanceId == null ||
+        !draftQuery.data ||
+        revision.current === undefined ||
+        !online ||
+        launchMutation.isPending ||
+        draftMutation.isPending ||
+        submitDraftMutation.isPending
+      )
+        return;
+      if (editorQuery.data?.versionChanged && !versionAccepted) return;
+      if (saving.current) return;
+      const save = async () => {
+        while (dirty.current) {
+          dirty.current = false;
+          setAutosaveState('saving');
+          const saved = await persistDraft();
+          revision.current = saved.draftRevision;
+          setAutosaveState('saved');
+        }
+      };
+      saving.current = save()
+        .catch(() => {
+          dirty.current = true;
+          setAutosaveState('failed');
+        })
+        .finally(() => {
+          saving.current = null;
+        });
+    },
+    { wait: 1200 },
+  );
 
   // 审批链路预测：表单变更防抖 500ms 重新预测（条件分支可能随表单值变化）
   const [chainReloadKey, setChainReloadKey] = useState(0);
@@ -285,23 +370,48 @@ function LaunchFormContent({ definitionId, instanceId: draftInstanceIdParam }: R
 
   // 发起人自选审批人：nodeKey -> userIds
   const [selectedApprovers, setSelectedApprovers] = useState<SelectedInitiatorApprovers>({});
-  const persistDraft = useEventCallback(async () => updateDraftMutation.mutateAsync({ id: draftInstanceId!, body: { title: (title ?? draftQuery.data?.title ?? defaultTitle).trim() || defaultTitle, formData: businessApi.current?.getValues?.() ?? formApi.current?.getValues() ?? {}, priority, expectedRevision: revision.current, expectedDefinitionVersion: def?.version, expectedFormRevision: editorQuery.data?.formRevision, draftIntent: { ccUserIds, selectedInitiatorApprovers: selectedApprovers } } }));
-  useEffect(() => { if (online && isEditingDraft && dirty.current) scheduleDraftAutosave(); }, [online, isEditingDraft, scheduleDraftAutosave]);
+  const persistDraft = useEventCallback(async () =>
+    updateDraftMutation.mutateAsync({
+      id: draftInstanceId!,
+      body: {
+        title: (title ?? draftQuery.data?.title ?? defaultTitle).trim() || defaultTitle,
+        formData: businessApi.current?.getValues?.() ?? formApi.current?.getValues() ?? {},
+        priority,
+        expectedRevision: revision.current,
+        expectedDefinitionVersion: def?.version,
+        expectedFormRevision: editorQuery.data?.formRevision,
+        draftIntent: { ccUserIds, selectedInitiatorApprovers: selectedApprovers },
+      },
+    }),
+  );
   useEffect(() => {
-    const protect = (event: BeforeUnloadEvent) => { if (dirty.current || saving.current || (!isEditingDraft && formApi.current?.getValues() && Object.keys(formApi.current.getValues()).length)) { event.preventDefault(); event.returnValue = ''; } };
+    if (online && isEditingDraft && dirty.current) scheduleDraftAutosave();
+  }, [online, isEditingDraft, scheduleDraftAutosave]);
+  useEffect(() => {
+    const protect = (event: BeforeUnloadEvent) => {
+      if (
+        dirty.current ||
+        saving.current ||
+        (!isEditingDraft && formApi.current?.getValues() && Object.keys(formApi.current.getValues()).length)
+      ) {
+        event.preventDefault();
+        event.returnValue = '';
+      }
+    };
     window.addEventListener('beforeunload', protect);
     return () => window.removeEventListener('beforeunload', protect);
   }, [isEditingDraft]);
   const [highlightMissing, setHighlightMissing] = useState(false);
   const selectNodes = useMemo<InitiatorApproverSelectNode[]>(
-    () => chainNodes
-      .filter((n) => n.selectionRequired)
-      .map((n) => ({
-        nodeKey: n.nodeKey,
-        nodeName: n.nodeName,
-        selectableApprovers: n.selectableApprovers ?? [],
-        selectionRequired: n.selectionRequired ?? false,
-      })),
+    () =>
+      chainNodes
+        .filter((n) => n.selectionRequired)
+        .map((n) => ({
+          nodeKey: n.nodeKey,
+          nodeName: n.nodeName,
+          selectableApprovers: n.selectableApprovers ?? [],
+          selectionRequired: n.selectionRequired ?? false,
+        })),
     [chainNodes],
   );
 
@@ -315,13 +425,20 @@ function LaunchFormContent({ definitionId, instanceId: draftInstanceIdParam }: R
   const submit = async (asDraft = false) => {
     if (!def || launchMutation.isPending || draftMutation.isPending || submitDraftMutation.isPending) return;
     try {
-      if (editorQuery.data?.versionChanged && !versionAccepted) { Toast.warning('请先确认流程或表单版本变化'); return; }
+      if (editorQuery.data?.versionChanged && !versionAccepted) {
+        Toast.warning('请先确认流程或表单版本变化');
+        return;
+      }
       manualSubmission.current = true;
       await saving.current;
       dirty.current = false;
-      const formData = (asDraft
-        ? businessApi.current?.getValues?.() ?? formApi.current?.getValues() ?? {}
-        : businessApi.current ? await businessApi.current.validate() : await formApi.current?.validate() ?? {}) as Record<string, unknown>;
+      const formData = (
+        asDraft
+          ? (businessApi.current?.getValues?.() ?? formApi.current?.getValues() ?? {})
+          : businessApi.current
+            ? await businessApi.current.validate()
+            : ((await formApi.current?.validate()) ?? {})
+      ) as Record<string, unknown>;
       const missing = asDraft ? null : firstMissingInitiatorApproverNode(selectedApprovers, selectNodes);
       if (missing) {
         setHighlightMissing(true);
@@ -333,11 +450,25 @@ function LaunchFormContent({ definitionId, instanceId: draftInstanceIdParam }: R
       if (isEditingDraft && draftInstanceId != null) {
         const saved = await updateDraftMutation.mutateAsync({
           id: draftInstanceId,
-          body: { title: effectiveTitle, formData, priority, expectedRevision: revision.current, expectedDefinitionVersion: def.version, expectedFormRevision: editorQuery.data?.formRevision, draftIntent: { ccUserIds, selectedInitiatorApprovers: selected } },
+          body: {
+            title: effectiveTitle,
+            formData,
+            priority,
+            expectedRevision: revision.current,
+            expectedDefinitionVersion: def.version,
+            expectedFormRevision: editorQuery.data?.formRevision,
+            draftIntent: { ccUserIds, selectedInitiatorApprovers: selected },
+          },
         });
         revision.current = saved.draftRevision;
         if (!asDraft) {
-          await submitDraftMutation.mutateAsync({ id: draftInstanceId, selectedInitiatorApprovers: selected, expectedRevision: saved.draftRevision, expectedDefinitionVersion: def.version, expectedFormRevision: editorQuery.data?.formRevision });
+          await submitDraftMutation.mutateAsync({
+            id: draftInstanceId,
+            selectedInitiatorApprovers: selected,
+            expectedRevision: saved.draftRevision,
+            expectedDefinitionVersion: def.version,
+            expectedFormRevision: editorQuery.data?.formRevision,
+          });
         }
         Toast.success(asDraft ? '草稿已保存' : '提交成功');
         if (!asDraft) {
@@ -364,36 +495,114 @@ function LaunchFormContent({ definitionId, instanceId: draftInstanceIdParam }: R
       } else {
         void navigate({ href: approvalHref.detail(created.id), replace: true }).catch(() => {});
       }
-    } catch { dirty.current = true; /* 校验或请求失败（request 层已 Toast） */ } finally { manualSubmission.current = false; }
+    } catch {
+      dirty.current = true; /* 校验或请求失败（request 层已 Toast） */
+    } finally {
+      manualSubmission.current = false;
+    }
   };
 
   const renderBody = () => {
-    if (defsQuery.isLoading || (isEditingDraft && (draftQuery.isLoading || (editorQuery.isFetching && revision.current === undefined)))) return <Skeleton placeholder={<Skeleton.Paragraph rows={5} />} loading active />;
-    if (isEditingDraft && !draftQuery.data) return <Empty description="草稿不存在或无权编辑" style={{ paddingTop: 60 }} />;
+    if (
+      defsQuery.isLoading ||
+      (isEditingDraft && (draftQuery.isLoading || (editorQuery.isFetching && revision.current === undefined)))
+    )
+      return <Skeleton placeholder={<Skeleton.Paragraph rows={5} />} loading active />;
+    if (isEditingDraft && !draftQuery.data)
+      return <Empty description="草稿不存在或无权编辑" style={{ paddingTop: 60 }} />;
     if (!def) return <Empty description="流程不存在或未发布" style={{ paddingTop: 60 }} />;
-    if (!isEditingDraft && !recoveryLoaded) return pendingRecovery ? <Banner type="info" closeIcon={null} description={<>发现未提交的本地恢复稿。<Button onClick={() => { setRecoveryValues(pendingRecovery.formData); setTitle(pendingRecovery.title); setPendingRecovery(null); setRecoveryLoaded(true); dirty.current = true; }}>恢复内容</Button><Button theme="borderless" onClick={() => { removeApprovalRecovery(def.id); setPendingRecovery(null); setRecoveryLoaded(true); }}>忽略恢复稿</Button></>} /> : <Spin />;
+    if (!isEditingDraft && !recoveryLoaded)
+      return pendingRecovery ? (
+        <Banner
+          type="info"
+          closeIcon={null}
+          description={
+            <>
+              发现未提交的本地恢复稿。
+              <Button
+                onClick={() => {
+                  setRecoveryValues(pendingRecovery.formData);
+                  setTitle(pendingRecovery.title);
+                  setPendingRecovery(null);
+                  setRecoveryLoaded(true);
+                  dirty.current = true;
+                }}
+              >
+                恢复内容
+              </Button>
+              <Button
+                theme="borderless"
+                onClick={() => {
+                  removeApprovalRecovery(def.id);
+                  setPendingRecovery(null);
+                  setRecoveryLoaded(true);
+                }}
+              >
+                忽略恢复稿
+              </Button>
+            </>
+          }
+        />
+      ) : (
+        <Spin />
+      );
     if (!canLaunchOnMobile(def)) {
       return <Banner type="warning" closeIcon={null} description="该流程使用业务自定义表单，请到桌面端发起。" />;
     }
     return (
       <>
-        {editorQuery.data?.versionChanged && !versionAccepted && <Banner type="warning" closeIcon={null} description={<>流程或表单已更新，请核对字段与审批链后确认。<Button onClick={() => { setVersionAccepted(true); setSelectedApprovers({}); }}>使用当前发布版本继续编辑</Button></>} />}
+        {editorQuery.data?.versionChanged && !versionAccepted && (
+          <Banner
+            type="warning"
+            closeIcon={null}
+            description={
+              <>
+                流程或表单已更新，请核对字段与审批链后确认。
+                <Button
+                  onClick={() => {
+                    setVersionAccepted(true);
+                    setSelectedApprovers({});
+                  }}
+                >
+                  使用当前发布版本继续编辑
+                </Button>
+              </>
+            }
+          />
+        )}
         <div className="ap-section-title">申请标题</div>
-        <Input value={title ?? draftQuery.data?.title ?? defaultTitle} onChange={(value) => { dirty.current = true; setTitle(value); scheduleDraftAutosave(); }} showClear placeholder="请输入申请标题" />
+        <Input
+          value={title ?? draftQuery.data?.title ?? defaultTitle}
+          onChange={(value) => {
+            dirty.current = true;
+            setTitle(value);
+            scheduleDraftAutosave();
+          }}
+          showClear
+          placeholder="请输入申请标题"
+        />
         <div className="ap-section-title">申请设置</div>
         <div className="ap-launch-settings">
           <div className="ap-launch-settings__field">
-            <Typography.Text type="tertiary" size="small">优先级</Typography.Text>
+            <Typography.Text type="tertiary" size="small">
+              优先级
+            </Typography.Text>
             <Select
               value={priority}
               optionList={WORKFLOW_PRIORITY_OPTIONS}
-              onChange={(value) => { dirty.current = true; setPriority(value as WorkflowInstancePriority); scheduleDraftAutosave(); }}
+              onChange={(value) => {
+                dirty.current = true;
+                setPriority(value as WorkflowInstancePriority);
+                scheduleDraftAutosave();
+              }}
               style={{ width: '100%' }}
             />
           </div>
-          {(
+          {
             <div className="ap-launch-settings__field">
-              <Typography.Text type="tertiary" size="small">抄送人</Typography.Text>
+              <Typography.Text type="tertiary" size="small">
+                抄送人
+              </Typography.Text>
               <Select
                 multiple
                 maxTagCount={2}
@@ -404,29 +613,59 @@ function LaunchFormContent({ definitionId, instanceId: draftInstanceIdParam }: R
                 showClear
                 value={ccUserIds}
                 loading={usersQuery.isLoading}
-                optionList={(usersQuery.data ?? []).map((user) => ({ value: user.id, label: user.nickname || user.username }))}
+                optionList={(usersQuery.data ?? []).map((user) => ({
+                  value: user.id,
+                  label: user.nickname || user.username,
+                }))}
                 placeholder="可选，提交后立即抄送"
-                onChange={(value) => { dirty.current = true; setCcUserIds((value as number[]) ?? []); scheduleDraftAutosave(); }}
+                onChange={(value) => {
+                  dirty.current = true;
+                  setCcUserIds((value as number[]) ?? []);
+                  scheduleDraftAutosave();
+                }}
                 style={{ width: '100%' }}
               />
             </div>
-          )}
+          }
         </div>
         <div className="ap-section-title">表单信息</div>
-        {def.formType === 'custom' ? <BusinessFormHost customForm={def.customForm} mode="create" container="tab" requestClient={approvalRequest} definitionId={def.id} value={draftQuery.data?.formData ?? recoveryValues ?? {}} getFormApi={api => { businessApi.current = api; }} onValuesChange={() => { dirty.current = true; scheduleChainReload(); scheduleDraftAutosave(); }} /> : launchFields.length === 0
-          ? <Typography.Text type="tertiary">该流程无需填写表单，直接提交即可</Typography.Text>
-          : (
-            <WorkflowFormRenderer
-              key={`launch-${def.id}-${draftInstanceId ?? 'new'}`}
-              fields={launchFields}
-              settings={def.formSettings}
-              filePreviewPresentation="fullscreen"
-              fileCapture="environment"
-              initValues={(draftQuery.data?.formData ?? recoveryValues) as Record<string, unknown> | undefined}
-              getFormApi={(api) => { formApi.current = api; }}
-              onValueChange={() => { dirty.current = true; scheduleChainReload(); scheduleDraftAutosave(); }}
-            />
-          )}
+        {def.formType === 'custom' ? (
+          <BusinessFormHost
+            customForm={def.customForm}
+            mode="create"
+            container="tab"
+            requestClient={approvalRequest}
+            definitionId={def.id}
+            value={draftQuery.data?.formData ?? recoveryValues ?? {}}
+            getFormApi={(api) => {
+              businessApi.current = api;
+            }}
+            onValuesChange={() => {
+              dirty.current = true;
+              scheduleChainReload();
+              scheduleDraftAutosave();
+            }}
+          />
+        ) : launchFields.length === 0 ? (
+          <Typography.Text type="tertiary">该流程无需填写表单，直接提交即可</Typography.Text>
+        ) : (
+          <WorkflowFormRenderer
+            key={`launch-${def.id}-${draftInstanceId ?? 'new'}`}
+            fields={launchFields}
+            settings={def.formSettings}
+            filePreviewPresentation="fullscreen"
+            fileCapture="environment"
+            initValues={(draftQuery.data?.formData ?? recoveryValues) as Record<string, unknown> | undefined}
+            getFormApi={(api) => {
+              formApi.current = api;
+            }}
+            onValueChange={() => {
+              dirty.current = true;
+              scheduleChainReload();
+              scheduleDraftAutosave();
+            }}
+          />
+        )}
         <div className="ap-section-title">审批流程</div>
         {sameInitiatorAutoSkip.length > 0 && (
           <Banner
@@ -453,20 +692,76 @@ function LaunchFormContent({ definitionId, instanceId: draftInstanceIdParam }: R
   return (
     <div className="ap-page">
       <div className="ap-header">
-        <Button theme="borderless" icon={<ChevronLeft size={18} />} onClick={() => { void (async () => { if ((dirty.current || saving.current) && !(await confirmDangerAsync({ title: '尚有未保存内容，确定离开？', content: '可先取消并保存，避免丢失最近修改。', okText: '离开', cancelText: '继续编辑' }))) return; router.history.back(); })(); }} aria-label="返回" />
+        <Button
+          theme="borderless"
+          icon={<ChevronLeft size={18} />}
+          onClick={() => {
+            void (async () => {
+              if (
+                (dirty.current || saving.current) &&
+                !(await confirmDangerAsync({
+                  title: '尚有未保存内容，确定离开？',
+                  content: '可先取消并保存，避免丢失最近修改。',
+                  okText: '离开',
+                  cancelText: '继续编辑',
+                }))
+              )
+                return;
+              router.history.back();
+            })();
+          }}
+          aria-label="返回"
+        />
         <span className="ap-header__title">{def?.name ?? '发起申请'}</span>
         {def && canSubmit ? (
           <MobileWorkflowGraph flowData={def.flowData} formFields={def.formFields ?? undefined} />
         ) : null}
       </div>
       <div className={`ap-body${canSubmit ? ' ap-body--with-footer' : ''}`}>{renderBody()}</div>
-      {!online && <Banner className="ap-offline-banner" type="warning" closeIcon={null} description={isEditingDraft ? '当前处于离线状态，请保留页面；网络恢复后重试保存。' : '当前处于离线状态，本地恢复稿不等于服务端草稿，请联网后保存。'} />}
-      {online && autosaveState === 'failed' && <Banner type="warning" closeIcon={null} description={<>自动保存失败，当前输入仍保留。<Button onClick={() => { dirty.current = true; scheduleDraftAutosave(); }}>重试保存</Button></>} />}
+      {!online && (
+        <Banner
+          className="ap-offline-banner"
+          type="warning"
+          closeIcon={null}
+          description={
+            isEditingDraft
+              ? '当前处于离线状态，请保留页面；网络恢复后重试保存。'
+              : '当前处于离线状态，本地恢复稿不等于服务端草稿，请联网后保存。'
+          }
+        />
+      )}
+      {online && autosaveState === 'failed' && (
+        <Banner
+          type="warning"
+          closeIcon={null}
+          description={
+            <>
+              自动保存失败，当前输入仍保留。
+              <Button
+                onClick={() => {
+                  dirty.current = true;
+                  scheduleDraftAutosave();
+                }}
+              >
+                重试保存
+              </Button>
+            </>
+          }
+        />
+      )}
       {canSubmit && (
         <div className="ap-footer-bar">
-          {isEditingDraft && <Typography.Text className="ap-autosave-status" type={autosaveState === 'failed' ? 'danger' : 'tertiary'}>
-            {autosaveState === 'saving' ? '自动保存中…' : autosaveState === 'saved' ? '已自动保存' : autosaveState === 'failed' ? '自动保存失败' : ''}
-          </Typography.Text>}
+          {isEditingDraft && (
+            <Typography.Text className="ap-autosave-status" type={autosaveState === 'failed' ? 'danger' : 'tertiary'}>
+              {autosaveState === 'saving'
+                ? '自动保存中…'
+                : autosaveState === 'saved'
+                  ? '已自动保存'
+                  : autosaveState === 'failed'
+                    ? '自动保存失败'
+                    : ''}
+            </Typography.Text>
+          )}
           <Button
             theme="light"
             loading={isEditingDraft ? updateDraftMutation.isPending : draftMutation.isPending}

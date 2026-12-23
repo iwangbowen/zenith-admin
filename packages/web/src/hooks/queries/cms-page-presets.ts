@@ -29,11 +29,15 @@ export function useCmsPagePresetVersions(id?: number, enabled = true) {
 }
 
 export function useCmsPagePresetVersion(id?: number, version?: number, enabled = true) {
-  return useApiQuery(cmsPagePresetContract.version, { params: { id: id ?? 0, version: version ?? 0 } }, {
-    enabled: enabled && !!id && !!version,
-    // 版本快照不可变，保存新版本只失效最新详情和版本目录。
-    staleTime: Infinity,
-  });
+  return useApiQuery(
+    cmsPagePresetContract.version,
+    { params: { id: id ?? 0, version: version ?? 0 } },
+    {
+      enabled: enabled && !!id && !!version,
+      // 版本快照不可变，保存新版本只失效最新详情和版本目录。
+      staleTime: Infinity,
+    },
+  );
 }
 
 export function useCmsPagePresetUsages(id?: number, enabled = true) {
@@ -54,7 +58,9 @@ export function useSaveCmsPagePreset() {
 
 export function useCopyCmsPagePreset() {
   return useApiMutation(cmsPagePresetContract.copy, {
-    invalidate: (qc, saved) => { void qc.invalidateQueries({ queryKey: cmsPagePresetKeys.list(saved.siteId) }); },
+    invalidate: (qc, saved) => {
+      void qc.invalidateQueries({ queryKey: cmsPagePresetKeys.list(saved.siteId) });
+    },
   });
 }
 

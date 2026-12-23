@@ -15,16 +15,14 @@ export default function ObservabilityLink({
   expand?: boolean;
 }>) {
   return (
-    <Space
-      spacing={compact ? 4 : 8}
-      align="center"
-      style={expand ? { width: '100%', minWidth: 0 } : undefined}
-    >
+    <Space spacing={compact ? 4 : 8} align="center" style={expand ? { width: '100%', minWidth: 0 } : undefined}>
       <Text
         code
         ellipsis={{ showTooltip: true }}
         style={expand ? { minWidth: 0, flex: 1 } : { maxWidth: compact ? 220 : 360 }}
-      >{correlationId}</Text>
+      >
+        {correlationId}
+      </Text>
       <Button
         theme="borderless"
         size="small"

@@ -14,10 +14,26 @@ export interface StatCardProps {
 export function StatCard({ label, value, accent }: Readonly<StatCardProps>) {
   return (
     <div style={{ minWidth: 0 }}>
-      <div style={{ fontSize: 26, fontWeight: 700, color: accent ? 'var(--m-primary)' : 'var(--m-text)', letterSpacing: '-0.03em' }}>
+      <div
+        style={{
+          fontSize: 26,
+          fontWeight: 700,
+          color: accent ? 'var(--m-primary)' : 'var(--m-text)',
+          letterSpacing: '-0.03em',
+        }}
+      >
         {value}
       </div>
-      <div style={{ fontSize: 13, color: 'var(--m-text-secondary)', marginTop: 9, display: 'flex', alignItems: 'center', gap: 6 }}>
+      <div
+        style={{
+          fontSize: 13,
+          color: 'var(--m-text-secondary)',
+          marginTop: 9,
+          display: 'flex',
+          alignItems: 'center',
+          gap: 6,
+        }}
+      >
         {label}
       </div>
     </div>

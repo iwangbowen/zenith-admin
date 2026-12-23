@@ -17,7 +17,14 @@ export interface DeleteConfirmOptions<R = unknown> {
 }
 
 /** 删除确认 + 执行 + 成功提示，供操作列动作、批量删除按钮与面板内的删除共用 */
-export function confirmAndDelete<R = unknown>({ title, content, okText, run, successMessage, onDeleted }: DeleteConfirmOptions<R>) {
+export function confirmAndDelete<R = unknown>({
+  title,
+  content,
+  okText,
+  run,
+  successMessage,
+  onDeleted,
+}: DeleteConfirmOptions<R>) {
   confirmDelete({
     title,
     content,
@@ -52,7 +59,14 @@ export interface DeleteActionOptions<R = unknown> extends DeleteConfirmOptions<R
  *   deleteAction({ hidden: !canDelete, title: `确定要删除标签「${record.name}」吗？`, run: () => remove.mutateAsync([record.id]) }),
  * ] })
  */
-export function deleteAction<R = unknown>({ hidden, disabled, disabledReason, key, label, ...confirm }: DeleteActionOptions<R>): ResponsiveTableAction {
+export function deleteAction<R = unknown>({
+  hidden,
+  disabled,
+  disabledReason,
+  key,
+  label,
+  ...confirm
+}: DeleteActionOptions<R>): ResponsiveTableAction {
   return {
     key: key ?? 'delete',
     label: label ?? '删除',

@@ -6,8 +6,6 @@ import { mountCrud } from '../_crud';
 
 const inAppTemplatesRouter = new OpenAPIHono({ defaultHook: validationHook });
 
-mountCrud(inAppTemplatesRouter, inAppTemplateContract,
-  inAppTemplateService,
-);
+mountCrud(inAppTemplatesRouter, inAppTemplateContract, inAppTemplateService);
 
 export default inAppTemplatesRouter;

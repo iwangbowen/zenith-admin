@@ -64,14 +64,21 @@ export default function MpTagsPage() {
 
   const columns = [
     { title: '标签名称', dataIndex: 'name', minWidth: 200, render: renderEllipsis },
-    { title: '微信标签ID', dataIndex: 'wechatTagId', width: 140, render: (v: number | null) => (v == null ? '— 未同步' : v) },
+    {
+      title: '微信标签ID',
+      dataIndex: 'wechatTagId',
+      width: 140,
+      render: (v: number | null) => (v == null ? '— 未同步' : v),
+    },
     { title: '粉丝数', dataIndex: 'fansCount', width: 120, align: 'right' as const },
     createdAtColumn,
     operationColumn,
   ];
 
   const syncButton = can('mp:tag:sync') ? (
-    <Button icon={<RefreshCw size={14} />} loading={syncing} disabled={!currentId} onClick={() => void handleSync()}>从微信同步</Button>
+    <Button icon={<RefreshCw size={14} />} loading={syncing} disabled={!currentId} onClick={() => void handleSync()}>
+      从微信同步
+    </Button>
   ) : null;
 
   return (
@@ -79,7 +86,9 @@ export default function MpTagsPage() {
       <ListSearchToolbar
         page={page}
         filters={['keyword']}
-        extraFilters={<MpAccountSwitcher accounts={accounts} value={currentId} onChange={setCurrentId} loading={accountsLoading} />}
+        extraFilters={
+          <MpAccountSwitcher accounts={accounts} value={currentId} onChange={setCurrentId} loading={accountsLoading} />
+        }
         actions={syncButton}
         create={<CreateButton permission="mp:tag:create" onClick={modal.openCreate} disabled={!currentId} />}
         filterTitle="标签筛选"
@@ -91,8 +100,13 @@ export default function MpTagsPage() {
       <ConfigurableTable<MpTag> columns={columns} {...tableProps} />
 
       <EditFormModal modal={modal} width={480}>
-        <Form.Input field="name" label="标签名称" placeholder="请输入标签名称（最多30字）"
-          maxLength={30} rules={[{ required: true, message: '请输入标签名称' }]} />
+        <Form.Input
+          field="name"
+          label="标签名称"
+          placeholder="请输入标签名称（最多30字）"
+          maxLength={30}
+          rules={[{ required: true, message: '请输入标签名称' }]}
+        />
       </EditFormModal>
     </div>
   );

@@ -4,7 +4,10 @@ import { dispatchEdgeId, type DispatchFlow, type DispatchRoute, type DispatchSam
 import type { DispatchColumn } from './job-dispatch-types';
 
 const station = (id: DispatchColumn['stations'][number]['id'], tone: DispatchColumn['stations'][number]['tone']) => ({
-  id, title: id, summary: '', tone,
+  id,
+  title: id,
+  summary: '',
+  tone,
 });
 
 const columns: DispatchColumn[] = [
@@ -36,7 +39,15 @@ const samples = new Map<string, DispatchSampleFlow>([
 
 describe('dispatch flow layout', () => {
   it('derives live band weights from flows, result band weights from samples, and keeps empty routes as guides', () => {
-    const layout = buildDispatchFlowLayout({ columns, routes, flows, samples, width: 900, height: 420, orientation: 'horizontal' });
+    const layout = buildDispatchFlowLayout({
+      columns,
+      routes,
+      flows,
+      samples,
+      width: 900,
+      height: 420,
+      orientation: 'horizontal',
+    });
     expect(layout.stations).toHaveLength(8);
     expect(layout.labels.map((label) => label.title)).toEqual(['触发源', '调度闸门', '执行节点', '结果']);
     expect(layout.bands).toHaveLength(routes.length);
@@ -63,7 +74,15 @@ describe('dispatch flow layout', () => {
   });
 
   it('keeps weighted lanes inside each station block and returns finite curve points', () => {
-    const layout = buildDispatchFlowLayout({ columns, routes, flows, samples, width: 900, height: 420, orientation: 'horizontal' });
+    const layout = buildDispatchFlowLayout({
+      columns,
+      routes,
+      flows,
+      samples,
+      width: 900,
+      height: 420,
+      orientation: 'horizontal',
+    });
     for (const band of layout.bands) {
       expect(Number.isFinite(band.length)).toBe(true);
       for (const t of [0, 0.5, 1]) {
@@ -77,13 +96,39 @@ describe('dispatch flow layout', () => {
       }
     }
     const stations = layout.stations;
-    expect(stations.every((item) => item.box.x >= 12 - 1e-6 && item.box.x + item.box.width <= 900 - 12 + 1e-6)).toBe(true);
+    expect(stations.every((item) => item.box.x >= 12 - 1e-6 && item.box.x + item.box.width <= 900 - 12 + 1e-6)).toBe(
+      true,
+    );
   });
 
   it('compacts pills on narrow horizontal widths and hides titles when the pill gets too small', () => {
-    const wide = buildDispatchFlowLayout({ columns, routes, flows, samples, width: 900, height: 420, orientation: 'horizontal' });
-    const narrow = buildDispatchFlowLayout({ columns, routes, flows, samples, width: 460, height: 420, orientation: 'horizontal' });
-    const tiny = buildDispatchFlowLayout({ columns, routes, flows, samples, width: 300, height: 420, orientation: 'horizontal' });
+    const wide = buildDispatchFlowLayout({
+      columns,
+      routes,
+      flows,
+      samples,
+      width: 900,
+      height: 420,
+      orientation: 'horizontal',
+    });
+    const narrow = buildDispatchFlowLayout({
+      columns,
+      routes,
+      flows,
+      samples,
+      width: 460,
+      height: 420,
+      orientation: 'horizontal',
+    });
+    const tiny = buildDispatchFlowLayout({
+      columns,
+      routes,
+      flows,
+      samples,
+      width: 300,
+      height: 420,
+      orientation: 'horizontal',
+    });
     expect(wide.compact).toBe(false);
     expect(wide.stations[0].box.width).toBeGreaterThan(narrow.stations[0].box.width);
     expect(narrow.compact).toBe(true);
@@ -93,7 +138,15 @@ describe('dispatch flow layout', () => {
   });
 
   it('flows top to bottom with horizontal rails when vertical', () => {
-    const layout = buildDispatchFlowLayout({ columns, routes, flows, samples, width: 360, height: 460, orientation: 'vertical' });
+    const layout = buildDispatchFlowLayout({
+      columns,
+      routes,
+      flows,
+      samples,
+      width: 360,
+      height: 460,
+      orientation: 'vertical',
+    });
     expect(layout.stations).toHaveLength(8);
     expect(layout.labels).toHaveLength(4);
     const running = layout.bands.find((band) => band.id === dispatchEdgeId('cron', 'scheduled'))!;
@@ -118,7 +171,13 @@ describe('dispatch flow layout', () => {
       [dispatchEdgeId('scheduled', 'success'), { tone: 'green', count: 2 }],
     ]);
     const layout = buildDispatchFlowLayout({
-      columns: hiddenColumns, routes: hiddenRoutes, flows, samples: hiddenSamples, width: 900, height: 420, orientation: 'horizontal',
+      columns: hiddenColumns,
+      routes: hiddenRoutes,
+      flows,
+      samples: hiddenSamples,
+      width: 900,
+      height: 420,
+      orientation: 'horizontal',
     });
     expect(layout.stations).toHaveLength(6);
     expect(layout.bands).toHaveLength(4);

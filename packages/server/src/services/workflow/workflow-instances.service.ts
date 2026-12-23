@@ -1,10 +1,7 @@
 // 工作流实例服务 — 已按业务域拆分至 instances/ 子模块。
 // 本文件仅保留 re-export，保证既有 `workflow-instances.service` 引用路径稳定。
 
-export {
-  mapTask,
-  mapInstance,
-} from './instances/mapping';
+export { mapTask, mapInstance } from './instances/mapping';
 export {
   buildChildFormData,
   resolveMultiItems,
@@ -13,10 +10,7 @@ export {
   applySubProcessOutputAndResume,
   resumeParentSubProcess,
 } from './instances/subprocess';
-export {
-  resumeInstanceForCompensation,
-  handleNodeExecutionError,
-} from './instances/failure-policy';
+export { resumeInstanceForCompensation, handleNodeExecutionError } from './instances/failure-policy';
 export {
   listMyInstances,
   listPendingMine,
@@ -52,12 +46,7 @@ export {
   getWorkflowTaskForAdminAudit,
   getInstanceForAdminAudit,
 } from './instances/audit';
-export {
-  createInstance,
-  withdrawInstance,
-  cancelInstance,
-  deleteInstance,
-} from './instances/lifecycle';
+export { createInstance, withdrawInstance, cancelInstance, deleteInstance } from './instances/lifecycle';
 export {
   getDraftEditor,
   listOwnDrafts,
@@ -86,12 +75,7 @@ export {
   reduceSignTask,
   returnTask,
 } from './instances/task-routing';
-export {
-  batchApproveTasks,
-  batchRejectTasks,
-  batchWithdrawInstances,
-  batchUrgeInstances,
-} from './instances/batch';
+export { batchApproveTasks, batchRejectTasks, batchWithdrawInstances, batchUrgeInstances } from './instances/batch';
 export {
   jumpInstance,
   reassignTask,

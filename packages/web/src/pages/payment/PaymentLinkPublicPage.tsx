@@ -9,8 +9,18 @@ import { QRCodeSVG } from 'qrcode.react';
 import { CheckCircle2, Copy, ExternalLink, RefreshCw, ShieldCheck, XCircle } from 'lucide-react';
 import dayjs from 'dayjs';
 import { enumValueOf } from '@zenith/shared/core';
-import { PAYMENT_LINK_PAY_METHODS, PAYMENT_METHOD_LABELS, type PaymentCashierMethod, type PaymentLinkPublic } from '@zenith/shared/payment';
-import { isPermanentPublicCashierSessionError, usePayPublicPaymentLink, usePublicPaymentCashierSession, usePublicPaymentLink } from '@/hooks/queries/payment-links';
+import {
+  PAYMENT_LINK_PAY_METHODS,
+  PAYMENT_METHOD_LABELS,
+  type PaymentCashierMethod,
+  type PaymentLinkPublic,
+} from '@zenith/shared/payment';
+import {
+  isPermanentPublicCashierSessionError,
+  usePayPublicPaymentLink,
+  usePublicPaymentCashierSession,
+  usePublicPaymentLink,
+} from '@/hooks/queries/payment-links';
 import { EMPTY_PLACEHOLDER } from '@/utils/table-columns';
 
 const yuan = (cents: number | null | undefined) => formatYuan(cents, '自定义金额');
@@ -98,8 +108,8 @@ export default function PaymentLinkPublicPage() {
     if (linkQuery.error instanceof Error) Toast.error(linkQuery.error.message);
   }, [linkQuery.error]);
 
-  const permanentSessionError = !!sessionToken && sessionQuery.isError
-    && isPermanentPublicCashierSessionError(sessionQuery.error);
+  const permanentSessionError =
+    !!sessionToken && sessionQuery.isError && isPermanentPublicCashierSessionError(sessionQuery.error);
   const sessionSyncDelayed = !!sessionToken && sessionQuery.isError && !permanentSessionError;
 
   useEffect(() => {
@@ -121,7 +131,11 @@ export default function PaymentLinkPublicPage() {
   async function submitPay() {
     if (!link || link.status !== 'active') return;
     let values: PayFormValues;
-    try { values = (await formApi.current?.validate()) as PayFormValues; } catch { return; }
+    try {
+      values = (await formApi.current?.validate()) as PayFormValues;
+    } catch {
+      return;
+    }
     const payMethod: PaymentCashierMethod | undefined = link.payMethod ? fixedMethodOption?.method : values.payMethod;
     if (!payMethod) {
       Toast.error('请选择支付方式');
@@ -167,7 +181,8 @@ export default function PaymentLinkPublicPage() {
     }
   }
 
-  const disabled = !link || link.status !== 'active' || unsupportedFixedMethod || wechatInAppBlocked || methodUnavailable;
+  const disabled =
+    !link || link.status !== 'active' || unsupportedFixedMethod || wechatInAppBlocked || methodUnavailable;
 
   let cashierStatus = { label: '待支付', tone: 'pending' };
   if (!link) cashierStatus = { label: linkQuery.isFetching ? '加载中' : '不可用', tone: 'muted' };
@@ -176,7 +191,8 @@ export default function PaymentLinkPublicPage() {
   else if (session?.status === 'expired') cashierStatus = { label: '会话已过期', tone: 'muted' };
   else if (session?.status === 'unknown') cashierStatus = { label: '结果待确认', tone: 'processing' };
   else if (permanentSessionError) cashierStatus = { label: '会话不可用', tone: 'danger' };
-  else if (link.status !== 'active' || unsupportedFixedMethod || methodUnavailable) cashierStatus = { label: '当前不可支付', tone: 'danger' };
+  else if (link.status !== 'active' || unsupportedFixedMethod || methodUnavailable)
+    cashierStatus = { label: '当前不可支付', tone: 'danger' };
   else if (sessionToken) cashierStatus = { label: session ? '等待付款' : '恢复会话中', tone: 'processing' };
   const secureContext = globalThis.isSecureContext === true;
 
@@ -213,7 +229,9 @@ export default function PaymentLinkPublicPage() {
         <div className="payment-cashier__inner">
           <div className="payment-cashier__amount-block">
             <Typography.Text type="tertiary">支付金额</Typography.Text>
-            <div className="payment-cashier__amount">{session ? yuan(session.amount) : link ? yuan(link.amount) : EMPTY_PLACEHOLDER}</div>
+            <div className="payment-cashier__amount">
+              {session ? yuan(session.amount) : link ? yuan(link.amount) : EMPTY_PLACEHOLDER}
+            </div>
           </div>
 
           {link?.status === 'active' && (link.remainingUses != null || link.expiredAt) && (
@@ -230,7 +248,9 @@ export default function PaymentLinkPublicPage() {
             </div>
             <div>
               <dt>支付状态</dt>
-              <dd className={`payment-cashier__status payment-cashier__status--${cashierStatus.tone}`}>{cashierStatus.label}</dd>
+              <dd className={`payment-cashier__status payment-cashier__status--${cashierStatus.tone}`}>
+                {cashierStatus.label}
+              </dd>
             </div>
             <div>
               <dt>安全状态</dt>
@@ -245,28 +265,50 @@ export default function PaymentLinkPublicPage() {
 
       <section className="payment-cashier__operation" aria-live="polite">
         <div className="payment-cashier__inner">
-          <Spin spinning={linkQuery.isPending || (!!sessionToken && sessionQuery.isPending)} tip="正在加载收款信息" wrapperClassName="payment-cashier__spin">
+          <Spin
+            spinning={linkQuery.isPending || (!!sessionToken && sessionQuery.isPending)}
+            tip="正在加载收款信息"
+            wrapperClassName="payment-cashier__spin"
+          >
             <div className="payment-cashier__stage">
               {link ? (
                 session?.status === 'succeeded' ? (
                   <div className="payment-cashier__state">
-                    <CheckCircle2 className="payment-cashier__state-icon payment-cashier__state-icon--success" size={56} aria-hidden="true" />
+                    <CheckCircle2
+                      className="payment-cashier__state-icon payment-cashier__state-icon--success"
+                      size={56}
+                      aria-hidden="true"
+                    />
                     <Typography.Title heading={4}>支付成功</Typography.Title>
                     <Typography.Text type="tertiary">款项已到账，订单状态已确认</Typography.Text>
                   </div>
                 ) : permanentSessionError ? (
                   <div className="payment-cashier__state">
-                    <XCircle className="payment-cashier__state-icon payment-cashier__state-icon--danger" size={56} aria-hidden="true" />
+                    <XCircle
+                      className="payment-cashier__state-icon payment-cashier__state-icon--danger"
+                      size={56}
+                      aria-hidden="true"
+                    />
                     <Typography.Title heading={4}>支付会话不可用</Typography.Title>
                     <Typography.Text type="tertiary">会话不存在、已失效或与当前收款链接不匹配。</Typography.Text>
-                    <Button type="primary" icon={<RefreshCw size={16} />} onClick={clearSession}>重新发起支付</Button>
+                    <Button type="primary" icon={<RefreshCw size={16} />} onClick={clearSession}>
+                      重新发起支付
+                    </Button>
                   </div>
                 ) : sessionToken && !session && sessionQuery.isError ? (
                   <div className="payment-cashier__state">
-                    <XCircle className="payment-cashier__state-icon payment-cashier__state-icon--danger" size={56} aria-hidden="true" />
+                    <XCircle
+                      className="payment-cashier__state-icon payment-cashier__state-icon--danger"
+                      size={56}
+                      aria-hidden="true"
+                    />
                     <Typography.Title heading={4}>支付会话加载失败</Typography.Title>
-                    <Typography.Text type="tertiary">支付会话可能已失效或网络异常，请重试；已支付订单不会因本页刷新而丢失。</Typography.Text>
-                    <Button type="primary" icon={<RefreshCw size={16} />} onClick={() => void sessionQuery.refetch()}>重试</Button>
+                    <Typography.Text type="tertiary">
+                      支付会话可能已失效或网络异常，请重试；已支付订单不会因本页刷新而丢失。
+                    </Typography.Text>
+                    <Button type="primary" icon={<RefreshCw size={16} />} onClick={() => void sessionQuery.refetch()}>
+                      重试
+                    </Button>
                   </div>
                 ) : sessionToken && !session ? (
                   <div className="payment-cashier__state">
@@ -279,10 +321,14 @@ export default function PaymentLinkPublicPage() {
                     <Typography.Title heading={4}>
                       {link.unavailableReason === 'usage_limit'
                         ? '收款次数已用完'
-                        : link.status === 'expired' ? '收款链接已过期' : '收款链接已停用'}
+                        : link.status === 'expired'
+                          ? '收款链接已过期'
+                          : '收款链接已停用'}
                     </Typography.Title>
                     <Typography.Text type="tertiary">
-                      {link.unavailableReason === 'usage_limit' ? '该收款链接已达到使用次数上限。' : '请联系商户获取新的收款链接。'}
+                      {link.unavailableReason === 'usage_limit'
+                        ? '该收款链接已达到使用次数上限。'
+                        : '请联系商户获取新的收款链接。'}
                     </Typography.Text>
                   </div>
                 ) : unsupportedFixedMethod ? (
@@ -304,7 +350,13 @@ export default function PaymentLinkPublicPage() {
                 ) : !session ? (
                   <div className="payment-cashier__form">
                     <Typography.Title heading={5}>确认支付信息</Typography.Title>
-                    <Form getFormApi={(api) => { formApi.current = api; }} labelPosition="left" labelWidth={96}>
+                    <Form
+                      getFormApi={(api) => {
+                        formApi.current = api;
+                      }}
+                      labelPosition="left"
+                      labelWidth={96}
+                    >
                       {wechatInAppBlocked && (
                         <Banner
                           type="info"
@@ -324,34 +376,57 @@ export default function PaymentLinkPublicPage() {
                         />
                       )}
                       {link.payMethod == null ? (
-                        <Form.Select field="payMethod" label="支付方式" style={{ width: '100%' }} optionList={methodOptions} disabled={wechatInAppBlocked} rules={[{ required: true, message: '请选择支付方式' }]} />
+                        <Form.Select
+                          field="payMethod"
+                          label="支付方式"
+                          style={{ width: '100%' }}
+                          optionList={methodOptions}
+                          disabled={wechatInAppBlocked}
+                          rules={[{ required: true, message: '请选择支付方式' }]}
+                        />
                       ) : (
-                        <Form.Slot label="支付方式">{fixedMethodOption?.label ?? PAYMENT_METHOD_LABELS[link.payMethod]}</Form.Slot>
+                        <Form.Slot label="支付方式">
+                          {fixedMethodOption?.label ?? PAYMENT_METHOD_LABELS[link.payMethod]}
+                        </Form.Slot>
                       )}
                       {wechatInAppBlocked ? (
-                        <Button type="primary" block icon={<Copy size={16} />} onClick={copyPageUrl}>复制支付链接</Button>
+                        <Button type="primary" block icon={<Copy size={16} />} onClick={copyPageUrl}>
+                          复制支付链接
+                        </Button>
                       ) : (
-                        <Button type="primary" block loading={payMutation.isPending} disabled={disabled || payMutation.isPending} onClick={submitPay}>立即支付</Button>
+                        <Button
+                          type="primary"
+                          block
+                          loading={payMutation.isPending}
+                          disabled={disabled || payMutation.isPending}
+                          onClick={submitPay}
+                        >
+                          立即支付
+                        </Button>
                       )}
                     </Form>
                   </div>
                 ) : session.status === 'failed' || session.status === 'expired' ? (
                   <div className="payment-cashier__state">
-                    <XCircle className="payment-cashier__state-icon payment-cashier__state-icon--danger" size={56} aria-hidden="true" />
-                    <Typography.Title heading={4}>{session.status === 'failed' ? '支付失败' : '支付会话已过期'}</Typography.Title>
+                    <XCircle
+                      className="payment-cashier__state-icon payment-cashier__state-icon--danger"
+                      size={56}
+                      aria-hidden="true"
+                    />
+                    <Typography.Title heading={4}>
+                      {session.status === 'failed' ? '支付失败' : '支付会话已过期'}
+                    </Typography.Title>
                     {session.errorMessage && <Typography.Text type="tertiary">{session.errorMessage}</Typography.Text>}
-                    <Button
-                      type="primary"
-                      icon={<RefreshCw size={16} />}
-                      onClick={clearSession}
-                    >
+                    <Button type="primary" icon={<RefreshCw size={16} />} onClick={clearSession}>
                       重新发起支付
                     </Button>
                   </div>
                 ) : (
                   <div className="payment-cashier__paying">
                     <Typography.Title heading={5}>请完成支付</Typography.Title>
-                    <div className="payment-cashier__countdown">{countdown ? `剩余 ${countdown}` : '正在确认订单状态'}</div>
+                    <div className="payment-cashier__countdown">
+                      {countdown ? `剩余 ${countdown}` : '正在确认订单状态'}
+                    </div>
                     {payResult?.codeUrl && (
                       <>
                         <div className="payment-cashier__qr-frame">
@@ -361,7 +436,13 @@ export default function PaymentLinkPublicPage() {
                       </>
                     )}
                     {payResult?.payUrl && (
-                      <Button type="primary" icon={<ExternalLink size={16} />} onClick={() => window.open(payResult.payUrl, '_blank', 'noopener')}>打开支付页</Button>
+                      <Button
+                        type="primary"
+                        icon={<ExternalLink size={16} />}
+                        onClick={() => window.open(payResult.payUrl, '_blank', 'noopener')}
+                      >
+                        打开支付页
+                      </Button>
                     )}
                     {payResult?.appOrderStr && (
                       <Typography.Paragraph copyable className="payment-cashier__app-order">
@@ -387,7 +468,9 @@ export default function PaymentLinkPublicPage() {
                   <XCircle className="payment-cashier__state-icon" size={56} aria-hidden="true" />
                   <Typography.Title heading={4}>收款链接加载失败</Typography.Title>
                   <Typography.Text type="tertiary">链接可能已失效或网络异常，请确认链接后重试。</Typography.Text>
-                  <Button type="primary" icon={<RefreshCw size={16} />} onClick={() => void linkQuery.refetch()}>重试</Button>
+                  <Button type="primary" icon={<RefreshCw size={16} />} onClick={() => void linkQuery.refetch()}>
+                    重试
+                  </Button>
                 </div>
               ) : (
                 <div className="payment-cashier__state">

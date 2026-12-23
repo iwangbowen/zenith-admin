@@ -24,7 +24,15 @@ export const tagService = defineCrudService(tagContract, {
   }),
 });
 
-export const { list: listTags, get: getTag, ensure: ensureTagExists, create: createTag, update: updateTag, remove: deleteTag, removeMany: batchDeleteTags } = tagService;
+export const {
+  list: listTags,
+  get: getTag,
+  ensure: ensureTagExists,
+  create: createTag,
+  update: updateTag,
+  remove: deleteTag,
+  removeMany: batchDeleteTags,
+} = tagService;
 
 // ─── 获取所有分组（用于下拉选项） ──────────────────────────────────────────────
 

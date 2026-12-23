@@ -35,11 +35,19 @@ function invalidateChannelCollections(qc: QueryClient) {
 }
 
 export function usePaymentChannelList(params: PaymentChannelListParams, enabled = true) {
-  return useApiQuery(paymentChannelContract.channels, { query: params }, { placeholderData: keepPreviousData, enabled });
+  return useApiQuery(
+    paymentChannelContract.channels,
+    { query: params },
+    { placeholderData: keepPreviousData, enabled },
+  );
 }
 
 export function usePaymentChannelDetail(id: number | undefined, enabled = true) {
-  return useApiQuery(paymentChannelContract.channelDetail, { params: { id: id ?? 0 } }, { enabled: enabled && id !== undefined });
+  return useApiQuery(
+    paymentChannelContract.channelDetail,
+    { params: { id: id ?? 0 } },
+    { enabled: enabled && id !== undefined },
+  );
 }
 
 export function usePaymentChannelDiagnostics(id: number | undefined) {

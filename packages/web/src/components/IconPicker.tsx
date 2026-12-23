@@ -111,13 +111,8 @@ export default function IconPicker({ value, onChange, style }: Readonly<IconPick
       position="bottomLeft"
       showArrow={false}
     >
-      <div
-        className={`icon-picker-trigger ${visible ? 'icon-picker-trigger--open' : ''}`}
-        style={style}
-      >
-        <span className="icon-picker-preview">
-          {value ? renderLucideIcon(value, 16) : null}
-        </span>
+      <div className={`icon-picker-trigger ${visible ? 'icon-picker-trigger--open' : ''}`} style={style}>
+        <span className="icon-picker-preview">{value ? renderLucideIcon(value, 16) : null}</span>
         <span className={`icon-picker-label ${value ? '' : 'icon-picker-label--placeholder'}`}>
           {value || '点击选择图标'}
         </span>

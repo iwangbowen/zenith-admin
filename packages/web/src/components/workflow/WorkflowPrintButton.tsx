@@ -24,7 +24,10 @@ function printPdfBlob(blob: Blob): void {
   };
   iframe.onload = () => {
     const cw = iframe.contentWindow;
-    if (!cw) { cleanup(); return; }
+    if (!cw) {
+      cleanup();
+      return;
+    }
     cw.addEventListener('afterprint', cleanup, { once: true });
     // 部分浏览器不触发 afterprint（取消对话框），兜底延时回收
     setTimeout(cleanup, 60_000);
@@ -46,23 +49,33 @@ interface WorkflowPrintButtonProps {
   readonly source?: 'auto' | 'archive' | 'live';
 }
 
-export default function WorkflowPrintButton({ instanceId, templateId, size = 'small', theme = 'borderless', children, source: initialSource }: WorkflowPrintButtonProps) {
+export default function WorkflowPrintButton({
+  instanceId,
+  templateId,
+  size = 'small',
+  theme = 'borderless',
+  children,
+  source: initialSource,
+}: WorkflowPrintButtonProps) {
   const [loading, setLoading] = useState(false);
   const [pdf, setPdf] = useState<WorkflowInstancePrintPdf | null>(null);
   const [fullscreen, setFullscreen] = useState(false);
   // embedpdf 按 file 引用重新加载文档：同一份 PDF 只构造一次 File，避免每次渲染重开文档
   const file = useMemo(() => (pdf ? new File([pdf.blob], pdf.filename, { type: 'application/pdf' }) : null), [pdf]);
 
-  const open = useCallback(async (source: 'auto' | 'archive' | 'live' | undefined = initialSource) => {
-    setLoading(true);
-    try {
-      setPdf(await fetchWorkflowInstancePrintPdf(instanceId, { templateId, source }));
-    } catch (err) {
-      Toast.error(err instanceof Error ? err.message : '审批单生成失败');
-    } finally {
-      setLoading(false);
-    }
-  }, [instanceId, templateId, initialSource]);
+  const open = useCallback(
+    async (source: 'auto' | 'archive' | 'live' | undefined = initialSource) => {
+      setLoading(true);
+      try {
+        setPdf(await fetchWorkflowInstancePrintPdf(instanceId, { templateId, source }));
+      } catch (err) {
+        Toast.error(err instanceof Error ? err.message : '审批单生成失败');
+      } finally {
+        setLoading(false);
+      }
+    },
+    [instanceId, templateId, initialSource],
+  );
 
   const close = useCallback(() => {
     setPdf(null);
@@ -88,11 +101,11 @@ export default function WorkflowPrintButton({ instanceId, templateId, size = 'sm
           keepDOM={false}
         >
           <Suspense
-            fallback={(
+            fallback={
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '100%' }}>
                 <Spin size="large" tip="加载预览组件..." />
               </div>
-            )}
+            }
           >
             <PDFPreviewPanel
               file={file}
@@ -100,20 +113,44 @@ export default function WorkflowPrintButton({ instanceId, templateId, size = 'sm
               fullscreen={fullscreen}
               onToggleFullscreen={() => setFullscreen((v) => !v)}
               style={{ width: '100%', borderLeft: 'none' }}
-              actions={(
+              actions={
                 <>
                   {pdf.source === 'archive' ? (
                     <>
                       <Tooltip content="流程办结时系统生成并固化的 PDF 存证，内容不随模板或数据变化">
-                        <Tag color="green" prefixIcon={<ShieldCheck size={12} />}>归档原件</Tag>
+                        <Tag color="green" prefixIcon={<ShieldCheck size={12} />}>
+                          归档原件
+                        </Tag>
                       </Tooltip>
-                      <Button theme="borderless" size="small" icon={<RefreshCw size={14} />} loading={loading} onClick={() => void open('live')}>按当前版式重新生成</Button>
+                      <Button
+                        theme="borderless"
+                        size="small"
+                        icon={<RefreshCw size={14} />}
+                        loading={loading}
+                        onClick={() => void open('live')}
+                      >
+                        按当前版式重新生成
+                      </Button>
                     </>
                   ) : null}
-                  <Button theme="solid" size="small" icon={<Printer size={14} />} onClick={() => printPdfBlob(pdf.blob)}>打印</Button>
-                  <Button theme="light" size="small" icon={<Download size={14} />} onClick={() => downloadBlob(pdf.blob, pdf.filename)}>下载 PDF</Button>
+                  <Button
+                    theme="solid"
+                    size="small"
+                    icon={<Printer size={14} />}
+                    onClick={() => printPdfBlob(pdf.blob)}
+                  >
+                    打印
+                  </Button>
+                  <Button
+                    theme="light"
+                    size="small"
+                    icon={<Download size={14} />}
+                    onClick={() => downloadBlob(pdf.blob, pdf.filename)}
+                  >
+                    下载 PDF
+                  </Button>
                 </>
-              )}
+              }
             />
           </Suspense>
         </Modal>

@@ -22,8 +22,9 @@ const THEME_DEFAULTS: ThemePrefs = {
 
 function persistThemePrefs(partial: Partial<ThemePrefs>) {
   const cached = readPreferenceCache();
-  const permitted = Object.fromEntries(Object.entries(partial).filter(([key]) =>
-    canOverridePreference(key as keyof ThemePrefs, cached.policy)));
+  const permitted = Object.fromEntries(
+    Object.entries(partial).filter(([key]) => canOverridePreference(key as keyof ThemePrefs, cached.policy)),
+  );
   writePreferenceCache(cached.policy, { ...cached.overrides, ...permitted });
 }
 
@@ -35,15 +36,26 @@ export function ThemeProvider({ children }: Readonly<{ children: ReactNode }>) {
   const [initial] = useState(readCachedPreferences);
   const [localThemeColor, setLocalThemeColor] = useState<string>(initial.themeColor);
   const themeColor = serverSyncedPreferences?.themeColor ?? localThemeColor;
-  const themeTransitionAnimation = serverSyncedPreferences?.themeTransitionAnimation ?? initial.themeTransitionAnimation;
-  const { mode, setThemeMode: setThemeModeInternal } = useTheme(serverSyncedPreferences?.colorMode ?? initial.colorMode);
+  const themeTransitionAnimation =
+    serverSyncedPreferences?.themeTransitionAnimation ?? initial.themeTransitionAnimation;
+  const { mode, setThemeMode: setThemeModeInternal } = useTheme(
+    serverSyncedPreferences?.colorMode ?? initial.colorMode,
+  );
 
   const prefersDark = usePrefersDark();
-  const scheduleConfig = useMemo(() => ({
-    scheduledDarkMode: serverSyncedPreferences?.scheduledDarkMode ?? initial.scheduledDarkMode,
-    scheduledDarkStart: serverSyncedPreferences?.scheduledDarkStart ?? initial.scheduledDarkStart,
-    scheduledDarkEnd: serverSyncedPreferences?.scheduledDarkEnd ?? initial.scheduledDarkEnd,
-  }), [serverSyncedPreferences?.scheduledDarkMode, serverSyncedPreferences?.scheduledDarkStart, serverSyncedPreferences?.scheduledDarkEnd, initial]);
+  const scheduleConfig = useMemo(
+    () => ({
+      scheduledDarkMode: serverSyncedPreferences?.scheduledDarkMode ?? initial.scheduledDarkMode,
+      scheduledDarkStart: serverSyncedPreferences?.scheduledDarkStart ?? initial.scheduledDarkStart,
+      scheduledDarkEnd: serverSyncedPreferences?.scheduledDarkEnd ?? initial.scheduledDarkEnd,
+    }),
+    [
+      serverSyncedPreferences?.scheduledDarkMode,
+      serverSyncedPreferences?.scheduledDarkStart,
+      serverSyncedPreferences?.scheduledDarkEnd,
+      initial,
+    ],
+  );
   // 定时器一次打到下一个窗口边界；触发后重渲染，解析与下一次调度随之更新
   const [scheduleTick, setScheduleTick] = useState(0);
   useEffect(() => {
@@ -52,14 +64,11 @@ export function ThemeProvider({ children }: Readonly<{ children: ReactNode }>) {
     const timer = setTimeout(() => setScheduleTick((tick) => tick + 1), wait);
     return () => clearTimeout(timer);
   }, [scheduleConfig, scheduleTick]);
-  const scheduleDark = useMemo(
-    () => {
-      // 仅为订阅定时 tick 而读取，解析只依赖配置与当前时刻
-      void scheduleTick;
-      return isScheduledDarkNow(scheduleConfig);
-    },
-    [scheduleConfig, scheduleTick],
-  );
+  const scheduleDark = useMemo(() => {
+    // 仅为订阅定时 tick 而读取，解析只依赖配置与当前时刻
+    void scheduleTick;
+    return isScheduledDarkNow(scheduleConfig);
+  }, [scheduleConfig, scheduleTick]);
   const isDark = scheduleDark || mode === 'dark' || (mode === 'system' && prefersDark);
 
   useEffect(() => {
@@ -73,34 +82,51 @@ export function ThemeProvider({ children }: Readonly<{ children: ReactNode }>) {
     applyThemeFavicon(getThemeColorVars(themeColor, isDark).primary);
   }, [themeColor, isDark]);
 
-  const setThemeMode = useCallback((nextMode: ThemeMode) => {
-    if (canChangePreference && !canChangePreference('colorMode')) return;
-    const nextIsDark = scheduleDark || nextMode === 'dark' || (nextMode === 'system' && prefersDark);
-    const persist = () => {
-      if (syncPreferences) syncPreferences({ colorMode: nextMode });
-      else persistThemePrefs({ colorMode: nextMode });
-    };
-    // 只将主题 DOM 与控制器更新放进快照，偏好同步延后以避免大表格重渲染打断动画。
-    withThemeTransition(
-      nextIsDark === isDark ? 'none' : themeTransitionAnimation,
-      () => {
-        applyThemeToDom(nextMode, prefersDark, scheduleDark);
-        applyThemeColor(themeColor, nextIsDark);
-        flushSync(() => setThemeModeInternal(nextMode));
-      },
-      () => { startTransition(persist); },
-    );
-  }, [setThemeModeInternal, syncPreferences, prefersDark, isDark, scheduleDark, themeColor, themeTransitionAnimation, canChangePreference]);
+  const setThemeMode = useCallback(
+    (nextMode: ThemeMode) => {
+      if (canChangePreference && !canChangePreference('colorMode')) return;
+      const nextIsDark = scheduleDark || nextMode === 'dark' || (nextMode === 'system' && prefersDark);
+      const persist = () => {
+        if (syncPreferences) syncPreferences({ colorMode: nextMode });
+        else persistThemePrefs({ colorMode: nextMode });
+      };
+      // 只将主题 DOM 与控制器更新放进快照，偏好同步延后以避免大表格重渲染打断动画。
+      withThemeTransition(
+        nextIsDark === isDark ? 'none' : themeTransitionAnimation,
+        () => {
+          applyThemeToDom(nextMode, prefersDark, scheduleDark);
+          applyThemeColor(themeColor, nextIsDark);
+          flushSync(() => setThemeModeInternal(nextMode));
+        },
+        () => {
+          startTransition(persist);
+        },
+      );
+    },
+    [
+      setThemeModeInternal,
+      syncPreferences,
+      prefersDark,
+      isDark,
+      scheduleDark,
+      themeColor,
+      themeTransitionAnimation,
+      canChangePreference,
+    ],
+  );
 
-  const updateThemeColor = useCallback((nextColor: string) => {
-    if (canChangePreference && !canChangePreference('themeColor')) return;
-    setLocalThemeColor(nextColor);
-    if (syncPreferences) {
-      syncPreferences({ themeColor: nextColor });
-      return;
-    }
-    persistThemePrefs({ themeColor: nextColor });
-  }, [syncPreferences, canChangePreference]);
+  const updateThemeColor = useCallback(
+    (nextColor: string) => {
+      if (canChangePreference && !canChangePreference('themeColor')) return;
+      setLocalThemeColor(nextColor);
+      if (syncPreferences) {
+        syncPreferences({ themeColor: nextColor });
+        return;
+      }
+      persistThemePrefs({ themeColor: nextColor });
+    },
+    [syncPreferences, canChangePreference],
+  );
 
   const cycleTheme = useCallback(() => {
     const order: ThemeMode[] = ['light', 'dark', 'system'];
@@ -118,19 +144,18 @@ export function ThemeProvider({ children }: Readonly<{ children: ReactNode }>) {
     persistThemePrefs(THEME_DEFAULTS);
   }, [setThemeModeInternal, preferencesContext]);
 
-  const value = useMemo<ThemeControllerValue>(() => ({
-    mode,
-    themeColor,
-    isDark,
-    setThemeMode,
-    setThemeColor: updateThemeColor,
-    cycleTheme,
-    resetTheme,
-  }), [mode, themeColor, isDark, setThemeMode, updateThemeColor, cycleTheme, resetTheme]);
-
-  return (
-    <ThemeControllerContext.Provider value={value}>
-      {children}
-    </ThemeControllerContext.Provider>
+  const value = useMemo<ThemeControllerValue>(
+    () => ({
+      mode,
+      themeColor,
+      isDark,
+      setThemeMode,
+      setThemeColor: updateThemeColor,
+      cycleTheme,
+      resetTheme,
+    }),
+    [mode, themeColor, isDark, setThemeMode, updateThemeColor, cycleTheme, resetTheme],
   );
+
+  return <ThemeControllerContext.Provider value={value}>{children}</ThemeControllerContext.Provider>;
 }

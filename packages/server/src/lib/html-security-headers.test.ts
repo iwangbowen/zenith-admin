@@ -7,8 +7,9 @@ const sha = (s: string) => `'sha256-${createHash('sha256').update(s, 'utf8').dig
 
 describe('html-security-headers（M7）', () => {
   it('收集无 src 的可执行内联脚本哈希，忽略外部脚本、空脚本与数据块（JSON-LD 等）', () => {
-    const html = '<script>alert(1)</script><script src="/a.js"></script><script type="application/ld+json">{"a":1}</script><script></script>'
-      + '<script type="module">m()</script><script type="text/javascript">j()</script><script type="text/template"><p>x</p></script>';
+    const html =
+      '<script>alert(1)</script><script src="/a.js"></script><script type="application/ld+json">{"a":1}</script><script></script>' +
+      '<script type="module">m()</script><script type="text/javascript">j()</script><script type="text/template"><p>x</p></script>';
     expect(collectInlineScriptHashes(html)).toEqual([sha('alert(1)'), sha('m()'), sha('j()')]);
   });
 
@@ -33,7 +34,9 @@ describe('html-security-headers（M7）', () => {
     app.use('*', htmlSecurityHeadersMiddleware);
     app.get('/page', (c) => c.html('<html><script>run()</script><body>hi</body></html>'));
     app.get('/json', (c) => c.json({ ok: true }));
-    app.get('/custom', (c) => c.newResponse('<p>x</p>', 200, { 'Content-Type': 'text/html', 'Content-Security-Policy': "default-src 'none'" }));
+    app.get('/custom', (c) =>
+      c.newResponse('<p>x</p>', 200, { 'Content-Type': 'text/html', 'Content-Security-Policy': "default-src 'none'" }),
+    );
 
     const page = await app.request('/page');
     expect(page.headers.get('content-security-policy')).toContain(sha('run()'));

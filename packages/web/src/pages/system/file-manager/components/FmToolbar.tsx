@@ -2,8 +2,23 @@
 import React from 'react';
 import { Breadcrumb, Button, Input, Popconfirm, Space, Tooltip } from '@douyinfe/semi-ui';
 import {
-  Archive, ChevronLeft, ChevronRight, Copy, Download, Eye, EyeOff, FilePlus, FolderPlus, FolderUp,
-  PencilLine, RotateCcw, Scissors, Search, Star, Trash2, Upload as UploadIcon,
+  Archive,
+  ChevronLeft,
+  ChevronRight,
+  Copy,
+  Download,
+  Eye,
+  EyeOff,
+  FilePlus,
+  FolderPlus,
+  FolderUp,
+  PencilLine,
+  RotateCcw,
+  Scissors,
+  Search,
+  Star,
+  Trash2,
+  Upload as UploadIcon,
 } from 'lucide-react';
 import type { ClipOp, ViewMode } from '../types';
 import { FileViewModeToggle } from '@/components/file-views';
@@ -41,22 +56,67 @@ interface FmToolbarActionsProps {
 }
 
 export function FmToolbarActions({
-  keyword, onKeywordChange, searchKw, onSearchKwChange, onRunSearch, loading, onRefresh,
-  onNewDir, onNewFile, onUploadFiles, onUploadDir, isBookmarked, onToggleBookmark,
-  clipboard, pasteLoading, onPaste, selectedCount, onBatchDownload, onBatchCopy, onBatchCut,
-  onBatchCompress, onBatchDelete, deleteLoading, showHidden, onToggleHidden, viewMode, onViewModeChange,
+  keyword,
+  onKeywordChange,
+  searchKw,
+  onSearchKwChange,
+  onRunSearch,
+  loading,
+  onRefresh,
+  onNewDir,
+  onNewFile,
+  onUploadFiles,
+  onUploadDir,
+  isBookmarked,
+  onToggleBookmark,
+  clipboard,
+  pasteLoading,
+  onPaste,
+  selectedCount,
+  onBatchDownload,
+  onBatchCopy,
+  onBatchCut,
+  onBatchCompress,
+  onBatchDelete,
+  deleteLoading,
+  showHidden,
+  onToggleHidden,
+  viewMode,
+  onViewModeChange,
   previewToggle,
 }: Readonly<FmToolbarActionsProps>) {
   return (
     <Space className="fm-toolbar__actions" spacing={6} style={{ flexShrink: 0 }}>
       {selectedCount > 0 ? (
         <>
-          <Button size="small" theme="borderless" type="tertiary" icon={<Download size={13} />} onClick={onBatchDownload}>下载</Button>
-          <Button size="small" theme="borderless" type="tertiary" icon={<Copy size={13} />} onClick={onBatchCopy}>复制</Button>
-          <Button size="small" theme="borderless" type="tertiary" icon={<Scissors size={13} />} onClick={onBatchCut}>剪切</Button>
-          <Button size="small" theme="borderless" type="tertiary" icon={<Archive size={13} />} onClick={onBatchCompress}>压缩</Button>
+          <Button
+            size="small"
+            theme="borderless"
+            type="tertiary"
+            icon={<Download size={13} />}
+            onClick={onBatchDownload}
+          >
+            下载
+          </Button>
+          <Button size="small" theme="borderless" type="tertiary" icon={<Copy size={13} />} onClick={onBatchCopy}>
+            复制
+          </Button>
+          <Button size="small" theme="borderless" type="tertiary" icon={<Scissors size={13} />} onClick={onBatchCut}>
+            剪切
+          </Button>
+          <Button
+            size="small"
+            theme="borderless"
+            type="tertiary"
+            icon={<Archive size={13} />}
+            onClick={onBatchCompress}
+          >
+            压缩
+          </Button>
           <Popconfirm title={`确定删除选中的 ${selectedCount} 项吗？`} okType="danger" onConfirm={onBatchDelete}>
-            <Button size="small" theme="borderless" type="danger" icon={<Trash2 size={13} />} loading={deleteLoading}>删除</Button>
+            <Button size="small" theme="borderless" type="danger" icon={<Trash2 size={13} />} loading={deleteLoading}>
+              删除
+            </Button>
           </Popconfirm>
         </>
       ) : (
@@ -81,19 +141,44 @@ export function FmToolbarActions({
             style={{ width: 150 }}
           />
           <Tooltip content="刷新">
-            <Button size="small" theme="borderless" type="tertiary" icon={<RotateCcw size={13} />} loading={loading} onClick={onRefresh} />
+            <Button
+              size="small"
+              theme="borderless"
+              type="tertiary"
+              icon={<RotateCcw size={13} />}
+              loading={loading}
+              onClick={onRefresh}
+            />
           </Tooltip>
           <Tooltip content="新建文件夹">
-            <Button size="small" theme="borderless" type="tertiary" icon={<FolderPlus size={13} />} onClick={onNewDir} />
+            <Button
+              size="small"
+              theme="borderless"
+              type="tertiary"
+              icon={<FolderPlus size={13} />}
+              onClick={onNewDir}
+            />
           </Tooltip>
           <Tooltip content="新建文件">
             <Button size="small" theme="borderless" type="tertiary" icon={<FilePlus size={13} />} onClick={onNewFile} />
           </Tooltip>
           <Tooltip content="上传文件">
-            <Button size="small" theme="borderless" type="tertiary" icon={<UploadIcon size={13} />} onClick={onUploadFiles} />
+            <Button
+              size="small"
+              theme="borderless"
+              type="tertiary"
+              icon={<UploadIcon size={13} />}
+              onClick={onUploadFiles}
+            />
           </Tooltip>
           <Tooltip content="上传文件夹">
-            <Button size="small" theme="borderless" type="tertiary" icon={<FolderUp size={13} />} onClick={onUploadDir} />
+            <Button
+              size="small"
+              theme="borderless"
+              type="tertiary"
+              icon={<FolderUp size={13} />}
+              onClick={onUploadDir}
+            />
           </Tooltip>
           <Tooltip content={isBookmarked ? '取消收藏当前目录' : '收藏当前目录'}>
             <Button
@@ -150,17 +235,41 @@ interface FmToolbarNavProps {
 }
 
 export function FmToolbarNav({
-  canBack, canForward, onBack, onForward, pathEditing, pathDraft, onPathDraftChange,
-  onPathEditingChange, onStartPathEdit, currentPath, breadcrumbs, onNavigate,
+  canBack,
+  canForward,
+  onBack,
+  onForward,
+  pathEditing,
+  pathDraft,
+  onPathDraftChange,
+  onPathEditingChange,
+  onStartPathEdit,
+  currentPath,
+  breadcrumbs,
+  onNavigate,
 }: Readonly<FmToolbarNavProps>) {
   const pathEditKey = useHotkeyLabel('fileManager.pathEdit');
   return (
     <div className="fm-toolbar__nav">
       <Tooltip content="后退">
-        <Button size="small" theme="borderless" type="tertiary" icon={<ChevronLeft size={14} />} disabled={!canBack} onClick={onBack} />
+        <Button
+          size="small"
+          theme="borderless"
+          type="tertiary"
+          icon={<ChevronLeft size={14} />}
+          disabled={!canBack}
+          onClick={onBack}
+        />
       </Tooltip>
       <Tooltip content="前进">
-        <Button size="small" theme="borderless" type="tertiary" icon={<ChevronRight size={14} />} disabled={!canForward} onClick={onForward} />
+        <Button
+          size="small"
+          theme="borderless"
+          type="tertiary"
+          icon={<ChevronRight size={14} />}
+          disabled={!canForward}
+          onClick={onForward}
+        />
       </Tooltip>
       {pathEditing ? (
         <Input
@@ -176,7 +285,12 @@ export function FmToolbarNav({
             if (p && p !== currentPath) onNavigate(p);
           }}
           onBlur={() => onPathEditingChange(false)}
-          onKeyDown={(e: React.KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); onPathEditingChange(false); } }}
+          onKeyDown={(e: React.KeyboardEvent) => {
+            if (e.key === 'Escape') {
+              e.stopPropagation();
+              onPathEditingChange(false);
+            }
+          }}
         />
       ) : (
         <>
@@ -185,7 +299,10 @@ export function FmToolbarNav({
               <Breadcrumb.Item
                 key={seg.path}
                 onClick={i < breadcrumbs.length - 1 ? () => onNavigate(seg.path) : undefined}
-                style={{ cursor: i < breadcrumbs.length - 1 ? 'pointer' : 'default', color: i < breadcrumbs.length - 1 ? 'var(--semi-color-primary)' : undefined }}
+                style={{
+                  cursor: i < breadcrumbs.length - 1 ? 'pointer' : 'default',
+                  color: i < breadcrumbs.length - 1 ? 'var(--semi-color-primary)' : undefined,
+                }}
               >
                 {seg.label}
               </Breadcrumb.Item>

@@ -60,7 +60,9 @@ export default function CheckinRulesPage() {
 
   const operationColumn = useCrudOperationColumn<CheckinRule>({
     permission: 'member:checkin:rule',
-    edit: (record) => { ruleModal.openEdit(record); },
+    edit: (record) => {
+      ruleModal.openEdit(record);
+    },
     remove: (record) => deleteRuleMutation.mutateAsync({ params: { id: record.id } }),
     title: (record) => `确认删除第 ${record.dayNumber} 天规则？`,
     content: '删除后该连续天数的奖励配置将失效。',
@@ -78,45 +80,64 @@ export default function CheckinRulesPage() {
   ];
 
   const renderRefreshButton = () => (
-    <RefreshButton onClick={() => void queryClient.invalidateQueries({ queryKey: memberAdminKeys.checkinRules })} loading={listQuery.isFetching} />
+    <RefreshButton
+      onClick={() => void queryClient.invalidateQueries({ queryKey: memberAdminKeys.checkinRules })}
+      loading={listQuery.isFetching}
+    />
   );
 
-  const renderSettingsButton = () => hasPermission('member:checkin:setting:update') ? (
-    <Button type="tertiary" icon={<Settings size={14} />} onClick={openSettings}>
-      签到设置
-    </Button>
-  ) : null;
+  const renderSettingsButton = () =>
+    hasPermission('member:checkin:setting:update') ? (
+      <Button type="tertiary" icon={<Settings size={14} />} onClick={openSettings}>
+        签到设置
+      </Button>
+    ) : null;
 
   const createButton = <CreateButton permission="member:checkin:rule:create" onClick={ruleModal.openCreate} />;
 
   return (
     <div className="page-container">
       <SearchToolbar
-        primary={(
+        primary={
           <>
             {renderRefreshButton()}
             {renderSettingsButton()}
             {createButton}
           </>
-        )}
-        mobilePrimary={(
+        }
+        mobilePrimary={
           <>
             {renderRefreshButton()}
             {createButton}
           </>
-        )}
+        }
         mobileActions={renderSettingsButton()}
       />
 
-      <ConfigurableTable<CheckinRule>
-        columns={columns}
-        {...listTableProps(listQuery, { empty: '暂无签到规则' })}
-      />
+      <ConfigurableTable<CheckinRule> columns={columns} {...listTableProps(listQuery, { empty: '暂无签到规则' })} />
 
       <EditFormModal modal={ruleModal} width={520}>
-        <Form.InputNumber field="dayNumber" label="天数" min={1} style={{ width: '100%' }} rules={[{ required: true, message: '请输入天数' }]} />
-        <Form.InputNumber field="points" label="积分奖励" min={0} style={{ width: '100%' }} rules={[{ required: true, message: '请输入积分奖励' }]} />
-        <Form.InputNumber field="experience" label="经验奖励" min={0} style={{ width: '100%' }} rules={[{ required: true, message: '请输入经验奖励' }]} />
+        <Form.InputNumber
+          field="dayNumber"
+          label="天数"
+          min={1}
+          style={{ width: '100%' }}
+          rules={[{ required: true, message: '请输入天数' }]}
+        />
+        <Form.InputNumber
+          field="points"
+          label="积分奖励"
+          min={0}
+          style={{ width: '100%' }}
+          rules={[{ required: true, message: '请输入积分奖励' }]}
+        />
+        <Form.InputNumber
+          field="experience"
+          label="经验奖励"
+          min={0}
+          style={{ width: '100%' }}
+          rules={[{ required: true, message: '请输入经验奖励' }]}
+        />
         <Form.TextArea field="remark" label="备注" maxCount={256} placeholder="请输入备注" />
       </EditFormModal>
 
@@ -130,14 +151,35 @@ export default function CheckinRulesPage() {
       >
         <Form
           key={settings?.updatedAt ?? 'settings'}
-          getFormApi={(api) => { settingsFormApi.current = api; }}
+          getFormApi={(api) => {
+            settingsFormApi.current = api;
+          }}
           initValues={settings ?? { makeupEnabled: false, makeupCostPoints: 20, makeupMaxDays: 7 }}
           labelPosition="left"
           labelWidth={140}
         >
-          <Form.Switch field="makeupEnabled" label="允许会员自助补签" extraText="开启后会员可在前台对漏签日期自助补签；关闭时仅后台可代为补签" />
-          <Form.InputNumber field="makeupCostPoints" label="补签消耗积分" min={0} style={{ width: '100%' }} extraText="会员每自助补签 1 天需消耗的积分，0 表示免费补签" rules={[{ required: true, message: '请输入补签消耗积分' }]} />
-          <Form.InputNumber field="makeupMaxDays" label="可回溯天数" min={1} max={366} style={{ width: '100%' }} extraText="最多允许补签多少天前的漏签日期" rules={[{ required: true, message: '请输入可回溯天数' }]} />
+          <Form.Switch
+            field="makeupEnabled"
+            label="允许会员自助补签"
+            extraText="开启后会员可在前台对漏签日期自助补签；关闭时仅后台可代为补签"
+          />
+          <Form.InputNumber
+            field="makeupCostPoints"
+            label="补签消耗积分"
+            min={0}
+            style={{ width: '100%' }}
+            extraText="会员每自助补签 1 天需消耗的积分，0 表示免费补签"
+            rules={[{ required: true, message: '请输入补签消耗积分' }]}
+          />
+          <Form.InputNumber
+            field="makeupMaxDays"
+            label="可回溯天数"
+            min={1}
+            max={366}
+            style={{ width: '100%' }}
+            extraText="最多允许补签多少天前的漏签日期"
+            rules={[{ required: true, message: '请输入可回溯天数' }]}
+          />
         </Form>
       </AppModal>
     </div>

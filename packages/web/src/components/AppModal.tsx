@@ -98,12 +98,7 @@ export function AppModal({
             {fullscreen ? <Minimize size={15} /> : <Maximize size={15} />}
           </button>
         )}
-        <button
-          type="button"
-          className="app-modal-icon-btn"
-          aria-label="关闭"
-          onClick={(e) => onCancel?.(e)}
-        >
+        <button type="button" className="app-modal-icon-btn" aria-label="关闭" onClick={(e) => onCancel?.(e)}>
           <X size={15} />
         </button>
       </div>

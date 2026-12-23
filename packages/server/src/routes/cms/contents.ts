@@ -7,16 +7,47 @@ import { okBody, validationHook } from '../../lib/openapi-schemas';
 import { mountCrud, orderRoutes } from '../_crud';
 import { lazyService } from '../../lib/lazy-service';
 
-const { listCmsContents, getCmsContentCalendar, getCmsContent, createCmsContent, updateCmsContent, submitCmsContent, publishCmsContent, rejectCmsContent, offlineCmsContent, recycleCmsContents, restoreCmsContents, purgeCmsContents, restoreCmsContentToVersion, batchMoveCmsContents, batchSetCmsContentFlags, batchAddCmsContentTags, batchTransitionCmsContents, duplicateCmsContent, distributeCmsContents, archiveCmsContents, unarchiveCmsContents, checkCmsContentTitle } = lazyService(() => import('../../services/cms/cms-contents.service'));
-const { listContentVersions, diffContentVersion, getContentVersion } = lazyService(() => import('../../services/cms/cms-versions.service'));
+const {
+  listCmsContents,
+  getCmsContentCalendar,
+  getCmsContent,
+  createCmsContent,
+  updateCmsContent,
+  submitCmsContent,
+  publishCmsContent,
+  rejectCmsContent,
+  offlineCmsContent,
+  recycleCmsContents,
+  restoreCmsContents,
+  purgeCmsContents,
+  restoreCmsContentToVersion,
+  batchMoveCmsContents,
+  batchSetCmsContentFlags,
+  batchAddCmsContentTags,
+  batchTransitionCmsContents,
+  duplicateCmsContent,
+  distributeCmsContents,
+  archiveCmsContents,
+  unarchiveCmsContents,
+  checkCmsContentTitle,
+} = lazyService(() => import('../../services/cms/cms-contents.service'));
+const { listContentVersions, diffContentVersion, getContentVersion } = lazyService(
+  () => import('../../services/cms/cms-versions.service'),
+);
 const { listContentOpLogs } = lazyService(() => import('../../services/cms/cms-content-op-logs.service'));
 const { checkCmsText } = lazyService(() => import('../../services/cms/cms-word-check.service'));
-const { acquireContentEditLock, releaseContentEditLock } = lazyService(() => import('../../services/cms/cms-edit-lock.service'));
-const { createContentPreviewLink, revokeCmsContentPreview } = lazyService(() => import('../../services/cms/cms-preview.service'));
+const { acquireContentEditLock, releaseContentEditLock } = lazyService(
+  () => import('../../services/cms/cms-edit-lock.service'),
+);
+const { createContentPreviewLink, revokeCmsContentPreview } = lazyService(
+  () => import('../../services/cms/cms-preview.service'),
+);
 const { lockCmsContent, unlockCmsContent } = lazyService(() => import('../../services/cms/cms-content-lock.service'));
 const { describeCmsLink } = lazyService(() => import('../../services/cms/cms-link.service'));
 const { ensureCmsSiteExists, assertSiteAccess } = lazyService(() => import('../../services/cms/cms-sites.service'));
-const { previewCmsContentWorkflow, getCmsContentWorkflowContext } = lazyService(() => import('../../services/cms/cms-workflow.service'));
+const { previewCmsContentWorkflow, getCmsContentWorkflowContext } = lazyService(
+  () => import('../../services/cms/cms-workflow.service'),
+);
 const { getCmsContentForApproval } = lazyService(() => import('../../services/cms/cms-contents-query.service'));
 const { approveCmsContentForRelease } = lazyService(() => import('../../services/cms/cms-contents-write.service'));
 
@@ -26,10 +57,12 @@ const workflowPreviewRoute = defineContractRoute(cmsContentContract.workflowPrev
   handler: async (c) => c.json(okBody(await previewCmsContentWorkflow(c.req.valid('json'))), 200),
 });
 const workflowContextRoute = defineContractRoute(cmsContentContract.workflowContext, {
-  handler: async (c) => c.json(okBody(await getCmsContentWorkflowContext(c.req.valid('param').id, c.req.valid('query').instanceId)), 200),
+  handler: async (c) =>
+    c.json(okBody(await getCmsContentWorkflowContext(c.req.valid('param').id, c.req.valid('query').instanceId)), 200),
 });
 const approvalDetailRoute = defineContractRoute(cmsContentContract.approvalDetail, {
-  handler: async (c) => c.json(okBody(await getCmsContentForApproval(c.req.valid('param').id, c.req.valid('query').instanceId)), 200),
+  handler: async (c) =>
+    c.json(okBody(await getCmsContentForApproval(c.req.valid('param').id, c.req.valid('query').instanceId)), 200),
 });
 const checkTitleRoute = defineContractRoute(cmsContentContract.checkTitle, {
   handler: async (c) => {
@@ -61,15 +94,18 @@ const updateRouteDef = defineContractRoute(cmsContentContract.update, {
 const submitRoute = defineContractRoute(cmsContentContract.submit, {
   handler: async (c) => {
     const { id } = c.req.valid('param');
-    setAuditBeforeData(c, { ...await getCmsContent(id), body: undefined });
-    return c.json(okBody(await submitCmsContent(id, { expectedVersion: c.req.valid('json').expectedVersion }), '已提交审核'), 200);
+    setAuditBeforeData(c, { ...(await getCmsContent(id)), body: undefined });
+    return c.json(
+      okBody(await submitCmsContent(id, { expectedVersion: c.req.valid('json').expectedVersion }), '已提交审核'),
+      200,
+    );
   },
 });
 
 const publishRoute = defineContractRoute(cmsContentContract.publish, {
   handler: async (c) => {
     const { id } = c.req.valid('param');
-    setAuditBeforeData(c, { ...await getCmsContent(id), body: undefined });
+    setAuditBeforeData(c, { ...(await getCmsContent(id)), body: undefined });
     const row = await publishCmsContent(id, { expectedVersion: c.req.valid('json').expectedVersion });
     return c.json(okBody(row, '已申请发布，请在发布中心查看生效结果'), 200);
   },
@@ -79,15 +115,18 @@ const rejectRoute = defineContractRoute(cmsContentContract.reject, {
   handler: async (c) => {
     const { id } = c.req.valid('param');
     const { reason } = c.req.valid('json');
-    setAuditBeforeData(c, { ...await getCmsContent(id), body: undefined });
-    return c.json(okBody(await rejectCmsContent(id, reason, { expectedVersion: c.req.valid('json').expectedVersion }), '已驳回'), 200);
+    setAuditBeforeData(c, { ...(await getCmsContent(id)), body: undefined });
+    return c.json(
+      okBody(await rejectCmsContent(id, reason, { expectedVersion: c.req.valid('json').expectedVersion }), '已驳回'),
+      200,
+    );
   },
 });
 
 const offlineRoute = defineContractRoute(cmsContentContract.offline, {
   handler: async (c) => {
     const { id } = c.req.valid('param');
-    setAuditBeforeData(c, { ...await getCmsContent(id), body: undefined });
+    setAuditBeforeData(c, { ...(await getCmsContent(id)), body: undefined });
     const row = await offlineCmsContent(id, { expectedVersion: c.req.valid('json').expectedVersion });
     return c.json(okBody(row, '已下线'), 200);
   },
@@ -193,9 +232,10 @@ const batchStatusRoute = defineContractRoute(cmsContentContract.batchStatus, {
   handler: async (c) => {
     const { ids, action, reason } = c.req.valid('json');
     const result = await batchTransitionCmsContents(ids, action, reason, c.req.valid('json').expectedVersions);
-    const message = result.failed.length === 0
-      ? `已处理 ${result.okIds.length} 条内容`
-      : `成功 ${result.okIds.length} 条，失败 ${result.failed.length} 条`;
+    const message =
+      result.failed.length === 0
+        ? `已处理 ${result.okIds.length} 条内容`
+        : `成功 ${result.okIds.length} 条，失败 ${result.failed.length} 条`;
     return c.json(okBody(result, message), 200);
   },
 });
@@ -249,7 +289,10 @@ const persistentLockRoute = defineContractRoute(cmsContentContract.lock, {
   handler: async (c) => {
     const { id } = c.req.valid('param');
     setAuditBeforeData(c, await getCmsContent(id));
-    return c.json(okBody(await lockCmsContent(id, c.req.valid('json').reason, c.req.valid('json').expectedVersion), '锁定成功'), 200);
+    return c.json(
+      okBody(await lockCmsContent(id, c.req.valid('json').reason, c.req.valid('json').expectedVersion), '锁定成功'),
+      200,
+    );
   },
 });
 
@@ -263,7 +306,9 @@ const persistentUnlockRoute = defineContractRoute(cmsContentContract.unlock, {
 });
 
 // 分两批注册：单批过长会触发 TS2589（类型实例化过深）
-mountCrud(router, cmsContentContract,
+mountCrud(
+  router,
+  cmsContentContract,
   { list: listCmsContents, get: getCmsContent, create: createCmsContent },
   {
     exclude: ['update'],
@@ -275,7 +320,16 @@ mountCrud(router, cmsContentContract,
     calendarRoute,
     updateRouteDef,
     submitRoute,
-    defineContractRoute(cmsContentContract.preparePublication, { handler: async (c) => c.json(okBody(await approveCmsContentForRelease(c.req.valid('param').id, c.req.valid('json').expectedVersion), '已批准，待加入发布单'), 200) }),
+    defineContractRoute(cmsContentContract.preparePublication, {
+      handler: async (c) =>
+        c.json(
+          okBody(
+            await approveCmsContentForRelease(c.req.valid('param').id, c.req.valid('json').expectedVersion),
+            '已批准，待加入发布单',
+          ),
+          200,
+        ),
+    }),
     publishRoute,
     rejectRoute,
     offlineRoute,
@@ -283,19 +337,38 @@ mountCrud(router, cmsContentContract,
     restoreRoute,
     purgeRoute,
     versionsRoute,
-    defineContractRoute(cmsContentContract.version, { handler: async (c) => c.json(okBody(await getContentVersion(c.req.valid('param').id, c.req.valid('param').versionId)), 200) }),
+    defineContractRoute(cmsContentContract.version, {
+      handler: async (c) =>
+        c.json(okBody(await getContentVersion(c.req.valid('param').id, c.req.valid('param').versionId)), 200),
+    }),
     restoreVersionRoute,
     versionDiffRoute,
   ],
 );
 // 本批含 `POST /{id}/…` 等参数路径，同样要过 orderRoutes：否则后加的静态路径会被
 // 早先注册的参数路径吞掉（Hono 按注册顺序匹配，`GET /calendar` 曾落进 `GET /{id}` 的 coerce 校验返回 400）。
-router.openapiRoutes(orderRoutes([
-  workflowPreviewRoute, workflowContextRoute, approvalDetailRoute,
-  editLockAcquireRoute, editLockReleaseRoute, previewLinkRoute, revokePreviewRoute,
-  batchMoveRoute, batchFlagsRoute, batchTagRoute, batchStatusRoute, duplicateRoute, distributeRoute,
-  archiveRoute, unarchiveRoute, opLogsRoute, checkTextRoute,
-  persistentLockRoute, persistentUnlockRoute,
-]));
+router.openapiRoutes(
+  orderRoutes([
+    workflowPreviewRoute,
+    workflowContextRoute,
+    approvalDetailRoute,
+    editLockAcquireRoute,
+    editLockReleaseRoute,
+    previewLinkRoute,
+    revokePreviewRoute,
+    batchMoveRoute,
+    batchFlagsRoute,
+    batchTagRoute,
+    batchStatusRoute,
+    duplicateRoute,
+    distributeRoute,
+    archiveRoute,
+    unarchiveRoute,
+    opLogsRoute,
+    checkTextRoute,
+    persistentLockRoute,
+    persistentUnlockRoute,
+  ]),
+);
 
 export default router;

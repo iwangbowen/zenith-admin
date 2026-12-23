@@ -103,13 +103,16 @@ export class HttpClientError extends Error {
   readonly bodySnippet: string;
   readonly cause?: unknown;
 
-  constructor(message: string, init: {
-    status: number;
-    url: string;
-    headers?: Record<string, string>;
-    bodySnippet?: string;
-    cause?: unknown;
-  }) {
+  constructor(
+    message: string,
+    init: {
+      status: number;
+      url: string;
+      headers?: Record<string, string>;
+      bodySnippet?: string;
+      cause?: unknown;
+    },
+  ) {
     super(message);
     this.name = 'HttpClientError';
     this.status = init.status;
@@ -201,8 +204,18 @@ function resolveUrl(url: string, baseURL?: string): string {
 
 /** 出站日志中需脱敏的敏感 query 参数名（小写比较） */
 const SENSITIVE_QUERY_KEYS = new Set([
-  'access_token', 'secret', 'appsecret', 'app_secret', 'client_secret',
-  'password', 'refresh_token', 'api_key', 'apikey', 'token', 'sign', 'signature',
+  'access_token',
+  'secret',
+  'appsecret',
+  'app_secret',
+  'client_secret',
+  'password',
+  'refresh_token',
+  'api_key',
+  'apikey',
+  'token',
+  'sign',
+  'signature',
 ]);
 
 /** 脱敏 URL 中的敏感 query 值（用于日志），避免 access_token / appSecret 等写入应用日志 */
@@ -210,12 +223,15 @@ function redactUrl(rawUrl: string): string {
   const qIdx = rawUrl.indexOf('?');
   if (qIdx === -1) return rawUrl;
   const base = rawUrl.slice(0, qIdx);
-  const parts = rawUrl.slice(qIdx + 1).split('&').map((pair) => {
-    const eq = pair.indexOf('=');
-    if (eq === -1) return pair;
-    const key = pair.slice(0, eq);
-    return SENSITIVE_QUERY_KEYS.has(key.toLowerCase()) ? `${key}=***` : pair;
-  });
+  const parts = rawUrl
+    .slice(qIdx + 1)
+    .split('&')
+    .map((pair) => {
+      const eq = pair.indexOf('=');
+      if (eq === -1) return pair;
+      const key = pair.slice(0, eq);
+      return SENSITIVE_QUERY_KEYS.has(key.toLowerCase()) ? `${key}=***` : pair;
+    });
   return `${base}?${parts.join('&')}`;
 }
 
@@ -223,12 +239,12 @@ function normalizeBody(body: HttpRequestOptions['body'], headers: Headers): Body
   if (body === undefined || body === null) return body;
   if (typeof body === 'string') return body;
   if (
-    body instanceof URLSearchParams
-    || body instanceof ArrayBuffer
-    || body instanceof Uint8Array
-    || body instanceof Blob
-    || body instanceof FormData
-    || body instanceof ReadableStream
+    body instanceof URLSearchParams ||
+    body instanceof ArrayBuffer ||
+    body instanceof Uint8Array ||
+    body instanceof Blob ||
+    body instanceof FormData ||
+    body instanceof ReadableStream
   ) {
     return body as BodyInit;
   }
@@ -237,20 +253,13 @@ function normalizeBody(body: HttpRequestOptions['body'], headers: Headers): Body
   return JSON.stringify(body);
 }
 
-async function performOnce(
-  finalUrl: string,
-  init: RequestInit,
-  dispatcher: Dispatcher | undefined,
-): Promise<Response> {
+async function performOnce(finalUrl: string, init: RequestInit, dispatcher: Dispatcher | undefined): Promise<Response> {
   // undici accepts `dispatcher` via the second arg even though TS Response init doesn't list it
   const extra = dispatcher ? { dispatcher } : {};
   return fetch(finalUrl, { ...init, ...extra });
 }
 
-export async function httpRequest(
-  url: string,
-  opts: HttpRequestOptions = {},
-): Promise<HttpResponse> {
+export async function httpRequest(url: string, opts: HttpRequestOptions = {}): Promise<HttpResponse> {
   assertOutsideEventConsumer();
   const {
     baseURL,
@@ -341,12 +350,11 @@ export async function httpRequest(
         phase: 'request',
         method,
         url: safeUrl,
-        requestHeaders: (outLevel === 'headers' || outLevel === 'full')
-          ? redactHeaders(logCtx.headers)
-          : undefined,
-        requestBody: (outLevel === 'body' || outLevel === 'full') && body !== undefined && body !== null
-          ? safeRedactBodyForLog(body, outCfg.maxBodyBytes)
-          : undefined,
+        requestHeaders: outLevel === 'headers' || outLevel === 'full' ? redactHeaders(logCtx.headers) : undefined,
+        requestBody:
+          (outLevel === 'body' || outLevel === 'full') && body !== undefined && body !== null
+            ? safeRedactBodyForLog(body, outCfg.maxBodyBytes)
+            : undefined,
         attempt: attempt > 1 ? attempt : undefined,
         timestamp: formatDateTime(new Date()),
       };
@@ -354,18 +362,28 @@ export async function httpRequest(
     }
 
     try {
-      const resp = await performOnce(finalUrl, {
-        method,
-        headers,
-        body: reqBody,
-        signal: controller.signal,
-        ...rest,
-        ...(ssrfProtection ? { redirect: 'error' as const } : {}),
-      }, dispatcher);
+      const resp = await performOnce(
+        finalUrl,
+        {
+          method,
+          headers,
+          body: reqBody,
+          signal: controller.signal,
+          ...rest,
+          ...(ssrfProtection ? { redirect: 'error' as const } : {}),
+        },
+        dispatcher,
+      );
       const elapsed = Date.now() - startedAt;
 
       if (resp.status >= 500 && attempt < maxAttempts) {
-        const snippet = truncate(await resp.clone().text().catch(() => ''), logBodyLimit);
+        const snippet = truncate(
+          await resp
+            .clone()
+            .text()
+            .catch(() => ''),
+          logBodyLimit,
+        );
         logger.warn('[http] retry on 5xx', { ...logCtx, status: resp.status, ms: elapsed, body: snippet });
         if (circuitBreaker) breakerOnFailure(host);
         await sleep(retryDelay * 2 ** (attempt - 1));
@@ -400,9 +418,8 @@ export async function httpRequest(
           url: safeUrl,
           statusCode: resp.status,
           durationMs: elapsed,
-          responseHeaders: (outLevel === 'headers' || outLevel === 'full')
-            ? redactHeaders(headersToRecord(resp.headers))
-            : undefined,
+          responseHeaders:
+            outLevel === 'headers' || outLevel === 'full' ? redactHeaders(headersToRecord(resp.headers)) : undefined,
           responseBody,
           attempt: attempt > 1 ? attempt : undefined,
           timestamp: formatDateTime(new Date()),
@@ -468,7 +485,11 @@ function wrapResponse(resp: Response, url: string, release: () => void): HttpRes
         }
       },
       async cancel(reason) {
-        try { await reader.cancel(reason); } finally { release(); }
+        try {
+          await reader.cancel(reason);
+        } finally {
+          release();
+        }
       },
     });
     raw = new Response(body, { status: resp.status, statusText: resp.statusText, headers: resp.headers });
@@ -486,7 +507,7 @@ function wrapResponse(resp: Response, url: string, release: () => void): HttpRes
     headers: raw.headers,
     url,
     text: () => raw.text(),
-    json: <T,>() => raw.json() as Promise<T>,
+    json: <T>() => raw.json() as Promise<T>,
     arrayBuffer: () => raw.arrayBuffer(),
     raw,
   };
@@ -498,15 +519,27 @@ export function httpGet(url: string, opts?: Omit<HttpRequestOptions, 'method' | 
   return httpRequest(url, { ...opts, method: 'GET' });
 }
 
-export function httpPost(url: string, body?: HttpRequestOptions['body'], opts?: Omit<HttpRequestOptions, 'method' | 'body'>): Promise<HttpResponse> {
+export function httpPost(
+  url: string,
+  body?: HttpRequestOptions['body'],
+  opts?: Omit<HttpRequestOptions, 'method' | 'body'>,
+): Promise<HttpResponse> {
   return httpRequest(url, { ...opts, method: 'POST', body });
 }
 
-export function httpPut(url: string, body?: HttpRequestOptions['body'], opts?: Omit<HttpRequestOptions, 'method' | 'body'>): Promise<HttpResponse> {
+export function httpPut(
+  url: string,
+  body?: HttpRequestOptions['body'],
+  opts?: Omit<HttpRequestOptions, 'method' | 'body'>,
+): Promise<HttpResponse> {
   return httpRequest(url, { ...opts, method: 'PUT', body });
 }
 
-export function httpPatch(url: string, body?: HttpRequestOptions['body'], opts?: Omit<HttpRequestOptions, 'method' | 'body'>): Promise<HttpResponse> {
+export function httpPatch(
+  url: string,
+  body?: HttpRequestOptions['body'],
+  opts?: Omit<HttpRequestOptions, 'method' | 'body'>,
+): Promise<HttpResponse> {
   return httpRequest(url, { ...opts, method: 'PATCH', body });
 }
 

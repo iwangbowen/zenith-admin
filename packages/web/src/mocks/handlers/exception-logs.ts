@@ -11,12 +11,39 @@ import { mockUsers } from '@/mocks/data/users';
 
 const rand = (min: number, max: number) => Math.floor(min + Math.random() * (max - min));
 
-const SAMPLES: Array<{ type: ServerErrorType; name: string; message: string; route?: string; method?: string; status?: number; job?: string }> = [
-  { type: 'server_exception', name: 'PostgresError', message: 'relation "report_snapshots" does not exist', route: '/api/reports/{id}/snapshot', method: 'GET', status: 500 },
-  { type: 'server_exception', name: 'TypeError', message: "Cannot read properties of undefined (reading 'tenantId')", route: '/api/users/{id}/roles', method: 'PUT', status: 500 },
+const SAMPLES: Array<{
+  type: ServerErrorType;
+  name: string;
+  message: string;
+  route?: string;
+  method?: string;
+  status?: number;
+  job?: string;
+}> = [
+  {
+    type: 'server_exception',
+    name: 'PostgresError',
+    message: 'relation "report_snapshots" does not exist',
+    route: '/api/reports/{id}/snapshot',
+    method: 'GET',
+    status: 500,
+  },
+  {
+    type: 'server_exception',
+    name: 'TypeError',
+    message: "Cannot read properties of undefined (reading 'tenantId')",
+    route: '/api/users/{id}/roles',
+    method: 'PUT',
+    status: 500,
+  },
   { type: 'job_failure', name: 'Error', message: '导出任务超时：等待数据库响应超过 30000ms', job: 'export' },
   { type: 'cron_failure', name: 'Error', message: 'connect ECONNREFUSED 127.0.0.1:6379', job: 'system:cache-warmup' },
-  { type: 'event_failure', name: 'ZodError', message: 'Invalid payload for workflow.instance.approved', job: 'workflow.instance.approved' },
+  {
+    type: 'event_failure',
+    name: 'ZodError',
+    message: 'Invalid payload for workflow.instance.approved',
+    job: 'workflow.instance.approved',
+  },
   { type: 'process_crash', name: 'unhandledRejection', message: 'FATAL: too many connections for role "zenith"' },
   { type: 'logged_error', name: 'Error', message: '[sms] 供应商回调签名校验失败', job: 'sms:callback' },
 ];
@@ -46,16 +73,22 @@ function buildEvents(group: ErrorGroup, n: number): ErrorEvent[] {
   const sample = SAMPLES.find((s) => s.message === group.message) ?? SAMPLES[0];
   return Array.from({ length: n }, (_, i) => {
     const user = mockUsers[i % mockUsers.length];
-    const request = sample.route ? {
-      method: sample.method,
-      url: `http://localhost:3300${sample.route.replace('{id}', String(40 + i))}?page=1`,
-      route: sample.route,
-      status: sample.status,
-      headers: { 'content-type': 'application/json', 'user-agent': 'Mozilla/5.0 Chrome/124', 'x-request-id': `req-${group.id}-${i}` },
-      query: { page: '1' },
-      params: { id: String(40 + i) },
-      body: sample.method === 'PUT' ? { roleIds: [1, 2], password: '***' } : undefined,
-    } : undefined;
+    const request = sample.route
+      ? {
+          method: sample.method,
+          url: `http://localhost:3300${sample.route.replace('{id}', String(40 + i))}?page=1`,
+          route: sample.route,
+          status: sample.status,
+          headers: {
+            'content-type': 'application/json',
+            'user-agent': 'Mozilla/5.0 Chrome/124',
+            'x-request-id': `req-${group.id}-${i}`,
+          },
+          query: { page: '1' },
+          params: { id: String(40 + i) },
+          body: sample.method === 'PUT' ? { roleIds: [1, 2], password: '***' } : undefined,
+        }
+      : undefined;
     return {
       id: group.id * 100 + i,
       groupId: group.id,
@@ -80,7 +113,9 @@ function buildEvents(group: ErrorGroup, n: number): ErrorEvent[] {
       breadcrumbs: null,
       context: {
         ...(request ? { request } : {}),
-        ...(sample.job ? { job: { type: sample.job, id: 500 + i, attempt: 1, maxAttempts: 3, final: group.level !== 'warning' } } : {}),
+        ...(sample.job
+          ? { job: { type: sample.job, id: 500 + i, attempt: 1, maxAttempts: 3, final: group.level !== 'warning' } }
+          : {}),
         errorDetails: sample.name === 'PostgresError' ? { code: '42P01', severity: 'ERROR' } : undefined,
       },
       httpStatus: sample.status ?? null,
@@ -109,8 +144,40 @@ function buildEvents(group: ErrorGroup, n: number): ErrorEvent[] {
 const mockEvents: ErrorEvent[] = mockGroups.flatMap((group) => buildEvents(group, 4));
 
 const mockAlerts: ErrorAlertRule[] = [
-  { id: 701, name: '服务端新异常即时告警', source: 'server', errorType: null, level: null, condition: 'new_error', thresholdCount: 1, windowMinutes: 10, channels: ['inapp'], webhookUrl: null, recipients: ['admin'], enabled: true, lastTriggeredAt: mockDateTimeOffset(-7200000), createdAt: mockDateTimeOffset(-5 * 86400000), updatedAt: mockDateTime() },
-  { id: 702, name: '进程崩溃邮件告警', source: 'server', errorType: 'process_crash', level: 'fatal', condition: 'threshold', thresholdCount: 1, windowMinutes: 60, channels: ['inapp', 'email'], webhookUrl: null, recipients: ['ops@example.com'], enabled: true, lastTriggeredAt: null, createdAt: mockDateTimeOffset(-3 * 86400000), updatedAt: mockDateTime() },
+  {
+    id: 701,
+    name: '服务端新异常即时告警',
+    source: 'server',
+    errorType: null,
+    level: null,
+    condition: 'new_error',
+    thresholdCount: 1,
+    windowMinutes: 10,
+    channels: ['inapp'],
+    webhookUrl: null,
+    recipients: ['admin'],
+    enabled: true,
+    lastTriggeredAt: mockDateTimeOffset(-7200000),
+    createdAt: mockDateTimeOffset(-5 * 86400000),
+    updatedAt: mockDateTime(),
+  },
+  {
+    id: 702,
+    name: '进程崩溃邮件告警',
+    source: 'server',
+    errorType: 'process_crash',
+    level: 'fatal',
+    condition: 'threshold',
+    thresholdCount: 1,
+    windowMinutes: 60,
+    channels: ['inapp', 'email'],
+    webhookUrl: null,
+    recipients: ['ops@example.com'],
+    enabled: true,
+    lastTriggeredAt: null,
+    createdAt: mockDateTimeOffset(-3 * 86400000),
+    updatedAt: mockDateTime(),
+  },
 ];
 
 const mockAlertLogs: ErrorAlertLog[] = Array.from({ length: 6 }, (_, i) => ({
@@ -141,21 +208,43 @@ function overview(): ExceptionOverview {
     occurrences24h: mockEvents.length,
     byType,
     byLevel,
-    trend: Array.from({ length: 30 }, (_, i) => ({ date: mockDateTimeOffset(-(29 - i) * 86400000).slice(0, 10), occurrences: rand(0, 20), groups: rand(0, 4) })),
+    trend: Array.from({ length: 30 }, (_, i) => ({
+      date: mockDateTimeOffset(-(29 - i) * 86400000).slice(0, 10),
+      occurrences: rand(0, 20),
+      groups: rand(0, 4),
+    })),
     topIssues: mockGroups.filter((g) => g.status === 'unresolved').slice(0, 5),
   };
 }
 
 export const exceptionLogHandlers = [
   mock(exceptionLogContract.overview, ({ ok }) => ok(overview())),
-  mock(exceptionLogContract.reporterStatus, ({ ok }) => ok({
-    enabled: true, captured: 128, stored: 120, countOnly: 6, dropped: 0, ignored: 2, flushFailures: 0, pending: 0, paused: false,
-    hostname: 'zenith-api-1', pid: 4000, processRole: 'api',
-  })),
+  mock(exceptionLogContract.reporterStatus, ({ ok }) =>
+    ok({
+      enabled: true,
+      captured: 128,
+      stored: 120,
+      countOnly: 6,
+      dropped: 0,
+      ignored: 2,
+      flushFailures: 0,
+      pending: 0,
+      paused: false,
+      hostname: 'zenith-api-1',
+      pid: 4000,
+      processRole: 'api',
+    }),
+  ),
 
   mock(exceptionLogContract.groups, ({ query, ok, paginate }) => {
     const list = mockGroups
-      .filter((g) => matchesFilter(g.status, query.status) && matchesFilter(g.errorType, query.errorType) && matchesFilter(g.level, query.level) && matchesFilter(g.environment, query.environment))
+      .filter(
+        (g) =>
+          matchesFilter(g.status, query.status) &&
+          matchesFilter(g.errorType, query.errorType) &&
+          matchesFilter(g.level, query.level) &&
+          matchesFilter(g.environment, query.environment),
+      )
       .filter((g) => matchesFilter(g.assigneeId ?? undefined, query.assigneeId))
       .filter((g) => withinDateRange(g.lastSeenAt, query.startTime, query.endTime));
     return ok(paginate(sortMockErrorGroups(filterByKeyword(list, query.keyword, [(g) => g.message]), query)));
@@ -163,7 +252,10 @@ export const exceptionLogHandlers = [
   mock(exceptionLogContract.batchUpdateGroupStatus, ({ query, body, ok }) => {
     for (const id of body.ids) {
       const g = mockGroups.find((item) => item.id === id);
-      if (g) { g.status = query.status; g.resolvedAt = query.status === 'resolved' ? mockDateTime() : null; }
+      if (g) {
+        g.status = query.status;
+        g.resolvedAt = query.status === 'resolved' ? mockDateTime() : null;
+      }
     }
     return ok(null, `已更新 ${body.ids.length} 条`);
   }),
@@ -183,37 +275,77 @@ export const exceptionLogHandlers = [
     };
     const detail: ExceptionGroupDetail = {
       group,
-      trend: Array.from({ length: 14 }, (_, i) => ({ date: mockDateTimeOffset(-(13 - i) * 86400000).slice(0, 10), count: rand(0, 6) })),
+      trend: Array.from({ length: 14 }, (_, i) => ({
+        date: mockDateTimeOffset(-(13 - i) * 86400000).slice(0, 10),
+        count: rand(0, 6),
+      })),
       routes: count((e) => e.route ?? e.jobType ?? '-'),
       hosts: count((e) => e.hostname ?? '-'),
-      affectedTenants: [{ tenantId: null, value: events.filter((e) => e.affectedTenantId === null).length }, { tenantId: 1, value: events.filter((e) => e.affectedTenantId === 1).length }].filter((t) => t.value > 0),
+      affectedTenants: [
+        { tenantId: null, value: events.filter((e) => e.affectedTenantId === null).length },
+        { tenantId: 1, value: events.filter((e) => e.affectedTenantId === 1).length },
+      ].filter((t) => t.value > 0),
       recentEvents: events,
     };
     return ok(detail);
   }),
   mock(exceptionLogContract.updateGroup, ({ params, body, ok }) => {
-    const assigneeName = body.assigneeId ? (mockUsers.find((u) => u.id === body.assigneeId)?.nickname ?? null) : body.assigneeId === null ? null : undefined;
-    const updated = updateItem(mockGroups, params.id, {
-      ...(body.status !== undefined ? { status: body.status, resolvedAt: body.status === 'resolved' ? mockDateTime() : null } : {}),
-      ...(body.level !== undefined ? { level: body.level } : {}),
-      ...(body.assigneeId !== undefined ? { assigneeId: body.assigneeId, assigneeName: assigneeName ?? null } : {}),
-      ...(body.note !== undefined ? { note: body.note } : {}),
-    }, { notFoundMessage: '异常分组不存在', init: { status: 404 } });
+    const assigneeName = body.assigneeId
+      ? (mockUsers.find((u) => u.id === body.assigneeId)?.nickname ?? null)
+      : body.assigneeId === null
+        ? null
+        : undefined;
+    const updated = updateItem(
+      mockGroups,
+      params.id,
+      {
+        ...(body.status !== undefined
+          ? { status: body.status, resolvedAt: body.status === 'resolved' ? mockDateTime() : null }
+          : {}),
+        ...(body.level !== undefined ? { level: body.level } : {}),
+        ...(body.assigneeId !== undefined ? { assigneeId: body.assigneeId, assigneeName: assigneeName ?? null } : {}),
+        ...(body.note !== undefined ? { note: body.note } : {}),
+      },
+      { notFoundMessage: '异常分组不存在', init: { status: 404 } },
+    );
     return ok(updated, '更新成功');
   }),
 
   mock(exceptionLogContract.events, ({ query, ok, paginate }) => {
     const list = mockEvents
-      .filter((e) => matchesFilter(e.groupId, query.groupId) && matchesFilter(e.errorType, query.errorType) && matchesFilter(e.level, query.level))
+      .filter(
+        (e) =>
+          matchesFilter(e.groupId, query.groupId) &&
+          matchesFilter(e.errorType, query.errorType) &&
+          matchesFilter(e.level, query.level),
+      )
       .filter((e) => !query.correlationId || (e.correlationId ?? '').startsWith(query.correlationId))
       .filter((e) => withinDateRange(e.createdAt, query.startTime, query.endTime));
     const levelRank: Record<string, number> = { info: 0, warning: 1, error: 2, fatal: 3 };
-    const sorted = query.sortBy === 'level'
-      ? [...list].sort((a, b) => (query.sortOrder === 'asc' ? 1 : -1) * ((levelRank[a.level] ?? 4) - (levelRank[b.level] ?? 4)) || (b.createdAt ?? '').localeCompare(a.createdAt ?? '') || b.id - a.id)
-      : query.sortBy === 'createdAt'
-        ? [...list].sort((a, b) => (query.sortOrder === 'asc' ? 1 : -1) * (a.createdAt ?? '').localeCompare(b.createdAt ?? '') || b.id - a.id)
-        : list;
-    return ok(paginate(filterByKeyword(filterByKeyword(filterByKeyword(sorted, query.route, [(e) => e.route]), query.jobType, [(e) => e.jobType]), query.hostname, [(e) => e.hostname])));
+    const sorted =
+      query.sortBy === 'level'
+        ? [...list].sort(
+            (a, b) =>
+              (query.sortOrder === 'asc' ? 1 : -1) * ((levelRank[a.level] ?? 4) - (levelRank[b.level] ?? 4)) ||
+              (b.createdAt ?? '').localeCompare(a.createdAt ?? '') ||
+              b.id - a.id,
+          )
+        : query.sortBy === 'createdAt'
+          ? [...list].sort(
+              (a, b) =>
+                (query.sortOrder === 'asc' ? 1 : -1) * (a.createdAt ?? '').localeCompare(b.createdAt ?? '') ||
+                b.id - a.id,
+            )
+          : list;
+    return ok(
+      paginate(
+        filterByKeyword(
+          filterByKeyword(filterByKeyword(sorted, query.route, [(e) => e.route]), query.jobType, [(e) => e.jobType]),
+          query.hostname,
+          [(e) => e.hostname],
+        ),
+      ),
+    );
   }),
   mock(exceptionLogContract.eventDetail, ({ params, ok }) => {
     const event = mockEvents.find((e) => e.id === params.id);
@@ -223,12 +355,32 @@ export const exceptionLogHandlers = [
 
   mock(exceptionLogContract.alerts, ({ ok, paginate }) => ok(paginate(mockAlerts))),
   mock(exceptionLogContract.createAlert, ({ body, ok }) => {
-    const item: ErrorAlertRule = { id: nextIdFrom(mockAlerts), name: body.name, source: 'server', errorType: body.errorType ?? null, level: body.level ?? null, condition: body.condition, thresholdCount: body.thresholdCount, windowMinutes: body.windowMinutes, channels: body.channels, webhookUrl: body.webhookUrl ?? null, recipients: body.recipients, enabled: body.enabled, lastTriggeredAt: null, createdAt: mockDateTime(), updatedAt: mockDateTime() };
+    const item: ErrorAlertRule = {
+      id: nextIdFrom(mockAlerts),
+      name: body.name,
+      source: 'server',
+      errorType: body.errorType ?? null,
+      level: body.level ?? null,
+      condition: body.condition,
+      thresholdCount: body.thresholdCount,
+      windowMinutes: body.windowMinutes,
+      channels: body.channels,
+      webhookUrl: body.webhookUrl ?? null,
+      recipients: body.recipients,
+      enabled: body.enabled,
+      lastTriggeredAt: null,
+      createdAt: mockDateTime(),
+      updatedAt: mockDateTime(),
+    };
     mockAlerts.unshift(item);
     return ok(item, '创建成功');
   }),
   mock(exceptionLogContract.updateAlert, ({ params, body, ok }) => {
-    const updated = updateItem(mockAlerts, params.id, body, { notFoundMessage: '告警规则不存在', now: mockDateTime, init: { status: 404 } });
+    const updated = updateItem(mockAlerts, params.id, body, {
+      notFoundMessage: '告警规则不存在',
+      now: mockDateTime,
+      init: { status: 404 },
+    });
     return ok(updated, '更新成功');
   }),
   mock(exceptionLogContract.removeAlert, ({ params, ok }) => {
@@ -237,8 +389,19 @@ export const exceptionLogHandlers = [
   }),
   mock(exceptionLogContract.testAlert, ({ params, ok }) => {
     const rule = requireItem(mockAlerts, params.id, '告警规则不存在', { status: 404 });
-    mockAlertLogs.unshift({ id: nextIdFrom(mockAlertLogs), ruleId: rule.id, ruleName: rule.name, condition: rule.condition, detail: '这是一条测试告警消息，用于验证通知渠道配置是否可用', channels: rule.channels, source: 'test', createdAt: mockDateTime() });
+    mockAlertLogs.unshift({
+      id: nextIdFrom(mockAlertLogs),
+      ruleId: rule.id,
+      ruleName: rule.name,
+      condition: rule.condition,
+      detail: '这是一条测试告警消息，用于验证通知渠道配置是否可用',
+      channels: rule.channels,
+      source: 'test',
+      createdAt: mockDateTime(),
+    });
     return ok(null, '测试消息已发送，请检查各通知渠道');
   }),
-  mock(exceptionLogContract.alertLogs, ({ query, ok, paginate }) => ok(paginate(mockAlertLogs.filter((log) => matchesFilter(log.ruleId ?? undefined, query.ruleId))))),
+  mock(exceptionLogContract.alertLogs, ({ query, ok, paginate }) =>
+    ok(paginate(mockAlertLogs.filter((log) => matchesFilter(log.ruleId ?? undefined, query.ruleId)))),
+  ),
 ];

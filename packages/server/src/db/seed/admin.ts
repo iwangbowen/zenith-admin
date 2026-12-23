@@ -10,7 +10,9 @@ export async function seedAdminUsers(db: SeedContext['db']): Promise<number> {
   // 注意：tenant_id 为 NULL 时复合唯一约束 (tenant_id, username) 不生效（NULL != NULL），
   // 必须先查询是否已存在，再决定是否插入，避免重复创建。
   // 首位管理员是审计链路的起点，本身允许 created_by/updated_by 为 NULL。
-  const existingAdmin = await db.select({ id: users.id }).from(users)
+  const existingAdmin = await db
+    .select({ id: users.id })
+    .from(users)
     .where(and(eq(users.username, 'admin'), isNull(users.tenantId)))
     .limit(1);
   if (existingAdmin.length === 0) {
@@ -27,8 +29,7 @@ export async function seedAdminUsers(db: SeedContext['db']): Promise<number> {
 
   // 内置系统号「Zenith 助手」（工作流/告警/卡片消息的发送者）
   for (const ch of SEED_CHANNELS) {
-    const existing = await db.select({ id: channels.id }).from(channels)
-      .where(eq(channels.code, ch.code)).limit(1);
+    const existing = await db.select({ id: channels.id }).from(channels).where(eq(channels.code, ch.code)).limit(1);
     if (existing.length === 0) {
       await db.insert(channels).values({
         code: ch.code,
@@ -46,16 +47,20 @@ export async function seedAdminUsers(db: SeedContext['db']): Promise<number> {
   // 客服快捷回复示例（全局，仅在表为空时种入）
   const quickReplyCount = await db.$count(channelQuickReplies);
   if (quickReplyCount === 0) {
-    await db.insert(channelQuickReplies).values(SEED_CHANNEL_QUICK_REPLIES.map((q) => ({
-      channelId: q.channelId,
-      title: q.title,
-      content: q.content,
-      sort: q.sort,
-    })));
+    await db.insert(channelQuickReplies).values(
+      SEED_CHANNEL_QUICK_REPLIES.map((q) => ({
+        channelId: q.channelId,
+        title: q.title,
+        content: q.content,
+        sort: q.sort,
+      })),
+    );
     logger.info('  ✔ Channel quick replies seeded');
   }
 
-  const [adminRow] = await db.select({ id: users.id }).from(users)
+  const [adminRow] = await db
+    .select({ id: users.id })
+    .from(users)
     .where(and(eq(users.username, 'admin'), isNull(users.tenantId)))
     .limit(1);
   if (!adminRow) throw new Error('Admin user not found after seeding');

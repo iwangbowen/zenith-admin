@@ -30,7 +30,7 @@ function generateLogs(now: number): MockCronJobLog[] {
     const intervalHours = 2 + (i % 5);
     const total = LOGS_PER_JOB - (i % 7) * 3;
     for (let k = total - 1; k >= 0; k--) {
-      const scheduledTs = now - (k * intervalHours * HOUR_MS) - (i * 7 * 60_000) - 2 * 60_000;
+      const scheduledTs = now - k * intervalHours * HOUR_MS - i * 7 * 60_000 - 2 * 60_000;
       // 调度延迟：多数几百毫秒，偶发排队十几秒
       const latencyMs = (k * 37 + i * 11) % 13 === 0 ? 8_000 + ((k * 211) % 9_000) : 120 + ((k * 53 + i * 7) % 700);
       const ts = scheduledTs + latencyMs;
@@ -40,19 +40,21 @@ function generateLogs(now: number): MockCronJobLog[] {
       if (i === 3 && k === 0) status = 'running';
       if (i === 5 && k % 17 === 5) status = 'timeout';
       // 上一条失败后的这条按重试记录；每 23 条夹一次手动执行
-      const previousFailed = (k + 1 < total) && ((k + 1) * 7 + i * 3) % 11 === 0;
+      const previousFailed = k + 1 < total && ((k + 1) * 7 + i * 3) % 11 === 0;
       let trigger: CronRunTrigger = 'schedule';
       if (previousFailed) trigger = 'retry';
       else if ((k + i) % 23 === 4) trigger = 'manual';
-      const durationMs = status === 'fail'
-        ? 300 + ((k * 91 + i * 17) % 900)
-        : 800 + ((k * 137 + i * 53) % 2600) + (k % 9 === 0 ? 4000 : 0);
+      const durationMs =
+        status === 'fail'
+          ? 300 + ((k * 91 + i * 17) % 900)
+          : 800 + ((k * 137 + i * 53) % 2600) + (k % 9 === 0 ? 4000 : 0);
       const finalDuration = status === 'timeout' ? (job.monitorTimeout ?? 60) * 1000 : durationMs;
       let output: string | null = null;
       let errorMessage: string | null = null;
       if (status === 'fail') errorMessage = FAIL_MESSAGES[(k + i) % FAIL_MESSAGES.length];
       else if (status === 'timeout') errorMessage = `执行超过 ${job.monitorTimeout ?? 60} 秒仍未完成，已按超时处理`;
-      else if (status === 'success') output = `任务「${job.name}」执行成功，处理 ${100 + (k * 13 + i * 7) % 900} 条记录`;
+      else if (status === 'success')
+        output = `任务「${job.name}」执行成功，处理 ${100 + ((k * 13 + i * 7) % 900)} 条记录`;
       logs.push({
         id: id++,
         jobId: job.id,

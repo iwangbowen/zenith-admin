@@ -26,13 +26,20 @@ const columns: ExportColumn[] = [
   { key: 'createdAt', header: '注册时间', width: 20, type: 'datetime' },
 ];
 
-export const membersExportDefinition = defineExport<MembersExportQuery & Record<string, unknown>, Record<string, unknown>>({
+export const membersExportDefinition = defineExport<
+  MembersExportQuery & Record<string, unknown>,
+  Record<string, unknown>
+>({
   entity: 'member.members',
   moduleName: '会员管理',
   filenamePrefix: '会员列表',
   sourcePath: '/member/members',
   sheetName: '会员列表',
-  permissions: { export: 'member:member:list', exportRaw: 'member:member:export-raw', requireExportRawPermission: true },
+  permissions: {
+    export: 'member:member:list',
+    exportRaw: 'member:member:export-raw',
+    requireExportRawPermission: true,
+  },
   execution: { mode: 'sync', syncModeOverridesAsyncPolicies: true },
   retention: RETENTION_7_DAYS,
   columns,

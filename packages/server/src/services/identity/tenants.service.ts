@@ -13,7 +13,17 @@ import type { QueryOutputOf } from '@zenith/shared/core';
 import { tenantContract } from '@zenith/shared/identity';
 import { pageOffset } from '../../lib/pagination';
 import { db } from '../../db';
-import { tenants, users, departments, roles, positions, tenantPackageFeatures, userRoles, roleMenus, userSignatures } from '../../db/schema';
+import {
+  tenants,
+  users,
+  departments,
+  roles,
+  positions,
+  tenantPackageFeatures,
+  userRoles,
+  roleMenus,
+  userSignatures,
+} from '../../db/schema';
 import { reserveTenantSeats } from '../../lib/tenant-quota';
 import type { DbTransaction } from '../../db/types';
 import { HTTPException } from 'hono/http-exception';
@@ -40,10 +50,7 @@ export type TenantListFilter = Omit<QueryOutputOf<typeof tenantContract.list>, '
 
 /** 列表与导出共用的筛选条件 */
 export function buildTenantsWhere(q: TenantListFilter) {
-  return buildWhere(
-    keywordCondition(q.keyword, [tenants.name]),
-    q.status ? eq(tenants.status, q.status) : undefined,
-  );
+  return buildWhere(keywordCondition(q.keyword, [tenants.name]), q.status ? eq(tenants.status, q.status) : undefined);
 }
 
 export async function listTenants(q: QueryOutputOf<typeof tenantContract.list>) {
@@ -80,22 +87,25 @@ export async function listTenants(q: QueryOutputOf<typeof tenantContract.list>) 
 
 /** 单个租户的用量与统计概览 */
 export async function getTenantStats(id: number) {
-  const tenant = requireRow(await db.query.tenants.findFirst({
-    where: eq(tenants.id, id),
-    with: { package: { columns: { name: true } } },
-  }), '租户不存在');
+  const tenant = requireRow(
+    await db.query.tenants.findFirst({
+      where: eq(tenants.id, id),
+      with: { package: { columns: { name: true } } },
+    }),
+    '租户不存在',
+  );
 
   const [userCount, departmentCount, roleCount, positionCount, packageFeatureCount] = await Promise.all([
     db.$count(users, eq(users.tenantId, id)),
     db.$count(departments, eq(departments.tenantId, id)),
     db.$count(roles, eq(roles.tenantId, id)),
     db.$count(positions, eq(positions.tenantId, id)),
-    tenant.packageId == null ? Promise.resolve(0) : db.$count(tenantPackageFeatures, eq(tenantPackageFeatures.packageId, tenant.packageId)),
+    tenant.packageId == null
+      ? Promise.resolve(0)
+      : db.$count(tenantPackageFeatures, eq(tenantPackageFeatures.packageId, tenant.packageId)),
   ]);
 
-  const daysToExpire = tenant.expireAt
-    ? Math.ceil((tenant.expireAt.getTime() - Date.now()) / 86_400_000)
-    : null;
+  const daysToExpire = tenant.expireAt ? Math.ceil((tenant.expireAt.getTime() - Date.now()) / 86_400_000) : null;
 
   return {
     id: tenant.id,
@@ -116,14 +126,20 @@ export async function getTenantStats(id: number) {
 }
 
 export async function listAllTenants() {
-  return db.select({ id: tenants.id, name: tenants.name, code: tenants.code, status: tenants.status }).from(tenants).orderBy(tenants.id);
+  return db
+    .select({ id: tenants.id, name: tenants.name, code: tenants.code, status: tenants.status })
+    .from(tenants)
+    .orderBy(tenants.id);
 }
 
 export async function getTenant(id: number) {
-  const row = requireRow(await db.query.tenants.findFirst({
-    where: eq(tenants.id, id),
-    with: { package: { columns: { name: true } } },
-  }), '租户不存在');
+  const row = requireRow(
+    await db.query.tenants.findFirst({
+      where: eq(tenants.id, id),
+      with: { package: { columns: { name: true } } },
+    }),
+    '租户不存在',
+  );
   const { package: pkg, ...rest } = row;
   return mapTenant(rest, pkg?.name ?? null);
 }
@@ -173,7 +189,9 @@ function generateInitialPassword(): string {
 
 async function resolveInitialMenuIds(tx: DbTransaction, tenantId: number): Promise<number[]> {
   const [pages, features] = await Promise.all([readPageAccessRows(tx), getTenantPackageFeatureSet(tenantId, tx)]);
-  return availableNavigation(pages, features, false).filter(page => page.type === 'menu').map(page => page.id);
+  return availableNavigation(pages, features, false)
+    .filter((page) => page.type === 'menu')
+    .map((page) => page.id);
 }
 
 export const TENANT_ADMIN_ROLE_CODE = 'tenant_admin';
@@ -196,40 +214,50 @@ export async function createTenant(data: CreateTenantInput) {
   }
 
   const created = await db.transaction(async (tx) => {
-    const [row] = await tx.insert(tenants).values({ ...tenantData, expireAt: parseDateTimeInput(tenantData.expireAt) }).returning();
+    const [row] = await tx
+      .insert(tenants)
+      .values({ ...tenantData, expireAt: parseDateTimeInput(tenantData.expireAt) })
+      .returning();
     if (!adminUsername) return { tenant: row, initialAdmin: null };
 
     // 1) 租户管理员角色（授权套餐菜单，无套餐则全部菜单）
-    const [adminRole] = await tx.insert(roles).values({
-      name: '租户管理员',
-      code: TENANT_ADMIN_ROLE_CODE,
-      description: '租户创建时自动初始化的管理员角色',
-      status: 'enabled',
-      dataScope: 'all',
-      tenantId: row.id,
-    }).returning();
+    const [adminRole] = await tx
+      .insert(roles)
+      .values({
+        name: '租户管理员',
+        code: TENANT_ADMIN_ROLE_CODE,
+        description: '租户创建时自动初始化的管理员角色',
+        status: 'enabled',
+        dataScope: 'all',
+        tenantId: row.id,
+      })
+      .returning();
     const menuIds = await resolveInitialMenuIds(tx, row.id);
     if (menuIds.length > 0) {
       await tx.insert(roleMenus).values(menuIds.map((menuId) => ({ roleId: adminRole.id, menuId })));
     }
-    const codes = await availablePermissionCodes(explicitPermissionCodesForPageIds(menuIds, [
-      'system:async-task:cleanup',
-      'system:async-task:config',
-    ]), row.id, tx);
+    const codes = await availablePermissionCodes(
+      explicitPermissionCodesForPageIds(menuIds, ['system:async-task:cleanup', 'system:async-task:config']),
+      row.id,
+      tx,
+    );
     await publishRoleVersion(tx, adminRole.id, row.id, codes, menuIds);
 
     // 2) 管理员账号并绑定角色
     const email = adminEmail || `${adminUsername}@${row.code}.tenant`;
     const hashed = await hashPassword(initialPassword!);
     await reserveTenantSeats(tx, row.id);
-    const [adminUser] = await tx.insert(users).values({
-      username: adminUsername,
-      nickname: adminNickname || '租户管理员',
-      email,
-      password: hashed,
-      status: 'enabled',
-      tenantId: row.id,
-    }).returning();
+    const [adminUser] = await tx
+      .insert(users)
+      .values({
+        username: adminUsername,
+        nickname: adminNickname || '租户管理员',
+        email,
+        password: hashed,
+        status: 'enabled',
+        tenantId: row.id,
+      })
+      .returning();
     await tx.insert(userRoles).values({ userId: adminUser.id, roleId: adminRole.id });
 
     return { tenant: row, initialAdmin: { username: adminUsername, email, password: initialPassword! } };
@@ -241,7 +269,11 @@ export async function createTenant(data: CreateTenantInput) {
 
 export async function updateTenant(id: number, data: Partial<TenantInput>) {
   if (data.code) {
-    const [dup] = await db.select().from(tenants).where(and(eq(tenants.code, data.code), ne(tenants.id, id))).limit(1);
+    const [dup] = await db
+      .select()
+      .from(tenants)
+      .where(and(eq(tenants.code, data.code), ne(tenants.id, id)))
+      .limit(1);
     if (dup) throw new HTTPException(400, { message: '租户编码已存在' });
   }
   const { expireAt: rawExpireAt, ...rest } = data;
@@ -280,11 +312,25 @@ export async function deleteTenant(id: number) {
   await db.transaction(async (tx) => {
     const [tenant] = await tx.select({ id: tenants.id }).from(tenants).where(eq(tenants.id, id)).for('update').limit(1);
     requireRow(tenant, '租户不存在');
-    const tenantUsers = await tx.select({ id: users.id }).from(users).where(eq(users.tenantId, id)).orderBy(users.id).for('update');
-    await releaseIdentitySignatures(tx, or(
-      eq(userSignatures.tenantId, id),
-      tenantUsers.length ? inArray(userSignatures.userId, tenantUsers.map((user) => user.id)) : undefined,
-    )!, id);
+    const tenantUsers = await tx
+      .select({ id: users.id })
+      .from(users)
+      .where(eq(users.tenantId, id))
+      .orderBy(users.id)
+      .for('update');
+    await releaseIdentitySignatures(
+      tx,
+      or(
+        eq(userSignatures.tenantId, id),
+        tenantUsers.length
+          ? inArray(
+              userSignatures.userId,
+              tenantUsers.map((user) => user.id),
+            )
+          : undefined,
+      )!,
+      id,
+    );
     await tx.delete(tenants).where(eq(tenants.id, id));
   });
 }

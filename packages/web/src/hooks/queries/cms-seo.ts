@@ -24,10 +24,14 @@ export const cmsPushLogKeys = {
 
 // ─── 301 重定向 ───────────────────────────────────────────────────────────────
 export function useCmsRedirectList(params: CmsSeoListParams, enabled = true) {
-  return useApiQuery(cmsSeoContract.redirectList, { query: params }, {
-    placeholderData: keepPreviousData,
-    enabled,
-  });
+  return useApiQuery(
+    cmsSeoContract.redirectList,
+    { query: params },
+    {
+      placeholderData: keepPreviousData,
+      enabled,
+    },
+  );
 }
 
 export type CmsRedirectSaveValues = Partial<BodyOf<typeof cmsSeoContract.redirectCreate>>;
@@ -46,10 +50,14 @@ export function useDeleteCmsRedirect() {
 
 // ─── 内链词 ───────────────────────────────────────────────────────────────────
 export function useCmsLinkWordList(params: CmsSeoListParams, enabled = true) {
-  return useApiQuery(cmsSeoContract.linkWordList, { query: params }, {
-    placeholderData: keepPreviousData,
-    enabled,
-  });
+  return useApiQuery(
+    cmsSeoContract.linkWordList,
+    { query: params },
+    {
+      placeholderData: keepPreviousData,
+      enabled,
+    },
+  );
 }
 
 export type CmsLinkWordSaveValues = Partial<BodyOf<typeof cmsSeoContract.linkWordCreate>>;
@@ -68,10 +76,14 @@ export function useDeleteCmsLinkWord() {
 
 // ─── 搜索引擎推送 / 死链检测 ──────────────────────────────────────────────────
 export function useCmsPushLogList(params: CmsPushLogListParams, enabled = true) {
-  return useApiQuery(cmsSeoContract.pushLogs, { query: params }, {
-    placeholderData: keepPreviousData,
-    enabled,
-  });
+  return useApiQuery(
+    cmsSeoContract.pushLogs,
+    { query: params },
+    {
+      placeholderData: keepPreviousData,
+      enabled,
+    },
+  );
 }
 
 /** 推送完成后会追加推送日志 */

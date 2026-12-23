@@ -71,15 +71,24 @@ async function runScenario(path, viewport, prepare, waitFor) {
       if (!url) return;
       stats.requests++;
       stats.encodedBytes += e.encodedDataLength;
-      if (/\.js(\?|$)/.test(url)) { stats.js++; stats.jsEncodedBytes += e.encodedDataLength; } else if (/\.css(\?|$)/.test(url)) stats.css++; else if (url.includes('/api/')) stats.api++; else stats.other++;
+      if (/\.js(\?|$)/.test(url)) {
+        stats.js++;
+        stats.jsEncodedBytes += e.encodedDataLength;
+      } else if (/\.css(\?|$)/.test(url)) stats.css++;
+      else if (url.includes('/api/')) stats.api++;
+      else stats.other++;
     });
     const errors = [];
-    page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text().slice(0, 200)); });
+    page.on('console', (m) => {
+      if (m.type() === 'error') errors.push(m.text().slice(0, 200));
+    });
     page.on('pageerror', (err) => errors.push(`pageerror: ${String(err).slice(0, 200)}`));
     await prepare(page, context);
     await page.addInitScript(() => {
       window.__lcp = 0;
-      new PerformanceObserver((list) => { for (const e of list.getEntries()) window.__lcp = Math.max(window.__lcp, e.startTime); }).observe({ type: 'largest-contentful-paint', buffered: true });
+      new PerformanceObserver((list) => {
+        for (const e of list.getEntries()) window.__lcp = Math.max(window.__lcp, e.startTime);
+      }).observe({ type: 'largest-contentful-paint', buffered: true });
     });
     const t0 = Date.now();
     await page.goto(`${baseUrl}${path}`, { waitUntil: 'commit' });
@@ -89,9 +98,20 @@ async function runScenario(path, viewport, prepare, waitFor) {
     await page.waitForTimeout(1500);
     const nav = await page.evaluate(() => {
       const n = performance.getEntriesByType('navigation')[0];
-      return { domContentLoaded: Math.round(n.domContentLoadedEventEnd), load: Math.round(n.loadEventEnd), lcp: Math.round(window.__lcp) };
+      return {
+        domContentLoaded: Math.round(n.domContentLoadedEventEnd),
+        load: Math.round(n.loadEventEnd),
+        lcp: Math.round(window.__lcp),
+      };
     });
-    samples.push({ interactiveMs, ...nav, ...stats, encodedKB: Math.round(stats.encodedBytes / 1024), jsEncodedKB: Math.round(stats.jsEncodedBytes / 1024), errors });
+    samples.push({
+      interactiveMs,
+      ...nav,
+      ...stats,
+      encodedKB: Math.round(stats.encodedBytes / 1024),
+      jsEncodedKB: Math.round(stats.jsEncodedBytes / 1024),
+      errors,
+    });
     await context.close();
   }
   return { median: median(samples), samples };
@@ -100,7 +120,10 @@ async function runScenario(path, viewport, prepare, waitFor) {
 function median(samples) {
   const out = {};
   for (const key of Object.keys(samples[0])) {
-    if (key === 'errors') { out.errors = [...new Set(samples.flatMap((s) => s.errors))]; continue; }
+    if (key === 'errors') {
+      out.errors = [...new Set(samples.flatMap((s) => s.errors))];
+      continue;
+    }
     const vals = samples.map((s) => s[key]).sort((a, b) => a - b);
     out[key] = vals[Math.floor(vals.length / 2)];
   }
@@ -108,30 +131,67 @@ function median(samples) {
 }
 
 async function prepareSession(page) {
-  await page.addInitScript(([k1, v1, k2, v2]) => {
-    localStorage.setItem(k1, v1);
-    localStorage.setItem(k2, v2);
-  }, [TOKEN_KEY, token.accessToken, REFRESH_TOKEN_KEY, token.refreshToken]);
+  await page.addInitScript(
+    ([k1, v1, k2, v2]) => {
+      localStorage.setItem(k1, v1);
+      localStorage.setItem(k2, v2);
+    },
+    [TOKEN_KEY, token.accessToken, REFRESH_TOKEN_KEY, token.refreshToken],
+  );
 }
 
 const desktop = { width: 1440, height: 900 };
 const mobile = { width: 390, height: 844 };
 const scenarios = [
-  { name: 'login', label: '匿名 /login', path: '/login', viewport: desktop, prepare: async () => {}, selector: 'input[type="password"]' },
-  { name: 'dashboard', label: '已登录首页', path: '/', viewport: desktop, prepare: prepareSession, selector: '.dashboard-page' },
-  { name: 'users', label: '用户列表直达', path: '/system/users', viewport: desktop, prepare: prepareSession, selector: '.semi-table tbody tr' },
-  { name: 'approval', label: '移动审批待办', path: '/approval.html#/', viewport: mobile, prepare: prepareSession, selector: '.ap-tabbar, [aria-label="审批分类"]' },
+  {
+    name: 'login',
+    label: '匿名 /login',
+    path: '/login',
+    viewport: desktop,
+    prepare: async () => {},
+    selector: 'input[type="password"]',
+  },
+  {
+    name: 'dashboard',
+    label: '已登录首页',
+    path: '/',
+    viewport: desktop,
+    prepare: prepareSession,
+    selector: '.dashboard-page',
+  },
+  {
+    name: 'users',
+    label: '用户列表直达',
+    path: '/system/users',
+    viewport: desktop,
+    prepare: prepareSession,
+    selector: '.semi-table tbody tr',
+  },
+  {
+    name: 'approval',
+    label: '移动审批待办',
+    path: '/approval.html#/',
+    viewport: mobile,
+    prepare: prepareSession,
+    selector: '.ap-tabbar, [aria-label="审批分类"]',
+  },
 ];
 const measurements = [];
 try {
   for (const { name, label, path, viewport, prepare, selector } of scenarios) {
     if (!requested.has(name)) continue;
-    const data = await runScenario(path, viewport, prepare, page => page.waitForSelector(selector, { timeout: 60_000 }));
+    const data = await runScenario(path, viewport, prepare, (page) =>
+      page.waitForSelector(selector, { timeout: 60_000 }),
+    );
     measurements.push({ name, label, path, viewport, ...data });
   }
 } finally {
   await browser.close();
-  await fetch(`${apiUrl}/api/auth/logout`, { method: 'POST', headers: { authorization: `Bearer ${token.accessToken}` }, signal: AbortSignal.timeout(5000) }).catch(() => {});
+  await fetch(`${apiUrl}/api/auth/logout`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${token.accessToken}` },
+    signal: AbortSignal.timeout(5000),
+  }).catch(() => {});
 }
 
 const result = {
@@ -145,13 +205,19 @@ const result = {
   scenarios: measurements,
 };
 
-console.log(`\n网络：${typeof result.network === 'string' ? result.network : `RTT ${latencyMs} ms / ${downloadMbps || '∞'} Mbps`}，${runs} 次取中位数`);
-console.log('| 链路 | 请求数 | JS 请求 | CSS | API | 传输 KB | JS 传输 KB | 可交互 ms | LCP ms | load ms | 控制台错误 |');
+console.log(
+  `\n网络：${typeof result.network === 'string' ? result.network : `RTT ${latencyMs} ms / ${downloadMbps || '∞'} Mbps`}，${runs} 次取中位数`,
+);
+console.log(
+  '| 链路 | 请求数 | JS 请求 | CSS | API | 传输 KB | JS 传输 KB | 可交互 ms | LCP ms | load ms | 控制台错误 |',
+);
 console.log('| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |');
 for (const { label, median: m } of measurements) {
-  console.log(`| ${label} | ${m.requests} | ${m.js} | ${m.css} | ${m.api} | ${m.encodedKB} | ${m.jsEncodedKB} | ${m.interactiveMs} | ${m.lcp} | ${m.load} | ${m.errors.length} |`);
+  console.log(
+    `| ${label} | ${m.requests} | ${m.js} | ${m.css} | ${m.api} | ${m.encodedKB} | ${m.jsEncodedKB} | ${m.interactiveMs} | ${m.lcp} | ${m.load} | ${m.errors.length} |`,
+  );
 }
-const errors = [...new Set(measurements.flatMap(sample => sample.median.errors))];
+const errors = [...new Set(measurements.flatMap((sample) => sample.median.errors))];
 if (errors.length) {
   console.log('\n控制台错误：');
   for (const e of errors) console.log(`  - ${e}`);
@@ -169,7 +235,10 @@ function parseArgs(argv) {
     const a = argv[i];
     if (!a.startsWith('--')) continue;
     const next = argv[i + 1];
-    if (next && !next.startsWith('--')) { out[a.slice(2)] = next; i++; } else out[a.slice(2)] = true;
+    if (next && !next.startsWith('--')) {
+      out[a.slice(2)] = next;
+      i++;
+    } else out[a.slice(2)] = true;
   }
   return out;
 }

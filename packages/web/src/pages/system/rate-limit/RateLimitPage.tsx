@@ -359,12 +359,25 @@ export default function RateLimitPage() {
         </TabPane>
         <TabPane tab="运行概览" itemKey="overview">
           <InstantFilterToolbar onRefresh={() => void stats.refetch()} refreshing={stats.isFetching} />
-          {stats.isLoading ? <PageLoading inline /> : !stats.data && stats.isError ? <Empty description="运行概览加载失败" /> : (<><StatGrid minItemWidth={155}>
-            <StatCard title="启用 / 全部" value={rulesQuery.data ? `${rules.filter((r) => r.enabled).length} / ${rules.length}` : '—'} /><StatCard title="规则命中" value={totals.hits} />
-            <StatCard title="实际拦截" value={totals.blocked} />
-            <StatCard title="观察命中" value={totals.monitor} />
-            <StatCard title="故障放行 / 拒绝" value={totals.degraded} />
-            </StatGrid><LineChart {...trend} options={chartOptions} height={280} /></>)}
+          {stats.isLoading ? (
+            <PageLoading inline />
+          ) : !stats.data && stats.isError ? (
+            <Empty description="运行概览加载失败" />
+          ) : (
+            <>
+              <StatGrid minItemWidth={155}>
+                <StatCard
+                  title="启用 / 全部"
+                  value={rulesQuery.data ? `${rules.filter((r) => r.enabled).length} / ${rules.length}` : '—'}
+                />
+                <StatCard title="规则命中" value={totals.hits} />
+                <StatCard title="实际拦截" value={totals.blocked} />
+                <StatCard title="观察命中" value={totals.monitor} />
+                <StatCard title="故障放行 / 拒绝" value={totals.degraded} />
+              </StatGrid>
+              <LineChart {...trend} options={chartOptions} height={280} />
+            </>
+          )}
         </TabPane>
         <TabPane tab="命中记录" itemKey="blocks">
           <InstantFilterToolbar
@@ -441,7 +454,9 @@ export default function RateLimitPage() {
                     label: '链路',
                     hidden: !r.correlationId,
                     onClick: () =>
-                      void navigate({ href: '/system/api-access-logs?correlationId=' + encodeURIComponent(r.correlationId ?? '') }),
+                      void navigate({
+                        href: '/system/api-access-logs?correlationId=' + encodeURIComponent(r.correlationId ?? ''),
+                      }),
                   },
                 ],
               }),
@@ -612,12 +627,16 @@ export default function RateLimitPage() {
               {detail.description && <Text type="tertiary">{detail.description}</Text>}
               {detail.warnings?.map((warning) => (
                 <div key={warning}>
-                  <Text type="warning" size="small">{warning}</Text>
+                  <Text type="warning" size="small">
+                    {warning}
+                  </Text>
                 </div>
               ))}
             </div>
             <div style={{ width: '100%' }}>
-              <Title heading={6} style={{ margin: '0 0 8px' }}>规则配置</Title>
+              <Title heading={6} style={{ margin: '0 0 8px' }}>
+                规则配置
+              </Title>
               <Descriptions
                 size="small"
                 align="plain"
@@ -648,7 +667,9 @@ export default function RateLimitPage() {
               />
             </div>
             <div style={{ width: '100%' }}>
-              <Title heading={6} style={{ margin: '0 0 8px' }}>近 24 小时</Title>
+              <Title heading={6} style={{ margin: '0 0 8px' }}>
+                近 24 小时
+              </Title>
               <StatGrid minItemWidth={110}>
                 <StatCard title="规则命中" value={detailStats.data?.hitCount ?? 0} />
                 <StatCard title="实际拦截" value={detailStats.data?.blockedCount ?? 0} />
@@ -657,7 +678,9 @@ export default function RateLimitPage() {
               </StatGrid>
             </div>
             <div style={{ width: '100%' }}>
-              <Title heading={6} style={{ margin: '0 0 8px' }}>30 天趋势</Title>
+              <Title heading={6} style={{ margin: '0 0 8px' }}>
+                30 天趋势
+              </Title>
               <LineChart
                 {...makeLineSpec({
                   data: detailStats.data?.dailySeries ?? [],
@@ -673,7 +696,9 @@ export default function RateLimitPage() {
               />
             </div>
             <div style={{ width: '100%' }}>
-              <Title heading={6} style={{ margin: '0 0 8px' }}>今日实际拦截来源</Title>
+              <Title heading={6} style={{ margin: '0 0 8px' }}>
+                今日实际拦截来源
+              </Title>
               {detailStats.data?.topSources.length ? (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 8, width: '100%' }}>
                   {detailStats.data.topSources.map((source) => (
@@ -681,7 +706,9 @@ export default function RateLimitPage() {
                       key={source.key}
                       style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 12 }}
                     >
-                      <Text code style={{ overflowWrap: 'anywhere' }}>{source.key}</Text>
+                      <Text code style={{ overflowWrap: 'anywhere' }}>
+                        {source.key}
+                      </Text>
                       <Text type="tertiary">{source.count} 次</Text>
                     </div>
                   ))}
@@ -698,9 +725,11 @@ export default function RateLimitPage() {
         visible={diagOpen}
         onCancel={() => setDiagOpen(false)}
         onOk={() =>
-          void diagnose.mutateAsync({
-            body: { method: diagMethod as (typeof RATE_LIMIT_METHODS)[number], path: diagPath, principal },
-          }).catch(() => undefined)
+          void diagnose
+            .mutateAsync({
+              body: { method: diagMethod as (typeof RATE_LIMIT_METHODS)[number], path: diagPath, principal },
+            })
+            .catch(() => undefined)
         }
         okText="执行诊断"
         confirmLoading={diagnose.isPending}

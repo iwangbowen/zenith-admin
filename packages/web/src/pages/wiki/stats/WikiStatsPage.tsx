@@ -2,14 +2,39 @@ import PageLoading from '@/components/PageLoading';
 import { useMemo } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { Banner, Card, Empty, List, Typography } from '@douyinfe/semi-ui';
-import { Archive, BookOpen, CalendarClock, FileCheck2, FileClock, FileText, Flame, MessageSquare, SearchX, TrendingUp, UserRound, UserX } from 'lucide-react';
 import {
-  AreaChart, BarChart, EmptyChart, StatCard, StatGrid, chartOptions, isEmptyValues,
-  makeAreaSpec, makeBarSpec, useChartPalette,
+  Archive,
+  BookOpen,
+  CalendarClock,
+  FileCheck2,
+  FileClock,
+  FileText,
+  Flame,
+  MessageSquare,
+  SearchX,
+  TrendingUp,
+  UserRound,
+  UserX,
+} from 'lucide-react';
+import {
+  AreaChart,
+  BarChart,
+  EmptyChart,
+  StatCard,
+  StatGrid,
+  chartOptions,
+  isEmptyValues,
+  makeAreaSpec,
+  makeBarSpec,
+  useChartPalette,
 } from '@/components/charts';
 import { RefreshButton } from '@/components/toolbar-controls';
 import {
-  useWikiContributors, useWikiHotDocs, useWikiOpsStats, useWikiStaleDocs, useWikiStatsOverview,
+  useWikiContributors,
+  useWikiHotDocs,
+  useWikiOpsStats,
+  useWikiStaleDocs,
+  useWikiStatsOverview,
 } from '@/hooks/queries/wiki-stats';
 import { shortDate } from '@/utils/date';
 import { EMPTY_PLACEHOLDER } from '@/utils/table-columns';
@@ -27,8 +52,12 @@ export default function WikiStatsPage() {
 
   const overview = overviewQuery.data;
   const ops = opsQuery.data;
-  const refreshing = overviewQuery.isFetching || hotDocsQuery.isFetching
-    || contributorsQuery.isFetching || staleDocsQuery.isFetching || opsQuery.isFetching;
+  const refreshing =
+    overviewQuery.isFetching ||
+    hotDocsQuery.isFetching ||
+    contributorsQuery.isFetching ||
+    staleDocsQuery.isFetching ||
+    opsQuery.isFetching;
 
   function handleRefresh() {
     void overviewQuery.refetch();
@@ -38,32 +67,41 @@ export default function WikiStatsPage() {
     void opsQuery.refetch();
   }
 
-  const trendSpec = useMemo(() => makeAreaSpec({
-    data: ops?.createdTrend ?? [],
-    xField: 'date',
-    series: [{ field: 'count', name: '新建文档', color: palette.primary }],
-    palette,
-    fillOpacity: 0.24,
-    axis: { xLabel: shortDate },
-    tooltip: { title: (value) => `日期：${value}`, value: (value) => `${value} 篇` },
-  }), [ops?.createdTrend, palette]);
+  const trendSpec = useMemo(
+    () =>
+      makeAreaSpec({
+        data: ops?.createdTrend ?? [],
+        xField: 'date',
+        series: [{ field: 'count', name: '新建文档', color: palette.primary }],
+        palette,
+        fillOpacity: 0.24,
+        axis: { xLabel: shortDate },
+        tooltip: { title: (value) => `日期：${value}`, value: (value) => `${value} 篇` },
+      }),
+    [ops?.createdTrend, palette],
+  );
 
-  const spaceSpec = useMemo(() => makeBarSpec({
-    data: ops?.spaceDistribution ?? [],
-    xField: 'spaceName',
-    series: [{ field: 'count', name: '文档数', color: palette.active }],
-    palette,
-    horizontal: true,
-    barMinHeight: 3,
-    cornerRadius: 5,
-    showLabel: true,
-    categoryAxisWidth: 96,
-    tooltip: { value: (value) => `${value} 篇` },
-  }), [ops?.spaceDistribution, palette]);
+  const spaceSpec = useMemo(
+    () =>
+      makeBarSpec({
+        data: ops?.spaceDistribution ?? [],
+        xField: 'spaceName',
+        series: [{ field: 'count', name: '文档数', color: palette.active }],
+        palette,
+        horizontal: true,
+        barMinHeight: 3,
+        cornerRadius: 5,
+        showLabel: true,
+        categoryAxisWidth: 96,
+        tooltip: { value: (value) => `${value} 篇` },
+      }),
+    [ops?.spaceDistribution, palette],
+  );
 
-  const searchRate = ops && ops.searchCount30d > 0
-    ? `${Math.min(100, Math.max(0, ((ops.searchCount30d - ops.noResultCount30d) / ops.searchCount30d) * 100)).toFixed(1)}%`
-    : EMPTY_PLACEHOLDER;
+  const searchRate =
+    ops && ops.searchCount30d > 0
+      ? `${Math.min(100, Math.max(0, ((ops.searchCount30d - ops.noResultCount30d) / ops.searchCount30d) * 100)).toFixed(1)}%`
+      : EMPTY_PLACEHOLDER;
   const loadFailed = overviewQuery.isError || opsQuery.isError;
 
   return (
@@ -80,7 +118,9 @@ export default function WikiStatsPage() {
         />
       ) : null}
 
-      {overviewQuery.isLoading ? <PageLoading inline /> : (
+      {overviewQuery.isLoading ? (
+        <PageLoading inline />
+      ) : (
         <>
           <StatGrid>
             <StatCard title="知识空间" value={overview?.spaceCount ?? 0} icon={<BookOpen size={16} />} />
@@ -94,11 +134,23 @@ export default function WikiStatsPage() {
         </>
       )}
 
-      {opsQuery.isLoading ? <PageLoading inline /> : (
+      {opsQuery.isLoading ? (
+        <PageLoading inline />
+      ) : (
         <>
           <StatGrid style={{ marginTop: 16 }}>
-            <StatCard title="近 30 天搜索量" value={ops?.searchCount30d ?? 0} sub={`搜索成功率 ${searchRate}`} icon={<SearchX size={16} />} />
-            <StatCard title="近 30 天审核" value={`${ops?.approvedCount30d ?? 0} / ${ops?.rejectedCount30d ?? 0}`} sub="通过 / 驳回" icon={<FileCheck2 size={16} />} />
+            <StatCard
+              title="近 30 天搜索量"
+              value={ops?.searchCount30d ?? 0}
+              sub={`搜索成功率 ${searchRate}`}
+              icon={<SearchX size={16} />}
+            />
+            <StatCard
+              title="近 30 天审核"
+              value={`${ops?.approvedCount30d ?? 0} / ${ops?.rejectedCount30d ?? 0}`}
+              sub="通过 / 驳回"
+              icon={<FileCheck2 size={16} />}
+            />
             <StatCard
               title="审核积压"
               value={ops?.pendingBacklog ?? 0}
@@ -120,12 +172,16 @@ export default function WikiStatsPage() {
 
       <div className="chart-grid" style={{ marginTop: 16 }}>
         <Card title="近 30 天新建文档趋势">
-          {isEmptyValues(ops?.createdTrend ?? []) ? <EmptyChart height={240} /> : (
+          {isEmptyValues(ops?.createdTrend ?? []) ? (
+            <EmptyChart height={240} />
+          ) : (
             <AreaChart {...trendSpec} options={chartOptions} height={240} />
           )}
         </Card>
         <Card title="空间文档分布">
-          {(ops?.spaceDistribution.length ?? 0) === 0 ? <EmptyChart height={240} /> : (
+          {(ops?.spaceDistribution.length ?? 0) === 0 ? (
+            <EmptyChart height={240} />
+          ) : (
             <BarChart {...spaceSpec} options={chartOptions} height={240} />
           )}
         </Card>
@@ -139,7 +195,7 @@ export default function WikiStatsPage() {
             emptyContent={<Empty description={hotDocsQuery.isError ? '加载失败，请刷新重试' : '暂无数据'} />}
             renderItem={(item, idx) => (
               <List.Item
-                main={(
+                main={
                   <div style={{ minWidth: 0 }}>
                     <Text
                       link
@@ -149,9 +205,13 @@ export default function WikiStatsPage() {
                     >
                       {idx + 1}. {item.title}
                     </Text>
-                    <div><Text type="tertiary" size="small">{item.spaceName}</Text></div>
+                    <div>
+                      <Text type="tertiary" size="small">
+                        {item.spaceName}
+                      </Text>
+                    </div>
                   </div>
-                )}
+                }
                 extra={<Text type="tertiary">{item.viewCount} 次浏览</Text>}
               />
             )}
@@ -165,11 +225,11 @@ export default function WikiStatsPage() {
             emptyContent={<Empty description={contributorsQuery.isError ? '加载失败，请刷新重试' : '暂无数据'} />}
             renderItem={(item, idx) => (
               <List.Item
-                main={(
+                main={
                   <Text>
                     {idx + 1}. <UserRound size={13} style={{ verticalAlign: -2 }} /> {item.nickname}
                   </Text>
-                )}
+                }
                 extra={<Text type="tertiary">{item.docCount} 篇</Text>}
               />
             )}
@@ -180,16 +240,33 @@ export default function WikiStatsPage() {
           <List
             loading={staleDocsQuery.isFetching}
             dataSource={staleDocsQuery.data ?? []}
-            emptyContent={<Empty description={staleDocsQuery.isError ? '加载失败，请刷新重试' : '没有沉睡文档，保持得很好'} />}
+            emptyContent={
+              <Empty description={staleDocsQuery.isError ? '加载失败，请刷新重试' : '没有沉睡文档，保持得很好'} />
+            }
             renderItem={(item) => (
               <List.Item
-                main={(
+                main={
                   <div style={{ minWidth: 0 }}>
-                    <Text link ellipsis={{ showTooltip: true }} style={{ width: '100%' }} onClick={() => void navigate({ href: `/wiki/docs?docId=${item.id}` })}>{item.title}</Text>
-                    <div><Text type="tertiary" size="small">{item.spaceName}</Text></div>
+                    <Text
+                      link
+                      ellipsis={{ showTooltip: true }}
+                      style={{ width: '100%' }}
+                      onClick={() => void navigate({ href: `/wiki/docs?docId=${item.id}` })}
+                    >
+                      {item.title}
+                    </Text>
+                    <div>
+                      <Text type="tertiary" size="small">
+                        {item.spaceName}
+                      </Text>
+                    </div>
                   </div>
-                )}
-                extra={<Text type="tertiary" size="small">{item.updatedAt}</Text>}
+                }
+                extra={
+                  <Text type="tertiary" size="small">
+                    {item.updatedAt}
+                  </Text>
+                }
               />
             )}
           />

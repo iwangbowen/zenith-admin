@@ -2,7 +2,11 @@
 
 export const EXPORT_SCOPES = ['filtered', 'page', 'selected'] as const;
 export type ExportScope = (typeof EXPORT_SCOPES)[number];
-export const EXPORT_SCOPE_LABELS: Record<ExportScope, string> = { filtered: '当前筛选的全部结果', page: '当前页', selected: '已勾选记录' };
+export const EXPORT_SCOPE_LABELS: Record<ExportScope, string> = {
+  filtered: '当前筛选的全部结果',
+  page: '当前页',
+  selected: '已勾选记录',
+};
 
 export const EXPORT_JOB_FORMATS = ['xlsx', 'csv', 'pdf', 'docx'] as const;
 
@@ -40,12 +44,23 @@ export const ASYNC_TASK_STATUSES = ['pending', 'running', 'success', 'failed', '
 
 export type AsyncTaskStatus = (typeof ASYNC_TASK_STATUSES)[number];
 export const ASYNC_TASK_STATUS_LABELS: Record<AsyncTaskStatus, string> = {
-  pending: '等待执行', running: '执行中', success: '成功', failed: '失败', cancelled: '已取消',
+  pending: '等待执行',
+  running: '执行中',
+  success: '成功',
+  failed: '失败',
+  cancelled: '已取消',
 };
-export const ASYNC_TASK_STATUS_OPTIONS = ASYNC_TASK_STATUSES.map((value) => ({ value, label: ASYNC_TASK_STATUS_LABELS[value] }));
+export const ASYNC_TASK_STATUS_OPTIONS = ASYNC_TASK_STATUSES.map((value) => ({
+  value,
+  label: ASYNC_TASK_STATUS_LABELS[value],
+}));
 
 /** 已进入终态（不再变化、可清理 / 重跑）的任务状态；server / web / mock 判定「任务是否结束」的唯一口径 */
-export const ASYNC_TASK_TERMINAL_STATUSES = ['success', 'failed', 'cancelled'] as const satisfies readonly AsyncTaskStatus[];
+export const ASYNC_TASK_TERMINAL_STATUSES = [
+  'success',
+  'failed',
+  'cancelled',
+] as const satisfies readonly AsyncTaskStatus[];
 
 export type AsyncTaskTerminalStatus = (typeof ASYNC_TASK_TERMINAL_STATUSES)[number];
 

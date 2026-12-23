@@ -9,7 +9,20 @@
 import type { ReactNode } from 'react';
 import { cloneElement, isValidElement } from 'react';
 import type { CmsContentAttachment, CmsFormField, CmsSearchResult } from '@zenith/shared/cms';
-import type { CmsBaseContext, CmsBodyPagination, CmsBreadcrumb, CmsContentDetail, CmsFrontFormConfig, CmsModelFieldValue, CmsPageContext, CmsPagination, CmsRenderSite, CmsSearchContext, CmsThemeContentCollection, CmsThemeDataApi } from './types';
+import type {
+  CmsBaseContext,
+  CmsBodyPagination,
+  CmsBreadcrumb,
+  CmsContentDetail,
+  CmsFrontFormConfig,
+  CmsModelFieldValue,
+  CmsPageContext,
+  CmsPagination,
+  CmsRenderSite,
+  CmsSearchContext,
+  CmsThemeContentCollection,
+  CmsThemeDataApi,
+} from './types';
 import { serializeJsonForScript } from '../../lib/json-script';
 import { config } from '../../config';
 
@@ -51,8 +64,8 @@ export function SeoHead({ ctx, langAlternates = false, children }: SeoHeadProps)
       {seo.canonical ? <link rel="canonical" href={seo.canonical} /> : null}
       {langAlternates
         ? ctx.langAlternates.map((alt) => (
-          <link key={alt.language} rel="alternate" hrefLang={alt.language} href={alt.url} />
-        ))
+            <link key={alt.language} rel="alternate" hrefLang={alt.language} href={alt.url} />
+          ))
         : null}
       <meta property="og:type" content={seo.ogType} />
       <meta property="og:title" content={seo.ogTitle} />
@@ -82,20 +95,27 @@ export function SeoHead({ ctx, langAlternates = false, children }: SeoHeadProps)
       {ctx.telemetry ? <meta name="cms-telemetry-context" content={ctx.telemetry.contextToken} /> : null}
       {ctx.telemetry ? <meta name="cms-telemetry-config" content={JSON.stringify(ctx.telemetry.config)} /> : null}
       {ctx.analytics ? <meta name="cms-analytics-key" content={ctx.analytics.siteKey} /> : null}
-      {ctx.analytics?.deploymentId ? <meta name="cms-deployment-id" content={String(ctx.analytics.deploymentId)} /> : null}
+      {ctx.analytics?.deploymentId ? (
+        <meta name="cms-deployment-id" content={String(ctx.analytics.deploymentId)} />
+      ) : null}
       {ctx.analytics?.releaseId ? <meta name="cms-release-id" content={String(ctx.analytics.releaseId)} /> : null}
       <meta name="cms-site-id" content={String(site.id)} />
       {ctx.analytics?.contentId ? <meta name="cms-content-id" content={String(ctx.analytics.contentId)} /> : null}
       {seo.jsonLd ? (
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonForScript(seo.jsonLd) }} />
       ) : null}
-      {assets.cssHref
-        ? <link rel="stylesheet" href={assets.cssHref} />
-        : <style dangerouslySetInnerHTML={{ __html: assets.inlineCss ?? '' }} />}
+      {assets.cssHref ? (
+        <link rel="stylesheet" href={assets.cssHref} />
+      ) : (
+        <style dangerouslySetInnerHTML={{ __html: assets.inlineCss ?? '' }} />
+      )}
       {/* 前台岛脚本：module 默认 defer，放 head 以尽早并行下载；无 src 才需要 CSP 哈希，外链由 'self' 放行 */}
       {assets.jsHref ? <script type="module" src={assets.jsHref} /> : null}
       {assets.darkMode !== 'light' ? (
-        <><meta name="cms-theme-mode" content={assets.darkMode} /><script dangerouslySetInnerHTML={{ __html: THEME_TOGGLE_SCRIPT }} /></>
+        <>
+          <meta name="cms-theme-mode" content={assets.darkMode} />
+          <script dangerouslySetInnerHTML={{ __html: THEME_TOGGLE_SCRIPT }} />
+        </>
       ) : null}
       {children}
     </head>
@@ -114,11 +134,17 @@ export function PageLinks({ p, container: Container = 'div', className }: PageLi
   return (
     <Container className={className}>
       {p.prevUrl ? <a href={p.prevUrl}>上一页</a> : null}
-      {p.pages.map((pg) => (
-        pg.current
-          ? <span key={pg.page} className="current">{pg.page}</span>
-          : <a key={pg.page} href={pg.url}>{pg.page}</a>
-      ))}
+      {p.pages.map((pg) =>
+        pg.current ? (
+          <span key={pg.page} className="current">
+            {pg.page}
+          </span>
+        ) : (
+          <a key={pg.page} href={pg.url}>
+            {pg.page}
+          </a>
+        ),
+      )}
       {p.nextUrl ? <a href={p.nextUrl}>下一页</a> : null}
     </Container>
   );
@@ -134,13 +160,26 @@ interface CaptchaBoxProps {
   siteKey?: string | null;
 }
 
-export function FrontFormField({ label, required, id, children }: {
-  label: string; required?: boolean; id?: string; children: ReactNode;
+export function FrontFormField({
+  label,
+  required,
+  id,
+  children,
+}: {
+  label: string;
+  required?: boolean;
+  id?: string;
+  children: ReactNode;
 }) {
-  return <label className="front-form-row" id={id}>
-    <span className="front-form-label">{label}{required ? <span className="req"> *</span> : null}</span>
-    {children}
-  </label>;
+  return (
+    <label className="front-form-row" id={id}>
+      <span className="front-form-label">
+        {label}
+        {required ? <span className="req"> *</span> : null}
+      </span>
+      {children}
+    </label>
+  );
 }
 
 /** 前台表单验证码：math 输出本地挑战，Turnstile 输出官方挂件脚本 */
@@ -176,13 +215,26 @@ interface FrontFormProps {
 
 function FieldControl({ field: f }: { field: CmsFormField }) {
   if (f.fieldType === 'textarea') {
-    return <textarea name={f.name} required={f.required} minLength={f.minLength ?? undefined} maxLength={f.maxLength ?? 2000} />;
+    return (
+      <textarea
+        name={f.name}
+        required={f.required}
+        minLength={f.minLength ?? undefined}
+        maxLength={f.maxLength ?? 2000}
+      />
+    );
   }
   if (f.fieldType === 'select') {
     return (
       <select name={f.name} required={f.required} defaultValue="">
-        <option value="" disabled>请选择</option>
-        {(f.options ?? []).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+        <option value="" disabled>
+          请选择
+        </option>
+        {(f.options ?? []).map((o) => (
+          <option key={o.value} value={o.value}>
+            {o.label}
+          </option>
+        ))}
       </select>
     );
   }
@@ -199,7 +251,9 @@ function FieldControl({ field: f }: { field: CmsFormField }) {
   }
   return (
     <input
-      type={f.fieldType === 'email' ? 'email' : f.fieldType === 'url' ? 'url' : f.fieldType === 'number' ? 'number' : 'text'}
+      type={
+        f.fieldType === 'email' ? 'email' : f.fieldType === 'url' ? 'url' : f.fieldType === 'number' ? 'number' : 'text'
+      }
       inputMode={f.fieldType === 'mobile' ? 'tel' : undefined}
       name={f.name}
       required={f.required}
@@ -215,20 +269,32 @@ function FieldControl({ field: f }: { field: CmsFormField }) {
 /** 前台自定义表单（栏目绑定，原生 form POST） */
 export function FrontForm({ form, buttonText = '提交', className = 'front-form' }: FrontFormProps) {
   return (
-    <form className={className} method="post" action={form.action} data-cms-form-id={form.id} data-cms-form-name={form.name} data-cms-target-id={form.id ? `form:${form.id}` : undefined}>
+    <form
+      className={className}
+      method="post"
+      action={form.action}
+      data-cms-form-id={form.id}
+      data-cms-form-name={form.name}
+      data-cms-target-id={form.id ? `form:${form.id}` : undefined}
+    >
       <h2>{form.name}</h2>
       <input type="hidden" name="returnUrl" value={form.returnUrl} />
       <input className="hp" type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" />
-      {form.fields.map((f) => f.fieldType === 'radio' ? (
-        <div key={f.name} className="front-form-row">
-          <span className="front-form-label">{f.label}{f.required ? <span className="req"> *</span> : null}</span>
-          <FieldControl field={f} />
-        </div>
-      ) : (
-        <FrontFormField key={f.name} label={f.label} required={f.required}>
-          <FieldControl field={f} />
-        </FrontFormField>
-      ))}
+      {form.fields.map((f) =>
+        f.fieldType === 'radio' ? (
+          <div key={f.name} className="front-form-row">
+            <span className="front-form-label">
+              {f.label}
+              {f.required ? <span className="req"> *</span> : null}
+            </span>
+            <FieldControl field={f} />
+          </div>
+        ) : (
+          <FrontFormField key={f.name} label={f.label} required={f.required}>
+            <FieldControl field={f} />
+          </FrontFormField>
+        ),
+      )}
       <CaptchaBox provider={form.captcha.provider} siteKey={form.captcha.siteKey} />
       <button type="submit">{buttonText}</button>
     </form>
@@ -271,7 +337,9 @@ export function ThemeFooterLinks({
             <div className={classNames?.links} key={group.code || '__ungrouped'}>
               <span>{group.name || '友情链接'}：</span>
               {group.links.map((l) => (
-                <a key={l.url} href={l.url} target="_blank" rel={linkRel}>{l.name}</a>
+                <a key={l.url} href={l.url} target="_blank" rel={linkRel}>
+                  {l.name}
+                </a>
               ))}
             </div>
           ))}
@@ -280,14 +348,20 @@ export function ThemeFooterLinks({
       {mode === 'flat' && flatLinks.length > 0 ? (
         <div className={classNames?.links}>
           {flatLinks.map((l) => (
-            <a key={l.url} href={l.url} target="_blank" rel={linkRel}>{l.name}</a>
+            <a key={l.url} href={l.url} target="_blank" rel={linkRel}>
+              {l.name}
+            </a>
           ))}
         </div>
       ) : null}
       {footerText ? <div className={classNames?.extra}>{footerText}</div> : null}
       {copyright ? <div>{copyright}</div> : null}
       {site.icp ? (
-        <div><a href="https://beian.miit.gov.cn/" target="_blank" rel={linkRel}>{site.icp}</a></div>
+        <div>
+          <a href="https://beian.miit.gov.cn/" target="_blank" rel={linkRel}>
+            {site.icp}
+          </a>
+        </div>
       ) : null}
     </>
   );
@@ -312,14 +386,26 @@ export function ArticleNav({ prev, next }: Pick<CmsContentDetail, 'prev' | 'next
   if (!prev && !next) return null;
   return (
     <nav className="article-nav">
-      {prev ? <span>上一篇：<a href={prev.url}>{prev.title}</a></span> : null}
-      {next ? <span>下一篇：<a href={next.url}>{next.title}</a></span> : null}
+      {prev ? (
+        <span>
+          上一篇：<a href={prev.url}>{prev.title}</a>
+        </span>
+      ) : null}
+      {next ? (
+        <span>
+          下一篇：<a href={next.url}>{next.title}</a>
+        </span>
+      ) : null}
     </nav>
   );
 }
 
 /** 相关阅读列表：空列表不渲染。样式钩子 .related-articles */
-export function RelatedArticles({ items, title = '相关阅读', heading: Heading = 'h3' }: {
+export function RelatedArticles({
+  items,
+  title = '相关阅读',
+  heading: Heading = 'h3',
+}: {
   items: { title: string; url: string }[];
   title?: string;
   heading?: 'h2' | 'h3';
@@ -329,7 +415,11 @@ export function RelatedArticles({ items, title = '相关阅读', heading: Headin
     <section className="related-articles">
       <Heading>{title}</Heading>
       <ul>
-        {items.map((r) => <li key={r.url}><a href={r.url}>{r.title}</a></li>)}
+        {items.map((r) => (
+          <li key={r.url}>
+            <a href={r.url}>{r.title}</a>
+          </li>
+        ))}
       </ul>
     </section>
   );
@@ -366,7 +456,8 @@ export function searchResultHref(result: { url: string; isExternal: boolean }, b
 export function SearchResultLink({ result, baseUrl }: { result: CmsSearchResult; baseUrl: string }) {
   return (
     <a
-      data-cms-search-result={result.id} data-cms-content-id={result.id}
+      data-cms-search-result={result.id}
+      data-cms-content-id={result.id}
       href={searchResultHref(result, baseUrl)}
       {...externalLinkProps(result.isExternal)}
       dangerouslySetInnerHTML={{ __html: result.titleHighlight }}
@@ -378,31 +469,46 @@ export function SearchResultLink({ result, baseUrl }: { result: CmsSearchResult;
  * 搜索结果列表：空态文案统一；默认条目为「标题链接 + 发布日期」，
  * 需要摘要 / 栏目名等更丰富条目的主题传 renderItem（条目根元素自带 key）。
  */
-export function SearchResultList({ ctx, className = 'content-list', renderItem }: {
+export function SearchResultList({
+  ctx,
+  className = 'content-list',
+  renderItem,
+}: {
   ctx: CmsSearchContext;
   className?: string;
   renderItem?: (result: CmsSearchResult) => ReactNode;
 }) {
-  const render = renderItem ?? ((r: CmsSearchResult) => (
-    <div className="content-item" key={r.id}>
-      <SearchResultLink result={r} baseUrl={ctx.baseUrl} />
-      <PublishedDate value={r.publishedAt} />
-    </div>
-  ));
+  const render =
+    renderItem ??
+    ((r: CmsSearchResult) => (
+      <div className="content-item" key={r.id}>
+        <SearchResultLink result={r} baseUrl={ctx.baseUrl} />
+        <PublishedDate value={r.publishedAt} />
+      </div>
+    ));
   return (
     <div className={`${className} search-result`}>
       {ctx.results.length === 0 ? (
         <div className="empty">未找到相关内容</div>
-      ) : ctx.results.map((r, index) => {
-        const item = render(r);
-        return isValidElement<Record<string, unknown>>(item) ? cloneElement(item, { key: r.id, 'data-cms-search-position': (ctx.pagination.page - 1) * ctx.pagination.pageSize + index + 1 }) : item;
-      })}
+      ) : (
+        ctx.results.map((r, index) => {
+          const item = render(r);
+          return isValidElement<Record<string, unknown>>(item)
+            ? cloneElement(item, {
+                key: r.id,
+                'data-cms-search-position': (ctx.pagination.page - 1) * ctx.pagination.pageSize + index + 1,
+              })
+            : item;
+        })
+      )}
     </div>
   );
 }
 
 /** 首页栏目区块：栏目已解析（不存在的栏目已被过滤） */
-export type CmsThemeHomeBlock = CmsThemeContentCollection & { channel: NonNullable<CmsThemeContentCollection['channel']> };
+export type CmsThemeHomeBlock = CmsThemeContentCollection & {
+  channel: NonNullable<CmsThemeContentCollection['channel']>;
+};
 
 /**
  * 首页栏目区块取数：主题参数 homeChannels 为逗号（中英文）分隔的栏目标识，
@@ -414,7 +520,11 @@ export async function loadHomeBlocks(
   { limit, maxChannels = 6 }: { limit: number; maxChannels?: number },
 ): Promise<CmsThemeHomeBlock[]> {
   const raw = typeof site.themeConfig.homeChannels === 'string' ? site.themeConfig.homeChannels : '';
-  const codes = raw.split(/[,，]/).map((code) => code.trim()).filter(Boolean).slice(0, maxChannels);
+  const codes = raw
+    .split(/[,，]/)
+    .map((code) => code.trim())
+    .filter(Boolean)
+    .slice(0, maxChannels);
   const blocks = await Promise.all(codes.map((code) => cms.contents.list({ channelCode: code, limit })));
   return blocks.filter((block): block is CmsThemeHomeBlock => block.channel !== null);
 }
@@ -425,7 +535,12 @@ export function PublishedDate({ value }: { value: string | null | undefined }) {
 }
 
 /** 内容标签链接组：无标签不渲染。容器 / 链接 class 与「标签名是否包 span」由主题指定 */
-export function TagLinks({ tags, className, linkClassName, wrapName = false }: {
+export function TagLinks({
+  tags,
+  className,
+  linkClassName,
+  wrapName = false,
+}: {
   tags: CmsContentDetail['tags'];
   className: string;
   linkClassName?: string;
@@ -435,7 +550,9 @@ export function TagLinks({ tags, className, linkClassName, wrapName = false }: {
   return (
     <div className={className}>
       {tags.map((t) => (
-        <a key={t.slug} className={linkClassName} href={t.url}>{wrapName ? <span>{t.name}</span> : t.name}</a>
+        <a key={t.slug} className={linkClassName} href={t.url}>
+          {wrapName ? <span>{t.name}</span> : t.name}
+        </a>
       ))}
     </div>
   );
@@ -494,17 +611,24 @@ function chunkPairs(list: CmsModelFieldValue[]): [CmsModelFieldValue, CmsModelFi
   return out;
 }
 
-
 /**
  * 内容形态区块：图集九宫格 / 音视频播放器（article/link 返回 null）。
  * 详情模板须在正文前调用，否则 album/media 形态只剩正文，主图数据丢失。
  * 样式钩子 .album-grid / .media-player（默认样式见 _shared/base.css）。
  */
-export function MediaBlock({ content }: {
+export function MediaBlock({
+  content,
+}: {
   content: {
     contentType: 'article' | 'album' | 'media' | 'link';
     title: string;
-    albumImages: { url: string; thumb: string | null; caption: string | null; srcSet?: string; objectPosition?: string }[];
+    albumImages: {
+      url: string;
+      thumb: string | null;
+      caption: string | null;
+      srcSet?: string;
+      objectPosition?: string;
+    }[];
     mediaType: 'video' | 'audio' | null;
     mediaUrl: string | null;
     mediaPoster: string | null;
@@ -520,7 +644,14 @@ export function MediaBlock({ content }: {
         {content.albumImages.map((img, i) => (
           <figure key={`${img.url}-${i}`}>
             <a href={img.url} target="_blank" rel="noopener">
-              <img src={img.thumb ?? img.url} srcSet={img.srcSet} sizes="(max-width: 640px) 100vw, 33vw" style={img.objectPosition ? { objectPosition: img.objectPosition } : undefined} alt={img.caption ?? `${content.title} ${i + 1}`} loading="lazy" />
+              <img
+                src={img.thumb ?? img.url}
+                srcSet={img.srcSet}
+                sizes="(max-width: 640px) 100vw, 33vw"
+                style={img.objectPosition ? { objectPosition: img.objectPosition } : undefined}
+                alt={img.caption ?? `${content.title} ${i + 1}`}
+                loading="lazy"
+              />
             </a>
             {img.caption ? <figcaption>{img.caption}</figcaption> : null}
           </figure>
@@ -531,9 +662,46 @@ export function MediaBlock({ content }: {
   if (content.contentType === 'media' && content.mediaUrl) {
     return (
       <div className="media-player">
-        {content.mediaType === 'audio'
-          ? <audio data-cms-resource-id={content.mediaResourceId} data-cms-asset-version-id={content.mediaAssetVersionId} data-cms-resource-name={content.title} src={content.mediaUrl} controls preload="metadata">{content.mediaSubtitle ? <track kind="subtitles" src={content.mediaSubtitle.url} srcLang={content.mediaSubtitle.language} label={content.mediaSubtitle.label} default /> : null}</audio>
-          : <video data-cms-resource-id={content.mediaResourceId} data-cms-asset-version-id={content.mediaAssetVersionId} data-cms-resource-name={content.title} src={content.mediaUrl} controls preload="metadata" poster={content.mediaPoster ?? undefined}>{content.mediaSubtitle ? <track kind="subtitles" src={content.mediaSubtitle.url} srcLang={content.mediaSubtitle.language} label={content.mediaSubtitle.label} default /> : null}</video>}
+        {content.mediaType === 'audio' ? (
+          <audio
+            data-cms-resource-id={content.mediaResourceId}
+            data-cms-asset-version-id={content.mediaAssetVersionId}
+            data-cms-resource-name={content.title}
+            src={content.mediaUrl}
+            controls
+            preload="metadata"
+          >
+            {content.mediaSubtitle ? (
+              <track
+                kind="subtitles"
+                src={content.mediaSubtitle.url}
+                srcLang={content.mediaSubtitle.language}
+                label={content.mediaSubtitle.label}
+                default
+              />
+            ) : null}
+          </audio>
+        ) : (
+          <video
+            data-cms-resource-id={content.mediaResourceId}
+            data-cms-asset-version-id={content.mediaAssetVersionId}
+            data-cms-resource-name={content.title}
+            src={content.mediaUrl}
+            controls
+            preload="metadata"
+            poster={content.mediaPoster ?? undefined}
+          >
+            {content.mediaSubtitle ? (
+              <track
+                kind="subtitles"
+                src={content.mediaSubtitle.url}
+                srcLang={content.mediaSubtitle.language}
+                label={content.mediaSubtitle.label}
+                default
+              />
+            ) : null}
+          </video>
+        )}
         {content.mediaDuration ? <div className="media-duration">时长：{content.mediaDuration}</div> : null}
       </div>
     );

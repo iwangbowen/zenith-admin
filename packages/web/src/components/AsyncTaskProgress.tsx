@@ -23,7 +23,12 @@ function NoteHint({ note }: { note: string | null }) {
 }
 
 /** 通用异步任务进度单元格：确定进度显示进度条，不定进度显示 Spin + 说明文案 */
-export default function AsyncTaskProgress({ task, noteDisplay = 'inline', fluid = false, hidePendingLabel = false }: Readonly<AsyncTaskProgressProps>) {
+export default function AsyncTaskProgress({
+  task,
+  noteDisplay = 'inline',
+  fluid = false,
+  hidePendingLabel = false,
+}: Readonly<AsyncTaskProgressProps>) {
   const percent = task.totalCount
     ? Math.min(100, Math.round((task.processedCount / Math.max(task.totalCount, 1)) * 100))
     : null;
@@ -32,27 +37,28 @@ export default function AsyncTaskProgress({ task, noteDisplay = 'inline', fluid 
   const rowStyle = fluid ? { width: '100%' } : undefined;
 
   if (task.status === 'pending') {
-    const detail = task.processedCount > 0
-      ? `已处理 ${task.processedCount}${task.totalCount ? `/${task.totalCount}` : ''}，等待续跑`
-      : null;
+    const detail =
+      task.processedCount > 0
+        ? `已处理 ${task.processedCount}${task.totalCount ? `/${task.totalCount}` : ''}，等待续跑`
+        : null;
     if (hidePendingLabel) {
       if (!detail) return null;
-      return asTooltip
-        ? (
-          <Space spacing={4}>
-            <NoteHint note={detail} />
-          </Space>
-        )
-        : (
-          <Typography.Text type="tertiary" size="small">
-            {detail}
-          </Typography.Text>
-        );
+      return asTooltip ? (
+        <Space spacing={4}>
+          <NoteHint note={detail} />
+        </Space>
+      ) : (
+        <Typography.Text type="tertiary" size="small">
+          {detail}
+        </Typography.Text>
+      );
     }
     if (asTooltip) {
       return (
         <Space spacing={4}>
-          <Typography.Text type="tertiary" size="small">排队中</Typography.Text>
+          <Typography.Text type="tertiary" size="small">
+            排队中
+          </Typography.Text>
           <NoteHint note={detail} />
         </Space>
       );
@@ -66,9 +72,8 @@ export default function AsyncTaskProgress({ task, noteDisplay = 'inline', fluid 
 
   if (task.status === 'running') {
     const note = task.progressNote ?? '执行中…';
-    const bar = percent != null
-      ? <Progress percent={percent} showInfo size="small" style={barStyle} />
-      : <Spin size="small" />;
+    const bar =
+      percent != null ? <Progress percent={percent} showInfo size="small" style={barStyle} /> : <Spin size="small" />;
     if (asTooltip) {
       return (
         <Space spacing={6} style={rowStyle}>
@@ -81,24 +86,30 @@ export default function AsyncTaskProgress({ task, noteDisplay = 'inline', fluid 
       <div>
         {bar}
         <div>
-          <Typography.Text type="tertiary" size="small">{note}</Typography.Text>
+          <Typography.Text type="tertiary" size="small">
+            {note}
+          </Typography.Text>
         </div>
       </div>
     );
   }
 
-  const stroke = task.status === 'success'
-    ? 'var(--semi-color-success)'
-    : task.status === 'failed'
-      ? 'var(--semi-color-danger)'
-      : 'var(--semi-color-text-3)';
-  const bar = percent != null
-    ? <Progress percent={percent} showInfo size="small" stroke={stroke} style={barStyle} />
-    : null;
+  const stroke =
+    task.status === 'success'
+      ? 'var(--semi-color-success)'
+      : task.status === 'failed'
+        ? 'var(--semi-color-danger)'
+        : 'var(--semi-color-text-3)';
+  const bar =
+    percent != null ? <Progress percent={percent} showInfo size="small" stroke={stroke} style={barStyle} /> : null;
   if (asTooltip) {
     return (
       <Space spacing={6} style={rowStyle}>
-        {bar ?? <Typography.Text type="tertiary" size="small">—</Typography.Text>}
+        {bar ?? (
+          <Typography.Text type="tertiary" size="small">
+            —
+          </Typography.Text>
+        )}
         <NoteHint note={task.progressNote} />
       </Space>
     );
@@ -107,9 +118,10 @@ export default function AsyncTaskProgress({ task, noteDisplay = 'inline', fluid 
     <div>
       {bar}
       <div>
-        <Typography.Text type="tertiary" size="small">{task.progressNote ?? '-'}</Typography.Text>
+        <Typography.Text type="tertiary" size="small">
+          {task.progressNote ?? '-'}
+        </Typography.Text>
       </div>
     </div>
   );
 }
-

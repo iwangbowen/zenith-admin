@@ -29,7 +29,10 @@ describe('mock keyword filters', () => {
   });
 
   it('filters by selector fields', () => {
-    const rows = [{ name: 'Alpha', code: 'A1' }, { name: 'Beta', code: 'B1' }];
+    const rows = [
+      { name: 'Alpha', code: 'A1' },
+      { name: 'Beta', code: 'B1' },
+    ];
     expect(filterByKeyword(rows, 'A1', [(row) => row.name, (row) => row.code])).toEqual([rows[0]]);
     expect(filterByKeyword(rows, '', [(row) => row.name])).toEqual(rows);
   });

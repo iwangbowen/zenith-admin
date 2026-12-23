@@ -13,7 +13,9 @@ async function loadConfig(env: Partial<Record<(typeof ENV_KEYS)[number], string>
     if (value === undefined) delete process.env[key];
     else process.env[key] = value;
   }
-  vi.spyOn(process, 'exit').mockImplementation(((code?: number) => { throw new Error(`process.exit(${code})`); }) as never);
+  vi.spyOn(process, 'exit').mockImplementation(((code?: number) => {
+    throw new Error(`process.exit(${code})`);
+  }) as never);
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
   return import('./config');
 }
@@ -31,7 +33,13 @@ const silentLog = { warn: vi.fn(), error: vi.fn() };
 describe('ZENITH_ROLES 解析', () => {
   it('缺省按全部角色运行且标记为非显式；停机硬闸取 15s', async () => {
     const { config } = await loadConfig({ ZENITH_ROLES: undefined });
-    expect(config.roles).toMatchObject({ api: true, worker: true, explicit: false, label: 'all', list: ['api', 'worker'] });
+    expect(config.roles).toMatchObject({
+      api: true,
+      worker: true,
+      explicit: false,
+      label: 'all',
+      list: ['api', 'worker'],
+    });
     expect(config.shutdownGraceMs).toBe(15_000);
     expect(config.workerHealthPort).toBe(3301);
     expect(config.storageShared).toBe(false);
@@ -52,7 +60,9 @@ describe('ZENITH_ROLES 解析', () => {
 
   it('纯 worker 角色：停机硬闸缺省 120s 以排空作业，可被 SHUTDOWN_GRACE_MS 覆盖', async () => {
     expect((await loadConfig({ ZENITH_ROLES: 'worker' })).config.shutdownGraceMs).toBe(120_000);
-    expect((await loadConfig({ ZENITH_ROLES: 'worker', SHUTDOWN_GRACE_MS: '45000' })).config.shutdownGraceMs).toBe(45_000);
+    expect((await loadConfig({ ZENITH_ROLES: 'worker', SHUTDOWN_GRACE_MS: '45000' })).config.shutdownGraceMs).toBe(
+      45_000,
+    );
   });
 
   it('未知角色或 all 混用其他角色时拒绝启动', async () => {

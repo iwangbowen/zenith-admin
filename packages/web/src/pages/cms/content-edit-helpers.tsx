@@ -1,7 +1,12 @@
 /* oxlint-disable react/only-export-components -- 懒加载控件/常量与字段控件同文件（无缓存副作用） */
 import { lazy } from 'react';
 import { Spin, withField } from '@douyinfe/semi-ui';
-import { CMS_CONTENT_TYPES, createCmsFieldDefaultValue, type CmsModelField, type CmsResource } from '@zenith/shared/cms';
+import {
+  CMS_CONTENT_TYPES,
+  createCmsFieldDefaultValue,
+  type CmsModelField,
+  type CmsResource,
+} from '@zenith/shared/cms';
 import { optionalEnumField, optionalNumberField, optionalStringField } from '@/lib/page-search';
 import CmsTaxonomyInput from './CmsTaxonomyInput';
 import CmsContentReferenceInput from './CmsContentReferenceInput';
@@ -52,7 +57,19 @@ export const EDIT_LOCK_HEARTBEAT_MS = 30_000;
 export const parseFieldDefault = createCmsFieldDefaultValue;
 
 /** 按模型字段元数据渲染动态表单控件（值写入 extend.{name}）；applyDefault 仅新建内容时生效 */
-export function ModelFieldControl({ field, applyDefault, canUpload, siteId, onResourceChange }: Readonly<{ field: CmsModelField; applyDefault?: boolean; canUpload: boolean; siteId?: number; onResourceChange?: (resource: CmsResource | null) => void }>) {
+export function ModelFieldControl({
+  field,
+  applyDefault,
+  canUpload,
+  siteId,
+  onResourceChange,
+}: Readonly<{
+  field: CmsModelField;
+  applyDefault?: boolean;
+  canUpload: boolean;
+  siteId?: number;
+  onResourceChange?: (resource: CmsResource | null) => void;
+}>) {
   const f = `extend.${field.name}`;
   // 必填不挂表单 rules：草稿保存必须放行缺失的模型必填（写一半先存是常态），
   // 提审/发布时由服务端按模型定义强校验并给出逐字段错误提示
@@ -69,7 +86,9 @@ export function ModelFieldControl({ field, applyDefault, canUpload, siteId, onRe
       common={common}
       siteId={siteId}
       richtext={{ rows: 5, placeholder: field.placeholder ?? '支持 HTML' }}
-      media={<CmsModelMediaField field={field} canUpload={canUpload} siteId={siteId} onResourceChange={onResourceChange} />}
+      media={
+        <CmsModelMediaField field={field} canUpload={canUpload} siteId={siteId} onResourceChange={onResourceChange} />
+      }
     />
   );
 }

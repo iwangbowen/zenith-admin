@@ -7,7 +7,14 @@ import ConfigurableTable from '@/components/ConfigurableTable';
 import { createOperationColumn } from '@/components/ResponsiveTableActions';
 import { AppModal } from '@/components/AppModal';
 import { EditFormModal } from '@/components/EditFormModal';
-import { EMPTY_PLACEHOLDER, copyableNoColumn, createdAtColumn, dateTimeColumn, renderEllipsis, useServerTableSort } from '@/utils/table-columns';
+import {
+  EMPTY_PLACEHOLDER,
+  copyableNoColumn,
+  createdAtColumn,
+  dateTimeColumn,
+  renderEllipsis,
+  useServerTableSort,
+} from '@/utils/table-columns';
 import { usePermission } from '@/hooks/usePermission';
 import { useAuth } from '@/hooks/useAuth';
 import { useListSearch } from '@/hooks/useListSearch';
@@ -22,7 +29,16 @@ import {
   useRejectPaymentTransfer,
 } from '@/hooks/queries/payment-transfers';
 import { enumValueOf } from '@zenith/shared/core';
-import { PAYMENT_CHANNEL_OPTIONS, PAYMENT_CHANNELS, PAYMENT_TRANSFER_APPROVAL_STATUS_LABELS, PAYMENT_TRANSFER_APPROVAL_STATUSES, PAYMENT_TRANSFER_STATUS_LABELS, PAYMENT_TRANSFER_STATUS_OPTIONS, PAYMENT_TRANSFER_STATUSES, PAYMENT_TRANSFER_APPROVAL_STATUS_OPTIONS } from '@zenith/shared/payment';
+import {
+  PAYMENT_CHANNEL_OPTIONS,
+  PAYMENT_CHANNELS,
+  PAYMENT_TRANSFER_APPROVAL_STATUS_LABELS,
+  PAYMENT_TRANSFER_APPROVAL_STATUSES,
+  PAYMENT_TRANSFER_STATUS_LABELS,
+  PAYMENT_TRANSFER_STATUS_OPTIONS,
+  PAYMENT_TRANSFER_STATUSES,
+  PAYMENT_TRANSFER_APPROVAL_STATUS_OPTIONS,
+} from '@zenith/shared/payment';
 import type {
   CreatePaymentTransferInput,
   PaymentChannel,
@@ -40,11 +56,34 @@ import { PaymentAppField, PaymentCurrencyField } from './payment-form-fields';
 import { useFilterQuery } from '@/hooks/useFilterQuery';
 
 const yuan = formatYuan;
-const STATUS_COLOR = { pending: 'grey', processing: 'blue', unknown: 'orange', success: 'green', failed: 'red' } as const satisfies Record<PaymentTransferStatus, string>;
-const APPROVAL_COLOR = { none: 'grey', pending: 'orange', approved: 'green', rejected: 'red' } as const satisfies Record<PaymentTransferApprovalStatus, string>;
+const STATUS_COLOR = {
+  pending: 'grey',
+  processing: 'blue',
+  unknown: 'orange',
+  success: 'green',
+  failed: 'red',
+} as const satisfies Record<PaymentTransferStatus, string>;
+const APPROVAL_COLOR = {
+  none: 'grey',
+  pending: 'orange',
+  approved: 'green',
+  rejected: 'red',
+} as const satisfies Record<PaymentTransferApprovalStatus, string>;
 
-interface SearchParams { keyword: string; channel?: string; status?: string; approvalStatus?: string; timeRange: [Date, Date] | null; }
-const defaultSearch: SearchParams = { keyword: '', channel: undefined, status: undefined, approvalStatus: undefined, timeRange: null };
+interface SearchParams {
+  keyword: string;
+  channel?: string;
+  status?: string;
+  approvalStatus?: string;
+  timeRange: [Date, Date] | null;
+}
+const defaultSearch: SearchParams = {
+  keyword: '',
+  channel: undefined,
+  status: undefined,
+  approvalStatus: undefined,
+  timeRange: null,
+};
 
 interface TransferFormValues {
   applicationId: number;
@@ -69,11 +108,8 @@ export default function PaymentTransfersPage() {
   const [approveRemark, setApproveRemark] = useState('');
   const [rejectTarget, setRejectTarget] = useState<PaymentTransfer | null>(null);
   const [rejectRemark, setRejectRemark] = useState('');
-  const {
-    page, pageSize, resetPage, buildPagination,
-    bind, bindKeyword, submittedParams,
-    handleSearch, handleReset,
-  } = useListSearch<SearchParams>({ defaults: defaultSearch, listKey: paymentTransferKeys.lists });
+  const { page, pageSize, resetPage, buildPagination, bind, bindKeyword, submittedParams, handleSearch, handleReset } =
+    useListSearch<SearchParams>({ defaults: defaultSearch, listKey: paymentTransferKeys.lists });
 
   // 已提交筛选 → 契约查询参数：只映射一次
   const filterQuery = useFilterQuery({
@@ -110,7 +146,10 @@ export default function PaymentTransfersPage() {
     // 幂等键按一次表单提交意图生成：校验失败重试沿用同一个键，成功后清空，下一笔转账换新键
     mutateAsync: async ({ values }: { id?: number; values: CreatePaymentTransferInput }) => {
       const idempotencyKey = transferIdempotencyKey.current ?? (transferIdempotencyKey.current = crypto.randomUUID());
-      const transfer = await createMutation.mutateAsync({ headers: { 'x-idempotency-key': idempotencyKey }, body: values });
+      const transfer = await createMutation.mutateAsync({
+        headers: { 'x-idempotency-key': idempotencyKey },
+        body: values,
+      });
       latestTransfer.current = transfer;
       transferIdempotencyKey.current = null;
       return transfer;
@@ -153,7 +192,10 @@ export default function PaymentTransfersPage() {
   async function submitApprove() {
     if (!approveTarget) return;
     const remark = approveRemark.trim();
-    if (!remark) { Toast.warning('请填写审批意见'); return; }
+    if (!remark) {
+      Toast.warning('请填写审批意见');
+      return;
+    }
     const transfer = await approveMutation.mutateAsync({ params: { id: approveTarget.id }, body: { remark } });
     Toast.success(transfer.status === 'success' ? '审批通过，转账已成功' : '审批通过，转账已提交渠道处理');
     setApproveTarget(null);
@@ -167,7 +209,10 @@ export default function PaymentTransfersPage() {
   async function submitReject() {
     if (!rejectTarget) return;
     const remark = rejectRemark.trim();
-    if (!remark) { Toast.warning('请填写驳回原因'); return; }
+    if (!remark) {
+      Toast.warning('请填写驳回原因');
+      return;
+    }
     await rejectMutation.mutateAsync({ params: { id: rejectTarget.id }, body: { remark } });
     Toast.success('转账已驳回，资金预占已释放');
     setRejectTarget(null);
@@ -175,50 +220,109 @@ export default function PaymentTransfersPage() {
 
   const columns: ColumnProps<PaymentTransfer>[] = [
     copyableNoColumn('转账单号', 'transferNo'),
-    { title: '支付应用', dataIndex: 'appId', width: 200, render: (value: number) => renderEllipsis(appById.get(value)?.name ?? `应用 #${value}`) },
-    { title: '渠道', dataIndex: 'channel', width: 100, render: (v: PaymentChannel) => <PaymentChannelTag channel={v} /> },
-    { title: '收款账号', dataIndex: 'receiverAccount', width: 180, render: (v: string, r: PaymentTransfer) => renderEllipsis(r.receiverName ? `${r.receiverName}（${v}）` : v) },
-    { title: '金额', dataIndex: 'amount', ...sortColumn('amount'), width: 110, align: 'right', render: (v: number) => <Typography.Text type="danger">{yuan(v)}</Typography.Text> },
+    {
+      title: '支付应用',
+      dataIndex: 'appId',
+      width: 200,
+      render: (value: number) => renderEllipsis(appById.get(value)?.name ?? `应用 #${value}`),
+    },
+    {
+      title: '渠道',
+      dataIndex: 'channel',
+      width: 100,
+      render: (v: PaymentChannel) => <PaymentChannelTag channel={v} />,
+    },
+    {
+      title: '收款账号',
+      dataIndex: 'receiverAccount',
+      width: 180,
+      render: (v: string, r: PaymentTransfer) => renderEllipsis(r.receiverName ? `${r.receiverName}（${v}）` : v),
+    },
+    {
+      title: '金额',
+      dataIndex: 'amount',
+      ...sortColumn('amount'),
+      width: 110,
+      align: 'right',
+      render: (v: number) => <Typography.Text type="danger">{yuan(v)}</Typography.Text>,
+    },
     copyableNoColumn('资金预占 ID', 'fundReservationId', { width: 130 }),
     copyableNoColumn('渠道单号', 'channelTransferNo', { width: 300 }),
-    { title: '失败原因', dataIndex: 'failReason', minWidth: 180, render: (v: string | null) => (v ? <Typography.Text type="danger" ellipsis={{ showTooltip: true }} style={{ maxWidth: 160 }}>{v}</Typography.Text> : EMPTY_PLACEHOLDER) },
+    {
+      title: '失败原因',
+      dataIndex: 'failReason',
+      minWidth: 180,
+      render: (v: string | null) =>
+        v ? (
+          <Typography.Text type="danger" ellipsis={{ showTooltip: true }} style={{ maxWidth: 160 }}>
+            {v}
+          </Typography.Text>
+        ) : (
+          EMPTY_PLACEHOLDER
+        ),
+    },
     { title: '审批意见', dataIndex: 'approvalRemark', width: 180, render: renderEllipsis },
     { title: '备注', dataIndex: 'remark', width: 140, render: renderEllipsis },
     { title: '操作人', dataIndex: 'operatorName', width: 110, render: renderEllipsis },
-    { title: '币种/版本', width: 100, render: (_: unknown, record: PaymentTransfer) => `${record.currency} · v${record.version}` },
+    {
+      title: '币种/版本',
+      width: 100,
+      render: (_: unknown, record: PaymentTransfer) => `${record.currency} · v${record.version}`,
+    },
     dateTimeColumn('完成时间', 'finishedAt'),
     { ...(createdAtColumn as ColumnProps<PaymentTransfer>), ...sortColumn('createdAt') },
     {
-      title: '审批', dataIndex: 'approvalStatus', width: 100, fixed: 'right',
-      render: (v: PaymentTransferApprovalStatus) => (v === 'none'
-        ? <Typography.Text type="tertiary">-</Typography.Text>
-        : <Tag color={APPROVAL_COLOR[v]}>{PAYMENT_TRANSFER_APPROVAL_STATUS_LABELS[v]}</Tag>),
+      title: '审批',
+      dataIndex: 'approvalStatus',
+      width: 100,
+      fixed: 'right',
+      render: (v: PaymentTransferApprovalStatus) =>
+        v === 'none' ? (
+          <Typography.Text type="tertiary">-</Typography.Text>
+        ) : (
+          <Tag color={APPROVAL_COLOR[v]}>{PAYMENT_TRANSFER_APPROVAL_STATUS_LABELS[v]}</Tag>
+        ),
     },
-    { title: '状态', dataIndex: 'status', width: 110, fixed: 'right', render: (v: PaymentTransferStatus) => <Tag color={STATUS_COLOR[v]}>{PAYMENT_TRANSFER_STATUS_LABELS[v]}</Tag> },
+    {
+      title: '状态',
+      dataIndex: 'status',
+      width: 110,
+      fixed: 'right',
+      render: (v: PaymentTransferStatus) => <Tag color={STATUS_COLOR[v]}>{PAYMENT_TRANSFER_STATUS_LABELS[v]}</Tag>,
+    },
     createOperationColumn<PaymentTransfer>({
       width: 120,
       desktopInlineKeys: ['approve'],
       actions: (r) => [
-        ...(hasPermission('payment:transfer:sync') && (r.status === 'processing' || r.status === 'unknown') ? [{
-          key: 'query',
-          label: '查单',
-          onClick: () => void handleQuery(r.id),
-        }] : []),
-        ...(r.approvalStatus === 'pending' && hasPermission('payment:transfer:approve') ? [{
-          key: 'approve',
-          label: '通过',
-          type: 'primary' as const,
-          loading: approveMutation.isPending && approveMutation.variables?.params.id === r.id,
-          disabled: r.appliedById != null && r.appliedById === user?.id,
-          disabledReason: '转账申请人与审批人必须为不同用户',
-          onClick: () => openApprove(r),
-        }, {
-          key: 'reject',
-          label: '驳回',
-          danger: true,
-          loading: rejectMutation.isPending && rejectMutation.variables?.params.id === r.id,
-          onClick: () => openReject(r),
-        }] : []),
+        ...(hasPermission('payment:transfer:sync') && (r.status === 'processing' || r.status === 'unknown')
+          ? [
+              {
+                key: 'query',
+                label: '查单',
+                onClick: () => void handleQuery(r.id),
+              },
+            ]
+          : []),
+        ...(r.approvalStatus === 'pending' && hasPermission('payment:transfer:approve')
+          ? [
+              {
+                key: 'approve',
+                label: '通过',
+                type: 'primary' as const,
+                loading: approveMutation.isPending && approveMutation.variables?.params.id === r.id,
+                disabled: r.appliedById != null && r.appliedById === user?.id,
+                disabledReason: '转账申请人与审批人必须为不同用户',
+                onClick: () => openApprove(r),
+              },
+              {
+                key: 'reject',
+                label: '驳回',
+                danger: true,
+                loading: rejectMutation.isPending && rejectMutation.variables?.params.id === r.id,
+                onClick: () => openReject(r),
+              },
+            ]
+          : []),
       ],
     }),
   ];
@@ -231,17 +335,10 @@ export default function PaymentTransfersPage() {
     <div className="page-container">
       <ListSearchToolbar
         keyword={<KeywordInput placeholder="转账单号 / 收款账号..." {...bindKeyword('keyword')} />}
-        filters={(
+        filters={
           <>
-            <FilterSelect
-              placeholder="全部渠道"
-              items={PAYMENT_CHANNEL_OPTIONS}
-              {...bind('channel')}
-            />
-            <StatusSelect
-              items={PAYMENT_TRANSFER_STATUS_OPTIONS}
-              {...bind('status')}
-            />
+            <FilterSelect placeholder="全部渠道" items={PAYMENT_CHANNEL_OPTIONS} {...bind('channel')} />
+            <StatusSelect items={PAYMENT_TRANSFER_STATUS_OPTIONS} {...bind('status')} />
             <FilterSelect
               placeholder="全部审批状态"
               items={PAYMENT_TRANSFER_APPROVAL_STATUS_OPTIONS}
@@ -250,14 +347,24 @@ export default function PaymentTransfersPage() {
             />
             <DateRangeFilter placeholder={['创建开始', '创建结束']} {...bind('timeRange')} />
           </>
-        )}
+        }
         onSearch={handleSearch}
         onReset={handleReset}
-        create={(
+        create={
           canCreate ? (
-            <Button type="primary" icon={<SendHorizontal size={14} />} onClick={() => { setSelectedAppId(null); transferIdempotencyKey.current = crypto.randomUUID(); transferModal.openCreate(); }}>发起转账</Button>
+            <Button
+              type="primary"
+              icon={<SendHorizontal size={14} />}
+              onClick={() => {
+                setSelectedAppId(null);
+                transferIdempotencyKey.current = crypto.randomUUID();
+                transferModal.openCreate();
+              }}
+            >
+              发起转账
+            </Button>
           ) : null
-        )}
+        }
         filterTitle="转账单筛选"
       />
 
@@ -271,7 +378,16 @@ export default function PaymentTransfersPage() {
         columns={columns}
         empty="暂无数据"
         onChange={(change) => changeSort(change, resetPage)}
-        {...listTableProps({ ...listQuery, refetch: () => { void listQuery.refetch(); void summaryQuery.refetch(); } }, { pagination: buildPagination })}
+        {...listTableProps(
+          {
+            ...listQuery,
+            refetch: () => {
+              void listQuery.refetch();
+              void summaryQuery.refetch();
+            },
+          },
+          { pagination: buildPagination },
+        )}
       />
 
       <EditFormModal
@@ -283,16 +399,35 @@ export default function PaymentTransfersPage() {
           transferIdempotencyKey.current = null;
           transferModal.modalProps.onCancel?.();
         }}
-        header={<Banner type="warning" closeIcon={null} style={{ marginBottom: 16 }} description="资金流出操作：微信渠道收款账号为用户 openid（转入零钱），支付宝渠道为登录账号。沙箱渠道为模拟转账。" />}
+        header={
+          <Banner
+            type="warning"
+            closeIcon={null}
+            style={{ marginBottom: 16 }}
+            description="资金流出操作：微信渠道收款账号为用户 openid（转入零钱），支付宝渠道为登录账号。沙箱渠道为模拟转账。"
+          />
+        }
       >
         <Row gutter={16}>
           <Col span={12}>
-            <PaymentAppField optionList={appOptions} loading={appsFetching}
-              onChange={(appId) => { setSelectedAppId(appId); transferModal.formApi.current?.setValue('channel', undefined); }} />
+            <PaymentAppField
+              optionList={appOptions}
+              loading={appsFetching}
+              onChange={(appId) => {
+                setSelectedAppId(appId);
+                transferModal.formApi.current?.setValue('channel', undefined);
+              }}
+            />
           </Col>
           <Col span={12}>
-            <Form.Select field="channel" label="渠道" style={{ width: '100%' }}
-              optionList={createChannelOptions} disabled={selectedAppId == null} rules={[{ required: true, message: '请选择渠道' }]} />
+            <Form.Select
+              field="channel"
+              label="渠道"
+              style={{ width: '100%' }}
+              optionList={createChannelOptions}
+              disabled={selectedAppId == null}
+              rules={[{ required: true, message: '请选择渠道' }]}
+            />
           </Col>
         </Row>
         <Row gutter={16}>
@@ -300,11 +435,24 @@ export default function PaymentTransfersPage() {
             <PaymentCurrencyField disabled />
           </Col>
           <Col span={12}>
-            <Form.InputNumber field="amountYuan" label="转账金额(元)" min={0.01} step={0.01} precision={2} style={{ width: '100%' }} rules={[{ required: true, message: '请输入转账金额' }]} />
+            <Form.InputNumber
+              field="amountYuan"
+              label="转账金额(元)"
+              min={0.01}
+              step={0.01}
+              precision={2}
+              style={{ width: '100%' }}
+              rules={[{ required: true, message: '请输入转账金额' }]}
+            />
           </Col>
         </Row>
         {/* 收款账号 / 收款人姓名独占整行：半列宽度装不下占位文案，placeholder 被截断 */}
-        <Form.Input field="receiverAccount" label="收款账号" placeholder="微信 openid / 支付宝登录账号" rules={[{ required: true, message: '收款账号不能为空' }]} />
+        <Form.Input
+          field="receiverAccount"
+          label="收款账号"
+          placeholder="微信 openid / 支付宝登录账号"
+          rules={[{ required: true, message: '收款账号不能为空' }]}
+        />
         <Form.Input field="receiverName" label="收款人姓名" placeholder="可选（支付宝大额建议填写校验）" />
         <Row gutter={16}>
           <Col span={12}>
@@ -323,7 +471,10 @@ export default function PaymentTransfersPage() {
           placeholder="请填写资金用途和转账依据"
           rules={[
             { required: true, message: '请填写转账原因' },
-            { validator: (_rule: unknown, value: unknown) => Boolean(String(value ?? '').trim()), message: '转账原因不能只包含空格' },
+            {
+              validator: (_rule: unknown, value: unknown) => Boolean(String(value ?? '').trim()),
+              message: '转账原因不能只包含空格',
+            },
           ]}
         />
       </EditFormModal>
@@ -332,7 +483,9 @@ export default function PaymentTransfersPage() {
         title="审批通过转账"
         visible={!!approveTarget}
         onOk={submitApprove}
-        onCancel={() => { if (!approveMutation.isPending) setApproveTarget(null); }}
+        onCancel={() => {
+          if (!approveMutation.isPending) setApproveTarget(null);
+        }}
         okText="确认通过并转账"
         okButtonProps={{ loading: approveMutation.isPending }}
         width={480}
@@ -341,11 +494,25 @@ export default function PaymentTransfersPage() {
         {approveTarget && (
           <Form labelPosition="left" labelWidth={92}>
             <Form.Slot label="转账单号">{approveTarget.transferNo}</Form.Slot>
-            <Form.Slot label="收款账号">{approveTarget.receiverName ? `${approveTarget.receiverName}（${approveTarget.receiverAccount}）` : approveTarget.receiverAccount}</Form.Slot>
-            <Form.Slot label="转账金额"><Typography.Text type="danger" strong>{yuan(approveTarget.amount)}</Typography.Text></Form.Slot>
+            <Form.Slot label="收款账号">
+              {approveTarget.receiverName
+                ? `${approveTarget.receiverName}（${approveTarget.receiverAccount}）`
+                : approveTarget.receiverAccount}
+            </Form.Slot>
+            <Form.Slot label="转账金额">
+              <Typography.Text type="danger" strong>
+                {yuan(approveTarget.amount)}
+              </Typography.Text>
+            </Form.Slot>
             <Form.Slot label="申请原因">{approveTarget.remark || EMPTY_PLACEHOLDER}</Form.Slot>
             <Form.Slot label="审批意见">
-              <Input value={approveRemark} onChange={setApproveRemark} placeholder="请填写审批依据（必填）" maxLength={256} showClear />
+              <Input
+                value={approveRemark}
+                onChange={setApproveRemark}
+                placeholder="请填写审批依据（必填）"
+                maxLength={256}
+                showClear
+              />
             </Form.Slot>
           </Form>
         )}
@@ -355,7 +522,9 @@ export default function PaymentTransfersPage() {
         title="驳回转账"
         visible={!!rejectTarget}
         onOk={submitReject}
-        onCancel={() => { if (!rejectMutation.isPending) setRejectTarget(null); }}
+        onCancel={() => {
+          if (!rejectMutation.isPending) setRejectTarget(null);
+        }}
         okText="确认驳回"
         okButtonProps={{ loading: rejectMutation.isPending, type: 'danger' }}
         width={480}
@@ -364,11 +533,25 @@ export default function PaymentTransfersPage() {
         {rejectTarget && (
           <Form labelPosition="left" labelWidth={92}>
             <Form.Slot label="转账单号">{rejectTarget.transferNo}</Form.Slot>
-            <Form.Slot label="收款账号">{rejectTarget.receiverName ? `${rejectTarget.receiverName}（${rejectTarget.receiverAccount}）` : rejectTarget.receiverAccount}</Form.Slot>
-            <Form.Slot label="转账金额"><Typography.Text type="danger" strong>{yuan(rejectTarget.amount)}</Typography.Text></Form.Slot>
+            <Form.Slot label="收款账号">
+              {rejectTarget.receiverName
+                ? `${rejectTarget.receiverName}（${rejectTarget.receiverAccount}）`
+                : rejectTarget.receiverAccount}
+            </Form.Slot>
+            <Form.Slot label="转账金额">
+              <Typography.Text type="danger" strong>
+                {yuan(rejectTarget.amount)}
+              </Typography.Text>
+            </Form.Slot>
             <Form.Slot label="申请原因">{rejectTarget.remark || EMPTY_PLACEHOLDER}</Form.Slot>
             <Form.Slot label="驳回原因">
-              <Input value={rejectRemark} onChange={setRejectRemark} placeholder="请填写驳回原因（必填）" maxLength={256} showClear />
+              <Input
+                value={rejectRemark}
+                onChange={setRejectRemark}
+                placeholder="请填写驳回原因（必填）"
+                maxLength={256}
+                showClear
+              />
             </Form.Slot>
           </Form>
         )}

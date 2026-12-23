@@ -44,11 +44,19 @@ export const wikiSpaceMemberKeys = {
 
 /** 可 @ 提及用户（需 doc:list）：私有空间仅成员、公开空间同租户启用用户 */
 export function useWikiMentionableUsers(spaceId: number | undefined, enabled = true) {
-  return useApiQuery(wikiSpaceContract.mentionableUsers, { params: { id: spaceId ?? 0 } }, { enabled: enabled && spaceId !== undefined });
+  return useApiQuery(
+    wikiSpaceContract.mentionableUsers,
+    { params: { id: spaceId ?? 0 } },
+    { enabled: enabled && spaceId !== undefined },
+  );
 }
 
 export function useWikiSpaceMembers(spaceId: number | undefined, enabled = true) {
-  return useApiQuery(wikiSpaceContract.listMembers, { params: { id: spaceId ?? 0 } }, { enabled: enabled && spaceId !== undefined });
+  return useApiQuery(
+    wikiSpaceContract.listMembers,
+    { params: { id: spaceId ?? 0 } },
+    { enabled: enabled && spaceId !== undefined },
+  );
 }
 
 /** 保存成员后：成员子键 + 空间列表（memberCount 派生列）都要刷新；成员角色变化影响「我可访问的空间」里的 myRole */

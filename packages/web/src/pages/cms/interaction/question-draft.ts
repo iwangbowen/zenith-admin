@@ -1,5 +1,18 @@
-import { CMS_INTERACTION_CHOICE_QUESTION_TYPES, CMS_INTERACTION_MATRIX_SEPARATOR, CMS_INTERACTION_NPS_MAX, CMS_INTERACTION_OTHER_VALUE, CMS_INTERACTION_RATING_MAX_LIMIT } from '@zenith/shared/cms';
-import type { CmsInteractionConditionOp, CmsInteractionKind, CmsInteractionMatrixRow, CmsInteractionQuestion, CmsInteractionQuestionType, CmsInteractionVisibleWhen } from '@zenith/shared/cms';
+import {
+  CMS_INTERACTION_CHOICE_QUESTION_TYPES,
+  CMS_INTERACTION_MATRIX_SEPARATOR,
+  CMS_INTERACTION_NPS_MAX,
+  CMS_INTERACTION_OTHER_VALUE,
+  CMS_INTERACTION_RATING_MAX_LIMIT,
+} from '@zenith/shared/cms';
+import type {
+  CmsInteractionConditionOp,
+  CmsInteractionKind,
+  CmsInteractionMatrixRow,
+  CmsInteractionQuestion,
+  CmsInteractionQuestionType,
+  CmsInteractionVisibleWhen,
+} from '@zenith/shared/cms';
 
 export type QuestionOption = CmsInteractionQuestion['options'][number];
 
@@ -60,7 +73,7 @@ export function createQuestion(type: CmsInteractionQuestionType = 'single'): Que
     label: '',
     type,
     required: true,
-    minChoices: type === 'multiple' ? 1 : (type === 'single' ? 1 : 0),
+    minChoices: type === 'multiple' ? 1 : type === 'single' ? 1 : 0,
     maxChoices: 1,
     options: isChoiceType(type) ? [createOption('选项一'), createOption('选项二')] : [],
     allowOther: false,
@@ -153,17 +166,18 @@ export function applyQuestionType(question: QuestionDraft, type: CmsInteractionQ
     ...question,
     type,
     allowOther: OTHER_CAPABLE_TYPES.includes(type) ? question.allowOther : false,
-    ratingMax: type === 'nps' ? CMS_INTERACTION_NPS_MAX : (question.ratingMax || 5),
-    matrixRows: type === 'matrix'
-      ? (question.matrixRows.length > 0 ? question.matrixRows : [createMatrixRow('第一行'), createMatrixRow('第二行')])
-      : [],
+    ratingMax: type === 'nps' ? CMS_INTERACTION_NPS_MAX : question.ratingMax || 5,
+    matrixRows:
+      type === 'matrix'
+        ? question.matrixRows.length > 0
+          ? question.matrixRows
+          : [createMatrixRow('第一行'), createMatrixRow('第二行')]
+        : [],
   };
   if (!isChoiceType(type)) {
     return { ...next, options: [], minChoices: 0, maxChoices: 1 };
   }
-  const options = question.options.length > 0
-    ? question.options
-    : [createOption('选项一'), createOption('选项二')];
+  const options = question.options.length > 0 ? question.options : [createOption('选项一'), createOption('选项二')];
   if (type === 'multiple') {
     return {
       ...next,
@@ -209,9 +223,7 @@ export function normalizeQuestions(questions: QuestionDraft[]) {
   return paged.map((question, index) => {
     const choice = isChoiceType(question.type);
     const options = choice
-      ? question.options
-          .map((option) => ({ ...option, label: option.label.trim() }))
-          .filter((option) => option.label)
+      ? question.options.map((option) => ({ ...option, label: option.label.trim() })).filter((option) => option.label)
       : [];
     return {
       ...(question.id ? { id: question.id } : {}),
@@ -219,17 +231,16 @@ export function normalizeQuestions(questions: QuestionDraft[]) {
       type: question.type,
       required: question.required,
       options,
-      minChoices: question.type === 'multiple' ? question.minChoices : (question.type === 'single' ? 1 : 0),
+      minChoices: question.type === 'multiple' ? question.minChoices : question.type === 'single' ? 1 : 0,
       maxChoices: question.type === 'multiple' ? question.maxChoices : 1,
       sort: index,
       allowOther: OTHER_CAPABLE_TYPES.includes(question.type) && question.allowOther,
       otherLabel: question.otherLabel.trim() || null,
       ratingMax: question.type === 'nps' ? CMS_INTERACTION_NPS_MAX : question.ratingMax,
-      matrixRows: question.type === 'matrix'
-        ? question.matrixRows
-            .map((row) => ({ ...row, label: row.label.trim() }))
-            .filter((row) => row.label)
-        : [],
+      matrixRows:
+        question.type === 'matrix'
+          ? question.matrixRows.map((row) => ({ ...row, label: row.label.trim() })).filter((row) => row.label)
+          : [],
       pageNo: question.pageNo,
       visibleWhen: question.visibleWhen,
     };
@@ -237,10 +248,7 @@ export function normalizeQuestions(questions: QuestionDraft[]) {
 }
 
 /** 逐题校验，返回 `题目 key -> 错误文案`；空 Map 表示全部通过 */
-export function validateQuestions(
-  questions: QuestionDraft[],
-  kind: CmsInteractionKind,
-): Map<string, string> {
+export function validateQuestions(questions: QuestionDraft[], kind: CmsInteractionKind): Map<string, string> {
   const errors = new Map<string, string>();
   questions.forEach((question, index) => {
     if (!question.label.trim()) {
@@ -251,8 +259,10 @@ export function validateQuestions(
       errors.set(question.key, '投票只支持单选或多选题');
       return;
     }
-    if (question.type === 'rating'
-      && (question.ratingMax < 2 || question.ratingMax > CMS_INTERACTION_RATING_MAX_LIMIT)) {
+    if (
+      question.type === 'rating' &&
+      (question.ratingMax < 2 || question.ratingMax > CMS_INTERACTION_RATING_MAX_LIMIT)
+    ) {
       errors.set(question.key, `评分上限需在 2-${CMS_INTERACTION_RATING_MAX_LIMIT} 之间`);
       return;
     }
@@ -314,10 +324,7 @@ export function validateQuestions(
 }
 
 /** 题目整体结构校验（数量 / 类型约束），返回首条错误文案 */
-export function validateQuestionSet(
-  questions: QuestionDraft[],
-  kind: CmsInteractionKind,
-): string | null {
+export function validateQuestionSet(questions: QuestionDraft[], kind: CmsInteractionKind): string | null {
   if (questions.length === 0) return '至少配置一道题目';
   if (kind === 'poll' && questions.length !== 1) return '投票必须且只能包含一道选择题';
   if (kind === 'poll' && questions.some((question) => question.pageNo > 1)) return '投票不支持分页';

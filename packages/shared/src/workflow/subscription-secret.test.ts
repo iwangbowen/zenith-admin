@@ -8,7 +8,7 @@ describe('subscription key editing', () => {
     expect(resolveWorkflowSubscriptionSecret('none', '', null, generate)).toBeNull();
     expect(generate).toHaveBeenCalledTimes(1);
   });
-  it.each([undefined, null, '', '   '])('keeps the previous usable key for a blank editor field %s', supplied => {
+  it.each([undefined, null, '', '   '])('keeps the previous usable key for a blank editor field %s', (supplied) => {
     const generate = vi.fn(() => 'new-key');
     expect(resolveWorkflowSubscriptionSecret('hmacSha256', supplied, ' saved key ', generate)).toBe(' saved key ');
     expect(generate).not.toHaveBeenCalled();

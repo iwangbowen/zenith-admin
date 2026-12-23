@@ -106,14 +106,38 @@
   object-fit: contain;
 }
 
-@page report-a4-portrait { size: 210mm 297mm; margin: 0; }
-@page report-a4-landscape { size: 297mm 210mm; margin: 0; }
-@page report-a3-portrait { size: 297mm 420mm; margin: 0; }
-@page report-a3-landscape { size: 420mm 297mm; margin: 0; }
-@page report-a5-portrait { size: 148mm 210mm; margin: 0; }
-@page report-a5-landscape { size: 210mm 148mm; margin: 0; }
-@page report-letter-portrait { size: 216mm 279mm; margin: 0; }
-@page report-letter-landscape { size: 279mm 216mm; margin: 0; }
+@page report-a4-portrait {
+  size: 210mm 297mm;
+  margin: 0;
+}
+@page report-a4-landscape {
+  size: 297mm 210mm;
+  margin: 0;
+}
+@page report-a3-portrait {
+  size: 297mm 420mm;
+  margin: 0;
+}
+@page report-a3-landscape {
+  size: 420mm 297mm;
+  margin: 0;
+}
+@page report-a5-portrait {
+  size: 148mm 210mm;
+  margin: 0;
+}
+@page report-a5-landscape {
+  size: 210mm 148mm;
+  margin: 0;
+}
+@page report-letter-portrait {
+  size: 216mm 279mm;
+  margin: 0;
+}
+@page report-letter-landscape {
+  size: 279mm 216mm;
+  margin: 0;
+}
 
 @media print {
   body.report-printing * {
@@ -157,12 +181,28 @@
     page-break-after: auto;
   }
 
-  body.report-printing .print-report-page--a4-portrait { page: report-a4-portrait; }
-  body.report-printing .print-report-page--a4-landscape { page: report-a4-landscape; }
-  body.report-printing .print-report-page--a3-portrait { page: report-a3-portrait; }
-  body.report-printing .print-report-page--a3-landscape { page: report-a3-landscape; }
-  body.report-printing .print-report-page--a5-portrait { page: report-a5-portrait; }
-  body.report-printing .print-report-page--a5-landscape { page: report-a5-landscape; }
-  body.report-printing .print-report-page--letter-portrait { page: report-letter-portrait; }
-  body.report-printing .print-report-page--letter-landscape { page: report-letter-landscape; }
+  body.report-printing .print-report-page--a4-portrait {
+    page: report-a4-portrait;
+  }
+  body.report-printing .print-report-page--a4-landscape {
+    page: report-a4-landscape;
+  }
+  body.report-printing .print-report-page--a3-portrait {
+    page: report-a3-portrait;
+  }
+  body.report-printing .print-report-page--a3-landscape {
+    page: report-a3-landscape;
+  }
+  body.report-printing .print-report-page--a5-portrait {
+    page: report-a5-portrait;
+  }
+  body.report-printing .print-report-page--a5-landscape {
+    page: report-a5-landscape;
+  }
+  body.report-printing .print-report-page--letter-portrait {
+    page: report-letter-portrait;
+  }
+  body.report-printing .print-report-page--letter-landscape {
+    page: report-letter-landscape;
+  }
 }

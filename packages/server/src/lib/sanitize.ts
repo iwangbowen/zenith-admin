@@ -1,7 +1,23 @@
 const SENSITIVE_KEYS = [
-  'password', 'secret', 'token', 'authorization', 'cookie', 'webhook',
-  'accessKey', 'access_key', 'privateKey', 'private_key', 'apiKey', 'api_key',
-  'clientSecret', 'refreshToken', 'indexNowKey', 'x-api-key', 'apiv3', 'credential', 'aeskey',
+  'password',
+  'secret',
+  'token',
+  'authorization',
+  'cookie',
+  'webhook',
+  'accessKey',
+  'access_key',
+  'privateKey',
+  'private_key',
+  'apiKey',
+  'api_key',
+  'clientSecret',
+  'refreshToken',
+  'indexNowKey',
+  'x-api-key',
+  'apiv3',
+  'credential',
+  'aeskey',
 ].map((key) => key.toLowerCase());
 
 /** 字段名是否包含敏感片段（与 redactBody 同一口径，供避免 structuredClone 的调用方复用）。 */

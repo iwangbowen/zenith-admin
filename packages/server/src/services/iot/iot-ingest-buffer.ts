@@ -55,7 +55,10 @@ export async function insertIotTelemetryRows(rows: IotTelemetryRow[]): Promise<v
       await db.insert(iotTelemetry).values(chunk);
     } catch (err) {
       if (!isMissingIotTelemetryPartitionError(err)) throw err;
-      await ensureIotTelemetryPartitionsFor(chunk.map((r) => r.reportedAt ?? new Date()), { recheck: true });
+      await ensureIotTelemetryPartitionsFor(
+        chunk.map((r) => r.reportedAt ?? new Date()),
+        { recheck: true },
+      );
       await db.insert(iotTelemetry).values(chunk);
     }
   }
@@ -67,7 +70,11 @@ function coalescePatches(frames: PendingFrame[]): IotReportedPatch[] {
   for (const frame of frames) {
     const current = byDevice.get(frame.device.id);
     if (!current) {
-      byDevice.set(frame.device.id, { deviceId: frame.device.id, metrics: { ...frame.merged }, reportedAt: frame.latestAt });
+      byDevice.set(frame.device.id, {
+        deviceId: frame.device.id,
+        metrics: { ...frame.merged },
+        reportedAt: frame.latestAt,
+      });
     } else {
       Object.assign(current.metrics, frame.merged);
       if (frame.latestAt > current.reportedAt) current.reportedAt = frame.latestAt;

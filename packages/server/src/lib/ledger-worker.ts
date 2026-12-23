@@ -47,8 +47,13 @@ export function createLedgerWorker<T>(registration: LedgerWorkerRegistration<T>)
           }
           // Claim only free slots: leases must never sit in an in-memory waiting queue.
           for (const item of items) {
-            const execution = Promise.resolve().then(() => registration.execute(item))
-              .catch(registration.onError).finally(() => { inFlight.delete(execution); wake(); });
+            const execution = Promise.resolve()
+              .then(() => registration.execute(item))
+              .catch(registration.onError)
+              .finally(() => {
+                inFlight.delete(execution);
+                wake();
+              });
             inFlight.add(execution);
           }
         }
@@ -67,10 +72,17 @@ export function createLedgerWorker<T>(registration: LedgerWorkerRegistration<T>)
     armPoll();
   }
   return {
-    start() { stopped = false; wake(); },
+    start() {
+      stopped = false;
+      wake();
+    },
     wake,
-    get active() { return inFlight.size; },
-    get concurrency() { return concurrency; },
+    get active() {
+      return inFlight.size;
+    },
+    get concurrency() {
+      return concurrency;
+    },
     async stop() {
       stopped = true;
       if (timer) clearTimeout(timer);

@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { WATCHABLE_ENTITY_TYPES, isWatchableDomainEvent, isWatchableEntityType, watchedEntityDetailRoute } from './entity-watches';
+import {
+  WATCHABLE_ENTITY_TYPES,
+  isWatchableDomainEvent,
+  isWatchableEntityType,
+  watchedEntityDetailRoute,
+} from './entity-watches';
 import { entityWatchStateSchema } from './contracts/entity-watches';
 
 describe('object watch capabilities', () => {
@@ -7,12 +12,19 @@ describe('object watch capabilities', () => {
     for (const type of WATCHABLE_ENTITY_TYPES) expect(watchedEntityDetailRoute({ type, key: '41' })).toBeTruthy();
     expect(isWatchableEntityType('wiki.document')).toBe(false);
     expect(isWatchableEntityType('notification.outbox')).toBe(false);
-    expect(entityWatchStateSchema.parse({ supported: false, watching: false })).toEqual({ supported: false, watching: false });
+    expect(entityWatchStateSchema.parse({ supported: false, watching: false })).toEqual({
+      supported: false,
+      watching: false,
+    });
   });
   it('never fans out notification meta-events recursively', () => {
     expect(isWatchableDomainEvent('payment.succeeded')).toBe(true);
     expect(isWatchableDomainEvent('iot.alarm.acknowledged')).toBe(true);
-    for (const type of ['messaging.notification.queued', 'messaging.notification.dispatched', 'messaging.notification.failed']) {
+    for (const type of [
+      'messaging.notification.queued',
+      'messaging.notification.dispatched',
+      'messaging.notification.failed',
+    ]) {
       expect(isWatchableDomainEvent(type)).toBe(false);
     }
   });

@@ -13,20 +13,27 @@ import { buildWhere, withPagination, keywordCondition } from '../../lib/where-he
 import { uploadManagedFile, deleteManagedFile, readFileContent } from '../files/files.service';
 import { processCmsImageUpload } from './cms-image.service';
 import { assertSiteAccess } from './cms-sites.service';
-import type { CmsResourceType, CmsResourceReference, UpdateCmsResourceInput, CropCmsResourceInput } from '@zenith/shared/cms';
+import type {
+  CmsResourceType,
+  CmsResourceReference,
+  UpdateCmsResourceInput,
+  CropCmsResourceInput,
+} from '@zenith/shared/cms';
 import { assertCompleteCmsBatch } from './cms-access';
 import { ensureCmsSiteExists } from './cms-sites.service';
 import { assertAllCmsSiteChannelsAccess } from './cms-channels.service';
 import { ensureCmsResourceFolderExists } from './cms-resource-folders.service';
 import {
-  countCmsResourceRefs, invalidateCmsResourceCache, listCmsOrphanResourceIds, listCmsResourceRefDetails,
+  countCmsResourceRefs,
+  invalidateCmsResourceCache,
+  listCmsOrphanResourceIds,
+  listCmsResourceRefDetails,
 } from './cms-resource-refs.service';
 import { ensureCmsAssetVersion } from './cms-design-versions.service';
 import { removeUnusedCmsAssetVersions } from './cms-asset-rights.service';
 import { sharp } from '../../lib/sharp-loader';
 import { pickEntity } from '../../lib/entity-map';
 import { addCmsMediaToResources } from './cms-media.service';
-
 
 // ─── 数据映射 ─────────────────────────────────────────────────────────────────
 export function mapCmsResource(row: CmsResourceRow, folderName?: string | null, refCount?: number) {
@@ -41,11 +48,16 @@ function detectResourceType(mime: string): CmsResourceType {
   if (mime.startsWith('video/')) return 'video';
   if (mime.startsWith('audio/')) return 'audio';
   if (
-    mime === 'application/pdf'
-    || mime.includes('word') || mime.includes('excel') || mime.includes('powerpoint')
-    || mime.includes('spreadsheet') || mime.includes('presentation') || mime.includes('officedocument')
-    || mime.startsWith('text/')
-  ) return 'document';
+    mime === 'application/pdf' ||
+    mime.includes('word') ||
+    mime.includes('excel') ||
+    mime.includes('powerpoint') ||
+    mime.includes('spreadsheet') ||
+    mime.includes('presentation') ||
+    mime.includes('officedocument') ||
+    mime.startsWith('text/')
+  )
+    return 'document';
   return 'other';
 }
 
@@ -56,7 +68,11 @@ export async function listCmsResources(q: QueryOutputOf<typeof cmsResourceContra
   const where = buildWhere(
     eq(cmsResources.siteId, q.siteId),
     q.type ? eq(cmsResources.type, q.type) : undefined,
-    q.folderId !== undefined ? (q.folderId === 0 ? isNull(cmsResources.folderId) : eq(cmsResources.folderId, q.folderId)) : undefined,
+    q.folderId !== undefined
+      ? q.folderId === 0
+        ? isNull(cmsResources.folderId)
+        : eq(cmsResources.folderId, q.folderId)
+      : undefined,
     keywordCondition(q.keyword, [cmsResources.name]),
   );
   return buildListResult({
@@ -65,16 +81,30 @@ export async function listCmsResources(q: QueryOutputOf<typeof cmsResourceContra
     count: () => db.$count(cmsResources, where),
     rows: async () => {
       const rows = await withPagination(
-        db.select({ resource: cmsResources, folderName: cmsResourceFolders.name })
+        db
+          .select({ resource: cmsResources, folderName: cmsResourceFolders.name })
           .from(cmsResources)
           .leftJoin(cmsResourceFolders, eq(cmsResources.folderId, cmsResourceFolders.id))
-          .where(where).orderBy(...(q.sortBy
-            ? [sql`${q.sortOrder === 'asc' ? asc(cmsResources[q.sortBy]) : desc(cmsResources[q.sortBy])} nulls last`, desc(cmsResources.id)]
-            : [desc(cmsResources.id)])).$dynamic(),
-        q.page, q.pageSize,
+          .where(where)
+          .orderBy(
+            ...(q.sortBy
+              ? [
+                  sql`${q.sortOrder === 'asc' ? asc(cmsResources[q.sortBy]) : desc(cmsResources[q.sortBy])} nulls last`,
+                  desc(cmsResources.id),
+                ]
+              : [desc(cmsResources.id)]),
+          )
+          .$dynamic(),
+        q.page,
+        q.pageSize,
       );
-      const refCounts = await countCmsResourceRefs(rows.map((row) => row.resource.id), q.siteId);
-      return addCmsMediaToResources(rows.map((row) => mapCmsResource(row.resource, row.folderName, refCounts.get(row.resource.id) ?? 0)));
+      const refCounts = await countCmsResourceRefs(
+        rows.map((row) => row.resource.id),
+        q.siteId,
+      );
+      return addCmsMediaToResources(
+        rows.map((row) => mapCmsResource(row.resource, row.folderName, refCounts.get(row.resource.id) ?? 0)),
+      );
     },
   });
 }
@@ -85,24 +115,51 @@ export async function getCmsResourceSelection(q: QueryOutputOf<typeof cmsResourc
   await assertSiteAccess(q.siteId);
   const resourceId = parseCmsResourceUri(q.value);
   if (q.value.startsWith('cms-res://') && resourceId === null) return null;
-  const [current] = await db.select().from(cmsResources).where(buildWhere(
-    eq(cmsResources.siteId, q.siteId),
-    resourceId === null ? eq(cmsResources.url, q.value) : eq(cmsResources.id, resourceId),
-    q.type ? eq(cmsResources.type, q.type) : undefined,
-  )).limit(1);
+  const [current] = await db
+    .select()
+    .from(cmsResources)
+    .where(
+      buildWhere(
+        eq(cmsResources.siteId, q.siteId),
+        resourceId === null ? eq(cmsResources.url, q.value) : eq(cmsResources.id, resourceId),
+        q.type ? eq(cmsResources.type, q.type) : undefined,
+      ),
+    )
+    .limit(1);
   if (current) return (await addCmsMediaToResources([mapCmsResource(current)]))[0];
   if (resourceId !== null) return null;
   // A saved revision can point to a retained binary version after the resource was replaced.
-  const [retained] = await db.select({ resource: cmsResources, version: cmsAssetVersions }).from(cmsAssetVersions)
+  const [retained] = await db
+    .select({ resource: cmsResources, version: cmsAssetVersions })
+    .from(cmsAssetVersions)
     .innerJoin(cmsResources, eq(cmsResources.id, cmsAssetVersions.resourceId))
-    .where(buildWhere(eq(cmsAssetVersions.siteId, q.siteId), eq(cmsResources.siteId, q.siteId), eq(cmsAssetVersions.url, q.value)))
-    .orderBy(desc(cmsAssetVersions.version)).limit(1);
+    .where(
+      buildWhere(
+        eq(cmsAssetVersions.siteId, q.siteId),
+        eq(cmsResources.siteId, q.siteId),
+        eq(cmsAssetVersions.url, q.value),
+      ),
+    )
+    .orderBy(desc(cmsAssetVersions.version))
+    .limit(1);
   if (!retained) return null;
   const type = retained.version.mimeType ? detectResourceType(retained.version.mimeType) : retained.resource.type;
   if (q.type && type !== q.type) return null;
-  return (await addCmsMediaToResources([mapCmsResource({ ...retained.resource, type, url: retained.version.url, thumbUrl: retained.version.thumbUrl,
-    fileId: retained.version.fileId, size: retained.version.size, width: retained.version.width, height: retained.version.height,
-    mimeType: retained.version.mimeType })]))[0];
+  return (
+    await addCmsMediaToResources([
+      mapCmsResource({
+        ...retained.resource,
+        type,
+        url: retained.version.url,
+        thumbUrl: retained.version.thumbUrl,
+        fileId: retained.version.fileId,
+        size: retained.version.size,
+        width: retained.version.width,
+        height: retained.version.height,
+        mimeType: retained.version.mimeType,
+      }),
+    ])
+  )[0];
 }
 
 /** 素材上传：图片走站点图片管线（压缩/水印/缩略图），其他类型原样入库 */
@@ -125,15 +182,33 @@ export async function uploadCmsResource(file: File, siteId: number, folderId?: n
   if (type === 'image') {
     const img = await processCmsImageUpload(file, siteId);
     const row = await persistCmsUploadedResource({
-      siteId, folderId: folderId ?? null, type, name: file.name, url: img.url, thumbUrl: img.thumbUrl,
-      fileId: img.fileId, size: file.size, width: img.width, height: img.height, mimeType: file.type,
+      siteId,
+      folderId: folderId ?? null,
+      type,
+      name: file.name,
+      url: img.url,
+      thumbUrl: img.thumbUrl,
+      fileId: img.fileId,
+      size: file.size,
+      width: img.width,
+      height: img.height,
+      mimeType: file.type,
     });
     return mapCmsResource(row);
   }
   const raw = await uploadManagedFile(file);
   const row = await persistCmsUploadedResource({
-    siteId, folderId: folderId ?? null, type, name: file.name, url: raw.url ?? '', thumbUrl: null,
-    fileId: raw.id, size: file.size, width: null, height: null, mimeType: file.type || null,
+    siteId,
+    folderId: folderId ?? null,
+    type,
+    name: file.name,
+    url: raw.url ?? '',
+    thumbUrl: null,
+    fileId: raw.id,
+    size: file.size,
+    width: null,
+    height: null,
+    mimeType: file.type || null,
   });
   return mapCmsResource(row);
 }
@@ -151,11 +226,15 @@ export async function updateCmsResource(id: number, data: UpdateCmsResourceInput
     const folder = await ensureCmsResourceFolderExists(data.folderId);
     if (folder.siteId !== current.siteId) throw new HTTPException(400, { message: '素材文件夹不属于当前站点' });
   }
-  const [row] = await db.update(cmsResources).set({
-    ...(data.name !== undefined ? { name: data.name } : {}),
-    ...(data.remark !== undefined ? { remark: data.remark } : {}),
-    ...(data.folderId !== undefined ? { folderId: data.folderId } : {}),
-  }).where(eq(cmsResources.id, id)).returning();
+  const [row] = await db
+    .update(cmsResources)
+    .set({
+      ...(data.name !== undefined ? { name: data.name } : {}),
+      ...(data.remark !== undefined ? { remark: data.remark } : {}),
+      ...(data.folderId !== undefined ? { folderId: data.folderId } : {}),
+    })
+    .where(eq(cmsResources.id, id))
+    .returning();
   return mapCmsResource(row);
 }
 
@@ -169,28 +248,33 @@ export async function replaceCmsResource(id: number, file: File) {
     throw new HTTPException(400, { message: '图片素材只能替换为图片' });
   }
 
-  const uploaded = type === 'image'
-    ? await processCmsImageUpload(file, current.siteId)
-    : await (async () => {
-        const raw = await uploadManagedFile(file);
-        return { url: raw.url ?? '', thumbUrl: null, fileId: raw.id, width: null, height: null };
-      })();
+  const uploaded =
+    type === 'image'
+      ? await processCmsImageUpload(file, current.siteId)
+      : await (async () => {
+          const raw = await uploadManagedFile(file);
+          return { url: raw.url ?? '', thumbUrl: null, fileId: raw.id, width: null, height: null };
+        })();
   if (!uploaded.url) throw new HTTPException(500, { message: '素材替换失败：上传未返回地址' });
 
   const row = await db.transaction(async (tx) => {
     await ensureCmsAssetVersion(tx, id, current.siteId);
-    const [updated] = await tx.update(cmsResources).set({
-    type,
-    url: uploaded.url,
-    thumbUrl: uploaded.thumbUrl,
-    fileId: uploaded.fileId,
-    // 新文件由本次上传产生，归本素材所有；替换引用登记型素材后它就成了自有素材
-    ownsFile: true,
-    size: file.size,
-    width: uploaded.width,
-    height: uploaded.height,
-    mimeType: file.type || null,
-    }).where(eq(cmsResources.id, id)).returning();
+    const [updated] = await tx
+      .update(cmsResources)
+      .set({
+        type,
+        url: uploaded.url,
+        thumbUrl: uploaded.thumbUrl,
+        fileId: uploaded.fileId,
+        // 新文件由本次上传产生，归本素材所有；替换引用登记型素材后它就成了自有素材
+        ownsFile: true,
+        size: file.size,
+        width: uploaded.width,
+        height: uploaded.height,
+        mimeType: file.type || null,
+      })
+      .where(eq(cmsResources.id, id))
+      .returning();
     await ensureCmsAssetVersion(tx, id, current.siteId);
     return updated;
   });
@@ -220,7 +304,11 @@ export async function moveCmsResources(ids: number[], folderId: number | null): 
   const unique = [...new Set(ids)];
   if (unique.length === 0) return 0;
   const rows = await db.select().from(cmsResources).where(inArray(cmsResources.id, unique));
-  assertCompleteCmsBatch(unique, rows.map((row) => row.id), '素材');
+  assertCompleteCmsBatch(
+    unique,
+    rows.map((row) => row.id),
+    '素材',
+  );
   const siteIds = [...new Set(rows.map((row) => row.siteId))];
   if (siteIds.length !== 1) throw new HTTPException(400, { message: '仅支持同站点素材批量移动' });
   await assertSiteAccess(siteIds[0]);
@@ -228,25 +316,30 @@ export async function moveCmsResources(ids: number[], folderId: number | null): 
     const folder = await ensureCmsResourceFolderExists(folderId);
     if (folder.siteId !== siteIds[0]) throw new HTTPException(400, { message: '目标文件夹不属于素材站点' });
   }
-  const updated = await db.update(cmsResources).set({ folderId })
-    .where(inArray(cmsResources.id, unique)).returning({ id: cmsResources.id });
+  const updated = await db
+    .update(cmsResources)
+    .set({ folderId })
+    .where(inArray(cmsResources.id, unique))
+    .returning({ id: cmsResources.id });
   return updated.length;
 }
 
 export async function listCmsResourcesAfter(siteId: number, afterId: number, limit = 100): Promise<CmsResourceRow[]> {
   await ensureCmsSiteExists(siteId);
   await assertSiteAccess(siteId);
-  return db.select().from(cmsResources)
+  return db
+    .select()
+    .from(cmsResources)
     .where(and(eq(cmsResources.siteId, siteId), gt(cmsResources.id, afterId)))
     .orderBy(cmsResources.id)
     .limit(limit);
 }
 
 export async function deleteCmsOrphanResource(row: CmsResourceRow): Promise<void> {
-  const refCount = await db.$count(cmsResourceRefs, and(
-    eq(cmsResourceRefs.resourceId, row.id),
-    eq(cmsResourceRefs.siteId, row.siteId),
-  ));
+  const refCount = await db.$count(
+    cmsResourceRefs,
+    and(eq(cmsResourceRefs.resourceId, row.id), eq(cmsResourceRefs.siteId, row.siteId)),
+  );
   if (refCount > 0) throw new HTTPException(409, { message: '素材已产生引用，无法治理删除' });
   await db.transaction(async (tx) => {
     await removeUnusedCmsAssetVersions(tx, row.id);
@@ -260,25 +353,39 @@ export async function deleteCmsOrphanResource(row: CmsResourceRow): Promise<void
 export async function deleteCmsResources(ids: number[]): Promise<number> {
   if (ids.length === 0) return 0;
   const rows = await db.select().from(cmsResources).where(inArray(cmsResources.id, ids));
-  assertCompleteCmsBatch(ids, rows.map((row) => row.id), '素材');
+  assertCompleteCmsBatch(
+    ids,
+    rows.map((row) => row.id),
+    '素材',
+  );
   for (const siteId of new Set(rows.map((r) => r.siteId))) {
     await assertSiteAccess(siteId);
   }
-  const refCountsBySite = await Promise.all([...new Set(rows.map((row) => row.siteId))].map(async (siteId) => ({
-    siteId,
-    counts: await countCmsResourceRefs(rows.filter((row) => row.siteId === siteId).map((row) => row.id), siteId),
-  })));
+  const refCountsBySite = await Promise.all(
+    [...new Set(rows.map((row) => row.siteId))].map(async (siteId) => ({
+      siteId,
+      counts: await countCmsResourceRefs(
+        rows.filter((row) => row.siteId === siteId).map((row) => row.id),
+        siteId,
+      ),
+    })),
+  );
   const refCounts = new Map(refCountsBySite.flatMap(({ counts }) => [...counts.entries()]));
   const blocked = rows.find((row) => (refCounts.get(row.id) ?? 0) > 0);
   if (blocked) {
-    throw new HTTPException(400, { message: `素材「${blocked.name}」仍被 ${refCounts.get(blocked.id)} 处引用，请先处理引用后再删除` });
+    throw new HTTPException(400, {
+      message: `素材「${blocked.name}」仍被 ${refCounts.get(blocked.id)} 处引用，请先处理引用后再删除`,
+    });
   }
   await db.transaction(async (tx) => {
     for (const row of [...rows].sort((a, b) => a.id - b.id)) await removeUnusedCmsAssetVersions(tx, row.id);
     await tx.delete(cmsResources).where(inArray(cmsResources.id, ids));
   });
   for (const siteId of new Set(rows.map((row) => row.siteId))) {
-    invalidateCmsResourceCache(siteId, rows.filter((row) => row.siteId === siteId).map((row) => row.id));
+    invalidateCmsResourceCache(
+      siteId,
+      rows.filter((row) => row.siteId === siteId).map((row) => row.id),
+    );
   }
   for (const row of rows) {
     await deleteOrphanedManagedFile(row, []);
@@ -299,14 +406,20 @@ export async function listCmsSiteOrphanResourceIds(siteId: number): Promise<numb
  * `ownsFile=false` 的行只是引用登记：文件由文件中心或来源站点持有（从文件中心选图自动登记、
  * 站点导入 / 站群分发复制出的素材都属此类）。无条件删除会把其他模块、其他站点正在用的文件删掉。
  */
-async function deleteOrphanedManagedFile(row: Pick<CmsResourceRow, 'fileId' | 'ownsFile'>, excludeResourceIds: readonly number[]): Promise<void> {
+async function deleteOrphanedManagedFile(
+  row: Pick<CmsResourceRow, 'fileId' | 'ownsFile'>,
+  excludeResourceIds: readonly number[],
+): Promise<void> {
   if (!row.fileId) return;
   // 引用登记型素材（文件中心选图、站点导入/站群分发复制）不持有文件，删除本行不得动物理文件
   if (!row.ownsFile) return;
-  const stillUsed = await db.$count(cmsResources, buildWhere(
-    eq(cmsResources.fileId, row.fileId),
-    excludeResourceIds.length > 0 ? notInArray(cmsResources.id, [...excludeResourceIds]) : undefined,
-  ));
+  const stillUsed = await db.$count(
+    cmsResources,
+    buildWhere(
+      eq(cmsResources.fileId, row.fileId),
+      excludeResourceIds.length > 0 ? notInArray(cmsResources.id, [...excludeResourceIds]) : undefined,
+    ),
+  );
   if (stillUsed > 0) return;
   await deleteManagedFile(row.fileId).catch(() => undefined);
 }
@@ -344,9 +457,18 @@ export async function cropCmsResource(id: number, rect: CropCmsResourceInput) {
   const cropFile = new File([new Blob([new Uint8Array(output.data)], { type: mime })], cropName, { type: mime });
   const uploaded = await uploadManagedFile(cropFile);
   const row = await persistCmsUploadedResource({
-    siteId: res.siteId, folderId: res.folderId, type: 'image', name: cropName, url: uploaded.url ?? '', thumbUrl: null,
-    fileId: uploaded.id, size: output.data.length, width: output.info.width ?? null, height: output.info.height ?? null,
-    mimeType: mime, remark: `裁剪自素材 #${res.id}`,
+    siteId: res.siteId,
+    folderId: res.folderId,
+    type: 'image',
+    name: cropName,
+    url: uploaded.url ?? '',
+    thumbUrl: null,
+    fileId: uploaded.id,
+    size: output.data.length,
+    width: output.info.width ?? null,
+    height: output.info.height ?? null,
+    mimeType: mime,
+    remark: `裁剪自素材 #${res.id}`,
   });
   return mapCmsResource(row);
 }

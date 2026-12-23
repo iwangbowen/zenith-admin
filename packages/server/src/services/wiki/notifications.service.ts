@@ -13,11 +13,15 @@ import { notify } from '../messaging/notification-outbox.service';
  */
 
 async function listSubscriberIds(docId: number, excludeUserId?: number): Promise<number[]> {
-  const rows = await db.select({ userId: wikiDocSubscriptions.userId }).from(wikiDocSubscriptions)
-    .where(buildWhere(
-      eq(wikiDocSubscriptions.docId, docId),
-      excludeUserId !== undefined ? ne(wikiDocSubscriptions.userId, excludeUserId) : undefined,
-    ));
+  const rows = await db
+    .select({ userId: wikiDocSubscriptions.userId })
+    .from(wikiDocSubscriptions)
+    .where(
+      buildWhere(
+        eq(wikiDocSubscriptions.docId, docId),
+        excludeUserId !== undefined ? ne(wikiDocSubscriptions.userId, excludeUserId) : undefined,
+      ),
+    );
   return rows.map((r) => r.userId);
 }
 
@@ -32,7 +36,10 @@ async function getDocBrief(docId: number) {
  * 投递前二次过滤收件人：须启用、同租户且当前仍可访问该空间
  * （成员被移出私有空间/账号停用后，历史订阅与残留提及不再投递含标题的通知）。
  */
-export async function filterRecipientsWithSpaceAccess(doc: NonNullable<Awaited<ReturnType<typeof getDocBrief>>>, userIds: number[]): Promise<number[]> {
+export async function filterRecipientsWithSpaceAccess(
+  doc: NonNullable<Awaited<ReturnType<typeof getDocBrief>>>,
+  userIds: number[],
+): Promise<number[]> {
   if (userIds.length === 0) return [];
   const uniq = [...new Set(userIds)];
   const [space, userRows, memberRows] = await Promise.all([
@@ -40,9 +47,13 @@ export async function filterRecipientsWithSpaceAccess(doc: NonNullable<Awaited<R
       where: eq(wikiSpaces.id, doc.spaceId),
       columns: { visibility: true, status: true },
     }),
-    db.select({ id: users.id, status: users.status, tenantId: users.tenantId }).from(users)
+    db
+      .select({ id: users.id, status: users.status, tenantId: users.tenantId })
+      .from(users)
       .where(inArray(users.id, uniq)),
-    db.select({ userId: wikiSpaceMembers.userId }).from(wikiSpaceMembers)
+    db
+      .select({ userId: wikiSpaceMembers.userId })
+      .from(wikiSpaceMembers)
       .where(buildWhere(eq(wikiSpaceMembers.spaceId, doc.spaceId), inArray(wikiSpaceMembers.userId, uniq))),
   ]);
   const memberIds = new Set(memberRows.map((m) => m.userId));
@@ -50,8 +61,12 @@ export async function filterRecipientsWithSpaceAccess(doc: NonNullable<Awaited<R
   const publicAccessible = space?.visibility === 'public' && space.status === 'enabled';
   return uniq.filter((uid) => {
     const user = userMap.get(uid);
-    return !!user && user.status === 'enabled' && (user.tenantId ?? null) === (doc.tenantId ?? null)
-      && (publicAccessible || memberIds.has(uid));
+    return (
+      !!user &&
+      user.status === 'enabled' &&
+      (user.tenantId ?? null) === (doc.tenantId ?? null) &&
+      (publicAccessible || memberIds.has(uid))
+    );
   });
 }
 
@@ -105,7 +120,10 @@ export async function notifyWikiMentioned(docId: number, mentionedUserIds: numbe
     const doc = await getDocBrief(docId);
     if (!doc) return;
     const me = currentUserId();
-    const userIds = await filterRecipientsWithSpaceAccess(doc, mentionedUserIds.filter((uid) => uid !== me));
+    const userIds = await filterRecipientsWithSpaceAccess(
+      doc,
+      mentionedUserIds.filter((uid) => uid !== me),
+    );
     if (userIds.length === 0) return;
     await notify('wiki.doc.mentioned', {
       recipients: toRecipients(userIds),

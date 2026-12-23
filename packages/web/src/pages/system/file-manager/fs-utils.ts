@@ -23,11 +23,66 @@ export function directoriesFirst(sorter: RemoteEntrySorter): RemoteEntrySorter {
 
 /** 可在线编辑的文本类扩展名（无扩展名文件如 Dockerfile/.env 亦允许） */
 const EDITABLE_EXTS = new Set([
-  'txt', 'md', 'markdown', 'json', 'jsonc', 'json5', 'yaml', 'yml', 'xml', 'html', 'htm', 'css', 'scss', 'less',
-  'js', 'mjs', 'cjs', 'jsx', 'ts', 'tsx', 'vue', 'svelte', 'py', 'rb', 'php', 'go', 'rs', 'java', 'kt', 'c', 'h',
-  'cpp', 'hpp', 'cs', 'sh', 'bash', 'zsh', 'ps1', 'psm1', 'bat', 'cmd', 'sql', 'ini', 'cfg', 'conf', 'config',
-  'env', 'toml', 'properties', 'log', 'csv', 'tsv', 'svg', 'graphql', 'prisma', 'dockerfile', 'gitignore',
-  'editorconfig', 'lock', 'txt~',
+  'txt',
+  'md',
+  'markdown',
+  'json',
+  'jsonc',
+  'json5',
+  'yaml',
+  'yml',
+  'xml',
+  'html',
+  'htm',
+  'css',
+  'scss',
+  'less',
+  'js',
+  'mjs',
+  'cjs',
+  'jsx',
+  'ts',
+  'tsx',
+  'vue',
+  'svelte',
+  'py',
+  'rb',
+  'php',
+  'go',
+  'rs',
+  'java',
+  'kt',
+  'c',
+  'h',
+  'cpp',
+  'hpp',
+  'cs',
+  'sh',
+  'bash',
+  'zsh',
+  'ps1',
+  'psm1',
+  'bat',
+  'cmd',
+  'sql',
+  'ini',
+  'cfg',
+  'conf',
+  'config',
+  'env',
+  'toml',
+  'properties',
+  'log',
+  'csv',
+  'tsv',
+  'svg',
+  'graphql',
+  'prisma',
+  'dockerfile',
+  'gitignore',
+  'editorconfig',
+  'lock',
+  'txt~',
 ]);
 
 /** 判断文件是否可在线编辑（文本类扩展名或无扩展名的常见配置文件） */
@@ -83,7 +138,7 @@ export const FM_BOOKMARKS_KEY = 'fm-bookmarks';
 export function loadBookmarks(): { name: string; path: string }[] {
   try {
     const raw = localStorage.getItem(FM_BOOKMARKS_KEY);
-    const parsed = raw ? JSON.parse(raw) as { name: string; path: string }[] : [];
+    const parsed = raw ? (JSON.parse(raw) as { name: string; path: string }[]) : [];
     return Array.isArray(parsed) ? parsed.slice(0, 30) : [];
   } catch {
     return [];
@@ -94,7 +149,10 @@ export function buildBreadcrumbs(p: string): { label: string; path: string }[] {
   if (!p || p === '/') return [{ label: '/', path: '/' }];
   const isWin = /^[A-Za-z]:/.test(p);
   const sep = p.includes('\\') ? '\\' : '/';
-  const parts = p.replace(/[/\\]+$/, '').split(/[/\\]/).filter(Boolean);
+  const parts = p
+    .replace(/[/\\]+$/, '')
+    .split(/[/\\]/)
+    .filter(Boolean);
   const result: { label: string; path: string }[] = [];
   if (!isWin) result.push({ label: '/', path: '/' });
   let cur = isWin ? '' : '/';
@@ -119,7 +177,20 @@ export function dialogTitle(mode: string | undefined): string {
 // ── 文件预览辅助 ──────────────────────────────────────────────────────────────
 
 /** 非 SVG 图片扩展名（直接内联显示，不进 FilePreviewModal）；heic/heif/tiff 由 image-decode 转码后展示 */
-export const NON_SVG_IMAGE_EXTS = new Set(['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'ico', 'tiff', 'tif', 'avif', 'heic', 'heif']);
+export const NON_SVG_IMAGE_EXTS = new Set([
+  'png',
+  'jpg',
+  'jpeg',
+  'gif',
+  'webp',
+  'bmp',
+  'ico',
+  'tiff',
+  'tif',
+  'avif',
+  'heic',
+  'heif',
+]);
 
 export function getFileMimeType(name: string): string | null {
   return guessMimeTypeFromName(name);
@@ -127,13 +198,19 @@ export function getFileMimeType(name: string): string | null {
 
 // ── 权限转换 ─────────────────────────────────────────────────────────────────
 
-export function modeToOctal(mode: number): string { return mode.toString(8).padStart(3, '0'); }
-export function octalToMode(v: string): number { const n = Number.parseInt(v, 8); return Number.isNaN(n) ? 0 : n; }
+export function modeToOctal(mode: number): string {
+  return mode.toString(8).padStart(3, '0');
+}
+export function octalToMode(v: string): number {
+  const n = Number.parseInt(v, 8);
+  return Number.isNaN(n) ? 0 : n;
+}
 
 export function modeToSymbolic(mode: number): string {
   const bits = ['r', 'w', 'x'];
   return [0o400, 0o200, 0o100, 0o040, 0o020, 0o010, 0o004, 0o002, 0o001]
-    .map((m, i) => (mode & m) ? bits[i % 3] : '-').join('');
+    .map((m, i) => (mode & m ? bits[i % 3] : '-'))
+    .join('');
 }
 
 /** 将 rwxr-xr-x 格式的权限字符串转为八进制字符串 */

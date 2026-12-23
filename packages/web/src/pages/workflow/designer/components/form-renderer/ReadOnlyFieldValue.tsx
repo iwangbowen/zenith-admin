@@ -7,9 +7,10 @@ import { formatReadOnlyValue, readOnlyFieldLabel } from './read-only-text';
 /** 查看态：简单值字段以纯文本呈现（金额附大写） */
 export function ReadOnlyFieldValue({ field, value }: Readonly<{ field: WorkflowFormField; value: unknown }>) {
   const text = formatReadOnlyValue(field, value);
-  const upper = field.type === 'amount' && field.amountInWords && (field.currency ?? 'CNY') === 'CNY'
-    ? rmbUpper(value as number)
-    : '';
+  const upper =
+    field.type === 'amount' && field.amountInWords && (field.currency ?? 'CNY') === 'CNY'
+      ? rmbUpper(value as number)
+      : '';
   return (
     <Form.Slot label={{ text: readOnlyFieldLabel(field) }}>
       <Typography.Text style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>

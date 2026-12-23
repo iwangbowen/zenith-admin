@@ -10,17 +10,25 @@ export const processKeys = {
 
 /** 本机走 SSE 实时流（见 processStreamUrl），远端主机按 5 秒轮询 */
 export function useProcessList(hostId: number | null, enabled = true) {
-  return useApiQuery(processContract.list, { query: hostQueryOf(hostId) }, {
-    requestOptions: { silent: true },
-    enabled,
-    refetchInterval: hostId == null ? false : 5000,
-  });
+  return useApiQuery(
+    processContract.list,
+    { query: hostQueryOf(hostId) },
+    {
+      requestOptions: { silent: true },
+      enabled,
+      refetchInterval: hostId == null ? false : 5000,
+    },
+  );
 }
 
 export function useProcessDetail(pid: number | undefined, enabled = true, hostId: number | null = null) {
-  return useApiQuery(processContract.detail, { params: { pid: pid ?? 0 }, query: hostQueryOf(hostId) }, {
-    enabled: enabled && pid !== undefined,
-  });
+  return useApiQuery(
+    processContract.detail,
+    { params: { pid: pid ?? 0 }, query: hostQueryOf(hostId) },
+    {
+      enabled: enabled && pid !== undefined,
+    },
+  );
 }
 
 /** 进程列表 SSE 地址（`request.fetchRaw` 消费，event: processes） */

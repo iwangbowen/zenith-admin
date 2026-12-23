@@ -26,10 +26,7 @@ export function estimateTextWidth(text: string): number {
 /**
  * 采样估算单列宽度（借鉴 dbx dataGridColumnWidth：采样前 N 行取最长内容）。
  */
-export function estimateColumnWidth(
-  column: DataGridColumn,
-  rows: Array<Record<string, unknown>>,
-): number {
+export function estimateColumnWidth(column: DataGridColumn, rows: Array<Record<string, unknown>>): number {
   const kind = columnKind(column.dataType);
   let max = estimateTextWidth(column.name) + HEADER_EXTRA;
   for (const row of rows.slice(0, SAMPLE_ROWS)) {

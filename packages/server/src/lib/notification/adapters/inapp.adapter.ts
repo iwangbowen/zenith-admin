@@ -35,10 +35,20 @@ async function sendToMember(ctx: DeliveryContext, memberId: number): Promise<Del
   };
   if (ctx.eventKey === 'member.lifecycle.onboarding' || ctx.eventKey === 'member.lifecycle.expiring') {
     return db.transaction(async (tx) => {
-      const [member] = await tx.select({ id: members.id }).from(members).where(and(
-        eq(members.id, memberId), exactTenantCondition(members.tenantId, ctx.tenantId), eq(members.status, 'active'),
-        isNull(members.deletedAt), isNull(members.deactivationRequestedAt),
-      )).for('update').limit(1);
+      const [member] = await tx
+        .select({ id: members.id })
+        .from(members)
+        .where(
+          and(
+            eq(members.id, memberId),
+            exactTenantCondition(members.tenantId, ctx.tenantId),
+            eq(members.status, 'active'),
+            isNull(members.deletedAt),
+            isNull(members.deactivationRequestedAt),
+          ),
+        )
+        .for('update')
+        .limit(1);
       if (!member) return { suppressed: 'source_unavailable' };
       // The member row also serializes retries of this inbox write.
       await createMemberNotification(input, tx);
@@ -72,17 +82,21 @@ export const inAppAdapter: NotificationChannelAdapter = {
     if (ctx.target.recipient.type === 'member') return sendToMember(ctx, userId);
 
     const type = ctx.options?.inapp?.type ?? ctx.event.inAppType ?? defaultInAppType(ctx.event.severity);
-    const [inserted] = await db.insert(inAppMessages).values({
-      userId,
-      title: ctx.title,
-      content: ctx.content,
-      type,
-      source: 'system',
-      eventKey: ctx.eventKey,
-      link: ctx.link,
-      dedupeKey: ctx.dedupeKey,
-      tenantId: ctx.tenantId,
-    }).onConflictDoNothing({ target: inAppMessages.dedupeKey }).returning();
+    const [inserted] = await db
+      .insert(inAppMessages)
+      .values({
+        userId,
+        title: ctx.title,
+        content: ctx.content,
+        type,
+        source: 'system',
+        eventKey: ctx.eventKey,
+        link: ctx.link,
+        dedupeKey: ctx.dedupeKey,
+        tenantId: ctx.tenantId,
+      })
+      .onConflictDoNothing({ target: inAppMessages.dedupeKey })
+      .returning();
 
     // 命中幂等键时不产生新消息，也就没有必要再推一次 WebSocket
     if (!inserted) return {};

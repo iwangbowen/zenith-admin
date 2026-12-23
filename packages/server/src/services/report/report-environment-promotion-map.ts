@@ -27,8 +27,10 @@ export function isPromotionTransitionAllowed(
   from: ReportPromotionStatus,
   action: ReportEnvironmentPromotionActionInput['action'],
 ): boolean {
-  return (action === 'approve' && from === 'pending')
-    || (action === 'deploy' && from === 'approved')
-    || (action === 'cancel' && (from === 'pending' || from === 'approved'))
-    || (action === 'rollback' && from === 'succeeded');
+  return (
+    (action === 'approve' && from === 'pending') ||
+    (action === 'deploy' && from === 'approved') ||
+    (action === 'cancel' && (from === 'pending' || from === 'approved')) ||
+    (action === 'rollback' && from === 'succeeded')
+  );
 }

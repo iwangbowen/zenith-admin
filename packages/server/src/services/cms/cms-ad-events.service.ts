@@ -6,13 +6,7 @@ import { HTTPException } from 'hono/http-exception';
 import { cmsAdContract, cmsAdEventSchema, parseCmsLink } from '@zenith/shared/cms';
 import type { CmsAdEventType } from '@zenith/shared/cms';
 import { db } from '../../db';
-import {
-  cmsAdEvents,
-  cmsAds,
-  cmsAdSlots,
-  cmsAdStats,
-  cmsSites,
-} from '../../db/schema';
+import { cmsAdEvents, cmsAds, cmsAdSlots, cmsAdStats, cmsSites } from '../../db/schema';
 import type { CmsAdEventRow } from '../../db/schema';
 import type { DbTransaction } from '../../db/types';
 import { formatDate } from '../../lib/datetime';
@@ -25,7 +19,7 @@ import { pickEntity } from '../../lib/entity-map';
 import { resolveCmsLink } from './cms-link.service';
 import { cmsGenerationContext } from './cms-generation-context';
 import { withCmsPublicGeneration } from './cms-generation-storage.service';
-import { localDate } from "../../lib/datetime-sql";
+import { localDate } from '../../lib/datetime-sql';
 
 const EVENT_DEDUPE_SECONDS: Record<CmsAdEventType, number> = {
   impression: 60,
@@ -59,7 +53,9 @@ export function activeCmsAdWhere(now: Date): SQL {
     eq(cmsAds.status, 'enabled'),
     or(isNull(cmsAds.startAt), lte(cmsAds.startAt, now)),
     or(isNull(cmsAds.endAt), gte(cmsAds.endAt, now)),
-    generation && !generation.candidate ? sql`EXISTS (SELECT 1 FROM public.cms_ads live WHERE live.id=${cmsAds.id} AND live.status='enabled')` : undefined,
+    generation && !generation.candidate
+      ? sql`EXISTS (SELECT 1 FROM public.cms_ads live WHERE live.id=${cmsAds.id} AND live.status='enabled')`
+      : undefined,
   )!;
 }
 
@@ -94,13 +90,16 @@ async function applyAcceptedEventCounters(
     from (values ${values}) as delta(ad_id, impressions, clicks)
     where ad.id = delta.ad_id
   `);
-  await tx.insert(cmsAdStats)
-    .values(rows.map((row) => ({
-      adId: row.adId,
-      statDate,
-      views: row.impressions,
-      clicks: row.clicks,
-    })))
+  await tx
+    .insert(cmsAdStats)
+    .values(
+      rows.map((row) => ({
+        adId: row.adId,
+        statDate,
+        views: row.impressions,
+        clicks: row.clicks,
+      })),
+    )
     .onConflictDoUpdate({
       target: [cmsAdStats.adId, cmsAdStats.statDate],
       set: {
@@ -136,7 +135,8 @@ async function recordAcceptedEvents(
     dedupeKey: cmsAdEventDedupeKey(ad.id, eventType, visitorHash, occurredAt),
   }));
   return db.transaction(async (tx) => {
-    const accepted = await tx.insert(cmsAdEvents)
+    const accepted = await tx
+      .insert(cmsAdEvents)
       .values(values)
       .onConflictDoNothing({ target: cmsAdEvents.dedupeKey })
       .returning({ adId: cmsAdEvents.adId, eventType: cmsAdEvents.eventType });
@@ -149,40 +149,49 @@ export async function recordCmsAdImpressions(ids: number[], meta: CmsAdEventMeta
   const unique = uniquePositiveInts(ids).slice(0, 50);
   if (unique.length === 0) return 0;
   const now = meta.occurredAt ?? new Date();
-  const rows = await withCmsPublicGeneration(meta.expectedSiteId, () => db.select({ id: cmsAds.id, slotId: cmsAds.slotId, siteId: cmsAdSlots.siteId })
-    .from(cmsAds)
-    .innerJoin(cmsAdSlots, eq(cmsAds.slotId, cmsAdSlots.id))
-    .innerJoin(cmsSites, eq(cmsAdSlots.siteId, cmsSites.id))
-    .where(buildWhere(
-      inArray(cmsAds.id, unique),
-      activeCmsAdWhere(now),
-      eq(cmsSites.status, 'enabled'),
-      eq(cmsAdSlots.siteId, meta.expectedSiteId),
-      sql`EXISTS (SELECT 1 FROM public.cms_sites live WHERE live.id=${meta.expectedSiteId} AND live.status='enabled')`,
-    )));
+  const rows = await withCmsPublicGeneration(meta.expectedSiteId, () =>
+    db
+      .select({ id: cmsAds.id, slotId: cmsAds.slotId, siteId: cmsAdSlots.siteId })
+      .from(cmsAds)
+      .innerJoin(cmsAdSlots, eq(cmsAds.slotId, cmsAdSlots.id))
+      .innerJoin(cmsSites, eq(cmsAdSlots.siteId, cmsSites.id))
+      .where(
+        buildWhere(
+          inArray(cmsAds.id, unique),
+          activeCmsAdWhere(now),
+          eq(cmsSites.status, 'enabled'),
+          eq(cmsAdSlots.siteId, meta.expectedSiteId),
+          sql`EXISTS (SELECT 1 FROM public.cms_sites live WHERE live.id=${meta.expectedSiteId} AND live.status='enabled')`,
+        ),
+      ),
+  );
   return recordAcceptedEvents(rows, 'impression', meta);
 }
 
 async function loadCmsAdClickTarget(id: number, meta: CmsAdEventMeta) {
   return withCmsPublicGeneration(meta.expectedSiteId, async () => {
     const now = meta.occurredAt ?? new Date();
-    const [row] = await db.select({
-      id: cmsAds.id,
-      slotId: cmsAds.slotId,
-      siteId: cmsAdSlots.siteId,
-      siteCode: cmsSites.code,
-      linkUrl: cmsAds.linkUrl,
-    })
+    const [row] = await db
+      .select({
+        id: cmsAds.id,
+        slotId: cmsAds.slotId,
+        siteId: cmsAdSlots.siteId,
+        siteCode: cmsSites.code,
+        linkUrl: cmsAds.linkUrl,
+      })
       .from(cmsAds)
       .innerJoin(cmsAdSlots, eq(cmsAds.slotId, cmsAdSlots.id))
       .innerJoin(cmsSites, eq(cmsAdSlots.siteId, cmsSites.id))
-      .where(buildWhere(
-        eq(cmsAds.id, id),
-        activeCmsAdWhere(now),
-        eq(cmsSites.status, 'enabled'),
-        eq(cmsAdSlots.siteId, meta.expectedSiteId),
-        sql`EXISTS (SELECT 1 FROM public.cms_sites live WHERE live.id=${meta.expectedSiteId} AND live.status='enabled')`,
-      )).limit(1);
+      .where(
+        buildWhere(
+          eq(cmsAds.id, id),
+          activeCmsAdWhere(now),
+          eq(cmsSites.status, 'enabled'),
+          eq(cmsAdSlots.siteId, meta.expectedSiteId),
+          sql`EXISTS (SELECT 1 FROM public.cms_sites live WHERE live.id=${meta.expectedSiteId} AND live.status='enabled')`,
+        ),
+      )
+      .limit(1);
     if (!row || !normalizeCmsAdClickUrl(row.linkUrl)) return null;
     const previewBase = `/__cms/${row.siteCode}`;
     const baseUrl = meta.path === previewBase || meta.path?.startsWith(`${previewBase}/`) ? previewBase : '';
@@ -203,8 +212,6 @@ export async function recordCmsAdClick(id: number, meta: CmsAdEventMeta): Promis
   return target.url;
 }
 
-
-
 export type CmsAdEventListFilter = Omit<QueryOutputOf<typeof cmsAdContract.events>, 'page' | 'pageSize'>;
 
 export function buildCmsAdEventWhere(q: CmsAdEventListFilter): SQL | undefined {
@@ -218,12 +225,15 @@ export function buildCmsAdEventWhere(q: CmsAdEventListFilter): SQL | undefined {
   );
 }
 
-export function mapCmsAdEvent(row: CmsAdEventRow, extra?: {
-  siteName?: string | null;
-  adName?: string | null;
-  slotName?: string | null;
-  publishChannelName?: string | null;
-}) {
+export function mapCmsAdEvent(
+  row: CmsAdEventRow,
+  extra?: {
+    siteName?: string | null;
+    adName?: string | null;
+    slotName?: string | null;
+    publishChannelName?: string | null;
+  },
+) {
   return pickEntity(cmsAdEventSchema, row, {
     siteName: extra?.siteName ?? null,
     adName: extra?.adName ?? null,
@@ -235,12 +245,13 @@ export async function listCmsAdEvents(q: QueryOutputOf<typeof cmsAdContract.even
   await ensureCmsSiteExists(q.siteId);
   await assertSiteAccess(q.siteId);
   const where = buildCmsAdEventWhere(q);
-  const base = db.select({
-    event: cmsAdEvents,
-    siteName: cmsSites.name,
-    adName: cmsAds.name,
-    slotName: cmsAdSlots.name,
-  })
+  const base = db
+    .select({
+      event: cmsAdEvents,
+      siteName: cmsSites.name,
+      adName: cmsAds.name,
+      slotName: cmsAdSlots.name,
+    })
     .from(cmsAdEvents)
     .innerJoin(cmsSites, eq(cmsAdEvents.siteId, cmsSites.id))
     .leftJoin(cmsAds, eq(cmsAdEvents.adId, cmsAds.id))
@@ -256,19 +267,18 @@ export async function listCmsAdEvents(q: QueryOutputOf<typeof cmsAdContract.even
   });
 }
 
-export async function* streamCmsAdEvents(
-  q: CmsAdEventListFilter,
-) {
+export async function* streamCmsAdEvents(q: CmsAdEventListFilter) {
   await ensureCmsSiteExists(q.siteId);
   await assertSiteAccess(q.siteId);
   const baseWhere = buildCmsAdEventWhere(q);
   yield* streamByDescendingId(async (beforeId, limit) => {
-    const rows = await db.select({
-      event: cmsAdEvents,
-      siteName: cmsSites.name,
-      adName: cmsAds.name,
-      slotName: cmsAdSlots.name,
-    })
+    const rows = await db
+      .select({
+        event: cmsAdEvents,
+        siteName: cmsSites.name,
+        adName: cmsAds.name,
+        slotName: cmsAdSlots.name,
+      })
       .from(cmsAdEvents)
       .innerJoin(cmsSites, eq(cmsAdEvents.siteId, cmsSites.id))
       .leftJoin(cmsAds, eq(cmsAdEvents.adId, cmsAds.id))
@@ -285,11 +295,12 @@ export async function getCmsAdEventStats(q: CmsAdEventListFilter) {
   await assertSiteAccess(q.siteId);
   const where = buildCmsAdEventWhere(q);
   const date = localDate(cmsAdEvents.occurredAt);
-  const rows = await db.select({
-    date,
-    impressions: sql<number>`count(*) filter (where ${cmsAdEvents.eventType} = 'impression')::int`,
-    clicks: sql<number>`count(*) filter (where ${cmsAdEvents.eventType} = 'click')::int`,
-  })
+  const rows = await db
+    .select({
+      date,
+      impressions: sql<number>`count(*) filter (where ${cmsAdEvents.eventType} = 'impression')::int`,
+      clicks: sql<number>`count(*) filter (where ${cmsAdEvents.eventType} = 'click')::int`,
+    })
     .from(cmsAdEvents)
     .where(where)
     .groupBy(date)
@@ -322,7 +333,7 @@ export async function cleanupCmsAdEventsBatch(input: {
   afterId?: number;
   limit?: number;
 }): Promise<{ deleted: number; lastId: number | null; threshold: Date }> {
-  const retentionDays = input.retentionDays ?? await getCmsAdEventRetentionDays();
+  const retentionDays = input.retentionDays ?? (await getCmsAdEventRetentionDays());
   if (retentionDays <= 0) return { deleted: 0, lastId: null, threshold: new Date(0) };
   if (input.siteId) {
     await ensureCmsSiteExists(input.siteId);
@@ -334,12 +345,21 @@ export async function cleanupCmsAdEventsBatch(input: {
     input.siteId ? eq(cmsAdEvents.siteId, input.siteId) : undefined,
     input.afterId ? sql`${cmsAdEvents.id} > ${input.afterId}` : undefined,
   );
-  const ids = await db.select({ id: cmsAdEvents.id }).from(cmsAdEvents)
+  const ids = await db
+    .select({ id: cmsAdEvents.id })
+    .from(cmsAdEvents)
     .where(where)
     .orderBy(cmsAdEvents.id)
     .limit(Math.min(Math.max(input.limit ?? 1000, 1), 5000));
   if (ids.length === 0) return { deleted: 0, lastId: null, threshold };
-  const deleted = await db.delete(cmsAdEvents).where(inArray(cmsAdEvents.id, ids.map((row) => row.id)))
+  const deleted = await db
+    .delete(cmsAdEvents)
+    .where(
+      inArray(
+        cmsAdEvents.id,
+        ids.map((row) => row.id),
+      ),
+    )
     .returning({ id: cmsAdEvents.id });
   return { deleted: deleted.length, lastId: ids.at(-1)?.id ?? null, threshold };
 }

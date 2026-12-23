@@ -61,7 +61,9 @@ export async function atomicWriteFile(dest: string, content: string): Promise<vo
   let mode: number | undefined;
   try {
     mode = (await fs.stat(dest)).mode & 0o777;
-  } catch { /* 新建文件，用默认权限 */ }
+  } catch {
+    /* 新建文件，用默认权限 */
+  }
 
   try {
     await fs.writeFile(tmp, content, 'utf-8');

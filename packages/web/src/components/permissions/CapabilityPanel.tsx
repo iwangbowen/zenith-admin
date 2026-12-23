@@ -59,10 +59,7 @@ export function CapabilityPanel({
   const [keyword, setKeyword] = useState('');
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(() => new Set());
   const initializedOnlySelected = useRef<string | null>(null);
-  const selectionSignature = useMemo(
-    () => [...selectedPermissionCodes].sort().join('|'),
-    [selectedPermissionCodes],
-  );
+  const selectionSignature = useMemo(() => [...selectedPermissionCodes].sort().join('|'), [selectedPermissionCodes]);
   const selected = useMemo(() => new Set(selectedPermissionCodes), [selectedPermissionCodes]);
   const pageSet = useMemo(() => new Set(selectedPageIds), [selectedPageIds]);
   const grouped = useMemo(() => {
@@ -70,13 +67,21 @@ export function CapabilityPanel({
     const query = keyword.trim().toLowerCase();
     for (const item of catalogQuery.data?.items ?? []) {
       if (onlySelected && !selected.has(item.code)) continue;
-      if (query && !`${item.code} ${item.label} ${item.pageBindings.map((binding) => binding.title).join(' ')}`.toLowerCase().includes(query)) continue;
+      if (
+        query &&
+        !`${item.code} ${item.label} ${item.pageBindings.map((binding) => binding.title).join(' ')}`
+          .toLowerCase()
+          .includes(query)
+      )
+        continue;
       const key = item.pageTitle ?? '仅接口权限';
       const list = groups.get(key) ?? [];
       list.push(item);
       groups.set(key, list);
     }
-    return [...groups.entries()].sort(([a], [b]) => a === '仅接口权限' ? 1 : b === '仅接口权限' ? -1 : a.localeCompare(b));
+    return [...groups.entries()].sort(([a], [b]) =>
+      a === '仅接口权限' ? 1 : b === '仅接口权限' ? -1 : a.localeCompare(b),
+    );
   }, [catalogQuery.data?.items, keyword, onlySelected, selected]);
   useEffect(() => {
     if (!onlySelected || initializedOnlySelected.current === selectionSignature || grouped.length === 0) return;
@@ -84,14 +89,20 @@ export function CapabilityPanel({
     setExpandedGroups(new Set(grouped.map(([group]) => group)));
   }, [grouped, onlySelected, selectionSignature]);
 
-  if (catalogQuery.isLoading) return <div style={{ padding: 40, textAlign: 'center' }}><Spin /></div>;
+  if (catalogQuery.isLoading)
+    return (
+      <div style={{ padding: 40, textAlign: 'center' }}>
+        <Spin />
+      </div>
+    );
   if (catalogQuery.error) return <Banner type="danger" closeIcon={null} description={catalogQuery.error.message} />;
 
   const toggle = (item: CapabilityItem, checked: boolean) => {
     if (readonly) return;
     if (item.surface === 'page' && item.pageId !== null && pageSet.has(item.pageId)) return;
     const next = new Set(selected);
-    if (checked) next.add(item.code); else next.delete(item.code);
+    if (checked) next.add(item.code);
+    else next.delete(item.code);
     onChange?.([...next]);
   };
 
@@ -108,8 +119,16 @@ export function CapabilityPanel({
       {showToolbar && (
         <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 8 }}>
           <Space>
-            <Button size="small" theme="borderless" onClick={() => setExpandedGroups(new Set(grouped.map(([group]) => group)))}>展开全部</Button>
-            <Button size="small" theme="borderless" onClick={() => setExpandedGroups(new Set())}>折叠全部</Button>
+            <Button
+              size="small"
+              theme="borderless"
+              onClick={() => setExpandedGroups(new Set(grouped.map(([group]) => group)))}
+            >
+              展开全部
+            </Button>
+            <Button size="small" theme="borderless" onClick={() => setExpandedGroups(new Set())}>
+              折叠全部
+            </Button>
           </Space>
         </div>
       )}
@@ -121,73 +140,96 @@ export function CapabilityPanel({
         style={{ marginBottom: 8 }}
       />
       <div style={{ maxHeight: height, overflow: 'auto', paddingRight: 4 }}>
-        {grouped.length === 0 && <Typography.Text type="tertiary">{onlySelected ? '没有生效的接口权限' : '没有匹配的权限'}</Typography.Text>}
+        {grouped.length === 0 && (
+          <Typography.Text type="tertiary">{onlySelected ? '没有生效的接口权限' : '没有匹配的权限'}</Typography.Text>
+        )}
         {grouped.map(([group, items]) => {
           const expanded = keyword.trim().length > 0 || expandedGroups.has(group);
           return (
-          <div key={group} style={{ marginBottom: 12 }}>
-            <Button
-              size="small"
-              theme="borderless"
-              style={{ display: 'block', paddingLeft: 0, marginBottom: 6 }}
-              onClick={() => setExpandedGroups(prev => {
-                const next = new Set(prev);
-                if (next.has(group)) next.delete(group); else next.add(group);
-                return next;
-              })}
-            >
-              {expanded ? '▾' : '▸'} {group}（{items.length}）
-            </Button>
-            {expanded && <div style={{ display: 'grid', gap: 6 }}>
-              {items.map((item) => {
-                const autoGranted = item.surface === 'page' && item.pageId !== null && pageSet.has(item.pageId);
-                const checked = autoGranted || selected.has(item.code);
-                const showSurfaceTag = !readonly || item.surface !== 'operation';
-                return (
-                  <div key={item.code} style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0, padding: '1px 0' }}>
-                    {readonly ? (
-                      <span
-                        aria-hidden
-                        style={{
-                          width: 6,
-                          height: 6,
-                          borderRadius: '50%',
-                          flexShrink: 0,
-                          background: item.surface === 'page'
-                            ? 'var(--semi-color-primary)'
-                            : item.surface === 'operation'
-                              ? 'var(--semi-color-success)'
-                              : 'var(--semi-color-text-2)',
-                        }}
-                      />
-                    ) : (
-                      <Checkbox
-                        checked={checked}
-                        disabled={autoGranted}
-                        aria-label={`${item.label} ${item.code}`}
-                        onChange={(event) => toggle(item, Boolean(event.target.checked))}
-                      />
-                    )}
-                    <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                      {item.label}
-                    </span>
-                    {item.pageBindings.length > 1 && (
-                      <Typography.Text type="tertiary" size="small" style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                        {item.pageBindings.map((binding) => binding.title).join('、')}
-                      </Typography.Text>
-                    )}
-                    <Typography.Text type="tertiary" size="small" style={{ flexShrink: 0 }}>{item.code}</Typography.Text>
-                    {showSurfaceTag && (
-                      <Tag size="small" color={SURFACE_COLORS[item.surface]}>
-                        {autoGranted ? '随页面' : SURFACE_LABELS[item.surface]}
-                      </Tag>
-                    )}
-                    {item.uiOnly && <Tag size="small" color="orange">仅前端</Tag>}
-                  </div>
-                );
-              })}
-            </div>}
-          </div>
+            <div key={group} style={{ marginBottom: 12 }}>
+              <Button
+                size="small"
+                theme="borderless"
+                style={{ display: 'block', paddingLeft: 0, marginBottom: 6 }}
+                onClick={() =>
+                  setExpandedGroups((prev) => {
+                    const next = new Set(prev);
+                    if (next.has(group)) next.delete(group);
+                    else next.add(group);
+                    return next;
+                  })
+                }
+              >
+                {expanded ? '▾' : '▸'} {group}（{items.length}）
+              </Button>
+              {expanded && (
+                <div style={{ display: 'grid', gap: 6 }}>
+                  {items.map((item) => {
+                    const autoGranted = item.surface === 'page' && item.pageId !== null && pageSet.has(item.pageId);
+                    const checked = autoGranted || selected.has(item.code);
+                    const showSurfaceTag = !readonly || item.surface !== 'operation';
+                    return (
+                      <div
+                        key={item.code}
+                        style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0, padding: '1px 0' }}
+                      >
+                        {readonly ? (
+                          <span
+                            aria-hidden
+                            style={{
+                              width: 6,
+                              height: 6,
+                              borderRadius: '50%',
+                              flexShrink: 0,
+                              background:
+                                item.surface === 'page'
+                                  ? 'var(--semi-color-primary)'
+                                  : item.surface === 'operation'
+                                    ? 'var(--semi-color-success)'
+                                    : 'var(--semi-color-text-2)',
+                            }}
+                          />
+                        ) : (
+                          <Checkbox
+                            checked={checked}
+                            disabled={autoGranted}
+                            aria-label={`${item.label} ${item.code}`}
+                            onChange={(event) => toggle(item, Boolean(event.target.checked))}
+                          />
+                        )}
+                        <span
+                          style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+                        >
+                          {item.label}
+                        </span>
+                        {item.pageBindings.length > 1 && (
+                          <Typography.Text
+                            type="tertiary"
+                            size="small"
+                            style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+                          >
+                            {item.pageBindings.map((binding) => binding.title).join('、')}
+                          </Typography.Text>
+                        )}
+                        <Typography.Text type="tertiary" size="small" style={{ flexShrink: 0 }}>
+                          {item.code}
+                        </Typography.Text>
+                        {showSurfaceTag && (
+                          <Tag size="small" color={SURFACE_COLORS[item.surface]}>
+                            {autoGranted ? '随页面' : SURFACE_LABELS[item.surface]}
+                          </Tag>
+                        )}
+                        {item.uiOnly && (
+                          <Tag size="small" color="orange">
+                            仅前端
+                          </Tag>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
           );
         })}
       </div>

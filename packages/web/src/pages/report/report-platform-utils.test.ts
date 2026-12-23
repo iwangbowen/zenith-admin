@@ -24,38 +24,45 @@ describe('report platform form and lifecycle helpers', () => {
       dimensions: 'shop_id, day',
     });
     expect(metric.dimensions).toEqual(['shop_id', 'day']);
-    expect(() => normalizeMetricFormValues({
-      code: 'ratio',
-      name: '转化率',
-      type: 'ratio',
-      datasetId: 3,
-    })).toThrow('公式');
+    expect(() =>
+      normalizeMetricFormValues({
+        code: 'ratio',
+        name: '转化率',
+        type: 'ratio',
+        datasetId: 3,
+      }),
+    ).toThrow('公式');
     expect(metricLifecyclePayload(7, '  ready  ')).toEqual({ expectedRevision: 7, reason: 'ready' });
     expect(() => metricLifecyclePayload(0)).toThrow();
   });
 
   it('normalizes DQ configuration', () => {
-    const rule = normalizeDqRuleFormValues({
-      datasetId: 2,
-      name: '金额范围',
-      type: 'range',
-      field: 'amount',
-      severity: 'high',
-      min: 0,
-      max: 1000,
-      enabled: true,
-    }, false);
+    const rule = normalizeDqRuleFormValues(
+      {
+        datasetId: 2,
+        name: '金额范围',
+        type: 'range',
+        field: 'amount',
+        severity: 'high',
+        min: 0,
+        max: 1000,
+        enabled: true,
+      },
+      false,
+    );
     expect(rule.config).toEqual({ min: 0, max: 1000 });
   });
 
   it('normalizes ACL grant identities', () => {
-    expect(normalizeAclGrantValues('dataset', 8, {
-      subjectType: 'user',
-      subjectId: '12',
-      role: 'viewer',
-      inheritFromFolder: true,
-      expiresAt: '2026-08-01 09:00:00',
-    })).toMatchObject({ resourceType: 'dataset', resourceId: 8, subjectId: 12, role: 'viewer' });
+    expect(
+      normalizeAclGrantValues('dataset', 8, {
+        subjectType: 'user',
+        subjectId: '12',
+        role: 'viewer',
+        inheritFromFolder: true,
+        expiresAt: '2026-08-01 09:00:00',
+      }),
+    ).toMatchObject({ resourceType: 'dataset', resourceId: 8, subjectId: 12, role: 'viewer' });
   });
 
   it('detects approval conflicts without masking ordinary failures', () => {
@@ -79,7 +86,10 @@ describe('report platform form and lifecycle helpers', () => {
   });
 
   it('validates template apply overrides and alert source XOR switching', () => {
-    expect(normalizeTemplateApplyValues({ name: '  月报副本  ', folderId: 3 })).toEqual({ name: '月报副本', folderId: 3 });
+    expect(normalizeTemplateApplyValues({ name: '  月报副本  ', folderId: 3 })).toEqual({
+      name: '月报副本',
+      folderId: 3,
+    });
     expect(switchAlertSource('metric')).toEqual({ datasetId: null, field: null, groupByField: null });
     expect(switchAlertSource('dataset')).toEqual({ metricId: null });
   });

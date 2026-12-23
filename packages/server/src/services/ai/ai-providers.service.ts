@@ -70,13 +70,16 @@ function mapRow(row: typeof aiProviderConfigs.$inferSelect) {
 }
 
 /** 业务前置校验：custom 必填 baseUrl、默认模型必须在启用模型内、降级链不得引用自身 */
-function ensureProviderConfigInput(input: {
-  providerId?: string;
-  baseUrl?: string | null;
-  models?: string[];
-  defaultModel?: string;
-  fallbacks?: { configId: number }[] | null;
-}, selfId?: number): void {
+function ensureProviderConfigInput(
+  input: {
+    providerId?: string;
+    baseUrl?: string | null;
+    models?: string[];
+    defaultModel?: string;
+    fallbacks?: { configId: number }[] | null;
+  },
+  selfId?: number,
+): void {
   if (input.providerId === AI_CUSTOM_PROVIDER_ID && input.baseUrl !== undefined && !input.baseUrl) {
     throw new HTTPException(400, { message: '自定义服务商必须填写 API 地址' });
   }
@@ -89,7 +92,10 @@ function ensureProviderConfigInput(input: {
 }
 
 export async function listAiProviderConfigs() {
-  const rows = await db.select().from(aiProviderConfigs).orderBy(desc(aiProviderConfigs.isDefault), desc(aiProviderConfigs.createdAt));
+  const rows = await db
+    .select()
+    .from(aiProviderConfigs)
+    .orderBy(desc(aiProviderConfigs.isDefault), desc(aiProviderConfigs.createdAt));
   return rows.map(mapRow);
 }
 
@@ -128,7 +134,10 @@ export async function getAiProviderConfig(id: number) {
 }
 
 export async function getDefaultProviderConfig() {
-  const [row] = await db.select().from(aiProviderConfigs).where(and(eq(aiProviderConfigs.isDefault, true), eq(aiProviderConfigs.isEnabled, true)));
+  const [row] = await db
+    .select()
+    .from(aiProviderConfigs)
+    .where(and(eq(aiProviderConfigs.isDefault, true), eq(aiProviderConfigs.isEnabled, true)));
   return row ?? null;
 }
 
@@ -239,7 +248,11 @@ export async function setDefaultAiProviderConfig(id: number) {
   const [existing] = await db.select().from(aiProviderConfigs).where(eq(aiProviderConfigs.id, id));
   requireRow(existing, 'AI 服务商配置不存在');
   await clearDefaultFlag(db, aiProviderConfigs);
-  const [row] = await db.update(aiProviderConfigs).set({ isDefault: true }).where(eq(aiProviderConfigs.id, id)).returning();
+  const [row] = await db
+    .update(aiProviderConfigs)
+    .set({ isDefault: true })
+    .where(eq(aiProviderConfigs.id, id))
+    .returning();
   return mapRow(row);
 }
 
@@ -252,7 +265,10 @@ export async function getRawProviderConfig(id: number) {
 
 /** 获取默认原始配置（解密后） */
 export async function getRawDefaultProviderConfig() {
-  const [row] = await db.select().from(aiProviderConfigs).where(and(eq(aiProviderConfigs.isDefault, true), eq(aiProviderConfigs.isEnabled, true)));
+  const [row] = await db
+    .select()
+    .from(aiProviderConfigs)
+    .where(and(eq(aiProviderConfigs.isDefault, true), eq(aiProviderConfigs.isEnabled, true)));
   return row ? { ...row, apiKey: unsealApiKey(row.apiKey) } : null;
 }
 
@@ -260,7 +276,10 @@ export async function getRawDefaultProviderConfig() {
 async function resolveInputApiKey(apiKey: string | undefined, id: number | undefined): Promise<string> {
   let key = apiKey ?? '';
   if ((!key || key.includes('...') || key === SECRET_PLACEHOLDER) && id) {
-    const [row] = await db.select({ apiKey: aiProviderConfigs.apiKey }).from(aiProviderConfigs).where(eq(aiProviderConfigs.id, id));
+    const [row] = await db
+      .select({ apiKey: aiProviderConfigs.apiKey })
+      .from(aiProviderConfigs)
+      .where(eq(aiProviderConfigs.id, id));
     requireRow(row, 'AI 服务商配置不存在');
     key = unsealApiKey(row.apiKey);
   }
@@ -269,18 +288,22 @@ async function resolveInputApiKey(apiKey: string | undefined, id: number | undef
 }
 
 /** 测试连接：经 Mastra 模型路由发送一条最小消息（任意目录服务商 / 自定义端点均可测） */
-export async function testAiProviderConnection(input: TestAiConnectionInput): Promise<{ success: boolean; message: string }> {
+export async function testAiProviderConnection(
+  input: TestAiConnectionInput,
+): Promise<{ success: boolean; message: string }> {
   const apiKey = await resolveInputApiKey(input.apiKey, input.id);
   if (input.providerId === AI_CUSTOM_PROVIDER_ID && !input.baseUrl) {
     throw new HTTPException(400, { message: '自定义服务商必须填写 API 地址' });
   }
   try {
     await chatOnce({
-      chain: [{
-        source: { providerId: input.providerId, baseUrl: input.baseUrl ?? null, apiKey },
-        model: input.model,
-        maxRetries: 0,
-      }],
+      chain: [
+        {
+          source: { providerId: input.providerId, baseUrl: input.baseUrl ?? null, apiKey },
+          model: input.model,
+          maxRetries: 0,
+        },
+      ],
       messages: [{ role: 'user', content: 'Hi' }],
       modelSettings: { maxOutputTokens: 10 },
       timeoutMs: 15000,
@@ -322,7 +345,9 @@ export async function fetchProviderModels(input: FetchAiModelsInput): Promise<st
     try {
       const parsed = JSON.parse(body) as { error?: { message?: string } };
       if (parsed.error?.message) msg = parsed.error.message;
-    } catch { /* ignore */ }
+    } catch {
+      /* ignore */
+    }
     throw new HTTPException(400, { message: `获取模型列表失败：${msg}` });
   }
   const data = await res.json<{ data?: { id?: string }[]; models?: { name?: string }[] }>();
@@ -339,14 +364,15 @@ export async function fetchProviderModels(input: FetchAiModelsInput): Promise<st
 export async function getProviderCatalog(): Promise<AiProviderCatalogEntry[]> {
   const { PROVIDER_REGISTRY } = await loadMastraLlmModule();
   const commonIds = new Map(AI_COMMON_PROVIDERS.map((p, i) => [p.id, i]));
-  const entries: AiProviderCatalogEntry[] = Object.entries(PROVIDER_REGISTRY as Record<string, { name: string; models: string[]; docUrl?: string }>)
-    .map(([id, cfg]) => ({
-      id,
-      name: cfg.name || id,
-      docUrl: cfg.docUrl ?? null,
-      common: commonIds.has(id),
-      modelCount: cfg.models?.length ?? 0,
-    }));
+  const entries: AiProviderCatalogEntry[] = Object.entries(
+    PROVIDER_REGISTRY as Record<string, { name: string; models: string[]; docUrl?: string }>,
+  ).map(([id, cfg]) => ({
+    id,
+    name: cfg.name || id,
+    docUrl: cfg.docUrl ?? null,
+    common: commonIds.has(id),
+    modelCount: cfg.models?.length ?? 0,
+  }));
   entries.sort((a, b) => {
     if (a.common !== b.common) return a.common ? -1 : 1;
     if (a.common && b.common) return (commonIds.get(a.id) ?? 99) - (commonIds.get(b.id) ?? 99);

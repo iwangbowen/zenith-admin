@@ -19,23 +19,32 @@ export const asyncTaskKeys = {
   types: contractKey(asyncTaskContract.types),
   items: contractKey(asyncTaskContract.items),
   details: contractKey(asyncTaskContract.detail),
-  itemList: ({ taskId, ...query }: AsyncTaskItemsParams) => contractKey(asyncTaskContract.items, { params: { id: taskId }, query }),
+  itemList: ({ taskId, ...query }: AsyncTaskItemsParams) =>
+    contractKey(asyncTaskContract.items, { params: { id: taskId }, query }),
   allItems: (taskId: number) => [...contractKey(asyncTaskContract.items, { params: { id: taskId } }), 'all'] as const,
   detail: (id: number) => contractKey(asyncTaskContract.detail, { params: { id } }),
 };
 
 export function useAsyncTaskList(params: AsyncTaskListParams, options?: { refetchInterval?: number | false }) {
-  return useApiQuery(asyncTaskContract.list, { query: params }, {
-    placeholderData: keepPreviousData,
-    refetchInterval: options?.refetchInterval,
-  });
+  return useApiQuery(
+    asyncTaskContract.list,
+    { query: params },
+    {
+      placeholderData: keepPreviousData,
+      refetchInterval: options?.refetchInterval,
+    },
+  );
 }
 
 export function useAsyncTaskDetail(id: number | undefined, enabled = true) {
-  return useApiQuery(asyncTaskContract.detail, { params: { id: id ?? 0 } }, {
-    enabled: enabled && id !== undefined,
-    requestOptions: { silent: true },
-  });
+  return useApiQuery(
+    asyncTaskContract.detail,
+    { params: { id: id ?? 0 } },
+    {
+      enabled: enabled && id !== undefined,
+      requestOptions: { silent: true },
+    },
+  );
 }
 
 export function useAsyncTaskStats(options?: { refetchInterval?: number | false }) {
@@ -50,11 +59,15 @@ export function useAsyncTaskTypes() {
 }
 
 export function useAsyncTaskItems({ taskId, ...query }: AsyncTaskItemsParams, enabled = true) {
-  return useApiQuery(asyncTaskContract.items, { params: { id: taskId }, query }, {
-    enabled,
-    placeholderData: keepPreviousData,
-    requestOptions: { silent: true },
-  });
+  return useApiQuery(
+    asyncTaskContract.items,
+    { params: { id: taskId }, query },
+    {
+      enabled,
+      placeholderData: keepPreviousData,
+      requestOptions: { silent: true },
+    },
+  );
 }
 
 /**
@@ -71,10 +84,14 @@ export function useAllAsyncTaskItems(taskId: number | null, enabled = true) {
       const maxPages = 500;
       const byId = new Map<number, AsyncTaskItem>();
       for (let page = 1; page <= maxPages; page += 1) {
-        const result = await api(asyncTaskContract.items, {
-          params: { id },
-          query: { page, pageSize },
-        }, { silent: true, signal });
+        const result = await api(
+          asyncTaskContract.items,
+          {
+            params: { id },
+            query: { page, pageSize },
+          },
+          { silent: true, signal },
+        );
         result.list.forEach((item) => byId.set(item.id, item));
         if (byId.size >= result.total || result.list.length < pageSize) break;
       }

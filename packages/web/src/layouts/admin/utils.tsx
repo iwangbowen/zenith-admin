@@ -11,7 +11,11 @@ export function getMenuIcon(iconName?: string): React.ReactNode {
 
 /** 菜单栏会对长标题省略；保留完整 title 供悬浮查看。 */
 function menuTitle(title: string): React.ReactNode {
-  return <span className="admin-nav-item-title" title={title}>{title}</span>;
+  return (
+    <span className="admin-nav-item-title" title={title}>
+      {title}
+    </span>
+  );
 }
 
 // 提取为模块级函数，避免组件内嵌套函数超过 4 层
@@ -19,10 +23,8 @@ export const updateMessageRead = (id: number) => (prev: InAppMessage[]) =>
   prev.map((m) => (m.id === id ? { ...m, isRead: true } : m));
 export const updateMessageReadIfUnread = (id: number) => (prev: InAppMessage[]) =>
   prev.map((m) => (m.id === id && !m.isRead ? { ...m, isRead: true } : m));
-export const markAllMessagesRead = (prev: InAppMessage[]) =>
-  prev.map((m) => (m.isRead ? m : { ...m, isRead: true }));
-export const removeMessageById = (id: number) => (prev: InAppMessage[]) =>
-  prev.filter((m) => m.id !== id);
+export const markAllMessagesRead = (prev: InAppMessage[]) => prev.map((m) => (m.isRead ? m : { ...m, isRead: true }));
+export const removeMessageById = (id: number) => (prev: InAppMessage[]) => prev.filter((m) => m.id !== id);
 export const markAnnouncementRead = (id: number) => (prev: (Announcement & { isRead: boolean })[]) =>
   prev.map((a) => (a.id === id ? { ...a, isRead: true } : a));
 
@@ -100,9 +102,7 @@ export function menuToNavItem(menu: Menu): NavItem | null {
   if (!menu.visible) return null;
   const icon = getMenuIcon(menu.icon);
   if (menu.type === 'directory') {
-    const children = (menu.children ?? [])
-      .map(menuToNavItem)
-      .filter((item): item is NavItem => item !== null);
+    const children = (menu.children ?? []).map(menuToNavItem).filter((item): item is NavItem => item !== null);
     return { itemKey: menu.name ?? `dir-${menu.id}`, text: menuTitle(menu.title), icon, items: children };
   }
   // 外链内嵌：转为内部路由 /embed/{id}，走正常导航（iframe 打开）；非内嵌外链保持新窗口
@@ -173,7 +173,10 @@ export function findBreadcrumbs(menuTree: Menu[], targetPath: string): Breadcrum
     for (const node of nodes) {
       if (!node.visible) continue;
       if (node.type === 'directory') {
-        const found = traverse(node.children ?? [], [...ancestors, { title: node.title, icon: node.icon ?? undefined, menuChildren: node.children ?? [] }]);
+        const found = traverse(node.children ?? [], [
+          ...ancestors,
+          { title: node.title, icon: node.icon ?? undefined, menuChildren: node.children ?? [] },
+        ]);
         if (found !== null) return found;
       } else if (node.path === targetPath) {
         return [...ancestors, { title: node.title, path: node.path ?? undefined, icon: node.icon ?? undefined }];

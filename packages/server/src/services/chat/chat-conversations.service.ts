@@ -1,8 +1,13 @@
 import { eq, and, inArray, ne, max, count, gt, or, isNull, sql } from 'drizzle-orm';
 import { db } from '../../db';
 import {
-  chatConversations, chatConversationMembers, chatMessages, users,
-  departments, positions, userPositions,
+  chatConversations,
+  chatConversationMembers,
+  chatMessages,
+  users,
+  departments,
+  positions,
+  userPositions,
 } from '../../db/schema';
 import { scheduleSendToUsers } from '../../lib/ws-manager';
 import { invalidateConversationMembers } from '../../lib/chat-member-cache';
@@ -12,7 +17,14 @@ import { exactTenantCondition } from '../../lib/tenant';
 import { formatDateTime, formatNullableDateTime, formatTimestamps } from '../../lib/datetime';
 import { HTTPException } from 'hono/http-exception';
 import type { ChatConversation, ChatReadState } from '@zenith/shared/chat';
-import { notHiddenFor, rowSender, mapChatMessage, ensureConversationMember, getUserNickname, requireGroupMember } from './chat-shared';
+import {
+  notHiddenFor,
+  rowSender,
+  mapChatMessage,
+  ensureConversationMember,
+  getUserNickname,
+  requireGroupMember,
+} from './chat-shared';
 import { appendSystemMessage } from './chat-messages.service';
 
 // ─── 会话列表 ─────────────────────────────────────────────────────────────────
@@ -32,10 +44,7 @@ export async function listConversations(): Promise<ChatConversation[]> {
       mutedUntil: chatConversationMembers.mutedUntil,
     })
     .from(chatConversationMembers)
-    .where(and(
-      eq(chatConversationMembers.userId, me.userId),
-      eq(chatConversationMembers.isHidden, false),
-    ));
+    .where(and(eq(chatConversationMembers.userId, me.userId), eq(chatConversationMembers.isHidden, false)));
 
   if (memberRows.length === 0) return [];
 
@@ -54,10 +63,7 @@ export async function listConversations(): Promise<ChatConversation[]> {
       latestId: max(chatMessages.id).as('latest_id'),
     })
     .from(chatMessages)
-    .where(and(
-      inArray(chatMessages.conversationId, convIds),
-      notHiddenFor(me.userId),
-    ))
+    .where(and(inArray(chatMessages.conversationId, convIds), notHiddenFor(me.userId)))
     .groupBy(chatMessages.conversationId)
     .as('latest_msg_id');
 
@@ -69,28 +75,27 @@ export async function listConversations(): Promise<ChatConversation[]> {
   const unreadAgg = db
     .select({
       unreadCount: count().as('unread_count'),
-      hasMentionUnread: sql<boolean>`coalesce(bool_or(${chatMessages.extra} -> 'mentions' @> ${mentionProbe}::jsonb), false)`.as('has_mention_unread'),
+      hasMentionUnread:
+        sql<boolean>`coalesce(bool_or(${chatMessages.extra} -> 'mentions' @> ${mentionProbe}::jsonb), false)`.as(
+          'has_mention_unread',
+        ),
     })
     .from(chatMessages)
-    .where(and(
-      eq(chatMessages.conversationId, chatConversationMembers.conversationId),
-      gt(chatMessages.createdAt, sql`coalesce(${chatConversationMembers.lastReadAt}, '-infinity'::timestamptz)`),
-      or(isNull(chatMessages.senderId), ne(chatMessages.senderId, me.userId)),
-    ))
+    .where(
+      and(
+        eq(chatMessages.conversationId, chatConversationMembers.conversationId),
+        gt(chatMessages.createdAt, sql`coalesce(${chatConversationMembers.lastReadAt}, '-infinity'::timestamptz)`),
+        or(isNull(chatMessages.senderId), ne(chatMessages.senderId, me.userId)),
+      ),
+    )
     .as('unread_agg');
 
   const [convRows, latestMsgRows, unreadRows] = await Promise.all([
-    db
-      .select()
-      .from(chatConversations)
-      .where(inArray(chatConversations.id, convIds)),
+    db.select().from(chatConversations).where(inArray(chatConversations.id, convIds)),
     db
       .select({ msg: chatMessages, nickname: users.nickname, avatar: users.avatar })
       .from(latestMsgIdSub)
-      .innerJoin(
-        chatMessages,
-        eq(chatMessages.id, latestMsgIdSub.latestId),
-      )
+      .innerJoin(chatMessages, eq(chatMessages.id, latestMsgIdSub.latestId))
       .leftJoin(users, eq(chatMessages.senderId, users.id)),
     db
       .select({
@@ -103,47 +108,48 @@ export async function listConversations(): Promise<ChatConversation[]> {
       .where(eq(chatConversationMembers.userId, me.userId)),
   ]);
 
-  const latestMsgMap = new Map(
-    latestMsgRows.map((r) => [
-      r.msg.conversationId,
-      mapChatMessage(r.msg, rowSender(r)),
-    ]),
-  );
+  const latestMsgMap = new Map(latestMsgRows.map((r) => [r.msg.conversationId, mapChatMessage(r.msg, rowSender(r))]));
 
   // 批量拉取 direct 会话的对方用户
   const directConvIds = convRows.filter((c) => c.type === 'direct').map((c) => c.id);
-  const directTargetRows = directConvIds.length > 0
-    ? await db
-      .select({
-        conversationId: chatConversationMembers.conversationId,
-        id: users.id,
-        nickname: users.nickname,
-        avatar: users.avatar,
-        phone: users.phone,
-        email: users.email,
-        departmentId: users.departmentId,
-      })
-      .from(chatConversationMembers)
-      .innerJoin(users, eq(chatConversationMembers.userId, users.id))
-      .where(and(
-        inArray(chatConversationMembers.conversationId, directConvIds),
-        ne(chatConversationMembers.userId, me.userId),
-      ))
-    : [];
+  const directTargetRows =
+    directConvIds.length > 0
+      ? await db
+          .select({
+            conversationId: chatConversationMembers.conversationId,
+            id: users.id,
+            nickname: users.nickname,
+            avatar: users.avatar,
+            phone: users.phone,
+            email: users.email,
+            departmentId: users.departmentId,
+          })
+          .from(chatConversationMembers)
+          .innerJoin(users, eq(chatConversationMembers.userId, users.id))
+          .where(
+            and(
+              inArray(chatConversationMembers.conversationId, directConvIds),
+              ne(chatConversationMembers.userId, me.userId),
+            ),
+          )
+      : [];
 
   // 批量查部门名称 & 岗位名称（并行执行）
   const deptIds = [...new Set(directTargetRows.map((r) => r.departmentId).filter((id): id is number => id != null))];
   const targetUserIds = directTargetRows.map((r) => r.id);
   const [deptRows, positionRows] = await Promise.all([
     deptIds.length > 0
-      ? db.select({ id: departments.id, name: departments.name }).from(departments).where(inArray(departments.id, deptIds))
+      ? db
+          .select({ id: departments.id, name: departments.name })
+          .from(departments)
+          .where(inArray(departments.id, deptIds))
       : Promise.resolve([]),
     targetUserIds.length > 0
       ? db
-        .select({ userId: userPositions.userId, name: positions.name })
-        .from(userPositions)
-        .innerJoin(positions, eq(userPositions.positionId, positions.id))
-        .where(inArray(userPositions.userId, targetUserIds))
+          .select({ userId: userPositions.userId, name: positions.name })
+          .from(userPositions)
+          .innerJoin(positions, eq(userPositions.positionId, positions.id))
+          .where(inArray(userPositions.userId, targetUserIds))
       : Promise.resolve([]),
   ]);
   const deptNameMap = new Map(deptRows.map((d) => [d.id, d.name]));
@@ -155,15 +161,18 @@ export async function listConversations(): Promise<ChatConversation[]> {
   }
 
   const directTargetMap = new Map(
-    directTargetRows.map((r) => [r.conversationId, {
-      id: r.id,
-      nickname: r.nickname,
-      avatar: r.avatar,
-      phone: r.phone ?? null,
-      email: r.email ?? null,
-      departmentName: r.departmentId ? (deptNameMap.get(r.departmentId) ?? null) : null,
-      positionNames: positionNamesMap.get(r.id) ?? [],
-    }]),
+    directTargetRows.map((r) => [
+      r.conversationId,
+      {
+        id: r.id,
+        nickname: r.nickname,
+        avatar: r.avatar,
+        phone: r.phone ?? null,
+        email: r.email ?? null,
+        departmentName: r.departmentId ? (deptNameMap.get(r.departmentId) ?? null) : null,
+        positionNames: positionNamesMap.get(r.id) ?? [],
+      },
+    ]),
   );
 
   const unreadMap = new Map(unreadRows.map((r) => [r.conversationId, r.unreadCount]));
@@ -225,7 +234,9 @@ export async function getOrCreateDirectConversation(targetUserId: number): Promi
     phone: targetUserEntity.phone ?? null,
     email: targetUserEntity.email ?? null,
     departmentName: targetUserEntity.department?.name ?? null,
-    positionNames: (targetUserEntity.userPositions as Array<{ position: { name: string } }>).map((up) => up.position.name),
+    positionNames: (targetUserEntity.userPositions as Array<{ position: { name: string } }>).map(
+      (up) => up.position.name,
+    ),
   };
 
   // 查找已有的 direct 会话（双方都在的）
@@ -241,21 +252,26 @@ export async function getOrCreateDirectConversation(targetUserId: number): Promi
       .select({ conversationId: chatConversationMembers.conversationId })
       .from(chatConversationMembers)
       .innerJoin(chatConversations, eq(chatConversationMembers.conversationId, chatConversations.id))
-      .where(and(
-        eq(chatConversationMembers.userId, targetUserId),
-        inArray(chatConversationMembers.conversationId, myConvIds),
-        eq(chatConversations.type, 'direct'),
-        exactTenantCondition(chatConversations.tenantId, me.tenantId),
-      ))
+      .where(
+        and(
+          eq(chatConversationMembers.userId, targetUserId),
+          inArray(chatConversationMembers.conversationId, myConvIds),
+          eq(chatConversations.type, 'direct'),
+          exactTenantCondition(chatConversations.tenantId, me.tenantId),
+        ),
+      )
       .limit(1);
 
     if (existing) {
-      await db.update(chatConversationMembers)
+      await db
+        .update(chatConversationMembers)
         .set({ isHidden: false })
-        .where(and(
-          eq(chatConversationMembers.conversationId, existing.conversationId),
-          eq(chatConversationMembers.userId, me.userId),
-        ));
+        .where(
+          and(
+            eq(chatConversationMembers.conversationId, existing.conversationId),
+            eq(chatConversationMembers.userId, me.userId),
+          ),
+        );
       const all = await listConversations();
       const found = all.find((c) => c.id === existing.conversationId);
       if (found) return found;
@@ -292,14 +308,19 @@ export async function getOrCreateDirectConversation(targetUserId: number): Promi
 // ─── 置顶 / 取消置顶 ────────────────────────────────────────────────────────
 
 /** 当前用户在会话上的个人标记（置顶 / 星标 / 免打扰 / 归档）：只改本人成员行，不在会话里即 403 */
-async function setMyMemberFlag(conversationId: number, patch: Partial<Pick<typeof chatConversationMembers.$inferInsert, 'isPinned' | 'isStarred' | 'isMuted' | 'isArchived'>>): Promise<void> {
+async function setMyMemberFlag(
+  conversationId: number,
+  patch: Partial<
+    Pick<typeof chatConversationMembers.$inferInsert, 'isPinned' | 'isStarred' | 'isMuted' | 'isArchived'>
+  >,
+): Promise<void> {
   const me = currentUser();
-  const [updated] = await db.update(chatConversationMembers)
+  const [updated] = await db
+    .update(chatConversationMembers)
     .set(patch)
-    .where(and(
-      eq(chatConversationMembers.conversationId, conversationId),
-      eq(chatConversationMembers.userId, me.userId),
-    ))
+    .where(
+      and(eq(chatConversationMembers.conversationId, conversationId), eq(chatConversationMembers.userId, me.userId)),
+    )
     .returning({ id: chatConversationMembers.conversationId });
   requireRow(updated, '无权操作该会话', 403);
 }
@@ -332,21 +353,20 @@ export async function markConversationRead(conversationId: number): Promise<void
   const me = currentUser();
   const readAt = new Date();
 
-  await db.update(chatConversationMembers)
+  await db
+    .update(chatConversationMembers)
     .set({ lastReadAt: readAt })
-    .where(and(
-      eq(chatConversationMembers.conversationId, conversationId),
-      eq(chatConversationMembers.userId, me.userId),
-    ));
+    .where(
+      and(eq(chatConversationMembers.conversationId, conversationId), eq(chatConversationMembers.userId, me.userId)),
+    );
 
   // 通知会话内其他成员（用于显示"已读"）
   const members = await db
     .select({ userId: chatConversationMembers.userId })
     .from(chatConversationMembers)
-    .where(and(
-      eq(chatConversationMembers.conversationId, conversationId),
-      ne(chatConversationMembers.userId, me.userId),
-    ));
+    .where(
+      and(eq(chatConversationMembers.conversationId, conversationId), ne(chatConversationMembers.userId, me.userId)),
+    );
 
   scheduleSendToUsers(members, {
     type: 'chat:read',
@@ -369,10 +389,9 @@ export async function getConversationReadStates(conversationId: number): Promise
     })
     .from(chatConversationMembers)
     .innerJoin(users, eq(chatConversationMembers.userId, users.id))
-    .where(and(
-      eq(chatConversationMembers.conversationId, conversationId),
-      ne(chatConversationMembers.userId, me.userId),
-    ));
+    .where(
+      and(eq(chatConversationMembers.conversationId, conversationId), ne(chatConversationMembers.userId, me.userId)),
+    );
 
   return rows.map((r) => ({
     userId: r.userId,
@@ -401,33 +420,37 @@ export async function removeConversation(conversationId: number): Promise<void> 
 
   // 群主退群守卫：还有其他成员时必须先转让群主或解散群聊，避免产生无主群
   if (conversation.type === 'group' && membership.role === 'owner') {
-    const otherCount = await db.$count(chatConversationMembers, and(
-      eq(chatConversationMembers.conversationId, conversationId),
-      ne(chatConversationMembers.userId, me.userId),
-    ));
+    const otherCount = await db.$count(
+      chatConversationMembers,
+      and(eq(chatConversationMembers.conversationId, conversationId), ne(chatConversationMembers.userId, me.userId)),
+    );
     if (otherCount > 0) {
       throw new HTTPException(400, { message: '你是群主，请先转让群主或解散群聊' });
     }
   }
 
   if (conversation.type === 'direct') {
-    await db.update(chatConversationMembers)
+    await db
+      .update(chatConversationMembers)
       .set({ isHidden: true, isPinned: false, isStarred: false, isMuted: false, isArchived: false })
-      .where(and(
-        eq(chatConversationMembers.conversationId, conversationId),
-        eq(chatConversationMembers.userId, me.userId),
-      ));
+      .where(
+        and(eq(chatConversationMembers.conversationId, conversationId), eq(chatConversationMembers.userId, me.userId)),
+      );
     invalidateConversationMembers(conversationId);
     return;
   }
 
-  await db.delete(chatConversationMembers).where(and(
-    eq(chatConversationMembers.conversationId, conversationId),
-    eq(chatConversationMembers.userId, me.userId),
-  ));
+  await db
+    .delete(chatConversationMembers)
+    .where(
+      and(eq(chatConversationMembers.conversationId, conversationId), eq(chatConversationMembers.userId, me.userId)),
+    );
   invalidateConversationMembers(conversationId);
 
-  const remainCount = await db.$count(chatConversationMembers, eq(chatConversationMembers.conversationId, conversationId));
+  const remainCount = await db.$count(
+    chatConversationMembers,
+    eq(chatConversationMembers.conversationId, conversationId),
+  );
   if (conversation.type === 'group' && remainCount > 0) {
     await appendSystemMessage(conversationId, `${myNickname ?? '成员'} 退出了群聊`);
   }
@@ -440,7 +463,9 @@ export async function removeConversation(conversationId: number): Promise<void> 
 
 export async function disbandConversation(conversationId: number): Promise<void> {
   await requireGroupMember(conversationId, ['owner'], {
-    notFound: '会话不存在或无权操作', notGroup: '仅群聊支持解散', forbidden: '只有群主才能解散群聊',
+    notFound: '会话不存在或无权操作',
+    notGroup: '仅群聊支持解散',
+    forbidden: '只有群主才能解散群聊',
   });
 
   // 广播目标需在删除前收集；成员/消息/邀请/申请由外键级联删除

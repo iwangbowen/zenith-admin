@@ -21,9 +21,7 @@ export type LogTailParams = LogFileContentParams;
 /** 同一来源的稳定标识：用作组件 key，切换来源时重挂载工作台 */
 export function logSourceKey(source: LogSource): string {
   if (source.kind === 'console') return `console:${source.role}`;
-  return source.kind === 'file'
-    ? `file:${source.filename}`
-    : `path:${source.hostId ?? 'local'}:${source.path}`;
+  return source.kind === 'file' ? `file:${source.filename}` : `path:${source.hostId ?? 'local'}:${source.path}`;
 }
 
 /** 展示用名称：文件名 / 路径最后一段 */
@@ -46,7 +44,11 @@ export function useLogSourceContent(source: LogSource, params: LogTailParams, en
     enabled && source.kind === 'file',
   );
   const pathQuery = useLogViewerContent(
-    { path: source.kind === 'path' ? source.path : '', hostId: source.kind === 'path' ? source.hostId : undefined, ...pathParams },
+    {
+      path: source.kind === 'path' ? source.path : '',
+      hostId: source.kind === 'path' ? source.hostId : undefined,
+      ...pathParams,
+    },
     enabled && source.kind === 'path',
   );
   const consoleQuery = useConsoleLogContent(
@@ -64,5 +66,7 @@ export function logSourceTailUrl(source: LogSource): string {
 }
 
 export function logSourceDownloadUrl(source: Exclude<LogSource, { kind: 'console' }>): string {
-  return source.kind === 'file' ? logFileDownloadUrl(source.filename) : logViewerDownloadUrl(source.path, source.hostId);
+  return source.kind === 'file'
+    ? logFileDownloadUrl(source.filename)
+    : logViewerDownloadUrl(source.path, source.hostId);
 }

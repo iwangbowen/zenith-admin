@@ -2,7 +2,10 @@ import * as z from 'zod';
 import { partialForUpdate } from '../core/validation';
 import * as C from './constants';
 
-export const terminalFavoriteSchema = z.strictObject({ path: z.string().min(1).max(4096), name: z.string().min(1).max(200) });
+export const terminalFavoriteSchema = z.strictObject({
+  path: z.string().min(1).max(4096),
+  name: z.string().min(1).max(200),
+});
 export type TerminalFavorite = z.output<typeof terminalFavoriteSchema>;
 
 export const terminalPreferencesSchema = z.strictObject({
@@ -10,7 +13,11 @@ export const terminalPreferencesSchema = z.strictObject({
   themeDark: z.enum(C.TERMINAL_DARK_THEMES_IDS).default('catppuccin-mocha'),
   themeLight: z.enum(C.TERMINAL_LIGHT_THEMES_IDS).default('vscode-light'),
   fontSize: z.int().min(10).max(28).default(14),
-  fontFamily: z.string().min(1).max(512).default('"Cascadia Code", "JetBrains Mono", Menlo, Monaco, "Courier New", monospace'),
+  fontFamily: z
+    .string()
+    .min(1)
+    .max(512)
+    .default('"Cascadia Code", "JetBrains Mono", Menlo, Monaco, "Courier New", monospace'),
   lineHeight: z.number().min(1).max(2).default(1.2),
   scrollback: z.int().min(100).max(100000).default(5000),
   favorites: z.array(terminalFavoriteSchema).max(200).default([]),
@@ -54,7 +61,14 @@ export const preferenceValuesSchema = z.strictObject({
   scheduledDarkMode: z.enum(C.SCHEDULED_DARK_MODES).default('off'),
   scheduledDarkStart: z.string().regex(C.SCHEDULE_TIME_PATTERN, '请使用 HH:mm 格式（如 18:00）').default('18:00'),
   scheduledDarkEnd: z.string().regex(C.SCHEDULE_TIME_PATTERN, '请使用 HH:mm 格式（如 06:00）').default('06:00'),
-  themeColor: z.string().refine((value) => C.THEME_COLOR_KEYS.includes(value as (typeof C.THEME_COLOR_KEYS)[number]) || /^#[\da-f]{6}$/i.test(value), '请选择主题色或输入六位十六进制颜色').default(C.DEFAULT_THEME_COLOR),
+  themeColor: z
+    .string()
+    .refine(
+      (value) =>
+        C.THEME_COLOR_KEYS.includes(value as (typeof C.THEME_COLOR_KEYS)[number]) || /^#[\da-f]{6}$/i.test(value),
+      '请选择主题色或输入六位十六进制颜色',
+    )
+    .default(C.DEFAULT_THEME_COLOR),
   sidebarDarkMode: z.boolean().default(false),
   headerDarkMode: z.boolean().default(false),
   darkSidebarTone: z.enum(C.DARK_SURFACE_TONES).default('bg-1'),
@@ -103,7 +117,11 @@ export const preferenceValuesSchema = z.strictObject({
   enableShortcuts: z.boolean().default(true),
   enableCharacterShortcuts: z.boolean().default(true),
   syncPageStateToUrl: z.boolean().default(false),
-  homePath: z.string().max(512).regex(/^\/(?!\/)[^\s\\]*$/, '请选择站内页面路径').default('/'),
+  homePath: z
+    .string()
+    .max(512)
+    .regex(/^\/(?!\/)[^\s\\]*$/, '请选择站内页面路径')
+    .default('/'),
   autoLockMinutes: z.union(C.AUTO_LOCK_MINUTES.map((value) => z.literal(value))).default(0),
   reduceMotion: z.boolean().default(false),
   confirmLogout: z.boolean().default(true),
@@ -126,10 +144,7 @@ export type UserPreferences = z.output<typeof preferenceValuesSchema>;
 export const defaultPreferences: UserPreferences = preferenceValuesSchema.parse({});
 
 /** 用户自定义快捷键覆盖：键为 appHotkeys 的 id，值为录制得到的单段组合键或 null（取消绑定）。 */
-export const customHotkeyOverridesSchema = z.record(
-  z.string().min(1).max(120),
-  z.string().min(1).max(120).nullable(),
-);
+export const customHotkeyOverridesSchema = z.record(z.string().min(1).max(120), z.string().min(1).max(120).nullable());
 export type CustomHotkeyOverrides = z.output<typeof customHotkeyOverridesSchema>;
 
 /** 未提交的字段始终缺省，不能被默认值补齐。 */
@@ -144,13 +159,21 @@ export type PreferenceOverrides = z.output<typeof preferenceOverridesSchema>;
 export const userPreferencesDocumentSchema = z.strictObject({ overrides: preferenceOverridesSchema.default({}) });
 export type UserPreferencesDocument = z.output<typeof userPreferencesDocumentSchema>;
 
-export const preferencePolicyValuesSchema = preferenceValuesSchema.omit({ terminal: true }).extend({
-  terminal: terminalPreferencesSchema.omit({ favorites: true }).prefault({}),
-}).refine((value) => !(value.grayscale && value.colorBlind), { message: '灰色模式与色弱模式不能同时开启', path: ['colorBlind'] });
+export const preferencePolicyValuesSchema = preferenceValuesSchema
+  .omit({ terminal: true })
+  .extend({
+    terminal: terminalPreferencesSchema.omit({ favorites: true }).prefault({}),
+  })
+  .refine((value) => !(value.grayscale && value.colorBlind), {
+    message: '灰色模式与色弱模式不能同时开启',
+    path: ['colorBlind'],
+  });
 export type PreferencePolicyValues = z.output<typeof preferencePolicyValuesSchema>;
 
 function allowedShape<T extends z.ZodRawShape>(shape: T): { [K in keyof T]: z.ZodDefault<z.ZodBoolean> } {
-  return Object.fromEntries(Object.keys(shape).map((key) => [key, z.boolean().default(true)])) as { [K in keyof T]: z.ZodDefault<z.ZodBoolean> };
+  return Object.fromEntries(Object.keys(shape).map((key) => [key, z.boolean().default(true)])) as {
+    [K in keyof T]: z.ZodDefault<z.ZodBoolean>;
+  };
 }
 export const preferenceOverridePermissionsSchema = z.strictObject({
   ...allowedShape(preferenceValuesSchema.omit({ terminal: true }).shape),

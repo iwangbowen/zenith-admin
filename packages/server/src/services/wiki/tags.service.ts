@@ -39,12 +39,17 @@ function assertPlatformTagWritable(existing: { tenantId: number | null; createdB
 
 /** 同租户作用域内标签名预检（平台行 DB 唯一约束允许多个 null 并存，靠此兜底） */
 async function assertTagNameAvailable(name: string, tenantId: number | null, excludeId?: number) {
-  const [duplicated] = await db.select({ id: wikiTags.id }).from(wikiTags)
-    .where(buildWhere(
-      eq(wikiTags.name, name),
-      tenantId === null ? isNull(wikiTags.tenantId) : eq(wikiTags.tenantId, tenantId),
-      excludeId !== undefined ? ne(wikiTags.id, excludeId) : undefined,
-    )).limit(1);
+  const [duplicated] = await db
+    .select({ id: wikiTags.id })
+    .from(wikiTags)
+    .where(
+      buildWhere(
+        eq(wikiTags.name, name),
+        tenantId === null ? isNull(wikiTags.tenantId) : eq(wikiTags.tenantId, tenantId),
+        excludeId !== undefined ? ne(wikiTags.id, excludeId) : undefined,
+      ),
+    )
+    .limit(1);
   if (duplicated) throw new HTTPException(400, { message: '标签名称已存在' });
 }
 
@@ -60,7 +65,9 @@ export const wikiTagService = defineCrudService(wikiTagContract, {
     orderBy: [asc(wikiTags.id)],
   }),
   create: {
-    before: async (input) => { await assertTagNameAvailable(input.name, getCreateTenantId(currentUser())); },
+    before: async (input) => {
+      await assertTagNameAvailable(input.name, getCreateTenantId(currentUser()));
+    },
   },
   update: {
     before: async (input, existing) => {
@@ -83,28 +90,40 @@ export async function listWikiTags(q: QueryOutputOf<typeof wikiTagContract.list>
     page,
     pageSize,
     count: () => db.$count(wikiTags, where),
-    rows: () => withPagination(
-      db.select({
-        tag: wikiTags,
-        docCount: sql<number>`count(${wikiDocTags.docId})::int`,
-      }).from(wikiTags)
-        .leftJoin(wikiDocTags, eq(wikiTags.id, wikiDocTags.tagId))
-        .where(where)
-        .groupBy(wikiTags.id)
-        .orderBy(asc(wikiTags.id)).$dynamic(),
-      page,
-      pageSize,
-    ),
+    rows: () =>
+      withPagination(
+        db
+          .select({
+            tag: wikiTags,
+            docCount: sql<number>`count(${wikiDocTags.docId})::int`,
+          })
+          .from(wikiTags)
+          .leftJoin(wikiDocTags, eq(wikiTags.id, wikiDocTags.tagId))
+          .where(where)
+          .groupBy(wikiTags.id)
+          .orderBy(asc(wikiTags.id))
+          .$dynamic(),
+        page,
+        pageSize,
+      ),
     map: (r) => ({ ...mapWikiTag(r.tag), docCount: r.docCount }),
   });
 }
 
 /** 全部标签（编辑器打标下拉）：按当前租户继承可见范围 */
 export async function listAllWikiTags() {
-  const rows = await db.select().from(wikiTags)
+  const rows = await db
+    .select()
+    .from(wikiTags)
     .where(wikiInheritedTenantCondition(wikiTags.tenantId))
     .orderBy(asc(wikiTags.id));
   return rows.map(mapWikiTag);
 }
 
-export const { get: getWikiTag, ensure: ensureWikiTagExists, create: createWikiTag, update: updateWikiTag, remove: deleteWikiTag } = wikiTagService;
+export const {
+  get: getWikiTag,
+  ensure: ensureWikiTagExists,
+  create: createWikiTag,
+  update: updateWikiTag,
+  remove: deleteWikiTag,
+} = wikiTagService;

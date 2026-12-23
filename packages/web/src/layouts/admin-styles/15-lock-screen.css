@@ -27,8 +27,16 @@ body[theme-mode='dark'] .lock-screen {
   position: absolute;
   inset: -20%;
   background:
-    radial-gradient(ellipse 34% 30% at 28% 32%, color-mix(in srgb, var(--semi-color-primary) 16%, transparent), transparent 70%),
-    radial-gradient(ellipse 30% 28% at 74% 70%, color-mix(in srgb, var(--semi-color-primary) 10%, transparent), transparent 70%);
+    radial-gradient(
+      ellipse 34% 30% at 28% 32%,
+      color-mix(in srgb, var(--semi-color-primary) 16%, transparent),
+      transparent 70%
+    ),
+    radial-gradient(
+      ellipse 30% 28% at 74% 70%,
+      color-mix(in srgb, var(--semi-color-primary) 10%, transparent),
+      transparent 70%
+    );
   animation: lock-glow-drift 28s ease-in-out infinite alternate;
   pointer-events: none;
   will-change: transform;
@@ -36,13 +44,25 @@ body[theme-mode='dark'] .lock-screen {
 
 body[theme-mode='dark'] .lock-screen::after {
   background:
-    radial-gradient(ellipse 34% 30% at 28% 32%, color-mix(in srgb, var(--semi-color-primary) 22%, transparent), transparent 70%),
-    radial-gradient(ellipse 30% 28% at 74% 70%, color-mix(in srgb, var(--semi-color-primary) 12%, transparent), transparent 70%);
+    radial-gradient(
+      ellipse 34% 30% at 28% 32%,
+      color-mix(in srgb, var(--semi-color-primary) 22%, transparent),
+      transparent 70%
+    ),
+    radial-gradient(
+      ellipse 30% 28% at 74% 70%,
+      color-mix(in srgb, var(--semi-color-primary) 12%, transparent),
+      transparent 70%
+    );
 }
 
 @keyframes lock-glow-drift {
-  from { transform: translate3d(-2%, -1.5%, 0) scale(1); }
-  to { transform: translate3d(2%, 1.5%, 0) scale(1.06); }
+  from {
+    transform: translate3d(-2%, -1.5%, 0) scale(1);
+  }
+  to {
+    transform: translate3d(2%, 1.5%, 0) scale(1.06);
+  }
 }
 
 .lock-screen--leaving {
@@ -50,8 +70,12 @@ body[theme-mode='dark'] .lock-screen::after {
 }
 
 @keyframes lockFadeIn {
-  from { opacity: 0; }
-  to { opacity: 1; }
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
 
 @keyframes lockFadeOut {
@@ -112,8 +136,13 @@ body[theme-mode='dark'] .lock-screen::after {
 }
 
 @keyframes lock-blink {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.3; }
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.3;
+  }
 }
 
 .lock-screen__date {
@@ -177,13 +206,28 @@ body[theme-mode='dark'] .lock-screen__avatar {
 }
 
 @keyframes lock-shake {
-  0%, 100% { transform: translateX(0); }
-  15% { transform: translateX(-8px); }
-  30% { transform: translateX(8px); }
-  45% { transform: translateX(-6px); }
-  60% { transform: translateX(6px); }
-  75% { transform: translateX(-3px); }
-  90% { transform: translateX(3px); }
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  15% {
+    transform: translateX(-8px);
+  }
+  30% {
+    transform: translateX(8px);
+  }
+  45% {
+    transform: translateX(-6px);
+  }
+  60% {
+    transform: translateX(6px);
+  }
+  75% {
+    transform: translateX(-3px);
+  }
+  90% {
+    transform: translateX(3px);
+  }
 }
 
 /* 输入框：亮色是白色玻璃 + 细边，暗色是淡白玻璃；
@@ -192,7 +236,9 @@ body[theme-mode='dark'] .lock-screen__avatar {
   border-color: var(--semi-color-border);
   border-radius: var(--semi-border-radius-medium);
   background: rgba(255, 255, 255, 0.8);
-  transition: border-color 0.15s ease, background-color 0.15s ease;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease;
 }
 
 .lock-screen .lock-screen__input.semi-input-wrapper:hover {
@@ -257,4 +303,3 @@ body[theme-mode='dark'] .lock-screen .lock-screen__input.semi-input-wrapper-erro
 .lock-screen .lock-screen__relogin:hover {
   color: var(--semi-color-text-0);
 }
-

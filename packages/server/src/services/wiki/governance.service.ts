@@ -6,7 +6,13 @@ import type { ImportWikiDocsInput, WikiGovernanceKind } from '@zenith/shared/wik
 import { wikiGovernanceContract } from '@zenith/shared/wiki';
 import { db } from '../../db';
 import {
-  businessFiles, users, wikiDocVersions, wikiDocs, wikiReviewRecords, wikiSearchLogs, wikiSpaces,
+  businessFiles,
+  users,
+  wikiDocVersions,
+  wikiDocs,
+  wikiReviewRecords,
+  wikiSearchLogs,
+  wikiSpaces,
 } from '../../db/schema';
 import { currentUser, currentUserId } from '../../lib/context';
 import { formatDateTime, parseDateRangeEnd, parseDateTimeInput } from '../../lib/datetime';
@@ -21,7 +27,7 @@ import { reconcileWikiAiSync, removeWikiDocFromAiKb, syncPublishedWikiDocToAiKb 
 import { wikiSpaceAccessCondition } from './access';
 import { ensureSpaceRole } from './spaces.service';
 import { nextWikiDocSort } from './doc-order';
-import { localDate } from "../../lib/datetime-sql";
+import { localDate } from '../../lib/datetime-sql';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const HOUR_MS = 60 * 60 * 1000;
@@ -31,10 +37,7 @@ const DEFAULT_REVIEW_BACKLOG_HOURS = 48;
 
 // ─── 治理清单 ─────────────────────────────────────────────────────────────────
 
-function governanceKindCondition(
-  kind: WikiGovernanceKind,
-  pendingRemindHours = DEFAULT_REVIEW_BACKLOG_HOURS,
-) {
+function governanceKindCondition(kind: WikiGovernanceKind, pendingRemindHours = DEFAULT_REVIEW_BACKLOG_HOURS) {
   const now = new Date();
   switch (kind) {
     case 'all':
@@ -42,7 +45,11 @@ function governanceKindCondition(
     case 'expired':
       return buildWhere(eq(wikiDocs.isArchived, false), isNotNull(wikiDocs.expireAt), lte(wikiDocs.expireAt, now));
     case 'review-due':
-      return buildWhere(eq(wikiDocs.isArchived, false), isNotNull(wikiDocs.nextReviewAt), lte(wikiDocs.nextReviewAt, now));
+      return buildWhere(
+        eq(wikiDocs.isArchived, false),
+        isNotNull(wikiDocs.nextReviewAt),
+        lte(wikiDocs.nextReviewAt, now),
+      );
     case 'stale':
       return buildWhere(
         eq(wikiDocs.isArchived, false),
@@ -69,37 +76,36 @@ function governanceKindCondition(
 }
 
 function governanceScope() {
-  return buildWhere(
-    isNull(wikiDocs.deletedAt),
-    tenantCondition(wikiDocs, currentUser()),
-    wikiSpaceAccessCondition(),
-  );
+  return buildWhere(isNull(wikiDocs.deletedAt), tenantCondition(wikiDocs, currentUser()), wikiSpaceAccessCondition());
 }
 
 export async function listGovernanceDocs(q: QueryOutputOf<typeof wikiGovernanceContract.listDocs>) {
   const { page, pageSize, kind } = q;
-  const pendingRemindHours = kind === 'review-backlog'
-    ? (await getSettings('wiki')).pendingRemindHours
-    : DEFAULT_REVIEW_BACKLOG_HOURS;
+  const pendingRemindHours =
+    kind === 'review-backlog' ? (await getSettings('wiki')).pendingRemindHours : DEFAULT_REVIEW_BACKLOG_HOURS;
   const where = buildWhere(governanceScope(), governanceKindCondition(kind, pendingRemindHours));
 
   return buildListResult({
     page,
     pageSize,
     count: () => db.$count(wikiDocs, where),
-    rows: () => withPagination(
-      db.select({
-        doc: wikiDocs,
-        spaceName: wikiSpaces.name,
-        ownerName: users.nickname,
-      }).from(wikiDocs)
-        .innerJoin(wikiSpaces, eq(wikiDocs.spaceId, wikiSpaces.id))
-        .leftJoin(users, eq(wikiDocs.ownerId, users.id))
-        .where(where)
-        .orderBy(wikiDocs.updatedAt).$dynamic(),
-      page,
-      pageSize,
-    ),
+    rows: () =>
+      withPagination(
+        db
+          .select({
+            doc: wikiDocs,
+            spaceName: wikiSpaces.name,
+            ownerName: users.nickname,
+          })
+          .from(wikiDocs)
+          .innerJoin(wikiSpaces, eq(wikiDocs.spaceId, wikiSpaces.id))
+          .leftJoin(users, eq(wikiDocs.ownerId, users.id))
+          .where(where)
+          .orderBy(wikiDocs.updatedAt)
+          .$dynamic(),
+        page,
+        pageSize,
+      ),
     map: (r) => ({
       id: r.doc.id,
       spaceId: r.doc.spaceId,
@@ -120,16 +126,20 @@ export async function listGovernanceDocs(q: QueryOutputOf<typeof wikiGovernanceC
 /** 无结果搜索关键词（近 30 天，知识缺口） */
 export async function listNoResultKeywords(limit = 20) {
   const since = new Date(Date.now() - 30 * DAY_MS);
-  const rows = await db.select({
-    keyword: wikiSearchLogs.keyword,
-    searchCount: sql<number>`count(*)::int`,
-    lastSearchedAt: sql<Date>`max(${wikiSearchLogs.createdAt})`.mapWith(wikiSearchLogs.createdAt),
-  }).from(wikiSearchLogs)
-    .where(buildWhere(
-      eq(wikiSearchLogs.resultCount, 0),
-      gte(wikiSearchLogs.createdAt, since),
-      tenantCondition(wikiSearchLogs, currentUser()),
-    ))
+  const rows = await db
+    .select({
+      keyword: wikiSearchLogs.keyword,
+      searchCount: sql<number>`count(*)::int`,
+      lastSearchedAt: sql<Date>`max(${wikiSearchLogs.createdAt})`.mapWith(wikiSearchLogs.createdAt),
+    })
+    .from(wikiSearchLogs)
+    .where(
+      buildWhere(
+        eq(wikiSearchLogs.resultCount, 0),
+        gte(wikiSearchLogs.createdAt, since),
+        tenantCondition(wikiSearchLogs, currentUser()),
+      ),
+    )
     .groupBy(wikiSearchLogs.keyword)
     .orderBy(desc(sql`count(*)`))
     .limit(limit);
@@ -140,7 +150,9 @@ export async function listNoResultKeywords(limit = 20) {
 
 /** 治理批量操作的行级边界：只允许操作当前租户+可访问空间内的未删除文档 */
 async function pickGovernedIds(ids: number[]): Promise<number[]> {
-  const rows = await db.select({ id: wikiDocs.id }).from(wikiDocs)
+  const rows = await db
+    .select({ id: wikiDocs.id })
+    .from(wikiDocs)
     .where(buildWhere(inArray(wikiDocs.id, ids), governanceScope()));
   return rows.map((r) => r.id);
 }
@@ -152,13 +164,16 @@ async function pickGovernedIds(ids: number[]): Promise<number[]> {
 export async function remindGovernanceOwners(ids: number[]) {
   const governed = await pickGovernedIds(ids);
   if (governed.length === 0) return 0;
-  const rows = await db.select({
-    id: wikiDocs.id,
-    title: wikiDocs.title,
-    tenantId: wikiDocs.tenantId,
-    spaceId: wikiDocs.spaceId,
-    targetId: sql<number | null>`coalesce(${wikiDocs.ownerId}, ${wikiDocs.createdBy})`,
-  }).from(wikiDocs).where(buildWhere(inArray(wikiDocs.id, governed), eq(wikiDocs.isArchived, false)));
+  const rows = await db
+    .select({
+      id: wikiDocs.id,
+      title: wikiDocs.title,
+      tenantId: wikiDocs.tenantId,
+      spaceId: wikiDocs.spaceId,
+      targetId: sql<number | null>`coalesce(${wikiDocs.ownerId}, ${wikiDocs.createdBy})`,
+    })
+    .from(wikiDocs)
+    .where(buildWhere(inArray(wikiDocs.id, governed), eq(wikiDocs.isArchived, false)));
 
   const today = formatDateTime(new Date()).slice(0, 10);
   // 手动提醒按「文档+收件人+日」去重，tick 按「文档+日」去重：同日手动与 tick 可能各发一条（事件源不同，刻意独立）
@@ -185,7 +200,9 @@ export async function remindGovernanceOwners(ids: number[]) {
 export async function archiveGovernanceDocs(ids: number[], archived: boolean) {
   const governed = await pickGovernedIds(ids);
   if (governed.length === 0) return 0;
-  const updated = await db.update(wikiDocs).set({ isArchived: archived })
+  const updated = await db
+    .update(wikiDocs)
+    .set({ isArchived: archived })
     .where(inArray(wikiDocs.id, governed))
     .returning({ id: wikiDocs.id });
   // AI 副本随归档状态收敛：归档下架、取消归档后按准入回同步
@@ -201,7 +218,9 @@ export async function setGovernanceOwner(ids: number[], ownerId: number | null) 
   if (ownerId !== null) await requireTenantUser(ownerId, '指定的负责人不存在', { enabledOnly: true });
   const governed = await pickGovernedIds(ids);
   if (governed.length === 0) return 0;
-  const updated = await db.update(wikiDocs).set({ ownerId })
+  const updated = await db
+    .update(wikiDocs)
+    .set({ ownerId })
     .where(inArray(wikiDocs.id, governed))
     .returning({ id: wikiDocs.id });
   return updated.length;
@@ -226,11 +245,15 @@ export async function setGovernanceReview(ids: number[], reviewCycleDays: number
       }
     }
   }
-  const updated = await db.update(wikiDocs).set({
-    reviewCycleDays,
-    nextReviewAt,
-    ...(parsedExpireAt !== undefined ? { expireAt: parsedExpireAt } : {}),
-  }).where(inArray(wikiDocs.id, governed)).returning({ id: wikiDocs.id });
+  const updated = await db
+    .update(wikiDocs)
+    .set({
+      reviewCycleDays,
+      nextReviewAt,
+      ...(parsedExpireAt !== undefined ? { expireAt: parsedExpireAt } : {}),
+    })
+    .where(inArray(wikiDocs.id, governed))
+    .returning({ id: wikiDocs.id });
   return updated.length;
 }
 
@@ -256,7 +279,9 @@ export async function importWikiDocs(data: ImportWikiDocsInput) {
   }
   await ensureSpaceRole(data.spaceId, 'editor');
   if (data.parentId) {
-    const [parent] = await db.select({ id: wikiDocs.id, spaceId: wikiDocs.spaceId }).from(wikiDocs)
+    const [parent] = await db
+      .select({ id: wikiDocs.id, spaceId: wikiDocs.spaceId })
+      .from(wikiDocs)
       .where(buildWhere(eq(wikiDocs.id, data.parentId), isNull(wikiDocs.deletedAt)));
     if (!parent || parent.spaceId !== data.spaceId) {
       throw new HTTPException(400, { message: '父文档不存在或不在同一空间' });
@@ -270,17 +295,25 @@ export async function importWikiDocs(data: ImportWikiDocsInput) {
     for (const [fileIndex, file] of data.files.entries()) {
       const headingMatch = /^#\s+(.+)$/m.exec(file.content);
       const title = (headingMatch?.[1] ?? file.name.replace(/\.(md|markdown|txt|html?)$/i, '')).trim().slice(0, 200);
-      const [doc] = await tx.insert(wikiDocs).values({
-        spaceId: data.spaceId,
-        parentId: data.parentId ?? null,
-        title: title || file.name.slice(0, 200),
-        content: file.content,
-        sort: baseSort + fileIndex,
-        ownerId: currentUserId(),
-        tenantId: getCreateTenantId(currentUser()),
-      }).returning({ id: wikiDocs.id, title: wikiDocs.title, content: wikiDocs.content });
+      const [doc] = await tx
+        .insert(wikiDocs)
+        .values({
+          spaceId: data.spaceId,
+          parentId: data.parentId ?? null,
+          title: title || file.name.slice(0, 200),
+          content: file.content,
+          sort: baseSort + fileIndex,
+          ownerId: currentUserId(),
+          tenantId: getCreateTenantId(currentUser()),
+        })
+        .returning({ id: wikiDocs.id, title: wikiDocs.title, content: wikiDocs.content });
       await tx.insert(wikiDocVersions).values({
-        docId: doc.id, version: 1, title: doc.title, content: doc.content, changeNote: '批量导入', authorId: currentUserId(),
+        docId: doc.id,
+        version: 1,
+        title: doc.title,
+        content: doc.content,
+        changeNote: '批量导入',
+        authorId: currentUserId(),
       });
       created.push(doc.id);
     }
@@ -298,29 +331,48 @@ export async function getWikiOpsStats() {
   const tenantLogs = tenantCondition(wikiSearchLogs, currentUser());
   const { pendingRemindHours } = await getSettings('wiki');
 
-  const [trendRows, spaceRows, searchCount30d, noResultCount30d, reviewCounts,
-    pendingBacklog, expiredCount, reviewDueCount, noOwnerCount, archivedCount] = await Promise.all([
-    db.select({
-      date: localDate(wikiDocs.createdAt),
-      count: sql<number>`count(*)::int`,
-    }).from(wikiDocs)
+  const [
+    trendRows,
+    spaceRows,
+    searchCount30d,
+    noResultCount30d,
+    reviewCounts,
+    pendingBacklog,
+    expiredCount,
+    reviewDueCount,
+    noOwnerCount,
+    archivedCount,
+  ] = await Promise.all([
+    db
+      .select({
+        date: localDate(wikiDocs.createdAt),
+        count: sql<number>`count(*)::int`,
+      })
+      .from(wikiDocs)
       .where(buildWhere(gte(wikiDocs.createdAt, since30d), scopeNotArchived))
       .groupBy(localDate(wikiDocs.createdAt))
       .orderBy(localDate(wikiDocs.createdAt)),
-    db.select({
-      spaceName: wikiSpaces.name,
-      count: sql<number>`count(*)::int`,
-    }).from(wikiDocs)
+    db
+      .select({
+        spaceName: wikiSpaces.name,
+        count: sql<number>`count(*)::int`,
+      })
+      .from(wikiDocs)
       .innerJoin(wikiSpaces, eq(wikiDocs.spaceId, wikiSpaces.id))
       .where(scopeNotArchived)
       .groupBy(wikiDocs.spaceId, wikiSpaces.name)
       .orderBy(desc(sql`count(*)`)),
     db.$count(wikiSearchLogs, buildWhere(gte(wikiSearchLogs.createdAt, since30d), tenantLogs)),
-    db.$count(wikiSearchLogs, buildWhere(gte(wikiSearchLogs.createdAt, since30d), eq(wikiSearchLogs.resultCount, 0), tenantLogs)),
-    db.select({
-      approved: sql<number>`count(*) filter (where ${wikiReviewRecords.action} = 'approve')::int`,
-      rejected: sql<number>`count(*) filter (where ${wikiReviewRecords.action} = 'reject')::int`,
-    }).from(wikiReviewRecords)
+    db.$count(
+      wikiSearchLogs,
+      buildWhere(gte(wikiSearchLogs.createdAt, since30d), eq(wikiSearchLogs.resultCount, 0), tenantLogs),
+    ),
+    db
+      .select({
+        approved: sql<number>`count(*) filter (where ${wikiReviewRecords.action} = 'approve')::int`,
+        rejected: sql<number>`count(*) filter (where ${wikiReviewRecords.action} = 'reject')::int`,
+      })
+      .from(wikiReviewRecords)
       .innerJoin(wikiDocs, eq(wikiReviewRecords.docId, wikiDocs.id))
       .where(buildWhere(gte(wikiReviewRecords.createdAt, since30d), scopeNotArchived))
       .then((rows) => rows[0] ?? { approved: 0, rejected: 0 }),
@@ -358,19 +410,23 @@ export async function runWikiGovernanceTick(): Promise<string> {
   const today = formatDateTime(now).slice(0, 10);
 
   // 1) 到期提醒（全租户扫描，通知按文档租户投递）
-  const dueDocs = await db.select({
-    id: wikiDocs.id,
-    title: wikiDocs.title,
-    tenantId: wikiDocs.tenantId,
-    targetId: sql<number | null>`coalesce(${wikiDocs.ownerId}, ${wikiDocs.createdBy})`,
-    expired: sql<boolean>`(${wikiDocs.expireAt} is not null and ${wikiDocs.expireAt} <= now())`,
-  }).from(wikiDocs)
-    .where(buildWhere(
-      isNull(wikiDocs.deletedAt),
-      eq(wikiDocs.isArchived, false),
-      sql`((${wikiDocs.expireAt} is not null and ${wikiDocs.expireAt} <= now())
+  const dueDocs = await db
+    .select({
+      id: wikiDocs.id,
+      title: wikiDocs.title,
+      tenantId: wikiDocs.tenantId,
+      targetId: sql<number | null>`coalesce(${wikiDocs.ownerId}, ${wikiDocs.createdBy})`,
+      expired: sql<boolean>`(${wikiDocs.expireAt} is not null and ${wikiDocs.expireAt} <= now())`,
+    })
+    .from(wikiDocs)
+    .where(
+      buildWhere(
+        isNull(wikiDocs.deletedAt),
+        eq(wikiDocs.isArchived, false),
+        sql`((${wikiDocs.expireAt} is not null and ${wikiDocs.expireAt} <= now())
         or (${wikiDocs.nextReviewAt} is not null and ${wikiDocs.nextReviewAt} <= now()))`,
-    ));
+      ),
+    );
 
   const remindedRecipients = new Set<number>();
   for (const doc of dueDocs) {
@@ -397,14 +453,17 @@ export async function runWikiGovernanceTick(): Promise<string> {
     const { recycleRetentionDays: retentionDays } = await getSettings('wiki');
     if (retentionDays > 0) {
       const threshold = new Date(Date.now() - retentionDays * DAY_MS);
-      const expired = await db.select({ id: wikiDocs.id }).from(wikiDocs)
+      const expired = await db
+        .select({ id: wikiDocs.id })
+        .from(wikiDocs)
         .where(and(isNotNull(wikiDocs.deletedAt), lt(wikiDocs.deletedAt, threshold)));
       if (expired.length > 0) {
         const ids = expired.map((r) => r.id);
         // 彻底清理前先下架 AI 副本（与手动 purge 同口径）
         for (const id of ids) await removeWikiDocFromAiKb(id);
         await db.transaction(async (tx) => {
-          await tx.delete(businessFiles)
+          await tx
+            .delete(businessFiles)
             .where(and(eq(businessFiles.businessType, 'wiki_doc'), inArray(businessFiles.businessId, ids)));
           await tx.delete(wikiDocs).where(inArray(wikiDocs.id, ids));
         });

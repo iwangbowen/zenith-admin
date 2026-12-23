@@ -41,7 +41,8 @@ export function mapWallet(row: MemberWalletRow) {
   };
 }
 
-export const mapWalletTransaction = (row: MemberWalletTransactionRow, memberName?: string | null) => mapLedgerTransaction(row, memberName);
+export const mapWalletTransaction = (row: MemberWalletTransactionRow, memberName?: string | null) =>
+  mapLedgerTransaction(row, memberName);
 
 /** Admin wallet APIs must resolve the member through the active tenant scope.
  * Member-facing calls run without an admin user and intentionally remain
@@ -150,7 +151,9 @@ async function applyWalletChange(tx: DbTransaction, input: ChangeWalletInput): P
   const [w] = await tx.select().from(memberWallets).where(eq(memberWallets.memberId, input.memberId)).limit(1);
   const wallet = requireRow(w, '钱包不存在');
 
-  const { newBalance, newTotalRecharge, newTotalConsume } = computeWalletChange(wallet, input.type, input.amount, { allowNegative: input.allowNegative });
+  const { newBalance, newTotalRecharge, newTotalConsume } = computeWalletChange(wallet, input.type, input.amount, {
+    allowNegative: input.allowNegative,
+  });
 
   const updated = await tx
     .update(memberWallets)
@@ -183,19 +186,31 @@ async function applyWalletChange(tx: DbTransaction, input: ChangeWalletInput): P
 export async function changeWallet(input: ChangeWalletInput): Promise<MemberWalletRow> {
   if (input.amount === 0) throw new HTTPException(400, { message: '金额变动不能为 0' });
 
-  return withOptimisticRetry(() => db.transaction(async (tx) => {
-    await lockMemberForActivityWithin(tx, input.memberId, { allowClosing: input.type === 'adjust' || input.type === 'refund' });
-    return applyWalletChange(tx, input);
-  }));
+  return withOptimisticRetry(() =>
+    db.transaction(async (tx) => {
+      await lockMemberForActivityWithin(tx, input.memberId, {
+        allowClosing: input.type === 'adjust' || input.type === 'refund',
+      });
+      return applyWalletChange(tx, input);
+    }),
+  );
 }
 
 /** 消费扣款（amount 取负，校验余额）*/
-export function consumeWallet(memberId: number, amount: number, opts?: { bizType?: string; bizId?: string; remark?: string }) {
+export function consumeWallet(
+  memberId: number,
+  amount: number,
+  opts?: { bizType?: string; bizId?: string; remark?: string },
+) {
   return changeWallet({ memberId, type: 'consume', amount: -Math.abs(amount), ...opts });
 }
 
 /** 退款入账（amount 取正）；后台入口需保证会员存在且未删除 */
-export async function refundWallet(memberId: number, amount: number, opts?: { bizType?: string; bizId?: string; remark?: string; operatorId?: number }) {
+export async function refundWallet(
+  memberId: number,
+  amount: number,
+  opts?: { bizType?: string; bizId?: string; remark?: string; operatorId?: number },
+) {
   await ensureWalletMember(memberId);
   const w = await changeWallet({ memberId, type: 'refund', amount: Math.abs(amount), ...opts });
   const { createMemberNotification } = await import('./member-notifications.service');
@@ -211,7 +226,14 @@ export async function refundWallet(memberId: number, amount: number, opts?: { bi
 /** 后台手动调整（delta 可正可负）；校验会员存在且未删除，并发站内通知 */
 export async function adjustWallet(memberId: number, delta: number, operatorId: number, remark?: string) {
   await ensureWalletMember(memberId);
-  const w = await changeWallet({ memberId, type: 'adjust', amount: delta, bizType: 'admin_adjust', remark, operatorId });
+  const w = await changeWallet({
+    memberId,
+    type: 'adjust',
+    amount: delta,
+    bizType: 'admin_adjust',
+    remark,
+    operatorId,
+  });
   const { createMemberNotification } = await import('./member-notifications.service');
   await createMemberNotification({
     memberId,
@@ -249,7 +271,15 @@ export async function rechargeWallet(memberId: number, input: MemberWalletRechar
 
 /** 支付本地结算消费者在支付成功时为钱包入账（按支付单号幂等，防重投重复入账）。
  * 支付单行锁串行化同一支付单的并发重投；幂等检查与入账在消费者事务内同一提交，杜绝双入账。 */
-type RechargePaymentFact = { eventId: string; bizId: string; orderNo: string; amount: number; originalAmount?: number | null; appId?: number | null; tenantId?: number | null };
+type RechargePaymentFact = {
+  eventId: string;
+  bizId: string;
+  orderNo: string;
+  amount: number;
+  originalAmount?: number | null;
+  appId?: number | null;
+  tenantId?: number | null;
+};
 
 /** Validate the paid fact independently of the order's later refund state. */
 export async function creditWalletOnRechargeWithin(tx: DbTransaction, event: RechargePaymentFact): Promise<void> {
@@ -257,34 +287,68 @@ export async function creditWalletOnRechargeWithin(tx: DbTransaction, event: Rec
   if (!Number.isSafeInteger(memberId) || memberId <= 0 || event.appId == null || event.tenantId === undefined) {
     throw new Error('Wallet recharge fact requires a member, application and explicit tenant');
   }
-  const [order] = await tx.select({
-    id: paymentOrders.id, amount: paymentOrders.amount, paidAmount: paymentOrders.paidAmount,
-    originalAmount: paymentOrders.originalAmount, paidAt: paymentOrders.paidAt,
-  }).from(paymentOrders).where(and(
-    eq(paymentOrders.orderNo, event.orderNo), eq(paymentOrders.bizType, WALLET_RECHARGE_BIZ_TYPE),
-    eq(paymentOrders.bizId, event.bizId), eq(paymentOrders.appId, event.appId),
-    inArray(paymentOrders.status, ['success', 'refunding', 'refunded']),
-    exactTenantCondition(paymentOrders.tenantId, event.tenantId),
-  )).for('update').limit(1);
+  const [order] = await tx
+    .select({
+      id: paymentOrders.id,
+      amount: paymentOrders.amount,
+      paidAmount: paymentOrders.paidAmount,
+      originalAmount: paymentOrders.originalAmount,
+      paidAt: paymentOrders.paidAt,
+    })
+    .from(paymentOrders)
+    .where(
+      and(
+        eq(paymentOrders.orderNo, event.orderNo),
+        eq(paymentOrders.bizType, WALLET_RECHARGE_BIZ_TYPE),
+        eq(paymentOrders.bizId, event.bizId),
+        eq(paymentOrders.appId, event.appId),
+        inArray(paymentOrders.status, ['success', 'refunding', 'refunded']),
+        exactTenantCondition(paymentOrders.tenantId, event.tenantId),
+      ),
+    )
+    .for('update')
+    .limit(1);
   const expectedPaidAmount = order?.paidAmount ?? order?.amount;
   const expectedOriginalAmount = order?.originalAmount ?? order?.amount;
   const creditAmount = event.originalAmount ?? expectedOriginalAmount;
-  if (!order?.paidAt || event.amount !== expectedPaidAmount
-    || creditAmount !== expectedOriginalAmount || !Number.isSafeInteger(creditAmount) || creditAmount! <= 0) {
+  if (
+    !order?.paidAt ||
+    event.amount !== expectedPaidAmount ||
+    creditAmount !== expectedOriginalAmount ||
+    !Number.isSafeInteger(creditAmount) ||
+    creditAmount! <= 0
+  ) {
     throw new Error('Wallet recharge fact does not match its paid order');
   }
-  const [member] = await tx.select({ id: members.id }).from(members).where(and(
-    eq(members.id, memberId), isNull(members.deletedAt), exactTenantCondition(members.tenantId, event.tenantId),
-  )).for('update').limit(1);
+  const [member] = await tx
+    .select({ id: members.id })
+    .from(members)
+    .where(
+      and(eq(members.id, memberId), isNull(members.deletedAt), exactTenantCondition(members.tenantId, event.tenantId)),
+    )
+    .for('update')
+    .limit(1);
   if (!member) throw new Error('Wallet recharge member is missing or outside the payment tenant');
   await ensureSettlementWalletWithin(tx, memberId);
-  const [existing] = await tx.select({ id: memberWalletTransactions.id }).from(memberWalletTransactions).where(and(
-    eq(memberWalletTransactions.bizType, WALLET_RECHARGE_BIZ_TYPE), eq(memberWalletTransactions.bizId, event.orderNo),
-  )).limit(1);
+  const [existing] = await tx
+    .select({ id: memberWalletTransactions.id })
+    .from(memberWalletTransactions)
+    .where(
+      and(
+        eq(memberWalletTransactions.bizType, WALLET_RECHARGE_BIZ_TYPE),
+        eq(memberWalletTransactions.bizId, event.orderNo),
+      ),
+    )
+    .limit(1);
   if (existing) return;
   await applyWalletChange(tx, {
-    memberId, type: 'recharge', amount: creditAmount!, bizType: WALLET_RECHARGE_BIZ_TYPE, bizId: event.orderNo,
-    paymentIntentNo: event.orderNo, paymentEventId: event.eventId,
+    memberId,
+    type: 'recharge',
+    amount: creditAmount!,
+    bizType: WALLET_RECHARGE_BIZ_TYPE,
+    bizId: event.orderNo,
+    paymentIntentNo: event.orderNo,
+    paymentEventId: event.eventId,
     subsidyAmount: creditAmount! - event.amount,
     remark: event.originalAmount != null ? '钱包充值到账（含充值满减补贴）' : '钱包充值到账',
   });
@@ -293,8 +357,12 @@ export async function creditWalletOnRechargeWithin(tx: DbTransaction, event: Rec
 /** The caller has already validated and locked the payment member. */
 async function ensureSettlementWalletWithin(tx: DbTransaction, memberId: number): Promise<void> {
   await tx.insert(memberWallets).values({ memberId }).onConflictDoNothing();
-  const [wallet] = await tx.select({ id: memberWallets.id }).from(memberWallets)
-    .where(eq(memberWallets.memberId, memberId)).for('update').limit(1);
+  const [wallet] = await tx
+    .select({ id: memberWallets.id })
+    .from(memberWallets)
+    .where(eq(memberWallets.memberId, memberId))
+    .for('update')
+    .limit(1);
   requireRow(wallet, '钱包创建后无法读取', 409);
 }
 
@@ -303,59 +371,132 @@ async function ensureSettlementWalletWithin(tx: DbTransaction, memberId: number)
  * 退款属于支付域的终态事件，不能只退渠道资金而保留会员钱包余额；
  * 以 refundNo 作为幂等键，并允许余额暂时为负数形成可追收欠款。
  */
-type RechargeRefundFact = { eventId: string; orderNo: string; refundNo?: string; refundAmount?: number; appId?: number | null; tenantId?: number | null };
+type RechargeRefundFact = {
+  eventId: string;
+  orderNo: string;
+  refundNo?: string;
+  refundAmount?: number;
+  appId?: number | null;
+  tenantId?: number | null;
+};
 
 export async function reverseWalletRechargeOnRefundWithin(tx: DbTransaction, event: RechargeRefundFact): Promise<void> {
-  if (event.appId == null || event.tenantId === undefined || !event.refundNo
-    || !Number.isSafeInteger(event.refundAmount) || event.refundAmount! <= 0) {
+  if (
+    event.appId == null ||
+    event.tenantId === undefined ||
+    !event.refundNo ||
+    !Number.isSafeInteger(event.refundAmount) ||
+    event.refundAmount! <= 0
+  ) {
     throw new Error('Wallet refund fact requires an application, tenant, refund number and positive amount');
   }
-  const [order] = await tx.select({ id: paymentOrders.id, status: paymentOrders.status,
-    amount: paymentOrders.amount, originalAmount: paymentOrders.originalAmount }).from(paymentOrders).where(and(
-    eq(paymentOrders.orderNo, event.orderNo), eq(paymentOrders.appId, event.appId),
-    exactTenantCondition(paymentOrders.tenantId, event.tenantId),
-  )).for('update').limit(1);
+  const [order] = await tx
+    .select({
+      id: paymentOrders.id,
+      status: paymentOrders.status,
+      amount: paymentOrders.amount,
+      originalAmount: paymentOrders.originalAmount,
+    })
+    .from(paymentOrders)
+    .where(
+      and(
+        eq(paymentOrders.orderNo, event.orderNo),
+        eq(paymentOrders.appId, event.appId),
+        exactTenantCondition(paymentOrders.tenantId, event.tenantId),
+      ),
+    )
+    .for('update')
+    .limit(1);
   if (!order) throw new Error('Wallet refund order is missing or outside the payment scope');
-  const [matched] = await tx.select({
-    bizId: paymentOrders.bizId, bizType: paymentOrders.bizType, refundAmount: paymentRefunds.refundAmount,
-  }).from(paymentRefunds).innerJoin(paymentOrders, eq(paymentOrders.id, paymentRefunds.orderId)).where(and(
-    eq(paymentRefunds.refundNo, event.refundNo), eq(paymentRefunds.orderId, order.id),
-    eq(paymentRefunds.status, 'success'), inArray(paymentOrders.status, ['success', 'refunding', 'refunded']),
-  )).limit(1);
+  const [matched] = await tx
+    .select({
+      bizId: paymentOrders.bizId,
+      bizType: paymentOrders.bizType,
+      refundAmount: paymentRefunds.refundAmount,
+    })
+    .from(paymentRefunds)
+    .innerJoin(paymentOrders, eq(paymentOrders.id, paymentRefunds.orderId))
+    .where(
+      and(
+        eq(paymentRefunds.refundNo, event.refundNo),
+        eq(paymentRefunds.orderId, order.id),
+        eq(paymentRefunds.status, 'success'),
+        inArray(paymentOrders.status, ['success', 'refunding', 'refunded']),
+      ),
+    )
+    .limit(1);
   const memberId = Number(matched?.bizId);
-  if (!matched || matched.bizType !== WALLET_RECHARGE_BIZ_TYPE || !Number.isSafeInteger(memberId) || memberId <= 0
-    || matched.refundAmount !== event.refundAmount) {
+  if (
+    !matched ||
+    matched.bizType !== WALLET_RECHARGE_BIZ_TYPE ||
+    !Number.isSafeInteger(memberId) ||
+    memberId <= 0 ||
+    matched.refundAmount !== event.refundAmount
+  ) {
     throw new Error('Wallet refund fact does not match its successful refund');
   }
-  const [member] = await tx.select({ id: members.id }).from(members).where(and(
-    eq(members.id, memberId), isNull(members.deletedAt), exactTenantCondition(members.tenantId, event.tenantId),
-  )).for('update').limit(1);
+  const [member] = await tx
+    .select({ id: members.id })
+    .from(members)
+    .where(
+      and(eq(members.id, memberId), isNull(members.deletedAt), exactTenantCondition(members.tenantId, event.tenantId)),
+    )
+    .for('update')
+    .limit(1);
   if (!member) throw new Error('Wallet refund member is missing or outside the payment tenant');
   await ensureSettlementWalletWithin(tx, memberId);
-  const [existing] = await tx.select({ id: memberWalletTransactions.id }).from(memberWalletTransactions).where(and(
-    eq(memberWalletTransactions.bizType, 'member_recharge_refund'), eq(memberWalletTransactions.bizId, event.refundNo),
-  )).limit(1);
+  const [existing] = await tx
+    .select({ id: memberWalletTransactions.id })
+    .from(memberWalletTransactions)
+    .where(
+      and(
+        eq(memberWalletTransactions.bizType, 'member_recharge_refund'),
+        eq(memberWalletTransactions.bizId, event.refundNo),
+      ),
+    )
+    .limit(1);
   if (existing) return;
-  const [subsidyReversal] = order.status === 'refunded' ? await tx.select({ id: memberWalletTransactions.id })
-    .from(memberWalletTransactions).where(and(
-      eq(memberWalletTransactions.memberId, memberId),
-      eq(memberWalletTransactions.paymentIntentNo, event.orderNo),
-      eq(memberWalletTransactions.bizType, 'member_recharge_refund'),
-      sql`${memberWalletTransactions.subsidyAmount} < 0`,
-    )).limit(1) : [];
-  const subsidy = order.status === 'refunded' && !subsidyReversal ? Math.max(0, (order.originalAmount ?? order.amount) - order.amount) : 0;
+  const [subsidyReversal] =
+    order.status === 'refunded'
+      ? await tx
+          .select({ id: memberWalletTransactions.id })
+          .from(memberWalletTransactions)
+          .where(
+            and(
+              eq(memberWalletTransactions.memberId, memberId),
+              eq(memberWalletTransactions.paymentIntentNo, event.orderNo),
+              eq(memberWalletTransactions.bizType, 'member_recharge_refund'),
+              sql`${memberWalletTransactions.subsidyAmount} < 0`,
+            ),
+          )
+          .limit(1)
+      : [];
+  const subsidy =
+    order.status === 'refunded' && !subsidyReversal
+      ? Math.max(0, (order.originalAmount ?? order.amount) - order.amount)
+      : 0;
   await applyWalletChange(tx, {
-    memberId, type: 'refund', amount: -event.refundAmount! - subsidy, bizType: 'member_recharge_refund',
-    bizId: event.refundNo, paymentIntentNo: event.orderNo, paymentEventId: event.eventId,
+    memberId,
+    type: 'refund',
+    amount: -event.refundAmount! - subsidy,
+    bizType: 'member_recharge_refund',
+    bizId: event.refundNo,
+    paymentIntentNo: event.orderNo,
+    paymentEventId: event.eventId,
     subsidyAmount: -subsidy,
-    remark: '会员充值退款冲正（余额不足将形成待追收欠款）', allowNegative: true,
+    remark: '会员充值退款冲正（余额不足将形成待追收欠款）',
+    allowNegative: true,
   });
 }
 
 // ─── 流水查询 ─────────────────────────────────────────────────────────────────
 export type ListWalletTxQuery = QueryOutputOf<typeof memberWalletContract.transactions> & { memberId?: number };
 
-export function buildWalletTxWhere(q: { memberId?: number; memberKeyword?: string; type?: WalletTxType }): SQL | undefined {
+export function buildWalletTxWhere(q: {
+  memberId?: number;
+  memberKeyword?: string;
+  type?: WalletTxType;
+}): SQL | undefined {
   return buildWhere(
     memberReferenceCondition(memberWalletTransactions.memberId, q),
     q.type ? eq(memberWalletTransactions.type, q.type) : undefined,
@@ -365,9 +506,12 @@ export function buildWalletTxWhere(q: { memberId?: number; memberKeyword?: strin
 export async function listWalletTransactions(q: ListWalletTxQuery) {
   const scopedMemberIds = adminMemberScope()
     ? inArray(
-      memberWalletTransactions.memberId,
-      db.select({ id: members.id }).from(members).where(and(isNull(members.deletedAt), adminMemberScope())),
-    )
+        memberWalletTransactions.memberId,
+        db
+          .select({ id: members.id })
+          .from(members)
+          .where(and(isNull(members.deletedAt), adminMemberScope())),
+      )
     : undefined;
   const where = buildWhere(buildWalletTxWhere(q), scopedMemberIds);
 
@@ -375,15 +519,18 @@ export async function listWalletTransactions(q: ListWalletTxQuery) {
     page: q.page,
     pageSize: q.pageSize,
     count: () => db.$count(memberWalletTransactions, where),
-    rows: () => db.query.memberWalletTransactions.findMany({
-      where,
-      with: { member: { columns: { nickname: true } } },
-      orderBy: q.sortBy
-        ? (q.sortOrder === 'asc' ? asc(memberWalletTransactions.createdAt) : desc(memberWalletTransactions.createdAt))
-        : desc(memberWalletTransactions.id),
-      limit: q.pageSize,
-      offset: pageOffset(q.page, q.pageSize),
-    }),
+    rows: () =>
+      db.query.memberWalletTransactions.findMany({
+        where,
+        with: { member: { columns: { nickname: true } } },
+        orderBy: q.sortBy
+          ? q.sortOrder === 'asc'
+            ? asc(memberWalletTransactions.createdAt)
+            : desc(memberWalletTransactions.createdAt)
+          : desc(memberWalletTransactions.id),
+        limit: q.pageSize,
+        offset: pageOffset(q.page, q.pageSize),
+      }),
     map: (r) => mapWalletTransaction(r, r.member?.nickname),
   });
 }

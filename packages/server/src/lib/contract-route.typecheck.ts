@@ -18,7 +18,12 @@ const probe = defineContract('/api/typecheck-probe', {
     response: paginated(itemSchema),
     summary: '列表',
   }),
-  update: op.put('/{id}', { params: idParam, body: z.object({ name: z.string() }), response: itemSchema, summary: '更新' }),
+  update: op.put('/{id}', {
+    params: idParam,
+    body: z.object({ name: z.string() }),
+    response: itemSchema,
+    summary: '更新',
+  }),
   remove: op.delete('/{id}', { params: idParam, summary: '删除' }),
   exportFile: op.get('/export', { kind: 'excel', summary: '导出' }),
 });

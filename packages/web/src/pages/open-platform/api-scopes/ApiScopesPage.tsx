@@ -7,11 +7,7 @@ import ConfigurableTable from '@/components/ConfigurableTable';
 import { confirmAndDelete, ListSearchToolbar, useRowSelection, useCrudOperationColumn } from '@/components/list-page';
 import { usePermission } from '@/hooks/usePermission';
 import { useEditModal } from '@/hooks/useEditModal';
-import {
-  useApiScopeList,
-  useDeleteApiScopes,
-  useSaveApiScope,
-} from '@/hooks/queries/open-platform';
+import { useApiScopeList, useDeleteApiScopes, useSaveApiScope } from '@/hooks/queries/open-platform';
 import { useDictItems } from '@/hooks/useDictItems';
 import { BatchDeleteButton, CreateButton } from '@/components/toolbar-controls';
 import { FilterSelect } from '@/components/search-filters';
@@ -73,24 +69,52 @@ export default function ApiScopesPage() {
   const columns: ColumnProps<ApiScope>[] = [
     { title: 'ID', dataIndex: 'id', width: 60 },
     copyableNoColumn('Scope 编码', 'code', { width: 200 }),
-    { title: '名称', dataIndex: 'name', width: 160, render: (v: string) => <Text ellipsis={{ showTooltip: true }} style={{ maxWidth: 150 }}>{v}</Text> },
+    {
+      title: '名称',
+      dataIndex: 'name',
+      width: 160,
+      render: (v: string) => (
+        <Text ellipsis={{ showTooltip: true }} style={{ maxWidth: 150 }}>
+          {v}
+        </Text>
+      ),
+    },
     {
       title: '分组',
       dataIndex: 'scopeGroup',
       width: 100,
-      render: (v: string) => <Tag size="small" color="blue">{API_SCOPE_GROUP_LABELS[v] ?? v}</Tag>,
+      render: (v: string) => (
+        <Tag size="small" color="blue">
+          {API_SCOPE_GROUP_LABELS[v] ?? v}
+        </Tag>
+      ),
     },
-    { title: '描述', dataIndex: 'description', minWidth: 240, render: (v: string | null) => v ? <Text ellipsis={{ showTooltip: true }} style={{ maxWidth: 230 }}>{v}</Text> : <Text type="tertiary">—</Text> },
+    {
+      title: '描述',
+      dataIndex: 'description',
+      minWidth: 240,
+      render: (v: string | null) =>
+        v ? (
+          <Text ellipsis={{ showTooltip: true }} style={{ maxWidth: 230 }}>
+            {v}
+          </Text>
+        ) : (
+          <Text type="tertiary">—</Text>
+        ),
+    },
     {
       title: '被引用',
       align: 'right',
       dataIndex: 'usedByAppCount',
       width: 100,
-      render: (v: number) => (
-        v > 0
-          ? <Tag size="small" color="orange">{v} 个应用</Tag>
-          : <Text type="tertiary">未被引用</Text>
-      ),
+      render: (v: number) =>
+        v > 0 ? (
+          <Tag size="small" color="orange">
+            {v} 个应用
+          </Tag>
+        ) : (
+          <Text type="tertiary">未被引用</Text>
+        ),
     },
     createdAtColumn,
     {
@@ -109,23 +133,19 @@ export default function ApiScopesPage() {
         page={page}
         filters={['keyword', 'scopeGroup', 'status']}
         overrides={{
-          scopeGroup: (p) => (
-            <FilterSelect
-              placeholder="全部分组"
-              items={GROUP_OPTIONS}
-              {...p.bind('scopeGroup')}
-            />
-          ),
+          scopeGroup: (p) => <FilterSelect placeholder="全部分组" items={GROUP_OPTIONS} {...p.bind('scopeGroup')} />,
         }}
         create={canManage && <CreateButton onClick={modal.openCreate} />}
-        actions={canManage && selectedRowKeys.length > 0 && <BatchDeleteButton label="批量删除" count={selectedRowKeys.length} onClick={handleBatchDelete} />}
+        actions={
+          canManage &&
+          selectedRowKeys.length > 0 && (
+            <BatchDeleteButton label="批量删除" count={selectedRowKeys.length} onClick={handleBatchDelete} />
+          )
+        }
         actionTitle="Scope 操作"
       />
 
-      <ConfigurableTable<ApiScope>
-        columns={columns}
-        {...tableProps}
-      />
+      <ConfigurableTable<ApiScope> columns={columns} {...tableProps} />
 
       <EditFormModal modal={modal} title={modal.isEdit ? '编辑 API Scope' : '新增 API Scope'} width={520}>
         <Form.Input
@@ -134,15 +154,37 @@ export default function ApiScopesPage() {
           placeholder="如 user:read"
           disabled={modal.isEdit}
           extraText={modal.isEdit ? '编码创建后不可修改' : '小写字母开头，可含 : . _ -'}
-          rules={[{ required: true, message: 'Scope 编码不能为空' }, { pattern: '^[a-z][a-z0-9_.:-]*$', message: '须以小写字母开头，仅含小写字母/数字/:._-' }]}
+          rules={[
+            { required: true, message: 'Scope 编码不能为空' },
+            { pattern: '^[a-z][a-z0-9_.:-]*$', message: '须以小写字母开头，仅含小写字母/数字/:._-' },
+          ]}
         />
-        <Form.Input field="name" label="名称" placeholder="如 读取用户信息" rules={[{ required: true, message: '名称不能为空' }]} />
+        <Form.Input
+          field="name"
+          label="名称"
+          placeholder="如 读取用户信息"
+          rules={[{ required: true, message: '名称不能为空' }]}
+        />
         <Row gutter={16}>
           <Col span={12}>
-            <Form.Select field="scopeGroup" label="分组" style={{ width: '100%' }} optionList={GROUP_OPTIONS} filter allowCreate rules={[{ required: true, message: '请选择分组' }]} />
+            <Form.Select
+              field="scopeGroup"
+              label="分组"
+              style={{ width: '100%' }}
+              optionList={GROUP_OPTIONS}
+              filter
+              allowCreate
+              rules={[{ required: true, message: '请选择分组' }]}
+            />
           </Col>
           <Col span={12}>
-            <Form.Select field="status" label="状态" style={{ width: '100%' }} optionList={statusOptions} rules={[{ required: true, message: '请选择状态' }]} />
+            <Form.Select
+              field="status"
+              label="状态"
+              style={{ width: '100%' }}
+              optionList={statusOptions}
+              rules={[{ required: true, message: '请选择状态' }]}
+            />
           </Col>
         </Row>
         <Form.TextArea field="description" label="描述" placeholder="该 scope 授予的权限说明（可选）" rows={2} />

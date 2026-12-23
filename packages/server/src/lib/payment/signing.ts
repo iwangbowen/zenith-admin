@@ -17,7 +17,12 @@ export function rsaSign(content: string, privateKeyPem: string, algorithm: RsaAl
 }
 
 /** RSA 验签（PEM 公钥 / 证书），签名为 base64 */
-export function rsaVerify(content: string, signatureBase64: string, publicKeyPem: string, algorithm: RsaAlgorithm = 'RSA-SHA256'): boolean {
+export function rsaVerify(
+  content: string,
+  signatureBase64: string,
+  publicKeyPem: string,
+  algorithm: RsaAlgorithm = 'RSA-SHA256',
+): boolean {
   try {
     const verifier = createVerify(algorithm);
     verifier.update(content, 'utf8');
@@ -46,11 +51,18 @@ export function aesGcmDecrypt(key: string, nonce: string, associatedData: string
  * 将裸 base64 密钥/证书规整为 PEM 格式。
  * 若已包含 PEM 头则原样返回；否则按 64 字符换行并加上对应 BEGIN/END 标签。
  */
-export function ensurePem(key: string, label: 'PUBLIC KEY' | 'PRIVATE KEY' | 'RSA PRIVATE KEY' | 'CERTIFICATE'): string {
+export function ensurePem(
+  key: string,
+  label: 'PUBLIC KEY' | 'PRIVATE KEY' | 'RSA PRIVATE KEY' | 'CERTIFICATE',
+): string {
   const trimmed = (key ?? '').trim();
   if (!trimmed) return trimmed;
   if (trimmed.includes('-----BEGIN')) return trimmed;
-  const body = trimmed.replace(/\s+/g, '').match(/.{1,64}/g)?.join('\n') ?? trimmed;
+  const body =
+    trimmed
+      .replace(/\s+/g, '')
+      .match(/.{1,64}/g)
+      ?.join('\n') ?? trimmed;
   return `-----BEGIN ${label}-----\n${body}\n-----END ${label}-----`;
 }
 

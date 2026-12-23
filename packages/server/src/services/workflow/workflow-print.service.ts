@@ -23,7 +23,12 @@ import {
   workflowPrintPageConfig,
   workflowPrintRenderParams,
 } from '@zenith/shared/workflow';
-import type { WorkflowFormField, WorkflowInstance, WorkflowPrintLookups, WorkflowPrintSettings } from '@zenith/shared/workflow';
+import type {
+  WorkflowFormField,
+  WorkflowInstance,
+  WorkflowPrintLookups,
+  WorkflowPrintSettings,
+} from '@zenith/shared/workflow';
 import { renderPrintContent } from '@zenith/shared/report';
 import type { ReportPrintContent, ReportPrintPageConfig, ReportPrintRenderResult } from '@zenith/shared/report';
 import { applyMask } from '@zenith/shared/core';
@@ -33,7 +38,11 @@ import { departments, users, workflowInstances } from '../../db/schema';
 import { currentUser, runWithCurrentUser } from '../../lib/context';
 import { currentDateTime, formatDateTime } from '../../lib/datetime';
 import { resolveMaskDecisions } from '../../lib/data-mask/policies';
-import { FORM_FIELD_MASK_KINDS, WORKFLOW_FORM_SENSITIVE_REFS, workflowArchiveNeedsRedaction } from './workflow-print-access';
+import {
+  FORM_FIELD_MASK_KINDS,
+  WORKFLOW_FORM_SENSITIVE_REFS,
+  workflowArchiveNeedsRedaction,
+} from './workflow-print-access';
 import { readStoredFile } from '../../lib/file-storage';
 import logger from '../../lib/logger';
 import { SUPER_ADMIN_CODE } from '@zenith/shared/identity';
@@ -55,7 +64,10 @@ export interface WorkflowInstancePdf {
 }
 
 /** 按查看者的脱敏决策打码表单值（含明细子字段）；超管 / 豁免权限持有者原样返回 */
-async function maskFormDataForViewer(fields: WorkflowFormField[], formData: WorkflowInstance['formData']): Promise<WorkflowInstance['formData']> {
+async function maskFormDataForViewer(
+  fields: WorkflowFormField[],
+  formData: WorkflowInstance['formData'],
+): Promise<WorkflowInstance['formData']> {
   if (!formData) return formData;
   const decisions = await resolveMaskDecisions(WORKFLOW_FORM_SENSITIVE_REFS);
   if (decisions.length === 0) return formData;
@@ -84,16 +96,25 @@ async function maskFormDataForViewer(fields: WorkflowFormField[], formData: Work
   return masked;
 }
 
-async function loadPrintLookups(fields: WorkflowFormField[], formData: WorkflowInstance['formData']): Promise<WorkflowPrintLookups> {
+async function loadPrintLookups(
+  fields: WorkflowFormField[],
+  formData: WorkflowInstance['formData'],
+): Promise<WorkflowPrintLookups> {
   const ids = collectWorkflowPrintLookupIds(fields, formData);
   const lookups = emptyWorkflowPrintLookups();
   const [userDisplays, deptRows, relationRows, dictEntries] = await Promise.all([
     loadWorkflowUserDisplays(ids.userIds),
     ids.deptIds.length
-      ? db.select({ id: departments.id, name: departments.name }).from(departments).where(inArray(departments.id, ids.deptIds))
+      ? db
+          .select({ id: departments.id, name: departments.name })
+          .from(departments)
+          .where(inArray(departments.id, ids.deptIds))
       : Promise.resolve([]),
     ids.relationIds.length
-      ? db.select({ id: workflowInstances.id, title: workflowInstances.title }).from(workflowInstances).where(inArray(workflowInstances.id, ids.relationIds))
+      ? db
+          .select({ id: workflowInstances.id, title: workflowInstances.title })
+          .from(workflowInstances)
+          .where(inArray(workflowInstances.id, ids.relationIds))
       : Promise.resolve([]),
     // 一张表单引用的全部字典两条查询取回；被删除 / 越租户的编码不在结果里，渲染时退回原值展示
     listDictItemsByCodes(ids.dictCodes),
@@ -101,7 +122,8 @@ async function loadPrintLookups(fields: WorkflowFormField[], formData: WorkflowI
   for (const [id, display] of userDisplays) lookups.userNames.set(id, display.name);
   for (const row of deptRows) lookups.deptNames.set(row.id, row.name);
   for (const row of relationRows) lookups.relationTitles.set(row.id, row.title);
-  for (const [code, items] of dictEntries) lookups.dictLabels.set(code, new Map(items.map((item) => [item.value, item.label])));
+  for (const [code, items] of dictEntries)
+    lookups.dictLabels.set(code, new Map(items.map((item) => [item.value, item.label])));
   return lookups;
 }
 
@@ -129,12 +151,20 @@ async function resolveLayout(
   sections: { includeCc: boolean; includeComments: boolean; includeConsults: boolean; includeVerifyQr: boolean },
 ): Promise<ResolvedLayout> {
   if (templateId) {
-    const template = await loadEntityPrintTemplate(templateId, { entityKind: 'workflow_instance', tenantId: instance.tenantId ?? null });
+    const template = await loadEntityPrintTemplate(templateId, {
+      entityKind: 'workflow_instance',
+      tenantId: instance.tenantId ?? null,
+    });
     const content = (template.content ?? {}) as ReportPrintContent;
     if (!content.grid && !content.sheets?.length) {
       throw new HTTPException(400, { message: '打印模板尚未设计网格，请先在设计器中保存' });
     }
-    return { name: template.name, content, pageConfig: (template.pageConfig ?? {}) as ReportPrintPageConfig, templateId };
+    return {
+      name: template.name,
+      content,
+      pageConfig: (template.pageConfig ?? {}) as ReportPrintPageConfig,
+      templateId,
+    };
   }
   return {
     name: '审批单',
@@ -152,7 +182,10 @@ function instanceFilename(instance: Pick<WorkflowInstance, 'id' | 'title' | 'ser
   return `${sanitizeFilename(instance.serialNo || `${instance.title}-${instance.id}`)}.pdf`;
 }
 
-function resolveWatermark(settings: WorkflowPrintSettings, vars: { printer: string; time: string; serialNo: string }): string | undefined {
+function resolveWatermark(
+  settings: WorkflowPrintSettings,
+  vars: { printer: string; time: string; serialNo: string },
+): string | undefined {
   if (!settings.watermark) return undefined;
   const template = settings.watermarkText?.trim() || '{printer} {time}';
   return template
@@ -209,8 +242,11 @@ interface RenderDocumentOptions {
  * 渲染成打印引擎结果（未出 PDF）：单份打印、批量合并、归档共用。
  * 访问控制由 getInstanceDetail 承担（当前用户上下文）。
  */
-export async function renderWorkflowInstancePrintDocument(id: number, options: RenderDocumentOptions = {}): Promise<WorkflowPrintDocument> {
-  const instance = options.instance ?? await getInstanceDetail(id);
+export async function renderWorkflowInstancePrintDocument(
+  id: number,
+  options: RenderDocumentOptions = {},
+): Promise<WorkflowPrintDocument> {
+  const instance = options.instance ?? (await getInstanceDetail(id));
   const user = currentUser();
   const snapshot = normalizeWorkflowFormSnapshot(instance.formSnapshot);
   const fields = resolveWorkflowPrintFields(snapshot);
@@ -244,13 +280,22 @@ export async function renderWorkflowInstancePrintDocument(id: number, options: R
     includeVerifyQr: true,
   });
   const result = renderPrintContent(
-    layout.name, layout.content, datasets.instance,
+    layout.name,
+    layout.content,
+    datasets.instance,
     workflowPrintRenderParams({ printerName, printedAt }),
-    layout.pageConfig, { datasets, renderedAt: printedAt },
+    layout.pageConfig,
+    { datasets, renderedAt: printedAt },
   );
   return {
     result,
-    watermark: options.archive ? undefined : resolveWatermark(definitionPrint.settings, { printer: printerName, time: printedAt, serialNo: instance.serialNo ?? '' }),
+    watermark: options.archive
+      ? undefined
+      : resolveWatermark(definitionPrint.settings, {
+          printer: printerName,
+          time: printedAt,
+          serialNo: instance.serialNo ?? '',
+        }),
     filename: instanceFilename(instance),
     templateId: layout.templateId,
     instance,
@@ -273,7 +318,10 @@ async function readArchivePdf(archive: NonNullable<WorkflowInstance['archive']>)
  * 出 PDF。source=auto 时优先归档原件（临时指定模板除外），否则实时渲染。
  * 归档件未脱敏：查看者存在脱敏字段时回退实时（打码）渲染，显式要求归档件则拒绝。
  */
-export async function renderWorkflowInstancePdf(id: number, query: QueryOutputOf<typeof workflowInstanceContract.print> = {}): Promise<WorkflowInstancePdf> {
+export async function renderWorkflowInstancePdf(
+  id: number,
+  query: QueryOutputOf<typeof workflowInstanceContract.print> = {},
+): Promise<WorkflowInstancePdf> {
   const source = query.source ?? 'auto';
   const instance = await getInstanceDetail(id);
   const filename = instanceFilename(instance);
@@ -281,7 +329,8 @@ export async function renderWorkflowInstancePdf(id: number, query: QueryOutputOf
     if (!instance.archive) {
       if (source === 'archive') throw new HTTPException(404, { message: '该审批单尚未生成归档件' });
     } else if (await workflowArchiveNeedsRedaction({ ...instance, tasks: instance.tasks ?? [] })) {
-      if (source === 'archive') throw new HTTPException(403, { message: '当前账号对该单据存在脱敏字段，不能下载归档原件' });
+      if (source === 'archive')
+        throw new HTTPException(403, { message: '当前账号对该单据存在脱敏字段，不能下载归档原件' });
     } else {
       const buffer = await readArchivePdf(instance.archive);
       logger.info(`[workflow-print] instance=${id} source=archive bytes=${buffer.length} user=${currentUser().userId}`);
@@ -292,12 +341,17 @@ export async function renderWorkflowInstancePdf(id: number, query: QueryOutputOf
   // pdfkit / docx 模块图大，仅打印时加载
   const { renderPrintResultToPdf } = await import('../../lib/report-print-export');
   const buffer = await renderPrintResultToPdf(doc.result, { watermark: doc.watermark });
-  logger.info(`[workflow-print] instance=${id} source=live template=${doc.templateId ?? 'auto'} pages=${doc.result.pages.length} bytes=${buffer.length} user=${currentUser().userId}`);
+  logger.info(
+    `[workflow-print] instance=${id} source=live template=${doc.templateId ?? 'auto'} pages=${doc.result.pages.length} bytes=${buffer.length} user=${currentUser().userId}`,
+  );
   return { buffer, filename, source: 'live' };
 }
 
 /** 批量：多份审批单合并为一个 PDF（顺序拼页，各自水印）；无权查看的实例按 403 中止整批 */
-export async function renderWorkflowInstancesBatchPdf(ids: number[], progress?: (processed: number, total: number) => Promise<void>): Promise<{ buffer: Buffer; count: number }> {
+export async function renderWorkflowInstancesBatchPdf(
+  ids: number[],
+  progress?: (processed: number, total: number) => Promise<void>,
+): Promise<{ buffer: Buffer; count: number }> {
   const docs: WorkflowPrintDocument[] = [];
   for (const id of ids) {
     await progress?.(docs.length, ids.length);
@@ -305,7 +359,9 @@ export async function renderWorkflowInstancesBatchPdf(ids: number[], progress?: 
   }
   await progress?.(docs.length, ids.length);
   const { renderPrintDocumentsToPdf } = await import('../../lib/report-print-export');
-  const buffer = await renderPrintDocumentsToPdf(docs.map((doc) => ({ result: doc.result, options: { watermark: doc.watermark } })));
+  const buffer = await renderPrintDocumentsToPdf(
+    docs.map((doc) => ({ result: doc.result, options: { watermark: doc.watermark } })),
+  );
   return { buffer, count: docs.length };
 }
 
@@ -317,19 +373,38 @@ function archiveActor(instance: { initiatorId: number }): JwtPayload {
 }
 
 /** 生成并落盘归档件；已归档的实例幂等跳过 */
-export async function archiveWorkflowInstancePrint(instanceId: number, expected?: { expectedStatus: string; expectedUpdatedAt: string }): Promise<{ archived: boolean; reason?: string }> {
-  const [row] = await db.select({
-    id: workflowInstances.id, initiatorId: workflowInstances.initiatorId, tenantId: workflowInstances.tenantId,
-    status: workflowInstances.status, updatedAt: workflowInstances.updatedAt, archiveFileId: workflowInstances.archiveFileId, definitionId: workflowInstances.definitionId,
-  }).from(workflowInstances).where(eq(workflowInstances.id, instanceId)).limit(1);
+export async function archiveWorkflowInstancePrint(
+  instanceId: number,
+  expected?: { expectedStatus: string; expectedUpdatedAt: string },
+): Promise<{ archived: boolean; reason?: string }> {
+  const [row] = await db
+    .select({
+      id: workflowInstances.id,
+      initiatorId: workflowInstances.initiatorId,
+      tenantId: workflowInstances.tenantId,
+      status: workflowInstances.status,
+      updatedAt: workflowInstances.updatedAt,
+      archiveFileId: workflowInstances.archiveFileId,
+      definitionId: workflowInstances.definitionId,
+    })
+    .from(workflowInstances)
+    .where(eq(workflowInstances.id, instanceId))
+    .limit(1);
   if (!row) return { archived: false, reason: '实例不存在' };
   if (row.archiveFileId) return { archived: false, reason: '已归档' };
-  if (expected && (expected.expectedStatus !== row.status || expected.expectedUpdatedAt !== formatDateTime(row.updatedAt))) return { archived: false, reason: '归档来源终态已变化' };
-  if (row.status !== 'approved' && row.status !== 'rejected') return { archived: false, reason: `状态 ${row.status} 不归档` };
+  if (
+    expected &&
+    (expected.expectedStatus !== row.status || expected.expectedUpdatedAt !== formatDateTime(row.updatedAt))
+  )
+    return { archived: false, reason: '归档来源终态已变化' };
+  if (row.status !== 'approved' && row.status !== 'rejected')
+    return { archived: false, reason: `状态 ${row.status} 不归档` };
   const definitionPrint = await loadDefinitionPrintConfig(row.definitionId);
   if (!definitionPrint.settings.autoArchive) return { archived: false, reason: '流程未开启自动归档' };
 
-  const doc = await runWithCurrentUser(archiveActor(row), () => renderWorkflowInstancePrintDocument(instanceId, { archive: true }));
+  const doc = await runWithCurrentUser(archiveActor(row), () =>
+    renderWorkflowInstancePrintDocument(instanceId, { archive: true }),
+  );
   const { renderPrintResultToPdf } = await import('../../lib/report-print-export');
   const buffer = await renderPrintResultToPdf(doc.result);
   const sha256 = createHash('sha256').update(buffer).digest('hex');
@@ -342,14 +417,24 @@ export async function archiveWorkflowInstancePrint(instanceId: number, expected?
     visibility: 'restricted',
   });
   await db.transaction(async (tx) => {
-    const updated = await tx.update(workflowInstances)
+    const updated = await tx
+      .update(workflowInstances)
       .set({ archiveFileId: file.id, archiveSha256: sha256, archiveTemplateId: doc.templateId, archivedAt: new Date() })
-      .where(and(eq(workflowInstances.id, instanceId), isNull(workflowInstances.archiveFileId), eq(workflowInstances.status, row.status), eq(workflowInstances.updatedAt, row.updatedAt)))
+      .where(
+        and(
+          eq(workflowInstances.id, instanceId),
+          isNull(workflowInstances.archiveFileId),
+          eq(workflowInstances.status, row.status),
+          eq(workflowInstances.updatedAt, row.updatedAt),
+        ),
+      )
       .returning({ id: workflowInstances.id });
     // 并发重复归档：晚到的一份不落库，交给托管文件 GC 回收孤儿对象
     if (updated.length > 0) await retainManagedFiles(tx, [file.id]);
   });
-  logger.info(`[workflow-print] archived instance=${instanceId} file=${file.id} sha256=${sha256.slice(0, 12)} bytes=${buffer.length}`);
+  logger.info(
+    `[workflow-print] archived instance=${instanceId} file=${file.id} sha256=${sha256.slice(0, 12)} bytes=${buffer.length}`,
+  );
   return { archived: true };
 }
 
@@ -372,11 +457,21 @@ export async function loadPrintVerifyView(token: string): Promise<PrintVerifyVie
   if (!payload) return { valid: false };
   const row = await db.query.workflowInstances.findFirst({
     where: eq(workflowInstances.id, payload.i),
-    columns: { id: true, title: true, serialNo: true, status: true, createdAt: true, updatedAt: true, archiveSha256: true, archivedAt: true },
+    columns: {
+      id: true,
+      title: true,
+      serialNo: true,
+      status: true,
+      createdAt: true,
+      updatedAt: true,
+      archiveSha256: true,
+      archivedAt: true,
+    },
     with: { definition: { columns: { name: true } } },
   });
   if (!row) return { valid: false };
-  const terminal = row.status === 'approved' || row.status === 'rejected' || row.status === 'withdrawn' || row.status === 'cancelled';
+  const terminal =
+    row.status === 'approved' || row.status === 'rejected' || row.status === 'withdrawn' || row.status === 'cancelled';
   return {
     valid: true,
     title: row.title,
@@ -385,6 +480,9 @@ export async function loadPrintVerifyView(token: string): Promise<PrintVerifyVie
     statusText: WORKFLOW_INSTANCE_STATUS_LABELS[row.status] ?? row.status,
     createdAt: formatDateTime(row.createdAt),
     finishedAt: terminal ? formatDateTime(row.updatedAt) : null,
-    archive: row.archiveSha256 && row.archivedAt ? { sha256: row.archiveSha256, archivedAt: formatDateTime(row.archivedAt) } : null,
+    archive:
+      row.archiveSha256 && row.archivedAt
+        ? { sha256: row.archiveSha256, archivedAt: formatDateTime(row.archivedAt) }
+        : null,
   };
 }

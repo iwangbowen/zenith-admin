@@ -1,4 +1,10 @@
-import { DB_ADMIN_PROTECTED_TABLES, isDbAdminProtectedSchema, type DbAdminBatchMutateInput, type DbAdminColumn, type DbAdminRow } from '@zenith/shared/ops';
+import {
+  DB_ADMIN_PROTECTED_TABLES,
+  isDbAdminProtectedSchema,
+  type DbAdminBatchMutateInput,
+  type DbAdminColumn,
+  type DbAdminRow,
+} from '@zenith/shared/ops';
 import { MockHttpError } from '@/mocks/utils/contract';
 import { badRequest, conflict, forbidden, notFound } from '@/mocks/utils/handlers';
 import { mockDateTime } from '@/mocks/utils/date';
@@ -79,7 +85,11 @@ interface WritableEntry {
   value: unknown;
 }
 
-export function writableEntries(table: MockTableDef, values: DbAdminRow, operation: 'insert' | 'update'): WritableEntry[] {
+export function writableEntries(
+  table: MockTableDef,
+  values: DbAdminRow,
+  operation: 'insert' | 'update',
+): WritableEntry[] {
   const columns = columnsByName(table);
   const entries: WritableEntry[] = [];
   for (const [name, value] of Object.entries(values)) {
@@ -258,7 +268,11 @@ export function prepareBatchChanges(table: MockTableDef, input: DbAdminBatchMuta
 }
 
 export function pkKeyOfRow(columns: DbAdminColumn[], row: DbAdminRow): string {
-  return JSON.stringify(columns.map((column) => columnValueText(column, row[column.name] === undefined ? null : row[column.name])?.text ?? null));
+  return JSON.stringify(
+    columns.map(
+      (column) => columnValueText(column, row[column.name] === undefined ? null : row[column.name])?.text ?? null,
+    ),
+  );
 }
 
 /**
@@ -298,8 +312,8 @@ export function executeBatchChanges(
       const targetIndex = rows.findIndex((row) => rowMatchesPk(row, change.pkConditions));
       const target = targetIndex >= 0 ? rows[targetIndex] : undefined;
       if (
-        !target
-        || !change.originals.every(({ column, text }) => matchesColumnText(column, target[column.name], text))
+        !target ||
+        !change.originals.every(({ column, text }) => matchesColumnText(column, target[column.name], text))
       ) {
         failWith(conflict(`${change.label}的字段已变更或记录已删除，整批未保存`, { status: 409 }));
       }
@@ -353,32 +367,38 @@ function previewBindSql(column: DbAdminColumn, text: string | null): string {
 
 export function buildPreviewSql(table: MockTableDef, changes: BatchChange[]): string {
   const tableSql = `${quoteSqlIdentifier(table.schema)}.${quoteSqlIdentifier(table.name)}`;
-  return changes.map((change) => {
-    if (change.operation === 'insert') {
-      if (change.values.length === 0) return `INSERT INTO ${tableSql} DEFAULT VALUES;`;
-      const names = change.values.map(({ column }) => quoteSqlIdentifier(column.name)).join(', ');
-      const values = change.values.map(({ column, text }) => previewBindSql(column, text)).join(', ');
-      return `INSERT INTO ${tableSql} (${names}) VALUES (${values});`;
-    }
-    if (change.operation === 'update') {
-      const sets = change.values
-        .map(({ column, text }) => `${quoteSqlIdentifier(column.name)} = ${previewBindSql(column, text)}`)
-        .join(', ');
+  return changes
+    .map((change) => {
+      if (change.operation === 'insert') {
+        if (change.values.length === 0) return `INSERT INTO ${tableSql} DEFAULT VALUES;`;
+        const names = change.values.map(({ column }) => quoteSqlIdentifier(column.name)).join(', ');
+        const values = change.values.map(({ column, text }) => previewBindSql(column, text)).join(', ');
+        return `INSERT INTO ${tableSql} (${names}) VALUES (${values});`;
+      }
+      if (change.operation === 'update') {
+        const sets = change.values
+          .map(({ column, text }) => `${quoteSqlIdentifier(column.name)} = ${previewBindSql(column, text)}`)
+          .join(', ');
+        const conditions = [
+          ...change.pkConditions.map(
+            ({ column, text }) => `${quoteSqlIdentifier(column.name)} = ${previewBindSql(column, text)}`,
+          ),
+          ...change.originals.map(
+            ({ column, text }) =>
+              `${quoteSqlIdentifier(column.name)}::text IS NOT DISTINCT FROM (${previewBindSql(column, text)})::text`,
+          ),
+        ];
+        return `UPDATE ${tableSql} SET ${sets} WHERE ${conditions.join(' AND ')};`;
+      }
       const conditions = [
-        ...change.pkConditions.map(({ column, text }) =>
-          `${quoteSqlIdentifier(column.name)} = ${previewBindSql(column, text)}`),
-        ...change.originals.map(({ column, text }) =>
-          `${quoteSqlIdentifier(column.name)}::text IS NOT DISTINCT FROM (${previewBindSql(column, text)})::text`),
+        ...change.pkConditions.map(
+          ({ column, text }) => `${quoteSqlIdentifier(column.name)} = ${previewBindSql(column, text)}`,
+        ),
+        `(tableoid::text || ':' || ctid::text || ':' || xmin::text) = ${sqlStringLiteral(change.version)}`,
       ];
-      return `UPDATE ${tableSql} SET ${sets} WHERE ${conditions.join(' AND ')};`;
-    }
-    const conditions = [
-      ...change.pkConditions.map(({ column, text }) =>
-        `${quoteSqlIdentifier(column.name)} = ${previewBindSql(column, text)}`),
-      `(tableoid::text || ':' || ctid::text || ':' || xmin::text) = ${sqlStringLiteral(change.version)}`,
-    ];
-    return `DELETE FROM ${tableSql} WHERE ${conditions.join(' AND ')};`;
-  }).join('\n');
+      return `DELETE FROM ${tableSql} WHERE ${conditions.join(' AND ')};`;
+    })
+    .join('\n');
 }
 
 export function previewWarnings(changes: BatchChange[]): string[] {
@@ -409,7 +429,10 @@ export async function previewImport(table: MockTableDef, input: DbAdminRow[]) {
       trial.push(row);
       accepted.push(row);
     } catch (error) {
-      const body = error instanceof MockHttpError ? await error.response.json().catch(() => null) as { message?: string } | null : null;
+      const body =
+        error instanceof MockHttpError
+          ? ((await error.response.json().catch(() => null)) as { message?: string } | null)
+          : null;
       errors.push({ row: index + 1, column: null, message: body?.message ?? '导入数据无效', duplicate: false });
     }
   }

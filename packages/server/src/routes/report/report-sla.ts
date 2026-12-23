@@ -3,7 +3,16 @@ import { reportSlaContract } from '@zenith/shared/report';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
 import { lazyService } from '../../lib/lazy-service';
-const { createReportSlaRule, deleteReportSlaRule, getReportSlaRule, listReportSlaRules, listReportSlaViolations, submitReportSlaEvaluation, updateReportSlaRule, updateReportSlaViolation } = lazyService(() => import('../../services/report/report-sla.service'));
+const {
+  createReportSlaRule,
+  deleteReportSlaRule,
+  getReportSlaRule,
+  listReportSlaRules,
+  listReportSlaViolations,
+  submitReportSlaEvaluation,
+  updateReportSlaRule,
+  updateReportSlaViolation,
+} = lazyService(() => import('../../services/report/report-sla.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 
@@ -20,7 +29,8 @@ const createRuleRoute = defineContractRoute(reportSlaContract.createRule, {
 });
 
 const updateRuleRoute = defineContractRoute(reportSlaContract.updateRule, {
-  handler: async (c) => c.json(okBody(await updateReportSlaRule(c.req.valid('param').id, c.req.valid('json')), '更新成功'), 200),
+  handler: async (c) =>
+    c.json(okBody(await updateReportSlaRule(c.req.valid('param').id, c.req.valid('json')), '更新成功'), 200),
 });
 
 const deleteRuleRoute = defineContractRoute(reportSlaContract.removeRule, {
@@ -39,12 +49,19 @@ const violationsRoute = defineContractRoute(reportSlaContract.violations, {
 });
 
 const violationStatusRoute = defineContractRoute(reportSlaContract.updateViolationStatus, {
-  handler: async (c) => c.json(okBody(await updateReportSlaViolation(c.req.valid('param').id, c.req.valid('json')), '操作成功'), 200),
+  handler: async (c) =>
+    c.json(okBody(await updateReportSlaViolation(c.req.valid('param').id, c.req.valid('json')), '操作成功'), 200),
 });
 
 router.openapiRoutes([
-  listRulesRoute, getRuleRoute, createRuleRoute, updateRuleRoute, deleteRuleRoute,
-  evaluateRoute, violationsRoute, violationStatusRoute,
+  listRulesRoute,
+  getRuleRoute,
+  createRuleRoute,
+  updateRuleRoute,
+  deleteRuleRoute,
+  evaluateRoute,
+  violationsRoute,
+  violationStatusRoute,
 ] as const);
 
 export default router;

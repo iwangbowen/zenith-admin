@@ -17,9 +17,11 @@ const ENABLED_RECEIVERS_QUERY: PaymentSharingReceiverListParams = { page: 1, pag
 /** 分账方 / 分账单 / 冲正共用分账资源根，key 按操作名区分 */
 export const paymentSharingKeys = {
   receiverLists: contractKey(paymentSharingContract.receivers),
-  receiverList: (params: PaymentSharingReceiverListParams) => contractKey(paymentSharingContract.receivers, { query: params }),
+  receiverList: (params: PaymentSharingReceiverListParams) =>
+    contractKey(paymentSharingContract.receivers, { query: params }),
   receiverDetails: contractKey(paymentSharingContract.receiverDetail),
-  receiverDetail: (id: number | undefined) => contractKey(paymentSharingContract.receiverDetail, { params: { id: id ?? 0 } }),
+  receiverDetail: (id: number | undefined) =>
+    contractKey(paymentSharingContract.receiverDetail, { params: { id: id ?? 0 } }),
   /** 启用中的分账方下拉源（发起分账弹窗）：位于 receiverLists 前缀之下，随分账方增删改一并回源 */
   enabledReceivers: contractKey(paymentSharingContract.receivers, { query: ENABLED_RECEIVERS_QUERY }),
   orderLists: contractKey(paymentSharingContract.orders),
@@ -27,9 +29,11 @@ export const paymentSharingKeys = {
   orderDetail: (id: number | undefined) => contractKey(paymentSharingContract.orderDetail, { params: { id: id ?? 0 } }),
   orderList: (params: PaymentSharingOrderListParams) => contractKey(paymentSharingContract.orders, { query: params }),
   reversalLists: contractKey(paymentSharingContract.reversals),
-  reversalList: (params: PaymentSharingReversalListParams) => contractKey(paymentSharingContract.reversals, { query: params }),
+  reversalList: (params: PaymentSharingReversalListParams) =>
+    contractKey(paymentSharingContract.reversals, { query: params }),
   reversalDetails: contractKey(paymentSharingContract.reversalDetail),
-  reversalDetail: (id: number | undefined) => contractKey(paymentSharingContract.reversalDetail, { params: { id: id ?? 0 } }),
+  reversalDetail: (id: number | undefined) =>
+    contractKey(paymentSharingContract.reversalDetail, { params: { id: id ?? 0 } }),
 };
 
 /** 分账方增删改：列表（含启用中下拉源，同前缀）与详情一并回源；分账单不受影响 */
@@ -48,13 +52,25 @@ function invalidateSharingOrders(qc: QueryClient) {
 }
 
 export function usePaymentSharingReceivers(params: PaymentSharingReceiverListParams, enabled = true) {
-  return useApiQuery(paymentSharingContract.receivers, { query: params }, { placeholderData: keepPreviousData, enabled });
+  return useApiQuery(
+    paymentSharingContract.receivers,
+    { query: params },
+    { placeholderData: keepPreviousData, enabled },
+  );
 }
 export function usePaymentSharingReceiverDetail(id: number | undefined, enabled = true) {
-  return useApiQuery(paymentSharingContract.receiverDetail, { params: { id: id ?? 0 } }, { enabled: enabled && id !== undefined });
+  return useApiQuery(
+    paymentSharingContract.receiverDetail,
+    { params: { id: id ?? 0 } },
+    { enabled: enabled && id !== undefined },
+  );
 }
 export function usePaymentSharingOrderDetail(id: number | undefined, enabled = true) {
-  return useApiQuery(paymentSharingContract.orderDetail, { params: { id: id ?? 0 } }, { enabled: enabled && id !== undefined });
+  return useApiQuery(
+    paymentSharingContract.orderDetail,
+    { params: { id: id ?? 0 } },
+    { enabled: enabled && id !== undefined },
+  );
 }
 
 /** 无 id 走新增，有 id 走更新 */
@@ -88,22 +104,33 @@ export function usePaymentSharingReversals(params: PaymentSharingReversalListPar
 }
 
 export function usePaymentSharingReversalDetail(id: number | undefined, enabled = true) {
-  return useApiQuery(paymentSharingContract.reversalDetail, { params: { id: id ?? 0 } }, { enabled: enabled && id !== undefined });
+  return useApiQuery(
+    paymentSharingContract.reversalDetail,
+    { params: { id: id ?? 0 } },
+    { enabled: enabled && id !== undefined },
+  );
 }
 
 /** 启用中的分账方下拉源：与分账方列表共用缓存条目，只在 select 里投影为启用项数组 */
 export function useEnabledPaymentSharingReceivers(enabled = true) {
-  return useApiQuery(paymentSharingContract.receivers, { query: ENABLED_RECEIVERS_QUERY }, {
-    select: (data) => data.list.filter((r) => r.status === 'enabled'),
-    staleTime: LOOKUP_STALE_TIME,
-    enabled,
-  });
+  return useApiQuery(
+    paymentSharingContract.receivers,
+    { query: ENABLED_RECEIVERS_QUERY },
+    {
+      select: (data) => data.list.filter((r) => r.status === 'enabled'),
+      staleTime: LOOKUP_STALE_TIME,
+      enabled,
+    },
+  );
 }
 
 /** 新增分账单不改变分账方名单，故不碰 receiverLists 与 enabledReceivers */
 export function useCreatePaymentSharingOrder() {
   return useApiMutation(paymentSharingContract.dispatch, {
-    invalidate: (qc) => { void invalidateEntityRelations(qc); void qc.invalidateQueries({ queryKey: paymentSharingKeys.orderLists }); },
+    invalidate: (qc) => {
+      void invalidateEntityRelations(qc);
+      void qc.invalidateQueries({ queryKey: paymentSharingKeys.orderLists });
+    },
   });
 }
 

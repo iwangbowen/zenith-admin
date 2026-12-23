@@ -37,7 +37,9 @@ export const initTelemetry = async (): Promise<boolean> => {
     const roleAttribute = `zenith.process.role=${config.roles.label}`;
     const existingAttributes = process.env.OTEL_RESOURCE_ATTRIBUTES?.trim();
     if (!existingAttributes?.includes('zenith.process.role=')) {
-      process.env.OTEL_RESOURCE_ATTRIBUTES = existingAttributes ? `${existingAttributes},${roleAttribute}` : roleAttribute;
+      process.env.OTEL_RESOURCE_ATTRIBUTES = existingAttributes
+        ? `${existingAttributes},${roleAttribute}`
+        : roleAttribute;
     }
     telemetrySdk = new NodeSDK({
       serviceName: config.otel.serviceName,

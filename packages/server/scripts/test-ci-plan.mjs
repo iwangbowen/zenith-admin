@@ -46,17 +46,29 @@ if (process.argv[1] && resolve(process.argv[1]) === resolve(import.meta.filename
     else throw new Error(`Unknown option: ${args[i]}`);
   }
   const diff = collectChangedFiles({ base });
-  const plan = { base: diff.base, ...resolveAffectedDomains(diff.files, buildFileGraph(), { forceFull: full, uncertainDiff: diff.uncertainDiff }) };
+  const plan = {
+    base: diff.base,
+    ...resolveAffectedDomains(diff.files, buildFileGraph(), { forceFull: full, uncertainDiff: diff.uncertainDiff }),
+  };
   const directory = resolve(workspaceRoot, output);
   mkdirSync(directory, { recursive: true });
   writeFileSync(join(directory, 'plan.json'), `${JSON.stringify(plan, null, 2)}\n`);
-  const matrix = { include: shardTestPlan(plan, 6, loadTestWeights()).map((shard, index) => {
-    const file = `shard-${index + 1}.json`;
-    writeFileSync(join(directory, file), `${JSON.stringify(shard, null, 2)}\n`);
-    return { shard: index + 1, plan: file };
-  }) };
+  const matrix = {
+    include: shardTestPlan(plan, 6, loadTestWeights()).map((shard, index) => {
+      const file = `shard-${index + 1}.json`;
+      writeFileSync(join(directory, file), `${JSON.stringify(shard, null, 2)}\n`);
+      return { shard: index + 1, plan: file };
+    }),
+  };
   // Keep a syntactically valid matrix when no Server work is required; job-level if skips it.
   if (!matrix.include.length) matrix.include.push({ shard: 0, plan: 'plan.json' });
-  if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `mode=${plan.mode}\nmatrix=${JSON.stringify(matrix)}\n`);
-  console.log(JSON.stringify({ mode: plan.mode, files: plan.tests.length, domains: plan.affectedDomains, matrix, reasons: plan.reasons }, null, 2));
+  if (process.env.GITHUB_OUTPUT)
+    appendFileSync(process.env.GITHUB_OUTPUT, `mode=${plan.mode}\nmatrix=${JSON.stringify(matrix)}\n`);
+  console.log(
+    JSON.stringify(
+      { mode: plan.mode, files: plan.tests.length, domains: plan.affectedDomains, matrix, reasons: plan.reasons },
+      null,
+      2,
+    ),
+  );
 }

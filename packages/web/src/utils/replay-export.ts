@@ -18,9 +18,14 @@ export async function exportReplayHtml(replayId: string, title: string, segments
     import('rrweb-player/dist/style.css?raw').then((m) => m.default),
     Promise.all(segments.map((seg) => fetchReplaySegmentEvents(replayId, seg.seq))),
   ]);
-  if (chunks.some(chunk => chunk.length === 0)) throw new Error('录像分片缺失或读取失败，请重试');
+  if (chunks.some((chunk) => chunk.length === 0)) throw new Error('录像分片缺失或读取失败，请重试');
   const events = chunks.flat();
-  const safeTitle = title.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&#39;');
+  const safeTitle = title
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
   if (events.length < 2) {
     Toast.warning('回放事件不足，无法导出');
     return;

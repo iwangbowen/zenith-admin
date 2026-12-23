@@ -48,9 +48,8 @@ function borderStyle(cell: ReportPrintCell | undefined): CSSProperties {
   const side = (value: { style?: string; color?: string } | undefined) => {
     if (!value) return undefined;
     const width = value.style === 'medium' ? 2 : value.style === 'double' ? 3 : 1;
-    const lineStyle = value.style === 'dashed' || value.style === 'dotted' || value.style === 'double'
-      ? value.style
-      : 'solid';
+    const lineStyle =
+      value.style === 'dashed' || value.style === 'dotted' || value.style === 'double' ? value.style : 'solid';
     return `${width}px ${lineStyle} ${value.color ?? '#111827'}`;
   };
   return {
@@ -108,23 +107,31 @@ function CellGraphic({ cell }: Readonly<{ cell: ReportPrintCell }>) {
     return <BarcodeGraphic value={String(cell.v ?? '')} />;
   }
   if (cell.image?.src) {
-    return <img src={cell.image.src} alt={cell.image.alt ?? ''} className="print-report-graphic print-report-graphic--image" />;
+    return (
+      <img
+        src={cell.image.src}
+        alt={cell.image.alt ?? ''}
+        className="print-report-graphic print-report-graphic--image"
+      />
+    );
   }
   return <>{stringifyCellValue(cell.v)}</>;
 }
 
 function normalizePages(result: ReportPrintRenderResult, renderedAt: string): ReportPrintRenderPage[] {
   if (result.pages?.length) return result.pages;
-  return [{
-    sheetId: result.sheets?.[0]?.id ?? 'sheet-01',
-    sheetName: result.sheets?.[0]?.name ?? result.name,
-    pageNumber: 1,
-    totalPages: 1,
-    grid: result.grid,
-    pageConfig: result.pageConfig,
-    headerText: resolvePrintBandText(result.pageConfig.header, {}, { page: 1, pages: 1, date: renderedAt }),
-    footerText: resolvePrintBandText(result.pageConfig.footer, {}, { page: 1, pages: 1, date: renderedAt }),
-  }];
+  return [
+    {
+      sheetId: result.sheets?.[0]?.id ?? 'sheet-01',
+      sheetName: result.sheets?.[0]?.name ?? result.name,
+      pageNumber: 1,
+      totalPages: 1,
+      grid: result.grid,
+      pageConfig: result.pageConfig,
+      headerText: resolvePrintBandText(result.pageConfig.header, {}, { page: 1, pages: 1, date: renderedAt }),
+      footerText: resolvePrintBandText(result.pageConfig.footer, {}, { page: 1, pages: 1, date: renderedAt }),
+    },
+  ];
 }
 
 export function PrintReportView({ result, params = {}, showActions = true }: Readonly<PrintReportViewProps>) {
@@ -135,7 +142,9 @@ export function PrintReportView({ result, params = {}, showActions = true }: Rea
     <div className="print-report-area">
       {showActions && (
         <div className="print-report-actions">
-          <Button type="primary" icon={<Printer size={14} />} onClick={triggerPrint}>打印</Button>
+          <Button type="primary" icon={<Printer size={14} />} onClick={triggerPrint}>
+            打印
+          </Button>
         </div>
       )}
       <div className="print-report-view">
@@ -154,23 +163,35 @@ export function PrintReportView({ result, params = {}, showActions = true }: Rea
             '--report-margin-bottom': mm(margin.bottom, 12),
             '--report-margin-left': mm(margin.left, 12),
             '--report-grid-width': `${Array.from({ length: Math.max(page.grid.cols, 1) }, (_, col) => page.grid.colWidths?.[col] ?? 96).reduce((sum, width) => sum + width, 0)}px`,
-            '--report-background-image': page.pageConfig.backgroundImage ? `url("${page.pageConfig.backgroundImage}")` : 'none',
+            '--report-background-image': page.pageConfig.backgroundImage
+              ? `url("${page.pageConfig.backgroundImage}")`
+              : 'none',
           } as CSSProperties;
-          const headerText = page.headerText || resolvePrintBandText(page.pageConfig.header, params, {
-            page: page.pageNumber,
-            pages: page.totalPages,
-            date: renderedAt,
-          });
-          const footerText = page.footerText || resolvePrintBandText(page.pageConfig.footer, params, {
-            page: page.pageNumber,
-            pages: page.totalPages,
-            date: renderedAt,
-          });
+          const headerText =
+            page.headerText ||
+            resolvePrintBandText(page.pageConfig.header, params, {
+              page: page.pageNumber,
+              pages: page.totalPages,
+              date: renderedAt,
+            });
+          const footerText =
+            page.footerText ||
+            resolvePrintBandText(page.pageConfig.footer, params, {
+              page: page.pageNumber,
+              pages: page.totalPages,
+              date: renderedAt,
+            });
           const headerRowCount = page.pageConfig.repeatHeaderRows
-            ? Math.min(page.grid.rows, page.pageConfig.repeatHeaderRows.end - page.pageConfig.repeatHeaderRows.start + 1)
+            ? Math.min(
+                page.grid.rows,
+                page.pageConfig.repeatHeaderRows.end - page.pageConfig.repeatHeaderRows.start + 1,
+              )
             : 0;
           const renderRow = (row: number) => (
-            <tr key={row} style={{ height: page.grid.rowHeights?.[row] ? `${page.grid.rowHeights[row]}px` : undefined }}>
+            <tr
+              key={row}
+              style={{ height: page.grid.rowHeights?.[row] ? `${page.grid.rowHeights[row]}px` : undefined }}
+            >
               {Array.from({ length: Math.max(page.grid.cols, 1) }).map((_, col) => {
                 if (isPrintCellCoveredByMerge(row, col, merges)) return null;
                 const cell = cellMap.get(cellKey(row, col));
@@ -198,7 +219,10 @@ export function PrintReportView({ result, params = {}, showActions = true }: Rea
             >
               <div className="print-report-page__inner">
                 {headerText && <div className="print-report-band print-report-band--header">{headerText}</div>}
-                <table className="print-report-table" aria-label={`${result.name}-${page.sheetName}-${page.pageNumber}`}>
+                <table
+                  className="print-report-table"
+                  aria-label={`${result.name}-${page.sheetName}-${page.pageNumber}`}
+                >
                   <colgroup>
                     {Array.from({ length: Math.max(page.grid.cols, 1) }).map((_, col) => (
                       <col key={col} style={{ width: `${page.grid.colWidths?.[col] ?? 96}px` }} />

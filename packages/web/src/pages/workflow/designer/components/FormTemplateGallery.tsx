@@ -18,7 +18,12 @@ interface FormTemplateGalleryProps {
   onApply: (fields: WorkflowFormField[], settings: WorkflowFormSettings) => void;
 }
 
-export default function FormTemplateGallery({ visible, onCancel, hasExistingFields, onApply }: Readonly<FormTemplateGalleryProps>) {
+export default function FormTemplateGallery({
+  visible,
+  onCancel,
+  hasExistingFields,
+  onApply,
+}: Readonly<FormTemplateGalleryProps>) {
   const [activeKey, setActiveKey] = useState(FORM_TEMPLATES[0].key);
   const [showDetail, setShowDetail] = useState(false);
   const active = FORM_TEMPLATES.find((t) => t.key === activeKey) ?? FORM_TEMPLATES[0];
@@ -67,7 +72,7 @@ export default function FormTemplateGallery({ visible, onCancel, hasExistingFiel
         sideSwitchable={false}
         showDetail={showDetail}
         onBack={() => setShowDetail(false)}
-        master={(
+        master={
           <NavListPanel
             dataSource={FORM_TEMPLATES}
             renderItem={(tpl) => (
@@ -75,37 +80,43 @@ export default function FormTemplateGallery({ visible, onCancel, hasExistingFiel
                 key={tpl.key}
                 className="fd-tpl-gallery__item"
                 active={tpl.key === activeKey}
-                onClick={() => { setActiveKey(tpl.key); setShowDetail(true); }}
-                primary={(
+                onClick={() => {
+                  setActiveKey(tpl.key);
+                  setShowDetail(true);
+                }}
+                primary={
                   <button type="button" className="fd-tpl-gallery__select" aria-pressed={tpl.key === activeKey}>
                     {tpl.name}
                   </button>
-                )}
+                }
                 secondary={`${flattenAllFields(tpl.fields).length} 个字段`}
                 meta={tpl.description}
-                extra={<Tag size="small" color="blue">{tpl.category}</Tag>}
+                extra={
+                  <Tag size="small" color="blue">
+                    {tpl.category}
+                  </Tag>
+                }
                 extraAlwaysVisible
               />
             )}
           />
-        )}
-        detail={(
+        }
+        detail={
           <>
             <MasterDetailLayout.Header
-              extra={<Button type="primary" size="small" onClick={() => apply(active)}>应用此模板</Button>}
+              extra={
+                <Button type="primary" size="small" onClick={() => apply(active)}>
+                  应用此模板
+                </Button>
+              }
             >
               <Typography.Text strong>{active.name} · 预览</Typography.Text>
             </MasterDetailLayout.Header>
             <MasterDetailLayout.Body className="fd-tpl-gallery__preview-body" padding="16px 20px">
-              <WorkflowFormRenderer
-                key={active.key}
-                fields={active.fields}
-                readOnly
-                settings={active.settings}
-              />
+              <WorkflowFormRenderer key={active.key} fields={active.fields} readOnly settings={active.settings} />
             </MasterDetailLayout.Body>
           </>
-        )}
+        }
       />
     </Modal>
   );

@@ -3,7 +3,15 @@ import { wikiGovernanceContract } from '@zenith/shared/wiki';
 import { defineContractRoute } from '../../lib/contract-route';
 import { validationHook, okBody } from '../../lib/openapi-schemas';
 import { lazyService } from '../../lib/lazy-service';
-const { archiveGovernanceDocs, importWikiDocs, listGovernanceDocs, listNoResultKeywords, remindGovernanceOwners, setGovernanceOwner, setGovernanceReview } = lazyService(() => import('../../services/wiki/governance.service'));
+const {
+  archiveGovernanceDocs,
+  importWikiDocs,
+  listGovernanceDocs,
+  listNoResultKeywords,
+  remindGovernanceOwners,
+  setGovernanceOwner,
+  setGovernanceReview,
+} = lazyService(() => import('../../services/wiki/governance.service'));
 
 const governanceRouter = new OpenAPIHono({ defaultHook: validationHook });
 
@@ -35,7 +43,10 @@ const ownerRoute = defineContractRoute(wikiGovernanceContract.setOwner, {
   handler: async (c) => {
     const { ids, ownerId } = c.req.valid('json');
     const count = await setGovernanceOwner(ids, ownerId);
-    return c.json(okBody(null, ownerId === null ? `已清空 ${count} 篇文档负责人` : `已为 ${count} 篇文档指定负责人`), 200);
+    return c.json(
+      okBody(null, ownerId === null ? `已清空 ${count} 篇文档负责人` : `已为 ${count} 篇文档指定负责人`),
+      200,
+    );
   },
 });
 

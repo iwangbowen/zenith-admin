@@ -42,8 +42,11 @@ describe('CMS public cache invalidation', () => {
     expect(redis.del).not.toHaveBeenCalled();
   });
   it('partitions cache keys by the persisted visibility epoch even when Redis invalidation has not advanced', async () => {
-    const epoch = (visibilityEpoch: number) => withCmsGenerationContext({ siteId: 3, generationId: 17, candidate: false,
-      releaseId: 8, visibilityEpoch, capturedVisibilityEpoch: 2 }, () => readCmsCacheEpoch(3));
+    const epoch = (visibilityEpoch: number) =>
+      withCmsGenerationContext(
+        { siteId: 3, generationId: 17, candidate: false, releaseId: 8, visibilityEpoch, capturedVisibilityEpoch: 2 },
+        () => readCmsCacheEpoch(3),
+      );
     expect(await epoch(2)).not.toBe(await epoch(4));
   });
 });

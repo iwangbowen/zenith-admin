@@ -22,14 +22,15 @@ function makeTree(): WorkflowFormField[] {
   return [
     { key: 'name', label: '姓名', type: 'text' },
     {
-      key: 'layout', label: '分栏', type: 'row',
-      columns: [
-        { fields: [{ key: 'amount', label: '金额', type: 'number' }] },
-        { fields: [] },
-      ],
+      key: 'layout',
+      label: '分栏',
+      type: 'row',
+      columns: [{ fields: [{ key: 'amount', label: '金额', type: 'number' }] }, { fields: [] }],
     },
     {
-      key: 'items', label: '明细', type: 'detail',
+      key: 'items',
+      label: '明细',
+      type: 'detail',
       children: [{ key: 'price', label: '单价', type: 'number' }],
     },
   ] as unknown as WorkflowFormField[];
@@ -106,7 +107,9 @@ describe('form-tree 引用维护', () => {
       { key: 'a', label: 'A', type: 'number' },
       { key: 'total', label: '合计', type: 'formula', formula: '{a} * 2' },
       {
-        key: 'b', label: 'B', type: 'text',
+        key: 'b',
+        label: 'B',
+        type: 'text',
         visibilityRules: { logic: 'and', rules: [{ field: 'a', operator: 'eq', value: 1 }] },
       },
     ] as unknown as WorkflowFormField[];
@@ -123,7 +126,9 @@ describe('form-tree 引用维护', () => {
       { key: 'a', label: 'A', type: 'number' },
       { key: 'total', label: '合计', type: 'formula', formula: 'SUM({a})' },
       {
-        key: 'b', label: 'B', type: 'text',
+        key: 'b',
+        label: 'B',
+        type: 'text',
         visibilityRules: { logic: 'and', rules: [{ field: 'a', operator: 'eq', value: 1 }] },
       },
     ] as unknown as WorkflowFormField[];
@@ -136,7 +141,9 @@ describe('form-tree 引用维护', () => {
   it('pruneFieldReferences 清理孤儿引用但保留公式', () => {
     const tree: WorkflowFormField[] = [
       {
-        key: 'b', label: 'B', type: 'text',
+        key: 'b',
+        label: 'B',
+        type: 'text',
         visibilityRules: { logic: 'and', rules: [{ field: 'a', operator: 'eq', value: 1 }] },
         daysFromKey: 'a',
       },
@@ -158,14 +165,18 @@ describe('form-tree 同级移动与克隆', () => {
     expect(down.map((f) => f.key)).toEqual(['layout', 'name', 'items']);
     const up = moveFieldSibling(down, 'name', -1);
     expect(up.map((f) => f.key)).toEqual(['name', 'layout', 'items']);
-    expect(moveFieldSibling(tree, 'name', -1)).toBe(tree);   // 顶部上移无操作
+    expect(moveFieldSibling(tree, 'name', -1)).toBe(tree); // 顶部上移无操作
     expect(moveFieldSibling(tree, 'missing', 1)).toBe(tree); // 未命中无操作
   });
 
   it('moveFieldSibling 在容器内部同级移动', () => {
     const tree = makeTree();
     // 给分栏第一列补第二个字段再互换
-    const withTwo = insertField(tree, { container: 'col', rowKey: 'layout', colIndex: 0 }, { key: 'memo', label: '备注', type: 'text' });
+    const withTwo = insertField(
+      tree,
+      { container: 'col', rowKey: 'layout', colIndex: 0 },
+      { key: 'memo', label: '备注', type: 'text' },
+    );
     const moved = moveFieldSibling(withTwo, 'memo', -1);
     const row = findField(moved, 'layout');
     expect(row?.columns?.[0].fields.map((f) => f.key)).toEqual(['memo', 'amount']);
@@ -188,16 +199,26 @@ describe('form-tree 同级移动与克隆', () => {
 describe('form-tree 容器嵌套规则（F03）', () => {
   it('普通字段任意容器可放，容器按白名单放行', () => {
     const tree = makeTree();
-    expect(canNestContainer(tree, { container: 'col', rowKey: 'layout', colIndex: 0 }, { type: 'text', height: 0 })).toBe(true);
-    expect(canNestContainer(tree, { container: 'col', rowKey: 'layout', colIndex: 0 }, { type: 'group', height: 1 })).toBe(true);
-    expect(canNestContainer(tree, { container: 'col', rowKey: 'layout', colIndex: 0 }, { type: 'row', height: 1 })).toBe(false);
-    expect(canNestContainer(tree, { container: 'pane', paneKey: 'x', paneIndex: 0 }, { type: 'group', height: 1 })).toBe(false);
+    expect(
+      canNestContainer(tree, { container: 'col', rowKey: 'layout', colIndex: 0 }, { type: 'text', height: 0 }),
+    ).toBe(true);
+    expect(
+      canNestContainer(tree, { container: 'col', rowKey: 'layout', colIndex: 0 }, { type: 'group', height: 1 }),
+    ).toBe(true);
+    expect(
+      canNestContainer(tree, { container: 'col', rowKey: 'layout', colIndex: 0 }, { type: 'row', height: 1 }),
+    ).toBe(false);
+    expect(
+      canNestContainer(tree, { container: 'pane', paneKey: 'x', paneIndex: 0 }, { type: 'group', height: 1 }),
+    ).toBe(false);
   });
 
   it('深度限制：row(1)+group(1)+row(1)=3 允许，再套超限拒绝', () => {
     const tree = [
       {
-        key: 'r1', label: '外层分栏', type: 'row',
+        key: 'r1',
+        label: '外层分栏',
+        type: 'row',
         columns: [{ span: 24, fields: [{ key: 'g1', label: '内层分组', type: 'group', children: [] }] }],
       },
     ] as unknown as WorkflowFormField[];
@@ -212,7 +233,9 @@ describe('form-tree 容器嵌套规则（F03）', () => {
     expect(containerHeightOf(findField(tree, 'name') as WorkflowFormField)).toBe(0);
     expect(containerHeightOf(findField(tree, 'layout') as WorkflowFormField)).toBe(1);
     const nested = {
-      key: 'g', label: 'g', type: 'group',
+      key: 'g',
+      label: 'g',
+      type: 'group',
       children: [{ key: 'r', label: 'r', type: 'row', columns: [{ span: 24, fields: [] }] }],
     } as unknown as WorkflowFormField;
     expect(containerHeightOf(nested)).toBe(2);

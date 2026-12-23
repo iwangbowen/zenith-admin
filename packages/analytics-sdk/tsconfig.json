@@ -8,7 +8,5 @@
     "lib": ["ES2024", "DOM", "DOM.Iterable"]
   },
   "include": ["src"],
-  "references": [
-    { "path": "../shared" }
-  ]
+  "references": [{ "path": "../shared" }]
 }

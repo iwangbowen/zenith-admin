@@ -5,7 +5,6 @@ import { namedRateLimit } from '../../middleware/rate-limit';
 import { defineContractRoute } from '../../lib/contract-route';
 import { ErrorResponse, errBody, jsonContent, validationHook } from '../../lib/openapi-schemas';
 
-
 import { newGenerationId, initGeneration, getActiveGeneration } from '../../lib/ai/generation-buffer';
 import { tailGenerationToSSE } from './ai-generations';
 import { getDailyTokensUsed } from '../../lib/ai/quota';
@@ -14,7 +13,9 @@ import { getSettings } from '../../lib/settings';
 import { currentUser } from '../../lib/context';
 import logger from '../../lib/logger';
 import { lazyService } from '../../lib/lazy-service';
-const { ensureConversationOwner, hasTrailingUserMessage } = lazyService(() => import('../../services/ai/ai-conversations.service'));
+const { ensureConversationOwner, hasTrailingUserMessage } = lazyService(
+  () => import('../../services/ai/ai-conversations.service'),
+);
 const { runGeneration } = lazyService(() => import('../../services/ai/ai-generation.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });

@@ -57,9 +57,7 @@ async function defaultStorageSupportsDirect(): Promise<boolean> {
     .from(fileStorageConfigs)
     .where(and(eq(fileStorageConfigs.isDefault, true), eq(fileStorageConfigs.status, 'enabled')))
     .limit(1);
-  return !!config
-    && config.uploadMode === 'browser-direct'
-    && !!FILE_DIRECT_UPLOAD_SUPPORT[config.provider];
+  return !!config && config.uploadMode === 'browser-direct' && !!FILE_DIRECT_UPLOAD_SUPPORT[config.provider];
 }
 
 export async function initBusinessUpload(input: BusinessUploadInitInput): Promise<UploadSessionInit> {
@@ -75,23 +73,32 @@ export async function initBusinessUpload(input: BusinessUploadInitInput): Promis
     skipTypeCheck: input.skipTypeCheck ?? false,
   };
 
-  const session = input.allowDirect && await defaultStorageSupportsDirect()
-    ? await createDirectUpload({
-      fileName: input.fileName,
-      fileSize: input.fileSize,
-      mimeType: input.mimeType ?? undefined,
-    }, sessionOptions)
-    : await initChunkUpload({
-      fileName: input.fileName,
-      fileSize: input.fileSize,
-      mimeType: input.mimeType ?? undefined,
-      chunkSize: input.chunkSize ?? UPLOAD_CHUNK_MIN_BYTES,
-    }, sessionOptions);
+  const session =
+    input.allowDirect && (await defaultStorageSupportsDirect())
+      ? await createDirectUpload(
+          {
+            fileName: input.fileName,
+            fileSize: input.fileSize,
+            mimeType: input.mimeType ?? undefined,
+          },
+          sessionOptions,
+        )
+      : await initChunkUpload(
+          {
+            fileName: input.fileName,
+            fileSize: input.fileSize,
+            mimeType: input.mimeType ?? undefined,
+            chunkSize: input.chunkSize ?? UPLOAD_CHUNK_MIN_BYTES,
+          },
+          sessionOptions,
+        );
 
   try {
     await bindUploadSession(session.uploadId, input.module, input.payload);
   } catch (error) {
-    await abortChunkUpload(session.uploadId, { allowBrowserDirect: true }).catch(() => { /* 绑定失败已足以让会话不可用 */ });
+    await abortChunkUpload(session.uploadId, { allowBrowserDirect: true }).catch(() => {
+      /* 绑定失败已足以让会话不可用 */
+    });
     throw error;
   }
   return session;
@@ -129,7 +136,9 @@ export async function completeBusinessUpload<T, R>(input: BusinessUploadComplete
   } catch (error) {
     // 业务事务已回滚时引用计数仍为 0，可直接回收；已产生引用则交给孤儿 GC
     await deleteGeneratedManagedFile(file.id, session.tenantId).catch((cleanupError: unknown) => {
-      logger.warn(`[business-uploads] 回收上传文件失败 module=${input.module} fileId=${file.id}: ${cleanupError instanceof Error ? cleanupError.message : String(cleanupError)}`);
+      logger.warn(
+        `[business-uploads] 回收上传文件失败 module=${input.module} fileId=${file.id}: ${cleanupError instanceof Error ? cleanupError.message : String(cleanupError)}`,
+      );
     });
     throw error;
   }

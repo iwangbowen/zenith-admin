@@ -38,7 +38,9 @@ export function OptionsEditor({
 
   // ─── 批量文本编辑：每行「值」或「值|显示名」，应用时按值保留原颜色/禁用 ───
   const openBatch = () => {
-    setBatchDraft(items.map((it) => (it.label && it.label !== it.value ? `${it.value}|${it.label}` : it.value)).join('\n'));
+    setBatchDraft(
+      items.map((it) => (it.label && it.label !== it.value ? `${it.value}|${it.label}` : it.value)).join('\n'),
+    );
     setBatchMode(true);
   };
 
@@ -84,8 +86,12 @@ export function OptionsEditor({
           空行忽略、重复值去重；已有选项的颜色/禁用状态按值保留
         </Typography.Text>
         <div style={{ display: 'flex', gap: 8 }}>
-          <Button size="small" type="primary" onClick={applyBatch}>应用</Button>
-          <Button size="small" type="tertiary" onClick={() => setBatchMode(false)}>取消</Button>
+          <Button size="small" type="primary" onClick={applyBatch}>
+            应用
+          </Button>
+          <Button size="small" type="tertiary" onClick={() => setBatchMode(false)}>
+            取消
+          </Button>
         </div>
       </div>
     );
@@ -94,7 +100,9 @@ export function OptionsEditor({
   return (
     <div className="fd-options-editor">
       <div className="fd-form-config__field fd-form-config__field--inline" style={{ marginBottom: 4 }}>
-        <Typography.Text type="tertiary" size="small">选项值与显示分离</Typography.Text>
+        <Typography.Text type="tertiary" size="small">
+          选项值与显示分离
+        </Typography.Text>
         <Switch size="small" checked={separate} onChange={setSeparate} />
       </div>
       {items.map((it, i) => (
@@ -102,7 +110,7 @@ export function OptionsEditor({
           <Dropdown
             trigger="click"
             position="bottomLeft"
-            render={(
+            render={
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, padding: 8, width: 132 }}>
                 {OPTION_COLOR_PRESETS.map((c) => (
                   <button
@@ -110,17 +118,32 @@ export function OptionsEditor({
                     type="button"
                     aria-label={c}
                     onClick={() => update(i, { color: c })}
-                    style={{ width: 18, height: 18, borderRadius: '50%', background: c, border: it.color === c ? '2px solid var(--semi-color-text-0)' : '1px solid var(--semi-color-border)', cursor: 'pointer' }}
+                    style={{
+                      width: 18,
+                      height: 18,
+                      borderRadius: '50%',
+                      background: c,
+                      border:
+                        it.color === c ? '2px solid var(--semi-color-text-0)' : '1px solid var(--semi-color-border)',
+                      cursor: 'pointer',
+                    }}
                   />
                 ))}
                 <button
                   type="button"
                   aria-label="无色"
                   onClick={() => update(i, { color: undefined })}
-                  style={{ width: 18, height: 18, borderRadius: '50%', background: 'transparent', border: '1px dashed var(--semi-color-border)', cursor: 'pointer' }}
+                  style={{
+                    width: 18,
+                    height: 18,
+                    borderRadius: '50%',
+                    background: 'transparent',
+                    border: '1px dashed var(--semi-color-border)',
+                    cursor: 'pointer',
+                  }}
                 />
               </div>
-            )}
+            }
           >
             <button
               type="button"
@@ -147,7 +170,7 @@ export function OptionsEditor({
           <Dropdown
             trigger="click"
             position="bottomLeft"
-            render={(
+            render={
               <div style={{ padding: 8, width: 240 }}>
                 <Typography.Text type="tertiary" size="small" style={{ display: 'block', marginBottom: 4 }}>
                   选项配图 URL（radio 渲染为图片卡片）
@@ -159,7 +182,7 @@ export function OptionsEditor({
                   placeholder="https://…/image.png"
                 />
               </div>
-            )}
+            }
           >
             <button
               type="button"
@@ -177,11 +200,7 @@ export function OptionsEditor({
           >
             <Ban size={12} />
           </button>
-          <button
-            type="button"
-            className="fd-options-editor__delete"
-            onClick={() => remove(i)}
-          >
+          <button type="button" className="fd-options-editor__delete" onClick={() => remove(i)}>
             <Trash2 size={12} />
           </button>
         </div>

@@ -37,8 +37,14 @@ interface UseConversationActionsOptions {
  * 列表本地镜像先行更新，再由 query 失效兜底一致性。
  */
 export function useConversationActions({
-  queryClient, activeConvId, setActiveConvId, setConversations, setMessages, setShowArchived,
-  createConversationMutation, activateNewConversation,
+  queryClient,
+  activeConvId,
+  setActiveConvId,
+  setConversations,
+  setMessages,
+  setShowArchived,
+  createConversationMutation,
+  activateNewConversation,
 }: UseConversationActionsOptions) {
   const [renameConvId, setRenameConvId] = useState<number | null>(null);
   const [renameText, setRenameText] = useState('');
@@ -72,9 +78,13 @@ export function useConversationActions({
     void (async () => {
       try {
         setShowArchived(false);
-        const newConv = await createConversationMutation.mutateAsync({ body: { title: '新对话', agentId: agentIdParam } });
+        const newConv = await createConversationMutation.mutateAsync({
+          body: { title: '新对话', agentId: agentIdParam },
+        });
         activateNewConversation(newConv);
-      } catch { /* 请求层已提示 */ }
+      } catch {
+        /* 请求层已提示 */
+      }
     })();
     // oxlint-disable-next-line react/exhaustive-deps -- 仅处理一次入口参数
   }, [agentIdParam, clearSearch]);
@@ -106,7 +116,7 @@ export function useConversationActions({
     try {
       await api(aiConversationContract.rename, { params: { id: renameConvId }, body: { title: renameText.trim() } });
       void queryClient.invalidateQueries({ queryKey: aiConversationKeys.all });
-      setConversations((prev) => prev.map((c) => c.id === renameConvId ? { ...c, title: renameText.trim() } : c));
+      setConversations((prev) => prev.map((c) => (c.id === renameConvId ? { ...c, title: renameText.trim() } : c)));
       setRenameConvId(null);
     } catch {
       Toast.error('重命名失败');
@@ -118,7 +128,7 @@ export function useConversationActions({
       const { isPinned: pinned } = await api(aiConversationContract.pin, { params: { id } });
       void queryClient.invalidateQueries({ queryKey: aiConversationKeys.all });
       setConversations((prev) => {
-        const updated = prev.map((c) => c.id === id ? { ...c, isPinned: pinned } : c);
+        const updated = prev.map((c) => (c.id === id ? { ...c, isPinned: pinned } : c));
         // 重新排序：置顶在前
         return [...updated.filter((c) => c.isPinned), ...updated.filter((c) => !c.isPinned)];
       });
@@ -134,7 +144,10 @@ export function useConversationActions({
       void queryClient.invalidateQueries({ queryKey: aiConversationKeys.all });
       // 归档状态改变后，会话从当前视图（与归档状态相反）移除
       setConversations((prev) => prev.filter((c) => c.id !== id));
-      if (activeConvId === id) { setActiveConvId(null); setMessages([]); }
+      if (activeConvId === id) {
+        setActiveConvId(null);
+        setMessages([]);
+      }
       Toast.success(archived ? '已归档' : '已取消归档');
     } catch {
       Toast.error('操作失败');
@@ -142,10 +155,18 @@ export function useConversationActions({
   };
 
   const handleApplyTemplate = async (content: string | null, templateId?: number) => {
-    if (!activeConvId) { Toast.warning('请先选择或创建对话'); return; }
+    if (!activeConvId) {
+      Toast.warning('请先选择或创建对话');
+      return;
+    }
     try {
-      await api(aiConversationContract.setSystemPrompt, { params: { id: activeConvId }, body: { systemPrompt: content } });
-      setConversations((prev) => prev.map((c) => c.id === activeConvId ? { ...c, systemPromptOverride: content } : c));
+      await api(aiConversationContract.setSystemPrompt, {
+        params: { id: activeConvId },
+        body: { systemPrompt: content },
+      });
+      setConversations((prev) =>
+        prev.map((c) => (c.id === activeConvId ? { ...c, systemPromptOverride: content } : c)),
+      );
       Toast.success(content ? '已应用角色' : '已清除角色');
       // 使用统计（fire-and-forget）
       if (content && templateId) void recordAiPromptUse(templateId);
@@ -156,7 +177,10 @@ export function useConversationActions({
 
   /** 选择模板：含 {{变量}} 时先弹出填充表单，否则直接应用 */
   const handleSelectTemplate = (t: AiPromptTemplate) => {
-    if (!activeConvId) { Toast.warning('请先选择或创建对话'); return; }
+    if (!activeConvId) {
+      Toast.warning('请先选择或创建对话');
+      return;
+    }
     const vars = extractPromptVariables(t.content);
     if (vars.length === 0) {
       void handleApplyTemplate(t.content, t.id);
@@ -181,10 +205,13 @@ export function useConversationActions({
 
   /** 挂载 / 取消挂载知识库 */
   const handleSetKb = async (kbId: number | null) => {
-    if (!activeConvId) { Toast.warning('请先选择或创建对话'); return; }
+    if (!activeConvId) {
+      Toast.warning('请先选择或创建对话');
+      return;
+    }
     try {
       await setConversationKb(activeConvId, kbId);
-      setConversations((prev) => prev.map((c) => c.id === activeConvId ? { ...c, knowledgeBaseId: kbId } : c));
+      setConversations((prev) => prev.map((c) => (c.id === activeConvId ? { ...c, knowledgeBaseId: kbId } : c)));
       Toast.success(kbId ? '已挂载知识库' : '已取消挂载');
     } catch {
       Toast.error('操作失败');
@@ -203,21 +230,32 @@ export function useConversationActions({
       setConversations((prev) => prev.map((c) => (c.id === tagsConvId ? { ...c, tags: cleaned.tags } : c)));
       Toast.success('标签已更新');
       setTagsConvId(null);
-    } catch { /* 请求层已提示 */ }
+    } catch {
+      /* 请求层已提示 */
+    }
   };
 
   const handleExportConversation = (id: number, title: string, format: 'md' | 'json') => {
-    void request.download(urlOf(aiConversationContract.exportFile, { params: { id }, query: { format } }), `${title || '对话'}.${format}`);
+    void request.download(
+      urlOf(aiConversationContract.exportFile, { params: { id }, query: { format } }),
+      `${title || '对话'}.${format}`,
+    );
   };
 
-  const submitDislikeReason = useCallback((reason: string | null) => {
-    const dbId = dislikeMsgId;
-    setDislikeMsgId(null);
-    if (!dbId || !activeConvId || !reason) return;
-    void api(aiConversationContract.submitFeedback, { params: { id: activeConvId, msgId: dbId }, body: { feedback: -1, reason } })
-      .then(() => Toast.success('感谢反馈，已记录'))
-      .catch(() => {});
-  }, [dislikeMsgId, activeConvId]);
+  const submitDislikeReason = useCallback(
+    (reason: string | null) => {
+      const dbId = dislikeMsgId;
+      setDislikeMsgId(null);
+      if (!dbId || !activeConvId || !reason) return;
+      void api(aiConversationContract.submitFeedback, {
+        params: { id: activeConvId, msgId: dbId },
+        body: { feedback: -1, reason },
+      })
+        .then(() => Toast.success('感谢反馈，已记录'))
+        .catch(() => {});
+    },
+    [dislikeMsgId, activeConvId],
+  );
 
   return {
     handleNewConversation,
@@ -228,10 +266,34 @@ export function useConversationActions({
     handleSelectTemplate,
     handleSetKb,
     handleExportConversation,
-    rename: { convId: renameConvId, text: renameText, setText: setRenameText, open: openRename, close: () => setRenameConvId(null), submit: handleRenameConv },
-    dislike: { msgId: dislikeMsgId, open: setDislikeMsgId, close: () => setDislikeMsgId(null), submit: submitDislikeReason },
-    varFill: { template: varFillTemplate, formApiRef: varFormApi, close: () => setVarFillTemplate(null), submit: handleVarFillOk },
+    rename: {
+      convId: renameConvId,
+      text: renameText,
+      setText: setRenameText,
+      open: openRename,
+      close: () => setRenameConvId(null),
+      submit: handleRenameConv,
+    },
+    dislike: {
+      msgId: dislikeMsgId,
+      open: setDislikeMsgId,
+      close: () => setDislikeMsgId(null),
+      submit: submitDislikeReason,
+    },
+    varFill: {
+      template: varFillTemplate,
+      formApiRef: varFormApi,
+      close: () => setVarFillTemplate(null),
+      submit: handleVarFillOk,
+    },
     share: { convId: shareConvId, open: setShareConvId, close: () => setShareConvId(null) },
-    tags: { convId: tagsConvId, draft: tagsDraft, setDraft: setTagsDraft, open: openTags, close: () => setTagsConvId(null), submit: handleSaveTags },
+    tags: {
+      convId: tagsConvId,
+      draft: tagsDraft,
+      setDraft: setTagsDraft,
+      open: openTags,
+      close: () => setTagsConvId(null),
+      submit: handleSaveTags,
+    },
   };
 }

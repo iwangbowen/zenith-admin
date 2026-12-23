@@ -39,15 +39,19 @@ export const PAYMENT_CHANNEL_TAG_COLOR: Record<PaymentChannel, 'green' | 'blue' 
   unionpay: 'red',
 };
 
-export const PAYMENT_REFUND_STATUS_TAG_COLOR: Record<PaymentRefundStatus, 'grey' | 'blue' | 'green' | 'red' | 'amber'> = {
-  pending: 'grey',
-  processing: 'blue',
-  unknown: 'amber',
-  success: 'green',
-  failed: 'red',
-};
+export const PAYMENT_REFUND_STATUS_TAG_COLOR: Record<PaymentRefundStatus, 'grey' | 'blue' | 'green' | 'red' | 'amber'> =
+  {
+    pending: 'grey',
+    processing: 'blue',
+    unknown: 'amber',
+    success: 'green',
+    failed: 'red',
+  };
 
-export const PAYMENT_ORDER_STATUS_TAG_COLOR: Record<PaymentOrderStatus, 'grey' | 'blue' | 'green' | 'amber' | 'orange' | 'red'> = {
+export const PAYMENT_ORDER_STATUS_TAG_COLOR: Record<
+  PaymentOrderStatus,
+  'grey' | 'blue' | 'green' | 'amber' | 'orange' | 'red'
+> = {
   pending: 'grey',
   paying: 'blue',
   unknown: 'amber',

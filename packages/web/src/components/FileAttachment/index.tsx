@@ -1,13 +1,5 @@
 import { useState, useCallback, useMemo, useEffect, useRef } from 'react';
-import {
-  Upload,
-  Button,
-  Space,
-  Typography,
-  ImagePreview,
-  Toast,
-  Progress,
-} from '@douyinfe/semi-ui';
+import { Upload, Button, Space, Typography, ImagePreview, Toast, Progress } from '@douyinfe/semi-ui';
 import type { CSSProperties } from 'react';
 import type { FileItem, RenderFileItemProps } from '@douyinfe/semi-ui/lib/es/upload';
 import { Plus, Download, X, Eye, RotateCcw } from 'lucide-react';
@@ -95,7 +87,9 @@ function toUploadFileItem(item: AttachmentItem): FileItem {
   };
 }
 
-function isAttachmentFileItem(item: FileItem | RenderFileItemProps | null | undefined): item is FileItem & AttachmentItem {
+function isAttachmentFileItem(
+  item: FileItem | RenderFileItemProps | null | undefined,
+): item is FileItem & AttachmentItem {
   if (!item) return false;
   const maybeAttachment = item as Partial<AttachmentItem>;
   return typeof maybeAttachment.fileId === 'string' && maybeAttachment.file?.originalName != null;
@@ -168,10 +162,7 @@ export default function FileAttachment({
 
   const uploadAction = `${config.apiBaseUrl}${uploadPath}`;
   /** Semi Upload fileList (view 模式使用 defaultFileList，edit 模式使用受控 fileList) */
-  const uploadFileList = useMemo(
-    () => value.filter((item) => item?.file != null).map(toUploadFileItem),
-    [value],
-  );
+  const uploadFileList = useMemo(() => value.filter((item) => item?.file != null).map(toUploadFileItem), [value]);
   const [fileList, setFileList] = useState<FileItem[]>(uploadFileList);
   const attachmentsRef = useRef<AttachmentItem[]>(value);
   const pendingUploadUidsRef = useRef<Set<string>>(new Set());
@@ -181,7 +172,9 @@ export default function FileAttachment({
     attachmentsRef.current = value;
     setFileList((prev) => {
       const activeUploadingFiles = isEditMode
-        ? prev.filter((item) => !isAttachmentFileItem(item) && ['wait', 'validating', 'uploading'].includes(item.status))
+        ? prev.filter(
+            (item) => !isAttachmentFileItem(item) && ['wait', 'validating', 'uploading'].includes(item.status),
+          )
         : [];
       return [...uploadFileList, ...activeUploadingFiles];
     });
@@ -461,25 +454,22 @@ export default function FileAttachment({
   );
 
   /** onChange（文件列表变化时同步到父组件） */
-  const handleFileListChange = useCallback(
-    ({ fileList: newFileList }: { fileList: FileItem[] }) => {
-      let nextSortOrder = attachmentsRef.current.length;
-      setFileList(
-        newFileList.map((item) => {
-          if (isAttachmentFileItem(item)) return item;
-          const uploadedFile = toManagedFileResponse(item.response);
-          if (!uploadedFile && isFailedApiResponse(item.response)) {
-            return { ...item, status: 'uploadFail' as const };
-          }
-          if (!uploadedFile) return item;
-          const existingAttachment = attachmentsRef.current.find((attachment) => attachment.fileId === uploadedFile.id);
-          const attachment = existingAttachment ?? toAttachmentFromManagedFile(uploadedFile, nextSortOrder++);
-          return toUploadFileItem(attachment);
-        }),
-      );
-    },
-    [],
-  );
+  const handleFileListChange = useCallback(({ fileList: newFileList }: { fileList: FileItem[] }) => {
+    let nextSortOrder = attachmentsRef.current.length;
+    setFileList(
+      newFileList.map((item) => {
+        if (isAttachmentFileItem(item)) return item;
+        const uploadedFile = toManagedFileResponse(item.response);
+        if (!uploadedFile && isFailedApiResponse(item.response)) {
+          return { ...item, status: 'uploadFail' as const };
+        }
+        if (!uploadedFile) return item;
+        const existingAttachment = attachmentsRef.current.find((attachment) => attachment.fileId === uploadedFile.id);
+        const attachment = existingAttachment ?? toAttachmentFromManagedFile(uploadedFile, nextSortOrder++);
+        return toUploadFileItem(attachment);
+      }),
+    );
+  }, []);
 
   const handleBeforeUpload = useCallback(
     ({ file }: { file: FileItem }) => {
@@ -498,12 +488,9 @@ export default function FileAttachment({
     [maxSizeMB, limit, fileList.length],
   );
 
-  const handleProgress = useCallback(
-    (_percent: number, _file: File, nextFileList: FileItem[]) => {
-      setFileList(nextFileList);
-    },
-    [],
-  );
+  const handleProgress = useCallback((_percent: number, _file: File, nextFileList: FileItem[]) => {
+    setFileList(nextFileList);
+  }, []);
 
   const handleError = useCallback(
     (_error: unknown, _file: File, nextFileList: FileItem[]) => {
@@ -563,32 +550,33 @@ export default function FileAttachment({
         limit={limit > 0 ? limit : undefined}
         multiple={multiple}
         beforeUpload={isEditMode ? handleBeforeUpload : undefined}
-        customRequest={isEditMode && uploadPath === urlOf(fileContract.uploadOne) && !uploadData
-          ? async ({ fileInstance, onProgress, onSuccess, onError }) => {
-            const reportPercent = (percent: number) => {
-              const total = fileInstance.size || 100;
-              onProgress?.({ total, loaded: Math.round((percent / 100) * total) });
-            };
-            try {
-              const uploaded = await uploadManagedFileAuto(fileInstance, {
-                onProgress: reportPercent,
-                proxy: async () => {
-                  const formData = formDataWithFile(fileInstance);
-                  const res = await request.postForm<ManagedFile>(
-                    uploadAction,
-                    formData,
-                    { onProgress: reportPercent, silent: true },
-                  );
-                  if (res.code !== 0 || !res.data) throw new Error(res.message || '上传失败');
-                  return res.data;
-                },
-              });
-              onSuccess?.({ code: 0, data: uploaded, message: '上传成功' });
-            } catch {
-              onError?.({ status: 0 });
-            }
-          }
-          : undefined}
+        customRequest={
+          isEditMode && uploadPath === urlOf(fileContract.uploadOne) && !uploadData
+            ? async ({ fileInstance, onProgress, onSuccess, onError }) => {
+                const reportPercent = (percent: number) => {
+                  const total = fileInstance.size || 100;
+                  onProgress?.({ total, loaded: Math.round((percent / 100) * total) });
+                };
+                try {
+                  const uploaded = await uploadManagedFileAuto(fileInstance, {
+                    onProgress: reportPercent,
+                    proxy: async () => {
+                      const formData = formDataWithFile(fileInstance);
+                      const res = await request.postForm<ManagedFile>(uploadAction, formData, {
+                        onProgress: reportPercent,
+                        silent: true,
+                      });
+                      if (res.code !== 0 || !res.data) throw new Error(res.message || '上传失败');
+                      return res.data;
+                    },
+                  });
+                  onSuccess?.({ code: 0, data: uploaded, message: '上传成功' });
+                } catch {
+                  onError?.({ status: 0 });
+                }
+              }
+            : undefined
+        }
         onProgress={isEditMode ? handleProgress : undefined}
         onSuccess={isEditMode ? handleSuccess : undefined}
         onChange={isEditMode ? handleFileListChange : undefined}

@@ -7,7 +7,11 @@ import ConfigurableTable from '@/components/ConfigurableTable';
 import AppModal from '@/components/AppModal';
 import { useServerTableSort, createdAtColumn, renderEllipsis } from '@/utils/table-columns';
 import { usePermission } from '@/hooks/usePermission';
-import { workflowDataSourceContract, type WorkflowDataSource, type WorkflowDataSourceOption } from '@zenith/shared/workflow';
+import {
+  workflowDataSourceContract,
+  type WorkflowDataSource,
+  type WorkflowDataSourceOption,
+} from '@zenith/shared/workflow';
 import {
   useDeleteWorkflowDataSources,
   useSaveWorkflowDataSource,
@@ -63,36 +67,51 @@ export default function WorkflowDataSourcesPage() {
     save: saveMutation,
     defaults: { name: '', method: 'GET', url: '', valueField: '', labelField: '', status: 'enabled' },
     toValues: (record) => ({
-      name: record.name, method: record.method, url: record.url, valueField: record.valueField, labelField: record.labelField,
-      itemsPath: record.itemsPath ?? '', keywordParam: record.keywordParam ?? '', status: record.status,
-      headersText: record.headers && Object.keys(record.headers).length > 0 ? JSON.stringify(record.headers, null, 2) : '',
+      name: record.name,
+      method: record.method,
+      url: record.url,
+      valueField: record.valueField,
+      labelField: record.labelField,
+      itemsPath: record.itemsPath ?? '',
+      keywordParam: record.keywordParam ?? '',
+      status: record.status,
+      headersText:
+        record.headers && Object.keys(record.headers).length > 0 ? JSON.stringify(record.headers, null, 2) : '',
       remark: record.remark ?? '',
     }),
     beforeSave: (values) => {
-    const headers = parseHeadersJson(values.headersText);
-    const payload = {
-      name: values.name,
-      method: values.method,
-      url: values.url,
-      valueField: values.valueField,
-      labelField: values.labelField,
-      itemsPath: values.itemsPath?.trim() || undefined,
-      keywordParam: values.keywordParam?.trim() || undefined,
-      status: values.status,
-      headers,
-      remark: values.remark?.trim() || undefined,
-    };
-    return payload;
+      const headers = parseHeadersJson(values.headersText);
+      const payload = {
+        name: values.name,
+        method: values.method,
+        url: values.url,
+        valueField: values.valueField,
+        labelField: values.labelField,
+        itemsPath: values.itemsPath?.trim() || undefined,
+        keywordParam: values.keywordParam?.trim() || undefined,
+        status: values.status,
+        headers,
+        remark: values.remark?.trim() || undefined,
+      };
+      return payload;
     },
     labelWidth: 96,
   });
 
-  function openCreate() { dataSourceModal.openCreate(); }
-  function openEdit(record: WorkflowDataSource) { dataSourceModal.openEdit(record); }
+  function openCreate() {
+    dataSourceModal.openCreate();
+  }
+  function openEdit(record: WorkflowDataSource) {
+    dataSourceModal.openEdit(record);
+  }
 
   const status = useStatusToggle<WorkflowDataSource>({
-    toggle: (record, checked) => toggleStatusMutation.mutateAsync({ id: record.id, values: { status: checked ? 'enabled' : 'disabled' } }),
-    confirmDisable: (record) => ({ title: '确认停用', content: `停用后「${record.name}」将不再可被表单字段使用，确认停用？` }),
+    toggle: (record, checked) =>
+      toggleStatusMutation.mutateAsync({ id: record.id, values: { status: checked ? 'enabled' : 'disabled' } }),
+    confirmDisable: (record) => ({
+      title: '确认停用',
+      content: `停用后「${record.name}」将不再可被表单字段使用，确认停用？`,
+    }),
     disabled: !hasPermission('workflow:datasource:update'),
   });
 
@@ -114,18 +133,30 @@ export default function WorkflowDataSourcesPage() {
     edit: openEdit,
     remove: deleteMutation,
     content: '删除后引用该数据源的表单字段将无法加载选项',
-    extra: (record) => [
-      { key: 'test', label: '测试', onClick: () => void handleTest(record) },
-    ],
+    extra: (record) => [{ key: 'test', label: '测试', onClick: () => void handleTest(record) }],
     width: 210,
     desktopInlineKeys: ['test', 'edit', 'delete'],
   });
 
   const columns: ColumnProps<WorkflowDataSource>[] = [
     { title: '名称', dataIndex: 'name', ...sortColumn('name'), width: 160, render: renderEllipsis },
-    { title: '方法', dataIndex: 'method', width: 80, render: (m: string) => <Tag size="small" color={m === 'POST' ? 'orange' : 'blue'}>{m}</Tag> },
+    {
+      title: '方法',
+      dataIndex: 'method',
+      width: 80,
+      render: (m: string) => (
+        <Tag size="small" color={m === 'POST' ? 'orange' : 'blue'}>
+          {m}
+        </Tag>
+      ),
+    },
     { title: '接口地址', dataIndex: 'url', minWidth: 280, render: renderEllipsis },
-    { title: '取值/显示字段', dataIndex: 'valueField', width: 150, render: (_: unknown, r: WorkflowDataSource) => `${r.valueField} / ${r.labelField}` },
+    {
+      title: '取值/显示字段',
+      dataIndex: 'valueField',
+      width: 150,
+      render: (_: unknown, r: WorkflowDataSource) => `${r.valueField} / ${r.labelField}`,
+    },
     { title: '备注', dataIndex: 'remark', width: 160, render: renderEllipsis },
     { ...createdAtColumn, ...sortColumn('createdAt') },
     status.column(),
@@ -150,19 +181,51 @@ export default function WorkflowDataSourcesPage() {
       <EditFormModal modal={dataSourceModal} width={660}>
         <Row gutter={16}>
           <Col span={12}>
-            <Form.Input field="name" label="名称" placeholder="请输入名称" rules={[{ required: true, message: '名称不能为空' }]} />
+            <Form.Input
+              field="name"
+              label="名称"
+              placeholder="请输入名称"
+              rules={[{ required: true, message: '名称不能为空' }]}
+            />
           </Col>
           <Col span={12}>
-            <Form.Select field="method" label="请求方法" style={{ width: '100%' }} optionList={[{ value: 'GET', label: 'GET' }, { value: 'POST', label: 'POST' }]} rules={[{ required: true, message: '请选择请求方法' }]} />
+            <Form.Select
+              field="method"
+              label="请求方法"
+              style={{ width: '100%' }}
+              optionList={[
+                { value: 'GET', label: 'GET' },
+                { value: 'POST', label: 'POST' },
+              ]}
+              rules={[{ required: true, message: '请选择请求方法' }]}
+            />
           </Col>
         </Row>
-        <Form.Input field="url" label="接口地址" placeholder="https://... 或 mock://workflow/users" rules={[{ required: true, message: 'URL 不能为空' }, { pattern: /^(https?|mock):\/\/.+/i, message: 'URL 需以 http://、https:// 或 mock:// 开头' }]} />
+        <Form.Input
+          field="url"
+          label="接口地址"
+          placeholder="https://... 或 mock://workflow/users"
+          rules={[
+            { required: true, message: 'URL 不能为空' },
+            { pattern: /^(https?|mock):\/\/.+/i, message: 'URL 需以 http://、https:// 或 mock:// 开头' },
+          ]}
+        />
         <Row gutter={16}>
           <Col span={12}>
-            <Form.Input field="valueField" label="取值字段" placeholder="如 id" rules={[{ required: true, message: '取值字段不能为空' }]} />
+            <Form.Input
+              field="valueField"
+              label="取值字段"
+              placeholder="如 id"
+              rules={[{ required: true, message: '取值字段不能为空' }]}
+            />
           </Col>
           <Col span={12}>
-            <Form.Input field="labelField" label="显示字段" placeholder="如 name" rules={[{ required: true, message: '显示字段不能为空' }]} />
+            <Form.Input
+              field="labelField"
+              label="显示字段"
+              placeholder="如 name"
+              rules={[{ required: true, message: '显示字段不能为空' }]}
+            />
           </Col>
         </Row>
         <Row gutter={16}>
@@ -175,10 +238,21 @@ export default function WorkflowDataSourcesPage() {
         </Row>
         <Row gutter={16}>
           <Col span={12}>
-            <Form.Select field="status" label="状态" style={{ width: '100%' }} optionList={statusOptions} rules={[{ required: true, message: '请选择状态' }]} />
+            <Form.Select
+              field="status"
+              label="状态"
+              style={{ width: '100%' }}
+              optionList={statusOptions}
+              rules={[{ required: true, message: '请选择状态' }]}
+            />
           </Col>
         </Row>
-        <FormJsonEditor field="headersText" height={110} label="请求头(JSON)" extraText='可选，如 {"Authorization":"Bearer xxx"}' />
+        <FormJsonEditor
+          field="headersText"
+          height={110}
+          label="请求头(JSON)"
+          extraText='可选，如 {"Authorization":"Bearer xxx"}'
+        />
         <Form.TextArea field="remark" label="备注" placeholder="可选" autosize={{ minRows: 1, maxRows: 3 }} />
       </EditFormModal>
 
@@ -186,7 +260,11 @@ export default function WorkflowDataSourcesPage() {
         title={`测试拉取 · ${testSource?.name ?? ''}`}
         visible={testVisible}
         onCancel={() => setTestVisible(false)}
-        footer={<Button type="primary" onClick={() => setTestVisible(false)}>关闭</Button>}
+        footer={
+          <Button type="primary" onClick={() => setTestVisible(false)}>
+            关闭
+          </Button>
+        }
         width={480}
         closeOnEsc
       >
@@ -202,9 +280,27 @@ export default function WorkflowDataSourcesPage() {
               </Typography.Paragraph>
               <div style={{ maxHeight: '50vh', overflow: 'auto', display: 'flex', flexDirection: 'column', gap: 4 }}>
                 {testOptions.slice(0, 50).map((o) => (
-                  <div key={o.value} style={{ display: 'flex', gap: 8, padding: '4px 8px', background: 'var(--semi-color-fill-0)', borderRadius: 'var(--semi-border-radius-small)' }}>
-                    <Typography.Text type="tertiary" size="small" style={{ width: 140, flexShrink: 0 }} ellipsis={{ showTooltip: true }}>{o.value}</Typography.Text>
-                    <Typography.Text size="small" ellipsis={{ showTooltip: true }}>{o.label}</Typography.Text>
+                  <div
+                    key={o.value}
+                    style={{
+                      display: 'flex',
+                      gap: 8,
+                      padding: '4px 8px',
+                      background: 'var(--semi-color-fill-0)',
+                      borderRadius: 'var(--semi-border-radius-small)',
+                    }}
+                  >
+                    <Typography.Text
+                      type="tertiary"
+                      size="small"
+                      style={{ width: 140, flexShrink: 0 }}
+                      ellipsis={{ showTooltip: true }}
+                    >
+                      {o.value}
+                    </Typography.Text>
+                    <Typography.Text size="small" ellipsis={{ showTooltip: true }}>
+                      {o.label}
+                    </Typography.Text>
                   </div>
                 ))}
               </div>

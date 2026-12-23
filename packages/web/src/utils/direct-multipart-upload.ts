@@ -29,11 +29,14 @@ export interface DirectUploadEndpoints<TFile> {
 /** 已创建会话后的直传通道；init 由业务统一上传负责 */
 export type DirectUploadChannel<TFile> = Omit<DirectUploadEndpoints<TFile>, 'init'>;
 
-const FILE_DIRECT_ENDPOINTS: DirectUploadEndpoints<ManagedFile> = {  init: (body) => api(fileContract.directUploadInit, {
-    body: body as { fileName: string; fileSize: number; mimeType?: string; storageConfigId?: number },
-  }),
+const FILE_DIRECT_ENDPOINTS: DirectUploadEndpoints<ManagedFile> = {
+  init: (body) =>
+    api(fileContract.directUploadInit, {
+      body: body as { fileName: string; fileSize: number; mimeType?: string; storageConfigId?: number },
+    }),
   partUrl: (uploadId, partNumber) => api(fileContract.directUploadPartUrl, { params: { uploadId, partNumber } }),
-  partAck: (uploadId, partNumber, body) => api(fileContract.directUploadPartAck, { params: { uploadId, partNumber }, body }),
+  partAck: (uploadId, partNumber, body) =>
+    api(fileContract.directUploadPartAck, { params: { uploadId, partNumber }, body }),
   status: (uploadId) => api(fileContract.directUploadStatus, { params: { uploadId } }),
   complete: (uploadId, body) => api(fileContract.directUploadComplete, { params: { uploadId }, body }),
   abort: (uploadId) => api(fileContract.directUploadAbort, { params: { uploadId } }),
@@ -75,7 +78,9 @@ function resumeKey(file: File, scope?: string | number) {
   return scopedStorageKey(`${RESUME_KEY_PREFIX}${fingerprint}`);
 }
 
-export async function listDirectUploadResumeCandidates(storageConfigId?: number): Promise<DirectUploadResumeCandidate[]> {
+export async function listDirectUploadResumeCandidates(
+  storageConfigId?: number,
+): Promise<DirectUploadResumeCandidate[]> {
   const keys: string[] = [];
   for (let index = 0; index < localStorage.length; index++) {
     const key = localStorage.key(index);
@@ -106,9 +111,13 @@ export async function listDirectUploadResumeCandidates(storageConfigId?: number)
     try {
       const checkpoint = JSON.parse(localStorage.getItem(fullKey) ?? 'null') as DirectUploadCheckpoint | null;
       if (!checkpoint?.uploadId) continue;
-      const status = await api(fileContract.directUploadStatus, {
-        params: { uploadId: checkpoint.uploadId },
-      }, { silent: true });
+      const status = await api(
+        fileContract.directUploadStatus,
+        {
+          params: { uploadId: checkpoint.uploadId },
+        },
+        { silent: true },
+      );
       if (status.status !== 'uploading') {
         localStorage.removeItem(fullKey);
         continue;
@@ -142,7 +151,9 @@ async function kodoPartMd5(blob: Blob): Promise<string> {
     hash.update(new Uint8Array(await blob.slice(offset, end).arrayBuffer()));
   }
   const hex = hash.digest('hex');
-  const bytes = Uint8Array.from({ length: hex.length / 2 }, (_, index) => Number.parseInt(hex.slice(index * 2, index * 2 + 2), 16));
+  const bytes = Uint8Array.from({ length: hex.length / 2 }, (_, index) =>
+    Number.parseInt(hex.slice(index * 2, index * 2 + 2), 16),
+  );
   return btoa(String.fromCharCode(...bytes));
 }
 
@@ -168,12 +179,22 @@ function putPart(
       }
       const response = xhr.responseText;
       let responseEtag: string | undefined;
-      try { responseEtag = (JSON.parse(response) as { etag?: string }).etag; } catch { /* 非 JSON 响应使用 ETag 响应头 */ }
+      try {
+        responseEtag = (JSON.parse(response) as { etag?: string }).etag;
+      } catch {
+        /* 非 JSON 响应使用 ETag 响应头 */
+      }
       const etag = xhr.getResponseHeader('ETag') ?? responseEtag;
       resolve({ etag });
     };
-    xhr.onerror = () => { cleanup(); reject(new Error('分片网络错误')); };
-    xhr.onabort = () => { cleanup(); reject(new DOMException('上传已取消', 'AbortError')); };
+    xhr.onerror = () => {
+      cleanup();
+      reject(new Error('分片网络错误'));
+    };
+    xhr.onabort = () => {
+      cleanup();
+      reject(new DOMException('上传已取消', 'AbortError'));
+    };
     signal?.addEventListener('abort', onAbort, { once: true });
     if (signal?.aborted) onAbort();
     else xhr.send(blob);
@@ -207,11 +228,13 @@ async function findSession<TFile>(key: string, endpoints: DirectUploadEndpoints<
   return null;
 }
 
-export async function directMultipartUpload<TFile = ManagedFile>(options: DirectMultipartOptions<TFile>): Promise<TFile> {
+export async function directMultipartUpload<TFile = ManagedFile>(
+  options: DirectMultipartOptions<TFile>,
+): Promise<TFile> {
   const { file, contentHash, signal, onProgress } = options;
   const endpoints = options.endpoints ?? (FILE_DIRECT_ENDPOINTS as unknown as DirectUploadEndpoints<TFile>);
   const key = options.resumeKey ?? resumeKey(file, options.resumeScope ?? options.storageConfigId);
-  const fileHash = contentHash ?? await hashFileSha256(file, signal);
+  const fileHash = contentHash ?? (await hashFileSha256(file, signal));
   // 业务统一上传自己维护 { uploadId, mode } 检查点；仅文件中心的独立直传写本地检查点
   const manageCheckpoint = !options.session;
   let uploadId: string;
@@ -235,7 +258,11 @@ export async function directMultipartUpload<TFile = ManagedFile>(options: Direct
     } catch (error) {
       if (signal?.aborted && signal.reason === CHUNKED_UPLOAD_CANCELLED) {
         let savedId: string | undefined;
-        try { savedId = (JSON.parse(localStorage.getItem(key) ?? 'null') as DirectUploadCheckpoint | null)?.uploadId; } catch { /* invalid checkpoint is discarded */ }
+        try {
+          savedId = (JSON.parse(localStorage.getItem(key) ?? 'null') as DirectUploadCheckpoint | null)?.uploadId;
+        } catch {
+          /* invalid checkpoint is discarded */
+        }
         if (savedId) {
           localStorage.removeItem(key);
           void endpoints.abort(savedId).catch(() => {});
@@ -261,19 +288,30 @@ export async function directMultipartUpload<TFile = ManagedFile>(options: Direct
       if (session.mode !== 'browser-direct') throw new Error('当前存储不支持浏览器直传，请重试');
       uploadId = session.uploadId;
       checkpoint = { uploadId, fileHash };
-      status = { uploadId, status: 'uploading', chunkSize: session.chunkSize, totalChunks: session.totalChunks, received: session.received };
+      status = {
+        uploadId,
+        status: 'uploading',
+        chunkSize: session.chunkSize,
+        totalChunks: session.totalChunks,
+        received: session.received,
+      };
       if (manageCheckpoint) localStorage.setItem(key, JSON.stringify(checkpoint));
     }
   }
 
   if (status.totalChunks > UPLOAD_MAX_CHUNKS) throw new Error('分片数量超过上限');
   const received = new Set(status.received);
-  const receivedBytes = status.received.reduce((sum, index) => sum + expectedPartSize(file.size, status.chunkSize, index + 1), 0);
+  const receivedBytes = status.received.reduce(
+    (sum, index) => sum + expectedPartSize(file.size, status.chunkSize, index + 1),
+    0,
+  );
   const inFlight = new Map<number, number>();
   let completedBytes = receivedBytes;
   const reportProgress = () => {
     const uploadingBytes = [...inFlight.values()].reduce((sum, value) => sum + value, 0);
-    onProgress?.(file.size === 0 ? 99 : Math.min(99, Math.round(((completedBytes + uploadingBytes) / file.size) * 100)));
+    onProgress?.(
+      file.size === 0 ? 99 : Math.min(99, Math.round(((completedBytes + uploadingBytes) / file.size) * 100)),
+    );
   };
 
   try {
@@ -297,13 +335,20 @@ export async function directMultipartUpload<TFile = ManagedFile>(options: Direct
             if (target.headers?.Authorization?.startsWith('UpToken ') && partMd5 === undefined) {
               partMd5 = blob.size > 0 ? await kodoPartMd5(blob) : undefined;
             }
-            const partHeaders = target.headers?.Authorization?.startsWith('UpToken ') && partMd5
-              ? { ...target.headers, 'Content-MD5': partMd5 }
-              : target.headers;
-            const transfer = await putPart(target.url, partHeaders, blob, (loaded) => {
-              inFlight.set(partNumber, loaded);
-              reportProgress();
-            }, signal);
+            const partHeaders =
+              target.headers?.Authorization?.startsWith('UpToken ') && partMd5
+                ? { ...target.headers, 'Content-MD5': partMd5 }
+                : target.headers;
+            const transfer = await putPart(
+              target.url,
+              partHeaders,
+              blob,
+              (loaded) => {
+                inFlight.set(partNumber, loaded);
+                reportProgress();
+              },
+              signal,
+            );
             const etag = target.partTag ?? transfer.etag;
             if (!etag) throw new Error('分片响应未返回 ETag，请检查 Bucket CORS 暴露头配置');
             await endpoints.partAck(uploadId, partNumber, { etag: target.partTag ?? etag, size: blob.size });
@@ -332,8 +377,7 @@ export async function directMultipartUpload<TFile = ManagedFile>(options: Direct
     onProgress?.(100);
     return result;
   } catch (error) {
-    if ((signal?.aborted && signal.reason === CHUNKED_UPLOAD_CANCELLED)
-      || options.abortOnFailure === true) {
+    if ((signal?.aborted && signal.reason === CHUNKED_UPLOAD_CANCELLED) || options.abortOnFailure === true) {
       localStorage.removeItem(key);
       void endpoints.abort(uploadId).catch(() => {});
     }

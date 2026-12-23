@@ -25,21 +25,21 @@ function showRequestToast(type: RequestToastType, content: string, correlationId
   let toastId = '';
   const options = {
     // 服务端错误附链路 ID（可复制），用户报障时一键提供给管理员按链路排查
-    content: correlationId
-      ? (
-          <span>
-            {content}
-            <Typography.Text
-              size="small"
-              type="tertiary"
-              copyable={{ content: correlationId }}
-              style={{ display: 'block', marginTop: 2 }}
-            >
-              关联 ID: {correlationId.slice(0, 8)}…
-            </Typography.Text>
-          </span>
-        )
-      : content,
+    content: correlationId ? (
+      <span>
+        {content}
+        <Typography.Text
+          size="small"
+          type="tertiary"
+          copyable={{ content: correlationId }}
+          style={{ display: 'block', marginTop: 2 }}
+        >
+          关联 ID: {correlationId.slice(0, 8)}…
+        </Typography.Text>
+      </span>
+    ) : (
+      content
+    ),
     duration: REQUEST_TOAST_DURATION,
     onClose: () => {
       if (activeToastId === toastId) {

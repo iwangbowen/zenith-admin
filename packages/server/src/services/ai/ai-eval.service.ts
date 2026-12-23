@@ -96,7 +96,9 @@ async function getDatasetOrThrow(id: string) {
   }
 }
 
-async function countItems(dataset: { listItems: (args: { page: number; perPage: number }) => Promise<unknown> }): Promise<number> {
+async function countItems(dataset: {
+  listItems: (args: { page: number; perPage: number }) => Promise<unknown>;
+}): Promise<number> {
   const res = (await dataset.listItems({ page: 0, perPage: 1 })) as { pagination?: { total?: number } };
   return res.pagination?.total ?? 0;
 }
@@ -200,9 +202,18 @@ export async function deleteEvalItem(datasetId: string, itemId: string): Promise
 /** 读取一次实验的全部分数行(runId = experimentId) */
 async function listScoreRows(experimentId: string): Promise<ScoreRowView[]> {
   const mastra = await getMastra();
-  const scoresStore = (mastra.getStorage() as unknown as {
-    stores?: { scores?: { listScoresByRunId: (input: { runId: string; pagination: { page: number; perPage: number } }) => Promise<{ scores: ScoreRowView[] }> } };
-  })?.stores?.scores;
+  const scoresStore = (
+    mastra.getStorage() as unknown as {
+      stores?: {
+        scores?: {
+          listScoresByRunId: (input: {
+            runId: string;
+            pagination: { page: number; perPage: number };
+          }) => Promise<{ scores: ScoreRowView[] }>;
+        };
+      };
+    }
+  )?.stores?.scores;
   if (!scoresStore) return [];
   try {
     const res = await scoresStore.listScoresByRunId({ runId: experimentId, pagination: { page: 0, perPage: 1000 } });
@@ -232,7 +243,11 @@ function avgByScorer(rows: ScoreRowView[]): Record<string, number> | null {
   return out;
 }
 
-function mapExperiment(exp: ExperimentView, datasetId: string, avgScores: Record<string, number> | null): AiEvalExperiment {
+function mapExperiment(
+  exp: ExperimentView,
+  datasetId: string,
+  avgScores: Record<string, number> | null,
+): AiEvalExperiment {
   return {
     id: exp.id,
     name: exp.name || exp.id.slice(0, 8),
@@ -277,7 +292,9 @@ export async function runEvalExperiment(
     const { ensureLlmScorers } = await import('../../lib/mastra/scorers');
     const ok = await ensureLlmScorers(mastra);
     if (!ok) {
-      throw new HTTPException(400, { message: 'LLM 评审打分器需要系统默认 AI 服务商配置,请先在 AI 服务商中设置默认配置' });
+      throw new HTTPException(400, {
+        message: 'LLM 评审打分器需要系统默认 AI 服务商配置,请先在 AI 服务商中设置默认配置',
+      });
     }
   }
 

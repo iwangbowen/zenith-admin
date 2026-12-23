@@ -44,7 +44,11 @@ export const wikiTemplateService = defineCrudService(wikiTemplateContract, {
   update: {
     before: (input, existing) => {
       assertPlatformTemplateWritable(existing);
-      if (input.content !== undefined && input.content.length > WIKI_DOC_CONTENT_MAX_CHARS && input.content !== existing.content) {
+      if (
+        input.content !== undefined &&
+        input.content.length > WIKI_DOC_CONTENT_MAX_CHARS &&
+        input.content !== existing.content
+      ) {
         throw new HTTPException(400, { message: `模板内容不能超过 ${WIKI_DOC_CONTENT_MAX_CHARS} 字符` });
       }
     },
@@ -65,11 +69,10 @@ export const {
 
 /** 全部启用模板（编辑器选用下拉）：按当前租户继承可见范围 */
 export async function listAllWikiTemplates() {
-  const rows = await db.select().from(wikiTemplates)
-    .where(buildWhere(
-      eq(wikiTemplates.status, 'enabled'),
-      wikiInheritedTenantCondition(wikiTemplates.tenantId),
-    ))
+  const rows = await db
+    .select()
+    .from(wikiTemplates)
+    .where(buildWhere(eq(wikiTemplates.status, 'enabled'), wikiInheritedTenantCondition(wikiTemplates.tenantId)))
     .orderBy(asc(wikiTemplates.sort), asc(wikiTemplates.id));
   return rows.map(mapWikiTemplate);
 }

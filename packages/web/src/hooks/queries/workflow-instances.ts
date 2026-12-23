@@ -30,7 +30,8 @@ export const workflowInstanceKeys = {
   lists: contractKey(workflowInstanceContract.list),
   list: (params: WorkflowInstanceListParams) => contractKey(workflowInstanceContract.list, { query: params }),
   handledLists: contractKey(workflowInstanceContract.handledMine),
-  handled: (params: WorkflowInstanceKeywordListParams) => contractKey(workflowInstanceContract.handledMine, { query: params }),
+  handled: (params: WorkflowInstanceKeywordListParams) =>
+    contractKey(workflowInstanceContract.handledMine, { query: params }),
   ccLists: contractKey(workflowInstanceContract.ccMine),
   cc: (params: WorkflowCcListParams) => contractKey(workflowInstanceContract.ccMine, { query: params }),
   /** 全部实例详情的公共前缀（同时覆盖审批面板「实例 + 定义」组合查询，见 workflow-shared） */
@@ -49,7 +50,11 @@ export function useMyWorkflowInstances(params: WorkflowInstanceListParams) {
  * 任务与实例变化经 WebSocket 与动作成功后的失效链路即时回源；60s 轮询兜底（与移动审批端角标同量级）。
  */
 export function useWorkflowWorkbenchSummary() {
-  return useApiQuery(workflowInstanceContract.workbenchSummary, { staleTime: 30_000, refetchInterval: 60_000, requestOptions: { silent: true } });
+  return useApiQuery(workflowInstanceContract.workbenchSummary, {
+    staleTime: 30_000,
+    refetchInterval: 60_000,
+    requestOptions: { silent: true },
+  });
 }
 
 export function useHandledWorkflowInstances(params: WorkflowInstanceKeywordListParams) {
@@ -77,7 +82,9 @@ export function useCcWorkflowInstances(params: WorkflowCcListParams) {
 export function invalidateAfterInstanceChange(qc: QueryClient, instanceId?: number): void {
   void invalidateEntityRelations(qc);
   // 业务域契约只在流程发生变化后加载，避免进入后台/审批端首屏的静态依赖。
-  void import('./business-workflow-cache').then(({ invalidateBusinessWorkflow }) => invalidateBusinessWorkflow(qc, instanceId));
+  void import('./business-workflow-cache').then(({ invalidateBusinessWorkflow }) =>
+    invalidateBusinessWorkflow(qc, instanceId),
+  );
   const invalidate = (queryKey: readonly unknown[]) => void qc.invalidateQueries({ queryKey });
   invalidate(workflowInstanceKeys.lists);
   invalidate(workflowInstanceKeys.handledLists);
@@ -94,15 +101,21 @@ export function invalidateAfterInstanceChange(qc: QueryClient, instanceId?: numb
   invalidate(contractKey(workflowInstanceContract.overdue));
   invalidate(contractKey(workflowInstanceContract.analytics));
   invalidate(contractKey(workflowHealthContract.summary));
-  invalidate(instanceId === undefined
-    ? contractKey(workflowInstanceOpsContract.diagnostics)
-    : contractKey(workflowInstanceOpsContract.diagnostics, { params: { id: instanceId } }));
-  invalidate(instanceId === undefined
-    ? contractKey(workflowInstanceOpsContract.trace)
-    : contractKey(workflowInstanceOpsContract.trace, { params: { id: instanceId } }));
-  invalidate(instanceId === undefined
-    ? contractKey(workflowInstanceOpsContract.tokens)
-    : contractKey(workflowInstanceOpsContract.tokens, { params: { id: instanceId } }));
+  invalidate(
+    instanceId === undefined
+      ? contractKey(workflowInstanceOpsContract.diagnostics)
+      : contractKey(workflowInstanceOpsContract.diagnostics, { params: { id: instanceId } }),
+  );
+  invalidate(
+    instanceId === undefined
+      ? contractKey(workflowInstanceOpsContract.trace)
+      : contractKey(workflowInstanceOpsContract.trace, { params: { id: instanceId } }),
+  );
+  invalidate(
+    instanceId === undefined
+      ? contractKey(workflowInstanceOpsContract.tokens)
+      : contractKey(workflowInstanceOpsContract.tokens, { params: { id: instanceId } }),
+  );
   invalidate(contractKey(workflowEngineContract.jobs));
   invalidate(contractKey(workflowEngineContract.jobsSummary));
   invalidate(contractKey(workflowEngineContract.introspection));
@@ -181,12 +194,15 @@ export interface WorkflowInstancePrintOptions {
  * 审批单 PDF：预览 / 打印 / 下载共用同一份文件。二进制通道不走 api()，经 request.fetchRaw 取 Blob
  * 与响应头文件名；失败时服务端返回标准 JSON 信封，取其 message 抛出供调用方提示。
  */
-export async function fetchWorkflowInstancePrintPdf(id: number, options: WorkflowInstancePrintOptions = {}): Promise<WorkflowInstancePrintPdf> {
+export async function fetchWorkflowInstancePrintPdf(
+  id: number,
+  options: WorkflowInstancePrintOptions = {},
+): Promise<WorkflowInstancePrintPdf> {
   const query = compactQuery({ templateId: options.templateId, source: options.source });
   const res = await request.fetchRaw(urlOf(workflowInstanceContract.print, { params: { id }, query }));
   if (!res) throw new Error('审批单生成失败');
   if (!res.ok) {
-    const body = await res.json().catch(() => null) as { message?: string } | null;
+    const body = (await res.json().catch(() => null)) as { message?: string } | null;
     throw new Error(body?.message || `审批单生成失败（HTTP ${res.status}）`);
   }
   const blob = await res.blob();

@@ -12,10 +12,7 @@ import postgres from 'postgres';
 const SERVER_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const REPO_ROOT = path.resolve(SERVER_ROOT, '..', '..');
 const FINGERPRINT_KEY = 'seed:fingerprint';
-const FINGERPRINT_ROOTS = [
-  path.join(SERVER_ROOT, 'src'),
-  path.join(REPO_ROOT, 'packages', 'shared', 'src'),
-];
+const FINGERPRINT_ROOTS = [path.join(SERVER_ROOT, 'src'), path.join(REPO_ROOT, 'packages', 'shared', 'src')];
 
 const mode = process.argv[2] ?? 'ensure';
 if (!['ensure', 'force', 'record'].includes(mode)) {
@@ -35,7 +32,12 @@ function listSourceFiles(directory) {
       const abs = path.join(current, entry.name);
       if (entry.isDirectory()) {
         walk(abs);
-      } else if (entry.name.endsWith('.ts') && !entry.name.endsWith('.test.ts') && !entry.name.endsWith('.spec.ts') && !entry.name.endsWith('.typecheck.ts')) {
+      } else if (
+        entry.name.endsWith('.ts') &&
+        !entry.name.endsWith('.test.ts') &&
+        !entry.name.endsWith('.spec.ts') &&
+        !entry.name.endsWith('.typecheck.ts')
+      ) {
         results.push(abs);
       }
     }

@@ -15,15 +15,20 @@ export const reportAssetKeys = {
   lists: contractKey(reportAssetContract.catalog),
   list: (params: ReportAssetCatalogParams) => contractKey(reportAssetContract.catalog, { query: params }),
   usage: (resourceType: ReportResourceType | undefined, id: number | undefined, days: number) =>
-    contractKey(reportAssetContract.usage, { params: { resourceType: resourceType ?? 'dashboard', id: id ?? 0 }, query: { days } }),
+    contractKey(reportAssetContract.usage, {
+      params: { resourceType: resourceType ?? 'dashboard', id: id ?? 0 },
+      query: { days },
+    }),
   top: (params: ReportAssetTopParams) => contractKey(reportAssetContract.topAssets, { query: params }),
   inactive: (params: ReportAssetInactiveParams) => contractKey(reportAssetContract.inactiveAssets, { query: params }),
   trend: (params: ReportAssetTrendParams) => contractKey(reportAssetContract.usageTrend, { query: params }),
   deprecationLists: contractKey(reportAssetContract.deprecations),
-  deprecations: (params: ReportDeprecationListParams) => contractKey(reportAssetContract.deprecations, { query: params }),
+  deprecations: (params: ReportDeprecationListParams) =>
+    contractKey(reportAssetContract.deprecations, { query: params }),
   templateLists: contractKey(reportAssetContract.templates),
   templates: (params: ReportAssetTemplateListParams) => contractKey(reportAssetContract.templates, { query: params }),
-  templateDetail: (id: number | undefined) => contractKey(reportAssetContract.templateDetail, { params: { id: id ?? 0 } }),
+  templateDetail: (id: number | undefined) =>
+    contractKey(reportAssetContract.templateDetail, { params: { id: id ?? 0 } }),
 };
 
 const silent = { requestOptions: { silent: true } } as const;
@@ -32,10 +37,19 @@ export function useReportAssetCatalog(params: ReportAssetCatalogParams, enabled 
   return useApiQuery(reportAssetContract.catalog, { query: params }, { placeholderData: keepPreviousData, enabled });
 }
 
-export function useReportAssetUsage(resourceType: ReportResourceType | undefined, id: number | undefined, days = 30, enabled = true) {
-  return useApiQuery(reportAssetContract.usage, { params: { resourceType: resourceType ?? 'dashboard', id: id ?? 0 }, query: { days } }, {
-    enabled: enabled && !!resourceType && !!id,
-  });
+export function useReportAssetUsage(
+  resourceType: ReportResourceType | undefined,
+  id: number | undefined,
+  days = 30,
+  enabled = true,
+) {
+  return useApiQuery(
+    reportAssetContract.usage,
+    { params: { resourceType: resourceType ?? 'dashboard', id: id ?? 0 }, query: { days } },
+    {
+      enabled: enabled && !!resourceType && !!id,
+    },
+  );
 }
 
 export function useTopReportAssets(params: ReportAssetTopParams) {
@@ -53,7 +67,11 @@ export function useReportAssetUsageTrend(params: ReportAssetTrendParams) {
 // ─── 弃用公告 ───────────────────────────────────────────────────────────────
 
 export function useReportDeprecationList(params: ReportDeprecationListParams, enabled = true) {
-  return useApiQuery(reportAssetContract.deprecations, { query: params }, { placeholderData: keepPreviousData, enabled });
+  return useApiQuery(
+    reportAssetContract.deprecations,
+    { query: params },
+    { placeholderData: keepPreviousData, enabled },
+  );
 }
 
 export type SaveReportDeprecationValues = Partial<BodyOf<typeof reportAssetContract.createDeprecation>>;

@@ -9,7 +9,12 @@ import { count, desc, eq, gte, sql } from 'drizzle-orm';
 import type { IotDashboard } from '@zenith/shared/iot';
 import { db } from '../../db';
 import {
-  iotAlarms, iotDeviceEvents, iotDevices, iotDeviceState, iotOnlineSnapshots, iotProducts,
+  iotAlarms,
+  iotDeviceEvents,
+  iotDevices,
+  iotDeviceState,
+  iotOnlineSnapshots,
+  iotProducts,
 } from '../../db/schema';
 import { formatDateTime } from '../../lib/datetime';
 import { currentUser } from '../../lib/context';
@@ -17,7 +22,7 @@ import { tenantCondition } from '../../lib/tenant';
 import { mapIotAlarm } from './iot-alarms.service';
 import { mapIotDeviceEvent } from './iot-events.service';
 import { getIotTelemetryTodayCount } from './iot-telemetry-counter';
-import { localDate, localFormat } from "../../lib/datetime-sql";
+import { localDate, localFormat } from '../../lib/datetime-sql';
 
 export async function getIotDashboard(): Promise<IotDashboard> {
   const user = currentUser();
@@ -27,55 +32,73 @@ export async function getIotDashboard(): Promise<IotDashboard> {
   const alarmSince = new Date(now - 7 * 86_400_000);
 
   const [
-    deviceCounts, telemetryToday, firingCounts, pendingDesired, productTotal,
-    onlineTrendRows, alarmTrendRows, distribution, recentAlarmRows, recentEventRows,
+    deviceCounts,
+    telemetryToday,
+    firingCounts,
+    pendingDesired,
+    productTotal,
+    onlineTrendRows,
+    alarmTrendRows,
+    distribution,
+    recentAlarmRows,
+    recentEventRows,
   ] = await Promise.all([
-    db.select({
-      total: sql<number>`count(*)::int`,
-      online: sql<number>`count(*) FILTER (WHERE ${iotDeviceState.online})::int`,
-    })
+    db
+      .select({
+        total: sql<number>`count(*)::int`,
+        online: sql<number>`count(*) FILTER (WHERE ${iotDeviceState.online})::int`,
+      })
       .from(iotDevices)
       .leftJoin(iotDeviceState, eq(iotDevices.id, iotDeviceState.deviceId))
       .where(deviceWhere)
       .then((rows) => rows[0]),
     getIotTelemetryTodayCount(),
-    db.select({ level: iotAlarms.level, cnt: count() })
+    db
+      .select({ level: iotAlarms.level, cnt: count() })
       .from(iotAlarms)
       .where(eq(iotAlarms.status, 'firing'))
       .groupBy(iotAlarms.level),
     db.$count(iotDeviceState, sql`${iotDeviceState.desired} <> '{}'::jsonb`),
     db.$count(iotProducts, tenantCondition(iotProducts, user)),
     // 在线趋势：近 24h 按 10 分钟桶取平均
-    db.select({
-      bucket: localFormat(sql`to_timestamp(floor(extract(epoch FROM ${iotOnlineSnapshots.sampledAt}) / 600) * 600)`, 'YYYY-MM-DD HH24:MI:SS'),
-      total: sql<number>`round(avg(${iotOnlineSnapshots.totalCount}))::int`,
-      online: sql<number>`round(avg(${iotOnlineSnapshots.onlineCount}))::int`,
-    })
+    db
+      .select({
+        bucket: localFormat(
+          sql`to_timestamp(floor(extract(epoch FROM ${iotOnlineSnapshots.sampledAt}) / 600) * 600)`,
+          'YYYY-MM-DD HH24:MI:SS',
+        ),
+        total: sql<number>`round(avg(${iotOnlineSnapshots.totalCount}))::int`,
+        online: sql<number>`round(avg(${iotOnlineSnapshots.onlineCount}))::int`,
+      })
       .from(iotOnlineSnapshots)
       .where(gte(iotOnlineSnapshots.sampledAt, trendSince))
       .groupBy(sql`1`)
       .orderBy(sql`1`),
     // 告警趋势：近 7 天按日分级
-    db.select({
-      date: localDate(iotAlarms.firedAt),
-      level: iotAlarms.level,
-      cnt: count(),
-    })
+    db
+      .select({
+        date: localDate(iotAlarms.firedAt),
+        level: iotAlarms.level,
+        cnt: count(),
+      })
       .from(iotAlarms)
       .where(gte(iotAlarms.firedAt, alarmSince))
       .groupBy(sql`1`, iotAlarms.level)
       .orderBy(sql`1`),
-    db.select({ name: iotProducts.name, value: count() })
+    db
+      .select({ name: iotProducts.name, value: count() })
       .from(iotDevices)
       .innerJoin(iotProducts, eq(iotDevices.productId, iotProducts.id))
       .where(deviceWhere)
       .groupBy(iotProducts.name),
-    db.select({ alarm: iotAlarms, deviceName: iotDevices.name, deviceSn: iotDevices.sn })
+    db
+      .select({ alarm: iotAlarms, deviceName: iotDevices.name, deviceSn: iotDevices.sn })
       .from(iotAlarms)
       .innerJoin(iotDevices, eq(iotAlarms.deviceId, iotDevices.id))
       .orderBy(desc(iotAlarms.firedAt), desc(iotAlarms.id))
       .limit(5),
-    db.select({ event: iotDeviceEvents, deviceName: iotDevices.name })
+    db
+      .select({ event: iotDeviceEvents, deviceName: iotDevices.name })
       .from(iotDeviceEvents)
       .innerJoin(iotDevices, eq(iotDeviceEvents.deviceId, iotDevices.id))
       .orderBy(desc(iotDeviceEvents.reportedAt), desc(iotDeviceEvents.id))

@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { buildSearchIndex, compileSearchPattern, computeEffectiveLevels, detectLogLevel, findMatchRanges } from './log-search';
+import {
+  buildSearchIndex,
+  compileSearchPattern,
+  computeEffectiveLevels,
+  detectLogLevel,
+  findMatchRanges,
+} from './log-search';
 
 describe('log file search helpers', () => {
   it('finds all case-insensitive match ranges in one line', () => {
@@ -10,12 +16,10 @@ describe('log file search helpers', () => {
   });
 
   it('builds navigation indexes and per-line ranges for matching lines', () => {
-    const { matches, lineRanges } = buildSearchIndex([
-      'INFO start',
-      'WARN error here',
-      'ERROR error again',
-      'INFO done',
-    ], 'error');
+    const { matches, lineRanges } = buildSearchIndex(
+      ['INFO start', 'WARN error here', 'ERROR error again', 'INFO done'],
+      'error',
+    );
 
     expect(matches).toEqual([
       { lineIndex: 1, matchIndex: 0, start: 5, end: 10 },
@@ -95,12 +99,14 @@ describe('log level detection', () => {
   });
 
   it('lets continuation lines inherit the previous level', () => {
-    expect(computeEffectiveLevels([
-      'no level yet',
-      '[error] boom',
-      '    at Object.fn (app.ts:10)',
-      '[info] recovered',
-      'trailing detail',
-    ])).toEqual([null, 'error', 'error', 'info', 'info']);
+    expect(
+      computeEffectiveLevels([
+        'no level yet',
+        '[error] boom',
+        '    at Object.fn (app.ts:10)',
+        '[info] recovered',
+        'trailing detail',
+      ]),
+    ).toEqual([null, 'error', 'error', 'info', 'info']);
   });
 });

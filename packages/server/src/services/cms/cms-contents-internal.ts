@@ -19,22 +19,32 @@ export async function insertContentPublishOutbox(
   options?: { build?: boolean; purged?: boolean; refreshChannelIds?: number[]; snapshot?: CmsContentPublishSnapshot },
 ): Promise<AsyncTask> {
   const captured = options?.snapshot
-    ? { snapshot: { ...options.snapshot, build: options.build ?? options.snapshot.build, purged: options.purged ?? options.snapshot.purged } }
+    ? {
+        snapshot: {
+          ...options.snapshot,
+          build: options.build ?? options.snapshot.build,
+          purged: options.purged ?? options.snapshot.purged,
+        },
+      }
     : await captureCmsContentPublishSnapshot(tx, row, {
         build: options?.build,
         purged: options?.purged,
         refreshChannelIds: options?.refreshChannelIds,
       });
   const { expectedTemplateRefsRevision: _refsRevision, ...siteFence } = await cmsSiteFencePayload(tx, site);
-  return insertCmsPublishOutbox(tx, {
-    siteId: row.siteId,
-    targetType: 'content',
-    contentIds: [row.id],
-    contentSnapshots: [captured.snapshot],
-    deletePaths: [...new Set(deletePaths)].sort(),
-    ...siteFence,
-    reason: `内容 ${action} 静态发布`,
-  }, `content:${row.id}:version:${row.version}:${action}`);
+  return insertCmsPublishOutbox(
+    tx,
+    {
+      siteId: row.siteId,
+      targetType: 'content',
+      contentIds: [row.id],
+      contentSnapshots: [captured.snapshot],
+      deletePaths: [...new Set(deletePaths)].sort(),
+      ...siteFence,
+      reason: `内容 ${action} 静态发布`,
+    },
+    `content:${row.id}:version:${row.version}:${action}`,
+  );
 }
 
 /** 单条 SQL 重算标签冗余计数（关联子查询，避免逐标签 COUNT 的 N+1 与竞态） */
@@ -42,8 +52,11 @@ export async function recalcTagContentCounts(executor: DbExecutor, tagIds: numbe
   if (tagIds.length === 0) return;
   // 外层列必须经 ${cmsTags}.id 显式表限定——sql`` 渲染裸 Column 不带表名，
   // 裸写会被内层作用域捕获（cmsContentTags 一旦增加 id 列即静默变成自比较）
-  await executor.update(cmsTags)
-    .set({ contentCount: sql<number>`(select count(*)::int from ${cmsContentTags} where ${cmsContentTags.tagId} = ${cmsTags}.id)` })
+  await executor
+    .update(cmsTags)
+    .set({
+      contentCount: sql<number>`(select count(*)::int from ${cmsContentTags} where ${cmsContentTags.tagId} = ${cmsTags}.id)`,
+    })
     .where(inArray(cmsTags.id, [...new Set(tagIds)]));
 }
 

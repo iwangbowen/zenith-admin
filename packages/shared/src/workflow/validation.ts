@@ -2,7 +2,15 @@ import { signatureInputSchema, signaturePolicySchema } from '../core/signatures'
 import * as z from 'zod';
 import { dateRangeBound, entityStatusSchema } from '../core/api-schemas';
 import { httpUrl, lazyRecursive, linkUrl, partialForUpdate } from '../core/validation';
-import { WORKFLOW_EVENT_SIGN_MODES, WORKFLOW_EVENT_TYPES, WORKFLOW_JOB_TYPES, WORKFLOW_CONNECTOR_RUNTIME_TYPES, WORKFLOW_CONNECTOR_HTTP_METHODS, WORKFLOW_CONNECTOR_AUTH_TYPES, WORKFLOW_CONNECTOR_CONTENT_TYPES } from './constants';
+import {
+  WORKFLOW_EVENT_SIGN_MODES,
+  WORKFLOW_EVENT_TYPES,
+  WORKFLOW_JOB_TYPES,
+  WORKFLOW_CONNECTOR_RUNTIME_TYPES,
+  WORKFLOW_CONNECTOR_HTTP_METHODS,
+  WORKFLOW_CONNECTOR_AUTH_TYPES,
+  WORKFLOW_CONNECTOR_CONTENT_TYPES,
+} from './constants';
 import { isWorkflowSubscriptionRelativePath, isWorkflowSubscriptionUrl } from './subscription-url';
 import type { WorkflowFieldVisibilityRuleGroup, WorkflowFormCascaderNode, WorkflowFormField } from './types';
 
@@ -20,7 +28,7 @@ export const workflowFieldVisibilityRuleGroupSchema: z.ZodType<WorkflowFieldVisi
   z.object({
     logic: z.enum(['and', 'or']),
     rules: z.array(z.union([workflowFieldVisibilityRuleGroupSchema, workflowFieldVisibilityConditionSchema])),
-  })
+  }),
 ).meta({ id: 'WorkflowFieldVisibilityRuleGroup' });
 
 export const workflowFormCascaderNodeSchema: z.ZodType<WorkflowFormCascaderNode> = lazyRecursive(() =>
@@ -28,7 +36,7 @@ export const workflowFormCascaderNodeSchema: z.ZodType<WorkflowFormCascaderNode>
     value: z.string().min(1),
     label: z.string().optional(),
     children: z.array(workflowFormCascaderNodeSchema).optional(),
-  })
+  }),
 ).meta({ id: 'WorkflowFormCascaderNode' });
 
 export const workflowFormFieldSchema: z.ZodType<WorkflowFormField> = lazyRecursive(() =>
@@ -36,29 +44,68 @@ export const workflowFormFieldSchema: z.ZodType<WorkflowFormField> = lazyRecursi
     key: z.string().min(1, '字段 key 不能为空'),
     label: z.string().min(1, '字段标签不能为空'),
     type: z.enum([
-      'text', 'textarea', 'number', 'date', 'dateRange', 'time',
-      'select', 'multiSelect', 'autoComplete', 'radio', 'checkbox', 'switch', 'slider', 'tags', 'colorPicker',
+      'text',
+      'textarea',
+      'number',
+      'date',
+      'dateRange',
+      'time',
+      'select',
+      'multiSelect',
+      'autoComplete',
+      'radio',
+      'checkbox',
+      'switch',
+      'slider',
+      'tags',
+      'colorPicker',
       'amount',
-      'phone', 'email', 'idCard', 'url', 'password', 'pinCode', 'rate', 'formula',
-      'attachment', 'image',
-      'region', 'signature', 'richtext',
-      'userSelect', 'deptSelect', 'dictSelect', 'relation',
-      'cascader', 'nps', 'matrix', 'location',
-      'detail', 'description', 'serialNumber',
-      'row', 'divider', 'group', 'tabs', 'steps',
+      'phone',
+      'email',
+      'idCard',
+      'url',
+      'password',
+      'pinCode',
+      'rate',
+      'formula',
+      'attachment',
+      'image',
+      'region',
+      'signature',
+      'richtext',
+      'userSelect',
+      'deptSelect',
+      'dictSelect',
+      'relation',
+      'cascader',
+      'nps',
+      'matrix',
+      'location',
+      'detail',
+      'description',
+      'serialNumber',
+      'row',
+      'divider',
+      'group',
+      'tabs',
+      'steps',
     ]),
     required: z.boolean().optional(),
     signaturePolicy: signaturePolicySchema.optional(),
     placeholder: z.string().optional(),
     helpText: z.string().optional(),
     options: z.array(z.string()).optional(),
-    optionItems: z.array(z.object({
-      value: z.string(),
-      label: z.string().optional(),
-      color: z.string().optional(),
-      disabled: z.boolean().optional(),
-      imageUrl: z.string().optional(),
-    })).optional(),
+    optionItems: z
+      .array(
+        z.object({
+          value: z.string(),
+          label: z.string().optional(),
+          color: z.string().optional(),
+          disabled: z.boolean().optional(),
+          imageUrl: z.string().optional(),
+        }),
+      )
+      .optional(),
     allowOther: z.boolean().optional(),
     defaultValue: z.unknown().optional(),
     visibilityCondition: workflowFieldVisibilityConditionSchema.optional(),
@@ -108,39 +155,55 @@ export const workflowFormFieldSchema: z.ZodType<WorkflowFormField> = lazyRecursi
     pattern: z.string().optional(),
     patternMessage: z.string().optional(),
     unique: z.boolean().optional(),
-    compareRules: z.array(z.object({
-      operator: z.enum(['gt', 'gte', 'lt', 'lte', 'eq', 'neq']),
-      field: z.string().min(1),
-      message: z.string().optional(),
-    })).optional(),
+    compareRules: z
+      .array(
+        z.object({
+          operator: z.enum(['gt', 'gte', 'lt', 'lte', 'eq', 'neq']),
+          field: z.string().min(1),
+          message: z.string().optional(),
+        }),
+      )
+      .optional(),
     dateLimit: z.enum(['none', 'noPast', 'noFuture', 'custom']).optional(),
     minDate: z.string().optional(),
     maxDate: z.string().optional(),
     accept: z.string().optional(),
     maxSize: z.number().positive().optional(),
     daysFromKey: z.string().optional(),
-    optionsFrom: z.object({
-      sourceKey: z.string().min(1),
-      mapping: z.record(z.string(), z.array(z.string())),
-    }).optional(),
-    autoFill: z.object({
-      targets: z.array(z.string()),
-      byOption: z.record(z.string(), z.record(z.string(), z.string())),
-      dataSourceFieldMap: z.record(z.string(), z.string()).optional(),
-    }).optional(),
+    optionsFrom: z
+      .object({
+        sourceKey: z.string().min(1),
+        mapping: z.record(z.string(), z.array(z.string())),
+      })
+      .optional(),
+    autoFill: z
+      .object({
+        targets: z.array(z.string()),
+        byOption: z.record(z.string(), z.record(z.string(), z.string())),
+        dataSourceFieldMap: z.record(z.string(), z.string()).optional(),
+      })
+      .optional(),
     dataSourceId: z.number().int().positive().optional(),
-    columns: z.array(z.object({
-      span: z.number().min(1).max(24),
-      fields: z.array(workflowFormFieldSchema),
-    })).optional(),
-    panes: z.array(z.object({
-      title: z.string(),
-      fields: z.array(workflowFormFieldSchema),
-    })).optional(),
+    columns: z
+      .array(
+        z.object({
+          span: z.number().min(1).max(24),
+          fields: z.array(workflowFormFieldSchema),
+        }),
+      )
+      .optional(),
+    panes: z
+      .array(
+        z.object({
+          title: z.string(),
+          fields: z.array(workflowFormFieldSchema),
+        }),
+      )
+      .optional(),
     title: z.string().optional(),
     collapsible: z.boolean().optional(),
     defaultCollapsed: z.boolean().optional(),
-  })
+  }),
 ).meta({ id: 'WorkflowFormField' });
 
 // ─── 流程分类 ─────────────────────────────────────────────────────────────────
@@ -198,10 +261,15 @@ export type UpdateWorkflowFormInput = z.input<typeof updateWorkflowFormSchema>;
 export const createWorkflowDataSourceSchema = z.object({
   name: z.string().min(1, '名称不能为空').max(64),
   method: z.enum(['GET', 'POST']).default('GET'),
-  url: z.union([
-    httpUrl('URL 需以 http:// 或 https:// 开头'),
-    z.string().trim().regex(/^mock:\/\/[a-z][a-z0-9/_-]*$/i, 'Mock 地址需为 mock://<场景>'),
-  ]).pipe(z.string().max(1024)),
+  url: z
+    .union([
+      httpUrl('URL 需以 http:// 或 https:// 开头'),
+      z
+        .string()
+        .trim()
+        .regex(/^mock:\/\/[a-z][a-z0-9/_-]*$/i, 'Mock 地址需为 mock://<场景>'),
+    ])
+    .pipe(z.string().max(1024)),
   headers: z.record(z.string(), z.string()).optional(),
   itemsPath: z.string().max(128).optional(),
   valueField: z.string().min(1, '取值字段不能为空').max(64),
@@ -222,7 +290,11 @@ export type UpdateWorkflowDataSourceInput = z.input<typeof updateWorkflowDataSou
 export const workflowConnectorTypeSchema = z.enum(WORKFLOW_CONNECTOR_RUNTIME_TYPES);
 
 export const workflowConnectorHttpConfigSchema = z.object({
-  baseUrl: z.string().trim().regex(/^https?:\/\//i, '基础地址需以 HTTP/HTTPS 开头').pipe(httpUrl('基础地址需为有效的 HTTP/HTTPS 地址')),
+  baseUrl: z
+    .string()
+    .trim()
+    .regex(/^https?:\/\//i, '基础地址需以 HTTP/HTTPS 开头')
+    .pipe(httpUrl('基础地址需为有效的 HTTP/HTTPS 地址')),
   method: z.enum(WORKFLOW_CONNECTOR_HTTP_METHODS).optional(),
   authType: z.enum(WORKFLOW_CONNECTOR_AUTH_TYPES).optional(),
   apiKeyHeader: z.string().trim().max(128).optional(),
@@ -235,17 +307,29 @@ export const workflowConnectorMockConfigSchema = z.object({
   scenario: z.string().trim().min(1, 'Mock 场景不能为空').max(128),
 });
 
-const splitConnectorRecipients = (value: string) => value.split(/[,;；，]/).map(part => part.trim()).filter(Boolean);
+const splitConnectorRecipients = (value: string) =>
+  value
+    .split(/[,;；，]/)
+    .map((part) => part.trim())
+    .filter(Boolean);
 export const workflowConnectorEmailConfigSchema = z.object({
-  to: z.string().trim().min(1, '请填写邮件收件人').refine(value => {
-    const recipients = splitConnectorRecipients(value);
-    return recipients.length > 0 && recipients.every(address => z.email().safeParse(address).success);
-  }, '邮件收件人需为有效邮箱，多人用逗号分隔').transform(value => splitConnectorRecipients(value).join(',')),
+  to: z
+    .string()
+    .trim()
+    .min(1, '请填写邮件收件人')
+    .refine((value) => {
+      const recipients = splitConnectorRecipients(value);
+      return recipients.length > 0 && recipients.every((address) => z.email().safeParse(address).success);
+    }, '邮件收件人需为有效邮箱，多人用逗号分隔')
+    .transform((value) => splitConnectorRecipients(value).join(',')),
   subject: z.string().trim().min(1, '请填写邮件主题').max(256),
 });
 
 export const workflowConnectorSmsConfigSchema = z.object({
-  phone: z.string().trim().regex(/^\+?\d{6,20}$/, '收件手机号格式不正确'),
+  phone: z
+    .string()
+    .trim()
+    .regex(/^\+?\d{6,20}$/, '收件手机号格式不正确'),
   templateCode: z.string().trim().min(1, '请选择短信模板').max(100),
 });
 
@@ -264,28 +348,35 @@ export const workflowConnectorCredentialsSchema = z.object({
   apiKey: z.string().max(2048).optional(),
 });
 
-export const createWorkflowConnectorSchema = z.object({
-  name: z.string().min(1, '名称不能为空').max(64),
-  code: z.string().min(1, '编码不能为空').max(64).regex(/^[a-zA-Z][a-zA-Z0-9_-]*$/, '编码以字母开头，仅含字母/数字/下划线/连字符'),
-  description: z.string().max(512).nullable().optional(),
-  type: workflowConnectorTypeSchema.default('http'),
-  config: z.record(z.string(), z.unknown()).default({}),
-  credentials: workflowConnectorCredentialsSchema.optional(),
-  timeoutMs: z.number().int().min(100).max(120000).default(10000),
-  retryMax: z.number().int().min(0).max(10).default(0),
-  circuitBreakerEnabled: z.boolean().default(true),
-  failureThreshold: z.number().int().min(1).max(100).default(5),
-  cooldownSec: z.number().int().min(1).max(3600).default(60),
-  rateLimitEnabled: z.boolean().default(false),
-  rateLimitWindowSec: z.number().int().min(1).max(3600).default(1),
-  rateLimitMax: z.number().int().min(0).max(100000).default(0),
-  status: entityStatusSchema.default('enabled'),
-}).superRefine((value, ctx) => {
-  const parsed = validateWorkflowConnectorConfig(value.type, value.config);
-  if (!parsed.success) for (const issue of parsed.error.issues) {
-    ctx.addIssue({ code: 'custom', path: ['config', ...issue.path], message: issue.message });
-  }
-});
+export const createWorkflowConnectorSchema = z
+  .object({
+    name: z.string().min(1, '名称不能为空').max(64),
+    code: z
+      .string()
+      .min(1, '编码不能为空')
+      .max(64)
+      .regex(/^[a-zA-Z][a-zA-Z0-9_-]*$/, '编码以字母开头，仅含字母/数字/下划线/连字符'),
+    description: z.string().max(512).nullable().optional(),
+    type: workflowConnectorTypeSchema.default('http'),
+    config: z.record(z.string(), z.unknown()).default({}),
+    credentials: workflowConnectorCredentialsSchema.optional(),
+    timeoutMs: z.number().int().min(100).max(120000).default(10000),
+    retryMax: z.number().int().min(0).max(10).default(0),
+    circuitBreakerEnabled: z.boolean().default(true),
+    failureThreshold: z.number().int().min(1).max(100).default(5),
+    cooldownSec: z.number().int().min(1).max(3600).default(60),
+    rateLimitEnabled: z.boolean().default(false),
+    rateLimitWindowSec: z.number().int().min(1).max(3600).default(1),
+    rateLimitMax: z.number().int().min(0).max(100000).default(0),
+    status: entityStatusSchema.default('enabled'),
+  })
+  .superRefine((value, ctx) => {
+    const parsed = validateWorkflowConnectorConfig(value.type, value.config);
+    if (!parsed.success)
+      for (const issue of parsed.error.issues) {
+        ctx.addIssue({ code: 'custom', path: ['config', ...issue.path], message: issue.message });
+      }
+  });
 
 export const updateWorkflowConnectorSchema = partialForUpdate(createWorkflowConnectorSchema).extend({
   /** true=清空凭据；不传且 credentials 也不传=保留原凭据 */
@@ -403,8 +494,12 @@ export type CreateWorkflowAutomationInput = z.infer<typeof createWorkflowAutomat
 export type UpdateWorkflowAutomationInput = z.infer<typeof updateWorkflowAutomationSchema>;
 
 // ── 流程定时发起 ──
-export const workflowScheduleCronSchema = z.string().trim().min(1, '请输入 cron 表达式').max(64)
-  .refine(value => value.split(/\s+/).length === 5, '定时发起仅支持标准 5 段 Cron（分 时 日 月 周），不支持秒级周期');
+export const workflowScheduleCronSchema = z
+  .string()
+  .trim()
+  .min(1, '请输入 cron 表达式')
+  .max(64)
+  .refine((value) => value.split(/\s+/).length === 5, '定时发起仅支持标准 5 段 Cron（分 时 日 月 周），不支持秒级周期');
 export const createWorkflowScheduleSchema = z.object({
   definitionId: z.number().int().positive('请选择流程'),
   name: z.string().min(1, '规则名称不能为空').max(128),
@@ -448,7 +543,18 @@ export type PreviewWorkflowInput = z.infer<typeof previewWorkflowSchema>;
 // ── 流程仿真 ──
 export const workflowSimulationDecisionSchema = z.object({
   nodeKey: z.string().min(1, '节点标识不能为空'),
-  action: z.enum(['approve', 'reject', 'skip', 'wait', 'advanceTime', 'resubmit', 'transfer', 'delegate', 'addSign', 'reduceSign']),
+  action: z.enum([
+    'approve',
+    'reject',
+    'skip',
+    'wait',
+    'advanceTime',
+    'resubmit',
+    'transfer',
+    'delegate',
+    'addSign',
+    'reduceSign',
+  ]),
   assigneeId: z.number().int().positive().optional(),
   taskId: z.number().int().positive().optional(),
   executionPath: z.string().max(256).optional(),
@@ -472,18 +578,20 @@ export const workflowSimulationOptionsSchema = z.object({
   now: z.number().int().optional(),
 });
 
-export const simulateWorkflowSchema = z.object({
-  definitionId: z.number().int().positive().optional(),
-  flowData: workflowFlowDataSchema.nullable().optional(),
-  formData: z.record(z.string(), z.unknown()).nullable().optional(),
-  starterUserId: z.number().int().positive().optional(),
-  decisions: z.array(workflowSimulationDecisionSchema).max(200).optional(),
-  selectedInitiatorApprovers: z.record(z.string(), z.array(z.number().int().positive())).optional(),
-  formFields: z.array(workflowFormFieldSchema).optional(),
-  options: workflowSimulationOptionsSchema.optional(),
-}).refine((v) => v.definitionId || v.flowData, {
-  message: 'definitionId 和 flowData 至少需要提供一个',
-});
+export const simulateWorkflowSchema = z
+  .object({
+    definitionId: z.number().int().positive().optional(),
+    flowData: workflowFlowDataSchema.nullable().optional(),
+    formData: z.record(z.string(), z.unknown()).nullable().optional(),
+    starterUserId: z.number().int().positive().optional(),
+    decisions: z.array(workflowSimulationDecisionSchema).max(200).optional(),
+    selectedInitiatorApprovers: z.record(z.string(), z.array(z.number().int().positive())).optional(),
+    formFields: z.array(workflowFormFieldSchema).optional(),
+    options: workflowSimulationOptionsSchema.optional(),
+  })
+  .refine((v) => v.definitionId || v.flowData, {
+    message: 'definitionId 和 flowData 至少需要提供一个',
+  });
 
 export type SimulateWorkflowInput = z.infer<typeof simulateWorkflowSchema>;
 
@@ -495,21 +603,24 @@ export const saveWorkflowSimulationCaseSchema = z.object({
   formData: z.record(z.string(), z.unknown()).default({}),
   decisions: z.array(workflowSimulationDecisionSchema).max(200).default([]),
   runtimeConfig: z.object({
-    now: z.number().int(), seed: z.number().int(),
+    now: z.number().int(),
+    seed: z.number().int(),
     selectedInitiatorApprovers: z.record(z.string(), z.array(z.number().int().positive())),
   }),
 });
 
 export type SaveWorkflowSimulationCaseInput = z.input<typeof saveWorkflowSimulationCaseSchema>;
 
-export const workflowHealthCheckSchema = z.object({
-  definitionId: z.number().int().positive().optional(),
-  flowData: workflowFlowDataSchema.nullable().optional(),
-  /** 设计器草稿：当前绑定表单的字段（key + 类型），用于条件/表达式字段引用与类型兼容性实时校验 */
-  formFields: z.array(z.object({ key: z.string(), type: z.string().optional() })).optional(),
-}).refine((v) => v.definitionId || v.flowData, {
-  message: 'definitionId 和 flowData 至少需要提供一个',
-});
+export const workflowHealthCheckSchema = z
+  .object({
+    definitionId: z.number().int().positive().optional(),
+    flowData: workflowFlowDataSchema.nullable().optional(),
+    /** 设计器草稿：当前绑定表单的字段（key + 类型），用于条件/表达式字段引用与类型兼容性实时校验 */
+    formFields: z.array(z.object({ key: z.string(), type: z.string().optional() })).optional(),
+  })
+  .refine((v) => v.definitionId || v.flowData, {
+    message: 'definitionId 和 flowData 至少需要提供一个',
+  });
 
 export type WorkflowHealthCheckInput = z.infer<typeof workflowHealthCheckSchema>;
 
@@ -548,7 +659,10 @@ export const workflowTaskAttachmentSchema = z.object({
 export const workflowTaskAttachmentsSchema = z.array(workflowTaskAttachmentSchema).max(20);
 
 export const approveWorkflowTaskSchema = z.object({
-  businessInput: z.record(z.string(), z.unknown()).optional().meta({ description: '业务审批动作的临时输入，由领域适配器校验；不写入实例表单或审计请求体' }),
+  businessInput: z
+    .record(z.string(), z.unknown())
+    .optional()
+    .meta({ description: '业务审批动作的临时输入，由领域适配器校验；不写入实例表单或审计请求体' }),
   comment: z.string().max(500).optional(),
   /** 手写签名（data URL，节点要求签名时必填） */
   signature: signatureInputSchema.optional(),
@@ -577,7 +691,10 @@ export const delegateWorkflowTaskSchema = z.object({
 });
 
 export const addSignWorkflowTaskSchema = z.object({
-  targetUserIds: z.array(z.number().int().positive()).min(1, '请选择加签人').refine((ids) => new Set(ids).size === ids.length, '加签人不可重复'),
+  targetUserIds: z
+    .array(z.number().int().positive())
+    .min(1, '请选择加签人')
+    .refine((ids) => new Set(ids).size === ids.length, '加签人不可重复'),
   position: z.enum(['before', 'after', 'parallel']).default('parallel'),
   /** 仅本次新增组的意见汇总方式，三个位置均生效，不覆盖节点基础策略。 */
   signMode: z.enum(['and', 'or']).default('and'),
@@ -586,7 +703,10 @@ export const addSignWorkflowTaskSchema = z.object({
 });
 
 export const reduceSignWorkflowTaskSchema = z.object({
-  targetSlotIds: z.array(z.number().int().positive()).min(1, '请选择要减签的席位').refine((ids) => new Set(ids).size === ids.length, '席位不可重复'),
+  targetSlotIds: z
+    .array(z.number().int().positive())
+    .min(1, '请选择要减签的席位')
+    .refine((ids) => new Set(ids).size === ids.length, '席位不可重复'),
   comment: z.string().max(500).optional(),
 });
 
@@ -623,7 +743,12 @@ export const updateWorkflowInstanceSchema = z.object({
   expectedRevision: z.int().min(0).optional(),
   expectedDefinitionVersion: z.int().optional(),
   expectedFormRevision: z.int().nullable().optional(),
-  draftIntent: z.object({ ccUserIds: z.array(z.int().positive()).max(50).default([]), selectedInitiatorApprovers: workflowSelectedApproversSchema.optional() }).optional(),
+  draftIntent: z
+    .object({
+      ccUserIds: z.array(z.int().positive()).max(50).default([]),
+      selectedInitiatorApprovers: workflowSelectedApproversSchema.optional(),
+    })
+    .optional(),
   title: z.string().min(1, '申请标题不能为空').max(128).optional(),
   formData: z.record(z.string(), z.unknown()).nullable().optional(),
   priority: workflowPriorityEnum.optional(),
@@ -660,11 +785,14 @@ export const importWorkflowDefinitionSchema = z.object({
   flowData: workflowFlowDataSchema.nullable(),
   formType: workflowFormTypeSchema.optional(),
   customForm: workflowCustomFormConfigSchema.nullable().optional(),
-  form: z.object({
-    name: z.string().max(128),
-    description: z.string().max(512).nullable().optional(),
-    schema: z.unknown(),
-  }).nullable().optional(),
+  form: z
+    .object({
+      name: z.string().max(128),
+      description: z.string().max(512).nullable().optional(),
+      schema: z.unknown(),
+    })
+    .nullable()
+    .optional(),
   schemaVersion: z.number().int().positive().optional(),
 });
 
@@ -859,22 +987,31 @@ export type ReplyWorkflowConsultInput = z.infer<typeof replyWorkflowConsultSchem
 export type RecallWorkflowTaskInput = z.infer<typeof recallWorkflowTaskSchema>;
 
 // ── 事件订阅 ──
-export const createWorkflowEventSubscriptionSchema = z.object({
-  name: z.string().min(1).max(64),
-  description: z.string().max(256).nullish(),
-  definitionId: z.number().int().nullish(),
-  events: z.array(z.enum(WORKFLOW_EVENT_TYPES)).min(1),
-  url: z.string().trim().min(1).refine(value => isWorkflowSubscriptionUrl(value) || isWorkflowSubscriptionRelativePath(value), '请输入 HTTP/HTTPS 地址或连接器相对路径'),
-  secret: z.string().max(256).nullish(),
-  signMode: z.enum(WORKFLOW_EVENT_SIGN_MODES).optional(),
-  headers: z.record(z.string(), z.string()).nullish(),
-  connectorId: z.number().int().positive().nullish(),
-  enabled: z.boolean().optional(),
-}).superRefine((value, ctx) => {
-  if (!isWorkflowSubscriptionUrl(value.url, value.connectorId)) {
-    ctx.addIssue({ code: 'custom', path: ['url'], message: '使用相对路径时必须选择 HTTP 或 Webhook 连接器' });
-  }
-});
+export const createWorkflowEventSubscriptionSchema = z
+  .object({
+    name: z.string().min(1).max(64),
+    description: z.string().max(256).nullish(),
+    definitionId: z.number().int().nullish(),
+    events: z.array(z.enum(WORKFLOW_EVENT_TYPES)).min(1),
+    url: z
+      .string()
+      .trim()
+      .min(1)
+      .refine(
+        (value) => isWorkflowSubscriptionUrl(value) || isWorkflowSubscriptionRelativePath(value),
+        '请输入 HTTP/HTTPS 地址或连接器相对路径',
+      ),
+    secret: z.string().max(256).nullish(),
+    signMode: z.enum(WORKFLOW_EVENT_SIGN_MODES).optional(),
+    headers: z.record(z.string(), z.string()).nullish(),
+    connectorId: z.number().int().positive().nullish(),
+    enabled: z.boolean().optional(),
+  })
+  .superRefine((value, ctx) => {
+    if (!isWorkflowSubscriptionUrl(value.url, value.connectorId)) {
+      ctx.addIssue({ code: 'custom', path: ['url'], message: '使用相对路径时必须选择 HTTP 或 Webhook 连接器' });
+    }
+  });
 
 export const updateWorkflowEventSubscriptionSchema = partialForUpdate(createWorkflowEventSubscriptionSchema);
 
@@ -896,7 +1033,10 @@ export type UpdateWorkflowEventSubscriptionInput = z.input<typeof updateWorkflow
 export type ReplayWorkflowEventDeliveriesInput = z.infer<typeof replayWorkflowEventDeliveriesSchema>;
 
 // ── 执行 Token 运维 ──
-export const workflowTokenOpSchema = z.object({ reason: z.string().trim().min(2).max(255), previewToken: z.string().min(1) });
+export const workflowTokenOpSchema = z.object({
+  reason: z.string().trim().min(2).max(255),
+  previewToken: z.string().min(1),
+});
 
 // ── 补偿工单 ──
 export const resolveWorkflowCompensationSchema = z.object({
@@ -915,7 +1055,12 @@ export const workflowEngineActionFilterSchema = z.object({
   previewToken: z.string().optional(),
   reason: z.string().trim().min(2).max(255).optional(),
   instanceId: z.number().int().positive().optional(),
-  olderThanMinutes: z.number().int().min(0).max(60 * 24 * 30).optional(),
+  olderThanMinutes: z
+    .number()
+    .int()
+    .min(0)
+    .max(60 * 24 * 30)
+    .optional(),
   limit: z.number().int().min(1).max(500).optional(),
 });
 
@@ -937,7 +1082,12 @@ export const workflowJobReplayFilterSchema = z.object({
   instanceId: z.number().int().positive().optional(),
   correlationId: z.string().trim().min(1).max(128).optional(),
   reasonKeyword: z.string().trim().min(1).max(200).optional(),
-  olderThanMinutes: z.number().int().min(0).max(60 * 24 * 30).optional(),
+  olderThanMinutes: z
+    .number()
+    .int()
+    .min(0)
+    .max(60 * 24 * 30)
+    .optional(),
 });
 
 /** 死信重放：过滤条件 + 限流（ratePerSecond 条/秒错峰）+ 单次上限 limit */

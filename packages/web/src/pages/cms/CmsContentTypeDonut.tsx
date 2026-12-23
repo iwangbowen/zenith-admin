@@ -15,25 +15,26 @@ export default function CmsContentTypeDonut({ data = [], loading }: CmsContentTy
   const palette = useChartPalette();
 
   const pieData = useMemo(
-    () => data
-      .filter((d) => d.count > 0)
-      .map((d) => ({ type: CMS_CONTENT_TYPE_LABELS[d.contentType] ?? d.contentType, count: d.count })),
+    () =>
+      data
+        .filter((d) => d.count > 0)
+        .map((d) => ({ type: CMS_CONTENT_TYPE_LABELS[d.contentType] ?? d.contentType, count: d.count })),
     [data],
   );
-  const spec = useMemo(() => makePieSpec({
-    data: pieData,
-    categoryField: 'type',
-    valueField: 'count',
-    palette,
-    valueFormatter: (v) => `${v} 篇`,
-  }), [pieData, palette]);
+  const spec = useMemo(
+    () =>
+      makePieSpec({
+        data: pieData,
+        categoryField: 'type',
+        valueField: 'count',
+        palette,
+        valueFormatter: (v) => `${v} 篇`,
+      }),
+    [pieData, palette],
+  );
 
   return (
-    <ChartCard
-      title="内容形态分布"
-      loading={loading}
-      empty={pieData.length > 0 ? null : '暂无内容'}
-    >
+    <ChartCard title="内容形态分布" loading={loading} empty={pieData.length > 0 ? null : '暂无内容'}>
       <PieChart {...spec} options={chartOptions} height={260} />
     </ChartCard>
   );

@@ -18,7 +18,8 @@ let platformAdmin = false;
 vi.mock('../../lib/tenant', () => ({
   getEffectiveTenantId: () => effectiveTenantId,
   isPlatformAdmin: () => platformAdmin,
-  tenantScope: () => (effectiveTenantId === null && platformAdmin ? undefined : { __tenantScopeFor: effectiveTenantId }),
+  tenantScope: () =>
+    effectiveTenantId === null && platformAdmin ? undefined : { __tenantScopeFor: effectiveTenantId },
 }));
 
 vi.mock('../../lib/context', () => ({
@@ -55,19 +56,34 @@ describe('queryQuality', () => {
 
   it('runs items/totalCount/totals in parallel and maps rows to the DTO shape', async () => {
     const itemRow = {
-      id: 1, tenantId: 7, statDate: '2026-01-01', eventName: 'checkout', issueType: 'missing_required',
-      count: 3, sample: { issues: [{ key: 'amount', expected: 'number', actualType: 'undefined' }] },
-      lastSeenAt: new Date('2026-01-01T00:00:00Z'), createdAt: new Date('2026-01-01T00:00:00Z'), updatedAt: new Date('2026-01-01T00:00:00Z'),
+      id: 1,
+      tenantId: 7,
+      statDate: '2026-01-01',
+      eventName: 'checkout',
+      issueType: 'missing_required',
+      count: 3,
+      sample: { issues: [{ key: 'amount', expected: 'number', actualType: 'undefined' }] },
+      lastSeenAt: new Date('2026-01-01T00:00:00Z'),
+      createdAt: new Date('2026-01-01T00:00:00Z'),
+      updatedAt: new Date('2026-01-01T00:00:00Z'),
     };
     let selectCall = 0;
     select.mockImplementation(() => {
       selectCall += 1;
       if (selectCall === 1) {
         // items query
-        return { from: () => ({ where: () => ({ orderBy: () => ({ $dynamic: () => ({ limit: () => ({ offset: async () => [itemRow] }) }) }) }) }) };
+        return {
+          from: () => ({
+            where: () => ({
+              orderBy: () => ({ $dynamic: () => ({ limit: () => ({ offset: async () => [itemRow] }) }) }),
+            }),
+          }),
+        };
       }
       // totals groupBy query
-      return { from: () => ({ where: () => ({ groupBy: async () => [{ issueType: 'missing_required', count: 3 }] }) }) };
+      return {
+        from: () => ({ where: () => ({ groupBy: async () => [{ issueType: 'missing_required', count: 3 }] }) }),
+      };
     });
     count.mockResolvedValue(1);
 
@@ -88,22 +104,51 @@ describe('listDebugEvents', () => {
 
   it('pageSize 上限由契约 analyticsDebugEventsQuery 守住（≤200），服务层按解析值原样下发 limit', async () => {
     expect(analyticsDebugEventsQuery.safeParse({ pageSize: 500 }).success).toBe(false);
-    select.mockReturnValue({ from: () => ({ where: () => ({ orderBy: () => ({ $dynamic: () => ({ limit: (n: number) => { expect(n).toBe(200); return { offset: () => Promise.resolve([]) }; } }) }) }) }) });
+    select.mockReturnValue({
+      from: () => ({
+        where: () => ({
+          orderBy: () => ({
+            $dynamic: () => ({
+              limit: (n: number) => {
+                expect(n).toBe(200);
+                return { offset: () => Promise.resolve([]) };
+              },
+            }),
+          }),
+        }),
+      }),
+    });
     count.mockResolvedValue(0);
     await listDebugEvents(analyticsDebugEventsQuery.parse({ pageSize: '200' }));
   });
 
   it('attaches deduplicated same-day issueTypes for each returned event by eventName', async () => {
     const eventRow = {
-      id: 1, eventId: 'evt-1', eventType: 'custom', eventName: 'checkout', source: 'web_admin', appId: 'admin',
-      environment: 'production', distinctId: 'u:1', memberId: null, userId: 1, pagePath: '/checkout',
-      properties: { amount: 10 }, createdAt: new Date('2026-01-01T00:00:00Z'),
+      id: 1,
+      eventId: 'evt-1',
+      eventType: 'custom',
+      eventName: 'checkout',
+      source: 'web_admin',
+      appId: 'admin',
+      environment: 'production',
+      distinctId: 'u:1',
+      memberId: null,
+      userId: 1,
+      pagePath: '/checkout',
+      properties: { amount: 10 },
+      createdAt: new Date('2026-01-01T00:00:00Z'),
     };
     let selectCall = 0;
     select.mockImplementation(() => {
       selectCall += 1;
       if (selectCall === 1) {
-        return { from: () => ({ where: () => ({ orderBy: () => ({ $dynamic: () => ({ limit: () => ({ offset: async () => [eventRow] }) }) }) }) }) };
+        return {
+          from: () => ({
+            where: () => ({
+              orderBy: () => ({ $dynamic: () => ({ limit: () => ({ offset: async () => [eventRow] }) }) }),
+            }),
+          }),
+        };
       }
       return {
         from: () => ({

@@ -8,8 +8,17 @@ import { getClientIp } from '../../lib/request-helpers';
 import { lazyService } from '../../lib/lazy-service';
 
 const { getOrderDetail } = lazyService(() => import('../../services/payment/payment.service'));
-const { getPaymentEvent, getPaymentHealth, listPaymentEventAttempts, listPaymentEvents, redispatchEvent, simulateOrderPaid } = lazyService(() => import('../../services/payment/payment-ops.service'));
-const { listPaymentExceptionActions, listPaymentExceptions, resolvePaymentException } = lazyService(() => import('../../services/payment/payment-exception.service'));
+const {
+  getPaymentEvent,
+  getPaymentHealth,
+  listPaymentEventAttempts,
+  listPaymentEvents,
+  redispatchEvent,
+  simulateOrderPaid,
+} = lazyService(() => import('../../services/payment/payment-ops.service'));
+const { listPaymentExceptionActions, listPaymentExceptions, resolvePaymentException } = lazyService(
+  () => import('../../services/payment/payment-exception.service'),
+);
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 
@@ -61,6 +70,15 @@ const exceptionActionsRoute = defineContractRoute(paymentOpsContract.exceptionAc
   handler: async (c) => c.json(okBody(await listPaymentExceptionActions(c.req.valid('param').id)), 200),
 });
 
-router.openapiRoutes([listEventsRoute, eventAttemptsRoute, healthRoute, redispatchRoute, simulateRoute, exceptionsRoute, exceptionActionsRoute, handleExceptionRoute] as const);
+router.openapiRoutes([
+  listEventsRoute,
+  eventAttemptsRoute,
+  healthRoute,
+  redispatchRoute,
+  simulateRoute,
+  exceptionsRoute,
+  exceptionActionsRoute,
+  handleExceptionRoute,
+] as const);
 
 export default router;

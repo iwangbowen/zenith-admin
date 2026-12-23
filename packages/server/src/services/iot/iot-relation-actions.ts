@@ -7,9 +7,19 @@ import type { RelationAction, ResolveRelationActions } from '../platform/relatio
 export const findAlarmRelationActions: ResolveRelationActions = async (ids, anchor, access) => {
   const actions = new Map<number, RelationAction>();
   if (await hasPermission('iot:alarm:resolve')) {
-    const rows = await access.db.select({ id: iotAlarms.id }).from(iotAlarms).innerJoin(iotDevices, eq(iotAlarms.deviceId, iotDevices.id)).where(and(
-      inArray(iotAlarms.id, ids), exactTenantCondition(iotDevices.tenantId, anchor.tenantId), inArray(iotAlarms.status, ['firing', 'acknowledged'])));
-    for (const row of rows) actions.set(row.id, { label: '处理告警', target: { type: 'iot.alarm', key: String(row.id) } });
+    const rows = await access.db
+      .select({ id: iotAlarms.id })
+      .from(iotAlarms)
+      .innerJoin(iotDevices, eq(iotAlarms.deviceId, iotDevices.id))
+      .where(
+        and(
+          inArray(iotAlarms.id, ids),
+          exactTenantCondition(iotDevices.tenantId, anchor.tenantId),
+          inArray(iotAlarms.status, ['firing', 'acknowledged']),
+        ),
+      );
+    for (const row of rows)
+      actions.set(row.id, { label: '处理告警', target: { type: 'iot.alarm', key: String(row.id) } });
   }
   return actions;
 };

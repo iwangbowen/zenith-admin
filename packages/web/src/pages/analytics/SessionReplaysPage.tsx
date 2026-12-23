@@ -5,11 +5,29 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { optionalStringField, usePageSearch } from '@/lib/page-search';
-import { Banner, Button, Checkbox, Descriptions, SideSheet, Space, TabPane, Tabs, Tag, Typography } from '@douyinfe/semi-ui';
+import {
+  Banner,
+  Button,
+  Checkbox,
+  Descriptions,
+  SideSheet,
+  Space,
+  TabPane,
+  Tabs,
+  Tag,
+  Typography,
+} from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { Download } from 'lucide-react';
 import type { ReplaySession, ReplayStatus, ReplayTriggerType } from '@zenith/shared/analytics';
-import { REPLAY_STATUS_LABELS, REPLAY_STATUS_OPTIONS, REPLAY_STATUSES, REPLAY_TRIGGER_TYPE_LABELS, REPLAY_TRIGGER_TYPE_OPTIONS, REPLAY_TRIGGER_TYPES } from '@zenith/shared/analytics';
+import {
+  REPLAY_STATUS_LABELS,
+  REPLAY_STATUS_OPTIONS,
+  REPLAY_STATUSES,
+  REPLAY_TRIGGER_TYPE_LABELS,
+  REPLAY_TRIGGER_TYPE_OPTIONS,
+  REPLAY_TRIGGER_TYPES,
+} from '@zenith/shared/analytics';
 import { enumValueOf } from '@zenith/shared/core';
 import ConfigurableTable from '@/components/ConfigurableTable';
 import ReplayPlayer from '@/components/ReplayPlayer';
@@ -23,9 +41,21 @@ import { exportReplayHtml } from '@/utils/replay-export';
 import { useListSearch } from '@/hooks/useListSearch';
 import { usePermission } from '@/hooks/usePermission';
 import { StatCard, StatGrid } from '@/components/charts/StatCard';
-import { replayKeys, useBatchDeleteReplays, useReplayDetail, useReplayList, useReplayStorageStats } from '@/hooks/queries/session-replays';
+import {
+  replayKeys,
+  useBatchDeleteReplays,
+  useReplayDetail,
+  useReplayList,
+  useReplayStorageStats,
+} from '@/hooks/queries/session-replays';
 import { formatBytes } from '@zenith/shared/core';
-import { ListSearchToolbar, confirmAndDelete, deleteAction, listTableProps, useRowSelection } from '@/components/list-page';
+import {
+  ListSearchToolbar,
+  confirmAndDelete,
+  deleteAction,
+  listTableProps,
+  useRowSelection,
+} from '@/components/list-page';
 import { BatchDeleteButton } from '@/components/toolbar-controls';
 import { useFilterQuery } from '@/hooks/useFilterQuery';
 
@@ -41,7 +71,15 @@ interface SearchParams {
   clickLabel: string;
 }
 
-const defaultSearchParams: SearchParams = { status: undefined, triggerType: undefined, source: undefined, keyword: '', hasError: false, pagePath: '', clickLabel: '' };
+const defaultSearchParams: SearchParams = {
+  status: undefined,
+  triggerType: undefined,
+  source: undefined,
+  keyword: '',
+  hasError: false,
+  pagePath: '',
+  clickLabel: '',
+};
 const STATUS_COLORS: Record<ReplayStatus, 'blue' | 'green' | 'grey'> = {
   recording: 'blue',
   completed: 'green',
@@ -73,9 +111,16 @@ export default function SessionReplaysPage() {
   const { hasPermission } = usePermission();
   const pageSearch = usePageSearch(sessionReplaysSearch);
   const {
-    page, pageSize, buildPagination,
-    draftParams, setField, bind, bindKeyword, submittedParams,
-    handleSearch, handleReset,
+    page,
+    pageSize,
+    buildPagination,
+    draftParams,
+    setField,
+    bind,
+    bindKeyword,
+    submittedParams,
+    handleSearch,
+    handleReset,
   } = useListSearch<SearchParams>({ defaults: defaultSearchParams, listKey: replayKeys.lists });
 
   const [detailId, setDetailId] = useState<string | null>(() => pageSearch.values.replay ?? null);
@@ -107,75 +152,114 @@ export default function SessionReplaysPage() {
     pageSearch.set({ replay: detailId ?? undefined }, { replace: true });
   }, [detailId, pageSearch]);
 
-  const columns: ColumnProps<ReplaySession>[] = useMemo(() => [
-    {
-      title: '触发', width: 110,
-      render: (_: unknown, r: ReplaySession) => {
-        const primary = r.triggers.find((t) => t.type === 'error') ?? r.triggers[0];
-        if (!primary) return <Tag size="small" color="grey">缓冲中</Tag>;
-        const label = REPLAY_TRIGGER_TYPE_LABELS[primary.type] ?? primary.type;
-        const color = TRIGGER_COLORS[primary.type] ?? 'grey';
-        return <Tag size="small" color={color as 'grey'}>{label}</Tag>;
+  const columns: ColumnProps<ReplaySession>[] = useMemo(
+    () => [
+      {
+        title: '触发',
+        width: 110,
+        render: (_: unknown, r: ReplaySession) => {
+          const primary = r.triggers.find((t) => t.type === 'error') ?? r.triggers[0];
+          if (!primary)
+            return (
+              <Tag size="small" color="grey">
+                缓冲中
+              </Tag>
+            );
+          const label = REPLAY_TRIGGER_TYPE_LABELS[primary.type] ?? primary.type;
+          const color = TRIGGER_COLORS[primary.type] ?? 'grey';
+          return (
+            <Tag size="small" color={color as 'grey'}>
+              {label}
+            </Tag>
+          );
+        },
       },
-    },
-    {
-      title: '入口页面', dataIndex: 'entryPageUrl', minWidth: 260, ellipsis: { showTitle: false },
-      render: (v: string | null) => v
-        ? <Text ellipsis={{ showTooltip: true }} style={{ maxWidth: '100%' }} size="small">{v.replace(/^https?:\/\/[^/]+/, '')}</Text>
-        : EMPTY_PLACEHOLDER,
-    },
-    {
-      title: '用户', width: 120,
-      render: (_: unknown, r: ReplaySession) => r.username ?? (r.memberId ? `会员#${r.memberId}` : '匿名'),
-    },
-    {
-      title: '时长', dataIndex: 'durationMs', width: 110,
-      render: (v: number) => formatDurationMs(v),
-    },
-    {
-      title: '错误', dataIndex: 'errorCount', width: 70, align: 'right',
-      render: (v: number) => v > 0 ? <Text type="danger">{v}</Text> : <Text type="quaternary">0</Text>,
-    },
-    { title: '翻页', dataIndex: 'pageCount', width: 70, align: 'right' },
-    { title: '点击', dataIndex: 'clickCount', width: 70, align: 'right' },
-    {
-      title: '体积', dataIndex: 'totalBytes', width: 110, align: 'right',
-      render: (v: number) => formatBytes(v),
-    },
-    {
-      title: '来源', dataIndex: 'source', width: 100,
-      render: (v: string) => v === 'web_member' ? '会员前台' : '管理后台',
-    },
-    {
-      title: '浏览器', width: 170,
-      render: (_: unknown, r: ReplaySession) => (
-        <Text ellipsis={{ showTooltip: true }} style={{ maxWidth: '100%' }} size="small">
-          {[r.browser, r.os].filter(Boolean).join(' / ') || EMPTY_PLACEHOLDER}
-        </Text>
-      ),
-    },
-    {
-      title: '状态', dataIndex: 'status', width: 90,
-      render: (v: ReplaySession['status']) => {
-        return <Tag size="small" color={(STATUS_COLORS[v] ?? 'grey') as 'grey'}>{REPLAY_STATUS_LABELS[v] ?? v}</Tag>;
+      {
+        title: '入口页面',
+        dataIndex: 'entryPageUrl',
+        minWidth: 260,
+        ellipsis: { showTitle: false },
+        render: (v: string | null) =>
+          v ? (
+            <Text ellipsis={{ showTooltip: true }} style={{ maxWidth: '100%' }} size="small">
+              {v.replace(/^https?:\/\/[^/]+/, '')}
+            </Text>
+          ) : (
+            EMPTY_PLACEHOLDER
+          ),
       },
-    },
-    dateTimeColumn('开始时间', 'startedAt'),
-    createOperationColumn<ReplaySession>({
-      width: 150,
-      desktopInlineKeys: ['play', 'delete'],
-      actions: (record) => [
-        { key: 'play', label: '播放', onClick: () => setDetailId(record.id) },
-        deleteAction({
-          hidden: !canManage,
-          title: '确定删除这条回放吗？',
-          content: '录像分片将一并删除，不可恢复。',
-          run: () => batchDeleteMutation.mutateAsync({ body: { ids: [record.id] } }),
-          onDeleted: () => setSelectedRowKeys((keys) => keys.filter((k) => k !== record.id)),
-        }),
-      ],
-    }),
-  ], [batchDeleteMutation, canManage, setSelectedRowKeys]);
+      {
+        title: '用户',
+        width: 120,
+        render: (_: unknown, r: ReplaySession) => r.username ?? (r.memberId ? `会员#${r.memberId}` : '匿名'),
+      },
+      {
+        title: '时长',
+        dataIndex: 'durationMs',
+        width: 110,
+        render: (v: number) => formatDurationMs(v),
+      },
+      {
+        title: '错误',
+        dataIndex: 'errorCount',
+        width: 70,
+        align: 'right',
+        render: (v: number) => (v > 0 ? <Text type="danger">{v}</Text> : <Text type="quaternary">0</Text>),
+      },
+      { title: '翻页', dataIndex: 'pageCount', width: 70, align: 'right' },
+      { title: '点击', dataIndex: 'clickCount', width: 70, align: 'right' },
+      {
+        title: '体积',
+        dataIndex: 'totalBytes',
+        width: 110,
+        align: 'right',
+        render: (v: number) => formatBytes(v),
+      },
+      {
+        title: '来源',
+        dataIndex: 'source',
+        width: 100,
+        render: (v: string) => (v === 'web_member' ? '会员前台' : '管理后台'),
+      },
+      {
+        title: '浏览器',
+        width: 170,
+        render: (_: unknown, r: ReplaySession) => (
+          <Text ellipsis={{ showTooltip: true }} style={{ maxWidth: '100%' }} size="small">
+            {[r.browser, r.os].filter(Boolean).join(' / ') || EMPTY_PLACEHOLDER}
+          </Text>
+        ),
+      },
+      {
+        title: '状态',
+        dataIndex: 'status',
+        width: 90,
+        render: (v: ReplaySession['status']) => {
+          return (
+            <Tag size="small" color={(STATUS_COLORS[v] ?? 'grey') as 'grey'}>
+              {REPLAY_STATUS_LABELS[v] ?? v}
+            </Tag>
+          );
+        },
+      },
+      dateTimeColumn('开始时间', 'startedAt'),
+      createOperationColumn<ReplaySession>({
+        width: 150,
+        desktopInlineKeys: ['play', 'delete'],
+        actions: (record) => [
+          { key: 'play', label: '播放', onClick: () => setDetailId(record.id) },
+          deleteAction({
+            hidden: !canManage,
+            title: '确定删除这条回放吗？',
+            content: '录像分片将一并删除，不可恢复。',
+            run: () => batchDeleteMutation.mutateAsync({ body: { ids: [record.id] } }),
+            onDeleted: () => setSelectedRowKeys((keys) => keys.filter((k) => k !== record.id)),
+          }),
+        ],
+      }),
+    ],
+    [batchDeleteMutation, canManage, setSelectedRowKeys],
+  );
 
   function handleBatchDelete() {
     confirmAndDelete({
@@ -190,12 +274,28 @@ export default function SessionReplaysPage() {
     <div className="page-container">
       {stats && (
         <StatGrid style={{ marginBottom: 16 }}>
-          <StatCard title="存储占用" value={formatBytes(stats.totalBytes)} sub={stats.quotaMb > 0 ? `配额 ${stats.quotaMb} MB` : '未设配额'} />
+          <StatCard
+            title="存储占用"
+            value={formatBytes(stats.totalBytes)}
+            sub={stats.quotaMb > 0 ? `配额 ${stats.quotaMb} MB` : '未设配额'}
+          />
           <StatCard
             title="配额使用率"
             value={stats.quotaMb > 0 ? `${stats.usagePercent}%` : EMPTY_PLACEHOLDER}
-            accent={stats.usagePercent >= 90 ? 'var(--semi-color-danger)' : stats.usagePercent >= 75 ? 'var(--semi-color-warning)' : undefined}
-            sub={stats.usagePercent >= 100 ? '滚动淘汰进行中（旧的无错误回放优先清退）' : stats.usagePercent >= 90 ? '接近配额，即将触发滚动淘汰' : '低于水位线'}
+            accent={
+              stats.usagePercent >= 90
+                ? 'var(--semi-color-danger)'
+                : stats.usagePercent >= 75
+                  ? 'var(--semi-color-warning)'
+                  : undefined
+            }
+            sub={
+              stats.usagePercent >= 100
+                ? '滚动淘汰进行中（旧的无错误回放优先清退）'
+                : stats.usagePercent >= 90
+                  ? '接近配额，即将触发滚动淘汰'
+                  : '低于水位线'
+            }
           />
           <StatCard title="今日新增" value={formatBytes(stats.todayBytes)} sub={`${stats.todayCount} 个会话`} />
           <StatCard title="回放总数" value={stats.totalCount} sub="按保留天数自动清理" />
@@ -204,42 +304,23 @@ export default function SessionReplaysPage() {
       <Tabs type="line" collapsible="auto" lazyRender>
         <TabPane tab="回放列表" itemKey="list">
           <ListSearchToolbar
-            keyword={(
+            keyword={
               <>
-                <KeywordInput
-                  placeholder="用户名/页面/回放 ID"
-                  {...bindKeyword('keyword')}
-                  width={200}
-                />
-                <KeywordInput
-                  placeholder="访问过的页面路径"
-                  {...bindKeyword('pagePath')}
-                  width={170}
-                />
-                <KeywordInput
-                  placeholder="点击过的内容"
-                  {...bindKeyword('clickLabel')}
-                  width={150}
-                />
+                <KeywordInput placeholder="用户名/页面/回放 ID" {...bindKeyword('keyword')} width={200} />
+                <KeywordInput placeholder="访问过的页面路径" {...bindKeyword('pagePath')} width={170} />
+                <KeywordInput placeholder="点击过的内容" {...bindKeyword('clickLabel')} width={150} />
               </>
-            )}
-            filters={(
+            }
+            filters={
               <>
-                <StatusSelect
-                  items={REPLAY_STATUS_OPTIONS}
-                  {...bind('status')}
-                />
+                <StatusSelect items={REPLAY_STATUS_OPTIONS} {...bind('status')} />
                 <FilterSelect
                   placeholder="全部触发方式"
                   items={REPLAY_TRIGGER_TYPE_OPTIONS}
                   {...bind('triggerType')}
                   width={140}
                 />
-                <FilterSelect
-                  placeholder="全部来源"
-                  items={sourceOptions}
-                  {...bind('source')}
-                />
+                <FilterSelect placeholder="全部来源" items={sourceOptions} {...bind('source')} />
                 <Checkbox
                   checked={draftParams.hasError}
                   onChange={(e) => setField('hasError')(Boolean(e.target.checked))}
@@ -247,12 +328,18 @@ export default function SessionReplaysPage() {
                   仅看有错误
                 </Checkbox>
               </>
-            )}
+            }
             onSearch={handleSearch}
             onReset={handleReset}
-            actions={selectedRowKeys.length > 0 && canManage ? (
-              <BatchDeleteButton count={selectedRowKeys.length} loading={batchDeleteMutation.isPending} onClick={handleBatchDelete} />
-            ) : null}
+            actions={
+              selectedRowKeys.length > 0 && canManage ? (
+                <BatchDeleteButton
+                  count={selectedRowKeys.length}
+                  loading={batchDeleteMutation.isPending}
+                  onClick={handleBatchDelete}
+                />
+              ) : null
+            }
           />
 
           <ConfigurableTable
@@ -295,7 +382,13 @@ export default function SessionReplaysPage() {
             <div>
               <Button
                 icon={<Download size={14} />}
-                onClick={() => void exportReplayHtml(detail.id, detail.username ?? detail.entryPageUrl ?? detail.id.slice(0, 8), detail.segments)}
+                onClick={() =>
+                  void exportReplayHtml(
+                    detail.id,
+                    detail.username ?? detail.entryPageUrl ?? detail.id.slice(0, 8),
+                    detail.segments,
+                  )
+                }
               >
                 导出 HTML（自包含，可离线播放）
               </Button>
@@ -304,7 +397,11 @@ export default function SessionReplaysPage() {
               {detail.triggers.map((t, i) => {
                 const label = REPLAY_TRIGGER_TYPE_LABELS[t.type] ?? t.type;
                 const color = TRIGGER_COLORS[t.type] ?? 'grey';
-                return <Tag key={`${t.type}-${i}`} size="small" color={color as 'grey'}>{label} · {t.at.slice(11, 19)}</Tag>;
+                return (
+                  <Tag key={`${t.type}-${i}`} size="small" color={color as 'grey'}>
+                    {label} · {t.at.slice(11, 19)}
+                  </Tag>
+                );
               })}
             </Space>
 
@@ -314,7 +411,17 @@ export default function SessionReplaysPage() {
                   本次浏览器会话共 {detail.siblings.length + 1} 段录像（旅程拼接，点击切换）
                 </Text>
                 <Space wrap>
-                  {[...detail.siblings, { id: detail.id, startedAt: detail.startedAt, durationMs: detail.durationMs, errorCount: detail.errorCount, status: detail.status, entryPageUrl: detail.entryPageUrl }]
+                  {[
+                    ...detail.siblings,
+                    {
+                      id: detail.id,
+                      startedAt: detail.startedAt,
+                      durationMs: detail.durationMs,
+                      errorCount: detail.errorCount,
+                      status: detail.status,
+                      entryPageUrl: detail.entryPageUrl,
+                    },
+                  ]
                     .sort((a, b) => a.startedAt.localeCompare(b.startedAt))
                     .map((seg, i) => (
                       <Tag
@@ -324,7 +431,8 @@ export default function SessionReplaysPage() {
                         style={seg.id === detail.id ? undefined : { cursor: 'pointer' }}
                         onClick={seg.id === detail.id ? undefined : () => setDetailId(seg.id)}
                       >
-                        片段{i + 1} · {seg.startedAt.slice(11, 19)} · {formatDurationMs(seg.durationMs)}{seg.errorCount > 0 ? ` · ${seg.errorCount} 错误` : ''}
+                        片段{i + 1} · {seg.startedAt.slice(11, 19)} · {formatDurationMs(seg.durationMs)}
+                        {seg.errorCount > 0 ? ` · ${seg.errorCount} 错误` : ''}
                       </Tag>
                     ))}
                 </Space>
@@ -332,7 +440,10 @@ export default function SessionReplaysPage() {
             )}
 
             {detail.missingSegments.length > 0 && (
-              <Banner type="warning" description={`缺少 ${detail.missingSegments.length} 个分片，可播放已接收的录像。`} />
+              <Banner
+                type="warning"
+                description={`缺少 ${detail.missingSegments.length} 个分片，可播放已接收的录像。`}
+              />
             )}
             <ReplayPlayer
               replayId={detail.id}
@@ -345,7 +456,9 @@ export default function SessionReplaysPage() {
 
             {detail.errors.length > 0 && (
               <div>
-                <Text strong style={{ display: 'block', marginBottom: 8 }}>关联错误（{detail.errors.length}）</Text>
+                <Text strong style={{ display: 'block', marginBottom: 8 }}>
+                  关联错误（{detail.errors.length}）
+                </Text>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                   {detail.errors.map((e) => (
                     <Text
@@ -360,7 +473,9 @@ export default function SessionReplaysPage() {
                     </Text>
                   ))}
                 </div>
-                <Text type="quaternary" size="small">点击错误跳转错误监控 Issue 详情</Text>
+                <Text type="quaternary" size="small">
+                  点击错误跳转错误监控 Issue 详情
+                </Text>
               </div>
             )}
             <Text type="tertiary" size="small">

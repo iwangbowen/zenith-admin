@@ -61,7 +61,13 @@ export function registerEventSubscribers(): void {
       recordBackgroundModule({ name: 'subscriber:' + step.name, critical: true, ok: true, attempts: 1 });
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      recordBackgroundModule({ name: 'subscriber:' + step.name, critical: true, ok: false, attempts: 1, error: message });
+      recordBackgroundModule({
+        name: 'subscriber:' + step.name,
+        critical: true,
+        ok: false,
+        attempts: 1,
+        error: message,
+      });
       throw new Error('事件消费者目录注册失败：' + step.name, { cause: error });
     }
   }

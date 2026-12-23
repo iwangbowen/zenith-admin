@@ -7,11 +7,23 @@ import { mapAsyncTask } from '../../lib/task-center';
 import { lazyService } from '../../lib/lazy-service';
 const { listDriveActivitiesForAdmin } = lazyService(() => import('../../services/drive/drive-activity.service'));
 const { getDriveAdminStats } = lazyService(() => import('../../services/drive/drive-admin.service'));
-const { createLegalHold, decideQuotaRequest, listLegalHolds, listQuotaRequestsForAdmin, releaseLegalHold } = lazyService(() => import('../../services/drive/drive-governance.service'));
-const { createOpenAppGrant, getOpenAppGrantBeforeAudit, listOpenAppGrants, removeOpenAppGrant } = lazyService(() => import('../../services/drive/drive-open.service'));
-const { adminRevokeDriveShareLink, getShareLinkBeforeAudit, listShareAccessLogsForAdmin, listShareLinksForAdmin } = lazyService(() => import('../../services/drive/drive-share.service'));
-const { adminUpdateDriveSpace, createDepartmentSpace, deleteDriveSpace, ensureDriveSpaceExists, listDriveSpacesForAdmin } = lazyService(() => import('../../services/drive/drive-spaces.service'));
-const { submitRecalcUsageTask, submitReindexTask } = lazyService(() => import('../../services/drive/drive-tasks.service'));
+const { createLegalHold, decideQuotaRequest, listLegalHolds, listQuotaRequestsForAdmin, releaseLegalHold } =
+  lazyService(() => import('../../services/drive/drive-governance.service'));
+const { createOpenAppGrant, getOpenAppGrantBeforeAudit, listOpenAppGrants, removeOpenAppGrant } = lazyService(
+  () => import('../../services/drive/drive-open.service'),
+);
+const { adminRevokeDriveShareLink, getShareLinkBeforeAudit, listShareAccessLogsForAdmin, listShareLinksForAdmin } =
+  lazyService(() => import('../../services/drive/drive-share.service'));
+const {
+  adminUpdateDriveSpace,
+  createDepartmentSpace,
+  deleteDriveSpace,
+  ensureDriveSpaceExists,
+  listDriveSpacesForAdmin,
+} = lazyService(() => import('../../services/drive/drive-spaces.service'));
+const { submitRecalcUsageTask, submitReindexTask } = lazyService(
+  () => import('../../services/drive/drive-tasks.service'),
+);
 const { handoffDriveSpace } = lazyService(() => import('../../services/drive/drive-handoff.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
@@ -100,7 +112,8 @@ const createLegalHoldRoute = defineContractRoute(driveAdminContract.createLegalH
 });
 
 const releaseLegalHoldRoute = defineContractRoute(driveAdminContract.releaseLegalHold, {
-  handler: async (c) => c.json(okBody(await releaseLegalHold(c.req.valid('param').id, c.req.valid('json')), '已解除法律保留'), 200),
+  handler: async (c) =>
+    c.json(okBody(await releaseLegalHold(c.req.valid('param').id, c.req.valid('json')), '已解除法律保留'), 200),
 });
 
 const quotaRequestsRoute = defineContractRoute(driveAdminContract.quotaRequests, {
@@ -110,7 +123,10 @@ const quotaRequestsRoute = defineContractRoute(driveAdminContract.quotaRequests,
 const decideQuotaRequestRoute = defineContractRoute(driveAdminContract.decideQuotaRequest, {
   handler: async (c) => {
     const body = c.req.valid('json');
-    return c.json(okBody(await decideQuotaRequest(c.req.valid('param').id, body), body.approve ? '已通过并写入配额' : '已拒绝'), 200);
+    return c.json(
+      okBody(await decideQuotaRequest(c.req.valid('param').id, body), body.approve ? '已通过并写入配额' : '已拒绝'),
+      200,
+    );
   },
 });
 
@@ -134,11 +150,25 @@ const removeOpenGrantRoute = defineContractRoute(driveAdminContract.removeOpenGr
 // 静态 /spaces/department、/spaces/recalc 先于动态 /spaces/{id}
 router.openapiRoutes([
   statsRoute,
-  spacesRoute, createDepartmentSpaceRoute, recalcRoute, updateSpaceRoute, deleteSpaceRoute, reindexRoute,
-  shareLinksRoute, revokeShareLinkRoute, shareAccessLogsRoute, activitiesRoute, handoffRoute,
-  legalHoldsRoute, createLegalHoldRoute, releaseLegalHoldRoute,
-  quotaRequestsRoute, decideQuotaRequestRoute,
-  openGrantsRoute, createOpenGrantRoute, removeOpenGrantRoute,
+  spacesRoute,
+  createDepartmentSpaceRoute,
+  recalcRoute,
+  updateSpaceRoute,
+  deleteSpaceRoute,
+  reindexRoute,
+  shareLinksRoute,
+  revokeShareLinkRoute,
+  shareAccessLogsRoute,
+  activitiesRoute,
+  handoffRoute,
+  legalHoldsRoute,
+  createLegalHoldRoute,
+  releaseLegalHoldRoute,
+  quotaRequestsRoute,
+  decideQuotaRequestRoute,
+  openGrantsRoute,
+  createOpenGrantRoute,
+  removeOpenGrantRoute,
 ] as const);
 
 export default router;

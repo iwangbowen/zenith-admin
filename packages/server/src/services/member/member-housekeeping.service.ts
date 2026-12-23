@@ -31,11 +31,7 @@ export async function expirePointBatches(): Promise<{ expired: number; skipped: 
     .selectDistinct({ memberId: memberPointBatches.memberId })
     .from(memberPointBatches)
     .innerJoin(members, eq(members.id, memberPointBatches.memberId))
-    .where(and(
-      gt(memberPointBatches.remaining, 0),
-      lte(memberPointBatches.expiresAt, now),
-      isNull(members.deletedAt),
-    ));
+    .where(and(gt(memberPointBatches.remaining, 0), lte(memberPointBatches.expiresAt, now), isNull(members.deletedAt)));
 
   let expired = 0;
   let skipped = 0;
@@ -66,27 +62,42 @@ export async function grantBirthdayGifts(): Promise<{ points: number; coupons: n
   const birthdayMembers = await db
     .select({ id: members.id })
     .from(members)
-    .where(and(eq(members.status, 'active'), isNull(members.deletedAt), isNull(members.deactivationRequestedAt), like(members.birthday, `%-${monthDay}`)));
+    .where(
+      and(
+        eq(members.status, 'active'),
+        isNull(members.deletedAt),
+        isNull(members.deactivationRequestedAt),
+        like(members.birthday, `%-${monthDay}`),
+      ),
+    );
   if (birthdayMembers.length === 0) return { points: 0, coupons: 0, skipped: 0 };
 
   // 批量预取今年已发放的会员集合，避免循环内逐会员两次存在性查询（N+1）
   const memberIds = birthdayMembers.map((m) => m.id);
   const [pointGrantedRows, couponGrantedRows] = await Promise.all([
     giftPoints > 0
-      ? db.select({ memberId: memberPointTransactions.memberId }).from(memberPointTransactions)
-        .where(and(
-          eq(memberPointTransactions.bizType, 'birthday'),
-          eq(memberPointTransactions.bizId, year),
-          inArray(memberPointTransactions.memberId, memberIds),
-        ))
+      ? db
+          .select({ memberId: memberPointTransactions.memberId })
+          .from(memberPointTransactions)
+          .where(
+            and(
+              eq(memberPointTransactions.bizType, 'birthday'),
+              eq(memberPointTransactions.bizId, year),
+              inArray(memberPointTransactions.memberId, memberIds),
+            ),
+          )
       : Promise.resolve([]),
     giftCouponId > 0
-      ? db.select({ memberId: memberCoupons.memberId }).from(memberCoupons)
-        .where(and(
-          eq(memberCoupons.sourceType, 'birthday'),
-          eq(memberCoupons.sourceId, year),
-          inArray(memberCoupons.memberId, memberIds),
-        ))
+      ? db
+          .select({ memberId: memberCoupons.memberId })
+          .from(memberCoupons)
+          .where(
+            and(
+              eq(memberCoupons.sourceType, 'birthday'),
+              eq(memberCoupons.sourceId, year),
+              inArray(memberCoupons.memberId, memberIds),
+            ),
+          )
       : Promise.resolve([]),
   ]);
   const pointGranted = new Set(pointGrantedRows.map((r) => r.memberId));

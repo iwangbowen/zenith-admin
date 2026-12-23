@@ -57,7 +57,11 @@ export const {
 } = workflowCategoryService;
 
 export async function listAllWorkflowCategories() {
-  const rows = await db.select().from(workflowCategories).where(workflowCategoryService.scope()).orderBy(asc(workflowCategories.sort), desc(workflowCategories.id));
+  const rows = await db
+    .select()
+    .from(workflowCategories)
+    .where(workflowCategoryService.scope())
+    .orderBy(asc(workflowCategories.sort), desc(workflowCategories.id));
   return rows.map(mapCategory);
 }
 

@@ -89,12 +89,21 @@ describe('computePointChange', () => {
 
 describe('getPointAccount - 下一批到期', () => {
   it('同一账户快照排除已到期额度，按期效归并并返回最近批次', async () => {
-    const query = createChain([{
-      memberId: 7, balance: 75, frozen: 0, totalEarned: 100, totalSpent: 0,
-      nextExpiry: { amount: 25, expiresAt: '2026-12-28T00:00:00+00:00' },
-    }]);
+    const query = createChain([
+      {
+        memberId: 7,
+        balance: 75,
+        frozen: 0,
+        totalEarned: 100,
+        totalSpent: 0,
+        nextExpiry: { amount: 25, expiresAt: '2026-12-28T00:00:00+00:00' },
+      },
+    ]);
     dbMock.select.mockReturnValueOnce(query);
-    await expect(getPointAccount(7)).resolves.toMatchObject({ balance: 75, nextExpiry: { amount: 25, expiresAt: expect.stringContaining('2026-12-28') } });
+    await expect(getPointAccount(7)).resolves.toMatchObject({
+      balance: 75,
+      nextExpiry: { amount: 25, expiresAt: expect.stringContaining('2026-12-28') },
+    });
 
     const projections = dbMock.select.mock.lastCall?.[0] as { balance: SQL; nextExpiry: SQL };
     const dialect = new PgDialect({ casing: 'snake_case' });
@@ -119,16 +128,30 @@ describe('changePoints - 服务端权威事件', () => {
   });
 
   it('earn 成功 → 触发 member.points.earned，properties 仅含标量字段', async () => {
-    dbMock.select.mockReturnValueOnce(createChain([member])).mockReturnValueOnce(createChain([acc]))
-      .mockReturnValueOnce(createChain([])).mockReturnValueOnce(createChain([]));
+    dbMock.select
+      .mockReturnValueOnce(createChain([member]))
+      .mockReturnValueOnce(createChain([acc]))
+      .mockReturnValueOnce(createChain([]))
+      .mockReturnValueOnce(createChain([]));
     dbMock.update.mockReturnValueOnce(createChain([{ ...acc, balance: 150, totalEarned: 150, version: 4 }]));
     const batchInsert = createChain([]);
-    dbMock.insert.mockReturnValueOnce(createChain([])).mockReturnValueOnce(createChain([{ id: 101 }])).mockReturnValueOnce(batchInsert);
+    dbMock.insert
+      .mockReturnValueOnce(createChain([]))
+      .mockReturnValueOnce(createChain([{ id: 101 }]))
+      .mockReturnValueOnce(batchInsert);
 
-    const result = await changePoints({ memberId: 7, type: 'earn', amount: 50, bizType: 'checkin', bizId: '2026-07-05' });
+    const result = await changePoints({
+      memberId: 7,
+      type: 'earn',
+      amount: 50,
+      bizType: 'checkin',
+      bizId: '2026-07-05',
+    });
 
     expect(result.balance).toBe(150);
-    expect(batchInsert.values).toHaveBeenCalledWith(expect.objectContaining({ memberId: 7, grantTransactionId: 101, remaining: 50, expiresAt: expect.any(Date) }));
+    expect(batchInsert.values).toHaveBeenCalledWith(
+      expect.objectContaining({ memberId: 7, grantTransactionId: 101, remaining: 50, expiresAt: expect.any(Date) }),
+    );
     expect(publishAnalyticsFactWithinMock).toHaveBeenCalledWith(
       db,
       expect.objectContaining({
@@ -137,16 +160,28 @@ describe('changePoints - 服务端权威事件', () => {
         tenantId: null,
         properties: { memberId: 7, amount: 50, balanceAfter: 150, bizType: 'checkin', bizId: '2026-07-05' },
       }),
-      expect.objectContaining({ type: 'member.member' }), expect.any(String),
+      expect.objectContaining({ type: 'member.member' }),
+      expect.any(String),
     );
   });
 
   it('redeem 成功 → 触发 member.points.redeemed', async () => {
-    dbMock.select.mockReturnValueOnce(createChain([member])).mockReturnValueOnce(createChain([acc]))
-      .mockReturnValueOnce(createChain([])).mockReturnValueOnce(createChain([{ id: 2, remaining: 20 }, { id: 4, remaining: 80 }]));
+    dbMock.select
+      .mockReturnValueOnce(createChain([member]))
+      .mockReturnValueOnce(createChain([acc]))
+      .mockReturnValueOnce(createChain([]))
+      .mockReturnValueOnce(
+        createChain([
+          { id: 2, remaining: 20 },
+          { id: 4, remaining: 80 },
+        ]),
+      );
     const batch1 = createChain([]);
     const batch2 = createChain([]);
-    dbMock.update.mockReturnValueOnce(batch1).mockReturnValueOnce(batch2).mockReturnValueOnce(createChain([{ ...acc, balance: 70, totalSpent: 30, version: 4 }]));
+    dbMock.update
+      .mockReturnValueOnce(batch1)
+      .mockReturnValueOnce(batch2)
+      .mockReturnValueOnce(createChain([{ ...acc, balance: 70, totalSpent: 30, version: 4 }]));
     const fact = createChain([{ id: 101 }]);
     dbMock.insert.mockReturnValueOnce(createChain([])).mockReturnValueOnce(fact);
 
@@ -154,23 +189,42 @@ describe('changePoints - 服务端权威事件', () => {
 
     expect(batch1.set).toHaveBeenCalledWith({ remaining: 0 });
     expect(batch2.set).toHaveBeenCalledWith({ remaining: 70 });
-    expect(fact.values).toHaveBeenCalledWith(expect.objectContaining({ allocations: [{ batchId: 2, amount: 20 }, { batchId: 4, amount: 10 }] }));
+    expect(fact.values).toHaveBeenCalledWith(
+      expect.objectContaining({
+        allocations: [
+          { batchId: 2, amount: 20 },
+          { batchId: 4, amount: 10 },
+        ],
+      }),
+    );
 
     expect(publishAnalyticsFactWithinMock).toHaveBeenCalledWith(
       db,
-      expect.objectContaining({ eventName: 'member.points.redeemed', properties: expect.objectContaining({ amount: -30 }) }),
-      expect.objectContaining({ type: 'member.member' }), expect.any(String),
+      expect.objectContaining({
+        eventName: 'member.points.redeemed',
+        properties: expect.objectContaining({ amount: -30 }),
+      }),
+      expect.objectContaining({ type: 'member.member' }),
+      expect.any(String),
     );
   });
 
   it('adjust 成功 → 触发 member.points.adjusted', async () => {
-    dbMock.select.mockReturnValueOnce(createChain([member])).mockReturnValueOnce(createChain([acc])).mockReturnValueOnce(createChain([]));
+    dbMock.select
+      .mockReturnValueOnce(createChain([member]))
+      .mockReturnValueOnce(createChain([acc]))
+      .mockReturnValueOnce(createChain([]));
     dbMock.update.mockReturnValueOnce(createChain([{ ...acc, balance: 120, version: 4 }]));
     dbMock.insert.mockReturnValueOnce(createChain([])).mockReturnValueOnce(createChain([{ id: 101 }]));
 
     await changePoints({ memberId: 7, type: 'adjust', amount: 20, operatorId: 1 });
 
-    expect(publishAnalyticsFactWithinMock).toHaveBeenCalledWith(db, expect.objectContaining({ eventName: 'member.points.adjusted' }), expect.anything(), '101');
+    expect(publishAnalyticsFactWithinMock).toHaveBeenCalledWith(
+      db,
+      expect.objectContaining({ eventName: 'member.points.adjusted' }),
+      expect.anything(),
+      '101',
+    );
   });
 
   it('账户不存在（404）→ 不触发事件', async () => {
@@ -180,14 +234,20 @@ describe('changePoints - 服务端权威事件', () => {
   });
 
   it('余额不足透支（400）→ 不触发事件', async () => {
-    dbMock.select.mockReturnValueOnce(createChain([member])).mockReturnValueOnce(createChain([{ ...acc, balance: 5 }])).mockReturnValueOnce(createChain([]));
+    dbMock.select
+      .mockReturnValueOnce(createChain([member]))
+      .mockReturnValueOnce(createChain([{ ...acc, balance: 5 }]))
+      .mockReturnValueOnce(createChain([]));
     await expect(changePoints({ memberId: 7, type: 'redeem', amount: -10 })).rejects.toMatchObject({ status: 400 });
     expect(publishAnalyticsFactWithinMock).not.toHaveBeenCalled();
   });
 
   it('重复来源返回当前账户并且不再次发放，金额变化返回冲突', async () => {
     for (const amount of [50, 51]) {
-      dbMock.select.mockReturnValueOnce(createChain([member])).mockReturnValueOnce(createChain([acc])).mockReturnValueOnce(createChain([{ amount: 50 }]));
+      dbMock.select
+        .mockReturnValueOnce(createChain([member]))
+        .mockReturnValueOnce(createChain([acc]))
+        .mockReturnValueOnce(createChain([{ amount: 50 }]));
       const request = changePoints({ memberId: 7, type: 'earn', amount, bizType: 'checkin', bizId: '2026-07-05' });
       if (amount === 50) await expect(request).resolves.toEqual(acc);
       else await expect(request).rejects.toMatchObject({ status: 409 });
@@ -199,7 +259,9 @@ describe('changePoints - 服务端权威事件', () => {
   it('到期只扣除过期批次的剩余数量，重试无重复流水', async () => {
     const expiredBatch = { id: 12, remaining: 25 };
     const fact = createChain([{ id: 101 }]);
-    dbMock.select.mockReturnValueOnce(createChain([member])).mockReturnValueOnce(createChain([acc]))
+    dbMock.select
+      .mockReturnValueOnce(createChain([member]))
+      .mockReturnValueOnce(createChain([acc]))
       .mockReturnValueOnce(createChain([expiredBatch]));
     const clearBatch = createChain([]);
     dbMock.update.mockReturnValueOnce(clearBatch).mockReturnValueOnce(createChain([{ ...acc, balance: 75 }]));
@@ -208,11 +270,19 @@ describe('changePoints - 服务端权威事件', () => {
 
     await expect(expireMemberPointBatches(7, now)).resolves.toBe(1);
     expect(clearBatch.set).toHaveBeenCalledWith({ remaining: 0 });
-    expect(fact.values).toHaveBeenCalledWith(expect.objectContaining({
-      type: 'expire', amount: -25, balanceAfter: 75, bizId: '12', allocations: [{ batchId: 12, amount: 25 }],
-    }));
+    expect(fact.values).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'expire',
+        amount: -25,
+        balanceAfter: 75,
+        bizId: '12',
+        allocations: [{ batchId: 12, amount: 25 }],
+      }),
+    );
 
-    dbMock.select.mockReturnValueOnce(createChain([member])).mockReturnValueOnce(createChain([{ ...acc, balance: 75 }]))
+    dbMock.select
+      .mockReturnValueOnce(createChain([member]))
+      .mockReturnValueOnce(createChain([{ ...acc, balance: 75 }]))
       .mockReturnValueOnce(createChain([]));
     await expect(expireMemberPointBatches(7, now)).resolves.toBe(0);
     expect(publishAnalyticsFactWithinMock).toHaveBeenCalledTimes(1);

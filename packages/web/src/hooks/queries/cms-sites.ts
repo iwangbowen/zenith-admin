@@ -57,14 +57,16 @@ export const cmsSiteKeys = {
   themes: (siteId?: number) => contractKey(cmsSiteContract.themes, { query: { siteId } }),
   themeTemplates: (code: string | undefined, siteId?: number) =>
     contractKey(cmsSiteContract.themeTemplates, { params: { code: code ?? '' }, query: { siteId } }),
-  themeSettingsSchema: (code: string | undefined) => contractKey(cmsSiteContract.themeSettingsSchema, { params: { code: code ?? '' } }),
+  themeSettingsSchema: (code: string | undefined) =>
+    contractKey(cmsSiteContract.themeSettingsSchema, { params: { code: code ?? '' } }),
   templateHealth: (id: number | undefined, theme: string | undefined) =>
     contractKey(cmsSiteContract.templateHealth, { params: { id: id ?? 0 }, query: { theme } }),
   users: (siteId: number | undefined) => contractKey(cmsSiteContract.users, { params: { id: siteId ?? 0 } }),
   /** 站群层级视图：受权站点树 / 继承链 / 有效配置 */
   tree: (params: CmsSiteTreeParams) => contractKey(cmsSiteContract.tree, { query: params }),
   chain: (siteId: number | undefined) => contractKey(cmsSiteContract.inheritanceChain, { params: { id: siteId ?? 0 } }),
-  effective: (siteId: number | undefined) => contractKey(cmsSiteContract.effectiveConfig, { params: { id: siteId ?? 0 } }),
+  effective: (siteId: number | undefined) =>
+    contractKey(cmsSiteContract.effectiveConfig, { params: { id: siteId ?? 0 } }),
   /** 全部层级视图的公共前缀（tree / chain / effective 都以各自操作名为第二段，故逐个列出） */
   hierarchy: [
     contractKey(cmsSiteContract.tree),
@@ -92,44 +94,59 @@ export function useCmsThemes(siteId?: number) {
 
 /** 模板清单的下拉标签带上解析来源（主题内置 / 站点覆盖 / 父站继承）——纯展示派生，用 select 完成 */
 function annotateTemplateSources(catalog: CmsThemeTemplateManifest): CmsThemeTemplateManifest {
-  const annotate = (items: CmsThemeTemplateManifest['list']) => items.map((item) => ({
-    ...item,
-    label: item.source
-      ? `${item.label} · ${CMS_TEMPLATE_RESOLUTION_SOURCE_LABELS[item.source]}`
-      : item.label,
-  }));
+  const annotate = (items: CmsThemeTemplateManifest['list']) =>
+    items.map((item) => ({
+      ...item,
+      label: item.source ? `${item.label} · ${CMS_TEMPLATE_RESOLUTION_SOURCE_LABELS[item.source]}` : item.label,
+    }));
   return { list: annotate(catalog.list), detail: annotate(catalog.detail) };
 }
 
 /** 主题可选模板清单（站点默认模板 / 栏目 / 内容模板下拉） */
 export function useCmsThemeTemplates(themeCode: string | undefined, siteId?: number) {
-  return useApiQuery(cmsSiteContract.themeTemplates, { params: { code: themeCode ?? '' }, query: { siteId } }, {
-    enabled: !!themeCode,
-    staleTime: LOOKUP_STALE_TIME,
-    select: annotateTemplateSources,
-  });
+  return useApiQuery(
+    cmsSiteContract.themeTemplates,
+    { params: { code: themeCode ?? '' }, query: { siteId } },
+    {
+      enabled: !!themeCode,
+      staleTime: LOOKUP_STALE_TIME,
+      select: annotateTemplateSources,
+    },
+  );
 }
 
 /** 主题参数声明（后台主题参数面板动态表单） */
 export function useCmsThemeSettingsSchema(themeCode: string | undefined) {
-  return useApiQuery(cmsSiteContract.themeSettingsSchema, { params: { code: themeCode ?? '' } }, {
-    enabled: !!themeCode,
-    staleTime: LOOKUP_STALE_TIME,
-  });
+  return useApiQuery(
+    cmsSiteContract.themeSettingsSchema,
+    { params: { code: themeCode ?? '' } },
+    {
+      enabled: !!themeCode,
+      staleTime: LOOKUP_STALE_TIME,
+    },
+  );
 }
 
 /** 站点模板健康检查（失效模板引用扫描；theme 传目标主题可做切换前预检） */
 export function useCmsSiteTemplateHealth(siteId: number | undefined, theme: string | undefined, enabled = true) {
-  return useApiQuery(cmsSiteContract.templateHealth, { params: { id: siteId ?? 0 }, query: { theme } }, {
-    enabled: enabled && siteId !== undefined,
-  });
+  return useApiQuery(
+    cmsSiteContract.templateHealth,
+    { params: { id: siteId ?? 0 }, query: { theme } },
+    {
+      enabled: enabled && siteId !== undefined,
+    },
+  );
 }
 
 // ─── 站点授权用户 ─────────────────────────────────────────────────────────────
 export function useCmsSiteUsers(siteId: number | undefined, enabled = true) {
-  return useApiQuery(cmsSiteContract.users, { params: { id: siteId ?? 0 } }, {
-    enabled: enabled && siteId !== undefined,
-  });
+  return useApiQuery(
+    cmsSiteContract.users,
+    { params: { id: siteId ?? 0 } },
+    {
+      enabled: enabled && siteId !== undefined,
+    },
+  );
 }
 
 /** 只改该站点的授权用户名单；站点本身、站点下拉源与主题元数据均不受影响 */
@@ -157,9 +174,13 @@ export function useEnableSiteAnalytics() {
 
 // ─── 开放应用授权（Headless 写入的 fail-closed 边界）───────────────────────────
 export function useCmsOpenGrants(siteId: number | undefined, enabled = true) {
-  return useApiQuery(cmsSiteContract.openGrants, { params: { id: siteId ?? 0 } }, {
-    enabled: enabled && siteId !== undefined,
-  });
+  return useApiQuery(
+    cmsSiteContract.openGrants,
+    { params: { id: siteId ?? 0 } },
+    {
+      enabled: enabled && siteId !== undefined,
+    },
+  );
 }
 
 export function useSaveCmsOpenGrant() {
@@ -185,15 +206,23 @@ export function useCmsSiteTree(params: CmsSiteTreeParams, enabled = true) {
 }
 
 export function useCmsSiteInheritanceChain(siteId: number | undefined, enabled = true) {
-  return useApiQuery(cmsSiteContract.inheritanceChain, { params: { id: siteId ?? 0 } }, {
-    enabled: enabled && siteId !== undefined,
-  });
+  return useApiQuery(
+    cmsSiteContract.inheritanceChain,
+    { params: { id: siteId ?? 0 } },
+    {
+      enabled: enabled && siteId !== undefined,
+    },
+  );
 }
 
 export function useCmsSiteEffectiveConfig(siteId: number | undefined, enabled = true) {
-  return useApiQuery(cmsSiteContract.effectiveConfig, { params: { id: siteId ?? 0 } }, {
-    enabled: enabled && siteId !== undefined,
-  });
+  return useApiQuery(
+    cmsSiteContract.effectiveConfig,
+    { params: { id: siteId ?? 0 } },
+    {
+      enabled: enabled && siteId !== undefined,
+    },
+  );
 }
 
 /**
@@ -270,4 +299,6 @@ export function useImportCmsSite() {
 }
 
 /** Blueprint uses the same atomic site graph importer, including all dependent lookup invalidations. */
-export function useCreateCmsSiteFromBlueprint() { return useApiMutation(cmsSiteContract.fromBlueprint, { invalidate: invalidateAfterCmsSiteImport }); }
+export function useCreateCmsSiteFromBlueprint() {
+  return useApiMutation(cmsSiteContract.fromBlueprint, { invalidate: invalidateAfterCmsSiteImport });
+}

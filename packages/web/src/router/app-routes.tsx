@@ -8,12 +8,7 @@ import {
 } from '@tanstack/react-router';
 import { RouterDevtoolsHost } from '@/components/RouterDevtools';
 import { queryClient } from '@/lib/query';
-import {
-  getAppBasepath,
-  getAppHistory,
-  parseFlatSearch,
-  stringifyFlatSearch,
-} from '@/lib/router-core';
+import { getAppBasepath, getAppHistory, parseFlatSearch, stringifyFlatSearch } from '@/lib/router-core';
 import type { AppRouterContext } from './app-shell-context';
 import AdminContextRoutePage from './admin-context-route';
 import { createAdminContextRouteGuard } from './admin-context-guard';

@@ -13,7 +13,14 @@ import {
 import { mock } from '@/mocks/utils/contract';
 import { requireItem, updateItem } from '@/mocks/utils/crud';
 import { badRequest, nextIdFrom } from '@/mocks/utils/handlers';
-import { mockCheckinRules, mockCheckinStatus, mockMemberCheckins, mockCheckinSettings, mockCheckinMilestones, buildMilestoneStatus } from '../data/checkin';
+import {
+  mockCheckinRules,
+  mockCheckinStatus,
+  mockMemberCheckins,
+  mockCheckinSettings,
+  mockCheckinMilestones,
+  buildMilestoneStatus,
+} from '../data/checkin';
 import { mockCoupons } from '../data/members';
 import { mockDate, mockDateTime } from '../utils/date';
 
@@ -66,7 +73,11 @@ export const checkinHandlers = [
     return ok(created, '创建成功');
   }),
   mock(checkinRuleContract.update, ({ params, body, ok }) => {
-    const target = updateItem(rules, params.id, body, { notFoundMessage: '签到规则不存在', now: mockDateTime, init: { status: 404 } });
+    const target = updateItem(rules, params.id, body, {
+      notFoundMessage: '签到规则不存在',
+      now: mockDateTime,
+      init: { status: 404 },
+    });
     return ok(target, '更新成功');
   }),
   mock(checkinRuleContract.remove, ({ params, ok }) => {
@@ -77,7 +88,9 @@ export const checkinHandlers = [
 
   // ── 管理端签到记录 / 日历 ────────────────────────────────────────
   mock(memberCheckinContract.list, ({ query, ok, paginate }) => {
-    const filtered = memberCheckins.filter((item) => matchesKeyword(item, query.memberKeyword) && inDateRange(item, query.dateStart, query.dateEnd));
+    const filtered = memberCheckins.filter(
+      (item) => matchesKeyword(item, query.memberKeyword) && inDateRange(item, query.dateStart, query.dateEnd),
+    );
     const sortBy = query.sortBy;
     if (sortBy) {
       const direction = query.sortOrder === 'asc' ? 1 : -1;
@@ -153,7 +166,9 @@ export const checkinHandlers = [
   }),
 
   // ── 签到里程碑 ────────────────────────────────────────────────
-  mock(checkinMilestoneContract.list, ({ ok }) => ok([...milestones].sort((a, b) => a.cumulativeDays - b.cumulativeDays))),
+  mock(checkinMilestoneContract.list, ({ ok }) =>
+    ok([...milestones].sort((a, b) => a.cumulativeDays - b.cumulativeDays)),
+  ),
   mock(checkinMilestoneContract.create, ({ body, ok }) => {
     const created: CheckinMilestone = {
       id: nextIdFrom(milestones),
@@ -204,13 +219,16 @@ export const checkinHandlers = [
       createdAt: mockDateTime(),
     };
     memberCheckins.unshift(created);
-    return ok({
-      checkinDate: body.date,
-      pointsAwarded: created.pointsAwarded,
-      experienceAwarded: created.experienceAwarded,
-      costPoints: 0,
-      consecutiveDays: 1,
-    }, '补签成功');
+    return ok(
+      {
+        checkinDate: body.date,
+        pointsAwarded: created.pointsAwarded,
+        experienceAwarded: created.experienceAwarded,
+        costPoints: 0,
+        consecutiveDays: 1,
+      },
+      '补签成功',
+    );
   }),
 
   // ── 会员自助补签（C 端）───────────────────────────────────────
@@ -232,12 +250,15 @@ export const checkinHandlers = [
       remark: null,
       createdAt: mockDateTime(),
     });
-    return ok({
-      checkinDate: body.date,
-      pointsAwarded: reward?.points ?? 0,
-      experienceAwarded: reward?.experience ?? 0,
-      costPoints: settings.makeupCostPoints,
-      consecutiveDays: 1,
-    }, '补签成功');
+    return ok(
+      {
+        checkinDate: body.date,
+        pointsAwarded: reward?.points ?? 0,
+        experienceAwarded: reward?.experience ?? 0,
+        costPoints: settings.makeupCostPoints,
+        consecutiveDays: 1,
+      },
+      '补签成功',
+    );
   }),
 ];

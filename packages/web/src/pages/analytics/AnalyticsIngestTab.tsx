@@ -107,14 +107,29 @@ export default function AnalyticsIngestTab({ canReadDetail }: Readonly<{ canRead
       title: '环境',
       dataIndex: 'environment',
       width: 110,
-      render: (value: AnalyticsEnvironment) => ANALYTICS_ENVIRONMENT_OPTIONS.find((item) => item.value === value)?.label ?? value,
+      render: (value: AnalyticsEnvironment) =>
+        ANALYTICS_ENVIRONMENT_OPTIONS.find((item) => item.value === value)?.label ?? value,
     },
-    { title: '来源', dataIndex: 'source', width: 110, render: (value: keyof typeof ANALYTICS_EVENT_SOURCE_LABELS) => ANALYTICS_EVENT_SOURCE_LABELS[value] },
+    {
+      title: '来源',
+      dataIndex: 'source',
+      width: 110,
+      render: (value: keyof typeof ANALYTICS_EVENT_SOURCE_LABELS) => ANALYTICS_EVENT_SOURCE_LABELS[value],
+    },
     {
       title: '流量',
       dataIndex: 'isTest',
       width: 90,
-      render: (value: boolean) => value ? <Tag color="violet" size="small">测试</Tag> : <Tag color="green" size="small">真实</Tag>,
+      render: (value: boolean) =>
+        value ? (
+          <Tag color="violet" size="small">
+            测试
+          </Tag>
+        ) : (
+          <Tag color="green" size="small">
+            真实
+          </Tag>
+        ),
     },
     { title: '接收', dataIndex: 'received', width: 90 },
     { title: '入库', dataIndex: 'inserted', width: 90 },
@@ -124,7 +139,7 @@ export default function AnalyticsIngestTab({ canReadDetail }: Readonly<{ canRead
       title: '平均延迟',
       dataIndex: 'avgLatencyMs',
       width: 110,
-      render: (value: number | null) => value == null ? EMPTY_PLACEHOLDER : formatDurationMs(value),
+      render: (value: number | null) => (value == null ? EMPTY_PLACEHOLDER : formatDurationMs(value)),
     },
   ];
 
@@ -135,7 +150,8 @@ export default function AnalyticsIngestTab({ canReadDetail }: Readonly<{ canRead
       title: '环境',
       dataIndex: 'environment',
       width: 110,
-      render: (value: AnalyticsEnvironment) => ANALYTICS_ENVIRONMENT_OPTIONS.find((item) => item.value === value)?.label ?? value,
+      render: (value: AnalyticsEnvironment) =>
+        ANALYTICS_ENVIRONMENT_OPTIONS.find((item) => item.value === value)?.label ?? value,
     },
     { title: '接收', dataIndex: 'received', width: 90 },
     { title: '入库', dataIndex: 'inserted', width: 90 },
@@ -147,7 +163,7 @@ export default function AnalyticsIngestTab({ canReadDetail }: Readonly<{ canRead
       title: '平均延迟',
       dataIndex: 'avgLatencyMs',
       width: 110,
-      render: (value: number | null) => value == null ? EMPTY_PLACEHOLDER : formatDurationMs(value),
+      render: (value: number | null) => (value == null ? EMPTY_PLACEHOLDER : formatDurationMs(value)),
     },
     dateTimeColumn('最后上报', 'lastReceivedAt'),
   ];
@@ -158,18 +174,40 @@ export default function AnalyticsIngestTab({ canReadDetail }: Readonly<{ canRead
       title: '结果',
       dataIndex: 'status',
       width: 90,
-      render: (value: AnalyticsIngestReceiptStatus) => <Tag color={RECEIPT_STATUS_COLORS[value]} size="small">{ANALYTICS_INGEST_RECEIPT_STATUS_LABELS[value]}</Tag>,
+      render: (value: AnalyticsIngestReceiptStatus) => (
+        <Tag color={RECEIPT_STATUS_COLORS[value]} size="small">
+          {ANALYTICS_INGEST_RECEIPT_STATUS_LABELS[value]}
+        </Tag>
+      ),
     },
     { title: '原因', dataIndex: 'reason', width: 190, render: (value: string | null) => reasonLabel(value) },
-    { title: '事件名', dataIndex: 'eventName', width: 170, render: (value: string | null) => value ?? EMPTY_PLACEHOLDER },
+    {
+      title: '事件名',
+      dataIndex: 'eventName',
+      width: 170,
+      render: (value: string | null) => value ?? EMPTY_PLACEHOLDER,
+    },
     { title: '应用', dataIndex: 'appId', width: 110, render: renderEllipsis },
-    { title: '环境', dataIndex: 'environment', width: 100, render: (value: AnalyticsEnvironment) => ANALYTICS_ENVIRONMENT_OPTIONS.find((item) => item.value === value)?.label ?? value },
+    {
+      title: '环境',
+      dataIndex: 'environment',
+      width: 100,
+      render: (value: AnalyticsEnvironment) =>
+        ANALYTICS_ENVIRONMENT_OPTIONS.find((item) => item.value === value)?.label ?? value,
+    },
     { title: '尝试', dataIndex: 'attempts', width: 80 },
     {
       title: '流量',
       dataIndex: 'isTest',
       width: 80,
-      render: (value: boolean) => value ? <Tag color="violet" size="small">测试</Tag> : EMPTY_PLACEHOLDER,
+      render: (value: boolean) =>
+        value ? (
+          <Tag color="violet" size="small">
+            测试
+          </Tag>
+        ) : (
+          EMPTY_PLACEHOLDER
+        ),
     },
     {
       title: '',
@@ -206,7 +244,7 @@ export default function AnalyticsIngestTab({ canReadDetail }: Readonly<{ canRead
   return (
     <div>
       <SearchToolbar
-        primary={(
+        primary={
           <>
             <FilterSelect
               items={DAY_OPTIONS}
@@ -221,41 +259,54 @@ export default function AnalyticsIngestTab({ canReadDetail }: Readonly<{ canRead
             />
             <SearchButton onClick={apply} />
           </>
-        )}
-        filters={(
+        }
+        filters={
           <>
             <FilterSelect
               items={ANALYTICS_ENVIRONMENT_OPTIONS}
               value={draft.environment}
-              onChange={(value) => setDraft((prev) => ({ ...prev, environment: value as AnalyticsEnvironment | undefined }))}
+              onChange={(value) =>
+                setDraft((prev) => ({ ...prev, environment: value as AnalyticsEnvironment | undefined }))
+              }
               placeholder="全部环境"
             />
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-              <Switch checked={draft.includeTest} onChange={(checked) => setDraft((prev) => ({ ...prev, includeTest: checked }))} />
+              <Switch
+                checked={draft.includeTest}
+                onChange={(checked) => setDraft((prev) => ({ ...prev, includeTest: checked }))}
+              />
               <Typography.Text>包含测试流量</Typography.Text>
             </span>
           </>
-        )}
+        }
         actions={<ResetButton onClick={reset} />}
         onFilterApply={apply}
         onFilterReset={reset}
       />
 
-      {diagnostics.isLoading ? <StatGridSkeleton count={6} /> : (
-      <StatGrid>
-        <StatCard title="接收事件" value={summary?.received ?? 0} />
-        <StatCard title="实际入库" value={summary?.inserted ?? 0} />
-        <StatCard title="重复" value={summary?.duplicate ?? 0} sub={`占比 ${summary?.duplicateRate ?? 0}%`} />
-        <StatCard title="拒收" value={summary?.rejected ?? 0} sub={`占比 ${summary?.rejectionRate ?? 0}%`} />
-        <StatCard title="平均延迟" value={summary?.avgLatencyMs == null ? EMPTY_PLACEHOLDER : formatDurationMs(summary.avgLatencyMs)} sub={summary?.maxLatencyMs == null ? undefined : `最大 ${formatDurationMs(summary.maxLatencyMs)}`} />
-        <StatCard title="最后上报" value={summary?.lastReceivedAt ?? EMPTY_PLACEHOLDER} />
-      </StatGrid>
+      {diagnostics.isLoading ? (
+        <StatGridSkeleton count={6} />
+      ) : (
+        <StatGrid>
+          <StatCard title="接收事件" value={summary?.received ?? 0} />
+          <StatCard title="实际入库" value={summary?.inserted ?? 0} />
+          <StatCard title="重复" value={summary?.duplicate ?? 0} sub={`占比 ${summary?.duplicateRate ?? 0}%`} />
+          <StatCard title="拒收" value={summary?.rejected ?? 0} sub={`占比 ${summary?.rejectionRate ?? 0}%`} />
+          <StatCard
+            title="平均延迟"
+            value={summary?.avgLatencyMs == null ? EMPTY_PLACEHOLDER : formatDurationMs(summary.avgLatencyMs)}
+            sub={summary?.maxLatencyMs == null ? undefined : `最大 ${formatDurationMs(summary.maxLatencyMs)}`}
+          />
+          <StatCard title="最后上报" value={summary?.lastReceivedAt ?? EMPTY_PLACEHOLDER} />
+        </StatGrid>
       )}
 
-      <Typography.Title heading={6} style={{ margin: '20px 0 8px' }}>按站点 / 应用 / 环境</Typography.Title>
+      <Typography.Title heading={6} style={{ margin: '20px 0 8px' }}>
+        按站点 / 应用 / 环境
+      </Typography.Title>
       <ConfigurableTable
         bordered
-        rowKey={(record) => record ? `${record.siteId ?? 'none'}-${record.appId}-${record.environment}` : ''}
+        rowKey={(record) => (record ? `${record.siteId ?? 'none'}-${record.appId}-${record.environment}` : '')}
         loading={diagnostics.isFetching}
         columns={breakdownColumns}
         dataSource={breakdown}
@@ -265,10 +316,16 @@ export default function AnalyticsIngestTab({ canReadDetail }: Readonly<{ canRead
         empty="所选区间暂无采集数据"
       />
 
-      <Typography.Title heading={6} style={{ margin: '20px 0 8px' }}>每日明细</Typography.Title>
+      <Typography.Title heading={6} style={{ margin: '20px 0 8px' }}>
+        每日明细
+      </Typography.Title>
       <ConfigurableTable
         bordered
-        rowKey={(record) => record ? `${record.statDate}-${record.siteId ?? 'none'}-${record.appId}-${record.environment}-${record.source}-${record.isTest ? 1 : 0}` : ''}
+        rowKey={(record) =>
+          record
+            ? `${record.statDate}-${record.siteId ?? 'none'}-${record.appId}-${record.environment}-${record.source}-${record.isTest ? 1 : 0}`
+            : ''
+        }
         loading={diagnostics.isFetching}
         columns={seriesColumns}
         dataSource={series}
@@ -279,8 +336,12 @@ export default function AnalyticsIngestTab({ canReadDetail }: Readonly<{ canRead
         scroll={{ y: 360 }}
       />
 
-      <Typography.Title heading={6} style={{ margin: '20px 0 8px' }}>拒收原因</Typography.Title>
-      {rejections.length === 0 ? <Empty description="所选区间暂无拒收" /> : (
+      <Typography.Title heading={6} style={{ margin: '20px 0 8px' }}>
+        拒收原因
+      </Typography.Title>
+      {rejections.length === 0 ? (
+        <Empty description="所选区间暂无拒收" />
+      ) : (
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 20 }}>
           {rejections.map((item) => (
             <Tag key={item.reason} color="red" size="large">
@@ -290,44 +351,44 @@ export default function AnalyticsIngestTab({ canReadDetail }: Readonly<{ canRead
         </div>
       )}
 
-      <Typography.Title heading={6} style={{ margin: '20px 0 8px' }}>未入库回执</Typography.Title>
+      <Typography.Title heading={6} style={{ margin: '20px 0 8px' }}>
+        未入库回执
+      </Typography.Title>
       {canReadDetail && (
         <>
-      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginBottom: 12 }}>
-        <FilterSelect
-          items={ANALYTICS_INGEST_RECEIPT_STATUS_OPTIONS}
-          {...receipts.bind('status')}
-          placeholder="全部结果"
-        />
-        <KeywordInput
-          placeholder="拒收原因"
-          {...receipts.bindKeyword('reason')}
-          onSearch={receipts.handleSearch}
-        />
-        <SearchButton onClick={receipts.handleSearch} />
-        <ResetButton onClick={receipts.handleReset} />
-        <span style={{ flex: 1 }} />
-        <Input
-          placeholder="按 eventId 查链路"
-          value={lookupInput}
-          onChange={setLookupInput}
-          style={{ width: 320 }}
-          onEnterPress={openLookup}
-        />
-        <Button onClick={openLookup} disabled={!lookupInput.trim()}>查询</Button>
-      </div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginBottom: 12 }}>
+            <FilterSelect
+              items={ANALYTICS_INGEST_RECEIPT_STATUS_OPTIONS}
+              {...receipts.bind('status')}
+              placeholder="全部结果"
+            />
+            <KeywordInput placeholder="拒收原因" {...receipts.bindKeyword('reason')} onSearch={receipts.handleSearch} />
+            <SearchButton onClick={receipts.handleSearch} />
+            <ResetButton onClick={receipts.handleReset} />
+            <span style={{ flex: 1 }} />
+            <Input
+              placeholder="按 eventId 查链路"
+              value={lookupInput}
+              onChange={setLookupInput}
+              style={{ width: 320 }}
+              onEnterPress={openLookup}
+            />
+            <Button onClick={openLookup} disabled={!lookupInput.trim()}>
+              查询
+            </Button>
+          </div>
 
-      <ConfigurableTable
-        bordered
-        rowKey="id"
-        loading={receiptQuery.isFetching}
-        columns={receiptColumns}
-        dataSource={receiptItems}
-        onRefresh={() => void receiptQuery.refetch()}
-        refreshLoading={receiptQuery.isFetching}
-        pagination={receipts.buildPagination(receiptTotal)}
-        empty="暂无未入库回执"
-      />
+          <ConfigurableTable
+            bordered
+            rowKey="id"
+            loading={receiptQuery.isFetching}
+            columns={receiptColumns}
+            dataSource={receiptItems}
+            onRefresh={() => void receiptQuery.refetch()}
+            refreshLoading={receiptQuery.isFetching}
+            pagination={receipts.buildPagination(receiptTotal)}
+            empty="暂无未入库回执"
+          />
         </>
       )}
 
@@ -345,16 +406,32 @@ export default function AnalyticsIngestTab({ canReadDetail }: Readonly<{ canRead
               column={1}
               data={[
                 { key: 'Event ID', value: lookupData.eventId },
-                { key: '接收结果', value: lookupData.status === 'accepted' ? '已入库' : lookupData.status === 'duplicate' ? '重复（已去重）' : '拒收' },
+                {
+                  key: '接收结果',
+                  value:
+                    lookupData.status === 'accepted'
+                      ? '已入库'
+                      : lookupData.status === 'duplicate'
+                        ? '重复（已去重）'
+                        : '拒收',
+                },
                 { key: '原因', value: reasonLabel(lookupData.reason) },
                 { key: '事件名', value: lookupData.eventName ?? EMPTY_PLACEHOLDER },
                 { key: '应用', value: lookupData.appId },
-                { key: '环境', value: ANALYTICS_ENVIRONMENT_OPTIONS.find((item) => item.value === lookupData.environment)?.label ?? lookupData.environment },
+                {
+                  key: '环境',
+                  value:
+                    ANALYTICS_ENVIRONMENT_OPTIONS.find((item) => item.value === lookupData.environment)?.label ??
+                    lookupData.environment,
+                },
                 { key: '来源', value: ANALYTICS_EVENT_SOURCE_LABELS[lookupData.source] },
                 { key: '测试流量', value: lookupData.isTest ? '是' : '否' },
                 { key: '服务端接收', value: lookupData.receivedAt },
                 { key: '客户端时间', value: lookupData.clientTimestamp ?? EMPTY_PLACEHOLDER },
-                { key: '接收延迟', value: lookupData.latencyMs == null ? EMPTY_PLACEHOLDER : formatDurationMs(lookupData.latencyMs) },
+                {
+                  key: '接收延迟',
+                  value: lookupData.latencyMs == null ? EMPTY_PLACEHOLDER : formatDurationMs(lookupData.latencyMs),
+                },
                 { key: '上报次数', value: String(lookupData.attempts) },
               ]}
             />

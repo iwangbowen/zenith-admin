@@ -1,18 +1,34 @@
 import * as z from 'zod';
 import { cmsAttributionContextSchema } from './operations-validation';
 import { partialForUpdate } from '../core/validation';
-import { CMS_INTERACTION_CHOICE_QUESTION_TYPES, CMS_INTERACTION_CONDITION_OPS, CMS_INTERACTION_OTHER_VALUE, CMS_INTERACTION_QUESTION_TYPES, CMS_INTERACTION_RATING_MAX_LIMIT } from './constants';
+import {
+  CMS_INTERACTION_CHOICE_QUESTION_TYPES,
+  CMS_INTERACTION_CONDITION_OPS,
+  CMS_INTERACTION_OTHER_VALUE,
+  CMS_INTERACTION_QUESTION_TYPES,
+  CMS_INTERACTION_RATING_MAX_LIMIT,
+} from './constants';
 import { cmsSlugRegex } from './validation-shared';
 
 // ─── CMS Stage 4：统一互动问卷 ────────────────────────────────────────────────
 export const cmsInteractionOptionSchema = z.strictObject({
-  id: z.string().trim().min(1).max(64).regex(/^[A-Za-z0-9_-]+$/, '选项 id 仅支持字母、数字、下划线和中划线'),
+  id: z
+    .string()
+    .trim()
+    .min(1)
+    .max(64)
+    .regex(/^[A-Za-z0-9_-]+$/, '选项 id 仅支持字母、数字、下划线和中划线'),
   label: z.string().trim().min(1).max(100),
   value: z.string().trim().min(1).max(100),
 });
 
 export const cmsInteractionMatrixRowSchema = z.strictObject({
-  id: z.string().trim().min(1).max(64).regex(/^[A-Za-z0-9_-]+$/, '矩阵行 id 仅支持字母、数字、下划线和中划线'),
+  id: z
+    .string()
+    .trim()
+    .min(1)
+    .max(64)
+    .regex(/^[A-Za-z0-9_-]+$/, '矩阵行 id 仅支持字母、数字、下划线和中划线'),
   label: z.string().trim().min(1).max(100),
 });
 
@@ -59,10 +75,7 @@ const cmsInteractionBaseSchema = z.object({
   questions: z.array(cmsInteractionQuestionSchema).min(1, '至少配置一道题目').max(100),
 });
 
-function validateCmsInteractionDefinition(
-  value: z.infer<typeof cmsInteractionBaseSchema>,
-  ctx: z.RefinementCtx,
-) {
+function validateCmsInteractionDefinition(value: z.infer<typeof cmsInteractionBaseSchema>, ctx: z.RefinementCtx) {
   if (value.repeatPolicy === 'once_per_member' && value.participantScope !== 'member') {
     ctx.addIssue({ code: 'custom', path: ['repeatPolicy'], message: '每位会员一次仅适用于仅会员参与' });
   }
@@ -94,8 +107,10 @@ function validateCmsInteractionDefinition(
     if (question.type === 'single' && (question.minChoices > 1 || question.maxChoices > 1)) {
       ctx.addIssue({ code: 'custom', path: ['questions', index, 'maxChoices'], message: '单选题只能选择一项' });
     }
-    if (question.type === 'multiple'
-      && (question.minChoices > question.maxChoices || question.maxChoices > question.options.length)) {
+    if (
+      question.type === 'multiple' &&
+      (question.minChoices > question.maxChoices || question.maxChoices > question.options.length)
+    ) {
       ctx.addIssue({ code: 'custom', path: ['questions', index, 'maxChoices'], message: '选择数量范围无效' });
     }
     if (question.type === 'matrix' && question.matrixRows.length === 0) {
@@ -105,7 +120,11 @@ function validateCmsInteractionDefinition(
       ctx.addIssue({ code: 'custom', path: ['questions', index, 'matrixRows'], message: '仅矩阵题可配置行' });
     }
     if (question.allowOther && question.type !== 'single' && question.type !== 'multiple') {
-      ctx.addIssue({ code: 'custom', path: ['questions', index, 'allowOther'], message: '仅单选/多选题支持「其他」填空' });
+      ctx.addIssue({
+        code: 'custom',
+        path: ['questions', index, 'allowOther'],
+        message: '仅单选/多选题支持「其他」填空',
+      });
     }
     const optionIds = new Set(question.options.map((option) => option.id));
     const optionValues = new Set(question.options.map((option) => option.value));
@@ -113,7 +132,11 @@ function validateCmsInteractionDefinition(
       ctx.addIssue({ code: 'custom', path: ['questions', index, 'options'], message: '选项 id 与 value 必须唯一' });
     }
     if (question.options.some((option) => option.value.startsWith(CMS_INTERACTION_OTHER_VALUE))) {
-      ctx.addIssue({ code: 'custom', path: ['questions', index, 'options'], message: `选项 value 不能以 ${CMS_INTERACTION_OTHER_VALUE} 开头` });
+      ctx.addIssue({
+        code: 'custom',
+        path: ['questions', index, 'options'],
+        message: `选项 value 不能以 ${CMS_INTERACTION_OTHER_VALUE} 开头`,
+      });
     }
     const rowIds = new Set(question.matrixRows.map((row) => row.id));
     if (rowIds.size !== question.matrixRows.length) {
@@ -122,11 +145,19 @@ function validateCmsInteractionDefinition(
     if (question.visibleWhen) {
       // 条件只能依赖排在前面的题目，避免循环依赖与前台渲染顺序问题
       if (question.visibleWhen.questionIndex >= index) {
-        ctx.addIssue({ code: 'custom', path: ['questions', index, 'visibleWhen'], message: '条件显示只能依赖排在前面的题目' });
+        ctx.addIssue({
+          code: 'custom',
+          path: ['questions', index, 'visibleWhen'],
+          message: '条件显示只能依赖排在前面的题目',
+        });
       } else {
         const source = value.questions[question.visibleWhen.questionIndex];
         if (source && source.type !== 'single' && source.type !== 'multiple') {
-          ctx.addIssue({ code: 'custom', path: ['questions', index, 'visibleWhen'], message: '条件显示只能依赖单选或多选题' });
+          ctx.addIssue({
+            code: 'custom',
+            path: ['questions', index, 'visibleWhen'],
+            message: '条件显示只能依赖单选或多选题',
+          });
         }
       }
     }
@@ -162,21 +193,23 @@ export const batchCmsInteractionStatusSchema = z.object({
 });
 
 // ─── CMS Stage 4：会员订阅 ────────────────────────────────────────────────────
-export const cmsSubscriptionSubjectSchema = z.object({
-  siteId: z.number().int().positive(),
-  subjectType: z.enum(['site', 'channel', 'author']),
-  subjectId: z.number().int().positive().nullable().optional(),
-  subjectKey: z.string().trim().max(255).nullable().optional(),
-  notificationEnabled: z.boolean().default(true),
-  attribution: cmsAttributionContextSchema.optional(),
-}).superRefine((value, ctx) => {
-  if ((value.subjectType === 'site' || value.subjectType === 'channel') && !value.subjectId) {
-    ctx.addIssue({ code: 'custom', path: ['subjectId'], message: '站点/栏目订阅必须指定对象 ID' });
-  }
-  if (value.subjectType === 'author' && !value.subjectKey?.trim()) {
-    ctx.addIssue({ code: 'custom', path: ['subjectKey'], message: '作者订阅必须指定作者名称' });
-  }
-});
+export const cmsSubscriptionSubjectSchema = z
+  .object({
+    siteId: z.number().int().positive(),
+    subjectType: z.enum(['site', 'channel', 'author']),
+    subjectId: z.number().int().positive().nullable().optional(),
+    subjectKey: z.string().trim().max(255).nullable().optional(),
+    notificationEnabled: z.boolean().default(true),
+    attribution: cmsAttributionContextSchema.optional(),
+  })
+  .superRefine((value, ctx) => {
+    if ((value.subjectType === 'site' || value.subjectType === 'channel') && !value.subjectId) {
+      ctx.addIssue({ code: 'custom', path: ['subjectId'], message: '站点/栏目订阅必须指定对象 ID' });
+    }
+    if (value.subjectType === 'author' && !value.subjectKey?.trim()) {
+      ctx.addIssue({ code: 'custom', path: ['subjectKey'], message: '作者订阅必须指定作者名称' });
+    }
+  });
 
 export const updateCmsSubscriptionSchema = z.object({
   notificationEnabled: z.boolean(),

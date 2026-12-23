@@ -11,7 +11,16 @@ import { okBody, validationHook } from '../../lib/openapi-schemas';
 
 import { mountCrud } from '../_crud';
 import { lazyService } from '../../lib/lazy-service';
-const { ensureDispute, getDisputeDetail, getDisputeStats, listDisputes, refundDispute, replyDispute, resolveDispute, simulateDispute } = lazyService(() => import('../../services/payment/payment-dispute.service'));
+const {
+  ensureDispute,
+  getDisputeDetail,
+  getDisputeStats,
+  listDisputes,
+  refundDispute,
+  replyDispute,
+  resolveDispute,
+  simulateDispute,
+} = lazyService(() => import('../../services/payment/payment-dispute.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 
@@ -48,10 +57,12 @@ const simulateRoute = defineContractRoute(paymentDisputeContract.simulate, {
   handler: async (c) => c.json(okBody(await simulateDispute(c.req.valid('json').orderNo), '模拟投诉已生成'), 200),
 });
 
-mountCrud(router, paymentDisputeContract,
-  { list: listDisputes, get: getDisputeDetail },
-  {},
-  [statsRoute, replyRoute, resolveRoute, refundRoute, simulateRoute],
-);
+mountCrud(router, paymentDisputeContract, { list: listDisputes, get: getDisputeDetail }, {}, [
+  statsRoute,
+  replyRoute,
+  resolveRoute,
+  refundRoute,
+  simulateRoute,
+]);
 
 export default router;

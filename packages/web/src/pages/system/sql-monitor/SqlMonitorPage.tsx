@@ -1,18 +1,6 @@
 import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from '@tanstack/react-router';
-import {
-  Banner,
-  Button,
-  Card,
-  Input,
-  Select,
-  Space,
-  TabPane,
-  Tabs,
-  Tag,
-  Toast,
-  Typography,
-} from '@douyinfe/semi-ui';
+import { Banner, Button, Card, Input, Select, Space, TabPane, Tabs, Tag, Toast, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps, TableProps } from '@douyinfe/semi-ui/lib/es/table';
 import {
   Activity,
@@ -26,13 +14,7 @@ import {
   ShieldAlert,
   Users,
 } from 'lucide-react';
-import {
-  LineChart,
-  chartOptions,
-  ChartCard,
-  makeLineSpec,
-  useChartPalette,
-} from '@/components/charts';
+import { LineChart, chartOptions, ChartCard, makeLineSpec, useChartPalette } from '@/components/charts';
 import { StatCard, StatGrid } from '@/components/charts/StatCard';
 import ConfigurableTable from '@/components/ConfigurableTable';
 import PageLoading from '@/components/PageLoading';
@@ -55,13 +37,20 @@ import { confirmDanger } from '@/utils/confirm';
 import { dateTimeColumn, EMPTY_PLACEHOLDER, overflowTagColumn, renderCodeEllipsis } from '@/utils/table-columns';
 import { numberSorter } from '@/utils/table-sorters';
 import DateTimeText from '@/components/DateTimeText';
-import { SQL_MONITOR_QUERY_SORT_OPTIONS, type SqlMonitorQuery, type SqlMonitorSession, type SqlMonitorLock, type SqlMonitorHistoryPoint, type MonitorHistoryRange } from '@zenith/shared/platform';
+import {
+  SQL_MONITOR_QUERY_SORT_OPTIONS,
+  type SqlMonitorQuery,
+  type SqlMonitorSession,
+  type SqlMonitorLock,
+  type SqlMonitorHistoryPoint,
+  type MonitorHistoryRange,
+} from '@zenith/shared/platform';
 import './SqlMonitorPage.css';
 
 const { Title, Text } = Typography;
 
 const SQL_MONITOR_TABS = ['queries', 'sessions', 'locks', 'history'] as const;
-type SqlMonitorTab = typeof SQL_MONITOR_TABS[number];
+type SqlMonitorTab = (typeof SQL_MONITOR_TABS)[number];
 
 type RefreshInterval = number | false;
 
@@ -112,14 +101,18 @@ function renderQueryText(value: string | null | undefined) {
     <Text code className="sql-monitor-query-text" ellipsis={{ showTooltip: true }}>
       {value}
     </Text>
-  ) : <Text type="tertiary">{EMPTY_PLACEHOLDER}</Text>;
+  ) : (
+    <Text type="tertiary">{EMPTY_PLACEHOLDER}</Text>
+  );
 }
 
 function ErrorState({ error, onRetry }: Readonly<{ error: Error | null; onRetry: () => void }>) {
   return (
     <div className="sql-monitor-error-state">
       <Text type="danger">加载失败：{error?.message ?? '服务暂时不可用'}</Text>
-      <Button size="small" type="tertiary" onClick={onRetry}>重试</Button>
+      <Button size="small" type="tertiary" onClick={onRetry}>
+        重试
+      </Button>
     </div>
   );
 }
@@ -136,11 +129,19 @@ function AvailabilityBanner({ reason }: Readonly<{ reason: string | null | undef
   );
 }
 
-function HealthValue({ label, value, tone }: Readonly<{ label: string; value: ReactNode; tone?: 'normal' | 'warning' | 'danger' }>) {
+function HealthValue({
+  label,
+  value,
+  tone,
+}: Readonly<{ label: string; value: ReactNode; tone?: 'normal' | 'warning' | 'danger' }>) {
   return (
     <div className="sql-monitor-health-item">
-      <Text type="tertiary" size="small">{label}</Text>
-      <Text strong className={`sql-monitor-health-value sql-monitor-health-value--${tone ?? 'normal'}`}>{value}</Text>
+      <Text type="tertiary" size="small">
+        {label}
+      </Text>
+      <Text strong className={`sql-monitor-health-value sql-monitor-health-value--${tone ?? 'normal'}`}>
+        {value}
+      </Text>
     </div>
   );
 }
@@ -162,11 +163,14 @@ function QueryTable({
   onChange?: TableProps<SqlMonitorQuery>['onChange'];
   emptyText?: string;
 }>) {
-  const sortable = (field: SqlMonitorQueriesParams['sort']) => onChange ? {
-    sorter: true,
-    sortOrder: sort?.sort === field && sort?.sortOrder
-      ? (sort.sortOrder === 'asc' ? 'ascend' : 'descend') : false,
-  } as const : {};
+  const sortable = (field: SqlMonitorQueriesParams['sort']) =>
+    onChange
+      ? ({
+          sorter: true,
+          sortOrder:
+            sort?.sort === field && sort?.sortOrder ? (sort.sortOrder === 'asc' ? 'ascend' : 'descend') : false,
+        } as const)
+      : {};
   const columns: ColumnProps<SqlMonitorQuery>[] = [
     {
       key: 'query',
@@ -183,11 +187,50 @@ function QueryTable({
       width: 190,
       render: (value: string) => renderCodeEllipsis(value),
     },
-    { key: 'calls', title: '调用次数', dataIndex: 'calls', ...sortable('calls'), width: 120, align: 'right', render: (value: number) => formatNumber(value) },
-    { key: 'totalMs', title: '总耗时', dataIndex: 'totalMs', ...sortable('totalMs'), width: 110, align: 'right', render: (value: number) => formatMs(value) },
-    { key: 'meanMs', title: '平均耗时', dataIndex: 'meanMs', ...sortable('meanMs'), width: 120, align: 'right', render: (value: number) => formatMs(value) },
-    { key: 'rows', title: '返回行数', dataIndex: 'rows', ...sortable('rows'), width: 120, align: 'right', render: (value: number) => formatNumber(value) },
-    { key: 'cacheHitRatio', title: '缓存命中', dataIndex: 'cacheHitRatio', width: 105, align: 'right', render: (value: number | null) => formatRatio(value) },
+    {
+      key: 'calls',
+      title: '调用次数',
+      dataIndex: 'calls',
+      ...sortable('calls'),
+      width: 120,
+      align: 'right',
+      render: (value: number) => formatNumber(value),
+    },
+    {
+      key: 'totalMs',
+      title: '总耗时',
+      dataIndex: 'totalMs',
+      ...sortable('totalMs'),
+      width: 110,
+      align: 'right',
+      render: (value: number) => formatMs(value),
+    },
+    {
+      key: 'meanMs',
+      title: '平均耗时',
+      dataIndex: 'meanMs',
+      ...sortable('meanMs'),
+      width: 120,
+      align: 'right',
+      render: (value: number) => formatMs(value),
+    },
+    {
+      key: 'rows',
+      title: '返回行数',
+      dataIndex: 'rows',
+      ...sortable('rows'),
+      width: 120,
+      align: 'right',
+      render: (value: number) => formatNumber(value),
+    },
+    {
+      key: 'cacheHitRatio',
+      title: '缓存命中',
+      dataIndex: 'cacheHitRatio',
+      width: 105,
+      align: 'right',
+      render: (value: number | null) => formatRatio(value),
+    },
   ];
 
   return (
@@ -245,12 +288,13 @@ export default function SqlMonitorPage() {
   const historyResponse = historyQuery.data;
 
   const historyChartData = useMemo(
-    () => (historyResponse?.points ?? []).map((point) => ({
-      time: point.sampledAt.length > 16 ? point.sampledAt.slice(5, 16) : point.sampledAt,
-      calls: point.calls,
-      totalMs: point.totalMs,
-      meanMs: point.meanMs ?? 0,
-    })),
+    () =>
+      (historyResponse?.points ?? []).map((point) => ({
+        time: point.sampledAt.length > 16 ? point.sampledAt.slice(5, 16) : point.sampledAt,
+        calls: point.calls,
+        totalMs: point.totalMs,
+        meanMs: point.meanMs ?? 0,
+      })),
     [historyResponse?.points],
   );
 
@@ -259,16 +303,20 @@ export default function SqlMonitorPage() {
     requestAnimationFrame(() => queriesTabRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
   };
 
-  const historySpec = useMemo(() => makeLineSpec({
-    data: historyChartData,
-    xField: 'time',
-    series: [
-      { field: 'calls', name: '调用次数', color: palette.dataColors[0] },
-      { field: 'totalMs', name: '总耗时(ms)', color: palette.dataColors[1] },
-    ],
-    palette,
-    tooltip: { value: (value, name) => name === '总耗时(ms)' ? formatMs(value) : formatNumber(value) },
-  }), [historyChartData, palette]);
+  const historySpec = useMemo(
+    () =>
+      makeLineSpec({
+        data: historyChartData,
+        xField: 'time',
+        series: [
+          { field: 'calls', name: '调用次数', color: palette.dataColors[0] },
+          { field: 'totalMs', name: '总耗时(ms)', color: palette.dataColors[1] },
+        ],
+        palette,
+        tooltip: { value: (value, name) => (name === '总耗时(ms)' ? formatMs(value) : formatNumber(value)) },
+      }),
+    [historyChartData, palette],
+  );
 
   const availability = overview?.stats;
   const queryAvailability = queryResponse?.stats;
@@ -305,9 +353,10 @@ export default function SqlMonitorPage() {
     const label = action === 'cancel' ? '取消查询' : '终止会话';
     confirmDanger({
       title: `确认${label}（PID ${session.pid}）？`,
-      content: action === 'cancel'
-        ? '取消查询会尝试停止当前 SQL，但会保留数据库会话。'
-        : '终止会话会断开客户端连接，未提交事务可能回滚。',
+      content:
+        action === 'cancel'
+          ? '取消查询会尝试停止当前 SQL，但会保留数据库会话。'
+          : '终止会话会断开客户端连接，未提交事务可能回滚。',
       okText: `确认${label}`,
       cancelText: '取消',
       onOk: async () => {
@@ -335,15 +384,25 @@ export default function SqlMonitorPage() {
   const sessionColumns: ColumnProps<SqlMonitorSession>[] = [
     { key: 'pid', title: 'PID', dataIndex: 'pid', width: 90, render: (value: number) => <Text code>{value}</Text> },
     {
-      key: 'username', title: '用户 / 应用', width: 170,
+      key: 'username',
+      title: '用户 / 应用',
+      width: 170,
       render: (_: unknown, row: SqlMonitorSession) => (
         <div className="sql-monitor-session-principal">
           <Text>{row.username ?? EMPTY_PLACEHOLDER}</Text>
-          <Text type="tertiary" size="small">{row.applicationName ?? EMPTY_PLACEHOLDER}</Text>
+          <Text type="tertiary" size="small">
+            {row.applicationName ?? EMPTY_PLACEHOLDER}
+          </Text>
         </div>
       ),
     },
-    { key: 'database', title: '数据库', dataIndex: 'database', width: 130, render: (value: string | null) => value ?? EMPTY_PLACEHOLDER },
+    {
+      key: 'database',
+      title: '数据库',
+      dataIndex: 'database',
+      width: 130,
+      render: (value: string | null) => value ?? EMPTY_PLACEHOLDER,
+    },
     overflowTagColumn<SqlMonitorSession>({
       title: '状态',
       dataIndex: 'state',
@@ -352,7 +411,7 @@ export default function SqlMonitorPage() {
       getItems: (value, row) => [
         {
           key: 'state',
-          label: row.isCurrent ? '当前会话' : (value as string | null) ?? '未知',
+          label: row.isCurrent ? '当前会话' : ((value as string | null) ?? '未知'),
           color: row.isCurrent ? 'blue' : (value as string | null) === 'active' ? 'green' : 'grey',
         },
         ...(row.blockedBy.length > 0 ? [{ key: 'blocked', label: '被阻塞', color: 'red' as const }] : []),
@@ -360,61 +419,170 @@ export default function SqlMonitorPage() {
       tagSize: 'small',
     }),
     {
-      key: 'wait', title: '等待', width: 130,
-      render: (_: unknown, row: SqlMonitorSession) => row.waitEventType || row.waitEvent
-        ? <Text type="warning" size="small">{[row.waitEventType, row.waitEvent].filter(Boolean).join(' / ')}</Text>
-        : <Text type="tertiary">{EMPTY_PLACEHOLDER}</Text>,
+      key: 'wait',
+      title: '等待',
+      width: 130,
+      render: (_: unknown, row: SqlMonitorSession) =>
+        row.waitEventType || row.waitEvent ? (
+          <Text type="warning" size="small">
+            {[row.waitEventType, row.waitEvent].filter(Boolean).join(' / ')}
+          </Text>
+        ) : (
+          <Text type="tertiary">{EMPTY_PLACEHOLDER}</Text>
+        ),
     },
-    { key: 'querySeconds', title: '查询耗时', dataIndex: 'querySeconds', sorter: sessionDurationSorter, width: 120, align: 'right', render: (value: number | null) => formatSeconds(value) },
+    {
+      key: 'querySeconds',
+      title: '查询耗时',
+      dataIndex: 'querySeconds',
+      sorter: sessionDurationSorter,
+      width: 120,
+      align: 'right',
+      render: (value: number | null) => formatSeconds(value),
+    },
     { key: 'queryStart', ...dateTimeColumn<SqlMonitorSession>('开始时间', 'queryStart') },
     {
-      key: 'query', title: '当前 SQL', dataIndex: 'query', minWidth: 360,
+      key: 'query',
+      title: '当前 SQL',
+      dataIndex: 'query',
+      minWidth: 360,
       render: (value: string | null) => renderQueryText(value),
     },
     {
-      key: 'blockedBy', title: '阻塞者', width: 100, align: 'right',
-      render: (_: unknown, row: SqlMonitorSession) => row.blockedBy.length ? row.blockedBy.join(', ') : EMPTY_PLACEHOLDER,
+      key: 'blockedBy',
+      title: '阻塞者',
+      width: 100,
+      align: 'right',
+      render: (_: unknown, row: SqlMonitorSession) =>
+        row.blockedBy.length ? row.blockedBy.join(', ') : EMPTY_PLACEHOLDER,
     },
-    ...(canTerminate ? [createOperationColumn<SqlMonitorSession>({
-      width: 150,
-      desktopInlineKeys: ['cancel'],
-      actions: (row) => {
-        const loading = sessionActionMutation.isPending && sessionActionMutation.variables?.body?.pid === row.pid;
-        return [
-          {
-            key: 'cancel', label: '取消查询', hidden: row.isCurrent,
-            loading, disabled: !row.backendStartToken,
-            disabledReason: '缺少会话校验标识，无法安全操作',
-            onClick: () => handleSessionAction(row, 'cancel'),
-          },
-          {
-            key: 'terminate', label: '终止会话', danger: true, hidden: row.isCurrent,
-            loading, disabled: !row.backendStartToken,
-            disabledReason: '缺少会话校验标识，无法安全操作',
-            onClick: () => handleSessionAction(row, 'terminate'),
-          },
-        ];
-      },
-    })] : []),
+    ...(canTerminate
+      ? [
+          createOperationColumn<SqlMonitorSession>({
+            width: 150,
+            desktopInlineKeys: ['cancel'],
+            actions: (row) => {
+              const loading = sessionActionMutation.isPending && sessionActionMutation.variables?.body?.pid === row.pid;
+              return [
+                {
+                  key: 'cancel',
+                  label: '取消查询',
+                  hidden: row.isCurrent,
+                  loading,
+                  disabled: !row.backendStartToken,
+                  disabledReason: '缺少会话校验标识，无法安全操作',
+                  onClick: () => handleSessionAction(row, 'cancel'),
+                },
+                {
+                  key: 'terminate',
+                  label: '终止会话',
+                  danger: true,
+                  hidden: row.isCurrent,
+                  loading,
+                  disabled: !row.backendStartToken,
+                  disabledReason: '缺少会话校验标识，无法安全操作',
+                  onClick: () => handleSessionAction(row, 'terminate'),
+                },
+              ];
+            },
+          }),
+        ]
+      : []),
   ];
 
   const lockColumns: ColumnProps<SqlMonitorLock>[] = [
-    { key: 'pid', title: '进程 PID', dataIndex: 'pid', width: 100, render: (value: number) => <Text code>{value}</Text> },
-    { key: 'blockedBy', title: '阻塞者', width: 120, render: (_: unknown, row: SqlMonitorLock) => row.blockedBy.length ? row.blockedBy.join(', ') : EMPTY_PLACEHOLDER },
-    { key: 'relation', title: '关系对象', dataIndex: 'relation', minWidth: 180, render: (value: string | null) => value ?? EMPTY_PLACEHOLDER },
+    {
+      key: 'pid',
+      title: '进程 PID',
+      dataIndex: 'pid',
+      width: 100,
+      render: (value: number) => <Text code>{value}</Text>,
+    },
+    {
+      key: 'blockedBy',
+      title: '阻塞者',
+      width: 120,
+      render: (_: unknown, row: SqlMonitorLock) =>
+        row.blockedBy.length ? row.blockedBy.join(', ') : EMPTY_PLACEHOLDER,
+    },
+    {
+      key: 'relation',
+      title: '关系对象',
+      dataIndex: 'relation',
+      minWidth: 180,
+      render: (value: string | null) => value ?? EMPTY_PLACEHOLDER,
+    },
     { key: 'lockType', title: '锁类型', dataIndex: 'lockType', width: 130 },
     { key: 'mode', title: '模式', dataIndex: 'mode', width: 180, ellipsis: true },
-    { key: 'granted', title: '状态', dataIndex: 'granted', width: 100, render: (value: boolean) => <Tag size="small" color={value ? 'green' : 'red'}>{value ? '已获得' : '等待中'}</Tag> },
-    { key: 'waitSeconds', title: '等待时长', dataIndex: 'waitSeconds', sorter: lockWaitSorter, width: 120, align: 'right', render: (value: number | null) => formatSeconds(value) },
-    { key: 'query', title: '相关 SQL', dataIndex: 'query', minWidth: 320, render: (value: string | null) => renderQueryText(value) },
+    {
+      key: 'granted',
+      title: '状态',
+      dataIndex: 'granted',
+      width: 100,
+      render: (value: boolean) => (
+        <Tag size="small" color={value ? 'green' : 'red'}>
+          {value ? '已获得' : '等待中'}
+        </Tag>
+      ),
+    },
+    {
+      key: 'waitSeconds',
+      title: '等待时长',
+      dataIndex: 'waitSeconds',
+      sorter: lockWaitSorter,
+      width: 120,
+      align: 'right',
+      render: (value: number | null) => formatSeconds(value),
+    },
+    {
+      key: 'query',
+      title: '相关 SQL',
+      dataIndex: 'query',
+      minWidth: 320,
+      render: (value: string | null) => renderQueryText(value),
+    },
   ];
 
   const historyColumns: ColumnProps<SqlMonitorHistoryPoint>[] = [
-    { key: 'sampledAt', title: '采样时间', dataIndex: 'sampledAt', width: 180, render: (value: string) => <DateTimeText value={value} empty={EMPTY_PLACEHOLDER} /> },
-    { key: 'queryCount', title: 'Query 数', dataIndex: 'queryCount', width: 110, align: 'right', render: (value: number) => formatNumber(value) },
-    { key: 'calls', title: '调用次数', dataIndex: 'calls', width: 120, align: 'right', render: (value: number) => formatNumber(value) },
-    { key: 'totalMs', title: '总耗时', dataIndex: 'totalMs', width: 120, align: 'right', render: (value: number) => formatMs(value) },
-    { key: 'meanMs', title: '平均耗时', dataIndex: 'meanMs', width: 120, align: 'right', render: (value: number | null) => formatMs(value) },
+    {
+      key: 'sampledAt',
+      title: '采样时间',
+      dataIndex: 'sampledAt',
+      width: 180,
+      render: (value: string) => <DateTimeText value={value} empty={EMPTY_PLACEHOLDER} />,
+    },
+    {
+      key: 'queryCount',
+      title: 'Query 数',
+      dataIndex: 'queryCount',
+      width: 110,
+      align: 'right',
+      render: (value: number) => formatNumber(value),
+    },
+    {
+      key: 'calls',
+      title: '调用次数',
+      dataIndex: 'calls',
+      width: 120,
+      align: 'right',
+      render: (value: number) => formatNumber(value),
+    },
+    {
+      key: 'totalMs',
+      title: '总耗时',
+      dataIndex: 'totalMs',
+      width: 120,
+      align: 'right',
+      render: (value: number) => formatMs(value),
+    },
+    {
+      key: 'meanMs',
+      title: '平均耗时',
+      dataIndex: 'meanMs',
+      width: 120,
+      align: 'right',
+      render: (value: number | null) => formatMs(value),
+    },
   ];
 
   const overviewError = overviewQuery.error as Error | null;
@@ -430,7 +598,9 @@ export default function SqlMonitorPage() {
           <Title heading={5} style={{ margin: 0 }}>
             <Database size={18} /> SQL 监控
           </Title>
-          <Text type="tertiary" size="small">查看 PostgreSQL 查询统计、活动会话、锁等待与历史采样。</Text>
+          <Text type="tertiary" size="small">
+            查看 PostgreSQL 查询统计、活动会话、锁等待与历史采样。
+          </Text>
         </div>
         <Space wrap spacing={8}>
           <Select
@@ -443,41 +613,141 @@ export default function SqlMonitorPage() {
             style={{ width: 140 }}
           />
           <RefreshButton onClick={refreshAll} loading={overviewQuery.isFetching} />
-          {canManage && <Button type="danger" theme="light" icon={<RotateCcw size={14} />} onClick={handleReset} loading={resetMutation.isPending}>重置统计</Button>}
-          <Button theme="borderless" icon={<Settings2 size={14} />} onClick={() => void navigate({ href: '/system/settings' })}>采样设置</Button>
-          <Button theme="borderless" icon={<Archive size={14} />} onClick={() => void navigate({ href: '/system/retention' })}>数据保留</Button>
+          {canManage && (
+            <Button
+              type="danger"
+              theme="light"
+              icon={<RotateCcw size={14} />}
+              onClick={handleReset}
+              loading={resetMutation.isPending}
+            >
+              重置统计
+            </Button>
+          )}
+          <Button
+            theme="borderless"
+            icon={<Settings2 size={14} />}
+            onClick={() => void navigate({ href: '/system/settings' })}
+          >
+            采样设置
+          </Button>
+          <Button
+            theme="borderless"
+            icon={<Archive size={14} />}
+            onClick={() => void navigate({ href: '/system/retention' })}
+          >
+            数据保留
+          </Button>
         </Space>
       </div>
 
       {overviewError && !overview && <ErrorState error={overviewError} onRetry={() => void overviewQuery.refetch()} />}
       {availability && !availability.available && <AvailabilityBanner reason={availability.reason} />}
 
-      {overviewQuery.isLoading ? <PageLoading inline /> : overview && (
-        <section aria-label="SQL 监控概览"><StatGrid minItemWidth={160}>
-            <StatCard title="统计查询" value={formatNumber(overview.queryCount)} icon={<ListFilter size={17} />} accent="var(--semi-color-primary)" sub={overview.databaseName ?? '数据库未连接'} />
-            <StatCard title="调用次数" value={formatNumber(overview.calls)} icon={<Activity size={17} />} accent="#2563eb" />
-            <StatCard title="总耗时" value={formatMs(overview.totalMs)} icon={<HistoryIcon size={17} />} accent="#7c3aed" />
-            <StatCard title="平均耗时" value={formatMs(overview.meanMs)} icon={<Activity size={17} />} accent="#0891b2" />
-            <StatCard title="活动会话" value={formatNumber(overview.activeSessions)} icon={<Users size={17} />} accent="#16a34a" />
-            <StatCard title="阻塞会话" value={formatNumber(overview.blockedSessions)} icon={<ShieldAlert size={17} />} accent={blockedCount > 0 ? '#dc2626' : '#16a34a'} sub={`${overview.waitingSessions} 个会话等待中`} />
-        </StatGrid></section>
+      {overviewQuery.isLoading ? (
+        <PageLoading inline />
+      ) : (
+        overview && (
+          <section aria-label="SQL 监控概览">
+            <StatGrid minItemWidth={160}>
+              <StatCard
+                title="统计查询"
+                value={formatNumber(overview.queryCount)}
+                icon={<ListFilter size={17} />}
+                accent="var(--semi-color-primary)"
+                sub={overview.databaseName ?? '数据库未连接'}
+              />
+              <StatCard
+                title="调用次数"
+                value={formatNumber(overview.calls)}
+                icon={<Activity size={17} />}
+                accent="#2563eb"
+              />
+              <StatCard
+                title="总耗时"
+                value={formatMs(overview.totalMs)}
+                icon={<HistoryIcon size={17} />}
+                accent="#7c3aed"
+              />
+              <StatCard
+                title="平均耗时"
+                value={formatMs(overview.meanMs)}
+                icon={<Activity size={17} />}
+                accent="#0891b2"
+              />
+              <StatCard
+                title="活动会话"
+                value={formatNumber(overview.activeSessions)}
+                icon={<Users size={17} />}
+                accent="#16a34a"
+              />
+              <StatCard
+                title="阻塞会话"
+                value={formatNumber(overview.blockedSessions)}
+                icon={<ShieldAlert size={17} />}
+                accent={blockedCount > 0 ? '#dc2626' : '#16a34a'}
+                sub={`${overview.waitingSessions} 个会话等待中`}
+              />
+            </StatGrid>
+          </section>
+        )
       )}
 
       <div className="sql-monitor-overview-panels">
         {overview && (
-          <Card title="数据库健康" headerExtraContent={overview.sampledAt ? <Text type="tertiary" size="small">更新于 <DateTimeText value={overview.sampledAt} /></Text> : null}>
+          <Card
+            title="数据库健康"
+            headerExtraContent={
+              overview.sampledAt ? (
+                <Text type="tertiary" size="small">
+                  更新于 <DateTimeText value={overview.sampledAt} />
+                </Text>
+              ) : null
+            }
+          >
             <div className="sql-monitor-health-grid">
-              <HealthValue label="数据库" value={overview.databaseName ?? EMPTY_PLACEHOLDER} /><HealthValue label="缓存命中率" value={formatRatio(overview.cacheHitRatio)} tone={(overview.cacheHitRatio ?? 100) < 90 ? 'warning' : 'normal'} />
-              <HealthValue label="死锁次数" value={formatNumber(overview.deadlocks)} tone={(overview.deadlocks ?? 0) > 0 ? 'danger' : 'normal'} />
-              <HealthValue label="阻塞会话" value={formatNumber(overview.blockedSessions)} tone={blockedCount > 0 ? 'danger' : 'normal'} />
-              <HealthValue label="采样间隔" value={`${overview.sampleIntervalMinutes} 分钟`} /><HealthValue label="历史保留" value={`${overview.sampleRetentionDays} 天`} />
+              <HealthValue label="数据库" value={overview.databaseName ?? EMPTY_PLACEHOLDER} />
+              <HealthValue
+                label="缓存命中率"
+                value={formatRatio(overview.cacheHitRatio)}
+                tone={(overview.cacheHitRatio ?? 100) < 90 ? 'warning' : 'normal'}
+              />
+              <HealthValue
+                label="死锁次数"
+                value={formatNumber(overview.deadlocks)}
+                tone={(overview.deadlocks ?? 0) > 0 ? 'danger' : 'normal'}
+              />
+              <HealthValue
+                label="阻塞会话"
+                value={formatNumber(overview.blockedSessions)}
+                tone={blockedCount > 0 ? 'danger' : 'normal'}
+              />
+              <HealthValue label="采样间隔" value={`${overview.sampleIntervalMinutes} 分钟`} />
+              <HealthValue label="历史保留" value={`${overview.sampleRetentionDays} 天`} />
             </div>
             <div className="sql-monitor-health-footer">
-              <Text type="tertiary" size="small">历史数据由后台采样任务写入。</Text><Button size="small" theme="borderless" icon={<Archive size={14} />} onClick={() => void navigate({ href: '/system/retention' })}>管理保留策略</Button>
+              <Text type="tertiary" size="small">
+                历史数据由后台采样任务写入。
+              </Text>
+              <Button
+                size="small"
+                theme="borderless"
+                icon={<Archive size={14} />}
+                onClick={() => void navigate({ href: '/system/retention' })}
+              >
+                管理保留策略
+              </Button>
             </div>
           </Card>
         )}
-        <Card title="Top SQL" headerExtraContent={<Button size="small" theme="borderless" onClick={handleViewAllQueries}>查看全部</Button>}>
+        <Card
+          title="Top SQL"
+          headerExtraContent={
+            <Button size="small" theme="borderless" onClick={handleViewAllQueries}>
+              查看全部
+            </Button>
+          }
+        >
           <QueryTable
             queries={overview?.topQueries ?? []}
             loading={overviewQuery.isPending && !overview}
@@ -496,7 +766,9 @@ export default function SqlMonitorPage() {
       >
         <TabPane tab="查询统计" itemKey="queries">
           <div ref={queriesTabRef} className="sql-monitor-tab-panel">
-            {queryAvailability && !queryAvailability.available && <AvailabilityBanner reason={queryAvailability.reason} />}
+            {queryAvailability && !queryAvailability.available && (
+              <AvailabilityBanner reason={queryAvailability.reason} />
+            )}
             <div className="sql-monitor-toolbar">
               <Space wrap spacing={8}>
                 <Input
@@ -512,7 +784,13 @@ export default function SqlMonitorPage() {
                 <Select
                   value={queryDraft.sort}
                   optionList={SQL_MONITOR_QUERY_SORT_OPTIONS}
-                  onChange={(value) => setQueryDraft((current) => ({ ...current, sort: value as SqlMonitorQueriesParams['sort'], sortOrder: 'desc' }))}
+                  onChange={(value) =>
+                    setQueryDraft((current) => ({
+                      ...current,
+                      sort: value as SqlMonitorQueriesParams['sort'],
+                      sortOrder: 'desc',
+                    }))
+                  }
                   insetLabel="排序"
                   insetLabelId="sql-monitor-sort-label"
                   aria-labelledby="sql-monitor-sort-label"
@@ -520,9 +798,21 @@ export default function SqlMonitorPage() {
                 />
                 <SearchButton onClick={handleQuery}>查询</SearchButton>
               </Space>
-              {queryParams.keyword || queryParams.sortOrder || queryParams.sort !== defaultQueryParams.sort ? <Button type="tertiary" onClick={() => { setQueryDraft(defaultQueryParams); setQueryParams(defaultQueryParams); }}>重置筛选</Button> : null}
+              {queryParams.keyword || queryParams.sortOrder || queryParams.sort !== defaultQueryParams.sort ? (
+                <Button
+                  type="tertiary"
+                  onClick={() => {
+                    setQueryDraft(defaultQueryParams);
+                    setQueryParams(defaultQueryParams);
+                  }}
+                >
+                  重置筛选
+                </Button>
+              ) : null}
             </div>
-            {queryError && !queryResponse ? <ErrorState error={queryError} onRetry={() => void queriesQuery.refetch()} /> : (
+            {queryError && !queryResponse ? (
+              <ErrorState error={queryError} onRetry={() => void queriesQuery.refetch()} />
+            ) : (
               <QueryTable
                 queries={queryResponse?.list ?? []}
                 sort={queryParams}
@@ -539,10 +829,18 @@ export default function SqlMonitorPage() {
         <TabPane tab="活动会话" itemKey="sessions">
           <div className="sql-monitor-tab-panel">
             <div className="sql-monitor-tab-heading">
-              <Text type="tertiary" size="small">活动会话会按当前刷新周期自动更新；当前管理会话不可被自身终止。</Text>
-              {!canTerminate && <Tag size="small" color="grey">无会话操作权限</Tag>}
+              <Text type="tertiary" size="small">
+                活动会话会按当前刷新周期自动更新；当前管理会话不可被自身终止。
+              </Text>
+              {!canTerminate && (
+                <Tag size="small" color="grey">
+                  无会话操作权限
+                </Tag>
+              )}
             </div>
-            {sessionsError && !sessionsQuery.data ? <ErrorState error={sessionsError} onRetry={() => void sessionsQuery.refetch()} /> : (
+            {sessionsError && !sessionsQuery.data ? (
+              <ErrorState error={sessionsError} onRetry={() => void sessionsQuery.refetch()} />
+            ) : (
               <ConfigurableTable<SqlMonitorSession>
                 rowKey="pid"
                 columns={sessionColumns}
@@ -560,12 +858,20 @@ export default function SqlMonitorPage() {
         <TabPane tab="锁与阻塞" itemKey="locks">
           <div className="sql-monitor-tab-panel">
             <div className="sql-monitor-tab-heading">
-              <Text type="tertiary" size="small">未获得的锁表示当前正在等待，阻塞者 PID 可在活动会话中进一步处理。</Text>
-              {locks.some((lock) => !lock.granted) && <Tag size="small" color="red">存在等待中的锁</Tag>}
+              <Text type="tertiary" size="small">
+                未获得的锁表示当前正在等待，阻塞者 PID 可在活动会话中进一步处理。
+              </Text>
+              {locks.some((lock) => !lock.granted) && (
+                <Tag size="small" color="red">
+                  存在等待中的锁
+                </Tag>
+              )}
             </div>
-            {locksError && !locksQuery.data ? <ErrorState error={locksError} onRetry={() => void locksQuery.refetch()} /> : (
+            {locksError && !locksQuery.data ? (
+              <ErrorState error={locksError} onRetry={() => void locksQuery.refetch()} />
+            ) : (
               <ConfigurableTable<SqlMonitorLock>
-                rowKey={(row) => row ? `${row.pid}-${row.lockType}-${row.mode}-${row.relation ?? ''}` : ''}
+                rowKey={(row) => (row ? `${row.pid}-${row.lockType}-${row.mode}-${row.relation ?? ''}` : '')}
                 columns={lockColumns}
                 dataSource={locks}
                 loading={locksQuery.isPending && !locksQuery.data}
@@ -581,7 +887,9 @@ export default function SqlMonitorPage() {
         <TabPane tab="历史趋势" itemKey="history">
           <div className="sql-monitor-tab-panel">
             <div className="sql-monitor-toolbar">
-              <Text type="tertiary" size="small">历史采样用于回溯查询量与耗时趋势，不会包含 SQL 文本明细。</Text>
+              <Text type="tertiary" size="small">
+                历史采样用于回溯查询量与耗时趋势，不会包含 SQL 文本明细。
+              </Text>
               <Space spacing={8}>
                 <Select
                   value={historyParams.range}
@@ -595,14 +903,28 @@ export default function SqlMonitorPage() {
                 <RefreshButton onClick={() => void historyQuery.refetch()} loading={historyQuery.isFetching} />
               </Space>
             </div>
-            {historyResponse?.stats && !historyResponse.stats.available && <AvailabilityBanner reason={historyResponse.stats.reason} />}
-            {historyError && !historyResponse ? <ErrorState error={historyError} onRetry={() => void historyQuery.refetch()} /> : (
+            {historyResponse?.stats && !historyResponse.stats.available && (
+              <AvailabilityBanner reason={historyResponse.stats.reason} />
+            )}
+            {historyError && !historyResponse ? (
+              <ErrorState error={historyError} onRetry={() => void historyQuery.refetch()} />
+            ) : (
               <>
                 <ChartCard
                   title="查询趋势"
-                  extra={<Text type="tertiary" size="small">{historyResponse?.points.length ?? 0} 个采样点</Text>}
+                  extra={
+                    <Text type="tertiary" size="small">
+                      {historyResponse?.points.length ?? 0} 个采样点
+                    </Text>
+                  }
                   loading={historyQuery.isPending && !historyResponse}
-                  empty={historyResponse?.stats.available === false ? '统计不可用' : historyChartData.length === 0 ? '暂无历史采样' : null}
+                  empty={
+                    historyResponse?.stats.available === false
+                      ? '统计不可用'
+                      : historyChartData.length === 0
+                        ? '暂无历史采样'
+                        : null
+                  }
                   height={250}
                 >
                   <LineChart {...historySpec} options={chartOptions} height={250} />

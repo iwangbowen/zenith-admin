@@ -22,25 +22,33 @@ function systemJournal(overrides: Partial<PostSystemPaymentJournalInput> = {}): 
 describe('systemJournalRequestHash', () => {
   it('ignores presentation text so an at-least-once replay reuses the same journal', () => {
     const first = systemJournalRequestHash(systemJournal(), null, 3);
-    const replay = systemJournalRequestHash(systemJournal({
-      description: '支付手续费 PO-IDEMPOTENCY-1',
-      lines: [
-        { accountCode: 'merchant_available', debitAmount: '12', creditAmount: '0', memo: '通用描述' },
-        { accountCode: 'platform_fee', debitAmount: '0', creditAmount: '12', memo: undefined },
-      ],
-    }), null, 3);
+    const replay = systemJournalRequestHash(
+      systemJournal({
+        description: '支付手续费 PO-IDEMPOTENCY-1',
+        lines: [
+          { accountCode: 'merchant_available', debitAmount: '12', creditAmount: '0', memo: '通用描述' },
+          { accountCode: 'platform_fee', debitAmount: '0', creditAmount: '12', memo: undefined },
+        ],
+      }),
+      null,
+      3,
+    );
 
     expect(replay).toBe(first);
   });
 
   it('changes when an immutable financial fact changes', () => {
     const first = systemJournalRequestHash(systemJournal(), null, 3);
-    const changedAmount = systemJournalRequestHash(systemJournal({
-      lines: [
-        { accountCode: 'merchant_available', debitAmount: '13', creditAmount: '0', memo: '别的描述' },
-        { accountCode: 'platform_fee', debitAmount: '0', creditAmount: '13', memo: '别的描述' },
-      ],
-    }), null, 3);
+    const changedAmount = systemJournalRequestHash(
+      systemJournal({
+        lines: [
+          { accountCode: 'merchant_available', debitAmount: '13', creditAmount: '0', memo: '别的描述' },
+          { accountCode: 'platform_fee', debitAmount: '0', creditAmount: '13', memo: '别的描述' },
+        ],
+      }),
+      null,
+      3,
+    );
 
     expect(changedAmount).not.toBe(first);
   });

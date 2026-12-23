@@ -3,7 +3,9 @@ import { workflowInstanceOpsContract } from '@zenith/shared/workflow';
 import { defineContractRoute } from '../../../lib/contract-route';
 import { okBody } from '../../../lib/openapi-schemas';
 import { lazyService } from '../../../lib/lazy-service';
-const { preflightMigration, migrateInstance, batchMigrate, listMigrations } = lazyService(() => import('../../../services/workflow/workflow-migrations.service'));
+const { preflightMigration, migrateInstance, batchMigrate, listMigrations } = lazyService(
+  () => import('../../../services/workflow/workflow-migrations.service'),
+);
 
 export const migratePreflightRoute = defineContractRoute(workflowInstanceOpsContract.migratePreflight, {
   handler: async (c) => c.json(okBody(await preflightMigration(c.req.valid('param').id)), 200),

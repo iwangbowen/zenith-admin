@@ -126,20 +126,20 @@ export function useSidebarTransition(
     };
     const handleResize = () => cleanup();
 
-    const anim = main.animate(
-      [
-        { transform: `translate3d(${dx}px, 0, 0)` },
-        { transform: 'translate3d(0, 0, 0)' },
-      ],
-      { duration: SIDEBAR_TRANSITION_MS, easing: SIDEBAR_TRANSITION_EASING },
-    );
+    const anim = main.animate([{ transform: `translate3d(${dx}px, 0, 0)` }, { transform: 'translate3d(0, 0, 0)' }], {
+      duration: SIDEBAR_TRANSITION_MS,
+      easing: SIDEBAR_TRANSITION_EASING,
+    });
     activeRef.current = { anim, cleanup };
     anim.onfinish = cleanup;
     anim.oncancel = cleanup;
     window.addEventListener('resize', handleResize, { passive: true });
   }, [sidebarRef, mainRef, contentRef, transitionKey, reduceMotion]);
 
-  useLayoutEffect(() => () => {
-    activeRef.current?.cleanup();
-  }, []);
+  useLayoutEffect(
+    () => () => {
+      activeRef.current?.cleanup();
+    },
+    [],
+  );
 }

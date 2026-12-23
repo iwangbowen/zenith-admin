@@ -32,9 +32,12 @@ export function diffSettingsSnapshots(
   definition: Record<string, unknown> = {},
   previousDefinition: Record<string, unknown> = {},
 ): SettingsFieldChange[] {
-  const descriptors = new Map([
-    ...describeSettingsDefinition(previousDefinition), ...describeSettingsDefinition(definition),
-  ].map((field) => [field.path, field]));
+  const descriptors = new Map(
+    [...describeSettingsDefinition(previousDefinition), ...describeSettingsDefinition(definition)].map((field) => [
+      field.path,
+      field,
+    ]),
+  );
   const beforePaths = new Set(settingsOverriddenPaths(from.overrides));
   const afterPaths = new Set(settingsOverriddenPaths(to.overrides));
   const paths = new Set([

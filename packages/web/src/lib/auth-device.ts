@@ -25,10 +25,12 @@ export function collectDeviceInfo(): Record<string, unknown> | undefined {
       if (gl) {
         const ext = (gl as WebGLRenderingContext).getExtension('WEBGL_debug_renderer_info');
         if (ext) {
-          gpu = (gl as WebGLRenderingContext).getParameter(ext.UNMASKED_RENDERER_WEBGL) as string || undefined;
+          gpu = ((gl as WebGLRenderingContext).getParameter(ext.UNMASKED_RENDERER_WEBGL) as string) || undefined;
         }
       }
-    } catch { /* Best-effort device metadata. */ }
+    } catch {
+      /* Best-effort device metadata. */
+    }
     return {
       screenWidth: screen.width,
       screenHeight: screen.height,

@@ -29,11 +29,19 @@ export const usePaymentSettlementList = resource.useList;
 export const usePaymentSettlementDetail = resource.useDetail;
 
 export function usePaymentSettlementItems(id: number | undefined, enabled = true) {
-  return useApiQuery(paymentSettlementContract.items, { params: { id: id ?? 0 } }, { enabled: enabled && id !== undefined });
+  return useApiQuery(
+    paymentSettlementContract.items,
+    { params: { id: id ?? 0 } },
+    { enabled: enabled && id !== undefined },
+  );
 }
 
 export function usePaymentSettlementPayoutEvidence(id: number | undefined) {
-  return useApiQuery(paymentSettlementContract.payoutCandidates, { params: { id: id ?? 0 } }, { enabled: id !== undefined });
+  return useApiQuery(
+    paymentSettlementContract.payoutCandidates,
+    { params: { id: id ?? 0 } },
+    { enabled: id !== undefined },
+  );
 }
 
 export function useConfirmPaymentSettlementPayout() {

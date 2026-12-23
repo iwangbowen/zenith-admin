@@ -11,7 +11,12 @@ export type FilterMeta =
   /** 关键字模糊匹配；`fields` 为人可读的匹配字段（「名称 / 编码」） */
   | { readonly kind: 'keyword'; readonly fields?: string }
   /** 枚举单选；标签取 `dict`（运行时字典编码）或静态 `options`，两者都缺省时以取值本身为标签 */
-  | { readonly kind: 'enum'; readonly values: readonly string[]; readonly dict?: string; readonly options?: readonly FilterMetaOption[] }
+  | {
+      readonly kind: 'enum';
+      readonly values: readonly string[];
+      readonly dict?: string;
+      readonly options?: readonly FilterMetaOption[];
+    }
   /** 是 / 否；`labels` 为自定义文案（`['已启用', '已禁用']` 依次对应 true / false），缺省「是 / 否」 */
   | { readonly kind: 'bool'; readonly labels?: readonly [trueLabel: string, falseLabel: string] }
   /** 关联 ID（正整数） */

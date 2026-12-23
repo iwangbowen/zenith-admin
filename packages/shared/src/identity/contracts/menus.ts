@@ -24,7 +24,11 @@ export const menuFieldsSchema = z.object({
   sort: z.int().meta({ example: 1 }),
   status: entityStatusSchema,
   visible: z.boolean().meta({ example: true }),
-  featureKey: z.string().nullable().optional().meta({ description: '所属可授权功能（null = 核心能力，不受 License / 套餐限制）' }),
+  featureKey: z
+    .string()
+    .nullable()
+    .optional()
+    .meta({ description: '所属可授权功能（null = 核心能力，不受 License / 套餐限制）' }),
   ...auditFieldsSchema,
   createdAt: z.string(),
   updatedAt: z.string(),
@@ -45,14 +49,63 @@ export const menuSchema: z.ZodType<Menu> = menuFieldsSchema
 
 // ─── 契约 ────────────────────────────────────────────────────────────────────
 
-export const menuContract = defineContract('/api/menus', {
-  userTree: op.get('/user', { access: 'authenticated', response: z.array(menuSchema), summary: '当前用户可见菜单树' }),
-  paths: op.get('/paths', { access: 'authenticated', response: z.array(z.string()), summary: '全部启用页面路径（用于 403/404 判别，不暴露权限与按钮）' }),
-  tree: op.get('/', { access: { permission: 'system:menu:list' }, response: z.array(menuSchema), summary: '菜单树（管理用）' }),
-  flat: op.get('/flat', { access: { permission: 'system:menu:list' }, response: z.array(menuSchema), summary: '平铺菜单列表' }),
-  detail: op.get('/{id}', { access: { permission: 'system:menu:list' }, params: idParam, response: menuSchema, summary: '获取菜单详情' }),
-  create: op.post('/', { access: { permission: 'system:menu:create', platformOnly: 'multi-tenant' }, audit: '创建菜单', body: createMenuSchema, response: menuSchema, summary: '新增菜单' }),
-  update: op.put('/{id}', { access: { permission: 'system:menu:update', platformOnly: 'multi-tenant' }, audit: '更新菜单', params: idParam, body: updateMenuSchema, response: menuSchema, summary: '更新菜单' }),
-  reorder: op.put('/sort', { access: { permission: 'system:menu:update', platformOnly: 'multi-tenant' }, audit: '调整菜单排序', body: reorderMenusSchema, response: z.object({ count: z.int() }), summary: '同一父级下的菜单拖拽排序' }),
-  remove: op.delete('/{id}', { access: { permission: 'system:menu:delete', platformOnly: 'multi-tenant' }, audit: '删除菜单', params: idParam, summary: '删除菜单及子菜单' }),
-}, { auditModule: '菜单管理', tags: ['Menus'] });
+export const menuContract = defineContract(
+  '/api/menus',
+  {
+    userTree: op.get('/user', {
+      access: 'authenticated',
+      response: z.array(menuSchema),
+      summary: '当前用户可见菜单树',
+    }),
+    paths: op.get('/paths', {
+      access: 'authenticated',
+      response: z.array(z.string()),
+      summary: '全部启用页面路径（用于 403/404 判别，不暴露权限与按钮）',
+    }),
+    tree: op.get('/', {
+      access: { permission: 'system:menu:list' },
+      response: z.array(menuSchema),
+      summary: '菜单树（管理用）',
+    }),
+    flat: op.get('/flat', {
+      access: { permission: 'system:menu:list' },
+      response: z.array(menuSchema),
+      summary: '平铺菜单列表',
+    }),
+    detail: op.get('/{id}', {
+      access: { permission: 'system:menu:list' },
+      params: idParam,
+      response: menuSchema,
+      summary: '获取菜单详情',
+    }),
+    create: op.post('/', {
+      access: { permission: 'system:menu:create', platformOnly: 'multi-tenant' },
+      audit: '创建菜单',
+      body: createMenuSchema,
+      response: menuSchema,
+      summary: '新增菜单',
+    }),
+    update: op.put('/{id}', {
+      access: { permission: 'system:menu:update', platformOnly: 'multi-tenant' },
+      audit: '更新菜单',
+      params: idParam,
+      body: updateMenuSchema,
+      response: menuSchema,
+      summary: '更新菜单',
+    }),
+    reorder: op.put('/sort', {
+      access: { permission: 'system:menu:update', platformOnly: 'multi-tenant' },
+      audit: '调整菜单排序',
+      body: reorderMenusSchema,
+      response: z.object({ count: z.int() }),
+      summary: '同一父级下的菜单拖拽排序',
+    }),
+    remove: op.delete('/{id}', {
+      access: { permission: 'system:menu:delete', platformOnly: 'multi-tenant' },
+      audit: '删除菜单',
+      params: idParam,
+      summary: '删除菜单及子菜单',
+    }),
+  },
+  { auditModule: '菜单管理', tags: ['Menus'] },
+);

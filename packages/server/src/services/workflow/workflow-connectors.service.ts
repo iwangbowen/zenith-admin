@@ -1,4 +1,8 @@
-import { validateWorkflowConnectorConfig, workflowConnectorContract, workflowConnectorSchema } from '@zenith/shared/workflow';
+import {
+  validateWorkflowConnectorConfig,
+  workflowConnectorContract,
+  workflowConnectorSchema,
+} from '@zenith/shared/workflow';
 /**
  * 流程连接器服务：统一外部集成注册中心（首期 http）。
  * - CRUD + 凭据 AES 加密落库 / 脱敏返回
@@ -19,9 +23,21 @@ import { markWorkflowExternalEffect } from '../../lib/workflow-jobs/external-eff
 import { currentWorkflowJobContext } from '../../lib/workflow-jobs/execution-context';
 import { sendMail } from '../../lib/email';
 import { sendSmsByProvider, renderTemplate } from '../../lib/sms-sender';
-import { breakerAllow, breakerSuccess, breakerFailure, breakerState, breakerReset } from '../../lib/workflow-connector-breaker';
+import {
+  breakerAllow,
+  breakerSuccess,
+  breakerFailure,
+  breakerState,
+  breakerReset,
+} from '../../lib/workflow-connector-breaker';
 import { rateLimitAcquire, rateLimitReset } from '../../lib/workflow-connector-rate-limit';
-import type { WorkflowConnector, WorkflowConnectorHttpConfig, WorkflowConnectorCredentials, WorkflowConnectorInvokeResult, TestWorkflowConnectorInput } from '@zenith/shared/workflow';
+import type {
+  WorkflowConnector,
+  WorkflowConnectorHttpConfig,
+  WorkflowConnectorCredentials,
+  WorkflowConnectorInvokeResult,
+  TestWorkflowConnectorInput,
+} from '@zenith/shared/workflow';
 import { defineCrudService } from '../../lib/crud-service';
 import { pickEntity } from '../../lib/entity-map';
 import { HTTPException } from 'hono/http-exception';
@@ -37,7 +53,11 @@ function decodeCredentials(enc: string | null): WorkflowConnectorCredentials {
   if (!enc) return {};
   const plain = decryptField(enc);
   if (!plain) return {};
-  try { return JSON.parse(plain) as WorkflowConnectorCredentials; } catch { return {}; }
+  try {
+    return JSON.parse(plain) as WorkflowConnectorCredentials;
+  } catch {
+    return {};
+  }
 }
 
 // ─── 映射（脱敏，绝不回传凭据明文）──────────────────────────────────────────────
@@ -53,15 +73,28 @@ export async function mapConnector(row: WorkflowConnectorRow): Promise<WorkflowC
 /** HTTP 类连接器（http / webhook / IM 机器人）的基地址在保存时就要通过出站地址校验 */
 const HTTP_CONNECTOR_TYPES = new Set<string>(['http', 'webhook', 'wecom', 'dingtalk', 'feishu']);
 
-async function normalizeConnectorConfig(type: string, cfg: unknown, tenantId: number | null): Promise<Record<string, unknown>> {
+async function normalizeConnectorConfig(
+  type: string,
+  cfg: unknown,
+  tenantId: number | null,
+): Promise<Record<string, unknown>> {
   const parsed = validateWorkflowConnectorConfig(type, cfg);
-  if (!parsed.success) throw new HTTPException(400, { message: parsed.error.issues.map(issue => issue.message).join('；') });
+  if (!parsed.success)
+    throw new HTTPException(400, { message: parsed.error.issues.map((issue) => issue.message).join('；') });
   const config: Record<string, unknown> = parsed.data;
   if (HTTP_CONNECTOR_TYPES.has(type)) await assertSafeWorkflowUrl(String(config.baseUrl));
   if (type === 'sms') {
-    const [template] = await db.select({ id: smsTemplates.id }).from(smsTemplates).where(buildWhere(
-      eq(smsTemplates.code, String(config.templateCode)), eq(smsTemplates.status, 'enabled'), inheritedTenantCondition(smsTemplates.tenantId, tenantId),
-    )).limit(1);
+    const [template] = await db
+      .select({ id: smsTemplates.id })
+      .from(smsTemplates)
+      .where(
+        buildWhere(
+          eq(smsTemplates.code, String(config.templateCode)),
+          eq(smsTemplates.status, 'enabled'),
+          inheritedTenantCondition(smsTemplates.tenantId, tenantId),
+        ),
+      )
+      .limit(1);
     if (!template) throw new HTTPException(400, { message: '短信模板不存在、未启用或不属于当前租户' });
   }
   return config;
@@ -91,7 +124,9 @@ export const workflowConnectorService = defineCrudService(workflowConnectorContr
       description: input.description ?? null,
       type: input.type ?? 'http',
       config: (input.config ?? {}) as Record<string, unknown>,
-      credentialsEncrypted: HTTP_CONNECTOR_TYPES.has(input.type ?? 'http') ? encodeCredentials(input.credentials) : null,
+      credentialsEncrypted: HTTP_CONNECTOR_TYPES.has(input.type ?? 'http')
+        ? encodeCredentials(input.credentials)
+        : null,
       timeoutMs: input.timeoutMs ?? 10000,
       retryMax: input.retryMax ?? 0,
       circuitBreakerEnabled: input.circuitBreakerEnabled ?? true,
@@ -106,7 +141,11 @@ export const workflowConnectorService = defineCrudService(workflowConnectorContr
   update: {
     before: async (input, existing) => {
       if (input.config !== undefined || input.type !== undefined || input.status === 'enabled') {
-        const normalized = await normalizeConnectorConfig(input.type ?? existing.type, input.config ?? existing.config ?? {}, existing.tenantId);
+        const normalized = await normalizeConnectorConfig(
+          input.type ?? existing.type,
+          input.config ?? existing.config ?? {},
+          existing.tenantId,
+        );
         if (input.config !== undefined || input.type !== undefined) input.config = normalized;
       }
     },
@@ -126,7 +165,8 @@ export const workflowConnectorService = defineCrudService(workflowConnectorContr
       if (input.rateLimitWindowSec !== undefined) patch.rateLimitWindowSec = input.rateLimitWindowSec;
       if (input.rateLimitMax !== undefined) patch.rateLimitMax = input.rateLimitMax;
       if (input.status !== undefined) patch.status = input.status;
-      if (!HTTP_CONNECTOR_TYPES.has(input.type ?? existing.type) || input.clearCredentials) patch.credentialsEncrypted = null;
+      if (!HTTP_CONNECTOR_TYPES.has(input.type ?? existing.type) || input.clearCredentials)
+        patch.credentialsEncrypted = null;
       else if (input.credentials !== undefined) patch.credentialsEncrypted = encodeCredentials(input.credentials);
       return patch;
     },
@@ -153,14 +193,20 @@ export const {
 // 防止引用他人连接器的订阅 / 触发器把解密后的凭据带到任意主机
 const buildUrl = buildConnectorUrl;
 
-function buildHeaders(cfg: WorkflowConnectorHttpConfig, creds: WorkflowConnectorCredentials, extra?: Record<string, string>): Record<string, string> {
+function buildHeaders(
+  cfg: WorkflowConnectorHttpConfig,
+  creds: WorkflowConnectorCredentials,
+  extra?: Record<string, string>,
+): Record<string, string> {
   const headers: Record<string, string> = { ...(cfg.headers ?? {}), ...(extra ?? {}) };
   switch (cfg.authType) {
     case 'bearer':
       if (creds.token) headers['Authorization'] = `Bearer ${creds.token}`;
       break;
     case 'basic':
-      if (creds.username != null) headers['Authorization'] = `Basic ${Buffer.from(`${creds.username}:${creds.password ?? ''}`).toString('base64')}`;
+      if (creds.username != null)
+        headers['Authorization'] =
+          `Basic ${Buffer.from(`${creds.username}:${creds.password ?? ''}`).toString('base64')}`;
       break;
     case 'apiKey':
       if (creds.apiKey) headers[cfg.apiKeyHeader || 'X-API-Key'] = creds.apiKey;
@@ -185,7 +231,12 @@ export interface ConnectorInvokeOptions {
   source?: ConnectorInvocationSource;
 }
 
-interface BuiltRequest { url: string; method: string; headers: Record<string, string>; body: unknown }
+interface BuiltRequest {
+  url: string;
+  method: string;
+  headers: Record<string, string>;
+  body: unknown;
+}
 
 function fail(error: string): WorkflowConnectorInvokeResult {
   return { ok: false, status: null, durationMs: 0, responseSnippet: null, error };
@@ -194,7 +245,13 @@ function fail(error: string): WorkflowConnectorInvokeResult {
 function extractMessage(opts: ConnectorInvokeOptions): string {
   if (opts.message != null) return opts.message;
   if (typeof opts.body === 'string') return opts.body;
-  if (opts.body != null) { try { return JSON.stringify(opts.body); } catch { return String(opts.body); } }
+  if (opts.body != null) {
+    try {
+      return JSON.stringify(opts.body);
+    } catch {
+      return String(opts.body);
+    }
+  }
   return '';
 }
 
@@ -209,7 +266,10 @@ function buildImRequest(connector: WorkflowConnectorRow, opts: ConnectorInvokeOp
   return {
     url: buildUrl(cfg.baseUrl, opts.path, { ...(cfg.query ?? {}), ...(opts.query ?? {}) }),
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...buildHeaders(cfg, decodeCredentials(connector.credentialsEncrypted), opts.headers) },
+    headers: {
+      'Content-Type': 'application/json',
+      ...buildHeaders(cfg, decodeCredentials(connector.credentialsEncrypted), opts.headers),
+    },
     body,
   };
 }
@@ -224,9 +284,12 @@ function buildHttpRequest(connector: WorkflowConnectorRow, opts: ConnectorInvoke
   let body = hasBody ? opts.body : undefined;
   if (body != null && cfg.contentType === 'form') {
     if (typeof body === 'object' && !Array.isArray(body)) {
-      body = new URLSearchParams(Object.entries(body).map(([key, value]) => [key,
-        value == null ? '' : typeof value === 'object' ? JSON.stringify(value) : String(value),
-      ])).toString();
+      body = new URLSearchParams(
+        Object.entries(body).map(([key, value]) => [
+          key,
+          value == null ? '' : typeof value === 'object' ? JSON.stringify(value) : String(value),
+        ]),
+      ).toString();
     } else if (typeof body !== 'string') throw new Error('表单请求数据需为对象或编码后的字符串');
     headers['Content-Type'] = 'application/x-www-form-urlencoded';
   }
@@ -239,7 +302,12 @@ function buildHttpRequest(connector: WorkflowConnectorRow, opts: ConnectorInvoke
 }
 
 /** 写一条调用审计（best-effort，不影响主流程） */
-async function recordInvocation(connector: WorkflowConnectorRow, url: string, result: WorkflowConnectorInvokeResult, source: ConnectorInvocationSource): Promise<void> {
+async function recordInvocation(
+  connector: WorkflowConnectorRow,
+  url: string,
+  result: WorkflowConnectorInvokeResult,
+  source: ConnectorInvocationSource,
+): Promise<void> {
   try {
     await db.insert(workflowConnectorInvocations).values({
       connectorId: connector.id,
@@ -251,11 +319,18 @@ async function recordInvocation(connector: WorkflowConnectorRow, url: string, re
       error: result.error ? result.error.slice(0, 1024) : null,
       tenantId: connector.tenantId ?? null,
     });
-  } catch { /* best-effort */ }
+  } catch {
+    /* best-effort */
+  }
 }
 
 /** 公共 HTTP 执行：超时/重试 + 熔断记账 + 调用审计 */
-async function executeHttp(connector: WorkflowConnectorRow, req: BuiltRequest, cbCfg: { enabled: boolean; failureThreshold: number; cooldownSec: number }, source: ConnectorInvocationSource): Promise<WorkflowConnectorInvokeResult> {
+async function executeHttp(
+  connector: WorkflowConnectorRow,
+  req: BuiltRequest,
+  cbCfg: { enabled: boolean; failureThreshold: number; cooldownSec: number },
+  source: ConnectorInvocationSource,
+): Promise<WorkflowConnectorInvokeResult> {
   const started = Date.now();
   let result: WorkflowConnectorInvokeResult;
   try {
@@ -273,11 +348,23 @@ async function executeHttp(connector: WorkflowConnectorRow, req: BuiltRequest, c
       result = { ok: true, status: resp.status, durationMs, responseSnippet: snippet || null, error: null };
     } else {
       await breakerFailure(connector.id, cbCfg);
-      result = { ok: false, status: resp.status, durationMs, responseSnippet: snippet || null, error: `HTTP ${resp.status}` };
+      result = {
+        ok: false,
+        status: resp.status,
+        durationMs,
+        responseSnippet: snippet || null,
+        error: `HTTP ${resp.status}`,
+      };
     }
   } catch (err) {
     await breakerFailure(connector.id, cbCfg);
-    result = { ok: false, status: null, durationMs: Date.now() - started, responseSnippet: null, error: err instanceof Error ? err.message : String(err) };
+    result = {
+      ok: false,
+      status: null,
+      durationMs: Date.now() - started,
+      responseSnippet: null,
+      error: err instanceof Error ? err.message : String(err),
+    };
   }
   await recordInvocation(connector, req.url, result, source);
   return result;
@@ -286,7 +373,10 @@ async function executeHttp(connector: WorkflowConnectorRow, req: BuiltRequest, c
 const RUNTIME_SUPPORTED = new Set<string>(['http', 'webhook', 'mock', 'wecom', 'dingtalk', 'feishu', 'email', 'sms']);
 
 /** email 连接器 adapter：复用 lib/email.sendMail；收件人/主题取 config，正文取 message/body */
-async function invokeEmail(connector: WorkflowConnectorRow, opts: ConnectorInvokeOptions): Promise<WorkflowConnectorInvokeResult> {
+async function invokeEmail(
+  connector: WorkflowConnectorRow,
+  opts: ConnectorInvokeOptions,
+): Promise<WorkflowConnectorInvokeResult> {
   const cfg = (connector.config ?? {}) as Record<string, unknown>;
   const to = (opts.headers?.to as string) || (cfg.to as string) || '';
   if (!to) return fail('email 连接器缺少收件人（config.to 或 headers.to）');
@@ -298,41 +388,84 @@ async function invokeEmail(connector: WorkflowConnectorRow, opts: ConnectorInvok
     await sendMail(to, subject, extractMessage(opts) || subject);
     return { ok: true, status: 200, durationMs: Date.now() - started, responseSnippet: `已发送至 ${to}`, error: null };
   } catch (err) {
-    return { ok: false, status: null, durationMs: Date.now() - started, responseSnippet: null, error: err instanceof Error ? err.message : String(err) };
+    return {
+      ok: false,
+      status: null,
+      durationMs: Date.now() - started,
+      responseSnippet: null,
+      error: err instanceof Error ? err.message : String(err),
+    };
   }
 }
 
 /** sms 连接器 adapter：用默认启用短信配置 + config.templateCode 模板，向 config.phone/headers.phone 发送 */
-async function invokeSms(connector: WorkflowConnectorRow, opts: ConnectorInvokeOptions): Promise<WorkflowConnectorInvokeResult> {
+async function invokeSms(
+  connector: WorkflowConnectorRow,
+  opts: ConnectorInvokeOptions,
+): Promise<WorkflowConnectorInvokeResult> {
   const cfg = (connector.config ?? {}) as Record<string, unknown>;
   const phone = (opts.headers?.phone as string) || (cfg.phone as string) || '';
   if (!phone) return fail('sms 连接器缺少手机号（config.phone 或 headers.phone）');
-  const [tpl] = await db.select().from(smsTemplates).where(buildWhere(
-    eq(smsTemplates.code, String(cfg.templateCode ?? '')), eq(smsTemplates.status, 'enabled'), inheritedTenantCondition(smsTemplates.tenantId, connector.tenantId),
-  )).limit(1);
+  const [tpl] = await db
+    .select()
+    .from(smsTemplates)
+    .where(
+      buildWhere(
+        eq(smsTemplates.code, String(cfg.templateCode ?? '')),
+        eq(smsTemplates.status, 'enabled'),
+        inheritedTenantCondition(smsTemplates.tenantId, connector.tenantId),
+      ),
+    )
+    .limit(1);
   if (!tpl) return fail(`短信模板不存在、未启用或不属于当前租户：${String(cfg.templateCode ?? '')}`);
-  const [smsCfg] = await db.select().from(smsConfigs).where(buildWhere(
-    eq(smsConfigs.status, 'enabled'), eq(smsConfigs.provider, tpl.provider), inheritedTenantCondition(smsConfigs.tenantId, connector.tenantId),
-  )).orderBy(sql`${smsConfigs.tenantId} asc nulls last`, desc(smsConfigs.id)).limit(1);
+  const [smsCfg] = await db
+    .select()
+    .from(smsConfigs)
+    .where(
+      buildWhere(
+        eq(smsConfigs.status, 'enabled'),
+        eq(smsConfigs.provider, tpl.provider),
+        inheritedTenantCondition(smsConfigs.tenantId, connector.tenantId),
+      ),
+    )
+    .orderBy(sql`${smsConfigs.tenantId} asc nulls last`, desc(smsConfigs.id))
+    .limit(1);
   if (!smsCfg) return fail('所选模板没有可用的短信服务商配置');
   const vars = (opts.body && typeof opts.body === 'object' ? opts.body : {}) as Record<string, string>;
   const started = Date.now();
   currentWorkflowJobContext()?.signal.throwIfAborted();
   await markWorkflowExternalEffect('SMS', 'sms');
-  const res = await sendSmsByProvider({ config: smsCfg, template: tpl, phone, variables: vars, renderedContent: renderTemplate(tpl.content, vars) });
+  const res = await sendSmsByProvider({
+    config: smsCfg,
+    template: tpl,
+    phone,
+    variables: vars,
+    renderedContent: renderTemplate(tpl.content, vars),
+  });
   return res.success
     ? { ok: true, status: 200, durationMs: Date.now() - started, responseSnippet: `已发送至 ${phone}`, error: null }
-    : { ok: false, status: null, durationMs: Date.now() - started, responseSnippet: null, error: res.errorMsg ?? '短信发送失败' };
+    : {
+        ok: false,
+        status: null,
+        durationMs: Date.now() - started,
+        responseSnippet: null,
+        error: res.errorMsg ?? '短信发送失败',
+      };
 }
 
 /**
  * 运行时调用连接器：按 type 选择 adapter（http/webhook 透传；wecom/dingtalk/feishu 通知；email/sms 通道），
  * 套用超时/重试 + 熔断保护 + 调用审计。供触发器/外部审批/事件 Webhook 节点统一复用。
  */
-export async function invokeConnector(connector: WorkflowConnectorRow, opts: ConnectorInvokeOptions = {}): Promise<WorkflowConnectorInvokeResult> {
+export async function invokeConnector(
+  connector: WorkflowConnectorRow,
+  opts: ConnectorInvokeOptions = {},
+): Promise<WorkflowConnectorInvokeResult> {
   const source = opts.source ?? 'manual';
   if (connector.status !== 'enabled') {
-    const r = fail('连接器已禁用'); await recordInvocation(connector, '', r, source); return r;
+    const r = fail('连接器已禁用');
+    await recordInvocation(connector, '', r, source);
+    return r;
   }
   if (!RUNTIME_SUPPORTED.has(connector.type)) {
     return fail(`连接器类型「${connector.type}」暂未支持运行时调用`);
@@ -340,27 +473,53 @@ export async function invokeConnector(connector: WorkflowConnectorRow, opts: Con
   if (connector.type === 'mock') {
     const scenario = String((connector.config as Record<string, unknown> | null)?.scenario ?? '');
     const started = Date.now();
-    const result = scenario === 'echo'
-      ? { ok: true, status: 200, durationMs: Date.now() - started, responseSnippet: JSON.stringify({ ok: true, scenario, body: opts.body ?? null }), error: null }
-      : fail(`未知 Mock 场景：${scenario || '未配置'}`);
+    const result =
+      scenario === 'echo'
+        ? {
+            ok: true,
+            status: 200,
+            durationMs: Date.now() - started,
+            responseSnippet: JSON.stringify({ ok: true, scenario, body: opts.body ?? null }),
+            error: null,
+          }
+        : fail(`未知 Mock 场景：${scenario || '未配置'}`);
     await recordInvocation(connector, `mock://${scenario}`, result, source);
     return result;
   }
-  const cbCfg = { enabled: connector.circuitBreakerEnabled, failureThreshold: connector.failureThreshold, cooldownSec: connector.cooldownSec };
+  const cbCfg = {
+    enabled: connector.circuitBreakerEnabled,
+    failureThreshold: connector.failureThreshold,
+    cooldownSec: connector.cooldownSec,
+  };
   const gate = await breakerAllow(connector.id, cbCfg);
-  if (!gate.allowed) { const r = fail('熔断已打开，快速失败'); await recordInvocation(connector, '', r, source); return r; }
-  const rl = await rateLimitAcquire(connector.id, { enabled: connector.rateLimitEnabled, windowSec: connector.rateLimitWindowSec, max: connector.rateLimitMax });
-  if (!rl.allowed) { const r = fail(`调用频率超限，请 ${rl.retryAfterSec}s 后重试`); await recordInvocation(connector, '', r, source); return r; }
+  if (!gate.allowed) {
+    const r = fail('熔断已打开，快速失败');
+    await recordInvocation(connector, '', r, source);
+    return r;
+  }
+  const rl = await rateLimitAcquire(connector.id, {
+    enabled: connector.rateLimitEnabled,
+    windowSec: connector.rateLimitWindowSec,
+    max: connector.rateLimitMax,
+  });
+  if (!rl.allowed) {
+    const r = fail(`调用频率超限，请 ${rl.retryAfterSec}s 后重试`);
+    await recordInvocation(connector, '', r, source);
+    return r;
+  }
   // email / sms 通道：不走 HTTP baseUrl
   if (connector.type === 'email' || connector.type === 'sms') {
     const r = connector.type === 'email' ? await invokeEmail(connector, opts) : await invokeSms(connector, opts);
-    if (r.ok) await breakerSuccess(connector.id); else await breakerFailure(connector.id, cbCfg);
+    if (r.ok) await breakerSuccess(connector.id);
+    else await breakerFailure(connector.id, cbCfg);
     await recordInvocation(connector, connector.type, r, source);
     return r;
   }
   const cfg = (connector.config ?? {}) as WorkflowConnectorHttpConfig;
   if (!cfg.baseUrl) {
-    const r = fail('连接器未配置 baseUrl'); await recordInvocation(connector, '', r, source); return r;
+    const r = fail('连接器未配置 baseUrl');
+    await recordInvocation(connector, '', r, source);
+    return r;
   }
   const isIm = connector.type === 'wecom' || connector.type === 'dingtalk' || connector.type === 'feishu';
   let req: BuiltRequest;
@@ -376,15 +535,21 @@ export async function invokeConnector(connector: WorkflowConnectorRow, opts: Con
 }
 
 /** 一键测试：对已存在连接器发一次探测请求。 */
-export async function testWorkflowConnector(id: number, input: TestWorkflowConnectorInput): Promise<WorkflowConnectorInvokeResult> {
+export async function testWorkflowConnector(
+  id: number,
+  input: TestWorkflowConnectorInput,
+): Promise<WorkflowConnectorInvokeResult> {
   const row = await ensureConnector(id);
   return invokeConnector(row, { path: input.path, method: input.method, body: input.body, source: 'test' });
 }
 
 /** 按 code 取连接器（供运行时业务桥接按 code 引用）。 */
 export async function getConnectorRowByCode(code: string): Promise<WorkflowConnectorRow | null> {
-  const [row] = await db.select().from(workflowConnectors)
-    .where(buildWhere(eq(workflowConnectors.code, code), tenantCondition(workflowConnectors, currentUser()))).limit(1);
+  const [row] = await db
+    .select()
+    .from(workflowConnectors)
+    .where(buildWhere(eq(workflowConnectors.code, code), tenantCondition(workflowConnectors, currentUser())))
+    .limit(1);
   return row ?? null;
 }
 
@@ -401,27 +566,44 @@ export async function getConnectorRowById(id: number): Promise<WorkflowConnector
 export async function getConnectorStats(id: number, days = 7) {
   await ensureConnector(id); // 租户鉴权
   const since = new Date(Date.now() - Math.max(1, days) * 86400_000);
-  const [r] = await db.select({
-    total: sql<number>`count(*)::int`,
-    success: sql<number>`count(*) filter (where ${workflowConnectorInvocations.ok})::int`,
-    avgMs: sql<number>`coalesce(round(avg(${workflowConnectorInvocations.durationMs})), 0)::int`,
-  }).from(workflowConnectorInvocations)
+  const [r] = await db
+    .select({
+      total: sql<number>`count(*)::int`,
+      success: sql<number>`count(*) filter (where ${workflowConnectorInvocations.ok})::int`,
+      avgMs: sql<number>`coalesce(round(avg(${workflowConnectorInvocations.durationMs})), 0)::int`,
+    })
+    .from(workflowConnectorInvocations)
     .where(and(eq(workflowConnectorInvocations.connectorId, id), gte(workflowConnectorInvocations.createdAt, since)));
   const total = r?.total ?? 0;
   const success = r?.success ?? 0;
-  return { connectorId: id, windowDays: days, total, success, failed: total - success, successRate: total ? Math.round((success / total) * 1000) / 1000 : 0, avgDurationMs: r?.avgMs ?? 0 };
+  return {
+    connectorId: id,
+    windowDays: days,
+    total,
+    success,
+    failed: total - success,
+    successRate: total ? Math.round((success / total) * 1000) / 1000 : 0,
+    avgDurationMs: r?.avgMs ?? 0,
+  };
 }
 
 /** 连接器最近调用记录。 */
 export async function listConnectorInvocations(id: number, limit = 20) {
   await ensureConnector(id);
-  const rows = await db.select().from(workflowConnectorInvocations)
+  const rows = await db
+    .select()
+    .from(workflowConnectorInvocations)
     .where(eq(workflowConnectorInvocations.connectorId, id))
     .orderBy(desc(workflowConnectorInvocations.id))
     .limit(Math.min(100, Math.max(1, limit)));
   return rows.map((row) => ({
-    id: row.id, source: row.source, ok: row.ok, status: row.status ?? null,
-    durationMs: row.durationMs, requestUrl: row.requestUrl ?? null, error: row.error ?? null,
+    id: row.id,
+    source: row.source,
+    ok: row.ok,
+    status: row.status ?? null,
+    durationMs: row.durationMs,
+    requestUrl: row.requestUrl ?? null,
+    error: row.error ?? null,
     createdAt: formatDateTime(row.createdAt),
   }));
 }

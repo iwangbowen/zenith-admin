@@ -18,7 +18,9 @@ const mocks = vi.hoisted(() => {
 
 vi.mock('@tanstack/react-router', () => ({
   useRouter: () => mocks.router,
-  useRouterState: ({ select }: {
+  useRouterState: ({
+    select,
+  }: {
     select: (state: { location: { pathname: string; searchStr: string; hash: string; state: unknown } }) => unknown;
   }) => select({ location: mocks.router.state.location }),
 }));
@@ -45,11 +47,13 @@ function setLocation(overrides: Partial<{ pathname: string; searchStr: string; h
 }
 
 function lastNavigateOptions() {
-  const call = mocks.router.navigate.mock.calls.at(-1)?.[0] as {
-    href: string;
-    replace?: boolean;
-    state?: unknown;
-  } | undefined;
+  const call = mocks.router.navigate.mock.calls.at(-1)?.[0] as
+    | {
+        href: string;
+        replace?: boolean;
+        state?: unknown;
+      }
+    | undefined;
   if (!call) throw new Error('navigate was not called');
   return call;
 }
@@ -64,10 +68,12 @@ describe('resolveRouterSearchUpdate', () => {
     const prev = new URLSearchParams('foo=1');
     expect(resolveRouterSearchUpdate(prev, '?page=2')).toBe('page=2');
     expect(resolveRouterSearchUpdate(prev, new URLSearchParams('x=1&y=2'))).toBe('x=1&y=2');
-    expect(resolveRouterSearchUpdate(prev, (current) => {
-      current.set('page', '3');
-      return current;
-    })).toBe('foo=1&page=3');
+    expect(
+      resolveRouterSearchUpdate(prev, (current) => {
+        current.set('page', '3');
+        return current;
+      }),
+    ).toBe('foo=1&page=3');
     expect(resolveRouterSearchUpdate(prev, () => null)).toBeNull();
   });
 });
@@ -154,8 +160,9 @@ describe('useListDeepLink helpers', () => {
       memberKeyword: 'alice',
       tag: 'vip',
     });
-    expect(buildDeepLinkNextSearch(params, ['memberKeyword', 'tag'], { tab: 'dispatches' }))
-      .toBe('empty=&tab=dispatches');
+    expect(buildDeepLinkNextSearch(params, ['memberKeyword', 'tag'], { tab: 'dispatches' })).toBe(
+      'empty=&tab=dispatches',
+    );
     expect(collectDeepLinkParams(new URLSearchParams(''), ['memberKeyword'])).toEqual({});
     expect(buildDeepLinkNextSearch(params, ['missing'])).toBe('memberKeyword=alice&tag=vip&empty=');
   });

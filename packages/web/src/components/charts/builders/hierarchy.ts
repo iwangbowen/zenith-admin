@@ -181,14 +181,12 @@ export function makeSankeySpec(o: SankeyOptions): Partial<ISankeyChartSpec> {
   };
 
   const linkColor = (datum: ChartDatum) => colorById.get(datumText(datum, 'source')) ?? o.palette.primary;
-  const wrapItems = (
-    items: readonly { key: string; value: (datum: ChartDatum) => string }[],
-    forLink: boolean,
-  ) => items.map((item) => ({
-    key: item.key,
-    value: (datum?: ChartDatum) => item.value(flatten(datum)),
-    visible: (datum?: ChartDatum) => isSankeyLink(datum) === forLink,
-  }));
+  const wrapItems = (items: readonly { key: string; value: (datum: ChartDatum) => string }[], forLink: boolean) =>
+    items.map((item) => ({
+      key: item.key,
+      value: (datum?: ChartDatum) => item.value(flatten(datum)),
+      visible: (datum?: ChartDatum) => isSankeyLink(datum) === forLink,
+    }));
   const defaultItems = [{ key: '流量', value: (datum: ChartDatum) => valueFmt(datumNumber(datum, 'value')) }];
 
   const spec: Partial<ISankeyChartSpec> = {
@@ -202,7 +200,12 @@ export function makeSankeySpec(o: SankeyOptions): Partial<ISankeyChartSpec> {
     targetField: 'target',
     nodeKey: 'id',
     nodeAlign: 'justify',
-    ...(o.nodeLayer ? { setNodeLayer: (datum: SankeyNodeDatum) => o.nodeLayer!(flatten(datum as ChartDatum) as unknown as SankeyNodeInput) } : {}),
+    ...(o.nodeLayer
+      ? {
+          setNodeLayer: (datum: SankeyNodeDatum) =>
+            o.nodeLayer!(flatten(datum as ChartDatum) as unknown as SankeyNodeInput),
+        }
+      : {}),
     nodeGap: o.nodeGap ?? 8,
     nodeWidth: o.nodeWidth ?? 12,
     minLinkHeight: 1,
@@ -231,8 +234,8 @@ export function makeSankeySpec(o: SankeyOptions): Partial<ISankeyChartSpec> {
           value: (datum?: ChartDatum) => {
             const flat = flatten(datum);
             return isSankeyLink(datum)
-              ? o.tooltip?.linkTitle?.(flat) ?? sankeyLinkFallbackTitle(flat)
-              : o.tooltip?.nodeTitle?.(flat) ?? datumText(flat, 'name');
+              ? (o.tooltip?.linkTitle?.(flat) ?? sankeyLinkFallbackTitle(flat))
+              : (o.tooltip?.nodeTitle?.(flat) ?? datumText(flat, 'name'));
           },
         },
         content: [

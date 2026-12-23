@@ -27,7 +27,10 @@ export interface DomainEventRecorder {
   recordNewBatch?: (tx: DbTransaction, input: readonly RecordDomainEventInput[]) => Promise<void>;
 }
 
-export async function recordNewDomainEventsViaPort(tx: DbTransaction, input: readonly RecordDomainEventInput[]): Promise<void> {
+export async function recordNewDomainEventsViaPort(
+  tx: DbTransaction,
+  input: readonly RecordDomainEventInput[],
+): Promise<void> {
   if (!input.length) return;
   if (!recorder?.recordNewBatch) throw new Error('DomainEventRecorder batch port is not configured');
   await recorder.recordNewBatch(tx, input);
@@ -40,7 +43,10 @@ export function registerDomainEventRecorder(next: DomainEventRecorder): void {
   recorder = next;
 }
 
-export async function recordDomainEventViaPort<K extends DomainEventType>(tx: DbTransaction, input: RecordDomainEventInput<K>): Promise<number> {
+export async function recordDomainEventViaPort<K extends DomainEventType>(
+  tx: DbTransaction,
+  input: RecordDomainEventInput<K>,
+): Promise<number> {
   if (!recorder) throw new Error('DomainEventRecorder 未注册：bootstrap 未完成端口接线');
   return recorder.record(tx, input);
 }

@@ -4,7 +4,16 @@ import { HTTPException } from 'hono/http-exception';
 import { networkDiagContract } from '@zenith/shared/ops';
 import { defineContractRoute } from '../../lib/contract-route';
 import { errBody, okBody, validationHook } from '../../lib/openapi-schemas';
-import { spawnNetDiag, runNslookup, checkPort, validateHost, resolveDns, reverseDns, httpProbe, getInterfaces } from '../../services/ops/network-diag.service';
+import {
+  spawnNetDiag,
+  runNslookup,
+  checkPort,
+  validateHost,
+  resolveDns,
+  reverseDns,
+  httpProbe,
+  getInterfaces,
+} from '../../services/ops/network-diag.service';
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 
@@ -26,7 +35,9 @@ const streamRoute = defineContractRoute(networkDiagContract.stream, {
         for await (const chunk of lines) {
           await s.write((chunk as Buffer).toString());
         }
-      } catch { /* client disconnected */ } finally {
+      } catch {
+        /* client disconnected */
+      } finally {
         kill();
       }
     });
@@ -44,7 +55,11 @@ const nslookupRoute = defineContractRoute(networkDiagContract.nslookup, {
 const portCheckRoute = defineContractRoute(networkDiagContract.portCheck, {
   handler: async (c) => {
     const { host, port } = c.req.valid('json');
-    try { validateHost(host); } catch { throw new HTTPException(400, { message: '非法主机名或 IP' }); }
+    try {
+      validateHost(host);
+    } catch {
+      throw new HTTPException(400, { message: '非法主机名或 IP' });
+    }
     const result = await checkPort(host, port);
     return c.json(okBody(result), 200);
   },
@@ -53,7 +68,11 @@ const portCheckRoute = defineContractRoute(networkDiagContract.portCheck, {
 const dnsRoute = defineContractRoute(networkDiagContract.dns, {
   handler: async (c) => {
     const { host, type } = c.req.valid('query');
-    try { validateHost(host); } catch { throw new HTTPException(400, { message: '非法主机名' }); }
+    try {
+      validateHost(host);
+    } catch {
+      throw new HTTPException(400, { message: '非法主机名' });
+    }
     const result = await resolveDns(host, type);
     return c.json(okBody(result), 200);
   },
@@ -62,7 +81,12 @@ const dnsRoute = defineContractRoute(networkDiagContract.dns, {
 const reverseRoute = defineContractRoute(networkDiagContract.reverse, {
   handler: async (c) => {
     const { ip } = c.req.valid('query');
-    try { const r = await reverseDns(ip); return c.json(okBody(r), 200); } catch (e) { throw new HTTPException(400, { message: (e as Error).message }); }
+    try {
+      const r = await reverseDns(ip);
+      return c.json(okBody(r), 200);
+    } catch (e) {
+      throw new HTTPException(400, { message: (e as Error).message });
+    }
   },
 });
 
@@ -78,6 +102,14 @@ const interfacesRoute = defineContractRoute(networkDiagContract.interfaces, {
   handler: (c) => c.json(okBody(getInterfaces()), 200),
 });
 
-router.openapiRoutes([streamRoute, nslookupRoute, portCheckRoute, dnsRoute, reverseRoute, httpProbeRoute, interfacesRoute] as const);
+router.openapiRoutes([
+  streamRoute,
+  nslookupRoute,
+  portCheckRoute,
+  dnsRoute,
+  reverseRoute,
+  httpProbeRoute,
+  interfacesRoute,
+] as const);
 
 export default router;

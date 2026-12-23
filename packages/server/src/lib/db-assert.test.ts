@@ -21,7 +21,10 @@ describe('requireRow / requireFirstRow', () => {
 
   it('requireFirstRow 取查询结果首行', async () => {
     await expect(requireFirstRow(Promise.resolve([{ id: 9 }, { id: 10 }]), 'x')).resolves.toEqual({ id: 9 });
-    await expect(requireFirstRow(Promise.resolve([]), '地区不存在')).rejects.toMatchObject({ status: 404, message: '地区不存在' });
+    await expect(requireFirstRow(Promise.resolve([]), '地区不存在')).rejects.toMatchObject({
+      status: 404,
+      message: '地区不存在',
+    });
     await expect(requireFirstRow([{ id: 1 }], 'x')).resolves.toEqual({ id: 1 });
   });
 });

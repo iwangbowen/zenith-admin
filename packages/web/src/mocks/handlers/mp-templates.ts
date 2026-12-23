@@ -7,27 +7,43 @@ import { filterByKeyword, matchesFilter } from '@/mocks/utils/filter';
 
 export const mpTemplatesHandlers = [
   mock(mpTemplateContract.logs, ({ query, ok, paginate }) => {
-    const filtered = mockMpTemplateLogs.filter((l) => l.accountId === query.accountId && matchesFilter(l.status, query.status));
+    const filtered = mockMpTemplateLogs.filter(
+      (l) => l.accountId === query.accountId && matchesFilter(l.status, query.status),
+    );
     return ok(paginate([...filtered].sort((a, b) => b.id - a.id)));
   }),
 
   mock(mpTemplateContract.industry, ({ ok }) =>
-    ok({ primaryIndustry: { firstClass: 'IT科技', secondClass: '互联网/电子商务' }, secondaryIndustry: { firstClass: 'IT科技', secondClass: 'IT软件与服务' } })),
+    ok({
+      primaryIndustry: { firstClass: 'IT科技', secondClass: '互联网/电子商务' },
+      secondaryIndustry: { firstClass: 'IT科技', secondClass: 'IT软件与服务' },
+    }),
+  ),
 
   mock(mpTemplateContract.setIndustry, ({ ok }) => ok(null, '设置成功')),
 
   mock(mpTemplateContract.batchSend, ({ body, ok }) => {
     for (const openid of body.openids) {
       mockMpTemplateLogs.push({
-        id: getNextMpTemplateLogId(), accountId: body.accountId, templateId: body.templateId, openid,
-        data: body.data, url: body.url ?? null, status: 'success', errorMsg: null, msgId: `mock_${Date.now()}_${openid.slice(-4)}`, createdAt: mockDateTime(),
+        id: getNextMpTemplateLogId(),
+        accountId: body.accountId,
+        templateId: body.templateId,
+        openid,
+        data: body.data,
+        url: body.url ?? null,
+        status: 'success',
+        errorMsg: null,
+        msgId: `mock_${Date.now()}_${openid.slice(-4)}`,
+        createdAt: mockDateTime(),
       });
     }
     return ok({ success: body.openids.length, failed: 0, total: body.openids.length }, '已提交批量发送');
   }),
 
   mock(mpTemplateContract.list, ({ query, ok, paginate }) => {
-    const filtered = filterByKeyword(mockMpTemplates, query.keyword, [(t) => t.title]).filter((t) => t.accountId === query.accountId);
+    const filtered = filterByKeyword(mockMpTemplates, query.keyword, [(t) => t.title]).filter(
+      (t) => t.accountId === query.accountId,
+    );
     return ok(paginate(filtered));
   }),
 
@@ -38,8 +54,16 @@ export const mpTemplatesHandlers = [
 
   mock(mpTemplateContract.send, ({ body, ok }) => {
     const log: MpTemplateSendLog = {
-      id: getNextMpTemplateLogId(), accountId: body.accountId, templateId: body.templateId, openid: body.openid,
-      data: body.data, url: body.url ?? null, status: 'success', errorMsg: null, msgId: `mock_${Date.now()}`, createdAt: mockDateTime(),
+      id: getNextMpTemplateLogId(),
+      accountId: body.accountId,
+      templateId: body.templateId,
+      openid: body.openid,
+      data: body.data,
+      url: body.url ?? null,
+      status: 'success',
+      errorMsg: null,
+      msgId: `mock_${Date.now()}`,
+      createdAt: mockDateTime(),
     };
     mockMpTemplateLogs.push(log);
     return ok(log, '发送成功');

@@ -3,7 +3,8 @@ import type { CmsSiteOpsSettings } from '@zenith/shared/cms';
 
 export { CMS_SECRET_MASK };
 
-const SENSITIVE_SETTING_KEY = /(?:secret|token|password|private[_-]?key|api[_-]?key|access[_-]?key|indexnow[_-]?key|credential)/i;
+const SENSITIVE_SETTING_KEY =
+  /(?:secret|token|password|private[_-]?key|api[_-]?key|access[_-]?key|indexnow[_-]?key|credential)/i;
 
 export function isSensitiveCmsSettingKey(key: string): boolean {
   return SENSITIVE_SETTING_KEY.test(key);
@@ -27,17 +28,13 @@ function redactValue(value: unknown): unknown {
   if (!value || typeof value !== 'object') return value;
   const out: Record<string, unknown> = {};
   for (const [key, nested] of Object.entries(value as Record<string, unknown>)) {
-    out[key] = isSensitiveCmsSettingKey(key)
-      ? CMS_SECRET_MASK
-      : redactValue(nested);
+    out[key] = isSensitiveCmsSettingKey(key) ? CMS_SECRET_MASK : redactValue(nested);
   }
   return out;
 }
 
 /** API/export boundary: secrets are represented only by a non-reversible sentinel. */
-export function redactCmsSiteSettings(
-  settings: Record<string, unknown> | null | undefined,
-): Record<string, unknown> {
+export function redactCmsSiteSettings(settings: Record<string, unknown> | null | undefined): Record<string, unknown> {
   return redactValue(settings ?? {}) as Record<string, unknown>;
 }
 
@@ -49,13 +46,9 @@ function mergeValue(existing: unknown, incoming: unknown, key: string): unknown 
   }
   if (incoming && typeof incoming === 'object' && !Array.isArray(incoming)) {
     if (REPLACE_SETTING_KEYS.has(key)) return incoming;
-    const existingRecord = existing && typeof existing === 'object' && !Array.isArray(existing)
-      ? existing as Record<string, unknown>
-      : {};
-    return mergeCmsSiteSettings(
-      existingRecord,
-      incoming as Record<string, unknown>,
-    );
+    const existingRecord =
+      existing && typeof existing === 'object' && !Array.isArray(existing) ? (existing as Record<string, unknown>) : {};
+    return mergeCmsSiteSettings(existingRecord, incoming as Record<string, unknown>);
   }
   return incoming;
 }
@@ -101,16 +94,20 @@ function intSetting(value: unknown, fallback: number, max: number): number {
  * 解析站点内容策略开关。settings 缺项时回落到 CMS_SITE_OPS_DEFAULTS，
  * 因此新站点与历史站点无需数据迁移即可获得一致行为。
  */
-export function resolveCmsSiteOpsSettings(
-  settings: Record<string, unknown> | null | undefined,
-): CmsSiteOpsSettings {
+export function resolveCmsSiteOpsSettings(settings: Record<string, unknown> | null | undefined): CmsSiteOpsSettings {
   const s = settings ?? {};
   return {
     publishedContentEditable: boolSetting(s.publishedContentEditable, CMS_SITE_OPS_DEFAULTS.publishedContentEditable),
     recycleKeepDays: intSetting(s.recycleKeepDays, CMS_SITE_OPS_DEFAULTS.recycleKeepDays, 3650),
     maxPageOnContentPublish: intSetting(s.maxPageOnContentPublish, CMS_SITE_OPS_DEFAULTS.maxPageOnContentPublish, 1000),
-    autoReplaceSensitiveWords: boolSetting(s.autoReplaceSensitiveWords, CMS_SITE_OPS_DEFAULTS.autoReplaceSensitiveWords),
-    autoReplaceErrorProneWords: boolSetting(s.autoReplaceErrorProneWords, CMS_SITE_OPS_DEFAULTS.autoReplaceErrorProneWords),
+    autoReplaceSensitiveWords: boolSetting(
+      s.autoReplaceSensitiveWords,
+      CMS_SITE_OPS_DEFAULTS.autoReplaceSensitiveWords,
+    ),
+    autoReplaceErrorProneWords: boolSetting(
+      s.autoReplaceErrorProneWords,
+      CMS_SITE_OPS_DEFAULTS.autoReplaceErrorProneWords,
+    ),
     autoCoverFromBody: boolSetting(s.autoCoverFromBody, CMS_SITE_OPS_DEFAULTS.autoCoverFromBody),
     openApiPublishEnabled: boolSetting(s.openApiPublishEnabled, CMS_SITE_OPS_DEFAULTS.openApiPublishEnabled),
   };

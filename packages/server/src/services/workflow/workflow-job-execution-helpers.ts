@@ -8,7 +8,9 @@ import { workflowJobExecutions, workflowJobs } from '../../db/schema';
  * 调用方按需追加 `leftJoin` / `where` / 排序 / 分页。
  */
 export function jobExecutionsWithJob<T extends SelectedFields>(projection: T) {
-  return db.select(projection).from(workflowJobExecutions)
+  return db
+    .select(projection)
+    .from(workflowJobExecutions)
     .innerJoin(workflowJobs, eq(workflowJobExecutions.jobId, workflowJobs.id));
 }
 

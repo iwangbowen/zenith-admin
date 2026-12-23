@@ -29,10 +29,16 @@ const batchStatusRoute = defineContractRoute(reportSubscriptionContract.batchSta
 
 const runRoute = defineContractRoute(reportSubscriptionContract.run, {
   responses: notFound,
-  handler: async (c) => c.json(okBody(await submitSubscriptionDeliveryTask(c.req.valid('param').id), '任务已提交，可在任务中心查看进度'), 200),
+  handler: async (c) =>
+    c.json(
+      okBody(await submitSubscriptionDeliveryTask(c.req.valid('param').id), '任务已提交，可在任务中心查看进度'),
+      200,
+    ),
 });
 
-mountCrud(router, reportSubscriptionContract,
+mountCrud(
+  router,
+  reportSubscriptionContract,
   {
     list: listSubscriptions,
     get: async (id: number) => mapSubscription(await ensureSubscriptionExists(id)),

@@ -14,7 +14,9 @@ const FILE_STATS_KEY = contractKey(fileContract.stats);
 
 function invalidateStorageBrowse(qc: import('@tanstack/react-query').QueryClient, configId: number) {
   if (!configId) return;
-  void qc.invalidateQueries({ queryKey: contractKey(fileContract.browseStorage, { query: { storageConfigId: configId } }) });
+  void qc.invalidateQueries({
+    queryKey: contractKey(fileContract.browseStorage, { query: { storageConfigId: configId } }),
+  });
   void qc.invalidateQueries({ queryKey: contractKey(fileContract.browse, { query: { storageConfigId: configId } }) });
   void qc.invalidateQueries({ queryKey: FILE_LIST_KEY });
   void qc.invalidateQueries({ queryKey: FILE_DETAIL_KEY });
@@ -126,9 +128,10 @@ export type TestFileStorageConfigVariables =
 
 export function useTestFileStorageConfig() {
   return useMutation<null, Error, TestFileStorageConfigVariables>({
-    mutationFn: (vars) => (vars.id === undefined
-      ? api(fileStorageConfigContract.test, { body: vars.values })
-      : api(fileStorageConfigContract.testExisting, { params: { id: vars.id }, body: vars.values })),
+    mutationFn: (vars) =>
+      vars.id === undefined
+        ? api(fileStorageConfigContract.test, { body: vars.values })
+        : api(fileStorageConfigContract.testExisting, { params: { id: vars.id }, body: vars.values }),
   });
 }
 

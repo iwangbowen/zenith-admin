@@ -78,7 +78,9 @@ const debugRequest = defineContractRoute(developerAppContract.debug, {
   },
 });
 
-mountCrud(router, developerAppContract,
+mountCrud(
+  router,
+  developerAppContract,
   { list: listMyOAuth2Clients, get: getMyOAuth2Client },
   { exclude: ['create', 'update', 'remove'] },
   [create, submit, regenerate, quotaUsage, endpointCatalog, debugRequest, update, remove],

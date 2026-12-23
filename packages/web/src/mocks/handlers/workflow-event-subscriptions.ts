@@ -1,6 +1,17 @@
 import { sortMockRows } from '../utils/resource';
-import { workflowEventSubscriptionContract, workflowEventDeliveryState, isWorkflowSubscriptionConnector, isWorkflowSubscriptionUrl, resolveWorkflowSubscriptionSecret } from '@zenith/shared/workflow';
-import type { WorkflowEventDelivery, WorkflowEventSubscription, WorkflowJobStatus, WorkflowJobExecutionStatus } from '@zenith/shared/workflow';
+import {
+  workflowEventSubscriptionContract,
+  workflowEventDeliveryState,
+  isWorkflowSubscriptionConnector,
+  isWorkflowSubscriptionUrl,
+  resolveWorkflowSubscriptionSecret,
+} from '@zenith/shared/workflow';
+import type {
+  WorkflowEventDelivery,
+  WorkflowEventSubscription,
+  WorkflowJobStatus,
+  WorkflowJobExecutionStatus,
+} from '@zenith/shared/workflow';
 import { maskSecret as maskSecretValue } from '@zenith/shared/core';
 import { mock } from '@/mocks/utils/contract';
 import { badRequest, fail } from '@/mocks/utils/handlers';
@@ -56,10 +67,14 @@ let nextSubscriptionId = 3;
 
 function generatedSubscriptionSecret() {
   const bytes = crypto.getRandomValues(new Uint8Array(32));
-  return btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  return btoa(String.fromCharCode(...bytes))
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/, '');
 }
 function subscriptionTargetError(url: string, connectorId: number | null): string | null {
-  if (!isWorkflowSubscriptionUrl(url, connectorId)) return '未选择连接器时必须填写完整的 HTTP/HTTPS 地址；清除连接器前请先修改相对路径';
+  if (!isWorkflowSubscriptionUrl(url, connectorId))
+    return '未选择连接器时必须填写完整的 HTTP/HTTPS 地址；清除连接器前请先修改相对路径';
   if (connectorId === null) return null;
   const connector = mockWorkflowConnectors.find((item) => item.id === connectorId);
   if (!connector) return '连接器不存在';
@@ -70,7 +85,9 @@ function subscriptionTargetError(url: string, connectorId: number | null): strin
     const base = new URL(baseUrl);
     const target = new URL(url, base);
     if (target.origin !== base.origin) return '连接器调用路径只能是相对路径或与连接器基地址同源的地址';
-  } catch { return '连接器投递地址无效'; }
+  } catch {
+    return '连接器投递地址无效';
+  }
   return null;
 }
 
@@ -87,7 +104,10 @@ export const mockDeliveries: WorkflowEventDelivery[] = [
     payload: null,
     attempt: 1,
     status: 'success',
-    jobStatus: 'success', isLatestExecution: true, canRetry: false, canReplay: true,
+    jobStatus: 'success',
+    isLatestExecution: true,
+    canRetry: false,
+    canReplay: true,
     requestUrl: 'https://example.com/workflow/webhook',
     requestHeaders: { 'X-Source': 'zenith-demo' },
     responseStatus: 200,
@@ -112,7 +132,10 @@ export const mockDeliveries: WorkflowEventDelivery[] = [
     payload: null,
     attempt: 2,
     status: 'failed',
-    jobStatus: 'dead', isLatestExecution: true, canRetry: false, canReplay: false,
+    jobStatus: 'dead',
+    isLatestExecution: true,
+    canRetry: false,
+    canReplay: false,
     requestUrl: 'https://ops.example.com/workflow/events',
     requestHeaders: null,
     responseStatus: 500,
@@ -128,16 +151,34 @@ export const mockDeliveries: WorkflowEventDelivery[] = [
 ];
 
 type MockDeliveryJob = {
-  id: number; subscriptionId: number; eventType: string; status: WorkflowJobStatus;
-  attempts: number; runAt: string; createdAt: string;
+  id: number;
+  subscriptionId: number;
+  eventType: string;
+  status: WorkflowJobStatus;
+  attempts: number;
+  runAt: string;
+  createdAt: string;
 };
-export const mockDeliveryJobs = new Map<number, MockDeliveryJob>(mockDeliveries.map((row) => [row.jobId, {
-  id: row.jobId, subscriptionId: row.subscriptionId, eventType: row.eventType,
-  status: row.status === 'success' ? 'succeeded' : 'dead', attempts: row.attempt,
-  runAt: row.createdAt, createdAt: row.createdAt,
-}]));
+export const mockDeliveryJobs = new Map<number, MockDeliveryJob>(
+  mockDeliveries.map((row) => [
+    row.jobId,
+    {
+      id: row.jobId,
+      subscriptionId: row.subscriptionId,
+      eventType: row.eventType,
+      status: row.status === 'success' ? 'succeeded' : 'dead',
+      attempts: row.attempt,
+      runAt: row.createdAt,
+      createdAt: row.createdAt,
+    },
+  ]),
+);
 const executionStatuses: Record<WorkflowEventDelivery['status'], WorkflowJobExecutionStatus> = {
-  running: 'running', success: 'succeeded', failed: 'failed', skipped: 'skipped', cancelled: 'canceled',
+  running: 'running',
+  success: 'succeeded',
+  failed: 'failed',
+  skipped: 'skipped',
+  cancelled: 'canceled',
 };
 function latestDelivery(jobId: number) {
   return mockDeliveries.filter((row) => row.jobId === jobId).sort((a, b) => b.id - a.id)[0];
@@ -146,24 +187,37 @@ function publicDelivery(row: WorkflowEventDelivery): WorkflowEventDelivery {
   const job = mockDeliveryJobs.get(row.jobId)!;
   const latest = latestDelivery(row.jobId);
   const state = workflowEventDeliveryState({
-    executionId: row.id, executionStatus: executionStatuses[row.status],
-    latestExecutionId: latest.id, latestExecutionStatus: executionStatuses[latest.status],
-    jobStatus: job.status, jobAttempts: job.attempts,
+    executionId: row.id,
+    executionStatus: executionStatuses[row.status],
+    latestExecutionId: latest.id,
+    latestExecutionStatus: executionStatuses[latest.status],
+    jobStatus: job.status,
+    jobAttempts: job.attempts,
     subscriptionEnabled: mockSubscriptions.some((sub) => sub.id === row.subscriptionId && sub.enabled),
   });
   return { ...row, ...state, nextRetryAt: state.jobStatus === 'retrying' ? job.runAt : null };
 }
 function retryDeliveryJob(job: MockDeliveryJob) {
-  job.status = 'pending'; job.attempts = 0; job.runAt = mockDateTime();
+  job.status = 'pending';
+  job.attempts = 0;
+  job.runAt = mockDateTime();
 }
 function replayDeliveryJob(job: MockDeliveryJob): boolean {
   if (job.status === 'pending') return true;
   if (job.status === 'failed' || job.status === 'dead' || job.status === 'canceled') {
-    retryDeliveryJob(job); return true;
+    retryDeliveryJob(job);
+    return true;
   }
   if (job.status !== 'succeeded') return false;
   const id = Math.max(0, ...mockDeliveryJobs.keys()) + 1;
-  mockDeliveryJobs.set(id, { ...job, id, status: 'pending', attempts: 0, runAt: mockDateTime(), createdAt: mockDateTime() });
+  mockDeliveryJobs.set(id, {
+    ...job,
+    id,
+    status: 'pending',
+    attempts: 0,
+    runAt: mockDateTime(),
+    createdAt: mockDateTime(),
+  });
   return true;
 }
 
@@ -213,11 +267,15 @@ export const workflowEventSubscriptionsHandlers = [
 
   // 按筛选批量重放（含补发已成功）
   mock(workflowEventSubscriptionContract.replayDeliveries, ({ body, ok }) => {
-    let targets = [...mockDeliveryJobs.values()].filter((job) => mockSubscriptions.some((sub) => sub.id === job.subscriptionId && sub.enabled));
+    let targets = [...mockDeliveryJobs.values()].filter((job) =>
+      mockSubscriptions.some((sub) => sub.id === job.subscriptionId && sub.enabled),
+    );
     if (body.subscriptionId) targets = targets.filter((job) => job.subscriptionId === body.subscriptionId);
     if (body.eventType) targets = targets.filter((job) => job.eventType === body.eventType);
-    if (body.status === 'success') targets = targets.filter((job) => job.status === 'succeeded' && latestDelivery(job.id)?.status === 'success');
-    else if (body.status === 'failed') targets = targets.filter((job) => job.status === 'failed' || job.status === 'dead');
+    if (body.status === 'success')
+      targets = targets.filter((job) => job.status === 'succeeded' && latestDelivery(job.id)?.status === 'success');
+    else if (body.status === 'failed')
+      targets = targets.filter((job) => job.status === 'failed' || job.status === 'dead');
     else if (body.status === 'pending') targets = targets.filter((job) => job.status === 'pending');
     if (body.startAt) targets = targets.filter((job) => job.createdAt >= body.startAt!);
     if (body.endAt) targets = targets.filter((job) => job.createdAt <= body.endAt!);
@@ -228,7 +286,8 @@ export const workflowEventSubscriptionsHandlers = [
   mock(workflowEventSubscriptionContract.retryDelivery, ({ params, ok }) => {
     const row = mockDeliveries.find((item) => item.id === params.id);
     if (!row) return fail(404, '投递记录不存在');
-    if (!publicDelivery(row).canRetry) return fail(409, '仅启用订阅的最新失败、死信或取消作业可以重试', { status: 409 });
+    if (!publicDelivery(row).canRetry)
+      return fail(409, '仅启用订阅的最新失败、死信或取消作业可以重试', { status: 409 });
     retryDeliveryJob(mockDeliveryJobs.get(row.jobId)!);
     return ok(publicDelivery(row), '已加入重试队列');
   }),
@@ -275,7 +334,12 @@ export const workflowEventSubscriptionsHandlers = [
       definitionName: resolveDefinitionName(body.definitionId ?? null),
       events: body.events,
       url: body.url.trim(),
-      secret: resolveWorkflowSubscriptionSecret(body.signMode ?? 'hmacSha256', body.secret, null, generatedSubscriptionSecret),
+      secret: resolveWorkflowSubscriptionSecret(
+        body.signMode ?? 'hmacSha256',
+        body.secret,
+        null,
+        generatedSubscriptionSecret,
+      ),
       secretMasked: null,
       signMode: body.signMode ?? 'hmacSha256',
       headers: body.headers ?? null,
@@ -321,7 +385,12 @@ export const workflowEventSubscriptionsHandlers = [
     const url = body.url?.trim() ?? current.url;
     const targetError = subscriptionTargetError(url, connectorId);
     if (targetError) return fail(400, targetError, { status: 400 });
-    const nextSecret = resolveWorkflowSubscriptionSecret(body.signMode ?? current.signMode, body.secret, current.secret, generatedSubscriptionSecret);
+    const nextSecret = resolveWorkflowSubscriptionSecret(
+      body.signMode ?? current.signMode,
+      body.secret,
+      current.secret,
+      generatedSubscriptionSecret,
+    );
     const definitionId = body.definitionId !== undefined ? body.definitionId : current.definitionId;
     mockSubscriptions[idx] = {
       ...current,
@@ -345,11 +414,22 @@ export const workflowEventSubscriptionsHandlers = [
   mock(workflowEventSubscriptionContract.test, ({ params, ok }) => {
     const row = mockSubscriptions.find((item) => item.id === params.id);
     if (!row) return fail(404, '事件订阅不存在', { status: 404 });
-    const error = (row.signMode === 'hmacSha256' && !row.secret?.trim())
-      ? 'HMAC 签名密钥缺失，已拒绝发送'
-      : subscriptionTargetError(row.url, row.connectorId);
-    return ok({ ok: !error, httpStatus: error ? null : 200, durationMs: 0, responseSnippet: error ? null : '{"demo":true}', error,
-      requestUrl: row.url, eventType: row.events[0] ?? 'instance.approved' }, error ? '测试投递失败' : '测试投递成功');
+    const error =
+      row.signMode === 'hmacSha256' && !row.secret?.trim()
+        ? 'HMAC 签名密钥缺失，已拒绝发送'
+        : subscriptionTargetError(row.url, row.connectorId);
+    return ok(
+      {
+        ok: !error,
+        httpStatus: error ? null : 200,
+        durationMs: 0,
+        responseSnippet: error ? null : '{"demo":true}',
+        error,
+        requestUrl: row.url,
+        eventType: row.events[0] ?? 'instance.approved',
+      },
+      error ? '测试投递失败' : '测试投递成功',
+    );
   }),
 
   mock(workflowEventSubscriptionContract.remove, ({ params, ok }) => {

@@ -68,15 +68,12 @@ function historyReducer<T>(state: HistoryState<T>, action: HistoryAction<T>): Hi
   }
 }
 
-export function useHistoryState<T>(initial: T): [
-  T,
-  (next: T | ((prev: T) => T)) => void,
-  HistoryControls,
-] {
-  const [state, dispatch] = useReducer(
-    historyReducer as (s: HistoryState<T>, a: HistoryAction<T>) => HistoryState<T>,
-    { past: [], present: initial, future: [] },
-  );
+export function useHistoryState<T>(initial: T): [T, (next: T | ((prev: T) => T)) => void, HistoryControls] {
+  const [state, dispatch] = useReducer(historyReducer as (s: HistoryState<T>, a: HistoryAction<T>) => HistoryState<T>, {
+    past: [],
+    present: initial,
+    future: [],
+  });
 
   const set = useCallback((next: T | ((prev: T) => T)) => {
     const resolver = typeof next === 'function' ? (next as (p: T) => T) : () => next;
@@ -91,13 +88,16 @@ export function useHistoryState<T>(initial: T): [
   const futureLen = Array.isArray(state?.future) ? state.future.length : 0;
   const present: T = state?.present ?? initial;
 
-  const controls = useMemo<HistoryControls>(() => ({
-    undo,
-    redo,
-    canUndo: pastLen > 0,
-    canRedo: futureLen > 0,
-    reset,
-  }), [pastLen, futureLen, undo, redo, reset]);
+  const controls = useMemo<HistoryControls>(
+    () => ({
+      undo,
+      redo,
+      canUndo: pastLen > 0,
+      canRedo: futureLen > 0,
+      reset,
+    }),
+    [pastLen, futureLen, undo, redo, reset],
+  );
 
   return [present, set, controls];
 }

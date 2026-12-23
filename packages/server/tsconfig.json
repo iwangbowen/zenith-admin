@@ -11,7 +11,5 @@
   },
   "include": ["src", "src/domain-manifest.json"],
   "exclude": ["src/**/*.typecheck.ts", "src/cms/islands/**"],
-  "references": [
-    { "path": "../shared" }
-  ]
+  "references": [{ "path": "../shared" }]
 }

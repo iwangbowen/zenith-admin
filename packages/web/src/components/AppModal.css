@@ -54,7 +54,9 @@
   cursor: pointer;
   color: var(--semi-color-text-2);
   padding: 0;
-  transition: background 100ms ease, color 100ms ease;
+  transition:
+    background 100ms ease,
+    color 100ms ease;
   outline: none;
 }
 

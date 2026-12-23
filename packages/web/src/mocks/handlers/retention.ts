@@ -23,7 +23,7 @@ const policies: RetentionPolicy[] = [
     lastDeleted: 12_480,
     rowEstimate: 2_480_000,
     sizeBytes: 3_865_470_976,
-    sizeText: '3.6 GB'
+    sizeText: '3.6 GB',
   },
   {
     key: 'login_logs',
@@ -44,7 +44,7 @@ const policies: RetentionPolicy[] = [
     lastDeleted: 3210,
     rowEstimate: 184_320,
     sizeBytes: 44_040_192,
-    sizeText: '42 MB'
+    sizeText: '42 MB',
   },
   {
     key: 'system_scheduler_runs',
@@ -65,7 +65,7 @@ const policies: RetentionPolicy[] = [
     lastDeleted: 860,
     rowEstimate: 96_400,
     sizeBytes: 81_788_928,
-    sizeText: '78 MB'
+    sizeText: '78 MB',
   },
   {
     key: 'user_events',
@@ -86,7 +86,7 @@ const policies: RetentionPolicy[] = [
     lastDeleted: 254_900,
     rowEstimate: 12_600_000,
     sizeBytes: 25_769_803_776,
-    sizeText: '24 GB'
+    sizeText: '24 GB',
   },
   {
     key: 'payment_notify_logs',
@@ -107,7 +107,7 @@ const policies: RetentionPolicy[] = [
     lastDeleted: 0,
     rowEstimate: 52_800,
     sizeBytes: 325_058_560,
-    sizeText: '310 MB'
+    sizeText: '310 MB',
   },
   {
     key: 'async_tasks',
@@ -123,12 +123,13 @@ const policies: RetentionPolicy[] = [
     perTenant: false,
     capColumn: null,
     capLimit: null,
-    description: '已结束（成功/失败/已取消）的任务记录，级联清理子项明细；任务类型可在任务中心单独覆盖保留期，本策略作为全局默认值。',
+    description:
+      '已结束（成功/失败/已取消）的任务记录，级联清理子项明细；任务类型可在任务中心单独覆盖保留期，本策略作为全局默认值。',
     lastRunAt: '2026-08-10 03:00:18',
     lastDeleted: 96,
     rowEstimate: 8_640,
     sizeBytes: 67_108_864,
-    sizeText: '64 MB'
+    sizeText: '64 MB',
   },
   {
     key: 'oauth2_tokens',
@@ -144,12 +145,13 @@ const policies: RetentionPolicy[] = [
     perTenant: false,
     capColumn: null,
     capLimit: null,
-    description: '开放平台 OAuth2 access / refresh 令牌；到期后保留一段时间供审计与重放检测，随后连同无引用的令牌族一并删除。',
+    description:
+      '开放平台 OAuth2 access / refresh 令牌；到期后保留一段时间供审计与重放检测，随后连同无引用的令牌族一并删除。',
     lastRunAt: '2026-08-10 03:00:21',
     lastDeleted: 412,
     rowEstimate: 1_240,
     sizeBytes: 2_202_010,
-    sizeText: '2.1 MB'
+    sizeText: '2.1 MB',
   },
   {
     key: 'maintenance_logs',
@@ -170,7 +172,7 @@ const policies: RetentionPolicy[] = [
     lastDeleted: 0,
     rowEstimate: 36,
     sizeBytes: 98_304,
-    sizeText: '96 kB'
+    sizeText: '96 kB',
   },
 ];
 
@@ -181,10 +183,51 @@ function findPolicy(key: string) {
 function buildColumns(policy: RetentionPolicy): DbAdminColumn[] {
   const stored = { identity: null, generated: false } as const;
   return [
-    { ...stored, name: 'id', dataType: 'bigint', identity: 'always', isNullable: false, defaultValue: null, isPrimaryKey: true, comment: null, maxLength: null, enumValues: null },
-    { ...stored, name: policy.timeColumn, dataType: 'timestamp with time zone', isNullable: false, defaultValue: 'now()', isPrimaryKey: false, comment: '记录时间', maxLength: null, enumValues: null },
-    { ...stored, name: 'level', dataType: 'text', isNullable: false, defaultValue: null, isPrimaryKey: false, comment: '级别', maxLength: null, enumValues: null },
-    { ...stored, name: 'message', dataType: 'text', isNullable: false, defaultValue: null, isPrimaryKey: false, comment: '内容', maxLength: null, enumValues: null },
+    {
+      ...stored,
+      name: 'id',
+      dataType: 'bigint',
+      identity: 'always',
+      isNullable: false,
+      defaultValue: null,
+      isPrimaryKey: true,
+      comment: null,
+      maxLength: null,
+      enumValues: null,
+    },
+    {
+      ...stored,
+      name: policy.timeColumn,
+      dataType: 'timestamp with time zone',
+      isNullable: false,
+      defaultValue: 'now()',
+      isPrimaryKey: false,
+      comment: '记录时间',
+      maxLength: null,
+      enumValues: null,
+    },
+    {
+      ...stored,
+      name: 'level',
+      dataType: 'text',
+      isNullable: false,
+      defaultValue: null,
+      isPrimaryKey: false,
+      comment: '级别',
+      maxLength: null,
+      enumValues: null,
+    },
+    {
+      ...stored,
+      name: 'message',
+      dataType: 'text',
+      isNullable: false,
+      defaultValue: null,
+      isPrimaryKey: false,
+      comment: '内容',
+      maxLength: null,
+      enumValues: null,
+    },
   ];
 }
 
@@ -231,20 +274,24 @@ export const retentionHandlers = [
     const keyword = query.search?.trim().toLowerCase();
     let rows = buildRows(policy);
     if (keyword) {
-      rows = rows.filter((row) => columns.some((column) => (
-        String(row[column.name] ?? '').toLowerCase().includes(keyword)
-      )));
+      rows = rows.filter((row) =>
+        columns.some((column) =>
+          String(row[column.name] ?? '')
+            .toLowerCase()
+            .includes(keyword),
+        ),
+      );
     }
-    const orderBy = query.orderBy && columns.some((column) => column.name === query.orderBy)
-      ? query.orderBy
-      : policy.timeColumn;
+    const orderBy =
+      query.orderBy && columns.some((column) => column.name === query.orderBy) ? query.orderBy : policy.timeColumn;
     const direction = query.orderDir ?? 'desc';
     rows.sort((a, b) => {
       const left = a[orderBy];
       const right = b[orderBy];
-      const compared = typeof left === 'number' && typeof right === 'number'
-        ? left - right
-        : String(left).localeCompare(String(right));
+      const compared =
+        typeof left === 'number' && typeof right === 'number'
+          ? left - right
+          : String(left).localeCompare(String(right));
       return direction === 'asc' ? compared : -compared;
     });
     const total = rows.length;

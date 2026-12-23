@@ -24,9 +24,23 @@ import ConfigurableTable from '@/components/ConfigurableTable';
 import { MasterDetailLayout } from '@/components/MasterDetailLayout';
 import { createOperationColumn } from '@/components/ResponsiveTableActions';
 import './UsersPage.css';
-import { createdAtColumn, dateTimeColumn, overflowTagColumn, renderEllipsis, useServerTableSort } from '../../utils/table-columns';
+import {
+  createdAtColumn,
+  dateTimeColumn,
+  overflowTagColumn,
+  renderEllipsis,
+  useServerTableSort,
+} from '../../utils/table-columns';
 import { UserFormFields } from './UserFormFields';
-import { EMPTY_DEPARTMENTS, EMPTY_POSITIONS, EMPTY_ROLES, EMPTY_USERS, isAdminUser, isPlatformSuperUser, protectedSuperRoleId } from './user-helpers';
+import {
+  EMPTY_DEPARTMENTS,
+  EMPTY_POSITIONS,
+  EMPTY_ROLES,
+  EMPTY_USERS,
+  isAdminUser,
+  isPlatformSuperUser,
+  protectedSuperRoleId,
+} from './user-helpers';
 import ExportButton from '@/components/ExportButton';
 import ImportButton from '@/components/ImportButton';
 import { useAllRoles } from '@/hooks/queries/roles';
@@ -54,7 +68,14 @@ import { BatchDeleteButton, BatchStatusButtons, CreateButton } from '@/component
 import { DateRangeFilter, FilterSelect, KeywordInput, StatusSelect } from '@/components/search-filters';
 import { confirmDanger } from '@/utils/confirm';
 import { getPreciseOs } from '@/utils/client-os';
-import { batchStatusHandler, confirmAndDelete, deleteAction, ListSearchToolbar, listTableProps, useStatusToggle } from '@/components/list-page';
+import {
+  batchStatusHandler,
+  confirmAndDelete,
+  deleteAction,
+  ListSearchToolbar,
+  listTableProps,
+  useStatusToggle,
+} from '@/components/list-page';
 import { useEditModal } from '@/hooks/useEditModal';
 import { useSensitiveFormFields } from '@/hooks/useSensitiveFormFields';
 import { SensitiveText } from '@/components/sensitive';
@@ -64,13 +85,25 @@ import { EditFormModal } from '@/components/EditFormModal';
 import { useStartImpersonation } from '@/hooks/queries/impersonation';
 import { DEFAULT_IMPERSONATE_VALUES, type ImpersonateFormValues } from './impersonate-form';
 
-const UserMenuPermissionModal = lazy(() => import('./UserMenuPermissionModal').then(({ UserMenuPermissionModal }) => ({ default: UserMenuPermissionModal })));
-const UserDataScopeModal = lazy(() => import('./UserDataScopeModal').then(({ UserDataScopeModal }) => ({ default: UserDataScopeModal })));
-const UserAvatarModal = lazy(() => import('./UserAvatarModal').then(({ UserAvatarModal }) => ({ default: UserAvatarModal })));
-const UserPreferencesModal = lazy(() => import('./UserPreferencesModal').then(({ UserPreferencesModal }) => ({ default: UserPreferencesModal })));
+const UserMenuPermissionModal = lazy(() =>
+  import('./UserMenuPermissionModal').then(({ UserMenuPermissionModal }) => ({ default: UserMenuPermissionModal })),
+);
+const UserDataScopeModal = lazy(() =>
+  import('./UserDataScopeModal').then(({ UserDataScopeModal }) => ({ default: UserDataScopeModal })),
+);
+const UserAvatarModal = lazy(() =>
+  import('./UserAvatarModal').then(({ UserAvatarModal }) => ({ default: UserAvatarModal })),
+);
+const UserPreferencesModal = lazy(() =>
+  import('./UserPreferencesModal').then(({ UserPreferencesModal }) => ({ default: UserPreferencesModal })),
+);
 const UserLogsSheet = lazy(() => import('./UserLogsSheet'));
-const UserDetailModal = lazy(() => import('./UserDetailModal').then(({ UserDetailModal }) => ({ default: UserDetailModal })));
-const ImpersonateModal = lazy(() => import('./ImpersonateModal').then(({ ImpersonateModal }) => ({ default: ImpersonateModal })));
+const UserDetailModal = lazy(() =>
+  import('./UserDetailModal').then(({ UserDetailModal }) => ({ default: UserDetailModal })),
+);
+const ImpersonateModal = lazy(() =>
+  import('./ImpersonateModal').then(({ ImpersonateModal }) => ({ default: ImpersonateModal })),
+);
 
 interface SearchParams {
   keyword: string;
@@ -104,7 +137,17 @@ interface ResetPasswordFormValues {
   confirmPassword: string;
 }
 
-const defaultSearchParams: SearchParams = { keyword: '', phone: '', email: '', status: undefined, timeRange: null, departmentId: undefined, positionId: undefined, roleId: undefined, onlineStatus: undefined };
+const defaultSearchParams: SearchParams = {
+  keyword: '',
+  phone: '',
+  email: '',
+  status: undefined,
+  timeRange: null,
+  departmentId: undefined,
+  positionId: undefined,
+  roleId: undefined,
+  onlineStatus: undefined,
+};
 export default function UsersPage() {
   const queryClient = useQueryClient();
   const { hasPermission } = usePermission();
@@ -113,9 +156,17 @@ export default function UsersPage() {
   const canListPositions = hasPermission('system:position:list');
   const { updateUser, user: currentUser, impersonation, startImpersonation } = useAuth();
   const {
-    page, pageSize, buildPagination, resetPage,
-    draftParams, bind, bindKeyword, submittedParams,
-    handleSearch, applySearch, handleReset,
+    page,
+    pageSize,
+    buildPagination,
+    resetPage,
+    draftParams,
+    bind,
+    bindKeyword,
+    submittedParams,
+    handleSearch,
+    applySearch,
+    handleReset,
   } = useListSearch<SearchParams>({ defaults: defaultSearchParams, listKey: userKeys.lists });
   const { sort, sortColumn, changeSort } = useServerTableSort(userSortFields);
   useListDeepLink(['keyword'], (params) => applySearch({ ...defaultSearchParams, keyword: params.keyword ?? '' }));
@@ -148,8 +199,12 @@ export default function UsersPage() {
   const [deptTreeExpandedKeys, setDeptTreeExpandedKeys] = useState<string[]>([]);
   const [roleFilterOpened, setRoleFilterOpened] = useState(false);
   const [positionFilterOpened, setPositionFilterOpened] = useState(false);
-  const openRoleFilter = useCallback((visible: boolean) => { if (visible) setRoleFilterOpened(true); }, []);
-  const openPositionFilter = useCallback((visible: boolean) => { if (visible) setPositionFilterOpened(true); }, []);
+  const openRoleFilter = useCallback((visible: boolean) => {
+    if (visible) setRoleFilterOpened(true);
+  }, []);
+  const openPositionFilter = useCallback((visible: boolean) => {
+    if (visible) setPositionFilterOpened(true);
+  }, []);
 
   const allDepartmentsQuery = useFlatDepartments({ enabled: canListDepartments });
   const mySettingsQuery = useMySettings();
@@ -188,9 +243,16 @@ export default function UsersPage() {
   const sensitiveFieldsRef = useRef<ReturnType<typeof useSensitiveFormFields<User>> | null>(null);
   const modal = useEditModal<User, UserFormValues, UserSavePayload>({
     entityName: '用户',
-    save: { isPending: saveMutation.isPending || manageMutation.isPending, mutateAsync: ({ id, values }) => id === undefined
-      ? saveMutation.mutateAsync({ values })
-      : manageMutation.mutateAsync({ params: { id }, body: { profile: values.profile, organization: values.organization, roles: values.roles } }) },
+    save: {
+      isPending: saveMutation.isPending || manageMutation.isPending,
+      mutateAsync: ({ id, values }) =>
+        id === undefined
+          ? saveMutation.mutateAsync({ values })
+          : manageMutation.mutateAsync({
+              params: { id },
+              body: { profile: values.profile, organization: values.organization, roles: values.roles },
+            }),
+    },
     useDetail: useUserDetail,
     defaults: {},
     toValues: (user) => ({
@@ -202,11 +264,13 @@ export default function UsersPage() {
       birthDate: user.birthDate ?? undefined,
       departmentId: user.departmentId ?? null,
       positionIds: user.positionIds ?? [],
-      roleIds: user.roles.map(role => role.id),
+      roleIds: user.roles.map((role) => role.id),
     }),
     beforeSave: (rawValues, { editing }) => {
       const control = sensitiveFieldsRef.current;
-      const values = (control ? control.strip(rawValues as unknown as Record<string, unknown>) : rawValues) as UserFormValues;
+      const values = (
+        control ? control.strip(rawValues as unknown as Record<string, unknown>) : rawValues
+      ) as UserFormValues;
       const { departmentId, positionIds, roleIds, ...profileValues } = values;
       const payload: UserSavePayload = {
         ...profileValues,
@@ -235,11 +299,17 @@ export default function UsersPage() {
         Toast.warning('不能移除 admin 管理员用户的超级管理员角色');
         abortSubmit('protected_admin_role');
       }
-      const organizationChanged = (departmentId ?? null) !== (editing.departmentId ?? null) || JSON.stringify([...(positionIds ?? [])].sort()) !== JSON.stringify([...(editing.positionIds ?? [])].sort());
-      const rolesChanged = JSON.stringify([...(roleIds ?? [])].sort()) !== JSON.stringify(editing.roles.map(role => role.id).sort());
+      const organizationChanged =
+        (departmentId ?? null) !== (editing.departmentId ?? null) ||
+        JSON.stringify([...(positionIds ?? [])].sort()) !== JSON.stringify([...(editing.positionIds ?? [])].sort());
+      const rolesChanged =
+        JSON.stringify([...(roleIds ?? [])].sort()) !== JSON.stringify(editing.roles.map((role) => role.id).sort());
       const commands: BodyOf<typeof userContract.manage> = {
         profile: canEditProfile ? payload : undefined,
-        organization: canEditOrganization && organizationChanged ? { departmentId: departmentId ?? null, positionIds: positionIds ?? [] } : undefined,
+        organization:
+          canEditOrganization && organizationChanged
+            ? { departmentId: departmentId ?? null, positionIds: positionIds ?? [] }
+            : undefined,
         roles: canAssignRoles && rolesChanged ? { roleIds: roleIds ?? [] } : undefined,
       };
       if (!commands.profile && !commands.organization && !commands.roles) {
@@ -250,12 +320,24 @@ export default function UsersPage() {
     },
     labelWidth: 72,
   });
-  const allRolesQuery = useAllRoles({ enabled: canListRoles && (roleFilterOpened || draftParams.roleId !== undefined || roleAssignVisible || (modal.visible && canAssignRoles)) });
-  const allPositionsQuery = useAllPositions({ enabled: canListPositions && (positionFilterOpened || draftParams.positionId !== undefined || (modal.visible && canEditOrganization)) });
+  const allRolesQuery = useAllRoles({
+    enabled:
+      canListRoles &&
+      (roleFilterOpened || draftParams.roleId !== undefined || roleAssignVisible || (modal.visible && canAssignRoles)),
+  });
+  const allPositionsQuery = useAllPositions({
+    enabled:
+      canListPositions &&
+      (positionFilterOpened || draftParams.positionId !== undefined || (modal.visible && canEditOrganization)),
+  });
   const allRoles = allRolesQuery.data ?? EMPTY_ROLES;
   const allPositions = allPositionsQuery.data ?? EMPTY_POSITIONS;
   const editingUser = modal.editing;
-  const sensitiveFields = useSensitiveFormFields<User>({ entity: 'User', fields: ['email', 'phone'], record: editingUser });
+  const sensitiveFields = useSensitiveFormFields<User>({
+    entity: 'User',
+    fields: ['email', 'phone'],
+    record: editingUser,
+  });
   sensitiveFieldsRef.current = sensitiveFields;
   const passwordModal = useEditModal<User, ResetPasswordFormValues>({
     save: {
@@ -302,7 +384,10 @@ export default function UsersPage() {
     // 默认时长取 30 分钟，但不越过当前策略上限（上限更低时用上限值）
     toValues: () => ({
       ...DEFAULT_IMPERSONATE_VALUES,
-      durationMinutes: Math.min(DEFAULT_IMPERSONATE_VALUES.durationMinutes, mySettingsQuery.data?.identitySecurity.impersonation.maxMinutes ?? DEFAULT_IMPERSONATE_VALUES.durationMinutes),
+      durationMinutes: Math.min(
+        DEFAULT_IMPERSONATE_VALUES.durationMinutes,
+        mySettingsQuery.data?.identitySecurity.impersonation.maxMinutes ?? DEFAULT_IMPERSONATE_VALUES.durationMinutes,
+      ),
     }),
     successMessage: () => null,
   });
@@ -311,13 +396,15 @@ export default function UsersPage() {
   const canViewLoginLogs = hasPermission('system:log:login');
   const canViewOperationLogs = hasPermission('system:log:operation');
   const canViewUserLogs = canViewLoginLogs || canViewOperationLogs;
-  const canImpersonate = useCallback((record: User) => (
-    hasPermission('system:user:impersonate')
-    && !impersonation
-    && record.id !== currentUser?.id
-    && record.status === 'enabled'
-    && !isPlatformSuperUser(record)
-  ), [currentUser?.id, hasPermission, impersonation]);
+  const canImpersonate = useCallback(
+    (record: User) =>
+      hasPermission('system:user:impersonate') &&
+      !impersonation &&
+      record.id !== currentUser?.id &&
+      record.status === 'enabled' &&
+      !isPlatformSuperUser(record),
+    [currentUser?.id, hasPermission, impersonation],
+  );
 
   const selectedDeletableCount = useMemo(() => {
     if (!userList.length) return 0;
@@ -332,8 +419,14 @@ export default function UsersPage() {
   }, [userList, selectedRowKeys]);
 
   const status = useStatusToggle<User>({
-    toggle: (user, enabled) => toggleStatusMutation.mutateAsync({ body: { ids: [user.id], status: enabled ? 'enabled' : 'disabled' } }),
-    confirmDisable: (user) => ({ danger: true, title: `确认停用用户「${user.nickname ?? user.username}」？`, content: '停用后该用户将无法登录。', okText: '确认停用' }),
+    toggle: (user, enabled) =>
+      toggleStatusMutation.mutateAsync({ body: { ids: [user.id], status: enabled ? 'enabled' : 'disabled' } }),
+    confirmDisable: (user) => ({
+      danger: true,
+      title: `确认停用用户「${user.nickname ?? user.username}」？`,
+      content: '停用后该用户将无法登录。',
+      okText: '确认停用',
+    }),
     disabled: (user) => isAdminUser(user) || !hasPermission('system:user:status'),
   });
 
@@ -369,13 +462,10 @@ export default function UsersPage() {
 
   const departmentTreeData = useMemo<TreeNodeData[]>(
     () => departmentsToTreeData(allDepartments, { keepEmptyChildren: true }),
-    [allDepartments]
+    [allDepartments],
   );
 
-  const allDeptExpandedKeys = useMemo(
-    () => allDepartments.map((item) => String(item.id)),
-    [allDepartments]
-  );
+  const allDeptExpandedKeys = useMemo(() => allDepartments.map((item) => String(item.id)), [allDepartments]);
 
   // 首次加载完成后默认全展开；此后（keepAlive 页签切回 / 数据刷新触发 effect 重放）保持用户手动展开/折叠状态
   const deptTreeExpandInitedRef = useRef(false);
@@ -393,250 +483,294 @@ export default function UsersPage() {
 
   const positionOptionList = useMemo(
     () => allPositions.map((item) => ({ value: item.id, label: item.name })),
-    [allPositions]
+    [allPositions],
   );
   const roleOptionList = useMemo(() => allRoles.map((role) => ({ value: role.id, label: role.name })), [allRoles]);
 
   const openCreate = modal.openCreate;
   const openEdit = modal.openEdit;
   const openPassword = passwordModal.openEdit;
-  const openDetail = useCallback((user: User) => {
-    // 每次打开时刷新详情；列表行仅用于确定用户，不作为详情数据回填。
-    void queryClient.invalidateQueries({ queryKey: userKeys.detail(user.id), refetchType: 'none' });
-    setDetailUser(user);
-    setDetailVisible(true);
-  }, [queryClient]);
+  const openDetail = useCallback(
+    (user: User) => {
+      // 每次打开时刷新详情；列表行仅用于确定用户，不作为详情数据回填。
+      void queryClient.invalidateQueries({ queryKey: userKeys.detail(user.id), refetchType: 'none' });
+      setDetailUser(user);
+      setDetailVisible(true);
+    },
+    [queryClient],
+  );
 
   const { mutateAsync: unlockUser } = unlockMutation;
-  const handleUnlock = useCallback(async (id: number) => {
-    await unlockUser({ params: { id } });
-    Toast.success('已清除登录验证码要求');
-  }, [unlockUser]);
+  const handleUnlock = useCallback(
+    async (id: number) => {
+      await unlockUser({ params: { id } });
+      Toast.success('已清除登录验证码要求');
+    },
+    [unlockUser],
+  );
 
   const { mutateAsync: kickUserSessions } = kickSessionsMutation;
   const { refetch: refetchUserList } = listQuery;
 
   // 列定义 memo 化：搜索框每次击键都会触发页面重渲染，
   // 若每次都重建 columns（含所有 render 闭包），表格会整体重渲染所有行
-  const columns: ColumnProps<User>[] = useMemo(() => [
-    { title: 'ID', dataIndex: 'id', width: 70 },
-    {
-      title: '用户',
-      dataIndex: 'nickname',
-      minWidth: 380,
-      ellipsis: { showTitle: false },
-      render: (_: unknown, record: User) => (
-        <button
-          type="button"
-          className="users-detail-trigger"
-          aria-label={`查看用户详情：${record.nickname}（${record.username}）`}
-          onClick={(event) => {
-            event.stopPropagation();
-            openDetail(record);
-          }}
-        >
-          <span
-            title={record.isOnline ? '在线' : '离线'}
-            style={{
-              flexShrink: 0,
-              width: 8,
-              height: 8,
-              borderRadius: '50%',
-              background: record.isOnline ? 'var(--semi-color-success)' : 'var(--semi-color-fill-2)',
-              display: 'inline-block',
-              boxShadow: record.isOnline ? '0 0 0 2px color-mix(in srgb, var(--semi-color-success) 20%, transparent)' : undefined,
+  const columns: ColumnProps<User>[] = useMemo(
+    () => [
+      { title: 'ID', dataIndex: 'id', width: 70 },
+      {
+        title: '用户',
+        dataIndex: 'nickname',
+        minWidth: 380,
+        ellipsis: { showTitle: false },
+        render: (_: unknown, record: User) => (
+          <button
+            type="button"
+            className="users-detail-trigger"
+            aria-label={`查看用户详情：${record.nickname}（${record.username}）`}
+            onClick={(event) => {
+              event.stopPropagation();
+              openDetail(record);
             }}
-          />
-          <UserAvatar name={record.nickname || record.username} avatar={record.avatar} semiSize="extra-small" size={24} />
-          <span className="users-detail-trigger__text" title={`${record.nickname || record.username}（${record.username}）`}>
-            {record.nickname || record.username}（{record.username}）
-          </span>
-          {record.loginChallengeRequired && (
-            <Tag size="small" color="orange" style={{ flexShrink: 0 }}>需验证码</Tag>
-          )}
-        </button>
-      ),
-    },
-    {
-      title: '手机号码',
-      dataIndex: 'phone',
-      width: 170,
-      render: (v: string | null | undefined, record: User) => <SensitiveText entity="User" id={record.id} field="phone" value={v} />,
-    },
-    {
-      title: '邮箱',
-      dataIndex: 'email',
-      width: 240,
-      render: (v: string | null | undefined, record: User) => <SensitiveText entity="User" id={record.id} field="email" value={v} />,
-    },
-    {
-      title: '部门',
-      dataIndex: 'departmentName',
-      width: 160,
-      render: renderEllipsis,
-    },
-    overflowTagColumn<User>({
-      title: '岗位',
-      dataIndex: 'positions',
-      width: 220,
-      contentWidth: 188,
-      getItems: (positions) => ((positions as Position[] | undefined) ?? [])
-        .map((item) => ({ key: String(item.id), label: item.name })),
-      tagColor: 'purple',
-      popoverWidth: 200,
-      empty: <Tag color="grey">无岗位</Tag>,
-    }),
-    overflowTagColumn<User>({
-      title: '角色',
-      dataIndex: 'roles',
-      width: 260,
-      contentWidth: 228,
-      getItems: (roles) => (roles as Role[]).map((role) => ({ key: String(role.id), label: role.name })),
-      tagColor: 'blue',
-      popoverWidth: 240,
-      empty: <Tag color="grey">无角色</Tag>,
-    }),
-    {
-      title: '性别',
-      dataIndex: 'gender',
-      width: 80,
-      render: (gender: string | null | undefined) => gender ? <DictTag dictCode="user_gender" value={gender} /> : null,
-    },
-    { ...dateTimeColumn('最近登录', 'lastLoginAt'), ...sortColumn('lastLoginAt') },
-    dateTimeColumn('最近活跃', 'lastActiveAt'),
-    { ...createdAtColumn, ...sortColumn('createdAt') },
-    status.column(),
-    createOperationColumn<User>({
-      width: 180,
-      desktopInlineKeys: ['edit', 'delete'],
-      actions: (record) => {
-        const isAdmin = isAdminUser(record);
-        return [
-          {
-            key: 'edit',
-            label: '编辑',
-            hidden: !canEditProfile && !canEditOrganization && !canAssignRoles,
-            onClick: () => {
-              openEdit(record);
-            },
-          },
-          // oxlint-disable-next-line eslint-js/no-restricted-syntax -- 按权限条件拼装的动作数组，保留 createOperationColumn
-          deleteAction({
-            hidden: !hasPermission('system:user:delete'),
-            disabled: isAdmin,
-            disabledReason: 'admin 账号不允许删除',
-            title: '确定要删除该用户吗？',
-            run: () => deleteMutation.mutateAsync([record.id]),
-          }),
-          {
-            key: 'avatar',
-            label: '管理头像',
-            hidden: !hasPermission('system:user:update'),
-            onClick: () => {
-              setAvatarUser(record);
-              setAvatarModalVisible(true);
-            },
-          },
-          {
-            key: 'password',
-            label: '修改密码',
-            hidden: !hasPermission('system:user:credentials'),
-            onClick: () => {
-              openPassword(record);
-            },
-          },
-          {
-            key: 'preferences',
-            label: '偏好设置',
-            hidden: !hasPermission('system:user:update'),
-            onClick: () => {
-              setPreferencesUser(record);
-              setPreferencesVisible(true);
-            },
-          },
-          {
-            key: 'unlock',
-            label: '清除登录验证码要求',
-            hidden: !record.loginChallengeRequired || !hasPermission('system:user:credentials'),
-            onClick: () => handleUnlock(record.id),
-          },
-          {
-            key: 'logs',
-            label: '登录与操作记录',
-            // 两个日志权限任一即可打开抽屉（只有权限的那个 tab 会渲染）
-            hidden: !canViewUserLogs,
-            onClick: () => {
-              setLogsUser(record);
-              setLogsVisible(true);
-            },
-          },
-          {
-            key: 'menu-permission',
-            label: '页面与权限',
-            hidden: !hasPermission('system:user:assign'),
-            onClick: () => {
-              setMenuPermUser(record);
-              setMenuPermVisible(true);
-            },
-          },
-          {
-            key: 'assign-role',
-            label: '分配角色',
-            hidden: !canAssignRoles,
-            onClick: () => {
-              setRoleAssignUser(record);
-              setRoleAssignIds(record.roles.map((r) => r.id));
-              setRoleAssignVisible(true);
-            },
-          },
-          {
-            key: 'data-permission',
-            label: '数据权限',
-            hidden: !hasPermission('system:user:assign') || !canListDepartments,
-            onClick: () => {
-              setDataPermUser(record);
-              setDataPermVisible(true);
-            },
-          },
-          {
-            key: 'relations',
-            label: '关联信息',
-            onClick: () => {
-              setRelationUser(record);
-            },
-          },
-          {
-            key: 'impersonate',
-            label: '模拟登录',
-            dividerBefore: true,
-            hidden: !canImpersonate(record),
-            onClick: () => openImpersonate(record),
-          },
-          {
-            key: 'force-logout',
-            label: '强制下线',
-            danger: true,
-            dividerBefore: !canImpersonate(record),
-            // 离线用户仍展示入口（便于发现该能力），但不可点击
-            hidden: !hasPermission('system:session:forceLogout'),
-            disabled: !record.isOnline,
-            disabledReason: '该用户当前不在线',
-            onClick: () => {
-              confirmDanger({
-                title: '强制下线',
-                content: `确定要强制下线用户「${record.nickname}（${record.username}）」的全部会话吗？`,
-                onOk: async () => {
-                  await kickUserSessions({ params: { id: record.id } });
-                  Toast.success('已强制下线');
-                  void refetchUserList();
-                },
-              });
-            },
-          },
-        ];
+          >
+            <span
+              title={record.isOnline ? '在线' : '离线'}
+              style={{
+                flexShrink: 0,
+                width: 8,
+                height: 8,
+                borderRadius: '50%',
+                background: record.isOnline ? 'var(--semi-color-success)' : 'var(--semi-color-fill-2)',
+                display: 'inline-block',
+                boxShadow: record.isOnline
+                  ? '0 0 0 2px color-mix(in srgb, var(--semi-color-success) 20%, transparent)'
+                  : undefined,
+              }}
+            />
+            <UserAvatar
+              name={record.nickname || record.username}
+              avatar={record.avatar}
+              semiSize="extra-small"
+              size={24}
+            />
+            <span
+              className="users-detail-trigger__text"
+              title={`${record.nickname || record.username}（${record.username}）`}
+            >
+              {record.nickname || record.username}（{record.username}）
+            </span>
+            {record.loginChallengeRequired && (
+              <Tag size="small" color="orange" style={{ flexShrink: 0 }}>
+                需验证码
+              </Tag>
+            )}
+          </button>
+        ),
       },
-    }),
-  ], [hasPermission, canEditProfile, canEditOrganization, canAssignRoles, canListDepartments, status, deleteMutation, handleUnlock, kickUserSessions, refetchUserList, openEdit, openPassword, openDetail, canImpersonate, openImpersonate, canViewUserLogs, sortColumn]);
+      {
+        title: '手机号码',
+        dataIndex: 'phone',
+        width: 170,
+        render: (v: string | null | undefined, record: User) => (
+          <SensitiveText entity="User" id={record.id} field="phone" value={v} />
+        ),
+      },
+      {
+        title: '邮箱',
+        dataIndex: 'email',
+        width: 240,
+        render: (v: string | null | undefined, record: User) => (
+          <SensitiveText entity="User" id={record.id} field="email" value={v} />
+        ),
+      },
+      {
+        title: '部门',
+        dataIndex: 'departmentName',
+        width: 160,
+        render: renderEllipsis,
+      },
+      overflowTagColumn<User>({
+        title: '岗位',
+        dataIndex: 'positions',
+        width: 220,
+        contentWidth: 188,
+        getItems: (positions) =>
+          ((positions as Position[] | undefined) ?? []).map((item) => ({ key: String(item.id), label: item.name })),
+        tagColor: 'purple',
+        popoverWidth: 200,
+        empty: <Tag color="grey">无岗位</Tag>,
+      }),
+      overflowTagColumn<User>({
+        title: '角色',
+        dataIndex: 'roles',
+        width: 260,
+        contentWidth: 228,
+        getItems: (roles) => (roles as Role[]).map((role) => ({ key: String(role.id), label: role.name })),
+        tagColor: 'blue',
+        popoverWidth: 240,
+        empty: <Tag color="grey">无角色</Tag>,
+      }),
+      {
+        title: '性别',
+        dataIndex: 'gender',
+        width: 80,
+        render: (gender: string | null | undefined) =>
+          gender ? <DictTag dictCode="user_gender" value={gender} /> : null,
+      },
+      { ...dateTimeColumn('最近登录', 'lastLoginAt'), ...sortColumn('lastLoginAt') },
+      dateTimeColumn('最近活跃', 'lastActiveAt'),
+      { ...createdAtColumn, ...sortColumn('createdAt') },
+      status.column(),
+      createOperationColumn<User>({
+        width: 180,
+        desktopInlineKeys: ['edit', 'delete'],
+        actions: (record) => {
+          const isAdmin = isAdminUser(record);
+          return [
+            {
+              key: 'edit',
+              label: '编辑',
+              hidden: !canEditProfile && !canEditOrganization && !canAssignRoles,
+              onClick: () => {
+                openEdit(record);
+              },
+            },
+            // oxlint-disable-next-line eslint-js/no-restricted-syntax -- 按权限条件拼装的动作数组，保留 createOperationColumn
+            deleteAction({
+              hidden: !hasPermission('system:user:delete'),
+              disabled: isAdmin,
+              disabledReason: 'admin 账号不允许删除',
+              title: '确定要删除该用户吗？',
+              run: () => deleteMutation.mutateAsync([record.id]),
+            }),
+            {
+              key: 'avatar',
+              label: '管理头像',
+              hidden: !hasPermission('system:user:update'),
+              onClick: () => {
+                setAvatarUser(record);
+                setAvatarModalVisible(true);
+              },
+            },
+            {
+              key: 'password',
+              label: '修改密码',
+              hidden: !hasPermission('system:user:credentials'),
+              onClick: () => {
+                openPassword(record);
+              },
+            },
+            {
+              key: 'preferences',
+              label: '偏好设置',
+              hidden: !hasPermission('system:user:update'),
+              onClick: () => {
+                setPreferencesUser(record);
+                setPreferencesVisible(true);
+              },
+            },
+            {
+              key: 'unlock',
+              label: '清除登录验证码要求',
+              hidden: !record.loginChallengeRequired || !hasPermission('system:user:credentials'),
+              onClick: () => handleUnlock(record.id),
+            },
+            {
+              key: 'logs',
+              label: '登录与操作记录',
+              // 两个日志权限任一即可打开抽屉（只有权限的那个 tab 会渲染）
+              hidden: !canViewUserLogs,
+              onClick: () => {
+                setLogsUser(record);
+                setLogsVisible(true);
+              },
+            },
+            {
+              key: 'menu-permission',
+              label: '页面与权限',
+              hidden: !hasPermission('system:user:assign'),
+              onClick: () => {
+                setMenuPermUser(record);
+                setMenuPermVisible(true);
+              },
+            },
+            {
+              key: 'assign-role',
+              label: '分配角色',
+              hidden: !canAssignRoles,
+              onClick: () => {
+                setRoleAssignUser(record);
+                setRoleAssignIds(record.roles.map((r) => r.id));
+                setRoleAssignVisible(true);
+              },
+            },
+            {
+              key: 'data-permission',
+              label: '数据权限',
+              hidden: !hasPermission('system:user:assign') || !canListDepartments,
+              onClick: () => {
+                setDataPermUser(record);
+                setDataPermVisible(true);
+              },
+            },
+            {
+              key: 'relations',
+              label: '关联信息',
+              onClick: () => {
+                setRelationUser(record);
+              },
+            },
+            {
+              key: 'impersonate',
+              label: '模拟登录',
+              dividerBefore: true,
+              hidden: !canImpersonate(record),
+              onClick: () => openImpersonate(record),
+            },
+            {
+              key: 'force-logout',
+              label: '强制下线',
+              danger: true,
+              dividerBefore: !canImpersonate(record),
+              // 离线用户仍展示入口（便于发现该能力），但不可点击
+              hidden: !hasPermission('system:session:forceLogout'),
+              disabled: !record.isOnline,
+              disabledReason: '该用户当前不在线',
+              onClick: () => {
+                confirmDanger({
+                  title: '强制下线',
+                  content: `确定要强制下线用户「${record.nickname}（${record.username}）」的全部会话吗？`,
+                  onOk: async () => {
+                    await kickUserSessions({ params: { id: record.id } });
+                    Toast.success('已强制下线');
+                    void refetchUserList();
+                  },
+                });
+              },
+            },
+          ];
+        },
+      }),
+    ],
+    [
+      hasPermission,
+      canEditProfile,
+      canEditOrganization,
+      canAssignRoles,
+      canListDepartments,
+      status,
+      deleteMutation,
+      handleUnlock,
+      kickUserSessions,
+      refetchUserList,
+      openEdit,
+      openPassword,
+      openDetail,
+      canImpersonate,
+      openImpersonate,
+      canViewUserLogs,
+      sortColumn,
+    ],
+  );
 
   const [showDeptTree, setShowDeptTree] = useState(false);
   const [isLayoutNarrow, setIsLayoutNarrow] = useState(false);
@@ -646,7 +780,7 @@ export default function UsersPage() {
       <MasterDetailLayout.Header
         className="users-dept-sidebar-title"
         style={{ padding: '10px 12px', minHeight: 44, marginBottom: 4 }}
-        extra={(
+        extra={
           <Button
             className="users-dept-tree-action"
             theme="borderless"
@@ -656,7 +790,7 @@ export default function UsersPage() {
           >
             {isAllDeptExpanded ? '全部折叠' : '全部展开'}
           </Button>
-        )}
+        }
       >
         <span className="users-dept-sidebar-title-text">组织架构</span>
       </MasterDetailLayout.Header>
@@ -666,8 +800,15 @@ export default function UsersPage() {
         renderLabel={(label, _node, searchWord) => (
           <span className="users-dept-tree-label" title={typeof label === 'string' ? label : undefined}>
             {typeof label === 'string' && searchWord ? (
-              <Highlight sourceString={label} searchWords={[searchWord]} highlightClassName="semi-tree-option-highlight" component="span" />
-            ) : label}
+              <Highlight
+                sourceString={label}
+                searchWords={[searchWord]}
+                highlightClassName="semi-tree-option-highlight"
+                component="span"
+              />
+            ) : (
+              label
+            )}
           </span>
         )}
         expandedKeys={deptTreeExpandedKeys}
@@ -690,40 +831,46 @@ export default function UsersPage() {
     </div>
   );
 
-  const renderDepartmentButton = (forceVisible = false) => canListDepartments && (
-    <Button
-      theme="borderless"
-      icon={<Building2 size={14} />}
-      onClick={() => setShowDeptTree(true)}
-      style={{ display: forceVisible || isLayoutNarrow ? undefined : 'none' }}
-    >
-      按部门
-    </Button>
-  );
+  const renderDepartmentButton = (forceVisible = false) =>
+    canListDepartments && (
+      <Button
+        theme="borderless"
+        icon={<Building2 size={14} />}
+        onClick={() => setShowDeptTree(true)}
+        style={{ display: forceVisible || isLayoutNarrow ? undefined : 'none' }}
+      >
+        按部门
+      </Button>
+    );
 
   const renderBatchActions = () => (
     <>
       {selectedDeletableCount > 0 && hasPermission('system:user:delete') && (
         <BatchDeleteButton count={selectedDeletableCount} onClick={handleBatchDelete} />
       )}
-      {selectedNonAdminIds.length > 0 && (hasPermission('system:user:status') || hasPermission('system:user:credentials')) && (
-        <>
-          {hasPermission('system:user:status') && <BatchStatusButtons count={selectedNonAdminIds.length} onChange={handleBatchStatus} danger />}
-          <Button disabled={!hasPermission('system:user:credentials')} theme="light" icon={<KeyRound size={14} />} onClick={() => setBatchPasswordModalVisible(true)}>
-            批量修改密码 ({selectedNonAdminIds.length})
-          </Button>
-        </>
-      )}
+      {selectedNonAdminIds.length > 0 &&
+        (hasPermission('system:user:status') || hasPermission('system:user:credentials')) && (
+          <>
+            {hasPermission('system:user:status') && (
+              <BatchStatusButtons count={selectedNonAdminIds.length} onChange={handleBatchStatus} danger />
+            )}
+            <Button
+              disabled={!hasPermission('system:user:credentials')}
+              theme="light"
+              icon={<KeyRound size={14} />}
+              onClick={() => setBatchPasswordModalVisible(true)}
+            >
+              批量修改密码 ({selectedNonAdminIds.length})
+            </Button>
+          </>
+        )}
     </>
   );
 
-  const renderImportButton = () => hasPermission('system:user:import') ? (
-    <ImportButton
-      entity="identity.users"
-      title="用户"
-      onFinished={() => void refetchUserList()}
-    />
-  ) : null;
+  const renderImportButton = () =>
+    hasPermission('system:user:import') ? (
+      <ImportButton entity="identity.users" title="用户" onFinished={() => void refetchUserList()} />
+    ) : null;
 
   return (
     <div className="page-container page-container--stretch">
@@ -733,81 +880,89 @@ export default function UsersPage() {
         collapsible={canListDepartments}
         showDetail={!canListDepartments || !showDeptTree}
         detail={
-        <div className="users-content">
-      <ListSearchToolbar
-        keyword={<KeywordInput placeholder="搜索用户名/昵称" {...bindKeyword('keyword')} width={260} />}
-        filters={(
-          <>
-            <KeywordInput placeholder="搜索手机号码" {...bindKeyword('phone')} width={180} />
-            <KeywordInput placeholder="搜索邮箱" {...bindKeyword('email')} width={180} />
-            {canListPositions && <FilterSelect
-              placeholder="全部岗位"
-              items={positionOptionList}
-              {...bind('positionId')}
-              width={140}
-              filter
-              loading={allPositionsQuery.isFetching}
-              onDropdownVisibleChange={openPositionFilter}
-            />}
-            <StatusSelect
-              items={statusItems}
-              {...bind('status')}
-            />
-            {canListRoles && <FilterSelect
-              placeholder="全部角色"
-              items={roleOptionList}
-              {...bind('roleId')}
-              width={160}
-              filter
-              loading={allRolesQuery.isFetching}
-              onDropdownVisibleChange={openRoleFilter}
-            />}
-            <FilterSelect
-              placeholder="在线状态"
-              items={USER_ONLINE_STATUS_OPTIONS}
-              {...bind('onlineStatus')}
-              width={140}
-            />
-            <DateRangeFilter placeholder={["开始时间", "结束时间"]} {...bind('timeRange')} />
-          </>
-        )}
-        onSearch={handleSearch}
-        onReset={handleReset}
-        create={<CreateButton permission="system:user:create" onClick={openCreate} />}
-        actions={(
-          <>
-            {renderDepartmentButton()}
-            {renderBatchActions()}
-            <ExportButton entity="system.users" query={filterQuery} selectedIds={selectedRowKeys} pageIds={userList.map(user => user.id)} watermark={false} permission="system:user:export" />
-            {renderImportButton()}
-          </>
-        )}
-        filterTitle="用户筛选"
-        actionTitle="用户操作"
-      />
-
-      <ConfigurableTable<User>
-        columns={columns}
-        onChange={(change) => changeSort(change, resetPage)}
-        {...listTableProps(listQuery, {
-          pagination: buildPagination,
-          empty: '暂无数据',
-          rowSelection: {
-            selectedRowKeys,
-            onChange: (keys) => {
-              const nextKeys = (keys ?? []).map(Number);
-              const nextKeySet = new Set(nextKeys);
-              const adminIds = userList.filter((item) => isAdminUser(item)).map((item) => item.id);
-              const filtered = nextKeys.filter((id) => !adminIds.includes(id));
-              if (filtered.length < nextKeys.length && adminIds.some((id) => nextKeySet.has(id))) {
-                Toast.warning('admin 账号不支持批量删除');
+          <div className="users-content">
+            <ListSearchToolbar
+              keyword={<KeywordInput placeholder="搜索用户名/昵称" {...bindKeyword('keyword')} width={260} />}
+              filters={
+                <>
+                  <KeywordInput placeholder="搜索手机号码" {...bindKeyword('phone')} width={180} />
+                  <KeywordInput placeholder="搜索邮箱" {...bindKeyword('email')} width={180} />
+                  {canListPositions && (
+                    <FilterSelect
+                      placeholder="全部岗位"
+                      items={positionOptionList}
+                      {...bind('positionId')}
+                      width={140}
+                      filter
+                      loading={allPositionsQuery.isFetching}
+                      onDropdownVisibleChange={openPositionFilter}
+                    />
+                  )}
+                  <StatusSelect items={statusItems} {...bind('status')} />
+                  {canListRoles && (
+                    <FilterSelect
+                      placeholder="全部角色"
+                      items={roleOptionList}
+                      {...bind('roleId')}
+                      width={160}
+                      filter
+                      loading={allRolesQuery.isFetching}
+                      onDropdownVisibleChange={openRoleFilter}
+                    />
+                  )}
+                  <FilterSelect
+                    placeholder="在线状态"
+                    items={USER_ONLINE_STATUS_OPTIONS}
+                    {...bind('onlineStatus')}
+                    width={140}
+                  />
+                  <DateRangeFilter placeholder={['开始时间', '结束时间']} {...bind('timeRange')} />
+                </>
               }
-              setSelectedRowKeys(filtered);
-            },
-          },
-        })}
-      />
-        </div>
+              onSearch={handleSearch}
+              onReset={handleReset}
+              create={<CreateButton permission="system:user:create" onClick={openCreate} />}
+              actions={
+                <>
+                  {renderDepartmentButton()}
+                  {renderBatchActions()}
+                  <ExportButton
+                    entity="system.users"
+                    query={filterQuery}
+                    selectedIds={selectedRowKeys}
+                    pageIds={userList.map((user) => user.id)}
+                    watermark={false}
+                    permission="system:user:export"
+                  />
+                  {renderImportButton()}
+                </>
+              }
+              filterTitle="用户筛选"
+              actionTitle="用户操作"
+            />
+
+            <ConfigurableTable<User>
+              columns={columns}
+              onChange={(change) => changeSort(change, resetPage)}
+              {...listTableProps(listQuery, {
+                pagination: buildPagination,
+                empty: '暂无数据',
+                rowSelection: {
+                  selectedRowKeys,
+                  onChange: (keys) => {
+                    const nextKeys = (keys ?? []).map(Number);
+                    const nextKeySet = new Set(nextKeys);
+                    const adminIds = userList.filter((item) => isAdminUser(item)).map((item) => item.id);
+                    const filtered = nextKeys.filter((id) => !adminIds.includes(id));
+                    if (filtered.length < nextKeys.length && adminIds.some((id) => nextKeySet.has(id))) {
+                      Toast.warning('admin 账号不支持批量删除');
+                    }
+                    setSelectedRowKeys(filtered);
+                  },
+                },
+              })}
+            />
+          </div>
         }
         defaultSize={220}
         minSize={160}
@@ -826,10 +981,31 @@ export default function UsersPage() {
       )}
 
       <EditFormModal modal={modal} okButtonProps={{ disabled: modal.detailLoading }} width={660}>
-        <UserFormFields editingUser={editingUser} canEditProfile={canEditProfile} canEditOrganization={canEditOrganization} canAssignRoles={canAssignRoles} sensitiveFields={sensitiveFields} createPwdVal={createPwdVal} passwordPolicy={passwordPolicy} onCreatePwdChange={setCreatePwdVal} departmentTreeData={departmentTreeData} positionOptionList={positionOptionList} allRoles={allRoles} genderOptions={genderOptions} />
+        <UserFormFields
+          editingUser={editingUser}
+          canEditProfile={canEditProfile}
+          canEditOrganization={canEditOrganization}
+          canAssignRoles={canAssignRoles}
+          sensitiveFields={sensitiveFields}
+          createPwdVal={createPwdVal}
+          passwordPolicy={passwordPolicy}
+          onCreatePwdChange={setCreatePwdVal}
+          departmentTreeData={departmentTreeData}
+          positionOptionList={positionOptionList}
+          allRoles={allRoles}
+          genderOptions={genderOptions}
+        />
       </EditFormModal>
 
-      <EditFormModal modal={passwordModal} title={passwordModal.editing ? `修改密码 - ${passwordModal.editing.nickname}` : '修改密码'} onCancel={() => { passwordModal.close(); setEditPwdVal(''); }} width={420}>
+      <EditFormModal
+        modal={passwordModal}
+        title={passwordModal.editing ? `修改密码 - ${passwordModal.editing.nickname}` : '修改密码'}
+        onCancel={() => {
+          passwordModal.close();
+          setEditPwdVal('');
+        }}
+        width={420}
+      >
         <FormPasswordInput
           field="password"
           label="新密码"
@@ -849,18 +1025,29 @@ export default function UsersPage() {
         />
       </EditFormModal>
 
-      {impersonateModal.visible && <Suspense fallback={null}><ImpersonateModal modal={impersonateModal} /></Suspense>}
+      {impersonateModal.visible && (
+        <Suspense fallback={null}>
+          <ImpersonateModal modal={impersonateModal} />
+        </Suspense>
+      )}
 
       {/* 批量修改密码 */}
       <AppModal
         title={`批量修改密码（共 ${selectedNonAdminIds.length} 个用户）`}
         visible={batchPasswordModalVisible}
-        onCancel={() => { setBatchPasswordModalVisible(false); batchPasswordFormApi.current?.setValues({ password: '', confirmPassword: '' }); setBatchPwdVal(''); }}
+        onCancel={() => {
+          setBatchPasswordModalVisible(false);
+          batchPasswordFormApi.current?.setValues({ password: '', confirmPassword: '' });
+          setBatchPwdVal('');
+        }}
         confirmLoading={batchPasswordMutation.isPending}
         onOk={async () => {
           if (!batchPasswordFormApi.current) return;
           try {
-            const values = await batchPasswordFormApi.current.validate() as unknown as { password: string; confirmPassword: string };
+            const values = (await batchPasswordFormApi.current.validate()) as unknown as {
+              password: string;
+              confirmPassword: string;
+            };
             if (values.password !== values.confirmPassword) {
               batchPasswordFormApi.current.setError('confirmPassword', '两次密码输入不一致');
               return;
@@ -877,7 +1064,9 @@ export default function UsersPage() {
         }}
       >
         <Form
-          getFormApi={(api) => { batchPasswordFormApi.current = api; }}
+          getFormApi={(api) => {
+            batchPasswordFormApi.current = api;
+          }}
           labelPosition="left"
           labelWidth={90}
         >
@@ -968,7 +1157,10 @@ export default function UsersPage() {
             Toast.warning('不能移除 admin 管理员用户的超级管理员角色');
             return;
           }
-          await assignRolesMutation.mutateAsync({ params: { id: roleAssignUser.id }, body: { roleIds: roleAssignIds } });
+          await assignRolesMutation.mutateAsync({
+            params: { id: roleAssignUser.id },
+            body: { roleIds: roleAssignIds },
+          });
           Toast.success('角色分配成功');
           setRoleAssignVisible(false);
         }}
@@ -983,10 +1175,15 @@ export default function UsersPage() {
             filter
             showClear={protectedSuperRoleId(roleAssignUser) === undefined}
             style={{ width: '100%' }}
-            maxTagCount={2} showRestTagsPopover
+            maxTagCount={2}
+            showRestTagsPopover
             value={roleAssignIds}
             onChange={(v) => setRoleAssignIds((v as number[]) ?? [])}
-            optionList={allRoles.map((r) => ({ value: r.id, label: r.name, disabled: r.id === protectedSuperRoleId(roleAssignUser) }))}
+            optionList={allRoles.map((r) => ({
+              value: r.id,
+              label: r.name,
+              disabled: r.id === protectedSuperRoleId(roleAssignUser),
+            }))}
             placeholder="请选择要分配的角色"
           />
         </div>

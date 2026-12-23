@@ -31,7 +31,13 @@ describe('WORKFLOW_ACTION_BUTTON_DEFAULTS', () => {
 
   it('覆盖全部七类动作', () => {
     expect(WORKFLOW_ACTION_BUTTONS.map((meta) => meta.key).sort()).toEqual([
-      'addSign', 'approve', 'delegate', 'reduceSign', 'reject', 'return', 'transfer',
+      'addSign',
+      'approve',
+      'delegate',
+      'reduceSign',
+      'reject',
+      'return',
+      'transfer',
     ]);
   });
 });

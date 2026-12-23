@@ -41,12 +41,14 @@ export async function listWorkflowSelectableUsers(): Promise<WorkflowSelectableU
  * 实例中的部门 ID 解析成名称；不要求 system:department:list，也不暴露部门管理字段。
  */
 export async function listWorkflowSelectableDepartments(): Promise<WorkflowSelectableDepartment[]> {
-  const rows = await db.select({
-    id: departments.id,
-    name: departments.name,
-    parentId: departments.parentId,
-    status: departments.status,
-  }).from(departments)
+  const rows = await db
+    .select({
+      id: departments.id,
+      name: departments.name,
+      parentId: departments.parentId,
+      status: departments.status,
+    })
+    .from(departments)
     .where(buildWhere(tenantCondition(departments, currentUser())))
     .orderBy(departments.sort, desc(departments.id));
   return rows.map((row) => ({

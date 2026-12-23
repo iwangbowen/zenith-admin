@@ -3,11 +3,7 @@ import { eq } from 'drizzle-orm';
 import { db } from '../../db';
 import { oauthConfigs, type DirectorySyncSourceRow } from '../../db/schema';
 import { httpGet, httpPost } from '../../lib/http-client';
-import {
-  getUsableDirectoryProvider,
-  mapDirectoryProfile,
-  searchDirectoryEntries,
-} from './identity-providers.service';
+import { getUsableDirectoryProvider, mapDirectoryProfile, searchDirectoryEntries } from './identity-providers.service';
 
 /** 外部部门（连接器统一输出格式） */
 export interface DirectoryExtDept {
@@ -90,7 +86,9 @@ function createLdapConnector(source: DirectorySyncSourceRow): DirectoryConnector
         return {
           ok: true,
           message: `连接成功，抽样 ${snapshot.users.length} 个目录用户`,
-          sampleUsers: snapshot.users.slice(0, 3).map((u) => ({ externalId: u.externalId, username: u.username, nickname: u.nickname })),
+          sampleUsers: snapshot.users
+            .slice(0, 3)
+            .map((u) => ({ externalId: u.externalId, username: u.username, nickname: u.nickname })),
         };
       } catch (err) {
         return { ok: false, message: `连接失败：${err instanceof Error ? err.message : '未知错误'}`, sampleUsers: [] };
@@ -139,10 +137,13 @@ async function getDingTalkToken(): Promise<string> {
   const { appKey, appSecret } = await getDingTalkCredentials();
   const cached = dingTalkTokenCache.get(appKey);
   if (cached && cached.expiresAt > Date.now()) return cached.token;
-  const resp = await httpGet(`${DINGTALK_API}/gettoken?appkey=${encodeURIComponent(appKey)}&appsecret=${encodeURIComponent(appSecret)}`, {
-    timeout: 10_000,
-    retries: 1,
-  });
+  const resp = await httpGet(
+    `${DINGTALK_API}/gettoken?appkey=${encodeURIComponent(appKey)}&appsecret=${encodeURIComponent(appSecret)}`,
+    {
+      timeout: 10_000,
+      retries: 1,
+    },
+  );
   const data = await resp.json<{ errcode?: number; errmsg?: string; access_token?: string; expires_in?: number }>();
   if (!resp.ok || data.errcode !== 0 || !data.access_token) {
     throw new HTTPException(400, { message: `钉钉获取 access_token 失败：${data.errmsg ?? `HTTP ${resp.status}`}` });
@@ -156,11 +157,15 @@ async function getDingTalkToken(): Promise<string> {
 }
 
 async function dingTalkApi<T>(token: string, path: string, body: Record<string, unknown>): Promise<T> {
-  const resp = await httpPost(`${DINGTALK_API}${path}?access_token=${encodeURIComponent(token)}`, JSON.stringify(body), {
-    headers: { 'content-type': 'application/json' },
-    timeout: 15_000,
-    retries: 1,
-  });
+  const resp = await httpPost(
+    `${DINGTALK_API}${path}?access_token=${encodeURIComponent(token)}`,
+    JSON.stringify(body),
+    {
+      headers: { 'content-type': 'application/json' },
+      timeout: 15_000,
+      retries: 1,
+    },
+  );
   const data = await resp.json<{ errcode?: number; errmsg?: string; result?: T }>();
   if (!resp.ok || data.errcode !== 0) {
     throw new HTTPException(400, { message: `钉钉接口 ${path} 调用失败：${data.errmsg ?? `HTTP ${resp.status}`}` });
@@ -237,7 +242,9 @@ function createDingTalkConnector(): DirectoryConnector {
     async test() {
       try {
         const token = await getDingTalkToken();
-        const children = await dingTalkApi<DingTalkDeptRaw[]>(token, '/topapi/v2/department/listsub', { dept_id: DINGTALK_ROOT_DEPT_ID });
+        const children = await dingTalkApi<DingTalkDeptRaw[]>(token, '/topapi/v2/department/listsub', {
+          dept_id: DINGTALK_ROOT_DEPT_ID,
+        });
         return {
           ok: true,
           message: `连接成功，根部门下有 ${children?.length ?? 0} 个子部门`,
@@ -285,13 +292,18 @@ async function getWeComToken(source: DirectorySyncSourceRow): Promise<string> {
   const cacheKey = `${row.corpId}:${source.id}`;
   const cached = wecomTokenCache.get(cacheKey);
   if (cached && cached.expiresAt > Date.now()) return cached.token;
-  const resp = await httpGet(`${WECOM_API}/cgi-bin/gettoken?corpid=${encodeURIComponent(row.corpId)}&corpsecret=${encodeURIComponent(contactSecret)}`, {
-    timeout: 10_000,
-    retries: 1,
-  });
+  const resp = await httpGet(
+    `${WECOM_API}/cgi-bin/gettoken?corpid=${encodeURIComponent(row.corpId)}&corpsecret=${encodeURIComponent(contactSecret)}`,
+    {
+      timeout: 10_000,
+      retries: 1,
+    },
+  );
   const data = await resp.json<{ errcode?: number; errmsg?: string; access_token?: string; expires_in?: number }>();
   if (!resp.ok || data.errcode !== 0 || !data.access_token) {
-    throw new HTTPException(400, { message: `企业微信获取 access_token 失败：${data.errmsg ?? `HTTP ${resp.status}`}` });
+    throw new HTTPException(400, {
+      message: `企业微信获取 access_token 失败：${data.errmsg ?? `HTTP ${resp.status}`}`,
+    });
   }
   wecomTokenCache.set(cacheKey, {
     token: data.access_token,
@@ -333,9 +345,7 @@ function createWeComConnector(source: DirectorySyncSourceRow): DirectoryConnecto
       email: raw.email?.trim() || raw.biz_mail?.trim() || null,
       phone: raw.mobile?.trim() || null,
       active: raw.status !== 5 && raw.enable !== 0,
-      deptExternalIds: (raw.department ?? [])
-        .filter((id) => id !== WECOM_ROOT_DEPT_ID)
-        .map((id) => String(id)),
+      deptExternalIds: (raw.department ?? []).filter((id) => id !== WECOM_ROOT_DEPT_ID).map((id) => String(id)),
     }));
     return { departments, users };
   }
@@ -385,14 +395,18 @@ async function getFeishuToken(): Promise<string> {
   }
   const cached = feishuTokenCache.get(row.clientId);
   if (cached && cached.expiresAt > Date.now()) return cached.token;
-  const resp = await httpPost(`${FEISHU_API}/open-apis/auth/v3/app_access_token/internal`, JSON.stringify({
-    app_id: row.clientId,
-    app_secret: row.clientSecret,
-  }), {
-    headers: { 'content-type': 'application/json' },
-    timeout: 10_000,
-    retries: 1,
-  });
+  const resp = await httpPost(
+    `${FEISHU_API}/open-apis/auth/v3/app_access_token/internal`,
+    JSON.stringify({
+      app_id: row.clientId,
+      app_secret: row.clientSecret,
+    }),
+    {
+      headers: { 'content-type': 'application/json' },
+      timeout: 10_000,
+      retries: 1,
+    },
+  );
   const data = await resp.json<{ code?: number; msg?: string; app_access_token?: string; expire?: number }>();
   if (!resp.ok || data.code !== 0 || !data.app_access_token) {
     throw new HTTPException(400, { message: `飞书获取 app_access_token 失败：${data.msg ?? `HTTP ${resp.status}`}` });
@@ -437,9 +451,10 @@ async function fetchFeishuDepartments(token: string): Promise<DirectoryExtDept[]
         depts.push({
           externalId: item.open_department_id,
           name: item.name,
-          parentExternalId: !item.parent_department_id || item.parent_department_id === FEISHU_ROOT_DEPT_ID
-            ? null
-            : item.parent_department_id,
+          parentExternalId:
+            !item.parent_department_id || item.parent_department_id === FEISHU_ROOT_DEPT_ID
+              ? null
+              : item.parent_department_id,
         });
         queue.push(item.open_department_id);
       }
@@ -514,10 +529,15 @@ function createFeishuConnector(): DirectoryConnector {
 /** 按同步源类型构建连接器 */
 export function buildDirectoryConnector(source: DirectorySyncSourceRow): DirectoryConnector {
   switch (source.type) {
-    case 'ldap': return createLdapConnector(source);
-    case 'dingtalk': return createDingTalkConnector();
-    case 'wechat_work': return createWeComConnector(source);
-    case 'feishu': return createFeishuConnector();
-    default: throw new HTTPException(400, { message: `不支持的同步源类型：${source.type}` });
+    case 'ldap':
+      return createLdapConnector(source);
+    case 'dingtalk':
+      return createDingTalkConnector();
+    case 'wechat_work':
+      return createWeComConnector(source);
+    case 'feishu':
+      return createFeishuConnector();
+    default:
+      throw new HTTPException(400, { message: `不支持的同步源类型：${source.type}` });
   }
 }

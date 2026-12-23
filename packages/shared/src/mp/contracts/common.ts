@@ -8,11 +8,13 @@ export const mpAccountIdQuery = z.object({
 });
 
 /** 从微信同步（标签 / 素材 / 模板 / 客服账号）的 upsert 结果 */
-export const mpSyncResultSchema = z.object({
-  success: z.boolean(),
-  created: z.int(),
-  updated: z.int(),
-  total: z.int(),
-}).meta({ id: 'MpSyncResult' });
+export const mpSyncResultSchema = z
+  .object({
+    success: z.boolean(),
+    created: z.int(),
+    updated: z.int(),
+    total: z.int(),
+  })
+  .meta({ id: 'MpSyncResult' });
 
 export type MpSyncResult = z.infer<typeof mpSyncResultSchema>;

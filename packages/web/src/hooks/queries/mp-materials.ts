@@ -35,7 +35,11 @@ export function useUploadMpMaterial() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ formData, onProgress }: UploadVariables) =>
-      request.postForm<OutputOf<typeof mpMaterialContract.upload>>(urlOf(mpMaterialContract.upload), formData, { onProgress }).then(unwrap),
+      request
+        .postForm<OutputOf<typeof mpMaterialContract.upload>>(urlOf(mpMaterialContract.upload), formData, {
+          onProgress,
+        })
+        .then(unwrap),
     onSuccess: () => qc.invalidateQueries({ queryKey: mpMaterialKeys.lists }),
   });
 }

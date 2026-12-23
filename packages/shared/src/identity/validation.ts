@@ -6,8 +6,10 @@ import { MP_OAUTH_SCOPES } from '../mp/constants';
 import {
   DATA_SCOPES,
   DEPARTMENT_CATEGORIES,
-  DIRECTORY_SYNC_SOURCE_TYPES, DIRECTORY_SYNC_MATCH_KEYS,
-  DIRECTORY_SYNC_CONFLICT_POLICIES, DIRECTORY_SYNC_RESOLUTIONS,
+  DIRECTORY_SYNC_SOURCE_TYPES,
+  DIRECTORY_SYNC_MATCH_KEYS,
+  DIRECTORY_SYNC_CONFLICT_POLICIES,
+  DIRECTORY_SYNC_RESOLUTIONS,
   OAUTH_PROVIDERS,
 } from './constants';
 import { entityStatusSchema } from '../core/api-schemas';
@@ -22,7 +24,6 @@ export const loginDeviceInfoSchema = z.object({
   memoryGb: z.string().max(32).optional(),
 });
 
-
 export const loginSchema = z.object({
   username: z.string().min(2, '用户名/手机号至少2个字符').max(32),
   password: z.string().min(6, '密码至少6个字符').max(64),
@@ -36,7 +37,6 @@ export const loginSchema = z.object({
   ...reportedClientSchema.shape,
 });
 
-
 export const registerSchema = z.object({
   username: z.string().min(2, '用户名至少2个字符').max(32),
   nickname: z.string().min(1, '昵称不能为空').max(32),
@@ -44,18 +44,17 @@ export const registerSchema = z.object({
   password: z.string().min(6, '密码至少6个字符').max(64),
 });
 
-
 const createUserProfileSchema = z.strictObject({
   username: z.string().min(2).max(32),
   nickname: z.string().min(1).max(32),
-  email: z.preprocess(
-    (value) => (value === '' ? null : value),
-    z.email('邮箱格式不正确').nullable().optional()
-  ),
+  email: z.preprocess((value) => (value === '' ? null : value), z.email('邮箱格式不正确').nullable().optional()),
   password: z.string().min(6).max(64),
   phone: z.preprocess(
     (value) => (value === '' ? undefined : value),
-    z.string().regex(/^1[3-9]\d{9}$/, '请输入正确的手机号码').optional()
+    z
+      .string()
+      .regex(/^1[3-9]\d{9}$/, '请输入正确的手机号码')
+      .optional(),
   ),
   gender: z.string().max(20).nullable().optional(),
   birthDate: z.string().max(20).nullable().optional(),
@@ -77,59 +76,62 @@ export const createUserSchema = z.strictObject({
   roles: assignUserRolesSchema.optional(),
 });
 
-
-export const updateUserSchema = partialForUpdate(createUserProfileSchema).omit({ password: true }).extend({
-  avatar: z.string().max(512).nullable().optional(),
-}).strict();
+export const updateUserSchema = partialForUpdate(createUserProfileSchema)
+  .omit({ password: true })
+  .extend({
+    avatar: z.string().max(512).nullable().optional(),
+  })
+  .strict();
 
 /** One editor submission, independently authorized commands, one transaction. */
-export const manageUserSchema = z.strictObject({
-  profile: updateUserSchema.optional(),
-  organization: updateUserOrganizationSchema.optional(),
-  roles: assignUserRolesSchema.optional(),
-}).refine(value => Boolean(value.organization || value.roles || (value.profile && Object.keys(value.profile).length)), '请至少提交一项用户变更');
-
+export const manageUserSchema = z
+  .strictObject({
+    profile: updateUserSchema.optional(),
+    organization: updateUserOrganizationSchema.optional(),
+    roles: assignUserRolesSchema.optional(),
+  })
+  .refine(
+    (value) => Boolean(value.organization || value.roles || (value.profile && Object.keys(value.profile).length)),
+    '请至少提交一项用户变更',
+  );
 
 export const changePasswordSchema = z.object({
   oldPassword: z.string().min(6, '原密码至少6个字符').max(64),
   newPassword: z.string().min(6, '新密码至少6个字符').max(64),
 });
 
-
 export const forgotPasswordSchema = z.object({
   email: z.email('邮箱格式不正确'),
 });
-
 
 export const resetPasswordSchema = z.object({
   token: z.string().min(1, 'token 不能为空'),
   newPassword: z.string().min(6, '新密码至少6个字符').max(64),
 });
 
-
 export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;
 
-
 export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
-
 
 export const resetUserPasswordSchema = z.object({
   password: z.string().min(6, '新密码至少6个字符').max(64),
 });
-
 
 export const updateProfileSchema = z.object({
   nickname: z.string().min(1, '昵称不能为空').max(32).optional(),
   email: createUserSchema.shape.email,
   phone: z.preprocess(
     (value) => (value === '' ? null : value),
-    z.string().regex(/^1[3-9]\d{9}$/, '请输入正确的手机号码').nullable().optional()
+    z
+      .string()
+      .regex(/^1[3-9]\d{9}$/, '请输入正确的手机号码')
+      .nullable()
+      .optional(),
   ),
   gender: z.string().max(20).nullable().optional(),
   birthDate: z.string().max(20).nullable().optional(),
   avatar: z.string().max(256).nullish(),
 });
-
 
 // ─── 菜单 Schema ──────────────────────────────────────────────────────────────
 export const createMenuSchema = z.object({
@@ -150,7 +152,6 @@ export const createMenuSchema = z.object({
   visible: z.boolean().default(true),
 });
 
-
 export const updateMenuSchema = partialForUpdate(createMenuSchema);
 
 /** 同一父级下拖拽排序：必须提交全部兄弟节点，避免部分更新造成顺序空洞。 */
@@ -159,31 +160,30 @@ export const reorderMenusSchema = z.object({
   orderedIds: z.array(z.number().int().positive()).min(1),
 });
 
-
 // ─── 角色 Schema ──────────────────────────────────────────────────────────────
 export const createRoleSchema = z.object({
   name: z.string().min(1, '角色名称不能为空').max(64),
-  code: z.string().min(1, '角色编码不能为空').max(64).regex(/^[a-z_]+$/, '角色编码只能包含小写字母和下划线'),
+  code: z
+    .string()
+    .min(1, '角色编码不能为空')
+    .max(64)
+    .regex(/^[a-z_]+$/, '角色编码只能包含小写字母和下划线'),
   description: z.string().max(256).optional(),
   status: entityStatusSchema.default('enabled'),
   dataScope: z.enum(['all', 'custom', 'dept_only', 'dept', 'self']).default('all'),
   deptScopeIds: z.array(z.number().int().positive()).optional().nullable(),
 });
 
-
 export const updateRoleSchema = partialForUpdate(createRoleSchema);
-
 
 export const assignRoleMenusSchema = z.object({
   menuIds: z.array(z.number().int()),
   permissionCodes: z.array(z.string().min(1).max(128)),
 });
 
-
 export const assignRoleUsersSchema = z.object({
   userIds: z.array(z.number().int()),
 });
-
 
 // ─── 部门 Schema ──────────────────────────────────────────────────────────────
 export const createDepartmentSchema = z.object({
@@ -193,17 +193,12 @@ export const createDepartmentSchema = z.object({
   category: z.enum(DEPARTMENT_CATEGORIES).default('department'),
   leaderId: z.number().int().nullable().optional(),
   phone: z.string().max(32).optional(),
-  email: z.preprocess(
-    (value) => (value === '' ? undefined : value),
-    z.email('邮箱格式不正确').optional()
-  ),
+  email: z.preprocess((value) => (value === '' ? undefined : value), z.email('邮箱格式不正确').optional()),
   sort: z.number().int().default(0),
   status: entityStatusSchema.default('enabled'),
 });
 
-
 export const updateDepartmentSchema = partialForUpdate(createDepartmentSchema);
-
 
 // ─── 岗位 Schema ──────────────────────────────────────────────────────────────
 export const createPositionSchema = z.object({
@@ -214,9 +209,7 @@ export const createPositionSchema = z.object({
   remark: z.string().max(256).optional(),
 });
 
-
 export const updatePositionSchema = partialForUpdate(createPositionSchema);
-
 
 // ─── 用户组 Schema ────────────────────────────────────────────────────────
 
@@ -241,81 +234,73 @@ const userGroupBaseSchema = z.object({
 });
 
 /** dynamic 模式的规则完整性校验（更新走 partial，合并态校验在服务层再做一次） */
-export function validateUserGroupRulePresence(memberMode: string, rule: UserGroupMemberRuleInput | null | undefined): boolean {
+export function validateUserGroupRulePresence(
+  memberMode: string,
+  rule: UserGroupMemberRuleInput | null | undefined,
+): boolean {
   if (memberMode !== 'dynamic') return true;
   return Boolean(
-    rule && ((rule.departmentIds?.length ?? 0) > 0 || (rule.positionIds?.length ?? 0) > 0 || (rule.includeUserIds?.length ?? 0) > 0),
+    rule &&
+    ((rule.departmentIds?.length ?? 0) > 0 ||
+      (rule.positionIds?.length ?? 0) > 0 ||
+      (rule.includeUserIds?.length ?? 0) > 0),
   );
 }
 
 export type UserGroupMemberRuleInput = z.infer<typeof userGroupMemberRuleSchema>;
 
-export const createUserGroupSchema = userGroupBaseSchema.extend({
-  userIds: z.array(z.number().int().positive()).default([]),
-}).superRefine((val, ctx) => {
-  if (!validateUserGroupRulePresence(val.memberMode, val.memberRule)) {
-    ctx.addIssue({ code: 'custom', path: ['memberRule'], message: '动态用户组至少需要一个部门/岗位条件或强制包含名单' });
-  }
-});
-
+export const createUserGroupSchema = userGroupBaseSchema
+  .extend({
+    userIds: z.array(z.number().int().positive()).default([]),
+  })
+  .superRefine((val, ctx) => {
+    if (!validateUserGroupRulePresence(val.memberMode, val.memberRule)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['memberRule'],
+        message: '动态用户组至少需要一个部门/岗位条件或强制包含名单',
+      });
+    }
+  });
 
 export const updateUserGroupSchema = partialForUpdate(userGroupBaseSchema);
 
-
 export type LoginInput = z.infer<typeof loginSchema>;
-
 
 export type RegisterInput = z.infer<typeof registerSchema>;
 
-
 export type CreateUserInput = z.infer<typeof createUserSchema>;
-
 
 export type UpdateUserInput = z.infer<typeof updateUserSchema>;
 
-
 export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
-
 
 export type ResetUserPasswordInput = z.infer<typeof resetUserPasswordSchema>;
 
-
 export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
 
-
 export type CreateMenuInput = z.infer<typeof createMenuSchema>;
-
 
 export type UpdateMenuInput = z.infer<typeof updateMenuSchema>;
 export type ReorderMenusInput = z.infer<typeof reorderMenusSchema>;
 
-
 export type CreateRoleInput = z.infer<typeof createRoleSchema>;
-
 
 export type UpdateRoleInput = z.infer<typeof updateRoleSchema>;
 
-
 export type AssignRoleMenusInput = z.infer<typeof assignRoleMenusSchema>;
-
 
 export type CreateDepartmentInput = z.infer<typeof createDepartmentSchema>;
 
-
 export type UpdateDepartmentInput = z.infer<typeof updateDepartmentSchema>;
-
 
 export type CreatePositionInput = z.infer<typeof createPositionSchema>;
 
-
 export type UpdatePositionInput = z.infer<typeof updatePositionSchema>;
-
 
 export type CreateUserGroupInput = z.infer<typeof createUserGroupSchema>;
 
-
 export type UpdateUserGroupInput = z.infer<typeof updateUserGroupSchema>;
-
 
 // ─── OAuth 配置 Schema ─────────────────────────────────────────────────────
 /**
@@ -345,7 +330,6 @@ export const oauthBindSchema = z.object({
   state: z.string().min(1).max(128),
 });
 
-
 // ─── 企业身份源 Schema ───────────────────────────────────────────────────
 export const identityProviderAttributeMappingSchema = z.object({
   subject: z.string().max(64).optional(),
@@ -356,12 +340,15 @@ export const identityProviderAttributeMappingSchema = z.object({
   department: z.string().max(64).optional(),
 });
 
-
 export const createTenantIdentityProviderSchema = z.object({
   /** 归属租户：仅平台管理员可指定（null = 平台级）；其他调用者由服务端强制落到自身租户 */
   tenantId: z.number().int().positive().nullable().optional(),
   name: z.string().min(1, '身份源名称不能为空').max(100),
-  code: z.string().min(1, '身份源编码不能为空').max(64).regex(/^[a-z][a-z0-9_-]*$/, '编码只能包含小写字母、数字、中划线和下划线，且以字母开头'),
+  code: z
+    .string()
+    .min(1, '身份源编码不能为空')
+    .max(64)
+    .regex(/^[a-z][a-z0-9_-]*$/, '编码只能包含小写字母、数字、中划线和下划线，且以字母开头'),
   type: z.enum(['oidc', 'saml', 'ldap', 'ad']),
   status: entityStatusSchema.default('disabled'),
   issuer: z.string().max(512).nullable().optional(),
@@ -402,26 +389,20 @@ export const createTenantIdentityProviderSchema = z.object({
   remark: z.string().max(500).nullable().optional(),
 });
 
-
 export const updateTenantIdentityProviderSchema = partialForUpdate(createTenantIdentityProviderSchema);
-
 
 export type CreateTenantIdentityProviderInput = z.infer<typeof createTenantIdentityProviderSchema>;
 
-
 export type UpdateTenantIdentityProviderInput = z.infer<typeof updateTenantIdentityProviderSchema>;
-
 
 export const searchIdentityProviderUsersSchema = z.object({
   keyword: z.string().max(100).optional(),
   limit: z.coerce.number().int().min(1).max(100).default(20),
 });
 
-
 export const syncIdentityProviderUsersSchema = z.object({
   limit: z.number().int().min(1).max(5000).default(500),
 });
-
 
 export const enterpriseLdapLoginSchema = z.object({
   providerId: z.number().int().positive(),
@@ -434,11 +415,14 @@ export const enterpriseLdapLoginSchema = z.object({
   deviceId: z.string().max(128).optional(),
 });
 
-
 // ─── 租户 Schema ────────────────────────────────────────────────────────────
 export const createTenantSchema = z.object({
   name: z.string().min(1, '租户名称不能为空').max(100),
-  code: z.string().min(1, '租户编码不能为空').max(50).regex(/^[a-z][a-z0-9_]*$/, '租户编码只能包含小写字母、数字和下划线，且以字母开头'),
+  code: z
+    .string()
+    .min(1, '租户编码不能为空')
+    .max(50)
+    .regex(/^[a-z][a-z0-9_]*$/, '租户编码只能包含小写字母、数字和下划线，且以字母开头'),
   logo: z.string().max(500).optional(),
   contactName: z.string().max(50).optional(),
   contactPhone: z.string().max(20).optional(),
@@ -447,30 +431,35 @@ export const createTenantSchema = z.object({
   maxUsers: z.number().int().positive().optional().nullable(),
   packageId: z.number().int().positive().optional().nullable(),
   remark: z.string().max(500).optional(),
-  adminUsername: z.string().min(2, '管理员用户名至少 2 个字符').max(64).optional().describe('初始管理员用户名；不传则跳过自动初始化'),
-  adminPassword: z.string().min(6, '管理员密码至少 6 个字符').max(64).optional().describe('初始管理员密码；不传则自动生成并在响应中一次性返回'),
+  adminUsername: z
+    .string()
+    .min(2, '管理员用户名至少 2 个字符')
+    .max(64)
+    .optional()
+    .describe('初始管理员用户名；不传则跳过自动初始化'),
+  adminPassword: z
+    .string()
+    .min(6, '管理员密码至少 6 个字符')
+    .max(64)
+    .optional()
+    .describe('初始管理员密码；不传则自动生成并在响应中一次性返回'),
   adminNickname: z.string().max(64).optional(),
   adminEmail: z.email('管理员邮箱格式不正确').max(128).optional(),
 });
 
-
-export const updateTenantSchema = partialForUpdate(createTenantSchema
-  .omit({ adminUsername: true, adminPassword: true, adminNickname: true, adminEmail: true }));
-
+export const updateTenantSchema = partialForUpdate(
+  createTenantSchema.omit({ adminUsername: true, adminPassword: true, adminNickname: true, adminEmail: true }),
+);
 
 export const switchTenantSchema = z.object({
   tenantId: z.number().int().positive().nullable(),
 });
 
-
 export type CreateTenantInput = z.infer<typeof createTenantSchema>;
-
 
 export type UpdateTenantInput = z.infer<typeof updateTenantSchema>;
 
-
 export type SwitchTenantInput = z.infer<typeof switchTenantSchema>;
-
 
 // ─── 租户套餐 ────────────────────────────────────────────────────────────────
 export const createTenantPackageSchema = z.object({
@@ -480,21 +469,15 @@ export const createTenantPackageSchema = z.object({
   quotas: tenantPackageQuotasSchema.optional().nullable(),
 });
 
-
 export const updateTenantPackageSchema = partialForUpdate(createTenantPackageSchema);
-
 
 export type CreateTenantPackageInput = z.infer<typeof createTenantPackageSchema>;
 
-
 export type UpdateTenantPackageInput = z.infer<typeof updateTenantPackageSchema>;
-
 
 export type UpdateOauthConfigInput = z.infer<typeof updateOauthConfigSchema>;
 export type OAuthCallbackInput = z.infer<typeof oauthCallbackSchema>;
 export type OAuthBindInput = z.infer<typeof oauthBindSchema>;
-
-
 
 export const buildMpOAuthUrlSchema = z.object({
   accountId: z.number().int().positive(),
@@ -502,7 +485,6 @@ export const buildMpOAuthUrlSchema = z.object({
   scope: z.enum(MP_OAUTH_SCOPES).default('snsapi_base'),
   state: z.string().max(128).optional(),
 });
-
 
 export type BuildMpOAuthUrlInput = z.infer<typeof buildMpOAuthUrlSchema>;
 
@@ -668,7 +650,6 @@ export const userGroupRulePreviewSchema = z.object({
 });
 
 export type UserGroupRulePreviewInput = z.infer<typeof userGroupRulePreviewSchema>;
-
 
 /** 保存当前账号的 PNG 手写签名模板。 */
 export const saveMySignatureSchema = z.object({ dataUrl: signatureDataUrlSchema }).strict();

@@ -16,15 +16,34 @@ import { cmsContentListColumns, listSummaryOf } from './cms-content-columns';
 import { resolveCmsContentRows } from './cms-resource-refs.service';
 import { stripHtml } from './cms-search.service';
 import { getEffectivelyEnabledCmsChannelIds } from './cms-channel-visibility.service';
-import { buildBaseContext, mergeSeo, renderDoc, siteOrigin, splitBodyPages, toContentItem, type RenderResult } from './render-assets';
-import { FALLBACK_URL_CHANNEL, loadChannelPathMap, renderChannelPage, renderCustomPage, renderDetailPage, renderHomePage, renderInteractionPage, renderNotFound } from './page-renderers';
+import {
+  buildBaseContext,
+  mergeSeo,
+  renderDoc,
+  siteOrigin,
+  splitBodyPages,
+  toContentItem,
+  type RenderResult,
+} from './render-assets';
+import {
+  FALLBACK_URL_CHANNEL,
+  loadChannelPathMap,
+  renderChannelPage,
+  renderCustomPage,
+  renderDetailPage,
+  renderHomePage,
+  renderInteractionPage,
+  renderNotFound,
+} from './page-renderers';
 
 export async function findChannelByPath(siteId: number, path: string): Promise<CmsChannelRow | null> {
   return memoCmsBuild(`channel-path:${siteId}:${path}`, async () => {
-  const [row] = await db.select().from(cmsChannels)
-    .where(and(eq(cmsChannels.siteId, siteId), eq(cmsChannels.path, path), eq(cmsChannels.status, 'enabled')))
-    .limit(1);
-  return row && (await getEffectivelyEnabledCmsChannelIds(siteId)).has(row.id) ? row : null;
+    const [row] = await db
+      .select()
+      .from(cmsChannels)
+      .where(and(eq(cmsChannels.siteId, siteId), eq(cmsChannels.path, path), eq(cmsChannels.status, 'enabled')))
+      .limit(1);
+    return row && (await getEffectivelyEnabledCmsChannelIds(siteId)).has(row.id) ? row : null;
   });
 }
 
@@ -45,12 +64,17 @@ export async function findChannelByPathPrefix(siteId: number, dir: string): Prom
   return null;
 }
 /** 内容正文分页数（静态化生成 _n.html 时使用目标行的本地快照） */
-export async function countContentBodyPages(row: Pick<CmsContentRow, 'body' | 'extend' | 'mappingSourceId'>, _siteId: number): Promise<number> {
+export async function countContentBodyPages(
+  row: Pick<CmsContentRow, 'body' | 'extend' | 'mappingSourceId'>,
+  _siteId: number,
+): Promise<number> {
   return splitBodyPages(row.body).length;
 }
 // ─── 标签聚合页 ───────────────────────────────────────────────────────────────
 export async function findTagBySlug(siteId: number, slug: string): Promise<CmsTagRow | null> {
-  const [row] = await db.select().from(cmsTags)
+  const [row] = await db
+    .select()
+    .from(cmsTags)
     .where(and(eq(cmsTags.siteId, siteId), eq(cmsTags.slug, slug)))
     .limit(1);
   return row ?? null;
@@ -61,7 +85,12 @@ export async function listSiteTags(siteId: number): Promise<CmsTagRow[]> {
   return db.select().from(cmsTags).where(eq(cmsTags.siteId, siteId));
 }
 
-export async function renderTagPage(site: CmsSiteRow, baseUrl: string, slug: string, page: number): Promise<RenderResult> {
+export async function renderTagPage(
+  site: CmsSiteRow,
+  baseUrl: string,
+  slug: string,
+  page: number,
+): Promise<RenderResult> {
   const theme = getBuiltinThemeFallback(site.theme);
   const tag = await findTagBySlug(site.id, slug);
   if (!tag) return renderNotFound(site, baseUrl, tagUrl('', slug, page));
@@ -75,7 +104,11 @@ export async function renderTagPage(site: CmsSiteRow, baseUrl: string, slug: str
   const { total, rows } = await listPublishedContentsByTag(site.id, tag.id, page, pageSize);
   if (page > 1 && rows.length === 0) return renderNotFound(site, baseUrl, tagUrl('', slug, page));
   const channelPathMap = await loadChannelPathMap(site.id);
-  const resolveLink = await buildCmsLinkResolver(site.id, baseUrl, rows.map((r) => r.externalLink));
+  const resolveLink = await buildCmsLinkResolver(
+    site.id,
+    baseUrl,
+    rows.map((r) => r.externalLink),
+  );
   const tagFieldDefs = await loadCmsListModelFieldDefs(rows);
   const props = {
     ...base,
@@ -84,7 +117,9 @@ export async function renderTagPage(site: CmsSiteRow, baseUrl: string, slug: str
       { name: '首页', url: `${baseUrl}/` },
       { name: `标签：${tag.name}`, url: tagUrl(baseUrl, slug, 1) },
     ],
-    items: rows.map((r) => toContentItem(r, baseUrl, channelPathMap.get(r.channelId) ?? FALLBACK_URL_CHANNEL, resolveLink, tagFieldDefs)),
+    items: rows.map((r) =>
+      toContentItem(r, baseUrl, channelPathMap.get(r.channelId) ?? FALLBACK_URL_CHANNEL, resolveLink, tagFieldDefs),
+    ),
     pagination: buildCmsPagination({
       page,
       pageSize,
@@ -108,39 +143,55 @@ export async function generateRssXml(site: CmsSiteRow, channel?: CmsChannelRow |
   if (channel && !effectiveChannelIds.has(channel.id)) {
     return '<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel></channel></rss>';
   }
-  const rows = await resolveCmsContentRows(await db.select(cmsContentListColumns).from(cmsContents)
-    .where(buildWhere(
-      eq(cmsContents.siteId, site.id),
-      ...(channel ? [eq(cmsContents.channelId, channel.id)] : []),
-      eq(cmsContents.status, 'published'),
-      isNull(cmsContents.deletedAt),
-      isNull(cmsContents.archivedAt),
-      or(isNull(cmsContents.expireAt), gt(cmsContents.expireAt, cmsGenerationNow())),
-      inArray(cmsContents.channelId, [...effectiveChannelIds]),
-    ))
-    .orderBy(desc(cmsContents.publishedAt), desc(cmsContents.id))
-    .limit(50), site.id);
+  const rows = await resolveCmsContentRows(
+    await db
+      .select(cmsContentListColumns)
+      .from(cmsContents)
+      .where(
+        buildWhere(
+          eq(cmsContents.siteId, site.id),
+          ...(channel ? [eq(cmsContents.channelId, channel.id)] : []),
+          eq(cmsContents.status, 'published'),
+          isNull(cmsContents.deletedAt),
+          isNull(cmsContents.archivedAt),
+          or(isNull(cmsContents.expireAt), gt(cmsContents.expireAt, cmsGenerationNow())),
+          inArray(cmsContents.channelId, [...effectiveChannelIds]),
+        ),
+      )
+      .orderBy(desc(cmsContents.publishedAt), desc(cmsContents.id))
+      .limit(50),
+    site.id,
+  );
   const channelPathMap = await loadChannelPathMap(site.id);
-  const resolveLink = await buildCmsLinkResolver(site.id, origin, rows.map((r) => r.externalLink));
-  const feedTitle = channel ? `${channel.name} - ${site.name}` : (site.title?.trim() || site.name);
+  const resolveLink = await buildCmsLinkResolver(
+    site.id,
+    origin,
+    rows.map((r) => r.externalLink),
+  );
+  const feedTitle = channel ? `${channel.name} - ${site.name}` : site.title?.trim() || site.name;
   const feedLink = channel ? `${origin}${channelUrl('', channel.path, 1)}` : `${origin}/`;
-  const items = rows.map((row) => {
-    const rawLink = row.externalLink?.trim();
-    const link = rawLink
-      ? resolveLink(rawLink)?.url
-      : `${origin}${contentUrl('', channelPathMap.get(row.channelId) ?? FALLBACK_URL_CHANNEL, row)}`;
-    if (!link) return null;
-    const description = listSummaryOf(row, 300);
-    return [
-      '    <item>',
-      `      <title>${rssEscape(row.title)}</title>`,
-      `      <link>${rssEscape(link)}</link>`,
-      `      <guid isPermaLink="false">cms-content-${row.id}</guid>`,
-      description ? `      <description>${rssEscape(stripHtml(description).slice(0, 300))}</description>` : '',
-      row.publishedAt ? `      <pubDate>${new Date(row.publishedAt).toUTCString()}</pubDate>` : '',
-      '    </item>',
-    ].filter(Boolean).join('\n');
-  }).filter((item): item is string => item !== null).join('\n');
+  const items = rows
+    .map((row) => {
+      const rawLink = row.externalLink?.trim();
+      const link = rawLink
+        ? resolveLink(rawLink)?.url
+        : `${origin}${contentUrl('', channelPathMap.get(row.channelId) ?? FALLBACK_URL_CHANNEL, row)}`;
+      if (!link) return null;
+      const description = listSummaryOf(row, 300);
+      return [
+        '    <item>',
+        `      <title>${rssEscape(row.title)}</title>`,
+        `      <link>${rssEscape(link)}</link>`,
+        `      <guid isPermaLink="false">cms-content-${row.id}</guid>`,
+        description ? `      <description>${rssEscape(stripHtml(description).slice(0, 300))}</description>` : '',
+        row.publishedAt ? `      <pubDate>${new Date(row.publishedAt).toUTCString()}</pubDate>` : '',
+        '    </item>',
+      ]
+        .filter(Boolean)
+        .join('\n');
+    })
+    .filter((item): item is string => item !== null)
+    .join('\n');
   return [
     '<?xml version="1.0" encoding="UTF-8"?>',
     '<rss version="2.0">',
@@ -204,11 +255,17 @@ export async function renderSitePath(
   // parser, including the `_N.html` body-page suffix.
   const customContent = await findPublishedContentByStaticPath(site.id, cleaned);
   if (customContent) {
-    const [channel] = await db.select().from(cmsChannels).where(and(
-      eq(cmsChannels.id, customContent.content.channelId),
-      eq(cmsChannels.siteId, site.id),
-      eq(cmsChannels.status, 'enabled'),
-    )).limit(1);
+    const [channel] = await db
+      .select()
+      .from(cmsChannels)
+      .where(
+        and(
+          eq(cmsChannels.id, customContent.content.channelId),
+          eq(cmsChannels.siteId, site.id),
+          eq(cmsChannels.status, 'enabled'),
+        ),
+      )
+      .limit(1);
     if (channel) {
       return renderDetailPage(
         site,
@@ -248,7 +305,15 @@ export async function renderSitePath(
     // 正文多页：{idOrSlug}_{n}.html（slug 不含下划线，无歧义）
     const bodyPageMatch = /^(.+)_(\d+)$/.exec(fileBase);
     if (bodyPageMatch && Number(bodyPageMatch[2]) >= 2) {
-      return renderDetailPage(site, baseUrl, detail, bodyPageMatch[1], Number(bodyPageMatch[2]), templateOverride, cleaned);
+      return renderDetailPage(
+        site,
+        baseUrl,
+        detail,
+        bodyPageMatch[1],
+        Number(bodyPageMatch[2]),
+        templateOverride,
+        cleaned,
+      );
     }
     return renderDetailPage(site, baseUrl, detail, fileBase, 1, templateOverride, cleaned);
   }

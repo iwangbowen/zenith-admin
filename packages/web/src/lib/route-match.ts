@@ -116,10 +116,7 @@ export function matchRoutePath(
   return params;
 }
 
-export function matchPath(
-  options: MatchPathOptions,
-  pathname: string,
-): RouteParams | null {
+export function matchPath(options: MatchPathOptions, pathname: string): RouteParams | null {
   return matchRoutePath(options.path ?? '*', pathname, {
     end: options.end ?? true,
     caseSensitive: options.caseSensitive ?? false,

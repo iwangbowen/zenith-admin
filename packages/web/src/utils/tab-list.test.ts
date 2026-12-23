@@ -92,7 +92,11 @@ describe('tab-list closeTabs', () => {
 describe('tab-list computeClosableFlags', () => {
   it('computes closable availability in one pass', () => {
     const flags = computeClosableFlags(
-      [{ key: 'home', closable: false }, { key: 'a', closable: true }, { key: 'b', closable: true }],
+      [
+        { key: 'home', closable: false },
+        { key: 'a', closable: true },
+        { key: 'b', closable: true },
+      ],
       (tab) => tab.closable,
     );
     expect(flags).toEqual([
@@ -135,9 +139,13 @@ describe('tab-list reorderTabList', () => {
       canMove: (from, to) => from.key !== 'home' && to.key !== 'home',
     });
     expect(reordered).toBe(tabs);
-    expect(keys(reorderTabList(tabs, 'b', 'a', {
-      keyOf,
-      canMove: (from, to) => from.key !== 'home' && to.key !== 'home',
-    }))).toEqual(['home', 'b', 'a']);
+    expect(
+      keys(
+        reorderTabList(tabs, 'b', 'a', {
+          keyOf,
+          canMove: (from, to) => from.key !== 'home' && to.key !== 'home',
+        }),
+      ),
+    ).toEqual(['home', 'b', 'a']);
   });
 });

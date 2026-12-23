@@ -54,10 +54,7 @@ export default function RecordingPlayer({ cols, rows, duration, events, initialT
   const startOffsetRef = useRef(0); // recording offset when play started
   const raf = useRef<number | null>(null);
 
-  const theme = resolveTheme(
-    isDark ? terminal.themeDark : terminal.themeLight,
-    isDark ? 'dark' : 'light',
-  );
+  const theme = resolveTheme(isDark ? terminal.themeDark : terminal.themeLight, isDark ? 'dark' : 'light');
 
   // 初始化 xterm（只在 mount 时）
   useEffect(() => {
@@ -237,9 +234,9 @@ export default function RecordingPlayer({ cols, rows, duration, events, initialT
           step={0.1}
           value={elapsed}
           onChange={(v) => {
-              const num = Array.isArray(v) ? (v[0] ?? 0) : (v ?? 0);
-              handleSeek(num);
-            }}
+            const num = Array.isArray(v) ? (v[0] ?? 0) : (v ?? 0);
+            handleSeek(num);
+          }}
           style={{ flex: 1 }}
         />
         <Typography.Text size="small" type="tertiary" style={{ flexShrink: 0, minWidth: 70 }}>

@@ -3,7 +3,19 @@ import { useDictItems } from '@/hooks/useDictItems';
 import { Select } from '@douyinfe/semi-ui';
 
 /** 字典绑定输入的测试/用例控件（组件封装保证 hooks 数量稳定） */
-export function DictValueSelect({ dictCode, value, onChange, placeholder, size }: Readonly<{ dictCode: string; value: unknown; onChange: (v: string | undefined) => void; placeholder?: string; size?: 'small' | 'default' }>) {
+export function DictValueSelect({
+  dictCode,
+  value,
+  onChange,
+  placeholder,
+  size,
+}: Readonly<{
+  dictCode: string;
+  value: unknown;
+  onChange: (v: string | undefined) => void;
+  placeholder?: string;
+  size?: 'small' | 'default';
+}>) {
   const { options } = useDictItems(dictCode);
   return (
     <Select

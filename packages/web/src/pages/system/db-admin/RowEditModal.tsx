@@ -58,8 +58,18 @@ function buildInitialDrafts(
 
 export function RowEditModal(props: Readonly<Props>): JSX.Element {
   const {
-    open, mode, schema, table, columns, primaryKey, initial, focusField, isDraftRow,
-    disabled, onClose, onStage,
+    open,
+    mode,
+    schema,
+    table,
+    columns,
+    primaryKey,
+    initial,
+    focusField,
+    isDraftRow,
+    disabled,
+    onClose,
+    onStage,
   } = props;
   // useEditModal 例外：db-admin 行编辑器由格子所选行 / 列结构动态驱动，只暂存不直接请求
   const [drafts, setDrafts] = useState<Record<string, FieldDraft>>({});
@@ -183,26 +193,40 @@ export function RowEditModal(props: Readonly<Props>): JSX.Element {
 
   const renderEditableField = (column: ColumnInfo): JSX.Element => {
     const kind = kinds.get(column.name) ?? 'text';
-    const draft = drafts[column.name] ?? initialFieldDraft(initial?.[column.name], column, { create: mode === 'create' });
+    const draft =
+      drafts[column.name] ?? initialFieldDraft(initial?.[column.name], column, { create: mode === 'create' });
     const allowDefault = mode === 'create' && columnHasDefault(column);
     const isPrimaryKeyLocked = mode === 'edit' && primaryKey.includes(column.name) && !isDraftRow;
     const fieldDisabled = disabled || isPrimaryKeyLocked;
     const long = isLongField(column);
     const error = errors[column.name];
     const valueText = draft.mode === 'value' ? draft.text : '';
-    const placeholder = draft.mode === 'null'
-      ? 'NULL（输入内容即改为值）'
-      : draft.mode === 'default'
-        ? `使用默认值${column.defaultValue ? `（${column.defaultValue}）` : ''}，输入内容即改为值`
-        : column.enumValues?.length
-          ? `枚举：${column.enumValues.join(' / ')}`
-          : column.dataType;
+    const placeholder =
+      draft.mode === 'null'
+        ? 'NULL（输入内容即改为值）'
+        : draft.mode === 'default'
+          ? `使用默认值${column.defaultValue ? `（${column.defaultValue}）` : ''}，输入内容即改为值`
+          : column.enumValues?.length
+            ? `枚举：${column.enumValues.join(' / ')}`
+            : column.dataType;
     const label = (
       <Space spacing={6} className="db-row-field__label-line">
         <Text strong>{column.name}</Text>
-        {column.isPrimaryKey && <Tag size="small" color="orange">PK</Tag>}
-        {isColumnReadOnly(column) && <Tag size="small" color="grey">只读</Tag>}
-        {columnHasDefault(column) && mode === 'create' && <Tag size="small" color="blue">有默认值</Tag>}
+        {column.isPrimaryKey && (
+          <Tag size="small" color="orange">
+            PK
+          </Tag>
+        )}
+        {isColumnReadOnly(column) && (
+          <Tag size="small" color="grey">
+            只读
+          </Tag>
+        )}
+        {columnHasDefault(column) && mode === 'create' && (
+          <Tag size="small" color="blue">
+            有默认值
+          </Tag>
+        )}
         <span className="db-row-field__type">{column.dataType}</span>
         {column.comment && (
           <Tooltip content={column.comment}>
@@ -220,8 +244,16 @@ export function RowEditModal(props: Readonly<Props>): JSX.Element {
               disabled={fieldDisabled}
               onChange={(checked) => setDraft(column.name, { mode: 'value', text: checked ? 'true' : 'false' })}
             />
-            {draft.mode === 'null' && <Text type="tertiary" size="small">SQL NULL</Text>}
-            {draft.mode === 'default' && <Text type="tertiary" size="small">使用默认值</Text>}
+            {draft.mode === 'null' && (
+              <Text type="tertiary" size="small">
+                SQL NULL
+              </Text>
+            )}
+            {draft.mode === 'default' && (
+              <Text type="tertiary" size="small">
+                使用默认值
+              </Text>
+            )}
           </Space>
         );
       }
@@ -245,7 +277,11 @@ export function RowEditModal(props: Readonly<Props>): JSX.Element {
             onChange={(event) => setDraft(column.name, { mode: 'value', text: event.target.value })}
           >
             <option value="">{draft.mode === 'null' ? 'NULL' : '请选择'}</option>
-            {column.enumValues.map((option) => <option key={option} value={option}>{option}</option>)}
+            {column.enumValues.map((option) => (
+              <option key={option} value={option}>
+                {option}
+              </option>
+            ))}
           </select>
         );
       }
@@ -271,22 +307,33 @@ export function RowEditModal(props: Readonly<Props>): JSX.Element {
           {!isPrimaryKeyLocked && renderStateButtons(column, draft, allowDefault)}
         </div>
         {control}
-        {error && <Text type="danger" size="small">{error}</Text>}
+        {error && (
+          <Text type="danger" size="small">
+            {error}
+          </Text>
+        )}
       </div>
     );
   };
 
   const renderReadOnlyField = (column: ColumnInfo): JSX.Element => {
     const raw = initial?.[column.name];
-    const text = raw === null || raw === undefined
-      ? (column.isNullable ? 'NULL' : '')
-      : formatColumnText(raw, column);
+    const text = raw === null || raw === undefined ? (column.isNullable ? 'NULL' : '') : formatColumnText(raw, column);
     const label = (
       <Space spacing={6} className="db-row-field__label-line">
         <Text strong>{column.name}</Text>
-        {column.isPrimaryKey && <Tag size="small" color="orange">PK</Tag>}
-        <Tag size="small" color="grey">{previewColumnsOf(initial).includes(column.name)
-          ? '长字段预览' : column.generated ? 'GENERATED' : 'IDENTITY ALWAYS'}</Tag>
+        {column.isPrimaryKey && (
+          <Tag size="small" color="orange">
+            PK
+          </Tag>
+        )}
+        <Tag size="small" color="grey">
+          {previewColumnsOf(initial).includes(column.name)
+            ? '长字段预览'
+            : column.generated
+              ? 'GENERATED'
+              : 'IDENTITY ALWAYS'}
+        </Tag>
         <span className="db-row-field__type">{column.dataType}</span>
       </Space>
     );
@@ -306,7 +353,9 @@ export function RowEditModal(props: Readonly<Props>): JSX.Element {
     <AppModal
       visible={open}
       title={`${mode === 'create' ? '新增行（暂存）' : '编辑行（暂存）'} · ${schema}.${table}`}
-      onCancel={() => { if (!disabled) onClose(); }}
+      onCancel={() => {
+        if (!disabled) onClose();
+      }}
       onOk={handleSubmit}
       okText={mode === 'create' ? '加入暂存' : '暂存修改'}
       cancelText="取消"
@@ -333,20 +382,13 @@ export function RowEditModal(props: Readonly<Props>): JSX.Element {
           标有「有默认值」的列默认省略并使用数据库默认值；NULL 与空字符串分别提交。
         </Text>
       )}
-      {submitError && (
-        <Banner
-          type="danger"
-          description={submitError}
-          closeIcon={null}
-          style={{ marginBottom: 12 }}
-        />
-      )}
+      {submitError && <Banner type="danger" description={submitError} closeIcon={null} style={{ marginBottom: 12 }} />}
       <div className="auto-grid db-row-form-grid">
-        {ordered.map((column) => (
+        {ordered.map((column) =>
           isColumnReadOnly(column) || previewColumnsOf(initial).includes(column.name)
             ? renderReadOnlyField(column)
-            : renderEditableField(column)
-        ))}
+            : renderEditableField(column),
+        )}
       </div>
     </AppModal>
   );

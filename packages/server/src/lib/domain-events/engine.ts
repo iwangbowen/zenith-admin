@@ -1,13 +1,24 @@
 import { and, asc, eq, gt, inArray, sql } from 'drizzle-orm';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { db } from '../../db';
-import { eventConsumerAttempts, eventConsumerDeliveries as deliveries, eventOutbox, type ConsumerDeliveryRow } from '../../db/schema/event-outbox';
+import {
+  eventConsumerAttempts,
+  eventConsumerDeliveries as deliveries,
+  eventOutbox,
+  type ConsumerDeliveryRow,
+} from '../../db/schema/event-outbox';
 import type { DbTransaction } from '../../db/types';
 import { flushTransactionEffects } from '../transaction-effects';
 import logger from '../logger';
 import { runWithCorrelationId, runWithParentRef } from '../context';
 import { runWithPersistedOtelContext, withAsyncSpan } from '../telemetry-context';
-import { EventLeaseLostError, getEventConsumer, PermanentEventError, type ClaimedFact, type ConsumerResult } from './registry';
+import {
+  EventLeaseLostError,
+  getEventConsumer,
+  PermanentEventError,
+  type ClaimedFact,
+  type ConsumerResult,
+} from './registry';
 import { captureException } from '../error-tracking/reporter';
 import { runInEventConsumer, runWithEventBatchReads } from './context';
 import { getPgErrorCode } from '../db-errors';
@@ -18,24 +29,40 @@ const now = sql`clock_timestamp()`;
 const leaseMs = 5 * 60_000;
 const workflowLeaseMs = 35_000;
 const clearLease = { leaseToken: null, leaseUntil: null };
-export type ClaimedDelivery = Pick<ConsumerDeliveryRow, 'id' | 'eventId' | 'consumerKey' | 'attempts' | 'maxAttempts' | 'generation'> & { leaseToken: string };
+export type ClaimedDelivery = Pick<
+  ConsumerDeliveryRow,
+  'id' | 'eventId' | 'consumerKey' | 'attempts' | 'maxAttempts' | 'generation'
+> & { leaseToken: string };
 
 function owned(delivery: ClaimedDelivery) {
-  return and(eq(deliveries.id, delivery.id), eq(deliveries.status, 'running'),
-    eq(deliveries.generation, delivery.generation), eq(deliveries.leaseToken, delivery.leaseToken), gt(deliveries.leaseUntil, now));
+  return and(
+    eq(deliveries.id, delivery.id),
+    eq(deliveries.status, 'running'),
+    eq(deliveries.generation, delivery.generation),
+    eq(deliveries.leaseToken, delivery.leaseToken),
+    gt(deliveries.leaseUntil, now),
+  );
 }
 
 function runHandler(tx: DbTransaction, { event, receipt }: ClaimedFact) {
   const consumer = getEventConsumer(receipt.consumerKey);
   const parentRef = `event:${event.eventId.replaceAll('-', '').slice(0, 25)}`;
-  return runWithPersistedOtelContext(event, () => runWithCorrelationId(event.correlationId ?? event.eventId, () =>
-    runWithParentRef(parentRef, () => withAsyncSpan('zenith.domain_event.consume', () =>
-      runInEventConsumer(receipt.consumerKey, () => consumer.handle(tx, event, receipt)), {
-        'zenith.async.kind': 'domain_event_consumer',
-        'zenith.event.consumer': receipt.consumerKey,
-        'zenith.event.lane': receipt.lane,
-        'zenith.event.attempt': receipt.attempts,
-      }))));
+  return runWithPersistedOtelContext(event, () =>
+    runWithCorrelationId(event.correlationId ?? event.eventId, () =>
+      runWithParentRef(parentRef, () =>
+        withAsyncSpan(
+          'zenith.domain_event.consume',
+          () => runInEventConsumer(receipt.consumerKey, () => consumer.handle(tx, event, receipt)),
+          {
+            'zenith.async.kind': 'domain_event_consumer',
+            'zenith.event.consumer': receipt.consumerKey,
+            'zenith.event.lane': receipt.lane,
+            'zenith.event.attempt': receipt.attempts,
+          },
+        ),
+      ),
+    ),
+  );
 }
 
 async function setConsumerTimeouts(tx: DbTransaction, bounded: boolean, claiming = false) {
@@ -57,16 +84,22 @@ function isDatabaseDelay(error: unknown) {
 }
 
 /** Cancel a queued driver lease and wait for it to settle before freeing the ledger slot. */
-async function consumerTransaction<T>(bounded: boolean, run: (tx: DbTransaction) => Promise<T>, claiming = false): Promise<T> {
-  if (!bounded) return db.transaction(async tx => {
-    await setConsumerTimeouts(tx, false);
-    return run(tx);
-  });
+async function consumerTransaction<T>(
+  bounded: boolean,
+  run: (tx: DbTransaction) => Promise<T>,
+  claiming = false,
+): Promise<T> {
+  if (!bounded)
+    return db.transaction(async (tx) => {
+      await setConsumerTimeouts(tx, false);
+      return run(tx);
+    });
   const acquire = new AbortController();
   const timer = setTimeout(() => acquire.abort(), 3000).unref();
-  const transaction = db.transaction(async tx => {
+  const transaction = db.transaction(async (tx) => {
     clearTimeout(timer);
-    if (acquire.signal.aborted) throw Object.assign(new Error('Timed out acquiring a consumer transaction'), { code: 'QUEUE_TIMEOUT' });
+    if (acquire.signal.aborted)
+      throw Object.assign(new Error('Timed out acquiring a consumer transaction'), { code: 'QUEUE_TIMEOUT' });
     await setConsumerTimeouts(tx, true, claiming);
     return run(tx);
   });
@@ -81,10 +114,15 @@ async function consumerTransaction<T>(bounded: boolean, run: (tx: DbTransaction)
 type Confirmation = Pick<ConsumerDeliveryRow, 'id' | 'generation' | 'leaseToken'> & { result: ConsumerResult };
 
 async function confirmConsumerBatch(tx: DbTransaction, confirmations: readonly Confirmation[]) {
-  const payload = JSON.stringify(confirmations.map(row => ({
-    id: row.id, generation: row.generation, lease: row.leaseToken,
-    status: row.result.outcome === 'skipped' ? 'skipped' : 'succeeded', result: row.result,
-  })));
+  const payload = JSON.stringify(
+    confirmations.map((row) => ({
+      id: row.id,
+      generation: row.generation,
+      lease: row.leaseToken,
+      status: row.result.outcome === 'skipped' ? 'skipped' : 'succeeded',
+      result: row.result,
+    })),
+  );
   const [totals] = await tx.execute<{ deliveries: number; attempts: number }>(sql`
     with results as (
       select * from jsonb_to_recordset(${payload}::jsonb)
@@ -103,13 +141,14 @@ async function confirmConsumerBatch(tx: DbTransaction, confirmations: readonly C
     )
     select (select count(*)::int from confirmed) deliveries, (select count(*)::int from attempts) attempts
   `);
-  if (totals?.deliveries !== confirmations.length || totals.attempts !== confirmations.length) throw new EventLeaseLostError();
+  if (totals?.deliveries !== confirmations.length || totals.attempts !== confirmations.length)
+    throw new EventLeaseLostError();
 }
 
 /** The scheduler claims bounded independent receipts. A failed batch is rolled back before isolated retries. */
 export async function executeEventConsumerBatch(batch: readonly ClaimedDelivery[]): Promise<void> {
-  const workflow = batch.filter(row => row.consumerKey.startsWith('workflow.'));
-  const singles = batch.filter(row => !row.consumerKey.startsWith('workflow.'));
+  const workflow = batch.filter((row) => row.consumerKey.startsWith('workflow.'));
+  const singles = batch.filter((row) => !row.consumerKey.startsWith('workflow.'));
   if (workflow.length <= 1) {
     for (const row of batch) await executeEventConsumer(row);
     return;
@@ -128,45 +167,65 @@ async function settleWorkflowBatch(workflow: readonly ClaimedDelivery[]): Promis
   let committed: DbTransaction | undefined;
   let skipped: ClaimedDelivery[] = [];
   try {
-    await consumerTransaction(true, tx => runWithEventBatchReads(async () => {
-      const receiptById = new Map(workflow.map(row => [row.id, row]));
-      const locked: ClaimedFact[] = await tx.select({ event: eventOutbox, receipt: deliveries })
-        .from(deliveries).innerJoin(eventOutbox, eq(deliveries.eventId, eventOutbox.id))
-        .where(and(inArray(deliveries.id, workflow.map(row => row.id)), eq(deliveries.status, 'running'), gt(deliveries.leaseUntil, now)))
-        .orderBy(asc(deliveries.id)).for('no key update', { of: deliveries, skipLocked: true });
-      const facts = locked.filter(({ receipt }) => {
-        const claimed = receiptById.get(receipt.id);
-        return claimed?.generation === receipt.generation && claimed.leaseToken === receipt.leaseToken;
-      });
-      for (const { receipt } of locked) receiptById.delete(receipt.id);
-      skipped = [...receiptById.values()];
-      if (!facts.length) return;
-      const confirmations: Confirmation[] = [];
-      const groups = new Map<string, ClaimedFact[]>();
-      for (const fact of facts) {
-        const group = groups.get(fact.receipt.consumerKey) ?? [];
-        group.push(fact);
-        groups.set(fact.receipt.consumerKey, group);
-      }
-      for (const [key, group] of groups) {
-        const handler = getEventConsumer(key).handleBatch;
-        if (handler && group.length > 1) {
-          const results = await runInEventConsumer(key, () => handler(tx, group));
-          if (results.length !== group.length) throw new Error('Consumer batch returned an invalid result count');
-          confirmations.push(...group.map((fact, index) => ({ ...fact.receipt, result: results[index] })));
-        } else {
-          for (const fact of group) confirmations.push({ ...fact.receipt, result: await runHandler(tx, fact) });
+    await consumerTransaction(true, (tx) =>
+      runWithEventBatchReads(async () => {
+        const receiptById = new Map(workflow.map((row) => [row.id, row]));
+        const locked: ClaimedFact[] = await tx
+          .select({ event: eventOutbox, receipt: deliveries })
+          .from(deliveries)
+          .innerJoin(eventOutbox, eq(deliveries.eventId, eventOutbox.id))
+          .where(
+            and(
+              inArray(
+                deliveries.id,
+                workflow.map((row) => row.id),
+              ),
+              eq(deliveries.status, 'running'),
+              gt(deliveries.leaseUntil, now),
+            ),
+          )
+          .orderBy(asc(deliveries.id))
+          .for('no key update', { of: deliveries, skipLocked: true });
+        const facts = locked.filter(({ receipt }) => {
+          const claimed = receiptById.get(receipt.id);
+          return claimed?.generation === receipt.generation && claimed.leaseToken === receipt.leaseToken;
+        });
+        for (const { receipt } of locked) receiptById.delete(receipt.id);
+        skipped = [...receiptById.values()];
+        if (!facts.length) return;
+        const confirmations: Confirmation[] = [];
+        const groups = new Map<string, ClaimedFact[]>();
+        for (const fact of facts) {
+          const group = groups.get(fact.receipt.consumerKey) ?? [];
+          group.push(fact);
+          groups.set(fact.receipt.consumerKey, group);
         }
-      }
-      await confirmConsumerBatch(tx, confirmations);
-      committed = tx;
-    }));
+        for (const [key, group] of groups) {
+          const handler = getEventConsumer(key).handleBatch;
+          if (handler && group.length > 1) {
+            const results = await runInEventConsumer(key, () => handler(tx, group));
+            if (results.length !== group.length) throw new Error('Consumer batch returned an invalid result count');
+            confirmations.push(...group.map((fact, index) => ({ ...fact.receipt, result: results[index] })));
+          } else {
+            for (const fact of group) confirmations.push({ ...fact.receipt, result: await runHandler(tx, fact) });
+          }
+        }
+        await confirmConsumerBatch(tx, confirmations);
+        committed = tx;
+      }),
+    );
   } catch (error) {
     if (isDatabaseDelay(error)) {
-      logger.warn('[domain-events] batch interrupted; leases will be reconciled', { code: getPgErrorCode(error), size: workflow.length });
+      logger.warn('[domain-events] batch interrupted; leases will be reconciled', {
+        code: getPgErrorCode(error),
+        size: workflow.length,
+      });
       return [];
     }
-    logger.debug('[domain-events] batch rolled back; executing receipts independently', { error, size: workflow.length });
+    logger.debug('[domain-events] batch rolled back; executing receipts independently', {
+      error,
+      size: workflow.length,
+    });
     for (const row of workflow) await executeEventConsumer(row);
     return [];
   }
@@ -178,7 +237,7 @@ type EventLane = 'business' | 'analytics';
 const nextReconcile: Record<EventLane, number> = { business: 0, analytics: 0 };
 
 async function recoverExpiredConsumers(lane: EventLane): Promise<void> {
-  await consumerTransaction(true, async tx => {
+  await consumerTransaction(true, async (tx) => {
     await tx.execute(sql`with recovered as (
     update event_consumer_deliveries
     set status = case when attempts >= max_attempts then 'dead' else 'retrying' end,
@@ -201,12 +260,17 @@ export async function claimEventConsumers(available: number, lane: EventLane = '
   if (available <= 0) return [];
   if (performance.now() >= nextReconcile[lane]) {
     nextReconcile[lane] = performance.now() + 2000;
-    try { await recoverExpiredConsumers(lane); } catch (error) {
+    try {
+      await recoverExpiredConsumers(lane);
+    } catch (error) {
       if (!isDatabaseDelay(error)) throw error;
       logger.warn('[domain-events] lease reconciliation deferred', { lane, code: getPgErrorCode(error) });
     }
   }
-  return consumerTransaction(true, async tx => tx.execute<ClaimedDelivery>(sql`with ready as (
+  return consumerTransaction(
+    true,
+    async (tx) =>
+      tx.execute<ClaimedDelivery>(sql`with ready as (
       select d.id from event_consumer_deliveries d
       where d.lane = ${lane} and d.status in ('pending','retrying') and d.run_at <= statement_timestamp() and d.attempts < d.max_attempts
       and (select true from event_consumer_deliveries older
@@ -230,7 +294,9 @@ export async function claimEventConsumers(available: number, lane: EventLane = '
     )
     select c.id,c.event_id as "eventId",c.consumer_key as "consumerKey",c.attempts,
       c.max_attempts as "maxAttempts",c.generation,c.lease_token as "leaseToken"
-    from claimed c join started s on s.delivery_id=c.id order by c.run_at,c.id`), true);
+    from claimed c join started s on s.delivery_id=c.id order by c.run_at,c.id`),
+    true,
+  );
 }
 
 /** A failed lease confirmation rolls back the effect as well as the receipt. */
@@ -244,12 +310,23 @@ export async function executeEventConsumer(delivery: ClaimedDelivery): Promise<v
       if (!event) throw new PermanentEventError('Event fact is missing');
       const result = await runHandler(tx, { event, receipt: current });
       const status = result.outcome === 'skipped' ? 'skipped' : 'succeeded';
-      const confirmed = await tx.update(deliveries).set({ status, result: { ...result }, finishedAt: now, lastError: null, ...clearLease })
-        .where(owned(delivery)).returning({ id: deliveries.id });
+      const confirmed = await tx
+        .update(deliveries)
+        .set({ status, result: { ...result }, finishedAt: now, lastError: null, ...clearLease })
+        .where(owned(delivery))
+        .returning({ id: deliveries.id });
       if (!confirmed.length) throw new EventLeaseLostError();
-      const [attempt] = await tx.update(eventConsumerAttempts).set({ status, finishedAt: now })
-        .where(and(eq(eventConsumerAttempts.deliveryId, delivery.id), eq(eventConsumerAttempts.generation, delivery.generation),
-          eq(eventConsumerAttempts.leaseToken, delivery.leaseToken), eq(eventConsumerAttempts.status, 'running')))
+      const [attempt] = await tx
+        .update(eventConsumerAttempts)
+        .set({ status, finishedAt: now })
+        .where(
+          and(
+            eq(eventConsumerAttempts.deliveryId, delivery.id),
+            eq(eventConsumerAttempts.generation, delivery.generation),
+            eq(eventConsumerAttempts.leaseToken, delivery.leaseToken),
+            eq(eventConsumerAttempts.status, 'running'),
+          ),
+        )
         .returning({ id: eventConsumerAttempts.id });
       if (!attempt) throw new EventLeaseLostError();
       committed = tx;
@@ -260,23 +337,57 @@ export async function executeEventConsumer(delivery: ClaimedDelivery): Promise<v
     const message = (cause instanceof Error ? cause.message : String(cause)).slice(0, 2048);
     const dead = error instanceof PermanentEventError || delivery.attempts >= delivery.maxAttempts;
     const final = await consumerTransaction(true, async (tx) => {
-      const [current] = await tx.select({ id: deliveries.id }).from(deliveries).where(owned(delivery))
+      const [current] = await tx
+        .select({ id: deliveries.id })
+        .from(deliveries)
+        .where(owned(delivery))
         .for('no key update', { skipLocked: true });
       if (!current) return false;
-      const changed = await tx.update(deliveries).set({ status: dead ? 'dead' : 'retrying', lastError: message,
-        runAt: sql`clock_timestamp() + ${Math.min(300_000, 1000 * 2 ** Math.min(delivery.attempts, 8))} * interval '1 millisecond'`,
-        finishedAt: dead ? now : null, ...clearLease,
-      }).where(owned(delivery)).returning({ id: deliveries.id });
-      if (changed.length) await tx.update(eventConsumerAttempts).set({ status: 'failed', error: message, finishedAt: now })
-        .where(and(eq(eventConsumerAttempts.deliveryId, delivery.id), eq(eventConsumerAttempts.generation, delivery.generation)));
+      const changed = await tx
+        .update(deliveries)
+        .set({
+          status: dead ? 'dead' : 'retrying',
+          lastError: message,
+          runAt: sql`clock_timestamp() + ${Math.min(300_000, 1000 * 2 ** Math.min(delivery.attempts, 8))} * interval '1 millisecond'`,
+          finishedAt: dead ? now : null,
+          ...clearLease,
+        })
+        .where(owned(delivery))
+        .returning({ id: deliveries.id });
+      if (changed.length)
+        await tx
+          .update(eventConsumerAttempts)
+          .set({ status: 'failed', error: message, finishedAt: now })
+          .where(
+            and(
+              eq(eventConsumerAttempts.deliveryId, delivery.id),
+              eq(eventConsumerAttempts.generation, delivery.generation),
+            ),
+          );
       return dead && changed.length > 0;
-    }).catch(settlementError => {
+    }).catch((settlementError) => {
       if (!isDatabaseDelay(settlementError)) throw settlementError;
-      logger.warn('[domain-events] failure settlement deferred', { deliveryId: delivery.id, code: getPgErrorCode(settlementError) });
+      logger.warn('[domain-events] failure settlement deferred', {
+        deliveryId: delivery.id,
+        code: getPgErrorCode(settlementError),
+      });
       return false;
     });
-    if (final) captureException(error, { kind: 'event_failure', job: { type: delivery.consumerKey, id: delivery.id, attempt: delivery.attempts, maxAttempts: delivery.maxAttempts, final: true } });
-    logger.warn('[domain-events] consumer did not confirm', { consumer: delivery.consumerKey, deliveryId: delivery.id, error: message,
+    if (final)
+      captureException(error, {
+        kind: 'event_failure',
+        job: {
+          type: delivery.consumerKey,
+          id: delivery.id,
+          attempt: delivery.attempts,
+          maxAttempts: delivery.maxAttempts,
+          final: true,
+        },
+      });
+    logger.warn('[domain-events] consumer did not confirm', {
+      consumer: delivery.consumerKey,
+      deliveryId: delivery.id,
+      error: message,
       causeCode: (error as { cause?: { code?: string } })?.cause?.code,
       causeMessage: (error as { cause?: { message?: string } })?.cause?.message,
     });
@@ -288,9 +399,19 @@ export async function retryEventConsumer(id: number): Promise<boolean> {
   return withAsyncSpan(
     'zenith.domain_event.retry',
     async () => {
-      const [row] = await db.update(deliveries).set({ status: 'pending', attempts: 0, generation: sql`generation + 1`,
-        runAt: now, finishedAt: null, lastError: null, ...clearLease,
-      }).where(and(eq(deliveries.id, id), inArray(deliveries.status, ['dead', 'retrying']))).returning({ id: deliveries.id });
+      const [row] = await db
+        .update(deliveries)
+        .set({
+          status: 'pending',
+          attempts: 0,
+          generation: sql`generation + 1`,
+          runAt: now,
+          finishedAt: null,
+          lastError: null,
+          ...clearLease,
+        })
+        .where(and(eq(deliveries.id, id), inArray(deliveries.status, ['dead', 'retrying'])))
+        .returning({ id: deliveries.id });
       return !!row;
     },
     {

@@ -1,6 +1,10 @@
 import type { z } from 'zod';
 import { HTTPException } from 'hono/http-exception';
-import { MEMBER_VIP_PURCHASE_BIZ_TYPE, type MemberVipPurchaseOffer, type memberVipPurchaseSchema } from '@zenith/shared/member';
+import {
+  MEMBER_VIP_PURCHASE_BIZ_TYPE,
+  type MemberVipPurchaseOffer,
+  type memberVipPurchaseSchema,
+} from '@zenith/shared/member';
 import { config } from '../../config';
 import { formatNullableDateTime } from '../../lib/datetime';
 import { currentMember } from '../../lib/member-context';
@@ -29,7 +33,11 @@ export async function getMyVipStatus() {
   const member = await ensureMemberExists(currentMember().memberId);
   return {
     vipExpireAt: formatNullableDateTime(member.vipExpireAt),
-    vipStatus: !member.vipExpireAt ? 'none' as const : member.vipExpireAt > new Date() ? 'active' as const : 'expired' as const,
+    vipStatus: !member.vipExpireAt
+      ? ('none' as const)
+      : member.vipExpireAt > new Date()
+        ? ('active' as const)
+        : ('expired' as const),
   };
 }
 
@@ -42,10 +50,19 @@ export async function purchaseVip(input: z.output<typeof memberVipPurchaseSchema
   const { offer, applicationId } = configuration;
   const returnUrl = new URL('/member.html#/payment-orders', config.payment.cashierBaseUrl).toString();
   return createPayment({
-    bizType: MEMBER_VIP_PURCHASE_BIZ_TYPE, bizId: String(memberId), receivableKey: `${memberId}:${input.idempotencyKey}`,
-    subject: `${offer.name} · ${offer.days} 天`, applicationId, amount: offer.amount, currency: 'CNY',
-    payMethod: input.payMethod, idempotencyKey: `member-vip:${memberId}:${input.idempotencyKey}`,
-    expireMinutes: 30, returnUrl, tenantId: tenantId ?? null, clientIp,
+    bizType: MEMBER_VIP_PURCHASE_BIZ_TYPE,
+    bizId: String(memberId),
+    receivableKey: `${memberId}:${input.idempotencyKey}`,
+    subject: `${offer.name} · ${offer.days} 天`,
+    applicationId,
+    amount: offer.amount,
+    currency: 'CNY',
+    payMethod: input.payMethod,
+    idempotencyKey: `member-vip:${memberId}:${input.idempotencyKey}`,
+    expireMinutes: 30,
+    returnUrl,
+    tenantId: tenantId ?? null,
+    clientIp,
     memberVipTerms: { period: 'custom', customDays: offer.days, contractNo: null },
   });
 }

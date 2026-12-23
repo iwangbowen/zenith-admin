@@ -61,7 +61,12 @@ vi.mock('../../lib/member-context', () => ({
 
 // 验证码挑战与校验是外部依赖（运行时设置 + Redis 验证码存储），单测只验证服务分支
 vi.mock('../../lib/login-captcha-challenge', () => ({
-  issueLoginCaptchaChallenge: vi.fn(async (message: string) => ({ captchaRequired: true, captchaId: 'mock-captcha-id', svg: '<svg/>', message })),
+  issueLoginCaptchaChallenge: vi.fn(async (message: string) => ({
+    captchaRequired: true,
+    captchaId: 'mock-captcha-id',
+    svg: '<svg/>',
+    message,
+  })),
 }));
 vi.mock('../../lib/captcha', () => ({ verifyCaptcha: vi.fn().mockResolvedValue(false) }));
 
@@ -77,7 +82,12 @@ vi.mock('../analytics/analytics-server-events.service', () => ({
 
 // 入口反滥用：默认名单未命中（放行）
 vi.mock('../platform/rules-runtime.service', () => ({
-  decide: vi.fn().mockResolvedValue({ matched: false, outputs: { hit: false }, ref: { kind: 'list', key: 'risk_blacklist', version: null }, reason: 'not_found' }),
+  decide: vi.fn().mockResolvedValue({
+    matched: false,
+    outputs: { hit: false },
+    ref: { kind: 'list', key: 'risk_blacklist', version: null },
+    reason: 'not_found',
+  }),
 }));
 
 import { db } from '../../db';
@@ -178,7 +188,12 @@ beforeEach(() => {
   vi.mocked(consumeMemberRefreshGrant).mockResolvedValue(true);
   vi.mocked(isMemberTokenBlacklisted).mockResolvedValue(false);
   vi.mocked(getMemberSession).mockResolvedValue(null);
-  vi.mocked(decide).mockResolvedValue({ matched: false, outputs: { hit: false }, ref: { kind: 'list', key: 'risk_blacklist', version: null }, reason: 'not_found' });
+  vi.mocked(decide).mockResolvedValue({
+    matched: false,
+    outputs: { hit: false },
+    ref: { kind: 'list', key: 'risk_blacklist', version: null },
+    reason: 'not_found',
+  });
   dbMock.transaction.mockImplementation(async (work) => work(db as never));
   // 默认：任意 insert/update 返回空结果链（登录日志等 fire-and-forget 写入）
   dbMock.insert.mockImplementation(() => createChain([]));
@@ -242,8 +257,10 @@ describe('loginMember - 账号密码', () => {
 
   it('验证码防护下携带了验证码：校验通过则继续登录流程，验码失败 → 400', async () => {
     vi.mocked(checkMemberLoginGuard).mockResolvedValueOnce(true);
-    await expect(loginMember({ ...input, captchaId: 'x', captchaCode: '1234' }))
-      .rejects.toMatchObject({ status: 400, message: '验证码错误或已过期' });
+    await expect(loginMember({ ...input, captchaId: 'x', captchaCode: '1234' })).rejects.toMatchObject({
+      status: 400,
+      message: '验证码错误或已过期',
+    });
 
     vi.mocked(checkMemberLoginGuard).mockResolvedValueOnce(true);
     vi.mocked(verifyCaptcha).mockResolvedValueOnce(true);
@@ -385,7 +402,10 @@ describe('refreshMemberToken', () => {
     const { refreshToken } = await issueMemberTokens({ id: 1, identifier: 'alice' });
     const sm = await import('../../lib/member-session-manager');
     vi.mocked(sm.consumeMemberRefreshGrant).mockResolvedValueOnce(false);
-    await expect(refreshMemberToken(refreshToken)).rejects.toMatchObject({ status: 401, message: '登录状态已失效，请重新登录' });
+    await expect(refreshMemberToken(refreshToken)).rejects.toMatchObject({
+      status: 401,
+      message: '登录状态已失效，请重新登录',
+    });
     expect(dbMock.select).not.toHaveBeenCalled();
   });
 });
@@ -393,9 +413,14 @@ describe('refreshMemberToken', () => {
 // ─── registerMember ───────────────────────────────────────────────────────────
 describe('入口反滥用（risk_blacklist 名单）', () => {
   it('登录：手机号/IP 命中黑名单 → 403，不进入后续校验', async () => {
-    vi.mocked(decide).mockResolvedValueOnce({ matched: true, outputs: { hit: true, listType: 'black', matches: [{ value: '13800000000', label: null }] }, ref: { kind: 'list', key: 'risk_blacklist', version: null } });
-    await expect(loginMember({ loginType: 'sms', phone: '13800000000', smsCode: '123456', ip: '1.2.3.4', ua: 'UA' }))
-      .rejects.toMatchObject({ status: 403 });
+    vi.mocked(decide).mockResolvedValueOnce({
+      matched: true,
+      outputs: { hit: true, listType: 'black', matches: [{ value: '13800000000', label: null }] },
+      ref: { kind: 'list', key: 'risk_blacklist', version: null },
+    });
+    await expect(
+      loginMember({ loginType: 'sms', phone: '13800000000', smsCode: '123456', ip: '1.2.3.4', ua: 'UA' }),
+    ).rejects.toMatchObject({ status: 403 });
     expect(smsMock).not.toHaveBeenCalled();
     expect(vi.mocked(decide)).toHaveBeenCalledWith(
       { kind: 'list', key: 'risk_blacklist' },
@@ -405,16 +430,22 @@ describe('入口反滥用（risk_blacklist 名单）', () => {
   });
 
   it('注册：IP 命中黑名单 → 403，不落库', async () => {
-    vi.mocked(decide).mockResolvedValueOnce({ matched: true, outputs: { hit: true }, ref: { kind: 'list', key: 'risk_blacklist', version: null } });
-    await expect(registerMember({ phone: '13900000000', smsCode: '123456', ip: '198.51.100.23', ua: 'UA' }))
-      .rejects.toMatchObject({ status: 403 });
+    vi.mocked(decide).mockResolvedValueOnce({
+      matched: true,
+      outputs: { hit: true },
+      ref: { kind: 'list', key: 'risk_blacklist', version: null },
+    });
+    await expect(
+      registerMember({ phone: '13900000000', smsCode: '123456', ip: '198.51.100.23', ua: 'UA' }),
+    ).rejects.toMatchObject({ status: 403 });
     expect(dbMock.transaction).not.toHaveBeenCalled();
   });
 
   it('名单未命中/不存在 → 正常放行进入后续校验', async () => {
     smsMock.mockResolvedValueOnce(false);
-    await expect(loginMember({ loginType: 'sms', phone: '13800000001', smsCode: '000000', ip: '1.2.3.4', ua: 'UA' }))
-      .rejects.toMatchObject({ status: 400, message: '验证码错误或已过期' });
+    await expect(
+      loginMember({ loginType: 'sms', phone: '13800000001', smsCode: '000000', ip: '1.2.3.4', ua: 'UA' }),
+    ).rejects.toMatchObject({ status: 400, message: '验证码错误或已过期' });
   });
 });
 
@@ -448,15 +479,12 @@ describe('registerMember', () => {
   it('成功注册：密码 bcrypt 落库，事务内初始化积分 + 钱包账户', async () => {
     const created = makeMember({ id: 20, username: 'bob', phone: null, email: null });
     dbMock.select
-      .mockReturnValueOnce(createChain([]))          // username 可用
+      .mockReturnValueOnce(createChain([])) // username 可用
       .mockReturnValueOnce(createChain([{ id: 3 }])); // 默认等级
     const memberInsert = createChain([created]);
     const pointsInsert = createChain([]);
     const walletInsert = createChain([]);
-    dbMock.insert
-      .mockReturnValueOnce(memberInsert)
-      .mockReturnValueOnce(pointsInsert)
-      .mockReturnValueOnce(walletInsert);
+    dbMock.insert.mockReturnValueOnce(memberInsert).mockReturnValueOnce(pointsInsert).mockReturnValueOnce(walletInsert);
 
     const result = await registerMember({ ...base, username: 'bob', password: PASSWORD });
 
@@ -477,16 +505,15 @@ describe('registerMember', () => {
         memberId: 20,
         properties: expect.objectContaining({ memberId: 20, hasPhone: false, hasEmail: false }),
       }),
-      expect.objectContaining({ type: 'member.member' }), expect.any(String),
+      expect.objectContaining({ type: 'member.member' }),
+      expect.any(String),
     );
     const props = publishAnalyticsFactWithinMock.mock.calls[0][1].properties as Record<string, unknown>;
     expect(JSON.stringify(props)).not.toMatch(/13900139000|@example\.com/);
   });
 
   it('并发注册撞唯一约束 → 400 统一提示', async () => {
-    dbMock.select
-      .mockReturnValueOnce(createChain([]))
-      .mockReturnValueOnce(createChain([{ id: 3 }]));
+    dbMock.select.mockReturnValueOnce(createChain([])).mockReturnValueOnce(createChain([{ id: 3 }]));
     dbMock.insert.mockReturnValueOnce(createChain(() => Promise.reject({ cause: { code: '23505' } })));
 
     await expect(registerMember({ ...base, username: 'bob', password: PASSWORD })).rejects.toMatchObject({
@@ -497,9 +524,7 @@ describe('registerMember', () => {
   });
 
   it('昵称缺省时按 手机号 > 用户名 > 邮箱前缀 兜底', async () => {
-    dbMock.select
-      .mockReturnValueOnce(createChain([]))
-      .mockReturnValueOnce(createChain([{ id: 3 }]));
+    dbMock.select.mockReturnValueOnce(createChain([])).mockReturnValueOnce(createChain([{ id: 3 }]));
     const memberInsert = createChain([makeMember({ id: 21 })]);
     dbMock.insert.mockReturnValueOnce(memberInsert);
 
@@ -525,9 +550,10 @@ describe('changeMyMemberPassword', () => {
 
   it('原密码错误 → 400', async () => {
     dbMock.select.mockReturnValueOnce(createChain([makeMember()]));
-    await expect(
-      changeMyMemberPassword({ oldPassword: 'wrong', newPassword: 'NewP@ss123' }),
-    ).rejects.toMatchObject({ status: 400, message: '原密码错误' });
+    await expect(changeMyMemberPassword({ oldPassword: 'wrong', newPassword: 'NewP@ss123' })).rejects.toMatchObject({
+      status: 400,
+      message: '原密码错误',
+    });
   });
 
   it('原密码正确 → 更新为新密码 bcrypt 哈希', async () => {
@@ -580,7 +606,13 @@ describe('resetMemberPassword', () => {
 
 describe('logoutMember', () => {
   it('携带 jti → 移除对应会话', async () => {
-    currentMemberMock.mockReturnValue({ memberId: 1, identifier: 'alice', type: 'member', tenantId: null, jti: 'jti-9' });
+    currentMemberMock.mockReturnValue({
+      memberId: 1,
+      identifier: 'alice',
+      type: 'member',
+      tenantId: null,
+      jti: 'jti-9',
+    });
     await logoutMember();
     expect(removeMemberSession).toHaveBeenCalledWith('jti-9');
   });
@@ -618,7 +650,8 @@ describe('updateMyMemberProfile', () => {
         tenantId: 2,
         properties: { memberId: 1, changedFields: ['nickname', 'email'] },
       }),
-      expect.objectContaining({ type: 'member.member' }), expect.any(String),
+      expect.objectContaining({ type: 'member.member' }),
+      expect.any(String),
     );
     const props = publishAnalyticsFactWithinMock.mock.calls[0][1].properties as Record<string, unknown>;
     expect(JSON.stringify(props)).not.toMatch(/新昵称|new@example\.com/);

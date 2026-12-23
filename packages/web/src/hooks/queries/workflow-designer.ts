@@ -16,7 +16,11 @@ import { api, contractKey, useApiMutation, useApiQuery, useSaveMutation } from '
 import { LOOKUP_STALE_TIME } from '@/lib/query';
 import { positionKeys, useAllPositions } from './positions';
 import { useAllUserGroups, userGroupKeys } from './user-groups';
-import { invalidateWorkflowDefinitionOptions, invalidateAfterWorkflowDefinitionVersionChange, workflowDefinitionKeys } from './workflow-definitions';
+import {
+  invalidateWorkflowDefinitionOptions,
+  invalidateAfterWorkflowDefinitionVersionChange,
+  workflowDefinitionKeys,
+} from './workflow-definitions';
 import { workflowFormKeys } from './workflow-forms';
 
 export type WorkflowDecisionRefKind = 'table' | 'scorecard' | 'flow';
@@ -59,13 +63,18 @@ export const workflowDesignerKeys = {
   positionOptions: positionKeys.lookup,
   dataSourceOptions: contractKey(workflowDataSourceContract.list, { query: DATA_SOURCE_OPTIONS_QUERY }),
   dictOptions: contractKey(dictContract.list, { query: DICT_OPTIONS_QUERY }),
-  relationOptions: (params: WorkflowRelationOptionParams) => contractKey(workflowInstanceContract.relationOptions, { query: params }),
+  relationOptions: (params: WorkflowRelationOptionParams) =>
+    contractKey(workflowInstanceContract.relationOptions, { query: params }),
   remoteDataSourceOptions: (params: WorkflowRemoteDataSourceOptionParams) =>
-    contractKey(workflowDataSourceContract.options, { params: { id: params.dataSourceId ?? 0 }, query: { keyword: params.keyword } }),
+    contractKey(workflowDataSourceContract.options, {
+      params: { id: params.dataSourceId ?? 0 },
+      query: { keyword: params.keyword },
+    }),
   simulationCases: (definitionId: number | null | undefined) =>
     contractKey(workflowSimulationCaseContract.list, { query: { definitionId: definitionId ?? 0 } }),
   /** 「启用表单 + 当前已停用表单」组合查询，挂在 enabled 操作前缀下，表单域增删改时随之回源 */
-  formOptions: (formId: number | null | undefined) => [...workflowFormKeys.enabled, { formId: formId ?? null }] as const,
+  formOptions: (formId: number | null | undefined) =>
+    [...workflowFormKeys.enabled, { formId: formId ?? null }] as const,
 };
 
 /** 结构化流程图以自由 JSON 记录形态进入请求体（写侧契约按 record 校验，结构由引擎运行时保证） */
@@ -95,11 +104,15 @@ interface WorkflowSimulationPayload {
 
 /** 触发器节点的连接器下拉（只取启用项） */
 export function useWorkflowDesignerConnectorOptions(enabled = true) {
-  return useApiQuery(workflowConnectorContract.list, { query: CONNECTOR_OPTIONS_QUERY }, {
-    select: (data) => data.list.map((c) => ({ value: c.id, label: `${c.name}（${c.type}）` })),
-    staleTime: LOOKUP_STALE_TIME,
-    enabled,
-  });
+  return useApiQuery(
+    workflowConnectorContract.list,
+    { query: CONNECTOR_OPTIONS_QUERY },
+    {
+      select: (data) => data.list.map((c) => ({ value: c.id, label: `${c.name}（${c.type}）` })),
+      staleTime: LOOKUP_STALE_TIME,
+      enabled,
+    },
+  );
 }
 
 const toDecisionRefOptions = (list: ReadonlyArray<{ key: string; name: string }>) =>
@@ -110,21 +123,33 @@ const toDecisionRefOptions = (list: ReadonlyArray<{ key: string; name: string }>
  * 三类资产是三个契约操作，各自一个观察者、只启用当前类型，返回值形状一致。
  */
 export function useWorkflowDesignerDecisionRefOptions(kind: WorkflowDecisionRefKind, enabled = true) {
-  const tables = useApiQuery(decisionTableContract.list, { query: DECISION_REF_QUERY }, {
-    select: (data) => toDecisionRefOptions(data.list),
-    staleTime: LOOKUP_STALE_TIME,
-    enabled: enabled && kind === 'table',
-  });
-  const scorecards = useApiQuery(ruleScorecardContract.list, { query: DECISION_REF_QUERY }, {
-    select: (data) => toDecisionRefOptions(data.list),
-    staleTime: LOOKUP_STALE_TIME,
-    enabled: enabled && kind === 'scorecard',
-  });
-  const flows = useApiQuery(decisionFlowContract.list, { query: DECISION_REF_QUERY }, {
-    select: (data) => toDecisionRefOptions(data.list),
-    staleTime: LOOKUP_STALE_TIME,
-    enabled: enabled && kind === 'flow',
-  });
+  const tables = useApiQuery(
+    decisionTableContract.list,
+    { query: DECISION_REF_QUERY },
+    {
+      select: (data) => toDecisionRefOptions(data.list),
+      staleTime: LOOKUP_STALE_TIME,
+      enabled: enabled && kind === 'table',
+    },
+  );
+  const scorecards = useApiQuery(
+    ruleScorecardContract.list,
+    { query: DECISION_REF_QUERY },
+    {
+      select: (data) => toDecisionRefOptions(data.list),
+      staleTime: LOOKUP_STALE_TIME,
+      enabled: enabled && kind === 'scorecard',
+    },
+  );
+  const flows = useApiQuery(
+    decisionFlowContract.list,
+    { query: DECISION_REF_QUERY },
+    {
+      select: (data) => toDecisionRefOptions(data.list),
+      staleTime: LOOKUP_STALE_TIME,
+      enabled: enabled && kind === 'flow',
+    },
+  );
   switch (kind) {
     case 'table':
       return tables;
@@ -145,30 +170,45 @@ export function useWorkflowDesignerPositionOptions(options?: { enabled?: boolean
 }
 
 export function useWorkflowDesignerDataSourceOptions() {
-  return useApiQuery(workflowDataSourceContract.list, { query: DATA_SOURCE_OPTIONS_QUERY }, {
-    requestOptions: { silent: true },
-    select: (data) => data.list.map((d) => ({ id: d.id, name: d.name })),
-    staleTime: LOOKUP_STALE_TIME,
-  });
+  return useApiQuery(
+    workflowDataSourceContract.list,
+    { query: DATA_SOURCE_OPTIONS_QUERY },
+    {
+      requestOptions: { silent: true },
+      select: (data) => data.list.map((d) => ({ id: d.id, name: d.name })),
+      staleTime: LOOKUP_STALE_TIME,
+    },
+  );
 }
 
 export function useWorkflowDesignerDictOptions() {
-  return useApiQuery(dictContract.list, { query: DICT_OPTIONS_QUERY }, {
-    requestOptions: { silent: true },
-    select: (data) => data.list.map((d) => ({ code: d.code, name: d.name })),
-    staleTime: LOOKUP_STALE_TIME,
-  });
+  return useApiQuery(
+    dictContract.list,
+    { query: DICT_OPTIONS_QUERY },
+    {
+      requestOptions: { silent: true },
+      select: (data) => data.list.map((d) => ({ code: d.code, name: d.name })),
+      staleTime: LOOKUP_STALE_TIME,
+    },
+  );
 }
 
 export function useWorkflowDesignerRelationOptions(params: WorkflowRelationOptionParams, enabled = true) {
-  return useApiQuery(workflowInstanceContract.relationOptions, { query: params }, {
-    staleTime: LOOKUP_STALE_TIME,
-    enabled,
-    requestOptions: { silent: true },
-  });
+  return useApiQuery(
+    workflowInstanceContract.relationOptions,
+    { query: params },
+    {
+      staleTime: LOOKUP_STALE_TIME,
+      enabled,
+      requestOptions: { silent: true },
+    },
+  );
 }
 
-export function useWorkflowDesignerRemoteDataSourceOptions(params: WorkflowRemoteDataSourceOptionParams, enabled = true) {
+export function useWorkflowDesignerRemoteDataSourceOptions(
+  params: WorkflowRemoteDataSourceOptionParams,
+  enabled = true,
+) {
   return useApiQuery(
     workflowDataSourceContract.options,
     { params: { id: params.dataSourceId ?? 0 }, query: { keyword: params.keyword } },
@@ -177,7 +217,10 @@ export function useWorkflowDesignerRemoteDataSourceOptions(params: WorkflowRemot
 }
 
 /** 按选项值取数据源完整记录（联动赋值回填用；命令式调用，失败抛错由调用方静默） */
-export function fetchWorkflowDataSourceRecord(dataSourceId: number, value: string): Promise<Record<string, unknown> | null> {
+export function fetchWorkflowDataSourceRecord(
+  dataSourceId: number,
+  value: string,
+): Promise<Record<string, unknown> | null> {
   return api(workflowDataSourceContract.record, { params: { id: dataSourceId }, query: { value } }, { silent: true });
 }
 
@@ -203,19 +246,19 @@ export function useWorkflowDesignerFormOptions(formId: number | null | undefined
  * 设计器的表单 / 连接器 / 数据源下拉不受影响。
  */
 export function useSaveWorkflowDesignerDefinition() {
-  return useSaveMutation<typeof workflowDefinitionContract.create, typeof workflowDefinitionContract.update, WorkflowDefinitionSaveValues>(
-    workflowDefinitionContract.create,
-    workflowDefinitionContract.update,
-    {
-      invalidate: (qc, saved) => {
-        void qc.invalidateQueries({ queryKey: workflowDefinitionKeys.detail(saved.id) });
-        void qc.invalidateQueries({ queryKey: workflowDefinitionKeys.lists });
-        invalidateWorkflowDefinitionOptions(qc);
-        void qc.invalidateQueries({ queryKey: workflowDefinitionKeys.versions(saved.id) });
-        void qc.invalidateQueries({ queryKey: contractKey(numberingRuleContract.usages) });
-      },
+  return useSaveMutation<
+    typeof workflowDefinitionContract.create,
+    typeof workflowDefinitionContract.update,
+    WorkflowDefinitionSaveValues
+  >(workflowDefinitionContract.create, workflowDefinitionContract.update, {
+    invalidate: (qc, saved) => {
+      void qc.invalidateQueries({ queryKey: workflowDefinitionKeys.detail(saved.id) });
+      void qc.invalidateQueries({ queryKey: workflowDefinitionKeys.lists });
+      invalidateWorkflowDefinitionOptions(qc);
+      void qc.invalidateQueries({ queryKey: workflowDefinitionKeys.versions(saved.id) });
+      void qc.invalidateQueries({ queryKey: contractKey(numberingRuleContract.usages) });
     },
-  );
+  });
 }
 
 /** 发布：与定义列表页的发布共用失效口径（含「已发布流程」下拉，发起流程等场景使用） */
@@ -229,7 +272,11 @@ export function usePublishWorkflowDesignerDefinition() {
  * 体检入参：有画布节点时按 inline flowData + 当前表单字段体检，否则按已保存定义体检。
  * 供 useWorkflowDesignerHealthCheck 的调用方与 fetchWorkflowFlowHealth 共用。
  */
-export function workflowHealthCheckInput({ flowData, definitionId, formFields }: WorkflowHealthCheckPayload): InputOf<typeof workflowDefinitionContract.healthCheck> {
+export function workflowHealthCheckInput({
+  flowData,
+  definitionId,
+  formFields,
+}: WorkflowHealthCheckPayload): InputOf<typeof workflowDefinitionContract.healthCheck> {
   const fieldPayload = formFields?.filter((f) => f.key).map((f) => ({ key: f.key, type: f.type }));
   const body = flowData?.nodes?.length
     ? { flowData: toJsonRecord(flowData), ...(fieldPayload?.length ? { formFields: fieldPayload } : {}) }
@@ -245,13 +292,22 @@ export function useWorkflowDesignerHealthCheck(options?: { silent?: boolean }) {
 }
 
 /** 画布实时体检：inline flowData + 当前表单字段，静默失败不打扰编辑 */
-export function fetchWorkflowFlowHealth(flowData: WorkflowFlowData, formFields: ReadonlyArray<{ key: string; type?: string }>) {
-  return api(workflowDefinitionContract.healthCheck, workflowHealthCheckInput({ flowData, formFields }), { silent: true });
+export function fetchWorkflowFlowHealth(
+  flowData: WorkflowFlowData,
+  formFields: ReadonlyArray<{ key: string; type?: string }>,
+) {
+  return api(workflowDefinitionContract.healthCheck, workflowHealthCheckInput({ flowData, formFields }), {
+    silent: true,
+  });
 }
 
 /** 仿真入参：结构化 flowData 转 JSON 记录，definitionId 为 null 时省略 */
-export function workflowSimulationInput(payload: WorkflowSimulationPayload): InputOf<typeof workflowDefinitionContract.simulate> {
-  return { body: { ...payload, definitionId: payload.definitionId ?? undefined, flowData: toJsonRecord(payload.flowData) } };
+export function workflowSimulationInput(
+  payload: WorkflowSimulationPayload,
+): InputOf<typeof workflowDefinitionContract.simulate> {
+  return {
+    body: { ...payload, definitionId: payload.definitionId ?? undefined, flowData: toJsonRecord(payload.flowData) },
+  };
 }
 
 /** 流程仿真（只读，不进入缓存） */

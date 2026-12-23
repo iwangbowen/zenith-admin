@@ -28,23 +28,38 @@ import dayjs from 'dayjs';
 import { filterByKeyword, includesKeyword, matchesFilter, withinDateRange } from '@/mocks/utils/filter';
 import { createNumberedMockPaymentOrder, createNumberedMockRefund } from '@/mocks/utils/payment-numbering';
 
-const orderIdempotencyRecords = new Map<string, { requestHash: string; result: { orderNo: string; paymentNo: string; payParams: unknown } }>();
+const orderIdempotencyRecords = new Map<
+  string,
+  { requestHash: string; result: { orderNo: string; paymentNo: string; payParams: unknown } }
+>();
 const mockPaymentNos = new Map<string, string>();
 const isPaid = (status: string) => ['success', 'refunding', 'refunded'].includes(status);
-const paymentBusinessKey = (order: { appId: number; bizType: string; bizId: string }) => JSON.stringify([order.appId, order.bizType, order.bizId]);
+const paymentBusinessKey = (order: { appId: number; bizType: string; bizId: string }) =>
+  JSON.stringify([order.appId, order.bizType, order.bizId]);
 function mockPaymentNo(order: Parameters<typeof paymentBusinessKey>[0]) {
   const key = paymentBusinessKey(order);
   if (!mockPaymentNos.has(key)) mockPaymentNos.set(key, crypto.randomUUID());
   return mockPaymentNos.get(key)!;
 }
 
-function statsOrders(query: { environment?: string; applicationId?: number; accountId?: number; channel?: string; payMethod?: string }) {
-  return mockPaymentOrders.filter(o => {
-    const channel = mockPaymentChannels.find(c => c.id === o.channelConfigId);
+function statsOrders(query: {
+  environment?: string;
+  applicationId?: number;
+  accountId?: number;
+  channel?: string;
+  payMethod?: string;
+}) {
+  return mockPaymentOrders.filter((o) => {
+    const channel = mockPaymentChannels.find((c) => c.id === o.channelConfigId);
     const environment = channel?.sandbox ? 'sandbox' : 'production';
-    return environment === (query.environment ?? 'production') && !o.exceptionalPayment
-      && matchesFilter(o.appId, query.applicationId) && matchesFilter(o.channelAccountId, query.accountId)
-      && matchesFilter(o.channel, query.channel) && matchesFilter(o.payMethod, query.payMethod);
+    return (
+      environment === (query.environment ?? 'production') &&
+      !o.exceptionalPayment &&
+      matchesFilter(o.appId, query.applicationId) &&
+      matchesFilter(o.channelAccountId, query.accountId) &&
+      matchesFilter(o.channel, query.channel) &&
+      matchesFilter(o.payMethod, query.payMethod)
+    );
   });
 }
 
@@ -72,7 +87,9 @@ export const paymentHandlers = [
     const orders = statsOrders(query);
     const paid = orders.filter((o) => isPaid(o.status));
     const totalAmount = paid.reduce((s, o) => s + o.amount, 0);
-    const successRefunds = mockPaymentRefunds.filter((r) => r.status === 'success' && paid.some(o => o.id === r.orderId));
+    const successRefunds = mockPaymentRefunds.filter(
+      (r) => r.status === 'success' && paid.some((o) => o.id === r.orderId),
+    );
     const refundAmount = successRefunds.reduce((s, r) => s + r.refundAmount, 0);
     const orderCount = orders.length;
     const successCount = paid.length;
@@ -115,37 +132,49 @@ export const paymentHandlers = [
       byChannel,
       byStatus: [...statusMap].map(([status, count]) => ({ status, count })),
       byPayMethod: [...byPayMethodMap].map(([payMethod, v]) => ({ payMethod, ...v })),
-      byBizType: [...byBizTypeMap].map(([bizType, v]) => ({ bizType, ...v })).sort((a, b) => b.amount - a.amount).slice(0, 10),
+      byBizType: [...byBizTypeMap]
+        .map(([bizType, v]) => ({ bizType, ...v }))
+        .sort((a, b) => b.amount - a.amount)
+        .slice(0, 10),
     });
   }),
 
   // ── 收款趋势（Demo 模式生成确定性合成数据，便于图表演示）──
   mock(paymentStatsContract.trend, ({ query, ok }) => {
     const days = query.days ?? 30;
-    const orders = statsOrders(query).filter(o => isPaid(o.status));
+    const orders = statsOrders(query).filter((o) => isPaid(o.status));
     const data: PaymentTrendPoint[] = Array.from({ length: days }, (_, i) => {
       const d = new Date();
       d.setHours(0, 0, 0, 0);
       d.setDate(d.getDate() - (days - 1 - i));
       const date = mockDate(d);
-      const paid = orders.filter(o => o.paidAt?.startsWith(date));
-      const refunded = mockPaymentRefunds.filter(r => r.status === 'success' && r.refundedAt?.startsWith(date) && orders.some(o => o.id === r.orderId));
-      return { date, amount: paid.reduce((s, o) => s + o.amount, 0), count: paid.length,
-        refundAmount: refunded.reduce((s, r) => s + r.refundAmount, 0) };
+      const paid = orders.filter((o) => o.paidAt?.startsWith(date));
+      const refunded = mockPaymentRefunds.filter(
+        (r) => r.status === 'success' && r.refundedAt?.startsWith(date) && orders.some((o) => o.id === r.orderId),
+      );
+      return {
+        date,
+        amount: paid.reduce((s, o) => s + o.amount, 0),
+        count: paid.length,
+        refundAmount: refunded.reduce((s, r) => s + r.refundAmount, 0),
+      };
     });
     return ok(data);
   }),
 
   // ── 渠道配置 ──
   mock(paymentChannelContract.channelsAll, ({ ok }) => ok(mockPaymentChannels)),
-  mock(paymentChannelContract.channelOperationLookup, ({ ok }) => ok(
-    mockPaymentChannels
-      .filter((config) => config.status === 'enabled')
-      .map(({ id, name, channel, sandbox }) => ({ id, name, channel, sandbox })),
-  )),
+  mock(paymentChannelContract.channelOperationLookup, ({ ok }) =>
+    ok(
+      mockPaymentChannels
+        .filter((config) => config.status === 'enabled')
+        .map(({ id, name, channel, sandbox }) => ({ id, name, channel, sandbox })),
+    ),
+  ),
   mock(paymentChannelContract.channels, ({ query, ok, paginate }) => {
-    const filtered = filterByKeyword(mockPaymentChannels, query.keyword, [(c) => c.name])
-      .filter((c) => matchesFilter(c.channel, query.channel) && matchesFilter(c.status, query.status));
+    const filtered = filterByKeyword(mockPaymentChannels, query.keyword, [(c) => c.name]).filter(
+      (c) => matchesFilter(c.channel, query.channel) && matchesFilter(c.status, query.status),
+    );
     const sortBy = query.sortBy;
     if (sortBy) {
       const direction = query.sortOrder === 'asc' ? 1 : -1;
@@ -155,7 +184,11 @@ export const paymentHandlers = [
         if (va == null && vb == null) return b.id - a.id;
         if (va == null) return 1;
         if (vb == null) return -1;
-        return direction * (typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb))) || b.id - a.id;
+        return (
+          direction *
+            (typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb))) ||
+          b.id - a.id
+        );
       });
     }
     return ok(paginate(filtered));
@@ -166,10 +199,24 @@ export const paymentHandlers = [
   }),
   mock(paymentChannelContract.diagnostics, ({ params, ok }) => {
     const c = requireItem(mockPaymentChannels, params.id, '支付渠道不存在');
-    return ok({ environment: c.sandbox ? 'sandbox' : 'production', merchantId: c.wechatMchId ?? c.alipaySellerId ?? c.unionpayMerId ?? null,
-      credentialVersion: c.credentialVersion, signatureMode: c.sandbox ? 'sandbox' : c.wechatPublicKeyId ? 'public_key' : c.channel === 'wechat' ? 'certificate' : 'provider',
-      merchantCertificateHint: c.wechatSerialNo ?? null, lastVerifiedCallbackAt: null, lastPaidAt: null, lastBillDate: null,
-      complaintsEnabled: c.wechatComplaintsEnabled ?? false, complaintNotifyUrl: null });
+    return ok({
+      environment: c.sandbox ? 'sandbox' : 'production',
+      merchantId: c.wechatMchId ?? c.alipaySellerId ?? c.unionpayMerId ?? null,
+      credentialVersion: c.credentialVersion,
+      signatureMode: c.sandbox
+        ? 'sandbox'
+        : c.wechatPublicKeyId
+          ? 'public_key'
+          : c.channel === 'wechat'
+            ? 'certificate'
+            : 'provider',
+      merchantCertificateHint: c.wechatSerialNo ?? null,
+      lastVerifiedCallbackAt: null,
+      lastPaidAt: null,
+      lastBillDate: null,
+      complaintsEnabled: c.wechatComplaintsEnabled ?? false,
+      complaintNotifyUrl: null,
+    });
   }),
   mock(paymentChannelContract.createChannel, ({ body, ok }) => {
     const now = mockDateTime();
@@ -243,19 +290,22 @@ export const paymentHandlers = [
 
   // ── 支付订单 ──
   mock(paymentOrderContract.orders, ({ query, ok, paginate }) => {
-    const filtered = mockPaymentOrders.filter(
-      (o) =>
-        includesKeyword(query.keyword, o.orderNo, o.outTradeNo, o.bizId, o.channelTradeNo, o.subject)
-        || query.keyword === mockPaymentNos.get(paymentBusinessKey(o)),
-    ).filter((o) =>
-        matchesFilter(o.channel, query.channel) &&
-        matchesFilter(o.status, query.status) &&
-        matchesFilter(o.bizType, query.bizType) &&
-        matchesFilter(o.payMethod, query.payMethod) &&
-        (query.minAmount == null || o.amount >= query.minAmount) &&
-        (query.maxAmount == null || o.amount <= query.maxAmount) &&
-        withinDateRange(o.createdAt, query.startTime, query.endTime),
-    );
+    const filtered = mockPaymentOrders
+      .filter(
+        (o) =>
+          includesKeyword(query.keyword, o.orderNo, o.outTradeNo, o.bizId, o.channelTradeNo, o.subject) ||
+          query.keyword === mockPaymentNos.get(paymentBusinessKey(o)),
+      )
+      .filter(
+        (o) =>
+          matchesFilter(o.channel, query.channel) &&
+          matchesFilter(o.status, query.status) &&
+          matchesFilter(o.bizType, query.bizType) &&
+          matchesFilter(o.payMethod, query.payMethod) &&
+          (query.minAmount == null || o.amount >= query.minAmount) &&
+          (query.maxAmount == null || o.amount <= query.maxAmount) &&
+          withinDateRange(o.createdAt, query.startTime, query.endTime),
+      );
     const direction = query.sortOrder === 'asc' ? 1 : -1;
     filtered.sort((a, b) => {
       if (query.sortBy === 'amount') return direction * (a.amount - b.amount) || b.id - a.id;
@@ -280,22 +330,54 @@ export const paymentHandlers = [
     }
     const channel = PAYMENT_METHOD_CHANNEL[body.payMethod];
     const expectedConfigId = demoChannelConfigId(body.applicationId);
-    if (!expectedConfigId || mockPaymentChannels.find((config) => config.id === expectedConfigId)?.channel !== channel) {
+    if (
+      !expectedConfigId ||
+      mockPaymentChannels.find((config) => config.id === expectedConfigId)?.channel !== channel
+    ) {
       return badRequest('支付应用未绑定所选支付方式对应的商户配置');
     }
     const scope = { appId: body.applicationId, bizType: body.bizType, bizId: body.bizId };
-    const sameBusiness = mockPaymentOrders.filter(order => paymentBusinessKey(order) === paymentBusinessKey(scope));
-    if (sameBusiness.some(order => isPaid(order.status))) return conflict('该业务应收已支付');
-    if (sameBusiness.some(order => order.amount !== body.amount)) return conflict('同一业务应收的金额不可变更');
-    const active = sameBusiness.find(order => ['pending', 'paying', 'unknown'].includes(order.status));
+    const sameBusiness = mockPaymentOrders.filter((order) => paymentBusinessKey(order) === paymentBusinessKey(scope));
+    if (sameBusiness.some((order) => isPaid(order.status))) return conflict('该业务应收已支付');
+    if (sameBusiness.some((order) => order.amount !== body.amount)) return conflict('同一业务应收的金额不可变更');
+    const active = sameBusiness.find((order) => ['pending', 'paying', 'unknown'].includes(order.status));
     if (active?.status === 'unknown') return conflict('渠道结果待确认');
     if (active && active.payMethod !== body.payMethod) active.status = 'closed';
-    const order = active?.payMethod === body.payMethod ? active : createNumberedMockPaymentOrder({ scene: 'payment.order', allocationKey, context: { requestHash }, values: {
-      channelTradeNo: null, bizType: body.bizType, bizId: body.bizId,
-      subject: body.subject, body: body.body ?? null, amount: body.amount, currency: body.currency, channel, channelConfigId: expectedConfigId, channelAccountId: expectedConfigId, credentialVersion: 1, appId: body.applicationId,
-      payMethod: body.payMethod, status: 'paying', userId: body.userId ?? 1, openId: body.openId ?? null, clientIp: '127.0.0.1', departmentId: null,
-      paidAmount: null, feeAmount: null, netAmount: null, paidAt: null, expiredAt: mockDateTimeOffset(body.expireMinutes * 60 * 1000), errorMessage: null, version: 0,
-    } });
+    const order =
+      active?.payMethod === body.payMethod
+        ? active
+        : createNumberedMockPaymentOrder({
+            scene: 'payment.order',
+            allocationKey,
+            context: { requestHash },
+            values: {
+              channelTradeNo: null,
+              bizType: body.bizType,
+              bizId: body.bizId,
+              subject: body.subject,
+              body: body.body ?? null,
+              amount: body.amount,
+              currency: body.currency,
+              channel,
+              channelConfigId: expectedConfigId,
+              channelAccountId: expectedConfigId,
+              credentialVersion: 1,
+              appId: body.applicationId,
+              payMethod: body.payMethod,
+              status: 'paying',
+              userId: body.userId ?? 1,
+              openId: body.openId ?? null,
+              clientIp: '127.0.0.1',
+              departmentId: null,
+              paidAmount: null,
+              feeAmount: null,
+              netAmount: null,
+              paidAt: null,
+              expiredAt: mockDateTimeOffset(body.expireMinutes * 60 * 1000),
+              errorMessage: null,
+              version: 0,
+            },
+          });
     const orderNo = order.orderNo;
     const payParams = {
       orderNo,
@@ -318,7 +400,7 @@ export const paymentHandlers = [
   }),
   mock(paymentOrderContract.orderAttempts, ({ params, ok }) => {
     const order = requireItem(mockPaymentOrders, params.id, '支付订单不存在');
-    const attempts = mockPaymentOrders.filter(x => paymentBusinessKey(x) === paymentBusinessKey(order));
+    const attempts = mockPaymentOrders.filter((x) => paymentBusinessKey(x) === paymentBusinessKey(order));
     return ok({ paymentNo: mockPaymentNo(order), cancelledAt: null, attempts });
   }),
   mock(paymentOrderContract.orderDeliveries, ({ params, ok }) => {
@@ -347,9 +429,15 @@ export const paymentHandlers = [
     o.status = 'closed';
     o.version += 1;
     o.updatedAt = mockDateTime();
-    publishMockWatchEvent({ id: `payment:${o.id}:closed`, eventType: 'payment.closed', occurredAt: dayjs().toISOString(),
-      sourceRef: { type: 'payment.order', key: String(o.id) }, subjectRefs: [{ type: 'payment.order', key: String(o.id), role: 'primary' }],
-      visibility: 'restricted', payload: { orderNo: o.orderNo, amount: o.amount, currency: o.currency } });
+    publishMockWatchEvent({
+      id: `payment:${o.id}:closed`,
+      eventType: 'payment.closed',
+      occurredAt: dayjs().toISOString(),
+      sourceRef: { type: 'payment.order', key: String(o.id) },
+      subjectRefs: [{ type: 'payment.order', key: String(o.id), role: 'primary' }],
+      visibility: 'restricted',
+      payload: { orderNo: o.orderNo, amount: o.amount, currency: o.currency },
+    });
     return ok(null, '订单已关闭');
   }),
 
@@ -367,8 +455,12 @@ export const paymentHandlers = [
       }
       return ok(existing.result, '退款已发起');
     }
-    const refund = createNumberedMockRefund({ order, amount: body.refundAmount, reason: body.reason,
-      allocationKey: `order:${order.id}:request:${idempotencyKey}` });
+    const refund = createNumberedMockRefund({
+      order,
+      amount: body.refundAmount,
+      reason: body.reason,
+      allocationKey: `order:${order.id}:request:${idempotencyKey}`,
+    });
     const refundNo = refund.refundNo;
     recordMockRefundSucceeded(refund);
     const result = { refundNo, status: refund.status };
@@ -426,7 +518,7 @@ export const paymentHandlers = [
         includesKeyword(query.keyword, l.orderNo) &&
         matchesFilter(l.channel, query.channel) &&
         matchesFilter(l.scene, query.scene) &&
-        (matchesFilter(l.signatureValid, query.signatureValid)) &&
+        matchesFilter(l.signatureValid, query.signatureValid) &&
         withinDateRange(l.createdAt, query.startTime, query.endTime),
     );
     if (query.sortBy === 'createdAt') {

@@ -24,15 +24,39 @@ const dist = resolve(opt('--dist', join(webRoot, 'dist')));
 const onlyEntry = opt('--entry', '');
 const publicSettings = {
   auth: { captchaEnabled: false, captchaComplexity: 'medium', allowRegistration: false, forgotPasswordEnabled: false },
-  identitySecurity: { password: { minLength: 6, requireUppercase: false, requireSpecialChar: false, expiryEnabled: false, expiryDays: 90 } },
+  identitySecurity: {
+    password: {
+      minLength: 6,
+      requireUppercase: false,
+      requireSpecialChar: false,
+      expiryEnabled: false,
+      expiryDays: 90,
+    },
+  },
 };
 const MIME = {
-  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
-  '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.map': 'application/json',
-  '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif',
-  '.webp': 'image/webp', '.avif': 'image/avif', '.ico': 'image/x-icon',
-  '.woff': 'font/woff', '.woff2': 'font/woff2', '.ttf': 'font/ttf', '.otf': 'font/otf',
-  '.wasm': 'application/wasm', '.txt': 'text/plain; charset=utf-8', '.mp4': 'video/mp4', '.webm': 'video/webm',
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json',
+  '.map': 'application/json',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.gif': 'image/gif',
+  '.webp': 'image/webp',
+  '.avif': 'image/avif',
+  '.ico': 'image/x-icon',
+  '.woff': 'font/woff',
+  '.woff2': 'font/woff2',
+  '.ttf': 'font/ttf',
+  '.otf': 'font/otf',
+  '.wasm': 'application/wasm',
+  '.txt': 'text/plain; charset=utf-8',
+  '.mp4': 'video/mp4',
+  '.webm': 'video/webm',
 };
 
 /** 把 URL path 解析到 dist 内：拒绝路径穿越 / 空字节，命中返回绝对路径，越界返回 null。 */
@@ -65,7 +89,11 @@ function startServer() {
           return;
         }
         // SPA 回退：三入口按路径归属，未命中静态文件回落到对应 HTML
-        const html = pathname.startsWith('/member') ? 'member.html' : pathname.startsWith('/approval') ? 'approval.html' : 'index.html';
+        const html = pathname.startsWith('/member')
+          ? 'member.html'
+          : pathname.startsWith('/approval')
+            ? 'approval.html'
+            : 'index.html';
         file = join(dist, html);
       }
       try {
@@ -83,7 +111,8 @@ function startServer() {
 
 /** 按 URL 形状拼空夹具：列表类返回 []、分页返回分页信封、其余返回 {} */
 function fixtureFor(url) {
-  if (new URL(url).pathname.endsWith('/api/settings/public')) return { code: 0, message: 'success', data: publicSettings };
+  if (new URL(url).pathname.endsWith('/api/settings/public'))
+    return { code: 0, message: 'success', data: publicSettings };
   const data = /\/list|\/all\b|menus|options|tree|children/.test(url)
     ? []
     : /page|records|rows|items/.test(url)
@@ -111,12 +140,18 @@ async function main() {
         if (msg.type() === 'error') errors.push(msg.text());
       });
       await page.route('**/api/**', (route) => {
-        route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(fixtureFor(route.request().url())) });
+        route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify(fixtureFor(route.request().url())),
+        });
       });
       const htmlPath = meta.input === 'index.html' ? '/' : `/${meta.input}`;
       await page.goto(`${base}${htmlPath}`, { waitUntil: 'domcontentloaded', timeout: 30_000 });
       await page.waitForTimeout(2500);
-      const childCount = await page.evaluate(() => document.querySelector('#root, #member-root, #approval-root')?.childElementCount ?? 0);
+      const childCount = await page.evaluate(
+        () => document.querySelector('#root, #member-root, #approval-root')?.childElementCount ?? 0,
+      );
       const tdz = errors.filter((e) => TDZ_RE.test(e));
       if (childCount === 0) failures.push(`${name}(${meta.input}) 根节点无子元素（疑似白屏）`);
       if (tdz.length) failures.push(`${name}(${meta.input}) 检出 TDZ 类错误：${tdz[0].split('\n')[0]}`);

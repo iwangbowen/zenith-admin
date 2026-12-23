@@ -64,9 +64,15 @@ export function buildFieldDependencyGraph(fields: WorkflowFormField[]): { nodes:
       }
     }
     if (f.visibilityCondition?.field) addEdge(f.visibilityCondition.field, f.key, '显隐');
-    collectWorkflowRuleConditions(f.visibilityRules).forEach((r) => { if (r.field) addEdge(r.field, f.key, '显隐'); });
-    collectWorkflowRuleConditions(f.requiredRules).forEach((r) => { if (r.field) addEdge(r.field, f.key, '必填'); });
-    collectWorkflowRuleConditions(f.readOnlyRules).forEach((r) => { if (r.field) addEdge(r.field, f.key, '只读'); });
+    collectWorkflowRuleConditions(f.visibilityRules).forEach((r) => {
+      if (r.field) addEdge(r.field, f.key, '显隐');
+    });
+    collectWorkflowRuleConditions(f.requiredRules).forEach((r) => {
+      if (r.field) addEdge(r.field, f.key, '必填');
+    });
+    collectWorkflowRuleConditions(f.readOnlyRules).forEach((r) => {
+      if (r.field) addEdge(r.field, f.key, '只读');
+    });
     if (f.optionsFrom?.sourceKey) addEdge(f.optionsFrom.sourceKey, f.key, '级联');
     if (f.daysFromKey) addEdge(f.daysFromKey, f.key, '天数');
     f.autoFill?.targets?.forEach((t) => addEdge(f.key, t, '赋值'));

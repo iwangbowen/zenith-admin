@@ -1,7 +1,5 @@
 import { Suspense, useEffect, useMemo, useState, type ReactNode } from 'react';
-import {
-  Banner, Button, Empty, Space, Spin, Tag, Typography,
-} from '@douyinfe/semi-ui';
+import { Banner, Button, Empty, Space, Spin, Tag, Typography } from '@douyinfe/semi-ui';
 import { Copy, Undo2 } from 'lucide-react';
 import type { DbAdminColumn, DbAdminMutationConflict } from '@zenith/shared/ops';
 import AppModal from '@/components/AppModal';
@@ -32,7 +30,14 @@ interface PreviewState {
   snapshot: ReviewSnapshot | null;
 }
 
-const EMPTY_PREVIEW: PreviewState = { loading: false, sql: '', warnings: [], error: null, conflicts: [], snapshot: null };
+const EMPTY_PREVIEW: PreviewState = {
+  loading: false,
+  sql: '',
+  warnings: [],
+  error: null,
+  conflicts: [],
+  snapshot: null,
+};
 
 interface Props {
   visible: boolean;
@@ -56,11 +61,8 @@ interface Props {
 
 function requestErrorText(error: unknown, action: string): string {
   if (error instanceof ApiError) {
-    const status = error.code === 409
-      ? '版本冲突（409）'
-      : error.code === 400
-        ? '请求被拒绝（400）'
-        : `请求失败（${error.code}）`;
+    const status =
+      error.code === 409 ? '版本冲突（409）' : error.code === 400 ? '请求被拒绝（400）' : `请求失败（${error.code}）`;
     return `${action}：${status}：${error.message}`;
   }
   return `${action}：${error instanceof Error ? error.message : String(error)}`;
@@ -78,20 +80,46 @@ function typedText(value: unknown): string {
 }
 
 function TypedValue({ value }: Readonly<{ value: unknown }>): ReactNode {
-  if (value === null || value === undefined) return <Text type="tertiary" size="small">NULL</Text>;
+  if (value === null || value === undefined)
+    return (
+      <Text type="tertiary" size="small">
+        NULL
+      </Text>
+    );
   if (typeof value === 'boolean') return <Text code>{value ? 'true' : 'false'}</Text>;
-  if (value === '') return <Text code>{'\'\''}</Text>;
+  if (value === '') return <Text code>{"''"}</Text>;
   if (typeof value === 'object') {
-    return <Text code className="db-review-value__text">{JSON.stringify(value)}</Text>;
+    return (
+      <Text code className="db-review-value__text">
+        {JSON.stringify(value)}
+      </Text>
+    );
   }
   const text = typedText(value);
-  return <Text code className="db-review-value__text">{text === '' ? '\'\'' : text}</Text>;
+  return (
+    <Text code className="db-review-value__text">
+      {text === '' ? "''" : text}
+    </Text>
+  );
 }
 
 export function ReviewSavePanel(props: Readonly<Props>) {
   const {
-    visible, schema, table, columns, primaryKey, snapshot, visibleRows,
-    saving, monacoTheme, onClose, onSave, onUndoUpdate, onResolveCell, onUndoDelete, onUndoInsert,
+    visible,
+    schema,
+    table,
+    columns,
+    primaryKey,
+    snapshot,
+    visibleRows,
+    saving,
+    monacoTheme,
+    onClose,
+    onSave,
+    onUndoUpdate,
+    onResolveCell,
+    onUndoDelete,
+    onUndoInsert,
   } = props;
   const { mutateAsync: previewMutateAsync } = useDbAdminPreviewBatchMutate();
   const [preview, setPreview] = useState(EMPTY_PREVIEW);
@@ -131,22 +159,30 @@ export function ReviewSavePanel(props: Readonly<Props>) {
     void previewMutateAsync({
       params: { schema, name: table },
       body: { ...bodyResult.body, inspectConflicts },
-    }).then((result) => {
-      if (!active) return;
-      setPreview({ ...result, loading: false, error: null, snapshot });
-    }).catch((error: unknown) => {
-      if (!active) return;
-      setPreview({
-        ...EMPTY_PREVIEW,
-        error: requestErrorText(error, '生成 SQL 预览失败'),
+    })
+      .then((result) => {
+        if (!active) return;
+        setPreview({ ...result, loading: false, error: null, snapshot });
+      })
+      .catch((error: unknown) => {
+        if (!active) return;
+        setPreview({
+          ...EMPTY_PREVIEW,
+          error: requestErrorText(error, '生成 SQL 预览失败'),
+        });
       });
-    });
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, [visible, schema, table, snapshot, bodyResult, inspectConflicts, reloadTick, previewMutateAsync]);
 
-  const conflictsByRow = useMemo(() => new Map(
-    preview.conflicts.map((conflict) => [`${conflict.operation}:${pkKeyOf(primaryKey, conflict.pk)}`, conflict]),
-  ), [preview.conflicts, primaryKey]);
+  const conflictsByRow = useMemo(
+    () =>
+      new Map(
+        preview.conflicts.map((conflict) => [`${conflict.operation}:${pkKeyOf(primaryKey, conflict.pk)}`, conflict]),
+      ),
+    [preview.conflicts, primaryKey],
+  );
   const canSave = preview.snapshot === snapshot && !preview.loading && !preview.error && preview.conflicts.length === 0;
 
   const handleConfirmSave = async () => {
@@ -177,10 +213,20 @@ export function ReviewSavePanel(props: Readonly<Props>) {
       <div key={`u:${key}`} className="db-review-item">
         <div className="db-review-item__head">
           <Space spacing={6} wrap>
-            <Tag size="small" color="blue">修改</Tag>
+            <Tag size="small" color="blue">
+              修改
+            </Tag>
             <Text strong>主键 {formatPkLabel(update.pk, primaryKey)}</Text>
-            {!visible && <Tag size="small" color="orange">当前视图不可见</Tag>}
-            {conflict?.reason === 'missing' && <Tag size="small" color="red">原记录已删除，请撤销此行草稿</Tag>}
+            {!visible && (
+              <Tag size="small" color="orange">
+                当前视图不可见
+              </Tag>
+            )}
+            {conflict?.reason === 'missing' && (
+              <Tag size="small" color="red">
+                原记录已删除，请撤销此行草稿
+              </Tag>
+            )}
           </Space>
           {onUndoUpdate && (
             <Button
@@ -207,29 +253,51 @@ export function ReviewSavePanel(props: Readonly<Props>) {
                 </div>
                 <div className="db-review-change__values">
                   <div className="db-review-value db-review-value--before">
-                    <Text type="tertiary" size="small">编辑时原值</Text>
+                    <Text type="tertiary" size="small">
+                      编辑时原值
+                    </Text>
                     <TypedValue value={before} />
                   </div>
                   {field ? (
                     <div className="db-review-value">
-                      <Text type="danger" size="small">数据库当前值{field.truncated ? '（节选）' : ''}</Text>
+                      <Text type="danger" size="small">
+                        数据库当前值{field.truncated ? '（节选）' : ''}
+                      </Text>
                       <TypedValue value={field.current} />
                     </div>
-                  ) : <span className="db-review-arrow" aria-hidden="true">→</span>}
+                  ) : (
+                    <span className="db-review-arrow" aria-hidden="true">
+                      →
+                    </span>
+                  )}
                   <div className="db-review-value db-review-value--after">
-                    <Text strong size="small">我的草稿</Text>
+                    <Text strong size="small">
+                      我的草稿
+                    </Text>
                     <TypedValue value={after} />
                   </div>
                 </div>
                 {field && (
                   <Space spacing={6} wrap>
-                    <Button size="small" disabled={saving || preview.loading || field.truncated} onClick={() => onResolveCell(update, columnName, field.current, true)}>
+                    <Button
+                      size="small"
+                      disabled={saving || preview.loading || field.truncated}
+                      onClick={() => onResolveCell(update, columnName, field.current, true)}
+                    >
                       保留我的草稿
                     </Button>
-                    <Button size="small" disabled={saving || preview.loading} onClick={() => onResolveCell(update, columnName, field.current, false)}>
+                    <Button
+                      size="small"
+                      disabled={saving || preview.loading}
+                      onClick={() => onResolveCell(update, columnName, field.current, false)}
+                    >
                       采用数据库当前值
                     </Button>
-                    {field.truncated && <Text type="tertiary" size="small">完整值过长，请采用当前值并打开单元格详情后重新编辑。</Text>}
+                    {field.truncated && (
+                      <Text type="tertiary" size="small">
+                        完整值过长，请采用当前值并打开单元格详情后重新编辑。
+                      </Text>
+                    )}
                   </Space>
                 )}
               </div>
@@ -244,7 +312,9 @@ export function ReviewSavePanel(props: Readonly<Props>) {
     <div key={`i:${index}`} className="db-review-item">
       <div className="db-review-item__head">
         <Space spacing={6} wrap>
-          <Tag size="small" color="green">新增</Tag>
+          <Tag size="small" color="green">
+            新增
+          </Tag>
           <Text strong>新记录 #{index + 1}</Text>
         </Space>
         {onUndoInsert && (
@@ -287,13 +357,25 @@ export function ReviewSavePanel(props: Readonly<Props>) {
       <div key={`d:${pkKeyOf(primaryKey, deletion.pk)}`} className="db-review-item db-review-item--danger">
         <div className="db-review-item__head">
           <Space spacing={6} wrap>
-            <Tag size="small" color="red">删除</Tag>
+            <Tag size="small" color="red">
+              删除
+            </Tag>
             <Text strong>主键 {formatPkLabel(deletion.pk, primaryKey)}</Text>
-            {!visible && <Tag size="small" color="orange">当前视图不可见</Tag>}
-            {missingVersion && <Tag size="small" color="red">缺少行版本</Tag>}
+            {!visible && (
+              <Tag size="small" color="orange">
+                当前视图不可见
+              </Tag>
+            )}
+            {missingVersion && (
+              <Tag size="small" color="red">
+                缺少行版本
+              </Tag>
+            )}
             {conflict && (
               <Tag size="small" color="red">
-                {conflict.reason === 'missing' ? '原记录已删除，请撤销此项' : '记录已更新，请撤销此项并确认最新记录后重新暂存删除'}
+                {conflict.reason === 'missing'
+                  ? '原记录已删除，请撤销此项'
+                  : '记录已更新，请撤销此项并确认最新记录后重新暂存删除'}
               </Tag>
             )}
           </Space>
@@ -310,21 +392,25 @@ export function ReviewSavePanel(props: Readonly<Props>) {
           )}
         </div>
         {missingVersion && (
-          <Text type="danger" size="small">缺少行版本信息，无法安全提交删除；请刷新表数据后重试。</Text>
+          <Text type="danger" size="small">
+            缺少行版本信息，无法安全提交删除；请刷新表数据后重试。
+          </Text>
         )}
         <div className="db-review-values">
-          {(row ? Object.entries(row).filter(([key]) => !key.startsWith('__')) : Object.entries(deletion.pk)).map(([columnName, value]) => {
-            const column = columnMap.get(columnName);
-            return (
-              <div key={columnName} className="db-review-kv">
-                <div className="db-review-change__column">
-                  <Text strong>{columnName}</Text>
-                  {column && <span className="db-review-change__type">{column.dataType}</span>}
+          {(row ? Object.entries(row).filter(([key]) => !key.startsWith('__')) : Object.entries(deletion.pk)).map(
+            ([columnName, value]) => {
+              const column = columnMap.get(columnName);
+              return (
+                <div key={columnName} className="db-review-kv">
+                  <div className="db-review-change__column">
+                    <Text strong>{columnName}</Text>
+                    {column && <span className="db-review-change__type">{column.dataType}</span>}
+                  </div>
+                  <TypedValue value={value} />
                 </div>
-                <TypedValue value={value} />
-              </div>
-            );
-          })}
+              );
+            },
+          )}
         </div>
       </div>
     );
@@ -336,29 +422,35 @@ export function ReviewSavePanel(props: Readonly<Props>) {
     <AppModal
       visible={visible}
       title={`审阅并保存 · ${schema}.${table}`}
-      onCancel={() => { if (!saving) onClose(); }}
+      onCancel={() => {
+        if (!saving) onClose();
+      }}
       width={980}
       closeOnEsc
       bodyStyle={{ maxHeight: '72vh', overflowY: 'auto' }}
-      footer={(
+      footer={
         <ModalFooter
-          onCancel={() => { if (!saving) onClose(); }}
+          onCancel={() => {
+            if (!saving) onClose();
+          }}
           onOk={handleConfirmSave}
           cancelText="关闭"
           okText="确认保存"
           loading={saving}
           disabled={!snapshot || !bodyResult.ok || !canSave}
-          extra={(
+          extra={
             <Button
               icon={<Copy size={14} />}
               disabled={!preview.sql || saving}
-              onClick={() => { if (preview.sql) copyTextWithToast(preview.sql, { success: '已复制 SQL', error: '复制失败' }); }}
+              onClick={() => {
+                if (preview.sql) copyTextWithToast(preview.sql, { success: '已复制 SQL', error: '复制失败' });
+              }}
             >
               复制 SQL
             </Button>
-          )}
+          }
         />
-      )}
+      }
     >
       {!snapshot || !hasItems ? (
         <Empty description="没有暂存修改" />
@@ -368,28 +460,22 @@ export function ReviewSavePanel(props: Readonly<Props>) {
             {counts.inserted > 0 && <Tag color="green">新增 {counts.inserted} 行</Tag>}
             {counts.updated > 0 && <Tag color="blue">修改 {counts.updated} 行</Tag>}
             {counts.deleted > 0 && <Tag color="red">删除 {counts.deleted} 行</Tag>}
-            <Text type="tertiary" size="small">提交使用打开面板时捕获的固定快照；失败时保留全部暂存草稿。</Text>
+            <Text type="tertiary" size="small">
+              提交使用打开面板时捕获的固定快照；失败时保留全部暂存草稿。
+            </Text>
           </Space>
 
-          {saveError && (
-            <Banner
-              type="danger"
-              closeIcon={null}
-              description={saveError}
-              className="db-review-banner"
-            />
-          )}
+          {saveError && <Banner type="danger" closeIcon={null} description={saveError} className="db-review-banner" />}
           {inspectConflicts && preview.loading && <Text size="small">正在按主键核对数据库当前值…</Text>}
           {preview.conflicts.length > 0 && (
-            <Banner type="warning" closeIcon={null} description="暂存草稿仍在。请处理标出的冲突，再审阅并提交整批变更。" />
+            <Banner
+              type="warning"
+              closeIcon={null}
+              description="暂存草稿仍在。请处理标出的冲突，再审阅并提交整批变更。"
+            />
           )}
           {!bodyResult.ok && (
-            <Banner
-              type="danger"
-              closeIcon={null}
-              description={bodyResult.error}
-              className="db-review-banner"
-            />
+            <Banner type="danger" closeIcon={null} description={bodyResult.error} className="db-review-banner" />
           )}
 
           {snapshot.updates.length > 0 && (
@@ -424,31 +510,32 @@ export function ReviewSavePanel(props: Readonly<Props>) {
               </Button>
             </div>
             {preview.error && (
-              <Banner
-                type="danger"
-                closeIcon={null}
-                description={preview.error}
-                className="db-review-banner"
-              />
+              <Banner type="danger" closeIcon={null} description={preview.error} className="db-review-banner" />
             )}
             {preview.warnings.length > 0 && (
               <Banner
                 type="warning"
                 closeIcon={null}
                 className="db-review-banner"
-                description={(
+                description={
                   <div>
-                    <Text strong size="small">类型预检提示</Text>
+                    <Text strong size="small">
+                      类型预检提示
+                    </Text>
                     <ul className="db-review-warnings">
-                      {preview.warnings.map((warning) => <li key={warning}>{warning}</li>)}
+                      {preview.warnings.map((warning) => (
+                        <li key={warning}>{warning}</li>
+                      ))}
                     </ul>
                   </div>
-                )}
+                }
               />
             )}
             <div className="db-review-sql">
               {preview.loading ? (
-                <div className="db-review-sql__loading"><Spin size="small" /></div>
+                <div className="db-review-sql__loading">
+                  <Spin size="small" />
+                </div>
               ) : preview.sql ? (
                 <Suspense fallback={lazyPanelFallback}>
                   <MonacoEditor
@@ -467,7 +554,9 @@ export function ReviewSavePanel(props: Readonly<Props>) {
                 </Suspense>
               ) : (
                 <div className="db-review-sql__empty">
-                  <Text type="tertiary" size="small">{preview.error ? 'SQL 预览不可用' : '暂无 SQL 预览'}</Text>
+                  <Text type="tertiary" size="small">
+                    {preview.error ? 'SQL 预览不可用' : '暂无 SQL 预览'}
+                  </Text>
                 </div>
               )}
             </div>

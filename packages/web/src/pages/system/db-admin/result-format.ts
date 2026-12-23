@@ -62,10 +62,16 @@ function queryValueJson(value: unknown, dataType?: string): string {
         // Validate syntax while keeping the original numeric tokens instead of reserializing parsed numbers.
         JSON.parse(value);
         return value;
-      } catch { /* keep non-JSON mock values as strings */ }
+      } catch {
+        /* keep non-JSON mock values as strings */
+      }
     }
-    if (dataType && /^(?:bigint|int8|numeric|decimal)$/.test(dataType)
-      && /^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?$/.test(value)) return value;
+    if (
+      dataType &&
+      /^(?:bigint|int8|numeric|decimal)$/.test(dataType) &&
+      /^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?$/.test(value)
+    )
+      return value;
   }
   return JSON.stringify(value) ?? 'null';
 }
@@ -75,7 +81,8 @@ export function rowsToJson(rows: Array<Record<string, unknown>>, columns: DbAdmi
   if (!rows.length) return '[]';
   const dataTypes = new Map(columns.map(({ name, dataType }) => [name, dataType]));
   const objects = rows.map((row) => {
-    const fields = Object.entries(row).filter(([name, value]) => !name.startsWith('__') && value !== undefined)
+    const fields = Object.entries(row)
+      .filter(([name, value]) => !name.startsWith('__') && value !== undefined)
       .map(([name, value]) => `    ${JSON.stringify(name)}: ${queryValueJson(value, dataTypes.get(name))}`);
     return fields.length ? `  {\n${fields.join(',\n')}\n  }` : '  {}';
   });
@@ -83,26 +90,18 @@ export function rowsToJson(rows: Array<Record<string, unknown>>, columns: DbAdmi
 }
 
 /** 将结果集转为 Markdown 表格 */
-export function rowsToMarkdown(
-  columns: Array<{ name: string }>,
-  rows: Array<Record<string, unknown>>,
-): string {
+export function rowsToMarkdown(columns: Array<{ name: string }>, rows: Array<Record<string, unknown>>): string {
   const names = columns.map((c) => c.name);
   if (names.length === 0) return '';
   const escapeCell = (s: string) => s.replaceAll('|', '\\|').replaceAll('\n', ' ');
   const header = `| ${names.join(' | ')} |`;
   const divider = `| ${names.map(() => '---').join(' | ')} |`;
-  const body = rows
-    .map((r) => `| ${names.map((n) => escapeCell(cellToString(r[n]))).join(' | ')} |`)
-    .join('\n');
+  const body = rows.map((r) => `| ${names.map((n) => escapeCell(cellToString(r[n]))).join(' | ')} |`).join('\n');
   return [header, divider, body].filter(Boolean).join('\n');
 }
 
 /** 将结果集转为 CSV（含 BOM，可被 Excel 正确识别） */
-export function rowsToCsv(
-  columns: Array<{ name: string }>,
-  rows: Array<Record<string, unknown>>,
-): string {
+export function rowsToCsv(columns: Array<{ name: string }>, rows: Array<Record<string, unknown>>): string {
   const names = columns.map((c) => c.name);
   const escape = (v: unknown): string => {
     const s = cellToString(v);

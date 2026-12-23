@@ -12,7 +12,14 @@
  *
  * 只从 report 域导入类型：report/validation 运行时依赖 workflow/validation，反向运行时导入会形成 ESM 值环。
  */
-import type { ReportPrintCell, ReportPrintCellStyle, ReportPrintContent, ReportPrintMerge, ReportPrintPageConfig, ReportPrintSheet } from '../report/contracts/print';
+import type {
+  ReportPrintCell,
+  ReportPrintCellStyle,
+  ReportPrintContent,
+  ReportPrintMerge,
+  ReportPrintPageConfig,
+  ReportPrintSheet,
+} from '../report/contracts/print';
 import type { ReportPrintDatasetRows } from '../report/types';
 import type { WorkflowInstance, WorkflowTask } from './contracts/instances';
 import type { WorkflowNodeActivation } from './contracts/approval-state';
@@ -158,9 +165,18 @@ export function flattenWorkflowPrintLeafFields(fields: WorkflowFormField[]): Wor
   const out: WorkflowFormField[] = [];
   const walk = (list: WorkflowFormField[]) => {
     for (const field of list) {
-      if (field.type === 'row') { for (const column of field.columns ?? []) walk(column.fields); continue; }
-      if (field.type === 'tabs' || field.type === 'steps') { for (const pane of field.panes ?? []) walk(pane.fields); continue; }
-      if (field.type === 'group') { walk(field.children ?? []); continue; }
+      if (field.type === 'row') {
+        for (const column of field.columns ?? []) walk(column.fields);
+        continue;
+      }
+      if (field.type === 'tabs' || field.type === 'steps') {
+        for (const pane of field.panes ?? []) walk(pane.fields);
+        continue;
+      }
+      if (field.type === 'group') {
+        walk(field.children ?? []);
+        continue;
+      }
       if (LAYOUT_FIELD_TYPES.has(field.type)) continue;
       if (field.hidden || field.type === 'password') continue;
       out.push(field);
@@ -183,24 +199,28 @@ export function describeWorkflowPrintDatasets(fields: WorkflowFormField[]): Work
       key: workflowPrintDetailDatasetKey(field.key),
       label: `明细：${field.label || field.key}`,
       cardinality: 'rows',
-      columns: (field.children ?? []).filter((child) => !LAYOUT_FIELD_TYPES.has(child.type)).flatMap((child): WorkflowPrintDatasetColumn[] => {
-        const label = child.label || child.key;
-        if (!isNumericFieldType(child.type)) return [{ key: workflowPrintFieldKey(child.key), label, kind: 'text' }];
-        return [
-          { key: workflowPrintFieldKey(child.key), label: `${label}（数值，可 SUM）`, kind: 'number' },
-          { key: workflowPrintDetailTextKey(child.key), label, kind: 'text' },
-        ];
-      }),
+      columns: (field.children ?? [])
+        .filter((child) => !LAYOUT_FIELD_TYPES.has(child.type))
+        .flatMap((child): WorkflowPrintDatasetColumn[] => {
+          const label = child.label || child.key;
+          if (!isNumericFieldType(child.type)) return [{ key: workflowPrintFieldKey(child.key), label, kind: 'text' }];
+          return [
+            { key: workflowPrintFieldKey(child.key), label: `${label}（数值，可 SUM）`, kind: 'number' },
+            { key: workflowPrintDetailTextKey(child.key), label, kind: 'text' },
+          ];
+        }),
     }));
   const detailTotalColumns: WorkflowPrintDatasetColumn[] = leaves
     .filter((field) => field.type === 'detail')
-    .flatMap((field) => (field.children ?? [])
-      .filter((child) => child.detailSummary && isNumericFieldType(child.type))
-      .map((child) => ({
-        key: workflowPrintDetailTotalKey(field.key, child.key),
-        label: `${field.label || field.key}·${child.label || child.key} 合计`,
-        kind: 'text' as const,
-      })));
+    .flatMap((field) =>
+      (field.children ?? [])
+        .filter((child) => child.detailSummary && isNumericFieldType(child.type))
+        .map((child) => ({
+          key: workflowPrintDetailTotalKey(field.key, child.key),
+          label: `${field.label || field.key}·${child.label || child.key} 合计`,
+          kind: 'text' as const,
+        })),
+    );
   return [
     { key: 'instance', label: '审批单', cardinality: 'single', columns: WORKFLOW_PRINT_INSTANCE_COLUMNS },
     { key: 'form', label: '表单字段', cardinality: 'single', columns: [...formColumns, ...detailTotalColumns] },
@@ -245,7 +265,10 @@ function toIdList(value: unknown): number[] {
 }
 
 /** 扫描表单数据中需要名称解析的引用（含明细子字段），供服务端一次性批量加载 */
-export function collectWorkflowPrintLookupIds(fields: WorkflowFormField[], formData: Row | null | undefined): WorkflowPrintLookupIds {
+export function collectWorkflowPrintLookupIds(
+  fields: WorkflowFormField[],
+  formData: Row | null | undefined,
+): WorkflowPrintLookupIds {
   const userIds = new Set<number>();
   const deptIds = new Set<number>();
   const dictCodes = new Set<string>();
@@ -253,10 +276,18 @@ export function collectWorkflowPrintLookupIds(fields: WorkflowFormField[], formD
   const visit = (field: WorkflowFormField, value: unknown) => {
     if (value === null || value === undefined || value === '') return;
     switch (field.type) {
-      case 'userSelect': for (const id of toIdList(value)) userIds.add(id); break;
-      case 'deptSelect': for (const id of toIdList(value)) deptIds.add(id); break;
-      case 'relation': for (const id of toIdList(value)) relationIds.add(id); break;
-      case 'dictSelect': if (field.dictCode) dictCodes.add(field.dictCode); break;
+      case 'userSelect':
+        for (const id of toIdList(value)) userIds.add(id);
+        break;
+      case 'deptSelect':
+        for (const id of toIdList(value)) deptIds.add(id);
+        break;
+      case 'relation':
+        for (const id of toIdList(value)) relationIds.add(id);
+        break;
+      case 'dictSelect':
+        if (field.dictCode) dictCodes.add(field.dictCode);
+        break;
       case 'detail': {
         if (!Array.isArray(value)) break;
         for (const row of value) {
@@ -265,7 +296,8 @@ export function collectWorkflowPrintLookupIds(fields: WorkflowFormField[], formD
         }
         break;
       }
-      default: break;
+      default:
+        break;
     }
   };
   for (const field of flattenWorkflowPrintLeafFields(fields)) visit(field, formData?.[field.key]);
@@ -304,7 +336,9 @@ function stripHtml(html: string): string {
 function fileNames(value: unknown): string {
   if (!Array.isArray(value)) return '';
   return value
-    .map((item) => (typeof item === 'object' && item !== null ? String((item as { name?: unknown }).name ?? '') : String(item)))
+    .map((item) =>
+      typeof item === 'object' && item !== null ? String((item as { name?: unknown }).name ?? '') : String(item),
+    )
     .filter(Boolean)
     .join('、');
 }
@@ -316,10 +350,15 @@ function namesFromLookup(value: unknown, names: Map<number, string>, fallbackPre
 }
 
 /** 单字段值 → 打印文本；无值返回空串（打印件不显示占位符） */
-export function formatWorkflowPrintValue(field: WorkflowFormField, value: unknown, lookups: WorkflowPrintLookups): string {
+export function formatWorkflowPrintValue(
+  field: WorkflowFormField,
+  value: unknown,
+  lookups: WorkflowPrintLookups,
+): string {
   if (value === null || value === undefined || value === '') return '';
   switch (field.type) {
-    case 'switch': return value ? '是' : '否';
+    case 'switch':
+      return value ? '是' : '否';
     case 'select':
     case 'radio':
     case 'autoComplete':
@@ -327,7 +366,9 @@ export function formatWorkflowPrintValue(field: WorkflowFormField, value: unknow
     case 'multiSelect':
     case 'checkbox':
     case 'tags':
-      return Array.isArray(value) ? value.map((item) => optionLabel(field, item)).join('、') : optionLabel(field, value);
+      return Array.isArray(value)
+        ? value.map((item) => optionLabel(field, item)).join('、')
+        : optionLabel(field, value);
     case 'dateRange':
       return Array.isArray(value) ? value.filter(Boolean).map(String).join(' ~ ') : String(value);
     case 'region':
@@ -340,13 +381,17 @@ export function formatWorkflowPrintValue(field: WorkflowFormField, value: unknow
       const text = formatWorkflowPrintNumber(num, field.type === 'amount' ? (field.precision ?? 2) : field.precision);
       return field.unit ? `${text} ${field.unit}` : text;
     }
-    case 'rate': return `${String(value)} 分`;
+    case 'rate':
+      return `${String(value)} 分`;
     case 'slider':
     case 'nps':
       return String(value);
-    case 'userSelect': return namesFromLookup(value, lookups.userNames, '用户#');
-    case 'deptSelect': return namesFromLookup(value, lookups.deptNames, '部门#');
-    case 'relation': return namesFromLookup(value, lookups.relationTitles, '审批单#');
+    case 'userSelect':
+      return namesFromLookup(value, lookups.userNames, '用户#');
+    case 'deptSelect':
+      return namesFromLookup(value, lookups.deptNames, '部门#');
+    case 'relation':
+      return namesFromLookup(value, lookups.relationTitles, '审批单#');
     case 'dictSelect': {
       const labels = field.dictCode ? lookups.dictLabels.get(field.dictCode) : undefined;
       const list = Array.isArray(value) ? value : [value];
@@ -360,14 +405,21 @@ export function formatWorkflowPrintValue(field: WorkflowFormField, value: unknow
     }
     case 'matrix': {
       if (typeof value !== 'object' || Array.isArray(value)) return String(value);
-      return Object.entries(value as Row).map(([row, col]) => `${row}：${String(col ?? '')}`).join('；');
+      return Object.entries(value as Row)
+        .map(([row, col]) => `${row}：${String(col ?? '')}`)
+        .join('；');
     }
     case 'attachment':
     case 'image':
       return fileNames(value);
-    case 'signature': return value && typeof value === 'object' && !Array.isArray(value) && typeof (value as Row).dataUrl === 'string' ? (value as Row).dataUrl as string : '';
-    case 'richtext': return stripHtml(String(value));
-    case 'detail': return Array.isArray(value) ? `共 ${value.length} 行` : '';
+    case 'signature':
+      return value && typeof value === 'object' && !Array.isArray(value) && typeof (value as Row).dataUrl === 'string'
+        ? ((value as Row).dataUrl as string)
+        : '';
+    case 'richtext':
+      return stripHtml(String(value));
+    case 'detail':
+      return Array.isArray(value) ? `共 ${value.length} 行` : '';
     default:
       if (Array.isArray(value)) return value.map(String).join('、');
       return typeof value === 'object' ? JSON.stringify(value) : String(value);
@@ -377,9 +429,16 @@ export function formatWorkflowPrintValue(field: WorkflowFormField, value: unknow
 // ─── 数据集构建 ───────────────────────────────────────────────────────────────
 
 /** 自定义业务表单变量 → 打印字段（未声明 printFields 时的兜底） */
-export function workflowCustomFormPrintFields(variables: readonly WorkflowCustomFormVariable[] | null | undefined): WorkflowFormField[] {
+export function workflowCustomFormPrintFields(
+  variables: readonly WorkflowCustomFormVariable[] | null | undefined,
+): WorkflowFormField[] {
   const types: Record<WorkflowCustomFormVariable['type'], WorkflowFormField['type']> = {
-    string: 'text', number: 'number', boolean: 'switch', date: 'date', user: 'userSelect', dept: 'deptSelect',
+    string: 'text',
+    number: 'number',
+    boolean: 'switch',
+    date: 'date',
+    user: 'userSelect',
+    dept: 'deptSelect',
   };
   return (variables ?? []).map((variable) => {
     const hasOptions = (variable.optionItems?.length ?? 0) > 0;
@@ -388,7 +447,9 @@ export function workflowCustomFormPrintFields(variables: readonly WorkflowCustom
       label: variable.label,
       // optionItems 需要映射为 select 才能打印标签而不是原始值（text 类型不参与选项转换）
       type: hasOptions && variable.type === 'string' ? 'select' : types[variable.type],
-      ...(hasOptions ? { options: variable.optionItems!.map((item) => item.value), optionItems: variable.optionItems } : {}),
+      ...(hasOptions
+        ? { options: variable.optionItems!.map((item) => item.value), optionItems: variable.optionItems }
+        : {}),
     };
   });
 }
@@ -427,7 +488,11 @@ function formatBytes(size: unknown): string {
 }
 
 const TRANSFER_ACTION_LABELS: Record<string, string> = {
-  transfer: '转办', delegate: '委派', reassign: '改派', handover: '交接', timeout: '超时升级',
+  transfer: '转办',
+  delegate: '委派',
+  reassign: '改派',
+  handover: '交接',
+  timeout: '超时升级',
 };
 
 /** 真实审批环节：排除运行时留痕行与抄送节点（与详情面板「流转记录」口径一致） */
@@ -440,7 +505,9 @@ function taskRow(task: WorkflowTask, activations: WorkflowNodeActivation[]): Row
   const slot = activation?.slots.find((item) => item.id === task.slotId);
   const group = slot?.groupId == null ? undefined : activation?.signGroups.find((item) => item.id === slot.groupId);
   const method = group?.signMode ?? activation?.approveMethod;
-  const transfers = (task.transfers ?? []).map((t) => `${TRANSFER_ACTION_LABELS[t.action] ?? t.action}→${t.toUserName ?? `用户#${t.toUserId}`}`);
+  const transfers = (task.transfers ?? []).map(
+    (t) => `${TRANSFER_ACTION_LABELS[t.action] ?? t.action}→${t.toUserName ?? `用户#${t.toUserId}`}`,
+  );
   const signParts = [
     task.signPosition ? WORKFLOW_SIGN_POSITION_LABELS[task.signPosition] : '',
     task.delegatedFromId != null ? (task.delegationMode === 'suggest' ? '委派（建议）' : '委派') : '',
@@ -453,9 +520,14 @@ function taskRow(task: WorkflowTask, activations: WorkflowNodeActivation[]): Row
     nodeType: task.nodeType ?? '',
     assigneeName: task.assigneeName ?? (task.assigneeId != null ? `用户#${task.assigneeId}` : ''),
     status: task.status,
-    statusText: task.taskKind === 'suggestion'
-      ? task.status === 'approved' ? '建议同意' : task.status === 'rejected' ? '建议拒绝' : '委派建议'
-      : WORKFLOW_TASK_STATUS_LABELS[task.status] ?? task.status,
+    statusText:
+      task.taskKind === 'suggestion'
+        ? task.status === 'approved'
+          ? '建议同意'
+          : task.status === 'rejected'
+            ? '建议拒绝'
+            : '委派建议'
+        : (WORKFLOW_TASK_STATUS_LABELS[task.status] ?? task.status),
     comment: task.comment ?? '',
     actionAt: task.actionAt ?? '',
     createdAt: task.createdAt,
@@ -471,8 +543,11 @@ export function buildWorkflowPrintDatasets(input: WorkflowPrintDatasetInput): Re
   const lookups = input.lookups ?? emptyWorkflowPrintLookups();
   const formData = (instance.formData ?? {}) as Row;
   const leaves = flattenWorkflowPrintLeafFields(fields);
-  const isTerminal = instance.status === 'approved' || instance.status === 'rejected'
-    || instance.status === 'withdrawn' || instance.status === 'cancelled';
+  const isTerminal =
+    instance.status === 'approved' ||
+    instance.status === 'rejected' ||
+    instance.status === 'withdrawn' ||
+    instance.status === 'cancelled';
 
   const approvalTasks = selectWorkflowPrintTasks(instance.tasks);
   const ccTasks = (instance.tasks ?? []).filter((task) => task.taskKind === 'cc');
@@ -486,12 +561,20 @@ export function buildWorkflowPrintDatasets(input: WorkflowPrintDatasetInput): Re
     for (const item of value) {
       if (typeof item !== 'object' || item === null) continue;
       const file = item as { name?: unknown; size?: unknown };
-      attachments.push({ source: field.label || field.key, name: String(file.name ?? ''), sizeText: formatBytes(file.size) });
+      attachments.push({
+        source: field.label || field.key,
+        name: String(file.name ?? ''),
+        sizeText: formatBytes(file.size),
+      });
     }
   }
   for (const task of instance.tasks ?? []) {
     for (const file of task.attachments ?? []) {
-      attachments.push({ source: `${task.nodeName}（${task.assigneeName ?? ''}）`, name: file.name, sizeText: formatBytes(file.size) });
+      attachments.push({
+        source: `${task.nodeName}（${task.assigneeName ?? ''}）`,
+        name: file.name,
+        sizeText: formatBytes(file.size),
+      });
     }
   }
 
@@ -509,7 +592,9 @@ export function buildWorkflowPrintDatasets(input: WorkflowPrintDatasetInput): Re
     priorityText: instance.priority ? (WORKFLOW_INSTANCE_PRIORITY_LABELS[instance.priority] ?? instance.priority) : '',
     createdAt: instance.createdAt,
     finishedAt: isTerminal ? instance.updatedAt : '',
-    currentNodeNames: (instance.currentNodeNames ?? (instance.currentNodeName ? [instance.currentNodeName] : [])).join('、'),
+    currentNodeNames: (instance.currentNodeNames ?? (instance.currentNodeName ? [instance.currentNodeName] : [])).join(
+      '、',
+    ),
     bizType: instance.bizType ?? '',
     bizId: instance.bizId ?? '',
     ccNames,
@@ -527,7 +612,8 @@ export function buildWorkflowPrintDatasets(input: WorkflowPrintDatasetInput): Re
     const value = field.type === 'serialNumber' ? instance.serialNo : formData[field.key];
     const text = formatWorkflowPrintValue(field, value, lookups);
     formRow[key] = text;
-    if (field.type !== 'signature') formFieldRows.push({ key, label: field.label || field.key, value: text, type: field.type });
+    if (field.type !== 'signature')
+      formFieldRows.push({ key, label: field.label || field.key, value: text, type: field.type });
     if (field.type === 'detail') {
       const rows = Array.isArray(value) ? value : [];
       const children = (field.children ?? []).filter((child) => !LAYOUT_FIELD_TYPES.has(child.type));
@@ -554,7 +640,11 @@ export function buildWorkflowPrintDatasets(input: WorkflowPrintDatasetInput): Re
       // 汇总列合计写入主数据集（已格式化），自动版式的合计行直接引用，避免 ${SUM()} 输出裸数字
       for (const child of children) {
         if (!child.detailSummary || !isNumericFieldType(child.type)) continue;
-        formRow[workflowPrintDetailTotalKey(field.key, child.key)] = formatWorkflowPrintValue(child, sums.get(child.key) ?? 0, lookups);
+        formRow[workflowPrintDetailTotalKey(field.key, child.key)] = formatWorkflowPrintValue(
+          child,
+          sums.get(child.key) ?? 0,
+          lookups,
+        );
       }
     }
   }
@@ -593,8 +683,18 @@ export function buildWorkflowPrintDatasets(input: WorkflowPrintDatasetInput): Re
 export const WORKFLOW_PRINT_GRID_COLS = 24;
 const COL_WIDTH_PX = 28;
 const ROW_HEIGHT = {
-  title: 34, subtitle: 20, section: 22, group: 22, field: 26, tall: 52, signature: 64,
-  tableHead: 22, tableRow: 24, taskRow: 40, spacer: 8, footer: 18,
+  title: 34,
+  subtitle: 20,
+  section: 22,
+  group: 22,
+  field: 26,
+  tall: 52,
+  signature: 64,
+  tableHead: 22,
+  tableRow: 24,
+  taskRow: 40,
+  spacer: 8,
+  footer: 18,
 } as const;
 
 const THIN = { style: 'thin' as const, color: '#C9CED6' };
@@ -602,14 +702,63 @@ const CELL_BORDER = { top: THIN, right: THIN, bottom: THIN, left: THIN };
 const STYLE = {
   title: { fontSize: 17, bold: true, color: '#111827', align: 'center', valign: 'middle' },
   subtitle: { fontSize: 9, color: '#6B7280', align: 'center', valign: 'middle' },
-  section: { fontSize: 10, bold: true, color: '#111827', background: '#E8EDF3', align: 'left', valign: 'middle', border: CELL_BORDER },
-  group: { fontSize: 9.5, bold: true, color: '#1F2937', background: '#F3F5F8', align: 'left', valign: 'middle', border: CELL_BORDER },
-  label: { fontSize: 9, bold: true, color: '#374151', background: '#F8FAFC', align: 'left', valign: 'middle', border: CELL_BORDER, wrap: true },
+  section: {
+    fontSize: 10,
+    bold: true,
+    color: '#111827',
+    background: '#E8EDF3',
+    align: 'left',
+    valign: 'middle',
+    border: CELL_BORDER,
+  },
+  group: {
+    fontSize: 9.5,
+    bold: true,
+    color: '#1F2937',
+    background: '#F3F5F8',
+    align: 'left',
+    valign: 'middle',
+    border: CELL_BORDER,
+  },
+  label: {
+    fontSize: 9,
+    bold: true,
+    color: '#374151',
+    background: '#F8FAFC',
+    align: 'left',
+    valign: 'middle',
+    border: CELL_BORDER,
+    wrap: true,
+  },
   value: { fontSize: 9.5, color: '#111827', align: 'left', valign: 'middle', border: CELL_BORDER, wrap: true },
-  tableHead: { fontSize: 9, bold: true, color: '#374151', background: '#F8FAFC', align: 'center', valign: 'middle', border: CELL_BORDER, wrap: true },
+  tableHead: {
+    fontSize: 9,
+    bold: true,
+    color: '#374151',
+    background: '#F8FAFC',
+    align: 'center',
+    valign: 'middle',
+    border: CELL_BORDER,
+    wrap: true,
+  },
   tableCell: { fontSize: 9, color: '#111827', align: 'left', valign: 'middle', border: CELL_BORDER, wrap: true },
-  tableCellCenter: { fontSize: 9, color: '#111827', align: 'center', valign: 'middle', border: CELL_BORDER, wrap: true },
-  total: { fontSize: 9, bold: true, color: '#111827', background: '#F8FAFC', align: 'right', valign: 'middle', border: CELL_BORDER },
+  tableCellCenter: {
+    fontSize: 9,
+    color: '#111827',
+    align: 'center',
+    valign: 'middle',
+    border: CELL_BORDER,
+    wrap: true,
+  },
+  total: {
+    fontSize: 9,
+    bold: true,
+    color: '#111827',
+    background: '#F8FAFC',
+    align: 'right',
+    valign: 'middle',
+    border: CELL_BORDER,
+  },
   footer: { fontSize: 8, color: '#9CA3AF', align: 'right', valign: 'middle' },
   dividerTitle: { fontSize: 9, color: '#6B7280', align: 'center', valign: 'middle' },
 } satisfies Record<string, ReportPrintCellStyle>;
@@ -671,9 +820,12 @@ class GridBuilder {
 
 /** 字段占用栏数：columnSpan 相对 24 栏；容器内按容器宽度等比缩放，至少 1 栏 */
 function fieldUnits(field: WorkflowFormField, containerWidth: number): number {
-  const span = field.columnSpan && field.columnSpan > 0 && field.columnSpan < WORKFLOW_PRINT_GRID_COLS ? field.columnSpan : WORKFLOW_PRINT_GRID_COLS;
+  const span =
+    field.columnSpan && field.columnSpan > 0 && field.columnSpan < WORKFLOW_PRINT_GRID_COLS
+      ? field.columnSpan
+      : WORKFLOW_PRINT_GRID_COLS;
   if (span >= WORKFLOW_PRINT_GRID_COLS) return containerWidth;
-  return Math.max(1, Math.min(containerWidth, Math.round(containerWidth * span / WORKFLOW_PRINT_GRID_COLS)));
+  return Math.max(1, Math.min(containerWidth, Math.round((containerWidth * span) / WORKFLOW_PRINT_GRID_COLS)));
 }
 
 function labelUnits(width: number): number {
@@ -707,14 +859,20 @@ function layoutDetail(grid: GridBuilder, field: WorkflowFormField, x: number, wi
   const units = distributeUnits(width - seqUnits, children.length);
   const headRow = grid.useRow(row++, ROW_HEIGHT.tableHead);
   let cursor = x;
-  if (seqUnits) { grid.text(headRow, cursor, seqUnits, '#', STYLE.tableHead); cursor += seqUnits; }
+  if (seqUnits) {
+    grid.text(headRow, cursor, seqUnits, '#', STYLE.tableHead);
+    cursor += seqUnits;
+  }
   children.forEach((child, index) => {
     grid.text(headRow, cursor, units[index], child.label || child.key, STYLE.tableHead);
     cursor += units[index];
   });
   const bodyRow = grid.useRow(row++, ROW_HEIGHT.tableRow);
   cursor = x;
-  if (seqUnits) { grid.text(bodyRow, cursor, seqUnits, '${_index}', STYLE.tableCellCenter, datasetKey); cursor += seqUnits; }
+  if (seqUnits) {
+    grid.text(bodyRow, cursor, seqUnits, '${_index}', STYLE.tableCellCenter, datasetKey);
+    cursor += seqUnits;
+  }
   children.forEach((child, index) => {
     const numeric = isNumericFieldType(child.type);
     const style: ReportPrintCellStyle = numeric ? { ...STYLE.tableCell, align: 'right' } : STYLE.tableCell;
@@ -729,12 +887,22 @@ function layoutDetail(grid: GridBuilder, field: WorkflowFormField, x: number, wi
     const totalRow = grid.useRow(row++, ROW_HEIGHT.tableRow);
     cursor = x;
     const labelWidth = seqUnits + units.slice(0, firstSummary).reduce((sum, u) => sum + u, 0);
-    if (labelWidth > 0) { grid.text(totalRow, cursor, labelWidth, '合计', STYLE.total); cursor += labelWidth; }
+    if (labelWidth > 0) {
+      grid.text(totalRow, cursor, labelWidth, '合计', STYLE.total);
+      cursor += labelWidth;
+    }
     for (let index = firstSummary; index < children.length; index++) {
       const child = children[index];
       if (child.detailSummary && isNumericFieldType(child.type)) {
         // 合计取主数据集的已格式化值（数据集构建时按子字段精度 / 单位求和）
-        grid.text(totalRow, cursor, units[index], `\${${workflowPrintDetailTotalKey(field.key, child.key)}}`, { ...STYLE.total, align: 'right' }, 'form');
+        grid.text(
+          totalRow,
+          cursor,
+          units[index],
+          `\${${workflowPrintDetailTotalKey(field.key, child.key)}}`,
+          { ...STYLE.total, align: 'right' },
+          'form',
+        );
       } else {
         grid.blank(totalRow, cursor, units[index]);
       }
@@ -750,12 +918,18 @@ function layoutLeaf(grid: GridBuilder, field: WorkflowFormField, row: number, x:
   const label = labelUnits(width);
   grid.text(row, x, label, field.label || field.key, STYLE.label);
   if (field.type === 'signature') {
-    grid.cell(row, x + label, width - label, { kind: 'image', image: { src: `\${${key}}`, fit: 'contain' }, s: { border: CELL_BORDER, valign: 'middle' }, datasetKey: 'form' });
+    grid.cell(row, x + label, width - label, {
+      kind: 'image',
+      image: { src: `\${${key}}`, fit: 'contain' },
+      s: { border: CELL_BORDER, valign: 'middle' },
+      datasetKey: 'form',
+    });
     grid.useRow(row, ROW_HEIGHT.signature);
     return;
   }
   grid.text(row, x + label, width - label, `\${${key}}`, STYLE.value, 'form');
-  if (field.type === 'textarea' || field.type === 'richtext' || field.type === 'matrix') grid.useRow(row, ROW_HEIGHT.tall);
+  if (field.type === 'textarea' || field.type === 'richtext' || field.type === 'matrix')
+    grid.useRow(row, ROW_HEIGHT.tall);
 }
 
 /**
@@ -763,7 +937,13 @@ function layoutLeaf(grid: GridBuilder, field: WorkflowFormField, row: number, x:
  * 叶子字段按 columnSpan 并排，放不下换行；容器递归；明细 / 长文本独占整行。
  * 行号只沿本容器推进（嵌套栅格列各自独立计数、共享网格行），网格行不足时按需补建。
  */
-function layoutFields(grid: GridBuilder, fields: WorkflowFormField[], x: number, width: number, startRow: number): number {
+function layoutFields(
+  grid: GridBuilder,
+  fields: WorkflowFormField[],
+  x: number,
+  width: number,
+  startRow: number,
+): number {
   let row = startRow;
   let cursor = x;
   let lineOpen = false;
@@ -803,7 +983,7 @@ function layoutFields(grid: GridBuilder, fields: WorkflowFormField[], x: number,
       const columns = (field.columns ?? []).filter((column) => column.fields.length > 0);
       if (columns.length === 0) continue;
       const totalSpan = columns.reduce((sum, column) => sum + Math.max(1, column.span), 0);
-      const widths = columns.map((column) => Math.max(1, Math.round(width * Math.max(1, column.span) / totalSpan)));
+      const widths = columns.map((column) => Math.max(1, Math.round((width * Math.max(1, column.span)) / totalSpan)));
       // 取整误差归到最后一列，保证列宽之和等于容器宽度
       widths[widths.length - 1] += width - widths.reduce((sum, w) => sum + w, 0);
       const top = row;
@@ -845,7 +1025,10 @@ function layoutFields(grid: GridBuilder, fields: WorkflowFormField[], x: number,
  * 表单快照 → 审批单打印内容（单 sheet，主数据集为 instance）。
  * 输出可直接交给 renderPrintContent(name, content, [instanceRow], {}, pageConfig, { datasets })。
  */
-export function generateWorkflowPrintContent(fields: WorkflowFormField[], options: WorkflowPrintLayoutOptions = {}): ReportPrintContent {
+export function generateWorkflowPrintContent(
+  fields: WorkflowFormField[],
+  options: WorkflowPrintLayoutOptions = {},
+): ReportPrintContent {
   const W = WORKFLOW_PRINT_GRID_COLS;
   const grid = new GridBuilder();
 
@@ -858,12 +1041,24 @@ export function generateWorkflowPrintContent(fields: WorkflowFormField[], option
     const spacerRow = grid.addRow(ROW_HEIGHT.spacer + 10);
     grid.cell(titleRow, 0, QR, { v: '', s: {} }, 3);
     grid.text(titleRow, QR, W - QR * 2, '${printTitle}', STYLE.title);
-    grid.text(subtitleRow, QR, W - QR * 2, '编号：${serialNo}    状态：${statusText}    发起时间：${createdAt}', STYLE.subtitle);
+    grid.text(
+      subtitleRow,
+      QR,
+      W - QR * 2,
+      '编号：${serialNo}    状态：${statusText}    发起时间：${createdAt}',
+      STYLE.subtitle,
+    );
     grid.cell(spacerRow, QR, W - QR * 2, { v: '', s: {} });
     grid.cell(titleRow, W - QR, QR, { v: '${QRCODE(verifyUrl)}', s: { valign: 'middle', align: 'center' } }, 3);
   } else {
     grid.text(grid.addRow(ROW_HEIGHT.title), 0, W, '${printTitle}', STYLE.title);
-    grid.text(grid.addRow(ROW_HEIGHT.subtitle), 0, W, '编号：${serialNo}    状态：${statusText}    发起时间：${createdAt}', STYLE.subtitle);
+    grid.text(
+      grid.addRow(ROW_HEIGHT.subtitle),
+      0,
+      W,
+      '编号：${serialNo}    状态：${statusText}    发起时间：${createdAt}',
+      STYLE.subtitle,
+    );
     grid.addRow(ROW_HEIGHT.spacer);
   }
 
@@ -894,7 +1089,10 @@ export function generateWorkflowPrintContent(fields: WorkflowFormField[], option
   const taskHeads = ['审批节点', '处理人', '结果', '审批意见', '处理时间', '签名'];
   const headRow = grid.addRow(ROW_HEIGHT.tableHead);
   let cursor = 0;
-  taskHeads.forEach((head, index) => { grid.text(headRow, cursor, taskUnits[index], head, STYLE.tableHead); cursor += taskUnits[index]; });
+  taskHeads.forEach((head, index) => {
+    grid.text(headRow, cursor, taskUnits[index], head, STYLE.tableHead);
+    cursor += taskUnits[index];
+  });
   const taskRowIndex = grid.addRow(ROW_HEIGHT.taskRow);
   cursor = 0;
   const taskCells: Array<[string, ReportPrintCellStyle]> = [
@@ -904,8 +1102,16 @@ export function generateWorkflowPrintContent(fields: WorkflowFormField[], option
     ['${comment}', STYLE.tableCell],
     ['${actionAt}', STYLE.tableCellCenter],
   ];
-  taskCells.forEach(([v, s], index) => { grid.text(taskRowIndex, cursor, taskUnits[index], v, s, 'tasks'); cursor += taskUnits[index]; });
-  grid.cell(taskRowIndex, cursor, taskUnits[5], { kind: 'image', image: { src: '${signature}', fit: 'contain' }, s: { border: CELL_BORDER, valign: 'middle' }, datasetKey: 'tasks' });
+  taskCells.forEach(([v, s], index) => {
+    grid.text(taskRowIndex, cursor, taskUnits[index], v, s, 'tasks');
+    cursor += taskUnits[index];
+  });
+  grid.cell(taskRowIndex, cursor, taskUnits[5], {
+    kind: 'image',
+    image: { src: '${signature}', fit: 'contain' },
+    s: { border: CELL_BORDER, valign: 'middle' },
+    datasetKey: 'tasks',
+  });
   grid.block('tasks', 'tasks', taskRowIndex, taskRowIndex);
 
   if (options.includeCc) {
@@ -929,7 +1135,10 @@ export function generateWorkflowPrintContent(fields: WorkflowFormField[], option
     const consultHeads = ['节点', '邀请人', '协办人', '状态', '问题 / 意见', '回复时间'];
     const consultHeadRow = grid.addRow(ROW_HEIGHT.tableHead);
     let consultCursor = 0;
-    consultHeads.forEach((head, index) => { grid.text(consultHeadRow, consultCursor, consultUnits[index], head, STYLE.tableHead); consultCursor += consultUnits[index]; });
+    consultHeads.forEach((head, index) => {
+      grid.text(consultHeadRow, consultCursor, consultUnits[index], head, STYLE.tableHead);
+      consultCursor += consultUnits[index];
+    });
     const consultRow = grid.addRow(ROW_HEIGHT.taskRow);
     consultCursor = 0;
     const consultCells: Array<[string, ReportPrintCellStyle]> = [
@@ -940,15 +1149,24 @@ export function generateWorkflowPrintContent(fields: WorkflowFormField[], option
       ['${content}', STYLE.tableCell],
       ['${repliedAt}', STYLE.tableCellCenter],
     ];
-    consultCells.forEach(([v, s], index) => { grid.text(consultRow, consultCursor, consultUnits[index], v, s, 'consults'); consultCursor += consultUnits[index]; });
+    consultCells.forEach(([v, s], index) => {
+      grid.text(consultRow, consultCursor, consultUnits[index], v, s, 'consults');
+      consultCursor += consultUnits[index];
+    });
     grid.block('consults', 'consults', consultRow, consultRow);
   }
 
   grid.addRow(ROW_HEIGHT.spacer);
   // 打印人 / 打印时间进入页脚带（每页重复，见 workflowPrintPageConfig）；验真提示紧随正文，二维码已在标题区
-  grid.text(grid.addRow(ROW_HEIGHT.footer), 0, W, options.includeVerifyQr
-    ? '扫码右上角二维码验真：核对本单据的业务编号、状态与归档校验值'
-    : '打印人：${printerName}    打印时间：${printedAt}', STYLE.footer);
+  grid.text(
+    grid.addRow(ROW_HEIGHT.footer),
+    0,
+    W,
+    options.includeVerifyQr
+      ? '扫码右上角二维码验真：核对本单据的业务编号、状态与归档校验值'
+      : '打印人：${printerName}    打印时间：${printedAt}',
+    STYLE.footer,
+  );
 
   const sheet: ReportPrintSheet = {
     id: 'approval-sheet',
@@ -983,7 +1201,8 @@ export function workflowPrintPageConfig(options: WorkflowPrintLayoutOptions = {}
 }
 
 /** 默认页脚带：打印人 / 打印时间随每页重复，长单据翻页后仍可追溯 */
-export const WORKFLOW_PRINT_DEFAULT_FOOTER = '打印人：${printerName}    打印时间：${printedAt}    第 {page} / {pages} 页';
+export const WORKFLOW_PRINT_DEFAULT_FOOTER =
+  '打印人：${printerName}    打印时间：${printedAt}    第 {page} / {pages} 页';
 
 /**
  * 页眉 / 页脚带里 `${key}` 的替换参数（renderPrintContent 的 params）。

@@ -216,10 +216,16 @@ export type EmptyInput = Record<never, never>;
 
 /** 字段在客户端是否可省略：optional / default / prefault 或输出类型本身允许 undefined */
 type IsOptionalField<S> =
-  S extends z.ZodOptional<z.ZodType> ? true
-    : S extends z.ZodDefault<z.ZodType> ? true
-      : S extends z.ZodPrefault<z.ZodType> ? true
-        : S extends z.ZodType ? (undefined extends z.output<S> ? true : false)
+  S extends z.ZodOptional<z.ZodType>
+    ? true
+    : S extends z.ZodDefault<z.ZodType>
+      ? true
+      : S extends z.ZodPrefault<z.ZodType>
+        ? true
+        : S extends z.ZodType
+          ? undefined extends z.output<S>
+            ? true
+            : false
           : false;
 
 /**
@@ -227,30 +233,43 @@ type IsOptionalField<S> =
  * 带默认值或可选的字段可省略。用于 params / query。
  */
 export type ShapeInput<S extends ParamsSchema> = Prettify<
-  { [K in keyof S['shape'] as IsOptionalField<S['shape'][K]> extends true ? K : never]?: z.output<S['shape'][K]> } &
-  { [K in keyof S['shape'] as IsOptionalField<S['shape'][K]> extends true ? never : K]: z.output<S['shape'][K]> }
+  { [K in keyof S['shape'] as IsOptionalField<S['shape'][K]> extends true ? K : never]?: z.output<S['shape'][K]> } & {
+    [K in keyof S['shape'] as IsOptionalField<S['shape'][K]> extends true ? never : K]: z.output<S['shape'][K]>;
+  }
 >;
 
-export type ParamsOf<Op extends AnyOperation> = Op['params'] extends ParamsSchema ? ShapeInput<Op['params']> : undefined;
+export type ParamsOf<Op extends AnyOperation> = Op['params'] extends ParamsSchema
+  ? ShapeInput<Op['params']>
+  : undefined;
 export type QueryOf<Op extends AnyOperation> = Op['query'] extends ParamsSchema ? ShapeInput<Op['query']> : undefined;
 /**
  * 服务端视角的查询参数：契约 `query` schema **解析后**的输出（`.default()` 已补齐、`queryEnum` 的空串已归一为 `undefined`），
  * 与路由 handler 里 `c.req.valid('query')` 的类型一致。service 列表函数的入参用它，不再手写同形的 `interface XxxQuery`。
  */
-export type QueryOutputOf<Op extends AnyOperation> = Op['query'] extends ParamsSchema ? z.output<Op['query']> : undefined;
-export type HeadersOf<Op extends AnyOperation> = Op['headers'] extends ParamsSchema ? ShapeInput<Op['headers']> : undefined;
+export type QueryOutputOf<Op extends AnyOperation> = Op['query'] extends ParamsSchema
+  ? z.output<Op['query']>
+  : undefined;
+export type HeadersOf<Op extends AnyOperation> = Op['headers'] extends ParamsSchema
+  ? ShapeInput<Op['headers']>
+  : undefined;
 /** 请求体取 **输入** 类型：带默认值的字段可省略，由服务端补默认；multipart 请求体为 FormData */
 export type BodyOf<Op extends AnyOperation> = Op['body'] extends MultipartBody
   ? FormData
-  : Op['body'] extends z.ZodType ? z.input<Op['body']> : undefined;
+  : Op['body'] extends z.ZodType
+    ? z.input<Op['body']>
+    : undefined;
 export type OutputOf<Op extends AnyOperation> = z.output<Op['response']>;
 
 /** 一次调用需要提供的全部输入；某段未在契约中声明时该键不存在 */
 export type InputOf<Op extends AnyOperation> = Prettify<
   (Op['params'] extends ParamsSchema ? { params: ShapeInput<Op['params']> } : EmptyInput) &
-  (Op['query'] extends ParamsSchema ? { query: ShapeInput<Op['query']> } : EmptyInput) &
-  (Op['headers'] extends ParamsSchema ? { headers: ShapeInput<Op['headers']> } : EmptyInput) &
-  (Op['body'] extends MultipartBody ? { body: FormData } : Op['body'] extends z.ZodType ? { body: z.input<Op['body']> } : EmptyInput)
+    (Op['query'] extends ParamsSchema ? { query: ShapeInput<Op['query']> } : EmptyInput) &
+    (Op['headers'] extends ParamsSchema ? { headers: ShapeInput<Op['headers']> } : EmptyInput) &
+    (Op['body'] extends MultipartBody
+      ? { body: FormData }
+      : Op['body'] extends z.ZodType
+        ? { body: z.input<Op['body']> }
+        : EmptyInput)
 >;
 
 // ─── 构造 ────────────────────────────────────────────────────────────────────
@@ -313,8 +332,10 @@ type OpBuilder<TMethod extends HttpMethod> = <
   config: OperationConfig<TParams, TQuery, TBody, TResponse, TKind, THeaders, TStatus>,
 ) => UnboundOperation<TMethod, TPath, TParams, TQuery, TBody, TResponse, TKind, THeaders, TStatus>;
 
-const builder = <TMethod extends HttpMethod>(method: TMethod): OpBuilder<TMethod> =>
-  (path, config) => createOperation(method, path, config);
+const builder =
+  <TMethod extends HttpMethod>(method: TMethod): OpBuilder<TMethod> =>
+  (path, config) =>
+    createOperation(method, path, config);
 
 /** 操作构造器：`op.get('/{id}', { params: idParam, response: tenantSchema, summary: '租户详情' })` */
 export const op = {
@@ -339,19 +360,20 @@ export interface ContractDefaults {
   readonly feature?: string;
 }
 
-export type Bind<T> = T extends UnboundOperation<
-  infer M extends HttpMethod,
-  infer P extends string,
-  infer Pa extends ParamsSchema | undefined,
-  infer Q extends ParamsSchema | undefined,
-  infer B extends z.ZodType | undefined,
-  infer R extends z.ZodType,
-  infer K extends ResponseKind,
-  infer H extends ParamsSchema | undefined,
-  infer S extends readonly ContractStatusResponse[]
->
-  ? Operation<M, P, Pa, Q, B, R, K, H, S>
-  : never;
+export type Bind<T> =
+  T extends UnboundOperation<
+    infer M extends HttpMethod,
+    infer P extends string,
+    infer Pa extends ParamsSchema | undefined,
+    infer Q extends ParamsSchema | undefined,
+    infer B extends z.ZodType | undefined,
+    infer R extends z.ZodType,
+    infer K extends ResponseKind,
+    infer H extends ParamsSchema | undefined,
+    infer S extends readonly ContractStatusResponse[]
+  >
+    ? Operation<M, P, Pa, Q, B, R, K, H, S>
+    : never;
 
 /**
  * 契约组入参的最小形态。刻意不用 UnboundOperation 做约束：内联的 op.xxx() 调用会被约束
@@ -390,15 +412,18 @@ export function defineContract<const TOps extends Record<string, OperationMarker
   const bound: Record<string, unknown> = { basePath };
   for (const [name, def] of Object.entries(ops as unknown as Record<string, UnboundOperation>)) {
     const fullPath = joinPath(basePath, def.path);
-    const audit = def.audit && def.audit.module === undefined && defaults.auditModule
-      ? { ...def.audit, module: defaults.auditModule }
-      : def.audit;
+    const audit =
+      def.audit && def.audit.module === undefined && defaults.auditModule
+        ? { ...def.audit, module: defaults.auditModule }
+        : def.audit;
     const security = def.security === 'bearer' && defaults.security ? defaults.security : def.security;
     if (security !== 'bearer' && def.access !== undefined) {
       throw new Error(`access 只能声明在登录令牌（bearer）操作上：${fullPath}（契约组 security=${security}）`);
     }
     if (security === 'bearer' && def.access === undefined) {
-      throw new Error(`登录令牌操作必须声明 access（权限码 / 'authenticated' / platformOnly）：${def.method.toUpperCase()} ${fullPath}`);
+      throw new Error(
+        `登录令牌操作必须声明 access（权限码 / 'authenticated' / platformOnly）：${def.method.toUpperCase()} ${fullPath}`,
+      );
     }
     bound[name] = {
       ...def,

@@ -16,11 +16,21 @@ import { useOpsHostSelection } from '@/hooks/useOpsHostSelection';
 import { usePermission } from '@/hooks/usePermission';
 import { EMPTY_PLACEHOLDER, overflowTagColumn } from '@/utils/table-columns';
 const ACTION_MSG: Record<SystemdAction, string> = {
-  start: '已启动', stop: '已停止', restart: '已重启', reload: '已重载', enable: '已设为开机自启', disable: '已取消开机自启', mask: '已屏蔽', unmask: '已取消屏蔽',
+  start: '已启动',
+  stop: '已停止',
+  restart: '已重启',
+  reload: '已重载',
+  enable: '已设为开机自启',
+  disable: '已取消开机自启',
+  mask: '已屏蔽',
+  unmask: '已取消屏蔽',
 };
 
 const STATE_COLOR: Record<string, 'green' | 'grey' | 'red' | 'orange'> = {
-  active: 'green', inactive: 'grey', failed: 'red', activating: 'orange',
+  active: 'green',
+  inactive: 'grey',
+  failed: 'red',
+  activating: 'orange',
 };
 
 export default function ServicesPage() {
@@ -54,7 +64,12 @@ export default function ServicesPage() {
     }
   }, [logs, logsFollowing]);
 
-  useEffect(() => () => { logsAbortRef.current?.abort(); }, []);
+  useEffect(
+    () => () => {
+      logsAbortRef.current?.abort();
+    },
+    [],
+  );
 
   const handleAction = async (name: string, action: SystemdAction) => {
     await actionMutation.mutateAsync({ params: { name, action }, query: hostQueryOf(hostId) });
@@ -91,7 +106,13 @@ export default function ServicesPage() {
         serviceLogsStreamUrl(logsService.name, hostId),
         (text) => setLogs((prev) => prev + text),
         abort.signal,
-      ).catch(() => { /* disconnected */ }).finally(() => { setLogsFollowing(false); });
+      )
+        .catch(() => {
+          /* disconnected */
+        })
+        .finally(() => {
+          setLogsFollowing(false);
+        });
     }
   };
 
@@ -107,13 +128,17 @@ export default function ServicesPage() {
     {
       title: '服务名',
       render: (_: unknown, r: SystemdService) => (
-        <Typography.Text size="small" code style={{ fontSize: 12 }}>{r.name}</Typography.Text>
+        <Typography.Text size="small" code style={{ fontSize: 12 }}>
+          {r.name}
+        </Typography.Text>
       ),
     },
     {
       title: '描述',
       render: (_: unknown, r: SystemdService) => (
-        <Typography.Text size="small" type="secondary" ellipsis={{ showTooltip: true }}>{r.description || EMPTY_PLACEHOLDER}</Typography.Text>
+        <Typography.Text size="small" type="secondary" ellipsis={{ showTooltip: true }}>
+          {r.description || EMPTY_PLACEHOLDER}
+        </Typography.Text>
       ),
     },
     overflowTagColumn<SystemdService>({
@@ -125,13 +150,21 @@ export default function ServicesPage() {
       getItems: (_, r) => [
         { key: 'active', label: r.activeState, color: STATE_COLOR[r.activeState] ?? 'grey' },
         ...(r.subState && r.subState !== r.activeState
-          ? [{ key: 'sub', label: r.subState, color: 'grey' as const }] : []),
+          ? [{ key: 'sub', label: r.subState, color: 'grey' as const }]
+          : []),
       ],
       tagSize: 'small',
     }),
     {
-      title: '加载状态', dataIndex: 'loadState', sorter: textSorter((row: SystemdService) => row.loadState), width: 100,
-      render: (v: string) => <Tag size="small" color={v === 'loaded' ? 'blue' : 'grey'}>{v}</Tag>,
+      title: '加载状态',
+      dataIndex: 'loadState',
+      sorter: textSorter((row: SystemdService) => row.loadState),
+      width: 100,
+      render: (v: string) => (
+        <Tag size="small" color={v === 'loaded' ? 'blue' : 'grey'}>
+          {v}
+        </Tag>
+      ),
     },
     createOperationColumn<SystemdService>({
       width: 240,
@@ -146,31 +179,41 @@ export default function ServicesPage() {
             danger: isActive,
             loading: busy,
             hidden: !canManage,
-            onClick: () => { void handleAction(record.name, isActive ? 'stop' : 'start'); },
+            onClick: () => {
+              void handleAction(record.name, isActive ? 'stop' : 'start');
+            },
           },
           {
             key: 'restart',
             label: '重启',
             loading: busy,
             hidden: !canManage,
-            onClick: () => { void handleAction(record.name, 'restart'); },
+            onClick: () => {
+              void handleAction(record.name, 'restart');
+            },
           },
           {
             key: 'logs',
             label: '日志',
-            onClick: () => { void openLogs(record); },
+            onClick: () => {
+              void openLogs(record);
+            },
           },
           {
             key: 'enable',
             label: '设为开机自启',
             hidden: !canManage,
-            onClick: () => { void handleAction(record.name, 'enable'); },
+            onClick: () => {
+              void handleAction(record.name, 'enable');
+            },
           },
           {
             key: 'disable',
             label: '取消开机自启',
             hidden: !canManage,
-            onClick: () => { void handleAction(record.name, 'disable'); },
+            onClick: () => {
+              void handleAction(record.name, 'disable');
+            },
           },
           {
             key: 'mask',
@@ -178,13 +221,17 @@ export default function ServicesPage() {
             danger: true,
             dividerBefore: true,
             hidden: !canManage,
-            onClick: () => { void handleAction(record.name, 'mask'); },
+            onClick: () => {
+              void handleAction(record.name, 'mask');
+            },
           },
           {
             key: 'unmask',
             label: '取消屏蔽',
             hidden: !canManage,
-            onClick: () => { void handleAction(record.name, 'unmask'); },
+            onClick: () => {
+              void handleAction(record.name, 'unmask');
+            },
           },
         ];
       },
@@ -197,9 +244,11 @@ export default function ServicesPage() {
         <HostSelector value={hostId} onChange={setHostId} />
         <Empty
           title="systemd 不可用"
-          description={hostId == null
-            ? '当前系统不支持 systemd，此功能仅在 Linux 系统（systemd 可用）下生效。'
-            : '所选远端主机不支持 systemd，或当前账号无 systemctl 权限。'}
+          description={
+            hostId == null
+              ? '当前系统不支持 systemd，此功能仅在 Linux 系统（systemd 可用）下生效。'
+              : '所选远端主机不支持 systemd，或当前账号无 systemctl 权限。'
+          }
           style={{ padding: '80px 0' }}
         />
       </div>
@@ -209,13 +258,13 @@ export default function ServicesPage() {
   return (
     <div className="page-container">
       <InstantFilterToolbar
-        primary={(
+        primary={
           <>
             <HostSelector value={hostId} onChange={handleHostChange} />
             <KeywordInput placeholder="搜索服务名 / 描述" value={keyword} onChange={setKeyword} width={240} />
           </>
-        )}
-        filters={(
+        }
+        filters={
           <>
             <StatusSelect
               items={[
@@ -228,40 +277,72 @@ export default function ServicesPage() {
               onChange={setStateFilter}
             />
             {failedCount > 0 && (
-              <Button size="default" type={stateFilter === 'failed' ? 'primary' : 'tertiary'} theme={stateFilter === 'failed' ? 'solid' : 'light'} onClick={() => setStateFilter(stateFilter === 'failed' ? '' : 'failed')}>
+              <Button
+                size="default"
+                type={stateFilter === 'failed' ? 'primary' : 'tertiary'}
+                theme={stateFilter === 'failed' ? 'solid' : 'light'}
+                onClick={() => setStateFilter(stateFilter === 'failed' ? '' : 'failed')}
+              >
                 失败服务 {failedCount}
               </Button>
             )}
           </>
-        )}
+        }
         onRefresh={() => void listQuery.refetch()}
         refreshing={listQuery.isFetching}
         onReset={() => setStateFilter('')}
         filterTitle="服务筛选"
       />
       <ConfigurableTable
-        bordered rowKey="name" dataSource={filtered} columns={columns} loading={listQuery.isFetching}
-        onRefresh={() => void listQuery.refetch()} refreshLoading={listQuery.isFetching}
-        empty="未找到 systemd 服务" pagination={{ pageSize: 50, showSizeChanger: true }}
+        bordered
+        rowKey="name"
+        dataSource={filtered}
+        columns={columns}
+        loading={listQuery.isFetching}
+        onRefresh={() => void listQuery.refetch()}
+        refreshLoading={listQuery.isFetching}
+        empty="未找到 systemd 服务"
+        pagination={{ pageSize: 50, showSizeChanger: true }}
       />
 
       <SideSheet
         title={
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
-            <span><FileText size={15} style={{ marginRight: 6, verticalAlign: 'middle' }} />服务日志：{logsService?.name ?? ''}</span>
-            <Button size="small" type={logsFollowing ? 'primary' : 'tertiary'} onClick={toggleFollow} style={{ marginRight: 32 }}
-              icon={logsFollowing ? <Square size={13} /> : <Play size={13} />}>
+            <span>
+              <FileText size={15} style={{ marginRight: 6, verticalAlign: 'middle' }} />
+              服务日志：{logsService?.name ?? ''}
+            </span>
+            <Button
+              size="small"
+              type={logsFollowing ? 'primary' : 'tertiary'}
+              onClick={toggleFollow}
+              style={{ marginRight: 32 }}
+              icon={logsFollowing ? <Square size={13} /> : <Play size={13} />}
+            >
               {logsFollowing ? '停止追踪' : '实时追踪'}
             </Button>
           </div>
         }
-        visible={!!logsService} onCancel={closeLogs} width={680} placement="right"
+        visible={!!logsService}
+        onCancel={closeLogs}
+        width={680}
+        placement="right"
       >
-        <pre ref={logsPreRef} style={{
-          fontFamily: 'monospace', fontSize: 12, whiteSpace: 'pre-wrap', wordBreak: 'break-all',
-          background: 'var(--semi-color-fill-0)', padding: 12, borderRadius: 'var(--semi-border-radius-medium)',
-          height: 'calc(100vh - 120px)', overflow: 'auto', margin: 0,
-        }}>
+        <pre
+          ref={logsPreRef}
+          style={{
+            fontFamily: 'monospace',
+            fontSize: 12,
+            whiteSpace: 'pre-wrap',
+            wordBreak: 'break-all',
+            background: 'var(--semi-color-fill-0)',
+            padding: 12,
+            borderRadius: 'var(--semi-border-radius-medium)',
+            height: 'calc(100vh - 120px)',
+            overflow: 'auto',
+            margin: 0,
+          }}
+        >
           {logs || '（暂无日志）'}
         </pre>
       </SideSheet>

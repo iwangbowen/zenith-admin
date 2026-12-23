@@ -42,7 +42,9 @@ export const { list: listRatePlans, get: getRatePlan, remove: deleteRatePlan } =
 
 /** 全部启用的套餐（供应用配置下拉，无分页） */
 export async function listEnabledRatePlans() {
-  const rows = await db.select().from(ratePlans)
+  const rows = await db
+    .select()
+    .from(ratePlans)
     .where(eq(ratePlans.status, 'enabled'))
     .orderBy(desc(ratePlans.isDefault), ratePlans.qpsLimit);
   return rows.map(mapRatePlan);
@@ -58,7 +60,9 @@ export async function getRatePlanRowById(id: number): Promise<RatePlanRow | null
 
 /** 默认套餐：应用未绑定套餐时回退使用 */
 export async function getDefaultRatePlanRow(): Promise<RatePlanRow | null> {
-  const [row] = await db.select().from(ratePlans)
+  const [row] = await db
+    .select()
+    .from(ratePlans)
     .where(and(eq(ratePlans.isDefault, true), eq(ratePlans.status, 'enabled')))
     .limit(1);
   return row ?? null;
@@ -66,9 +70,7 @@ export async function getDefaultRatePlanRow(): Promise<RatePlanRow | null> {
 
 /** 将除 keepId 外的所有套餐 isDefault 置为 false（套餐是平台级资源，默认全表唯一） */
 async function clearOtherDefaults(executor: DbExecutor, keepId?: number) {
-  const cond = keepId
-    ? and(eq(ratePlans.isDefault, true), ne(ratePlans.id, keepId))
-    : eq(ratePlans.isDefault, true);
+  const cond = keepId ? and(eq(ratePlans.isDefault, true), ne(ratePlans.id, keepId)) : eq(ratePlans.isDefault, true);
   await clearDefaultFlag(executor, ratePlans, cond);
 }
 
@@ -81,16 +83,19 @@ export async function createRatePlan(input: CreateRatePlanInput) {
     return await db.transaction(async (tx) => {
       // 先清其他默认再落新行：DB 部分唯一索引下顺序不可颠倒
       if (input.isDefault) await clearOtherDefaults(tx);
-      const [row] = await tx.insert(ratePlans).values({
-        code: input.code.trim(),
-        name: input.name.trim(),
-        description: input.description,
-        qpsLimit: input.qpsLimit ?? 10,
-        dailyQuota: input.dailyQuota ?? 0,
-        monthlyQuota: input.monthlyQuota ?? 0,
-        isDefault: input.isDefault ?? false,
-        status: input.status ?? 'enabled',
-      }).returning();
+      const [row] = await tx
+        .insert(ratePlans)
+        .values({
+          code: input.code.trim(),
+          name: input.name.trim(),
+          description: input.description,
+          qpsLimit: input.qpsLimit ?? 10,
+          dailyQuota: input.dailyQuota ?? 0,
+          monthlyQuota: input.monthlyQuota ?? 0,
+          isDefault: input.isDefault ?? false,
+          status: input.status ?? 'enabled',
+        })
+        .returning();
       return mapRatePlan(row);
     });
   } catch (err) {
@@ -120,15 +125,19 @@ export async function updateRatePlan(id: number, input: UpdateRatePlanInput) {
         throw new HTTPException(400, { message: '默认套餐必须处于启用状态' });
       }
       if (input.isDefault) await clearOtherDefaults(tx, id);
-      const [row] = await tx.update(ratePlans).set({
-        name: input.name?.trim(),
-        description: input.description,
-        qpsLimit: input.qpsLimit,
-        dailyQuota: input.dailyQuota,
-        monthlyQuota: input.monthlyQuota,
-        isDefault: input.isDefault,
-        status: input.status,
-      }).where(eq(ratePlans.id, id)).returning();
+      const [row] = await tx
+        .update(ratePlans)
+        .set({
+          name: input.name?.trim(),
+          description: input.description,
+          qpsLimit: input.qpsLimit,
+          dailyQuota: input.dailyQuota,
+          monthlyQuota: input.monthlyQuota,
+          isDefault: input.isDefault,
+          status: input.status,
+        })
+        .where(eq(ratePlans.id, id))
+        .returning();
       if (!row) throw new HTTPException(404, { message: '限流套餐不存在' });
       return mapRatePlan(row);
     });

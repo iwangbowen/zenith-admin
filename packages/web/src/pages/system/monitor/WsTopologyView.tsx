@@ -21,7 +21,12 @@ export interface WsTopologyViewProps {
 }
 
 export default function WsTopologyView({
-  metrics, nodeRates, paused = false, onSelectUser, onInspectTopic, onSelectNode,
+  metrics,
+  nodeRates,
+  paused = false,
+  onSelectUser,
+  onInspectTopic,
+  onSelectNode,
 }: WsTopologyViewProps) {
   return (
     <section className="ws-monitor-section ws-topo-section">
@@ -29,8 +34,8 @@ export default function WsTopologyView({
         <div>
           <Title heading={6}>关系拓扑</Title>
           <Text type="tertiary" size="small">
-            扇出总线 → 网关节点 → 用户；Topic → 用户表示最近 200 条业务出站采样中的投递（已排除 ping / pong 心跳），不是订阅关系（/api/ws 无订阅原语）；
-            重连为同 Token 启发式推断。
+            扇出总线 → 网关节点 → 用户；Topic → 用户表示最近 200 条业务出站采样中的投递（已排除 ping / pong
+            心跳），不是订阅关系（/api/ws 无订阅原语）； 重连为同 Token 启发式推断。
           </Text>
         </div>
       </div>

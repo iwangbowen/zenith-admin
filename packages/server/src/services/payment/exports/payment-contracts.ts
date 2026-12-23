@@ -25,7 +25,10 @@ const columns: ExportColumn[] = [
   { key: 'createdAt', header: '创建时间', width: 20, type: 'datetime' },
 ];
 
-export const paymentContractsExportDefinition = defineExport<ListContractsQuery & Record<string, unknown>, Record<string, unknown>>({
+export const paymentContractsExportDefinition = defineExport<
+  ListContractsQuery & Record<string, unknown>,
+  Record<string, unknown>
+>({
   entity: 'payment.contracts',
   moduleName: '签约代扣',
   filenamePrefix: '签约协议',
@@ -37,5 +40,10 @@ export const paymentContractsExportDefinition = defineExport<ListContractsQuery 
   columns,
   countRows: async (query) => await db.$count(paymentContracts, await buildContractsWhere(query)),
   streamRows: async (query) =>
-    db.select().from(paymentContracts).where(await buildContractsWhere(query)).orderBy(desc(paymentContracts.id)).limit(EXPORT_LIMIT + 1),
+    db
+      .select()
+      .from(paymentContracts)
+      .where(await buildContractsWhere(query))
+      .orderBy(desc(paymentContracts.id))
+      .limit(EXPORT_LIMIT + 1),
 });

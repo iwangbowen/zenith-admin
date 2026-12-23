@@ -13,9 +13,7 @@ import type { Mastra } from '@mastra/core';
 import type { AiBuiltinAgent } from '@zenith/shared/ai';
 import { IOT_ALARM_LEVEL_LABELS, IOT_ALARM_STATUS_LABELS } from '@zenith/shared/iot';
 import { db } from '../../db';
-import {
-  iotAlarms, iotDeviceEvents, iotDevices, iotDeviceState, iotProducts,
-} from '../../db/schema';
+import { iotAlarms, iotDeviceEvents, iotDevices, iotDeviceState, iotProducts } from '../../db/schema';
 import { formatDateTime, formatNullableDateTime } from '../../lib/datetime';
 import logger from '../../lib/logger';
 import { getOnlineMap } from './iot-access.service';
@@ -27,20 +25,26 @@ export const IOT_AGENT_METAS: AiBuiltinAgent[] = [
     name: 'IoT 设备助手',
     description: '设备运维智能助手：设备在线状态、活跃告警摘要、异常事件解读、遥测快照对比',
     avatar: '📡',
-    openingMessage: '你好，我是 IoT 设备助手。可以问我设备在线情况、当前告警、最近异常，比如「哪台设备温度最高」「有哪些未处理的告警」。',
+    openingMessage:
+      '你好，我是 IoT 设备助手。可以问我设备在线情况、当前告警、最近异常，比如「哪台设备温度最高」「有哪些未处理的告警」。',
     suggestedQuestions: ['当前有哪些活跃告警？', '哪台设备温度最高？', '最近有异常检测事件吗？', '设备在线情况如何？'],
   },
 ];
 
 /** 设备清单 + 在线态 + 影子快照（上限 50 台，给模型的紧凑 JSON） */
 async function loadDeviceOverview() {
-  const rows = await db.select({
-    id: iotDevices.id, sn: iotDevices.sn, name: iotDevices.name,
-    nodeType: iotDevices.nodeType, status: iotDevices.status,
-    productName: iotProducts.name,
-    lastSeenAt: iotDevices.lastSeenAt,
-    reported: iotDeviceState.reported,
-  }).from(iotDevices)
+  const rows = await db
+    .select({
+      id: iotDevices.id,
+      sn: iotDevices.sn,
+      name: iotDevices.name,
+      nodeType: iotDevices.nodeType,
+      status: iotDevices.status,
+      productName: iotProducts.name,
+      lastSeenAt: iotDevices.lastSeenAt,
+      reported: iotDeviceState.reported,
+    })
+    .from(iotDevices)
     .innerJoin(iotProducts, eq(iotDevices.productId, iotProducts.id))
     .leftJoin(iotDeviceState, eq(iotDevices.id, iotDeviceState.deviceId))
     .orderBy(desc(iotDevices.id))
@@ -60,9 +64,13 @@ async function loadDeviceOverview() {
 
 /** 活跃告警（firing/acknowledged）摘要 */
 async function loadActiveAlarms() {
-  const rows = await db.select({
-    alarm: iotAlarms, deviceName: iotDevices.name, deviceSn: iotDevices.sn,
-  }).from(iotAlarms)
+  const rows = await db
+    .select({
+      alarm: iotAlarms,
+      deviceName: iotDevices.name,
+      deviceSn: iotDevices.sn,
+    })
+    .from(iotAlarms)
     .innerJoin(iotDevices, eq(iotAlarms.deviceId, iotDevices.id))
     .where(inArray(iotAlarms.status, ['firing', 'acknowledged']))
     .orderBy(desc(iotAlarms.firedAt))
@@ -82,14 +90,17 @@ async function loadActiveAlarms() {
 /** 近 N 天设备事件（异常/故障优先） */
 async function loadRecentEvents(days: number, anomalyOnly: boolean) {
   const since = new Date(Date.now() - days * 86_400_000);
-  const rows = await db.select({
-    event: iotDeviceEvents, deviceName: iotDevices.name, deviceSn: iotDevices.sn,
-  }).from(iotDeviceEvents)
+  const rows = await db
+    .select({
+      event: iotDeviceEvents,
+      deviceName: iotDevices.name,
+      deviceSn: iotDevices.sn,
+    })
+    .from(iotDeviceEvents)
     .innerJoin(iotDevices, eq(iotDeviceEvents.deviceId, iotDevices.id))
-    .where(buildWhere(
-      gte(iotDeviceEvents.reportedAt, since),
-      anomalyOnly ? eq(iotDeviceEvents.kind, 'anomaly') : undefined,
-    ))
+    .where(
+      buildWhere(gte(iotDeviceEvents.reportedAt, since), anomalyOnly ? eq(iotDeviceEvents.kind, 'anomaly') : undefined),
+    )
     .orderBy(desc(iotDeviceEvents.reportedAt))
     .limit(50);
   return rows.map((r) => ({
@@ -134,11 +145,14 @@ export async function registerIotAgent(mastra: Mastra): Promise<void> {
     logger.warn('[iot-agent] no default provider config, skip iot agent registration');
     return;
   }
-  const model = buildModelChain([{ source: cfg, model: cfg.defaultModel, maxRetries: 1, modelSettings: cfg.modelSettings }]);
+  const model = buildModelChain([
+    { source: cfg, model: cfg.defaultModel, maxRetries: 1, modelSettings: cfg.modelSettings },
+  ]);
 
   const deviceOverviewTool = createTool({
     id: 'iot_device_overview',
-    description: '查询设备清单与实时状态：SN、名称、产品、形态、在线状态、最后在线时间、最新遥测快照（metrics）。回答"哪台设备XX最高/在线情况"类问题的数据来源',
+    description:
+      '查询设备清单与实时状态：SN、名称、产品、形态、在线状态、最后在线时间、最新遥测快照（metrics）。回答"哪台设备XX最高/在线情况"类问题的数据来源',
     inputSchema: z.object({}),
     execute: async () => JSON.stringify(await loadDeviceOverview()),
   });
@@ -152,7 +166,8 @@ export async function registerIotAgent(mastra: Mastra): Promise<void> {
 
   const recentEventsTool = createTool({
     id: 'iot_recent_events',
-    description: '查询近 N 天设备事件流；anomalyOnly=true 时仅返回异常检测事件（3σ 偏离基线，payload 含统计上下文 value/mean/std/sigma）',
+    description:
+      '查询近 N 天设备事件流；anomalyOnly=true 时仅返回异常检测事件（3σ 偏离基线，payload 含统计上下文 value/mean/std/sigma）',
     inputSchema: z.object({
       days: z.number().int().min(1).max(30).default(7).describe('时间窗（天）'),
       anomalyOnly: z.boolean().default(false).describe('仅异常检测事件'),

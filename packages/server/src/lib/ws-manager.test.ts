@@ -211,19 +211,36 @@ describe('连接元数据与最近消息画像', () => {
     expect(snap.controlMessages).toHaveLength(100);
     expect(snap.exceptionMessages).toEqual([]);
     expect(snap.connections[0]).toMatchObject({
-      lastMessageType: before.lastMessageType, lastMessageAt: before.lastMessageAt,
-      lastDirection: before.lastDirection, lastActivityAt: 2299, sent: 500, recv: 300,
+      lastMessageType: before.lastMessageType,
+      lastMessageAt: before.lastMessageAt,
+      lastDirection: before.lastDirection,
+      lastActivityAt: 2299,
+      sent: 500,
+      recv: 300,
     });
     expect(snap).toMatchObject({ totalSent: 500, totalRecv: 300 });
-    expect(snap.heartbeats).toEqual([{ nodeId: before.nodeId, connId: before.connId, userId: 1,
-      pingCount: 300, pongCount: 300, failedCount: 0, lastPingAt: 2299, lastPongAt: 2299, lastFailureAt: null }]);
+    expect(snap.heartbeats).toEqual([
+      {
+        nodeId: before.nodeId,
+        connId: before.connId,
+        userId: 1,
+        pingCount: 300,
+        pongCount: 300,
+        failedCount: 0,
+        lastPingAt: 2299,
+        lastPongAt: 2299,
+        lastFailureAt: null,
+      },
+    ]);
     expect(snap.messages[0]).not.toHaveProperty('payload');
   });
 
   it('失败心跳独立保留，不被成功业务或心跳洪流挤出；断开释放心跳摘要', () => {
     const a = fakeWs();
     m.registerConnection(1, 'jti-1', a.ws);
-    a.send.mockImplementationOnce(() => { throw new Error('closed transport'); });
+    a.send.mockImplementationOnce(() => {
+      throw new Error('closed transport');
+    });
     m.sendWsControl(a.ws, { type: 'pong' });
     const failure = m.getWsSnapshot().exceptionMessages[0];
     expect(failure).toMatchObject({ type: 'pong', success: false, userId: 1 });
@@ -246,7 +263,9 @@ describe('连接元数据与最近消息画像', () => {
     const a = fakeWs();
     m.registerConnection(1, 'jti-1', a.ws);
     m.sendToUser(1, PING);
-    a.send.mockImplementationOnce(() => { throw new Error('send failed'); });
+    a.send.mockImplementationOnce(() => {
+      throw new Error('send failed');
+    });
     m.sendToUser(1, PING);
     Object.defineProperty(a.ws, 'readyState', { value: 3 });
     m.sendWsControl(a.ws, { type: 'pong' });
@@ -259,15 +278,19 @@ describe('连接元数据与最近消息画像', () => {
       totalSent: 1,
       totalRecv: 3,
       totalSentBytes: Buffer.byteLength(JSON.stringify(PING), 'utf8'),
-      totalRecvBytes: Buffer.byteLength(JSON.stringify({ type: 'ping' }), 'utf8')
-        + Buffer.byteLength('{}', 'utf8')
-        + Buffer.byteLength('broken-json', 'utf8'),
+      totalRecvBytes:
+        Buffer.byteLength(JSON.stringify({ type: 'ping' }), 'utf8') +
+        Buffer.byteLength('{}', 'utf8') +
+        Buffer.byteLength('broken-json', 'utf8'),
       totalWriteFailures: 2,
       totalParseFailures: 3,
       totalHeartbeatFailures: 2,
     });
     expect(snap.messages.map((message) => [message.type, message.success])).toEqual([
-      ['invalid', false], ['unknown', false], [PING.type, false], [PING.type, true],
+      ['invalid', false],
+      ['unknown', false],
+      [PING.type, false],
+      [PING.type, true],
     ]);
     expect(snap.exceptionMessages).toHaveLength(5);
     expect(snap.heartbeats[0]).toMatchObject({ pingCount: 1, pongCount: 0, failedCount: 2 });
@@ -344,13 +367,19 @@ describe('跨进程 fan-out', () => {
       if (message.type === 'preferences:policy-updated') order.push('invalidate:ui');
     });
     const client = fakeWs();
-    client.send.mockImplementation(() => { order.push('send'); });
+    client.send.mockImplementation(() => {
+      order.push('send');
+    });
     m.registerConnection(7, 'preferences-session', client.ws);
 
-    await dispatchWsFanout(JSON.stringify({
-      v: 1, from: 'another-api-process', kind: 'broadcast',
-      message: { type: 'preferences:policy-updated', payload: { version: 4 } },
-    }));
+    await dispatchWsFanout(
+      JSON.stringify({
+        v: 1,
+        from: 'another-api-process',
+        kind: 'broadcast',
+        message: { type: 'preferences:policy-updated', payload: { version: 4 } },
+      }),
+    );
 
     expect(order).toEqual(['invalidate:ui', 'send']);
     expect(framesOf(client.send, 'preferences:policy-updated')).toEqual([{ version: 4 }]);
@@ -388,7 +417,11 @@ describe('跨进程 fan-out', () => {
     const forA = { type: 'in-app-message:read', payload: { id: 11 } } as const;
     const forB = { type: 'in-app-message:read', payload: { id: 22 } } as const;
 
-    m.scheduleSendPerUser([{ userId: 1, message: forA }, { userId: 2, message: forB }, { userId: 3, message: forB }]);
+    m.scheduleSendPerUser([
+      { userId: 1, message: forA },
+      { userId: 2, message: forB },
+      { userId: 3, message: forB },
+    ]);
     expect(a.send).not.toHaveBeenCalled();
     vi.advanceTimersByTime(0);
 
@@ -396,7 +429,13 @@ describe('跨进程 fan-out', () => {
     expect(b.send.mock.calls.map(([raw]) => JSON.parse(raw as string))).toEqual([forB]);
     const envelopes = await publishedEnvelopes();
     expect(envelopes.map((e) => e.kind)).toEqual(['perUser']);
-    expect(envelopes[0]).toMatchObject({ entries: [{ target: 1, message: forA }, { target: 2, message: forB }, { target: 3, message: forB }] });
+    expect(envelopes[0]).toMatchObject({
+      entries: [
+        { target: 1, message: forA },
+        { target: 2, message: forB },
+        { target: 3, message: forB },
+      ],
+    });
   });
 
   it('本进程没有连接时 presence 变更仍以本地增量发布给其他进程', async () => {
@@ -419,7 +458,11 @@ describe('跨进程 fan-out', () => {
 
     // 进程 B（worker）：隔离加载第二份模块图，进程标识不同，没有任何 socket
     vi.resetModules();
-    vi.doMock('./process-identity', () => ({ PROCESS_HOSTNAME: 'worker-host', PROCESS_PID: 2, PROCESS_ID: 'worker-host:2' }));
+    vi.doMock('./process-identity', () => ({
+      PROCESS_HOSTNAME: 'worker-host',
+      PROCESS_PID: 2,
+      PROCESS_ID: 'worker-host:2',
+    }));
     const b = await import('./ws-manager');
     vi.doUnmock('./process-identity');
 
@@ -465,8 +508,12 @@ describe('跨进程 WS 监控集群合并', () => {
       m.sendToUser(1, PING);
       peer.sendToUser(20, PING);
     }
-    local.send.mockImplementation(() => { throw new Error('failed local pong'); });
-    remote.send.mockImplementation(() => { throw new Error('failed remote pong'); });
+    local.send.mockImplementation(() => {
+      throw new Error('failed local pong');
+    });
+    remote.send.mockImplementation(() => {
+      throw new Error('failed remote pong');
+    });
     for (let i = 0; i < 80; i += 1) {
       vi.setSystemTime(2000 + i);
       m.incWsRecv(local.ws, JSON.stringify({ type: 'ping' }), true);
@@ -646,7 +693,11 @@ describe('跨进程 presence 合并视图', () => {
     b.removeConnection(remoteUser.ws);
     vi.advanceTimersByTime(1_000);
     expect(m.isUserOnline(7)).toBe(false);
-    expect(m.getUserPresence(7)).toEqual({ userId: 7, online: false, lastSeen: expect.stringMatching(/^\d{4}-\d{2}-\d{2} /) });
+    expect(m.getUserPresence(7)).toEqual({
+      userId: 7,
+      online: false,
+      lastSeen: expect.stringMatching(/^\d{4}-\d{2}-\d{2} /),
+    });
   });
 
   it('同一用户在两个进程都在线时，一边断开不会被误报为离线', async () => {

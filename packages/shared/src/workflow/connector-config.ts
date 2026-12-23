@@ -20,7 +20,7 @@ export function isWorkflowHttpConnector(type: WorkflowConnectorType): boolean {
 
 export function workflowConnectorConfigFields(config: Record<string, unknown>): WorkflowConnectorConfigFields {
   const cfg = config as Partial<WorkflowConnectorHttpConfig>;
-  const text = (key: string) => typeof config[key] === 'string' ? config[key] : '';
+  const text = (key: string) => (typeof config[key] === 'string' ? config[key] : '');
   return {
     baseUrl: cfg.baseUrl ?? '',
     method: cfg.method ?? 'GET',

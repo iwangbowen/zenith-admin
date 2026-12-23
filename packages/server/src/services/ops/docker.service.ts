@@ -94,9 +94,11 @@ function demuxDockerStream(buf: Buffer): string {
   return chunks.join('');
 }
 
-export async function getContainerStats(id: string): Promise<{ cpuPercent: number; memUsage: number; memLimit: number }> {
+export async function getContainerStats(
+  id: string,
+): Promise<{ cpuPercent: number; memUsage: number; memLimit: number }> {
   const container = getDocker().getContainer(id);
-  const stats = await container.stats({ stream: false }) as {
+  const stats = (await container.stats({ stream: false })) as {
     cpu_stats: { cpu_usage: { total_usage: number }; system_cpu_usage: number; online_cpus?: number };
     precpu_stats: { cpu_usage: { total_usage: number }; system_cpu_usage: number };
     memory_stats: { usage: number; limit: number };
@@ -144,9 +146,13 @@ export async function pullImage(repoTag: string): Promise<void> {
   const docker = getDocker();
   await new Promise<void>((resolve, reject) => {
     docker.pull(repoTag, (err: Error | null, stream: NodeJS.ReadableStream) => {
-      if (err) { reject(err); return; }
+      if (err) {
+        reject(err);
+        return;
+      }
       docker.modem.followProgress(stream, (err2: Error | null) => {
-        if (err2) reject(err2); else resolve();
+        if (err2) reject(err2);
+        else resolve();
       });
     });
   });
@@ -163,26 +169,26 @@ export interface PruneResult {
 
 /** 清理已停止的容器 */
 export async function pruneContainers(): Promise<{ containersDeleted: number; spaceReclaimed: number }> {
-  const res = await getDocker().pruneContainers({}) as { ContainersDeleted?: string[]; SpaceReclaimed?: number };
+  const res = (await getDocker().pruneContainers({})) as { ContainersDeleted?: string[]; SpaceReclaimed?: number };
   return { containersDeleted: (res.ContainersDeleted ?? []).length, spaceReclaimed: res.SpaceReclaimed ?? 0 };
 }
 
 /** 清理镜像。all=false 仅清理悬空（dangling）镜像；all=true 清理所有未被使用的镜像 */
 export async function pruneImages(all = false): Promise<{ imagesDeleted: number; spaceReclaimed: number }> {
   const filters = JSON.stringify({ dangling: { [all ? 'false' : 'true']: true } });
-  const res = await getDocker().pruneImages({ filters }) as { ImagesDeleted?: unknown[]; SpaceReclaimed?: number };
+  const res = (await getDocker().pruneImages({ filters })) as { ImagesDeleted?: unknown[]; SpaceReclaimed?: number };
   return { imagesDeleted: (res.ImagesDeleted ?? []).length, spaceReclaimed: res.SpaceReclaimed ?? 0 };
 }
 
 /** 清理未使用的网络 */
 export async function pruneNetworks(): Promise<{ networksDeleted: number }> {
-  const res = await getDocker().pruneNetworks({}) as { NetworksDeleted?: string[] };
+  const res = (await getDocker().pruneNetworks({})) as { NetworksDeleted?: string[] };
   return { networksDeleted: (res.NetworksDeleted ?? []).length };
 }
 
 /** 清理未使用的存储卷 */
 export async function pruneVolumes(): Promise<{ volumesDeleted: number; spaceReclaimed: number }> {
-  const res = await getDocker().pruneVolumes({}) as { VolumesDeleted?: string[]; SpaceReclaimed?: number };
+  const res = (await getDocker().pruneVolumes({})) as { VolumesDeleted?: string[]; SpaceReclaimed?: number };
   return { volumesDeleted: (res.VolumesDeleted ?? []).length, spaceReclaimed: res.SpaceReclaimed ?? 0 };
 }
 
@@ -324,9 +330,13 @@ function parseLsLa(output: string, basePath: string): ContainerFileEntry[] {
     const actualName = name.includes(' -> ') ? name.split(' -> ')[0].trim() : name;
     if (!actualName) continue;
     let type: ContainerFileEntry['type'];
-    if (perms.startsWith('d')) { type = 'dir'; }
-    else if (perms.startsWith('l')) { type = 'symlink'; }
-    else { type = 'file'; }
+    if (perms.startsWith('d')) {
+      type = 'dir';
+    } else if (perms.startsWith('l')) {
+      type = 'symlink';
+    } else {
+      type = 'file';
+    }
     const fullPath = basePath === '/' ? `/${actualName}` : `${basePath.replace(/\/$/, '')}/${actualName}`;
     entries.push({ name: actualName, path: fullPath, type, size: Number.isNaN(size) ? 0 : size });
   }

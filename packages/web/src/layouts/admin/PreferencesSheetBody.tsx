@@ -72,12 +72,14 @@ function PreferencesSheetBody(props: PreferencesSheetBodyProps) {
       />
       <PrefsTableSection {...base} />
       <PrefsTabsSection {...base} prefsSearch={props.prefsSearch} />
-      {hasEditablePreferences ? <PrefsActionsSection
-        handleCopyPreferences={props.handleCopyPreferences}
-        onOpenImport={props.onOpenImport}
-        onExportPreferences={props.onExportPreferences}
-        resetPreferences={props.resetPreferences}
-      /> : null}
+      {hasEditablePreferences ? (
+        <PrefsActionsSection
+          handleCopyPreferences={props.handleCopyPreferences}
+          onOpenImport={props.onOpenImport}
+          onExportPreferences={props.onExportPreferences}
+          resetPreferences={props.resetPreferences}
+        />
+      ) : null}
     </>
   );
 }

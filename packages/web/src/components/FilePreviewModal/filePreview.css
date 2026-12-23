@@ -23,8 +23,14 @@
 }
 
 @keyframes zenith-audio-dock-in {
-  from { transform: translateY(100%); opacity: 0; }
-  to { transform: translateY(0); opacity: 1; }
+  from {
+    transform: translateY(100%);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
 }
 
 .zenith-audio-dock__inner {
@@ -52,7 +58,9 @@
   cursor: pointer;
   color: var(--semi-color-text-2);
   background: var(--semi-color-fill-1);
-  transition: background 0.15s ease, color 0.15s ease;
+  transition:
+    background 0.15s ease,
+    color 0.15s ease;
 }
 
 .zenith-audio-dock__close:hover {
@@ -196,4 +204,3 @@
   flex-direction: column;
   overflow: hidden;
 }
-

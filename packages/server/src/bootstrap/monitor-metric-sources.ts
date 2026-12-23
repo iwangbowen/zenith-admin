@@ -11,33 +11,60 @@ import { getWorkflowJobAlertMetrics } from '../services/workflow/workflow-jobs.s
 
 export function registerMonitorMetricSources(): void {
   registerMonitorMetricSource({
-    scope: 'global', metrics: INFRA_MONITOR_METRICS, read: getInfraMetricSnapshot,
-  });
-  registerMonitorMetricSource({ scope: 'global', metrics: ['logErrorPerMin', 'logWarnPerMin'], read: getLogAlertMetrics });
-  registerMonitorMetricSource({
-    scope: 'global', metrics: ['schedulerWorkerNodes'], read: async () => ({ schedulerWorkerNodes: await countActiveWorkerNodes() }),
+    scope: 'global',
+    metrics: INFRA_MONITOR_METRICS,
+    read: getInfraMetricSnapshot,
   });
   registerMonitorMetricSource({
-    scope: 'global', metrics: ['schedulerQueueBacklog'], read: async () => ({ schedulerQueueBacklog: await getQueueBacklog() }),
+    scope: 'global',
+    metrics: ['logErrorPerMin', 'logWarnPerMin'],
+    read: getLogAlertMetrics,
   });
   registerMonitorMetricSource({
-    scope: 'global', metrics: ['jobsBacklog', 'jobsStuck', 'jobsDead', 'jobsFailed1h'], read: getJobMonitorAlertMetrics,
+    scope: 'global',
+    metrics: ['schedulerWorkerNodes'],
+    read: async () => ({ schedulerWorkerNodes: await countActiveWorkerNodes() }),
   });
-  registerMonitorMetricSource({ scope: 'global', metrics: ['workflowHealth', 'workflowBacklog'], read: getLatestEngineHealthMetrics });
   registerMonitorMetricSource({
-    scope: 'global', metrics: ['workflowDeadLetter', 'workflowFailureRate', 'workflowStuckRunning'], read: getWorkflowJobAlertMetrics,
+    scope: 'global',
+    metrics: ['schedulerQueueBacklog'],
+    read: async () => ({ schedulerQueueBacklog: await getQueueBacklog() }),
+  });
+  registerMonitorMetricSource({
+    scope: 'global',
+    metrics: ['jobsBacklog', 'jobsStuck', 'jobsDead', 'jobsFailed1h'],
+    read: getJobMonitorAlertMetrics,
+  });
+  registerMonitorMetricSource({
+    scope: 'global',
+    metrics: ['workflowHealth', 'workflowBacklog'],
+    read: getLatestEngineHealthMetrics,
+  });
+  registerMonitorMetricSource({
+    scope: 'global',
+    metrics: ['workflowDeadLetter', 'workflowFailureRate', 'workflowStuckRunning'],
+    read: getWorkflowJobAlertMetrics,
   });
   registerMonitorMetricSource({
     scope: 'tenant',
-    metrics: ['paymentFailureRate', 'paymentStuckPaying', 'paymentReconDiff', 'paymentEventBacklog', 'paymentWebhookFailureRate'],
+    metrics: [
+      'paymentFailureRate',
+      'paymentStuckPaying',
+      'paymentReconDiff',
+      'paymentEventBacklog',
+      'paymentWebhookFailureRate',
+    ],
     read: getPaymentAlertMetrics,
   });
   registerMonitorMetricSource({
-    scope: 'global', metrics: ['openApiErrorRate', 'openApiAppErrorRate', 'openWebhookFailureRate', 'openWebhookDisabledSubs'],
+    scope: 'global',
+    metrics: ['openApiErrorRate', 'openApiAppErrorRate', 'openWebhookFailureRate', 'openWebhookDisabledSubs'],
     read: getOpenPlatformAlertMetrics,
   });
   registerMonitorMetricSource({
-    scope: 'global', metrics: ['replayStorageMb'], read: async () => ({ replayStorageMb: await getReplayStorageMbMetric() }),
+    scope: 'global',
+    metrics: ['replayStorageMb'],
+    read: async () => ({ replayStorageMb: await getReplayStorageMbMetric() }),
   });
   sealMonitorMetricSources();
 }

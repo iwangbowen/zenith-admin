@@ -3,7 +3,7 @@ export function redactWorkflowSignatureImages<T>(value: T): T {
   if (typeof value === 'string' && value.startsWith('data:image/png;base64,')) return '[签名图片已隐藏]' as T;
   if (Array.isArray(value)) {
     const redacted = value.map(redactWorkflowSignatureImages);
-    return redacted.some((item, index) => item !== value[index]) ? redacted as T : value;
+    return redacted.some((item, index) => item !== value[index]) ? (redacted as T) : value;
   }
   if (value && typeof value === 'object') {
     let copy: Record<string, unknown> | undefined;

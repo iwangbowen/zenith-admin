@@ -168,8 +168,12 @@ export default function FullPageRetry({
     <div className="page-status" data-failure-kind={reason.kind}>
       {/* 倒计时留在 alert 区域之外：读屏软件会逐秒播报，把真正的错误信息淹没 */}
       <div className="page-status__body" role="alert">
-        <Title heading={5} style={{ margin: 0 }}>{reason.title}</Title>
-        <Text type="secondary" className="page-status__desc">{reason.description}</Text>
+        <Title heading={5} style={{ margin: 0 }}>
+          {reason.title}
+        </Title>
+        <Text type="secondary" className="page-status__desc">
+          {reason.description}
+        </Text>
       </div>
 
       <div className="page-status__actions">
@@ -184,7 +188,9 @@ export default function FullPageRetry({
       </div>
 
       {hint && (
-        <Text type="tertiary" size="small" aria-live="off">{hint}</Text>
+        <Text type="tertiary" size="small" aria-live="off">
+          {hint}
+        </Text>
       )}
     </div>
   );

@@ -19,7 +19,13 @@ import {
   useSaveReportDatasource,
   useTestReportDatasourceConnection,
 } from '@/hooks/queries/report-datasources';
-import { reportDatasourceContract, type ReportDatasource, type ReportDatasourceType, type ReportApiDatasourceConfig, type ReportExternalDbConfig } from '@zenith/shared/report';
+import {
+  reportDatasourceContract,
+  type ReportDatasource,
+  type ReportDatasourceType,
+  type ReportApiDatasourceConfig,
+  type ReportExternalDbConfig,
+} from '@zenith/shared/report';
 import { REPORT_DATASOURCE_TYPE_OPTIONS, isExternalDbType } from '@zenith/shared/report';
 import { useDictItems } from '@/hooks/useDictItems';
 import { renderReportDatasourceTypeTag } from './report-datasource-ui';
@@ -28,7 +34,13 @@ import { ReportOwnerFolderFields } from './report-form-fields';
 import { useReportOwnerFolderOptions } from './report-lookups';
 import { BatchStatusButtons, CreateButton } from '@/components/toolbar-controls';
 import { abortSubmit } from '@/lib/abort-submit';
-import { batchStatusHandler, deleteAction, ListSearchToolbar, useStatusToggle, useRowSelection } from '@/components/list-page';
+import {
+  batchStatusHandler,
+  deleteAction,
+  ListSearchToolbar,
+  useStatusToggle,
+  useRowSelection,
+} from '@/components/list-page';
 import { useListPage } from '@/hooks/useListPage';
 import { EditFormModal } from '@/components/EditFormModal';
 
@@ -56,7 +68,8 @@ export default function DataSourcesPage() {
   const deleteMutation = useDeleteReportDatasources();
   const testConnectionMutation = useTestReportDatasourceConnection();
   const statusToggle = useStatusToggle<ReportDatasource>({
-    toggle: (record, checked) => toggleMutation.mutateAsync({ id: record.id, values: { status: checked ? 'enabled' : 'disabled' } }),
+    toggle: (record, checked) =>
+      toggleMutation.mutateAsync({ id: record.id, values: { status: checked ? 'enabled' : 'disabled' } }),
     confirmDisable: (record) => ({ title: '确认停用', content: `停用后「${record.name}」将不可用于取数，确认停用？` }),
     disabled: !hasPermission('report:datasource:update'),
   });
@@ -92,12 +105,19 @@ export default function DataSourcesPage() {
       let config: Record<string, unknown> = {};
       if (type === 'api') {
         const url = String(values.url ?? '').trim();
-        if (!/^https?:\/\//i.test(url)) { Toast.error('请填写以 http:// 或 https:// 开头的 URL'); abortSubmit('url'); }
+        if (!/^https?:\/\//i.test(url)) {
+          Toast.error('请填写以 http:// 或 https:// 开头的 URL');
+          abortSubmit('url');
+        }
         let headers: Record<string, string> | undefined;
         const headersText = String(values.headersText ?? '').trim();
         if (headersText) {
-          try { headers = JSON.parse(headersText); }
-          catch { Toast.error('请求头不是合法 JSON'); abortSubmit('headers'); }
+          try {
+            headers = JSON.parse(headersText);
+          } catch {
+            Toast.error('请求头不是合法 JSON');
+            abortSubmit('headers');
+          }
         }
         config = { url, method: values.method || 'GET', headers };
       }
@@ -134,30 +154,44 @@ export default function DataSourcesPage() {
       let res: { ok: boolean; message: string; latencyMs?: number };
       if (type === 'api') {
         const url = String(values.url ?? '').trim();
-        if (!url) { Toast.warning('请先填写 URL'); return; }
+        if (!url) {
+          Toast.warning('请先填写 URL');
+          return;
+        }
         let headers: Record<string, string> | undefined;
         const headersText = String(values.headersText ?? '').trim();
         if (headersText) {
-          try { headers = JSON.parse(headersText) as Record<string, string>; }
-          catch { Toast.warning('请求头不是合法 JSON'); return; }
+          try {
+            headers = JSON.parse(headersText) as Record<string, string>;
+          } catch {
+            Toast.warning('请求头不是合法 JSON');
+            return;
+          }
         }
-        res = await testConnectionMutation.mutateAsync({ body: {
-          id: editing?.id,
-          type,
-          config: { url, method: values.method === 'POST' ? 'POST' : 'GET', ...(headers ? { headers } : {}) },
-        } });
+        res = await testConnectionMutation.mutateAsync({
+          body: {
+            id: editing?.id,
+            type,
+            config: { url, method: values.method === 'POST' ? 'POST' : 'GET', ...(headers ? { headers } : {}) },
+          },
+        });
       } else {
         const host = String(values.host ?? '').trim();
         const database = String(values.database ?? '').trim();
         const user = String(values.user ?? '').trim();
         const port = Number(values.port);
-        if (!host || !port || !database || !user) { Toast.warning('请先填写连接信息'); return; }
+        if (!host || !port || !database || !user) {
+          Toast.warning('请先填写连接信息');
+          return;
+        }
         const password = String(values.password ?? '').trim();
-        res = await testConnectionMutation.mutateAsync({ body: {
-          id: editing?.id,
-          type,
-          config: { host, port, database, user, ssl: !!values.ssl, ...(password ? { password } : {}) },
-        } });
+        res = await testConnectionMutation.mutateAsync({
+          body: {
+            id: editing?.id,
+            type,
+            config: { host, port, database, user, ssl: !!values.ssl, ...(password ? { password } : {}) },
+          },
+        });
       }
       if (res.ok) Toast.success(res.latencyMs != null ? `连接成功（${res.latencyMs}ms）` : '连接成功');
       else Toast.error(res.message || '连接失败');
@@ -167,16 +201,20 @@ export default function DataSourcesPage() {
   }
 
   function healthTag(status: ReportDatasource['lastTestStatus']) {
-    if (status === 'success') return <Typography.Text style={{ color: 'var(--semi-color-success)' }}>健康</Typography.Text>;
+    if (status === 'success')
+      return <Typography.Text style={{ color: 'var(--semi-color-success)' }}>健康</Typography.Text>;
     if (status === 'failed') return <Typography.Text type="danger">异常</Typography.Text>;
     return <Typography.Text type="tertiary">未检测</Typography.Text>;
   }
 
   const handleBatchStatus = batchStatusHandler({
-    selectedRowKeys, clearSelection,
+    selectedRowKeys,
+    clearSelection,
     run: (ids, status) => batchStatusMutation.mutateAsync({ body: { ids, status } }),
-    confirm: 'always', entity: '个数据源',
-    confirmContent: (status) => (status === 'disabled' ? '停用后相关数据集将无法继续取数。' : '启用后数据集可继续使用这些数据源。'),
+    confirm: 'always',
+    entity: '个数据源',
+    confirmContent: (status) =>
+      status === 'disabled' ? '停用后相关数据集将无法继续取数。' : '启用后数据集可继续使用这些数据源。',
   });
 
   async function handleClone(record: ReportDatasource) {
@@ -186,47 +224,76 @@ export default function DataSourcesPage() {
 
   async function handleHealthCheck(ids: number[], name?: string) {
     const task = await healthTaskMutation.mutateAsync({ body: { ids } });
-    Toast.success(name ? `已提交「${name}」健康检查任务` : `已提交 ${ids.length} 个数据源的健康检查任务（#${task.id}）`);
+    Toast.success(
+      name ? `已提交「${name}」健康检查任务` : `已提交 ${ids.length} 个数据源的健康检查任务（#${task.id}）`,
+    );
   }
 
   const columns: ColumnProps<ReportDatasource>[] = [
     { title: '名称', dataIndex: 'name', minWidth: 180, ...sortColumn('name'), render: renderEllipsis },
-    { title: '类型', dataIndex: 'type', width: 90, render: (t: ReportDatasourceType) => renderReportDatasourceTypeTag(t) },
+    {
+      title: '类型',
+      dataIndex: 'type',
+      width: 90,
+      render: (t: ReportDatasourceType) => renderReportDatasourceTypeTag(t),
+    },
     { title: '负责人', dataIndex: 'ownerName', width: 120, render: (v: string | null) => v || EMPTY_PLACEHOLDER },
     { title: '目录', dataIndex: 'folderName', width: 140, render: (v: string | null) => v || EMPTY_PLACEHOLDER },
     {
-      title: '连接', dataIndex: 'config', width: 320,
+      title: '连接',
+      dataIndex: 'config',
+      width: 320,
       render: (_: unknown, r: ReportDatasource) => {
         if (r.type === 'api') {
-          return <Typography.Text ellipsis={{ showTooltip: true }} style={{ maxWidth: '100%', color: 'var(--semi-color-text-1)' }}>{(r.config as ReportApiDatasourceConfig).url ?? EMPTY_PLACEHOLDER}</Typography.Text>;
+          return (
+            <Typography.Text
+              ellipsis={{ showTooltip: true }}
+              style={{ maxWidth: '100%', color: 'var(--semi-color-text-1)' }}
+            >
+              {(r.config as ReportApiDatasourceConfig).url ?? EMPTY_PLACEHOLDER}
+            </Typography.Text>
+          );
         }
         if (r.type === 'sql') return <span style={{ color: 'var(--semi-color-text-2)' }}>内置只读主库</span>;
         if (r.type === 'static') return <span style={{ color: 'var(--semi-color-text-2)' }}>静态容器</span>;
         const cfg = r.config as ReportExternalDbConfig;
         const text = `${cfg.user ?? EMPTY_PLACEHOLDER}@${cfg.host ?? EMPTY_PLACEHOLDER}:${cfg.port ?? EMPTY_PLACEHOLDER}/${cfg.database ?? EMPTY_PLACEHOLDER}`;
-        return <Typography.Text ellipsis={{ showTooltip: true }} style={{ maxWidth: '100%', color: 'var(--semi-color-text-1)' }}>{text}</Typography.Text>;
+        return (
+          <Typography.Text
+            ellipsis={{ showTooltip: true }}
+            style={{ maxWidth: '100%', color: 'var(--semi-color-text-1)' }}
+          >
+            {text}
+          </Typography.Text>
+        );
       },
     },
     {
-      title: '健康状态', dataIndex: 'lastTestStatus', width: 110,
+      title: '健康状态',
+      dataIndex: 'lastTestStatus',
+      width: 110,
       render: (value: ReportDatasource['lastTestStatus'], record: ReportDatasource) => {
         if (record.type === 'static') return EMPTY_PLACEHOLDER;
         // 测试明细收进 tooltip：列表保持紧凑，悬停可见延迟/连续失败/最近错误
         return (
           <Tooltip
-            content={(
+            content={
               <div style={{ maxWidth: 320 }}>
                 <div>最近测试：{record.lastTestAt ?? '未检测'}</div>
-                <div>测试延迟：{record.lastTestLatencyMs == null ? EMPTY_PLACEHOLDER : `${record.lastTestLatencyMs}ms`}</div>
+                <div>
+                  测试延迟：{record.lastTestLatencyMs == null ? EMPTY_PLACEHOLDER : `${record.lastTestLatencyMs}ms`}
+                </div>
                 <div>连续失败：{record.consecutiveFailures ?? 0}</div>
                 {record.lastTestError ? <div>最近错误：{record.lastTestError}</div> : null}
               </div>
-            )}
+            }
           >
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
               {healthTag(value)}
               {(record.consecutiveFailures ?? 0) > 0 ? (
-                <Typography.Text type="danger" size="small">×{record.consecutiveFailures}</Typography.Text>
+                <Typography.Text type="danger" size="small">
+                  ×{record.consecutiveFailures}
+                </Typography.Text>
               ) : null}
             </span>
           </Tooltip>
@@ -242,10 +309,19 @@ export default function DataSourcesPage() {
       actions: (record) => [
         // 静态数据源是纯容器，无连接可测，不提供「检测」
         ...(hasPermission('report:datasource:update') && record.type !== 'static'
-          ? [{ key: 'health', label: '检测', onClick: () => void handleHealthCheck([record.id], record.name) }] : []),
-        ...(hasPermission('report:datasource:update') ? [{ key: 'edit', label: '编辑', onClick: () => datasourceModal.openEdit(record) }] : []),
-        { key: 'governance', label: '权限与转移', onClick: () => void navigate({ href: `/report/governance?resourceType=datasource&resourceId=${record.id}` }) },
-        ...(hasPermission('report:datasource:create') ? [{ key: 'clone', label: '复制', onClick: () => void handleClone(record) }] : []),
+          ? [{ key: 'health', label: '检测', onClick: () => void handleHealthCheck([record.id], record.name) }]
+          : []),
+        ...(hasPermission('report:datasource:update')
+          ? [{ key: 'edit', label: '编辑', onClick: () => datasourceModal.openEdit(record) }]
+          : []),
+        {
+          key: 'governance',
+          label: '权限与转移',
+          onClick: () => void navigate({ href: `/report/governance?resourceType=datasource&resourceId=${record.id}` }),
+        },
+        ...(hasPermission('report:datasource:create')
+          ? [{ key: 'clone', label: '复制', onClick: () => void handleClone(record) }]
+          : []),
         deleteAction({
           hidden: !hasPermission('report:datasource:delete'),
           content: '删除后不可恢复；若被数据集引用将无法删除。',
@@ -256,8 +332,12 @@ export default function DataSourcesPage() {
     }),
   ];
 
-  const renderBatchHealthBtn = () => selectedRowKeys.length > 0 && hasPermission('report:datasource:update')
-    ? <Button icon={<Activity size={14} />} onClick={() => void handleHealthCheck(selectedRowKeys)}>批量检测</Button> : null;
+  const renderBatchHealthBtn = () =>
+    selectedRowKeys.length > 0 && hasPermission('report:datasource:update') ? (
+      <Button icon={<Activity size={14} />} onClick={() => void handleHealthCheck(selectedRowKeys)}>
+        批量检测
+      </Button>
+    ) : null;
   const toolbarActions = (
     <>
       {renderBatchHealthBtn()}
@@ -292,7 +372,14 @@ export default function DataSourcesPage() {
           <>
             <Row gutter={16}>
               <Col span={12}>
-                <Form.Input field="name" label="名称" rules={[{ required: true, message: '请输入名称' }]} maxLength={64} showClear placeholder="如：订单库" />
+                <Form.Input
+                  field="name"
+                  label="名称"
+                  rules={[{ required: true, message: '请输入名称' }]}
+                  maxLength={64}
+                  showClear
+                  placeholder="如：订单库"
+                />
               </Col>
               <Col span={12}>
                 <Form.Select
@@ -314,33 +401,77 @@ export default function DataSourcesPage() {
               <>
                 <Row gutter={16}>
                   <Col span={12}>
-                    <Form.Input field="url" label="URL" placeholder="https://api.example.com/data" rules={[{ required: true, message: '请输入 URL' }]} showClear />
+                    <Form.Input
+                      field="url"
+                      label="URL"
+                      placeholder="https://api.example.com/data"
+                      rules={[{ required: true, message: '请输入 URL' }]}
+                      showClear
+                    />
                   </Col>
                   <Col span={12}>
-                    <Form.Select field="method" label="方法" optionList={[{ value: 'GET', label: 'GET' }, { value: 'POST', label: 'POST' }]} style={{ width: '100%' }} />
+                    <Form.Select
+                      field="method"
+                      label="方法"
+                      optionList={[
+                        { value: 'GET', label: 'GET' },
+                        { value: 'POST', label: 'POST' },
+                      ]}
+                      style={{ width: '100%' }}
+                    />
                   </Col>
                 </Row>
-                <FormJsonEditor field="headersText" height={110} label="请求头" extraText={'选填，JSON 键值，如：\n{ "Authorization": "Bearer xxx" }'} />
+                <FormJsonEditor
+                  field="headersText"
+                  height={110}
+                  label="请求头"
+                  extraText={'选填，JSON 键值，如：\n{ "Authorization": "Bearer xxx" }'}
+                />
                 <Form.Slot label=" ">
-                  <Button onClick={handleTestConnection} loading={testConnectionMutation.isPending}>测试连接</Button>
+                  <Button onClick={handleTestConnection} loading={testConnectionMutation.isPending}>
+                    测试连接
+                  </Button>
                 </Form.Slot>
               </>
             ) : isExternalDbType(values.type) ? (
               <>
                 <Row gutter={16}>
                   <Col span={12}>
-                    <Form.Input field="host" label="主机" placeholder="127.0.0.1" rules={[{ required: true, message: '请输入主机' }]} showClear />
+                    <Form.Input
+                      field="host"
+                      label="主机"
+                      placeholder="127.0.0.1"
+                      rules={[{ required: true, message: '请输入主机' }]}
+                      showClear
+                    />
                   </Col>
                   <Col span={12}>
-                    <Form.InputNumber field="port" label="端口" min={1} max={65535} style={{ width: '100%' }} rules={[{ required: true, message: '请输入端口' }]} />
+                    <Form.InputNumber
+                      field="port"
+                      label="端口"
+                      min={1}
+                      max={65535}
+                      style={{ width: '100%' }}
+                      rules={[{ required: true, message: '请输入端口' }]}
+                    />
                   </Col>
                 </Row>
                 <Row gutter={16}>
                   <Col span={12}>
-                    <Form.Input field="database" label="数据库" rules={[{ required: true, message: '请输入数据库名' }]} showClear />
+                    <Form.Input
+                      field="database"
+                      label="数据库"
+                      rules={[{ required: true, message: '请输入数据库名' }]}
+                      showClear
+                    />
                   </Col>
                   <Col span={12}>
-                    <Form.Input field="user" label="用户" rules={[{ required: true, message: '请输入用户名' }]} showClear />
+                    <Form.Input
+                      field="user"
+                      label="用户"
+                      rules={[{ required: true, message: '请输入用户名' }]}
+                      showClear
+                    />
                   </Col>
                 </Row>
                 <Row gutter={16}>
@@ -349,7 +480,9 @@ export default function DataSourcesPage() {
                       field="password"
                       label="密码"
                       placeholder={editing ? '留空表示不修改' : '请输入密码'}
-                      helpText={editing && externalConfig.hasPassword ? '已保存密码，留空表示继续使用原密码' : undefined}
+                      helpText={
+                        editing && externalConfig.hasPassword ? '已保存密码，留空表示继续使用原密码' : undefined
+                      }
                     />
                   </Col>
                   <Col span={12}>
@@ -357,22 +490,27 @@ export default function DataSourcesPage() {
                   </Col>
                 </Row>
                 <Form.Slot label=" ">
-                  <Button onClick={handleTestConnection} loading={testConnectionMutation.isPending}>测试连接</Button>
+                  <Button onClick={handleTestConnection} loading={testConnectionMutation.isPending}>
+                    测试连接
+                  </Button>
                 </Form.Slot>
               </>
             ) : values.type === 'static' ? (
               <Form.Slot label="说明">
-                <span style={{ color: 'var(--semi-color-text-2)', fontSize: 13 }}>静态数据源仅作容器，数据在「数据集」中以 JSON 粘贴或上传 Excel/CSV 维护。</span>
+                <span style={{ color: 'var(--semi-color-text-2)', fontSize: 13 }}>
+                  静态数据源仅作容器，数据在「数据集」中以 JSON 粘贴或上传 Excel/CSV 维护。
+                </span>
               </Form.Slot>
             ) : (
               <Form.Slot label="说明">
-                <span style={{ color: 'var(--semi-color-text-2)', fontSize: 13 }}>内置只读主库，无需额外连接配置。SQL 语句在「数据集」中编写。</span>
+                <span style={{ color: 'var(--semi-color-text-2)', fontSize: 13 }}>
+                  内置只读主库，无需额外连接配置。SQL 语句在「数据集」中编写。
+                </span>
               </Form.Slot>
             )}
             <Row gutter={16}>
               <Col span={12}>
-                <Form.Select field="status" label="状态" style={{ width: '100%' }}
-                  optionList={statusOptions} />
+                <Form.Select field="status" label="状态" style={{ width: '100%' }} optionList={statusOptions} />
               </Col>
             </Row>
             <Form.TextArea field="remark" label="备注" maxLength={256} autosize={{ minRows: 1, maxRows: 3 }} />

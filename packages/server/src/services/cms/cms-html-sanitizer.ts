@@ -13,14 +13,45 @@ import { loadSanitizeHtml } from '../../lib/lazy-html-sanitizer';
 const RESOURCE_URI_SCHEME = CMS_RESOURCE_URI_PREFIX.replace('://', '');
 
 const ALLOWED_TAGS = [
-  'p', 'br', 'hr', 'div', 'span',
-  'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
-  'strong', 'b', 'em', 'i', 'u', 's', 'sub', 'sup',
-  'blockquote', 'pre', 'code',
-  'ul', 'ol', 'li',
-  'table', 'thead', 'tbody', 'tfoot', 'tr', 'th', 'td',
-  'a', 'img', 'figure', 'figcaption',
-  'video', 'audio', 'source',
+  'p',
+  'br',
+  'hr',
+  'div',
+  'span',
+  'h1',
+  'h2',
+  'h3',
+  'h4',
+  'h5',
+  'h6',
+  'strong',
+  'b',
+  'em',
+  'i',
+  'u',
+  's',
+  'sub',
+  'sup',
+  'blockquote',
+  'pre',
+  'code',
+  'ul',
+  'ol',
+  'li',
+  'table',
+  'thead',
+  'tbody',
+  'tfoot',
+  'tr',
+  'th',
+  'td',
+  'a',
+  'img',
+  'figure',
+  'figcaption',
+  'video',
+  'audio',
+  'source',
 ] as const;
 
 const ALLOWED_ATTRIBUTES: sanitizeHtml.IOptions['allowedAttributes'] = {
@@ -50,9 +81,11 @@ const COLOR = /^(?:#[0-9a-f]{3,8}|rgba?\([\d\s.,%/]+\)|hsla?\([\d\s.,%/deg]+\)|[
 /** 单个长度值（含无单位数字，供 line-height / opacity / flex 使用） */
 const LENGTH = /^-?(?:\d+|\d*\.\d+)(?:px|em|rem|%|vh|vw|vmin|vmax|pt|ch)?$/;
 /** 长度简写：最多四段，允许 auto（margin: 0 auto） */
-const LENGTH_LIST = /^(?:auto|-?(?:\d+|\d*\.\d+)(?:px|em|rem|%|vh|vw|vmin|vmax|pt|ch)?)(?:\s+(?:auto|-?(?:\d+|\d*\.\d+)(?:px|em|rem|%|vh|vw|vmin|vmax|pt|ch)?)){0,3}$/;
+const LENGTH_LIST =
+  /^(?:auto|-?(?:\d+|\d*\.\d+)(?:px|em|rem|%|vh|vw|vmin|vmax|pt|ch)?)(?:\s+(?:auto|-?(?:\d+|\d*\.\d+)(?:px|em|rem|%|vh|vw|vmin|vmax|pt|ch)?)){0,3}$/;
 /** 边框简写：宽度 + 线型 + 颜色，顺序宽松 */
-const BORDER = /^(?:(?:-?(?:\d+|\d*\.\d+)(?:px|em|rem)|thin|medium|thick)\s+)?(?:none|hidden|solid|dashed|dotted|double|groove|ridge)(?:\s+(?:#[0-9a-f]{3,8}|rgba?\([\d\s.,%/]+\)|[a-z]{3,20}))?$/i;
+const BORDER =
+  /^(?:(?:-?(?:\d+|\d*\.\d+)(?:px|em|rem)|thin|medium|thick)\s+)?(?:none|hidden|solid|dashed|dotted|double|groove|ridge)(?:\s+(?:#[0-9a-f]{3,8}|rgba?\([\d\s.,%/]+\)|[a-z]{3,20}))?$/i;
 /**
  * 渐变。
  *
@@ -71,10 +104,10 @@ const BORDER = /^(?:(?:-?(?:\d+|\d*\.\d+)(?:px|em|rem)|thin|medium|thick)\s+)?(?
  */
 const GRADIENT_FUNCTIONS = '(?:repeating-)?(?:linear|radial|conic)-gradient\\(|rgba?\\(|hsla?\\(|calc\\(';
 const GRADIENT = new RegExp(
-  '^'
-  + '(?![\\s\\S]*(?:url\\(|expression\\(|javascript:|-moz-binding|//))'
-  + `(?![\\s\\S]*(?<![-\\w])(?!${GRADIENT_FUNCTIONS})[-\\w]+\\()`
-  + '(?:repeating-)?(?:linear|radial|conic)-gradient\\([\\w\\s.,%#()/+-]*\\)$',
+  '^' +
+    '(?![\\s\\S]*(?:url\\(|expression\\(|javascript:|-moz-binding|//))' +
+    `(?![\\s\\S]*(?<![-\\w])(?!${GRADIENT_FUNCTIONS})[-\\w]+\\()` +
+    '(?:repeating-)?(?:linear|radial|conic)-gradient\\([\\w\\s.,%#()/+-]*\\)$',
   'i',
 );
 /** 背景：纯色或渐变（不放行 url()，避免外链追踪与旧浏览器的脚本面） */
@@ -101,37 +134,81 @@ const ALLOWED_STYLES: sanitizeHtml.IOptions['allowedStyles'] = {
     opacity: [LENGTH],
     // 盒模型
     margin: [LENGTH_LIST],
-    'margin-top': [LENGTH_LIST], 'margin-right': [LENGTH_LIST],
-    'margin-bottom': [LENGTH_LIST], 'margin-left': [LENGTH_LIST],
+    'margin-top': [LENGTH_LIST],
+    'margin-right': [LENGTH_LIST],
+    'margin-bottom': [LENGTH_LIST],
+    'margin-left': [LENGTH_LIST],
     padding: [LENGTH_LIST],
-    'padding-top': [LENGTH_LIST], 'padding-right': [LENGTH_LIST],
-    'padding-bottom': [LENGTH_LIST], 'padding-left': [LENGTH_LIST],
-    width: [LENGTH_LIST], height: [LENGTH_LIST],
-    'max-width': [LENGTH_LIST], 'max-height': [LENGTH_LIST],
-    'min-width': [LENGTH_LIST], 'min-height': [LENGTH_LIST],
+    'padding-top': [LENGTH_LIST],
+    'padding-right': [LENGTH_LIST],
+    'padding-bottom': [LENGTH_LIST],
+    'padding-left': [LENGTH_LIST],
+    width: [LENGTH_LIST],
+    height: [LENGTH_LIST],
+    'max-width': [LENGTH_LIST],
+    'max-height': [LENGTH_LIST],
+    'min-width': [LENGTH_LIST],
+    'min-height': [LENGTH_LIST],
     'box-sizing': keywords('content-box', 'border-box'),
     'border-radius': [LENGTH_LIST],
-    border: [BORDER], 'border-top': [BORDER], 'border-right': [BORDER],
-    'border-bottom': [BORDER], 'border-left': [BORDER],
-    'border-color': [COLOR], 'border-width': [LENGTH_LIST],
+    border: [BORDER],
+    'border-top': [BORDER],
+    'border-right': [BORDER],
+    'border-bottom': [BORDER],
+    'border-left': [BORDER],
+    'border-color': [COLOR],
+    'border-width': [LENGTH_LIST],
     'border-style': keywords('none', 'hidden', 'solid', 'dashed', 'dotted', 'double', 'groove', 'ridge'),
     // 背景
     background: BACKGROUND,
     'background-color': [COLOR],
     'background-image': [GRADIENT],
     // 布局
-    display: keywords('block', 'inline', 'inline-block', 'flex', 'inline-flex', 'grid', 'inline-grid', 'none', 'table', 'table-cell', 'table-row'),
+    display: keywords(
+      'block',
+      'inline',
+      'inline-block',
+      'flex',
+      'inline-flex',
+      'grid',
+      'inline-grid',
+      'none',
+      'table',
+      'table-cell',
+      'table-row',
+    ),
     'flex-direction': keywords('row', 'row-reverse', 'column', 'column-reverse'),
     'flex-wrap': keywords('nowrap', 'wrap', 'wrap-reverse'),
-    'justify-content': keywords('flex-start', 'flex-end', 'center', 'space-between', 'space-around', 'space-evenly', 'start', 'end'),
+    'justify-content': keywords(
+      'flex-start',
+      'flex-end',
+      'center',
+      'space-between',
+      'space-around',
+      'space-evenly',
+      'start',
+      'end',
+    ),
     'align-items': keywords('flex-start', 'flex-end', 'center', 'baseline', 'stretch', 'start', 'end'),
-    gap: [LENGTH_LIST], 'row-gap': [LENGTH], 'column-gap': [LENGTH],
+    gap: [LENGTH_LIST],
+    'row-gap': [LENGTH],
+    'column-gap': [LENGTH],
     'grid-template-columns': [/^(?:[\w\s.%()-]|,){1,120}$/],
     'vertical-align': keywords('baseline', 'top', 'middle', 'bottom', 'sub', 'super', 'text-top', 'text-bottom'),
     float: keywords('left', 'right', 'none'),
     clear: keywords('left', 'right', 'both', 'none'),
     overflow: keywords('visible', 'hidden', 'auto', 'scroll'),
-    'list-style-type': keywords('none', 'disc', 'circle', 'square', 'decimal', 'lower-alpha', 'upper-alpha', 'lower-roman', 'upper-roman'),
+    'list-style-type': keywords(
+      'none',
+      'disc',
+      'circle',
+      'square',
+      'decimal',
+      'lower-alpha',
+      'upper-alpha',
+      'lower-roman',
+      'upper-roman',
+    ),
   },
 };
 

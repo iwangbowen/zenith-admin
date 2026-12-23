@@ -12,7 +12,8 @@ export function onIdentityRemoval(listener: (event: IdentityRemoval) => Promise<
 
 export function emitIdentityRemoval(event: IdentityRemoval): void {
   for (const listener of listeners) {
-    void Promise.resolve().then(() => listener(event))
+    void Promise.resolve()
+      .then(() => listener(event))
       .catch((error) => logger.error({ error, kind: event.kind }, 'Identity removal subscriber failed'));
   }
 }

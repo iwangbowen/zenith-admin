@@ -2,13 +2,15 @@ import * as z from 'zod';
 import { isPlainObject } from '../core/json';
 import { SETTINGS_MODULES, type SettingsModuleKey } from './registry';
 
-export const settingsFieldDescriptorSchema = z.object({
-  path: z.string(),
-  title: z.string(),
-  type: z.string(),
-  description: z.string().optional(),
-  enumValues: z.array(z.unknown()).optional(),
-}).meta({ id: 'SettingsFieldDescriptor' });
+export const settingsFieldDescriptorSchema = z
+  .object({
+    path: z.string(),
+    title: z.string(),
+    type: z.string(),
+    description: z.string().optional(),
+    enumValues: z.array(z.unknown()).optional(),
+  })
+  .meta({ id: 'SettingsFieldDescriptor' });
 export type SettingsFieldDescriptor = z.infer<typeof settingsFieldDescriptorSchema>;
 
 /** 随版本保存校验定义与展示元数据；默认值也是定义的一部分。 */

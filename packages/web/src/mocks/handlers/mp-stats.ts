@@ -50,7 +50,11 @@ export const mpStatsHandlers = [
       messageOut: mockMpMessages.filter((m) => m.accountId === query.accountId && m.direction === 'out').length,
       autoReplyTotal: mockMpAutoReplies.filter((r) => r.accountId === query.accountId).length,
       fanTrend: days.map((date, i) => ({ date, count: [1, 0, 2, 1, 3, 2, 1][i] ?? 0 })),
-      messageTrend: days.map((date, i) => ({ date, in: [2, 1, 3, 2, 4, 1, 2][i] ?? 0, out: [1, 1, 2, 1, 3, 1, 1][i] ?? 0 })),
+      messageTrend: days.map((date, i) => ({
+        date,
+        in: [2, 1, 3, 2, 4, 1, 2][i] ?? 0,
+        out: [1, 1, 2, 1, 3, 1, 1][i] ?? 0,
+      })),
     };
     return ok(stats);
   }),
@@ -67,7 +71,13 @@ export const mpStatsHandlers = [
       upstreamMsg: days.map((refDate, i) => ({ refDate, msgUser: 4 + (i % 4), msgCount: 9 + i })),
       articleSummary: days.map((refDate, i) => ({ refDate, pageReadCount: 40 + i * 7 })),
       userShare: days.map((refDate, i) => ({ refDate, shareCount: 2 + (i % 3), shareUser: 1 + (i % 2) })),
-      interfaceSummary: days.map((refDate, i) => ({ refDate, callbackCount: 30 + i * 2, failCount: i % 2, totalTimeCost: 1200 + i * 50, maxTimeCost: 300 + i * 10 })),
+      interfaceSummary: days.map((refDate, i) => ({
+        refDate,
+        callbackCount: 30 + i * 2,
+        failCount: i % 2,
+        totalTimeCost: 1200 + i * 50,
+        maxTimeCost: 300 + i * 10,
+      })),
     };
     return ok(cube);
   }),

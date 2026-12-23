@@ -57,13 +57,22 @@ describe('db-admin browse filter draft', () => {
   it('converts values when switching operators', () => {
     const eq: DbAdminBrowseRule = { column: 'name', op: 'eq', values: ['draft'] };
     expect(changeBrowseOperator(eq, 'between')).toEqual({ column: 'name', op: 'between', values: ['draft', ''] });
-    expect(changeBrowseOperator({ column: 'amount', op: 'between', values: ['1', '9'] }, 'in'))
-      .toEqual({ column: 'amount', op: 'in', values: ['1', '9'] });
-    expect(changeBrowseOperator({ column: 'name', op: 'in', values: ['a', 'b'] }, 'eq'))
-      .toEqual({ column: 'name', op: 'eq', values: ['a'] });
+    expect(changeBrowseOperator({ column: 'amount', op: 'between', values: ['1', '9'] }, 'in')).toEqual({
+      column: 'amount',
+      op: 'in',
+      values: ['1', '9'],
+    });
+    expect(changeBrowseOperator({ column: 'name', op: 'in', values: ['a', 'b'] }, 'eq')).toEqual({
+      column: 'name',
+      op: 'eq',
+      values: ['a'],
+    });
     expect(changeBrowseOperator(eq, 'isnull')).toEqual({ column: 'name', op: 'isnull', values: [] });
-    expect(changeBrowseOperator({ column: 'name', op: 'isnull', values: [] }, 'ilike'))
-      .toEqual({ column: 'name', op: 'ilike', values: [''] });
+    expect(changeBrowseOperator({ column: 'name', op: 'isnull', values: [] }, 'ilike')).toEqual({
+      column: 'name',
+      op: 'ilike',
+      values: [''],
+    });
   });
 
   it('keeps multiple rules on the same column, join and sort priority', () => {
@@ -114,7 +123,9 @@ describe('db-admin browse filter draft', () => {
     expect(validate([{ column: 'active', op: 'eq', values: ['yes'] }])).toMatchObject({ ok: false });
     expect(validate([{ column: 'status', op: 'eq', values: ['archived'] }])).toMatchObject({ ok: false });
     expect(validate([{ column: 'birthday', op: 'eq', values: ['2026-02-30'] }])).toMatchObject({ ok: false });
-    expect(validate([{ column: 'created_at', op: 'gt', values: ['2026-01-01 25:00:00'] }])).toMatchObject({ ok: false });
+    expect(validate([{ column: 'created_at', op: 'gt', values: ['2026-01-01 25:00:00'] }])).toMatchObject({
+      ok: false,
+    });
     expect(validate([{ column: 'owner_id', op: 'eq', values: ['not-a-uuid'] }])).toMatchObject({ ok: false });
     expect(validate([{ column: 'name', op: 'ilike', values: ['  draft  '] }])).toEqual({
       ok: true,
@@ -151,12 +162,16 @@ describe('db-admin browse filter draft', () => {
       issue: { message: expect.stringContaining('不能大于') },
     });
     expect(validate([{ column: 'amount', op: 'between', values: ['1', ''] }])).toMatchObject({ ok: false });
-    expect(validate([{ column: 'birthday', op: 'between', values: ['2026-01-01', '2026-01-31'] }])).toMatchObject({ ok: true });
+    expect(validate([{ column: 'birthday', op: 'between', values: ['2026-01-01', '2026-01-31'] }])).toMatchObject({
+      ok: true,
+    });
     expect(validate([{ column: 'birthday', op: 'between', values: ['2026-02-01', '2026-01-31'] }])).toMatchObject({
       ok: false,
       issue: { message: expect.stringContaining('晚于') },
     });
-    expect(validate([{ column: 'created_at', op: 'between', values: ['2026-01-01 00:00:00', '2026-01-01 23:59:59'] }])).toMatchObject({ ok: true });
+    expect(
+      validate([{ column: 'created_at', op: 'between', values: ['2026-01-01 00:00:00', '2026-01-01 23:59:59'] }]),
+    ).toMatchObject({ ok: true });
     expect(validate([{ column: 'name', op: 'between', values: ['a', 'b'] }])).toMatchObject({
       ok: false,
       issue: { message: expect.stringContaining('不支持') },
@@ -199,12 +214,16 @@ describe('db-admin browse filter draft', () => {
   it('detects empty drafts', () => {
     expect(isEmptyTableFilterDraft({ filters: [], join: 'and', sort: [], where: '' })).toBe(true);
     expect(isEmptyTableFilterDraft({ filters: [], join: 'and', sort: [], where: '"id" > 0' })).toBe(false);
-    expect(isEmptyTableFilterDraft({ filters: [], join: 'and', sort: [{ column: 'id', dir: 'asc' }], where: '' })).toBe(false);
-    expect(isEmptyTableFilterDraft({
-      filters: [{ column: 'id', op: 'eq', values: ['1'] }],
-      join: 'and',
-      sort: [],
-      where: '',
-    })).toBe(false);
+    expect(isEmptyTableFilterDraft({ filters: [], join: 'and', sort: [{ column: 'id', dir: 'asc' }], where: '' })).toBe(
+      false,
+    );
+    expect(
+      isEmptyTableFilterDraft({
+        filters: [{ column: 'id', op: 'eq', values: ['1'] }],
+        join: 'and',
+        sort: [],
+        where: '',
+      }),
+    ).toBe(false);
   });
 });

@@ -20,7 +20,8 @@ const require = createRequire(import.meta.url);
 export const loadOss = () => require('ali-oss') as typeof import('ali-oss');
 export const loadS3 = () => require('@aws-sdk/client-s3') as typeof import('@aws-sdk/client-s3');
 export const loadS3Control = () => require('@aws-sdk/client-s3-control') as typeof import('@aws-sdk/client-s3-control');
-export const loadS3Presigner = () => require('@aws-sdk/s3-request-presigner') as typeof import('@aws-sdk/s3-request-presigner');
+export const loadS3Presigner = () =>
+  require('@aws-sdk/s3-request-presigner') as typeof import('@aws-sdk/s3-request-presigner');
 export const loadCos = () => require('cos-nodejs-sdk-v5') as typeof import('cos-nodejs-sdk-v5');
 export const loadQiniu = () => require('qiniu') as typeof import('qiniu');
 export const loadBaiduBce = () => require('@baiducloud/sdk') as typeof import('@baiducloud/sdk');
@@ -34,7 +35,10 @@ type ObsClientConstructor = new (opts: Record<string, string>) => ObsClientType;
 // esdk-obs-nodejs 缺少官方类型声明，定义最小接口
 export interface ObsClientType {
   putObject(params: Record<string, unknown>, cb: (err: unknown, result: unknown) => void): void;
-  getObject(params: Record<string, unknown>, cb: (err: unknown, result: { InterfaceResult?: { Content?: NodeJS.ReadableStream } }) => void): void;
+  getObject(
+    params: Record<string, unknown>,
+    cb: (err: unknown, result: { InterfaceResult?: { Content?: NodeJS.ReadableStream } }) => void,
+  ): void;
   deleteObject(params: Record<string, unknown>, cb: (err: unknown) => void): void;
 }
 
@@ -42,14 +46,31 @@ export const DEFAULT_LOCAL_STORAGE_ROOT = 'storage/local';
 
 /** @baiducloud/sdk 的类型声明缺少 putObject / generatePresignedUrl，按运行时实际签名补充 */
 export interface BosStreamClient {
-  putObject(bucket: string, key: string, data: NodeJS.ReadableStream, options: Record<string, unknown>): Promise<unknown>;
+  putObject(
+    bucket: string,
+    key: string,
+    data: NodeJS.ReadableStream,
+    options: Record<string, unknown>,
+  ): Promise<unknown>;
   generatePresignedUrl(bucket: string, key: string, timestamp: number, expirationInSeconds: number): string;
 }
 
 export interface OssMultipartClient {
-  initMultipartUpload(name: string, options?: { mime?: string; headers?: Record<string, string> }): Promise<{ uploadId?: string }>;
-  _uploadPart(name: string, uploadId: string, partNo: number, data: { size: number; stream: Readable }): Promise<{ etag?: string }>;
-  completeMultipartUpload(name: string, uploadId: string, parts: Array<{ number: number; etag: string }>): Promise<unknown>;
+  initMultipartUpload(
+    name: string,
+    options?: { mime?: string; headers?: Record<string, string> },
+  ): Promise<{ uploadId?: string }>;
+  _uploadPart(
+    name: string,
+    uploadId: string,
+    partNo: number,
+    data: { size: number; stream: Readable },
+  ): Promise<{ etag?: string }>;
+  completeMultipartUpload(
+    name: string,
+    uploadId: string,
+    parts: Array<{ number: number; etag: string }>,
+  ): Promise<unknown>;
   abortMultipartUpload(name: string, uploadId: string): Promise<unknown>;
 }
 
@@ -66,9 +87,25 @@ export interface ObsMultipartClient extends ObsClientType {
 }
 
 export interface BosMultipartClient extends BosStreamClient {
-  initiateMultipartUpload(bucket: string, key: string, options?: Record<string, unknown>): Promise<{ body?: { uploadId?: string } }>;
-  uploadPartFromDataUrl(bucket: string, key: string, uploadId: string, partNumber: number, partSize: number, dataUrl: string): Promise<{ http_headers?: { etag?: string } }>;
-  completeMultipartUpload(bucket: string, key: string, uploadId: string, parts: Array<{ PartNumber: number; ETag: string }>): Promise<unknown>;
+  initiateMultipartUpload(
+    bucket: string,
+    key: string,
+    options?: Record<string, unknown>,
+  ): Promise<{ body?: { uploadId?: string } }>;
+  uploadPartFromDataUrl(
+    bucket: string,
+    key: string,
+    uploadId: string,
+    partNumber: number,
+    partSize: number,
+    dataUrl: string,
+  ): Promise<{ http_headers?: { etag?: string } }>;
+  completeMultipartUpload(
+    bucket: string,
+    key: string,
+    uploadId: string,
+    parts: Array<{ PartNumber: number; ETag: string }>,
+  ): Promise<unknown>;
   abortMultipartUpload(bucket: string, key: string, uploadId: string): Promise<unknown>;
 }
 
@@ -85,9 +122,7 @@ export function buildObjectKey(originalName: string, basePath?: string | null) {
 
 export function resolveLocalRoot(config: FileStorageConfigRow) {
   const configuredRoot = config.localRootPath?.trim() || DEFAULT_LOCAL_STORAGE_ROOT;
-  return path.isAbsolute(configuredRoot)
-    ? configuredRoot
-    : path.resolve(process.cwd(), configuredRoot);
+  return path.isAbsolute(configuredRoot) ? configuredRoot : path.resolve(process.cwd(), configuredRoot);
 }
 
 /** 解析上传对象 ACL；default（继承 Bucket）或该 provider 不支持的取值返回 null，表示不发送 ACL 参数 */
@@ -98,10 +133,19 @@ export function resolveObjectAcl(config: FileStorageConfigRow): 'private' | 'pub
   return supported?.includes(acl) ? acl : null;
 }
 
-type OssConnection = Pick<FileStorageConfigRow, 'ossRegion' | 'ossEndpoint' | 'ossBucket' | 'ossAccessKeyId' | 'ossAccessKeySecret'>;
+type OssConnection = Pick<
+  FileStorageConfigRow,
+  'ossRegion' | 'ossEndpoint' | 'ossBucket' | 'ossAccessKeyId' | 'ossAccessKeySecret'
+>;
 
 export function createOssClient(config: OssConnection) {
-  if (!config.ossRegion || !config.ossEndpoint || !config.ossBucket || !config.ossAccessKeyId || !config.ossAccessKeySecret) {
+  if (
+    !config.ossRegion ||
+    !config.ossEndpoint ||
+    !config.ossBucket ||
+    !config.ossAccessKeyId ||
+    !config.ossAccessKeySecret
+  ) {
     throw new Error('OSS 配置不完整');
   }
   return new (loadOss())({
@@ -127,7 +171,9 @@ export async function requestOssBucketCors(config: OssConnection, content?: stri
     subres: 'cors',
     successStatuses: [200],
     timeout: 5000,
-    ...(content === undefined ? { xmlResponse: true } : { content: Buffer.from(content, 'utf8'), mime: 'application/xml' }),
+    ...(content === undefined
+      ? { xmlResponse: true }
+      : { content: Buffer.from(content, 'utf8'), mime: 'application/xml' }),
   });
   if (content === undefined && result.data == null) throw new Error('OSS 未返回 CORS 配置');
   return result.data;
@@ -192,7 +238,7 @@ export function createKodoUploader(config: FileStorageConfigRow) {
   const putPolicy = new qiniu.rs.PutPolicy({ scope: config.kodoBucket });
   const uploadToken = putPolicy.uploadToken(mac);
   const zone = config.kodoRegion
-    ? (qiniu.zone as Record<string, unknown>)[config.kodoRegion] as QiniuTypes.conf.Zone | undefined
+    ? ((qiniu.zone as Record<string, unknown>)[config.kodoRegion] as QiniuTypes.conf.Zone | undefined)
     : undefined;
   const conf = new qiniu.conf.Config({ zone });
   return { uploadToken, formUploader: new qiniu.form_up.FormUploader(conf), mac, conf };
@@ -244,36 +290,59 @@ export async function loadStorageBucketCors(config: FileStorageConfigRow): Promi
       const client = createS3Client(config);
       const { GetBucketCorsCommand, PutBucketCorsCommand } = loadS3();
       const options = () => ({ abortSignal: AbortSignal.timeout(12000) });
-      const { CORSRules } = await client.send(new GetBucketCorsCommand({ Bucket: config.s3Bucket! }), options())
-        .catch((error: unknown) => { if (isMissingStorageCors(error)) return { CORSRules: [] }; throw error; });
-      return { rules: CORSRules, write: (rules) => {
-        const command = new PutBucketCorsCommand({ Bucket: config.s3Bucket!,
-          CORSConfiguration: { CORSRules: rules as unknown as import('@aws-sdk/client-s3').CORSRule[] } });
-        // 兼容 R2 等端点。AWS S3 也接受传统 Content-MD5 检查 XML 完整性。
-        const applyContentMd5: BuildMiddleware<PutBucketCorsCommandInput, PutBucketCorsCommandOutput> = (next) => (args) => {
-          const request = args.request as { body: string; headers: Record<string, string> };
-          for (const header of Object.keys(request.headers)) {
-            if (/^x-amz-(?:sdk-)?checksum-/i.test(header)) delete request.headers[header];
-          }
-          request.headers['content-md5'] = createHash('md5').update(request.body).digest('base64');
-          return next(args);
-        };
-        command.middlewareStack.addRelativeTo(applyContentMd5, {
-          name: 'storageCorsContentMd5', relation: 'after', toMiddleware: 'flexibleChecksumsMiddleware',
+      const { CORSRules } = await client
+        .send(new GetBucketCorsCommand({ Bucket: config.s3Bucket! }), options())
+        .catch((error: unknown) => {
+          if (isMissingStorageCors(error)) return { CORSRules: [] };
+          throw error;
         });
-        return client.send(command, options());
-      } };
+      return {
+        rules: CORSRules,
+        write: (rules) => {
+          const command = new PutBucketCorsCommand({
+            Bucket: config.s3Bucket!,
+            CORSConfiguration: { CORSRules: rules as unknown as import('@aws-sdk/client-s3').CORSRule[] },
+          });
+          // 兼容 R2 等端点。AWS S3 也接受传统 Content-MD5 检查 XML 完整性。
+          const applyContentMd5: BuildMiddleware<PutBucketCorsCommandInput, PutBucketCorsCommandOutput> =
+            (next) => (args) => {
+              const request = args.request as { body: string; headers: Record<string, string> };
+              for (const header of Object.keys(request.headers)) {
+                if (/^x-amz-(?:sdk-)?checksum-/i.test(header)) delete request.headers[header];
+              }
+              request.headers['content-md5'] = createHash('md5').update(request.body).digest('base64');
+              return next(args);
+            };
+          command.middlewareStack.addRelativeTo(applyContentMd5, {
+            name: 'storageCorsContentMd5',
+            relation: 'after',
+            toMiddleware: 'flexibleChecksumsMiddleware',
+          });
+          return client.send(command, options());
+        },
+      };
     }
     case 'cos': {
       const client = createCosClient(config);
       const params = { Bucket: config.cosBucket!, Region: config.cosRegion! };
       const data = await new Promise<import('cos-nodejs-sdk-v5').GetBucketCorsResult>((resolve, reject) => {
-        client.getBucketCors(params, (error, result) => error ? reject(error) : resolve(result));
+        client.getBucketCors(params, (error, result) => (error ? reject(error) : resolve(result)));
       });
-      return { rules: data.CORSRules, versionData: data.ResponseVary, write: (rules) => new Promise((resolve, reject) => {
-        client.putBucketCors({ ...params, CORSRules: rules as import('cos-nodejs-sdk-v5').CORSRule[], ResponseVary: data.ResponseVary },
-          (error, result) => error ? reject(error) : resolve(result));
-      }) };
+      return {
+        rules: data.CORSRules,
+        versionData: data.ResponseVary,
+        write: (rules) =>
+          new Promise((resolve, reject) => {
+            client.putBucketCors(
+              {
+                ...params,
+                CORSRules: rules as import('cos-nodejs-sdk-v5').CORSRule[],
+                ResponseVary: data.ResponseVary,
+              },
+              (error, result) => (error ? reject(error) : resolve(result)),
+            );
+          }),
+      };
     }
     case 'obs': {
       const client = createObsClient(config) as ObsClientType & {
@@ -282,38 +351,64 @@ export async function loadStorageBucketCors(config: FileStorageConfigRow): Promi
       };
       const params = { Bucket: config.obsBucket! };
       const result = await client.getBucketCors(params);
-      const rules = result.CommonMsg?.Code === 'NoSuchCORSConfiguration' ? [] : assertObsOk(result, '读取 OBS CORS')?.CorsRules;
-      return { rules, write: async (rules) => {
-        const { CommonMsg } = await client.setBucketCors({ ...params, CorsRules: rules });
-        if (!CommonMsg?.Status || CommonMsg.Status >= 300) throw new Error('OBS 写入 Bucket CORS 失败');
-      } };
+      const rules =
+        result.CommonMsg?.Code === 'NoSuchCORSConfiguration' ? [] : assertObsOk(result, '读取 OBS CORS')?.CorsRules;
+      return {
+        rules,
+        write: async (rules) => {
+          const { CommonMsg } = await client.setBucketCors({ ...params, CorsRules: rules });
+          if (!CommonMsg?.Status || CommonMsg.Status >= 300) throw new Error('OBS 写入 Bucket CORS 失败');
+        },
+      };
     }
     case 'bos': {
       const client = createBosClient(config) as unknown as {
-        sendRequest(method: string, params: Record<string, unknown>): Promise<{ body?: { corsConfiguration?: unknown } }>;
+        sendRequest(
+          method: string,
+          params: Record<string, unknown>,
+        ): Promise<{ body?: { corsConfiguration?: unknown } }>;
       };
       const params = { bucketName: config.bosBucket!, params: { cors: '' } };
-      const result = await client.sendRequest('GET', params)
-        .catch((error: unknown) => { if (isMissingStorageCors(error)) return { body: { corsConfiguration: [] } }; throw error; });
-      return { rules: result.body?.corsConfiguration, write: (rules) => client.sendRequest('PUT', {
-        ...params, params: { ...params.params }, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ corsConfiguration: rules }),
-      }) };
+      const result = await client.sendRequest('GET', params).catch((error: unknown) => {
+        if (isMissingStorageCors(error)) return { body: { corsConfiguration: [] } };
+        throw error;
+      });
+      return {
+        rules: result.body?.corsConfiguration,
+        write: (rules) =>
+          client.sendRequest('PUT', {
+            ...params,
+            params: { ...params.params },
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ corsConfiguration: rules }),
+          }),
+      };
     }
     case 'kodo': {
       const { mac, conf } = createKodoUploader(config);
       const client = new (loadQiniu().rs.BucketManager)(mac, conf);
       const result = await client.getCorsRules(config.kodoBucket!);
       if (!result.ok()) throw new Error('七牛云读取空间 CORS 失败');
-      return { rules: result.data, write: async (rules) => {
-        const updated = await client.putCorsRules(config.kodoBucket!, rules as Parameters<typeof client.putCorsRules>[1]);
-        if (!updated.ok()) throw new Error('七牛云写入空间 CORS 失败');
-      } };
+      return {
+        rules: result.data,
+        write: async (rules) => {
+          const updated = await client.putCorsRules(
+            config.kodoBucket!,
+            rules as Parameters<typeof client.putCorsRules>[1],
+          );
+          if (!updated.ok()) throw new Error('七牛云写入空间 CORS 失败');
+        },
+      };
     }
     case 'azure': {
       const client = createAzureBlobServiceClient(config);
       const options = () => ({ abortSignal: AbortSignal.timeout(12000) });
       const result = await client.getProperties(options());
-      return { rules: result.cors ?? [], write: (rules) => client.setProperties({ cors: rules as unknown as import('@azure/storage-blob').CorsRule[] }, options()) };
+      return {
+        rules: result.cors ?? [],
+        write: (rules) =>
+          client.setProperties({ cors: rules as unknown as import('@azure/storage-blob').CorsRule[] }, options()),
+      };
     }
     default:
       throw new HTTPException(400, { message: `当前存储类型不支持 CORS 设置：${config.provider}` });
@@ -335,7 +430,10 @@ export async function connectSftp(config: FileStorageConfigRow): Promise<SftpCli
   return client;
 }
 
-export async function sftpOperation<T>(config: FileStorageConfigRow, fn: (client: SftpClient) => Promise<T>): Promise<T> {
+export async function sftpOperation<T>(
+  config: FileStorageConfigRow,
+  fn: (client: SftpClient) => Promise<T>,
+): Promise<T> {
   const client = await connectSftp(config);
   try {
     return await fn(client);
@@ -356,7 +454,9 @@ export function uploadContentDisposition({ mimeType, originalName }: UploadObjec
 export function assertObsOk<T>(result: ObsMultipartResult<T>, action: string): T {
   const status = result.CommonMsg?.Status ?? 0;
   if (status >= 300) {
-    throw new Error(`OBS ${action} 失败: ${result.CommonMsg?.Code ?? status} ${result.CommonMsg?.Message ?? ''}`.trim());
+    throw new Error(
+      `OBS ${action} 失败: ${result.CommonMsg?.Code ?? status} ${result.CommonMsg?.Message ?? ''}`.trim(),
+    );
   }
   if (!result.InterfaceResult) throw new Error(`OBS ${action} 失败：未返回结果`);
   return result.InterfaceResult;
@@ -376,7 +476,11 @@ export async function setKodoContentDisposition(config: FileStorageConfigRow, ob
   const date = new Date().toISOString().replace(/[:-]|\.\d{3}/g, '');
   const requestHeaders = { 'Content-Type': contentType, 'X-Qiniu-Date': date };
   const token = qiniu.util.generateAccessTokenV2(mac, url, 'POST', contentType, '', requestHeaders);
-  const response = await httpPost(url, '', { headers: { ...requestHeaders, Authorization: token }, timeout: 15000, httpLog: { level: 'off' } });
+  const response = await httpPost(url, '', {
+    headers: { ...requestHeaders, Authorization: token },
+    timeout: 15000,
+    httpLog: { level: 'off' },
+  });
   await response.raw.body?.cancel();
   if (!response.ok) throw new Error(`七牛云设置文件元数据失败：HTTP ${response.status}`);
 }

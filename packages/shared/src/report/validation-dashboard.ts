@@ -1,7 +1,11 @@
 import * as z from 'zod';
 import { httpUrl, partialForUpdate } from '../core/validation';
 import { isHttpUrlTemplate, isSafeLinkUrlTemplate } from '../core/url';
-import { REPORT_DASHBOARD_LIFECYCLE_STATUSES, REPORT_DASHBOARD_VERSION_SOURCES, REPORT_FILTER_TYPES } from './constants';
+import {
+  REPORT_DASHBOARD_LIFECYCLE_STATUSES,
+  REPORT_DASHBOARD_VERSION_SOURCES,
+  REPORT_FILTER_TYPES,
+} from './constants';
 import { entityStatusSchema } from '../core/api-schemas';
 import { REPORT_SORT_FIELD_RE } from './validation-shared';
 import { reportWidgetTypeSchema } from './validation-datasets';
@@ -26,47 +30,65 @@ export const reportCanvasItemSchema = z.object({
   z: z.number().int().optional(),
 });
 
-export const reportWidgetSchema = z.object({
-  i: z.string().min(1),
-  type: reportWidgetTypeSchema,
-  title: z.string().max(128).default(''),
-  datasetId: z.number().int().positive().nullable().optional(),
-  metricId: z.number().int().positive().nullable().optional(),
-  options: z.record(z.string(), z.unknown()).default({}),
-  paramBindings: z.array(z.object({ filterId: z.string(), param: z.string() })).optional(),
-  interaction: z.object({ enabled: z.boolean().optional(), setFilterId: z.string().optional() }).optional(),
-  drilldown: z.object({
-    enabled: z.boolean().optional(),
-    type: z.enum(['fields', 'dashboard', 'url']).optional(),
-    fields: z.array(z.string()).optional(),
-    targetDashboardId: z.number().int().positive().nullable().optional(),
-    /** 外链下钻模板（`{value}` 占位）：只允许 http(s)，杜绝 javascript: / data: 存储型 XSS */
-    url: z.string().max(2048).refine((value) => value === '' || isHttpUrlTemplate(value), '下钻地址仅支持 http(s) URL').optional(),
-    paramName: z.string().optional(),
-  }).optional(),
-  style: z.object({ background: z.string().optional(), showHeader: z.boolean().optional(), borderless: z.boolean().optional() }).optional(),
-  page: z.number().int().min(1).max(50).optional(),
-}).superRefine((value, ctx) => {
-  // image / iframe 组件的 src 会被直接渲染：iframe 只允许 http(s)，图片额外允许站内路径（`${filter}` 占位先行替换）
-  if ((value.type === 'image' || value.type === 'iframe') && typeof value.options.src === 'string' && value.options.src.trim()) {
-    const src = value.options.src.trim();
-    const ok = value.type === 'iframe' ? isHttpUrlTemplate(src) : isSafeLinkUrlTemplate(src);
-    if (!ok) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ['options', 'src'],
-        message: value.type === 'iframe' ? '网页地址仅支持 http(s) URL' : '图片地址仅支持 http(s) URL 或站内路径',
-      });
+export const reportWidgetSchema = z
+  .object({
+    i: z.string().min(1),
+    type: reportWidgetTypeSchema,
+    title: z.string().max(128).default(''),
+    datasetId: z.number().int().positive().nullable().optional(),
+    metricId: z.number().int().positive().nullable().optional(),
+    options: z.record(z.string(), z.unknown()).default({}),
+    paramBindings: z.array(z.object({ filterId: z.string(), param: z.string() })).optional(),
+    interaction: z.object({ enabled: z.boolean().optional(), setFilterId: z.string().optional() }).optional(),
+    drilldown: z
+      .object({
+        enabled: z.boolean().optional(),
+        type: z.enum(['fields', 'dashboard', 'url']).optional(),
+        fields: z.array(z.string()).optional(),
+        targetDashboardId: z.number().int().positive().nullable().optional(),
+        /** 外链下钻模板（`{value}` 占位）：只允许 http(s)，杜绝 javascript: / data: 存储型 XSS */
+        url: z
+          .string()
+          .max(2048)
+          .refine((value) => value === '' || isHttpUrlTemplate(value), '下钻地址仅支持 http(s) URL')
+          .optional(),
+        paramName: z.string().optional(),
+      })
+      .optional(),
+    style: z
+      .object({
+        background: z.string().optional(),
+        showHeader: z.boolean().optional(),
+        borderless: z.boolean().optional(),
+      })
+      .optional(),
+    page: z.number().int().min(1).max(50).optional(),
+  })
+  .superRefine((value, ctx) => {
+    // image / iframe 组件的 src 会被直接渲染：iframe 只允许 http(s)，图片额外允许站内路径（`${filter}` 占位先行替换）
+    if (
+      (value.type === 'image' || value.type === 'iframe') &&
+      typeof value.options.src === 'string' &&
+      value.options.src.trim()
+    ) {
+      const src = value.options.src.trim();
+      const ok = value.type === 'iframe' ? isHttpUrlTemplate(src) : isSafeLinkUrlTemplate(src);
+      if (!ok) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['options', 'src'],
+          message: value.type === 'iframe' ? '网页地址仅支持 http(s) URL' : '图片地址仅支持 http(s) URL 或站内路径',
+        });
+      }
     }
-  }
-  if (!value.metricId) return;
-  if (value.datasetId) {
-    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['datasetId'], message: '指标组件不能同时绑定数据集' });
-  }
-  if (!['kpi', 'gauge', 'flipper', 'liquid'].includes(value.type)) {
-    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['metricId'], message: '当前组件类型不支持指标数据源' });
-  }
-});
+    if (!value.metricId) return;
+    if (value.datasetId) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['datasetId'], message: '指标组件不能同时绑定数据集' });
+    }
+    if (!['kpi', 'gauge', 'flipper', 'liquid'].includes(value.type)) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['metricId'], message: '当前组件类型不支持指标数据源' });
+    }
+  });
 
 export const reportFilterTypeSchema = z.enum(REPORT_FILTER_TYPES);
 
@@ -75,13 +97,15 @@ export const reportFilterSchema = z.object({
   label: z.string().max(64),
   type: reportFilterTypeSchema,
   defaultValue: z.unknown().optional(),
-  optionSource: z.object({
-    kind: z.enum(['static', 'dataset']),
-    options: z.array(z.object({ value: z.string(), label: z.string() })).optional(),
-    datasetId: z.number().int().positive().nullable().optional(),
-    valueField: z.string().optional(),
-    labelField: z.string().optional(),
-  }).optional(),
+  optionSource: z
+    .object({
+      kind: z.enum(['static', 'dataset']),
+      options: z.array(z.object({ value: z.string(), label: z.string() })).optional(),
+      datasetId: z.number().int().positive().nullable().optional(),
+      valueField: z.string().optional(),
+      labelField: z.string().optional(),
+    })
+    .optional(),
   width: z.number().int().min(1).max(24).optional(),
 });
 
@@ -99,28 +123,41 @@ export const reportDashboardConfigSchema = z.object({
   screen: z.boolean().optional(),
   screenConfig: reportScreenConfigSchema.optional(),
   refreshInterval: z.number().int().min(0).optional(),
-  carousel: z.object({
-    enabled: z.boolean().optional(),
-    pageCount: z.number().int().min(1).max(50).optional(),
-    intervalSec: z.number().int().min(0).max(3600).optional(),
-    showDots: z.boolean().optional(),
-  }).optional(),
-  embed: z.object({
-    allowedOrigins: z.array(httpUrl().max(2048).refine((value) => {
-      try {
-        const url = new URL(value);
-        return (url.protocol === 'http:' || url.protocol === 'https:')
-          && !url.username
-          && !url.password
-          && !url.search
-          && !url.hash
-          && (url.pathname === '' || url.pathname === '/');
-      } catch {
-        return false;
-      }
-    }, '必须是精确的 http(s) Origin')).max(50).optional(),
-    readOnly: z.boolean().optional(),
-  }).optional(),
+  carousel: z
+    .object({
+      enabled: z.boolean().optional(),
+      pageCount: z.number().int().min(1).max(50).optional(),
+      intervalSec: z.number().int().min(0).max(3600).optional(),
+      showDots: z.boolean().optional(),
+    })
+    .optional(),
+  embed: z
+    .object({
+      allowedOrigins: z
+        .array(
+          httpUrl()
+            .max(2048)
+            .refine((value) => {
+              try {
+                const url = new URL(value);
+                return (
+                  (url.protocol === 'http:' || url.protocol === 'https:') &&
+                  !url.username &&
+                  !url.password &&
+                  !url.search &&
+                  !url.hash &&
+                  (url.pathname === '' || url.pathname === '/')
+                );
+              } catch {
+                return false;
+              }
+            }, '必须是精确的 http(s) Origin'),
+        )
+        .max(50)
+        .optional(),
+      readOnly: z.boolean().optional(),
+    })
+    .optional(),
 });
 
 export const reportDashboardLifecycleStatusSchema = z.enum(REPORT_DASHBOARD_LIFECYCLE_STATUSES);
@@ -173,23 +210,29 @@ export const reportDashboardLifecycleActionSchema = z.object({
 export type ReportDashboardLifecycleActionInput = z.input<typeof reportDashboardLifecycleActionSchema>;
 
 // ─── 取数（带参数）──────────────────────────────────────────────────────────
-export const reportDatasetQuerySchema = z.object({
-  limit: z.number().int().min(1).max(5000).optional(),
-  page: z.number().int().min(1).optional(),
-  pageSize: z.number().int().min(1).max(500).optional(),
-  sortField: z.string().regex(REPORT_SORT_FIELD_RE, '排序字段格式不正确').optional(),
-  sortOrder: z.enum(['asc', 'desc']).optional(),
-  timeoutMs: z.number().int().min(100).max(300_000).optional(),
-  maxRows: z.number().int().positive().max(1_000_000).optional(),
-  maxBytes: z.number().int().positive().max(1_073_741_824).optional(),
-  concurrencyKey: z.string().min(1).max(128).optional(),
-  quotaKey: z.string().min(1).max(128).optional(),
-}).superRefine((value, ctx) => {
-  const hasPaging = value.page !== undefined || value.pageSize !== undefined;
-  if (hasPaging && (value.page === undefined || value.pageSize === undefined)) {
-    ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'page 与 pageSize 需同时提供', path: [value.page === undefined ? 'page' : 'pageSize'] });
-  }
-});
+export const reportDatasetQuerySchema = z
+  .object({
+    limit: z.number().int().min(1).max(5000).optional(),
+    page: z.number().int().min(1).optional(),
+    pageSize: z.number().int().min(1).max(500).optional(),
+    sortField: z.string().regex(REPORT_SORT_FIELD_RE, '排序字段格式不正确').optional(),
+    sortOrder: z.enum(['asc', 'desc']).optional(),
+    timeoutMs: z.number().int().min(100).max(300_000).optional(),
+    maxRows: z.number().int().positive().max(1_000_000).optional(),
+    maxBytes: z.number().int().positive().max(1_073_741_824).optional(),
+    concurrencyKey: z.string().min(1).max(128).optional(),
+    quotaKey: z.string().min(1).max(128).optional(),
+  })
+  .superRefine((value, ctx) => {
+    const hasPaging = value.page !== undefined || value.pageSize !== undefined;
+    if (hasPaging && (value.page === undefined || value.pageSize === undefined)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'page 与 pageSize 需同时提供',
+        path: [value.page === undefined ? 'page' : 'pageSize'],
+      });
+    }
+  });
 
 export const reportDatasetDataBodySchema = reportDatasetQuerySchema.extend({
   params: z.record(z.string(), z.unknown()).optional(),

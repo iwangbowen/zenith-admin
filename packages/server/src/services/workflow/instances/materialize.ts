@@ -21,12 +21,19 @@ import { executeWorkflow, type RuntimeTrigger } from '../runtime/execute';
 import { expandRuntimeTasks, type ExpandedTaskRows } from '../runtime/expand-tasks';
 import { insertMaterializedTasks } from './materialize-tasks';
 
-type ExpandTasksContext = { instanceId: number; definitionId?: number; initiatorId: number; tenantId: number | null; executor: DbExecutor; formData?: Record<string, unknown>; settings?: WorkflowFlowData['settings']; selectedNextApprovers?: Record<string, number[]>; flowData?: WorkflowFlowData };
+type ExpandTasksContext = {
+  instanceId: number;
+  definitionId?: number;
+  initiatorId: number;
+  tenantId: number | null;
+  executor: DbExecutor;
+  formData?: Record<string, unknown>;
+  settings?: WorkflowFlowData['settings'];
+  selectedNextApprovers?: Record<string, number[]>;
+  flowData?: WorkflowFlowData;
+};
 
-async function expandTasksToRows(
-  tasks: TaskAction[],
-  ctx: ExpandTasksContext,
-): Promise<ExpandedTaskRows> {
+async function expandTasksToRows(tasks: TaskAction[], ctx: ExpandTasksContext): Promise<ExpandedTaskRows> {
   // 本次物化内所有节点共享一棵惰性部门树：不涉及部门的节点不触发查询，
   // 涉及的多个节点也只拉取一次部门表
   const deptTree = createDeptTree(ctx.executor, ctx.tenantId);
@@ -44,16 +51,28 @@ async function expandTasksToRows(
     }
     return cachedDefinitionId;
   };
-  const applyDelegations = async (userIds: number[]): Promise<Array<{ assigneeId: number; delegatedFromId: number | null; delegationMode: 'full' | 'suggest' | null }>> => {
+  const applyDelegations = async (
+    userIds: number[],
+  ): Promise<
+    Array<{ assigneeId: number; delegatedFromId: number | null; delegationMode: 'full' | 'suggest' | null }>
+  > => {
     const definitionId = await resolveDefinitionId();
-    const result: Array<{ assigneeId: number; delegatedFromId: number | null; delegationMode: 'full' | 'suggest' | null }> = [];
+    const result: Array<{
+      assigneeId: number;
+      delegatedFromId: number | null;
+      delegationMode: 'full' | 'suggest' | null;
+    }> = [];
     const seen = new Set<number>();
     for (const uid of userIds) {
       const delegate = definitionId ? await resolveActiveDelegate(ctx.executor, uid, definitionId) : null;
       const finalId = delegate?.delegateId ?? uid;
       if (seen.has(finalId)) continue;
       seen.add(finalId);
-      result.push({ assigneeId: finalId, delegatedFromId: delegate ? uid : null, delegationMode: delegate?.mode ?? null });
+      result.push({
+        assigneeId: finalId,
+        delegatedFromId: delegate ? uid : null,
+        delegationMode: delegate?.mode ?? null,
+      });
     }
     return result;
   };
@@ -70,17 +89,33 @@ async function expandTasksToRows(
         subjectRefs: [{ type: 'workflow.instance', key: String(ctx.instanceId), role: 'primary' }],
         link: `/workflow/applications?instanceId=${ctx.instanceId}`,
       });
-    } catch { /* 通知失败不影响流转 */ }
+    } catch {
+      /* 通知失败不影响流转 */
+    }
   };
 
   return expandRuntimeTasks(tasks, {
-    instanceId: ctx.instanceId, initiatorId: ctx.initiatorId, flowData: ctx.flowData,
+    instanceId: ctx.instanceId,
+    initiatorId: ctx.initiatorId,
+    flowData: ctx.flowData,
     ports: {
-      resolve: config => resolveAssigneeIds(config, { initiatorId: ctx.initiatorId, tenantId: ctx.tenantId, executor: ctx.executor, formData: ctx.formData, instanceId: ctx.instanceId, selectedNextApprovers: ctx.selectedNextApprovers?.[config.key], deptTree }),
+      resolve: (config) =>
+        resolveAssigneeIds(config, {
+          initiatorId: ctx.initiatorId,
+          tenantId: ctx.tenantId,
+          executor: ctx.executor,
+          formData: ctx.formData,
+          instanceId: ctx.instanceId,
+          selectedNextApprovers: ctx.selectedNextApprovers?.[config.key],
+          deptTree,
+        }),
       admin: () => resolveAdminUserId(ctx.tenantId, ctx.executor),
       applyPolicy: (task, ids) => applyAssigneeRuntimeStrategies(task, ids, ctx),
-      delegate: applyDelegations, notifyException: notifyNodeException,
-      now: () => new Date(), random: Math.random, callbackId: () => randomBytes(16).toString('hex'),
+      delegate: applyDelegations,
+      notifyException: notifyNodeException,
+      now: () => new Date(),
+      random: Math.random,
+      callbackId: () => randomBytes(16).toString('hex'),
     },
   });
 }
@@ -92,26 +127,45 @@ async function expandTasksToRows(
  * 历史轮（重入前）的 approved 同样不参与，与 checkNodeCompletion 口径一致。
  */
 async function getCompletedNodeKeys(exec: DbExecutor, instanceId: number): Promise<Set<string>> {
- const rows = await exec.select().from(workflowNodeActivations).where(eq(workflowNodeActivations.instanceId, instanceId)).orderBy(workflowNodeActivations.createdAt);
- const latest = new Map<string, typeof rows[number]>();
- for (const row of rows) latest.set(row.nodeKey, row);
- return new Set(['start', ...[...latest.values()].filter((row) => row.status === 'approved').map((row) => row.nodeKey)]);
+  const rows = await exec
+    .select()
+    .from(workflowNodeActivations)
+    .where(eq(workflowNodeActivations.instanceId, instanceId))
+    .orderBy(workflowNodeActivations.createdAt);
+  const latest = new Map<string, (typeof rows)[number]>();
+  for (const row of rows) latest.set(row.nodeKey, row);
+  return new Set([
+    'start',
+    ...[...latest.values()].filter((row) => row.status === 'approved').map((row) => row.nodeKey),
+  ]);
 }
 
 type WorkflowTokenSnapshot = { id: number; nodeKey: string; branchPath: BranchPath; scopeKey: string | null };
 
 /** 读取实例当前全部 active token（含 parked join token） */
 export async function loadLiveTokens(exec: DbExecutor, instanceId: number): Promise<WorkflowTokenSnapshot[]> {
-  const rows = await exec.select({ id: workflowTokens.id, nodeKey: workflowTokens.nodeKey, branchPath: workflowTokens.branchPath, scopeKey: workflowTokens.scopeKey })
+  const rows = await exec
+    .select({
+      id: workflowTokens.id,
+      nodeKey: workflowTokens.nodeKey,
+      branchPath: workflowTokens.branchPath,
+      scopeKey: workflowTokens.scopeKey,
+    })
     .from(workflowTokens)
     .where(and(eq(workflowTokens.instanceId, instanceId), eq(workflowTokens.status, 'active')));
-  return rows.map((r) => ({ id: r.id, nodeKey: r.nodeKey, branchPath: (r.branchPath ?? []) as BranchPath, scopeKey: r.scopeKey }));
+  return rows.map((r) => ({
+    id: r.id,
+    nodeKey: r.nodeKey,
+    branchPath: (r.branchPath ?? []) as BranchPath,
+    scopeKey: r.scopeKey,
+  }));
 }
 
 /** 终止实例所有 active token（驳回 / 取消 / 撤销 / 强制跳转前清场） */
 export async function killInstanceTokens(exec: DbExecutor, instanceId: number): Promise<void> {
- await cancelApprovalActivations(exec, instanceId);
-  await exec.update(workflowTokens)
+  await cancelApprovalActivations(exec, instanceId);
+  await exec
+    .update(workflowTokens)
     .set({ status: 'dead', consumedAt: new Date() })
     .where(and(eq(workflowTokens.instanceId, instanceId), eq(workflowTokens.status, 'active')));
 }
@@ -123,13 +177,20 @@ export async function killInstanceTokens(exec: DbExecutor, instanceId: number): 
  */
 async function resolvePendingDecisions(
   exec: DbExecutor,
-  ctx: { instanceId: number; flowData: WorkflowFlowData; formData: Record<string, unknown>; starter?: WorkflowStarterContext; tenantId?: number | null },
+  ctx: {
+    instanceId: number;
+    flowData: WorkflowFlowData;
+    formData: Record<string, unknown>;
+    starter?: WorkflowStarterContext;
+    tenantId?: number | null;
+  },
   pending: PendingDecision[],
 ): Promise<AdvanceTrigger[]> {
   if (pending.length === 0) return [];
   const triggers: AdvanceTrigger[] = [];
   for (const item of pending) {
-    const [existing] = await exec.select({ outputs: workflowDecisionExecutions.outputs })
+    const [existing] = await exec
+      .select({ outputs: workflowDecisionExecutions.outputs })
       .from(workflowDecisionExecutions)
       .where(eq(workflowDecisionExecutions.decisionId, item.decisionId))
       .limit(1);
@@ -164,12 +225,18 @@ async function resolvePendingDecisions(
     }
     Object.assign(ctx.formData, outputs);
     triggers.push({
-      type: 'resumeDecision', decisionId: item.decisionId, nodeKey: item.nodeKey,
-      branchPath: item.branchPath, parentTokenId: item.parentTokenId,
+      type: 'resumeDecision',
+      decisionId: item.decisionId,
+      nodeKey: item.nodeKey,
+      branchPath: item.branchPath,
+      parentTokenId: item.parentTokenId,
     });
   }
   if (triggers.length > 0) {
-    await exec.update(workflowInstances).set({ formData: ctx.formData }).where(eq(workflowInstances.id, ctx.instanceId));
+    await exec
+      .update(workflowInstances)
+      .set({ formData: ctx.formData })
+      .where(eq(workflowInstances.id, ctx.instanceId));
   }
   return triggers;
 }
@@ -184,8 +251,26 @@ export type MaterializeTrigger = RuntimeTrigger;
  */
 export async function advanceAndMaterialize(
   trigger: MaterializeTrigger,
-  ctx: { instanceId: number; definitionId?: number; initiatorId: number; executor: DbExecutor; flowData: WorkflowFlowData; formData: Record<string, unknown>; settings?: WorkflowFlowData['settings']; selectedNextApprovers?: Record<string, number[]>; starter?: WorkflowStarterContext; tenantId?: number | null; scopeKey?: string | null; emptyInstance?: boolean },
-): Promise<{ createdTasks: typeof workflowTasks.$inferSelect[]; finished: boolean; rejected: boolean; currentNodeKeys: string[] }> {
+  ctx: {
+    instanceId: number;
+    definitionId?: number;
+    initiatorId: number;
+    executor: DbExecutor;
+    flowData: WorkflowFlowData;
+    formData: Record<string, unknown>;
+    settings?: WorkflowFlowData['settings'];
+    selectedNextApprovers?: Record<string, number[]>;
+    starter?: WorkflowStarterContext;
+    tenantId?: number | null;
+    scopeKey?: string | null;
+    emptyInstance?: boolean;
+  },
+): Promise<{
+  createdTasks: (typeof workflowTasks.$inferSelect)[];
+  finished: boolean;
+  rejected: boolean;
+  currentNodeKeys: string[];
+}> {
   const exec = ctx.executor;
   const fresh = trigger.kind === 'seed' && ctx.emptyInstance;
   let loadInitialTokens = !!fresh;
@@ -201,28 +286,49 @@ export async function advanceAndMaterialize(
       loadInitialCompletedKeys = false;
       return new Set(['start']);
     },
-    completeToken: async tokenId => {
-      await exec.update(workflowNodeActivations).set({ status: 'approved', settledAt: new Date() }).where(eq(workflowNodeActivations.tokenId, tokenId));
+    completeToken: async (tokenId) => {
+      await exec
+        .update(workflowNodeActivations)
+        .set({ status: 'approved', settledAt: new Date() })
+        .where(eq(workflowNodeActivations.tokenId, tokenId));
     },
-    consumeTokens: async ids => {
-      await exec.update(workflowTokens).set({ status: 'consumed', consumedAt: new Date() }).where(and(eq(workflowTokens.instanceId, ctx.instanceId), inArray(workflowTokens.id, ids), optionalExactTenantCondition(workflowTokens.tenantId, ctx.tenantId)));
+    consumeTokens: async (ids) => {
+      await exec
+        .update(workflowTokens)
+        .set({ status: 'consumed', consumedAt: new Date() })
+        .where(
+          and(
+            eq(workflowTokens.instanceId, ctx.instanceId),
+            inArray(workflowTokens.id, ids),
+            optionalExactTenantCondition(workflowTokens.tenantId, ctx.tenantId),
+          ),
+        );
     },
-    createTokens: async specs => {
-      const rows = await exec.insert(workflowTokens).values(specs.map(spec => ({
-        instanceId: ctx.instanceId, nodeKey: spec.nodeKey, status: 'active' as const, branchPath: spec.branchPath,
-        parentTokenId: spec.parentTokenId, scopeKey: ctx.scopeKey ?? null, tenantId: ctx.tenantId ?? null,
-      }))).returning({ id: workflowTokens.id, nodeKey: workflowTokens.nodeKey });
+    createTokens: async (specs) => {
+      const rows = await exec
+        .insert(workflowTokens)
+        .values(
+          specs.map((spec) => ({
+            instanceId: ctx.instanceId,
+            nodeKey: spec.nodeKey,
+            status: 'active' as const,
+            branchPath: spec.branchPath,
+            parentTokenId: spec.parentTokenId,
+            scopeKey: ctx.scopeKey ?? null,
+            tenantId: ctx.tenantId ?? null,
+          })),
+        )
+        .returning({ id: workflowTokens.id, nodeKey: workflowTokens.nodeKey });
       return rows.sort((a, b) => a.id - b.id);
     },
-    expand: tasks => expandTasksToRows(tasks, { ...ctx, tenantId: ctx.tenantId ?? null }),
+    expand: (tasks) => expandTasksToRows(tasks, { ...ctx, tenantId: ctx.tenantId ?? null }),
     materialize: (taskRows, tokens) => insertMaterializedTasks(ctx, taskRows, tokens),
-    resolveDecisions: pending => resolvePendingDecisions(exec, ctx, pending),
-    reject: async createdTasks => {
-      const orphanIds = createdTasks
-        .filter((t) => t.status === 'pending' || t.status === 'waiting')
-        .map((t) => t.id);
+    resolveDecisions: (pending) => resolvePendingDecisions(exec, ctx, pending),
+    reject: async (createdTasks) => {
+      const orphanIds = createdTasks.filter((t) => t.status === 'pending' || t.status === 'waiting').map((t) => t.id);
       if (orphanIds.length > 0) {
-        await exec.update(workflowTasks)
+        await exec
+          .update(workflowTasks)
           .set({ status: 'skipped', actionAt: new Date(), comment: '[自动拒绝] 流程被自动拒绝终止，本待办作废' })
           .where(inArray(workflowTasks.id, orphanIds));
       }
@@ -234,8 +340,29 @@ export async function advanceAndMaterialize(
 }
 
 /** 调用方传入已授权并锁定的实例；完成判定只使用对应 token 的显式进入身份。 */
-export async function checkNodeCompletion(tx: DbTransaction, inst: typeof workflowInstances.$inferSelect, nodeKey: string, flowData?: WorkflowFlowData, activationId?: string): Promise<{ completed: boolean; failed: boolean; method: WorkflowResolvedApproveMethod | null }> {
- const id = activationId ?? (await tx.select({ id: workflowNodeActivations.id }).from(workflowNodeActivations).innerJoin(workflowTokens, eq(workflowNodeActivations.tokenId, workflowTokens.id)).where(and(eq(workflowNodeActivations.instanceId, inst.id), eq(workflowNodeActivations.nodeKey, nodeKey), eq(workflowTokens.status, 'active'))).limit(1))[0]?.id;
- if (!id) throw new HTTPException(409, { message: '节点缺少显式激活轮次' });
- return reconcileApprovalActivation(tx, inst, id, { userId: 0, name: 'system:approval' }, flowData);
+export async function checkNodeCompletion(
+  tx: DbTransaction,
+  inst: typeof workflowInstances.$inferSelect,
+  nodeKey: string,
+  flowData?: WorkflowFlowData,
+  activationId?: string,
+): Promise<{ completed: boolean; failed: boolean; method: WorkflowResolvedApproveMethod | null }> {
+  const id =
+    activationId ??
+    (
+      await tx
+        .select({ id: workflowNodeActivations.id })
+        .from(workflowNodeActivations)
+        .innerJoin(workflowTokens, eq(workflowNodeActivations.tokenId, workflowTokens.id))
+        .where(
+          and(
+            eq(workflowNodeActivations.instanceId, inst.id),
+            eq(workflowNodeActivations.nodeKey, nodeKey),
+            eq(workflowTokens.status, 'active'),
+          ),
+        )
+        .limit(1)
+    )[0]?.id;
+  if (!id) throw new HTTPException(409, { message: '节点缺少显式激活轮次' });
+  return reconcileApprovalActivation(tx, inst, id, { userId: 0, name: 'system:approval' }, flowData);
 }

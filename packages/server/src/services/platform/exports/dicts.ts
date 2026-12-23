@@ -28,5 +28,6 @@ export const dictsExportDefinition = defineExport({
   columns,
   prepareQuery: async (query) => dictListQuery.omit({ page: true, pageSize: true }).parse(query),
   countRows: async (query) => db.$count(dicts, buildDictsWhere(query)),
-  streamRows: async (query) => db.select().from(dicts).where(buildDictsWhere(query)).orderBy(desc(dicts.createdAt), desc(dicts.id)),
+  streamRows: async (query) =>
+    db.select().from(dicts).where(buildDictsWhere(query)).orderBy(desc(dicts.createdAt), desc(dicts.id)),
 });

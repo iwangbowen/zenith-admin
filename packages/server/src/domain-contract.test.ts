@@ -31,14 +31,28 @@ describe.each(domains)('%s domain contract', (domain) => {
     expect(built.domain.name).toBe(domain);
     expect(built.operations.length).toBeGreaterThan(0);
     const declared = new Set(contracts.get(domain)!.map((op) => `${op.method.toUpperCase()} ${op.fullPath}`));
-    const jsonOperations = built.operations.filter((operation) => operation.operation.responses?.['200']?.content?.['application/json']);
-    expect(jsonOperations.filter((operation) => !declared.has(operation.id) && !PROTOCOL_OPERATIONS.has(operation.id)).map((operation) => operation.id)).toEqual([]);
+    const jsonOperations = built.operations.filter(
+      (operation) => operation.operation.responses?.['200']?.content?.['application/json'],
+    );
+    expect(
+      jsonOperations
+        .filter((operation) => !declared.has(operation.id) && !PROTOCOL_OPERATIONS.has(operation.id))
+        .map((operation) => operation.id),
+    ).toEqual([]);
   });
 
   it('preserves the complete method/path inventory for this domain', async () => {
-    const paths = [...new Set(apps.get(domain)!.routes.filter((route) => route.method !== 'ALL')
-      .map((route) => `${route.method} ${route.path}`))].sort();
-    await expect(`${JSON.stringify(paths, null, 2)}\n`).toMatchFileSnapshot(fileURLToPath(new URL(`./__snapshots__/domains/${domain}.json`, import.meta.url)));
+    const paths = [
+      ...new Set(
+        apps
+          .get(domain)!
+          .routes.filter((route) => route.method !== 'ALL')
+          .map((route) => `${route.method} ${route.path}`),
+      ),
+    ].sort();
+    await expect(`${JSON.stringify(paths, null, 2)}\n`).toMatchFileSnapshot(
+      fileURLToPath(new URL(`./__snapshots__/domains/${domain}.json`, import.meta.url)),
+    );
   });
 
   it('enforces authentication before request validation for every declared operation', async () => {
@@ -72,7 +86,8 @@ describe.each(domains)('%s domain contract', (domain) => {
 
   it('does not inject creation defaults into partial updates', () => {
     const built = apps.get(domain)!;
-    const violations = built.operations.filter((op) => ['put', 'patch'].includes(op.method) && !FULL_REPLACE_OPERATIONS.has(op.id))
+    const violations = built.operations
+      .filter((op) => ['put', 'patch'].includes(op.method) && !FULL_REPLACE_OPERATIONS.has(op.id))
       .flatMap((op) => listDefaultedBodyProperties(built.doc, op).map((field) => `${op.id}: ${field}`));
     expect(violations).toEqual([]);
   });
@@ -80,9 +95,17 @@ describe.each(domains)('%s domain contract', (domain) => {
   it('does not shadow static paths with previously registered parameter routes', () => {
     const built = apps.get(domain)!;
     const escape = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const patterns = built.routes.filter((route) => route.method !== 'ALL').map((route) => ({
-      ...route, pattern: new RegExp(`^${route.path.split('/').map((part) => part.startsWith(':') ? '[^/]+' : escape(part)).join('/')}$`),
-    }));
+    const patterns = built.routes
+      .filter((route) => route.method !== 'ALL')
+      .map((route) => ({
+        ...route,
+        pattern: new RegExp(
+          `^${route.path
+            .split('/')
+            .map((part) => (part.startsWith(':') ? '[^/]+' : escape(part)))
+            .join('/')}$`,
+        ),
+      }));
     const violations: string[] = [];
     for (const op of built.operations) {
       const path = op.path.replace(/\{([^}]+)\}/g, ':$1');

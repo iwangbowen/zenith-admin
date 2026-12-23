@@ -22,14 +22,16 @@ export function useFilePreview() {
     if (!asset || !canPreviewFile(asset.mimeType, asset.name)) return;
     // xlsx 历史消息无 fileId，退化为下载避免报错
     if (isSpreadsheetFile(resolveFileMimeType(asset.mimeType, asset.name)) && !asset.fileId) {
-      void fetchManagedFileBlob(msg.content).then((blob) => {
-        const objectUrl = globalThis.URL.createObjectURL(blob);
-        const link = document.createElement('a');
-        link.href = objectUrl;
-        link.download = asset.name ?? '文件.xlsx';
-        link.click();
-        globalThis.setTimeout(() => globalThis.URL.revokeObjectURL(objectUrl), 60_000);
-      }).catch(() => Toast.error('文件下载失败'));
+      void fetchManagedFileBlob(msg.content)
+        .then((blob) => {
+          const objectUrl = globalThis.URL.createObjectURL(blob);
+          const link = document.createElement('a');
+          link.href = objectUrl;
+          link.download = asset.name ?? '文件.xlsx';
+          link.click();
+          globalThis.setTimeout(() => globalThis.URL.revokeObjectURL(objectUrl), 60_000);
+        })
+        .catch(() => Toast.error('文件下载失败'));
       return;
     }
     setFilePreview({

@@ -4,7 +4,13 @@ import { reportPublicContract } from '@zenith/shared/report';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
 import { lazyService } from '../../lib/lazy-service';
-const { createPublicAccessSession, resolveEmbedDashboard, resolveEmbedData, resolvePublicDashboard, resolvePublicData } = lazyService(() => import('../../services/report/report-ops.service'));
+const {
+  createPublicAccessSession,
+  resolveEmbedDashboard,
+  resolveEmbedData,
+  resolvePublicDashboard,
+  resolvePublicData,
+} = lazyService(() => import('../../services/report/report-ops.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 
@@ -34,12 +40,12 @@ const dataRoute = defineContractRoute(reportPublicContract.dashboardData, {
     const session = c.req.header('session');
     if (!session) throw new HTTPException(401, { message: '缺少公开访问会话' });
     const body = c.req.valid('json');
-    return c.json(okBody(await resolvePublicData(
-      token,
-      session,
-      (body.filters ?? {}) as Record<string, unknown>,
-      body.widgetQueries,
-    )), 200);
+    return c.json(
+      okBody(
+        await resolvePublicData(token, session, (body.filters ?? {}) as Record<string, unknown>, body.widgetQueries),
+      ),
+      200,
+    );
   },
 });
 
@@ -53,11 +59,10 @@ const embedDataRoute = defineContractRoute(reportPublicContract.embedData, {
   handler: async (c) => {
     const { token } = c.req.valid('param');
     const body = c.req.valid('json');
-    return c.json(okBody(await resolveEmbedData(
-      token,
-      (body.filters ?? {}) as Record<string, unknown>,
-      body.widgetQueries,
-    )), 200);
+    return c.json(
+      okBody(await resolveEmbedData(token, (body.filters ?? {}) as Record<string, unknown>, body.widgetQueries)),
+      200,
+    );
   },
 });
 

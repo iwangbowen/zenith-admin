@@ -36,10 +36,10 @@ const resultRoute = defineContractRoute(mpBroadcastContract.result, {
   handler: async (c) => c.json(okBody(await getMpBroadcastResult(c.req.valid('param').id)), 200),
 });
 
-mountCrud(mpBroadcastsRouter, mpBroadcastContract,
-  mpBroadcastService,
-  { messages: { create: '已创建群发草稿' } },
-  [sendRoute, previewRoute, resultRoute],
-);
+mountCrud(mpBroadcastsRouter, mpBroadcastContract, mpBroadcastService, { messages: { create: '已创建群发草稿' } }, [
+  sendRoute,
+  previewRoute,
+  resultRoute,
+]);
 
 export default mpBroadcastsRouter;

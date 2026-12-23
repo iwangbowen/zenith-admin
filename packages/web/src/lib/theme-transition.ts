@@ -8,7 +8,9 @@ let lastPointer: { x: number; y: number; time: number } | null = null;
 if (typeof window !== 'undefined') {
   window.addEventListener(
     'pointerdown',
-    (e) => { lastPointer = { x: e.clientX, y: e.clientY, time: Date.now() }; },
+    (e) => {
+      lastPointer = { x: e.clientX, y: e.clientY, time: Date.now() };
+    },
     { capture: true, passive: true },
   );
 }
@@ -32,16 +34,17 @@ function getKeyframes(animation: Exclude<ThemeTransitionAnimation, 'none'>): Pro
       const recent = lastPointer && Date.now() - lastPointer.time < 3000 ? lastPointer : null;
       const x = recent?.x ?? window.innerWidth / 2;
       const y = recent?.y ?? window.innerHeight / 2;
-      const radius = Math.hypot(
-        Math.max(x, window.innerWidth - x),
-        Math.max(y, window.innerHeight - y),
-      );
+      const radius = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y));
       return { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${radius}px at ${x}px ${y}px)`] };
     }
   }
 }
 
-export function withThemeTransition(animation: ThemeTransitionAnimation, applyChange: () => void, onFinished: () => void) {
+export function withThemeTransition(
+  animation: ThemeTransitionAnimation,
+  applyChange: () => void,
+  onFinished: () => void,
+) {
   const root = document.documentElement;
   activeTransition?.skipTransition();
   activeTransition = undefined;
@@ -69,14 +72,18 @@ export function withThemeTransition(animation: ThemeTransitionAnimation, applyCh
   });
   activeTransition = transition;
 
-  void transition.ready.then(() => {
-    if (activeTransition !== transition) return;
-    root.animate(keyframes, {
-      duration: 420,
-      easing: 'cubic-bezier(0.32, 0.72, 0, 1)',
-      pseudoElement: '::view-transition-new(root)',
+  void transition.ready
+    .then(() => {
+      if (activeTransition !== transition) return;
+      root.animate(keyframes, {
+        duration: 420,
+        easing: 'cubic-bezier(0.32, 0.72, 0, 1)',
+        pseudoElement: '::view-transition-new(root)',
+      });
+    })
+    .catch(() => {
+      /* 快照失败时忽略动画，主题变更继续生效。 */
     });
-  }).catch(() => { /* 快照失败时忽略动画，主题变更继续生效。 */ });
 
   const release = () => {
     if (activeTransition !== transition) return;

@@ -31,19 +31,19 @@ export function registerBroadcastTaskHandlers(): void {
         return { skipped: true, reason: `活动状态为 ${campaign.status}` };
       }
       if (campaign.status === 'failed') {
-        await db.update(broadcastCampaigns)
-          .set({ status: 'sending' })
-          .where(eq(broadcastCampaigns.id, campaignId));
+        await db.update(broadcastCampaigns).set({ status: 'sending' }).where(eq(broadcastCampaigns.id, campaignId));
       }
 
       // 受众快照:重试/断点恢复时重算;dedupeKey 保证已入队批次不会重复
       const recipients = await resolveBroadcastAudience(campaign);
-      await db.update(broadcastCampaigns)
+      await db
+        .update(broadcastCampaigns)
         .set({ totalRecipients: recipients.length })
         .where(eq(broadcastCampaigns.id, campaignId));
 
       if (recipients.length === 0) {
-        await db.update(broadcastCampaigns)
+        await db
+          .update(broadcastCampaigns)
           .set({ status: 'sent', enqueuedCount: 0, sentAt: new Date() })
           .where(eq(broadcastCampaigns.id, campaignId));
         return { totalRecipients: 0, batches: 0 };
@@ -65,7 +65,8 @@ export function registerBroadcastTaskHandlers(): void {
           });
 
           const enqueued = Math.min((batch + 1) * BATCH_SIZE, recipients.length);
-          await db.update(broadcastCampaigns)
+          await db
+            .update(broadcastCampaigns)
             .set({ enqueuedCount: enqueued })
             .where(eq(broadcastCampaigns.id, campaignId));
 
@@ -76,7 +77,8 @@ export function registerBroadcastTaskHandlers(): void {
             checkpoint: { batch: batch + 1 },
           });
           if (cancelRequested) {
-            await db.update(broadcastCampaigns)
+            await db
+              .update(broadcastCampaigns)
               .set({ status: 'cancelled' })
               .where(eq(broadcastCampaigns.id, campaignId));
             return { cancelled: true, enqueued };
@@ -84,13 +86,12 @@ export function registerBroadcastTaskHandlers(): void {
         }
       } catch (err) {
         // 标记失败供列表呈现;自动重试入场时会翻回 sending 从断点继续
-        await db.update(broadcastCampaigns)
-          .set({ status: 'failed' })
-          .where(eq(broadcastCampaigns.id, campaignId));
+        await db.update(broadcastCampaigns).set({ status: 'failed' }).where(eq(broadcastCampaigns.id, campaignId));
         throw err;
       }
 
-      await db.update(broadcastCampaigns)
+      await db
+        .update(broadcastCampaigns)
         .set({ status: 'sent', sentAt: new Date() })
         .where(eq(broadcastCampaigns.id, campaignId));
       return { totalRecipients: recipients.length, batches: totalBatches };

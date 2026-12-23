@@ -91,7 +91,12 @@ describe('resolveAddress', () => {
 
 describe('send', () => {
   it('按应用分组投递,各组使用所属应用凭证', async () => {
-    findConfigsMock.mockResolvedValue(new Map([[2, configRow(2)], [3, configRow(3)]]));
+    findConfigsMock.mockResolvedValue(
+      new Map([
+        [2, configRow(2)],
+        [3, configRow(3)],
+      ]),
+    );
     sendPushMock.mockResolvedValue({ success: true, msgId: 'm1' });
 
     const result = await pushAdapter.send(ctx('2:rid-a,3:rid-c,2:rid-b'));
@@ -105,7 +110,12 @@ describe('send', () => {
   });
 
   it('部分应用组失败不抛错,避免 outbox 重投轰炸已成功组', async () => {
-    findConfigsMock.mockResolvedValue(new Map([[2, configRow(2)], [3, configRow(3)]]));
+    findConfigsMock.mockResolvedValue(
+      new Map([
+        [2, configRow(2)],
+        [3, configRow(3)],
+      ]),
+    );
     sendPushMock
       .mockResolvedValueOnce({ success: true, msgId: 'ok' })
       .mockResolvedValueOnce({ success: false, errorMsg: '极光推送失败: [1004] Authen failed' });

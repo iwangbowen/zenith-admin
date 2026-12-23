@@ -10,7 +10,12 @@ import { validateUserGroupRulePresence } from '@zenith/shared/identity';
 import type { QueryOutputOf } from '@zenith/shared/core';
 import { currentUser } from '../../lib/context';
 import { tenantCondition, getCreateTenantId } from '../../lib/tenant';
-import { replaceGroupRoleBindings, replaceGroupMemberBindings, assertAuthorityActor, assertAutomaticGroupMembership } from './authority-write.service';
+import {
+  replaceGroupRoleBindings,
+  replaceGroupMemberBindings,
+  assertAuthorityActor,
+  assertAutomaticGroupMembership,
+} from './authority-write.service';
 import { notifyUserPermissionsChanged } from '../../lib/permissions';
 import { rethrowPgUniqueViolation } from '../../lib/db-errors';
 import { formatDateTime, formatTimestamps } from '../../lib/datetime';
@@ -34,7 +39,10 @@ interface RawGroupRow {
   updatedAt: Date;
 }
 
-function mapGroup(row: RawGroupRow, rolePreview: Array<{ id: number; name: string; code: string; status: 'enabled' | 'disabled' }> = []) {
+function mapGroup(
+  row: RawGroupRow,
+  rolePreview: Array<{ id: number; name: string; code: string; status: 'enabled' | 'disabled' }> = [],
+) {
   return {
     id: row.id,
     name: row.name,
@@ -58,7 +66,8 @@ const memberCountSql = sql<number>`(SELECT COUNT(*)::int FROM ${userGroupMembers
 const roleCountSql = sql<number>`(SELECT COUNT(*)::int FROM ${userGroupRoles} WHERE ${userGroupRoles.groupId} = ${userGroups.id})`;
 
 async function listGroupRolePreviews(groupIds: number[]) {
-  if (groupIds.length === 0) return new Map<number, Array<{ id: number; name: string; code: string; status: 'enabled' | 'disabled' }>>();
+  if (groupIds.length === 0)
+    return new Map<number, Array<{ id: number; name: string; code: string; status: 'enabled' | 'disabled' }>>();
   const rows = await db
     .select({ groupId: userGroupRoles.groupId, id: roles.id, name: roles.name, code: roles.code, status: roles.status })
     .from(userGroupRoles)
@@ -132,9 +141,13 @@ export async function listUserGroups(q: QueryOutputOf<typeof userGroupContract.l
     rows: async () => {
       const list = await withPagination(
         baseSelect().where(finalWhere).orderBy(desc(userGroups.createdAt)).$dynamic(),
-        page, pageSize,
+        page,
+        pageSize,
       );
-      const memberSummaries = await getScopeMemberSummaries('userGroup', list.map((row) => row.id));
+      const memberSummaries = await getScopeMemberSummaries(
+        'userGroup',
+        list.map((row) => row.id),
+      );
       const rolePreviews = await listGroupRolePreviews(list.map((row) => row.id));
       return list.map((row) => ({
         ...mapGroup(row, rolePreviews.get(row.id) ?? []),
@@ -146,7 +159,9 @@ export async function listUserGroups(q: QueryOutputOf<typeof userGroupContract.l
 
 export async function getUserGroup(id: number) {
   const tc = tenantCondition(userGroups, currentUser());
-  const [row] = await baseSelect().where(and(eq(userGroups.id, id), tc)).limit(1);
+  const [row] = await baseSelect()
+    .where(and(eq(userGroups.id, id), tc))
+    .limit(1);
   const group = requireRow(row, '用户组不存在');
   const rolePreviews = await listGroupRolePreviews([id]);
   return mapGroup(group, rolePreviews.get(id) ?? []);
@@ -164,9 +179,16 @@ export async function createUserGroup(input: CreateUserGroupInput) {
   try {
     const tenantId = getCreateTenantId(currentUser());
     if (memberMode === 'static' && userIds.length) await validateScopeUserIds(userIds, tenantId);
-    const row = await db.transaction(async tx => {
-      const [created] = await tx.insert(userGroups).values({ ...groupInput, memberMode,
-        memberRule: memberMode === 'dynamic' ? groupInput.memberRule ?? null : null, tenantId }).returning();
+    const row = await db.transaction(async (tx) => {
+      const [created] = await tx
+        .insert(userGroups)
+        .values({
+          ...groupInput,
+          memberMode,
+          memberRule: memberMode === 'dynamic' ? (groupInput.memberRule ?? null) : null,
+          tenantId,
+        })
+        .returning();
       if (roleIds.length) await replaceGroupRoleBindings(tx, created.id, roleIds, tenantId);
       if (memberMode === 'static' && userIds.length) {
         await replaceGroupMemberBindings(tx, created.id, userIds, tenantId);
@@ -186,7 +208,12 @@ export async function updateUserGroup(id: number, input: UpdateUserGroupInput) {
   const { roleIds, ...groupInput } = input;
   const tc = tenantCondition(userGroups, currentUser());
   const [existing] = await db
-    .select({ id: userGroups.id, tenantId: userGroups.tenantId, memberMode: userGroups.memberMode, memberRule: userGroups.memberRule })
+    .select({
+      id: userGroups.id,
+      tenantId: userGroups.tenantId,
+      memberMode: userGroups.memberMode,
+      memberRule: userGroups.memberRule,
+    })
     .from(userGroups)
     .where(and(eq(userGroups.id, id), tc))
     .limit(1);
@@ -200,14 +227,28 @@ export async function updateUserGroup(id: number, input: UpdateUserGroupInput) {
   }
 
   try {
-    const row = await db.transaction(async tx => {
-      if (groupInput.status !== undefined || groupInput.memberRule !== undefined || groupInput.memberMode !== undefined) {
-        const members = await tx.select({ id: userGroupMembers.userId }).from(userGroupMembers).where(eq(userGroupMembers.groupId, id));
-        await assertAuthorityActor(tx, existing.tenantId, 'system:user-groups:assign', members.map(member => member.id));
+    const row = await db.transaction(async (tx) => {
+      if (
+        groupInput.status !== undefined ||
+        groupInput.memberRule !== undefined ||
+        groupInput.memberMode !== undefined
+      ) {
+        const members = await tx
+          .select({ id: userGroupMembers.userId })
+          .from(userGroupMembers)
+          .where(eq(userGroupMembers.groupId, id));
+        await assertAuthorityActor(
+          tx,
+          existing.tenantId,
+          'system:user-groups:assign',
+          members.map((member) => member.id),
+        );
       }
-      const [updated] = await tx.update(userGroups).set({ ...groupInput,
-        ...(nextMode === 'static' ? { memberRule: null } : {}),
-      }).where(and(eq(userGroups.id, id), tc)).returning();
+      const [updated] = await tx
+        .update(userGroups)
+        .set({ ...groupInput, ...(nextMode === 'static' ? { memberRule: null } : {}) })
+        .where(and(eq(userGroups.id, id), tc))
+        .returning();
       requireRow(updated, '用户组不存在');
       if (roleIds !== undefined) await replaceGroupRoleBindings(tx, id, roleIds, existing.tenantId);
       if (nextMode === 'dynamic') await assertAutomaticGroupMembership(tx, id, existing.tenantId);
@@ -219,7 +260,10 @@ export async function updateUserGroup(id: number, input: UpdateUserGroupInput) {
       await syncDynamicGroup(id);
     } else if (input.status !== undefined) {
       // 组状态切换影响成员继承权限的生效性，清成员缓存即时生效
-      const members = await db.select({ userId: userGroupMembers.userId }).from(userGroupMembers).where(eq(userGroupMembers.groupId, id));
+      const members = await db
+        .select({ userId: userGroupMembers.userId })
+        .from(userGroupMembers)
+        .where(eq(userGroupMembers.groupId, id));
       await Promise.all(members.map((m) => notifyUserPermissionsChanged(m.userId)));
     }
     return getUserGroup(row.id);
@@ -237,7 +281,10 @@ export async function deleteUserGroup(id: number): Promise<void> {
     .where(and(eq(userGroups.id, id), tc))
     .limit(1);
   requireRow(grp, '用户组不存在');
-  const members = await db.select({ userId: userGroupMembers.userId }).from(userGroupMembers).where(eq(userGroupMembers.groupId, id));
+  const members = await db
+    .select({ userId: userGroupMembers.userId })
+    .from(userGroupMembers)
+    .where(eq(userGroupMembers.groupId, id));
   // 在用保护仅针对静态组：动态组成员是规则物化产物（成员接口只读，无法手工清空），允许直接删除
   if (grp.memberMode === 'static' && members.length > 0) {
     throw new HTTPException(409, { message: `该用户组下仍有 ${members.length} 名成员，请先移除成员后再删除` });
@@ -259,7 +306,10 @@ export async function batchDeleteUserGroups(ids: number[]): Promise<{ count: num
     .innerJoin(userGroupMembers, eq(userGroupMembers.groupId, userGroups.id))
     .where(and(inArray(userGroups.id, validIds), eq(userGroups.memberMode, 'static'), tc));
   if (blocked.length > 0) {
-    const names = blocked.slice(0, 3).map((g) => `「${g.name}」`).join('、');
+    const names = blocked
+      .slice(0, 3)
+      .map((g) => `「${g.name}」`)
+      .join('、');
     const suffix = blocked.length > 3 ? ` 等 ${blocked.length} 个用户组` : '';
     throw new HTTPException(409, { message: `${names}${suffix}仍有成员，请先移除成员后再删除` });
   }
@@ -274,7 +324,9 @@ export async function batchDeleteUserGroups(ids: number[]): Promise<{ count: num
 
 export async function getUserGroupBeforeAudit(id: number) {
   const tc = tenantCondition(userGroups, currentUser());
-  const [row] = await baseSelect().where(and(eq(userGroups.id, id), tc)).limit(1);
+  const [row] = await baseSelect()
+    .where(and(eq(userGroups.id, id), tc))
+    .limit(1);
   if (!row) return null;
   const rolePreviews = await listGroupRolePreviews([id]);
   return mapGroup(row, rolePreviews.get(id) ?? []);
@@ -321,12 +373,17 @@ async function ensureGroupAccessible(groupId: number) {
 /** 动态组成员由规则物化，禁止手工增删（例外走规则的强制包含/排除名单） */
 function ensureStaticGroup(group: { memberMode: string }) {
   if (group.memberMode === 'dynamic') {
-    throw new HTTPException(400, { message: '动态用户组的成员由规则自动维护，请通过编辑规则调整（支持强制包含/排除名单）' });
+    throw new HTTPException(400, {
+      message: '动态用户组的成员由规则自动维护，请通过编辑规则调整（支持强制包含/排除名单）',
+    });
   }
 }
 
 /** 规则 dry-run（新建组预览时 groupId 为空，租户取当前操作者的建组租户） */
-export async function previewUserGroupRule(input: { groupId?: number; memberRule: UserGroupMemberRule }): Promise<RulePreviewResult> {
+export async function previewUserGroupRule(input: {
+  groupId?: number;
+  memberRule: UserGroupMemberRule;
+}): Promise<RulePreviewResult> {
   if (input.groupId != null) {
     await ensureGroupAccessible(input.groupId);
     return previewDynamicGroupRule(input.memberRule, { groupId: input.groupId, tenantId: null });
@@ -360,7 +417,7 @@ export async function listGroupMembers(groupId: number) {
     .where(eq(userGroupMembers.groupId, groupId))
     .orderBy(asc(users.id));
 
-  return rows.map(r => ({
+  return rows.map((r) => ({
     id: r.id,
     username: r.username,
     nickname: r.nickname,
@@ -374,12 +431,17 @@ export async function setGroupMembers(groupId: number, userIds: number[]) {
   const group = await ensureGroupAccessible(groupId);
   ensureStaticGroup(group);
   const uniqueUserIds = await validateScopeUserIds(userIds, group.tenantId);
-  const previous = await db.select({ userId: userGroupMembers.userId }).from(userGroupMembers).where(eq(userGroupMembers.groupId, groupId));
+  const previous = await db
+    .select({ userId: userGroupMembers.userId })
+    .from(userGroupMembers)
+    .where(eq(userGroupMembers.groupId, groupId));
   await db.transaction(async (tx) => {
     await replaceGroupMemberBindings(tx, groupId, uniqueUserIds, group.tenantId);
   });
   // 组可能绑定角色：成员进出影响其继承权限，前后成员均需清缓存
-  await Promise.all([...new Set([...previous.map((r) => r.userId), ...uniqueUserIds])].map(notifyUserPermissionsChanged));
+  await Promise.all(
+    [...new Set([...previous.map((r) => r.userId), ...uniqueUserIds])].map(notifyUserPermissionsChanged),
+  );
 }
 
 export async function addGroupMembers(groupId: number, userIds: number[]) {
@@ -391,12 +453,15 @@ export async function addGroupMembers(groupId: number, userIds: number[]) {
     .select({ userId: userGroupMembers.userId })
     .from(userGroupMembers)
     .where(and(eq(userGroupMembers.groupId, groupId), inArray(userGroupMembers.userId, uniqueUserIds)));
-  const exists = new Set(existing.map(r => r.userId));
-  const toAdd = uniqueUserIds.filter(id => !exists.has(id));
+  const exists = new Set(existing.map((r) => r.userId));
+  const toAdd = uniqueUserIds.filter((id) => !exists.has(id));
   if (toAdd.length > 0) {
-    await db.transaction(async tx => {
-      const before = await tx.select({ userId: userGroupMembers.userId }).from(userGroupMembers).where(eq(userGroupMembers.groupId, groupId));
-      await replaceGroupMemberBindings(tx, groupId, [...before.map(row => row.userId), ...toAdd], group.tenantId);
+    await db.transaction(async (tx) => {
+      const before = await tx
+        .select({ userId: userGroupMembers.userId })
+        .from(userGroupMembers)
+        .where(eq(userGroupMembers.groupId, groupId));
+      await replaceGroupMemberBindings(tx, groupId, [...before.map((row) => row.userId), ...toAdd], group.tenantId);
     });
     await Promise.all(toAdd.map(notifyUserPermissionsChanged));
   }
@@ -406,7 +471,8 @@ export async function removeGroupMembers(groupId: number, userIds: number[]) {
   const group = await ensureGroupAccessible(groupId);
   ensureStaticGroup(group);
   if (userIds.length === 0) return;
-  await db.delete(userGroupMembers)
+  await db
+    .delete(userGroupMembers)
     .where(and(eq(userGroupMembers.groupId, groupId), inArray(userGroupMembers.userId, userIds)));
   await Promise.all(userIds.map(notifyUserPermissionsChanged));
 }
@@ -429,11 +495,14 @@ export async function listGroupRoles(groupId: number) {
 export async function setGroupRoles(groupId: number, roleIds: number[]) {
   const group = await ensureGroupAccessible(groupId);
   const uniqueRoleIds = [...new Set(roleIds)];
-  await db.transaction(async tx => {
+  await db.transaction(async (tx) => {
     await replaceGroupRoleBindings(tx, groupId, uniqueRoleIds, group.tenantId);
   });
   // 组内所有成员的权限受影响，清缓存即时生效
-  const members = await db.select({ userId: userGroupMembers.userId }).from(userGroupMembers).where(eq(userGroupMembers.groupId, groupId));
+  const members = await db
+    .select({ userId: userGroupMembers.userId })
+    .from(userGroupMembers)
+    .where(eq(userGroupMembers.groupId, groupId));
   await Promise.all(members.map((m) => notifyUserPermissionsChanged(m.userId)));
 }
 

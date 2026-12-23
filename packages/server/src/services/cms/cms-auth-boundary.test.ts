@@ -30,7 +30,7 @@ describe('CMS admin/member route authentication boundary', () => {
       readFile(new URL('./cms-channels.service.ts', import.meta.url), 'utf8'),
     ]);
     expect(writeSource).toContain('runWithCmsOpenApiAccess');
-    expect(writeSource).toContain("roles: []");
+    expect(writeSource).toContain('roles: []');
     expect(writeSource).not.toContain("roles: ['super_admin']");
     expect(contextSource).toContain('CmsOpenApiAccessContext');
     expect(sitesSource).toContain('currentCmsOpenApiAccess');

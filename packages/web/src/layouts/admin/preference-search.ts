@@ -12,11 +12,7 @@ const WHITESPACE = /\s+/g;
  * 「多选框布局」「文件列表默认视图」这类整词查询。查询按空白拆词后要求全部命中，
  * 比较时忽略空白，因此「显示Logo图标」也能命中「显示 Logo 图标」。
  */
-export function preferenceSearchMatches(
-  keywords: readonly string[],
-  query: string,
-  paths?: PreferencePaths,
-): boolean {
+export function preferenceSearchMatches(keywords: readonly string[], query: string, paths?: PreferencePaths): boolean {
   const q = query.trim();
   if (!q) return true;
 

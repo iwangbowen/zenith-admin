@@ -56,10 +56,9 @@ export default function WorkflowTemplatesPage() {
     const kw = submittedParams.keyword.trim();
     if (!kw) return templates;
     return templates.filter((t) =>
-      [t.name, t.code, t.description, t.categoryName]
-        .some((v) => textMatches(v ?? '', kw)),
+      [t.name, t.code, t.description, t.categoryName].some((v) => textMatches(v ?? '', kw)),
     );
-  // oxlint-disable-next-line react/exhaustive-deps
+    // oxlint-disable-next-line react/exhaustive-deps
   }, [templates, submittedParams.keyword, pinyinReady]);
 
   const openEdit = (record: WorkflowTemplate) => {
@@ -167,9 +166,7 @@ export default function WorkflowTemplatesPage() {
       title: '来源',
       dataIndex: 'builtin',
       width: 100,
-      render: (builtin: boolean) => (
-        <Tag color={builtin ? 'blue' : 'grey'}>{builtin ? '系统内置' : '自定义'}</Tag>
-      ),
+      render: (builtin: boolean) => <Tag color={builtin ? 'blue' : 'grey'}>{builtin ? '系统内置' : '自定义'}</Tag>,
     },
     dateTimeColumn('更新时间', 'updatedAt'),
     operationColumn,
@@ -211,17 +208,23 @@ export default function WorkflowTemplatesPage() {
       <AppModal
         title={`模板预览：${previewing?.name ?? ''}`}
         visible={previewing !== null}
-        onCancel={() => { if (!cloneMutation.isPending) setPreviewing(null); }}
+        onCancel={() => {
+          if (!cloneMutation.isPending) setPreviewing(null);
+        }}
         width={880}
         bodyStyle={{ maxHeight: '70vh', overflowY: 'auto' }}
-        footer={canCreate ? (
-          <ModalFooter
-            onCancel={() => { if (!cloneMutation.isPending) setPreviewing(null); }}
-            onOk={() => previewing && handleCloneToDefinition(previewing)}
-            okText="从模板新建"
-            loading={cloneMutation.isPending}
-          />
-        ) : null}
+        footer={
+          canCreate ? (
+            <ModalFooter
+              onCancel={() => {
+                if (!cloneMutation.isPending) setPreviewing(null);
+              }}
+              onOk={() => previewing && handleCloneToDefinition(previewing)}
+              okText="从模板新建"
+              loading={cloneMutation.isPending}
+            />
+          ) : null
+        }
       >
         {previewing && (
           <Suspense fallback={<PageLoading inline />}>

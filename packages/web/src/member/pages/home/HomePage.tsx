@@ -21,7 +21,11 @@ export default function HomePage() {
     <MemberPage title="会员概览">
       {/* 欢迎横幅 */}
       <div className="mc-welcome-banner">
-        <Avatar size="large" src={member?.avatar ?? undefined} style={{ background: 'rgba(255,255,255,0.3)', flexShrink: 0 }}>
+        <Avatar
+          size="large"
+          src={member?.avatar ?? undefined}
+          style={{ background: 'rgba(255,255,255,0.3)', flexShrink: 0 }}
+        >
           {member?.nickname?.[0] ?? 'U'}
         </Avatar>
         <div className="mc-welcome-text">
@@ -33,7 +37,9 @@ export default function HomePage() {
                 {member.levelName}
                 {member.growthValue !== undefined ? `  · 成长值 ${member.growthValue}` : ''}
               </>
-            ) : '普通会员'}
+            ) : (
+              '普通会员'
+            )}
           </p>
         </div>
       </div>

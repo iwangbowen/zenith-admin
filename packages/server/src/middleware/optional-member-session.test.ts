@@ -23,19 +23,22 @@ vi.mock('../db', () => ({
         from: () => builder,
         leftJoin: () => builder,
         where: () => builder,
-        limit: async () => mocks.memberEnabled
-          ? [{
-              id: 7,
-              nickname: '会员7',
-              phone: null,
-              username: 'member-7',
-              email: null,
-              status: 'active',
-              tenantId: null,
-              tenantStatus: null,
-              tenantExpireAt: null,
-            }]
-          : [],
+        limit: async () =>
+          mocks.memberEnabled
+            ? [
+                {
+                  id: 7,
+                  nickname: '会员7',
+                  phone: null,
+                  username: 'member-7',
+                  email: null,
+                  status: 'active',
+                  tenantId: null,
+                  tenantStatus: null,
+                  tenantExpireAt: null,
+                },
+              ]
+            : [],
       };
       return builder;
     },
@@ -48,21 +51,26 @@ import { dispatchInvalidation } from '../lib/invalidation-bus';
 
 async function memberToken() {
   const now = Math.floor(Date.now() / 1000);
-  return sign({
-    memberId: 7,
-    identifier: 'member-7',
-    type: 'member',
-    tenantId: null,
-    jti: 'member-session-7',
-    iat: now,
-    exp: now + 600,
-  }, config.jwtSecret, 'HS256');
+  return sign(
+    {
+      memberId: 7,
+      identifier: 'member-7',
+      type: 'member',
+      tenantId: null,
+      jti: 'member-session-7',
+      iat: now,
+      exp: now + 600,
+    },
+    config.jwtSecret,
+    'HS256',
+  );
 }
 
 function app() {
   const instance = new Hono();
   instance.get('/probe', optionalMemberSessionMiddleware, (c) =>
-    c.json({ memberId: c.get('member')?.memberId ?? null }));
+    c.json({ memberId: c.get('member')?.memberId ?? null }),
+  );
   return instance;
 }
 

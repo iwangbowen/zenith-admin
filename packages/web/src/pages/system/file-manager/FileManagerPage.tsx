@@ -15,7 +15,12 @@ import { HotkeysProvider } from '@tanstack/react-hotkeys';
 import { Button, ImagePreview, Toast, Tooltip, Typography } from '@douyinfe/semi-ui';
 import { UploadQueuePanel } from '@/components/UploadQueuePanel';
 import { FolderOpen, Home, PanelLeft, UploadCloud } from 'lucide-react';
-import { terminalFileDownloadUrl, useTerminalExtract, useTerminalFileOperation, useTerminalSearch } from '@/hooks/queries/terminal-files';
+import {
+  terminalFileDownloadUrl,
+  useTerminalExtract,
+  useTerminalFileOperation,
+  useTerminalSearch,
+} from '@/hooks/queries/terminal-files';
 import FilePreviewModal from '@/components/FilePreviewModal';
 import { MasterDetailLayout } from '@/components/MasterDetailLayout';
 import { FilePreviewModeToggle, FilePreviewSplit } from '@/components/FilePreviewSplit';
@@ -105,7 +110,7 @@ function LocalFileManagerPage({ hostSelector }: Readonly<{ hostSelector: React.R
       return collator.compare(a.name, b.name) * dir;
     };
     return [...base].sort(cmp);
-  // oxlint-disable-next-line react/exhaustive-deps
+    // oxlint-disable-next-line react/exhaustive-deps
   }, [entries, showHidden, keyword, sortState, pinyinReady]);
 
   const sidebarDirs = entries.filter((e) => e.type === 'dir');
@@ -119,7 +124,8 @@ function LocalFileManagerPage({ hostSelector }: Readonly<{ hostSelector: React.R
       originalName: entry.name,
       mimeType: getFileMimeType(entry.name),
     }),
-    shouldUseSidebar: (entry, target) => entry.type !== 'dir' && isSidebarPreviewFile(target.mimeType, target.originalName),
+    shouldUseSidebar: (entry, target) =>
+      entry.type !== 'dir' && isSidebarPreviewFile(target.mimeType, target.originalName),
     closeDefault: () => preview.setPreview(null),
   });
   const { closeAllPreviews } = previewWorkspace;
@@ -136,14 +142,17 @@ function LocalFileManagerPage({ hostSelector }: Readonly<{ hostSelector: React.R
 
   // ── 深度搜索（enabled 由 searchTerm 驱动） ────────────────────────────────
   const searchQuery = useTerminalSearch(searchTerm?.dir ?? '', searchTerm?.keyword ?? '', !!searchTerm);
-  const searchResults = searchTerm ? searchQuery.data?.entries ?? [] : null;
+  const searchResults = searchTerm ? (searchQuery.data?.entries ?? []) : null;
   // 触顶截断时结果不完整，必须让用户知道，否则会把「没搜到」误当成「不存在」
   const searchTruncated = !!searchQuery.data?.truncated;
   const searching = searchQuery.isFetching;
 
   const runSearch = () => {
     const kw = searchKw.trim();
-    if (!kw) { setSearchTerm(null); return; }
+    if (!kw) {
+      setSearchTerm(null);
+      return;
+    }
     // 同目录同关键词再次回车：强制重新搜索（内容可能已变化）
     if (searchTerm && searchTerm.dir === currentPath && searchTerm.keyword === kw) {
       void searchQuery.refetch();
@@ -203,9 +212,15 @@ function LocalFileManagerPage({ hostSelector }: Readonly<{ hostSelector: React.R
     onMoveTo: (list) => setFolderPicker({ mode: 'move', entries: list }),
     onCompress: (list, defaultName) => setDialog({ mode: 'compress', selEntries: list, value: defaultName }),
     onExtract: (entry) => void handleExtract(entry),
-    onChecksum: (entry) => { setPropsChecksumAlgo('sha256'); setPropsEntry(entry); },
+    onChecksum: (entry) => {
+      setPropsChecksumAlgo('sha256');
+      setPropsEntry(entry);
+    },
     onChmod: (entry) => setDialog({ mode: 'chmod', entry, value: permStringToOctal(entry.permissions) }),
-    onProps: (entry) => { setPropsChecksumAlgo(null); setPropsEntry(entry); },
+    onProps: (entry) => {
+      setPropsChecksumAlgo(null);
+      setPropsEntry(entry);
+    },
     onDelete: (paths) => {
       confirmAndDelete({
         title: paths.length > 1 ? `确定删除选中的 ${paths.length} 项吗？` : '确定删除此项吗？',
@@ -217,8 +232,18 @@ function LocalFileManagerPage({ hostSelector }: Readonly<{ hostSelector: React.R
   };
 
   // ── 键盘快捷键 ────────────────────────────────────────────────────────────
-  const anyOverlayOpen = !!(dialog || folderPicker || propsEntry || preview.preview || preview.previewVisible
-    || ctxEntry || searchTerm || editorEntry || selection.conflictAsk || nav.pathEditing);
+  const anyOverlayOpen = !!(
+    dialog ||
+    folderPicker ||
+    propsEntry ||
+    preview.preview ||
+    preview.previewVisible ||
+    ctxEntry ||
+    searchTerm ||
+    editorEntry ||
+    selection.conflictAsk ||
+    nav.pathEditing
+  );
 
   const fsShortcutContext: ShortcutContext = {
     selectedPaths: selection.selectedPaths,
@@ -242,7 +267,12 @@ function LocalFileManagerPage({ hostSelector }: Readonly<{ hostSelector: React.R
   // ── 渲染内容区 ────────────────────────────────────────────────────────────
   const renderContent = () => {
     // 仅首载（无任何数据）时显示统一加载动画；目录切换保留旧列表 + 顶部细进度条，避免闪白
-    if (loading && !listQuery.data) return <div className="fm-content__loading"><PageLoading inline /></div>;
+    if (loading && !listQuery.data)
+      return (
+        <div className="fm-content__loading">
+          <PageLoading inline />
+        </div>
+      );
     if (filteredEntries.length === 0) {
       return (
         <div className="fm-content__empty">
@@ -260,7 +290,10 @@ function LocalFileManagerPage({ hostSelector }: Readonly<{ hostSelector: React.R
           cutPaths={selection.clipboard?.op === 'cut' ? new Set(selection.clipboard.paths) : undefined}
           onSelect={(path) => selection.toggleSelect(path)}
           onOpen={openEntry}
-          onContextMenu={(ev, e) => { ev.preventDefault(); setCtxEntry({ entry: e, x: ev.clientX, y: ev.clientY }); }}
+          onContextMenu={(ev, e) => {
+            ev.preventDefault();
+            setCtxEntry({ entry: e, x: ev.clientX, y: ev.clientY });
+          }}
         />
       );
     }
@@ -278,7 +311,10 @@ function LocalFileManagerPage({ hostSelector }: Readonly<{ hostSelector: React.R
         clipboard={selection.clipboard}
         onRefresh={nav.refresh}
         onOpenEntry={openEntry}
-        onContextMenu={(e, r) => { e.preventDefault(); setCtxEntry({ entry: r, x: e.clientX, y: e.clientY }); }}
+        onContextMenu={(e, r) => {
+          e.preventDefault();
+          setCtxEntry({ entry: r, x: e.clientX, y: e.clientY });
+        }}
         actions={entryActions}
       />
     );
@@ -291,255 +327,273 @@ function LocalFileManagerPage({ hostSelector }: Readonly<{ hostSelector: React.R
   return (
     <HotkeysProvider scope="file-manager">
       <FsShortcutsMount ctx={fsShortcutContext} handlers={fsShortcutHandlers} />
-    <MasterDetailLayout
-      defaultSize={220}
-      minSize={160}
-      maxSize={380}
-      persistKey="file-manager"
-      collapsible
-      showDetail={!showDirSidebar}
-      onMasterBack={() => setShowDirSidebar(false)}
-      masterBackLabel="返回文件列表"
-      onResponsiveChange={setIsLayoutNarrow}
-      master={
-        <>
-          <MasterDetailLayout.Header
-            extra={
-              rootInfo?.home && (
-                <Tooltip content="主目录">
-                  <Button
-                    size="small"
-                    theme="borderless"
-                    type="tertiary"
-                    icon={<Home size={13} />}
-                    onClick={() => { setShowDirSidebar(false); void nav.navigateTo(rootInfo.home); }}
-                  />
-                </Tooltip>
-              )
-            }
-          >
-            <div style={{ flex: 1, minWidth: 0 }}>{hostSelector}</div>
-          </MasterDetailLayout.Header>
-          <FmSidebar
-            rootInfo={rootInfo}
-            currentPath={currentPath}
-            sidebarDirs={sidebarDirs}
-            bookmarks={bookmarks.bookmarks}
-            onNavigate={(p) => { setShowDirSidebar(false); void nav.navigateTo(p); }}
-            onRemoveBookmark={bookmarks.removeBookmark}
-          />
-        </>
-      }
-      detail={
-        <FilePreviewSplit
-          mode={previewWorkspace.mode}
-          previewTabs={previewWorkspace.previewTabs}
-          activePreviewKey={previewWorkspace.activePreviewKey}
-          onActivatePreview={previewWorkspace.activatePreview}
-          onClosePreviewTab={previewWorkspace.closePreviewTab}
-          onPreviewTabAction={previewWorkspace.closePreviewTabAction}
-          onCloseAllPreviews={previewWorkspace.closeAllPreviews}
-          onReorderPreviews={previewWorkspace.reorderPreviews}
-          persistKey="file-manager-preview"
-          defaultSize={380}
-          minSize={320}
-          maxSize={900}
-          detailScroll="hidden"
-          detailStyle={{ display: 'flex', flexDirection: 'column' }}
-        >
-          <MasterDetailLayout.Header>
-            <div className="fm-toolbar">
-              {isLayoutNarrow && (
-                <Tooltip content="目录导航">
-                  <Button
-                    size="small"
-                    theme="borderless"
-                    type="tertiary"
-                    icon={<PanelLeft size={14} />}
-                    aria-label="目录导航"
-                    onClick={() => setShowDirSidebar(true)}
-                  />
-                </Tooltip>
-              )}
-              <FmToolbarNav
-                canBack={nav.canBack}
-                canForward={nav.canForward}
-                onBack={() => void nav.goBack()}
-                onForward={() => void nav.goForward()}
-                pathEditing={nav.pathEditing}
-                pathDraft={nav.pathDraft}
-                onPathDraftChange={nav.setPathDraft}
-                onPathEditingChange={nav.setPathEditing}
-                onStartPathEdit={nav.startPathEdit}
-                currentPath={currentPath}
-                breadcrumbs={nav.breadcrumbs}
-                onNavigate={(p) => void nav.navigateTo(p)}
-              />
-              <FmToolbarActions
-                keyword={keyword}
-                onKeywordChange={setKeyword}
-                searchKw={searchKw}
-                onSearchKwChange={setSearchKw}
-                onRunSearch={runSearch}
-                loading={loading}
-                onRefresh={nav.refresh}
-                onNewDir={() => setDialog({ mode: 'newDir', value: '' })}
-                onNewFile={() => setDialog({ mode: 'newFile', value: '' })}
-                onUploadFiles={() => upload.openUploadPicker()}
-                onUploadDir={upload.openDirUploadPicker}
-                isBookmarked={bookmarks.isBookmarked}
-                onToggleBookmark={bookmarks.toggleBookmark}
-                clipboard={selection.clipboard}
-                pasteLoading={selection.fileOperationMutation.isPending || selection.deleteEntriesMutation.isPending}
-                onPaste={() => void handlePaste()}
-                selectedCount={selection.selectedPaths.size}
-                onBatchDownload={() => void download.handleBatchDownload()}
-                onBatchCopy={() => selection.setClipboard({ paths: [...selection.selectedPaths], op: 'copy' })}
-                onBatchCut={() => selection.setClipboard({ paths: [...selection.selectedPaths], op: 'cut' })}
-                onBatchCompress={() => {
-                  const sel = filteredEntries.filter((e) => selection.selectedPaths.has(e.path));
-                  setDialog({ mode: 'compress', selEntries: sel, value: 'archive.zip' });
-                }}
-                onBatchDelete={() => void handleDelete([...selection.selectedPaths])}
-                deleteLoading={selection.deleteEntriesMutation.isPending}
-                showHidden={showHidden}
-                onToggleHidden={() => setShowHidden((v) => !v)}
-                viewMode={viewMode}
-                onViewModeChange={setViewMode}
-                previewToggle={previewWorkspace.canEditMode ? (
-                  <FilePreviewModeToggle
-                    value={previewWorkspace.mode}
-                    onChange={previewWorkspace.changeMode}
-                  />
-                ) : undefined}
-              />
-            </div>
-          </MasterDetailLayout.Header>
-
-          <MasterDetailLayout.Body scroll="hidden" style={{ display: 'flex', flexDirection: 'column' }}>
-            <div
-              className="fm-content"
-              onDragEnter={upload.handleDragEnter}
-              onDragOver={upload.handleDragOver}
-              onDragLeave={upload.handleDragLeave}
-              onDrop={upload.handleDrop}
-            >
-              {/* 目录切换中：顶部细进度条（保留旧列表，不闪白） */}
-              {loading && !!listQuery.data && <div className="fm-progress-line" />}
-              {renderContent()}
-              {upload.dragOver && (
-                <div className="fm-dropzone">
-                  <UploadCloud size={40} strokeWidth={1.5} />
-                  <Typography.Text strong>释放以上传到当前目录</Typography.Text>
-                  <Typography.Text type="tertiary" size="small">{currentPath}</Typography.Text>
-                </div>
-              )}
-              <UploadQueuePanel
-                items={upload.uploading.map((u) => ({ id: u.id, name: u.name, status: u.status, percent: u.progress, error: u.error }))}
-                activeCount={upload.activeCount}
-                onCancel={upload.cancelUpload}
-                onClear={upload.clearFinished}
-              />
-            </div>
-          </MasterDetailLayout.Body>
-
-          <input ref={upload.ctxUploadInputRef} type="file" multiple style={{ display: 'none' }} onChange={upload.handleUploadChange} />
-          <input
-            ref={upload.dirUploadInputRef}
-            type="file"
-            multiple
-            style={{ display: 'none' }}
-            onChange={(e) => void upload.handleDirUploadChange(e)}
-            {...({ webkitdirectory: '', directory: '' } as Record<string, string>)}
-          />
-
-          <FmContextMenu
-            ctx={ctxEntry}
-            isWindows={rootInfo?.isWindows ?? false}
-            actions={entryActions}
-            onClose={() => setCtxEntry(null)}
-          />
-
-          <FmDialogs
-            dialog={dialog}
-            setDialog={setDialog}
-            currentPath={currentPath}
-            isWindows={rootInfo?.isWindows ?? false}
-            fileOperationMutation={fileOperationMutation}
-          />
-
-          {/* ── 图片画廊预览 ── */}
-          <ImagePreview
-            src={preview.previewSrcList}
-            visible={preview.previewVisible}
-            currentIndex={preview.previewCurrentIndex}
-            onChange={preview.handleGalleryChange}
-            onVisibleChange={(v) => { if (!v) preview.closeGallery(); }}
-            infinite
-          />
-
-          {/* ── 通用文件预览 (PDF/音视频/Excel/Word/Markdown/ZIP/代码等) ── */}
-          <FilePreviewModal
-            fileUrl={preview.preview?.url ?? ''}
-            fileName={preview.preview?.name}
-            mimeType={preview.preview?.mimeType}
-            visible={!!preview.preview}
-            onClose={() => preview.setPreview(null)}
-            onFallback={() => { Toast.warning('该文件不支持在线预览，请下载后查看'); preview.setPreview(null); }}
-          />
-
-          {/* ── 文件夹选择器（移动/复制） ── */}
-          <FolderPickerModal
-            visible={!!folderPicker}
-            title={folderPicker?.mode === 'move' ? '移动到' : '复制到'}
-            initialPath={currentPath}
-            drives={rootInfo?.drives ?? []}
-            onConfirm={(destDir) => void handleFolderPickerConfirm(destDir)}
-            onCancel={() => setFolderPicker(null)}
-          />
-
-          {/* ── 深度搜索结果 ── */}
-          <FmSearchModal
-            visible={searchTerm !== null}
-            dir={currentPath}
-            keyword={searchTerm?.keyword ?? ''}
-            searching={searching}
-            results={searchResults}
-            truncated={searchTruncated}
-            onClose={() => setSearchTerm(null)}
-            onGoto={(r) => {
-              setSearchTerm(null);
-              if (r.type === 'dir') {
-                void nav.navigateTo(r.path);
-              } else {
-                // 前往父目录并选中高亮目标文件（navigateTo 会清空选择，需在其后设置）
-                const parent = r.path.replace(/[/\\][^/\\]*$/, '') || r.path;
-                void nav.navigateTo(parent).then(() => selection.setSelectedPaths(new Set([r.path])));
+      <MasterDetailLayout
+        defaultSize={220}
+        minSize={160}
+        maxSize={380}
+        persistKey="file-manager"
+        collapsible
+        showDetail={!showDirSidebar}
+        onMasterBack={() => setShowDirSidebar(false)}
+        masterBackLabel="返回文件列表"
+        onResponsiveChange={setIsLayoutNarrow}
+        master={
+          <>
+            <MasterDetailLayout.Header
+              extra={
+                rootInfo?.home && (
+                  <Tooltip content="主目录">
+                    <Button
+                      size="small"
+                      theme="borderless"
+                      type="tertiary"
+                      icon={<Home size={13} />}
+                      onClick={() => {
+                        setShowDirSidebar(false);
+                        void nav.navigateTo(rootInfo.home);
+                      }}
+                    />
+                  </Tooltip>
+                )
               }
-            }}
-          />
+            >
+              <div style={{ flex: 1, minWidth: 0 }}>{hostSelector}</div>
+            </MasterDetailLayout.Header>
+            <FmSidebar
+              rootInfo={rootInfo}
+              currentPath={currentPath}
+              sidebarDirs={sidebarDirs}
+              bookmarks={bookmarks.bookmarks}
+              onNavigate={(p) => {
+                setShowDirSidebar(false);
+                void nav.navigateTo(p);
+              }}
+              onRemoveBookmark={bookmarks.removeBookmark}
+            />
+          </>
+        }
+        detail={
+          <FilePreviewSplit
+            mode={previewWorkspace.mode}
+            previewTabs={previewWorkspace.previewTabs}
+            activePreviewKey={previewWorkspace.activePreviewKey}
+            onActivatePreview={previewWorkspace.activatePreview}
+            onClosePreviewTab={previewWorkspace.closePreviewTab}
+            onPreviewTabAction={previewWorkspace.closePreviewTabAction}
+            onCloseAllPreviews={previewWorkspace.closeAllPreviews}
+            onReorderPreviews={previewWorkspace.reorderPreviews}
+            persistKey="file-manager-preview"
+            defaultSize={380}
+            minSize={320}
+            maxSize={900}
+            detailScroll="hidden"
+            detailStyle={{ display: 'flex', flexDirection: 'column' }}
+          >
+            <MasterDetailLayout.Header>
+              <div className="fm-toolbar">
+                {isLayoutNarrow && (
+                  <Tooltip content="目录导航">
+                    <Button
+                      size="small"
+                      theme="borderless"
+                      type="tertiary"
+                      icon={<PanelLeft size={14} />}
+                      aria-label="目录导航"
+                      onClick={() => setShowDirSidebar(true)}
+                    />
+                  </Tooltip>
+                )}
+                <FmToolbarNav
+                  canBack={nav.canBack}
+                  canForward={nav.canForward}
+                  onBack={() => void nav.goBack()}
+                  onForward={() => void nav.goForward()}
+                  pathEditing={nav.pathEditing}
+                  pathDraft={nav.pathDraft}
+                  onPathDraftChange={nav.setPathDraft}
+                  onPathEditingChange={nav.setPathEditing}
+                  onStartPathEdit={nav.startPathEdit}
+                  currentPath={currentPath}
+                  breadcrumbs={nav.breadcrumbs}
+                  onNavigate={(p) => void nav.navigateTo(p)}
+                />
+                <FmToolbarActions
+                  keyword={keyword}
+                  onKeywordChange={setKeyword}
+                  searchKw={searchKw}
+                  onSearchKwChange={setSearchKw}
+                  onRunSearch={runSearch}
+                  loading={loading}
+                  onRefresh={nav.refresh}
+                  onNewDir={() => setDialog({ mode: 'newDir', value: '' })}
+                  onNewFile={() => setDialog({ mode: 'newFile', value: '' })}
+                  onUploadFiles={() => upload.openUploadPicker()}
+                  onUploadDir={upload.openDirUploadPicker}
+                  isBookmarked={bookmarks.isBookmarked}
+                  onToggleBookmark={bookmarks.toggleBookmark}
+                  clipboard={selection.clipboard}
+                  pasteLoading={selection.fileOperationMutation.isPending || selection.deleteEntriesMutation.isPending}
+                  onPaste={() => void handlePaste()}
+                  selectedCount={selection.selectedPaths.size}
+                  onBatchDownload={() => void download.handleBatchDownload()}
+                  onBatchCopy={() => selection.setClipboard({ paths: [...selection.selectedPaths], op: 'copy' })}
+                  onBatchCut={() => selection.setClipboard({ paths: [...selection.selectedPaths], op: 'cut' })}
+                  onBatchCompress={() => {
+                    const sel = filteredEntries.filter((e) => selection.selectedPaths.has(e.path));
+                    setDialog({ mode: 'compress', selEntries: sel, value: 'archive.zip' });
+                  }}
+                  onBatchDelete={() => void handleDelete([...selection.selectedPaths])}
+                  deleteLoading={selection.deleteEntriesMutation.isPending}
+                  showHidden={showHidden}
+                  onToggleHidden={() => setShowHidden((v) => !v)}
+                  viewMode={viewMode}
+                  onViewModeChange={setViewMode}
+                  previewToggle={
+                    previewWorkspace.canEditMode ? (
+                      <FilePreviewModeToggle value={previewWorkspace.mode} onChange={previewWorkspace.changeMode} />
+                    ) : undefined
+                  }
+                />
+              </div>
+            </MasterDetailLayout.Header>
 
-          {/* ── 文件属性详情面板 ── */}
-          <FmPropsSheet
-            entry={propsEntry}
-            onClose={() => setPropsEntry(null)}
-            initialChecksumAlgo={propsChecksumAlgo}
-          />
+            <MasterDetailLayout.Body scroll="hidden" style={{ display: 'flex', flexDirection: 'column' }}>
+              <div
+                className="fm-content"
+                onDragEnter={upload.handleDragEnter}
+                onDragOver={upload.handleDragOver}
+                onDragLeave={upload.handleDragLeave}
+                onDrop={upload.handleDrop}
+              >
+                {/* 目录切换中：顶部细进度条（保留旧列表，不闪白） */}
+                {loading && !!listQuery.data && <div className="fm-progress-line" />}
+                {renderContent()}
+                {upload.dragOver && (
+                  <div className="fm-dropzone">
+                    <UploadCloud size={40} strokeWidth={1.5} />
+                    <Typography.Text strong>释放以上传到当前目录</Typography.Text>
+                    <Typography.Text type="tertiary" size="small">
+                      {currentPath}
+                    </Typography.Text>
+                  </div>
+                )}
+                <UploadQueuePanel
+                  items={upload.uploading.map((u) => ({
+                    id: u.id,
+                    name: u.name,
+                    status: u.status,
+                    percent: u.progress,
+                    error: u.error,
+                  }))}
+                  activeCount={upload.activeCount}
+                  onCancel={upload.cancelUpload}
+                  onClear={upload.clearFinished}
+                />
+              </div>
+            </MasterDetailLayout.Body>
 
-          {/* ── 同名冲突处理选择 ── */}
-          <FmConflictModal
-            conflict={selection.conflictAsk}
-            onSettle={selection.settleConflictAsk}
-          />
+            <input
+              ref={upload.ctxUploadInputRef}
+              type="file"
+              multiple
+              style={{ display: 'none' }}
+              onChange={upload.handleUploadChange}
+            />
+            <input
+              ref={upload.dirUploadInputRef}
+              type="file"
+              multiple
+              style={{ display: 'none' }}
+              onChange={(e) => void upload.handleDirUploadChange(e)}
+              {...({ webkitdirectory: '', directory: '' } as Record<string, string>)}
+            />
 
-          {/* ── 在线编辑抽屉（Monaco，Ctrl+S 保存） ── */}
-          <FmEditorSheet
-            entry={editorEntry}
-            onClose={() => setEditorEntry(null)}
-          />
-        </FilePreviewSplit>
-      }
-    />
+            <FmContextMenu
+              ctx={ctxEntry}
+              isWindows={rootInfo?.isWindows ?? false}
+              actions={entryActions}
+              onClose={() => setCtxEntry(null)}
+            />
+
+            <FmDialogs
+              dialog={dialog}
+              setDialog={setDialog}
+              currentPath={currentPath}
+              isWindows={rootInfo?.isWindows ?? false}
+              fileOperationMutation={fileOperationMutation}
+            />
+
+            {/* ── 图片画廊预览 ── */}
+            <ImagePreview
+              src={preview.previewSrcList}
+              visible={preview.previewVisible}
+              currentIndex={preview.previewCurrentIndex}
+              onChange={preview.handleGalleryChange}
+              onVisibleChange={(v) => {
+                if (!v) preview.closeGallery();
+              }}
+              infinite
+            />
+
+            {/* ── 通用文件预览 (PDF/音视频/Excel/Word/Markdown/ZIP/代码等) ── */}
+            <FilePreviewModal
+              fileUrl={preview.preview?.url ?? ''}
+              fileName={preview.preview?.name}
+              mimeType={preview.preview?.mimeType}
+              visible={!!preview.preview}
+              onClose={() => preview.setPreview(null)}
+              onFallback={() => {
+                Toast.warning('该文件不支持在线预览，请下载后查看');
+                preview.setPreview(null);
+              }}
+            />
+
+            {/* ── 文件夹选择器（移动/复制） ── */}
+            <FolderPickerModal
+              visible={!!folderPicker}
+              title={folderPicker?.mode === 'move' ? '移动到' : '复制到'}
+              initialPath={currentPath}
+              drives={rootInfo?.drives ?? []}
+              onConfirm={(destDir) => void handleFolderPickerConfirm(destDir)}
+              onCancel={() => setFolderPicker(null)}
+            />
+
+            {/* ── 深度搜索结果 ── */}
+            <FmSearchModal
+              visible={searchTerm !== null}
+              dir={currentPath}
+              keyword={searchTerm?.keyword ?? ''}
+              searching={searching}
+              results={searchResults}
+              truncated={searchTruncated}
+              onClose={() => setSearchTerm(null)}
+              onGoto={(r) => {
+                setSearchTerm(null);
+                if (r.type === 'dir') {
+                  void nav.navigateTo(r.path);
+                } else {
+                  // 前往父目录并选中高亮目标文件（navigateTo 会清空选择，需在其后设置）
+                  const parent = r.path.replace(/[/\\][^/\\]*$/, '') || r.path;
+                  void nav.navigateTo(parent).then(() => selection.setSelectedPaths(new Set([r.path])));
+                }
+              }}
+            />
+
+            {/* ── 文件属性详情面板 ── */}
+            <FmPropsSheet
+              entry={propsEntry}
+              onClose={() => setPropsEntry(null)}
+              initialChecksumAlgo={propsChecksumAlgo}
+            />
+
+            {/* ── 同名冲突处理选择 ── */}
+            <FmConflictModal conflict={selection.conflictAsk} onSettle={selection.settleConflictAsk} />
+
+            {/* ── 在线编辑抽屉（Monaco，Ctrl+S 保存） ── */}
+            <FmEditorSheet entry={editorEntry} onClose={() => setEditorEntry(null)} />
+          </FilePreviewSplit>
+        }
+      />
     </HotkeysProvider>
   );
 }
@@ -547,14 +601,19 @@ function LocalFileManagerPage({ hostSelector }: Readonly<{ hostSelector: React.R
 /** 本机分支将运维主机选择器内嵌到目录侧栏头部，避免顶部整行留白 */
 export default function FileManagerPage() {
   const [hostId, setHostId] = useOpsHostSelection();
-  const hostSelector = (
-    <HostSelector value={hostId} onChange={setHostId} size="small" style={{ width: '100%' }} />
-  );
+  const hostSelector = <HostSelector value={hostId} onChange={setHostId} size="small" style={{ width: '100%' }} />;
   return (
-    <div className="page-container" style={{ height: '100%', display: 'flex', flexDirection: 'column', gap: hostId == null ? 0 : 10 }}>
+    <div
+      className="page-container"
+      style={{ height: '100%', display: 'flex', flexDirection: 'column', gap: hostId == null ? 0 : 10 }}
+    >
       {hostId != null && <HostSelector value={hostId} onChange={setHostId} />}
       <div style={{ flex: 1, minHeight: 0 }}>
-        {hostId == null ? <LocalFileManagerPage hostSelector={hostSelector} /> : <RemoteHostFiles key={hostId} hostId={hostId} />}
+        {hostId == null ? (
+          <LocalFileManagerPage hostSelector={hostSelector} />
+        ) : (
+          <RemoteHostFiles key={hostId} hostId={hostId} />
+        )}
       </div>
     </div>
   );

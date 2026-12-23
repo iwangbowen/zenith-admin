@@ -57,7 +57,10 @@ function installPipeline() {
   commands = [];
   const chain: Record<string, unknown> = {};
   for (const name of ['set', 'del', 'sadd', 'srem', 'expire'] as const) {
-    chain[name] = vi.fn((...args: unknown[]) => { commands.push([name, ...args]); return chain; });
+    chain[name] = vi.fn((...args: unknown[]) => {
+      commands.push([name, ...args]);
+      return chain;
+    });
   }
   chain.exec = vi.fn(async () => commands.map(() => [null, 1]));
   redisMock.pipeline.mockReturnValue(chain as unknown as ReturnType<typeof redis.pipeline>);
@@ -218,7 +221,9 @@ describe('forceLogout', () => {
   });
 
   it('可指定吊销原因（被挤下线）', async () => {
-    redisMock.get.mockResolvedValueOnce(JSON.stringify({ ...makeSessionInfo({ tokenId: 'k' }), lastActiveAt: new Date() }));
+    redisMock.get.mockResolvedValueOnce(
+      JSON.stringify({ ...makeSessionInfo({ tokenId: 'k' }), lastActiveAt: new Date() }),
+    );
     redisMock.exists.mockResolvedValueOnce(0);
     await forceLogout('k', 'concurrent-login');
     expect(commandsNamed('set')[0][2]).toBe('concurrent-login');
@@ -227,7 +232,9 @@ describe('forceLogout', () => {
 
 describe('removeSession', () => {
   it('登出即吊销：拉黑 access token（原因 logout）并删除 session 与 refresh 授权', async () => {
-    redisMock.get.mockResolvedValueOnce(JSON.stringify({ ...makeSessionInfo({ tokenId: 'logout-token', userId: 3 }), lastActiveAt: new Date() }));
+    redisMock.get.mockResolvedValueOnce(
+      JSON.stringify({ ...makeSessionInfo({ tokenId: 'logout-token', userId: 3 }), lastActiveAt: new Date() }),
+    );
     await removeSession('logout-token');
     expect(commandsNamed('set')).toEqual([['set', 'zenith:blacklist:logout-token', 'logout', 'EX', 2 * 60 * 60]]);
     expect(commandsNamed('del')).toEqual([['del', 'zenith:session:logout-token', 'zenith:refresh:logout-token']]);
@@ -242,7 +249,8 @@ describe('removeSession', () => {
 });
 
 describe('按用户索引取会话', () => {
-  const alive = (tokenId: string, loginAt: Date) => JSON.stringify({ ...makeSessionInfo({ tokenId, userId: 9, loginAt }), lastActiveAt: loginAt });
+  const alive = (tokenId: string, loginAt: Date) =>
+    JSON.stringify({ ...makeSessionInfo({ tokenId, userId: 9, loginAt }), lastActiveAt: loginAt });
 
   it('listUserSessions：SMEMBERS → MGET，按登录时间倒序；索引里已过期的成员顺手 SREM', async () => {
     redisMock.smembers.mockResolvedValueOnce(['t1', 't2', 'gone']);
@@ -271,9 +279,17 @@ describe('按用户索引取会话', () => {
     const kicked = await forceLogoutAllByUserExcept(9, 'keep');
 
     expect(kicked.sort()).toEqual(['a', 'b']);
-    expect(commandsNamed('set').map((c) => c[1]).sort()).toEqual(['zenith:blacklist:a', 'zenith:blacklist:b']);
+    expect(
+      commandsNamed('set')
+        .map((c) => c[1])
+        .sort(),
+    ).toEqual(['zenith:blacklist:a', 'zenith:blacklist:b']);
     expect(commandsNamed('set').every((c) => c[2] === 'password-changed')).toBe(true);
-    expect(commandsNamed('srem').map((c) => c[2]).sort()).toEqual(['a', 'b']);
+    expect(
+      commandsNamed('srem')
+        .map((c) => c[2])
+        .sort(),
+    ).toEqual(['a', 'b']);
     expect(redisMock.pipeline).toHaveBeenCalledTimes(1);
   });
 
@@ -285,7 +301,10 @@ describe('按用户索引取会话', () => {
     ]);
 
     expect(await rebuildUserSessionIndex()).toBe(2);
-    expect(commandsNamed('sadd').sort()).toEqual([['sadd', 'zenith:user-sessions:1', 'x'], ['sadd', 'zenith:user-sessions:2', 'y']]);
+    expect(commandsNamed('sadd').sort()).toEqual([
+      ['sadd', 'zenith:user-sessions:1', 'x'],
+      ['sadd', 'zenith:user-sessions:2', 'y'],
+    ]);
     expect(commandsNamed('expire')).toHaveLength(2);
   });
 });

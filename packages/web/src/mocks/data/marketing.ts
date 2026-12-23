@@ -33,8 +33,14 @@ export const mockMarketingParticipations: MarketingParticipation[] = Array.from(
 });
 
 mockMarketingParticipations.push({
-  id: nextIdFrom(mockMarketingParticipations), campaignId: 1, memberId: 1, memberNickname: '演示会员',
-  prizeId: 1, prizeName: '100 积分', grantStatus: 'failed', grantNote: '积分发放暂时失败，可重试',
+  id: nextIdFrom(mockMarketingParticipations),
+  campaignId: 1,
+  memberId: 1,
+  memberNickname: '演示会员',
+  prizeId: 1,
+  prizeName: '100 积分',
+  grantStatus: 'failed',
+  grantNote: '积分发放暂时失败，可重试',
   createdAt: mockDateTimeOffset(-86_400_000),
 });
 

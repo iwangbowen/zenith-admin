@@ -1,9 +1,7 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import type { FlowFieldLayout } from './flow-field-layout';
-import {
-  FlowFieldScene, readFlowPalette, type FlowFocusState, type FlowPulseMotion,
-} from './flow-field-renderer';
+import { FlowFieldScene, readFlowPalette, type FlowFocusState, type FlowPulseMotion } from './flow-field-renderer';
 
 const EMPTY_MOTIONS: ReadonlyMap<string, readonly FlowPulseMotion[]> = new Map();
 
@@ -21,15 +19,13 @@ export interface UseFlowFieldSceneOptions {
  * 流场场景生命周期：创建 / 销毁 Canvas 场景、尺寸与布局同步、主题配色重读、
  * 焦点淡化、事件脉冲、离屏与页面不可见暂停、减少动效降级。
  */
-export function useFlowFieldScene({
-  canvasRef, fieldRef, layout, focus, motions, paused,
-}: UseFlowFieldSceneOptions) {
+export function useFlowFieldScene({ canvasRef, fieldRef, layout, focus, motions, paused }: UseFlowFieldSceneOptions) {
   const sceneRef = useRef<FlowFieldScene | null>(null);
   const paletteKeyRef = useRef('');
   const [themeTick, setThemeTick] = useState(0);
   const [visible, setVisible] = useState(true);
-  const [pageVisible, setPageVisible] = useState(
-    () => (typeof document === 'undefined' ? true : document.visibilityState !== 'hidden'),
+  const [pageVisible, setPageVisible] = useState(() =>
+    typeof document === 'undefined' ? true : document.visibilityState !== 'hidden',
   );
   const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
 

@@ -3,10 +3,18 @@ import { PgDialect } from 'drizzle-orm/pg-core';
 import { createHash } from 'node:crypto';
 import { isPlainObject, type BodyOf, type QueryOutputOf } from '@zenith/shared/core';
 import {
-  dbAdminContract, dbAdminFilterNeedsValue, encodeDbAdminCsvHeader, encodeDbAdminCsvRow,
-  parseDbAdminColumnFilter, parseDbAdminFilterRange,
-  type DbAdminBrowseCriteria, type DbAdminBrowseRows, type DbAdminBrowseRule, type DbAdminCsvMode,
-  type DbAdminTableRows, type dbAdminBrowsePageSchema,
+  dbAdminContract,
+  dbAdminFilterNeedsValue,
+  encodeDbAdminCsvHeader,
+  encodeDbAdminCsvRow,
+  parseDbAdminColumnFilter,
+  parseDbAdminFilterRange,
+  type DbAdminBrowseCriteria,
+  type DbAdminBrowseRows,
+  type DbAdminBrowseRule,
+  type DbAdminCsvMode,
+  type DbAdminTableRows,
+  type dbAdminBrowsePageSchema,
 } from '@zenith/shared/ops';
 import type { output } from 'zod';
 import { buildWhere, keywordCondition } from '../../lib/where-helpers';
@@ -33,7 +41,9 @@ function parseColumnFilters(raw: string | undefined): Array<[string, string]> {
     return [];
   }
   if (!isPlainObject(parsed)) return [];
-  return Object.entries(parsed).filter((entry): entry is [string, string] => typeof entry[1] === 'string' && entry[1].length > 0);
+  return Object.entries(parsed).filter(
+    (entry): entry is [string, string] => typeof entry[1] === 'string' && entry[1].length > 0,
+  );
 }
 
 const WHERE_FRAGMENT_MAX = 2000;
@@ -63,17 +73,24 @@ const comparisons = { eq: '=', neq: '<>', gt: '>', gte: '>=', lt: '<', lte: '<='
 function compileFilter(rule: DbAdminBrowseRule, column: TableDataColumn): SQL | undefined {
   const field = sql.identifier(column.name);
   const textOnly = /^(?:json|xml)$/.test(column.dataType);
-  const valueOf = (value: string) => textOnly ? sql`${value}` : sql`${value}::text::${sql.raw(column.dataType)}`;
+  const valueOf = (value: string) => (textOnly ? sql`${value}` : sql`${value}::text::${sql.raw(column.dataType)}`);
   const operand = textOnly ? sql`${field}::text` : field;
   const first = rule.values[0] ?? '';
   switch (rule.op) {
-    case 'isnull': return sql`${field} IS NULL`;
-    case 'notnull': return sql`${field} IS NOT NULL`;
-    case 'like': return keywordCondition(first, [sql`${field}::text`]);
-    case 'ilike': return keywordCondition(first, [sql`${field}::text`], 'ilike');
-    case 'in': return sql`${operand} IN (${sql.join(rule.values.map(valueOf), sql`, `)})`;
-    case 'between': return sql`${operand} BETWEEN ${valueOf(first)} AND ${valueOf(rule.values[1] ?? '')}`;
-    default: return sql`${operand} ${sql.raw(comparisons[rule.op])} ${valueOf(first)}`;
+    case 'isnull':
+      return sql`${field} IS NULL`;
+    case 'notnull':
+      return sql`${field} IS NOT NULL`;
+    case 'like':
+      return keywordCondition(first, [sql`${field}::text`]);
+    case 'ilike':
+      return keywordCondition(first, [sql`${field}::text`], 'ilike');
+    case 'in':
+      return sql`${operand} IN (${sql.join(rule.values.map(valueOf), sql`, `)})`;
+    case 'between':
+      return sql`${operand} BETWEEN ${valueOf(first)} AND ${valueOf(rule.values[1] ?? '')}`;
+    default:
+      return sql`${operand} ${sql.raw(comparisons[rule.op])} ${valueOf(first)}`;
   }
 }
 
@@ -99,12 +116,19 @@ export async function compileTableBrowse(schema: string, name: string, criteria:
     return sql`${table}.${sql.identifier(column)} ${direction} NULLS LAST`;
   });
   const order = orderFields.length ? sql`ORDER BY ${sql.join(orderFields, sql`, `)}` : sql.empty();
-  const filterExpressions = (criteria.filters ?? []).map((rule) => compileFilter(rule, requireColumn(rule.column)))
+  const filterExpressions = (criteria.filters ?? [])
+    .map((rule) => compileFilter(rule, requireColumn(rule.column)))
     .filter((filter): filter is SQL => filter !== undefined);
   const join = criteria.join === 'or' ? sql` OR ` : sql` AND `;
   const structured = filterExpressions.length ? sql`(${sql.join(filterExpressions, join)})` : undefined;
   const search = criteria.search?.trim();
-  const matching = search ? keywordCondition(search, columns.map((column) => sql`${sql.identifier(column.name)}::text`), 'ilike') : undefined;
+  const matching = search
+    ? keywordCondition(
+        search,
+        columns.map((column) => sql`${sql.identifier(column.name)}::text`),
+        'ilike',
+      )
+    : undefined;
   const fragment = criteria.where && sanitizeWhereFragment(criteria.where);
   const where = buildWhere(structured, matching, fragment ? sql`(${sql.raw(fragment)})` : undefined);
   return { columns, columnMap, primaryKey, kind, sort, table, order, where };
@@ -115,16 +139,31 @@ const dialect = new PgDialect();
 type BrowsePage = output<typeof dbAdminBrowsePageSchema>;
 
 function filterScope(schema: string, name: string, criteria: DbAdminBrowseCriteria): string {
-  const fingerprint = JSON.stringify([schema, name, criteria.filters, criteria.join, criteria.sort, criteria.search, criteria.where]);
+  const fingerprint = JSON.stringify([
+    schema,
+    name,
+    criteria.filters,
+    criteria.join,
+    criteria.sort,
+    criteria.search,
+    criteria.where,
+  ]);
   return createHash('sha256').update(fingerprint).digest('hex');
 }
 
 function cursorValues(cursor: string, scope: string, size: number): Array<string | null> {
   try {
     const payload = JSON.parse(decryptField(cursor) ?? '') as { scope?: string; values?: unknown[] };
-    if (scope === payload.scope && Array.isArray(payload.values) && payload.values.length === size
-      && payload.values.every((value) => value === null || typeof value === 'string')) return payload.values as Array<string | null>;
-  } catch { /* Invalid or unrelated cursor. */ }
+    if (
+      scope === payload.scope &&
+      Array.isArray(payload.values) &&
+      payload.values.length === size &&
+      payload.values.every((value) => value === null || typeof value === 'string')
+    )
+      return payload.values as Array<string | null>;
+  } catch {
+    /* Invalid or unrelated cursor. */
+  }
   throw new HTTPException(400, { message: '游标已失效，请重新打开表数据' });
 }
 
@@ -159,13 +198,21 @@ function keysetCondition(plan: BrowsePlan, values: Array<string | null>): SQL {
   return buildWhere(leadingBound, sql`(${sql.join(branches, sql` OR `)})`)!;
 }
 
-async function readTableBrowse(schema: string, name: string, params: BrowsePage, exact: boolean): Promise<DbAdminBrowseRows> {
+async function readTableBrowse(
+  schema: string,
+  name: string,
+  params: BrowsePage,
+  exact: boolean,
+): Promise<DbAdminBrowseRows> {
   const { page, pageSize, mode, cursor } = params;
   const plan = await compileTableBrowse(schema, name, params);
   let versionColumn = '__zenith_row_version';
   while (plan.columnMap.has(versionColumn)) versionColumn += '_';
   const version = plan.kind === 'table' && plan.primaryKey.length ? rowVersionExpression : sql`NULL::text`;
-  const canSeek = mode === 'scroll' && plan.primaryKey.length > 0 && plan.sort.every((rule) => plan.columnMap.get(rule.column)?.cursorSortable);
+  const canSeek =
+    mode === 'scroll' &&
+    plan.primaryKey.length > 0 &&
+    plan.sort.every((rule) => plan.columnMap.get(rule.column)?.cursorSortable);
   const scope = filterScope(schema, name, params);
   if (cursor && !canSeek) throw new HTTPException(400, { message: '当前排序不支持该游标' });
   const seek = cursor ? keysetCondition(plan, cursorValues(cursor, scope, plan.sort.length)) : undefined;
@@ -180,19 +227,23 @@ async function readTableBrowse(schema: string, name: string, params: BrowsePage,
     return [sql`left(${field}::text, ${PREVIEW_CHARS + 1}) AS ${field}`];
   });
   const usedNames = new Set([...plan.columnMap.keys(), versionColumn]);
-  const cursorColumns = canSeek ? plan.sort.map((rule, index) => {
-    let alias = `__zenith_key_${index}`;
-    while (usedNames.has(alias)) alias += '_';
-    usedNames.add(alias);
-    fields.push(sql`${sql.identifier(rule.column)}::text AS ${sql.identifier(alias)}`);
-    return alias;
-  }) : [];
+  const cursorColumns = canSeek
+    ? plan.sort.map((rule, index) => {
+        let alias = `__zenith_key_${index}`;
+        while (usedNames.has(alias)) alias += '_';
+        usedNames.add(alias);
+        fields.push(sql`${sql.identifier(rule.column)}::text AS ${sql.identifier(alias)}`);
+        return alias;
+      })
+    : [];
   const projection = sql.join([...fields, sql`${version} AS ${sql.identifier(versionColumn)}`], sql`, `);
   const offset = cursor ? 0 : pageOffset(page, pageSize);
   try {
     return await runReadOnly(async (tx) => {
       const [listRows, totalRows] = await Promise.all([
-        tx.execute(sql`SELECT ${projection} FROM ${plan.table} ${where} ${plan.order} LIMIT ${pageSize + 1} OFFSET ${offset}`),
+        tx.execute(
+          sql`SELECT ${projection} FROM ${plan.table} ${where} ${plan.order} LIMIT ${pageSize + 1} OFFSET ${offset}`,
+        ),
         exact ? tx.execute<{ c: string }>(sql`SELECT count(*)::bigint AS c FROM ${plan.table} ${where}`) : undefined,
       ]);
       const hasMore = listRows.length > pageSize;
@@ -201,7 +252,7 @@ async function readTableBrowse(schema: string, name: string, params: BrowsePage,
       const last = listRows[Math.min(pageSize, listRows.length) - 1];
       let nextCursor: string | null = null;
       if (hasMore && last && canSeek) {
-        const values = cursorColumns.map((key) => typeof last[key] === 'string' ? last[key] : null);
+        const values = cursorColumns.map((key) => (typeof last[key] === 'string' ? last[key] : null));
         nextCursor = encryptField(JSON.stringify({ scope, values }));
       }
       const list = listRows.slice(0, pageSize).map((record, index) => {
@@ -219,7 +270,16 @@ async function readTableBrowse(schema: string, name: string, params: BrowsePage,
         rowVersions.push(typeof rowVersion === 'string' ? rowVersion : null);
         return serializeRow(row);
       });
-      return { list, rowVersions, total: totalRows ? Number(totalRows[0]?.c ?? 0) : null, page, pageSize, hasMore, nextCursor, truncatedCells };
+      return {
+        list,
+        rowVersions,
+        total: totalRows ? Number(totalRows[0]?.c ?? 0) : null,
+        page,
+        pageSize,
+        hasMore,
+        nextCursor,
+        truncatedCells,
+      };
     });
   } catch (err) {
     if (err instanceof HTTPException) throw err;
@@ -247,10 +307,20 @@ export async function getTableRows(schema: string, name: string, params: RowsPar
       filters.push({ column, op, values: dbAdminFilterNeedsValue(op) ? [value] : [] });
     }
   }
-  const result = await readTableBrowse(schema, name, {
-    page, pageSize, filters, search, where, mode: 'page',
-    sort: orderBy ? [{ column: orderBy, dir: orderDir }] : undefined,
-  }, true);
+  const result = await readTableBrowse(
+    schema,
+    name,
+    {
+      page,
+      pageSize,
+      filters,
+      search,
+      where,
+      mode: 'page',
+      sort: orderBy ? [{ column: orderBy, dir: orderDir }] : undefined,
+    },
+    true,
+  );
   return { list: result.list, rowVersions: result.rowVersions, total: result.total ?? 0, page, pageSize };
 }
 
@@ -258,12 +328,18 @@ export async function countTableBrowseRows(schema: string, name: string, criteri
   const plan = await compileTableBrowse(schema, name, criteria);
   return runReadOnly(async (tx) => {
     const where = plan.where ? sql`WHERE ${plan.where}` : sql.empty();
-    const [count] = await tx.execute<{ total: string }>(sql`SELECT count(*)::bigint AS total FROM ${plan.table} ${where}`);
+    const [count] = await tx.execute<{ total: string }>(
+      sql`SELECT count(*)::bigint AS total FROM ${plan.table} ${where}`,
+    );
     return { total: Number(count?.total ?? 0) };
   });
 }
 
-export async function getTableCellValue(schema: string, name: string, input: BodyOf<typeof dbAdminContract.getTableCell>) {
+export async function getTableCellValue(
+  schema: string,
+  name: string,
+  input: BodyOf<typeof dbAdminContract.getTableCell>,
+) {
   const plan = await compileTableBrowse(schema, name, {});
   const column = plan.columnMap.get(input.column);
   if (!column) throw new HTTPException(400, { message: '字段不存在' });
@@ -304,20 +380,31 @@ export async function streamTableBrowseCsv(
   const encoder = new TextEncoder();
   const stream = new TransformStream<Uint8Array>();
   const writer = stream.writable.getWriter();
-  void pgClient.begin(async (tx) => {
-    await applyReadonlyTransactionGuards((statement) => tx.unsafe(statement), { timeout: QUERY_TIMEOUT, idleTimeout: true });
-    await writer.write(encoder.encode('\uFEFF' + encodeDbAdminCsvHeader(plan.columns, mode) + '\n'));
-    for await (const rows of tx.unsafe(query.sql, query.params as string[]).cursor(250)) {
-      const lines = rows.map((row) => encodeDbAdminCsvRow(plan.columns, serializeRow(row), mode));
-      await writer.write(encoder.encode(lines.join('\n') + '\n'));
-    }
-  }).then(() => writer.close(), (error: unknown) => writer.abort(error)).catch(() => undefined);
+  void pgClient
+    .begin(async (tx) => {
+      await applyReadonlyTransactionGuards((statement) => tx.unsafe(statement), {
+        timeout: QUERY_TIMEOUT,
+        idleTimeout: true,
+      });
+      await writer.write(encoder.encode('\uFEFF' + encodeDbAdminCsvHeader(plan.columns, mode) + '\n'));
+      for await (const rows of tx.unsafe(query.sql, query.params as string[]).cursor(250)) {
+        const lines = rows.map((row) => encodeDbAdminCsvRow(plan.columns, serializeRow(row), mode));
+        await writer.write(encoder.encode(lines.join('\n') + '\n'));
+      }
+    })
+    .then(
+      () => writer.close(),
+      (error: unknown) => writer.abort(error),
+    )
+    .catch(() => undefined);
   return stream.readable;
 }
 
 /** 导出任务把精确计数和文件中的记录固定在同一只读快照。 */
 export async function withTableBrowseSnapshot(
-  schema: string, name: string, criteria: DbAdminBrowseCriteria,
+  schema: string,
+  name: string,
+  criteria: DbAdminBrowseCriteria,
   consume: (rows: AsyncIterable<Record<string, unknown>>, total: number) => Promise<void>,
 ) {
   const plan = await compileTableBrowse(schema, name, criteria);
@@ -326,7 +413,10 @@ export async function withTableBrowseSnapshot(
   const countQuery = dialect.sqlToQuery(sql`SELECT count(*)::bigint AS total FROM ${plan.table} ${where}`);
   const rowsQuery = dialect.sqlToQuery(sql`SELECT ${fields} FROM ${plan.table} ${where} ${plan.order}`);
   await pgClient.begin('isolation level repeatable read read only', async (tx) => {
-    await applyReadonlyTransactionGuards((statement) => tx.unsafe(statement), { timeout: QUERY_TIMEOUT, idleTimeout: true });
+    await applyReadonlyTransactionGuards((statement) => tx.unsafe(statement), {
+      timeout: QUERY_TIMEOUT,
+      idleTimeout: true,
+    });
     const [count] = await tx.unsafe(countQuery.sql, countQuery.params as string[]);
     const rows = async function* () {
       for await (const batch of tx.unsafe(rowsQuery.sql, rowsQuery.params as string[]).cursor(250)) {

@@ -22,7 +22,9 @@ describe('report fill workflow adapter', () => {
     const { tx, set } = executorReturning([record], []);
     await reportFillWorkflowAdapter.onOutcomeInTransaction!(tx, instance('approved'), 3, '同意');
     await reportFillWorkflowAdapter.onOutcomeInTransaction!(tx, instance('approved'), 3, '同意');
-    expect(set).toHaveBeenCalledWith(expect.objectContaining({ status: 'approved', reviewedBy: 3, reviewComment: '同意' }));
+    expect(set).toHaveBeenCalledWith(
+      expect.objectContaining({ status: 'approved', reviewedBy: 3, reviewComment: '同意' }),
+    );
     expect(queue).toHaveBeenCalledExactlyOnceWith(tx, record);
   });
 
@@ -30,7 +32,9 @@ describe('report fill workflow adapter', () => {
     queue.mockReset();
     const { tx, set } = executorReturning([{ id: 11 }]);
     await reportFillWorkflowAdapter.onOutcomeInTransaction!(tx, instance('rejected'), 0, '缺少审批人');
-    expect(set).toHaveBeenCalledWith(expect.objectContaining({ status: 'rejected', reviewedBy: null, reviewComment: '缺少审批人' }));
+    expect(set).toHaveBeenCalledWith(
+      expect.objectContaining({ status: 'rejected', reviewedBy: null, reviewComment: '缺少审批人' }),
+    );
     expect(queue).not.toHaveBeenCalled();
   });
 

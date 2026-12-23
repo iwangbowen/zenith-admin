@@ -1,46 +1,46 @@
 /* 目录树节点：主体可截断，悬停/选中/键盘聚焦时露出行内操作 */
 .wiki-tree-label {
-	display: flex;
-	flex: 1;
-	align-items: center;
-	justify-content: space-between;
-	gap: 4px;
-	min-width: 0;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  min-width: 0;
 }
 
 .wiki-tree-label-main {
-	overflow: hidden;
-	min-width: 0;
-	text-overflow: ellipsis;
-	white-space: nowrap;
+  overflow: hidden;
+  min-width: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .wiki-tree-node-actions {
-	flex-shrink: 0;
-	opacity: 0;
+  flex-shrink: 0;
+  opacity: 0;
 }
 
 .semi-tree-option:hover .wiki-tree-node-actions,
 .semi-tree-option-selected .wiki-tree-node-actions,
 .wiki-tree-node-actions:focus-within {
-	opacity: 1;
+  opacity: 1;
 }
 
 /* 触屏无 hover：节点操作常显 */
 @media (hover: none) {
-	.wiki-tree-node-actions {
-		opacity: 1;
-	}
+  .wiki-tree-node-actions {
+    opacity: 1;
+  }
 }
 
 /* 阅读列水平内边距：桌面 40px，窄屏收窄保正文可读宽 */
 .wiki-reading-col {
-	padding-left: 40px;
-	padding-right: 40px;
+  padding-left: 40px;
+  padding-right: 40px;
 }
 @media (max-width: 720px) {
-	.wiki-reading-col {
-		padding-left: 12px;
-		padding-right: 12px;
-	}
+  .wiki-reading-col {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
 }

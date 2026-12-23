@@ -44,9 +44,11 @@ export async function listApiScopes(opts: QueryOutputOf<typeof apiScopeContract.
     pageSize,
     count: () => db.$count(apiScopes, where),
     rows: async () => {
-      const list = await withPagination(db.select().from(apiScopes)
-        .where(where)
-        .orderBy(desc(apiScopes.createdAt)).$dynamic(), page, pageSize);
+      const list = await withPagination(
+        db.select().from(apiScopes).where(where).orderBy(desc(apiScopes.createdAt)).$dynamic(),
+        page,
+        pageSize,
+      );
       const refs = await countScopeReferences(list.map((row) => row.code));
       return list.map((row) => mapApiScope(row, refs.get(row.code) ?? 0));
     },
@@ -55,7 +57,9 @@ export async function listApiScopes(opts: QueryOutputOf<typeof apiScopeContract.
 
 /** 全部启用的 scope（供应用配置下拉，无分页） */
 export async function listEnabledApiScopes() {
-  const rows = await db.select().from(apiScopes)
+  const rows = await db
+    .select()
+    .from(apiScopes)
     .where(eq(apiScopes.status, 'enabled'))
     .orderBy(apiScopes.scopeGroup, apiScopes.code);
   return rows.map(mapApiScope);
@@ -86,8 +90,7 @@ export async function deleteApiScope(id: number) {
 
 export async function batchDeleteApiScopes(ids: number[]) {
   if (ids.length === 0) return 0;
-  const existing = await db.select({ code: apiScopes.code }).from(apiScopes)
-    .where(inArray(apiScopes.id, ids));
+  const existing = await db.select({ code: apiScopes.code }).from(apiScopes).where(inArray(apiScopes.id, ids));
   await ensureScopesUnreferenced(existing.map((row) => row.code));
   const result = await db.delete(apiScopes).where(inArray(apiScopes.id, ids)).returning();
   return result.length;

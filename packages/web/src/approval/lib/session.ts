@@ -13,7 +13,9 @@ export function approvalSessionIdentity(token = localStorage.getItem(TOKEN_KEY))
     const encoded = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
     const p = JSON.parse(atob(encoded)) as Record<string, unknown>;
     return JSON.stringify([p.userId, p.tenantId, p.viewingTenantId, p.impersonation]);
-  } catch { return token; }
+  } catch {
+    return token;
+  }
 }
 
 export function approvalSessionScope(): string {
@@ -47,7 +49,10 @@ export function activateApprovalSession(token: AuthTokens): void {
 }
 
 export function clearApprovalSession(): void {
-  for (let i = localStorage.length - 1; i >= 0; i--) { const name = localStorage.key(i); if (name?.startsWith('approval-recovery:')) localStorage.removeItem(name); }
+  for (let i = localStorage.length - 1; i >= 0; i--) {
+    const name = localStorage.key(i);
+    if (name?.startsWith('approval-recovery:')) localStorage.removeItem(name);
+  }
   localStorage.removeItem(TOKEN_KEY);
   localStorage.removeItem(REFRESH_TOKEN_KEY);
   reset();
@@ -57,18 +62,25 @@ export function subscribeApprovalSession(listener: () => void) {
   listeners.add(listener);
   let identity = approvalSessionIdentity();
   const onStorage = (event: StorageEvent) => {
-    if (event.key === scopedStorageKey(ACCOUNT_SWITCH_BROADCAST_KEY)
-      || (event.key === scopedStorageKey(TOKEN_KEY) && approvalSessionIdentity() !== identity)) {
+    if (
+      event.key === scopedStorageKey(ACCOUNT_SWITCH_BROADCAST_KEY) ||
+      (event.key === scopedStorageKey(TOKEN_KEY) && approvalSessionIdentity() !== identity)
+    ) {
       identity = approvalSessionIdentity();
       reset();
     }
   };
   window.addEventListener('storage', onStorage);
-  return () => { listeners.delete(listener); window.removeEventListener('storage', onStorage); };
+  return () => {
+    listeners.delete(listener);
+    window.removeEventListener('storage', onStorage);
+  };
 }
 
 /** Only in-app hash routes may be restored after authentication. */
 export function approvalReturnTo(value: unknown): string {
   if (value === '/statistics') return value;
-  return typeof value === 'string' && /^\/(?:$|(?:detail|draft|launch)(?:\/[1-9]\d*){0,2}(?:\?.*)?$)/.test(value) ? value : '/';
+  return typeof value === 'string' && /^\/(?:$|(?:detail|draft|launch)(?:\/[1-9]\d*){0,2}(?:\?.*)?$)/.test(value)
+    ? value
+    : '/';
 }

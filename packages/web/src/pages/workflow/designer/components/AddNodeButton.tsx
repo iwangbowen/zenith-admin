@@ -42,22 +42,18 @@ export default function AddNodeButton({ onAdd, readOnly = false }: Readonly<AddN
   return (
     <div className="fd-add-node-btn-wrap" ref={wrapRef}>
       <Tooltip content="添加节点">
-        <button
-          className="fd-add-node-btn"
-          type="button"
-          onClick={() => setVisible(v => !v)}
-        >
+        <button className="fd-add-node-btn" type="button" onClick={() => setVisible((v) => !v)}>
           <Plus size={16} />
         </button>
       </Tooltip>
 
       {visible && (
         <div className="fd-node-picker-panel">
-          {NODE_TYPE_GROUPS.map(group => (
+          {NODE_TYPE_GROUPS.map((group) => (
             <div key={group.label} className="fd-node-picker-group">
               <div className="fd-node-picker-group__title">{group.label}</div>
               <div className="fd-node-picker">
-                {group.types.map(info => (
+                {group.types.map((info) => (
                   <button
                     key={info.type}
                     type="button"
@@ -65,10 +61,7 @@ export default function AddNodeButton({ onAdd, readOnly = false }: Readonly<AddN
                     onClick={() => handleSelect(info)}
                     title={info.description}
                   >
-                    <div
-                      className="fd-node-picker__icon"
-                      style={{ borderColor: info.color, color: info.color }}
-                    >
+                    <div className="fd-node-picker__icon" style={{ borderColor: info.color, color: info.color }}>
                       <info.icon size={20} />
                     </div>
                     <span className="fd-node-picker__label">{info.label}</span>

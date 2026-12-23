@@ -6,7 +6,10 @@ import {
   listCmsTags,
   listAllCmsTags,
   getCmsTag,
-  cmsTagService, createCmsTag, updateCmsTag, deleteCmsTag,
+  cmsTagService,
+  createCmsTag,
+  updateCmsTag,
+  deleteCmsTag,
 } from '../../services/cms/cms-tags.service';
 import { mountCrud } from '../_crud';
 
@@ -17,8 +20,17 @@ const allRoute = defineContractRoute(cmsTagContract.all, {
   handler: async (c) => c.json(okBody(await listAllCmsTags(c.req.valid('query').siteId)), 200),
 });
 
-mountCrud(router, cmsTagContract,
-  { ...cmsTagService, list: listCmsTags, get: getCmsTag, create: createCmsTag, update: updateCmsTag, remove: deleteCmsTag },
+mountCrud(
+  router,
+  cmsTagContract,
+  {
+    ...cmsTagService,
+    list: listCmsTags,
+    get: getCmsTag,
+    create: createCmsTag,
+    update: updateCmsTag,
+    remove: deleteCmsTag,
+  },
   {},
   [allRoute],
 );

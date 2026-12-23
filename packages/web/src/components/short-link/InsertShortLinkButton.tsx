@@ -41,7 +41,9 @@ export default function InsertShortLinkButton({ onInsert }: InsertShortLinkButto
       </Button>
       <EditFormModal modal={modal} title="插入短链" width={520}>
         <Form.Input
-          field="targetUrl" label="长链接" placeholder="https://example.com/very/long/url"
+          field="targetUrl"
+          label="长链接"
+          placeholder="https://example.com/very/long/url"
           rules={[
             { required: true, message: '长链接不能为空' },
             { validator: (_r, v: string) => !v || /^https?:\/\//.test(v), message: '仅支持 http/https 地址' },

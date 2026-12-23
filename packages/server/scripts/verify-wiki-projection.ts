@@ -20,17 +20,35 @@ try {
     assert(!('content' in light[0]));
     const stripBody = full.map(({ content: _content, ...row }) => row);
     assert.deepEqual(light, stripBody);
-    await withDbExecutor(tx, () => runWithCurrentUser({ userId: 1, username: 'projection-regression', roles: ['super_admin'], tenantId: null }, async () => {
-      const list = await listWikiDocs({ page: 1, pageSize: 20 });
-      assert.equal(list.total, 20);
-      assert.equal(list.list.length, 20);
-      const search = await searchWikiDocs({ page: 1, pageSize: 20, keyword: '性能关键字' }, { recordSearchLog: false, includeSnippet: false });
-      assert.equal(search.total, 20);
-      assert(search.list.every((row) => !row.snippet && !('content' in row)));
-      const snippets = await searchWikiDocs({ page: 1, pageSize: 20, keyword: '性能关键字' }, { recordSearchLog: false });
-      assert(snippets.list.every((row) => row.snippet?.includes('性能关键字')));
-    }));
-    process.stdout.write(JSON.stringify({ fullRowsBytes: Buffer.byteLength(JSON.stringify(full)), projectedRowsBytes: Buffer.byteLength(JSON.stringify(light)), rows: light.length, serviceListAndSearch: 'PASS' }) + '\n');
+    await withDbExecutor(tx, () =>
+      runWithCurrentUser(
+        { userId: 1, username: 'projection-regression', roles: ['super_admin'], tenantId: null },
+        async () => {
+          const list = await listWikiDocs({ page: 1, pageSize: 20 });
+          assert.equal(list.total, 20);
+          assert.equal(list.list.length, 20);
+          const search = await searchWikiDocs(
+            { page: 1, pageSize: 20, keyword: '性能关键字' },
+            { recordSearchLog: false, includeSnippet: false },
+          );
+          assert.equal(search.total, 20);
+          assert(search.list.every((row) => !row.snippet && !('content' in row)));
+          const snippets = await searchWikiDocs(
+            { page: 1, pageSize: 20, keyword: '性能关键字' },
+            { recordSearchLog: false },
+          );
+          assert(snippets.list.every((row) => row.snippet?.includes('性能关键字')));
+        },
+      ),
+    );
+    process.stdout.write(
+      JSON.stringify({
+        fullRowsBytes: Buffer.byteLength(JSON.stringify(full)),
+        projectedRowsBytes: Buffer.byteLength(JSON.stringify(light)),
+        rows: light.length,
+        serviceListAndSearch: 'PASS',
+      }) + '\n',
+    );
   });
 } finally {
   await closeDb();

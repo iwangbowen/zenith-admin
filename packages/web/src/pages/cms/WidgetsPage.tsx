@@ -4,7 +4,12 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Button, Modal, SideSheet, Tag, Toast, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { CircleOff, Send, Trash2 } from 'lucide-react';
-import { CMS_WIDGET_STATUS_LABELS, CMS_WIDGET_TYPE_LABELS, CMS_WIDGET_STATUS_OPTIONS, CMS_WIDGET_TYPE_OPTIONS } from '@zenith/shared/cms';
+import {
+  CMS_WIDGET_STATUS_LABELS,
+  CMS_WIDGET_TYPE_LABELS,
+  CMS_WIDGET_STATUS_OPTIONS,
+  CMS_WIDGET_TYPE_OPTIONS,
+} from '@zenith/shared/cms';
 import type { CmsWidget, CmsWidgetRef, CmsWidgetStatus, CmsWidgetType } from '@zenith/shared/cms';
 import ConfigurableTable from '@/components/ConfigurableTable';
 import AsyncTaskProgress from '@/components/AsyncTaskProgress';
@@ -49,12 +54,26 @@ export default function WidgetsPage() {
   const [siteId, setSiteId] = useState<number | undefined>();
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const [selectedRecords, setSelectedRecords] = useState<Record<number, CmsWidget>>({});
-  const clearSelection = () => { setSelectedIds([]); setSelectedRecords({}); };
+  const clearSelection = () => {
+    setSelectedIds([]);
+    setSelectedRecords({});
+  };
   const {
-    page, pageSize, resetPage, buildPagination,
-    bind, bindKeyword, submittedParams: submitted,
-    handleSearch, handleReset,
-  } = useListSearch<SearchState>({ defaults: DEFAULT_SEARCH, listKey: cmsWidgetKeys.lists, onSearch: clearSelection, onReset: clearSelection });
+    page,
+    pageSize,
+    resetPage,
+    buildPagination,
+    bind,
+    bindKeyword,
+    submittedParams: submitted,
+    handleSearch,
+    handleReset,
+  } = useListSearch<SearchState>({
+    defaults: DEFAULT_SEARCH,
+    listKey: cmsWidgetKeys.lists,
+    onSearch: clearSelection,
+    onReset: clearSelection,
+  });
   const [refsWidget, setRefsWidget] = useState<CmsWidget | null>(null);
 
   // 已提交筛选 → 契约查询参数：只映射一次
@@ -80,9 +99,9 @@ export default function WidgetsPage() {
     for (const task of tasks) {
       const previous = taskStatusesRef.current.get(task.id);
       if (
-        task.taskType === 'cms-widget-batch'
-        && (previous === 'pending' || previous === 'running')
-        && (task.status === 'success' || task.status === 'failed' || task.status === 'cancelled')
+        task.taskType === 'cms-widget-batch' &&
+        (previous === 'pending' || previous === 'running') &&
+        (task.status === 'success' || task.status === 'failed' || task.status === 'cancelled')
       ) {
         batchCompleted = true;
       }
@@ -104,9 +123,10 @@ export default function WidgetsPage() {
     if (action === 'publish') {
       Modal.confirm({
         title: `发布页面部件「${widget.name}」？`,
-        content: widget.impactCount > 0
-          ? `发布后将刷新 ${widget.impactCount} 个页面或首页${widget.highFanout ? '，该部件影响范围较大，请确认变更' : ''}。`
-          : '当前没有页面或主题插槽引用，发布不会触发页面刷新。',
+        content:
+          widget.impactCount > 0
+            ? `发布后将刷新 ${widget.impactCount} 个页面或首页${widget.highFanout ? '，该部件影响范围较大，请确认变更' : ''}。`
+            : '当前没有页面或主题插槽引用，发布不会触发页面刷新。',
         onOk: execute,
       });
       return;
@@ -119,12 +139,15 @@ export default function WidgetsPage() {
     const label = action === 'publish' ? '发布' : action === 'offline' ? '下线' : '删除';
     Modal.confirm({
       title: `批量${label} ${selectedIds.length} 个页面部件？`,
-      content: action === 'delete'
-        ? '仍被引用的部件会在任务明细中标记为跳过。'
-        : action === 'publish'
-          ? `操作将在任务中心异步执行，预计最多刷新 ${Object.values(selectedRecords)
-              .reduce((sum, widget) => sum + widget.impactCount, 0)} 个目标（重叠目标会自动合并）。`
-          : '操作将在任务中心异步执行。',
+      content:
+        action === 'delete'
+          ? '仍被引用的部件会在任务明细中标记为跳过。'
+          : action === 'publish'
+            ? `操作将在任务中心异步执行，预计最多刷新 ${Object.values(selectedRecords).reduce(
+                (sum, widget) => sum + widget.impactCount,
+                0,
+              )} 个目标（重叠目标会自动合并）。`
+            : '操作将在任务中心异步执行。',
       okButtonProps: action === 'delete' ? { type: 'danger', theme: 'solid' } : undefined,
       onOk: async () => {
         const task = await batchMutation.mutateAsync({ body: { ids: selectedIds, action } });
@@ -142,10 +165,12 @@ export default function WidgetsPage() {
     edit: (record) => void navigate({ href: `/cms/widgets/edit?id=${record.id}&siteId=${record.siteId}` }),
     remove: (record) => deleteMutation.mutateAsync({ params: { id: record.id } }),
     title: (record) => `删除页面部件「${record.name}」？`,
-    content: (record) => record.referenceCount > 0
-              ? `该部件仍有 ${record.referenceCount} 个引用，无法删除。`
-              : '删除后不可恢复。',
-    disabled: { remove: (record) => record.referenceCount > 0, reason: (record) => record.referenceCount > 0 ? '请先解除所有页面和主题插槽引用' : undefined },
+    content: (record) =>
+      record.referenceCount > 0 ? `该部件仍有 ${record.referenceCount} 个引用，无法删除。` : '删除后不可恢复。',
+    disabled: {
+      remove: (record) => record.referenceCount > 0,
+      reason: (record) => (record.referenceCount > 0 ? '请先解除所有页面和主题插槽引用' : undefined),
+    },
     extraBetween: (record) => [
       {
         key: 'publish',
@@ -186,7 +211,11 @@ export default function WidgetsPage() {
       render: (_value: unknown, record) => (
         <span>
           {record.publishedRevision || EMPTY_PLACEHOLDER}
-          {record.hasUnpublishedChanges ? <Tag size="small" color="blue" style={{ marginLeft: 6 }}>有草稿</Tag> : null}
+          {record.hasUnpublishedChanges ? (
+            <Tag size="small" color="blue" style={{ marginLeft: 6 }}>
+              有草稿
+            </Tag>
+          ) : null}
         </span>
       ),
     },
@@ -199,7 +228,11 @@ export default function WidgetsPage() {
       render: (value: number, record) => (
         <span>
           {value}
-          {record.highFanout ? <Tag size="small" color="red" style={{ marginLeft: 6 }}>高</Tag> : null}
+          {record.highFanout ? (
+            <Tag size="small" color="red" style={{ marginLeft: 6 }}>
+              高
+            </Tag>
+          ) : null}
         </span>
       ),
     },
@@ -210,7 +243,9 @@ export default function WidgetsPage() {
       width: 100,
       fixed: 'right',
       render: (value: CmsWidgetStatus) => (
-        <Tag size="small" color={STATUS_COLOR[value]}>{CMS_WIDGET_STATUS_LABELS[value]}</Tag>
+        <Tag size="small" color={STATUS_COLOR[value]}>
+          {CMS_WIDGET_STATUS_LABELS[value]}
+        </Tag>
       ),
     },
     operationColumn,
@@ -221,13 +256,19 @@ export default function WidgetsPage() {
   const batchActions = (
     <>
       {selectedIds.length > 0 && hasPermission('cms:widget:publish') ? (
-        <Button icon={<Send size={14} />} onClick={() => submitBatch('publish')}>批量发布（{selectedIds.length}）</Button>
+        <Button icon={<Send size={14} />} onClick={() => submitBatch('publish')}>
+          批量发布（{selectedIds.length}）
+        </Button>
       ) : null}
       {selectedIds.length > 0 && hasPermission('cms:widget:offline') ? (
-        <Button icon={<CircleOff size={14} />} onClick={() => submitBatch('offline')}>批量下线</Button>
+        <Button icon={<CircleOff size={14} />} onClick={() => submitBatch('offline')}>
+          批量下线
+        </Button>
       ) : null}
       {selectedIds.length > 0 && hasPermission('cms:widget:delete') ? (
-        <Button type="danger" theme="light" icon={<Trash2 size={14} />} onClick={() => submitBatch('delete')}>批量删除</Button>
+        <Button type="danger" theme="light" icon={<Trash2 size={14} />} onClick={() => submitBatch('delete')}>
+          批量删除
+        </Button>
       ) : null}
     </>
   );
@@ -235,21 +276,34 @@ export default function WidgetsPage() {
   return (
     <div className="page-container">
       <ListSearchToolbar
-        keyword={(
+        keyword={
           <>
-            <CmsSiteSelect value={siteId} onChange={(value) => { setSiteId(value); resetPage(); clearSelection(); }} />
+            <CmsSiteSelect
+              value={siteId}
+              onChange={(value) => {
+                setSiteId(value);
+                resetPage();
+                clearSelection();
+              }}
+            />
             <KeywordInput placeholder="部件名称 / 编码" {...bindKeyword('keyword')} />
           </>
-        )}
-        filters={(
+        }
+        filters={
           <>
             <StatusSelect items={CMS_WIDGET_STATUS_OPTIONS} {...bind('status')} />
             <FilterSelect placeholder="全部类型" items={CMS_WIDGET_TYPE_OPTIONS} {...bind('type')} width={140} />
           </>
-        )}
+        }
         onSearch={handleSearch}
         onReset={handleReset}
-        create={<CreateButton permission="cms:widget:create" onClick={() => void navigate({ href: `/cms/widgets/edit?siteId=${siteId}` })} disabled={!siteId} />}
+        create={
+          <CreateButton
+            permission="cms:widget:create"
+            onClick={() => void navigate({ href: `/cms/widgets/edit?siteId=${siteId}` })}
+            disabled={!siteId}
+          />
+        }
         actions={batchActions}
         filterTitle="页面部件筛选"
       />
@@ -287,7 +341,14 @@ export default function WidgetsPage() {
             {widgetTasks.map((task) => {
               const result = task.result as { succeeded?: number; failed?: number; skipped?: number } | null;
               return (
-                <div key={task.id} style={{ padding: 12, border: '1px solid var(--semi-color-border)', borderRadius: 'var(--semi-border-radius-medium)' }}>
+                <div
+                  key={task.id}
+                  style={{
+                    padding: 12,
+                    border: '1px solid var(--semi-color-border)',
+                    borderRadius: 'var(--semi-border-radius-medium)',
+                  }}
+                >
                   <Typography.Text strong>{task.title}</Typography.Text>
                   <AsyncTaskProgress task={task} />
                   {result && task.taskType === 'cms-widget-batch' ? (
@@ -313,7 +374,7 @@ export default function WidgetsPage() {
             {
               title: '类型',
               width: 100,
-              render: (_value, record) => record.ownerType === 'page' ? '搭建页面' : '主题插槽',
+              render: (_value, record) => (record.ownerType === 'page' ? '搭建页面' : '主题插槽'),
             },
             { title: '位置', dataIndex: 'ownerName', width: 160, render: renderEllipsis },
             { title: '字段', dataIndex: 'field', width: 150, render: renderEllipsis },

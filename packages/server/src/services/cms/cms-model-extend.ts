@@ -15,10 +15,13 @@ export async function validateCmsModelExtend(
   if (!modelId) return;
   const fields = await listCmsModelFields(modelId, undefined, modelVersionId);
   const resolved = await resolveCmsModelFieldOptions(fields);
-  const definitions = fields.map(field => ({ ...field, resolvedOptions: resolved.get(field.id) ?? [] }));
+  const definitions = fields.map((field) => ({ ...field, resolvedOptions: resolved.get(field.id) ?? [] }));
   const values = normalizeCmsStructuredValues(definitions, extend ?? {});
   const issues = validateCmsStructuredFields(definitions, values, mode === 'publish');
-  if (issues.length) throw new HTTPException(400, { message: `模型字段校验失败：${issues.map(issue => `${issue.fieldPath}: ${issue.message}`).join('；')}` });
+  if (issues.length)
+    throw new HTTPException(400, {
+      message: `模型字段校验失败：${issues.map((issue) => `${issue.fieldPath}: ${issue.message}`).join('；')}`,
+    });
   if (extend) Object.assign(extend, sanitizeCmsModelValues(definitions, values));
 }
 

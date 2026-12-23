@@ -15,7 +15,15 @@ import type { ChatUser } from '../types';
 const { Text } = Typography;
 
 export function ForwardModal({
-  visible, conversations, currentConvId, onConfirm, onCancel, mode, title, hint, okText,
+  visible,
+  conversations,
+  currentConvId,
+  onConfirm,
+  onCancel,
+  mode,
+  title,
+  hint,
+  okText,
 }: Readonly<{
   visible: boolean;
   conversations: ChatConversation[];
@@ -50,13 +58,13 @@ export function ForwardModal({
   const searchedUsers = (usersQuery.data ?? []).filter((u) => !directUserIds.has(u.id));
 
   const toggle = (id: number) => {
-    setSelected((prev) => prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]);
+    setSelected((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
   };
 
   const toggleUser = (user: ChatUser) => {
-    setSelectedUsers((prev) => prev.some((u) => u.id === user.id)
-      ? prev.filter((u) => u.id !== user.id)
-      : [...prev, user]);
+    setSelectedUsers((prev) =>
+      prev.some((u) => u.id === user.id) ? prev.filter((u) => u.id !== user.id) : [...prev, user],
+    );
   };
 
   const resetAndClose = () => {
@@ -68,14 +76,20 @@ export function ForwardModal({
 
   const handleConfirm = async () => {
     const totalCount = selected.length + selectedUsers.length;
-    if (totalCount === 0) { Toast.warning('请选择转发目标'); return; }
+    if (totalCount === 0) {
+      Toast.warning('请选择转发目标');
+      return;
+    }
     setSubmitting(true);
     try {
       // 尚无会话的用户先建单聊会话，再合并入目标会话列表
       const createdIds: number[] = [];
       for (const user of selectedUsers) {
         const conv = await api(chatContract.createDirect, { body: { targetUserId: user.id } }).catch(() => null);
-        if (!conv) { Toast.error(`无法与 ${user.nickname} 建立会话`); return; }
+        if (!conv) {
+          Toast.error(`无法与 ${user.nickname} 建立会话`);
+          return;
+        }
         createdIds.push(conv.id);
       }
       onConfirm([...selected, ...createdIds]);
@@ -94,13 +108,21 @@ export function ForwardModal({
       title={title ?? (mode === 'merge' ? '合并转发 — 选择目标' : '逐条转发 — 选择目标')}
       visible={visible}
       onCancel={resetAndClose}
-      onOk={() => { void handleConfirm(); }}
+      onOk={() => {
+        void handleConfirm();
+      }}
       okText={okText ?? '确认转发'}
       okButtonProps={{ disabled: selectedCount === 0, loading: submitting }}
       width={480}
     >
       <div style={{ marginBottom: 12 }}>
-        <Input prefix={<Search size={13} />} placeholder="搜索会话或用户" value={keyword} onChange={setKeyword} size="small" />
+        <Input
+          prefix={<Search size={13} />}
+          placeholder="搜索会话或用户"
+          value={keyword}
+          onChange={setKeyword}
+          size="small"
+        />
       </div>
       <Text type="tertiary" style={{ fontSize: 12, display: 'block', marginBottom: 10 }}>
         {hint ?? (mode === 'merge' ? '将所选消息合并为一条聊天记录转发' : '将所选消息逐条独立转发')}
@@ -110,11 +132,13 @@ export function ForwardModal({
           bordered
           size="small"
           dataSource={filtered}
-          emptyContent={(
+          emptyContent={
             <div style={{ padding: '20px 0', textAlign: 'center' }}>
-              <Text type="tertiary" style={{ fontSize: 12 }}>暂无匹配的会话</Text>
+              <Text type="tertiary" style={{ fontSize: 12 }}>
+                暂无匹配的会话
+              </Text>
             </div>
-          )}
+          }
           style={{ borderRadius: 'var(--semi-border-radius-medium)' }}
           renderItem={(conv: ChatConversation) => {
             const name = conv.type === 'direct' ? (conv.targetUser?.nickname ?? '未知用户') : (conv.name ?? '群聊');
@@ -129,11 +153,16 @@ export function ForwardModal({
                   background: isChecked ? 'var(--semi-color-primary-light-default)' : 'transparent',
                   cursor: 'pointer',
                 }}
-                header={(
-                  <span style={{ color: isChecked ? 'var(--semi-color-primary)' : 'var(--semi-color-text-3)', flexShrink: 0 }}>
+                header={
+                  <span
+                    style={{
+                      color: isChecked ? 'var(--semi-color-primary)' : 'var(--semi-color-text-3)',
+                      flexShrink: 0,
+                    }}
+                  >
                     {isChecked ? <CheckSquare size={16} /> : <Square size={16} />}
                   </span>
-                )}
+                }
                 main={<Text style={{ fontSize: 13, flex: 1 }}>{name}</Text>}
               />
             );
@@ -161,20 +190,22 @@ export function ForwardModal({
                       background: isChecked ? 'var(--semi-color-primary-light-default)' : 'transparent',
                       cursor: 'pointer',
                     }}
-                    header={(
+                    header={
                       <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
                         <span style={{ color: isChecked ? 'var(--semi-color-primary)' : 'var(--semi-color-text-3)' }}>
                           {isChecked ? <CheckSquare size={16} /> : <Square size={16} />}
                         </span>
                         <UserAvatar name={user.nickname} avatar={user.avatar} size={24} />
                       </span>
-                    )}
-                    main={(
+                    }
+                    main={
                       <Text style={{ fontSize: 13, flex: 1 }}>
                         {user.nickname}
-                        <Text type="tertiary" style={{ fontSize: 12, marginLeft: 6 }}>@{user.username}</Text>
+                        <Text type="tertiary" style={{ fontSize: 12, marginLeft: 6 }}>
+                          @{user.username}
+                        </Text>
                       </Text>
-                    )}
+                    }
                   />
                 );
               }}

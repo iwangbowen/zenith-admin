@@ -5,8 +5,12 @@ const mocks = vi.hoisted(() => ({
   open: vi.fn(),
 }));
 vi.mock('../../services/drive/drive-share.service', () => ({
-  createDriveShareSession: vi.fn(), getDrivePublicShareMeta: vi.fn(), listDrivePublicChildren: vi.fn(),
-  prepareDrivePublicContent: mocks.prepare, openDrivePublicContent: mocks.open, saveFromDriveShare: vi.fn(),
+  createDriveShareSession: vi.fn(),
+  getDrivePublicShareMeta: vi.fn(),
+  listDrivePublicChildren: vi.fn(),
+  prepareDrivePublicContent: mocks.prepare,
+  openDrivePublicContent: mocks.open,
+  saveFromDriveShare: vi.fn(),
 }));
 vi.mock('./drive-nodes', () => ({
   binaryResponses: {},

@@ -6,7 +6,18 @@ import { setAuditAfterData, setAuditBeforeData } from '../../middleware/guard';
 
 import { mountCrud } from '../_crud';
 import { lazyService } from '../../lib/lazy-service';
-const { getNginxInfo, listNginxSites, getNginxSiteDetail, createNginxSite, updateNginxSiteContent, deleteNginxSite, enableNginxSite, disableNginxSite, testNginxConfig, reloadNginx } = lazyService(() => import('../../services/ops/nginx-sites.service'));
+const {
+  getNginxInfo,
+  listNginxSites,
+  getNginxSiteDetail,
+  createNginxSite,
+  updateNginxSiteContent,
+  deleteNginxSite,
+  enableNginxSite,
+  disableNginxSite,
+  testNginxConfig,
+  reloadNginx,
+} = lazyService(() => import('../../services/ops/nginx-sites.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 
@@ -80,20 +91,16 @@ const disableRoute = defineContractRoute(nginxSiteContract.disable, {
 });
 
 // 静态 /info /test /reload 先于动态 /{name} 注册
-mountCrud(router, nginxSiteContract,
-  { list: listNginxSites },
-  { exclude: ['detail', 'create', 'update', 'remove'] },
-  [
-    infoRoute,
-    testRoute,
-    reloadRoute,
-    detailRoute,
-    createRouteDef,
-    updateRoute,
-    deleteRoute,
-    enableRoute,
-    disableRoute,
-  ],
-);
+mountCrud(router, nginxSiteContract, { list: listNginxSites }, { exclude: ['detail', 'create', 'update', 'remove'] }, [
+  infoRoute,
+  testRoute,
+  reloadRoute,
+  detailRoute,
+  createRouteDef,
+  updateRoute,
+  deleteRoute,
+  enableRoute,
+  disableRoute,
+]);
 
 export default router;

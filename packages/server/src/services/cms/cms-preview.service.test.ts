@@ -9,11 +9,16 @@ import { verifyContentPreviewToken, resolveCmsPreviewRevision } from './cms-prev
 
 const NOW = Date.UTC(2026, 0, 15, 8, 0, 0);
 const grantId = '12345678-1234-4234-8234-123456789abc';
-const golden = (id: number, rid: number, exp: number) => createHmac('sha256', config.jwtSecret).update(`cms-preview:${id}:${rid}:${grantId}:${exp}`).digest('hex');
+const golden = (id: number, rid: number, exp: number) =>
+  createHmac('sha256', config.jwtSecret).update(`cms-preview:${id}:${rid}:${grantId}:${exp}`).digest('hex');
 describe('CMS immutable revision preview grants', () => {
-  afterEach(() => { vi.useRealTimers(); vi.clearAllMocks(); });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.clearAllMocks();
+  });
   it('binds the signed URL to one revision and a revocable persisted grant', async () => {
-    vi.useFakeTimers(); vi.setSystemTime(NOW);
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW);
     const exp = NOW / 1000 + 3600;
     mocks.grants.mockResolvedValue([{ expiresAt: new Date(exp * 1000) }]);
     const sig = golden(1001, 27, exp);
@@ -26,17 +31,20 @@ describe('CMS immutable revision preview grants', () => {
     expect(await verifyContentPreviewToken(1001, exp, sig, 27, grantId)).toBe(false);
   });
   it('rejects expired or malformed grants before querying storage', async () => {
-    vi.useFakeTimers(); vi.setSystemTime(NOW);
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW);
     expect(await verifyContentPreviewToken(1, NOW / 1000 - 1, 'bad', 27, grantId)).toBe(false);
     expect(await verifyContentPreviewToken(1, 1.5, 'bad', 27, grantId)).toBe(false);
     expect(mocks.grants).not.toHaveBeenCalled();
   });
   it('a valid share grant cannot reveal a revision after any media or subtitle right is revoked', async () => {
-    vi.useFakeTimers(); vi.setSystemTime(NOW);
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW);
     const exp = NOW / 1000 + 3600;
     mocks.grants.mockResolvedValue([{ expiresAt: new Date(exp * 1000) }]);
     const revision = { contentId: 1001, payload: { deletedAt: null }, snapshot: { assetVersions: { '72': 72 } } };
-    mocks.revision.mockResolvedValue(revision); mocks.assetVisible.mockResolvedValue(true);
+    mocks.revision.mockResolvedValue(revision);
+    mocks.assetVisible.mockResolvedValue(true);
     expect(await resolveCmsPreviewRevision(1001, exp, golden(1001, 27, exp), 27, grantId)).toBe(revision);
     mocks.assetVisible.mockResolvedValue(false);
     expect(await resolveCmsPreviewRevision(1001, exp, golden(1001, 27, exp), 27, grantId)).toBeNull();

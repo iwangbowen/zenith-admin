@@ -2,12 +2,40 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useDebouncedValue } from '@tanstack/react-pacer';
 import {
-  Avatar, Banner, Button, Dropdown, Empty, Form, Popconfirm, Select, SideSheet, Skeleton, Spin, Tag, TextArea, Toast, Typography,
+  Avatar,
+  Banner,
+  Button,
+  Dropdown,
+  Empty,
+  Form,
+  Popconfirm,
+  Select,
+  SideSheet,
+  Skeleton,
+  Spin,
+  Tag,
+  TextArea,
+  Toast,
+  Typography,
 } from '@douyinfe/semi-ui';
 import type { FormApi } from '@douyinfe/semi-ui/lib/es/form/interface';
 import { BellRing, ChevronLeft, MoreHorizontal, Reply, RotateCcw, Send, Share2, X } from 'lucide-react';
-import type { WorkflowActionButtonConfig, WorkflowActionButtonKey, WorkflowFieldPermission, WorkflowTask } from '@zenith/shared/workflow';
-import { applyFieldPermissionsToFields, hasEditableFieldPermission, isWorkflowBaseApprovalTask, resolveWorkflowActionButton, WORKFLOW_RETURN_TO_INITIATOR_KEY, workflowAttachmentContract, WORKFLOW_SIGN_GROUP_STATUS_LABELS, WORKFLOW_APPROVAL_SLOT_STATUS_LABELS } from '@zenith/shared/workflow';
+import type {
+  WorkflowActionButtonConfig,
+  WorkflowActionButtonKey,
+  WorkflowFieldPermission,
+  WorkflowTask,
+} from '@zenith/shared/workflow';
+import {
+  applyFieldPermissionsToFields,
+  hasEditableFieldPermission,
+  isWorkflowBaseApprovalTask,
+  resolveWorkflowActionButton,
+  WORKFLOW_RETURN_TO_INITIATOR_KEY,
+  workflowAttachmentContract,
+  WORKFLOW_SIGN_GROUP_STATUS_LABELS,
+  WORKFLOW_APPROVAL_SLOT_STATUS_LABELS,
+} from '@zenith/shared/workflow';
 import { formatDateTime } from '@/utils/date';
 import { downloadBlob } from '@/utils/download';
 import { urlOf } from '@/lib/contract-query';
@@ -34,9 +62,21 @@ import ApproverPickerField from '../components/ApproverPicker';
 import MobileWorkflowGraph from '../components/MobileWorkflowGraph';
 import {
   fetchApprovalPrintPdf,
-  fetchNextPendingTask, approvalKeys,
-  useAddApprovalComment, useApprovalDetail, useApprovalMe, useApprovalQuickPhrases, useApprovalUsers,
-  useApprovalCollaboration, useDeleteApprovalInstance, useResubmitApprovalInstance, useSubmitApprovalDraft, useSelectableNextApprovers, useTaskAction, useUrgeInstance, useWithdrawInstance,
+  fetchNextPendingTask,
+  approvalKeys,
+  useAddApprovalComment,
+  useApprovalDetail,
+  useApprovalMe,
+  useApprovalQuickPhrases,
+  useApprovalUsers,
+  useApprovalCollaboration,
+  useDeleteApprovalInstance,
+  useResubmitApprovalInstance,
+  useSubmitApprovalDraft,
+  useSelectableNextApprovers,
+  useTaskAction,
+  useUrgeInstance,
+  useWithdrawInstance,
   type ApprovalTaskActionVariables,
 } from '../lib/queries';
 import { INSTANCE_STATUS_MAP as STATUS_MAP } from '@/components/workflow/workflow-runtime';
@@ -55,12 +95,22 @@ function resolveBtn(
 }
 
 /** 详情页头部骨架（返回键常驻，避免加载时无法退出） */
-function PageShell({ title, tag, actions, children }: Readonly<{ title: string; tag?: React.ReactNode; actions?: React.ReactNode; children: React.ReactNode }>) {
+function PageShell({
+  title,
+  tag,
+  actions,
+  children,
+}: Readonly<{ title: string; tag?: React.ReactNode; actions?: React.ReactNode; children: React.ReactNode }>) {
   const router = useApprovalRouterInstance();
   return (
     <div className="ap-page">
       <div className="ap-header">
-        <Button theme="borderless" icon={<ChevronLeft size={18} />} onClick={() => router.history.back()} aria-label="返回" />
+        <Button
+          theme="borderless"
+          icon={<ChevronLeft size={18} />}
+          onClick={() => router.history.back()}
+          aria-label="返回"
+        />
         <span className="ap-header__title">{title}</span>
         {tag}
         {actions}
@@ -79,8 +129,9 @@ function SharePrintButton({ instanceId, title }: Readonly<{ instanceId: number; 
       const { blob, filename } = await fetchApprovalPrintPdf(instanceId);
       const file = new File([blob], filename, { type: 'application/pdf' });
       if (typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] })) {
-        try { await navigator.share({ files: [file], title }); }
-        catch (error) {
+        try {
+          await navigator.share({ files: [file], title });
+        } catch (error) {
           if (error instanceof DOMException && error.name === 'AbortError') return;
           downloadBlob(blob, filename);
           Toast.info('系统分享暂不可用，已转为保存文件');
@@ -96,14 +147,32 @@ function SharePrintButton({ instanceId, title }: Readonly<{ instanceId: number; 
       setLoading(false);
     }
   };
-  return <Button theme="borderless" icon={<Share2 size={18} />} loading={loading} onClick={() => void share()} aria-label="分享审批单 PDF" />;
+  return (
+    <Button
+      theme="borderless"
+      icon={<Share2 size={18} />}
+      loading={loading}
+      onClick={() => void share()}
+      aria-label="分享审批单 PDF"
+    />
+  );
 }
 
-export default function TaskDetailPage({ instanceId: instanceIdParam, taskId: taskIdParam }: Readonly<{ instanceId: string; taskId?: string }>) {
-  return <SignatureClientProvider client={approvalRequest}><TaskDetailContent instanceId={instanceIdParam} taskId={taskIdParam} /></SignatureClientProvider>;
+export default function TaskDetailPage({
+  instanceId: instanceIdParam,
+  taskId: taskIdParam,
+}: Readonly<{ instanceId: string; taskId?: string }>) {
+  return (
+    <SignatureClientProvider client={approvalRequest}>
+      <TaskDetailContent instanceId={instanceIdParam} taskId={taskIdParam} />
+    </SignatureClientProvider>
+  );
 }
 
-function TaskDetailContent({ instanceId: instanceIdParam, taskId: taskIdParam }: Readonly<{ instanceId: string; taskId?: string }>) {
+function TaskDetailContent({
+  instanceId: instanceIdParam,
+  taskId: taskIdParam,
+}: Readonly<{ instanceId: string; taskId?: string }>) {
   const navigate = useApprovalNavigate();
   const instanceId = Number(instanceIdParam);
   const requestedTaskId = taskIdParam ? Number(taskIdParam) : null;
@@ -129,8 +198,10 @@ function TaskDetailContent({ instanceId: instanceIdParam, taskId: taskIdParam }:
   const [returnTargets, setReturnTargets] = useState<string[]>([]);
   const detail = detailQuery.data ?? null;
   const me = meQuery.data ?? null;
-  const mayHandle = me?.permissions?.some(p => p === '*' || p === 'workflow:task:handle') ?? false;
-  const myPendingTasks = (detail?.tasks ?? []).filter(t => t.status === 'pending' && t.assigneeId === me?.id && detail?.status === 'running');
+  const mayHandle = me?.permissions?.some((p) => p === '*' || p === 'workflow:task:handle') ?? false;
+  const myPendingTasks = (detail?.tasks ?? []).filter(
+    (t) => t.status === 'pending' && t.assigneeId === me?.id && detail?.status === 'running',
+  );
   const taskId = requestedTaskId ?? (myPendingTasks.length === 1 ? myPendingTasks[0].id : null);
 
   const [action, setAction] = useState<ActionKind>(null);
@@ -198,11 +269,15 @@ function TaskDetailContent({ instanceId: instanceIdParam, taskId: taskIdParam }:
   const flowData = useMemo(() => resolveWorkflowFlowData(detail, def), [detail, def]);
 
   const currentTask: WorkflowTask | null = useMemo(
-    () => (taskId != null ? detail?.tasks?.find((t) => t.id === taskId) ?? null : null),
+    () => (taskId != null ? (detail?.tasks?.find((t) => t.id === taskId) ?? null) : null),
     [detail, taskId],
   );
-  const actionable = mayHandle && currentTask?.status === 'pending' && me != null && currentTask.assigneeId === me.id
-    && detail?.status === 'running';
+  const actionable =
+    mayHandle &&
+    currentTask?.status === 'pending' &&
+    me != null &&
+    currentTask.assigneeId === me.id &&
+    detail?.status === 'running';
   const isInitiator = me != null && detail?.initiatorId === me.id;
   const initiatorActionable = !actionable && isInitiator && detail?.status === 'running';
 
@@ -215,23 +290,39 @@ function TaskDetailContent({ instanceId: instanceIdParam, taskId: taskIdParam }:
   const nextGroups = useMemo(() => nextApproversQuery.data ?? [], [nextApproversQuery.data]);
   // 候选被服务端限量截断的组：抽屉里的搜索词按组远程检索，不把整个组织拉到手机上
   const [nextSearch, setNextSearch] = useState<{ nodeKey: string; keyword: string } | null>(null);
-  const nextSearchQuery = useSelectableNextApprovers(taskId, actionable && !!nextSearch, nextSearch ?? undefined, pendingConditionValues);
-  const searchedCandidates = (nodeKey: string) => (nextSearch?.nodeKey === nodeKey
-    ? nextSearchQuery.data?.find((g) => g.nodeKey === nodeKey)?.selectableApprovers ?? []
-    : null);
+  const nextSearchQuery = useSelectableNextApprovers(
+    taskId,
+    actionable && !!nextSearch,
+    nextSearch ?? undefined,
+    pendingConditionValues,
+  );
+  const searchedCandidates = (nodeKey: string) =>
+    nextSearch?.nodeKey === nodeKey
+      ? (nextSearchQuery.data?.find((g) => g.nodeKey === nodeKey)?.selectableApprovers ?? [])
+      : null;
   const [userSearch, setUserSearch] = useState('');
-  const usersQuery = useApprovalUsers(action === 'transfer' || action === 'delegate' || action === 'addSign' || collaborationAction != null || currentTask?.delegatedFromId != null, userSearch);
+  const usersQuery = useApprovalUsers(
+    action === 'transfer' ||
+      action === 'delegate' ||
+      action === 'addSign' ||
+      collaborationAction != null ||
+      currentTask?.delegatedFromId != null,
+    userSearch,
+  );
   const transferCandidates = useMemo(
-    () => (usersQuery.data ?? [])
-      .filter((u) => u.id !== me?.id)
-      .map((u) => ({ id: u.id, name: u.nickname || u.username, departmentName: u.departmentName })),
+    () =>
+      (usersQuery.data ?? [])
+        .filter((u) => u.id !== me?.id)
+        .map((u) => ({ id: u.id, name: u.nickname || u.username, departmentName: u.departmentName })),
     [usersQuery.data, me],
   );
   const delegatedFromName = useMemo(() => {
     if (!currentTask?.delegatedFromId) return null;
-    return usersQuery.data?.find((u) => u.id === currentTask.delegatedFromId)?.nickname
-      ?? usersQuery.data?.find((u) => u.id === currentTask.delegatedFromId)?.username
-      ?? `用户#${currentTask.delegatedFromId}`;
+    return (
+      usersQuery.data?.find((u) => u.id === currentTask.delegatedFromId)?.nickname ??
+      usersQuery.data?.find((u) => u.id === currentTask.delegatedFromId)?.username ??
+      `用户#${currentTask.delegatedFromId}`
+    );
   }, [currentTask?.delegatedFromId, usersQuery.data]);
 
   // 当前进度：所有 pending 审批任务（节点 + 等待人）
@@ -260,25 +351,54 @@ function TaskDetailContent({ instanceId: instanceIdParam, taskId: taskIdParam }:
   const btnReturn = resolveBtn(currentTask?.actionButtons ?? null, 'return');
   const signaturePolicy = currentTask?.signaturePolicy ?? 'none';
   const needSignature = signaturePolicy !== 'none';
-  const approveLabel = currentTask?.taskKind === 'suggestion' ? '提交同意建议' : needSignature ? `签名并${btnApprove.displayName ?? '同意'}` : btnApprove.displayName ?? '同意';
+  const approveLabel =
+    currentTask?.taskKind === 'suggestion'
+      ? '提交同意建议'
+      : needSignature
+        ? `签名并${btnApprove.displayName ?? '同意'}`
+        : (btnApprove.displayName ?? '同意');
   const opinionRequired = nodeCfg?.operations?.includes('opinionRequired') ?? false;
-  const currentSlot = detail?.approvalActivations?.flatMap(a => a.slots).find(s => s.id === currentTask?.slotId);
+  const currentSlot = detail?.approvalActivations?.flatMap((a) => a.slots).find((s) => s.id === currentTask?.slotId);
   const canAddSign = !!currentTask && isWorkflowBaseApprovalTask(currentTask, currentSlot, currentTask.id);
   const returnOptions = useMemo(() => {
     const nodes = flowData?.nodes ?? [];
-    const current = nodes.find(n => n.data.key === currentTask?.nodeKey);
+    const current = nodes.find((n) => n.data.key === currentTask?.nodeKey);
     const ancestors = new Set<string>();
-    const visit = (id: string) => { for (const edge of flowData?.edges ?? []) if (edge.target === id && !edge.isException && !ancestors.has(edge.source)) { ancestors.add(edge.source); visit(edge.source); } };
+    const visit = (id: string) => {
+      for (const edge of flowData?.edges ?? [])
+        if (edge.target === id && !edge.isException && !ancestors.has(edge.source)) {
+          ancestors.add(edge.source);
+          visit(edge.source);
+        }
+    };
     if (current) visit(current.id);
-    const approved = new Set((detail?.tasks ?? []).filter(t => t.status === 'approved').map(t => t.nodeKey));
-    return [{ value: WORKFLOW_RETURN_TO_INITIATOR_KEY, label: '发起人（修改后重新提交）' }, ...nodes.filter(n => ancestors.has(n.id) && approved.has(n.data.key) && ['approve', 'handler'].includes(n.data.type)).map(n => ({ value: n.data.key, label: n.data.label }))];
+    const approved = new Set((detail?.tasks ?? []).filter((t) => t.status === 'approved').map((t) => t.nodeKey));
+    return [
+      { value: WORKFLOW_RETURN_TO_INITIATOR_KEY, label: '发起人（修改后重新提交）' },
+      ...nodes
+        .filter((n) => ancestors.has(n.id) && approved.has(n.data.key) && ['approve', 'handler'].includes(n.data.type))
+        .map((n) => ({ value: n.data.key, label: n.data.label })),
+    ];
   }, [flowData, currentTask, detail]);
-  const actionConfig = action === 'approve' ? btnApprove : action === 'reject' ? btnReject : action === 'transfer' ? btnTransfer : action === 'delegate' ? btnDelegate : action === 'addSign' ? btnAddSign : btnReturn;
+  const actionConfig =
+    action === 'approve'
+      ? btnApprove
+      : action === 'reject'
+        ? btnReject
+        : action === 'transfer'
+          ? btnTransfer
+          : action === 'delegate'
+            ? btnDelegate
+            : action === 'addSign'
+              ? btnAddSign
+              : btnReturn;
 
   const status = detail ? STATUS_MAP[detail.status] : null;
   const comments = detail?.comments ?? [];
   const [continuous, setContinuous] = useState(() => sessionStorage.getItem('approval-continuous') !== 'off');
-  const recallableTask = [...(detail?.tasks ?? [])].reverse().find(t => t.assigneeId === me?.id && ['approved', 'rejected'].includes(t.status));
+  const recallableTask = [...(detail?.tasks ?? [])]
+    .reverse()
+    .find((t) => t.assigneeId === me?.id && ['approved', 'rejected'].includes(t.status));
   const mentionOptions = useMemo(() => {
     if (!detail) return [] as Array<{ value: number; label: string }>;
     const users = new Map<number, string>();
@@ -291,7 +411,7 @@ function TaskDetailContent({ instanceId: instanceIdParam, taskId: taskIdParam }:
 
   const collectFormUpdates = async (): Promise<Record<string, unknown> | undefined> => {
     if (!formEditable || !viewerPerms || !detailFormApi.current) return undefined;
-    const values = await detailFormApi.current.validate() as Record<string, unknown>;
+    const values = (await detailFormApi.current.validate()) as Record<string, unknown>;
     const updates: Record<string, unknown> = {};
     for (const [key, perm] of Object.entries(viewerPerms)) {
       if (perm === 'edit' && key in values) updates[key] = values[key];
@@ -300,7 +420,9 @@ function TaskDetailContent({ instanceId: instanceIdParam, taskId: taskIdParam }:
   };
 
   const openAction = (kind: Exclude<ActionKind, null>) => {
-    setActionAttachments([]); setSignPosition('after'); setSignMode('and');
+    setActionAttachments([]);
+    setSignPosition('after');
+    setSignMode('and');
     setReturnTargets([btnReturn.jumpToNodeKey ?? WORKFLOW_RETURN_TO_INITIATOR_KEY]);
     setSignature(null);
     setHighlightNextMissing(false);
@@ -310,8 +432,11 @@ function TaskDetailContent({ instanceId: instanceIdParam, taskId: taskIdParam }:
   const submitAction = async () => {
     if (taskId == null || !action || actionMutation.isPending) return;
     try {
-      if (actionConfig.uploadMode === 'required' && actionAttachments.length === 0) { Toast.warning('请上传本次操作附件'); return; }
-      const values = (await actionFormApi.current?.validate() ?? {}) as { comment?: string };
+      if (actionConfig.uploadMode === 'required' && actionAttachments.length === 0) {
+        Toast.warning('请上传本次操作附件');
+        return;
+      }
+      const values = ((await actionFormApi.current?.validate()) ?? {}) as { comment?: string };
       if (action === 'approve' && needSignature && !signature) {
         Toast.error('请确认本次使用的签名');
         return;
@@ -322,7 +447,10 @@ function TaskDetailContent({ instanceId: instanceIdParam, taskId: taskIdParam }:
       }
       let vars: ApprovalTaskActionVariables;
       if (action === 'approve') {
-        if (businessForm?.actionComponent && !businessActionFormApi.current) { Toast.warning('补充审批表单尚未就绪'); return; }
+        if (businessForm?.actionComponent && !businessActionFormApi.current) {
+          Toast.warning('补充审批表单尚未就绪');
+          return;
+        }
         const businessInput = await businessActionFormApi.current?.validate();
         const missing = nextGroups.find((g) => (selectedNext[g.nodeKey] ?? []).length === 0);
         if (missing) {
@@ -341,7 +469,7 @@ function TaskDetailContent({ instanceId: instanceIdParam, taskId: taskIdParam }:
           body: {
             businessInput,
             comment: values.comment ?? '',
-            signature: needSignature ? signature ?? undefined : undefined,
+            signature: needSignature ? (signature ?? undefined) : undefined,
             formUpdates: await collectFormUpdates(),
             selectedNextApprovers: Object.keys(compactNext).length > 0 ? compactNext : undefined,
           },
@@ -377,18 +505,32 @@ function TaskDetailContent({ instanceId: instanceIdParam, taskId: taskIdParam }:
           body: { targetNodeKeys: returnTargets, comment: values.comment ?? '' },
         };
       }
-      vars.body = { ...vars.body, attachments: actionAttachments.map(item => ({ fileId: item.fileId })) };
+      vars.body = { ...vars.body, attachments: actionAttachments.map((item) => ({ fileId: item.fileId })) };
       await actionMutation.mutateAsync(vars);
       businessActionFormApi.current?.onActionSuccess?.();
       setAction(null);
-      if (action === 'addSign') { Toast.success('加签已创建，请继续完成本人的审批意见'); return; }
-      if (!continuous) { Toast.success('操作已完成'); void navigate({ to: '/', replace: true }).catch(() => {}); return; }
+      if (action === 'addSign') {
+        Toast.success('加签已创建，请继续完成本人的审批意见');
+        return;
+      }
+      if (!continuous) {
+        Toast.success('操作已完成');
+        void navigate({ to: '/', replace: true }).catch(() => {});
+        return;
+      }
       // 连续审批（对标钉钉）：处理完自动进入下一条待办，清零后回列表
-      const doneLabel = action === 'approve' ? (currentTask?.taskKind === 'suggestion' ? '已提交同意建议，等待原审批人确认' : '已同意')
-        : action === 'reject' ? '已驳回'
-          : action === 'transfer' ? '已转办'
-            : action === 'delegate' ? '已委派'
-            : '已退回';
+      const doneLabel =
+        action === 'approve'
+          ? currentTask?.taskKind === 'suggestion'
+            ? '已提交同意建议，等待原审批人确认'
+            : '已同意'
+          : action === 'reject'
+            ? '已驳回'
+            : action === 'transfer'
+              ? '已转办'
+              : action === 'delegate'
+                ? '已委派'
+                : '已退回';
       try {
         const { next, remaining } = await fetchNextPendingTask(taskId, instanceId);
         if (next) {
@@ -396,12 +538,16 @@ function TaskDetailContent({ instanceId: instanceIdParam, taskId: taskIdParam }:
           void navigate({ href: approvalHref.detail(next.instanceId, next.taskId), replace: true }).catch(() => {});
           return;
         }
-        Toast.success(remaining > 0 ? `${doneLabel} · 还剩 ${remaining} 条待办，请返回列表继续` : `${doneLabel} · 待办已清零 🎉`);
+        Toast.success(
+          remaining > 0 ? `${doneLabel} · 还剩 ${remaining} 条待办，请返回列表继续` : `${doneLabel} · 待办已清零 🎉`,
+        );
       } catch {
         Toast.success(doneLabel);
       }
       void navigate({ to: '/', replace: true }).catch(() => {});
-    } catch { /* 表单校验失败或请求失败（request 层已 Toast） */ }
+    } catch {
+      /* 表单校验失败或请求失败（request 层已 Toast） */
+    }
   };
 
   const withdraw = async () => {
@@ -410,7 +556,9 @@ function TaskDetailContent({ instanceId: instanceIdParam, taskId: taskIdParam }:
       await withdrawMutation.mutateAsync({ id: detail.id });
       Toast.success('已撤回');
       void navigate({ to: '/', replace: true }).catch(() => {});
-    } catch { /* request 层已 Toast */ }
+    } catch {
+      /* request 层已 Toast */
+    }
   };
 
   const deleteDraft = async () => {
@@ -424,7 +572,9 @@ function TaskDetailContent({ instanceId: instanceIdParam, taskId: taskIdParam }:
       window.setTimeout(() => {
         queryClient.removeQueries({ queryKey: approvalKeys.detail(detail.id), exact: true });
       }, 0);
-    } catch { /* request 层已 Toast */ }
+    } catch {
+      /* request 层已 Toast */
+    }
   };
 
   const urge = async () => {
@@ -433,7 +583,9 @@ function TaskDetailContent({ instanceId: instanceIdParam, taskId: taskIdParam }:
       const result = await urgeMutation.mutateAsync({ id: detail.id });
       const names = result.urged.map((row) => row.assigneeName ?? '处理人').join('、');
       Toast.success(names ? `已催办：${names}` : result.message);
-    } catch { /* request 层已 Toast */ }
+    } catch {
+      /* request 层已 Toast */
+    }
   };
 
   const sendComment = async () => {
@@ -452,7 +604,9 @@ function TaskDetailContent({ instanceId: instanceIdParam, taskId: taskIdParam }:
       setCommentMentions([]);
       setCommentAttachments([]);
       Toast.success('评论已发送');
-    } catch { /* request 层已 Toast */ }
+    } catch {
+      /* request 层已 Toast */
+    }
   };
 
   const appendPhrase = (text: string) => {
@@ -482,7 +636,11 @@ function TaskDetailContent({ instanceId: instanceIdParam, taskId: taskIdParam }:
       );
     }
     if (visibleFields.length === 0) {
-      return <Typography.Text type="tertiary" size="small">当前节点无可见表单字段</Typography.Text>;
+      return (
+        <Typography.Text type="tertiary" size="small">
+          当前节点无可见表单字段
+        </Typography.Text>
+      );
     }
     return (
       <WorkflowFormRenderer
@@ -496,7 +654,9 @@ function TaskDetailContent({ instanceId: instanceIdParam, taskId: taskIdParam }:
         readOnlyAsText
         filePreviewPresentation="fullscreen"
         fileCapture="environment"
-        getFormApi={(api) => { detailFormApi.current = api; }}
+        getFormApi={(api) => {
+          detailFormApi.current = api;
+        }}
         onValueChange={formEditable ? setPendingFormValues : undefined}
       />
     );
@@ -505,7 +665,9 @@ function TaskDetailContent({ instanceId: instanceIdParam, taskId: taskIdParam }:
   if (detailQuery.isLoading) {
     return (
       <PageShell title="加载中…">
-        <div className="ap-body"><Skeleton placeholder={<Skeleton.Paragraph rows={6} />} loading active /></div>
+        <div className="ap-body">
+          <Skeleton placeholder={<Skeleton.Paragraph rows={6} />} loading active />
+        </div>
       </PageShell>
     );
   }
@@ -517,31 +679,44 @@ function TaskDetailContent({ instanceId: instanceIdParam, taskId: taskIdParam }:
           {detailQuery.isError ? (
             <div className="ap-error" role="alert">
               <Typography.Text type="danger">{detailQuery.error?.message || '详情加载失败，请重试。'}</Typography.Text>
-              <Button size="small" onClick={() => void detailQuery.refetch()}>重试</Button>
+              <Button size="small" onClick={() => void detailQuery.refetch()}>
+                重试
+              </Button>
             </div>
-          ) : <Empty description="流程不存在或无权查看" style={{ paddingTop: 60 }} />}
+          ) : (
+            <Empty description="流程不存在或无权查看" style={{ paddingTop: 60 }} />
+          )}
         </div>
       </PageShell>
     );
   }
 
   const draftActionable = (detail.status === 'draft' || detail.status === 'returned') && isInitiator;
-  const cloneActionable = isInitiator && detail.allowResubmit && ['rejected', 'withdrawn'].includes(detail.status) && !detail.bizId;
+  const cloneActionable =
+    isInitiator && detail.allowResubmit && ['rejected', 'withdrawn'].includes(detail.status) && !detail.bizId;
   const hasFooter = actionable || initiatorActionable || draftActionable || cloneActionable;
-  const sheetTitle = action === 'approve' ? approveLabel
-    : action === 'reject' ? (btnReject.displayName ?? '拒绝')
-      : action === 'transfer' ? (btnTransfer.displayName ?? '转办')
-        : action === 'delegate' ? (btnDelegate.displayName ?? '委派')
-          : action === 'addSign' ? (btnAddSign.displayName ?? '加签')
-            : (btnReturn.displayName ?? '退回');
+  const sheetTitle =
+    action === 'approve'
+      ? approveLabel
+      : action === 'reject'
+        ? (btnReject.displayName ?? '拒绝')
+        : action === 'transfer'
+          ? (btnTransfer.displayName ?? '转办')
+          : action === 'delegate'
+            ? (btnDelegate.displayName ?? '委派')
+            : action === 'addSign'
+              ? (btnAddSign.displayName ?? '加签')
+              : (btnReturn.displayName ?? '退回');
 
-  const canPrint = detail.status !== 'draft' && (me?.permissions?.includes('*') || me?.permissions?.includes('workflow:instance:print'));
+  const canPrint =
+    detail.status !== 'draft' &&
+    (me?.permissions?.includes('*') || me?.permissions?.includes('workflow:instance:print'));
 
   return (
     <PageShell
       title={detail.title}
       tag={status && <Tag color={status.color}>{status.text}</Tag>}
-      actions={(
+      actions={
         <>
           <MobileWorkflowGraph
             flowData={flowData}
@@ -552,27 +727,132 @@ function TaskDetailContent({ instanceId: instanceIdParam, taskId: taskIdParam }:
           />
           {canPrint ? <SharePrintButton instanceId={detail.id} title={detail.title} /> : null}
         </>
-      )}
+      }
     >
-      <nav className="ap-detail-nav" aria-label="详情分区">{[{ key: 'content', label: '申请内容' }, { key: 'progress', label: '审批进度' }, { key: 'comments', label: '沟通' }].map(item => <Button key={item.key} theme={section === item.key ? 'light' : 'borderless'} onClick={() => { setSection(item.key); if (item.key === 'progress') setProgressOpen(true); document.getElementById(`approval-${item.key}`)?.scrollIntoView({ block: 'start' }); }}>{item.label}</Button>)}</nav>
+      <nav className="ap-detail-nav" aria-label="详情分区">
+        {[
+          { key: 'content', label: '申请内容' },
+          { key: 'progress', label: '审批进度' },
+          { key: 'comments', label: '沟通' },
+        ].map((item) => (
+          <Button
+            key={item.key}
+            theme={section === item.key ? 'light' : 'borderless'}
+            onClick={() => {
+              setSection(item.key);
+              if (item.key === 'progress') setProgressOpen(true);
+              document.getElementById(`approval-${item.key}`)?.scrollIntoView({ block: 'start' });
+            }}
+          >
+            {item.label}
+          </Button>
+        ))}
+      </nav>
       <div className={`ap-body${hasFooter ? ' ap-body--with-footer' : ''}`}>
-        <div className="ap-section">{detail.status !== 'draft' && me?.permissions?.some(p => p === '*' || p === 'workflow:instance:list') && <Button onClick={() => { setCollaborationAction('forward'); setCollaborationUsers([]); }}>抄送他人</Button>}{actionable && <Button onClick={() => { setCollaborationAction('consult'); setCollaborationUsers([]); }}>邀请协办</Button>}{recallableTask && detail.status === 'running' && <Popconfirm title="撤回我的处理？后续已处理时将无法撤回。" onConfirm={() => void collaboration.mutateAsync({ action: 'recall', taskId: recallableTask.id })}><Button>撤回我的处理</Button></Popconfirm>}</div>
-        {requestedTaskId == null && myPendingTasks.length > 1 && <div className="ap-section"><Typography.Text>请选择本次处理的任务</Typography.Text>{myPendingTasks.map(t => <Button key={t.id} block onClick={() => { void navigate({ href: approvalHref.detail(instanceId, t.id), replace: true }).catch(() => {}); }}>{t.nodeName}{t.signPosition ? ' · 加签意见' : ''}</Button>)}</div>}
-        {requestedTaskId != null && !actionable && <Banner type="info" closeIcon={null} description={<>此任务已处理或不再由你处理。{myPendingTasks.map(t => <Button key={t.id} onClick={() => { void navigate({ href: approvalHref.detail(instanceId, t.id), replace: true }).catch(() => {}); }}>处理「{t.nodeName}」</Button>)}<Button theme="borderless" onClick={() => { void navigate({ href: approvalHref.list }).catch(() => {}); }}>返回待办列表</Button></>} />}
+        <div className="ap-section">
+          {detail.status !== 'draft' && me?.permissions?.some((p) => p === '*' || p === 'workflow:instance:list') && (
+            <Button
+              onClick={() => {
+                setCollaborationAction('forward');
+                setCollaborationUsers([]);
+              }}
+            >
+              抄送他人
+            </Button>
+          )}
+          {actionable && (
+            <Button
+              onClick={() => {
+                setCollaborationAction('consult');
+                setCollaborationUsers([]);
+              }}
+            >
+              邀请协办
+            </Button>
+          )}
+          {recallableTask && detail.status === 'running' && (
+            <Popconfirm
+              title="撤回我的处理？后续已处理时将无法撤回。"
+              onConfirm={() => void collaboration.mutateAsync({ action: 'recall', taskId: recallableTask.id })}
+            >
+              <Button>撤回我的处理</Button>
+            </Popconfirm>
+          )}
+        </div>
+        {requestedTaskId == null && myPendingTasks.length > 1 && (
+          <div className="ap-section">
+            <Typography.Text>请选择本次处理的任务</Typography.Text>
+            {myPendingTasks.map((t) => (
+              <Button
+                key={t.id}
+                block
+                onClick={() => {
+                  void navigate({ href: approvalHref.detail(instanceId, t.id), replace: true }).catch(() => {});
+                }}
+              >
+                {t.nodeName}
+                {t.signPosition ? ' · 加签意见' : ''}
+              </Button>
+            ))}
+          </div>
+        )}
+        {requestedTaskId != null && !actionable && (
+          <Banner
+            type="info"
+            closeIcon={null}
+            description={
+              <>
+                此任务已处理或不再由你处理。
+                {myPendingTasks.map((t) => (
+                  <Button
+                    key={t.id}
+                    onClick={() => {
+                      void navigate({ href: approvalHref.detail(instanceId, t.id), replace: true }).catch(() => {});
+                    }}
+                  >
+                    处理「{t.nodeName}」
+                  </Button>
+                ))}
+                <Button
+                  theme="borderless"
+                  onClick={() => {
+                    void navigate({ href: approvalHref.list }).catch(() => {});
+                  }}
+                >
+                  返回待办列表
+                </Button>
+              </>
+            }
+          />
+        )}
         {detail.status === 'suspended' && (
-          <Banner type="warning" closeIcon={null} description={`流程已挂起${detail.suspendReason ? `：${detail.suspendReason}` : ''}，恢复前不可审批`} style={{ marginBottom: 12 }} />
+          <Banner
+            type="warning"
+            closeIcon={null}
+            description={`流程已挂起${detail.suspendReason ? `：${detail.suspendReason}` : ''}，恢复前不可审批`}
+            style={{ marginBottom: 12 }}
+          />
         )}
         {currentTask?.delegatedFromId != null && (
           <Banner
             type="info"
             closeIcon={null}
-            description={currentTask.delegationMode === 'suggest'
-              ? `当前为建议制代理：你正在为${delegatedFromName}提供审批建议，最终确认仍由委托人完成。`
-              : `当前为代理审批：你正在代${delegatedFromName}处理此任务，操作会保留代理留痕。`}
+            description={
+              currentTask.delegationMode === 'suggest'
+                ? `当前为建议制代理：你正在为${delegatedFromName}提供审批建议，最终确认仍由委托人完成。`
+                : `当前为代理审批：你正在代${delegatedFromName}处理此任务，操作会保留代理留痕。`
+            }
             style={{ marginBottom: 12 }}
           />
         )}
-        {!online && <Banner type="warning" closeIcon={null} description="当前处于离线状态，审批操作已暂时禁用；网络恢复后可继续处理。" style={{ marginBottom: 12 }} />}
+        {!online && (
+          <Banner
+            type="warning"
+            closeIcon={null}
+            description="当前处于离线状态，审批操作已暂时禁用；网络恢复后可继续处理。"
+            style={{ marginBottom: 12 }}
+          />
+        )}
 
         {/* 基本信息 + 当前进度 */}
         <div className="ap-section">
@@ -581,7 +861,9 @@ function TaskDetailContent({ instanceId: instanceIdParam, taskId: taskIdParam }:
             <div className="ap-detail-head__info">
               <div className="ap-detail-head__name">{detail.initiatorName ?? '—'}</div>
               <div className="ap-detail-head__meta">
-                {(detail.priority === 'high' || detail.priority === 'urgent') && <WorkflowPriorityTag priority={detail.priority} />}
+                {(detail.priority === 'high' || detail.priority === 'urgent') && (
+                  <WorkflowPriorityTag priority={detail.priority} />
+                )}
                 <span>{detail.definitionName ?? '—'}</span>
                 <span>·</span>
                 <span>{formatDateTime(detail.createdAt)}</span>
@@ -590,8 +872,8 @@ function TaskDetailContent({ instanceId: instanceIdParam, taskId: taskIdParam }:
           </div>
           {detail.status === 'running' && pendingTasks.length > 0 && (
             <div className="ap-progress-hint">
-              当前节点「{[...new Set(pendingTasks.map(t => t.nodeName))].join('、')}」，等待
-              {' '}{[...new Set(pendingTasks.map((t) => t.assigneeName ?? `用户#${t.assigneeId}`))].slice(0, 3).join('、')}
+              当前节点「{[...new Set(pendingTasks.map((t) => t.nodeName))].join('、')}」，等待{' '}
+              {[...new Set(pendingTasks.map((t) => t.assigneeName ?? `用户#${t.assigneeId}`))].slice(0, 3).join('、')}
               {pendingTasks.length > 3 ? ` 等 ${pendingTasks.length} 人` : ''} 处理
             </div>
           )}
@@ -599,34 +881,104 @@ function TaskDetailContent({ instanceId: instanceIdParam, taskId: taskIdParam }:
 
         {/* 审批表单 */}
         <div className="ap-section" id="approval-content">
-          <div className="ap-section__title">审批表单{formEditable && <Tag size="small" color="blue" style={{ marginLeft: 6 }}>可编辑</Tag>}</div>
+          <div className="ap-section__title">
+            审批表单
+            {formEditable && (
+              <Tag size="small" color="blue" style={{ marginLeft: 6 }}>
+                可编辑
+              </Tag>
+            )}
+          </div>
           {renderForm()}
         </div>
 
         {/* 流转记录 */}
         <div className="ap-section" id="approval-progress">
           <div className="ap-section__title">流转记录</div>
-          <Button block theme="borderless" onClick={() => setProgressOpen(value => !value)}>{progressOpen ? '收起流转记录' : `查看完整流转记录（${detail.tasks?.length ?? 0} 条任务）`}</Button>
-          {progressOpen && <Suspense fallback={<Spin />}><ApprovalTimeline
-            approvalActivations={detail.approvalActivations}
-            childInstances={detail.childInstances ?? []}
-            tasks={detail.tasks ?? []}
-            consults={detail.consults ?? []}
-            flowNodes={detail.predictedPath ?? linearizeApprovalNodes(flowData)}
-            initiator={{ name: detail.initiatorName, avatar: detail.initiatorAvatar, submittedAt: detail.createdAt }}
-            instanceStatus={detail.status}
-            finishedAt={detail.updatedAt}
-            currentUserId={me?.id ?? null}
-          /></Suspense>}
-          {(detail.approvalActivations ?? []).map(activation => <div key={activation.id} className="ap-section"><Typography.Text strong>{activation.nodeName}：基础意见 {activation.baseApproved}/{activation.baseTotal}，需 {activation.baseRequired} 票</Typography.Text>{activation.signGroups.map(group => <div key={group.id}><Tag>{group.position === 'before' ? '前加签' : group.position === 'after' ? '后加签' : '并加签'} · {group.signMode === 'and' ? '会签' : '或签'} · {WORKFLOW_SIGN_GROUP_STATUS_LABELS[group.status]}</Tag>{group.slots.map(slot => <div key={slot.id}>{slot.assigneeName} · {WORKFLOW_APPROVAL_SLOT_STATUS_LABELS[slot.status]}{group.canReduce && slot.status === 'pending' && <Popconfirm title="移除此未办加签席位？" onConfirm={() => void collaboration.mutateAsync({ action: 'reduce', groupId: group.id, slotIds: [slot.id] })}><Button size="small" type="danger">减签</Button></Popconfirm>}</div>)}</div>)}</div>)}
-          {(detail.consults ?? []).filter(c => c.consulteeId === me?.id && c.status === 'pending').map(c => <div key={c.id} className="ap-section"><Typography.Text>协办：{c.question}</Typography.Text><TextArea value={replyDrafts[c.id] ?? ''} onChange={v => setReplyDrafts(p => ({ ...p, [c.id]: v }))} placeholder="填写协办意见" /><Button disabled={!replyDrafts[c.id]?.trim()} onClick={() => void collaboration.mutateAsync({ action: 'reply', id: c.id, opinion: replyDrafts[c.id] })}>提交协办意见</Button></div>)}
+          <Button block theme="borderless" onClick={() => setProgressOpen((value) => !value)}>
+            {progressOpen ? '收起流转记录' : `查看完整流转记录（${detail.tasks?.length ?? 0} 条任务）`}
+          </Button>
+          {progressOpen && (
+            <Suspense fallback={<Spin />}>
+              <ApprovalTimeline
+                approvalActivations={detail.approvalActivations}
+                childInstances={detail.childInstances ?? []}
+                tasks={detail.tasks ?? []}
+                consults={detail.consults ?? []}
+                flowNodes={detail.predictedPath ?? linearizeApprovalNodes(flowData)}
+                initiator={{
+                  name: detail.initiatorName,
+                  avatar: detail.initiatorAvatar,
+                  submittedAt: detail.createdAt,
+                }}
+                instanceStatus={detail.status}
+                finishedAt={detail.updatedAt}
+                currentUserId={me?.id ?? null}
+              />
+            </Suspense>
+          )}
+          {(detail.approvalActivations ?? []).map((activation) => (
+            <div key={activation.id} className="ap-section">
+              <Typography.Text strong>
+                {activation.nodeName}：基础意见 {activation.baseApproved}/{activation.baseTotal}，需{' '}
+                {activation.baseRequired} 票
+              </Typography.Text>
+              {activation.signGroups.map((group) => (
+                <div key={group.id}>
+                  <Tag>
+                    {group.position === 'before' ? '前加签' : group.position === 'after' ? '后加签' : '并加签'} ·{' '}
+                    {group.signMode === 'and' ? '会签' : '或签'} · {WORKFLOW_SIGN_GROUP_STATUS_LABELS[group.status]}
+                  </Tag>
+                  {group.slots.map((slot) => (
+                    <div key={slot.id}>
+                      {slot.assigneeName} · {WORKFLOW_APPROVAL_SLOT_STATUS_LABELS[slot.status]}
+                      {group.canReduce && slot.status === 'pending' && (
+                        <Popconfirm
+                          title="移除此未办加签席位？"
+                          onConfirm={() =>
+                            void collaboration.mutateAsync({ action: 'reduce', groupId: group.id, slotIds: [slot.id] })
+                          }
+                        >
+                          <Button size="small" type="danger">
+                            减签
+                          </Button>
+                        </Popconfirm>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              ))}
+            </div>
+          ))}
+          {(detail.consults ?? [])
+            .filter((c) => c.consulteeId === me?.id && c.status === 'pending')
+            .map((c) => (
+              <div key={c.id} className="ap-section">
+                <Typography.Text>协办：{c.question}</Typography.Text>
+                <TextArea
+                  value={replyDrafts[c.id] ?? ''}
+                  onChange={(v) => setReplyDrafts((p) => ({ ...p, [c.id]: v }))}
+                  placeholder="填写协办意见"
+                />
+                <Button
+                  disabled={!replyDrafts[c.id]?.trim()}
+                  onClick={() =>
+                    void collaboration.mutateAsync({ action: 'reply', id: c.id, opinion: replyDrafts[c.id] })
+                  }
+                >
+                  提交协办意见
+                </Button>
+              </div>
+            ))}
         </div>
 
         {/* 沟通评论 */}
         <div className="ap-section" id="approval-comments">
           <div className="ap-section__title">沟通评论{comments.length > 0 ? `（${comments.length}）` : ''}</div>
           {comments.length === 0 && (
-            <Typography.Text type="tertiary" size="small">暂无评论</Typography.Text>
+            <Typography.Text type="tertiary" size="small">
+              暂无评论
+            </Typography.Text>
           )}
           {comments.slice(0, commentLimit).map((c) => (
             <div key={c.id} className="ap-comment">
@@ -649,22 +1001,41 @@ function TaskDetailContent({ instanceId: instanceIdParam, taskId: taskIdParam }:
                   )}
                 </div>
                 {c.parentSummary && (
-                  <div className="ap-comment__quote">{c.parentSummary.userName ?? '—'}：{c.parentSummary.content}</div>
+                  <div className="ap-comment__quote">
+                    {c.parentSummary.userName ?? '—'}：{c.parentSummary.content}
+                  </div>
                 )}
                 <div className="ap-comment__content">{c.content}</div>
                 {c.attachments && c.attachments.length > 0 && (
-                  <FileAttachment mode="view" showTitle={false} previewPresentation="fullscreen" value={c.attachments.map((a, i) => workflowFileToAttachment(a, i))} />
+                  <FileAttachment
+                    mode="view"
+                    showTitle={false}
+                    previewPresentation="fullscreen"
+                    value={c.attachments.map((a, i) => workflowFileToAttachment(a, i))}
+                  />
                 )}
               </div>
             </div>
           ))}
-          {comments.length > commentLimit && <Button block onClick={() => setCommentLimit(value => value + 20)}>加载更多评论（还剩 {comments.length - commentLimit} 条）</Button>}
+          {comments.length > commentLimit && (
+            <Button block onClick={() => setCommentLimit((value) => value + 20)}>
+              加载更多评论（还剩 {comments.length - commentLimit} 条）
+            </Button>
+          )}
           {detail.allowComment !== false && (
             <div className="ap-comment-composer">
               {replyTo && (
                 <div className="ap-comment-replying">
-                  <span>回复 {replyTo.userName ?? '评论'}：{replyTo.content}</span>
-                  <Button theme="borderless" size="small" icon={<X size={13} />} onClick={() => setReplyTo(null)} aria-label="取消回复" />
+                  <span>
+                    回复 {replyTo.userName ?? '评论'}：{replyTo.content}
+                  </span>
+                  <Button
+                    theme="borderless"
+                    size="small"
+                    icon={<X size={13} />}
+                    onClick={() => setReplyTo(null)}
+                    aria-label="取消回复"
+                  />
                 </div>
               )}
               <TextArea
@@ -716,48 +1087,120 @@ function TaskDetailContent({ instanceId: instanceIdParam, taskId: taskIdParam }:
       {/* 底部操作条：草稿 */}
       {draftActionable && (
         <div className="ap-footer-bar">
-          <Button theme="light" onClick={() => { void navigate({ href: approvalHref.draft(detail.id) }).catch(() => {}); }}>
+          <Button
+            theme="light"
+            onClick={() => {
+              void navigate({ href: approvalHref.draft(detail.id) }).catch(() => {});
+            }}
+          >
             {detail.status === 'returned' ? '修改并重新提交' : '继续编辑'}
           </Button>
-          {detail.status === 'draft' && <Popconfirm title="提交这份申请？" content="将使用已保存的表单和审批人设置。若需调整，请先继续编辑。" onConfirm={async () => { try { await submitDraftMutation.mutateAsync({ id: detail.id, expectedRevision: detail.draftRevision, expectedDefinitionVersion: def?.version, expectedFormRevision: detail.draftFormRevision, selectedInitiatorApprovers: detail.draftIntent?.selectedInitiatorApprovers }); Toast.success('申请已提交'); } catch { /* 请求层提示；输入不完整时继续编辑 */ } }}>
-            <Button theme="solid" loading={submitDraftMutation.isPending}>提交申请</Button>
-          </Popconfirm>}
-          {detail.status === 'draft' && <Popconfirm title="删除这份草稿？" content="删除后无法恢复。" onConfirm={() => void deleteDraft()}>
-            <Button theme="solid" type="danger" loading={deleteMutation.isPending}>
-              删除草稿
-            </Button>
-          </Popconfirm>}
+          {detail.status === 'draft' && (
+            <Popconfirm
+              title="提交这份申请？"
+              content="将使用已保存的表单和审批人设置。若需调整，请先继续编辑。"
+              onConfirm={async () => {
+                try {
+                  await submitDraftMutation.mutateAsync({
+                    id: detail.id,
+                    expectedRevision: detail.draftRevision,
+                    expectedDefinitionVersion: def?.version,
+                    expectedFormRevision: detail.draftFormRevision,
+                    selectedInitiatorApprovers: detail.draftIntent?.selectedInitiatorApprovers,
+                  });
+                  Toast.success('申请已提交');
+                } catch {
+                  /* 请求层提示；输入不完整时继续编辑 */
+                }
+              }}
+            >
+              <Button theme="solid" loading={submitDraftMutation.isPending}>
+                提交申请
+              </Button>
+            </Popconfirm>
+          )}
+          {detail.status === 'draft' && (
+            <Popconfirm title="删除这份草稿？" content="删除后无法恢复。" onConfirm={() => void deleteDraft()}>
+              <Button theme="solid" type="danger" loading={deleteMutation.isPending}>
+                删除草稿
+              </Button>
+            </Popconfirm>
+          )}
         </div>
       )}
-      {cloneActionable && <div className="ap-footer-bar"><Button block theme="solid" loading={resubmitMutation.isPending} onClick={() => { void resubmitMutation.mutateAsync(detail.id).then(d => navigate({ href: approvalHref.draft(d.id) })); }}>重新申请</Button></div>}
+      {cloneActionable && (
+        <div className="ap-footer-bar">
+          <Button
+            block
+            theme="solid"
+            loading={resubmitMutation.isPending}
+            onClick={() => {
+              void resubmitMutation.mutateAsync(detail.id).then((d) => navigate({ href: approvalHref.draft(d.id) }));
+            }}
+          >
+            重新申请
+          </Button>
+        </div>
+      )}
 
       {/* 底部操作条：审批人 */}
       {actionable && (
         <div className="ap-footer-bar">
-          <Button theme="borderless" size="small" onClick={() => setContinuous(value => { sessionStorage.setItem('approval-continuous', value ? 'off' : 'on'); return !value; })}>{continuous ? '连续开' : '连续关'}</Button>
+          <Button
+            theme="borderless"
+            size="small"
+            onClick={() =>
+              setContinuous((value) => {
+                sessionStorage.setItem('approval-continuous', value ? 'off' : 'on');
+                return !value;
+              })
+            }
+          >
+            {continuous ? '连续开' : '连续关'}
+          </Button>
           {btnTransfer.enabled && (
-            <Button theme="light" disabled={!online} onClick={() => openAction('transfer')}>{btnTransfer.displayName ?? '转办'}</Button>
+            <Button theme="light" disabled={!online} onClick={() => openAction('transfer')}>
+              {btnTransfer.displayName ?? '转办'}
+            </Button>
           )}
           {(btnDelegate.enabled || (btnAddSign.enabled && canAddSign) || btnReturn.enabled) && (
             <Dropdown
               trigger="click"
               position="topRight"
-              render={(
+              render={
                 <Dropdown.Menu>
-                  {btnDelegate.enabled && <Dropdown.Item onClick={() => openAction('delegate')}>{btnDelegate.displayName ?? '委派'}</Dropdown.Item>}
-                  {btnAddSign.enabled && canAddSign && <Dropdown.Item onClick={() => openAction('addSign')}>{btnAddSign.displayName ?? '加签'}</Dropdown.Item>}
-                  {btnReturn.enabled && <Dropdown.Item onClick={() => openAction('return')}>{btnReturn.displayName ?? '退回'}</Dropdown.Item>}
+                  {btnDelegate.enabled && (
+                    <Dropdown.Item onClick={() => openAction('delegate')}>
+                      {btnDelegate.displayName ?? '委派'}
+                    </Dropdown.Item>
+                  )}
+                  {btnAddSign.enabled && canAddSign && (
+                    <Dropdown.Item onClick={() => openAction('addSign')}>
+                      {btnAddSign.displayName ?? '加签'}
+                    </Dropdown.Item>
+                  )}
+                  {btnReturn.enabled && (
+                    <Dropdown.Item onClick={() => openAction('return')}>
+                      {btnReturn.displayName ?? '退回'}
+                    </Dropdown.Item>
+                  )}
                 </Dropdown.Menu>
-              )}
+              }
             >
-              <Button theme="light" disabled={!online} icon={<MoreHorizontal size={15} />}>更多</Button>
+              <Button theme="light" disabled={!online} icon={<MoreHorizontal size={15} />}>
+                更多
+              </Button>
             </Dropdown>
           )}
           {btnReject.enabled && (
-            <Button theme="light" type="danger" disabled={!online} onClick={() => openAction('reject')}>{btnReject.displayName ?? '拒绝'}</Button>
+            <Button theme="light" type="danger" disabled={!online} onClick={() => openAction('reject')}>
+              {btnReject.displayName ?? '拒绝'}
+            </Button>
           )}
           {btnApprove.enabled && (
-            <Button theme="solid" type="primary" disabled={!online} onClick={() => openAction('approve')}>{approveLabel}</Button>
+            <Button theme="solid" type="primary" disabled={!online} onClick={() => openAction('approve')}>
+              {approveLabel}
+            </Button>
           )}
         </div>
       )}
@@ -765,9 +1208,19 @@ function TaskDetailContent({ instanceId: instanceIdParam, taskId: taskIdParam }:
       {/* 底部操作条：发起人（撤回 / 催办） */}
       {initiatorActionable && (
         <div className="ap-footer-bar">
-          {detail.allowWithdraw && <Popconfirm title="确定撤回该申请？" content="撤回后流程终止，可重新发起" onConfirm={() => void withdraw()}>
-            <Button theme="light" type="danger" disabled={!online} icon={<RotateCcw size={14} />} loading={withdrawMutation.isPending}>撤回</Button>
-          </Popconfirm>}
+          {detail.allowWithdraw && (
+            <Popconfirm title="确定撤回该申请？" content="撤回后流程终止，可重新发起" onConfirm={() => void withdraw()}>
+              <Button
+                theme="light"
+                type="danger"
+                disabled={!online}
+                icon={<RotateCcw size={14} />}
+                loading={withdrawMutation.isPending}
+              >
+                撤回
+              </Button>
+            </Popconfirm>
+          )}
           <Button
             theme="solid"
             type="primary"
@@ -784,21 +1237,77 @@ function TaskDetailContent({ instanceId: instanceIdParam, taskId: taskIdParam }:
       {/* 审批操作底部抽屉 */}
       <SideSheet
         placement="bottom"
-        height={needSignature || businessForm?.actionComponent || actionConfig.uploadMode !== 'hidden' ? '92dvh' : 'auto'}
+        height={
+          needSignature || businessForm?.actionComponent || actionConfig.uploadMode !== 'hidden' ? '92dvh' : 'auto'
+        }
         title={sheetTitle}
         visible={action != null}
         onCancel={() => setAction(null)}
         className="ap-sheet"
       >
         <div className="ap-sheet__body">
-          {action === 'return' && <Select style={{ width: '100%' }} optionList={returnOptions} value={returnTargets[0]} onChange={value => setReturnTargets([String(value)])} placeholder="退回到节点" />}
-          {action === 'addSign' && <><Select style={{ width: '100%', marginBottom: 10 }} value={signPosition} optionList={[{ value: 'before', label: '前加签：先收集补充意见，再由我确认' }, { value: 'after', label: '后加签：我同意后再收集意见' }, { value: 'parallel', label: '并加签：与我同时处理' }]} onChange={v => setSignPosition(v as typeof signPosition)} /><Select style={{ width: '100%' }} value={signMode} optionList={[{ value: 'and', label: '本次加签组全部同意' }, { value: 'or', label: '本次加签组任一同意' }]} onChange={v => setSignMode(v as typeof signMode)} /></>}
-          {actionConfig.uploadMode && actionConfig.uploadMode !== 'hidden' && <FileAttachment key={`${taskId}-${action}`} mode="edit" uploadPath={urlOf(workflowAttachmentContract.upload)} uploadData={{ instanceId }} previewPresentation="fullscreen" capture="environment" value={actionAttachments} onChange={setActionAttachments} title={actionConfig.uploadMode === 'required' ? '操作附件（必填）' : '操作附件'} limit={20} />}
-          {action === 'approve' && businessForm?.actionComponent && detail ? <BusinessFormHost
-            key={'business-action-' + taskId} requestClient={approvalRequest} customForm={businessForm} mode="action"
-            definitionId={detail.definitionId} instanceId={detail.id} value={detail.formData ?? {}} bizType={detail.bizType} bizId={detail.bizId}
-            getFormApi={api => { businessActionFormApi.current = api; }}
-          /> : null}
+          {action === 'return' && (
+            <Select
+              style={{ width: '100%' }}
+              optionList={returnOptions}
+              value={returnTargets[0]}
+              onChange={(value) => setReturnTargets([String(value)])}
+              placeholder="退回到节点"
+            />
+          )}
+          {action === 'addSign' && (
+            <>
+              <Select
+                style={{ width: '100%', marginBottom: 10 }}
+                value={signPosition}
+                optionList={[
+                  { value: 'before', label: '前加签：先收集补充意见，再由我确认' },
+                  { value: 'after', label: '后加签：我同意后再收集意见' },
+                  { value: 'parallel', label: '并加签：与我同时处理' },
+                ]}
+                onChange={(v) => setSignPosition(v as typeof signPosition)}
+              />
+              <Select
+                style={{ width: '100%' }}
+                value={signMode}
+                optionList={[
+                  { value: 'and', label: '本次加签组全部同意' },
+                  { value: 'or', label: '本次加签组任一同意' },
+                ]}
+                onChange={(v) => setSignMode(v as typeof signMode)}
+              />
+            </>
+          )}
+          {actionConfig.uploadMode && actionConfig.uploadMode !== 'hidden' && (
+            <FileAttachment
+              key={`${taskId}-${action}`}
+              mode="edit"
+              uploadPath={urlOf(workflowAttachmentContract.upload)}
+              uploadData={{ instanceId }}
+              previewPresentation="fullscreen"
+              capture="environment"
+              value={actionAttachments}
+              onChange={setActionAttachments}
+              title={actionConfig.uploadMode === 'required' ? '操作附件（必填）' : '操作附件'}
+              limit={20}
+            />
+          )}
+          {action === 'approve' && businessForm?.actionComponent && detail ? (
+            <BusinessFormHost
+              key={'business-action-' + taskId}
+              requestClient={approvalRequest}
+              customForm={businessForm}
+              mode="action"
+              definitionId={detail.definitionId}
+              instanceId={detail.id}
+              value={detail.formData ?? {}}
+              bizType={detail.bizType}
+              bizId={detail.bizId}
+              getFormApi={(api) => {
+                businessActionFormApi.current = api;
+              }}
+            />
+          ) : null}
           {(action === 'transfer' || action === 'delegate' || action === 'addSign') && (
             <div style={{ marginBottom: 12 }}>
               <Typography.Text type="secondary" size="small" style={{ display: 'block', marginBottom: 6 }}>
@@ -810,77 +1319,121 @@ function TaskDetailContent({ instanceId: instanceIdParam, taskId: taskIdParam }:
                 truncated={usersQuery.truncated}
                 onSearch={setUserSearch}
                 value={action === 'transfer' ? transferTarget : action === 'delegate' ? delegateTarget : addSignTargets}
-                onChange={action === 'transfer' ? setTransferTarget : action === 'delegate' ? setDelegateTarget : setAddSignTargets}
+                onChange={
+                  action === 'transfer'
+                    ? setTransferTarget
+                    : action === 'delegate'
+                      ? setDelegateTarget
+                      : setAddSignTargets
+                }
                 multiple={action === 'addSign'}
                 placeholder={action === 'addSign' ? '选择一名或多名加签人' : '选择接收人'}
                 loading={usersQuery.isLoading}
               />
             </div>
           )}
-          {action === 'approve' && nextGroups.map((g) => {
-            const ids = selectedNext[g.nodeKey] ?? [];
-            const missing = highlightNextMissing && ids.length === 0;
-            const searched = searchedCandidates(g.nodeKey);
-            return (
-              <div key={g.nodeKey} style={{ marginBottom: 12 }}>
-                <Typography.Text type="secondary" size="small" style={{ display: 'block', marginBottom: 6 }}>
-                  下一节点「{g.label}」审批人（必选）
-                </Typography.Text>
-                <ApproverPickerField
-                  title={g.label}
-                  candidates={searched ?? g.selectableApprovers}
-                  truncated={g.truncated}
-                  loading={searched !== null && nextSearchQuery.isFetching}
-                  onSearch={g.truncated
-                    ? (keyword) => setNextSearch(keyword ? { nodeKey: g.nodeKey, keyword } : null)
-                    : undefined}
-                  value={ids}
-                  onChange={(next) => {
-                    setSelectedNext((prev) => ({ ...prev, [g.nodeKey]: next }));
-                    if (next.length > 0) setHighlightNextMissing(false);
-                  }}
-                  error={missing}
-                />
-                {missing && <span className="ap-chain__error">请选择该节点的审批人</span>}
-              </div>
-            );
-          })}
-          <Form getFormApi={(api) => { actionFormApi.current = api; }}>
+          {action === 'approve' &&
+            nextGroups.map((g) => {
+              const ids = selectedNext[g.nodeKey] ?? [];
+              const missing = highlightNextMissing && ids.length === 0;
+              const searched = searchedCandidates(g.nodeKey);
+              return (
+                <div key={g.nodeKey} style={{ marginBottom: 12 }}>
+                  <Typography.Text type="secondary" size="small" style={{ display: 'block', marginBottom: 6 }}>
+                    下一节点「{g.label}」审批人（必选）
+                  </Typography.Text>
+                  <ApproverPickerField
+                    title={g.label}
+                    candidates={searched ?? g.selectableApprovers}
+                    truncated={g.truncated}
+                    loading={searched !== null && nextSearchQuery.isFetching}
+                    onSearch={
+                      g.truncated
+                        ? (keyword) => setNextSearch(keyword ? { nodeKey: g.nodeKey, keyword } : null)
+                        : undefined
+                    }
+                    value={ids}
+                    onChange={(next) => {
+                      setSelectedNext((prev) => ({ ...prev, [g.nodeKey]: next }));
+                      if (next.length > 0) setHighlightNextMissing(false);
+                    }}
+                    error={missing}
+                  />
+                  {missing && <span className="ap-chain__error">请选择该节点的审批人</span>}
+                </div>
+              );
+            })}
+          <Form
+            getFormApi={(api) => {
+              actionFormApi.current = api;
+            }}
+          >
             <Form.TextArea
               field="comment"
-              label={action === 'approve' ? (btnApprove.opinionName ?? '审批意见')
-                : action === 'reject' ? (btnReject.opinionName ?? '拒绝原因')
-                  : action === 'transfer' ? (btnTransfer.opinionName ?? '转办说明')
-                    : action === 'delegate' ? (btnDelegate.opinionName ?? '委派说明')
-                      : action === 'addSign' ? (btnAddSign.opinionName ?? '加签说明')
-                        : (btnReturn.opinionName ?? '退回原因')}
+              label={
+                action === 'approve'
+                  ? (btnApprove.opinionName ?? '审批意见')
+                  : action === 'reject'
+                    ? (btnReject.opinionName ?? '拒绝原因')
+                    : action === 'transfer'
+                      ? (btnTransfer.opinionName ?? '转办说明')
+                      : action === 'delegate'
+                        ? (btnDelegate.opinionName ?? '委派说明')
+                        : action === 'addSign'
+                          ? (btnAddSign.opinionName ?? '加签说明')
+                          : (btnReturn.opinionName ?? '退回原因')
+              }
               rows={3}
-              placeholder={action === 'reject' || action === 'return' || (action === 'approve' && opinionRequired) ? '必填' : '选填'}
-              rules={action === 'reject' || action === 'return' || (action === 'approve' && opinionRequired)
-                ? [{ required: true, message: '请填写意见' }]
-                : undefined}
+              placeholder={
+                action === 'reject' || action === 'return' || (action === 'approve' && opinionRequired)
+                  ? '必填'
+                  : '选填'
+              }
+              rules={
+                action === 'reject' || action === 'return' || (action === 'approve' && opinionRequired)
+                  ? [{ required: true, message: '请填写意见' }]
+                  : undefined
+              }
             />
           </Form>
           {(action === 'approve' || action === 'reject') && (phrasesQuery.data?.length ?? 0) > 0 && (
             <div className="ap-phrases">
               {(phrasesQuery.data ?? []).slice(0, 8).map((p) => (
-                <Tag key={p.id} className="ap-phrases__item" onClick={() => appendPhrase(p.content)}>{p.content}</Tag>
+                <Tag key={p.id} className="ap-phrases__item" onClick={() => appendPhrase(p.content)}>
+                  {p.content}
+                </Tag>
               ))}
             </div>
           )}
           {action === 'approve' && needSignature && (
             <div style={{ marginTop: 8 }}>
-              <Typography.Text type="secondary" size="small">本次签名（必填）</Typography.Text>
-              <div style={{ border: '1px solid var(--semi-color-border)', borderRadius: 6, marginTop: 6, overflow: 'hidden' }}>
+              <Typography.Text type="secondary" size="small">
+                本次签名（必填）
+              </Typography.Text>
+              <div
+                style={{
+                  border: '1px solid var(--semi-color-border)',
+                  borderRadius: 6,
+                  marginTop: 6,
+                  overflow: 'hidden',
+                }}
+              >
                 <Suspense fallback={<Spin size="small" />}>
-                  <SignatureField key={taskId} value={signature} onChange={setSignature}
-                    policy={signaturePolicy} autoSelectSaved={signaturePolicy === 'reusable'} />
+                  <SignatureField
+                    key={taskId}
+                    value={signature}
+                    onChange={setSignature}
+                    policy={signaturePolicy}
+                    autoSelectSaved={signaturePolicy === 'reusable'}
+                  />
                 </Suspense>
               </div>
             </div>
           )}
           <div className="ap-sheet__actions">
-            <Button block theme="light" onClick={() => setAction(null)}>取消</Button>
+            <Button block theme="light" onClick={() => setAction(null)}>
+              取消
+            </Button>
             <Button
               block
               theme="solid"
@@ -894,7 +1447,43 @@ function TaskDetailContent({ instanceId: instanceIdParam, taskId: taskIdParam }:
           </div>
         </div>
       </SideSheet>
-      <SideSheet placement="bottom" height="auto" className="ap-sheet" title={collaborationAction === 'consult' ? '邀请协办' : '抄送他人'} visible={collaborationAction != null} onCancel={() => setCollaborationAction(null)}><ApproverPickerField title="选择人员" candidates={transferCandidates} value={collaborationUsers} onChange={setCollaborationUsers} /><TextArea value={collaborationNote} onChange={setCollaborationNote} placeholder="说明" /><Button block theme="solid" disabled={!collaborationUsers.length} loading={collaboration.isPending} onClick={() => { if (!collaborationAction) return; void collaboration.mutateAsync(collaborationAction === 'consult' ? { action: 'consult', taskId: taskId!, userIds: collaborationUsers, question: collaborationNote } : { action: 'forward', instanceId, userIds: collaborationUsers, note: collaborationNote }).then(() => { setCollaborationAction(null); Toast.success('已发送'); }); }}>确认发送</Button></SideSheet>
+      <SideSheet
+        placement="bottom"
+        height="auto"
+        className="ap-sheet"
+        title={collaborationAction === 'consult' ? '邀请协办' : '抄送他人'}
+        visible={collaborationAction != null}
+        onCancel={() => setCollaborationAction(null)}
+      >
+        <ApproverPickerField
+          title="选择人员"
+          candidates={transferCandidates}
+          value={collaborationUsers}
+          onChange={setCollaborationUsers}
+        />
+        <TextArea value={collaborationNote} onChange={setCollaborationNote} placeholder="说明" />
+        <Button
+          block
+          theme="solid"
+          disabled={!collaborationUsers.length}
+          loading={collaboration.isPending}
+          onClick={() => {
+            if (!collaborationAction) return;
+            void collaboration
+              .mutateAsync(
+                collaborationAction === 'consult'
+                  ? { action: 'consult', taskId: taskId!, userIds: collaborationUsers, question: collaborationNote }
+                  : { action: 'forward', instanceId, userIds: collaborationUsers, note: collaborationNote },
+              )
+              .then(() => {
+                setCollaborationAction(null);
+                Toast.success('已发送');
+              });
+          }}
+        >
+          确认发送
+        </Button>
+      </SideSheet>
     </PageShell>
   );
 }

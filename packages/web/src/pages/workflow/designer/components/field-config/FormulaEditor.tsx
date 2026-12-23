@@ -8,14 +8,24 @@ import { formulaError, formulaCycleError } from './helpers';
 
 /** 无标量值、不适合被公式引用的类型 */
 const REF_EXCLUDE = new Set<WorkflowFormFieldType>([
-  'row', 'group', 'tabs', 'steps', 'divider', 'description',
-  'attachment', 'image', 'signature', 'richtext', 'password', 'detail',
+  'row',
+  'group',
+  'tabs',
+  'steps',
+  'divider',
+  'description',
+  'attachment',
+  'image',
+  'signature',
+  'richtext',
+  'password',
+  'detail',
 ]);
 
 interface RefCandidate {
-  insert: string;   // 点击插入的片段，如 {amount} / {items.price}
-  label: string;    // 展示名
-  hint: string;     // Tooltip：字段 key 或说明
+  insert: string; // 点击插入的片段，如 {amount} / {items.price}
+  label: string; // 展示名
+  hint: string; // Tooltip：字段 key 或说明
 }
 
 /** 收集可引用字段：普通字段 → {key}；明细子列 → {明细key.列key}（聚合用） */
@@ -64,10 +74,18 @@ function buildSampleValues(refs: string[], samples: Record<string, string>): Rec
     }
     const base = ref.slice(0, dot);
     const col = ref.slice(dot + 1);
-    const cells = raw.split(/[,，]/).map((s) => s.trim()).filter(Boolean)
-      .map((s) => { const n = Number(s); return Number.isFinite(n) ? n : s; });
+    const cells = raw
+      .split(/[,，]/)
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .map((s) => {
+        const n = Number(s);
+        return Number.isFinite(n) ? n : s;
+      });
     const rows = detailRows.get(base) ?? [];
-    cells.forEach((cell, i) => { rows[i] = { ...(rows[i] ?? {}), [col]: cell }; });
+    cells.forEach((cell, i) => {
+      rows[i] = { ...(rows[i] ?? {}), [col]: cell };
+    });
     detailRows.set(base, rows);
   }
   for (const [base, rows] of detailRows) values[base] = rows;
@@ -116,7 +134,9 @@ export function FormulaEditor({ field, allFields, flatFields, onChange }: Readon
   return (
     <>
       <div className="fd-form-config__field" ref={wrapperRef}>
-        <Typography.Text strong size="small">公式表达式</Typography.Text>
+        <Typography.Text strong size="small">
+          公式表达式
+        </Typography.Text>
         <TextArea
           value={formula}
           onChange={(v) => onChange({ formula: v })}
@@ -131,7 +151,9 @@ export function FormulaEditor({ field, allFields, flatFields, onChange }: Readon
         {refCandidates.length > 0 && (
           <div className="fd-formula-fns">
             <div className="fd-formula-fns__group">
-              <Typography.Text type="tertiary" size="small" className="fd-formula-fns__label">插入字段</Typography.Text>
+              <Typography.Text type="tertiary" size="small" className="fd-formula-fns__label">
+                插入字段
+              </Typography.Text>
               <div className="fd-formula-fns__list">
                 {refCandidates.map((c) => (
                   <Tooltip key={c.insert} content={c.hint}>
@@ -153,15 +175,13 @@ export function FormulaEditor({ field, allFields, flatFields, onChange }: Readon
         <div className="fd-formula-fns">
           {FORMULA_FN_GROUPS.map((g) => (
             <div key={g.group} className="fd-formula-fns__group">
-              <Typography.Text type="tertiary" size="small" className="fd-formula-fns__label">{g.group}</Typography.Text>
+              <Typography.Text type="tertiary" size="small" className="fd-formula-fns__label">
+                {g.group}
+              </Typography.Text>
               <div className="fd-formula-fns__list">
                 {g.fns.map((f) => (
                   <Tooltip key={f.name} content={f.desc}>
-                    <button
-                      type="button"
-                      className="fd-formula-fns__chip"
-                      onClick={() => insertSnippet(f.insert)}
-                    >
+                    <button type="button" className="fd-formula-fns__chip" onClick={() => insertSnippet(f.insert)}>
                       {f.name}
                     </button>
                   </Tooltip>
@@ -181,11 +201,18 @@ export function FormulaEditor({ field, allFields, flatFields, onChange }: Readon
       {/* 实时试算：为每个引用填样例值，即时查看计算结果 */}
       {refs.length > 0 && !syntaxError && (
         <div className="fd-form-config__field fd-formula-test">
-          <Typography.Text strong size="small">试算</Typography.Text>
+          <Typography.Text strong size="small">
+            试算
+          </Typography.Text>
           <div className="fd-formula-test__inputs">
             {refs.map((ref) => (
               <div key={ref} className="fd-formula-test__row">
-                <Typography.Text type="tertiary" size="small" className="fd-formula-test__ref" ellipsis={{ showTooltip: true }}>
+                <Typography.Text
+                  type="tertiary"
+                  size="small"
+                  className="fd-formula-test__ref"
+                  ellipsis={{ showTooltip: true }}
+                >
                   {`{${ref}}`}
                 </Typography.Text>
                 <Input
@@ -198,10 +225,18 @@ export function FormulaEditor({ field, allFields, flatFields, onChange }: Readon
             ))}
           </div>
           <div className="fd-formula-test__result">
-            <Typography.Text type="tertiary" size="small">结果：</Typography.Text>
-            {testResult === null
-              ? <Typography.Text type="warning" size="small">无法计算，请检查样例值</Typography.Text>
-              : <Typography.Text strong size="small">{String(testResult)}</Typography.Text>}
+            <Typography.Text type="tertiary" size="small">
+              结果：
+            </Typography.Text>
+            {testResult === null ? (
+              <Typography.Text type="warning" size="small">
+                无法计算，请检查样例值
+              </Typography.Text>
+            ) : (
+              <Typography.Text strong size="small">
+                {String(testResult)}
+              </Typography.Text>
+            )}
           </div>
         </div>
       )}

@@ -15,17 +15,14 @@ export default function AlertRecipientUserSelect({
 }: Readonly<AlertRecipientUserSelectProps>) {
   const usersQuery = useAlertRecipientUsers();
   const optionList = useMemo(
-    () => (usersQuery.data ?? []).map((user) => {
-      const details = [
-        user.username,
-        user.departmentName,
-        user.hasEmail ? '已配置邮箱' : '无邮箱',
-      ].filter(Boolean);
-      return {
-        value: String(user.id),
-        label: `${user.nickname}（${details.join(' · ')}）`,
-      };
-    }),
+    () =>
+      (usersQuery.data ?? []).map((user) => {
+        const details = [user.username, user.departmentName, user.hasEmail ? '已配置邮箱' : '无邮箱'].filter(Boolean);
+        return {
+          value: String(user.id),
+          label: `${user.nickname}（${details.join(' · ')}）`,
+        };
+      }),
     [usersQuery.data],
   );
   const placeholder = usersQuery.isPending

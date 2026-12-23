@@ -34,17 +34,31 @@ export function SensitiveFormInput({ control, field, label, ...inputProps }: Sen
       <Form.Slot label={label}>
         <Space spacing={4} wrap className="sensitive-form-locked">
           <Typography.Text className="sensitive-form-locked__value">{text}</Typography.Text>
-          {reveal.canReveal && (
-            reveal.revealed === null ? (
+          {reveal.canReveal &&
+            (reveal.revealed === null ? (
               <Tooltip content="查看明文（记录审计）">
-                <Button size="small" theme="borderless" type="tertiary" icon={<Eye size={14} />} loading={reveal.revealing} aria-label="查看明文" onClick={() => void reveal.show()} />
+                <Button
+                  size="small"
+                  theme="borderless"
+                  type="tertiary"
+                  icon={<Eye size={14} />}
+                  loading={reveal.revealing}
+                  aria-label="查看明文"
+                  onClick={() => void reveal.show()}
+                />
               </Tooltip>
             ) : (
               <Tooltip content="收起明文">
-                <Button size="small" theme="borderless" type="tertiary" icon={<EyeOff size={14} />} aria-label="收起明文" onClick={reveal.hide} />
+                <Button
+                  size="small"
+                  theme="borderless"
+                  type="tertiary"
+                  icon={<EyeOff size={14} />}
+                  aria-label="收起明文"
+                  onClick={reveal.hide}
+                />
               </Tooltip>
-            )
-          )}
+            ))}
           <Button
             size="small"
             theme="borderless"
@@ -67,12 +81,29 @@ export function SensitiveFormInput({ control, field, label, ...inputProps }: Sen
       {...inputProps}
       field={field}
       label={label}
-      extraText={unlocked ? (
-        <Space spacing={4}>
-          <Typography.Text type="tertiary" size="small">留空则保持原值不变</Typography.Text>
-          <Button size="small" theme="borderless" type="tertiary" icon={<Undo2 size={12} />} onClick={() => { control.relock(field); formApi.setValue(field, maskedValue); }}>取消修改</Button>
-        </Space>
-      ) : inputProps.extraText}
+      extraText={
+        unlocked ? (
+          <Space spacing={4}>
+            <Typography.Text type="tertiary" size="small">
+              留空则保持原值不变
+            </Typography.Text>
+            <Button
+              size="small"
+              theme="borderless"
+              type="tertiary"
+              icon={<Undo2 size={12} />}
+              onClick={() => {
+                control.relock(field);
+                formApi.setValue(field, maskedValue);
+              }}
+            >
+              取消修改
+            </Button>
+          </Space>
+        ) : (
+          inputProps.extraText
+        )
+      }
     />
   );
 }

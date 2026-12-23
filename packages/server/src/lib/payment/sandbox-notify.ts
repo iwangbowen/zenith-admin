@@ -43,9 +43,11 @@ function signSandboxNotify(secret: string, timestamp: number, body: string): str
 function signatureMatches(actual: string, expected: string): boolean {
   const actualBuffer = Buffer.from(actual, 'hex');
   const expectedBuffer = Buffer.from(expected, 'hex');
-  return actualBuffer.length === expectedBuffer.length
-    && actualBuffer.length > 0
-    && timingSafeEqual(actualBuffer, expectedBuffer);
+  return (
+    actualBuffer.length === expectedBuffer.length &&
+    actualBuffer.length > 0 &&
+    timingSafeEqual(actualBuffer, expectedBuffer)
+  );
 }
 
 /** 构造未签名沙箱报文。调用公开回调时必须改用 buildSandboxNotifyRequest。 */
@@ -54,7 +56,11 @@ export function buildSandboxNotifyBody(payload: Omit<SandboxNotifyPayload, 'sand
 }
 
 /** @deprecated 旧报文缺少配置绑定与签名，不能通过新版沙箱验签。 */
-export function buildSandboxPaidNotifyBody(input: { outTradeNo: string; paidAmount: number; channelTradeNo?: string }): string {
+export function buildSandboxPaidNotifyBody(input: {
+  outTradeNo: string;
+  paidAmount: number;
+  channelTradeNo?: string;
+}): string {
   return JSON.stringify({
     sandbox: true,
     scene: 'payment',

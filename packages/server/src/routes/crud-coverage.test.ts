@@ -30,9 +30,19 @@ function scanExplicitBlocks(): Map<string, Map<string, string[]>> {
     const program = parseProgram(file, src);
     const rel = relative(ROUTES_DIR, file).replace(/\\/g, '/');
     const visit = (node: AstNode) => {
-      if (node.type === 'CallExpression' && node.callee?.type === 'Identifier' && node.callee.name === 'defineContractRoute') {
+      if (
+        node.type === 'CallExpression' &&
+        node.callee?.type === 'Identifier' &&
+        node.callee.name === 'defineContractRoute'
+      ) {
         const target = node.arguments?.[0];
-        if (target?.type === 'MemberExpression' && !target.computed && target.object?.type === 'Identifier' && target.property?.type === 'Identifier' && STD.has(target.property.name)) {
+        if (
+          target?.type === 'MemberExpression' &&
+          !target.computed &&
+          target.object?.type === 'Identifier' &&
+          target.property?.type === 'Identifier' &&
+          STD.has(target.property.name)
+        ) {
           const byContract = result.get(rel) ?? new Map<string, string[]>();
           const ops = byContract.get(target.object.name) ?? [];
           ops.push(target.property.name);
@@ -87,7 +97,8 @@ describe('标准操作路由派生覆盖（mountCrud allowlist）', () => {
     for (const [file, entries] of Object.entries(explicitCrudRoutes)) {
       for (const entry of entries) {
         const ops = actual.get(file)?.get(entry.contract) ?? [];
-        if (sortOps(entry.ops).join(',') !== sortOps([...new Set(ops)]).join(',')) over.push(`${file} :: ${entry.contract} 登记 [${sortOps(entry.ops)}] 实际 [${sortOps([...new Set(ops)])}]`);
+        if (sortOps(entry.ops).join(',') !== sortOps([...new Set(ops)]).join(','))
+          over.push(`${file} :: ${entry.contract} 登记 [${sortOps(entry.ops)}] 实际 [${sortOps([...new Set(ops)])}]`);
       }
     }
     expect(over).toEqual([]);

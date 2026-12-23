@@ -1,13 +1,5 @@
 import { useMemo, useState } from 'react';
-import {
-  Button,
-  Form,
-  InputNumber,
-  Switch,
-  Tag,
-  Toast,
-  Typography,
-} from '@douyinfe/semi-ui';
+import { Button, Form, InputNumber, Switch, Tag, Toast, Typography } from '@douyinfe/semi-ui';
 import { Archive, RotateCcw } from 'lucide-react';
 import type { RetentionPolicy } from '@zenith/shared/ops';
 import { usePermission } from '@/hooks/usePermission';
@@ -32,9 +24,11 @@ const titleSorter = textSorter<RetentionPolicy>((row) => row.title);
 const tableNameSorter = textSorter<RetentionPolicy>((row) => row.tableName);
 const rowEstimateSorter = numberSorter<RetentionPolicy>((row) => row.rowEstimate);
 const sizeBytesSorter = numberSorter<RetentionPolicy>((row) => row.sizeBytes);
-const retentionDaysSorter = numberSorter<RetentionPolicy>((row) => row.retentionDays === 0 ? Infinity : row.retentionDays);
+const retentionDaysSorter = numberSorter<RetentionPolicy>((row) =>
+  row.retentionDays === 0 ? Infinity : row.retentionDays,
+);
 const enabledSorter = booleanSorter<RetentionPolicy>((row) => row.enabled);
-const lastDeletedSorter = numberSorter<RetentionPolicy>((row) => row.lastRunAt ? row.lastDeleted : null);
+const lastDeletedSorter = numberSorter<RetentionPolicy>((row) => (row.lastRunAt ? row.lastDeleted : null));
 const lastRunAtColumn = dateTimeColumn<RetentionPolicy>('上次执行', 'lastRunAt', {
   key: 'lastRunAt',
   empty: '从未执行',
@@ -120,9 +114,8 @@ export default function RetentionPage() {
         </Title>
         <Text type="tertiary" style={{ display: 'block', marginTop: 8 }}>
           全库日志与流水表的保留口径集中在此配置，由「系统调度」中的
-          <Text strong> 数据保留清理（data-retention）</Text> 任务每天 03:00 统一执行。
-          保留天数设为 0 表示永久保留，该策略会被跳过。
-          共 {policies.length} 条策略，其中 {disabledCount} 条不参与清理。
+          <Text strong> 数据保留清理（data-retention）</Text> 任务每天 03:00 统一执行。 保留天数设为 0
+          表示永久保留，该策略会被跳过。 共 {policies.length} 条策略，其中 {disabledCount} 条不参与清理。
           行数与表大小为数据库统计信息估算值（含索引与 TOAST，未执行 ANALYZE 的表可能滞后）。
         </Text>
       </div>
@@ -135,9 +128,19 @@ export default function RetentionPage() {
         dataSource={policies}
         pagination={false}
         columns={[
-          { key: 'module', title: '模块', dataIndex: 'module', sorter: moduleSorter, width: 140, ellipsis: { showTitle: false }, render: (module: string) => (
-            <Text ellipsis={{ showTooltip: true }} style={{ maxWidth: '100%' }}>{module}</Text>
-          ) },
+          {
+            key: 'module',
+            title: '模块',
+            dataIndex: 'module',
+            sorter: moduleSorter,
+            width: 140,
+            ellipsis: { showTitle: false },
+            render: (module: string) => (
+              <Text ellipsis={{ showTooltip: true }} style={{ maxWidth: '100%' }}>
+                {module}
+              </Text>
+            ),
+          },
           {
             key: 'title',
             title: '名称',
@@ -146,7 +149,9 @@ export default function RetentionPage() {
             width: 180,
             ellipsis: { showTitle: false },
             render: (title: string) => (
-              <Text ellipsis={{ showTooltip: true }} style={{ maxWidth: '100%' }}>{title}</Text>
+              <Text ellipsis={{ showTooltip: true }} style={{ maxWidth: '100%' }}>
+                {title}
+              </Text>
             ),
           },
           {
@@ -157,7 +162,9 @@ export default function RetentionPage() {
             width: 240,
             ellipsis: { showTitle: false },
             render: (tableName: string) => (
-              <Text type="tertiary" size="small" code ellipsis={{ showTooltip: true }} style={{ maxWidth: '100%' }}>{tableName}</Text>
+              <Text type="tertiary" size="small" code ellipsis={{ showTooltip: true }} style={{ maxWidth: '100%' }}>
+                {tableName}
+              </Text>
             ),
           },
           {
@@ -189,9 +196,7 @@ export default function RetentionPage() {
             dataIndex: 'retentionDays',
             sorter: retentionDaysSorter,
             width: 120,
-            render: (days: number) => (days > 0
-              ? <Tag color="blue">{days} 天</Tag>
-              : <Tag color="grey">永久保留</Tag>),
+            render: (days: number) => (days > 0 ? <Tag color="blue">{days} 天</Tag> : <Tag color="grey">永久保留</Tag>),
           },
           {
             key: 'enabled',
@@ -199,9 +204,7 @@ export default function RetentionPage() {
             dataIndex: 'enabled',
             sorter: enabledSorter,
             width: 100,
-            render: (enabled: boolean) => (enabled
-              ? <Tag color="green">启用</Tag>
-              : <Tag color="grey">停用</Tag>),
+            render: (enabled: boolean) => (enabled ? <Tag color="green">启用</Tag> : <Tag color="grey">停用</Tag>),
           },
           overflowTagColumn<RetentionPolicy>({
             title: '清理方式',
@@ -211,10 +214,13 @@ export default function RetentionPage() {
             getItems: (_, row) => [
               ...(row.perTenant ? [{ key: 'tenant', label: '按租户', color: 'violet' as const }] : []),
               ...(row.mode === 'ageAndCap'
-                ? [{ key: 'cap', label: `另限 ${row.capLimit} 条/组`, color: 'orange' as const }] : []),
+                ? [{ key: 'cap', label: `另限 ${row.capLimit} 条/组`, color: 'orange' as const }]
+                : []),
               ...(row.mode === 'expiresAt' ? [{ key: 'expires', label: '按到期时间', color: 'cyan' as const }] : []),
               ...(row.mode === 'custom' ? [{ key: 'custom', label: '域内清理', color: 'indigo' as const }] : []),
-              ...(row.mode === 'age' && !row.perTenant ? [{ key: 'age', label: '按时间', color: 'white' as const }] : []),
+              ...(row.mode === 'age' && !row.perTenant
+                ? [{ key: 'age', label: '按时间', color: 'white' as const }]
+                : []),
             ],
             tagSize: 'small',
           }),
@@ -225,9 +231,8 @@ export default function RetentionPage() {
             dataIndex: 'lastDeleted',
             sorter: lastDeletedSorter,
             width: 120,
-            render: (deleted: number | null, row: RetentionPolicy) => (row.lastRunAt
-              ? `${deleted ?? 0} 行`
-              : <Text type="tertiary">{EMPTY_PLACEHOLDER}</Text>),
+            render: (deleted: number | null, row: RetentionPolicy) =>
+              row.lastRunAt ? `${deleted ?? 0} 行` : <Text type="tertiary">{EMPTY_PLACEHOLDER}</Text>,
           },
           {
             key: 'description',
@@ -268,10 +273,7 @@ export default function RetentionPage() {
         {editing && (
           <Form labelPosition="left" labelWidth={110}>
             <Form.Slot label="启用">
-              <Switch
-                checked={form.enabled}
-                onChange={(v) => setForm((prev) => ({ ...prev, enabled: v }))}
-              />
+              <Switch checked={form.enabled} onChange={(v) => setForm((prev) => ({ ...prev, enabled: v }))} />
             </Form.Slot>
             <Form.Slot label="保留天数">
               <InputNumber
@@ -295,7 +297,9 @@ export default function RetentionPage() {
                 onChange={(v) => setForm((prev) => ({ ...prev, batchSize: Number(v) || 5000 }))}
                 style={{ width: '100%' }}
               />
-              <Text type="tertiary" size="small">分批删除的单批上限，避免长事务锁表</Text>
+              <Text type="tertiary" size="small">
+                分批删除的单批上限，避免长事务锁表
+              </Text>
             </Form.Slot>
             <Form.Slot label="">
               <Button
@@ -309,11 +313,7 @@ export default function RetentionPage() {
         )}
       </AppModal>
 
-      <RetentionTableDataSheet
-        policy={dataPolicy}
-        visible={dataVisible}
-        onClose={() => setDataVisible(false)}
-      />
+      <RetentionTableDataSheet policy={dataPolicy} visible={dataVisible} onClose={() => setDataVisible(false)} />
     </div>
   );
 }

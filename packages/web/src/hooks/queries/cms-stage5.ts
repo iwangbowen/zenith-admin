@@ -40,18 +40,26 @@ export function useRunCmsDistributionRule() {
 }
 
 export function useCmsDistributionRunList(params: CmsDistributionRunListParams, enabled = true) {
-  return useApiQuery(cmsDistributionContract.runs, { query: params }, {
-    enabled,
-    placeholderData: keepPreviousData,
-    refetchInterval: (query) =>
-      query.state.data?.list.some((run) => ACTIVE_TASK_STATUSES.includes(run.status)) ? 3000 : false,
-  });
+  return useApiQuery(
+    cmsDistributionContract.runs,
+    { query: params },
+    {
+      enabled,
+      placeholderData: keepPreviousData,
+      refetchInterval: (query) =>
+        query.state.data?.list.some((run) => ACTIVE_TASK_STATUSES.includes(run.status)) ? 3000 : false,
+    },
+  );
 }
 
 export function useCmsDistributionRunDetail(id: number | undefined, enabled = true) {
-  return useApiQuery(cmsDistributionContract.runDetail, { params: { id: id ?? 0 } }, {
-    enabled: enabled && id !== undefined,
-    refetchInterval: (query) =>
-      query.state.data && ACTIVE_TASK_STATUSES.includes(query.state.data.run.status) ? 3000 : false,
-  });
+  return useApiQuery(
+    cmsDistributionContract.runDetail,
+    { params: { id: id ?? 0 } },
+    {
+      enabled: enabled && id !== undefined,
+      refetchInterval: (query) =>
+        query.state.data && ACTIVE_TASK_STATUSES.includes(query.state.data.run.status) ? 3000 : false,
+    },
+  );
 }

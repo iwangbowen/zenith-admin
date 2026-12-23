@@ -9,7 +9,8 @@ export const aiEvalKeys = {
   all: [resourceKeyOf(aiEvalContract.basePath)] as const,
   datasets: contractKey(aiEvalContract.list),
   items: (datasetId: string | null) => contractKey(aiEvalContract.items, { params: { id: datasetId ?? '' } }),
-  experiments: (datasetId: string | null) => contractKey(aiEvalContract.experiments, { params: { id: datasetId ?? '' } }),
+  experiments: (datasetId: string | null) =>
+    contractKey(aiEvalContract.experiments, { params: { id: datasetId ?? '' } }),
   experimentDetail: (datasetId: string | null, experimentId: string | null) =>
     contractKey(aiEvalContract.experimentDetail, { params: { id: datasetId ?? '', experimentId: experimentId ?? '' } }),
 };
@@ -50,17 +51,30 @@ export function useRunAiExperiment() {
   return useApiMutation(aiEvalContract.runExperiment, { invalidate: invalidateAiEval });
 }
 
-type ExperimentsRefetchInterval = UseQueryOptions<AiEvalExperiment[], Error, AiEvalExperiment[], readonly unknown[]>['refetchInterval'];
+type ExperimentsRefetchInterval = UseQueryOptions<
+  AiEvalExperiment[],
+  Error,
+  AiEvalExperiment[],
+  readonly unknown[]
+>['refetchInterval'];
 
 export function useAiEvalExperiments(datasetId: string | null, refetchInterval?: ExperimentsRefetchInterval) {
-  return useApiQuery(aiEvalContract.experiments, { params: { id: datasetId ?? '' } }, {
-    enabled: datasetId !== null,
-    refetchInterval,
-  });
+  return useApiQuery(
+    aiEvalContract.experiments,
+    { params: { id: datasetId ?? '' } },
+    {
+      enabled: datasetId !== null,
+      refetchInterval,
+    },
+  );
 }
 
 export function useAiEvalExperimentDetail(datasetId: string | null, experimentId: string | null) {
-  return useApiQuery(aiEvalContract.experimentDetail, { params: { id: datasetId ?? '', experimentId: experimentId ?? '' } }, {
-    enabled: datasetId !== null && experimentId !== null,
-  });
+  return useApiQuery(
+    aiEvalContract.experimentDetail,
+    { params: { id: datasetId ?? '', experimentId: experimentId ?? '' } },
+    {
+      enabled: datasetId !== null && experimentId !== null,
+    },
+  );
 }

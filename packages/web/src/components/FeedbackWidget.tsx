@@ -7,8 +7,9 @@ import type { UserFeedbackCategory } from '@zenith/shared/platform';
 import { USER_FEEDBACK_CATEGORY_LABELS } from '@zenith/shared/platform';
 import { emptyIllustration } from '@/components/EmptyIllustration';
 
-const CATEGORY_OPTIONS: Array<{ value: UserFeedbackCategory; label: string }> =
-  (Object.keys(USER_FEEDBACK_CATEGORY_LABELS) as UserFeedbackCategory[]).map((value) => ({ value, label: USER_FEEDBACK_CATEGORY_LABELS[value] }));
+const CATEGORY_OPTIONS: Array<{ value: UserFeedbackCategory; label: string }> = (
+  Object.keys(USER_FEEDBACK_CATEGORY_LABELS) as UserFeedbackCategory[]
+).map((value) => ({ value, label: USER_FEEDBACK_CATEGORY_LABELS[value] }));
 
 interface FeedbackWidgetProps {
   visible: boolean;
@@ -65,13 +66,7 @@ export function FeedbackWidget({ visible, onClose }: FeedbackWidgetProps) {
 
   const renderContent = useCallback(() => {
     if (showThanks) {
-      return (
-        <Empty
-          {...emptyIllustration('Success', 120)}
-          description="感谢您的反馈"
-          style={{ padding: 24 }}
-        />
-      );
+      return <Empty {...emptyIllustration('Success', 120)} description="感谢您的反馈" style={{ padding: 24 }} />;
     }
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -86,7 +81,9 @@ export function FeedbackWidget({ visible, onClose }: FeedbackWidgetProps) {
           onChange={(e) => setCategory(e.target.value as UserFeedbackCategory)}
         >
           {CATEGORY_OPTIONS.map((o) => (
-            <Radio key={o.value} value={o.value}>{o.label}</Radio>
+            <Radio key={o.value} value={o.value}>
+              {o.label}
+            </Radio>
           ))}
         </RadioGroup>
         <TextArea

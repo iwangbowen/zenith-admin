@@ -34,7 +34,6 @@ export function withCmsPublishArtifactTracking<T>(
   return Promise.resolve(tracker.run(context, fn));
 }
 
-
 function artifactUrl(origin: string | null | undefined, publicPath: string): string | null {
   if (!origin) return null;
   const suffix = publicPath ? `/${publicPath}` : '/';
@@ -53,48 +52,48 @@ export async function recordCmsPublishArtifact(input: {
   // Directory routes are written to `<dir>/index.html` on disk. Store the
   // same canonical key in the artifact table so freshness checks cannot miss
   // a failed or stale directory build.
-  const relPath = normalizedPath.endsWith('/')
-    ? `${normalizedPath}index.html`
-    : normalizedPath || 'index.html';
-  const bytes = input.content == null
-    ? null
-    : Buffer.isBuffer(input.content) ? input.content : Buffer.from(input.content, 'utf8');
+  const relPath = normalizedPath.endsWith('/') ? `${normalizedPath}index.html` : normalizedPath || 'index.html';
+  const bytes =
+    input.content == null ? null : Buffer.isBuffer(input.content) ? input.content : Buffer.from(input.content, 'utf8');
   const size = bytes?.length ?? null;
   const checksum = bytes ? createHash('sha256').update(bytes).digest('hex') : null;
   const now = dayjs().toDate();
-  await db.insert(cmsPublishArtifacts).values({
-    taskId: context.taskId,
-    siteId: context.siteId,
-    targetType: context.targetType,
-    contentId: context.contentId ?? null,
-    channelId: context.channelId ?? null,
-    pageId: context.pageId ?? null,
-    themeCode: context.themeCode ?? null,
-    path: relPath,
-    url: artifactUrl(context.origin, relPath),
-    checksum,
-    size,
-    publicRevision: context.publicRevision,
-    status: input.status,
-    error: input.error?.slice(0, 2000) ?? null,
-    generatedAt: input.status === 'generated' ? now : null,
-  }).onConflictDoUpdate({
-    target: [cmsPublishArtifacts.taskId, cmsPublishArtifacts.path],
-    set: {
-      contentId: sql`excluded.content_id`,
-      channelId: sql`excluded.channel_id`,
-      pageId: sql`excluded.page_id`,
-      themeCode: sql`excluded.theme_code`,
-      url: sql`excluded.url`,
-      checksum: sql`excluded.checksum`,
-      size: sql`excluded.size`,
-      publicRevision: sql`excluded.public_revision`,
-      status: sql`excluded.status`,
-      error: sql`excluded.error`,
-      generatedAt: sql`excluded.generated_at`,
-      updatedAt: now,
-    },
-  });
+  await db
+    .insert(cmsPublishArtifacts)
+    .values({
+      taskId: context.taskId,
+      siteId: context.siteId,
+      targetType: context.targetType,
+      contentId: context.contentId ?? null,
+      channelId: context.channelId ?? null,
+      pageId: context.pageId ?? null,
+      themeCode: context.themeCode ?? null,
+      path: relPath,
+      url: artifactUrl(context.origin, relPath),
+      checksum,
+      size,
+      publicRevision: context.publicRevision,
+      status: input.status,
+      error: input.error?.slice(0, 2000) ?? null,
+      generatedAt: input.status === 'generated' ? now : null,
+    })
+    .onConflictDoUpdate({
+      target: [cmsPublishArtifacts.taskId, cmsPublishArtifacts.path],
+      set: {
+        contentId: sql`excluded.content_id`,
+        channelId: sql`excluded.channel_id`,
+        pageId: sql`excluded.page_id`,
+        themeCode: sql`excluded.theme_code`,
+        url: sql`excluded.url`,
+        checksum: sql`excluded.checksum`,
+        size: sql`excluded.size`,
+        publicRevision: sql`excluded.public_revision`,
+        status: sql`excluded.status`,
+        error: sql`excluded.error`,
+        generatedAt: sql`excluded.generated_at`,
+        updatedAt: now,
+      },
+    });
   await context.onArtifact?.({
     path: relPath,
     status: input.status,

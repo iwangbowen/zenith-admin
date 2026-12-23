@@ -77,13 +77,17 @@ export const workflowTriggerExecutionsHandlers = [
     if (query.status) list = list.filter((item) => item.status === query.status);
     if (query.sortBy === 'createdAt' || query.sortBy === 'durationMs') {
       const direction = query.sortOrder === 'asc' ? 1 : -1;
-      const value = (item: (typeof list)[number]) => query.sortBy === 'durationMs' ? item.durationMs : item.createdAt;
+      const value = (item: (typeof list)[number]) => (query.sortBy === 'durationMs' ? item.durationMs : item.createdAt);
       list.sort((a, b) => {
         const [va, vb] = [value(a), value(b)];
         if (va == null && vb == null) return b.id - a.id;
         if (va == null) return 1;
         if (vb == null) return -1;
-        return direction * (typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb))) || b.id - a.id;
+        return (
+          direction *
+            (typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb))) ||
+          b.id - a.id
+        );
       });
     } else {
       list.sort((a, b) => b.id - a.id);

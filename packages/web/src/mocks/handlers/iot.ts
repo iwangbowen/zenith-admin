@@ -4,13 +4,35 @@ import dayjs from 'dayjs';
 import { recordMockIotEvent } from '@/mocks/data/entity-watch-events';
 import { percentOf } from '@zenith/shared/core';
 import type {
-  IotAlarmRule, IotAutomation, IotDevice, IotDeviceShadow, IotFirmware, IotForwardRule,
-  IotMaintenanceWindow, IotOtaTask, IotProduct, IotProductEvent, IotProductProperty, IotProductService, IotSchedule,
+  IotAlarmRule,
+  IotAutomation,
+  IotDevice,
+  IotDeviceShadow,
+  IotFirmware,
+  IotForwardRule,
+  IotMaintenanceWindow,
+  IotOtaTask,
+  IotProduct,
+  IotProductEvent,
+  IotProductProperty,
+  IotProductService,
+  IotSchedule,
 } from '@zenith/shared/iot';
 import {
-  iotAlarmContract, iotAlarmRuleContract, iotAutomationContract, iotBatchContract, iotDashboardContract,
-  iotDeviceContract, iotDeviceGroupContract, iotFirmwareContract, iotForwardRuleContract, iotMaintenanceWindowContract,
-  iotOtaTaskContract, iotProductContract, iotScheduleContract, iotWhitelistContract,
+  iotAlarmContract,
+  iotAlarmRuleContract,
+  iotAutomationContract,
+  iotBatchContract,
+  iotDashboardContract,
+  iotDeviceContract,
+  iotDeviceGroupContract,
+  iotFirmwareContract,
+  iotForwardRuleContract,
+  iotMaintenanceWindowContract,
+  iotOtaTaskContract,
+  iotProductContract,
+  iotScheduleContract,
+  iotWhitelistContract,
 } from '@zenith/shared/iot';
 import type { AsyncTask } from '@zenith/shared/tasks';
 import { mock } from '@/mocks/utils/contract';
@@ -59,7 +81,13 @@ import {
 } from '../data/iot';
 import { mockDateTime } from '../utils/date';
 import { filterByKeyword } from '@/mocks/utils/filter';
-import { abortMockUploadSession, completeMockUploadSession, initMockUploadSession, mockUploadSessionStatus, receiveMockUploadChunk } from '@/mocks/utils/upload-sessions';
+import {
+  abortMockUploadSession,
+  completeMockUploadSession,
+  initMockUploadSession,
+  mockUploadSessionStatus,
+  receiveMockUploadChunk,
+} from '@/mocks/utils/upload-sessions';
 import { randomHex } from '@/mocks/utils/random';
 import { mockResource } from '@/mocks/utils/resource';
 
@@ -77,8 +105,14 @@ function getShadow(deviceId: number): IotDeviceShadow {
   let shadow = mockIotShadows.get(deviceId);
   if (!shadow) {
     shadow = {
-      deviceId, reported: {}, reportedAt: null, desired: {}, desiredVersion: 0,
-      desiredAt: null, online: false, updatedAt: mockDateTime(),
+      deviceId,
+      reported: {},
+      reportedAt: null,
+      desired: {},
+      desiredVersion: 0,
+      desiredAt: null,
+      online: false,
+      updatedAt: mockDateTime(),
     };
     mockIotShadows.set(deviceId, shadow);
   }
@@ -99,11 +133,31 @@ function resolveBatchTargets(deviceIds: number[] | undefined, groupId: number | 
 function completedBatchTask(taskType: string, title: string, deviceCount: number): AsyncTask {
   const now = mockDateTime();
   return {
-    id: Date.now(), taskType, title, module: 'IoT 设备', status: 'success', payload: {},
-    totalCount: deviceCount, processedCount: deviceCount, failedCount: 0, progressNote: null, result: null,
-    errorMessage: null, cancelRequested: false, attempts: 1, maxAttempts: 1, retryDelayMs: 5000, nextRunAt: null,
-    createdBy: 1, createdByName: 'admin', tenantId: null, correlationId: null,
-    startedAt: now, completedAt: now, createdAt: now, updatedAt: now,
+    id: Date.now(),
+    taskType,
+    title,
+    module: 'IoT 设备',
+    status: 'success',
+    payload: {},
+    totalCount: deviceCount,
+    processedCount: deviceCount,
+    failedCount: 0,
+    progressNote: null,
+    result: null,
+    errorMessage: null,
+    cancelRequested: false,
+    attempts: 1,
+    maxAttempts: 1,
+    retryDelayMs: 5000,
+    nextRunAt: null,
+    createdBy: 1,
+    createdByName: 'admin',
+    tenantId: null,
+    correlationId: null,
+    startedAt: now,
+    completedAt: now,
+    createdAt: now,
+    updatedAt: now,
   };
 }
 
@@ -118,13 +172,17 @@ function thingModelOf(productId: number) {
 export const iotHandlers = [
   mock(iotFirmwareContract.detail, ({ params, request, ok }) => {
     const session = currentMockSession(request);
-    if (!session || session.viewingTenantId != null || !isMockPlatformAdmin(session.user)) return notFound('固件不存在', { status: 404 });
+    if (!session || session.viewingTenantId != null || !isMockPlatformAdmin(session.user))
+      return notFound('固件不存在', { status: 404 });
     const row = mockIotFirmwares.find((item) => item.id === params.id);
-    return row ? ok({ ...row, taskCount: mockIotOtaTasks.filter((task) => task.firmwareId === row.id).length }) : notFound('固件不存在', { status: 404 });
+    return row
+      ? ok({ ...row, taskCount: mockIotOtaTasks.filter((task) => task.firmwareId === row.id).length })
+      : notFound('固件不存在', { status: 404 });
   }),
   mock(iotOtaTaskContract.deviceDetail, ({ params, request, ok }) => {
     const session = currentMockSession(request);
-    if (!session || session.viewingTenantId != null || !isMockPlatformAdmin(session.user)) return notFound('升级结果不存在', { status: 404 });
+    if (!session || session.viewingTenantId != null || !isMockPlatformAdmin(session.user))
+      return notFound('升级结果不存在', { status: 404 });
     const row = mockIotOtaTaskDevices.find((item) => item.id === params.id);
     return row ? ok(row) : notFound('升级结果不存在', { status: 404 });
   }),
@@ -147,7 +205,7 @@ export const iotHandlers = [
       const at = new Date(now - (6 - i) * 86_400_000);
       return {
         date: `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}`,
-        warning: i === 6 ? 1 : (i % 3 === 0 ? 1 : 0),
+        warning: i === 6 ? 1 : i % 3 === 0 ? 1 : 0,
         critical: i === 6 ? firing.filter((a) => a.level === 'critical').length : 0,
       };
     });
@@ -169,10 +227,13 @@ export const iotHandlers = [
         value: mockIotDevices.filter((d) => d.productId === p.id).length,
       })),
       recentAlarms: [...mockIotAlarms].sort((a, b) => b.id - a.id).slice(0, 5),
-      recentEvents: [...mockIotDeviceEvents].sort((a, b) => b.id - a.id).slice(0, 8).map((e) => ({
-        ...e,
-        deviceName: mockIotDevices.find((d) => d.id === e.deviceId)?.name ?? null,
-      })),
+      recentEvents: [...mockIotDeviceEvents]
+        .sort((a, b) => b.id - a.id)
+        .slice(0, 8)
+        .map((e) => ({
+          ...e,
+          deviceName: mockIotDevices.find((d) => d.id === e.deviceId)?.name ?? null,
+        })),
     });
   }),
 
@@ -223,7 +284,11 @@ export const iotHandlers = [
     if (mockIotFirmwares.some((f) => f.productId === body.productId && f.version === body.version)) {
       return badRequest(`产品下已存在版本 ${body.version}`, { status: 400 });
     }
-    const session = initMockUploadSession(body, { productId: body.productId, version: body.version, releaseNotes: body.releaseNotes ?? null });
+    const session = initMockUploadSession(body, {
+      productId: body.productId,
+      version: body.version,
+      releaseNotes: body.releaseNotes ?? null,
+    });
     return session ? ok(session) : badRequest('文件过大：超过分片上传上限', { status: 400 });
   }),
   mock(iotFirmwareContract.uploadChunk, ({ body, ok }) => {
@@ -231,7 +296,9 @@ export const iotHandlers = [
     return result ? ok(result) : notFound('上传会话不存在', { status: 404 });
   }),
   mock(iotFirmwareContract.uploadComplete, ({ body, ok }) => {
-    const session = completeMockUploadSession<{ productId: number; version: string; releaseNotes: string | null }>(body.uploadId);
+    const session = completeMockUploadSession<{ productId: number; version: string; releaseNotes: string | null }>(
+      body.uploadId,
+    );
     if (!session) return notFound('上传会话不存在', { status: 404 });
     const product = mockIotProducts.find((p) => p.id === session.meta.productId);
     const now = mockDateTime();
@@ -262,12 +329,17 @@ export const iotHandlers = [
     return ok(null, '已中止');
   }),
   mock(iotFirmwareContract.update, ({ params, body, ok }) => {
-    const firmware = updateItem(mockIotFirmwares, params.id, body, { notFoundMessage: '固件不存在', now: mockDateTime, init: { status: 404 } });
+    const firmware = updateItem(mockIotFirmwares, params.id, body, {
+      notFoundMessage: '固件不存在',
+      now: mockDateTime,
+      init: { status: 404 },
+    });
     return ok(firmware, '更新成功');
   }),
   mock(iotFirmwareContract.remove, ({ params, ok }) => {
     requireItem(mockIotFirmwares, params.id, '固件不存在', { status: 404 });
-    if (mockIotOtaTasks.some((t) => t.firmwareId === params.id)) return badRequest('该固件存在升级任务，不可删除', { status: 400 });
+    if (mockIotOtaTasks.some((t) => t.firmwareId === params.id))
+      return badRequest('该固件存在升级任务，不可删除', { status: 400 });
     removeByIds(mockIotFirmwares, [params.id]);
     return ok(null, '删除成功');
   }),
@@ -286,9 +358,15 @@ export const iotHandlers = [
     if (body.allDevices) {
       for (const d of mockIotDevices.filter((d) => d.productId === firmware.productId)) ids.add(d.id);
     }
-    const eligible = mockIotDevices.filter((d) =>
-      ids.has(d.id) && d.productId === firmware.productId && d.status === 'enabled' && d.firmwareVersion !== firmware.version);
-    if (eligible.length === 0) return badRequest('没有可升级的目标设备（需属于该固件产品、启用且版本不同）', { status: 400 });
+    const eligible = mockIotDevices.filter(
+      (d) =>
+        ids.has(d.id) &&
+        d.productId === firmware.productId &&
+        d.status === 'enabled' &&
+        d.firmwareVersion !== firmware.version,
+    );
+    if (eligible.length === 0)
+      return badRequest('没有可升级的目标设备（需属于该固件产品、启用且版本不同）', { status: 400 });
     const now = mockDateTime();
     const batchSize = body.batchSize ?? null;
     const totalBatches = batchSize ? Math.ceil(eligible.length / batchSize) : 1;
@@ -348,8 +426,9 @@ export const iotHandlers = [
           const task = mockIotOtaTasks.find((t) => t.id === row.taskId);
           if (task) {
             task.succeededCount += 1;
-            const active = mockIotOtaTaskDevices.filter((d) =>
-              d.taskId === task.id && ['pending', 'notified', 'downloading', 'installing'].includes(d.status));
+            const active = mockIotOtaTaskDevices.filter(
+              (d) => d.taskId === task.id && ['pending', 'notified', 'downloading', 'installing'].includes(d.status),
+            );
             if (active.length === 0) task.status = 'completed';
             const device = mockIotDevices.find((d) => d.id === row.deviceId);
             if (device) device.firmwareVersion = task.firmwareVersion;
@@ -366,7 +445,9 @@ export const iotHandlers = [
     if (task.currentBatch >= task.totalBatches) return badRequest('所有批次均已放量', { status: 400 });
     task.currentBatch += 1;
     if (task.status === 'paused') task.status = 'running';
-    for (const d of mockIotOtaTaskDevices.filter((d) => d.taskId === task.id && d.batchIndex === task.currentBatch && d.status === 'pending')) {
+    for (const d of mockIotOtaTaskDevices.filter(
+      (d) => d.taskId === task.id && d.batchIndex === task.currentBatch && d.status === 'pending',
+    )) {
       d.status = 'notified';
       d.notifiedAt = mockDateTime();
     }
@@ -380,7 +461,8 @@ export const iotHandlers = [
   }),
   mock(iotOtaTaskContract.cancel, ({ params, ok }) => {
     const task = requireItem(mockIotOtaTasks, params.id, '升级任务不存在', { status: 404 });
-    if (task.status !== 'running' && task.status !== 'paused') return badRequest('任务已结束，无法取消', { status: 400 });
+    if (task.status !== 'running' && task.status !== 'paused')
+      return badRequest('任务已结束，无法取消', { status: 400 });
     task.status = 'cancelled';
     for (const d of mockIotOtaTaskDevices.filter((d) => d.taskId === task.id)) {
       if (['pending', 'notified', 'downloading', 'installing'].includes(d.status)) {
@@ -397,12 +479,20 @@ export const iotHandlers = [
 
   // ─── 产品 ────────────────────────────────────────────────────────────────────
   mock(iotProductContract.all, ({ ok }) =>
-    ok(mockIotProducts.filter((p) => p.status === 'enabled').map(productWithCounts))),
+    ok(mockIotProducts.filter((p) => p.status === 'enabled').map(productWithCounts)),
+  ),
   mock(iotProductContract.list, ({ query, ok, paginate }) => {
     let list = mockIotProducts.map(productWithCounts);
     if (query.keyword) list = filterByKeyword(list, query.keyword, [(p) => p.name, (p) => p.description]);
     if (query.status) list = list.filter((p) => p.status === query.status);
-    return ok(paginate(sortMockRows([...list].sort((a, b) => b.id - a.id), query)));
+    return ok(
+      paginate(
+        sortMockRows(
+          [...list].sort((a, b) => b.id - a.id),
+          query,
+        ),
+      ),
+    );
   }),
   mock(iotProductContract.create, ({ body, ok }) => {
     const now = mockDateTime();
@@ -440,25 +530,50 @@ export const iotHandlers = [
     }
     for (const p of body.properties) {
       mockIotProperties.push({
-        id: getNextIotModelItemId(), productId, identifier: p.identifier, name: p.name,
-        dataType: p.dataType, accessMode: p.accessMode, unit: p.unit ?? null,
-        minValue: p.minValue ?? null, maxValue: p.maxValue ?? null, enumOptions: p.enumOptions ?? null,
-        featured: p.featured, anomalyEnabled: p.anomalyEnabled, sort: p.sort, description: p.description ?? null,
-        createdAt: now, updatedAt: now,
+        id: getNextIotModelItemId(),
+        productId,
+        identifier: p.identifier,
+        name: p.name,
+        dataType: p.dataType,
+        accessMode: p.accessMode,
+        unit: p.unit ?? null,
+        minValue: p.minValue ?? null,
+        maxValue: p.maxValue ?? null,
+        enumOptions: p.enumOptions ?? null,
+        featured: p.featured,
+        anomalyEnabled: p.anomalyEnabled,
+        sort: p.sort,
+        description: p.description ?? null,
+        createdAt: now,
+        updatedAt: now,
       });
     }
     for (const s of body.services) {
       mockIotServices.push({
-        id: getNextIotModelItemId(), productId, identifier: s.identifier, name: s.name,
-        params: s.params, danger: s.danger, sort: s.sort,
-        description: s.description ?? null, createdAt: now, updatedAt: now,
+        id: getNextIotModelItemId(),
+        productId,
+        identifier: s.identifier,
+        name: s.name,
+        params: s.params,
+        danger: s.danger,
+        sort: s.sort,
+        description: s.description ?? null,
+        createdAt: now,
+        updatedAt: now,
       });
     }
     for (const e of body.events) {
       mockIotEvents.push({
-        id: getNextIotModelItemId(), productId, identifier: e.identifier, name: e.name,
-        level: e.level, params: e.params, sort: e.sort,
-        description: e.description ?? null, createdAt: now, updatedAt: now,
+        id: getNextIotModelItemId(),
+        productId,
+        identifier: e.identifier,
+        name: e.name,
+        level: e.level,
+        params: e.params,
+        sort: e.sort,
+        description: e.description ?? null,
+        createdAt: now,
+        updatedAt: now,
       });
     }
     return ok(thingModelOf(productId), '物模型已导入');
@@ -470,11 +585,22 @@ export const iotHandlers = [
     }
     const now = mockDateTime();
     const row: IotProductProperty = {
-      id: getNextIotModelItemId(), productId, identifier: body.identifier, name: body.name,
-      dataType: body.dataType, accessMode: body.accessMode, unit: body.unit ?? null,
-      minValue: body.minValue ?? null, maxValue: body.maxValue ?? null, enumOptions: body.enumOptions ?? null,
-      featured: body.featured, anomalyEnabled: body.anomalyEnabled, sort: body.sort, description: body.description ?? null,
-      createdAt: now, updatedAt: now,
+      id: getNextIotModelItemId(),
+      productId,
+      identifier: body.identifier,
+      name: body.name,
+      dataType: body.dataType,
+      accessMode: body.accessMode,
+      unit: body.unit ?? null,
+      minValue: body.minValue ?? null,
+      maxValue: body.maxValue ?? null,
+      enumOptions: body.enumOptions ?? null,
+      featured: body.featured,
+      anomalyEnabled: body.anomalyEnabled,
+      sort: body.sort,
+      description: body.description ?? null,
+      createdAt: now,
+      updatedAt: now,
     };
     mockIotProperties.push(row);
     return ok(row, '创建成功');
@@ -498,9 +624,16 @@ export const iotHandlers = [
     }
     const now = mockDateTime();
     const row: IotProductService = {
-      id: getNextIotModelItemId(), productId, identifier: body.identifier, name: body.name,
-      params: body.params, danger: body.danger, sort: body.sort,
-      description: body.description ?? null, createdAt: now, updatedAt: now,
+      id: getNextIotModelItemId(),
+      productId,
+      identifier: body.identifier,
+      name: body.name,
+      params: body.params,
+      danger: body.danger,
+      sort: body.sort,
+      description: body.description ?? null,
+      createdAt: now,
+      updatedAt: now,
     };
     mockIotServices.push(row);
     return ok(row, '创建成功');
@@ -524,9 +657,16 @@ export const iotHandlers = [
     }
     const now = mockDateTime();
     const row: IotProductEvent = {
-      id: getNextIotModelItemId(), productId, identifier: body.identifier, name: body.name,
-      level: body.level, params: body.params, sort: body.sort,
-      description: body.description ?? null, createdAt: now, updatedAt: now,
+      id: getNextIotModelItemId(),
+      productId,
+      identifier: body.identifier,
+      name: body.name,
+      level: body.level,
+      params: body.params,
+      sort: body.sort,
+      description: body.description ?? null,
+      createdAt: now,
+      updatedAt: now,
     };
     mockIotEvents.push(row);
     return ok(row, '创建成功');
@@ -550,19 +690,25 @@ export const iotHandlers = [
     return ok(productWithCounts(product));
   }),
   mock(iotProductContract.update, ({ params, body, ok }) => {
-    const product = updateItem(mockIotProducts, params.id, body, { notFoundMessage: '产品不存在', now: mockDateTime, init: { status: 404 } });
+    const product = updateItem(mockIotProducts, params.id, body, {
+      notFoundMessage: '产品不存在',
+      now: mockDateTime,
+      init: { status: 404 },
+    });
     return ok(productWithCounts(product), '更新成功');
   }),
   mock(iotProductContract.remove, ({ params, ok }) => {
     const product = requireItem(mockIotProducts, params.id, '产品不存在', { status: 404 });
-    if (mockIotDevices.some((d) => d.productId === params.id)) return badRequest('产品下存在设备，无法删除', { status: 400 });
+    if (mockIotDevices.some((d) => d.productId === params.id))
+      return badRequest('产品下存在设备，无法删除', { status: 400 });
     mockIotProducts.splice(mockIotProducts.indexOf(product), 1);
     return ok(null, '删除成功');
   }),
 
   // ─── 设备分组 ────────────────────────────────────────────────────────────────
   mock(iotDeviceGroupContract.all, ({ ok }) =>
-    ok(mockIotGroups.map((g) => ({ ...g, deviceCount: g.deviceIds.length })))),
+    ok(mockIotGroups.map((g) => ({ ...g, deviceCount: g.deviceIds.length }))),
+  ),
   mock(iotDeviceGroupContract.list, ({ query, ok, paginate }) => {
     let list = mockIotGroups.map((g) => ({ ...g, deviceCount: g.deviceIds.length }));
     if (query.keyword) list = filterByKeyword(list, query.keyword, [(g) => g.name, (g) => g.description]);
@@ -571,7 +717,15 @@ export const iotHandlers = [
   ...mockResource(iotDeviceGroupContract, {
     store: mockIotGroups,
     notFound: '设备分组不存在',
-    create: (body, id, now) => ({ id, name: body.name, description: body.description ?? null, deviceCount: body.deviceIds.length, deviceIds: body.deviceIds, createdAt: now, updatedAt: now }),
+    create: (body, id, now) => ({
+      id,
+      name: body.name,
+      description: body.description ?? null,
+      deviceCount: body.deviceIds.length,
+      deviceIds: body.deviceIds,
+      createdAt: now,
+      updatedAt: now,
+    }),
     exclude: ['list', 'detail', 'update'],
   }),
   mock(iotDeviceGroupContract.detail, ({ params, ok }) => {
@@ -593,9 +747,18 @@ export const iotHandlers = [
       const device = mockIotDevices.find((d) => d.id === deviceId);
       if (!device || device.status !== 'enabled') continue;
       mockIotCommands.push({
-        id: getNextIotCommandId(), deviceId, service: body.service, params: body.params ?? null,
-        status: device.online ? 'delivered' : 'pending', expireAt: now,
-        sentAt: device.online ? now : null, ackedAt: null, response: null, errorMsg: null, createdBy: 1, createdAt: now,
+        id: getNextIotCommandId(),
+        deviceId,
+        service: body.service,
+        params: body.params ?? null,
+        status: device.online ? 'delivered' : 'pending',
+        expireAt: now,
+        sentAt: device.online ? now : null,
+        ackedAt: null,
+        response: null,
+        errorMsg: null,
+        createdBy: 1,
+        createdAt: now,
       });
     }
     return ok(
@@ -672,10 +835,17 @@ export const iotHandlers = [
   }),
 
   // ─── 告警记录 ────────────────────────────────────────────────────────────────
-  mock(iotAlarmContract.detail, ({ params, ok }) => ok(requireItem(mockIotAlarms, params.id, '告警不存在', { status: 404 }))),
+  mock(iotAlarmContract.detail, ({ params, ok }) =>
+    ok(requireItem(mockIotAlarms, params.id, '告警不存在', { status: 404 })),
+  ),
   mock(iotAlarmContract.list, ({ query, ok, paginate }) => {
     let list = [...mockIotAlarms];
-    list = filterByKeyword(list, query.keyword, [(a) => a.ruleName, (a) => a.message, (a) => a.deviceName, (a) => a.deviceSn]);
+    list = filterByKeyword(list, query.keyword, [
+      (a) => a.ruleName,
+      (a) => a.message,
+      (a) => a.deviceName,
+      (a) => a.deviceSn,
+    ]);
     if (query.status) list = list.filter((a) => a.status === query.status);
     if (query.level) list = list.filter((a) => a.level === query.level);
     if (query.ruleType) list = list.filter((a) => a.ruleType === query.ruleType);
@@ -684,7 +854,12 @@ export const iotHandlers = [
     if (sortBy === 'level') {
       const rank: Record<string, number> = { warning: 0, critical: 1 };
       const direction = query.sortOrder === 'asc' ? 1 : -1;
-      list.sort((a, b) => direction * ((rank[a.level] ?? 2) - (rank[b.level] ?? 2)) || b.firedAt.localeCompare(a.firedAt) || b.id - a.id);
+      list.sort(
+        (a, b) =>
+          direction * ((rank[a.level] ?? 2) - (rank[b.level] ?? 2)) ||
+          b.firedAt.localeCompare(a.firedAt) ||
+          b.id - a.id,
+      );
     } else if (sortBy === 'firedAt' || sortBy === 'resolvedAt') {
       const direction = query.sortOrder === 'asc' ? 1 : -1;
       list.sort((a, b) => {
@@ -1005,12 +1180,20 @@ export const iotHandlers = [
     if (query.groupId) list = list.filter((d) => d.groupIds.includes(query.groupId!));
     if (query.nodeType) list = list.filter((d) => d.nodeType === query.nodeType);
     if (query.gatewayId) list = list.filter((d) => d.gatewayId === query.gatewayId);
-    return ok(paginate(sortMockRows(list.sort((a, b) => b.id - a.id), query)));
+    return ok(
+      paginate(
+        sortMockRows(
+          list.sort((a, b) => b.id - a.id),
+          query,
+        ),
+      ),
+    );
   }),
 
   // ─── 设备子资源 ──────────────────────────────────────────────────────────────
   mock(iotDeviceContract.telemetryAgg, ({ params, query, ok }) =>
-    ok(buildMockTelemetryAgg(params.id, query.property, query.days ?? 7))),
+    ok(buildMockTelemetryAgg(params.id, query.property, query.days ?? 7)),
+  ),
   mock(iotDeviceContract.telemetry, ({ params, query, ok }) => ok(buildMockTelemetry(params.id, query.days ?? 1))),
   mock(iotDeviceContract.clearTelemetry, ({ params, ok }) => {
     const shadow = getShadow(params.id);
@@ -1062,7 +1245,11 @@ export const iotHandlers = [
     return ok({
       gateway: { id: gateway.id, sn: gateway.sn, name: gateway.name, online: gateway.online },
       children: children.map((c) => ({
-        id: c.id, sn: c.sn, name: c.name, status: c.status, online: c.online,
+        id: c.id,
+        sn: c.sn,
+        name: c.name,
+        status: c.status,
+        online: c.online,
         firingAlarmCount: mockIotAlarms.filter((a) => a.deviceId === c.id && a.status === 'firing').length,
         lastSeenAt: c.lastSeenAt,
       })),
@@ -1177,8 +1364,16 @@ export const iotHandlers = [
 ];
 
 function recordAlarmEvent(alarm: (typeof mockIotAlarms)[number]) {
-  recordMockIotEvent({ id: `iot-alarm:${alarm.id}:${alarm.status}`, eventType: `iot.alarm.${alarm.status === 'firing' ? 'triggered' : alarm.status}`,
-    occurredAt: dayjs().toISOString(), sourceRef: { type: 'iot.alarm', key: String(alarm.id) },
-    subjectRefs: [{ type: 'iot.alarm', key: String(alarm.id), role: 'primary' }, { type: 'iot.device', key: String(alarm.deviceId), role: 'related' }],
-    visibility: 'restricted', payload: { status: alarm.status, level: alarm.level, ruleName: alarm.ruleName } });
+  recordMockIotEvent({
+    id: `iot-alarm:${alarm.id}:${alarm.status}`,
+    eventType: `iot.alarm.${alarm.status === 'firing' ? 'triggered' : alarm.status}`,
+    occurredAt: dayjs().toISOString(),
+    sourceRef: { type: 'iot.alarm', key: String(alarm.id) },
+    subjectRefs: [
+      { type: 'iot.alarm', key: String(alarm.id), role: 'primary' },
+      { type: 'iot.device', key: String(alarm.deviceId), role: 'related' },
+    ],
+    visibility: 'restricted',
+    payload: { status: alarm.status, level: alarm.level, ruleName: alarm.ruleName },
+  });
 }

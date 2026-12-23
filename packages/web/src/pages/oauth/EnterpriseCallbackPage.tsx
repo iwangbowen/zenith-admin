@@ -46,12 +46,23 @@ export default function EnterpriseCallbackPage() {
         const text = (err instanceof ApiError && err.message) || '企业登录失败';
         setMessage(text);
         if (err instanceof ApiError) Toast.error(text);
-        setTimeout(() => { void navigate({ to: '/login', replace: true }).catch(() => {}); }, 2000);
+        setTimeout(() => {
+          void navigate({ to: '/login', replace: true }).catch(() => {});
+        }, 2000);
       });
   }, [code, navigate, samlTicket, state]);
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100vh', gap: 16 }}>
+    <div
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        justifyContent: 'center',
+        height: '100vh',
+        gap: 16,
+      }}
+    >
       <Spin size="large" />
       <span>{message}</span>
     </div>

@@ -3,7 +3,13 @@ import crypto from 'node:crypto';
 import { eq, and } from 'drizzle-orm';
 import { db } from '../../db';
 import { oauthConfigs, users, userOauthAccounts, type UserRow } from '../../db/schema';
-import { getOAuthProvider, isProviderConfigured, listConfiguredProviders, type OAuthTokenResult, type OAuthUserInfo } from '../../lib/oauth';
+import {
+  getOAuthProvider,
+  isProviderConfigured,
+  listConfiguredProviders,
+  type OAuthTokenResult,
+  type OAuthUserInfo,
+} from '../../lib/oauth';
 import { HTTPException } from 'hono/http-exception';
 import { currentUser } from '../../lib/context';
 import redis from '../../lib/redis';
@@ -36,7 +42,8 @@ export function isValidOAuthProvider(p: string | undefined): p is OAuthProviderT
 
 export async function ensureProviderUsable(provider: string): Promise<OAuthProviderType> {
   if (!isValidOAuthProvider(provider)) throw new HTTPException(400, { message: '不支持的 OAuth 提供方' });
-  if (!(await isProviderConfigured(provider))) throw new HTTPException(400, { message: '该 OAuth 提供方尚未配置，请联系管理员' });
+  if (!(await isProviderConfigured(provider)))
+    throw new HTTPException(400, { message: '该 OAuth 提供方尚未配置，请联系管理员' });
   return provider;
 }
 
@@ -65,7 +72,12 @@ export async function listOAuthAccounts() {
 
 async function issueOAuthState(payload: Omit<OAuthStatePayload, 'createdAt'>): Promise<string> {
   const state = crypto.randomBytes(24).toString('base64url');
-  await redis.set(`${OAUTH_STATE_PREFIX}${state}`, JSON.stringify({ ...payload, createdAt: Date.now() } satisfies OAuthStatePayload), 'EX', OAUTH_STATE_TTL_SECONDS);
+  await redis.set(
+    `${OAUTH_STATE_PREFIX}${state}`,
+    JSON.stringify({ ...payload, createdAt: Date.now() } satisfies OAuthStatePayload),
+    'EX',
+    OAUTH_STATE_TTL_SECONDS,
+  );
   return state;
 }
 
@@ -73,7 +85,10 @@ async function issueOAuthState(payload: Omit<OAuthStatePayload, 'createdAt'>): P
  * 消费 state：必须存在（未过期 / 未使用）、provider 与意图匹配；bind 还要求发起者就是当前用户。
  * 取到即删除，同一个 state 不能被重放。
  */
-async function consumeOAuthState(state: string, expected: { provider: OAuthProviderType; intent: OAuthIntent; userId?: number }): Promise<void> {
+async function consumeOAuthState(
+  state: string,
+  expected: { provider: OAuthProviderType; intent: OAuthIntent; userId?: number },
+): Promise<void> {
   const key = `${OAUTH_STATE_PREFIX}${state}`;
   const raw = await redis.get(key);
   if (raw) await redis.del(key);
@@ -141,7 +156,11 @@ function accountValues(p: OAuthProviderType, userId: number, userInfo: OAuthUser
  */
 async function findAutoLinkableUser(p: OAuthProviderType, userInfo: OAuthUserInfo): Promise<UserRow | null> {
   if (!userInfo.email || !userInfo.emailVerified) return null;
-  const [cfg] = await db.select({ autoLinkByEmail: oauthConfigs.autoLinkByEmail }).from(oauthConfigs).where(eq(oauthConfigs.provider, p)).limit(1);
+  const [cfg] = await db
+    .select({ autoLinkByEmail: oauthConfigs.autoLinkByEmail })
+    .from(oauthConfigs)
+    .where(eq(oauthConfigs.provider, p))
+    .limit(1);
   if (!cfg?.autoLinkByEmail) return null;
   const matches = await db.select().from(users).where(eq(users.email, userInfo.email)).limit(2);
   if (matches.length !== 1) return null;

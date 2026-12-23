@@ -34,7 +34,8 @@ export function ImportPreferencesModal({
     >
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         <Typography.Text type="secondary" size="small">
-          粘贴通过「复制偏好」复制或「导出配置文件」下载的 JSON 配置。未知字段、非法值与系统管理项会被跳过，导入后立即生效并同步到服务器。
+          粘贴通过「复制偏好」复制或「导出配置文件」下载的 JSON
+          配置。未知字段、非法值与系统管理项会被跳过，导入后立即生效并同步到服务器。
         </Typography.Text>
         <TextArea
           rows={10}
@@ -114,7 +115,11 @@ export function LockPasswordModal({
           onChange={(v) => setConfirmLockPassword(v)}
           onKeyDown={(e) => {
             if (e.key === 'Enter') {
-              (e.currentTarget.closest('.semi-modal')?.querySelector('.semi-button-primary') as HTMLButtonElement | null)?.click();
+              (
+                e.currentTarget
+                  .closest('.semi-modal')
+                  ?.querySelector('.semi-button-primary') as HTMLButtonElement | null
+              )?.click();
             }
           }}
         />
@@ -145,9 +150,7 @@ export function MessageDetailModal({
           <div style={{ marginBottom: 12, color: 'var(--semi-color-text-3)', fontSize: 12 }}>
             {selectedMessage.senderName ?? '系统'} · <DateTimeText value={selectedMessage.createdAt} />
           </div>
-          <div style={{ lineHeight: 1.7, whiteSpace: 'pre-wrap' }}>
-            {selectedMessage.content}
-          </div>
+          <div style={{ lineHeight: 1.7, whiteSpace: 'pre-wrap' }}>{selectedMessage.content}</div>
         </div>
       )}
     </AppModal>

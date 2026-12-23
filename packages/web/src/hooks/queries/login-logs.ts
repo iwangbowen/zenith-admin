@@ -20,10 +20,14 @@ export function useLoginLogList(params: LoginLogListParams, enabled = true) {
 }
 
 export function useLoginLogStats(params: LoginLogStatsParams) {
-  return useApiQuery(loginLogContract.stats, { query: params }, {
-    // 切换统计周期时保留上一周期数据，由面板的 Spin 覆盖刷新，避免整屏回退骨架
-    placeholderData: keepPreviousData,
-  });
+  return useApiQuery(
+    loginLogContract.stats,
+    { query: params },
+    {
+      // 切换统计周期时保留上一周期数据，由面板的 Spin 覆盖刷新，避免整屏回退骨架
+      placeholderData: keepPreviousData,
+    },
+  );
 }
 
 /** 清理日志：列表与由日志聚合的统计面板都会变化，是本域全部两个查询 */

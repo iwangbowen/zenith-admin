@@ -1,4 +1,16 @@
-import { SideSheet, Tag, Descriptions, Divider, Table, Spin, Avatar, Typography, Button, Empty, Space } from '@douyinfe/semi-ui';
+import {
+  SideSheet,
+  Tag,
+  Descriptions,
+  Divider,
+  Table,
+  Spin,
+  Avatar,
+  Typography,
+  Button,
+  Empty,
+  Space,
+} from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { useNavigate, useRouter } from '@tanstack/react-router';
 import { AdminNavLink } from '@/layouts/admin/navigation';
@@ -21,33 +33,124 @@ interface Props {
 }
 
 const POINT_TX_COLORS: Record<string, 'green' | 'red' | 'blue' | 'orange'> = {
-  earn: 'green', redeem: 'red', expire: 'grey' as 'red', adjust: 'orange', refund: 'blue',
+  earn: 'green',
+  redeem: 'red',
+  expire: 'grey' as 'red',
+  adjust: 'orange',
+  refund: 'blue',
 };
 const WALLET_TX_COLORS: Record<string, 'green' | 'red' | 'blue' | 'orange'> = {
-  recharge: 'green', consume: 'red', refund: 'blue', adjust: 'orange',
+  recharge: 'green',
+  consume: 'red',
+  refund: 'blue',
+  adjust: 'orange',
 };
 
 const pointTxCols: ColumnProps<MemberPointTransaction>[] = [
-  { title: '类型', dataIndex: 'type', width: 100, render: (v: string) => <Tag size="small" color={POINT_TX_COLORS[v] ?? 'blue'}>{POINT_TX_TYPE_LABELS[v as keyof typeof POINT_TX_TYPE_LABELS]}</Tag> },
-  { title: '变动', dataIndex: 'amount', width: 80, align: 'right', render: (v: number) => <span style={{ color: v > 0 ? '#07c160' : '#fa5151', fontWeight: 600 }}>{v > 0 ? `+${v}` : v}</span> },
+  {
+    title: '类型',
+    dataIndex: 'type',
+    width: 100,
+    render: (v: string) => (
+      <Tag size="small" color={POINT_TX_COLORS[v] ?? 'blue'}>
+        {POINT_TX_TYPE_LABELS[v as keyof typeof POINT_TX_TYPE_LABELS]}
+      </Tag>
+    ),
+  },
+  {
+    title: '变动',
+    dataIndex: 'amount',
+    width: 80,
+    align: 'right',
+    render: (v: number) => (
+      <span style={{ color: v > 0 ? '#07c160' : '#fa5151', fontWeight: 600 }}>{v > 0 ? `+${v}` : v}</span>
+    ),
+  },
   { title: '余额', dataIndex: 'balanceAfter', width: 80, align: 'right' },
-  { title: '备注', dataIndex: 'remark', render: (v: string | null) => <Text type="tertiary" ellipsis={{ showTooltip: true }} style={{ maxWidth: 120 }}>{v ?? '—'}</Text> },
+  {
+    title: '备注',
+    dataIndex: 'remark',
+    render: (v: string | null) => (
+      <Text type="tertiary" ellipsis={{ showTooltip: true }} style={{ maxWidth: 120 }}>
+        {v ?? '—'}
+      </Text>
+    ),
+  },
   dateTimeColumn('时间', 'createdAt'),
 ];
 
 const walletTxCols: ColumnProps<MemberWalletTransaction>[] = [
-  { title: '类型', dataIndex: 'type', width: 80, render: (v: string) => <Tag size="small" color={WALLET_TX_COLORS[v] ?? 'blue'}>{WALLET_TX_TYPE_LABELS[v as keyof typeof WALLET_TX_TYPE_LABELS]}</Tag> },
-  { title: '变动(元)', dataIndex: 'amount', width: 90, align: 'right', render: (v: number) => <span style={{ color: v > 0 ? '#07c160' : '#fa5151', fontWeight: 600 }}>{v > 0 ? `+${(v / 100).toFixed(2)}` : (v / 100).toFixed(2)}</span> },
-  { title: '余额(元)', dataIndex: 'balanceAfter', width: 90, align: 'right', render: (v: number) => (v / 100).toFixed(2) },
-  { title: '备注', dataIndex: 'remark', render: (v: string | null) => <Text type="tertiary" ellipsis={{ showTooltip: true }} style={{ maxWidth: 120 }}>{v ?? '—'}</Text> },
+  {
+    title: '类型',
+    dataIndex: 'type',
+    width: 80,
+    render: (v: string) => (
+      <Tag size="small" color={WALLET_TX_COLORS[v] ?? 'blue'}>
+        {WALLET_TX_TYPE_LABELS[v as keyof typeof WALLET_TX_TYPE_LABELS]}
+      </Tag>
+    ),
+  },
+  {
+    title: '变动(元)',
+    dataIndex: 'amount',
+    width: 90,
+    align: 'right',
+    render: (v: number) => (
+      <span style={{ color: v > 0 ? '#07c160' : '#fa5151', fontWeight: 600 }}>
+        {v > 0 ? `+${(v / 100).toFixed(2)}` : (v / 100).toFixed(2)}
+      </span>
+    ),
+  },
+  {
+    title: '余额(元)',
+    dataIndex: 'balanceAfter',
+    width: 90,
+    align: 'right',
+    render: (v: number) => (v / 100).toFixed(2),
+  },
+  {
+    title: '备注',
+    dataIndex: 'remark',
+    render: (v: string | null) => (
+      <Text type="tertiary" ellipsis={{ showTooltip: true }} style={{ maxWidth: 120 }}>
+        {v ?? '—'}
+      </Text>
+    ),
+  },
   dateTimeColumn('时间', 'createdAt'),
 ];
 
 const loginLogCols: ColumnProps<MemberLoginLog>[] = [
-  { title: '状态', dataIndex: 'status', width: 80, render: (v: string) => <Tag size="small" color={v === 'success' ? 'green' : 'red'}>{v === 'success' ? '成功' : '失败'}</Tag> },
+  {
+    title: '状态',
+    dataIndex: 'status',
+    width: 80,
+    render: (v: string) => (
+      <Tag size="small" color={v === 'success' ? 'green' : 'red'}>
+        {v === 'success' ? '成功' : '失败'}
+      </Tag>
+    ),
+  },
   { title: 'IP', dataIndex: 'ip', width: 130, render: renderEllipsis },
-  { title: '地点', dataIndex: 'location', width: 120, render: (v: string | null) => <Text type="tertiary" ellipsis={{ showTooltip: true }} style={{ maxWidth: 110 }}>{v ?? '—'}</Text> },
-  { title: '浏览器', dataIndex: 'browser', render: (v: string | null) => <Text type="tertiary" ellipsis={{ showTooltip: true }} style={{ maxWidth: 110 }}>{v ?? '—'}</Text> },
+  {
+    title: '地点',
+    dataIndex: 'location',
+    width: 120,
+    render: (v: string | null) => (
+      <Text type="tertiary" ellipsis={{ showTooltip: true }} style={{ maxWidth: 110 }}>
+        {v ?? '—'}
+      </Text>
+    ),
+  },
+  {
+    title: '浏览器',
+    dataIndex: 'browser',
+    render: (v: string | null) => (
+      <Text type="tertiary" ellipsis={{ showTooltip: true }} style={{ maxWidth: 110 }}>
+        {v ?? '—'}
+      </Text>
+    ),
+  },
   dateTimeColumn('时间', 'createdAt'),
 ];
 
@@ -55,7 +158,7 @@ export function MemberDetailDrawer({ memberId, onClose }: Readonly<Props>) {
   const navigate = useNavigate();
   const router = useRouter();
   const { hasPermission } = usePermission();
-  const detailPath = memberId ? entityDetailRoute({ type: 'member.member', key: String(memberId) }) ?? '.' : '.';
+  const detailPath = memberId ? (entityDetailRoute({ type: 'member.member', key: String(memberId) }) ?? '.') : '.';
   const detailHref = router.buildLocation({ href: detailPath } as never).publicHref;
   const overviewQuery = useMemberOverview(memberId, !!memberId);
   const overview = overviewQuery.data ?? null;
@@ -71,16 +174,34 @@ export function MemberDetailDrawer({ memberId, onClose }: Readonly<Props>) {
   const sectionTitle = (label: string, path: string) => (
     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
       <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--semi-color-text-0)' }}>{label}</span>
-      <Typography.Text link size="small" onClick={() => goTo(path)}>查看全部</Typography.Text>
+      <Typography.Text link size="small" onClick={() => goTo(path)}>
+        查看全部
+      </Typography.Text>
     </div>
   );
 
   return (
     <SideSheet
-      title={m ? <Space wrap>
-        <span>会员详情 · {m.nickname}</span>
-        <Button size="small" theme="borderless" onClick={() => void copyTextWithToast(new URL(detailHref, window.location.href).href, { success: '会员档案链接已复制' })}>复制档案链接</Button>
-      </Space> : '会员详情'}
+      title={
+        m ? (
+          <Space wrap>
+            <span>会员详情 · {m.nickname}</span>
+            <Button
+              size="small"
+              theme="borderless"
+              onClick={() =>
+                void copyTextWithToast(new URL(detailHref, window.location.href).href, {
+                  success: '会员档案链接已复制',
+                })
+              }
+            >
+              复制档案链接
+            </Button>
+          </Space>
+        ) : (
+          '会员详情'
+        )
+      }
       visible={!!memberId}
       onCancel={onClose}
       width={680}
@@ -104,16 +225,28 @@ export function MemberDetailDrawer({ memberId, onClose }: Readonly<Props>) {
                 <Tag color={MEMBER_STATUS_COLORS[m?.status ?? 'inactive']} size="small">
                   {MEMBER_STATUS_LABELS[m?.status as keyof typeof MEMBER_STATUS_LABELS]}
                 </Tag>
-                {m?.levelName && <Tag color="amber" size="small">{m.levelName}</Tag>}
-                {m?.tags?.map((t) => <Tag key={t.id} size="small" color={(t.color || 'blue') as 'blue'}>{t.name}</Tag>)}
+                {m?.levelName && (
+                  <Tag color="amber" size="small">
+                    {m.levelName}
+                  </Tag>
+                )}
+                {m?.tags?.map((t) => (
+                  <Tag key={t.id} size="small" color={(t.color || 'blue') as 'blue'}>
+                    {t.name}
+                  </Tag>
+                ))}
                 {overview.mpFans.map((f) => (
-                  <Tag key={`fan-${f.id}`} size="small" color="lime">公众号粉丝 · {f.nickname || f.openid.slice(0, 8)}</Tag>
+                  <Tag key={`fan-${f.id}`} size="small" color="lime">
+                    公众号粉丝 · {f.nickname || f.openid.slice(0, 8)}
+                  </Tag>
                 ))}
               </div>
             </div>
 
             <div style={{ marginBottom: 20 }}>
-              <Divider align="left" style={{ margin: '12px 0 10px' }}>基本信息</Divider>
+              <Divider align="left" style={{ margin: '12px 0 10px' }}>
+                基本信息
+              </Divider>
               <Descriptions
                 layout="horizontal"
                 column={2}
@@ -121,13 +254,29 @@ export function MemberDetailDrawer({ memberId, onClose }: Readonly<Props>) {
                 data={[
                   { key: '用户名', value: m?.username ?? '—' },
                   { key: '手机', value: m?.phone ?? '—' },
-                  { key: '邮箱', value: <Text ellipsis={{ showTooltip: true }} style={{ maxWidth: '100%' }}>{m?.email ?? '—'}</Text> },
+                  {
+                    key: '邮箱',
+                    value: (
+                      <Text ellipsis={{ showTooltip: true }} style={{ maxWidth: '100%' }}>
+                        {m?.email ?? '—'}
+                      </Text>
+                    ),
+                  },
                   { key: '注册来源', value: m?.registerSource ?? '—' },
                   { key: '最后登录', value: m?.lastLoginAt ?? '—' },
                   { key: '成长值', value: `${m?.growthValue ?? 0}（经验 ${m?.experience ?? 0}）` },
-                  { key: '邀请人', value: overview.inviter
-                    ? <AdminNavLink to={entityDetailRoute({ type: 'member.member', key: String(overview.inviter.id) }) ?? '.'}>{overview.inviter.nickname} #{overview.inviter.id}</AdminNavLink>
-                    : '—' },
+                  {
+                    key: '邀请人',
+                    value: overview.inviter ? (
+                      <AdminNavLink
+                        to={entityDetailRoute({ type: 'member.member', key: String(overview.inviter.id) }) ?? '.'}
+                      >
+                        {overview.inviter.nickname} #{overview.inviter.id}
+                      </AdminNavLink>
+                    ) : (
+                      '—'
+                    ),
+                  },
                   { key: '邀请码', value: overview.inviteCode ?? '—' },
                   { key: '已邀请', value: `${overview.invitedCount} 人` },
                 ]}
@@ -136,15 +285,38 @@ export function MemberDetailDrawer({ memberId, onClose }: Readonly<Props>) {
 
             {/* 核心数据卡片：点击跳到对应管理页并按当前会员筛选 */}
             <StatGrid minItemWidth={150} style={{ marginBottom: 20 }}>
-              <StatCard title="积分余额" value={overview.points.balance} sub={`累计 ${overview.points.totalEarned}`} onClick={() => goTo('/member/points')} />
-              <StatCard title="钱包余额(元)" value={(overview.wallet.balance / 100).toFixed(2)} sub={`累计充值 ${(overview.wallet.totalRecharge / 100).toFixed(2)} 元`} onClick={() => goTo('/member/wallets')} />
-              <StatCard title="可用卡券" value={overview.activeCouponCount} onClick={() => goTo('/member/coupon-records')} />
-              <StatCard title="累计签到" value={overview.checkinTotal} sub={`登录 ${overview.loginLogCount} 次`} onClick={() => goTo('/member/checkin-logs')} />
+              <StatCard
+                title="积分余额"
+                value={overview.points.balance}
+                sub={`累计 ${overview.points.totalEarned}`}
+                onClick={() => goTo('/member/points')}
+              />
+              <StatCard
+                title="钱包余额(元)"
+                value={(overview.wallet.balance / 100).toFixed(2)}
+                sub={`累计充值 ${(overview.wallet.totalRecharge / 100).toFixed(2)} 元`}
+                onClick={() => goTo('/member/wallets')}
+              />
+              <StatCard
+                title="可用卡券"
+                value={overview.activeCouponCount}
+                onClick={() => goTo('/member/coupon-records')}
+              />
+              <StatCard
+                title="累计签到"
+                value={overview.checkinTotal}
+                sub={`登录 ${overview.loginLogCount} 次`}
+                onClick={() => goTo('/member/checkin-logs')}
+              />
             </StatGrid>
             <Space wrap style={{ marginBottom: 20 }}>
               {hasPermission('member:level:list') && <AdminNavLink to="/member/levels">等级规则</AdminNavLink>}
-              {hasPermission('analytics:data:view') && <AdminNavLink to="/analytics/data?tab=segments">分群与触达</AdminNavLink>}
-              {hasPermission('marketing:campaign:list') && <AdminNavLink to="/growth/marketing-campaigns">营销活动</AdminNavLink>}
+              {hasPermission('analytics:data:view') && (
+                <AdminNavLink to="/analytics/data?tab=segments">分群与触达</AdminNavLink>
+              )}
+              {hasPermission('marketing:campaign:list') && (
+                <AdminNavLink to="/growth/marketing-campaigns">营销活动</AdminNavLink>
+              )}
             </Space>
 
             {/* 最近积分流水 */}
@@ -176,7 +348,10 @@ export function MemberDetailDrawer({ memberId, onClose }: Readonly<Props>) {
             </div>
 
             <div style={{ marginBottom: 20 }}>
-              <EntityContextView entityType="member.member" entityKey={memberId === null ? undefined : String(memberId)} />
+              <EntityContextView
+                entityType="member.member"
+                entityKey={memberId === null ? undefined : String(memberId)}
+              />
             </div>
 
             {/* 最近登录记录 */}

@@ -40,7 +40,10 @@ function compareExpr(expr: SQL, op: AnalyticsSegmentCompareOp, value: unknown): 
       return sql`(${expr})::numeric <= ${Number(value)}`;
     case 'in': {
       const values = ensureInArrayValues(value);
-      return sql`(${expr}) IN (${sql.join(values.map((v) => sql`${String(v)}`), sql`, `)})`;
+      return sql`(${expr}) IN (${sql.join(
+        values.map((v) => sql`${String(v)}`),
+        sql`, `,
+      )})`;
     }
     default:
       throw new HTTPException(400, { message: `不支持的比较运算符：${op as string}` });

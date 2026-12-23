@@ -20,11 +20,13 @@ function menu(name: string, path = `/menu/${name}`, children: Menu[] = []): Menu
   } as unknown as Menu;
 }
 
-function createContext(options: {
-  menus?: Menu[];
-  permissions?: string[];
-  authMissing?: boolean;
-} = {}) {
+function createContext(
+  options: {
+    menus?: Menu[];
+    permissions?: string[];
+    authMissing?: boolean;
+  } = {},
+) {
   const ensureQueryData = vi.fn(async () => options.menus ?? []);
   const context = {
     queryClient: { ensureQueryData },
@@ -79,13 +81,17 @@ describe('createAdminContextRouteGuard', () => {
       menus: [menu('WorkflowLaunchpad')],
       permissions: ['workflow:definition:list'],
     });
-    await expectNotFound(() => createAdminContextRouteGuard('/workflow/launch/:definitionId')({ context: missingPermission.context }));
+    await expectNotFound(() =>
+      createAdminContextRouteGuard('/workflow/launch/:definitionId')({ context: missingPermission.context }),
+    );
 
     const authMissing = createContext({
       menus: [menu('WorkflowLaunchpad')],
       authMissing: true,
     });
-    await expectNotFound(() => createAdminContextRouteGuard('/workflow/launch/:definitionId')({ context: authMissing.context }));
+    await expectNotFound(() =>
+      createAdminContextRouteGuard('/workflow/launch/:definitionId')({ context: authMissing.context }),
+    );
   });
 
   it('rejects unknown patterns without querying menus', async () => {

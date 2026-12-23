@@ -20,38 +20,74 @@ interface ClearLogsButtonsProps {
  * 清除日志入口：主按钮清除一年前的记录，下拉提供更短的保留档位。
  * 放进工具栏移动端更多菜单时自动平铺为一组按钮，无需另传 mobileActions。
  */
-export function ClearLogsButtons({ loading, onClear, label = '日志', allowClearAll = false }: Readonly<ClearLogsButtonsProps>) {
+export function ClearLogsButtons({
+  loading,
+  onClear,
+  label = '日志',
+  allowClearAll = false,
+}: Readonly<ClearLogsButtonsProps>) {
   const toolbarSlot = useContext(ToolbarSlotContext);
   if (toolbarSlot === 'mobile-actions') {
     return (
       <>
         {CLEAR_LOGS_DAYS.map((days) => (
-          <Button key={days} type="danger" theme="light" icon={<Trash2 size={14} />} loading={loading} onClick={() => onClear(days)}>
+          <Button
+            key={days}
+            type="danger"
+            theme="light"
+            icon={<Trash2 size={14} />}
+            loading={loading}
+            onClick={() => onClear(days)}
+          >
             清除{CLEAR_LOGS_LABELS[days]}的{label}
           </Button>
         ))}
-        {allowClearAll && <Button type="danger" theme="light" icon={<Trash2 size={14} />} loading={loading} onClick={() => onClear(0)}>清除全部{label}</Button>}
+        {allowClearAll && (
+          <Button type="danger" theme="light" icon={<Trash2 size={14} />} loading={loading} onClick={() => onClear(0)}>
+            清除全部{label}
+          </Button>
+        )}
       </>
     );
   }
   return (
     <SplitButtonGroup>
-      <Button type="danger" theme="light" icon={<Trash2 size={14} />} loading={loading} onClick={() => onClear(CLEAR_LOGS_DAYS[0])}>清除{label}</Button>
+      <Button
+        type="danger"
+        theme="light"
+        icon={<Trash2 size={14} />}
+        loading={loading}
+        onClick={() => onClear(CLEAR_LOGS_DAYS[0])}
+      >
+        清除{label}
+      </Button>
       <Dropdown
         trigger="click"
         position="bottomRight"
         clickToHide
-        render={(
+        render={
           <Dropdown.Menu>
             {CLEAR_LOGS_DAYS.map((days) => (
-              <Dropdown.Item key={days} disabled={loading} onClick={() => onClear(days)}>清除{CLEAR_LOGS_LABELS[days]}的{label}</Dropdown.Item>
+              <Dropdown.Item key={days} disabled={loading} onClick={() => onClear(days)}>
+                清除{CLEAR_LOGS_LABELS[days]}的{label}
+              </Dropdown.Item>
             ))}
             {allowClearAll && <Dropdown.Divider />}
-            {allowClearAll && <Dropdown.Item type="danger" disabled={loading} onClick={() => onClear(0)}>清除全部{label}</Dropdown.Item>}
+            {allowClearAll && (
+              <Dropdown.Item type="danger" disabled={loading} onClick={() => onClear(0)}>
+                清除全部{label}
+              </Dropdown.Item>
+            )}
           </Dropdown.Menu>
-        )}
+        }
       >
-        <Button type="danger" theme="light" disabled={loading} aria-label={`更多清除${label}选项`} icon={<ChevronDown size={14} />} />
+        <Button
+          type="danger"
+          theme="light"
+          disabled={loading}
+          aria-label={`更多清除${label}选项`}
+          icon={<ChevronDown size={14} />}
+        />
       </Dropdown>
     </SplitButtonGroup>
   );
@@ -78,7 +114,8 @@ export function ClearLogsModal({ logName, control }: Readonly<ClearLogsModalProp
       <p style={{ marginBottom: 12 }}>
         此操作将永久删除{clearLogsTarget(control.days, logName)}，不可恢复。
         {control.days === 0 && <>清除范围不受列表筛选条件限制，仅限当前租户视角。</>}
-        <br />请输入您的管理员密码以确认：
+        <br />
+        请输入您的管理员密码以确认：
       </p>
       <PasswordInput
         placeholder="请输入密码"
@@ -87,7 +124,9 @@ export function ClearLogsModal({ logName, control }: Readonly<ClearLogsModalProp
         onEnterPress={control.confirmClear}
         validateStatus={control.passwordError ? 'error' : undefined}
       />
-      {control.passwordError && <p style={{ color: 'var(--semi-color-danger)', marginTop: 4, fontSize: 12 }}>{control.passwordError}</p>}
+      {control.passwordError && (
+        <p style={{ color: 'var(--semi-color-danger)', marginTop: 4, fontSize: 12 }}>{control.passwordError}</p>
+      )}
     </AppModal>
   );
 }

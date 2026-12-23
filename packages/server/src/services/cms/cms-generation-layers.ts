@@ -20,17 +20,28 @@ export function cmsGenerationSchemaName(id: number): string {
 
 /** Full/overlay generations own configuration tables (or a subset); content layers own content tables and fall back to config schemas. */
 export async function readCmsDeploymentLayer(executor: DbExecutor, generationId: number): Promise<CmsDeploymentLayer> {
-  const [deployment] = await executor.select({ contentOnly: cmsDeployments.contentOnly, configGenerationId: cmsDeployments.configGenerationId })
-    .from(cmsDeployments).where(eq(cmsDeployments.id, generationId)).limit(1);
+  const [deployment] = await executor
+    .select({ contentOnly: cmsDeployments.contentOnly, configGenerationId: cmsDeployments.configGenerationId })
+    .from(cmsDeployments)
+    .where(eq(cmsDeployments.id, generationId))
+    .limit(1);
   if (!deployment) return { contentOnly: false, configGenerationId: null };
-  const configGenerationId = Number.isSafeInteger(deployment.configGenerationId) && (deployment.configGenerationId ?? 0) > 0 ? deployment.configGenerationId! : null;
+  const configGenerationId =
+    Number.isSafeInteger(deployment.configGenerationId) && (deployment.configGenerationId ?? 0) > 0
+      ? deployment.configGenerationId!
+      : null;
   return { contentOnly: deployment.contentOnly === true, configGenerationId };
 }
 
 /** Follow configuration fallback links from a generation. Content layers lead to their configuration parent. */
 export async function readCmsGenerationChain(executor: DbExecutor, generationId: number): Promise<CmsGenerationChain> {
   const own = cmsGenerationSchemaName(generationId);
-  const rows = await executor.execute<{ id: number; contentOnly: boolean; configGenerationId: number | null; storageState: string | null }>(sql`
+  const rows = await executor.execute<{
+    id: number;
+    contentOnly: boolean;
+    configGenerationId: number | null;
+    storageState: string | null;
+  }>(sql`
     WITH RECURSIVE layers AS (
       SELECT id, content_only, config_generation_id, ARRAY[id] AS visited, 1 AS depth
       FROM public.cms_deployments WHERE id = ${generationId}
@@ -45,17 +56,22 @@ export async function readCmsGenerationChain(executor: DbExecutor, generationId:
     LEFT JOIN public.cms_deployment_storage storage ON storage.deployment_id = layers.id
     ORDER BY layers.depth
   `);
-  const configGenerationIds = rows.slice(1).map(row => row.id);
+  const configGenerationIds = rows.slice(1).map((row) => row.id);
   const head = rows[0];
   const directConfigId = head?.configGenerationId ?? 0;
   return {
-    schemas: [own, ...configGenerationIds.map(cmsGenerationSchemaName)], configGenerationIds,
-    storageAvailable: rows.every(row => row.storageState == null || row.storageState === 'available'),
-    contentOnly: head?.contentOnly === true, configGenerationId: directConfigId > 0 ? directConfigId : null,
+    schemas: [own, ...configGenerationIds.map(cmsGenerationSchemaName)],
+    configGenerationIds,
+    storageAvailable: rows.every((row) => row.storageState == null || row.storageState === 'available'),
+    contentOnly: head?.contentOnly === true,
+    configGenerationId: directConfigId > 0 ? directConfigId : null,
   };
 }
 
-export function cmsGenerationSearchPath(generationId: number, layer?: Pick<CmsDeploymentLayer, 'contentOnly' | 'configGenerationId'>): string {
+export function cmsGenerationSearchPath(
+  generationId: number,
+  layer?: Pick<CmsDeploymentLayer, 'contentOnly' | 'configGenerationId'>,
+): string {
   const own = cmsGenerationSchemaName(generationId);
   if (layer?.configGenerationId) return `${own},${cmsGenerationSchemaName(layer.configGenerationId)},public`;
   return `${own},public`;
@@ -71,22 +87,42 @@ export function cmsChainSearchPath(chain: CmsGenerationChain): string {
 }
 
 /** Resolve which schema in a generation's fallback chain currently owns each relation. */
-export async function resolveCmsGenerationTableSchemas(executor: DbExecutor, generationId: number, tables: readonly string[], pinnedSchemas?: readonly string[]): Promise<Map<string, string>> {
+export async function resolveCmsGenerationTableSchemas(
+  executor: DbExecutor,
+  generationId: number,
+  tables: readonly string[],
+  pinnedSchemas?: readonly string[],
+): Promise<Map<string, string>> {
   if (!tables.length) return new Map();
   const schemas = pinnedSchemas ?? (await readCmsGenerationChain(executor, generationId)).schemas;
   const rows = await executor.execute<{ schema: string; name: string }>(sql`
     select n.nspname as schema, c.relname as name
     from pg_class c join pg_namespace n on n.oid = c.relnamespace
-    where n.nspname in (${sql.join(schemas.map(name => sql`${name}`), sql`, `)})
-      and c.relname in (${sql.join([...new Set(tables)].map(name => sql`${name}`), sql`, `)})
+    where n.nspname in (${sql.join(
+      schemas.map((name) => sql`${name}`),
+      sql`, `,
+    )})
+      and c.relname in (${sql.join(
+        [...new Set(tables)].map((name) => sql`${name}`),
+        sql`, `,
+      )})
   `);
-  const present = new Set(rows.map(row => `${row.schema}.${row.name}`));
+  const present = new Set(rows.map((row) => `${row.schema}.${row.name}`));
   const result = new Map<string, string>();
-  for (const table of tables) for (const schema of schemas) if (present.has(`${schema}.${table}`)) { result.set(table, schema); break; }
+  for (const table of tables)
+    for (const schema of schemas)
+      if (present.has(`${schema}.${table}`)) {
+        result.set(table, schema);
+        break;
+      }
   return result;
 }
 
-export async function resolveCmsTableSchema(executor: DbExecutor, generationId: number, table: string): Promise<string | null> {
+export async function resolveCmsTableSchema(
+  executor: DbExecutor,
+  generationId: number,
+  table: string,
+): Promise<string | null> {
   return (await resolveCmsGenerationTableSchemas(executor, generationId, [table])).get(table) ?? null;
 }
 

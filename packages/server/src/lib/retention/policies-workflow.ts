@@ -1,6 +1,5 @@
 import type { RetentionPolicyDefinition } from './types';
 
-
 export const WORKFLOW_POLICIES: readonly RetentionPolicyDefinition[] = [
   // ── 工作流 ─────────────────────────────────────────────────────────────────
   {
@@ -46,7 +45,8 @@ export const WORKFLOW_POLICIES: readonly RetentionPolicyDefinition[] = [
       const { countTerminalInstanceTokens } = await import('../../services/workflow/workflow-engine-ops.service');
       return countTerminalInstanceTokens(days);
     },
-    description: '流程实例的分支执行 Token；仅清理终态（通过/驳回/撤回/取消）超过保留期实例的 token，运行中实例不受影响。',
+    description:
+      '流程实例的分支执行 Token；仅清理终态（通过/驳回/撤回/取消）超过保留期实例的 token，运行中实例不受影响。',
   },
 
   // ── 规则中心 ───────────────────────────────────────────────────────────────
@@ -59,5 +59,4 @@ export const WORKFLOW_POLICIES: readonly RetentionPolicyDefinition[] = [
     defaultDays: 90,
     description: '决策表 / 决策流 / 评分卡 / 名单命中的统一执行流水。',
   },
-
 ];

@@ -17,7 +17,14 @@ const TURNSTILE_ORIGIN = 'https://challenges.cloudflare.com';
 const INLINE_SCRIPT_RE = /<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi;
 const SCRIPT_TYPE_RE = /\stype\s*=\s*["']?\s*([^"'\s>]+)/i;
 /** 浏览器视为可执行的 type：缺省、JavaScript MIME、module（其余如 application/ld+json、text/template 为数据块） */
-const EXECUTABLE_SCRIPT_TYPES = new Set(['module', 'text/javascript', 'application/javascript', 'text/ecmascript', 'application/ecmascript', 'text/jscript']);
+const EXECUTABLE_SCRIPT_TYPES = new Set([
+  'module',
+  'text/javascript',
+  'application/javascript',
+  'text/ecmascript',
+  'application/ecmascript',
+  'text/jscript',
+]);
 
 function isExecutableScript(attrs: string): boolean {
   const match = SCRIPT_TYPE_RE.exec(` ${attrs}`);

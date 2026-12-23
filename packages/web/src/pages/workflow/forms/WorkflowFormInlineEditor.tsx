@@ -5,10 +5,58 @@
  */
 import PageLoading from '@/components/PageLoading';
 import { lazy, Suspense, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { Button, Spin, Toast, Typography, Input, Select, TextArea, RadioGroup, Radio, InputNumber, SideSheet, Divider, Tooltip, Dropdown, Banner, Switch, Tag, Form, JsonViewer } from '@douyinfe/semi-ui';
+import {
+  Button,
+  Spin,
+  Toast,
+  Typography,
+  Input,
+  Select,
+  TextArea,
+  RadioGroup,
+  Radio,
+  InputNumber,
+  SideSheet,
+  Divider,
+  Tooltip,
+  Dropdown,
+  Banner,
+  Switch,
+  Tag,
+  Form,
+  JsonViewer,
+} from '@douyinfe/semi-ui';
 import { useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, X, Eye, Save, Settings, Monitor, Smartphone, Undo2, Redo2, Braces, Copy, Stethoscope, LayoutTemplate, SlidersHorizontal, AlertTriangle, CircleAlert, Share2, History as HistoryIcon, GitCompareArrows, MoreHorizontal } from 'lucide-react';
-import { DEFAULT_WORKFLOW_FORM_LABEL_POSITION, type WorkflowForm, type WorkflowFormField, type WorkflowFormFieldType, type WorkflowFormSettings, type WorkflowFormStatus } from '@zenith/shared/workflow';
+import {
+  ArrowLeft,
+  X,
+  Eye,
+  Save,
+  Settings,
+  Monitor,
+  Smartphone,
+  Undo2,
+  Redo2,
+  Braces,
+  Copy,
+  Stethoscope,
+  LayoutTemplate,
+  SlidersHorizontal,
+  AlertTriangle,
+  CircleAlert,
+  Share2,
+  History as HistoryIcon,
+  GitCompareArrows,
+  MoreHorizontal,
+} from 'lucide-react';
+import {
+  DEFAULT_WORKFLOW_FORM_LABEL_POSITION,
+  type WorkflowForm,
+  type WorkflowFormField,
+  type WorkflowFormFieldType,
+  type WorkflowFormSettings,
+  type WorkflowFormStatus,
+} from '@zenith/shared/workflow';
 import type { FormApi } from '@douyinfe/semi-ui/lib/es/form';
 import { useWorkflowCategories } from '@/hooks/useWorkflowCategories';
 import { ApiError } from '@/lib/query';
@@ -16,7 +64,12 @@ import { LABEL_POSITION_OPTIONS, LABEL_ALIGN_OPTIONS, COLUMN_SPAN_OPTIONS } from
 import { validateFormSchema, countErrors, normalizeImportedFields, type FormIssue } from '../designer/form-validate';
 import { flattenAllFields } from '../designer/form-tree';
 import { diffFormFields } from '../designer/form-diff';
-import { loadFormDraft, clearFormDraft, useFormDraftAutosave, type FormDraftPayload } from '../designer/use-draft-autosave';
+import {
+  loadFormDraft,
+  clearFormDraft,
+  useFormDraftAutosave,
+  type FormDraftPayload,
+} from '../designer/use-draft-autosave';
 import DateTimeText from '@/components/DateTimeText';
 import AppModal from '@/components/AppModal';
 import FormDesigner, { type FormHistoryControls } from '../designer/components/FormDesigner';
@@ -56,7 +109,15 @@ const FIELD_TEMPLATES: Array<{ key: string; label: string; build: () => Workflow
       const dateKey = genFieldKey('dateRange');
       return [
         { key: dateKey, label: '请假日期', type: 'dateRange', required: true, dateFormat: 'yyyy-MM-dd' },
-        { key: genFieldKey('number'), label: '请假天数', type: 'number', unit: '天', precision: 1, daysFromKey: dateKey, readOnly: true },
+        {
+          key: genFieldKey('number'),
+          label: '请假天数',
+          type: 'number',
+          unit: '天',
+          precision: 1,
+          daysFromKey: dateKey,
+          readOnly: true,
+        },
         { key: genFieldKey('textarea'), label: '请假事由', type: 'textarea', required: true },
       ];
     },
@@ -72,13 +133,23 @@ const FIELD_TEMPLATES: Array<{ key: string; label: string; build: () => Workflow
   },
 ];
 
-const LAYOUT_TYPES = new Set<WorkflowFormFieldType>(['row', 'group', 'divider', 'description', 'detail', 'serialNumber', 'tabs', 'steps']);
+const LAYOUT_TYPES = new Set<WorkflowFormFieldType>([
+  'row',
+  'group',
+  'divider',
+  'description',
+  'detail',
+  'serialNumber',
+  'tabs',
+  'steps',
+]);
 
 // 批量应用属性到所有可编辑字段（递归进入分栏/分组/明细/面板）
 function applyBatchToFields(fields: WorkflowFormField[], patch: Partial<WorkflowFormField>): WorkflowFormField[] {
   return fields.map((f) => {
     let nf = LAYOUT_TYPES.has(f.type) ? { ...f } : { ...f, ...patch };
-    if (f.columns) nf = { ...nf, columns: f.columns.map((c) => ({ ...c, fields: applyBatchToFields(c.fields, patch) })) };
+    if (f.columns)
+      nf = { ...nf, columns: f.columns.map((c) => ({ ...c, fields: applyBatchToFields(c.fields, patch) })) };
     if (f.panes) nf = { ...nf, panes: f.panes.map((p) => ({ ...p, fields: applyBatchToFields(p.fields, patch) })) };
     if (f.children) nf = { ...nf, children: applyBatchToFields(f.children, patch) };
     return nf;
@@ -129,7 +200,10 @@ export default function WorkflowFormInlineEditor({
   const draftReady = formId == null || currentId != null;
   const { clearDraftNow } = useFormDraftAutosave({
     formId: currentId ?? formId ?? null,
-    name, fields, settings, revision,
+    name,
+    fields,
+    settings,
+    revision,
     enabled: draftReady,
   });
   const [pendingDraft, setPendingDraft] = useState<FormDraftPayload | null>(null);
@@ -165,10 +239,13 @@ export default function WorkflowFormInlineEditor({
   );
 
   // 写入字段：优先走设计器历史栈（可撤销），未就绪时回退本地状态
-  const commitFields = useCallback((next: WorkflowFormField[]) => {
-    if (history) history.commitFields(next);
-    else setFields(next);
-  }, [history]);
+  const commitFields = useCallback(
+    (next: WorkflowFormField[]) => {
+      if (history) history.commitFields(next);
+      else setFields(next);
+    },
+    [history],
+  );
 
   // ─── 加载（仅当外部指定的 formId 与当前已加载不一致时） ───────────────
   useEffect(() => {
@@ -251,7 +328,8 @@ export default function WorkflowFormInlineEditor({
   const handleRevisionConflict = () => {
     confirmDanger({
       title: '表单已被其他人更新',
-      content: '当前表单在你编辑期间已被其他人保存。加载最新内容将丢弃你未保存的修改；也可以留在当前页面复制内容后再处理。',
+      content:
+        '当前表单在你编辑期间已被其他人保存。加载最新内容将丢弃你未保存的修改；也可以留在当前页面复制内容后再处理。',
       okText: '加载最新内容',
       cancelText: '留在当前页面',
       onOk: () => {
@@ -316,12 +394,16 @@ export default function WorkflowFormInlineEditor({
   const resetJson = () => {
     const initialValue = schemaJson();
     // JsonViewer 自己维护编辑缓冲区；即使初始值相同，重置也要重建实例。
-    setJsonEditor(previous => ({ initialValue, revision: previous.revision + 1 }));
+    setJsonEditor((previous) => ({ initialValue, revision: previous.revision + 1 }));
   };
 
-  const openJson = () => { resetJson(); setJsonVisible(true); };
+  const openJson = () => {
+    resetJson();
+    setJsonVisible(true);
+  };
   const readJson = () => jsonViewerRef.current?.getValue() ?? jsonEditor.initialValue;
-  const copyJson = () => copyTextWithToast(readJson() || schemaJson(), { success: '已复制 JSON', error: '复制失败，请手动选择复制' });
+  const copyJson = () =>
+    copyTextWithToast(readJson() || schemaJson(), { success: '已复制 JSON', error: '复制失败，请手动选择复制' });
 
   // 从 JSON 导入字段（结构校验 + 归一化后整体替换，纳入历史可撤销）
   const importJson = () => {
@@ -352,7 +434,10 @@ export default function WorkflowFormInlineEditor({
     setJsonVisible(false);
     const notes = [...errors, ...warnings];
     if (notes.length > 0) {
-      Toast.warning({ content: `已导入 ${normalized.length} 个字段，${notes.length} 项调整：${notes.slice(0, 3).join('；')}${notes.length > 3 ? ` 等 ${notes.length} 项` : ''}`, duration: 6 });
+      Toast.warning({
+        content: `已导入 ${normalized.length} 个字段，${notes.length} 项调整：${notes.slice(0, 3).join('；')}${notes.length > 3 ? ` 等 ${notes.length} 项` : ''}`,
+        duration: 6,
+      });
     } else {
       Toast.success('已导入');
     }
@@ -378,7 +463,10 @@ export default function WorkflowFormInlineEditor({
   };
 
   const applyBatch = () => {
-    if (Object.keys(batchPatch).length === 0) { setBatchVisible(false); return; }
+    if (Object.keys(batchPatch).length === 0) {
+      setBatchVisible(false);
+      return;
+    }
     commitFields(applyBatchToFields(fields, batchPatch));
     setBatchVisible(false);
     setBatchPatch({});
@@ -398,57 +486,88 @@ export default function WorkflowFormInlineEditor({
       }
     };
     return (
-    <div>
-      {previewState === 'approval' && (
-        <Banner
-          type="info"
-          closeIcon={null}
-          style={{ marginBottom: 12 }}
-          description="审批态预览：表单为只读，审批人仅查看申请内容并填写审批意见。"
-        />
-      )}
-      {settings.description && (
-        <div style={{ marginBottom: 16, padding: '10px 12px', background: 'var(--semi-color-fill-0)', borderRadius: 'var(--semi-border-radius-medium)' }}>
-          <Typography.Text type="secondary" size="small">{settings.description}</Typography.Text>
-        </div>
-      )}
-      {fields.length === 0 ? (
-        <div style={{ textAlign: 'center', color: 'var(--semi-color-text-2)', padding: '40px 0' }}>暂无表单字段</div>
-      ) : (
-        <>
-          <WorkflowFormRenderer
-            fields={fields}
-            readOnly={readOnly}
-            getFormApi={(api) => { previewApiRef.current = api; }}
-            settings={settings}
+      <div>
+        {previewState === 'approval' && (
+          <Banner
+            type="info"
+            closeIcon={null}
+            style={{ marginBottom: 12 }}
+            description="审批态预览：表单为只读，审批人仅查看申请内容并填写审批意见。"
           />
-          {previewState === 'approval' ? (
-            <div style={{ marginTop: 16, padding: 12, border: '1px solid var(--semi-color-border)', borderRadius: 'var(--semi-border-radius-medium)' }}>
-              <Typography.Text strong size="small" style={{ display: 'block', marginBottom: 8 }}>审批意见</Typography.Text>
-              <TextArea placeholder="请输入审批意见" rows={2} disabled />
-              <div style={{ marginTop: 12, display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-                <Button type="danger" theme="light" disabled>驳回</Button>
-                <Button type="primary" theme="solid" disabled>同意</Button>
+        )}
+        {settings.description && (
+          <div
+            style={{
+              marginBottom: 16,
+              padding: '10px 12px',
+              background: 'var(--semi-color-fill-0)',
+              borderRadius: 'var(--semi-border-radius-medium)',
+            }}
+          >
+            <Typography.Text type="secondary" size="small">
+              {settings.description}
+            </Typography.Text>
+          </div>
+        )}
+        {fields.length === 0 ? (
+          <div style={{ textAlign: 'center', color: 'var(--semi-color-text-2)', padding: '40px 0' }}>暂无表单字段</div>
+        ) : (
+          <>
+            <WorkflowFormRenderer
+              fields={fields}
+              readOnly={readOnly}
+              getFormApi={(api) => {
+                previewApiRef.current = api;
+              }}
+              settings={settings}
+            />
+            {previewState === 'approval' ? (
+              <div
+                style={{
+                  marginTop: 16,
+                  padding: 12,
+                  border: '1px solid var(--semi-color-border)',
+                  borderRadius: 'var(--semi-border-radius-medium)',
+                }}
+              >
+                <Typography.Text strong size="small" style={{ display: 'block', marginBottom: 8 }}>
+                  审批意见
+                </Typography.Text>
+                <TextArea placeholder="请输入审批意见" rows={2} disabled />
+                <div style={{ marginTop: 12, display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+                  <Button type="danger" theme="light" disabled>
+                    驳回
+                  </Button>
+                  <Button type="primary" theme="solid" disabled>
+                    同意
+                  </Button>
+                </div>
               </div>
-            </div>
-          ) : (
-            <div style={{ marginTop: 16, textAlign: previewMode === 'mobile' ? 'center' : 'right' }}>
-              <Button type="primary" theme="solid" disabled={readOnly} block={previewMode === 'mobile'} onClick={() => void handlePreviewSubmit()}>
-                {settings.submitButtonText || '提交'}
-              </Button>
-            </div>
-          )}
-        </>
-      )}
-    </div>
+            ) : (
+              <div style={{ marginTop: 16, textAlign: previewMode === 'mobile' ? 'center' : 'right' }}>
+                <Button
+                  type="primary"
+                  theme="solid"
+                  disabled={readOnly}
+                  block={previewMode === 'mobile'}
+                  onClick={() => void handlePreviewSubmit()}
+                >
+                  {settings.submitButtonText || '提交'}
+                </Button>
+              </div>
+            )}
+          </>
+        )}
+      </div>
     );
   }, [fields, settings, previewMode, previewState]);
 
-  if (embedded ? detailQuery.isFetching : detailQuery.isLoading) return (
+  if (embedded ? detailQuery.isFetching : detailQuery.isLoading)
+    return (
       <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: 240 }}>
         {embedded ? <Spin size="large" /> : <PageLoading inline />}
       </div>
-  );
+    );
 
   return (
     <div style={{ height: '100%', display: 'flex', flexDirection: 'column', minHeight: 0 }}>
@@ -477,36 +596,56 @@ export default function WorkflowFormInlineEditor({
         {/* 撤销 / 重做（接管自 FormDesigner） */}
         <Tooltip content="撤销 (Ctrl+Z)">
           <Button
-            icon={<Undo2 size={15} />} type="tertiary" theme="borderless" size="small"
-            disabled={!history?.canUndo} onClick={() => history?.undo()} aria-label="撤销"
+            icon={<Undo2 size={15} />}
+            type="tertiary"
+            theme="borderless"
+            size="small"
+            disabled={!history?.canUndo}
+            onClick={() => history?.undo()}
+            aria-label="撤销"
           />
         </Tooltip>
         <Tooltip content="重做 (Ctrl+Shift+Z)">
           <Button
-            icon={<Redo2 size={15} />} type="tertiary" theme="borderless" size="small"
-            disabled={!history?.canRedo} onClick={() => history?.redo()} aria-label="重做"
+            icon={<Redo2 size={15} />}
+            type="tertiary"
+            theme="borderless"
+            size="small"
+            disabled={!history?.canRedo}
+            onClick={() => history?.redo()}
+            aria-label="重做"
           />
         </Tooltip>
         {history && (
           <Dropdown
             trigger="click"
             position="bottomLeft"
-            render={(
+            render={
               <Dropdown.Menu className="fd-history-menu">
-                {history.getHistoryEntries().entries.slice().reverse().map((en) => (
-                  <Dropdown.Item
-                    key={en.index}
-                    active={en.index === history.getHistoryEntries().pointer}
-                    onClick={() => history.jumpTo(en.index)}
-                  >
-                    <span className="fd-history-menu__idx">{en.index}</span>
-                    {en.label}
-                  </Dropdown.Item>
-                ))}
+                {history
+                  .getHistoryEntries()
+                  .entries.slice()
+                  .reverse()
+                  .map((en) => (
+                    <Dropdown.Item
+                      key={en.index}
+                      active={en.index === history.getHistoryEntries().pointer}
+                      onClick={() => history.jumpTo(en.index)}
+                    >
+                      <span className="fd-history-menu__idx">{en.index}</span>
+                      {en.label}
+                    </Dropdown.Item>
+                  ))}
               </Dropdown.Menu>
-            )}
+            }
           >
-            <Button icon={<HistoryIcon size={14} />} type="tertiary" theme="borderless" size="small" aria-label="历史记录" />
+            <Button
+              icon={<HistoryIcon size={14} />}
+              type="tertiary"
+              theme="borderless"
+              size="small"
+              aria-label="历史记录"
+            />
           </Dropdown>
         )}
         <Divider layout="vertical" margin="6px" />
@@ -515,41 +654,82 @@ export default function WorkflowFormInlineEditor({
           <Button
             icon={<Stethoscope size={14} />}
             type={healthErrorCount > 0 ? 'danger' : 'tertiary'}
-            theme="borderless" size="small"
+            theme="borderless"
+            size="small"
             onClick={() => setHealthVisible(true)}
           >
             体检{healthErrorCount > 0 ? `(${healthErrorCount})` : ''}
           </Button>
         </Tooltip>
-        <Button icon={<Eye size={14} />} type="tertiary" theme="borderless" size="small" onClick={() => setPreviewVisible(true)}>预览</Button>
-        <Button icon={<Save size={14} />} type="primary" size="small" loading={saveMutation.isPending} onClick={() => void handleSave()}>保存</Button>
+        <Button
+          icon={<Eye size={14} />}
+          type="tertiary"
+          theme="borderless"
+          size="small"
+          onClick={() => setPreviewVisible(true)}
+        >
+          预览
+        </Button>
+        <Button
+          icon={<Save size={14} />}
+          type="primary"
+          size="small"
+          loading={saveMutation.isPending}
+          onClick={() => void handleSave()}
+        >
+          保存
+        </Button>
 
         {/* 低频操作收进「更多」，保证工具栏恒单行 */}
         <Dropdown
           trigger="click"
           position="bottomRight"
-          render={(
+          render={
             <Dropdown.Menu>
-              <Dropdown.Item icon={<LayoutTemplate size={14} />} onClick={() => setGalleryVisible(true)}>浏览模板库…</Dropdown.Item>
+              <Dropdown.Item icon={<LayoutTemplate size={14} />} onClick={() => setGalleryVisible(true)}>
+                浏览模板库…
+              </Dropdown.Item>
               <Dropdown.Title>插入字段组</Dropdown.Title>
               {FIELD_TEMPLATES.map((t) => (
-                <Dropdown.Item key={t.key} onClick={() => insertTemplate(t.key)}>{t.label}</Dropdown.Item>
+                <Dropdown.Item key={t.key} onClick={() => insertTemplate(t.key)}>
+                  {t.label}
+                </Dropdown.Item>
               ))}
               <Dropdown.Divider />
-              <Dropdown.Item icon={<SlidersHorizontal size={14} />} onClick={() => { setBatchPatch({}); setBatchVisible(true); }}>批量设置</Dropdown.Item>
-              <Dropdown.Item icon={<Share2 size={14} />} onClick={() => setGraphVisible(true)}>依赖图</Dropdown.Item>
+              <Dropdown.Item
+                icon={<SlidersHorizontal size={14} />}
+                onClick={() => {
+                  setBatchPatch({});
+                  setBatchVisible(true);
+                }}
+              >
+                批量设置
+              </Dropdown.Item>
+              <Dropdown.Item icon={<Share2 size={14} />} onClick={() => setGraphVisible(true)}>
+                依赖图
+              </Dropdown.Item>
               <Dropdown.Divider />
-              <Dropdown.Item icon={<Settings size={14} />} onClick={() => setSettingsVisible(true)}>表单设置</Dropdown.Item>
-              <Dropdown.Item icon={<Braces size={14} />} onClick={openJson}>JSON</Dropdown.Item>
+              <Dropdown.Item icon={<Settings size={14} />} onClick={() => setSettingsVisible(true)}>
+                表单设置
+              </Dropdown.Item>
+              <Dropdown.Item icon={<Braces size={14} />} onClick={openJson}>
+                JSON
+              </Dropdown.Item>
               {currentId != null && fieldDiff.length > 0 && (
                 <Dropdown.Item icon={<GitCompareArrows size={14} />} onClick={() => setDiffVisible(true)}>
                   变更({fieldDiff.length})
                 </Dropdown.Item>
               )}
             </Dropdown.Menu>
-          )}
+          }
         >
-          <Button icon={<MoreHorizontal size={15} />} type="tertiary" theme="borderless" size="small" aria-label="更多操作" />
+          <Button
+            icon={<MoreHorizontal size={15} />}
+            type="tertiary"
+            theme="borderless"
+            size="small"
+            aria-label="更多操作"
+          />
         </Dropdown>
       </div>
 
@@ -559,13 +739,20 @@ export default function WorkflowFormInlineEditor({
           type="warning"
           icon={<AlertTriangle size={16} />}
           closeIcon={null}
-          description={(
+          description={
             <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-              <span>检测到 <DateTimeText value={pendingDraft.savedAt} /> 的未保存本地草稿（{flattenAllFields(pendingDraft.fields).length} 个字段）。</span>
-              <Button size="small" type="primary" onClick={restoreDraft}>恢复草稿</Button>
-              <Button size="small" type="tertiary" onClick={discardDraft}>丢弃</Button>
+              <span>
+                检测到 <DateTimeText value={pendingDraft.savedAt} /> 的未保存本地草稿（
+                {flattenAllFields(pendingDraft.fields).length} 个字段）。
+              </span>
+              <Button size="small" type="primary" onClick={restoreDraft}>
+                恢复草稿
+              </Button>
+              <Button size="small" type="tertiary" onClick={discardDraft}>
+                丢弃
+              </Button>
             </div>
-          )}
+          }
         />
       )}
 
@@ -593,35 +780,49 @@ export default function WorkflowFormInlineEditor({
       >
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           <div>
-            <Typography.Text strong size="small">表单名称</Typography.Text>
+            <Typography.Text strong size="small">
+              表单名称
+            </Typography.Text>
             <Input value={name} onChange={setName} placeholder="请输入表单名称" style={{ marginTop: 4 }} />
           </div>
           <div>
-            <Typography.Text strong size="small">表单标识</Typography.Text>
+            <Typography.Text strong size="small">
+              表单标识
+            </Typography.Text>
             <Input value={code} onChange={setCode} placeholder="唯一英文标识（选填）" style={{ marginTop: 4 }} />
           </div>
           <div>
-            <Typography.Text strong size="small">分类</Typography.Text>
+            <Typography.Text strong size="small">
+              分类
+            </Typography.Text>
             <Select
               value={categoryId ?? undefined}
               onChange={(v) => setCategoryId((v as number) ?? null)}
               placeholder="请选择分类（选填）"
               style={{ width: '100%', marginTop: 4 }}
               showClear
-              optionList={categories.map(c => ({ value: c.id, label: c.name }))}
+              optionList={categories.map((c) => ({ value: c.id, label: c.name }))}
             />
           </div>
           <div>
-            <Typography.Text strong size="small">状态</Typography.Text>
+            <Typography.Text strong size="small">
+              状态
+            </Typography.Text>
             <div style={{ marginTop: 4 }}>
-              <RadioGroup type="button" value={status} onChange={(e) => setStatus(e.target.value as WorkflowFormStatus)}>
+              <RadioGroup
+                type="button"
+                value={status}
+                onChange={(e) => setStatus(e.target.value as WorkflowFormStatus)}
+              >
                 <Radio value="enabled">启用</Radio>
                 <Radio value="disabled">停用</Radio>
               </RadioGroup>
             </div>
           </div>
           <div>
-            <Typography.Text strong size="small">表单说明</Typography.Text>
+            <Typography.Text strong size="small">
+              表单说明
+            </Typography.Text>
             <TextArea
               value={description}
               onChange={setDescription}
@@ -635,7 +836,9 @@ export default function WorkflowFormInlineEditor({
           <Typography.Text strong>渲染设置</Typography.Text>
 
           <div>
-            <Typography.Text strong size="small">顶部提示文字</Typography.Text>
+            <Typography.Text strong size="small">
+              顶部提示文字
+            </Typography.Text>
             <TextArea
               value={settings.description ?? ''}
               onChange={(v) => updateSettings({ description: v || undefined })}
@@ -645,7 +848,9 @@ export default function WorkflowFormInlineEditor({
             />
           </div>
           <div>
-            <Typography.Text strong size="small">提交按钮文案</Typography.Text>
+            <Typography.Text strong size="small">
+              提交按钮文案
+            </Typography.Text>
             <Input
               value={settings.submitButtonText ?? ''}
               onChange={(v) => updateSettings({ submitButtonText: v || undefined })}
@@ -654,32 +859,46 @@ export default function WorkflowFormInlineEditor({
             />
           </div>
           <div>
-            <Typography.Text strong size="small">标签位置</Typography.Text>
+            <Typography.Text strong size="small">
+              标签位置
+            </Typography.Text>
             <div style={{ marginTop: 4 }}>
               <RadioGroup
                 type="button"
                 value={labelPosition}
                 onChange={(e) => updateSettings({ labelPosition: e.target.value as 'top' | 'left' | 'inset' })}
               >
-                {LABEL_POSITION_OPTIONS.map(o => <Radio key={o.value} value={o.value}>{o.label}</Radio>)}
+                {LABEL_POSITION_OPTIONS.map((o) => (
+                  <Radio key={o.value} value={o.value}>
+                    {o.label}
+                  </Radio>
+                ))}
               </RadioGroup>
             </div>
           </div>
           <div>
-            <Typography.Text strong size="small">标签对齐</Typography.Text>
+            <Typography.Text strong size="small">
+              标签对齐
+            </Typography.Text>
             <div style={{ marginTop: 4 }}>
               <RadioGroup
                 type="button"
                 value={settings.labelAlign ?? 'left'}
                 onChange={(e) => updateSettings({ labelAlign: e.target.value as 'left' | 'right' })}
               >
-                {LABEL_ALIGN_OPTIONS.map(o => <Radio key={o.value} value={o.value}>{o.label}</Radio>)}
+                {LABEL_ALIGN_OPTIONS.map((o) => (
+                  <Radio key={o.value} value={o.value}>
+                    {o.label}
+                  </Radio>
+                ))}
               </RadioGroup>
             </div>
           </div>
           {labelPosition !== 'top' && (
             <div>
-              <Typography.Text strong size="small">标签宽度</Typography.Text>
+              <Typography.Text strong size="small">
+                标签宽度
+              </Typography.Text>
               <InputNumber
                 value={settings.labelWidth ?? ''}
                 placeholder="自动"
@@ -696,40 +915,73 @@ export default function WorkflowFormInlineEditor({
 
       {/* 预览弹窗 */}
       <AppModal
-        title={(
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingRight: 32, flexWrap: 'wrap' }}>
+        title={
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 12,
+              paddingRight: 32,
+              flexWrap: 'wrap',
+            }}
+          >
             <span>表单预览</span>
             <div style={{ display: 'flex', gap: 8 }}>
-              <RadioGroup type="button" value={previewState} onChange={(e) => setPreviewState(e.target.value as PreviewState)}>
+              <RadioGroup
+                type="button"
+                value={previewState}
+                onChange={(e) => setPreviewState(e.target.value as PreviewState)}
+              >
                 <Radio value="fill">填写态</Radio>
                 <Radio value="readonly">只读态</Radio>
                 <Radio value="approval">审批态</Radio>
               </RadioGroup>
-              <RadioGroup type="button" value={previewMode} onChange={(e) => setPreviewMode(e.target.value as 'pc' | 'mobile')}>
-                <Radio value="pc"><Monitor size={13} style={{ verticalAlign: '-2px', marginRight: 4 }} />PC</Radio>
-                <Radio value="mobile"><Smartphone size={13} style={{ verticalAlign: '-2px', marginRight: 4 }} />移动</Radio>
+              <RadioGroup
+                type="button"
+                value={previewMode}
+                onChange={(e) => setPreviewMode(e.target.value as 'pc' | 'mobile')}
+              >
+                <Radio value="pc">
+                  <Monitor size={13} style={{ verticalAlign: '-2px', marginRight: 4 }} />
+                  PC
+                </Radio>
+                <Radio value="mobile">
+                  <Smartphone size={13} style={{ verticalAlign: '-2px', marginRight: 4 }} />
+                  移动
+                </Radio>
               </RadioGroup>
             </div>
           </div>
-        )}
+        }
         visible={previewVisible}
         onCancel={() => setPreviewVisible(false)}
-        footer={<Button type="primary" onClick={() => setPreviewVisible(false)}>关闭</Button>}
+        footer={
+          <Button type="primary" onClick={() => setPreviewVisible(false)}>
+            关闭
+          </Button>
+        }
         width={640}
-        bodyStyle={{ maxHeight: '70vh', overflowY: 'auto', background: previewMode === 'mobile' ? 'var(--semi-color-fill-0)' : undefined }}
+        bodyStyle={{
+          maxHeight: '70vh',
+          overflowY: 'auto',
+          background: previewMode === 'mobile' ? 'var(--semi-color-fill-0)' : undefined,
+        }}
       >
         {previewMode === 'mobile' ? (
-          <div style={{
-            width: '100%',
-            maxWidth: 375,
-            boxSizing: 'border-box',
-            margin: '12px auto',
-            padding: '16px 14px',
-            background: 'var(--surface-card)',
-            border: '1px solid var(--semi-color-border)',
-            borderRadius: 20,
-            boxShadow: 'var(--semi-shadow-elevated)',
-          }}>
+          <div
+            style={{
+              width: '100%',
+              maxWidth: 375,
+              boxSizing: 'border-box',
+              margin: '12px auto',
+              padding: '16px 14px',
+              background: 'var(--surface-card)',
+              border: '1px solid var(--semi-color-border)',
+              borderRadius: 20,
+              boxShadow: 'var(--semi-shadow-elevated)',
+            }}
+          >
             {previewBody}
           </div>
         ) : (
@@ -739,28 +991,41 @@ export default function WorkflowFormInlineEditor({
 
       {/* JSON 弹窗（可编辑导入） */}
       <AppModal
-        title={(
+        title={
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingRight: 32 }}>
             <span>表单 JSON</span>
-            <Button icon={<Copy size={13} />} size="small" theme="borderless" type="tertiary" onClick={() => void copyJson()}>复制</Button>
+            <Button
+              icon={<Copy size={13} />}
+              size="small"
+              theme="borderless"
+              type="tertiary"
+              onClick={() => void copyJson()}
+            >
+              复制
+            </Button>
           </div>
-        )}
+        }
         visible={jsonVisible}
         onCancel={() => setJsonVisible(false)}
-        footer={(
+        footer={
           <ModalFooter
             onCancel={() => setJsonVisible(false)}
             cancelText="关闭"
             onOk={importJson}
             okText="导入"
-            extra={<Button theme="borderless" type="tertiary" size="small" onClick={resetJson}>重置为当前表单</Button>}
+            extra={
+              <Button theme="borderless" type="tertiary" size="small" onClick={resetJson}>
+                重置为当前表单
+              </Button>
+            }
           />
-        )}
+        }
         width={640}
         bodyStyle={{ maxHeight: '70vh', overflow: 'auto' }}
       >
         <Typography.Paragraph type="tertiary" size="small" style={{ marginBottom: 8 }}>
-          编辑下方 JSON（schema：fields + settings）后点击「导入」覆盖当前表单；可用于外部对接与批量配置。导入会进入撤销栈，可撤销。
+          编辑下方 JSON（schema：fields +
+          settings）后点击「导入」覆盖当前表单；可用于外部对接与批量配置。导入会进入撤销栈，可撤销。
         </Typography.Paragraph>
         <JsonViewer
           key={jsonEditor.revision}
@@ -776,12 +1041,22 @@ export default function WorkflowFormInlineEditor({
         title="字段依赖关系图"
         visible={graphVisible}
         onCancel={() => setGraphVisible(false)}
-        footer={<Button type="primary" onClick={() => setGraphVisible(false)}>关闭</Button>}
+        footer={
+          <Button type="primary" onClick={() => setGraphVisible(false)}>
+            关闭
+          </Button>
+        }
         width={920}
         closeOnEsc
       >
         {graphVisible && (
-          <Suspense fallback={<div style={{ padding: 48, textAlign: 'center' }}><Spin /></div>}>
+          <Suspense
+            fallback={
+              <div style={{ padding: 48, textAlign: 'center' }}>
+                <Spin />
+              </div>
+            }
+          >
             <FieldDependencyGraph fields={fields} />
           </Suspense>
         )}
@@ -807,18 +1082,43 @@ export default function WorkflowFormInlineEditor({
           {fieldDiff.map((entry) => (
             <div
               key={`${entry.kind}-${entry.key}`}
-              style={{ display: 'flex', alignItems: 'flex-start', gap: 8, padding: '8px 10px', border: '1px solid var(--semi-color-border)', borderRadius: 'var(--semi-border-radius-small)' }}
+              style={{
+                display: 'flex',
+                alignItems: 'flex-start',
+                gap: 8,
+                padding: '8px 10px',
+                border: '1px solid var(--semi-color-border)',
+                borderRadius: 'var(--semi-border-radius-small)',
+              }}
             >
               <Tag
                 size="small"
-                color={entry.kind === 'added' ? 'green' : entry.kind === 'removed' ? 'red' : entry.kind === 'renamed' ? 'purple' : 'blue'}
+                color={
+                  entry.kind === 'added'
+                    ? 'green'
+                    : entry.kind === 'removed'
+                      ? 'red'
+                      : entry.kind === 'renamed'
+                        ? 'purple'
+                        : 'blue'
+                }
               >
-                {entry.kind === 'added' ? '新增' : entry.kind === 'removed' ? '删除' : entry.kind === 'renamed' ? '重命名' : '修改'}
+                {entry.kind === 'added'
+                  ? '新增'
+                  : entry.kind === 'removed'
+                    ? '删除'
+                    : entry.kind === 'renamed'
+                      ? '重命名'
+                      : '修改'}
               </Tag>
               <div style={{ minWidth: 0 }}>
-                <Typography.Text strong size="small">{entry.label}</Typography.Text>
+                <Typography.Text strong size="small">
+                  {entry.label}
+                </Typography.Text>
                 {entry.detail && (
-                  <Typography.Text type="tertiary" size="small" style={{ display: 'block' }}>{entry.detail}</Typography.Text>
+                  <Typography.Text type="tertiary" size="small" style={{ display: 'block' }}>
+                    {entry.detail}
+                  </Typography.Text>
                 )}
               </div>
             </div>
@@ -849,7 +1149,14 @@ export default function WorkflowFormInlineEditor({
               <HealthIssueRow
                 key={`issue-${i}-${issue.fieldKey ?? 'form'}`}
                 issue={issue}
-                onLocate={issue.fieldKey ? () => { history?.selectField(issue.fieldKey!); setHealthVisible(false); } : undefined}
+                onLocate={
+                  issue.fieldKey
+                    ? () => {
+                        history?.selectField(issue.fieldKey!);
+                        setHealthVisible(false);
+                      }
+                    : undefined
+                }
               />
             ))}
           </div>
@@ -872,7 +1179,14 @@ export default function WorkflowFormInlineEditor({
             <Switch
               aria-label="设为必填"
               checked={batchPatch.required === true}
-              onChange={(v) => setBatchPatch((p) => { const n = { ...p }; if (v) n.required = true; else delete n.required; return n; })}
+              onChange={(v) =>
+                setBatchPatch((p) => {
+                  const n = { ...p };
+                  if (v) n.required = true;
+                  else delete n.required;
+                  return n;
+                })
+              }
               size="small"
             />
           </Form.Slot>
@@ -880,10 +1194,18 @@ export default function WorkflowFormInlineEditor({
             <Select
               aria-labelledby={`${batchLabelId}-position`}
               value={batchPatch.labelPosition}
-              onChange={(v) => setBatchPatch((p) => ({ ...p, labelPosition: v as WorkflowFormSettings['labelPosition'] }))}
+              onChange={(v) =>
+                setBatchPatch((p) => ({ ...p, labelPosition: v as WorkflowFormSettings['labelPosition'] }))
+              }
               placeholder="不修改"
               showClear
-              onClear={() => setBatchPatch((p) => { const n = { ...p }; delete n.labelPosition; return n; })}
+              onClear={() =>
+                setBatchPatch((p) => {
+                  const n = { ...p };
+                  delete n.labelPosition;
+                  return n;
+                })
+              }
               style={{ width: '100%' }}
               optionList={LABEL_POSITION_OPTIONS}
             />
@@ -895,7 +1217,13 @@ export default function WorkflowFormInlineEditor({
               onChange={(v) => setBatchPatch((p) => ({ ...p, columnSpan: v as number }))}
               placeholder="不修改"
               showClear
-              onClear={() => setBatchPatch((p) => { const n = { ...p }; delete n.columnSpan; return n; })}
+              onClear={() =>
+                setBatchPatch((p) => {
+                  const n = { ...p };
+                  delete n.columnSpan;
+                  return n;
+                })
+              }
               style={{ width: '100%' }}
               optionList={COLUMN_SPAN_OPTIONS}
             />
@@ -914,17 +1242,32 @@ function HealthIssueRow({ issue, onLocate }: Readonly<{ issue: FormIssue; onLoca
       onClick={onLocate}
       disabled={!onLocate}
       style={{
-        display: 'flex', alignItems: 'flex-start', gap: 8, width: '100%', textAlign: 'left',
-        padding: '8px 10px', borderRadius: 'var(--semi-border-radius-medium)', cursor: onLocate ? 'pointer' : 'default',
-        background: 'var(--semi-color-fill-0)', border: '1px solid var(--semi-color-border)',
+        display: 'flex',
+        alignItems: 'flex-start',
+        gap: 8,
+        width: '100%',
+        textAlign: 'left',
+        padding: '8px 10px',
+        borderRadius: 'var(--semi-border-radius-medium)',
+        cursor: onLocate ? 'pointer' : 'default',
+        background: 'var(--semi-color-fill-0)',
+        border: '1px solid var(--semi-color-border)',
       }}
     >
-      {isError
-        ? <CircleAlert size={15} style={{ color: 'var(--semi-color-danger)', flexShrink: 0, marginTop: 2 }} />
-        : <AlertTriangle size={15} style={{ color: 'var(--semi-color-warning)', flexShrink: 0, marginTop: 2 }} />}
+      {isError ? (
+        <CircleAlert size={15} style={{ color: 'var(--semi-color-danger)', flexShrink: 0, marginTop: 2 }} />
+      ) : (
+        <AlertTriangle size={15} style={{ color: 'var(--semi-color-warning)', flexShrink: 0, marginTop: 2 }} />
+      )}
       <div style={{ flex: 1 }}>
-        {issue.fieldLabel && <Typography.Text strong size="small" style={{ display: 'block' }}>{issue.fieldLabel}</Typography.Text>}
-        <Typography.Text size="small" type={isError ? 'danger' : 'warning'}>{issue.message}</Typography.Text>
+        {issue.fieldLabel && (
+          <Typography.Text strong size="small" style={{ display: 'block' }}>
+            {issue.fieldLabel}
+          </Typography.Text>
+        )}
+        <Typography.Text size="small" type={isError ? 'danger' : 'warning'}>
+          {issue.message}
+        </Typography.Text>
       </div>
     </button>
   );

@@ -20,14 +20,21 @@ export async function completeAsyncTasks(
     const rows = await tx.update(asyncTasks).set(values).where(where).returning();
     await settleTaskState(tx, rows);
     for (const row of rows) {
-      const subjects = await tx.select({ type: asyncTaskSubjects.entityType, key: asyncTaskSubjects.entityKey, role: asyncTaskSubjects.role })
-        .from(asyncTaskSubjects).where(and(eq(asyncTaskSubjects.taskId, row.id), exactTenantCondition(asyncTaskSubjects.tenantId, row.tenantId)));
+      const subjects = await tx
+        .select({ type: asyncTaskSubjects.entityType, key: asyncTaskSubjects.entityKey, role: asyncTaskSubjects.role })
+        .from(asyncTaskSubjects)
+        .where(
+          and(eq(asyncTaskSubjects.taskId, row.id), exactTenantCondition(asyncTaskSubjects.tenantId, row.tenantId)),
+        );
       const source = { type: 'tasks.async', key: String(row.id) } as const;
       await recordDomainEvent(tx, {
         eventType: TERMINAL_EVENTS[values.status],
         payload: { taskType: row.taskType, status: values.status, attempt: row.attempts },
         subjects: subjects.length ? subjects : [{ ...source, role: 'primary' }],
-        source, tenantId: row.tenantId, correlationId: row.correlationId, parentRef: row.parentRef,
+        source,
+        tenantId: row.tenantId,
+        correlationId: row.correlationId,
+        parentRef: row.parentRef,
         // A manual restart resets attempts; the persisted completion time separates execution rounds.
         dedupeKey: `async-task:${row.id}:${values.status}:${row.attempts}:${row.completedAt!.getTime()}`,
       });

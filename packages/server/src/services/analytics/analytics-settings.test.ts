@@ -15,11 +15,27 @@ vi.mock('./analytics-sites.service', () => ({ resolveSiteByKey }));
 import { getPublicConfig, getIngestPolicy, isErrorIgnored } from './analytics-settings.service';
 
 const settings = {
-  enabled: true, sampleRate: 0.5, trackPageviews: true, trackClicks: true, trackPerformance: true,
-  trackErrors: true, trackApi: true, maskInputs: true, respectDnt: false, anonymizeIp: true,
-  blacklistPaths: ['/login'], errorIgnorePatterns: ['Invalid DOM property'], retentionDays: 180,
-  errorRetentionDays: 90, sessionTimeoutMinutes: 30, trackReplay: false, replaySessionSampleRate: 0,
-  replayOnError: true, replayMaskAllText: false, replayBlockSelector: '', replayRetentionDays: 30,
+  enabled: true,
+  sampleRate: 0.5,
+  trackPageviews: true,
+  trackClicks: true,
+  trackPerformance: true,
+  trackErrors: true,
+  trackApi: true,
+  maskInputs: true,
+  respectDnt: false,
+  anonymizeIp: true,
+  blacklistPaths: ['/login'],
+  errorIgnorePatterns: ['Invalid DOM property'],
+  retentionDays: 180,
+  errorRetentionDays: 90,
+  sessionTimeoutMinutes: 30,
+  trackReplay: false,
+  replaySessionSampleRate: 0,
+  replayOnError: true,
+  replayMaskAllText: false,
+  replayBlockSelector: '',
+  replayRetentionDays: 30,
   replayStorageQuotaMb: 4096,
 };
 

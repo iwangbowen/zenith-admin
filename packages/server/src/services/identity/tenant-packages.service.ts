@@ -14,10 +14,7 @@ import type { QueryOutputOf } from '@zenith/shared/core';
 import { tenantPackageSchema, type tenantPackageContract } from '@zenith/shared/identity';
 import { pickEntity } from '../../lib/entity-map';
 
-export function mapTenantPackage(
-  row: TenantPackageRow,
-  opts?: { features?: string[] },
-) {
+export function mapTenantPackage(row: TenantPackageRow, opts?: { features?: string[] }) {
   return pickEntity(tenantPackageSchema, row, {
     ...(opts?.features === undefined ? {} : { features: opts.features, featureCount: opts.features.length }),
   });
@@ -50,13 +47,14 @@ export async function listTenantPackages(q: QueryOutputOf<typeof tenantPackageCo
     page,
     pageSize,
     count: () => db.$count(tenantPackages, where),
-    rows: () => db.query.tenantPackages.findMany({
-      where,
-      orderBy: desc(tenantPackages.id),
-      limit: pageSize,
-      offset: pageOffset(page, pageSize),
-      with: { packageFeatures: { columns: { featureKey: true } } },
-    }),
+    rows: () =>
+      db.query.tenantPackages.findMany({
+        where,
+        orderBy: desc(tenantPackages.id),
+        limit: pageSize,
+        offset: pageOffset(page, pageSize),
+        with: { packageFeatures: { columns: { featureKey: true } } },
+      }),
     map: (row) => mapTenantPackage(row, { features: row.packageFeatures.map((f) => f.featureKey) }),
   });
 }
@@ -69,10 +67,13 @@ export async function listAllTenantPackages() {
 }
 
 export async function getTenantPackage(id: number) {
-  const row = requireRow(await db.query.tenantPackages.findFirst({
-    where: eq(tenantPackages.id, id),
-    with: { packageFeatures: { columns: { featureKey: true } } },
-  }), '套餐不存在');
+  const row = requireRow(
+    await db.query.tenantPackages.findFirst({
+      where: eq(tenantPackages.id, id),
+      with: { packageFeatures: { columns: { featureKey: true } } },
+    }),
+    '套餐不存在',
+  );
   return mapTenantPackage(row, { features: row.packageFeatures.map((f) => f.featureKey) });
 }
 
@@ -155,6 +156,9 @@ export async function batchDeleteTenantPackages(ids: number[]) {
   if (bound > 0) {
     throw new HTTPException(409, { message: '所选套餐中存在已绑定租户的套餐，请先解绑或迁移后再删除' });
   }
-  const deleted = await db.delete(tenantPackages).where(inArray(tenantPackages.id, ids)).returning({ id: tenantPackages.id });
+  const deleted = await db
+    .delete(tenantPackages)
+    .where(inArray(tenantPackages.id, ids))
+    .returning({ id: tenantPackages.id });
   return deleted.length;
 }

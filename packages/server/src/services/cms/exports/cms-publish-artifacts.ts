@@ -60,7 +60,9 @@ function normalizeQuery(query: Record<string, unknown>): CmsPublishArtifactListF
 const buildArtifactWhere = (query: Record<string, unknown>) => buildCmsPublishArtifactsWhere(normalizeQuery(query));
 
 async function loadRows(query: Record<string, unknown>): Promise<PublishArtifactExportRow[]> {
-  const rows = await db.select({ artifact: cmsPublishArtifacts }).from(cmsPublishArtifacts)
+  const rows = await db
+    .select({ artifact: cmsPublishArtifacts })
+    .from(cmsPublishArtifacts)
     .innerJoin(asyncTasks, eq(cmsPublishArtifacts.taskId, asyncTasks.id))
     .where(await buildArtifactWhere(query))
     .orderBy(desc(cmsPublishArtifacts.id))
@@ -92,7 +94,9 @@ export const cmsPublishArtifactsExportDefinition = defineExport<Record<string, u
   retention: RETENTION_7_DAYS,
   columns,
   countRows: async (query) => {
-    const [row] = await db.select({ total: sql<number>`count(*)::int` }).from(cmsPublishArtifacts)
+    const [row] = await db
+      .select({ total: sql<number>`count(*)::int` })
+      .from(cmsPublishArtifacts)
       .innerJoin(asyncTasks, eq(cmsPublishArtifacts.taskId, asyncTasks.id))
       .where(await buildArtifactWhere(query));
     return row?.total ?? 0;

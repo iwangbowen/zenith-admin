@@ -26,15 +26,32 @@ export interface ShareSessionPayload {
   expiresAt: string;
 }
 
-export function logShareAccess(share: Pick<ReportDashboardShareRow, 'id' | 'dashboardId'>, action: 'access' | 'view' | 'data', ok: boolean): void {
+export function logShareAccess(
+  share: Pick<ReportDashboardShareRow, 'id' | 'dashboardId'>,
+  action: 'access' | 'view' | 'data',
+  ok: boolean,
+): void {
   let clientIp: string | null = null;
-  try { clientIp = getClientIp(getCtx()); } catch { /* noop */ }
-  void db.insert(reportShareAccessLogs)
+  try {
+    clientIp = getClientIp(getCtx());
+  } catch {
+    /* noop */
+  }
+  void db
+    .insert(reportShareAccessLogs)
     .values({ shareId: share.id, dashboardId: share.dashboardId, action, clientIp, ok })
-    .catch((err) => logger.warn('公开分享访问日志写入失败', { shareId: share.id, err: err instanceof Error ? err.message : String(err) }));
+    .catch((err) =>
+      logger.warn('公开分享访问日志写入失败', {
+        shareId: share.id,
+        err: err instanceof Error ? err.message : String(err),
+      }),
+    );
 }
 
-export async function ensureShareAccessAllowed(share: ReportDashboardShareRow, action: 'access' | 'view' | 'data'): Promise<{ dashboard: ReportDashboardRow; clientIp: string }> {
+export async function ensureShareAccessAllowed(
+  share: ReportDashboardShareRow,
+  action: 'access' | 'view' | 'data',
+): Promise<{ dashboard: ReportDashboardRow; clientIp: string }> {
   const dashboard = await ensureDashboardExists(share.dashboardId);
   if (!share.enabled) {
     logShareAccess(share, action, false);
@@ -53,7 +70,9 @@ export async function ensureShareAccessAllowed(share: ReportDashboardShareRow, a
     throw new HTTPException(403, { message: '链接已过期' });
   }
   const clientIp = getClientIp(getCtx());
-  if (!ensureAccessAllowedByIp(clientIp, (share.allowedIps ?? []) as string[], (share.allowedCidrs ?? []) as string[])) {
+  if (
+    !ensureAccessAllowedByIp(clientIp, (share.allowedIps ?? []) as string[], (share.allowedCidrs ?? []) as string[])
+  ) {
     logShareAccess(share, action, false);
     throw new HTTPException(403, { message: '当前 IP 不在允许范围内' });
   }
@@ -62,12 +81,10 @@ export async function ensureShareAccessAllowed(share: ReportDashboardShareRow, a
 
 export async function claimShareAccess(share: ReportDashboardShareRow): Promise<void> {
   const where = share.maxAccessCount
-    ? and(
-        eq(reportDashboardShares.id, share.id),
-        lt(reportDashboardShares.accessCount, share.maxAccessCount),
-      )
+    ? and(eq(reportDashboardShares.id, share.id), lt(reportDashboardShares.accessCount, share.maxAccessCount))
     : eq(reportDashboardShares.id, share.id);
-  const [claimedOrUndefined] = await db.update(reportDashboardShares)
+  const [claimedOrUndefined] = await db
+    .update(reportDashboardShares)
     .set({ accessCount: sql`${reportDashboardShares.accessCount} + 1` })
     .where(where)
     .returning({ id: reportDashboardShares.id });
@@ -75,19 +92,23 @@ export async function claimShareAccess(share: ReportDashboardShareRow): Promise<
 }
 
 export async function releaseShareAccess(shareId: number): Promise<void> {
-  await db.update(reportDashboardShares)
+  await db
+    .update(reportDashboardShares)
     .set({ accessCount: sql`GREATEST(${reportDashboardShares.accessCount} - 1, 0)` })
     .where(eq(reportDashboardShares.id, shareId));
 }
 
 export async function findShareByToken(token: string): Promise<ReportDashboardShareRow> {
   const tokenHash = createHash('sha256').update(token).digest('hex');
-  const [shareOrUndefined] = await db.select().from(reportDashboardShares)
+  const [shareOrUndefined] = await db
+    .select()
+    .from(reportDashboardShares)
     .where(or(eq(reportDashboardShares.token, tokenHash), eq(reportDashboardShares.token, token)))
     .limit(1);
   const share = requireRow(shareOrUndefined, '链接不存在或已停用');
   if (share.token === token && !share.tokenEncrypted) {
-    await db.update(reportDashboardShares)
+    await db
+      .update(reportDashboardShares)
       .set({ token: tokenHash, tokenEncrypted: encryptField(token) })
       .where(eq(reportDashboardShares.id, share.id));
   }

@@ -12,7 +12,12 @@ import { httpRequest } from '../../lib/http-client';
 import { AI_SSRF_OPTIONS } from '../../lib/ai/outbound';
 import { HTTPException } from 'hono/http-exception';
 import logger from '../../lib/logger';
-import type { CreateAiKnowledgeBaseInput, UpdateAiKnowledgeBaseInput, AddAiKbDocumentInput, ImportAiKbUrlInput } from '@zenith/shared/ai';
+import type {
+  CreateAiKnowledgeBaseInput,
+  UpdateAiKnowledgeBaseInput,
+  AddAiKbDocumentInput,
+  ImportAiKbUrlInput,
+} from '@zenith/shared/ai';
 
 /** 分块目标大小（字符,recursive 策略段落边界优先） */
 const CHUNK_SIZE = 800;
@@ -113,17 +118,24 @@ export async function deleteKnowledgeBase(id: number) {
 
 export async function listKbDocuments(kbId: number) {
   await ensureKbOwner(kbId);
-  const rows = await db.select().from(aiKbDocuments).where(eq(aiKbDocuments.kbId, kbId)).orderBy(desc(aiKbDocuments.createdAt));
+  const rows = await db
+    .select()
+    .from(aiKbDocuments)
+    .where(eq(aiKbDocuments.kbId, kbId))
+    .orderBy(desc(aiKbDocuments.createdAt));
   return rows.map(mapDoc);
 }
 
 /** 文档分块内容（回看原文）：按分块顺序返回 */
 export async function listKbChunks(kbId: number, docId: number) {
   await ensureKbOwner(kbId);
-  const [doc] = await db.select().from(aiKbDocuments)
+  const [doc] = await db
+    .select()
+    .from(aiKbDocuments)
     .where(and(eq(aiKbDocuments.id, docId), eq(aiKbDocuments.kbId, kbId)));
   requireRow(doc, '文档不存在');
-  const rows = await db.select({ id: aiKbChunks.id, content: aiKbChunks.content, tokenCount: aiKbChunks.tokenCount })
+  const rows = await db
+    .select({ id: aiKbChunks.id, content: aiKbChunks.content, tokenCount: aiKbChunks.tokenCount })
     .from(aiKbChunks)
     .where(and(eq(aiKbChunks.kbId, kbId), eq(aiKbChunks.docId, docId)))
     .orderBy(aiKbChunks.id);
@@ -168,8 +180,15 @@ export async function addKbDocument(kbId: number, input: AddAiKbDocumentInput, s
  * 低层入库（不做属主校验）：供本域 addKbDocument 与知识中心（Wiki）发布同步复用。
  * 分块 → （可选）向量化 → 入库（分块文本进 ai_kb_chunks，向量进 Mastra PgVector 索引 kb_{kbId}）。
  */
-export async function ingestKbDocument(kbId: number, input: { name: string; content: string }, sourceUrl: string | null = null) {
-  const kb = requireRow(await db.query.aiKnowledgeBases.findFirst({ where: eq(aiKnowledgeBases.id, kbId) }), '知识库不存在');
+export async function ingestKbDocument(
+  kbId: number,
+  input: { name: string; content: string },
+  sourceUrl: string | null = null,
+) {
+  const kb = requireRow(
+    await db.query.aiKnowledgeBases.findFirst({ where: eq(aiKnowledgeBases.id, kbId) }),
+    '知识库不存在',
+  );
   const chunks = await chunkText(input.content);
   requireRow(chunks[0], '内容为空，无法入库', 400);
 
@@ -187,14 +206,17 @@ export async function ingestKbDocument(kbId: number, input: { name: string; cont
     const embeddings = await embedTexts(chunks);
     const embeddingModel = embeddings ? (await getSettings('ai')).embeddingModel : null;
     // 账本只存文本(关键词兜底检索 + UI 计数);向量归 Mastra PgVector
-    const inserted = await db.insert(aiKbChunks).values(
-      chunks.map((content) => ({
-        kbId,
-        docId: doc.id,
-        content,
-        tokenCount: estimateTokens(content),
-      })),
-    ).returning({ id: aiKbChunks.id });
+    const inserted = await db
+      .insert(aiKbChunks)
+      .values(
+        chunks.map((content) => ({
+          kbId,
+          docId: doc.id,
+          content,
+          tokenCount: estimateTokens(content),
+        })),
+      )
+      .returning({ id: aiKbChunks.id });
 
     if (embeddings && embeddings.length > 0) {
       const vector = await getMastraVector();
@@ -214,7 +236,8 @@ export async function ingestKbDocument(kbId: number, input: { name: string; cont
         })),
       });
     }
-    await db.update(aiKbDocuments)
+    await db
+      .update(aiKbDocuments)
       .set({ status: 'ready', chunkCount: chunks.length })
       .where(eq(aiKbDocuments.id, doc.id));
     if (embeddingModel && kb.embeddingModel !== embeddingModel) {
@@ -222,7 +245,8 @@ export async function ingestKbDocument(kbId: number, input: { name: string; cont
     }
     return mapDoc({ ...doc, status: 'ready', chunkCount: chunks.length });
   } catch (err) {
-    await db.update(aiKbDocuments)
+    await db
+      .update(aiKbDocuments)
       .set({ status: 'failed', error: err instanceof Error ? err.message.slice(0, 500) : '处理失败' })
       .where(eq(aiKbDocuments.id, doc.id));
     throw err;
@@ -293,9 +317,11 @@ async function deleteDocVectors(kbId: number, docIds: number[]): Promise<void> {
     const indexName = kbIndexName(kbId);
     const BATCH = 50;
     for (let i = 0; i < chunkRows.length; i += BATCH) {
-      await Promise.all(chunkRows.slice(i, i + BATCH).map((r) =>
-        vector.deleteVector({ indexName, id: `chunk-${r.id}` }).catch(() => {}),
-      ));
+      await Promise.all(
+        chunkRows
+          .slice(i, i + BATCH)
+          .map((r) => vector.deleteVector({ indexName, id: `chunk-${r.id}` }).catch(() => {})),
+      );
     }
   } catch (err) {
     logger.warn('[ai-kb] delete doc vectors failed', { kbId, docIds, err });
@@ -304,7 +330,10 @@ async function deleteDocVectors(kbId: number, docIds: number[]): Promise<void> {
 
 export async function deleteKbDocument(kbId: number, docId: number) {
   await ensureKbOwner(kbId);
-  const [doc] = await db.select().from(aiKbDocuments).where(and(eq(aiKbDocuments.id, docId), eq(aiKbDocuments.kbId, kbId)));
+  const [doc] = await db
+    .select()
+    .from(aiKbDocuments)
+    .where(and(eq(aiKbDocuments.id, docId), eq(aiKbDocuments.kbId, kbId)));
   requireRow(doc, '文档不存在');
   await deleteDocVectors(kbId, [docId]);
   await db.delete(aiKbDocuments).where(eq(aiKbDocuments.id, docId));
@@ -316,7 +345,10 @@ export async function removeKbDocumentsBySource(kbId: number, sourceUrl: string)
     .select({ id: aiKbDocuments.id })
     .from(aiKbDocuments)
     .where(and(eq(aiKbDocuments.kbId, kbId), eq(aiKbDocuments.sourceUrl, sourceUrl)));
-  await deleteDocVectors(kbId, docs.map((d) => d.id));
+  await deleteDocVectors(
+    kbId,
+    docs.map((d) => d.id),
+  );
   await db.delete(aiKbDocuments).where(and(eq(aiKbDocuments.kbId, kbId), eq(aiKbDocuments.sourceUrl, sourceUrl)));
 }
 
@@ -335,14 +367,23 @@ function keywordScore(content: string, terms: string[]): number {
 }
 
 function splitTerms(query: string): string[] {
-  return query.toLowerCase().split(/[\s,，。？?!！、]+/).filter((t) => t.length >= 2).slice(0, 10);
+  return query
+    .toLowerCase()
+    .split(/[\s,，。？?!！、]+/)
+    .filter((t) => t.length >= 2)
+    .slice(0, 10);
 }
 
 /**
  * 知识库混合检索：Mastra PgVector 相似度 0.7 + 关键词命中 0.3 加权；
  * 向量不可用（未配置 embedding / 模型不一致 / 索引缺失）时退化为纯关键词。返回 top N 分块（附综合分数）。
  */
-export async function retrieveKbContext(kbId: number, ownerId: number, query: string, topN = 4): Promise<KbRetrievedChunk[]> {
+export async function retrieveKbContext(
+  kbId: number,
+  ownerId: number,
+  query: string,
+  topN = 4,
+): Promise<KbRetrievedChunk[]> {
   const [kb] = await db.select().from(aiKnowledgeBases).where(eq(aiKnowledgeBases.id, kbId));
   if (!kb || kb.userId !== ownerId) return [];
 
@@ -370,7 +411,11 @@ export async function retrieveKbContext(kbId: number, ownerId: number, query: st
               return {
                 docName: meta.docName ?? '未知文档',
                 content,
-                score: Math.round((HYBRID_VECTOR_WEIGHT * (r.score ?? 0) + HYBRID_KEYWORD_WEIGHT * keywordScore(content, terms)) * 1000) / 1000,
+                score:
+                  Math.round(
+                    (HYBRID_VECTOR_WEIGHT * (r.score ?? 0) + HYBRID_KEYWORD_WEIGHT * keywordScore(content, terms)) *
+                      1000,
+                  ) / 1000,
               };
             })
             .filter((c) => c.content)

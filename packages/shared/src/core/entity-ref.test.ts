@@ -3,11 +3,13 @@ import { normalizeSubjectRefs, SUBJECT_REF_LIMIT } from './entity-ref';
 
 describe('structured subject identity', () => {
   it('deduplicates the same role while preserving distinct roles', () => {
-    expect(normalizeSubjectRefs([
-      { type: 'payment.order', key: '12', role: 'primary' },
-      { type: ' payment.order ', key: '12 ', role: 'primary' },
-      { type: 'payment.order', key: '12', role: 'related' },
-    ])).toEqual([
+    expect(
+      normalizeSubjectRefs([
+        { type: 'payment.order', key: '12', role: 'primary' },
+        { type: ' payment.order ', key: '12 ', role: 'primary' },
+        { type: 'payment.order', key: '12', role: 'related' },
+      ]),
+    ).toEqual([
       { type: 'payment.order', key: '12', role: 'primary' },
       { type: 'payment.order', key: '12', role: 'related' },
     ]);
@@ -19,7 +21,10 @@ describe('structured subject identity', () => {
   });
 
   it('fails explicitly when the unique subject budget is exceeded', () => {
-    const refs = Array.from({ length: SUBJECT_REF_LIMIT + 1 }, (_, index) => ({ type: 'payment.order', key: String(index) }));
+    const refs = Array.from({ length: SUBJECT_REF_LIMIT + 1 }, (_, index) => ({
+      type: 'payment.order',
+      key: String(index),
+    }));
     expect(() => normalizeSubjectRefs(refs)).toThrow('Too many subject references');
     expect(normalizeSubjectRefs(Array.from({ length: 200 }, () => refs[0]))).toHaveLength(1);
   });

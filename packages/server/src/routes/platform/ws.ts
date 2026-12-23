@@ -16,7 +16,14 @@ import type { JwtPayload } from '../../middleware/auth';
 import { authenticateAdminWs } from '../../lib/ws-auth';
 import { maintenanceRealtimeAllowed } from '../../lib/maintenance-realtime';
 import { getClientIp } from '../../lib/request-helpers';
-import { registerConnection, removeConnection, sendToUser, sendWsControl, incWsRecv, isUserOnline } from '../../lib/ws-manager';
+import {
+  registerConnection,
+  removeConnection,
+  sendToUser,
+  sendWsControl,
+  incWsRecv,
+  isUserOnline,
+} from '../../lib/ws-manager';
 import { WS_REPLAY_LIMIT, ackWsDelivery, replayWsDeliveries } from '../../lib/ws-outbox';
 import { getCallConversation, joinRoom, leaveAllRooms, leaveRoom } from '../../lib/rtc-manager';
 import { getConversationMemberIds } from '../../lib/chat-member-cache';
@@ -29,8 +36,13 @@ const positiveInt = z.number().int().positive();
 /** 可靠投递游标 / ack id 与 ws_delivery_outbox.id（int4 identity）对齐，避免越界值触发数据库参数错误 */
 const outboxId = z.number().int().min(1).max(2_147_483_647);
 const callId = z.string().min(1).max(128);
-const sdp = z.string().min(1).max(64 * 1024);
-const peerInfo = z.object({ userId: z.number(), nickname: z.string().max(200), avatar: z.string().max(2048).nullable() }).passthrough();
+const sdp = z
+  .string()
+  .min(1)
+  .max(64 * 1024);
+const peerInfo = z
+  .object({ userId: z.number(), nickname: z.string().max(200), avatar: z.string().max(2048).nullable() })
+  .passthrough();
 const iceCandidate = z.object({
   candidate: z.string().max(4096).optional(),
   sdpMid: z.string().max(64).nullable().optional(),
@@ -56,15 +68,44 @@ const inboundFrameSchema = z.discriminatedUnion('type', [
       conversationName: z.string().max(200).nullable().optional(),
     }),
   }),
-  z.object({ type: z.literal('rtc:join'), payload: z.object({ callId, conversationId: positiveInt, from: peerInfo.optional() }) }),
-  z.object({ type: z.literal('rtc:accept'), payload: z.object({ callId, to: positiveInt, from: peerInfo.optional() }) }),
-  z.object({ type: z.literal('rtc:reject'), payload: z.object({ callId, to: positiveInt, reason: z.string().max(200).optional() }) }),
+  z.object({
+    type: z.literal('rtc:join'),
+    payload: z.object({ callId, conversationId: positiveInt, from: peerInfo.optional() }),
+  }),
+  z.object({
+    type: z.literal('rtc:accept'),
+    payload: z.object({ callId, to: positiveInt, from: peerInfo.optional() }),
+  }),
+  z.object({
+    type: z.literal('rtc:reject'),
+    payload: z.object({ callId, to: positiveInt, reason: z.string().max(200).optional() }),
+  }),
   z.object({ type: z.literal('rtc:busy'), payload: z.object({ callId, to: positiveInt }) }),
-  z.object({ type: z.literal('rtc:cancel'), payload: z.object({ callId, conversationId: positiveInt, to: positiveInt.optional() }) }),
-  z.object({ type: z.literal('rtc:leave'), payload: z.object({ callId, conversationId: positiveInt.or(z.literal(0)), from: z.number().optional(), to: positiveInt.optional() }) }),
-  z.object({ type: z.literal('rtc:offer'), payload: z.object({ callId, to: positiveInt, from: z.number().optional(), sdp }) }),
-  z.object({ type: z.literal('rtc:answer'), payload: z.object({ callId, to: positiveInt, from: z.number().optional(), sdp }) }),
-  z.object({ type: z.literal('rtc:ice'), payload: z.object({ callId, to: positiveInt, from: z.number().optional(), candidate: iceCandidate }) }),
+  z.object({
+    type: z.literal('rtc:cancel'),
+    payload: z.object({ callId, conversationId: positiveInt, to: positiveInt.optional() }),
+  }),
+  z.object({
+    type: z.literal('rtc:leave'),
+    payload: z.object({
+      callId,
+      conversationId: positiveInt.or(z.literal(0)),
+      from: z.number().optional(),
+      to: positiveInt.optional(),
+    }),
+  }),
+  z.object({
+    type: z.literal('rtc:offer'),
+    payload: z.object({ callId, to: positiveInt, from: z.number().optional(), sdp }),
+  }),
+  z.object({
+    type: z.literal('rtc:answer'),
+    payload: z.object({ callId, to: positiveInt, from: z.number().optional(), sdp }),
+  }),
+  z.object({
+    type: z.literal('rtc:ice'),
+    payload: z.object({ callId, to: positiveInt, from: z.number().optional(), candidate: iceCandidate }),
+  }),
 ]);
 
 type InboundFrame = z.infer<typeof inboundFrameSchema>;
@@ -122,7 +163,12 @@ async function relayToConversation(conversationId: number, senderId: number, msg
  * 定向信令：`to` 必须与发送者同属该通话所在会话；否则丢弃。
  * 没有定向目标时按会话广播。
  */
-async function relayRtc(conversationId: number, senderId: number, to: number | undefined, msg: WsMessage): Promise<void> {
+async function relayRtc(
+  conversationId: number,
+  senderId: number,
+  to: number | undefined,
+  msg: WsMessage,
+): Promise<void> {
   const memberIds = await getConversationMemberIds(conversationId);
   if (!memberIds.includes(senderId)) return;
   if (to !== undefined) {
@@ -165,7 +211,10 @@ async function handleRtc(identity: ConnectionIdentity, frame: RtcFrame): Promise
       const conversationId = getCallConversation(frame.payload.callId);
       if (conversationId === null) return;
       if (joinRoom(frame.payload.callId, conversationId, identity.self) === null) return;
-      await relayRtc(conversationId, senderId, frame.payload.to, { type: 'rtc:accept', payload: { ...frame.payload, from: identity.self } });
+      await relayRtc(conversationId, senderId, frame.payload.to, {
+        type: 'rtc:accept',
+        payload: { ...frame.payload, from: identity.self },
+      });
       return;
     }
     case 'rtc:reject':
@@ -249,7 +298,8 @@ export function createWsRoute(upgradeWebSocket: UpgradeWebSocket) {
         async onMessage(evt, ws) {
           if (!identity) return;
           // 先解析小帧：__ack 走独立令牌桶，避免一页 200 个补投确认耗尽业务桶后把后续 hello / 心跳挤掉
-          const smallFrame = typeof evt.data === 'string' && evt.data.length <= CONTROL_FRAME_MAX_BYTES ? parseFrame(evt.data) : null;
+          const smallFrame =
+            typeof evt.data === 'string' && evt.data.length <= CONTROL_FRAME_MAX_BYTES ? parseFrame(evt.data) : null;
           let frame: InboundFrame | null;
           if (smallFrame?.type === '__ack') {
             const ackAllowed = ackBucket.take();
@@ -289,21 +339,27 @@ export function createWsRoute(upgradeWebSocket: UpgradeWebSocket) {
               return;
             }
             await handleRtc(identity, frame);
-          } catch { /* 成员查询失败等：丢弃该帧 */ }
+          } catch {
+            /* 成员查询失败等：丢弃该帧 */
+          }
         },
         onClose(evt, ws) {
           if (!identity) return;
           const { userId } = identity.payload;
-          const reason = evt && typeof evt === 'object' && 'reason' in evt && typeof (evt as { reason: unknown }).reason === 'string'
-            ? ((evt as { reason: string }).reason || 'close')
-            : 'close';
+          const reason =
+            evt && typeof evt === 'object' && 'reason' in evt && typeof (evt as { reason: unknown }).reason === 'string'
+              ? (evt as { reason: string }).reason || 'close'
+              : 'close';
           removeConnection(ws, reason);
           // 通话房间按用户记账：仅当用户最后一条连接断开时才离开所有房间并通知其余成员；
           // 断网重连的新旧连接并存、其它标签页关闭都不会打断进行中的通话
           if (isUserOnline(userId)) return;
           for (const { callId: id, conversationId, remaining } of leaveAllRooms(userId)) {
             for (const target of remaining) {
-              sendToUser(target, { type: 'rtc:leave', payload: { callId: id, conversationId, from: userId, to: target } });
+              sendToUser(target, {
+                type: 'rtc:leave',
+                payload: { callId: id, conversationId, from: userId, to: target },
+              });
             }
           }
         },

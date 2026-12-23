@@ -1,12 +1,29 @@
 import { relations } from 'drizzle-orm';
-import { numberingRules, numberingVersions, numberingBindings, numberingCounters, numberingAllocations } from '../numbering';
+import {
+  numberingRules,
+  numberingVersions,
+  numberingBindings,
+  numberingCounters,
+  numberingAllocations,
+} from '../numbering';
 import { tenants, users } from '../core';
 
 export const numberingRulesRelations = relations(numberingRules, ({ one, many }) => ({
   tenant: one(tenants, { fields: [numberingRules.tenantId], references: [tenants.id] }),
-  createdByUser: one(users, { fields: [numberingRules.createdBy], references: [users.id], relationName: 'numberingRuleCreator' }),
-  updatedByUser: one(users, { fields: [numberingRules.updatedBy], references: [users.id], relationName: 'numberingRuleUpdater' }),
-  versions: many(numberingVersions), bindings: many(numberingBindings), counters: many(numberingCounters), allocations: many(numberingAllocations),
+  createdByUser: one(users, {
+    fields: [numberingRules.createdBy],
+    references: [users.id],
+    relationName: 'numberingRuleCreator',
+  }),
+  updatedByUser: one(users, {
+    fields: [numberingRules.updatedBy],
+    references: [users.id],
+    relationName: 'numberingRuleUpdater',
+  }),
+  versions: many(numberingVersions),
+  bindings: many(numberingBindings),
+  counters: many(numberingCounters),
+  allocations: many(numberingAllocations),
 }));
 
 export const numberingVersionsRelations = relations(numberingVersions, ({ one }) => ({

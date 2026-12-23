@@ -30,10 +30,14 @@ function fresh(): EditorState {
 }
 
 it('resolves a conflicting cell by primary key without touching other draft fields', () => {
-  const draft = stateStageCellsBatch(fresh(), [
-    { kind: 'existing', row: row1, columnName: 'name', value: 'draft' },
-    { kind: 'existing', row: row1, columnName: 'age', value: 31 },
-  ], PK);
+  const draft = stateStageCellsBatch(
+    fresh(),
+    [
+      { kind: 'existing', row: row1, columnName: 'name', value: 'draft' },
+      { kind: 'existing', row: row1, columnName: 'age', value: 31 },
+    ],
+    PK,
+  );
   const rebased = stateResolveDraftCell(draft, PK, { id: 1 }, 'name', 'current', true);
   expect(editorMutations(rebased, PK).updates).toEqual([
     { pk: { id: 1 }, changes: { name: 'draft', age: 31 }, originals: { name: 'current', age: 30 } },
@@ -51,7 +55,9 @@ it('撤销审阅中的隐藏行草稿时按主键定位，并保留其它草稿'
   const restored = stateDiscardMutation(c, { kind: 'delete', pk: { id: 1 } }, PK);
   const remaining = stateDiscardMutation(restored, { kind: 'update', pk: { id: 2 } }, PK);
   expect(editorMutations(remaining, PK)).toEqual({
-    inserts: [], deletes: [], updates: [{ pk: { id: 1 }, changes: { name: 'Alicia' }, originals: { name: 'Alice' } }],
+    inserts: [],
+    deletes: [],
+    updates: [{ pk: { id: 1 }, changes: { name: 'Alicia' }, originals: { name: 'Alice' } }],
   });
 });
 
@@ -196,12 +202,16 @@ describe('新增行草稿', () => {
 describe('stateStageCellsBatch', () => {
   it('批量暂存已有行多列与新增草稿，不覆盖新增草稿未改字段', () => {
     let s = stateAddNewRow(fresh(), 1, { name: 'init', age: 1 });
-    s = stateStageCellsBatch(s, [
-      { kind: 'existing', row: row1, columnName: 'name', value: 'X' },
-      { kind: 'existing', row: row1, columnName: 'age', value: 31 },
-      { kind: 'new', clientId: 1, columnName: 'name', value: 'New' },
-      { kind: 'new', clientId: 1, columnName: 'note', value: null },
-    ], PK);
+    s = stateStageCellsBatch(
+      s,
+      [
+        { kind: 'existing', row: row1, columnName: 'name', value: 'X' },
+        { kind: 'existing', row: row1, columnName: 'age', value: 31 },
+        { kind: 'new', clientId: 1, columnName: 'name', value: 'New' },
+        { kind: 'new', clientId: 1, columnName: 'note', value: null },
+      ],
+      PK,
+    );
     const updates = pendingToUpdates(s.pending);
     expect(updates).toEqual([
       { pk: { id: 1 }, changes: { name: 'X', age: 31 }, originals: { name: 'Alice', age: 30 } },
@@ -252,9 +262,7 @@ describe('editorMutations', () => {
     let s = fresh();
     s = stateStageCell(s, row1, PK, 'name', 'X');
     const m = editorMutations(s, PK);
-    expect(m.updates).toEqual([
-      { pk: { id: 1 }, changes: { name: 'X' }, originals: { name: 'Alice' } },
-    ]);
+    expect(m.updates).toEqual([{ pk: { id: 1 }, changes: { name: 'X' }, originals: { name: 'Alice' } }]);
   });
 });
 

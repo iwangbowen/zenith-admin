@@ -29,7 +29,11 @@ function depthOf(nodes: ReadonlyMap<number, CmsSiteHierarchyNode>, id: number): 
   return depth;
 }
 
-function subtreeHeight(nodes: ReadonlyMap<number, CmsSiteHierarchyNode>, ids: readonly number[], rootDepth: number): number {
+function subtreeHeight(
+  nodes: ReadonlyMap<number, CmsSiteHierarchyNode>,
+  ids: readonly number[],
+  rootDepth: number,
+): number {
   return Math.max(...ids.map((id) => depthOf(nodes, id) - rootDepth + 1), 1);
 }
 

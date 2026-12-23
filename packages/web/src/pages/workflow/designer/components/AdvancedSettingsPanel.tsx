@@ -6,7 +6,12 @@ import { Button, Divider, Form, Radio, Select, Space, Tooltip, Typography } from
 import type { FormApi } from '@douyinfe/semi-ui/lib/es/form/interface';
 import { ExternalLink, Plus } from 'lucide-react';
 import type { WorkflowDesignPolicy, WorkflowFormField, WorkflowNotifyChannels } from '@zenith/shared/workflow';
-import { WORKFLOW_APPROVER_DEDUP_OPTIONS, WORKFLOW_SUMMARY_MAX_FIELDS, isWorkflowSummaryCapableField, resolveApproverDedupMode } from '@zenith/shared/workflow';
+import {
+  WORKFLOW_APPROVER_DEDUP_OPTIONS,
+  WORKFLOW_SUMMARY_MAX_FIELDS,
+  isWorkflowSummaryCapableField,
+  resolveApproverDedupMode,
+} from '@zenith/shared/workflow';
 import { useWorkflowPrintTemplateOptions } from '@/hooks/queries/report-print';
 import { usePermission } from '@/hooks/usePermission';
 import type { AdvancedSettingsData } from './advanced-settings';
@@ -33,7 +38,15 @@ interface AdvancedSettingsProps {
   };
 }
 
-export default function AdvancedSettingsPanel({ settings, onChange, readOnly = false, lockedSettings = [], formFields = [], numberingFields = [], print }: Readonly<AdvancedSettingsProps>) {
+export default function AdvancedSettingsPanel({
+  settings,
+  onChange,
+  readOnly = false,
+  lockedSettings = [],
+  formFields = [],
+  numberingFields = [],
+  print,
+}: Readonly<AdvancedSettingsProps>) {
   const notify: WorkflowNotifyChannels = settings.notifyChannels ?? {};
   // useEditModal 例外：工作流设计器面板（高级设置随设计器整体保存，值经 onChange 回写）
   const formApiRef = useRef<FormApi | null>(null);
@@ -51,15 +64,23 @@ export default function AdvancedSettingsPanel({ settings, onChange, readOnly = f
   return (
     <div className="fd-basic-info">
       <div className="fd-basic-info__inner">
-        {lockedSettings.length > 0 && <Typography.Paragraph type="tertiary" size="small">灰色配置由业务策略固定，不支持在设计器中修改。</Typography.Paragraph>}
+        {lockedSettings.length > 0 && (
+          <Typography.Paragraph type="tertiary" size="small">
+            灰色配置由业务策略固定，不支持在设计器中修改。
+          </Typography.Paragraph>
+        )}
         <Form
-          getFormApi={(api) => { formApiRef.current = api; }}
-          initValues={{
-            ...settings,
-            notifyChannels: settings.notifyChannels ?? {},
-            print: settings.print ?? {},
-            approverDedupMode: resolveApproverDedupMode(settings),
-          } as unknown as Record<string, unknown>}
+          getFormApi={(api) => {
+            formApiRef.current = api;
+          }}
+          initValues={
+            {
+              ...settings,
+              notifyChannels: settings.notifyChannels ?? {},
+              print: settings.print ?? {},
+              approverDedupMode: resolveApproverDedupMode(settings),
+            } as unknown as Record<string, unknown>
+          }
           labelPosition="left"
           labelWidth={180}
           disabled={readOnly}
@@ -67,9 +88,21 @@ export default function AdvancedSettingsPanel({ settings, onChange, readOnly = f
             onChange({ ...settings, ...values });
           }}
         >
-          <Form.Switch field="allowWithdraw" label="允许撤回" disabled={readOnly || lockedSettings.includes('allowWithdraw')} />
-          <Form.Switch field="allowResubmit" label="允许驳回后重新提交" disabled={readOnly || lockedSettings.includes('allowResubmit')} />
-          <Form.Switch field="notifyInitiator" label="流程结束后通知发起人" disabled={readOnly || lockedSettings.includes('notifyInitiator')} />
+          <Form.Switch
+            field="allowWithdraw"
+            label="允许撤回"
+            disabled={readOnly || lockedSettings.includes('allowWithdraw')}
+          />
+          <Form.Switch
+            field="allowResubmit"
+            label="允许驳回后重新提交"
+            disabled={readOnly || lockedSettings.includes('allowResubmit')}
+          />
+          <Form.Switch
+            field="notifyInitiator"
+            label="流程结束后通知发起人"
+            disabled={readOnly || lockedSettings.includes('notifyInitiator')}
+          />
           <Form.RadioGroup
             field="approverDedupMode"
             disabled={readOnly || lockedSettings.includes('approverDedupMode')}
@@ -78,7 +111,9 @@ export default function AdvancedSettingsPanel({ settings, onChange, readOnly = f
             extraText="同一审批人在流程中重复出现时的处理方式"
           >
             {WORKFLOW_APPROVER_DEDUP_OPTIONS.map((o) => (
-              <Radio key={o.value} value={o.value}>{o.label}</Radio>
+              <Radio key={o.value} value={o.value}>
+                {o.label}
+              </Radio>
             ))}
           </Form.RadioGroup>
           <Form.Switch field="allowComment" label="允许流程中评论" />
@@ -91,7 +126,11 @@ export default function AdvancedSettingsPanel({ settings, onChange, readOnly = f
             filter
             showClear
             max={WORKFLOW_SUMMARY_MAX_FIELDS}
-            placeholder={summaryFieldOptions.length > 0 ? `最多选择 ${WORKFLOW_SUMMARY_MAX_FIELDS} 个字段` : '当前流程无可用表单字段'}
+            placeholder={
+              summaryFieldOptions.length > 0
+                ? `最多选择 ${WORKFLOW_SUMMARY_MAX_FIELDS} 个字段`
+                : '当前流程无可用表单字段'
+            }
             optionList={summaryFieldOptions}
             style={{ width: '100%' }}
             extraText="待办 / 我的申请列表在标题下直接展示所选字段的值（钉钉式卡片摘要），最多 3 个"
@@ -101,8 +140,12 @@ export default function AdvancedSettingsPanel({ settings, onChange, readOnly = f
           <Form.Slot>
             <Divider margin="8px 0" />
           </Form.Slot>
-          <WorkflowNumberingSettings value={settings.numbering} formFields={numberingFields} readOnly={readOnly}
-            onChange={value => formApiRef.current?.setValue('numbering', value)} />
+          <WorkflowNumberingSettings
+            value={settings.numbering}
+            formFields={numberingFields}
+            readOnly={readOnly}
+            onChange={(value) => formApiRef.current?.setValue('numbering', value)}
+          />
 
           {/* 多渠道通知 */}
           <Form.Slot>
@@ -111,7 +154,13 @@ export default function AdvancedSettingsPanel({ settings, onChange, readOnly = f
           <Form.Switch field="notifyChannels.email" label="邮件通知" />
           <Form.Switch field="notifyChannels.sms" label="短信通知" />
           <div style={{ display: notify.sms ? undefined : 'none' }}>
-            <Form.InputNumber field="notifyChannels.smsTemplateId" label="短信模板 ID" min={1} style={{ width: '100%' }} placeholder="短信模板库中的模板 ID" />
+            <Form.InputNumber
+              field="notifyChannels.smsTemplateId"
+              label="短信模板 ID"
+              min={1}
+              style={{ width: '100%' }}
+              placeholder="短信模板库中的模板 ID"
+            />
           </div>
           <Form.Slot>
             <Typography.Text type="tertiary" size="small">
@@ -139,7 +188,11 @@ export default function AdvancedSettingsPanel({ settings, onChange, readOnly = f
                     style={{ width: '100%' }}
                   />
                   {canManagePrintTemplates && (
-                    <Tooltip content={print.definitionId ? '按当前表单生成一份审批单模板并打开打印设计器调整版式' : '请先保存流程'}>
+                    <Tooltip
+                      content={
+                        print.definitionId ? '按当前表单生成一份审批单模板并打开打印设计器调整版式' : '请先保存流程'
+                      }
+                    >
                       <Button
                         icon={<Plus size={14} />}
                         disabled={readOnly || !print.definitionId}
@@ -163,10 +216,15 @@ export default function AdvancedSettingsPanel({ settings, onChange, readOnly = f
               </Form.Slot>
               <Form.Slot>
                 <Typography.Text type="tertiary" size="small">
-                  模板来自「报表中心 → 打印报表」中实体类型为审批单的模板；不绑定时按表单快照自动排版（栅格 / 分组 / 明细 / 签名 / 审批记录）。
+                  模板来自「报表中心 → 打印报表」中实体类型为审批单的模板；不绑定时按表单快照自动排版（栅格 / 分组 /
+                  明细 / 签名 / 审批记录）。
                 </Typography.Text>
               </Form.Slot>
-              <Form.Switch field="print.onlyWhenApproved" label="仅通过后可打印" extraText="用章 / 合同类流程建议开启，避免打印未生效的单据" />
+              <Form.Switch
+                field="print.onlyWhenApproved"
+                label="仅通过后可打印"
+                extraText="用章 / 合同类流程建议开启，避免打印未生效的单据"
+              />
               <Form.Switch
                 field="print.autoArchive"
                 label="办结自动归档"

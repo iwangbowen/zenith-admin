@@ -28,12 +28,19 @@ export const channelCsKeys = {
     contractKey(channelCsContract.conversations, { params: { id: channelId ?? 0 }, query: params }),
   /** 某会话（运营号 × 用户）的全部消息流分页 */
   conversationMessages: (channelId: number | undefined, userId: number | undefined) =>
-    contractKey(channelCsContract.conversationMessages, { params: { id: channelId ?? 0, userId: userId ?? 0 }, query: {} }),
+    contractKey(channelCsContract.conversationMessages, {
+      params: { id: channelId ?? 0, userId: userId ?? 0 },
+      query: {},
+    }),
   messages: (channelId: number | undefined, userId: number | undefined, params: ChannelConversationMessagesParams) =>
-    contractKey(channelCsContract.conversationMessages, { params: { id: channelId ?? 0, userId: userId ?? 0 }, query: params }),
+    contractKey(channelCsContract.conversationMessages, {
+      params: { id: channelId ?? 0, userId: userId ?? 0 },
+      query: params,
+    }),
   /** 全部快捷回复查询（全局 + 各运营号） */
   quickRepliesAll: contractKey(channelCsContract.quickReplies),
-  quickReplies: (channelId: number | undefined) => contractKey(channelCsContract.quickReplies, { query: { channelId } }),
+  quickReplies: (channelId: number | undefined) =>
+    contractKey(channelCsContract.quickReplies, { query: { channelId } }),
 };
 
 const silent = { silent: true } as const;
@@ -46,12 +53,20 @@ export function useChannelCsAgents() {
   return useApiQuery(channelCsContract.csAgents, { requestOptions: silent });
 }
 
-export function useChannelConversations(channelId: number | undefined, params: ChannelConversationParams, enabled = true) {
-  return useApiQuery(channelCsContract.conversations, { params: { id: channelId ?? 0 }, query: params }, {
-    enabled: enabled && channelId !== undefined,
-    refetchInterval: 30_000,
-    requestOptions: silent,
-  });
+export function useChannelConversations(
+  channelId: number | undefined,
+  params: ChannelConversationParams,
+  enabled = true,
+) {
+  return useApiQuery(
+    channelCsContract.conversations,
+    { params: { id: channelId ?? 0 }, query: params },
+    {
+      enabled: enabled && channelId !== undefined,
+      refetchInterval: 30_000,
+      requestOptions: silent,
+    },
+  );
 }
 
 export function useChannelConversationMessages(
@@ -60,18 +75,26 @@ export function useChannelConversationMessages(
   params: ChannelConversationMessagesParams,
   enabled = true,
 ) {
-  return useApiQuery(channelCsContract.conversationMessages, { params: { id: channelId ?? 0, userId: userId ?? 0 }, query: params }, {
-    enabled: enabled && channelId !== undefined && userId !== undefined,
-    refetchInterval: 15_000,
-    requestOptions: silent,
-  });
+  return useApiQuery(
+    channelCsContract.conversationMessages,
+    { params: { id: channelId ?? 0, userId: userId ?? 0 }, query: params },
+    {
+      enabled: enabled && channelId !== undefined && userId !== undefined,
+      refetchInterval: 15_000,
+      requestOptions: silent,
+    },
+  );
 }
 
 export function useChannelQuickReplies(channelId: number | undefined, enabled = true) {
-  return useApiQuery(channelCsContract.quickReplies, { query: { channelId } }, {
-    enabled: enabled && channelId !== undefined,
-    requestOptions: silent,
-  });
+  return useApiQuery(
+    channelCsContract.quickReplies,
+    { query: { channelId } },
+    {
+      enabled: enabled && channelId !== undefined,
+      requestOptions: silent,
+    },
+  );
 }
 
 export function useChannelCsPerformance(enabled = true) {

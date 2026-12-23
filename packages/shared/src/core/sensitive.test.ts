@@ -100,18 +100,22 @@ describe('脱敏原语', () => {
 });
 
 describe('契约声明与静态发现', () => {
-  const contactSchema = z.object({
-    email: sensitive(z.string().nullable(), 'email'),
-  }).meta({ id: 'Contact' });
+  const contactSchema = z
+    .object({
+      email: sensitive(z.string().nullable(), 'email'),
+    })
+    .meta({ id: 'Contact' });
 
-  const userSchema = z.object({
-    id: z.int(),
-    nickname: z.string(),
-    phone: sensitive(z.string(), 'phone', '手机号码').nullable().optional(),
-    email: sensitive(z.string().nullable(), 'email'),
-    owner: z.object({ contactPhone: sensitive(z.string(), 'phone') }).nullable(),
-    contacts: z.array(contactSchema),
-  }).meta({ id: 'ProbeUser' });
+  const userSchema = z
+    .object({
+      id: z.int(),
+      nickname: z.string(),
+      phone: sensitive(z.string(), 'phone', '手机号码').nullable().optional(),
+      email: sensitive(z.string().nullable(), 'email'),
+      owner: z.object({ contactPhone: sensitive(z.string(), 'phone') }).nullable(),
+      contacts: z.array(contactSchema),
+    })
+    .meta({ id: 'ProbeUser' });
 
   it('sensitive() 写入元数据并保留原 schema 类型', () => {
     expect(sensitiveKindOf(sensitive(z.string(), 'phone'))).toBe('phone');
@@ -121,12 +125,14 @@ describe('契约声明与静态发现', () => {
 
   it('收集实体下的字段、嵌套匿名对象与嵌套实体，路径含数组段', () => {
     const refs = collectSensitiveFields(paginated(userSchema));
-    expect(refs.map((r) => ({ key: sensitiveKeyOf(r), path: r.path.join('/'), kind: r.kind, label: r.label }))).toEqual([
-      { key: 'ProbeUser.phone', path: 'list/[]/phone', kind: 'phone', label: '手机号码' },
-      { key: 'ProbeUser.email', path: 'list/[]/email', kind: 'email', label: '邮箱' },
-      { key: 'ProbeUser.owner.contactPhone', path: 'list/[]/owner/contactPhone', kind: 'phone', label: '手机号' },
-      { key: 'Contact.email', path: 'list/[]/contacts/[]/email', kind: 'email', label: '邮箱' },
-    ]);
+    expect(refs.map((r) => ({ key: sensitiveKeyOf(r), path: r.path.join('/'), kind: r.kind, label: r.label }))).toEqual(
+      [
+        { key: 'ProbeUser.phone', path: 'list/[]/phone', kind: 'phone', label: '手机号码' },
+        { key: 'ProbeUser.email', path: 'list/[]/email', kind: 'email', label: '邮箱' },
+        { key: 'ProbeUser.owner.contactPhone', path: 'list/[]/owner/contactPhone', kind: 'phone', label: '手机号' },
+        { key: 'Contact.email', path: 'list/[]/contacts/[]/email', kind: 'email', label: '邮箱' },
+      ],
+    );
   });
 
   it('extend / pick 派生的实体继承字段声明，实体名取派生对象自己的 meta.id', () => {

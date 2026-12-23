@@ -5,18 +5,21 @@ import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import ConfigurableTable from '@/components/ConfigurableTable';
 import { createOperationColumn } from '@/components/ResponsiveTableActions';
 import { CreateButton } from '@/components/toolbar-controls';
-import { useServerTableSort, createdAtColumn, overflowTagColumn, renderEllipsis, EMPTY_PLACEHOLDER, enabledStatusColumn } from '@/utils/table-columns';
+import {
+  useServerTableSort,
+  createdAtColumn,
+  overflowTagColumn,
+  renderEllipsis,
+  EMPTY_PLACEHOLDER,
+  enabledStatusColumn,
+} from '@/utils/table-columns';
 import { useEditModal } from '@/hooks/useEditModal';
 import { usePermission } from '@/hooks/usePermission';
 import { deleteAction, ListSearchToolbar } from '@/components/list-page';
 import { FormStatusRadioGroup } from '@/components/FormStatusRadioGroup';
 import { IOT_VALIDATION_MODE_OPTIONS, iotProductContract } from '@zenith/shared/iot';
 import type { CreateIotProductInput, IotProduct } from '@zenith/shared/iot';
-import {
-  useDeleteIotProducts,
-  useIotProductList,
-  useSaveIotProduct,
-} from '@/hooks/queries/iot-products';
+import { useDeleteIotProducts, useIotProductList, useSaveIotProduct } from '@/hooks/queries/iot-products';
 import IotThingModelDrawer from './IotThingModelDrawer';
 import { useListPage } from '@/hooks/useListPage';
 import { EditFormModal } from '@/components/EditFormModal';
@@ -62,7 +65,10 @@ export default function IotProductsPage() {
 
   const columns: ColumnProps<IotProduct>[] = [
     {
-      title: '产品名称', dataIndex: 'name', ...sortColumn('name'), width: 180,
+      title: '产品名称',
+      dataIndex: 'name',
+      ...sortColumn('name'),
+      width: 180,
       render: (v: string) => renderEllipsis(v),
     },
     overflowTagColumn<IotProduct>({
@@ -78,17 +84,26 @@ export default function IotProductsPage() {
       tagSize: 'small',
     }),
     {
-      title: '遥测校验', dataIndex: 'validationMode', width: 90,
+      title: '遥测校验',
+      dataIndex: 'validationMode',
+      width: 90,
       render: (v: IotProduct['validationMode']) => (
-        <Tag size="small" color={v === 'strict' ? 'red' : 'grey'}>{v === 'strict' ? '严格' : '宽松'}</Tag>
+        <Tag size="small" color={v === 'strict' ? 'red' : 'grey'}>
+          {v === 'strict' ? '严格' : '宽松'}
+        </Tag>
       ),
     },
     {
-      title: '描述', dataIndex: 'description', minWidth: 240,
-      render: (v: string | null) => v ? renderEllipsis(v) : EMPTY_PLACEHOLDER,
+      title: '描述',
+      dataIndex: 'description',
+      minWidth: 240,
+      render: (v: string | null) => (v ? renderEllipsis(v) : EMPTY_PLACEHOLDER),
     },
     {
-      title: '设备数', dataIndex: 'deviceCount', width: 90, align: 'right',
+      title: '设备数',
+      dataIndex: 'deviceCount',
+      width: 90,
+      align: 'right',
       render: (v: number) => <Text strong>{v}</Text>,
     },
     { ...createdAtColumn, ...sortColumn('createdAt') },
@@ -97,11 +112,19 @@ export default function IotProductsPage() {
       width: 220,
       actions: (record) => [
         {
-          key: 'model', label: '物模型', onClick: () => setModelProduct(record),
+          key: 'model',
+          label: '物模型',
+          onClick: () => setModelProduct(record),
         },
-        ...(hasPermission('iot:product:update') ? [{
-          key: 'edit', label: '编辑', onClick: () => modal.openEdit(record),
-        }] : []),
+        ...(hasPermission('iot:product:update')
+          ? [
+              {
+                key: 'edit',
+                label: '编辑',
+                onClick: () => modal.openEdit(record),
+              },
+            ]
+          : []),
         deleteAction({
           hidden: !hasPermission('iot:product:delete'),
           disabled: (record.deviceCount ?? 0) > 0,
@@ -130,10 +153,16 @@ export default function IotProductsPage() {
       />
 
       <EditFormModal modal={modal} width={560}>
-        <Form.Input field="name" label="产品名称" placeholder="如：温湿度传感器"
-          rules={[{ required: true, message: '产品名称不能为空' }]} />
+        <Form.Input
+          field="name"
+          label="产品名称"
+          placeholder="如：温湿度传感器"
+          rules={[{ required: true, message: '产品名称不能为空' }]}
+        />
         <Form.Select
-          field="validationMode" label="遥测校验" style={{ width: '100%' }}
+          field="validationMode"
+          label="遥测校验"
+          style={{ width: '100%' }}
           optionList={IOT_VALIDATION_MODE_OPTIONS}
           extraText="宽松：校验已声明属性（不符丢弃该键），未声明键放行；严格：仅接受已声明属性"
         />

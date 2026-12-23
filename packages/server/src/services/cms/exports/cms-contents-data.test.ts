@@ -25,11 +25,30 @@ describe('CMS export contract filters and editorial projection', () => {
 
   it('preserves the entire list filter when preparing, counting and reading a JSON export request', async () => {
     const filter = {
-      siteId: 16, channelId: 65, modelId: 12, ownerId: 7, locale: 'en-US', tags: '3,5',
-      status: 'published', editorialStatus: 'approved', contentType: 'article', keyword: '工作稿',
-      hasUnpublishedChanges: true, isTop: false, isRecommend: true, isHot: false, isOriginal: true,
-      overdue: false, scheduled: true, hasUnresolvedNotes: false, deleted: false, archived: false,
-      startTime: '2026-09-01', endTime: '2026-09-30', calendarFrom: '2026-10-01', calendarTo: '2026-10-31',
+      siteId: 16,
+      channelId: 65,
+      modelId: 12,
+      ownerId: 7,
+      locale: 'en-US',
+      tags: '3,5',
+      status: 'published',
+      editorialStatus: 'approved',
+      contentType: 'article',
+      keyword: '工作稿',
+      hasUnpublishedChanges: true,
+      isTop: false,
+      isRecommend: true,
+      isHot: false,
+      isOriginal: true,
+      overdue: false,
+      scheduled: true,
+      hasUnresolvedNotes: false,
+      deleted: false,
+      archived: false,
+      startTime: '2026-09-01',
+      endTime: '2026-09-30',
+      calendarFrom: '2026-10-01',
+      calendarTo: '2026-10-31',
     };
     const query = { ...filter, page: 7, pageSize: 20 };
     expect(await cmsContentsExportDefinition.prepareQuery!(query, user)).toEqual(filter);
@@ -40,11 +59,27 @@ describe('CMS export contract filters and editorial projection', () => {
   });
 
   it('accepts URL-style booleans and drops empty controls without changing false into true', async () => {
-    const prepared = await cmsContentsExportDefinition.prepareQuery!({
-      siteId: '16', ownerId: '', locale: null, status: '', tags: '',
-      hasUnpublishedChanges: 'false', scheduled: '0', isTop: false, hasUnresolvedNotes: 'yes',
-    }, user);
-    expect(prepared).toEqual({ siteId: 16, hasUnpublishedChanges: false, scheduled: false, isTop: false, hasUnresolvedNotes: true });
+    const prepared = await cmsContentsExportDefinition.prepareQuery!(
+      {
+        siteId: '16',
+        ownerId: '',
+        locale: null,
+        status: '',
+        tags: '',
+        hasUnpublishedChanges: 'false',
+        scheduled: '0',
+        isTop: false,
+        hasUnresolvedNotes: 'yes',
+      },
+      user,
+    );
+    expect(prepared).toEqual({
+      siteId: 16,
+      hasUnpublishedChanges: false,
+      scheduled: false,
+      isTop: false,
+      hasUnresolvedNotes: true,
+    });
   });
 
   it.each([
@@ -63,19 +98,61 @@ describe('CMS export contract filters and editorial projection', () => {
 
   it('exports working title, channel, author and flags with the list ordering and nullable dates', async () => {
     mocks.rows.mockResolvedValue([
-      { id: 138, title: '工作稿 B', channelName: '工作稿栏目', author: '新作者', source: '新来源',
-        status: 'published', isTop: true, isRecommend: true, isHot: false, viewCount: 17,
-        publishedAt: null, createdAt: '2026-09-30 08:03:11' },
-      { id: 139, title: '英文工作稿', channelName: '资讯', author: null, source: null,
-        status: 'draft', isTop: false, isRecommend: false, isHot: false, viewCount: 0,
-        publishedAt: null, createdAt: '2026-09-30 08:04:11' },
+      {
+        id: 138,
+        title: '工作稿 B',
+        channelName: '工作稿栏目',
+        author: '新作者',
+        source: '新来源',
+        status: 'published',
+        isTop: true,
+        isRecommend: true,
+        isHot: false,
+        viewCount: 17,
+        publishedAt: null,
+        createdAt: '2026-09-30 08:03:11',
+      },
+      {
+        id: 139,
+        title: '英文工作稿',
+        channelName: '资讯',
+        author: null,
+        source: null,
+        status: 'draft',
+        isTop: false,
+        isRecommend: false,
+        isHot: false,
+        viewCount: 0,
+        publishedAt: null,
+        createdAt: '2026-09-30 08:04:11',
+      },
     ]);
     const rows = await cmsContentsExportDefinition.streamRows({ siteId: 16 }, user, context);
     expect(rows).toEqual([
-      { id: 138, title: '工作稿 B', channelName: '工作稿栏目', author: '新作者', source: '新来源',
-        statusText: '已发布', flags: '置顶/推荐', viewCount: 17, publishedAt: null, createdAt: '2026-09-30 08:03:11' },
-      { id: 139, title: '英文工作稿', channelName: '资讯', author: '', source: '',
-        statusText: '草稿', flags: '', viewCount: 0, publishedAt: null, createdAt: '2026-09-30 08:04:11' },
+      {
+        id: 138,
+        title: '工作稿 B',
+        channelName: '工作稿栏目',
+        author: '新作者',
+        source: '新来源',
+        statusText: '已发布',
+        flags: '置顶/推荐',
+        viewCount: 17,
+        publishedAt: null,
+        createdAt: '2026-09-30 08:03:11',
+      },
+      {
+        id: 139,
+        title: '英文工作稿',
+        channelName: '资讯',
+        author: '',
+        source: '',
+        statusText: '草稿',
+        flags: '',
+        viewCount: 0,
+        publishedAt: null,
+        createdAt: '2026-09-30 08:04:11',
+      },
     ]);
     const at = cmsContentsExportDefinition.columns.find((column) => column.key === 'publishedAt')!;
     for await (const row of rows) expect(formatExportValue(at, row)).toBe('');

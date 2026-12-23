@@ -4,21 +4,32 @@ import { defineContractRoute } from '../../lib/contract-route';
 import { platformHostOnly } from '../../lib/host-access';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
 
-
-
-
 import { mountCrud } from '../_crud';
 import { lazyService } from '../../lib/lazy-service';
-const { cancelDeployRun, createDeployRun, deleteDeployRelease, retryDeployRun, syncDeployTarget } = lazyService(() => import('../../services/ops/deploy-engine.service'));
+const { cancelDeployRun, createDeployRun, deleteDeployRelease, retryDeployRun, syncDeployTarget } = lazyService(
+  () => import('../../services/ops/deploy-engine.service'),
+);
 const { listDeployReleases } = lazyService(() => import('../../services/ops/deploy-releases.service'));
-const { getDeployRun, listDeployRunLogs, listDeployRuns } = lazyService(() => import('../../services/ops/deploy-runs.service'));
-const { createDeployTarget, deleteDeployTarget, getDeployTarget, listDeployTargets, updateDeployTarget } = lazyService(() => import('../../services/ops/deploy-targets.service'));
+const { getDeployRun, listDeployRunLogs, listDeployRuns } = lazyService(
+  () => import('../../services/ops/deploy-runs.service'),
+);
+const { createDeployTarget, deleteDeployTarget, getDeployTarget, listDeployTargets, updateDeployTarget } = lazyService(
+  () => import('../../services/ops/deploy-targets.service'),
+);
 
 // ─── 部署目标 ─────────────────────────────────────────────────────────────────
 export const deployTargetsRouter = new OpenAPIHono({ defaultHook: validationHook });
 
-mountCrud(deployTargetsRouter, deployTargetContract,
-  { list: listDeployTargets, get: getDeployTarget, create: createDeployTarget, update: updateDeployTarget, remove: deleteDeployTarget },
+mountCrud(
+  deployTargetsRouter,
+  deployTargetContract,
+  {
+    list: listDeployTargets,
+    get: getDeployTarget,
+    create: createDeployTarget,
+    update: updateDeployTarget,
+    remove: deleteDeployTarget,
+  },
   { messages: { create: '已创建', update: '已更新', remove: '已删除' }, middleware: [platformHostOnly] },
 );
 
@@ -62,7 +73,14 @@ const runCancelRoute = defineContractRoute(deployRunContract.cancel, {
   handler: async (c) => c.json(okBody(await cancelDeployRun(c.req.valid('param').id), '已请求取消'), 200),
 });
 
-deployRunsRouter.openapiRoutes([runListRoute, runCreateRoute, runLogsRoute, runRetryRoute, runCancelRoute, runDetailRoute] as const);
+deployRunsRouter.openapiRoutes([
+  runListRoute,
+  runCreateRoute,
+  runLogsRoute,
+  runRetryRoute,
+  runCancelRoute,
+  runDetailRoute,
+] as const);
 
 // ─── 发布目录（还原点）───────────────────────────────────────────────────────
 export const deployReleasesRouter = new OpenAPIHono({ defaultHook: validationHook });

@@ -39,7 +39,7 @@ export function useRecentMenus(flatMenus: FlatMenuItem[], currentPath: string) {
       saveRecent(next);
       return next;
     });
-  // oxlint-disable-next-line react/exhaustive-deps
+    // oxlint-disable-next-line react/exhaustive-deps
   }, [currentPath, flatMenus.length]);
 
   const clear = useCallback(() => {

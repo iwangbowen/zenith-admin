@@ -31,8 +31,8 @@ body {
   overflow-y: auto !important;
   background: var(--m-bg);
   color: var(--m-text);
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB',
-    'Microsoft YaHei', sans-serif;
+  font-family:
+    -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -103,7 +103,12 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: linear-gradient(135deg, color-mix(in srgb, var(--m-primary) 5%, white) 0%, var(--m-primary-light) 40%, var(--m-bg) 100%);
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--m-primary) 5%, white) 0%,
+    var(--m-primary-light) 40%,
+    var(--m-bg) 100%
+  );
   padding: 24px;
 }
 
@@ -158,7 +163,9 @@ body {
   border-bottom: 2px solid transparent;
   background: none;
   font-family: inherit;
-  transition: color 0.15s, border-color 0.15s;
+  transition:
+    color 0.15s,
+    border-color 0.15s;
 }
 
 .mc-auth-tab.active {
@@ -200,7 +207,9 @@ body {
   padding: 20px 24px;
   border: 1px solid var(--m-border);
   cursor: pointer;
-  transition: box-shadow 0.15s, border-color 0.15s;
+  transition:
+    box-shadow 0.15s,
+    border-color 0.15s;
   text-decoration: none;
 }
 
@@ -515,7 +524,9 @@ body {
   background: none;
   cursor: pointer;
   border-radius: var(--m-radius);
-  transition: color 0.15s, background 0.15s;
+  transition:
+    color 0.15s,
+    background 0.15s;
 }
 
 .mc-landing-nav-link:hover {
@@ -561,7 +572,12 @@ body {
 
 /* Hero 区域 */
 .mc-hero {
-  background: linear-gradient(135deg, var(--m-primary) 0%, var(--m-primary-dark) 60%, color-mix(in srgb, var(--m-primary) 75%, black) 100%);
+  background: linear-gradient(
+    135deg,
+    var(--m-primary) 0%,
+    var(--m-primary-dark) 60%,
+    color-mix(in srgb, var(--m-primary) 75%, black) 100%
+  );
   padding: 100px 40px;
   display: flex;
   align-items: center;
@@ -646,7 +662,9 @@ body {
   border: 1px solid var(--m-border);
   border-radius: var(--m-radius-lg);
   text-align: center;
-  transition: box-shadow 0.2s, transform 0.2s;
+  transition:
+    box-shadow 0.2s,
+    transform 0.2s;
   cursor: default;
 }
 
@@ -998,5 +1016,4 @@ body {
     align-items: center;
     flex-direction: row;
   }
-
 }

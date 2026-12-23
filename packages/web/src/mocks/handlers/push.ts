@@ -66,14 +66,24 @@ export const pushHandlers = [
       appId: config.appId,
       appName: config.appName ?? null,
       provider: config.provider,
-      subjectType: null, subjectId: null, subjectName: null,
+      subjectType: null,
+      subjectId: null,
+      subjectName: null,
       deviceCount: 1,
       title: body.title,
       content: body.content,
-      link: null, eventKey: null,
-      status: 'success', providerMsgId: msgId,
-      deliveryStatus: 'delivered', deliveredAt: now, clickedAt: null, errorMsg: null,
-      source: 'test', tenantId: null, sentAt: now, createdAt: now,
+      link: null,
+      eventKey: null,
+      status: 'success',
+      providerMsgId: msgId,
+      deliveryStatus: 'delivered',
+      deliveredAt: now,
+      clickedAt: null,
+      errorMsg: null,
+      source: 'test',
+      tenantId: null,
+      sentAt: now,
+      createdAt: now,
     });
     return ok({ msgId }, '发送成功');
   }),
@@ -149,7 +159,13 @@ export const pushHandlers = [
 
   mock(clientDeviceContract.unbind, ({ params, ok }) => {
     const device = requireItem(mockClientDevices, params.id, '设备不存在', { status: 404 });
-    Object.assign(device, { subjectType: null, subjectId: null, subjectName: null, pushProvider: null, pushRegistrationId: null });
+    Object.assign(device, {
+      subjectType: null,
+      subjectId: null,
+      subjectName: null,
+      pushProvider: null,
+      pushRegistrationId: null,
+    });
     return ok(null, '解绑成功');
   }),
 

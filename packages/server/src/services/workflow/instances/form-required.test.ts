@@ -2,11 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { collectMissingRequiredFields, isWorkflowFieldRequired, isWorkflowFieldVisible } from '@zenith/shared/workflow';
 import type { WorkflowFormField } from '@zenith/shared/workflow';
 
-const f = (partial: Partial<WorkflowFormField> & { key: string }): WorkflowFormField => ({
-  label: partial.key,
-  type: 'text',
-  ...partial,
-} as WorkflowFormField);
+const f = (partial: Partial<WorkflowFormField> & { key: string }): WorkflowFormField =>
+  ({
+    label: partial.key,
+    type: 'text',
+    ...partial,
+  }) as WorkflowFormField;
 
 describe('workflow-form-runtime 显隐/必填求值', () => {
   it('visibilityRules 优先于默认隐藏与旧版单条件', () => {
@@ -27,7 +28,10 @@ describe('workflow-form-runtime 显隐/必填求值', () => {
   });
 
   it('requiredRules 条件必填', () => {
-    const field = f({ key: 'reason', requiredRules: { logic: 'and', rules: [{ field: 'days', operator: 'gte', value: 3 }] } });
+    const field = f({
+      key: 'reason',
+      requiredRules: { logic: 'and', rules: [{ field: 'days', operator: 'gte', value: 3 }] },
+    });
     expect(isWorkflowFieldRequired(field, { days: 5 })).toBe(true);
     expect(isWorkflowFieldRequired(field, { days: 1 })).toBe(false);
   });
@@ -39,7 +43,9 @@ describe('collectMissingRequiredFields 发起必填校验', () => {
       f({ key: 'title', label: '标题', required: true }),
       f({ key: 'amount', label: '金额', type: 'amount', required: true }),
       f({
-        key: 'reason', label: '事由', required: true,
+        key: 'reason',
+        label: '事由',
+        required: true,
         visibilityRules: { logic: 'and', rules: [{ field: 'type', operator: 'eq', value: 'special' }] },
       }),
     ];
@@ -51,7 +57,8 @@ describe('collectMissingRequiredFields 发起必填校验', () => {
   it('下钻布局容器（row/tabs/group），布局自身不参与', () => {
     const fields = [
       f({
-        key: 'r1', type: 'row',
+        key: 'r1',
+        type: 'row',
         columns: [{ span: 12, fields: [f({ key: 'inner', label: '内部字段', required: true })] }],
       } as Partial<WorkflowFormField> & { key: string }),
     ];
@@ -60,10 +67,7 @@ describe('collectMissingRequiredFields 发起必填校验', () => {
   });
 
   it('start 权限 hidden/read 的字段不参与必填（服务端已剔除其输入）', () => {
-    const fields = [
-      f({ key: 'a', label: 'A', required: true }),
-      f({ key: 'b', label: 'B', required: true }),
-    ];
+    const fields = [f({ key: 'a', label: 'A', required: true }), f({ key: 'b', label: 'B', required: true })];
     expect(collectMissingRequiredFields(fields, {}, { a: 'hidden', b: 'read' })).toEqual([]);
     expect(collectMissingRequiredFields(fields, {}, { a: 'edit' })).toEqual(['A', 'B']);
   });
@@ -80,7 +84,11 @@ describe('collectMissingRequiredFields 发起必填校验', () => {
 
   it('条件必填字段：规则满足才校验', () => {
     const fields = [
-      f({ key: 'proof', label: '凭证', requiredRules: { logic: 'and', rules: [{ field: 'amount', operator: 'gt', value: 1000 }] } }),
+      f({
+        key: 'proof',
+        label: '凭证',
+        requiredRules: { logic: 'and', rules: [{ field: 'amount', operator: 'gt', value: 1000 }] },
+      }),
     ];
     expect(collectMissingRequiredFields(fields, { amount: 2000 })).toEqual(['凭证']);
     expect(collectMissingRequiredFields(fields, { amount: 500 })).toEqual([]);

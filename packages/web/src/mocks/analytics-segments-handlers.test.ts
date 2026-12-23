@@ -16,7 +16,11 @@ import { mockDateTimeOffset } from '@/mocks/utils/date';
 const ORIGIN = MOCK_ORIGIN;
 
 // oxlint-disable-next-line typescript/no-explicit-any -- 测试中按需访问任意 data 形状
-interface ApiEnvelope { code: number; message: string; data: any }
+interface ApiEnvelope {
+  code: number;
+  message: string;
+  data: any;
+}
 
 async function call(method: string, path: string, body?: unknown): Promise<ApiEnvelope> {
   for (const h of analyticsHandlers) {
@@ -25,8 +29,10 @@ async function call(method: string, path: string, body?: unknown): Promise<ApiEn
       headers: { 'content-type': 'application/json' },
       body: body != null ? JSON.stringify(body) : undefined,
     });
-    const res = await (h as unknown as { run: (a: unknown) => Promise<{ response?: Response } | null> })
-      .run({ request, requestId: `t-${Math.random()}` });
+    const res = await (h as unknown as { run: (a: unknown) => Promise<{ response?: Response } | null> }).run({
+      request,
+      requestId: `t-${Math.random()}`,
+    });
     if (res?.response) return res.response.json() as Promise<ApiEnvelope>;
   }
   throw new Error(`no handler matched ${method} ${path}`);
@@ -41,7 +47,8 @@ describe('用户分群 CRUD + 物化 handlers smoke', () => {
 
   it('创建 / 更新 / 删除', async () => {
     const created = await call('POST', '/api/analytics/segments', {
-      name: '测试分群_msw', status: 'enabled',
+      name: '测试分群_msw',
+      status: 'enabled',
       rules: { operator: 'AND', conditions: [{ type: 'event', eventName: 'view', days: 7 }] },
     });
     expect(created.code).toBe(0);
@@ -66,22 +73,33 @@ describe('用户分群 CRUD + 物化 handlers smoke', () => {
   });
 
   it('规则为空时创建返回 400', async () => {
-    const j = await call('POST', '/api/analytics/segments', { name: '空规则分群', status: 'enabled', rules: { operator: 'AND', conditions: [] } });
+    const j = await call('POST', '/api/analytics/segments', {
+      name: '空规则分群',
+      status: 'enabled',
+      rules: { operator: 'AND', conditions: [] },
+    });
     expect(j.code).toBe(400);
   });
 
   it('物化满足会员业务属性且未停用的会员', async () => {
     const created = await call('POST', '/api/analytics/segments', {
-      name: '会员业务属性分群', status: 'enabled', rules: { operator: 'AND', conditions: [
-        { type: 'member', field: 'tagId', op: 'eq', value: 1 },
-        { type: 'member', field: 'pointsBalance', op: 'gte', value: 1000 },
-      ] },
+      name: '会员业务属性分群',
+      status: 'enabled',
+      rules: {
+        operator: 'AND',
+        conditions: [
+          { type: 'member', field: 'tagId', op: 'eq', value: 1 },
+          { type: 'member', field: 'pointsBalance', op: 'gte', value: 1000 },
+        ],
+      },
     });
     expect(created.code).toBe(0);
     const id = created.data.id;
     expect((await call('POST', `/api/analytics/segments/${id}/materialize`)).code).toBe(0);
     const members = await call('GET', `/api/analytics/segments/${id}/members?page=1&pageSize=20`);
-    expect(members.data.list).toEqual([expect.objectContaining({ distinctId: 'm:1', identityType: 'member', memberId: 1 })]);
+    expect(members.data.list).toEqual([
+      expect.objectContaining({ distinctId: 'm:1', identityType: 'member', memberId: 1 }),
+    ]);
     await call('DELETE', `/api/analytics/segments/${id}`);
   });
 
@@ -95,9 +113,16 @@ describe('用户分群 CRUD + 物化 handlers smoke', () => {
     vip.vipExpireAfter = mockDateTimeOffset(86_400_000);
     try {
       const created = await call('POST', '/api/analytics/segments', {
-        name: '会员业务到期属性分群', status: 'enabled', rules: {
-          operator: 'AND', conditions: ['registeredWithinDays', 'pointsExpiringWithinDays', 'couponExpiringWithinDays', 'vipExpiringWithinDays']
-            .map((field) => ({ type: 'member', field, op: 'eq', value: 10 })),
+        name: '会员业务到期属性分群',
+        status: 'enabled',
+        rules: {
+          operator: 'AND',
+          conditions: [
+            'registeredWithinDays',
+            'pointsExpiringWithinDays',
+            'couponExpiringWithinDays',
+            'vipExpiringWithinDays',
+          ].map((field) => ({ type: 'member', field, op: 'eq', value: 10 })),
         },
       });
       expect(created.code).toBe(0);
@@ -113,7 +138,8 @@ describe('用户分群 CRUD + 物化 handlers smoke', () => {
 
   it.each([0, 366, 1.5])('拒绝无效会员时间窗 %d', async (value) => {
     const reply = await call('POST', '/api/analytics/segments', {
-      name: '非法会员业务属性', rules: { operator: 'AND', conditions: [{ type: 'member', field: 'registeredWithinDays', op: 'eq', value }] },
+      name: '非法会员业务属性',
+      rules: { operator: 'AND', conditions: [{ type: 'member', field: 'registeredWithinDays', op: 'eq', value }] },
     });
     expect(reply.code).toBe(400);
   });
@@ -163,7 +189,13 @@ describe('通用事件分析工作台 handler smoke', () => {
   });
 
   it('按 page/pageSize 分页：单页行数不超过 pageSize，total 仍是全量分组数', async () => {
-    const j = await call('POST', '/api/analytics/events/query', { groupBy: ['eventName'], metric: 'events', days: 30, page: 1, pageSize: 2 });
+    const j = await call('POST', '/api/analytics/events/query', {
+      groupBy: ['eventName'],
+      metric: 'events',
+      days: 30,
+      page: 1,
+      pageSize: 2,
+    });
     expect(j.data.list.length).toBeLessThanOrEqual(2);
     expect(j.data.page).toBe(1);
     expect(j.data.pageSize).toBe(2);
@@ -183,7 +215,10 @@ describe('通用事件分析工作台 handler smoke', () => {
 describe('漏斗 handler — 转化窗口 / 对比轴 / averageConversionMs', () => {
   it('无对比时返回单条 __overall__ 序列，每步含 averageConversionMs（首步为 null）', async () => {
     const j = await call('POST', '/api/analytics/funnel', {
-      steps: [{ label: '浏览', eventName: 'view' }, { label: '下单', eventName: 'order' }],
+      steps: [
+        { label: '浏览', eventName: 'view' },
+        { label: '下单', eventName: 'order' },
+      ],
       conversionWindowHours: 48,
       days: 30,
     });
@@ -197,7 +232,10 @@ describe('漏斗 handler — 转化窗口 / 对比轴 / averageConversionMs', ()
   it('分群对比时按分群数返回多条序列并回显对比轴', async () => {
     const comparison = { type: 'segments', segmentIds: [1, 2] };
     const j = await call('POST', '/api/analytics/funnel', {
-      steps: [{ label: '浏览', eventName: 'view' }, { label: '下单', eventName: 'order' }],
+      steps: [
+        { label: '浏览', eventName: 'view' },
+        { label: '下单', eventName: 'order' },
+      ],
       comparison,
       days: 30,
     });
@@ -239,7 +277,10 @@ describe('下钻 / 获客 handler', () => {
       context: {
         type: 'funnel',
         days: 7,
-        steps: [{ label: 'A', pagePath: '/' }, { label: 'B', pagePath: '/b' }],
+        steps: [
+          { label: 'A', pagePath: '/' },
+          { label: 'B', pagePath: '/b' },
+        ],
         stepIndex: 1,
         outcome: 'dropped',
       },

@@ -2,7 +2,13 @@ import { publishMockWatchEvent } from '@/mocks/data/entity-watch-events';
 import type { QueryOutputOf, TimelineEvent } from '@zenith/shared/core';
 import { percentOf } from '@zenith/shared/core';
 import { asyncTaskContract, taskDemoContract, isAsyncTaskTerminal } from '@zenith/shared/tasks';
-import type { AsyncTask, AsyncTaskItem, AsyncTaskStats, AsyncTaskStatus, AsyncTaskTypeMeta } from '@zenith/shared/tasks';
+import type {
+  AsyncTask,
+  AsyncTaskItem,
+  AsyncTaskStats,
+  AsyncTaskStatus,
+  AsyncTaskTypeMeta,
+} from '@zenith/shared/tasks';
 import dayjs from 'dayjs';
 import { mock } from '@/mocks/utils/contract';
 import { badRequest, nextIdFrom, notFound } from '@/mocks/utils/handlers';
@@ -19,11 +25,61 @@ import { recordMockSubjects, mockEntitySubjects } from '@/mocks/data/entity-subj
  */
 
 const taskTypes: AsyncTaskTypeMeta[] = [
-  { taskType: 'cms-delivery-check', title: 'CMS 交付验证', module: 'CMS内容管理', description: '记录源站和公开入口交付证据；Demo 不发起真实网络检测', allowConcurrent: true, enabled: true, maxAttempts: 3, retryDelayMs: 15000, retentionDays: 30 },
-  { taskType: 'cms-deployment-measure', title: 'CMS 部署容量测量', module: 'CMS内容管理', description: '模拟部署占用测量', allowConcurrent: true, enabled: true, maxAttempts: 2, retryDelayMs: 5000, retentionDays: 30 },
-  { taskType: 'cms-deployment-cleanup', title: 'CMS 历史部署存储回收', module: 'CMS内容管理', description: '按策略和当前保护状态回收部署存储', allowConcurrent: true, enabled: true, maxAttempts: 3, retryDelayMs: 5000, retentionDays: 30 },
-  { taskType: 'cms-content-review-scan', title: 'CMS 内容复核巡检', module: 'CMS内容管理', description: '检查在线修订、有效期和素材风险并创建编辑事项；Demo 不探测外网', allowConcurrent: true, enabled: true, maxAttempts: 3, retryDelayMs: 5000, retentionDays: 30 },
-  { taskType: 'cms-media-processing', title: 'CMS 媒体处理', module: 'CMS内容管理', description: '提取媒体信息、生成海报与图片变体并关联字幕', allowConcurrent: true, enabled: true, maxAttempts: 2, retryDelayMs: 5000, retentionDays: 30 },
+  {
+    taskType: 'cms-delivery-check',
+    title: 'CMS 交付验证',
+    module: 'CMS内容管理',
+    description: '记录源站和公开入口交付证据；Demo 不发起真实网络检测',
+    allowConcurrent: true,
+    enabled: true,
+    maxAttempts: 3,
+    retryDelayMs: 15000,
+    retentionDays: 30,
+  },
+  {
+    taskType: 'cms-deployment-measure',
+    title: 'CMS 部署容量测量',
+    module: 'CMS内容管理',
+    description: '模拟部署占用测量',
+    allowConcurrent: true,
+    enabled: true,
+    maxAttempts: 2,
+    retryDelayMs: 5000,
+    retentionDays: 30,
+  },
+  {
+    taskType: 'cms-deployment-cleanup',
+    title: 'CMS 历史部署存储回收',
+    module: 'CMS内容管理',
+    description: '按策略和当前保护状态回收部署存储',
+    allowConcurrent: true,
+    enabled: true,
+    maxAttempts: 3,
+    retryDelayMs: 5000,
+    retentionDays: 30,
+  },
+  {
+    taskType: 'cms-content-review-scan',
+    title: 'CMS 内容复核巡检',
+    module: 'CMS内容管理',
+    description: '检查在线修订、有效期和素材风险并创建编辑事项；Demo 不探测外网',
+    allowConcurrent: true,
+    enabled: true,
+    maxAttempts: 3,
+    retryDelayMs: 5000,
+    retentionDays: 30,
+  },
+  {
+    taskType: 'cms-media-processing',
+    title: 'CMS 媒体处理',
+    module: 'CMS内容管理',
+    description: '提取媒体信息、生成海报与图片变体并关联字幕',
+    allowConcurrent: true,
+    enabled: true,
+    maxAttempts: 2,
+    retryDelayMs: 5000,
+    retentionDays: 30,
+  },
   {
     taskType: 'messaging-broadcast',
     title: '运营群发',
@@ -363,9 +419,11 @@ function rememberTaskTerminal(task: AsyncTask) {
   const event: TimelineEvent = {
     id: `task:${task.id}:terminal:${mockAsyncTaskTerminalEvents.length + 1}`,
     eventType: `tasks.async-task.${status === 'success' ? 'succeeded' : status}`,
-    occurredAt: dayjs(task.completedAt).toISOString(), sourceRef,
+    occurredAt: dayjs(task.completedAt).toISOString(),
+    sourceRef,
     subjectRefs: (subjects.length ? subjects : [sourceRef]).map((ref) => ({ ...ref, role: 'related' })),
-    visibility: 'restricted', payload: { taskType: task.taskType, status, attempt: task.attempts },
+    visibility: 'restricted',
+    payload: { taskType: task.taskType, status, attempt: task.attempts },
   };
   mockAsyncTaskTerminalEvents.push(event);
   publishMockWatchEvent(event);
@@ -433,7 +491,33 @@ export function createImmediateMockTask(input: {
 
 const completionEffects = new Map<number, (task: AsyncTask) => void>();
 export function createProgressingMockTask(input: {
-  taskType: 'cms-delivery-check' | 'cms-deployment-measure' | 'cms-deployment-cleanup' | 'cms-content-review-scan' | 'cms-media-processing' | 'report-dq-rule-run' | 'report-dataset-materialize' | 'report-sla-rule-evaluate' | 'report-fill-sync' | 'analytics-rollup-rebuild' | 'analytics-segment-materialize' | 'analytics-campaign-execute' | 'cms-search-reindex' | 'cms-deadlink-check' | 'cms-collect-run' | 'cms-content-import' | 'cms-resource-governance' | 'cms-resource-ref-rebuild' | 'cms-publish-build' | 'cms-widget-batch' | 'cms-widget-refresh' | 'cms-ad-events-cleanup' | 'cms-interactions-batch-status' | 'cms-subscription-notify' | 'cms-distribution-sync' | 'messaging-broadcast';
+  taskType:
+    | 'cms-delivery-check'
+    | 'cms-deployment-measure'
+    | 'cms-deployment-cleanup'
+    | 'cms-content-review-scan'
+    | 'cms-media-processing'
+    | 'report-dq-rule-run'
+    | 'report-dataset-materialize'
+    | 'report-sla-rule-evaluate'
+    | 'report-fill-sync'
+    | 'analytics-rollup-rebuild'
+    | 'analytics-segment-materialize'
+    | 'analytics-campaign-execute'
+    | 'cms-search-reindex'
+    | 'cms-deadlink-check'
+    | 'cms-collect-run'
+    | 'cms-content-import'
+    | 'cms-resource-governance'
+    | 'cms-resource-ref-rebuild'
+    | 'cms-publish-build'
+    | 'cms-widget-batch'
+    | 'cms-widget-refresh'
+    | 'cms-ad-events-cleanup'
+    | 'cms-interactions-batch-status'
+    | 'cms-subscription-notify'
+    | 'cms-distribution-sync'
+    | 'messaging-broadcast';
   title: string;
   payload?: Record<string, unknown>;
   totalItems?: number;
@@ -481,7 +565,11 @@ export function setMockTaskItems(taskId: number, items: AsyncTaskItem[]): void {
   itemsByTask.set(taskId, items);
 }
 
-function upsertItem(taskId: number, itemKey: string, patch: Omit<AsyncTaskItem, 'id' | 'taskId' | 'itemKey' | 'createdAt' | 'updatedAt'>) {
+function upsertItem(
+  taskId: number,
+  itemKey: string,
+  patch: Omit<AsyncTaskItem, 'id' | 'taskId' | 'itemKey' | 'createdAt' | 'updatedAt'>,
+) {
   const list = itemsByTask.get(taskId) ?? [];
   const existing = list.find((item) => item.itemKey === itemKey);
   if (existing) {
@@ -501,8 +589,13 @@ function upsertItem(taskId: number, itemKey: string, patch: Omit<AsyncTaskItem, 
 
 function finalize(task: AsyncTask, status: AsyncTaskStatus) {
   if (status === 'success') {
-    try { completionEffects.get(task.id)?.(task); completionEffects.delete(task.id); }
-    catch (error) { status = 'failed'; task.errorMessage = error instanceof Error ? error.message : '任务结果处理失败'; }
+    try {
+      completionEffects.get(task.id)?.(task);
+      completionEffects.delete(task.id);
+    } catch (error) {
+      status = 'failed';
+      task.errorMessage = error instanceof Error ? error.message : '任务结果处理失败';
+    }
   }
   // Keep effects for an explicitly resumed cancelled task; cancellation itself never runs them.
   task.status = status;
@@ -598,9 +691,14 @@ function tickTask(task: AsyncTask) {
   }
   if (task.processedCount >= total) {
     const configuredOutcome = task.payload.outcome;
-    task.result = configuredOutcome && typeof configuredOutcome === 'object' && !Array.isArray(configuredOutcome)
-      ? configuredOutcome as Record<string, unknown>
-      : { processed: task.processedCount, failed, message: `批量处理完成，共 ${task.processedCount} 条${failed > 0 ? `，失败 ${failed} 条` : ''}` };
+    task.result =
+      configuredOutcome && typeof configuredOutcome === 'object' && !Array.isArray(configuredOutcome)
+        ? (configuredOutcome as Record<string, unknown>)
+        : {
+            processed: task.processedCount,
+            failed,
+            message: `批量处理完成，共 ${task.processedCount} 条${failed > 0 ? `，失败 ${failed} 条` : ''}`,
+          };
     finalize(task, 'success');
     return;
   }
@@ -613,7 +711,11 @@ let ticking = false;
 function tickAll() {
   if (ticking) return;
   ticking = true;
-  try { for (const task of tasks) tickTask(task); } finally { ticking = false; }
+  try {
+    for (const task of tasks) tickTask(task);
+  } finally {
+    ticking = false;
+  }
 }
 
 function serialResumeStage(task: AsyncTask): number {
@@ -622,7 +724,13 @@ function serialResumeStage(task: AsyncTask): number {
 }
 
 function startSim(task: AsyncTask) {
-  const payload = task.payload as { totalItems?: number; itemDelayMs?: number; failAtItem?: number; failEveryN?: number; stageDelayMs?: number };
+  const payload = task.payload as {
+    totalItems?: number;
+    itemDelayMs?: number;
+    failAtItem?: number;
+    failEveryN?: number;
+    stageDelayMs?: number;
+  };
   task.status = 'running';
   task.attempts += 1;
   task.startedAt = task.startedAt ?? mockDateTime();
@@ -648,28 +756,44 @@ export function refreshMockAsyncTask(id: number) {
 }
 
 /** 读取全部任务快照（先推进模拟进度），供其它业务 Mock 统计复用 */
-export function getMockAsyncTasks() { tickAll(); return tasks; }
+export function getMockAsyncTasks() {
+  tickAll();
+  return tasks;
+}
 
 /** 读取仍在占用资源的任务；先推进模拟进度，避免把已经跑完的任务当成执行中 */
-export function getMockActiveAsyncTasks() { tickAll(); return tasks.filter(task => ['pending', 'running'].includes(task.status)); }
+export function getMockActiveAsyncTasks() {
+  tickAll();
+  return tasks.filter((task) => ['pending', 'running'].includes(task.status));
+}
 
 type TaskListQuery = QueryOutputOf<typeof asyncTaskContract.list>;
 
 /** 按契约查询参数筛选（服务端语义：类型 / 状态精确匹配，关键字匹配标题与类型，内容匹配入参与产出，提交人匹配昵称） */
 function filterTasks(query: TaskListQuery, source: AsyncTask[]) {
   const content = (query.content ?? '').toLowerCase();
-  return source.filter((task) => {
-    if (query.taskType && task.taskType !== query.taskType) return false;
-    if (query.taskTypes && !query.taskTypes.includes(task.taskType)) return false;
-    if (query.status && task.status !== query.status) return false;
-    if (query.keyword && !includesKeyword(query.keyword, task.title, task.taskType)) return false;
-    if (content && !(
-      JSON.stringify(task.payload ?? {}).toLowerCase().includes(content)
-      || JSON.stringify(task.result ?? {}).toLowerCase().includes(content)
-    )) return false;
-    if (query.createdBy && !(task.createdByName ?? '').includes(query.createdBy)) return false;
-    return true;
-  }).sort((a, b) => b.id - a.id);
+  return source
+    .filter((task) => {
+      if (query.taskType && task.taskType !== query.taskType) return false;
+      if (query.taskTypes && !query.taskTypes.includes(task.taskType)) return false;
+      if (query.status && task.status !== query.status) return false;
+      if (query.keyword && !includesKeyword(query.keyword, task.title, task.taskType)) return false;
+      if (
+        content &&
+        !(
+          JSON.stringify(task.payload ?? {})
+            .toLowerCase()
+            .includes(content) ||
+          JSON.stringify(task.result ?? {})
+            .toLowerCase()
+            .includes(content)
+        )
+      )
+        return false;
+      if (query.createdBy && !(task.createdByName ?? '').includes(query.createdBy)) return false;
+      return true;
+    })
+    .sort((a, b) => b.id - a.id);
 }
 
 export const asyncTasksHandlers = [
@@ -728,7 +852,10 @@ export const asyncTasksHandlers = [
       hourly: Array.from({ length: 24 }, (_, i) => {
         const submitted = [0, 0, 1, 0, 0, 0, 0, 2, 3, 5, 4, 2, 1, 2, 4, 3, 2, 1, 0, 1, 0, 0, 0, 0][i] ?? 0;
         return {
-          hour: dayjs().startOf('hour').subtract(23 - i, 'hour').format('YYYY-MM-DD HH:00'),
+          hour: dayjs()
+            .startOf('hour')
+            .subtract(23 - i, 'hour')
+            .format('YYYY-MM-DD HH:00'),
           submitted,
           failed: submitted > 3 ? 1 : 0,
         };
@@ -751,19 +878,22 @@ export const asyncTasksHandlers = [
         { userId: null, username: '系统', count: 4, failed: 0 },
       ],
       byModule: [...byTypeMap.entries()]
-        .reduce((list, [taskType, row]) => {
-          const module = taskTypes.find((item) => item.taskType === taskType)?.module ?? '未分类';
-          const bucket = list.find((item) => item.module === module);
-          if (bucket) {
-            bucket.total += row.total;
-            bucket.running += row.running;
-            bucket.success += row.success;
-            bucket.failed += row.failed;
-          } else {
-            list.push({ module, ...row });
-          }
-          return list;
-        }, [] as Array<{ module: string; total: number; running: number; success: number; failed: number }>)
+        .reduce(
+          (list, [taskType, row]) => {
+            const module = taskTypes.find((item) => item.taskType === taskType)?.module ?? '未分类';
+            const bucket = list.find((item) => item.module === module);
+            if (bucket) {
+              bucket.total += row.total;
+              bucket.running += row.running;
+              bucket.success += row.success;
+              bucket.failed += row.failed;
+            } else {
+              list.push({ module, ...row });
+            }
+            return list;
+          },
+          [] as Array<{ module: string; total: number; running: number; success: number; failed: number }>,
+        )
         .map((row) => ({ ...row, successRate: percentOf(row.success, row.success + row.failed) }))
         .sort((a, b) => b.total - a.total),
       durationBuckets: [
@@ -774,11 +904,15 @@ export const asyncTasksHandlers = [
         { bucket: '2-10 分', count: 1 },
         { bucket: '10 分以上', count: 0 },
       ],
-      weekdayHour: Array.from({ length: 7 }, (_, w) => Array.from({ length: 24 }, (_, h) => ({
-        weekday: w + 1,
-        hour: h,
-        count: w < 5 && h >= 9 && h <= 18 ? 1 + ((w + h) % 4) : (h >= 8 && h <= 22 ? 1 : 0),
-      }))).flat().filter((cell) => cell.count > 0),
+      weekdayHour: Array.from({ length: 7 }, (_, w) =>
+        Array.from({ length: 24 }, (_, h) => ({
+          weekday: w + 1,
+          hour: h,
+          count: w < 5 && h >= 9 && h <= 18 ? 1 + ((w + h) % 4) : h >= 8 && h <= 22 ? 1 : 0,
+        })),
+      )
+        .flat()
+        .filter((cell) => cell.count > 0),
       byType: [...byTypeMap.entries()]
         .map(([taskType, row]) => {
           const meta = taskTypes.find((item) => item.taskType === taskType);
@@ -953,14 +1087,15 @@ export const asyncTasksHandlers = [
       title: body.taskType === 'demo-batch' ? `批量处理演示（${totalItems} 条）` : '串行阶段演示',
       module: '业务示例',
       status: 'pending',
-      payload: body.taskType === 'demo-batch'
-        ? {
-            totalItems,
-            itemDelayMs: body.itemDelayMs ?? 200,
-            ...(body.failAtItem ? { failAtItem: body.failAtItem } : {}),
-            ...(body.failEveryN ? { failEveryN: body.failEveryN } : {}),
-          }
-        : { stageDelayMs: body.stageDelayMs ?? 4000 },
+      payload:
+        body.taskType === 'demo-batch'
+          ? {
+              totalItems,
+              itemDelayMs: body.itemDelayMs ?? 200,
+              ...(body.failAtItem ? { failAtItem: body.failAtItem } : {}),
+              ...(body.failEveryN ? { failEveryN: body.failEveryN } : {}),
+            }
+          : { stageDelayMs: body.stageDelayMs ?? 4000 },
       totalCount: body.taskType === 'demo-batch' ? totalItems : null,
       processedCount: 0,
       failedCount: 0,

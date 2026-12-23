@@ -31,7 +31,7 @@ export function registerMonitorMetricSource(source: MetricSource): void {
 }
 
 export function sealMonitorMetricSources(): void {
-  const missing = MONITOR_METRICS.filter(metric => !sources.has(metric));
+  const missing = MONITOR_METRICS.filter((metric) => !sources.has(metric));
   if (missing.length > 0) throw new Error(`缺少监控指标来源: ${missing.join(', ')}`);
   sealed = true;
 }
@@ -43,7 +43,9 @@ interface SourceRead {
 }
 
 /** Each global source runs once, and each tenant source runs once per requested tenant. */
-export async function collectMonitorMetrics(requests: readonly MonitorMetricRequest[]): Promise<Map<number | null, MetricValues>> {
+export async function collectMonitorMetrics(
+  requests: readonly MonitorMetricRequest[],
+): Promise<Map<number | null, MetricValues>> {
   const grouped = new Map<MetricSource, Map<number | null, SourceRead>>();
   const reads: SourceRead[] = [];
   for (const request of requests) {
@@ -66,7 +68,7 @@ export async function collectMonitorMetrics(requests: readonly MonitorMetricRequ
 
   const snapshots = new Map<number | null, MetricValues>();
   await mapWithConcurrency(reads, 4, async ({ source, tenantId, requests: sourceRequests }) => {
-    const result = await section(async () => source.scope === 'global' ? source.read() : source.read(tenantId));
+    const result = await section(async () => (source.scope === 'global' ? source.read() : source.read(tenantId)));
     if (!result.available) {
       logger.warn('[monitor] 告警指标采集不可用', { metrics: source.metrics, tenantId, reason: result.reason });
     }

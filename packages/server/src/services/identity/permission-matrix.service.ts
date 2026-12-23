@@ -27,14 +27,20 @@ export async function listRolePermissionSets(): Promise<RolePermissionSet[]> {
     with: { roleMenus: { columns: { menuId: true } } },
   });
   const navigation = await readPageAccessRows(db);
-  const byTenant = new Map(await Promise.all([...new Set(rows.map(role => role.tenantId))].map(async tenantId => {
-    const features = await getTenantPackageFeatureSet(tenantId);
-    const pages = new Map(availableNavigation(navigation, features, tenantId === null).map(page => [page.id, getPageReadCode(page)]));
-    return [tenantId, { features, pages }] as const;
-  })));
-  return rows.map(role => {
+  const byTenant = new Map(
+    await Promise.all(
+      [...new Set(rows.map((role) => role.tenantId))].map(async (tenantId) => {
+        const features = await getTenantPackageFeatureSet(tenantId);
+        const pages = new Map(
+          availableNavigation(navigation, features, tenantId === null).map((page) => [page.id, getPageReadCode(page)]),
+        );
+        return [tenantId, { features, pages }] as const;
+      }),
+    ),
+  );
+  return rows.map((role) => {
     const { features, pages } = byTenant.get(role.tenantId)!;
-    const codes = new Set([...role.permissionCodes, ...role.roleMenus.flatMap(page => pages.get(page.menuId) ?? [])]);
+    const codes = new Set([...role.permissionCodes, ...role.roleMenus.flatMap((page) => pages.get(page.menuId) ?? [])]);
     return {
       id: role.id,
       name: role.name,
@@ -42,7 +48,8 @@ export async function listRolePermissionSets(): Promise<RolePermissionSet[]> {
       status: role.status,
       tenantId: role.tenantId,
       superAdmin: role.code === SUPER_ADMIN_CODE && role.tenantId === null,
-      permissions: role.status === 'enabled' ? [...codes].filter(code => isPermissionAvailable(code, features)).sort() : [],
+      permissions:
+        role.status === 'enabled' ? [...codes].filter((code) => isPermissionAvailable(code, features)).sort() : [],
     };
   });
 }
@@ -50,18 +57,22 @@ export async function listRolePermissionSets(): Promise<RolePermissionSet[]> {
 /** 单个用户生效的权限码：角色 + 直授菜单 + 用户组角色合并（复用登录态同一份解析与缓存） */
 export async function getUserPermissionSet(userId: number): Promise<UserPermissionSet> {
   const viewer = currentUser();
-  const row = requireRow(await db.query.users.findFirst({
-    where: and(eq(users.id, userId), tenantCondition(users, viewer)),
-    columns: { id: true, username: true, nickname: true, status: true, tenantId: true },
-    with: {
-      userRoles: { columns: {}, with: { role: { columns: { id: true, name: true, code: true, status: true } } } },
-      userGroupMembers: enabledGroupRolesWith({ columns: { id: true, name: true, code: true, status: true } }),
-    },
-  }), '用户不存在');
+  const row = requireRow(
+    await db.query.users.findFirst({
+      where: and(eq(users.id, userId), tenantCondition(users, viewer)),
+      columns: { id: true, username: true, nickname: true, status: true, tenantId: true },
+      with: {
+        userRoles: { columns: {}, with: { role: { columns: { id: true, name: true, code: true, status: true } } } },
+        userGroupMembers: enabledGroupRolesWith({ columns: { id: true, name: true, code: true, status: true } }),
+      },
+    }),
+    '用户不存在',
+  );
   const directRoles = row.userRoles.map(({ role }) => role).filter((role) => role.status === 'enabled');
   const groupRoles = extractEnabledGroupRoles(row.userGroupMembers).roles;
-  const roleList = [...new Map([...directRoles, ...groupRoles].map((role) => [role.id, role])).values()]
-    .map(({ id, name, code }) => ({ id, name, code }));
+  const roleList = [...new Map([...directRoles, ...groupRoles].map((role) => [role.id, role])).values()].map(
+    ({ id, name, code }) => ({ id, name, code }),
+  );
   const superAdmin = isSuperAdmin({ roles: roleList.map((role) => role.code), tenantId: row.tenantId });
   return {
     userId: row.id,

@@ -28,13 +28,21 @@ const opt = (name) => {
 
 function analyze(dist) {
   const tmp = join(webRoot, '.tmp-bundle-report.json');
-  const res = spawnSync(process.execPath, [join(webRoot, 'scripts/bundle-analyze.mjs'), ...(dist ? ['--dist', dist] : []), '--json', tmp, '--quiet'], {
-    stdio: 'inherit',
-    cwd: webRoot,
-  });
+  const res = spawnSync(
+    process.execPath,
+    [join(webRoot, 'scripts/bundle-analyze.mjs'), ...(dist ? ['--dist', dist] : []), '--json', tmp, '--quiet'],
+    {
+      stdio: 'inherit',
+      cwd: webRoot,
+    },
+  );
   if (res.status !== 0) process.exit(res.status ?? 2);
   const report = JSON.parse(readFileSync(tmp, 'utf8'));
-  try { unlinkSync(tmp); } catch { /* 临时报告清理失败不影响门禁结论 */ }
+  try {
+    unlinkSync(tmp);
+  } catch {
+    /* 临时报告清理失败不影响门禁结论 */
+  }
   return metricsOf(report);
 }
 
@@ -52,7 +60,10 @@ function metricsOf(rep) {
       m[html].routes[route] = { maxFiles: r.files, maxGzKB: r.gzKB };
     }
     if (e.authenticatedFirstScreen) {
-      m[html].authenticatedFirstScreen = { maxFiles: e.authenticatedFirstScreen.files, maxGzKB: e.authenticatedFirstScreen.gzKB };
+      m[html].authenticatedFirstScreen = {
+        maxFiles: e.authenticatedFirstScreen.files,
+        maxGzKB: e.authenticatedFirstScreen.gzKB,
+      };
     }
   }
   return m;
@@ -132,7 +143,10 @@ if (has('--check') || has('--report')) {
     console.log(JSON.stringify({ baseline: baselineFileData.metrics, current, regressions: bad }, null, 2));
   }
   if (bad.length && has('--check')) {
-    console.error('\n✖ Bundle 基线棘轮失败（指标只降不升）：\n' + bad.map((d) => `  - ${d.metric}: ${d.current} > 基线 ${d.baseline}`).join('\n'));
+    console.error(
+      '\n✖ Bundle 基线棘轮失败（指标只降不升）：\n' +
+        bad.map((d) => `  - ${d.metric}: ${d.current} > 基线 ${d.baseline}`).join('\n'),
+    );
     process.exit(1);
   }
   if (bad.length) {
@@ -149,7 +163,10 @@ if (has('--check') || has('--report')) {
     // 任一指标高于基线有效值（含例外上限）都拒绝写入：例外只能放宽到自身 value，不能借写入永久抬高基线。
     const bad = diffs(maxMetrics, prev.metrics);
     if (bad.length) {
-      console.error('拒绝写入：以下指标高于现有基线或例外上限。请先处置退化，或补一条带合法 expires 的例外：\n' + bad.map((d) => `  - ${d.metric}: ${d.current} > ${d.baseline}`).join('\n'));
+      console.error(
+        '拒绝写入：以下指标高于现有基线或例外上限。请先处置退化，或补一条带合法 expires 的例外：\n' +
+          bad.map((d) => `  - ${d.metric}: ${d.current} > ${d.baseline}`).join('\n'),
+      );
       process.exit(1);
     }
     // 允许写入时仍逐项取较小值：例外期内实测变大 → 保留旧基线，过期后自动回落到旧基线。
@@ -157,7 +174,8 @@ if (has('--check') || has('--report')) {
   }
   const now = new Date().toISOString();
   const out = {
-    $comment: 'Bundle 基线（历史最优值，只降不升；由 scripts/bundle-baseline.mjs --write 逐项取较小值生成，禁止手改数字）。exceptions 为临时放宽：必须带 owner/reason/expires，过期自动失效回基线。',
+    $comment:
+      'Bundle 基线（历史最优值，只降不升；由 scripts/bundle-baseline.mjs --write 逐项取较小值生成，禁止手改数字）。exceptions 为临时放宽：必须带 owner/reason/expires，过期自动失效回基线。',
     generatedAt: now,
     dist: distArg ?? 'packages/web/dist',
     metrics,

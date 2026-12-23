@@ -7,7 +7,8 @@ import { api, useSaveMutation, contractKey, useApiMutation, useApiQuery } from '
 export const mpMenuKeys = {
   /** 全部自定义菜单查询的公共前缀 */
   all: contractKey(mpMenuContract.get),
-  detail: (accountId: number | null | undefined) => contractKey(mpMenuContract.get, { query: { accountId: accountId ?? 0 } }),
+  detail: (accountId: number | null | undefined) =>
+    contractKey(mpMenuContract.get, { query: { accountId: accountId ?? 0 } }),
   /** 全部个性化菜单列表查询的公共前缀 */
   conditionalAll: contractKey(mpConditionalMenuContract.list),
   conditionalList: (accountId: number | null | undefined) =>
@@ -59,7 +60,11 @@ export function useDeleteMpMenu() {
 // ─── 个性化菜单 ──────────────────────────────────────────────────────────────
 
 export function useMpConditionalMenus(accountId: number | null | undefined) {
-  return useApiQuery(mpConditionalMenuContract.list, { query: { accountId: accountId ?? 0 } }, { enabled: !!accountId });
+  return useApiQuery(
+    mpConditionalMenuContract.list,
+    { query: { accountId: accountId ?? 0 } },
+    { enabled: !!accountId },
+  );
 }
 
 export type MpConditionalMenuSaveValues = BodyOf<typeof mpConditionalMenuContract.create>;

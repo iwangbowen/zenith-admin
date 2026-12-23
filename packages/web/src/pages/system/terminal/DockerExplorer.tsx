@@ -72,10 +72,18 @@ function containerName(container: DockerContainer): string {
   return container.names[0] ?? container.shortId ?? container.id.slice(0, 12);
 }
 
-function makeContainerKey(id: string) { return `container:${id}`; }
-function makeGroupKey(project: string) { return `group:${project}`; }
-function makeDirKey(cid: string, path: string) { return `dir:${cid}:${path}`; }
-function makeFileKey(cid: string, path: string) { return `file:${cid}:${path}`; }
+function makeContainerKey(id: string) {
+  return `container:${id}`;
+}
+function makeGroupKey(project: string) {
+  return `group:${project}`;
+}
+function makeDirKey(cid: string, path: string) {
+  return `dir:${cid}:${path}`;
+}
+function makeFileKey(cid: string, path: string) {
+  return `file:${cid}:${path}`;
+}
 
 function buildContainerNode(c: DockerContainer): DockerTreeNode {
   const name = containerName(c);
@@ -100,17 +108,19 @@ function buildContainerNode(c: DockerContainer): DockerTreeNode {
 }
 
 function buildFileNodes(entries: DockerFileEntry[], containerId: string): DockerTreeNode[] {
-  return sortEntriesDirFirst(entries)
-    .map((e) => ({
-      key: e.type === 'dir' ? makeDirKey(containerId, e.path) : makeFileKey(containerId, e.path),
-      value: e.type === 'dir' ? makeDirKey(containerId, e.path) : makeFileKey(containerId, e.path),
-      label: e.name,
-      isLeaf: e.type !== 'dir',
-      children: e.type === 'dir' ? undefined : [],
-      nodeType: e.type === 'dir' ? 'dir' : 'file',
-      containerId,
-      filePath: e.path,
-    } as DockerTreeNode));
+  return sortEntriesDirFirst(entries).map(
+    (e) =>
+      ({
+        key: e.type === 'dir' ? makeDirKey(containerId, e.path) : makeFileKey(containerId, e.path),
+        value: e.type === 'dir' ? makeDirKey(containerId, e.path) : makeFileKey(containerId, e.path),
+        label: e.name,
+        isLeaf: e.type !== 'dir',
+        children: e.type === 'dir' ? undefined : [],
+        nodeType: e.type === 'dir' ? 'dir' : 'file',
+        containerId,
+        filePath: e.path,
+      }) as DockerTreeNode,
+  );
 }
 
 // ─── Component ─────────────────────────────────────────────────────────────
@@ -170,248 +180,306 @@ export default function DockerExplorer({ active, onOpenFile, onAttachShell }: Do
     if (containersQuery.data) applyContainers(containersQuery.data);
   }, [applyContainers, containersQuery.data, containersQuery.isError]);
 
-  const runContainerAction = useCallback(async (
-    container: DockerContainer,
-    action: 'start' | 'stop' | 'restart',
-  ) => {
-    const name = containerName(container);
-    await actionMutation.mutateAsync({ id: container.id, action });
-    const successText: Record<typeof action, string> = {
-      start: '启动成功',
-      stop: '停止成功',
-      restart: '重启成功',
-    };
-    Toast.success({ content: `${name} ${successText[action]}`, duration: 2 });
-  }, [actionMutation]);
+  const runContainerAction = useCallback(
+    async (container: DockerContainer, action: 'start' | 'stop' | 'restart') => {
+      const name = containerName(container);
+      await actionMutation.mutateAsync({ id: container.id, action });
+      const successText: Record<typeof action, string> = {
+        start: '启动成功',
+        stop: '停止成功',
+        restart: '重启成功',
+      };
+      Toast.success({ content: `${name} ${successText[action]}`, duration: 2 });
+    },
+    [actionMutation],
+  );
 
-  const confirmContainerAction = useCallback((container: DockerContainer, action: 'stop' | 'restart') => {
-    const name = containerName(container);
-    Modal.confirm({
-      title: action === 'stop' ? '停止容器' : '重启容器',
-      content: `确定要${action === 'stop' ? '停止' : '重启'}容器「${name}」吗？`,
-      okText: action === 'stop' ? '停止' : '重启',
-      cancelText: '取消',
-      okButtonProps: { type: action === 'stop' ? 'danger' : 'warning', theme: 'solid' },
-      onOk: () => void runContainerAction(container, action),
-    });
-  }, [runContainerAction]);
+  const confirmContainerAction = useCallback(
+    (container: DockerContainer, action: 'stop' | 'restart') => {
+      const name = containerName(container);
+      Modal.confirm({
+        title: action === 'stop' ? '停止容器' : '重启容器',
+        content: `确定要${action === 'stop' ? '停止' : '重启'}容器「${name}」吗？`,
+        okText: action === 'stop' ? '停止' : '重启',
+        cancelText: '取消',
+        okButtonProps: { type: action === 'stop' ? 'danger' : 'warning', theme: 'solid' },
+        onOk: () => void runContainerAction(container, action),
+      });
+    },
+    [runContainerAction],
+  );
 
   const fetchContainerLogs = useCallback(async (container: DockerContainer, tail = 200) => {
     setLogsModal({ visible: true, container, logs: '', loading: true, tail });
-    const logs = await fetchDockerContainerLogs(container.id, tail).then((res) => res.logs).catch(() => '');
-    setLogsModal((prev) => (
-      prev.container?.id === container.id
-        ? { ...prev, logs, loading: false, tail }
-        : prev
-    ));
+    const logs = await fetchDockerContainerLogs(container.id, tail)
+      .then((res) => res.logs)
+      .catch(() => '');
+    setLogsModal((prev) => (prev.container?.id === container.id ? { ...prev, logs, loading: false, tail } : prev));
   }, []);
 
-  const fetchContainerStats = useCallback(async (container: DockerContainer) => {
-    setStatsModal({ visible: true, container, stats: null, loading: true });
-    try {
-      const res = await statsMutation.mutateAsync({ params: { id: container.id } });
-      setStatsModal((prev) => (
-        prev.container?.id === container.id
-          ? { ...prev, stats: res as ContainerStats, loading: false }
-          : prev
-      ));
-    } finally {
-      setStatsModal((prev) => (prev.container?.id === container.id ? { ...prev, loading: false } : prev));
-    }
-  }, [statsMutation]);
-
-  const loadData = useCallback(async (node: DockerTreeNode): Promise<void> => {
-    const key = String(node.key ?? '');
-
-    if (key.startsWith('container:')) {
-      const containerId = key.slice('container:'.length);
-      if (!containerId) return;
+  const fetchContainerStats = useCallback(
+    async (container: DockerContainer) => {
+      setStatsModal({ visible: true, container, stats: null, loading: true });
       try {
-        const res = await fetchDockerDir(queryClient, containerId, '/', { silent: true });
-        const children = buildFileNodes(res as DockerFileEntry[], containerId);
-        setTreeData((prev) => setTreeChildren(prev, key, children));
-      } catch {
-        setTreeData((prev) => setTreeChildren(prev, key, []));
+        const res = await statsMutation.mutateAsync({ params: { id: container.id } });
+        setStatsModal((prev) =>
+          prev.container?.id === container.id ? { ...prev, stats: res as ContainerStats, loading: false } : prev,
+        );
+      } finally {
+        setStatsModal((prev) => (prev.container?.id === container.id ? { ...prev, loading: false } : prev));
       }
-    } else if (key.startsWith('dir:')) {
-      // key: "dir:<containerId>:<filePath>" — path 本身不含冒号
-      const withoutPrefix = key.slice('dir:'.length);
-      const firstColon = withoutPrefix.indexOf(':');
-      if (firstColon < 0) return;
-      const containerId = withoutPrefix.slice(0, firstColon);
-      const filePath = withoutPrefix.slice(firstColon + 1);
-      if (!containerId || !filePath) return;
-      try {
-        const res = await fetchDockerDir(queryClient, containerId, filePath, { silent: true });
-        const children = buildFileNodes(res as DockerFileEntry[], containerId);
-        setTreeData((prev) => setTreeChildren(prev, key, children));
-      } catch {
-        setTreeData((prev) => setTreeChildren(prev, key, []));
-      }
-    }
-  }, [queryClient]);
+    },
+    [statsMutation],
+  );
 
-  const handleSelect = useCallback((keys: unknown) => {
-    const selectedKey = Array.isArray(keys) ? (keys[0] as string | undefined) : (typeof keys === 'string' ? keys : undefined);
-    if (!selectedKey) return;
-    if (selectedKey.startsWith('file:')) {
-      const withoutPrefix = selectedKey.slice('file:'.length);
-      const firstColon = withoutPrefix.indexOf(':');
-      if (firstColon >= 0) {
+  const loadData = useCallback(
+    async (node: DockerTreeNode): Promise<void> => {
+      const key = String(node.key ?? '');
+
+      if (key.startsWith('container:')) {
+        const containerId = key.slice('container:'.length);
+        if (!containerId) return;
+        try {
+          const res = await fetchDockerDir(queryClient, containerId, '/', { silent: true });
+          const children = buildFileNodes(res as DockerFileEntry[], containerId);
+          setTreeData((prev) => setTreeChildren(prev, key, children));
+        } catch {
+          setTreeData((prev) => setTreeChildren(prev, key, []));
+        }
+      } else if (key.startsWith('dir:')) {
+        // key: "dir:<containerId>:<filePath>" — path 本身不含冒号
+        const withoutPrefix = key.slice('dir:'.length);
+        const firstColon = withoutPrefix.indexOf(':');
+        if (firstColon < 0) return;
         const containerId = withoutPrefix.slice(0, firstColon);
         const filePath = withoutPrefix.slice(firstColon + 1);
-        if (containerId && filePath) {
-          onOpenFile(`docker://${containerId}${filePath}`);
+        if (!containerId || !filePath) return;
+        try {
+          const res = await fetchDockerDir(queryClient, containerId, filePath, { silent: true });
+          const children = buildFileNodes(res as DockerFileEntry[], containerId);
+          setTreeData((prev) => setTreeChildren(prev, key, children));
+        } catch {
+          setTreeData((prev) => setTreeChildren(prev, key, []));
         }
       }
-    }
-  }, [onOpenFile]);
+    },
+    [queryClient],
+  );
 
-  const handleAttach = useCallback((containerId: string, name: string, shell: DockerShell) => {
-    const shellPath = shell === 'bash' ? '/bin/bash' : '/bin/sh';
-    onAttachShell(`docker-exec:${containerId}:${shell}`, `Docker ${name} ${shellPath}`);
-    Toast.success({ content: `已连接到容器 ${name}`, duration: 2 });
-  }, [onAttachShell]);
+  const handleSelect = useCallback(
+    (keys: unknown) => {
+      const selectedKey = Array.isArray(keys)
+        ? (keys[0] as string | undefined)
+        : typeof keys === 'string'
+          ? keys
+          : undefined;
+      if (!selectedKey) return;
+      if (selectedKey.startsWith('file:')) {
+        const withoutPrefix = selectedKey.slice('file:'.length);
+        const firstColon = withoutPrefix.indexOf(':');
+        if (firstColon >= 0) {
+          const containerId = withoutPrefix.slice(0, firstColon);
+          const filePath = withoutPrefix.slice(firstColon + 1);
+          if (containerId && filePath) {
+            onOpenFile(`docker://${containerId}${filePath}`);
+          }
+        }
+      }
+    },
+    [onOpenFile],
+  );
 
-  const renderAttachMenu = useCallback((container: DockerContainer) => {
-    const name = containerName(container);
-    return (
-      <Dropdown.Menu>
-        <Dropdown.Item
-          icon={<TerminalSquare size={14} />}
-          onClick={() => handleAttach(container.id, name, 'bash')}
-        >
-          Attach /bin/bash
-        </Dropdown.Item>
-        <Dropdown.Item
-          icon={<TerminalSquare size={14} />}
-          onClick={() => handleAttach(container.id, name, 'sh')}
-        >
-          Attach /bin/sh
-        </Dropdown.Item>
-      </Dropdown.Menu>
-    );
-  }, [handleAttach]);
+  const handleAttach = useCallback(
+    (containerId: string, name: string, shell: DockerShell) => {
+      const shellPath = shell === 'bash' ? '/bin/bash' : '/bin/sh';
+      onAttachShell(`docker-exec:${containerId}:${shell}`, `Docker ${name} ${shellPath}`);
+      Toast.success({ content: `已连接到容器 ${name}`, duration: 2 });
+    },
+    [onAttachShell],
+  );
 
-  const renderContainerMenu = useCallback((container: DockerContainer) => {
-    const isRunning = container.state === 'running';
-    const isStarting = actionMutation.isPending && actionMutation.variables?.id === container.id && actionMutation.variables.action === 'start';
-    const isStopping = actionMutation.isPending && actionMutation.variables?.id === container.id && actionMutation.variables.action === 'stop';
-    const isRestarting = actionMutation.isPending && actionMutation.variables?.id === container.id && actionMutation.variables.action === 'restart';
-    return (
-      <Dropdown.Menu>
-        <Dropdown.Item
-          icon={<ScrollText size={14} />}
-          onClick={() => void fetchContainerLogs(container)}
-        >
-          Logs
-        </Dropdown.Item>
-        <Dropdown.Item
-          icon={<Activity size={14} />}
-          disabled={!isRunning}
-          onClick={() => void fetchContainerStats(container)}
-        >
-          Stats
-        </Dropdown.Item>
-        <Dropdown.Divider />
-        <Dropdown.Item
-          icon={<Play size={14} />}
-          disabled={isRunning || isStarting}
-          onClick={() => void runContainerAction(container, 'start')}
-        >
-          启动
-        </Dropdown.Item>
-        <Dropdown.Item
-          icon={<Square size={14} />}
-          type="danger"
-          disabled={!isRunning || isStopping}
-          onClick={() => confirmContainerAction(container, 'stop')}
-        >
-          停止
-        </Dropdown.Item>
-        <Dropdown.Item
-          icon={<RotateCw size={14} />}
-          disabled={!isRunning || isRestarting}
-          onClick={() => confirmContainerAction(container, 'restart')}
-        >
-          重启
-        </Dropdown.Item>
-      </Dropdown.Menu>
-    );
-  }, [actionMutation.isPending, actionMutation.variables, confirmContainerAction, fetchContainerLogs, fetchContainerStats, runContainerAction]);
-
-  const renderLabel = useCallback((label: React.ReactNode, data: DockerTreeNode) => {
-    if (data.nodeType === 'group') {
+  const renderAttachMenu = useCallback(
+    (container: DockerContainer) => {
+      const name = containerName(container);
       return (
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 12 }}>
-          <Box size={13} style={{ color: 'var(--semi-color-primary)', flexShrink: 0 }} />
-          <Typography.Text strong size="small">{label}</Typography.Text>
-        </span>
+        <Dropdown.Menu>
+          <Dropdown.Item icon={<TerminalSquare size={14} />} onClick={() => handleAttach(container.id, name, 'bash')}>
+            Attach /bin/bash
+          </Dropdown.Item>
+          <Dropdown.Item icon={<TerminalSquare size={14} />} onClick={() => handleAttach(container.id, name, 'sh')}>
+            Attach /bin/sh
+          </Dropdown.Item>
+        </Dropdown.Menu>
       );
-    }
+    },
+    [handleAttach],
+  );
 
-    if (data.nodeType === 'container') {
-      const d = data as DockerTreeNode & { _stateIcon?: string; _image?: string; _name?: string };
-      const isRunning = data.containerState === 'running';
-      const container = data.container;
+  const renderContainerMenu = useCallback(
+    (container: DockerContainer) => {
+      const isRunning = container.state === 'running';
+      const isStarting =
+        actionMutation.isPending &&
+        actionMutation.variables?.id === container.id &&
+        actionMutation.variables.action === 'start';
+      const isStopping =
+        actionMutation.isPending &&
+        actionMutation.variables?.id === container.id &&
+        actionMutation.variables.action === 'stop';
+      const isRestarting =
+        actionMutation.isPending &&
+        actionMutation.variables?.id === container.id &&
+        actionMutation.variables.action === 'restart';
       return (
-        <span
-          style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 12, width: '100%', minWidth: 0, paddingRight: 10, boxSizing: 'border-box' }}
-          className="docker-tree-container-row"
-        >
-          <span style={{ flexShrink: 0 }}>{d._stateIcon ?? '⬛'}</span>
-          <Typography.Text
-            size="small"
-            ellipsis={{ showTooltip: true }}
-            style={{ flex: 1, minWidth: 0 }}
-            type={isRunning ? undefined : 'tertiary'}
+        <Dropdown.Menu>
+          <Dropdown.Item icon={<ScrollText size={14} />} onClick={() => void fetchContainerLogs(container)}>
+            Logs
+          </Dropdown.Item>
+          <Dropdown.Item
+            icon={<Activity size={14} />}
+            disabled={!isRunning}
+            onClick={() => void fetchContainerStats(container)}
           >
-            {label}
-          </Typography.Text>
-          {container && isRunning && (
-            <Dropdown trigger="click" clickToHide stopPropagation position="bottomRight" render={renderAttachMenu(container)}>
-              <Button
-                className="docker-tree-row-action"
-                size="small"
-                theme="borderless"
-                type="tertiary"
-                icon={<TerminalSquare size={13} style={{ color: 'var(--semi-color-primary)' }} />}
-                onClick={(e) => e.stopPropagation()}
-              />
-            </Dropdown>
-          )}
-          {container && (
-            <Dropdown trigger="click" clickToHide stopPropagation position="bottomRight" render={renderContainerMenu(container)}>
-              <Button
-                className="docker-tree-row-action"
-                size="small"
-                theme="borderless"
-                type="tertiary"
-                icon={<MoreHorizontal size={13} />}
-                onClick={(e) => e.stopPropagation()}
-              />
-            </Dropdown>
-          )}
-        </span>
+            Stats
+          </Dropdown.Item>
+          <Dropdown.Divider />
+          <Dropdown.Item
+            icon={<Play size={14} />}
+            disabled={isRunning || isStarting}
+            onClick={() => void runContainerAction(container, 'start')}
+          >
+            启动
+          </Dropdown.Item>
+          <Dropdown.Item
+            icon={<Square size={14} />}
+            type="danger"
+            disabled={!isRunning || isStopping}
+            onClick={() => confirmContainerAction(container, 'stop')}
+          >
+            停止
+          </Dropdown.Item>
+          <Dropdown.Item
+            icon={<RotateCw size={14} />}
+            disabled={!isRunning || isRestarting}
+            onClick={() => confirmContainerAction(container, 'restart')}
+          >
+            重启
+          </Dropdown.Item>
+        </Dropdown.Menu>
       );
-    }
+    },
+    [
+      actionMutation.isPending,
+      actionMutation.variables,
+      confirmContainerAction,
+      fetchContainerLogs,
+      fetchContainerStats,
+      runContainerAction,
+    ],
+  );
 
-    if (data.nodeType === 'dir' || data.nodeType === 'file') {
-      return (
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 12, minWidth: 0 }}>
-          {fileIcon(label as string, data.nodeType)}
-          <Typography.Text size="small" ellipsis={{ showTooltip: true }}>{label}</Typography.Text>
-        </span>
-      );
-    }
+  const renderLabel = useCallback(
+    (label: React.ReactNode, data: DockerTreeNode) => {
+      if (data.nodeType === 'group') {
+        return (
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 12 }}>
+            <Box size={13} style={{ color: 'var(--semi-color-primary)', flexShrink: 0 }} />
+            <Typography.Text strong size="small">
+              {label}
+            </Typography.Text>
+          </span>
+        );
+      }
 
-    return label;
-  }, [renderAttachMenu, renderContainerMenu]);
+      if (data.nodeType === 'container') {
+        const d = data as DockerTreeNode & { _stateIcon?: string; _image?: string; _name?: string };
+        const isRunning = data.containerState === 'running';
+        const container = data.container;
+        return (
+          <span
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 4,
+              fontSize: 12,
+              width: '100%',
+              minWidth: 0,
+              paddingRight: 10,
+              boxSizing: 'border-box',
+            }}
+            className="docker-tree-container-row"
+          >
+            <span style={{ flexShrink: 0 }}>{d._stateIcon ?? '⬛'}</span>
+            <Typography.Text
+              size="small"
+              ellipsis={{ showTooltip: true }}
+              style={{ flex: 1, minWidth: 0 }}
+              type={isRunning ? undefined : 'tertiary'}
+            >
+              {label}
+            </Typography.Text>
+            {container && isRunning && (
+              <Dropdown
+                trigger="click"
+                clickToHide
+                stopPropagation
+                position="bottomRight"
+                render={renderAttachMenu(container)}
+              >
+                <Button
+                  className="docker-tree-row-action"
+                  size="small"
+                  theme="borderless"
+                  type="tertiary"
+                  icon={<TerminalSquare size={13} style={{ color: 'var(--semi-color-primary)' }} />}
+                  onClick={(e) => e.stopPropagation()}
+                />
+              </Dropdown>
+            )}
+            {container && (
+              <Dropdown
+                trigger="click"
+                clickToHide
+                stopPropagation
+                position="bottomRight"
+                render={renderContainerMenu(container)}
+              >
+                <Button
+                  className="docker-tree-row-action"
+                  size="small"
+                  theme="borderless"
+                  type="tertiary"
+                  icon={<MoreHorizontal size={13} />}
+                  onClick={(e) => e.stopPropagation()}
+                />
+              </Dropdown>
+            )}
+          </span>
+        );
+      }
+
+      if (data.nodeType === 'dir' || data.nodeType === 'file') {
+        return (
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 12, minWidth: 0 }}>
+            {fileIcon(label as string, data.nodeType)}
+            <Typography.Text size="small" ellipsis={{ showTooltip: true }}>
+              {label}
+            </Typography.Text>
+          </span>
+        );
+      }
+
+      return label;
+    },
+    [renderAttachMenu, renderContainerMenu],
+  );
 
   if (dockerAvailable === false) {
     return (
       <div style={{ padding: 16, textAlign: 'center' }}>
-        <Typography.Text type="tertiary" size="small">Docker 不可用或未运行</Typography.Text>
+        <Typography.Text type="tertiary" size="small">
+          Docker 不可用或未运行
+        </Typography.Text>
       </div>
     );
   }
@@ -419,13 +487,23 @@ export default function DockerExplorer({ active, onOpenFile, onAttachShell }: Do
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden' }}>
       {/* 头部 */}
-      <div style={{
-        display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-        padding: '6px 8px', borderBottom: '1px solid var(--semi-color-border)', flexShrink: 0,
-      }}>
-        <Typography.Text size="small" strong type="secondary">DOCKER 容器</Typography.Text>
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          padding: '6px 8px',
+          borderBottom: '1px solid var(--semi-color-border)',
+          flexShrink: 0,
+        }}
+      >
+        <Typography.Text size="small" strong type="secondary">
+          DOCKER 容器
+        </Typography.Text>
         <Button
-          size="small" theme="borderless" type="tertiary"
+          size="small"
+          theme="borderless"
+          type="tertiary"
           icon={<RefreshCw size={13} />}
           loading={containersQuery.isFetching}
           onClick={() => void containersQuery.refetch()}
@@ -434,22 +512,25 @@ export default function DockerExplorer({ active, onOpenFile, onAttachShell }: Do
 
       {/* 树 */}
       <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '4px 0' }}>
-        {containersQuery.isFetching && treeData.length === 0
-          ? <div style={{ display: 'flex', justifyContent: 'center', padding: 24 }}><Spin size="small" /></div>
-          : (
-            <Tree
-              treeData={treeData as TreeNodeData[]}
-              loadData={(node) => loadData(node as DockerTreeNode)}
-              onSelect={(keys) => handleSelect(keys)}
-              renderLabel={(label, node) => renderLabel(label, node as DockerTreeNode)}
-              style={{ fontSize: 12 }}
-              motion={false}
-            />
-          )
-        }
+        {containersQuery.isFetching && treeData.length === 0 ? (
+          <div style={{ display: 'flex', justifyContent: 'center', padding: 24 }}>
+            <Spin size="small" />
+          </div>
+        ) : (
+          <Tree
+            treeData={treeData as TreeNodeData[]}
+            loadData={(node) => loadData(node as DockerTreeNode)}
+            onSelect={(keys) => handleSelect(keys)}
+            renderLabel={(label, node) => renderLabel(label, node as DockerTreeNode)}
+            style={{ fontSize: 12 }}
+            motion={false}
+          />
+        )}
         {!containersQuery.isFetching && dockerAvailable && treeData.length === 0 && (
           <div style={{ padding: '24px 16px', textAlign: 'center' }}>
-            <Typography.Text type="tertiary" size="small">未找到 Docker 容器</Typography.Text>
+            <Typography.Text type="tertiary" size="small">
+              未找到 Docker 容器
+            </Typography.Text>
           </div>
         )}
       </div>
@@ -529,9 +610,13 @@ export default function DockerExplorer({ active, onOpenFile, onAttachShell }: Do
             1000
           </Button>
         </Space>
-        {logsModal.loading
-          ? <div style={{ display: 'flex', justifyContent: 'center', padding: 32 }}><Spin /></div>
-          : <pre className="docker-modal-code">{logsModal.logs || '暂无日志'}</pre>}
+        {logsModal.loading ? (
+          <div style={{ display: 'flex', justifyContent: 'center', padding: 32 }}>
+            <Spin />
+          </div>
+        ) : (
+          <pre className="docker-modal-code">{logsModal.logs || '暂无日志'}</pre>
+        )}
       </Modal>
 
       <Modal
@@ -554,18 +639,32 @@ export default function DockerExplorer({ active, onOpenFile, onAttachShell }: Do
           </Button>
         </div>
         {statsModal.loading ? (
-          <div style={{ display: 'flex', justifyContent: 'center', padding: 32 }}><Spin /></div>
+          <div style={{ display: 'flex', justifyContent: 'center', padding: 32 }}>
+            <Spin />
+          </div>
         ) : statsModal.stats ? (
           <div>
             <div className="docker-stats-row">
-              <Typography.Text size="small" type="secondary">CPU</Typography.Text>
-              <MetricMeter value={statsModal.stats.cpuPercent} label="容器 CPU 使用率" valueText={formatPercent(statsModal.stats.cpuPercent)} />
-              <Typography.Text size="small" strong>{formatPercent(statsModal.stats.cpuPercent)}</Typography.Text>
+              <Typography.Text size="small" type="secondary">
+                CPU
+              </Typography.Text>
+              <MetricMeter
+                value={statsModal.stats.cpuPercent}
+                label="容器 CPU 使用率"
+                valueText={formatPercent(statsModal.stats.cpuPercent)}
+              />
+              <Typography.Text size="small" strong>
+                {formatPercent(statsModal.stats.cpuPercent)}
+              </Typography.Text>
             </div>
             <div className="docker-stats-row">
-              <Typography.Text size="small" type="secondary">内存</Typography.Text>
+              <Typography.Text size="small" type="secondary">
+                内存
+              </Typography.Text>
               <MetricMeter
-                value={statsModal.stats.memLimit > 0 ? (statsModal.stats.memUsage / statsModal.stats.memLimit) * 100 : 0}
+                value={
+                  statsModal.stats.memLimit > 0 ? (statsModal.stats.memUsage / statsModal.stats.memLimit) * 100 : 0
+                }
                 label="容器内存使用率"
                 valueText={`${formatBytes(statsModal.stats.memUsage)} / ${formatBytes(statsModal.stats.memLimit)}`}
               />
@@ -575,7 +674,9 @@ export default function DockerExplorer({ active, onOpenFile, onAttachShell }: Do
             </div>
           </div>
         ) : (
-          <Typography.Text type="tertiary" size="small">暂无资源占用数据</Typography.Text>
+          <Typography.Text type="tertiary" size="small">
+            暂无资源占用数据
+          </Typography.Text>
         )}
       </Modal>
     </div>

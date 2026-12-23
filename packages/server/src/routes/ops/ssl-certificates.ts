@@ -5,7 +5,14 @@ import { fileBody, okBody, validationHook } from '../../lib/openapi-schemas';
 
 import { mountCrud } from '../_crud';
 import { lazyService } from '../../lib/lazy-service';
-const { deleteSslCertificate, generateSelfSignedCert, getSslCertificate, getSslCertificateDownload, listSslCertificates, uploadCert } = lazyService(() => import('../../services/ops/ssl-certificates.service'));
+const {
+  deleteSslCertificate,
+  generateSelfSignedCert,
+  getSslCertificate,
+  getSslCertificateDownload,
+  listSslCertificates,
+  uploadCert,
+} = lazyService(() => import('../../services/ops/ssl-certificates.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 
@@ -25,7 +32,9 @@ const downloadRoute = defineContractRoute(sslCertificateContract.download, {
   },
 });
 
-mountCrud(router, sslCertificateContract,
+mountCrud(
+  router,
+  sslCertificateContract,
   { list: listSslCertificates, get: getSslCertificate, remove: deleteSslCertificate },
   {
     messages: { remove: '证书已删除' },

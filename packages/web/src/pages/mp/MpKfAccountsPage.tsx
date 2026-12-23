@@ -49,14 +49,20 @@ export default function MpKfAccountsPage() {
     Toast.success('同步完成');
   };
 
-  const modal = useEditModal<MpKfAccount, Pick<CreateMpKfAccountInput, 'kfAccount' | 'nickname'>, Partial<CreateMpKfAccountInput>>({
+  const modal = useEditModal<
+    MpKfAccount,
+    Pick<CreateMpKfAccountInput, 'kfAccount' | 'nickname'>,
+    Partial<CreateMpKfAccountInput>
+  >({
     save: saveMutation,
     defaults: { kfAccount: '', nickname: '' },
     toValues: (record) => ({ kfAccount: record.kfAccount, nickname: record.nickname }),
     // 新增归属当前公众号；编辑只改昵称
     beforeSave: (values, { isEdit }) => {
       if (!currentId) abortSubmit('validation');
-      return isEdit ? { nickname: values.nickname } : { accountId: currentId, kfAccount: values.kfAccount, nickname: values.nickname };
+      return isEdit
+        ? { nickname: values.nickname }
+        : { accountId: currentId, kfAccount: values.kfAccount, nickname: values.nickname };
     },
   });
 
@@ -73,10 +79,14 @@ export default function MpKfAccountsPage() {
 
   const columns = [
     {
-      title: '客服', dataIndex: 'nickname', width: 200,
+      title: '客服',
+      dataIndex: 'nickname',
+      width: 200,
       render: (_: unknown, r: MpKfAccount) => (
         <Space>
-          <Avatar size="small" src={r.avatar ?? undefined} color="blue">{r.nickname.slice(0, 1)}</Avatar>
+          <Avatar size="small" src={r.avatar ?? undefined} color="blue">
+            {r.nickname.slice(0, 1)}
+          </Avatar>
           <span>{r.nickname}</span>
         </Space>
       ),
@@ -84,15 +94,31 @@ export default function MpKfAccountsPage() {
     { title: '客服账号', dataIndex: 'kfAccount', minWidth: 220, render: renderEllipsis },
     { title: '绑定微信号', dataIndex: 'inviteWx', width: 140, render: (v: string | null) => v || EMPTY_PLACEHOLDER },
     {
-      title: '绑定状态', dataIndex: 'inviteStatus', width: 100,
-      render: (v: string) => { const m = INVITE_LABEL[v] ?? INVITE_LABEL.none; return <Tag color={m.color} type="light">{m.label}</Tag>; },
+      title: '绑定状态',
+      dataIndex: 'inviteStatus',
+      width: 100,
+      render: (v: string) => {
+        const m = INVITE_LABEL[v] ?? INVITE_LABEL.none;
+        return (
+          <Tag color={m.color} type="light">
+            {m.label}
+          </Tag>
+        );
+      },
     },
     createdAtColumn,
     operationColumn,
   ];
 
   const syncButton = can('mp:kf:sync') ? (
-    <Button icon={<RefreshCw size={14} />} loading={syncMutation.isPending} disabled={!currentId} onClick={() => void handleSync()}>从微信同步</Button>
+    <Button
+      icon={<RefreshCw size={14} />}
+      loading={syncMutation.isPending}
+      disabled={!currentId}
+      onClick={() => void handleSync()}
+    >
+      从微信同步
+    </Button>
   ) : null;
 
   return (
@@ -100,8 +126,14 @@ export default function MpKfAccountsPage() {
       <ListSearchToolbar
         page={page}
         filters={['keyword']}
-        extraFilters={<MpAccountSwitcher accounts={accounts} value={currentId} onChange={setCurrentId} loading={accountsLoading} />}
-        create={<CreateButton permission="mp:kf:create" onClick={modal.openCreate} disabled={!currentId}>添加客服</CreateButton>}
+        extraFilters={
+          <MpAccountSwitcher accounts={accounts} value={currentId} onChange={setCurrentId} loading={accountsLoading} />
+        }
+        create={
+          <CreateButton permission="mp:kf:create" onClick={modal.openCreate} disabled={!currentId}>
+            添加客服
+          </CreateButton>
+        }
         actions={syncButton}
         filterTitle="多客服筛选"
         actionTitle="多客服操作"
@@ -109,14 +141,22 @@ export default function MpKfAccountsPage() {
 
       <MpAccountRequiredBanner loading={accountsLoading} accountCount={accounts.length} />
 
-      <ConfigurableTable columns={columns}
-        {...tableProps}
-      />
+      <ConfigurableTable columns={columns} {...tableProps} />
 
       <EditFormModal modal={modal} title={modal.isEdit ? '编辑客服' : '添加客服'} width={520}>
-        <Form.Input field="kfAccount" label="客服账号" disabled={modal.isEdit}
-          placeholder="形如 kf2001@公众号微信号" rules={[{ required: true, message: '请输入客服账号' }]} />
-        <Form.Input field="nickname" label="客服昵称" placeholder="请输入客服昵称" rules={[{ required: true, message: '请输入客服昵称' }]} />
+        <Form.Input
+          field="kfAccount"
+          label="客服账号"
+          disabled={modal.isEdit}
+          placeholder="形如 kf2001@公众号微信号"
+          rules={[{ required: true, message: '请输入客服账号' }]}
+        />
+        <Form.Input
+          field="nickname"
+          label="客服昵称"
+          placeholder="请输入客服昵称"
+          rules={[{ required: true, message: '请输入客服昵称' }]}
+        />
       </EditFormModal>
     </div>
   );

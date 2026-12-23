@@ -1,8 +1,18 @@
 import { asc, desc, eq, gte, inArray, lt, lte, sql, type SQL } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import type { QueryOutputOf } from '@zenith/shared/core';
-import { CMS_INTERACTION_MATRIX_SEPARATOR, CMS_INTERACTION_OTHER_PREFIX, CMS_INTERACTION_OTHER_VALUE, cmsInteractionContract } from '@zenith/shared/cms';
-import type { CmsInteractionAnswerDetail, CmsInteractionQuestionType, CmsInteractionRepeatPolicy, CmsInteractionResponse } from '@zenith/shared/cms';
+import {
+  CMS_INTERACTION_MATRIX_SEPARATOR,
+  CMS_INTERACTION_OTHER_PREFIX,
+  CMS_INTERACTION_OTHER_VALUE,
+  cmsInteractionContract,
+} from '@zenith/shared/cms';
+import type {
+  CmsInteractionAnswerDetail,
+  CmsInteractionQuestionType,
+  CmsInteractionRepeatPolicy,
+  CmsInteractionResponse,
+} from '@zenith/shared/cms';
 import { db } from '../../db';
 import {
   cmsInteractionAnswers,
@@ -20,11 +30,12 @@ import { assertSiteAccess, ensureCmsSiteExists } from './cms-sites.service';
 import { repeatKeyFor } from './cms-interactions-shared';
 import { maskedMemberDisplay } from './cms-member-display';
 
-export type CmsInteractionResponseListFilter = Omit<QueryOutputOf<typeof cmsInteractionContract.responses>, 'page' | 'pageSize'>;
+export type CmsInteractionResponseListFilter = Omit<
+  QueryOutputOf<typeof cmsInteractionContract.responses>,
+  'page' | 'pageSize'
+>;
 
-export function buildCmsInteractionResponseWhere(
-  q: CmsInteractionResponseListFilter,
-): SQL | undefined {
+export function buildCmsInteractionResponseWhere(q: CmsInteractionResponseListFilter): SQL | undefined {
   const start = q.startTime ? parseDateRangeStart(q.startTime) : null;
   if (q.startTime && !start) throw new HTTPException(400, { message: '开始时间格式无效' });
   const end = q.endTime ? parseDateRangeEnd(q.endTime) : null;
@@ -100,16 +111,17 @@ interface LoadedAnswers {
 /** 一次性载入答案并关联题目，把选项 value 反查成选项文案 */
 async function loadAnswers(responseIds: number[]): Promise<LoadedAnswers> {
   if (responseIds.length === 0) return { answers: new Map(), details: new Map() };
-  const rows = await db.select({
-    responseId: cmsInteractionAnswers.responseId,
-    questionId: cmsInteractionAnswers.questionId,
-    value: cmsInteractionAnswers.value,
-    label: cmsInteractionQuestions.label,
-    type: cmsInteractionQuestions.type,
-    options: cmsInteractionQuestions.options,
-    matrixRows: cmsInteractionQuestions.matrixRows,
-    otherLabel: cmsInteractionQuestions.otherLabel,
-  })
+  const rows = await db
+    .select({
+      responseId: cmsInteractionAnswers.responseId,
+      questionId: cmsInteractionAnswers.questionId,
+      value: cmsInteractionAnswers.value,
+      label: cmsInteractionQuestions.label,
+      type: cmsInteractionQuestions.type,
+      options: cmsInteractionQuestions.options,
+      matrixRows: cmsInteractionQuestions.matrixRows,
+      otherLabel: cmsInteractionQuestions.otherLabel,
+    })
     .from(cmsInteractionAnswers)
     .innerJoin(cmsInteractionQuestions, eq(cmsInteractionAnswers.questionId, cmsInteractionQuestions.id))
     .where(inArray(cmsInteractionAnswers.responseId, responseIds))
@@ -132,15 +144,16 @@ export async function listCmsInteractionResponses(q: QueryOutputOf<typeof cmsInt
   await ensureCmsSiteExists(q.siteId);
   await assertSiteAccess(q.siteId);
   const where = buildCmsInteractionResponseWhere(q);
-  const base = db.select({
-    response: cmsInteractionResponses,
-    interactionTitle: cmsInteractions.title,
-    kind: cmsInteractions.kind,
-    nickname: members.nickname,
-    username: members.username,
-    phone: members.phone,
-    email: members.email,
-  })
+  const base = db
+    .select({
+      response: cmsInteractionResponses,
+      interactionTitle: cmsInteractions.title,
+      kind: cmsInteractions.kind,
+      nickname: members.nickname,
+      username: members.username,
+      phone: members.phone,
+      email: members.email,
+    })
     .from(cmsInteractionResponses)
     .innerJoin(cmsInteractions, eq(cmsInteractionResponses.interactionId, cmsInteractions.id))
     .leftJoin(members, eq(cmsInteractionResponses.memberId, members.id))
@@ -149,10 +162,13 @@ export async function listCmsInteractionResponses(q: QueryOutputOf<typeof cmsInt
   return buildListResult({
     page: q.page,
     pageSize: q.pageSize,
-    count: () => db.select({ value: sql<number>`count(*)::int` }).from(cmsInteractionResponses)
-      .innerJoin(cmsInteractions, eq(cmsInteractionResponses.interactionId, cmsInteractions.id))
-      .where(where)
-      .then((r) => r[0]?.value ?? 0),
+    count: () =>
+      db
+        .select({ value: sql<number>`count(*)::int` })
+        .from(cmsInteractionResponses)
+        .innerJoin(cmsInteractions, eq(cmsInteractionResponses.interactionId, cmsInteractions.id))
+        .where(where)
+        .then((r) => r[0]?.value ?? 0),
     rows: async () => {
       const rows = await withPagination(base.$dynamic(), q.page, q.pageSize);
       const { answers, details } = await loadAnswers(rows.map((row) => row.response.id));
@@ -173,23 +189,22 @@ export async function listCmsInteractionResponses(q: QueryOutputOf<typeof cmsInt
   });
 }
 
-export async function* streamCmsInteractionResponses(
-  q: CmsInteractionResponseListFilter,
-) {
+export async function* streamCmsInteractionResponses(q: CmsInteractionResponseListFilter) {
   await ensureCmsSiteExists(q.siteId);
   await assertSiteAccess(q.siteId);
   const baseWhere = buildCmsInteractionResponseWhere(q);
   yield* streamByDescendingId(async (beforeId, limit) => {
-    const rows = await db.select({
-      response: cmsInteractionResponses,
-      interactionTitle: cmsInteractions.title,
-      kind: cmsInteractions.kind,
-      memberId: members.id,
-      nickname: members.nickname,
-      username: members.username,
-      phone: members.phone,
-      email: members.email,
-    })
+    const rows = await db
+      .select({
+        response: cmsInteractionResponses,
+        interactionTitle: cmsInteractions.title,
+        kind: cmsInteractions.kind,
+        memberId: members.id,
+        nickname: members.nickname,
+        username: members.username,
+        phone: members.phone,
+        email: members.email,
+      })
       .from(cmsInteractionResponses)
       .innerJoin(cmsInteractions, eq(cmsInteractionResponses.interactionId, cmsInteractions.id))
       .leftJoin(members, eq(cmsInteractionResponses.memberId, members.id))
@@ -224,8 +239,11 @@ export function applyInteractionMarkers(html: string, siteCode: string, siteId?:
   if (!withoutLegacy.includes('[互动:')) return withoutLegacy;
   const safeSiteCode = siteCode.replace(/[^a-z0-9-]/gi, '');
   const siteIdAttr = Number.isInteger(siteId) && siteId! > 0 ? ` data-site-id="${siteId}"` : '';
-  return withoutLegacy.replace(INTERACTION_MARKER_RE, (_match, code: string) =>
-    `<div class="cms-interaction" data-island="survey" data-site="${safeSiteCode}"${siteIdAttr} data-code="${code}"></div>`);
+  return withoutLegacy.replace(
+    INTERACTION_MARKER_RE,
+    (_match, code: string) =>
+      `<div class="cms-interaction" data-island="survey" data-site="${safeSiteCode}"${siteIdAttr} data-code="${code}"></div>`,
+  );
 }
 
 export function canExposeCmsInteractionResults(input: {
@@ -233,9 +251,11 @@ export function canExposeCmsInteractionResults(input: {
   status: CmsInteractionRow['status'];
   submitted: boolean;
 }): boolean {
-  return input.visibility === 'always'
-    || (input.visibility === 'after_submit' && input.submitted)
-    || (input.visibility === 'after_close' && input.status === 'closed');
+  return (
+    input.visibility === 'always' ||
+    (input.visibility === 'after_submit' && input.submitted) ||
+    (input.visibility === 'after_close' && input.status === 'closed')
+  );
 }
 
 export function cmsInteractionRepeatIdentity(input: {

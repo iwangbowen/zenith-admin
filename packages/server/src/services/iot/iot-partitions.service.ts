@@ -109,10 +109,12 @@ async function createPartition(executor: DbExecutor, day: Date, recheck: boolean
     `);
     const exists = (res as unknown as unknown[]).length > 0;
     if (!exists) {
-      await executor.execute(sql.raw(
-        `CREATE TABLE IF NOT EXISTS "${name}" PARTITION OF "${IOT_TELEMETRY_TABLE}" `
-        + `FOR VALUES FROM ('${boundLiteral(from)}') TO ('${boundLiteral(to)}')`,
-      ));
+      await executor.execute(
+        sql.raw(
+          `CREATE TABLE IF NOT EXISTS "${name}" PARTITION OF "${IOT_TELEMETRY_TABLE}" ` +
+            `FOR VALUES FROM ('${boundLiteral(from)}') TO ('${boundLiteral(to)}')`,
+        ),
+      );
     }
     knownPartitions.add(name);
     return !exists;
@@ -150,7 +152,10 @@ export async function ensureIotTelemetryPartitionsFor(
 /** 滚动预建 [今天 - 1, 今天 + PARTITION_AHEAD_DAYS]（启动 + 每小时任务） */
 export async function ensureIotTelemetryPartitions(now: Date = new Date()): Promise<string> {
   const today = utcDayStart(now);
-  const days = utcDaysBetween(new Date(today.getTime() - DAY_MS), new Date(today.getTime() + PARTITION_AHEAD_DAYS * DAY_MS));
+  const days = utcDaysBetween(
+    new Date(today.getTime() - DAY_MS),
+    new Date(today.getTime() + PARTITION_AHEAD_DAYS * DAY_MS),
+  );
   const created = await ensureIotTelemetryPartitionsFor(days);
   return created > 0 ? `新建 ${created} 个分区` : '分区已就绪';
 }
@@ -173,7 +178,11 @@ export async function listIotTelemetryPartitions(): Promise<IotTelemetryPartitio
   return out;
 }
 
-function expiredPartitions(partitions: IotTelemetryPartition[], days: number, now = Date.now()): IotTelemetryPartition[] {
+function expiredPartitions(
+  partitions: IotTelemetryPartition[],
+  days: number,
+  now = Date.now(),
+): IotTelemetryPartition[] {
   const cutoff = now - days * DAY_MS;
   return partitions.filter((p) => p.to.getTime() <= cutoff);
 }

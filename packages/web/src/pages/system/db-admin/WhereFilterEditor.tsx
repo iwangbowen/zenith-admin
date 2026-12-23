@@ -6,7 +6,13 @@ import type { OnMount } from '@/lib/monaco-editor';
 
 const MonacoEditor = lazy(() => import('@/lib/monaco-editor'));
 
-export function WhereFilterEditor({ columns, theme, value, disabled, onChange }: Readonly<{
+export function WhereFilterEditor({
+  columns,
+  theme,
+  value,
+  disabled,
+  onChange,
+}: Readonly<{
   columns: readonly DbAdminColumn[];
   theme: string;
   value: string;

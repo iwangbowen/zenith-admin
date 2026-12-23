@@ -22,6 +22,8 @@ export function toFolderOptions(folders: readonly { id: number; name: string }[]
 export function useReportOwnerFolderOptions(resourceType?: ReportResourceType) {
   const { hasPermission } = usePermission();
   const users = useAllUsers({ enabled: hasPermission('system:user:list') }).data ?? [];
-  const folders = flattenReportFolders(useReportFolderTree(resourceType ? { resourceType } : {}, hasPermission('report:folder:list')).data ?? []);
+  const folders = flattenReportFolders(
+    useReportFolderTree(resourceType ? { resourceType } : {}, hasPermission('report:folder:list')).data ?? [],
+  );
   return { users, folders, userOptions: toUserOptions(users), folderOptions: toFolderOptions(folders) };
 }

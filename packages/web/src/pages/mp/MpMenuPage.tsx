@@ -27,7 +27,15 @@ const CONTENT_TYPE_OPTIONS = [
 ];
 
 // 这些类型在微信侧均通过 event + key 触发
-const KEY_TYPES = ['click', 'scancode_push', 'scancode_waitmsg', 'pic_sysphoto', 'pic_photo_or_album', 'pic_weixin', 'location_select'];
+const KEY_TYPES = [
+  'click',
+  'scancode_push',
+  'scancode_waitmsg',
+  'pic_sysphoto',
+  'pic_photo_or_album',
+  'pic_weixin',
+  'location_select',
+];
 
 type Sel = { l1: number; l2: number | null } | null;
 
@@ -46,10 +54,14 @@ export default function MpMenuPage() {
   const publishMutation = usePublishMpMenu();
   const pullMutation = usePullMpMenu();
   const deleteMutation = useDeleteMpMenu();
-  const busy = saveMutation.isPending ? 'save'
-    : publishMutation.isPending ? 'publish'
-      : pullMutation.isPending ? 'pull'
-        : deleteMutation.isPending ? 'delete'
+  const busy = saveMutation.isPending
+    ? 'save'
+    : publishMutation.isPending
+      ? 'publish'
+      : pullMutation.isPending
+        ? 'pull'
+        : deleteMutation.isPending
+          ? 'delete'
           : '';
 
   // 当前展示的菜单必须归属当前选中公众号：切账号在途/失败时数据仍是上一个账号，
@@ -91,7 +103,10 @@ export default function MpMenuPage() {
 
   const addFirstLevel = () => {
     if (editorDisabled) return;
-    if (buttons.length >= 3) { Toast.warning('一级菜单最多 3 个'); return; }
+    if (buttons.length >= 3) {
+      Toast.warning('一级菜单最多 3 个');
+      return;
+    }
     const next = [...clone(buttons), { name: '新菜单' }];
     setButtons(next);
     const l1 = next.length - 1;
@@ -104,8 +119,15 @@ export default function MpMenuPage() {
     const next = clone(buttons);
     const parent = next[l1];
     parent.sub_button = parent.sub_button ?? [];
-    if (parent.sub_button.length >= 5) { Toast.warning('二级菜单最多 5 个'); return; }
-    delete parent.type; delete parent.key; delete parent.url; delete parent.appid; delete parent.pagepath;
+    if (parent.sub_button.length >= 5) {
+      Toast.warning('二级菜单最多 5 个');
+      return;
+    }
+    delete parent.type;
+    delete parent.key;
+    delete parent.url;
+    delete parent.appid;
+    delete parent.pagepath;
     parent.sub_button.push({ name: '子菜单', type: 'view', url: '' });
     setButtons(next);
     setSelected({ l1, l2: parent.sub_button.length - 1 });
@@ -132,10 +154,18 @@ export default function MpMenuPage() {
   const setType = (type: string) => {
     mutateSelected((b) => {
       b.type = type;
-      delete b.key; delete b.url; delete b.appid; delete b.pagepath; delete b.media_id; delete b.article_id;
+      delete b.key;
+      delete b.url;
+      delete b.appid;
+      delete b.pagepath;
+      delete b.media_id;
+      delete b.article_id;
       if (type === 'view') b.url = '';
-      else if (type === 'miniprogram') { b.appid = ''; b.pagepath = ''; b.url = ''; }
-      else if (type === 'media_id') b.media_id = '';
+      else if (type === 'miniprogram') {
+        b.appid = '';
+        b.pagepath = '';
+        b.url = '';
+      } else if (type === 'media_id') b.media_id = '';
       else if (type === 'article_id') b.article_id = '';
       else b.key = ''; // click + scancode/pic/location 均使用 key
     });
@@ -203,7 +233,11 @@ export default function MpMenuPage() {
     confirmDelete({
       title: '确定要清空本地菜单配置吗？',
       content: '此操作仅清空编辑器内容，不影响微信端已发布的菜单。',
-      onOk: () => { setButtons([]); setSelected(null); setActiveL1(null); },
+      onOk: () => {
+        setButtons([]);
+        setSelected(null);
+        setActiveL1(null);
+      },
     });
   };
 
@@ -226,7 +260,7 @@ export default function MpMenuPage() {
   const sel = getSelectedBtn();
   const selIsContainer = selected?.l2 == null && !!buttons[selected?.l1 ?? -1]?.sub_button?.length;
   const selIsTopLevelLeaf = selected?.l2 == null && !selIsContainer;
-  const currentAccountName = accounts.find(a => a.id === currentId)?.name ?? '公众号名称';
+  const currentAccountName = accounts.find((a) => a.id === currentId)?.name ?? '公众号名称';
   const activeSubs = activeL1 === null ? [] : (buttons[activeL1]?.sub_button ?? []);
   const actionBusy = busy === 'save' || busy === 'publish';
   const canEditMenu = can('mp:menu:save') || can('mp:menu:publish');
@@ -234,30 +268,65 @@ export default function MpMenuPage() {
   const accountFilter = (
     <MpAccountSwitcher accounts={accounts} value={currentId} onChange={setCurrentId} loading={accountsLoading} />
   );
-  const statusTag = menu ? (menu.status === 'published'
-    ? <Tag color="green" type="light">已发布{menu.publishedAt ? ` · ${menu.publishedAt.slice(5, 16)}` : ''}</Tag>
-    : <Tag color="grey" type="light">草稿</Tag>) : null;
+  const statusTag = menu ? (
+    menu.status === 'published' ? (
+      <Tag color="green" type="light">
+        已发布{menu.publishedAt ? ` · ${menu.publishedAt.slice(5, 16)}` : ''}
+      </Tag>
+    ) : (
+      <Tag color="grey" type="light">
+        草稿
+      </Tag>
+    )
+  ) : null;
   const pullButton = can('mp:menu:pull') ? (
-    <Button icon={<RefreshCw size={14} />} loading={busy === 'pull'} disabled={!menuReady} onClick={() => doPull()}>从微信拉取</Button>
+    <Button icon={<RefreshCw size={14} />} loading={busy === 'pull'} disabled={!menuReady} onClick={() => doPull()}>
+      从微信拉取
+    </Button>
   ) : null;
   const saveButton = can('mp:menu:save') ? (
-    <Button icon={<Save size={14} />} loading={busy === 'save'} disabled={editorDisabled} onClick={() => void doSave()}>保存草稿</Button>
+    <Button icon={<Save size={14} />} loading={busy === 'save'} disabled={editorDisabled} onClick={() => void doSave()}>
+      保存草稿
+    </Button>
   ) : null;
   const publishButton = can('mp:menu:publish') ? (
-    <Button type="primary" icon={<Send size={14} />} loading={busy === 'publish'} disabled={editorDisabled} onClick={() => doPublish()}>发布到微信</Button>
+    <Button
+      type="primary"
+      icon={<Send size={14} />}
+      loading={busy === 'publish'}
+      disabled={editorDisabled}
+      onClick={() => doPublish()}
+    >
+      发布到微信
+    </Button>
   ) : null;
   const deleteButton = can('mp:menu:delete') ? (
-    <Button type="danger" icon={<Trash2 size={14} />} loading={busy === 'delete'} disabled={!menuReady} onClick={doDelete}>删除微信菜单</Button>
+    <Button
+      type="danger"
+      icon={<Trash2 size={14} />}
+      loading={busy === 'delete'}
+      disabled={!menuReady}
+      onClick={doDelete}
+    >
+      删除微信菜单
+    </Button>
   ) : null;
   const mobileSaveButton = can('mp:menu:publish') ? saveButton : null;
-  const mobileActions = pullButton || mobileSaveButton || deleteButton ? <>{pullButton}{mobileSaveButton}{deleteButton}</> : null;
+  const mobileActions =
+    pullButton || mobileSaveButton || deleteButton ? (
+      <>
+        {pullButton}
+        {mobileSaveButton}
+        {deleteButton}
+      </>
+    ) : null;
 
   return (
     <div className="page-container">
       <MpAccountRequiredBanner loading={accountsLoading} accountCount={accounts.length} />
 
       <SearchToolbar
-        primary={(
+        primary={
           <>
             {accountFilter}
             {statusTag}
@@ -266,79 +335,116 @@ export default function MpMenuPage() {
             {publishButton}
             {deleteButton}
           </>
-        )}
-        mobilePrimary={(
+        }
+        mobilePrimary={
           <>
             {statusTag}
             {publishButton ?? saveButton}
           </>
-        )}
+        }
         mobileFilters={accountFilter}
         mobileActions={mobileActions}
         filterTitle="自定义菜单筛选"
         actionTitle="自定义菜单操作"
       />
 
-      {menuQuery.isLoading ? <PageLoading inline /> : (
+      {menuQuery.isLoading ? (
+        <PageLoading inline />
+      ) : (
         <div style={{ display: 'flex', gap: 32, alignItems: 'flex-start', flexWrap: 'wrap' }}>
-
           {/* ── 手机预览（无边框风格，适配主题） ── */}
-          <div style={{
-            width: 280, flexShrink: 0,
-            borderRadius: 20,
-            overflow: 'hidden',
-            border: '1px solid var(--semi-color-border)',
-            boxShadow: 'var(--semi-shadow-elevated)',
-          }}>
+          <div
+            style={{
+              width: 280,
+              flexShrink: 0,
+              borderRadius: 20,
+              overflow: 'hidden',
+              border: '1px solid var(--semi-color-border)',
+              boxShadow: 'var(--semi-shadow-elevated)',
+            }}
+          >
             {/* 屏幕内容 */}
-            <div style={{
-              display: 'flex',
-              flexDirection: 'column',
-              height: 500,
-            }}>
-              {/* 状态栏 */}
-              <div style={{
-                background: 'var(--semi-color-fill-0)',
-                padding: '5px 14px 4px',
+            <div
+              style={{
                 display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                fontSize: 10,
-                color: 'var(--semi-color-text-2)',
-                borderBottom: '1px solid var(--semi-color-border)',
-              }}>
+                flexDirection: 'column',
+                height: 500,
+              }}
+            >
+              {/* 状态栏 */}
+              <div
+                style={{
+                  background: 'var(--semi-color-fill-0)',
+                  padding: '5px 14px 4px',
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  fontSize: 10,
+                  color: 'var(--semi-color-text-2)',
+                  borderBottom: '1px solid var(--semi-color-border)',
+                }}
+              >
                 <span>••••• WeChat ☆</span>
                 <span style={{ fontWeight: 600, color: 'var(--semi-color-text-0)' }}>1:21 AM</span>
                 <span>100% ▮</span>
               </div>
 
               {/* 微信顶部导航 */}
-              <div style={{
-                background: 'var(--semi-color-fill-0)',
-                borderBottom: '1px solid var(--semi-color-border)',
-                padding: '9px 12px',
-                display: 'flex',
-                alignItems: 'center',
-              }}>
+              <div
+                style={{
+                  background: 'var(--semi-color-fill-0)',
+                  borderBottom: '1px solid var(--semi-color-border)',
+                  padding: '9px 12px',
+                  display: 'flex',
+                  alignItems: 'center',
+                }}
+              >
                 <span style={{ color: 'var(--semi-color-primary)', fontSize: 13 }}>‹ 返回</span>
-                <span style={{ flex: 1, textAlign: 'center', fontSize: 15, fontWeight: 600, color: 'var(--semi-color-text-0)' }}>
+                <span
+                  style={{
+                    flex: 1,
+                    textAlign: 'center',
+                    fontSize: 15,
+                    fontWeight: 600,
+                    color: 'var(--semi-color-text-0)',
+                  }}
+                >
                   {currentAccountName}
                 </span>
                 <span style={{ color: 'var(--semi-color-primary)', fontSize: 16 }}>⊙</span>
               </div>
 
               {/* 聊天内容区（含子菜单弹出层） */}
-              <div style={{ flex: 1, background: 'var(--semi-color-fill-1)', position: 'relative', overflow: 'hidden' }}>
+              <div
+                style={{ flex: 1, background: 'var(--semi-color-fill-1)', position: 'relative', overflow: 'hidden' }}
+              >
                 {activeL1 !== null && (
-                  <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', justifyContent: 'flex-end' }}>
-                    <div style={{ background: 'var(--semi-color-bg-2)', borderTop: '1px solid var(--semi-color-border)', maxHeight: 280, overflowY: 'auto' }}>
+                  <div
+                    style={{
+                      position: 'absolute',
+                      inset: 0,
+                      display: 'flex',
+                      flexDirection: 'column',
+                      justifyContent: 'flex-end',
+                    }}
+                  >
+                    <div
+                      style={{
+                        background: 'var(--semi-color-bg-2)',
+                        borderTop: '1px solid var(--semi-color-border)',
+                        maxHeight: 280,
+                        overflowY: 'auto',
+                      }}
+                    >
                       {activeSubs.map((sub, subL2) => {
                         const isActive = selected?.l1 === activeL1 && selected?.l2 === subL2;
                         return (
                           <button
                             key={subL2}
                             type="button"
-                            onClick={() => { if (subL2 >= 0) setSelected({ l1: activeL1, l2: subL2 }); }}
+                            onClick={() => {
+                              if (subL2 >= 0) setSelected({ l1: activeL1, l2: subL2 });
+                            }}
                             style={{
                               display: 'block',
                               width: '100%',
@@ -350,7 +456,9 @@ export default function MpMenuPage() {
                               borderRight: 'none',
                               borderBottom: '1px solid var(--semi-color-border)',
                               borderLeft: `3px solid ${isActive ? 'var(--semi-color-primary)' : 'transparent'}`,
-                              background: isActive ? 'var(--semi-color-primary-light-default)' : 'var(--semi-color-bg-1)',
+                              background: isActive
+                                ? 'var(--semi-color-primary-light-default)'
+                                : 'var(--semi-color-bg-1)',
                               color: isActive ? 'var(--semi-color-primary)' : 'var(--semi-color-text-0)',
                               fontWeight: isActive ? 600 : 400,
                               fontFamily: 'inherit',
@@ -390,7 +498,14 @@ export default function MpMenuPage() {
               </div>
 
               {/* 底部菜单栏 */}
-              <div style={{ background: 'var(--surface-card)', borderTop: '1px solid var(--semi-color-border)', display: 'flex', minHeight: 48 }}>
+              <div
+                style={{
+                  background: 'var(--surface-card)',
+                  borderTop: '1px solid var(--semi-color-border)',
+                  display: 'flex',
+                  minHeight: 48,
+                }}
+              >
                 {buttons.map((btn, l1) => {
                   const isHighlighted = selected?.l1 === l1 || activeL1 === l1;
                   return (
@@ -408,7 +523,8 @@ export default function MpMenuPage() {
                         fontSize: 12,
                         cursor: 'pointer',
                         border: 'none',
-                        borderRight: (l1 < buttons.length - 1 || buttons.length < 3) ? '1px solid var(--semi-color-border)' : 'none',
+                        borderRight:
+                          l1 < buttons.length - 1 || buttons.length < 3 ? '1px solid var(--semi-color-border)' : 'none',
                         background: isHighlighted ? 'var(--semi-color-primary-light-default)' : 'transparent',
                         color: isHighlighted ? 'var(--semi-color-primary)' : 'var(--semi-color-text-0)',
                         fontWeight: isHighlighted ? 600 : 400,
@@ -418,7 +534,15 @@ export default function MpMenuPage() {
                         transition: 'background 0.12s',
                       }}
                     >
-                      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '100%', padding: '0 2px' }}>
+                      <span
+                        style={{
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          whiteSpace: 'nowrap',
+                          maxWidth: '100%',
+                          padding: '0 2px',
+                        }}
+                      >
                         {btn.name}
                       </span>
                     </button>
@@ -458,11 +582,14 @@ export default function MpMenuPage() {
                 style={{
                   flex: 1,
                   padding: '11px 4px',
-                  background: (!currentId || actionBusy || !canEditMenu) ? 'var(--semi-color-disabled-bg)' : 'var(--semi-color-primary)',
-                  color: (!currentId || actionBusy || !canEditMenu) ? 'var(--semi-color-disabled-text)' : '#fff',
+                  background:
+                    !currentId || actionBusy || !canEditMenu
+                      ? 'var(--semi-color-disabled-bg)'
+                      : 'var(--semi-color-primary)',
+                  color: !currentId || actionBusy || !canEditMenu ? 'var(--semi-color-disabled-text)' : '#fff',
                   border: 'none',
                   borderRight: '1px solid var(--semi-color-border)',
-                  cursor: (!currentId || actionBusy || !canEditMenu) ? 'not-allowed' : 'pointer',
+                  cursor: !currentId || actionBusy || !canEditMenu ? 'not-allowed' : 'pointer',
                   fontSize: 12,
                   fontWeight: 500,
                   whiteSpace: 'nowrap',
@@ -470,7 +597,7 @@ export default function MpMenuPage() {
                   transition: 'background 0.15s',
                 }}
               >
-                {actionBusy ? '处理中…' : (can('mp:menu:publish') ? '保存并发布菜单' : '保存菜单')}
+                {actionBusy ? '处理中…' : can('mp:menu:publish') ? '保存并发布菜单' : '保存菜单'}
               </button>
               <button
                 type="button"
@@ -494,7 +621,16 @@ export default function MpMenuPage() {
           </div>
 
           {/* ── 编辑面板 ── */}
-          <div style={{ flex: 1, minWidth: 260, background: 'var(--semi-color-fill-0)', borderRadius: 'var(--semi-border-radius-medium)', minHeight: 300, border: '1px solid var(--semi-color-border)' }}>
+          <div
+            style={{
+              flex: 1,
+              minWidth: 260,
+              background: 'var(--semi-color-fill-0)',
+              borderRadius: 'var(--semi-border-radius-medium)',
+              minHeight: 300,
+              border: '1px solid var(--semi-color-border)',
+            }}
+          >
             {sel ? (
               <div style={{ padding: '16px 20px' }}>
                 {/* 删除按钮 */}
@@ -512,14 +648,29 @@ export default function MpMenuPage() {
                       value={sel.name}
                       maxLength={selected?.l2 == null ? 16 : 60}
                       showClear
-                      onChange={(v) => mutateSelected((b) => { b.name = v; })}
+                      onChange={(v) =>
+                        mutateSelected((b) => {
+                          b.name = v;
+                        })
+                      }
                       style={{ width: 220 }}
                     />
                   </FieldRow>
 
                   {selIsContainer ? (
-                    <div style={{ padding: '12px 16px', background: 'var(--surface-card)', borderRadius: 'var(--semi-border-radius-medium)', fontSize: 12, color: 'var(--semi-color-text-2)', lineHeight: '20px', border: '1px solid var(--semi-color-border)' }}>
-                      该一级菜单含子菜单，作为容器仅需设置名称。<br />
+                    <div
+                      style={{
+                        padding: '12px 16px',
+                        background: 'var(--surface-card)',
+                        borderRadius: 'var(--semi-border-radius-medium)',
+                        fontSize: 12,
+                        color: 'var(--semi-color-text-2)',
+                        lineHeight: '20px',
+                        border: '1px solid var(--semi-color-border)',
+                      }}
+                    >
+                      该一级菜单含子菜单，作为容器仅需设置名称。
+                      <br />
                       删除全部子菜单后可为其单独设置动作。
                     </div>
                   ) : (
@@ -539,7 +690,11 @@ export default function MpMenuPage() {
                           <Input
                             value={sel.url ?? ''}
                             placeholder="https://"
-                            onChange={(v) => mutateSelected((b) => { b.url = v; })}
+                            onChange={(v) =>
+                              mutateSelected((b) => {
+                                b.url = v;
+                              })
+                            }
                             style={{ width: 220 }}
                           />
                         </FieldRow>
@@ -550,7 +705,11 @@ export default function MpMenuPage() {
                           <Input
                             value={sel.key ?? ''}
                             placeholder="如 KEY_001"
-                            onChange={(v) => mutateSelected((b) => { b.key = v; })}
+                            onChange={(v) =>
+                              mutateSelected((b) => {
+                                b.key = v;
+                              })
+                            }
                             style={{ width: 220 }}
                           />
                         </FieldRow>
@@ -561,7 +720,11 @@ export default function MpMenuPage() {
                           <Input
                             value={sel.media_id ?? ''}
                             placeholder="永久素材 media_id"
-                            onChange={(v) => mutateSelected((b) => { b.media_id = v; })}
+                            onChange={(v) =>
+                              mutateSelected((b) => {
+                                b.media_id = v;
+                              })
+                            }
                             style={{ width: 220 }}
                           />
                         </FieldRow>
@@ -572,7 +735,11 @@ export default function MpMenuPage() {
                           <Input
                             value={sel.article_id ?? ''}
                             placeholder="已发布图文 article_id"
-                            onChange={(v) => mutateSelected((b) => { b.article_id = v; })}
+                            onChange={(v) =>
+                              mutateSelected((b) => {
+                                b.article_id = v;
+                              })
+                            }
                             style={{ width: 220 }}
                           />
                         </FieldRow>
@@ -584,7 +751,11 @@ export default function MpMenuPage() {
                             <Input
                               value={sel.appid ?? ''}
                               placeholder="wx..."
-                              onChange={(v) => mutateSelected((b) => { b.appid = v; })}
+                              onChange={(v) =>
+                                mutateSelected((b) => {
+                                  b.appid = v;
+                                })
+                              }
                               style={{ width: 220 }}
                             />
                           </FieldRow>
@@ -592,7 +763,11 @@ export default function MpMenuPage() {
                             <Input
                               value={sel.pagepath ?? ''}
                               placeholder="pages/index"
-                              onChange={(v) => mutateSelected((b) => { b.pagepath = v; })}
+                              onChange={(v) =>
+                                mutateSelected((b) => {
+                                  b.pagepath = v;
+                                })
+                              }
                               style={{ width: 220 }}
                             />
                           </FieldRow>
@@ -600,7 +775,11 @@ export default function MpMenuPage() {
                             <Input
                               value={sel.url ?? ''}
                               placeholder="https://（低版本回退）"
-                              onChange={(v) => mutateSelected((b) => { b.url = v; })}
+                              onChange={(v) =>
+                                mutateSelected((b) => {
+                                  b.url = v;
+                                })
+                              }
                               style={{ width: 220 }}
                             />
                           </FieldRow>
@@ -630,7 +809,6 @@ export default function MpMenuPage() {
               <Empty description="← 点击左侧手机菜单按钮进行编辑" style={{ paddingTop: 80 }} />
             )}
           </div>
-
         </div>
       )}
     </div>
@@ -640,7 +818,9 @@ export default function MpMenuPage() {
 function FieldRow({ label, children }: Readonly<{ label: string; children: React.ReactNode }>) {
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-      <span style={{ fontSize: 13, color: 'var(--semi-color-text-1)', width: 70, flexShrink: 0, textAlign: 'right' }}>{label}：</span>
+      <span style={{ fontSize: 13, color: 'var(--semi-color-text-1)', width: 70, flexShrink: 0, textAlign: 'right' }}>
+        {label}：
+      </span>
       {children}
     </div>
   );

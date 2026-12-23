@@ -15,13 +15,27 @@ import {
   useDeleteAnalyticsEventOverride,
   useSaveAnalyticsEventOverride,
 } from '@/hooks/queries/analytics';
-import type { AnalyticsEventOverride, AnalyticsQualityDaily, AnalyticsQualityIssueType } from '@zenith/shared/analytics';
-import { ANALYTICS_EVENT_OVERRIDE_STATUS_OPTIONS, ANALYTICS_QUALITY_ISSUE_TYPE_LABELS, ANALYTICS_QUALITY_ISSUE_TYPE_OPTIONS } from '@zenith/shared/analytics';
+import type {
+  AnalyticsEventOverride,
+  AnalyticsQualityDaily,
+  AnalyticsQualityIssueType,
+} from '@zenith/shared/analytics';
+import {
+  ANALYTICS_EVENT_OVERRIDE_STATUS_OPTIONS,
+  ANALYTICS_QUALITY_ISSUE_TYPE_LABELS,
+  ANALYTICS_QUALITY_ISSUE_TYPE_OPTIONS,
+} from '@zenith/shared/analytics';
 import { CreateButton } from '@/components/toolbar-controls';
 import { FilterSelect, KeywordInput, StatusSelect } from '@/components/search-filters';
 import { StatCard, StatGrid } from '@/components/charts/StatCard';
 import { useEditModal } from '@/hooks/useEditModal';
-import { EMPTY_PLACEHOLDER, dateColumn, dateTimeColumn, renderEllipsis, renderEnabledStatusTag } from '@/utils/table-columns';
+import {
+  EMPTY_PLACEHOLDER,
+  dateColumn,
+  dateTimeColumn,
+  renderEllipsis,
+  renderEnabledStatusTag,
+} from '@/utils/table-columns';
 import { ANALYTICS_ISSUE_TAG_COLOR } from './analytics-tag-colors';
 import { ListSearchToolbar, listTableProps, useCrudOperationColumn } from '@/components/list-page';
 import { useFilterQuery } from '@/hooks/useFilterQuery';
@@ -46,10 +60,18 @@ const defaultOverrideFilter: OverrideFilter = { eventName: '', status: undefined
 type OverrideFormValues = { eventName: string; status: AnalyticsEventOverride['status']; reason: string | null };
 
 export default function AnalyticsQualityTab() {
-  const quality = useListSearch<QualityFilter>({ defaults: defaultQualityFilter, listKey: analyticsKeys.data.quality, pageSize: PAGE_SIZE });
+  const quality = useListSearch<QualityFilter>({
+    defaults: defaultQualityFilter,
+    listKey: analyticsKeys.data.quality,
+    pageSize: PAGE_SIZE,
+  });
   const { submittedParams: submittedFilter } = quality;
 
-  const overrides = useListSearch<OverrideFilter>({ defaults: defaultOverrideFilter, listKey: analyticsKeys.data.overridesLists, pageSize: PAGE_SIZE });
+  const overrides = useListSearch<OverrideFilter>({
+    defaults: defaultOverrideFilter,
+    listKey: analyticsKeys.data.overridesLists,
+    pageSize: PAGE_SIZE,
+  });
   const { submittedParams: submittedOverrideFilter } = overrides;
 
   // 已提交筛选 → 契约查询参数：只映射一次
@@ -73,20 +95,31 @@ export default function AnalyticsQualityTab() {
     eventName: submittedOverrideFilter.eventName,
     status: submittedOverrideFilter.status,
   });
-  const overrideQuery = useAnalyticsEventOverrides({
-    page: overrides.page,
-    pageSize: overrides.pageSize,
-    ...overrideFilterQuery,
-  }, config.multiTenantMode);
+  const overrideQuery = useAnalyticsEventOverrides(
+    {
+      page: overrides.page,
+      pageSize: overrides.pageSize,
+      ...overrideFilterQuery,
+    },
+    config.multiTenantMode,
+  );
 
   const saveOverrideMutation = useSaveAnalyticsEventOverride();
   const deleteOverrideMutation = useDeleteAnalyticsEventOverride();
-  const overrideModal = useEditModal<AnalyticsEventOverride, OverrideFormValues, { eventName: string; status: AnalyticsEventOverride['status']; reason: string | null }>({
+  const overrideModal = useEditModal<
+    AnalyticsEventOverride,
+    OverrideFormValues,
+    { eventName: string; status: AnalyticsEventOverride['status']; reason: string | null }
+  >({
     entityName: '事件覆盖',
     save: saveOverrideMutation,
     defaults: { eventName: '', status: 'disabled', reason: null },
     toValues: (record) => ({ eventName: record.eventName, status: record.status, reason: record.reason }),
-    beforeSave: (values) => ({ eventName: values.eventName.trim(), status: values.status, reason: values.reason?.trim() || null }),
+    beforeSave: (values) => ({
+      eventName: values.eventName.trim(),
+      status: values.status,
+      reason: values.reason?.trim() || null,
+    }),
   });
 
   const qualityColumns: ColumnProps<AnalyticsQualityDaily>[] = [
@@ -96,16 +129,27 @@ export default function AnalyticsQualityTab() {
       title: '问题类型',
       dataIndex: 'issueType',
       width: 140,
-      render: (value: AnalyticsQualityIssueType) => <Tag color={ANALYTICS_ISSUE_TAG_COLOR[value]} size="small">{ANALYTICS_QUALITY_ISSUE_TYPE_LABELS[value]}</Tag>,
+      render: (value: AnalyticsQualityIssueType) => (
+        <Tag color={ANALYTICS_ISSUE_TAG_COLOR[value]} size="small">
+          {ANALYTICS_QUALITY_ISSUE_TYPE_LABELS[value]}
+        </Tag>
+      ),
     },
     { title: '次数', dataIndex: 'count', width: 90, align: 'right' },
     {
       title: '样例（脱敏）',
       dataIndex: 'sample',
       render: (value: Record<string, unknown> | null) => (
-        <Typography.Text type="tertiary" size="small" ellipsis={{ showTooltip: true }} style={{ maxWidth: 320, display: 'block' }}>
+        <Typography.Text
+          type="tertiary"
+          size="small"
+          ellipsis={{ showTooltip: true }}
+          style={{ maxWidth: 320, display: 'block' }}
+        >
           {/* actualType 为属性缺失标记（undefined）时展示为「缺失」，避免误读为程序打印错误 */}
-          {value ? JSON.stringify(value).replaceAll('"actualType":"undefined"', '"actualType":"缺失"') : EMPTY_PLACEHOLDER}
+          {value
+            ? JSON.stringify(value).replaceAll('"actualType":"undefined"', '"actualType":"缺失"')
+            : EMPTY_PLACEHOLDER}
         </Typography.Text>
       ),
     },
@@ -154,12 +198,18 @@ export default function AnalyticsQualityTab() {
       )}
 
       <div>
-        <Typography.Title heading={6} style={{ marginBottom: 12 }}>质量明细（按日 / 事件 / 问题类型）</Typography.Title>
+        <Typography.Title heading={6} style={{ marginBottom: 12 }}>
+          质量明细（按日 / 事件 / 问题类型）
+        </Typography.Title>
         <ListSearchToolbar
           keyword={<KeywordInput placeholder="事件名" {...quality.bindKeyword('eventName')} width={160} />}
-          filters={(
+          filters={
             <>
-              <Select {...quality.bind('days', (value: unknown) => Number(value))} optionList={DAY_OPTIONS} style={{ width: 110 }} />
+              <Select
+                {...quality.bind('days', (value: unknown) => Number(value))}
+                optionList={DAY_OPTIONS}
+                style={{ width: 110 }}
+              />
               <FilterSelect
                 placeholder="全部问题类型"
                 items={ANALYTICS_QUALITY_ISSUE_TYPE_OPTIONS}
@@ -167,7 +217,7 @@ export default function AnalyticsQualityTab() {
                 width={160}
               />
             </>
-          )}
+          }
           onSearch={quality.handleSearch}
           onReset={quality.handleReset}
         />
@@ -186,7 +236,10 @@ export default function AnalyticsQualityTab() {
 
       <div>
         <Typography.Title heading={6} style={{ marginBottom: 12 }}>
-          <Space spacing={6}><ShieldAlert size={16} />租户事件启停覆盖</Space>
+          <Space spacing={6}>
+            <ShieldAlert size={16} />
+            租户事件启停覆盖
+          </Space>
         </Typography.Title>
         {!config.multiTenantMode ? (
           // 未启用多租户时覆盖规则不生效，只保留说明，不渲染整套无法使用的查询/新增操作面
@@ -202,15 +255,29 @@ export default function AnalyticsQualityTab() {
             />
             <ConfigurableTable
               columns={overrideColumns}
-              {...listTableProps(overrideQuery, { pagination: overrides.buildPagination, empty: '当前租户暂无覆盖规则' })}
+              {...listTableProps(overrideQuery, {
+                pagination: overrides.buildPagination,
+                empty: '当前租户暂无覆盖规则',
+              })}
             />
           </>
         )}
       </div>
 
       <EditFormModal modal={overrideModal} width={480}>
-        <Form.Input field="eventName" label="事件名" placeholder="如 order_submit" disabled={overrideModal.isEdit} rules={[{ required: true, message: '请输入事件名' }]} />
-        <Form.Select field="status" label="状态" optionList={ANALYTICS_EVENT_OVERRIDE_STATUS_OPTIONS} style={{ width: '100%' }} />
+        <Form.Input
+          field="eventName"
+          label="事件名"
+          placeholder="如 order_submit"
+          disabled={overrideModal.isEdit}
+          rules={[{ required: true, message: '请输入事件名' }]}
+        />
+        <Form.Select
+          field="status"
+          label="状态"
+          optionList={ANALYTICS_EVENT_OVERRIDE_STATUS_OPTIONS}
+          style={{ width: '100%' }}
+        />
         <Form.TextArea field="reason" label="原因" placeholder="启停原因（可选，便于审计追溯）" maxCount={256} />
       </EditFormModal>
     </div>

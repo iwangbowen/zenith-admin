@@ -22,7 +22,16 @@ type TerminalFieldKey = Exclude<keyof TerminalPreferences, 'favorites'>;
 
 function LabelWithHint({ label, hint }: Readonly<{ label: string; hint?: string }>) {
   return (
-    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, flexShrink: 0, color: 'var(--semi-color-text-0)', fontSize: 13 }}>
+    <span
+      style={{
+        display: 'inline-flex',
+        alignItems: 'center',
+        gap: 4,
+        flexShrink: 0,
+        color: 'var(--semi-color-text-0)',
+        fontSize: 13,
+      }}
+    >
       {label}
       {hint ? (
         <Tooltip content={hint} position="right">
@@ -70,7 +79,17 @@ function BlockField({
   return (
     <PreferenceControl path={`terminal.${field}`}>
       <div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 4, marginBottom: 10, fontSize: 13, fontWeight: 500, color: 'var(--semi-color-text-0)' }}>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 4,
+            marginBottom: 10,
+            fontSize: 13,
+            fontWeight: 500,
+            color: 'var(--semi-color-text-0)',
+          }}
+        >
           <span>{label}</span>
           {hint ? (
             <Tooltip content={hint} position="right">
@@ -85,7 +104,8 @@ function BlockField({
 }
 
 export default function TerminalSettings({ visible, onClose, shells }: TerminalSettingsProps) {
-  const { terminal, setTerminalPref, resetTerminalPreferences, canEditTerminalPreferences, hasTerminalOverrides } = useTerminalPreferences();
+  const { terminal, setTerminalPref, resetTerminalPreferences, canEditTerminalPreferences, hasTerminalOverrides } =
+    useTerminalPreferences();
   const isSideTab = terminal.tabPosition === 'right' || terminal.tabPosition === 'left';
 
   return (
@@ -129,23 +149,21 @@ export default function TerminalSettings({ visible, onClose, shells }: TerminalS
 
           {isSideTab && (
             <InlineField field="tabCollapsed" label="侧边标签栏折叠为图标">
-              <Switch
-                checked={terminal.tabCollapsed ?? false}
-                onChange={(v) => setTerminalPref({ tabCollapsed: v })}
-              />
+              <Switch checked={terminal.tabCollapsed ?? false} onChange={(v) => setTerminalPref({ tabCollapsed: v })} />
             </InlineField>
           )}
 
           <InlineField field="showStatusBar" label="显示终端状态栏" hint="显示连接、路径、尺寸、录屏与重连状态">
-            <Switch
-              checked={terminal.showStatusBar ?? true}
-              onChange={(v) => setTerminalPref({ showStatusBar: v })}
-            />
+            <Switch checked={terminal.showStatusBar ?? true} onChange={(v) => setTerminalPref({ showStatusBar: v })} />
           </InlineField>
         </PreferenceSection>
 
         <PreferenceSection title={<div className="prefs-section-title">外观主题</div>}>
-          <BlockField field="themeDark" label="暗色模式主题" hint="主题随应用明暗模式自动切换，可分别为亮 / 暗模式指定配色">
+          <BlockField
+            field="themeDark"
+            label="暗色模式主题"
+            hint="主题随应用明暗模式自动切换，可分别为亮 / 暗模式指定配色"
+          >
             <ThemePicker
               themes={DARK_THEMES}
               value={terminal.themeDark}
@@ -234,7 +252,9 @@ export default function TerminalSettings({ visible, onClose, shells }: TerminalS
             <RadioGroup
               type="button"
               value={terminal.cursorStyle ?? 'block'}
-              onChange={(e) => setTerminalPref({ cursorStyle: (e.target.value as 'block' | 'underline' | 'bar') ?? 'block' })}
+              onChange={(e) =>
+                setTerminalPref({ cursorStyle: (e.target.value as 'block' | 'underline' | 'bar') ?? 'block' })
+              }
             >
               <Radio value="block">块状</Radio>
               <Radio value="underline">下划线</Radio>
@@ -243,10 +263,7 @@ export default function TerminalSettings({ visible, onClose, shells }: TerminalS
           </InlineField>
 
           <InlineField field="cursorBlink" label="光标闪烁">
-            <Switch
-              checked={terminal.cursorBlink ?? true}
-              onChange={(v) => setTerminalPref({ cursorBlink: v })}
-            />
+            <Switch checked={terminal.cursorBlink ?? true} onChange={(v) => setTerminalPref({ cursorBlink: v })} />
           </InlineField>
         </PreferenceSection>
 
@@ -278,20 +295,25 @@ export default function TerminalSettings({ visible, onClose, shells }: TerminalS
           </InlineField>
 
           <InlineField field="copyOnSelect" label="选中自动复制" hint="选中文本后自动复制到剪贴板">
-            <Switch
-              checked={terminal.copyOnSelect ?? false}
-              onChange={(v) => setTerminalPref({ copyOnSelect: v })}
-            />
+            <Switch checked={terminal.copyOnSelect ?? false} onChange={(v) => setTerminalPref({ copyOnSelect: v })} />
           </InlineField>
 
-          <InlineField field="rightClickSelectsWord" label="右键选词" hint="开启后右键选中光标处单词，关闭则弹出终端菜单">
+          <InlineField
+            field="rightClickSelectsWord"
+            label="右键选词"
+            hint="开启后右键选中光标处单词，关闭则弹出终端菜单"
+          >
             <Switch
               checked={terminal.rightClickSelectsWord ?? false}
               onChange={(v) => setTerminalPref({ rightClickSelectsWord: v })}
             />
           </InlineField>
 
-          <InlineField field="rendererType" label="渲染模式" hint="Canvas 兼容性好；WebGL 由 GPU 加速、大量输出时帧率更高（新开终端生效）">
+          <InlineField
+            field="rendererType"
+            label="渲染模式"
+            hint="Canvas 兼容性好；WebGL 由 GPU 加速、大量输出时帧率更高（新开终端生效）"
+          >
             <RadioGroup
               type="button"
               value={terminal.rendererType ?? 'canvas'}
@@ -302,7 +324,11 @@ export default function TerminalSettings({ visible, onClose, shells }: TerminalS
             </RadioGroup>
           </InlineField>
 
-          <InlineField field="minimumContrastRatio" label="最小对比度" hint="强制前景色与背景色的对比度达标（1 为不限制，WCAG AA = 4.5，AAA = 7）">
+          <InlineField
+            field="minimumContrastRatio"
+            label="最小对比度"
+            hint="强制前景色与背景色的对比度达标（1 为不限制，WCAG AA = 4.5，AAA = 7）"
+          >
             <InputNumber
               size="small"
               value={terminal.minimumContrastRatio ?? 1}
@@ -318,7 +344,13 @@ export default function TerminalSettings({ visible, onClose, shells }: TerminalS
         </PreferenceSection>
 
         <div className="prefs-reset-btn">
-          <Button theme="light" icon={<RotateCcw size={14} />} onClick={resetTerminalPreferences} disabled={!hasTerminalOverrides} block>
+          <Button
+            theme="light"
+            icon={<RotateCcw size={14} />}
+            onClick={resetTerminalPreferences}
+            disabled={!hasTerminalOverrides}
+            block
+          >
             跟随系统默认（保留收藏）
           </Button>
         </div>

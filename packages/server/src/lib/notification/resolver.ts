@@ -66,7 +66,10 @@ function recipientKey(type: NotificationRecipientType, id: number): string {
  * 取 `availableChannels` 而非 `defaultChannels`：用户把某个非默认渠道主动打开后，
  * 它必须进入候选集才有机会被投递，否则偏好开关看着生效、实际永远不发。
  */
-function candidateChannels(event: NotificationEventDef, policy: NotificationChannelPolicy | null): NotificationChannel[] {
+function candidateChannels(
+  event: NotificationEventDef,
+  policy: NotificationChannelPolicy | null,
+): NotificationChannel[] {
   const base = policy?.only ?? eventAvailableChannels(event);
   const merged = new Set<NotificationChannel>([...base, ...(policy?.enable ?? [])]);
   for (const channel of policy?.disable ?? []) merged.delete(channel);
@@ -74,7 +77,11 @@ function candidateChannels(event: NotificationEventDef, policy: NotificationChan
 }
 
 /** 未做任何覆盖时该渠道是否默认开启。 */
-function defaultEnabled(event: NotificationEventDef, policy: NotificationChannelPolicy | null, channel: NotificationChannel): boolean {
+function defaultEnabled(
+  event: NotificationEventDef,
+  policy: NotificationChannelPolicy | null,
+  channel: NotificationChannel,
+): boolean {
   if (policy?.disable?.includes(channel)) return false;
   if (policy?.enable?.includes(channel)) return true;
   const base = policy?.only ?? event.defaultChannels;
@@ -146,9 +153,7 @@ function evaluateQuietWindow(settings: NotificationRecipientSettingsRow, at: Dat
   if (start === null || end === null || start === end) return { active: false, minutesUntilEnd: 0 };
 
   const nowMinutes = localMinutes(at, settings.timezone);
-  const active = start < end
-    ? nowMinutes >= start && nowMinutes < end
-    : nowMinutes >= start || nowMinutes < end;
+  const active = start < end ? nowMinutes >= start && nowMinutes < end : nowMinutes >= start || nowMinutes < end;
   if (!active) return { active: false, minutesUntilEnd: 0 };
 
   let remaining = end - nowMinutes;
@@ -171,10 +176,15 @@ function pickOverride(
 }
 
 async function loadOverrides(eventKey: string, tenantId: number | null): Promise<NotificationEventOverrideRow[]> {
-  return db.select().from(notificationEventOverrides).where(and(
-    eq(notificationEventOverrides.eventKey, eventKey),
-    inheritedTenantCondition(notificationEventOverrides.tenantId, tenantId),
-  ));
+  return db
+    .select()
+    .from(notificationEventOverrides)
+    .where(
+      and(
+        eq(notificationEventOverrides.eventKey, eventKey),
+        inheritedTenantCondition(notificationEventOverrides.tenantId, tenantId),
+      ),
+    );
 }
 
 /** 按收件人类型分组批量查询，避免 N 个收件人打 N 次库。 */
@@ -222,11 +232,12 @@ export async function resolveDispatchPlan(input: ResolveInput): Promise<Recipien
   const [overrides, preferenceRows, settingsRows] = await Promise.all([
     loadOverrides(eventKey, tenantId),
     recipientCondition
-      ? db.select().from(notificationPreferences).where(and(eq(notificationPreferences.eventKey, eventKey), recipientCondition))
+      ? db
+          .select()
+          .from(notificationPreferences)
+          .where(and(eq(notificationPreferences.eventKey, eventKey), recipientCondition))
       : Promise.resolve([]),
-    settingsCondition
-      ? db.select().from(notificationRecipientSettings).where(settingsCondition)
-      : Promise.resolve([]),
+    settingsCondition ? db.select().from(notificationRecipientSettings).where(settingsCondition) : Promise.resolve([]),
   ]);
 
   const preferenceMap = new Map<string, boolean>();
@@ -247,9 +258,12 @@ export async function resolveDispatchPlan(input: ResolveInput): Promise<Recipien
         channels: channels.map((channel) => ({
           channel,
           allowed: channel === recipient.channel && hasNotificationAdapter(channel),
-          reasonCode: channel !== recipient.channel
-            ? 'recipient_channel_mismatch' as const
-            : hasNotificationAdapter(channel) ? null : 'channel_unavailable' as const,
+          reasonCode:
+            channel !== recipient.channel
+              ? ('recipient_channel_mismatch' as const)
+              : hasNotificationAdapter(channel)
+                ? null
+                : ('channel_unavailable' as const),
           deferUntil: null,
         })),
       };
@@ -272,8 +286,8 @@ export async function resolveDispatchPlan(input: ResolveInput): Promise<Recipien
       const enabled = preference ?? override?.enabled ?? defaultEnabled(event, policy, channel);
 
       if (!enabled) {
-        const reasonCode = preference === false ? 'user_preference_off'
-          : override ? 'policy_off' : 'channel_default_off';
+        const reasonCode =
+          preference === false ? 'user_preference_off' : override ? 'policy_off' : 'channel_default_off';
         return { channel, allowed: false, reasonCode, deferUntil: null };
       }
       if (settings?.globalMuted && !event.mandatory) {
@@ -282,11 +296,13 @@ export async function resolveDispatchPlan(input: ResolveInput): Promise<Recipien
       // 摘要模式：邮件改为按窗口聚合成一封摘要（摘要邮件自身除外，否则会无限自我延后）。
       // 站内信不参与摘要——收件箱本身就是被动聚合的。
       if (
-        channel === 'email'
-        && settings && settings.digestMode !== 'realtime'
-        && !event.mandatory && !bypassQuiet
-        && input.eventKey !== 'messaging.digest'
-        && !input.digestWindowElapsed
+        channel === 'email' &&
+        settings &&
+        settings.digestMode !== 'realtime' &&
+        !event.mandatory &&
+        !bypassQuiet &&
+        input.eventKey !== 'messaging.digest' &&
+        !input.digestWindowElapsed
       ) {
         return {
           channel,

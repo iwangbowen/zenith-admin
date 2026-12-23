@@ -76,9 +76,7 @@ export default function LoginHistoryPage() {
         }}
         style={{ background: '#fff', borderRadius: 8 }}
         empty={
-          <div style={{ padding: '40px 0', textAlign: 'center', color: 'var(--m-text-secondary)' }}>
-            暂无登录记录
-          </div>
+          <div style={{ padding: '40px 0', textAlign: 'center', color: 'var(--m-text-secondary)' }}>暂无登录记录</div>
         }
       />
     </MemberPage>

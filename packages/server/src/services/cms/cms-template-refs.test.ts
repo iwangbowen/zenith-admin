@@ -15,10 +15,7 @@ describe('pruneStaleTemplateDefaults', () => {
     const { settings, removed } = pruneStaleTemplateDefaults('default', merged, previous);
 
     expect(settings.defaultTemplates).toEqual({});
-    expect(removed).toEqual([
-      '列表模板「list-editorial」',
-      '详情模板「detail-editorial」',
-    ]);
+    expect(removed).toEqual(['列表模板「list-editorial」', '详情模板「detail-editorial」']);
   });
 
   it('保留本次新提交的失效模板名，交由校验层抛错（保住拼写错误反馈）', () => {

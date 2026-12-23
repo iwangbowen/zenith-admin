@@ -4,7 +4,12 @@ import * as z from 'zod';
 import { contractKey, type ResourceContract } from '@/lib/contract-query';
 import { listTableProps, type ListQueryLike, type ListTablePropsOptions } from '@/utils/list-table-props';
 import { useFilterQuery } from '@/hooks/useFilterQuery';
-import { useListSearch, useManualSearchLoading, type UseListSearchOptions, type UseListSearchReturn } from '@/hooks/useListSearch';
+import {
+  useListSearch,
+  useManualSearchLoading,
+  type UseListSearchOptions,
+  type UseListSearchReturn,
+} from '@/hooks/useListSearch';
 import type { CompactParams } from '@/lib/query';
 import { formatDateTimeRangeValuesForApi } from '@/utils/date';
 import type { AnyOperation, QueryOf } from '@zenith/shared/core';
@@ -15,7 +20,13 @@ interface PageParams {
 }
 
 /** 分页包络或裸数组里的行类型；`never`（pending / error 成员的 `data: undefined`）不参与推导 */
-type ItemOfData<TData> = [TData] extends [never] ? never : TData extends { list: (infer TItem)[] } ? TItem : TData extends (infer TItem)[] ? TItem : never;
+type ItemOfData<TData> = [TData] extends [never]
+  ? never
+  : TData extends { list: (infer TItem)[] }
+    ? TItem
+    : TData extends (infer TItem)[]
+      ? TItem
+      : never;
 /** 列表查询结果里的行类型：只看 `data` 的成功形态 */
 type ItemOf<TList> = TList extends { data?: infer TData } ? ItemOfData<NonNullable<TData>> : never;
 
@@ -23,15 +34,19 @@ type ItemOf<TList> = TList extends { data?: infer TData } ? ItemOfData<NonNullab
  * 契约列表操作的筛选状态：query 去掉分页键，每个键都可缺省（草稿态允许为空）。
  * 值类型即契约解析后的类型（枚举收窄、`idQuery` 为 number、`queryBool` 为 boolean），控件回传的空值经 `compactParams` 丢弃。
  */
-export type FilterStateOf<Op extends AnyOperation> = QueryOf<Op> extends infer Q
-  ? { [K in Exclude<keyof Q, 'page' | 'pageSize'>]?: Q[K] | undefined }
-  : Record<never, never>;
+export type FilterStateOf<Op extends AnyOperation> =
+  QueryOf<Op> extends infer Q
+    ? { [K in Exclude<keyof Q, 'page' | 'pageSize'>]?: Q[K] | undefined }
+    : Record<never, never>;
 
 /** 契约里成对声明的时间范围端点键（`dateRangeBound` 的起 / 止） */
 export type RangeKeys<TSearch> = readonly [start: keyof TSearch & string, end: keyof TSearch & string];
 
-interface UseListPageBaseOptions<TSearch, TFixed extends Record<string, unknown>, TList extends ListQueryLike<Data>>
-  extends Omit<UseListSearchOptions<TSearch>, 'defaults' | 'listKey'> {
+interface UseListPageBaseOptions<
+  TSearch,
+  TFixed extends Record<string, unknown>,
+  TList extends ListQueryLike<Data>,
+> extends Omit<UseListSearchOptions<TSearch>, 'defaults' | 'listKey'> {
   /**
    * 不经筛选映射、原样传给 `useList` 的固定 / 作用域参数（`siteId` / `accountId` / `taskType: 'data-import'`…）：
    * 契约里的必填键在这里给出，不会被 compact 掉
@@ -49,11 +64,17 @@ interface UseListPageBaseOptions<TSearch, TFixed extends Record<string, unknown>
  * 契约模式：筛选状态类型 = 契约 list 操作的 query（去分页键），无需 `defaults` / `toQuery` / `listKey`——
  * 三者都从契约派生（`listKey = contractKey(contract.list)`，与 `createResourceQueries` 的 `keys.lists` 同键）。
  */
-export interface UseListPageContractOptions<C extends ResourceContract, TFixed extends Record<string, unknown>, TList extends ListQueryLike<Data>>
-  extends UseListPageBaseOptions<FilterStateOf<C['list']>, TFixed, TList> {
+export interface UseListPageContractOptions<
+  C extends ResourceContract,
+  TFixed extends Record<string, unknown>,
+  TList extends ListQueryLike<Data>,
+> extends UseListPageBaseOptions<FilterStateOf<C['list']>, TFixed, TList> {
   readonly contract: C;
   /** 域 hooks 的列表查询（`createResourceQueries(contract).useList`）；参数类型即契约 `QueryOf` */
-  readonly useList: (params: PageParams & NoInfer<TFixed> & NoInfer<CompactParams<FilterStateOf<C['list']>>>, enabled?: boolean) => TList;
+  readonly useList: (
+    params: PageParams & NoInfer<TFixed> & NoInfer<CompactParams<FilterStateOf<C['list']>>>,
+    enabled?: boolean,
+  ) => TList;
   /** 初始筛选（如默认只看启用）；「重置」回到这里，缺省为空 */
   readonly defaults?: FilterStateOf<C['list']> | (() => FilterStateOf<C['list']>);
 }
@@ -62,15 +83,26 @@ export interface UseListPageContractOptions<C extends ResourceContract, TFixed e
  * 操作模式：列表不是契约的 `list`（`contract.events` / `contract.accessLogs` / `contract.adminList` 等分页子列表）时，
  * 直接给出该操作；筛选状态与 `listKey` 同样由该操作的 query 派生。
  */
-export interface UseListPageOperationOptions<Op extends AnyOperation, TFixed extends Record<string, unknown>, TList extends ListQueryLike<Data>>
-  extends UseListPageBaseOptions<FilterStateOf<Op>, TFixed, TList> {
+export interface UseListPageOperationOptions<
+  Op extends AnyOperation,
+  TFixed extends Record<string, unknown>,
+  TList extends ListQueryLike<Data>,
+> extends UseListPageBaseOptions<FilterStateOf<Op>, TFixed, TList> {
   readonly op: Op;
-  readonly useList: (params: PageParams & NoInfer<TFixed> & NoInfer<CompactParams<FilterStateOf<Op>>>, enabled?: boolean) => TList;
+  readonly useList: (
+    params: PageParams & NoInfer<TFixed> & NoInfer<CompactParams<FilterStateOf<Op>>>,
+    enabled?: boolean,
+  ) => TList;
   readonly defaults?: FilterStateOf<Op> | (() => FilterStateOf<Op>);
 }
 
 /** 映射模式（非契约类型的搜索状态 + `toQuery`）：树形 / 客户端过滤 / 一页多列表等非标准形态使用 */
-export interface UseListPageOptions<TSearch, TRaw extends Record<string, unknown>, TFixed extends Record<string, unknown>, TList extends ListQueryLike<Data>>
+export interface UseListPageOptions<
+  TSearch,
+  TRaw extends Record<string, unknown>,
+  TFixed extends Record<string, unknown>,
+  TList extends ListQueryLike<Data>,
+>
   extends UseListPageBaseOptions<TSearch, TFixed, TList>, Pick<UseListSearchOptions<TSearch>, 'defaults' | 'listKey'> {
   /**
    * 域 hooks 的列表查询（`createResourceQueries(...).useList` 或同签名的手写 hook）。
@@ -82,8 +114,11 @@ export interface UseListPageOptions<TSearch, TRaw extends Record<string, unknown
   readonly toQuery: (submitted: TSearch) => TRaw;
 }
 
-export interface UseListPageReturn<TSearch, TRaw extends Record<string, unknown>, TList extends ListQueryLike<Data>>
-  extends UseListSearchReturn<TSearch> {
+export interface UseListPageReturn<
+  TSearch,
+  TRaw extends Record<string, unknown>,
+  TList extends ListQueryLike<Data>,
+> extends UseListSearchReturn<TSearch> {
   /** 已提交筛选映射出的契约查询参数（不含分页与固定参数）：给 `ExportButton query` / 深链 / 其它同源查询 */
   readonly filterQuery: CompactParams<TRaw>;
   /** 列表查询结果（`data` / `isFetching` / `refetch` …） */
@@ -98,7 +133,10 @@ export interface UseListPageReturn<TSearch, TRaw extends Record<string, unknown>
    * 时间范围控件绑定：契约里成对的起 / 止端点键 ↔ `DateRangeFilter` 的 `[Date, Date] | null`，
    * 写回契约要求的 `YYYY-MM-DD HH:mm:ss`（止端取当日 23:59:59）
    */
-  readonly bindRange: (keys: RangeKeys<TSearch>) => { readonly value: [Date, Date] | null; readonly onChange: (range: [Date, Date] | null) => void };
+  readonly bindRange: (keys: RangeKeys<TSearch>) => {
+    readonly value: [Date, Date] | null;
+    readonly onChange: (range: [Date, Date] | null) => void;
+  };
 }
 
 function isContractOptions(options: object): options is { contract: ResourceContract } {
@@ -132,52 +170,96 @@ function isOperationOptions(options: object): options is { op: AnyOperation } {
  *   toQuery: (s) => ({ keyword: s.keyword, ...formatDateTimeRangeForApi(s.range) }),
  * });
  */
-export function useListPage<C extends ResourceContract, TFixed extends Record<string, unknown>, TList extends ListQueryLike<Data>>(
+export function useListPage<
+  C extends ResourceContract,
+  TFixed extends Record<string, unknown>,
+  TList extends ListQueryLike<Data>,
+>(
   options: UseListPageContractOptions<C, TFixed, TList>,
 ): UseListPageReturn<FilterStateOf<C['list']>, FilterStateOf<C['list']>, TList>;
-export function useListPage<Op extends AnyOperation, TFixed extends Record<string, unknown>, TList extends ListQueryLike<Data>>(
+export function useListPage<
+  Op extends AnyOperation,
+  TFixed extends Record<string, unknown>,
+  TList extends ListQueryLike<Data>,
+>(
   options: UseListPageOperationOptions<Op, TFixed, TList>,
 ): UseListPageReturn<FilterStateOf<Op>, FilterStateOf<Op>, TList>;
-export function useListPage<TSearch, TRaw extends Record<string, unknown>, TFixed extends Record<string, unknown>, TList extends ListQueryLike<Data>>(
-  options: UseListPageOptions<TSearch, TRaw, TFixed, TList>,
-): UseListPageReturn<TSearch, TRaw, TList>;
+export function useListPage<
+  TSearch,
+  TRaw extends Record<string, unknown>,
+  TFixed extends Record<string, unknown>,
+  TList extends ListQueryLike<Data>,
+>(options: UseListPageOptions<TSearch, TRaw, TFixed, TList>): UseListPageReturn<TSearch, TRaw, TList>;
 export function useListPage(
   options:
     | UseListPageContractOptions<ResourceContract, Record<string, unknown>, ListQueryLike<Data>>
     | UseListPageOperationOptions<AnyOperation, Record<string, unknown>, ListQueryLike<Data>>
-    | UseListPageOptions<Record<string, unknown>, Record<string, unknown>, Record<string, unknown>, ListQueryLike<Data>>,
+    | UseListPageOptions<
+        Record<string, unknown>,
+        Record<string, unknown>,
+        Record<string, unknown>,
+        ListQueryLike<Data>
+      >,
 ): UseListPageReturn<Record<string, unknown>, Record<string, unknown>, ListQueryLike<Data>> {
-  const listOp = isContractOptions(options) ? options.contract.list : isOperationOptions(options) ? options.op : undefined;
+  const listOp = isContractOptions(options)
+    ? options.contract.list
+    : isOperationOptions(options)
+      ? options.op
+      : undefined;
   const { useList, params, enabled, table, extraQuery } = options;
   const searchOptions: UseListSearchOptions<Record<string, unknown>> = listOp
     ? {
-      ...options,
-      defaults: ((options as { defaults?: unknown }).defaults ?? {}) as Record<string, unknown> | (() => Record<string, unknown>),
-      listKey: contractKey(listOp),
-    }
+        ...options,
+        defaults: ((options as { defaults?: unknown }).defaults ?? {}) as
+          | Record<string, unknown>
+          | (() => Record<string, unknown>),
+        listKey: contractKey(listOp),
+      }
     : (options as UseListSearchOptions<Record<string, unknown>>);
   const search = useListSearch<Record<string, unknown>>(searchOptions);
-  const raw = listOp ? search.submittedParams : (options as UseListPageOptions<Record<string, unknown>, Record<string, unknown>, Record<string, unknown>, ListQueryLike<Data>>).toQuery(search.submittedParams);
+  const raw = listOp
+    ? search.submittedParams
+    : (
+        options as UseListPageOptions<
+          Record<string, unknown>,
+          Record<string, unknown>,
+          Record<string, unknown>,
+          ListQueryLike<Data>
+        >
+      ).toQuery(search.submittedParams);
   const filterQuery = useFilterQuery(raw);
-  const listQuery = useList({ page: search.page, pageSize: search.pageSize, ...params, ...filterQuery, ...extraQuery }, enabled);
+  const listQuery = useList(
+    { page: search.page, pageSize: search.pageSize, ...params, ...filterQuery, ...extraQuery },
+    enabled,
+  );
   const manualLoading = useManualSearchLoading(search.searchVersion, listQuery.isFetching);
-  const tableProps = listTableProps<Data>(listQuery as ListQueryLike<Data>, { pagination: search.buildPagination, ...table, manualLoading });
+  const tableProps = listTableProps<Data>(listQuery as ListQueryLike<Data>, {
+    pagination: search.buildPagination,
+    ...table,
+    manualLoading,
+  });
   const filterSchema = listOp ? (listOp.query as z.ZodObject<z.ZodRawShape> | undefined) : undefined;
 
   const { draftParams, setDraftParams, handleSearch, handleReset } = search;
-  const bindRange = useCallback((keys: RangeKeys<Record<string, unknown>>) => {
-    const [startKey, endKey] = keys;
-    const start = draftParams[startKey];
-    const end = draftParams[endKey];
-    const value = typeof start === 'string' && start && typeof end === 'string' && end ? [new Date(start), new Date(end)] as [Date, Date] : null;
-    return {
-      value,
-      onChange: (range: [Date, Date] | null) => {
-        const [from, to] = formatDateTimeRangeValuesForApi(range, '');
-        setDraftParams((prev) => ({ ...prev, [startKey]: from || undefined, [endKey]: to || undefined }));
-      },
-    };
-  }, [draftParams, setDraftParams]);
+  const bindRange = useCallback(
+    (keys: RangeKeys<Record<string, unknown>>) => {
+      const [startKey, endKey] = keys;
+      const start = draftParams[startKey];
+      const end = draftParams[endKey];
+      const value =
+        typeof start === 'string' && start && typeof end === 'string' && end
+          ? ([new Date(start), new Date(end)] as [Date, Date])
+          : null;
+      return {
+        value,
+        onChange: (range: [Date, Date] | null) => {
+          const [from, to] = formatDateTimeRangeValuesForApi(range, '');
+          setDraftParams((prev) => ({ ...prev, [startKey]: from || undefined, [endKey]: to || undefined }));
+        },
+      };
+    },
+    [draftParams, setDraftParams],
+  );
   const toolbarProps = useMemo(() => ({ onSearch: handleSearch, onReset: handleReset }), [handleSearch, handleReset]);
 
   return { ...search, filterQuery, listQuery, tableProps, toolbarProps, filterSchema, bindRange };

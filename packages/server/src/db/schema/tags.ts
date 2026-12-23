@@ -3,13 +3,13 @@ import { timestampColumns, idColumn, statusColumn } from './common';
 import { auditColumns } from './core';
 
 export const tags = pgTable('tags', {
-  id:          idColumn(),
-  name:        varchar({ length: 50 }).notNull().unique(),
-  color:       varchar({ length: 20 }),
-  groupName:   varchar({ length: 50 }),
+  id: idColumn(),
+  name: varchar({ length: 50 }).notNull().unique(),
+  color: varchar({ length: 20 }),
+  groupName: varchar({ length: 50 }),
   description: text(),
-  status:      statusColumn(),
-  sortOrder:   integer().notNull().default(0),
+  status: statusColumn(),
+  sortOrder: integer().notNull().default(0),
   ...auditColumns(),
   ...timestampColumns(),
 });

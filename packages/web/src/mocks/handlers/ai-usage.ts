@@ -4,10 +4,46 @@ import { mock } from '@/mocks/utils/contract';
 import { mockDate } from '../utils/date';
 
 const byModel: AiUsageByModel[] = [
-  { model: 'qwen-max', provider: 'openai_compatible', messages: 320, tokensInput: 450000, tokensOutput: 210000, totalTokens: 660000, avgTtftMs: 780, costFen: 620 },
-  { model: 'gpt-4o', provider: 'openai_compatible', messages: 220, tokensInput: 380000, tokensOutput: 175000, totalTokens: 555000, avgTtftMs: 920, costFen: 1944 },
-  { model: 'deepseek-chat', provider: 'openai_compatible', messages: 180, tokensInput: 260000, tokensOutput: 110000, totalTokens: 370000, avgTtftMs: 650, costFen: 140 },
-  { model: 'claude-3.5-sonnet', provider: null, messages: 90, tokensInput: 160000, tokensOutput: 82000, totalTokens: 242000, avgTtftMs: 1100, costFen: null },
+  {
+    model: 'qwen-max',
+    provider: 'openai_compatible',
+    messages: 320,
+    tokensInput: 450000,
+    tokensOutput: 210000,
+    totalTokens: 660000,
+    avgTtftMs: 780,
+    costFen: 620,
+  },
+  {
+    model: 'gpt-4o',
+    provider: 'openai_compatible',
+    messages: 220,
+    tokensInput: 380000,
+    tokensOutput: 175000,
+    totalTokens: 555000,
+    avgTtftMs: 920,
+    costFen: 1944,
+  },
+  {
+    model: 'deepseek-chat',
+    provider: 'openai_compatible',
+    messages: 180,
+    tokensInput: 260000,
+    tokensOutput: 110000,
+    totalTokens: 370000,
+    avgTtftMs: 650,
+    costFen: 140,
+  },
+  {
+    model: 'claude-3.5-sonnet',
+    provider: null,
+    messages: 90,
+    tokensInput: 160000,
+    tokensOutput: 82000,
+    totalTokens: 242000,
+    avgTtftMs: 1100,
+    costFen: null,
+  },
 ];
 
 const byUser: AiUsageByUser[] = [
@@ -23,7 +59,9 @@ const byUser: AiUsageByUser[] = [
 
 function buildTrend(): AiUsageTrend[] {
   const messages = [42, 38, 45, 51, 49, 56, 62, 58, 61, 64, 70, 72, 68, 74];
-  const tokens = [92000, 87000, 101000, 113000, 108000, 126000, 141000, 130000, 139000, 145000, 158000, 162000, 153000, 172000];
+  const tokens = [
+    92000, 87000, 101000, 113000, 108000, 126000, 141000, 130000, 139000, 145000, 158000, 162000, 153000, 172000,
+  ];
   return messages.map((messageCount, index) => {
     const date = new Date();
     date.setHours(0, 0, 0, 0);

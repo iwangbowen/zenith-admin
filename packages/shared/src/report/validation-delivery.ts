@@ -64,9 +64,14 @@ export const createReportSubscriptionSchema = z.strictObject({
   remark: z.string().max(256).optional(),
 });
 
-export const updateReportSubscriptionSchema = partialForUpdate(createReportSubscriptionSchema, { strict: true }).extend({
-  webhookUrl: z.union([httpUrl('Webhook 地址必须是合法的 http(s) URL').max(512), z.literal('******')]).nullable().optional(),
-});
+export const updateReportSubscriptionSchema = partialForUpdate(createReportSubscriptionSchema, { strict: true }).extend(
+  {
+    webhookUrl: z
+      .union([httpUrl('Webhook 地址必须是合法的 http(s) URL').max(512), z.literal('******')])
+      .nullable()
+      .optional(),
+  },
+);
 
 export type CreateReportSubscriptionInput = z.input<typeof createReportSubscriptionSchema>;
 
@@ -114,14 +119,19 @@ function refineReportAlertSource(
 
 export const createReportAlertSchema = reportAlertSchemaBase.superRefine(refineReportAlertSource);
 
-export const updateReportAlertSchema = partialForUpdate(reportAlertSchemaBase, { strict: true }).extend({
-  webhookUrl: z.union([httpUrl('Webhook 地址必须是合法的 http(s) URL').max(512), z.literal('******')]).nullable().optional(),
-}).superRefine((value, ctx) => {
-  if (value.datasetId !== undefined || value.metricId !== undefined) refineReportAlertSource(value, ctx);
-  if (value.metricId && value.groupByField) {
-    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['groupByField'], message: '指标预警不支持分组' });
-  }
-});
+export const updateReportAlertSchema = partialForUpdate(reportAlertSchemaBase, { strict: true })
+  .extend({
+    webhookUrl: z
+      .union([httpUrl('Webhook 地址必须是合法的 http(s) URL').max(512), z.literal('******')])
+      .nullable()
+      .optional(),
+  })
+  .superRefine((value, ctx) => {
+    if (value.datasetId !== undefined || value.metricId !== undefined) refineReportAlertSource(value, ctx);
+    if (value.metricId && value.groupByField) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['groupByField'], message: '指标预警不支持分组' });
+    }
+  });
 
 export type CreateReportAlertInput = z.input<typeof createReportAlertSchema>;
 

@@ -41,14 +41,8 @@ export default function AnnouncementDetailModal({
   indexLabel,
 }: Readonly<AnnouncementDetailModalProps>) {
   const { hasPermission } = usePermission();
-  const {
-    getLabel: getTypeLabel,
-    getColor: getTypeColor,
-  } = useDictItems('announcement_type');
-  const {
-    getLabel: getPriorityLabel,
-    getColor: getPriorityColor,
-  } = useDictItems('announcement_priority');
+  const { getLabel: getTypeLabel, getColor: getTypeColor } = useDictItems('announcement_type');
+  const { getLabel: getPriorityLabel, getColor: getPriorityColor } = useDictItems('announcement_priority');
   const hasNav = onPrev !== undefined && onNext !== undefined;
 
   const typeInfo = announcement
@@ -67,20 +61,19 @@ export default function AnnouncementDetailModal({
   const footer = hasNav ? (
     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
       <Space>
-        <Button
-          icon={<ChevronLeft size={14} />}
-          disabled={!hasPrev}
-          onClick={onPrev}
-        >上一条</Button>
-        <Button
-          icon={<ChevronRight size={14} />}
-          iconPosition="right"
-          disabled={!hasNext}
-          onClick={onNext}
-        >下一条</Button>
+        <Button icon={<ChevronLeft size={14} />} disabled={!hasPrev} onClick={onPrev}>
+          上一条
+        </Button>
+        <Button icon={<ChevronRight size={14} />} iconPosition="right" disabled={!hasNext} onClick={onNext}>
+          下一条
+        </Button>
       </Space>
       <Space>
-        {indexLabel && <Text type="tertiary" size="small">{indexLabel}</Text>}
+        {indexLabel && (
+          <Text type="tertiary" size="small">
+            {indexLabel}
+          </Text>
+        )}
         <Button onClick={onClose}>关闭</Button>
       </Space>
     </div>
@@ -107,49 +100,61 @@ export default function AnnouncementDetailModal({
     >
       <Spin spinning={loading} tip="加载中..." size="small">
         {announcement && (
-        <div>
-          {/* 元信息区 */}
-          <div style={{
-            display: 'flex',
-            alignItems: 'center',
-            flexWrap: 'wrap',
-            gap: 8,
-            marginBottom: 16,
-            paddingBottom: 12,
-            borderBottom: '1px solid var(--semi-color-border)',
-          }}>
-            {typeInfo && <Tag size="small" color={typeInfo.color}>{typeInfo.label}</Tag>}
-            {priorityInfo && <Tag size="small" color={priorityInfo.color}>{priorityInfo.label}</Tag>}
-            <Divider layout="vertical" style={{ height: 12, margin: '0 2px' }} />
-            <Space spacing={4}>
-              <Clock size={12} strokeWidth={1.5} style={{ color: 'var(--semi-color-text-2)', flexShrink: 0 }} />
-              <Text type="tertiary" size="small">
-                <DateTimeText value={announcement.publishTime ?? announcement.createdAt} />
-              </Text>
-            </Space>
-            {announcement.isRead !== undefined && (
-              <div style={{ marginLeft: 'auto' }}>
-                <Tag color={announcement.isRead ? 'grey' : 'blue'} size="small">
-                  {announcement.isRead ? '已读' : '未读'}
+          <div>
+            {/* 元信息区 */}
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                flexWrap: 'wrap',
+                gap: 8,
+                marginBottom: 16,
+                paddingBottom: 12,
+                borderBottom: '1px solid var(--semi-color-border)',
+              }}
+            >
+              {typeInfo && (
+                <Tag size="small" color={typeInfo.color}>
+                  {typeInfo.label}
                 </Tag>
-              </div>
+              )}
+              {priorityInfo && (
+                <Tag size="small" color={priorityInfo.color}>
+                  {priorityInfo.label}
+                </Tag>
+              )}
+              <Divider layout="vertical" style={{ height: 12, margin: '0 2px' }} />
+              <Space spacing={4}>
+                <Clock size={12} strokeWidth={1.5} style={{ color: 'var(--semi-color-text-2)', flexShrink: 0 }} />
+                <Text type="tertiary" size="small">
+                  <DateTimeText value={announcement.publishTime ?? announcement.createdAt} />
+                </Text>
+              </Space>
+              {announcement.isRead !== undefined && (
+                <div style={{ marginLeft: 'auto' }}>
+                  <Tag color={announcement.isRead ? 'grey' : 'blue'} size="small">
+                    {announcement.isRead ? '已读' : '未读'}
+                  </Tag>
+                </div>
+              )}
+            </div>
+            {/* 正文区 */}
+            <div
+              style={{
+                lineHeight: 1.9,
+                color: 'var(--semi-color-text-0)',
+                minHeight: 80,
+                fontSize: 14,
+                padding: '0 2px',
+              }}
+              dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(announcement.content) }}
+            />
+            {/* 附件区 */}
+            <FileAttachment value={announcement?.attachments} mode="view" showTitle={false} />
+            {hasPermission('system:announcement:list') && (
+              <EntityContextView entityType="messaging.announcement" entityKey={String(announcement.id)} />
             )}
           </div>
-          {/* 正文区 */}
-          <div
-            style={{
-              lineHeight: 1.9,
-              color: 'var(--semi-color-text-0)',
-              minHeight: 80,
-              fontSize: 14,
-              padding: '0 2px',
-            }}
-            dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(announcement.content) }}
-          />
-          {/* 附件区 */}
-          <FileAttachment value={announcement?.attachments} mode="view" showTitle={false} />
-          {hasPermission('system:announcement:list') && <EntityContextView entityType="messaging.announcement" entityKey={String(announcement.id)} />}
-        </div>
         )}
       </Spin>
     </AppModal>

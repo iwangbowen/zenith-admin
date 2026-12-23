@@ -46,13 +46,17 @@ export function readListFilterSnapshot<T>(listKey: QueryKey): T | undefined {
 export function writeListFilterSnapshot(listKey: QueryKey, params: unknown): void {
   try {
     sessionStorage.setItem(storageKey(listKey), JSON.stringify(params, replacer));
-  } catch { /* 存储不可用（隐私模式 / 配额）时静默放弃记忆 */ }
+  } catch {
+    /* 存储不可用（隐私模式 / 配额）时静默放弃记忆 */
+  }
 }
 
 export function clearListFilterSnapshot(listKey: QueryKey): void {
   try {
     sessionStorage.removeItem(storageKey(listKey));
-  } catch { /* ignore */ }
+  } catch {
+    /* ignore */
+  }
 }
 
 /** 偏好关闭时清掉全部快照，避免再次开启时恢复出陈旧条件 */
@@ -64,5 +68,7 @@ export function clearAllListFilterSnapshots(): void {
       if (key?.startsWith(PREFIX)) stale.push(key);
     }
     stale.forEach((key) => sessionStorage.removeItem(key));
-  } catch { /* ignore */ }
+  } catch {
+    /* ignore */
+  }
 }

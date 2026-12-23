@@ -24,9 +24,7 @@ interface MassSendResponse {
  * 返回微信群发 msg_id。
  */
 export async function massSend(account: MpCredential, params: MassSendParams): Promise<{ msgId: string }> {
-  const filter = params.isToAll
-    ? { is_to_all: true }
-    : { is_to_all: false, tag_id: params.tagId ?? 0 };
+  const filter = params.isToAll ? { is_to_all: true } : { is_to_all: false, tag_id: params.tagId ?? 0 };
   const body: Record<string, unknown> = { filter, msgtype: params.msgType };
   if (params.msgType === 'text') body.text = { content: params.content ?? '' };
   else if (params.msgType === 'image') body.image = { media_id: params.mediaId ?? '' };
@@ -37,7 +35,10 @@ export async function massSend(account: MpCredential, params: MassSendParams): P
 }
 
 /** 群发预览：发送给单个 openid 预览（/cgi-bin/message/mass/preview） */
-export async function previewMassSend(account: MpCredential, params: { msgType: 'text' | 'image' | 'mpnews'; content?: string | null; mediaId?: string | null; openid: string }): Promise<void> {
+export async function previewMassSend(
+  account: MpCredential,
+  params: { msgType: 'text' | 'image' | 'mpnews'; content?: string | null; mediaId?: string | null; openid: string },
+): Promise<void> {
   const body: Record<string, unknown> = { touser: params.openid, msgtype: params.msgType };
   if (params.msgType === 'text') body.text = { content: params.content ?? '' };
   else if (params.msgType === 'image') body.image = { media_id: params.mediaId ?? '' };

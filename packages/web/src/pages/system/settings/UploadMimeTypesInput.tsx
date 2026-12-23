@@ -38,9 +38,17 @@ export function UploadMimeTypesInput({ value, disabled, onChange }: SchemaFieldC
         onChange={(next) => update(applyMimePreset([], next, 'replace'))}
       />
       <Space wrap spacing={8} style={{ marginTop: 8 }}>
-        <Typography.Text size="small" type="tertiary">快捷填入</Typography.Text>
-        <RadioGroup type="button" buttonSize="small" aria-label="快捷填入方式" value={mode} disabled={disabled}
-          onChange={(event) => setMode(event.target.value === 'replace' ? 'replace' : 'append')}>
+        <Typography.Text size="small" type="tertiary">
+          快捷填入
+        </Typography.Text>
+        <RadioGroup
+          type="button"
+          buttonSize="small"
+          aria-label="快捷填入方式"
+          value={mode}
+          disabled={disabled}
+          onChange={(event) => setMode(event.target.value === 'replace' ? 'replace' : 'append')}
+        >
           <Radio value="append">追加</Radio>
           <Radio value="replace">覆盖</Radio>
         </RadioGroup>
@@ -50,15 +58,31 @@ export function UploadMimeTypesInput({ value, disabled, onChange }: SchemaFieldC
       </Space>
       <Space wrap spacing={6} style={{ marginTop: 8 }}>
         {UPLOAD_MIME_PRESETS.map((preset) => (
-          <Tooltip key={preset.label} content={<span style={{ overflowWrap: 'anywhere' }}>{preset.types.join('、')}</span>}>
-            <Button size="small" theme="light" disabled={disabled}
-              onClick={() => update(applyMimePreset(types, preset.types, mode))}>{preset.label}</Button>
+          <Tooltip
+            key={preset.label}
+            content={<span style={{ overflowWrap: 'anywhere' }}>{preset.types.join('、')}</span>}
+          >
+            <Button
+              size="small"
+              theme="light"
+              disabled={disabled}
+              onClick={() => update(applyMimePreset(types, preset.types, mode))}
+            >
+              {preset.label}
+            </Button>
           </Tooltip>
         ))}
       </Space>
-      {allowsAll && <Typography.Text size="small" type="tertiary" style={{ display: 'block', marginTop: 8 }}>当前列表包含通配符，允许全部类型；如需限定范围，请选择「覆盖」后填入。</Typography.Text>}
-      {error && <span role="alert" style={{ display: 'block', marginTop: 8, color: 'var(--semi-color-danger)' }}>{error}</span>}
+      {allowsAll && (
+        <Typography.Text size="small" type="tertiary" style={{ display: 'block', marginTop: 8 }}>
+          当前列表包含通配符，允许全部类型；如需限定范围，请选择「覆盖」后填入。
+        </Typography.Text>
+      )}
+      {error && (
+        <span role="alert" style={{ display: 'block', marginTop: 8, color: 'var(--semi-color-danger)' }}>
+          {error}
+        </span>
+      )}
     </div>
   );
 }
-

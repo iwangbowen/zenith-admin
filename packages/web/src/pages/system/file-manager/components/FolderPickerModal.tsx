@@ -18,7 +18,14 @@ interface FolderPickerModalProps {
   readonly onCancel: () => void;
 }
 
-export default function FolderPickerModal({ visible, title, initialPath, drives = [], onConfirm, onCancel }: Readonly<FolderPickerModalProps>) {
+export default function FolderPickerModal({
+  visible,
+  title,
+  initialPath,
+  drives = [],
+  onConfirm,
+  onCancel,
+}: Readonly<FolderPickerModalProps>) {
   const [pickerPath, setPickerPath] = useState('');
   const [initialized, setInitialized] = useState(false);
   const pickerQuery = useTerminalPickerList(pickerPath, visible && initialized);
@@ -39,7 +46,8 @@ export default function FolderPickerModal({ visible, title, initialPath, drives 
 
   const loadPickerDir = (path: string) => setPickerPath(path);
   const pickerParent = pickerQuery.data?.parent ?? null;
-  const pickerFolders = pickerQuery.data?.entries.filter((e) => e.type === 'dir').map((e) => ({ name: e.name, path: e.path })) ?? [];
+  const pickerFolders =
+    pickerQuery.data?.entries.filter((e) => e.type === 'dir').map((e) => ({ name: e.name, path: e.path })) ?? [];
   const pickerLoading = pickerQuery.isFetching;
   const pickerBreadcrumbs = pickerPath ? buildBreadcrumbs(pickerPath) : [];
   const folderPickerOkText = title.includes('移') ? '移动到此处' : '复制到此处';
@@ -62,7 +70,10 @@ export default function FolderPickerModal({ visible, title, initialPath, drives 
           <Breadcrumb.Item
             key={seg.path}
             onClick={i < pickerBreadcrumbs.length - 1 ? () => void loadPickerDir(seg.path) : undefined}
-            style={{ cursor: i < pickerBreadcrumbs.length - 1 ? 'pointer' : 'default', color: i < pickerBreadcrumbs.length - 1 ? 'var(--semi-color-primary)' : undefined }}
+            style={{
+              cursor: i < pickerBreadcrumbs.length - 1 ? 'pointer' : 'default',
+              color: i < pickerBreadcrumbs.length - 1 ? 'var(--semi-color-primary)' : undefined,
+            }}
           >
             {seg.label}
           </Breadcrumb.Item>
@@ -70,7 +81,14 @@ export default function FolderPickerModal({ visible, title, initialPath, drives 
       </Breadcrumb>
 
       {/* 文件夹列表（无卡片边框，简洁风格） */}
-      <div style={{ height: 280, overflowY: 'auto', background: 'var(--semi-color-fill-0)', borderRadius: 'var(--semi-border-radius-medium)' }}>
+      <div
+        style={{
+          height: 280,
+          overflowY: 'auto',
+          background: 'var(--semi-color-fill-0)',
+          borderRadius: 'var(--semi-border-radius-medium)',
+        }}
+      >
         {pickerLoading ? (
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%' }}>
             <Spin size="middle" />
@@ -81,7 +99,20 @@ export default function FolderPickerModal({ visible, title, initialPath, drives 
               <button
                 type="button"
                 onClick={() => void loadPickerDir(pickerParent)}
-                style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', padding: '7px 14px', background: 'none', border: 'none', borderBottom: '1px solid var(--semi-color-border)', cursor: 'pointer', color: 'var(--semi-color-text-2)', font: 'inherit', fontSize: 13 }}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 8,
+                  width: '100%',
+                  padding: '7px 14px',
+                  background: 'none',
+                  border: 'none',
+                  borderBottom: '1px solid var(--semi-color-border)',
+                  cursor: 'pointer',
+                  color: 'var(--semi-color-text-2)',
+                  font: 'inherit',
+                  fontSize: 13,
+                }}
               >
                 <ArrowUp size={15} />
                 <span>上级目录</span>
@@ -89,7 +120,15 @@ export default function FolderPickerModal({ visible, title, initialPath, drives 
             )}
             {/* Windows 盘符切换：到达盘符根目录时显示 */}
             {pickerParent === null && drives.length > 1 && (
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, padding: '8px 14px', borderBottom: '1px solid var(--semi-color-border)' }}>
+              <div
+                style={{
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  gap: 6,
+                  padding: '8px 14px',
+                  borderBottom: '1px solid var(--semi-color-border)',
+                }}
+              >
                 {drives.map((d) => {
                   const isActive = pickerPath.toUpperCase().startsWith(d.toUpperCase());
                   return (
@@ -107,7 +146,16 @@ export default function FolderPickerModal({ visible, title, initialPath, drives 
               </div>
             )}
             {pickerFolders.length === 0 ? (
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%', color: 'var(--semi-color-text-2)', fontSize: 13 }}>
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  height: '100%',
+                  color: 'var(--semi-color-text-2)',
+                  fontSize: 13,
+                }}
+              >
                 当前目录无子文件夹
               </div>
             ) : (
@@ -116,10 +164,27 @@ export default function FolderPickerModal({ visible, title, initialPath, drives 
                   key={f.path}
                   type="button"
                   onClick={() => void loadPickerDir(f.path)}
-                  style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', padding: '8px 14px', background: 'none', border: 'none', borderBottom: '1px solid var(--semi-color-fill-0)', cursor: 'pointer', color: 'var(--semi-color-text-0)', font: 'inherit', fontSize: 13 }}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 8,
+                    width: '100%',
+                    padding: '8px 14px',
+                    background: 'none',
+                    border: 'none',
+                    borderBottom: '1px solid var(--semi-color-fill-0)',
+                    cursor: 'pointer',
+                    color: 'var(--semi-color-text-0)',
+                    font: 'inherit',
+                    fontSize: 13,
+                  }}
                 >
                   <FileTypeIcon icon={getFolderIcon(f.name, false)} size={16} />
-                  <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textAlign: 'left' }}>{f.name}</span>
+                  <span
+                    style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textAlign: 'left' }}
+                  >
+                    {f.name}
+                  </span>
                 </button>
               ))
             )}

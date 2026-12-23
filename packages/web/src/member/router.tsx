@@ -106,10 +106,22 @@ const publicLayoutRoute = createRoute({
 
 const landingRoute = createRoute({ getParentRoute: () => publicLayoutRoute, path: '/', component: LandingPage });
 const loginRoute = createRoute({ getParentRoute: () => publicLayoutRoute, path: 'login', component: LandingPage });
-const registerRoute = createRoute({ getParentRoute: () => publicLayoutRoute, path: 'register', component: LandingPage });
-const featuresRoute = createRoute({ getParentRoute: () => publicLayoutRoute, path: 'features', component: FeaturesPage });
+const registerRoute = createRoute({
+  getParentRoute: () => publicLayoutRoute,
+  path: 'register',
+  component: LandingPage,
+});
+const featuresRoute = createRoute({
+  getParentRoute: () => publicLayoutRoute,
+  path: 'features',
+  component: FeaturesPage,
+});
 const levelsRoute = createRoute({ getParentRoute: () => publicLayoutRoute, path: 'levels', component: LevelsPage });
-const promotionsRoute = createRoute({ getParentRoute: () => publicLayoutRoute, path: 'promotions', component: PromotionsPage });
+const promotionsRoute = createRoute({
+  getParentRoute: () => publicLayoutRoute,
+  path: 'promotions',
+  component: PromotionsPage,
+});
 const promotionDetailRoute = createRoute({
   getParentRoute: () => publicLayoutRoute,
   path: 'promotions/$id',
@@ -148,19 +160,63 @@ const couponsRoute = createRoute({ getParentRoute: () => memberLayoutRoute, path
 const checkinRoute = createRoute({ getParentRoute: () => memberLayoutRoute, path: 'checkin', component: CheckinPage });
 const levelRoute = createRoute({ getParentRoute: () => memberLayoutRoute, path: 'level', component: LevelPage });
 const renewalRoute = createRoute({ getParentRoute: () => memberLayoutRoute, path: 'renewal', component: RenewalPage });
-const paymentOrdersRoute = createRoute({ getParentRoute: () => memberLayoutRoute, path: 'payment-orders', component: PaymentOrdersPage });
-const notificationsRoute = createRoute({ getParentRoute: () => memberLayoutRoute, path: 'messages', component: NotificationsPage });
+const paymentOrdersRoute = createRoute({
+  getParentRoute: () => memberLayoutRoute,
+  path: 'payment-orders',
+  component: PaymentOrdersPage,
+});
+const notificationsRoute = createRoute({
+  getParentRoute: () => memberLayoutRoute,
+  path: 'messages',
+  component: NotificationsPage,
+});
 const inviteRoute = createRoute({ getParentRoute: () => memberLayoutRoute, path: 'invite', component: InvitePage });
-const contributionsRoute = createRoute({ getParentRoute: () => memberLayoutRoute, path: 'contributions', component: ContributionsPage });
-const contributionEditRoute = createRoute({ getParentRoute: () => memberLayoutRoute, path: 'contributions/edit', component: ContributionEditPage });
-const favoritesRoute = createRoute({ getParentRoute: () => memberLayoutRoute, path: 'favorites', component: FavoritesPage });
-const subscriptionsRoute = createRoute({ getParentRoute: () => memberLayoutRoute, path: 'subscriptions', component: SubscriptionsPage });
-const myCommentsRoute = createRoute({ getParentRoute: () => memberLayoutRoute, path: 'my-comments', component: MyCommentsPage });
-const viewHistoryRoute = createRoute({ getParentRoute: () => memberLayoutRoute, path: 'view-history', component: ViewHistoryPage });
+const contributionsRoute = createRoute({
+  getParentRoute: () => memberLayoutRoute,
+  path: 'contributions',
+  component: ContributionsPage,
+});
+const contributionEditRoute = createRoute({
+  getParentRoute: () => memberLayoutRoute,
+  path: 'contributions/edit',
+  component: ContributionEditPage,
+});
+const favoritesRoute = createRoute({
+  getParentRoute: () => memberLayoutRoute,
+  path: 'favorites',
+  component: FavoritesPage,
+});
+const subscriptionsRoute = createRoute({
+  getParentRoute: () => memberLayoutRoute,
+  path: 'subscriptions',
+  component: SubscriptionsPage,
+});
+const myCommentsRoute = createRoute({
+  getParentRoute: () => memberLayoutRoute,
+  path: 'my-comments',
+  component: MyCommentsPage,
+});
+const viewHistoryRoute = createRoute({
+  getParentRoute: () => memberLayoutRoute,
+  path: 'view-history',
+  component: ViewHistoryPage,
+});
 const profileRoute = createRoute({ getParentRoute: () => memberLayoutRoute, path: 'profile', component: ProfilePage });
-const editProfileRoute = createRoute({ getParentRoute: () => memberLayoutRoute, path: 'profile/edit', component: EditProfilePage });
-const changePasswordRoute = createRoute({ getParentRoute: () => memberLayoutRoute, path: 'profile/password', component: ChangePasswordPage });
-const loginHistoryRoute = createRoute({ getParentRoute: () => memberLayoutRoute, path: 'login-history', component: LoginHistoryPage });
+const editProfileRoute = createRoute({
+  getParentRoute: () => memberLayoutRoute,
+  path: 'profile/edit',
+  component: EditProfilePage,
+});
+const changePasswordRoute = createRoute({
+  getParentRoute: () => memberLayoutRoute,
+  path: 'profile/password',
+  component: ChangePasswordPage,
+});
+const loginHistoryRoute = createRoute({
+  getParentRoute: () => memberLayoutRoute,
+  path: 'login-history',
+  component: LoginHistoryPage,
+});
 
 const catchAllRoute = createRoute({ getParentRoute: () => rootRoute, path: '$', component: CatchAllRedirect });
 
@@ -219,7 +275,10 @@ export function useMemberRouterInstance() {
 
 export function useMemberNavigate() {
   const router = useMemberRouterInstance();
-  return useCallback((to: string, options?: { replace?: boolean }) => {
-    void router.navigate({ href: to, replace: options?.replace }).catch(() => {});
-  }, [router]);
+  return useCallback(
+    (to: string, options?: { replace?: boolean }) => {
+      void router.navigate({ href: to, replace: options?.replace }).catch(() => {});
+    },
+    [router],
+  );
 }

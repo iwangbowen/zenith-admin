@@ -18,18 +18,28 @@ describe('connector channel configuration round trips', () => {
     fields.emailTo = ' finance@example.com ';
     fields.emailSubject = ' 采购完成 ';
     expect(workflowConnectorConfigFromFields('email', fields, { Authorization: 'unused' })).toEqual({
-      to: 'finance@example.com', subject: '采购完成',
+      to: 'finance@example.com',
+      subject: '采购完成',
     });
   });
 
   it('retains HTTP request configuration and leaves the source object unchanged', () => {
     const config = {
-      baseUrl: 'https://erp.example.com/api', method: 'POST', authType: 'apiKey',
-      apiKeyHeader: 'X-ERP-Key', contentType: 'form',
+      baseUrl: 'https://erp.example.com/api',
+      method: 'POST',
+      authType: 'apiKey',
+      apiKeyHeader: 'X-ERP-Key',
+      contentType: 'form',
     };
     const before = structuredClone(config);
-    expect(workflowConnectorConfigFromFields('http', workflowConnectorConfigFields(config), { 'X-Env': 'test' }, { version: 'v1' }))
-      .toEqual({ ...config, headers: { 'X-Env': 'test' }, query: { version: 'v1' } });
+    expect(
+      workflowConnectorConfigFromFields(
+        'http',
+        workflowConnectorConfigFields(config),
+        { 'X-Env': 'test' },
+        { version: 'v1' },
+      ),
+    ).toEqual({ ...config, headers: { 'X-Env': 'test' }, query: { version: 'v1' } });
     expect(config).toEqual(before);
   });
 });

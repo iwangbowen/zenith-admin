@@ -37,8 +37,20 @@ export interface MultipartUploadPart {
 /** 各对象存储原生 multipart 的统一抽象；返回 null 的 provider 走本地暂存合并路径 */
 export interface MultipartDriver {
   init(config: FileStorageConfigRow, objectKey: string, metadata: UploadObjectMetadata): Promise<string>;
-  uploadPart(config: FileStorageConfigRow, objectKey: string, uploadId: string, partNumber: number, body: Buffer): Promise<string>;
-  complete(config: FileStorageConfigRow, objectKey: string, uploadId: string, parts: MultipartUploadPart[], metadata: UploadObjectMetadata): Promise<void>;
+  uploadPart(
+    config: FileStorageConfigRow,
+    objectKey: string,
+    uploadId: string,
+    partNumber: number,
+    body: Buffer,
+  ): Promise<string>;
+  complete(
+    config: FileStorageConfigRow,
+    objectKey: string,
+    uploadId: string,
+    parts: MultipartUploadPart[],
+    metadata: UploadObjectMetadata,
+  ): Promise<void>;
   abort(config: FileStorageConfigRow, objectKey: string, uploadId: string): Promise<void>;
 }
 
@@ -53,48 +65,56 @@ const s3MultipartDriver: MultipartDriver = {
     const client = createS3Client(config);
     const objectAcl = resolveObjectAcl(config);
     const { CreateMultipartUploadCommand } = loadS3();
-    const res = await client.send(new CreateMultipartUploadCommand({
-      Bucket: config.s3Bucket!,
-      Key: objectKey,
-      ...(mimeType ? { ContentType: mimeType } : {}),
-      ...(disposition ? { ContentDisposition: disposition } : {}),
-      ...(objectAcl ? { ACL: objectAcl } : {}),
-    }));
+    const res = await client.send(
+      new CreateMultipartUploadCommand({
+        Bucket: config.s3Bucket!,
+        Key: objectKey,
+        ...(mimeType ? { ContentType: mimeType } : {}),
+        ...(disposition ? { ContentDisposition: disposition } : {}),
+        ...(objectAcl ? { ACL: objectAcl } : {}),
+      }),
+    );
     if (!res.UploadId) throw new Error('S3 初始化分片上传失败：未返回 UploadId');
     return res.UploadId;
   },
   async uploadPart(config, objectKey, uploadId, partNumber, body) {
     const client = createS3Client(config);
     const { UploadPartCommand } = loadS3();
-    const res = await client.send(new UploadPartCommand({
-      Bucket: config.s3Bucket!,
-      Key: objectKey,
-      UploadId: uploadId,
-      PartNumber: partNumber,
-      Body: body,
-      ContentLength: body.length,
-    }));
+    const res = await client.send(
+      new UploadPartCommand({
+        Bucket: config.s3Bucket!,
+        Key: objectKey,
+        UploadId: uploadId,
+        PartNumber: partNumber,
+        Body: body,
+        ContentLength: body.length,
+      }),
+    );
     if (!res.ETag) throw new Error('S3 分片上传失败：未返回 ETag');
     return res.ETag;
   },
   async complete(config, objectKey, uploadId, parts) {
     const client = createS3Client(config);
     const { CompleteMultipartUploadCommand } = loadS3();
-    await client.send(new CompleteMultipartUploadCommand({
-      Bucket: config.s3Bucket!,
-      Key: objectKey,
-      UploadId: uploadId,
-      MultipartUpload: { Parts: sortMultipartParts(parts).map((p) => ({ PartNumber: p.partNumber, ETag: p.etag })) },
-    }));
+    await client.send(
+      new CompleteMultipartUploadCommand({
+        Bucket: config.s3Bucket!,
+        Key: objectKey,
+        UploadId: uploadId,
+        MultipartUpload: { Parts: sortMultipartParts(parts).map((p) => ({ PartNumber: p.partNumber, ETag: p.etag })) },
+      }),
+    );
   },
   async abort(config, objectKey, uploadId) {
     const client = createS3Client(config);
     const { AbortMultipartUploadCommand } = loadS3();
-    await client.send(new AbortMultipartUploadCommand({
-      Bucket: config.s3Bucket!,
-      Key: objectKey,
-      UploadId: uploadId,
-    }));
+    await client.send(
+      new AbortMultipartUploadCommand({
+        Bucket: config.s3Bucket!,
+        Key: objectKey,
+        UploadId: uploadId,
+      }),
+    );
   },
 };
 
@@ -198,44 +218,56 @@ const obsMultipartDriver: MultipartDriver = {
     const disposition = uploadContentDisposition(metadata);
     const obs = createObsClient(config) as ObsMultipartClient;
     const objectAcl = resolveObjectAcl(config);
-    const result = assertObsOk(await obs.initiateMultipartUpload({
-      Bucket: config.obsBucket!,
-      Key: objectKey,
-      ...(mimeType ? { ContentType: mimeType } : {}),
-      ...(disposition ? { ContentDisposition: disposition } : {}),
-      ...(objectAcl ? { ACL: objectAcl } : {}),
-    }), '初始化分片上传');
+    const result = assertObsOk(
+      await obs.initiateMultipartUpload({
+        Bucket: config.obsBucket!,
+        Key: objectKey,
+        ...(mimeType ? { ContentType: mimeType } : {}),
+        ...(disposition ? { ContentDisposition: disposition } : {}),
+        ...(objectAcl ? { ACL: objectAcl } : {}),
+      }),
+      '初始化分片上传',
+    );
     if (!result.UploadId) throw new Error('OBS 初始化分片上传失败：未返回 UploadId');
     return result.UploadId;
   },
   async uploadPart(config, objectKey, uploadId, partNumber, body) {
     const obs = createObsClient(config) as ObsMultipartClient;
-    const result = assertObsOk(await obs.uploadPart({
-      Bucket: config.obsBucket!,
-      Key: objectKey,
-      UploadId: uploadId,
-      PartNumber: partNumber,
-      Body: body,
-    }), '上传分片');
+    const result = assertObsOk(
+      await obs.uploadPart({
+        Bucket: config.obsBucket!,
+        Key: objectKey,
+        UploadId: uploadId,
+        PartNumber: partNumber,
+        Body: body,
+      }),
+      '上传分片',
+    );
     if (!result.ETag) throw new Error('OBS 分片上传失败：未返回 ETag');
     return result.ETag;
   },
   async complete(config, objectKey, uploadId, parts) {
     const obs = createObsClient(config) as ObsMultipartClient;
-    assertObsOk(await obs.completeMultipartUpload({
-      Bucket: config.obsBucket!,
-      Key: objectKey,
-      UploadId: uploadId,
-      Parts: sortMultipartParts(parts).map((p) => ({ PartNumber: p.partNumber, ETag: p.etag })),
-    }), '完成分片上传');
+    assertObsOk(
+      await obs.completeMultipartUpload({
+        Bucket: config.obsBucket!,
+        Key: objectKey,
+        UploadId: uploadId,
+        Parts: sortMultipartParts(parts).map((p) => ({ PartNumber: p.partNumber, ETag: p.etag })),
+      }),
+      '完成分片上传',
+    );
   },
   async abort(config, objectKey, uploadId) {
     const obs = createObsClient(config) as ObsMultipartClient;
-    assertObsOk(await obs.abortMultipartUpload({
-      Bucket: config.obsBucket!,
-      Key: objectKey,
-      UploadId: uploadId,
-    }), '中止分片上传');
+    assertObsOk(
+      await obs.abortMultipartUpload({
+        Bucket: config.obsBucket!,
+        Key: objectKey,
+        UploadId: uploadId,
+      }),
+      '中止分片上传',
+    );
   },
 };
 
@@ -243,37 +275,55 @@ async function kodoMultipartContext(config: FileStorageConfigRow, objectKey: str
   const { mac, conf } = createKodoUploader(config);
   const qiniu = loadQiniu();
   const token = new qiniu.rs.PutPolicy({ scope: `${config.kodoBucket!}:${objectKey}`, expires: 3600 }).uploadToken(mac);
-  const getZoneInfo = (qiniu.zone as unknown as { getZoneInfo: (
-    accessKey: string,
-    bucket: string,
-    callback: (err: Error | null, result: QiniuTypes.conf.Zone) => void,
-  ) => void }).getZoneInfo;
+  const getZoneInfo = (
+    qiniu.zone as unknown as {
+      getZoneInfo: (
+        accessKey: string,
+        bucket: string,
+        callback: (err: Error | null, result: QiniuTypes.conf.Zone) => void,
+      ) => void;
+    }
+  ).getZoneInfo;
   const zoneKey = `${config.kodoAccessKey}:${config.kodoBucket}`;
   let zonePromise = kodoZones.get(zoneKey);
   if (!zonePromise && !conf.zone) {
     zonePromise = new Promise<QiniuTypes.conf.Zone>((resolve, reject) => {
-      getZoneInfo(config.kodoAccessKey!, config.kodoBucket!, (err, result) => err ? reject(err) : resolve(result));
+      getZoneInfo(config.kodoAccessKey!, config.kodoBucket!, (err, result) => (err ? reject(err) : resolve(result)));
     });
     kodoZones.set(zoneKey, zonePromise);
     void zonePromise.catch(() => kodoZones.delete(zoneKey));
   }
-  const zone = conf.zone ?? await zonePromise!;
+  const zone = conf.zone ?? (await zonePromise!);
   const host = zone.srcUpHosts[0];
   if (!host) throw new Error('七牛云未返回上传域名');
   const base = `https://${host}/buckets/${encodeURIComponent(config.kodoBucket!)}/objects/${Buffer.from(objectKey).toString('base64url')}/uploads`;
   return { token, base };
 }
 
-async function kodoMultipartRequest<T>(url: string, token: string, method: 'POST' | 'PUT' | 'DELETE', body?: unknown): Promise<T> {
-  const options = { headers: { Authorization: `UpToken ${token}`, 'Content-Type': Buffer.isBuffer(body) ? 'application/octet-stream' : 'application/json',
-    ...(Buffer.isBuffer(body) ? { 'Content-MD5': createHash('md5').update(body).digest('base64') } : {}) },
-    httpLog: { logRequestBody: false, logResponseBody: false } };
-  const postBody = typeof body === 'string' || Buffer.isBuffer(body)
-    ? body as unknown as BodyInit
-    : body as Record<string, unknown> | undefined;
-  const response = method === 'POST' ? await httpPost(url, postBody, options)
-    : method === 'PUT' ? await httpPut(url, body as unknown as BodyInit, options)
-      : await httpDelete(url, options);
+async function kodoMultipartRequest<T>(
+  url: string,
+  token: string,
+  method: 'POST' | 'PUT' | 'DELETE',
+  body?: unknown,
+): Promise<T> {
+  const options = {
+    headers: {
+      Authorization: `UpToken ${token}`,
+      'Content-Type': Buffer.isBuffer(body) ? 'application/octet-stream' : 'application/json',
+      ...(Buffer.isBuffer(body) ? { 'Content-MD5': createHash('md5').update(body).digest('base64') } : {}),
+    },
+    httpLog: { logRequestBody: false, logResponseBody: false },
+  };
+  const postBody =
+    typeof body === 'string' || Buffer.isBuffer(body)
+      ? (body as unknown as BodyInit)
+      : (body as Record<string, unknown> | undefined);
+  const response =
+    method === 'POST'
+      ? await httpPost(url, postBody, options)
+      : method === 'PUT'
+        ? await httpPut(url, body as unknown as BodyInit, options)
+        : await httpDelete(url, options);
   if (!response.ok) throw new Error(`七牛云分片请求失败：HTTP ${response.status}`);
   if (response.status === 204) return undefined as T;
   return response.json<T>();
@@ -288,7 +338,12 @@ const kodoMultipartDriver: MultipartDriver = {
   },
   async uploadPart(config, objectKey, uploadId, partNumber, body) {
     const { base, token } = await kodoMultipartContext(config, objectKey);
-    const result = await kodoMultipartRequest<{ etag?: string }>(`${base}/${encodeURIComponent(uploadId)}/${partNumber}`, token, 'PUT', body);
+    const result = await kodoMultipartRequest<{ etag?: string }>(
+      `${base}/${encodeURIComponent(uploadId)}/${partNumber}`,
+      token,
+      'PUT',
+      body,
+    );
     if (!result.etag) throw new Error('七牛云分片上传未返回 ETag');
     return result.etag;
   },
@@ -307,11 +362,20 @@ const kodoMultipartDriver: MultipartDriver = {
 };
 
 /** 七牛云按对象签发上传凭证，分片 API 返回的 ETag 在响应 JSON 中。 */
-export async function createKodoDirectPartTarget(config: FileStorageConfigRow, objectKey: string, uploadId: string, partNumber: number, expirySeconds: number): Promise<DirectUploadTarget> {
+export async function createKodoDirectPartTarget(
+  config: FileStorageConfigRow,
+  objectKey: string,
+  uploadId: string,
+  partNumber: number,
+  expirySeconds: number,
+): Promise<DirectUploadTarget> {
   const { base, token } = await kodoMultipartContext(config, objectKey);
-  return { url: `${base}/${encodeURIComponent(uploadId)}/${partNumber}`, method: 'PUT',
+  return {
+    url: `${base}/${encodeURIComponent(uploadId)}/${partNumber}`,
+    method: 'PUT',
     headers: { Authorization: `UpToken ${token}`, 'Content-Type': 'application/octet-stream' },
-    expiresAt: new Date(Date.now() + Math.min(expirySeconds, 3600) * 1000) };
+    expiresAt: new Date(Date.now() + Math.min(expirySeconds, 3600) * 1000),
+  };
 }
 
 const azureMultipartDriver: MultipartDriver = {
@@ -328,10 +392,12 @@ const azureMultipartDriver: MultipartDriver = {
     const containerClient = createAzureBlobClient(config);
     await containerClient.getBlockBlobClient(objectKey).commitBlockList(
       sortMultipartParts(parts).map((p) => p.etag),
-      { blobHTTPHeaders: {
-        blobContentType: metadata.mimeType ?? 'application/octet-stream',
-        blobContentDisposition: uploadContentDisposition(metadata),
-      } },
+      {
+        blobHTTPHeaders: {
+          blobContentType: metadata.mimeType ?? 'application/octet-stream',
+          blobContentDisposition: uploadContentDisposition(metadata),
+        },
+      },
     );
   },
   async abort() {

@@ -9,13 +9,26 @@ import type { QueryOutputOf } from '@zenith/shared/core';
 import { HTTPException } from 'hono/http-exception';
 import { and, count, desc, eq, exists, inArray, sql, type SQL } from 'drizzle-orm';
 import { alias as aliasedTable } from 'drizzle-orm/pg-core';
-import type { CreateIotDeviceInput, CreateIotProductInput, UpdateIotDeviceInput, UpdateIotProductInput } from '@zenith/shared/iot';
+import type {
+  CreateIotDeviceInput,
+  CreateIotProductInput,
+  UpdateIotDeviceInput,
+  UpdateIotProductInput,
+} from '@zenith/shared/iot';
 import { db } from '../../db';
 import type { DbExecutor } from '../../db/types';
 import {
-  iotDeviceGroupMembers, iotDeviceGroups, iotDevices, iotDeviceState, iotProductEvents,
-  iotProductProperties, iotProducts, iotProductServices,
-  type IotDeviceRow, type IotDeviceStateRow, type IotProductRow,
+  iotDeviceGroupMembers,
+  iotDeviceGroups,
+  iotDevices,
+  iotDeviceState,
+  iotProductEvents,
+  iotProductProperties,
+  iotProducts,
+  iotProductServices,
+  type IotDeviceRow,
+  type IotDeviceStateRow,
+  type IotProductRow,
 } from '../../db/schema';
 import { requireFirstRow, requireRow } from '../../lib/db-assert';
 import { buildListResult } from '../../lib/list-query';
@@ -23,7 +36,13 @@ import { buildWhere, dateRangeConditions, keywordCondition, withPagination } fro
 import { rethrowPgUniqueViolation } from '../../lib/db-errors';
 import { currentUser } from '../../lib/context';
 import { exactTenantCondition, tenantCondition, getCreateTenantId } from '../../lib/tenant';
-import { clearOnlineKeys, generateDeviceSecret, generateDeviceSn, getOnlineMap, invalidateIotDeviceAuthCache } from './iot-access.service';
+import {
+  clearOnlineKeys,
+  generateDeviceSecret,
+  generateDeviceSn,
+  getOnlineMap,
+  invalidateIotDeviceAuthCache,
+} from './iot-access.service';
 import { recordIotLifecycleEvent } from './iot-events.service';
 import { invalidateThingModelCache } from './iot-model.service';
 import { ensureIotTopologyValid } from './iot-topology.service';
@@ -32,8 +51,7 @@ import { pickEntity } from '../../lib/entity-map';
 /** 批量读取影子（设备列表快照列） */
 async function loadIotStates(deviceIds: number[]): Promise<Map<number, IotDeviceStateRow>> {
   if (deviceIds.length === 0) return new Map();
-  const rows = await db.select().from(iotDeviceState)
-    .where(inArray(iotDeviceState.deviceId, deviceIds));
+  const rows = await db.select().from(iotDeviceState).where(inArray(iotDeviceState.deviceId, deviceIds));
   return new Map(rows.map((r) => [r.deviceId, r]));
 }
 
@@ -62,7 +80,10 @@ function buildProductWhere(q: ListIotProductsFilter & { id?: number }): SQL | un
   );
 }
 
-async function loadCountMap(table: typeof iotDevices | typeof iotProductProperties | typeof iotProductServices | typeof iotProductEvents, productIds: number[]): Promise<Map<number, number>> {
+async function loadCountMap(
+  table: typeof iotDevices | typeof iotProductProperties | typeof iotProductServices | typeof iotProductEvents,
+  productIds: number[],
+): Promise<Map<number, number>> {
   if (productIds.length === 0) return new Map();
   const rows = await db
     .select({ productId: table.productId, cnt: count() })
@@ -81,7 +102,12 @@ export async function listIotProducts(q: QueryOutputOf<typeof iotProductContract
     count: () => db.$count(iotProducts, where),
     rows: async () => {
       const rows = await withPagination(
-        db.select().from(iotProducts).where(where).orderBy(...listOrderBy(q.sortBy ? iotProducts[q.sortBy] : undefined, q.sortOrder, [desc(iotProducts.id)])).$dynamic(),
+        db
+          .select()
+          .from(iotProducts)
+          .where(where)
+          .orderBy(...listOrderBy(q.sortBy ? iotProducts[q.sortBy] : undefined, q.sortOrder, [desc(iotProducts.id)]))
+          .$dynamic(),
         page,
         pageSize,
       );
@@ -92,19 +118,23 @@ export async function listIotProducts(q: QueryOutputOf<typeof iotProductContract
         loadCountMap(iotProductServices, ids),
         loadCountMap(iotProductEvents, ids),
       ]);
-      return rows.map((r) => mapIotProduct(r, {
-        deviceCount: deviceCounts.get(r.id) ?? 0,
-        propertyCount: propCounts.get(r.id) ?? 0,
-        serviceCount: svcCounts.get(r.id) ?? 0,
-        eventCount: evtCounts.get(r.id) ?? 0,
-      }));
+      return rows.map((r) =>
+        mapIotProduct(r, {
+          deviceCount: deviceCounts.get(r.id) ?? 0,
+          propertyCount: propCounts.get(r.id) ?? 0,
+          serviceCount: svcCounts.get(r.id) ?? 0,
+          eventCount: evtCounts.get(r.id) ?? 0,
+        }),
+      );
     },
   });
 }
 
 /** 下拉源：与列表共用访问边界（仅启用产品） */
 export async function listAllIotProducts() {
-  const rows = await db.select().from(iotProducts)
+  const rows = await db
+    .select()
+    .from(iotProducts)
     .where(buildProductWhere({ status: 'enabled' }))
     .orderBy(desc(iotProducts.id));
   return rows.map((r) => mapIotProduct(r));
@@ -131,23 +161,30 @@ export async function getIotProduct(id: number) {
 }
 
 export async function createIotProduct(data: CreateIotProductInput) {
-  const [row] = await db.insert(iotProducts).values({
-    name: data.name,
-    description: data.description ?? null,
-    validationMode: data.validationMode,
-    status: data.status,
-    tenantId: getCreateTenantId(currentUser()),
-  }).returning();
+  const [row] = await db
+    .insert(iotProducts)
+    .values({
+      name: data.name,
+      description: data.description ?? null,
+      validationMode: data.validationMode,
+      status: data.status,
+      tenantId: getCreateTenantId(currentUser()),
+    })
+    .returning();
   return mapIotProduct(row);
 }
 
 export async function updateIotProduct(id: number, data: UpdateIotProductInput) {
-  const [row] = await db.update(iotProducts).set({
-    ...(data.name !== undefined ? { name: data.name } : {}),
-    ...(data.description !== undefined ? { description: data.description } : {}),
-    ...(data.validationMode !== undefined ? { validationMode: data.validationMode } : {}),
-    ...(data.status !== undefined ? { status: data.status } : {}),
-  }).where(buildProductWhere({ id })).returning();
+  const [row] = await db
+    .update(iotProducts)
+    .set({
+      ...(data.name !== undefined ? { name: data.name } : {}),
+      ...(data.description !== undefined ? { description: data.description } : {}),
+      ...(data.validationMode !== undefined ? { validationMode: data.validationMode } : {}),
+      ...(data.status !== undefined ? { status: data.status } : {}),
+    })
+    .where(buildProductWhere({ id }))
+    .returning();
   const updated = requireRow(row, '产品不存在');
   // 校验模式随物模型缓存，改动后立即对接入热路径生效
   if (data.validationMode !== undefined) invalidateThingModelCache(id);
@@ -197,8 +234,14 @@ function buildDeviceWhere(q: ListIotDevicesFilter & { id?: number }): SQL | unde
     q.nodeType ? eq(iotDevices.nodeType, q.nodeType) : undefined,
     q.gatewayId ? eq(iotDevices.gatewayId, q.gatewayId) : undefined,
     q.groupId
-      ? exists(db.select({ one: iotDeviceGroupMembers.deviceId }).from(iotDeviceGroupMembers)
-        .where(and(eq(iotDeviceGroupMembers.deviceId, iotDevices.id), eq(iotDeviceGroupMembers.groupId, q.groupId))))
+      ? exists(
+          db
+            .select({ one: iotDeviceGroupMembers.deviceId })
+            .from(iotDeviceGroupMembers)
+            .where(
+              and(eq(iotDeviceGroupMembers.deviceId, iotDevices.id), eq(iotDeviceGroupMembers.groupId, q.groupId)),
+            ),
+        )
       : undefined,
     ...dateRangeConditions(iotDevices.createdAt, q.startTime, q.endTime),
     tenantCondition(iotDevices, currentUser()),
@@ -214,11 +257,12 @@ export function buildIotDeviceExportWhere(q: ListIotDevicesFilter): SQL | undefi
 async function loadGroupMap(deviceIds: number[]): Promise<Map<number, { ids: number[]; names: string[] }>> {
   const map = new Map<number, { ids: number[]; names: string[] }>();
   if (deviceIds.length === 0) return map;
-  const rows = await db.select({
-    deviceId: iotDeviceGroupMembers.deviceId,
-    groupId: iotDeviceGroupMembers.groupId,
-    groupName: iotDeviceGroups.name,
-  })
+  const rows = await db
+    .select({
+      deviceId: iotDeviceGroupMembers.deviceId,
+      groupId: iotDeviceGroupMembers.groupId,
+      groupName: iotDeviceGroups.name,
+    })
     .from(iotDeviceGroupMembers)
     .innerJoin(iotDeviceGroups, eq(iotDeviceGroupMembers.groupId, iotDeviceGroups.id))
     .where(inArray(iotDeviceGroupMembers.deviceId, deviceIds));
@@ -241,7 +285,8 @@ export async function listIotDevices(q: QueryOutputOf<typeof iotDeviceContract.l
     count: () => db.$count(iotDevices, where),
     rows: async () => {
       const rows = await withPagination(
-        db.select({ device: iotDevices, productName: iotProducts.name, gatewayName: gatewayAlias.name })
+        db
+          .select({ device: iotDevices, productName: iotProducts.name, gatewayName: gatewayAlias.name })
           .from(iotDevices)
           .leftJoin(iotProducts, eq(iotDevices.productId, iotProducts.id))
           .leftJoin(gatewayAlias, eq(iotDevices.gatewayId, gatewayAlias.id))
@@ -258,20 +303,25 @@ export async function listIotDevices(q: QueryOutputOf<typeof iotDeviceContract.l
         loadIotStates(ids),
         loadGroupMap(ids),
         gatewayIds.length > 0
-          ? db.select({ gatewayId: iotDevices.gatewayId, cnt: count() }).from(iotDevices)
-            .where(inArray(iotDevices.gatewayId, gatewayIds)).groupBy(iotDevices.gatewayId)
+          ? db
+              .select({ gatewayId: iotDevices.gatewayId, cnt: count() })
+              .from(iotDevices)
+              .where(inArray(iotDevices.gatewayId, gatewayIds))
+              .groupBy(iotDevices.gatewayId)
           : Promise.resolve([]),
       ]);
       const subCountMap = new Map(subCountRows.map((r) => [r.gatewayId, Number(r.cnt)]));
-      return rows.map((r) => mapIotDevice(r.device, {
-        productName: r.productName,
-        gatewayName: r.gatewayName,
-        subDeviceCount: subCountMap.get(r.device.id) ?? 0,
-        online: onlineMap.get(r.device.id) ?? false,
-        state: stateMap.get(r.device.id) ?? null,
-        groupIds: groupMap.get(r.device.id)?.ids ?? [],
-        groupNames: groupMap.get(r.device.id)?.names ?? [],
-      }));
+      return rows.map((r) =>
+        mapIotDevice(r.device, {
+          productName: r.productName,
+          gatewayName: r.gatewayName,
+          subDeviceCount: subCountMap.get(r.device.id) ?? 0,
+          online: onlineMap.get(r.device.id) ?? false,
+          state: stateMap.get(r.device.id) ?? null,
+          groupIds: groupMap.get(r.device.id)?.ids ?? [],
+          groupNames: groupMap.get(r.device.id)?.names ?? [],
+        }),
+      );
     },
   });
 }
@@ -282,14 +332,22 @@ export async function ensureIotDeviceExists(id: number): Promise<IotDeviceRow> {
 
 export async function getIotDevice(id: number) {
   const device = await ensureIotDeviceExists(id);
-  const [product] = await db.select({ name: iotProducts.name })
-    .from(iotProducts).where(eq(iotProducts.id, device.productId)).limit(1);
+  const [product] = await db
+    .select({ name: iotProducts.name })
+    .from(iotProducts)
+    .where(eq(iotProducts.id, device.productId))
+    .limit(1);
   const [onlineMap, stateMap, groupMap, gatewayRow, subDeviceCount] = await Promise.all([
     getOnlineMap([device.id]),
     loadIotStates([device.id]),
     loadGroupMap([device.id]),
     device.gatewayId
-      ? db.select({ name: iotDevices.name }).from(iotDevices).where(eq(iotDevices.id, device.gatewayId)).limit(1).then((r) => r[0])
+      ? db
+          .select({ name: iotDevices.name })
+          .from(iotDevices)
+          .where(eq(iotDevices.id, device.gatewayId))
+          .limit(1)
+          .then((r) => r[0])
       : Promise.resolve(undefined),
     device.nodeType === 'gateway' ? db.$count(iotDevices, eq(iotDevices.gatewayId, device.id)) : Promise.resolve(0),
   ]);
@@ -305,7 +363,11 @@ export async function getIotDevice(id: number) {
 }
 
 /** 在设备写入事务内校验分组归属并替换关联。 */
-async function setDeviceGroups(executor: DbExecutor, device: Pick<IotDeviceRow, 'id' | 'tenantId'>, groupIds: number[]): Promise<void> {
+async function setDeviceGroups(
+  executor: DbExecutor,
+  device: Pick<IotDeviceRow, 'id' | 'tenantId'>,
+  groupIds: number[],
+): Promise<void> {
   const ids = [...new Set(groupIds)];
   await ensureGroupsExist(executor, ids, device.tenantId);
   const deviceId = device.id;
@@ -317,7 +379,9 @@ async function setDeviceGroups(executor: DbExecutor, device: Pick<IotDeviceRow, 
 
 async function ensureGroupsExist(executor: DbExecutor, groupIds: number[], tenantId: number | null): Promise<void> {
   if (groupIds.length === 0) return;
-  const rows = await executor.select({ id: iotDeviceGroups.id }).from(iotDeviceGroups)
+  const rows = await executor
+    .select({ id: iotDeviceGroups.id })
+    .from(iotDeviceGroups)
     .where(and(inArray(iotDeviceGroups.id, groupIds), exactTenantCondition(iotDeviceGroups.tenantId, tenantId)));
   if (rows.length !== groupIds.length) throw new HTTPException(400, { message: '存在无效或不属于设备租户的分组' });
 }
@@ -330,21 +394,24 @@ export async function createIotDevice(data: CreateIotDeviceInput) {
   const sn = data.sn ?? generateDeviceSn();
   try {
     const row = await db.transaction(async (tx) => {
-      const [created] = await tx.insert(iotDevices).values({
-        sn,
-        secret: generateDeviceSecret(),
-        productId: data.productId,
-        name: data.name,
-        status: data.status,
-        nodeType: data.nodeType,
-        gatewayId: data.nodeType === 'sub' ? (data.gatewayId ?? null) : null,
-        latitude: data.latitude ?? null,
-        longitude: data.longitude ?? null,
-        address: data.address ?? null,
-        firmwareVersion: data.firmwareVersion ?? null,
-        remark: data.remark ?? null,
-        tenantId,
-      }).returning();
+      const [created] = await tx
+        .insert(iotDevices)
+        .values({
+          sn,
+          secret: generateDeviceSecret(),
+          productId: data.productId,
+          name: data.name,
+          status: data.status,
+          nodeType: data.nodeType,
+          gatewayId: data.nodeType === 'sub' ? (data.gatewayId ?? null) : null,
+          latitude: data.latitude ?? null,
+          longitude: data.longitude ?? null,
+          address: data.address ?? null,
+          firmwareVersion: data.firmwareVersion ?? null,
+          remark: data.remark ?? null,
+          tenantId,
+        })
+        .returning();
       await tx.insert(iotDeviceState).values({ deviceId: created.id });
       if (data.groupIds?.length) await setDeviceGroups(tx, created, data.groupIds);
       return created;
@@ -363,30 +430,39 @@ export async function updateIotDevice(id: number, data: UpdateIotDeviceInput) {
     if (product.tenantId !== before.tenantId) throw new HTTPException(400, { message: '产品与设备必须属于同一租户' });
   }
   if (data.nodeType !== undefined || data.gatewayId !== undefined) {
-    await ensureIotTopologyValid({
-      nodeType: data.nodeType ?? before.nodeType,
-      gatewayId: data.gatewayId !== undefined ? data.gatewayId : before.gatewayId,
-    }, before.tenantId, id);
+    await ensureIotTopologyValid(
+      {
+        nodeType: data.nodeType ?? before.nodeType,
+        gatewayId: data.gatewayId !== undefined ? data.gatewayId : before.gatewayId,
+      },
+      before.tenantId,
+      id,
+    );
   }
   const where = buildDeviceWhere({ id });
   const patch = {
-      ...(data.productId !== undefined ? { productId: data.productId } : {}),
-      ...(data.name !== undefined ? { name: data.name } : {}),
-      ...(data.status !== undefined ? { status: data.status } : {}),
-      ...(data.nodeType !== undefined ? {
-        nodeType: data.nodeType,
-        gatewayId: data.nodeType === 'sub' ? (data.gatewayId ?? null) : null,
-      } : (data.gatewayId !== undefined ? { gatewayId: data.gatewayId } : {})),
-      ...(data.latitude !== undefined ? { latitude: data.latitude } : {}),
-      ...(data.longitude !== undefined ? { longitude: data.longitude } : {}),
-      ...(data.address !== undefined ? { address: data.address } : {}),
-      ...(data.firmwareVersion !== undefined ? { firmwareVersion: data.firmwareVersion } : {}),
-      ...(data.remark !== undefined ? { remark: data.remark } : {}),
+    ...(data.productId !== undefined ? { productId: data.productId } : {}),
+    ...(data.name !== undefined ? { name: data.name } : {}),
+    ...(data.status !== undefined ? { status: data.status } : {}),
+    ...(data.nodeType !== undefined
+      ? {
+          nodeType: data.nodeType,
+          gatewayId: data.nodeType === 'sub' ? (data.gatewayId ?? null) : null,
+        }
+      : data.gatewayId !== undefined
+        ? { gatewayId: data.gatewayId }
+        : {}),
+    ...(data.latitude !== undefined ? { latitude: data.latitude } : {}),
+    ...(data.longitude !== undefined ? { longitude: data.longitude } : {}),
+    ...(data.address !== undefined ? { address: data.address } : {}),
+    ...(data.firmwareVersion !== undefined ? { firmwareVersion: data.firmwareVersion } : {}),
+    ...(data.remark !== undefined ? { remark: data.remark } : {}),
   };
   const row = await db.transaction(async (tx) => {
-    const [updated] = Object.keys(patch).length > 0
-      ? await tx.update(iotDevices).set(patch).where(where).returning()
-      : await tx.select().from(iotDevices).where(where).limit(1).for('update');
+    const [updated] =
+      Object.keys(patch).length > 0
+        ? await tx.update(iotDevices).set(patch).where(where).returning()
+        : await tx.select().from(iotDevices).where(where).limit(1).for('update');
     const existing = requireRow(updated, '设备不存在');
     if (data.groupIds !== undefined) await setDeviceGroups(tx, existing, data.groupIds);
     return existing;
@@ -411,7 +487,8 @@ export async function deleteIotDevices(ids: number[]): Promise<number> {
 /** 重置接入密钥：设备需用新 secret 重新签名，旧连接自然失效 */
 export async function resetIotDeviceSecret(id: number) {
   await ensureIotDeviceExists(id);
-  const [row] = await db.update(iotDevices)
+  const [row] = await db
+    .update(iotDevices)
     .set({ secret: generateDeviceSecret() })
     .where(buildDeviceWhere({ id }))
     .returning();

@@ -40,7 +40,10 @@ export class SessionRevokedException extends HTTPException {
  * 两者均为 best-effort——Redis 故障只记 warning、不阻断请求；续期失败按「状态未知」
  * 处理（`touched` 返回 true），避免在故障期间反复懒重注册。
  */
-export async function checkSessionLiveness(jti: string, deps: SessionLivenessDeps): Promise<{ revoked: SessionRevokeReason | null; touched: boolean }> {
+export async function checkSessionLiveness(
+  jti: string,
+  deps: SessionLivenessDeps,
+): Promise<{ revoked: SessionRevokeReason | null; touched: boolean }> {
   const [revoked, touched] = await Promise.all([
     Promise.resolve(deps.revocation(jti)).catch((err) => {
       logger.warn(`${deps.logPrefix} Redis blacklist check failed, allowing request:`, err);
@@ -56,7 +59,10 @@ export async function checkSessionLiveness(jti: string, deps: SessionLivenessDep
 
 /** 会话注册所需的客户端指纹：IP、终端类型 + 浏览器 / OS 展示值。
  * tokenOs 为服务端签发的令牌断言（懒重建时传当前令牌的）：仅在 UA 冻结歧义时兜底，见 resolveRequestClient */
-export function clientFingerprint(c: Context, tokenOs?: string | null): { ip: string; client: SessionClientKind; browser: string; os: string } {
+export function clientFingerprint(
+  c: Context,
+  tokenOs?: string | null,
+): { ip: string; client: SessionClientKind; browser: string; os: string } {
   const { browser, os } = resolveRequestClient(c.req.header('user-agent') ?? '', getPlatformVersion(c), tokenOs);
   return { ip: getClientIp(c), client: getClientKind(c), browser, os };
 }

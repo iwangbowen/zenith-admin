@@ -1,6 +1,13 @@
 import dayjs from 'dayjs';
 import { evalFormula } from './formula';
-import type { WorkflowFieldPermission, WorkflowFieldVisibilityCondition, WorkflowFieldVisibilityRule, WorkflowFieldVisibilityRuleGroup, WorkflowFormField, WorkflowFormFieldCompareRule } from './types';
+import type {
+  WorkflowFieldPermission,
+  WorkflowFieldVisibilityCondition,
+  WorkflowFieldVisibilityRule,
+  WorkflowFieldVisibilityRuleGroup,
+  WorkflowFormField,
+  WorkflowFormFieldCompareRule,
+} from './types';
 
 const toComparableStr = (v: unknown): string => {
   if (v === null || v === undefined) return '';
@@ -15,11 +22,18 @@ export const isWorkflowFormValueEmpty = (v: unknown): boolean =>
   v === undefined || v === null || v === '' || (Array.isArray(v) && v.length === 0);
 
 /** 规则条目是否为嵌套子组 */
-export const isWorkflowRuleGroup = (rule: WorkflowFieldVisibilityRule | null | undefined): rule is WorkflowFieldVisibilityRuleGroup =>
-  !!rule && typeof rule === 'object' && 'logic' in rule && Array.isArray((rule as WorkflowFieldVisibilityRuleGroup).rules);
+export const isWorkflowRuleGroup = (
+  rule: WorkflowFieldVisibilityRule | null | undefined,
+): rule is WorkflowFieldVisibilityRuleGroup =>
+  !!rule &&
+  typeof rule === 'object' &&
+  'logic' in rule &&
+  Array.isArray((rule as WorkflowFieldVisibilityRuleGroup).rules);
 
 /** 展平规则组内的全部叶子条件（含嵌套子组），供依赖分析/校验/重命名复用 */
-export function collectWorkflowRuleConditions(group: WorkflowFieldVisibilityRuleGroup | null | undefined): WorkflowFieldVisibilityCondition[] {
+export function collectWorkflowRuleConditions(
+  group: WorkflowFieldVisibilityRuleGroup | null | undefined,
+): WorkflowFieldVisibilityCondition[] {
   if (!group?.rules) return [];
   const out: WorkflowFieldVisibilityCondition[] = [];
   for (const rule of group.rules) {
@@ -30,41 +44,58 @@ export function collectWorkflowRuleConditions(group: WorkflowFieldVisibilityRule
 }
 
 /** 单条显隐/必填条件求值 */
-export function evalWorkflowFieldCondition(cond: WorkflowFieldVisibilityCondition, values: Record<string, unknown>): boolean {
+export function evalWorkflowFieldCondition(
+  cond: WorkflowFieldVisibilityCondition,
+  values: Record<string, unknown>,
+): boolean {
   if (!cond?.field) return true;
   const left = values[cond.field];
   const right = cond.value;
   switch (cond.operator) {
-    case 'eq': return left === right || toComparableStr(left) === toComparableStr(right);
-    case 'neq': return left !== right && toComparableStr(left) !== toComparableStr(right);
+    case 'eq':
+      return left === right || toComparableStr(left) === toComparableStr(right);
+    case 'neq':
+      return left !== right && toComparableStr(left) !== toComparableStr(right);
     case 'in': {
       const arr = Array.isArray(right)
         ? right
-        : (typeof right === 'string' ? right.split(',').map(s => s.trim()).filter(Boolean) : []);
+        : typeof right === 'string'
+          ? right
+              .split(',')
+              .map((s) => s.trim())
+              .filter(Boolean)
+          : [];
       return arr.map(toComparableStr).includes(toComparableStr(left));
     }
-    case 'contains': return Array.isArray(left) && left.map(toComparableStr).includes(toComparableStr(right));
-    case 'gt': return Number(left) > Number(right);
-    case 'lt': return Number(left) < Number(right);
-    case 'gte': return Number(left) >= Number(right);
-    case 'lte': return Number(left) <= Number(right);
-    case 'isEmpty': return isWorkflowFormValueEmpty(left);
-    case 'notEmpty': return !isWorkflowFormValueEmpty(left);
-    default: return true;
+    case 'contains':
+      return Array.isArray(left) && left.map(toComparableStr).includes(toComparableStr(right));
+    case 'gt':
+      return Number(left) > Number(right);
+    case 'lt':
+      return Number(left) < Number(right);
+    case 'gte':
+      return Number(left) >= Number(right);
+    case 'lte':
+      return Number(left) <= Number(right);
+    case 'isEmpty':
+      return isWorkflowFormValueEmpty(left);
+    case 'notEmpty':
+      return !isWorkflowFormValueEmpty(left);
+    default:
+      return true;
   }
 }
 
 /** 条件组求值（and/or；空组恒真；子组递归求值，空子组视为真） */
-export function evalWorkflowFieldRuleGroup(group: WorkflowFieldVisibilityRuleGroup, values: Record<string, unknown>): boolean {
+export function evalWorkflowFieldRuleGroup(
+  group: WorkflowFieldVisibilityRuleGroup,
+  values: Record<string, unknown>,
+): boolean {
   const rules = group.rules?.filter((r) => (isWorkflowRuleGroup(r) ? true : r?.field)) ?? [];
   if (rules.length === 0) return true;
   const evalOne = (rule: WorkflowFieldVisibilityRule): boolean =>
-    isWorkflowRuleGroup(rule)
-      ? evalWorkflowFieldRuleGroup(rule, values)
-      : evalWorkflowFieldCondition(rule, values);
-  return group.logic === 'or'
-    ? rules.some(evalOne)
-    : rules.every(evalOne);
+    isWorkflowRuleGroup(rule) ? evalWorkflowFieldRuleGroup(rule, values) : evalWorkflowFieldCondition(rule, values);
+  return group.logic === 'or' ? rules.some(evalOne) : rules.every(evalOne);
 }
 
 /** 字段在当前表单值下是否可见（高级联动 > 默认隐藏 > 旧版单条件） */
@@ -114,7 +145,14 @@ export function collectMissingRequiredFields(
 // ─── 全量校验（必填之外的规则：长度/范围/正则/日期限制/比较/校验公式/明细行级）────
 
 export type WorkflowFormValidationKind =
-  | 'required' | 'length' | 'range' | 'pattern' | 'dateLimit' | 'compare' | 'formula' | 'detail';
+  | 'required'
+  | 'length'
+  | 'range'
+  | 'pattern'
+  | 'dateLimit'
+  | 'compare'
+  | 'formula'
+  | 'detail';
 
 export interface WorkflowFormValidationError {
   kind: WorkflowFormValidationKind;
@@ -144,26 +182,43 @@ const toComparable = (v: unknown, isDate: boolean): number => {
  * 跨字段比较规则求值：前端实时校验与服务端提交校验共用同一实现。
  * 空值 / 数组 / 不可比较的值一律放行（由必填与类型校验负责），只有两侧都能比较时才判定。
  */
-export function evalWorkflowCompareRule(op: WorkflowFormFieldCompareRule['operator'], a: unknown, b: unknown, isDate: boolean): boolean {
+export function evalWorkflowCompareRule(
+  op: WorkflowFormFieldCompareRule['operator'],
+  a: unknown,
+  b: unknown,
+  isDate: boolean,
+): boolean {
   if (a === null || a === undefined || a === '' || b === null || b === undefined || b === '') return true;
   if (Array.isArray(a) || Array.isArray(b)) return true;
   const x = toComparable(a, isDate);
   const y = toComparable(b, isDate);
   if (!Number.isFinite(x) || !Number.isFinite(y)) return true;
   switch (op) {
-    case 'gt': return x > y;
-    case 'gte': return x >= y;
-    case 'lt': return x < y;
-    case 'lte': return x <= y;
-    case 'eq': return x === y;
-    case 'neq': return x !== y;
-    default: return true;
+    case 'gt':
+      return x > y;
+    case 'gte':
+      return x >= y;
+    case 'lt':
+      return x < y;
+    case 'lte':
+      return x <= y;
+    case 'eq':
+      return x === y;
+    case 'neq':
+      return x !== y;
+    default:
+      return true;
   }
 }
 
 /** 比较算子文案（默认错误提示「需{文案}目标字段」），与 core 的 BASIC_COMPARISON_OPERATOR_LABELS 措辞一致 */
 export const WORKFLOW_COMPARE_OP_TEXT: Record<WorkflowFormFieldCompareRule['operator'], string> = {
-  gt: '大于', gte: '大于等于', lt: '小于', lte: '小于等于', eq: '等于', neq: '不等于',
+  gt: '大于',
+  gte: '大于等于',
+  lt: '小于',
+  lte: '小于等于',
+  eq: '等于',
+  neq: '不等于',
 };
 
 /** 校验公式求值：结果为真通过；不可计算（null）不阻塞 */
@@ -194,11 +249,18 @@ function validateScalarField(
         if (!new RegExp(f.pattern).test(value)) {
           push('pattern', f.patternMessage ? `${label}：${f.patternMessage}` : `${label}格式不正确`);
         }
-      } catch { /* 无效正则不阻塞（体检已提示） */ }
+      } catch {
+        /* 无效正则不阻塞（体检已提示） */
+      }
     }
   }
   // 数值范围
-  if (value !== undefined && value !== null && value !== '' && (f.type === 'number' || f.type === 'amount' || f.type === 'slider')) {
+  if (
+    value !== undefined &&
+    value !== null &&
+    value !== '' &&
+    (f.type === 'number' || f.type === 'amount' || f.type === 'slider')
+  ) {
     const n = toNumber(value);
     if (Number.isFinite(n)) {
       if (f.min !== undefined && n < f.min) push('range', `${label}不小于${f.min}`);
@@ -219,7 +281,8 @@ function validateScalarField(
         else if (f.dateLimit === 'noFuture' && t > endOfToday) push('dateLimit', `${label}不可选择未来的日期`);
         else if (f.dateLimit === 'custom') {
           if (f.minDate && t < new Date(f.minDate).getTime()) push('dateLimit', `${label}不可早于${f.minDate}`);
-          if (f.maxDate && t > new Date(f.maxDate).getTime() + 24 * 60 * 60 * 1000 - 1) push('dateLimit', `${label}不可晚于${f.maxDate}`);
+          if (f.maxDate && t > new Date(f.maxDate).getTime() + 24 * 60 * 60 * 1000 - 1)
+            push('dateLimit', `${label}不可晚于${f.maxDate}`);
         }
       }
     }
@@ -229,7 +292,10 @@ function validateScalarField(
     const isDate = f.type === 'date' || f.type === 'dateRange';
     for (const cr of f.compareRules) {
       if (!evalWorkflowCompareRule(cr.operator, value, values[cr.field], isDate)) {
-        push('compare', cr.message ? `${label}：${cr.message}` : `${label}需${WORKFLOW_COMPARE_OP_TEXT[cr.operator]}目标字段`);
+        push(
+          'compare',
+          cr.message ? `${label}：${cr.message}` : `${label}需${WORKFLOW_COMPARE_OP_TEXT[cr.operator]}目标字段`,
+        );
       }
     }
   }
@@ -276,11 +342,16 @@ function validateDetailField(
   }
 
   for (const vc of children.filter((c) => c.validationFormula?.trim())) {
-    const bad = rows.some((row) => isWorkflowFieldVisible(vc, row) && !passesValidationFormula(vc.validationFormula ?? '', row));
+    const bad = rows.some(
+      (row) => isWorkflowFieldVisible(vc, row) && !passesValidationFormula(vc.validationFormula ?? '', row),
+    );
     if (bad) {
-      push('detail', vc.validationMessage
-        ? `${label}「${vc.label || vc.key}」列：${vc.validationMessage}`
-        : `${label}「${vc.label || vc.key}」列存在不满足校验条件的行`);
+      push(
+        'detail',
+        vc.validationMessage
+          ? `${label}「${vc.label || vc.key}」列：${vc.validationMessage}`
+          : `${label}「${vc.label || vc.key}」列存在不满足校验条件的行`,
+      );
     }
   }
 }

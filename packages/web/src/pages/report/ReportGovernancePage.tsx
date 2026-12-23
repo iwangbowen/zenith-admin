@@ -17,18 +17,51 @@ export default function ReportGovernancePage() {
     capacity: hasPermission('report:query-quota:list') && hasPermission('report:query-cost:list'),
     sla: hasPermission('report:sla:list'),
   };
-  const [activeTab, setActiveTab] = useUrlTabState(['resources', 'approvals', 'transfers', 'environments', 'capacity', 'sla'] as const, 'resources');
-  const fallbackTab = (Object.keys(visible).find((key) => visible[key as keyof typeof visible]) ?? 'resources') as typeof activeTab;
+  const [activeTab, setActiveTab] = useUrlTabState(
+    ['resources', 'approvals', 'transfers', 'environments', 'capacity', 'sla'] as const,
+    'resources',
+  );
+  const fallbackTab = (Object.keys(visible).find((key) => visible[key as keyof typeof visible]) ??
+    'resources') as typeof activeTab;
   const safeActiveTab = visible[activeTab] ? activeTab : fallbackTab;
   return (
     <div className="page-container page-tabs-page">
-      <Tabs collapsible="auto" type="line" activeKey={safeActiveTab} onChange={(k) => setActiveTab(k as typeof activeTab)}>
-        {visible.resources && <TabPane tab="目录与资源权限" itemKey="resources"><GovernanceResourceTab /></TabPane>}
-        {visible.approvals && <TabPane tab="发布审批" itemKey="approvals"><GovernanceApprovalTab /></TabPane>}
-        {visible.transfers && <TabPane tab="所有权转移" itemKey="transfers"><GovernanceTransferTab /></TabPane>}
-        {visible.environments && <TabPane tab="环境与发布" itemKey="environments"><GovernanceEnvironmentTab /></TabPane>}
-        {visible.capacity && <TabPane tab="配额与成本" itemKey="capacity"><GovernanceCapacityTab /></TabPane>}
-        {visible.sla && <TabPane tab="SLA 与违规" itemKey="sla"><GovernanceSlaTab /></TabPane>}
+      <Tabs
+        collapsible="auto"
+        type="line"
+        activeKey={safeActiveTab}
+        onChange={(k) => setActiveTab(k as typeof activeTab)}
+      >
+        {visible.resources && (
+          <TabPane tab="目录与资源权限" itemKey="resources">
+            <GovernanceResourceTab />
+          </TabPane>
+        )}
+        {visible.approvals && (
+          <TabPane tab="发布审批" itemKey="approvals">
+            <GovernanceApprovalTab />
+          </TabPane>
+        )}
+        {visible.transfers && (
+          <TabPane tab="所有权转移" itemKey="transfers">
+            <GovernanceTransferTab />
+          </TabPane>
+        )}
+        {visible.environments && (
+          <TabPane tab="环境与发布" itemKey="environments">
+            <GovernanceEnvironmentTab />
+          </TabPane>
+        )}
+        {visible.capacity && (
+          <TabPane tab="配额与成本" itemKey="capacity">
+            <GovernanceCapacityTab />
+          </TabPane>
+        )}
+        {visible.sla && (
+          <TabPane tab="SLA 与违规" itemKey="sla">
+            <GovernanceSlaTab />
+          </TabPane>
+        )}
       </Tabs>
     </div>
   );

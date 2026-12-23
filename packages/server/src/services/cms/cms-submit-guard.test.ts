@@ -19,8 +19,17 @@ import { decide } from '../platform/rules-runtime.service';
 import { ensureCmsSubmitAllowed } from './cms-submit-guard';
 
 const decideMock = vi.mocked(decide);
-const miss = (key: string) => ({ matched: false, outputs: {}, ref: { kind: 'list' as const, key, version: null }, reason: 'not_found' as const });
-const hit = (key: string) => ({ matched: true, outputs: { hit: true }, ref: { kind: 'list' as const, key, version: null } });
+const miss = (key: string) => ({
+  matched: false,
+  outputs: {},
+  ref: { kind: 'list' as const, key, version: null },
+  reason: 'not_found' as const,
+});
+const hit = (key: string) => ({
+  matched: true,
+  outputs: { hit: true },
+  ref: { kind: 'list' as const, key, version: null },
+});
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -29,8 +38,7 @@ beforeEach(() => {
 describe('ensureCmsSubmitAllowed', () => {
   it('黑名单命中 → 403，且短路不查灰名单', async () => {
     decideMock.mockResolvedValueOnce(hit('risk_blacklist'));
-    await expect(ensureCmsSubmitAllowed(['198.51.100.23'], 'cms:comment:1'))
-      .rejects.toMatchObject({ status: 403 });
+    await expect(ensureCmsSubmitAllowed(['198.51.100.23'], 'cms:comment:1')).rejects.toMatchObject({ status: 403 });
     expect(decideMock).toHaveBeenCalledTimes(1);
     expect(decideMock).toHaveBeenCalledWith(
       { kind: 'list', key: 'risk_blacklist' },

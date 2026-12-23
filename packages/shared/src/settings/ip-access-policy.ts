@@ -27,7 +27,9 @@ function parseRange(value: string) {
       return byte & (bits === 0 ? 0 : 256 - 2 ** (8 - bits));
     });
     return { address: ipaddr.fromByteArray(bytes), prefix, cidr: parts.length === 2 };
-  } catch { return null; }
+  } catch {
+    return null;
+  }
 }
 
 export function normalizeIpOrCidr(value: string): string | null {
@@ -48,9 +50,15 @@ export function inspectIpList(text: string) {
     const value = line.trim();
     if (!value) return;
     const normalized = normalizeIpOrCidr(value);
-    if (!normalized) { invalid.push({ line: index + 1, value }); return; }
+    if (!normalized) {
+      invalid.push({ line: index + 1, value });
+      return;
+    }
     if (seen.has(normalized)) duplicates++;
-    else { seen.add(normalized); entries.push(normalized); }
+    else {
+      seen.add(normalized);
+      entries.push(normalized);
+    }
   });
   return { entries, invalid, duplicates };
 }
@@ -59,15 +67,20 @@ export function matchesIpRange(ip: string, range: string): boolean {
   if (ip.includes('/')) return false;
   const source = parseRange(ip);
   const target = parseRange(range);
-  return !!source && !!target && source.address.kind() === target.address.kind()
-    && source.address.match(target.address, target.prefix);
+  return (
+    !!source &&
+    !!target &&
+    source.address.kind() === target.address.kind() &&
+    source.address.match(target.address, target.prefix)
+  );
 }
 
 export function ipRangesOverlap(left: string, right: string): boolean {
   const a = parseRange(left);
   const b = parseRange(right);
-  return !!a && !!b && a.address.kind() === b.address.kind()
-    && a.address.match(b.address, Math.min(a.prefix, b.prefix));
+  return (
+    !!a && !!b && a.address.kind() === b.address.kind() && a.address.match(b.address, Math.min(a.prefix, b.prefix))
+  );
 }
 
 /** Parse each entry once, rather than reparsing both sides of every pair. */
@@ -75,24 +88,38 @@ export function findIpListOverlap(allowlist: readonly string[], denylist: readon
   const denied = denylist.map(parseRange).filter((range) => range !== null);
   for (const entry of allowlist) {
     const allowed = parseRange(entry);
-    if (allowed && denied.some((range) => allowed.address.kind() === range.address.kind()
-      && allowed.address.match(range.address, Math.min(allowed.prefix, range.prefix)))) return entry;
+    if (
+      allowed &&
+      denied.some(
+        (range) =>
+          allowed.address.kind() === range.address.kind() &&
+          allowed.address.match(range.address, Math.min(allowed.prefix, range.prefix)),
+      )
+    )
+      return entry;
   }
   return null;
 }
 
 /** Shared by enforcement, draft diagnosis and every settings write/restore. */
 export function evaluateIpAccess(policy: IpAccessSettings, ip: string) {
-  if (!policy.blacklistEnabled && !policy.whitelistEnabled) return { allowed: true, reason: 'disabled' as const, matchedEntry: null };
+  if (!policy.blacklistEnabled && !policy.whitelistEnabled)
+    return { allowed: true, reason: 'disabled' as const, matchedEntry: null };
   const source = !ip.includes('/') ? parseRange(ip) : null;
   if (!source) return { allowed: false, reason: 'invalid-ip' as const, matchedEntry: null };
   const matches = (entry: string) => {
     const range = parseRange(entry);
-    return !!range && source.address.kind() === range.address.kind() && source.address.match(range.address, range.prefix);
+    return (
+      !!range && source.address.kind() === range.address.kind() && source.address.match(range.address, range.prefix)
+    );
   };
   const denied = policy.blacklistEnabled ? policy.blacklist.find(matches) : undefined;
   if (denied) return { allowed: false, reason: 'blacklist' as const, matchedEntry: denied };
   const allowed = policy.whitelistEnabled ? policy.whitelist.find(matches) : undefined;
   if (policy.whitelistEnabled && !allowed) return { allowed: false, reason: 'whitelist' as const, matchedEntry: null };
-  return { allowed: true, reason: allowed ? 'whitelist' as const : 'default' as const, matchedEntry: allowed ?? null };
+  return {
+    allowed: true,
+    reason: allowed ? ('whitelist' as const) : ('default' as const),
+    matchedEntry: allowed ?? null,
+  };
 }

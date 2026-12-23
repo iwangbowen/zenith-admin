@@ -13,17 +13,8 @@ import {
   Tooltip,
   Typography,
 } from '@douyinfe/semi-ui';
-import {
-  ArrowLeft,
-  ArrowRight,
-  Copy,
-  Trash2,
-} from 'lucide-react';
-import {
-  DataGrid,
-  CellDetailDrawer,
-  previewColumnsOf,
-} from '@/components/data-grid';
+import { ArrowLeft, ArrowRight, Copy, Trash2 } from 'lucide-react';
+import { DataGrid, CellDetailDrawer, previewColumnsOf } from '@/components/data-grid';
 import PageLoading from '@/components/PageLoading';
 import { ColumnFilterButton } from './ColumnFilterButton';
 import { TableDataToolbar } from './TableDataToolbar';
@@ -204,7 +195,9 @@ export const TableWorkspacePane = memo(function TableWorkspacePane({
     pendingCounts.added > 0 ? `新增 ${pendingCounts.added} 行` : '',
     pendingCounts.modified > 0 ? `修改 ${pendingCounts.modified} 格` : '',
     pendingCounts.deleted > 0 ? `删除 ${pendingCounts.deleted} 行` : '',
-  ].filter(Boolean).join(' · ');
+  ]
+    .filter(Boolean)
+    .join(' · ');
 
   const viewSwitcher = (
     <RadioGroup
@@ -220,38 +213,51 @@ export const TableWorkspacePane = memo(function TableWorkspacePane({
     </RadioGroup>
   );
 
-  const pendingBar = pendingCount > 0 ? (
-    <Space spacing={4}>
-      <Text type="warning" size="small" strong>{pendingBarText}</Text>
-      <Button
-        size="small"
-        theme="solid"
-        type="primary"
-        loading={pendingSaving}
-        disabled={pendingSaving || reviewOpen}
-        onClick={handleOpenReview}
-      >
-        审阅并保存
-      </Button>
-      <Button
-        size="small"
-        theme="borderless"
-        disabled={pendingSaving || reviewOpen}
-        onClick={handleDiscardPending}
-      >
-        放弃
-      </Button>
-    </Space>
-  ) : undefined;
+  const pendingBar =
+    pendingCount > 0 ? (
+      <Space spacing={4}>
+        <Text type="warning" size="small" strong>
+          {pendingBarText}
+        </Text>
+        <Button
+          size="small"
+          theme="solid"
+          type="primary"
+          loading={pendingSaving}
+          disabled={pendingSaving || reviewOpen}
+          onClick={handleOpenReview}
+        >
+          审阅并保存
+        </Button>
+        <Button size="small" theme="borderless" disabled={pendingSaving || reviewOpen} onClick={handleDiscardPending}>
+          放弃
+        </Button>
+      </Space>
+    ) : undefined;
 
-  const structureFallback = structureLoading ? <PageLoading inline /> : structureError ? <Empty description="表结构加载失败" /> : null;
+  const structureFallback = structureLoading ? (
+    <PageLoading inline />
+  ) : structureError ? (
+    <Empty description="表结构加载失败" />
+  ) : null;
 
   return (
     <div className="db-admin-pane__inner">
-      <div style={{ padding: '8px 16px', borderBottom: '1px solid var(--semi-color-border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+      <div
+        style={{
+          padding: '8px 16px',
+          borderBottom: '1px solid var(--semi-color-border)',
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          gap: 8,
+        }}
+      >
         <Title heading={6} style={{ margin: 0, minWidth: 0, flex: 1 }} ellipsis={{ showTooltip: true }}>
           <KindTag kind={selected.kind} />
-          <span style={{ marginLeft: 6 }}>{selected.schema}.{selected.name}</span>
+          <span style={{ marginLeft: 6 }}>
+            {selected.schema}.{selected.name}
+          </span>
           {selected.comment && (
             <Text type="tertiary" size="small" style={{ marginLeft: 8 }}>
               {selected.comment}
@@ -263,7 +269,12 @@ export const TableWorkspacePane = memo(function TableWorkspacePane({
         </Title>
         <Space spacing={4} style={{ flexShrink: 0 }}>
           {returnToLabel && (
-            <Button size="small" theme="borderless" icon={<ArrowLeft size={14} />} onClick={() => onReturnToSource(key)}>
+            <Button
+              size="small"
+              theme="borderless"
+              icon={<ArrowLeft size={14} />}
+              onClick={() => onReturnToSource(key)}
+            >
               返回 {returnToLabel}
             </Button>
           )}
@@ -271,10 +282,19 @@ export const TableWorkspacePane = memo(function TableWorkspacePane({
             <Button size="small" theme="borderless" icon={<Copy size={14} />} onClick={() => onCopyName(selected)} />
           </Tooltip>
           <Tooltip content="复制 SELECT 语句">
-            <Button size="small" theme="borderless" onClick={() => onCopySelect(selected)}>SELECT</Button>
+            <Button size="small" theme="borderless" onClick={() => onCopySelect(selected)}>
+              SELECT
+            </Button>
           </Tooltip>
           <Tooltip content="在 SQL 控制台中查询">
-            <Button size="small" theme="borderless" icon={<ArrowRight size={14} />} onClick={() => onOpenInConsole(selected)}>查询</Button>
+            <Button
+              size="small"
+              theme="borderless"
+              icon={<ArrowRight size={14} />}
+              onClick={() => onOpenInConsole(selected)}
+            >
+              查询
+            </Button>
           </Tooltip>
         </Space>
       </div>
@@ -331,8 +351,21 @@ export const TableWorkspacePane = memo(function TableWorkspacePane({
               handleStepFind={handleStepFind}
             />
             {selectedRowIndexes.size > 0 && (
-              <div style={{ marginBottom: 8, padding: '6px 12px', background: 'var(--semi-color-fill-0)', borderRadius: 'var(--semi-border-radius-small)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexShrink: 0 }}>
-                <Text size="small">已选 <Text strong>{selectedRowIndexes.size}</Text> 行</Text>
+              <div
+                style={{
+                  marginBottom: 8,
+                  padding: '6px 12px',
+                  background: 'var(--semi-color-fill-0)',
+                  borderRadius: 'var(--semi-border-radius-small)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  flexShrink: 0,
+                }}
+              >
+                <Text size="small">
+                  已选 <Text strong>{selectedRowIndexes.size}</Text> 行
+                </Text>
                 <Space>
                   {canEditRows && (
                     <Button
@@ -341,13 +374,27 @@ export const TableWorkspacePane = memo(function TableWorkspacePane({
                       theme="solid"
                       icon={<Trash2 size={14} />}
                       onClick={handleBatchDelete}
-                    >标记删除</Button>
+                    >
+                      标记删除
+                    </Button>
                   )}
-                  <Button size="small" icon={<Copy size={14} />} onClick={() => void handleBatchCopyInsert()}>复制为 INSERT SQL</Button>
+                  <Button size="small" icon={<Copy size={14} />} onClick={() => void handleBatchCopyInsert()}>
+                    复制为 INSERT SQL
+                  </Button>
                   {hasPrimaryKey && (
-                    <Button size="small" icon={<Copy size={14} />} onClick={() => void handleBatchCopyUpdate()}>复制为 UPDATE SQL</Button>
+                    <Button size="small" icon={<Copy size={14} />} onClick={() => void handleBatchCopyUpdate()}>
+                      复制为 UPDATE SQL
+                    </Button>
                   )}
-                  <Button size="small" theme="borderless" onClick={() => { gridRef.current?.clearSelection(); }}>取消选择</Button>
+                  <Button
+                    size="small"
+                    theme="borderless"
+                    onClick={() => {
+                      gridRef.current?.clearSelection();
+                    }}
+                  >
+                    取消选择
+                  </Button>
                 </Space>
               </div>
             )}
@@ -357,7 +404,7 @@ export const TableWorkspacePane = memo(function TableWorkspacePane({
                 ref={gridRef}
                 columns={gridColumns}
                 rows={rowsData.rows}
-                totalRows={rowsPagination ? undefined : rowsData.total ?? undefined}
+                totalRows={rowsPagination ? undefined : (rowsData.total ?? undefined)}
                 hasMore={rowsData.hasMore}
                 loadingMore={rowsData.loadingMore}
                 refreshing={rowsData.refreshing || rowsData.loading}
@@ -388,9 +435,15 @@ export const TableWorkspacePane = memo(function TableWorkspacePane({
                 onPendingCountChange={handleCountsChange}
                 statusExtra={pendingBar}
                 statusActions={viewSwitcher}
-                statusHint={readOnlyReason
-                  ? <Text size="small" type="warning">{readOnlyReason}</Text>
-                  : canEditRows && pendingCount === 0 ? '双击编辑（主键列只读）' : undefined}
+                statusHint={
+                  readOnlyReason ? (
+                    <Text size="small" type="warning">
+                      {readOnlyReason}
+                    </Text>
+                  ) : canEditRows && pendingCount === 0 ? (
+                    '双击编辑（主键列只读）'
+                  ) : undefined
+                }
                 storageKey={`db-admin:grid:${key}`}
                 emptyText={rowsData.loading ? '正在加载…' : '无数据'}
               />
@@ -398,26 +451,52 @@ export const TableWorkspacePane = memo(function TableWorkspacePane({
             {(rowsData.error || rowsData.countError) && (
               <div className="db-admin-rows-pagination">
                 <Text type="danger">{rowsData.error ?? rowsData.countError}</Text>
-                <Button size="small" onClick={() => void rowsData.refresh()}>重新加载</Button>
+                <Button size="small" onClick={() => void rowsData.refresh()}>
+                  重新加载
+                </Button>
               </div>
             )}
             {(rowsData.total === null || rowsData.limitReached) && (
               <div className="db-admin-rows-pagination">
                 {rowsData.total === null && (
-                  <Button size="small" loading={rowsData.countLoading} onClick={() => void rowsData.countExact()}>计算精确总数</Button>
+                  <Button size="small" loading={rowsData.countLoading} onClick={() => void rowsData.countExact()}>
+                    计算精确总数
+                  </Button>
                 )}
                 {rowsData.limitReached && (
-                  <Text size="small">已到滚动加载上限。<Button size="small" theme="borderless" onClick={() => onPatchTab(key, { view: 'pagination' })}>切到分页</Button></Text>
+                  <Text size="small">
+                    已到滚动加载上限。
+                    <Button size="small" theme="borderless" onClick={() => onPatchTab(key, { view: 'pagination' })}>
+                      切到分页
+                    </Button>
+                  </Text>
                 )}
                 {rowsPagination && rowsData.total === null && (
                   <Space>
-                    <Button size="small" disabled={rowsData.page <= 1 || rowsData.loading} onClick={() => rowsData.setPage(rowsData.page - 1)}>上一页</Button>
+                    <Button
+                      size="small"
+                      disabled={rowsData.page <= 1 || rowsData.loading}
+                      onClick={() => rowsData.setPage(rowsData.page - 1)}
+                    >
+                      上一页
+                    </Button>
                     <Text size="small">第 {rowsData.page} 页</Text>
-                    <Button size="small" disabled={!rowsData.nextPage || rowsData.loading} onClick={rowsData.nextPage}>下一页</Button>
-                    <Select size="small" aria-label="每页行数" value={rowsData.pageSize} onChange={(value) => {
-                      rowsData.setPageSize(Number(value));
-                      rowsData.setPage(1);
-                    }} optionList={(rowsPagination.pageSizeOpts ?? [20]).map((value) => ({ value, label: `每页 ${value} 行` }))} />
+                    <Button size="small" disabled={!rowsData.nextPage || rowsData.loading} onClick={rowsData.nextPage}>
+                      下一页
+                    </Button>
+                    <Select
+                      size="small"
+                      aria-label="每页行数"
+                      value={rowsData.pageSize}
+                      onChange={(value) => {
+                        rowsData.setPageSize(Number(value));
+                        rowsData.setPage(1);
+                      }}
+                      optionList={(rowsPagination.pageSizeOpts ?? [20]).map((value) => ({
+                        value,
+                        label: `每页 ${value} 行`,
+                      }))}
+                    />
                   </Space>
                 )}
               </div>
@@ -462,7 +541,10 @@ export const TableWorkspacePane = memo(function TableWorkspacePane({
           focusField={rowModalFocusField}
           isDraftRow={rowModalIsDraft}
           disabled={pendingSaving || reviewOpen}
-          onClose={() => { setRowModalOpen(false); setRowModalRowIndex(null); }}
+          onClose={() => {
+            setRowModalOpen(false);
+            setRowModalRowIndex(null);
+          }}
           onStage={(values) => {
             if (rowModalMode === 'create') {
               const rowIndex = gridRef.current?.addNewRow(values);
@@ -487,7 +569,10 @@ export const TableWorkspacePane = memo(function TableWorkspacePane({
           table={name}
           columns={structure.columns}
           onClose={() => setImportOpen(false)}
-          onSuccess={() => { setImportOpen(false); refreshRows(); }}
+          onSuccess={() => {
+            setImportOpen(false);
+            refreshRows();
+          }}
         />
       )}
 
@@ -528,11 +613,13 @@ export const TableWorkspacePane = memo(function TableWorkspacePane({
         columnName={detailState?.columnName ?? null}
         canPreviousRow={(detailState?.rowIndex ?? 0) > 0}
         canNextRow={detailState !== null && detailState.rowIndex + 1 < rowsData.rows.length}
-        onNavigateRow={(delta) => setDetailState((current) => {
-          if (!current) return current;
-          const rowIndex = current.rowIndex + delta;
-          return rowIndex >= 0 && rowIndex < rowsData.rows.length ? { ...current, rowIndex } : current;
-        })}
+        onNavigateRow={(delta) =>
+          setDetailState((current) => {
+            if (!current) return current;
+            const rowIndex = current.rowIndex + delta;
+            return rowIndex >= 0 && rowIndex < rowsData.rows.length ? { ...current, rowIndex } : current;
+          })
+        }
       />
 
       <GridContextMenu
@@ -550,10 +637,14 @@ export const TableWorkspacePane = memo(function TableWorkspacePane({
         onOpenDetail={handleGridOpenDetail}
         onEditRow={(rowIndex, focusField) => openEditRow(rowIndex, focusField)}
         onDeleteRows={handleGridDeleteRows}
-        onCloneRows={canEditRows ? (rowIndexes) => {
-          const n = gridRef.current?.cloneRows(rowIndexes) ?? 0;
-          if (n > 0) Toast.success(`已克隆 ${n} 行为新增草稿（主键已清空）`);
-        } : undefined}
+        onCloneRows={
+          canEditRows
+            ? (rowIndexes) => {
+                const n = gridRef.current?.cloneRows(rowIndexes) ?? 0;
+                if (n > 0) Toast.success(`已克隆 ${n} 行为新增草稿（主键已清空）`);
+              }
+            : undefined
+        }
         onSetNull={handleStageNull}
       />
 

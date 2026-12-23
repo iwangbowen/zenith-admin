@@ -1,5 +1,17 @@
 import { Fragment, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { Banner, Button, Divider, Radio, RadioGroup, Select, SideSheet, Space, TabPane, Tabs, Typography } from '@douyinfe/semi-ui';
+import {
+  Banner,
+  Button,
+  Divider,
+  Radio,
+  RadioGroup,
+  Select,
+  SideSheet,
+  Space,
+  TabPane,
+  Tabs,
+  Typography,
+} from '@douyinfe/semi-ui';
 import { ArrowDown, ArrowUp, Plus, X } from 'lucide-react';
 import type { DbAdminBrowseRule, DbAdminBrowseSort, DbAdminColumn } from '@zenith/shared/ops';
 import { ModalFooter } from '@/components/ModalFooter';
@@ -43,16 +55,20 @@ export function TableFilterSheet({
   onApply: (draft: TableFilterDraft) => void;
   onClose: () => void;
 }>) {
-  const [ruleRows, setRuleRows] = useState<RuleRow[]>(() => rules.map((rule, id) => ({
-    id,
-    rule: { ...rule, values: [...rule.values] },
-  })));
+  const [ruleRows, setRuleRows] = useState<RuleRow[]>(() =>
+    rules.map((rule, id) => ({
+      id,
+      rule: { ...rule, values: [...rule.values] },
+    })),
+  );
   const nextRuleId = useRef(rules.length);
   const [ruleJoin, setRuleJoin] = useState<TableFilterJoin>(join);
-  const [sortRows, setSortRows] = useState<SortRow[]>(() => sort.map((item, id) => ({
-    id,
-    sort: { ...item },
-  })));
+  const [sortRows, setSortRows] = useState<SortRow[]>(() =>
+    sort.map((item, id) => ({
+      id,
+      sort: { ...item },
+    })),
+  );
   const nextSortId = useRef(sort.length);
   const [whereDraft, setWhereDraft] = useState(where);
   const [tab, setTab] = useState<TableFilterTab>('conditions');
@@ -64,17 +80,20 @@ export function TableFilterSheet({
   const sortLabelPrefix = useId();
   const columnMap = useMemo(() => new Map(columns.map((column) => [column.name, column])), [columns]);
 
-  useEffect(() => () => {
-    requestSeq.current += 1;
-    inFlight.current?.abort();
-    inFlight.current = null;
-  }, []);
+  useEffect(
+    () => () => {
+      requestSeq.current += 1;
+      inFlight.current?.abort();
+      inFlight.current = null;
+    },
+    [],
+  );
 
   const clearError = () => setError('');
 
   const updateRule = (id: number, rule: DbAdminBrowseRule) => {
     clearError();
-    setRuleRows((current) => current.map((row) => row.id === id ? { ...row, rule } : row));
+    setRuleRows((current) => current.map((row) => (row.id === id ? { ...row, rule } : row)));
   };
   const removeRule = (id: number) => {
     clearError();
@@ -88,7 +107,7 @@ export function TableFilterSheet({
 
   const updateSort = (id: number, patch: Partial<DbAdminBrowseSort>) => {
     clearError();
-    setSortRows((current) => current.map((row) => row.id === id ? { ...row, sort: { ...row.sort, ...patch } } : row));
+    setSortRows((current) => current.map((row) => (row.id === id ? { ...row, sort: { ...row.sort, ...patch } } : row)));
   };
   const removeSort = (id: number) => {
     clearError();
@@ -207,7 +226,9 @@ export function TableFilterSheet({
                   }}
                 >
                   {columns.map(({ name }) => (
-                    <Select.Option key={name} value={name}>{name}</Select.Option>
+                    <Select.Option key={name} value={name}>
+                      {name}
+                    </Select.Option>
                   ))}
                 </Select>
               </label>
@@ -217,14 +238,18 @@ export function TableFilterSheet({
                   rule={row.rule}
                   disabled={applying}
                   onChange={(rule) => updateRule(row.id, rule)}
-                  onEnter={() => { void apply(); }}
+                  onEnter={() => {
+                    void apply();
+                  }}
                 />
               )}
               <Button
                 className="db-admin-filter-remove"
                 theme="borderless"
                 icon={<X size={16} />}
-                aria-label={row.rule.column ? `移除 ${row.rule.column} 第 ${index + 1} 条条件` : `移除第 ${index + 1} 条空白条件`}
+                aria-label={
+                  row.rule.column ? `移除 ${row.rule.column} 第 ${index + 1} 条条件` : `移除第 ${index + 1} 条空白条件`
+                }
                 disabled={applying}
                 onClick={() => removeRule(row.id)}
               />
@@ -233,7 +258,9 @@ export function TableFilterSheet({
         );
       })}
       <div>
-        <Button icon={<Plus size={16} />} disabled={applying} onClick={addRule}>添加条件</Button>
+        <Button icon={<Plus size={16} />} disabled={applying} onClick={addRule}>
+          添加条件
+        </Button>
       </div>
     </div>
   );
@@ -246,7 +273,9 @@ export function TableFilterSheet({
         <Fragment key={row.id}>
           {index > 0 && <Divider margin={0} aria-hidden="true" />}
           <div className="db-admin-filter-condition">
-            <Typography.Text strong style={{ alignSelf: 'center', minWidth: 24 }}>#{index + 1}</Typography.Text>
+            <Typography.Text strong style={{ alignSelf: 'center', minWidth: 24 }}>
+              #{index + 1}
+            </Typography.Text>
             <label className="db-admin-filter-field">
               <span id={`${sortLabelPrefix}-${row.id}-column`}>排序字段</span>
               <Select
@@ -309,11 +338,9 @@ export function TableFilterSheet({
         </Fragment>
       ))}
       <div>
-        <Button
-          icon={<Plus size={16} />}
-          disabled={applying || sortRows.length >= columns.length}
-          onClick={addSort}
-        >添加排序</Button>
+        <Button icon={<Plus size={16} />} disabled={applying || sortRows.length >= columns.length} onClick={addSort}>
+          添加排序
+        </Button>
       </div>
     </div>
   );
@@ -332,8 +359,12 @@ export function TableFilterSheet({
         activeKey={tab}
         onChange={(key) => setTab(key === 'sort' ? 'sort' : key === 'sql' && canQuery ? 'sql' : 'conditions')}
       >
-        <TabPane tab="条件筛选" itemKey="conditions">{conditionEditor}</TabPane>
-        <TabPane tab="排序" itemKey="sort">{sortEditor}</TabPane>
+        <TabPane tab="条件筛选" itemKey="conditions">
+          {conditionEditor}
+        </TabPane>
+        <TabPane tab="排序" itemKey="sort">
+          {sortEditor}
+        </TabPane>
         {canQuery && (
           <TabPane tab="高级 SQL" itemKey="sql">
             <div className="db-admin-filter-body">

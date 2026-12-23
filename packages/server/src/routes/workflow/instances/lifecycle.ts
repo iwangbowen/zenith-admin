@@ -9,19 +9,40 @@ import { okBody } from '../../../lib/openapi-schemas';
 import { lazyService } from '../../../lib/lazy-service';
 import { config } from '../../../config';
 import { measureWorkflowLaunch } from '../../../services/workflow/instances/launch-timing';
-const { createInstance, withdrawInstance, cancelInstance, deleteInstance, getInstanceForAdminAudit, getWorkflowInstanceBeforeAudit, updateInstanceDraft, submitDraftInstance, resubmitInstance } = lazyService(() => import('../../../services/workflow/workflow-instances.service'));
-const { getDraftEditor, listOwnDrafts, deleteOwnDraft } = lazyService(() => import('../../../services/workflow/workflow-instances.service'));
+const {
+  createInstance,
+  withdrawInstance,
+  cancelInstance,
+  deleteInstance,
+  getInstanceForAdminAudit,
+  getWorkflowInstanceBeforeAudit,
+  updateInstanceDraft,
+  submitDraftInstance,
+  resubmitInstance,
+} = lazyService(() => import('../../../services/workflow/workflow-instances.service'));
+const { getDraftEditor, listOwnDrafts, deleteOwnDraft } = lazyService(
+  () => import('../../../services/workflow/workflow-instances.service'),
+);
 
-export const ownDraftsRoute = defineContractRoute(workflowInstanceContract.ownDrafts, { handler: async c => c.json(okBody(await listOwnDrafts(c.req.valid('query'))), 200) });
+export const ownDraftsRoute = defineContractRoute(workflowInstanceContract.ownDrafts, {
+  handler: async (c) => c.json(okBody(await listOwnDrafts(c.req.valid('query'))), 200),
+});
 export const draftEditorRoute = defineContractRoute(workflowInstanceContract.draftEditor, {
   // Hono 4.13.19 的 JSONParsed 会对递归的 WorkflowFormField 做循环截断（columns.fields → JSONValue），
   // 与契约响应类型不再结构一致；运行时无影响，这里按契约响应类型收口。
-  handler: async c => c.json(okBody(await getDraftEditor(c.req.valid('param').id)), 200) as never,
+  handler: async (c) => c.json(okBody(await getDraftEditor(c.req.valid('param').id)), 200) as never,
 });
-export const deleteOwnDraftRoute = defineContractRoute(workflowInstanceContract.removeDraft, { handler: async c => { await deleteOwnDraft(c.req.valid('param').id); return c.json(okBody(null, '草稿已删除'), 200); } });
+export const deleteOwnDraftRoute = defineContractRoute(workflowInstanceContract.removeDraft, {
+  handler: async (c) => {
+    await deleteOwnDraft(c.req.valid('param').id);
+    return c.json(okBody(null, '草稿已删除'), 200);
+  },
+});
 
 const guardUnkeyedLaunch = idempotencyGuard({ ttlSeconds: 10 });
-const guardLaunchIdempotency = createMiddleware((c, next) => c.req.header('x-idempotency-key') !== undefined ? next() : guardUnkeyedLaunch(c, next));
+const guardLaunchIdempotency = createMiddleware((c, next) =>
+  c.req.header('x-idempotency-key') !== undefined ? next() : guardUnkeyedLaunch(c, next),
+);
 export const createInstanceRoute = defineContractRoute(workflowInstanceContract.create, {
   middleware: [guardLaunchIdempotency],
   handler: async (c) => {

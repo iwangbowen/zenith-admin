@@ -5,7 +5,10 @@ import type { EntityAnchorResolver, EntityRelationModule, RelationProvider, Reso
 export function createEntityRelationRegistry(
   modules: readonly EntityRelationModule[],
   resolveAnchor: ResolveRelationAnchor,
-  commonProviders: (type: CanonicalEntityType, supportedTypes: readonly CanonicalEntityType[]) => readonly RelationProvider[],
+  commonProviders: (
+    type: CanonicalEntityType,
+    supportedTypes: readonly CanonicalEntityType[],
+  ) => readonly RelationProvider[],
 ) {
   const anchors = new Map<CanonicalEntityType, EntityAnchorResolver>();
   const anchorLoads = new Map<CanonicalEntityType, () => ReturnType<EntityRelationModule['load']>>();
@@ -15,17 +18,22 @@ export function createEntityRelationRegistry(
   for (const module of modules) {
     const sourceTypes = module.sourceTypes ?? module.anchorTypes;
     let loaded: ReturnType<EntityRelationModule['load']> | undefined;
-    const load = () => loaded ??= module.load(resolveAnchor).then((manifest) => {
-      const actualTypes = new Set(manifest.anchors.map((anchor) => anchor.type));
-      if (actualTypes.size !== manifest.anchors.length || actualTypes.size !== module.anchorTypes.length
-        || module.anchorTypes.some((type) => !actualTypes.has(type))) {
-        throw new Error(`Invalid entity resolver exports: ${module.anchorTypes.join(', ')}`);
-      }
-      for (const provider of manifest.relations) {
-        if (!sourceTypes.includes(provider.sourceType)) throw new Error(`Undeclared relation source: ${provider.key}`);
-      }
-      return manifest;
-    });
+    const load = () =>
+      (loaded ??= module.load(resolveAnchor).then((manifest) => {
+        const actualTypes = new Set(manifest.anchors.map((anchor) => anchor.type));
+        if (
+          actualTypes.size !== manifest.anchors.length ||
+          actualTypes.size !== module.anchorTypes.length ||
+          module.anchorTypes.some((type) => !actualTypes.has(type))
+        ) {
+          throw new Error(`Invalid entity resolver exports: ${module.anchorTypes.join(', ')}`);
+        }
+        for (const provider of manifest.relations) {
+          if (!sourceTypes.includes(provider.sourceType))
+            throw new Error(`Undeclared relation source: ${provider.key}`);
+        }
+        return manifest;
+      }));
     for (const type of module.anchorTypes) {
       if (anchors.has(type)) throw new Error(`Duplicate entity resolver: ${type}`);
       const get = async () => (await load()).anchors.find((anchor) => anchor.type === type)!;
@@ -50,7 +58,9 @@ export function createEntityRelationRegistry(
 
   async function loadProviders(type: CanonicalEntityType): Promise<ReadonlyMap<string, RelationProvider>> {
     const manifests = await Promise.all((sources.get(type) ?? []).map((load) => load()));
-    const candidates = manifests.flatMap(({ relations }) => relations.filter((relation) => relation.sourceType === type));
+    const candidates = manifests.flatMap(({ relations }) =>
+      relations.filter((relation) => relation.sourceType === type),
+    );
     const providers = new Map<string, RelationProvider>();
     for (const provider of [...candidates, ...commonProviders(type, supportedTypes)]) {
       if (provider.key !== provider.descriptor.key) throw new Error(`Mismatched relation descriptor: ${provider.key}`);

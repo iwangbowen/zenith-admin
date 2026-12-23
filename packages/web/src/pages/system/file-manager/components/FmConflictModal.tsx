@@ -19,9 +19,13 @@ export default function FmConflictModal({ conflict, onSettle }: Readonly<FmConfl
       width={440}
       footer={
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-          <Button type="tertiary" onClick={() => onSettle('skip')}>跳过</Button>
+          <Button type="tertiary" onClick={() => onSettle('skip')}>
+            跳过
+          </Button>
           <Button onClick={() => onSettle('keep-both')}>保留两者</Button>
-          <Button type="danger" theme="solid" onClick={() => onSettle('overwrite')}>覆盖</Button>
+          <Button type="danger" theme="solid" onClick={() => onSettle('overwrite')}>
+            覆盖
+          </Button>
         </div>
       }
     >
@@ -32,7 +36,9 @@ export default function FmConflictModal({ conflict, onSettle }: Readonly<FmConfl
         {(conflict?.names ?? []).map((n) => (
           <div key={n} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13 }}>
             <FileTypeIcon icon={getFileIcon(n)} size={14} />
-            <Typography.Text ellipsis={{ showTooltip: true }} style={{ fontSize: 13 }}>{n}</Typography.Text>
+            <Typography.Text ellipsis={{ showTooltip: true }} style={{ fontSize: 13 }}>
+              {n}
+            </Typography.Text>
           </div>
         ))}
       </div>

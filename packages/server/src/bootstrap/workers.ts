@@ -106,7 +106,8 @@ function backgroundJobModules(): BackgroundJobModule[] {
     },
     {
       name: 'report-datasource',
-      run: async () => (await import('../services/report/report-datasource-tasks')).registerReportDatasourceTaskHandlers(),
+      run: async () =>
+        (await import('../services/report/report-datasource-tasks')).registerReportDatasourceTaskHandlers(),
     },
     {
       name: 'report-dataset',
@@ -150,7 +151,10 @@ export async function declareTaskHandlers(): Promise<void> {
     onResult: (result) => {
       recordBackgroundModule(result);
       if (!result.ok) {
-        logger.error(`后台作业声明模块失败：${result.name}（critical=${result.critical} attempts=${result.attempts}）`, result.error);
+        logger.error(
+          `后台作业声明模块失败：${result.name}（critical=${result.critical} attempts=${result.attempts}）`,
+          result.error,
+        );
       } else if (result.attempts > 1) {
         // 首次失败、重试恢复：健康状态最终为 ok，但启动异常仍需留痕
         logger.warn(`后台作业声明模块重试后成功：${result.name}（attempts=${result.attempts}）`);

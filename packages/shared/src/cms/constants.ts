@@ -45,7 +45,10 @@ export const CMS_DISTRIBUTION_MODE_LABELS: Record<(typeof CMS_DISTRIBUTION_MODES
 
 export const CMS_DISTRIBUTION_CONFLICT_STRATEGIES = ['skip', 'overwrite', 'create-new'] as const;
 
-export const CMS_DISTRIBUTION_CONFLICT_STRATEGY_LABELS: Record<(typeof CMS_DISTRIBUTION_CONFLICT_STRATEGIES)[number], string> = {
+export const CMS_DISTRIBUTION_CONFLICT_STRATEGY_LABELS: Record<
+  (typeof CMS_DISTRIBUTION_CONFLICT_STRATEGIES)[number],
+  string
+> = {
   skip: '跳过冲突',
   overwrite: '覆盖目标',
   'create-new': '创建新内容',
@@ -163,16 +166,19 @@ export const CMS_TEMPLATE_RESOLUTION_SOURCE_LABELS: Record<(typeof CMS_TEMPLATE_
 };
 
 /** 主题参数字段类型（后台主题参数面板动态表单） */
-export const CMS_THEME_SETTING_FIELD_TYPES = ['text', 'textarea', 'color', 'number', 'switch', 'select', 'image', 'home-sections', 'model-displays'] as const;
-
-export const CMS_PUBLISH_TARGET_TYPES = [
-  'content',
-  'contents',
-  'channel',
-  'site',
-  'theme',
-  'page',
+export const CMS_THEME_SETTING_FIELD_TYPES = [
+  'text',
+  'textarea',
+  'color',
+  'number',
+  'switch',
+  'select',
+  'image',
+  'home-sections',
+  'model-displays',
 ] as const;
+
+export const CMS_PUBLISH_TARGET_TYPES = ['content', 'contents', 'channel', 'site', 'theme', 'page'] as const;
 
 export const CMS_PUBLISH_TARGET_TYPE_LABELS: Record<(typeof CMS_PUBLISH_TARGET_TYPES)[number], string> = {
   content: '单内容',
@@ -195,11 +201,17 @@ export const CMS_PUBLISH_ARTIFACT_STATUS_LABELS: Record<(typeof CMS_PUBLISH_ARTI
 export const CMS_PUBLISH_ACTIONS = ['cancel', 'resume', 'restart', 'rebuild'] as const;
 
 /** 发布中心受权投影只包含统一 CMS 发布任务。 */
-export const CMS_PUBLISH_TASK_TYPES = [
-  'cms-publish-build',
-] as const;
+export const CMS_PUBLISH_TASK_TYPES = ['cms-publish-build'] as const;
 
-export const CMS_PUBLISHING_TASK_STATUS_FILTERS = ['pending', 'running', 'success', 'failed', 'cancelled', 'active', 'terminal'] as const;
+export const CMS_PUBLISHING_TASK_STATUS_FILTERS = [
+  'pending',
+  'running',
+  'success',
+  'failed',
+  'cancelled',
+  'active',
+  'terminal',
+] as const;
 
 export const CMS_CHANNEL_TYPES = ['list', 'page', 'link'] as const;
 
@@ -256,7 +268,17 @@ export const CMS_RESOURCE_URI_PREFIX = 'cms-res://';
 
 /** 素材引用方（反向索引 owner_type 取值） */
 export const CMS_RESOURCE_OWNER_TYPES = [
-  'site', 'content', 'contentVersion', 'channel', 'friendLink', 'ad', 'page', 'widget', 'form', 'release', 'page_preset_version',
+  'site',
+  'content',
+  'contentVersion',
+  'channel',
+  'friendLink',
+  'ad',
+  'page',
+  'widget',
+  'form',
+  'release',
+  'page_preset_version',
 ] as const;
 
 export type CmsResourceOwnerType = (typeof CMS_RESOURCE_OWNER_TYPES)[number];
@@ -293,7 +315,15 @@ export type CmsOpenScope = (typeof CMS_OPEN_SCOPES)[number];
 
 /** 内容列表允许的排序字段（白名单，fail-closed） */
 export const CMS_OPEN_SORT_FIELDS = [
-  'publishedAt', 'createdAt', 'updatedAt', 'sort', 'topWeight', 'viewCount', 'likeCount', 'favoriteCount', 'id',
+  'publishedAt',
+  'createdAt',
+  'updatedAt',
+  'sort',
+  'topWeight',
+  'viewCount',
+  'likeCount',
+  'favoriteCount',
+  'id',
 ] as const;
 
 export type CmsOpenSortField = (typeof CMS_OPEN_SORT_FIELDS)[number];
@@ -305,15 +335,53 @@ export type CmsOpenInclude = (typeof CMS_OPEN_INCLUDES)[number];
 
 /** 内容对象允许被 `fields` 裁剪保留的字段（未列出的字段一律不输出） */
 export const CMS_OPEN_CONTENT_FIELDS = [
-  'id', 'siteId', 'channelId', 'channelCode', 'modelCode', 'contentType',
-  'title', 'subTitle', 'shortTitle', 'slug', 'summary', 'coverImage', 'coverThumb',
-  'author', 'editor', 'source', 'sourceUrl', 'isOriginal', 'externalLink',
-  'isTop', 'topWeight', 'isRecommend', 'isHot', 'hasImage', 'hasVideo', 'hasAttachment',
-  'viewCount', 'likeCount', 'favoriteCount', 'sort', 'version',
-  'seoTitle', 'seoKeywords', 'seoDescription',
-  'publishedAt', 'expireAt', 'createdAt', 'updatedAt', 'url',
+  'id',
+  'siteId',
+  'channelId',
+  'channelCode',
+  'modelCode',
+  'contentType',
+  'title',
+  'subTitle',
+  'shortTitle',
+  'slug',
+  'summary',
+  'coverImage',
+  'coverThumb',
+  'author',
+  'editor',
+  'source',
+  'sourceUrl',
+  'isOriginal',
+  'externalLink',
+  'isTop',
+  'topWeight',
+  'isRecommend',
+  'isHot',
+  'hasImage',
+  'hasVideo',
+  'hasAttachment',
+  'viewCount',
+  'likeCount',
+  'favoriteCount',
+  'sort',
+  'version',
+  'seoTitle',
+  'seoKeywords',
+  'seoDescription',
+  'publishedAt',
+  'expireAt',
+  'createdAt',
+  'updatedAt',
+  'url',
   // include 展开项
-  'body', 'extend', 'tags', 'channel', 'relations', 'attachments', 'mediaData',
+  'body',
+  'extend',
+  'tags',
+  'channel',
+  'relations',
+  'attachments',
+  'mediaData',
 ] as const;
 
 /** 列表分页上限（cursor 模式同样适用） */
@@ -378,7 +446,14 @@ export const CMS_PAGE_BLOCK_AUDIENCE_LABELS: Record<(typeof CMS_PAGE_BLOCK_AUDIE
 export const CMS_PAGE_BLOCK_AUDIENCE_OPTIONS = createLabelOptionsFromMap(CMS_PAGE_BLOCK_AUDIENCE_LABELS);
 
 /** 可视化页面搭建的区块类型 */
-export const CMS_PAGE_BLOCK_TYPE_VALUES = ['hero', 'richtext', 'image', 'content-list', 'columns', 'widget-ref'] as const;
+export const CMS_PAGE_BLOCK_TYPE_VALUES = [
+  'hero',
+  'richtext',
+  'image',
+  'content-list',
+  'columns',
+  'widget-ref',
+] as const;
 
 export const CMS_PAGE_BLOCK_TYPE_LABELS: Record<(typeof CMS_PAGE_BLOCK_TYPE_VALUES)[number], string> = {
   hero: 'Hero 横幅',
@@ -441,10 +516,20 @@ export const CMS_WIDGET_REF_OWNER_TYPES = ['page', 'theme_slot'] as const;
 export const CMS_WIDGET_SLOT_KEYS = ['home.main', 'home.sidebar', 'detail.related', 'footer'] as const;
 
 export const CMS_HOME_SECTION_SOURCES = ['channel', 'latest', 'recommended', 'hot', 'collection'] as const;
-export const CMS_HOME_SECTION_SOURCE_LABELS = { channel: '指定栏目', latest: '全站最新', recommended: '推荐内容', hot: '热门内容', collection: '内容集合' };
+export const CMS_HOME_SECTION_SOURCE_LABELS = {
+  channel: '指定栏目',
+  latest: '全站最新',
+  recommended: '推荐内容',
+  hot: '热门内容',
+  collection: '内容集合',
+};
 export const CMS_HOME_SECTION_SOURCE_OPTIONS = createLabelOptionsFromMap(CMS_HOME_SECTION_SOURCE_LABELS);
 export const CMS_HOME_SECTION_STYLES = ['feature-list', 'cards', 'compact'] as const;
-export const CMS_HOME_SECTION_STYLE_LABELS = { 'feature-list': '首条图文，其余标题', cards: '图文卡片', compact: '紧凑标题' };
+export const CMS_HOME_SECTION_STYLE_LABELS = {
+  'feature-list': '首条图文，其余标题',
+  cards: '图文卡片',
+  compact: '紧凑标题',
+};
 export const CMS_HOME_SECTION_STYLE_OPTIONS = createLabelOptionsFromMap(CMS_HOME_SECTION_STYLE_LABELS);
 export const CMS_HOME_IMAGE_RATIOS = ['wide', 'square', 'portrait'] as const;
 export const CMS_HOME_IMAGE_RATIO_LABELS = { wide: '横图 16:9', square: '方图 1:1', portrait: '竖图 3:4' };
@@ -456,17 +541,77 @@ export const CMS_MODEL_DISPLAY_OPTIONS = createLabelOptionsFromMap(CMS_MODEL_DIS
 export const CMS_FEEDBACK_STATUSES = ['new', 'processing', 'resolved', 'closed'] as const;
 export const CMS_FEEDBACK_STATUS_LABELS = { new: '待处理', processing: '处理中', resolved: '已处理', closed: '已关闭' };
 export const CMS_FEEDBACK_STATUS_OPTIONS = createLabelOptionsFromMap(CMS_FEEDBACK_STATUS_LABELS);
-export const CMS_EDITORIAL_TASK_STATUSES = ['open', 'in_progress', 'edit_done', 'online', 'observing', 'verified', 'cancelled'] as const;
-export const CMS_EDITORIAL_TASK_STATUS_LABELS = { open: '待开始', in_progress: '进行中', edit_done: '编辑完成待上线', online: '已上线', observing: '效果观察中', verified: '已验证', cancelled: '已取消' };
+export const CMS_EDITORIAL_TASK_STATUSES = [
+  'open',
+  'in_progress',
+  'edit_done',
+  'online',
+  'observing',
+  'verified',
+  'cancelled',
+] as const;
+export const CMS_EDITORIAL_TASK_STATUS_LABELS = {
+  open: '待开始',
+  in_progress: '进行中',
+  edit_done: '编辑完成待上线',
+  online: '已上线',
+  observing: '效果观察中',
+  verified: '已验证',
+  cancelled: '已取消',
+};
 export const CMS_EDITORIAL_TASK_STATUS_OPTIONS = createLabelOptionsFromMap(CMS_EDITORIAL_TASK_STATUS_LABELS);
 export const CMS_EDITORIAL_TASK_SOURCES = ['manual', 'search', 'submission', 'review'] as const;
-export const CMS_EDITORIAL_TASK_SOURCE_LABELS = { manual: '手工事项', search: '无结果搜索', submission: '表单来信', review: '内容复核' };
-export const CMS_WORKSPACE_QUEUES = ['mine', 'review', 'overdue', 'notes', 'unpublished', 'feedback', 'tasks', 'reviews'] as const;
-export const CMS_WORKSPACE_QUEUE_LABELS = { mine: '我的稿件', review: '待审核', overdue: '逾期稿件', notes: '未解决批注', unpublished: '待发布修改', feedback: '待办理反馈', tasks: '编辑事项', reviews: '内容复核' };
+export const CMS_EDITORIAL_TASK_SOURCE_LABELS = {
+  manual: '手工事项',
+  search: '无结果搜索',
+  submission: '表单来信',
+  review: '内容复核',
+};
+export const CMS_WORKSPACE_QUEUES = [
+  'mine',
+  'review',
+  'overdue',
+  'notes',
+  'unpublished',
+  'feedback',
+  'tasks',
+  'reviews',
+] as const;
+export const CMS_WORKSPACE_QUEUE_LABELS = {
+  mine: '我的稿件',
+  review: '待审核',
+  overdue: '逾期稿件',
+  notes: '未解决批注',
+  unpublished: '待发布修改',
+  feedback: '待办理反馈',
+  tasks: '编辑事项',
+  reviews: '内容复核',
+};
 export const CMS_WORKSPACE_QUEUE_OPTIONS = createLabelOptionsFromMap(CMS_WORKSPACE_QUEUE_LABELS);
-export const CMS_ATTRIBUTION_EVENT_NAMES = { entry: 'cms.entry', read: 'cms.read', topicClick: 'cms.topic_click', download: 'cms.download', formComplete: 'cms.form_complete', voteComplete: 'cms.vote_complete' } as const;
-export const CMS_ATTRIBUTION_EVENTS = [CMS_ATTRIBUTION_EVENT_NAMES.entry, CMS_ATTRIBUTION_EVENT_NAMES.read, CMS_ATTRIBUTION_EVENT_NAMES.topicClick, CMS_ATTRIBUTION_EVENT_NAMES.download, CMS_ATTRIBUTION_EVENT_NAMES.formComplete, CMS_ATTRIBUTION_EVENT_NAMES.voteComplete] as const;
-export const CMS_ATTRIBUTION_EVENT_LABELS = { 'cms.entry': '页面入口', 'cms.read': '内容阅读', 'cms.topic_click': '专题按钮', 'cms.download': '资料下载', 'cms.form_complete': '表单完成', 'cms.vote_complete': '投票完成' };
+export const CMS_ATTRIBUTION_EVENT_NAMES = {
+  entry: 'cms.entry',
+  read: 'cms.read',
+  topicClick: 'cms.topic_click',
+  download: 'cms.download',
+  formComplete: 'cms.form_complete',
+  voteComplete: 'cms.vote_complete',
+} as const;
+export const CMS_ATTRIBUTION_EVENTS = [
+  CMS_ATTRIBUTION_EVENT_NAMES.entry,
+  CMS_ATTRIBUTION_EVENT_NAMES.read,
+  CMS_ATTRIBUTION_EVENT_NAMES.topicClick,
+  CMS_ATTRIBUTION_EVENT_NAMES.download,
+  CMS_ATTRIBUTION_EVENT_NAMES.formComplete,
+  CMS_ATTRIBUTION_EVENT_NAMES.voteComplete,
+] as const;
+export const CMS_ATTRIBUTION_EVENT_LABELS = {
+  'cms.entry': '页面入口',
+  'cms.read': '内容阅读',
+  'cms.topic_click': '专题按钮',
+  'cms.download': '资料下载',
+  'cms.form_complete': '表单完成',
+  'cms.vote_complete': '投票完成',
+};
 export const CMS_ATTRIBUTION_EVENT_OPTIONS = createLabelOptionsFromMap(CMS_ATTRIBUTION_EVENT_LABELS);
 
 /** CMS 会员订阅对象类型。 */
@@ -486,7 +631,14 @@ export const CMS_INTERACTION_KINDS = ['survey', 'poll'] as const;
 export const CMS_INTERACTION_STATUSES = ['draft', 'published', 'closed'] as const;
 
 export const CMS_INTERACTION_QUESTION_TYPES = [
-  'single', 'multiple', 'text', 'rating', 'nps', 'matrix', 'date', 'number',
+  'single',
+  'multiple',
+  'text',
+  'rating',
+  'nps',
+  'matrix',
+  'date',
+  'number',
 ] as const;
 
 export const CMS_INTERACTION_PARTICIPANT_SCOPES = ['anonymous', 'member'] as const;
@@ -526,7 +678,6 @@ export const CMS_INTERACTION_QUESTION_TYPE_LABELS: Record<(typeof CMS_INTERACTIO
   number: '数字',
 };
 
-
 export const CMS_INTERACTION_QUESTION_TYPE_OPTIONS = createLabelOptionsFromMap(CMS_INTERACTION_QUESTION_TYPE_LABELS);
 /** 需要配置候选选项的题型（矩阵的选项即为列） */
 export const CMS_INTERACTION_CHOICE_QUESTION_TYPES = ['single', 'multiple', 'matrix'] as const;
@@ -554,12 +705,17 @@ export const CMS_INTERACTION_CONDITION_OP_LABELS: Record<(typeof CMS_INTERACTION
 
 export const CMS_INTERACTION_CONDITION_OP_OPTIONS = createLabelOptionsFromMap(CMS_INTERACTION_CONDITION_OP_LABELS);
 
-export const CMS_INTERACTION_PARTICIPANT_SCOPE_LABELS: Record<(typeof CMS_INTERACTION_PARTICIPANT_SCOPES)[number], string> = {
+export const CMS_INTERACTION_PARTICIPANT_SCOPE_LABELS: Record<
+  (typeof CMS_INTERACTION_PARTICIPANT_SCOPES)[number],
+  string
+> = {
   anonymous: '游客与会员',
   member: '仅会员',
 };
 
-export const CMS_INTERACTION_PARTICIPANT_SCOPE_OPTIONS = createLabelOptionsFromMap(CMS_INTERACTION_PARTICIPANT_SCOPE_LABELS);
+export const CMS_INTERACTION_PARTICIPANT_SCOPE_OPTIONS = createLabelOptionsFromMap(
+  CMS_INTERACTION_PARTICIPANT_SCOPE_LABELS,
+);
 
 export const CMS_INTERACTION_REPEAT_POLICY_LABELS: Record<(typeof CMS_INTERACTION_REPEAT_POLICIES)[number], string> = {
   once_per_member: '每位会员一次',
@@ -567,23 +723,28 @@ export const CMS_INTERACTION_REPEAT_POLICY_LABELS: Record<(typeof CMS_INTERACTIO
   multiple: '允许多次',
 };
 
-
 export const CMS_INTERACTION_REPEAT_POLICY_OPTIONS = createLabelOptionsFromMap(CMS_INTERACTION_REPEAT_POLICY_LABELS);
-export const CMS_INTERACTION_RESULT_VISIBILITY_LABELS: Record<(typeof CMS_INTERACTION_RESULT_VISIBILITIES)[number], string> = {
+export const CMS_INTERACTION_RESULT_VISIBILITY_LABELS: Record<
+  (typeof CMS_INTERACTION_RESULT_VISIBILITIES)[number],
+  string
+> = {
   always: '始终可见',
   after_submit: '提交后可见',
   after_close: '关闭后可见',
   hidden: '不公开',
 };
 
-export const CMS_INTERACTION_RESULT_VISIBILITY_OPTIONS = createLabelOptionsFromMap(CMS_INTERACTION_RESULT_VISIBILITY_LABELS);
+export const CMS_INTERACTION_RESULT_VISIBILITY_OPTIONS = createLabelOptionsFromMap(
+  CMS_INTERACTION_RESULT_VISIBILITY_LABELS,
+);
 
-export const CMS_INTERACTION_CAPTCHA_POLICY_LABELS: Record<(typeof CMS_INTERACTION_CAPTCHA_POLICIES)[number], string> = {
-  inherit: '继承站点',
-  none: '不启用',
-  math: '数学验证码',
-  turnstile: 'Cloudflare Turnstile',
-};
+export const CMS_INTERACTION_CAPTCHA_POLICY_LABELS: Record<(typeof CMS_INTERACTION_CAPTCHA_POLICIES)[number], string> =
+  {
+    inherit: '继承站点',
+    none: '不启用',
+    math: '数学验证码',
+    turnstile: 'Cloudflare Turnstile',
+  };
 
 export const CMS_INTERACTION_CAPTCHA_POLICY_OPTIONS = createLabelOptionsFromMap(CMS_INTERACTION_CAPTCHA_POLICY_LABELS);
 
@@ -613,7 +774,23 @@ export const CMS_INTERACTION_DAILY_LIMITS = {
 } as const;
 
 /** CMS 内容操作日志动作（内容级时间线） */
-export const CMS_CONTENT_OP_ACTIONS = ['created', 'updated', 'submitted', 'approved', 'published', 'rejected', 'offlined', 'recycled', 'restored', 'rolled_back', 'archived', 'unarchived', 'moved', 'locked', 'unlocked'] as const;
+export const CMS_CONTENT_OP_ACTIONS = [
+  'created',
+  'updated',
+  'submitted',
+  'approved',
+  'published',
+  'rejected',
+  'offlined',
+  'recycled',
+  'restored',
+  'rolled_back',
+  'archived',
+  'unarchived',
+  'moved',
+  'locked',
+  'unlocked',
+] as const;
 
 export const CMS_CONTENT_OP_ACTION_LABELS: Record<(typeof CMS_CONTENT_OP_ACTIONS)[number], string> = {
   created: '创建',
@@ -633,7 +810,25 @@ export const CMS_CONTENT_OP_ACTION_LABELS: Record<(typeof CMS_CONTENT_OP_ACTIONS
   unlocked: '解除锁定',
 };
 
-export const CMS_FIELD_TYPES = ['text', 'textarea', 'richtext', 'number', 'date', 'datetime', 'image', 'file', 'select', 'radio', 'checkbox', 'switch', 'reference', 'references', 'object', 'array', 'blocks'] as const;
+export const CMS_FIELD_TYPES = [
+  'text',
+  'textarea',
+  'richtext',
+  'number',
+  'date',
+  'datetime',
+  'image',
+  'file',
+  'select',
+  'radio',
+  'checkbox',
+  'switch',
+  'reference',
+  'references',
+  'object',
+  'array',
+  'blocks',
+] as const;
 export const CMS_COMPONENT_FIELD_TYPES = CMS_FIELD_TYPES;
 export const CMS_MODEL_MAX_DEPTH = 6;
 export const CMS_MODEL_MAX_FIELDS = 500;
@@ -658,19 +853,58 @@ export const CMS_FIELD_TYPE_LABELS: Record<(typeof CMS_FIELD_TYPES)[number], str
   blocks: '动态区块',
 };
 export const CMS_FIELD_TYPE_OPTIONS = createLabelOptionsFromMap(CMS_FIELD_TYPE_LABELS);
-export const CMS_FIELD_OPTION_SOURCE_OPTIONS = createLabelOptionsFromMap({ manual: '手工选项', dict: '系统字典' } as const);
+export const CMS_FIELD_OPTION_SOURCE_OPTIONS = createLabelOptionsFromMap({
+  manual: '手工选项',
+  dict: '系统字典',
+} as const);
 
 /** CMS 前台预览路径前缀（无域名绑定时通过 /__cms/{siteCode}/... 访问站点） */
 export const CMS_PREVIEW_PREFIX = '/__cms';
 export const CMS_RELEASE_SOURCES = ['manual', 'content', 'configuration'] as const;
 export const CMS_PREVIEW_MODES = ['working', 'candidate', 'online'] as const;
 export const CMS_RELEASE_CHECK_KINDS = ['release', 'quality', 'dependency', 'unique'] as const;
-export const CMS_RELEASE_CHECK_OBJECT_KINDS = ['release', 'site', 'content', 'channel', 'page', 'widget', 'resource', 'model', 'tag'] as const;
+export const CMS_RELEASE_CHECK_OBJECT_KINDS = [
+  'release',
+  'site',
+  'content',
+  'channel',
+  'page',
+  'widget',
+  'resource',
+  'model',
+  'tag',
+] as const;
 export const CMS_RELEASE_CHECK_ACTIONS = ['edit', 'select-approved', 'review', 'rebuild', 'recreate'] as const;
-export const CMS_RELEASE_CHECK_ACTION_LABELS = { edit: '编辑后重新准备', 'select-approved': '选择已批准依赖', review: '完成审核后重新检查', rebuild: '构建候选部署', recreate: '重新准备发布单' };
-export const CMS_PREVIEW_MODE_LABELS = { working: '已保存工作稿', candidate: '本次候选部署', online: '当前线上版本' } as const;
-export const CMS_RELEASE_CHANGE_KINDS = ['content', 'site', 'channel', 'page', 'widget', 'resource', 'navigation'] as const;
-export const CMS_RELEASE_CHANGE_LABELS = { content: '内容', site: '站点', channel: '栏目', page: '页面', widget: '部件', resource: '素材', navigation: '配置关联' } as const;
+export const CMS_RELEASE_CHECK_ACTION_LABELS = {
+  edit: '编辑后重新准备',
+  'select-approved': '选择已批准依赖',
+  review: '完成审核后重新检查',
+  rebuild: '构建候选部署',
+  recreate: '重新准备发布单',
+};
+export const CMS_PREVIEW_MODE_LABELS = {
+  working: '已保存工作稿',
+  candidate: '本次候选部署',
+  online: '当前线上版本',
+} as const;
+export const CMS_RELEASE_CHANGE_KINDS = [
+  'content',
+  'site',
+  'channel',
+  'page',
+  'widget',
+  'resource',
+  'navigation',
+] as const;
+export const CMS_RELEASE_CHANGE_LABELS = {
+  content: '内容',
+  site: '站点',
+  channel: '栏目',
+  page: '页面',
+  widget: '部件',
+  resource: '素材',
+  navigation: '配置关联',
+} as const;
 export const CMS_RELEASE_CHANGE_OPERATIONS = { create: '新增', update: '修改', remove: '移除' } as const;
 
 /**
@@ -712,7 +946,16 @@ export const CMS_PUSH_ENGINE_LABELS: Record<(typeof CMS_PUSH_ENGINES)[number], s
   indexnow: 'IndexNow（Bing 等）',
 };
 
-export const CMS_FORM_FIELD_TYPES = ['text', 'textarea', 'select', 'radio', 'email', 'mobile', 'url', 'number'] as const;
+export const CMS_FORM_FIELD_TYPES = [
+  'text',
+  'textarea',
+  'select',
+  'radio',
+  'email',
+  'mobile',
+  'url',
+  'number',
+] as const;
 
 export const CMS_FORM_FIELD_TYPE_LABELS: Record<(typeof CMS_FORM_FIELD_TYPES)[number], string> = {
   text: '单行文本',
@@ -752,30 +995,114 @@ export const CMS_TWITTER_CARD_LABELS: Record<(typeof CMS_TWITTER_CARDS)[number],
 
 /** CMS v2 telemetry: server success events cannot be submitted by browsers. */
 export const CMS_TELEMETRY_ENVIRONMENTS = ['live', 'preview', 'internal-test'] as const;
-export const CMS_TELEMETRY_CLIENT_EVENTS = ['cms.page_view', 'cms.engagement', 'cms.read', 'cms.search', 'cms.search_click', 'cms.component_impression', 'cms.component_click', 'cms.media_start', 'cms.media_progress', 'cms.media_error', 'cms.download_click', 'cms.form_start', 'cms.form_error'] as const;
-export const CMS_TELEMETRY_SERVER_EVENTS = ['cms.form_complete', 'cms.vote_complete', 'cms.comment_complete', 'cms.follow_complete', 'cms.download_delivered'] as const;
+export const CMS_TELEMETRY_CLIENT_EVENTS = [
+  'cms.page_view',
+  'cms.engagement',
+  'cms.read',
+  'cms.search',
+  'cms.search_click',
+  'cms.component_impression',
+  'cms.component_click',
+  'cms.media_start',
+  'cms.media_progress',
+  'cms.media_error',
+  'cms.download_click',
+  'cms.form_start',
+  'cms.form_error',
+] as const;
+export const CMS_TELEMETRY_SERVER_EVENTS = [
+  'cms.form_complete',
+  'cms.vote_complete',
+  'cms.comment_complete',
+  'cms.follow_complete',
+  'cms.download_delivered',
+] as const;
 
 export const CMS_TELEMETRY_ATTRIBUTION_STATUSES = ['matched', 'unmatched', 'missing_context'] as const;
 export type CmsTelemetryAttributionStatus = (typeof CMS_TELEMETRY_ATTRIBUTION_STATUSES)[number];
 export const CMS_TELEMETRY_DELIVERY_STATUSES = ['pending', 'retrying', 'processing', 'failed', 'delivered'] as const;
-export const CMS_TELEMETRY_DELIVERY_STATUS_LABELS = { pending: '待投递', retrying: '等待重试', processing: '投递中', failed: '自动重试已停止', delivered: '已入库' } as const;
+export const CMS_TELEMETRY_DELIVERY_STATUS_LABELS = {
+  pending: '待投递',
+  retrying: '等待重试',
+  processing: '投递中',
+  failed: '自动重试已停止',
+  delivered: '已入库',
+} as const;
 
 export const CMS_EDITORIAL_GOAL_METRICS = ['no_result_rate', 'read_rate', 'conversion_rate', 'manual'] as const;
-export const CMS_EDITORIAL_GOAL_METRIC_LABELS = { no_result_rate: '无结果率', read_rate: '有效阅读率', conversion_rate: '访客转化率', manual: '人工核验' } as const;
-export const CMS_EDITORIAL_OBSERVATION_OUTCOMES = ['pending', 'incomplete_coverage', 'insufficient_sample', 'interrupted', 'not_improved', 'improved', 'manual_review'] as const;
-export const CMS_EDITORIAL_OBSERVATION_LABELS = { pending: '观察窗口尚未结束', incomplete_coverage: '采集覆盖不足', insufficient_sample: '样本不足', interrupted: '解决修订已被替换或撤下', not_improved: '尚未达到改善目标', improved: '指标达到改善目标', manual_review: '需人工核验' } as const;
+export const CMS_EDITORIAL_GOAL_METRIC_LABELS = {
+  no_result_rate: '无结果率',
+  read_rate: '有效阅读率',
+  conversion_rate: '访客转化率',
+  manual: '人工核验',
+} as const;
+export const CMS_EDITORIAL_OBSERVATION_OUTCOMES = [
+  'pending',
+  'incomplete_coverage',
+  'insufficient_sample',
+  'interrupted',
+  'not_improved',
+  'improved',
+  'manual_review',
+] as const;
+export const CMS_EDITORIAL_OBSERVATION_LABELS = {
+  pending: '观察窗口尚未结束',
+  incomplete_coverage: '采集覆盖不足',
+  insufficient_sample: '样本不足',
+  interrupted: '解决修订已被替换或撤下',
+  not_improved: '尚未达到改善目标',
+  improved: '指标达到改善目标',
+  manual_review: '需人工核验',
+} as const;
 
-export const CMS_CONTENT_REVIEW_ISSUE_KINDS = ['review_due','validity_expired','validity_expiring','asset_revoked','asset_expired','asset_expiring','broken_link'] as const;
-export const CMS_CONTENT_REVIEW_ISSUE_LABELS = { review_due:'复核到期',validity_expired:'资料已失效',validity_expiring:'资料即将失效',asset_revoked:'素材已撤权',asset_expired:'素材授权已到期',asset_expiring:'素材授权临近到期',broken_link:'失效链接' } as const;
+export const CMS_CONTENT_REVIEW_ISSUE_KINDS = [
+  'review_due',
+  'validity_expired',
+  'validity_expiring',
+  'asset_revoked',
+  'asset_expired',
+  'asset_expiring',
+  'broken_link',
+] as const;
+export const CMS_CONTENT_REVIEW_ISSUE_LABELS = {
+  review_due: '复核到期',
+  validity_expired: '资料已失效',
+  validity_expiring: '资料即将失效',
+  asset_revoked: '素材已撤权',
+  asset_expired: '素材授权已到期',
+  asset_expiring: '素材授权临近到期',
+  broken_link: '失效链接',
+} as const;
 
-export const CMS_EDITORIAL_TASK_HISTORY_ACTION_LABELS: Record<string, string> = { baseline: '建立追踪基准', created: '创建事项', updated: '更新事项', edit_completed: '完成编辑', activated: '实际发布上线', observing: '开始观察', observation: '更新观察证据', verified: '确认复盘验证', reopened: '开启新一轮', cancelled: '取消处理', interrupted: '观察中断', review_confirmed: '确认定期复核' };
+export const CMS_EDITORIAL_TASK_HISTORY_ACTION_LABELS: Record<string, string> = {
+  baseline: '建立追踪基准',
+  created: '创建事项',
+  updated: '更新事项',
+  edit_completed: '完成编辑',
+  activated: '实际发布上线',
+  observing: '开始观察',
+  observation: '更新观察证据',
+  verified: '确认复盘验证',
+  reopened: '开启新一轮',
+  cancelled: '取消处理',
+  interrupted: '观察中断',
+  review_confirmed: '确认定期复核',
+};
 export const CMS_PREVIEW_EDIT_TARGET_KINDS = ['page', 'site', 'widget', 'content', 'channel'] as const;
 
 export const CMS_DEPLOYMENT_STORAGE_STATES = ['available', 'purging', 'purged'] as const;
 export const CMS_DEPLOYMENT_STORAGE_LABELS = { available: '已保留', purging: '回收中', purged: '已回收' };
 
 export const CMS_PAGE_IMAGE_RATIOS = ['auto', '21:9', '16:9', '4:3', '1:1', '3:4', '9:16'] as const;
-export const CMS_PAGE_IMAGE_RATIO_LABELS = { auto: '原图比例', '21:9': '21:9 宽幅', '16:9': '16:9 横幅', '4:3': '4:3 横图', '1:1': '1:1 方图', '3:4': '3:4 竖图', '9:16': '9:16 竖幅' };
+export const CMS_PAGE_IMAGE_RATIO_LABELS = {
+  auto: '原图比例',
+  '21:9': '21:9 宽幅',
+  '16:9': '16:9 横幅',
+  '4:3': '4:3 横图',
+  '1:1': '1:1 方图',
+  '3:4': '3:4 竖图',
+  '9:16': '9:16 竖幅',
+};
 export const CMS_PAGE_IMAGE_RATIO_OPTIONS = createLabelOptionsFromMap(CMS_PAGE_IMAGE_RATIO_LABELS);
 
 export const CMS_CONFIGURATION_OBJECT_KINDS = ['site', 'page', 'widget'] as const;
@@ -783,7 +1110,20 @@ export const CMS_CONFIGURATION_STATES = ['saved', 'pending', 'online'] as const;
 export const CMS_CONFIGURATION_STATE_LABELS = { saved: '已保存未上线', pending: '待发布', online: '已上线' };
 
 /** 组合参数只能映射到以下平面 props 字段，禁止任意对象路径。 */
-export const CMS_PAGE_PRESET_FIELD_VALUES = ['title', 'subtitle', 'buttonText', 'buttonUrl', 'channelCode', 'count', 'image', 'src', 'mobileImage', 'imageAlt', 'linkUrl', 'linkLabel'] as const;
+export const CMS_PAGE_PRESET_FIELD_VALUES = [
+  'title',
+  'subtitle',
+  'buttonText',
+  'buttonUrl',
+  'channelCode',
+  'count',
+  'image',
+  'src',
+  'mobileImage',
+  'imageAlt',
+  'linkUrl',
+  'linkLabel',
+] as const;
 export type CmsPagePresetField = (typeof CMS_PAGE_PRESET_FIELD_VALUES)[number];
 export const CMS_PAGE_PRESET_FIELDS: readonly {
   value: CmsPagePresetField;
@@ -805,10 +1145,47 @@ export const CMS_PAGE_PRESET_FIELDS: readonly {
   { value: 'linkLabel', label: '链接说明', kind: 'text', blockTypes: ['image'] },
 ];
 
-export const CMS_DELIVERY_STATUSES = ['activated', 'cache_refreshing', 'checking', 'passed', 'unverified', 'failed', 'superseded'] as const;
-export const CMS_DELIVERY_CAUSES = ['activate', 'rollback', 'withdraw', 'restore', 'rights', 'expiry', 'manual'] as const;
+export const CMS_DELIVERY_STATUSES = [
+  'activated',
+  'cache_refreshing',
+  'checking',
+  'passed',
+  'unverified',
+  'failed',
+  'superseded',
+] as const;
+export const CMS_DELIVERY_CAUSES = [
+  'activate',
+  'rollback',
+  'withdraw',
+  'restore',
+  'rights',
+  'expiry',
+  'manual',
+] as const;
 export const CMS_DELIVERY_OBSERVATION_STATUSES = ['passed', 'unverified', 'failed'] as const;
 export const CMS_DELIVERY_PURGE_STATUSES = ['pending', 'not_configured', 'accepted', 'failed'] as const;
-export const CMS_DELIVERY_STATUS_LABELS = { activated: '已激活，等待交付', cache_refreshing: '缓存刷新中', checking: '正在检测页面', passed: '交付检测通过', unverified: '尚未完整验证', failed: '交付异常', superseded: '已被新版本替代' } as const;
-export const CMS_DELIVERY_CAUSE_LABELS = { activate: '发布激活', rollback: '版本回滚', withdraw: '内容撤下', restore: '恢复可见', rights: '素材授权变更', expiry: '有效期到期', manual: '主动检测' } as const;
-export const CMS_DELIVERY_PURGE_LABELS = { pending: '等待刷新', not_configured: '未配置刷新服务', accepted: '已接受刷新请求', failed: '刷新请求失败' } as const;
+export const CMS_DELIVERY_STATUS_LABELS = {
+  activated: '已激活，等待交付',
+  cache_refreshing: '缓存刷新中',
+  checking: '正在检测页面',
+  passed: '交付检测通过',
+  unverified: '尚未完整验证',
+  failed: '交付异常',
+  superseded: '已被新版本替代',
+} as const;
+export const CMS_DELIVERY_CAUSE_LABELS = {
+  activate: '发布激活',
+  rollback: '版本回滚',
+  withdraw: '内容撤下',
+  restore: '恢复可见',
+  rights: '素材授权变更',
+  expiry: '有效期到期',
+  manual: '主动检测',
+} as const;
+export const CMS_DELIVERY_PURGE_LABELS = {
+  pending: '等待刷新',
+  not_configured: '未配置刷新服务',
+  accepted: '已接受刷新请求',
+  failed: '刷新请求失败',
+} as const;

@@ -128,7 +128,10 @@ export interface FieldMaskDecision {
  * 为当前查看者计算一组敏感字段的打码决策；返回的字段都需要打码，其余（停用 / 豁免 / 超管）已过滤。
  * 同一权限集合在一次调用内只判定一次。
  */
-export async function resolveMaskDecisions(refs: readonly SensitiveFieldRef[], executor?: DbExecutor): Promise<FieldMaskDecision[]> {
+export async function resolveMaskDecisions(
+  refs: readonly SensitiveFieldRef[],
+  executor?: DbExecutor,
+): Promise<FieldMaskDecision[]> {
   if (refs.length === 0 || viewerBypassesAll()) return [];
   const map = await getPolicyMap(executor);
   const exemptionCache = new Map<string, Promise<boolean>>();

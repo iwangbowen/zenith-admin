@@ -10,7 +10,13 @@ import { formatTimestamps } from '../../lib/datetime';
 import { tenantScope } from '../../lib/tenant';
 import { ensureMpAccountExists } from './mp-account.service';
 import { ensureFanExists, findExistingFanOpenids } from './mp-fan.service';
-import { getAllPrivateTemplates, sendTemplateMessage, setTemplateIndustry, getTemplateIndustry, WechatApiError } from '../../lib/wechat';
+import {
+  getAllPrivateTemplates,
+  sendTemplateMessage,
+  setTemplateIndustry,
+  getTemplateIndustry,
+  WechatApiError,
+} from '../../lib/wechat';
 import { mapWechatError } from '../../lib/wechat-error';
 import type { SendMpTemplateInput } from '@zenith/shared/messaging';
 import { mpTemplateSendLogSchema, type MpTemplateSendStatus, type mpTemplateContract } from '@zenith/shared/mp';
@@ -36,7 +42,14 @@ export function mapMpTemplateSendLog(row: MpTemplateSendLogRow) {
 }
 
 export async function ensureMpTemplateExists(id: number): Promise<MpMessageTemplateRow> {
-  return requireFirstRow(db.select().from(mpMessageTemplates).where(and(eq(mpMessageTemplates.id, id), tenantScope(mpMessageTemplates))).limit(1), '模板不存在');
+  return requireFirstRow(
+    db
+      .select()
+      .from(mpMessageTemplates)
+      .where(and(eq(mpMessageTemplates.id, id), tenantScope(mpMessageTemplates)))
+      .limit(1),
+    '模板不存在',
+  );
 }
 
 export async function getMpTemplateBeforeAudit(id: number) {
@@ -74,13 +87,24 @@ export async function deleteMpTemplate(id: number) {
 
 /** 发送前校验：模板必须存在于本地模板库（本地登记的 templateId 才是可发送集合） */
 export async function assertTemplateExists(accountId: number, templateId: string): Promise<void> {
-  const [tpl] = await db.select({ id: mpMessageTemplates.id }).from(mpMessageTemplates)
-    .where(and(eq(mpMessageTemplates.accountId, accountId), eq(mpMessageTemplates.templateId, templateId), tenantScope(mpMessageTemplates))).limit(1);
+  const [tpl] = await db
+    .select({ id: mpMessageTemplates.id })
+    .from(mpMessageTemplates)
+    .where(
+      and(
+        eq(mpMessageTemplates.accountId, accountId),
+        eq(mpMessageTemplates.templateId, templateId),
+        tenantScope(mpMessageTemplates),
+      ),
+    )
+    .limit(1);
   if (!tpl) throw new HTTPException(400, { message: '模板不存在，请先同步模板库' });
 }
 
 /** 从微信同步模板库 */
-export async function syncMpTemplates(accountId: number): Promise<{ success: boolean; created: number; updated: number; total: number }> {
+export async function syncMpTemplates(
+  accountId: number,
+): Promise<{ success: boolean; created: number; updated: number; total: number }> {
   const account = await ensureMpAccountExists(accountId);
   const tenantId = account.tenantId;
   let templates;
@@ -93,13 +117,26 @@ export async function syncMpTemplates(accountId: number): Promise<{ success: boo
   let updated = 0;
   await db.transaction(async (tx) => {
     for (const t of templates) {
-      const [existing] = await tx.select({ id: mpMessageTemplates.id }).from(mpMessageTemplates)
-        .where(and(eq(mpMessageTemplates.accountId, accountId), eq(mpMessageTemplates.templateId, t.template_id))).limit(1);
+      const [existing] = await tx
+        .select({ id: mpMessageTemplates.id })
+        .from(mpMessageTemplates)
+        .where(and(eq(mpMessageTemplates.accountId, accountId), eq(mpMessageTemplates.templateId, t.template_id)))
+        .limit(1);
       if (existing) {
-        await tx.update(mpMessageTemplates).set({ title: t.title, content: t.content, example: t.example }).where(eq(mpMessageTemplates.id, existing.id));
+        await tx
+          .update(mpMessageTemplates)
+          .set({ title: t.title, content: t.content, example: t.example })
+          .where(eq(mpMessageTemplates.id, existing.id));
         updated += 1;
       } else {
-        await tx.insert(mpMessageTemplates).values({ accountId, templateId: t.template_id, title: t.title, content: t.content, example: t.example, tenantId });
+        await tx.insert(mpMessageTemplates).values({
+          accountId,
+          templateId: t.template_id,
+          title: t.title,
+          content: t.content,
+          example: t.example,
+          tenantId,
+        });
         created += 1;
       }
     }
@@ -114,18 +151,38 @@ export async function sendMpTemplate(input: SendMpTemplateInput) {
   await ensureFanExists(input.accountId, input.openid);
   const tenantId = account.tenantId;
   try {
-    const msgId = await sendTemplateMessage(account, { openid: input.openid, templateId: input.templateId, url: input.url, data: input.data });
+    const msgId = await sendTemplateMessage(account, {
+      openid: input.openid,
+      templateId: input.templateId,
+      url: input.url,
+      data: input.data,
+    });
     // 微信受理只记 pending，最终态以 TEMPLATESENDJOBFINISH 回执收敛（旧实现受理即 success 造成假成功台账）
-    const [log] = await db.insert(mpTemplateSendLogs).values({
-      accountId: input.accountId, templateId: input.templateId, openid: input.openid,
-      data: input.data, url: input.url ?? null, status: 'pending', msgId, tenantId,
-    }).returning();
+    const [log] = await db
+      .insert(mpTemplateSendLogs)
+      .values({
+        accountId: input.accountId,
+        templateId: input.templateId,
+        openid: input.openid,
+        data: input.data,
+        url: input.url ?? null,
+        status: 'pending',
+        msgId,
+        tenantId,
+      })
+      .returning();
     return mapMpTemplateSendLog(log);
   } catch (err) {
     const message = err instanceof WechatApiError ? err.message : '调用微信接口失败，请检查网络或稍后重试';
     await db.insert(mpTemplateSendLogs).values({
-      accountId: input.accountId, templateId: input.templateId, openid: input.openid,
-      data: input.data, url: input.url ?? null, status: 'failed', errorMsg: message, tenantId,
+      accountId: input.accountId,
+      templateId: input.templateId,
+      openid: input.openid,
+      data: input.data,
+      url: input.url ?? null,
+      status: 'failed',
+      errorMsg: message,
+      tenantId,
     });
     mapWechatError(err);
   }
@@ -169,7 +226,13 @@ export async function getMpTemplateIndustry(accountId: number) {
 }
 
 /** 批量发送模板消息：对多个 openid 逐一下发，逐条落库，返回成功/失败计数。 */
-export async function batchSendMpTemplate(input: { accountId: number; templateId: string; openids: string[]; url?: string; data: Record<string, { value: string; color?: string }> }) {
+export async function batchSendMpTemplate(input: {
+  accountId: number;
+  templateId: string;
+  openids: string[];
+  url?: string;
+  data: Record<string, { value: string; color?: string }>;
+}) {
   const account = await ensureMpAccountExists(input.accountId);
   await assertTemplateExists(input.accountId, input.templateId);
   const tenantId = account.tenantId;
@@ -179,17 +242,49 @@ export async function batchSendMpTemplate(input: { accountId: number; templateId
   let failed = 0;
   for (const openid of uniqOpenids) {
     if (!existingFans.has(openid)) {
-      await db.insert(mpTemplateSendLogs).values({ accountId: input.accountId, templateId: input.templateId, openid, data: input.data, url: input.url ?? null, status: 'failed', errorMsg: '粉丝不存在或已拉黑', tenantId });
+      await db.insert(mpTemplateSendLogs).values({
+        accountId: input.accountId,
+        templateId: input.templateId,
+        openid,
+        data: input.data,
+        url: input.url ?? null,
+        status: 'failed',
+        errorMsg: '粉丝不存在或已拉黑',
+        tenantId,
+      });
       failed += 1;
       continue;
     }
     try {
-      const msgId = await sendTemplateMessage(account, { openid, templateId: input.templateId, url: input.url, data: input.data });
-      await db.insert(mpTemplateSendLogs).values({ accountId: input.accountId, templateId: input.templateId, openid, data: input.data, url: input.url ?? null, status: 'pending', msgId, tenantId });
+      const msgId = await sendTemplateMessage(account, {
+        openid,
+        templateId: input.templateId,
+        url: input.url,
+        data: input.data,
+      });
+      await db.insert(mpTemplateSendLogs).values({
+        accountId: input.accountId,
+        templateId: input.templateId,
+        openid,
+        data: input.data,
+        url: input.url ?? null,
+        status: 'pending',
+        msgId,
+        tenantId,
+      });
       success += 1;
     } catch (err) {
       const message = err instanceof WechatApiError ? err.message : '调用微信接口失败';
-      await db.insert(mpTemplateSendLogs).values({ accountId: input.accountId, templateId: input.templateId, openid, data: input.data, url: input.url ?? null, status: 'failed', errorMsg: message, tenantId });
+      await db.insert(mpTemplateSendLogs).values({
+        accountId: input.accountId,
+        templateId: input.templateId,
+        openid,
+        data: input.data,
+        url: input.url ?? null,
+        status: 'failed',
+        errorMsg: message,
+        tenantId,
+      });
       failed += 1;
     }
   }
@@ -203,7 +298,8 @@ export async function batchSendMpTemplate(input: { accountId: number; templateId
  */
 export async function handleTemplateSendReceipt(accountId: number, msgId: string, status: string): Promise<void> {
   const finalStatus: MpTemplateSendStatus = status === 'success' ? 'success' : 'failed';
-  await db.update(mpTemplateSendLogs)
+  await db
+    .update(mpTemplateSendLogs)
     .set({ status: finalStatus, errorMsg: finalStatus === 'failed' ? `送达失败：${status}` : null })
     .where(and(eq(mpTemplateSendLogs.accountId, accountId), eq(mpTemplateSendLogs.msgId, msgId)));
 }

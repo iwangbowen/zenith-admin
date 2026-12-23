@@ -12,7 +12,7 @@ let active = 0;
 /** Keep scans off the write pool's remaining connections and release their snapshot on SQL timeout. */
 export async function runAnalyticsQuery<T>(query: () => Promise<T>): Promise<T> {
   const scope = getTenantScopeId(currentUser());
-  const key = scope === undefined ? 'all' : scope ?? 0;
+  const key = scope === undefined ? 'all' : (scope ?? 0);
   const running = activeByScope.get(key) ?? 0;
   if (active >= maxQueries || running >= Math.min(3, maxQueries)) {
     throw new HTTPException(429, { message: '当前分析查询过多，请稍后重试' });
@@ -20,7 +20,7 @@ export async function runAnalyticsQuery<T>(query: () => Promise<T>): Promise<T> 
   active += 1;
   activeByScope.set(key, running + 1);
   try {
-    return await readSnapshot(async tx => {
+    return await readSnapshot(async (tx) => {
       await tx.execute(sql`set local statement_timeout = '8s'`);
       await tx.execute(sql`set local lock_timeout = '2s'`);
       // 分析报表的 UV / 留存聚合会在大时间窗内做去重排序；默认 4MB 会落盘。

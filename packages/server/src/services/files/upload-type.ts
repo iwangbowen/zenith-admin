@@ -8,7 +8,10 @@ export interface UploadTypeSource {
 }
 
 export function blobUploadTypeSource(blob: Blob): UploadTypeSource {
-  return { size: blob.size, read: async (offset, length) => Buffer.from(await blob.slice(offset, offset + length).arrayBuffer()) };
+  return {
+    size: blob.size,
+    read: async (offset, length) => Buffer.from(await blob.slice(offset, offset + length).arrayBuffer()),
+  };
 }
 
 const CFB_SIGNATURE = Buffer.from('d0cf11e0a1b11ae1', 'hex');
@@ -52,7 +55,9 @@ async function detectCompoundOfficeMime(source: UploadTypeSource): Promise<strin
   const header = await read(0, 512);
   const version = header.readUInt16LE(26);
   const shift = header.readUInt16LE(30);
-  requireCompound(header.readUInt16LE(28) === 0xfffe && ((version === 3 && shift === 9) || (version === 4 && shift === 12)));
+  requireCompound(
+    header.readUInt16LE(28) === 0xfffe && ((version === 3 && shift === 9) || (version === 4 && shift === 12)),
+  );
   requireCompound(header.readUInt16LE(32) === 6 && header.readUInt32LE(56) === 4096);
   const sectorSize = 2 ** shift;
   const sectorCount = Math.floor(source.size / sectorSize) - 1;
@@ -126,8 +131,12 @@ async function detectCompoundOfficeMime(source: UploadTypeSource): Promise<strin
     requireCompound(Number.isSafeInteger(size) && size <= source.size);
     return {
       name: directory.toString('utf16le', offset, offset + nameLength - 2),
-      type: directory[offset + 66], left: directory.readUInt32LE(offset + 68), right: directory.readUInt32LE(offset + 72),
-      child: directory.readUInt32LE(offset + 76), start: directory.readUInt32LE(offset + 116), size,
+      type: directory[offset + 66],
+      left: directory.readUInt32LE(offset + 68),
+      right: directory.readUInt32LE(offset + 72),
+      child: directory.readUInt32LE(offset + 76),
+      start: directory.readUInt32LE(offset + 116),
+      size,
     };
   };
   const root = entry(0);
@@ -174,7 +183,7 @@ async function detectCompoundOfficeMime(source: UploadTypeSource): Promise<strin
     const offset = main.start * 64;
     requireCompound(offset + 8 <= root.size);
     const block = await chainSector(root.start, Math.floor(offset / sectorSize));
-    signature = block.subarray(offset % sectorSize, offset % sectorSize + 8);
+    signature = block.subarray(offset % sectorSize, (offset % sectorSize) + 8);
   }
   if (mime === 'application/msword') return signature.readUInt16LE(0) === 0xa5ec ? mime : undefined;
   if (mime === 'application/vnd.ms-excel') {
@@ -188,7 +197,7 @@ export async function detectUploadMimeType(source: UploadTypeSource, fallbackMim
   const head = await source.read(0, Math.min(source.size, 4100));
   if (isCompoundFile(head)) {
     try {
-      return await detectCompoundOfficeMime(source) ?? CFB_MIME;
+      return (await detectCompoundOfficeMime(source)) ?? CFB_MIME;
     } catch (error) {
       if (error instanceof InvalidCompoundFile) return CFB_MIME;
       throw error;
@@ -198,12 +207,22 @@ export async function detectUploadMimeType(source: UploadTypeSource, fallbackMim
   return (await fileTypeFromBuffer(head))?.mime ?? fallbackMime;
 }
 
-export async function validateUploadType(source: UploadTypeSource, fallbackMime: string, settings: Pick<FilesSettings, 'uploadValidateType' | 'uploadAllowedTypes'>): Promise<string> {
+export async function validateUploadType(
+  source: UploadTypeSource,
+  fallbackMime: string,
+  settings: Pick<FilesSettings, 'uploadValidateType' | 'uploadAllowedTypes'>,
+): Promise<string> {
   if (!settings.uploadValidateType) return fallbackMime;
   const actualMime = await detectUploadMimeType(source, fallbackMime);
   const allowed = settings.uploadAllowedTypes.some((value) => {
     const pattern = value.trim().toLowerCase();
-    return pattern === '*' || pattern === '*/*' || (pattern.endsWith('/*') ? actualMime.toLowerCase().startsWith(pattern.slice(0, -1)) : actualMime.toLowerCase() === pattern);
+    return (
+      pattern === '*' ||
+      pattern === '*/*' ||
+      (pattern.endsWith('/*')
+        ? actualMime.toLowerCase().startsWith(pattern.slice(0, -1))
+        : actualMime.toLowerCase() === pattern)
+    );
   });
   if (!allowed) throw new HTTPException(400, { message: `文件类型不允许：检测到 ${actualMime}，不在允许类型列表中` });
   return actualMime;

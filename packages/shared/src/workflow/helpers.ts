@@ -1,4 +1,13 @@
-import type { WorkflowFieldPermission, WorkflowFlowData, WorkflowFormField, WorkflowInstanceFormSnapshot, WorkflowJobStatus, WorkflowNodeConfig, WorkflowNodeFailurePolicy, WorkflowStarterContext } from './types';
+import type {
+  WorkflowFieldPermission,
+  WorkflowFlowData,
+  WorkflowFormField,
+  WorkflowInstanceFormSnapshot,
+  WorkflowJobStatus,
+  WorkflowNodeConfig,
+  WorkflowNodeFailurePolicy,
+  WorkflowStarterContext,
+} from './types';
 import type { WorkflowInstanceSummaryItem } from './contracts/instances';
 import { WORKFLOW_JOB_STATUSES } from './constants';
 import { classifyWorkflowNode, selectWorkflowPathBranches } from './decision';
@@ -165,9 +174,7 @@ export function resolveNodeFieldPermissions(
 }
 
 /** 权限表中是否存在至少一个可编辑字段 */
-export function hasEditableFieldPermission(
-  perms: Record<string, WorkflowFieldPermission> | null | undefined,
-): boolean {
+export function hasEditableFieldPermission(perms: Record<string, WorkflowFieldPermission> | null | undefined): boolean {
   if (!perms) return false;
   return Object.values(perms).includes('edit');
 }
@@ -279,9 +286,23 @@ export const WORKFLOW_SUMMARY_MAX_FIELDS = 3;
 
 /** 布局与复杂值类型不适合做摘要（无标量文本表示或值为 ID/文件对象） */
 const SUMMARY_EXCLUDED_FIELD_TYPES = new Set([
-  'row', 'tabs', 'steps', 'group', 'divider', 'description', 'detail',
-  'attachment', 'image', 'signature', 'richtext', 'userSelect', 'deptSelect', 'relation', 'password',
-  'matrix', 'location',
+  'row',
+  'tabs',
+  'steps',
+  'group',
+  'divider',
+  'description',
+  'detail',
+  'attachment',
+  'image',
+  'signature',
+  'richtext',
+  'userSelect',
+  'deptSelect',
+  'relation',
+  'password',
+  'matrix',
+  'location',
 ]);
 
 /** 字段类型是否可作为列表摘要字段（设计器选择器与运行时格式化共用同一判定） */
@@ -294,8 +315,10 @@ function flattenWorkflowFormFields(fields: WorkflowFormField[]): WorkflowFormFie
   for (const f of fields) {
     out.push(f);
     if (f.type === 'row' && f.columns) for (const col of f.columns) out.push(...flattenWorkflowFormFields(col.fields));
-    else if ((f.type === 'tabs' || f.type === 'steps') && f.panes) for (const pane of f.panes) out.push(...flattenWorkflowFormFields(pane.fields));
-    else if ((f.type === 'group' || f.type === 'detail') && f.children) out.push(...flattenWorkflowFormFields(f.children));
+    else if ((f.type === 'tabs' || f.type === 'steps') && f.panes)
+      for (const pane of f.panes) out.push(...flattenWorkflowFormFields(pane.fields));
+    else if ((f.type === 'group' || f.type === 'detail') && f.children)
+      out.push(...flattenWorkflowFormFields(f.children));
   }
   return out;
 }
@@ -404,7 +427,14 @@ function renameNodeProps(props: Record<string, unknown>, renames: Record<string,
     out.fieldPermissions = renameRecordKeys(out.fieldPermissions as Record<string, unknown>, renames);
   }
   // 直接存字段 key 的标量属性
-  for (const prop of ['formUserField', 'formDeptField', 'targetDate', 'subProcessMultiSource', 'subProcessInitiatorField', 'routeFieldKey'] as const) {
+  for (const prop of [
+    'formUserField',
+    'formDeptField',
+    'targetDate',
+    'subProcessMultiSource',
+    'subProcessInitiatorField',
+    'routeFieldKey',
+  ] as const) {
     if (typeof out[prop] === 'string') out[prop] = renameKey(out[prop], renames);
   }
   // 子流程出参映射：键为父表单字段 key（值为子表单字段，不动）
@@ -414,8 +444,10 @@ function renameNodeProps(props: Record<string, unknown>, renames: Record<string,
   // 子流程入参映射：值为 {{form.父字段}} 模板（键为子表单字段，不动）
   if (out.subProcessFieldMapping && typeof out.subProcessFieldMapping === 'object') {
     out.subProcessFieldMapping = Object.fromEntries(
-      Object.entries(out.subProcessFieldMapping as Record<string, unknown>)
-        .map(([k, v]) => [k, typeof v === 'string' ? renameFormTemplateRefs(v, renames) : v]),
+      Object.entries(out.subProcessFieldMapping as Record<string, unknown>).map(([k, v]) => [
+        k,
+        typeof v === 'string' ? renameFormTemplateRefs(v, renames) : v,
+      ]),
     );
   }
   // 触发器配置：模板占位 + 操作字段列表 + 字段更新映射
@@ -426,8 +458,10 @@ function renameNodeProps(props: Record<string, unknown>, renames: Record<string,
     if (Array.isArray(tc.fieldKeys)) tc.fieldKeys = tc.fieldKeys.map((k) => renameKey(k, renames));
     if (tc.fieldValues && typeof tc.fieldValues === 'object') {
       const renamedValues = Object.fromEntries(
-        Object.entries(tc.fieldValues as Record<string, unknown>)
-          .map(([k, v]) => [k, typeof v === 'string' ? renameFormTemplateRefs(v, renames) : v]),
+        Object.entries(tc.fieldValues as Record<string, unknown>).map(([k, v]) => [
+          k,
+          typeof v === 'string' ? renameFormTemplateRefs(v, renames) : v,
+        ]),
       );
       tc.fieldValues = renameRecordKeys(renamedValues, renames);
     }
@@ -438,8 +472,10 @@ function renameNodeProps(props: Record<string, unknown>, renames: Record<string,
   if (Array.isArray(out.fieldKeys)) out.fieldKeys = out.fieldKeys.map((k) => renameKey(k, renames));
   if (out.fieldValues && typeof out.fieldValues === 'object' && !Array.isArray(out.fieldValues)) {
     const renamedValues = Object.fromEntries(
-      Object.entries(out.fieldValues as Record<string, unknown>)
-        .map(([k, v]) => [k, typeof v === 'string' ? renameFormTemplateRefs(v, renames) : v]),
+      Object.entries(out.fieldValues as Record<string, unknown>).map(([k, v]) => [
+        k,
+        typeof v === 'string' ? renameFormTemplateRefs(v, renames) : v,
+      ]),
     );
     out.fieldValues = renameRecordKeys(renamedValues, renames);
   }
@@ -485,12 +521,15 @@ export function renameWorkflowFormFieldKeys(
       settings.summaryFields = settings.summaryFields.map((k) => (k in map ? map[k] : k));
     }
     if (settings.numbering) {
-      settings.numbering = { ...settings.numbering, parameterMapping: Object.fromEntries(
-        Object.entries(settings.numbering.parameterMapping).map(([key, source]) => {
-          const field = source.slice('formData.'.length);
-          return [key, source.startsWith('formData.') && field in map ? `formData.${map[field]}` : source];
-        }),
-      ) };
+      settings.numbering = {
+        ...settings.numbering,
+        parameterMapping: Object.fromEntries(
+          Object.entries(settings.numbering.parameterMapping).map(([key, source]) => {
+            const field = source.slice('formData.'.length);
+            return [key, source.startsWith('formData.') && field in map ? `formData.${map[field]}` : source];
+          }),
+        ),
+      };
     }
     out.settings = settings;
   }
@@ -508,7 +547,9 @@ export function countWorkflowJobStatuses(jobs: ReadonlyArray<{ status: WorkflowJ
 }
 
 /** 作业链路统计：状态计数 + 链路涉及的实例 ID（去重、保持首次出现顺序） */
-export function summarizeWorkflowJobChain(jobs: ReadonlyArray<{ status: WorkflowJobStatus; instanceId: number | null }>): WorkflowJobStatusCounts & { instanceIds: number[] } {
+export function summarizeWorkflowJobChain(
+  jobs: ReadonlyArray<{ status: WorkflowJobStatus; instanceId: number | null }>,
+): WorkflowJobStatusCounts & { instanceIds: number[] } {
   return {
     ...countWorkflowJobStatuses(jobs),
     instanceIds: [...new Set(jobs.map((j) => j.instanceId).filter((v): v is number => v != null))],

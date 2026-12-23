@@ -28,12 +28,7 @@ export function MobileDashboardHeader({
   return (
     <div className={`report-mobile-header${dark ? ' report-mobile-header--dark' : ''}`}>
       {onBack ? (
-        <Button
-          theme="borderless"
-          icon={<ArrowLeft size={18} />}
-          onClick={onBack}
-          aria-label="返回仪表盘列表"
-        />
+        <Button theme="borderless" icon={<ArrowLeft size={18} />} onClick={onBack} aria-label="返回仪表盘列表" />
       ) : null}
       <h1 className="report-mobile-header__title">{title}</h1>
       {filter}
@@ -43,14 +38,10 @@ export function MobileDashboardHeader({
           clickToHide
           position="bottomRight"
           getPopupContainer={() => document.body}
-          render={(
+          render={
             <Dropdown.Menu>
               {actions.map((action) => (
-                <Dropdown.Item
-                  key={action.key}
-                  disabled={action.disabled}
-                  onClick={action.onClick}
-                >
+                <Dropdown.Item key={action.key} disabled={action.disabled} onClick={action.onClick}>
                   <span className="report-mobile-header__action">
                     {action.icon}
                     <span>{action.label}</span>
@@ -58,7 +49,7 @@ export function MobileDashboardHeader({
                 </Dropdown.Item>
               ))}
             </Dropdown.Menu>
-          )}
+          }
         >
           <Button theme="borderless" icon={<MoreHorizontal size={18} />} aria-label="更多操作" />
         </Dropdown>

@@ -29,15 +29,25 @@ function createScopedStorage(source: Storage): Storage {
   };
 
   return {
-    get length() { return ownKeys().length; },
+    get length() {
+      return ownKeys().length;
+    },
     key(index: number): string | null {
       const key = ownKeys()[index];
       return key ? key.slice(`${STORAGE_PREFIX}${config.deploymentId}:`.length) : null;
     },
-    getItem(key: string): string | null { return source.getItem(scoped(key)); },
-    setItem(key: string, value: string): void { source.setItem(scoped(key), String(value)); },
-    removeItem(key: string): void { source.removeItem(scoped(key)); },
-    clear(): void { ownKeys().forEach((key) => source.removeItem(key)); },
+    getItem(key: string): string | null {
+      return source.getItem(scoped(key));
+    },
+    setItem(key: string, value: string): void {
+      source.setItem(scoped(key), String(value));
+    },
+    removeItem(key: string): void {
+      source.removeItem(scoped(key));
+    },
+    clear(): void {
+      ownKeys().forEach((key) => source.removeItem(key));
+    },
   } as Storage;
 }
 

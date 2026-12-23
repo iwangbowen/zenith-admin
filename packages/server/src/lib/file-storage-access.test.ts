@@ -98,14 +98,21 @@ describe('buildPublicFileUrl', () => {
   });
 
   it('rejects inherited object ACL for public-object', () => {
-    expect(buildPublicFileUrl(file, config({ accessStrategy: 'public-object', bucketBlockPublicAccess: false }))).toBeNull();
+    expect(
+      buildPublicFileUrl(file, config({ accessStrategy: 'public-object', bucketBlockPublicAccess: false })),
+    ).toBeNull();
   });
 
   it('rejects object ACL without a verified public access snapshot', () => {
-    expect(buildPublicFileUrl({ ...file, objectAcl: 'public-read' }, config({
-      accessStrategy: 'public-object',
-      bucketBlockPublicAccess: null,
-    }))).toBeNull();
+    expect(
+      buildPublicFileUrl(
+        { ...file, objectAcl: 'public-read' },
+        config({
+          accessStrategy: 'public-object',
+          bucketBlockPublicAccess: null,
+        }),
+      ),
+    ).toBeNull();
   });
 
   it('uses the upload snapshot for public-bucket', () => {
@@ -147,40 +154,63 @@ describe('buildPublicFileUrl', () => {
   });
 
   it('keeps the public URL for preview and signs a download with the original name', async () => {
-    const storage = config({ accessStrategy: 'public-bucket', bucketAcl: 'public-read', bucketBlockPublicAccess: false });
+    const storage = config({
+      accessStrategy: 'public-bucket',
+      bucketAcl: 'public-read',
+      bucketBlockPublicAccess: false,
+    });
     const source = { ...file, publicAccess: true };
     const contentDisposition = attachmentDisposition('原始文件.pdf');
-    expect(await resolveFileAccessUrl(source, storage)).toMatchObject({ strategy: 'public', url: 'https://demo-bucket.oss-cn-hangzhou.aliyuncs.com/uploads/a.txt' });
+    expect(await resolveFileAccessUrl(source, storage)).toMatchObject({
+      strategy: 'public',
+      url: 'https://demo-bucket.oss-cn-hangzhou.aliyuncs.com/uploads/a.txt',
+    });
     const download = await resolveFileAccessUrl(source, storage, { contentDisposition });
     expect(download.strategy).toBe('presigned');
     expect(new URL(download.url).searchParams.get('response-content-disposition')).toBe(contentDisposition);
   });
 
   it('preserves explicit download mode when the provider cannot override the response header', async () => {
-    const storage = config({ provider: 'bos', accessStrategy: 'public-domain', publicBaseUrl: 'https://cdn.example.com' });
+    const storage = config({
+      provider: 'bos',
+      accessStrategy: 'public-domain',
+      publicBaseUrl: 'https://cdn.example.com',
+    });
     const source = { ...file, provider: 'bos' as const };
-    expect(await resolveFileAccessUrl(source, storage, { contentDisposition: attachmentDisposition('原始文件.pdf') }))
-      .toMatchObject({ strategy: 'proxy', url: '/api/files/f1/content?download=true' });
+    expect(
+      await resolveFileAccessUrl(source, storage, { contentDisposition: attachmentDisposition('原始文件.pdf') }),
+    ).toMatchObject({ strategy: 'proxy', url: '/api/files/f1/content?download=true' });
   });
 });
 
 describe('resolvePublicAccess', () => {
   it('requires public object ACL for public-object', () => {
-    expect(resolvePublicAccess(config({ accessStrategy: 'public-object', bucketBlockPublicAccess: false }), 'public-read')).toBe(true);
+    expect(
+      resolvePublicAccess(config({ accessStrategy: 'public-object', bucketBlockPublicAccess: false }), 'public-read'),
+    ).toBe(true);
     expect(resolvePublicAccess(config({ accessStrategy: 'public-object' }), 'default')).toBe(false);
-    expect(resolvePublicAccess(config({ accessStrategy: 'public-object', bucketBlockPublicAccess: null }), 'public-read')).toBe(false);
+    expect(
+      resolvePublicAccess(config({ accessStrategy: 'public-object', bucketBlockPublicAccess: null }), 'public-read'),
+    ).toBe(false);
   });
 
   it('requires bucket public-read and block public access off for public-bucket', () => {
     const base = config({ accessStrategy: 'public-bucket', bucketAcl: 'public-read' });
     expect(resolvePublicAccess({ ...base, bucketBlockPublicAccess: false }, 'default')).toBe(true);
     expect(resolvePublicAccess({ ...base, bucketBlockPublicAccess: true }, 'default')).toBe(false);
-    expect(resolvePublicAccess({ ...base, bucketAcl: 'private', bucketBlockPublicAccess: false }, 'default')).toBe(false);
+    expect(resolvePublicAccess({ ...base, bucketAcl: 'private', bucketBlockPublicAccess: false }, 'default')).toBe(
+      false,
+    );
     expect(resolvePublicAccess({ ...base, bucketBlockPublicAccess: null }, 'default')).toBe(false);
   });
 
   it('trusts the configured domain for public-domain', () => {
-    expect(resolvePublicAccess(config({ accessStrategy: 'public-domain', publicBaseUrl: 'https://cdn.example.com' }), 'private')).toBe(true);
+    expect(
+      resolvePublicAccess(
+        config({ accessStrategy: 'public-domain', publicBaseUrl: 'https://cdn.example.com' }),
+        'private',
+      ),
+    ).toBe(true);
     expect(resolvePublicAccess(config({ accessStrategy: 'public-domain' }), 'private')).toBe(false);
   });
 });

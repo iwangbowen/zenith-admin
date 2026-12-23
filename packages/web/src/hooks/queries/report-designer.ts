@@ -31,15 +31,24 @@ const EMPTY_DATASET_STATE: DatasetDataState = { data: null, loading: false, erro
 const silent = { silent: true } as const;
 
 /** 设计器数据集下拉：只取启用中的前 50 条 */
-const designerDatasetLookupQuery = (keyword: string) => ({ status: 'enabled' as const, limit: 50, keyword: keyword || undefined });
+const designerDatasetLookupQuery = (keyword: string) => ({
+  status: 'enabled' as const,
+  limit: 50,
+  keyword: keyword || undefined,
+});
 /** 设计器看板跳转下拉：排除当前看板自身 */
-const designerDashboardLookupQuery = (excludeId: number | undefined, keyword: string) =>
-  ({ status: 'enabled' as const, limit: 50, keyword: keyword || undefined, excludeId });
+const designerDashboardLookupQuery = (excludeId: number | undefined, keyword: string) => ({
+  status: 'enabled' as const,
+  limit: 50,
+  keyword: keyword || undefined,
+  excludeId,
+});
 
 /** 设计器的数据集 / 指标取数与仪表盘正式取数分属不同操作，缓存互不干扰 */
 export const reportDesignerKeys = {
   /** 与 useReportLookup('datasets', …) 同 key：当前数据集的合并在 select 里完成，不进入缓存身份 */
-  datasets: (keyword: string) => contractKey(reportDatasetContract.lookup, { query: designerDatasetLookupQuery(keyword) }),
+  datasets: (keyword: string) =>
+    contractKey(reportDatasetContract.lookup, { query: designerDatasetLookupQuery(keyword) }),
   dashboards: (excludeId: number | undefined, keyword: string) =>
     contractKey(reportDashboardContract.lookup, { query: designerDashboardLookupQuery(excludeId, keyword) }),
   datasetDataPrefix: contractKey(reportDatasetContract.data),
@@ -65,21 +74,32 @@ export function useReportDesignerDatasets(
   const currentStatus = currentDataset?.status;
   const select = useCallback(
     (options: ReportLookupOption[]) =>
-      mergeReportLookupOptions(options, currentId ? [{ id: currentId, name: currentName ?? '', status: currentStatus }] : []),
+      mergeReportLookupOptions(
+        options,
+        currentId ? [{ id: currentId, name: currentName ?? '', status: currentStatus }] : [],
+      ),
     [currentId, currentName, currentStatus],
   );
-  return useApiQuery(reportDatasetContract.lookup, { query: designerDatasetLookupQuery(keyword ?? '') }, {
-    staleTime: LOOKUP_STALE_TIME,
-    requestOptions: silent,
-    select,
-  });
+  return useApiQuery(
+    reportDatasetContract.lookup,
+    { query: designerDatasetLookupQuery(keyword ?? '') },
+    {
+      staleTime: LOOKUP_STALE_TIME,
+      requestOptions: silent,
+      select,
+    },
+  );
 }
 
 export function useReportDesignerDashboardLookup(excludeId: number | undefined, keyword?: string) {
-  return useApiQuery(reportDashboardContract.lookup, { query: designerDashboardLookupQuery(excludeId, keyword ?? '') }, {
-    staleTime: LOOKUP_STALE_TIME,
-    requestOptions: silent,
-  });
+  return useApiQuery(
+    reportDashboardContract.lookup,
+    { query: designerDashboardLookupQuery(excludeId, keyword ?? '') },
+    {
+      staleTime: LOOKUP_STALE_TIME,
+      requestOptions: silent,
+    },
+  );
 }
 
 /**
@@ -128,27 +148,33 @@ export function useReportDatasetDataMap(datasetIds: number[], limit = 500) {
   // combine 必须是记忆化函数且返回普通对象：TanStack 只在 combine 引用或底层结果变化时重跑它，
   // 并用 replaceEqualDeep 对普通对象 / 数组做结构共享——内联函数每次渲染都重跑，Map 也不会被共享，
   // 下游拿到的引用就每次都变，任何基于它的 memo 都会失效
-  const combine = useCallback((results: { data?: ReportDataResult; isFetching: boolean; error: unknown }[]) => {
-    const map: Record<number, DatasetDataState> = {};
-    ids.forEach((id, index) => {
-      const query = results[index];
-      map[id] = {
-        data: query?.data ?? null,
-        loading: query?.isFetching ?? false,
-        error: query?.error ? errorMessage(query.error) : null,
-      };
-    });
-    return map;
-  }, [ids]);
+  const combine = useCallback(
+    (results: { data?: ReportDataResult; isFetching: boolean; error: unknown }[]) => {
+      const map: Record<number, DatasetDataState> = {};
+      ids.forEach((id, index) => {
+        const query = results[index];
+        map[id] = {
+          data: query?.data ?? null,
+          loading: query?.isFetching ?? false,
+          error: query?.error ? errorMessage(query.error) : null,
+        };
+      });
+      return map;
+    },
+    [ids],
+  );
   const stateMap = useQueries({
     queries: ids.map((id) => datasetDataQueryOptions(id, {}, limit)),
     combine,
   });
 
-  const get = useCallback((id: number | null | undefined): DatasetDataState => {
-    if (!id) return EMPTY_DATASET_STATE;
-    return stateMap[id] ?? EMPTY_DATASET_STATE;
-  }, [stateMap]);
+  const get = useCallback(
+    (id: number | null | undefined): DatasetDataState => {
+      if (!id) return EMPTY_DATASET_STATE;
+      return stateMap[id] ?? EMPTY_DATASET_STATE;
+    },
+    [stateMap],
+  );
 
   const refresh = useCallback(() => {
     void queryClient.refetchQueries({ queryKey: reportDesignerKeys.datasetDataPrefix, type: 'active' });
@@ -160,7 +186,10 @@ export function useReportDatasetDataMap(datasetIds: number[], limit = 500) {
 export function useReportWidgetData(widgets: ReportWidget[], filterValues: Record<string, unknown>, limit = 500) {
   const queryClient = useQueryClient();
   const entries = useMemo(() => {
-    const map = new Map<string, { key: string; source: 'dataset' | 'metric'; id: number; params: Record<string, unknown> }>();
+    const map = new Map<
+      string,
+      { key: string; source: 'dataset' | 'metric'; id: number; params: Record<string, unknown> }
+    >();
     for (const widget of widgets ?? []) {
       const source = widget.metricId ? 'metric' : widget.datasetId ? 'dataset' : null;
       const id = widget.metricId ?? widget.datasetId;
@@ -173,44 +202,56 @@ export function useReportWidgetData(widgets: ReportWidget[], filterValues: Recor
   }, [widgets, filterValues]);
 
   // 见 useReportDatasetDataMap：记忆化 + 普通对象，让结果引用只在底层查询变化时改变
-  const combine = useCallback((results: { data?: ReportDataResult; isFetching: boolean; error: unknown }[]) => {
-    const map: Record<string, DatasetDataState> = {};
-    entries.forEach((entry, index) => {
-      const query = results[index];
-      map[entry.key] = {
-        data: query?.data ?? null,
-        loading: query?.isFetching ?? false,
-        error: query?.error ? errorMessage(query.error) : null,
-      };
-    });
-    return map;
-  }, [entries]);
+  const combine = useCallback(
+    (results: { data?: ReportDataResult; isFetching: boolean; error: unknown }[]) => {
+      const map: Record<string, DatasetDataState> = {};
+      entries.forEach((entry, index) => {
+        const query = results[index];
+        map[entry.key] = {
+          data: query?.data ?? null,
+          loading: query?.isFetching ?? false,
+          error: query?.error ? errorMessage(query.error) : null,
+        };
+      });
+      return map;
+    },
+    [entries],
+  );
   const stateMap = useQueries({
-    queries: entries.map((entry) => (entry.source === 'dataset'
-      ? datasetDataQueryOptions(entry.id, entry.params, limit)
-      : {
-        // H5 保留：指标取数是纯客户端派生——把指标值包装成与数据集同形的 ReportDataResult 供组件统一消费，并同样需要 signal
-        queryKey: reportDesignerKeys.metricData(entry.id, entry.params),
-        queryFn: async ({ signal }: { signal?: AbortSignal }): Promise<ReportDataResult> => {
-          const result = await api(reportMetricContract.evaluate, { params: { id: entry.id }, body: { params: entry.params } }, { ...silent, signal });
-          return {
-            columns: ['value'],
-            fields: [{ name: 'value', label: result.code, type: 'number' as const, source: 'declared' as const }],
-            rows: [{ value: result.value, formattedValue: result.formattedValue }],
-            total: 1,
-          } satisfies ReportDataResult;
-        },
-      })),
+    queries: entries.map((entry) =>
+      entry.source === 'dataset'
+        ? datasetDataQueryOptions(entry.id, entry.params, limit)
+        : {
+            // H5 保留：指标取数是纯客户端派生——把指标值包装成与数据集同形的 ReportDataResult 供组件统一消费，并同样需要 signal
+            queryKey: reportDesignerKeys.metricData(entry.id, entry.params),
+            queryFn: async ({ signal }: { signal?: AbortSignal }): Promise<ReportDataResult> => {
+              const result = await api(
+                reportMetricContract.evaluate,
+                { params: { id: entry.id }, body: { params: entry.params } },
+                { ...silent, signal },
+              );
+              return {
+                columns: ['value'],
+                fields: [{ name: 'value', label: result.code, type: 'number' as const, source: 'declared' as const }],
+                rows: [{ value: result.value, formattedValue: result.formattedValue }],
+                total: 1,
+              } satisfies ReportDataResult;
+            },
+          },
+    ),
     combine,
   });
 
-  const get = useCallback((widget: ReportWidget): DatasetDataState => {
-    const source = widget.metricId ? 'metric' : widget.datasetId ? 'dataset' : null;
-    const id = widget.metricId ?? widget.datasetId;
-    if (!source || !id) return EMPTY_DATASET_STATE;
-    const key = `${source}:${id}:${JSON.stringify(computeWidgetParams(widget, filterValues))}`;
-    return stateMap[key] ?? EMPTY_DATASET_STATE;
-  }, [filterValues, stateMap]);
+  const get = useCallback(
+    (widget: ReportWidget): DatasetDataState => {
+      const source = widget.metricId ? 'metric' : widget.datasetId ? 'dataset' : null;
+      const id = widget.metricId ?? widget.datasetId;
+      if (!source || !id) return EMPTY_DATASET_STATE;
+      const key = `${source}:${id}:${JSON.stringify(computeWidgetParams(widget, filterValues))}`;
+      return stateMap[key] ?? EMPTY_DATASET_STATE;
+    },
+    [filterValues, stateMap],
+  );
 
   const refresh = useCallback(() => {
     void queryClient.refetchQueries({ queryKey: reportDesignerKeys.datasetDataPrefix, type: 'active' });
@@ -221,10 +262,22 @@ export function useReportWidgetData(widgets: ReportWidget[], filterValues: Recor
 }
 
 export function useReportFilterDynamicOptions(filters: ReportFilter[], disabled?: boolean) {
-  const sources = useMemo(() => filters
-    .filter((filter) => (filter.type === 'select' || filter.type === 'multiSelect') && filter.optionSource?.kind === 'dataset' && filter.optionSource.datasetId)
-    .map((filter) => ({ filterId: filter.id, source: filter.optionSource!, datasetId: filter.optionSource!.datasetId! })),
-  [filters]);
+  const sources = useMemo(
+    () =>
+      filters
+        .filter(
+          (filter) =>
+            (filter.type === 'select' || filter.type === 'multiSelect') &&
+            filter.optionSource?.kind === 'dataset' &&
+            filter.optionSource.datasetId,
+        )
+        .map((filter) => ({
+          filterId: filter.id,
+          source: filter.optionSource!,
+          datasetId: filter.optionSource!.datasetId!,
+        })),
+    [filters],
+  );
 
   const queries = useQueries({
     queries: sources.map((entry) => ({
@@ -240,7 +293,10 @@ export function useReportFilterDynamicOptions(filters: ReportFilter[], disabled?
         const valueField = entry.source.valueField || result.columns[0];
         const labelField = entry.source.labelField || valueField;
         options[entry.filterId] = result.rows
-          .map((row) => ({ value: String(row[valueField] ?? ''), label: String(row[labelField] ?? row[valueField] ?? '') }))
+          .map((row) => ({
+            value: String(row[valueField] ?? ''),
+            label: String(row[labelField] ?? row[valueField] ?? ''),
+          }))
           .filter((option) => option.value !== '');
       });
       return options;
@@ -251,18 +307,29 @@ export function useReportFilterDynamicOptions(filters: ReportFilter[], disabled?
 }
 
 export function useReportWidgetDictMaps(codes: string[]) {
-  const normalizedCodes = useMemo(() => Array.from(new Set(codes.map((code) => code.trim()).filter(Boolean))).sort(), [codes]);
-  const combine = useCallback((results: { data?: { value: string; label: string }[] }[]) => {
-    const maps: Record<string, Record<string, string>> = {};
-    normalizedCodes.forEach((code, index) => {
-      const items = results[index]?.data ?? [];
-      maps[code] = Object.fromEntries(items.map((item) => [item.value, item.label]));
-    });
-    return maps;
-  }, [normalizedCodes]);
+  const normalizedCodes = useMemo(
+    () => Array.from(new Set(codes.map((code) => code.trim()).filter(Boolean))).sort(),
+    [codes],
+  );
+  const combine = useCallback(
+    (results: { data?: { value: string; label: string }[] }[]) => {
+      const maps: Record<string, Record<string, string>> = {};
+      normalizedCodes.forEach((code, index) => {
+        const items = results[index]?.data ?? [];
+        maps[code] = Object.fromEntries(items.map((item) => [item.value, item.label]));
+      });
+      return maps;
+    },
+    [normalizedCodes],
+  );
   return useQueries({
     queries: normalizedCodes.map((code) =>
-      apiQueryOptions(dictContract.itemsByCode, { params: { code } }, { staleTime: LOOKUP_STALE_TIME, requestOptions: silent })),
+      apiQueryOptions(
+        dictContract.itemsByCode,
+        { params: { code } },
+        { staleTime: LOOKUP_STALE_TIME, requestOptions: silent },
+      ),
+    ),
     combine,
   });
 }

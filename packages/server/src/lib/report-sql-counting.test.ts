@@ -21,32 +21,53 @@ vi.mock('../db', async () => {
   vi.spyOn(tx, 'transaction').mockImplementation(async (fn) => fn(tx as never));
   return { db: tx };
 });
-vi.mock('postgres', () => ({ default: () => ({ unsafe: async (text: string, values: unknown[]) => reply(text, values), end: async () => {} }) }));
+vi.mock('postgres', () => ({
+  default: () => ({ unsafe: async (text: string, values: unknown[]) => reply(text, values), end: async () => {} }),
+}));
 vi.mock('./outbound-url', async (original) => ({
-  ...await original<typeof import('./outbound-url')>(),
+  ...(await original<typeof import('./outbound-url')>()),
   resolveSafeOutboundHost: async () => [{ address: '127.0.0.1', family: 4 }],
 }));
 vi.mock('node:module', async (original) => {
   const actual = await original<typeof import('node:module')>();
-  return { ...actual, createRequire: (url: string) => {
-    const require = actual.createRequire(url);
-    return (name: string) => {
-      if (name === 'mysql2/promise') return { createPool: () => ({
-        getConnection: async () => ({ query: async (q: { sql: string; values: unknown[] }) => [reply(q.sql, q.values), []], release: () => {} }),
-        end: async () => {},
-      }) };
-      if (name === 'mssql') return { ConnectionPool: class {
-        connected = true;
-        async connect() { return this; }
-        async close() {}
-        request() {
-          const values: unknown[] = [];
-          return { input: (_key: string, value: unknown) => { values.push(value); }, query: async (text: string) => ({ recordset: reply(text, values) }) };
-        }
-      } };
-      return require(name);
-    };
-  } };
+  return {
+    ...actual,
+    createRequire: (url: string) => {
+      const require = actual.createRequire(url);
+      return (name: string) => {
+        if (name === 'mysql2/promise')
+          return {
+            createPool: () => ({
+              getConnection: async () => ({
+                query: async (q: { sql: string; values: unknown[] }) => [reply(q.sql, q.values), []],
+                release: () => {},
+              }),
+              end: async () => {},
+            }),
+          };
+        if (name === 'mssql')
+          return {
+            ConnectionPool: class {
+              connected = true;
+              async connect() {
+                return this;
+              }
+              async close() {}
+              request() {
+                const values: unknown[] = [];
+                return {
+                  input: (_key: string, value: unknown) => {
+                    values.push(value);
+                  },
+                  query: async (text: string) => ({ recordset: reply(text, values) }),
+                };
+              }
+            },
+          };
+        return require(name);
+      };
+    },
+  };
 });
 
 import { runExternalQuery, invalidateExternalDatasourcePools } from './report-external-db';
@@ -54,12 +75,30 @@ import { runReportData } from '../services/report/report-dataset-execution.servi
 
 const config = { host: '127.0.0.1', port: 5432, database: 'counting-regression', user: 'test' };
 const types = ['sql', 'postgresql', 'mysql', 'sqlserver'] as const;
-const run = (type: typeof types[number], paged: boolean) => type === 'sql'
-  ? runReportData('sql', {}, { sql: 'SELECT value FROM demo WHERE owner_id = ${owner}' }, { owner: 7 }, paged ? { page: 4, pageSize: 2 } : { limit: 2 })
-  : runExternalQuery(type, config, `SELECT value FROM demo WHERE owner_id = ${type === 'postgresql' ? '$1' : type === 'mysql' ? '?' : '@p0'}`, [7], paged ? { page: 4, pageSize: 2 } : { limit: 2 });
+const run = (type: (typeof types)[number], paged: boolean) =>
+  type === 'sql'
+    ? runReportData(
+        'sql',
+        {},
+        { sql: 'SELECT value FROM demo WHERE owner_id = ${owner}' },
+        { owner: 7 },
+        paged ? { page: 4, pageSize: 2 } : { limit: 2 },
+      )
+    : runExternalQuery(
+        type,
+        config,
+        `SELECT value FROM demo WHERE owner_id = ${type === 'postgresql' ? '$1' : type === 'mysql' ? '?' : '@p0'}`,
+        [7],
+        paged ? { page: 4, pageSize: 2 } : { limit: 2 },
+      );
 
-beforeEach(() => { state.statements.length = 0; state.empty = false; });
-afterEach(async () => { for (const type of types.slice(1)) await invalidateExternalDatasourcePools(type as ReportDatasourceType, config); });
+beforeEach(() => {
+  state.statements.length = 0;
+  state.empty = false;
+});
+afterEach(async () => {
+  for (const type of types.slice(1)) await invalidateExternalDatasourcePools(type as ReportDatasourceType, config);
+});
 
 describe.each(types)('%s query counting policy', (type) => {
   it('executes only the bounded data query for charts and previews', async () => {

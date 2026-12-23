@@ -5,7 +5,17 @@ import { okBody, validationHook } from '../../lib/openapi-schemas';
 
 import { mountCrud } from '../_crud';
 import { lazyService } from '../../lib/lazy-service';
-const { listPromptTemplates, listChatPromptTemplates, getPromptTemplate, createPromptTemplate, updatePromptTemplate, deletePromptTemplate, incrementPromptUsage, listPromptTemplateVersions, restorePromptTemplateVersion } = lazyService(() => import('../../services/ai/ai-prompt-templates.service'));
+const {
+  listPromptTemplates,
+  listChatPromptTemplates,
+  getPromptTemplate,
+  createPromptTemplate,
+  updatePromptTemplate,
+  deletePromptTemplate,
+  incrementPromptUsage,
+  listPromptTemplateVersions,
+  restorePromptTemplateVersion,
+} = lazyService(() => import('../../services/ai/ai-prompt-templates.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 
@@ -34,7 +44,9 @@ const restoreVersion = defineContractRoute(aiPromptTemplateContract.restoreVersi
   },
 });
 
-mountCrud(router, aiPromptTemplateContract,
+mountCrud(
+  router,
+  aiPromptTemplateContract,
   {
     list: listPromptTemplates,
     get: getPromptTemplate,

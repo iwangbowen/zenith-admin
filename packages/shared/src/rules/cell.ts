@@ -88,7 +88,10 @@ export function parseRuleCell(cellRaw: string | undefined | null, type: RuleFiel
   const inMatch = cell.match(IN_RE);
   if (inMatch) {
     const negate = /^not/i.test(inMatch[1]);
-    const parts = inMatch[2].split(',').map((s) => s.trim()).filter((s) => s !== '');
+    const parts = inMatch[2]
+      .split(',')
+      .map((s) => s.trim())
+      .filter((s) => s !== '');
     if (parts.length === 0) return { kind: 'invalid', message: 'in 集合为空' };
     const values: Array<string | number | boolean> = [];
     for (const part of parts) {
@@ -158,12 +161,18 @@ export function normalizeRuleValue(value: unknown, type: RuleFieldType): string 
 
 function applyCmp(op: RuleCellCmpOp, left: number, right: number): boolean {
   switch (op) {
-    case '>': return left > right;
-    case '>=': return left >= right;
-    case '<': return left < right;
-    case '<=': return left <= right;
-    case '!=': return left !== right;
-    default: return left === right;
+    case '>':
+      return left > right;
+    case '>=':
+      return left >= right;
+    case '<':
+      return left < right;
+    case '<=':
+      return left <= right;
+    case '!=':
+      return left !== right;
+    default:
+      return left === right;
   }
 }
 
@@ -209,12 +218,19 @@ export function validateRuleCell(cellRaw: string | undefined | null, type: RuleF
 export function describeParsedRuleCell(parsed: ParsedRuleCell, type: RuleFieldType): string {
   const fmt = (n: number) => (type === 'date' ? dayjs(n).format('YYYY-MM-DD HH:mm:ss') : String(n));
   switch (parsed.kind) {
-    case 'any': return '通配';
-    case 'cmp': return `${parsed.op} ${fmt(parsed.operand)}`;
-    case 'interval': return `${parsed.minInc ? '[' : '('}${fmt(parsed.min)} .. ${fmt(parsed.max)}${parsed.maxInc ? ']' : ')'}`;
-    case 'in': return `${parsed.negate ? 'not in' : 'in'} ${parsed.values.map((v) => (type === 'date' && typeof v === 'number' ? fmt(v) : String(v))).join(', ')}`;
-    case 'ne': return `!= ${type === 'date' && typeof parsed.value === 'number' ? fmt(parsed.value) : String(parsed.value)}`;
-    case 'eq': return `= ${type === 'date' && typeof parsed.value === 'number' ? fmt(parsed.value) : String(parsed.value)}`;
-    default: return `无效条件：${parsed.message}`;
+    case 'any':
+      return '通配';
+    case 'cmp':
+      return `${parsed.op} ${fmt(parsed.operand)}`;
+    case 'interval':
+      return `${parsed.minInc ? '[' : '('}${fmt(parsed.min)} .. ${fmt(parsed.max)}${parsed.maxInc ? ']' : ')'}`;
+    case 'in':
+      return `${parsed.negate ? 'not in' : 'in'} ${parsed.values.map((v) => (type === 'date' && typeof v === 'number' ? fmt(v) : String(v))).join(', ')}`;
+    case 'ne':
+      return `!= ${type === 'date' && typeof parsed.value === 'number' ? fmt(parsed.value) : String(parsed.value)}`;
+    case 'eq':
+      return `= ${type === 'date' && typeof parsed.value === 'number' ? fmt(parsed.value) : String(parsed.value)}`;
+    default:
+      return `无效条件：${parsed.message}`;
   }
 }

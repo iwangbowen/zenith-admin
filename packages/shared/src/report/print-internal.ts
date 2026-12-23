@@ -1,4 +1,12 @@
-import type { ReportPrintBorder, ReportPrintCell, ReportPrintDatasetBinding, ReportPrintGrid, ReportPrintMerge, ReportPrintPageConfig, ReportPrintRowRange } from './contracts';
+import type {
+  ReportPrintBorder,
+  ReportPrintCell,
+  ReportPrintDatasetBinding,
+  ReportPrintGrid,
+  ReportPrintMerge,
+  ReportPrintPageConfig,
+  ReportPrintRowRange,
+} from './contracts';
 import type { ReportPrintDatasetRows, ReportPrintRenderOptions } from './types';
 import { isPlainObject } from '../core/json';
 
@@ -65,12 +73,14 @@ export class ReportPrintValidationError extends Error {
 }
 
 export function isPrintCellCoveredByMerge(row: number, col: number, merges: ReportPrintMerge[]): boolean {
-  return merges.some((merge) =>
-    row >= merge.row
-    && row < merge.row + merge.rowSpan
-    && col >= merge.col
-    && col < merge.col + merge.colSpan
-    && !(row === merge.row && col === merge.col));
+  return merges.some(
+    (merge) =>
+      row >= merge.row &&
+      row < merge.row + merge.rowSpan &&
+      col >= merge.col &&
+      col < merge.col + merge.colSpan &&
+      !(row === merge.row && col === merge.col),
+  );
 }
 
 export function findPrintMerge(row: number, col: number, merges: ReportPrintMerge[]): ReportPrintMerge | undefined {
@@ -86,10 +96,7 @@ export function normalizeDatasetKey(key: string | null | undefined): string {
   return key?.trim().toLowerCase() || 'main';
 }
 
-export function buildDatasetContext(
-  mainRows: Row[],
-  options?: ReportPrintRenderOptions,
-): DatasetContext {
+export function buildDatasetContext(mainRows: Row[], options?: ReportPrintRenderOptions): DatasetContext {
   const rows: ReportPrintDatasetRows = { main: mainRows };
   for (const [key, value] of Object.entries(options?.datasets ?? {})) {
     rows[normalizeDatasetKey(key)] = Array.isArray(value) ? value : [];
@@ -99,7 +106,11 @@ export function buildDatasetContext(
   return { rows, bindings, joinIndexes: new Map() };
 }
 
-export function rowsForDataset(datasetContext: DatasetContext, key: string | null | undefined, ctx?: TokenContext): Row[] {
+export function rowsForDataset(
+  datasetContext: DatasetContext,
+  key: string | null | undefined,
+  ctx?: TokenContext,
+): Row[] {
   const normalizedKey = normalizeDatasetKey(key);
   const rows = datasetContext.rows[normalizedKey] ?? [];
   const binding = datasetContext.bindings.get(normalizedKey);
@@ -146,15 +157,23 @@ function aggregate(rows: Row[], fn: string, field: string): number {
   const nums = rows.map((row) => toNum(getValue(row, field)));
   if (nums.length === 0) return 0;
   switch (op) {
-    case 'SUM': return nums.reduce((a, b) => a + b, 0);
-    case 'AVG': return nums.reduce((a, b) => a + b, 0) / nums.length;
-    case 'MAX': return Math.max(...nums);
-    case 'MIN': return Math.min(...nums);
-    default: return 0;
+    case 'SUM':
+      return nums.reduce((a, b) => a + b, 0);
+    case 'AVG':
+      return nums.reduce((a, b) => a + b, 0) / nums.length;
+    case 'MAX':
+      return Math.max(...nums);
+    case 'MIN':
+      return Math.min(...nums);
+    default:
+      return 0;
   }
 }
 
-export function normalizeRange(range: ReportPrintRowRange | null | undefined, maxRows: number): ReportPrintRowRange | null {
+export function normalizeRange(
+  range: ReportPrintRowRange | null | undefined,
+  maxRows: number,
+): ReportPrintRowRange | null {
   if (!range) return null;
   const start = Math.max(0, Math.min(maxRows - 1, range.start));
   const end = Math.max(start, Math.min(maxRows - 1, range.end));
@@ -197,9 +216,7 @@ function resolveToken(marker: '#' | '$', expr: string, ctx: TokenContext): unkno
   const barcode = BARCODE_RE.exec(name);
   if (barcode) return { kind: 'barcode', value: String(getValue(ctx.row, barcode[1]) ?? '') } satisfies SpecialToken;
 
-  const target = marker === '#'
-    ? (ctx.row ?? ctx.groupRows[0] ?? ctx.pageRows[0] ?? ctx.rows[0] ?? null)
-    : ctx.row;
+  const target = marker === '#' ? (ctx.row ?? ctx.groupRows[0] ?? ctx.pageRows[0] ?? ctx.rows[0] ?? null) : ctx.row;
   return target ? (getValue(target, name) ?? '') : '';
 }
 
@@ -243,7 +260,11 @@ function substituteText(
   });
 }
 
-export function substituteCell(cell: ReportPrintCell, ctx: TokenContext, datasetContext?: DatasetContext): ReportPrintCell {
+export function substituteCell(
+  cell: ReportPrintCell,
+  ctx: TokenContext,
+  datasetContext?: DatasetContext,
+): ReportPrintCell {
   const effectiveCtx = contextForCell(cell, ctx, datasetContext);
   const next: ReportPrintCell = {
     ...cell,

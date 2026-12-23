@@ -26,7 +26,12 @@ vi.mock('./notification-delivery-events', () => ({ recordNotificationOutcome: vi
 
 import { db } from '../../db';
 import { deliverOutboxRow } from '../../lib/notification/dispatch';
-import { aggregateNotificationDigests, dispatchPendingNotifications, processNotificationOutbox, notify } from './notification-outbox.service';
+import {
+  aggregateNotificationDigests,
+  dispatchPendingNotifications,
+  processNotificationOutbox,
+  notify,
+} from './notification-outbox.service';
 import { recordNotificationOutcome } from './notification-delivery-events';
 
 const dbMock = vi.mocked(db);
@@ -45,7 +50,9 @@ function createChain(resolveWith: (setValues: Record<string, unknown> | undefine
   });
   chain.getSQL = () => ({});
   chain.then = (resolve: (v: unknown) => unknown, reject?: (e: unknown) => unknown) =>
-    Promise.resolve().then(() => resolveWith(setValues)).then(resolve, reject);
+    Promise.resolve()
+      .then(() => resolveWith(setValues))
+      .then(resolve, reject);
   return chain;
 }
 
@@ -79,16 +86,18 @@ function installUpdateMock(batches: NotificationOutboxRow[][]) {
   const statusWrites: Record<string, unknown>[] = [];
   const claimedRows = batches.flat();
   let claimCalls = 0;
-  dbMock.update.mockImplementation(() => createChain((setValues) => {
-    const keys = Object.keys(setValues ?? {});
-    if (keys.length === 1 && keys[0] === 'claimedAt') {
-      claimCalls += 1;
-      return batches.shift() ?? [];
-    }
-    statusWrites.push(setValues ?? {});
-    const row = claimedRows.shift();
-    return row ? [{ ...row, ...setValues }] : [];
-  }));
+  dbMock.update.mockImplementation(() =>
+    createChain((setValues) => {
+      const keys = Object.keys(setValues ?? {});
+      if (keys.length === 1 && keys[0] === 'claimedAt') {
+        claimCalls += 1;
+        return batches.shift() ?? [];
+      }
+      statusWrites.push(setValues ?? {});
+      const row = claimedRows.shift();
+      return row ? [{ ...row, ...setValues }] : [];
+    }),
+  );
   return { statusWrites, claimCalls: () => claimCalls };
 }
 
@@ -189,7 +198,12 @@ describe('processNotificationOutbox', () => {
     await processNotificationOutbox(9);
     expect(deliverMock).toHaveBeenCalledTimes(1);
     expect(statusWrites).toEqual([{ status: 'done', finishedAt: expect.any(Date) }]);
-    expect(recordNotificationOutcome).toHaveBeenCalledWith(db, expect.objectContaining({ id: 9, status: 'done' }), 'done', { sent: 1, failed: 0, deferred: 0, suppressed: 0 });
+    expect(recordNotificationOutcome).toHaveBeenCalledWith(
+      db,
+      expect.objectContaining({ id: 9, status: 'done' }),
+      'done',
+      { sent: 1, failed: 0, deferred: 0, suppressed: 0 },
+    );
   });
 
   it('认领未命中（已被他人占用 / 非 pending）时不派发', async () => {
@@ -214,12 +228,17 @@ describe('notification subject transaction', () => {
   function fixture(failSubjects = false) {
     const committed: Array<{ table: unknown; values: unknown }> = [];
     const staged: Array<{ table: unknown; values: unknown }> = [];
-    const tx = { insert: vi.fn((table: unknown) => ({ values: (values: unknown) => {
-      if (failSubjects && table === notificationOutboxSubjects) return Promise.reject(new Error('subject insert failed'));
-      staged.push({ table, values });
-      const result = [{ id: 71 }];
-      return { onConflictDoNothing: () => ({ returning: async () => result }) };
-    } })) } as unknown as DbTransaction;
+    const tx = {
+      insert: vi.fn((table: unknown) => ({
+        values: (values: unknown) => {
+          if (failSubjects && table === notificationOutboxSubjects)
+            return Promise.reject(new Error('subject insert failed'));
+          staged.push({ table, values });
+          const result = [{ id: 71 }];
+          return { onConflictDoNothing: () => ({ returning: async () => result }) };
+        },
+      })),
+    } as unknown as DbTransaction;
     dbMock.transaction.mockImplementation(async (work) => {
       const result = await work(tx);
       committed.push(...staged);
@@ -229,7 +248,9 @@ describe('notification subject transaction', () => {
   }
 
   const input = {
-    recipients: [{ type: 'user' as const, id: 7 }], vars: { ruleName: 'CPU 使用率过高', message: 'CPU 使用率过高' }, tenantId: 12,
+    recipients: [{ type: 'user' as const, id: 7 }],
+    vars: { ruleName: 'CPU 使用率过高', message: 'CPU 使用率过高' },
+    tenantId: 12,
     scheduledAt: new Date('2099-01-01T00:00:00Z'),
     subjectRefs: [{ type: 'payment.order', key: '41', role: 'primary' as const }],
   };
@@ -240,7 +261,10 @@ describe('notification subject transaction', () => {
     expect(dbMock.transaction).toHaveBeenCalledOnce();
     expect(f.committed).toHaveLength(4);
     expect(f.committed.find((write) => write.table === domainEvents)?.values).toMatchObject({
-      tenantId: 12, sourceType: 'notification.outbox', sourceKey: '71', payload: { eventKey: 'ops.monitor.alert_test' },
+      tenantId: 12,
+      sourceType: 'notification.outbox',
+      sourceKey: '71',
+      payload: { eventKey: 'ops.monitor.alert_test' },
     });
     expect(deliverMock).not.toHaveBeenCalled();
   });

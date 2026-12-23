@@ -14,24 +14,35 @@ import { removeWhere } from '@/mocks/utils/array';
 
 function clearMockCronLogs(days: number, jobId?: number) {
   const cutoff = Date.now() - days * 86_400_000;
-  return removeWhere(mockCronJobLogs, log => (jobId === undefined || log.jobId === jobId) && (days === 0 || log.ts < cutoff));
+  return removeWhere(
+    mockCronJobLogs,
+    (log) => (jobId === undefined || log.jobId === jobId) && (days === 0 || log.ts < cutoff),
+  );
 }
 
 export const cronJobsHandlers = [
   // 获取可用任务处理器列表（必须在 :id 路由之前声明）
-  mock(cronJobContract.handlers, ({ ok }) => ok(['emailNotification', 'dataCleanup', 'reportGeneration', 'cacheRefresh'])),
+  mock(cronJobContract.handlers, ({ ok }) =>
+    ok(['emailNotification', 'dataCleanup', 'reportGeneration', 'cacheRefresh']),
+  ),
 
   mock(cronJobContract.validate, ({ body, ok }) => ok({ valid: body.expression.trim().split(/\s+/).length >= 5 })),
 
   // 全量执行日志（必须在 :id 路由之前声明）：与执行概览共用同一份 Demo 日志
   mock(cronJobContract.logs, ({ query, ok, paginate }) => {
     const from = query.startTime ? dayjs(query.startTime).valueOf() : null;
-    const to = query.endTime ? dayjs(query.endTime.length === 10 ? `${query.endTime} 23:59:59` : query.endTime).valueOf() : null;
-    const list = filterByKeyword(mockCronJobLogs, query.keyword, [(l) => l.jobName, (l) => l.output], { caseInsensitive: true })
-      .filter((l) => matchesFilter(l.jobId, query.jobId)
-        && matchesFilter(l.status, query.status)
-        && (from == null || l.ts >= from)
-        && (to == null || l.ts <= to));
+    const to = query.endTime
+      ? dayjs(query.endTime.length === 10 ? `${query.endTime} 23:59:59` : query.endTime).valueOf()
+      : null;
+    const list = filterByKeyword(mockCronJobLogs, query.keyword, [(l) => l.jobName, (l) => l.output], {
+      caseInsensitive: true,
+    }).filter(
+      (l) =>
+        matchesFilter(l.jobId, query.jobId) &&
+        matchesFilter(l.status, query.status) &&
+        (from == null || l.ts >= from) &&
+        (to == null || l.ts <= to),
+    );
     const sortBy = query.sortBy;
     if (sortBy === 'startedAt' || sortBy === 'endedAt' || sortBy === 'durationMs' || sortBy === 'latencyMs') {
       const direction = query.sortOrder === 'asc' ? 1 : -1;
@@ -41,7 +52,11 @@ export const cronJobsHandlers = [
         if (va == null && vb == null) return b.ts - a.ts;
         if (va == null) return 1;
         if (vb == null) return -1;
-        return direction * (typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb))) || b.ts - a.ts;
+        return (
+          direction *
+            (typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb))) ||
+          b.ts - a.ts
+        );
       });
     }
     return ok(paginate(list));

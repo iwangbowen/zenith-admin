@@ -1,8 +1,27 @@
 /** WS 集群监控快照与聚合（原 ws-manager.ts）。 */
 import { REMOTE_PRESENCE_TTL_MS } from './presence';
-import { connections, userSockets, counters, nodeId, recentMessages, recentControlMessages, recentExceptionMessages, type WsMonitorMessage, collectHeartbeatSummaries, type RecentDisconnect, recentDisconnects, RECENT_DISCONNECT_MAX } from './state';
+import {
+  connections,
+  userSockets,
+  counters,
+  nodeId,
+  recentMessages,
+  recentControlMessages,
+  recentExceptionMessages,
+  type WsMonitorMessage,
+  collectHeartbeatSummaries,
+  type RecentDisconnect,
+  recentDisconnects,
+  RECENT_DISCONNECT_MAX,
+} from './state';
 import { getWsFanoutCounters, publishWsFanout, wsFanoutState, type WsFanoutState } from '../ws-fanout';
-import { isWsControlMessage, WS_BUSINESS_MESSAGE_SAMPLE_LIMIT, WS_CONTROL_MESSAGE_SAMPLE_LIMIT, WS_EXCEPTION_MESSAGE_SAMPLE_LIMIT, type MonitorWsHeartbeat } from '@zenith/shared/platform';
+import {
+  isWsControlMessage,
+  WS_BUSINESS_MESSAGE_SAMPLE_LIMIT,
+  WS_CONTROL_MESSAGE_SAMPLE_LIMIT,
+  WS_EXCEPTION_MESSAGE_SAMPLE_LIMIT,
+  type MonitorWsHeartbeat,
+} from '@zenith/shared/platform';
 
 // ─── 跨进程监控快照镜像 ────────────────────────────────────────────────
 // presence 合并的是在线状态；监控页要看的是连接明细与计数，因此各节点周期
@@ -106,7 +125,13 @@ export function buildWsAggregates(
     nodeStats.set(m.nodeId, current);
   }
   return {
-    nodes: [...nodeStats.entries()].map(([id, value]) => ({ nodeId: id, connections: value.connections, users: value.users.size, sent: value.sent, recv: value.recv })),
+    nodes: [...nodeStats.entries()].map(([id, value]) => ({
+      nodeId: id,
+      connections: value.connections,
+      users: value.users.size,
+      sent: value.sent,
+      recv: value.recv,
+    })),
     topics: [...topicMap.entries()].map(([topic, value]) => ({ topic, ...value })),
   };
 }
@@ -289,9 +314,11 @@ export function getWsClusterSnapshot() {
   sampled.sort((a, b) => b.at - a.at);
   if (sampled.length > WS_BUSINESS_MESSAGE_SAMPLE_LIMIT) sampled.length = WS_BUSINESS_MESSAGE_SAMPLE_LIMIT;
   controlMessages.sort((a, b) => b.at - a.at);
-  if (controlMessages.length > WS_CONTROL_MESSAGE_SAMPLE_LIMIT) controlMessages.length = WS_CONTROL_MESSAGE_SAMPLE_LIMIT;
+  if (controlMessages.length > WS_CONTROL_MESSAGE_SAMPLE_LIMIT)
+    controlMessages.length = WS_CONTROL_MESSAGE_SAMPLE_LIMIT;
   exceptionMessages.sort((a, b) => b.at - a.at);
-  if (exceptionMessages.length > WS_EXCEPTION_MESSAGE_SAMPLE_LIMIT) exceptionMessages.length = WS_EXCEPTION_MESSAGE_SAMPLE_LIMIT;
+  if (exceptionMessages.length > WS_EXCEPTION_MESSAGE_SAMPLE_LIMIT)
+    exceptionMessages.length = WS_EXCEPTION_MESSAGE_SAMPLE_LIMIT;
   const { nodes, topics } = buildWsAggregates(connections, sampled);
   return {
     sampledAt: Math.max(local.at, ...remotes.map((remote) => remote.at)),

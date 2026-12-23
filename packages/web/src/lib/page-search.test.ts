@@ -69,9 +69,11 @@ describe('page search field builders', () => {
     expect(tags.parse('not-json')).toEqual([]);
     expect(tags.serialize(['a', 'b'])).toBe('["a","b"]');
 
-    const range = jsonField<[number, number]>([1, 2], (value): value is [number, number] => (
-      Array.isArray(value) && value.length === 2 && value.every((item) => typeof item === 'number')
-    ));
+    const range = jsonField<[number, number]>(
+      [1, 2],
+      (value): value is [number, number] =>
+        Array.isArray(value) && value.length === 2 && value.every((item) => typeof item === 'number'),
+    );
     expect(range.parse('[3,4]')).toEqual([3, 4]);
     expect(range.parse('[3]')).toEqual([1, 2]);
     expect(range.serialize(undefined as unknown as [number, number])).toBeNull();

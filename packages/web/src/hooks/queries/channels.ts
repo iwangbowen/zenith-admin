@@ -26,7 +26,8 @@ export type ChannelTemplateValues = Partial<NonNullable<BodyOf<typeof channelMes
  */
 const subKeys = {
   menus: (channelId: number | undefined) => contractKey(channelContract.menus, { params: { id: channelId ?? 0 } }),
-  autoReplies: (channelId: number | undefined) => contractKey(channelContract.autoReplies, { params: { id: channelId ?? 0 } }),
+  autoReplies: (channelId: number | undefined) =>
+    contractKey(channelContract.autoReplies, { params: { id: channelId ?? 0 } }),
   channelMessages: (channelId: number | undefined) =>
     contractKey(channelMessageContract.adminMessages, { params: { id: channelId ?? 0 }, query: {} }),
   messages: (channelId: number | undefined, params: ChannelMessagesParams) =>
@@ -67,34 +68,50 @@ const silent = { silent: true } as const;
  * `useSaveChannelMenus` 保存后两侧同时刷新。聊天侧菜单变动极少，可传 `staleTime` 减少重复拉取。
  */
 export function useChannelMenus(channelId: number | undefined, enabled = true, options?: { staleTime?: number }) {
-  return useApiQuery(channelContract.menus, { params: { id: channelId ?? 0 } }, {
-    enabled: enabled && channelId !== undefined,
-    staleTime: options?.staleTime,
-    requestOptions: silent,
-  });
+  return useApiQuery(
+    channelContract.menus,
+    { params: { id: channelId ?? 0 } },
+    {
+      enabled: enabled && channelId !== undefined,
+      staleTime: options?.staleTime,
+      requestOptions: silent,
+    },
+  );
 }
 
 export function useChannelAutoReplies(channelId: number | undefined, enabled = true) {
-  return useApiQuery(channelContract.autoReplies, { params: { id: channelId ?? 0 } }, {
-    enabled: enabled && channelId !== undefined,
-    requestOptions: silent,
-  });
+  return useApiQuery(
+    channelContract.autoReplies,
+    { params: { id: channelId ?? 0 } },
+    {
+      enabled: enabled && channelId !== undefined,
+      requestOptions: silent,
+    },
+  );
 }
 
 export function useChannelMessages(channelId: number | undefined, params: ChannelMessagesParams, enabled = true) {
-  return useApiQuery(channelMessageContract.adminMessages, { params: { id: channelId ?? 0 }, query: params }, {
-    enabled: enabled && channelId !== undefined,
-    placeholderData: keepPreviousData,
-    requestOptions: silent,
-  });
+  return useApiQuery(
+    channelMessageContract.adminMessages,
+    { params: { id: channelId ?? 0 }, query: params },
+    {
+      enabled: enabled && channelId !== undefined,
+      placeholderData: keepPreviousData,
+      requestOptions: silent,
+    },
+  );
 }
 
 export function useChannelSubscribers(channelId: number | undefined, params: ChannelSubscribersParams, enabled = true) {
-  return useApiQuery(channelContract.subscribers, { params: { id: channelId ?? 0 }, query: params }, {
-    enabled: enabled && channelId !== undefined,
-    placeholderData: keepPreviousData,
-    requestOptions: silent,
-  });
+  return useApiQuery(
+    channelContract.subscribers,
+    { params: { id: channelId ?? 0 }, query: params },
+    {
+      enabled: enabled && channelId !== undefined,
+      placeholderData: keepPreviousData,
+      requestOptions: silent,
+    },
+  );
 }
 
 export function useChannelTemplates(enabled = true) {
@@ -165,10 +182,12 @@ export function useUpdateChannelDraft() {
 type ChannelMessageActionVariables<Op extends AnyOperation> = InputOf<Op> & { channelId: number };
 
 export function useDeleteChannelMessage() {
-  return useApiMutation<typeof channelMessageContract.removeDraft, ChannelMessageActionVariables<typeof channelMessageContract.removeDraft>>(
-    channelMessageContract.removeDraft,
-    { invalidate: (qc, _output, { channelId }) => invalidateChannelMessagesOf(qc, channelId) },
-  );
+  return useApiMutation<
+    typeof channelMessageContract.removeDraft,
+    ChannelMessageActionVariables<typeof channelMessageContract.removeDraft>
+  >(channelMessageContract.removeDraft, {
+    invalidate: (qc, _output, { channelId }) => invalidateChannelMessagesOf(qc, channelId),
+  });
 }
 
 /** 立即发送草稿：响应带 channelId */
@@ -179,10 +198,12 @@ export function usePublishChannelMessageNow() {
 }
 
 export function useRetractChannelMessage() {
-  return useApiMutation<typeof channelMessageContract.retract, ChannelMessageActionVariables<typeof channelMessageContract.retract>>(
-    channelMessageContract.retract,
-    { invalidate: (qc, _output, { channelId }) => invalidateChannelMessagesOf(qc, channelId) },
-  );
+  return useApiMutation<
+    typeof channelMessageContract.retract,
+    ChannelMessageActionVariables<typeof channelMessageContract.retract>
+  >(channelMessageContract.retract, {
+    invalidate: (qc, _output, { channelId }) => invalidateChannelMessagesOf(qc, channelId),
+  });
 }
 
 /** 测试发送只投递给本人，不产生频道消息记录，无需失效 */

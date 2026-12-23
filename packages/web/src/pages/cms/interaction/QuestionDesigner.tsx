@@ -1,7 +1,23 @@
 import { useState } from 'react';
-import { Button, Input, InputNumber, Modal, Select, Switch, Tag, TextArea, Tooltip, Typography } from '@douyinfe/semi-ui';
+import {
+  Button,
+  Input,
+  InputNumber,
+  Modal,
+  Select,
+  Switch,
+  Tag,
+  TextArea,
+  Tooltip,
+  Typography,
+} from '@douyinfe/semi-ui';
 import { ArrowDown, ArrowUp, ClipboardPaste, Copy, Plus, Trash2 } from 'lucide-react';
-import { CMS_INTERACTION_NPS_MAX, CMS_INTERACTION_QUESTION_TYPE_OPTIONS, CMS_INTERACTION_RATING_MAX_LIMIT, CMS_INTERACTION_CONDITION_OP_OPTIONS } from '@zenith/shared/cms';
+import {
+  CMS_INTERACTION_NPS_MAX,
+  CMS_INTERACTION_QUESTION_TYPE_OPTIONS,
+  CMS_INTERACTION_RATING_MAX_LIMIT,
+  CMS_INTERACTION_CONDITION_OP_OPTIONS,
+} from '@zenith/shared/cms';
 import type { CmsInteractionConditionOp, CmsInteractionKind, CmsInteractionQuestionType } from '@zenith/shared/cms';
 import {
   applyQuestionType,
@@ -32,7 +48,13 @@ interface QuestionDesignerProps {
 }
 
 /** 批量编辑：每行一个，确定后按文案回填（同名项复用原 id，避免答卷口径漂移） */
-function BulkTextModal({ title, initial, hint, onCancel, onOk }: Readonly<{
+function BulkTextModal({
+  title,
+  initial,
+  hint,
+  onCancel,
+  onOk,
+}: Readonly<{
   title: string;
   initial: string;
   hint: string;
@@ -42,7 +64,9 @@ function BulkTextModal({ title, initial, hint, onCancel, onOk }: Readonly<{
   const [text, setText] = useState(initial);
   return (
     <Modal title={title} visible closeOnEsc onCancel={onCancel} onOk={() => onOk(text)} okText="覆盖" width={480}>
-      <Typography.Text type="tertiary" size="small">{hint}</Typography.Text>
+      <Typography.Text type="tertiary" size="small">
+        {hint}
+      </Typography.Text>
       <TextArea
         value={text}
         autosize={{ minRows: 8, maxRows: 16 }}
@@ -55,7 +79,14 @@ function BulkTextModal({ title, initial, hint, onCancel, onOk }: Readonly<{
 }
 
 /** 可增删排序的文本行编辑器，选项与矩阵行共用 */
-function LabelRows({ items, disabled, mark, minCount, placeholder, onChange }: Readonly<{
+function LabelRows({
+  items,
+  disabled,
+  mark,
+  minCount,
+  placeholder,
+  onChange,
+}: Readonly<{
   items: { id: string; label: string }[];
   disabled: boolean;
   mark: (index: number) => string;
@@ -77,18 +108,28 @@ function LabelRows({ items, disabled, mark, minCount, placeholder, onChange }: R
             onChange={(value) => onChange(items.map((row, i) => (i === index ? { ...row, label: value } : row)))}
           />
           <Button
-            theme="borderless" size="small" icon={<ArrowUp size={13} />}
-            disabled={disabled || index === 0} aria-label="上移"
+            theme="borderless"
+            size="small"
+            icon={<ArrowUp size={13} />}
+            disabled={disabled || index === 0}
+            aria-label="上移"
             onClick={() => onChange(moveItem(items, index, -1))}
           />
           <Button
-            theme="borderless" size="small" icon={<ArrowDown size={13} />}
-            disabled={disabled || index === items.length - 1} aria-label="下移"
+            theme="borderless"
+            size="small"
+            icon={<ArrowDown size={13} />}
+            disabled={disabled || index === items.length - 1}
+            aria-label="下移"
             onClick={() => onChange(moveItem(items, index, 1))}
           />
           <Button
-            theme="borderless" type="danger" size="small" icon={<Trash2 size={13} />}
-            disabled={disabled || items.length <= minCount} aria-label="删除"
+            theme="borderless"
+            type="danger"
+            size="small"
+            icon={<Trash2 size={13} />}
+            disabled={disabled || items.length <= minCount}
+            aria-label="删除"
             onClick={() => onChange(items.filter((_, i) => i !== index))}
           />
         </div>
@@ -97,7 +138,13 @@ function LabelRows({ items, disabled, mark, minCount, placeholder, onChange }: R
   );
 }
 
-export default function QuestionDesigner({ questions, onChange, kind, locked, errors }: Readonly<QuestionDesignerProps>) {
+export default function QuestionDesigner({
+  questions,
+  onChange,
+  kind,
+  locked,
+  errors,
+}: Readonly<QuestionDesignerProps>) {
   const [bulk, setBulk] = useState<{ index: number; target: 'options' | 'rows' } | null>(null);
   const isPoll = kind === 'poll';
 
@@ -110,7 +157,9 @@ export default function QuestionDesigner({ questions, onChange, kind, locked, er
     onChange(normalizePageNumbers(remapConditions(next, moved)));
   };
 
-  const typeOptions = CMS_INTERACTION_QUESTION_TYPE_OPTIONS.filter((option) => !isPoll || option.value === 'single' || option.value === 'multiple');
+  const typeOptions = CMS_INTERACTION_QUESTION_TYPE_OPTIONS.filter(
+    (option) => !isPoll || option.value === 'single' || option.value === 'multiple',
+  );
 
   const pageCount = new Set(questions.map((question) => question.pageNo)).size;
 
@@ -143,7 +192,9 @@ export default function QuestionDesigner({ questions, onChange, kind, locked, er
                 disabled={locked}
                 style={{ width: 104, flexShrink: 0 }}
                 optionList={typeOptions}
-                onChange={(value) => patch(index, (item) => applyQuestionType(item, value as CmsInteractionQuestionType))}
+                onChange={(value) =>
+                  patch(index, (item) => applyQuestionType(item, value as CmsInteractionQuestionType))
+                }
               />
               <Tooltip content={question.required ? '必答题' : '选答题'}>
                 <span className="interaction-question__required">
@@ -159,42 +210,75 @@ export default function QuestionDesigner({ questions, onChange, kind, locked, er
               <div className="interaction-question__ops">
                 <Tooltip content="上移">
                   <Button
-                    theme="borderless" size="small" icon={<ArrowUp size={14} />}
-                    disabled={locked || index === 0} aria-label="上移题目"
-                    onClick={() => reorder(
-                      moveItem(questions, index, -1),
-                      moveItem(questions.map((_, i) => i), index, -1),
-                    )}
+                    theme="borderless"
+                    size="small"
+                    icon={<ArrowUp size={14} />}
+                    disabled={locked || index === 0}
+                    aria-label="上移题目"
+                    onClick={() =>
+                      reorder(
+                        moveItem(questions, index, -1),
+                        moveItem(
+                          questions.map((_, i) => i),
+                          index,
+                          -1,
+                        ),
+                      )
+                    }
                   />
                 </Tooltip>
                 <Tooltip content="下移">
                   <Button
-                    theme="borderless" size="small" icon={<ArrowDown size={14} />}
-                    disabled={locked || index === questions.length - 1} aria-label="下移题目"
-                    onClick={() => reorder(
-                      moveItem(questions, index, 1),
-                      moveItem(questions.map((_, i) => i), index, 1),
-                    )}
+                    theme="borderless"
+                    size="small"
+                    icon={<ArrowDown size={14} />}
+                    disabled={locked || index === questions.length - 1}
+                    aria-label="下移题目"
+                    onClick={() =>
+                      reorder(
+                        moveItem(questions, index, 1),
+                        moveItem(
+                          questions.map((_, i) => i),
+                          index,
+                          1,
+                        ),
+                      )
+                    }
                   />
                 </Tooltip>
                 <Tooltip content="复制">
                   <Button
-                    theme="borderless" size="small" icon={<Copy size={14} />}
-                    disabled={locked || isPoll} aria-label="复制题目"
-                    onClick={() => reorder(
-                      [...questions.slice(0, index + 1), duplicateQuestion(question), ...questions.slice(index + 1)],
-                      [...questions.map((_, i) => i).slice(0, index + 1), -1, ...questions.map((_, i) => i).slice(index + 1)],
-                    )}
+                    theme="borderless"
+                    size="small"
+                    icon={<Copy size={14} />}
+                    disabled={locked || isPoll}
+                    aria-label="复制题目"
+                    onClick={() =>
+                      reorder(
+                        [...questions.slice(0, index + 1), duplicateQuestion(question), ...questions.slice(index + 1)],
+                        [
+                          ...questions.map((_, i) => i).slice(0, index + 1),
+                          -1,
+                          ...questions.map((_, i) => i).slice(index + 1),
+                        ],
+                      )
+                    }
                   />
                 </Tooltip>
                 <Tooltip content="删除">
                   <Button
-                    theme="borderless" type="danger" size="small" icon={<Trash2 size={14} />}
-                    disabled={locked || isPoll || questions.length <= 1} aria-label="删除题目"
-                    onClick={() => reorder(
-                      questions.filter((_, i) => i !== index),
-                      questions.map((_, i) => i).filter((i) => i !== index),
-                    )}
+                    theme="borderless"
+                    type="danger"
+                    size="small"
+                    icon={<Trash2 size={14} />}
+                    disabled={locked || isPoll || questions.length <= 1}
+                    aria-label="删除题目"
+                    onClick={() =>
+                      reorder(
+                        questions.filter((_, i) => i !== index),
+                        questions.map((_, i) => i).filter((i) => i !== index),
+                      )
+                    }
                   />
                 </Tooltip>
               </div>
@@ -218,8 +302,12 @@ export default function QuestionDesigner({ questions, onChange, kind, locked, er
                   <span className="interaction-question__limits">
                     满分
                     <InputNumber
-                      size="small" min={2} max={CMS_INTERACTION_RATING_MAX_LIMIT} disabled={locked}
-                      value={question.ratingMax} style={{ width: 68 }}
+                      size="small"
+                      min={2}
+                      max={CMS_INTERACTION_RATING_MAX_LIMIT}
+                      disabled={locked}
+                      value={question.ratingMax}
+                      style={{ width: 68 }}
                       onChange={(value) => patch(index, (item) => ({ ...item, ratingMax: Number(value) || 5 }))}
                     />
                     分
@@ -230,30 +318,47 @@ export default function QuestionDesigner({ questions, onChange, kind, locked, er
 
             {question.type === 'matrix' ? (
               <>
-                <Typography.Text type="tertiary" size="small">矩阵行（每行各选一个下方的选项）</Typography.Text>
+                <Typography.Text type="tertiary" size="small">
+                  矩阵行（每行各选一个下方的选项）
+                </Typography.Text>
                 <LabelRows
                   items={question.matrixRows}
                   disabled={locked}
                   mark={(rowIndex) => String(rowIndex + 1)}
                   minCount={1}
                   placeholder="行"
-                  onChange={(rows) => patch(index, (item) => ({ ...item, matrixRows: rows.map((row) => ({ id: row.id, label: row.label })) }))}
+                  onChange={(rows) =>
+                    patch(index, (item) => ({
+                      ...item,
+                      matrixRows: rows.map((row) => ({ id: row.id, label: row.label })),
+                    }))
+                  }
                 />
                 <div className="interaction-question__foot">
                   <Button
-                    theme="borderless" size="small" icon={<Plus size={13} />} disabled={locked}
-                    onClick={() => patch(index, (item) => ({ ...item, matrixRows: [...item.matrixRows, createMatrixRow('')] }))}
+                    theme="borderless"
+                    size="small"
+                    icon={<Plus size={13} />}
+                    disabled={locked}
+                    onClick={() =>
+                      patch(index, (item) => ({ ...item, matrixRows: [...item.matrixRows, createMatrixRow('')] }))
+                    }
                   >
                     添加行
                   </Button>
                   <Button
-                    theme="borderless" size="small" icon={<ClipboardPaste size={13} />} disabled={locked}
+                    theme="borderless"
+                    size="small"
+                    icon={<ClipboardPaste size={13} />}
+                    disabled={locked}
                     onClick={() => setBulk({ index, target: 'rows' })}
                   >
                     批量编辑行
                   </Button>
                 </div>
-                <Typography.Text type="tertiary" size="small">评价选项（矩阵的列）</Typography.Text>
+                <Typography.Text type="tertiary" size="small">
+                  评价选项（矩阵的列）
+                </Typography.Text>
               </>
             ) : null}
 
@@ -265,24 +370,32 @@ export default function QuestionDesigner({ questions, onChange, kind, locked, er
                   mark={() => (question.type === 'multiple' ? '☐' : '○')}
                   minCount={2}
                   placeholder="选项"
-                  onChange={(options) => patch(index, (item) => ({
-                    ...item,
-                    options: options.map((option) => {
-                      const existing = item.options.find((current) => current.id === option.id);
-                      return { id: option.id, label: option.label, value: existing?.value ?? option.id };
-                    }),
-                    maxChoices: Math.min(item.maxChoices, Math.max(options.length, 1)),
-                  }))}
+                  onChange={(options) =>
+                    patch(index, (item) => ({
+                      ...item,
+                      options: options.map((option) => {
+                        const existing = item.options.find((current) => current.id === option.id);
+                        return { id: option.id, label: option.label, value: existing?.value ?? option.id };
+                      }),
+                      maxChoices: Math.min(item.maxChoices, Math.max(options.length, 1)),
+                    }))
+                  }
                 />
                 <div className="interaction-question__foot">
                   <Button
-                    theme="borderless" size="small" icon={<Plus size={13} />} disabled={locked}
+                    theme="borderless"
+                    size="small"
+                    icon={<Plus size={13} />}
+                    disabled={locked}
                     onClick={() => patch(index, (item) => ({ ...item, options: [...item.options, createOption('')] }))}
                   >
                     添加选项
                   </Button>
                   <Button
-                    theme="borderless" size="small" icon={<ClipboardPaste size={13} />} disabled={locked}
+                    theme="borderless"
+                    size="small"
+                    icon={<ClipboardPaste size={13} />}
+                    disabled={locked}
                     onClick={() => setBulk({ index, target: 'options' })}
                   >
                     批量编辑
@@ -290,14 +403,19 @@ export default function QuestionDesigner({ questions, onChange, kind, locked, er
                   {OTHER_CAPABLE_TYPES.includes(question.type) ? (
                     <span className="interaction-question__required">
                       <Switch
-                        size="small" checked={question.allowOther} disabled={locked}
+                        size="small"
+                        checked={question.allowOther}
+                        disabled={locked}
                         onChange={(checked) => patch(index, (item) => ({ ...item, allowOther: checked }))}
                       />
                       「其他」填空
                       {question.allowOther ? (
                         <Input
-                          size="small" style={{ width: 110 }} disabled={locked}
-                          value={question.otherLabel} placeholder="其他"
+                          size="small"
+                          style={{ width: 110 }}
+                          disabled={locked}
+                          value={question.otherLabel}
+                          placeholder="其他"
                           onChange={(value) => patch(index, (item) => ({ ...item, otherLabel: value }))}
                         />
                       ) : null}
@@ -307,14 +425,22 @@ export default function QuestionDesigner({ questions, onChange, kind, locked, er
                     <span className="interaction-question__limits">
                       最少选
                       <InputNumber
-                        size="small" min={0} max={question.options.length} disabled={locked}
-                        value={question.minChoices} style={{ width: 68 }}
+                        size="small"
+                        min={0}
+                        max={question.options.length}
+                        disabled={locked}
+                        value={question.minChoices}
+                        style={{ width: 68 }}
                         onChange={(value) => patch(index, (item) => ({ ...item, minChoices: Number(value) || 0 }))}
                       />
                       最多选
                       <InputNumber
-                        size="small" min={1} max={question.options.length} disabled={locked}
-                        value={question.maxChoices} style={{ width: 68 }}
+                        size="small"
+                        min={1}
+                        max={question.options.length}
+                        disabled={locked}
+                        value={question.maxChoices}
+                        style={{ width: 68 }}
                         onChange={(value) => patch(index, (item) => ({ ...item, maxChoices: Number(value) || 1 }))}
                       />
                       项
@@ -329,11 +455,21 @@ export default function QuestionDesigner({ questions, onChange, kind, locked, er
                 <span className="interaction-question__limits">
                   第
                   <InputNumber
-                    size="small" min={1} max={50} disabled={locked}
-                    value={question.pageNo} style={{ width: 64 }}
-                    onChange={(value) => onChange(normalizePageNumbers(questions.map((item, i) => (
-                      i === index ? { ...item, pageNo: Math.max(1, Number(value) || 1) } : item
-                    ))))}
+                    size="small"
+                    min={1}
+                    max={50}
+                    disabled={locked}
+                    value={question.pageNo}
+                    style={{ width: 64 }}
+                    onChange={(value) =>
+                      onChange(
+                        normalizePageNumbers(
+                          questions.map((item, i) =>
+                            i === index ? { ...item, pageNo: Math.max(1, Number(value) || 1) } : item,
+                          ),
+                        ),
+                      )
+                    }
                   />
                   页
                 </span>
@@ -348,40 +484,70 @@ export default function QuestionDesigner({ questions, onChange, kind, locked, er
                     value: sourceIndex,
                     label: `第 ${sourceIndex + 1} 题：${item.label || '未命名'}`,
                   }))}
-                  onChange={(value) => patch(index, (item) => ({
-                    ...item,
-                    visibleWhen: value === undefined || value === null
-                      ? null
-                      : { questionIndex: Number(value), op: item.visibleWhen?.op ?? 'any', values: [] },
-                  }))}
+                  onChange={(value) =>
+                    patch(index, (item) => ({
+                      ...item,
+                      visibleWhen:
+                        value === undefined || value === null
+                          ? null
+                          : { questionIndex: Number(value), op: item.visibleWhen?.op ?? 'any', values: [] },
+                    }))
+                  }
                 />
                 {question.visibleWhen && conditionSource ? (
                   <>
                     <Select
-                      size="small" style={{ width: 190 }} disabled={locked}
+                      size="small"
+                      style={{ width: 190 }}
+                      disabled={locked}
                       value={question.visibleWhen.op}
                       optionList={CMS_INTERACTION_CONDITION_OP_OPTIONS}
-                      onChange={(value) => patch(index, (item) => ({
-                        ...item,
-                        visibleWhen: item.visibleWhen ? { ...item.visibleWhen, op: value as CmsInteractionConditionOp } : null,
-                      }))}
+                      onChange={(value) =>
+                        patch(index, (item) => ({
+                          ...item,
+                          visibleWhen: item.visibleWhen
+                            ? { ...item.visibleWhen, op: value as CmsInteractionConditionOp }
+                            : null,
+                        }))
+                      }
                     />
                     <Select
-                      size="small" multiple maxTagCount={1} showRestTagsPopover placeholder="选择触发选项" style={{ minWidth: 200 }} disabled={locked}
+                      size="small"
+                      multiple
+                      maxTagCount={1}
+                      showRestTagsPopover
+                      placeholder="选择触发选项"
+                      style={{ minWidth: 200 }}
+                      disabled={locked}
                       value={question.visibleWhen.values}
-                      optionList={conditionSource.options.map((option) => ({ value: option.value, label: option.label || option.value }))}
-                      onChange={(value) => patch(index, (item) => ({
-                        ...item,
-                        visibleWhen: item.visibleWhen ? { ...item.visibleWhen, values: (value as string[]) ?? [] } : null,
+                      optionList={conditionSource.options.map((option) => ({
+                        value: option.value,
+                        label: option.label || option.value,
                       }))}
+                      onChange={(value) =>
+                        patch(index, (item) => ({
+                          ...item,
+                          visibleWhen: item.visibleWhen
+                            ? { ...item.visibleWhen, values: (value as string[]) ?? [] }
+                            : null,
+                        }))
+                      }
                     />
                   </>
                 ) : null}
-                {pageCount > 1 ? <Tag size="small" color="blue">共 {pageCount} 页</Tag> : null}
+                {pageCount > 1 ? (
+                  <Tag size="small" color="blue">
+                    共 {pageCount} 页
+                  </Tag>
+                ) : null}
               </div>
             ) : null}
 
-            {error ? <Typography.Text type="danger" size="small">{error}</Typography.Text> : null}
+            {error ? (
+              <Typography.Text type="danger" size="small">
+                {error}
+              </Typography.Text>
+            ) : null}
           </section>
         );
       })}
@@ -400,18 +566,26 @@ export default function QuestionDesigner({ questions, onChange, kind, locked, er
         <BulkTextModal
           key={`${bulk.index}-${bulk.target}`}
           title={bulk.target === 'rows' ? '批量编辑矩阵行' : '批量编辑选项'}
-          hint={bulk.target === 'rows'
-            ? '每行一个矩阵行，空行自动忽略。已有同名行会保留原标识。'
-            : '每行一个选项，空行自动忽略。已有同名选项会保留原标识。'}
-          initial={stringifyOptions(bulk.target === 'rows' ? questions[bulk.index].matrixRows : questions[bulk.index].options)}
+          hint={
+            bulk.target === 'rows'
+              ? '每行一个矩阵行，空行自动忽略。已有同名行会保留原标识。'
+              : '每行一个选项，空行自动忽略。已有同名选项会保留原标识。'
+          }
+          initial={stringifyOptions(
+            bulk.target === 'rows' ? questions[bulk.index].matrixRows : questions[bulk.index].options,
+          )}
           onCancel={() => setBulk(null)}
           onOk={(text) => {
             const current = questions[bulk.index];
             if (bulk.target === 'rows') {
-              const parsed = parseOptionsText(text, current.matrixRows.map((row) => ({ id: row.id, label: row.label, value: row.id })));
+              const parsed = parseOptionsText(
+                text,
+                current.matrixRows.map((row) => ({ id: row.id, label: row.label, value: row.id })),
+              );
               patch(bulk.index, (item) => ({
                 ...item,
-                matrixRows: parsed.length > 0 ? parsed.map((row) => ({ id: row.id, label: row.label })) : item.matrixRows,
+                matrixRows:
+                  parsed.length > 0 ? parsed.map((row) => ({ id: row.id, label: row.label })) : item.matrixRows,
               }));
             } else {
               const parsed = parseOptionsText(text, current.options);

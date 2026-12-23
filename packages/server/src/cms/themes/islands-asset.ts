@@ -65,7 +65,12 @@ export const ISLANDS_BUILD_OPTIONS = {
 
 async function buildInMemory(): Promise<string> {
   const { build } = await import('esbuild');
-  const result = await build({ ...ISLANDS_BUILD_OPTIONS, entryPoints: [ISLANDS_ENTRY], write: false, logLevel: 'silent' });
+  const result = await build({
+    ...ISLANDS_BUILD_OPTIONS,
+    entryPoints: [ISLANDS_ENTRY],
+    write: false,
+    logLevel: 'silent',
+  });
   return result.outputFiles[0]?.text ?? '';
 }
 

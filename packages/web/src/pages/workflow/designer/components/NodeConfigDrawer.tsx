@@ -9,10 +9,42 @@ import { JsonEditor } from '@/components/JsonEditor';
  * - 延迟器/触发器/子流程：基础配置
  */
 import { useEffect, useState } from 'react';
-import { SideSheet, Tabs, TabPane, Input, TextArea, Typography, Form, Select, InputNumber, Switch, RadioGroup, Radio, Button, Collapse, Tag } from '@douyinfe/semi-ui';
+import {
+  SideSheet,
+  Tabs,
+  TabPane,
+  Input,
+  TextArea,
+  Typography,
+  Form,
+  Select,
+  InputNumber,
+  Switch,
+  RadioGroup,
+  Radio,
+  Button,
+  Collapse,
+  Tag,
+} from '@douyinfe/semi-ui';
 import { AlertTriangle } from 'lucide-react';
 import ModalFooter from '@/components/ModalFooter';
-import type { FlowNode, FlowNodeType, AssigneeType, ApproveMethod, ApprovalType, RejectStrategy, EmptyAssigneeStrategy, OperationPermission, FieldPermission, TimeoutConfig, SameInitiatorStrategy, DeduplicateStrategy, ActionButtonsConfig, NodeHealthInfo, NodeHealthIssue } from '../types';
+import type {
+  FlowNode,
+  FlowNodeType,
+  AssigneeType,
+  ApproveMethod,
+  ApprovalType,
+  RejectStrategy,
+  EmptyAssigneeStrategy,
+  OperationPermission,
+  FieldPermission,
+  TimeoutConfig,
+  SameInitiatorStrategy,
+  DeduplicateStrategy,
+  ActionButtonsConfig,
+  NodeHealthInfo,
+  NodeHealthIssue,
+} from '../types';
 import type { NodeListenerConfig } from '@zenith/shared/workflow';
 import {
   ADDABLE_NODE_TYPES,
@@ -31,18 +63,46 @@ import { normalizeActionButtons } from '../action-buttons';
 import NodeListenersTab from './tabs/NodeListenersTab';
 import FailurePolicySection from './FailurePolicySection';
 import type { WorkflowNodeFailurePolicy } from '@zenith/shared/workflow';
-import { useWorkflowDesignerConnectorOptions, useWorkflowDesignerDecisionRefOptions, type WorkflowDecisionRefKind } from '@/hooks/queries/workflow-designer';
+import {
+  useWorkflowDesignerConnectorOptions,
+  useWorkflowDesignerDecisionRefOptions,
+  type WorkflowDecisionRefKind,
+} from '@/hooks/queries/workflow-designer';
 import { formatFieldKeys, stringifyHeadersOrBody } from './node-config-helpers';
 import { MappingEditor, type MappingOption } from './MappingEditor';
 import { getDefaultProps } from './node-config-defaults';
 
-interface UserOption { id: number; nickname: string; }
-interface RoleOption { id: number; name: string; }
-interface UserGroupOption { id: number; name: string; }
-interface PositionOption { id: number; name: string; }
-interface DepartmentOption { id: number; name: string; parentId?: number | null; }
-interface FormField { key: string; label: string; type?: string }
-interface SubProcessOption { value: number; label: string; fields?: Array<{ key: string; label: string; type?: string }> }
+interface UserOption {
+  id: number;
+  nickname: string;
+}
+interface RoleOption {
+  id: number;
+  name: string;
+}
+interface UserGroupOption {
+  id: number;
+  name: string;
+}
+interface PositionOption {
+  id: number;
+  name: string;
+}
+interface DepartmentOption {
+  id: number;
+  name: string;
+  parentId?: number | null;
+}
+interface FormField {
+  key: string;
+  label: string;
+  type?: string;
+}
+interface SubProcessOption {
+  value: number;
+  label: string;
+  fields?: Array<{ key: string; label: string; type?: string }>;
+}
 
 interface NodeConfigDrawerProps {
   visible: boolean;
@@ -80,9 +140,13 @@ function InlineCriticalErrors({ issues }: Readonly<{ issues: NodeHealthIssue[] }
         <div key={idx} style={{ display: 'flex', gap: 6, alignItems: 'flex-start' }}>
           <AlertTriangle size={14} style={{ color: 'var(--semi-color-danger)', flexShrink: 0, marginTop: 2 }} />
           <div style={{ flex: 1 }}>
-            <Typography.Text type="danger" size="small">{iss.message}</Typography.Text>
+            <Typography.Text type="danger" size="small">
+              {iss.message}
+            </Typography.Text>
             {iss.suggestion && (
-              <Typography.Text type="tertiary" size="small" style={{ display: 'block', marginTop: 2 }}>建议：{iss.suggestion}</Typography.Text>
+              <Typography.Text type="tertiary" size="small" style={{ display: 'block', marginTop: 2 }}>
+                建议：{iss.suggestion}
+              </Typography.Text>
             )}
           </div>
         </div>
@@ -111,7 +175,6 @@ export default function NodeConfigDrawer({
   formEditPermissionDisabled = false,
   zIndex,
 }: Readonly<NodeConfigDrawerProps>) {
-
   // 节点名称
   const [name, setName] = useState('');
   // 节点业务标识（key）— 可选，留空时运行时使用自动生成的 id
@@ -120,10 +183,13 @@ export default function NodeConfigDrawer({
   // 节点属性（临时编辑态）
   const [props, setProps] = useState<Record<string, unknown>>({});
 
-  const nodeInfo = node ? ADDABLE_NODE_TYPES.find(n => n.type === node.type) : null;
-  const title = node?.type === 'initiator'
-    ? (readOnly ? '发起人设置' : '设置发起人')
-    : `${readOnly ? '查看' : '编辑'}${nodeInfo?.label ?? '节点'}`;
+  const nodeInfo = node ? ADDABLE_NODE_TYPES.find((n) => n.type === node.type) : null;
+  const title =
+    node?.type === 'initiator'
+      ? readOnly
+        ? '发起人设置'
+        : '设置发起人'
+      : `${readOnly ? '查看' : '编辑'}${nodeInfo?.label ?? '节点'}`;
 
   // 初始化编辑态
   useEffect(() => {
@@ -136,7 +202,7 @@ export default function NodeConfigDrawer({
   }, [visible, node]);
 
   const handlePropsChange = (updates: Record<string, unknown>) => {
-    setProps(prev => {
+    setProps((prev) => {
       if (typeof updates.assigneeType === 'string' && updates.assigneeType !== prev.assigneeType) {
         return resetAssigneePropsForType({ ...prev, ...updates }, updates.assigneeType as AssigneeType);
       }
@@ -163,9 +229,10 @@ export default function NodeConfigDrawer({
       }
     }
     setNodeKeyError('');
-    const nextProps = node.type === 'approver'
-      ? { ...props, actionButtons: normalizeActionButtons(props.actionButtons as ActionButtonsConfig | undefined) }
-      : props;
+    const nextProps =
+      node.type === 'approver'
+        ? { ...props, actionButtons: normalizeActionButtons(props.actionButtons as ActionButtonsConfig | undefined) }
+        : props;
     onSave(node.id, { name, key: trimmedKey, props: nextProps });
   };
 
@@ -179,7 +246,7 @@ export default function NodeConfigDrawer({
   const isSubProcess = node?.type === 'subProcess';
   const isRouteBranch = node?.type === 'routeBranch';
   const connectorOptionsQuery = useWorkflowDesignerConnectorOptions(visible && isTrigger);
-  const decisionRefKind = ((props.decisionRefKind as WorkflowDecisionRefKind) ?? 'table');
+  const decisionRefKind = (props.decisionRefKind as WorkflowDecisionRefKind) ?? 'table';
   const decisionRefOptionsQuery = useWorkflowDesignerDecisionRefOptions(decisionRefKind, visible && isRouteBranch);
   const connectorOptions = connectorOptionsQuery.data ?? [];
   const decisionRefOptions = decisionRefOptionsQuery.data ?? [];
@@ -201,25 +268,27 @@ export default function NodeConfigDrawer({
       width="min(640px, 96vw)"
       zIndex={zIndex}
       className={`fd-config-drawer${readOnly ? ' fd-config-drawer--readonly' : ''}`}
-      footer={readOnly
-        ? (
+      footer={
+        readOnly ? (
           <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-            <Button type="tertiary" onClick={onCancel}>关闭</Button>
+            <Button type="tertiary" onClick={onCancel}>
+              关闭
+            </Button>
           </div>
+        ) : (
+          <ModalFooter onCancel={onCancel} onOk={handleSave} okText="保存" />
         )
-        : <ModalFooter onCancel={onCancel} onOk={handleSave} okText="保存" />}
+      }
     >
       {/* 节点实时体检：严重问题（非审批人/表达式类）兜底内联展示；审批人/表达式类内联到「审批人」Tab */}
       <InlineCriticalErrors issues={otherCriticalIssues} />
 
       {/* 节点名称（所有节点通用） */}
       <div style={{ marginBottom: 16 }}>
-        <Typography.Text strong size="small" style={{ display: 'block', marginBottom: 6 }}>节点名称</Typography.Text>
-        <Input
-          value={name}
-          onChange={setName}
-          placeholder="请输入节点名称"
-        />
+        <Typography.Text strong size="small" style={{ display: 'block', marginBottom: 6 }}>
+          节点名称
+        </Typography.Text>
+        <Input value={name} onChange={setName} placeholder="请输入节点名称" />
       </div>
 
       {/* 节点标识（可选、用于代码订阅事件过滤） */}
@@ -232,7 +301,10 @@ export default function NodeConfigDrawer({
         </Typography.Text>
         <Input
           value={nodeKey}
-          onChange={(v) => { setNodeKey(v); if (nodeKeyError) setNodeKeyError(''); }}
+          onChange={(v) => {
+            setNodeKey(v);
+            if (nodeKeyError) setNodeKeyError('');
+          }}
           placeholder={node?.id ?? '如：finance_approve'}
           validateStatus={nodeKeyError ? 'error' : 'default'}
         />
@@ -247,167 +319,191 @@ export default function NodeConfigDrawer({
       {(hasAssigneeSettings || hasFormPermission) && (
         <Tabs collapsible="auto" type="line" size="small">
           {/* 审批人/办理人/抄送人设置 Tab */}
-          {hasAssigneeSettings && (() => {
-            const tabLabelMap: Record<string, string> = { approver: '审批人', handler: '办理人', cc: '抄送人' };
-            const tabLabel = tabLabelMap[node?.type ?? ''] ?? '设置';
-            return (
-              <TabPane tab={tabLabel} itemKey="assignee">
-                <InlineCriticalErrors issues={approverCriticalIssues} />
-                <ApproverSettingsTab
-                  nodeType={node?.type ?? 'approver'}
-                  approvalType={(props.approvalType as ApprovalType) ?? 'manual'}
-                  includeInEfficiencyStats={(props.includeInEfficiencyStats as boolean) ?? true}
-                  assigneeType={(props.assigneeType as AssigneeType) ?? 'user'}
-                  assigneeIds={(props.assigneeIds as number[]) ?? []}
-                  roleIds={(props.roleIds as number[]) ?? []}
-                  managerLevel={(props.managerLevel as number) ?? 1}
-                  formUserField={(props.formUserField as string) ?? ''}
-                  approveMethod={(props.approveMethod as ApproveMethod) ?? 'or'}
-                  approveRatio={props.approveRatio as number | undefined}
-                  multiLevelEndType={(props.multiLevelEndType as 'topLevel' | 'level' | 'role') ?? 'topLevel'}
-                  multiLevelEndLevel={(props.multiLevelEndLevel as number) ?? 1}
-                  multiLevelEndRoleId={(props.multiLevelEndRoleId as number) ?? undefined}
-                  nodeApproverNodeId={(props.nodeApproverNodeId as string) ?? undefined}
-                  userGroupIds={(props.userGroupIds as number[]) ?? []}
-                  formDeptField={(props.formDeptField as string) ?? undefined}
-                  formDeptHeadLevel={(props.formDeptHeadLevel as number) ?? 1}
-                  postIds={(props.postIds as number[]) ?? []}
-                  deptMemberDeptIds={(props.deptMemberDeptIds as number[]) ?? []}
-                  deptMemberIncludeChildren={(props.deptMemberIncludeChildren as boolean) ?? false}
-                  selectScopeType={(props.selectScopeType as 'user' | 'role' | 'department' | 'userGroup') ?? 'user'}
-                  selectScopeIds={(props.selectScopeIds as number[]) ?? []}
-                  assigneeExpression={(props.assigneeExpression as string) ?? ''}
-                  decisionRuleKey={(props.decisionRuleKey as string) ?? ''}
-                  rejectStrategy={(props.rejectStrategy as RejectStrategy) ?? 'terminate'}
-                  rejectToNodeKey={props.rejectToNodeKey as string | undefined}
-                  availableRejectNodes={rejectableAncestorNodes}
-                  emptyStrategy={(props.emptyStrategy as EmptyAssigneeStrategy) ?? 'autoApprove'}
-                  emptyAssignToIds={props.emptyAssignToIds as number[] | undefined}
-                  sameInitiatorStrategy={(props.sameInitiatorStrategy as SameInitiatorStrategy) ?? 'autoSkip'}
-                  deduplicateStrategy={(props.deduplicateStrategy as DeduplicateStrategy) ?? 'inherit'}
-                  returnMode={(props.returnMode as 'reexecute' | 'backToOrigin') ?? 'reexecute'}
-                  catchAction={props.catchAction as 'toAdmin' | 'notify' | 'terminate' | undefined}
-                  catchNotifyUserIds={props.catchNotifyUserIds as number[] | undefined}
-                  timeout={props.timeout as TimeoutConfig | undefined}
-                  users={users}
-                  roles={roles}
-                  userGroups={userGroups}
-                  positions={positions}
-                  departments={departments}
-                  formFields={formFields}
-                  allNodes={allNodes}
-                  onChange={handlePropsChange}
-                />
-                {/* 抄送人节点特有：仅同意时抄送 */}
-                {isCc && (
-                  <div style={{ borderTop: '1px solid var(--semi-color-border)', margin: '16px 0', padding: '12px 0 0' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <Switch
-                        checked={(props.onlyOnApprove as boolean) ?? false}
-                        onChange={(v) => handlePropsChange({ onlyOnApprove: v })}
-                        size="small"
-                      />
-                      <Typography.Text>仅同意时抄送</Typography.Text>
-                    </div>
-                    <Typography.Text type="tertiary" size="small" style={{ display: 'block', marginTop: 4 }}>
-                      开启后，仅当审批通过时才会发送抄送通知
-                    </Typography.Text>
-                  </div>
-                )}
-                {/* 审批人节点特有：外部审批（默认折叠,头部常驻启用状态） */}
-                {node?.type === 'approver' && (() => {
-                  const ext = (props.externalApproval as Record<string, unknown> | undefined) ?? {};
-                  const updateExt = (patch: Record<string, unknown>) => {
-                    handlePropsChange({ externalApproval: { ...ext, ...patch } });
-                  };
-                  const enabled = !!ext.enabled;
-                  return (
-                    <Collapse className="fd-advanced-collapse" style={{ marginTop: 8 }} keepDOM>
-                      <Collapse.Panel
-                        itemKey="external"
-                        header={(
-                          <div className="fd-collapse-head">
-                            <span className="fd-collapse-head__title">外部审批</span>
-                            {enabled && <Tag size="small" color="blue" className="fd-collapse-head__tag">已配置</Tag>}
-                            <span className="fd-collapse-head__summary">{enabled ? 'HTTP 回调分派外部系统' : '未启用'}</span>
-                          </div>
-                        )}
-                      >
-                      <Typography.Text type="tertiary" size="small" style={{ display: 'block', marginBottom: 8 }}>
-                        开启后将通过 HTTP 回调把任务分派给外部系统，由外部系统调用回调接口完成审批。
-                      </Typography.Text>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
-                        <Switch checked={enabled} onChange={(v) => updateExt({ enabled: v })} size="small" />
-                        <Typography.Text>启用外部审批</Typography.Text>
+          {hasAssigneeSettings &&
+            (() => {
+              const tabLabelMap: Record<string, string> = { approver: '审批人', handler: '办理人', cc: '抄送人' };
+              const tabLabel = tabLabelMap[node?.type ?? ''] ?? '设置';
+              return (
+                <TabPane tab={tabLabel} itemKey="assignee">
+                  <InlineCriticalErrors issues={approverCriticalIssues} />
+                  <ApproverSettingsTab
+                    nodeType={node?.type ?? 'approver'}
+                    approvalType={(props.approvalType as ApprovalType) ?? 'manual'}
+                    includeInEfficiencyStats={(props.includeInEfficiencyStats as boolean) ?? true}
+                    assigneeType={(props.assigneeType as AssigneeType) ?? 'user'}
+                    assigneeIds={(props.assigneeIds as number[]) ?? []}
+                    roleIds={(props.roleIds as number[]) ?? []}
+                    managerLevel={(props.managerLevel as number) ?? 1}
+                    formUserField={(props.formUserField as string) ?? ''}
+                    approveMethod={(props.approveMethod as ApproveMethod) ?? 'or'}
+                    approveRatio={props.approveRatio as number | undefined}
+                    multiLevelEndType={(props.multiLevelEndType as 'topLevel' | 'level' | 'role') ?? 'topLevel'}
+                    multiLevelEndLevel={(props.multiLevelEndLevel as number) ?? 1}
+                    multiLevelEndRoleId={(props.multiLevelEndRoleId as number) ?? undefined}
+                    nodeApproverNodeId={(props.nodeApproverNodeId as string) ?? undefined}
+                    userGroupIds={(props.userGroupIds as number[]) ?? []}
+                    formDeptField={(props.formDeptField as string) ?? undefined}
+                    formDeptHeadLevel={(props.formDeptHeadLevel as number) ?? 1}
+                    postIds={(props.postIds as number[]) ?? []}
+                    deptMemberDeptIds={(props.deptMemberDeptIds as number[]) ?? []}
+                    deptMemberIncludeChildren={(props.deptMemberIncludeChildren as boolean) ?? false}
+                    selectScopeType={(props.selectScopeType as 'user' | 'role' | 'department' | 'userGroup') ?? 'user'}
+                    selectScopeIds={(props.selectScopeIds as number[]) ?? []}
+                    assigneeExpression={(props.assigneeExpression as string) ?? ''}
+                    decisionRuleKey={(props.decisionRuleKey as string) ?? ''}
+                    rejectStrategy={(props.rejectStrategy as RejectStrategy) ?? 'terminate'}
+                    rejectToNodeKey={props.rejectToNodeKey as string | undefined}
+                    availableRejectNodes={rejectableAncestorNodes}
+                    emptyStrategy={(props.emptyStrategy as EmptyAssigneeStrategy) ?? 'autoApprove'}
+                    emptyAssignToIds={props.emptyAssignToIds as number[] | undefined}
+                    sameInitiatorStrategy={(props.sameInitiatorStrategy as SameInitiatorStrategy) ?? 'autoSkip'}
+                    deduplicateStrategy={(props.deduplicateStrategy as DeduplicateStrategy) ?? 'inherit'}
+                    returnMode={(props.returnMode as 'reexecute' | 'backToOrigin') ?? 'reexecute'}
+                    catchAction={props.catchAction as 'toAdmin' | 'notify' | 'terminate' | undefined}
+                    catchNotifyUserIds={props.catchNotifyUserIds as number[] | undefined}
+                    timeout={props.timeout as TimeoutConfig | undefined}
+                    users={users}
+                    roles={roles}
+                    userGroups={userGroups}
+                    positions={positions}
+                    departments={departments}
+                    formFields={formFields}
+                    allNodes={allNodes}
+                    onChange={handlePropsChange}
+                  />
+                  {/* 抄送人节点特有：仅同意时抄送 */}
+                  {isCc && (
+                    <div
+                      style={{ borderTop: '1px solid var(--semi-color-border)', margin: '16px 0', padding: '12px 0 0' }}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                        <Switch
+                          checked={(props.onlyOnApprove as boolean) ?? false}
+                          onChange={(v) => handlePropsChange({ onlyOnApprove: v })}
+                          size="small"
+                        />
+                        <Typography.Text>仅同意时抄送</Typography.Text>
                       </div>
-                      {enabled && (
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                          <Form.Slot label="连接器（可选）">
-                            <Select
-                              placeholder="选择已配置连接器，统一鉴权/超时/重试/熔断"
-                              value={typeof ext.connectorId === 'number' ? ext.connectorId : undefined}
-                              onChange={(v) => updateExt({ connectorId: v as number | undefined })}
-                              style={{ width: '100%' }}
-                              showClear
-                              optionList={connectorOptions}
-                            />
-                          </Form.Slot>
-                          <Form.Slot label={typeof ext.connectorId === 'number' ? '回调路径（相对连接器地址，可空）' : '回调 URL'}>
-                            <Input
-                              value={typeof ext.url === 'string' ? ext.url : ''}
-                              onChange={(v) => updateExt({ url: v })}
-                              placeholder={typeof ext.connectorId === 'number' ? '/approve（留空则调用连接器基础地址）' : 'https://example.com/approve'}
-                            />
-                          </Form.Slot>
-                          <Form.Slot label="签名密钥 secret">
-                            <PasswordInput
-                              value={typeof ext.secret === 'string' ? ext.secret : ''}
-                              onChange={(v) => updateExt({ secret: v })}
-                              placeholder="用于 HMAC-SHA256 签名"
-                            />
-                          </Form.Slot>
-                          <Form.Slot label="签名方式">
-                            <Select
-                              value={(ext.signMode as string) ?? 'hmacSha256'}
-                              onChange={(v) => updateExt({ signMode: v })}
-                              style={{ width: '100%' }}
-                              optionList={[
-                                { value: 'hmacSha256', label: 'HMAC-SHA256' },
-                                { value: 'none', label: '不签名' },
-                              ]}
-                            />
-                          </Form.Slot>
-                          <Form.Slot label="超时时间（毫秒）">
-                            <InputNumber
-                              min={1000} max={120000} step={1000}
-                              value={(ext.timeoutMs as number) ?? 10000}
-                              onChange={(v) => updateExt({ timeoutMs: v })}
-                              style={{ width: '100%' }}
-                            />
-                          </Form.Slot>
-                          <Form.Slot label="分派失败兜底策略">
-                            <Select
-                              value={(ext.fallbackStrategy as string) ?? 'manual'}
-                              onChange={(v) => updateExt({ fallbackStrategy: v })}
-                              style={{ width: '100%' }}
-                              optionList={[...EXTERNAL_FALLBACK_STRATEGY_OPTIONS]}
-                            />
-                          </Form.Slot>
-                        </div>
-                      )}
-                      </Collapse.Panel>
-                    </Collapse>
-                  );
-                })()}
-              </TabPane>
-            );
-          })()}
+                      <Typography.Text type="tertiary" size="small" style={{ display: 'block', marginTop: 4 }}>
+                        开启后，仅当审批通过时才会发送抄送通知
+                      </Typography.Text>
+                    </div>
+                  )}
+                  {/* 审批人节点特有：外部审批（默认折叠,头部常驻启用状态） */}
+                  {node?.type === 'approver' &&
+                    (() => {
+                      const ext = (props.externalApproval as Record<string, unknown> | undefined) ?? {};
+                      const updateExt = (patch: Record<string, unknown>) => {
+                        handlePropsChange({ externalApproval: { ...ext, ...patch } });
+                      };
+                      const enabled = !!ext.enabled;
+                      return (
+                        <Collapse className="fd-advanced-collapse" style={{ marginTop: 8 }} keepDOM>
+                          <Collapse.Panel
+                            itemKey="external"
+                            header={
+                              <div className="fd-collapse-head">
+                                <span className="fd-collapse-head__title">外部审批</span>
+                                {enabled && (
+                                  <Tag size="small" color="blue" className="fd-collapse-head__tag">
+                                    已配置
+                                  </Tag>
+                                )}
+                                <span className="fd-collapse-head__summary">
+                                  {enabled ? 'HTTP 回调分派外部系统' : '未启用'}
+                                </span>
+                              </div>
+                            }
+                          >
+                            <Typography.Text type="tertiary" size="small" style={{ display: 'block', marginBottom: 8 }}>
+                              开启后将通过 HTTP 回调把任务分派给外部系统，由外部系统调用回调接口完成审批。
+                            </Typography.Text>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+                              <Switch checked={enabled} onChange={(v) => updateExt({ enabled: v })} size="small" />
+                              <Typography.Text>启用外部审批</Typography.Text>
+                            </div>
+                            {enabled && (
+                              <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                                <Form.Slot label="连接器（可选）">
+                                  <Select
+                                    placeholder="选择已配置连接器，统一鉴权/超时/重试/熔断"
+                                    value={typeof ext.connectorId === 'number' ? ext.connectorId : undefined}
+                                    onChange={(v) => updateExt({ connectorId: v as number | undefined })}
+                                    style={{ width: '100%' }}
+                                    showClear
+                                    optionList={connectorOptions}
+                                  />
+                                </Form.Slot>
+                                <Form.Slot
+                                  label={
+                                    typeof ext.connectorId === 'number'
+                                      ? '回调路径（相对连接器地址，可空）'
+                                      : '回调 URL'
+                                  }
+                                >
+                                  <Input
+                                    value={typeof ext.url === 'string' ? ext.url : ''}
+                                    onChange={(v) => updateExt({ url: v })}
+                                    placeholder={
+                                      typeof ext.connectorId === 'number'
+                                        ? '/approve（留空则调用连接器基础地址）'
+                                        : 'https://example.com/approve'
+                                    }
+                                  />
+                                </Form.Slot>
+                                <Form.Slot label="签名密钥 secret">
+                                  <PasswordInput
+                                    value={typeof ext.secret === 'string' ? ext.secret : ''}
+                                    onChange={(v) => updateExt({ secret: v })}
+                                    placeholder="用于 HMAC-SHA256 签名"
+                                  />
+                                </Form.Slot>
+                                <Form.Slot label="签名方式">
+                                  <Select
+                                    value={(ext.signMode as string) ?? 'hmacSha256'}
+                                    onChange={(v) => updateExt({ signMode: v })}
+                                    style={{ width: '100%' }}
+                                    optionList={[
+                                      { value: 'hmacSha256', label: 'HMAC-SHA256' },
+                                      { value: 'none', label: '不签名' },
+                                    ]}
+                                  />
+                                </Form.Slot>
+                                <Form.Slot label="超时时间（毫秒）">
+                                  <InputNumber
+                                    min={1000}
+                                    max={120000}
+                                    step={1000}
+                                    value={(ext.timeoutMs as number) ?? 10000}
+                                    onChange={(v) => updateExt({ timeoutMs: v })}
+                                    style={{ width: '100%' }}
+                                  />
+                                </Form.Slot>
+                                <Form.Slot label="分派失败兜底策略">
+                                  <Select
+                                    value={(ext.fallbackStrategy as string) ?? 'manual'}
+                                    onChange={(v) => updateExt({ fallbackStrategy: v })}
+                                    style={{ width: '100%' }}
+                                    optionList={[...EXTERNAL_FALLBACK_STRATEGY_OPTIONS]}
+                                  />
+                                </Form.Slot>
+                              </div>
+                            )}
+                          </Collapse.Panel>
+                        </Collapse>
+                      );
+                    })()}
+                </TabPane>
+              );
+            })()}
 
           {/* 发起人设置 Tab */}
           {isInitiator && (
             <TabPane tab="发起人" itemKey="initiator">
               <div className="fd-drawer-tab-content">
-                <Typography.Title heading={6} style={{ marginBottom: 16 }}>发起人设置</Typography.Title>
+                <Typography.Title heading={6} style={{ marginBottom: 16 }}>
+                  发起人设置
+                </Typography.Title>
                 <Form.Slot label="发起人范围说明">
                   <Input
                     value={typeof props.initiatorDesc === 'string' ? props.initiatorDesc : ''}
@@ -469,7 +565,9 @@ export default function NodeConfigDrawer({
       {/* 延迟器配置 */}
       {isDelay && (
         <div className="fd-drawer-tab-content">
-          <Typography.Title heading={6} style={{ marginBottom: 16 }}>延迟配置</Typography.Title>
+          <Typography.Title heading={6} style={{ marginBottom: 16 }}>
+            延迟配置
+          </Typography.Title>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             <Form.Slot label="延迟类型">
               <Select
@@ -508,8 +606,8 @@ export default function NodeConfigDrawer({
                   style={{ width: '100%' }}
                   placeholder="请选择日期字段"
                   optionList={formFields
-                    .filter(f => f.key.includes('date') || f.key.includes('time'))
-                    .map(f => ({ value: f.key, label: f.label }))}
+                    .filter((f) => f.key.includes('date') || f.key.includes('time'))
+                    .map((f) => ({ value: f.key, label: f.label }))}
                   emptyContent="暂无日期字段"
                 />
               </Form.Slot>
@@ -521,7 +619,9 @@ export default function NodeConfigDrawer({
       {/* 触发器配置 */}
       {isTrigger && (
         <div className="fd-drawer-tab-content">
-          <Typography.Title heading={6} style={{ marginBottom: 16 }}>触发器配置</Typography.Title>
+          <Typography.Title heading={6} style={{ marginBottom: 16 }}>
+            触发器配置
+          </Typography.Title>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             <Form.Slot label="触发类型">
               <Select
@@ -532,7 +632,8 @@ export default function NodeConfigDrawer({
                 optionList={TRIGGER_TYPE_OPTIONS}
               />
             </Form.Slot>
-            {(((props.triggerType as string) ?? 'webhook') === 'webhook' || (props.triggerType as string) === 'callback') && (
+            {(((props.triggerType as string) ?? 'webhook') === 'webhook' ||
+              (props.triggerType as string) === 'callback') && (
               <>
                 <Form.Slot label="连接器（可选，统一鉴权 / 超时 / 重试 / 熔断）">
                   <Select
@@ -558,11 +659,17 @@ export default function NodeConfigDrawer({
                     ]}
                   />
                 </Form.Slot>
-                <Form.Slot label={typeof props.connectorId === 'number' ? '请求路径（相对连接器地址，可空）' : '请求地址'}>
+                <Form.Slot
+                  label={typeof props.connectorId === 'number' ? '请求路径（相对连接器地址，可空）' : '请求地址'}
+                >
                   <Input
                     value={typeof props.webhookUrl === 'string' ? props.webhookUrl : ''}
                     onChange={(v) => handlePropsChange({ webhookUrl: v })}
-                    placeholder={typeof props.connectorId === 'number' ? '/api/notify（留空则调用连接器基础地址）' : 'https://example.com/webhook'}
+                    placeholder={
+                      typeof props.connectorId === 'number'
+                        ? '/api/notify（留空则调用连接器基础地址）'
+                        : 'https://example.com/webhook'
+                    }
                   />
                 </Form.Slot>
                 <Form.Slot label="自定义请求头（JSON 对象）">
@@ -588,7 +695,14 @@ export default function NodeConfigDrawer({
                 <Form.Slot label="操作字段 key（多个用英文逗号分隔）">
                   <Input
                     value={formatFieldKeys(props.fieldKeys)}
-                    onChange={(v) => handlePropsChange({ fieldKeys: v.split(',').map((s) => s.trim()).filter(Boolean) })}
+                    onChange={(v) =>
+                      handlePropsChange({
+                        fieldKeys: v
+                          .split(',')
+                          .map((s) => s.trim())
+                          .filter(Boolean),
+                      })
+                    }
                     placeholder="title,amount"
                   />
                 </Form.Slot>
@@ -615,7 +729,9 @@ export default function NodeConfigDrawer({
             {(props.onFailure as string) === 'retry' && (
               <Form.Slot label="最大重试次数">
                 <InputNumber
-                  min={1} max={10} step={1}
+                  min={1}
+                  max={10}
+                  step={1}
                   value={(props.maxRetries as number) ?? 3}
                   onChange={(v) => handlePropsChange({ maxRetries: v })}
                   style={{ width: '100%' }}
@@ -624,7 +740,9 @@ export default function NodeConfigDrawer({
             )}
             <Form.Slot label="超时时间（毫秒）">
               <InputNumber
-                min={1000} max={120000} step={1000}
+                min={1000}
+                max={120000}
+                step={1000}
                 value={(props.timeoutMs as number) ?? 10000}
                 onChange={(v) => handlePropsChange({ timeoutMs: v })}
                 style={{ width: '100%' }}
@@ -653,7 +771,8 @@ export default function NodeConfigDrawer({
                   </Form.Slot>
                 )}
                 <Typography.Text type="tertiary" size="small">
-                  回调地址通过 {'{{callbackUrl}}'} 占位符在 webhook 请求体/请求头中下发，外部系统 POST 回调后流程才会继续。
+                  回调地址通过 {'{{callbackUrl}}'} 占位符在 webhook 请求体/请求头中下发，外部系统 POST
+                  回调后流程才会继续。
                 </Typography.Text>
               </>
             )}
@@ -666,269 +785,296 @@ export default function NodeConfigDrawer({
         <FailurePolicySection
           value={props.failurePolicy as WorkflowNodeFailurePolicy | undefined}
           onChange={(v) => handlePropsChange({ failurePolicy: v })}
-          nodeOptions={allNodes.filter((n) => n.id !== node?.id && n.key).map((n) => ({ value: n.key as string, label: n.name || (n.key as string) }))}
+          nodeOptions={allNodes
+            .filter((n) => n.id !== node?.id && n.key)
+            .map((n) => ({ value: n.key as string, label: n.name || (n.key as string) }))}
           connectorOptions={connectorOptions}
         />
       )}
 
       {/* 子流程配置 */}
-      {isSubProcess && (() => {
-        const childOpt = subProcessOptions.find((o) => o.value === props.subProcessId);
-        const childFields = childOpt?.fields ?? [];
-        const mode = (props.subProcessMode as string) ?? 'single';
-        const isMulti = mode === 'multi';
-        const waitChild = (props.subProcessWaitChild as boolean | undefined) !== false;
-        const initiator = (props.subProcessInitiator as string) ?? 'parentInitiator';
-        const ignoreReject = props.subProcessIgnoreReject === true;
-        const arrayFieldTypes = new Set(['multiSelect', 'checkbox', 'tags', 'userSelect', 'deptSelect']);
-        const loopSourceFields = formFields.filter((f) => arrayFieldTypes.has(f.type ?? ''));
-        const childFieldOptions: MappingOption[] = childFields.map((f) => ({ key: f.key, label: f.label }));
-        const parentFieldOptions: MappingOption[] = formFields.map((f) => ({ key: f.key, label: f.label }));
-        const inputRightOptions: MappingOption[] = [
-          ...formFields.map((f) => ({ key: `{{form.${f.key}}}`, label: f.label })),
-          ...(isMulti ? [{ key: '{{item}}', label: '当前循环项' }] : []),
-        ];
-        return (
-        <div className="fd-drawer-tab-content">
-          <Typography.Title heading={6} style={{ marginBottom: 16 }}>子流程配置</Typography.Title>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-            <Form.Slot label="子流程">
-              <Select
-                value={(props.subProcessId as number) ?? undefined}
-                onChange={(v) => handlePropsChange({ subProcessId: v, subProcessName: subProcessOptions.find((o) => o.value === v)?.label })}
-                placeholder={subProcessOptions.length === 0 ? '暂无已发布的流程定义' : '请选择子流程定义'}
-                style={{ width: '100%' }}
-                optionList={subProcessOptions.map((o) => ({ value: o.value, label: o.label }))}
-                showClear
-                filter
-                emptyContent="暂无已发布的流程"
-              />
-            </Form.Slot>
-
-            <Form.Slot label="调用模式">
-              <RadioGroup
-                type="button"
-                value={mode}
-                onChange={(e) => handlePropsChange({ subProcessMode: e.target.value })}
-              >
-                <Radio value="single">单实例</Radio>
-                <Radio value="multi">多实例</Radio>
-              </RadioGroup>
-            </Form.Slot>
-
-            {isMulti && (
-              <>
-                <Form.Slot label="循环数据源（数组型字段，逐项发起一个子流程）">
+      {isSubProcess &&
+        (() => {
+          const childOpt = subProcessOptions.find((o) => o.value === props.subProcessId);
+          const childFields = childOpt?.fields ?? [];
+          const mode = (props.subProcessMode as string) ?? 'single';
+          const isMulti = mode === 'multi';
+          const waitChild = (props.subProcessWaitChild as boolean | undefined) !== false;
+          const initiator = (props.subProcessInitiator as string) ?? 'parentInitiator';
+          const ignoreReject = props.subProcessIgnoreReject === true;
+          const arrayFieldTypes = new Set(['multiSelect', 'checkbox', 'tags', 'userSelect', 'deptSelect']);
+          const loopSourceFields = formFields.filter((f) => arrayFieldTypes.has(f.type ?? ''));
+          const childFieldOptions: MappingOption[] = childFields.map((f) => ({ key: f.key, label: f.label }));
+          const parentFieldOptions: MappingOption[] = formFields.map((f) => ({ key: f.key, label: f.label }));
+          const inputRightOptions: MappingOption[] = [
+            ...formFields.map((f) => ({ key: `{{form.${f.key}}}`, label: f.label })),
+            ...(isMulti ? [{ key: '{{item}}', label: '当前循环项' }] : []),
+          ];
+          return (
+            <div className="fd-drawer-tab-content">
+              <Typography.Title heading={6} style={{ marginBottom: 16 }}>
+                子流程配置
+              </Typography.Title>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                <Form.Slot label="子流程">
                   <Select
-                    value={(props.subProcessMultiSource as string) ?? undefined}
-                    onChange={(v) => handlePropsChange({ subProcessMultiSource: v })}
-                    placeholder={loopSourceFields.length === 0 ? '表单中暂无数组型字段（多选/复选/标签/人员/部门）' : '请选择循环字段'}
+                    value={(props.subProcessId as number) ?? undefined}
+                    onChange={(v) =>
+                      handlePropsChange({
+                        subProcessId: v,
+                        subProcessName: subProcessOptions.find((o) => o.value === v)?.label,
+                      })
+                    }
+                    placeholder={subProcessOptions.length === 0 ? '暂无已发布的流程定义' : '请选择子流程定义'}
                     style={{ width: '100%' }}
-                    optionList={loopSourceFields.map((f) => ({ value: f.key, label: `${f.label} (${f.key})` }))}
+                    optionList={subProcessOptions.map((o) => ({ value: o.value, label: o.label }))}
                     showClear
                     filter
-                    emptyContent="暂无可循环字段"
+                    emptyContent="暂无已发布的流程"
                   />
                 </Form.Slot>
-                <Form.Slot label="执行方式">
+
+                <Form.Slot label="调用模式">
                   <RadioGroup
-                    value={(props.subProcessMultiExecution as string) ?? 'parallel'}
-                    onChange={(e) => handlePropsChange({ subProcessMultiExecution: e.target.value })}
+                    type="button"
+                    value={mode}
+                    onChange={(e) => handlePropsChange({ subProcessMode: e.target.value })}
                   >
-                    <Radio value="parallel">并行（同时发起全部，全部完成后继续）</Radio>
-                    <Radio value="serial">串行（依次发起，前一个结束再发起下一个）</Radio>
+                    <Radio value="single">单实例</Radio>
+                    <Radio value="multi">多实例</Radio>
                   </RadioGroup>
                 </Form.Slot>
-                <Form.Slot label="某个子实例被驳回时">
-                  <RadioGroup
-                    value={(props.subProcessOnChildReject as string) ?? 'abort'}
-                    onChange={(e) => handlePropsChange({ subProcessOnChildReject: e.target.value })}
-                  >
-                    <Radio value="abort">中止整个节点</Radio>
-                    <Radio value="continue">忽略并继续其余实例</Radio>
-                  </RadioGroup>
-                </Form.Slot>
-                <Form.Slot label="当前循环项写入子表单字段（可选）">
-                  <Select
-                    value={(props.subProcessMultiItemKey as string) ?? undefined}
-                    onChange={(v) => handlePropsChange({ subProcessMultiItemKey: v })}
-                    placeholder="选择子流程字段（亦可在映射中用 {{item}} 引用）"
-                    style={{ width: '100%' }}
-                    optionList={childFieldOptions.map((o) => ({ value: o.key, label: o.label === o.key ? o.key : `${o.label} (${o.key})` }))}
-                    showClear
-                    filter
-                    allowCreate
-                    emptyContent="子流程暂无字段"
-                  />
-                </Form.Slot>
-              </>
-            )}
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <Typography.Text>等待子流程完成</Typography.Text>
-              <Switch
-                checked={waitChild}
-                onChange={(v) => handlePropsChange({ subProcessWaitChild: v, isAsync: !v })}
-              />
-            </div>
-            <Typography.Text type="tertiary" size="small">
-              {waitChild
-                ? '父流程在子流程结束（通过 / 驳回）后继续执行下游节点'
-                : '父流程不等待子流程，立即继续下游节点（fire-and-forget）'}
-            </Typography.Text>
+                {isMulti && (
+                  <>
+                    <Form.Slot label="循环数据源（数组型字段，逐项发起一个子流程）">
+                      <Select
+                        value={(props.subProcessMultiSource as string) ?? undefined}
+                        onChange={(v) => handlePropsChange({ subProcessMultiSource: v })}
+                        placeholder={
+                          loopSourceFields.length === 0
+                            ? '表单中暂无数组型字段（多选/复选/标签/人员/部门）'
+                            : '请选择循环字段'
+                        }
+                        style={{ width: '100%' }}
+                        optionList={loopSourceFields.map((f) => ({ value: f.key, label: `${f.label} (${f.key})` }))}
+                        showClear
+                        filter
+                        emptyContent="暂无可循环字段"
+                      />
+                    </Form.Slot>
+                    <Form.Slot label="执行方式">
+                      <RadioGroup
+                        value={(props.subProcessMultiExecution as string) ?? 'parallel'}
+                        onChange={(e) => handlePropsChange({ subProcessMultiExecution: e.target.value })}
+                      >
+                        <Radio value="parallel">并行（同时发起全部，全部完成后继续）</Radio>
+                        <Radio value="serial">串行（依次发起，前一个结束再发起下一个）</Radio>
+                      </RadioGroup>
+                    </Form.Slot>
+                    <Form.Slot label="某个子实例被驳回时">
+                      <RadioGroup
+                        value={(props.subProcessOnChildReject as string) ?? 'abort'}
+                        onChange={(e) => handlePropsChange({ subProcessOnChildReject: e.target.value })}
+                      >
+                        <Radio value="abort">中止整个节点</Radio>
+                        <Radio value="continue">忽略并继续其余实例</Radio>
+                      </RadioGroup>
+                    </Form.Slot>
+                    <Form.Slot label="当前循环项写入子表单字段（可选）">
+                      <Select
+                        value={(props.subProcessMultiItemKey as string) ?? undefined}
+                        onChange={(v) => handlePropsChange({ subProcessMultiItemKey: v })}
+                        placeholder="选择子流程字段（亦可在映射中用 {{item}} 引用）"
+                        style={{ width: '100%' }}
+                        optionList={childFieldOptions.map((o) => ({
+                          value: o.key,
+                          label: o.label === o.key ? o.key : `${o.label} (${o.key})`,
+                        }))}
+                        showClear
+                        filter
+                        allowCreate
+                        emptyContent="子流程暂无字段"
+                      />
+                    </Form.Slot>
+                  </>
+                )}
 
-            <Form.Slot label="子实例发起人">
-              <RadioGroup
-                value={initiator}
-                onChange={(e) => handlePropsChange({ subProcessInitiator: e.target.value })}
-              >
-                <Radio value="parentInitiator">父流程发起人</Radio>
-                <Radio value="formField">取表单字段</Radio>
-                <Radio value="specifiedUser">指定成员</Radio>
-              </RadioGroup>
-            </Form.Slot>
-            {initiator === 'formField' && (
-              <Form.Slot label="发起人字段（存放用户 ID）">
-                <Select
-                  value={(props.subProcessInitiatorField as string) ?? undefined}
-                  onChange={(v) => handlePropsChange({ subProcessInitiatorField: v })}
-                  placeholder="请选择存放用户 ID 的表单字段"
-                  style={{ width: '100%' }}
-                  optionList={formFields.map((f) => ({ value: f.key, label: `${f.label} (${f.key})` }))}
-                  showClear
-                  filter
-                />
-              </Form.Slot>
-            )}
-            {initiator === 'specifiedUser' && (
-              <Form.Slot label="指定成员">
-                <Select
-                  value={(props.subProcessInitiatorUserId as number) ?? undefined}
-                  onChange={(v) => handlePropsChange({ subProcessInitiatorUserId: v })}
-                  placeholder="请选择成员"
-                  style={{ width: '100%' }}
-                  optionList={users.map((u) => ({ value: u.id, label: u.nickname }))}
-                  showClear
-                  filter
-                />
-              </Form.Slot>
-            )}
-
-            <Form.Slot label="入参映射（父 → 子）">
-              <MappingEditor
-                value={props.subProcessFieldMapping}
-                onChange={(m) => handlePropsChange({ subProcessFieldMapping: m })}
-                leftOptions={childFieldOptions}
-                rightOptions={inputRightOptions}
-                leftPlaceholder="子流程字段"
-                rightPlaceholder="父表单取值"
-                addText="添加入参映射"
-              />
-            </Form.Slot>
-            <Form.Slot label="出参映射（子 → 父）">
-              <MappingEditor
-                value={props.subProcessOutputMapping}
-                onChange={(m) => handlePropsChange({ subProcessOutputMapping: m })}
-                leftOptions={parentFieldOptions}
-                rightOptions={childFieldOptions}
-                leftPlaceholder="父表单字段"
-                rightPlaceholder="子流程字段"
-                addText="添加出参映射"
-              />
-            </Form.Slot>
-            {isMulti && (
-              <Typography.Text type="tertiary" size="small">多实例下，出参映射会按子实例完成顺序聚合为数组写回父字段。</Typography.Text>
-            )}
-
-            <Form.Slot label="子流程被驳回后">
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <Typography.Text>等待子流程完成</Typography.Text>
                   <Switch
-                    checked={ignoreReject}
-                    onChange={(v) => handlePropsChange({ subProcessIgnoreReject: v })}
+                    checked={waitChild}
+                    onChange={(v) => handlePropsChange({ subProcessWaitChild: v, isAsync: !v })}
                   />
-                  <Typography.Text>忽略驳回，按通过继续父流程</Typography.Text>
                 </div>
-                {!ignoreReject && (
+                <Typography.Text type="tertiary" size="small">
+                  {waitChild
+                    ? '父流程在子流程结束（通过 / 驳回）后继续执行下游节点'
+                    : '父流程不等待子流程，立即继续下游节点（fire-and-forget）'}
+                </Typography.Text>
+
+                <Form.Slot label="子实例发起人">
+                  <RadioGroup
+                    value={initiator}
+                    onChange={(e) => handlePropsChange({ subProcessInitiator: e.target.value })}
+                  >
+                    <Radio value="parentInitiator">父流程发起人</Radio>
+                    <Radio value="formField">取表单字段</Radio>
+                    <Radio value="specifiedUser">指定成员</Radio>
+                  </RadioGroup>
+                </Form.Slot>
+                {initiator === 'formField' && (
+                  <Form.Slot label="发起人字段（存放用户 ID）">
+                    <Select
+                      value={(props.subProcessInitiatorField as string) ?? undefined}
+                      onChange={(v) => handlePropsChange({ subProcessInitiatorField: v })}
+                      placeholder="请选择存放用户 ID 的表单字段"
+                      style={{ width: '100%' }}
+                      optionList={formFields.map((f) => ({ value: f.key, label: `${f.label} (${f.key})` }))}
+                      showClear
+                      filter
+                    />
+                  </Form.Slot>
+                )}
+                {initiator === 'specifiedUser' && (
+                  <Form.Slot label="指定成员">
+                    <Select
+                      value={(props.subProcessInitiatorUserId as number) ?? undefined}
+                      onChange={(v) => handlePropsChange({ subProcessInitiatorUserId: v })}
+                      placeholder="请选择成员"
+                      style={{ width: '100%' }}
+                      optionList={users.map((u) => ({ value: u.id, label: u.nickname }))}
+                      showClear
+                      filter
+                    />
+                  </Form.Slot>
+                )}
+
+                <Form.Slot label="入参映射（父 → 子）">
+                  <MappingEditor
+                    value={props.subProcessFieldMapping}
+                    onChange={(m) => handlePropsChange({ subProcessFieldMapping: m })}
+                    leftOptions={childFieldOptions}
+                    rightOptions={inputRightOptions}
+                    leftPlaceholder="子流程字段"
+                    rightPlaceholder="父表单取值"
+                    addText="添加入参映射"
+                  />
+                </Form.Slot>
+                <Form.Slot label="出参映射（子 → 父）">
+                  <MappingEditor
+                    value={props.subProcessOutputMapping}
+                    onChange={(m) => handlePropsChange({ subProcessOutputMapping: m })}
+                    leftOptions={parentFieldOptions}
+                    rightOptions={childFieldOptions}
+                    leftPlaceholder="父表单字段"
+                    rightPlaceholder="子流程字段"
+                    addText="添加出参映射"
+                  />
+                </Form.Slot>
+                {isMulti && (
+                  <Typography.Text type="tertiary" size="small">
+                    多实例下，出参映射会按子实例完成顺序聚合为数组写回父字段。
+                  </Typography.Text>
+                )}
+
+                <Form.Slot label="子流程被驳回后">
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <Switch
+                        checked={ignoreReject}
+                        onChange={(v) => handlePropsChange({ subProcessIgnoreReject: v })}
+                      />
+                      <Typography.Text>忽略驳回，按通过继续父流程</Typography.Text>
+                    </div>
+                    {!ignoreReject && (
+                      <Select
+                        value={(props.rejectStrategy as string) ?? 'terminate'}
+                        onChange={(v) => handlePropsChange({ rejectStrategy: v })}
+                        style={{ width: '100%' }}
+                        optionList={[
+                          { value: 'terminate', label: '终止流程（驳回）' },
+                          { value: 'returnPrev', label: '退回上一审批节点' },
+                          { value: 'returnStart', label: '退回发起人（重走流程）' },
+                          { value: 'returnToNode', label: '退回指定节点' },
+                        ]}
+                      />
+                    )}
+                    {!ignoreReject && (props.rejectStrategy as string) === 'returnToNode' && (
+                      <Select
+                        value={(props.rejectToNodeKey as string) ?? undefined}
+                        onChange={(v) => handlePropsChange({ rejectToNodeKey: v })}
+                        placeholder="请选择退回目标节点"
+                        style={{ width: '100%' }}
+                        optionList={rejectableAncestorNodes.map((n) => ({ value: n.key ?? n.id, label: n.name }))}
+                        emptyContent="无可退回的前序节点"
+                      />
+                    )}
+                  </div>
+                </Form.Slot>
+              </div>
+            </div>
+          );
+        })()}
+      {/* 路由分支节点配置 */}
+      {isRouteBranch &&
+        (() => {
+          const routableFields = formFields.filter((f) => f.type === 'select' || f.type === 'radio');
+          return (
+            <div className="fd-drawer-tab-content">
+              <Typography.Title heading={6} style={{ marginBottom: 16 }}>
+                路由配置
+              </Typography.Title>
+              <Typography.Text type="tertiary" size="small" style={{ display: 'block', marginBottom: 12 }}>
+                选择用于路由判断的表单字段（仅支持下拉/单选类型）。切换字段后，现有分支的匹配值会被清空。
+              </Typography.Text>
+              <Form.Slot label="路由字段">
+                <Select
+                  value={(props.routeFieldKey as string) ?? ''}
+                  onChange={(v) => handlePropsChange({ routeFieldKey: v })}
+                  placeholder={routableFields.length === 0 ? '表单中暂无可用的下拉/单选字段' : '请选择路由字段'}
+                  style={{ width: '100%' }}
+                  optionList={routableFields.map((f) => ({ value: f.key, label: f.label }))}
+                  emptyContent="暂无可用字段"
+                  disabled={routableFields.length === 0}
+                  showClear
+                />
+              </Form.Slot>
+              <Form.Slot label="决策资产（可选）">
+                <div style={{ display: 'flex', gap: 8 }}>
                   <Select
-                    value={(props.rejectStrategy as string) ?? 'terminate'}
-                    onChange={(v) => handlePropsChange({ rejectStrategy: v })}
-                    style={{ width: '100%' }}
+                    value={decisionRefKind}
+                    onChange={(v) => handlePropsChange({ decisionRefKind: v, decisionRuleKey: undefined })}
+                    style={{ width: 120, flexShrink: 0 }}
                     optionList={[
-                      { value: 'terminate', label: '终止流程（驳回）' },
-                      { value: 'returnPrev', label: '退回上一审批节点' },
-                      { value: 'returnStart', label: '退回发起人（重走流程）' },
-                      { value: 'returnToNode', label: '退回指定节点' },
+                      { value: 'table', label: '决策表' },
+                      { value: 'scorecard', label: '评分卡' },
+                      { value: 'flow', label: '决策流' },
                     ]}
                   />
-                )}
-                {!ignoreReject && (props.rejectStrategy as string) === 'returnToNode' && (
                   <Select
-                    value={(props.rejectToNodeKey as string) ?? undefined}
-                    onChange={(v) => handlePropsChange({ rejectToNodeKey: v })}
-                    placeholder="请选择退回目标节点"
-                    style={{ width: '100%' }}
-                    optionList={rejectableAncestorNodes.map((n) => ({ value: n.key ?? n.id, label: n.name }))}
-                    emptyContent="无可退回的前序节点"
+                    value={(props.decisionRuleKey as string) ?? undefined}
+                    onChange={(v) => handlePropsChange({ decisionRuleKey: v })}
+                    placeholder={
+                      decisionRefOptions.length === 0
+                        ? '规则中心暂无已发布资产'
+                        : '选择规则资产，进网关前求值并并入表单数据'
+                    }
+                    style={{ flex: 1 }}
+                    optionList={decisionRefOptions}
+                    filter
+                    emptyContent="暂无已发布资产"
+                    showClear
                   />
-                )}
-              </div>
-            </Form.Slot>
-          </div>
-        </div>
-        );
-      })()}
-      {/* 路由分支节点配置 */}
-      {isRouteBranch && (() => {
-        const routableFields = formFields.filter(f => f.type === 'select' || f.type === 'radio');
-        return (
-          <div className="fd-drawer-tab-content">
-            <Typography.Title heading={6} style={{ marginBottom: 16 }}>路由配置</Typography.Title>
-            <Typography.Text type="tertiary" size="small" style={{ display: 'block', marginBottom: 12 }}>
-              选择用于路由判断的表单字段（仅支持下拉/单选类型）。切换字段后，现有分支的匹配值会被清空。
-            </Typography.Text>
-            <Form.Slot label="路由字段">
-              <Select
-                value={(props.routeFieldKey as string) ?? ''}
-                onChange={(v) => handlePropsChange({ routeFieldKey: v })}
-                placeholder={routableFields.length === 0 ? '表单中暂无可用的下拉/单选字段' : '请选择路由字段'}
-                style={{ width: '100%' }}
-                optionList={routableFields.map(f => ({ value: f.key, label: f.label }))}
-                emptyContent="暂无可用字段"
-                disabled={routableFields.length === 0}
-                showClear
-              />
-            </Form.Slot>
-            <Form.Slot label="决策资产（可选）">
-              <div style={{ display: 'flex', gap: 8 }}>
-                <Select
-                  value={decisionRefKind}
-                  onChange={(v) => handlePropsChange({ decisionRefKind: v, decisionRuleKey: undefined })}
-                  style={{ width: 120, flexShrink: 0 }}
-                  optionList={[
-                    { value: 'table', label: '决策表' },
-                    { value: 'scorecard', label: '评分卡' },
-                    { value: 'flow', label: '决策流' },
-                  ]}
-                />
-                <Select
-                  value={(props.decisionRuleKey as string) ?? undefined}
-                  onChange={(v) => handlePropsChange({ decisionRuleKey: v })}
-                  placeholder={decisionRefOptions.length === 0 ? '规则中心暂无已发布资产' : '选择规则资产，进网关前求值并并入表单数据'}
-                  style={{ flex: 1 }}
-                  optionList={decisionRefOptions}
-                  filter
-                  emptyContent="暂无已发布资产"
-                  showClear
-                />
-              </div>
-              <Typography.Text type="tertiary" size="small" style={{ display: 'block', marginTop: 6 }}>
-                配置后，该规则资产的输出字段（决策表/决策流=输出键；评分卡=totalScore / grade / decision）将合并到表单数据，可在路由字段/出边条件中直接引用。
-              </Typography.Text>
-            </Form.Slot>
-          </div>
-        );
-      })()}
+                </div>
+                <Typography.Text type="tertiary" size="small" style={{ display: 'block', marginTop: 6 }}>
+                  配置后，该规则资产的输出字段（决策表/决策流=输出键；评分卡=totalScore / grade /
+                  decision）将合并到表单数据，可在路由字段/出边条件中直接引用。
+                </Typography.Text>
+              </Form.Slot>
+            </div>
+          );
+        })()}
     </SideSheet>
   );
 }

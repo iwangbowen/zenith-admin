@@ -6,7 +6,13 @@ import { type MpFan, type MpFanSubscribe, type UpdateMpFanInput, mpFanContract }
 import { usePermission } from '@/hooks/usePermission';
 import ConfigurableTable from '@/components/ConfigurableTable';
 import { createOperationColumn } from '@/components/ResponsiveTableActions';
-import { useServerTableSort, dateTimeColumn, EMPTY_PLACEHOLDER, overflowTagColumn, renderEllipsis } from '../../utils/table-columns';
+import {
+  useServerTableSort,
+  dateTimeColumn,
+  EMPTY_PLACEHOLDER,
+  overflowTagColumn,
+  renderEllipsis,
+} from '../../utils/table-columns';
 import { useMpAccounts } from './useMpAccounts';
 import { MpAccountRequiredBanner } from './MpAccountRequiredBanner';
 import { MpAccountSwitcher } from './MpAccountSwitcher';
@@ -109,26 +115,37 @@ export default function MpFansPage() {
 
   const columns = [
     {
-      title: '粉丝', dataIndex: 'nickname', ...sortColumn('nickname'), width: 200,
+      title: '粉丝',
+      dataIndex: 'nickname',
+      ...sortColumn('nickname'),
+      width: 200,
       render: (v: string | null, record: MpFan) => (
         <Space>
-          <Avatar size="extra-small" src={record.avatar ?? undefined} color="blue">{(v ?? '?').slice(0, 1)}</Avatar>
+          <Avatar size="extra-small" src={record.avatar ?? undefined} color="blue">
+            {(v ?? '?').slice(0, 1)}
+          </Avatar>
           <span>{v || '（未命名）'}</span>
         </Space>
       ),
     },
     { title: 'openid', dataIndex: 'openid', width: 200, render: renderEllipsis },
     { title: '性别', dataIndex: 'sex', width: 70, render: (v: number) => SEX_LABELS[v] ?? '未知' },
-    { title: '地区', dataIndex: 'province', width: 140, render: (_: unknown, r: MpFan) => [r.province, r.city].filter(Boolean).join(' ') || EMPTY_PLACEHOLDER },
+    {
+      title: '地区',
+      dataIndex: 'province',
+      width: 140,
+      render: (_: unknown, r: MpFan) => [r.province, r.city].filter(Boolean).join(' ') || EMPTY_PLACEHOLDER,
+    },
     overflowTagColumn<MpFan>({
       title: '标签',
       dataIndex: 'tagIds',
       width: 200,
       contentWidth: 168,
-      getItems: (ids) => ((ids as number[] | undefined) ?? []).map((id) => ({
-        key: id,
-        label: tagMap.get(id) ?? `#${id}`,
-      })),
+      getItems: (ids) =>
+        ((ids as number[] | undefined) ?? []).map((id) => ({
+          key: id,
+          label: tagMap.get(id) ?? `#${id}`,
+        })),
       tagColor: 'light-blue',
       tagSize: 'small',
       popoverWidth: 200,
@@ -136,8 +153,20 @@ export default function MpFansPage() {
     { title: '备注', dataIndex: 'remark', minWidth: 140, render: renderEllipsis },
     { ...dateTimeColumn('关注时间', 'subscribeTime'), ...sortColumn('subscribeTime') },
     {
-      title: '会员', dataIndex: 'memberId', width: 130, align: 'center' as const,
-      render: (v: number | null) => (v ? <Tag color="green" type="light">已绑定 #{v}</Tag> : <Tag color="grey" type="light">未绑定</Tag>),
+      title: '会员',
+      dataIndex: 'memberId',
+      width: 130,
+      align: 'center' as const,
+      render: (v: number | null) =>
+        v ? (
+          <Tag color="green" type="light">
+            已绑定 #{v}
+          </Tag>
+        ) : (
+          <Tag color="grey" type="light">
+            未绑定
+          </Tag>
+        ),
     },
     overflowTagColumn<MpFan>({
       title: '关注状态',
@@ -180,12 +209,22 @@ export default function MpFansPage() {
   ];
 
   const syncButton = can('mp:fan:sync') ? (
-    <Button icon={<RefreshCw size={14} />} loading={syncing} disabled={!currentId} onClick={() => void handleSync()}>同步粉丝</Button>
+    <Button icon={<RefreshCw size={14} />} loading={syncing} disabled={!currentId} onClick={() => void handleSync()}>
+      同步粉丝
+    </Button>
   ) : null;
   const blacklistButton = can('mp:fan:blacklist') ? (
-    <Button icon={<Ban size={14} />} loading={syncing} disabled={!currentId} onClick={() => void handleSyncBlacklist()}>同步黑名单</Button>
+    <Button icon={<Ban size={14} />} loading={syncing} disabled={!currentId} onClick={() => void handleSyncBlacklist()}>
+      同步黑名单
+    </Button>
   ) : null;
-  const syncActions = syncButton || blacklistButton ? <>{syncButton}{blacklistButton}</> : null;
+  const syncActions =
+    syncButton || blacklistButton ? (
+      <>
+        {syncButton}
+        {blacklistButton}
+      </>
+    ) : null;
 
   return (
     <div className="page-container">
@@ -203,7 +242,9 @@ export default function MpFansPage() {
             />
           ),
         }}
-        extraFilters={<MpAccountSwitcher accounts={accounts} value={currentId} onChange={setCurrentId} loading={accountsLoading} />}
+        extraFilters={
+          <MpAccountSwitcher accounts={accounts} value={currentId} onChange={setCurrentId} loading={accountsLoading} />
+        }
         actions={syncActions}
         filterTitle="粉丝筛选"
         actionTitle="粉丝操作"
@@ -211,16 +252,20 @@ export default function MpFansPage() {
 
       <MpAccountRequiredBanner loading={accountsLoading} accountCount={accounts.length} />
 
-      <ConfigurableTable columns={columns}
-        onChange={(change) => changeSort(change, page.resetPage)}
-        {...tableProps}
-      />
+      <ConfigurableTable columns={columns} onChange={(change) => changeSort(change, page.resetPage)} {...tableProps} />
 
       <EditFormModal modal={fanModal} title="编辑粉丝" width={520}>
         <Form.Input field="remark" label="备注" placeholder="请输入备注（最多128字）" maxLength={128} />
-        <Form.Select field="tagIds" label="标签" multiple style={{ width: '100%' }}
-          maxTagCount={2} showRestTagsPopover
-          placeholder="为该粉丝选择标签" optionList={tags.map((t) => ({ label: t.name, value: t.id }))} />
+        <Form.Select
+          field="tagIds"
+          label="标签"
+          multiple
+          style={{ width: '100%' }}
+          maxTagCount={2}
+          showRestTagsPopover
+          placeholder="为该粉丝选择标签"
+          optionList={tags.map((t) => ({ label: t.name, value: t.id }))}
+        />
       </EditFormModal>
     </div>
   );

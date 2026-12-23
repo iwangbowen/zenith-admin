@@ -11,18 +11,27 @@ export const cmsSubscriptionKeys = {
   lists: contractKey(cmsSubscriptionContract.list),
   list: (params: CmsSubscriptionListParams) => contractKey(cmsSubscriptionContract.list, { query: params }),
   aggregatesAll: contractKey(cmsSubscriptionContract.aggregates),
-  aggregates: (params: CmsSubscriptionAggregateParams) => contractKey(cmsSubscriptionContract.aggregates, { query: params }),
+  aggregates: (params: CmsSubscriptionAggregateParams) =>
+    contractKey(cmsSubscriptionContract.aggregates, { query: params }),
 };
 
 export function useCmsSubscriptionList(params: CmsSubscriptionListParams, enabled = true) {
-  return useApiQuery(cmsSubscriptionContract.list, { query: params }, {
-    enabled,
-    placeholderData: keepPreviousData,
-  });
+  return useApiQuery(
+    cmsSubscriptionContract.list,
+    { query: params },
+    {
+      enabled,
+      placeholderData: keepPreviousData,
+    },
+  );
 }
 
 export function useCmsSubscriptionAggregates(params: CmsSubscriptionAggregateParams, enabled = true) {
-  return useApiQuery(cmsSubscriptionContract.aggregates, { query: params }, {
-    enabled,
-  });
+  return useApiQuery(
+    cmsSubscriptionContract.aggregates,
+    { query: params },
+    {
+      enabled,
+    },
+  );
 }

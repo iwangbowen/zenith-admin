@@ -32,18 +32,26 @@ export const inAppMessageKeys = {
 
 /** 我的站内信（顶栏铃铛列表）；缓存里是分页载荷，select 只取列表（WebSocket 回执按分页形状写入） */
 export function useMyInAppMessages(options?: { enabled?: boolean }) {
-  return useApiQuery(inAppMessageContract.list, { query: MINE_QUERY }, {
-    enabled: options?.enabled ?? true,
-    requestOptions: silent,
-    select: (data) => data?.list ?? [],
-  });
+  return useApiQuery(
+    inAppMessageContract.list,
+    { query: MINE_QUERY },
+    {
+      enabled: options?.enabled ?? true,
+      requestOptions: silent,
+      select: (data) => data?.list ?? [],
+    },
+  );
 }
 
 export function useMyInAppMessageUnreadCount() {
-  return useApiQuery(inAppMessageContract.unreadCount, { query: {} }, {
-    requestOptions: silent,
-    select: (data) => data?.count ?? 0,
-  });
+  return useApiQuery(
+    inAppMessageContract.unreadCount,
+    { query: {} },
+    {
+      requestOptions: silent,
+      select: (data) => data?.count ?? 0,
+    },
+  );
 }
 
 /** 标记我的某条站内信已读（区别于管理端的 adminMarkRead）；铃铛缓存由 WebSocket 回执写入 */

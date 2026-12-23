@@ -16,7 +16,8 @@ export const paymentOrderKeys = {
   attempts: contractKey(paymentOrderContract.orderAttempts),
   detail: (id: number | undefined) => contractKey(paymentOrderContract.orderDetail, { params: { id: id ?? 0 } }),
   byNos: contractKey(paymentOrderContract.orderByNo),
-  byNo: (orderNo: string | undefined) => contractKey(paymentOrderContract.orderByNo, { params: { orderNo: orderNo ?? '' } }),
+  byNo: (orderNo: string | undefined) =>
+    contractKey(paymentOrderContract.orderByNo, { params: { orderNo: orderNo ?? '' } }),
   refunds: paymentRefundKeys.byOrder,
 };
 
@@ -36,7 +37,11 @@ export function usePaymentOrderList(params: PaymentOrderListParams) {
 }
 
 export function usePaymentOrderDetail(id: number | undefined, enabled = true) {
-  return useApiQuery(paymentOrderContract.orderDetail, { params: { id: id ?? 0 } }, { enabled: enabled && id !== undefined });
+  return useApiQuery(
+    paymentOrderContract.orderDetail,
+    { params: { id: id ?? 0 } },
+    { enabled: enabled && id !== undefined },
+  );
 }
 
 export function usePaymentOrderAttempts(id: number | undefined) {
@@ -44,24 +49,36 @@ export function usePaymentOrderAttempts(id: number | undefined) {
 }
 
 export function usePaymentOrderWebhookDeliveries(id: number | undefined, enabled: boolean) {
-  return useApiQuery(paymentOrderContract.orderDeliveries, { params: { id: id ?? 0 } }, { enabled: enabled && id !== undefined, refetchInterval: 5_000 });
+  return useApiQuery(
+    paymentOrderContract.orderDeliveries,
+    { params: { id: id ?? 0 } },
+    { enabled: enabled && id !== undefined, refetchInterval: 5_000 },
+  );
 }
 
 export function usePaymentOrderByNo(orderNo: string | undefined, enabled = true) {
-  return useApiQuery(paymentOrderContract.orderByNo, { params: { orderNo: orderNo ?? '' } }, {
-    enabled: enabled && !!orderNo,
-    // 终态（成功/关闭/退款/失败）自动停止轮询，避免弹窗未及时关闭时空转
-    refetchInterval: (query) => {
-      if (!enabled || !orderNo) return false;
-      const s = query.state.data?.status;
-      if (s === 'success' || s === 'closed' || s === 'refunded' || s === 'failed') return false;
-      return 3000;
+  return useApiQuery(
+    paymentOrderContract.orderByNo,
+    { params: { orderNo: orderNo ?? '' } },
+    {
+      enabled: enabled && !!orderNo,
+      // 终态（成功/关闭/退款/失败）自动停止轮询，避免弹窗未及时关闭时空转
+      refetchInterval: (query) => {
+        if (!enabled || !orderNo) return false;
+        const s = query.state.data?.status;
+        if (s === 'success' || s === 'closed' || s === 'refunded' || s === 'failed') return false;
+        return 3000;
+      },
     },
-  });
+  );
 }
 
 export function usePaymentOrderRefunds(id: number | undefined, enabled = true) {
-  return useApiQuery(paymentRefundContract.orderRefunds, { params: { id: id ?? 0 } }, { enabled: enabled && id !== undefined });
+  return useApiQuery(
+    paymentRefundContract.orderRefunds,
+    { params: { id: id ?? 0 } },
+    { enabled: enabled && id !== undefined },
+  );
 }
 
 export function useCreatePaymentOrder() {

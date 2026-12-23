@@ -9,16 +9,28 @@ import type { SeedContext } from './context';
 export async function seedRoles(ctx: SeedContext): Promise<void> {
   const { db } = ctx;
   // ─── 3. 角色数据（数据来源：@zenith/shared SEED_ROLES）────────────────────
-  const roleRows = SEED_ROLES.map(({ id, name, code, description, status, dataScope }) => ({ id, name, code, description, status, dataScope }));
-  await db.transaction(async tx => {
-    const created = await tx.insert(roles).overridingSystemValue().values(roleRows).onConflictDoNothing().returning({ id: roles.id });
+  const roleRows = SEED_ROLES.map(({ id, name, code, description, status, dataScope }) => ({
+    id,
+    name,
+    code,
+    description,
+    status,
+    dataScope,
+  }));
+  await db.transaction(async (tx) => {
+    const created = await tx
+      .insert(roles)
+      .overridingSystemValue()
+      .values(roleRows)
+      .onConflictDoNothing()
+      .returning({ id: roles.id });
     if (created.length > 0) {
       const { publishRoleVersion } = await import('../../services/identity/authority-write.service');
       for (const { id } of created) {
-        const role = SEED_ROLES.find(item => item.id === id)!;
+        const role = SEED_ROLES.find((item) => item.id === id)!;
         const pageIds = role.menuIds ?? [];
         if (pageIds.length > 0) {
-          await tx.insert(roleMenus).values(pageIds.map(menuId => ({ roleId: id, menuId })));
+          await tx.insert(roleMenus).values(pageIds.map((menuId) => ({ roleId: id, menuId })));
         }
         await publishRoleVersion(tx, id, role.tenantId ?? null, role.permissionCodes ?? [], pageIds);
       }

@@ -30,7 +30,7 @@ export function resolveChatImageBox(
   return { width: maxWidth, height: Math.round((maxWidth * 3) / 4), hasRatio: false };
 }
 
-export const URL_REGEX = /(https?:\/\/[^\s]+)/ig;
+export const URL_REGEX = /(https?:\/\/[^\s]+)/gi;
 
 function getMessageTimestamp(value: string): number {
   return new Date(value.replace(' ', 'T')).getTime();
@@ -104,7 +104,11 @@ export async function getImageDimensions(file: File): Promise<{ width: number; h
 }
 
 /** 把文本按 URL 切分：链接段渲染为 <a>，其余段交给 renderText（纯文本 / 提及高亮） */
-function renderTextWithLinkParts(content: string, isSelf: boolean, renderText: (part: string, idx: number) => ReactNode): ReactNode[] {
+function renderTextWithLinkParts(
+  content: string,
+  isSelf: boolean,
+  renderText: (part: string, idx: number) => ReactNode,
+): ReactNode[] {
   return content.split(URL_REGEX).map((part, idx) => {
     if (/^https?:\/\//i.test(part)) {
       return (
@@ -127,28 +131,36 @@ export function renderTextWithLinks(content: string, isSelf: boolean) {
   return renderTextWithLinkParts(content, isSelf, (part, idx) => <span key={`${part}-${idx}`}>{part}</span>);
 }
 
-export function renderTextWithMentions(content: string, isSelf: boolean, mentions?: Array<{ nickname: string }> | null) {
-  const labels = Array.from(new Set((mentions ?? []).map((item) => `@${item.nickname}`))).sort((a, b) => b.length - a.length);
+export function renderTextWithMentions(
+  content: string,
+  isSelf: boolean,
+  mentions?: Array<{ nickname: string }> | null,
+) {
+  const labels = Array.from(new Set((mentions ?? []).map((item) => `@${item.nickname}`))).sort(
+    (a, b) => b.length - a.length,
+  );
   if (labels.length === 0) return renderTextWithLinks(content, isSelf);
 
   const mentionRegex = new RegExp(`(${labels.map(escapeRegExp).join('|')})`, 'g');
-  return renderTextWithLinkParts(content, isSelf, (part, idx) => part.split(mentionRegex).map((segment, segmentIdx) => {
-    if (labels.includes(segment)) {
-      return (
-        <span
-          key={`${segment}-${idx}-${segmentIdx}`}
-          style={{
-            color: isSelf ? '#fff' : 'var(--semi-color-primary)',
-            fontWeight: 600,
-            background: isSelf ? 'rgba(255,255,255,0.14)' : 'var(--semi-color-primary-light-default)',
-            borderRadius: 'var(--semi-border-radius-small)',
-            padding: '0 2px',
-          }}
-        >
-          {segment}
-        </span>
-      );
-    }
-    return <span key={`${segment}-${idx}-${segmentIdx}`}>{segment}</span>;
-  }));
+  return renderTextWithLinkParts(content, isSelf, (part, idx) =>
+    part.split(mentionRegex).map((segment, segmentIdx) => {
+      if (labels.includes(segment)) {
+        return (
+          <span
+            key={`${segment}-${idx}-${segmentIdx}`}
+            style={{
+              color: isSelf ? '#fff' : 'var(--semi-color-primary)',
+              fontWeight: 600,
+              background: isSelf ? 'rgba(255,255,255,0.14)' : 'var(--semi-color-primary-light-default)',
+              borderRadius: 'var(--semi-border-radius-small)',
+              padding: '0 2px',
+            }}
+          >
+            {segment}
+          </span>
+        );
+      }
+      return <span key={`${segment}-${idx}-${segmentIdx}`}>{segment}</span>;
+    }),
+  );
 }

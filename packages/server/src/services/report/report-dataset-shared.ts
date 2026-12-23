@@ -12,7 +12,16 @@ import { normalizeReadonlyReportSql } from '../../lib/report-sql-safety';
 import { markDatasourceExecutionHealth } from './report-datasource.service';
 import { isSqlLikeType } from '@zenith/shared/report';
 import type { ReportDatasetRow } from '../../db/schema';
-import type { ReportDataResult, ReportDatasetContent, ReportDatasetMaterialize, ReportDatasetParam, ReportDatasourceType, ReportRowRule, ReportRuntimeGovernance, ReportSqlDatasetContent } from '@zenith/shared/report';
+import type {
+  ReportDataResult,
+  ReportDatasetContent,
+  ReportDatasetMaterialize,
+  ReportDatasetParam,
+  ReportDatasourceType,
+  ReportRowRule,
+  ReportRuntimeGovernance,
+  ReportSqlDatasetContent,
+} from '@zenith/shared/report';
 
 import { MAX_LIMIT } from './report-result-processing';
 export { PREVIEW_LIMIT, MAX_LIMIT } from './report-result-processing';
@@ -79,15 +88,16 @@ export function normalizeDatasetContent(
   if (type === 'static') {
     const rawData = Array.isArray(c.data) ? (c.data as Record<string, unknown>[]) : [];
     if (rawData.length > MAX_LIMIT) {
-      throw new HTTPException(400, { message: `静态数据集最多 ${MAX_LIMIT} 行，当前 ${rawData.length} 行，请精简后再保存` });
+      throw new HTTPException(400, {
+        message: `静态数据集最多 ${MAX_LIMIT} 行，当前 ${rawData.length} 行，请精简后再保存`,
+      });
     }
     const columns = Array.isArray(c.columns) ? (c.columns as string[]) : undefined;
     return { data: rawData, ...(columns ? { columns } : {}) };
   }
   const itemsPath = typeof c.itemsPath === 'string' ? c.itemsPath : null;
-  const params = c.params && typeof c.params === 'object' && !Array.isArray(c.params)
-    ? (c.params as Record<string, string>)
-    : null;
+  const params =
+    c.params && typeof c.params === 'object' && !Array.isArray(c.params) ? (c.params as Record<string, string>) : null;
   return { itemsPath, params };
 }
 
@@ -106,13 +116,19 @@ export function assertMaterializable(
   if (!materialize?.enabled) return;
   const sqlText = isSqlLikeType(type) ? ((content as ReportSqlDatasetContent).sql ?? '') : '';
   if (/\$\{\s*__\w+\s*\}/.test(sqlText)) {
-    throw new HTTPException(400, { message: '该数据集使用了数据权限系统变量（${__userId} 等），启用物化会导致跨用户数据串号，请先关闭物化' });
+    throw new HTTPException(400, {
+      message: '该数据集使用了数据权限系统变量（${__userId} 等），启用物化会导致跨用户数据串号，请先关闭物化',
+    });
   }
   if ((params ?? []).length > 0) {
-    throw new HTTPException(400, { message: '含参数的数据集不支持物化：物化为全局快照会忽略运行时参数/筛选，请先移除参数或关闭物化' });
+    throw new HTTPException(400, {
+      message: '含参数的数据集不支持物化：物化为全局快照会忽略运行时参数/筛选，请先移除参数或关闭物化',
+    });
   }
   if ((rowRules ?? []).some((r) => r.enabled ?? true)) {
-    throw new HTTPException(400, { message: '配置了行级权限规则的数据集不支持物化：物化快照对所有人一致，会绕过行级过滤' });
+    throw new HTTPException(400, {
+      message: '配置了行级权限规则的数据集不支持物化：物化快照对所有人一致，会绕过行级过滤',
+    });
   }
 }
 
@@ -161,10 +177,15 @@ export async function recordDatasetExecutionLog(input: {
       success: input.success,
       errorCode: input.error?.code ?? null,
       errorMessage: input.error?.message?.slice(0, 512) ?? null,
-      paramKeys: Object.keys(input.resolvedParams ?? {}).filter((key) => !key.startsWith('__')).sort(),
+      paramKeys: Object.keys(input.resolvedParams ?? {})
+        .filter((key) => !key.startsWith('__'))
+        .sort(),
     });
   } catch (err) {
-    logger.warn('记录报表数据集执行日志失败', { datasetId: input.row.id, err: err instanceof Error ? err.message : String(err) });
+    logger.warn('记录报表数据集执行日志失败', {
+      datasetId: input.row.id,
+      err: err instanceof Error ? err.message : String(err),
+    });
   }
   if (input.row.datasourceId) {
     await markDatasourceExecutionHealth(input.row.datasourceId, {

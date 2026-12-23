@@ -1,10 +1,29 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const mocks = vi.hoisted(() => ({ request: vi.fn(), grant: vi.fn(), viewer: vi.fn(), workflow: vi.fn(), permission: vi.fn() }));
-vi.mock('../../db', () => ({ db: { query: { identityAccessRequests: { findFirst: mocks.request }, identityAccessGrants: { findFirst: mocks.grant } } } }));
-vi.mock('../../lib/context', () => ({ currentUser: () => ({ userId: 9, tenantId: 3, roles: [] }), hasPermission: mocks.permission }));
-vi.mock('../workflow/public/access-approval', () => ({ requireAccessWorkflowViewer: mocks.viewer, getAccessBusinessWorkflow: mocks.workflow }));
-vi.mock('./access-formatters', () => ({ formatAccessRequest: (row: unknown) => row, formatAccessGrant: (row: unknown) => row }));
+const mocks = vi.hoisted(() => ({
+  request: vi.fn(),
+  grant: vi.fn(),
+  viewer: vi.fn(),
+  workflow: vi.fn(),
+  permission: vi.fn(),
+}));
+vi.mock('../../db', () => ({
+  db: {
+    query: { identityAccessRequests: { findFirst: mocks.request }, identityAccessGrants: { findFirst: mocks.grant } },
+  },
+}));
+vi.mock('../../lib/context', () => ({
+  currentUser: () => ({ userId: 9, tenantId: 3, roles: [] }),
+  hasPermission: mocks.permission,
+}));
+vi.mock('../workflow/public/access-approval', () => ({
+  requireAccessWorkflowViewer: mocks.viewer,
+  getAccessBusinessWorkflow: mocks.workflow,
+}));
+vi.mock('./access-formatters', () => ({
+  formatAccessRequest: (row: unknown) => row,
+  formatAccessGrant: (row: unknown) => row,
+}));
 import { getAccessWorkflowResult, getGovernanceRequestWorkflow } from './access-workflow-query.service';
 
 beforeEach(() => {
@@ -35,7 +54,12 @@ describe('access workflow live result', () => {
     expect(mocks.grant).toHaveBeenCalledOnce();
   });
   it('keeps unissued approval distinct from an existing grant', async () => {
-    mocks.request.mockResolvedValue({ id: 7, workflowInstanceId: 41, provisionStatus: 'failed', failureReason: '发放失败' });
+    mocks.request.mockResolvedValue({
+      id: 7,
+      workflowInstanceId: 41,
+      provisionStatus: 'failed',
+      failureReason: '发放失败',
+    });
     mocks.grant.mockResolvedValue(undefined);
     expect(await getAccessWorkflowResult(41)).toMatchObject({ request: { provisionStatus: 'failed' }, grant: null });
   });

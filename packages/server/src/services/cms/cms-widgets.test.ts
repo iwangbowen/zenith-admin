@@ -10,57 +10,77 @@ async function source(name: string): Promise<string> {
 
 describe('CMS page widgets', () => {
   it('validates manual and live-source items while rejecting ambiguous input', () => {
-    expect(cmsWidgetDataSchema.parse({
-      items: [
-        { id: 'manual', sourceType: 'manual', title: '手工条目' },
-        { id: 'content', sourceType: 'content', sourceId: 1 },
-        { id: 'channel', sourceType: 'channel', sourceId: 2 },
-      ],
-    }).items).toHaveLength(3);
+    expect(
+      cmsWidgetDataSchema.parse({
+        items: [
+          { id: 'manual', sourceType: 'manual', title: '手工条目' },
+          { id: 'content', sourceType: 'content', sourceId: 1 },
+          { id: 'channel', sourceType: 'channel', sourceId: 2 },
+        ],
+      }).items,
+    ).toHaveLength(3);
 
-    expect(() => cmsWidgetDataSchema.parse({
-      items: [{ id: 'manual', sourceType: 'manual' }],
-    })).toThrow(/标题不能为空/);
-    expect(() => cmsWidgetDataSchema.parse({
-      items: [{ id: 'content', sourceType: 'content' }],
-    })).toThrow(/来源 ID/);
-    expect(() => cmsWidgetDataSchema.parse({
-      items: [
-        { id: 'same', sourceType: 'manual', title: 'A' },
-        { id: 'same', sourceType: 'manual', title: 'B' },
-      ],
-    })).toThrow(/不能重复/);
+    expect(() =>
+      cmsWidgetDataSchema.parse({
+        items: [{ id: 'manual', sourceType: 'manual' }],
+      }),
+    ).toThrow(/标题不能为空/);
+    expect(() =>
+      cmsWidgetDataSchema.parse({
+        items: [{ id: 'content', sourceType: 'content' }],
+      }),
+    ).toThrow(/来源 ID/);
+    expect(() =>
+      cmsWidgetDataSchema.parse({
+        items: [
+          { id: 'same', sourceType: 'manual', title: 'A' },
+          { id: 'same', sourceType: 'manual', title: 'B' },
+        ],
+      }),
+    ).toThrow(/不能重复/);
   });
 
   it('declares theme-specific placements and restricts the main region to visual renderers', () => {
     for (const theme of ['default', 'docs']) {
-      expect(getThemeWidgetSlots(theme)).toEqual(expect.arrayContaining([expect.objectContaining({
-        key: 'home.sidebar',
-        allowedTypes: ['manual-list'],
-      })]));
+      expect(getThemeWidgetSlots(theme)).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            key: 'home.sidebar',
+            allowedTypes: ['manual-list'],
+          }),
+        ]),
+      );
       expect(listThemeWidgetRenderers(theme, 'manual-list').map((item) => item.key)).toEqual([
         'list-sidebar',
         'list-grid',
         'list-carousel',
       ]);
     }
-    expect(getThemeWidgetSlots('default').map((slot) => slot.key)).toEqual(['home.main', 'home.sidebar', 'detail.related', 'footer']);
+    expect(getThemeWidgetSlots('default').map((slot) => slot.key)).toEqual([
+      'home.main',
+      'home.sidebar',
+      'detail.related',
+      'footer',
+    ]);
     expect(getThemeWidgetSlots('default')[0].rendererKeys).toEqual(['list-grid', 'list-carousel']);
     expect(getThemeWidgetSlots('docs').map((slot) => slot.key)).toEqual(['home.sidebar']);
   });
 
   it('requires optimistic revision and rejects immutable code in updates', () => {
     expect(updateCmsWidgetSchema.safeParse({ name: '新名称' }).success).toBe(false);
-    expect(updateCmsWidgetSchema.safeParse({
-      expectedRevision: 2,
-      name: '新名称',
-      code: 'must-not-change',
-    }).success).toBe(false);
+    expect(
+      updateCmsWidgetSchema.safeParse({
+        expectedRevision: 2,
+        name: '新名称',
+        code: 'must-not-change',
+      }).success,
+    ).toBe(false);
   });
 
   it('removes executable scripts from full theme previews', () => {
-    expect(stripCmsPreviewScripts('<html><script>sendBeacon()</script><main>preview</main></html>'))
-      .toBe('<html><main>preview</main></html>');
+    expect(stripCmsPreviewScripts('<html><script>sendBeacon()</script><main>preview</main></html>')).toBe(
+      '<html><main>preview</main></html>',
+    );
   });
 
   it('keeps page refs, source guards, transfer and tasks wired together', async () => {

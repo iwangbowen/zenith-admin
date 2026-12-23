@@ -63,7 +63,16 @@ const now = () => Math.floor(Date.now() / 1000);
 
 async function makeMemberToken(overrides: Record<string, unknown> = {}) {
   return sign(
-    { memberId: 1, identifier: '13800138000', type: 'member', tenantId: null, jti: 'member-jti', iat: now(), exp: now() + 3600, ...overrides },
+    {
+      memberId: 1,
+      identifier: '13800138000',
+      type: 'member',
+      tenantId: null,
+      jti: 'member-jti',
+      iat: now(),
+      exp: now() + 3600,
+      ...overrides,
+    },
     TEST_JWT_SECRET,
     'HS256',
   );
@@ -71,7 +80,16 @@ async function makeMemberToken(overrides: Record<string, unknown> = {}) {
 
 async function makeAdminToken(overrides: Record<string, unknown> = {}) {
   return sign(
-    { userId: 1, username: 'admin', roles: ['admin'], tenantId: null, jti: 'admin-jti', iat: now(), exp: now() + 3600, ...overrides },
+    {
+      userId: 1,
+      username: 'admin',
+      roles: ['admin'],
+      tenantId: null,
+      jti: 'admin-jti',
+      iat: now(),
+      exp: now() + 3600,
+      ...overrides,
+    },
     TEST_JWT_SECRET,
     'HS256',
   );

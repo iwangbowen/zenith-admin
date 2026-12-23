@@ -5,7 +5,12 @@ import fsp, { type FileHandle } from 'node:fs/promises';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import type { QueryOutputOf } from '@zenith/shared/core';
-import { CONSOLE_LOG_ROLES, CONSOLE_LOG_ROLE_LABELS, type ConsoleLogRole, type consoleLogContract } from '@zenith/shared/ops';
+import {
+  CONSOLE_LOG_ROLES,
+  CONSOLE_LOG_ROLE_LABELS,
+  type ConsoleLogRole,
+  type consoleLogContract,
+} from '@zenith/shared/ops';
 import { config } from '../../config';
 import { PROCESS_HOSTNAME, PROCESS_PID } from '../../lib/process-identity';
 import { collectTailLines, TAIL_POLL_INTERVAL_MS, TAIL_REPLAY_LINES } from './log-reader';
@@ -16,8 +21,16 @@ const MAX_LINE_BYTES = 8 * 1024 * 1024;
 const ANCHOR_BYTES = 64;
 const FILE_PATTERN = /^app(?:-(api|worker))?\.(\d{4}-\d{2}-\d{2})\.([1-9]\d{0,14})\.log$/;
 
-interface AppLogFile { name: string; role: ConsoleLogRole; date: string; sequence: number }
-interface LogRecord { line: string; id: string }
+interface AppLogFile {
+  name: string;
+  role: ConsoleLogRole;
+  date: string;
+  sequence: number;
+}
+interface LogRecord {
+  line: string;
+  id: string;
+}
 interface ReadPosition {
   file: AppLogFile;
   identity: string;
@@ -25,17 +38,32 @@ interface ReadPosition {
   pending: Buffer;
   anchor: Buffer;
 }
-interface Cursor { v: 1; role: ConsoleLogRole; file: string; identity: string; offset: number; fingerprint: string }
+interface Cursor {
+  v: 1;
+  role: ConsoleLogRole;
+  file: string;
+  identity: string;
+  offset: number;
+  fingerprint: string;
+}
 
 function currentRole(): ConsoleLogRole {
   const role = (config as { roles?: { label?: string } }).roles?.label;
   return CONSOLE_LOG_ROLES.find((value) => value === role) ?? 'all';
 }
 
-function logDirectory(): string { return path.resolve(config.log.dir); }
-function isMissing(error: unknown): boolean { return (error as NodeJS.ErrnoException).code === 'ENOENT'; }
-function fileIdentity(stat: Stats): string { return `${stat.dev}:${stat.ino}:${stat.birthtimeMs}`; }
-function fingerprint(bytes: Buffer): string { return createHash('sha256').update(bytes).digest('base64url'); }
+function logDirectory(): string {
+  return path.resolve(config.log.dir);
+}
+function isMissing(error: unknown): boolean {
+  return (error as NodeJS.ErrnoException).code === 'ENOENT';
+}
+function fileIdentity(stat: Stats): string {
+  return `${stat.dev}:${stat.ino}:${stat.birthtimeMs}`;
+}
+function fingerprint(bytes: Buffer): string {
+  return createHash('sha256').update(bytes).digest('base64url');
+}
 
 function parseFilename(name: string): AppLogFile | undefined {
   const match = FILE_PATTERN.exec(name);
@@ -50,10 +78,12 @@ function compareFiles(a: AppLogFile, b: AppLogFile): number {
 async function discoverFiles(): Promise<AppLogFile[]> {
   try {
     const entries = await fsp.readdir(logDirectory(), { withFileTypes: true });
-    return entries.flatMap((entry) => {
-      const file = entry.isFile() ? parseFilename(entry.name) : undefined;
-      return file ? [file] : [];
-    }).sort(compareFiles);
+    return entries
+      .flatMap((entry) => {
+        const file = entry.isFile() ? parseFilename(entry.name) : undefined;
+        return file ? [file] : [];
+      })
+      .sort(compareFiles);
   } catch (error) {
     if (isMissing(error)) return [];
     throw error;
@@ -89,41 +119,73 @@ async function readAnchor(handle: FileHandle, offset: number): Promise<Buffer> {
 }
 
 function appendAnchor(before: Buffer, bytes: Buffer): Buffer {
-  return Buffer.from(bytes.length >= ANCHOR_BYTES
-    ? bytes.subarray(bytes.length - ANCHOR_BYTES)
-    : Buffer.concat([before, bytes]).subarray(-ANCHOR_BYTES));
+  return Buffer.from(
+    bytes.length >= ANCHOR_BYTES
+      ? bytes.subarray(bytes.length - ANCHOR_BYTES)
+      : Buffer.concat([before, bytes]).subarray(-ANCHOR_BYTES),
+  );
 }
 
 function encodeCursor(position: ReadPosition, offset: number, anchor: Buffer): string {
-  return Buffer.from(JSON.stringify({ v: 1, role: position.file.role, file: position.file.name,
-    identity: position.identity, offset, fingerprint: fingerprint(anchor) } satisfies Cursor)).toString('base64url');
+  return Buffer.from(
+    JSON.stringify({
+      v: 1,
+      role: position.file.role,
+      file: position.file.name,
+      identity: position.identity,
+      offset,
+      fingerprint: fingerprint(anchor),
+    } satisfies Cursor),
+  ).toString('base64url');
 }
 
 /** SSE 客户端离开时释放读取句柄，即使最后一次网络写仍在等待背压。 */
-async function emitUntilAborted(signal: AbortSignal, emit: (record: LogRecord) => Promise<void>, record: LogRecord): Promise<void> {
+async function emitUntilAborted(
+  signal: AbortSignal,
+  emit: (record: LogRecord) => Promise<void>,
+  record: LogRecord,
+): Promise<void> {
   if (signal.aborted) return;
   let onAbort: () => void = () => {};
   const aborted = new Promise<void>((resolve) => {
     onAbort = resolve;
     signal.addEventListener('abort', onAbort, { once: true });
   });
-  try { await Promise.race([emit(record), aborted]); }
-  finally { signal.removeEventListener('abort', onAbort); }
+  try {
+    await Promise.race([emit(record), aborted]);
+  } finally {
+    signal.removeEventListener('abort', onAbort);
+  }
 }
 
 function decodeCursor(value: string, role: ConsoleLogRole): Cursor | undefined {
   if (!value || value.length > 2048 || !/^[A-Za-z0-9_-]+$/.test(value)) return undefined;
   try {
     const cursor = JSON.parse(Buffer.from(value, 'base64url').toString('utf8')) as Partial<Cursor>;
-    if (cursor.v !== 1 || cursor.role !== role || typeof cursor.file !== 'string'
-      || parseFilename(cursor.file)?.role !== role || typeof cursor.identity !== 'string' || cursor.identity.length > 128
-      || !Number.isSafeInteger(cursor.offset) || cursor.offset! <= 0
-      || typeof cursor.fingerprint !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(cursor.fingerprint)) return undefined;
+    if (
+      cursor.v !== 1 ||
+      cursor.role !== role ||
+      typeof cursor.file !== 'string' ||
+      parseFilename(cursor.file)?.role !== role ||
+      typeof cursor.identity !== 'string' ||
+      cursor.identity.length > 128 ||
+      !Number.isSafeInteger(cursor.offset) ||
+      cursor.offset! <= 0 ||
+      typeof cursor.fingerprint !== 'string' ||
+      !/^[A-Za-z0-9_-]{43}$/.test(cursor.fingerprint)
+    )
+      return undefined;
     return cursor as Cursor;
-  } catch { return undefined; }
+  } catch {
+    return undefined;
+  }
 }
 
-async function restorePosition(value: string | undefined, role: ConsoleLogRole, files: AppLogFile[]): Promise<ReadPosition | undefined> {
+async function restorePosition(
+  value: string | undefined,
+  role: ConsoleLogRole,
+  files: AppLogFile[],
+): Promise<ReadPosition | undefined> {
   const cursor = value ? decodeCursor(value, role) : undefined;
   const file = cursor && files.find((item) => item.name === cursor.file);
   if (!cursor || !file) return undefined;
@@ -134,7 +196,9 @@ async function restorePosition(value: string | undefined, role: ConsoleLogRole, 
     const anchor = await readAnchor(opened.handle, cursor.offset);
     if (anchor.at(-1) !== 10 || fingerprint(anchor) !== cursor.fingerprint) return undefined;
     return { file, identity: cursor.identity, offset: cursor.offset, pending: Buffer.alloc(0), anchor };
-  } finally { await opened.handle.close(); }
+  } finally {
+    await opened.handle.close();
+  }
 }
 
 /**
@@ -154,13 +218,23 @@ async function readSnapshot(
   try {
     const identity = fileIdentity(stat);
     let position: ReadPosition | undefined = previous;
-    if (!position || position.file.name !== file.name || position.identity !== identity || position.offset > stat.size
-      || !(await readAnchor(handle, position.offset)).equals(position.anchor)) {
+    if (
+      !position ||
+      position.file.name !== file.name ||
+      position.identity !== identity ||
+      position.offset > stat.size ||
+      !(await readAnchor(handle, position.offset)).equals(position.anchor)
+    ) {
       position = { file, identity, offset: 0, pending: Buffer.alloc(0), anchor: Buffer.alloc(0) };
     }
     const chunk = Buffer.alloc(READ_CHUNK_BYTES);
     while (position.offset < stat.size && !signal?.aborted) {
-      const { bytesRead }: { bytesRead: number } = await handle.read(chunk, 0, Math.min(chunk.length, stat.size - position.offset), position.offset);
+      const { bytesRead }: { bytesRead: number } = await handle.read(
+        chunk,
+        0,
+        Math.min(chunk.length, stat.size - position.offset),
+        position.offset,
+      );
       if (bytesRead === 0) break;
       const bytes: Buffer = chunk.subarray(0, bytesRead);
       const pendingLength: number = position.pending.length;
@@ -179,11 +253,17 @@ async function readSnapshot(
       }
       const pending: Buffer = joined.subarray(start);
       if (pending.length > MAX_LINE_BYTES) throw new Error('应用日志单行超过 8 MiB，无法在控制台显示');
-      position = { ...position, offset: position.offset + bytesRead,
-        pending: Buffer.from(pending), anchor: appendAnchor(position.anchor, bytes) };
+      position = {
+        ...position,
+        offset: position.offset + bytesRead,
+        pending: Buffer.from(pending),
+        anchor: appendAnchor(position.anchor, bytes),
+      };
     }
     return position;
-  } finally { await handle.close(); }
+  } finally {
+    await handle.close();
+  }
 }
 
 /**
@@ -201,8 +281,13 @@ async function readRecentSnapshot(
   if (!opened) return undefined;
   const { handle, stat } = opened;
   try {
-    const position: ReadPosition = { file, identity: fileIdentity(stat), offset: stat.size,
-      pending: Buffer.alloc(0), anchor: await readAnchor(handle, stat.size) };
+    const position: ReadPosition = {
+      file,
+      identity: fileIdentity(stat),
+      offset: stat.size,
+      pending: Buffer.alloc(0),
+      anchor: await readAnchor(handle, stat.size),
+    };
     const records: LogRecord[] = [];
     const chunk = Buffer.alloc(READ_CHUNK_BYTES);
     let offset = stat.size;
@@ -225,8 +310,8 @@ async function readRecentSnapshot(
         return;
       }
       const line = bytes.toString('utf8').replace(/\r$/, '');
-      if (line.trim()) records.push({ line,
-        id: withIds ? encodeCursor(position, lineEnd, await readAnchor(handle, lineEnd)) : '' });
+      if (line.trim())
+        records.push({ line, id: withIds ? encodeCursor(position, lineEnd, await readAnchor(handle, lineEnd)) : '' });
     };
     while (offset > 0 && records.length < limit && !signal?.aborted) {
       const start = Math.max(0, offset - chunk.length);
@@ -250,7 +335,9 @@ async function readRecentSnapshot(
     }
     if (!signal?.aborted && records.length < limit && offset === 0) await takeLine();
     return { records: records.reverse(), position };
-  } finally { await handle.close(); }
+  } finally {
+    await handle.close();
+  }
 }
 
 async function readRecentRecords(files: AppLogFile[], limit: number, signal?: AbortSignal, withIds = false) {
@@ -271,9 +358,16 @@ export async function getConsoleLogSources() {
   const role = currentRole();
   const files = await discoverFiles();
   const availableRoles = new Set(files.map((file) => file.role));
-  return { currentRole: role, hostname: PROCESS_HOSTNAME, pid: PROCESS_PID,
-    sources: CONSOLE_LOG_ROLES.filter((value) => value === role || availableRoles.has(value))
-      .map((value) => ({ role: value, label: CONSOLE_LOG_ROLE_LABELS[value], available: availableRoles.has(value) })) };
+  return {
+    currentRole: role,
+    hostname: PROCESS_HOSTNAME,
+    pid: PROCESS_PID,
+    sources: CONSOLE_LOG_ROLES.filter((value) => value === role || availableRoles.has(value)).map((value) => ({
+      role: value,
+      label: CONSOLE_LOG_ROLE_LABELS[value],
+      available: availableRoles.has(value),
+    })),
+  };
 }
 
 export async function readConsoleLogLines(query: QueryOutputOf<typeof consoleLogContract.content>): Promise<string[]> {
@@ -296,7 +390,9 @@ export async function readConsoleLogLines(query: QueryOutputOf<typeof consoleLog
           const { bytesRead } = await handle.read(chunk, 0, Math.min(chunk.length, stat.size - offset), offset);
           if (!bytesRead) break;
           offset += bytesRead;
-          const joined = pending.length ? Buffer.concat([pending, chunk.subarray(0, bytesRead)]) : chunk.subarray(0, bytesRead);
+          const joined = pending.length
+            ? Buffer.concat([pending, chunk.subarray(0, bytesRead)])
+            : chunk.subarray(0, bytesRead);
           let start = 0;
           for (let end = joined.indexOf(10); end !== -1; end = joined.indexOf(10, start)) {
             if (end - start > MAX_LINE_BYTES) throw new Error('应用日志单行超过 8 MiB，无法在控制台显示');
@@ -306,7 +402,9 @@ export async function readConsoleLogLines(query: QueryOutputOf<typeof consoleLog
           pending = Buffer.from(joined.subarray(start));
           if (pending.length > MAX_LINE_BYTES) throw new Error('应用日志单行超过 8 MiB，无法在控制台显示');
         }
-      } finally { await handle.close(); }
+      } finally {
+        await handle.close();
+      }
     }
   }
   return collectTailLines(lines(), query.lines ?? 500, query);
@@ -332,13 +430,20 @@ export async function tailConsoleLogLines(
   }
   while (!signal.aborted) {
     // 首轮立即读取，回放期间追加的字节从原快照 offset 接续，不重取文件 size 跳到 EOF。
-    files = (await discoverFiles()).filter((file) => file.role === role && (!position || compareFiles(file, position.file) >= 0));
+    files = (await discoverFiles()).filter(
+      (file) => file.role === role && (!position || compareFiles(file, position.file) >= 0),
+    );
     for (const file of files) {
       if (signal.aborted) return;
-      position = await readSnapshot(file, position?.file.name === file.name ? position : undefined, signal,
-        (record) => emitUntilAborted(signal, emit, record)) ?? position;
+      position =
+        (await readSnapshot(file, position?.file.name === file.name ? position : undefined, signal, (record) =>
+          emitUntilAborted(signal, emit, record),
+        )) ?? position;
     }
-    try { await delay(TAIL_POLL_INTERVAL_MS, undefined, { signal }); }
-    catch (error) { if (!signal.aborted) throw error; }
+    try {
+      await delay(TAIL_POLL_INTERVAL_MS, undefined, { signal });
+    } catch (error) {
+      if (!signal.aborted) throw error;
+    }
   }
 }

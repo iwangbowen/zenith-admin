@@ -40,7 +40,12 @@ interface Props {
 
 const CHART_HEIGHT = 220;
 
-function DetailBody({ detail, days, updatedAt, onViewLogs }: Readonly<{ detail: CronJobDetailStats; days: number; updatedAt: number; onViewLogs: Props['onViewLogs'] }>) {
+function DetailBody({
+  detail,
+  days,
+  updatedAt,
+  onViewLogs,
+}: Readonly<{ detail: CronJobDetailStats; days: number; updatedAt: number; onViewLogs: Props['onViewLogs'] }>) {
   const palette = useChartPalette();
   // 相对时间以数据到达时刻为基准
   const now = useMemo(() => new Date(updatedAt || Date.now()), [updatedAt]);
@@ -66,42 +71,64 @@ function DetailBody({ detail, days, updatedAt, onViewLogs }: Readonly<{ detail: 
 
   const trendSpec = useMemo(() => buildCronTrendSpec(filledDaily, palette), [filledDaily, palette]);
 
-  const runPoints = useMemo(() => detail.runs
-    .filter((r): r is CronJobRunPoint & { durationMs: number } => r.durationMs != null)
-    .map((r, i) => ({ index: i + 1, durationMs: r.durationMs, status: r.status, trigger: r.trigger, startedAt: r.startedAt })), [detail]);
+  const runPoints = useMemo(
+    () =>
+      detail.runs
+        .filter((r): r is CronJobRunPoint & { durationMs: number } => r.durationMs != null)
+        .map((r, i) => ({
+          index: i + 1,
+          durationMs: r.durationMs,
+          status: r.status,
+          trigger: r.trigger,
+          startedAt: r.startedAt,
+        })),
+    [detail],
+  );
 
-  const scatterSpec = useMemo(() => makeScatterSpec({
-    data: runPoints,
-    xField: 'index',
-    yField: 'durationMs',
-    palette,
-    point: {
-      size: 6,
-      fillOpacity: 0.85,
-      fill: (d) => RESULT_META[(d as { status: keyof typeof RESULT_META }).status]?.color ?? palette.primary,
-    },
-    xAxis: { label: (v) => `#${v}` },
-    yAxis: { min: 0, label: (v) => formatDurationMs(v) },
-    tooltip: {
-      title: (d) => `${(d as { startedAt: string }).startedAt}`,
-      items: [
-        { key: '耗时', value: (d) => formatDurationMs((d as { durationMs: number }).durationMs) },
-        { key: '结果', value: (d) => RESULT_META[(d as { status: keyof typeof RESULT_META }).status]?.label ?? '' },
-        { key: '触发', value: (d) => CRON_RUN_TRIGGER_LABELS[(d as { trigger: keyof typeof CRON_RUN_TRIGGER_LABELS }).trigger] ?? '' },
-      ],
-    },
-  }), [runPoints, palette]);
+  const scatterSpec = useMemo(
+    () =>
+      makeScatterSpec({
+        data: runPoints,
+        xField: 'index',
+        yField: 'durationMs',
+        palette,
+        point: {
+          size: 6,
+          fillOpacity: 0.85,
+          fill: (d) => RESULT_META[(d as { status: keyof typeof RESULT_META }).status]?.color ?? palette.primary,
+        },
+        xAxis: { label: (v) => `#${v}` },
+        yAxis: { min: 0, label: (v) => formatDurationMs(v) },
+        tooltip: {
+          title: (d) => `${(d as { startedAt: string }).startedAt}`,
+          items: [
+            { key: '耗时', value: (d) => formatDurationMs((d as { durationMs: number }).durationMs) },
+            { key: '结果', value: (d) => RESULT_META[(d as { status: keyof typeof RESULT_META }).status]?.label ?? '' },
+            {
+              key: '触发',
+              value: (d) =>
+                CRON_RUN_TRIGGER_LABELS[(d as { trigger: keyof typeof CRON_RUN_TRIGGER_LABELS }).trigger] ?? '',
+            },
+          ],
+        },
+      }),
+    [runPoints, palette],
+  );
 
-  const latencySpec = useMemo(() => makeBarSpec({
-    data: detail.latencyBuckets,
-    xField: 'bucket',
-    series: [{ field: 'count', name: '执行次数', color: palette.dataColors[1] ?? palette.primary }],
-    palette,
-    showLabel: true,
-    barMaxWidth: 36,
-    legend: false,
-    tooltip: { value: (v) => `${v} 次` },
-  }), [detail.latencyBuckets, palette]);
+  const latencySpec = useMemo(
+    () =>
+      makeBarSpec({
+        data: detail.latencyBuckets,
+        xField: 'bucket',
+        series: [{ field: 'count', name: '执行次数', color: palette.dataColors[1] ?? palette.primary }],
+        palette,
+        showLabel: true,
+        barMaxWidth: 36,
+        legend: false,
+        tooltip: { value: (v) => `${v} 次` },
+      }),
+    [detail.latencyBuckets, palette],
+  );
 
   return (
     <div className="zx-flat-panels cron-detail">
@@ -111,26 +138,79 @@ function DetailBody({ detail, days, updatedAt, onViewLogs }: Readonly<{ detail: 
         data={[
           { key: '处理器', value: <span className="cron-mono">{job.handler}</span> },
           { key: '表达式', value: <span className="cron-mono">{job.cronExpression}</span> },
-          { key: '状态', value: job.enabled ? <Tag color="green" size="small" type="light">启用</Tag> : <Tag color="grey" size="small" type="light">已停用</Tag> },
+          {
+            key: '状态',
+            value: job.enabled ? (
+              <Tag color="green" size="small" type="light">
+                启用
+              </Tag>
+            ) : (
+              <Tag color="grey" size="small" type="light">
+                已停用
+              </Tag>
+            ),
+          },
           { key: '监控超时', value: job.monitorTimeout ? `${job.monitorTimeout} 秒` : '未设置' },
-          { key: '最近执行', value: job.lastRunAt ? <><Tag color={statusMeta(job.lastRunStatus).tag} size="small" type="light">{statusMeta(job.lastRunStatus).label}</Tag> {job.lastRunAt}（<RelativeTime value={job.lastRunAt} now={now} />）</> : EMPTY_PLACEHOLDER },
-          { key: '下次执行', value: job.nextRunAt ? <>{job.nextRunAt}（<RelativeTime value={job.nextRunAt} now={now} />）</> : EMPTY_PLACEHOLDER },
-          { key: `近 ${job.recentResults.length} 次`, value: <RecentResultBlocks results={job.recentResults} durations={job.recentDurations} /> },
+          {
+            key: '最近执行',
+            value: job.lastRunAt ? (
+              <>
+                <Tag color={statusMeta(job.lastRunStatus).tag} size="small" type="light">
+                  {statusMeta(job.lastRunStatus).label}
+                </Tag>{' '}
+                {job.lastRunAt}（<RelativeTime value={job.lastRunAt} now={now} />）
+              </>
+            ) : (
+              EMPTY_PLACEHOLDER
+            ),
+          },
+          {
+            key: '下次执行',
+            value: job.nextRunAt ? (
+              <>
+                {job.nextRunAt}（<RelativeTime value={job.nextRunAt} now={now} />）
+              </>
+            ) : (
+              EMPTY_PLACEHOLDER
+            ),
+          },
+          {
+            key: `近 ${job.recentResults.length} 次`,
+            value: <RecentResultBlocks results={job.recentResults} durations={job.recentDurations} />,
+          },
         ]}
       />
 
       <StatGrid minItemWidth={130} gap={12} style={{ margin: '12px 0 4px' }}>
         <StatCard title={`近 ${days} 天执行`} value={period.total} sub={`历史累计 ${job.totalRuns}`} />
         <StatCard
-          title="成功率" value={rate == null ? EMPTY_PLACEHOLDER : `${rate}%`}
+          title="成功率"
+          value={rate == null ? EMPTY_PLACEHOLDER : `${rate}%`}
           sub={`失败 ${period.failCount} · 超时 ${period.timeoutCount}`}
-          delta={calcSuccessRateDelta(period, prevPeriod)} deltaLabel="较上期" deltaFormat="ratio"
+          delta={calcSuccessRateDelta(period, prevPeriod)}
+          deltaLabel="较上期"
+          deltaFormat="ratio"
         />
         <StatCard
-          title="平均耗时" value={formatDurationMs(period.avgDurationMs)}
-          sub={<>P95 {formatDurationMs(period.p95DurationMs)} <TrendMark current={period.avgDurationMs} previous={prevPeriod.avgDurationMs} invert format={(d) => formatDurationMs(d)} /></>}
+          title="平均耗时"
+          value={formatDurationMs(period.avgDurationMs)}
+          sub={
+            <>
+              P95 {formatDurationMs(period.p95DurationMs)}{' '}
+              <TrendMark
+                current={period.avgDurationMs}
+                previous={prevPeriod.avgDurationMs}
+                invert
+                format={(d) => formatDurationMs(d)}
+              />
+            </>
+          }
         />
-        <StatCard title="平均调度延迟" value={formatDurationMs(period.avgLatencyMs)} sub={`重试 ${period.retryCount} · 手动 ${period.manualCount}`} />
+        <StatCard
+          title="平均调度延迟"
+          value={formatDurationMs(period.avgLatencyMs)}
+          sub={`重试 ${period.retryCount} · 手动 ${period.manualCount}`}
+        />
       </StatGrid>
 
       <div className="zx-panel">
@@ -141,9 +221,13 @@ function DetailBody({ detail, days, updatedAt, onViewLogs }: Readonly<{ detail: 
       <div className="chart-grid">
         <div className="zx-panel">
           <div className="cron-detail__title">耗时分布（近 {runPoints.length} 次，按结果着色）</div>
-          {runPoints.length === 0
-            ? <div className="cron-empty" style={{ height: CHART_HEIGHT }}><Empty description="周期内暂无已完成执行" /></div>
-            : <ScatterChart {...scatterSpec} options={chartOptions} height={CHART_HEIGHT} />}
+          {runPoints.length === 0 ? (
+            <div className="cron-empty" style={{ height: CHART_HEIGHT }}>
+              <Empty description="周期内暂无已完成执行" />
+            </div>
+          ) : (
+            <ScatterChart {...scatterSpec} options={chartOptions} height={CHART_HEIGHT} />
+          )}
         </div>
         <div className="zx-panel">
           <div className="cron-detail__title">调度延迟分布</div>
@@ -154,36 +238,51 @@ function DetailBody({ detail, days, updatedAt, onViewLogs }: Readonly<{ detail: 
       <div className="chart-grid">
         <div className="zx-panel">
           <div className="cron-detail__title">最近失败 / 超时 · {detail.recentErrors.length}</div>
-          {detail.recentErrors.length === 0
-            ? <Typography.Text type="tertiary">周期内没有失败记录</Typography.Text>
-            : detail.recentErrors.map((e) => (
+          {detail.recentErrors.length === 0 ? (
+            <Typography.Text type="tertiary">周期内没有失败记录</Typography.Text>
+          ) : (
+            detail.recentErrors.map((e) => (
               <div key={e.logId} className="cron-error" style={{ cursor: 'default' }}>
                 <span className="cron-error__body">
-                  <span className="cron-error__message" style={{ color: 'var(--semi-color-danger)' }}>{e.message || '（无错误信息）'}</span>
+                  <span className="cron-error__message" style={{ color: 'var(--semi-color-danger)' }}>
+                    {e.message || '（无错误信息）'}
+                  </span>
                   <span className="cron-error__meta">
-                    <Tag color={statusMeta(e.status).tag} size="small" type="light">{statusMeta(e.status).label}</Tag>
-                    {' '}<Tag color={TRIGGER_TAG[e.trigger]} size="small" type="light">{CRON_RUN_TRIGGER_LABELS[e.trigger]}{e.attempt > 0 ? ` #${e.attempt}` : ''}</Tag>
-                    {' '}{e.startedAt} · 耗时 {formatDurationMs(e.durationMs)}
+                    <Tag color={statusMeta(e.status).tag} size="small" type="light">
+                      {statusMeta(e.status).label}
+                    </Tag>{' '}
+                    <Tag color={TRIGGER_TAG[e.trigger]} size="small" type="light">
+                      {CRON_RUN_TRIGGER_LABELS[e.trigger]}
+                      {e.attempt > 0 ? ` #${e.attempt}` : ''}
+                    </Tag>{' '}
+                    {e.startedAt} · 耗时 {formatDurationMs(e.durationMs)}
                   </span>
                 </span>
               </div>
-            ))}
+            ))
+          )}
         </div>
         <div className="zx-panel">
           <div className="cron-detail__title">未来 {detail.nextRuns.length} 次计划执行</div>
-          {detail.nextRuns.length === 0
-            ? <Typography.Text type="tertiary">{job.enabled ? '表达式无效' : '任务已停用'}</Typography.Text>
-            : detail.nextRuns.map((t) => (
+          {detail.nextRuns.length === 0 ? (
+            <Typography.Text type="tertiary">{job.enabled ? '表达式无效' : '任务已停用'}</Typography.Text>
+          ) : (
+            detail.nextRuns.map((t) => (
               <div key={t} className="cron-upcoming">
                 <span className="cron-upcoming__time cron-mono">{t}</span>
-                <span className="cron-upcoming__meta">{dayjs(t).diff(now) >= 0 ? <RelativeTime value={t} now={now} /> : null}</span>
+                <span className="cron-upcoming__meta">
+                  {dayjs(t).diff(now) >= 0 ? <RelativeTime value={t} now={now} /> : null}
+                </span>
               </div>
-            ))}
+            ))
+          )}
         </div>
       </div>
 
       <div style={{ marginTop: 12 }}>
-        <Typography.Text link onClick={() => onViewLogs(job.jobId, job.jobName)}>查看全部执行日志 →</Typography.Text>
+        <Typography.Text link onClick={() => onViewLogs(job.jobId, job.jobName)}>
+          查看全部执行日志 →
+        </Typography.Text>
       </div>
     </div>
   );
@@ -194,18 +293,16 @@ export function CronJobDetailDrawer({ jobId, jobName, days, visible, onClose, on
   const query = useCronJobDetailStats(visible ? jobId : null, { days });
   const detail = query.data ?? null;
   return (
-    <SideSheet
-      title={`任务详情 — ${jobName}`}
-      visible={visible}
-      onCancel={onClose}
-      width={960}
-      closeOnEsc
-    >
+    <SideSheet title={`任务详情 — ${jobName}`} visible={visible} onCancel={onClose} width={960} closeOnEsc>
       {/* 切换到另一任务时用上一任务数据占位并盖遮罩；概览自动刷新联动的静默重取不盖 */}
       <Spin spinning={query.isPlaceholderData || (query.isFetching && !detail)}>
-        {detail
-          ? <DetailBody detail={detail} days={days} updatedAt={query.dataUpdatedAt} onViewLogs={onViewLogs} />
-          : <div className="cron-empty" style={{ height: 240 }}>{query.isError ? <Empty description="加载失败" /> : null}</div>}
+        {detail ? (
+          <DetailBody detail={detail} days={days} updatedAt={query.dataUpdatedAt} onViewLogs={onViewLogs} />
+        ) : (
+          <div className="cron-empty" style={{ height: 240 }}>
+            {query.isError ? <Empty description="加载失败" /> : null}
+          </div>
+        )}
       </Spin>
     </SideSheet>
   );

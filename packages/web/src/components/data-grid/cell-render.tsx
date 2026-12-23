@@ -33,7 +33,14 @@ interface CellContentProps {
 }
 
 /** 单元格内容：类型化展示 + hover 角标（详情 / FK 跳转 / 图片预览） */
-export const CellContent = memo(function CellContent({ value, kind, preview, hasFk, onDetail, onFk }: CellContentProps) {
+export const CellContent = memo(function CellContent({
+  value,
+  kind,
+  preview,
+  hasFk,
+  onDetail,
+  onFk,
+}: CellContentProps) {
   const [previewVisible, setPreviewVisible] = useState(false);
   const [activeTooltip, setActiveTooltip] = useState<string | null>(null);
   const textRef = useRef<HTMLSpanElement>(null);
@@ -113,16 +120,12 @@ export const CellContent = memo(function CellContent({ value, kind, preview, has
   return (
     <>
       {activeTooltip ? (
-        <Tooltip
-          trigger="custom"
-          visible
-          content={activeTooltip}
-          position="top"
-          className="dg-cell-tooltip"
-        >
+        <Tooltip trigger="custom" visible content={activeTooltip} position="top" className="dg-cell-tooltip">
           {textNode}
         </Tooltip>
-      ) : textNode}
+      ) : (
+        textNode
+      )}
       {(showDetail || showFk || showImage) && (
         <span className="dg-cell-actions">
           {showImage && (
@@ -130,7 +133,10 @@ export const CellContent = memo(function CellContent({ value, kind, preview, has
               type="button"
               className="dg-cell-action"
               title="预览图片"
-              onClick={(e) => { e.stopPropagation(); setPreviewVisible(true); }}
+              onClick={(e) => {
+                e.stopPropagation();
+                setPreviewVisible(true);
+              }}
               onMouseDown={(e) => e.stopPropagation()}
               onDoubleClick={(e) => e.stopPropagation()}
             >
@@ -142,7 +148,10 @@ export const CellContent = memo(function CellContent({ value, kind, preview, has
               type="button"
               className="dg-cell-action"
               title="跳转到引用表"
-              onClick={(e) => { e.stopPropagation(); onFk(); }}
+              onClick={(e) => {
+                e.stopPropagation();
+                onFk();
+              }}
               onMouseDown={(e) => e.stopPropagation()}
               onDoubleClick={(e) => e.stopPropagation()}
             >
@@ -154,7 +163,10 @@ export const CellContent = memo(function CellContent({ value, kind, preview, has
               type="button"
               className="dg-cell-action"
               title="查看详情"
-              onClick={(e) => { e.stopPropagation(); onDetail(); }}
+              onClick={(e) => {
+                e.stopPropagation();
+                onDetail();
+              }}
               onMouseDown={(e) => e.stopPropagation()}
               onDoubleClick={(e) => e.stopPropagation()}
             >
@@ -170,7 +182,9 @@ export const CellContent = memo(function CellContent({ value, kind, preview, has
           preview={{
             visible: true,
             src: value,
-            onVisibleChange: (v: boolean) => { if (!v) setPreviewVisible(false); },
+            onVisibleChange: (v: boolean) => {
+              if (!v) setPreviewVisible(false);
+            },
           }}
         />
       )}

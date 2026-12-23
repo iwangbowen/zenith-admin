@@ -100,7 +100,14 @@ export const workflowNotificationEvents = defineNotificationEvents({
     availableChannels: ['inapp', 'email'],
     // 协办人不回复时审批人处于等待状态，与新待办同级，不该等到早上
     bypassQuietHours: true,
-    vars: eventVars<{ instanceId: number; taskId: number; title: string; node: string; inviter: string; question: string }>(),
+    vars: eventVars<{
+      instanceId: number;
+      taskId: number;
+      title: string;
+      node: string;
+      inviter: string;
+      question: string;
+    }>(),
     title: '协办邀请',
     content: '{{inviter}} 邀请你协办流程「{{title}}」（节点：{{node}}）{{question}}',
   },

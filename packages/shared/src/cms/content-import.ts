@@ -36,7 +36,11 @@ export const CMS_CONTENT_IMPORT_COLUMNS: ImportColumnMeta[] = [
 
 function jsonCell(value: string | undefined, label: string, fallback: unknown): unknown {
   if (!value?.trim()) return fallback;
-  try { return JSON.parse(value); } catch { throw new Error(`${label}不是有效的 JSON`); }
+  try {
+    return JSON.parse(value);
+  } catch {
+    throw new Error(`${label}不是有效的 JSON`);
+  }
 }
 
 function booleanCell(value: string | undefined, label: string): boolean {
@@ -45,25 +49,54 @@ function booleanCell(value: string | undefined, label: string): boolean {
   throw new Error(`${label}仅支持是/否、true/false 或 1/0`);
 }
 
-export function parseCmsContentImportCells(cells: Record<string, string>, target: {
-  siteId: number; channelId: number; modelId?: number | null; tagIds: number[];
-}) {
-  const textKeys = ['title', 'slug', 'subTitle', 'summary', 'body', 'author', 'source', 'sourceUrl', 'coverImage', 'externalLink', 'seoTitle', 'seoKeywords', 'seoDescription'] as const;
+export function parseCmsContentImportCells(
+  cells: Record<string, string>,
+  target: {
+    siteId: number;
+    channelId: number;
+    modelId?: number | null;
+    tagIds: number[];
+  },
+) {
+  const textKeys = [
+    'title',
+    'slug',
+    'subTitle',
+    'summary',
+    'body',
+    'author',
+    'source',
+    'sourceUrl',
+    'coverImage',
+    'externalLink',
+    'seoTitle',
+    'seoKeywords',
+    'seoDescription',
+  ] as const;
   const text = Object.fromEntries(textKeys.filter((key) => cells[key]?.trim()).map((key) => [key, cells[key].trim()]));
   const parsed = createCmsContentSchema.safeParse({
-    ...text, ...target, contentType: cells.contentType || 'article',
-    extend: jsonCell(cells.extend, '模型字段', {}), attachments: jsonCell(cells.attachments, '附件', []),
+    ...text,
+    ...target,
+    contentType: cells.contentType || 'article',
+    extend: jsonCell(cells.extend, '模型字段', {}),
+    attachments: jsonCell(cells.attachments, '附件', []),
     mediaData: {
       ...(cells.images ? { images: jsonCell(cells.images, '图集', []) } : {}),
-      ...Object.fromEntries(['mediaType', 'mediaUrl', 'poster', 'duration'].filter((key) => cells[key]).map((key) => [key, cells[key]])),
+      ...Object.fromEntries(
+        ['mediaType', 'mediaUrl', 'poster', 'duration'].filter((key) => cells[key]).map((key) => [key, cells[key]]),
+      ),
     },
-    isTop: booleanCell(cells.isTop, '置顶'), isRecommend: booleanCell(cells.isRecommend, '推荐'),
-    isHot: booleanCell(cells.isHot, '热门'), isOriginal: booleanCell(cells.isOriginal, '原创'),
+    isTop: booleanCell(cells.isTop, '置顶'),
+    isRecommend: booleanCell(cells.isRecommend, '推荐'),
+    isHot: booleanCell(cells.isHot, '热门'),
+    isOriginal: booleanCell(cells.isOriginal, '原创'),
     sort: cells.sort ? Number(cells.sort) : 0,
   });
-  if (!parsed.success) throw new Error(parsed.error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`).join('；'));
+  if (!parsed.success)
+    throw new Error(parsed.error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`).join('；'));
   const row = parsed.data;
-  if (row.contentType === 'media' && (!row.mediaData.mediaType || !row.mediaData.mediaUrl)) throw new Error('音视频须填写媒体类型和媒体地址');
+  if (row.contentType === 'media' && (!row.mediaData.mediaType || !row.mediaData.mediaUrl))
+    throw new Error('音视频须填写媒体类型和媒体地址');
   if (row.contentType === 'album' && !row.mediaData.images?.length) throw new Error('图集须至少提供一张图片');
   if (row.contentType === 'link' && !row.externalLink) throw new Error('跳转内容须填写跳转链接');
   return row;

@@ -6,8 +6,11 @@ import { okBody, validationHook } from '../../lib/openapi-schemas';
 
 import { mountCrud } from '../_crud';
 import { lazyService } from '../../lib/lazy-service';
-const { listSchedules, createSchedule, updateSchedule, deleteSchedule, runScheduleNow, getWorkflowSchedule } = lazyService(() => import('../../services/workflow/workflow-schedules.service'));
-const { listScheduleRuns, getScheduleRun, retryScheduleRun } = lazyService(() => import('../../services/workflow/workflow-schedule-runs.service'));
+const { listSchedules, createSchedule, updateSchedule, deleteSchedule, runScheduleNow, getWorkflowSchedule } =
+  lazyService(() => import('../../services/workflow/workflow-schedules.service'));
+const { listScheduleRuns, getScheduleRun, retryScheduleRun } = lazyService(
+  () => import('../../services/workflow/workflow-schedule-runs.service'),
+);
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 
@@ -36,7 +39,9 @@ const retryRunRoute = defineContractRoute(workflowScheduleContract.retryRun, {
   },
 });
 
-mountCrud(router, workflowScheduleContract,
+mountCrud(
+  router,
+  workflowScheduleContract,
   {
     list: listSchedules,
     get: getWorkflowSchedule,

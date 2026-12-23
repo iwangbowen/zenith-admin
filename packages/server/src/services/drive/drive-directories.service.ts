@@ -32,17 +32,31 @@ export async function ensureDriveUploadDirectories(data: EnsureDriveDirectoriesI
       const where = and(
         eq(driveNodes.spaceId, space.id),
         nullableEq(driveNodes.parentId, parentId),
-        sql`lower(${driveNodes.name}) = lower(${name})`, isNull(driveNodes.deletedAt),
+        sql`lower(${driveNodes.name}) = lower(${name})`,
+        isNull(driveNodes.deletedAt),
       );
       let [node] = await tx.select().from(driveNodes).where(where).limit(1);
       if (!node) {
-        const [created] = await tx.insert(driveNodes).values({
-          spaceId: space.id, parentId, ancestorIds: ancestors, depth: ancestors.length,
-          ...childAclOf(parentNode), type: 'folder', name, tenantId: space.tenantId,
-        }).onConflictDoNothing().returning();
+        const [created] = await tx
+          .insert(driveNodes)
+          .values({
+            spaceId: space.id,
+            parentId,
+            ancestorIds: ancestors,
+            depth: ancestors.length,
+            ...childAclOf(parentNode),
+            type: 'folder',
+            name,
+            tenantId: space.tenantId,
+          })
+          .onConflictDoNothing()
+          .returning();
         if (created) {
           node = created;
-          await logDriveActivity({ spaceId: space.id, nodeId: node.id, nodeName: node.name, nodeType: 'folder', action: 'create_folder' }, tx);
+          await logDriveActivity(
+            { spaceId: space.id, nodeId: node.id, nodeName: node.name, nodeType: 'folder', action: 'create_folder' },
+            tx,
+          );
         } else {
           [node] = await tx.select().from(driveNodes).where(where).limit(1);
         }

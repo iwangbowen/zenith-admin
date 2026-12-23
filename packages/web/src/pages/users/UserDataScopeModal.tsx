@@ -87,7 +87,9 @@ export function UserDataScopeModal({ userId, userName, visible, deptTree, onClos
     >
       {/* 角色数据权限（只读） */}
       <div style={{ marginBottom: 12 }}>
-        <Text strong style={{ display: 'block', marginBottom: 6 }}>角色数据权限（只读）</Text>
+        <Text strong style={{ display: 'block', marginBottom: 6 }}>
+          角色数据权限（只读）
+        </Text>
         <DataScopePanel
           dataScope={roleDataScope ?? 'self'}
           deptScopeIds={roleDeptScopeIds}
@@ -104,7 +106,11 @@ export function UserDataScopeModal({ userId, userName, visible, deptTree, onClos
           <div style={{ marginBottom: 12 }}>
             <Text strong style={{ display: 'block', marginBottom: 6 }}>
               用户组继承权限（只读）
-              {groups.map((g) => <Tag key={g.id} size="small" color="orange" style={{ marginLeft: 6 }}>{g.name}</Tag>)}
+              {groups.map((g) => (
+                <Tag key={g.id} size="small" color="orange" style={{ marginLeft: 6 }}>
+                  {g.name}
+                </Tag>
+              ))}
             </Text>
             <DataScopePanel
               dataScope={groupDataScope ?? 'self'}
@@ -121,7 +127,9 @@ export function UserDataScopeModal({ userId, userName, visible, deptTree, onClos
 
       {/* 用户直接数据权限（可编辑） */}
       <div style={{ marginBottom: 12 }}>
-        <Text strong style={{ display: 'block', marginBottom: 6 }}>用户直接权限</Text>
+        <Text strong style={{ display: 'block', marginBottom: 6 }}>
+          用户直接权限
+        </Text>
         <DataScopePanel
           dataScope={userDataScope}
           deptScopeIds={deptScopeIds}

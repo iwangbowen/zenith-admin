@@ -6,4 +6,9 @@ export interface ImpersonateFormValues {
   password: string;
 }
 
-export const DEFAULT_IMPERSONATE_VALUES: ImpersonateFormValues = { reason: '', mode: 'readonly', durationMinutes: 30, password: '' };
+export const DEFAULT_IMPERSONATE_VALUES: ImpersonateFormValues = {
+  reason: '',
+  mode: 'readonly',
+  durationMinutes: 30,
+  password: '',
+};

@@ -27,7 +27,6 @@ export interface OpsOverviewSection<T> {
 /** 主机快照聚合了磁盘 / DB / Redis / 温度等多路采集,Windows 下子命令较慢,单独放宽 */
 const HOST_SECTION_TIMEOUT_MS = 20000;
 
-
 export interface HostSnapshot {
   hostname: string;
   platform: string;
@@ -188,29 +187,43 @@ export async function getOpsOverview(includeRemoteHosts = true): Promise<OpsOver
     section(probeNginx),
     section(async () => ({ active: listTerminalSessions({ page: 1, pageSize: 1 }).total })),
     section(async () => ({ listening: (await getListeningPorts()).length })),
-    includeRemoteHosts ? section(async () => (await listOpsHosts())
-      .filter((item) => item.enabled)
-      .map((item) => ({
-        id: item.id,
-        name: item.name,
-        address: `${item.username}@${item.host}:${item.port}`,
-        status: item.status,
-        snapshot: item.snapshot ? {
-          cpuCores: item.snapshot.cpuCores,
-          load1: item.snapshot.load1,
-          memUsagePercent: item.snapshot.memUsagePercent,
-          diskUsagePercent: item.snapshot.diskUsagePercent,
-        } : null,
-        probedAt: item.probedAt,
-        probeError: item.probeError,
-      }))) : Promise.resolve({
-        available: false,
-        reason: '远程主机仅平台侧可见',
-        data: null,
-      }),
+    includeRemoteHosts
+      ? section(async () =>
+          (await listOpsHosts())
+            .filter((item) => item.enabled)
+            .map((item) => ({
+              id: item.id,
+              name: item.name,
+              address: `${item.username}@${item.host}:${item.port}`,
+              status: item.status,
+              snapshot: item.snapshot
+                ? {
+                    cpuCores: item.snapshot.cpuCores,
+                    load1: item.snapshot.load1,
+                    memUsagePercent: item.snapshot.memUsagePercent,
+                    diskUsagePercent: item.snapshot.diskUsagePercent,
+                  }
+                : null,
+              probedAt: item.probedAt,
+              probeError: item.probeError,
+            })),
+        )
+      : Promise.resolve({
+          available: false,
+          reason: '远程主机仅平台侧可见',
+          data: null,
+        }),
   ]);
   return {
-    host, docker, services, ssl, firewall, nginx, terminals, ports, hosts,
+    host,
+    docker,
+    services,
+    ssl,
+    firewall,
+    nginx,
+    terminals,
+    ports,
+    hosts,
     generatedAt: formatDateTime(new Date()),
   };
 }

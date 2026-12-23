@@ -16,7 +16,14 @@ import {
   Typography,
 } from '@douyinfe/semi-ui';
 import { Folder, ChevronLeft, ChevronRight, MoreHorizontal } from 'lucide-react';
-import type { FileStorageConfig, FileVisibility, FolderEntry, ManagedFile, StorageBrowseFile, StorageBrowseMode } from '@zenith/shared/platform';
+import type {
+  FileStorageConfig,
+  FileVisibility,
+  FolderEntry,
+  ManagedFile,
+  StorageBrowseFile,
+  StorageBrowseMode,
+} from '@zenith/shared/platform';
 import { FILE_VISIBILITY_OPTIONS, STORAGE_BROWSE_MODE_OPTIONS, fileContract } from '@zenith/shared/platform';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { formatBytes } from '@zenith/shared/core';
@@ -79,7 +86,7 @@ function StorageObjectCard({
   onRemove,
 }: Readonly<StorageObjectCardProps>) {
   const [ctxPos, setCtxPos] = useState<{ x: number; y: number } | null>(null);
-  const ext = entry.name.includes('.') ? entry.name.split('.').pop()?.toUpperCase() ?? '' : '';
+  const ext = entry.name.includes('.') ? (entry.name.split('.').pop()?.toUpperCase() ?? '') : '';
   const previewable = canPreviewFile(null, entry.name);
   const runAndClose = (action: () => void) => {
     setCtxPos(null);
@@ -113,7 +120,9 @@ function StorageObjectCard({
           </Tooltip>
         </button>
         <div className="storage-browser__object-card-footer">
-          <span className="storage-browser__object-card-meta">{entry.size === null ? '—' : formatBytes(entry.size)}</span>
+          <span className="storage-browser__object-card-meta">
+            {entry.size === null ? '—' : formatBytes(entry.size)}
+          </span>
           <button
             type="button"
             className="storage-browser__object-card-more"
@@ -133,7 +142,7 @@ function StorageObjectCard({
           point={ctxPos}
           contextKey={entry.key}
           onClose={() => setCtxPos(null)}
-          render={(
+          render={
             <Dropdown.Menu>
               {previewable && <Dropdown.Item onClick={() => runAndClose(onPreview)}>预览</Dropdown.Item>}
               <Dropdown.Item onClick={() => runAndClose(onDownload)}>下载</Dropdown.Item>
@@ -141,11 +150,13 @@ function StorageObjectCard({
               {canRemove && (
                 <>
                   <Dropdown.Divider />
-                  <Dropdown.Item type="danger" onClick={() => runAndClose(onRemove)}>删除</Dropdown.Item>
+                  <Dropdown.Item type="danger" onClick={() => runAndClose(onRemove)}>
+                    删除
+                  </Dropdown.Item>
                 </>
               )}
             </Dropdown.Menu>
-          )}
+          }
         />
       )}
     </>
@@ -175,19 +186,29 @@ export default function StorageFileBrowser({ config, onClose }: Readonly<Storage
   const browseQuery = useStorageBrowse(config?.id, currentPath, mode, cursor, PAGE_SIZE, !!config, !canBrowseStorage);
   const browseData = browseQuery.data ?? null;
   const loading = browseQuery.isFetching;
-  const items: BrowserRow[] = useMemo(() => [
-    ...(browseData?.folders ?? []).map((folder) => ({ kind: 'folder' as const, key: `folder:${folder.path}`, folder })),
-    ...(browseData?.files ?? []).map((entry) => ({ kind: 'file' as const, key: `file:${entry.key}`, entry })),
-  ], [browseData]);
+  const items: BrowserRow[] = useMemo(
+    () => [
+      ...(browseData?.folders ?? []).map((folder) => ({
+        kind: 'folder' as const,
+        key: `folder:${folder.path}`,
+        folder,
+      })),
+      ...(browseData?.files ?? []).map((entry) => ({ kind: 'file' as const, key: `file:${entry.key}`, entry })),
+    ],
+    [browseData],
+  );
   const registeredFiles = useMemo(
     () => (browseData?.files ?? []).map((entry) => entry.file).filter((file): file is ManagedFile => file !== null),
     [browseData],
   );
-  const registeredEntryByFileId = useMemo(() => { const map = new Map<string, StorageBrowseFile>(); for (const entry of browseData?.files ?? []) { if (entry.file) map.set(entry.file.id, entry); } return map; }, [browseData]);
-  const unregisteredFiles = useMemo(
-    () => (browseData?.files ?? []).filter((entry) => !entry.registered),
-    [browseData],
-  );
+  const registeredEntryByFileId = useMemo(() => {
+    const map = new Map<string, StorageBrowseFile>();
+    for (const entry of browseData?.files ?? []) {
+      if (entry.file) map.set(entry.file.id, entry);
+    }
+    return map;
+  }, [browseData]);
+  const unregisteredFiles = useMemo(() => (browseData?.files ?? []).filter((entry) => !entry.registered), [browseData]);
   const preview = useFilePreview(() => registeredFiles);
   const deleteMutation = useDeleteFiles();
   const detailQuery = useFileDetail(detailFile?.id, !!detailFile);
@@ -282,9 +303,13 @@ export default function StorageFileBrowser({ config, onClose }: Readonly<Storage
     const entry = registeredEntryByFileId.get(file.id);
     if (config && entry?.file?.visibility === 'restricted') {
       try {
-        const access = await api(fileContract.storageObjectAccessUrl, {
-          query: { storageConfigId: config.id, key: entry.key, purpose: 'preview', proxy: true },
-        }, { silent: true });
+        const access = await api(
+          fileContract.storageObjectAccessUrl,
+          {
+            query: { storageConfigId: config.id, key: entry.key, purpose: 'preview', proxy: true },
+          },
+          { silent: true },
+        );
         await copyTextWithToast(getFileFullUrl(access.url), { success: '链接已复制', error: '复制失败，请手动复制' });
       } catch (error) {
         Toast.error(error instanceof Error ? error.message : '获取文件访问地址失败');
@@ -297,10 +322,14 @@ export default function StorageFileBrowser({ config, onClose }: Readonly<Storage
   const openObject = async (entry: StorageBrowseFile, purpose: 'preview' | 'download' = 'preview') => {
     if (!config) return;
     try {
-      const access = await api(fileContract.storageObjectAccessUrl, {
-        // 预览要 fetch 后转 blob、下载要避免新标签页，二者都走同源服务端代理
-        query: { storageConfigId: config.id, key: entry.key, purpose, proxy: true },
-      }, { silent: true });
+      const access = await api(
+        fileContract.storageObjectAccessUrl,
+        {
+          // 预览要 fetch 后转 blob、下载要避免新标签页，二者都走同源服务端代理
+          query: { storageConfigId: config.id, key: entry.key, purpose, proxy: true },
+        },
+        { silent: true },
+      );
       if (purpose === 'preview') {
         await preview.handlePreview({
           id: `storage:${entry.key}`,
@@ -320,8 +349,12 @@ export default function StorageFileBrowser({ config, onClose }: Readonly<Storage
   };
 
   // 已收录的受控文件不能经通用内容接口读取，统一改走存储对象代理预览/下载
-  const openEntryPreview = (entry: StorageBrowseFile) => (entry.file && entry.file.visibility !== 'restricted' ? preview.handlePreview(entry.file) : openObject(entry));
-  const openEntryDownload = (entry: StorageBrowseFile) => (entry.file && entry.file.visibility !== 'restricted' ? preview.handleDownload(entry.file) : openObject(entry, 'download'));
+  const openEntryPreview = (entry: StorageBrowseFile) =>
+    entry.file && entry.file.visibility !== 'restricted' ? preview.handlePreview(entry.file) : openObject(entry);
+  const openEntryDownload = (entry: StorageBrowseFile) =>
+    entry.file && entry.file.visibility !== 'restricted'
+      ? preview.handleDownload(entry.file)
+      : openObject(entry, 'download');
 
   const openRegister = (targets: StorageBrowseFile[]) => {
     setRegisterVisibility('public');
@@ -335,7 +368,12 @@ export default function StorageFileBrowser({ config, onClose }: Readonly<Storage
     try {
       if (keys.length === 1) {
         await registerMutation.mutateAsync({
-          body: { storageConfigId: config.id, key: keys[0], visibility: registerVisibility, computeHash: registerComputeHash },
+          body: {
+            storageConfigId: config.id,
+            key: keys[0],
+            visibility: registerVisibility,
+            computeHash: registerComputeHash,
+          },
         });
       } else {
         const result = await registerBatchMutation.mutateAsync({
@@ -352,13 +390,16 @@ export default function StorageFileBrowser({ config, onClose }: Readonly<Storage
 
   const confirmRemove = async (entry: StorageBrowseFile) => {
     if (!config) return;
-    if (!(await confirmDangerAsync({
-      title: entry.registered ? '删除已收录文件？' : '删除存储文件？',
-      content: entry.registered
-        ? `将删除已收录文件记录与存储对象 ${entry.key}，该操作不可恢复。`
-        : `将永久删除 ${entry.key}，该操作不可恢复。`,
-      okText: '确认删除',
-    }))) return;
+    if (
+      !(await confirmDangerAsync({
+        title: entry.registered ? '删除已收录文件？' : '删除存储文件？',
+        content: entry.registered
+          ? `将删除已收录文件记录与存储对象 ${entry.key}，该操作不可恢复。`
+          : `将永久删除 ${entry.key}，该操作不可恢复。`,
+        okText: '确认删除',
+      }))
+    )
+      return;
     try {
       await removeMutation.mutateAsync({ body: { storageConfigId: config.id, key: entry.key } });
       Toast.success('文件已删除');
@@ -384,16 +425,10 @@ export default function StorageFileBrowser({ config, onClose }: Readonly<Storage
         }
         const entry = row.entry;
         const file = entry.file;
-        const previewable = file
-          ? canPreviewFile(file.mimeType, file.originalName)
-          : canPreviewFile(null, entry.name);
+        const previewable = file ? canPreviewFile(file.mimeType, file.originalName) : canPreviewFile(null, entry.name);
         const openPreview = () => void openEntryPreview(entry);
         return (
-          <FileNameCell
-            name={entry.name}
-            mimeType={file?.mimeType}
-            onClick={previewable ? openPreview : undefined}
-          />
+          <FileNameCell name={entry.name} mimeType={file?.mimeType} onClick={previewable ? openPreview : undefined} />
         );
       },
     },
@@ -404,7 +439,11 @@ export default function StorageFileBrowser({ config, onClose }: Readonly<Storage
       align: 'right' as const,
       render: (_: unknown, row: BrowserRow) => {
         if (row.kind === 'folder') return <span className="table-cell-placeholder">—</span>;
-        return row.entry.size === null ? <span className="table-cell-placeholder">—</span> : formatBytes(row.entry.size);
+        return row.entry.size === null ? (
+          <span className="table-cell-placeholder">—</span>
+        ) : (
+          formatBytes(row.entry.size)
+        );
       },
     },
     {
@@ -423,7 +462,11 @@ export default function StorageFileBrowser({ config, onClose }: Readonly<Storage
       align: 'center' as const,
       render: (_: unknown, row: BrowserRow) => {
         if (row.kind === 'folder') return <span className="table-cell-placeholder">—</span>;
-        return <Tag size="small" color={row.entry.registered ? 'green' : 'grey'}>{row.entry.registered ? '已收录' : '未收录'}</Tag>;
+        return (
+          <Tag size="small" color={row.entry.registered ? 'green' : 'grey'}>
+            {row.entry.registered ? '已收录' : '未收录'}
+          </Tag>
+        );
       },
     },
     createOperationColumn<BrowserRow>({
@@ -437,13 +480,20 @@ export default function StorageFileBrowser({ config, onClose }: Readonly<Storage
         if (entry.file) {
           const actions = buildManagedFileActions(entry.file, {
             preview,
-            onDetail: (file) => { void handleOpenDetail(file); },
+            onDetail: (file) => {
+              void handleOpenDetail(file);
+            },
             onCopyUrl: handleCopyUrl,
             onDelete: handleDelete,
             canDelete: hasPermission('system:file:delete') && !entry.canDelete,
           });
           if (entry.canDelete && hasPermission('system:file:delete')) {
-            actions.push({ key: 'remove-registered', label: '删除', danger: true, onClick: () => void confirmRemove(entry) });
+            actions.push({
+              key: 'remove-registered',
+              label: '删除',
+              danger: true,
+              onClick: () => void confirmRemove(entry),
+            });
           }
           if (entry.file.visibility === 'restricted') {
             return actions.map((action) => {
@@ -459,7 +509,13 @@ export default function StorageFileBrowser({ config, onClose }: Readonly<Storage
           { key: 'preview', label: '预览', disabled: !previewable, onClick: () => void openObject(entry) },
           { key: 'download', label: '下载', onClick: () => void openObject(entry, 'download') },
           { key: 'register', label: '收录', hidden: !canRegister, onClick: () => openRegister([entry]) },
-          { key: 'remove', label: '删除', danger: true, hidden: !canRemoveUnregistered, onClick: () => void confirmRemove(entry) },
+          {
+            key: 'remove',
+            label: '删除',
+            danger: true,
+            hidden: !canRemoveUnregistered,
+            onClick: () => void confirmRemove(entry),
+          },
         ];
       },
     }),
@@ -470,9 +526,12 @@ export default function StorageFileBrowser({ config, onClose }: Readonly<Storage
   const fileCount = browseData?.files.length ?? 0;
   const currentPage = cursorIndex + 1;
   const modeOptions = STORAGE_BROWSE_MODE_OPTIONS.filter((option) => canBrowseStorage || option.value === 'registered');
-  const emptyText = mode === 'registered'
-    ? '当前目录没有已收录文件'
-    : mode === 'unregistered' ? '当前目录没有未收录文件' : '当前目录没有文件';
+  const emptyText =
+    mode === 'registered'
+      ? '当前目录没有已收录文件'
+      : mode === 'unregistered'
+        ? '当前目录没有未收录文件'
+        : '当前目录没有文件';
 
   return (
     <>
@@ -486,13 +545,34 @@ export default function StorageFileBrowser({ config, onClose }: Readonly<Storage
       >
         <div className="storage-browser__toolbar">
           <Space spacing={4} style={{ flexShrink: 0 }}>
-            <Button size="small" theme="borderless" type="tertiary" icon={<ChevronLeft size={15} />} disabled={historyIndex === 0} onClick={goBack} aria-label="后退" title="后退" />
-            <Button size="small" theme="borderless" type="tertiary" icon={<ChevronRight size={15} />} disabled={historyIndex >= historyStack.length - 1} onClick={goForward} aria-label="前进" title="前进" />
+            <Button
+              size="small"
+              theme="borderless"
+              type="tertiary"
+              icon={<ChevronLeft size={15} />}
+              disabled={historyIndex === 0}
+              onClick={goBack}
+              aria-label="后退"
+              title="后退"
+            />
+            <Button
+              size="small"
+              theme="borderless"
+              type="tertiary"
+              icon={<ChevronRight size={15} />}
+              disabled={historyIndex >= historyStack.length - 1}
+              onClick={goForward}
+              aria-label="前进"
+              title="前进"
+            />
           </Space>
           <Breadcrumb className="storage-browser__breadcrumb">
             <Breadcrumb.Item
               onClick={() => navigateToPath('')}
-              style={{ cursor: currentPath ? 'pointer' : 'default', color: currentPath ? 'var(--semi-color-primary)' : undefined }}
+              style={{
+                cursor: currentPath ? 'pointer' : 'default',
+                color: currentPath ? 'var(--semi-color-primary)' : undefined,
+              }}
             >
               根目录
             </Breadcrumb.Item>
@@ -503,7 +583,10 @@ export default function StorageFileBrowser({ config, onClose }: Readonly<Storage
                 <Breadcrumb.Item
                   key={segmentPath}
                   onClick={isLast ? undefined : () => navigateToPath(segmentPath)}
-                  style={{ cursor: isLast ? 'default' : 'pointer', color: isLast ? undefined : 'var(--semi-color-primary)' }}
+                  style={{
+                    cursor: isLast ? 'default' : 'pointer',
+                    color: isLast ? undefined : 'var(--semi-color-primary)',
+                  }}
                 >
                   {segment}
                 </Breadcrumb.Item>
@@ -534,11 +617,17 @@ export default function StorageFileBrowser({ config, onClose }: Readonly<Storage
             {browseQuery.isError && !loading && (
               <div className="storage-browser__empty">
                 <Space vertical align="center">
-                  <Text type="danger">{browseQuery.error instanceof Error ? browseQuery.error.message : '读取存储文件失败'}</Text>
+                  <Text type="danger">
+                    {browseQuery.error instanceof Error ? browseQuery.error.message : '读取存储文件失败'}
+                  </Text>
                   {canBrowseStorage && mode !== 'registered' && (
-                    <Button size="small" onClick={() => changeMode('registered')}>切换到已收录文件</Button>
+                    <Button size="small" onClick={() => changeMode('registered')}>
+                      切换到已收录文件
+                    </Button>
                   )}
-                  <Button size="small" onClick={() => void browseQuery.refetch()}>重试</Button>
+                  <Button size="small" onClick={() => void browseQuery.refetch()}>
+                    重试
+                  </Button>
                 </Space>
               </div>
             )}
@@ -558,16 +647,21 @@ export default function StorageFileBrowser({ config, onClose }: Readonly<Storage
                 refreshLoading={loading}
                 size="small"
                 pagination={false}
-                onRow={(row) => row?.kind === 'folder'
-                  ? {
-                      // 文件名 / 操作列按钮自己处理导航；行点击只兜底空白区域，避免一次点击写入两条历史
-                      onClick: (event) => {
-                        if ((event.target as HTMLElement).closest('button, a, input, select, textarea, [role="button"]')) return;
-                        navigateToFolder(row.folder);
-                      },
-                      style: { cursor: 'pointer' },
-                    }
-                  : {}}
+                onRow={(row) =>
+                  row?.kind === 'folder'
+                    ? {
+                        // 文件名 / 操作列按钮自己处理导航；行点击只兜底空白区域，避免一次点击写入两条历史
+                        onClick: (event) => {
+                          if (
+                            (event.target as HTMLElement).closest('button, a, input, select, textarea, [role="button"]')
+                          )
+                            return;
+                          navigateToFolder(row.folder);
+                        },
+                        style: { cursor: 'pointer' },
+                      }
+                    : {}
+                }
               />
             )}
 
@@ -578,7 +672,12 @@ export default function StorageFileBrowser({ config, onClose }: Readonly<Storage
                     <div className="storage-browser__grid-section-label">文件夹</div>
                     <div className="storage-browser__folder-grid">
                       {(browseData?.folders ?? []).map((folder) => (
-                        <button key={folder.path} type="button" className="storage-browser__folder-card" onClick={() => navigateToFolder(folder)}>
+                        <button
+                          key={folder.path}
+                          type="button"
+                          className="storage-browser__folder-card"
+                          onClick={() => navigateToFolder(folder)}
+                        >
                           <Folder size={32} className="storage-browser__folder-card-icon" />
                           <Tooltip content={folder.name} position="top">
                             <span className="storage-browser__folder-card-name">{folder.name}</span>
@@ -596,7 +695,29 @@ export default function StorageFileBrowser({ config, onClose }: Readonly<Storage
                       {registeredFiles.map((file) => {
                         const entry = registeredEntryByFileId.get(file.id);
                         return (
-                          <FileGridCard key={file.id} file={file} selected={false} canSelect={false} onSelect={() => {}} onPreview={() => { if (entry) void openEntryPreview(entry); else void preview.handlePreview(file); }} onDownload={() => { if (entry) void openEntryDownload(entry); else void preview.handleDownload(file); }} onDelete={handleDelete} onDetail={handleOpenDetail} onCopyUrl={handleCopyUrl} canDelete={hasPermission('system:file:delete')} previewLoading={preview.previewLoadingId === file.id || (!!entry && preview.previewLoadingId === `storage:${entry.key}`)} />
+                          <FileGridCard
+                            key={file.id}
+                            file={file}
+                            selected={false}
+                            canSelect={false}
+                            onSelect={() => {}}
+                            onPreview={() => {
+                              if (entry) void openEntryPreview(entry);
+                              else void preview.handlePreview(file);
+                            }}
+                            onDownload={() => {
+                              if (entry) void openEntryDownload(entry);
+                              else void preview.handleDownload(file);
+                            }}
+                            onDelete={handleDelete}
+                            onDetail={handleOpenDetail}
+                            onCopyUrl={handleCopyUrl}
+                            canDelete={hasPermission('system:file:delete')}
+                            previewLoading={
+                              preview.previewLoadingId === file.id ||
+                              (!!entry && preview.previewLoadingId === `storage:${entry.key}`)
+                            }
+                          />
                         );
                       })}
                     </div>
@@ -630,19 +751,28 @@ export default function StorageFileBrowser({ config, onClose }: Readonly<Storage
         <div className="storage-browser__footer">
           <Text type="secondary" size="small">
             {folderCount} 个文件夹 · {fileCount} 个文件
-            {mode !== 'registered' && ` · 已收录 ${fileCount - unregisteredFiles.length} · 未收录 ${unregisteredFiles.length}`}
+            {mode !== 'registered' &&
+              ` · 已收录 ${fileCount - unregisteredFiles.length} · 未收录 ${unregisteredFiles.length}`}
             {browseQuery.isError && ' · 读取失败'}
           </Text>
           <Space spacing={8}>
-            <Button size="small" disabled={cursorIndex === 0 || loading} onClick={goPrevPage}>上一页</Button>
-            <Text type="secondary" size="small">第 {currentPage} 页</Text>
-            <Button size="small" disabled={!browseData?.hasMore || loading} onClick={goNextPage}>下一页</Button>
+            <Button size="small" disabled={cursorIndex === 0 || loading} onClick={goPrevPage}>
+              上一页
+            </Button>
+            <Text type="secondary" size="small">
+              第 {currentPage} 页
+            </Text>
+            <Button size="small" disabled={!browseData?.hasMore || loading} onClick={goNextPage}>
+              下一页
+            </Button>
           </Space>
         </div>
       </SideSheet>
 
       <Modal
-        title={registerTargets && registerTargets.length > 1 ? `收录 ${registerTargets.length} 个文件` : '收录到文件列表'}
+        title={
+          registerTargets && registerTargets.length > 1 ? `收录 ${registerTargets.length} 个文件` : '收录到文件列表'
+        }
         visible={!!registerTargets}
         onCancel={() => setRegisterTargets(null)}
         onOk={() => void submitRegister()}
@@ -657,8 +787,14 @@ export default function StorageFileBrowser({ config, onClose }: Readonly<Storage
           </Typography.Paragraph>
           <Form.Slot labelPosition="left" label={{ text: '文件 Key', width: 80 }}>
             <div className="storage-browser__register-keys">
-              {(registerTargets ?? []).slice(0, 5).map((target) => <div key={target.key}>{target.key}</div>)}
-              {(registerTargets?.length ?? 0) > 5 && <Text type="tertiary" size="small">等 {registerTargets!.length} 个文件</Text>}
+              {(registerTargets ?? []).slice(0, 5).map((target) => (
+                <div key={target.key}>{target.key}</div>
+              ))}
+              {(registerTargets?.length ?? 0) > 5 && (
+                <Text type="tertiary" size="small">
+                  等 {registerTargets!.length} 个文件
+                </Text>
+              )}
             </div>
           </Form.Slot>
           <Form.Slot labelPosition="left" label={{ text: '可见性', width: 80 }}>
@@ -675,7 +811,10 @@ export default function StorageFileBrowser({ config, onClose }: Readonly<Storage
             </Typography.Paragraph>
           </Form.Slot>
           <Form.Slot noLabel style={{ paddingInlineStart: 80 }}>
-            <Checkbox checked={registerComputeHash} onChange={(event) => setRegisterComputeHash(Boolean(event.target.checked))}>
+            <Checkbox
+              checked={registerComputeHash}
+              onChange={(event) => setRegisterComputeHash(Boolean(event.target.checked))}
+            >
               计算 SHA-256（大文件会增加收录耗时）
             </Checkbox>
           </Form.Slot>

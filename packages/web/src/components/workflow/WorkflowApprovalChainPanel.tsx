@@ -17,7 +17,11 @@ import { WORKFLOW_APPROVE_METHOD_LABELS as METHOD_LABEL, WORKFLOW_PATH_STATUS_LA
 import type { WorkflowApproverPreviewNode } from '@zenith/shared/workflow';
 import { UserAvatar } from '@/components/UserAvatar';
 import { timelineDot } from '@/components/workflow/timeline-dot';
-import { branchChainText, groupUnknownBranches, type PreviewBranchGroup } from '@/components/workflow/approval-chain-groups';
+import {
+  branchChainText,
+  groupUnknownBranches,
+  type PreviewBranchGroup,
+} from '@/components/workflow/approval-chain-groups';
 import { useWorkflowApprovalPreview } from '@/hooks/queries/workflow-shared';
 
 export type SelectedInitiatorApprovers = Record<string, number[]>;
@@ -35,12 +39,12 @@ const EMPTY_NODES: WorkflowApproverPreviewNode[] = [];
 
 /** 预测态各节点类型的圆点图标/颜色 + 状态标签（运行前，统一显示"待…"） */
 const NODE_META: Record<string, { icon: LucideIcon; color: string; status: string; statusColor: TagColor }> = {
-  approve:    { icon: Clock, color: 'var(--semi-color-primary)', status: '待审批', statusColor: 'blue' },
-  handler:    { icon: Clock, color: 'var(--semi-color-primary)', status: '待办理', statusColor: 'blue' },
-  ccNode:     { icon: Mail,  color: 'var(--semi-color-warning)', status: '抄送',   statusColor: 'orange' },
+  approve: { icon: Clock, color: 'var(--semi-color-primary)', status: '待审批', statusColor: 'blue' },
+  handler: { icon: Clock, color: 'var(--semi-color-primary)', status: '待办理', statusColor: 'blue' },
+  ccNode: { icon: Mail, color: 'var(--semi-color-warning)', status: '抄送', statusColor: 'orange' },
   subProcess: { icon: Clock, color: 'var(--semi-color-primary)', status: '子流程', statusColor: 'purple' },
-  delay:      { icon: Clock, color: 'var(--semi-color-warning)', status: '延时',   statusColor: 'orange' },
-  trigger:    { icon: Clock, color: 'var(--semi-color-warning)', status: '等待',   statusColor: 'orange' },
+  delay: { icon: Clock, color: 'var(--semi-color-warning)', status: '延时', statusColor: 'orange' },
+  trigger: { icon: Clock, color: 'var(--semi-color-warning)', status: '等待', statusColor: 'orange' },
 };
 
 function normalizeSelectedIds(value: unknown): number[] {
@@ -118,9 +122,15 @@ export default function WorkflowApprovalChainPanel({
 }: Readonly<Props>) {
   const previewQuery = useWorkflowApprovalPreview(definitionId, reloadKey, getFormData, previewEnabled);
   if (!definitionId) return null;
-  return <WorkflowApprovalChain {...props} nodes={previewQuery.data ?? EMPTY_NODES}
-    loading={previewQuery.isLoading} error={previewQuery.error?.message ?? false}
-    onRetry={() => void previewQuery.refetch()} />;
+  return (
+    <WorkflowApprovalChain
+      {...props}
+      nodes={previewQuery.data ?? EMPTY_NODES}
+      loading={previewQuery.isLoading}
+      error={previewQuery.error?.message ?? false}
+      onRetry={() => void previewQuery.refetch()}
+    />
+  );
 }
 
 /** 纯展示：普通发起页与业务域预览共用，各自的权限与取数由调用方负责。 */
@@ -134,23 +144,26 @@ export function WorkflowApprovalChain({
   onChange,
   onNodesChange,
   highlightMissing = false,
-}: Readonly<Omit<Props, 'definitionId' | 'getFormData' | 'reloadKey'> & {
-  nodes: WorkflowApproverPreviewNode[];
-  loading?: boolean;
-  error?: boolean | string;
-  onRetry?: () => void;
-}>) {
+}: Readonly<
+  Omit<Props, 'definitionId' | 'getFormData' | 'reloadKey'> & {
+    nodes: WorkflowApproverPreviewNode[];
+    loading?: boolean;
+    error?: boolean | string;
+    onRetry?: () => void;
+  }
+>) {
   const [showAllBranches, setShowAllBranches] = useState(false);
   const nodeLabelId = useId();
   const selectNodes = useMemo<InitiatorApproverSelectNode[]>(
-    () => nodes
-      .filter((node) => node.status !== 'excluded' && node.selectionRequired)
-      .map((node) => ({
-        nodeKey: node.nodeKey,
-        nodeName: node.nodeName,
-        selectableApprovers: node.selectableApprovers ?? [],
-        selectionRequired: node.selectionRequired ?? false,
-      })),
+    () =>
+      nodes
+        .filter((node) => node.status !== 'excluded' && node.selectionRequired)
+        .map((node) => ({
+          nodeKey: node.nodeKey,
+          nodeName: node.nodeName,
+          selectableApprovers: node.selectableApprovers ?? [],
+          selectionRequired: node.selectionRequired ?? false,
+        })),
     [nodes],
   );
 
@@ -173,31 +186,42 @@ export function WorkflowApprovalChain({
   const reasonOwners = collapseRepeatedReasons(renderedNodes);
 
   // 链路摘要：审批步数 + 去重审批人数（自选节点单列标注）；条件分支按可能步数区间展示
-  const approvalNodes = renderedNodes.filter((n) => !n.automaticAction && (n.nodeType === 'approve' || n.nodeType === 'handler'));
+  const approvalNodes = renderedNodes.filter(
+    (n) => !n.automaticAction && (n.nodeType === 'approve' || n.nodeType === 'handler'),
+  );
   const approverIdSet = new Set<number>();
   approvalNodes.forEach((n) => n.approvers.forEach((a) => approverIdSet.add(a.id)));
-  const hasSelectNode = approvalNodes.some((n) => n.selectionRequired || n.requiresApproverSelection)
-    || (grouped?.groups.some((group) => group.rows.some((row) => row.nodes.some((n) => n.selectionRequired || n.requiresApproverSelection))) ?? false);
+  const hasSelectNode =
+    approvalNodes.some((n) => n.selectionRequired || n.requiresApproverSelection) ||
+    (grouped?.groups.some((group) =>
+      group.rows.some((row) => row.nodes.some((n) => n.selectionRequired || n.requiresApproverSelection)),
+    ) ??
+      false);
   const groupMinSteps = grouped?.groups.reduce((sum, group) => sum + group.minHumanSteps, 0) ?? 0;
   const groupMaxSteps = grouped?.groups.reduce((sum, group) => sum + group.maxHumanSteps, 0) ?? 0;
   // 只统计已确定路径上的等待；条件分支内的等待用分支行标注（“等待子流程”），不在摘要里断言
   const waitCount = renderedNodes.filter((n) => n.blocking).length;
   const unknownStepCount = approvalNodes.filter((n) => n.status === 'unknown').length;
-  const summaryText = grouped && grouped.groups.length > 0
-    ? [
-      `预计 ${approvalNodes.length + groupMinSteps}–${approvalNodes.length + groupMaxSteps} 步`,
-      `${grouped.groups.length} 处条件分支待确认`,
-      waitCount > 0 ? `含 ${waitCount} 步等待` : null,
-      approverIdSet.size > 0 ? `约 ${approverIdSet.size} 人审批` : null,
-      hasSelectNode ? '含自选' : null,
-    ].filter(Boolean).join(' · ')
-    : [
-      `${unknownStepCount ? '预计' : '共'} ${approvalNodes.length} 步`,
-      unknownStepCount ? `${unknownStepCount} 步待条件确认` : null,
-      waitCount > 0 ? `含 ${waitCount} 步等待` : null,
-      approverIdSet.size > 0 ? `约 ${approverIdSet.size} 人审批` : null,
-      hasSelectNode ? '含自选' : null,
-    ].filter(Boolean).join(' · ');
+  const summaryText =
+    grouped && grouped.groups.length > 0
+      ? [
+          `预计 ${approvalNodes.length + groupMinSteps}–${approvalNodes.length + groupMaxSteps} 步`,
+          `${grouped.groups.length} 处条件分支待确认`,
+          waitCount > 0 ? `含 ${waitCount} 步等待` : null,
+          approverIdSet.size > 0 ? `约 ${approverIdSet.size} 人审批` : null,
+          hasSelectNode ? '含自选' : null,
+        ]
+          .filter(Boolean)
+          .join(' · ')
+      : [
+          `${unknownStepCount ? '预计' : '共'} ${approvalNodes.length} 步`,
+          unknownStepCount ? `${unknownStepCount} 步待条件确认` : null,
+          waitCount > 0 ? `含 ${waitCount} 步等待` : null,
+          approverIdSet.size > 0 ? `约 ${approverIdSet.size} 人审批` : null,
+          hasSelectNode ? '含自选' : null,
+        ]
+          .filter(Boolean)
+          .join(' · ');
 
   const handleSelect = (nodeKey: string, next: unknown) => {
     const ids = normalizeSelectedIds(next);
@@ -205,7 +229,13 @@ export function WorkflowApprovalChain({
   };
 
   type TimelineEntry =
-    | { kind: 'node'; node: WorkflowApproverPreviewNode; index: number; collapseGroup?: PreviewBranchGroup; inExpandedGroup?: boolean }
+    | {
+        kind: 'node';
+        node: WorkflowApproverPreviewNode;
+        index: number;
+        collapseGroup?: PreviewBranchGroup;
+        inExpandedGroup?: boolean;
+      }
     | { kind: 'group'; group: PreviewBranchGroup }
     | { kind: 'groupHeader'; group: PreviewBranchGroup };
   const collapseByLastIndex = new Map(
@@ -269,11 +299,14 @@ export function WorkflowApprovalChain({
             size="small"
             style={{
               width: '100%',
-              ...(missing ? { boxShadow: '0 0 0 1px var(--semi-color-danger)', borderRadius: 'var(--semi-border-radius-medium)' } : null),
+              ...(missing
+                ? { boxShadow: '0 0 0 1px var(--semi-color-danger)', borderRadius: 'var(--semi-border-radius-medium)' }
+                : null),
             }}
             placeholder={n.status === 'unknown' ? '请预选审批人' : '请选择审批人'}
             emptyContent="暂无可选审批人"
-            maxTagCount={2} showRestTagsPopover
+            maxTagCount={2}
+            showRestTagsPopover
             optionList={(n.selectableApprovers ?? []).map((u) => ({ value: u.id, label: u.name }))}
             value={selected}
             onChange={(v) => handleSelect(n.nodeKey, v)}
@@ -287,7 +320,11 @@ export function WorkflowApprovalChain({
       );
     }
     if (n.nodeType === 'subProcess') {
-      return <Typography.Text size="small" type="tertiary">子流程</Typography.Text>;
+      return (
+        <Typography.Text size="small" type="tertiary">
+          子流程
+        </Typography.Text>
+      );
     }
     if (n.approvers.length > 0) {
       return (
@@ -295,7 +332,9 @@ export function WorkflowApprovalChain({
           {n.approvers.map((a) => (
             <Space key={a.id} spacing={4}>
               <UserAvatar name={a.name} semiSize="extra-extra-small" size={20} />
-              <Typography.Text size="small" type="tertiary">{a.name}</Typography.Text>
+              <Typography.Text size="small" type="tertiary">
+                {a.name}
+              </Typography.Text>
             </Space>
           ))}
         </div>
@@ -303,7 +342,12 @@ export function WorkflowApprovalChain({
     }
     return (
       <Typography.Text size="small" type="warning">
-        {n.approverReason ?? (n.approverState === 'empty' ? '无人可派，将按空审批人策略处理' : n.approverState === 'unknown' ? '节点到达时确定' : '—')}
+        {n.approverReason ??
+          (n.approverState === 'empty'
+            ? '无人可派，将按空审批人策略处理'
+            : n.approverState === 'unknown'
+              ? '节点到达时确定'
+              : '—')}
       </Typography.Text>
     );
   };
@@ -311,21 +355,29 @@ export function WorkflowApprovalChain({
   return (
     <div>
       {loading && nodes.length === 0 ? (
-        <div style={{ textAlign: 'center', padding: 24 }}><Spin /></div>
+        <div style={{ textAlign: 'center', padding: 24 }}>
+          <Spin />
+        </div>
       ) : error ? (
         <div style={{ textAlign: 'center', padding: 24 }}>
           <Typography.Text type="tertiary" style={{ display: 'block', marginBottom: 8 }}>
             {typeof error === 'string' ? error : '审批链路预测失败'}
           </Typography.Text>
-          <Button size="small" onClick={onRetry}>重试</Button>
+          <Button size="small" onClick={onRetry}>
+            重试
+          </Button>
         </div>
       ) : structureNodes.length === 0 ? (
         <Empty description="该流程无需审批，提交后自动通过" style={{ padding: 24 }} />
       ) : (
         <>
           {(hasExcludedBranches || hasBranchStructure) && (
-            <Button size="small" theme="borderless" aria-pressed={showAllBranches}
-              onClick={() => setShowAllBranches((current) => !current)}>
+            <Button
+              size="small"
+              theme="borderless"
+              aria-pressed={showAllBranches}
+              onClick={() => setShowAllBranches((current) => !current)}
+            >
               {showAllBranches ? '预计路径' : '全部结构'}
             </Button>
           )}
@@ -335,135 +387,217 @@ export function WorkflowApprovalChain({
             </Typography.Text>
           )}
           {approvalNodes.length > 0 && (
-            <div style={{ marginBottom: 8, fontSize: 12, color: 'var(--semi-color-text-2)' }}>
-              {summaryText}
-            </div>
+            <div style={{ marginBottom: 8, fontSize: 12, color: 'var(--semi-color-text-2)' }}>{summaryText}</div>
           )}
           <Timeline className="wf-approval-timeline" style={{ paddingLeft: 4 }}>
-          {/* 开始：发起申请 */}
-          <Timeline.Item dot={timelineDot(Send, 'var(--semi-color-primary)')}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
-              <Typography.Text strong style={{ fontSize: 13 }}>发起申请</Typography.Text>
-              <Tag color="blue" size="small">发起人</Tag>
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-              <UserAvatar name={initiatorName} semiSize="extra-extra-small" size={20} />
-              <Typography.Text size="small" type="tertiary">{initiatorName}</Typography.Text>
-            </div>
-          </Timeline.Item>
+            {/* 开始：发起申请 */}
+            <Timeline.Item dot={timelineDot(Send, 'var(--semi-color-primary)')}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
+                <Typography.Text strong style={{ fontSize: 13 }}>
+                  发起申请
+                </Typography.Text>
+                <Tag color="blue" size="small">
+                  发起人
+                </Tag>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                <UserAvatar name={initiatorName} semiSize="extra-extra-small" size={20} />
+                <Typography.Text size="small" type="tertiary">
+                  {initiatorName}
+                </Typography.Text>
+              </div>
+            </Timeline.Item>
 
-          {/* 审批节点（提交前预测态）。条件未定的多条互斥分支聚合为一个步骤，展开后回到逐节点视图 */}
-          {timelineEntries.map((entry) => {
-            if (entry.kind === 'groupHeader') {
-              const group = entry.group;
+            {/* 审批节点（提交前预测态）。条件未定的多条互斥分支聚合为一个步骤，展开后回到逐节点视图 */}
+            {timelineEntries.map((entry) => {
+              if (entry.kind === 'groupHeader') {
+                const group = entry.group;
+                return (
+                  <Timeline.Item key={`group-head-${group.gatewayKey}`} dot={timelineDot(GitBranch, '#8b5cf6')}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4, flexWrap: 'wrap' }}>
+                      <Typography.Text strong style={{ fontSize: 13 }}>
+                        {group.gatewayLabel}
+                      </Typography.Text>
+                      <Tag color="violet" size="small">
+                        已展开
+                      </Tag>
+                      <Typography.Text size="small" type="tertiary">
+                        {group.rows.length} 条可能路径
+                      </Typography.Text>
+                    </div>
+                    {group.reason && (
+                      <Typography.Text size="small" type="tertiary" style={{ display: 'block' }}>
+                        {group.reason}
+                      </Typography.Text>
+                    )}
+                  </Timeline.Item>
+                );
+              }
+              if (entry.kind === 'group') {
+                const group = entry.group;
+                return (
+                  <Timeline.Item key={`group-${group.gatewayKey}`} dot={timelineDot(GitBranch, '#8b5cf6')}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4, flexWrap: 'wrap' }}>
+                      <Typography.Text strong style={{ fontSize: 13 }}>
+                        {group.gatewayLabel}
+                      </Typography.Text>
+                      <Tag color="orange" size="small">
+                        待条件确认
+                      </Tag>
+                      <Typography.Text size="small" type="tertiary">
+                        {group.rows.length} 条可能路径
+                      </Typography.Text>
+                    </div>
+                    {group.reason && (
+                      <Typography.Text size="small" type="tertiary" style={{ display: 'block', marginBottom: 4 }}>
+                        {group.reason}
+                      </Typography.Text>
+                    )}
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                      {group.rows.map((row) => (
+                        <div
+                          key={row.branchKey}
+                          style={{
+                            display: 'flex',
+                            alignItems: 'baseline',
+                            gap: 6,
+                            fontSize: 12,
+                            lineHeight: '20px',
+                            minWidth: 0,
+                          }}
+                        >
+                          <span
+                            style={{
+                              flex: '0 0 auto',
+                              color: row.label === '默认' ? 'var(--semi-color-text-2)' : '#8b5cf6',
+                            }}
+                          >
+                            {row.label}
+                          </span>
+                          <span style={{ color: 'var(--semi-color-text-3)' }}>→</span>
+                          <span style={{ color: 'var(--semi-color-text-0)', minWidth: 0 }}>
+                            {branchChainText(row.nodes)}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                    <Button
+                      size="small"
+                      theme="borderless"
+                      style={{ paddingLeft: 0, marginTop: 4 }}
+                      onClick={() => setShowAllBranches(true)}
+                    >
+                      查看完整链路
+                    </Button>
+                  </Timeline.Item>
+                );
+              }
+              const n = entry.node;
+              const meta = NODE_META[n.nodeType] ?? NODE_META.approve;
+              const isExcluded = n.status === 'excluded';
+              const isSelectableNode = !isExcluded && selectable && n.selectionRequired;
+              const dotIcon = isSelectableNode ? UserPlus : meta.icon;
+              const dotColor = isExcluded
+                ? 'var(--semi-color-tertiary)'
+                : isSelectableNode
+                  ? 'var(--semi-color-warning)'
+                  : meta.color;
+              const sameReasonSteps = reasonOwners.get(n.nodeKey);
+              const waitLabel = n.blocking
+                ? n.waitReason === 'delay'
+                  ? '等待延时'
+                  : n.waitReason === 'subprocess'
+                    ? '等待子流程'
+                    : '等待回调'
+                : null;
+              // 汇总分支之后的公共节点：预测原因是某一条分支的（如默认分支）会误导，交给分支汇总项表达
+              const suppressReason =
+                Boolean(entry.inExpandedGroup) ||
+                (n.status === 'unknown' && !n.branchPath?.length && entry.index > firstGroupIndex);
               return (
-                <Timeline.Item key={`group-head-${group.gatewayKey}`} dot={timelineDot(GitBranch, '#8b5cf6')}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4, flexWrap: 'wrap' }}>
-                    <Typography.Text strong style={{ fontSize: 13 }}>{group.gatewayLabel}</Typography.Text>
-                    <Tag color="violet" size="small">已展开</Tag>
-                    <Typography.Text size="small" type="tertiary">{group.rows.length} 条可能路径</Typography.Text>
-                  </div>
-                  {group.reason && (
-                    <Typography.Text size="small" type="tertiary" style={{ display: 'block' }}>
-                      {group.reason}
+                <Timeline.Item key={n.nodeKey} dot={timelineDot(dotIcon, dotColor)}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6, flexWrap: 'wrap' }}>
+                    <Typography.Text
+                      id={`${nodeLabelId}-${n.nodeKey}`}
+                      strong
+                      type={isExcluded ? 'tertiary' : undefined}
+                      style={{ fontSize: 13 }}
+                    >
+                      {n.nodeName}
                     </Typography.Text>
-                  )}
-                </Timeline.Item>
-              );
-            }
-            if (entry.kind === 'group') {
-              const group = entry.group;
-              return (
-                <Timeline.Item key={`group-${group.gatewayKey}`} dot={timelineDot(GitBranch, '#8b5cf6')}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4, flexWrap: 'wrap' }}>
-                    <Typography.Text strong style={{ fontSize: 13 }}>{group.gatewayLabel}</Typography.Text>
-                    <Tag color="orange" size="small">待条件确认</Tag>
-                    <Typography.Text size="small" type="tertiary">{group.rows.length} 条可能路径</Typography.Text>
+                    {isSelectableNode ? (
+                      <Tag color="orange" size="small">
+                        自选审批人{n.selectionRequired ? ' *' : ''}
+                      </Tag>
+                    ) : waitLabel ? (
+                      <Tag color="orange" size="small">
+                        {waitLabel}
+                      </Tag>
+                    ) : (
+                      !isExcluded && (
+                        <Tag color={meta.statusColor} size="small">
+                          {n.automaticAction === 'reject'
+                            ? '自动拒绝'
+                            : n.automaticAction === 'approve'
+                              ? '自动通过'
+                              : meta.status}
+                        </Tag>
+                      )
+                    )}
+                    {!isExcluded && n.requiresApproverSelection && (
+                      <Tag color="violet" size="small">
+                        上一节点选人
+                      </Tag>
+                    )}
+                    {!isExcluded && !n.automaticAction && n.approveMethod && METHOD_LABEL[n.approveMethod] && (
+                      <Tag color="light-blue" size="small">
+                        {METHOD_LABEL[n.approveMethod]}
+                      </Tag>
+                    )}
+                    {n.status && (
+                      <Tag color={isExcluded ? 'grey' : n.status === 'unknown' ? 'orange' : 'blue'} size="small">
+                        {WORKFLOW_PATH_STATUS_LABELS[n.status]}
+                      </Tag>
+                    )}
+                    {n.branchLabel && (
+                      <Tag color="violet" size="small">
+                        {n.branchLabel}
+                      </Tag>
+                    )}
                   </div>
-                  {group.reason && (
+                  {sameReasonSteps != null && !suppressReason && (
                     <Typography.Text size="small" type="tertiary" style={{ display: 'block', marginBottom: 4 }}>
-                      {group.reason}
+                      {n.reason}
+                      {sameReasonSteps > 1 ? `（另有 ${sameReasonSteps - 1} 步同因）` : null}
                     </Typography.Text>
                   )}
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-                    {group.rows.map((row) => (
-                      <div key={row.branchKey} style={{ display: 'flex', alignItems: 'baseline', gap: 6, fontSize: 12, lineHeight: '20px', minWidth: 0 }}>
-                        <span style={{ flex: '0 0 auto', color: row.label === '默认' ? 'var(--semi-color-text-2)' : '#8b5cf6' }}>
-                          {row.label}
-                        </span>
-                        <span style={{ color: 'var(--semi-color-text-3)' }}>→</span>
-                        <span style={{ color: 'var(--semi-color-text-0)', minWidth: 0 }}>{branchChainText(row.nodes)}</span>
-                      </div>
-                    ))}
-                  </div>
-                  <Button size="small" theme="borderless" style={{ paddingLeft: 0, marginTop: 4 }}
-                    onClick={() => setShowAllBranches(true)}>
-                    查看完整链路
-                  </Button>
+                  {renderApprovers(n)}
+                  {!isExcluded && n.approverReason && (isSelectableNode || n.approvers.length > 0) && (
+                    <Typography.Text size="small" type="tertiary" style={{ display: 'block', marginTop: 4 }}>
+                      {n.approverReason}
+                    </Typography.Text>
+                  )}
+                  {entry.collapseGroup && (
+                    <Button
+                      size="small"
+                      theme="borderless"
+                      style={{ paddingLeft: 0, marginTop: 4 }}
+                      onClick={() => setShowAllBranches(false)}
+                    >
+                      收起分支
+                    </Button>
+                  )}
                 </Timeline.Item>
               );
-            }
-            const n = entry.node;
-            const meta = NODE_META[n.nodeType] ?? NODE_META.approve;
-            const isExcluded = n.status === 'excluded';
-            const isSelectableNode = !isExcluded && selectable && n.selectionRequired;
-            const dotIcon = isSelectableNode ? UserPlus : meta.icon;
-            const dotColor = isExcluded ? 'var(--semi-color-tertiary)' : isSelectableNode ? 'var(--semi-color-warning)' : meta.color;
-            const sameReasonSteps = reasonOwners.get(n.nodeKey);
-            const waitLabel = n.blocking
-              ? (n.waitReason === 'delay' ? '等待延时' : n.waitReason === 'subprocess' ? '等待子流程' : '等待回调')
-              : null;
-            // 汇总分支之后的公共节点：预测原因是某一条分支的（如默认分支）会误导，交给分支汇总项表达
-            const suppressReason = Boolean(entry.inExpandedGroup)
-              || (n.status === 'unknown' && !(n.branchPath?.length) && entry.index > firstGroupIndex);
-            return (
-              <Timeline.Item key={n.nodeKey} dot={timelineDot(dotIcon, dotColor)}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6, flexWrap: 'wrap' }}>
-                  <Typography.Text id={`${nodeLabelId}-${n.nodeKey}`} strong type={isExcluded ? 'tertiary' : undefined} style={{ fontSize: 13 }}>{n.nodeName}</Typography.Text>
-                  {isSelectableNode ? (
-                    <Tag color="orange" size="small">
-                      自选审批人{n.selectionRequired ? ' *' : ''}
-                    </Tag>
-                  ) : waitLabel ? (
-                    <Tag color="orange" size="small">{waitLabel}</Tag>
-                  ) : !isExcluded && (
-                    <Tag color={meta.statusColor} size="small">{n.automaticAction === 'reject' ? '自动拒绝' : n.automaticAction === 'approve' ? '自动通过' : meta.status}</Tag>
-                  )}
-                  {!isExcluded && n.requiresApproverSelection && (
-                    <Tag color="violet" size="small">上一节点选人</Tag>
-                  )}
-                  {!isExcluded && !n.automaticAction && n.approveMethod && METHOD_LABEL[n.approveMethod] && (
-                    <Tag color="light-blue" size="small">{METHOD_LABEL[n.approveMethod]}</Tag>
-                  )}
-                  {n.status && (
-                    <Tag color={isExcluded ? 'grey' : n.status === 'unknown' ? 'orange' : 'blue'} size="small">{WORKFLOW_PATH_STATUS_LABELS[n.status]}</Tag>
-                  )}
-                  {n.branchLabel && <Tag color="violet" size="small">{n.branchLabel}</Tag>}
-                </div>
-                {sameReasonSteps != null && !suppressReason && (
-                  <Typography.Text size="small" type="tertiary" style={{ display: 'block', marginBottom: 4 }}>
-                    {n.reason}{sameReasonSteps > 1 ? `（另有 ${sameReasonSteps - 1} 步同因）` : null}
-                  </Typography.Text>
-                )}
-                {renderApprovers(n)}
-                {!isExcluded && n.approverReason && (isSelectableNode || n.approvers.length > 0) && (
-                  <Typography.Text size="small" type="tertiary" style={{ display: 'block', marginTop: 4 }}>{n.approverReason}</Typography.Text>
-                )}
-                {entry.collapseGroup && (
-                  <Button size="small" theme="borderless" style={{ paddingLeft: 0, marginTop: 4 }}
-                    onClick={() => setShowAllBranches(false)}>
-                    收起分支
-                  </Button>
-                )}
-              </Timeline.Item>
-            );
-          })}
+            })}
 
-          {/* 结束：流程结束 */}
-          <Timeline.Item dot={timelineDot(Flag, 'var(--semi-color-tertiary)')}>
-            <Typography.Text strong style={{ fontSize: 13 }}>流程结束</Typography.Text>
-          </Timeline.Item>
-        </Timeline>
+            {/* 结束：流程结束 */}
+            <Timeline.Item dot={timelineDot(Flag, 'var(--semi-color-tertiary)')}>
+              <Typography.Text strong style={{ fontSize: 13 }}>
+                流程结束
+              </Typography.Text>
+            </Timeline.Item>
+          </Timeline>
         </>
       )}
     </div>

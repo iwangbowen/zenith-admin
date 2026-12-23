@@ -28,7 +28,9 @@ export function settingsOverridesSchema(module: SettingsModuleKey): z.ZodType<Se
     const { id: _id, ...metadata } = schema.meta() ?? {};
     return z.strictObject(shape).meta(metadata);
   };
-  const schema = sparse(stripDefaultsDeep(SETTINGS_MODULES[module].schema, { strictObjects: true })) as z.ZodType<SettingsDoc>;
+  const schema = sparse(
+    stripDefaultsDeep(SETTINGS_MODULES[module].schema, { strictObjects: true }),
+  ) as z.ZodType<SettingsDoc>;
   overridesSchemas.set(module, schema);
   return schema;
 }

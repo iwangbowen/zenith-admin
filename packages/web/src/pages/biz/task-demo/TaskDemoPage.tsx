@@ -6,7 +6,18 @@
  * ③ 前端 useMyAsyncTasks 实时展示进度（WS 推送 + 轮询兜底），支持取消 / 断点恢复 / 重新开始。
  */
 import { useMemo, useState, type CSSProperties } from 'react';
-import { Banner, Button, Collapse, InputNumber, Modal, Select, SideSheet, Tag, Toast, Typography } from '@douyinfe/semi-ui';
+import {
+  Banner,
+  Button,
+  Collapse,
+  InputNumber,
+  Modal,
+  Select,
+  SideSheet,
+  Tag,
+  Toast,
+  Typography,
+} from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { Info, Play, RefreshCw } from 'lucide-react';
 import { isAsyncTaskTerminal, type AsyncTask, type AsyncTaskItem } from '@zenith/shared/tasks';
@@ -18,15 +29,25 @@ import { useMyAsyncTasks } from '@/hooks/useAsyncTasks';
 import { usePagination } from '@/hooks/usePagination';
 import { asyncTaskItemColumns, asyncTaskStatusColumn } from '@/components/async-task-columns';
 import { EMPTY_PLACEHOLDER, dateTimeColumn } from '@/utils/table-columns';
-import { useBizTaskDemoAction, useBizTaskDemoItems, useBizTaskDemoTypes, useSubmitTaskDemo } from '@/hooks/queries/biz-pay-demo';
+import {
+  useBizTaskDemoAction,
+  useBizTaskDemoItems,
+  useBizTaskDemoTypes,
+  useSubmitTaskDemo,
+} from '@/hooks/queries/biz-pay-demo';
 import { JsonBlock } from '@/components/JsonBlock';
 import { listTableProps } from '@/components/list-page';
 
 const DEMO_TASK_TYPES = ['demo-batch', 'demo-serial'];
 
 const codeStyle: CSSProperties = {
-  background: 'var(--semi-color-fill-0)', borderRadius: 'var(--semi-border-radius-medium)', padding: 12, margin: 0,
-  overflowX: 'auto', fontSize: 12, lineHeight: 1.6,
+  background: 'var(--semi-color-fill-0)',
+  borderRadius: 'var(--semi-border-radius-medium)',
+  padding: 12,
+  margin: 0,
+  overflowX: 'auto',
+  fontSize: 12,
+  lineHeight: 1.6,
   fontFamily: 'var(--semi-font-family-mono, ui-monospace, monospace)',
 };
 
@@ -85,7 +106,12 @@ export default function TaskDemoPage() {
 
   // 行级明细抽屉
   const [itemsTask, setItemsTask] = useState<AsyncTask | null>(null);
-  const { page: itemsPage, pageSize: itemsPageSize, setPage: setItemsPage, buildPagination: buildItemsPagination } = usePagination(10);
+  const {
+    page: itemsPage,
+    pageSize: itemsPageSize,
+    setPage: setItemsPage,
+    buildPagination: buildItemsPagination,
+  } = usePagination(10);
 
   const { tasks, loading, refresh } = useMyAsyncTasks({ taskTypes: DEMO_TASK_TYPES });
   const typesQuery = useBizTaskDemoTypes();
@@ -93,11 +119,14 @@ export default function TaskDemoPage() {
     () => (typesQuery.data ?? []).filter((t) => DEMO_TASK_TYPES.includes(t.taskType)),
     [typesQuery.data],
   );
-  const itemsQuery = useBizTaskDemoItems({
-    taskId: itemsTask?.id ?? 0,
-    page: itemsPage,
-    pageSize: itemsPageSize,
-  }, !!itemsTask);
+  const itemsQuery = useBizTaskDemoItems(
+    {
+      taskId: itemsTask?.id ?? 0,
+      page: itemsPage,
+      pageSize: itemsPageSize,
+    },
+    !!itemsTask,
+  );
   const submitMutation = useSubmitTaskDemo();
   const cancelMutation = useBizTaskDemoAction('cancel');
   const resumeMutation = useBizTaskDemoAction('resume');
@@ -118,9 +147,16 @@ export default function TaskDemoPage() {
   };
 
   const handleSubmit = async () => {
-    const body = taskType === 'demo-batch'
-      ? { taskType, totalItems, itemDelayMs, ...(failAtItem ? { failAtItem } : {}), ...(failEveryN ? { failEveryN } : {}) }
-      : { taskType, stageDelayMs };
+    const body =
+      taskType === 'demo-batch'
+        ? {
+            taskType,
+            totalItems,
+            itemDelayMs,
+            ...(failAtItem ? { failAtItem } : {}),
+            ...(failEveryN ? { failEveryN } : {}),
+          }
+        : { taskType, stageDelayMs };
     await submitMutation.mutateAsync({ body });
     Toast.success('任务已提交，可在下方列表查看实时进度');
     void refresh();
@@ -136,29 +172,41 @@ export default function TaskDemoPage() {
   const handleShowResult = (record: AsyncTask) => {
     Modal.info({
       title: `任务结果 #${record.id}`,
-      content: (
-        <JsonBlock value={record.result ?? record.errorMessage ?? EMPTY_PLACEHOLDER} />
-      ),
+      content: <JsonBlock value={record.result ?? record.errorMessage ?? EMPTY_PLACEHOLDER} />,
       okText: '知道了',
     });
   };
 
   const columns: ColumnProps<AsyncTask>[] = [
     { title: '任务ID', dataIndex: 'id', width: 80 },
-    { title: '任务', dataIndex: 'title', minWidth: 210, render: (value: string) => <Typography.Text strong>{value}</Typography.Text> },
+    {
+      title: '任务',
+      dataIndex: 'title',
+      minWidth: 210,
+      render: (value: string) => <Typography.Text strong>{value}</Typography.Text>,
+    },
     {
       title: '类型',
       dataIndex: 'taskType',
       width: 130,
       render: (value: string) => <Tag color={value === 'demo-batch' ? 'blue' : 'purple'}>{value}</Tag>,
     },
-    { title: '进度', dataIndex: 'processedCount', width: 190, render: (_: number, record: AsyncTask) => <AsyncTaskProgress task={record} noteDisplay="tooltip" /> },
+    {
+      title: '进度',
+      dataIndex: 'processedCount',
+      width: 190,
+      render: (_: number, record: AsyncTask) => <AsyncTaskProgress task={record} noteDisplay="tooltip" />,
+    },
     {
       title: '执行次数',
       align: 'right',
       dataIndex: 'attempts',
       width: 100,
-      render: (value: number, record: AsyncTask) => <Typography.Text size="small">{value} / {record.maxAttempts}</Typography.Text>,
+      render: (value: number, record: AsyncTask) => (
+        <Typography.Text size="small">
+          {value} / {record.maxAttempts}
+        </Typography.Text>
+      ),
     },
     dateTimeColumn('提交时间', 'createdAt'),
     asyncTaskStatusColumn<AsyncTask>(100),
@@ -215,8 +263,9 @@ export default function TaskDemoPage() {
         style={bannerStyle}
         description={
           <span>
-            演示业务模块如何对接<strong>任务中心</strong>：提交长耗时批量任务 → 实时进度（WS 推送 + 轮询兜底）→ 取消 / 断点恢复 / 重新开始 / 自动重试 / 行级明细。
-            「批量处理演示」硬失败点触发整个任务失败（最多自动重试 3 次，保留断点续跑），软失败间隔演示行级明细（任务继续，失败条目计入明细）；
+            演示业务模块如何对接<strong>任务中心</strong>：提交长耗时批量任务 → 实时进度（WS 推送 + 轮询兜底）→ 取消 /
+            断点恢复 / 重新开始 / 自动重试 / 行级明细。 「批量处理演示」硬失败点触发整个任务失败（最多自动重试 3
+            次，保留断点续跑），软失败间隔演示行级明细（任务继续，失败条目计入明细）；
             「串行阶段演示」不允许重复提交。管理员可在 系统设置 → 任务中心 全局监控并调整类型策略。
           </span>
         }
@@ -234,8 +283,23 @@ export default function TaskDemoPage() {
         />
         {taskType === 'demo-batch' ? (
           <>
-            <InputNumber prefix="总条数" value={totalItems} min={1} max={10000} onNumberChange={(v) => setTotalItems(v || 60)} style={{ width: 150 }} />
-            <InputNumber prefix="单条耗时(ms)" value={itemDelayMs} min={10} max={5000} step={50} onNumberChange={(v) => setItemDelayMs(v || 300)} style={{ width: 180 }} />
+            <InputNumber
+              prefix="总条数"
+              value={totalItems}
+              min={1}
+              max={10000}
+              onNumberChange={(v) => setTotalItems(v || 60)}
+              style={{ width: 150 }}
+            />
+            <InputNumber
+              prefix="单条耗时(ms)"
+              value={itemDelayMs}
+              min={10}
+              max={5000}
+              step={50}
+              onNumberChange={(v) => setItemDelayMs(v || 300)}
+              style={{ width: 180 }}
+            />
             <InputNumber
               prefix="硬失败点(可选)"
               value={failAtItem ?? undefined}
@@ -256,25 +320,51 @@ export default function TaskDemoPage() {
             />
           </>
         ) : (
-          <InputNumber prefix="阶段耗时(ms)" value={stageDelayMs} min={500} max={30000} step={500} onNumberChange={(v) => setStageDelayMs(v || 4000)} style={{ width: 190 }} />
+          <InputNumber
+            prefix="阶段耗时(ms)"
+            value={stageDelayMs}
+            min={500}
+            max={30000}
+            step={500}
+            onNumberChange={(v) => setStageDelayMs(v || 4000)}
+            style={{ width: 190 }}
+          />
         )}
-        <Button type="primary" icon={<Play size={14} />} loading={submitMutation.isPending} onClick={() => void handleSubmit()}>提交任务</Button>
-        <Button icon={<RefreshCw size={14} />} loading={loading} onClick={() => void refresh()}>刷新</Button>
+        <Button
+          type="primary"
+          icon={<Play size={14} />}
+          loading={submitMutation.isPending}
+          onClick={() => void handleSubmit()}
+        >
+          提交任务
+        </Button>
+        <Button icon={<RefreshCw size={14} />} loading={loading} onClick={() => void refresh()}>
+          刷新
+        </Button>
         {currentTypeMeta && !currentTypeMeta.allowConcurrent && (
-          <Typography.Text type="tertiary" size="small">该类型不允许重复提交：存在未结束任务时会被拒绝</Typography.Text>
+          <Typography.Text type="tertiary" size="small">
+            该类型不允许重复提交：存在未结束任务时会被拒绝
+          </Typography.Text>
         )}
       </SearchToolbar>
 
       <ConfigurableTable<AsyncTask>
         columns={columns}
-        {...listTableProps({ data: tasks, isFetching: loading, refetch: refresh }, { empty: '暂无任务，先在上方提交一个演示任务' })}
+        {...listTableProps(
+          { data: tasks, isFetching: loading, refetch: refresh },
+          { empty: '暂无任务，先在上方提交一个演示任务' },
+        )}
       />
 
       <Collapse style={{ marginTop: 16 }}>
         <Collapse.Panel header="接入代码示例（业务模块如何对接任务中心）" itemKey="code">
-          <Typography.Title heading={6} style={{ margin: '8px 0' }}>① 注册任务类型（含断点续跑 / 协作式取消）</Typography.Title>
+          <Typography.Title heading={6} style={{ margin: '8px 0' }}>
+            ① 注册任务类型（含断点续跑 / 协作式取消）
+          </Typography.Title>
           <pre style={codeStyle}>{SNIPPET_REGISTER}</pre>
-          <Typography.Title heading={6} style={{ margin: '16px 0 8px' }}>② 提交任务 & ③ 前端实时进度</Typography.Title>
+          <Typography.Title heading={6} style={{ margin: '16px 0 8px' }}>
+            ② 提交任务 & ③ 前端实时进度
+          </Typography.Title>
           <pre style={codeStyle}>{SNIPPET_SUBMIT}</pre>
         </Collapse.Panel>
       </Collapse>

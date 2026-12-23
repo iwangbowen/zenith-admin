@@ -21,7 +21,12 @@ import {
   workflowSerialNoColumn,
 } from '@/components/workflow/WorkflowInstanceListColumns';
 import { useWorkflowSelectableUsers } from '@/hooks/queries/workflow-shared';
-import { useCcWorkflowInstances, useForwardWorkflowCc, useMarkWorkflowCcRead, workflowInstanceKeys } from '@/hooks/queries/workflow-instances';
+import {
+  useCcWorkflowInstances,
+  useForwardWorkflowCc,
+  useMarkWorkflowCcRead,
+  workflowInstanceKeys,
+} from '@/hooks/queries/workflow-instances';
 import { useFilterQuery } from '@/hooks/useFilterQuery';
 
 interface SearchParams {
@@ -33,8 +38,17 @@ const ccToMeSearch = {
 };
 
 export default function CcToMePage() {
-  const { page, pageSize, setPage, buildPagination, bindKeyword, submittedParams, handleSearch, handleReset, applySearch } =
-    useListSearch<SearchParams>({ defaults: { keyword: '' }, listKey: workflowInstanceKeys.ccLists });
+  const {
+    page,
+    pageSize,
+    setPage,
+    buildPagination,
+    bindKeyword,
+    submittedParams,
+    handleSearch,
+    handleReset,
+    applySearch,
+  } = useListSearch<SearchParams>({ defaults: { keyword: '' }, listKey: workflowInstanceKeys.ccLists });
   const { sort, sortColumn, changeSort } = useServerTableSort(workflowCcMineSortFields);
   const [detailVisible, setDetailVisible] = useState(false);
   const [selectedId, setSelectedId] = useState<number | null>(null);
@@ -85,7 +99,10 @@ export default function CcToMePage() {
       Toast.warning('请选择抄送人');
       return;
     }
-    await forwardMutation.mutateAsync({ params: { id: forwardTarget.id }, body: { userIds: forwardUserIds, note: forwardNote || undefined } });
+    await forwardMutation.mutateAsync({
+      params: { id: forwardTarget.id },
+      body: { userIds: forwardUserIds, note: forwardNote || undefined },
+    });
     Toast.success('已抄送');
     setForwardTarget(null);
   };
@@ -100,7 +117,16 @@ export default function CcToMePage() {
       title: '阅读',
       dataIndex: 'ccReadAt',
       width: 80,
-      render: (v: string | null) => (v ? <Tag color="grey" size="small">已读</Tag> : <Tag color="red" size="small">未读</Tag>),
+      render: (v: string | null) =>
+        v ? (
+          <Tag color="grey" size="small">
+            已读
+          </Tag>
+        ) : (
+          <Tag color="red" size="small">
+            未读
+          </Tag>
+        ),
     },
     workflowInstanceStatusColumn<WorkflowInstance>(),
     createOperationColumn<WorkflowInstance>({
@@ -122,7 +148,9 @@ export default function CcToMePage() {
       />
       <ListSearchToolbar
         className="workflow-approval-search"
-        keyword={<KeywordInput placeholder="搜索申请标题 / 业务编号 / 流程名称" {...bindKeyword('keyword')} width={360} />}
+        keyword={
+          <KeywordInput placeholder="搜索申请标题 / 业务编号 / 流程名称" {...bindKeyword('keyword')} width={360} />
+        }
         onSearch={handleSearch}
         onReset={handleReset}
       />
@@ -146,7 +174,9 @@ export default function CcToMePage() {
         okText="确定转发"
         closeOnEsc
       >
-        <Typography.Text type="tertiary" size="small">将该流程抄送给指定成员（自动去重，已抄送的成员会被跳过）。</Typography.Text>
+        <Typography.Text type="tertiary" size="small">
+          将该流程抄送给指定成员（自动去重，已抄送的成员会被跳过）。
+        </Typography.Text>
         <div style={{ marginTop: 12 }}>
           <Typography.Text strong>抄送人</Typography.Text>
           <Select
@@ -154,7 +184,8 @@ export default function CcToMePage() {
             multiple
             filter
             value={forwardUserIds}
-            maxTagCount={2} showRestTagsPopover
+            maxTagCount={2}
+            showRestTagsPopover
             onChange={(v) => setForwardUserIds(v as number[])}
             optionList={userOptions}
             placeholder="请选择抄送人"

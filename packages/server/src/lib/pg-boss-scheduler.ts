@@ -18,20 +18,83 @@
  */
 
 // ─── 状态与健康（state）──────────────────────────────────────────────────────
-export { getRecentSchedulerWarnings, getRunningJobCount, getSchedulerBamSummary, getSchedulerHealth, isSchedulerMaintaining, schedulerExecutesJobs } from './pg-boss-scheduler/state';
-export type { SchedulerHealthSnapshot, SchedulerWarningRecord, SystemQueueWorkerRegistration, SystemRecurringJobRegistration, SystemSchedulerQueueMetrics, SystemSchedulerTaskInfo, SystemSchedulerTaskPolicy } from './pg-boss-scheduler/state';
+export {
+  getRecentSchedulerWarnings,
+  getRunningJobCount,
+  getSchedulerBamSummary,
+  getSchedulerHealth,
+  isSchedulerMaintaining,
+  schedulerExecutesJobs,
+} from './pg-boss-scheduler/state';
+export type {
+  SchedulerHealthSnapshot,
+  SchedulerWarningRecord,
+  SystemQueueWorkerRegistration,
+  SystemRecurringJobRegistration,
+  SystemSchedulerQueueMetrics,
+  SystemSchedulerTaskInfo,
+  SystemSchedulerTaskPolicy,
+} from './pg-boss-scheduler/state';
 
 // ─── 业务定时任务（cron）─────────────────────────────────────────────────────
-export { CRON_SCHEDULE_TZ, connectScheduler, getRegisteredHandlers, getSchedulerIntrospection, inspectCronSchedules, purgeOrphanCronJobs, reconcileCronJobs, runJobOnce, scheduleJob, stopAllJobs, stopJob, validateCronExpression } from './pg-boss-scheduler/cron';
+export {
+  CRON_SCHEDULE_TZ,
+  connectScheduler,
+  getRegisteredHandlers,
+  getSchedulerIntrospection,
+  inspectCronSchedules,
+  purgeOrphanCronJobs,
+  reconcileCronJobs,
+  runJobOnce,
+  scheduleJob,
+  stopAllJobs,
+  stopJob,
+  validateCronExpression,
+} from './pg-boss-scheduler/cron';
 export type { CronScheduleReconcileResult } from './pg-boss-scheduler/cron';
 
 // ─── 调度队列（queues）───────────────────────────────────────────────────────
-export { CRON_JOBS_QUEUE, SYSTEM_RECURRING_QUEUE, countActiveWorkerNodes, ensureLocalNodeQueue, gcDeadNodeQueues, getQueueBacklog, getQueueDepthSnapshot, getQueueDepths, getSystemQueueMetrics, isQueueNotFoundError, isSchedulerNodeAlive, nodeQueueName, reconcileSchedulerQueues, registerLocalNodeQueueWorker } from './pg-boss-scheduler/queues';
+export {
+  CRON_JOBS_QUEUE,
+  SYSTEM_RECURRING_QUEUE,
+  countActiveWorkerNodes,
+  ensureLocalNodeQueue,
+  gcDeadNodeQueues,
+  getQueueBacklog,
+  getQueueDepthSnapshot,
+  getQueueDepths,
+  getSystemQueueMetrics,
+  isQueueNotFoundError,
+  isSchedulerNodeAlive,
+  nodeQueueName,
+  reconcileSchedulerQueues,
+  registerLocalNodeQueueWorker,
+} from './pg-boss-scheduler/queues';
 export type { QueueDepth, QueueDepthSnapshot } from './pg-boss-scheduler/queues';
 
 // ─── 系统周期任务与系统队列（system-recurring）────────────────────────────────
-export { bindSchedulerWorkers, deleteSystemJob, getSystemJobState, prepareSchedulerCatalog, provisionSchedulerCatalog, purgeOrphanSystemTasks, reconcileSystemSchedules, registerSystemLedgerWorker, registerSystemQueueWorker, registerSystemRecurringJob, registerSystemRecurringJobs, runSystemRecurringJobNow, sendSystemJob, sendSystemJobAfter, updateSystemTaskRuntimePolicy } from './pg-boss-scheduler/system-recurring';
+export {
+  bindSchedulerWorkers,
+  deleteSystemJob,
+  getSystemJobState,
+  prepareSchedulerCatalog,
+  provisionSchedulerCatalog,
+  purgeOrphanSystemTasks,
+  reconcileSystemSchedules,
+  registerSystemLedgerWorker,
+  registerSystemQueueWorker,
+  registerSystemRecurringJob,
+  registerSystemRecurringJobs,
+  runSystemRecurringJobNow,
+  sendSystemJob,
+  sendSystemJobAfter,
+  updateSystemTaskRuntimePolicy,
+} from './pg-boss-scheduler/system-recurring';
 
 // ─── 共享类型再导出 ──────────────────────────────────────────────────────────
-export type { SystemSchedulerRunStatus, SystemSchedulerTaskType, SystemSchedulerTriggerType } from '@zenith/shared/platform';
+export type {
+  SystemSchedulerRunStatus,
+  SystemSchedulerTaskType,
+  SystemSchedulerTriggerType,
+} from '@zenith/shared/platform';
 export type { SystemSchedulerAlertChannel } from '@zenith/shared/chat';

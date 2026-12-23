@@ -19,9 +19,7 @@ vi.mock('../../lib/host-exec', () => ({
   resolveExecutor: vi.fn(async () => ({ hostId: 7, isRemote: true, exec: remoteExec, execStream: remoteExecStream })),
 }));
 
-const {
-  resolveLogPath, readLastLines, followLogLines, assertTailable,
-} = await import('./log-viewer.service');
+const { resolveLogPath, readLastLines, followLogLines, assertTailable } = await import('./log-viewer.service');
 
 beforeAll(() => {
   fs.mkdirSync(logDir, { recursive: true });
@@ -31,14 +29,20 @@ beforeAll(() => {
   fs.writeFileSync(outside, 'SECRET=1\n');
   try {
     fs.symlinkSync(outside, path.join(logDir, 'escape.log'));
-  } catch { /* 无符号链接权限时跳过对应断言 */ }
+  } catch {
+    /* 无符号链接权限时跳过对应断言 */
+  }
 });
 afterAll(() => fs.rmSync(tmpRoot, { recursive: true, force: true }));
 
 describe('日志查看器路径校验（任意绝对路径）', () => {
   it('应用日志目录内外的常规文件均可读取，返回真实路径', async () => {
-    await expect(resolveLogPath(path.join(logDir, 'app.log'))).resolves.toBe(fs.realpathSync(path.join(logDir, 'app.log')));
-    await expect(resolveLogPath(path.join(extraRoot, 'syslog'))).resolves.toBe(fs.realpathSync(path.join(extraRoot, 'syslog')));
+    await expect(resolveLogPath(path.join(logDir, 'app.log'))).resolves.toBe(
+      fs.realpathSync(path.join(logDir, 'app.log')),
+    );
+    await expect(resolveLogPath(path.join(extraRoot, 'syslog'))).resolves.toBe(
+      fs.realpathSync(path.join(extraRoot, 'syslog')),
+    );
     await expect(resolveLogPath(outside)).resolves.toBe(fs.realpathSync(outside));
   });
 
@@ -108,13 +112,17 @@ describe('日志查看器读取内核', () => {
   it('远端实时追踪把分块输出拆成整行推送，中止时终止进程', async () => {
     const kill = vi.fn();
     let onData!: (chunk: string) => void;
-    remoteExecStream.mockImplementationOnce(async (_file: string, _args: string[], opts: { onData: (c: string) => void }) => {
-      onData = opts.onData;
-      return { kill };
-    });
+    remoteExecStream.mockImplementationOnce(
+      async (_file: string, _args: string[], opts: { onData: (c: string) => void }) => {
+        onData = opts.onData;
+        return { kill };
+      },
+    );
     const ctrl = new AbortController();
     const received: string[][] = [];
-    const done = followLogLines('/var/log/syslog', 7, ctrl.signal, async (lines) => { received.push(lines); });
+    const done = followLogLines('/var/log/syslog', 7, ctrl.signal, async (lines) => {
+      received.push(lines);
+    });
     await vi.waitFor(() => expect(remoteExecStream).toHaveBeenCalled());
     onData('partial');
     onData(' line\nsecond\n');
@@ -122,7 +130,11 @@ describe('日志查看器读取内核', () => {
     ctrl.abort();
     await done;
     expect(kill).toHaveBeenCalled();
-    expect(remoteExecStream).toHaveBeenLastCalledWith('tail', ['-f', '-n', '0', '--', '/var/log/syslog'], expect.any(Object));
+    expect(remoteExecStream).toHaveBeenLastCalledWith(
+      'tail',
+      ['-f', '-n', '0', '--', '/var/log/syslog'],
+      expect.any(Object),
+    );
   });
 
   it('本机实时追踪按文件增长推送新增行', async () => {

@@ -54,36 +54,40 @@ describe('sendPushByProvider(jpush)', () => {
   });
 
   it('1003 从报文中点名的非法 RID 进入 invalidRegistrationIds', async () => {
-    httpPostMock.mockResolvedValueOnce(jpushResponse(
-      { error: { code: 1003, message: 'The registration_id rid-bad is invalid!' } },
-      false, 400,
-    ));
+    httpPostMock.mockResolvedValueOnce(
+      jpushResponse({ error: { code: 1003, message: 'The registration_id rid-bad is invalid!' } }, false, 400),
+    );
     const result = await sendPushByProvider({
-      config, registrationIds: ['rid-good', 'rid-bad'], title: 't', content: 'c',
+      config,
+      registrationIds: ['rid-good', 'rid-bad'],
+      title: 't',
+      content: 'c',
     });
     expect(result.success).toBe(false);
     expect(result.invalidRegistrationIds).toEqual(['rid-bad']);
   });
 
   it('1011 整批 RID 视为无效', async () => {
-    httpPostMock.mockResolvedValueOnce(jpushResponse(
-      { error: { code: 1011, message: 'cannot find user by this audience' } },
-      false, 400,
-    ));
+    httpPostMock.mockResolvedValueOnce(
+      jpushResponse({ error: { code: 1011, message: 'cannot find user by this audience' } }, false, 400),
+    );
     const result = await sendPushByProvider({
-      config, registrationIds: ['a', 'b'], title: 't', content: 'c',
+      config,
+      registrationIds: ['a', 'b'],
+      title: 't',
+      content: 'c',
     });
     expect(result.success).toBe(false);
     expect(result.invalidRegistrationIds).toEqual(['a', 'b']);
   });
 
   it('鉴权失败(1004)不误伤设备绑定', async () => {
-    httpPostMock.mockResolvedValueOnce(jpushResponse(
-      { error: { code: 1004, message: 'Authen failed' } },
-      false, 401,
-    ));
+    httpPostMock.mockResolvedValueOnce(jpushResponse({ error: { code: 1004, message: 'Authen failed' } }, false, 401));
     const result = await sendPushByProvider({
-      config, registrationIds: ['a'], title: 't', content: 'c',
+      config,
+      registrationIds: ['a'],
+      title: 't',
+      content: 'c',
     });
     expect(result.success).toBe(false);
     expect(result.errorMsg).toContain('1004');

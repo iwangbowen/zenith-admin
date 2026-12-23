@@ -55,8 +55,11 @@ export function listTableProps<T extends Data>(query: ListQueryLike<T>, options:
     dataSource: list,
     // 默认任何请求都盖 Spin 蒙层，查询 / 刷新 / 翻页 / 失效重拉都有明确反馈。
     // `initial` 只给持续轮询、后台自动刷新频繁的列表：仅首屏无数据快照时盖蒙层，避免整表反复闪烁。
-    loading: options.manualLoading || (query.isFetching && (options.loadingMode !== 'initial' || query.data === undefined)),
-    onRefresh: () => { void query.refetch(); },
+    loading:
+      options.manualLoading || (query.isFetching && (options.loadingMode !== 'initial' || query.data === undefined)),
+    onRefresh: () => {
+      void query.refetch();
+    },
     refreshLoading: query.isFetching,
     pagination: options.pagination ? options.pagination(total) : (false as const),
     ...(options.empty === undefined ? {} : { empty: options.empty }),

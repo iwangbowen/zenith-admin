@@ -109,7 +109,7 @@ export const SYSTEM_POLICIES: readonly RetentionPolicyDefinition[] = [
         order by id limit ${batchSize} for update skip locked) returning id`);
       return rows.length;
     },
-    previewPending: async days => {
+    previewPending: async (days) => {
       if (days <= 0) return 0;
       const [row] = await db.execute<{ count: number }>(sql`select count(*)::int as count from maintenance_logs
         where status in ('completed','cancelled') and ended_at < now()-make_interval(days=>${days})`);
@@ -142,7 +142,8 @@ export const SYSTEM_POLICIES: readonly RetentionPolicyDefinition[] = [
     tableName: 'terminal_sessions',
     timeColumn: 'started_at',
     defaultDays: 180,
-    description: 'Web 终端 / SSH / Docker 会话的连接审计记录；录屏（terminal_recordings）由独立双策略回收，不受本策略影响。',
+    description:
+      'Web 终端 / SSH / Docker 会话的连接审计记录；录屏（terminal_recordings）由独立双策略回收，不受本策略影响。',
   },
   {
     key: 'password_reset_tokens',
@@ -215,7 +216,8 @@ export const SYSTEM_POLICIES: readonly RetentionPolicyDefinition[] = [
     tableName: 'system_scheduler_nodes',
     timeColumn: 'last_heartbeat_at',
     defaultDays: 7,
-    description: '调度/作业 Worker 节点心跳注册表；节点 ID 含进程号，每次重启新增一行，清理心跳停止超过保留期的历史节点。',
+    description:
+      '调度/作业 Worker 节点心跳注册表；节点 ID 含进程号，每次重启新增一行，清理心跳停止超过保留期的历史节点。',
   },
 
   // ── 监控告警 ───────────────────────────────────────────────────────────────
@@ -235,7 +237,8 @@ export const SYSTEM_POLICIES: readonly RetentionPolicyDefinition[] = [
     tableName: 'ws_metric_samples',
     timeColumn: 'sampled_at',
     defaultDays: 30,
-    description: '每分钟一条的连接态与收发增量聚合，驱动「WebSocket 连接」页 1 小时 / 24 小时 / 7 天历史趋势；趋势页最长窗口为 7 天，保留 30 天留出回溯余量。',
+    description:
+      '每分钟一条的连接态与收发增量聚合，驱动「WebSocket 连接」页 1 小时 / 24 小时 / 7 天历史趋势；趋势页最长窗口为 7 天，保留 30 天留出回溯余量。',
   },
   {
     key: 'sql_query_samples',
@@ -320,5 +323,4 @@ export const SYSTEM_POLICIES: readonly RetentionPolicyDefinition[] = [
     defaultDays: 180,
     description: '「收件人 × 渠道」的派发决策与结果，含抑制与免打扰归因，是通知排障的第一现场。',
   },
-
 ];

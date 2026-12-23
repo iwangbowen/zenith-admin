@@ -1,4 +1,3 @@
-
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { Form, Row, Col, Typography } from '@douyinfe/semi-ui';
@@ -9,7 +8,13 @@ import ConfigurableTable from '@/components/ConfigurableTable';
 import { listTableProps, useCrudOperationColumn } from '@/components/list-page';
 import { EMPTY_PLACEHOLDER, enabledStatusColumn, overflowTagColumn, renderEllipsis } from '@/utils/table-columns';
 import { numberSorter } from '@/utils/table-sorters';
-import { memberAdminKeys, useDeleteMemberLevel, useMemberLevels, useSaveMemberLevel, type MemberLevelFormValues } from '@/hooks/queries/member-admin';
+import {
+  memberAdminKeys,
+  useDeleteMemberLevel,
+  useMemberLevels,
+  useSaveMemberLevel,
+  type MemberLevelFormValues,
+} from '@/hooks/queries/member-admin';
 import { useDictItems } from '@/hooks/useDictItems';
 import { CreateButton, RefreshButton } from '@/components/toolbar-controls';
 import { useEditModal } from '@/hooks/useEditModal';
@@ -30,7 +35,16 @@ export default function MemberLevelsPage() {
     entityName: '等级',
     save: saveMutation,
     defaults: { level: 0, growthThreshold: 0, discount: 100, sort: 0, status: 'enabled' as const, benefits: [] },
-    toValues: (record) => ({ name: record.name, level: record.level, growthThreshold: record.growthThreshold, discount: record.discount, benefits: record.benefits, description: record.description, sort: record.sort, status: record.status }),
+    toValues: (record) => ({
+      name: record.name,
+      level: record.level,
+      growthThreshold: record.growthThreshold,
+      discount: record.discount,
+      benefits: record.benefits,
+      description: record.description,
+      sort: record.sort,
+      status: record.status,
+    }),
   });
 
   const operationColumn = useCrudOperationColumn<MemberLevel>({
@@ -45,23 +59,52 @@ export default function MemberLevelsPage() {
 
   const columns: ColumnProps<MemberLevel>[] = [
     { title: '等级名称', dataIndex: 'name', minWidth: 140, render: renderEllipsis },
-    { title: '等级序号', dataIndex: 'level', sorter: numberSorter<MemberLevel>((r) => r.level), width: 104, align: 'right' },
-    { title: '成长值门槛', dataIndex: 'growthThreshold', sorter: numberSorter<MemberLevel>((r) => r.growthThreshold), width: 132, align: 'right' },
-    { title: '折扣', dataIndex: 'discount', width: 90, align: 'right', render: (v: number) => (v >= 100 ? '无' : `${(v / 10).toFixed(1)}折`) },
-    { title: '会员数', dataIndex: 'memberCount', sorter: numberSorter<MemberLevel>((r) => r.memberCount), width: 112, align: 'right', render: (v: number | undefined, r: MemberLevel) => (
-      (v ?? 0) > 0
-        ? <Typography.Text link onClick={() => void navigate({ href: `/member/members?levelId=${r.id}` })}>{v}</Typography.Text>
-        : 0
-    ) },
+    {
+      title: '等级序号',
+      dataIndex: 'level',
+      sorter: numberSorter<MemberLevel>((r) => r.level),
+      width: 104,
+      align: 'right',
+    },
+    {
+      title: '成长值门槛',
+      dataIndex: 'growthThreshold',
+      sorter: numberSorter<MemberLevel>((r) => r.growthThreshold),
+      width: 132,
+      align: 'right',
+    },
+    {
+      title: '折扣',
+      dataIndex: 'discount',
+      width: 90,
+      align: 'right',
+      render: (v: number) => (v >= 100 ? '无' : `${(v / 10).toFixed(1)}折`),
+    },
+    {
+      title: '会员数',
+      dataIndex: 'memberCount',
+      sorter: numberSorter<MemberLevel>((r) => r.memberCount),
+      width: 112,
+      align: 'right',
+      render: (v: number | undefined, r: MemberLevel) =>
+        (v ?? 0) > 0 ? (
+          <Typography.Text link onClick={() => void navigate({ href: `/member/members?levelId=${r.id}` })}>
+            {v}
+          </Typography.Text>
+        ) : (
+          0
+        ),
+    },
     overflowTagColumn<MemberLevel>({
       title: '权益',
       dataIndex: 'benefits',
       width: 220,
       contentWidth: BENEFIT_TAG_CONTENT_WIDTH,
-      getItems: (benefits) => ((benefits as string[] | undefined) ?? []).map((benefit, index) => ({
-        key: `${index}-${benefit}`,
-        label: benefit,
-      })),
+      getItems: (benefits) =>
+        ((benefits as string[] | undefined) ?? []).map((benefit, index) => ({
+          key: `${index}-${benefit}`,
+          label: benefit,
+        })),
       tagColor: 'light-blue',
       popoverWidth: 220,
       empty: EMPTY_PLACEHOLDER,
@@ -73,24 +116,52 @@ export default function MemberLevelsPage() {
   return (
     <div className="page-container">
       <SearchToolbar
-        primary={(
+        primary={
           <>
-            <RefreshButton onClick={() => void queryClient.invalidateQueries({ queryKey: memberAdminKeys.levels })} loading={listQuery.isFetching} />
-            <CreateButton permission="member:level:create" onClick={levelModal.openCreate}>新增等级</CreateButton>
+            <RefreshButton
+              onClick={() => void queryClient.invalidateQueries({ queryKey: memberAdminKeys.levels })}
+              loading={listQuery.isFetching}
+            />
+            <CreateButton permission="member:level:create" onClick={levelModal.openCreate}>
+              新增等级
+            </CreateButton>
           </>
-        )}
+        }
       />
 
       <ConfigurableTable<MemberLevel> columns={columns} {...listTableProps(listQuery, { empty: '暂无数据' })} />
 
       <EditFormModal modal={levelModal} width={660}>
         <Row gutter={16}>
-          <Col span={12}><Form.Input field="name" label="等级名称" placeholder="如：黄金会员" rules={[{ required: true, message: '请输入等级名称' }]} /></Col>
-          <Col span={12}><Form.InputNumber field="level" label="等级序号" min={0} style={{ width: '100%' }} rules={[{ required: true, message: '请输入序号' }]} /></Col>
-          <Col span={12}><Form.InputNumber field="growthThreshold" label="成长值门槛" min={0} style={{ width: '100%' }} /></Col>
-          <Col span={12}><Form.InputNumber field="discount" label="折扣(%)" min={1} max={100} style={{ width: '100%' }} suffix="%" /></Col>
-          <Col span={12}><Form.InputNumber field="sort" label="排序" min={0} style={{ width: '100%' }} /></Col>
-          <Col span={12}><Form.Select field="status" label="状态" style={{ width: '100%' }} optionList={statusOptions} /></Col>
+          <Col span={12}>
+            <Form.Input
+              field="name"
+              label="等级名称"
+              placeholder="如：黄金会员"
+              rules={[{ required: true, message: '请输入等级名称' }]}
+            />
+          </Col>
+          <Col span={12}>
+            <Form.InputNumber
+              field="level"
+              label="等级序号"
+              min={0}
+              style={{ width: '100%' }}
+              rules={[{ required: true, message: '请输入序号' }]}
+            />
+          </Col>
+          <Col span={12}>
+            <Form.InputNumber field="growthThreshold" label="成长值门槛" min={0} style={{ width: '100%' }} />
+          </Col>
+          <Col span={12}>
+            <Form.InputNumber field="discount" label="折扣(%)" min={1} max={100} style={{ width: '100%' }} suffix="%" />
+          </Col>
+          <Col span={12}>
+            <Form.InputNumber field="sort" label="排序" min={0} style={{ width: '100%' }} />
+          </Col>
+          <Col span={12}>
+            <Form.Select field="status" label="状态" style={{ width: '100%' }} optionList={statusOptions} />
+          </Col>
         </Row>
         <Form.TagInput field="benefits" label="权益说明" placeholder="输入权益后回车，如：生日礼券" />
         <Form.TextArea field="description" label="描述" placeholder="请输入等级描述" maxCount={256} />

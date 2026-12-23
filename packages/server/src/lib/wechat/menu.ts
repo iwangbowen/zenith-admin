@@ -47,8 +47,15 @@ export interface WechatMenuMatchRule {
 }
 
 /** 创建个性化菜单，返回微信 menuid */
-export async function addConditionalWechatMenu(account: MpCredential, buttons: MpMenuButton[], matchrule: WechatMenuMatchRule): Promise<string> {
-  const data = await wechatApiPost<ConditionalAddResponse>(account, '/cgi-bin/menu/addconditional', { button: buttons, matchrule });
+export async function addConditionalWechatMenu(
+  account: MpCredential,
+  buttons: MpMenuButton[],
+  matchrule: WechatMenuMatchRule,
+): Promise<string> {
+  const data = await wechatApiPost<ConditionalAddResponse>(account, '/cgi-bin/menu/addconditional', {
+    button: buttons,
+    matchrule,
+  });
   return data.menuid ?? '';
 }
 

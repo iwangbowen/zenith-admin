@@ -47,9 +47,9 @@ function clientSecretMatches(
 ): boolean {
   if (secretMatches(raw, client.clientSecretHash)) return true;
   return Boolean(
-    client.previousSecretExpiresAt
-    && client.previousSecretExpiresAt > new Date()
-    && secretMatches(raw, client.previousClientSecretHash),
+    client.previousSecretExpiresAt &&
+    client.previousSecretExpiresAt > new Date() &&
+    secretMatches(raw, client.previousClientSecretHash),
   );
 }
 
@@ -93,7 +93,9 @@ async function ensureClientForToken(clientId: string) {
 }
 
 async function lockUsableClient(tx: DbTransaction, clientId: string) {
-  const [row] = await tx.select().from(oauth2Clients)
+  const [row] = await tx
+    .select()
+    .from(oauth2Clients)
     .where(eq(oauth2Clients.clientId, clientId))
     .for('update')
     .limit(1);
@@ -124,9 +126,9 @@ function isClientUsable(client: typeof oauth2Clients.$inferSelect): boolean {
   if (client.status !== 'enabled') return false;
   // 与网关 checkAppUsable 对齐：仅生产环境要求审核通过，沙箱豁免
   if (
-    config.openPlatform.gatewayRequireApproval
-    && client.environment === 'production'
-    && client.reviewStatus !== 'approved'
+    config.openPlatform.gatewayRequireApproval &&
+    client.environment === 'production' &&
+    client.reviewStatus !== 'approved'
   ) {
     return false;
   }
@@ -139,32 +141,29 @@ async function getUsableOAuthUser(userId: number, executor: DbExecutor = db) {
   return verdict.ok ? verdict.row : null;
 }
 
-async function revokeTokenFamily(
-  executor: DbExecutor,
-  token: typeof oauth2Tokens.$inferSelect,
-  compromised = false,
-) {
+async function revokeTokenFamily(executor: DbExecutor, token: typeof oauth2Tokens.$inferSelect, compromised = false) {
   if (token.familyId) {
-    await executor.update(oauth2TokenFamilies).set({
-      revoked: true,
-      compromised: compromised ? true : undefined,
-    }).where(eq(oauth2TokenFamilies.id, token.familyId));
-    await executor.update(oauth2Tokens)
-      .set({ revoked: true })
-      .where(eq(oauth2Tokens.familyId, token.familyId));
+    await executor
+      .update(oauth2TokenFamilies)
+      .set({
+        revoked: true,
+        compromised: compromised ? true : undefined,
+      })
+      .where(eq(oauth2TokenFamilies.id, token.familyId));
+    await executor.update(oauth2Tokens).set({ revoked: true }).where(eq(oauth2Tokens.familyId, token.familyId));
     return;
   }
-  await executor.update(oauth2Tokens)
-    .set({ revoked: true })
-    .where(eq(oauth2Tokens.id, token.id));
+  await executor.update(oauth2Tokens).set({ revoked: true }).where(eq(oauth2Tokens.id, token.id));
 }
 
 async function isTokenFamilyUsable(token: typeof oauth2Tokens.$inferSelect, executor: DbExecutor = db) {
   if (!token.familyId) return false;
-  const [family] = await executor.select({
-    revoked: oauth2TokenFamilies.revoked,
-    compromised: oauth2TokenFamilies.compromised,
-  }).from(oauth2TokenFamilies)
+  const [family] = await executor
+    .select({
+      revoked: oauth2TokenFamilies.revoked,
+      compromised: oauth2TokenFamilies.compromised,
+    })
+    .from(oauth2TokenFamilies)
     .where(eq(oauth2TokenFamilies.id, token.familyId))
     .limit(1);
   return Boolean(family && !family.revoked && !family.compromised);
@@ -207,20 +206,25 @@ export async function getAuthorizeInfo(params: {
 
   // 检查当前用户是否已授权
   const user = currentUser();
-  const [grant] = await db.select().from(oauth2UserGrants).where(
-    and(eq(oauth2UserGrants.userId, user.userId), eq(oauth2UserGrants.clientId, clientId)),
-  );
+  const [grant] = await db
+    .select()
+    .from(oauth2UserGrants)
+    .where(and(eq(oauth2UserGrants.userId, user.userId), eq(oauth2UserGrants.clientId, clientId)));
   const grantedScopes: string[] = grant?.scopes ?? [];
   const alreadyGranted = requestedScopes.every((item) => grantedScopes.includes(item));
 
   // scope 说明取自 API Scope 表（管理端可维护），缺失时回退到编码本身
-  const scopeRows = requestedScopes.length > 0
-    ? await db.select({
-      code: apiScopes.code,
-      name: apiScopes.name,
-      description: apiScopes.description,
-    }).from(apiScopes).where(inArray(apiScopes.code, requestedScopes))
-    : [];
+  const scopeRows =
+    requestedScopes.length > 0
+      ? await db
+          .select({
+            code: apiScopes.code,
+            name: apiScopes.name,
+            description: apiScopes.description,
+          })
+          .from(apiScopes)
+          .where(inArray(apiScopes.code, requestedScopes))
+      : [];
   const scopeMap = new Map(scopeRows.map((row) => [row.code, row]));
   const scopeDetails = requestedScopes.map((code) => {
     const row = scopeMap.get(code);
@@ -286,7 +290,8 @@ export async function createAuthorizationCode(params: {
       throw new HTTPException(400, { message: `不支持的 scope：${invalidScopes.join(', ')}` });
     }
 
-    await tx.insert(oauth2UserGrants)
+    await tx
+      .insert(oauth2UserGrants)
       .values({ userId: user.userId, clientId, scopes: requestedScopes })
       .onConflictDoUpdate({
         target: [oauth2UserGrants.userId, oauth2UserGrants.clientId],
@@ -341,13 +346,16 @@ export async function issueDebugAccessToken(clientId: string): Promise<string> {
 
 // ─── Token 端点 ──────────────────────────────────────────────────────────────
 
-async function issueTokenPair(executor: DbExecutor, opts: {
-  clientId: string;
-  userId: number | null;
-  scopes: string[];
-  includeRefresh: boolean;
-  familyId?: string;
-}) {
+async function issueTokenPair(
+  executor: DbExecutor,
+  opts: {
+    clientId: string;
+    userId: number | null;
+    scopes: string[];
+    includeRefresh: boolean;
+    familyId?: string;
+  },
+) {
   const { clientId, userId, scopes, includeRefresh } = opts;
   const familyId = opts.familyId ?? randomUUID();
   if (!opts.familyId) {
@@ -423,28 +431,28 @@ export async function exchangeCodeForToken(params: {
     if (!client.grantTypes?.includes('authorization_code')) {
       throw new OAuth2Error('unauthorized_client', '该应用不支持 authorization_code 授权');
     }
-    const [row] = await tx.select().from(oauth2AuthorizationCodes).where(
-      and(eq(oauth2AuthorizationCodes.codeHash, sha256(code)), eq(oauth2AuthorizationCodes.clientId, clientId)),
-    ).for('update').limit(1);
+    const [row] = await tx
+      .select()
+      .from(oauth2AuthorizationCodes)
+      .where(and(eq(oauth2AuthorizationCodes.codeHash, sha256(code)), eq(oauth2AuthorizationCodes.clientId, clientId)))
+      .for('update')
+      .limit(1);
     if (!row) throw new OAuth2Error('invalid_grant', '授权码不存在');
     if (row.used) throw new OAuth2Error('invalid_grant', '授权码已使用');
     if (row.expiresAt < new Date()) throw new OAuth2Error('invalid_grant', '授权码已过期');
     if (row.redirectUri !== redirectUri) throw new OAuth2Error('invalid_grant', 'redirect_uri 不匹配');
-    if (
-      !row.codeChallenge
-      || row.codeChallengeMethod !== 'S256'
-      || !verifyPkceS256(codeVerifier, row.codeChallenge)
-    ) {
+    if (!row.codeChallenge || row.codeChallengeMethod !== 'S256' || !verifyPkceS256(codeVerifier, row.codeChallenge)) {
       throw new OAuth2Error('invalid_grant', 'code_verifier 验证失败');
     }
     const scopes: string[] = row.scopes ?? [];
     if (scopes.some((scope) => !(client.allowedScopes ?? []).includes(scope))) {
       throw new OAuth2Error('invalid_grant', '授权范围已变更，请重新授权');
     }
-    if (!await getUsableOAuthUser(row.userId, tx)) {
+    if (!(await getUsableOAuthUser(row.userId, tx))) {
       throw new OAuth2Error('invalid_grant', '用户或租户已停用');
     }
-    const consumed = await tx.update(oauth2AuthorizationCodes)
+    const consumed = await tx
+      .update(oauth2AuthorizationCodes)
       .set({ used: true })
       .where(and(eq(oauth2AuthorizationCodes.id, row.id), eq(oauth2AuthorizationCodes.used, false)))
       .returning({ id: oauth2AuthorizationCodes.id });
@@ -456,11 +464,7 @@ export async function exchangeCodeForToken(params: {
   });
 }
 
-export async function clientCredentialsToken(params: {
-  clientId: string;
-  clientSecret: string;
-  scope: string;
-}) {
+export async function clientCredentialsToken(params: { clientId: string; clientSecret: string; scope: string }) {
   const { clientId, clientSecret, scope } = params;
   return db.transaction(async (tx) => {
     const client = await lockUsableClientForToken(tx, clientId);
@@ -499,18 +503,27 @@ export async function refreshAccessToken(params: {
       throw new OAuth2Error('invalid_client');
     }
 
-    const [row] = await tx.select().from(oauth2Tokens).where(and(
-      eq(oauth2Tokens.tokenHash, tokenHash),
-      eq(oauth2Tokens.tokenType, 'refresh'),
-      eq(oauth2Tokens.clientId, clientId),
-    )).for('update').limit(1);
+    const [row] = await tx
+      .select()
+      .from(oauth2Tokens)
+      .where(
+        and(
+          eq(oauth2Tokens.tokenHash, tokenHash),
+          eq(oauth2Tokens.tokenType, 'refresh'),
+          eq(oauth2Tokens.clientId, clientId),
+        ),
+      )
+      .for('update')
+      .limit(1);
     if (!row) throw new OAuth2Error('invalid_grant', 'refresh_token 不存在');
     if (!row.familyId) {
       await tx.update(oauth2Tokens).set({ revoked: true }).where(eq(oauth2Tokens.id, row.id));
       return { error: '旧版 refresh_token 已失效，请重新授权' } as const;
     }
 
-    const [family] = await tx.select().from(oauth2TokenFamilies)
+    const [family] = await tx
+      .select()
+      .from(oauth2TokenFamilies)
       .where(eq(oauth2TokenFamilies.id, row.familyId))
       .for('update')
       .limit(1);
@@ -519,10 +532,11 @@ export async function refreshAccessToken(params: {
       return { error: '令牌族不存在' } as const;
     }
     if (row.revoked || family.revoked || family.compromised) {
-      await tx.update(oauth2TokenFamilies).set({ revoked: true, compromised: true })
+      await tx
+        .update(oauth2TokenFamilies)
+        .set({ revoked: true, compromised: true })
         .where(eq(oauth2TokenFamilies.id, family.id));
-      await tx.update(oauth2Tokens).set({ revoked: true })
-        .where(eq(oauth2Tokens.familyId, family.id));
+      await tx.update(oauth2Tokens).set({ revoked: true }).where(eq(oauth2Tokens.familyId, family.id));
       return { error: '检测到 refresh_token 重放，令牌族已撤销' } as const;
     }
     if (row.expiresAt && row.expiresAt < new Date()) {
@@ -538,17 +552,13 @@ export async function refreshAccessToken(params: {
     }
     const effectiveScopes = requestedScopes.length > 0 ? requestedScopes : scopes;
     if (scopes.some((item) => !(client.allowedScopes ?? []).includes(item))) {
-      await tx.update(oauth2TokenFamilies).set({ revoked: true })
-        .where(eq(oauth2TokenFamilies.id, family.id));
-      await tx.update(oauth2Tokens).set({ revoked: true })
-        .where(eq(oauth2Tokens.familyId, family.id));
+      await tx.update(oauth2TokenFamilies).set({ revoked: true }).where(eq(oauth2TokenFamilies.id, family.id));
+      await tx.update(oauth2Tokens).set({ revoked: true }).where(eq(oauth2Tokens.familyId, family.id));
       return { error: '授权范围已变更，请重新授权' } as const;
     }
-    if (row.userId && !await getUsableOAuthUser(row.userId, tx)) {
-      await tx.update(oauth2TokenFamilies).set({ revoked: true })
-        .where(eq(oauth2TokenFamilies.id, family.id));
-      await tx.update(oauth2Tokens).set({ revoked: true })
-        .where(eq(oauth2Tokens.familyId, family.id));
+    if (row.userId && !(await getUsableOAuthUser(row.userId, tx))) {
+      await tx.update(oauth2TokenFamilies).set({ revoked: true }).where(eq(oauth2TokenFamilies.id, family.id));
+      await tx.update(oauth2Tokens).set({ revoked: true }).where(eq(oauth2Tokens.familyId, family.id));
       return { error: '用户或租户已停用' } as const;
     }
 
@@ -557,7 +567,8 @@ export async function refreshAccessToken(params: {
       clientId,
       userId: row.userId,
       scopes: effectiveScopes,
-      includeRefresh: effectiveScopes.includes('offline_access') && client.grantTypes?.includes('refresh_token') === true,
+      includeRefresh:
+        effectiveScopes.includes('offline_access') && client.grantTypes?.includes('refresh_token') === true,
       familyId: family.id,
     });
     return { tokens } as const;
@@ -570,16 +581,14 @@ export async function refreshAccessToken(params: {
 
 // ─── Token 撤销 ──────────────────────────────────────────────────────────────
 
-export async function revokeTokenByValue(
-  token: string,
-  clientId: string,
-  clientSecret?: string,
-) {
+export async function revokeTokenByValue(token: string, clientId: string, clientSecret?: string) {
   if (!token) throw new OAuth2Error('invalid_request', '缺少参数 token');
   if (!clientId) throw new OAuth2Error('invalid_client');
   const tokenHash = sha256(token);
   await db.transaction(async (tx) => {
-    const [client] = await tx.select().from(oauth2Clients)
+    const [client] = await tx
+      .select()
+      .from(oauth2Clients)
       .where(eq(oauth2Clients.clientId, clientId))
       .for('update')
       .limit(1);
@@ -587,13 +596,17 @@ export async function revokeTokenByValue(
     if (!client.isPublic && (!clientSecret || !clientSecretMatches(clientSecret, client))) {
       throw new OAuth2Error('invalid_client');
     }
-    const [row] = await tx.select().from(oauth2Tokens)
+    const [row] = await tx
+      .select()
+      .from(oauth2Tokens)
       .where(and(eq(oauth2Tokens.tokenHash, tokenHash), eq(oauth2Tokens.clientId, clientId)))
       .for('update')
       .limit(1);
     if (!row) return;
     if (row.tokenType === 'refresh' && row.familyId) {
-      await tx.select({ id: oauth2TokenFamilies.id }).from(oauth2TokenFamilies)
+      await tx
+        .select({ id: oauth2TokenFamilies.id })
+        .from(oauth2TokenFamilies)
         .where(eq(oauth2TokenFamilies.id, row.familyId))
         .for('update')
         .limit(1);
@@ -615,15 +628,15 @@ export async function introspectToken(token: string, clientId: string, clientSec
     throw new OAuth2Error('invalid_client');
   }
   const tokenHash = sha256(token);
-  const [row] = await db.select().from(oauth2Tokens).where(and(
-    eq(oauth2Tokens.tokenHash, tokenHash),
-    eq(oauth2Tokens.clientId, clientId),
-  ));
+  const [row] = await db
+    .select()
+    .from(oauth2Tokens)
+    .where(and(eq(oauth2Tokens.tokenHash, tokenHash), eq(oauth2Tokens.clientId, clientId)));
 
   if (!row || row.revoked || (row.expiresAt && row.expiresAt < new Date())) {
     return { active: false };
   }
-  if (!await isTokenFamilyUsable(row)) return { active: false };
+  if (!(await isTokenFamilyUsable(row))) return { active: false };
 
   let username: string | undefined;
   if (row.userId) {
@@ -663,13 +676,14 @@ export interface ResolvedAccessToken {
  */
 export async function resolveAccessToken(accessToken: string): Promise<ResolvedAccessToken | null> {
   const tokenHash = sha256(accessToken);
-  const [row] = await db.select().from(oauth2Tokens).where(
-    and(eq(oauth2Tokens.tokenHash, tokenHash), eq(oauth2Tokens.tokenType, 'access')),
-  );
+  const [row] = await db
+    .select()
+    .from(oauth2Tokens)
+    .where(and(eq(oauth2Tokens.tokenHash, tokenHash), eq(oauth2Tokens.tokenType, 'access')));
   if (!row || row.revoked || (row.expiresAt && row.expiresAt < new Date())) return null;
-  if (!await isTokenFamilyUsable(row)) return null;
+  if (!(await isTokenFamilyUsable(row))) return null;
   // 用户令牌需确认用户与租户仍可用，避免停用账号的令牌继续调用
-  if (row.userId && !await getUsableOAuthUser(row.userId)) return null;
+  if (row.userId && !(await getUsableOAuthUser(row.userId))) return null;
   return { clientId: row.clientId, userId: row.userId ?? null, scopes: row.scopes ?? [] };
 }
 
@@ -677,13 +691,14 @@ export async function resolveAccessToken(accessToken: string): Promise<ResolvedA
 
 export async function getUserInfoByToken(accessToken: string) {
   const tokenHash = sha256(accessToken);
-  const [row] = await db.select().from(oauth2Tokens).where(
-    and(eq(oauth2Tokens.tokenHash, tokenHash), eq(oauth2Tokens.tokenType, 'access')),
-  );
+  const [row] = await db
+    .select()
+    .from(oauth2Tokens)
+    .where(and(eq(oauth2Tokens.tokenHash, tokenHash), eq(oauth2Tokens.tokenType, 'access')));
   if (!row || row.revoked || (row.expiresAt && row.expiresAt < new Date())) {
     throw new OAuth2Error('invalid_token');
   }
-  if (!await isTokenFamilyUsable(row)) throw new OAuth2Error('invalid_token');
+  if (!(await isTokenFamilyUsable(row))) throw new OAuth2Error('invalid_token');
   await ensureClientForToken(row.clientId);
   if (!row.userId) {
     throw new OAuth2Error('invalid_request', 'client_credentials 令牌不含用户信息');
@@ -696,7 +711,9 @@ export async function getUserInfoByToken(accessToken: string) {
   const displayName = user.nickname || user.username;
   return {
     sub: user.id.toString(),
-    ...(scopes.includes('profile') ? { name: displayName, nickname: displayName, picture: user.avatar ?? undefined } : {}),
+    ...(scopes.includes('profile')
+      ? { name: displayName, nickname: displayName, picture: user.avatar ?? undefined }
+      : {}),
     // 系统无邮箱验证流程，不声称 email_verified
     ...(scopes.includes('email') && user.email ? { email: user.email } : {}),
   };

@@ -49,7 +49,9 @@ const resolveAlarmRoute = defineContractRoute(iotAlarmContract.resolve, {
   },
 });
 
-mountCrud(iotAlarmsRouter, iotAlarmContract,
+mountCrud(
+  iotAlarmsRouter,
+  iotAlarmContract,
   { list: listIotAlarms, get: getIotAlarm },
   { responses: { detail: notFound } },
   [acknowledgeAlarmRoute, resolveAlarmRoute],
@@ -58,7 +60,9 @@ mountCrud(iotAlarmsRouter, iotAlarmContract,
 // ─── 告警规则 ────────────────────────────────────────────────────────────────
 export const iotAlarmRulesRouter = new OpenAPIHono({ defaultHook: validationHook });
 
-mountCrud(iotAlarmRulesRouter, iotAlarmRuleContract,
+mountCrud(
+  iotAlarmRulesRouter,
+  iotAlarmRuleContract,
   {
     list: listIotAlarmRules,
     get: async (id: number) => mapIotAlarmRule(await ensureIotAlarmRuleExists(id)),
@@ -74,7 +78,9 @@ mountCrud(iotAlarmRulesRouter, iotAlarmRuleContract,
 // ─── 维护窗口 ────────────────────────────────────────────────────────────────
 export const iotMaintenanceWindowsRouter = new OpenAPIHono({ defaultHook: validationHook });
 
-mountCrud(iotMaintenanceWindowsRouter, iotMaintenanceWindowContract,
+mountCrud(
+  iotMaintenanceWindowsRouter,
+  iotMaintenanceWindowContract,
   {
     list: listIotMaintenanceWindows,
     get: async (id: number) => mapIotMaintenanceWindow(await ensureIotMaintenanceWindowExists(id)),

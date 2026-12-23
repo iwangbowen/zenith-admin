@@ -56,12 +56,24 @@ function createChain(result: unknown = []): any {
 }
 
 const client = { ip: '1.1.1.1', ua: 'ua' };
-const localUser = { id: 42, username: 'alice', email: 'alice@example.com', status: 'enabled', tenantId: null, password: 'x' };
+const localUser = {
+  id: 42,
+  username: 'alice',
+  email: 'alice@example.com',
+  status: 'enabled',
+  tenantId: null,
+  password: 'x',
+};
 const providerStub = {
   provider: 'github' as const,
   getAuthUrl: vi.fn((state: string) => `https://idp.example/authorize?state=${state}`),
   getToken: vi.fn(async () => ({ accessToken: 'at' })),
-  getUserInfo: vi.fn(async () => ({ openId: 'gh-1', nickname: 'alice', email: 'alice@example.com', emailVerified: true })),
+  getUserInfo: vi.fn(async () => ({
+    openId: 'gh-1',
+    nickname: 'alice',
+    email: 'alice@example.com',
+    emailVerified: true,
+  })),
 };
 
 function storedState(payload: Record<string, unknown>) {
@@ -82,7 +94,12 @@ beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(getOAuthProvider).mockResolvedValue(providerStub as never);
   providerStub.getToken.mockResolvedValue({ accessToken: 'at' });
-  providerStub.getUserInfo.mockResolvedValue({ openId: 'gh-1', nickname: 'alice', email: 'alice@example.com', emailVerified: true });
+  providerStub.getUserInfo.mockResolvedValue({
+    openId: 'gh-1',
+    nickname: 'alice',
+    email: 'alice@example.com',
+    emailVerified: true,
+  });
   providerStub.getAuthUrl.mockImplementation((state: string) => `https://idp.example/authorize?state=${state}`);
   vi.mocked(userHasPlatformSuperRole).mockResolvedValue(false);
   redisMock.set.mockResolvedValue('OK' as never);
@@ -94,7 +111,12 @@ describe('generateAuthUrl / generateBindAuthUrl', () => {
     const { authUrl, state } = await generateAuthUrl('github');
     expect(state).toMatch(/^[A-Za-z0-9_-]{32}$/);
     expect(authUrl).toContain(`state=${state}`);
-    expect(redisMock.set).toHaveBeenCalledWith(`test:oauth-state:${state}`, expect.stringContaining('"intent":"login"'), 'EX', 600);
+    expect(redisMock.set).toHaveBeenCalledWith(
+      `test:oauth-state:${state}`,
+      expect.stringContaining('"intent":"login"'),
+      'EX',
+      600,
+    );
   });
 
   it('绑定：state 绑定到当前用户', async () => {
@@ -136,16 +158,28 @@ describe('handleOAuthCallback（登录）', () => {
 
     const result = await handleOAuthCallback('github', { code: 'c', state: 's', deviceId: 'd1' }, client);
 
-    expect(completeLoginWithMfa).toHaveBeenCalledWith(expect.objectContaining({ id: 42 }), expect.objectContaining({ ip: '1.1.1.1', deviceId: 'd1' }), expect.stringContaining('github'));
+    expect(completeLoginWithMfa).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 42 }),
+      expect.objectContaining({ ip: '1.1.1.1', deviceId: 'd1' }),
+      expect.stringContaining('github'),
+    );
     expect(result.data).toEqual({ token: { accessToken: 'a', refreshToken: 'r' } });
     expect(result.message).toBe('登录成功');
   });
 
   it('MFA 命中时透传挑战', async () => {
     storedState({ provider: 'github', intent: 'login' });
-    dbMock.select.mockReturnValueOnce(createChain([{ id: 9, userId: 42 }])).mockReturnValueOnce(createChain([localUser]));
+    dbMock.select
+      .mockReturnValueOnce(createChain([{ id: 9, userId: 42 }]))
+      .mockReturnValueOnce(createChain([localUser]));
     dbMock.update.mockReturnValueOnce(createChain([]));
-    vi.mocked(completeLoginWithMfa).mockResolvedValue({ mfaRequired: true, challengeId: 'ch', methods: ['totp'], expiresAt: 1, reason: null } as never);
+    vi.mocked(completeLoginWithMfa).mockResolvedValue({
+      mfaRequired: true,
+      challengeId: 'ch',
+      methods: ['totp'],
+      expiresAt: 1,
+      reason: null,
+    } as never);
 
     const result = await handleOAuthCallback('github', { code: 'c', state: 's' }, client);
     expect(result.data).toMatchObject({ mfaRequired: true, challengeId: 'ch' });
@@ -167,7 +201,12 @@ describe('handleOAuthCallback（登录）', () => {
 
   it('未绑定 + 邮箱未验证 → needBind（即使开启了 autoLinkByEmail）', async () => {
     storedState({ provider: 'github', intent: 'login' });
-    providerStub.getUserInfo.mockResolvedValueOnce({ openId: 'gh-1', nickname: 'alice', email: 'alice@example.com', emailVerified: false });
+    providerStub.getUserInfo.mockResolvedValueOnce({
+      openId: 'gh-1',
+      nickname: 'alice',
+      email: 'alice@example.com',
+      emailVerified: false,
+    });
     dbMock.select.mockReturnValueOnce(createChain([]));
 
     const result = await handleOAuthCallback('github', { code: 'c', state: 's' }, client);
@@ -187,7 +226,9 @@ describe('handleOAuthCallback（登录）', () => {
     vi.mocked(completeLoginWithMfa).mockResolvedValue({ token: { accessToken: 'a', refreshToken: 'r' } } as never);
 
     const result = await handleOAuthCallback('github', { code: 'c', state: 's' }, client);
-    expect(insertChain.values).toHaveBeenCalledWith(expect.objectContaining({ userId: 42, provider: 'github', openId: 'gh-1' }));
+    expect(insertChain.values).toHaveBeenCalledWith(
+      expect.objectContaining({ userId: 42, provider: 'github', openId: 'gh-1' }),
+    );
     expect(result.message).toBe('登录成功');
   });
 
@@ -253,7 +294,9 @@ describe('bindOAuthAccount（绑定）', () => {
     dbMock.insert.mockReturnValueOnce(insertChain);
 
     await bindOAuthAccount('github', 'c', 's');
-    expect(insertChain.values).toHaveBeenCalledWith(expect.objectContaining({ userId: 7, provider: 'github', openId: 'gh-1' }));
+    expect(insertChain.values).toHaveBeenCalledWith(
+      expect.objectContaining({ userId: 7, provider: 'github', openId: 'gh-1' }),
+    );
   });
 
   it('该第三方身份已被他人绑定 → 400', async () => {

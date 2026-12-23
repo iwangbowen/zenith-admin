@@ -30,10 +30,12 @@ async function endpoint(): Promise<string> {
 }
 
 afterEach(async () => {
-  await Promise.all([...servers].map(async (server) => {
-    server.closeAllConnections();
-    await new Promise<void>((resolve) => server.close(() => resolve()));
-  }));
+  await Promise.all(
+    [...servers].map(async (server) => {
+      server.closeAllConnections();
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }),
+  );
   servers.clear();
 });
 

@@ -25,9 +25,10 @@ const resource = createResourceQueries(reportSubscriptionContract, {
 
 export const reportSubscriptionKeys = {
   ...resource.keys,
-  history: (id?: number) => id === undefined
-    ? contractKey(reportDeliveryRunContract.list)
-    : contractKey(reportDeliveryRunContract.list, { query: historyQuery(id) }),
+  history: (id?: number) =>
+    id === undefined
+      ? contractKey(reportDeliveryRunContract.list)
+      : contractKey(reportDeliveryRunContract.list, { query: historyQuery(id) }),
 };
 
 export const useReportSubscriptionList = resource.useList;

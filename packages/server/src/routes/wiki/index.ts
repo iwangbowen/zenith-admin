@@ -1,6 +1,11 @@
 import {
-  wikiCommentContract, wikiDocContract, wikiGovernanceContract,
-  wikiSpaceContract, wikiStatsContract, wikiTagContract, wikiTemplateContract,
+  wikiCommentContract,
+  wikiDocContract,
+  wikiGovernanceContract,
+  wikiSpaceContract,
+  wikiStatsContract,
+  wikiTagContract,
+  wikiTemplateContract,
 } from '@zenith/shared/wiki';
 import { defineRouteDomain } from '../_kit';
 import wikiSpacesRoutes from './wiki-spaces';

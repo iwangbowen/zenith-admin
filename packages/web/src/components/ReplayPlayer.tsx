@@ -24,7 +24,16 @@ const MOUSE_INTERACTION_CLICK = 2;
 interface RrwebEventLite {
   type: number;
   timestamp: number;
-  data?: { tag?: string; payload?: unknown; source?: number; type?: number; x?: number; y?: number; width?: number; height?: number };
+  data?: {
+    tag?: string;
+    payload?: unknown;
+    source?: number;
+    type?: number;
+    x?: number;
+    y?: number;
+    width?: number;
+    height?: number;
+  };
 }
 
 interface RrwebPlayerInstance {
@@ -42,10 +51,16 @@ export interface ReplayMarker {
   label: string;
 }
 
-interface ClickPoint { xPct: number; yPct: number }
+interface ClickPoint {
+  xPct: number;
+  yPct: number;
+}
 
 /** 点击热点数据：归一化坐标 + 录制视口（用于计算回放内容区矩形） */
-interface ClickHeatData { points: ClickPoint[]; viewport: { width: number; height: number } | null }
+interface ClickHeatData {
+  points: ClickPoint[];
+  viewport: { width: number; height: number } | null;
+}
 
 /** 网络面板行（http 面包屑提取） */
 interface NetworkRow {
@@ -83,7 +98,9 @@ function extractNetworkRows(events: RrwebEventLite[], baseTs: number): NetworkRo
   const rows: NetworkRow[] = [];
   for (const e of events) {
     if (e.type !== EVENT_CUSTOM || e.data?.tag !== 'breadcrumb') continue;
-    const crumb = e.data.payload as { type?: string; message?: string; data?: { status?: number; durationMs?: number } } | undefined;
+    const crumb = e.data.payload as
+      | { type?: string; message?: string; data?: { status?: number; durationMs?: number } }
+      | undefined;
     if (crumb?.type !== 'http' || !crumb.message) continue;
     rows.push({
       offsetMs: Math.max(0, e.timestamp - baseTs),
@@ -138,10 +155,11 @@ function extractClickHeat(events: RrwebEventLite[]): ClickHeatData {
         push(p.x, p.y);
       }
     } else if (
-      e.type === EVENT_INCREMENTAL
-      && e.data?.source === INCREMENTAL_SOURCE_MOUSE_INTERACTION
-      && e.data?.type === MOUSE_INTERACTION_CLICK
-      && typeof e.data.x === 'number' && typeof e.data.y === 'number'
+      e.type === EVENT_INCREMENTAL &&
+      e.data?.source === INCREMENTAL_SOURCE_MOUSE_INTERACTION &&
+      e.data?.type === MOUSE_INTERACTION_CLICK &&
+      typeof e.data.x === 'number' &&
+      typeof e.data.y === 'number'
     ) {
       if (viewportW > 0 && viewportH > 0) push(e.data.x, e.data.y);
       else pendingRaw.push({ x: e.data.x, y: e.data.y });
@@ -155,7 +173,15 @@ function formatOffset(ms: number): string {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
 
-export default function ReplayPlayer({ replayId, segments, errors, perfEvents, startedAt, live = false, width }: Readonly<ReplayPlayerProps>) {
+export default function ReplayPlayer({
+  replayId,
+  segments,
+  errors,
+  perfEvents,
+  startedAt,
+  live = false,
+  width,
+}: Readonly<ReplayPlayerProps>) {
   const containerRef = useRef<HTMLDivElement>(null);
   const playerRef = useRef<RrwebPlayerInstance | null>(null);
   /** 已加载的最大 seq（live 增量追流游标） */
@@ -164,7 +190,9 @@ export default function ReplayPlayer({ replayId, segments, errors, perfEvents, s
   segmentsRef.current = segments;
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [timeline, setTimeline] = useState<{ baseTs: number; durationMs: number; markers: ReplayMarker[] } | null>(null);
+  const [timeline, setTimeline] = useState<{ baseTs: number; durationMs: number; markers: ReplayMarker[] } | null>(
+    null,
+  );
   const [clickHeat, setClickHeat] = useState<ClickHeatData>({ points: [], viewport: null });
   const [showHeat, setShowHeat] = useState(false);
   /** 播放器画面区尺寸（不含控制条），用于热点层定位 */
@@ -201,7 +229,11 @@ export default function ReplayPlayer({ replayId, segments, errors, perfEvents, s
     for (const p of perfEvents) {
       const offsetMs = toOffset(p.createdAt);
       if (offsetMs === null) continue;
-      markers.push({ offsetMs, kind: 'perf', label: `${p.metricName}: ${p.metricName === 'CLS' ? p.metricValue.toFixed(3) : Math.round(p.metricValue) + 'ms'}` });
+      markers.push({
+        offsetMs,
+        kind: 'perf',
+        label: `${p.metricName}: ${p.metricName === 'CLS' ? p.metricValue.toFixed(3) : Math.round(p.metricValue) + 'ms'}`,
+      });
     }
     return markers;
   }, [perfEvents, toOffset]);
@@ -308,7 +340,8 @@ export default function ReplayPlayer({ replayId, segments, errors, perfEvents, s
             durationMs: Math.max(1, events[events.length - 1].timestamp - baseTs),
             markers: extractMarkers(events, baseTs),
           });
-          setClickHeat(extractClickHeat(events));          setNetworkRows(extractNetworkRows(events, baseTs));
+          setClickHeat(extractClickHeat(events));
+          setNetworkRows(extractNetworkRows(events, baseTs));
         }
         // 播放进度事件：驱动 DevTools 面板当前行高亮
         playerRef.current?.addEventListener?.('ui-update-current-time', (params) => {
@@ -330,7 +363,9 @@ export default function ReplayPlayer({ replayId, segments, errors, perfEvents, s
       try {
         playerRef.current?.pause?.();
         playerRef.current?.$destroy?.();
-      } catch { /* ignore */ }
+      } catch {
+        /* ignore */
+      }
       playerRef.current = null;
     };
     // segments 增量由下方 live effect 处理，避免轮询刷新导致播放器整体重建
@@ -357,7 +392,9 @@ export default function ReplayPlayer({ replayId, segments, errors, perfEvents, s
         loadedSeqRef.current = Math.max(loadedSeqRef.current, seg.seq);
       }
     })();
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, [live, segments, replayId]);
 
   if (segments.length === 0 && !live) {
@@ -371,152 +408,212 @@ export default function ReplayPlayer({ replayId, segments, errors, perfEvents, s
           {live && (
             <Tag color="red" size="small">
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                <span style={{ width: 6, height: 6, borderRadius: '50%', background: 'currentcolor', animation: 'zx-live-pulse 1.2s infinite' }} />
+                <span
+                  style={{
+                    width: 6,
+                    height: 6,
+                    borderRadius: '50%',
+                    background: 'currentcolor',
+                    animation: 'zx-live-pulse 1.2s infinite',
+                  }}
+                />
                 实时旁观
               </span>
             </Tag>
           )}
           {!live && clickHeat.points.length > 0 && (
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, marginLeft: 'auto' }}>
-              <Text type="tertiary" size="small">点击热点（{clickHeat.points.length}）</Text>
+              <Text type="tertiary" size="small">
+                点击热点（{clickHeat.points.length}）
+              </Text>
               <Tooltip content="热点为视口相对位置的近似还原，页面滚动时可能存在偏移">
-                <Info size={14} style={{ color: 'var(--semi-color-text-2)', cursor: 'help' }} aria-label="点击热点说明" />
+                <Info
+                  size={14}
+                  style={{ color: 'var(--semi-color-text-2)', cursor: 'help' }}
+                  aria-label="点击热点说明"
+                />
               </Tooltip>
               <Switch size="small" checked={showHeat} onChange={setShowHeat} aria-label="切换点击热点显示" />
             </span>
           )}
         </div>
-        {error
-          ? <Text type="danger">{error}</Text>
-          : (
-            <>
-              <div style={{ display: 'flex', justifyContent: 'center' }}>
-                {/* 相对定位包裹层收敛到播放器自身宽度，热点层锚定回放内容区而非外层容器 */}
-                <div style={{ position: 'relative' }}>
-                  <div ref={containerRef} className="zx-replay-player" />
-                  {showHeat && !live && heatRect && (
-                    <div
-                      style={{ position: 'absolute', ...heatRect, pointerEvents: 'none', overflow: 'hidden' }}
-                      aria-hidden="true"
-                    >
-                      {clickHeat.points.map((p, i) => (
-                        <span
-                          key={`${p.xPct}-${p.yPct}-${i}`}
-                          style={{
-                            position: 'absolute',
-                            left: `${p.xPct}%`,
-                            top: `${p.yPct}%`,
-                            width: 22,
-                            height: 22,
-                            marginLeft: -11,
-                            marginTop: -11,
-                            borderRadius: '50%',
-                            background: 'radial-gradient(circle, rgba(255,77,79,0.55) 0%, rgba(255,77,79,0.18) 55%, transparent 75%)',
-                          }}
-                        />
-                      ))}
-                    </div>
-                  )}
-                </div>
-              </div>
-              {timeline && allMarkers.length > 0 && !live && (
-                <div style={{ margin: '12px 4px 0' }}>
+        {error ? (
+          <Text type="danger">{error}</Text>
+        ) : (
+          <>
+            <div style={{ display: 'flex', justifyContent: 'center' }}>
+              {/* 相对定位包裹层收敛到播放器自身宽度，热点层锚定回放内容区而非外层容器 */}
+              <div style={{ position: 'relative' }}>
+                <div ref={containerRef} className="zx-replay-player" />
+                {showHeat && !live && heatRect && (
                   <div
-                    style={{
-                      position: 'relative', height: 18, borderRadius: 'var(--semi-border-radius-small)',
-                      background: 'var(--semi-color-fill-0)',
-                    }}
-                    aria-label="回放事件标注条"
+                    style={{ position: 'absolute', ...heatRect, pointerEvents: 'none', overflow: 'hidden' }}
+                    aria-hidden="true"
                   >
-                    {allMarkers.map((m, i) => (
-                      <Tooltip key={`${m.kind}-${m.offsetMs}-${i}`} content={`[${formatOffset(m.offsetMs)}] ${MARKER_STYLE[m.kind].label} · ${m.label}`}>
-                        <button
-                          type="button"
-                          onClick={() => safePlayerCall((p) => p.goto?.(m.offsetMs, false))}
-                          style={{
-                            position: 'absolute',
-                            left: `${Math.min(99, (m.offsetMs / timeline.durationMs) * 100).toFixed(2)}%`,
-                            top: m.kind === 'error' ? 2 : 5,
-                            width: m.kind === 'error' ? 14 : 8,
-                            height: m.kind === 'error' ? 14 : 8,
-                            borderRadius: '50%',
-                            border: 'none',
-                            padding: 0,
-                            cursor: 'pointer',
-                            background: MARKER_STYLE[m.kind].color,
-                          }}
-                          aria-label={`跳转到 ${formatOffset(m.offsetMs)} 的${MARKER_STYLE[m.kind].label}`}
-                        />
-                      </Tooltip>
+                    {clickHeat.points.map((p, i) => (
+                      <span
+                        key={`${p.xPct}-${p.yPct}-${i}`}
+                        style={{
+                          position: 'absolute',
+                          left: `${p.xPct}%`,
+                          top: `${p.yPct}%`,
+                          width: 22,
+                          height: 22,
+                          marginLeft: -11,
+                          marginTop: -11,
+                          borderRadius: '50%',
+                          background:
+                            'radial-gradient(circle, rgba(255,77,79,0.55) 0%, rgba(255,77,79,0.18) 55%, transparent 75%)',
+                        }}
+                      />
                     ))}
                   </div>
-                  <div style={{ display: 'flex', gap: 12, marginTop: 6 }}>
-                    {(['error', 'navigation', 'signal', 'perf'] as const).map((kind) => (
+                )}
+              </div>
+            </div>
+            {timeline && allMarkers.length > 0 && !live && (
+              <div style={{ margin: '12px 4px 0' }}>
+                <div
+                  style={{
+                    position: 'relative',
+                    height: 18,
+                    borderRadius: 'var(--semi-border-radius-small)',
+                    background: 'var(--semi-color-fill-0)',
+                  }}
+                  aria-label="回放事件标注条"
+                >
+                  {allMarkers.map((m, i) => (
+                    <Tooltip
+                      key={`${m.kind}-${m.offsetMs}-${i}`}
+                      content={`[${formatOffset(m.offsetMs)}] ${MARKER_STYLE[m.kind].label} · ${m.label}`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => safePlayerCall((p) => p.goto?.(m.offsetMs, false))}
+                        style={{
+                          position: 'absolute',
+                          left: `${Math.min(99, (m.offsetMs / timeline.durationMs) * 100).toFixed(2)}%`,
+                          top: m.kind === 'error' ? 2 : 5,
+                          width: m.kind === 'error' ? 14 : 8,
+                          height: m.kind === 'error' ? 14 : 8,
+                          borderRadius: '50%',
+                          border: 'none',
+                          padding: 0,
+                          cursor: 'pointer',
+                          background: MARKER_STYLE[m.kind].color,
+                        }}
+                        aria-label={`跳转到 ${formatOffset(m.offsetMs)} 的${MARKER_STYLE[m.kind].label}`}
+                      />
+                    </Tooltip>
+                  ))}
+                </div>
+                <div style={{ display: 'flex', gap: 12, marginTop: 6 }}>
+                  {(['error', 'navigation', 'signal', 'perf'] as const).map(
+                    (kind) =>
                       allMarkers.some((m) => m.kind === kind) && (
                         <Text key={kind} type="tertiary" size="small">
-                          <span style={{
-                            display: 'inline-block', width: 8, height: 8, borderRadius: '50%',
-                            background: MARKER_STYLE[kind].color, marginRight: 4,
-                          }} />
+                          <span
+                            style={{
+                              display: 'inline-block',
+                              width: 8,
+                              height: 8,
+                              borderRadius: '50%',
+                              background: MARKER_STYLE[kind].color,
+                              marginRight: 4,
+                            }}
+                          />
                           {MARKER_STYLE[kind].label}
                         </Text>
-                      )
-                    ))}
-                    <Text type="quaternary" size="small">点击打点跳转到对应时刻</Text>
-                  </div>
+                      ),
+                  )}
+                  <Text type="quaternary" size="small">
+                    点击打点跳转到对应时刻
+                  </Text>
                 </div>
-              )}
-              {!live && (networkRows.length > 0 || consoleRows.length > 0) && (
-                <Tabs type="line" size="small" collapsible="auto" style={{ marginTop: 12 }} lazyRender>
-                  <TabPane tab={`网络（${networkRows.length}）`} itemKey="network">
-                    <div style={{ maxHeight: 220, overflowY: 'auto' }} role="list" aria-label="回放期间的网络请求">
-                      {networkRows.map((row, i) => {
-                        const isCurrent = row.offsetMs <= currentTime && (networkRows[i + 1]?.offsetMs ?? Infinity) > currentTime;
-                        return (
-                          <button
-                            key={`${row.offsetMs}-${i}`}
-                            type="button"
-                            onClick={() => safePlayerCall((p) => p.goto?.(row.offsetMs, false))}
-                            className="zx-replay-devtools-row"
-                            style={isCurrent ? { background: 'var(--semi-color-fill-0)' } : undefined}
+              </div>
+            )}
+            {!live && (networkRows.length > 0 || consoleRows.length > 0) && (
+              <Tabs type="line" size="small" collapsible="auto" style={{ marginTop: 12 }} lazyRender>
+                <TabPane tab={`网络（${networkRows.length}）`} itemKey="network">
+                  <div style={{ maxHeight: 220, overflowY: 'auto' }} role="list" aria-label="回放期间的网络请求">
+                    {networkRows.map((row, i) => {
+                      const isCurrent =
+                        row.offsetMs <= currentTime && (networkRows[i + 1]?.offsetMs ?? Infinity) > currentTime;
+                      return (
+                        <button
+                          key={`${row.offsetMs}-${i}`}
+                          type="button"
+                          onClick={() => safePlayerCall((p) => p.goto?.(row.offsetMs, false))}
+                          className="zx-replay-devtools-row"
+                          style={isCurrent ? { background: 'var(--semi-color-fill-0)' } : undefined}
+                        >
+                          <Text type="quaternary" size="small" style={{ width: 44, flexShrink: 0 }}>
+                            {formatOffset(row.offsetMs)}
+                          </Text>
+                          <Text
+                            type={row.failed ? 'danger' : 'secondary'}
+                            size="small"
+                            ellipsis={{ showTooltip: true }}
+                            style={{ flex: 1, minWidth: 0 }}
                           >
-                            <Text type="quaternary" size="small" style={{ width: 44, flexShrink: 0 }}>{formatOffset(row.offsetMs)}</Text>
-                            <Text type={row.failed ? 'danger' : 'secondary'} size="small" ellipsis={{ showTooltip: true }} style={{ flex: 1, minWidth: 0 }}>
-                              {row.message}
+                            {row.message}
+                          </Text>
+                          {row.durationMs !== undefined && (
+                            <Text
+                              type={row.durationMs > 2000 ? 'warning' : 'quaternary'}
+                              size="small"
+                              style={{ flexShrink: 0 }}
+                            >
+                              {Math.round(row.durationMs)}ms
                             </Text>
-                            {row.durationMs !== undefined && (
-                              <Text type={row.durationMs > 2000 ? 'warning' : 'quaternary'} size="small" style={{ flexShrink: 0 }}>{Math.round(row.durationMs)}ms</Text>
-                            )}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </TabPane>
-                  <TabPane tab={`错误控制台（${consoleRows.length}）`} itemKey="console">
-                    <div style={{ maxHeight: 220, overflowY: 'auto' }} role="list" aria-label="回放期间的错误">
-                      {consoleRows.length === 0
-                        ? <Text type="quaternary" size="small" style={{ padding: 8, display: 'block' }}>本次回放没有错误</Text>
-                        : consoleRows.map((row) => (
-                          <button
-                            key={row.id}
-                            type="button"
-                            onClick={() => safePlayerCall((p) => p.goto?.(row.offsetMs, false))}
-                            className="zx-replay-devtools-row"
-                            style={row.offsetMs <= currentTime ? { background: 'var(--semi-color-fill-0)' } : undefined}
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </TabPane>
+                <TabPane tab={`错误控制台（${consoleRows.length}）`} itemKey="console">
+                  <div style={{ maxHeight: 220, overflowY: 'auto' }} role="list" aria-label="回放期间的错误">
+                    {consoleRows.length === 0 ? (
+                      <Text type="quaternary" size="small" style={{ padding: 8, display: 'block' }}>
+                        本次回放没有错误
+                      </Text>
+                    ) : (
+                      consoleRows.map((row) => (
+                        <button
+                          key={row.id}
+                          type="button"
+                          onClick={() => safePlayerCall((p) => p.goto?.(row.offsetMs, false))}
+                          className="zx-replay-devtools-row"
+                          style={row.offsetMs <= currentTime ? { background: 'var(--semi-color-fill-0)' } : undefined}
+                        >
+                          <Text type="quaternary" size="small" style={{ width: 44, flexShrink: 0 }}>
+                            {formatOffset(row.offsetMs)}
+                          </Text>
+                          <Tag
+                            size="small"
+                            color={row.level === 'fatal' || row.level === 'error' ? 'red' : 'orange'}
+                            style={{ flexShrink: 0 }}
                           >
-                            <Text type="quaternary" size="small" style={{ width: 44, flexShrink: 0 }}>{formatOffset(row.offsetMs)}</Text>
-                            <Tag size="small" color={row.level === 'fatal' || row.level === 'error' ? 'red' : 'orange'} style={{ flexShrink: 0 }}>{row.errorType}</Tag>
-                            <Text type="danger" size="small" ellipsis={{ showTooltip: true }} style={{ flex: 1, minWidth: 0 }}>
-                              {row.message}
-                            </Text>
-                          </button>
-                        ))}
-                    </div>
-                  </TabPane>
-                </Tabs>
-              )}
-            </>
-          )}
+                            {row.errorType}
+                          </Tag>
+                          <Text
+                            type="danger"
+                            size="small"
+                            ellipsis={{ showTooltip: true }}
+                            style={{ flex: 1, minWidth: 0 }}
+                          >
+                            {row.message}
+                          </Text>
+                        </button>
+                      ))
+                    )}
+                  </div>
+                </TabPane>
+              </Tabs>
+            )}
+          </>
+        )}
       </div>
     </Spin>
   );

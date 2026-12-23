@@ -15,4 +15,8 @@ import { createRedisStub } from './test-utils/redis-stub';
 
 vi.mock('./lib/redis', () => ({ default: createRedisStub(), closeRedis: vi.fn() }));
 
-vi.mock('./lib/rate-limit-redis', () => { const client = createRedisStub(); client.eval = vi.fn().mockResolvedValue([0, 60000, 100, 1]); return { limiterRedis: client }; });
+vi.mock('./lib/rate-limit-redis', () => {
+  const client = createRedisStub();
+  client.eval = vi.fn().mockResolvedValue([0, 60000, 100, 1]);
+  return { limiterRedis: client };
+});

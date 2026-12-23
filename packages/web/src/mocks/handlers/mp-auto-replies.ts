@@ -29,9 +29,13 @@ export const mpAutoRepliesHandlers = [
   }),
 
   mock(mpAutoReplyContract.create, ({ body, ok }) => {
-    if ((body.replyType === 'subscribe' || body.replyType === 'default')
-      && mockMpAutoReplies.some((r) => r.accountId === body.accountId && r.replyType === body.replyType)) {
-      return badRequest(body.replyType === 'subscribe' ? '已存在关注回复，请直接编辑' : '已存在默认回复，请直接编辑', { status: 400 });
+    if (
+      (body.replyType === 'subscribe' || body.replyType === 'default') &&
+      mockMpAutoReplies.some((r) => r.accountId === body.accountId && r.replyType === body.replyType)
+    ) {
+      return badRequest(body.replyType === 'subscribe' ? '已存在关注回复，请直接编辑' : '已存在默认回复，请直接编辑', {
+        status: 400,
+      });
     }
     const now = mockDateTime();
     const item: MpAutoReply = {

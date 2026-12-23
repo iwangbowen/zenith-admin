@@ -55,7 +55,12 @@ export function useNginxSiteAction() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ name, action }: { name: string; action: 'enable' | 'disable' | 'delete' }) => {
-      const op = action === 'delete' ? nginxSiteContract.remove : action === 'enable' ? nginxSiteContract.enable : nginxSiteContract.disable;
+      const op =
+        action === 'delete'
+          ? nginxSiteContract.remove
+          : action === 'enable'
+            ? nginxSiteContract.enable
+            : nginxSiteContract.disable;
       return api(op, { params: { name } });
     },
     onSuccess: (_data, { name, action }) => {

@@ -8,8 +8,6 @@ const { listIpAccessLogs } = lazyService(() => import('../../services/platform/i
 
 const ipAccessLogsRoute = new OpenAPIHono({ defaultHook: validationHook });
 
-mountCrud(ipAccessLogsRoute, ipAccessLogContract,
-  { list: listIpAccessLogs },
-);
+mountCrud(ipAccessLogsRoute, ipAccessLogContract, { list: listIpAccessLogs });
 
 export default ipAccessLogsRoute;

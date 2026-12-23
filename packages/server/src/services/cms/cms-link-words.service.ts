@@ -27,11 +27,16 @@ export function invalidateLinkWordCache() {
 
 /** 站点启用的内链词（长词优先，避免短词抢占长词的子串） */
 export async function getEnabledLinkWords(siteId: number): Promise<CmsLinkWordRow[]> {
-  if (isCmsGenerationRead()) return memoCmsBuild(`link-words:${siteId}`, async () => (await db.select().from(cmsLinkWords).where(eq(cmsLinkWords.siteId, siteId)))
-    .filter(row => row.status === 'enabled' && isValidCmsLink(row.url)).sort((a, b) => b.keyword.length - a.keyword.length));
+  if (isCmsGenerationRead())
+    return memoCmsBuild(`link-words:${siteId}`, async () =>
+      (await db.select().from(cmsLinkWords).where(eq(cmsLinkWords.siteId, siteId)))
+        .filter((row) => row.status === 'enabled' && isValidCmsLink(row.url))
+        .sort((a, b) => b.keyword.length - a.keyword.length),
+    );
   if (!wordCache || Date.now() - wordCache.loadedAt >= CACHE_TTL_MS) {
-    const rows = (await db.select().from(cmsLinkWords).where(eq(cmsLinkWords.status, 'enabled')))
-      .filter((row) => isValidCmsLink(row.url));
+    const rows = (await db.select().from(cmsLinkWords).where(eq(cmsLinkWords.status, 'enabled'))).filter((row) =>
+      isValidCmsLink(row.url),
+    );
     const bySite = new Map<number, CmsLinkWordRow[]>();
     for (const row of rows) {
       const arr = bySite.get(row.siteId) ?? [];
@@ -50,14 +55,23 @@ export async function getEnabledLinkWords(siteId: number): Promise<CmsLinkWordRo
  * 正文内链词替换：仅处理标签外的文本节点，跳过 <a>/<script>/<style> 内部，
  * 每个关键词按 maxReplaces 限次替换。
  */
-export function applyLinkWords(html: string, words: Pick<CmsLinkWordRow, 'keyword' | 'url' | 'maxReplaces'>[], resolveLink?: CmsLinkResolver): string {
+export function applyLinkWords(
+  html: string,
+  words: Pick<CmsLinkWordRow, 'keyword' | 'url' | 'maxReplaces'>[],
+  resolveLink?: CmsLinkResolver,
+): string {
   if (!html || words.length === 0) return html;
   const safeWords = words.filter((word) => isValidCmsLink(word.url) && (!resolveLink || !!resolveLink(word.url)));
   if (safeWords.length === 0) return html;
   const budgets = new Map(safeWords.map((w) => [w.keyword, w.maxReplaces]));
   // URL 进入 href 属性上下文，必须转义防注入；命中的关键词文本保持原样（源 HTML 已是安全文本节点）
   const escapeAttr = (s: string) =>
-    s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&#39;');
+    s
+      .replaceAll('&', '&amp;')
+      .replaceAll('<', '&lt;')
+      .replaceAll('>', '&gt;')
+      .replaceAll('"', '&quot;')
+      .replaceAll("'", '&#39;');
   const parts = html.split(/(<[^>]+>)/g);
   let skipDepth = 0; // 处于 <a>/<script>/<style> 内部的层级
   const escapedKeywords = [...safeWords]
@@ -99,10 +113,7 @@ export async function ensureCmsLinkWordExists(id: number): Promise<CmsLinkWordRo
 
 export async function listCmsLinkWords(q: QueryOutputOf<typeof cmsSeoContract.linkWordList>) {
   await assertSiteAccess(q.siteId);
-  const where = buildWhere(
-    eq(cmsLinkWords.siteId, q.siteId),
-    keywordCondition(q.keyword, [cmsLinkWords.keyword]),
-  );
+  const where = buildWhere(eq(cmsLinkWords.siteId, q.siteId), keywordCondition(q.keyword, [cmsLinkWords.keyword]));
   return listRows({
     page: q.page,
     pageSize: q.pageSize,

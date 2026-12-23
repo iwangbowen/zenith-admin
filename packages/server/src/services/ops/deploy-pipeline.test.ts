@@ -2,7 +2,13 @@ import { createHash } from 'node:crypto';
 import { Writable } from 'node:stream';
 import { describe, expect, it } from 'vitest';
 import type { DeployRunSnapshot, DeployStep } from '@zenith/shared/ops';
-import { HostExecError, type ExecResult, type RemoteHostExecutor, type StreamHandle, type StreamOptions } from '../../lib/host-exec';
+import {
+  HostExecError,
+  type ExecResult,
+  type RemoteHostExecutor,
+  type StreamHandle,
+  type StreamOptions,
+} from '../../lib/host-exec';
 import {
   DeployCancelledError,
   DeployStepError,
@@ -46,7 +52,10 @@ class FakeHost implements RemoteHostExecutor {
   healthAttempts = 0;
   restartCount = 0;
 
-  constructor(readonly root: string, readonly opts: FakeHostOptions = {}) {
+  constructor(
+    readonly root: string,
+    readonly opts: FakeHostOptions = {},
+  ) {
     this.current = opts.current ?? null;
     this.releases = new Set(opts.releases ?? []);
     this.files = { ...(opts.files ?? {}) };
@@ -80,7 +89,9 @@ class FakeHost implements RemoteHostExecutor {
         return ok(`/usr/bin/${args[1]}\n`);
       }
       case 'df':
-        return ok(`Filesystem 1024-blocks Used Available Capacity Mounted on\n/dev/sda1 100000000 50000000 ${this.opts.availKb ?? 40_000_000} 50% /\n`);
+        return ok(
+          `Filesystem 1024-blocks Used Available Capacity Mounted on\n/dev/sda1 100000000 50000000 ${this.opts.availKb ?? 40_000_000} 50% /\n`,
+        );
       case 'sha256sum': {
         const sha = this.files[args[0]];
         if (!sha) this.fail(`sha256sum: ${args[0]}: No such file or directory`);
@@ -95,7 +106,8 @@ class FakeHost implements RemoteHostExecutor {
       }
       case 'test': {
         const p = args[1];
-        if (p.startsWith(L.shared + '/')) return this.shared.has(p.slice(L.shared.length + 1)) ? ok() : this.fail('', 1);
+        if (p.startsWith(L.shared + '/'))
+          return this.shared.has(p.slice(L.shared.length + 1)) ? ok() : this.fail('', 1);
         if (p.startsWith(L.releases + '/')) {
           const [name, ...rest] = p.slice(L.releases.length + 1).split('/');
           return this.releaseFiles.get(name)?.has(rest.join('/')) ? ok() : this.fail('', 1);
@@ -176,7 +188,10 @@ class FakeHost implements RemoteHostExecutor {
         });
       },
     };
-    return { sftp: sftp as unknown as Awaited<ReturnType<RemoteHostExecutor['acquireSftp']>>['sftp'], release: () => {} };
+    return {
+      sftp: sftp as unknown as Awaited<ReturnType<RemoteHostExecutor['acquireSftp']>>['sftp'],
+      release: () => {},
+    };
   }
 }
 
@@ -194,7 +209,15 @@ function snapshot(overrides: Partial<DeployRunSnapshot> = {}): DeployRunSnapshot
     restartMode: 'systemd',
     serviceName: 'order-svc',
     scripts: { beforeSwitch: null, restart: null },
-    healthCheck: { type: 'http', url: 'http://127.0.0.1:8080/health', port: null, command: null, timeoutSeconds: 5, retries: 2, intervalSeconds: 0 },
+    healthCheck: {
+      type: 'http',
+      url: 'http://127.0.0.1:8080/health',
+      port: null,
+      command: null,
+      timeoutSeconds: 5,
+      retries: 2,
+      intervalSeconds: 0,
+    },
     env: {},
     autoRollback: true,
     strategy: 'rolling',
@@ -224,8 +247,12 @@ function makeInput(host: FakeHost, overrides: Partial<HostPipelineInput> = {}) {
     version: '1.2.0',
     appKey: 'order-svc',
     artifact: artifact(),
-    log: (level, step, line) => { logs.push(`${level}${step ? `@${step}` : ''}: ${line}`); },
-    onStep: (step) => { steps.push(step); },
+    log: (level, step, line) => {
+      logs.push(`${level}${step ? `@${step}` : ''}: ${line}`);
+    },
+    onStep: (step) => {
+      steps.push(step);
+    },
     ...overrides,
   };
   return { input, steps, logs };
@@ -253,7 +280,13 @@ describe('runHostPipeline · deploy', () => {
     const result = await runHostPipeline(input);
 
     expect(steps).toEqual(['preflight', 'upload', 'unpack', 'switch', 'restart', 'health_check', 'prune']);
-    expect(result).toMatchObject({ previousReleaseName: null, rolledBack: false, sizeBytes: 2048 * 1024, prunedReleaseNames: [], uploadSkipped: false });
+    expect(result).toMatchObject({
+      previousReleaseName: null,
+      rolledBack: false,
+      sizeBytes: 2048 * 1024,
+      prunedReleaseNames: [],
+      uploadSkipped: false,
+    });
     expect(host.current).toBe('20260101120000-1.2.0');
     expect(host.restartCount).toBe(1);
     expect(host.healthAttempts).toBe(1);
@@ -298,7 +331,10 @@ describe('runHostPipeline · deploy', () => {
 
   it('清理时上一版永远保留（即使主机上有更新的失败残留目录）', async () => {
     // 1.1.0-a 部署失败留下的目录名比上一版 1.0.0 新；keepReleases = 1 时应删掉残留而保留回滚目标 1.0.0
-    const host = new FakeHost(ROOT, { current: '20251201000000-1.0.0', releases: ['20251201000000-1.0.0', '20251215000000-1.1.0'] });
+    const host = new FakeHost(ROOT, {
+      current: '20251201000000-1.0.0',
+      releases: ['20251201000000-1.0.0', '20251215000000-1.1.0'],
+    });
     const { input } = makeInput(host, { snapshot: snapshot({ keepReleases: 1 }), releaseName: '20260101120000-1.2.0' });
     const result = await runHostPipeline(input);
     expect(result.prunedReleaseNames).toEqual(['20251215000000-1.1.0']);
@@ -306,7 +342,11 @@ describe('runHostPipeline · deploy', () => {
   });
 
   it('健康检查重试后仍失败且 autoRollback 开启 → 切回上一版并重启，结果 rolled_back', async () => {
-    const host = new FakeHost(ROOT, { current: '20251201000000-1.1.0', releases: ['20251201000000-1.1.0'], healthFailures: 10 });
+    const host = new FakeHost(ROOT, {
+      current: '20251201000000-1.1.0',
+      releases: ['20251201000000-1.1.0'],
+      healthFailures: 10,
+    });
     const { input, logs } = makeInput(host);
     const err = await runHostPipeline(input).catch((e) => e);
     expect(err).toBeInstanceOf(DeployStepError);
@@ -321,7 +361,11 @@ describe('runHostPipeline · deploy', () => {
   });
 
   it('autoRollback 关闭时健康检查失败只报错，current 留在新版', async () => {
-    const host = new FakeHost(ROOT, { current: '20251201000000-1.1.0', releases: ['20251201000000-1.1.0'], healthFailures: 10 });
+    const host = new FakeHost(ROOT, {
+      current: '20251201000000-1.1.0',
+      releases: ['20251201000000-1.1.0'],
+      healthFailures: 10,
+    });
     const { input } = makeInput(host, { snapshot: snapshot({ autoRollback: false }) });
     const err = await runHostPipeline(input).catch((e) => e);
     expect((err as DeployStepError).rolledBack).toBe(false);
@@ -342,7 +386,10 @@ describe('runHostPipeline · deploy', () => {
     let cancelled = false;
     const { input, steps } = makeInput(host, {
       isCancelled: () => cancelled,
-      onStep: (step) => { steps.push(step); if (step === 'unpack') cancelled = true; },
+      onStep: (step) => {
+        steps.push(step);
+        if (step === 'unpack') cancelled = true;
+      },
     });
     await expect(runHostPipeline(input)).rejects.toBeInstanceOf(DeployCancelledError);
     expect(steps).toEqual(['preflight', 'upload', 'unpack']);
@@ -354,7 +401,9 @@ describe('runHostPipeline · deploy', () => {
     let cancelled = false;
     const { input } = makeInput(host, {
       isCancelled: () => cancelled,
-      onStep: (step) => { if (step === 'restart') cancelled = true; },
+      onStep: (step) => {
+        if (step === 'restart') cancelled = true;
+      },
     });
     const result = await runHostPipeline(input);
     expect(result.rolledBack).toBe(false);
@@ -388,24 +437,34 @@ describe('runHostPipeline · deploy', () => {
     // application.yml 不在 shared/ 但制品自带：先搬到 shared/ 作为种子
     expect(host.calls).toContain(`cp -a ${releaseDir}/config/application.yml ${ROOT}/shared/config/application.yml`);
     expect(host.symlinks).toContainEqual({ target: `${ROOT}/shared/logs`, link: `${releaseDir}/logs` });
-    expect(host.symlinks).toContainEqual({ target: `${ROOT}/shared/config/application.yml`, link: `${releaseDir}/config/application.yml` });
+    expect(host.symlinks).toContainEqual({
+      target: `${ROOT}/shared/config/application.yml`,
+      link: `${releaseDir}/config/application.yml`,
+    });
   });
 
   it('before_switch 钩子在 release 目录内执行并带上部署环境变量；脚本非零退出 → 步骤失败且不切换', async () => {
     const host = new FakeHost(ROOT, { current: '20251201000000-1.1.0', releases: ['20251201000000-1.1.0'] });
-    const { input, logs } = makeInput(host, { snapshot: snapshot({ scripts: { beforeSwitch: 'pnpm install --frozen-lockfile --prod', restart: null }, env: { NODE_ENV: 'production' } }) });
+    const { input, logs } = makeInput(host, {
+      snapshot: snapshot({
+        scripts: { beforeSwitch: 'pnpm install --frozen-lockfile --prod', restart: null },
+        env: { NODE_ENV: 'production' },
+      }),
+    });
     await runHostPipeline(input);
     expect(host.scripts).toHaveLength(1);
     expect(host.scripts[0].cwd).toBe(`${ROOT}/releases/20260101120000-1.2.0`);
-    expect(host.scripts[0].env).toEqual(expect.arrayContaining([
-      'NODE_ENV=production',
-      'ZENITH_APP_KEY=order-svc',
-      'ZENITH_VERSION=1.2.0',
-      'ZENITH_RELEASE_NAME=20260101120000-1.2.0',
-      `ZENITH_RELEASE_PATH=${ROOT}/releases/20260101120000-1.2.0`,
-      `ZENITH_CURRENT_PATH=${ROOT}/current`,
-      'ZENITH_PREVIOUS_RELEASE=20251201000000-1.1.0',
-    ]));
+    expect(host.scripts[0].env).toEqual(
+      expect.arrayContaining([
+        'NODE_ENV=production',
+        'ZENITH_APP_KEY=order-svc',
+        'ZENITH_VERSION=1.2.0',
+        'ZENITH_RELEASE_NAME=20260101120000-1.2.0',
+        `ZENITH_RELEASE_PATH=${ROOT}/releases/20260101120000-1.2.0`,
+        `ZENITH_CURRENT_PATH=${ROOT}/current`,
+        'ZENITH_PREVIOUS_RELEASE=20251201000000-1.1.0',
+      ]),
+    );
     expect(logs.some((l) => l.includes('hello from script'))).toBe(true);
 
     const failing = new FakeHost(ROOT, { current: '20251201000000-1.1.0', releases: ['20251201000000-1.1.0'] });
@@ -418,13 +477,21 @@ describe('runHostPipeline · deploy', () => {
 
   it('restartMode = script 在 current 目录执行重启脚本；none 跳过', async () => {
     const host = new FakeHost(ROOT);
-    const { input } = makeInput(host, { snapshot: snapshot({ restartMode: 'script', serviceName: null, scripts: { beforeSwitch: null, restart: 'pm2 reload app' } }) });
+    const { input } = makeInput(host, {
+      snapshot: snapshot({
+        restartMode: 'script',
+        serviceName: null,
+        scripts: { beforeSwitch: null, restart: 'pm2 reload app' },
+      }),
+    });
     await runHostPipeline(input);
     expect(host.scripts.at(-1)).toMatchObject({ cwd: `${ROOT}/current`, script: 'pm2 reload app' });
     expect(host.restartCount).toBe(0);
 
     const none = new FakeHost(ROOT);
-    const { input: noneInput, logs } = makeInput(none, { snapshot: snapshot({ restartMode: 'none', serviceName: null }) });
+    const { input: noneInput, logs } = makeInput(none, {
+      snapshot: snapshot({ restartMode: 'none', serviceName: null }),
+    });
     await runHostPipeline(noneInput);
     expect(none.restartCount).toBe(0);
     expect(logs.some((l) => l.includes('无需重启'))).toBe(true);
@@ -441,8 +508,16 @@ describe('runHostPipeline · rollback / restart', () => {
   });
 
   it('回滚：跳过上传解包，直接切换 + 重启 + 健康检查', async () => {
-    const host = new FakeHost(ROOT, { current: '20260101120000-1.2.0', releases: ['20251201000000-1.1.0', '20260101120000-1.2.0'] });
-    const { input, steps } = makeInput(host, { kind: 'rollback', releaseName: '20251201000000-1.1.0', version: '1.1.0', artifact: undefined });
+    const host = new FakeHost(ROOT, {
+      current: '20260101120000-1.2.0',
+      releases: ['20251201000000-1.1.0', '20260101120000-1.2.0'],
+    });
+    const { input, steps } = makeInput(host, {
+      kind: 'rollback',
+      releaseName: '20251201000000-1.1.0',
+      version: '1.1.0',
+      artifact: undefined,
+    });
     const result = await runHostPipeline(input);
     expect(steps).toEqual(['preflight', 'switch', 'restart', 'health_check']);
     expect(result.previousReleaseName).toBe('20260101120000-1.2.0');
@@ -451,7 +526,11 @@ describe('runHostPipeline · rollback / restart', () => {
   });
 
   it('回滚时健康检查失败 → 自动切回原来的版本', async () => {
-    const host = new FakeHost(ROOT, { current: '20260101120000-1.2.0', releases: ['20251201000000-1.1.0', '20260101120000-1.2.0'], healthFailures: 10 });
+    const host = new FakeHost(ROOT, {
+      current: '20260101120000-1.2.0',
+      releases: ['20251201000000-1.1.0', '20260101120000-1.2.0'],
+      healthFailures: 10,
+    });
     const { input } = makeInput(host, { kind: 'rollback', releaseName: '20251201000000-1.1.0', artifact: undefined });
     const err = await runHostPipeline(input).catch((e) => e);
     expect((err as DeployStepError).rolledBack).toBe(true);
@@ -460,7 +539,12 @@ describe('runHostPipeline · rollback / restart', () => {
 
   it('重启：只走 restart + health_check；无 current 时失败', async () => {
     const host = new FakeHost(ROOT, { current: '20260101120000-1.2.0', releases: ['20260101120000-1.2.0'] });
-    const { input, steps } = makeInput(host, { kind: 'restart', releaseName: null, version: null, artifact: undefined });
+    const { input, steps } = makeInput(host, {
+      kind: 'restart',
+      releaseName: null,
+      version: null,
+      artifact: undefined,
+    });
     const result = await runHostPipeline(input);
     expect(steps).toEqual(['preflight', 'restart', 'health_check']);
     expect(result.previousReleaseName).toBe('20260101120000-1.2.0');
@@ -474,7 +558,11 @@ describe('runHostPipeline · rollback / restart', () => {
   });
 
   it('重启失败不触发回滚（没有切换过）', async () => {
-    const host = new FakeHost(ROOT, { current: '20260101120000-1.2.0', releases: ['20260101120000-1.2.0'], restartFails: true });
+    const host = new FakeHost(ROOT, {
+      current: '20260101120000-1.2.0',
+      releases: ['20260101120000-1.2.0'],
+      restartFails: true,
+    });
     const { input } = makeInput(host, { kind: 'restart', releaseName: null, version: null, artifact: undefined });
     const err = await runHostPipeline(input).catch((e) => e);
     expect((err as DeployStepError).step).toBe('restart');
@@ -484,8 +572,14 @@ describe('runHostPipeline · rollback / restart', () => {
 
 describe('inspectHostReleases', () => {
   it('读取 current 指向与 releases 目录；未初始化的主机返回空', async () => {
-    const host = new FakeHost(ROOT, { current: '20260101120000-1.2.0', releases: ['20251201000000-1.1.0', '20260101120000-1.2.0', 'not-a-release'] });
-    expect(await inspectHostReleases(host, ROOT)).toEqual({ current: '20260101120000-1.2.0', releases: ['20251201000000-1.1.0', '20260101120000-1.2.0'] });
+    const host = new FakeHost(ROOT, {
+      current: '20260101120000-1.2.0',
+      releases: ['20251201000000-1.1.0', '20260101120000-1.2.0', 'not-a-release'],
+    });
+    expect(await inspectHostReleases(host, ROOT)).toEqual({
+      current: '20260101120000-1.2.0',
+      releases: ['20251201000000-1.1.0', '20260101120000-1.2.0'],
+    });
     expect(await inspectHostReleases(new FakeHost(ROOT), ROOT)).toEqual({ current: null, releases: [] });
   });
 });

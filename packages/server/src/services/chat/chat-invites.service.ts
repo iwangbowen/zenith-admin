@@ -3,7 +3,13 @@ import { randomBytes } from 'node:crypto';
 import { HTTPException } from 'hono/http-exception';
 import dayjs from 'dayjs';
 import { db } from '../../db';
-import { chatConversationMembers, chatConversations, chatGroupInvites, chatGroupJoinRequests, users } from '../../db/schema';
+import {
+  chatConversationMembers,
+  chatConversations,
+  chatGroupInvites,
+  chatGroupJoinRequests,
+  users,
+} from '../../db/schema';
 import type { ChatGroupInviteRow } from '../../db/schema/chat';
 import { currentUser } from '../../lib/context';
 import { requireRow } from '../../lib/db-assert';
@@ -32,10 +38,7 @@ function mapInvite(row: ChatGroupInviteRow): ChatGroupInvite {
 
 async function ensureGroupManager(conversationId: number, userId: number) {
   const member = await db.query.chatConversationMembers.findFirst({
-    where: and(
-      eq(chatConversationMembers.conversationId, conversationId),
-      eq(chatConversationMembers.userId, userId),
-    ),
+    where: and(eq(chatConversationMembers.conversationId, conversationId), eq(chatConversationMembers.userId, userId)),
   });
   if (member?.role !== 'owner' && member?.role !== 'admin') {
     throw new HTTPException(403, { message: '只有群主或管理员才能执行该操作' });
@@ -66,22 +69,22 @@ export async function getOrCreateInvite(conversationId: number): Promise<ChatGro
   await ensureGroupManager(conversationId, me.userId);
 
   const existing = await db.query.chatGroupInvites.findFirst({
-    where: and(
-      eq(chatGroupInvites.conversationId, conversationId),
-      eq(chatGroupInvites.enabled, true),
-    ),
+    where: and(eq(chatGroupInvites.conversationId, conversationId), eq(chatGroupInvites.enabled, true)),
     orderBy: [desc(chatGroupInvites.id)],
   });
   if (existing && (!existing.expiresAt || existing.expiresAt > new Date())) {
     return mapInvite(existing);
   }
 
-  const [row] = await db.insert(chatGroupInvites).values({
-    conversationId,
-    token: randomBytes(24).toString('hex'),
-    createdBy: me.userId,
-    expiresAt: dayjs().add(INVITE_TTL_DAYS, 'day').toDate(),
-  }).returning();
+  const [row] = await db
+    .insert(chatGroupInvites)
+    .values({
+      conversationId,
+      token: randomBytes(24).toString('hex'),
+      createdBy: me.userId,
+      expiresAt: dayjs().add(INVITE_TTL_DAYS, 'day').toDate(),
+    })
+    .returning();
   return mapInvite(row);
 }
 
@@ -91,16 +94,17 @@ export async function resetInvite(conversationId: number): Promise<ChatGroupInvi
   await requireChatGroup(conversationId);
   await ensureGroupManager(conversationId, me.userId);
 
-  await db.update(chatGroupInvites)
-    .set({ enabled: false })
-    .where(eq(chatGroupInvites.conversationId, conversationId));
+  await db.update(chatGroupInvites).set({ enabled: false }).where(eq(chatGroupInvites.conversationId, conversationId));
 
-  const [row] = await db.insert(chatGroupInvites).values({
-    conversationId,
-    token: randomBytes(24).toString('hex'),
-    createdBy: me.userId,
-    expiresAt: dayjs().add(INVITE_TTL_DAYS, 'day').toDate(),
-  }).returning();
+  const [row] = await db
+    .insert(chatGroupInvites)
+    .values({
+      conversationId,
+      token: randomBytes(24).toString('hex'),
+      createdBy: me.userId,
+      expiresAt: dayjs().add(INVITE_TTL_DAYS, 'day').toDate(),
+    })
+    .returning();
   return mapInvite(row);
 }
 
@@ -127,10 +131,7 @@ export async function getInviteInfo(token: string): Promise<ChatInviteInfo> {
   const [memberCount, myMembership] = await Promise.all([
     db.$count(chatConversationMembers, eq(chatConversationMembers.conversationId, conv.id)),
     db.query.chatConversationMembers.findFirst({
-      where: and(
-        eq(chatConversationMembers.conversationId, conv.id),
-        eq(chatConversationMembers.userId, me.userId),
-      ),
+      where: and(eq(chatConversationMembers.conversationId, conv.id), eq(chatConversationMembers.userId, me.userId)),
     }),
   ]);
 
@@ -144,23 +145,43 @@ export async function getInviteInfo(token: string): Promise<ChatInviteInfo> {
 }
 
 /** 直接入群和审批入群都校验目标账号归属，并原子记录邀请使用次数。 */
-async function addMemberViaInvite(conversationId: number, tenantId: number | null, userId: number, inviteId: number | null): Promise<void> {
+async function addMemberViaInvite(
+  conversationId: number,
+  tenantId: number | null,
+  userId: number,
+  inviteId: number | null,
+): Promise<void> {
   const targetUser = await db.transaction(async (tx) => {
-    const [group] = await tx.select({ id: chatConversations.id }).from(chatConversations).where(and(
-      eq(chatConversations.id, conversationId), exactTenantCondition(chatConversations.tenantId, tenantId),
-    )).limit(1).for('update');
+    const [group] = await tx
+      .select({ id: chatConversations.id })
+      .from(chatConversations)
+      .where(and(eq(chatConversations.id, conversationId), exactTenantCondition(chatConversations.tenantId, tenantId)))
+      .limit(1)
+      .for('update');
     requireRow(group, '会话不存在');
-    const memberCount = await tx.$count(chatConversationMembers, eq(chatConversationMembers.conversationId, conversationId));
-    if (memberCount >= MAX_GROUP_MEMBERS) throw new HTTPException(400, { message: `群成员已达上限（${MAX_GROUP_MEMBERS}人）` });
-    const [user] = await tx.select({ id: users.id, nickname: users.nickname, avatar: users.avatar }).from(users).where(and(
-      eq(users.id, userId), eq(users.status, 'enabled'), exactTenantCondition(users.tenantId, tenantId),
-    )).limit(1).for('share');
+    const memberCount = await tx.$count(
+      chatConversationMembers,
+      eq(chatConversationMembers.conversationId, conversationId),
+    );
+    if (memberCount >= MAX_GROUP_MEMBERS)
+      throw new HTTPException(400, { message: `群成员已达上限（${MAX_GROUP_MEMBERS}人）` });
+    const [user] = await tx
+      .select({ id: users.id, nickname: users.nickname, avatar: users.avatar })
+      .from(users)
+      .where(and(eq(users.id, userId), eq(users.status, 'enabled'), exactTenantCondition(users.tenantId, tenantId)))
+      .limit(1)
+      .for('share');
     requireRow(user, '用户不存在或已停用');
-    const [inserted] = await tx.insert(chatConversationMembers).values({ conversationId, userId })
-      .onConflictDoNothing().returning({ userId: chatConversationMembers.userId });
+    const [inserted] = await tx
+      .insert(chatConversationMembers)
+      .values({ conversationId, userId })
+      .onConflictDoNothing()
+      .returning({ userId: chatConversationMembers.userId });
     if (!inserted) return null;
     if (inviteId !== null) {
-      await tx.update(chatGroupInvites).set({ usedCount: sql`${chatGroupInvites.usedCount} + 1` })
+      await tx
+        .update(chatGroupInvites)
+        .set({ usedCount: sql`${chatGroupInvites.usedCount} + 1` })
         .where(and(eq(chatGroupInvites.id, inviteId), eq(chatGroupInvites.conversationId, conversationId)));
     }
     return user;
@@ -172,10 +193,16 @@ async function addMemberViaInvite(conversationId: number, tenantId: number | nul
   const { appendSystemMessage } = await import('./chat.service');
   await appendSystemMessage(conversationId, `${targetUser.nickname} 通过邀请链接加入了群聊`);
   const members = await memberIdsOf(conversationId);
-  scheduleSendToUsers(members.map((id) => ({ userId: id })), {
-    type: 'chat:member-join',
-    payload: { conversationId, user: { id: targetUser.id, nickname: targetUser.nickname, avatar: targetUser.avatar ?? null } },
-  });
+  scheduleSendToUsers(
+    members.map((id) => ({ userId: id })),
+    {
+      type: 'chat:member-join',
+      payload: {
+        conversationId,
+        user: { id: targetUser.id, nickname: targetUser.nickname, avatar: targetUser.avatar ?? null },
+      },
+    },
+  );
 }
 
 /**
@@ -188,10 +215,7 @@ export async function joinByInvite(token: string, message?: string): Promise<{ j
   const conv = await requireChatGroup(invite.conversationId);
 
   const existingMember = await db.query.chatConversationMembers.findFirst({
-    where: and(
-      eq(chatConversationMembers.conversationId, conv.id),
-      eq(chatConversationMembers.userId, me.userId),
-    ),
+    where: and(eq(chatConversationMembers.conversationId, conv.id), eq(chatConversationMembers.userId, me.userId)),
   });
   if (existingMember) throw new HTTPException(400, { message: '你已在该群聊中' });
 
@@ -218,10 +242,13 @@ export async function joinByInvite(token: string, message?: string): Promise<{ j
   });
 
   const managers = await managerIdsOf(conv.id);
-  scheduleSendToUsers(managers.map((id) => ({ userId: id })), {
-    type: 'chat:join-request',
-    payload: { conversationId: conv.id },
-  });
+  scheduleSendToUsers(
+    managers.map((id) => ({ userId: id })),
+    {
+      type: 'chat:join-request',
+      payload: { conversationId: conv.id },
+    },
+  );
   return { joined: false };
 }
 
@@ -232,10 +259,7 @@ export async function listJoinRequests(conversationId: number): Promise<ChatGrou
   await ensureGroupManager(conversationId, me.userId);
 
   const rows = await db.query.chatGroupJoinRequests.findMany({
-    where: and(
-      eq(chatGroupJoinRequests.conversationId, conversationId),
-      eq(chatGroupJoinRequests.status, 'pending'),
-    ),
+    where: and(eq(chatGroupJoinRequests.conversationId, conversationId), eq(chatGroupJoinRequests.status, 'pending')),
     orderBy: [desc(chatGroupJoinRequests.id)],
     with: { user: { columns: { id: true, nickname: true, avatar: true } } },
   });
@@ -272,15 +296,19 @@ export async function handleJoinRequest(requestId: number, approve: boolean): Pr
     }
   }
 
-  await db.update(chatGroupJoinRequests)
+  await db
+    .update(chatGroupJoinRequests)
     .set({ status: approve ? 'approved' : 'rejected', handledBy: me.userId, handledAt: new Date() })
     .where(eq(chatGroupJoinRequests.id, requestId));
 
   const managers = await managerIdsOf(request.conversationId);
-  scheduleSendToUsers([...managers, request.userId].map((id) => ({ userId: id })), {
-    type: 'chat:member-update',
-    payload: { conversationId: request.conversationId },
-  });
+  scheduleSendToUsers(
+    [...managers, request.userId].map((id) => ({ userId: id })),
+    {
+      type: 'chat:member-update',
+      payload: { conversationId: request.conversationId },
+    },
+  );
 }
 
 /** 开启/关闭入群审批；群主/管理员 */
@@ -289,13 +317,14 @@ export async function setJoinApproval(conversationId: number, enabled: boolean):
   const conv = await requireChatGroup(conversationId);
   await ensureGroupManager(conversationId, me.userId);
   if (conv.joinApproval === enabled) return;
-  await db.update(chatConversations)
-    .set({ joinApproval: enabled })
-    .where(eq(chatConversations.id, conversationId));
+  await db.update(chatConversations).set({ joinApproval: enabled }).where(eq(chatConversations.id, conversationId));
 
   const members = await memberIdsOf(conversationId);
-  scheduleSendToUsers(members.map((id) => ({ userId: id })), {
-    type: 'chat:group-update',
-    payload: { conversationId, joinApproval: enabled },
-  });
+  scheduleSendToUsers(
+    members.map((id) => ({ userId: id })),
+    {
+      type: 'chat:group-update',
+      payload: { conversationId, joinApproval: enabled },
+    },
+  );
 }

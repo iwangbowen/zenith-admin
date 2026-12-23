@@ -15,7 +15,13 @@ export function toStatus(connection: MonitorWsConnection, now: number): Connecti
  * 列与详情面板共用同一个组件，避免同一状态在两处漂移。
  */
 export function WsConnectionStatusTag({ status }: { status: ConnectionStatus }) {
-  return status === 'active'
-    ? <Tag color="green" size="small">活跃</Tag>
-    : <Tag color="orange" size="small">空闲</Tag>;
+  return status === 'active' ? (
+    <Tag color="green" size="small">
+      活跃
+    </Tag>
+  ) : (
+    <Tag color="orange" size="small">
+      空闲
+    </Tag>
+  );
 }

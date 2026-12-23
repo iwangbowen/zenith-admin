@@ -40,15 +40,20 @@ function row(label: string, value: string | null | undefined, mono = false): str
 
 export function renderPrintVerifyPage(view: PrintVerifyView): string {
   if (!view.valid) {
-    return shell('验真失败', `
+    return shell(
+      '验真失败',
+      `
 <span class="badge bad">无法验证</span>
 <h1>该二维码无效</h1>
-<p>令牌无法识别或对应的审批单已不存在。请确认打印件来源，必要时联系单据发起人。</p>`);
+<p>令牌无法识别或对应的审批单已不存在。请确认打印件来源，必要时联系单据发起人。</p>`,
+    );
   }
   const archived = view.archive
     ? `<p class="foot">系统已在 ${escapeHtml(view.archive.archivedAt)} 生成归档原件，SHA-256：<code>${escapeHtml(view.archive.sha256)}</code>。可将手中 PDF 文件的校验值与此比对。</p>`
     : '<p class="foot">该审批单尚未生成归档原件；本页信息以系统当前记录为准。</p>';
-  return shell(`审批单验真 · ${view.serialNo ?? view.title ?? ''}`, `
+  return shell(
+    `审批单验真 · ${view.serialNo ?? view.title ?? ''}`,
+    `
 <span class="badge ok">系统签发</span>
 <h1>${escapeHtml(view.title ?? '审批单')}</h1>
 <p>以下为系统实时记录，可用于核对纸质 / PDF 打印件。</p>
@@ -59,5 +64,6 @@ ${row('状态', view.statusText)}
 ${row('发起时间', view.createdAt)}
 ${row('办结时间', view.finishedAt)}
 </dl>
-${archived}`);
+${archived}`,
+  );
 }

@@ -22,7 +22,12 @@ interface FormSelectorPanelProps {
   typeSwitcher?: (disabled: boolean) => ReactNode;
 }
 
-export default function FormSelectorPanel({ formId, formName, onSelect, typeSwitcher }: Readonly<FormSelectorPanelProps>) {
+export default function FormSelectorPanel({
+  formId,
+  formName,
+  onSelect,
+  typeSwitcher,
+}: Readonly<FormSelectorPanelProps>) {
   const queryClient = useQueryClient();
   const [editorOpen, setEditorOpen] = useState(false);
   const [editorFormId, setEditorFormId] = useState<number | null>(null);
@@ -30,11 +35,11 @@ export default function FormSelectorPanel({ formId, formName, onSelect, typeSwit
   const forms = formsQuery.data ?? [];
   const loading = formsQuery.isFetching;
 
-  const selected = forms.find(f => f.id === formId) ?? null;
+  const selected = forms.find((f) => f.id === formId) ?? null;
   const fields = selected?.schema?.fields ?? [];
 
   const handleSelect = (value: unknown) => {
-    const next = forms.find(f => f.id === value) ?? null;
+    const next = forms.find((f) => f.id === value) ?? null;
     onSelect(next);
   };
 
@@ -72,26 +77,43 @@ export default function FormSelectorPanel({ formId, formName, onSelect, typeSwit
               filter
               showClear
               emptyContent={<Typography.Text type="tertiary">暂无启用的表单，请先新建</Typography.Text>}
-              optionList={forms.map(f => ({
+              optionList={forms.map((f) => ({
                 value: f.id,
                 label: f.status === 'disabled' ? `${f.name}（已停用）` : f.name,
               }))}
             />
             {formId && !selected && formName && (
-              <Typography.Text type="warning" size="small">当前绑定：{formName}</Typography.Text>
+              <Typography.Text type="warning" size="small">
+                当前绑定：{formName}
+              </Typography.Text>
             )}
           </div>
         </div>
         <div className="fd-form-selector__bar-right">
-          <Button icon={<RefreshCw size={14} />} type="tertiary" theme="borderless" loading={formsQuery.isFetching} disabled={editorOpen} onClick={() => void formsQuery.refetch()}>
+          <Button
+            icon={<RefreshCw size={14} />}
+            type="tertiary"
+            theme="borderless"
+            loading={formsQuery.isFetching}
+            disabled={editorOpen}
+            onClick={() => void formsQuery.refetch()}
+          >
             刷新
           </Button>
           {selected && (
-            <Button icon={<Pencil size={14} />} type="tertiary" theme="borderless" disabled={editorOpen} onClick={() => openEditor(selected.id)}>
+            <Button
+              icon={<Pencil size={14} />}
+              type="tertiary"
+              theme="borderless"
+              disabled={editorOpen}
+              onClick={() => openEditor(selected.id)}
+            >
               编辑此表单
             </Button>
           )}
-          <CreateButton onClick={() => openEditor(null)} disabled={editorOpen}>新建表单</CreateButton>
+          <CreateButton onClick={() => openEditor(null)} disabled={editorOpen}>
+            新建表单
+          </CreateButton>
         </div>
       </div>
 
@@ -118,7 +140,9 @@ export default function FormSelectorPanel({ formId, formName, onSelect, typeSwit
       ) : (
         <div className="fd-form-selector__preview">
           {loading ? (
-            <div style={{ display: 'flex', justifyContent: 'center', padding: '60px 0' }}><Spin /></div>
+            <div style={{ display: 'flex', justifyContent: 'center', padding: '60px 0' }}>
+              <Spin />
+            </div>
           ) : !selected ? (
             <Empty
               {...emptyIllustration('Idle', 140)}
@@ -137,7 +161,9 @@ export default function FormSelectorPanel({ formId, formName, onSelect, typeSwit
             <div className="fd-form-selector__preview-card">
               <div className="fd-form-selector__preview-title">
                 <Typography.Text strong>{selected.name}</Typography.Text>
-                <Typography.Text type="tertiary" size="small">表单预览（只读）</Typography.Text>
+                <Typography.Text type="tertiary" size="small">
+                  表单预览（只读）
+                </Typography.Text>
               </div>
               <WorkflowFormRenderer
                 fields={fields}

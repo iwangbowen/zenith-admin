@@ -20,10 +20,7 @@ function loadPackage(name, directory) {
   };
 }
 
-const packages = [
-  loadPackage('@zenith/shared', 'shared'),
-  loadPackage('@zenith/analytics-sdk', 'analytics-sdk'),
-];
+const packages = [loadPackage('@zenith/shared', 'shared'), loadPackage('@zenith/analytics-sdk', 'analytics-sdk')];
 
 function matchExport(manifest, subpath) {
   for (const [key, target] of Object.entries(manifest.exports)) {

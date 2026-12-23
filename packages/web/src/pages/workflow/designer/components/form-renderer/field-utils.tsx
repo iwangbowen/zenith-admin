@@ -5,7 +5,12 @@
 import type { ReactNode } from 'react';
 import { Space } from '@douyinfe/semi-ui';
 import dayjs from 'dayjs';
-import type { WorkflowFormField, WorkflowFormFieldColumn, WorkflowFormFieldOptionItem, WorkflowFormCascaderNode } from '@zenith/shared/workflow';
+import type {
+  WorkflowFormField,
+  WorkflowFormFieldColumn,
+  WorkflowFormFieldOptionItem,
+  WorkflowFormCascaderNode,
+} from '@zenith/shared/workflow';
 
 export const PHONE_REGEX = /^1[3-9]\d{9}$/;
 export const EMAIL_REGEX = /^[\w.+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/;
@@ -13,7 +18,7 @@ export const ID_CARD_REGEX = /^[1-9]\d{5}(18|19|20)\d{2}(0[1-9]|1[0-2])(0[1-9]|[
 export const URL_REGEX = /^https?:\/\/.+/;
 
 export const getColumnKey = (parentKey: string, column: WorkflowFormFieldColumn) =>
-  `${parentKey}-col-${column.span}-${column.fields.map(field => field.key).join('-') || 'empty'}`;
+  `${parentKey}-col-${column.span}-${column.fields.map((field) => field.key).join('-') || 'empty'}`;
 
 // ─── 字段列宽（响应式并排） ──────────────────────────────────────────
 const LAYOUT_FULL_WIDTH_TYPES = new Set<string>(['row', 'divider', 'group', 'description', 'detail', 'tabs', 'steps']);
@@ -30,7 +35,9 @@ export function fieldLabelNode(field: WorkflowFormField, required: boolean | und
 }
 
 // 级联选项 → Semi Cascader treeData
-export function toCascaderTreeData(nodes: WorkflowFormCascaderNode[]): Array<{ label: string; value: string; children?: ReturnType<typeof toCascaderTreeData> }> {
+export function toCascaderTreeData(
+  nodes: WorkflowFormCascaderNode[],
+): Array<{ label: string; value: string; children?: ReturnType<typeof toCascaderTreeData> }> {
   return nodes.map((n) => ({
     label: n.label || n.value,
     value: n.value,
@@ -59,7 +66,9 @@ export function getCascadeAllowedOptions(field: WorkflowFormField, values: Recor
   if (Array.isArray(parentValue)) {
     return Array.from(new Set(parentValue.flatMap((value) => field.optionsFrom?.mapping[String(value)] ?? [])));
   }
-  return parentValue === undefined || parentValue === null ? [] : (field.optionsFrom.mapping[String(parentValue)] ?? []);
+  return parentValue === undefined || parentValue === null
+    ? []
+    : (field.optionsFrom.mapping[String(parentValue)] ?? []);
 }
 
 // 显隐/条件求值统一走 shared workflow-form-runtime（与服务端发起校验同源），本模块不再本地实现
@@ -72,7 +81,7 @@ export function buildDisabledDate(field: WorkflowFormField): ((date?: Date) => b
   if (mode === 'noFuture') return (d?: Date) => !!d && dayjs(d).isAfter(dayjs(), 'day');
   const min = field.minDate ? dayjs(field.minDate) : null;
   const max = field.maxDate ? dayjs(field.maxDate) : null;
-  if (!(min?.isValid()) && !(max?.isValid())) return undefined;
+  if (!min?.isValid() && !max?.isValid()) return undefined;
   return (d?: Date) => {
     if (!d) return false;
     const day = dayjs(d);
@@ -83,7 +92,13 @@ export function buildDisabledDate(field: WorkflowFormField): ((date?: Date) => b
 }
 
 // ─── 增强选项：合并 optionItems 元信息，按级联允许值过滤排序 ──────────
-export interface DisplayOption { value: string; label: string; color?: string; disabled?: boolean; imageUrl?: string }
+export interface DisplayOption {
+  value: string;
+  label: string;
+  color?: string;
+  disabled?: boolean;
+  imageUrl?: string;
+}
 export function getDisplayOptions(field: WorkflowFormField, values: Record<string, unknown>): DisplayOption[] {
   const allowed = getCascadeAllowedOptions(field, values);
   const itemMap = new Map<string, WorkflowFormFieldOptionItem>((field.optionItems ?? []).map((it) => [it.value, it]));
@@ -101,7 +116,13 @@ export function optionLabelNode(opt: DisplayOption): ReactNode {
         <img
           src={opt.imageUrl}
           alt={opt.label}
-          style={{ width: 72, height: 54, objectFit: 'cover', borderRadius: 'var(--semi-border-radius-small)', border: '1px solid var(--semi-color-border)' }}
+          style={{
+            width: 72,
+            height: 54,
+            objectFit: 'cover',
+            borderRadius: 'var(--semi-border-radius-small)',
+            border: '1px solid var(--semi-color-border)',
+          }}
         />
         {opt.label}
       </Space>

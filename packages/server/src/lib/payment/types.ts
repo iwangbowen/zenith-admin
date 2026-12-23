@@ -339,13 +339,26 @@ export interface PaymentChannelAdapter {
    * `sandbox=true` 时为模拟实现（生成渠道分账单号即时成功，便于联调与演示）；
    * 生产模式走渠道真实分账 API（微信「请求分账」需商户开通分账权限）。
    */
-  profitShare?(ctx: AdapterContext, order: PaymentOrderRow, receiver: ProfitShareReceiver, outSharingNo: string): Promise<ProfitShareResult>;
+  profitShare?(
+    ctx: AdapterContext,
+    order: PaymentOrderRow,
+    receiver: ProfitShareReceiver,
+    outSharingNo: string,
+  ): Promise<ProfitShareResult>;
   /** 查询分账结果（可选，用于同步 processing 分账单） */
   queryProfitShare?(ctx: AdapterContext, order: PaymentOrderRow, outSharingNo: string): Promise<ProfitShareQueryResult>;
   /** 分账冲正；outReversalNo 是渠道幂等键。 */
-  reverseProfitShare?(ctx: AdapterContext, order: PaymentOrderRow, input: ProfitShareReverseInput): Promise<ProfitShareReverseResult>;
+  reverseProfitShare?(
+    ctx: AdapterContext,
+    order: PaymentOrderRow,
+    input: ProfitShareReverseInput,
+  ): Promise<ProfitShareReverseResult>;
   /** 查询分账冲正结果；unknown/processing 只能经此接口收敛。 */
-  queryProfitShareReverse?(ctx: AdapterContext, order: PaymentOrderRow, input: ProfitShareReverseInput): Promise<ProfitShareReverseQueryResult>;
+  queryProfitShareReverse?(
+    ctx: AdapterContext,
+    order: PaymentOrderRow,
+    input: ProfitShareReverseInput,
+  ): Promise<ProfitShareReverseQueryResult>;
   /**
    * 转账/代付（可选）：微信商家转账到零钱、支付宝单笔转账。
    * `sandbox=true` 时为模拟实现（即时成功）。
@@ -361,7 +374,10 @@ export interface PaymentChannelAdapter {
   /** 查询签约或解约结果；unknown 只能通过此接口收敛。 */
   queryContract?(ctx: AdapterContext, input: ContractQueryInput): Promise<ContractQueryResult>;
   /** 签约代扣：解约（可选）。`sandbox=true` 时为模拟实现（即时解约）。 */
-  terminateContract?(ctx: AdapterContext, input: Pick<ContractSignInput, 'outContractNo'> & { channelContractNo?: string }): Promise<void>;
+  terminateContract?(
+    ctx: AdapterContext,
+    input: Pick<ContractSignInput, 'outContractNo'> & { channelContractNo?: string },
+  ): Promise<void>;
   /** 签约代扣：按协议发起单期扣款（可选，服务端发起，无用户交互）。`sandbox=true` 时即时成功。 */
   deductContract?(ctx: AdapterContext, input: ContractDeductInput): Promise<ContractDeductResult>;
   /** 预授权：冻结资金（可选）。`sandbox=true` 时即时冻结成功；真实渠道需开通资金授权产品权限。 */
@@ -371,7 +387,10 @@ export interface PaymentChannelAdapter {
   /** 预授权：转支付（可选）。冻结资金转正式交易，剩余部分渠道侧自动解冻。 */
   preauthCapture?(ctx: AdapterContext, input: PreauthCaptureInput): Promise<PreauthCaptureResult>;
   /** 预授权：解冻（可选）。 */
-  preauthRelease?(ctx: AdapterContext, input: Pick<PreauthFreezeInput, 'outPreauthNo'> & { channelPreauthNo?: string }): Promise<void>;
+  preauthRelease?(
+    ctx: AdapterContext,
+    input: Pick<PreauthFreezeInput, 'outPreauthNo'> & { channelPreauthNo?: string },
+  ): Promise<void>;
   /**
    * 下载并校验渠道账单：返回原件、标准明细与核验后的汇总，保留可复现证据。
    * `sandbox=true` 时由调用方（recon service）用本地订单生成模拟账单，不会调用此方法。

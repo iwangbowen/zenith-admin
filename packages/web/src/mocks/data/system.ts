@@ -13,9 +13,15 @@ export function getNextCronJobId() {
 
 /** 各 provider 的 write-only 密钥字段：接口不返回，mock 数据里保存以模拟「留空即沿用原值」 */
 export const STORAGE_SECRET_FIELDS = [
-  'ossAccessKeySecret', 's3SecretAccessKey', 'cosSecretKey',
-  'obsSecretAccessKey', 'kodoSecretKey', 'bosSecretAccessKey',
-  'azureAccountKey', 'sftpPassword', 'sftpPrivateKey',
+  'ossAccessKeySecret',
+  's3SecretAccessKey',
+  'cosSecretKey',
+  'obsSecretAccessKey',
+  'kodoSecretKey',
+  'bosSecretAccessKey',
+  'azureAccountKey',
+  'sftpPassword',
+  'sftpPrivateKey',
 ] as const;
 
 export type MockFileStorageConfig = FileStorageConfig & Partial<Record<(typeof STORAGE_SECRET_FIELDS)[number], string>>;

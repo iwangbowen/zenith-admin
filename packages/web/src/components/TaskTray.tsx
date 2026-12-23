@@ -40,7 +40,9 @@ export default function TaskTray() {
   const { popupKey, popupProps, triggerProps, tooltipEnabled } = useHeaderPopupTrigger({
     visible,
     setVisible,
-    onOpen: () => { void refresh({ silent: true }); },
+    onOpen: () => {
+      void refresh({ silent: true });
+    },
     hoverDelays: HOVER_DELAYS,
   });
   const trayTasks = useMemo(
@@ -71,7 +73,14 @@ export default function TaskTray() {
       showArrow
       content={
         <div style={{ width: 340, maxHeight: 420, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
-          <div style={{ padding: '10px 14px 6px', fontWeight: 600, fontSize: 13, borderBottom: '1px solid var(--semi-color-border)' }}>
+          <div
+            style={{
+              padding: '10px 14px 6px',
+              fontWeight: 600,
+              fontSize: 13,
+              borderBottom: '1px solid var(--semi-color-border)',
+            }}
+          >
             我的任务{activeCount > 0 ? `（${activeCount} 个进行中）` : ''}
           </div>
           {trayTasks.length === 0 ? (
@@ -96,11 +105,19 @@ export default function TaskTray() {
                         <Typography.Text strong ellipsis={{ showTooltip: true }} style={{ fontSize: 13, flex: 1 }}>
                           {task.title}
                         </Typography.Text>
-                        {task.status === 'running' && task.cancelRequested
-                          ? <Tag color="orange" size="small">取消中</Tag>
-                          : task.status === 'pending' && task.nextRunAt
-                            ? <Tag color="orange" size="small">等待重试</Tag>
-                            : <Tag color={statusTagMap[task.status].color} size="small">{statusTagMap[task.status].label}</Tag>}
+                        {task.status === 'running' && task.cancelRequested ? (
+                          <Tag color="orange" size="small">
+                            取消中
+                          </Tag>
+                        ) : task.status === 'pending' && task.nextRunAt ? (
+                          <Tag color="orange" size="small">
+                            等待重试
+                          </Tag>
+                        ) : (
+                          <Tag color={statusTagMap[task.status].color} size="small">
+                            {statusTagMap[task.status].label}
+                          </Tag>
+                        )}
                       </div>
                       {/* pending 且无处理明细时进度位无内容可展（状态已由标题行徽标表达），整行省略 */}
                       {(task.status !== 'pending' || task.processedCount > 0) && (
@@ -133,8 +150,18 @@ export default function TaskTray() {
         </div>
       }
     >
-      <div className="admin-header-action admin-header-action--tasks" style={{ display: 'inline-flex', cursor: 'pointer' }} tabIndex={-1} {...triggerProps}>
-        <Badge count={activeCount > 0 ? activeCount : undefined} overflowCount={99} className="admin-notify-badge" style={{ zIndex: 1 }}>
+      <div
+        className="admin-header-action admin-header-action--tasks"
+        style={{ display: 'inline-flex', cursor: 'pointer' }}
+        tabIndex={-1}
+        {...triggerProps}
+      >
+        <Badge
+          count={activeCount > 0 ? activeCount : undefined}
+          overflowCount={99}
+          className="admin-notify-badge"
+          style={{ zIndex: 1 }}
+        >
           <Tooltip content={taskTooltip} position="bottom" clickTriggerToHide condition={tooltipEnabled}>
             <button type="button" className="admin-theme-btn" aria-label={taskTooltip}>
               <ListChecks size={16} strokeWidth={1.5} />

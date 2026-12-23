@@ -4,7 +4,13 @@
 import { and, eq, inArray, lt, or } from 'drizzle-orm';
 import { db } from '../../db';
 import { paymentChannelConfigs, paymentOrders, paymentRefunds } from '../../db/schema';
-import { closeExpiredOrderSafely, createOrderConfigResolver, retryUnsubmittedRefunds, syncOrderStatus, syncRefundStatus } from './payment.service';
+import {
+  closeExpiredOrderSafely,
+  createOrderConfigResolver,
+  retryUnsubmittedRefunds,
+  syncOrderStatus,
+  syncRefundStatus,
+} from './payment.service';
 import logger from '../../lib/logger';
 
 /**
@@ -30,23 +36,34 @@ export async function closeExpiredOrders(): Promise<number> {
     try {
       if (await closeExpiredOrderSafely(order, resolveConfig)) count++;
     } catch (err) {
-      logger.warn('[payment] close expired failed', { orderNo: order.orderNo, err: err instanceof Error ? err.message : 'unknown' });
+      logger.warn('[payment] close expired failed', {
+        orderNo: order.orderNo,
+        err: err instanceof Error ? err.message : 'unknown',
+      });
     }
   }
   return count;
 }
 
 /** 对仍处于 paying/unknown 且创建超过 2 分钟的订单主动查单，纠正状态（回调兜底）。 */
-export async function runReconciliation(): Promise<{ checked: number; fixed: number; refundChecked: number; refundFixed: number; refundRetried: number }> {
+export async function runReconciliation(): Promise<{
+  checked: number;
+  fixed: number;
+  refundChecked: number;
+  refundFixed: number;
+  refundRetried: number;
+}> {
   const retriedRefunds = await retryUnsubmittedRefunds();
   const threshold = new Date(Date.now() - 2 * 60_000);
   const rows = await db
     .select()
     .from(paymentOrders)
-    .where(or(
-      and(inArray(paymentOrders.status, ['paying', 'unknown']), lt(paymentOrders.createdAt, threshold)),
-      and(eq(paymentOrders.status, 'pending'), lt(paymentOrders.submittedAt, threshold)),
-    ))
+    .where(
+      or(
+        and(inArray(paymentOrders.status, ['paying', 'unknown']), lt(paymentOrders.createdAt, threshold)),
+        and(eq(paymentOrders.status, 'pending'), lt(paymentOrders.submittedAt, threshold)),
+      ),
+    )
     .orderBy(paymentOrders.id)
     .limit(RECONCILE_BATCH_SIZE);
   const resolveConfig = createOrderConfigResolver();
@@ -63,14 +80,14 @@ export async function runReconciliation(): Promise<{ checked: number; fixed: num
     .orderBy(paymentRefunds.id)
     .limit(RECONCILE_BATCH_SIZE);
   const orderIds = [...new Set(refunds.map((refund) => refund.orderId).filter((id): id is number => id != null))];
-  const refundOrders = orderIds.length > 0
-    ? await db.select().from(paymentOrders).where(inArray(paymentOrders.id, orderIds))
-    : [];
+  const refundOrders =
+    orderIds.length > 0 ? await db.select().from(paymentOrders).where(inArray(paymentOrders.id, orderIds)) : [];
   const orderById = new Map(refundOrders.map((order) => [order.id, order]));
   const configIds = [...new Set(refundOrders.map((order) => order.channelConfigId))];
-  const configs = configIds.length > 0
-    ? await db.select().from(paymentChannelConfigs).where(inArray(paymentChannelConfigs.id, configIds))
-    : [];
+  const configs =
+    configIds.length > 0
+      ? await db.select().from(paymentChannelConfigs).where(inArray(paymentChannelConfigs.id, configIds))
+      : [];
   const configById = new Map(configs.map((config) => [config.id, config]));
   let refundFixed = 0;
   for (const refund of refunds) {
@@ -87,5 +104,11 @@ export async function runReconciliation(): Promise<{ checked: number; fixed: num
       });
     }
   }
-  return { checked: rows.length, fixed, refundChecked: refunds.length, refundFixed, refundRetried: retriedRefunds.submitted };
+  return {
+    checked: rows.length,
+    fixed,
+    refundChecked: refunds.length,
+    refundFixed,
+    refundRetried: retriedRefunds.submitted,
+  };
 }

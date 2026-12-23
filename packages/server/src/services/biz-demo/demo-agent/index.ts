@@ -77,7 +77,9 @@ export async function registerDemoAgents(mastra: Mastra): Promise<void> {
     logger.warn('[demo-agent] no default provider config, skip demo agent registration');
     return;
   }
-  const model = buildModelChain([{ source: cfg, model: cfg.defaultModel, maxRetries: 1, modelSettings: cfg.modelSettings }]);
+  const model = buildModelChain([
+    { source: cfg, model: cfg.defaultModel, maxRetries: 1, modelSettings: cfg.modelSettings },
+  ]);
 
   // ── ① 自定义工具(createTool + zod):模型可按需查询真实业务数据 ──────────
   const opsSnapshotTool = createTool({

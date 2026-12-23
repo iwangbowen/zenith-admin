@@ -18,7 +18,14 @@ import {
   type SettingsUpdateOperation,
 } from '@zenith/shared/settings';
 import { mock } from '@/mocks/utils/contract';
-import { getMockSettings, mockSettingsEnvelope, mockSettingsRevision, mockSettingsRevisions, previewMockSettingsRestore, putMockSettings } from '@/mocks/data/settings';
+import {
+  getMockSettings,
+  mockSettingsEnvelope,
+  mockSettingsRevision,
+  mockSettingsRevisions,
+  previewMockSettingsRestore,
+  putMockSettings,
+} from '@/mocks/data/settings';
 import { mockDriveSettings } from '@/mocks/data/drive';
 import { mockWikiSettings } from '@/mocks/data/wiki';
 
@@ -60,10 +67,16 @@ function moduleHandlers<M extends SettingsModuleKey>(module: M) {
     mock(history.compare, ({ query, ok }) => {
       const from = mockSettingsRevision(module, query.from);
       const to = mockSettingsRevision(module, query.to);
-      return ok({ fromVersion: query.from, toVersion: query.to, changes: diffSettingsSnapshots(from, to, to.definition, from.definition) });
+      return ok({
+        fromVersion: query.from,
+        toVersion: query.to,
+        changes: diffSettingsSnapshots(from, to, to.definition, from.definition),
+      });
     }),
     mock(history.detail, ({ params, ok }) => ok(mockSettingsRevision(module, params.version))),
-    mock(history.preview, ({ params, body, ok }) => ok(previewMockSettingsRestore(module, params.version, body.baseToken))),
+    mock(history.preview, ({ params, body, ok }) =>
+      ok(previewMockSettingsRestore(module, params.version, body.baseToken)),
+    ),
     mock(history.restore, ({ params, body, ok }) => {
       const saved = putMockSettings(module, { ...body, overrides: {} }, params.version);
       syncDomainMirrors(module);
@@ -73,7 +86,13 @@ function moduleHandlers<M extends SettingsModuleKey>(module: M) {
 }
 
 export const settingsHandlers = [
-  mock(settingsContract.list, ({ ok }) => ok(SETTINGS_MODULE_KEYS.map(moduleMeta).sort((a, b) => SETTINGS_MODULES[a.module].sort - SETTINGS_MODULES[b.module].sort))),
+  mock(settingsContract.list, ({ ok }) =>
+    ok(
+      SETTINGS_MODULE_KEYS.map(moduleMeta).sort(
+        (a, b) => SETTINGS_MODULES[a.module].sort - SETTINGS_MODULES[b.module].sort,
+      ),
+    ),
+  ),
 
   mock(settingsContract.public, ({ ok }) => {
     const result: Record<string, unknown> = {};

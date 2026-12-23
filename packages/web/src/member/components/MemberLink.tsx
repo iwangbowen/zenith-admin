@@ -12,9 +12,21 @@ export function MemberLink({ to, onClick, children, ...rest }: MemberLinkProps) 
   const router = useRouter<MemberRouter>();
   const handleClick = (event: MouseEvent<HTMLAnchorElement>) => {
     onClick?.(event);
-    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    if (
+      event.defaultPrevented ||
+      event.button !== 0 ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey
+    )
+      return;
     event.preventDefault();
     void router.navigate({ href: to }).catch(() => {});
   };
-  return <a {...rest} href={to} onClick={handleClick}>{children}</a>;
+  return (
+    <a {...rest} href={to} onClick={handleClick}>
+      {children}
+    </a>
+  );
 }

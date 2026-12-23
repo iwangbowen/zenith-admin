@@ -38,7 +38,10 @@ export function registerOperationSensitivity(op: AnyOperation): readonly Sensiti
  * 出口自身在生成内容前调用 `resolveMaskDecisions(refs)` 应用同一套策略与豁免。
  * `source` 用 `KIND target` 形式（如 `PRINT workflow_instance`）与 `METHOD /path` 区分。
  */
-export function registerSensitiveSource(source: string, refs: readonly SensitiveFieldRef[]): readonly SensitiveFieldRef[] {
+export function registerSensitiveSource(
+  source: string,
+  refs: readonly SensitiveFieldRef[],
+): readonly SensitiveFieldRef[] {
   byOperation.set(source, refs);
   return refs;
 }

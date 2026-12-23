@@ -12,25 +12,36 @@ import {
 
 describe('CMS site search governance', () => {
   it('filters stop words and normalizes duplicate query/index tokens', () => {
-    expect(filterCmsSearchTokens(
-      ['Zenith', '的', 'CMS', 'zenith', '，', '平台'],
-      new Set(['的']),
-    )).toEqual(['zenith', 'cms', '平台']);
+    expect(filterCmsSearchTokens(['Zenith', '的', 'CMS', 'zenith', '，', '平台'], new Set(['的']))).toEqual([
+      'zenith',
+      'cms',
+      '平台',
+    ]);
   });
 
   it('rejects whitespace/control dictionary tokens in shared and service boundaries', () => {
     for (const word of ['Zenith Admin', 'bad\nword', 'bad word', '***']) {
       expect(normalizeCmsSearchDictionaryWord(word)).toBeNull();
-      expect(createCmsSearchWordSchema.safeParse({
-        siteId: 1, word, type: 'extension', groupName: '测试', weight: 1000, status: 'enabled',
-      }).success).toBe(false);
+      expect(
+        createCmsSearchWordSchema.safeParse({
+          siteId: 1,
+          word,
+          type: 'extension',
+          groupName: '测试',
+          weight: 1000,
+          status: 'enabled',
+        }).success,
+      ).toBe(false);
     }
     expect(SEED_CMS_SEARCH_WORDS[0].word).toBe('ZenithAdmin');
   });
 
   it('isolates a single loadDict failure and continues loading later words', () => {
-    const loadDict = vi.fn()
-      .mockImplementationOnce(() => { throw new Error('bad token'); })
+    const loadDict = vi
+      .fn()
+      .mockImplementationOnce(() => {
+        throw new Error('bad token');
+      })
       .mockImplementationOnce(() => undefined);
     const onError = vi.fn();
     const loaded = loadCmsExtensionWords(
@@ -52,12 +63,14 @@ describe('contentSearchVector（search_vector 唯一写入口）', () => {
   const toQuery = (expr: import('drizzle-orm').SQL) => dialect.sqlToQuery(expr);
 
   it('builds weighted A/B/C tsvector expression with segmented and HTML-stripped params', () => {
-    const { sql: text, params } = toQuery(contentSearchVector(1, {
-      title: 'Zenith平台',
-      seoKeywords: '后台',
-      summary: '管理系统',
-      body: '<p>内容检索</p>',
-    }));
+    const { sql: text, params } = toQuery(
+      contentSearchVector(1, {
+        title: 'Zenith平台',
+        seoKeywords: '后台',
+        summary: '管理系统',
+        body: '<p>内容检索</p>',
+      }),
+    );
     expect(text).toContain("setweight(to_tsvector('simple'::regconfig, $1), 'A')");
     expect(text).toContain("'B'");
     expect(text).toContain("'C'");

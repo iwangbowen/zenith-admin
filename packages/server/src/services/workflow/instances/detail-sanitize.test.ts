@@ -11,15 +11,37 @@ function makeFlow(perms: {
 }): WorkflowFlowData {
   return {
     nodes: [
-      { id: 'n0', data: { key: 'start', label: '发起', type: 'start', ...(perms.start ? { fieldPermissions: perms.start } : {}) } },
-      { id: 'n1', data: { key: 'approve1', label: '审批1', type: 'approve', ...(perms.approve1 ? { fieldPermissions: perms.approve1 } : {}) } },
-      { id: 'n2', data: { key: 'approve2', label: '审批2', type: 'approve', ...(perms.approve2 ? { fieldPermissions: perms.approve2 } : {}) } },
+      {
+        id: 'n0',
+        data: { key: 'start', label: '发起', type: 'start', ...(perms.start ? { fieldPermissions: perms.start } : {}) },
+      },
+      {
+        id: 'n1',
+        data: {
+          key: 'approve1',
+          label: '审批1',
+          type: 'approve',
+          ...(perms.approve1 ? { fieldPermissions: perms.approve1 } : {}),
+        },
+      },
+      {
+        id: 'n2',
+        data: {
+          key: 'approve2',
+          label: '审批2',
+          type: 'approve',
+          ...(perms.approve2 ? { fieldPermissions: perms.approve2 } : {}),
+        },
+      },
     ],
     edges: [],
   } as unknown as WorkflowFlowData;
 }
 
-function makeRow(flow: WorkflowFlowData, opts: { initiatorId?: number; tasks?: Array<{ assigneeId: number | null; nodeKey: string }> } = {}): Row {
+function makeRow(
+  flow: WorkflowFlowData,
+  opts: { initiatorId?: number; tasks?: Array<{ assigneeId: number | null; nodeKey: string }> } = {},
+): Row {
   return {
     formData: { salary: 50000, name: '张三', note: 'x' },
     initiatorId: opts.initiatorId ?? 1,
@@ -40,15 +62,18 @@ describe('sanitizeDetailFormDataForViewer 读侧字段脱敏', () => {
   });
 
   it('查看者跨多节点：任一节点非 hidden 即可见', () => {
-    const row = makeRow(makeFlow({
-      approve1: { salary: 'hidden' },
-      approve2: { salary: 'read' },
-    }), {
-      tasks: [
-        { assigneeId: 9, nodeKey: 'approve1' },
-        { assigneeId: 9, nodeKey: 'approve2' },
-      ],
-    });
+    const row = makeRow(
+      makeFlow({
+        approve1: { salary: 'hidden' },
+        approve2: { salary: 'read' },
+      }),
+      {
+        tasks: [
+          { assigneeId: 9, nodeKey: 'approve1' },
+          { assigneeId: 9, nodeKey: 'approve2' },
+        ],
+      },
+    );
     const out = sanitizeDetailFormDataForViewer(row, 9) as Record<string, unknown>;
     expect(out.salary).toBe(50000);
   });
@@ -73,13 +98,16 @@ describe('sanitizeDetailFormDataForViewer 读侧字段脱敏', () => {
   });
 
   it('发起人同时是审批人：任一映射可见即可见', () => {
-    const row = makeRow(makeFlow({
-      start: { salary: 'hidden' },
-      approve1: { salary: 'read' },
-    }), {
-      initiatorId: 1,
-      tasks: [{ assigneeId: 1, nodeKey: 'approve1' }],
-    });
+    const row = makeRow(
+      makeFlow({
+        start: { salary: 'hidden' },
+        approve1: { salary: 'read' },
+      }),
+      {
+        initiatorId: 1,
+        tasks: [{ assigneeId: 1, nodeKey: 'approve1' }],
+      },
+    );
     const out = sanitizeDetailFormDataForViewer(row, 1) as Record<string, unknown>;
     expect(out.salary).toBe(50000);
   });

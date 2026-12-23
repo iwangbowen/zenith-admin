@@ -3,8 +3,23 @@ import { EntityContextView } from '@/components/entity-relations/EntityRelationB
 import { sameEntity, useEntityRelationNavigationSession } from '@/lib/entity-relation-navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import {
-  Banner, Button, Descriptions, Empty, Form, Popconfirm, Radio, RadioGroup, Select,
-  SideSheet, Spin, TabPane, Tabs, Tag, Toast, Tooltip, Typography,
+  Banner,
+  Button,
+  Descriptions,
+  Empty,
+  Form,
+  Popconfirm,
+  Radio,
+  RadioGroup,
+  Select,
+  SideSheet,
+  Spin,
+  TabPane,
+  Tabs,
+  Tag,
+  Toast,
+  Tooltip,
+  Typography,
 } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import type { FormApi } from '@douyinfe/semi-ui/lib/es/form';
@@ -19,18 +34,45 @@ import { confirmDanger } from '@/utils/confirm';
 import { abortSubmit } from '@/lib/abort-submit';
 import { enumValueOf } from '@zenith/shared/core';
 import {
-  IOT_ACCESS_MODE_LABELS, IOT_COMMAND_STATUS_LABELS, IOT_DEVICE_EVENT_KINDS, IOT_DEVICE_EVENT_KIND_LABELS,
-  IOT_DEVICE_EVENT_KIND_OPTIONS, IOT_EVENT_LEVELS, IOT_EVENT_LEVEL_LABELS, IOT_EVENT_LEVEL_OPTIONS,
-  IOT_LOG_LEVELS, IOT_LOG_LEVEL_LABELS, IOT_LOG_LEVEL_OPTIONS, IOT_PROPERTY_TYPE_LABELS, iotIngestContract,
+  IOT_ACCESS_MODE_LABELS,
+  IOT_COMMAND_STATUS_LABELS,
+  IOT_DEVICE_EVENT_KINDS,
+  IOT_DEVICE_EVENT_KIND_LABELS,
+  IOT_DEVICE_EVENT_KIND_OPTIONS,
+  IOT_EVENT_LEVELS,
+  IOT_EVENT_LEVEL_LABELS,
+  IOT_EVENT_LEVEL_OPTIONS,
+  IOT_LOG_LEVELS,
+  IOT_LOG_LEVEL_LABELS,
+  IOT_LOG_LEVEL_OPTIONS,
+  IOT_PROPERTY_TYPE_LABELS,
+  iotIngestContract,
 } from '@zenith/shared/iot';
 import type {
-  IotCommand, IotDevice, IotDeviceEvent, IotDeviceLog, IotDeviceShadow, IotMetricValue, IotParamDef,
-  IotProductProperty, IotProductService,
+  IotCommand,
+  IotDevice,
+  IotDeviceEvent,
+  IotDeviceLog,
+  IotDeviceShadow,
+  IotMetricValue,
+  IotParamDef,
+  IotProductProperty,
+  IotProductService,
 } from '@zenith/shared/iot';
 import {
-  iotDeviceEventKeys, iotShadowKeys, iotTelemetryKeys,
-  useClearIotDesired, useIotCommands, useIotDeviceEvents, useIotDeviceLogs, useIotDeviceShadow,
-  useIotTelemetry, useIotTelemetryAgg, useResetIotDeviceSecret, useSendIotCommand, useSetIotDesired,
+  iotDeviceEventKeys,
+  iotShadowKeys,
+  iotTelemetryKeys,
+  useClearIotDesired,
+  useIotCommands,
+  useIotDeviceEvents,
+  useIotDeviceLogs,
+  useIotDeviceShadow,
+  useIotTelemetry,
+  useIotTelemetryAgg,
+  useResetIotDeviceSecret,
+  useSendIotCommand,
+  useSetIotDesired,
 } from '@/hooks/queries/iot-devices';
 import { useIotThingModel } from '@/hooks/queries/iot-products';
 import { useWebSocket, useWsConnected } from '@/hooks/useWebSocket';
@@ -67,9 +109,18 @@ function DefField({ def }: Readonly<{ def: IotParamDef }>) {
     case 'number':
       return (
         <Form.InputNumber
-          field={def.identifier} label={label} hideButtons style={{ width: 200 }}
-          min={def.minValue ?? undefined} max={def.maxValue ?? undefined} rules={rules}
-          extraText={def.minValue != null || def.maxValue != null ? `量程 ${def.minValue ?? '-∞'} ~ ${def.maxValue ?? '+∞'}` : undefined}
+          field={def.identifier}
+          label={label}
+          hideButtons
+          style={{ width: 200 }}
+          min={def.minValue ?? undefined}
+          max={def.maxValue ?? undefined}
+          rules={rules}
+          extraText={
+            def.minValue != null || def.maxValue != null
+              ? `量程 ${def.minValue ?? '-∞'} ~ ${def.maxValue ?? '+∞'}`
+              : undefined
+          }
         />
       );
     case 'boolean':
@@ -77,8 +128,14 @@ function DefField({ def }: Readonly<{ def: IotParamDef }>) {
     case 'enum':
       return (
         <Form.Select
-          field={def.identifier} label={label} style={{ width: 200 }} rules={rules}
-          optionList={Object.entries(def.enumOptions ?? {}).map(([value, text]) => ({ value, label: `${text}（${value}）` }))}
+          field={def.identifier}
+          label={label}
+          style={{ width: 200 }}
+          rules={rules}
+          optionList={Object.entries(def.enumOptions ?? {}).map(([value, text]) => ({
+            value,
+            label: `${text}（${value}）`,
+          }))}
         />
       );
     default:
@@ -94,14 +151,20 @@ interface IotDeviceDetailDrawerProps {
 }
 
 /** 设备详情抽屉：接入凭证 / 属性影子 / 遥测曲线 / 指令 / 事件时间线 */
-export default function IotDeviceDetailDrawer({ device, onClose, visible = device !== null, loading = false }: Readonly<IotDeviceDetailDrawerProps>) {
+export default function IotDeviceDetailDrawer({
+  device,
+  onClose,
+  visible = device !== null,
+  loading = false,
+}: Readonly<IotDeviceDetailDrawerProps>) {
   const { hasPermission } = usePermission();
   const palette = useChartPalette();
   const canCommand = hasPermission('iot:command:send');
 
   const deviceId = device?.id ?? null;
   const relationNavigation = useEntityRelationNavigationSession();
-  const restoreRelations = deviceId !== null && sameEntity(relationNavigation?.restore?.ref, { type: 'iot.device', key: String(deviceId) });
+  const restoreRelations =
+    deviceId !== null && sameEntity(relationNavigation?.restore?.ref, { type: 'iot.device', key: String(deviceId) });
   const modelQuery = useIotThingModel(device?.productId ?? null);
   const model = modelQuery.data;
   const shadowQuery = useIotDeviceShadow(deviceId);
@@ -115,11 +178,13 @@ export default function IotDeviceDetailDrawer({ device, onClose, visible = devic
     if (msg.type === 'iot:shadow' && msg.payload.deviceId === deviceId) {
       const { reported, desired, desiredVersion } = msg.payload;
       qc.setQueryData<IotDeviceShadow>(iotShadowKeys.of(deviceId), (prev) =>
-        prev ? { ...prev, reported, desired, desiredVersion } : prev);
+        prev ? { ...prev, reported, desired, desiredVersion } : prev,
+      );
     } else if (msg.type === 'iot:telemetry' && msg.payload.deviceId === deviceId) {
       const { metrics, reportedAt } = msg.payload;
       qc.setQueryData<IotDeviceShadow>(iotShadowKeys.of(deviceId), (prev) =>
-        prev ? { ...prev, reported: { ...prev.reported, ...metrics }, reportedAt, online: true } : prev);
+        prev ? { ...prev, reported: { ...prev.reported, ...metrics }, reportedAt, online: true } : prev,
+      );
       void qc.invalidateQueries({ queryKey: iotTelemetryKeys.all });
     } else if (msg.type === 'iot:device-event' && msg.payload.deviceId === deviceId) {
       void qc.invalidateQueries({ queryKey: iotDeviceEventKeys.all });
@@ -136,7 +201,7 @@ export default function IotDeviceDetailDrawer({ device, onClose, visible = devic
     if (!deviceId || !desiredTarget || !desiredFormApi) abortSubmit();
     let values: Record<string, unknown>;
     try {
-      values = await desiredFormApi.validate() as Record<string, unknown>;
+      values = (await desiredFormApi.validate()) as Record<string, unknown>;
     } catch {
       abortSubmit();
     }
@@ -181,30 +246,38 @@ export default function IotDeviceDetailDrawer({ device, onClose, visible = devic
   const propertyColumns: ColumnProps<PropertyRow>[] = [
     {
       // 名称与标识符拆为两列，各自单行省略（标识符列同物模型抽屉写法）
-      title: '属性', width: 100,
-      render: (_: unknown, r: PropertyRow) => r.prop
-        ? renderEllipsis(r.prop.name)
-        : <Text type="tertiary">未声明</Text>,
+      title: '属性',
+      width: 100,
+      render: (_: unknown, r: PropertyRow) =>
+        r.prop ? renderEllipsis(r.prop.name) : <Text type="tertiary">未声明</Text>,
     },
     {
-      title: '标识符', width: 140,
+      title: '标识符',
+      width: 140,
       render: (_: unknown, r: PropertyRow) => (
-        <Text code ellipsis={{ showTooltip: true }} style={{ maxWidth: '100%' }}>{r.identifier}</Text>
+        <Text code ellipsis={{ showTooltip: true }} style={{ maxWidth: '100%' }}>
+          {r.identifier}
+        </Text>
       ),
     },
     {
-      title: '类型', width: 130,
-      render: (_: unknown, r: PropertyRow) => r.prop
-        ? (
-            <span>
-              <Tag size="small">{IOT_PROPERTY_TYPE_LABELS[r.prop.dataType]}</Tag>{' '}
-              <Tag size="small" color={r.prop.accessMode === 'rw' ? 'green' : 'grey'}>{IOT_ACCESS_MODE_LABELS[r.prop.accessMode]}</Tag>
-            </span>
-          )
-        : EMPTY_PLACEHOLDER,
+      title: '类型',
+      width: 130,
+      render: (_: unknown, r: PropertyRow) =>
+        r.prop ? (
+          <span>
+            <Tag size="small">{IOT_PROPERTY_TYPE_LABELS[r.prop.dataType]}</Tag>{' '}
+            <Tag size="small" color={r.prop.accessMode === 'rw' ? 'green' : 'grey'}>
+              {IOT_ACCESS_MODE_LABELS[r.prop.accessMode]}
+            </Tag>
+          </span>
+        ) : (
+          EMPTY_PLACEHOLDER
+        ),
     },
     {
-      title: '当前值', width: 140,
+      title: '当前值',
+      width: 140,
       render: (_: unknown, r: PropertyRow) => {
         if (r.prop?.dataType === 'enum' && typeof r.reported === 'string') {
           return <Text strong>{r.prop.enumOptions?.[r.reported] ?? r.reported}</Text>;
@@ -214,17 +287,31 @@ export default function IotDeviceDetailDrawer({ device, onClose, visible = devic
     },
     {
       // 8 字表头（112）+ 单元格 padding（32）→ 160 不换行
-      title: '期望值（待确认）', width: 160,
-      render: (_: unknown, r: PropertyRow) => r.desired !== undefined
-        ? <Tag size="small" color="orange">{formatValue(r.desired, r.prop?.unit)}</Tag>
-        : EMPTY_PLACEHOLDER,
+      title: '期望值（待确认）',
+      width: 160,
+      render: (_: unknown, r: PropertyRow) =>
+        r.desired !== undefined ? (
+          <Tag size="small" color="orange">
+            {formatValue(r.desired, r.prop?.unit)}
+          </Tag>
+        ) : (
+          EMPTY_PLACEHOLDER
+        ),
     },
-    ...(canCommand ? [{
-      title: '操作', width: 90,
-      render: (_: unknown, r: PropertyRow) => r.prop?.accessMode === 'rw'
-        ? <Button theme="borderless" size="small" onClick={() => setDesiredTarget(r.prop)}>下发</Button>
-        : null,
-    }] : []),
+    ...(canCommand
+      ? [
+          {
+            title: '操作',
+            width: 90,
+            render: (_: unknown, r: PropertyRow) =>
+              r.prop?.accessMode === 'rw' ? (
+                <Button theme="borderless" size="small" onClick={() => setDesiredTarget(r.prop)}>
+                  下发
+                </Button>
+              ) : null,
+          },
+        ]
+      : []),
   ];
 
   // ─── 遥测曲线 ────────────────────────────────────────────────────────────────
@@ -238,7 +325,9 @@ export default function IotDeviceDetailDrawer({ device, onClose, visible = devic
 
   // 可绘制指标 = 物模型数值属性 ∪ 数据中出现过的数值键
   const metricKeys = useMemo(() => {
-    const keys = new Set<string>((model?.properties ?? []).filter((p) => p.dataType === 'number').map((p) => p.identifier));
+    const keys = new Set<string>(
+      (model?.properties ?? []).filter((p) => p.dataType === 'number').map((p) => p.identifier),
+    );
     for (const p of points) {
       for (const [k, v] of Object.entries(p.metrics)) {
         if (typeof v === 'number') keys.add(k);
@@ -262,35 +351,47 @@ export default function IotDeviceDetailDrawer({ device, onClose, visible = devic
     ? `${activeProp.name}${activeProp.unit ? `（${activeProp.unit}）` : ''}`
     : (activeMetric ?? '指标');
 
-  const chartSpec = useMemo(() => makeAreaSpec({
-    data: chartData,
-    xField: 'time',
-    series: [{ field: 'value', name: metricLabel, color: palette.primary }],
-    palette,
-    fillOpacity: 0.16,
-    axis: { xLabel: (value) => String(value).slice(5, 16) },
-    tooltip: { title: (value) => `时间：${value}` },
-  }), [chartData, metricLabel, palette]);
+  const chartSpec = useMemo(
+    () =>
+      makeAreaSpec({
+        data: chartData,
+        xField: 'time',
+        series: [{ field: 'value', name: metricLabel, color: palette.primary }],
+        palette,
+        fillOpacity: 0.16,
+        axis: { xLabel: (value) => String(value).slice(5, 16) },
+        tooltip: { title: (value) => `时间：${value}` },
+      }),
+    [chartData, metricLabel, palette],
+  );
 
-  const aggData = useMemo(() => (aggQuery.data ?? []).map((r) => ({
-    time: r.bucket,
-    min: r.minValue,
-    avg: r.avgValue,
-    max: r.maxValue,
-  })), [aggQuery.data]);
+  const aggData = useMemo(
+    () =>
+      (aggQuery.data ?? []).map((r) => ({
+        time: r.bucket,
+        min: r.minValue,
+        avg: r.avgValue,
+        max: r.maxValue,
+      })),
+    [aggQuery.data],
+  );
 
-  const aggSpec = useMemo(() => makeLineSpec({
-    data: aggData,
-    xField: 'time',
-    series: [
-      { field: 'max', name: '小时最高', color: '#fa8c16' },
-      { field: 'avg', name: `${metricLabel} · 小时均值`, color: palette.primary },
-      { field: 'min', name: '小时最低', color: '#13c2c2' },
-    ],
-    palette,
-    axis: { xLabel: (value) => String(value).slice(5, 13) },
-    tooltip: { title: (value) => `小时桶：${value}` },
-  }), [aggData, metricLabel, palette]);
+  const aggSpec = useMemo(
+    () =>
+      makeLineSpec({
+        data: aggData,
+        xField: 'time',
+        series: [
+          { field: 'max', name: '小时最高', color: '#fa8c16' },
+          { field: 'avg', name: `${metricLabel} · 小时均值`, color: palette.primary },
+          { field: 'min', name: '小时最低', color: '#13c2c2' },
+        ],
+        palette,
+        axis: { xLabel: (value) => String(value).slice(5, 13) },
+        tooltip: { title: (value) => `小时桶：${value}` },
+      }),
+    [aggData, metricLabel, palette],
+  );
 
   const chartLoading = useAgg ? aggQuery.isFetching : telemetryQuery.isFetching;
   const chartEmpty = useAgg ? aggData.length === 0 : chartData.length === 0;
@@ -330,7 +431,7 @@ export default function IotDeviceDetailDrawer({ device, onClose, visible = devic
       if (!commandFormApi) return;
       let values: Record<string, unknown>;
       try {
-        values = await commandFormApi.validate() as Record<string, unknown>;
+        values = (await commandFormApi.validate()) as Record<string, unknown>;
       } catch {
         return;
       }
@@ -350,16 +451,29 @@ export default function IotDeviceDetailDrawer({ device, onClose, visible = devic
   const commandColumns: ColumnProps<IotCommand>[] = [
     { title: '指令', dataIndex: 'service', width: 130, render: (v: string) => <Text code>{v}</Text> },
     {
-      title: '参数', dataIndex: 'params', width: 150,
-      render: (v: Record<string, unknown> | null) => v && Object.keys(v).length > 0
-        ? <Text size="small" ellipsis={{ showTooltip: true }} style={{ maxWidth: 140 }}>{JSON.stringify(v)}</Text>
-        : EMPTY_PLACEHOLDER,
+      title: '参数',
+      dataIndex: 'params',
+      width: 150,
+      render: (v: Record<string, unknown> | null) =>
+        v && Object.keys(v).length > 0 ? (
+          <Text size="small" ellipsis={{ showTooltip: true }} style={{ maxWidth: 140 }}>
+            {JSON.stringify(v)}
+          </Text>
+        ) : (
+          EMPTY_PLACEHOLDER
+        ),
     },
     {
       // 失败原因不塞进 Tag（长度不可控），悬浮查看
-      title: '状态', dataIndex: 'status', width: 100,
+      title: '状态',
+      dataIndex: 'status',
+      width: 100,
       render: (v: IotCommand['status'], r: IotCommand) => {
-        const tag = <Tag size="small" color={COMMAND_STATUS_COLORS[v]}>{IOT_COMMAND_STATUS_LABELS[v]}</Tag>;
+        const tag = (
+          <Tag size="small" color={COMMAND_STATUS_COLORS[v]}>
+            {IOT_COMMAND_STATUS_LABELS[v]}
+          </Tag>
+        );
         return v === 'failed' && r.errorMsg ? <Tooltip content={r.errorMsg}>{tag}</Tooltip> : tag;
       },
     },
@@ -386,28 +500,48 @@ export default function IotDeviceDetailDrawer({ device, onClose, visible = devic
   const eventColumns: ColumnProps<IotDeviceEvent>[] = [
     dateTimeColumn<IotDeviceEvent>('时间', 'reportedAt'),
     {
-      title: '类型', dataIndex: 'kind', width: 100,
+      title: '类型',
+      dataIndex: 'kind',
+      width: 100,
       render: (v: IotDeviceEvent['kind']) => (
-        <Tag size="small" color={EVENT_KIND_COLORS[v]}>{IOT_DEVICE_EVENT_KIND_LABELS[v]}</Tag>
+        <Tag size="small" color={EVENT_KIND_COLORS[v]}>
+          {IOT_DEVICE_EVENT_KIND_LABELS[v]}
+        </Tag>
       ),
     },
     {
-      title: '事件', width: 170,
+      title: '事件',
+      width: 170,
       render: (_: unknown, r: IotDeviceEvent) => (
-        <span>{r.name} <Text type="tertiary" size="small" code>{r.identifier}</Text></span>
+        <span>
+          {r.name}{' '}
+          <Text type="tertiary" size="small" code>
+            {r.identifier}
+          </Text>
+        </span>
       ),
     },
     {
-      title: '级别', dataIndex: 'level', width: 80,
+      title: '级别',
+      dataIndex: 'level',
+      width: 80,
       render: (v: IotDeviceEvent['level']) => (
-        <Tag size="small" color={EVENT_LEVEL_COLORS[v]}>{IOT_EVENT_LEVEL_LABELS[v]}</Tag>
+        <Tag size="small" color={EVENT_LEVEL_COLORS[v]}>
+          {IOT_EVENT_LEVEL_LABELS[v]}
+        </Tag>
       ),
     },
     {
-      title: '数据', dataIndex: 'payload',
-      render: (v: Record<string, unknown> | null) => v && Object.keys(v).length > 0
-        ? <Text size="small" ellipsis={{ showTooltip: true }} style={{ maxWidth: 200 }}>{JSON.stringify(v)}</Text>
-        : EMPTY_PLACEHOLDER,
+      title: '数据',
+      dataIndex: 'payload',
+      render: (v: Record<string, unknown> | null) =>
+        v && Object.keys(v).length > 0 ? (
+          <Text size="small" ellipsis={{ showTooltip: true }} style={{ maxWidth: 200 }}>
+            {JSON.stringify(v)}
+          </Text>
+        ) : (
+          EMPTY_PLACEHOLDER
+        ),
     },
   ];
 
@@ -428,19 +562,39 @@ export default function IotDeviceDetailDrawer({ device, onClose, visible = devic
   const logColumns: ColumnProps<IotDeviceLog>[] = [
     dateTimeColumn<IotDeviceLog>('时间', 'reportedAt'),
     {
-      title: '级别', dataIndex: 'level', width: 80,
+      title: '级别',
+      dataIndex: 'level',
+      width: 80,
       render: (v: IotDeviceLog['level']) => (
-        <Tag size="small" color={LOG_LEVEL_COLORS[v]}>{IOT_LOG_LEVEL_LABELS[v]}</Tag>
+        <Tag size="small" color={LOG_LEVEL_COLORS[v]}>
+          {IOT_LOG_LEVEL_LABELS[v]}
+        </Tag>
       ),
     },
     {
-      title: '模块', dataIndex: 'tag', width: 100,
-      render: (v: string | null) => v ? <Text size="small" code>{v}</Text> : EMPTY_PLACEHOLDER,
+      title: '模块',
+      dataIndex: 'tag',
+      width: 100,
+      render: (v: string | null) =>
+        v ? (
+          <Text size="small" code>
+            {v}
+          </Text>
+        ) : (
+          EMPTY_PLACEHOLDER
+        ),
     },
     {
-      title: '内容', dataIndex: 'content',
+      title: '内容',
+      dataIndex: 'content',
       render: (v: string) => (
-        <Text size="small" ellipsis={{ showTooltip: true }} style={{ maxWidth: 380, fontFamily: 'var(--semi-font-family-mono, monospace)' }}>{v}</Text>
+        <Text
+          size="small"
+          ellipsis={{ showTooltip: true }}
+          style={{ maxWidth: 380, fontFamily: 'var(--semi-font-family-mono, monospace)' }}
+        >
+          {v}
+        </Text>
       ),
     },
   ];
@@ -460,14 +614,14 @@ export default function IotDeviceDetailDrawer({ device, onClose, visible = devic
 
   return (
     <SideSheet
-      title={(
+      title={
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
           {`设备详情 · ${device?.name ?? ''}`}
           <Tag size="small" color={wsConnected ? 'green' : 'grey'}>
             {wsConnected ? '实时' : '离线'}
           </Tag>
         </span>
-      )}
+      }
       visible={visible}
       onCancel={onClose}
       width={820}
@@ -491,7 +645,9 @@ export default function IotDeviceDetailDrawer({ device, onClose, visible = devic
                         content="旧密钥立即失效，设备需使用新密钥重新签名"
                         onConfirm={handleResetSecret}
                       >
-                        <Button size="small" theme="borderless" type="danger" loading={resetSecretMutation.isPending}>重置</Button>
+                        <Button size="small" theme="borderless" type="danger" loading={resetSecretMutation.isPending}>
+                          重置
+                        </Button>
                       </Popconfirm>
                     )}
                   </span>
@@ -506,7 +662,9 @@ export default function IotDeviceDetailDrawer({ device, onClose, visible = devic
             size="small"
           />
           <Banner
-            type="info" closeIcon={null} style={{ margin: '12px 0' }}
+            type="info"
+            closeIcon={null}
+            style={{ margin: '12px 0' }}
             description={`设备侧以 HMAC-SHA256(secret, sn + 时间戳 + 请求体) 签名调用 ${iotIngestContract.basePath}/*，或携带同款签名参数连接 /api/iot/ws 获得指令与期望属性实时推送。`}
           />
 
@@ -514,12 +672,15 @@ export default function IotDeviceDetailDrawer({ device, onClose, visible = devic
           <Tabs
             key={`${deviceId}:${restoreRelations ? relationNavigation?.revision : 'detail'}`}
             defaultActiveKey={restoreRelations ? 'relations' : 'properties'}
-            type="line" collapsible="auto" lazyRender
+            type="line"
+            collapsible="auto"
+            lazyRender
           >
             <TabPane tab="属性状态" itemKey="properties">
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', margin: '8px 0' }}>
                 <Text type="tertiary" size="small">
-                  reported 为设备最新上报快照；期望值下发后待设备回报一致自动收敛{shadow?.desiredAt ? `（最近下发 ${shadow.desiredAt}）` : ''}
+                  reported 为设备最新上报快照；期望值下发后待设备回报一致自动收敛
+                  {shadow?.desiredAt ? `（最近下发 ${shadow.desiredAt}）` : ''}
                 </Text>
                 {canCommand && pendingDesiredCount > 0 && (
                   <Popconfirm
@@ -527,11 +688,15 @@ export default function IotDeviceDetailDrawer({ device, onClose, visible = devic
                     content="设备将不再收到这些期望变更"
                     onConfirm={() => {
                       if (deviceId) {
-                        void clearDesiredMutation.mutateAsync({ params: { id: deviceId } }).then(() => Toast.success('期望值已清空'));
+                        void clearDesiredMutation
+                          .mutateAsync({ params: { id: deviceId } })
+                          .then(() => Toast.success('期望值已清空'));
                       }
                     }}
                   >
-                    <Button size="small" type="warning" theme="light">清空期望值（{pendingDesiredCount}）</Button>
+                    <Button size="small" type="warning" theme="light">
+                      清空期望值（{pendingDesiredCount}）
+                    </Button>
                   </Popconfirm>
                 )}
               </div>
@@ -544,35 +709,61 @@ export default function IotDeviceDetailDrawer({ device, onClose, visible = devic
                 pagination={false}
                 loading={shadowQuery.isPending || modelQuery.isPending}
                 empty="物模型未声明属性，且暂无上报数据"
-                onRefresh={() => { void shadowQuery.refetch(); void modelQuery.refetch(); }}
+                onRefresh={() => {
+                  void shadowQuery.refetch();
+                  void modelQuery.refetch();
+                }}
                 refreshLoading={shadowQuery.isFetching || modelQuery.isFetching}
               />
             </TabPane>
 
             <TabPane tab="遥测曲线" itemKey="telemetry">
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', margin: '8px 0', flexWrap: 'wrap', gap: 8 }}>
-                <RadioGroup type="button" buttonSize="small" value={days} onChange={(e) => setDays(e.target.value as number)}>
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  margin: '8px 0',
+                  flexWrap: 'wrap',
+                  gap: 8,
+                }}
+              >
+                <RadioGroup
+                  type="button"
+                  buttonSize="small"
+                  value={days}
+                  onChange={(e) => setDays(e.target.value as number)}
+                >
                   <Radio value={1}>近 24 时</Radio>
                   <Radio value={7}>近 7 天</Radio>
                   <Radio value={30}>近 30 天</Radio>
                 </RadioGroup>
-                <RadioGroup type="button" buttonSize="small" value={activeMetric ?? ''} onChange={(e) => setMetricKey(e.target.value as string)}>
+                <RadioGroup
+                  type="button"
+                  buttonSize="small"
+                  value={activeMetric ?? ''}
+                  onChange={(e) => setMetricKey(e.target.value as string)}
+                >
                   {metricKeys.map((k) => {
                     const prop = model?.properties.find((p) => p.identifier === k);
-                    return <Radio key={k} value={k}>{prop?.name ?? k}</Radio>;
+                    return (
+                      <Radio key={k} value={k}>
+                        {prop?.name ?? k}
+                      </Radio>
+                    );
                   })}
                 </RadioGroup>
               </div>
               <Spin spinning={chartLoading}>
-                {chartEmpty
-                  ? (
-                    <div style={{ height: 260, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                      <Empty description="时间窗内暂无数值遥测" />
-                    </div>
-                  )
-                  : useAgg
-                    ? <LineChart {...aggSpec} options={chartOptions} height={260} />
-                    : <AreaChart {...chartSpec} options={chartOptions} height={260} />}
+                {chartEmpty ? (
+                  <div style={{ height: 260, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                    <Empty description="时间窗内暂无数值遥测" />
+                  </div>
+                ) : useAgg ? (
+                  <LineChart {...aggSpec} options={chartOptions} height={260} />
+                ) : (
+                  <AreaChart {...chartSpec} options={chartOptions} height={260} />
+                )}
               </Spin>
               {useAgg && (
                 <Text type="tertiary" size="small" style={{ display: 'block', marginTop: 4 }}>
@@ -584,11 +775,22 @@ export default function IotDeviceDetailDrawer({ device, onClose, visible = devic
             {canCommand && (
               <TabPane tab="指令下发" itemKey="commands">
                 {services.length === 0 ? (
-                  <Banner type="warning" closeIcon={null} style={{ margin: '8px 0' }}
-                    description="产品物模型尚未声明服务；请先在产品管理的「物模型」中定义服务。" />
+                  <Banner
+                    type="warning"
+                    closeIcon={null}
+                    style={{ margin: '8px 0' }}
+                    description="产品物模型尚未声明服务；请先在产品管理的「物模型」中定义服务。"
+                  />
                 ) : (
                   <div style={{ margin: '8px 0' }}>
-                    <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: (activeService?.params?.length ?? 0) > 0 ? 8 : 0 }}>
+                    <div
+                      style={{
+                        display: 'flex',
+                        gap: 8,
+                        alignItems: 'center',
+                        marginBottom: (activeService?.params?.length ?? 0) > 0 ? 8 : 0,
+                      }}
+                    >
                       <Select
                         value={activeService?.identifier}
                         onChange={(v) => setServiceId(v as string)}
@@ -608,7 +810,9 @@ export default function IotDeviceDetailDrawer({ device, onClose, visible = devic
                       </Button>
                     </div>
                     {activeService?.description && (
-                      <Text type="tertiary" size="small" style={{ display: 'block', marginBottom: 4 }}>{activeService.description}</Text>
+                      <Text type="tertiary" size="small" style={{ display: 'block', marginBottom: 4 }}>
+                        {activeService.description}
+                      </Text>
                     )}
                     {(activeService?.params?.length ?? 0) > 0 && (
                       <Form
@@ -617,7 +821,9 @@ export default function IotDeviceDetailDrawer({ device, onClose, visible = devic
                         labelWidth={130}
                         getFormApi={(api) => setCommandFormApi(api)}
                       >
-                        {activeService!.params.map((p) => <DefField key={p.identifier} def={p} />)}
+                        {activeService!.params.map((p) => (
+                          <DefField key={p.identifier} def={p} />
+                        ))}
                       </Form>
                     )}
                   </div>
@@ -639,14 +845,20 @@ export default function IotDeviceDetailDrawer({ device, onClose, visible = devic
                   placeholder="全部类型"
                   items={IOT_DEVICE_EVENT_KIND_OPTIONS}
                   value={eventKind}
-                  onChange={(v) => { setEventKind(v); setEventPage(1); }}
+                  onChange={(v) => {
+                    setEventKind(v);
+                    setEventPage(1);
+                  }}
                   width={140}
                 />
                 <FilterSelect
                   placeholder="全部级别"
                   items={IOT_EVENT_LEVEL_OPTIONS}
                   value={eventLevel}
-                  onChange={(v) => { setEventLevel(v); setEventPage(1); }}
+                  onChange={(v) => {
+                    setEventLevel(v);
+                    setEventPage(1);
+                  }}
                   width={140}
                 />
               </div>
@@ -666,7 +878,10 @@ export default function IotDeviceDetailDrawer({ device, onClose, visible = devic
                   placeholder="全部级别"
                   items={IOT_LOG_LEVEL_OPTIONS}
                   value={logLevel}
-                  onChange={(v) => { setLogLevel(v); setLogPage(1); }}
+                  onChange={(v) => {
+                    setLogLevel(v);
+                    setLogPage(1);
+                  }}
                   width={140}
                 />
               </div>
@@ -710,16 +925,18 @@ export default function IotDeviceDetailDrawer({ device, onClose, visible = devic
                     shadow?.desired?.[desiredTarget.identifier] ?? shadow?.reported?.[desiredTarget.identifier],
                 }}
               >
-                <DefField def={{
-                  identifier: desiredTarget.identifier,
-                  name: desiredTarget.name,
-                  dataType: desiredTarget.dataType,
-                  required: true,
-                  unit: desiredTarget.unit,
-                  minValue: desiredTarget.minValue,
-                  maxValue: desiredTarget.maxValue,
-                  enumOptions: desiredTarget.enumOptions,
-                }} />
+                <DefField
+                  def={{
+                    identifier: desiredTarget.identifier,
+                    name: desiredTarget.name,
+                    dataType: desiredTarget.dataType,
+                    required: true,
+                    unit: desiredTarget.unit,
+                    minValue: desiredTarget.minValue,
+                    maxValue: desiredTarget.maxValue,
+                    enumOptions: desiredTarget.enumOptions,
+                  }}
+                />
                 <Text type="tertiary" size="small">
                   WS 在线即时推送；HTTP 设备下次心跳时收到。设备回报一致后该期望值自动清除。
                 </Text>

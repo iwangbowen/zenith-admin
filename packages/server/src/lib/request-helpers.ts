@@ -17,20 +17,21 @@ export function getRequestRoute(c: Context): string {
   if (cached !== undefined) return cached;
   const routes = matchedRoutes(c);
   const method = c.req.method === 'HEAD' ? 'GET' : c.req.method;
-  const endpoint = routes.find((route) =>
-    route.method === method && route.path !== '/*' && route.path !== '*',
-  );
+  const endpoint = routes.find((route) => route.method === method && route.path !== '/*' && route.path !== '*');
   let route: string;
   if (endpoint) route = endpoint.path;
   else {
     route = '';
     for (let index = routes.length - 1; index >= 0; index--) {
       const { path } = routes[index];
-      if (path !== '/*' && path !== '*') { route = path; break; }
+      if (path !== '/*' && path !== '*') {
+        route = path;
+        break;
+      }
     }
     if (!route) {
       const fallback = routes.at(-1)?.path;
-      route = fallback === '*' ? '/*' : fallback ?? '';
+      route = fallback === '*' ? '/*' : (fallback ?? '');
     }
   }
   requestRouteCache.set(c, route);
@@ -51,15 +52,22 @@ export function getClientIp(c: Context): string {
   } catch {
     // Hono app.request() and non-node adapters do not expose TCP connection metadata.
   }
-  const isTrustedProxy = (address: string) => config.trustedProxyCidrs.some((range) => {
-    try { return ipRangeCheck(address, range); } catch { return false; }
-  });
+  const isTrustedProxy = (address: string) =>
+    config.trustedProxyCidrs.some((range) => {
+      try {
+        return ipRangeCheck(address, range);
+      } catch {
+        return false;
+      }
+    });
   let result = remoteAddress;
   if (isTrustedProxy(remoteAddress)) {
-    const forwarded = c.req.header('x-forwarded-for')
-      ?.split(',')
-      .map((value) => value.trim())
-      .filter(Boolean) ?? [];
+    const forwarded =
+      c.req
+        .header('x-forwarded-for')
+        ?.split(',')
+        .map((value) => value.trim())
+        .filter(Boolean) ?? [];
     let clientIp = remoteAddress;
     for (let index = forwarded.length - 1; index >= 0 && isTrustedProxy(clientIp); index--) {
       clientIp = forwarded[index];
@@ -135,9 +143,7 @@ export function resolveReportedClient(
 ): { browser: string; os: string } {
   const reportedBrowser = clampReportedLabel(reported.browser);
   const reportedOs = clampReportedLabel(reported.os);
-  const parsed = reportedBrowser === undefined || reportedOs === undefined
-    ? parseUserAgent(ua, platformVersion)
-    : null;
+  const parsed = reportedBrowser === undefined || reportedOs === undefined ? parseUserAgent(ua, platformVersion) : null;
   return {
     browser: reportedBrowser ?? parsed?.browser ?? 'Unknown',
     os: reportedOs ?? parsed?.os ?? 'Unknown',

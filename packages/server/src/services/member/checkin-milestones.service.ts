@@ -19,7 +19,10 @@ export function mapCheckinMilestone(row: CheckinMilestoneRow, couponName?: strin
 }
 
 export async function ensureMilestoneExists(id: number): Promise<CheckinMilestoneRow> {
-  return requireFirstRow(db.select().from(checkinMilestones).where(eq(checkinMilestones.id, id)).limit(1), '签到里程碑不存在');
+  return requireFirstRow(
+    db.select().from(checkinMilestones).where(eq(checkinMilestones.id, id)).limit(1),
+    '签到里程碑不存在',
+  );
 }
 
 export async function listCheckinMilestones() {
@@ -50,15 +53,18 @@ async function ensureCouponValid(rewardType: CheckinMilestoneRewardType, couponI
 export async function createCheckinMilestone(input: MilestoneInput) {
   await ensureCouponValid(input.rewardType, input.couponId);
   try {
-    const [row] = await db.insert(checkinMilestones).values({
-      title: input.title,
-      cumulativeDays: input.cumulativeDays,
-      rewardType: input.rewardType,
-      rewardPoints: input.rewardType === 'points' ? (input.rewardPoints ?? 0) : 0,
-      couponId: input.rewardType === 'coupon' ? (input.couponId ?? null) : null,
-      enabled: input.enabled ?? true,
-      remark: input.remark ?? null,
-    }).returning();
+    const [row] = await db
+      .insert(checkinMilestones)
+      .values({
+        title: input.title,
+        cumulativeDays: input.cumulativeDays,
+        rewardType: input.rewardType,
+        rewardPoints: input.rewardType === 'points' ? (input.rewardPoints ?? 0) : 0,
+        couponId: input.rewardType === 'coupon' ? (input.couponId ?? null) : null,
+        enabled: input.enabled ?? true,
+        remark: input.remark ?? null,
+      })
+      .returning();
     return mapCheckinMilestone(row);
   } catch (err) {
     rethrowPgUniqueViolation(err, `累计 ${input.cumulativeDays} 天的里程碑已存在`);

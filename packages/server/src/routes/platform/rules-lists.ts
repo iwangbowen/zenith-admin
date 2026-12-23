@@ -37,7 +37,9 @@ const usagesRoute = defineContractRoute(ruleListContract.usages, {
 const updateRoute = defineContractRoute(ruleListContract.update, {
   handler: async (c) => {
     const { id } = c.req.valid('param');
-    const before = await ensureRuleList(id).then((r) => mapRuleList(r)).catch(() => null);
+    const before = await ensureRuleList(id)
+      .then((r) => mapRuleList(r))
+      .catch(() => null);
     if (before) setAuditBeforeData(c, before);
     return c.json(okBody(await updateRuleList(id, c.req.valid('json')), '更新成功'), 200);
   },
@@ -55,7 +57,8 @@ const itemsRoute = defineContractRoute(ruleListContract.items, {
 });
 
 const itemCreateRoute = defineContractRoute(ruleListContract.createItem, {
-  handler: async (c) => c.json(okBody(await createRuleListItem(c.req.valid('param').id, c.req.valid('json')), '新增成功'), 200),
+  handler: async (c) =>
+    c.json(okBody(await createRuleListItem(c.req.valid('param').id, c.req.valid('json')), '新增成功'), 200),
 });
 
 const itemBatchRoute = defineContractRoute(ruleListContract.createItemsBatch, {
@@ -82,7 +85,9 @@ const purgeExpiredRoute = defineContractRoute(ruleListContract.purgeExpiredItems
   },
 });
 
-mountCrud(router, ruleListContract,
+mountCrud(
+  router,
+  ruleListContract,
   { list: listRuleLists, create: createRuleList },
   { exclude: ['update', 'remove'] },
   [

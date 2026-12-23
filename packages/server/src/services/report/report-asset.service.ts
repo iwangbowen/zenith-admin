@@ -8,9 +8,32 @@ import { HTTPException } from 'hono/http-exception';
 import { asc, and, desc, eq, gte, inArray, isNotNull, isNull, lte, or, sql } from 'drizzle-orm';
 import type { SQL } from 'drizzle-orm';
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
-import { createReportDashboardSchema, createReportDatasetSchema, createReportPrintTemplateSchema, reportAssetContract, reportGridItemSchema, reportWidgetSchema, reportAssetTemplateSchema, reportDeprecationNoticeSchema, reportAssetUsageLogSchema } from '@zenith/shared/report';
+import {
+  createReportDashboardSchema,
+  createReportDatasetSchema,
+  createReportPrintTemplateSchema,
+  reportAssetContract,
+  reportGridItemSchema,
+  reportWidgetSchema,
+  reportAssetTemplateSchema,
+  reportDeprecationNoticeSchema,
+  reportAssetUsageLogSchema,
+} from '@zenith/shared/report';
 import type { QueryOutputOf } from '@zenith/shared/core';
-import type { ApplyReportAssetTemplateInput, CreateReportAssetTemplateInput, CreateReportDeprecationNoticeInput, ReportAssetCatalogItem, ReportAssetTemplate, ReportAssetTemplateType, ReportAssetUsageLog, ReportAssetUsageSummary, ReportDeprecationNotice, ReportResourceType, UpdateReportAssetTemplateInput, UpdateReportDeprecationNoticeInput } from '@zenith/shared/report';
+import type {
+  ApplyReportAssetTemplateInput,
+  CreateReportAssetTemplateInput,
+  CreateReportDeprecationNoticeInput,
+  ReportAssetCatalogItem,
+  ReportAssetTemplate,
+  ReportAssetTemplateType,
+  ReportAssetUsageLog,
+  ReportAssetUsageSummary,
+  ReportDeprecationNotice,
+  ReportResourceType,
+  UpdateReportAssetTemplateInput,
+  UpdateReportDeprecationNoticeInput,
+} from '@zenith/shared/report';
 import { db } from '../../db';
 import {
   managedFiles,
@@ -28,22 +51,22 @@ import {
 } from '../../db/schema';
 import { currentUserId } from '../../lib/context';
 import { rethrowPgUniqueViolation } from '../../lib/db-errors';
-import { formatDateTime, formatNullableDateTime, parseDateRangeEnd, parseDateRangeStart, parseDateTimeInput } from '../../lib/datetime';
+import {
+  formatDateTime,
+  formatNullableDateTime,
+  parseDateRangeEnd,
+  parseDateRangeStart,
+  parseDateTimeInput,
+} from '../../lib/datetime';
 import { pageOffset } from '../../lib/pagination';
 import { buildWhere, keywordCondition, withPagination } from '../../lib/where-helpers';
 import { createDashboard, getDashboard, updateDashboardDraft } from './report-dashboard.service';
 import { createDataset } from './report-dataset.service';
 import { createPrintTemplate } from './report-print.service';
 import { reportCreateTenantId, reportScopedWhere, reportTenantScope } from './report-access';
-import {
-  ensureReportResourceAccess,
-  listAccessibleReportResourceIds,
-} from './report-resource-acl.service';
+import { ensureReportResourceAccess, listAccessibleReportResourceIds } from './report-resource-acl.service';
 import { reportTimeBucketExpression } from './report-time-bucket';
-import {
-  defaultReportOwnerId,
-  validateReportResourcePlacement,
-} from './report-resource.service';
+import { defaultReportOwnerId, validateReportResourcePlacement } from './report-resource.service';
 import { recordReportAssetUsage } from './report-asset-usage.service';
 import { pickEntity } from '../../lib/entity-map';
 
@@ -78,19 +101,20 @@ const REPORT_ASSET_RESOURCE_TYPES: ReportResourceType[] = [
   'asset_template',
 ];
 
-async function resourceAclCondition(
-  resourceTypeColumn: AnyPgColumn,
-  resourceIdColumn: AnyPgColumn,
-): Promise<SQL> {
-  const access = await Promise.all(REPORT_ASSET_RESOURCE_TYPES.map(async (resourceType) => ({
-    resourceType,
-    ids: await listAccessibleReportResourceIds(resourceType),
-  })));
+async function resourceAclCondition(resourceTypeColumn: AnyPgColumn, resourceIdColumn: AnyPgColumn): Promise<SQL> {
+  const access = await Promise.all(
+    REPORT_ASSET_RESOURCE_TYPES.map(async (resourceType) => ({
+      resourceType,
+      ids: await listAccessibleReportResourceIds(resourceType),
+    })),
+  );
   const conditions = access.flatMap(({ resourceType, ids }) => {
     if (ids?.length === 0) return [];
-    return [ids
-      ? and(eq(resourceTypeColumn, resourceType), inArray(resourceIdColumn, ids))!
-      : eq(resourceTypeColumn, resourceType)];
+    return [
+      ids
+        ? and(eq(resourceTypeColumn, resourceType), inArray(resourceIdColumn, ids))!
+        : eq(resourceTypeColumn, resourceType),
+    ];
   });
   return or(...conditions) ?? sql`false`;
 }
@@ -130,46 +154,81 @@ async function catalogRowsForType(
 ): Promise<CatalogRowsResult> {
   const accessibleIds = await listAccessibleReportResourceIds(resourceType);
   if (accessibleIds && accessibleIds.length === 0) return { rows: [], total: 0 };
-  const catalogResourceWhere = (columns: {
-    id: AnyPgColumn;
-    ownerId: AnyPgColumn;
-    folderId: AnyPgColumn;
-    name: AnyPgColumn;
-    updatedAt: AnyPgColumn;
-    status?: AnyPgColumn;
-  }, scope: SQL | undefined, extra?: SQL | undefined) => buildWhere(
-    scope,
-    keywordCondition(query.keyword, [columns.name], 'ilike'),
-    accessibleIds ? inArray(columns.id, accessibleIds) : undefined,
-    query.ownerId ? eq(columns.ownerId, query.ownerId) : undefined,
-    query.folderId ? eq(columns.folderId, query.folderId) : undefined,
-    query.updatedStart ? gte(columns.updatedAt, query.updatedStart) : undefined,
-    query.updatedEnd ? lte(columns.updatedAt, query.updatedEnd) : undefined,
-    columns.status && query.status ? eq(columns.status, query.status) : undefined,
-    extra,
-  );
+  const catalogResourceWhere = (
+    columns: {
+      id: AnyPgColumn;
+      ownerId: AnyPgColumn;
+      folderId: AnyPgColumn;
+      name: AnyPgColumn;
+      updatedAt: AnyPgColumn;
+      status?: AnyPgColumn;
+    },
+    scope: SQL | undefined,
+    extra?: SQL | undefined,
+  ) =>
+    buildWhere(
+      scope,
+      keywordCondition(query.keyword, [columns.name], 'ilike'),
+      accessibleIds ? inArray(columns.id, accessibleIds) : undefined,
+      query.ownerId ? eq(columns.ownerId, query.ownerId) : undefined,
+      query.folderId ? eq(columns.folderId, query.folderId) : undefined,
+      query.updatedStart ? gte(columns.updatedAt, query.updatedStart) : undefined,
+      query.updatedEnd ? lte(columns.updatedAt, query.updatedEnd) : undefined,
+      columns.status && query.status ? eq(columns.status, query.status) : undefined,
+      extra,
+    );
   switch (resourceType) {
     case 'datasource': {
       const where = catalogResourceWhere(reportDatasources, reportTenantScope(reportDatasources));
       const [total, rows] = await Promise.all([
         db.$count(reportDatasources, where),
-        db.select().from(reportDatasources).where(where).orderBy((ascending ? asc : desc)(reportDatasources.updatedAt), desc(reportDatasources.id)).limit(limit),
+        db
+          .select()
+          .from(reportDatasources)
+          .where(where)
+          .orderBy((ascending ? asc : desc)(reportDatasources.updatedAt), desc(reportDatasources.id))
+          .limit(limit),
       ]);
-      return { total, rows: rows.map((row) => ({
-        resourceType, resourceId: row.id, tenantId: row.tenantId, name: row.name, ownerId: row.ownerId,
-        folderId: row.folderId, lifecycleStatus: null, status: row.status, updatedAt: row.updatedAt,
-      })) };
+      return {
+        total,
+        rows: rows.map((row) => ({
+          resourceType,
+          resourceId: row.id,
+          tenantId: row.tenantId,
+          name: row.name,
+          ownerId: row.ownerId,
+          folderId: row.folderId,
+          lifecycleStatus: null,
+          status: row.status,
+          updatedAt: row.updatedAt,
+        })),
+      };
     }
     case 'dataset': {
       const where = catalogResourceWhere(reportDatasets, reportTenantScope(reportDatasets));
       const [total, rows] = await Promise.all([
         db.$count(reportDatasets, where),
-        db.select().from(reportDatasets).where(where).orderBy((ascending ? asc : desc)(reportDatasets.updatedAt), desc(reportDatasets.id)).limit(limit),
+        db
+          .select()
+          .from(reportDatasets)
+          .where(where)
+          .orderBy((ascending ? asc : desc)(reportDatasets.updatedAt), desc(reportDatasets.id))
+          .limit(limit),
       ]);
-      return { total, rows: rows.map((row) => ({
-        resourceType, resourceId: row.id, tenantId: row.tenantId, name: row.name, ownerId: row.ownerId,
-        folderId: row.folderId, lifecycleStatus: null, status: row.status, updatedAt: row.updatedAt,
-      })) };
+      return {
+        total,
+        rows: rows.map((row) => ({
+          resourceType,
+          resourceId: row.id,
+          tenantId: row.tenantId,
+          name: row.name,
+          ownerId: row.ownerId,
+          folderId: row.folderId,
+          lifecycleStatus: null,
+          status: row.status,
+          updatedAt: row.updatedAt,
+        })),
+      };
     }
     case 'dashboard': {
       const where = catalogResourceWhere(
@@ -181,12 +240,27 @@ async function catalogRowsForType(
       );
       const [total, rows] = await Promise.all([
         db.$count(reportDashboards, where),
-        db.select().from(reportDashboards).where(where).orderBy((ascending ? asc : desc)(reportDashboards.updatedAt), desc(reportDashboards.id)).limit(limit),
+        db
+          .select()
+          .from(reportDashboards)
+          .where(where)
+          .orderBy((ascending ? asc : desc)(reportDashboards.updatedAt), desc(reportDashboards.id))
+          .limit(limit),
       ]);
-      return { total, rows: rows.map((row) => ({
-        resourceType, resourceId: row.id, tenantId: row.tenantId, name: row.name, ownerId: row.ownerId,
-        folderId: row.folderId, lifecycleStatus: row.lifecycleStatus, status: row.status, updatedAt: row.updatedAt,
-      })) };
+      return {
+        total,
+        rows: rows.map((row) => ({
+          resourceType,
+          resourceId: row.id,
+          tenantId: row.tenantId,
+          name: row.name,
+          ownerId: row.ownerId,
+          folderId: row.folderId,
+          lifecycleStatus: row.lifecycleStatus,
+          status: row.status,
+          updatedAt: row.updatedAt,
+        })),
+      };
     }
     case 'metric': {
       const where = catalogResourceWhere(
@@ -198,23 +272,53 @@ async function catalogRowsForType(
       );
       const [total, rows] = await Promise.all([
         db.$count(reportMetrics, where),
-        db.select().from(reportMetrics).where(where).orderBy((ascending ? asc : desc)(reportMetrics.updatedAt), desc(reportMetrics.id)).limit(limit),
+        db
+          .select()
+          .from(reportMetrics)
+          .where(where)
+          .orderBy((ascending ? asc : desc)(reportMetrics.updatedAt), desc(reportMetrics.id))
+          .limit(limit),
       ]);
-      return { total, rows: rows.map((row) => ({
-        resourceType, resourceId: row.id, tenantId: row.tenantId, name: row.name, ownerId: row.ownerId,
-        folderId: row.folderId, lifecycleStatus: row.lifecycleStatus, status: null, updatedAt: row.updatedAt,
-      })) };
+      return {
+        total,
+        rows: rows.map((row) => ({
+          resourceType,
+          resourceId: row.id,
+          tenantId: row.tenantId,
+          name: row.name,
+          ownerId: row.ownerId,
+          folderId: row.folderId,
+          lifecycleStatus: row.lifecycleStatus,
+          status: null,
+          updatedAt: row.updatedAt,
+        })),
+      };
     }
     case 'print_template': {
       const where = catalogResourceWhere(reportPrintTemplates, reportTenantScope(reportPrintTemplates));
       const [total, rows] = await Promise.all([
         db.$count(reportPrintTemplates, where),
-        db.select().from(reportPrintTemplates).where(where).orderBy((ascending ? asc : desc)(reportPrintTemplates.updatedAt), desc(reportPrintTemplates.id)).limit(limit),
+        db
+          .select()
+          .from(reportPrintTemplates)
+          .where(where)
+          .orderBy((ascending ? asc : desc)(reportPrintTemplates.updatedAt), desc(reportPrintTemplates.id))
+          .limit(limit),
       ]);
-      return { total, rows: rows.map((row) => ({
-        resourceType, resourceId: row.id, tenantId: row.tenantId, name: row.name, ownerId: row.ownerId,
-        folderId: row.folderId, lifecycleStatus: null, status: row.status, updatedAt: row.updatedAt,
-      })) };
+      return {
+        total,
+        rows: rows.map((row) => ({
+          resourceType,
+          resourceId: row.id,
+          tenantId: row.tenantId,
+          name: row.name,
+          ownerId: row.ownerId,
+          folderId: row.folderId,
+          lifecycleStatus: null,
+          status: row.status,
+          updatedAt: row.updatedAt,
+        })),
+      };
     }
     case 'fill_template': {
       const where = catalogResourceWhere(
@@ -226,69 +330,133 @@ async function catalogRowsForType(
       );
       const [total, rows] = await Promise.all([
         db.$count(reportFillTemplates, where),
-        db.select().from(reportFillTemplates).where(where).orderBy((ascending ? asc : desc)(reportFillTemplates.updatedAt), desc(reportFillTemplates.id)).limit(limit),
+        db
+          .select()
+          .from(reportFillTemplates)
+          .where(where)
+          .orderBy((ascending ? asc : desc)(reportFillTemplates.updatedAt), desc(reportFillTemplates.id))
+          .limit(limit),
       ]);
-      return { total, rows: rows.map((row) => ({
-        resourceType, resourceId: row.id, tenantId: row.tenantId, name: row.name, ownerId: row.ownerId,
-        folderId: row.folderId, lifecycleStatus: row.status, status: row.status, updatedAt: row.updatedAt,
-      })) };
+      return {
+        total,
+        rows: rows.map((row) => ({
+          resourceType,
+          resourceId: row.id,
+          tenantId: row.tenantId,
+          name: row.name,
+          ownerId: row.ownerId,
+          folderId: row.folderId,
+          lifecycleStatus: row.status,
+          status: row.status,
+          updatedAt: row.updatedAt,
+        })),
+      };
     }
     case 'asset_template': {
       const where = catalogResourceWhere(reportAssetTemplates, reportTenantScope(reportAssetTemplates));
       const [total, rows] = await Promise.all([
         db.$count(reportAssetTemplates, where),
-        db.select().from(reportAssetTemplates).where(where).orderBy((ascending ? asc : desc)(reportAssetTemplates.updatedAt), desc(reportAssetTemplates.id)).limit(limit),
+        db
+          .select()
+          .from(reportAssetTemplates)
+          .where(where)
+          .orderBy((ascending ? asc : desc)(reportAssetTemplates.updatedAt), desc(reportAssetTemplates.id))
+          .limit(limit),
       ]);
-      return { total, rows: rows.map((row) => ({
-        resourceType, resourceId: row.id, tenantId: row.tenantId, name: row.name, ownerId: row.ownerId,
-        folderId: row.folderId, lifecycleStatus: null, status: row.status, updatedAt: row.updatedAt,
-      })) };
+      return {
+        total,
+        rows: rows.map((row) => ({
+          resourceType,
+          resourceId: row.id,
+          tenantId: row.tenantId,
+          name: row.name,
+          ownerId: row.ownerId,
+          folderId: row.folderId,
+          lifecycleStatus: null,
+          status: row.status,
+          updatedAt: row.updatedAt,
+        })),
+      };
     }
   }
 }
 
-export async function listReportAssetCatalog(query: Omit<QueryOutputOf<typeof reportAssetContract.catalog>, 'types'> & { types?: ReportResourceType[] }) {
+export async function listReportAssetCatalog(
+  query: Omit<QueryOutputOf<typeof reportAssetContract.catalog>, 'types'> & { types?: ReportResourceType[] },
+) {
   const { page, pageSize } = query;
   const updatedStart = parseDateRangeStart(query.updatedStart) ?? undefined;
   const updatedEnd = parseDateRangeEnd(query.updatedEnd) ?? undefined;
   if (updatedStart && updatedEnd && updatedStart > updatedEnd) {
     throw new HTTPException(400, { message: '更新时间范围无效' });
   }
-  const types = query.types?.length
-    ? [...new Set(query.types)]
-    : REPORT_ASSET_RESOURCE_TYPES;
+  const types = query.types?.length ? [...new Set(query.types)] : REPORT_ASSET_RESOURCE_TYPES;
   const fetchLimit = pageOffset(page, pageSize) + pageSize;
   const ascending = query.sortBy === 'updatedAt' && query.sortOrder === 'asc';
-  const groups = await Promise.all(types.map((type) => catalogRowsForType(type, {
-    keyword: query.keyword,
-    ownerId: query.ownerId,
-    folderId: query.folderId,
-    lifecycle: query.lifecycle,
-    status: query.status,
-    updatedStart,
-    updatedEnd,
-  }, fetchLimit, ascending)));
+  const groups = await Promise.all(
+    types.map((type) =>
+      catalogRowsForType(
+        type,
+        {
+          keyword: query.keyword,
+          ownerId: query.ownerId,
+          folderId: query.folderId,
+          lifecycle: query.lifecycle,
+          status: query.status,
+          updatedStart,
+          updatedEnd,
+        },
+        fetchLimit,
+        ascending,
+      ),
+    ),
+  );
   const direction = ascending ? 1 : -1;
-  const rows = groups.flatMap((group) => group.rows)
-    .sort((left, right) => direction * (left.updatedAt.getTime() - right.updatedAt.getTime())
-      || left.resourceType.localeCompare(right.resourceType)
-      || right.resourceId - left.resourceId);
+  const rows = groups
+    .flatMap((group) => group.rows)
+    .sort(
+      (left, right) =>
+        direction * (left.updatedAt.getTime() - right.updatedAt.getTime()) ||
+        left.resourceType.localeCompare(right.resourceType) ||
+        right.resourceId - left.resourceId,
+    );
   const paged = rows.slice(pageOffset(page, pageSize), pageOffset(page, pageSize) + pageSize);
-  const ownerIds = [...new Set(paged.flatMap((row) => row.ownerId ? [row.ownerId] : []))];
-  const folderIds = [...new Set(paged.flatMap((row) => row.folderId ? [row.folderId] : []))];
+  const ownerIds = [...new Set(paged.flatMap((row) => (row.ownerId ? [row.ownerId] : [])))];
+  const folderIds = [...new Set(paged.flatMap((row) => (row.folderId ? [row.folderId] : [])))];
   const [owners, folders, notices] = await Promise.all([
-    ownerIds.length ? db.select({ id: users.id, username: users.username, nickname: users.nickname }).from(users).where(inArray(users.id, ownerIds)) : [],
-    folderIds.length ? db.select({ id: reportFolders.id, name: reportFolders.name }).from(reportFolders).where(inArray(reportFolders.id, folderIds)) : [],
-    paged.length ? db.select().from(reportDeprecationNotices).where(and(
-      reportTenantScope(reportDeprecationNotices),
-      or(...paged.map((row) => and(
-        eq(reportDeprecationNotices.resourceType, row.resourceType),
-        eq(reportDeprecationNotices.resourceId, row.resourceId),
-      ))),
-      isNotNull(reportDeprecationNotices.publishedAt),
-      lte(reportDeprecationNotices.effectiveAt, new Date()),
-      or(isNull(reportDeprecationNotices.expiresAt), gte(reportDeprecationNotices.expiresAt, new Date())),
-    )) : [],
+    ownerIds.length
+      ? db
+          .select({ id: users.id, username: users.username, nickname: users.nickname })
+          .from(users)
+          .where(inArray(users.id, ownerIds))
+      : [],
+    folderIds.length
+      ? db
+          .select({ id: reportFolders.id, name: reportFolders.name })
+          .from(reportFolders)
+          .where(inArray(reportFolders.id, folderIds))
+      : [],
+    paged.length
+      ? db
+          .select()
+          .from(reportDeprecationNotices)
+          .where(
+            and(
+              reportTenantScope(reportDeprecationNotices),
+              or(
+                ...paged.map((row) =>
+                  and(
+                    eq(reportDeprecationNotices.resourceType, row.resourceType),
+                    eq(reportDeprecationNotices.resourceId, row.resourceId),
+                  ),
+                ),
+              ),
+              isNotNull(reportDeprecationNotices.publishedAt),
+              lte(reportDeprecationNotices.effectiveAt, new Date()),
+              or(isNull(reportDeprecationNotices.expiresAt), gte(reportDeprecationNotices.expiresAt, new Date())),
+            ),
+          )
+      : [],
   ]);
   const ownerMap = new Map(owners.map((row) => [row.id, row.nickname || row.username]));
   const folderMap = new Map(folders.map((row) => [row.id, row.name]));
@@ -299,9 +467,9 @@ export async function listReportAssetCatalog(query: Omit<QueryOutputOf<typeof re
     tenantId: row.tenantId,
     name: row.name,
     ownerId: row.ownerId,
-    ownerName: row.ownerId ? ownerMap.get(row.ownerId) ?? null : null,
+    ownerName: row.ownerId ? (ownerMap.get(row.ownerId) ?? null) : null,
     folderId: row.folderId,
-    folderName: row.folderId ? folderMap.get(row.folderId) ?? null : null,
+    folderName: row.folderId ? (folderMap.get(row.folderId) ?? null) : null,
     lifecycleStatus: row.lifecycleStatus,
     status: row.status,
     deprecationEffectiveAt: formatNullableDateTime(noticeMap.get(`${row.resourceType}:${row.resourceId}`)?.effectiveAt),
@@ -325,19 +493,25 @@ export async function getReportAssetUsageSummary(
     scope,
   );
   const [usageRows, notice] = await Promise.all([
-    db.select({
-      views: sql<number>`sum(case when ${reportAssetUsageLogs.action} = 'view' then 1 else 0 end)::int`,
-      queries: sql<number>`sum(case when ${reportAssetUsageLogs.action} = 'query' then 1 else 0 end)::int`,
-      exports: sql<number>`sum(case when ${reportAssetUsageLogs.action} = 'export' then 1 else 0 end)::int`,
-      uniqueUsers: sql<number>`count(distinct ${reportAssetUsageLogs.userId})::int`,
-      lastUsedAt: sql<Date | null>`max(${reportAssetUsageLogs.occurredAt})`,
-    }).from(reportAssetUsageLogs).where(where),
+    db
+      .select({
+        views: sql<number>`sum(case when ${reportAssetUsageLogs.action} = 'view' then 1 else 0 end)::int`,
+        queries: sql<number>`sum(case when ${reportAssetUsageLogs.action} = 'query' then 1 else 0 end)::int`,
+        exports: sql<number>`sum(case when ${reportAssetUsageLogs.action} = 'export' then 1 else 0 end)::int`,
+        uniqueUsers: sql<number>`count(distinct ${reportAssetUsageLogs.userId})::int`,
+        lastUsedAt: sql<Date | null>`max(${reportAssetUsageLogs.occurredAt})`,
+      })
+      .from(reportAssetUsageLogs)
+      .where(where),
     db.query.reportDeprecationNotices.findFirst({
-      where: reportScopedWhere(reportDeprecationNotices, and(
-        eq(reportDeprecationNotices.resourceType, resourceType),
-        eq(reportDeprecationNotices.resourceId, resourceId),
-        isNotNull(reportDeprecationNotices.publishedAt),
-      )!),
+      where: reportScopedWhere(
+        reportDeprecationNotices,
+        and(
+          eq(reportDeprecationNotices.resourceType, resourceType),
+          eq(reportDeprecationNotices.resourceId, resourceId),
+          isNotNull(reportDeprecationNotices.publishedAt),
+        )!,
+      ),
       orderBy: desc(reportDeprecationNotices.effectiveAt),
     }),
   ]);
@@ -355,21 +529,24 @@ export async function getReportAssetUsageSummary(
   };
 }
 
-export async function listTopReportAssets(query: QueryOutputOf<typeof reportAssetContract.topAssets>): Promise<ReportAssetUsageSummary[]> {
+export async function listTopReportAssets(
+  query: QueryOutputOf<typeof reportAssetContract.topAssets>,
+): Promise<ReportAssetUsageSummary[]> {
   const { days, limit } = query;
   const startAt = dayjs().subtract(days, 'day').toDate();
   const scope = reportTenantScope(reportAssetUsageLogs);
   const acl = await resourceAclCondition(reportAssetUsageLogs.resourceType, reportAssetUsageLogs.resourceId);
-  const rows = await db.select({
-    resourceType: reportAssetUsageLogs.resourceType,
-    resourceId: reportAssetUsageLogs.resourceId,
-    count: sql<number>`count(*)::int`,
-  }).from(reportAssetUsageLogs).where(buildWhere(
-    gte(reportAssetUsageLogs.occurredAt, startAt),
-    acl,
-    ...(scope ? [scope] : []),
-  )).groupBy(reportAssetUsageLogs.resourceType, reportAssetUsageLogs.resourceId)
-    .orderBy(desc(sql`count(*)`)).limit(Math.min(limit * 3, 200));
+  const rows = await db
+    .select({
+      resourceType: reportAssetUsageLogs.resourceType,
+      resourceId: reportAssetUsageLogs.resourceId,
+      count: sql<number>`count(*)::int`,
+    })
+    .from(reportAssetUsageLogs)
+    .where(buildWhere(gte(reportAssetUsageLogs.occurredAt, startAt), acl, ...(scope ? [scope] : [])))
+    .groupBy(reportAssetUsageLogs.resourceType, reportAssetUsageLogs.resourceId)
+    .orderBy(desc(sql`count(*)`))
+    .limit(Math.min(limit * 3, 200));
   const out: ReportAssetUsageSummary[] = [];
   for (const row of rows) {
     try {
@@ -386,11 +563,14 @@ export async function listInactiveReportAssets(query: QueryOutputOf<typeof repor
   const { days, page, pageSize } = query;
   const cutoff = dayjs().subtract(days, 'day').toDate();
   const acl = await resourceAclCondition(reportAssetUsageLogs.resourceType, reportAssetUsageLogs.resourceId);
-  const usage = await db.select({
-    resourceType: reportAssetUsageLogs.resourceType,
-    resourceId: reportAssetUsageLogs.resourceId,
-    lastUsedAt: sql<Date | null>`max(${reportAssetUsageLogs.occurredAt})`,
-  }).from(reportAssetUsageLogs).where(and(reportTenantScope(reportAssetUsageLogs), acl))
+  const usage = await db
+    .select({
+      resourceType: reportAssetUsageLogs.resourceType,
+      resourceId: reportAssetUsageLogs.resourceId,
+      lastUsedAt: sql<Date | null>`max(${reportAssetUsageLogs.occurredAt})`,
+    })
+    .from(reportAssetUsageLogs)
+    .where(and(reportTenantScope(reportAssetUsageLogs), acl))
     .groupBy(reportAssetUsageLogs.resourceType, reportAssetUsageLogs.resourceId);
   const map = new Map(usage.map((row) => [`${row.resourceType}:${row.resourceId}`, row.lastUsedAt]));
   const offset = pageOffset(page, pageSize);
@@ -421,7 +601,8 @@ export async function getReportAssetUsageTrend(query: {
 }) {
   const days = Math.min(Math.max(query.days ?? 30, 1), 90);
   const bucket = query.bucket ?? 'day';
-  if (query.resourceType && query.resourceId) await ensureReportResourceAccess(query.resourceType, query.resourceId, 'viewer');
+  if (query.resourceType && query.resourceId)
+    await ensureReportResourceAccess(query.resourceType, query.resourceId, 'viewer');
   const where = buildWhere(
     gte(reportAssetUsageLogs.occurredAt, dayjs().subtract(days, 'day').toDate()),
     reportTenantScope(reportAssetUsageLogs),
@@ -430,15 +611,20 @@ export async function getReportAssetUsageTrend(query: {
     query.resourceId ? eq(reportAssetUsageLogs.resourceId, query.resourceId) : undefined,
   );
   const bucketSql = reportTimeBucketExpression(bucket, reportAssetUsageLogs.occurredAt);
-  const rows = await db.select({
-    bucket: bucketSql,
-    views: sql<number>`sum(case when ${reportAssetUsageLogs.action} = 'view' then 1 else 0 end)::int`,
-    queries: sql<number>`sum(case when ${reportAssetUsageLogs.action} = 'query' then 1 else 0 end)::int`,
-    exports: sql<number>`sum(case when ${reportAssetUsageLogs.action} = 'export' then 1 else 0 end)::int`,
-    embeds: sql<number>`sum(case when ${reportAssetUsageLogs.action} = 'embed' then 1 else 0 end)::int`,
-    shares: sql<number>`sum(case when ${reportAssetUsageLogs.action} = 'share' then 1 else 0 end)::int`,
-    uniqueUsers: sql<number>`count(distinct ${reportAssetUsageLogs.userId})::int`,
-  }).from(reportAssetUsageLogs).where(where).groupBy(bucketSql).orderBy(bucketSql);
+  const rows = await db
+    .select({
+      bucket: bucketSql,
+      views: sql<number>`sum(case when ${reportAssetUsageLogs.action} = 'view' then 1 else 0 end)::int`,
+      queries: sql<number>`sum(case when ${reportAssetUsageLogs.action} = 'query' then 1 else 0 end)::int`,
+      exports: sql<number>`sum(case when ${reportAssetUsageLogs.action} = 'export' then 1 else 0 end)::int`,
+      embeds: sql<number>`sum(case when ${reportAssetUsageLogs.action} = 'embed' then 1 else 0 end)::int`,
+      shares: sql<number>`sum(case when ${reportAssetUsageLogs.action} = 'share' then 1 else 0 end)::int`,
+      uniqueUsers: sql<number>`count(distinct ${reportAssetUsageLogs.userId})::int`,
+    })
+    .from(reportAssetUsageLogs)
+    .where(where)
+    .groupBy(bucketSql)
+    .orderBy(bucketSql);
   return rows.map((row) => ({
     bucket: formatDateTime(row.bucket),
     views: Number(row.views ?? 0),
@@ -467,8 +653,13 @@ async function validateDeprecationReferences(input: {
 }) {
   const resource = await ensureReportResourceAccess(input.resourceType, input.resourceId, 'owner');
   if (input.replacementResourceType && input.replacementResourceId) {
-    const replacement = await ensureReportResourceAccess(input.replacementResourceType, input.replacementResourceId, 'viewer');
-    if (replacement.tenantId !== resource.tenantId) throw new HTTPException(400, { message: '替代资源必须属于同一租户' });
+    const replacement = await ensureReportResourceAccess(
+      input.replacementResourceType,
+      input.replacementResourceId,
+      'viewer',
+    );
+    if (replacement.tenantId !== resource.tenantId)
+      throw new HTTPException(400, { message: '替代资源必须属于同一租户' });
     if (input.replacementResourceType === input.resourceType && input.replacementResourceId === input.resourceId) {
       throw new HTTPException(400, { message: '替代资源不能指向自身' });
     }
@@ -488,13 +679,28 @@ export async function listReportDeprecationNotices(query: QueryOutputOf<typeof r
     aclCondition,
     query.resourceType ? eq(reportDeprecationNotices.resourceType, query.resourceType) : undefined,
     query.resourceId ? eq(reportDeprecationNotices.resourceId, query.resourceId) : undefined,
-    query.published !== undefined ? (query.published
-    ? isNotNull(reportDeprecationNotices.publishedAt)
-    : isNull(reportDeprecationNotices.publishedAt)) : undefined,
+    query.published !== undefined
+      ? query.published
+        ? isNotNull(reportDeprecationNotices.publishedAt)
+        : isNull(reportDeprecationNotices.publishedAt)
+      : undefined,
   );
   const [total, rows] = await Promise.all([
     db.$count(reportDeprecationNotices, where),
-    withPagination(db.select().from(reportDeprecationNotices).where(where).orderBy(...listOrderBy(query.sortBy ? reportDeprecationNotices[query.sortBy] : undefined, query.sortOrder, [desc(reportDeprecationNotices.id)])).$dynamic(), page, pageSize),
+    withPagination(
+      db
+        .select()
+        .from(reportDeprecationNotices)
+        .where(where)
+        .orderBy(
+          ...listOrderBy(query.sortBy ? reportDeprecationNotices[query.sortBy] : undefined, query.sortOrder, [
+            desc(reportDeprecationNotices.id),
+          ]),
+        )
+        .$dynamic(),
+      page,
+      pageSize,
+    ),
   ]);
   const list = [];
   for (const row of rows) {
@@ -516,19 +722,22 @@ export async function createReportDeprecationNotice(
   const expiresAt = parseDateTimeInput(input.expiresAt);
   const effectiveAt = requireRow(effectiveAtOrUndefined, '生效时间无效', 400);
   if (expiresAt && expiresAt <= effectiveAt) throw new HTTPException(400, { message: '过期时间必须晚于生效时间' });
-  const [row] = await db.insert(reportDeprecationNotices).values({
-    tenantId: resource.tenantId,
-    resourceType: input.resourceType,
-    resourceId: input.resourceId,
-    title: input.title,
-    message: input.message,
-    replacementResourceType: input.replacementResourceType ?? null,
-    replacementResourceId: input.replacementResourceId ?? null,
-    effectiveAt,
-    expiresAt,
-    createdBy: currentUserId(),
-    updatedBy: currentUserId(),
-  }).returning();
+  const [row] = await db
+    .insert(reportDeprecationNotices)
+    .values({
+      tenantId: resource.tenantId,
+      resourceType: input.resourceType,
+      resourceId: input.resourceId,
+      title: input.title,
+      message: input.message,
+      replacementResourceType: input.replacementResourceType ?? null,
+      replacementResourceId: input.replacementResourceId ?? null,
+      effectiveAt,
+      expiresAt,
+      createdBy: currentUserId(),
+      updatedBy: currentUserId(),
+    })
+    .returning();
   return mapReportDeprecationNotice(row!);
 }
 
@@ -540,18 +749,25 @@ export async function updateReportDeprecationNotice(
   await validateDeprecationReferences({
     resourceType: existing.resourceType,
     resourceId: existing.resourceId,
-    replacementResourceType: input.replacementResourceType === undefined ? existing.replacementResourceType : input.replacementResourceType,
-    replacementResourceId: input.replacementResourceId === undefined ? existing.replacementResourceId : input.replacementResourceId,
+    replacementResourceType:
+      input.replacementResourceType === undefined ? existing.replacementResourceType : input.replacementResourceType,
+    replacementResourceId:
+      input.replacementResourceId === undefined ? existing.replacementResourceId : input.replacementResourceId,
   });
   const effectiveAt = input.effectiveAt ? parseDateTimeInput(input.effectiveAt) : existing.effectiveAt;
   const expiresAt = input.expiresAt === undefined ? existing.expiresAt : parseDateTimeInput(input.expiresAt);
-  if (!effectiveAt || (expiresAt && expiresAt <= effectiveAt)) throw new HTTPException(400, { message: '弃用公告时间范围无效' });
-  const [row] = await db.update(reportDeprecationNotices).set({
-    ...input,
-    effectiveAt,
-    expiresAt,
-    updatedBy: currentUserId(),
-  }).where(eq(reportDeprecationNotices.id, id)).returning();
+  if (!effectiveAt || (expiresAt && expiresAt <= effectiveAt))
+    throw new HTTPException(400, { message: '弃用公告时间范围无效' });
+  const [row] = await db
+    .update(reportDeprecationNotices)
+    .set({
+      ...input,
+      effectiveAt,
+      expiresAt,
+      updatedBy: currentUserId(),
+    })
+    .where(eq(reportDeprecationNotices.id, id))
+    .returning();
   return mapReportDeprecationNotice(row!);
 }
 
@@ -563,41 +779,65 @@ export async function deleteReportDeprecationNotice(id: number): Promise<void> {
 
 export async function publishReportDeprecationNotice(id: number, publish: boolean): Promise<ReportDeprecationNotice> {
   await ensureDeprecationNotice(id);
-  const [row] = await db.update(reportDeprecationNotices).set({
-    publishedAt: publish ? new Date() : null,
-    publishedBy: publish ? currentUserId() : null,
-    processedAt: null,
-    updatedBy: currentUserId(),
-  }).where(eq(reportDeprecationNotices.id, id)).returning();
+  const [row] = await db
+    .update(reportDeprecationNotices)
+    .set({
+      publishedAt: publish ? new Date() : null,
+      publishedBy: publish ? currentUserId() : null,
+      processedAt: null,
+      updatedBy: currentUserId(),
+    })
+    .where(eq(reportDeprecationNotices.id, id))
+    .returning();
   return mapReportDeprecationNotice(row!);
 }
 
 export async function scanReportDeprecationSunsets(now = new Date()): Promise<number> {
-  const rows = await db.select().from(reportDeprecationNotices).where(and(
-    isNotNull(reportDeprecationNotices.publishedAt),
-    isNull(reportDeprecationNotices.processedAt),
-    lte(reportDeprecationNotices.effectiveAt, now),
-  ));
+  const rows = await db
+    .select()
+    .from(reportDeprecationNotices)
+    .where(
+      and(
+        isNotNull(reportDeprecationNotices.publishedAt),
+        isNull(reportDeprecationNotices.processedAt),
+        lte(reportDeprecationNotices.effectiveAt, now),
+      ),
+    );
   for (const row of rows) {
-    await db.update(reportDeprecationNotices).set({ processedAt: now })
+    await db
+      .update(reportDeprecationNotices)
+      .set({ processedAt: now })
       .where(and(eq(reportDeprecationNotices.id, row.id), isNull(reportDeprecationNotices.processedAt)));
   }
   return rows.length;
 }
 
-export function validateReportAssetTemplateContent(type: ReportAssetTemplateType, content: Record<string, unknown>): void {
+export function validateReportAssetTemplateContent(
+  type: ReportAssetTemplateType,
+  content: Record<string, unknown>,
+): void {
   let result;
   if (type === 'dashboard') {
-    result = createReportDashboardSchema.safeParse({ ...content, name: typeof content.name === 'string' ? content.name : '模板仪表盘' });
+    result = createReportDashboardSchema.safeParse({
+      ...content,
+      name: typeof content.name === 'string' ? content.name : '模板仪表盘',
+    });
   } else if (type === 'widget') {
     result = reportWidgetSchema.safeParse(content.widget ?? content);
     if (result.success && content.layout !== undefined) result = reportGridItemSchema.safeParse(content.layout);
   } else if (type === 'print') {
-    result = createReportPrintTemplateSchema.safeParse({ ...content, name: typeof content.name === 'string' ? content.name : '模板打印报表' });
+    result = createReportPrintTemplateSchema.safeParse({
+      ...content,
+      name: typeof content.name === 'string' ? content.name : '模板打印报表',
+    });
   } else {
-    result = createReportDatasetSchema.safeParse({ ...content, name: typeof content.name === 'string' ? content.name : '模板语义模型' });
+    result = createReportDatasetSchema.safeParse({
+      ...content,
+      name: typeof content.name === 'string' ? content.name : '模板语义模型',
+    });
   }
-  if (!result.success) throw new HTTPException(400, { message: `资产模板内容无效：${result.error.issues[0]?.message ?? '格式错误'}` });
+  if (!result.success)
+    throw new HTTPException(400, { message: `资产模板内容无效：${result.error.issues[0]?.message ?? '格式错误'}` });
 }
 
 async function validateAssetTemplatePlacement(input: {
@@ -610,14 +850,20 @@ async function validateAssetTemplatePlacement(input: {
   await validateReportResourcePlacement('asset_template', { ownerId, folderId: input.folderId, tenantId });
   if (input.previewFileId) {
     const tenantWhere = exactTenantCondition(managedFiles.tenantId, tenantId);
-    const [fileOrUndefined] = await db.select({ id: managedFiles.id }).from(managedFiles)
-      .where(and(eq(managedFiles.id, input.previewFileId), tenantWhere)).limit(1);
+    const [fileOrUndefined] = await db
+      .select({ id: managedFiles.id })
+      .from(managedFiles)
+      .where(and(eq(managedFiles.id, input.previewFileId), tenantWhere))
+      .limit(1);
     requireRow(fileOrUndefined, '模板预览文件不存在或不属于当前租户', 400);
   }
   return { tenantId, ownerId };
 }
 
-async function ensureAssetTemplate(id: number, role: 'viewer' | 'editor' | 'owner' = 'viewer'): Promise<AssetTemplateRow> {
+async function ensureAssetTemplate(
+  id: number,
+  role: 'viewer' | 'editor' | 'owner' = 'viewer',
+): Promise<AssetTemplateRow> {
   await ensureReportResourceAccess('asset_template', id, role);
   const rowOrUndefined = await db.query.reportAssetTemplates.findFirst({
     where: reportScopedWhere(reportAssetTemplates, eq(reportAssetTemplates.id, id)),
@@ -643,7 +889,9 @@ export async function listReportAssetTemplates(query: QueryOutputOf<typeof repor
     pageSize,
     table: reportAssetTemplates,
     where,
-    orderBy: listOrderBy(query.sortBy ? reportAssetTemplates[query.sortBy] : undefined, query.sortOrder, [desc(reportAssetTemplates.id)]),
+    orderBy: listOrderBy(query.sortBy ? reportAssetTemplates[query.sortBy] : undefined, query.sortOrder, [
+      desc(reportAssetTemplates.id),
+    ]),
     map: (row) => mapReportAssetTemplate(row),
   });
 }
@@ -656,20 +904,23 @@ export async function createReportAssetTemplate(input: CreateReportAssetTemplate
   validateReportAssetTemplateContent(input.type, input.content);
   const placement = await validateAssetTemplatePlacement(input);
   try {
-    const [row] = await db.insert(reportAssetTemplates).values({
-      tenantId: placement.tenantId,
-      folderId: input.folderId ?? null,
-      ownerId: placement.ownerId,
-      code: input.code,
-      name: input.name,
-      type: input.type,
-      description: input.description ?? null,
-      content: input.content,
-      previewFileId: input.previewFileId ?? null,
-      status: input.status,
-      createdBy: currentUserId(),
-      updatedBy: currentUserId(),
-    }).returning();
+    const [row] = await db
+      .insert(reportAssetTemplates)
+      .values({
+        tenantId: placement.tenantId,
+        folderId: input.folderId ?? null,
+        ownerId: placement.ownerId,
+        code: input.code,
+        name: input.name,
+        type: input.type,
+        description: input.description ?? null,
+        content: input.content,
+        previewFileId: input.previewFileId ?? null,
+        status: input.status,
+        createdBy: currentUserId(),
+        updatedBy: currentUserId(),
+      })
+      .returning();
     return mapReportAssetTemplate(row!);
   } catch (error) {
     rethrowPgUniqueViolation(error, '资产模板编码已存在');
@@ -689,22 +940,29 @@ export async function updateReportAssetTemplate(
     folderId: input.folderId === undefined ? existing.folderId : input.folderId,
     previewFileId: input.previewFileId === undefined ? existing.previewFileId : input.previewFileId,
   });
-  const [row] = await db.update(reportAssetTemplates).set({
-    ...input,
-    content,
-    version: sql`${reportAssetTemplates.version} + 1`,
-    updatedBy: currentUserId(),
-  }).where(eq(reportAssetTemplates.id, id)).returning();
+  const [row] = await db
+    .update(reportAssetTemplates)
+    .set({
+      ...input,
+      content,
+      version: sql`${reportAssetTemplates.version} + 1`,
+      updatedBy: currentUserId(),
+    })
+    .where(eq(reportAssetTemplates.id, id))
+    .returning();
   return mapReportAssetTemplate(row!);
 }
 
 export async function deleteReportAssetTemplate(id: number): Promise<void> {
   const existing = await ensureAssetTemplate(id, 'owner');
-  const references = await db.$count(reportDeprecationNotices, and(
-    eq(reportDeprecationNotices.replacementResourceType, 'asset_template'),
-    eq(reportDeprecationNotices.replacementResourceId, existing.id),
-    isNotNull(reportDeprecationNotices.publishedAt),
-  ));
+  const references = await db.$count(
+    reportDeprecationNotices,
+    and(
+      eq(reportDeprecationNotices.replacementResourceType, 'asset_template'),
+      eq(reportDeprecationNotices.replacementResourceId, existing.id),
+      isNotNull(reportDeprecationNotices.publishedAt),
+    ),
+  );
   if (references > 0) throw new HTTPException(409, { message: '资产模板仍被已发布的弃用公告引用，不能删除' });
   await db.delete(reportAssetTemplates).where(eq(reportAssetTemplates.id, id));
 }
@@ -721,26 +979,31 @@ export async function cloneReportAssetTemplate(
   });
   let suffix = 1;
   let code = `${source.code}_copy`;
-  while (await db.query.reportAssetTemplates.findFirst({
-    where: reportScopedWhere(reportAssetTemplates, eq(reportAssetTemplates.code, code)),
-  })) {
+  while (
+    await db.query.reportAssetTemplates.findFirst({
+      where: reportScopedWhere(reportAssetTemplates, eq(reportAssetTemplates.code, code)),
+    })
+  ) {
     suffix++;
     code = `${source.code}_copy_${suffix}`;
   }
-  const [row] = await db.insert(reportAssetTemplates).values({
-    tenantId: placement.tenantId,
-    folderId: input.folderId ?? source.folderId,
-    ownerId: placement.ownerId,
-    code,
-    name: input.name,
-    type: source.type,
-    description: source.description,
-    content: source.content,
-    previewFileId: source.previewFileId,
-    status: source.status,
-    createdBy: currentUserId(),
-    updatedBy: currentUserId(),
-  }).returning();
+  const [row] = await db
+    .insert(reportAssetTemplates)
+    .values({
+      tenantId: placement.tenantId,
+      folderId: input.folderId ?? source.folderId,
+      ownerId: placement.ownerId,
+      code,
+      name: input.name,
+      type: source.type,
+      description: source.description,
+      content: source.content,
+      previewFileId: source.previewFileId,
+      status: source.status,
+      createdBy: currentUserId(),
+      updatedBy: currentUserId(),
+    })
+    .returning();
   return mapReportAssetTemplate(row!);
 }
 
@@ -791,9 +1054,12 @@ export async function applyReportAssetTemplate(id: number, input: ApplyReportAss
       expectedRevision: dashboard.revision,
     });
   }
-  await db.update(reportAssetTemplates).set({
-    usageCount: sql`${reportAssetTemplates.usageCount} + 1`,
-  }).where(eq(reportAssetTemplates.id, id));
+  await db
+    .update(reportAssetTemplates)
+    .set({
+      usageCount: sql`${reportAssetTemplates.usageCount} + 1`,
+    })
+    .where(eq(reportAssetTemplates.id, id));
   await recordReportAssetUsage({
     tenantId: template.tenantId,
     resourceType: 'asset_template',
@@ -801,11 +1067,8 @@ export async function applyReportAssetTemplate(id: number, input: ApplyReportAss
     action: 'query',
     scene: 'template_apply',
   });
-  const resourceType: ReportResourceType = template.type === 'print'
-      ? 'print_template'
-      : template.type === 'semantic_model'
-        ? 'dataset'
-        : 'dashboard';
+  const resourceType: ReportResourceType =
+    template.type === 'print' ? 'print_template' : template.type === 'semantic_model' ? 'dataset' : 'dashboard';
   return {
     resourceType,
     resourceId: resource.id,

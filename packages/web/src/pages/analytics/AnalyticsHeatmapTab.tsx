@@ -3,12 +3,30 @@ import { useEffect, useMemo, useState } from 'react';
 import { Card, Empty, Select, Space, Tag, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { Activity, BarChart3, Flame, Users } from 'lucide-react';
-import { ScatterChart, chartOptions, makeScatterSpec, datumNumber, datumText, datumBoolean, useChartPalette, StatCard, StatGrid, StatGridSkeleton, type ChartDatum } from '@/components/charts';
+import {
+  ScatterChart,
+  chartOptions,
+  makeScatterSpec,
+  datumNumber,
+  datumText,
+  datumBoolean,
+  useChartPalette,
+  StatCard,
+  StatGrid,
+  StatGridSkeleton,
+  type ChartDatum,
+} from '@/components/charts';
 import { ConfigurableTable } from '@/components/ConfigurableTable';
 import PageLoading from '@/components/PageLoading';
 import { dateTimeColumn, renderEllipsis } from '@/utils/table-columns';
 import { useAnalyticsHeatmap, useAnalyticsHeatmapPages } from '@/hooks/queries/analytics';
-import type { AnalyticsEventSource, HeatmapData, HeatmapElementItem, HeatmapPageListItem, HeatmapRageClickItem } from '@zenith/shared/analytics';
+import type {
+  AnalyticsEventSource,
+  HeatmapData,
+  HeatmapElementItem,
+  HeatmapPageListItem,
+  HeatmapRageClickItem,
+} from '@zenith/shared/analytics';
 import { ANALYTICS_DEVICE_TYPE_OPTIONS, ANALYTICS_EVENT_SOURCE_OPTIONS } from '@zenith/shared/analytics';
 import { FilterSelect } from '@/components/search-filters';
 import { useBehaviorDays } from './behavior-days-context';
@@ -54,7 +72,8 @@ function ClickScatter({ data }: Readonly<{ data: HeatmapData }>) {
         lineWidth: (datum) => (datumBoolean(datum, 'rage') ? 2.5 : 1),
       },
       tooltip: {
-        title: (datum) => datumText(datum, 'topLabel') || `位置 (${datumNumber(datum, 'x')}%, ${datumNumber(datum, 'y')}%)`,
+        title: (datum) =>
+          datumText(datum, 'topLabel') || `位置 (${datumNumber(datum, 'x')}%, ${datumNumber(datum, 'y')}%)`,
         items: [
           { key: '点击次数', value: (datum) => `${datumNumber(datum, 'value')} 次` },
           { key: '点击人数', value: (datum) => `${datumNumber(datum, 'uniqueUsers')} 人` },
@@ -73,16 +92,30 @@ function ClickScatter({ data }: Readonly<{ data: HeatmapData }>) {
 function ScatterLegend() {
   return (
     <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', alignItems: 'center', marginTop: 10 }}>
-      <Typography.Text type="tertiary" size="small">点大小 = 点击次数；颜色 = 人均重复点击</Typography.Text>
+      <Typography.Text type="tertiary" size="small">
+        点大小 = 点击次数；颜色 = 人均重复点击
+      </Typography.Text>
       {REPEAT_RATE_SCALE.map((item) => (
         <Space key={item.label} spacing={6}>
           <span style={{ width: 10, height: 10, borderRadius: '50%', background: item.color, opacity: 0.75 }} />
-          <Typography.Text type="tertiary" size="small">{item.label}</Typography.Text>
+          <Typography.Text type="tertiary" size="small">
+            {item.label}
+          </Typography.Text>
         </Space>
       ))}
       <Space spacing={6}>
-        <span style={{ width: 10, height: 10, borderRadius: '50%', background: 'transparent', border: '2.5px solid #7f1d1d' }} />
-        <Typography.Text type="tertiary" size="small">存在挫败点击</Typography.Text>
+        <span
+          style={{
+            width: 10,
+            height: 10,
+            borderRadius: '50%',
+            background: 'transparent',
+            border: '2.5px solid #7f1d1d',
+          }}
+        />
+        <Typography.Text type="tertiary" size="small">
+          存在挫败点击
+        </Typography.Text>
       </Space>
     </div>
   );
@@ -100,7 +133,11 @@ export default function AnalyticsHeatmapTab() {
   const [source, setSource] = useState<AnalyticsEventSource | undefined>();
   const pagesQuery = useAnalyticsHeatmapPages(days, { siteId, appId, environment });
   const pages = pagesQuery.data?.pages ?? EMPTY_HEATMAP_PAGES;
-  const heatmapQuery = useAnalyticsHeatmap(pagePath, componentArea, days, deviceType, source, { siteId, appId, environment });
+  const heatmapQuery = useAnalyticsHeatmap(pagePath, componentArea, days, deviceType, source, {
+    siteId,
+    appId,
+    environment,
+  });
   const data = heatmapQuery.data ?? null;
   const pagesLoading = pagesQuery.isFetching;
   const loading = heatmapQuery.isFetching;
@@ -113,11 +150,21 @@ export default function AnalyticsHeatmapTab() {
   }, [pages, pagePath]);
 
   const selectedPage = useMemo(() => pages.find((item) => item.pagePath === pagePath), [pagePath, pages]);
-  const pageOptions = useMemo(() => pages.map((item) => ({ label: item.pageTitle ? `${item.pageTitle} · ${item.pagePath}` : item.pagePath, value: item.pagePath })), [pages]);
-  const areaOptions = useMemo(() => [
-    { label: '全页（自动采集）', value: '' },
-    ...(selectedPage?.areas ?? []).map((area) => ({ label: area, value: area })),
-  ], [selectedPage]);
+  const pageOptions = useMemo(
+    () =>
+      pages.map((item) => ({
+        label: item.pageTitle ? `${item.pageTitle} · ${item.pagePath}` : item.pagePath,
+        value: item.pagePath,
+      })),
+    [pages],
+  );
+  const areaOptions = useMemo(
+    () => [
+      { label: '全页（自动采集）', value: '' },
+      ...(selectedPage?.areas ?? []).map((area) => ({ label: area, value: area })),
+    ],
+    [selectedPage],
+  );
 
   useEffect(() => {
     if (!selectedPage) return;
@@ -133,21 +180,35 @@ export default function AnalyticsHeatmapTab() {
     [data],
   );
 
-  const cards = data ? [
-    { title: '点击次数', value: numberText(data.total), icon: <Flame size={19} />, accent: '#ef4444' },
-    { title: '点击访客', value: numberText(data.uniqueUsers), icon: <Users size={19} />, accent: '#22c55e' },
-    { title: '点击会话', value: numberText(data.uniqueSessions), icon: <Activity size={19} />, accent: '#8b5cf6' },
-    { title: '人均点击', value: data.avgClicksPerUser.toFixed(1), icon: <BarChart3 size={19} />, accent: '#06b6d4' },
-  ] : [];
+  const cards = data
+    ? [
+        { title: '点击次数', value: numberText(data.total), icon: <Flame size={19} />, accent: '#ef4444' },
+        { title: '点击访客', value: numberText(data.uniqueUsers), icon: <Users size={19} />, accent: '#22c55e' },
+        { title: '点击会话', value: numberText(data.uniqueSessions), icon: <Activity size={19} />, accent: '#8b5cf6' },
+        {
+          title: '人均点击',
+          value: data.avgClicksPerUser.toFixed(1),
+          icon: <BarChart3 size={19} />,
+          accent: '#06b6d4',
+        },
+      ]
+    : [];
 
   const elementColumns: ColumnProps<HeatmapElementRow>[] = [
-    { title: '排名', dataIndex: 'rank', width: 80, render: (value) => <Tag color={Number(value) <= 3 ? 'orange' : 'grey'}>#{String(value)}</Tag> },
+    {
+      title: '排名',
+      dataIndex: 'rank',
+      width: 80,
+      render: (value) => <Tag color={Number(value) <= 3 ? 'orange' : 'grey'}>#{String(value)}</Tag>,
+    },
     {
       title: '元素',
       dataIndex: 'elementLabel',
       width: 160,
       render: (_value, record) => (
-        <Typography.Text strong ellipsis={{ showTooltip: true }}>{elementDisplayName(record.elementLabel, record.elementKey)}</Typography.Text>
+        <Typography.Text strong ellipsis={{ showTooltip: true }}>
+          {elementDisplayName(record.elementLabel, record.elementKey)}
+        </Typography.Text>
       ),
     },
     {
@@ -156,17 +217,36 @@ export default function AnalyticsHeatmapTab() {
       minWidth: 160,
       render: (value) => renderEllipsis(String(value)),
     },
-    { title: 'UI区域', dataIndex: 'componentArea', width: 130, render: (_value, record) => (record.componentArea ? <Tag color="blue">{record.componentArea}</Tag> : <Tag color="grey">未标记</Tag>) },
-    { title: '平均落点', dataIndex: 'avgX', width: 120, render: (_value, record) => <Typography.Text type="tertiary">{record.avgX == null || record.avgY == null ? '–' : `${record.avgX}% , ${record.avgY}%`}</Typography.Text> },
-    { title: '点击人数', dataIndex: 'uniqueUsers', width: 110, align: 'right', render: (value) => numberText(Number(value)) },
+    {
+      title: 'UI区域',
+      dataIndex: 'componentArea',
+      width: 130,
+      render: (_value, record) =>
+        record.componentArea ? <Tag color="blue">{record.componentArea}</Tag> : <Tag color="grey">未标记</Tag>,
+    },
+    {
+      title: '平均落点',
+      dataIndex: 'avgX',
+      width: 120,
+      render: (_value, record) => (
+        <Typography.Text type="tertiary">
+          {record.avgX == null || record.avgY == null ? '–' : `${record.avgX}% , ${record.avgY}%`}
+        </Typography.Text>
+      ),
+    },
+    {
+      title: '点击人数',
+      dataIndex: 'uniqueUsers',
+      width: 110,
+      align: 'right',
+      render: (value) => numberText(Number(value)),
+    },
     {
       title: '点击次数',
       align: 'right',
       dataIndex: 'count',
       width: 120,
-      render: (_value, record) => (
-        <Typography.Text strong>{numberText(record.count)}</Typography.Text>
-      ),
+      render: (_value, record) => <Typography.Text strong>{numberText(record.count)}</Typography.Text>,
     },
   ];
 
@@ -176,7 +256,9 @@ export default function AnalyticsHeatmapTab() {
       dataIndex: 'elementLabel',
       width: 160,
       render: (_value, record) => (
-        <Typography.Text strong ellipsis={{ showTooltip: true }}>{record.elementLabel || record.elementKey || '未识别元素'}</Typography.Text>
+        <Typography.Text strong ellipsis={{ showTooltip: true }}>
+          {record.elementLabel || record.elementKey || '未识别元素'}
+        </Typography.Text>
       ),
     },
     {
@@ -185,8 +267,20 @@ export default function AnalyticsHeatmapTab() {
       minWidth: 160,
       render: (value: string | null) => renderEllipsis(value),
     },
-    { title: '发生次数', dataIndex: 'count', width: 110, align: 'right', render: (value) => <Tag color="red">{numberText(Number(value))}</Tag> },
-    { title: '影响人数', dataIndex: 'uniqueUsers', width: 110, align: 'right', render: (value) => numberText(Number(value)) },
+    {
+      title: '发生次数',
+      dataIndex: 'count',
+      width: 110,
+      align: 'right',
+      render: (value) => <Tag color="red">{numberText(Number(value))}</Tag>,
+    },
+    {
+      title: '影响人数',
+      dataIndex: 'uniqueUsers',
+      width: 110,
+      align: 'right',
+      render: (value) => numberText(Number(value)),
+    },
     dateTimeColumn('最近发生', 'lastAt'),
   ];
 
@@ -195,11 +289,29 @@ export default function AnalyticsHeatmapTab() {
       <SectionHeader
         title="点击分布"
         description="页面区域点击落点分布"
-        extra={(
+        extra={
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            <Select value={days} optionList={DAYS_OPTIONS} onChange={(v) => setDays(Number(v))} style={{ width: 120 }} />
-            <Select placeholder="选择页面" value={pagePath || undefined} optionList={pageOptions} loading={pagesLoading} onChange={(v) => setPagePath(String(v ?? ''))} style={{ width: 280 }} />
-            <Select placeholder="选择区域" value={componentArea} optionList={areaOptions} onChange={(v) => setComponentArea(String(v ?? ''))} style={{ width: 180 }} />
+            <Select
+              value={days}
+              optionList={DAYS_OPTIONS}
+              onChange={(v) => setDays(Number(v))}
+              style={{ width: 120 }}
+            />
+            <Select
+              placeholder="选择页面"
+              value={pagePath || undefined}
+              optionList={pageOptions}
+              loading={pagesLoading}
+              onChange={(v) => setPagePath(String(v ?? ''))}
+              style={{ width: 280 }}
+            />
+            <Select
+              placeholder="选择区域"
+              value={componentArea}
+              optionList={areaOptions}
+              onChange={(v) => setComponentArea(String(v ?? ''))}
+              style={{ width: 180 }}
+            />
             <FilterSelect
               placeholder="全部设备"
               items={ANALYTICS_DEVICE_TYPE_OPTIONS}
@@ -207,19 +319,37 @@ export default function AnalyticsHeatmapTab() {
               onChange={setDeviceType}
               width={140}
             />
-            <FilterSelect placeholder="全部来源" items={ANALYTICS_EVENT_SOURCE_OPTIONS} value={source} onChange={setSource} width={150} />
+            <FilterSelect
+              placeholder="全部来源"
+              items={ANALYTICS_EVENT_SOURCE_OPTIONS}
+              value={source}
+              onChange={setSource}
+              width={150}
+            />
           </div>
-        )}
+        }
       />
       <Typography.Text type="tertiary" size="small">
         落点坐标是视口百分比，桌面端与移动端的分布不可直接比较，建议按设备分开查看
       </Typography.Text>
-      {initialLoading ? <StatGridSkeleton count={4} minItemWidth={190} /> : (
-        <StatGrid minItemWidth={190}>{cards.map((card) => <StatCard key={String(card.title)} {...card} />)}</StatGrid>
+      {initialLoading ? (
+        <StatGridSkeleton count={4} minItemWidth={190} />
+      ) : (
+        <StatGrid minItemWidth={190}>
+          {cards.map((card) => (
+            <StatCard key={String(card.title)} {...card} />
+          ))}
+        </StatGrid>
       )}
       <Card title="落点分布" bodyStyle={{ padding: 16 }}>
-        {heatmapQuery.isLoading || (!pagePath && pagesQuery.isLoading) ? <PageLoading inline /> : !data?.points.length ? (
-          <Empty description={heatmapQuery.isError || (!pagePath && pagesQuery.isError) ? '点击分布加载失败' : '暂无点击数据'} />
+        {heatmapQuery.isLoading || (!pagePath && pagesQuery.isLoading) ? (
+          <PageLoading inline />
+        ) : !data?.points.length ? (
+          <Empty
+            description={
+              heatmapQuery.isError || (!pagePath && pagesQuery.isError) ? '点击分布加载失败' : '暂无点击数据'
+            }
+          />
         ) : (
           <div>
             <ClickScatter data={data} />
@@ -231,7 +361,9 @@ export default function AnalyticsHeatmapTab() {
         )}
       </Card>
       <Card title="热点元素 TOP 10" bodyStyle={{ padding: 16 }}>
-        {!elementRows.length ? <ChartPlaceholder loading={initialLoading} description="暂无带元素标识的点击" /> : (
+        {!elementRows.length ? (
+          <ChartPlaceholder loading={initialLoading} description="暂无带元素标识的点击" />
+        ) : (
           <ConfigurableTable<HeatmapElementRow>
             bordered
             columns={elementColumns}
@@ -245,7 +377,9 @@ export default function AnalyticsHeatmapTab() {
         )}
       </Card>
       <Card title="挫败点击（连点无响应）" bodyStyle={{ padding: 16 }}>
-        {!rageRows.length ? <ChartPlaceholder loading={initialLoading} description="该页面暂无挫败点击" /> : (
+        {!rageRows.length ? (
+          <ChartPlaceholder loading={initialLoading} description="该页面暂无挫败点击" />
+        ) : (
           <ConfigurableTable<RageClickRow>
             bordered
             columns={rageColumns}

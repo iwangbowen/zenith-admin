@@ -71,15 +71,18 @@ export async function computeThemeFingerprints(): Promise<Record<string, string>
 }
 
 async function readStoredFingerprints(): Promise<Record<string, string> | null> {
-  const [row] = await db.select({ value: systemRuntimeState.value }).from(systemRuntimeState)
+  const [row] = await db
+    .select({ value: systemRuntimeState.value })
+    .from(systemRuntimeState)
     .where(eq(systemRuntimeState.key, STATE_KEY))
     .limit(1);
   const parsed = row?.value;
-  return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed as Record<string, string> : null;
+  return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? (parsed as Record<string, string>) : null;
 }
 
 async function saveFingerprints(fingerprints: Record<string, string>): Promise<void> {
-  await db.insert(systemRuntimeState)
+  await db
+    .insert(systemRuntimeState)
     .values({ key: STATE_KEY, value: fingerprints })
     .onConflictDoUpdate({ target: systemRuntimeState.key, set: { value: fingerprints } });
 }
@@ -140,24 +143,32 @@ export async function checkThemeChangesAndRebuild(): Promise<void> {
     }
 
     // 幂等键含指纹摘要：多实例竞态或指纹保存失败后的重启不会重复建任务
-    const fpDigest = createHash('sha256').update(changed.map((c) => `${c}:${current[c]}`).join('|')).digest('hex').slice(0, 32);
+    const fpDigest = createHash('sha256')
+      .update(changed.map((c) => `${c}:${current[c]}`).join('|'))
+      .digest('hex')
+      .slice(0, 32);
     await runAsSystemAdmin(async () => {
       for (const site of sites) {
-        await submitCmsPublishTask({
-          siteId: site.id,
-          targetType: 'theme',
-          themeCode: site.theme,
-          ...await cmsSiteFencePayload(db, site.raw),
-          reason: `内置主题代码变更：${changed.join('、')}`,
-        }, {
-          skipPermissionCheck: true,
-          skipAccessCheck: true,
-          eventKey: `theme-watch:${fpDigest}:${site.id}`,
-        });
+        await submitCmsPublishTask(
+          {
+            siteId: site.id,
+            targetType: 'theme',
+            themeCode: site.theme,
+            ...(await cmsSiteFencePayload(db, site.raw)),
+            reason: `内置主题代码变更：${changed.join('、')}`,
+          },
+          {
+            skipPermissionCheck: true,
+            skipAccessCheck: true,
+            eventKey: `theme-watch:${fpDigest}:${site.id}`,
+          },
+        );
       }
     });
     await saveFingerprints(current);
-    logger.warn(`[cms-theme-watch] 检测到主题 [${changed.join(', ')}] 代码变更，已提交 ${sites.length} 个站点的静态页重建任务：${sites.map((s) => s.name).join('、')}`);
+    logger.warn(
+      `[cms-theme-watch] 检测到主题 [${changed.join(', ')}] 代码变更，已提交 ${sites.length} 个站点的静态页重建任务：${sites.map((s) => s.name).join('、')}`,
+    );
   } catch (err) {
     logger.error('[cms-theme-watch] 主题变更检测失败（不影响启动）', err);
   }

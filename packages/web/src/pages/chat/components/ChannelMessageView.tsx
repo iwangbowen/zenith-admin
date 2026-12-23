@@ -58,9 +58,18 @@ function toChatMessage(m: ChannelMessage, channel: Pick<Channel, 'name' | 'avata
   };
 }
 
-const noop = () => { /* 频道气泡：禁用交互 */ };
+const noop = () => {
+  /* 频道气泡：禁用交互 */
+};
 
-export function ChannelMessageView({ channel, currentUserId, onBack, onUnsubscribe, onCardAction, onOpenWorkflow }: Readonly<Props>) {
+export function ChannelMessageView({
+  channel,
+  currentUserId,
+  onBack,
+  onUnsubscribe,
+  onCardAction,
+  onOpenWorkflow,
+}: Readonly<Props>) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [retractedIds, setRetractedIds] = useState<Set<number>>(new Set());
   const [input, setInput] = useState('');
@@ -84,27 +93,30 @@ export function ChannelMessageView({ channel, currentUserId, onBack, onUnsubscri
     });
   }, []);
 
-  const appendMessage = useCallback((m: ChannelMessage) => {
-    if (m.channelId !== channel.id) return;
-    if (m.isRetracted) {
-      setRetractedIds((prev) => {
-        if (prev.has(m.id)) return prev;
-        const next = new Set(prev);
-        next.add(m.id);
-        return next;
-      });
-    }
-    setMessages((prev) => {
-      const mapped = toChatMessage(m, channelSender);
-      const idx = prev.findIndex((x) => x.id === m.id);
-      if (idx >= 0) {
-        const next = [...prev];
-        next[idx] = mapped;
-        return next;
+  const appendMessage = useCallback(
+    (m: ChannelMessage) => {
+      if (m.channelId !== channel.id) return;
+      if (m.isRetracted) {
+        setRetractedIds((prev) => {
+          if (prev.has(m.id)) return prev;
+          const next = new Set(prev);
+          next.add(m.id);
+          return next;
+        });
       }
-      return [...prev, mapped];
-    });
-  }, [channel.id, channelSender]);
+      setMessages((prev) => {
+        const mapped = toChatMessage(m, channelSender);
+        const idx = prev.findIndex((x) => x.id === m.id);
+        if (idx >= 0) {
+          const next = [...prev];
+          next[idx] = mapped;
+          return next;
+        }
+        return [...prev, mapped];
+      });
+    },
+    [channel.id, channelSender],
+  );
 
   useEffect(() => {
     setMessages([]);
@@ -123,52 +135,66 @@ export function ChannelMessageView({ channel, currentUserId, onBack, onUnsubscri
     void api(channelContract.markRead, { params: { id: channel.id } }, { silent: true }).catch(() => undefined);
   }, [channel.id, channelMessagesQuery.data, channelSender, scrollToBottom]);
 
-  const handleWs = useCallback((wsMsg: WsMessage) => {
-    if (wsMsg.type === 'channel:message-retract') {
-      if (wsMsg.payload.channelId !== channel.id) return;
-      const { messageId } = wsMsg.payload;
-      setRetractedIds((prev) => {
-        if (prev.has(messageId)) return prev;
-        const next = new Set(prev);
-        next.add(messageId);
-        return next;
-      });
-      return;
-    }
-    if (wsMsg.type !== 'channel:message') return;
-    const m = wsMsg.payload;
-    if (m.channelId !== channel.id) return;
-    // 仅展示与本人相关的消息：广播 / 定向到本人的 out / 本人发出的 in
-    if (m.direction === 'in' && m.senderUserId !== currentUserId) return;
-    appendMessage(m);
-    scrollToBottom();
-    void api(channelContract.markRead, { params: { id: channel.id } }, { silent: true }).catch(() => undefined);
-  }, [channel.id, currentUserId, appendMessage, scrollToBottom]);
+  const handleWs = useCallback(
+    (wsMsg: WsMessage) => {
+      if (wsMsg.type === 'channel:message-retract') {
+        if (wsMsg.payload.channelId !== channel.id) return;
+        const { messageId } = wsMsg.payload;
+        setRetractedIds((prev) => {
+          if (prev.has(messageId)) return prev;
+          const next = new Set(prev);
+          next.add(messageId);
+          return next;
+        });
+        return;
+      }
+      if (wsMsg.type !== 'channel:message') return;
+      const m = wsMsg.payload;
+      if (m.channelId !== channel.id) return;
+      // 仅展示与本人相关的消息：广播 / 定向到本人的 out / 本人发出的 in
+      if (m.direction === 'in' && m.senderUserId !== currentUserId) return;
+      appendMessage(m);
+      scrollToBottom();
+      void api(channelContract.markRead, { params: { id: channel.id } }, { silent: true }).catch(() => undefined);
+    },
+    [channel.id, currentUserId, appendMessage, scrollToBottom],
+  );
 
   useWebSocket(handleWs);
 
-  const sendContent = useCallback(async (content: string) => {
-    const text = content.trim();
-    if (!text || sending) return;
-    setSending(true);
-    try {
-      const result = await api(channelContract.send, { params: { id: channel.id }, body: { content: text } }, { silent: true });
-      setInput('');
-      appendMessage(result.message);
-      if (result.autoReply) appendMessage(result.autoReply);
-      scrollToBottom();
-    } catch (err) {
-      Toast.error(err instanceof Error && err.message ? err.message : '发送失败');
-    } finally {
-      setSending(false);
-    }
-  }, [channel.id, sending, appendMessage, scrollToBottom]);
+  const sendContent = useCallback(
+    async (content: string) => {
+      const text = content.trim();
+      if (!text || sending) return;
+      setSending(true);
+      try {
+        const result = await api(
+          channelContract.send,
+          { params: { id: channel.id }, body: { content: text } },
+          { silent: true },
+        );
+        setInput('');
+        appendMessage(result.message);
+        if (result.autoReply) appendMessage(result.autoReply);
+        scrollToBottom();
+      } catch (err) {
+        Toast.error(err instanceof Error && err.message ? err.message : '发送失败');
+      } finally {
+        setSending(false);
+      }
+    },
+    [channel.id, sending, appendMessage, scrollToBottom],
+  );
 
   const handleSubmitRating = useCallback(async () => {
     if (rateSubmitting) return;
     setRateSubmitting(true);
     try {
-      await api(channelContract.rate, { params: { id: channel.id }, body: { rating, comment: comment.trim() || null } }, { silent: true });
+      await api(
+        channelContract.rate,
+        { params: { id: channel.id }, body: { rating, comment: comment.trim() || null } },
+        { silent: true },
+      );
       Toast.success('感谢您的评价');
       setRateVisible(false);
       setRating(5);
@@ -180,22 +206,40 @@ export function ChannelMessageView({ channel, currentUserId, onBack, onUnsubscri
     }
   }, [channel.id, rating, comment, rateSubmitting]);
 
-  const handleMenuClick = useCallback((menu: ChannelMenu) => {
-    if (menu.type === 'view') {
-      if (menu.value) openExternalUrl(menu.value);
-      return;
-    }
-    void sendContent(menu.value || menu.name);
-  }, [sendContent]);
+  const handleMenuClick = useCallback(
+    (menu: ChannelMenu) => {
+      if (menu.type === 'view') {
+        if (menu.value) openExternalUrl(menu.value);
+        return;
+      }
+      void sendContent(menu.value || menu.name);
+    },
+    [sendContent],
+  );
 
   const renderMenuBar = () => {
     if (!isBusiness || menus.length === 0) return null;
     return (
-      <div style={{ display: 'flex', borderTop: '1px solid var(--semi-color-border)', background: 'var(--surface-card)' }}>
+      <div
+        style={{ display: 'flex', borderTop: '1px solid var(--semi-color-border)', background: 'var(--surface-card)' }}
+      >
         {menus.map((top) => {
           const children = top.children ?? [];
           const cell = (
-            <div style={{ flex: 1, textAlign: 'center', padding: '10px 4px', cursor: 'pointer', fontSize: 13, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4, userSelect: 'none' }}>
+            <div
+              style={{
+                flex: 1,
+                textAlign: 'center',
+                padding: '10px 4px',
+                cursor: 'pointer',
+                fontSize: 13,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 4,
+                userSelect: 'none',
+              }}
+            >
               {children.length > 0 && <ChevronUp size={13} />}
               <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{top.name}</span>
             </div>
@@ -206,7 +250,7 @@ export function ChannelMessageView({ channel, currentUserId, onBack, onUnsubscri
                 key={top.id}
                 trigger="click"
                 position="top"
-                render={(
+                render={
                   <Dropdown.Menu>
                     {children.map((sub) => (
                       <Dropdown.Item key={sub.id} onClick={() => handleMenuClick(sub)}>
@@ -215,7 +259,7 @@ export function ChannelMessageView({ channel, currentUserId, onBack, onUnsubscri
                       </Dropdown.Item>
                     ))}
                   </Dropdown.Menu>
-                )}
+                }
                 style={{ flex: 1 }}
               >
                 {cell}
@@ -234,7 +278,16 @@ export function ChannelMessageView({ channel, currentUserId, onBack, onUnsubscri
 
   return (
     <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
-      <div style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: 10, padding: '10px 16px', borderBottom: '1px solid var(--semi-color-border)' }}>
+      <div
+        style={{
+          flexShrink: 0,
+          display: 'flex',
+          alignItems: 'center',
+          gap: 10,
+          padding: '10px 16px',
+          borderBottom: '1px solid var(--semi-color-border)',
+        }}
+      >
         <Button icon={<ArrowLeft size={16} />} theme="borderless" type="tertiary" onClick={onBack} />
         <span style={{ position: 'relative', display: 'inline-flex', flexShrink: 0 }}>
           <UserAvatar name={channel.name} avatar={channel.avatar} size={32} />
@@ -245,9 +298,22 @@ export function ChannelMessageView({ channel, currentUserId, onBack, onUnsubscri
           />
         </span>
         <div style={{ minWidth: 0, flex: 1 }}>
-          <Text strong style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{channel.name}</Text>
+          <Text strong style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            {channel.name}
+          </Text>
           {channel.description && (
-            <Text type="tertiary" style={{ display: 'block', fontSize: 12, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{channel.description}</Text>
+            <Text
+              type="tertiary"
+              style={{
+                display: 'block',
+                fontSize: 12,
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {channel.description}
+            </Text>
           )}
         </div>
         {channel.type === 'business' && (
@@ -262,7 +328,9 @@ export function ChannelMessageView({ channel, currentUserId, onBack, onUnsubscri
           </Button>
         )}
         {channel.type === 'business' && onUnsubscribe && (
-          <Button size="small" type="tertiary" theme="borderless" onClick={onUnsubscribe}>退订</Button>
+          <Button size="small" type="tertiary" theme="borderless" onClick={onUnsubscribe}>
+            退订
+          </Button>
         )}
       </div>
 
@@ -279,23 +347,23 @@ export function ChannelMessageView({ channel, currentUserId, onBack, onUnsubscri
                   该消息已被撤回
                 </div>
               ) : (
-              <MessageBubble
-                msg={msg}
-                isSelf={msg.senderId != null && msg.senderId === currentUserId}
-                shouldShowTime
-                currentUserId={currentUserId}
-                onReply={noop}
-                onRecall={noop}
-                onOpenImage={noop}
-                getReplyMessage={() => undefined}
-                onScrollToMessage={noop}
-                onToggleFavorite={noop}
-                onTogglePin={noop}
-                onEditRecalled={noop}
-                onCardAction={onCardAction}
-                onOpenWorkflow={onOpenWorkflow}
-                verifiedSender
-              />
+                <MessageBubble
+                  msg={msg}
+                  isSelf={msg.senderId != null && msg.senderId === currentUserId}
+                  shouldShowTime
+                  currentUserId={currentUserId}
+                  onReply={noop}
+                  onRecall={noop}
+                  onOpenImage={noop}
+                  getReplyMessage={() => undefined}
+                  onScrollToMessage={noop}
+                  onToggleFavorite={noop}
+                  onTogglePin={noop}
+                  onEditRecalled={noop}
+                  onCardAction={onCardAction}
+                  onOpenWorkflow={onOpenWorkflow}
+                  verifiedSender
+                />
               )}
             </div>
           ))
@@ -305,7 +373,15 @@ export function ChannelMessageView({ channel, currentUserId, onBack, onUnsubscri
       {isBusiness ? (
         <div style={{ flexShrink: 0 }}>
           {renderMenuBar()}
-          <div style={{ display: 'flex', alignItems: 'flex-end', gap: 8, padding: '10px 16px', borderTop: '1px solid var(--semi-color-border)' }}>
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'flex-end',
+              gap: 8,
+              padding: '10px 16px',
+              borderTop: '1px solid var(--semi-color-border)',
+            }}
+          >
             <TextArea
               value={input}
               onChange={setInput}
@@ -332,7 +408,16 @@ export function ChannelMessageView({ channel, currentUserId, onBack, onUnsubscri
           </div>
         </div>
       ) : (
-        <div style={{ flexShrink: 0, textAlign: 'center', padding: '10px 16px', borderTop: '1px solid var(--semi-color-border)', color: 'var(--semi-color-text-2)', fontSize: 12 }}>
+        <div
+          style={{
+            flexShrink: 0,
+            textAlign: 'center',
+            padding: '10px 16px',
+            borderTop: '1px solid var(--semi-color-border)',
+            color: 'var(--semi-color-text-2)',
+            fontSize: 12,
+          }}
+        >
           该频道仅用于接收系统通知，不支持回复
         </div>
       )}

@@ -34,13 +34,16 @@ export interface ReportResourceRecord {
   snapshot: Record<string, unknown>;
 }
 
-function commonSnapshot(row: {
-  id: number;
-  name: string;
-  ownerId: number | null;
-  folderId: number | null;
-  status?: string | null;
-}, revision: number): Record<string, unknown> {
+function commonSnapshot(
+  row: {
+    id: number;
+    name: string;
+    ownerId: number | null;
+    folderId: number | null;
+    status?: string | null;
+  },
+  revision: number,
+): Record<string, unknown> {
   return {
     id: row.id,
     name: row.name,
@@ -57,103 +60,205 @@ export async function resolveReportResource(
 ): Promise<ReportResourceRecord> {
   switch (resourceType) {
     case 'datasource': {
-      const [row] = await db.select().from(reportDatasources)
-        .where(reportScopedWhere(reportDatasources, eq(reportDatasources.id, id))).limit(1);
+      const [row] = await db
+        .select()
+        .from(reportDatasources)
+        .where(reportScopedWhere(reportDatasources, eq(reportDatasources.id, id)))
+        .limit(1);
       if (!row) break;
       return {
-        resourceType, id: row.id, tenantId: row.tenantId ?? null, name: row.name,
-        ownerId: row.ownerId ?? null, folderId: row.folderId ?? null, createdBy: row.createdBy ?? null,
-        revision: 1, status: row.status, updatedAt: row.updatedAt,
+        resourceType,
+        id: row.id,
+        tenantId: row.tenantId ?? null,
+        name: row.name,
+        ownerId: row.ownerId ?? null,
+        folderId: row.folderId ?? null,
+        createdBy: row.createdBy ?? null,
+        revision: 1,
+        status: row.status,
+        updatedAt: row.updatedAt,
         snapshot: { ...commonSnapshot(row, 1), type: row.type, remark: row.remark ?? null },
       };
     }
     case 'dataset': {
-      const [row] = await db.select().from(reportDatasets)
-        .where(reportScopedWhere(reportDatasets, eq(reportDatasets.id, id))).limit(1);
+      const [row] = await db
+        .select()
+        .from(reportDatasets)
+        .where(reportScopedWhere(reportDatasets, eq(reportDatasets.id, id)))
+        .limit(1);
       if (!row) break;
       return {
-        resourceType, id: row.id, tenantId: row.tenantId ?? null, name: row.name,
-        ownerId: row.ownerId ?? null, folderId: row.folderId ?? null, createdBy: row.createdBy ?? null,
-        revision: 1, status: row.status, updatedAt: row.updatedAt,
+        resourceType,
+        id: row.id,
+        tenantId: row.tenantId ?? null,
+        name: row.name,
+        ownerId: row.ownerId ?? null,
+        folderId: row.folderId ?? null,
+        createdBy: row.createdBy ?? null,
+        revision: 1,
+        status: row.status,
+        updatedAt: row.updatedAt,
         snapshot: {
-          ...commonSnapshot(row, 1), datasourceId: row.datasourceId, type: row.type,
-          content: row.content, fields: row.fields, params: row.params, computedFields: row.computedFields,
-          cacheTtl: row.cacheTtl, materialize: row.materialize, rowRules: row.rowRules, remark: row.remark ?? null,
+          ...commonSnapshot(row, 1),
+          datasourceId: row.datasourceId,
+          type: row.type,
+          content: row.content,
+          fields: row.fields,
+          params: row.params,
+          computedFields: row.computedFields,
+          cacheTtl: row.cacheTtl,
+          materialize: row.materialize,
+          rowRules: row.rowRules,
+          remark: row.remark ?? null,
         },
       };
     }
     case 'dashboard': {
-      const [row] = await db.select().from(reportDashboards)
-        .where(reportScopedWhere(reportDashboards, eq(reportDashboards.id, id))).limit(1);
+      const [row] = await db
+        .select()
+        .from(reportDashboards)
+        .where(reportScopedWhere(reportDashboards, eq(reportDashboards.id, id)))
+        .limit(1);
       if (!row) break;
       return {
-        resourceType, id: row.id, tenantId: row.tenantId ?? null, name: row.name,
-        ownerId: row.ownerId ?? null, folderId: row.folderId ?? null, createdBy: row.createdBy ?? null,
-        revision: row.revision, status: row.lifecycleStatus, updatedAt: row.updatedAt,
+        resourceType,
+        id: row.id,
+        tenantId: row.tenantId ?? null,
+        name: row.name,
+        ownerId: row.ownerId ?? null,
+        folderId: row.folderId ?? null,
+        createdBy: row.createdBy ?? null,
+        revision: row.revision,
+        status: row.lifecycleStatus,
+        updatedAt: row.updatedAt,
         snapshot: {
-          ...commonSnapshot(row, row.revision), layout: row.layout, canvasLayout: row.canvasLayout,
-          widgets: row.widgets, filters: row.filters, config: row.config, categoryId: row.categoryId ?? null,
+          ...commonSnapshot(row, row.revision),
+          layout: row.layout,
+          canvasLayout: row.canvasLayout,
+          widgets: row.widgets,
+          filters: row.filters,
+          config: row.config,
+          categoryId: row.categoryId ?? null,
           remark: row.remark ?? null,
         },
       };
     }
     case 'metric': {
-      const [row] = await db.select().from(reportMetrics)
-        .where(reportScopedWhere(reportMetrics, eq(reportMetrics.id, id))).limit(1);
+      const [row] = await db
+        .select()
+        .from(reportMetrics)
+        .where(reportScopedWhere(reportMetrics, eq(reportMetrics.id, id)))
+        .limit(1);
       if (!row) break;
       return {
-        resourceType, id: row.id, tenantId: row.tenantId ?? null, name: row.name,
-        ownerId: row.ownerId ?? null, folderId: row.folderId ?? null, createdBy: row.createdBy ?? null,
-        revision: row.revision, status: row.lifecycleStatus, updatedAt: row.updatedAt,
+        resourceType,
+        id: row.id,
+        tenantId: row.tenantId ?? null,
+        name: row.name,
+        ownerId: row.ownerId ?? null,
+        folderId: row.folderId ?? null,
+        createdBy: row.createdBy ?? null,
+        revision: row.revision,
+        status: row.lifecycleStatus,
+        updatedAt: row.updatedAt,
         snapshot: {
-          ...commonSnapshot(row, row.revision), code: row.code, description: row.description ?? null,
-          type: row.type, datasetId: row.datasetId, sourceField: row.sourceField ?? null,
-          formula: row.formula ?? null, aggregate: row.aggregate ?? null, dimensions: row.dimensions,
-          timeField: row.timeField ?? null, unit: row.unit ?? null, format: row.format ?? null,
+          ...commonSnapshot(row, row.revision),
+          code: row.code,
+          description: row.description ?? null,
+          type: row.type,
+          datasetId: row.datasetId,
+          sourceField: row.sourceField ?? null,
+          formula: row.formula ?? null,
+          aggregate: row.aggregate ?? null,
+          dimensions: row.dimensions,
+          timeField: row.timeField ?? null,
+          unit: row.unit ?? null,
+          format: row.format ?? null,
           caliber: row.caliber ?? null,
         },
       };
     }
     case 'print_template': {
-      const [row] = await db.select().from(reportPrintTemplates)
-        .where(reportScopedWhere(reportPrintTemplates, eq(reportPrintTemplates.id, id))).limit(1);
+      const [row] = await db
+        .select()
+        .from(reportPrintTemplates)
+        .where(reportScopedWhere(reportPrintTemplates, eq(reportPrintTemplates.id, id)))
+        .limit(1);
       if (!row) break;
       return {
-        resourceType, id: row.id, tenantId: row.tenantId ?? null, name: row.name,
-        ownerId: row.ownerId ?? null, folderId: row.folderId ?? null, createdBy: row.createdBy ?? null,
-        revision: 1, status: row.status, updatedAt: row.updatedAt,
+        resourceType,
+        id: row.id,
+        tenantId: row.tenantId ?? null,
+        name: row.name,
+        ownerId: row.ownerId ?? null,
+        folderId: row.folderId ?? null,
+        createdBy: row.createdBy ?? null,
+        revision: 1,
+        status: row.status,
+        updatedAt: row.updatedAt,
         snapshot: {
-          ...commonSnapshot(row, 1), datasetId: row.datasetId ?? null, content: row.content,
-          params: row.params, pageConfig: row.pageConfig, remark: row.remark ?? null,
+          ...commonSnapshot(row, 1),
+          datasetId: row.datasetId ?? null,
+          content: row.content,
+          params: row.params,
+          pageConfig: row.pageConfig,
+          remark: row.remark ?? null,
         },
       };
     }
     case 'fill_template': {
-      const [row] = await db.select().from(reportFillTemplates)
-        .where(reportScopedWhere(reportFillTemplates, eq(reportFillTemplates.id, id))).limit(1);
+      const [row] = await db
+        .select()
+        .from(reportFillTemplates)
+        .where(reportScopedWhere(reportFillTemplates, eq(reportFillTemplates.id, id)))
+        .limit(1);
       if (!row) break;
       return {
-        resourceType, id: row.id, tenantId: row.tenantId ?? null, name: row.name,
-        ownerId: row.ownerId ?? null, folderId: row.folderId ?? null, createdBy: row.createdBy ?? null,
-        revision: row.revision, status: row.status, updatedAt: row.updatedAt,
+        resourceType,
+        id: row.id,
+        tenantId: row.tenantId ?? null,
+        name: row.name,
+        ownerId: row.ownerId ?? null,
+        folderId: row.folderId ?? null,
+        createdBy: row.createdBy ?? null,
+        revision: row.revision,
+        status: row.status,
+        updatedAt: row.updatedAt,
         snapshot: {
-          ...commonSnapshot(row, row.revision), code: row.code, description: row.description ?? null,
-          formSchema: row.formSchema, workflowDefinitionId: row.workflowDefinitionId ?? null,
+          ...commonSnapshot(row, row.revision),
+          code: row.code,
+          description: row.description ?? null,
+          formSchema: row.formSchema,
+          workflowDefinitionId: row.workflowDefinitionId ?? null,
           needReview: row.needReview,
         },
       };
     }
     case 'asset_template': {
-      const [row] = await db.select().from(reportAssetTemplates)
-        .where(reportScopedWhere(reportAssetTemplates, eq(reportAssetTemplates.id, id))).limit(1);
+      const [row] = await db
+        .select()
+        .from(reportAssetTemplates)
+        .where(reportScopedWhere(reportAssetTemplates, eq(reportAssetTemplates.id, id)))
+        .limit(1);
       if (!row) break;
       return {
-        resourceType, id: row.id, tenantId: row.tenantId ?? null, name: row.name,
-        ownerId: row.ownerId ?? null, folderId: row.folderId ?? null, createdBy: row.createdBy ?? null,
-        revision: row.version, status: row.status, updatedAt: row.updatedAt,
+        resourceType,
+        id: row.id,
+        tenantId: row.tenantId ?? null,
+        name: row.name,
+        ownerId: row.ownerId ?? null,
+        folderId: row.folderId ?? null,
+        createdBy: row.createdBy ?? null,
+        revision: row.version,
+        status: row.status,
+        updatedAt: row.updatedAt,
         snapshot: {
-          ...commonSnapshot(row, row.version), code: row.code, type: row.type,
-          description: row.description ?? null, content: row.content, previewFileId: row.previewFileId ?? null,
+          ...commonSnapshot(row, row.version),
+          code: row.code,
+          type: row.type,
+          description: row.description ?? null,
+          content: row.content,
+          previewFileId: row.previewFileId ?? null,
         },
       };
     }
@@ -161,28 +266,45 @@ export async function resolveReportResource(
   throw new HTTPException(404, { message: '报表资源不存在' });
 }
 
-async function fetchResourceNames(resourceType: ReportResourceType, ids: number[]): Promise<Array<{ id: number; name: string }>> {
+async function fetchResourceNames(
+  resourceType: ReportResourceType,
+  ids: number[],
+): Promise<Array<{ id: number; name: string }>> {
   switch (resourceType) {
     case 'datasource':
-      return db.select({ id: reportDatasources.id, name: reportDatasources.name }).from(reportDatasources)
+      return db
+        .select({ id: reportDatasources.id, name: reportDatasources.name })
+        .from(reportDatasources)
         .where(reportScopedWhere(reportDatasources, inArray(reportDatasources.id, ids)));
     case 'dataset':
-      return db.select({ id: reportDatasets.id, name: reportDatasets.name }).from(reportDatasets)
+      return db
+        .select({ id: reportDatasets.id, name: reportDatasets.name })
+        .from(reportDatasets)
         .where(reportScopedWhere(reportDatasets, inArray(reportDatasets.id, ids)));
     case 'dashboard':
-      return db.select({ id: reportDashboards.id, name: reportDashboards.name }).from(reportDashboards)
+      return db
+        .select({ id: reportDashboards.id, name: reportDashboards.name })
+        .from(reportDashboards)
         .where(reportScopedWhere(reportDashboards, inArray(reportDashboards.id, ids)));
     case 'metric':
-      return db.select({ id: reportMetrics.id, name: reportMetrics.name }).from(reportMetrics)
+      return db
+        .select({ id: reportMetrics.id, name: reportMetrics.name })
+        .from(reportMetrics)
         .where(reportScopedWhere(reportMetrics, inArray(reportMetrics.id, ids)));
     case 'print_template':
-      return db.select({ id: reportPrintTemplates.id, name: reportPrintTemplates.name }).from(reportPrintTemplates)
+      return db
+        .select({ id: reportPrintTemplates.id, name: reportPrintTemplates.name })
+        .from(reportPrintTemplates)
         .where(reportScopedWhere(reportPrintTemplates, inArray(reportPrintTemplates.id, ids)));
     case 'fill_template':
-      return db.select({ id: reportFillTemplates.id, name: reportFillTemplates.name }).from(reportFillTemplates)
+      return db
+        .select({ id: reportFillTemplates.id, name: reportFillTemplates.name })
+        .from(reportFillTemplates)
         .where(reportScopedWhere(reportFillTemplates, inArray(reportFillTemplates.id, ids)));
     case 'asset_template':
-      return db.select({ id: reportAssetTemplates.id, name: reportAssetTemplates.name }).from(reportAssetTemplates)
+      return db
+        .select({ id: reportAssetTemplates.id, name: reportAssetTemplates.name })
+        .from(reportAssetTemplates)
         .where(reportScopedWhere(reportAssetTemplates, inArray(reportAssetTemplates.id, ids)));
   }
 }
@@ -203,10 +325,12 @@ export async function resolveReportResourceNames(
     idsByType.set(ref.resourceType, set);
   }
   const names = new Map<string, string>();
-  await Promise.all([...idsByType].map(async ([resourceType, ids]) => {
-    const rows = await fetchResourceNames(resourceType, [...ids]);
-    for (const row of rows) names.set(`${resourceType}:${row.id}`, row.name);
-  }));
+  await Promise.all(
+    [...idsByType].map(async ([resourceType, ids]) => {
+      const rows = await fetchResourceNames(resourceType, [...ids]);
+      for (const row of rows) names.set(`${resourceType}:${row.id}`, row.name);
+    }),
+  );
   return names;
 }
 
@@ -215,8 +339,11 @@ function sameTenant(left: number | null, right: number | null): boolean {
 }
 
 export async function ensureReportOwner(ownerId: number, tenantId: number | null): Promise<void> {
-  const [owner] = await db.select({ id: users.id, tenantId: users.tenantId, status: users.status })
-    .from(users).where(eq(users.id, ownerId)).limit(1);
+  const [owner] = await db
+    .select({ id: users.id, tenantId: users.tenantId, status: users.status })
+    .from(users)
+    .where(eq(users.id, ownerId))
+    .limit(1);
   if (!owner || owner.status !== 'enabled') throw new HTTPException(400, { message: '资源负责人不存在或已停用' });
   const user = currentUserOrNull();
   const platformOwner = user && user.userId === ownerId && isPlatformAdmin(user);
@@ -230,11 +357,15 @@ export async function ensureReportFolder(
   resourceType: ReportResourceType,
   tenantId: number | null,
 ): Promise<void> {
-  const [folder] = await db.select().from(reportFolders)
-    .where(reportScopedWhere(reportFolders, eq(reportFolders.id, folderId))).limit(1);
+  const [folder] = await db
+    .select()
+    .from(reportFolders)
+    .where(reportScopedWhere(reportFolders, eq(reportFolders.id, folderId)))
+    .limit(1);
   if (!folder || folder.status !== 'enabled') throw new HTTPException(400, { message: '资源目录不存在或已停用' });
   if (folder.resourceType !== resourceType) throw new HTTPException(400, { message: '资源目录类型不匹配' });
-  if (!sameTenant(folder.tenantId ?? null, tenantId)) throw new HTTPException(400, { message: '资源目录与资源不属于同一租户' });
+  if (!sameTenant(folder.tenantId ?? null, tenantId))
+    throw new HTTPException(400, { message: '资源目录与资源不属于同一租户' });
 }
 
 export async function validateReportResourcePlacement(

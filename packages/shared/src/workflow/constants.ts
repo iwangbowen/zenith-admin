@@ -25,7 +25,11 @@ export const WORKFLOW_DEFINITION_STATUSES = ['draft', 'published', 'disabled'] a
 
 /** 设计器支持由业务策略固定的流程设置；其它设置不接受锁定声明。 */
 export const WORKFLOW_DESIGN_LOCKABLE_SETTINGS = [
-  'allowWithdraw', 'allowResubmit', 'notifyInitiator', 'approverDedupMode', 'summaryFields',
+  'allowWithdraw',
+  'allowResubmit',
+  'notifyInitiator',
+  'approverDedupMode',
+  'summaryFields',
 ] as const satisfies readonly (keyof WorkflowAdvancedSettings)[];
 export type WorkflowDesignLockableSetting = (typeof WORKFLOW_DESIGN_LOCKABLE_SETTINGS)[number];
 
@@ -43,10 +47,21 @@ export const WORKFLOW_DEFINITION_STATUS_LABELS: Record<(typeof WORKFLOW_DEFINITI
   disabled: '已禁用',
 };
 
-export const WORKFLOW_DEFINITION_STATUS_OPTIONS: Array<{ value: (typeof WORKFLOW_DEFINITION_STATUSES)[number]; label: string }> =
-  createLabelOptions(WORKFLOW_DEFINITION_STATUSES, WORKFLOW_DEFINITION_STATUS_LABELS);
+export const WORKFLOW_DEFINITION_STATUS_OPTIONS: Array<{
+  value: (typeof WORKFLOW_DEFINITION_STATUSES)[number];
+  label: string;
+}> = createLabelOptions(WORKFLOW_DEFINITION_STATUSES, WORKFLOW_DEFINITION_STATUS_LABELS);
 
-export const WORKFLOW_INSTANCE_STATUSES = ['draft', 'running', 'suspended', 'returned', 'approved', 'rejected', 'withdrawn', 'cancelled'] as const;
+export const WORKFLOW_INSTANCE_STATUSES = [
+  'draft',
+  'running',
+  'suspended',
+  'returned',
+  'approved',
+  'rejected',
+  'withdrawn',
+  'cancelled',
+] as const;
 
 export const WORKFLOW_INSTANCE_STATUS_FILTERS = WORKFLOW_INSTANCE_STATUSES;
 
@@ -55,29 +70,78 @@ export const WORKFLOW_ACTIVE_INSTANCE_STATUSES = ['draft', 'running', 'suspended
 
 export const WORKFLOW_SIGNATURE_POLICIES = ['none', 'reusable', 'handwritten'] as const;
 export type WorkflowSignaturePolicy = (typeof WORKFLOW_SIGNATURE_POLICIES)[number];
-export const WORKFLOW_SIGNATURE_POLICY_OPTIONS = createLabelOptions(WORKFLOW_SIGNATURE_POLICIES, { none: '无需签名', reusable: '允许使用个人签名', handwritten: '每次手写' });
+export const WORKFLOW_SIGNATURE_POLICY_OPTIONS = createLabelOptions(WORKFLOW_SIGNATURE_POLICIES, {
+  none: '无需签名',
+  reusable: '允许使用个人签名',
+  handwritten: '每次手写',
+});
 
 export const WORKFLOW_TASK_STATUSES = ['pending', 'approved', 'rejected', 'skipped', 'waiting'] as const;
 
 export const WORKFLOW_TASK_KINDS = ['approval', 'suggestion', 'cc', 'excluded', 'system'] as const;
-export const WORKFLOW_TASK_WAIT_REASONS = ['sequence', 'beforeSign', 'afterSign', 'external', 'subprocess', 'delay', 'trigger'] as const;
+export const WORKFLOW_TASK_WAIT_REASONS = [
+  'sequence',
+  'beforeSign',
+  'afterSign',
+  'external',
+  'subprocess',
+  'delay',
+  'trigger',
+] as const;
 export const WORKFLOW_APPROVAL_ACTIVATION_STATUSES = ['active', 'approved', 'rejected', 'cancelled'] as const;
 export const WORKFLOW_APPROVAL_SLOT_STATUSES = ['pending', 'approved', 'rejected', 'cancelled'] as const;
 export const WORKFLOW_APPROVAL_SLOT_ORIGINS = ['base', 'addSign'] as const;
 export const WORKFLOW_SIGN_POSITIONS = ['before', 'after', 'parallel'] as const;
 export const WORKFLOW_SIGN_MODES = ['and', 'or'] as const;
 export const WORKFLOW_SIGN_GROUP_STATUSES = ['waiting', 'active', 'approved', 'rejected', 'cancelled'] as const;
-export const WORKFLOW_TASK_WAIT_REASON_LABELS = { sequence: '等待上一审批人', beforeSign: '等待前加签意见', afterSign: '等待原审批人正式同意', external: '等待外部审批', subprocess: '等待子流程', delay: '等待指定时间', trigger: '等待自动办理' } as const;
+export const WORKFLOW_TASK_WAIT_REASON_LABELS = {
+  sequence: '等待上一审批人',
+  beforeSign: '等待前加签意见',
+  afterSign: '等待原审批人正式同意',
+  external: '等待外部审批',
+  subprocess: '等待子流程',
+  delay: '等待指定时间',
+  trigger: '等待自动办理',
+} as const;
 export const WORKFLOW_SIGN_POSITION_LABELS = { before: '前加签', after: '后加签', parallel: '并加签' } as const;
-export const WORKFLOW_SIGN_GROUP_STATUS_LABELS = { waiting: '等待原审批人', active: '办理中', approved: '已通过', rejected: '未通过', cancelled: '已取消' } as const;
-export const WORKFLOW_APPROVAL_SLOT_STATUS_LABELS = { pending: '待形成正式意见', approved: '已同意', rejected: '已拒绝', cancelled: '已取消' } as const;
-export const WORKFLOW_TASK_WAIT_REASON_OPTIONS = createLabelOptions(WORKFLOW_TASK_WAIT_REASONS, WORKFLOW_TASK_WAIT_REASON_LABELS);
-export const WORKFLOW_SIGN_POSITION_OPTIONS = createLabelOptions(WORKFLOW_SIGN_POSITIONS, WORKFLOW_SIGN_POSITION_LABELS);
-export const WORKFLOW_SIGN_GROUP_STATUS_OPTIONS = createLabelOptions(WORKFLOW_SIGN_GROUP_STATUSES, WORKFLOW_SIGN_GROUP_STATUS_LABELS);
-export const WORKFLOW_APPROVAL_SLOT_STATUS_OPTIONS = createLabelOptions(WORKFLOW_APPROVAL_SLOT_STATUSES, WORKFLOW_APPROVAL_SLOT_STATUS_LABELS);
+export const WORKFLOW_SIGN_GROUP_STATUS_LABELS = {
+  waiting: '等待原审批人',
+  active: '办理中',
+  approved: '已通过',
+  rejected: '未通过',
+  cancelled: '已取消',
+} as const;
+export const WORKFLOW_APPROVAL_SLOT_STATUS_LABELS = {
+  pending: '待形成正式意见',
+  approved: '已同意',
+  rejected: '已拒绝',
+  cancelled: '已取消',
+} as const;
+export const WORKFLOW_TASK_WAIT_REASON_OPTIONS = createLabelOptions(
+  WORKFLOW_TASK_WAIT_REASONS,
+  WORKFLOW_TASK_WAIT_REASON_LABELS,
+);
+export const WORKFLOW_SIGN_POSITION_OPTIONS = createLabelOptions(
+  WORKFLOW_SIGN_POSITIONS,
+  WORKFLOW_SIGN_POSITION_LABELS,
+);
+export const WORKFLOW_SIGN_GROUP_STATUS_OPTIONS = createLabelOptions(
+  WORKFLOW_SIGN_GROUP_STATUSES,
+  WORKFLOW_SIGN_GROUP_STATUS_LABELS,
+);
+export const WORKFLOW_APPROVAL_SLOT_STATUS_OPTIONS = createLabelOptions(
+  WORKFLOW_APPROVAL_SLOT_STATUSES,
+  WORKFLOW_APPROVAL_SLOT_STATUS_LABELS,
+);
 
 /** 当次任务处理动作，与引擎任务状态分别记录（退回的任务状态仍为 rejected）。 */
-export const WORKFLOW_TASK_DECISION_ACTIONS = ['approve', 'complete', 'reject', 'returnInitiator', 'returnNode'] as const;
+export const WORKFLOW_TASK_DECISION_ACTIONS = [
+  'approve',
+  'complete',
+  'reject',
+  'returnInitiator',
+  'returnNode',
+] as const;
 export const WORKFLOW_TASK_DECISION_LABELS: Record<(typeof WORKFLOW_TASK_DECISION_ACTIONS)[number], string> = {
   approve: '同意',
   complete: '办理完成',
@@ -90,11 +154,25 @@ export const WORKFLOW_TASK_DECISION_LABELS: Record<(typeof WORKFLOW_TASK_DECISIO
 export const WORKFLOW_TASK_EXTERNAL_DISPATCH_STATUSES = ['pending', 'dispatched', 'failed', 'fallback'] as const;
 
 /** 全局任务监控可筛选的任务节点类型 */
-export const WORKFLOW_TASK_MONITOR_NODE_TYPES = ['approve', 'handler', 'ccNode', 'delay', 'trigger', 'subProcess'] as const;
+export const WORKFLOW_TASK_MONITOR_NODE_TYPES = [
+  'approve',
+  'handler',
+  'ccNode',
+  'delay',
+  'trigger',
+  'subProcess',
+] as const;
 
 export const WORKFLOW_INSTANCE_PRIORITIES = ['low', 'normal', 'high', 'urgent'] as const;
 
-export const WORKFLOW_NODE_TYPES = ['start', 'approve', 'end', 'exclusiveGateway', 'parallelGateway', 'ccNode'] as const;
+export const WORKFLOW_NODE_TYPES = [
+  'start',
+  'approve',
+  'end',
+  'exclusiveGateway',
+  'parallelGateway',
+  'ccNode',
+] as const;
 
 export const WORKFLOW_NODE_TYPE_LABELS: Record<WorkflowNodeType, string> = {
   start: '开始',
@@ -130,12 +208,24 @@ export const WORKFLOW_AUTOMATION_TRIGGER_LABELS: Record<WorkflowAutomationTrigge
 export const WORKFLOW_AUTOMATION_TRIGGER_OPTIONS: Array<{ value: WorkflowAutomationTrigger; label: string }> =
   createLabelOptions(WORKFLOW_AUTOMATION_TRIGGERS, WORKFLOW_AUTOMATION_TRIGGER_LABELS);
 
-
 /** 流程事件总线事件类型（事件订阅 / 投递记录 / 引擎事件监听共用） */
 export const WORKFLOW_EVENT_TYPES = [
-  'instance.created', 'instance.approved', 'instance.rejected', 'instance.withdrawn', 'instance.returned',
-  'node.entered', 'node.left',
-  'task.created', 'task.assigned', 'task.approved', 'task.rejected', 'task.skipped', 'task.transferred', 'task.addSigned', 'task.reduceSigned', 'task.urged',
+  'instance.created',
+  'instance.approved',
+  'instance.rejected',
+  'instance.withdrawn',
+  'instance.returned',
+  'node.entered',
+  'node.left',
+  'task.created',
+  'task.assigned',
+  'task.approved',
+  'task.rejected',
+  'task.skipped',
+  'task.transferred',
+  'task.addSigned',
+  'task.reduceSigned',
+  'task.urged',
 ] as const;
 
 export const WORKFLOW_EVENT_TYPE_LABELS: Record<WorkflowEventType, string> = {
@@ -157,8 +247,10 @@ export const WORKFLOW_EVENT_TYPE_LABELS: Record<WorkflowEventType, string> = {
   'task.urged': '任务催办',
 };
 
-export const WORKFLOW_EVENT_TYPE_OPTIONS: Array<{ value: WorkflowEventType; label: string }> =
-  createLabelOptions(WORKFLOW_EVENT_TYPES, WORKFLOW_EVENT_TYPE_LABELS);
+export const WORKFLOW_EVENT_TYPE_OPTIONS: Array<{ value: WorkflowEventType; label: string }> = createLabelOptions(
+  WORKFLOW_EVENT_TYPES,
+  WORKFLOW_EVENT_TYPE_LABELS,
+);
 
 export const WORKFLOW_EVENT_SIGN_MODES = ['hmacSha256', 'none'] as const;
 
@@ -176,12 +268,35 @@ export const WORKFLOW_EVENT_DELIVERY_STATUS_LABELS: Record<WorkflowEventDelivery
 export const WORKFLOW_EVENT_DELIVERY_STATUS_OPTIONS: Array<{ value: WorkflowEventDeliveryStatus; label: string }> =
   createLabelOptions(WORKFLOW_EVENT_DELIVERY_STATUSES, WORKFLOW_EVENT_DELIVERY_STATUS_LABELS);
 
-export const WORKFLOW_EVENT_DELIVERY_JOB_STATUSES = ['pending', 'running', 'retrying', 'success', 'failed', 'skipped', 'cancelled', 'dead', 'paused'] as const;
-export const WORKFLOW_EVENT_DELIVERY_JOB_STATUS_LABELS: Record<(typeof WORKFLOW_EVENT_DELIVERY_JOB_STATUSES)[number], string> = {
-  pending: '待发送', running: '投递中', retrying: '等待重试', success: '已完成', failed: '失败',
-  skipped: '已跳过', cancelled: '已取消', dead: '死信', paused: '已暂停',
+export const WORKFLOW_EVENT_DELIVERY_JOB_STATUSES = [
+  'pending',
+  'running',
+  'retrying',
+  'success',
+  'failed',
+  'skipped',
+  'cancelled',
+  'dead',
+  'paused',
+] as const;
+export const WORKFLOW_EVENT_DELIVERY_JOB_STATUS_LABELS: Record<
+  (typeof WORKFLOW_EVENT_DELIVERY_JOB_STATUSES)[number],
+  string
+> = {
+  pending: '待发送',
+  running: '投递中',
+  retrying: '等待重试',
+  success: '已完成',
+  failed: '失败',
+  skipped: '已跳过',
+  cancelled: '已取消',
+  dead: '死信',
+  paused: '已暂停',
 };
-export const WORKFLOW_EVENT_DELIVERY_JOB_STATUS_OPTIONS = createLabelOptions(WORKFLOW_EVENT_DELIVERY_JOB_STATUSES, WORKFLOW_EVENT_DELIVERY_JOB_STATUS_LABELS);
+export const WORKFLOW_EVENT_DELIVERY_JOB_STATUS_OPTIONS = createLabelOptions(
+  WORKFLOW_EVENT_DELIVERY_JOB_STATUSES,
+  WORKFLOW_EVENT_DELIVERY_JOB_STATUS_LABELS,
+);
 
 export const WORKFLOW_TRIGGER_TYPES = ['webhook', 'callback', 'updateData', 'deleteData'] as const;
 
@@ -192,8 +307,10 @@ export const WORKFLOW_TRIGGER_TYPE_LABELS: Record<WorkflowTriggerType, string> =
   deleteData: '删除数据',
 };
 
-export const WORKFLOW_TRIGGER_TYPE_OPTIONS: Array<{ value: WorkflowTriggerType; label: string }> =
-  createLabelOptions(WORKFLOW_TRIGGER_TYPES, WORKFLOW_TRIGGER_TYPE_LABELS);
+export const WORKFLOW_TRIGGER_TYPE_OPTIONS: Array<{ value: WorkflowTriggerType; label: string }> = createLabelOptions(
+  WORKFLOW_TRIGGER_TYPES,
+  WORKFLOW_TRIGGER_TYPE_LABELS,
+);
 
 export const WORKFLOW_TRIGGER_EXECUTION_STATUSES = ['pending', 'running', 'success', 'failed', 'retrying'] as const;
 
@@ -205,14 +322,24 @@ export const WORKFLOW_TRIGGER_EXECUTION_STATUS_LABELS: Record<WorkflowTriggerExe
   retrying: '重试中',
 };
 
-export const WORKFLOW_TRIGGER_EXECUTION_STATUS_OPTIONS: Array<{ value: WorkflowTriggerExecutionStatus; label: string }> =
-  createLabelOptions(WORKFLOW_TRIGGER_EXECUTION_STATUSES, WORKFLOW_TRIGGER_EXECUTION_STATUS_LABELS);
+export const WORKFLOW_TRIGGER_EXECUTION_STATUS_OPTIONS: Array<{
+  value: WorkflowTriggerExecutionStatus;
+  label: string;
+}> = createLabelOptions(WORKFLOW_TRIGGER_EXECUTION_STATUSES, WORKFLOW_TRIGGER_EXECUTION_STATUS_LABELS);
 
 /** 统一作业账本（workflow_jobs）作业类型 */
 export const WORKFLOW_JOB_TYPES = [
-  'delay_wake', 'task_timeout', 'trigger_dispatch', 'external_dispatch',
-  'subprocess_spawn', 'subprocess_join', 'node_listener_delivery', 'webhook_delivery',
-  'compensation_action', 'automation_action', 'schedule_launch',
+  'delay_wake',
+  'task_timeout',
+  'trigger_dispatch',
+  'external_dispatch',
+  'subprocess_spawn',
+  'subprocess_join',
+  'node_listener_delivery',
+  'webhook_delivery',
+  'compensation_action',
+  'automation_action',
+  'schedule_launch',
 ] as const;
 
 export const WORKFLOW_JOB_TYPE_LABELS: Record<WorkflowJobType, string> = {
@@ -229,25 +356,54 @@ export const WORKFLOW_JOB_TYPE_LABELS: Record<WorkflowJobType, string> = {
   schedule_launch: '定时发起',
 };
 
-export const WORKFLOW_JOB_TYPE_OPTIONS: Array<{ value: WorkflowJobType; label: string }> =
-  createLabelOptions(WORKFLOW_JOB_TYPES, WORKFLOW_JOB_TYPE_LABELS);
+export const WORKFLOW_JOB_TYPE_OPTIONS: Array<{ value: WorkflowJobType; label: string }> = createLabelOptions(
+  WORKFLOW_JOB_TYPES,
+  WORKFLOW_JOB_TYPE_LABELS,
+);
 
-export const WORKFLOW_JOB_STATUSES = ['pending', 'running', 'paused', 'succeeded', 'failed', 'dead', 'canceled'] as const;
+export const WORKFLOW_JOB_STATUSES = [
+  'pending',
+  'running',
+  'paused',
+  'succeeded',
+  'failed',
+  'dead',
+  'canceled',
+] as const;
 export const WORKFLOW_AUTOMATION_RUN_STATUSES = WORKFLOW_JOB_STATUSES;
 export const WORKFLOW_SCHEDULE_RUN_TRIGGERS = ['scheduled', 'manual'] as const;
 export const WORKFLOW_SCHEDULE_RUN_TRIGGER_LABELS = { scheduled: '定时触发', manual: '手动运行' } as const;
-export const WORKFLOW_SCHEDULE_RUN_TRIGGER_OPTIONS = createLabelOptions(WORKFLOW_SCHEDULE_RUN_TRIGGERS, WORKFLOW_SCHEDULE_RUN_TRIGGER_LABELS);
-export const WORKFLOW_ADVANCING_JOB_TYPES = ['delay_wake', 'task_timeout', 'external_dispatch', 'subprocess_spawn', 'subprocess_join'] as const;
+export const WORKFLOW_SCHEDULE_RUN_TRIGGER_OPTIONS = createLabelOptions(
+  WORKFLOW_SCHEDULE_RUN_TRIGGERS,
+  WORKFLOW_SCHEDULE_RUN_TRIGGER_LABELS,
+);
+export const WORKFLOW_ADVANCING_JOB_TYPES = [
+  'delay_wake',
+  'task_timeout',
+  'external_dispatch',
+  'subprocess_spawn',
+  'subprocess_join',
+] as const;
 export const WORKFLOW_TIMER_JOB_TYPES = ['task_timeout', 'delay_wake'] as const;
 export const WORKFLOW_SUSPENDABLE_JOB_TYPES = [
-  'delay_wake', 'task_timeout', 'trigger_dispatch', 'external_dispatch', 'subprocess_spawn', 'subprocess_join',
+  'delay_wake',
+  'task_timeout',
+  'trigger_dispatch',
+  'external_dispatch',
+  'subprocess_spawn',
+  'subprocess_join',
 ] as const;
 
 export const WORKFLOW_JOB_EXECUTION_STATUSES = ['running', 'succeeded', 'failed', 'skipped', 'canceled'] as const;
 
 /** 引擎运维恢复动作（全部为幂等的恢复扫描） */
 export const WORKFLOW_ENGINE_ACTION_KEYS = [
-  'replay-outbox', 'recover-delays', 'recover-subprocess', 'process-timeouts', 'recover-triggers', 'recover-webhooks',
+  'replay-outbox',
+  'recover-delays',
+  'recover-subprocess',
+  'process-timeouts',
+  'recover-triggers',
+  'recover-webhooks',
 ] as const;
 
 export const WORKFLOW_ENGINE_ACTION_KEY_LABELS: Record<WorkflowEngineActionKey, string> = {
@@ -274,12 +430,26 @@ export const WORKFLOW_ENGINE_COMPONENT_STATUS_OPTIONS: Array<{ value: WorkflowEn
   createLabelOptions(WORKFLOW_ENGINE_COMPONENT_STATUSES, WORKFLOW_ENGINE_COMPONENT_STATUS_LABELS);
 
 export const WORKFLOW_ENGINE_COMPONENT_KEYS = [
-  'dagExecutor', 'taskMaterializer', 'delayScheduler', 'timeoutProcessor', 'triggerDispatcher',
-  'externalApprover', 'subProcessRecovery', 'eventBus', 'outbox', 'scheduler',
+  'dagExecutor',
+  'taskMaterializer',
+  'delayScheduler',
+  'timeoutProcessor',
+  'triggerDispatcher',
+  'externalApprover',
+  'subProcessRecovery',
+  'eventBus',
+  'outbox',
+  'scheduler',
 ] as const;
 
 export const WORKFLOW_ENGINE_QUEUE_KEYS = [
-  'humanTasks', 'delayWakeups', 'timeouts', 'triggerDispatch', 'externalApprovals', 'subProcessJoin', 'eventOutbox',
+  'humanTasks',
+  'delayWakeups',
+  'timeouts',
+  'triggerDispatch',
+  'externalApprovals',
+  'subProcessJoin',
+  'eventOutbox',
 ] as const;
 
 export const WORKFLOW_ENGINE_QUEUE_KEY_LABELS: Record<WorkflowEngineQueueKey, string> = {
@@ -299,10 +469,21 @@ export const WORKFLOW_RUNTIME_ISSUE_SEVERITIES = ['info', 'warning', 'critical']
 
 /** 健康巡检问题类型 */
 export const WORKFLOW_HEALTH_ISSUE_TYPES = [
-  'external_dispatch_failed', 'external_dispatch_pending', 'trigger_waiting_no_execution', 'trigger_execution_failed',
-  'subprocess_waiting', 'delay_overdue', 'delay_missing_wake_job', 'task_timeout_overdue', 'token_task_mismatch',
-  'workflow_event_outbox_failed', 'workflow_event_outbox_pending', 'waiting_task_stuck', 'instance_stalled',
-  'repair_pending', 'external_result_unknown',
+  'external_dispatch_failed',
+  'external_dispatch_pending',
+  'trigger_waiting_no_execution',
+  'trigger_execution_failed',
+  'subprocess_waiting',
+  'delay_overdue',
+  'delay_missing_wake_job',
+  'task_timeout_overdue',
+  'token_task_mismatch',
+  'workflow_event_outbox_failed',
+  'workflow_event_outbox_pending',
+  'waiting_task_stuck',
+  'instance_stalled',
+  'repair_pending',
+  'external_result_unknown',
 ] as const;
 
 export const WORKFLOW_HEALTH_ISSUE_TYPE_LABELS: Record<(typeof WORKFLOW_HEALTH_ISSUE_TYPES)[number], string> = {
@@ -323,20 +504,51 @@ export const WORKFLOW_HEALTH_ISSUE_TYPE_LABELS: Record<(typeof WORKFLOW_HEALTH_I
   external_result_unknown: '外部结果待确认',
 };
 
-export const WORKFLOW_HEALTH_ISSUE_TYPE_OPTIONS: Array<{ value: (typeof WORKFLOW_HEALTH_ISSUE_TYPES)[number]; label: string }> =
-  createLabelOptions(WORKFLOW_HEALTH_ISSUE_TYPES, WORKFLOW_HEALTH_ISSUE_TYPE_LABELS);
+export const WORKFLOW_HEALTH_ISSUE_TYPE_OPTIONS: Array<{
+  value: (typeof WORKFLOW_HEALTH_ISSUE_TYPES)[number];
+  label: string;
+}> = createLabelOptions(WORKFLOW_HEALTH_ISSUE_TYPES, WORKFLOW_HEALTH_ISSUE_TYPE_LABELS);
 
 /** 连接器类型（含尚未开放创建的 mq / database，历史数据可能存在） */
-export const WORKFLOW_CONNECTOR_TYPES = ['http', 'webhook', 'mock', 'email', 'sms', 'wecom', 'dingtalk', 'feishu', 'mq', 'database'] as const;
-export const WORKFLOW_CONNECTOR_RUNTIME_TYPES = ['http', 'webhook', 'mock', 'email', 'sms', 'wecom', 'dingtalk', 'feishu'] as const;
+export const WORKFLOW_CONNECTOR_TYPES = [
+  'http',
+  'webhook',
+  'mock',
+  'email',
+  'sms',
+  'wecom',
+  'dingtalk',
+  'feishu',
+  'mq',
+  'database',
+] as const;
+export const WORKFLOW_CONNECTOR_RUNTIME_TYPES = [
+  'http',
+  'webhook',
+  'mock',
+  'email',
+  'sms',
+  'wecom',
+  'dingtalk',
+  'feishu',
+] as const;
 export const WORKFLOW_CONNECTOR_HTTP_METHODS = ['GET', 'POST', 'PUT', 'DELETE', 'PATCH'] as const;
 export const WORKFLOW_CONNECTOR_AUTH_TYPES = ['none', 'bearer', 'basic', 'apiKey'] as const;
 export const WORKFLOW_CONNECTOR_AUTH_LABELS = { none: '无', bearer: 'Bearer Token', basic: 'Basic', apiKey: 'API Key' };
-export const WORKFLOW_CONNECTOR_AUTH_OPTIONS = createLabelOptions(WORKFLOW_CONNECTOR_AUTH_TYPES, WORKFLOW_CONNECTOR_AUTH_LABELS);
+export const WORKFLOW_CONNECTOR_AUTH_OPTIONS = createLabelOptions(
+  WORKFLOW_CONNECTOR_AUTH_TYPES,
+  WORKFLOW_CONNECTOR_AUTH_LABELS,
+);
 export const WORKFLOW_CONNECTOR_CONTENT_TYPES = ['json', 'form'] as const;
 export const WORKFLOW_CONNECTOR_CONTENT_LABELS = { json: 'JSON', form: '表单' };
-export const WORKFLOW_CONNECTOR_CONTENT_OPTIONS = createLabelOptions(WORKFLOW_CONNECTOR_CONTENT_TYPES, WORKFLOW_CONNECTOR_CONTENT_LABELS);
-export const WORKFLOW_CONNECTOR_HTTP_METHOD_OPTIONS = WORKFLOW_CONNECTOR_HTTP_METHODS.map(value => ({ value, label: value }));
+export const WORKFLOW_CONNECTOR_CONTENT_OPTIONS = createLabelOptions(
+  WORKFLOW_CONNECTOR_CONTENT_TYPES,
+  WORKFLOW_CONNECTOR_CONTENT_LABELS,
+);
+export const WORKFLOW_CONNECTOR_HTTP_METHOD_OPTIONS = WORKFLOW_CONNECTOR_HTTP_METHODS.map((value) => ({
+  value,
+  label: value,
+}));
 
 export const WORKFLOW_CONNECTOR_TYPE_LABELS: Record<WorkflowConnectorType, string> = {
   http: 'HTTP',
@@ -353,7 +565,10 @@ export const WORKFLOW_CONNECTOR_TYPE_LABELS: Record<WorkflowConnectorType, strin
 
 export const WORKFLOW_CONNECTOR_TYPE_OPTIONS: Array<{ value: WorkflowConnectorType; label: string }> =
   createLabelOptions(WORKFLOW_CONNECTOR_TYPES, WORKFLOW_CONNECTOR_TYPE_LABELS);
-export const WORKFLOW_CONNECTOR_RUNTIME_TYPE_OPTIONS = createLabelOptions(WORKFLOW_CONNECTOR_RUNTIME_TYPES, WORKFLOW_CONNECTOR_TYPE_LABELS);
+export const WORKFLOW_CONNECTOR_RUNTIME_TYPE_OPTIONS = createLabelOptions(
+  WORKFLOW_CONNECTOR_RUNTIME_TYPES,
+  WORKFLOW_CONNECTOR_TYPE_LABELS,
+);
 
 export const WORKFLOW_CONNECTOR_BREAKER_STATES = ['closed', 'open', 'halfOpen'] as const;
 
@@ -368,7 +583,10 @@ export const WORKFLOW_CONNECTOR_BREAKER_STATE_OPTIONS: Array<{ value: WorkflowCo
 
 export const WORKFLOW_CONNECTOR_INVOCATION_SOURCES = ['test', 'trigger', 'external', 'webhook', 'manual'] as const;
 
-export const WORKFLOW_CONNECTOR_INVOCATION_SOURCE_LABELS: Record<(typeof WORKFLOW_CONNECTOR_INVOCATION_SOURCES)[number], string> = {
+export const WORKFLOW_CONNECTOR_INVOCATION_SOURCE_LABELS: Record<
+  (typeof WORKFLOW_CONNECTOR_INVOCATION_SOURCES)[number],
+  string
+> = {
   test: '测试',
   trigger: '触发器',
   external: '外部审批',
@@ -394,15 +612,39 @@ export const WORKFLOW_COMPENSATION_STATUSES = ['pending', 'resolved', 'terminate
 
 export const WORKFLOW_COMPENSATION_ACTION_STATUSES = ['none', 'pending', 'running', 'succeeded', 'failed'] as const;
 
-export const WORKFLOW_SIMULATION_RESULT_STATUSES = ['finished', 'rejected', 'returned', 'waiting', 'blocked', 'invalid', 'stepLimit'] as const;
+export const WORKFLOW_SIMULATION_RESULT_STATUSES = [
+  'finished',
+  'rejected',
+  'returned',
+  'waiting',
+  'blocked',
+  'invalid',
+  'stepLimit',
+] as const;
 
-export const WORKFLOW_SIMULATION_TIMELINE_STATUSES = ['entered', 'waiting', 'approved', 'rejected', 'autoApproved', 'skipped', 'blocked'] as const;
+export const WORKFLOW_SIMULATION_TIMELINE_STATUSES = [
+  'entered',
+  'waiting',
+  'approved',
+  'rejected',
+  'autoApproved',
+  'skipped',
+  'blocked',
+] as const;
 
 export const WORKFLOW_SIMULATION_NODE_STATE_STATUSES = ['pending', 'active', 'done', 'skipped', 'error'] as const;
 
 export const WORKFLOW_SIMULATION_HEALTH_LEVELS = ['error', 'warning', 'info'] as const;
 
-export const WORKFLOW_ENGINE_EXPLANATION_STATES = ['running', 'blocked', 'completed', 'rejected', 'canceled', 'withdrawn', 'draft'] as const;
+export const WORKFLOW_ENGINE_EXPLANATION_STATES = [
+  'running',
+  'blocked',
+  'completed',
+  'rejected',
+  'canceled',
+  'withdrawn',
+  'draft',
+] as const;
 
 /**
  * 流程定义 flowData 的 schema 版本（引擎 schema 版本，区别于用户发布版本号 `version`）。
@@ -413,8 +655,8 @@ export const WORKFLOW_SCHEMA_VERSION = 2;
 
 /** 流程级「自动去重」三模式选项（同一审批人在流程中重复出现时） */
 export const WORKFLOW_APPROVER_DEDUP_OPTIONS: ReadonlyArray<{ value: WorkflowApproverDedupMode; label: string }> = [
-  { value: 'none',        label: '不自动通过' },
-  { value: 'all',         label: '仅审批一次，后续重复的审批节点均自动通过' },
+  { value: 'none', label: '不自动通过' },
+  { value: 'all', label: '仅审批一次，后续重复的审批节点均自动通过' },
   { value: 'consecutive', label: '仅针对连续审批的节点自动通过' },
 ];
 
@@ -438,7 +680,7 @@ export const DEFAULT_WORKFLOW_FORM_LABEL_POSITION = 'left';
  */
 export const WORKFLOW_RETURN_TO_INITIATOR_KEY = '__initiator__';
 
-export type WorkflowFormType = typeof WORKFLOW_FORM_TYPES[number];
+export type WorkflowFormType = (typeof WORKFLOW_FORM_TYPES)[number];
 
 export const WORKFLOW_FORM_TYPE_LABELS: Record<WorkflowFormType, string> = {
   designer: '表单库设计器',
@@ -484,11 +726,12 @@ export const WORKFLOW_COMPENSATION_ACTION_TYPE_LABELS: Record<WorkflowCompensati
   updateData: '回填/回滚表单字段',
 };
 
-export const WORKFLOW_COMPENSATION_ACTION_TYPE_OPTIONS: Array<{ value: WorkflowCompensationActionType; label: string }> =
-  createLabelOptionsFromMap(WORKFLOW_COMPENSATION_ACTION_TYPE_LABELS);
+export const WORKFLOW_COMPENSATION_ACTION_TYPE_OPTIONS: Array<{
+  value: WorkflowCompensationActionType;
+  label: string;
+}> = createLabelOptionsFromMap(WORKFLOW_COMPENSATION_ACTION_TYPE_LABELS);
 
-export const WORKFLOW_APPROVE_METHOD_LABELS: Record<WorkflowApproveMethod, string>
-  & Record<string, string> = {
+export const WORKFLOW_APPROVE_METHOD_LABELS: Record<WorkflowApproveMethod, string> & Record<string, string> = {
   or: '或签',
   and: '会签',
   sequential: '顺序会签',
@@ -514,7 +757,10 @@ export const WORKFLOW_INSTANCE_STATUS_LABELS = {
   cancelled: '已取消',
 } as const;
 /** 实例状态筛选选项（契约 x-filter 与页面下拉共用） */
-export const WORKFLOW_INSTANCE_STATUS_OPTIONS = WORKFLOW_INSTANCE_STATUSES.map((value) => ({ value, label: WORKFLOW_INSTANCE_STATUS_LABELS[value] }));
+export const WORKFLOW_INSTANCE_STATUS_OPTIONS = WORKFLOW_INSTANCE_STATUSES.map((value) => ({
+  value,
+  label: WORKFLOW_INSTANCE_STATUS_LABELS[value],
+}));
 
 /** 审批任务状态标签 */
 export const WORKFLOW_TASK_STATUS_LABELS = {
@@ -526,14 +772,23 @@ export const WORKFLOW_TASK_STATUS_LABELS = {
 } as const;
 
 /** 实例优先级标签（审批单打印 / 导出等纯文本场景；web 标签色见 WorkflowPriorityTag） */
-export const WORKFLOW_INSTANCE_PRIORITY_LABELS: Record<typeof WORKFLOW_INSTANCE_PRIORITIES[number], string> = {
+export const WORKFLOW_INSTANCE_PRIORITY_LABELS: Record<(typeof WORKFLOW_INSTANCE_PRIORITIES)[number], string> = {
   low: '低',
   normal: '普通',
   high: '高',
   urgent: '加急',
 };
 /** 实例优先级筛选选项（契约 x-filter 与页面下拉共用） */
-export const WORKFLOW_INSTANCE_PRIORITY_OPTIONS = WORKFLOW_INSTANCE_PRIORITIES.map((value) => ({ value, label: WORKFLOW_INSTANCE_PRIORITY_LABELS[value] }));
+export const WORKFLOW_INSTANCE_PRIORITY_OPTIONS = WORKFLOW_INSTANCE_PRIORITIES.map((value) => ({
+  value,
+  label: WORKFLOW_INSTANCE_PRIORITY_LABELS[value],
+}));
 
 export const WORKFLOW_ACTIVATION_KINDS = ['approval', 'system', 'repair', 'cc'] as const;
-export const WORKFLOW_EXTERNAL_EFFECT_STATUSES = ['not_started', 'rejected_before_send', 'sent_unknown', 'confirmed_success', 'confirmed_failure'] as const;
+export const WORKFLOW_EXTERNAL_EFFECT_STATUSES = [
+  'not_started',
+  'rejected_before_send',
+  'sent_unknown',
+  'confirmed_success',
+  'confirmed_failure',
+] as const;

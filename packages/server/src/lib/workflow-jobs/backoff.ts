@@ -22,11 +22,6 @@ export function computeBackoffMs(
 }
 
 /** 计算下一次重试的绝对时间 */
-export function computeNextRunAt(
-  attempt: number,
-  from: Date = new Date(),
-  baseMs?: number,
-  maxMs?: number,
-): Date {
+export function computeNextRunAt(attempt: number, from: Date = new Date(), baseMs?: number, maxMs?: number): Date {
   return new Date(from.getTime() + computeBackoffMs(attempt, baseMs, maxMs));
 }

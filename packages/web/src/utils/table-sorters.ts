@@ -18,10 +18,13 @@ function valueSorter<Row, Value>(pick: ValuePicker<Row, Value>, compare: (a: Val
 }
 
 export function numberSorter<Row>(pick: ValuePicker<Row, number>) {
-  return valueSorter((row: Row) => {
-    const value = pick(row);
-    return Number.isNaN(value) ? null : value;
-  }, (a, b) => a === b ? 0 : a < b ? -1 : 1);
+  return valueSorter(
+    (row: Row) => {
+      const value = pick(row);
+      return Number.isNaN(value) ? null : value;
+    },
+    (a, b) => (a === b ? 0 : a < b ? -1 : 1),
+  );
 }
 
 const textCollator = new Intl.Collator('zh-Hans-CN-u-co-pinyin');
@@ -30,7 +33,10 @@ export function textSorter<Row>(pick: ValuePicker<Row, string>) {
   return valueSorter((row: Row) => pick(row) || null, textCollator.compare);
 }
 
-export function dateTimeSorter<Row>(pick: ValuePicker<Row, Date | string | number>, unit: 'second' | 'millisecond' = 'millisecond') {
+export function dateTimeSorter<Row>(
+  pick: ValuePicker<Row, Date | string | number>,
+  unit: 'second' | 'millisecond' = 'millisecond',
+) {
   return numberSorter((row: Row) => {
     const value = pick(row);
     if (value instanceof Date) return value.getTime();

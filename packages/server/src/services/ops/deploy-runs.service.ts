@@ -43,7 +43,12 @@ interface RunJoin {
   createdByName?: string | null;
 }
 
-export function mapDeployRun(row: DeployRunRow, join: RunJoin = {}, hosts?: DeployRunHost[], withSnapshot = false): DeployRun {
+export function mapDeployRun(
+  row: DeployRunRow,
+  join: RunJoin = {},
+  hosts?: DeployRunHost[],
+  withSnapshot = false,
+): DeployRun {
   return pickEntity(deployRunSchema, row, {
     appKey: join.appKey,
     appName: join.appName,
@@ -102,7 +107,9 @@ export async function listDeployRuns(q: QueryOutputOf<typeof deployRunContract.l
     rows: async () => {
       const rows = await withPagination(runQuery().where(where).orderBy(desc(deployRuns.id)), page, pageSize);
       const names = await resolveUserNames(rows.map((r) => r.run.createdBy));
-      return rows.map((r) => mapDeployRun(r.run, { ...r, createdByName: r.run.createdBy ? names.get(r.run.createdBy) ?? null : null }));
+      return rows.map((r) =>
+        mapDeployRun(r.run, { ...r, createdByName: r.run.createdBy ? (names.get(r.run.createdBy) ?? null) : null }),
+      );
     },
   });
 }
@@ -121,7 +128,7 @@ export async function getDeployRun(id: number): Promise<DeployRun> {
   ]);
   return mapDeployRun(
     row.run,
-    { ...row, createdByName: row.run.createdBy ? names.get(row.run.createdBy) ?? null : null },
+    { ...row, createdByName: row.run.createdBy ? (names.get(row.run.createdBy) ?? null) : null },
     hostRows.map((h) => mapDeployRunHost({ ...h.host, hostName: h.hostName })),
     true,
   );
@@ -132,17 +139,22 @@ export async function getDeployRunBeforeAudit(id: number) {
 }
 
 /** 日志按 seq 增量：afterSeq 之后的行，hostId 给出时同时带 run 级（hostId 为空）的行 */
-export async function listDeployRunLogs(runId: number, q: QueryOutputOf<typeof deployRunContract.logs>): Promise<DeployRunLog[]> {
+export async function listDeployRunLogs(
+  runId: number,
+  q: QueryOutputOf<typeof deployRunContract.logs>,
+): Promise<DeployRunLog[]> {
   const exists = await db.$count(deployRuns, eq(deployRuns.id, runId));
   if (exists === 0) throw new HTTPException(404, { message: '部署记录不存在' });
   const rows = await db
     .select()
     .from(deployRunLogs)
-    .where(buildWhere(
-      eq(deployRunLogs.runId, runId),
-      gt(deployRunLogs.seq, q.afterSeq),
-      q.hostId !== undefined ? or(eq(deployRunLogs.hostId, q.hostId), isNull(deployRunLogs.hostId)) : undefined,
-    ))
+    .where(
+      buildWhere(
+        eq(deployRunLogs.runId, runId),
+        gt(deployRunLogs.seq, q.afterSeq),
+        q.hostId !== undefined ? or(eq(deployRunLogs.hostId, q.hostId), isNull(deployRunLogs.hostId)) : undefined,
+      ),
+    )
     .orderBy(asc(deployRunLogs.seq))
     .limit(q.limit);
   return rows.map(mapDeployRunLog);

@@ -10,22 +10,30 @@ vi.mock('../../lib/retention/runner', () => ({ getPolicyRetentionDays }));
 vi.mock('../../lib/logger', () => ({ default: { info: vi.fn(), warn: vi.fn(), debug: vi.fn(), error: vi.fn() } }));
 
 import {
-  dropExpiredIotTelemetryPartitions, ensureIotTelemetryPartitionsFor, iotTelemetryPartitionName,
-  isMissingIotTelemetryPartitionError, minAcceptableIotReportedAt, parsePartitionBound, resetIotPartitionCache,
-  utcDayStart, utcDaysBetween,
+  dropExpiredIotTelemetryPartitions,
+  ensureIotTelemetryPartitionsFor,
+  iotTelemetryPartitionName,
+  isMissingIotTelemetryPartitionError,
+  minAcceptableIotReportedAt,
+  parsePartitionBound,
+  resetIotPartitionCache,
+  utcDayStart,
+  utcDaysBetween,
 } from './iot-partitions.service';
 
 /** 取出 db.execute 收到的 SQL 文本（drizzle sql 对象或 sql.raw） */
 function sqlText(call: unknown[]): string {
   const q = call[0] as { queryChunks?: unknown[] };
   const chunks = q.queryChunks ?? [];
-  return chunks.map((c) => {
-    if (typeof c === 'string') return c;
-    const raw = c as { value?: string[] | string };
-    if (Array.isArray(raw.value)) return raw.value.join('');
-    if (typeof raw.value === 'string') return raw.value;
-    return '?';
-  }).join('');
+  return chunks
+    .map((c) => {
+      if (typeof c === 'string') return c;
+      const raw = c as { value?: string[] | string };
+      if (Array.isArray(raw.value)) return raw.value.join('');
+      if (typeof raw.value === 'string') return raw.value;
+      return '?';
+    })
+    .join('');
 }
 
 beforeEach(() => {
@@ -60,12 +68,19 @@ describe('分区命名与边界', () => {
   });
 
   it('识别「无分区」写入错误（含 drizzle 包装层）', () => {
-    expect(isMissingIotTelemetryPartitionError({ code: '23514', message: 'no partition of relation "iot_telemetry" found for row' })).toBe(true);
+    expect(
+      isMissingIotTelemetryPartitionError({
+        code: '23514',
+        message: 'no partition of relation "iot_telemetry" found for row',
+      }),
+    ).toBe(true);
     // DrizzleQueryError：外层 message 只有 Failed query，原错误在 cause
-    expect(isMissingIotTelemetryPartitionError({
-      message: 'Failed query: insert into "iot_telemetry" ...',
-      cause: { code: '23514', message: 'no partition of relation "iot_telemetry" found for row' },
-    })).toBe(true);
+    expect(
+      isMissingIotTelemetryPartitionError({
+        message: 'Failed query: insert into "iot_telemetry" ...',
+        cause: { code: '23514', message: 'no partition of relation "iot_telemetry" found for row' },
+      }),
+    ).toBe(true);
     expect(isMissingIotTelemetryPartitionError({ code: '23514', message: 'check constraint violated' })).toBe(false);
     expect(isMissingIotTelemetryPartitionError({ code: '23505', message: 'no partition of relation' })).toBe(false);
     expect(isMissingIotTelemetryPartitionError(null)).toBe(false);
@@ -76,11 +91,13 @@ describe('ensureIotTelemetryPartitionsFor', () => {
   it('同一 UTC 日去重，缺失时建表，已存在只登记缓存', async () => {
     // 第一次探测：不存在 → 建表；第二天探测：已存在
     execute
-      .mockResolvedValueOnce([])          // exists? day1 → no
-      .mockResolvedValueOnce([])          // create day1
+      .mockResolvedValueOnce([]) // exists? day1 → no
+      .mockResolvedValueOnce([]) // create day1
       .mockResolvedValueOnce([{ 1: 1 }]); // exists? day2 → yes
     const created = await ensureIotTelemetryPartitionsFor([
-      new Date('2026-09-03T01:00:00Z'), new Date('2026-09-03T20:00:00Z'), new Date('2026-09-04T00:00:00Z'),
+      new Date('2026-09-03T01:00:00Z'),
+      new Date('2026-09-03T20:00:00Z'),
+      new Date('2026-09-04T00:00:00Z'),
     ]);
     expect(created).toBe(1);
     expect(execute).toHaveBeenCalledTimes(3);
@@ -114,12 +131,21 @@ describe('dropExpiredIotTelemetryPartitions', () => {
     try {
       execute
         .mockResolvedValueOnce([
-          { name: 'iot_telemetry_p20260801', bound: "FOR VALUES FROM ('2026-08-01 00:00:00+00') TO ('2026-08-02 00:00:00+00')" },
-          { name: 'iot_telemetry_p20260804', bound: "FOR VALUES FROM ('2026-08-04 00:00:00+00') TO ('2026-08-05 00:00:00+00')" },
-          { name: 'iot_telemetry_p20260903', bound: "FOR VALUES FROM ('2026-09-03 00:00:00+00') TO ('2026-09-04 00:00:00+00')" },
+          {
+            name: 'iot_telemetry_p20260801',
+            bound: "FOR VALUES FROM ('2026-08-01 00:00:00+00') TO ('2026-08-02 00:00:00+00')",
+          },
+          {
+            name: 'iot_telemetry_p20260804',
+            bound: "FOR VALUES FROM ('2026-08-04 00:00:00+00') TO ('2026-08-05 00:00:00+00')",
+          },
+          {
+            name: 'iot_telemetry_p20260903',
+            bound: "FOR VALUES FROM ('2026-09-03 00:00:00+00') TO ('2026-09-04 00:00:00+00')",
+          },
         ])
         .mockResolvedValueOnce([{ cnt: 1200 }]) // count p20260801
-        .mockResolvedValueOnce([]);             // drop p20260801
+        .mockResolvedValueOnce([]); // drop p20260801
       // cutoff = 2026-08-04T10:00Z：p20260801 上界 08-02 ≤ cutoff → DROP；p20260804 上界 08-05 > cutoff → 保留
       const deleted = await dropExpiredIotTelemetryPartitions(30);
       expect(deleted).toBe(1200);

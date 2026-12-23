@@ -46,12 +46,19 @@ export function parseAnsi(raw: string): AnsiSpan[] {
     if (seg.startsWith('\x1b[') && seg.endsWith('m')) {
       const codes = seg.slice(2, -1).split(';').map(Number);
       for (const code of codes) {
-        if (code === 0) { color = undefined; bg = undefined; bold = false; italic = false; dim = false; }
-        else if (code === 1) bold = true;
+        if (code === 0) {
+          color = undefined;
+          bg = undefined;
+          bold = false;
+          italic = false;
+          dim = false;
+        } else if (code === 1) bold = true;
         else if (code === 2) dim = true;
         else if (code === 3) italic = true;
-        else if (code === 22) { bold = false; dim = false; }
-        else if (code === 23) italic = false;
+        else if (code === 22) {
+          bold = false;
+          dim = false;
+        } else if (code === 23) italic = false;
         else if (code === 39) color = undefined;
         else if (code === 49) bg = undefined;
         else if (code >= 30 && code <= 37) color = ANSI_FG[code - 30];
@@ -60,7 +67,14 @@ export function parseAnsi(raw: string): AnsiSpan[] {
         else if (code >= 100 && code <= 107) bg = ANSI_BG_BRIGHT[code - 100];
       }
     } else if (seg) {
-      result.push({ text: seg, color, bg, bold: bold || undefined, italic: italic || undefined, dim: dim || undefined });
+      result.push({
+        text: seg,
+        color,
+        bg,
+        bold: bold || undefined,
+        italic: italic || undefined,
+        dim: dim || undefined,
+      });
     }
   }
   return result;

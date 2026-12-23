@@ -19,22 +19,42 @@ export const mpConditionalMenusHandlers = [
   ...mockResource(mpConditionalMenuContract, {
     store: mockMpConditionalMenus,
     notFound: '个性化菜单不存在',
-    create: (body, id, now): MpConditionalMenu => ({ id, accountId: body.accountId, name: body.name, buttons: body.buttons, matchRule: body.matchRule, menuId: null, status: 'draft', publishedAt: null, createdAt: now, updatedAt: now }),
+    create: (body, id, now): MpConditionalMenu => ({
+      id,
+      accountId: body.accountId,
+      name: body.name,
+      buttons: body.buttons,
+      matchRule: body.matchRule,
+      menuId: null,
+      status: 'draft',
+      publishedAt: null,
+      createdAt: now,
+      updatedAt: now,
+    }),
     exclude: ['list', 'update'],
   }),
 
   mock(mpConditionalMenuContract.update, ({ params, body, ok }) => {
     const m = requireItem(mockMpConditionalMenus, params.id, '个性化菜单不存在', { status: 404 });
     if (body.name !== undefined) m.name = body.name;
-    if (body.buttons !== undefined) { m.buttons = body.buttons; m.status = 'draft'; }
-    if (body.matchRule !== undefined) { m.matchRule = body.matchRule; m.status = 'draft'; }
+    if (body.buttons !== undefined) {
+      m.buttons = body.buttons;
+      m.status = 'draft';
+    }
+    if (body.matchRule !== undefined) {
+      m.matchRule = body.matchRule;
+      m.status = 'draft';
+    }
     m.updatedAt = mockDateTime();
     return ok(m, '更新成功');
   }),
 
   mock(mpConditionalMenuContract.publish, ({ params, ok }) => {
     const m = requireItem(mockMpConditionalMenus, params.id, '个性化菜单不存在', { status: 404 });
-    m.status = 'published'; m.menuId = `mock-${m.id}`; m.publishedAt = mockDateTime(); m.updatedAt = mockDateTime();
+    m.status = 'published';
+    m.menuId = `mock-${m.id}`;
+    m.publishedAt = mockDateTime();
+    m.updatedAt = mockDateTime();
     return ok(m, '发布成功');
   }),
 ];

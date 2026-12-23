@@ -67,21 +67,30 @@ export function usePreferencesPanel() {
   }, [prefsBodyEl]);
 
   // 关键词只补充别名；名称 / 说明 / 选项名由偏好目录按 path 自动参与匹配，避免手写关键词漏词
-  const matchesPref = useCallback((keywords: string[], paths?: PreferencePath | readonly PreferencePath[]): boolean => (
-    preferenceSearchMatches(keywords, prefsSearch, paths)
-  ), [prefsSearch]);
+  const matchesPref = useCallback(
+    (keywords: string[], paths?: PreferencePath | readonly PreferencePath[]): boolean =>
+      preferenceSearchMatches(keywords, prefsSearch, paths),
+    [prefsSearch],
+  );
 
   // 偏好面板分区标题：搜索时隐藏（搜索结果为扁平列表）
-  const prefSection = useCallback((label: string) => (
-    prefsSearch.trim() ? null : <div className="prefs-section-title">{label}</div>
-  ), [prefsSearch]);
+  const prefSection = useCallback(
+    (label: string) => (prefsSearch.trim() ? null : <div className="prefs-section-title">{label}</div>),
+    [prefsSearch],
+  );
 
   const handleCopyPreferences = useCallback(() => {
-    void copyTextWithToast(JSON.stringify({ overrides }, null, 2), { success: '偏好设置已复制到剪贴板', error: '复制失败，请重试' });
+    void copyTextWithToast(JSON.stringify({ overrides }, null, 2), {
+      success: '偏好设置已复制到剪贴板',
+      error: '复制失败，请重试',
+    });
   }, [overrides]);
 
   const handleExportPreferences = useCallback(() => {
-    downloadBlob(new Blob([JSON.stringify({ overrides }, null, 2)], { type: 'application/json' }), 'zenith-preferences.json');
+    downloadBlob(
+      new Blob([JSON.stringify({ overrides }, null, 2)], { type: 'application/json' }),
+      'zenith-preferences.json',
+    );
     Toast.success('偏好配置已导出为文件');
   }, [overrides]);
 
@@ -96,7 +105,9 @@ export function usePreferencesPanel() {
       Toast.error('JSON 解析失败，请检查格式');
       return;
     }
-    const sanitized = sanitizeImportedPreferences(parsed && typeof parsed === 'object' && 'overrides' in parsed ? parsed.overrides : null);
+    const sanitized = sanitizeImportedPreferences(
+      parsed && typeof parsed === 'object' && 'overrides' in parsed ? parsed.overrides : null,
+    );
     if (!sanitized) {
       Toast.error('未识别到有效的偏好设置字段');
       return;
@@ -104,17 +115,27 @@ export function usePreferencesPanel() {
     const result = setPreferences(sanitized);
     setImportPrefsVisible(false);
     setImportPrefsText('');
-    if (result.applied > 0) Toast.success(`已导入 ${result.applied} 项设置${result.skipped ? `，跳过 ${result.skipped} 项系统管理设置` : ''}`);
+    if (result.applied > 0)
+      Toast.success(
+        `已导入 ${result.applied} 项设置${result.skipped ? `，跳过 ${result.skipped} 项系统管理设置` : ''}`,
+      );
     else Toast.info('所选设置由系统管理，未导入任何修改');
   }, [importPrefsText, setPreferences]);
 
   return {
-    prefsVisible, setPrefsVisible,
-    prefsSearch, setPrefsSearch,
+    prefsVisible,
+    setPrefsVisible,
+    prefsSearch,
+    setPrefsSearch,
     prefsBodyRef: setPrefsBodyEl,
-    matchesPref, prefSection, handleCopyPreferences, handleExportPreferences,
-    importPrefsVisible, setImportPrefsVisible,
-    importPrefsText, setImportPrefsText,
+    matchesPref,
+    prefSection,
+    handleCopyPreferences,
+    handleExportPreferences,
+    importPrefsVisible,
+    setImportPrefsVisible,
+    importPrefsText,
+    setImportPrefsText,
     handleImportPreferences,
   };
 }

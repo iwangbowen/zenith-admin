@@ -27,10 +27,7 @@ export function mapUserFeedback(row: UserFeedbackWithUsers) {
 }
 
 export async function ensureUserFeedbackExists(id: number) {
-  return requireFirstRow(
-    db.select().from(userFeedbacks).where(eq(userFeedbacks.id, id)).limit(1),
-    '反馈不存在',
-  );
+  return requireFirstRow(db.select().from(userFeedbacks).where(eq(userFeedbacks.id, id)).limit(1), '反馈不存在');
 }
 
 export interface CreateUserFeedbackData {
@@ -43,14 +40,17 @@ export interface CreateUserFeedbackData {
 
 export async function createUserFeedback(data: CreateUserFeedbackData) {
   const user = currentUser();
-  const [created] = await db.insert(userFeedbacks).values({
-    userId: user.userId,
-    score: data.score ?? null,
-    category: data.category,
-    content: data.content?.trim() || null,
-    pagePath: data.pagePath ?? null,
-    replayId: data.replayId ?? null,
-  }).returning();
+  const [created] = await db
+    .insert(userFeedbacks)
+    .values({
+      userId: user.userId,
+      score: data.score ?? null,
+      category: data.category,
+      content: data.content?.trim() || null,
+      pagePath: data.pagePath ?? null,
+      replayId: data.replayId ?? null,
+    })
+    .returning();
   return mapUserFeedback(created);
 }
 
@@ -73,18 +73,21 @@ export async function listUserFeedbacks(q: QueryOutputOf<typeof userFeedbackCont
     page,
     pageSize,
     count: () => db.$count(userFeedbacks, where),
-    rows: () => db.query.userFeedbacks.findMany({
-      where,
-      with: {
-        user: { columns: { nickname: true } },
-        handler: { columns: { nickname: true } },
-      },
-      orderBy: q.sortBy
-        ? (q.sortOrder === 'asc' ? asc(userFeedbacks.createdAt) : desc(userFeedbacks.createdAt))
-        : desc(userFeedbacks.id),
-      limit: pageSize,
-      offset: pageOffset(page, pageSize),
-    }),
+    rows: () =>
+      db.query.userFeedbacks.findMany({
+        where,
+        with: {
+          user: { columns: { nickname: true } },
+          handler: { columns: { nickname: true } },
+        },
+        orderBy: q.sortBy
+          ? q.sortOrder === 'asc'
+            ? asc(userFeedbacks.createdAt)
+            : desc(userFeedbacks.createdAt)
+          : desc(userFeedbacks.id),
+        limit: pageSize,
+        offset: pageOffset(page, pageSize),
+      }),
     map: mapUserFeedback,
   });
 }
@@ -97,19 +100,25 @@ export interface HandleUserFeedbackData {
 export async function handleUserFeedback(id: number, data: HandleUserFeedbackData) {
   const user = currentUser();
   const handled = data.status !== 'pending';
-  await db.update(userFeedbacks).set({
-    status: data.status,
-    handleRemark: data.handleRemark?.trim() || null,
-    handledBy: handled ? user.userId : null,
-    handledAt: handled ? new Date() : null,
-  }).where(eq(userFeedbacks.id, id));
-  const row = requireRow(await db.query.userFeedbacks.findFirst({
-    where: eq(userFeedbacks.id, id),
-    with: {
-      user: { columns: { nickname: true } },
-      handler: { columns: { nickname: true } },
-    },
-  }), '反馈不存在');
+  await db
+    .update(userFeedbacks)
+    .set({
+      status: data.status,
+      handleRemark: data.handleRemark?.trim() || null,
+      handledBy: handled ? user.userId : null,
+      handledAt: handled ? new Date() : null,
+    })
+    .where(eq(userFeedbacks.id, id));
+  const row = requireRow(
+    await db.query.userFeedbacks.findFirst({
+      where: eq(userFeedbacks.id, id),
+      with: {
+        user: { columns: { nickname: true } },
+        handler: { columns: { nickname: true } },
+      },
+    }),
+    '反馈不存在',
+  );
 
   // 处理结果通知提交人（自己处理自己的反馈不通知）；失败不阻断处理主流程
   if (handled && row.userId !== user.userId) {
@@ -132,6 +141,9 @@ export async function deleteUserFeedback(id: number) {
 }
 
 export async function batchDeleteUserFeedbacks(ids: number[]) {
-  const result = await db.delete(userFeedbacks).where(inArray(userFeedbacks.id, ids)).returning({ id: userFeedbacks.id });
+  const result = await db
+    .delete(userFeedbacks)
+    .where(inArray(userFeedbacks.id, ids))
+    .returning({ id: userFeedbacks.id });
   return result.length;
 }

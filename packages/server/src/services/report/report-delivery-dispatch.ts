@@ -17,7 +17,9 @@ export interface DispatchReportNotificationInput {
   isCancelRequested?: () => Promise<boolean>;
 }
 
-export function dispatchReportNotification(input: DispatchReportNotificationInput): Promise<{ status: ReportDeliveryStatus; errorMessage: string | null }> {
+export function dispatchReportNotification(
+  input: DispatchReportNotificationInput,
+): Promise<{ status: ReportDeliveryStatus; errorMessage: string | null }> {
   return dispatchNotificationChannels({
     ...input,
     inAppType: input.inAppType ?? 'warning',

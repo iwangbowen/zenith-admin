@@ -24,7 +24,12 @@ const WATCHED_ROOTS = [
 const SPLIT = process.argv.includes('--split');
 const serverRequire = createRequire(path.join(ROOT, 'package.json'));
 const canResolveFromServer = (specifier) => {
-  try { serverRequire.resolve(specifier); return true; } catch { return false; }
+  try {
+    serverRequire.resolve(specifier);
+    return true;
+  } catch {
+    return false;
+  }
 };
 
 const env = { ...process.env };
@@ -61,20 +66,34 @@ function pause(ms) {
 async function stopChildren() {
   const running = [...children];
   children.clear();
-  await Promise.all(running.map(async (child) => {
-    if (child.exitCode !== null || child.signalCode !== null) return;
-    const exited = new Promise((resolve) => child.once('exit', resolve));
-    try { child.kill(); } catch { /* 已退出 */ }
-    await Promise.race([exited, pause(4_000)]);
-    if (child.exitCode === null && child.signalCode === null) {
-      try { child.kill('SIGKILL'); } catch { /* 忽略 */ }
-      await Promise.race([exited, pause(1_000)]);
-    }
-  }));
+  await Promise.all(
+    running.map(async (child) => {
+      if (child.exitCode !== null || child.signalCode !== null) return;
+      const exited = new Promise((resolve) => child.once('exit', resolve));
+      try {
+        child.kill();
+      } catch {
+        /* 已退出 */
+      }
+      await Promise.race([exited, pause(4_000)]);
+      if (child.exitCode === null && child.signalCode === null) {
+        try {
+          child.kill('SIGKILL');
+        } catch {
+          /* 忽略 */
+        }
+        await Promise.race([exited, pause(1_000)]);
+      }
+    }),
+  );
 }
 
 function resolveRoles() {
-  if (SPLIT) return [['api', 'api'], ['worker', 'worker']];
+  if (SPLIT)
+    return [
+      ['api', 'api'],
+      ['worker', 'worker'],
+    ];
   return [['server', env.ZENITH_ROLES ?? 'all']];
 }
 
@@ -90,7 +109,8 @@ async function startChildren(outDir) {
     child.on('exit', (code, signal) => {
       children.delete(child);
       if (exiting || restarting) return;
-      if (code !== 0 && signal === null) console.error(`[dev] ${label} 进程退出（code=${code ?? 0}），等待文件变化后重启`);
+      if (code !== 0 && signal === null)
+        console.error(`[dev] ${label} 进程退出（code=${code ?? 0}），等待文件变化后重启`);
     });
     children.add(child);
   }
@@ -107,7 +127,9 @@ async function activateBuild(newDir) {
 }
 
 let firstResolve;
-const firstBuild = new Promise((resolve) => { firstResolve = resolve; });
+const firstBuild = new Promise((resolve) => {
+  firstResolve = resolve;
+});
 let firstSettled = false;
 function settleFirst(ok) {
   if (firstSettled) return;
@@ -164,7 +186,9 @@ const devBundlePlugin = {
     build.onEnd(async (result) => {
       if (result.errors.length > 0) {
         for (const error of result.errors) {
-          const loc = error.location ? `${path.relative(ROOT, error.location.file)}:${error.location.line}:${error.location.column} ` : '';
+          const loc = error.location
+            ? `${path.relative(ROOT, error.location.file)}:${error.location.line}:${error.location.column} `
+            : '';
           console.error(`[dev] bundle error: ${loc}${error.text}`);
         }
         settleFirst(false);
@@ -222,13 +246,23 @@ async function shutdown() {
   if (exiting) return;
   exiting = true;
   for (const child of children) {
-    try { child.kill(); } catch { /* 已退出 */ }
+    try {
+      child.kill();
+    } catch {
+      /* 已退出 */
+    }
   }
-  try { await ctx.dispose(); } catch { /* 忽略 */ }
+  try {
+    await ctx.dispose();
+  } catch {
+    /* 忽略 */
+  }
   await stopChildren();
   process.exit(0);
 }
 
 for (const signal of ['SIGINT', 'SIGTERM']) {
-  process.on(signal, () => { void shutdown(); });
+  process.on(signal, () => {
+    void shutdown();
+  });
 }

@@ -15,7 +15,8 @@ interface UserAvatarModalProps {
 export function UserAvatarModal({ visible, user, onClose, onUpdated }: UserAvatarModalProps) {
   // 失败提示由调用处按场景给出，请求层静默；code !== 0 由 api() 抛 ApiError
   const updateAvatarMutation = useApiMutation(userContract.update, { requestOptions: { silent: true } });
-  const updateAvatar = (avatar: string | null) => updateAvatarMutation.mutateAsync({ params: { id: user.id }, body: { avatar } });
+  const updateAvatar = (avatar: string | null) =>
+    updateAvatarMutation.mutateAsync({ params: { id: user.id }, body: { avatar } });
 
   async function handleSelect(url: string) {
     try {

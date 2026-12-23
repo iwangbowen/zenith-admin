@@ -19,7 +19,8 @@ export async function getWsTrendHistory(range: string) {
   const since = new Date(Date.now() - cfg.windowSec * 1000);
   const bucketExpr = sql<number>`floor(extract(epoch from ${wsMetricSamples.sampledAt}) / ${cfg.bucketSec})`;
   /** 桶内最后一个采样值：按采样时间倒序取数组首元素 */
-  const last = (col: AnyColumn) => sql<number>`(array_agg(${col} order by ${wsMetricSamples.sampledAt} desc))[1]::float`;
+  const last = (col: AnyColumn) =>
+    sql<number>`(array_agg(${col} order by ${wsMetricSamples.sampledAt} desc))[1]::float`;
   const total = (col: AnyColumn) => sql<number>`sum(${col})::float`;
   const rows = await db
     .select({

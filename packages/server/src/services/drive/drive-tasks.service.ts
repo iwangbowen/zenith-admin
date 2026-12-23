@@ -14,7 +14,14 @@ import {
   type DriveBatchDownloadResult,
 } from '@zenith/shared/drive';
 import { db } from '../../db';
-import { driveNodes, driveSpaces, fileStorageConfigs, managedFiles, type DriveNodeRow, type DriveSpaceRow } from '../../db/schema';
+import {
+  driveNodes,
+  driveSpaces,
+  fileStorageConfigs,
+  managedFiles,
+  type DriveNodeRow,
+  type DriveSpaceRow,
+} from '../../db/schema';
 import { currentUser, currentUserId } from '../../lib/context';
 import { readStoredFile } from '../../lib/file-storage';
 import { managedFileDeepLink } from '../../lib/managed-file-deep-link';
@@ -24,7 +31,13 @@ import { saveGeneratedManagedFile } from '../files/files.service';
 import { ensureNodeRoleOnAll, loadDriveSubjects, resolveNodeRoles } from './drive-access.service';
 import { logDriveActivity } from './drive-activity.service';
 import { scheduleNodeRenditions, isTextIndexCandidate, isThumbnailCandidate } from './drive-renditions.service';
-import { copySubtree, loadAccessibleSubtree, loadNodesByIds, purgeExpiredRecycleNodes, resolveWritableParent } from './drive-nodes.service';
+import {
+  copySubtree,
+  loadAccessibleSubtree,
+  loadNodesByIds,
+  purgeExpiredRecycleNodes,
+  resolveWritableParent,
+} from './drive-nodes.service';
 import { notifyBatchDownloadReady } from './drive-notify.service';
 import { recalcSpaceUsage } from './drive-spaces.service';
 import { getDriveSettings } from './drive-settings.service';
@@ -81,7 +94,8 @@ async function ensureDownloadable(ids: number[]): Promise<DriveNodeRow[]> {
   const rows = await loadNodesByIds(ids);
   const roleMap = await resolveNodeRoles(rows);
   for (const row of rows) {
-    if (!driveRoleAtLeast(roleMap.get(row.id)?.role, 'downloader')) throw new HTTPException(403, { message: `没有下载权限：${row.name}` });
+    if (!driveRoleAtLeast(roleMap.get(row.id)?.role, 'downloader'))
+      throw new HTTPException(403, { message: `没有下载权限：${row.name}` });
   }
   return rows;
 }
@@ -95,25 +109,31 @@ async function buildZipStream(entries: ZipEntry[], onEntry?: (index: number) => 
   const files = fileIds.length ? await db.select().from(managedFiles).where(inArray(managedFiles.id, fileIds)) : [];
   const fileMap = new Map(files.map((f) => [f.id, f]));
   const configIds = [...new Set(files.map((f) => f.storageConfigId))];
-  const configs = configIds.length ? await db.select().from(fileStorageConfigs).where(inArray(fileStorageConfigs.id, configIds)) : [];
+  const configs = configIds.length
+    ? await db.select().from(fileStorageConfigs).where(inArray(fileStorageConfigs.id, configIds))
+    : [];
   const configMap = new Map(configs.map((c) => [c.id, c]));
-  return streamZipArchive(entries.map((entry) => ({
-    name: entry.entryName,
-    open: async () => {
-      const file = fileMap.get(entry.fileId);
-      const config = file ? configMap.get(file.storageConfigId) : undefined;
-      if (!file || !config) throw new Error(`Archive source is missing: ${entry.entryName}`);
-      return toNodeReadable((await readStoredFile(file, config)).stream);
-    },
-  })), { onEntry });
+  return streamZipArchive(
+    entries.map((entry) => ({
+      name: entry.entryName,
+      open: async () => {
+        const file = fileMap.get(entry.fileId);
+        const config = file ? configMap.get(file.storageConfigId) : undefined;
+        if (!file || !config) throw new Error(`Archive source is missing: ${entry.entryName}`);
+        return toNodeReadable((await readStoredFile(file, config)).stream);
+      },
+    })),
+    { onEntry },
+  );
 }
 
 /**
  * 批量下载：小于阈值直接流式返回 zip；否则提交任务中心异步打包。
  */
-export async function batchDownloadDriveNodes(ids: number[]): Promise<
-  | { mode: 'sync'; stream: ReadableStream; filename: string }
-  | { mode: 'task'; result: DriveBatchDownloadResult }
+export async function batchDownloadDriveNodes(
+  ids: number[],
+): Promise<
+  { mode: 'sync'; stream: ReadableStream; filename: string } | { mode: 'task'; result: DriveBatchDownloadResult }
 > {
   const rows = await ensureDownloadable(ids);
   const { entries, totalBytes } = await collectZipEntries(rows);
@@ -127,7 +147,14 @@ export async function batchDownloadDriveNodes(ids: number[]): Promise<
     return { mode: 'task', result: { mode: 'task', taskId: task.id } };
   }
   for (const row of rows) {
-    await logDriveActivity({ spaceId: row.spaceId, nodeId: row.id, nodeName: row.name, nodeType: row.type, action: 'download', detail: { batch: true } });
+    await logDriveActivity({
+      spaceId: row.spaceId,
+      nodeId: row.id,
+      nodeName: row.name,
+      nodeType: row.type,
+      action: 'download',
+      detail: { batch: true },
+    });
   }
   const stream = await buildZipStream(entries);
   const filename = rows.length === 1 ? `${rows[0].name}.zip` : `drive_${Date.now()}.zip`;
@@ -152,7 +179,11 @@ export function registerDriveTaskHandlers(): void {
       const { entries, totalBytes } = await collectZipEntries(rows);
       await ctx.progress({ processed: 0, total: entries.length, note: '开始打包' });
       const stream = await buildZipStream(entries, async (done) => {
-        const { cancelRequested } = await ctx.progress({ processed: done, total: entries.length, note: `已打包 ${done}/${entries.length}` });
+        const { cancelRequested } = await ctx.progress({
+          processed: done,
+          total: entries.length,
+          note: `已打包 ${done}/${entries.length}`,
+        });
         if (cancelRequested) throw new TaskCancelledError('用户取消打包');
       });
       const user = currentUser();
@@ -176,9 +207,23 @@ export function registerDriveTaskHandlers(): void {
       // 传 /api/... 会被当成前端路由落到 404，且裸链接带不上 bearer 令牌
       const downloadUrl = `/api/files/${file.id}/content`;
       for (const row of rows) {
-        await logDriveActivity({ spaceId: row.spaceId, nodeId: row.id, nodeName: row.name, nodeType: row.type, action: 'download', detail: { batch: true, taskId: ctx.taskId } });
+        await logDriveActivity({
+          spaceId: row.spaceId,
+          nodeId: row.id,
+          nodeName: row.name,
+          nodeType: row.type,
+          action: 'download',
+          detail: { batch: true, taskId: ctx.taskId },
+        });
       }
-      await notifyBatchDownloadReady(user.userId, user.tenantId ?? null, entries.length, totalBytes, managedFileDeepLink(zipName), `drive-zip:${ctx.taskId}`);
+      await notifyBatchDownloadReady(
+        user.userId,
+        user.tenantId ?? null,
+        entries.length,
+        totalBytes,
+        managedFileDeepLink(zipName),
+        `drive-zip:${ctx.taskId}`,
+      );
       return { fileId: file.id, downloadUrl, fileCount: entries.length, bytes: file.size };
     },
   });
@@ -210,7 +255,9 @@ export function registerDriveTaskHandlers(): void {
           doneIds.add(row.id);
         }
         const { cancelRequested } = await ctx.progress({
-          processed: index + 1, total: rows.length, note: `已复制 ${copied} 个节点`,
+          processed: index + 1,
+          total: rows.length,
+          note: `已复制 ${copied} 个节点`,
           checkpoint: { doneIds: [...doneIds], copied },
         });
         if (cancelRequested) return { copied };
@@ -230,13 +277,18 @@ export function registerDriveTaskHandlers(): void {
     async run(ctx) {
       const spaceId = ctx.payload.spaceId ? Number(ctx.payload.spaceId) : null;
       const spaces: Pick<DriveSpaceRow, 'id' | 'name'>[] = spaceId
-        ? await db.select({ id: driveSpaces.id, name: driveSpaces.name }).from(driveSpaces).where(eq(driveSpaces.id, spaceId))
+        ? await db
+            .select({ id: driveSpaces.id, name: driveSpaces.name })
+            .from(driveSpaces)
+            .where(eq(driveSpaces.id, spaceId))
         : await db.select({ id: driveSpaces.id, name: driveSpaces.name }).from(driveSpaces);
       let processed = Number(ctx.checkpoint?.processed ?? 0);
       for (let i = processed; i < spaces.length; i++) {
         const used = await recalcSpaceUsage(spaces[i].id);
         processed = i + 1;
-        await ctx.reportItems([{ key: `space-${spaces[i].id}`, label: spaces[i].name, status: 'success', message: formatBytes(used) }]);
+        await ctx.reportItems([
+          { key: `space-${spaces[i].id}`, label: spaces[i].name, status: 'success', message: formatBytes(used) },
+        ]);
         const { cancelRequested } = await ctx.progress({ processed, total: spaces.length, checkpoint: { processed } });
         if (cancelRequested) return { processed };
       }
@@ -256,17 +308,31 @@ export function registerDriveTaskHandlers(): void {
     async run(ctx) {
       const settings = await getDriveSettings();
       const spaceId = ctx.payload.spaceId ? Number(ctx.payload.spaceId) : null;
-      const rows = await db.select().from(driveNodes).where(and(
-        eq(driveNodes.type, 'file'),
-        isNull(driveNodes.deletedAt),
-        spaceId ? eq(driveNodes.spaceId, spaceId) : sql`true`,
-      ));
-      const candidates = rows.filter((r) => (settings.thumbnailEnabled && isThumbnailCandidate(r)) || (settings.textIndexEnabled && isTextIndexCandidate(r)));
+      const rows = await db
+        .select()
+        .from(driveNodes)
+        .where(
+          and(
+            eq(driveNodes.type, 'file'),
+            isNull(driveNodes.deletedAt),
+            spaceId ? eq(driveNodes.spaceId, spaceId) : sql`true`,
+          ),
+        );
+      const candidates = rows.filter(
+        (r) =>
+          (settings.thumbnailEnabled && isThumbnailCandidate(r)) ||
+          (settings.textIndexEnabled && isTextIndexCandidate(r)),
+      );
       let processed = Number(ctx.checkpoint?.processed ?? 0);
       for (let i = processed; i < candidates.length; i++) {
         await scheduleNodeRenditions(candidates[i].id);
         processed = i + 1;
-        const { cancelRequested } = await ctx.progress({ processed, total: candidates.length, note: candidates[i].name, checkpoint: { processed } });
+        const { cancelRequested } = await ctx.progress({
+          processed,
+          total: candidates.length,
+          note: candidates[i].name,
+          checkpoint: { processed },
+        });
         if (cancelRequested) return { processed };
       }
       return { processed };

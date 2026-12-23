@@ -28,13 +28,26 @@ function HeaderIconButton({
         aria-label={label}
         onClick={onClick}
         style={{
-          display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-          width: 22, height: 22, border: 0, borderRadius: 'var(--semi-border-radius-small)', background: 'transparent',
-          cursor: 'pointer', flexShrink: 0, padding: 0, color,
+          display: 'inline-flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          width: 22,
+          height: 22,
+          border: 0,
+          borderRadius: 'var(--semi-border-radius-small)',
+          background: 'transparent',
+          cursor: 'pointer',
+          flexShrink: 0,
+          padding: 0,
+          color,
           transition: 'color 0.15s',
         }}
-        onMouseEnter={(e) => { e.currentTarget.style.color = hoverColor; }}
-        onMouseLeave={(e) => { e.currentTarget.style.color = color; }}
+        onMouseEnter={(e) => {
+          e.currentTarget.style.color = hoverColor;
+        }}
+        onMouseLeave={(e) => {
+          e.currentTarget.style.color = color;
+        }}
       >
         {children}
       </button>
@@ -93,8 +106,14 @@ export function HeaderBreadcrumb({
           const isHome = crumb.path === '/';
           const handleCrumbClick = (_item: unknown, e: React.MouseEvent) => {
             e.preventDefault();
-            if (isHome) { navigateHome(); return; }
-            if (crumb.path) { navigate(crumb.path); return; }
+            if (isHome) {
+              navigateHome();
+              return;
+            }
+            if (crumb.path) {
+              navigate(crumb.path);
+              return;
+            }
             if (crumb.menuChildren) {
               const leaf = findFirstLeafPath(crumb.menuChildren);
               if (leaf) navigate(leaf);
@@ -102,14 +121,17 @@ export function HeaderBreadcrumb({
           };
           const crumbInner = (
             <Space spacing={4}>
-              {breadcrumbIcon && crumb.icon && <span style={{ display: 'flex', alignItems: 'center' }}>{renderLucideIcon(crumb.icon, 13)}</span>}
+              {breadcrumbIcon && crumb.icon && (
+                <span style={{ display: 'flex', alignItems: 'center' }}>{renderLucideIcon(crumb.icon, 13)}</span>
+              )}
               {isHome ? '首页' : crumb.title}
             </Space>
           );
-          const hasSubMenu = (breadcrumbSubMenu ?? false)
-            && !isLast
-            && !isHome
-            && (crumb.menuChildren?.filter(c => c.visible && c.status === 'enabled').length ?? 0) > 0;
+          const hasSubMenu =
+            (breadcrumbSubMenu ?? false) &&
+            !isLast &&
+            !isHome &&
+            (crumb.menuChildren?.filter((c) => c.visible && c.status === 'enabled').length ?? 0) > 0;
           const breadcrumbItem = (
             <Breadcrumb.Item
               key={crumb.title}
@@ -121,7 +143,7 @@ export function HeaderBreadcrumb({
             </Breadcrumb.Item>
           );
           if (hasSubMenu) {
-            const subItems = crumb.menuChildren!.filter(c => c.visible && c.status === 'enabled');
+            const subItems = crumb.menuChildren!.filter((c) => c.visible && c.status === 'enabled');
             return (
               <BreadcrumbMenuPopover
                 key={`${crumb.title}:${pathname}`}

@@ -2,19 +2,40 @@ import * as z from 'zod';
 import { httpUrl, partialForUpdate } from '../core/validation';
 import { initChunkUploadSchema } from '../platform/validation';
 import {
-  IOT_ACCESS_MODES, IOT_ALARM_LEVELS, IOT_ALARM_RULE_TYPES, IOT_AUTOMATION_ACTION_MAX,
-  IOT_AUTOMATION_ACTION_TYPES, IOT_AUTOMATION_DEFAULT_COOLDOWN_SECONDS, IOT_AUTOMATION_TARGETS,
-  IOT_AUTOMATION_TRIGGERS, IOT_BATCH_DEVICE_MAX,
-  IOT_COMPARE_OPS, IOT_EVENT_BATCH_MAX, IOT_EVENT_LEVELS, IOT_FIRMWARE_VERSION_PATTERN,
-  IOT_FORWARD_SOURCES, IOT_GATEWAY_BATCH_MAX, IOT_LOG_BATCH_MAX, IOT_LOG_LEVELS, IOT_NODE_TYPES,
-  IOT_OTA_DEFAULT_TIMEOUT_MINUTES, IOT_OTA_PROGRESS_STATUSES, IOT_PROPERTY_TYPES,
-  IOT_SCHEDULE_ACTIONS, IOT_SCHEDULE_TYPES,
-  IOT_TELEMETRY_BATCH_MAX, IOT_VALIDATION_MODES, IOT_WHITELIST_BATCH_MAX,
+  IOT_ACCESS_MODES,
+  IOT_ALARM_LEVELS,
+  IOT_ALARM_RULE_TYPES,
+  IOT_AUTOMATION_ACTION_MAX,
+  IOT_AUTOMATION_ACTION_TYPES,
+  IOT_AUTOMATION_DEFAULT_COOLDOWN_SECONDS,
+  IOT_AUTOMATION_TARGETS,
+  IOT_AUTOMATION_TRIGGERS,
+  IOT_BATCH_DEVICE_MAX,
+  IOT_COMPARE_OPS,
+  IOT_EVENT_BATCH_MAX,
+  IOT_EVENT_LEVELS,
+  IOT_FIRMWARE_VERSION_PATTERN,
+  IOT_FORWARD_SOURCES,
+  IOT_GATEWAY_BATCH_MAX,
+  IOT_LOG_BATCH_MAX,
+  IOT_LOG_LEVELS,
+  IOT_NODE_TYPES,
+  IOT_OTA_DEFAULT_TIMEOUT_MINUTES,
+  IOT_OTA_PROGRESS_STATUSES,
+  IOT_PROPERTY_TYPES,
+  IOT_SCHEDULE_ACTIONS,
+  IOT_SCHEDULE_TYPES,
+  IOT_TELEMETRY_BATCH_MAX,
+  IOT_VALIDATION_MODES,
+  IOT_WHITELIST_BATCH_MAX,
 } from './constants';
 import { entityStatusSchema } from '../core/api-schemas';
 
 /** 物模型标识符：字母开头，字母/数字/下划线 */
-const identifierSchema = z.string().min(1, '标识符不能为空').max(64)
+const identifierSchema = z
+  .string()
+  .min(1, '标识符不能为空')
+  .max(64)
   .regex(/^[a-zA-Z][a-zA-Z0-9_]*$/, '标识符需以字母开头，仅支持字母、数字、下划线');
 
 // ─── 产品 ─────────────────────────────────────────────────────────────────────
@@ -49,25 +70,27 @@ export const iotParamDefSchema = z.object({
 export type IotParamDef = z.infer<typeof iotParamDefSchema>;
 
 // ─── 物模型：属性 ─────────────────────────────────────────────────────────────
-export const createIotPropertySchema = z.object({
-  identifier: identifierSchema,
-  name: z.string().min(1, '属性名称不能为空').max(64),
-  dataType: z.enum(IOT_PROPERTY_TYPES),
-  accessMode: z.enum(IOT_ACCESS_MODES).default('r'),
-  ...iotValueSpecFields,
-  featured: z.boolean().default(false),
-  /** 遥测异常检测（仅数值型属性生效） */
-  anomalyEnabled: z.boolean().default(false),
-  sort: z.number().int().min(0).max(9999).default(0),
-  description: z.string().max(256).nullable().optional(),
-}).superRefine((val, ctx) => {
-  if (val.dataType === 'enum' && (!val.enumOptions || Object.keys(val.enumOptions).length === 0)) {
-    ctx.addIssue({ code: 'custom', path: ['enumOptions'], message: '枚举类型必须提供取值映射' });
-  }
-  if (val.minValue != null && val.maxValue != null && val.minValue > val.maxValue) {
-    ctx.addIssue({ code: 'custom', path: ['maxValue'], message: '量程上限不能小于下限' });
-  }
-});
+export const createIotPropertySchema = z
+  .object({
+    identifier: identifierSchema,
+    name: z.string().min(1, '属性名称不能为空').max(64),
+    dataType: z.enum(IOT_PROPERTY_TYPES),
+    accessMode: z.enum(IOT_ACCESS_MODES).default('r'),
+    ...iotValueSpecFields,
+    featured: z.boolean().default(false),
+    /** 遥测异常检测（仅数值型属性生效） */
+    anomalyEnabled: z.boolean().default(false),
+    sort: z.number().int().min(0).max(9999).default(0),
+    description: z.string().max(256).nullable().optional(),
+  })
+  .superRefine((val, ctx) => {
+    if (val.dataType === 'enum' && (!val.enumOptions || Object.keys(val.enumOptions).length === 0)) {
+      ctx.addIssue({ code: 'custom', path: ['enumOptions'], message: '枚举类型必须提供取值映射' });
+    }
+    if (val.minValue != null && val.maxValue != null && val.minValue > val.maxValue) {
+      ctx.addIssue({ code: 'custom', path: ['maxValue'], message: '量程上限不能小于下限' });
+    }
+  });
 
 /** 标识符一经声明不可变更（遥测/影子键随之漂移） */
 export const updateIotPropertySchema = z.object({
@@ -117,7 +140,12 @@ const iotDeviceBaseSchema = z.object({
   productId: z.number().int().positive(),
   name: z.string().min(1, '设备名称不能为空').max(128),
   /** 留空自动生成；仅字母数字与连字符 */
-  sn: z.string().min(4).max(64).regex(/^[0-9A-Za-z-]+$/, 'SN 仅支持字母、数字、连字符').optional(),
+  sn: z
+    .string()
+    .min(4)
+    .max(64)
+    .regex(/^[0-9A-Za-z-]+$/, 'SN 仅支持字母、数字、连字符')
+    .optional(),
   /** 设备形态：sub 必须指定 gatewayId */
   nodeType: z.enum(IOT_NODE_TYPES).default('direct'),
   gatewayId: z.number().int().positive().nullable().optional(),
@@ -131,7 +159,10 @@ const iotDeviceBaseSchema = z.object({
 });
 
 /** 形态/位置一致性（拓扑归属的存在性与防环由服务端校验） */
-function refineIotDevice(v: { nodeType?: string; gatewayId?: number | null; latitude?: number | null; longitude?: number | null }, ctx: z.RefinementCtx) {
+function refineIotDevice(
+  v: { nodeType?: string; gatewayId?: number | null; latitude?: number | null; longitude?: number | null },
+  ctx: z.RefinementCtx,
+) {
   if (v.nodeType === 'sub' && !v.gatewayId) {
     ctx.addIssue({ code: 'custom', path: ['gatewayId'], message: '子设备必须指定所属网关' });
   }
@@ -146,7 +177,9 @@ function refineIotDevice(v: { nodeType?: string; gatewayId?: number | null; lati
 export const createIotDeviceSchema = iotDeviceBaseSchema.superRefine(refineIotDevice);
 
 /** SN 一经接入不可变更 */
-export const updateIotDeviceSchema = partialForUpdate(iotDeviceBaseSchema.omit({ sn: true })).superRefine(refineIotDevice);
+export const updateIotDeviceSchema = partialForUpdate(iotDeviceBaseSchema.omit({ sn: true })).superRefine(
+  refineIotDevice,
+);
 
 // ─── 指令与期望属性 ───────────────────────────────────────────────────────────
 export const sendIotCommandSchema = z.object({
@@ -160,66 +193,75 @@ const metricValueSchema = z.union([z.number(), z.string().max(256), z.boolean()]
 
 /** 设置期望属性（仅 rw 属性，服务端按物模型校验） */
 export const setIotDesiredSchema = z.object({
-  desired: z.record(z.string().min(1).max(64), metricValueSchema)
+  desired: z
+    .record(z.string().min(1).max(64), metricValueSchema)
     .refine((v) => Object.keys(v).length > 0, '至少设置一个期望属性'),
 });
 
 // ─── 批量操作 ─────────────────────────────────────────────────────────────────
-export const iotBatchCommandSchema = z.object({
-  /** 与 groupId 至少提供其一；同时提供时取并集 */
-  deviceIds: z.array(z.number().int().positive()).max(IOT_BATCH_DEVICE_MAX).optional(),
-  groupId: z.number().int().positive().optional(),
-  service: identifierSchema,
-  params: z.record(z.string(), z.unknown()).nullable().optional(),
-  ttlSeconds: z.number().int().min(10).max(86400).optional(),
-}).refine((v) => (v.deviceIds?.length ?? 0) > 0 || v.groupId !== undefined, {
-  message: '请选择目标设备或设备分组',
-  path: ['deviceIds'],
-});
+export const iotBatchCommandSchema = z
+  .object({
+    /** 与 groupId 至少提供其一；同时提供时取并集 */
+    deviceIds: z.array(z.number().int().positive()).max(IOT_BATCH_DEVICE_MAX).optional(),
+    groupId: z.number().int().positive().optional(),
+    service: identifierSchema,
+    params: z.record(z.string(), z.unknown()).nullable().optional(),
+    ttlSeconds: z.number().int().min(10).max(86400).optional(),
+  })
+  .refine((v) => (v.deviceIds?.length ?? 0) > 0 || v.groupId !== undefined, {
+    message: '请选择目标设备或设备分组',
+    path: ['deviceIds'],
+  });
 
-export const iotBatchDesiredSchema = z.object({
-  deviceIds: z.array(z.number().int().positive()).max(IOT_BATCH_DEVICE_MAX).optional(),
-  groupId: z.number().int().positive().optional(),
-  desired: z.record(z.string().min(1).max(64), metricValueSchema)
-    .refine((v) => Object.keys(v).length > 0, '至少设置一个期望属性'),
-}).refine((v) => (v.deviceIds?.length ?? 0) > 0 || v.groupId !== undefined, {
-  message: '请选择目标设备或设备分组',
-  path: ['deviceIds'],
-});
+export const iotBatchDesiredSchema = z
+  .object({
+    deviceIds: z.array(z.number().int().positive()).max(IOT_BATCH_DEVICE_MAX).optional(),
+    groupId: z.number().int().positive().optional(),
+    desired: z
+      .record(z.string().min(1).max(64), metricValueSchema)
+      .refine((v) => Object.keys(v).length > 0, '至少设置一个期望属性'),
+  })
+  .refine((v) => (v.deviceIds?.length ?? 0) > 0 || v.groupId !== undefined, {
+    message: '请选择目标设备或设备分组',
+    path: ['deviceIds'],
+  });
 
 // ─── 告警规则 ─────────────────────────────────────────────────────────────────
-export const createIotAlarmRuleSchema = z.object({
-  name: z.string().min(1, '规则名称不能为空').max(128),
-  productId: z.number().int().positive(),
-  deviceId: z.number().int().positive().nullable().optional(),
-  ruleType: z.enum(IOT_ALARM_RULE_TYPES),
-  propertyIdentifier: identifierSchema.nullable().optional(),
-  operator: z.enum(IOT_COMPARE_OPS).nullable().optional(),
-  threshold: z.number().nullable().optional(),
-  consecutiveCount: z.number().int().min(1).max(60).default(1),
-  offlineMinutes: z.number().int().min(1).max(10080).nullable().optional(),
-  eventIdentifier: identifierSchema.nullable().optional(),
-  level: z.enum(IOT_ALARM_LEVELS).default('warning'),
-  notifyUserIds: z.array(z.number().int().positive()).max(50).default([]),
-  escalateAfterMinutes: z.number().int().min(1).max(1440).nullable().optional(),
-  escalateUserIds: z.array(z.number().int().positive()).max(50).default([]),
-  status: entityStatusSchema.default('enabled'),
-}).superRefine((val, ctx) => {
-  if (val.ruleType === 'threshold') {
-    if (!val.propertyIdentifier) ctx.addIssue({ code: 'custom', path: ['propertyIdentifier'], message: '阈值规则必须指定监控属性' });
-    if (!val.operator) ctx.addIssue({ code: 'custom', path: ['operator'], message: '阈值规则必须指定比较符' });
-    if (val.threshold == null) ctx.addIssue({ code: 'custom', path: ['threshold'], message: '阈值规则必须指定阈值' });
-  }
-  if (val.ruleType === 'offline' && val.offlineMinutes == null) {
-    ctx.addIssue({ code: 'custom', path: ['offlineMinutes'], message: '离线规则必须指定离线时长（分钟）' });
-  }
-  if (val.ruleType === 'event' && !val.eventIdentifier) {
-    ctx.addIssue({ code: 'custom', path: ['eventIdentifier'], message: '事件规则必须指定触发事件' });
-  }
-  if (val.escalateAfterMinutes != null && val.escalateUserIds.length === 0) {
-    ctx.addIssue({ code: 'custom', path: ['escalateUserIds'], message: '配置升级时长后需指定升级接收人' });
-  }
-});
+export const createIotAlarmRuleSchema = z
+  .object({
+    name: z.string().min(1, '规则名称不能为空').max(128),
+    productId: z.number().int().positive(),
+    deviceId: z.number().int().positive().nullable().optional(),
+    ruleType: z.enum(IOT_ALARM_RULE_TYPES),
+    propertyIdentifier: identifierSchema.nullable().optional(),
+    operator: z.enum(IOT_COMPARE_OPS).nullable().optional(),
+    threshold: z.number().nullable().optional(),
+    consecutiveCount: z.number().int().min(1).max(60).default(1),
+    offlineMinutes: z.number().int().min(1).max(10080).nullable().optional(),
+    eventIdentifier: identifierSchema.nullable().optional(),
+    level: z.enum(IOT_ALARM_LEVELS).default('warning'),
+    notifyUserIds: z.array(z.number().int().positive()).max(50).default([]),
+    escalateAfterMinutes: z.number().int().min(1).max(1440).nullable().optional(),
+    escalateUserIds: z.array(z.number().int().positive()).max(50).default([]),
+    status: entityStatusSchema.default('enabled'),
+  })
+  .superRefine((val, ctx) => {
+    if (val.ruleType === 'threshold') {
+      if (!val.propertyIdentifier)
+        ctx.addIssue({ code: 'custom', path: ['propertyIdentifier'], message: '阈值规则必须指定监控属性' });
+      if (!val.operator) ctx.addIssue({ code: 'custom', path: ['operator'], message: '阈值规则必须指定比较符' });
+      if (val.threshold == null) ctx.addIssue({ code: 'custom', path: ['threshold'], message: '阈值规则必须指定阈值' });
+    }
+    if (val.ruleType === 'offline' && val.offlineMinutes == null) {
+      ctx.addIssue({ code: 'custom', path: ['offlineMinutes'], message: '离线规则必须指定离线时长（分钟）' });
+    }
+    if (val.ruleType === 'event' && !val.eventIdentifier) {
+      ctx.addIssue({ code: 'custom', path: ['eventIdentifier'], message: '事件规则必须指定触发事件' });
+    }
+    if (val.escalateAfterMinutes != null && val.escalateUserIds.length === 0) {
+      ctx.addIssue({ code: 'custom', path: ['escalateUserIds'], message: '配置升级时长后需指定升级接收人' });
+    }
+  });
 
 export const updateIotAlarmRuleSchema = z.object({
   name: z.string().min(1).max(128).optional(),
@@ -323,12 +365,18 @@ export type IotCommandAckInput = z.infer<typeof iotCommandAckSchema>;
 // ─── 三期：固件与 OTA ─────────────────────────────────────────────────────────
 export const createIotFirmwareSchema = z.object({
   productId: z.number().int().positive(),
-  version: z.string().min(1, '版本号不能为空').max(32)
+  version: z
+    .string()
+    .min(1, '版本号不能为空')
+    .max(32)
     .regex(IOT_FIRMWARE_VERSION_PATTERN, '版本号需为语义化格式，如 1.2.3 或 1.2.3-beta.1'),
   fileId: z.string().min(1, '请上传固件文件'),
   fileName: z.string().min(1).max(255),
   size: z.number().int().min(0),
-  sha256: z.string().length(64, 'SHA256 需为 64 位十六进制').regex(/^[0-9a-f]+$/i, 'SHA256 需为十六进制'),
+  sha256: z
+    .string()
+    .length(64, 'SHA256 需为 64 位十六进制')
+    .regex(/^[0-9a-f]+$/i, 'SHA256 需为十六进制'),
   releaseNotes: z.string().max(4000).nullable().optional(),
   status: entityStatusSchema.default('enabled'),
 });
@@ -355,21 +403,23 @@ export const initIotFirmwareUploadSchema = initChunkUploadSchema.extend({
 
 export type InitIotFirmwareUploadInput = z.infer<typeof initIotFirmwareUploadSchema>;
 
-export const createIotOtaTaskSchema = z.object({
-  firmwareId: z.number().int().positive(),
-  /** 三选一：显式设备 / 分组 / 产品下全部启用设备 */
-  deviceIds: z.array(z.number().int().positive()).max(IOT_BATCH_DEVICE_MAX).optional(),
-  groupId: z.number().int().positive().optional(),
-  allDevices: z.boolean().optional(),
-  timeoutMinutes: z.number().int().min(5).max(1440).default(IOT_OTA_DEFAULT_TIMEOUT_MINUTES),
-  /** 灰度批次大小（不填 = 全量一批推送） */
-  batchSize: z.number().int().min(1).max(10000).nullable().optional(),
-  /** 失败率熔断阈值（百分比；当前批失败占比达到即自动暂停，不填 = 不熔断） */
-  failureThreshold: z.number().int().min(1).max(100).nullable().optional(),
-}).refine((v) => (v.deviceIds?.length ?? 0) > 0 || v.groupId !== undefined || v.allDevices === true, {
-  message: '请选择目标设备、分组或全部设备',
-  path: ['deviceIds'],
-});
+export const createIotOtaTaskSchema = z
+  .object({
+    firmwareId: z.number().int().positive(),
+    /** 三选一：显式设备 / 分组 / 产品下全部启用设备 */
+    deviceIds: z.array(z.number().int().positive()).max(IOT_BATCH_DEVICE_MAX).optional(),
+    groupId: z.number().int().positive().optional(),
+    allDevices: z.boolean().optional(),
+    timeoutMinutes: z.number().int().min(5).max(1440).default(IOT_OTA_DEFAULT_TIMEOUT_MINUTES),
+    /** 灰度批次大小（不填 = 全量一批推送） */
+    batchSize: z.number().int().min(1).max(10000).nullable().optional(),
+    /** 失败率熔断阈值（百分比；当前批失败占比达到即自动暂停，不填 = 不熔断） */
+    failureThreshold: z.number().int().min(1).max(100).nullable().optional(),
+  })
+  .refine((v) => (v.deviceIds?.length ?? 0) > 0 || v.groupId !== undefined || v.allDevices === true, {
+    message: '请选择目标设备、分组或全部设备',
+    path: ['deviceIds'],
+  });
 
 /** 设备侧 OTA 进度回报（ingest / WS 帧共用） */
 export const iotOtaProgressSchema = z.object({
@@ -388,61 +438,66 @@ export type CreateIotOtaTaskInput = z.infer<typeof createIotOtaTaskSchema>;
 export type IotOtaProgressInput = z.infer<typeof iotOtaProgressSchema>;
 
 // ─── 四期：场景联动 ───────────────────────────────────────────────────────────
-const automationActionSchema = z.object({
-  type: z.enum(IOT_AUTOMATION_ACTION_TYPES),
-  target: z.enum(IOT_AUTOMATION_TARGETS).optional(),
-  targetDeviceId: z.number().int().positive().nullable().optional(),
-  targetGroupId: z.number().int().positive().nullable().optional(),
-  service: identifierSchema.nullable().optional(),
-  params: z.record(z.string(), z.unknown()).nullable().optional(),
-  desired: z.record(z.string().min(1).max(64), metricValueSchema).nullable().optional(),
-  userIds: z.array(z.number().int().positive()).max(50).nullable().optional(),
-  workflowDefinitionId: z.number().int().positive().nullable().optional(),
-  formData: z.record(z.string(), z.unknown()).nullable().optional(),
-}).superRefine((a, ctx) => {
-  if ((a.type === 'command' || a.type === 'desired') && (a.target === 'device') && !a.targetDeviceId) {
-    ctx.addIssue({ code: 'custom', path: ['targetDeviceId'], message: '指定设备目标必须选择设备' });
-  }
-  if ((a.type === 'command' || a.type === 'desired') && (a.target === 'group') && !a.targetGroupId) {
-    ctx.addIssue({ code: 'custom', path: ['targetGroupId'], message: '指定分组目标必须选择分组' });
-  }
-  if (a.type === 'command' && !a.service) {
-    ctx.addIssue({ code: 'custom', path: ['service'], message: '指令动作必须指定服务' });
-  }
-  if (a.type === 'desired' && (!a.desired || Object.keys(a.desired).length === 0)) {
-    ctx.addIssue({ code: 'custom', path: ['desired'], message: '期望属性动作至少设置一个属性' });
-  }
-  if (a.type === 'notify' && (!a.userIds || a.userIds.length === 0)) {
-    ctx.addIssue({ code: 'custom', path: ['userIds'], message: '通知动作至少选择一个接收人' });
-  }
-  if (a.type === 'workflow' && !a.workflowDefinitionId) {
-    ctx.addIssue({ code: 'custom', path: ['workflowDefinitionId'], message: '工作流动作必须指定流程定义' });
-  }
-});
+const automationActionSchema = z
+  .object({
+    type: z.enum(IOT_AUTOMATION_ACTION_TYPES),
+    target: z.enum(IOT_AUTOMATION_TARGETS).optional(),
+    targetDeviceId: z.number().int().positive().nullable().optional(),
+    targetGroupId: z.number().int().positive().nullable().optional(),
+    service: identifierSchema.nullable().optional(),
+    params: z.record(z.string(), z.unknown()).nullable().optional(),
+    desired: z.record(z.string().min(1).max(64), metricValueSchema).nullable().optional(),
+    userIds: z.array(z.number().int().positive()).max(50).nullable().optional(),
+    workflowDefinitionId: z.number().int().positive().nullable().optional(),
+    formData: z.record(z.string(), z.unknown()).nullable().optional(),
+  })
+  .superRefine((a, ctx) => {
+    if ((a.type === 'command' || a.type === 'desired') && a.target === 'device' && !a.targetDeviceId) {
+      ctx.addIssue({ code: 'custom', path: ['targetDeviceId'], message: '指定设备目标必须选择设备' });
+    }
+    if ((a.type === 'command' || a.type === 'desired') && a.target === 'group' && !a.targetGroupId) {
+      ctx.addIssue({ code: 'custom', path: ['targetGroupId'], message: '指定分组目标必须选择分组' });
+    }
+    if (a.type === 'command' && !a.service) {
+      ctx.addIssue({ code: 'custom', path: ['service'], message: '指令动作必须指定服务' });
+    }
+    if (a.type === 'desired' && (!a.desired || Object.keys(a.desired).length === 0)) {
+      ctx.addIssue({ code: 'custom', path: ['desired'], message: '期望属性动作至少设置一个属性' });
+    }
+    if (a.type === 'notify' && (!a.userIds || a.userIds.length === 0)) {
+      ctx.addIssue({ code: 'custom', path: ['userIds'], message: '通知动作至少选择一个接收人' });
+    }
+    if (a.type === 'workflow' && !a.workflowDefinitionId) {
+      ctx.addIssue({ code: 'custom', path: ['workflowDefinitionId'], message: '工作流动作必须指定流程定义' });
+    }
+  });
 
-export const createIotAutomationSchema = z.object({
-  name: z.string().min(1, '联动名称不能为空').max(128),
-  productId: z.number().int().positive(),
-  deviceId: z.number().int().positive().nullable().optional(),
-  triggerType: z.enum(IOT_AUTOMATION_TRIGGERS),
-  propertyIdentifier: identifierSchema.nullable().optional(),
-  operator: z.enum(IOT_COMPARE_OPS).nullable().optional(),
-  threshold: z.number().nullable().optional(),
-  eventIdentifier: identifierSchema.nullable().optional(),
-  decisionRuleKey: z.string().max(64).nullable().optional(),
-  cooldownSeconds: z.number().int().min(0).max(86400).default(IOT_AUTOMATION_DEFAULT_COOLDOWN_SECONDS),
-  actions: z.array(automationActionSchema).min(1, '至少配置一个动作').max(IOT_AUTOMATION_ACTION_MAX),
-  status: entityStatusSchema.default('enabled'),
-}).superRefine((val, ctx) => {
-  if (val.triggerType === 'property') {
-    if (!val.propertyIdentifier) ctx.addIssue({ code: 'custom', path: ['propertyIdentifier'], message: '属性触发必须指定属性' });
-    if (!val.operator) ctx.addIssue({ code: 'custom', path: ['operator'], message: '属性触发必须指定比较符' });
-    if (val.threshold == null) ctx.addIssue({ code: 'custom', path: ['threshold'], message: '属性触发必须指定阈值' });
-  }
-  if (val.triggerType === 'event' && !val.eventIdentifier) {
-    ctx.addIssue({ code: 'custom', path: ['eventIdentifier'], message: '事件触发必须指定物模型事件' });
-  }
-});
+export const createIotAutomationSchema = z
+  .object({
+    name: z.string().min(1, '联动名称不能为空').max(128),
+    productId: z.number().int().positive(),
+    deviceId: z.number().int().positive().nullable().optional(),
+    triggerType: z.enum(IOT_AUTOMATION_TRIGGERS),
+    propertyIdentifier: identifierSchema.nullable().optional(),
+    operator: z.enum(IOT_COMPARE_OPS).nullable().optional(),
+    threshold: z.number().nullable().optional(),
+    eventIdentifier: identifierSchema.nullable().optional(),
+    decisionRuleKey: z.string().max(64).nullable().optional(),
+    cooldownSeconds: z.number().int().min(0).max(86400).default(IOT_AUTOMATION_DEFAULT_COOLDOWN_SECONDS),
+    actions: z.array(automationActionSchema).min(1, '至少配置一个动作').max(IOT_AUTOMATION_ACTION_MAX),
+    status: entityStatusSchema.default('enabled'),
+  })
+  .superRefine((val, ctx) => {
+    if (val.triggerType === 'property') {
+      if (!val.propertyIdentifier)
+        ctx.addIssue({ code: 'custom', path: ['propertyIdentifier'], message: '属性触发必须指定属性' });
+      if (!val.operator) ctx.addIssue({ code: 'custom', path: ['operator'], message: '属性触发必须指定比较符' });
+      if (val.threshold == null) ctx.addIssue({ code: 'custom', path: ['threshold'], message: '属性触发必须指定阈值' });
+    }
+    if (val.triggerType === 'event' && !val.eventIdentifier) {
+      ctx.addIssue({ code: 'custom', path: ['eventIdentifier'], message: '事件触发必须指定物模型事件' });
+    }
+  });
 
 /** 触发类型与所属产品创建后不可变更 */
 export const updateIotAutomationSchema = z.object({
@@ -465,11 +520,16 @@ export type UpdateIotAutomationInput = z.infer<typeof updateIotAutomationSchema>
 // ─── 五期：网关代理接入 ───────────────────────────────────────────────────────
 /** 网关批量代理子设备遥测（网关身份鉴权，子设备免密） */
 export const iotGatewayBatchSchema = z.object({
-  items: z.array(z.object({
-    subSn: z.string().min(4).max(64),
-    metrics: z.record(z.string().min(1).max(64), z.union([z.number(), z.string().max(256), z.boolean()])),
-    reportedAt: z.string().max(32).optional(),
-  })).min(1).max(IOT_GATEWAY_BATCH_MAX),
+  items: z
+    .array(
+      z.object({
+        subSn: z.string().min(4).max(64),
+        metrics: z.record(z.string().min(1).max(64), z.union([z.number(), z.string().max(256), z.boolean()])),
+        reportedAt: z.string().max(32).optional(),
+      }),
+    )
+    .min(1)
+    .max(IOT_GATEWAY_BATCH_MAX),
 });
 
 export type IotGatewayBatchInput = z.infer<typeof iotGatewayBatchSchema>;
@@ -486,12 +546,17 @@ export type IotGatewayEventInput = z.infer<typeof iotGatewayEventSchema>;
 
 // ─── 五期：设备日志上报 ───────────────────────────────────────────────────────
 export const iotLogIngestSchema = z.object({
-  items: z.array(z.object({
-    level: z.enum(IOT_LOG_LEVELS).default('info'),
-    tag: z.string().max(64).optional(),
-    content: z.string().min(1).max(1024),
-    reportedAt: z.string().max(32).optional(),
-  })).min(1).max(IOT_LOG_BATCH_MAX),
+  items: z
+    .array(
+      z.object({
+        level: z.enum(IOT_LOG_LEVELS).default('info'),
+        tag: z.string().max(64).optional(),
+        content: z.string().min(1).max(1024),
+        reportedAt: z.string().max(32).optional(),
+      }),
+    )
+    .min(1)
+    .max(IOT_LOG_BATCH_MAX),
 });
 
 export type IotLogIngestInput = z.infer<typeof iotLogIngestSchema>;
@@ -524,23 +589,25 @@ export const resolveIotAlarmSchema = z.object({
 
 export type ResolveIotAlarmInput = z.infer<typeof resolveIotAlarmSchema>;
 
-export const createIotMaintenanceWindowSchema = z.object({
-  name: z.string().min(1, '窗口名称不能为空').max(128),
-  productId: z.number().int().positive().nullable().optional(),
-  groupId: z.number().int().positive().nullable().optional(),
-  deviceId: z.number().int().positive().nullable().optional(),
-  /** YYYY-MM-DD HH:mm:ss */
-  startAt: z.string().min(1, '开始时间不能为空').max(32),
-  endAt: z.string().min(1, '结束时间不能为空').max(32),
-  reason: z.string().max(256).nullable().optional(),
-}).superRefine((v, ctx) => {
-  if (!v.productId && !v.groupId && !v.deviceId) {
-    ctx.addIssue({ code: 'custom', path: ['productId'], message: '至少指定产品、分组或设备之一' });
-  }
-  if (v.startAt && v.endAt && v.startAt >= v.endAt) {
-    ctx.addIssue({ code: 'custom', path: ['endAt'], message: '结束时间需晚于开始时间' });
-  }
-});
+export const createIotMaintenanceWindowSchema = z
+  .object({
+    name: z.string().min(1, '窗口名称不能为空').max(128),
+    productId: z.number().int().positive().nullable().optional(),
+    groupId: z.number().int().positive().nullable().optional(),
+    deviceId: z.number().int().positive().nullable().optional(),
+    /** YYYY-MM-DD HH:mm:ss */
+    startAt: z.string().min(1, '开始时间不能为空').max(32),
+    endAt: z.string().min(1, '结束时间不能为空').max(32),
+    reason: z.string().max(256).nullable().optional(),
+  })
+  .superRefine((v, ctx) => {
+    if (!v.productId && !v.groupId && !v.deviceId) {
+      ctx.addIssue({ code: 'custom', path: ['productId'], message: '至少指定产品、分组或设备之一' });
+    }
+    if (v.startAt && v.endAt && v.startAt >= v.endAt) {
+      ctx.addIssue({ code: 'custom', path: ['endAt'], message: '结束时间需晚于开始时间' });
+    }
+  });
 
 export type CreateIotMaintenanceWindowInput = z.infer<typeof createIotMaintenanceWindowSchema>;
 
@@ -559,14 +626,24 @@ const iotScheduleBaseSchema = z.object({
   actionType: z.enum(IOT_SCHEDULE_ACTIONS),
   service: z.string().max(64).nullable().optional(),
   params: z.record(z.string(), z.unknown()).nullable().optional(),
-  desired: z.record(z.string().min(1).max(64), z.union([z.number(), z.string().max(256), z.boolean()])).nullable().optional(),
+  desired: z
+    .record(z.string().min(1).max(64), z.union([z.number(), z.string().max(256), z.boolean()]))
+    .nullable()
+    .optional(),
   status: entityStatusSchema.default('enabled'),
 });
 
-function refineIotSchedule(v: {
-  scheduleType?: string; cronExpression?: string | null; runAt?: string | null;
-  actionType?: string; service?: string | null; desired?: Record<string, unknown> | null;
-}, ctx: z.RefinementCtx) {
+function refineIotSchedule(
+  v: {
+    scheduleType?: string;
+    cronExpression?: string | null;
+    runAt?: string | null;
+    actionType?: string;
+    service?: string | null;
+    desired?: Record<string, unknown> | null;
+  },
+  ctx: z.RefinementCtx,
+) {
   if (v.scheduleType === 'cron') {
     const parts = v.cronExpression?.trim().split(/\s+/) ?? [];
     if (parts.length !== 5 || !parts.every((p) => cronFieldPattern.test(p))) {
@@ -599,8 +676,16 @@ export type UpdateIotScheduleInput = z.infer<typeof updateIotScheduleSchema>;
 export const createIotWhitelistSchema = z.object({
   productId: z.number().int().positive(),
   /** 批量 SN（每行一个由前端拆分） */
-  sns: z.array(z.string().min(4).max(64).regex(/^[0-9A-Za-z-]+$/, 'SN 仅支持字母、数字、连字符'))
-    .min(1, '至少一个 SN').max(IOT_WHITELIST_BATCH_MAX),
+  sns: z
+    .array(
+      z
+        .string()
+        .min(4)
+        .max(64)
+        .regex(/^[0-9A-Za-z-]+$/, 'SN 仅支持字母、数字、连字符'),
+    )
+    .min(1, '至少一个 SN')
+    .max(IOT_WHITELIST_BATCH_MAX),
   remark: z.string().max(256).nullable().optional(),
 });
 

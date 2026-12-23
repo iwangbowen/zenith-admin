@@ -1,5 +1,11 @@
 import { normalizeIdentifier } from './report-dataset-shared';
-import type { ReportComputedField, ReportDataResult, ReportField, ReportFieldType, ReportResultField } from '@zenith/shared/report';
+import type {
+  ReportComputedField,
+  ReportDataResult,
+  ReportField,
+  ReportFieldType,
+  ReportResultField,
+} from '@zenith/shared/report';
 
 function inferFieldType(value: unknown): ReportFieldType {
   if (typeof value === 'number') return 'number';
@@ -46,15 +52,18 @@ export function withFieldMetadata(
   // 已有结果元数据（如 SQL 空集的列信息）且能对上声明字段时，以元数据为准，避免凭空多出未查询的列。
   const declaredColumns = [
     ...(declaredFields ?? []).map((field) => field.name),
-    ...(computedFields ?? []).map((field) => field.name).filter((name) => !(declaredFields ?? []).some((field) => field.name === name)),
+    ...(computedFields ?? [])
+      .map((field) => field.name)
+      .filter((name) => !(declaredFields ?? []).some((field) => field.name === name)),
   ];
   const declaredNames = new Set((declaredFields ?? []).map((field) => field.name));
   const hasDeclaredColumn = result.columns.some((column) => declaredNames.has(column));
-  const columns = result.columns.length === 0
-    ? declaredColumns
-    : result.rows.length === 0 && declaredNames.size > 0 && !hasDeclaredColumn
-      ? [...declaredColumns, ...result.columns.filter((column) => !declaredColumns.includes(column))]
-      : result.columns;
+  const columns =
+    result.columns.length === 0
+      ? declaredColumns
+      : result.rows.length === 0 && declaredNames.size > 0 && !hasDeclaredColumn
+        ? [...declaredColumns, ...result.columns.filter((column) => !declaredColumns.includes(column))]
+        : result.columns;
   return {
     ...result,
     columns,

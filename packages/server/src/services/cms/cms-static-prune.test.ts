@@ -25,7 +25,7 @@ async function listAll(): Promise<string[]> {
     const out: string[] = [];
     for (const e of entries) {
       const rel = prefix ? `${prefix}/${e.name}` : e.name;
-      if (e.isDirectory()) out.push(...await walk(path.join(d, e.name), rel));
+      if (e.isDirectory()) out.push(...(await walk(path.join(d, e.name), rel)));
       else out.push(rel);
     }
     return out;

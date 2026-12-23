@@ -1,6 +1,15 @@
 import { relations } from 'drizzle-orm';
 import { tenants, users } from '../core';
-import { aiConversations, aiMessages, aiPromptTemplates, aiProviderConfigs, userAiConfigs, aiKnowledgeBases, aiKbDocuments, aiKbChunks } from '../ai';
+import {
+  aiConversations,
+  aiMessages,
+  aiPromptTemplates,
+  aiProviderConfigs,
+  userAiConfigs,
+  aiKnowledgeBases,
+  aiKbDocuments,
+  aiKbChunks,
+} from '../ai';
 
 export const aiProviderConfigsRelations = relations(aiProviderConfigs, ({ one }) => ({
   createdByUser: one(users, { fields: [aiProviderConfigs.createdBy], references: [users.id] }),

@@ -6,10 +6,7 @@ import { usePreferences } from '@/hooks/usePreferences';
 import type { AppHotkeyId } from '@/lib/app-hotkeys';
 
 /** 修改快捷键：点击后进入录制态，按键生效；Esc 取消，Backspace/Delete 取消绑定。 */
-export function HotkeyRecorderButton({
-  hotkeyId,
-  disabled,
-}: Readonly<{ hotkeyId: AppHotkeyId; disabled?: boolean }>) {
+export function HotkeyRecorderButton({ hotkeyId, disabled }: Readonly<{ hotkeyId: AppHotkeyId; disabled?: boolean }>) {
   const { canEditHotkeys } = usePreferences();
   const { setCustomHotkey, findConflicts } = useCustomHotkeys();
   const [rejectHint, setRejectHint] = useState<string | null>(null);
@@ -28,7 +25,11 @@ export function HotkeyRecorderButton({
       } else if (rejection.reason === 'validation') {
         setRejectHint(rejection.message ?? '快捷键不可用');
         Toast.warning(rejection.message ?? '该快捷键不可用');
-      } else if (rejection.reason === 'whitespace' || rejection.reason === 'alt-graph' || rejection.reason === 'missing-code') {
+      } else if (
+        rejection.reason === 'whitespace' ||
+        rejection.reason === 'alt-graph' ||
+        rejection.reason === 'missing-code'
+      ) {
         setRejectHint('请按下包含修饰键的有效快捷键');
       }
     },
@@ -67,7 +68,10 @@ export function HotkeyRecorderButton({
         theme="borderless"
         type="tertiary"
         disabled={blocked}
-        onClick={() => { setRejectHint(null); recorder.startRecording(); }}
+        onClick={() => {
+          setRejectHint(null);
+          recorder.startRecording();
+        }}
       >
         修改
       </Button>

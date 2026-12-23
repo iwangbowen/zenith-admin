@@ -7,8 +7,11 @@ import { createImmediateMockTask } from './async-tasks';
 import { filterByKeyword } from '@/mocks/utils/filter';
 import { isDirectorySyncRunStuck } from '@/utils/stuck-jobs';
 import {
-  mockDirectorySyncSources, getNextDirectorySyncSourceId,
-  mockDirectorySyncRuns, mockDirectorySyncRunItems, mockDirectorySyncConflicts,
+  mockDirectorySyncSources,
+  getNextDirectorySyncSourceId,
+  mockDirectorySyncRuns,
+  mockDirectorySyncRunItems,
+  mockDirectorySyncConflicts,
   simulateDirectorySyncRun,
 } from '../data/directory-sync';
 

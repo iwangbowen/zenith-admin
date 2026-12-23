@@ -15,28 +15,42 @@ const state = vi.hoisted(() => ({
 
 vi.mock('../../config', async (original) => {
   const actual = await original<typeof import('../../config')>();
-  return { config: { ...actual.config, get multiTenantMode() { return state.multiTenant; } } };
+  return {
+    config: {
+      ...actual.config,
+      get multiTenantMode() {
+        return state.multiTenant;
+      },
+    },
+  };
 });
 vi.mock('../../db', async () => {
   const { drizzle } = await import('drizzle-orm/pg-proxy');
-  return { db: drizzle(async (sql, params) => {
-    state.queries.push({ sql, params });
-    return { rows: sql.startsWith('select count(') ? [{ count: state.count }] : state.rows };
-  }, { casing: 'snake_case' }) };
+  return {
+    db: drizzle(
+      async (sql, params) => {
+        state.queries.push({ sql, params });
+        return { rows: sql.startsWith('select count(') ? [{ count: state.count }] : state.rows };
+      },
+      { casing: 'snake_case' },
+    ),
+  };
 });
 // Authentication binds a fixed test principal; authorization, contract validation,
 // service execution, and PostgreSQL query generation remain real.
 vi.mock('../../middleware/auth', async () => {
   const { createMiddleware } = await import('hono/factory');
   const { errBody } = await import('../../lib/openapi-schemas');
-  return { authMiddleware: createMiddleware(async (c, next) => {
-    if (!c.req.header('Authorization')) return c.json(errBody('未登录', 401), 401);
-    c.set('user', state.user);
-    await next();
-  }) };
+  return {
+    authMiddleware: createMiddleware(async (c, next) => {
+      if (!c.req.header('Authorization')) return c.json(errBody('未登录', 401), 401);
+      c.set('user', state.user);
+      await next();
+    }),
+  };
 });
 vi.mock('../../lib/permissions', async (original) => ({
-  ...await original<typeof import('../../lib/permissions')>(),
+  ...(await original<typeof import('../../lib/permissions')>()),
   getUserPermissions: vi.fn(async () => state.permissions),
 }));
 
@@ -78,17 +92,20 @@ describe('login risk events authorization and tenant query boundary', () => {
     ['super-admin global view', null, ['super_admin'], undefined, null, []],
     ['super-admin explicit global view', null, ['super_admin'], null, null, []],
     ['super-admin tenant view', null, ['super_admin'], 2, '"tenant_id" = $1', [2]],
-  ] as const)('%s applies the same scope to count and rows', async (_name, tenantId, roles, viewingTenantId, predicate, params) => {
-    state.user = { ...state.user, tenantId, roles: [...roles], viewingTenantId };
-    const response = await request();
-    expect(response.status).toBe(200);
-    expect(state.queries).toHaveLength(2);
-    for (const query of state.queries) {
-      if (predicate) expect(query.sql).toContain(predicate);
-      else expect(query.sql).not.toContain(' where ');
-      expect(query.params.slice(0, params.length)).toEqual(params);
-    }
-  });
+  ] as const)(
+    '%s applies the same scope to count and rows',
+    async (_name, tenantId, roles, viewingTenantId, predicate, params) => {
+      state.user = { ...state.user, tenantId, roles: [...roles], viewingTenantId };
+      const response = await request();
+      expect(response.status).toBe(200);
+      expect(state.queries).toHaveLength(2);
+      for (const query of state.queries) {
+        if (predicate) expect(query.sql).toContain(predicate);
+        else expect(query.sql).not.toContain(' where ');
+        expect(query.params.slice(0, params.length)).toEqual(params);
+      }
+    },
+  );
 
   it('keeps the single-tenant mode semantics', async () => {
     state.multiTenant = false;
@@ -119,7 +136,21 @@ describe('login risk events authorization and tenant query boundary', () => {
 
   it('returns the scoped count and maps only contract fields', async () => {
     state.count = 1;
-    state.rows = [[5, 10, 'tenant-admin', 1, 'medium', 'new device', 'challenge', '192.0.2.1', null, 'test', '2026-09-08T00:00:00Z']];
+    state.rows = [
+      [
+        5,
+        10,
+        'tenant-admin',
+        1,
+        'medium',
+        'new device',
+        'challenge',
+        '192.0.2.1',
+        null,
+        'test',
+        '2026-09-08T00:00:00Z',
+      ],
+    ];
     const response = await request();
     expect(response.status).toBe(200);
     const { data } = await response.json();
@@ -130,7 +161,10 @@ describe('login risk events authorization and tenant query boundary', () => {
     expect(data.list[0]).not.toHaveProperty('deviceIdHash');
   });
 
-  it.each([['page', '0'], ['pageSize', '201']])('rejects invalid pagination %s=%s before SQL', async (key, value) => {
+  it.each([
+    ['page', '0'],
+    ['pageSize', '201'],
+  ])('rejects invalid pagination %s=%s before SQL', async (key, value) => {
     expect((await request({ [key]: value })).status).toBe(400);
     expect(state.queries).toHaveLength(0);
   });

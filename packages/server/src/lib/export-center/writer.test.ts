@@ -52,8 +52,7 @@ describe('导出行数兜底上限（ExportRuntimeContext.rowLimit）', () => {
   });
 
   it('xlsx：行数超过 rowLimit 时中止渲染', async () => {
-    await expect(renderExportWorkbook(definition, rowsOf(6), ctx('xlsx', 5)))
-      .rejects.toThrow('导出行数超过上限 5 行');
+    await expect(renderExportWorkbook(definition, rowsOf(6), ctx('xlsx', 5))).rejects.toThrow('导出行数超过上限 5 行');
   });
 
   it('xlsx：行数在上限内正常产出文件', async () => {
@@ -62,8 +61,7 @@ describe('导出行数兜底上限（ExportRuntimeContext.rowLimit）', () => {
   });
 
   it('csv：行数超过 rowLimit 时中止渲染', async () => {
-    await expect(renderExportCsv(definition, rowsOf(6), ctx('csv', 5)))
-      .rejects.toThrow('导出行数超过上限 5 行');
+    await expect(renderExportCsv(definition, rowsOf(6), ctx('csv', 5))).rejects.toThrow('导出行数超过上限 5 行');
   });
 
   it('csv：行数在上限内正常产出且包含全部数据行', async () => {
@@ -123,51 +121,105 @@ describe('导出行数兜底上限（ExportRuntimeContext.rowLimit）', () => {
   });
 });
 
-
 describe('disk-backed snapshot exports', () => {
-  it.each(['csv', 'xlsx'] as const)('treats %s row and byte budget failures as non-retryable input errors', async (format) => {
-    const folder = await mkdtemp(join(tmpdir(), 'export-writer-test-'));
-    try {
-      await expect(renderExportToPath(definition, rowsOf(3), ctx(format, 2), join(folder, 'rows.' + format), 3)).rejects.toMatchObject({ status: 400, message: expect.stringContaining('行数超过上限') });
-      await expect(renderExportToPath(definition, rowsOf(1), { ...ctx(format, 10), byteLimit: 1 }, join(folder, 'bytes.' + format), 1)).rejects.toMatchObject({ status: 400, message: expect.stringContaining('字节预算') });
-    } finally { await rm(folder, { recursive: true, force: true }); }
-  });
+  it.each(['csv', 'xlsx'] as const)(
+    'treats %s row and byte budget failures as non-retryable input errors',
+    async (format) => {
+      const folder = await mkdtemp(join(tmpdir(), 'export-writer-test-'));
+      try {
+        await expect(
+          renderExportToPath(definition, rowsOf(3), ctx(format, 2), join(folder, 'rows.' + format), 3),
+        ).rejects.toMatchObject({ status: 400, message: expect.stringContaining('行数超过上限') });
+        await expect(
+          renderExportToPath(
+            definition,
+            rowsOf(1),
+            { ...ctx(format, 10), byteLimit: 1 },
+            join(folder, 'bytes.' + format),
+            1,
+          ),
+        ).rejects.toMatchObject({ status: 400, message: expect.stringContaining('字节预算') });
+      } finally {
+        await rm(folder, { recursive: true, force: true });
+      }
+    },
+  );
   it.each(['csv', 'xlsx'] as const)('writes %s with accurate progress and no full output buffer', async (format) => {
     const folder = await mkdtemp(join(tmpdir(), 'export-writer-test-'));
     try {
       const progress = vi.fn(async () => undefined);
       const file = join(folder, `rows.${format}`);
       expect(await renderExportToPath(definition, rowsOf(501), { ...ctx(format, 600), progress }, file, 501)).toBe(501);
-      expect(progress.mock.calls).toEqual([[0, 501], [250, 501], [500, 501], [501, 501]]);
+      expect(progress.mock.calls).toEqual([
+        [0, 501],
+        [250, 501],
+        [500, 501],
+        [501, 501],
+      ]);
       const buffer = await readFile(file);
       expect(buffer.length).toBeGreaterThan(0);
       if (format === 'csv') expect(buffer.toString()).toContain('row-501');
       else {
         const ExcelJS = await import('exceljs');
-        const book = new ExcelJS.Workbook(); await book.xlsx.load(buffer as never);
+        const book = new ExcelJS.Workbook();
+        await book.xlsx.load(buffer as never);
         expect(book.worksheets[0].rowCount).toBe(502);
         expect(book.worksheets[0].getRow(502).getCell(2).value).toBe('row-501');
       }
-    } finally { await rm(folder, { recursive: true, force: true }); }
+    } finally {
+      await rm(folder, { recursive: true, force: true });
+    }
   });
   it('keeps reader-controlled CSV formula text literal and preserves masking', async () => {
     const folder = await mkdtemp(join(tmpdir(), 'export-writer-test-'));
     try {
       const file = join(folder, 'safe.csv');
-      const source = async function* () { yield { name: '=HYPERLINK("https://invalid")', phone: '13812345678' }; };
-      const masked = { ...definition, columns: [{ key: 'name', header: '名称' }, { key: 'phone', header: '手机', sensitive: 'phone' as const }] };
+      const source = async function* () {
+        yield { name: '=HYPERLINK("https://invalid")', phone: '13812345678' };
+      };
+      const masked = {
+        ...definition,
+        columns: [
+          { key: 'name', header: '名称' },
+          { key: 'phone', header: '手机', sensitive: 'phone' as const },
+        ],
+      };
       await renderExportToPath(masked, source(), { ...ctx('csv', 5), raw: false, masked: true }, file, 1);
       const text = await readFile(file, 'utf8');
-      expect(text).toContain("'=HYPERLINK"); expect(text).not.toContain('13812345678'); expect(text).toContain('138****5678');
-    } finally { await rm(folder, { recursive: true, force: true }); }
+      expect(text).toContain("'=HYPERLINK");
+      expect(text).not.toContain('13812345678');
+      expect(text).toContain('138****5678');
+    } finally {
+      await rm(folder, { recursive: true, force: true });
+    }
   });
   it('stops row consumption when the persisted job is cancelled', async () => {
     const folder = await mkdtemp(join(tmpdir(), 'export-writer-test-'));
     try {
       let consumed = 0;
-      const source = async function* () { for (let i = 0; i < 1000; i++) { consumed++; yield { id: i }; } };
-      await expect(renderExportToPath(definition, source(), { ...ctx('csv', 1000), progress: async processed => { if (processed === 250) throw new Error('cancelled'); } }, join(folder, 'cancelled.csv'), 1000)).rejects.toThrow('cancelled');
+      const source = async function* () {
+        for (let i = 0; i < 1000; i++) {
+          consumed++;
+          yield { id: i };
+        }
+      };
+      await expect(
+        renderExportToPath(
+          definition,
+          source(),
+          {
+            ...ctx('csv', 1000),
+            progress: async (processed) => {
+              if (processed === 250) throw new Error('cancelled');
+            },
+          },
+          join(folder, 'cancelled.csv'),
+          1000,
+        ),
+      ).rejects.toThrow('cancelled');
       expect(consumed).toBe(250);
-    } finally { await rm(folder, { recursive: true, force: true }); }
+    } finally {
+      await rm(folder, { recursive: true, force: true });
+    }
   });
 });

@@ -6,7 +6,18 @@ import { okBody, validationHook } from '../../lib/openapi-schemas';
 
 import { mountCrud } from '../_crud';
 import { lazyService } from '../../lib/lazy-service';
-const { listMpTemplates, deleteMpTemplate, syncMpTemplates, sendMpTemplate, listMpTemplateSendLogs, setMpTemplateIndustry, getMpTemplateIndustry, batchSendMpTemplate, getMpTemplateBeforeAudit, getMpTemplateIndustryBeforeAudit } = lazyService(() => import('../../services/mp/mp-template.service'));
+const {
+  listMpTemplates,
+  deleteMpTemplate,
+  syncMpTemplates,
+  sendMpTemplate,
+  listMpTemplateSendLogs,
+  setMpTemplateIndustry,
+  getMpTemplateIndustry,
+  batchSendMpTemplate,
+  getMpTemplateBeforeAudit,
+  getMpTemplateIndustryBeforeAudit,
+} = lazyService(() => import('../../services/mp/mp-template.service'));
 
 const mpTemplatesRouter = new OpenAPIHono({ defaultHook: validationHook });
 
@@ -50,7 +61,9 @@ const batchSendRoute = defineContractRoute(mpTemplateContract.batchSend, {
   handler: async (c) => c.json(okBody(await batchSendMpTemplate(c.req.valid('json')), '已提交批量发送'), 200),
 });
 
-mountCrud(mpTemplatesRouter, mpTemplateContract,
+mountCrud(
+  mpTemplatesRouter,
+  mpTemplateContract,
   { list: listMpTemplates, get: getMpTemplateBeforeAudit, remove: deleteMpTemplate },
   {},
   [logsRoute, industryGetRoute, industrySetRoute, batchSendRoute, syncRoute, sendRoute],

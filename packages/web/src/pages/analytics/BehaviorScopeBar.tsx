@@ -24,7 +24,9 @@ export function BehaviorScopeBar() {
     <div className="search-area" style={{ marginBottom: 4 }}>
       <div className="responsive-toolbar">
         <Space wrap>
-          <Typography.Text type="tertiary" size="small">分析范围</Typography.Text>
+          <Typography.Text type="tertiary" size="small">
+            分析范围
+          </Typography.Text>
           <FilterSelect
             items={siteOptions}
             value={siteId}
@@ -47,7 +49,9 @@ export function BehaviorScopeBar() {
             width={130}
           />
           {(siteId != null || appId || environment) && (
-            <Button icon={<RotateCcw size={14} />} theme="borderless" onClick={() => setScope({})}>重置</Button>
+            <Button icon={<RotateCcw size={14} />} theme="borderless" onClick={() => setScope({})}>
+              重置
+            </Button>
           )}
         </Space>
       </div>

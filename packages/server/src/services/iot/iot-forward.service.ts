@@ -15,8 +15,13 @@ import type { CreateIotForwardRuleInput, IotForwardSource, UpdateIotForwardRuleI
 import { IOT_FORWARD_AUTO_DISABLE_THRESHOLD } from '@zenith/shared/iot';
 import { db } from '../../db';
 import {
-  iotDeviceGroupMembers, iotDeviceGroups, iotForwardLogs, iotForwardRules, iotProducts,
-  type IotForwardLogRow, type IotForwardRuleRow,
+  iotDeviceGroupMembers,
+  iotDeviceGroups,
+  iotForwardLogs,
+  iotForwardRules,
+  iotProducts,
+  type IotForwardLogRow,
+  type IotForwardRuleRow,
 } from '../../db/schema';
 import { requireFirstRow, requireRow } from '../../lib/db-assert';
 import { buildListResult, listRows } from '../../lib/list-query';
@@ -71,29 +76,35 @@ export async function listIotForwardRules(q: QueryOutputOf<typeof iotForwardRule
     count: () => db.$count(iotForwardRules, where),
     rows: async () => {
       const rows = await withPagination(
-        db.select({ rule: iotForwardRules, productName: iotProducts.name, groupName: iotDeviceGroups.name })
+        db
+          .select({ rule: iotForwardRules, productName: iotProducts.name, groupName: iotDeviceGroups.name })
           .from(iotForwardRules)
           .leftJoin(iotProducts, eq(iotForwardRules.productId, iotProducts.id))
           .leftJoin(iotDeviceGroups, eq(iotForwardRules.groupId, iotDeviceGroups.id))
           .where(where)
-          .orderBy(desc(iotForwardRules.id)).$dynamic(),
+          .orderBy(desc(iotForwardRules.id))
+          .$dynamic(),
         page,
         pageSize,
       );
       const ids = rows.map((r) => r.rule.id);
       const since = new Date(Date.now() - 24 * 3600_000);
-      const deliveryCounts = ids.length > 0
-        ? await db.select({ ruleId: iotForwardLogs.ruleId, cnt: count() })
-          .from(iotForwardLogs)
-          .where(and(inArray(iotForwardLogs.ruleId, ids), gte(iotForwardLogs.createdAt, since)))
-          .groupBy(iotForwardLogs.ruleId)
-        : [];
+      const deliveryCounts =
+        ids.length > 0
+          ? await db
+              .select({ ruleId: iotForwardLogs.ruleId, cnt: count() })
+              .from(iotForwardLogs)
+              .where(and(inArray(iotForwardLogs.ruleId, ids), gte(iotForwardLogs.createdAt, since)))
+              .groupBy(iotForwardLogs.ruleId)
+          : [];
       const countMap = new Map(deliveryCounts.map((r) => [r.ruleId, Number(r.cnt)]));
-      return rows.map((r) => mapIotForwardRule(r.rule, {
-        productName: r.productName,
-        groupName: r.groupName,
-        recentDeliveryCount: countMap.get(r.rule.id) ?? 0,
-      }));
+      return rows.map((r) =>
+        mapIotForwardRule(r.rule, {
+          productName: r.productName,
+          groupName: r.groupName,
+          recentDeliveryCount: countMap.get(r.rule.id) ?? 0,
+        }),
+      );
     },
   });
 }
@@ -104,17 +115,20 @@ export async function ensureIotForwardRuleExists(id: number): Promise<IotForward
 
 export async function createIotForwardRule(data: CreateIotForwardRuleInput) {
   await assertSafeOutboundUrl(data.url);
-  const [row] = await db.insert(iotForwardRules).values({
-    name: data.name,
-    source: data.source,
-    productId: data.productId ?? null,
-    groupId: data.groupId ?? null,
-    url: data.url,
-    secret: data.secret ?? null,
-    headers: data.headers ?? null,
-    status: data.status,
-    tenantId: getCreateTenantId(currentUser()),
-  }).returning();
+  const [row] = await db
+    .insert(iotForwardRules)
+    .values({
+      name: data.name,
+      source: data.source,
+      productId: data.productId ?? null,
+      groupId: data.groupId ?? null,
+      url: data.url,
+      secret: data.secret ?? null,
+      headers: data.headers ?? null,
+      status: data.status,
+      tenantId: getCreateTenantId(currentUser()),
+    })
+    .returning();
   invalidateForwardCache();
   return mapIotForwardRule(row);
 }
@@ -122,16 +136,20 @@ export async function createIotForwardRule(data: CreateIotForwardRuleInput) {
 export async function updateIotForwardRule(id: number, data: UpdateIotForwardRuleInput) {
   await ensureIotForwardRuleExists(id);
   if (data.url !== undefined) await assertSafeOutboundUrl(data.url);
-  const [row] = await db.update(iotForwardRules).set({
-    ...(data.name !== undefined ? { name: data.name } : {}),
-    ...(data.productId !== undefined ? { productId: data.productId } : {}),
-    ...(data.groupId !== undefined ? { groupId: data.groupId } : {}),
-    ...(data.url !== undefined ? { url: data.url } : {}),
-    ...(data.secret !== undefined ? { secret: data.secret } : {}),
-    ...(data.headers !== undefined ? { headers: data.headers } : {}),
-    // 手动启停时清零失败计数与自动停用标记
-    ...(data.status !== undefined ? { status: data.status, consecutiveFailures: 0, autoDisabledAt: null } : {}),
-  }).where(buildRuleWhere({ id })).returning();
+  const [row] = await db
+    .update(iotForwardRules)
+    .set({
+      ...(data.name !== undefined ? { name: data.name } : {}),
+      ...(data.productId !== undefined ? { productId: data.productId } : {}),
+      ...(data.groupId !== undefined ? { groupId: data.groupId } : {}),
+      ...(data.url !== undefined ? { url: data.url } : {}),
+      ...(data.secret !== undefined ? { secret: data.secret } : {}),
+      ...(data.headers !== undefined ? { headers: data.headers } : {}),
+      // 手动启停时清零失败计数与自动停用标记
+      ...(data.status !== undefined ? { status: data.status, consecutiveFailures: 0, autoDisabledAt: null } : {}),
+    })
+    .where(buildRuleWhere({ id }))
+    .returning();
   const updated = requireRow(row, '流转规则不存在');
   invalidateForwardCache();
   return mapIotForwardRule(updated);
@@ -185,10 +203,13 @@ function loadForwardCache(): Promise<ForwardCache> {
       rulesBySource.set(rule.source, list);
     }
     const groupIds = [...new Set(rules.map((r) => r.groupId).filter((v): v is number => v != null))];
-    const memberRows = groupIds.length > 0
-      ? await db.select({ groupId: iotDeviceGroupMembers.groupId, deviceId: iotDeviceGroupMembers.deviceId })
-        .from(iotDeviceGroupMembers).where(inArray(iotDeviceGroupMembers.groupId, groupIds))
-      : [];
+    const memberRows =
+      groupIds.length > 0
+        ? await db
+            .select({ groupId: iotDeviceGroupMembers.groupId, deviceId: iotDeviceGroupMembers.deviceId })
+            .from(iotDeviceGroupMembers)
+            .where(inArray(iotDeviceGroupMembers.groupId, groupIds))
+        : [];
     const groupMembers = new Map<number, Set<number>>();
     for (const row of memberRows) {
       const set = groupMembers.get(row.groupId) ?? new Set<number>();
@@ -208,18 +229,21 @@ export function dispatchIotForward(
   device: { id: number; sn: string; productId: number } | null,
   payload: Record<string, unknown>,
 ): void {
-  loadForwardCache().then((cache) => {
-    const rules = cache.rulesBySource.get(source) ?? [];
-    for (const rule of rules) {
-      if (device && rule.productId != null && rule.productId !== device.productId) continue;
-      if (device && rule.groupId != null && !(cache.groupMembers.get(rule.groupId)?.has(device.id) ?? false)) continue;
-      queueMicrotask(() => {
-        void deliverForward(rule, source, device?.id ?? null, payload);
-      });
-    }
-  }).catch((err) => {
-    logger.warn(`[iot-forward] 规则缓存加载失败: ${(err as Error).message}`);
-  });
+  loadForwardCache()
+    .then((cache) => {
+      const rules = cache.rulesBySource.get(source) ?? [];
+      for (const rule of rules) {
+        if (device && rule.productId != null && rule.productId !== device.productId) continue;
+        if (device && rule.groupId != null && !(cache.groupMembers.get(rule.groupId)?.has(device.id) ?? false))
+          continue;
+        queueMicrotask(() => {
+          void deliverForward(rule, source, device?.id ?? null, payload);
+        });
+      }
+    })
+    .catch((err) => {
+      logger.warn(`[iot-forward] 规则缓存加载失败: ${(err as Error).message}`);
+    });
 }
 
 async function deliverForward(
@@ -264,15 +288,16 @@ async function deliverForward(
       durationMs,
     });
     if (succeeded) {
-      await db.update(iotForwardRules).set({ consecutiveFailures: 0 })
-        .where(eq(iotForwardRules.id, rule.id));
+      await db.update(iotForwardRules).set({ consecutiveFailures: 0 }).where(eq(iotForwardRules.id, rule.id));
     } else {
-      const [updated] = await db.update(iotForwardRules)
+      const [updated] = await db
+        .update(iotForwardRules)
         .set({ consecutiveFailures: sql`${iotForwardRules.consecutiveFailures} + 1` })
         .where(eq(iotForwardRules.id, rule.id))
         .returning({ failures: iotForwardRules.consecutiveFailures });
       if ((updated?.failures ?? 0) >= IOT_FORWARD_AUTO_DISABLE_THRESHOLD) {
-        await db.update(iotForwardRules)
+        await db
+          .update(iotForwardRules)
           .set({ status: 'disabled', autoDisabledAt: new Date() })
           .where(eq(iotForwardRules.id, rule.id));
         invalidateForwardCache();

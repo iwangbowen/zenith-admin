@@ -3,7 +3,11 @@
  */
 import { and, desc, eq, inArray, isNull } from 'drizzle-orm';
 import type { SystemSchedulerAlertChannel } from '@zenith/shared/chat';
-import type { SystemSchedulerRunStatus, SystemSchedulerTaskType, SystemSchedulerTriggerType } from '@zenith/shared/platform';
+import type {
+  SystemSchedulerRunStatus,
+  SystemSchedulerTaskType,
+  SystemSchedulerTriggerType,
+} from '@zenith/shared/platform';
 import { config } from '../../config';
 import { db } from '../../db';
 import { systemSchedulerNodes, systemSchedulerRuns, systemSchedulerTaskConfigs, users } from '../../db/schema';
@@ -14,12 +18,29 @@ import logger from '../logger';
 import { getRegistryDigest } from '../registry-digest';
 import { withAsyncSpan } from '../telemetry-context';
 import {
-  getBossOrNull, getRecentSchedulerWarnings, getRunningJobCount, getWipByQueue, limitText,
-  normalizeSystemTaskPolicy, refreshSchedulerHealth, registeredSystemTaskCount,
-  SCHEDULER_HEALTH_REFRESH_MS, schedulerHealth, schedulerHealthCheckedAtMs, schedulerHeartbeatTimer,
-  schedulerNodeHostname, schedulerNodeId, schedulerNodePid, schedulerStartedAt,
-  setSchedulerHeartbeatTimer, stringifyRunResult, ledgerWorkers, systemQueueWorkers, systemRecurringJobs,
-  type SystemSchedulerTaskInfo, type SystemSchedulerTaskPolicy,
+  getBossOrNull,
+  getRecentSchedulerWarnings,
+  getRunningJobCount,
+  getWipByQueue,
+  limitText,
+  normalizeSystemTaskPolicy,
+  refreshSchedulerHealth,
+  registeredSystemTaskCount,
+  SCHEDULER_HEALTH_REFRESH_MS,
+  schedulerHealth,
+  schedulerHealthCheckedAtMs,
+  schedulerHeartbeatTimer,
+  schedulerNodeHostname,
+  schedulerNodeId,
+  schedulerNodePid,
+  schedulerStartedAt,
+  setSchedulerHeartbeatTimer,
+  stringifyRunResult,
+  ledgerWorkers,
+  systemQueueWorkers,
+  systemRecurringJobs,
+  type SystemSchedulerTaskInfo,
+  type SystemSchedulerTaskPolicy,
 } from './state';
 
 export async function loadSystemRecurringPolicies(
@@ -28,12 +49,22 @@ export async function loadSystemRecurringPolicies(
 ) {
   if (!registrations.length) return new Map<string, SystemSchedulerTaskPolicy>();
   if (provision) {
-    await db.insert(systemSchedulerTaskConfigs).values([...registrations]).onConflictDoNothing({ target: systemSchedulerTaskConfigs.taskName });
+    await db
+      .insert(systemSchedulerTaskConfigs)
+      .values([...registrations])
+      .onConflictDoNothing({ target: systemSchedulerTaskConfigs.taskName });
   }
-  const rows = await db.select().from(systemSchedulerTaskConfigs)
-    .where(inArray(systemSchedulerTaskConfigs.taskName, registrations.map(task => task.taskName)));
-  const defaults = new Map(registrations.map(task => [task.taskName, task]));
-  return new Map(rows.map(row => [row.taskName, normalizeRuntimePolicy(defaults.get(row.taskName) ?? {}, row)]));
+  const rows = await db
+    .select()
+    .from(systemSchedulerTaskConfigs)
+    .where(
+      inArray(
+        systemSchedulerTaskConfigs.taskName,
+        registrations.map((task) => task.taskName),
+      ),
+    );
+  const defaults = new Map(registrations.map((task) => [task.taskName, task]));
+  return new Map(rows.map((row) => [row.taskName, normalizeRuntimePolicy(defaults.get(row.taskName) ?? {}, row)]));
 }
 
 export async function heartbeatSystemSchedulerNode(active = true): Promise<void> {
@@ -44,26 +75,16 @@ export async function heartbeatSystemSchedulerNode(active = true): Promise<void>
     wip: getWipByQueue(),
     warnings: getRecentSchedulerWarnings(),
     health: schedulerHealth,
-    ledgerWorkers: [...ledgerWorkers].map(([name, worker]) => ({ name, concurrency: worker.concurrency, active: worker.active })),
+    ledgerWorkers: [...ledgerWorkers].map(([name, worker]) => ({
+      name,
+      concurrency: worker.concurrency,
+      active: worker.active,
+    })),
   };
-  await db.insert(systemSchedulerNodes).values({
-    nodeId: schedulerNodeId,
-    hostname: schedulerNodeHostname,
-    pid: schedulerNodePid,
-    roles: config.roles.list,
-    version: config.otel.serviceVersion,
-    startedAt: schedulerStartedAt,
-    lastHeartbeatAt: now,
-    registeredTaskCount: registeredSystemTaskCount(),
-    runningJobCount: getRunningJobCount(),
-    active,
-    // 注册表摘要随心跳上报（封印前为 null）：对账围栏据此识别异注册表副本
-    registryHash: digest.hash,
-    registryModules: digest.modules,
-    metadata,
-  }).onConflictDoUpdate({
-    target: systemSchedulerNodes.nodeId,
-    set: {
+  await db
+    .insert(systemSchedulerNodes)
+    .values({
+      nodeId: schedulerNodeId,
       hostname: schedulerNodeHostname,
       pid: schedulerNodePid,
       roles: config.roles.list,
@@ -73,12 +94,29 @@ export async function heartbeatSystemSchedulerNode(active = true): Promise<void>
       registeredTaskCount: registeredSystemTaskCount(),
       runningJobCount: getRunningJobCount(),
       active,
+      // 注册表摘要随心跳上报（封印前为 null）：对账围栏据此识别异注册表副本
       registryHash: digest.hash,
       registryModules: digest.modules,
       metadata,
-      updatedAt: now,
-    },
-  });
+    })
+    .onConflictDoUpdate({
+      target: systemSchedulerNodes.nodeId,
+      set: {
+        hostname: schedulerNodeHostname,
+        pid: schedulerNodePid,
+        roles: config.roles.list,
+        version: config.otel.serviceVersion,
+        startedAt: schedulerStartedAt,
+        lastHeartbeatAt: now,
+        registeredTaskCount: registeredSystemTaskCount(),
+        runningJobCount: getRunningJobCount(),
+        active,
+        registryHash: digest.hash,
+        registryModules: digest.modules,
+        metadata,
+        updatedAt: now,
+      },
+    });
 }
 
 export function startSchedulerHeartbeat(): void {
@@ -104,12 +142,21 @@ export function updateQueueWorkerInfoPolicy(name: string, policy: SystemSchedule
   if (current) systemQueueWorkers.set(name, { ...current, ...policy, enabled: true, manualSingleton: false });
 }
 
-export async function getRuntimeSystemTaskPolicy(task: Pick<SystemSchedulerTaskInfo, 'name'> & Partial<SystemSchedulerTaskPolicy>): Promise<SystemSchedulerTaskPolicy> {
-  const [row] = await db.select().from(systemSchedulerTaskConfigs).where(eq(systemSchedulerTaskConfigs.taskName, task.name)).limit(1);
+export async function getRuntimeSystemTaskPolicy(
+  task: Pick<SystemSchedulerTaskInfo, 'name'> & Partial<SystemSchedulerTaskPolicy>,
+): Promise<SystemSchedulerTaskPolicy> {
+  const [row] = await db
+    .select()
+    .from(systemSchedulerTaskConfigs)
+    .where(eq(systemSchedulerTaskConfigs.taskName, task.name))
+    .limit(1);
   return normalizeRuntimePolicy(task, row);
 }
 
-function normalizeRuntimePolicy(task: Partial<SystemSchedulerTaskPolicy>, row?: typeof systemSchedulerTaskConfigs.$inferSelect): SystemSchedulerTaskPolicy {
+function normalizeRuntimePolicy(
+  task: Partial<SystemSchedulerTaskPolicy>,
+  row?: typeof systemSchedulerTaskConfigs.$inferSelect,
+): SystemSchedulerTaskPolicy {
   return normalizeSystemTaskPolicy({
     enabled: row?.enabled ?? task.enabled,
     logRetentionDays: row?.logRetentionDays ?? task.logRetentionDays,
@@ -126,8 +173,11 @@ function normalizeRuntimePolicy(task: Partial<SystemSchedulerTaskPolicy>, row?: 
 }
 
 async function defaultSystemAlertUserIds(): Promise<number[]> {
-  const [admin] = await db.select({ id: users.id }).from(users)
-    .where(and(eq(users.username, 'admin'), isNull(users.tenantId))).limit(1);
+  const [admin] = await db
+    .select({ id: users.id })
+    .from(users)
+    .where(and(eq(users.username, 'admin'), isNull(users.tenantId)))
+    .limit(1);
   return admin ? [admin.id] : [];
 }
 
@@ -144,7 +194,8 @@ async function buildSystemTaskAlert(
   }
   if (status !== 'failed') return null;
 
-  const recentRows = await db.select({ status: systemSchedulerRuns.status })
+  const recentRows = await db
+    .select({ status: systemSchedulerRuns.status })
     .from(systemSchedulerRuns)
     .where(eq(systemSchedulerRuns.taskName, taskName))
     .orderBy(desc(systemSchedulerRuns.startedAt), desc(systemSchedulerRuns.id))
@@ -175,7 +226,9 @@ async function dispatchSystemTaskAlert(
   if (dispatchChannels.length === 0) return [];
 
   const alertUserIds = channels.includes('inapp')
-    ? (policy.alertUserIds.length > 0 ? policy.alertUserIds : await defaultSystemAlertUserIds())
+    ? policy.alertUserIds.length > 0
+      ? policy.alertUserIds
+      : await defaultSystemAlertUserIds()
     : [];
 
   const result = await dispatchAlertChannels(
@@ -211,7 +264,10 @@ async function dispatchSystemTaskAlert(
   );
 
   const failedChannels = new Set(
-    (result.error ?? '').split('；').map((item) => item.split(':')[0].trim()).filter(Boolean),
+    (result.error ?? '')
+      .split('；')
+      .map((item) => item.split(':')[0].trim())
+      .filter(Boolean),
   );
   const sentChannels: SystemSchedulerAlertChannel[] = [];
   if (dispatchChannels.includes('chat') && !failedChannels.has('chat')) sentChannels.push('inapp');
@@ -233,12 +289,15 @@ async function updateSystemRunAlert(
   } catch (err) {
     logger.warn('[system-scheduler] 告警派发失败', { taskName: task.name, runId, err });
   }
-  await db.update(systemSchedulerRuns).set({
-    alertedAt: new Date(),
-    alertMessage: limitText(alertMessage, 2048),
-    alertSentAt: sentChannels.length > 0 ? new Date() : null,
-    alertChannels: sentChannels,
-  }).where(eq(systemSchedulerRuns.id, runId));
+  await db
+    .update(systemSchedulerRuns)
+    .set({
+      alertedAt: new Date(),
+      alertMessage: limitText(alertMessage, 2048),
+      alertSentAt: sentChannels.length > 0 ? new Date() : null,
+      alertChannels: sentChannels,
+    })
+    .where(eq(systemSchedulerRuns.id, runId));
   logger.warn(`[system-scheduler] ${alertMessage}`);
 }
 
@@ -267,7 +326,21 @@ export interface ExecuteSystemTaskOptions {
 export async function executeSystemTask(
   task: Pick<
     SystemSchedulerTaskInfo,
-    'name' | 'title' | 'taskType' | 'module' | 'enabled' | 'logRetentionDays' | 'logRetentionRuns' | 'timeoutMs' | 'failureAlertThreshold' | 'alertEnabled' | 'alertChannels' | 'alertUserIds' | 'alertEmails' | 'alertWebhookUrl' | 'manualSingleton'
+    | 'name'
+    | 'title'
+    | 'taskType'
+    | 'module'
+    | 'enabled'
+    | 'logRetentionDays'
+    | 'logRetentionRuns'
+    | 'timeoutMs'
+    | 'failureAlertThreshold'
+    | 'alertEnabled'
+    | 'alertChannels'
+    | 'alertUserIds'
+    | 'alertEmails'
+    | 'alertWebhookUrl'
+    | 'manualSingleton'
   >,
   triggerType: SystemSchedulerTriggerType,
   fn: () => Promise<unknown>,
@@ -279,18 +352,21 @@ export async function executeSystemTask(
   if (!policy.enabled && task.taskType === 'recurring') {
     const skippedMessage = triggerType === 'manual' ? '任务已停用，拒绝手动执行' : '任务已停用，跳过自动调度';
     if (options.runId) {
-      await db.update(systemSchedulerRuns).set({
-        status: 'failed',
-        startedAt,
-        endedAt: startedAt,
-        durationMs: 0,
-        errorMessage: skippedMessage,
-        jobId: options.jobId ?? null,
-        nodeId: schedulerNodeId,
-        nodeHostname: schedulerNodeHostname,
-        nodePid: schedulerNodePid,
-        triggeredBy: options.triggeredBy ?? null,
-      }).where(eq(systemSchedulerRuns.id, options.runId));
+      await db
+        .update(systemSchedulerRuns)
+        .set({
+          status: 'failed',
+          startedAt,
+          endedAt: startedAt,
+          durationMs: 0,
+          errorMessage: skippedMessage,
+          jobId: options.jobId ?? null,
+          nodeId: schedulerNodeId,
+          nodeHostname: schedulerNodeHostname,
+          nodePid: schedulerNodePid,
+          triggeredBy: options.triggeredBy ?? null,
+        })
+        .where(eq(systemSchedulerRuns.id, options.runId));
     } else {
       await db.insert(systemSchedulerRuns).values({
         taskName: task.name,
@@ -327,36 +403,42 @@ export async function executeSystemTask(
 
   let runId = options.runId;
   if (runId) {
-    await db.update(systemSchedulerRuns).set({
-      status: 'running',
-      startedAt,
-      endedAt: null,
-      durationMs: null,
-      resultMessage: null,
-      errorMessage: null,
-      alertMessage: null,
-      alertedAt: null,
-      jobId: options.jobId ?? null,
-      nodeId: schedulerNodeId,
-      nodeHostname: schedulerNodeHostname,
-      nodePid: schedulerNodePid,
-      triggeredBy: options.triggeredBy ?? null,
-    }).where(eq(systemSchedulerRuns.id, runId));
+    await db
+      .update(systemSchedulerRuns)
+      .set({
+        status: 'running',
+        startedAt,
+        endedAt: null,
+        durationMs: null,
+        resultMessage: null,
+        errorMessage: null,
+        alertMessage: null,
+        alertedAt: null,
+        jobId: options.jobId ?? null,
+        nodeId: schedulerNodeId,
+        nodeHostname: schedulerNodeHostname,
+        nodePid: schedulerNodePid,
+        triggeredBy: options.triggeredBy ?? null,
+      })
+      .where(eq(systemSchedulerRuns.id, runId));
   } else {
-    const [run] = await db.insert(systemSchedulerRuns).values({
-      taskName: task.name,
-      taskTitle: task.title,
-      taskType: task.taskType,
-      module: task.module,
-      triggerType,
-      status: 'running',
-      startedAt,
-      jobId: options.jobId ?? null,
-      nodeId: schedulerNodeId,
-      nodeHostname: schedulerNodeHostname,
-      nodePid: schedulerNodePid,
-      triggeredBy: options.triggeredBy ?? null,
-    }).returning({ id: systemSchedulerRuns.id });
+    const [run] = await db
+      .insert(systemSchedulerRuns)
+      .values({
+        taskName: task.name,
+        taskTitle: task.title,
+        taskType: task.taskType,
+        module: task.module,
+        triggerType,
+        status: 'running',
+        startedAt,
+        jobId: options.jobId ?? null,
+        nodeId: schedulerNodeId,
+        nodeHostname: schedulerNodeHostname,
+        nodePid: schedulerNodePid,
+        triggeredBy: options.triggeredBy ?? null,
+      })
+      .returning({ id: systemSchedulerRuns.id });
     runId = run.id;
   }
 
@@ -368,14 +450,17 @@ export async function executeSystemTask(
       'zenith.scheduler.trigger': triggerType,
     });
     const endedAt = options.measured?.endedAt ?? new Date();
-    const durationMs = options.measured?.durationMs ?? (endedAt.getTime() - startedAt.getTime());
+    const durationMs = options.measured?.durationMs ?? endedAt.getTime() - startedAt.getTime();
     const resultMessage = limitText(stringifyRunResult(result));
-    await db.update(systemSchedulerRuns).set({
-      status: 'success',
-      endedAt,
-      durationMs,
-      resultMessage,
-    }).where(eq(systemSchedulerRuns.id, runId));
+    await db
+      .update(systemSchedulerRuns)
+      .set({
+        status: 'success',
+        endedAt,
+        durationMs,
+        resultMessage,
+      })
+      .where(eq(systemSchedulerRuns.id, runId));
     const alertMessage = await buildSystemTaskAlert(task.name, 'success', durationMs, resultMessage, policy);
     await updateSystemRunAlert(task, runId, alertMessage, policy);
     updateSystemTaskRunSnapshot(task.name, task.taskType, {
@@ -387,7 +472,7 @@ export async function executeSystemTask(
     return resultMessage;
   } catch (err) {
     const endedAt = options.measured?.endedAt ?? new Date();
-    const durationMs = options.measured?.durationMs ?? (endedAt.getTime() - startedAt.getTime());
+    const durationMs = options.measured?.durationMs ?? endedAt.getTime() - startedAt.getTime();
     const errorMessage = limitText(err instanceof Error ? err.message : String(err));
     // 系统调度任务失败进异常日志（任务中心作业已在 runner 内以 job_failure 采集并打标，这里不会重复）
     captureException(err, {
@@ -395,12 +480,15 @@ export async function executeSystemTask(
       job: { type: task.name, id: runId, final: true },
       extra: { title: task.title, module: task.module, taskType: task.taskType, triggerType, durationMs },
     });
-    await db.update(systemSchedulerRuns).set({
-      status: 'failed',
-      endedAt,
-      durationMs,
-      errorMessage,
-    }).where(eq(systemSchedulerRuns.id, runId));
+    await db
+      .update(systemSchedulerRuns)
+      .set({
+        status: 'failed',
+        endedAt,
+        durationMs,
+        errorMessage,
+      })
+      .where(eq(systemSchedulerRuns.id, runId));
     const alertMessage = await buildSystemTaskAlert(task.name, 'failed', durationMs, errorMessage, policy);
     await updateSystemRunAlert(task, runId, alertMessage, policy);
     updateSystemTaskRunSnapshot(task.name, task.taskType, {

@@ -32,7 +32,15 @@ describe('mapComment', () => {
   });
 
   it('对已删除评论输出占位内容', () => {
-    const dto = mapComment({ ...baseRow, deletedAt: new Date('2026-01-02T00:00:00Z'), user: { nickname: null, username: 'tester', avatar: null } }, 99, true);
+    const dto = mapComment(
+      {
+        ...baseRow,
+        deletedAt: new Date('2026-01-02T00:00:00Z'),
+        user: { nickname: null, username: 'tester', avatar: null },
+      },
+      99,
+      true,
+    );
     expect(dto.content).toBe('该评论已删除');
   });
 });

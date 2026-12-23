@@ -4,7 +4,9 @@ import { setAuditBeforeData } from '../../middleware/guard';
 import { defineContractRoute } from '../../lib/contract-route';
 import { validationHook, okBody } from '../../lib/openapi-schemas';
 import { lazyService } from '../../lib/lazy-service';
-const { listOauthConfigs, updateOauthConfig, getOauthConfigBeforeAudit } = lazyService(() => import('../../services/identity/oauth-config.service'));
+const { listOauthConfigs, updateOauthConfig, getOauthConfigBeforeAudit } = lazyService(
+  () => import('../../services/identity/oauth-config.service'),
+);
 
 const oauthConfigRouter = new OpenAPIHono({ defaultHook: validationHook });
 

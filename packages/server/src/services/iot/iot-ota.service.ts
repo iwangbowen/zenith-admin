@@ -15,8 +15,16 @@ import type { CreateIotOtaTaskInput, IotOtaPayload, IotOtaProgressInput } from '
 import { IOT_BATCH_DEVICE_MAX } from '@zenith/shared/iot';
 import { db } from '../../db';
 import {
-  iotDevices, iotDeviceState, iotFirmwares, iotOtaTaskDevices, iotOtaTasks, iotProducts,
-  type IotDeviceRow, type IotFirmwareRow, type IotOtaTaskDeviceRow, type IotOtaTaskRow,
+  iotDevices,
+  iotDeviceState,
+  iotFirmwares,
+  iotOtaTaskDevices,
+  iotOtaTasks,
+  iotProducts,
+  type IotDeviceRow,
+  type IotFirmwareRow,
+  type IotOtaTaskDeviceRow,
+  type IotOtaTaskRow,
 } from '../../db/schema';
 import { formatTimestamps } from '../../lib/datetime';
 import { requireFirstRow, requireRow } from '../../lib/db-assert';
@@ -86,16 +94,18 @@ export async function listIotOtaTasks(q: QueryOutputOf<typeof iotOtaTaskContract
     page,
     pageSize,
     count: () => db.$count(iotOtaTasks, where),
-    rows: () => withPagination(
-      db.select({ task: iotOtaTasks, productName: iotProducts.name })
-        .from(iotOtaTasks)
-        .leftJoin(iotProducts, eq(iotOtaTasks.productId, iotProducts.id))
-        .where(where)
-        .orderBy(desc(iotOtaTasks.id))
-        .$dynamic(),
-      page,
-      pageSize,
-    ),
+    rows: () =>
+      withPagination(
+        db
+          .select({ task: iotOtaTasks, productName: iotProducts.name })
+          .from(iotOtaTasks)
+          .leftJoin(iotProducts, eq(iotOtaTasks.productId, iotProducts.id))
+          .where(where)
+          .orderBy(desc(iotOtaTasks.id))
+          .$dynamic(),
+        page,
+        pageSize,
+      ),
     map: (r) => mapIotOtaTask(r.task, { productName: r.productName }),
   });
 }
@@ -106,8 +116,11 @@ export async function ensureIotOtaTaskExists(id: number): Promise<IotOtaTaskRow>
 
 export async function getIotOtaTask(id: number) {
   const row = await ensureIotOtaTaskExists(id);
-  const [product] = await db.select({ name: iotProducts.name })
-    .from(iotProducts).where(eq(iotProducts.id, row.productId)).limit(1);
+  const [product] = await db
+    .select({ name: iotProducts.name })
+    .from(iotProducts)
+    .where(eq(iotProducts.id, row.productId))
+    .limit(1);
   return mapIotOtaTask(row, { productName: product?.name ?? null });
 }
 
@@ -122,22 +135,27 @@ export async function listIotOtaTaskDevices(taskId: number, q: QueryOutputOf<typ
     page,
     pageSize,
     count: () => db.$count(iotOtaTaskDevices, where),
-    rows: () => withPagination(
-      db.select({ row: iotOtaTaskDevices, deviceName: iotDevices.name, deviceSn: iotDevices.sn })
-        .from(iotOtaTaskDevices)
-        .innerJoin(iotDevices, eq(iotOtaTaskDevices.deviceId, iotDevices.id))
-        .where(where)
-        .orderBy(desc(iotOtaTaskDevices.id))
-        .$dynamic(),
-      page,
-      pageSize,
-    ),
+    rows: () =>
+      withPagination(
+        db
+          .select({ row: iotOtaTaskDevices, deviceName: iotDevices.name, deviceSn: iotDevices.sn })
+          .from(iotOtaTaskDevices)
+          .innerJoin(iotDevices, eq(iotOtaTaskDevices.deviceId, iotDevices.id))
+          .where(where)
+          .orderBy(desc(iotOtaTaskDevices.id))
+          .$dynamic(),
+        page,
+        pageSize,
+      ),
     map: (r) => mapIotOtaTaskDevice(r.row, { deviceName: r.deviceName, deviceSn: r.deviceSn }),
   });
 }
 
 // ─── 任务创建与取消 ───────────────────────────────────────────────────────────
-function buildOtaPayload(taskId: number, firmware: Pick<IotFirmwareRow, 'version' | 'fileName' | 'size' | 'sha256'>): IotOtaPayload {
+function buildOtaPayload(
+  taskId: number,
+  firmware: Pick<IotFirmwareRow, 'version' | 'fileName' | 'size' | 'sha256'>,
+): IotOtaPayload {
   return {
     taskId,
     version: firmware.version,
@@ -156,55 +174,73 @@ export async function createIotOtaTask(input: CreateIotOtaTaskInput) {
   // 目标集：显式设备/分组 或 产品下全部启用设备；统一校验产品归属
   let deviceRows: Array<Pick<IotDeviceRow, 'id' | 'sn' | 'firmwareVersion' | 'productId' | 'status'>>;
   if (input.allDevices) {
-    deviceRows = await db.select({
-      id: iotDevices.id, sn: iotDevices.sn, firmwareVersion: iotDevices.firmwareVersion,
-      productId: iotDevices.productId, status: iotDevices.status,
-    })
+    deviceRows = await db
+      .select({
+        id: iotDevices.id,
+        sn: iotDevices.sn,
+        firmwareVersion: iotDevices.firmwareVersion,
+        productId: iotDevices.productId,
+        status: iotDevices.status,
+      })
       .from(iotDevices)
-      .where(buildWhere(
-        eq(iotDevices.productId, firmware.productId),
-        eq(iotDevices.status, 'enabled'),
-        tenantCondition(iotDevices, currentUser()),
-      ))
+      .where(
+        buildWhere(
+          eq(iotDevices.productId, firmware.productId),
+          eq(iotDevices.status, 'enabled'),
+          tenantCondition(iotDevices, currentUser()),
+        ),
+      )
       .limit(IOT_BATCH_DEVICE_MAX + 1);
     if (deviceRows.length > IOT_BATCH_DEVICE_MAX) {
-      throw new HTTPException(400, { message: `产品设备数超过单任务上限 ${IOT_BATCH_DEVICE_MAX}，请分批（按分组）下发` });
+      throw new HTTPException(400, {
+        message: `产品设备数超过单任务上限 ${IOT_BATCH_DEVICE_MAX}，请分批（按分组）下发`,
+      });
     }
   } else {
     const targets = await resolveIotBatchTargets(input.deviceIds, input.groupId, IOT_BATCH_DEVICE_MAX);
-    deviceRows = await db.select({
-      id: iotDevices.id, sn: iotDevices.sn, firmwareVersion: iotDevices.firmwareVersion,
-      productId: iotDevices.productId, status: iotDevices.status,
-    })
+    deviceRows = await db
+      .select({
+        id: iotDevices.id,
+        sn: iotDevices.sn,
+        firmwareVersion: iotDevices.firmwareVersion,
+        productId: iotDevices.productId,
+        status: iotDevices.status,
+      })
       .from(iotDevices)
       .where(inArray(iotDevices.id, targets.deviceIds));
   }
-  const eligible = deviceRows.filter((d) =>
-    d.productId === firmware.productId && d.status === 'enabled' && d.firmwareVersion !== firmware.version);
+  const eligible = deviceRows.filter(
+    (d) => d.productId === firmware.productId && d.status === 'enabled' && d.firmwareVersion !== firmware.version,
+  );
   if (eligible.length === 0) {
     throw new HTTPException(400, { message: '没有可升级的目标设备（需属于该固件产品、启用且版本不同）' });
   }
 
   const task = await db.transaction(async (tx) => {
-    const [created] = await tx.insert(iotOtaTasks).values({
-      title: `升级到 v${firmware.version}（${eligible.length} 台）`,
-      firmwareId: firmware.id,
-      productId: firmware.productId,
-      firmwareVersion: firmware.version,
-      timeoutMinutes: input.timeoutMinutes,
-      batchSize: input.batchSize ?? null,
-      failureThreshold: input.failureThreshold ?? null,
-      totalCount: eligible.length,
-      tenantId: getCreateTenantId(currentUser()),
-    }).returning();
+    const [created] = await tx
+      .insert(iotOtaTasks)
+      .values({
+        title: `升级到 v${firmware.version}（${eligible.length} 台）`,
+        firmwareId: firmware.id,
+        productId: firmware.productId,
+        firmwareVersion: firmware.version,
+        timeoutMinutes: input.timeoutMinutes,
+        batchSize: input.batchSize ?? null,
+        failureThreshold: input.failureThreshold ?? null,
+        totalCount: eligible.length,
+        tenantId: getCreateTenantId(currentUser()),
+      })
+      .returning();
     // 灰度分批：按目标顺序切批（batchSize 为空 = 全量一批）
     const size = input.batchSize ?? eligible.length;
-    await tx.insert(iotOtaTaskDevices).values(eligible.map((d, i) => ({
-      taskId: created.id,
-      deviceId: d.id,
-      fromVersion: d.firmwareVersion ?? null,
-      batchIndex: Math.floor(i / size) + 1,
-    })));
+    await tx.insert(iotOtaTaskDevices).values(
+      eligible.map((d, i) => ({
+        taskId: created.id,
+        deviceId: d.id,
+        fromVersion: d.firmwareVersion ?? null,
+        batchIndex: Math.floor(i / size) + 1,
+      })),
+    );
     return created;
   });
 
@@ -217,7 +253,8 @@ export async function createIotOtaTask(input: CreateIotOtaTaskInput) {
     if (pushOtaToDevice(d.sn, payload, { taskId: task.id, deviceId: d.id })) notifiedIds.push(d.id);
   }
   if (notifiedIds.length > 0) {
-    await db.update(iotOtaTaskDevices)
+    await db
+      .update(iotOtaTaskDevices)
       .set({ status: 'notified', notifiedAt: new Date() })
       .where(and(eq(iotOtaTaskDevices.taskId, task.id), inArray(iotOtaTaskDevices.deviceId, notifiedIds)));
   }
@@ -237,26 +274,28 @@ export async function releaseNextIotOtaBatch(id: number) {
   const [firmware] = await db.select().from(iotFirmwares).where(eq(iotFirmwares.id, task.firmwareId)).limit(1);
   if (!firmware?.fileId) throw new HTTPException(400, { message: '固件文件已被删除，无法继续放量' });
 
-  await db.update(iotOtaTasks)
-    .set({ currentBatch: nextBatch, status: 'running' })
-    .where(eq(iotOtaTasks.id, id));
+  await db.update(iotOtaTasks).set({ currentBatch: nextBatch, status: 'running' }).where(eq(iotOtaTasks.id, id));
 
   // 推送新批在线设备
-  const batchDevices = await db.select({ deviceId: iotOtaTaskDevices.deviceId, sn: iotDevices.sn })
+  const batchDevices = await db
+    .select({ deviceId: iotOtaTaskDevices.deviceId, sn: iotDevices.sn })
     .from(iotOtaTaskDevices)
     .innerJoin(iotDevices, eq(iotOtaTaskDevices.deviceId, iotDevices.id))
-    .where(and(
-      eq(iotOtaTaskDevices.taskId, id),
-      eq(iotOtaTaskDevices.batchIndex, nextBatch),
-      eq(iotOtaTaskDevices.status, 'pending'),
-    ));
+    .where(
+      and(
+        eq(iotOtaTaskDevices.taskId, id),
+        eq(iotOtaTaskDevices.batchIndex, nextBatch),
+        eq(iotOtaTaskDevices.status, 'pending'),
+      ),
+    );
   const payload = buildOtaPayload(id, firmware);
   const notifiedIds: number[] = [];
   for (const d of batchDevices) {
     if (pushOtaToDevice(d.sn, payload, { taskId: id, deviceId: d.deviceId })) notifiedIds.push(d.deviceId);
   }
   if (notifiedIds.length > 0) {
-    await db.update(iotOtaTaskDevices)
+    await db
+      .update(iotOtaTaskDevices)
       .set({ status: 'notified', notifiedAt: new Date() })
       .where(and(eq(iotOtaTaskDevices.taskId, id), inArray(iotOtaTaskDevices.deviceId, notifiedIds)));
   }
@@ -278,12 +317,15 @@ export async function cancelIotOtaTask(id: number) {
     throw new HTTPException(400, { message: '任务已结束，无法取消' });
   }
   await db.transaction(async (tx) => {
-    await tx.update(iotOtaTaskDevices)
+    await tx
+      .update(iotOtaTaskDevices)
       .set({ status: 'cancelled', finishedAt: new Date() })
-      .where(and(
-        eq(iotOtaTaskDevices.taskId, id),
-        inArray(iotOtaTaskDevices.status, ['pending', 'notified', 'downloading', 'installing']),
-      ));
+      .where(
+        and(
+          eq(iotOtaTaskDevices.taskId, id),
+          inArray(iotOtaTaskDevices.status, ['pending', 'notified', 'downloading', 'installing']),
+        ),
+      );
     await tx.update(iotOtaTasks).set({ status: 'cancelled' }).where(eq(iotOtaTasks.id, id));
   });
   return getIotOtaTask(id);
@@ -299,46 +341,71 @@ async function convergeOtaTask(taskId: number): Promise<void> {
   const [task] = await db.select().from(iotOtaTasks).where(eq(iotOtaTasks.id, taskId)).limit(1);
   if (!task || (task.status !== 'running' && task.status !== 'paused')) return;
 
-  const rows = await db.select({ status: iotOtaTaskDevices.status, cnt: count() })
+  const rows = await db
+    .select({ status: iotOtaTaskDevices.status, cnt: count() })
     .from(iotOtaTaskDevices)
     .where(eq(iotOtaTaskDevices.taskId, taskId))
     .groupBy(iotOtaTaskDevices.status);
   const by = new Map(rows.map((r) => [r.status, Number(r.cnt)]));
-  const active = (by.get('pending') ?? 0) + (by.get('notified') ?? 0)
-    + (by.get('downloading') ?? 0) + (by.get('installing') ?? 0);
+  const active =
+    (by.get('pending') ?? 0) + (by.get('notified') ?? 0) + (by.get('downloading') ?? 0) + (by.get('installing') ?? 0);
   const succeededCount = by.get('succeeded') ?? 0;
   const failedCount = by.get('failed') ?? 0;
 
   // 熔断判定：仅 running 任务；已放量范围 = batchIndex <= currentBatch
   if (task.status === 'running' && task.failureThreshold != null && failedCount > 0) {
-    const [released] = await db.select({
-      total: count(),
-      failed: sql<number>`count(*) filter (where ${iotOtaTaskDevices.status} = 'failed')`,
-    }).from(iotOtaTaskDevices)
-      .where(and(
-        eq(iotOtaTaskDevices.taskId, taskId),
-        lte(iotOtaTaskDevices.batchIndex, task.currentBatch),
-      ));
+    const [released] = await db
+      .select({
+        total: count(),
+        failed: sql<number>`count(*) filter (where ${iotOtaTaskDevices.status} = 'failed')`,
+      })
+      .from(iotOtaTaskDevices)
+      .where(and(eq(iotOtaTaskDevices.taskId, taskId), lte(iotOtaTaskDevices.batchIndex, task.currentBatch)));
     const releasedTotal = Number(released?.total ?? 0);
     const releasedFailed = Number(released?.failed ?? 0);
     if (releasedTotal > 0 && (releasedFailed / releasedTotal) * 100 >= task.failureThreshold) {
-      await db.update(iotOtaTasks)
+      await db
+        .update(iotOtaTasks)
         .set({ succeededCount, failedCount, status: 'paused' })
         .where(and(eq(iotOtaTasks.id, taskId), eq(iotOtaTasks.status, 'running')));
-      logger.warn(`[iot-ota] 任务 #${taskId} 失败率 ${((releasedFailed / releasedTotal) * 100).toFixed(0)}% 达熔断阈值 ${task.failureThreshold}%，已自动暂停`);
+      logger.warn(
+        `[iot-ota] 任务 #${taskId} 失败率 ${((releasedFailed / releasedTotal) * 100).toFixed(0)}% 达熔断阈值 ${task.failureThreshold}%，已自动暂停`,
+      );
       return;
     }
   }
 
   const updated = await db.transaction(async (tx) => {
-    const [row] = await tx.update(iotOtaTasks).set({ succeededCount, failedCount, ...(active === 0 ? { status: 'completed' as const } : {}) })
+    const [row] = await tx
+      .update(iotOtaTasks)
+      .set({ succeededCount, failedCount, ...(active === 0 ? { status: 'completed' as const } : {}) })
       .where(and(eq(iotOtaTasks.id, taskId), inArray(iotOtaTasks.status, ['running', 'paused'])))
-      .returning({ id: iotOtaTasks.id, status: iotOtaTasks.status, title: iotOtaTasks.title, firmwareVersion: iotOtaTasks.firmwareVersion, succeededCount: iotOtaTasks.succeededCount, failedCount: iotOtaTasks.failedCount, totalCount: iotOtaTasks.totalCount, tenantId: iotOtaTasks.tenantId });
-    if (row?.status === 'completed') await publishOpenEventInTx(tx, {
-      type: 'iot.ota.task_completed', tenantId: row.tenantId ?? null, businessKey: `iot-ota:${row.id}:completed`, orderingKey: `iot-ota:${row.id}`,
-      subjects: [{ type: 'iot.ota-task', key: String(row.id), role: 'primary' }],
-      data: { taskId: row.id, title: row.title, firmwareVersion: row.firmwareVersion, totalCount: row.totalCount, succeededCount: row.succeededCount, failedCount: row.failedCount },
-    });
+      .returning({
+        id: iotOtaTasks.id,
+        status: iotOtaTasks.status,
+        title: iotOtaTasks.title,
+        firmwareVersion: iotOtaTasks.firmwareVersion,
+        succeededCount: iotOtaTasks.succeededCount,
+        failedCount: iotOtaTasks.failedCount,
+        totalCount: iotOtaTasks.totalCount,
+        tenantId: iotOtaTasks.tenantId,
+      });
+    if (row?.status === 'completed')
+      await publishOpenEventInTx(tx, {
+        type: 'iot.ota.task_completed',
+        tenantId: row.tenantId ?? null,
+        businessKey: `iot-ota:${row.id}:completed`,
+        orderingKey: `iot-ota:${row.id}`,
+        subjects: [{ type: 'iot.ota-task', key: String(row.id), role: 'primary' }],
+        data: {
+          taskId: row.id,
+          title: row.title,
+          firmwareVersion: row.firmwareVersion,
+          totalCount: row.totalCount,
+          succeededCount: row.succeededCount,
+          failedCount: row.failedCount,
+        },
+      });
     return row;
   });
   if (updated && updated.status === 'completed') {
@@ -349,21 +416,25 @@ async function convergeOtaTask(taskId: number): Promise<void> {
 // ─── 设备侧协议 ───────────────────────────────────────────────────────────────
 /** 设备待升级载荷（WS 上线补推 / 心跳响应捎带）；无活跃任务返回 null，取到即标 notified。仅已放量批次可见 */
 export async function getPendingOtaPayload(device: IotDeviceRow): Promise<IotOtaPayload | null> {
-  const [row] = await db.select({ td: iotOtaTaskDevices, task: iotOtaTasks, firmware: iotFirmwares })
+  const [row] = await db
+    .select({ td: iotOtaTaskDevices, task: iotOtaTasks, firmware: iotFirmwares })
     .from(iotOtaTaskDevices)
     .innerJoin(iotOtaTasks, eq(iotOtaTaskDevices.taskId, iotOtaTasks.id))
     .innerJoin(iotFirmwares, eq(iotOtaTasks.firmwareId, iotFirmwares.id))
-    .where(and(
-      eq(iotOtaTaskDevices.deviceId, device.id),
-      inArray(iotOtaTaskDevices.status, ['pending', 'notified']),
-      eq(iotOtaTasks.status, 'running'),
-      lte(iotOtaTaskDevices.batchIndex, iotOtaTasks.currentBatch),
-    ))
+    .where(
+      and(
+        eq(iotOtaTaskDevices.deviceId, device.id),
+        inArray(iotOtaTaskDevices.status, ['pending', 'notified']),
+        eq(iotOtaTasks.status, 'running'),
+        lte(iotOtaTaskDevices.batchIndex, iotOtaTasks.currentBatch),
+      ),
+    )
     .orderBy(desc(iotOtaTaskDevices.id))
     .limit(1);
   if (!row) return null;
   if (row.td.status === 'pending') {
-    await db.update(iotOtaTaskDevices)
+    await db
+      .update(iotOtaTaskDevices)
       .set({ status: 'notified', notifiedAt: new Date() })
       .where(and(eq(iotOtaTaskDevices.id, row.td.id), eq(iotOtaTaskDevices.status, 'pending')));
   }
@@ -373,18 +444,21 @@ export async function getPendingOtaPayload(device: IotDeviceRow): Promise<IotOta
 /** 设备回报进度（ingest / WS 帧共用）：downloading/installing 更新进度，succeeded/failed 收敛 */
 export async function reportIotOtaProgress(device: IotDeviceRow, input: IotOtaProgressInput): Promise<void> {
   const terminal = input.status === 'succeeded' || input.status === 'failed';
-  const [maybeRow] = await db.update(iotOtaTaskDevices)
+  const [maybeRow] = await db
+    .update(iotOtaTaskDevices)
     .set({
       status: input.status,
       progress: input.status === 'succeeded' ? 100 : (input.progress ?? 0),
       errorMsg: input.status === 'failed' ? (input.errorMsg ?? '设备升级失败') : null,
       ...(terminal ? { finishedAt: new Date() } : {}),
     })
-    .where(and(
-      eq(iotOtaTaskDevices.taskId, input.taskId),
-      eq(iotOtaTaskDevices.deviceId, device.id),
-      inArray(iotOtaTaskDevices.status, ['pending', 'notified', 'downloading', 'installing']),
-    ))
+    .where(
+      and(
+        eq(iotOtaTaskDevices.taskId, input.taskId),
+        eq(iotOtaTaskDevices.deviceId, device.id),
+        inArray(iotOtaTaskDevices.status, ['pending', 'notified', 'downloading', 'installing']),
+      ),
+    )
     .returning({ id: iotOtaTaskDevices.id });
   requireRow(maybeRow, '升级任务不存在或已结束');
   if (terminal) await convergeOtaTask(input.taskId);
@@ -392,17 +466,21 @@ export async function reportIotOtaProgress(device: IotDeviceRow, input: IotOtaPr
 
 /** 固件版本上报确认：touchDevice 检测到版本变更时调用（与影子收敛同一语义） */
 export async function confirmIotOtaByVersion(deviceId: number, version: string): Promise<void> {
-  const rows = await db.select({ td: iotOtaTaskDevices })
+  const rows = await db
+    .select({ td: iotOtaTaskDevices })
     .from(iotOtaTaskDevices)
     .innerJoin(iotOtaTasks, eq(iotOtaTaskDevices.taskId, iotOtaTasks.id))
-    .where(and(
-      eq(iotOtaTaskDevices.deviceId, deviceId),
-      inArray(iotOtaTaskDevices.status, ['pending', 'notified', 'downloading', 'installing']),
-      eq(iotOtaTasks.status, 'running'),
-      eq(iotOtaTasks.firmwareVersion, version),
-    ));
+    .where(
+      and(
+        eq(iotOtaTaskDevices.deviceId, deviceId),
+        inArray(iotOtaTaskDevices.status, ['pending', 'notified', 'downloading', 'installing']),
+        eq(iotOtaTasks.status, 'running'),
+        eq(iotOtaTasks.firmwareVersion, version),
+      ),
+    );
   for (const { td } of rows) {
-    await db.update(iotOtaTaskDevices)
+    await db
+      .update(iotOtaTaskDevices)
       .set({ status: 'succeeded', progress: 100, finishedAt: new Date() })
       .where(eq(iotOtaTaskDevices.id, td.id));
     await convergeOtaTask(td.taskId);
@@ -411,16 +489,19 @@ export async function confirmIotOtaByVersion(deviceId: number, version: string):
 
 /** 设备下载固件前校验：需持有该任务的活跃升级行，返回固件文件 id */
 export async function ensureOtaDownloadAllowed(device: IotDeviceRow, taskId: number): Promise<string> {
-  const [maybeRow] = await db.select({ fileId: iotFirmwares.fileId, tdStatus: iotOtaTaskDevices.status })
+  const [maybeRow] = await db
+    .select({ fileId: iotFirmwares.fileId, tdStatus: iotOtaTaskDevices.status })
     .from(iotOtaTaskDevices)
     .innerJoin(iotOtaTasks, eq(iotOtaTaskDevices.taskId, iotOtaTasks.id))
     .innerJoin(iotFirmwares, eq(iotOtaTasks.firmwareId, iotFirmwares.id))
-    .where(and(
-      eq(iotOtaTaskDevices.taskId, taskId),
-      eq(iotOtaTaskDevices.deviceId, device.id),
-      inArray(iotOtaTaskDevices.status, ['notified', 'downloading', 'installing']),
-      eq(iotOtaTasks.status, 'running'),
-    ))
+    .where(
+      and(
+        eq(iotOtaTaskDevices.taskId, taskId),
+        eq(iotOtaTaskDevices.deviceId, device.id),
+        inArray(iotOtaTaskDevices.status, ['notified', 'downloading', 'installing']),
+        eq(iotOtaTasks.status, 'running'),
+      ),
+    )
     .limit(1);
   const row = requireRow(maybeRow, '无该任务的有效升级授权', 403);
   if (!row.fileId) throw new HTTPException(404, { message: '固件文件已被删除' });
@@ -433,15 +514,18 @@ export async function sweepIotOtaTimeouts(): Promise<string> {
   let failed = 0;
   for (const task of running) {
     const cutoff = new Date(Date.now() - task.timeoutMinutes * 60_000);
-    const overdue = await db.update(iotOtaTaskDevices)
+    const overdue = await db
+      .update(iotOtaTaskDevices)
       .set({ status: 'failed', errorMsg: `超过 ${task.timeoutMinutes} 分钟未完成`, finishedAt: new Date() })
-      .where(and(
-        eq(iotOtaTaskDevices.taskId, task.id),
-        inArray(iotOtaTaskDevices.status, ['pending', 'notified', 'downloading', 'installing']),
-        lte(iotOtaTaskDevices.batchIndex, task.currentBatch),
-        // 超时基准：通知时刻优先（灰度后批以放量通知起算），未通知的离线设备退回创建时刻
-        lt(sql`coalesce(${iotOtaTaskDevices.notifiedAt}, ${iotOtaTaskDevices.createdAt})`, cutoff),
-      ))
+      .where(
+        and(
+          eq(iotOtaTaskDevices.taskId, task.id),
+          inArray(iotOtaTaskDevices.status, ['pending', 'notified', 'downloading', 'installing']),
+          lte(iotOtaTaskDevices.batchIndex, task.currentBatch),
+          // 超时基准：通知时刻优先（灰度后批以放量通知起算），未通知的离线设备退回创建时刻
+          lt(sql`coalesce(${iotOtaTaskDevices.notifiedAt}, ${iotOtaTaskDevices.createdAt})`, cutoff),
+        ),
+      )
       .returning({ id: iotOtaTaskDevices.id });
     if (overdue.length > 0) {
       failed += overdue.length;
@@ -454,12 +538,25 @@ export async function sweepIotOtaTimeouts(): Promise<string> {
 
 /** Reauthorize the exact result through both the task and the current device. */
 export async function getIotOtaTaskDevice(id: number) {
-  const [found] = await db.select({ row: iotOtaTaskDevices, name: iotDevices.name, sn: iotDevices.sn, online: iotDeviceState.online })
-    .from(iotOtaTaskDevices).innerJoin(iotOtaTasks, eq(iotOtaTaskDevices.taskId, iotOtaTasks.id))
+  const [found] = await db
+    .select({ row: iotOtaTaskDevices, name: iotDevices.name, sn: iotDevices.sn, online: iotDeviceState.online })
+    .from(iotOtaTaskDevices)
+    .innerJoin(iotOtaTasks, eq(iotOtaTaskDevices.taskId, iotOtaTasks.id))
     .innerJoin(iotDevices, eq(iotOtaTaskDevices.deviceId, iotDevices.id))
     .leftJoin(iotDeviceState, eq(iotDeviceState.deviceId, iotDevices.id))
-    .where(buildWhere(eq(iotOtaTaskDevices.id, id), tenantCondition(iotOtaTasks, currentUser()), tenantCondition(iotDevices, currentUser()),
-      sql`${iotDevices.tenantId} is not distinct from ${iotOtaTasks.tenantId}`)).limit(1);
+    .where(
+      buildWhere(
+        eq(iotOtaTaskDevices.id, id),
+        tenantCondition(iotOtaTasks, currentUser()),
+        tenantCondition(iotDevices, currentUser()),
+        sql`${iotDevices.tenantId} is not distinct from ${iotOtaTasks.tenantId}`,
+      ),
+    )
+    .limit(1);
   const result = requireRow(found, '设备升级结果不存在或无权查看');
-  return mapIotOtaTaskDevice(result.row, { deviceName: result.name, deviceSn: result.sn, online: result.online ?? false });
+  return mapIotOtaTaskDevice(result.row, {
+    deviceName: result.name,
+    deviceSn: result.sn,
+    online: result.online ?? false,
+  });
 }

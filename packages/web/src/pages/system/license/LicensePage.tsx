@@ -1,4 +1,15 @@
-import { Banner, Button, Descriptions, Empty, Popconfirm, Space, Tabs, Tag, Toast, Typography } from '@douyinfe/semi-ui';
+import {
+  Banner,
+  Button,
+  Descriptions,
+  Empty,
+  Popconfirm,
+  Space,
+  Tabs,
+  Tag,
+  Toast,
+  Typography,
+} from '@douyinfe/semi-ui';
 import { JsonEditor } from '@/components/JsonEditor';
 import PageLoading from '@/components/PageLoading';
 import { ConfigurableTable } from '@/components/ConfigurableTable';
@@ -6,10 +17,20 @@ import { listTableProps } from '@/components/list-page';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { useState } from 'react';
 import { Copy, KeyRound, ShieldCheck, Upload } from 'lucide-react';
-import { LICENSE_FEATURE_OPTIONS, LICENSE_STATUS_LABELS, type LicenseEventItem, type LicenseStatus } from '@zenith/shared/licensing';
+import {
+  LICENSE_FEATURE_OPTIONS,
+  LICENSE_STATUS_LABELS,
+  type LicenseEventItem,
+  type LicenseStatus,
+} from '@zenith/shared/licensing';
 import { usePermission } from '@/hooks/usePermission';
 import { useUrlTabState } from '@/hooks/useUrlTabState';
-import { useActivateLicense, useDeactivateLicense, useLicenseEvents, useLicensingStatus } from '@/hooks/queries/licensing';
+import {
+  useActivateLicense,
+  useDeactivateLicense,
+  useLicenseEvents,
+  useLicensingStatus,
+} from '@/hooks/queries/licensing';
 import { usePagination } from '@/hooks/usePagination';
 import { copyTextWithToast } from '@/utils/clipboard';
 import { EMPTY_PLACEHOLDER } from '@/utils/table-columns';
@@ -82,11 +103,20 @@ function OverviewTab() {
         />
       )}
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '24px 48px', width: '100%' }}>
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
+          gap: '24px 48px',
+          width: '100%',
+        }}
+      >
         <section>
           <div style={sectionTitleStyle}>
             当前授权
-            <Tag color={STATUS_COLORS[effective.status] ?? 'grey'} style={{ marginLeft: 8 }}>{statusLabel(effective.status)}</Tag>
+            <Tag color={STATUS_COLORS[effective.status] ?? 'grey'} style={{ marginLeft: 8 }}>
+              {statusLabel(effective.status)}
+            </Tag>
           </div>
           {license ? (
             <>
@@ -102,7 +132,9 @@ function OverviewTab() {
                   { key: '签发密钥', value: license.keyId },
                   { key: '激活时间', value: license.activatedAt },
                   { key: '最近校验', value: license.lastVerifiedAt ?? EMPTY_PLACEHOLDER },
-                  ...(license.invalidReason ? [{ key: '异常原因', value: <Text type="danger">{license.invalidReason}</Text> }] : []),
+                  ...(license.invalidReason
+                    ? [{ key: '异常原因', value: <Text type="danger">{license.invalidReason}</Text> }]
+                    : []),
                 ]}
               />
               {hasPermission('system:license:manage') && (
@@ -114,7 +146,9 @@ function OverviewTab() {
                       deactivateMutation.mutate({}, { onSuccess: () => Toast.success('已停用') });
                     }}
                   >
-                    <Button type="danger" theme="light" loading={deactivateMutation.isPending}>停用 License</Button>
+                    <Button type="danger" theme="light" loading={deactivateMutation.isPending}>
+                      停用 License
+                    </Button>
                   </Popconfirm>
                 </div>
               )}
@@ -123,7 +157,11 @@ function OverviewTab() {
             <Empty
               image={<KeyRound size={40} style={{ color: 'var(--semi-color-text-3)' }} />}
               title="未激活 License"
-              description={installation.mode === 'off' ? '当前为 off 模式，无需 License 即可使用全部功能。' : '请在「激活」页签粘贴 .zenlic 文件内容完成激活。'}
+              description={
+                installation.mode === 'off'
+                  ? '当前为 off 模式，无需 License 即可使用全部功能。'
+                  : '请在「激活」页签粘贴 .zenlic 文件内容完成激活。'
+              }
               style={{ padding: '24px 0' }}
             />
           )}
@@ -138,12 +176,28 @@ function OverviewTab() {
                 key: '安装 ID',
                 value: (
                   <Space spacing={4}>
-                    <Text ellipsis={{ showTooltip: true }} style={{ maxWidth: 220 }}>{installation.installationId}</Text>
-                    <Button size="small" theme="borderless" icon={<Copy size={14} />} onClick={() => void copyInstallationId()} />
+                    <Text ellipsis={{ showTooltip: true }} style={{ maxWidth: 220 }}>
+                      {installation.installationId}
+                    </Text>
+                    <Button
+                      size="small"
+                      theme="borderless"
+                      icon={<Copy size={14} />}
+                      onClick={() => void copyInstallationId()}
+                    />
                   </Space>
                 ),
               },
-              { key: '运行模式', value: <Tag color={installation.mode === 'required' ? 'red' : installation.mode === 'warn' ? 'orange' : 'grey'}>{installation.mode}</Tag> },
+              {
+                key: '运行模式',
+                value: (
+                  <Tag
+                    color={installation.mode === 'required' ? 'red' : installation.mode === 'warn' ? 'orange' : 'grey'}
+                  >
+                    {installation.mode}
+                  </Tag>
+                ),
+              },
               { key: '模式说明', value: MODE_DESCRIPTIONS[installation.mode] ?? installation.mode },
               { key: '活跃节点', value: installation.activeNodes },
               { key: '授权版本号', value: installation.licenseEpoch },
@@ -166,17 +220,25 @@ function OverviewTab() {
               <div
                 key={opt.value}
                 style={{
-                  display: 'flex', alignItems: 'center', gap: 8, padding: '8px 12px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 8,
+                  padding: '8px 12px',
                   borderRadius: 'var(--semi-border-radius-medium)',
                   border: '1px solid var(--semi-color-border)',
                   background: enabled ? 'var(--semi-color-success-light-default)' : 'var(--semi-color-fill-0)',
                   opacity: enabled ? 1 : 0.65,
                 }}
               >
-                <ShieldCheck size={16} style={{ color: enabled ? 'var(--semi-color-success)' : 'var(--semi-color-text-3)' }} />
+                <ShieldCheck
+                  size={16}
+                  style={{ color: enabled ? 'var(--semi-color-success)' : 'var(--semi-color-text-3)' }}
+                />
                 <span style={{ fontSize: 13 }}>{opt.label}</span>
                 {enabled && !inLicense && installation.mode === 'warn' && (
-                  <Tag size="small" color="orange" style={{ marginLeft: 'auto' }}>warn 放行</Tag>
+                  <Tag size="small" color="orange" style={{ marginLeft: 'auto' }}>
+                    warn 放行
+                  </Tag>
                 )}
               </div>
             );
@@ -227,7 +289,11 @@ function ActivateTab() {
       >
         验证并激活
       </Button>
-      {!canManage && <Text type="tertiary" size="small">当前账号无激活权限（system:license:manage）</Text>}
+      {!canManage && (
+        <Text type="tertiary" size="small">
+          当前账号无激活权限（system:license:manage）
+        </Text>
+      )}
     </Space>
   );
 }
@@ -280,10 +346,18 @@ export default function LicensePage() {
         lazyRender
         keepDOM={false}
       >
-        <Tabs.TabPane tab="授权概览" itemKey="overview"><OverviewTab /></Tabs.TabPane>
-        <Tabs.TabPane tab="激活" itemKey="activate"><ActivateTab /></Tabs.TabPane>
-        <Tabs.TabPane tab="生成授权文件" itemKey="generate"><GenerateLicenseTab /></Tabs.TabPane>
-        <Tabs.TabPane tab="事件日志" itemKey="events"><EventsTab /></Tabs.TabPane>
+        <Tabs.TabPane tab="授权概览" itemKey="overview">
+          <OverviewTab />
+        </Tabs.TabPane>
+        <Tabs.TabPane tab="激活" itemKey="activate">
+          <ActivateTab />
+        </Tabs.TabPane>
+        <Tabs.TabPane tab="生成授权文件" itemKey="generate">
+          <GenerateLicenseTab />
+        </Tabs.TabPane>
+        <Tabs.TabPane tab="事件日志" itemKey="events">
+          <EventsTab />
+        </Tabs.TabPane>
       </Tabs>
     </div>
   );

@@ -48,13 +48,16 @@ export async function listMemberTags() {
 
 export async function createMemberTag(input: SaveMemberTagInput) {
   try {
-    const [row] = await db.insert(memberTags).values({
-      name: input.name,
-      color: input.color ?? null,
-      description: input.description ?? null,
-      sort: input.sort ?? 0,
-      status: input.status ?? 'enabled',
-    }).returning();
+    const [row] = await db
+      .insert(memberTags)
+      .values({
+        name: input.name,
+        color: input.color ?? null,
+        description: input.description ?? null,
+        sort: input.sort ?? 0,
+        status: input.status ?? 'enabled',
+      })
+      .returning();
     return mapMemberTag(row, 0);
   } catch (err) {
     rethrowPgUniqueViolation(err, '标签名称已存在');
@@ -110,7 +113,9 @@ export async function batchAddMemberTags(memberIds: number[], tagIds: number[]):
   if (uniqueMembers.length === 0 || uniqueTags.length === 0) return 0;
   return db.transaction(async (tx) => {
     await ensureTagIdsValid(tx, uniqueTags);
-    const validMembers = await tx.select({ id: members.id }).from(members)
+    const validMembers = await tx
+      .select({ id: members.id })
+      .from(members)
       .where(and(inArray(members.id, uniqueMembers), isNull(members.deletedAt)));
     if (validMembers.length === 0) return 0;
     const values = validMembers.flatMap((m) => uniqueTags.map((tagId) => ({ memberId: m.id, tagId })));

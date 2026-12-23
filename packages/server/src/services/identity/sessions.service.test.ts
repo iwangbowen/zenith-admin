@@ -1,11 +1,23 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const state = {
-  user: { userId: 1, username: 'admin', roles: ['super_admin'], tenantId: null as number | null, viewingTenantId: undefined as number | null | undefined },
+  user: {
+    userId: 1,
+    username: 'admin',
+    roles: ['super_admin'],
+    tenantId: null as number | null,
+    viewingTenantId: undefined as number | null | undefined,
+  },
   multiTenantMode: true,
 };
 
-vi.mock('../../config', () => ({ config: { get multiTenantMode() { return state.multiTenantMode; } } }));
+vi.mock('../../config', () => ({
+  config: {
+    get multiTenantMode() {
+      return state.multiTenantMode;
+    },
+  },
+}));
 // 部门补充查询使用替身；这些用例聚焦会话的租户可见性与强制下线权限。
 vi.mock('../../db', () => ({
   db: {
@@ -18,7 +30,10 @@ vi.mock('../../db', () => ({
 }));
 vi.mock('../../lib/context', () => ({ currentUser: () => state.user }));
 vi.mock('../../lib/ws-manager', () => ({
-  sendToToken: vi.fn(), closeTokenConnection: vi.fn(), sendToUser: vi.fn(), closeUserConnections: vi.fn(),
+  sendToToken: vi.fn(),
+  closeTokenConnection: vi.fn(),
+  sendToUser: vi.fn(),
+  closeUserConnections: vi.fn(),
 }));
 vi.mock('../../lib/session-manager', () => ({
   getOnlineSessions: vi.fn(),
@@ -32,14 +47,24 @@ const { listSessions, forceLogoutSession, forceLogoutVisibleUserSessions } = awa
 
 function session(tokenId: string, userId: number, tenantId: number | null) {
   return {
-    tokenId, userId, username: `u${userId}`, nickname: `U${userId}`, tenantId, client: 'web' as const,
-    ip: '10.0.0.1', location: null, browser: 'Chrome', os: 'Windows', loginAt: new Date(), lastActiveAt: new Date(),
+    tokenId,
+    userId,
+    username: `u${userId}`,
+    nickname: `U${userId}`,
+    tenantId,
+    client: 'web' as const,
+    ip: '10.0.0.1',
+    location: null,
+    browser: 'Chrome',
+    os: 'Windows',
+    loginAt: new Date(),
+    lastActiveAt: new Date(),
   };
 }
 
 const ALL = [
-  session('super', 1, null),     // 平台超管
-  session('global', 2, null),    // 无租户的普通管理员
+  session('super', 1, null), // 平台超管
+  session('global', 2, null), // 无租户的普通管理员
   session('t1-a', 10, 1),
   session('t1-b', 11, 1),
   session('t2-a', 20, 2),
@@ -93,4 +118,3 @@ describe('在线会话可见范围（M2）', () => {
     expect(result.total).toBe(4);
   });
 });
-

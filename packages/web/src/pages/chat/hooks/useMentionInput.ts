@@ -11,7 +11,11 @@ const ALL_MEMBERS_VIRTUAL: ChatGroupMember = { id: -1, nickname: '全体成员',
  * 输入框 @提及：光标前的 `@query` 解析、候选成员过滤（含 @全体成员）、键盘高亮索引与手动关闭态
  */
 export function useMentionInput({
-  activeConv, input, inputRef, activeGroupMembers, currentUserId,
+  activeConv,
+  input,
+  inputRef,
+  activeGroupMembers,
+  currentUserId,
 }: {
   activeConv: ChatConversation | null;
   input: string;
@@ -41,11 +45,13 @@ export function useMentionInput({
     if (!mentionState) return [];
     const query = mentionState.query;
     const kw = query.trim();
-    const members = activeGroupMembers.filter((member) => {
-      if (member.id === currentUserId) return false;
-      if (!kw) return true;
-      return textMatches(member.nickname, kw) || textMatches(member.username, kw);
-    }).slice(0, 7);
+    const members = activeGroupMembers
+      .filter((member) => {
+        if (member.id === currentUserId) return false;
+        if (!kw) return true;
+        return textMatches(member.nickname, kw) || textMatches(member.username, kw);
+      })
+      .slice(0, 7);
     // 在群聊中支持 @全体成员
     if (activeConv?.type === 'group') {
       const allMatches = !kw || textMatches('全体成员', kw) || textMatches('all', kw);
@@ -60,7 +66,15 @@ export function useMentionInput({
     setMentionActiveIndex(0);
   }, [mentionCandidates]);
 
-  return { mentionState, mentionCandidates, mentionActiveIndex, setMentionActiveIndex, mentionClosed, setMentionClosed, mentionListRef };
+  return {
+    mentionState,
+    mentionCandidates,
+    mentionActiveIndex,
+    setMentionActiveIndex,
+    mentionClosed,
+    setMentionClosed,
+    mentionListRef,
+  };
 }
 
 export type MentionInput = ReturnType<typeof useMentionInput>;

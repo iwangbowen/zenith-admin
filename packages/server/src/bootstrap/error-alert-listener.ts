@@ -18,13 +18,17 @@ function loadAlertService(): Promise<typeof import('../services/analytics/error-
 export function registerErrorAlertListener(): () => void {
   return onErrorRecorded((input, recorded) => {
     void loadAlertService()
-      .then(({ evaluateAlertsForError }) => evaluateAlertsForError({
-        tenantId: input.tenantId,
-        source: input.source,
-        errorType: input.errorType,
-        level: input.level,
-        isNewGroup: recorded.isNewGroup,
-      }))
-      .catch((err: unknown) => logger.warn('[error-alert] 评估异常实时告警失败', { err: err instanceof Error ? err.message : String(err) }));
+      .then(({ evaluateAlertsForError }) =>
+        evaluateAlertsForError({
+          tenantId: input.tenantId,
+          source: input.source,
+          errorType: input.errorType,
+          level: input.level,
+          isNewGroup: recorded.isNewGroup,
+        }),
+      )
+      .catch((err: unknown) =>
+        logger.warn('[error-alert] 评估异常实时告警失败', { err: err instanceof Error ? err.message : String(err) }),
+      );
   });
 }

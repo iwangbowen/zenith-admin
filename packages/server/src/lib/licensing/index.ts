@@ -1,17 +1,17 @@
 import { HTTPException } from 'hono/http-exception';
 import type { MiddlewareHandler } from 'hono';
-import { isLicenseFeatureKey, LICENSE_FEATURE_LABELS, type LicenseFeatureKey, type LicenseMode } from '@zenith/shared/licensing';
+import {
+  isLicenseFeatureKey,
+  LICENSE_FEATURE_LABELS,
+  type LicenseFeatureKey,
+  type LicenseMode,
+} from '@zenith/shared/licensing';
 import { config } from '../../config';
 import { getLicenseSnapshot, logFeatureDeniedThrottled } from './snapshot';
 
 export { verifyLicenseEnvelope } from './signature';
 export { ensureInstallation, readLicenseEpoch, bumpLicenseEpoch } from './installation';
-export {
-  getLicenseSnapshot,
-  invalidateLicenseSnapshot,
-  evaluatePayloadStatus,
-  type LicenseSnapshot,
-} from './snapshot';
+export { getLicenseSnapshot, invalidateLicenseSnapshot, evaluatePayloadStatus, type LicenseSnapshot } from './snapshot';
 export { usingTestIssuerKey, TEST_KEY_ID } from './keys';
 
 /**

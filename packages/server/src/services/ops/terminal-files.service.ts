@@ -125,9 +125,7 @@ export async function listDirectory(
 }
 
 /** 打开文件下载流（校验存在且非目录）。 */
-export async function openDownloadStream(
-  filePath: string,
-): Promise<{ stream: Readable; fileName: string }> {
+export async function openDownloadStream(filePath: string): Promise<{ stream: Readable; fileName: string }> {
   const resolved = path.resolve(filePath);
   const stat = await fs.stat(resolved).catch(rethrowFileReadError);
   if (stat.isDirectory()) {
@@ -217,8 +215,14 @@ async function detectWslDistros(): Promise<string[]> {
   try {
     const { stdout } = await execFileAsync('wsl.exe', ['-l', '-q'], { timeout: 3000, encoding: 'buffer' });
     // wsl.exe -l -q 输出 UTF-16 LE（有 BOM），需转换为 UTF-8
-    const text = stdout.toString('utf16le').replaceAll(/[\ufffd\0]/g, '').replaceAll('\r', '');
-    return text.split('\n').map((l) => l.trim()).filter(Boolean);
+    const text = stdout
+      .toString('utf16le')
+      .replaceAll(/[\ufffd\0]/g, '')
+      .replaceAll('\r', '');
+    return text
+      .split('\n')
+      .map((l) => l.trim())
+      .filter(Boolean);
   } catch {
     return [];
   }
@@ -261,14 +265,23 @@ async function detectShellListing(): Promise<TerminalShellListing> {
     const wslDistros = await detectWslDistros();
     for (const distro of wslDistros) {
       // --cd ~ 确保 WSL 从 Linux 用户主目录启动，--exec bash -l 避免默认 shell 异常
-      shells.push({ id: `wsl:${distro}`, label: `WSL: ${distro}`, path: 'wsl.exe', args: ['-d', distro, '--cd', '~', '--exec', 'bash', '-l'] });
+      shells.push({
+        id: `wsl:${distro}`,
+        label: `WSL: ${distro}`,
+        path: 'wsl.exe',
+        args: ['-d', distro, '--cd', '~', '--exec', 'bash', '-l'],
+      });
     }
     return { platform, shells, defaultShell: 'powershell' };
   }
 
   const known: { id: string; label: string; candidates: string[] }[] = [
     { id: 'bash', label: 'Bash', candidates: ['/bin/bash', '/usr/bin/bash', '/usr/local/bin/bash'] },
-    { id: 'zsh', label: 'Zsh', candidates: ['/bin/zsh', '/usr/bin/zsh', '/usr/local/bin/zsh', '/opt/homebrew/bin/zsh'] },
+    {
+      id: 'zsh',
+      label: 'Zsh',
+      candidates: ['/bin/zsh', '/usr/bin/zsh', '/usr/local/bin/zsh', '/opt/homebrew/bin/zsh'],
+    },
     { id: 'fish', label: 'Fish', candidates: ['/usr/bin/fish', '/usr/local/bin/fish', '/opt/homebrew/bin/fish'] },
     { id: 'sh', label: 'sh', candidates: ['/bin/sh', '/usr/bin/sh'] },
   ];
@@ -424,7 +437,12 @@ function probeDrive(letter: string): Promise<string | null> {
   return new Promise((resolve) => {
     const timer = setTimeout(() => resolve(null), DRIVE_PROBE_TIMEOUT_MS);
     timer.unref();
-    fs.access(`${letter}:\\`).then(() => resolve(`${letter}:`), () => resolve(null)).finally(() => clearTimeout(timer));
+    fs.access(`${letter}:\\`)
+      .then(
+        () => resolve(`${letter}:`),
+        () => resolve(null),
+      )
+      .finally(() => clearTimeout(timer));
   });
 }
 
@@ -434,8 +452,9 @@ function probeDrive(letter: string): Promise<string | null> {
 function detectWindowsDrives(): Promise<string[]> {
   const now = Date.now();
   if (drivesCache && now - drivesCache.at < DRIVES_CACHE_TTL_MS) return drivesCache.promise;
-  const promise = Promise.all([...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].map(probeDrive))
-    .then((results) => results.filter((drive): drive is string => drive !== null));
+  const promise = Promise.all([...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].map(probeDrive)).then((results) =>
+    results.filter((drive): drive is string => drive !== null),
+  );
   drivesCache = { at: now, promise };
   return promise;
 }
@@ -467,7 +486,11 @@ export async function moveEntry(from: string, to: string): Promise<TerminalFileE
   const src = path.resolve(from);
   const dst = path.resolve(to);
   if (src === dst) return buildEntry(src);
-  try { await fs.stat(src); } catch { throw new HTTPException(404, { message: '源路径不存在' }); }
+  try {
+    await fs.stat(src);
+  } catch {
+    throw new HTTPException(404, { message: '源路径不存在' });
+  }
   if (await pathExists(dst)) throw new HTTPException(400, { message: '目标路径已存在' });
   await fs.mkdir(path.dirname(dst), { recursive: true });
   try {
@@ -491,7 +514,11 @@ export async function copyEntry(from: string, to: string): Promise<TerminalFileE
   if (!from?.trim() || !to?.trim()) throw new HTTPException(400, { message: '缺少路径参数' });
   const src = path.resolve(from);
   const dst = path.resolve(to);
-  try { await fs.stat(src); } catch { throw new HTTPException(404, { message: '源路径不存在' }); }
+  try {
+    await fs.stat(src);
+  } catch {
+    throw new HTTPException(404, { message: '源路径不存在' });
+  }
   // cp 自带「目标已存在即失败」：不覆盖、不探测
   try {
     await fs.cp(src, dst, { recursive: true, force: false, errorOnExist: true });
@@ -538,12 +565,14 @@ export async function compressToZip(
   await fs.mkdir(path.dirname(dst), { recursive: true });
 
   // 先探明每个入口是文件还是目录：Promise 执行器内无法 await
-  const sources = await Promise.all(paths.map(async (p) => {
-    const resolved = path.resolve(p);
-    const st = await fs.stat(resolved).catch(() => null);
-    if (!st) throw new HTTPException(404, { message: `路径不存在: ${resolved}` });
-    return { resolved, name: path.basename(resolved), isDir: st.isDirectory() };
-  }));
+  const sources = await Promise.all(
+    paths.map(async (p) => {
+      const resolved = path.resolve(p);
+      const st = await fs.stat(resolved).catch(() => null);
+      if (!st) throw new HTTPException(404, { message: `路径不存在: ${resolved}` });
+      return { resolved, name: path.basename(resolved), isDir: st.isDirectory() };
+    }),
+  );
 
   let cancelled = false;
   try {
@@ -555,7 +584,8 @@ export async function compressToZip(
       archive.on('error', reject);
       if (options.onProgress) {
         archive.on('progress', (p: { entries: { total: number; processed: number } }) => {
-          void options.onProgress?.(p.entries.processed, p.entries.total)
+          void options
+            .onProgress?.(p.entries.processed, p.entries.total)
             .then((cancelRequested) => {
               if (!cancelRequested || cancelled) return;
               cancelled = true;
@@ -588,7 +618,11 @@ export async function compressToZip(
  */
 export async function chmodEntry(filePath: string, mode: number): Promise<void> {
   const resolved = path.resolve(filePath);
-  try { await fs.stat(resolved); } catch { throw new HTTPException(404, { message: '路径不存在' }); }
+  try {
+    await fs.stat(resolved);
+  } catch {
+    throw new HTTPException(404, { message: '路径不存在' });
+  }
   try {
     await fs.chmod(resolved, mode);
   } catch (err) {
@@ -625,8 +659,14 @@ async function runArchiveCommand(file: string, args: string[], isCancelled?: () 
     await new Promise<void>((resolve, reject) => {
       child.on('error', reject);
       child.on('close', (code) => {
-        if (cancelled) { reject(new ArchiveCancelledError()); return; }
-        if (code === 0) { resolve(); return; }
+        if (cancelled) {
+          reject(new ArchiveCancelledError());
+          return;
+        }
+        if (code === 0) {
+          resolve();
+          return;
+        }
         reject(new Error(`命令退出码 ${code}`));
       });
     });
@@ -672,11 +712,7 @@ export async function extractArchive(
       const outName = path.basename(src).replace(/\.gz$/i, '') || 'extracted';
       // 流式解压：gunzipSync 会在解压期间完全占住事件循环，
       // 一个几百 MB 的 .gz 足以让整个服务在数秒内不响应任何请求。
-      await pipeline(
-        createReadStream(src),
-        zlib.createGunzip(),
-        createWriteStream(path.join(dst, outName)),
-      );
+      await pipeline(createReadStream(src), zlib.createGunzip(), createWriteStream(path.join(dst, outName)));
     } else {
       // tar / tar.gz / tgz / tar.bz2 / tar.xz：tar 自动识别压缩格式
       await runArchiveCommand('tar', ['-xf', src, '-C', dst], isCancelled);
@@ -690,7 +726,10 @@ export async function extractArchive(
 }
 
 /** 计算文件校验和（md5 / sha1 / sha256），流式读取避免大文件占用内存 */
-export async function computeChecksum(filePath: string, algo: 'md5' | 'sha1' | 'sha256'): Promise<{ algo: string; hash: string; size: number }> {
+export async function computeChecksum(
+  filePath: string,
+  algo: 'md5' | 'sha1' | 'sha256',
+): Promise<{ algo: string; hash: string; size: number }> {
   const src = path.resolve(filePath);
   const stat = await fs.stat(src).catch(() => null);
   if (!stat || !stat.isFile()) throw new HTTPException(404, { message: '文件不存在' });
@@ -737,13 +776,24 @@ export async function searchFiles(dir: string, keyword: string, maxResults = 200
     }
     const cur = queue.shift() as string;
     let dirents;
-    try { dirents = await fs.readdir(cur, { withFileTypes: true }); } catch { continue; }
+    try {
+      dirents = await fs.readdir(cur, { withFileTypes: true });
+    } catch {
+      continue;
+    }
     for (const d of dirents) {
       visited += 1;
       const full = path.join(cur, d.name);
       if (d.name.toLowerCase().includes(kw)) {
-        try { results.push(await buildEntry(full)); } catch { /* skip */ }
-        if (results.length >= maxResults) { truncated = true; break; }
+        try {
+          results.push(await buildEntry(full));
+        } catch {
+          /* skip */
+        }
+        if (results.length >= maxResults) {
+          truncated = true;
+          break;
+        }
       }
       if (d.isDirectory()) queue.push(full);
     }
@@ -752,7 +802,9 @@ export async function searchFiles(dir: string, keyword: string, maxResults = 200
 }
 
 /** 递归统计目录大小（节点数与时间双上限，`truncated` 表示结果不完整） */
-export async function computeDirSize(dir: string): Promise<{ size: number; files: number; dirs: number; truncated: boolean }> {
+export async function computeDirSize(
+  dir: string,
+): Promise<{ size: number; files: number; dirs: number; truncated: boolean }> {
   const root = path.resolve(dir);
   const stat = await fs.stat(root).catch(() => null);
   if (!stat) throw new HTTPException(404, { message: '目录不存在' });
@@ -766,10 +818,17 @@ export async function computeDirSize(dir: string): Promise<{ size: number; files
   const queue: string[] = [root];
   let timedOut = false;
   while (queue.length > 0 && visited < MAX_VISITED) {
-    if (Date.now() > deadline) { timedOut = true; break; }
+    if (Date.now() > deadline) {
+      timedOut = true;
+      break;
+    }
     const cur = queue.shift() as string;
     let dirents;
-    try { dirents = await fs.readdir(cur, { withFileTypes: true }); } catch { continue; }
+    try {
+      dirents = await fs.readdir(cur, { withFileTypes: true });
+    } catch {
+      continue;
+    }
     for (const d of dirents) {
       visited += 1;
       if (visited >= MAX_VISITED) break;
@@ -782,7 +841,9 @@ export async function computeDirSize(dir: string): Promise<{ size: number; files
           const s = await fs.stat(full);
           size += s.size;
           files += 1;
-        } catch { /* skip */ }
+        } catch {
+          /* skip */
+        }
       }
     }
   }

@@ -69,7 +69,14 @@ const providers: TenantIdentityProvider[] = [
     ldapGroupBaseDn: null,
     ldapGroupFilter: null,
     ldapTimeoutMs: 5000,
-    attributeMapping: { subject: 'sub', email: 'email', username: 'preferred_username', nickname: 'name', phone: 'phone_number', department: 'department' },
+    attributeMapping: {
+      subject: 'sub',
+      email: 'email',
+      username: 'preferred_username',
+      nickname: 'name',
+      phone: 'phone_number',
+      department: 'department',
+    },
     jitEnabled: true,
     autoLinkByEmail: false,
     defaultRoleIds: [2],
@@ -108,7 +115,14 @@ const providers: TenantIdentityProvider[] = [
     ldapGroupBaseDn: null,
     ldapGroupFilter: null,
     ldapTimeoutMs: 5000,
-    attributeMapping: { subject: 'NameID', email: 'email', username: 'username', nickname: 'displayName', phone: 'phone', department: 'department' },
+    attributeMapping: {
+      subject: 'NameID',
+      email: 'email',
+      username: 'username',
+      nickname: 'displayName',
+      phone: 'phone',
+      department: 'department',
+    },
     jitEnabled: false,
     autoLinkByEmail: false,
     defaultRoleIds: [],
@@ -142,12 +156,20 @@ const providers: TenantIdentityProvider[] = [
     ldapBindDn: 'cn=readonly,dc=example,dc=com',
     ldapBindPassword: SECRET_PLACEHOLDER,
     ldapUserFilter: '(&(objectClass=person)(|(sAMAccountName={{username}})(mail={{username}})))',
-    ldapUserSearchFilter: '(&(objectClass=person)(|(displayName=*{{keyword}}*)(sAMAccountName=*{{keyword}}*)(mail=*{{keyword}}*)))',
+    ldapUserSearchFilter:
+      '(&(objectClass=person)(|(displayName=*{{keyword}}*)(sAMAccountName=*{{keyword}}*)(mail=*{{keyword}}*)))',
     ldapSyncFilter: '(&(objectClass=person)(|(sAMAccountName=*)(mail=*)))',
     ldapGroupBaseDn: 'ou=groups,dc=example,dc=com',
     ldapGroupFilter: '(member={{dn}})',
     ldapTimeoutMs: 5000,
-    attributeMapping: { subject: 'objectGUID', email: 'mail', username: 'sAMAccountName', nickname: 'displayName', phone: 'telephoneNumber', department: 'department' },
+    attributeMapping: {
+      subject: 'objectGUID',
+      email: 'mail',
+      username: 'sAMAccountName',
+      nickname: 'displayName',
+      phone: 'telephoneNumber',
+      department: 'department',
+    },
     jitEnabled: true,
     autoLinkByEmail: false,
     defaultRoleIds: [2],
@@ -167,9 +189,9 @@ function enterpriseLoginResult(tokenPrefix: string): LoginResponse {
 }
 
 function loginProviders(tenantCode?: string | null) {
-  const tenant = tenantCode ? mockTenants.find(item => item.code === tenantCode && item.status === 'enabled') : null;
+  const tenant = tenantCode ? mockTenants.find((item) => item.code === tenantCode && item.status === 'enabled') : null;
   if (tenantCode && !tenant) return [];
-  return providers.filter(item => item.status === 'enabled' && item.tenantId === (tenant?.id ?? null));
+  return providers.filter((item) => item.status === 'enabled' && item.tenantId === (tenant?.id ?? null));
 }
 
 export const identityProvidersHandlers = [
@@ -208,9 +230,14 @@ export const identityProvidersHandlers = [
     const item = requireItem(providers, params.id, '身份源不存在', { status: 404 });
     Object.assign(item, body, {
       tenantName: body.tenantId ? '演示租户' : null,
-      clientSecret: body.clientSecret && body.clientSecret !== SECRET_PLACEHOLDER ? SECRET_PLACEHOLDER : item.clientSecret,
-      samlCertificate: body.samlCertificate && body.samlCertificate !== SECRET_PLACEHOLDER ? SECRET_PLACEHOLDER : item.samlCertificate,
-      ldapBindPassword: body.ldapBindPassword && body.ldapBindPassword !== SECRET_PLACEHOLDER ? SECRET_PLACEHOLDER : item.ldapBindPassword,
+      clientSecret:
+        body.clientSecret && body.clientSecret !== SECRET_PLACEHOLDER ? SECRET_PLACEHOLDER : item.clientSecret,
+      samlCertificate:
+        body.samlCertificate && body.samlCertificate !== SECRET_PLACEHOLDER ? SECRET_PLACEHOLDER : item.samlCertificate,
+      ldapBindPassword:
+        body.ldapBindPassword && body.ldapBindPassword !== SECRET_PLACEHOLDER
+          ? SECRET_PLACEHOLDER
+          : item.ldapBindPassword,
       updatedAt: mockDateTime(),
     });
     return ok(item, '更新成功');
@@ -218,40 +245,51 @@ export const identityProvidersHandlers = [
 
   mock(identityProviderContract.test, ({ params, ok }) => {
     const item = requireItem(providers, params.id, '身份源不存在', { status: 404 });
-    return ok({ ok: item.type === 'ldap' || item.type === 'ad', message: '连接成功', sampleUsers: directoryUsers.slice(0, 2) });
+    return ok({
+      ok: item.type === 'ldap' || item.type === 'ad',
+      message: '连接成功',
+      sampleUsers: directoryUsers.slice(0, 2),
+    });
   }),
 
   mock(identityProviderContract.ldapUsers, ({ params, query, ok }) => {
     requireItem(providers, params.id, '身份源不存在', { status: 404 });
     const keyword = (query.keyword ?? '').toLowerCase();
-    const list = filterByKeyword(directoryUsers, keyword, [(user) => user.username, (user) => user.nickname, (user) => user.email, (user) => user.department], { caseInsensitive: true });
+    const list = filterByKeyword(
+      directoryUsers,
+      keyword,
+      [(user) => user.username, (user) => user.nickname, (user) => user.email, (user) => user.department],
+      { caseInsensitive: true },
+    );
     return ok(list.slice(0, query.limit));
   }),
 
   mock(identityProviderContract.sync, ({ params, ok }) => {
     requireItem(providers, params.id, '身份源不存在', { status: 404 });
-    return ok({
-      logId: 1,
-      status: 'success',
-      total: directoryUsers.length,
-      created: 1,
-      linked: 0,
-      updated: 1,
-      skipped: 0,
-      failed: 0,
-      message: '同步完成：创建 1，绑定 0，更新 1，跳过 0，失败 0',
-    }, '同步完成');
+    return ok(
+      {
+        logId: 1,
+        status: 'success',
+        total: directoryUsers.length,
+        created: 1,
+        linked: 0,
+        updated: 1,
+        skipped: 0,
+        failed: 0,
+        message: '同步完成：创建 1，绑定 0，更新 1，跳过 0，失败 0',
+      },
+      '同步完成',
+    );
   }),
 
   mock(enterpriseAuthContract.providers, ({ query, ok }) => {
     const tenantCode = query.tenantCode ?? null;
-    const visible = loginProviders(tenantCode)
-      .map(({ id, name, code, type }) => ({ id, name, code, type }));
+    const visible = loginProviders(tenantCode).map(({ id, name, code, type }) => ({ id, name, code, type }));
     return ok({ tenantCode, providers: visible });
   }),
 
   mock(enterpriseAuthContract.ldapLogin, ({ body, ok }) => {
-    const provider = loginProviders(body.tenantCode).find(item => item.id === body.providerId);
+    const provider = loginProviders(body.tenantCode).find((item) => item.id === body.providerId);
     if (!provider) return badRequest('身份源不存在', { status: 404 });
     if (provider.type !== 'ldap' && provider.type !== 'ad') {
       return badRequest('身份源不可用', { status: 400 });
@@ -259,35 +297,45 @@ export const identityProvidersHandlers = [
     if (!body.username || !body.password) {
       return badRequest('目录账号或密码错误', { status: 400 });
     }
-    return ok({
-      redirectTo: body.redirectTo || '/',
-      loginResult: enterpriseLoginResult('mock-ldap'),
-    }, '登录成功');
+    return ok(
+      {
+        redirectTo: body.redirectTo || '/',
+        loginResult: enterpriseLoginResult('mock-ldap'),
+      },
+      '登录成功',
+    );
   }),
 
   mock(enterpriseAuthContract.authUrl, ({ params, query, ok }) => {
-    const provider = loginProviders(query.tenantCode).find(item => item.id === params.id);
+    const provider = loginProviders(query.tenantCode).find((item) => item.id === params.id);
     if (!provider) return badRequest('身份源不存在', { status: 404 });
     if (provider.type === 'ldap' || provider.type === 'ad') return badRequest('LDAP/AD 身份源使用目录密码登录');
     return ok({
-      authUrl: provider.type === 'saml'
-        ? `/enterprise/callback?samlTicket=demo-saml-ticket-${params.id}`
-        : `/enterprise/callback?code=demo-code&state=demo-state-${params.id}`,
+      authUrl:
+        provider.type === 'saml'
+          ? `/enterprise/callback?samlTicket=demo-saml-ticket-${params.id}`
+          : `/enterprise/callback?code=demo-code&state=demo-state-${params.id}`,
       state: `demo-state-${params.id}`,
     });
   }),
 
   mock(enterpriseAuthContract.callback, ({ ok }) => {
-    return ok({
-      redirectTo: '/',
-      loginResult: enterpriseLoginResult('mock-enterprise'),
-    }, '登录成功');
+    return ok(
+      {
+        redirectTo: '/',
+        loginResult: enterpriseLoginResult('mock-enterprise'),
+      },
+      '登录成功',
+    );
   }),
 
   mock(enterpriseAuthContract.samlExchange, ({ ok }) => {
-    return ok({
-      redirectTo: '/',
-      loginResult: enterpriseLoginResult('mock-saml'),
-    }, '登录成功');
+    return ok(
+      {
+        redirectTo: '/',
+        loginResult: enterpriseLoginResult('mock-saml'),
+      },
+      '登录成功',
+    );
   }),
 ];

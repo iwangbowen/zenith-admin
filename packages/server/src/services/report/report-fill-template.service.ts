@@ -11,16 +11,20 @@ import { formatDateTime, formatTimestamps } from '../../lib/datetime';
 import { rethrowPgUniqueViolation } from '../../lib/db-errors';
 import { tenantCondition } from '../../lib/tenant';
 import { buildWhere, keywordCondition } from '../../lib/where-helpers';
-import type { CloneReportFillTemplateInput, CreateReportFillTemplateInput, ReportFillTemplate, ReportFillTemplateLifecycleActionInput, UpdateReportFillTemplateInput } from '@zenith/shared/report';
+import type {
+  CloneReportFillTemplateInput,
+  CreateReportFillTemplateInput,
+  ReportFillTemplate,
+  ReportFillTemplateLifecycleActionInput,
+  UpdateReportFillTemplateInput,
+} from '@zenith/shared/report';
 import { reportCreateTenantId, reportScopedWhere, reportTenantScope } from './report-access';
 import {
   ensureReportResourceAccess,
-  listAccessibleReportResourceIds, accessibleReportResourceCondition,
+  listAccessibleReportResourceIds,
+  accessibleReportResourceCondition,
 } from './report-resource-acl.service';
-import {
-  defaultReportOwnerId,
-  validateReportResourcePlacement,
-} from './report-resource.service';
+import { defaultReportOwnerId, validateReportResourcePlacement } from './report-resource.service';
 import { validateReportFillSchema } from './report-fill-validation';
 
 type TemplateRow = typeof reportFillTemplates.$inferSelect;
@@ -48,16 +52,21 @@ export async function ensureReportFillTemplate(
 async function validateWorkflowDefinition(id: number | null | undefined, needReview: boolean) {
   if (!id) return;
   requireRow(needReview, '仅需要审核的模板可以绑定工作流定义', 400);
-  const [definitionOrUndefined] = await db.select({
-    id: workflowDefinitions.id,
-    formType: workflowDefinitions.formType,
-    customForm: workflowDefinitions.customForm,
-  }).from(workflowDefinitions)
-    .where(buildWhere(
-      eq(workflowDefinitions.id, id),
-      eq(workflowDefinitions.status, 'published'),
-      tenantCondition(workflowDefinitions, currentUser()),
-    )).limit(1);
+  const [definitionOrUndefined] = await db
+    .select({
+      id: workflowDefinitions.id,
+      formType: workflowDefinitions.formType,
+      customForm: workflowDefinitions.customForm,
+    })
+    .from(workflowDefinitions)
+    .where(
+      buildWhere(
+        eq(workflowDefinitions.id, id),
+        eq(workflowDefinitions.status, 'published'),
+        tenantCondition(workflowDefinitions, currentUser()),
+      ),
+    )
+    .limit(1);
   const definition = requireRow(definitionOrUndefined, '工作流定义不存在、未发布或不属于当前租户', 400);
   if (definition.formType !== 'external') {
     throw new HTTPException(400, { message: '填报审批必须绑定业务系统主导（external）工作流定义' });
@@ -93,7 +102,10 @@ export async function listReportFillTemplates(query: QueryOutputOf<typeof report
     table: reportFillTemplates,
     where,
     orderBy: query.sortBy
-      ? [sql`${query.sortOrder === 'asc' ? asc(reportFillTemplates[query.sortBy]) : desc(reportFillTemplates[query.sortBy])} nulls last`, desc(reportFillTemplates.id)]
+      ? [
+          sql`${query.sortOrder === 'asc' ? asc(reportFillTemplates[query.sortBy]) : desc(reportFillTemplates[query.sortBy])} nulls last`,
+          desc(reportFillTemplates.id),
+        ]
       : [desc(reportFillTemplates.updatedAt), desc(reportFillTemplates.id)],
     map: mapReportFillTemplate,
   });
@@ -115,26 +127,27 @@ export async function getReportFillTemplate(id: number): Promise<ReportFillTempl
   return mapReportFillTemplate(await ensureReportFillTemplate(id));
 }
 
-export async function createReportFillTemplate(
-  input: CreateReportFillTemplateInput,
-): Promise<ReportFillTemplate> {
+export async function createReportFillTemplate(input: CreateReportFillTemplateInput): Promise<ReportFillTemplate> {
   const formSchema = validateReportFillSchema(input.formSchema);
   const needReview = input.needReview ?? false;
   await validateWorkflowDefinition(input.workflowDefinitionId, needReview);
   const placement = await validatePlacement(input);
   try {
-    const [row] = await db.insert(reportFillTemplates).values({
-      tenantId: placement.tenantId,
-      folderId: input.folderId ?? null,
-      ownerId: placement.ownerId,
-      code: input.code,
-      name: input.name,
-      description: input.description ?? null,
-      formSchema,
-      workflowDefinitionId: needReview ? input.workflowDefinitionId : null,
-      needReview,
-      status: 'draft',
-    }).returning();
+    const [row] = await db
+      .insert(reportFillTemplates)
+      .values({
+        tenantId: placement.tenantId,
+        folderId: input.folderId ?? null,
+        ownerId: placement.ownerId,
+        code: input.code,
+        name: input.name,
+        description: input.description ?? null,
+        formSchema,
+        workflowDefinitionId: needReview ? input.workflowDefinitionId : null,
+        needReview,
+        status: 'draft',
+      })
+      .returning();
     return mapReportFillTemplate(row);
   } catch (error) {
     rethrowPgUniqueViolation(error, '填报模板编码已存在');
@@ -148,30 +161,31 @@ export async function updateReportFillTemplate(
 ): Promise<ReportFillTemplate> {
   const existing = await ensureReportFillTemplate(id, 'editor');
   if (existing.status === 'published') throw new HTTPException(409, { message: '请先下线模板再编辑' });
-  if (existing.revision !== input.expectedRevision) throw new HTTPException(409, { message: '模板已被其他人更新，请刷新后重试' });
+  if (existing.revision !== input.expectedRevision)
+    throw new HTTPException(409, { message: '模板已被其他人更新，请刷新后重试' });
   const formSchema = validateReportFillSchema(input.formSchema ?? existing.formSchema);
   const needReview = input.needReview ?? existing.needReview;
-  const workflowDefinitionId = input.workflowDefinitionId === undefined
-    ? existing.workflowDefinitionId
-    : input.workflowDefinitionId;
+  const workflowDefinitionId =
+    input.workflowDefinitionId === undefined ? existing.workflowDefinitionId : input.workflowDefinitionId;
   await validateWorkflowDefinition(workflowDefinitionId, needReview);
   await validatePlacement({
     ownerId: input.ownerId === undefined ? existing.ownerId : input.ownerId,
     folderId: input.folderId === undefined ? existing.folderId : input.folderId,
   });
-  const [rowOrUndefined] = await db.update(reportFillTemplates).set({
-    folderId: input.folderId,
-    ownerId: input.ownerId,
-    name: input.name,
-    description: input.description,
-    formSchema,
-    workflowDefinitionId: needReview ? workflowDefinitionId : null,
-    needReview,
-    revision: sql`${reportFillTemplates.revision} + 1`,
-  }).where(and(
-    eq(reportFillTemplates.id, id),
-    eq(reportFillTemplates.revision, input.expectedRevision),
-  )).returning();
+  const [rowOrUndefined] = await db
+    .update(reportFillTemplates)
+    .set({
+      folderId: input.folderId,
+      ownerId: input.ownerId,
+      name: input.name,
+      description: input.description,
+      formSchema,
+      workflowDefinitionId: needReview ? workflowDefinitionId : null,
+      needReview,
+      revision: sql`${reportFillTemplates.revision} + 1`,
+    })
+    .where(and(eq(reportFillTemplates.id, id), eq(reportFillTemplates.revision, input.expectedRevision)))
+    .returning();
   const row = requireRow(rowOrUndefined, '模板已被其他人更新，请刷新后重试', 409);
   return mapReportFillTemplate(row);
 }
@@ -181,35 +195,43 @@ export async function changeReportFillTemplateLifecycle(
   input: ReportFillTemplateLifecycleActionInput,
 ): Promise<ReportFillTemplate> {
   const existing = await ensureReportFillTemplate(id, 'editor');
-  if (existing.revision !== input.expectedRevision) throw new HTTPException(409, { message: '模板已被其他人更新，请刷新后重试' });
+  if (existing.revision !== input.expectedRevision)
+    throw new HTTPException(409, { message: '模板已被其他人更新，请刷新后重试' });
   if (input.action === 'publish') {
     if (existing.status === 'published') return mapReportFillTemplate(existing);
     validateReportFillSchema(existing.formSchema);
     await validateWorkflowDefinition(existing.workflowDefinitionId, existing.needReview);
     const nextRevision = existing.revision + 1;
-    const [rowOrUndefined] = await db.update(reportFillTemplates).set({
-      status: 'published',
-      publishedSchema: existing.formSchema,
-      publishedRevision: nextRevision,
-      publishedAt: new Date(),
-      publishedBy: currentUser().userId,
-      revision: nextRevision,
-    }).where(and(
-      eq(reportFillTemplates.id, id),
-      eq(reportFillTemplates.revision, input.expectedRevision),
-    )).returning();
+    const [rowOrUndefined] = await db
+      .update(reportFillTemplates)
+      .set({
+        status: 'published',
+        publishedSchema: existing.formSchema,
+        publishedRevision: nextRevision,
+        publishedAt: new Date(),
+        publishedBy: currentUser().userId,
+        revision: nextRevision,
+      })
+      .where(and(eq(reportFillTemplates.id, id), eq(reportFillTemplates.revision, input.expectedRevision)))
+      .returning();
     const row = requireRow(rowOrUndefined, '模板状态已变化，请刷新后重试', 409);
     return mapReportFillTemplate(row);
   }
   if (existing.status !== 'published') throw new HTTPException(409, { message: '仅已发布模板可以下线' });
-  const [rowOrUndefined] = await db.update(reportFillTemplates).set({
-    status: 'disabled',
-    revision: sql`${reportFillTemplates.revision} + 1`,
-  }).where(and(
-    eq(reportFillTemplates.id, id),
-    eq(reportFillTemplates.revision, input.expectedRevision),
-    eq(reportFillTemplates.status, 'published'),
-  )).returning();
+  const [rowOrUndefined] = await db
+    .update(reportFillTemplates)
+    .set({
+      status: 'disabled',
+      revision: sql`${reportFillTemplates.revision} + 1`,
+    })
+    .where(
+      and(
+        eq(reportFillTemplates.id, id),
+        eq(reportFillTemplates.revision, input.expectedRevision),
+        eq(reportFillTemplates.status, 'published'),
+      ),
+    )
+    .returning();
   const row = requireRow(rowOrUndefined, '模板状态已变化，请刷新后重试', 409);
   return mapReportFillTemplate(row);
 }
@@ -221,18 +243,21 @@ export async function cloneReportFillTemplate(
   const source = await ensureReportFillTemplate(id);
   const placement = await validatePlacement({ folderId: input.folderId ?? source.folderId });
   try {
-    const [row] = await db.insert(reportFillTemplates).values({
-      tenantId: placement.tenantId,
-      folderId: input.folderId ?? source.folderId,
-      ownerId: placement.ownerId,
-      code: input.code,
-      name: input.name,
-      description: source.description,
-      formSchema: source.formSchema,
-      workflowDefinitionId: source.workflowDefinitionId,
-      needReview: source.needReview,
-      status: 'draft',
-    }).returning();
+    const [row] = await db
+      .insert(reportFillTemplates)
+      .values({
+        tenantId: placement.tenantId,
+        folderId: input.folderId ?? source.folderId,
+        ownerId: placement.ownerId,
+        code: input.code,
+        name: input.name,
+        description: source.description,
+        formSchema: source.formSchema,
+        workflowDefinitionId: source.workflowDefinitionId,
+        needReview: source.needReview,
+        status: 'draft',
+      })
+      .returning();
     return mapReportFillTemplate(row);
   } catch (error) {
     rethrowPgUniqueViolation(error, '填报模板编码已存在');

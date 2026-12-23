@@ -10,7 +10,13 @@ import { HTTPException } from 'hono/http-exception';
 import { PAYMENT_CHANNEL_LABELS, paymentReportContract } from '@zenith/shared/payment';
 import type { PaymentChannel, PaymentReportGroupBy, PaymentReportRow } from '@zenith/shared/payment';
 import { readSnapshot } from '../../db';
-import { paymentApps, paymentChannelConfigs, paymentJournalLines, paymentJournals, paymentLedgerAccounts } from '../../db/schema';
+import {
+  paymentApps,
+  paymentChannelConfigs,
+  paymentJournalLines,
+  paymentJournals,
+  paymentLedgerAccounts,
+} from '../../db/schema';
 import type { DbExecutor } from '../../db/types';
 import { currentUser } from '../../lib/context';
 import { getTenantScopeId, optionalExactTenantCondition } from '../../lib/tenant';
@@ -161,21 +167,27 @@ async function aggregateFromJournals(
     })
     .from(paymentJournals)
     .innerJoin(paymentJournalLines, eq(paymentJournalLines.journalId, paymentJournals.id))
-    .innerJoin(paymentLedgerAccounts, and(
-      eq(paymentLedgerAccounts.id, paymentJournalLines.accountId),
-      eq(paymentLedgerAccounts.appId, paymentJournals.appId),
-      eq(paymentLedgerAccounts.channelAccountId, paymentJournals.channelAccountId),
-      eq(paymentLedgerAccounts.currency, paymentJournals.currency),
-      optionalExactTenantCondition(paymentLedgerAccounts.tenantId, tenantId),
-    ))
-    .innerJoin(paymentApps, and(
-      eq(paymentApps.id, paymentJournals.appId),
-      optionalExactTenantCondition(paymentApps.tenantId, tenantId),
-    ))
-    .innerJoin(paymentChannelConfigs, and(
-      eq(paymentChannelConfigs.id, paymentJournals.channelConfigId),
-      optionalExactTenantCondition(paymentChannelConfigs.tenantId, tenantId),
-    ))
+    .innerJoin(
+      paymentLedgerAccounts,
+      and(
+        eq(paymentLedgerAccounts.id, paymentJournalLines.accountId),
+        eq(paymentLedgerAccounts.appId, paymentJournals.appId),
+        eq(paymentLedgerAccounts.channelAccountId, paymentJournals.channelAccountId),
+        eq(paymentLedgerAccounts.currency, paymentJournals.currency),
+        optionalExactTenantCondition(paymentLedgerAccounts.tenantId, tenantId),
+      ),
+    )
+    .innerJoin(
+      paymentApps,
+      and(eq(paymentApps.id, paymentJournals.appId), optionalExactTenantCondition(paymentApps.tenantId, tenantId)),
+    )
+    .innerJoin(
+      paymentChannelConfigs,
+      and(
+        eq(paymentChannelConfigs.id, paymentJournals.channelConfigId),
+        optionalExactTenantCondition(paymentChannelConfigs.tenantId, tenantId),
+      ),
+    )
     .where(where)
     .groupBy(...(groupBy === 'day' ? [sql`1`] : [key, label]));
 

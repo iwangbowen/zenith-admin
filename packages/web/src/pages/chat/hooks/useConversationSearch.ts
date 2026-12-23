@@ -1,18 +1,49 @@
 import { useCallback, useEffect, useMemo } from 'react';
 import { Toast } from '@douyinfe/semi-ui';
 import { chatContract } from '@zenith/shared/chat';
-import type { ChatConversation, ChatMessage, ChatMessageContext, ChatMessageSearchItem, ChatGroupMember } from '@zenith/shared/chat';
+import type {
+  ChatConversation,
+  ChatMessage,
+  ChatMessageContext,
+  ChatMessageSearchItem,
+  ChatGroupMember,
+} from '@zenith/shared/chat';
 import { api } from '@/lib/contract-query';
 import { formatDateTimeRangeValuesForApi } from '@/utils/date';
 import type { SearchDatePreset, Setter } from '../types';
 
 /** 会话内消息搜索：筛选、日期预设、执行搜索、跳转定位 */
 export function useConversationSearch({
-  activeConv, activeConvId, currentUserId, currentUserNickname, messages, msgSearch,
-  searchMembers, searchResults, searchSenderId, searchTimeRange, searchTypeFilters, showSearchPanel,
-  scrollToMessage, setContextMode, setHasMore, setMessages, setMsgSearch, setOldestMsgId,
-  setSearchDatePreset, setSearchHasSearched, setSearchLoading, setSearchMembers, setSearchPage, setSearchResults,
-  setSearchSenderId, setSearchTimeRange, setSearchTotal, setSearchTypeFilters, setShowMembers, setShowSearchPanel,
+  activeConv,
+  activeConvId,
+  currentUserId,
+  currentUserNickname,
+  messages,
+  msgSearch,
+  searchMembers,
+  searchResults,
+  searchSenderId,
+  searchTimeRange,
+  searchTypeFilters,
+  showSearchPanel,
+  scrollToMessage,
+  setContextMode,
+  setHasMore,
+  setMessages,
+  setMsgSearch,
+  setOldestMsgId,
+  setSearchDatePreset,
+  setSearchHasSearched,
+  setSearchLoading,
+  setSearchMembers,
+  setSearchPage,
+  setSearchResults,
+  setSearchSenderId,
+  setSearchTimeRange,
+  setSearchTotal,
+  setSearchTypeFilters,
+  setShowMembers,
+  setShowSearchPanel,
 }: {
   activeConv: ChatConversation | null;
   activeConvId: number | null;
@@ -85,7 +116,10 @@ export function useConversationSearch({
       optionMap.set(currentUserId, { value: currentUserId, label: currentUserNickname || '我' });
     }
     if (activeConv?.type === 'direct' && activeConv.targetUser) {
-      optionMap.set(activeConv.targetUser.id, { value: activeConv.targetUser.id, label: activeConv.targetUser.nickname });
+      optionMap.set(activeConv.targetUser.id, {
+        value: activeConv.targetUser.id,
+        label: activeConv.targetUser.nickname,
+      });
     }
     searchMembers.forEach((member) => {
       optionMap.set(member.id, { value: member.id, label: member.nickname });
@@ -104,75 +138,88 @@ export function useConversationSearch({
       return;
     }
     void (async () => {
-      const members = await api(chatContract.groupMembers, { params: { id: activeConvId } }, { silent: true }).catch(() => null);
+      const members = await api(chatContract.groupMembers, { params: { id: activeConvId } }, { silent: true }).catch(
+        () => null,
+      );
       if (members) setSearchMembers(members);
     })();
   }, [activeConv?.type, activeConvId, showSearchPanel]);
 
-  const executeSearch = useCallback(async (targetPage = 1) => {
-    if (!activeConvId) return;
+  const executeSearch = useCallback(
+    async (targetPage = 1) => {
+      if (!activeConvId) return;
 
-    const hasCondition = Boolean(
-      msgSearch.trim()
-      || searchTypeFilters.length > 0
-      || searchSenderId
-      || searchTimeRange,
-    );
-    if (!hasCondition) {
-      Toast.info('请先输入关键词或设置筛选条件');
-      return;
-    }
+      const hasCondition = Boolean(
+        msgSearch.trim() || searchTypeFilters.length > 0 || searchSenderId || searchTimeRange,
+      );
+      if (!hasCondition) {
+        Toast.info('请先输入关键词或设置筛选条件');
+        return;
+      }
 
-    const [startAt, endAt] = formatDateTimeRangeValuesForApi(searchTimeRange);
+      const [startAt, endAt] = formatDateTimeRangeValuesForApi(searchTimeRange);
 
-    setSearchLoading(true);
-    const result = await api(chatContract.searchMessages, {
-      params: { id: activeConvId },
-      query: {
-        keyword: msgSearch.trim() || undefined,
-        types: searchTypeFilters.length > 0 ? searchTypeFilters.join(',') : undefined,
-        senderId: searchSenderId || undefined,
-        startAt,
-        endAt,
-        page: targetPage,
-        pageSize: 20,
-      },
-    }, { silent: true }).catch(() => null);
-    setSearchLoading(false);
+      setSearchLoading(true);
+      const result = await api(
+        chatContract.searchMessages,
+        {
+          params: { id: activeConvId },
+          query: {
+            keyword: msgSearch.trim() || undefined,
+            types: searchTypeFilters.length > 0 ? searchTypeFilters.join(',') : undefined,
+            senderId: searchSenderId || undefined,
+            startAt,
+            endAt,
+            page: targetPage,
+            pageSize: 20,
+          },
+        },
+        { silent: true },
+      ).catch(() => null);
+      setSearchLoading(false);
 
-    if (result) {
-      setShowSearchPanel(true);
-      setShowMembers(false);
-      setSearchHasSearched(true);
-      setSearchPage(targetPage);
-      setSearchResults(targetPage === 1 ? result.list : [...searchResults, ...result.list]);
-      setSearchTotal(result.total);
-      return;
-    }
+      if (result) {
+        setShowSearchPanel(true);
+        setShowMembers(false);
+        setSearchHasSearched(true);
+        setSearchPage(targetPage);
+        setSearchResults(targetPage === 1 ? result.list : [...searchResults, ...result.list]);
+        setSearchTotal(result.total);
+        return;
+      }
 
-    setSearchHasSearched(false);
-    setShowSearchPanel(false);
-    Toast.info('服务端搜索暂不可用，已保留本地模糊过滤');
-  }, [activeConvId, msgSearch, searchResults, searchSenderId, searchTimeRange, searchTypeFilters]);
+      setSearchHasSearched(false);
+      setShowSearchPanel(false);
+      Toast.info('服务端搜索暂不可用，已保留本地模糊过滤');
+    },
+    [activeConvId, msgSearch, searchResults, searchSenderId, searchTimeRange, searchTypeFilters],
+  );
 
-  const jumpToSearchResult = useCallback(async (item: ChatMessageSearchItem) => {
-    if (!activeConvId) return;
-    let context: ChatMessageContext;
-    try {
-      context = await api(chatContract.messageContext, {
-        params: { id: activeConvId, messageId: item.message.id },
-        query: { before: 15, after: 15 },
-      }, { silent: true });
-    } catch (err) {
-      Toast.error(err instanceof Error && err.message ? err.message : '定位消息失败');
-      return;
-    }
-    setMessages(context.list);
-    setHasMore(context.hasBefore);
-    setOldestMsgId(context.list[0]?.id ?? null);
-    setContextMode({ anchorMessageId: context.anchorMessageId, keyword: msgSearch.trim() || item.snippet });
-    setTimeout(() => scrollToMessage(context.anchorMessageId), 80);
-  }, [activeConvId, msgSearch, scrollToMessage]);
+  const jumpToSearchResult = useCallback(
+    async (item: ChatMessageSearchItem) => {
+      if (!activeConvId) return;
+      let context: ChatMessageContext;
+      try {
+        context = await api(
+          chatContract.messageContext,
+          {
+            params: { id: activeConvId, messageId: item.message.id },
+            query: { before: 15, after: 15 },
+          },
+          { silent: true },
+        );
+      } catch (err) {
+        Toast.error(err instanceof Error && err.message ? err.message : '定位消息失败');
+        return;
+      }
+      setMessages(context.list);
+      setHasMore(context.hasBefore);
+      setOldestMsgId(context.list[0]?.id ?? null);
+      setContextMode({ anchorMessageId: context.anchorMessageId, keyword: msgSearch.trim() || item.snippet });
+      setTimeout(() => scrollToMessage(context.anchorMessageId), 80);
+    },
+    [activeConvId, msgSearch, scrollToMessage],
+  );
 
   return { resetSearchFilters, applyDatePreset, senderOptions, executeSearch, jumpToSearchResult };
 }

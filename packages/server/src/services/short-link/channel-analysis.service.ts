@@ -14,7 +14,7 @@ import { clampDays } from '../../lib/analytics-helpers';
 import { currentUser } from '../../lib/context';
 import { tenantCondition } from '../../lib/tenant';
 import { buildWhere } from '../../lib/where-helpers';
-import { localDate } from "../../lib/datetime-sql";
+import { localDate } from '../../lib/datetime-sql';
 
 const ROWS_LIMIT = 20;
 
@@ -30,7 +30,9 @@ const EVENT_DIM_COLUMNS = {
   campaign: userEvents.utmCampaign,
 } as const;
 
-export async function getChannelAnalysis(q: QueryOutputOf<typeof channelAnalysisContract.analyze>): Promise<ChannelAnalysisResult> {
+export async function getChannelAnalysis(
+  q: QueryOutputOf<typeof channelAnalysisContract.analyze>,
+): Promise<ChannelAnalysisResult> {
   const days = clampDays(q.days, 30, SHORT_LINK_STATS_MAX_DAYS);
   const since = startOfRecentDays(days);
   const user = currentUser();
@@ -81,10 +83,12 @@ export async function getChannelAnalysis(q: QueryOutputOf<typeof channelAnalysis
     const convRows = await db
       .select({ name: evDimExpr, conversions: count() })
       .from(userEvents)
-      .where(buildWhere(
-        and(eq(userEvents.eventName, convEvent), gte(userEvents.createdAt, since)),
-        tenantCondition(userEvents, user),
-      ))
+      .where(
+        buildWhere(
+          and(eq(userEvents.eventName, convEvent), gte(userEvents.createdAt, since)),
+          tenantCondition(userEvents, user),
+        ),
+      )
       .groupBy(evDimExpr);
     convByName = new Map(convRows.map((r) => [r.name, Number(r.conversions)]));
     totalConversions = convRows.reduce((s, r) => s + Number(r.conversions), 0);

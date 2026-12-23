@@ -18,10 +18,7 @@ let apiAppPromise: Promise<Hono> | null = null;
 
 export function getMastraApiApp(): Promise<Hono> {
   apiAppPromise ??= (async () => {
-    const [{ MastraServer }, { Hono }] = await Promise.all([
-      import('@mastra/hono'),
-      import('hono'),
-    ]);
+    const [{ MastraServer }, { Hono }] = await Promise.all([import('@mastra/hono'), import('hono')]);
     const mastra = await getMastra();
     const sub = new Hono();
     const server = new MastraServer({

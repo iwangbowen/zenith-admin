@@ -17,15 +17,44 @@ import { buildListResult, listRows } from '../../lib/list-query';
 import { errorGroups, errorEvents, sourceMaps, users } from '../../db/schema';
 import type { ErrorGroupRow, ErrorEventRow } from '../../db/schema';
 import type { QueryOutputOf } from '@zenith/shared/core';
-import { allowsAnalyticsCollection, frontendErrorContract, redactAnalyticsText, stripAnalyticsUrl } from '@zenith/shared/analytics';
-import type { FrontendErrorType, ErrorLevel, ErrorBreadcrumb, ErrorGroupSort, UpdateErrorGroupInput, SourceMapUploadInput, AnalyticsEventSource, AnalyticsEnvironment } from '@zenith/shared/analytics';
+import {
+  allowsAnalyticsCollection,
+  frontendErrorContract,
+  redactAnalyticsText,
+  stripAnalyticsUrl,
+} from '@zenith/shared/analytics';
+import type {
+  FrontendErrorType,
+  ErrorLevel,
+  ErrorBreadcrumb,
+  ErrorGroupSort,
+  UpdateErrorGroupInput,
+  SourceMapUploadInput,
+  AnalyticsEventSource,
+  AnalyticsEnvironment,
+} from '@zenith/shared/analytics';
 import { currentUserOrNull } from '../../lib/context';
 import { currentMemberOrNull } from '../../lib/member-context';
 import { exactTenantCondition, tenantScope, getCreateTenantId } from '../../lib/tenant';
 import { buildWhere, keywordCondition, withPagination } from '../../lib/where-helpers';
-import { APP_TIME_ZONE, formatDate, formatDateTime, formatNullableDateTime, formatTimestamps, parseDateRangeStart, buildDateAxis, startOfToday } from '../../lib/datetime';
+import {
+  APP_TIME_ZONE,
+  formatDate,
+  formatDateTime,
+  formatNullableDateTime,
+  formatTimestamps,
+  parseDateRangeStart,
+  buildDateAxis,
+  startOfToday,
+} from '../../lib/datetime';
 import { localDate } from '../../lib/datetime-sql';
-import { parseClientEnv, computeErrorFingerprint, startOfDaysAgo, clampDays, resolveIngestPlatformFields } from '../../lib/analytics-helpers';
+import {
+  parseClientEnv,
+  computeErrorFingerprint,
+  startOfDaysAgo,
+  clampDays,
+  resolveIngestPlatformFields,
+} from '../../lib/analytics-helpers';
 import { recordErrorEvent } from '../../lib/error-tracking/store';
 import { clearSymbolicateCache, symbolicateStack } from '../../lib/source-map-symbolicate';
 import { evaluateAlertsForError } from './error-alert.service';
@@ -37,7 +66,13 @@ import { bumpReplayErrorCount } from './session-replays.service';
 import { notify } from '../messaging/notification-outbox.service';
 import logger from '../../lib/logger';
 
-export interface ErrorReqCtx { ip: string; ua: string; siteKey?: string | null; origin?: string | null; dnt?: boolean }
+export interface ErrorReqCtx {
+  ip: string;
+  ua: string;
+  siteKey?: string | null;
+  origin?: string | null;
+  dnt?: boolean;
+}
 
 function defaultLevel(type: FrontendErrorType): ErrorLevel {
   if (type === 'resource_error' || type === 'console_error') return 'warning';
@@ -138,28 +173,31 @@ function dateAxis(days: number): string[] {
 }
 
 // ─── 上报 ─────────────────────────────────────────────────────────────────────
-export async function reportError(input: {
-  errorType: FrontendErrorType;
-  level?: ErrorLevel;
-  message: string;
-  stack?: string;
-  sourceUrl?: string;
-  lineNo?: number;
-  colNo?: number;
-  pageUrl?: string;
-  release?: string;
-  sessionId?: string;
-  breadcrumbs?: unknown[];
-  context?: Record<string, unknown>;
-  httpStatus?: number;
-  httpMethod?: string;
-  httpUrl?: string;
-  source?: AnalyticsEventSource;
-  appId?: string;
-  environment?: AnalyticsEnvironment;
-  replayId?: string;
-  correlationId?: string;
-}, reqCtx: ErrorReqCtx): Promise<void> {
+export async function reportError(
+  input: {
+    errorType: FrontendErrorType;
+    level?: ErrorLevel;
+    message: string;
+    stack?: string;
+    sourceUrl?: string;
+    lineNo?: number;
+    colNo?: number;
+    pageUrl?: string;
+    release?: string;
+    sessionId?: string;
+    breadcrumbs?: unknown[];
+    context?: Record<string, unknown>;
+    httpStatus?: number;
+    httpMethod?: string;
+    httpUrl?: string;
+    source?: AnalyticsEventSource;
+    appId?: string;
+    environment?: AnalyticsEnvironment;
+    replayId?: string;
+    correlationId?: string;
+  },
+  reqCtx: ErrorReqCtx,
+): Promise<void> {
   const user = currentUserOrNull();
   // 管理员 / 会员身份互斥：单次请求只会经过其中一种认证中间件
   const member = user ? undefined : currentMemberOrNull();
@@ -177,7 +215,7 @@ export async function reportError(input: {
   if (!allowsAnalyticsCollection(policy, reqCtx.dnt === true) || !policy.trackErrors) return;
   const pageUrl = input.pageUrl ? stripAnalyticsUrl(input.pageUrl) : null;
   const pagePath = pageUrl?.replace(/^https?:\/\/[^/]+/i, '') ?? '';
-  if (policy.blacklistPaths.some(path => path && pagePath.startsWith(path))) return;
+  if (policy.blacklistPaths.some((path) => path && pagePath.startsWith(path))) return;
   const env = parseClientEnv(reqCtx.ua);
   const level = input.level ?? defaultLevel(input.errorType);
   const message = redactAnalyticsText(input.message).slice(0, 2000);
@@ -189,17 +227,25 @@ export async function reportError(input: {
   // 忽略规则：命中租户配置的正则即丢弃（压制 dev-only 框架告警 / 插件噪音等已知无价值错误）
   if (await isErrorIgnored(tenantId, message)) return;
 
-  const fingerprint = computeErrorFingerprint({ tenantId, errorType: input.errorType, message, sourceUrl, stack, environment: platform.environment });
+  const fingerprint = computeErrorFingerprint({
+    tenantId,
+    errorType: input.errorType,
+    message,
+    sourceUrl,
+    stack,
+    environment: platform.environment,
+  });
   const now = new Date();
   const identityName = user?.username ?? member?.identifier;
   const displayName = identityName ? redactAnalyticsText(identityName).slice(0, 64) : null;
-  const identity = user?.userId != null
-    ? `u:${user.userId}`
-    : member?.memberId != null
-      ? `m:${member.memberId}`
-      : input.sessionId
-        ? `a:${input.sessionId}`
-        : null;
+  const identity =
+    user?.userId != null
+      ? `u:${user.userId}`
+      : member?.memberId != null
+        ? `m:${member.memberId}`
+        : input.sessionId
+          ? `a:${input.sessionId}`
+          : null;
 
   // 分组 upsert / 事件行 / 影响面身份去重与服务端异常采集共用同一段落库内核
   const recorded = await recordErrorEvent({
@@ -241,12 +287,21 @@ export async function reportError(input: {
   });
 
   // 实时告警联动（best-effort，不阻塞上报响应）
-  void evaluateAlertsForError({ tenantId, source: platform.source, errorType: input.errorType, level, isNewGroup: recorded.isNewGroup })
-    .catch(() => { /* cron 保底，评估失败不影响上报 */ });
+  void evaluateAlertsForError({
+    tenantId,
+    source: platform.source,
+    errorType: input.errorType,
+    level,
+    isNewGroup: recorded.isNewGroup,
+  }).catch(() => {
+    /* cron 保底，评估失败不影响上报 */
+  });
 
   // 回放会话错误计数回填（best-effort：回放会话可能尚未创建，首分片稍后才到）
   if (input.replayId) {
-    void bumpReplayErrorCount(input.replayId, tenantId).catch(() => { /* 首分片到达时会重新对账 */ });
+    void bumpReplayErrorCount(input.replayId, tenantId).catch(() => {
+      /* 首分片到达时会重新对账 */
+    });
   }
 }
 
@@ -274,7 +329,16 @@ export async function listGroups(q: QueryOutputOf<typeof frontendErrorContract.g
     pageSize,
     count: () => db.$count(errorGroups, where),
     rows: async () => {
-      const list = await withPagination(db.select().from(errorGroups).where(where).orderBy(...errorGroupOrderBy(q)).$dynamic(), page, pageSize);
+      const list = await withPagination(
+        db
+          .select()
+          .from(errorGroups)
+          .where(where)
+          .orderBy(...errorGroupOrderBy(q))
+          .$dynamic(),
+        page,
+        pageSize,
+      );
       // 页内分组的近 7 日发生趋势（迷你曲线），一次查询批量取回
       const trendByGroup = new Map<number, Map<string, number>>();
       if (list.length > 0) {
@@ -286,7 +350,15 @@ export async function listGroups(q: QueryOutputOf<typeof frontendErrorContract.g
             count: sql<number>`COUNT(*)::int`,
           })
           .from(errorEvents)
-          .where(and(inArray(errorEvents.groupId, list.map((g) => g.id)), gte(errorEvents.createdAt, trendStart)))
+          .where(
+            and(
+              inArray(
+                errorEvents.groupId,
+                list.map((g) => g.id),
+              ),
+              gte(errorEvents.createdAt, trendStart),
+            ),
+          )
           .groupBy(errorEvents.groupId, sql`2`);
         for (const r of rows) {
           if (!trendByGroup.has(r.groupId)) trendByGroup.set(r.groupId, new Map());
@@ -303,7 +375,14 @@ export async function listGroups(q: QueryOutputOf<typeof frontendErrorContract.g
 }
 
 export async function ensureGroupExists(id: number) {
-  return requireFirstRow(db.select().from(errorGroups).where(buildWhere(eq(errorGroups.id, id), browserGroups(), tenantScope(errorGroups))).limit(1), '错误分组不存在');
+  return requireFirstRow(
+    db
+      .select()
+      .from(errorGroups)
+      .where(buildWhere(eq(errorGroups.id, id), browserGroups(), tenantScope(errorGroups)))
+      .limit(1),
+    '错误分组不存在',
+  );
 }
 
 // ─── 分组详情（趋势 / 分布 / 最近事件 / 堆栈还原）────────────────────────────
@@ -313,12 +392,27 @@ export async function getGroupDetail(id: number) {
 
   const [trendRows, browserRows, osRows, recent] = await Promise.all([
     db
-      .select({ date: sql<string>`to_char(timezone(${APP_TIME_ZONE}, ${errorEvents.createdAt}), 'YYYY-MM-DD')`, count: sql<number>`COUNT(*)::int` })
+      .select({
+        date: sql<string>`to_char(timezone(${APP_TIME_ZONE}, ${errorEvents.createdAt}), 'YYYY-MM-DD')`,
+        count: sql<number>`COUNT(*)::int`,
+      })
       .from(errorEvents)
       .where(and(eq(errorEvents.groupId, id), gte(errorEvents.createdAt, start)))
       .groupBy(sql`1`),
-    db.select({ name: errorEvents.browser, value: sql<number>`COUNT(*)::int` }).from(errorEvents).where(eq(errorEvents.groupId, id)).groupBy(errorEvents.browser).orderBy(sql`COUNT(*) DESC`).limit(6),
-    db.select({ name: errorEvents.os, value: sql<number>`COUNT(*)::int` }).from(errorEvents).where(eq(errorEvents.groupId, id)).groupBy(errorEvents.os).orderBy(sql`COUNT(*) DESC`).limit(6),
+    db
+      .select({ name: errorEvents.browser, value: sql<number>`COUNT(*)::int` })
+      .from(errorEvents)
+      .where(eq(errorEvents.groupId, id))
+      .groupBy(errorEvents.browser)
+      .orderBy(sql`COUNT(*) DESC`)
+      .limit(6),
+    db
+      .select({ name: errorEvents.os, value: sql<number>`COUNT(*)::int` })
+      .from(errorEvents)
+      .where(eq(errorEvents.groupId, id))
+      .groupBy(errorEvents.os)
+      .orderBy(sql`COUNT(*) DESC`)
+      .limit(6),
     db.select().from(errorEvents).where(eq(errorEvents.groupId, id)).orderBy(desc(errorEvents.createdAt)).limit(20),
   ]);
 
@@ -327,9 +421,20 @@ export async function getGroupDetail(id: number) {
   const latest = recent[0];
   if (latest?.stack && latest.release) {
     const maps = await db
-      .select({ id: sourceMaps.id, updatedAt: sourceMaps.updatedAt, fileName: sourceMaps.fileName, content: sourceMaps.content })
+      .select({
+        id: sourceMaps.id,
+        updatedAt: sourceMaps.updatedAt,
+        fileName: sourceMaps.fileName,
+        content: sourceMaps.content,
+      })
       .from(sourceMaps)
-      .where(buildWhere(eq(sourceMaps.release, latest.release), exactTenantCondition(sourceMaps.tenantId, group.tenantId), tenantScope(sourceMaps)));
+      .where(
+        buildWhere(
+          eq(sourceMaps.release, latest.release),
+          exactTenantCondition(sourceMaps.tenantId, group.tenantId),
+          tenantScope(sourceMaps),
+        ),
+      );
     if (maps.length > 0) {
       symbolicatedStack = await symbolicateStack(
         latest.stack,
@@ -410,7 +515,11 @@ export async function updateGroup(id: number, input: UpdateErrorGroupInput) {
 export async function batchUpdateGroupStatus(ids: number[], status: 'unresolved' | 'resolved' | 'ignored' | 'muted') {
   if (ids.length === 0) return 0;
   const where = buildWhere(inArray(errorGroups.id, ids), browserGroups(), tenantScope(errorGroups));
-  const rows = await db.update(errorGroups).set({ status, resolvedAt: status === 'resolved' ? new Date() : null }).where(where).returning({ id: errorGroups.id });
+  const rows = await db
+    .update(errorGroups)
+    .set({ status, resolvedAt: status === 'resolved' ? new Date() : null })
+    .where(where)
+    .returning({ id: errorGroups.id });
   return rows.length;
 }
 
@@ -428,8 +537,12 @@ export async function getErrorOverview(daysRaw: unknown) {
   const todayStart = startOfToday();
   const gScope = buildWhere(browserGroups(), tenantScope(errorGroups));
   const eventsInWindow = buildWhere(gte(errorEvents.createdAt, start), browserEvents(), tenantScope(errorEvents));
-  const recent = db.select({ groupId: errorEvents.groupId, occurrences: sql<number>`count(*)::int`.as('occurrences') })
-    .from(errorEvents).where(eventsInWindow).groupBy(errorEvents.groupId).as('recent_errors');
+  const recent = db
+    .select({ groupId: errorEvents.groupId, occurrences: sql<number>`count(*)::int`.as('occurrences') })
+    .from(errorEvents)
+    .where(eventsInWindow)
+    .groupBy(errorEvents.groupId)
+    .as('recent_errors');
 
   const [totals, byType, byLevel, trendRows, affected, topIssues, newToday] = await Promise.all([
     db
@@ -439,17 +552,48 @@ export async function getErrorOverview(daysRaw: unknown) {
         totalOccurrences: sql<number>`COALESCE(SUM(${recent.occurrences}), 0)::bigint`,
       })
       .from(errorGroups)
-      .innerJoin(recent, eq(errorGroups.id, recent.groupId)).where(gScope),
-    db.select({ errorType: errorEvents.errorType, groups: countDistinct(errorEvents.groupId), occurrences: sql<number>`COUNT(*)::int` }).from(errorEvents).where(eventsInWindow).groupBy(errorEvents.errorType),
-    db.select({ level: errorEvents.level, groups: countDistinct(errorEvents.groupId), occurrences: sql<number>`COUNT(*)::int` }).from(errorEvents).where(eventsInWindow).groupBy(errorEvents.level),
+      .innerJoin(recent, eq(errorGroups.id, recent.groupId))
+      .where(gScope),
     db
-      .select({ date: localDate(errorEvents.createdAt), occurrences: sql<number>`COUNT(*)::int`, groups: countDistinct(errorEvents.groupId) })
+      .select({
+        errorType: errorEvents.errorType,
+        groups: countDistinct(errorEvents.groupId),
+        occurrences: sql<number>`COUNT(*)::int`,
+      })
+      .from(errorEvents)
+      .where(eventsInWindow)
+      .groupBy(errorEvents.errorType),
+    db
+      .select({
+        level: errorEvents.level,
+        groups: countDistinct(errorEvents.groupId),
+        occurrences: sql<number>`COUNT(*)::int`,
+      })
+      .from(errorEvents)
+      .where(eventsInWindow)
+      .groupBy(errorEvents.level),
+    db
+      .select({
+        date: localDate(errorEvents.createdAt),
+        occurrences: sql<number>`COUNT(*)::int`,
+        groups: countDistinct(errorEvents.groupId),
+      })
       .from(errorEvents)
       .where(eventsInWindow)
       .groupBy(sql`1`),
-    db.select({ n: sql<number>`COUNT(DISTINCT (${errorEvents.tenantId}, ${affectedIdentity})) FILTER (WHERE (${affectedIdentity}) IS NOT NULL)::int` }).from(errorEvents).where(eventsInWindow),
-    db.select({ group: errorGroups, count: recent.occurrences }).from(errorGroups).innerJoin(recent, eq(errorGroups.id, recent.groupId))
-      .where(buildWhere(eq(errorGroups.status, 'unresolved'), gScope)).orderBy(desc(recent.occurrences), desc(errorGroups.id)).limit(10),
+    db
+      .select({
+        n: sql<number>`COUNT(DISTINCT (${errorEvents.tenantId}, ${affectedIdentity})) FILTER (WHERE (${affectedIdentity}) IS NOT NULL)::int`,
+      })
+      .from(errorEvents)
+      .where(eventsInWindow),
+    db
+      .select({ group: errorGroups, count: recent.occurrences })
+      .from(errorGroups)
+      .innerJoin(recent, eq(errorGroups.id, recent.groupId))
+      .where(buildWhere(eq(errorGroups.status, 'unresolved'), gScope))
+      .orderBy(desc(recent.occurrences), desc(errorGroups.id))
+      .limit(10),
     db.$count(errorGroups, buildWhere(gte(errorGroups.firstSeenAt, todayStart), gScope)),
   ]);
 
@@ -462,9 +606,17 @@ export async function getErrorOverview(daysRaw: unknown) {
     totalOccurrences: Number(totals[0]?.totalOccurrences ?? 0),
     affectedUsers: Number(affected[0]?.n ?? 0),
     newToday,
-    byType: byType.map((r) => ({ errorType: r.errorType, groups: Number(r.groups), occurrences: Number(r.occurrences) })),
+    byType: byType.map((r) => ({
+      errorType: r.errorType,
+      groups: Number(r.groups),
+      occurrences: Number(r.occurrences),
+    })),
     byLevel: byLevel.map((r) => ({ level: r.level, groups: Number(r.groups), occurrences: Number(r.occurrences) })),
-    trend: axis.map((date) => ({ date, occurrences: Number(trendMap.get(date)?.occurrences ?? 0), groups: Number(trendMap.get(date)?.groups ?? 0) })),
+    trend: axis.map((date) => ({
+      date,
+      occurrences: Number(trendMap.get(date)?.occurrences ?? 0),
+      groups: Number(trendMap.get(date)?.groups ?? 0),
+    })),
     topIssues: topIssues.map(({ group, count }) => mapGroup({ ...group, count })),
   };
 }
@@ -492,12 +644,26 @@ export async function listErrorEvents(q: QueryOutputOf<typeof frontendErrorContr
 export async function cleanErrors(days: number): Promise<{ events: number; groups: number }> {
   const affected = (res: unknown) => (res as { count?: number }).count ?? (Array.isArray(res) ? res.length : 0);
   if (days > 0) {
-    const eventRes = await db.delete(errorEvents).where(buildWhere(sql`${errorEvents.createdAt} < NOW() - (${days} * INTERVAL '1 day')`, tenantScope(errorEvents)));
-    const groupRes = await db.delete(errorGroups).where(buildWhere(sql`${errorGroups.lastSeenAt} < NOW() - (${days} * INTERVAL '1 day') AND NOT EXISTS (SELECT 1 FROM error_events ee WHERE ee.group_id = ${errorGroups.id})`, tenantScope(errorGroups)));
+    const eventRes = await db
+      .delete(errorEvents)
+      .where(
+        buildWhere(sql`${errorEvents.createdAt} < NOW() - (${days} * INTERVAL '1 day')`, tenantScope(errorEvents)),
+      );
+    const groupRes = await db
+      .delete(errorGroups)
+      .where(
+        buildWhere(
+          sql`${errorGroups.lastSeenAt} < NOW() - (${days} * INTERVAL '1 day') AND NOT EXISTS (SELECT 1 FROM error_events ee WHERE ee.group_id = ${errorGroups.id})`,
+          tenantScope(errorGroups),
+        ),
+      );
     return { events: affected(eventRes), groups: affected(groupRes) };
   }
   const events = await db.$count(errorEvents, buildWhere(browserEvents(), tenantScope(errorEvents)));
-  const groupRows = await db.delete(errorGroups).where(buildWhere(browserGroups(), tenantScope(errorGroups))).returning({ id: errorGroups.id });
+  const groupRows = await db
+    .delete(errorGroups)
+    .where(buildWhere(browserGroups(), tenantScope(errorGroups)))
+    .returning({ id: errorGroups.id });
   return { events, groups: groupRows.length };
 }
 
@@ -521,7 +687,9 @@ export async function uploadSourceMap(input: SourceMapUploadInput) {
     consumer = await new Consumer(parsed as RawSourceMap);
     consumer.originalPositionFor({ line: 1, column: 0 });
   } catch (err) {
-    throw new HTTPException(400, { message: `Source Map 无法被还原器解析：${err instanceof Error ? err.message : '未知错误'}` });
+    throw new HTTPException(400, {
+      message: `Source Map 无法被还原器解析：${err instanceof Error ? err.message : '未知错误'}`,
+    });
   } finally {
     (consumer as unknown as { destroy?: () => void } | undefined)?.destroy?.();
   }
@@ -530,8 +698,24 @@ export async function uploadSourceMap(input: SourceMapUploadInput) {
     return u ? getCreateTenantId(u) : null;
   })();
   // replace 语义：先删后插
-  await db.delete(sourceMaps).where(buildWhere(and(eq(sourceMaps.release, input.release), eq(sourceMaps.fileName, input.fileName)), tenantScope(sourceMaps)));
-  const [row] = await db.insert(sourceMaps).values({ tenantId, release: input.release, fileName: input.fileName, content: input.content, size: input.content.length }).returning();
+  await db
+    .delete(sourceMaps)
+    .where(
+      buildWhere(
+        and(eq(sourceMaps.release, input.release), eq(sourceMaps.fileName, input.fileName)),
+        tenantScope(sourceMaps),
+      ),
+    );
+  const [row] = await db
+    .insert(sourceMaps)
+    .values({
+      tenantId,
+      release: input.release,
+      fileName: input.fileName,
+      content: input.content,
+      size: input.content.length,
+    })
+    .returning();
   clearSymbolicateCache();
   return { id: row.id, release: row.release, fileName: row.fileName, size: row.size, ...formatTimestamps(row) };
 }
@@ -543,7 +727,24 @@ export async function listSourceMaps(q: QueryOutputOf<typeof frontendErrorContra
     page,
     pageSize,
     count: () => db.$count(sourceMaps, where),
-    rows: () => withPagination(db.select({ id: sourceMaps.id, release: sourceMaps.release, fileName: sourceMaps.fileName, size: sourceMaps.size, createdAt: sourceMaps.createdAt, updatedAt: sourceMaps.updatedAt }).from(sourceMaps).where(where).orderBy(desc(sourceMaps.id)).$dynamic(), page, pageSize),
+    rows: () =>
+      withPagination(
+        db
+          .select({
+            id: sourceMaps.id,
+            release: sourceMaps.release,
+            fileName: sourceMaps.fileName,
+            size: sourceMaps.size,
+            createdAt: sourceMaps.createdAt,
+            updatedAt: sourceMaps.updatedAt,
+          })
+          .from(sourceMaps)
+          .where(where)
+          .orderBy(desc(sourceMaps.id))
+          .$dynamic(),
+        page,
+        pageSize,
+      ),
     map: (r) => ({ id: r.id, release: r.release, fileName: r.fileName, size: r.size, ...formatTimestamps(r) }),
   });
 }

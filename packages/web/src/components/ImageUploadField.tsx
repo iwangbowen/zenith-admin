@@ -46,72 +46,74 @@ export function ImageUploadField({
   };
   return (
     <Space align="start">
-      {value
-        ? (
-          <div style={{ position: 'relative' }}>
-            <img
-              src={value}
-              alt={label}
-              style={{
-                ...previewStyle,
-                objectFit: 'cover',
-                borderRadius: 'var(--semi-border-radius-medium)',
-                border: '1px solid var(--semi-color-border)',
-              }}
-            />
-            <Button
-              theme="borderless"
-              type="danger"
-              size="small"
-              icon={<Trash2 size={14} />}
-              aria-label={`删除${label}`}
-              disabled={disabled}
-              style={{ position: 'absolute', top: 2, right: 2, background: 'rgba(255,255,255,0.8)' }}
-              onClick={() => onChange('')}
-            />
-          </div>
-        )
-        : (
-          <Upload
-            action={UPLOAD_ACTION}
-            headers={() => request.authHeaders()}
-            name="file"
-            accept={accept}
-            limit={1}
-            showUploadList={false}
-            disabled={disabled}
-            customRequest={async ({ fileInstance, onProgress, onSuccess, onError }) => {
-              const reportPercent = (percent: number) => {
-                const total = fileInstance.size || 100;
-                onProgress?.({ total, loaded: Math.round((percent / 100) * total) });
-              };
-              try {
-                const url = customUpload
-                  ? await customUpload(fileInstance)
-                  : (await uploadManagedFileAuto(fileInstance, {
-                    onProgress: reportPercent,
-                    proxy: async () => {
-                      const formData = new FormData();
-                      formData.append('file', fileInstance);
-                      const res = await request.postForm<ManagedFile>(urlOf(fileContract.uploadOne), formData, {
-                        onProgress: reportPercent,
-                        silent: true,
-                      });
-                      if (res.code !== 0 || !res.data) throw new Error(`${label}上传失败`);
-                      return res.data;
-                    },
-                  })).url;
-                uploaded(url);
-                onSuccess?.({ code: 0, data: { url } });
-              } catch (error) {
-                Toast.error(error instanceof Error ? error.message : `${label}上传失败`);
-                onError?.({ status: 0 });
-              }
+      {value ? (
+        <div style={{ position: 'relative' }}>
+          <img
+            src={value}
+            alt={label}
+            style={{
+              ...previewStyle,
+              objectFit: 'cover',
+              borderRadius: 'var(--semi-border-radius-medium)',
+              border: '1px solid var(--semi-color-border)',
             }}
-          >
-            <Button size={buttonSize} disabled={disabled} icon={<ImagePlus size={14} />}>上传{label}</Button>
-          </Upload>
-        )}
+          />
+          <Button
+            theme="borderless"
+            type="danger"
+            size="small"
+            icon={<Trash2 size={14} />}
+            aria-label={`删除${label}`}
+            disabled={disabled}
+            style={{ position: 'absolute', top: 2, right: 2, background: 'rgba(255,255,255,0.8)' }}
+            onClick={() => onChange('')}
+          />
+        </div>
+      ) : (
+        <Upload
+          action={UPLOAD_ACTION}
+          headers={() => request.authHeaders()}
+          name="file"
+          accept={accept}
+          limit={1}
+          showUploadList={false}
+          disabled={disabled}
+          customRequest={async ({ fileInstance, onProgress, onSuccess, onError }) => {
+            const reportPercent = (percent: number) => {
+              const total = fileInstance.size || 100;
+              onProgress?.({ total, loaded: Math.round((percent / 100) * total) });
+            };
+            try {
+              const url = customUpload
+                ? await customUpload(fileInstance)
+                : (
+                    await uploadManagedFileAuto(fileInstance, {
+                      onProgress: reportPercent,
+                      proxy: async () => {
+                        const formData = new FormData();
+                        formData.append('file', fileInstance);
+                        const res = await request.postForm<ManagedFile>(urlOf(fileContract.uploadOne), formData, {
+                          onProgress: reportPercent,
+                          silent: true,
+                        });
+                        if (res.code !== 0 || !res.data) throw new Error(`${label}上传失败`);
+                        return res.data;
+                      },
+                    })
+                  ).url;
+              uploaded(url);
+              onSuccess?.({ code: 0, data: { url } });
+            } catch (error) {
+              Toast.error(error instanceof Error ? error.message : `${label}上传失败`);
+              onError?.({ status: 0 });
+            }
+          }}
+        >
+          <Button size={buttonSize} disabled={disabled} icon={<ImagePlus size={14} />}>
+            上传{label}
+          </Button>
+        </Upload>
+      )}
     </Space>
   );
 }

@@ -18,7 +18,12 @@ import { MaintenanceBoundary } from '@/components/MaintenanceBoundary';
 import { RouterDevtoolsHost } from '@/components/RouterDevtools';
 import { parseFlatSearch, stringifyFlatSearch } from '@/lib/router-core';
 import { approvalQueryClient } from './lib/query-client';
-import { approvalSessionScope, getApprovalAuthSnapshot, subscribeApprovalSession, type ApprovalAuthSnapshot } from './lib/session';
+import {
+  approvalSessionScope,
+  getApprovalAuthSnapshot,
+  subscribeApprovalSession,
+  type ApprovalAuthSnapshot,
+} from './lib/session';
 import { resolveApprovalGuardRedirect } from './lib/route-guard';
 import { approvalMeQueryOptions } from './lib/approval-me';
 import { ApprovalPreferencesBoundary } from './components/ApprovalPreferencesBoundary';
@@ -36,7 +41,14 @@ export interface ApprovalListSearch {
 }
 
 const APPROVAL_TABS: readonly ApprovalTab[] = ['pending', 'handled', 'mine', 'cc'];
-const APPROVAL_STATUSES: readonly ApprovalListStatus[] = ['draft', 'returned', 'running', 'approved', 'rejected', 'withdrawn'];
+const APPROVAL_STATUSES: readonly ApprovalListStatus[] = [
+  'draft',
+  'returned',
+  'running',
+  'approved',
+  'rejected',
+  'withdrawn',
+];
 const APPROVAL_PRIORITIES: readonly WorkflowInstancePriority[] = ['low', 'normal', 'high', 'urgent'];
 
 function parsePositiveInt(value: unknown): number | undefined {
@@ -46,15 +58,18 @@ function parsePositiveInt(value: unknown): number | undefined {
 }
 
 export function validateApprovalListSearch(search: Record<string, unknown>): ApprovalListSearch {
-  const tab = typeof search.tab === 'string' && APPROVAL_TABS.includes(search.tab as ApprovalTab)
-    ? search.tab as ApprovalTab
-    : undefined;
-  const status = typeof search.status === 'string' && APPROVAL_STATUSES.includes(search.status as ApprovalListStatus)
-    ? search.status as ApprovalListStatus
-    : undefined;
-  const priority = typeof search.priority === 'string' && APPROVAL_PRIORITIES.includes(search.priority as WorkflowInstancePriority)
-    ? search.priority as WorkflowInstancePriority
-    : undefined;
+  const tab =
+    typeof search.tab === 'string' && APPROVAL_TABS.includes(search.tab as ApprovalTab)
+      ? (search.tab as ApprovalTab)
+      : undefined;
+  const status =
+    typeof search.status === 'string' && APPROVAL_STATUSES.includes(search.status as ApprovalListStatus)
+      ? (search.status as ApprovalListStatus)
+      : undefined;
+  const priority =
+    typeof search.priority === 'string' && APPROVAL_PRIORITIES.includes(search.priority as WorkflowInstancePriority)
+      ? (search.priority as WorkflowInstancePriority)
+      : undefined;
   return {
     tab,
     keyword: typeof search.keyword === 'string' && search.keyword ? search.keyword : undefined,
@@ -88,10 +103,15 @@ const LaunchFormPage = lazy(loadLaunchForm);
 const StatisticsPage = lazy(loadStatistics);
 
 function warmApprovalRoute(path: string): void {
-  const load = path.startsWith('/detail/') ? loadTaskDetail
-    : path.startsWith('/draft/') || path.startsWith('/launch/') ? loadLaunchForm
-      : path === '/launch' ? loadLaunchList
-        : path === '/statistics' ? loadStatistics : loadTaskList;
+  const load = path.startsWith('/detail/')
+    ? loadTaskDetail
+    : path.startsWith('/draft/') || path.startsWith('/launch/')
+      ? loadLaunchForm
+      : path === '/launch'
+        ? loadLaunchList
+        : path === '/statistics'
+          ? loadStatistics
+          : loadTaskList;
   void load().catch(() => {});
 }
 
@@ -154,7 +174,9 @@ function ApprovalTaskDetailRouteComponent() {
 }
 
 function ApprovalTaskDetailWithTaskRouteComponent() {
-  const params = useParams<ApprovalRouter, typeof approvalTaskDetailWithTaskRoute.id>({ from: approvalTaskDetailWithTaskRoute.id });
+  const params = useParams<ApprovalRouter, typeof approvalTaskDetailWithTaskRoute.id>({
+    from: approvalTaskDetailWithTaskRoute.id,
+  });
   return <TaskDetailPage instanceId={params.instanceId} taskId={params.taskId} />;
 }
 
@@ -269,9 +291,8 @@ export const approvalHref = {
   list: '/',
   launchList: '/launch',
   launchForm: (definitionId: string | number) => `/launch/${definitionId}`,
-  detail: (instanceId: string | number, taskId?: string | number) => (
-    taskId == null ? `/detail/${instanceId}` : `/detail/${instanceId}/${taskId}`
-  ),
+  detail: (instanceId: string | number, taskId?: string | number) =>
+    taskId == null ? `/detail/${instanceId}` : `/detail/${instanceId}/${taskId}`,
   draft: (instanceId: string | number) => `/draft/${instanceId}`,
   statistics: '/statistics',
 } as const;

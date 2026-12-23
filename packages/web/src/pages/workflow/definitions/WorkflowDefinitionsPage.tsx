@@ -6,7 +6,18 @@ import { Button, Modal, Select, Space, Tag, Typography, Toast } from '@douyinfe/
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { GitCompare, Layers, LayoutTemplate, Save, Upload } from 'lucide-react';
 import { useNavigate } from '@tanstack/react-router';
-import { importWorkflowDefinitionSchema, workflowDefinitionContract, WORKFLOW_DEFINITION_STATUS_OPTIONS, WORKFLOW_DEFINITION_STATUSES, WORKFLOW_FORM_TYPE_LABELS, WORKFLOW_FORM_TYPE_OPTIONS, WORKFLOW_FORM_TYPES, type WorkflowDefinition, type WorkflowFormType, type WorkflowVersionDiff as WorkflowVersionDiffData } from '@zenith/shared/workflow';
+import {
+  importWorkflowDefinitionSchema,
+  workflowDefinitionContract,
+  WORKFLOW_DEFINITION_STATUS_OPTIONS,
+  WORKFLOW_DEFINITION_STATUSES,
+  WORKFLOW_FORM_TYPE_LABELS,
+  WORKFLOW_FORM_TYPE_OPTIONS,
+  WORKFLOW_FORM_TYPES,
+  type WorkflowDefinition,
+  type WorkflowFormType,
+  type WorkflowVersionDiff as WorkflowVersionDiffData,
+} from '@zenith/shared/workflow';
 import { enumValueOf } from '@zenith/shared/core';
 import { api } from '@/lib/contract-query';
 import { downloadBlob } from '@/utils/download';
@@ -41,11 +52,34 @@ import { WORKFLOW_DIFF_KIND_META as DIFF_KIND_META } from '../constants';
 import { PUBLISHABLE_STATUS_META as STATUS_MAP } from '@/lib/publishable-status';
 import { BatchDeleteButton, BatchDisableButton, BatchEnableButton, CreateButton } from '@/components/toolbar-controls';
 import { FilterSelect, KeywordInput, StatusSelect } from '@/components/search-filters';
-import { batchStatusHandler, confirmAndDelete, deleteAction, ListSearchToolbar, useRowSelection } from '@/components/list-page';
+import {
+  batchStatusHandler,
+  confirmAndDelete,
+  deleteAction,
+  ListSearchToolbar,
+  useRowSelection,
+} from '@/components/list-page';
 import { confirmDanger } from '@/utils/confirm';
 import { useListPage } from '@/hooks/useListPage';
 
-type TagColor = 'amber' | 'blue' | 'cyan' | 'green' | 'grey' | 'indigo' | 'light-blue' | 'light-green' | 'lime' | 'orange' | 'pink' | 'purple' | 'red' | 'teal' | 'violet' | 'yellow' | 'white';
+type TagColor =
+  | 'amber'
+  | 'blue'
+  | 'cyan'
+  | 'green'
+  | 'grey'
+  | 'indigo'
+  | 'light-blue'
+  | 'light-green'
+  | 'lime'
+  | 'orange'
+  | 'pink'
+  | 'purple'
+  | 'red'
+  | 'teal'
+  | 'violet'
+  | 'yellow'
+  | 'white';
 
 const FORM_TYPE_COLOR: Record<WorkflowFormType, TagColor> = {
   designer: 'blue',
@@ -60,7 +94,12 @@ interface SearchParams {
   selectedCategoryId: number | null;
 }
 
-const defaultSearchParams: SearchParams = { keyword: '', status: undefined, formType: undefined, selectedCategoryId: null };
+const defaultSearchParams: SearchParams = {
+  keyword: '',
+  status: undefined,
+  formType: undefined,
+  selectedCategoryId: null,
+};
 
 export default function WorkflowDefinitionsPage() {
   const { hasPermission } = usePermission();
@@ -69,15 +108,7 @@ export default function WorkflowDefinitionsPage() {
   const { selectedRowKeys, clear: clearSelection, rowSelection } = useRowSelection();
   const canBatchOperate = hasPermission('workflow:definition:publish') || hasPermission('workflow:definition:delete');
   const { sort, sortColumn, changeSort } = useServerTableSort(workflowDefinitionSortFields);
-  const {
-    draftParams,
-    bind,
-    handleSearch,
-    applySearch,
-    handleReset,
-    tableProps,
-    resetPage,
-  } = useListPage({
+  const { draftParams, bind, handleSearch, applySearch, handleReset, tableProps, resetPage } = useListPage({
     extraQuery: sort,
     defaults: defaultSearchParams,
     listKey: workflowDefinitionKeys.lists,
@@ -107,7 +138,6 @@ export default function WorkflowDefinitionsPage() {
   const [isLayoutNarrow, setIsLayoutNarrow] = useState(false);
   const [showCategorySidebar, setShowCategorySidebar] = useState(false);
 
-
   const publishMutation = usePublishWorkflowDefinition();
   const disableMutation = useDisableWorkflowDefinition();
   const enableMutation = useEnableWorkflowDefinition();
@@ -121,14 +151,14 @@ export default function WorkflowDefinitionsPage() {
   // 版本对比下拉：取最近 100 个版本（对比场景聚焦近期版本，避免全量拉取）
   const versionsQuery = useWorkflowDefinitionVersions(diffTarget?.id, { page: 1, pageSize: 100 }, !!diffTarget);
   const versions = useMemo(() => versionsQuery.data?.list ?? [], [versionsQuery.data]);
-  const diffQuery = useWorkflowDefinitionDiff({ definitionId: diffTarget?.id, left: leftVersionId, right: rightVersionId }, false);
+  const diffQuery = useWorkflowDefinitionDiff(
+    { definitionId: diffTarget?.id, left: leftVersionId, right: rightVersionId },
+    false,
+  );
 
   useEffect(() => {
     if (!diffTarget || versions.length === 0) return;
-    const latest = versions.reduce(
-      (max, item) => (!max || item.version > max.version ? item : max),
-      versions[0],
-    );
+    const latest = versions.reduce((max, item) => (!max || item.version > max.version ? item : max), versions[0]);
     setLeftVersionId(latest?.id ?? 0);
   }, [diffTarget, versions]);
 
@@ -156,16 +186,18 @@ export default function WorkflowDefinitionsPage() {
   const handleBatchStatus = batchStatusHandler({
     selectedRowKeys,
     clearSelection,
-    run: (ids, status) => (status === 'enabled'
-      ? batchEnableMutation.mutateAsync({ body: { ids } })
-      : batchDisableMutation.mutateAsync({ body: { ids } })),
+    run: (ids, status) =>
+      status === 'enabled'
+        ? batchEnableMutation.mutateAsync({ body: { ids } })
+        : batchDisableMutation.mutateAsync({ body: { ids } }),
     confirm: 'always',
     disableLabel: '禁用',
     entity: '个流程',
     danger: true,
-    confirmContent: (status) => (status === 'enabled'
-      ? '仅「已禁用」状态的流程会被启用，启用后恢复为已发布状态。'
-      : '仅「已发布」状态的流程会被禁用，禁用后不可发起新申请。'),
+    confirmContent: (status) =>
+      status === 'enabled'
+        ? '仅「已禁用」状态的流程会被启用，启用后恢复为已发布状态。'
+        : '仅「已发布」状态的流程会被禁用，禁用后不可发起新申请。',
     successMessage: () => '操作成功',
   });
 
@@ -268,9 +300,20 @@ export default function WorkflowDefinitionsPage() {
         if (!record.categoryName) return <span style={{ color: 'var(--semi-color-text-2)' }}>—</span>;
         const color = record.categoryColor ?? undefined;
         return (
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, maxWidth: '100%', overflow: 'hidden', whiteSpace: 'nowrap' }}>
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 6,
+              maxWidth: '100%',
+              overflow: 'hidden',
+              whiteSpace: 'nowrap',
+            }}
+          >
             {color && <span style={{ width: 8, height: 8, borderRadius: '50%', background: color, flexShrink: 0 }} />}
-            <Typography.Text ellipsis={{ showTooltip: true }} style={{ minWidth: 0, flex: 1 }}>{record.categoryName}</Typography.Text>
+            <Typography.Text ellipsis={{ showTooltip: true }} style={{ minWidth: 0, flex: 1 }}>
+              {record.categoryName}
+            </Typography.Text>
           </div>
         );
       },
@@ -409,7 +452,11 @@ export default function WorkflowDefinitionsPage() {
   const batchButtons = (
     <>
       {selectedRowKeys.length > 0 && hasPermission('workflow:definition:publish') && (
-        <BatchDisableButton count={selectedRowKeys.length} label="批量禁用" onClick={() => void handleBatchStatus('disabled')} />
+        <BatchDisableButton
+          count={selectedRowKeys.length}
+          label="批量禁用"
+          onClick={() => void handleBatchStatus('disabled')}
+        />
       )}
       {selectedRowKeys.length > 0 && hasPermission('workflow:definition:publish') && (
         <BatchEnableButton count={selectedRowKeys.length} onClick={() => void handleBatchStatus('enabled')} />
@@ -422,233 +469,323 @@ export default function WorkflowDefinitionsPage() {
 
   return (
     <div className="page-container page-container--stretch">
-    <MasterDetailLayout
-      defaultSize={220}
-      minSize={180}
-      maxSize={360}
-      persistKey="workflow-definitions"
-      style={{ flex: 1, minHeight: 0, overflow: 'hidden' }}
-      showDetail={!showCategorySidebar}
-      onMasterBack={() => setShowCategorySidebar(false)}
-      masterBackLabel="返回流程列表"
-      onResponsiveChange={setIsLayoutNarrow}
-      master={
-        <CategorySidebar
-          categories={categories}
-          selectedId={draftParams.selectedCategoryId}
-          onSelect={handleSelectCategory}
-          onChanged={() => { refetchCategories(); void queryClient.invalidateQueries({ queryKey: workflowDefinitionKeys.lists }); }}
-          canManage={hasPermission('workflow:definition:create')}
-        />
-      }
-      detail={
-        <div style={{ flex: 1, minWidth: 0, minHeight: 0, overflow: 'auto', display: 'flex', flexDirection: 'column', gap: 12 }}>
-          <input
-            ref={importInputRef}
-            type="file"
-            accept="application/json,.json"
-            style={{ display: 'none' }}
-            onChange={(event) => { void handleImportFile(event); }}
-          />
-          <ListSearchToolbar
-            keyword={<KeywordInput placeholder="搜索流程名称" {...bind('keyword')} width={200} />}
-            filters={(
-              <>
-                <StatusSelect
-                  items={WORKFLOW_DEFINITION_STATUS_OPTIONS}
-                  {...bind('status')}
-                />
-                <FilterSelect
-                  placeholder="全部表单类型"
-                  items={WORKFLOW_FORM_TYPE_OPTIONS}
-                  {...bind('formType')}
-                  width={150}
-                />
-              </>
-            )}
-            onSearch={handleSearch}
-            onReset={handleReset}
-            create={<CreateButton permission="workflow:definition:create" onClick={() => {
-                  const qs = draftParams.selectedCategoryId === null ? '' : `?categoryId=${draftParams.selectedCategoryId}`;
-                  void navigate({ href: `/workflow/designer/new${qs}` });
-                }}>新建流程</CreateButton>}
-            actions={(
-              <>
-                {importButton}
-                {templateButton}
-                {batchButtons}
-              </>
-            )}
-            mobileActions={(
-              <>
-                <Button
-
-                  icon={<Layers size={14} />}
-                  onClick={() => setShowCategorySidebar(true)}
-                  style={{ display: isLayoutNarrow ? undefined : 'none' }}
-                >分类</Button>
-                {importButton}
-                {templateButton}
-                {batchButtons}
-              </>
-            )}
-            filterTitle="流程定义筛选"
-          />
-          <ConfigurableTable<WorkflowDefinition>
-            columns={columns}
-            onChange={(change) => changeSort(change, resetPage)}
-            {...tableProps}
-          />
-          {historyTarget && (
-            <WorkflowVersionsSheet
-              visible={!!historyTarget}
-              definitionId={historyTarget.id}
-              currentVersion={historyTarget.version}
-              currentStatus={historyTarget.status}
-              onCancel={() => setHistoryTarget(null)}
-            />
-          )}
-          <TemplateGalleryModal
-            visible={templateGalleryVisible}
-            onCancel={() => setTemplateGalleryVisible(false)}
-            categoryId={draftParams.selectedCategoryId}
-            onCreated={(id) => {
-              setTemplateGalleryVisible(false);
-              void navigate({ href: `/workflow/designer/${id}` });
+      <MasterDetailLayout
+        defaultSize={220}
+        minSize={180}
+        maxSize={360}
+        persistKey="workflow-definitions"
+        style={{ flex: 1, minHeight: 0, overflow: 'hidden' }}
+        showDetail={!showCategorySidebar}
+        onMasterBack={() => setShowCategorySidebar(false)}
+        masterBackLabel="返回流程列表"
+        onResponsiveChange={setIsLayoutNarrow}
+        master={
+          <CategorySidebar
+            categories={categories}
+            selectedId={draftParams.selectedCategoryId}
+            onSelect={handleSelectCategory}
+            onChanged={() => {
+              refetchCategories();
+              void queryClient.invalidateQueries({ queryKey: workflowDefinitionKeys.lists });
             }}
+            canManage={hasPermission('workflow:definition:create')}
           />
-          <WorkflowTemplateFormModal
-            title="另存为模板"
-            visible={!!saveAsTarget}
-            formKey={saveAsTarget?.id ?? 'save-as'}
-            okIcon={<Save size={14} />}
-            confirmLoading={saveAsMutation.isPending}
-            onCancel={() => setSaveAsTarget(null)}
-            onSubmit={handleSaveAsTemplate}
-            initValues={{ name: saveAsTarget?.name ?? '' }}
-          />
-          <Modal
-            title={diffTarget ? `版本对比 - ${diffTarget.name}` : '版本对比'}
-            visible={!!diffTarget}
-            onCancel={closeDiffModal}
-            closeOnEsc
-            footer={null}
-            width={1040}
+        }
+        detail={
+          <div
+            style={{
+              flex: 1,
+              minWidth: 0,
+              minHeight: 0,
+              overflow: 'auto',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 12,
+            }}
           >
-            <Space wrap style={{ marginBottom: 16 }}>
-              <Select
-                placeholder="左侧版本"
-                value={leftVersionId}
-                loading={versionsQuery.isFetching}
-                onChange={(v) => setLeftVersionId(Number(v ?? 0))}
-                style={{ width: 240 }}
-              >
-                <Select.Option value={0}>当前草稿</Select.Option>
-                {versions.map((version) => (
-                  <Select.Option key={version.id} value={version.id}>
-                    v{version.version} {version.name}
-                  </Select.Option>
-                ))}
-              </Select>
-              <Select
-                placeholder="右侧版本"
-                value={rightVersionId}
-                loading={versionsQuery.isFetching}
-                onChange={(v) => setRightVersionId(Number(v ?? 0))}
-                style={{ width: 240 }}
-              >
-                <Select.Option value={0}>当前草稿</Select.Option>
-                {versions.map((version) => (
-                  <Select.Option key={version.id} value={version.id}>
-                    v{version.version} {version.name}
-                  </Select.Option>
-                ))}
-              </Select>
-              <Button type="primary" icon={<GitCompare size={14} />} loading={diffQuery.isFetching} onClick={() => { void handleDiff(); }}>
-                对比
-              </Button>
-            </Space>
-            {diffData ? (
-              <>
-                {/* 变更摘要 */}
-                <Space wrap style={{ marginBottom: 12 }}>
-                  <Tag size="large" color="green">节点 +{diffData.summary.nodesAdded}</Tag>
-                  <Tag size="large" color="red">节点 -{diffData.summary.nodesRemoved}</Tag>
-                  <Tag size="large" color="orange">节点 ~{diffData.summary.nodesModified}</Tag>
-                  <Tag size="large" color="green">连线 +{diffData.summary.edgesAdded}</Tag>
-                  <Tag size="large" color="red">连线 -{diffData.summary.edgesRemoved}</Tag>
-                  <Tag size="large" color="orange">连线 ~{diffData.summary.edgesModified}</Tag>
-                </Space>
-
-                {/* 结构化变更列表 */}
-                {(diffData.nodeChanges.length > 0 || diffData.edgeChanges.length > 0) ? (
-                  <div style={{ marginBottom: 16, maxHeight: 320, overflow: 'auto', border: '1px solid var(--semi-color-border)', borderRadius: 'var(--semi-border-radius-medium)', padding: 12 }}>
-                    {diffData.nodeChanges.map((c) => (
-                      <div key={`n-${c.nodeKey}`} style={{ padding: '6px 0', borderBottom: '1px dashed var(--semi-color-border)' }}>
-                        <Space spacing={8} align="start">
-                          <Tag size="small" color={DIFF_KIND_META[c.kind].color}>{DIFF_KIND_META[c.kind].text}</Tag>
-                          <div>
-                            <Typography.Text strong size="small">{c.nodeName}</Typography.Text>
-                            <Typography.Text size="small" type="tertiary"> · {c.nodeType}</Typography.Text>
-                            {c.fields.map((f) => (
-                              <div key={f.field} style={{ fontSize: 12, marginTop: 2 }}>
-                                <Typography.Text size="small" type="tertiary">{f.field}：</Typography.Text>
-                                <Typography.Text size="small" delete type="danger">{f.before}</Typography.Text>
-                                <Typography.Text size="small" type="tertiary"> → </Typography.Text>
-                                <Typography.Text size="small" type="success">{f.after}</Typography.Text>
-                              </div>
-                            ))}
-                          </div>
-                        </Space>
-                      </div>
-                    ))}
-                    {diffData.edgeChanges.map((c, i) => (
-                      <div key={`e-${i}`} style={{ padding: '6px 0', borderBottom: '1px dashed var(--semi-color-border)' }}>
-                        <Space spacing={8} align="start">
-                          <Tag size="small" color={DIFF_KIND_META[c.kind].color}>{DIFF_KIND_META[c.kind].text}连线</Tag>
-                          <div style={{ fontSize: 12 }}>
-                            <Typography.Text size="small">{c.from} → {c.to}</Typography.Text>
-                            {c.kind === 'modified' && (
-                              <div style={{ marginTop: 2 }}>
-                                <Typography.Text size="small" delete type="danger">{c.before}</Typography.Text>
-                                <Typography.Text size="small" type="tertiary"> → </Typography.Text>
-                                <Typography.Text size="small" type="success">{c.after}</Typography.Text>
-                              </div>
-                            )}
-                            {c.kind !== 'modified' && (c.after ?? c.before) && (
-                              <Typography.Text size="small" type="tertiary"> · {c.after ?? c.before}</Typography.Text>
-                            )}
-                          </div>
-                        </Space>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <div style={{ marginBottom: 16, color: 'var(--semi-color-success)' }}>两个版本的流程结构一致，未检测到节点/连线变化。</div>
-                )}
-
-              <div className="auto-grid" style={{ ['--auto-grid-min' as string]: '280px', ['--auto-grid-cols' as string]: 2 }}>
-                {[
-                  { key: 'left', side: diffData.left },
-                  { key: 'right', side: diffData.right },
-                ].map(({ key, side }) => (
-                  <div key={key}>
-                    <div style={{ fontWeight: 600, marginBottom: 4 }}>{side.label}</div>
-                    <div style={{ color: 'var(--semi-color-text-2)', marginBottom: 8 }}>
-                      <DateTimeText value={side.publishedAt} empty="未发布" />
-                    </div>
-                    <JsonBlock value={side.flowData ?? 'null'} minHeight={240} maxHeight={420} />
-                  </div>
-                ))}
-              </div>
-              </>
-            ) : (
-              <div style={{ color: 'var(--semi-color-text-2)' }}>请选择两个版本并点击「对比」。</div>
+            <input
+              ref={importInputRef}
+              type="file"
+              accept="application/json,.json"
+              style={{ display: 'none' }}
+              onChange={(event) => {
+                void handleImportFile(event);
+              }}
+            />
+            <ListSearchToolbar
+              keyword={<KeywordInput placeholder="搜索流程名称" {...bind('keyword')} width={200} />}
+              filters={
+                <>
+                  <StatusSelect items={WORKFLOW_DEFINITION_STATUS_OPTIONS} {...bind('status')} />
+                  <FilterSelect
+                    placeholder="全部表单类型"
+                    items={WORKFLOW_FORM_TYPE_OPTIONS}
+                    {...bind('formType')}
+                    width={150}
+                  />
+                </>
+              }
+              onSearch={handleSearch}
+              onReset={handleReset}
+              create={
+                <CreateButton
+                  permission="workflow:definition:create"
+                  onClick={() => {
+                    const qs =
+                      draftParams.selectedCategoryId === null ? '' : `?categoryId=${draftParams.selectedCategoryId}`;
+                    void navigate({ href: `/workflow/designer/new${qs}` });
+                  }}
+                >
+                  新建流程
+                </CreateButton>
+              }
+              actions={
+                <>
+                  {importButton}
+                  {templateButton}
+                  {batchButtons}
+                </>
+              }
+              mobileActions={
+                <>
+                  <Button
+                    icon={<Layers size={14} />}
+                    onClick={() => setShowCategorySidebar(true)}
+                    style={{ display: isLayoutNarrow ? undefined : 'none' }}
+                  >
+                    分类
+                  </Button>
+                  {importButton}
+                  {templateButton}
+                  {batchButtons}
+                </>
+              }
+              filterTitle="流程定义筛选"
+            />
+            <ConfigurableTable<WorkflowDefinition>
+              columns={columns}
+              onChange={(change) => changeSort(change, resetPage)}
+              {...tableProps}
+            />
+            {historyTarget && (
+              <WorkflowVersionsSheet
+                visible={!!historyTarget}
+                definitionId={historyTarget.id}
+                currentVersion={historyTarget.version}
+                currentStatus={historyTarget.status}
+                onCancel={() => setHistoryTarget(null)}
+              />
             )}
-          </Modal>
-        </div>
-      }
-    />
+            <TemplateGalleryModal
+              visible={templateGalleryVisible}
+              onCancel={() => setTemplateGalleryVisible(false)}
+              categoryId={draftParams.selectedCategoryId}
+              onCreated={(id) => {
+                setTemplateGalleryVisible(false);
+                void navigate({ href: `/workflow/designer/${id}` });
+              }}
+            />
+            <WorkflowTemplateFormModal
+              title="另存为模板"
+              visible={!!saveAsTarget}
+              formKey={saveAsTarget?.id ?? 'save-as'}
+              okIcon={<Save size={14} />}
+              confirmLoading={saveAsMutation.isPending}
+              onCancel={() => setSaveAsTarget(null)}
+              onSubmit={handleSaveAsTemplate}
+              initValues={{ name: saveAsTarget?.name ?? '' }}
+            />
+            <Modal
+              title={diffTarget ? `版本对比 - ${diffTarget.name}` : '版本对比'}
+              visible={!!diffTarget}
+              onCancel={closeDiffModal}
+              closeOnEsc
+              footer={null}
+              width={1040}
+            >
+              <Space wrap style={{ marginBottom: 16 }}>
+                <Select
+                  placeholder="左侧版本"
+                  value={leftVersionId}
+                  loading={versionsQuery.isFetching}
+                  onChange={(v) => setLeftVersionId(Number(v ?? 0))}
+                  style={{ width: 240 }}
+                >
+                  <Select.Option value={0}>当前草稿</Select.Option>
+                  {versions.map((version) => (
+                    <Select.Option key={version.id} value={version.id}>
+                      v{version.version} {version.name}
+                    </Select.Option>
+                  ))}
+                </Select>
+                <Select
+                  placeholder="右侧版本"
+                  value={rightVersionId}
+                  loading={versionsQuery.isFetching}
+                  onChange={(v) => setRightVersionId(Number(v ?? 0))}
+                  style={{ width: 240 }}
+                >
+                  <Select.Option value={0}>当前草稿</Select.Option>
+                  {versions.map((version) => (
+                    <Select.Option key={version.id} value={version.id}>
+                      v{version.version} {version.name}
+                    </Select.Option>
+                  ))}
+                </Select>
+                <Button
+                  type="primary"
+                  icon={<GitCompare size={14} />}
+                  loading={diffQuery.isFetching}
+                  onClick={() => {
+                    void handleDiff();
+                  }}
+                >
+                  对比
+                </Button>
+              </Space>
+              {diffData ? (
+                <>
+                  {/* 变更摘要 */}
+                  <Space wrap style={{ marginBottom: 12 }}>
+                    <Tag size="large" color="green">
+                      节点 +{diffData.summary.nodesAdded}
+                    </Tag>
+                    <Tag size="large" color="red">
+                      节点 -{diffData.summary.nodesRemoved}
+                    </Tag>
+                    <Tag size="large" color="orange">
+                      节点 ~{diffData.summary.nodesModified}
+                    </Tag>
+                    <Tag size="large" color="green">
+                      连线 +{diffData.summary.edgesAdded}
+                    </Tag>
+                    <Tag size="large" color="red">
+                      连线 -{diffData.summary.edgesRemoved}
+                    </Tag>
+                    <Tag size="large" color="orange">
+                      连线 ~{diffData.summary.edgesModified}
+                    </Tag>
+                  </Space>
+
+                  {/* 结构化变更列表 */}
+                  {diffData.nodeChanges.length > 0 || diffData.edgeChanges.length > 0 ? (
+                    <div
+                      style={{
+                        marginBottom: 16,
+                        maxHeight: 320,
+                        overflow: 'auto',
+                        border: '1px solid var(--semi-color-border)',
+                        borderRadius: 'var(--semi-border-radius-medium)',
+                        padding: 12,
+                      }}
+                    >
+                      {diffData.nodeChanges.map((c) => (
+                        <div
+                          key={`n-${c.nodeKey}`}
+                          style={{ padding: '6px 0', borderBottom: '1px dashed var(--semi-color-border)' }}
+                        >
+                          <Space spacing={8} align="start">
+                            <Tag size="small" color={DIFF_KIND_META[c.kind].color}>
+                              {DIFF_KIND_META[c.kind].text}
+                            </Tag>
+                            <div>
+                              <Typography.Text strong size="small">
+                                {c.nodeName}
+                              </Typography.Text>
+                              <Typography.Text size="small" type="tertiary">
+                                {' '}
+                                · {c.nodeType}
+                              </Typography.Text>
+                              {c.fields.map((f) => (
+                                <div key={f.field} style={{ fontSize: 12, marginTop: 2 }}>
+                                  <Typography.Text size="small" type="tertiary">
+                                    {f.field}：
+                                  </Typography.Text>
+                                  <Typography.Text size="small" delete type="danger">
+                                    {f.before}
+                                  </Typography.Text>
+                                  <Typography.Text size="small" type="tertiary">
+                                    {' '}
+                                    →{' '}
+                                  </Typography.Text>
+                                  <Typography.Text size="small" type="success">
+                                    {f.after}
+                                  </Typography.Text>
+                                </div>
+                              ))}
+                            </div>
+                          </Space>
+                        </div>
+                      ))}
+                      {diffData.edgeChanges.map((c, i) => (
+                        <div
+                          key={`e-${i}`}
+                          style={{ padding: '6px 0', borderBottom: '1px dashed var(--semi-color-border)' }}
+                        >
+                          <Space spacing={8} align="start">
+                            <Tag size="small" color={DIFF_KIND_META[c.kind].color}>
+                              {DIFF_KIND_META[c.kind].text}连线
+                            </Tag>
+                            <div style={{ fontSize: 12 }}>
+                              <Typography.Text size="small">
+                                {c.from} → {c.to}
+                              </Typography.Text>
+                              {c.kind === 'modified' && (
+                                <div style={{ marginTop: 2 }}>
+                                  <Typography.Text size="small" delete type="danger">
+                                    {c.before}
+                                  </Typography.Text>
+                                  <Typography.Text size="small" type="tertiary">
+                                    {' '}
+                                    →{' '}
+                                  </Typography.Text>
+                                  <Typography.Text size="small" type="success">
+                                    {c.after}
+                                  </Typography.Text>
+                                </div>
+                              )}
+                              {c.kind !== 'modified' && (c.after ?? c.before) && (
+                                <Typography.Text size="small" type="tertiary">
+                                  {' '}
+                                  · {c.after ?? c.before}
+                                </Typography.Text>
+                              )}
+                            </div>
+                          </Space>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div style={{ marginBottom: 16, color: 'var(--semi-color-success)' }}>
+                      两个版本的流程结构一致，未检测到节点/连线变化。
+                    </div>
+                  )}
+
+                  <div
+                    className="auto-grid"
+                    style={{ ['--auto-grid-min' as string]: '280px', ['--auto-grid-cols' as string]: 2 }}
+                  >
+                    {[
+                      { key: 'left', side: diffData.left },
+                      { key: 'right', side: diffData.right },
+                    ].map(({ key, side }) => (
+                      <div key={key}>
+                        <div style={{ fontWeight: 600, marginBottom: 4 }}>{side.label}</div>
+                        <div style={{ color: 'var(--semi-color-text-2)', marginBottom: 8 }}>
+                          <DateTimeText value={side.publishedAt} empty="未发布" />
+                        </div>
+                        <JsonBlock value={side.flowData ?? 'null'} minHeight={240} maxHeight={420} />
+                      </div>
+                    ))}
+                  </div>
+                </>
+              ) : (
+                <div style={{ color: 'var(--semi-color-text-2)' }}>请选择两个版本并点击「对比」。</div>
+              )}
+            </Modal>
+          </div>
+        }
+      />
     </div>
   );
 }

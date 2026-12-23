@@ -25,7 +25,9 @@ export function MessageEditWidget({ msgId, defaultText, onSubmit, onCancel }: Me
         }}
       />
       <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-        <Button size="small" type="tertiary" onClick={() => onCancel(msgId)}>取消</Button>
+        <Button size="small" type="tertiary" onClick={() => onCancel(msgId)}>
+          取消
+        </Button>
         <Button
           size="small"
           type="primary"

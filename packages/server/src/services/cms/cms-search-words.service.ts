@@ -50,7 +50,10 @@ export async function createCmsSearchWord(data: CreateCmsSearchWordInput) {
   await assertSiteAccess(data.siteId);
   const word = assertCmsSearchDictionaryWord(data.word);
   try {
-    const [row] = await db.insert(cmsSearchWords).values({ ...data, word }).returning();
+    const [row] = await db
+      .insert(cmsSearchWords)
+      .values({ ...data, word })
+      .returning();
     await reloadCmsSearchDict(data.siteId);
     return mapCmsSearchWord(row);
   } catch (err) {
@@ -63,7 +66,11 @@ export async function updateCmsSearchWord(id: number, data: UpdateCmsSearchWordI
   await assertSiteAccess(current.siteId);
   const word = data.word === undefined ? undefined : assertCmsSearchDictionaryWord(data.word);
   try {
-    const [row] = await db.update(cmsSearchWords).set({ ...data, ...(word !== undefined ? { word } : {}) }).where(eq(cmsSearchWords.id, id)).returning();
+    const [row] = await db
+      .update(cmsSearchWords)
+      .set({ ...data, ...(word !== undefined ? { word } : {}) })
+      .where(eq(cmsSearchWords.id, id))
+      .returning();
     requireRow(row, '词条不存在');
     await reloadCmsSearchDict(current.siteId);
     return mapCmsSearchWord(row);
@@ -83,14 +90,22 @@ export async function deleteCmsSearchWord(id: number) {
 export async function batchUpdateCmsSearchWords(input: BatchUpdateCmsSearchWordsInput): Promise<number> {
   const ids = [...new Set(input.ids)];
   const rows = await db.select().from(cmsSearchWords).where(inArray(cmsSearchWords.id, ids));
-  assertCompleteCmsBatch(ids, rows.map((row) => row.id), '词条');
+  assertCompleteCmsBatch(
+    ids,
+    rows.map((row) => row.id),
+    '词条',
+  );
   const siteIds = [...new Set(rows.map((row) => row.siteId))];
   for (const siteId of siteIds) await assertSiteAccess(siteId);
   const patch = {
     ...(input.status !== undefined ? { status: input.status } : {}),
     ...(input.groupName !== undefined ? { groupName: input.groupName } : {}),
   };
-  const updated = await db.update(cmsSearchWords).set(patch).where(inArray(cmsSearchWords.id, ids)).returning({ id: cmsSearchWords.id });
+  const updated = await db
+    .update(cmsSearchWords)
+    .set(patch)
+    .where(inArray(cmsSearchWords.id, ids))
+    .returning({ id: cmsSearchWords.id });
   await Promise.all(siteIds.map((siteId) => reloadCmsSearchDict(siteId)));
   return updated.length;
 }
@@ -98,10 +113,17 @@ export async function batchUpdateCmsSearchWords(input: BatchUpdateCmsSearchWords
 export async function batchDeleteCmsSearchWords(ids: number[]): Promise<number> {
   const unique = [...new Set(ids)];
   const rows = await db.select().from(cmsSearchWords).where(inArray(cmsSearchWords.id, unique));
-  assertCompleteCmsBatch(unique, rows.map((row) => row.id), '词条');
+  assertCompleteCmsBatch(
+    unique,
+    rows.map((row) => row.id),
+    '词条',
+  );
   const siteIds = [...new Set(rows.map((row) => row.siteId))];
   for (const siteId of siteIds) await assertSiteAccess(siteId);
-  const deleted = await db.delete(cmsSearchWords).where(inArray(cmsSearchWords.id, unique)).returning({ id: cmsSearchWords.id });
+  const deleted = await db
+    .delete(cmsSearchWords)
+    .where(inArray(cmsSearchWords.id, unique))
+    .returning({ id: cmsSearchWords.id });
   await Promise.all(siteIds.map((siteId) => reloadCmsSearchDict(siteId)));
   return deleted.length;
 }

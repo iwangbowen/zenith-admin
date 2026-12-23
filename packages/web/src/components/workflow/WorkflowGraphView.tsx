@@ -8,7 +8,12 @@
 import { lazy, Suspense, useId, useMemo } from 'react';
 import { Banner, Space, Spin, Typography } from '@douyinfe/semi-ui';
 import { CornerUpLeft } from 'lucide-react';
-import { projectWorkflowGraph, type WorkflowFlowData, type WorkflowTask, type WorkflowTaskConsult } from '@zenith/shared/workflow';
+import {
+  projectWorkflowGraph,
+  type WorkflowFlowData,
+  type WorkflowTask,
+  type WorkflowTaskConsult,
+} from '@zenith/shared/workflow';
 import FlowRenderer from '@/pages/workflow/designer/components/FlowRenderer';
 import type { FlowProcess, FlowNode } from '@/pages/workflow/designer/types';
 import { buildNodeRuntimeMap } from './workflow-runtime';
@@ -47,7 +52,7 @@ function indexNodesByKey(process: FlowProcess): Map<string, { id: string; name: 
   const visit = (node: FlowNode | undefined) => {
     if (!node) return;
     map.set(node.key ?? node.id, { id: node.id, name: node.name });
-    node.branches?.forEach(b => visit(b.children));
+    node.branches?.forEach((b) => visit(b.children));
     visit(node.children);
   };
   visit(process.initiator);
@@ -62,7 +67,7 @@ function computeReturnTracks(
   const tracks: ReturnTrack[] = [];
   for (const t of sorted) {
     if (t.status !== 'rejected') continue;
-    const next = sorted.find(n => n.id > t.id && n.nodeType !== 'ccNode' && n.nodeKey !== t.nodeKey);
+    const next = sorted.find((n) => n.id > t.id && n.nodeType !== 'ccNode' && n.nodeKey !== t.nodeKey);
     if (!next) continue;
     const from = nodeIndex.get(t.nodeKey);
     const to = nodeIndex.get(next.nodeKey);
@@ -81,7 +86,7 @@ function computeReturnTracks(
 function collectDescendantKeys(node: FlowNode | undefined, acc: Set<string>): void {
   if (!node) return;
   acc.add(node.key ?? node.id);
-  node.branches?.forEach(b => collectDescendantKeys(b.children, acc));
+  node.branches?.forEach((b) => collectDescendantKeys(b.children, acc));
   collectDescendantKeys(node.children, acc);
 }
 
@@ -91,15 +96,17 @@ function computeDimmedBranches(process: FlowProcess, taskNodeKeys: Set<string>):
   const visit = (node: FlowNode | undefined) => {
     if (!node) return;
     if (node.branches && node.branches.length > 0) {
-      const taken = node.branches.map(b => {
+      const taken = node.branches.map((b) => {
         const keys = new Set<string>();
         collectDescendantKeys(b.children, keys);
-        return [...keys].some(k => taskNodeKeys.has(k));
+        return [...keys].some((k) => taskNodeKeys.has(k));
       });
       if (taken.some(Boolean)) {
-        node.branches.forEach((b, i) => { if (!taken[i]) dimmed.add(b.id); });
+        node.branches.forEach((b, i) => {
+          if (!taken[i]) dimmed.add(b.id);
+        });
       }
-      node.branches.forEach(b => visit(b.children));
+      node.branches.forEach((b) => visit(b.children));
     }
     visit(node.children);
   };
@@ -107,33 +114,50 @@ function computeDimmedBranches(process: FlowProcess, taskNodeKeys: Set<string>):
   return dimmed;
 }
 
-export default function WorkflowGraphView({ flowData, tasks, consults, height = 480, instanceStatus, formFields, zoom = 1, pan = { x: 0, y: 0 }, dragging = false }: Readonly<Props>) {
+export default function WorkflowGraphView({
+  flowData,
+  tasks,
+  consults,
+  height = 480,
+  instanceStatus,
+  formFields,
+  zoom = 1,
+  pan = { x: 0, y: 0 },
+  dragging = false,
+}: Readonly<Props>) {
   const scopeId = useId().replaceAll(':', '');
   const scopeClass = `fd-graph-scope-${scopeId}`;
   const projection = useMemo(() => (flowData?.nodes.length ? projectWorkflowGraph(flowData) : null), [flowData]);
-  const process = projection?.kind === 'tree' ? projection.process as FlowProcess : undefined;
+  const process = projection?.kind === 'tree' ? (projection.process as FlowProcess) : undefined;
 
   const { tracks, css } = useMemo(() => {
     if (!process?.initiator || !tasks?.length) {
       return { tracks: [] as ReturnTrack[], css: '' };
     }
     const computed = computeReturnTracks(tasks, indexNodesByKey(process));
-    const fromIds = new Set(computed.map(t => t.fromNodeId));
-    const toIds = new Set(computed.map(t => t.toNodeId));
+    const fromIds = new Set(computed.map((t) => t.fromNodeId));
+    const toIds = new Set(computed.map((t) => t.toNodeId));
     const rules: string[] = [];
     for (const id of fromIds) {
-      rules.push(`.${scopeClass} [data-fd-node-id="${CSS.escape(id)}"]{box-shadow:0 0 0 2px var(--semi-color-danger);border-radius:8px;}`);
+      rules.push(
+        `.${scopeClass} [data-fd-node-id="${CSS.escape(id)}"]{box-shadow:0 0 0 2px var(--semi-color-danger);border-radius:8px;}`,
+      );
     }
     for (const id of toIds) {
-      rules.push(`.${scopeClass} [data-fd-node-id="${CSS.escape(id)}"]{box-shadow:0 0 0 2px var(--semi-color-warning);border-radius:8px;}`);
+      rules.push(
+        `.${scopeClass} [data-fd-node-id="${CSS.escape(id)}"]{box-shadow:0 0 0 2px var(--semi-color-warning);border-radius:8px;}`,
+      );
     }
     return { tracks: computed, css: rules.join('\n') };
   }, [process, tasks, scopeClass]);
 
-  const runtimeMap = useMemo(() => (tasks?.length ? buildNodeRuntimeMap(tasks, consults ?? []) : undefined), [tasks, consults]);
+  const runtimeMap = useMemo(
+    () => (tasks?.length ? buildNodeRuntimeMap(tasks, consults ?? []) : undefined),
+    [tasks, consults],
+  );
   const dimmedBranches = useMemo(() => {
     if (!process?.initiator || !tasks?.length) return undefined;
-    return computeDimmedBranches(process, new Set(tasks.map(t => t.nodeKey)));
+    return computeDimmedBranches(process, new Set(tasks.map((t) => t.nodeKey)));
   }, [process, tasks]);
 
   if (projection?.kind === 'graph' && flowData) {
@@ -145,11 +169,7 @@ export default function WorkflowGraphView({ flowData, tasks, consults, height = 
   }
 
   if (!process?.initiator) {
-    return (
-      <div style={{ padding: 32, textAlign: 'center', color: 'var(--semi-color-text-2)' }}>
-        无流程图数据
-      </div>
-    );
+    return <div style={{ padding: 32, textAlign: 'center', color: 'var(--semi-color-text-2)' }}>无流程图数据</div>;
   }
 
   const hasReturns = tracks.length > 0;
@@ -177,12 +197,43 @@ export default function WorkflowGraphView({ flowData, tasks, consults, height = 
                     </li>
                   ))}
                 </ul>
-                <div style={{ marginTop: 6, fontSize: 11, color: 'var(--semi-color-text-2)', display: 'flex', alignItems: 'center', gap: 12 }}>
+                <div
+                  style={{
+                    marginTop: 6,
+                    fontSize: 11,
+                    color: 'var(--semi-color-text-2)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 12,
+                  }}
+                >
                   <Space spacing={4}>
-                    <span style={{ display: 'inline-block', width: 8, height: 8, background: 'var(--semi-color-danger)', borderRadius: 'var(--semi-border-radius-small)' }}>{''}</span>驳回节点
+                    <span
+                      style={{
+                        display: 'inline-block',
+                        width: 8,
+                        height: 8,
+                        background: 'var(--semi-color-danger)',
+                        borderRadius: 'var(--semi-border-radius-small)',
+                      }}
+                    >
+                      {''}
+                    </span>
+                    驳回节点
                   </Space>
                   <Space spacing={4}>
-                    <span style={{ display: 'inline-block', width: 8, height: 8, background: 'var(--semi-color-warning)', borderRadius: 'var(--semi-border-radius-small)' }}>{''}</span>回退目标
+                    <span
+                      style={{
+                        display: 'inline-block',
+                        width: 8,
+                        height: 8,
+                        background: 'var(--semi-color-warning)',
+                        borderRadius: 'var(--semi-border-radius-small)',
+                      }}
+                    >
+                      {''}
+                    </span>
+                    回退目标
                   </Space>
                 </div>
               </div>
@@ -220,7 +271,14 @@ export default function WorkflowGraphView({ flowData, tasks, consults, height = 
             willChange: dragging ? 'transform' : undefined,
           }}
         >
-          <FlowRenderer process={process} readOnly nodeRuntime={runtimeMap} dimmedBranchIds={dimmedBranches} instanceStatus={instanceStatus} formFields={formFields} />
+          <FlowRenderer
+            process={process}
+            readOnly
+            nodeRuntime={runtimeMap}
+            dimmedBranchIds={dimmedBranches}
+            instanceStatus={instanceStatus}
+            formFields={formFields}
+          />
         </div>
       </div>
     </div>

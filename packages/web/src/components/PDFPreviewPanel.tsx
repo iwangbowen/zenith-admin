@@ -21,9 +21,9 @@ type ZoomLevel = ZoomMode | number;
 
 const ZOOM_OPTIONS: { value: ZoomLevel; label: string }[] = [
   { value: ZoomMode.Automatic, label: '自动缩放' },
-  { value: ZoomMode.FitPage,   label: '适合页高' },
-  { value: ZoomMode.FitWidth,  label: '适合页宽' },
-  { value: 1,                  label: '实际大小' },
+  { value: ZoomMode.FitPage, label: '适合页高' },
+  { value: ZoomMode.FitWidth, label: '适合页宽' },
+  { value: 1, label: '实际大小' },
 ];
 
 /** 读取文档上当前生效的 CSS 变量值（fallback 备用值） */
@@ -46,7 +46,15 @@ interface PDFPreviewPanelProps {
   readonly showHeader?: boolean;
 }
 
-export function PDFPreviewPanel({ file, onClose, fullscreen, onToggleFullscreen, style, actions, showHeader = true }: PDFPreviewPanelProps) {
+export function PDFPreviewPanel({
+  file,
+  onClose,
+  fullscreen,
+  onToggleFullscreen,
+  style,
+  actions,
+  showHeader = true,
+}: PDFPreviewPanelProps) {
   const viewerRef = useRef<PDFViewerRef>(null);
   const registryRef = useRef<PluginRegistry | null>(null);
   const { isDark } = useThemeController();
@@ -74,18 +82,18 @@ export function PDFPreviewPanel({ file, onClose, fullscreen, onToggleFullscreen,
 
   // 读取当前 Semi Design CSS 变量，构建贴合主题的颜色配置
   const themeConfig = useMemo(() => {
-    const primary      = cssVar('--semi-color-primary',              '#3370ff');
-    const primaryHover = cssVar('--semi-color-primary-hover',        '#2860e1');
-    const primaryAct   = cssVar('--semi-color-primary-active',       '#1d4ed8');
-    const primaryLight = cssVar('--semi-color-primary-light-default','rgba(51,112,255,0.1)');
-    const appBg  = cssVar('--color-content-bg', isDark ? '#232429'              : '#ffffff');
-    const bg1    = cssVar('--semi-color-bg-1',   isDark ? '#232429'              : '#ffffff');
-    const bg2    = cssVar('--semi-color-bg-2',   isDark ? '#35363c'              : '#f5f5f5');
-    const fill0  = cssVar('--semi-color-fill-0', isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.05)');
-    const border = cssVar('--semi-color-border',  isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.09)');
-    const text0  = cssVar('--semi-color-text-0',  isDark ? 'rgba(255,255,255,0.9)' : 'rgba(0,0,0,0.88)');
-    const text1  = cssVar('--semi-color-text-1',  isDark ? 'rgba(255,255,255,0.6)' : 'rgba(0,0,0,0.6)');
-    const text2  = cssVar('--semi-color-text-2',  isDark ? 'rgba(255,255,255,0.35)' : 'rgba(0,0,0,0.35)');
+    const primary = cssVar('--semi-color-primary', '#3370ff');
+    const primaryHover = cssVar('--semi-color-primary-hover', '#2860e1');
+    const primaryAct = cssVar('--semi-color-primary-active', '#1d4ed8');
+    const primaryLight = cssVar('--semi-color-primary-light-default', 'rgba(51,112,255,0.1)');
+    const appBg = cssVar('--color-content-bg', isDark ? '#232429' : '#ffffff');
+    const bg1 = cssVar('--semi-color-bg-1', isDark ? '#232429' : '#ffffff');
+    const bg2 = cssVar('--semi-color-bg-2', isDark ? '#35363c' : '#f5f5f5');
+    const fill0 = cssVar('--semi-color-fill-0', isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.05)');
+    const border = cssVar('--semi-color-border', isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.09)');
+    const text0 = cssVar('--semi-color-text-0', isDark ? 'rgba(255,255,255,0.9)' : 'rgba(0,0,0,0.88)');
+    const text1 = cssVar('--semi-color-text-1', isDark ? 'rgba(255,255,255,0.6)' : 'rgba(0,0,0,0.6)');
+    const text2 = cssVar('--semi-color-text-2', isDark ? 'rgba(255,255,255,0.35)' : 'rgba(0,0,0,0.35)');
 
     const tokens = {
       accent: {
@@ -96,30 +104,30 @@ export function PDFPreviewPanel({ file, onClose, fullscreen, onToggleFullscreen,
         primaryForeground: '#fff',
       },
       background: {
-        app:        appBg,
-        surface:    bg1,
+        app: appBg,
+        surface: bg1,
         surfaceAlt: bg2,
-        elevated:   bg2,
-        input:      fill0,
+        elevated: bg2,
+        input: fill0,
       },
       foreground: {
-        primary:   text0,
+        primary: text0,
         secondary: text1,
-        muted:     text1,
-        disabled:  text2,
-        onAccent:  '#fff',
+        muted: text1,
+        disabled: text2,
+        onAccent: '#fff',
       },
       border: {
         default: border,
-        subtle:  border,
-        strong:  border,
+        subtle: border,
+        strong: border,
       },
     };
 
     return {
       preference: isDark ? 'dark' : 'light',
       light: tokens,
-      dark:  tokens,
+      dark: tokens,
     };
   }, [isDark]);
 
@@ -165,50 +173,47 @@ export function PDFPreviewPanel({ file, onClose, fullscreen, onToggleFullscreen,
     >
       {/* 顶栏：文件名 + 关闭（多页签侧边预览时由 TabBar 承担） */}
       {showHeader && (
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: 8,
-          padding: '10px 16px',
-          borderBottom: '1px solid var(--semi-color-border)',
-          background: 'var(--surface-card)',
-          flexShrink: 0,
-        }}
-      >
-        <FileTypeIcon icon="vscode-icons:file-type-pdf2" size={15} />
-        <Text
-          ellipsis={{ showTooltip: true }}
-          style={{ flex: 1, fontSize: 13, fontWeight: 500, minWidth: 0 }}
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 8,
+            padding: '10px 16px',
+            borderBottom: '1px solid var(--semi-color-border)',
+            background: 'var(--surface-card)',
+            flexShrink: 0,
+          }}
         >
-          {file.name}
-        </Text>
-        {actions}
-        <Select
-          // oxlint-disable-next-line typescript/no-explicit-any
-          value={zoomMode as any}
-          onChange={(v) => handleZoomChange(v as ZoomLevel)}
-          size="small"
-          style={{ width: 96, flexShrink: 0 }}
-          optionList={ZOOM_OPTIONS.map((o) => ({ value: o.value, label: o.label }))}
-        />
-        {onToggleFullscreen && (
+          <FileTypeIcon icon="vscode-icons:file-type-pdf2" size={15} />
+          <Text ellipsis={{ showTooltip: true }} style={{ flex: 1, fontSize: 13, fontWeight: 500, minWidth: 0 }}>
+            {file.name}
+          </Text>
+          {actions}
+          <Select
+            // oxlint-disable-next-line typescript/no-explicit-any
+            value={zoomMode as any}
+            onChange={(v) => handleZoomChange(v as ZoomLevel)}
+            size="small"
+            style={{ width: 96, flexShrink: 0 }}
+            optionList={ZOOM_OPTIONS.map((o) => ({ value: o.value, label: o.label }))}
+          />
+          {onToggleFullscreen && (
+            <Button
+              theme="borderless"
+              size="small"
+              icon={fullscreen ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
+              style={{ flexShrink: 0, color: 'var(--semi-color-text-2)' }}
+              onClick={onToggleFullscreen}
+            />
+          )}
           <Button
             theme="borderless"
             size="small"
-            icon={fullscreen ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
+            icon={<X size={14} />}
             style={{ flexShrink: 0, color: 'var(--semi-color-text-2)' }}
-            onClick={onToggleFullscreen}
+            onClick={onClose}
           />
-        )}
-        <Button
-          theme="borderless"
-          size="small"
-          icon={<X size={14} />}
-          style={{ flexShrink: 0, color: 'var(--semi-color-text-2)' }}
-          onClick={onClose}
-        />
-      </div>
+        </div>
       )}
 
       {/* PDF 预览区 */}

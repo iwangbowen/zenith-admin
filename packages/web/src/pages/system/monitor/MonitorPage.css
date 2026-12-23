@@ -376,8 +376,15 @@
 }
 
 @keyframes monitor-sse-pulse {
-  0%, 100% { opacity: 1; transform: scale(1); }
-  50% { opacity: 0.45; transform: scale(0.7); }
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.7);
+  }
 }
 
 /* ─── 历史趋势 / Top 进程 / 磁盘 IO ─────────────────────────────── */
@@ -454,7 +461,6 @@
     border-top: 1px solid var(--semi-color-border);
   }
 }
-
 
 /* ===== Redis 基本信息（分类平铺，无卡片） ===== */
 .monitor-redis-basic {

@@ -1,4 +1,10 @@
-import type { EntityRelationFilters, EntityRelationItem, EntityRelationPage, EntityRelationSectionDescriptor, EntityRelationSummaryState } from '@zenith/shared/platform';
+import type {
+  EntityRelationFilters,
+  EntityRelationItem,
+  EntityRelationPage,
+  EntityRelationSectionDescriptor,
+  EntityRelationSummaryState,
+} from '@zenith/shared/platform';
 import type { CanonicalEntityType } from '@zenith/shared/platform';
 import type { EntityRef, RelationKey } from '@zenith/shared/core';
 import type { Permission } from '@zenith/shared/core';
@@ -37,7 +43,12 @@ export interface RelationProvider {
   readonly descriptor: EntityRelationSectionDescriptor;
   readonly list: (
     anchor: VisibleEntityAnchor,
-    input: { readonly cursor?: string; readonly limit: number; readonly access: RelationAccessContext; readonly filters?: EntityRelationFilters },
+    input: {
+      readonly cursor?: string;
+      readonly limit: number;
+      readonly access: RelationAccessContext;
+      readonly filters?: EntityRelationFilters;
+    },
   ) => Promise<EntityRelationPage>;
   /**
    * An existence/attention SQL expression over the complete visible set. The
@@ -75,12 +86,16 @@ export interface RelationProvider {
 export type RelationItemMapper = (item: EntityRelationItem) => EntityRelationItem;
 
 export type ResolveRelationAnchor = (
-  type: CanonicalEntityType, key: string, access: RelationAccessContext,
+  type: CanonicalEntityType,
+  key: string,
+  access: RelationAccessContext,
 ) => Promise<VisibleEntityAnchor>;
 
 export type RelationAction = NonNullable<EntityRelationItem['action']>;
 export type ResolveRelationActions = (
-  ids: number[], anchor: VisibleEntityAnchor, access: RelationAccessContext,
+  ids: number[],
+  anchor: VisibleEntityAnchor,
+  access: RelationAccessContext,
 ) => Promise<ReadonlyMap<number, RelationAction>>;
 
 export interface EntityRelationModule {

@@ -5,13 +5,32 @@ import { requireRow } from '../../lib/db-assert';
 import { clearDefaultFlag as clearTableDefaultFlag } from '../../lib/default-flag';
 import { fileStorageConfigs, managedFiles, uploadSessions, type FileStorageConfigRow } from '../../db/schema';
 import type { DbExecutor } from '../../db/types';
-import { createFileStorageConfigSchema, FILE_BUCKET_ACCESS_SUPPORT, FILE_OBJECT_ACL_SUPPORT, fileStorageConfigContract, parseUploadCorsTarget, sameUploadCorsTarget, type configureOssUploadCorsSchema, type configureUploadCorsSchema, type updateUploadCorsOriginsSchema, type UpdateFileBucketAccess, type UploadCorsTarget } from '@zenith/shared/platform';
+import {
+  createFileStorageConfigSchema,
+  FILE_BUCKET_ACCESS_SUPPORT,
+  FILE_OBJECT_ACL_SUPPORT,
+  fileStorageConfigContract,
+  parseUploadCorsTarget,
+  sameUploadCorsTarget,
+  type configureOssUploadCorsSchema,
+  type configureUploadCorsSchema,
+  type updateUploadCorsOriginsSchema,
+  type UpdateFileBucketAccess,
+  type UploadCorsTarget,
+} from '@zenith/shared/platform';
 import { getFileBucketAccessChangeError } from '@zenith/shared/platform';
 import type { z } from '@hono/zod-openapi';
 import { formatDateTime, formatNullableDateTime, formatTimestamps } from '../../lib/datetime';
 import { createHash, randomUUID } from 'node:crypto';
 import { Readable } from 'node:stream';
-import { getBucketAccessInfo, setBucketAccessInfo, uploadObjectByConfig, deleteObjectByConfig, requestOssBucketCors, loadStorageBucketCors } from '../../lib/file-storage';
+import {
+  getBucketAccessInfo,
+  setBucketAccessInfo,
+  uploadObjectByConfig,
+  deleteObjectByConfig,
+  requestOssBucketCors,
+  loadStorageBucketCors,
+} from '../../lib/file-storage';
 import redis from '../../lib/redis';
 import logger from '../../lib/logger';
 import { mergeOssUploadCorsRule, readOssCorsConfiguration, writeOssCorsConfiguration } from './oss-cors-rules';
@@ -61,27 +80,67 @@ export function mapFileStorageConfig(row: typeof fileStorageConfigs.$inferSelect
 /** 所有 provider 专属字段的空基线，确保切换 provider 时清空无关字段 */
 const EMPTY_PROVIDER_FIELDS = {
   localRootPath: null,
-  ossRegion: null, ossEndpoint: null, ossBucket: null, ossAccessKeyId: null, ossAccessKeySecret: null,
-  s3Region: null, s3Endpoint: null, s3Bucket: null, s3AccessKeyId: null, s3SecretAccessKey: null, s3AccountId: null, s3ForcePathStyle: null,
-  cosRegion: null, cosBucket: null, cosSecretId: null, cosSecretKey: null,
-  obsEndpoint: null, obsBucket: null, obsAccessKeyId: null, obsSecretAccessKey: null,
-  kodoAccessKey: null, kodoSecretKey: null, kodoBucket: null, kodoRegion: null, kodoEndpoint: null,
-  bosEndpoint: null, bosBucket: null, bosAccessKeyId: null, bosSecretAccessKey: null,
-  azureAccountName: null, azureAccountKey: null, azureContainerName: null, azureEndpoint: null,
-  azureTenantId: null, azureClientId: null, azureClientSecret: null, azureSubscriptionId: null, azureResourceGroup: null, azureCloud: 'public',
-  sftpHost: null, sftpPort: null, sftpUsername: null, sftpPassword: null, sftpPrivateKey: null, sftpRootPath: null, sftpBaseUrl: null,
+  ossRegion: null,
+  ossEndpoint: null,
+  ossBucket: null,
+  ossAccessKeyId: null,
+  ossAccessKeySecret: null,
+  s3Region: null,
+  s3Endpoint: null,
+  s3Bucket: null,
+  s3AccessKeyId: null,
+  s3SecretAccessKey: null,
+  s3AccountId: null,
+  s3ForcePathStyle: null,
+  cosRegion: null,
+  cosBucket: null,
+  cosSecretId: null,
+  cosSecretKey: null,
+  obsEndpoint: null,
+  obsBucket: null,
+  obsAccessKeyId: null,
+  obsSecretAccessKey: null,
+  kodoAccessKey: null,
+  kodoSecretKey: null,
+  kodoBucket: null,
+  kodoRegion: null,
+  kodoEndpoint: null,
+  bosEndpoint: null,
+  bosBucket: null,
+  bosAccessKeyId: null,
+  bosSecretAccessKey: null,
+  azureAccountName: null,
+  azureAccountKey: null,
+  azureContainerName: null,
+  azureEndpoint: null,
+  azureTenantId: null,
+  azureClientId: null,
+  azureClientSecret: null,
+  azureSubscriptionId: null,
+  azureResourceGroup: null,
+  azureCloud: 'public',
+  sftpHost: null,
+  sftpPort: null,
+  sftpUsername: null,
+  sftpPassword: null,
+  sftpPrivateKey: null,
+  sftpRootPath: null,
+  sftpBaseUrl: null,
 } as const;
 
 export function toStoragePayload(input: StorageInput) {
   // 对象 ACL 仅在 provider 支持时保留（更新接口为 partial schema，此处按支持矩阵兜底回落 default）
   const supportedAcls = FILE_OBJECT_ACL_SUPPORT[input.provider];
-  const objectAcl = supportedAcls?.includes(input.objectAcl ?? 'default') ? (input.objectAcl ?? 'default') : 'default' as const;
+  const objectAcl = supportedAcls?.includes(input.objectAcl ?? 'default')
+    ? (input.objectAcl ?? 'default')
+    : ('default' as const);
   // 本地磁盘 / SFTP 不支持临时签名与对象/Bucket 公共读，兜底回落 proxy
   const rawStrategy = input.accessStrategy ?? 'proxy';
-  const accessStrategy = (input.provider === 'local' || input.provider === 'sftp')
-    && (rawStrategy === 'presigned' || rawStrategy === 'public-object' || rawStrategy === 'public-bucket')
-    ? 'proxy'
-    : rawStrategy;
+  const accessStrategy =
+    (input.provider === 'local' || input.provider === 'sftp') &&
+    (rawStrategy === 'presigned' || rawStrategy === 'public-object' || rawStrategy === 'public-bucket')
+      ? 'proxy'
+      : rawStrategy;
   const base = {
     name: input.name,
     provider: input.provider,
@@ -103,57 +162,79 @@ export function toStoragePayload(input: StorageInput) {
     case 'oss':
       return {
         ...base,
-        ossRegion: input.ossRegion ?? null, ossEndpoint: input.ossEndpoint ?? null,
-        ossBucket: input.ossBucket ?? null, ossAccessKeyId: input.ossAccessKeyId ?? null,
+        ossRegion: input.ossRegion ?? null,
+        ossEndpoint: input.ossEndpoint ?? null,
+        ossBucket: input.ossBucket ?? null,
+        ossAccessKeyId: input.ossAccessKeyId ?? null,
         ossAccessKeySecret: input.ossAccessKeySecret ?? null,
       };
     case 's3':
       return {
         ...base,
-        s3Region: input.s3Region ?? null, s3Endpoint: input.s3Endpoint ?? null,
-        s3Bucket: input.s3Bucket ?? null, s3AccessKeyId: input.s3AccessKeyId ?? null,
-        s3SecretAccessKey: input.s3SecretAccessKey ?? null, s3AccountId: input.s3AccountId || null, s3ForcePathStyle: input.s3ForcePathStyle ?? null,
+        s3Region: input.s3Region ?? null,
+        s3Endpoint: input.s3Endpoint ?? null,
+        s3Bucket: input.s3Bucket ?? null,
+        s3AccessKeyId: input.s3AccessKeyId ?? null,
+        s3SecretAccessKey: input.s3SecretAccessKey ?? null,
+        s3AccountId: input.s3AccountId || null,
+        s3ForcePathStyle: input.s3ForcePathStyle ?? null,
       };
     case 'cos':
       return {
         ...base,
-        cosRegion: input.cosRegion ?? null, cosBucket: input.cosBucket ?? null,
-        cosSecretId: input.cosSecretId ?? null, cosSecretKey: input.cosSecretKey ?? null,
+        cosRegion: input.cosRegion ?? null,
+        cosBucket: input.cosBucket ?? null,
+        cosSecretId: input.cosSecretId ?? null,
+        cosSecretKey: input.cosSecretKey ?? null,
       };
     case 'obs':
       return {
         ...base,
-        obsEndpoint: input.obsEndpoint ?? null, obsBucket: input.obsBucket ?? null,
-        obsAccessKeyId: input.obsAccessKeyId ?? null, obsSecretAccessKey: input.obsSecretAccessKey ?? null,
+        obsEndpoint: input.obsEndpoint ?? null,
+        obsBucket: input.obsBucket ?? null,
+        obsAccessKeyId: input.obsAccessKeyId ?? null,
+        obsSecretAccessKey: input.obsSecretAccessKey ?? null,
       };
     case 'kodo':
       return {
         ...base,
-        kodoAccessKey: input.kodoAccessKey ?? null, kodoSecretKey: input.kodoSecretKey ?? null,
-        kodoBucket: input.kodoBucket ?? null, kodoRegion: input.kodoRegion ?? null,
+        kodoAccessKey: input.kodoAccessKey ?? null,
+        kodoSecretKey: input.kodoSecretKey ?? null,
+        kodoBucket: input.kodoBucket ?? null,
+        kodoRegion: input.kodoRegion ?? null,
         kodoEndpoint: input.kodoEndpoint ?? null,
       };
     case 'bos':
       return {
         ...base,
-        bosEndpoint: input.bosEndpoint ?? null, bosBucket: input.bosBucket ?? null,
-        bosAccessKeyId: input.bosAccessKeyId ?? null, bosSecretAccessKey: input.bosSecretAccessKey ?? null,
+        bosEndpoint: input.bosEndpoint ?? null,
+        bosBucket: input.bosBucket ?? null,
+        bosAccessKeyId: input.bosAccessKeyId ?? null,
+        bosSecretAccessKey: input.bosSecretAccessKey ?? null,
       };
     case 'azure':
       return {
         ...base,
-        azureAccountName: input.azureAccountName ?? null, azureAccountKey: input.azureAccountKey ?? null,
-        azureContainerName: input.azureContainerName ?? null, azureEndpoint: input.azureEndpoint ?? null,
-        azureTenantId: input.azureTenantId?.trim() || null, azureClientId: input.azureClientId?.trim() || null,
-        azureClientSecret: input.azureClientSecret ?? null, azureSubscriptionId: input.azureSubscriptionId?.trim() || null,
-        azureResourceGroup: input.azureResourceGroup?.trim() || null, azureCloud: input.azureCloud ?? 'public',
+        azureAccountName: input.azureAccountName ?? null,
+        azureAccountKey: input.azureAccountKey ?? null,
+        azureContainerName: input.azureContainerName ?? null,
+        azureEndpoint: input.azureEndpoint ?? null,
+        azureTenantId: input.azureTenantId?.trim() || null,
+        azureClientId: input.azureClientId?.trim() || null,
+        azureClientSecret: input.azureClientSecret ?? null,
+        azureSubscriptionId: input.azureSubscriptionId?.trim() || null,
+        azureResourceGroup: input.azureResourceGroup?.trim() || null,
+        azureCloud: input.azureCloud ?? 'public',
       };
     case 'sftp':
       return {
         ...base,
-        sftpHost: input.sftpHost ?? null, sftpPort: input.sftpPort ?? null,
-        sftpUsername: input.sftpUsername ?? null, sftpPassword: input.sftpPassword ?? null,
-        sftpPrivateKey: input.sftpPrivateKey ?? null, sftpRootPath: input.sftpRootPath ?? null,
+        sftpHost: input.sftpHost ?? null,
+        sftpPort: input.sftpPort ?? null,
+        sftpUsername: input.sftpUsername ?? null,
+        sftpPassword: input.sftpPassword ?? null,
+        sftpPrivateKey: input.sftpPrivateKey ?? null,
+        sftpRootPath: input.sftpRootPath ?? null,
         sftpBaseUrl: input.sftpBaseUrl ?? null,
       };
     default:
@@ -174,7 +255,10 @@ import { db } from '../../db';
 import { buildWhere, dateRangeConditions } from '../../lib/where-helpers';
 import { HTTPException } from 'hono/http-exception';
 
-export type FileStorageConfigListFilter = Omit<QueryOutputOf<typeof fileStorageConfigContract.list>, 'page' | 'pageSize'>;
+export type FileStorageConfigListFilter = Omit<
+  QueryOutputOf<typeof fileStorageConfigContract.list>,
+  'page' | 'pageSize'
+>;
 
 /** 列表与导出共用的筛选条件（时间范围作用于 updatedAt） */
 export function buildFileStorageConfigsWhere(q: FileStorageConfigListFilter) {
@@ -192,7 +276,10 @@ export async function listFileStorageConfigs(q: QueryOutputOf<typeof fileStorage
     pageSize,
     table: fileStorageConfigs,
     where,
-    orderBy: listOrderBy(q.sortBy ? fileStorageConfigs[q.sortBy] : undefined, q.sortOrder, [desc(fileStorageConfigs.isDefault), asc(fileStorageConfigs.id)]),
+    orderBy: listOrderBy(q.sortBy ? fileStorageConfigs[q.sortBy] : undefined, q.sortOrder, [
+      desc(fileStorageConfigs.isDefault),
+      asc(fileStorageConfigs.id),
+    ]),
     map: mapFileStorageConfig,
   });
 }
@@ -208,25 +295,34 @@ type StoragePayload = ReturnType<typeof toStoragePayload>;
  * 保存 public-* 配置前探测 Bucket 实际状态。探测失败（权限 / 网络）不阻断保存，
  * 但写入 bucketAccessError，前端可提示“未验证”。
  */
-async function probeBucketAccessForPayload(payload: StoragePayload): Promise<Partial<typeof fileStorageConfigs.$inferInsert>> {
+async function probeBucketAccessForPayload(
+  payload: StoragePayload,
+): Promise<Partial<typeof fileStorageConfigs.$inferInsert>> {
   if (!payload.accessStrategy.startsWith('public-') || payload.accessStrategy === 'public-domain') return {};
   const capability = FILE_BUCKET_ACCESS_SUPPORT[payload.provider];
   if (!capability?.probe) return {};
   try {
     const info = await getBucketAccessInfo(payload as unknown as FileStorageConfigRow);
     const bucketAclPublic = info.bucketAcl === 'public-read' || info.bucketAcl === 'public-read-write';
-    const bpaBlocks = info.accountBlockPublicAccess === true
-      ? true
-      : info.publicStatus === true
-        ? false
-        : payload.provider === 'oss' || payload.provider === 's3' || payload.provider === 'obs'
-          ? info.blockPublicAccess !== false
-          : info.blockPublicAccess === true;
+    const bpaBlocks =
+      info.accountBlockPublicAccess === true
+        ? true
+        : info.publicStatus === true
+          ? false
+          : payload.provider === 'oss' || payload.provider === 's3' || payload.provider === 'obs'
+            ? info.blockPublicAccess !== false
+            : info.blockPublicAccess === true;
     if (payload.accessStrategy === 'public-bucket' && (!bucketAclPublic || bpaBlocks)) {
-      throw new HTTPException(400, { message: 'Bucket ACL 当前不是公共读（或已开启阻止公共访问），无法保存 Bucket 公共读直链；请先在配置页调整 Bucket 权限，或改用其他下载方式' });
+      throw new HTTPException(400, {
+        message:
+          'Bucket ACL 当前不是公共读（或已开启阻止公共访问），无法保存 Bucket 公共读直链；请先在配置页调整 Bucket 权限，或改用其他下载方式',
+      });
     }
     if (payload.accessStrategy === 'public-object' && bpaBlocks) {
-      throw new HTTPException(400, { message: 'Bucket 已开启阻止公共访问或 BPA 状态未知，无法保存对象公共读直链；请关闭 Bucket 的阻止公共访问，或改用 Bucket 公共读 / 自定义域名 / 临时签名' });
+      throw new HTTPException(400, {
+        message:
+          'Bucket 已开启阻止公共访问或 BPA 状态未知，无法保存对象公共读直链；请关闭 Bucket 的阻止公共访问，或改用 Bucket 公共读 / 自定义域名 / 临时签名',
+      });
     }
     return {
       bucketAcl: info.bucketAcl,
@@ -255,10 +351,17 @@ export async function createFileStorageConfig(data: StorageInput) {
   const payload = toStoragePayload(data);
   const probe = await probeBucketAccessForPayload(payload);
   const created = await db.transaction(async (tx) => {
-    const existingDefault = await tx.select({ id: fileStorageConfigs.id }).from(fileStorageConfigs).where(eq(fileStorageConfigs.isDefault, true)).limit(1);
+    const existingDefault = await tx
+      .select({ id: fileStorageConfigs.id })
+      .from(fileStorageConfigs)
+      .where(eq(fileStorageConfigs.isDefault, true))
+      .limit(1);
     const shouldBeDefault = data.isDefault || (existingDefault.length === 0 && data.status === 'enabled');
     if (shouldBeDefault) await clearDefaultFlag(tx);
-    const [row] = await tx.insert(fileStorageConfigs).values({ ...payload, isDefault: shouldBeDefault, ...probe }).returning();
+    const [row] = await tx
+      .insert(fileStorageConfigs)
+      .values({ ...payload, isDefault: shouldBeDefault, ...probe })
+      .returning();
     return row;
   });
   return mapFileStorageConfig(created);
@@ -267,7 +370,8 @@ export async function createFileStorageConfig(data: StorageInput) {
 export async function updateFileStorageConfig(id: number, data: Partial<StorageInput>) {
   const [current] = await db.select().from(fileStorageConfigs).where(eq(fileStorageConfigs.id, id)).limit(1);
   requireRow(current, '文件配置不存在');
-  if (current.isDefault && data.status === 'disabled') throw new HTTPException(400, { message: '默认文件服务不能被禁用，请先切换默认服务' });
+  if (current.isDefault && data.status === 'disabled')
+    throw new HTTPException(400, { message: '默认文件服务不能被禁用，请先切换默认服务' });
   // 合并原配置与入参；密钥字段留空表示不修改，沿用数据库原值（write-only）
   const merged = { ...current, ...data } as Record<string, unknown>;
   for (const field of STORAGE_SECRET_FIELDS) {
@@ -315,7 +419,11 @@ export async function setDefaultFileStorageConfig(id: number) {
   if (target.status !== 'enabled') throw new HTTPException(400, { message: '只有启用状态的文件配置才能设为默认' });
   const updated = await db.transaction(async (tx) => {
     await clearDefaultFlag(tx);
-    const [row] = await tx.update(fileStorageConfigs).set({ isDefault: true }).where(eq(fileStorageConfigs.id, id)).returning();
+    const [row] = await tx
+      .update(fileStorageConfigs)
+      .set({ isDefault: true })
+      .where(eq(fileStorageConfigs.id, id))
+      .returning();
     return row;
   });
   return mapFileStorageConfig(updated);
@@ -327,10 +435,14 @@ export async function deleteFileStorageConfig(id: number) {
   if (target.isDefault) throw new HTTPException(400, { message: '默认文件服务不能删除，请先切换默认服务' });
   const [valueCount, sessionCount] = await Promise.all([
     db.$count(managedFiles, eq(managedFiles.storageConfigId, id)),
-    db.$count(uploadSessions, and(eq(uploadSessions.storageConfigId, id), inArray(uploadSessions.status, ['uploading', 'completing']))),
+    db.$count(
+      uploadSessions,
+      and(eq(uploadSessions.storageConfigId, id), inArray(uploadSessions.status, ['uploading', 'completing'])),
+    ),
   ]);
   if (valueCount > 0) throw new HTTPException(400, { message: '该文件配置下已有文件记录，不能删除' });
-  if (sessionCount > 0) throw new HTTPException(400, { message: '该文件配置下还有未完成的上传会话，请等待完成或中止后再删除' });
+  if (sessionCount > 0)
+    throw new HTTPException(400, { message: '该文件配置下还有未完成的上传会话，请等待完成或中止后再删除' });
   await db.delete(fileStorageConfigs).where(eq(fileStorageConfigs.id, id));
 }
 
@@ -346,15 +458,18 @@ function mapBucketAccessInfo(info: BucketAccessInfo) {
 }
 
 async function persistBucketAccess(id: number, info: BucketAccessInfo) {
-  await db.update(fileStorageConfigs).set({
-    bucketAcl: info.bucketAcl,
-    bucketBlockPublicAccess: info.blockPublicAccess,
-    bucketPolicyPublic: info.policyPublic,
-    bucketPublicStatus: info.publicStatus,
-    bucketAccountBlockPublicAccess: info.accountBlockPublicAccess,
-    bucketAccessCheckedAt: info.checkedAt,
-    bucketAccessError: null,
-  }).where(eq(fileStorageConfigs.id, id));
+  await db
+    .update(fileStorageConfigs)
+    .set({
+      bucketAcl: info.bucketAcl,
+      bucketBlockPublicAccess: info.blockPublicAccess,
+      bucketPolicyPublic: info.policyPublic,
+      bucketPublicStatus: info.publicStatus,
+      bucketAccountBlockPublicAccess: info.accountBlockPublicAccess,
+      bucketAccessCheckedAt: info.checkedAt,
+      bucketAccessError: null,
+    })
+    .where(eq(fileStorageConfigs.id, id));
 }
 
 export async function probeFileStorageConfigBucketAccess(id: number) {
@@ -369,7 +484,10 @@ export async function probeFileStorageConfigBucketAccess(id: number) {
     return mapBucketAccessInfo(info);
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
-    await db.update(fileStorageConfigs).set({ bucketAccessCheckedAt: new Date(), bucketAccessError: message }).where(eq(fileStorageConfigs.id, id));
+    await db
+      .update(fileStorageConfigs)
+      .set({ bucketAccessCheckedAt: new Date(), bucketAccessError: message })
+      .where(eq(fileStorageConfigs.id, id));
     throw new HTTPException(400, { message: `Bucket 权限探测失败：${message}` });
   }
 }
@@ -461,34 +579,48 @@ function readOssBucketCors(storage: Parameters<typeof requestOssBucketCors>[0]) 
 async function withStorageCorsLock<T>(scope: string, change: () => Promise<T>): Promise<T> {
   const key = `file-storage:cors:${scope}`;
   const token = randomUUID();
-  if (!await redis.set(key, token, 'EX', 60, 'NX')) {
+  if (!(await redis.set(key, token, 'EX', 60, 'NX'))) {
     throw new HTTPException(409, { message: '此存储的 CORS 正在修改，请稍后重试。' });
   }
 
   try {
     return await change();
   } finally {
-    await redis.eval("if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) end return 0", 1, key, token)
+    await redis
+      .eval(
+        "if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) end return 0",
+        1,
+        key,
+        token,
+      )
       .catch(() => logger.warn('释放云存储 CORS 写锁失败，等待锁过期'));
   }
 }
 
 function uploadCorsScope(target: UploadCorsTarget): string {
   switch (target.provider) {
-    case 'oss': return target.ossBucket;
-    case 's3': return target.s3Bucket;
-    case 'cos': return target.cosBucket;
-    case 'obs': return target.obsBucket;
-    case 'bos': return target.bosBucket;
-    case 'kodo': return target.kodoBucket;
-    case 'azure': return target.azureAccountName;
+    case 'oss':
+      return target.ossBucket;
+    case 's3':
+      return target.s3Bucket;
+    case 'cos':
+      return target.cosBucket;
+    case 'obs':
+      return target.obsBucket;
+    case 'bos':
+      return target.bosBucket;
+    case 'kodo':
+      return target.kodoBucket;
+    case 'azure':
+      return target.azureAccountName;
   }
 }
 
 async function resolveUploadCorsStorage(input: z.output<typeof configureUploadCorsSchema>) {
-  const storage = input.target === 'saved'
-    ? (await db.select().from(fileStorageConfigs).where(eq(fileStorageConfigs.id, input.id)).limit(1))[0]
-    : toDraftStorageConfig(input.config);
+  const storage =
+    input.target === 'saved'
+      ? (await db.select().from(fileStorageConfigs).where(eq(fileStorageConfigs.id, input.id)).limit(1))[0]
+      : toDraftStorageConfig(input.config);
   requireRow(storage, '存储配置不存在');
   const target = parseUploadCorsTarget(storage);
   if (!target.success) throw new HTTPException(400, { message: '当前存储配置缺少 CORS 所需的连接信息。' });
@@ -512,9 +644,18 @@ function corsWriteFailed(): never {
 export async function configureStorageUploadCors(input: z.output<typeof configureUploadCorsSchema>) {
   const { storage, destination } = await resolveUploadCorsStorage(input);
   if (destination.provider === 'oss') {
-    return configureOssUploadCors(input.target === 'saved'
-      ? { ...destination, origin: input.origin, target: 'saved', id: input.id }
-      : { ...destination, origin: input.origin, target: 'draft', ossRegion: storage.ossRegion!, ossAccessKeyId: storage.ossAccessKeyId!, ossAccessKeySecret: storage.ossAccessKeySecret! });
+    return configureOssUploadCors(
+      input.target === 'saved'
+        ? { ...destination, origin: input.origin, target: 'saved', id: input.id }
+        : {
+            ...destination,
+            origin: input.origin,
+            target: 'draft',
+            ossRegion: storage.ossRegion!,
+            ossAccessKeyId: storage.ossAccessKeyId!,
+            ossAccessKeySecret: storage.ossAccessKeySecret!,
+          },
+    );
   }
   return withStorageCorsLock(`${destination.provider}:${uploadCorsScope(destination)}`, async () => {
     const current = await loadCloudCorsRules(storage);
@@ -526,17 +667,24 @@ export async function configureStorageUploadCors(input: z.output<typeof configur
 }
 
 async function readStorageCorsSnapshot(storage: FileStorageConfigRow, destination: UploadCorsTarget) {
-  const current = destination.provider === 'oss'
-    ? await readOssBucketCors(storage).then((raw) => {
-      const { CORSRule, ResponseVary } = readOssCorsConfiguration(raw);
-      return { rules: CORSRule, versionData: ResponseVary, write: async (rules: Record<string, unknown>[]) => {
-        const xml = writeOssCorsConfiguration({ CORSRule: rules, ResponseVary });
-        await requestOssBucketCors(storage, xml).catch(corsWriteFailed);
-      } };
-    })
-    : await loadCloudCorsRules(storage);
+  const current =
+    destination.provider === 'oss'
+      ? await readOssBucketCors(storage).then((raw) => {
+          const { CORSRule, ResponseVary } = readOssCorsConfiguration(raw);
+          return {
+            rules: CORSRule,
+            versionData: ResponseVary,
+            write: async (rules: Record<string, unknown>[]) => {
+              const xml = writeOssCorsConfiguration({ CORSRule: rules, ResponseVary });
+              await requestOssBucketCors(storage, xml).catch(corsWriteFailed);
+            },
+          };
+        })
+      : await loadCloudCorsRules(storage);
   const { rules, ruleLimit } = readStorageCorsRules(destination.provider, current.rules);
-  const revision = createHash('sha256').update(stableStringify([destination, current.rules, current.versionData])).digest('hex');
+  const revision = createHash('sha256')
+    .update(stableStringify([destination, current.rules, current.versionData]))
+    .digest('hex');
   return { current, revision, ruleLimit, rules: rules.map(({ rule: _, ...view }) => view) };
 }
 
@@ -557,16 +705,19 @@ export async function saveUploadCorsOrigins(input: z.output<typeof updateUploadC
     const before = snapshot.rules.map((rule) => rule.origins);
     const after = readStorageCorsRules(destination.provider, merged).rules.map((rule) => rule.origins);
     const changed = stableStringify(before) !== stableStringify(input.origins);
-    if (changed) await snapshot.current.write(merged).catch((err: unknown) => {
-      if (err instanceof HTTPException) throw err;
-      corsWriteFailed();
-    });
+    if (changed)
+      await snapshot.current.write(merged).catch((err: unknown) => {
+        if (err instanceof HTTPException) throw err;
+        corsWriteFailed();
+      });
     return { before, after, changed, provider: destination.provider, storageName: uploadCorsScope(destination) };
   });
 }
 
 async function testStorageConfigRow(config: typeof fileStorageConfigs.$inferSelect) {
-  const objectKey = [config.basePath?.replace(/^\/+|\/+$/g, ''), '.zenith-test', `${Date.now()}-${randomUUID()}.txt`].filter(Boolean).join('/');
+  const objectKey = [config.basePath?.replace(/^\/+|\/+$/g, ''), '.zenith-test', `${Date.now()}-${randomUUID()}.txt`]
+    .filter(Boolean)
+    .join('/');
   const body = Buffer.from(`zenith storage test ${new Date().getTime()}`);
   try {
     await uploadObjectByConfig(config, {
@@ -583,7 +734,14 @@ async function testStorageConfigRow(config: typeof fileStorageConfigs.$inferSele
 }
 
 export async function testFileStorageConfig(data: StorageInput) {
-  return testStorageConfigRow({ ...toStoragePayload(data), id: 0, createdAt: new Date(), updatedAt: new Date(), createdBy: null, updatedBy: null } as typeof fileStorageConfigs.$inferSelect);
+  return testStorageConfigRow({
+    ...toStoragePayload(data),
+    id: 0,
+    createdAt: new Date(),
+    updatedAt: new Date(),
+    createdBy: null,
+    updatedBy: null,
+  } as typeof fileStorageConfigs.$inferSelect);
 }
 
 export async function testExistingFileStorageConfig(id: number, data: Partial<StorageInput>) {

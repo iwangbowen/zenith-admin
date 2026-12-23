@@ -66,7 +66,7 @@ export function buildCrashRecord(kind: CrashKind, cause: unknown): CrashRecord {
   return {
     kind,
     message: stringifyCause(cause),
-    stack: cause instanceof Error ? cause.stack ?? null : null,
+    stack: cause instanceof Error ? (cause.stack ?? null) : null,
     crashedAt: new Date().toISOString(),
     pid: process.pid,
     uptimeSec: Math.round(process.uptime()),
@@ -85,7 +85,9 @@ export function writeCrashSentinel(record: CrashRecord): string | null {
   } catch (err) {
     try {
       emergencyConsoleError('[fatal] 崩溃哨兵写入失败:', err);
-    } catch { /* stderr 都不可用时无事可做 */ }
+    } catch {
+      /* stderr 都不可用时无事可做 */
+    }
     return null;
   }
 }
@@ -95,7 +97,9 @@ function handleFatal(kind: CrashKind, cause: unknown): void {
     // 处理期间再次致命（flush 链路自身抛错等）：不再做任何清理，立即退出防递归
     try {
       emergencyConsoleError('[fatal] re-entered during fatal handling, exiting immediately:', cause);
-    } catch { /* noop */ }
+    } catch {
+      /* noop */
+    }
     process.exit(1);
   }
   fatalInProgress = true;
@@ -104,7 +108,9 @@ function handleFatal(kind: CrashKind, cause: unknown): void {
   // ── 同步动作：崩溃态下唯一可靠的留痕 ──────────────────────────────────────
   try {
     emergencyConsoleError(`[fatal] ${kind}:`, cause);
-  } catch { /* noop */ }
+  } catch {
+    /* noop */
+  }
   const record = buildCrashRecord(kind, cause);
   writeCrashSentinel(record);
 
@@ -116,11 +122,15 @@ function handleFatal(kind: CrashKind, cause: unknown): void {
     try {
       const { default: logger } = await import('./logger');
       logger.fatal({ err: cause instanceof Error ? cause : undefined, crash: record }, `[fatal] process ${kind}`);
-    } catch { /* logger 不可用（如 config 加载失败），stderr 已有记录 */ }
+    } catch {
+      /* logger 不可用（如 config 加载失败），stderr 已有记录 */
+    }
     try {
       const { shutdownTelemetry } = await import('./telemetry');
       await shutdownTelemetry();
-    } catch { /* 未启用或已损坏，放弃 flush */ }
+    } catch {
+      /* 未启用或已损坏，放弃 flush */
+    }
     // 留一拍让 pino worker transport 接收并落盘 fatal 行，再主动退出
     setTimeout(() => process.exit(1), 300);
   })();

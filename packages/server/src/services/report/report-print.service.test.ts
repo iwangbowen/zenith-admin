@@ -35,24 +35,30 @@ describe('resolvePrintDatasetBindings', () => {
     it('仅允许父子模板双方声明的参数映射', () => {
       const childParams = [{ name: 'childCode', label: '子编码', type: 'string' as const }];
       const parentParams = [{ name: 'parentCode', label: '父编码', type: 'string' as const }];
-      expect(resolvePrintSubreportParams(
-        { templateId: 2, paramBindings: { childCode: 'parentCode' } },
-        childParams,
-        parentParams,
-        { parentCode: 'P-01' },
-      )).toEqual({ childCode: 'P-01' });
-      expect(() => resolvePrintSubreportParams(
-        { templateId: 2, paramBindings: { missing: 'parentCode' } },
-        childParams,
-        parentParams,
-        { parentCode: 'P-01' },
-      )).toThrow('子报表参数未声明');
-      expect(() => resolvePrintSubreportParams(
-        { templateId: 2, paramBindings: { childCode: 'missing' } },
-        childParams,
-        parentParams,
-        { parentCode: 'P-01' },
-      )).toThrow('父模板参数未声明');
+      expect(
+        resolvePrintSubreportParams(
+          { templateId: 2, paramBindings: { childCode: 'parentCode' } },
+          childParams,
+          parentParams,
+          { parentCode: 'P-01' },
+        ),
+      ).toEqual({ childCode: 'P-01' });
+      expect(() =>
+        resolvePrintSubreportParams(
+          { templateId: 2, paramBindings: { missing: 'parentCode' } },
+          childParams,
+          parentParams,
+          { parentCode: 'P-01' },
+        ),
+      ).toThrow('子报表参数未声明');
+      expect(() =>
+        resolvePrintSubreportParams(
+          { templateId: 2, paramBindings: { childCode: 'missing' } },
+          childParams,
+          parentParams,
+          { parentCode: 'P-01' },
+        ),
+      ).toThrow('父模板参数未声明');
     });
   });
 
@@ -81,40 +87,34 @@ describe('resolvePrintDatasetBindings', () => {
 
   it('ACL/租户或治理取数失败时整体失败，不返回部分绑定', async () => {
     const fetchRows = vi.fn(async () => [{ id: 1 }]);
-    await expect(resolvePrintDatasetBindings(
-      [{ key: 'secret', datasetId: 2 }],
-      input,
-      {
-        loadDataset: async () => { throw new Error('无权访问该数据集'); },
+    await expect(
+      resolvePrintDatasetBindings([{ key: 'secret', datasetId: 2 }], input, {
+        loadDataset: async () => {
+          throw new Error('无权访问该数据集');
+        },
         fetchRows,
-      },
-    )).rejects.toThrow('无权访问该数据集');
+      }),
+    ).rejects.toThrow('无权访问该数据集');
     expect(fetchRows).not.toHaveBeenCalled();
 
-    await expect(resolvePrintDatasetBindings(
-      [{ key: 'otherTenant', datasetId: 3 }],
-      input,
-      {
+    await expect(
+      resolvePrintDatasetBindings([{ key: 'otherTenant', datasetId: 3 }], input, {
         loadDataset: async () => ({ id: 3, tenantId: 2, params: [] }),
         fetchRows,
-      },
-    )).rejects.toThrow('不属于同一租户');
+      }),
+    ).rejects.toThrow('不属于同一租户');
     expect(fetchRows).not.toHaveBeenCalled();
   });
 
   it('仅消费治理层已应用行规则后的结果', async () => {
     const governedRows = [{ id: 2, ownerId: 7 }];
-    const rows = await resolvePrintDatasetBindings(
-      [{ key: 'owned', datasetId: 4 }],
-      input,
-      {
-        loadDataset: async () => ({ id: 4, tenantId: 1, params: [] }),
-        fetchRows: async (_datasetId, _params, _limit, bindingKey) => {
-          expect(bindingKey).toBe('owned');
-          return governedRows;
-        },
+    const rows = await resolvePrintDatasetBindings([{ key: 'owned', datasetId: 4 }], input, {
+      loadDataset: async () => ({ id: 4, tenantId: 1, params: [] }),
+      fetchRows: async (_datasetId, _params, _limit, bindingKey) => {
+        expect(bindingKey).toBe('owned');
+        return governedRows;
       },
-    );
+    });
     expect(rows.owned).toBe(governedRows);
   });
 
@@ -127,20 +127,25 @@ describe('resolvePrintDatasetBindings', () => {
       }),
       fetchRows: async () => [],
     };
-    await expect(resolvePrintDatasetBindings(
-      [{ key: 'invalid', datasetId: 5, paramBindings: { target: 'missing' } }],
-      input,
-      dependencies,
-    )).rejects.toThrow('模板未声明参数');
-    await expect(resolvePrintDatasetBindings(
-      [{ key: 'main', datasetId: 5 }],
-      input,
-      dependencies,
-    )).rejects.toThrow('保留名称');
-    await expect(resolvePrintDatasetBindings(
-      [{ key: 'Dup', datasetId: 5 }, { key: 'dup', datasetId: 5 }],
-      input,
-      dependencies,
-    )).rejects.toThrow('重复');
+    await expect(
+      resolvePrintDatasetBindings(
+        [{ key: 'invalid', datasetId: 5, paramBindings: { target: 'missing' } }],
+        input,
+        dependencies,
+      ),
+    ).rejects.toThrow('模板未声明参数');
+    await expect(resolvePrintDatasetBindings([{ key: 'main', datasetId: 5 }], input, dependencies)).rejects.toThrow(
+      '保留名称',
+    );
+    await expect(
+      resolvePrintDatasetBindings(
+        [
+          { key: 'Dup', datasetId: 5 },
+          { key: 'dup', datasetId: 5 },
+        ],
+        input,
+        dependencies,
+      ),
+    ).rejects.toThrow('重复');
   });
 });

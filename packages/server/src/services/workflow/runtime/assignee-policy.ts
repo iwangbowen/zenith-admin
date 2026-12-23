@@ -1,4 +1,9 @@
-import type { WorkflowFlowData, WorkflowNodeConfig, WorkflowApproverDedupMode, WorkflowDeduplicateStrategy } from '@zenith/shared/workflow';
+import type {
+  WorkflowFlowData,
+  WorkflowNodeConfig,
+  WorkflowApproverDedupMode,
+  WorkflowDeduplicateStrategy,
+} from '@zenith/shared/workflow';
 import { resolveApproverDedupMode } from '@zenith/shared/workflow';
 import type { TaskAction } from '../../../lib/workflow-engine';
 
@@ -25,7 +30,11 @@ export interface AssigneePolicyPorts {
 }
 
 /** Production and in-memory execution share the same assignee policies. */
-export async function applyRuntimeAssigneePolicy(task: TaskAction, userIds: number[], ports: AssigneePolicyPorts): Promise<AssigneeRuntimeResult> {
+export async function applyRuntimeAssigneePolicy(
+  task: TaskAction,
+  userIds: number[],
+  ports: AssigneePolicyPorts,
+): Promise<AssigneeRuntimeResult> {
   let ids = [...new Set(userIds)];
   const dedupMode = resolveApproverDedupMode(ports.settings);
   // 办理(handler)节点是必须实际执行的动作（打款/建档/盖章等），不是审批意见：
@@ -48,7 +57,11 @@ export async function applyRuntimeAssigneePolicy(task: TaskAction, userIds: numb
       outcome = sameInitiatorStrategy === 'autoSkip' ? 'policySkipped' : 'unresolved';
     }
     if (sameInitiatorStrategy === 'toDirectManager' || sameInitiatorStrategy === 'toDeptHead') {
-      const replacements = await ports.resolve({ ...task.nodeConfig, assigneeType: sameInitiatorStrategy === 'toDirectManager' ? 'manager' : 'department', ...(sameInitiatorStrategy === 'toDirectManager' ? { managerLevel: 1 } : {}) });
+      const replacements = await ports.resolve({
+        ...task.nodeConfig,
+        assigneeType: sameInitiatorStrategy === 'toDirectManager' ? 'manager' : 'department',
+        ...(sameInitiatorStrategy === 'toDirectManager' ? { managerLevel: 1 } : {}),
+      });
       ids = [...new Set([...ids, ...replacements.filter((id) => id !== ports.initiatorId)])];
       if (ids.length > 0) {
         emptiedBy = null;
@@ -83,4 +96,3 @@ function resolveEffectiveDedup(
   if (nodeStrategy === 'autoSkip') return globalMode === 'consecutive' ? 'consecutive' : 'all';
   return globalMode;
 }
-

@@ -37,13 +37,17 @@ export function onInvalidate(topic: string, handler: Handler): () => void {
   const set = handlers.get(topic) ?? new Set<Handler>();
   set.add(handler);
   handlers.set(topic, set);
-  return () => { set.delete(handler); };
+  return () => {
+    set.delete(handler);
+  };
 }
 
 /** 监听（重）建立时的全量重置回调：订阅者应清空自身全部缓存 */
 export function onInvalidationReset(handler: () => void): () => void {
   resetHandlers.add(handler);
-  return () => { resetHandlers.delete(handler); };
+  return () => {
+    resetHandlers.delete(handler);
+  };
 }
 
 /** 当前监听状态：`listening` 正常；`degraded` 未建立 / 已断开，缓存新鲜度退回 TTL；`idle` 尚未启动 */
@@ -86,17 +90,13 @@ function handlePayload(payload: string): void {
 }
 
 async function listen(): Promise<void> {
-  await pgClient.listen(
-    CACHE_INVALIDATE_CHANNEL,
-    handlePayload,
-    () => {
-      // 初次连接与每次重连都会进入：断线期间可能漏掉通知，全量清空一次
-      const recovered = state === 'degraded';
-      state = 'listening';
-      resetAll();
-      logger.info(recovered ? '[invalidation-bus] listener reconnected, caches cleared' : '[invalidation-bus] listening');
-    },
-  );
+  await pgClient.listen(CACHE_INVALIDATE_CHANNEL, handlePayload, () => {
+    // 初次连接与每次重连都会进入：断线期间可能漏掉通知，全量清空一次
+    const recovered = state === 'degraded';
+    state = 'listening';
+    resetAll();
+    logger.info(recovered ? '[invalidation-bus] listener reconnected, caches cleared' : '[invalidation-bus] listening');
+  });
 }
 
 function scheduleRetry(): void {
@@ -104,7 +104,9 @@ function scheduleRetry(): void {
   retryTimer = setTimeout(() => {
     retryTimer = null;
     void listen().catch((err) => {
-      logger.warn(`[invalidation-bus] listen retry failed, staying degraded: ${err instanceof Error ? err.message : String(err)}`);
+      logger.warn(
+        `[invalidation-bus] listen retry failed, staying degraded: ${err instanceof Error ? err.message : String(err)}`,
+      );
       scheduleRetry();
     });
   }, RETRY_DELAY_MS);
@@ -123,7 +125,9 @@ export async function startInvalidationBus(): Promise<void> {
     await listen();
   } catch (err) {
     state = 'degraded';
-    logger.warn(`[invalidation-bus] listen failed, caches fall back to TTL: ${err instanceof Error ? err.message : String(err)}`);
+    logger.warn(
+      `[invalidation-bus] listen failed, caches fall back to TTL: ${err instanceof Error ? err.message : String(err)}`,
+    );
     scheduleRetry();
   }
 }

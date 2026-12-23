@@ -26,7 +26,12 @@ function toLabel(m: MemberOption): string {
  * 会员搜索下拉：按昵称/手机号/用户名远程搜索选择会员。
  * 用于积分调整、钱包调整/退款、发券等需要指定会员的场景。
  */
-export function MemberSelect({ field, label = '会员', required, placeholder = '输入昵称/手机号搜索' }: Readonly<MemberSelectProps>) {
+export function MemberSelect({
+  field,
+  label = '会员',
+  required,
+  placeholder = '输入昵称/手机号搜索',
+}: Readonly<MemberSelectProps>) {
   const [keyword, setKeyword] = useState('');
   const optionsQuery = useMemberOptions(keyword || undefined);
   const options: OptionItem[] = (optionsQuery.data ?? []).map((m) => ({ value: m.id, label: toLabel(m) }));

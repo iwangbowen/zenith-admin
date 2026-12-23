@@ -24,31 +24,34 @@ import type { PermissionMeta } from './core/permissions';
 
 /** 按域分组的全部权限码注册表（顺序即权限目录展示顺序） */
 export const PERMISSION_REGISTRY_BY_DOMAIN = {
-  'identity': IDENTITY_PERMISSIONS,
-  'platform': PLATFORM_PERMISSIONS,
-  'ops': OPS_PERMISSIONS,
-  'messaging': MESSAGING_PERMISSIONS,
-  'tasks': TASKS_PERMISSIONS,
-  'workflow': WORKFLOW_PERMISSIONS,
-  'chat': CHAT_PERMISSIONS,
-  'rules': RULES_PERMISSIONS,
-  'analytics': ANALYTICS_PERMISSIONS,
-  'report': REPORT_PERMISSIONS,
-  'payment': PAYMENT_PERMISSIONS,
-  'member': MEMBER_PERMISSIONS,
-  'biz': BIZ_PERMISSIONS,
-  'mp': MP_PERMISSIONS,
-  'cms': CMS_PERMISSIONS,
-  'wiki': WIKI_PERMISSIONS,
-  'drive': DRIVE_PERMISSIONS,
+  identity: IDENTITY_PERMISSIONS,
+  platform: PLATFORM_PERMISSIONS,
+  ops: OPS_PERMISSIONS,
+  messaging: MESSAGING_PERMISSIONS,
+  tasks: TASKS_PERMISSIONS,
+  workflow: WORKFLOW_PERMISSIONS,
+  chat: CHAT_PERMISSIONS,
+  rules: RULES_PERMISSIONS,
+  analytics: ANALYTICS_PERMISSIONS,
+  report: REPORT_PERMISSIONS,
+  payment: PAYMENT_PERMISSIONS,
+  member: MEMBER_PERMISSIONS,
+  biz: BIZ_PERMISSIONS,
+  mp: MP_PERMISSIONS,
+  cms: CMS_PERMISSIONS,
+  wiki: WIKI_PERMISSIONS,
+  drive: DRIVE_PERMISSIONS,
   'open-platform': OPEN_PLATFORM_PERMISSIONS,
-  'ai': AI_PERMISSIONS,
-  'iot': IOT_PERMISSIONS,
-  'marketing': MARKETING_PERMISSIONS,
+  ai: AI_PERMISSIONS,
+  iot: IOT_PERMISSIONS,
+  marketing: MARKETING_PERMISSIONS,
   'short-link': SHORT_LINK_PERMISSIONS,
 } as const;
 
 export type PermissionDomain = keyof typeof PERMISSION_REGISTRY_BY_DOMAIN;
 
 /** 全部权限码 → 元数据（跨域合并；重复码由 permissions.test.ts 守住） */
-export const ALL_PERMISSIONS: Readonly<Record<string, PermissionMeta>> = Object.assign({}, ...Object.values(PERMISSION_REGISTRY_BY_DOMAIN));
+export const ALL_PERMISSIONS: Readonly<Record<string, PermissionMeta>> = Object.assign(
+  {},
+  ...Object.values(PERMISSION_REGISTRY_BY_DOMAIN),
+);

@@ -1,5 +1,12 @@
 import { cmsGenerationNow } from './cms-generation-context';
-import { CMS_PAGE_BLOCK_AUDIENCES, CMS_PAGE_BLOCK_TYPES, cmsPageImageOptionsSchema, cmsPagePresetSourceSchema, isValidCmsAssetUrl, isValidCmsLink } from '@zenith/shared/cms';
+import {
+  CMS_PAGE_BLOCK_AUDIENCES,
+  CMS_PAGE_BLOCK_TYPES,
+  cmsPageImageOptionsSchema,
+  cmsPagePresetSourceSchema,
+  isValidCmsAssetUrl,
+  isValidCmsLink,
+} from '@zenith/shared/cms';
 import type { CmsPageBlock, CmsPageBlockAudience, CmsPageBlockType } from '@zenith/shared/cms';
 import { HTTPException } from 'hono/http-exception';
 import { isDeepStrictEqual } from 'node:util';
@@ -30,8 +37,14 @@ function assertSafeBlockUrls(value: unknown, path: string): void {
   }
   for (const [key, nested] of Object.entries(value as Record<string, unknown>)) {
     const current = `${path}.${key}`;
-    if (typeof nested === 'string' && /(?:url|src|image)$/i.test(key) && nested.trim() !== ''
-      && !((/(?:src|image|poster|logo|icon)$/i.test(key) ? isValidCmsAssetUrl(nested.trim()) : isValidCmsLink(nested.trim())))) {
+    if (
+      typeof nested === 'string' &&
+      /(?:url|src|image)$/i.test(key) &&
+      nested.trim() !== '' &&
+      !(/(?:src|image|poster|logo|icon)$/i.test(key)
+        ? isValidCmsAssetUrl(nested.trim())
+        : isValidCmsLink(nested.trim()))
+    ) {
       throw new HTTPException(400, { message: `区块链接字段 ${current} 格式无效` });
     }
     if (typeof nested !== 'string') assertSafeBlockUrls(nested, current);
@@ -62,10 +75,14 @@ export function sanitizeCmsPageBlocks(value: unknown): CmsPageBlock[] {
     assertSafeBlockUrls(block.props, `第 ${index + 1} 个区块「${id}」props`);
     if (block.type === 'hero' || block.type === 'image') {
       const options = cmsPageImageOptionsSchema.safeParse(block.props);
-      if (!options.success) throw new HTTPException(400, { message: `区块「${id}」图片配置无效：${options.error.issues[0]?.message ?? '请检查裁切参数'}` });
+      if (!options.success)
+        throw new HTTPException(400, {
+          message: `区块「${id}」图片配置无效：${options.error.issues[0]?.message ?? '请检查裁切参数'}`,
+        });
     }
     ids.add(id);
-    const parsedSource = block.presetSource === undefined ? undefined : cmsPagePresetSourceSchema.safeParse(block.presetSource);
+    const parsedSource =
+      block.presetSource === undefined ? undefined : cmsPagePresetSourceSchema.safeParse(block.presetSource);
     if (parsedSource && !parsedSource.success) throw new HTTPException(400, { message: `区块「${id}」组合来源无效` });
     const display = block.displayCondition;
     let displayCondition: CmsPageBlock['displayCondition'];
@@ -108,22 +125,19 @@ export function sanitizeCmsPageBlocks(value: unknown): CmsPageBlock[] {
 export function cmsPageRequiresDynamic(blocks: readonly CmsPageBlock[]): boolean {
   return blocks.some((block) => {
     const audience = block.displayCondition?.audience ?? 'always';
-    return audience !== 'always'
-      || !!block.displayCondition?.startAt
-      || !!block.displayCondition?.endAt;
+    return audience !== 'always' || !!block.displayCondition?.startAt || !!block.displayCondition?.endAt;
   });
 }
 
 export function hasCmsPageDynamicAudience(page: { requiresDynamic: boolean; blocks: unknown }): boolean {
-  return page.requiresDynamic || cmsPageRequiresDynamic(Array.isArray(page.blocks) ? page.blocks as CmsPageBlock[] : []);
+  return (
+    page.requiresDynamic || cmsPageRequiresDynamic(Array.isArray(page.blocks) ? (page.blocks as CmsPageBlock[]) : [])
+  );
 }
 
 type CmsPageBlockViewer = { member: boolean; vip?: boolean; now?: Date | string | number };
 
-export function isCmsPageBlockVisible(
-  block: CmsPageBlock,
-  viewer: CmsPageBlockViewer,
-): boolean {
+export function isCmsPageBlockVisible(block: CmsPageBlock, viewer: CmsPageBlockViewer): boolean {
   const condition = block.displayCondition;
   if (!condition) return true;
   const now = dayjs(viewer.now ?? cmsGenerationNow());
@@ -143,9 +157,10 @@ export function filterCmsPageBlocksForViewer(
 }
 
 export function filterCmsPageBlocksForStatic(blocks: readonly CmsPageBlock[]): CmsPageBlock[] {
-  return blocks.filter((block) =>
-    (block.displayCondition?.audience ?? 'always') === 'always'
-    && isCmsPageBlockVisible(block, { member: false }));
+  return blocks.filter(
+    (block) =>
+      (block.displayCondition?.audience ?? 'always') === 'always' && isCmsPageBlockVisible(block, { member: false }),
+  );
 }
 
 export function assertCmsPageBlockMutationAllowed(input: {
@@ -162,8 +177,8 @@ export function assertCmsPageBlockMutationAllowed(input: {
   const immutableIds = new Set(immutableBefore.map((block) => block.id));
   const immutableAfter = input.after.filter((block) => immutableIds.has(block.id));
   if (
-    immutableBefore.length !== immutableAfter.length
-    || immutableBefore.some((block, index) => {
+    immutableBefore.length !== immutableAfter.length ||
+    immutableBefore.some((block, index) => {
       const candidate = immutableAfter[index];
       return !candidate || candidate.id !== block.id || !isDeepStrictEqual(candidate, block);
     })

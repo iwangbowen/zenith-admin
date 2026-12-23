@@ -3,23 +3,25 @@ import { parseSnapshotOutput } from './hosts.service';
 
 describe('parseSnapshotOutput', () => {
   it('解析 Linux 主机资源快照', () => {
-    const result = parseSnapshotOutput([
-      '@@KERNEL',
-      'Linux 6.1.0-amd64',
-      '@@OS',
-      'Debian GNU/Linux 12 (bookworm)',
-      '@@UPTIME',
-      '12345.67 999.00',
-      '@@CPU',
-      '8',
-      '@@LOAD',
-      '1.25 0.80 0.50 1/200 123',
-      '@@MEM',
-      'Mem: 16000000000 6000000000 10000000000 0 0 0',
-      '@@DISK',
-      '/dev/sda1 200000000000 50000000000 150000000000 25% /',
-      '',
-    ].join('\n'));
+    const result = parseSnapshotOutput(
+      [
+        '@@KERNEL',
+        'Linux 6.1.0-amd64',
+        '@@OS',
+        'Debian GNU/Linux 12 (bookworm)',
+        '@@UPTIME',
+        '12345.67 999.00',
+        '@@CPU',
+        '8',
+        '@@LOAD',
+        '1.25 0.80 0.50 1/200 123',
+        '@@MEM',
+        'Mem: 16000000000 6000000000 10000000000 0 0 0',
+        '@@DISK',
+        '/dev/sda1 200000000000 50000000000 150000000000 25% /',
+        '',
+      ].join('\n'),
+    );
 
     expect(result).toEqual({
       kernel: 'Linux 6.1.0-amd64',

@@ -21,10 +21,11 @@ function alertChannelsColumn<T extends { channels: readonly string[] }>(): Colum
     dataIndex: 'channels',
     width: 180,
     contentWidth: 148,
-    getItems: (channels) => ((channels as readonly string[] | undefined) ?? []).map((channel) => {
-      const meta = alertChannelMeta(channel);
-      return { key: channel, label: meta.label, color: meta.color };
-    }),
+    getItems: (channels) =>
+      ((channels as readonly string[] | undefined) ?? []).map((channel) => {
+        const meta = alertChannelMeta(channel);
+        return { key: channel, label: meta.label, color: meta.color };
+      }),
     popoverWidth: 180,
     empty: EMPTY_CHANNELS,
   });
@@ -42,11 +43,28 @@ export interface ErrorAlertRuleColumnActions {
 export function errorAlertRuleColumns(actions: ErrorAlertRuleColumnActions): ColumnProps<ErrorAlertRule>[] {
   return [
     { title: '名称', dataIndex: 'name', minWidth: 180 },
-    { title: '条件', dataIndex: 'condition', width: 100, render: (_value, record) => ERROR_ALERT_CONDITION_LABELS[record.condition] },
+    {
+      title: '条件',
+      dataIndex: 'condition',
+      width: 100,
+      render: (_value, record) => ERROR_ALERT_CONDITION_LABELS[record.condition],
+    },
     { title: '阈值', dataIndex: 'thresholdCount', width: 90, align: 'right' },
     { title: '窗口', dataIndex: 'windowMinutes', width: 110, align: 'right', render: (value) => `${value} 分钟` },
-    { title: '类型', dataIndex: 'errorType', width: 130, render: (_value, record) => (record.errorType ? <ErrorTypeTag type={record.errorType} /> : <Tag color="grey">全部</Tag>) },
-    { title: '级别', dataIndex: 'level', width: 110, render: (_value, record) => (record.level ? <ErrorLevelTag level={record.level} /> : <Tag color="grey">全部</Tag>) },
+    {
+      title: '类型',
+      dataIndex: 'errorType',
+      width: 130,
+      render: (_value, record) =>
+        record.errorType ? <ErrorTypeTag type={record.errorType} /> : <Tag color="grey">全部</Tag>,
+    },
+    {
+      title: '级别',
+      dataIndex: 'level',
+      width: 110,
+      render: (_value, record) =>
+        record.level ? <ErrorLevelTag level={record.level} /> : <Tag color="grey">全部</Tag>,
+    },
     alertChannelsColumn<ErrorAlertRule>(),
     dateTimeColumn('最近触发', 'lastTriggeredAt'),
     {
@@ -54,19 +72,35 @@ export function errorAlertRuleColumns(actions: ErrorAlertRuleColumnActions): Col
       dataIndex: 'enabled',
       width: 90,
       fixed: 'right',
-      render: (_value, record) => <Switch size="small" disabled={actions.canManage === false} checked={record.enabled} onChange={(checked) => void actions.onToggle(record, checked)} />,
+      render: (_value, record) => (
+        <Switch
+          size="small"
+          disabled={actions.canManage === false}
+          checked={record.enabled}
+          onChange={(checked) => void actions.onToggle(record, checked)}
+        />
+      ),
     },
     createOperationColumn<ErrorAlertRule>({
       width: 210,
       desktopInlineKeys: ['edit', 'test', 'delete'],
-      actions: (record) => actions.canManage === false ? [] : [
-        { key: 'edit', label: '编辑', onClick: () => actions.onEdit(record) },
-        { key: 'test', label: '测试', onClick: () => { void actions.onTest(record); } },
-        deleteAction({
-          title: '确定删除该告警规则？',
-          run: () => actions.onDelete(record),
-        }),
-      ],
+      actions: (record) =>
+        actions.canManage === false
+          ? []
+          : [
+              { key: 'edit', label: '编辑', onClick: () => actions.onEdit(record) },
+              {
+                key: 'test',
+                label: '测试',
+                onClick: () => {
+                  void actions.onTest(record);
+                },
+              },
+              deleteAction({
+                title: '确定删除该告警规则？',
+                run: () => actions.onDelete(record),
+              }),
+            ],
     }),
   ];
 }
@@ -75,7 +109,12 @@ export function errorAlertLogColumns(): ColumnProps<ErrorAlertLog>[] {
   return [
     dateTimeColumn('触发时间', 'createdAt'),
     { title: '规则', dataIndex: 'ruleName', width: 180 },
-    { title: '条件', dataIndex: 'condition', width: 100, render: (_value, record) => ERROR_ALERT_CONDITION_LABELS[record.condition] },
+    {
+      title: '条件',
+      dataIndex: 'condition',
+      width: 100,
+      render: (_value, record) => ERROR_ALERT_CONDITION_LABELS[record.condition],
+    },
     { title: '详情', dataIndex: 'detail' },
     alertChannelsColumn<ErrorAlertLog>(),
     {
@@ -84,9 +123,15 @@ export function errorAlertLogColumns(): ColumnProps<ErrorAlertLog>[] {
       width: 110,
       render: (_value, record) => (
         <span title={record.dispatchError ?? undefined}>
-          {record.dispatchStatus ? {
-            pending: '待投递', success: '已投递', partial: '部分失败', failed: '投递失败', skipped: '已跳过',
-          }[record.dispatchStatus] : '—'}
+          {record.dispatchStatus
+            ? {
+                pending: '待投递',
+                success: '已投递',
+                partial: '部分失败',
+                failed: '投递失败',
+                skipped: '已跳过',
+              }[record.dispatchStatus]
+            : '—'}
         </span>
       ),
     },

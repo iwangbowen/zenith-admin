@@ -108,34 +108,30 @@ const FILE_VIEWER_DETECTORS = {
 };
 
 describe('Office file preview detection', () => {
-  it.each(OFFICE_EXTENSION_CASES)(
-    'recognizes .%s as %s (%s)',
-    (extension, mimeType, kind) => {
-      const fileName = `sample.${extension.toUpperCase()}`;
-      expect(guessMimeTypeFromName(fileName)).toBe(mimeType);
-      expect(OFFICE_DETECTORS[kind](mimeType)).toBe(true);
-      expect(canPreviewFile(mimeType, fileName)).toBe(true);
-      expect(canPreviewFile('application/octet-stream', fileName)).toBe(true);
+  it.each(OFFICE_EXTENSION_CASES)('recognizes .%s as %s (%s)', (extension, mimeType, kind) => {
+    const fileName = `sample.${extension.toUpperCase()}`;
+    expect(guessMimeTypeFromName(fileName)).toBe(mimeType);
+    expect(OFFICE_DETECTORS[kind](mimeType)).toBe(true);
+    expect(canPreviewFile(mimeType, fileName)).toBe(true);
+    expect(canPreviewFile('application/octet-stream', fileName)).toBe(true);
+  });
+
+  it.each(['application/csv', 'application/x-iwork-numbers-sffnumbers'])(
+    'recognizes alternate spreadsheet MIME type %s',
+    (mimeType) => {
+      expect(isSpreadsheetFile(mimeType)).toBe(true);
     },
   );
 
-  it.each([
-    'application/csv',
-    'application/x-iwork-numbers-sffnumbers',
-  ])('recognizes alternate spreadsheet MIME type %s', (mimeType) => {
-    expect(isSpreadsheetFile(mimeType)).toBe(true);
-  });
-
-  it.each([
-    'application/x-rtf',
-    'text/rtf',
-  ])('recognizes alternate Word MIME type %s', (mimeType) => {
+  it.each(['application/x-rtf', 'text/rtf'])('recognizes alternate Word MIME type %s', (mimeType) => {
     expect(isWordFile(mimeType)).toBe(true);
   });
 
   it('uses the extension only when MIME is absent or generic', () => {
     expect(resolveFileMimeType(null, 'report.xlsm')).toBe('application/vnd.ms-excel.sheet.macroenabled.12');
-    expect(resolveFileMimeType('binary/octet-stream', 'slides.ppsx')).toBe('application/vnd.openxmlformats-officedocument.presentationml.slideshow');
+    expect(resolveFileMimeType('binary/octet-stream', 'slides.ppsx')).toBe(
+      'application/vnd.openxmlformats-officedocument.presentationml.slideshow',
+    );
     expect(resolveFileMimeType('application/pdf', 'renamed.docx')).toBe('application/pdf');
     expect(resolveFileMimeType('text/csv; charset=utf-8')).toBe('text/csv');
     expect(canPreviewFile('application/x-custom', 'renamed.docx')).toBe(false);
@@ -152,16 +148,13 @@ describe('Office file preview detection', () => {
 });
 
 describe('archive file preview detection', () => {
-  it.each(ARCHIVE_EXTENSION_CASES)(
-    'recognizes .%s as %s',
-    (extension, mimeType) => {
-      const fileName = `sample.${extension.toUpperCase()}`;
-      expect(guessMimeTypeFromName(fileName)).toBe(mimeType);
-      expect(isArchiveFile(mimeType)).toBe(true);
-      expect(canPreviewFile(mimeType, fileName)).toBe(true);
-      expect(canPreviewFile('application/octet-stream', fileName)).toBe(true);
-    },
-  );
+  it.each(ARCHIVE_EXTENSION_CASES)('recognizes .%s as %s', (extension, mimeType) => {
+    const fileName = `sample.${extension.toUpperCase()}`;
+    expect(guessMimeTypeFromName(fileName)).toBe(mimeType);
+    expect(isArchiveFile(mimeType)).toBe(true);
+    expect(canPreviewFile(mimeType, fileName)).toBe(true);
+    expect(canPreviewFile('application/octet-stream', fileName)).toBe(true);
+  });
 
   it.each([
     'application/x-rar-compressed',
@@ -182,16 +175,13 @@ describe('archive file preview detection', () => {
 });
 
 describe('email, XMind and drawing preview detection', () => {
-  it.each(FILE_VIEWER_EXTENSION_CASES)(
-    'recognizes .%s as %s (%s)',
-    (extension, mimeType, kind) => {
-      const fileName = `sample.${extension.toUpperCase()}`;
-      expect(guessMimeTypeFromName(fileName)).toBe(mimeType);
-      expect(FILE_VIEWER_DETECTORS[kind](mimeType)).toBe(true);
-      expect(canPreviewFile(mimeType, fileName)).toBe(true);
-      expect(canPreviewFile('application/octet-stream', fileName)).toBe(true);
-    },
-  );
+  it.each(FILE_VIEWER_EXTENSION_CASES)('recognizes .%s as %s (%s)', (extension, mimeType, kind) => {
+    const fileName = `sample.${extension.toUpperCase()}`;
+    expect(guessMimeTypeFromName(fileName)).toBe(mimeType);
+    expect(FILE_VIEWER_DETECTORS[kind](mimeType)).toBe(true);
+    expect(canPreviewFile(mimeType, fileName)).toBe(true);
+    expect(canPreviewFile('application/octet-stream', fileName)).toBe(true);
+  });
 
   it.each([
     ['application/x-mbox', isEmailFile],
@@ -297,14 +287,13 @@ describe('geo file preview detection', () => {
     expect(canPreviewFile('application/octet-stream', fileName)).toBe(true);
   });
 
-  it.each([
-    'application/vnd.geo+json',
-    'application/x-gpx+xml',
-    'application/x-esri-shape',
-  ])('recognizes alternate geo MIME type %s', (mimeType) => {
-    expect(isGeoFile(mimeType)).toBe(true);
-    expect(canPreviewFile(mimeType)).toBe(true);
-  });
+  it.each(['application/vnd.geo+json', 'application/x-gpx+xml', 'application/x-esri-shape'])(
+    'recognizes alternate geo MIME type %s',
+    (mimeType) => {
+      expect(isGeoFile(mimeType)).toBe(true);
+      expect(canPreviewFile(mimeType)).toBe(true);
+    },
+  );
 
   it('keeps GeoJSON out of the plain JSON viewer', () => {
     // .geojson 走地图渲染；只有显式 application/json 才落到 JsonPreviewPanel

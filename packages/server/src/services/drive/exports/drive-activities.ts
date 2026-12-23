@@ -1,4 +1,9 @@
-import { DRIVE_ACTIVITY_ACTION_LABELS, DRIVE_ACTIVITY_ACTIONS, type DriveActivity, type DriveActivityAction } from '@zenith/shared/drive';
+import {
+  DRIVE_ACTIVITY_ACTION_LABELS,
+  DRIVE_ACTIVITY_ACTIONS,
+  type DriveActivity,
+  type DriveActivityAction,
+} from '@zenith/shared/drive';
 import type { QueryOutputOf } from '@zenith/shared/core';
 import { driveAdminContract } from '@zenith/shared/drive';
 import { listDriveActivitiesForAdmin } from '../drive-activity.service';
@@ -54,7 +59,10 @@ function normalizeQuery(query: Record<string, unknown>): DriveActivityExportQuer
     keyword: asString(query.keyword),
     spaceId: asPositiveInt(query.spaceId),
     actorId: asPositiveInt(query.actorId),
-    action: action && (DRIVE_ACTIVITY_ACTIONS as readonly string[]).includes(action) ? (action as DriveActivityAction) : undefined,
+    action:
+      action && (DRIVE_ACTIVITY_ACTIONS as readonly string[]).includes(action)
+        ? (action as DriveActivityAction)
+        : undefined,
     startTime: asString(query.startTime),
     endTime: asString(query.endTime),
   };
@@ -86,7 +94,8 @@ export const driveActivitiesExportDefinition = defineExport<Record<string, unkno
   execution: { mode: 'auto', syncMaxRows: 5000 },
   retention: RETENTION_7_DAYS,
   columns,
-  countRows: async (query) => (await listDriveActivitiesForAdmin({ ...normalizeQuery(query), page: 1, pageSize: 1 })).total,
+  countRows: async (query) =>
+    (await listDriveActivitiesForAdmin({ ...normalizeQuery(query), page: 1, pageSize: 1 })).total,
   streamRows: (query) => {
     const q = normalizeQuery(query);
     return (async function* () {

@@ -4,13 +4,8 @@ import { shortLinks } from '../../../db/schema';
 import { batchIterable } from '../../../lib/excel-export';
 import { defineExport } from '../../../lib/export-center/registry';
 import { RETENTION_7_DAYS } from '../../../lib/export-center/presets';
-import {
-  COMMON_STATUS_LABELS,
-} from '@zenith/shared/core';
-import {
-  SHORT_LINK_BIZ_TYPE_LABELS,
-  SHORT_LINK_REDIRECT_TYPE_LABELS,
-} from '@zenith/shared/short-link';
+import { COMMON_STATUS_LABELS } from '@zenith/shared/core';
+import { SHORT_LINK_BIZ_TYPE_LABELS, SHORT_LINK_REDIRECT_TYPE_LABELS } from '@zenith/shared/short-link';
 import { buildShortLinkWhere, buildShortUrl, type ShortLinkListFilter } from '../short-link.service';
 import type { ExportColumn } from '../../../lib/export-center/types';
 
@@ -30,7 +25,10 @@ const columns: ExportColumn[] = [
   { key: 'createdAt', header: '创建时间', width: 22, type: 'datetime' },
 ];
 
-export const shortLinksExportDefinition = defineExport<ShortLinkListFilter & Record<string, unknown>, Record<string, unknown>>({
+export const shortLinksExportDefinition = defineExport<
+  ShortLinkListFilter & Record<string, unknown>,
+  Record<string, unknown>
+>({
   entity: 'shortlink.links',
   moduleName: '短链管理',
   filenamePrefix: '短链列表',
@@ -45,7 +43,13 @@ export const shortLinksExportDefinition = defineExport<ShortLinkListFilter & Rec
   streamRows: async (query) => {
     const where = buildShortLinkWhere(query);
     return batchIterable(async (limit, offset) => {
-      const rows = await db.select().from(shortLinks).where(where).orderBy(desc(shortLinks.id)).limit(limit).offset(offset);
+      const rows = await db
+        .select()
+        .from(shortLinks)
+        .where(where)
+        .orderBy(desc(shortLinks.id))
+        .limit(limit)
+        .offset(offset);
       return rows.map((r) => ({ ...r, shortUrl: buildShortUrl(r.code) }));
     });
   },

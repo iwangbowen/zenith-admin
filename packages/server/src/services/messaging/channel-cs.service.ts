@@ -17,12 +17,41 @@ import { db } from '../../db';
 import { requireRow } from '../../lib/db-assert';
 import { buildListResult } from '../../lib/list-query';
 import {
-  channels, channelMessages, channelMenus, channelAutoReplies, channelMessageTargets, channelQuickReplies,
-  channelConversations, users, menus, roles, roleMenus, userRoles,
-  type ChannelMenuRow, type ChannelAutoReplyRow, type ChannelQuickReplyRow, type ChannelConversationRow, type ChannelRow,
+  channels,
+  channelMessages,
+  channelMenus,
+  channelAutoReplies,
+  channelMessageTargets,
+  channelQuickReplies,
+  channelConversations,
+  users,
+  menus,
+  roles,
+  roleMenus,
+  userRoles,
+  type ChannelMenuRow,
+  type ChannelAutoReplyRow,
+  type ChannelQuickReplyRow,
+  type ChannelConversationRow,
+  type ChannelRow,
 } from '../../db/schema';
 import type { ChatCard, ChatMessageExtra } from '@zenith/shared/chat';
-import type { ChannelMenu, ChannelAutoReply, ChannelConversation, ChannelMessage, ChannelMessageType, ChannelQuickReply, ChannelCsAgent, ChannelCsPerformance, ChannelRichReplyExtra, CreateChannelAutoReplyInput, UpdateChannelAutoReplyInput, CreateChannelQuickReplyInput, UpdateChannelQuickReplyInput, channelCsContract } from '@zenith/shared/messaging';
+import type {
+  ChannelMenu,
+  ChannelAutoReply,
+  ChannelConversation,
+  ChannelMessage,
+  ChannelMessageType,
+  ChannelQuickReply,
+  ChannelCsAgent,
+  ChannelCsPerformance,
+  ChannelRichReplyExtra,
+  CreateChannelAutoReplyInput,
+  UpdateChannelAutoReplyInput,
+  CreateChannelQuickReplyInput,
+  UpdateChannelQuickReplyInput,
+  channelCsContract,
+} from '@zenith/shared/messaging';
 import type { QueryOutputOf } from '@zenith/shared/core';
 import { SUPER_ADMIN_CODE } from '@zenith/shared/identity';
 import type { SaveChannelMenusInput } from '@zenith/shared/mp';
@@ -96,14 +125,27 @@ export async function saveChannelMenus(channelId: number, input: SaveChannelMenu
     await tx.delete(channelMenus).where(eq(channelMenus.channelId, channelId));
     for (let i = 0; i < input.menus.length; i++) {
       const m = input.menus[i];
-      const [top] = await tx.insert(channelMenus).values({
-        channelId, parentId: null, name: m.name, type: m.type, value: m.value ?? null, sort: i,
-      }).returning();
+      const [top] = await tx
+        .insert(channelMenus)
+        .values({
+          channelId,
+          parentId: null,
+          name: m.name,
+          type: m.type,
+          value: m.value ?? null,
+          sort: i,
+        })
+        .returning();
       const children = m.children ?? [];
       for (let j = 0; j < children.length; j++) {
         const c = children[j];
         await tx.insert(channelMenus).values({
-          channelId, parentId: top.id, name: c.name, type: c.type, value: c.value ?? null, sort: j,
+          channelId,
+          parentId: top.id,
+          name: c.name,
+          type: c.type,
+          value: c.value ?? null,
+          sort: j,
         });
       }
     }
@@ -147,44 +189,66 @@ export async function listChannelAutoReplies(channelId: number): Promise<Channel
 }
 
 export async function getChannelAutoReplyBeforeAudit(id: number): Promise<ChannelAutoReply> {
-  const row = requireRow(await db.query.channelAutoReplies.findFirst({ where: eq(channelAutoReplies.id, id) }), '自动回复规则不存在');
+  const row = requireRow(
+    await db.query.channelAutoReplies.findFirst({ where: eq(channelAutoReplies.id, id) }),
+    '自动回复规则不存在',
+  );
   await ensurePlatformChannel(row.channelId);
   return mapAutoReply(row);
 }
 
-export async function createChannelAutoReply(channelId: number, input: CreateChannelAutoReplyInput): Promise<ChannelAutoReply> {
+export async function createChannelAutoReply(
+  channelId: number,
+  input: CreateChannelAutoReplyInput,
+): Promise<ChannelAutoReply> {
   await ensureBusinessChannel(channelId);
-  const [row] = await db.insert(channelAutoReplies).values({
-    channelId,
-    matchType: input.matchType,
-    keyword: input.matchType === 'keyword' ? (input.keyword ?? null) : null,
-    keywordMode: input.keywordMode,
-    replyType: input.replyType,
-    replyContent: input.replyContent,
-    replyExtra: sanitizeReplyExtra(input.replyExtra),
-    status: input.status,
-    sort: input.sort,
-  }).returning();
+  const [row] = await db
+    .insert(channelAutoReplies)
+    .values({
+      channelId,
+      matchType: input.matchType,
+      keyword: input.matchType === 'keyword' ? (input.keyword ?? null) : null,
+      keywordMode: input.keywordMode,
+      replyType: input.replyType,
+      replyContent: input.replyContent,
+      replyExtra: sanitizeReplyExtra(input.replyExtra),
+      status: input.status,
+      sort: input.sort,
+    })
+    .returning();
   return mapAutoReply(row);
 }
 
-export async function updateChannelAutoReply(id: number, input: UpdateChannelAutoReplyInput): Promise<ChannelAutoReply> {
-  const existing = requireRow(await db.query.channelAutoReplies.findFirst({ where: eq(channelAutoReplies.id, id) }), '自动回复规则不存在');
+export async function updateChannelAutoReply(
+  id: number,
+  input: UpdateChannelAutoReplyInput,
+): Promise<ChannelAutoReply> {
+  const existing = requireRow(
+    await db.query.channelAutoReplies.findFirst({ where: eq(channelAutoReplies.id, id) }),
+    '自动回复规则不存在',
+  );
   await ensurePlatformChannel(existing.channelId);
-  const [row] = await db.update(channelAutoReplies).set({
-    ...(input.keyword === undefined ? {} : { keyword: existing.matchType === 'keyword' ? input.keyword : null }),
-    ...(input.keywordMode === undefined ? {} : { keywordMode: input.keywordMode }),
-    ...(input.replyType === undefined ? {} : { replyType: input.replyType }),
-    ...(input.replyContent === undefined ? {} : { replyContent: input.replyContent }),
-    ...(input.replyExtra === undefined ? {} : { replyExtra: sanitizeReplyExtra(input.replyExtra) }),
-    ...(input.status === undefined ? {} : { status: input.status }),
-    ...(input.sort === undefined ? {} : { sort: input.sort }),
-  }).where(eq(channelAutoReplies.id, id)).returning();
+  const [row] = await db
+    .update(channelAutoReplies)
+    .set({
+      ...(input.keyword === undefined ? {} : { keyword: existing.matchType === 'keyword' ? input.keyword : null }),
+      ...(input.keywordMode === undefined ? {} : { keywordMode: input.keywordMode }),
+      ...(input.replyType === undefined ? {} : { replyType: input.replyType }),
+      ...(input.replyContent === undefined ? {} : { replyContent: input.replyContent }),
+      ...(input.replyExtra === undefined ? {} : { replyExtra: sanitizeReplyExtra(input.replyExtra) }),
+      ...(input.status === undefined ? {} : { status: input.status }),
+      ...(input.sort === undefined ? {} : { sort: input.sort }),
+    })
+    .where(eq(channelAutoReplies.id, id))
+    .returning();
   return mapAutoReply(row);
 }
 
 export async function deleteChannelAutoReply(id: number): Promise<void> {
-  const row = requireRow(await db.query.channelAutoReplies.findFirst({ where: eq(channelAutoReplies.id, id) }), '自动回复规则不存在');
+  const row = requireRow(
+    await db.query.channelAutoReplies.findFirst({ where: eq(channelAutoReplies.id, id) }),
+    '自动回复规则不存在',
+  );
   await ensurePlatformChannel(row.channelId);
   await db.delete(channelAutoReplies).where(eq(channelAutoReplies.id, id));
 }
@@ -205,7 +269,8 @@ async function matchAutoReply(
   });
   const hit = pickAutoReply(rows, text, event);
   if (hit) {
-    await db.update(channelAutoReplies)
+    await db
+      .update(channelAutoReplies)
       .set({ hitCount: sql`${channelAutoReplies.hitCount} + 1` })
       .where(eq(channelAutoReplies.id, hit.id));
   }
@@ -213,25 +278,37 @@ async function matchAutoReply(
 }
 
 /** 纯匹配逻辑（不含副作用），便于单测与复用。 */
-function pickAutoReply(rows: ChannelAutoReplyRow[], text: string, event: 'subscribe' | 'message'): ChannelAutoReplyRow | null {
+function pickAutoReply(
+  rows: ChannelAutoReplyRow[],
+  text: string,
+  event: 'subscribe' | 'message',
+): ChannelAutoReplyRow | null {
   if (event === 'subscribe') {
     return rows.find((r) => r.matchType === 'subscribe') ?? null;
   }
   const trimmed = text.trim();
-  const exact = rows.find((r) =>
-    r.matchType === 'keyword' && r.keywordMode === 'exact' && r.keyword != null && r.keyword.trim() === trimmed,
+  const exact = rows.find(
+    (r) => r.matchType === 'keyword' && r.keywordMode === 'exact' && r.keyword != null && r.keyword.trim() === trimmed,
   );
   if (exact) return exact;
-  const contains = rows.find((r) =>
-    r.matchType === 'keyword' && r.keywordMode === 'contains'
-    && r.keyword != null && r.keyword.trim().length > 0 && trimmed.includes(r.keyword.trim()),
+  const contains = rows.find(
+    (r) =>
+      r.matchType === 'keyword' &&
+      r.keywordMode === 'contains' &&
+      r.keyword != null &&
+      r.keyword.trim().length > 0 &&
+      trimmed.includes(r.keyword.trim()),
   );
   if (contains) return contains;
   return rows.find((r) => r.matchType === 'default') ?? null;
 }
 
 /** 由自动回复规则构造发送参数（支持 text/image/news 富内容）。 */
-function buildAutoReplyArgs(rule: ChannelAutoReplyRow): { content: string; type: ChannelMessageType; extra: ChatMessageExtra | null } {
+function buildAutoReplyArgs(rule: ChannelAutoReplyRow): {
+  content: string;
+  type: ChannelMessageType;
+  extra: ChatMessageExtra | null;
+} {
   const ex = (rule.replyExtra as ChannelRichReplyExtra | null) ?? null;
   if (rule.replyType === 'image') {
     return { content: (ex?.imageUrl ?? '').trim(), type: 'image', extra: null };
@@ -265,17 +342,20 @@ async function deliverOut(
   senderUserName: string | null,
   opts: { type?: ChannelMessageType; extra?: ChatMessageExtra | null } = {},
 ): Promise<ChannelMessage> {
-  const [row] = await db.insert(channelMessages).values({
-    channelId,
-    audienceType: 'targeted',
-    type: opts.type ?? 'text',
-    title: null,
-    content,
-    extra: opts.extra ?? null,
-    publishedById: senderUserId,
-    direction: 'out',
-    senderUserId,
-  }).returning();
+  const [row] = await db
+    .insert(channelMessages)
+    .values({
+      channelId,
+      audienceType: 'targeted',
+      type: opts.type ?? 'text',
+      title: null,
+      content,
+      extra: opts.extra ?? null,
+      publishedById: senderUserId,
+      direction: 'out',
+      senderUserId,
+    })
+    .returning();
   await db.insert(channelMessageTargets).values({ messageId: row.id, userId: targetUserId });
   const msg = mapChannelMessage(row, false, senderUserName);
   scheduleSendToUsers([{ userId: targetUserId }], { type: 'channel:message', payload: msg });
@@ -290,17 +370,20 @@ export async function sendUserMessage(
   const me = currentUser();
   await ensureBusinessChannel(channelId, true);
 
-  const [inRow] = await db.insert(channelMessages).values({
-    channelId,
-    audienceType: 'targeted',
-    type: 'text',
-    title: null,
-    content,
-    extra: null,
-    publishedById: null,
-    direction: 'in',
-    senderUserId: me.userId,
-  }).returning();
+  const [inRow] = await db
+    .insert(channelMessages)
+    .values({
+      channelId,
+      audienceType: 'targeted',
+      type: 'text',
+      title: null,
+      content,
+      extra: null,
+      publishedById: null,
+      direction: 'in',
+      senderUserId: me.userId,
+    })
+    .returning();
 
   const myName = await getUserName(me.userId, me.tenantId);
   const inMsg = mapChannelMessage(inRow, true, myName);
@@ -311,7 +394,10 @@ export async function sendUserMessage(
   let autoReply: ChannelMessage | null = null;
   if (matched) {
     const args = buildAutoReplyArgs(matched);
-    autoReply = await deliverOut(channelId, me.userId, args.content, null, null, { type: args.type, extra: args.extra });
+    autoReply = await deliverOut(channelId, me.userId, args.content, null, null, {
+      type: args.type,
+      extra: args.extra,
+    });
   }
   // 会话治理：用户来信 → upsert 会话；若已解决则重新激活为待处理
   await activateConversationOnUserMessage(channelId, me.userId);
@@ -322,7 +408,9 @@ export async function sendUserMessage(
 
 /** 用户来信时 upsert 会话：新建为 open；已存在且 resolved 则重新激活为 open。 */
 async function activateConversationOnUserMessage(channelId: number, userId: number): Promise<void> {
-  await db.insert(channelConversations).values({ channelId, userId, status: 'open' })
+  await db
+    .insert(channelConversations)
+    .values({ channelId, userId, status: 'open' })
     .onConflictDoUpdate({
       target: [channelConversations.channelId, channelConversations.userId],
       set: {
@@ -339,7 +427,9 @@ export async function replyAsAgent(channelId: number, userId: number, content: s
   const agentName = await getUserName(agent.userId, agent.tenantId);
   const msg = await deliverOut(channelId, userId, content, agent.userId, agentName);
   // 会话治理：客服回复 → 待处理转为处理中（已解决的也重新进入处理中）
-  await db.insert(channelConversations).values({ channelId, userId, status: 'processing' })
+  await db
+    .insert(channelConversations)
+    .values({ channelId, userId, status: 'processing' })
     .onConflictDoUpdate({
       target: [channelConversations.channelId, channelConversations.userId],
       set: { status: 'processing', resolvedAt: null },
@@ -361,7 +451,11 @@ export async function handleSubscribeAutoReply(channelId: number): Promise<void>
 /** 客服可服务的运营号列表（启用的 business 频道）。 */
 export async function listCsChannels(): Promise<{ id: number; name: string; avatar: string | null }[]> {
   const rows = await db.query.channels.findMany({
-    where: and(eq(channels.type, 'business'), eq(channels.status, 'enabled'), exactTenantCondition(channels.tenantId, null)),
+    where: and(
+      eq(channels.type, 'business'),
+      eq(channels.status, 'enabled'),
+      exactTenantCondition(channels.tenantId, null),
+    ),
     orderBy: [channels.id],
     columns: { id: true, name: true, avatar: true },
   });
@@ -372,41 +466,54 @@ export async function listCsChannels(): Promise<{ id: number; name: string; avat
 type ConversationFilter = QueryOutputOf<typeof channelCsContract.conversations>;
 
 /** 某运营号下的会话列表（按用户聚合 + 治理属性 left join），按最近消息时间倒序。 */
-export async function listChannelConversations(channelId: number, filter: ConversationFilter = {}): Promise<ChannelConversation[]> {
+export async function listChannelConversations(
+  channelId: number,
+  filter: ConversationFilter = {},
+): Promise<ChannelConversation[]> {
   await ensureBusinessChannel(channelId);
   const me = currentUser().userId;
 
-  const inRows = await db.select({
-    id: channelMessages.id,
-    userId: channelMessages.senderUserId,
-    content: channelMessages.content,
-    createdAt: channelMessages.createdAt,
-  }).from(channelMessages)
+  const inRows = await db
+    .select({
+      id: channelMessages.id,
+      userId: channelMessages.senderUserId,
+      content: channelMessages.content,
+      createdAt: channelMessages.createdAt,
+    })
+    .from(channelMessages)
     .where(and(eq(channelMessages.channelId, channelId), eq(channelMessages.direction, 'in')))
     .orderBy(asc(channelMessages.id));
 
   const userIds = [...new Set(inRows.map((r) => r.userId).filter((x): x is number => x != null))];
   if (userIds.length === 0) return [];
 
-  const outRows = await db.select({
-    id: channelMessages.id,
-    userId: channelMessageTargets.userId,
-    content: channelMessages.content,
-    createdAt: channelMessages.createdAt,
-    senderUserId: channelMessages.senderUserId,
-  }).from(channelMessages)
+  const outRows = await db
+    .select({
+      id: channelMessages.id,
+      userId: channelMessageTargets.userId,
+      content: channelMessages.content,
+      createdAt: channelMessages.createdAt,
+      senderUserId: channelMessages.senderUserId,
+    })
+    .from(channelMessages)
     .innerJoin(channelMessageTargets, eq(channelMessageTargets.messageId, channelMessages.id))
-    .where(and(
-      eq(channelMessages.channelId, channelId),
-      eq(channelMessages.direction, 'out'),
-      eq(channelMessages.audienceType, 'targeted'),
-    ))
+    .where(
+      and(
+        eq(channelMessages.channelId, channelId),
+        eq(channelMessages.direction, 'out'),
+        eq(channelMessages.audienceType, 'targeted'),
+      ),
+    )
     .orderBy(asc(channelMessages.id));
 
   const [userRows, convRows] = await Promise.all([
-    db.select({ id: users.id, nickname: users.nickname, username: users.username, avatar: users.avatar })
-      .from(users).where(inArray(users.id, userIds)),
-    db.select().from(channelConversations)
+    db
+      .select({ id: users.id, nickname: users.nickname, username: users.username, avatar: users.avatar })
+      .from(users)
+      .where(inArray(users.id, userIds)),
+    db
+      .select()
+      .from(channelConversations)
       .where(and(eq(channelConversations.channelId, channelId), inArray(channelConversations.userId, userIds))),
   ]);
   const userMap = new Map(userRows.map((u) => [u.id, u]));
@@ -427,7 +534,7 @@ export async function listChannelConversations(channelId: number, filter: Conver
     return {
       channelId,
       userId: uid,
-      userName: u ? (u.nickname || u.username) : `用户#${uid}`,
+      userName: u ? u.nickname || u.username : `用户#${uid}`,
       userAvatar: u?.avatar ?? null,
       lastMessage: useIn ? lastIn.content : lastOut!.content,
       lastDirection: useIn ? 'in' : 'out',
@@ -458,14 +565,22 @@ export async function listChannelConversations(channelId: number, filter: Conver
   return convos;
 }
 
-export async function getConversationBeforeAudit(channelId: number, userId: number): Promise<ChannelConversation | null> {
+export async function getConversationBeforeAudit(
+  channelId: number,
+  userId: number,
+): Promise<ChannelConversation | null> {
   const list = await listChannelConversations(channelId, { assignee: 'all' });
   return list.find((item) => item.userId === userId) ?? null;
 }
 
 /** upsert 会话属性行（写操作前确保行存在），返回更新后的行。 */
-async function upsertConversation(channelId: number, userId: number, set: Partial<ChannelConversationRow>): Promise<ChannelConversationRow> {
-  const [row] = await db.insert(channelConversations)
+async function upsertConversation(
+  channelId: number,
+  userId: number,
+  set: Partial<ChannelConversationRow>,
+): Promise<ChannelConversationRow> {
+  const [row] = await db
+    .insert(channelConversations)
     .values({ channelId, userId, ...set })
     .onConflictDoUpdate({
       target: [channelConversations.channelId, channelConversations.userId],
@@ -480,10 +595,17 @@ async function requireChannelConversation(channelId: number, userId: number): Pr
   await ensureBusinessChannel(channelId);
   const where = and(eq(channelConversations.channelId, channelId), eq(channelConversations.userId, userId));
   if (await db.query.channelConversations.findFirst({ where, columns: { userId: true } })) return;
-  requireRow(await db.query.channelMessages.findFirst({
-    where: and(eq(channelMessages.channelId, channelId), eq(channelMessages.direction, 'in'), eq(channelMessages.senderUserId, userId)),
-    columns: { id: true },
-  }), '会话不存在');
+  requireRow(
+    await db.query.channelMessages.findFirst({
+      where: and(
+        eq(channelMessages.channelId, channelId),
+        eq(channelMessages.direction, 'in'),
+        eq(channelMessages.senderUserId, userId),
+      ),
+      columns: { id: true },
+    }),
+    '会话不存在',
+  );
 }
 
 /** 指派或转接给可服务平台频道的启用客服。空值取消指派。 */
@@ -510,17 +632,27 @@ export async function setConversationTags(channelId: number, userId: number, tag
 
 /** 可指派客服满足工作台权限，多租户部署下须为平台超管。 */
 export async function listCsAgents(): Promise<ChannelCsAgent[]> {
-  const base = db.selectDistinct({ id: users.id, nickname: users.nickname, username: users.username, avatar: users.avatar })
+  const base = db
+    .selectDistinct({ id: users.id, nickname: users.nickname, username: users.username, avatar: users.avatar })
     .from(users);
   const rows = config.multiTenantMode
-    ? await base.innerJoin(userRoles, eq(userRoles.userId, users.id)).innerJoin(roles, eq(roles.id, userRoles.roleId))
-      .where(and(eq(users.status, 'enabled'), exactTenantCondition(users.tenantId, null),
-        exactTenantCondition(roles.tenantId, null), eq(roles.code, SUPER_ADMIN_CODE), eq(roles.status, 'enabled')))
+    ? await base
+        .innerJoin(userRoles, eq(userRoles.userId, users.id))
+        .innerJoin(roles, eq(roles.id, userRoles.roleId))
+        .where(
+          and(
+            eq(users.status, 'enabled'),
+            exactTenantCondition(users.tenantId, null),
+            exactTenantCondition(roles.tenantId, null),
+            eq(roles.code, SUPER_ADMIN_CODE),
+            eq(roles.status, 'enabled'),
+          ),
+        )
     : await base
-    .innerJoin(userRoles, eq(userRoles.userId, users.id))
-    .innerJoin(roleMenus, eq(roleMenus.roleId, userRoles.roleId))
-    .innerJoin(menus, eq(menus.id, roleMenus.menuId))
-    .where(and(eq(menus.permission, 'channel:cs'), eq(users.status, 'enabled')));
+        .innerJoin(userRoles, eq(userRoles.userId, users.id))
+        .innerJoin(roleMenus, eq(roleMenus.roleId, userRoles.roleId))
+        .innerJoin(menus, eq(menus.id, roleMenus.menuId))
+        .where(and(eq(menus.permission, 'channel:cs'), eq(users.status, 'enabled')));
   return rows.map((u) => ({ id: u.id, name: u.nickname || u.username, avatar: u.avatar }));
 }
 
@@ -528,10 +660,14 @@ export async function listCsAgents(): Promise<ChannelCsAgent[]> {
 export async function rateConversation(channelId: number, rating: number, comment: string | null): Promise<void> {
   const me = currentUser().userId;
   await ensureBusinessChannel(channelId, true);
-  requireRow(await db.query.channelConversations.findFirst({
-    where: and(eq(channelConversations.channelId, channelId), eq(channelConversations.userId, me)),
-  }), '会话不存在');
-  await db.update(channelConversations)
+  requireRow(
+    await db.query.channelConversations.findFirst({
+      where: and(eq(channelConversations.channelId, channelId), eq(channelConversations.userId, me)),
+    }),
+    '会话不存在',
+  );
+  await db
+    .update(channelConversations)
     .set({ rating, ratingComment: comment, ratedAt: new Date() })
     .where(and(eq(channelConversations.channelId, channelId), eq(channelConversations.userId, me)));
 }
@@ -543,15 +679,18 @@ export async function getCsPerformance(): Promise<ChannelCsPerformance[]> {
   const agentIds = agents.map((a) => a.id);
 
   const [replyRows, resolvedRows, ratingRows] = await Promise.all([
-    db.select({ agentId: channelMessages.senderUserId, count: sql<number>`count(*)::int` })
+    db
+      .select({ agentId: channelMessages.senderUserId, count: sql<number>`count(*)::int` })
       .from(channelMessages)
       .where(and(eq(channelMessages.direction, 'out'), inArray(channelMessages.senderUserId, agentIds)))
       .groupBy(channelMessages.senderUserId),
-    db.select({ agentId: channelConversations.assigneeId, count: sql<number>`count(*)::int` })
+    db
+      .select({ agentId: channelConversations.assigneeId, count: sql<number>`count(*)::int` })
       .from(channelConversations)
       .where(and(eq(channelConversations.status, 'resolved'), inArray(channelConversations.assigneeId, agentIds)))
       .groupBy(channelConversations.assigneeId),
-    db.select({ agentId: channelConversations.assigneeId, avg: sql<number>`avg(${channelConversations.rating})` })
+    db
+      .select({ agentId: channelConversations.assigneeId, avg: sql<number>`avg(${channelConversations.rating})` })
       .from(channelConversations)
       .where(and(isNotNull(channelConversations.rating), inArray(channelConversations.assigneeId, agentIds)))
       .groupBy(channelConversations.assigneeId),
@@ -559,7 +698,11 @@ export async function getCsPerformance(): Promise<ChannelCsPerformance[]> {
 
   const replyMap = new Map(replyRows.filter((r) => r.agentId != null).map((r) => [r.agentId!, Number(r.count)]));
   const resolvedMap = new Map(resolvedRows.filter((r) => r.agentId != null).map((r) => [r.agentId!, Number(r.count)]));
-  const ratingMap = new Map(ratingRows.filter((r) => r.agentId != null).map((r) => [r.agentId!, r.avg != null ? Math.round(Number(r.avg) * 10) / 10 : null]));
+  const ratingMap = new Map(
+    ratingRows
+      .filter((r) => r.agentId != null)
+      .map((r) => [r.agentId!, r.avg != null ? Math.round(Number(r.avg) * 10) / 10 : null]),
+  );
 
   return agents.map((a) => ({
     agentId: a.id,
@@ -588,10 +731,14 @@ export async function listConversationMessages(
       and(
         eq(channelMessages.direction, 'out'),
         eq(channelMessages.audienceType, 'targeted'),
-        exists(db.select({ x: sql`1` }).from(channelMessageTargets).where(and(
-          eq(channelMessageTargets.messageId, channelMessages.id),
-          eq(channelMessageTargets.userId, userId),
-        ))),
+        exists(
+          db
+            .select({ x: sql`1` })
+            .from(channelMessageTargets)
+            .where(
+              and(eq(channelMessageTargets.messageId, channelMessages.id), eq(channelMessageTargets.userId, userId)),
+            ),
+        ),
       ),
     ),
   );
@@ -601,14 +748,18 @@ export async function listConversationMessages(
     pageSize,
     count: () => db.$count(channelMessages, where),
     rows: async () => {
-      const rows = await withPagination(db.select().from(channelMessages).where(where)
-        .orderBy(desc(channelMessages.id)).$dynamic(), page, pageSize);
+      const rows = await withPagination(
+        db.select().from(channelMessages).where(where).orderBy(desc(channelMessages.id)).$dynamic(),
+        page,
+        pageSize,
+      );
 
       // Q3 已读回执：查该用户对本页 out 消息的已读状态（targets.readAt 非空 = 已读）
       const outIds = rows.filter((r) => r.direction === 'out' && r.audienceType === 'targeted').map((r) => r.id);
       const readMap = new Map<number, boolean>();
       if (outIds.length > 0) {
-        const tg = await db.select({ messageId: channelMessageTargets.messageId, readAt: channelMessageTargets.readAt })
+        const tg = await db
+          .select({ messageId: channelMessageTargets.messageId, readAt: channelMessageTargets.readAt })
           .from(channelMessageTargets)
           .where(and(inArray(channelMessageTargets.messageId, outIds), eq(channelMessageTargets.userId, userId)));
         tg.forEach((t) => readMap.set(t.messageId, t.readAt != null));
@@ -654,33 +805,46 @@ export async function listChannelQuickReplies(channelId?: number): Promise<Chann
 }
 
 export async function getChannelQuickReplyBeforeAudit(id: number): Promise<ChannelQuickReply> {
-  const row = requireRow(await db.query.channelQuickReplies.findFirst({
-    where: eq(channelQuickReplies.id, id),
-    with: { channel: { columns: { name: true } } },
-  }), '快捷回复不存在');
+  const row = requireRow(
+    await db.query.channelQuickReplies.findFirst({
+      where: eq(channelQuickReplies.id, id),
+      with: { channel: { columns: { name: true } } },
+    }),
+    '快捷回复不存在',
+  );
   return mapQuickReply(row, row.channel?.name ?? null);
 }
 
 export async function createChannelQuickReply(input: CreateChannelQuickReplyInput): Promise<ChannelQuickReply> {
   if (input.channelId != null) await ensureBusinessChannel(input.channelId);
-  const [row] = await db.insert(channelQuickReplies).values({
-    channelId: input.channelId ?? null,
-    title: input.title,
-    content: input.content,
-    sort: input.sort ?? 0,
-  }).returning();
+  const [row] = await db
+    .insert(channelQuickReplies)
+    .values({
+      channelId: input.channelId ?? null,
+      title: input.title,
+      content: input.content,
+      sort: input.sort ?? 0,
+    })
+    .returning();
   return mapQuickReply(row);
 }
 
-export async function updateChannelQuickReply(id: number, input: UpdateChannelQuickReplyInput): Promise<ChannelQuickReply> {
+export async function updateChannelQuickReply(
+  id: number,
+  input: UpdateChannelQuickReplyInput,
+): Promise<ChannelQuickReply> {
   requireRow(await db.query.channelQuickReplies.findFirst({ where: eq(channelQuickReplies.id, id) }), '快捷回复不存在');
   if (input.channelId != null) await ensureBusinessChannel(input.channelId);
-  const [row] = await db.update(channelQuickReplies).set({
-    ...(input.channelId === undefined ? {} : { channelId: input.channelId }),
-    ...(input.title === undefined ? {} : { title: input.title }),
-    ...(input.content === undefined ? {} : { content: input.content }),
-    ...(input.sort === undefined ? {} : { sort: input.sort }),
-  }).where(eq(channelQuickReplies.id, id)).returning();
+  const [row] = await db
+    .update(channelQuickReplies)
+    .set({
+      ...(input.channelId === undefined ? {} : { channelId: input.channelId }),
+      ...(input.title === undefined ? {} : { title: input.title }),
+      ...(input.content === undefined ? {} : { content: input.content }),
+      ...(input.sort === undefined ? {} : { sort: input.sort }),
+    })
+    .where(eq(channelQuickReplies.id, id))
+    .returning();
   return mapQuickReply(row);
 }
 

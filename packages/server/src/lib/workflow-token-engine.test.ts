@@ -26,7 +26,10 @@ function tokenAt(live: TokenSnapshot[], nodeKey: string): TokenSnapshot {
   return t;
 }
 
-function seed(flowData: WorkflowFlowData, formData: Record<string, unknown> = {}): { res: AdvanceTokensResult; live: TokenSnapshot[] } {
+function seed(
+  flowData: WorkflowFlowData,
+  formData: Record<string, unknown> = {},
+): { res: AdvanceTokensResult; live: TokenSnapshot[] } {
   const res = advanceTokens({ flowData, formData, liveTokens: [], trigger: { type: 'seed' }, genBranchId });
   return { res, live: applyOps([], res) };
 }
@@ -70,8 +73,16 @@ function makeExclusiveFlow(): WorkflowFlowData {
     nodes: [
       { id: 'n1', position: { x: 0, y: 0 }, data: { key: 'start', type: 'start', label: '发起' } },
       { id: 'n2', position: { x: 1, y: 0 }, data: { key: 'gw1', type: 'exclusiveGateway', label: '金额' } },
-      { id: 'n3', position: { x: 2, y: 0 }, data: { key: 'a-director', type: 'approve', label: '总监', assigneeId: 20 } },
-      { id: 'n4', position: { x: 2, y: 1 }, data: { key: 'a-manager', type: 'approve', label: '主管', assigneeId: 10, isDefault: true } },
+      {
+        id: 'n3',
+        position: { x: 2, y: 0 },
+        data: { key: 'a-director', type: 'approve', label: '总监', assigneeId: 20 },
+      },
+      {
+        id: 'n4',
+        position: { x: 2, y: 1 },
+        data: { key: 'a-manager', type: 'approve', label: '主管', assigneeId: 10, isDefault: true },
+      },
       { id: 'n5', position: { x: 3, y: 0 }, data: { key: 'end', type: 'end', label: '结束' } },
     ],
     edges: [
@@ -89,8 +100,16 @@ function makeParallelFlow(): WorkflowFlowData {
     nodes: [
       { id: 'n1', position: { x: 0, y: 0 }, data: { key: 'start', type: 'start', label: '发起' } },
       { id: 'nf', position: { x: 1, y: 0 }, data: { key: 'fork1', type: 'parallelGateway', label: '分叉' } },
-      { id: 'nfin', position: { x: 2, y: 0 }, data: { key: 'a-finance', type: 'approve', label: '财务', assigneeId: 30 } },
-      { id: 'nleg', position: { x: 2, y: 1 }, data: { key: 'a-legal', type: 'approve', label: '法务', assigneeId: 40 } },
+      {
+        id: 'nfin',
+        position: { x: 2, y: 0 },
+        data: { key: 'a-finance', type: 'approve', label: '财务', assigneeId: 30 },
+      },
+      {
+        id: 'nleg',
+        position: { x: 2, y: 1 },
+        data: { key: 'a-legal', type: 'approve', label: '法务', assigneeId: 40 },
+      },
       { id: 'nj', position: { x: 3, y: 0 }, data: { key: 'join1', type: 'parallelGateway', label: '汇聚' } },
       { id: 'ne', position: { x: 4, y: 0 }, data: { key: 'end', type: 'end', label: '结束' } },
     ],
@@ -111,7 +130,11 @@ function makeEmptyBranchParallelFlow(): WorkflowFlowData {
     nodes: [
       { id: 'n1', position: { x: 0, y: 0 }, data: { key: 'start', type: 'start', label: '发起' } },
       { id: 'nf', position: { x: 1, y: 0 }, data: { key: 'fork1', type: 'parallelGateway', label: '分叉' } },
-      { id: 'na', position: { x: 2, y: 0 }, data: { key: 'a-only', type: 'approve', label: '唯一审批', assigneeId: 30 } },
+      {
+        id: 'na',
+        position: { x: 2, y: 0 },
+        data: { key: 'a-only', type: 'approve', label: '唯一审批', assigneeId: 30 },
+      },
       { id: 'nj', position: { x: 3, y: 0 }, data: { key: 'join1', type: 'parallelGateway', label: '汇聚' } },
       { id: 'ne', position: { x: 4, y: 0 }, data: { key: 'end', type: 'end', label: '结束' } },
     ],
@@ -198,7 +221,11 @@ function makeAutoApproveChainFlow(): WorkflowFlowData {
   return {
     nodes: [
       { id: 'n1', position: { x: 0, y: 0 }, data: { key: 'start', type: 'start', label: '发起' } },
-      { id: 'n2', position: { x: 1, y: 0 }, data: { key: 'auto1', type: 'approve', label: '自动通过', approvalType: 'autoApprove' } },
+      {
+        id: 'n2',
+        position: { x: 1, y: 0 },
+        data: { key: 'auto1', type: 'approve', label: '自动通过', approvalType: 'autoApprove' },
+      },
       { id: 'n3', position: { x: 2, y: 0 }, data: { key: 'a2', type: 'approve', label: '人工', assigneeId: 20 } },
       { id: 'n4', position: { x: 3, y: 0 }, data: { key: 'end', type: 'end', label: '结束' } },
     ],
@@ -214,7 +241,11 @@ function makeWaitFlow(kind: 'delay' | 'subProcess'): WorkflowFlowData {
   return {
     nodes: [
       { id: 'n1', position: { x: 0, y: 0 }, data: { key: 'start', type: 'start', label: '发起' } },
-      { id: 'n2', position: { x: 1, y: 0 }, data: { key: 'w1', type: kind, label: kind, ...(kind === 'subProcess' ? { subProcessDefinitionId: 5 } : {}) } },
+      {
+        id: 'n2',
+        position: { x: 1, y: 0 },
+        data: { key: 'w1', type: kind, label: kind, ...(kind === 'subProcess' ? { subProcessDefinitionId: 5 } : {}) },
+      },
       { id: 'n3', position: { x: 2, y: 0 }, data: { key: 'end', type: 'end', label: '结束' } },
     ],
     edges: [
@@ -275,7 +306,11 @@ function makeRouteFlow(): WorkflowFlowData {
   return {
     nodes: [
       { id: 'n1', position: { x: 0, y: 0 }, data: { key: 'start', type: 'start', label: '发起' } },
-      { id: 'n2', position: { x: 1, y: 0 }, data: { key: 'route1', type: 'routeGateway', label: '规则分流', decisionRuleKey: 'route-table' } },
+      {
+        id: 'n2',
+        position: { x: 1, y: 0 },
+        data: { key: 'route1', type: 'routeGateway', label: '规则分流', decisionRuleKey: 'route-table' },
+      },
       { id: 'n3', position: { x: 2, y: 0 }, data: { key: 'a-high', type: 'approve', label: '高风险', assigneeId: 20 } },
       { id: 'n4', position: { x: 2, y: 1 }, data: { key: 'a-normal', type: 'approve', label: '普通', assigneeId: 10 } },
       { id: 'n5', position: { x: 3, y: 0 }, data: { key: 'end', type: 'end', label: '结束' } },
@@ -293,18 +328,25 @@ function makeRouteFlow(): WorkflowFlowData {
 describe('advanceTokens - decision gateway', () => {
   it('parks at a decision gateway until the caller resolves and resumes it', () => {
     const first = advanceTokens({
-      flowData: makeRouteFlow(), formData: { routeResult: 'normal' }, liveTokens: [],
-      trigger: { type: 'seed' }, instanceId: 121,
+      flowData: makeRouteFlow(),
+      formData: { routeResult: 'normal' },
+      liveTokens: [],
+      trigger: { type: 'seed' },
+      instanceId: 121,
     });
     expect(first.pendingDecisions).toHaveLength(1);
     expect(first.pendingDecisions[0].nodeKey).toBe('route1');
     expect(first.tasksToCreate).toHaveLength(0);
 
     const resumed = advanceTokens({
-      flowData: makeRouteFlow(), formData: { routeResult: 'high' }, liveTokens: [],
+      flowData: makeRouteFlow(),
+      formData: { routeResult: 'high' },
+      liveTokens: [],
       trigger: {
-        type: 'resumeDecision', decisionId: first.pendingDecisions[0].decisionId,
-        nodeKey: 'route1', branchPath: first.pendingDecisions[0].branchPath,
+        type: 'resumeDecision',
+        decisionId: first.pendingDecisions[0].decisionId,
+        nodeKey: 'route1',
+        branchPath: first.pendingDecisions[0].branchPath,
         parentTokenId: first.pendingDecisions[0].parentTokenId,
       },
       instanceId: 121,
@@ -314,10 +356,14 @@ describe('advanceTokens - decision gateway', () => {
   });
 
   it('derives a stable decision id for retries on the same instance and route', () => {
-    const run = () => advanceTokens({
-      flowData: makeRouteFlow(), formData: {}, liveTokens: [],
-      trigger: { type: 'seed' }, instanceId: 7,
-    });
+    const run = () =>
+      advanceTokens({
+        flowData: makeRouteFlow(),
+        formData: {},
+        liveTokens: [],
+        trigger: { type: 'seed' },
+        instanceId: 7,
+      });
     expect(run().pendingDecisions[0].decisionId).toBe(run().pendingDecisions[0].decisionId);
   });
 });

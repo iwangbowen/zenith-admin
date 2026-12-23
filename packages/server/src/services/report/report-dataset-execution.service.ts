@@ -19,11 +19,7 @@ import { applyComputedFields } from '../../lib/report-formula';
 import { runExternalQuery } from '../../lib/report-external-db';
 import { applyReadonlyTransactionGuards } from '../../lib/db-readonly-role';
 import { normalizeReadonlyReportSql } from '../../lib/report-sql-safety';
-import {
-  ensureDatasourceEnabled,
-  ensureDatasourceExists,
-  resolveApiHeaders,
-} from './report-datasource.service';
+import { ensureDatasourceEnabled, ensureDatasourceExists, resolveApiHeaders } from './report-datasource.service';
 import { reportScopedWhere } from './report-access';
 import { assertLoadedReportResourceAccess, ensureReportResourceAccess } from './report-resource-acl.service';
 import { loadCurrentMaterializationSnapshot } from './report-materialization.service';
@@ -63,8 +59,29 @@ import { withFieldMetadata } from './report-dataset-fields';
 import { isSqlLikeType, isExternalDbType } from '@zenith/shared/report';
 import { getByPath } from '@zenith/shared/core';
 import type { DatasetExecutionContext, DatasetExecutionResult } from './report-dataset-shared';
-import type { ReportDataResult, ReportField, ReportDatasetContent, ReportDatasetParam, ReportDatasourceType, ReportDatasourceConfig, ReportComputedField, ReportExternalDbConfig, ReportApiDatasourceConfig, ReportApiDatasetContent, ReportSqlDatasetContent, ReportStaticDatasetContent, ReportDatasetMaterialize, ReportRowRule, ReportDatasetQueryOptions, ReportDatasetPreviewInput } from '@zenith/shared/report';
-import { applyInMemoryQuery, governReportResult, type ReportResultQueryOptions as NormalizedQueryOptions } from './report-result-processing';
+import type {
+  ReportDataResult,
+  ReportField,
+  ReportDatasetContent,
+  ReportDatasetParam,
+  ReportDatasourceType,
+  ReportDatasourceConfig,
+  ReportComputedField,
+  ReportExternalDbConfig,
+  ReportApiDatasourceConfig,
+  ReportApiDatasetContent,
+  ReportSqlDatasetContent,
+  ReportStaticDatasetContent,
+  ReportDatasetMaterialize,
+  ReportRowRule,
+  ReportDatasetQueryOptions,
+  ReportDatasetPreviewInput,
+} from '@zenith/shared/report';
+import {
+  applyInMemoryQuery,
+  governReportResult,
+  type ReportResultQueryOptions as NormalizedQueryOptions,
+} from './report-result-processing';
 
 type DatasetQueryArg = number | ReportDatasetQueryOptions | undefined;
 
@@ -100,13 +117,19 @@ export function coercePostgresNumericRows(
   rows: Record<string, unknown>[],
   columns: ReportSqlColumnMetadata[],
 ): Record<string, unknown>[] {
-  const numericNames = new Set(columns.filter((column) => POSTGRES_NUMERIC_OIDS.has(column.type)).map((column) => column.name));
+  const numericNames = new Set(
+    columns.filter((column) => POSTGRES_NUMERIC_OIDS.has(column.type)).map((column) => column.name),
+  );
   if (numericNames.size === 0) return rows;
-  return rows.map((row) => Object.fromEntries(Object.entries(row).map(([name, value]) => {
-    if (!numericNames.has(name) || typeof value !== 'string' || !value.trim()) return [name, value];
-    const parsed = Number(value);
-    return [name, Number.isFinite(parsed) ? parsed : value];
-  })));
+  return rows.map((row) =>
+    Object.fromEntries(
+      Object.entries(row).map(([name, value]) => {
+        if (!numericNames.has(name) || typeof value !== 'string' || !value.trim()) return [name, value];
+        const parsed = Number(value);
+        return [name, Number.isFinite(parsed) ? parsed : value];
+      }),
+    ),
+  );
 }
 
 function quoteSortField(field: string): string {
@@ -118,30 +141,39 @@ function quoteSortField(field: string): string {
 
 function buildSqlQueryParts(options: NormalizedQueryOptions): { limit: number; offset: number; orderBy: string } {
   const usePaging = options.page !== undefined && options.pageSize !== undefined;
-  const limit = usePaging ? Math.max(1, Math.min(options.pageSize ?? PREVIEW_LIMIT, 500)) : Math.max(1, Math.min(options.limit ?? PREVIEW_LIMIT, MAX_LIMIT));
+  const limit = usePaging
+    ? Math.max(1, Math.min(options.pageSize ?? PREVIEW_LIMIT, 500))
+    : Math.max(1, Math.min(options.limit ?? PREVIEW_LIMIT, MAX_LIMIT));
   // oxlint-disable-next-line eslint-js/no-restricted-syntax -- 引擎内部分页缺省（组件未传 page 时从首页取），非契约 query
   const offset = usePaging ? pageOffset(options.page ?? 1, options.pageSize ?? limit) : 0;
-  const orderBy = options.sortField ? ` ORDER BY ${quoteSortField(options.sortField)} ${(options.sortOrder === 'asc' ? 'ASC' : 'DESC')}` : '';
+  const orderBy = options.sortField
+    ? ` ORDER BY ${quoteSortField(options.sortField)} ${options.sortOrder === 'asc' ? 'ASC' : 'DESC'}`
+    : '';
   return { limit, offset, orderBy };
 }
 
 /** 只读执行 SQL（READ ONLY 事务 + 超时 + 安全排序分页 + 参数绑定）*/
-async function runReadonlySql(text: string, params: Record<string, unknown>, options: NormalizedQueryOptions): Promise<Omit<ReportDataResult, 'fields'>> {
+async function runReadonlySql(
+  text: string,
+  params: Record<string, unknown>,
+  options: NormalizedQueryOptions,
+): Promise<Omit<ReportDataResult, 'fields'>> {
   const trimmed = normalizeReadonlyReportSql(text);
   const queryParts = buildSqlQueryParts(options);
   const inner = buildParamSql(trimmed, params);
   try {
     const result = await db.transaction(async (tx) => {
       await applyReadonlyTransactionGuards((s) => tx.execute(sql.raw(s)), { timeout: QUERY_TIMEOUT });
-      const countRows = options.page !== undefined && options.pageSize !== undefined
-        ? await tx.execute<{ total: number }>(sql`SELECT COUNT(*)::int AS total FROM (${inner}) AS _count`)
-        : null;
+      const countRows =
+        options.page !== undefined && options.pageSize !== undefined
+          ? await tx.execute<{ total: number }>(sql`SELECT COUNT(*)::int AS total FROM (${inner}) AS _count`)
+          : null;
       const suffix = `${queryParts.orderBy} LIMIT ${queryParts.limit}${queryParts.offset > 0 ? ` OFFSET ${queryParts.offset}` : ''}`;
       const dataRows = await tx.execute(sql`SELECT * FROM (${inner}) AS _sub ${sql.raw(suffix)}`);
       return { countRows, dataRows };
     });
     const rawRows = (result.dataRows as unknown as Record<string, unknown>[]) ?? [];
-    const metadata = ((result.dataRows as unknown as { columns?: ReportSqlColumnMetadata[] }).columns ?? []);
+    const metadata = (result.dataRows as unknown as { columns?: ReportSqlColumnMetadata[] }).columns ?? [];
     const arr = coercePostgresNumericRows(rawRows, metadata);
     const columns = arr.length ? Object.keys(arr[0]) : metadata.map((column) => column.name);
     const total = result.countRows ? Number(result.countRows[0]?.total ?? 0) : null;
@@ -170,7 +202,11 @@ export async function runReportData(
   if (type === 'sql') {
     const sqlTextOrUndefined = ((content as ReportSqlDatasetContent).sql ?? '').trim();
     const sqlText = requireRow(sqlTextOrUndefined, '数据集 SQL 不能为空', 400);
-    return withFieldMetadata(applyComputedFields(await runReadonlySql(sqlText, params, queryOptions), computedFields), fields, computedFields);
+    return withFieldMetadata(
+      applyComputedFields(await runReadonlySql(sqlText, params, queryOptions), computedFields),
+      fields,
+      computedFields,
+    );
   }
 
   if (isExternalDbType(type)) {
@@ -184,10 +220,12 @@ export async function runReportData(
   if (type === 'static') {
     const staticContent = (content ?? {}) as ReportStaticDatasetContent;
     const rows = Array.isArray(staticContent.data) ? staticContent.data : [];
-    const columns = staticContent.columns?.length
-      ? staticContent.columns
-      : (rows.length ? Object.keys(rows[0]) : []);
-    return withFieldMetadata(applyComputedFields(applyInMemoryQuery(rows, columns, queryOptions), computedFields), fields, computedFields);
+    const columns = staticContent.columns?.length ? staticContent.columns : rows.length ? Object.keys(rows[0]) : [];
+    return withFieldMetadata(
+      applyComputedFields(applyInMemoryQuery(rows, columns, queryOptions), computedFields),
+      fields,
+      computedFields,
+    );
   }
 
   // api
@@ -197,7 +235,9 @@ export async function runReportData(
   const method = apiCfg.method === 'POST' ? 'POST' : 'GET';
   // 合并静态 content.params 与运行时 params（运行时优先），剔除空值
   const merged: Record<string, unknown> = { ...(apiContent.params ?? {}), ...params };
-  const effective = Object.fromEntries(Object.entries(merged).filter(([, v]) => v !== undefined && v !== null && v !== ''));
+  const effective = Object.fromEntries(
+    Object.entries(merged).filter(([, v]) => v !== undefined && v !== null && v !== ''),
+  );
   let url = apiCfg.url;
   let body: Record<string, unknown> | undefined;
   if (Object.keys(effective).length > 0) {
@@ -234,7 +274,11 @@ export async function runReportData(
   }
   const sourceRows = arr as Record<string, unknown>[];
   const columns = sourceRows.length > 0 ? Object.keys(sourceRows[0] ?? {}) : [];
-  return withFieldMetadata(applyComputedFields(applyInMemoryQuery(sourceRows, columns, queryOptions), computedFields), fields, computedFields);
+  return withFieldMetadata(
+    applyComputedFields(applyInMemoryQuery(sourceRows, columns, queryOptions), computedFields),
+    fields,
+    computedFields,
+  );
 }
 
 /** 试跑预览（不落库）：用未保存的数据源 + content + 运行时参数取数（`__` 前缀由系统变量权威注入，剥离客户端伪造值） */
@@ -246,9 +290,17 @@ export async function previewDataset(input: ReportDatasetPreviewInput): Promise<
   const provided = Object.fromEntries(
     Object.entries((input.params ?? {}) as Record<string, unknown>).filter(([k]) => !k.startsWith('__')),
   );
-  const params = { ...provided, ...await buildSystemParams(sqlText) };
+  const params = { ...provided, ...(await buildSystemParams(sqlText)) };
   const computed = (input.computedFields ?? []) as ReportComputedField[];
-  return runReportData(ds.type, (ds.config ?? {}) as ReportDatasourceConfig, content, params, input.limit ?? PREVIEW_LIMIT, [], computed);
+  return runReportData(
+    ds.type,
+    (ds.config ?? {}) as ReportDatasourceConfig,
+    content,
+    params,
+    input.limit ?? PREVIEW_LIMIT,
+    [],
+    computed,
+  );
 }
 
 /** ChatBI 受治理的临时 SQL 执行：复用只读执行器、容量/配额、结果上限及成本/执行日志。 */
@@ -274,13 +326,15 @@ export async function executeGovernedReportSql(input: {
   try {
     quotaLease = await reserveReportQueryQuota(identity);
     capacityLease = await acquireReportQueryCapacity(source.id);
-    const result = applyDatasetGovernance(await runReportData(
-      source.type,
-      (source.config ?? {}) as ReportDatasourceConfig,
-      { sql: normalizeReadonlyReportSql(input.sql) },
-      {},
-      { limit: Math.max(1, Math.min(input.maxRows, 1000)) },
-    ));
+    const result = applyDatasetGovernance(
+      await runReportData(
+        source.type,
+        (source.config ?? {}) as ReportDatasourceConfig,
+        { sql: normalizeReadonlyReportSql(input.sql) },
+        {},
+        { limit: Math.max(1, Math.min(input.maxRows, 1000)) },
+      ),
+    );
     capacityLease.release();
     const durationMs = Date.now() - startedAt;
     const rows = result.rows.length;
@@ -326,7 +380,8 @@ export async function executeGovernedReportSql(input: {
     if (quotaLease && !quotaLease.settled) {
       await settleReportQueryQuota(quotaLease, { rows: 0, bytes: 0, costUnits });
     }
-    const errorCode = error instanceof HTTPException ? String(error.status) : error instanceof Error ? error.name : 'QUERY_ERROR';
+    const errorCode =
+      error instanceof HTTPException ? String(error.status) : error instanceof Error ? error.name : 'QUERY_ERROR';
     const errorMessage = error instanceof Error ? error.message : 'ChatBI 查询失败';
     await Promise.all([
       persistReportQueryCost({
@@ -416,16 +471,13 @@ async function getDatasetDataExecutionCore(
   let cacheHit = false;
 
   const projectMaterializedSnapshot = (snapshot: ReportDataResult) =>
-    applyDatasetGovernance(withFieldMetadata(
-      applyInMemoryQuery(
-        snapshot.rows,
-        snapshot.columns,
-        queryOptions,
-        snapshot.rows.length,
+    applyDatasetGovernance(
+      withFieldMetadata(
+        applyInMemoryQuery(snapshot.rows, snapshot.columns, queryOptions, snapshot.rows.length),
+        declaredFields,
+        computed,
       ),
-      declaredFields,
-      computed,
-    ));
+    );
 
   const complete = async (data: ReportDataResult, resultCacheHit: boolean): Promise<DatasetExecutionResult> => {
     releaseCapacity();
@@ -497,13 +549,17 @@ async function getDatasetDataExecutionCore(
     let cacheKey = '';
     if (cacheTtl > 0) {
       const rls = effectiveRules.map((item) => item.where);
-      const hash = createHash('md5').update(JSON.stringify({ resolvedParams, queryOptions, rls, version })).digest('hex');
+      const hash = createHash('md5')
+        .update(JSON.stringify({ resolvedParams, queryOptions, rls, version }))
+        .digest('hex');
       cacheKey = datasetCacheKey(id, version, hash);
       try {
         const cached = await redis.get(cacheKey);
         if (cached) {
           cacheHit = true;
-          const data = applyDatasetGovernance(withFieldMetadata(JSON.parse(cached) as ReportDataResult, declaredFields, computed));
+          const data = applyDatasetGovernance(
+            withFieldMetadata(JSON.parse(cached) as ReportDataResult, declaredFields, computed),
+          );
           return complete(data, cacheHit);
         }
       } catch (err) {
@@ -511,7 +567,9 @@ async function getDatasetDataExecutionCore(
       }
     }
 
-    const data = applyDatasetGovernance(await runReportData(row.type, config, content, resolvedParams, queryOptions, declaredFields, computed));
+    const data = applyDatasetGovernance(
+      await runReportData(row.type, config, content, resolvedParams, queryOptions, declaredFields, computed),
+    );
     releaseCapacity();
     if (cacheTtl > 0 && cacheKey) {
       try {
@@ -573,7 +631,7 @@ export async function getDatasetDataExecution(
     const durationMs = Date.now() - startedAt;
     const costUnits = calculateQueryCost({ durationMs, rows, bytes, cacheHit: result.cacheHit });
     await Promise.all([
-      settleReportQueryQuota(quotaLease, { rows, bytes, costUnits }).catch(settleError => {
+      settleReportQueryQuota(quotaLease, { rows, bytes, costUnits }).catch((settleError) => {
         logger.warn('结算报表查询配额失败', {
           datasetId: id,
           err: settleError instanceof Error ? settleError.message : String(settleError),
@@ -592,7 +650,7 @@ export async function getDatasetDataExecution(
         costUnits,
         cacheHit: result.cacheHit,
         success: true,
-      }).catch(costLogError => {
+      }).catch((costLogError) => {
         logger.warn('记录报表查询成本失败', {
           datasetId: id,
           err: costLogError instanceof Error ? costLogError.message : String(costLogError),
@@ -642,7 +700,8 @@ export async function getDatasetDataExecution(
         costUnits,
         cacheHit: false,
         success: false,
-        errorCode: error instanceof HTTPException ? String(error.status) : error instanceof Error ? error.name : 'QUERY_ERROR',
+        errorCode:
+          error instanceof HTTPException ? String(error.status) : error instanceof Error ? error.name : 'QUERY_ERROR',
       });
       await recordReportAssetUsage({
         tenantId: source.tenantId,

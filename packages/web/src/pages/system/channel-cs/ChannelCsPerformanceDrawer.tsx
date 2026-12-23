@@ -51,7 +51,9 @@ export function ChannelCsPerformanceDrawer({ visible, onClose }: Readonly<Props>
   return (
     <SideSheet title="客服绩效统计" visible={visible} onCancel={onClose} width={640}>
       {loading ? (
-        <div style={{ textAlign: 'center', padding: 60 }}><Spin /></div>
+        <div style={{ textAlign: 'center', padding: 60 }}>
+          <Spin />
+        </div>
       ) : list.length === 0 ? (
         <Empty description="暂无绩效数据" style={{ padding: 60 }} />
       ) : (

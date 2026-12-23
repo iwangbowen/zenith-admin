@@ -64,9 +64,21 @@ export type WsMessage =
   | { type: 'chat:message'; payload: ChatMessage }
   | { type: 'chat:recall'; payload: { conversationId: number; messageId: number } }
   | { type: 'chat:read'; payload: { conversationId: number; userId: number; readAt: string } }
-  | { type: 'chat:member-join'; payload: { conversationId: number; user: { id: number; nickname: string; avatar: string | null } } }
+  | {
+      type: 'chat:member-join';
+      payload: { conversationId: number; user: { id: number; nickname: string; avatar: string | null } };
+    }
   | { type: 'chat:member-leave'; payload: { conversationId: number; userId: number } }
-  | { type: 'chat:group-update'; payload: { conversationId: number; name?: string | null; announcement?: string | null; muteAll?: boolean; joinApproval?: boolean } }
+  | {
+      type: 'chat:group-update';
+      payload: {
+        conversationId: number;
+        name?: string | null;
+        announcement?: string | null;
+        muteAll?: boolean;
+        joinApproval?: boolean;
+      };
+    }
   | { type: 'chat:member-update'; payload: { conversationId: number } }
   | { type: 'chat:join-request'; payload: { conversationId: number } }
   | { type: 'chat:conversation-removed'; payload: { conversationId: number; reason: 'disbanded' } }
@@ -89,20 +101,65 @@ export type WsMessage =
   | { type: 'rtc:offer'; payload: { callId: string; to: number; from: number; sdp: string } }
   | { type: 'rtc:answer'; payload: { callId: string; to: number; from: number; sdp: string } }
   | { type: 'rtc:ice'; payload: { callId: string; to: number; from: number; candidate: RtcIceCandidateInit } }
-  | { type: 'workflow:taskCreated'; payload: { instanceId: number; taskId: number; instanceTitle: string; nodeName: string } }
-  | { type: 'workflow:taskFinished'; payload: { instanceId: number; taskId: number; decision: 'approved' | 'rejected' | 'skipped' } }
-  | { type: 'workflow:instanceFinished'; payload: { instanceId: number; status: WorkflowInstanceStatus; title: string } }
+  | {
+      type: 'workflow:taskCreated';
+      payload: { instanceId: number; taskId: number; instanceTitle: string; nodeName: string };
+    }
+  | {
+      type: 'workflow:taskFinished';
+      payload: { instanceId: number; taskId: number; decision: 'approved' | 'rejected' | 'skipped' };
+    }
+  | {
+      type: 'workflow:instanceFinished';
+      payload: { instanceId: number; status: WorkflowInstanceStatus; title: string };
+    }
   | { type: 'payment:success'; payload: { orderNo: string; bizType: string; bizId: string; amount: number } }
   | { type: 'payment:closed'; payload: { orderNo: string; bizType: string; bizId: string } }
   | { type: 'payment:failed'; payload: { orderNo: string; bizType: string; bizId: string } }
   | { type: 'payment:refunded'; payload: { orderNo: string; refundNo: string; refundAmount: number } }
   | { type: 'payment:refund-failed'; payload: { orderNo: string; refundNo: string; refundAmount: number } }
   | { type: 'task:changed'; payload: { stateChanged: boolean } }
-  | { type: 'mp-kf:session-new'; payload: { id: number; accountId: number; status: MpKfSession['status']; kfId: number | null } }
-  | { type: 'mp-kf:session-update'; payload: { id: number; accountId: number; status: MpKfSession['status']; kfId: number | null } }
-  | { type: 'mp-kf:session-message'; payload: { sessionId: number; accountId: number; direction: MpMessageDirection; msgType: MpMessageType; createdAt: string } }
+  | {
+      type: 'mp-kf:session-new';
+      payload: { id: number; accountId: number; status: MpKfSession['status']; kfId: number | null };
+    }
+  | {
+      type: 'mp-kf:session-update';
+      payload: { id: number; accountId: number; status: MpKfSession['status']; kfId: number | null };
+    }
+  | {
+      type: 'mp-kf:session-message';
+      payload: {
+        sessionId: number;
+        accountId: number;
+        direction: MpMessageDirection;
+        msgType: MpMessageType;
+        createdAt: string;
+      };
+    }
   | { type: 'analytics:ingest'; payload: { count: number } }
   | { type: 'analytics:config-updated'; payload: { tenantId: number | null } }
-  | { type: 'iot:telemetry'; payload: { deviceId: number; metrics: Record<string, number | string | boolean>; reportedAt: string } }
-  | { type: 'iot:shadow'; payload: { deviceId: number; reported: Record<string, number | string | boolean>; desired: Record<string, number | string | boolean>; desiredVersion: number } }
-  | { type: 'iot:device-event'; payload: { deviceId: number; kind: 'lifecycle' | 'model' | 'anomaly'; identifier: string; name: string; level: 'info' | 'warn' | 'fault'; reportedAt: string } };
+  | {
+      type: 'iot:telemetry';
+      payload: { deviceId: number; metrics: Record<string, number | string | boolean>; reportedAt: string };
+    }
+  | {
+      type: 'iot:shadow';
+      payload: {
+        deviceId: number;
+        reported: Record<string, number | string | boolean>;
+        desired: Record<string, number | string | boolean>;
+        desiredVersion: number;
+      };
+    }
+  | {
+      type: 'iot:device-event';
+      payload: {
+        deviceId: number;
+        kind: 'lifecycle' | 'model' | 'anomaly';
+        identifier: string;
+        name: string;
+        level: 'info' | 'warn' | 'fault';
+        reportedAt: string;
+      };
+    };

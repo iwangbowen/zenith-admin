@@ -28,8 +28,12 @@ beforeEach(() => {
 describe('account-store', () => {
   it('parks and lists accounts sorted by lastUsedAt desc', () => {
     parkAccount(makeAccount({ userId: 1, lastUsedAt: 100 }));
-    parkAccount(makeAccount({ userId: 2, username: 'lisi', nickname: '李四', refreshToken: 'refresh-2', lastUsedAt: 300 }));
-    parkAccount(makeAccount({ userId: 3, username: 'wangwu', nickname: '王五', refreshToken: 'refresh-3', lastUsedAt: 200 }));
+    parkAccount(
+      makeAccount({ userId: 2, username: 'lisi', nickname: '李四', refreshToken: 'refresh-2', lastUsedAt: 300 }),
+    );
+    parkAccount(
+      makeAccount({ userId: 3, username: 'wangwu', nickname: '王五', refreshToken: 'refresh-3', lastUsedAt: 200 }),
+    );
 
     expect(listParkedAccounts().map((a) => a.userId)).toEqual([2, 3, 1]);
   });
@@ -86,11 +90,14 @@ describe('account-store', () => {
     expect(listParkedAccounts()).toEqual([]);
 
     // 合法条目保留，非法条目过滤
-    localStorage.setItem(ACCOUNTS_STORE_KEY, JSON.stringify([
-      makeAccount({ userId: 1 }),
-      { userId: 2, username: 'broken' },
-      { userId: 3, username: 'no-token', nickname: 'x', refreshToken: '', lastUsedAt: 1 },
-    ]));
+    localStorage.setItem(
+      ACCOUNTS_STORE_KEY,
+      JSON.stringify([
+        makeAccount({ userId: 1 }),
+        { userId: 2, username: 'broken' },
+        { userId: 3, username: 'no-token', nickname: 'x', refreshToken: '', lastUsedAt: 1 },
+      ]),
+    );
     expect(listParkedAccounts().map((a) => a.userId)).toEqual([1]);
   });
 });

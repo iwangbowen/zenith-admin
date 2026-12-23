@@ -68,8 +68,7 @@ describe('parseOptionsText', () => {
 
   it('与 stringifyOptions 往返一致', () => {
     const options = [createOption('甲'), createOption('乙')];
-    expect(parseOptionsText(stringifyOptions(options), options).map((o) => o.id))
-      .toEqual(options.map((o) => o.id));
+    expect(parseOptionsText(stringifyOptions(options), options).map((o) => o.id)).toEqual(options.map((o) => o.id));
   });
 });
 
@@ -287,7 +286,10 @@ describe('条件显示与分页', () => {
 describe('parseOptionsText 复用矩阵行标识', () => {
   it('同名行保留原 id，新行生成新 id', () => {
     const rows = [createMatrixRow('第一行'), createMatrixRow('第二行')];
-    const parsed = parseOptionsText('第二行\n第三行', rows.map((row) => ({ id: row.id, label: row.label, value: row.id })));
+    const parsed = parseOptionsText(
+      '第二行\n第三行',
+      rows.map((row) => ({ id: row.id, label: row.label, value: row.id })),
+    );
     expect(parsed.map((row) => row.label)).toEqual(['第二行', '第三行']);
     expect(parsed[0].id).toBe(rows[1].id);
     expect(parsed[1].id).not.toBe(rows[0].id);

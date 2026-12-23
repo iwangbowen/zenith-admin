@@ -10,7 +10,13 @@ import redis from '../../lib/redis';
 import { rethrowPgUniqueViolation } from '../../lib/db-errors';
 import { buildWhere, dateRangeConditions, keywordCondition } from '../../lib/where-helpers';
 import { cmsSearchContract, cmsHotwordGroupSchema } from '@zenith/shared/cms';
-import type { CmsHotKeyword, CreateCmsHotwordGroupInput, CreateCmsHotwordInput, UpdateCmsHotwordGroupInput, UpdateCmsHotwordInput } from '@zenith/shared/cms';
+import type {
+  CmsHotKeyword,
+  CreateCmsHotwordGroupInput,
+  CreateCmsHotwordInput,
+  UpdateCmsHotwordGroupInput,
+  UpdateCmsHotwordInput,
+} from '@zenith/shared/cms';
 import { assertSiteAccess, ensureCmsSiteExists } from './cms-sites.service';
 import { pickEntity } from '../../lib/entity-map';
 
@@ -21,13 +27,18 @@ export function mapCmsHotwordGroup(row: CmsHotwordGroupRow) {
 }
 
 export async function ensureCmsHotwordGroupExists(id: number): Promise<CmsHotwordGroupRow> {
-  return requireFirstRow(db.select().from(cmsHotwordGroups).where(eq(cmsHotwordGroups.id, id)).limit(1), '热词分组不存在');
+  return requireFirstRow(
+    db.select().from(cmsHotwordGroups).where(eq(cmsHotwordGroups.id, id)).limit(1),
+    '热词分组不存在',
+  );
 }
 
 export async function listCmsHotwordGroups(siteId: number) {
   await ensureCmsSiteExists(siteId);
   await assertSiteAccess(siteId);
-  const rows = await db.select().from(cmsHotwordGroups)
+  const rows = await db
+    .select()
+    .from(cmsHotwordGroups)
     .where(eq(cmsHotwordGroups.siteId, siteId))
     .orderBy(asc(cmsHotwordGroups.sort), asc(cmsHotwordGroups.id));
   return rows.map(mapCmsHotwordGroup);
@@ -58,7 +69,7 @@ export async function updateCmsHotwordGroup(id: number, input: UpdateCmsHotwordG
 export async function deleteCmsHotwordGroup(id: number): Promise<void> {
   const current = await ensureCmsHotwordGroupExists(id);
   await assertSiteAccess(current.siteId);
-  if (await db.$count(cmsHotwords, eq(cmsHotwords.groupId, id)) > 0) {
+  if ((await db.$count(cmsHotwords, eq(cmsHotwords.groupId, id))) > 0) {
     throw new HTTPException(400, { message: '分组内仍有热词，请先移动或删除热词' });
   }
   await db.delete(cmsHotwordGroups).where(eq(cmsHotwordGroups.id, id));
@@ -67,10 +78,13 @@ export async function deleteCmsHotwordGroup(id: number): Promise<void> {
 async function loadKeywordCounts(siteId: number, startTime?: string, endTime?: string): Promise<Map<string, number>> {
   const range = dateRangeConditions(cmsSearchLogs.createdAt, startTime, endTime);
   if (range.length > 0) {
-    const rows = await db.select({
-      keyword: cmsSearchLogs.keyword,
-      count: sql<number>`count(*)::int`,
-    }).from(cmsSearchLogs).where(buildWhere(eq(cmsSearchLogs.siteId, siteId), ...range))
+    const rows = await db
+      .select({
+        keyword: cmsSearchLogs.keyword,
+        count: sql<number>`count(*)::int`,
+      })
+      .from(cmsSearchLogs)
+      .where(buildWhere(eq(cmsSearchLogs.siteId, siteId), ...range))
       .groupBy(cmsSearchLogs.keyword)
       .orderBy(desc(sql`count(*)`))
       .limit(500);
@@ -91,7 +105,8 @@ export async function listCmsHotwords(input: QueryOutputOf<typeof cmsSearchContr
     input.status ? eq(cmsHotwords.status, input.status) : undefined,
     keywordCondition(input.keyword, [cmsHotwords.keyword], 'ilike'),
   );
-  const managed = await db.select({ hotword: cmsHotwords, groupName: cmsHotwordGroups.name })
+  const managed = await db
+    .select({ hotword: cmsHotwords, groupName: cmsHotwordGroups.name })
     .from(cmsHotwords)
     .leftJoin(cmsHotwordGroups, eq(cmsHotwords.groupId, cmsHotwordGroups.id))
     .where(where)
@@ -111,7 +126,16 @@ export async function listCmsHotwords(input: QueryOutputOf<typeof cmsSearchContr
     const managedKeywords = new Set(result.map((row) => row.keyword));
     for (const [keyword, count] of counts) {
       if (managedKeywords.has(keyword)) continue;
-      result.push({ id: null, siteId: input.siteId, groupId: null, groupName: null, keyword, count, sort: 999999, status: 'enabled' });
+      result.push({
+        id: null,
+        siteId: input.siteId,
+        groupId: null,
+        groupName: null,
+        keyword,
+        count,
+        sort: 999999,
+        status: 'enabled',
+      });
     }
   }
   return result.sort((a, b) => a.sort - b.sort || b.count - a.count).slice(0, input.limit);

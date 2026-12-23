@@ -7,7 +7,15 @@ import { fileBody, okBody, validationHook } from '../../lib/openapi-schemas';
 
 import { mountCrud } from '../_crud';
 import { lazyService } from '../../lib/lazy-service';
-const { createRecording, listRecordings, getRecording, getRecordingBeforeAudit, exportRecordingAsciinema, deleteRecording, cleanRecordings } = lazyService(() => import('../../services/ops/terminal-recordings.service'));
+const {
+  createRecording,
+  listRecordings,
+  getRecording,
+  getRecordingBeforeAudit,
+  exportRecordingAsciinema,
+  deleteRecording,
+  cleanRecordings,
+} = lazyService(() => import('../../services/ops/terminal-recordings.service'));
 
 const recordingsRouter = new OpenAPIHono({ defaultHook: validationHook });
 
@@ -61,7 +69,9 @@ const cleanRoute = defineContractRoute(terminalRecordingContract.clean, {
 });
 
 // 静态 DELETE /clean 必须先于 DELETE /{id} 注册
-mountCrud(recordingsRouter, terminalRecordingContract,
+mountCrud(
+  recordingsRouter,
+  terminalRecordingContract,
   { list: listRecordings },
   { exclude: ['detail', 'create', 'remove'] },
   [createRoute_, cleanRoute, exportAsciinemaRoute, getRoute, deleteRoute],

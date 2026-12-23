@@ -20,7 +20,10 @@ export async function acquireCmsGlobalThemeLifecycleLock(executor: DbExecutor): 
 
 export async function lockCmsSiteForMutation(tx: DbTransaction, siteId: number): Promise<CmsSiteRow> {
   await acquireCmsSitePublishLock(tx, siteId);
-  return requireFirstRow(tx.select().from(cmsSites).where(eq(cmsSites.id, siteId)).for('update').limit(1), '站点不存在');
+  return requireFirstRow(
+    tx.select().from(cmsSites).where(eq(cmsSites.id, siteId)).for('update').limit(1),
+    '站点不存在',
+  );
 }
 
 /**
@@ -39,16 +42,21 @@ export async function lockCmsSitesForRows(
 }
 
 export async function bumpCmsPublicRevision(executor: DbExecutor, siteId: number): Promise<number> {
-  const [site] = await executor.update(cmsSites).set({
-    publicRevision: sql`${cmsSites.publicRevision} + 1`,
-    updatedAt: new Date(),
-  }).where(eq(cmsSites.id, siteId)).returning({ revision: cmsSites.publicRevision });
+  const [site] = await executor
+    .update(cmsSites)
+    .set({
+      publicRevision: sql`${cmsSites.publicRevision} + 1`,
+      updatedAt: new Date(),
+    })
+    .where(eq(cmsSites.id, siteId))
+    .returning({ revision: cmsSites.publicRevision });
   if (!site) throw new Error(`站点 #${siteId} 不存在`);
   return site.revision;
 }
 
 export async function bumpCmsTemplateRefsRevision(tx: DbTransaction, siteId: number): Promise<number> {
-  const [site] = await tx.update(cmsSites)
+  const [site] = await tx
+    .update(cmsSites)
     .set({ templateRefsRevision: sql`${cmsSites.templateRefsRevision} + 1` })
     .where(eq(cmsSites.id, siteId))
     .returning({ revision: cmsSites.templateRefsRevision });
@@ -64,15 +72,16 @@ export async function cmsSiteFencePayload(_executor: DbExecutor, site: CmsSiteRo
   };
 }
 
-export async function assertCmsPublishFence(
-  executor: DbExecutor,
-  input: CmsPublishSubmitInput,
-): Promise<void> {
-  const [site] = await executor.select({
-    themeRevision: cmsSites.themeRevision,
-    templateRefsRevision: cmsSites.templateRefsRevision,
-    publicRevision: cmsSites.publicRevision,
-  }).from(cmsSites).where(eq(cmsSites.id, input.siteId)).limit(1);
+export async function assertCmsPublishFence(executor: DbExecutor, input: CmsPublishSubmitInput): Promise<void> {
+  const [site] = await executor
+    .select({
+      themeRevision: cmsSites.themeRevision,
+      templateRefsRevision: cmsSites.templateRefsRevision,
+      publicRevision: cmsSites.publicRevision,
+    })
+    .from(cmsSites)
+    .where(eq(cmsSites.id, input.siteId))
+    .limit(1);
   const stale = (reason: string): never => {
     throw new TaskCancelledError(`发布修订已过期：${reason}`, {
       stale: true,
@@ -110,6 +119,9 @@ export async function withCmsSitePublishLock<T>(
   return db.transaction(async (tx) => {
     await acquireCmsSitePublishLock(tx, siteId);
     await assertCmsPublishFence(tx, input);
-    return withCmsStaticWriteFence(() => assertCmsPublishFence(tx, input), () => fn(tx));
+    return withCmsStaticWriteFence(
+      () => assertCmsPublishFence(tx, input),
+      () => fn(tx),
+    );
   });
 }

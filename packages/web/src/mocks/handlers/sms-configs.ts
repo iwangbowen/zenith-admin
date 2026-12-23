@@ -58,7 +58,10 @@ export const smsConfigsHandlers = [
       createdAt: now,
       updatedAt: now,
     };
-    if (item.isDefault) mockSmsConfigs.forEach((c) => { c.isDefault = false; });
+    if (item.isDefault)
+      mockSmsConfigs.forEach((c) => {
+        c.isDefault = false;
+      });
     mockSmsConfigs.push(item);
     return ok(toSafe(item), '创建成功');
   }),
@@ -71,14 +74,19 @@ export const smsConfigsHandlers = [
     // 留空 secret 表示不修改
     const next = { ...body };
     if (!next.accessKeySecret) delete next.accessKeySecret;
-    if (next.isDefault) mockSmsConfigs.forEach((x) => { if (x.id !== c.id) x.isDefault = false; });
+    if (next.isDefault)
+      mockSmsConfigs.forEach((x) => {
+        if (x.id !== c.id) x.isDefault = false;
+      });
     Object.assign(c, next, { updatedAt: mockDateTime() });
     return ok(toSafe(c), '更新成功');
   }),
 
   mock(smsConfigContract.setDefault, ({ params, ok }) => {
     const c = requireItem(mockSmsConfigs, params.id, '短信配置不存在', { status: 404 });
-    mockSmsConfigs.forEach((x) => { x.isDefault = x.id === c.id; });
+    mockSmsConfigs.forEach((x) => {
+      x.isDefault = x.id === c.id;
+    });
     c.updatedAt = mockDateTime();
     return ok(toSafe(c), '设置默认成功');
   }),

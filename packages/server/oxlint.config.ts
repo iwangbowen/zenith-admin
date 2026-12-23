@@ -61,14 +61,16 @@ const heavyImportPattern = heavyImportPackages
 const heavyImportRule = {
   // 仅限制静态值导入 / 值再导出；类型引用与动态 import() 懒加载入口保持合法。
   selector: `:matches(ImportDeclaration, ExportNamedDeclaration, ExportAllDeclaration):not([importKind="type"])[source.value=/^(?:${heavyImportPattern})$/]`,
-  message: '禁止顶层静态值导入重型依赖：改为 createRequire / 动态 import() / 现有懒加载入口，类型用 import type。见 constraints.md「重型依赖懒加载」。',
+  message:
+    '禁止顶层静态值导入重型依赖：改为 createRequire / 动态 import() / 现有懒加载入口，类型用 import type。见 constraints.md「重型依赖懒加载」。',
 };
 
 const notificationImportPatterns = [
   {
     group: ['**/lib/email'],
     importNames: ['sendMail'],
-    message: '事件通知请改用 notify()（services/messaging/notification-outbox.service），邮件渠道由通知中心适配器负责。',
+    message:
+      '事件通知请改用 notify()（services/messaging/notification-outbox.service），邮件渠道由通知中心适配器负责。',
   },
   {
     group: ['**/lib/sms-sender'],
@@ -101,7 +103,7 @@ const routeImportPatterns = [
   {
     group: ['**/middleware/platform-admin'],
     importNames: ['platformAdminOnly'],
-    message: '平台超管限定在契约 access 上写 platformOnly: true | \'multi-tenant\'。',
+    message: "平台超管限定在契约 access 上写 platformOnly: true | 'multi-tenant'。",
   },
 ];
 
@@ -129,7 +131,8 @@ const testFiles = ['src/**/*.test.ts', 'src/**/*.spec.ts', 'src/**/*.typecheck.t
 
 const partialRule = {
   selector: "CallExpression[callee.property.name='partial']",
-  message: '禁止直接调用 .partial()：请改用 partialForUpdate()（@zenith/shared/core），否则字段省略时会注入 .default() 并覆盖未提交的字段。',
+  message:
+    '禁止直接调用 .partial()：请改用 partialForUpdate()（@zenith/shared/core），否则字段省略时会注入 .default() 并覆盖未提交的字段。',
 };
 
 export default defineConfig({
@@ -140,10 +143,7 @@ export default defineConfig({
   rules: {
     'typescript/no-explicit-any': 'warn',
     'no-unused-private-class-members': 'off',
-    'no-unused-vars': [
-      'error',
-      { argsIgnorePattern: '^_', varsIgnorePattern: '^_', caughtErrorsIgnorePattern: '^_' },
-    ],
+    'no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_', caughtErrorsIgnorePattern: '^_' }],
     // @zenith/shared 已按业务域拆分：根入口会把全部域拉进依赖图。
     'no-restricted-imports': ['error', { paths: sharedRootImports }],
     'eslint-js/no-restricted-syntax': ['error', partialRule],
@@ -186,10 +186,7 @@ export default defineConfig({
       files: ['src/**/*.ts'],
       excludeFiles: notificationAllowlist,
       rules: {
-        'no-restricted-imports': [
-          'error',
-          { paths: sharedRootImports, patterns: notificationImportPatterns },
-        ],
+        'no-restricted-imports': ['error', { paths: sharedRootImports, patterns: notificationImportPatterns }],
       },
     },
     // 路由门禁：后台登录令牌操作的认证 / 权限 / 平台超管限定 / 审计全部由契约 access 驱动，
@@ -219,35 +216,46 @@ export default defineConfig({
           heavyImportRule,
           {
             selector: "TSInterfaceDeclaration TSPropertySignature[key.name='pageSize']",
-            message: '禁止在 service 手写含 pageSize 的查询入参 interface：列表函数入参写 QueryOutputOf<typeof xxxContract.op>（@zenith/shared/core），筛选子集用 Omit<…, \'page\' | \'pageSize\'>。',
+            message:
+              "禁止在 service 手写含 pageSize 的查询入参 interface：列表函数入参写 QueryOutputOf<typeof xxxContract.op>（@zenith/shared/core），筛选子集用 Omit<…, 'page' | 'pageSize'>。",
           },
           {
             selector: "CallExpression[callee.name='and'][arguments.length=1] > SpreadElement",
-            message: '禁止 and(...conditions)：可选条件用 buildWhere(...)（lib/where-helpers）合并，静态条件直接写成实参。',
+            message:
+              '禁止 and(...conditions)：可选条件用 buildWhere(...)（lib/where-helpers）合并，静态条件直接写成实参。',
           },
           {
             selector: "CallExpression[callee.name='buildWhere'][arguments.length=1] > SpreadElement",
-            message: '静态条件序列直接写成 buildWhere(cond1, flag ? cond2 : undefined, ...) 的实参，不要先攒 conditions 数组；只有循环 / 数据驱动拼装才保留数组并加 oxlint-disable 注明理由。',
+            message:
+              '静态条件序列直接写成 buildWhere(cond1, flag ? cond2 : undefined, ...) 的实参，不要先攒 conditions 数组；只有循环 / 数据驱动拼装才保留数组并加 oxlint-disable 注明理由。',
           },
           {
             selector: 'ObjectPattern > Property[key.name=/^(page|pageSize)$/] > AssignmentPattern',
-            message: '禁止在 service 重复分页默认值：page / pageSize 的默认值只在契约 paginationQuery 声明，入参类型用 QueryOutputOf 后二者为必填 number。',
+            message:
+              '禁止在 service 重复分页默认值：page / pageSize 的默认值只在契约 paginationQuery 声明，入参类型用 QueryOutputOf 后二者为必填 number。',
           },
           {
             selector: "LogicalExpression[operator='??'][left.property.name=/^(page|pageSize)$/][right.type='Literal']",
-            message: '禁止 q.page ?? 1 / q.pageSize ?? 10：分页默认值只在契约 paginationQuery 声明，入参类型用 QueryOutputOf。',
+            message:
+              '禁止 q.page ?? 1 / q.pageSize ?? 10：分页默认值只在契约 paginationQuery 声明，入参类型用 QueryOutputOf。',
           },
           {
-            selector: "CallExpression[callee.name='and'] > ConditionalExpression[alternate.type='Identifier'][alternate.name='undefined'], CallExpression[callee.name='and'] > ConditionalExpression[consequent.type='Identifier'][consequent.name='undefined'], CallExpression[callee.name='and'] > SpreadElement > ConditionalExpression",
-            message: '含可选条件（flag ? cond : undefined / ...(x ? [x] : [])）的 WHERE 请用 buildWhere(...)（lib/where-helpers）合并；and(a, b) 只用于两个都必然存在的条件。',
+            selector:
+              "CallExpression[callee.name='and'] > ConditionalExpression[alternate.type='Identifier'][alternate.name='undefined'], CallExpression[callee.name='and'] > ConditionalExpression[consequent.type='Identifier'][consequent.name='undefined'], CallExpression[callee.name='and'] > SpreadElement > ConditionalExpression",
+            message:
+              '含可选条件（flag ? cond : undefined / ...(x ? [x] : [])）的 WHERE 请用 buildWhere(...)（lib/where-helpers）合并；and(a, b) 只用于两个都必然存在的条件。',
           },
           {
-            selector: "CallExpression[callee.property.name='offset'] > CallExpression.arguments[callee.name='pageOffset']",
-            message: 'SQL-builder 分页请用 withPagination(qb.$dynamic(), page, pageSize)（lib/where-helpers），不要手写 .limit(pageSize).offset(pageOffset(page, pageSize))；pageOffset 只用于 RQB 的 offset: 属性。',
+            selector:
+              "CallExpression[callee.property.name='offset'] > CallExpression.arguments[callee.name='pageOffset']",
+            message:
+              'SQL-builder 分页请用 withPagination(qb.$dynamic(), page, pageSize)（lib/where-helpers），不要手写 .limit(pageSize).offset(pageOffset(page, pageSize))；pageOffset 只用于 RQB 的 offset: 属性。',
           },
           {
-            selector: "ReturnStatement > ObjectExpression:has(Property[key.name='list'] > ArrayExpression[elements.length=0]):has(Property[key.name='total'] > Literal[value=0]):has(Property[key.name='page'])",
-            message: '空结果短路请用 emptyListResult(page, pageSize)（lib/list-query），不要手写 { list: [], total: 0, page, pageSize }。',
+            selector:
+              "ReturnStatement > ObjectExpression:has(Property[key.name='list'] > ArrayExpression[elements.length=0]):has(Property[key.name='total'] > Literal[value=0]):has(Property[key.name='page'])",
+            message:
+              '空结果短路请用 emptyListResult(page, pageSize)（lib/list-query），不要手写 { list: [], total: 0, page, pageSize }。',
           },
         ],
       },
@@ -262,16 +270,22 @@ export default defineConfig({
           partialRule,
           heavyImportRule,
           {
-            selector: "Property[key.name='id'] > CallExpression[callee.property.name='generatedAlwaysAsIdentity'][callee.object.callee.property.name='primaryKey'][callee.object.callee.object.callee.name='integer']",
-            message: '自增整数主键请写 id: idColumn()（db/schema/common.ts），不要直写 integer().primaryKey().generatedAlwaysAsIdentity()。',
+            selector:
+              "Property[key.name='id'] > CallExpression[callee.property.name='generatedAlwaysAsIdentity'][callee.object.callee.property.name='primaryKey'][callee.object.callee.object.callee.name='integer']",
+            message:
+              '自增整数主键请写 id: idColumn()（db/schema/common.ts），不要直写 integer().primaryKey().generatedAlwaysAsIdentity()。',
           },
           {
-            selector: "Property[key.name='status'] > CallExpression[callee.property.name=/^(default|notNull)$/]:has(CallExpression[callee.name='statusEnum'])",
-            message: "启用 / 禁用状态列请写 status: statusColumn() / statusColumn('disabled')（db/schema/common.ts），不要直写 statusEnum().notNull().default(...)。",
+            selector:
+              "Property[key.name='status'] > CallExpression[callee.property.name=/^(default|notNull)$/]:has(CallExpression[callee.name='statusEnum'])",
+            message:
+              "启用 / 禁用状态列请写 status: statusColumn() / statusColumn('disabled')（db/schema/common.ts），不要直写 statusEnum().notNull().default(...)。",
           },
           {
-            selector: "Property[key.name='tenantId'] > CallExpression[callee.property.name='references'][callee.object.callee.name='integer']",
-            message: "租户归属列请写 tenantId: tenantIdColumn() / tenantIdColumn('set null')（db/schema/core.ts），不要直写 integer().references(() => tenants.id, …)。",
+            selector:
+              "Property[key.name='tenantId'] > CallExpression[callee.property.name='references'][callee.object.callee.name='integer']",
+            message:
+              "租户归属列请写 tenantId: tenantIdColumn() / tenantIdColumn('set null')（db/schema/core.ts），不要直写 integer().references(() => tenants.id, …)。",
           },
         ],
       },

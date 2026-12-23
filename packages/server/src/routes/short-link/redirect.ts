@@ -50,7 +50,9 @@ function noticePage(title: string, message: string): string {
 }
 
 function passwordPage(code: string, hasError: boolean): string {
-  return pageShell('访问验证', `
+  return pageShell(
+    '访问验证',
+    `
 <h1>此链接需要访问密码</h1>
 <p>请输入分享者提供的访问密码</p>
 <form method="get" action="/s/${escapeHtml(code)}">
@@ -77,7 +79,8 @@ function passwordPage(code: string, hasError: boolean): string {
     passwordToggle.setAttribute('aria-label', label);
     passwordToggle.title = label;
   });
-</script>`);
+</script>`,
+  );
 }
 
 const redirectRouter = new Hono();

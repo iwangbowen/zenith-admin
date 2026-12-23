@@ -13,7 +13,11 @@ import {
 import type { SaveNotificationPreferenceItem } from './validation';
 
 type ChannelOverride = { enabled: boolean; locked: boolean };
-export type NotificationOverrideLookup = (tenantId: number | null, eventKey: NotificationEventKey, channel: NotificationChannel) => ChannelOverride | undefined;
+export type NotificationOverrideLookup = (
+  tenantId: number | null,
+  eventKey: NotificationEventKey,
+  channel: NotificationChannel,
+) => ChannelOverride | undefined;
 
 export const DEFAULT_NOTIFICATION_RECIPIENT_SETTINGS = {
   globalMuted: false,
@@ -42,21 +46,28 @@ export function getNotificationPolicyChannel(
   };
 }
 
-export function buildNotificationPolicyEvents(tenantId: number | null, findOverride: NotificationOverrideLookup): NotificationPolicyEvent[] {
+export function buildNotificationPolicyEvents(
+  tenantId: number | null,
+  findOverride: NotificationOverrideLookup,
+): NotificationPolicyEvent[] {
   return NOTIFICATION_EVENT_KEYS.flatMap((key) => {
     const event = getNotificationEvent(key);
     if (event.hidden) return [];
-    return [{
-      key,
-      group: event.group,
-      groupLabel: NOTIFICATION_EVENT_GROUP_LABELS[event.group],
-      label: event.label,
-      description: event.description,
-      severity: event.severity,
-      mandatory: event.mandatory === true,
-      bypassQuietHours: event.bypassQuietHours === true || event.severity === 'critical',
-      channels: eventAvailableChannels(event).map((channel) => getNotificationPolicyChannel(key, channel, tenantId, findOverride)),
-    }];
+    return [
+      {
+        key,
+        group: event.group,
+        groupLabel: NOTIFICATION_EVENT_GROUP_LABELS[event.group],
+        label: event.label,
+        description: event.description,
+        severity: event.severity,
+        mandatory: event.mandatory === true,
+        bypassQuietHours: event.bypassQuietHours === true || event.severity === 'critical',
+        channels: eventAvailableChannels(event).map((channel) =>
+          getNotificationPolicyChannel(key, channel, tenantId, findOverride),
+        ),
+      },
+    ];
   });
 }
 
@@ -92,7 +103,11 @@ export function buildNotificationMatrix(
     });
     groups.set(event.group, events);
   }
-  return [...groups.entries()].map(([group, events]) => ({ group, label: NOTIFICATION_EVENT_GROUP_LABELS[group], events }));
+  return [...groups.entries()].map(([group, events]) => ({
+    group,
+    label: NOTIFICATION_EVENT_GROUP_LABELS[group],
+    events,
+  }));
 }
 
 export function resolveNotificationPreferenceChange(
@@ -103,10 +118,12 @@ export function resolveNotificationPreferenceChange(
 ): { defaultEnabled: boolean } | { error: string } {
   if (!isNotificationEventKey(eventKey)) return { error: `未知的通知事件：${eventKey}` };
   const event = getNotificationEvent(eventKey);
-  if (!supportsNotificationPreference(event, recipientType)) return { error: `「${event.label}」不适用于当前账号的通知偏好` };
+  if (!supportsNotificationPreference(event, recipientType))
+    return { error: `「${event.label}」不适用于当前账号的通知偏好` };
   const policy = getNotificationPolicyChannel(eventKey, channel, tenantId, findOverride);
   if (!policy.available) return { error: `事件「${event.label}」不支持渠道 ${channel}` };
   if (event.mandatory) return { error: `「${event.label}」为必达通知，不可关闭` };
-  if (policy.override?.locked ?? policy.defaultLocked) return { error: `「${event.label}」的 ${channel} 渠道已由管理员统一管理` };
+  if (policy.override?.locked ?? policy.defaultLocked)
+    return { error: `「${event.label}」的 ${channel} 渠道已由管理员统一管理` };
   return { defaultEnabled: policy.override?.enabled ?? policy.defaultEnabled };
 }

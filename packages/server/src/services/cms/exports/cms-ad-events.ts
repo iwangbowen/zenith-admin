@@ -2,11 +2,7 @@ import { db } from '../../../db/index';
 import { cmsAdEvents } from '../../../db/schema';
 import { enumValueOf } from '@zenith/shared/core';
 import { CMS_AD_EVENT_TYPE_LABELS, CMS_AD_EVENT_TYPES, CMS_DEVICE_TYPES } from '@zenith/shared/cms';
-import {
-  buildCmsAdEventWhere,
-  streamCmsAdEvents,
-  type CmsAdEventListFilter,
-} from '../cms-ad-events.service';
+import { buildCmsAdEventWhere, streamCmsAdEvents, type CmsAdEventListFilter } from '../cms-ad-events.service';
 import { assertSiteAccess, ensureCmsSiteExists } from '../cms-sites.service';
 import { defineExport } from '../../../lib/export-center/registry';
 import type { ExportColumn } from '../../../lib/export-center/types';
@@ -27,9 +23,7 @@ interface AdEventExportRow extends Record<string, unknown> {
   userAgent: string;
 }
 
-async function* exportRows(
-  query: CmsAdEventListFilter,
-): AsyncGenerator<AdEventExportRow> {
+async function* exportRows(query: CmsAdEventListFilter): AsyncGenerator<AdEventExportRow> {
   for await (const row of streamCmsAdEvents(query)) {
     yield {
       id: row.id,
@@ -87,7 +81,13 @@ export const cmsAdEventsExportDefinition = defineExport<Record<string, unknown>,
   permissions: {
     export: 'cms:ad-event:export',
   },
-  execution: { mode: 'auto', syncMaxRows: 5000, forceAsyncWhenSensitive: true, forceAsyncWhenRaw: true, syncModeOverridesAsyncPolicies: false },
+  execution: {
+    mode: 'auto',
+    syncMaxRows: 5000,
+    forceAsyncWhenSensitive: true,
+    forceAsyncWhenRaw: true,
+    syncModeOverridesAsyncPolicies: false,
+  },
   retention: { normalDays: 7, sensitiveDays: 3, rawDays: 1 },
   columns,
   countRows: async (query) => {

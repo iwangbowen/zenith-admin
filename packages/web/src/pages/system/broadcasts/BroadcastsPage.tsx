@@ -83,7 +83,10 @@ export default function BroadcastsPage() {
 
   // 群发任务实时进度;任务结束时刷新列表让状态列落定
   const { tasks } = useMyAsyncTasks({ taskTypes: ['messaging-broadcast'] });
-  const runningTaskIds = tasks.filter((t) => t.status === 'pending' || t.status === 'running').map((t) => t.id).join(',');
+  const runningTaskIds = tasks
+    .filter((t) => t.status === 'pending' || t.status === 'running')
+    .map((t) => t.id)
+    .join(',');
   const prevRunningRef = useRef(runningTaskIds);
   useEffect(() => {
     if (prevRunningRef.current !== runningTaskIds) {
@@ -116,9 +119,7 @@ export default function BroadcastsPage() {
         link: values.link || null,
         channels: values.channels,
         audienceType: values.audienceType,
-        audienceIds: needList
-          ? (values.audienceIds ?? []).map(Number).filter((n) => Number.isInteger(n) && n > 0)
-          : [],
+        audienceIds: needList ? (values.audienceIds ?? []).map(Number).filter((n) => Number.isInteger(n) && n > 0) : [],
         remark: values.remark || null,
       };
     },
@@ -155,49 +156,81 @@ export default function BroadcastsPage() {
       dataIndex: 'channels',
       width: 150,
       contentWidth: 118,
-      getItems: (v) => ((v as BroadcastChannel[] | undefined) ?? []).map((c) => ({
-        key: c,
-        label: NOTIFICATION_CHANNEL_LABELS[c],
-      })),
+      getItems: (v) =>
+        ((v as BroadcastChannel[] | undefined) ?? []).map((c) => ({
+          key: c,
+          label: NOTIFICATION_CHANNEL_LABELS[c],
+        })),
       tagSize: 'small',
       popoverWidth: 180,
     }),
     {
-      title: '受众', dataIndex: 'audienceType', width: 130,
+      title: '受众',
+      dataIndex: 'audienceType',
+      width: 130,
       render: (v: BroadcastAudienceType, record: BroadcastCampaign) => (
         <Text size="small">
           {BROADCAST_AUDIENCE_TYPE_LABELS[v]}
-          {record.audienceIds.length > 0 && <Text type="tertiary" size="small">（{record.audienceIds.length}）</Text>}
+          {record.audienceIds.length > 0 && (
+            <Text type="tertiary" size="small">
+              （{record.audienceIds.length}）
+            </Text>
+          )}
         </Text>
       ),
     },
     {
-      title: '进度', dataIndex: 'enqueuedCount', width: 190,
+      title: '进度',
+      dataIndex: 'enqueuedCount',
+      width: 190,
       render: (_: unknown, record: BroadcastCampaign) => {
         const task = record.taskId ? tasks.find((t) => t.id === record.taskId) : undefined;
         if (task && (task.status === 'pending' || task.status === 'running')) {
           return <AsyncTaskProgress task={task} noteDisplay="tooltip" />;
         }
         if (record.totalRecipients === null) return EMPTY_PLACEHOLDER;
-        return <Text size="small">{record.enqueuedCount}/{record.totalRecipients} 人</Text>;
+        return (
+          <Text size="small">
+            {record.enqueuedCount}/{record.totalRecipients} 人
+          </Text>
+        );
       },
     },
     { title: '创建人', dataIndex: 'createdByName', width: 100, render: renderEllipsis },
     createdAtColumn,
     {
-      title: '状态', dataIndex: 'status', width: 90, fixed: 'right',
-      render: (v: BroadcastStatus) => <Tag color={STATUS_COLORS[v]} size="small">{BROADCAST_STATUS_LABELS[v]}</Tag>,
+      title: '状态',
+      dataIndex: 'status',
+      width: 90,
+      fixed: 'right',
+      render: (v: BroadcastStatus) => (
+        <Tag color={STATUS_COLORS[v]} size="small">
+          {BROADCAST_STATUS_LABELS[v]}
+        </Tag>
+      ),
     },
     createOperationColumn<BroadcastCampaign>({
       width: 180,
       desktopInlineKeys: ['send', 'edit'],
       actions: (record) => [
-        ...(hasPermission('system:broadcast:send') && record.status !== 'sending' && record.status !== 'sent' ? [{
-          key: 'send', label: '发送', onClick: () => handleSend(record),
-        }] : []),
-        ...(hasPermission('system:broadcast:update') && EDITABLE_STATUSES.includes(record.status) ? [{
-          key: 'edit', label: '编辑', onClick: () => modal.openEdit(record),
-        }] : []),
+        ...(hasPermission('system:broadcast:send') && record.status !== 'sending' && record.status !== 'sent'
+          ? [
+              {
+                key: 'send',
+                label: '发送',
+                onClick: () => handleSend(record),
+              },
+            ]
+          : []),
+        ...(hasPermission('system:broadcast:update') && EDITABLE_STATUSES.includes(record.status)
+          ? [
+              {
+                key: 'edit',
+                label: '编辑',
+                onClick: () => modal.openEdit(record),
+              },
+            ]
+          : []),
         deleteAction({
           hidden: !hasPermission('system:broadcast:delete') || record.status === 'sending',
           title: `确定要删除群发活动「${record.title}」吗？`,
@@ -213,7 +246,11 @@ export default function BroadcastsPage() {
       <ListSearchToolbar
         page={page}
         filters={['keyword', 'status']}
-        create={<CreateButton permission="system:broadcast:create" onClick={modal.openCreate}>新建活动</CreateButton>}
+        create={
+          <CreateButton permission="system:broadcast:create" onClick={modal.openCreate}>
+            新建活动
+          </CreateButton>
+        }
         filterTitle="筛选条件"
       />
 
@@ -224,11 +261,20 @@ export default function BroadcastsPage() {
       />
 
       <EditFormModal modal={modal} width={640}>
-        <Form.Input field="title" label="标题" placeholder="通知标题(即推送/站内信标题)" maxLength={200}
-          rules={[{ required: true, message: '标题不能为空' }]} />
-        <Form.TextArea field="content" label="内容" rows={4} maxCount={2000}
+        <Form.Input
+          field="title"
+          label="标题"
+          placeholder="通知标题(即推送/站内信标题)"
+          maxLength={200}
+          rules={[{ required: true, message: '标题不能为空' }]}
+        />
+        <Form.TextArea
+          field="content"
+          label="内容"
+          rows={4}
+          maxCount={2000}
           rules={[{ required: true, message: '内容不能为空' }]}
-          extraText={(
+          extraText={
             <InsertShortLinkButton
               onInsert={(url) => {
                 const api = modal.formApi.current;
@@ -237,24 +283,37 @@ export default function BroadcastsPage() {
                 api.setValue('content', current ? `${current} ${url}` : url);
               }}
             />
-          )} />
+          }
+        />
         <Form.Input field="link" label="跳转链接" placeholder="可选,站内路由(/path)或外链" maxLength={500} />
-        <Form.CheckboxGroup field="channels" label="投递渠道" direction="horizontal" options={CHANNEL_OPTIONS}
-          rules={[{ required: true, message: '至少选择一个投递渠道' }]} />
-        <Form.Select field="audienceType" label="受众" style={{ width: '100%' }}
+        <Form.CheckboxGroup
+          field="channels"
+          label="投递渠道"
+          direction="horizontal"
+          options={CHANNEL_OPTIONS}
+          rules={[{ required: true, message: '至少选择一个投递渠道' }]}
+        />
+        <Form.Select
+          field="audienceType"
+          label="受众"
+          style={{ width: '100%' }}
           optionList={BROADCAST_AUDIENCE_TYPE_OPTIONS}
-          onChange={(v) => setAudienceType(v as BroadcastAudienceType)} />
+          onChange={(v) => setAudienceType(v as BroadcastAudienceType)}
+        />
         {needIds && (
           <Form.TagInput
             field="audienceIds"
             label="ID 名单"
             placeholder="输入数字 ID 后回车,可粘贴逗号分隔列表"
             separator=","
-            rules={[{
-              required: true,
-              validator: (_r, value: unknown[]) => Array.isArray(value) && value.length > 0 && value.every((v) => /^\d+$/.test(String(v))),
-              message: '至少一个纯数字 ID',
-            }]}
+            rules={[
+              {
+                required: true,
+                validator: (_r, value: unknown[]) =>
+                  Array.isArray(value) && value.length > 0 && value.every((v) => /^\d+$/.test(String(v))),
+                message: '至少一个纯数字 ID',
+              },
+            ]}
           />
         )}
         <Form.Input field="remark" label="备注" placeholder="可选" maxLength={500} />

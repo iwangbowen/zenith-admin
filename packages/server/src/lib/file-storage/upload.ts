@@ -47,10 +47,16 @@ export function mapObjectAclError(err: unknown): unknown {
   const name = String((err as { name?: unknown })?.name ?? '');
   const code = String((err as { code?: unknown })?.code ?? '');
   if (message.includes('Put public object acl is not allowed') || message.includes('BlockPublicAcls')) {
-    return new HTTPException(400, { message: 'Bucket 已开启「阻止公共访问」防护，禁止上传公共读/公共读写文件；请在云控制台关闭该防护，或将文件配置的读写权限改为「私有 / 继承 Bucket」' });
+    return new HTTPException(400, {
+      message:
+        'Bucket 已开启「阻止公共访问」防护，禁止上传公共读/公共读写文件；请在云控制台关闭该防护，或将文件配置的读写权限改为「私有 / 继承 Bucket」',
+    });
   }
   if (name === 'AccessControlListNotSupported' || code === 'AccessControlListNotSupported') {
-    return new HTTPException(400, { message: '目标桶已禁用 ACL（Object Ownership 为 Bucket owner enforced），无法按对象设置读写权限；请在桶设置中启用 ACL，或将文件配置的读写权限改为「继承 Bucket」' });
+    return new HTTPException(400, {
+      message:
+        '目标桶已禁用 ACL（Object Ownership 为 Bucket owner enforced），无法按对象设置读写权限；请在桶设置中启用 ACL，或将文件配置的读写权限改为「继承 Bucket」',
+    });
   }
   return err;
 }
@@ -87,49 +93,57 @@ async function doUploadObjectByConfig(config: FileStorageConfigRow, input: Uploa
   } else if (config.provider === 's3') {
     const client = createS3Client(config);
     const { PutObjectCommand } = loadS3();
-    await client.send(new PutObjectCommand({
-      Bucket: config.s3Bucket!,
-      Key: objectKey,
-      Body: stream,
-      ContentLength: size,
-      ...(mimeType ? { ContentType: mimeType } : {}),
-      ...(disposition ? { ContentDisposition: disposition } : {}),
-      ...(objectAcl ? { ACL: objectAcl } : {}),
-    }));
-  } else if (config.provider === 'cos') {
-    const cos = createCosClient(config);
-    // COS 对象级 ACL 不支持 public-read-write（service 层已钳制，此处类型收窄兜底）
-    const cosAcl = objectAcl === 'public-read-write' ? null : objectAcl;
-    await new Promise<void>((resolve, reject) => {
-      cos.putObject({
-        Bucket: config.cosBucket!,
-        Region: config.cosRegion!,
-        Key: objectKey,
-        Body: stream,
-        ContentLength: size,
-        ...(mimeType ? { ContentType: mimeType } : {}),
-        ...(disposition ? { ContentDisposition: disposition } : {}),
-        ...(cosAcl ? { ACL: cosAcl } : {}),
-      }, (err) => {
-        if (err) reject(new Error(String(err.message ?? err)));
-        else resolve();
-      });
-    });
-  } else if (config.provider === 'obs') {
-    const obs = createObsClient(config);
-    await new Promise<void>((resolve, reject) => {
-      obs.putObject({
-        Bucket: config.obsBucket!,
+    await client.send(
+      new PutObjectCommand({
+        Bucket: config.s3Bucket!,
         Key: objectKey,
         Body: stream,
         ContentLength: size,
         ...(mimeType ? { ContentType: mimeType } : {}),
         ...(disposition ? { ContentDisposition: disposition } : {}),
         ...(objectAcl ? { ACL: objectAcl } : {}),
-      }, (err) => {
-        if (err) reject(new Error(String((err as { message?: string }).message ?? JSON.stringify(err))));
-        else resolve();
-      });
+      }),
+    );
+  } else if (config.provider === 'cos') {
+    const cos = createCosClient(config);
+    // COS 对象级 ACL 不支持 public-read-write（service 层已钳制，此处类型收窄兜底）
+    const cosAcl = objectAcl === 'public-read-write' ? null : objectAcl;
+    await new Promise<void>((resolve, reject) => {
+      cos.putObject(
+        {
+          Bucket: config.cosBucket!,
+          Region: config.cosRegion!,
+          Key: objectKey,
+          Body: stream,
+          ContentLength: size,
+          ...(mimeType ? { ContentType: mimeType } : {}),
+          ...(disposition ? { ContentDisposition: disposition } : {}),
+          ...(cosAcl ? { ACL: cosAcl } : {}),
+        },
+        (err) => {
+          if (err) reject(new Error(String(err.message ?? err)));
+          else resolve();
+        },
+      );
+    });
+  } else if (config.provider === 'obs') {
+    const obs = createObsClient(config);
+    await new Promise<void>((resolve, reject) => {
+      obs.putObject(
+        {
+          Bucket: config.obsBucket!,
+          Key: objectKey,
+          Body: stream,
+          ContentLength: size,
+          ...(mimeType ? { ContentType: mimeType } : {}),
+          ...(disposition ? { ContentDisposition: disposition } : {}),
+          ...(objectAcl ? { ACL: objectAcl } : {}),
+        },
+        (err) => {
+          if (err) reject(new Error(String((err as { message?: string }).message ?? JSON.stringify(err))));
+          else resolve();
+        },
+      );
     });
   } else if (config.provider === 'kodo') {
     const { uploadToken, formUploader } = createKodoUploader(config);
@@ -155,12 +169,9 @@ async function doUploadObjectByConfig(config: FileStorageConfigRow, input: Uploa
   } else if (config.provider === 'azure') {
     const containerClient = createAzureBlobClient(config);
     const blockBlobClient = containerClient.getBlockBlobClient(objectKey);
-    await blockBlobClient.uploadStream(
-      stream,
-      4 * 1024 * 1024,
-      4,
-      { blobHTTPHeaders: { blobContentType: mimeType, blobContentDisposition: disposition } },
-    );
+    await blockBlobClient.uploadStream(stream, 4 * 1024 * 1024, 4, {
+      blobHTTPHeaders: { blobContentType: mimeType, blobContentDisposition: disposition },
+    });
   } else if (config.provider === 'sftp') {
     const remotePath = [config.sftpRootPath?.replace(/\/+$/, ''), ...objectKey.split('/')].filter(Boolean).join('/');
     await sftpOperation(config, async (client) => {
@@ -178,7 +189,13 @@ export async function uploadFileByConfig(config: FileStorageConfigRow, file: Fil
   const extension = path.extname(file.name).replace('.', '').toLowerCase() || undefined;
   const mimeType = file.type || undefined;
   const size = file.size;
-  await uploadObjectByConfig(config, { objectKey, stream: toNodeReadable(file.stream()), size, mimeType, originalName: file.name });
+  await uploadObjectByConfig(config, {
+    objectKey,
+    stream: toNodeReadable(file.stream()),
+    size,
+    mimeType,
+    originalName: file.name,
+  });
   const bucketName = extractBucketName(config);
   return { objectKey, size, mimeType, extension, bucketName };
 }

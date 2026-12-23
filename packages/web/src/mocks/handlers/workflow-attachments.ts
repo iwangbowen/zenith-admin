@@ -6,9 +6,17 @@ import { currentMockSession } from '../utils/auth';
 import { badRequest, notFound } from '../utils/handlers';
 import { mockDateTime } from '../utils/date';
 import { demoPdfResponse } from '../utils/pdf';
-import { canReadMockWorkflowAttachmentForSession, getMockWorkflowAttachment, mockWorkflowAttachmentLinks, mockWorkflowAttachmentUploads } from '../utils/workflow-attachments';
+import {
+  canReadMockWorkflowAttachmentForSession,
+  getMockWorkflowAttachment,
+  mockWorkflowAttachmentLinks,
+  mockWorkflowAttachmentUploads,
+} from '../utils/workflow-attachments';
 
-const fileResponse = (file: File) => new Response(file, { headers: { 'Content-Type': file.type || 'application/octet-stream', 'Cache-Control': 'private, no-store' } });
+const fileResponse = (file: File) =>
+  new Response(file, {
+    headers: { 'Content-Type': file.type || 'application/octet-stream', 'Cache-Control': 'private, no-store' },
+  });
 
 export const workflowAttachmentHandlers = [
   mock(workflowAttachmentContract.upload, ({ body, request, ok }) => {
@@ -18,13 +26,30 @@ export const workflowAttachmentHandlers = [
     const parsed = workflowAttachmentUploadBody.safeParse({ file, instanceId: body.get('instanceId') ?? undefined });
     if (!parsed.success) return badRequest('上传上下文无效', { status: 400 });
     const instanceId = parsed.data.instanceId;
-    if (instanceId !== undefined && !canReadMockWorkflowAttachmentForSession(session, { instanceId, fieldKeys: [] })) return notFound('流程不存在', { status: 404 });
-    const tenantId = instanceId === undefined ? session.viewingTenantId ?? session.user.tenantId ?? null : mockWorkflowInstances.find((instance) => instance.id === instanceId)?.tenantId ?? null;
+    if (instanceId !== undefined && !canReadMockWorkflowAttachmentForSession(session, { instanceId, fieldKeys: [] }))
+      return notFound('流程不存在', { status: 404 });
+    const tenantId =
+      instanceId === undefined
+        ? (session.viewingTenantId ?? session.user.tenantId ?? null)
+        : (mockWorkflowInstances.find((instance) => instance.id === instanceId)?.tenantId ?? null);
     const id = crypto.randomUUID();
     mockWorkflowAttachmentUploads.set(id, { file, userId: session.user.id, tenantId });
-    return ok({ id, originalName: file.name, size: file.size, mimeType: file.type || null, extension: file.name.split('.').pop() ?? null,
-      visibility: 'restricted', directUrl: null, storageConfigId: 1, storageName: 'Demo', provider: 'local', objectKey: id,
-      url: fillPath(workflowAttachmentContract.uploadContent.fullPath, { fileId: id }), createdAt: mockDateTime(), updatedAt: mockDateTime() });
+    return ok({
+      id,
+      originalName: file.name,
+      size: file.size,
+      mimeType: file.type || null,
+      extension: file.name.split('.').pop() ?? null,
+      visibility: 'restricted',
+      directUrl: null,
+      storageConfigId: 1,
+      storageName: 'Demo',
+      provider: 'local',
+      objectKey: id,
+      url: fillPath(workflowAttachmentContract.uploadContent.fullPath, { fileId: id }),
+      createdAt: mockDateTime(),
+      updatedAt: mockDateTime(),
+    });
   }),
   mock(workflowAttachmentContract.detail, ({ params, request, ok }) => {
     const { id, fileId, name, size, mimeType, url } = getMockWorkflowAttachment(request, params.id);
@@ -37,7 +62,12 @@ export const workflowAttachmentHandlers = [
   }),
   mock(workflowAttachmentContract.uploadContent, ({ params, request }) => {
     const upload = mockWorkflowAttachmentUploads.get(params.fileId);
-    if (!upload || upload.userId !== currentMockSession(request)?.user.id || mockWorkflowAttachmentLinks.some((row) => row.fileId === params.fileId)) return notFound('附件不存在', { status: 404 });
+    if (
+      !upload ||
+      upload.userId !== currentMockSession(request)?.user.id ||
+      mockWorkflowAttachmentLinks.some((row) => row.fileId === params.fileId)
+    )
+      return notFound('附件不存在', { status: 404 });
     return fileResponse(upload.file);
   }),
 ];

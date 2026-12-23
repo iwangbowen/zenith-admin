@@ -1,7 +1,13 @@
 #!/usr/bin/env node
 import { writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { SERVER_DOMAIN_NAMES, INTEGRATION_GROUPS, buildFileGraph, planDomainTests, workspaceRoot } from './test-graph.mjs';
+import {
+  SERVER_DOMAIN_NAMES,
+  INTEGRATION_GROUPS,
+  buildFileGraph,
+  planDomainTests,
+  workspaceRoot,
+} from './test-graph.mjs';
 import { runTestPlan } from './test-runner.mjs';
 
 const args = process.argv.slice(2);

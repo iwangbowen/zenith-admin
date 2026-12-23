@@ -83,12 +83,7 @@ function ActionMenuButton({
   if (actions.length === 0) return null;
 
   return (
-    <Dropdown
-      trigger="click"
-      position="bottomRight"
-      clickToHide
-      render={renderActionMenu(actions)}
-    >
+    <Dropdown trigger="click" position="bottomRight" clickToHide render={renderActionMenu(actions)}>
       <Button
         theme="borderless"
         size="small"
@@ -148,9 +143,7 @@ export function ResponsiveTableActions({
   const inlineActions = inlineKeySet
     ? filteredActions.filter((action) => inlineKeySet.has(action.key))
     : filteredActions;
-  const menuActions = inlineKeySet
-    ? filteredActions.filter((action) => !inlineKeySet.has(action.key))
-    : [];
+  const menuActions = inlineKeySet ? filteredActions.filter((action) => !inlineKeySet.has(action.key)) : [];
 
   return (
     <Space className="responsive-table-actions" spacing={4}>

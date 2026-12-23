@@ -40,16 +40,11 @@ export interface MemberReferenceQuery {
   memberKeyword?: string;
 }
 
-export function memberReferenceCondition(
-  memberIdColumn: PgColumn,
-  query: MemberReferenceQuery,
-): SQL | undefined {
+export function memberReferenceCondition(memberIdColumn: PgColumn, query: MemberReferenceQuery): SQL | undefined {
   if (query.memberId) return eq(memberIdColumn, query.memberId);
   if (!query.memberKeyword) return undefined;
 
-  const numericMemberId = /^\d+$/.test(query.memberKeyword)
-    ? parseInt(query.memberKeyword, 10)
-    : null;
+  const numericMemberId = /^\d+$/.test(query.memberKeyword) ? parseInt(query.memberKeyword, 10) : null;
   if (numericMemberId) return eq(memberIdColumn, numericMemberId);
 
   return inArray(

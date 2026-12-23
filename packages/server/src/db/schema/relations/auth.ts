@@ -1,7 +1,15 @@
 import { relations } from 'drizzle-orm';
 import { tenants, users } from '../core';
 import { managedFiles } from '../files';
-import { loginRiskEvents, passwordResetTokens, userApiTokens, userSignatures, userMfaFactors, userOauthAccounts, userTrustedDevices } from '../auth';
+import {
+  loginRiskEvents,
+  passwordResetTokens,
+  userApiTokens,
+  userSignatures,
+  userMfaFactors,
+  userOauthAccounts,
+  userTrustedDevices,
+} from '../auth';
 
 export const userOauthAccountsRelations = relations(userOauthAccounts, ({ one }) => ({
   user: one(users, { fields: [userOauthAccounts.userId], references: [users.id] }),

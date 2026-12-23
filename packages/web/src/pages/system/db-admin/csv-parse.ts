@@ -30,12 +30,14 @@ export function planImportExecution(rowCount: number, duplicateMode: ImportDupli
 
 /** 只有当前载荷的预检完整通过（无错误、未截断、总数一致）才允许严格提交 */
 export function isImportPreviewPassed(preview: ImportPreviewResult | null, rowCount: number): boolean {
-  return preview !== null
-    && rowCount > 0
-    && preview.total === rowCount
-    && preview.valid === preview.total
-    && preview.errors.length === 0
-    && !preview.truncated;
+  return (
+    preview !== null &&
+    rowCount > 0 &&
+    preview.total === rowCount &&
+    preview.valid === preview.total &&
+    preview.errors.length === 0 &&
+    !preview.truncated
+  );
 }
 
 /** 服务端预检会把重复键冲突也列为错误；skip 策略下仅这类错误可在异步任务中被跳过 */
@@ -234,9 +236,18 @@ function parseJsonLossless(text: string): unknown {
     if (ch === '[') return parseArray();
     if (ch === '"') return parseString();
     if (ch === '-' || (ch >= '0' && ch <= '9')) return parseNumber();
-    if (text.startsWith('true', index)) { index += 4; return true; }
-    if (text.startsWith('false', index)) { index += 5; return false; }
-    if (text.startsWith('null', index)) { index += 4; return null; }
+    if (text.startsWith('true', index)) {
+      index += 4;
+      return true;
+    }
+    if (text.startsWith('false', index)) {
+      index += 5;
+      return false;
+    }
+    if (text.startsWith('null', index)) {
+      index += 4;
+      return null;
+    }
     return fail(`无法识别的字符「${ch}」`);
   };
 
@@ -268,21 +279,19 @@ export function parseJsonRows(text: string): { headers: string[]; rows: Array<Re
   if (Array.isArray(parsed)) {
     arr = parsed;
   } else if (
-    parsed !== null
-    && typeof parsed === 'object'
-    && !(parsed instanceof RawJsonNumber)
-    && Array.isArray((parsed as { list?: unknown }).list)
+    parsed !== null &&
+    typeof parsed === 'object' &&
+    !(parsed instanceof RawJsonNumber) &&
+    Array.isArray((parsed as { list?: unknown }).list)
   ) {
     arr = (parsed as { list: unknown[] }).list;
   } else {
     throw new Error('JSON 必须是对象数组，或 { list: [...] } 结构');
   }
-  const rows = arr.filter((item): item is Record<string, unknown> => (
-    Boolean(item)
-    && typeof item === 'object'
-    && !Array.isArray(item)
-    && !(item instanceof RawJsonNumber)
-  ));
+  const rows = arr.filter(
+    (item): item is Record<string, unknown> =>
+      Boolean(item) && typeof item === 'object' && !Array.isArray(item) && !(item instanceof RawJsonNumber),
+  );
   const headerSet = new Set<string>();
   for (const row of rows) {
     for (const key of Object.keys(row)) headerSet.add(key);

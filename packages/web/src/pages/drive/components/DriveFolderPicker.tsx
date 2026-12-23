@@ -34,7 +34,17 @@ const ROOT_KEY = 'root';
 const NO_DISABLED_IDS: readonly number[] = [];
 
 /** 目标目录选择：空间下拉 + 懒加载的文件夹树（只加载文件夹） */
-export function DriveFolderPicker({ visible, title, okText = '确定', defaultSpaceId, disabledNodeIds = NO_DISABLED_IDS, loading, writableOnly = true, onCancel, onOk }: DriveFolderPickerProps) {
+export function DriveFolderPicker({
+  visible,
+  title,
+  okText = '确定',
+  defaultSpaceId,
+  disabledNodeIds = NO_DISABLED_IDS,
+  loading,
+  writableOnly = true,
+  onCancel,
+  onOk,
+}: DriveFolderPickerProps) {
   const spacesQuery = useMyDriveSpaces();
   const spaces = useMemo(
     () => (spacesQuery.data ?? []).filter((s) => !writableOnly || roleAtLeast(s.myRole, 'editor')),
@@ -58,21 +68,30 @@ export function DriveFolderPicker({ visible, title, okText = '确定', defaultSp
 
   const space: DriveSpace | undefined = spaces.find((s) => s.id === spaceId);
 
-  const loadChildren = useCallback(async (parentId: number | null): Promise<TreeNodeData[]> => {
-    if (!spaceId) return [];
-    const disabled = disabledNodeIdsRef.current;
-    const res = await api(driveNodeContract.list, {
-      query: { spaceId: parentId ? undefined : spaceId, parentId: parentId ?? undefined, type: 'folder', pageSize: 200, sortBy: 'name' },
-    });
-    return res.list.map((n) => ({
-      key: String(n.id),
-      label: n.name,
-      value: n.id,
-      icon: <Folder size={14} style={{ marginRight: 6, color: 'var(--semi-color-warning)' }} />,
-      disabled: disabled.includes(n.id) || n.ancestorIds.some((id) => disabled.includes(id)),
-      isLeaf: false,
-    }));
-  }, [spaceId]);
+  const loadChildren = useCallback(
+    async (parentId: number | null): Promise<TreeNodeData[]> => {
+      if (!spaceId) return [];
+      const disabled = disabledNodeIdsRef.current;
+      const res = await api(driveNodeContract.list, {
+        query: {
+          spaceId: parentId ? undefined : spaceId,
+          parentId: parentId ?? undefined,
+          type: 'folder',
+          pageSize: 200,
+          sortBy: 'name',
+        },
+      });
+      return res.list.map((n) => ({
+        key: String(n.id),
+        label: n.name,
+        value: n.id,
+        icon: <Folder size={14} style={{ marginRight: 6, color: 'var(--semi-color-warning)' }} />,
+        disabled: disabled.includes(n.id) || n.ancestorIds.some((id) => disabled.includes(id)),
+        isLeaf: false,
+      }));
+    },
+    [spaceId],
+  );
 
   useEffect(() => {
     if (!visible || !spaceId) {
@@ -81,20 +100,26 @@ export function DriveFolderPicker({ visible, title, okText = '确定', defaultSp
     }
     let cancelled = false;
     setTreeData([]);
-    loadChildren(null).then((children) => {
-      if (cancelled) return;
-      // 数据到达后再展开根节点：Tree 的 defaultExpandedKeys 只在挂载时生效，此时数据尚未加载
-      setExpandedKeys([ROOT_KEY]);
-      setTreeData([{
-        key: ROOT_KEY,
-        label: space?.name ?? '根目录',
-        value: 0,
-        icon: <HardDrive size={14} style={{ marginRight: 6, color: 'var(--semi-color-primary)' }} />,
-        children,
-        isLeaf: false,
-      }]);
-    }).catch(() => undefined);
-    return () => { cancelled = true; };
+    loadChildren(null)
+      .then((children) => {
+        if (cancelled) return;
+        // 数据到达后再展开根节点：Tree 的 defaultExpandedKeys 只在挂载时生效，此时数据尚未加载
+        setExpandedKeys([ROOT_KEY]);
+        setTreeData([
+          {
+            key: ROOT_KEY,
+            label: space?.name ?? '根目录',
+            value: 0,
+            icon: <HardDrive size={14} style={{ marginRight: 6, color: 'var(--semi-color-primary)' }} />,
+            children,
+            isLeaf: false,
+          },
+        ]);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
   }, [visible, spaceId, loadChildren, space?.name]);
 
   const onLoad = async (node?: TreeNodeData) => {
@@ -110,13 +135,38 @@ export function DriveFolderPicker({ visible, title, okText = '确定', defaultSp
   };
 
   return (
-    <AppModal visible={visible} title={title} okText={okText} onCancel={onCancel} onOk={handleOk} width={520}
-      okButtonProps={{ disabled: !spaceId, loading }} closeOnEsc>
+    <AppModal
+      visible={visible}
+      title={title}
+      okText={okText}
+      onCancel={onCancel}
+      onOk={handleOk}
+      width={520}
+      okButtonProps={{ disabled: !spaceId, loading }}
+      closeOnEsc
+    >
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <Select style={{ width: '100%' }} value={spaceId} placeholder="选择目标空间" loading={spacesQuery.isPending}
-          onChange={(v) => { setSpaceId(v as number); setSelectedKey(ROOT_KEY); setLabelPath(''); }}
-          optionList={spaces.map((s) => ({ value: s.id, label: `${s.name}（${DRIVE_SPACE_TYPE_LABELS[s.type]}）` }))} />
-        <div style={{ border: '1px solid var(--semi-color-border)', borderRadius: 'var(--semi-border-radius-medium)', maxHeight: 320, overflow: 'auto', minHeight: 160 }}>
+        <Select
+          style={{ width: '100%' }}
+          value={spaceId}
+          placeholder="选择目标空间"
+          loading={spacesQuery.isPending}
+          onChange={(v) => {
+            setSpaceId(v as number);
+            setSelectedKey(ROOT_KEY);
+            setLabelPath('');
+          }}
+          optionList={spaces.map((s) => ({ value: s.id, label: `${s.name}（${DRIVE_SPACE_TYPE_LABELS[s.type]}）` }))}
+        />
+        <div
+          style={{
+            border: '1px solid var(--semi-color-border)',
+            borderRadius: 'var(--semi-border-radius-medium)',
+            maxHeight: 320,
+            overflow: 'auto',
+            minHeight: 160,
+          }}
+        >
           <Tree
             treeData={treeData}
             loadData={onLoad}
@@ -131,7 +181,8 @@ export function DriveFolderPicker({ visible, title, okText = '确定', defaultSp
           />
         </div>
         <Typography.Text type="tertiary" size="small">
-          目标：{space?.name ?? EMPTY_PLACEHOLDER}{selectedKey !== ROOT_KEY && labelPath ? ` / ${labelPath}` : ' / 根目录'}
+          目标：{space?.name ?? EMPTY_PLACEHOLDER}
+          {selectedKey !== ROOT_KEY && labelPath ? ` / ${labelPath}` : ' / 根目录'}
         </Typography.Text>
       </div>
     </AppModal>

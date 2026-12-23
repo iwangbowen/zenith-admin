@@ -35,7 +35,11 @@ async function handle({ payload, attempt, job }: WorkflowJobContext): Promise<Wo
     throw new WorkflowJobPermanentError('webhook_delivery: payload.subscriptionId / event 缺失');
   }
 
-  const [sub] = await db.select().from(workflowEventSubscriptions).where(eq(workflowEventSubscriptions.id, subscriptionId)).limit(1);
+  const [sub] = await db
+    .select()
+    .from(workflowEventSubscriptions)
+    .where(eq(workflowEventSubscriptions.id, subscriptionId))
+    .limit(1);
   if (!sub || !sub.enabled) throw new WorkflowJobSkip('订阅已被删除或禁用');
 
   const bodyStr = JSON.stringify(event);
@@ -50,7 +54,8 @@ async function handle({ payload, attempt, job }: WorkflowJobContext): Promise<Wo
   };
   if (sub.signMode === 'hmacSha256') {
     try {
-      headers['X-Zenith-Signature'] = `t=${timestamp},v1=${signHmac(requireSubscriptionSigningSecret(sub.secretEncrypted), timestamp, bodyStr)}`;
+      headers['X-Zenith-Signature'] =
+        `t=${timestamp},v1=${signHmac(requireSubscriptionSigningSecret(sub.secretEncrypted), timestamp, bodyStr)}`;
     } catch (error) {
       throw new WorkflowJobPermanentError(error instanceof Error ? error.message : 'HMAC 签名密钥不可用');
     }
@@ -61,11 +66,20 @@ async function handle({ payload, attempt, job }: WorkflowJobContext): Promise<Wo
     // 经连接器投递：统一鉴权/超时/重试/熔断（HMAC 签名仍由本节点附加在请求头，body 透传保证签名一致）
     const connector = await getConnectorRowById(sub.connectorId);
     if (!connector) throw new WorkflowJobError(`投递连接器 #${sub.connectorId} 不存在`, { detail, permanent: true });
-    if (!isWorkflowSubscriptionConnector(connector.type)) throw new WorkflowJobError('事件订阅仅支持 HTTP 或 Webhook 连接器', { detail, permanent: true });
+    if (!isWorkflowSubscriptionConnector(connector.type))
+      throw new WorkflowJobError('事件订阅仅支持 HTTP 或 Webhook 连接器', { detail, permanent: true });
     detail.requestUrl = `[connector:${connector.code}] ${sub.url ?? ''}`.trim();
-    const r = await invokeConnector(connector, { path: sub.url || undefined, method: 'POST', headers, body: bodyStr, source: 'webhook' });
+    const r = await invokeConnector(connector, {
+      path: sub.url || undefined,
+      method: 'POST',
+      headers,
+      body: bodyStr,
+      source: 'webhook',
+    });
     if (r.ok) return { ...detail, responseStatus: r.status, responseBody: r.responseSnippet };
-    throw new WorkflowJobError(r.error ?? '连接器调用失败', { detail: { ...detail, responseStatus: r.status, responseBody: r.responseSnippet } });
+    throw new WorkflowJobError(r.error ?? '连接器调用失败', {
+      detail: { ...detail, responseStatus: r.status, responseBody: r.responseSnippet },
+    });
   }
   try {
     const resp = await workflowHttpPost(sub.url, bodyStr, { headers, timeout: TIMEOUT_MS });
@@ -73,7 +87,9 @@ async function handle({ payload, attempt, job }: WorkflowJobContext): Promise<Wo
     if (resp.ok) {
       return { ...detail, responseStatus: resp.status, responseBody: respText.slice(0, 4096) };
     }
-    throw new WorkflowJobError(`HTTP ${resp.status}`, { detail: { ...detail, responseStatus: resp.status, responseBody: respText.slice(0, 4096) } });
+    throw new WorkflowJobError(`HTTP ${resp.status}`, {
+      detail: { ...detail, responseStatus: resp.status, responseBody: respText.slice(0, 4096) },
+    });
   } catch (err) {
     if (err instanceof WorkflowJobError) throw err;
     const msg = err instanceof Error ? err.message : String(err);

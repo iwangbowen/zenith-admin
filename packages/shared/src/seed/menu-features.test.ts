@@ -4,7 +4,10 @@ import { CORE_MENU_ROOTS } from '../licensing/feature-catalog';
 import { collectMenuSubtreeIds, SEED_MENUS } from './menus';
 
 describe('真实菜单的功能归类', () => {
-  it.each([['growth', 17000], ['iot', 18000]] as const)('%s 的全部页面与按钮继承功能授权', (feature, rootId) => {
+  it.each([
+    ['growth', 17000],
+    ['iot', 18000],
+  ] as const)('%s 的全部页面与按钮继承功能授权', (feature, rootId) => {
     const subtree = new Set(collectMenuSubtreeIds(rootId));
     const menus = SEED_MENUS.filter((menu) => subtree.has(menu.id));
     expect(menus.every((menu) => menu.type === 'directory' || menu.type === 'menu')).toBe(true);

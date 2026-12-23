@@ -36,7 +36,9 @@ describe('business form registry', () => {
     expect(hasBusinessFormComponent('biz/demo/DemoBusinessForm')).toBe(true);
     expect(hasBusinessFormComponent('biz/leave/LeaveApprovalView')).toBe(true);
     expect(hasBusinessFormComponent('cms/ContentApprovalView')).toBe(true);
-    expect(lazyBusinessFormComponent('biz/leave/LeaveApprovalView')).toBe(lazyBusinessFormComponent('/biz/leave/LeaveApprovalView.tsx'));
+    expect(lazyBusinessFormComponent('biz/leave/LeaveApprovalView')).toBe(
+      lazyBusinessFormComponent('/biz/leave/LeaveApprovalView.tsx'),
+    );
   });
 
   it('does not contain admin route pages, so the approval entry never bundles them', () => {

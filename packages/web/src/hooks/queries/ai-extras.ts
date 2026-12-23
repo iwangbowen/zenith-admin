@@ -120,9 +120,13 @@ export function useAiKbDocuments(kbId: number | null) {
 
 /** 文档分块内容（回看原文） */
 export function useAiKbChunks(kbId: number | null, docId: number | null) {
-  return useApiQuery(aiKnowledgeBaseContract.chunks, { params: { id: kbId ?? 0, docId: docId ?? 0 } }, {
-    enabled: kbId !== null && docId !== null,
-  });
+  return useApiQuery(
+    aiKnowledgeBaseContract.chunks,
+    { params: { id: kbId ?? 0, docId: docId ?? 0 } },
+    {
+      enabled: kbId !== null && docId !== null,
+    },
+  );
 }
 
 /** 文档增删改变知识库的文档数 / 分块数，列表与选择器一并失效 */
@@ -189,11 +193,16 @@ export function cancelGeneration(genId: string) {
 /* ─── 提示词模板版本 ─────────────────────────────────────────────────────── */
 
 export const aiPromptVersionKeys = {
-  list: (templateId: number | null) => contractKey(aiPromptTemplateContract.versions, { params: { id: templateId ?? 0 } }),
+  list: (templateId: number | null) =>
+    contractKey(aiPromptTemplateContract.versions, { params: { id: templateId ?? 0 } }),
 };
 
 export function useAiPromptVersions(templateId: number | null) {
-  return useApiQuery(aiPromptTemplateContract.versions, { params: { id: templateId ?? 0 } }, { enabled: templateId !== null });
+  return useApiQuery(
+    aiPromptTemplateContract.versions,
+    { params: { id: templateId ?? 0 } },
+    { enabled: templateId !== null },
+  );
 }
 
 /** 恢复历史版本会改写模板内容并新增一条留档：版本列表与模板本身都要刷新 */

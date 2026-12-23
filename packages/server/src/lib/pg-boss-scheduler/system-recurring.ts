@@ -13,20 +13,42 @@ import { createLedgerRunReporter } from './ledger-runs';
 import logger from '../logger';
 import { bindCronWorker, CRON_SCHEDULE_TZ } from './cron';
 import {
-  CRON_JOBS_QUEUE, SYSTEM_RECURRING_QUEUE, cancelQueuedJobs, ensureScheduledWorker,
-  provisionScheduledQueue, reconcileSchedulerQueues, scheduledQueueWorkerIds, scheduledSendOptions, SCHEDULED_QUEUE_POLICY,
+  CRON_JOBS_QUEUE,
+  SYSTEM_RECURRING_QUEUE,
+  cancelQueuedJobs,
+  ensureScheduledWorker,
+  provisionScheduledQueue,
+  reconcileSchedulerQueues,
+  scheduledQueueWorkerIds,
+  scheduledSendOptions,
+  SCHEDULED_QUEUE_POLICY,
 } from './queues';
 import { shouldRunSchedulerReconcile } from './reconcile-gate';
 import {
-  assertExecutesJobs, getBoss, ledgerWorkers, normalizeSystemTaskPolicy, schedulerExecutesJobs,
-  schedulerNodeHostname, schedulerNodeId, schedulerNodePid, systemQueueWorkers,
-  systemRecurringJobHandlers, systemRecurringJobs,
-  type SystemQueueWorkerInfo, type SystemQueueWorkerRegistration, type SystemRecurringJobInfo,
-  type SystemRecurringJobRegistration, type SystemSchedulerTaskPolicy,
+  assertExecutesJobs,
+  getBoss,
+  ledgerWorkers,
+  normalizeSystemTaskPolicy,
+  schedulerExecutesJobs,
+  schedulerNodeHostname,
+  schedulerNodeId,
+  schedulerNodePid,
+  systemQueueWorkers,
+  systemRecurringJobHandlers,
+  systemRecurringJobs,
+  type SystemQueueWorkerInfo,
+  type SystemQueueWorkerRegistration,
+  type SystemRecurringJobInfo,
+  type SystemRecurringJobRegistration,
+  type SystemSchedulerTaskPolicy,
 } from './state';
 import {
-  executeSystemTask, getRuntimeSystemTaskPolicy,
-  heartbeatSystemSchedulerNode, loadSystemRecurringPolicies, updateQueueWorkerInfoPolicy, updateRecurringJobInfoPolicy,
+  executeSystemTask,
+  getRuntimeSystemTaskPolicy,
+  heartbeatSystemSchedulerNode,
+  loadSystemRecurringPolicies,
+  updateQueueWorkerInfoPolicy,
+  updateRecurringJobInfoPolicy,
 } from './system-tasks';
 
 interface SystemRecurringJobPayload {
@@ -70,7 +92,9 @@ async function scheduleSystemRecurringJob(taskName: string, cronExpression: stri
 }
 
 async function unscheduleSystemRecurringJob(taskName: string): Promise<void> {
-  await getBoss().unschedule(SYSTEM_RECURRING_QUEUE, taskName).catch(() => undefined);
+  await getBoss()
+    .unschedule(SYSTEM_RECURRING_QUEUE, taskName)
+    .catch(() => undefined);
   await cancelQueuedJobs(SYSTEM_RECURRING_QUEUE, taskName).catch(() => undefined);
 }
 
@@ -98,7 +122,11 @@ export function registerSystemRecurringJob(registration: SystemRecurringJobRegis
   declareRecurringJob(registration, policy, formatDateTime(new Date()));
 }
 
-function declareRecurringJob(registration: SystemRecurringJobRegistration, policy: SystemSchedulerTaskPolicy, now: string) {
+function declareRecurringJob(
+  registration: SystemRecurringJobRegistration,
+  policy: SystemSchedulerTaskPolicy,
+  now: string,
+) {
   const info: SystemRecurringJobInfo = {
     name: registration.name,
     title: registration.title,
@@ -144,7 +172,9 @@ async function refreshCatalogPolicies(provision = false) {
 
 async function applyRecurringSchedules() {
   const boss = getBoss();
-  const schedules = new Map((await boss.getSchedules(SYSTEM_RECURRING_QUEUE)).map((schedule) => [schedule.key, schedule]));
+  const schedules = new Map(
+    (await boss.getSchedules(SYSTEM_RECURRING_QUEUE)).map((schedule) => [schedule.key, schedule]),
+  );
   for (const job of systemRecurringJobs.values()) {
     const existing = schedules.get(job.name);
     if (!job.enabled) {
@@ -152,8 +182,13 @@ async function applyRecurringSchedules() {
       continue;
     }
     const { cron, data, options } = recurringSchedule(job.name, job.cronExpression);
-    if (existing?.cron === cron && existing.timezone === options.tz
-      && isDeepStrictEqual(existing.data, data) && isDeepStrictEqual(existing.options, options)) continue;
+    if (
+      existing?.cron === cron &&
+      existing.timezone === options.tz &&
+      isDeepStrictEqual(existing.data, data) &&
+      isDeepStrictEqual(existing.options, options)
+    )
+      continue;
     await boss.schedule(SYSTEM_RECURRING_QUEUE, cron, data, options);
   }
 }
@@ -180,7 +215,9 @@ export async function prepareSchedulerCatalog(): Promise<void> {
   const actual = new Map((await getBoss().getQueues()).map((queue) => [queue.name, queue]));
   const scheduled = [CRON_JOBS_QUEUE, SYSTEM_RECURRING_QUEUE] as const;
   const missing = [...scheduled, ...queueOptions.keys()].filter((name) => !actual.has(name));
-  const mismatched = scheduled.filter((name) => actual.has(name) && actual.get(name)?.policy !== SCHEDULED_QUEUE_POLICY);
+  const mismatched = scheduled.filter(
+    (name) => actual.has(name) && actual.get(name)?.policy !== SCHEDULED_QUEUE_POLICY,
+  );
   if (missing.length || mismatched.length) {
     throw new Error(`调度队列尚未完成迁移：${[...missing, ...mismatched].join(', ')}`);
   }
@@ -199,12 +236,15 @@ export async function bindSchedulerWorkers(): Promise<void> {
 }
 
 export async function reconcileSystemSchedules(): Promise<void> {
-  if (!await shouldRunSchedulerReconcile('系统周期任务调度')) return;
+  if (!(await shouldRunSchedulerReconcile('系统周期任务调度'))) return;
   await refreshCatalogPolicies();
   await applyRecurringSchedules();
 }
 
-export async function runSystemRecurringJobNow(name: string, triggeredBy?: number | null): Promise<{ message: string; runId: number | null; jobId: string | null }> {
+export async function runSystemRecurringJobNow(
+  name: string,
+  triggeredBy?: number | null,
+): Promise<{ message: string; runId: number | null; jobId: string | null }> {
   const b = getBoss();
   const info = systemRecurringJobs.get(name);
   if (!info || !systemRecurringJobHandlers.has(name)) throw new Error('系统周期任务不存在或尚未注册');
@@ -212,7 +252,10 @@ export async function runSystemRecurringJobNow(name: string, triggeredBy?: numbe
   const policy = await getRuntimeSystemTaskPolicy(info);
   if (!policy.enabled) throw new Error('该系统周期任务已停用');
   if (policy.manualSingleton) {
-    const running = await db.$count(systemSchedulerRuns, and(eq(systemSchedulerRuns.taskName, name), eq(systemSchedulerRuns.status, 'running')));
+    const running = await db.$count(
+      systemSchedulerRuns,
+      and(eq(systemSchedulerRuns.taskName, name), eq(systemSchedulerRuns.status, 'running')),
+    );
     if (running > 0) throw new Error('该系统周期任务已有运行中的实例，请稍后再试');
   }
   const workerId = scheduledQueueWorkerIds.get(SYSTEM_RECURRING_QUEUE);
@@ -222,27 +265,34 @@ export async function runSystemRecurringJobNow(name: string, triggeredBy?: numbe
     return { message: '该任务已有一次待执行的作业，本次手动触发已与其合并', runId: null, jobId: queued[0].id };
   }
 
-  const [run] = await db.insert(systemSchedulerRuns).values({
-    taskName: info.name,
-    taskTitle: info.title,
-    taskType: info.taskType,
-    module: info.module,
-    triggerType: 'manual',
-    status: 'running',
-    startedAt: new Date(),
-    resultMessage: '手动执行已投递，等待后台 worker 处理',
-    nodeId: schedulerNodeId,
-    nodeHostname: schedulerNodeHostname,
-    nodePid: schedulerNodePid,
-    triggeredBy: triggeredBy ?? null,
-  }).returning({ id: systemSchedulerRuns.id });
+  const [run] = await db
+    .insert(systemSchedulerRuns)
+    .values({
+      taskName: info.name,
+      taskTitle: info.title,
+      taskType: info.taskType,
+      module: info.module,
+      triggerType: 'manual',
+      status: 'running',
+      startedAt: new Date(),
+      resultMessage: '手动执行已投递，等待后台 worker 处理',
+      nodeId: schedulerNodeId,
+      nodeHostname: schedulerNodeHostname,
+      nodePid: schedulerNodePid,
+      triggeredBy: triggeredBy ?? null,
+    })
+    .returning({ id: systemSchedulerRuns.id });
 
-  const jobId = await b.send(SYSTEM_RECURRING_QUEUE, {
-    taskName: name,
-    trigger: 'manual',
-    runId: run.id,
-    triggeredBy: triggeredBy ?? null,
-  } satisfies SystemRecurringJobPayload, systemRecurringSendOptions(name));
+  const jobId = await b.send(
+    SYSTEM_RECURRING_QUEUE,
+    {
+      taskName: name,
+      trigger: 'manual',
+      runId: run.id,
+      triggeredBy: triggeredBy ?? null,
+    } satisfies SystemRecurringJobPayload,
+    systemRecurringSendOptions(name),
+  );
 
   if (!jobId) {
     // 与上面的排队检查之间恰好有计划作业入队：本次触发合并到它
@@ -300,37 +350,56 @@ export function registerSystemQueueWorker<T extends object>(registration: System
   queueOptions.set(info.name, registration.queueOptions);
   queueBindings.set(info.name, async () => {
     if (!schedulerExecutesJobs() && !registration.forceLocal) return;
-    await getBoss().work<T>(info.name, registration.localConcurrency ? { localConcurrency: registration.localConcurrency } : {}, async (jobs) => {
-      for (const job of jobs) {
-        if (registration.lightweight) await registration.handler(job.data);
-        else await executeSystemTask(info, 'queue', () => registration.handler(job.data), { jobId: job.id });
-      }
-    });
+    await getBoss().work<T>(
+      info.name,
+      registration.localConcurrency ? { localConcurrency: registration.localConcurrency } : {},
+      async (jobs) => {
+        for (const job of jobs) {
+          if (registration.lightweight) await registration.handler(job.data);
+          else await executeSystemTask(info, 'queue', () => registration.handler(job.data), { jobId: job.id });
+        }
+      },
+    );
   });
 }
 
 /** Bind the wake-up queue and start ledger polling only after all registrations are validated. */
 export function registerSystemLedgerWorker<T>(
-  registration: Omit<SystemQueueWorkerRegistration<object>, 'handler' | 'forceLocal' | 'queueOptions'> & LedgerWorkerRegistration<T>
-    & { summarizeSuccessfulRuns?: boolean },
+  registration: Omit<SystemQueueWorkerRegistration<object>, 'handler' | 'forceLocal' | 'queueOptions'> &
+    LedgerWorkerRegistration<T> & { summarizeSuccessfulRuns?: boolean },
 ): void {
   registerSystemQueueWorker({
     ...registration,
     lightweight: true,
-    handler: async () => { ledgerWorkers.get(registration.name)?.wake(); },
+    handler: async () => {
+      ledgerWorkers.get(registration.name)?.wake();
+    },
     queueOptions: { policy: 'short', retryLimit: 0, retentionSeconds: 60 },
   });
   ledgerBindings.set(registration.name, () => {
     if (!schedulerExecutesJobs()) return;
     const task = () => systemQueueWorkers.get(registration.name)!;
-    const reporter = registration.summarizeSuccessfulRuns ? createLedgerRunReporter(
-      ({ batches, ...measured }) => executeSystemTask(task(), 'queue', async () => `已处理 ${batches} 批，最长耗时 ${measured.durationMs} ms`, { measured }),
-      (measured, error) => executeSystemTask(task(), 'queue', async () => { throw error; }, { measured }),
-      error => logger.warn('[scheduler] ledger run summary write failed', { name: registration.name, error }),
-    ) : undefined;
+    const reporter = registration.summarizeSuccessfulRuns
+      ? createLedgerRunReporter(
+          ({ batches, ...measured }) =>
+            executeSystemTask(task(), 'queue', async () => `已处理 ${batches} 批，最长耗时 ${measured.durationMs} ms`, {
+              measured,
+            }),
+          (measured, error) =>
+            executeSystemTask(
+              task(),
+              'queue',
+              async () => {
+                throw error;
+              },
+              { measured },
+            ),
+          (error) => logger.warn('[scheduler] ledger run summary write failed', { name: registration.name, error }),
+        )
+      : undefined;
     const worker = createLedgerWorker({
       ...registration,
-      execute: item => {
+      execute: (item) => {
         const run = () => registration.execute(item);
         return reporter ? reporter.execute(run) : executeSystemTask(task(), 'queue', run);
       },
@@ -351,8 +420,9 @@ export async function purgeOrphanSystemTasks(): Promise<void> {
   // 一个任务都没注册说明注册流程异常中断，此时对账会误删全部配置
   if (known.length === 0) return;
   // 对账围栏：混版本/异注册表/非 leader 时跳过破坏性删除（见 reconcile-gate.ts）
-  if (!await shouldRunSchedulerReconcile('系统任务对账')) return;
-  const orphans = await db.delete(systemSchedulerTaskConfigs)
+  if (!(await shouldRunSchedulerReconcile('系统任务对账'))) return;
+  const orphans = await db
+    .delete(systemSchedulerTaskConfigs)
     .where(notInArray(systemSchedulerTaskConfigs.taskName, known))
     .returning({ taskName: systemSchedulerTaskConfigs.taskName });
   if (orphans.length > 0) {
@@ -361,8 +431,8 @@ export async function purgeOrphanSystemTasks(): Promise<void> {
     }
     await db.delete(systemSchedulerRuns).where(notInArray(systemSchedulerRuns.taskName, known));
     logger.warn(
-      `[system-scheduler] 已清理 ${orphans.length} 个代码中已移除的系统任务：`
-      + orphans.map((task) => task.taskName).join('、'),
+      `[system-scheduler] 已清理 ${orphans.length} 个代码中已移除的系统任务：` +
+        orphans.map((task) => task.taskName).join('、'),
     );
   }
   await reconcileSchedulerQueues().catch((err) => logger.warn('pg-boss: 队列对账失败', err));

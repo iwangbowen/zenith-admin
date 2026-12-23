@@ -68,10 +68,14 @@ function persist(status: 'accepted' | 'rejected'): void {
       updatedAt: formatDateTimeForApi(new Date()),
     };
     localStorage.setItem(MEMBER_ANALYTICS_CONSENT_KEY, JSON.stringify(record));
-  } catch { /* storage 不可用（隐私模式等），静默忽略 */ }
+  } catch {
+    /* storage 不可用（隐私模式等），静默忽略 */
+  }
   emitChange();
   // 同意状态变化立即重放采集配置（含会话回放启停），不等 60s 兜底轮询
-  void loadTracker().then(({ reloadTrackerConfig }) => reloadTrackerConfig()).catch(() => {});
+  void loadTracker()
+    .then(({ reloadTrackerConfig }) => reloadTrackerConfig())
+    .catch(() => {});
 }
 
 /** 同步读取当前是否已同意采集（供 tracker/error-reporter 的 consentProvider 使用）。 */

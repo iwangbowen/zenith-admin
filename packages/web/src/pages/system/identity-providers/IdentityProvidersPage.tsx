@@ -5,7 +5,12 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Col, Form, Modal, Row, SideSheet, Table, Tag, Toast } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import type { IdentityProviderType, TenantIdentityProvider } from '@zenith/shared/identity';
-import { IDENTITY_PROVIDER_STATUSES, IDENTITY_PROVIDER_TYPES, SUPER_ADMIN_CODE, identityProviderContract } from '@zenith/shared/identity';
+import {
+  IDENTITY_PROVIDER_STATUSES,
+  IDENTITY_PROVIDER_TYPES,
+  SUPER_ADMIN_CODE,
+  identityProviderContract,
+} from '@zenith/shared/identity';
 import { enumValueOf, type BodyOf } from '@zenith/shared/core';
 import ConfigurableTable from '@/components/ConfigurableTable';
 import { useServerTableSort, createdAtColumn, renderEllipsis } from '@/utils/table-columns';
@@ -116,14 +121,7 @@ export default function IdentityProvidersPage() {
   const [ldapSearchProvider, setLdapSearchProvider] = useState<TenantIdentityProvider | null>(null);
   const [ldapSearchKeyword, setLdapSearchKeyword] = useState('');
   const { sort, sortColumn, changeSort } = useServerTableSort(identityProviderSortFields);
-  const {
-    bind,
-    bindKeyword,
-    handleSearch,
-    handleReset,
-    tableProps,
-    resetPage,
-  } = useListPage({
+  const { bind, bindKeyword, handleSearch, handleReset, tableProps, resetPage } = useListPage({
     extraQuery: sort,
     defaults: defaultSearchParams,
     listKey: identityProviderKeys.lists,
@@ -140,7 +138,10 @@ export default function IdentityProvidersPage() {
   const isPlatformAdmin = useIsPlatformAdmin();
   const tenantsQuery = useIdentityProviderTenants({ enabled: isPlatformAdmin });
   const rolesQuery = useAllRoles();
-  const tenantOptions = (tenantsQuery.data ?? []).map((item) => ({ value: item.id, label: `${item.name}（${item.code}）` }));
+  const tenantOptions = (tenantsQuery.data ?? []).map((item) => ({
+    value: item.id,
+    label: `${item.name}（${item.code}）`,
+  }));
   // 自动建号永不授予平台保留角色（服务端同样拒绝），下拉里直接不给选
   const roleOptions = (rolesQuery.data ?? [])
     .filter((item) => item.code !== SUPER_ADMIN_CODE)
@@ -158,7 +159,8 @@ export default function IdentityProvidersPage() {
       ldapSkipTlsVerify: false,
       ldapTimeoutMs: 5000,
       ldapUserFilter: '(&(objectClass=person)(|(uid={{username}})(sAMAccountName={{username}})(mail={{username}})))',
-      ldapUserSearchFilter: '(&(objectClass=person)(|(cn=*{{keyword}}*)(displayName=*{{keyword}}*)(uid=*{{keyword}}*)(sAMAccountName=*{{keyword}}*)(mail=*{{keyword}}*)))',
+      ldapUserSearchFilter:
+        '(&(objectClass=person)(|(cn=*{{keyword}}*)(displayName=*{{keyword}}*)(uid=*{{keyword}}*)(sAMAccountName=*{{keyword}}*)(mail=*{{keyword}}*)))',
       ldapSyncFilter: '(&(objectClass=person)(|(uid=*)(sAMAccountName=*)(mail=*)))',
       jitEnabled: false,
       autoLinkByEmail: false,
@@ -212,7 +214,8 @@ export default function IdentityProvidersPage() {
   const syncDirectoryMutation = useSyncIdentityProviderDirectory();
   const ldapSearchUsers = ldapSearchMutation.data ?? [];
   const status = useStatusToggle<TenantIdentityProvider>({
-    toggle: (row, enabled) => toggleStatusMutation.mutateAsync({ id: row.id, values: { status: enabled ? 'enabled' : 'disabled' } }),
+    toggle: (row, enabled) =>
+      toggleStatusMutation.mutateAsync({ id: row.id, values: { status: enabled ? 'enabled' : 'disabled' } }),
   });
 
   useEffect(() => {
@@ -225,7 +228,7 @@ export default function IdentityProvidersPage() {
   }
 
   function handleProviderTypeChange(value: unknown) {
-    const nextType = (value === 'saml' || value === 'ldap' || value === 'ad') ? value : 'oidc';
+    const nextType = value === 'saml' || value === 'ldap' || value === 'ad' ? value : 'oidc';
     setProviderType(nextType);
     const nextMapping = mappingForType(nextType);
     modal.formApi.current?.setValues({
@@ -263,7 +266,10 @@ export default function IdentityProvidersPage() {
   async function handleLdapSearch() {
     if (!ldapSearchProvider) return;
     try {
-      await ldapSearchMutation.mutateAsync({ params: { id: ldapSearchProvider.id }, query: { limit: 20, keyword: ldapSearchKeyword || undefined } });
+      await ldapSearchMutation.mutateAsync({
+        params: { id: ldapSearchProvider.id },
+        query: { limit: 20, keyword: ldapSearchKeyword || undefined },
+      });
     } catch (err) {
       Toast.error((err as Error).message);
     }
@@ -287,12 +293,21 @@ export default function IdentityProvidersPage() {
   }
 
   const operationColumn = useCrudOperationColumn<TenantIdentityProvider>({
-    edit: (row) => { void openEdit(row); },
+    edit: (row) => {
+      void openEdit(row);
+    },
     remove: deleteMutation,
     title: (row) => `确认删除身份源「${row.name}」？`,
     content: '删除后，已绑定的企业身份账号关系也会被移除。',
     extraBetween: (row) => [
-      { key: 'test', label: '测试', hidden: !isDirectoryType(row.type), onClick: () => { void handleTestConnection(row); } },
+      {
+        key: 'test',
+        label: '测试',
+        hidden: !isDirectoryType(row.type),
+        onClick: () => {
+          void handleTestConnection(row);
+        },
+      },
       { key: 'searchUsers', label: '搜索用户', hidden: !isDirectoryType(row.type), onClick: () => openLdapSearch(row) },
       { key: 'sync', label: '同步', hidden: !isDirectoryType(row.type), onClick: () => handleSyncDirectory(row) },
     ],
@@ -308,13 +323,24 @@ export default function IdentityProvidersPage() {
       title: '类型',
       dataIndex: 'type',
       width: 90,
-      render: (value: IdentityProviderType) => <Tag color={isDirectoryType(value) ? 'green' : value === 'oidc' ? 'blue' : 'violet'}>{providerTypeLabels[value]}</Tag>,
+      render: (value: IdentityProviderType) => (
+        <Tag color={isDirectoryType(value) ? 'green' : value === 'oidc' ? 'blue' : 'violet'}>
+          {providerTypeLabels[value]}
+        </Tag>
+      ),
     },
     {
       title: '端点 / Base DN',
       dataIndex: 'issuer',
       width: 280,
-      render: (_value, row) => renderEllipsis(isDirectoryType(row.type) ? (row.ldapUrl || row.ldapBaseDn) : row.type === 'oidc' ? row.issuer : row.samlEntityId),
+      render: (_value, row) =>
+        renderEllipsis(
+          isDirectoryType(row.type)
+            ? row.ldapUrl || row.ldapBaseDn
+            : row.type === 'oidc'
+              ? row.issuer
+              : row.samlEntityId,
+        ),
     },
     { ...createdAtColumn, ...sortColumn('createdAt') },
     status.column(),
@@ -325,14 +351,12 @@ export default function IdentityProvidersPage() {
     <div className="page-container">
       <ListSearchToolbar
         keyword={<KeywordInput placeholder="搜索名称/编码" {...bindKeyword('keyword')} />}
-        filters={<><FilterSelect
-          placeholder="全部类型"
-          items={providerTypeOptions}
-          {...bind('type')}
-        /><StatusSelect
-          items={statusOptions}
-          {...bind('status')}
-        /></>}
+        filters={
+          <>
+            <FilterSelect placeholder="全部类型" items={providerTypeOptions} {...bind('type')} />
+            <StatusSelect items={statusOptions} {...bind('status')} />
+          </>
+        }
         onSearch={handleSearch}
         onReset={handleReset}
         create={<CreateButton onClick={openCreate} />}
@@ -348,8 +372,22 @@ export default function IdentityProvidersPage() {
       <EditFormSheet modal={modal} width={780}>
         <Form.Section text="基础信息">
           <Row gutter={16}>
-            <Col span={12}><Form.Input field="name" label="名称" placeholder="Azure AD / Okta" rules={[{ required: true, message: '请输入名称' }]} /></Col>
-            <Col span={12}><Form.Input field="code" label="编码" placeholder="azure_ad" rules={[{ required: true, message: '请输入编码' }]} /></Col>
+            <Col span={12}>
+              <Form.Input
+                field="name"
+                label="名称"
+                placeholder="Azure AD / Okta"
+                rules={[{ required: true, message: '请输入名称' }]}
+              />
+            </Col>
+            <Col span={12}>
+              <Form.Input
+                field="code"
+                label="编码"
+                placeholder="azure_ad"
+                rules={[{ required: true, message: '请输入编码' }]}
+              />
+            </Col>
           </Row>
           <Row gutter={16}>
             {isPlatformAdmin && (
@@ -375,7 +413,9 @@ export default function IdentityProvidersPage() {
             </Col>
           </Row>
           <Row gutter={16}>
-            <Col span={12}><Form.Select field="status" label="状态" optionList={statusOptions} style={{ width: '100%' }} /></Col>
+            <Col span={12}>
+              <Form.Select field="status" label="状态" optionList={statusOptions} style={{ width: '100%' }} />
+            </Col>
           </Row>
         </Form.Section>
 
@@ -383,13 +423,32 @@ export default function IdentityProvidersPage() {
           {providerType === 'oidc' && (
             <>
               <Form.Input field="issuer" label="Issuer" placeholder="https://login.example.com" />
-              <Form.Input field="authorizationEndpoint" label="授权端点" placeholder="https://.../authorize" rules={[{ required: providerType === 'oidc', message: '请输入授权端点' }]} />
-              <Form.Input field="tokenEndpoint" label="Token 端点" placeholder="https://.../token" rules={[{ required: providerType === 'oidc', message: '请输入 Token 端点' }]} />
-              <Form.Input field="userinfoEndpoint" label="UserInfo 端点" placeholder="https://.../userinfo" rules={[{ required: providerType === 'oidc', message: '请输入 UserInfo 端点' }]} />
+              <Form.Input
+                field="authorizationEndpoint"
+                label="授权端点"
+                placeholder="https://.../authorize"
+                rules={[{ required: providerType === 'oidc', message: '请输入授权端点' }]}
+              />
+              <Form.Input
+                field="tokenEndpoint"
+                label="Token 端点"
+                placeholder="https://.../token"
+                rules={[{ required: providerType === 'oidc', message: '请输入 Token 端点' }]}
+              />
+              <Form.Input
+                field="userinfoEndpoint"
+                label="UserInfo 端点"
+                placeholder="https://.../userinfo"
+                rules={[{ required: providerType === 'oidc', message: '请输入 UserInfo 端点' }]}
+              />
               <Form.Input field="jwksUri" label="JWKS URI" placeholder="https://.../jwks" />
               <Row gutter={16}>
-                <Col span={12}><Form.Input field="clientId" label="Client ID" /></Col>
-                <Col span={12}><FormPasswordInput field="clientSecret" label="Client Secret" /></Col>
+                <Col span={12}>
+                  <Form.Input field="clientId" label="Client ID" />
+                </Col>
+                <Col span={12}>
+                  <FormPasswordInput field="clientSecret" label="Client Secret" />
+                </Col>
               </Row>
               <Form.Input field="scopes" label="Scopes" placeholder="openid profile email" />
             </>
@@ -398,7 +457,12 @@ export default function IdentityProvidersPage() {
           {providerType === 'saml' && (
             <>
               <Form.Input field="issuer" label="IdP Issuer" placeholder="https://idp.example.com/saml/metadata" />
-              <Form.Input field="samlSsoUrl" label="SSO URL" placeholder="https://idp.example.com/sso" rules={[{ required: providerType === 'saml', message: '请输入 SSO URL' }]} />
+              <Form.Input
+                field="samlSsoUrl"
+                label="SSO URL"
+                placeholder="https://idp.example.com/sso"
+                rules={[{ required: providerType === 'saml', message: '请输入 SSO URL' }]}
+              />
               <Form.Input field="samlEntityId" label="SP Entity ID" placeholder="https://zenith.example.com/saml/sp" />
               <Form.TextArea field="samlCertificate" label="证书" placeholder="-----BEGIN CERTIFICATE-----" rows={4} />
             </>
@@ -406,23 +470,52 @@ export default function IdentityProvidersPage() {
 
           {isDirectoryType(providerType) && (
             <>
-              <Form.Input field="ldapUrl" label="LDAP URL" placeholder="ldap://ad.example.com:389" rules={[{ required: true, message: '请输入 LDAP URL' }]} />
+              <Form.Input
+                field="ldapUrl"
+                label="LDAP URL"
+                placeholder="ldap://ad.example.com:389"
+                rules={[{ required: true, message: '请输入 LDAP URL' }]}
+              />
               <Row gutter={16}>
-                <Col span={12}><Form.Switch field="ldapStartTls" label="StartTLS" /></Col>
-                <Col span={12}><Form.Switch field="ldapSkipTlsVerify" label="跳过证书校验" /></Col>
+                <Col span={12}>
+                  <Form.Switch field="ldapStartTls" label="StartTLS" />
+                </Col>
+                <Col span={12}>
+                  <Form.Switch field="ldapSkipTlsVerify" label="跳过证书校验" />
+                </Col>
               </Row>
-              <Form.Input field="ldapBaseDn" label="Base DN" placeholder="dc=example,dc=com" rules={[{ required: true, message: '请输入 Base DN' }]} />
+              <Form.Input
+                field="ldapBaseDn"
+                label="Base DN"
+                placeholder="dc=example,dc=com"
+                rules={[{ required: true, message: '请输入 Base DN' }]}
+              />
               <Row gutter={16}>
-                <Col span={12}><Form.Input field="ldapBindDn" label="绑定 DN" placeholder="cn=readonly,dc=example,dc=com" /></Col>
-                <Col span={12}><FormPasswordInput field="ldapBindPassword" label="绑定密码" /></Col>
+                <Col span={12}>
+                  <Form.Input field="ldapBindDn" label="绑定 DN" placeholder="cn=readonly,dc=example,dc=com" />
+                </Col>
+                <Col span={12}>
+                  <FormPasswordInput field="ldapBindPassword" label="绑定密码" />
+                </Col>
               </Row>
-              <Form.InputNumber field="ldapTimeoutMs" label="超时(ms)" min={1000} max={60000} step={1000} style={{ width: '100%' }} />
+              <Form.InputNumber
+                field="ldapTimeoutMs"
+                label="超时(ms)"
+                min={1000}
+                max={60000}
+                step={1000}
+                style={{ width: '100%' }}
+              />
               <Form.TextArea field="ldapUserFilter" label="登录过滤器" rows={2} />
               <Form.TextArea field="ldapUserSearchFilter" label="搜索过滤器" rows={2} />
               <Form.TextArea field="ldapSyncFilter" label="同步过滤器" rows={2} />
               <Row gutter={16}>
-                <Col span={12}><Form.Input field="ldapGroupBaseDn" label="组 Base DN" placeholder="ou=groups,dc=example,dc=com" /></Col>
-                <Col span={12}><Form.Input field="ldapGroupFilter" label="组过滤器" placeholder="(member={{dn}})" /></Col>
+                <Col span={12}>
+                  <Form.Input field="ldapGroupBaseDn" label="组 Base DN" placeholder="ou=groups,dc=example,dc=com" />
+                </Col>
+                <Col span={12}>
+                  <Form.Input field="ldapGroupFilter" label="组过滤器" placeholder="(member={{dn}})" />
+                </Col>
               </Row>
             </>
           )}
@@ -430,16 +523,40 @@ export default function IdentityProvidersPage() {
 
         <Form.Section text="属性映射（切换类型时按该类型默认值自动填充）">
           <Row gutter={16}>
-            <Col span={12}><Form.Input field="attributeMapping.subject" label="主体字段" placeholder={isDirectoryType(providerType) ? 'entryUUID / objectGUID' : 'sub / NameID'} /></Col>
-            <Col span={12}><Form.Input field="attributeMapping.email" label="邮箱字段" placeholder="email" /></Col>
+            <Col span={12}>
+              <Form.Input
+                field="attributeMapping.subject"
+                label="主体字段"
+                placeholder={isDirectoryType(providerType) ? 'entryUUID / objectGUID' : 'sub / NameID'}
+              />
+            </Col>
+            <Col span={12}>
+              <Form.Input field="attributeMapping.email" label="邮箱字段" placeholder="email" />
+            </Col>
           </Row>
           <Row gutter={16}>
-            <Col span={12}><Form.Input field="attributeMapping.username" label="用户名字段" placeholder={isDirectoryType(providerType) ? 'uid / sAMAccountName' : 'preferred_username'} /></Col>
-            <Col span={12}><Form.Input field="attributeMapping.nickname" label="昵称字段" placeholder={isDirectoryType(providerType) ? 'cn / displayName' : 'name'} /></Col>
+            <Col span={12}>
+              <Form.Input
+                field="attributeMapping.username"
+                label="用户名字段"
+                placeholder={isDirectoryType(providerType) ? 'uid / sAMAccountName' : 'preferred_username'}
+              />
+            </Col>
+            <Col span={12}>
+              <Form.Input
+                field="attributeMapping.nickname"
+                label="昵称字段"
+                placeholder={isDirectoryType(providerType) ? 'cn / displayName' : 'name'}
+              />
+            </Col>
           </Row>
           <Row gutter={16}>
-            <Col span={12}><Form.Input field="attributeMapping.phone" label="手机字段" placeholder="telephoneNumber" /></Col>
-            <Col span={12}><Form.Input field="attributeMapping.department" label="部门字段" placeholder="department / ou" /></Col>
+            <Col span={12}>
+              <Form.Input field="attributeMapping.phone" label="手机字段" placeholder="telephoneNumber" />
+            </Col>
+            <Col span={12}>
+              <Form.Input field="attributeMapping.department" label="部门字段" placeholder="department / ou" />
+            </Col>
           </Row>
         </Form.Section>
 
@@ -448,15 +565,18 @@ export default function IdentityProvidersPage() {
           <Form.Switch
             field="autoLinkByEmail"
             label="按邮箱自动关联"
-            extraText={providerType === 'oidc'
-              ? '首次登录时把 IdP 断言为已验证（email_verified）的邮箱关联到本租户内唯一匹配的既有账号；默认关闭，平台超管永不自动关联'
-              : '首次登录时按目录邮箱关联到本租户内唯一匹配的既有账号，并允许目录同步覆盖本地邮箱；默认关闭，平台超管永不自动关联'}
+            extraText={
+              providerType === 'oidc'
+                ? '首次登录时把 IdP 断言为已验证（email_verified）的邮箱关联到本租户内唯一匹配的既有账号；默认关闭，平台超管永不自动关联'
+                : '首次登录时按目录邮箱关联到本租户内唯一匹配的既有账号，并允许目录同步覆盖本地邮箱；默认关闭，平台超管永不自动关联'
+            }
           />
           <Form.Select
             field="defaultRoleIds"
             label="默认角色"
             multiple
-            maxTagCount={3} showRestTagsPopover
+            maxTagCount={3}
+            showRestTagsPopover
             optionList={roleOptions}
             style={{ width: '100%' }}
             extraText="自动建号只授予本租户的普通角色；平台保留角色需由平台管理员手动分配"
@@ -473,8 +593,15 @@ export default function IdentityProvidersPage() {
         width={900}
       >
         <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
-          <KeywordInput placeholder="输入用户名、姓名或邮箱关键字" value={ldapSearchKeyword} onChange={setLdapSearchKeyword} onSearch={handleLdapSearch} />
-          <SearchButton onClick={handleLdapSearch} loading={ldapSearchMutation.isPending}>搜索</SearchButton>
+          <KeywordInput
+            placeholder="输入用户名、姓名或邮箱关键字"
+            value={ldapSearchKeyword}
+            onChange={setLdapSearchKeyword}
+            onSearch={handleLdapSearch}
+          />
+          <SearchButton onClick={handleLdapSearch} loading={ldapSearchMutation.isPending}>
+            搜索
+          </SearchButton>
         </div>
         <Table
           size="small"

@@ -112,20 +112,22 @@ export default function ApproverPickerField({
         tabIndex={disabled ? -1 : 0}
         aria-label={title}
         onClick={open}
-        onKeyDown={(e) => { if (e.key === 'Enter') open(); }}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') open();
+        }}
       >
-        {value.length === 0
-          ? <span className="ap-picker-field__placeholder">{placeholder}</span>
-          : (
-            <span className="ap-picker-field__chips">
-              {value.map((id) => (
-                <span key={id} className="ap-picker-field__chip">
-                  <UserAvatar name={nameOf(id)} semiSize="extra-extra-small" size={20} />
-                  {nameOf(id)}
-                </span>
-              ))}
-            </span>
-          )}
+        {value.length === 0 ? (
+          <span className="ap-picker-field__placeholder">{placeholder}</span>
+        ) : (
+          <span className="ap-picker-field__chips">
+            {value.map((id) => (
+              <span key={id} className="ap-picker-field__chip">
+                <UserAvatar name={nameOf(id)} semiSize="extra-extra-small" size={20} />
+                {nameOf(id)}
+              </span>
+            ))}
+          </span>
+        )}
         <ChevronRight size={16} className="ap-picker-field__arrow" />
       </div>
 
@@ -162,33 +164,46 @@ export default function ApproverPickerField({
             </div>
           )}
           <div className="ap-picker__list">
-            {loading && <div className="ap-picker__loading"><Spin /></div>}
+            {loading && (
+              <div className="ap-picker__loading">
+                <Spin />
+              </div>
+            )}
             {!loading && filtered.length === 0 && (
               <Empty description={keyword ? '没有匹配的人员' : '暂无可选人员'} style={{ padding: '24px 0' }} />
             )}
-            {!loading && filtered.map((c) => {
-              const checked = multiple ? draft.includes(c.id) : value.includes(c.id);
-              return (
-                <div
-                  key={c.id}
-                  className={`ap-picker__item${checked ? ' ap-picker__item--checked' : ''}`}
-                  role="option"
-                  aria-selected={checked}
-                  tabIndex={0}
-                  onClick={() => toggle(c.id)}
-                  onKeyDown={(e) => { if (e.key === 'Enter') toggle(c.id); }}
-                >
-                  <UserAvatar name={c.name} semiSize="extra-small" size={28} />
-                  <span className="ap-picker__item-name">{c.name}</span>
-                  {c.departmentName && <Typography.Text type="tertiary" size="small">{c.departmentName}</Typography.Text>}
-                  {checked && <Check size={18} className="ap-picker__item-check" />}
-                </div>
-              );
-            })}
+            {!loading &&
+              filtered.map((c) => {
+                const checked = multiple ? draft.includes(c.id) : value.includes(c.id);
+                return (
+                  <div
+                    key={c.id}
+                    className={`ap-picker__item${checked ? ' ap-picker__item--checked' : ''}`}
+                    role="option"
+                    aria-selected={checked}
+                    tabIndex={0}
+                    onClick={() => toggle(c.id)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') toggle(c.id);
+                    }}
+                  >
+                    <UserAvatar name={c.name} semiSize="extra-small" size={28} />
+                    <span className="ap-picker__item-name">{c.name}</span>
+                    {c.departmentName && (
+                      <Typography.Text type="tertiary" size="small">
+                        {c.departmentName}
+                      </Typography.Text>
+                    )}
+                    {checked && <Check size={18} className="ap-picker__item-check" />}
+                  </div>
+                );
+              })}
           </div>
           {multiple && (
             <div className="ap-sheet__actions">
-              <Button block theme="light" disabled={draft.length === 0} onClick={() => setDraft([])}>清空</Button>
+              <Button block theme="light" disabled={draft.length === 0} onClick={() => setDraft([])}>
+                清空
+              </Button>
               <Button block theme="solid" type="primary" onClick={confirm}>
                 确认{draft.length > 0 ? `（${draft.length}）` : ''}
               </Button>

@@ -12,7 +12,9 @@ export function createLedgerRunReporter(
   let timer: ReturnType<typeof setTimeout> | undefined;
 
   function schedule() {
-    timer ??= setTimeout(() => { void flush(); }, 2000).unref();
+    timer ??= setTimeout(() => {
+      void flush();
+    }, 2000).unref();
   }
 
   async function flush() {
@@ -22,17 +24,22 @@ export function createLedgerRunReporter(
     if (!summary) return;
     const current = summary;
     summary = undefined;
-    write = Promise.resolve().then(() => saveSuccess(current)).then(() => undefined, onError).finally(() => {
-      write = undefined;
-      if (summary) schedule();
-    });
+    write = Promise.resolve()
+      .then(() => saveSuccess(current))
+      .then(() => undefined, onError)
+      .finally(() => {
+        write = undefined;
+        if (summary) schedule();
+      });
     return write;
   }
 
   return {
     async execute(run: () => Promise<unknown>) {
       const startedAt = new Date();
-      try { await run(); } catch (error) {
+      try {
+        await run();
+      } catch (error) {
         const endedAt = new Date();
         if (write) await write;
         await flush();
@@ -42,13 +49,16 @@ export function createLedgerRunReporter(
       const endedAt = new Date();
       summary = {
         startedAt: !summary || startedAt > summary.startedAt ? startedAt : summary.startedAt,
-        endedAt, durationMs: Math.max(summary?.durationMs ?? 0, endedAt.getTime() - startedAt.getTime()),
+        endedAt,
+        durationMs: Math.max(summary?.durationMs ?? 0, endedAt.getTime() - startedAt.getTime()),
         batches: (summary?.batches ?? 0) + 1,
       };
       if (!write) schedule();
     },
     async stop() {
-      do { await flush(); } while (summary);
+      do {
+        await flush();
+      } while (summary);
     },
   };
 }

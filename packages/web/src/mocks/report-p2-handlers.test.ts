@@ -1,7 +1,15 @@
 import { MOCK_ORIGIN } from '@/mocks/utils/origin';
 import { describe, expect, it } from 'vitest';
 import type { PaginatedResponse } from '@zenith/shared/core';
-import type { ReportChatbiMessage, ReportChatbiSession, ReportFillRecord, ReportFillTemplate, ReportMetric, ReportQueryQuotaUsage, ReportResourceAcl } from '@zenith/shared/report';
+import type {
+  ReportChatbiMessage,
+  ReportChatbiSession,
+  ReportFillRecord,
+  ReportFillTemplate,
+  ReportMetric,
+  ReportQueryQuotaUsage,
+  ReportResourceAcl,
+} from '@zenith/shared/report';
 import type { AsyncTask } from '@zenith/shared/tasks';
 import { asyncTasksHandlers } from '@/mocks/handlers/async-tasks';
 import { reportChatbiHandlers } from '@/mocks/handlers/report-chatbi';
@@ -31,9 +39,11 @@ async function call<T>(method: string, path: string, body?: unknown, rawBody?: s
       headers: { 'content-type': 'application/json' },
       body: rawBody ?? (body == null ? undefined : JSON.stringify(body)),
     });
-    const result = await (handler as unknown as {
-      run: (args: unknown) => Promise<{ response?: Response } | null>;
-    }).run({ request, requestId: `p2-${Math.random()}` });
+    const result = await (
+      handler as unknown as {
+        run: (args: unknown) => Promise<{ response?: Response } | null>;
+      }
+    ).run({ request, requestId: `p2-${Math.random()}` });
     if (result?.response) return result.response.json() as Promise<ApiEnvelope<T>>;
   }
   throw new Error(`no handler matched ${method} ${path}`);
@@ -130,22 +140,22 @@ describe('report P2 quality and capacity handlers', () => {
     const progressed = await call<AsyncTask>('GET', `/api/async-tasks/${dq.data.id}`);
     expect(progressed.data.processedCount).toBeGreaterThan(0);
 
-    const materialize = await call<AsyncTask>(
-      'POST',
-      '/api/report/materializations/datasets/2/refresh',
-      { strategy: 'full' },
-    );
+    const materialize = await call<AsyncTask>('POST', '/api/report/materializations/datasets/2/refresh', {
+      strategy: 'full',
+    });
     expect(materialize.data.taskType).toBe('report-dataset-materialize');
     const sla = await call<AsyncTask>('POST', '/api/report/sla/rules/1/evaluate');
     expect(sla.data.taskType).toBe('report-sla-rule-evaluate');
 
     const taskTypes = await call<Array<{ taskType: string }>>('GET', '/api/async-tasks/types');
-    expect(taskTypes.data.map((item) => item.taskType)).toEqual(expect.arrayContaining([
-      'report-dq-rule-run',
-      'report-dataset-materialize',
-      'report-sla-rule-evaluate',
-      'report-fill-sync',
-    ]));
+    expect(taskTypes.data.map((item) => item.taskType)).toEqual(
+      expect.arrayContaining([
+        'report-dq-rule-run',
+        'report-dataset-materialize',
+        'report-sla-rule-evaluate',
+        'report-fill-sync',
+      ]),
+    );
   });
 
   it('returns quota limits/usage and reusable asset application shapes', async () => {
@@ -168,22 +178,26 @@ describe('report P2 quality and capacity handlers', () => {
       'GET',
       '/api/report/query-capacity/quotas/1/usage?scopeDate=2026-06-01',
     );
-    expect(usage.data).toEqual(expect.objectContaining({
-      maxConcurrent: 20,
-      dailyQueryLimit: 0,
-      day: '2026-06-01',
-    }));
+    expect(usage.data).toEqual(
+      expect.objectContaining({
+        maxConcurrent: 20,
+        dailyQueryLimit: 0,
+        day: '2026-06-01',
+      }),
+    );
 
     const applied = await call<{ name: string; resourceType: string; resourceId: number }>(
       'POST',
       '/api/report/assets/templates/1/apply',
       { name: '合同测试仪表盘', folderId: 3 },
     );
-    expect(applied.data).toEqual(expect.objectContaining({
-      name: '合同测试仪表盘',
-      resourceType: 'dashboard',
-      resourceId: expect.any(Number),
-    }));
+    expect(applied.data).toEqual(
+      expect.objectContaining({
+        name: '合同测试仪表盘',
+        resourceType: 'dashboard',
+        resourceId: expect.any(Number),
+      }),
+    );
   });
 });
 
@@ -203,11 +217,10 @@ describe('report P2 ChatBI handlers', () => {
     });
     expect(denied.code).toBe(400);
 
-    const answer = await call<ReportChatbiMessage>(
-      'POST',
-      `/api/report/chatbi/sessions/${session.data.id}/ask`,
-      { content: '各部门人数', requestChart: true },
-    );
+    const answer = await call<ReportChatbiMessage>('POST', `/api/report/chatbi/sessions/${session.data.id}/ask`, {
+      content: '各部门人数',
+      requestChart: true,
+    });
     expect(answer.data.generatedSql).toMatch(/^SELECT /);
     const saved = await call<{ resourceType: string; datasetId: number }>(
       'POST',
@@ -215,7 +228,10 @@ describe('report P2 ChatBI handlers', () => {
       { resourceType: 'dataset', name: '部门分析数据集' },
     );
     expect(saved.data).toEqual(expect.objectContaining({ resourceType: 'dataset', datasetId: expect.any(Number) }));
-    const quota = await call<{ aiRequestsToday: number; queryCountToday: number }>('GET', '/api/report/chatbi/quotas/me');
+    const quota = await call<{ aiRequestsToday: number; queryCountToday: number }>(
+      'GET',
+      '/api/report/chatbi/quotas/me',
+    );
     expect(quota.data.aiRequestsToday).toBeGreaterThan(0);
     expect(quota.data.queryCountToday).toBeGreaterThan(0);
   });
@@ -229,11 +245,10 @@ describe('report P2 fill handlers', () => {
       folderId: 7,
     });
     expect(clone.data.status).toBe('draft');
-    const published = await call<ReportFillTemplate>(
-      'POST',
-      `/api/report/fill/templates/${clone.data.id}/lifecycle`,
-      { action: 'publish', expectedRevision: 1 },
-    );
+    const published = await call<ReportFillTemplate>('POST', `/api/report/fill/templates/${clone.data.id}/lifecycle`, {
+      action: 'publish',
+      expectedRevision: 1,
+    });
     expect(published.data.publishedSchema?.fields.length).toBeGreaterThan(0);
 
     const created = await call<ReportFillRecord>('POST', '/api/report/fill/records', {
@@ -245,23 +260,24 @@ describe('report P2 fill handlers', () => {
         revenue: 268000,
       },
     });
-    const submitted = await call<ReportFillRecord>(
-      'POST',
-      `/api/report/fill/records/${created.data.id}/submit`,
-      { expectedRevision: 1, comment: '合同测试提交' },
-    );
+    const submitted = await call<ReportFillRecord>('POST', `/api/report/fill/records/${created.data.id}/submit`, {
+      expectedRevision: 1,
+      comment: '合同测试提交',
+    });
     expect(submitted.data.status).toBe('submitted');
-    const reviewed = await call<ReportFillRecord>(
-      'POST',
-      `/api/report/fill/records/${created.data.id}/review`,
-      { decision: 'approved', expectedRevision: 2, comment: '合同测试通过' },
+    const reviewed = await call<ReportFillRecord>('POST', `/api/report/fill/records/${created.data.id}/review`, {
+      decision: 'approved',
+      expectedRevision: 2,
+      comment: '合同测试通过',
+    });
+    expect(reviewed.data).toEqual(
+      expect.objectContaining({
+        status: 'approved',
+        syncStatus: 'succeeded',
+        generatedDatasetId: expect.any(Number),
+        syncTaskId: expect.any(Number),
+      }),
     );
-    expect(reviewed.data).toEqual(expect.objectContaining({
-      status: 'approved',
-      syncStatus: 'succeeded',
-      generatedDatasetId: expect.any(Number),
-      syncTaskId: expect.any(Number),
-    }));
     const task = await call<AsyncTask>('GET', `/api/async-tasks/${reviewed.data.syncTaskId}`);
     expect(task.data.taskType).toBe('report-fill-sync');
   });
@@ -271,22 +287,19 @@ describe('report P2 fill handlers', () => {
       templateId: 1,
       data: { department: '运营部' },
     });
-    const invalidSubmit = await call<null>(
-      'POST',
-      `/api/report/fill/records/${invalid.data.id}/submit`,
-      { expectedRevision: 1 },
-    );
+    const invalidSubmit = await call<null>('POST', `/api/report/fill/records/${invalid.data.id}/submit`, {
+      expectedRevision: 1,
+    });
     expect(invalidSubmit.code).toBe(400);
 
     const valid = await call<ReportFillRecord>('POST', '/api/report/fill/records', {
       templateId: 1,
       data: { period: '2026-07', department: '产品部', activeUsers: 88, revenue: 12000 },
     });
-    const withdrawn = await call<ReportFillRecord>(
-      'POST',
-      `/api/report/fill/records/${valid.data.id}/withdraw`,
-      { expectedRevision: 1, reason: '重新填写' },
-    );
+    const withdrawn = await call<ReportFillRecord>('POST', `/api/report/fill/records/${valid.data.id}/withdraw`, {
+      expectedRevision: 1,
+      reason: '重新填写',
+    });
     expect(withdrawn.data.status).toBe('cancelled');
   });
 });

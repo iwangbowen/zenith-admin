@@ -12,7 +12,13 @@ import { analyticsStorageKey } from './runtime-config';
 import type { AnalyticsRuntimeBaseConfig } from './runtime-config';
 
 const SESSION_KEY = 'zenith_tracker_sid';
-let reportingPolicy = { ready: false, enabled: true, trackErrors: true, respectDnt: false, blacklistPaths: [] as string[] };
+let reportingPolicy = {
+  ready: false,
+  enabled: true,
+  trackErrors: true,
+  respectDnt: false,
+  blacklistPaths: [] as string[],
+};
 
 // ─── 运行时参数化（与 tracker.ts 的 configureTracker 单向同步，避免循环依赖）───
 export interface ErrorReporterRuntimeConfig extends AnalyticsRuntimeBaseConfig {
@@ -67,15 +73,22 @@ export function getRelease(): string | undefined {
 const recent = new Map<string, number>();
 const DEDUP_TTL = 10_000;
 
-export function configureErrorReporting(policy: Readonly<Omit<typeof reportingPolicy, 'ready' | 'blacklistPaths'> & { blacklistPaths?: string[] }>): void {
+export function configureErrorReporting(
+  policy: Readonly<Omit<typeof reportingPolicy, 'ready' | 'blacklistPaths'> & { blacklistPaths?: string[] }>,
+): void {
   reportingPolicy = { ready: true, ...policy, blacklistPaths: policy.blacklistPaths ?? [] };
 }
 
 function isReportingEnabled(): boolean {
   if (!reportingPolicy.ready || !reportingPolicy.enabled || !reportingPolicy.trackErrors) return false;
-  if (reportingPolicy.respectDnt && (navigator.doNotTrack === '1' || (globalThis as { doNotTrack?: string }).doNotTrack === '1')) return false;
+  if (
+    reportingPolicy.respectDnt &&
+    (navigator.doNotTrack === '1' || (globalThis as { doNotTrack?: string }).doNotTrack === '1')
+  )
+    return false;
   if (!runtime.consentProvider()) return false;
-  if (reportingPolicy.blacklistPaths.some(path => path && globalThis.location.pathname.startsWith(path))) return false;
+  if (reportingPolicy.blacklistPaths.some((path) => path && globalThis.location.pathname.startsWith(path)))
+    return false;
   return true;
 }
 
@@ -124,7 +137,9 @@ export function reportError(errorType: FrontendErrorType, message: string, optio
       headers: analyticsRequestHeaders({ token, siteKey: runtime.siteKey }),
       body: JSON.stringify(payload),
       keepalive: true,
-    }).catch(() => { /* 监控自身错误不应影响应用 */ });
+    }).catch(() => {
+      /* 监控自身错误不应影响应用 */
+    });
   } catch {
     /* never break the app */
   }

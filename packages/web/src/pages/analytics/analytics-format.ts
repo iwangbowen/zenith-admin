@@ -28,7 +28,20 @@ export function trimToNull(value: string | null | undefined): string | null {
 export const DAYS_OPTIONS = BEHAVIOR_DAYS_OPTIONS;
 
 /** 无语义元素（elementLabel 缺失或就是裸标签名）的展示兜底：「未命名 button」比裸 "button" 更明确 */
-const GENERIC_ELEMENT_LABELS = new Set(['button', 'a', 'div', 'span', 'input', 'svg', 'img', 'li', 'td', 'p', 'i', 'label']);
+const GENERIC_ELEMENT_LABELS = new Set([
+  'button',
+  'a',
+  'div',
+  'span',
+  'input',
+  'svg',
+  'img',
+  'li',
+  'td',
+  'p',
+  'i',
+  'label',
+]);
 export function elementDisplayName(elementLabel: string | null | undefined, elementKey: string): string {
   const label = elementLabel?.trim();
   if (label && !GENERIC_ELEMENT_LABELS.has(label.toLowerCase())) return label;
@@ -39,7 +52,17 @@ export function elementDisplayName(elementLabel: string | null | undefined, elem
 /** 图表只做 TOP N 概览：treemap 叶子过多、饼图切片过多都读不出信息，因此与分页表格分开取数 */
 export const CHART_TOP_N = 20;
 
-export const ACCENT_COLORS = ['#22c55e', '#f59e0b', '#ef4444', '#8b5cf6', '#06b6d4', '#f97316', '#84cc16', '#ec4899', '#64748b'];
+export const ACCENT_COLORS = [
+  '#22c55e',
+  '#f59e0b',
+  '#ef4444',
+  '#8b5cf6',
+  '#06b6d4',
+  '#f97316',
+  '#84cc16',
+  '#ec4899',
+  '#64748b',
+];
 
 export const sectionStyle: CSSProperties = { display: 'flex', flexDirection: 'column', gap: 16 };
 

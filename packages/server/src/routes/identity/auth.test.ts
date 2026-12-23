@@ -139,7 +139,18 @@ const dbMock = vi.mocked(db);
 // oxlint-disable-next-line typescript/no-explicit-any
 function createChain(result: unknown[]): any {
   const chain: Record<string, unknown> = {};
-  const methods = ['from', 'where', 'innerJoin', 'leftJoin', 'limit', 'offset', 'orderBy', 'groupBy', 'values', 'returning'];
+  const methods = [
+    'from',
+    'where',
+    'innerJoin',
+    'leftJoin',
+    'limit',
+    'offset',
+    'orderBy',
+    'groupBy',
+    'values',
+    'returning',
+  ];
   for (const m of methods) {
     chain[m] = vi.fn(() => chain);
   }
@@ -166,7 +177,16 @@ function activeAdminSubject(overrides: Record<string, unknown> = {}) {
 async function makeToken(payload: object = {}) {
   const now = Math.floor(Date.now() / 1000);
   return sign(
-    { userId: 1, username: 'admin', roles: ['admin'], tenantId: null, jti: 'test-jti', iat: now, exp: now + 3600, ...payload },
+    {
+      userId: 1,
+      username: 'admin',
+      roles: ['admin'],
+      tenantId: null,
+      jti: 'test-jti',
+      iat: now,
+      exp: now + 3600,
+      ...payload,
+    },
     TEST_JWT_SECRET,
     'HS256',
   );
@@ -234,7 +254,10 @@ describe('POST /api/auth/login - 失败防护', () => {
   it('携带的验证码校验失败 → 400 验证码错误或已过期', async () => {
     vi.mocked(checkLoginGuard).mockResolvedValueOnce(true);
     const app = buildApp();
-    const res = await app.request('/api/auth/login', post({ ...CREDENTIALS, captchaId: 'captcha-1', captchaCode: '9999' }));
+    const res = await app.request(
+      '/api/auth/login',
+      post({ ...CREDENTIALS, captchaId: 'captcha-1', captchaCode: '9999' }),
+    );
     const body = await res.json();
 
     expect(res.status).toBe(400);
@@ -345,11 +368,15 @@ describe('GET /api/auth/me - 认证中间件', () => {
   });
 
   it('租户已过期 → 403，旧 access token 立即失效', async () => {
-    dbMock.select.mockReturnValueOnce(createChain([activeAdminSubject({
-      tenantId: 9,
-      tenantStatus: 'enabled',
-      tenantExpireAt: new Date(Date.now() - 1000),
-    })]));
+    dbMock.select.mockReturnValueOnce(
+      createChain([
+        activeAdminSubject({
+          tenantId: 9,
+          tenantStatus: 'enabled',
+          tenantExpireAt: new Date(Date.now() - 1000),
+        }),
+      ]),
+    );
     const token = await makeToken({ tenantId: 9 });
     const res = await buildApp().request('/api/auth/me', { headers: { Authorization: `Bearer ${token}` } });
     expect(res.status).toBe(403);
@@ -395,9 +422,7 @@ describe('GET /api/auth/me - 认证中间件', () => {
       department: null,
     });
     // getMyProfile 末尾查询最近登录日志（db.select），返回空数组即可（latestLogin = null）
-    dbMock.select
-      .mockReturnValueOnce(createChain([activeAdminSubject()]))
-      .mockReturnValueOnce(createChain([]));
+    dbMock.select.mockReturnValueOnce(createChain([activeAdminSubject()])).mockReturnValueOnce(createChain([]));
 
     const app = buildApp();
     const res = await app.request('/api/auth/me', {
@@ -503,11 +528,15 @@ describe('authMiddleware - 主体校验缓存', () => {
     const app = buildProbeApp();
     const token = await makeToken({ userId: 1, tenantId: 9 });
     // 200ms 后过期；首次请求可用，第二次请求仍在缓存有效期（5s）内、但应因到期被拒
-    dbMock.select.mockReturnValueOnce(createChain([activeAdminSubject({
-      tenantId: 9,
-      tenantStatus: 'enabled',
-      tenantExpireAt: new Date(Date.now() + 200),
-    })]));
+    dbMock.select.mockReturnValueOnce(
+      createChain([
+        activeAdminSubject({
+          tenantId: 9,
+          tenantStatus: 'enabled',
+          tenantExpireAt: new Date(Date.now() + 200),
+        }),
+      ]),
+    );
     expect((await probe(app, token)).status).toBe(200);
 
     await new Promise((resolve) => setTimeout(resolve, 250));
@@ -552,7 +581,9 @@ describe('authMiddleware - API Token 主体副本', () => {
       userId: 1,
       expiresAt: null,
       lastUsedAt: new Date(),
-      user: { userRoles: [{ role: { code: 'ops', status: 'enabled' } }, { role: { code: 'legacy', status: 'disabled' } }] },
+      user: {
+        userRoles: [{ role: { code: 'ops', status: 'enabled' } }, { role: { code: 'legacy', status: 'disabled' } }],
+      },
       ...overrides,
     };
   }
@@ -579,7 +610,14 @@ describe('authMiddleware - API Token 主体副本', () => {
 
     const first = await probe(app);
     expect(first.status).toBe(200);
-    expect((await first.json()).user).toMatchObject({ userId: 1, username: 'admin', roles: ['ops'], tenantId: null, authType: 'apiToken', apiTokenId: 42 });
+    expect((await first.json()).user).toMatchObject({
+      userId: 1,
+      username: 'admin',
+      roles: ['ops'],
+      tenantId: null,
+      authType: 'apiToken',
+      apiTokenId: 42,
+    });
 
     expect((await probe(app)).status).toBe(200);
     expect((await probe(app)).status).toBe(200);
@@ -736,7 +774,10 @@ describe('refreshAccessToken - 授权消费与轮换', () => {
     const token = await makeToken({ type: 'refresh', jti: 'consumed-jti' });
     const sm = await import('../../lib/session-manager');
     vi.mocked(sm.consumeRefreshGrant).mockResolvedValueOnce(false);
-    await expect(refreshAccessToken(token)).rejects.toMatchObject({ status: 401, message: '登录状态已失效，请重新登录' });
+    await expect(refreshAccessToken(token)).rejects.toMatchObject({
+      status: 401,
+      message: '登录状态已失效，请重新登录',
+    });
     expect(dbMock.select).not.toHaveBeenCalled();
   });
 
@@ -744,7 +785,11 @@ describe('refreshAccessToken - 授权消费与轮换', () => {
     const token = await makeToken({ type: 'refresh', jti: 'revoked-jti' });
     const sm = await import('../../lib/session-manager');
     vi.mocked(sm.getTokenRevocation).mockResolvedValueOnce('concurrent-login');
-    await expect(refreshAccessToken(token)).rejects.toMatchObject({ status: 401, reason: 'concurrent-login', message: '您的账号已在其他设备登录，当前会话已退出' });
+    await expect(refreshAccessToken(token)).rejects.toMatchObject({
+      status: 401,
+      reason: 'concurrent-login',
+      message: '您的账号已在其他设备登录，当前会话已退出',
+    });
     expect(vi.mocked(sm.consumeRefreshGrant)).not.toHaveBeenCalled();
   });
 
@@ -756,7 +801,21 @@ describe('refreshAccessToken - 授权消费与轮换', () => {
   it('合法 refresh → 消费旧授权、签发新 jti 的 access + refresh，旧 jti 吊销', async () => {
     const token = await makeToken({ type: 'refresh', jti: 'old-jti' });
     dbMock.select.mockReturnValueOnce(createChain([activeAdminSubject()]));
-    (dbMock.query.users.findFirst as ReturnType<typeof vi.fn>).mockResolvedValueOnce({ userRoles: [{ role: { id: 1, name: 'Admin', code: 'admin', status: 'enabled', description: null, createdAt: new Date(), updatedAt: new Date() } }] });
+    (dbMock.query.users.findFirst as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
+      userRoles: [
+        {
+          role: {
+            id: 1,
+            name: 'Admin',
+            code: 'admin',
+            status: 'enabled',
+            description: null,
+            createdAt: new Date(),
+            updatedAt: new Date(),
+          },
+        },
+      ],
+    });
 
     const result = await refreshAccessToken(token, { ip: '127.0.0.1', ua: 'UA' });
 
@@ -764,7 +823,9 @@ describe('refreshAccessToken - 授权消费与轮换', () => {
     expect(vi.mocked(sm.consumeRefreshGrant)).toHaveBeenCalledWith('old-jti');
     expect(vi.mocked(sm.grantRefresh)).toHaveBeenCalledWith('mock-token-id');
     expect(vi.mocked(sm.removeSession)).toHaveBeenCalledWith('old-jti', 'rotated');
-    expect(vi.mocked(sm.registerSession)).toHaveBeenCalledWith(expect.objectContaining({ tokenId: 'mock-token-id', userId: 1, client: 'web' }));
+    expect(vi.mocked(sm.registerSession)).toHaveBeenCalledWith(
+      expect.objectContaining({ tokenId: 'mock-token-id', userId: 1, client: 'web' }),
+    );
     const access = await verifyToken<{ jti: string; type?: string }>(result.accessToken);
     const refresh = await verifyToken<{ jti: string; type?: string }>(result.refreshToken);
     expect(access.jti).toBe('mock-token-id');
@@ -797,16 +858,23 @@ describe('refreshAccessToken - 实时主体与租户状态', () => {
   it('管理员 refresh 的租户声明漂移 → 401', async () => {
     const token = await makeToken({ type: 'refresh', tenantId: null });
     dbMock.select.mockReturnValueOnce(createChain([activeAdminSubject({ tenantId: 9, tenantStatus: 'enabled' })]));
-    await expect(refreshAccessToken(token)).rejects.toMatchObject({ status: 401, message: '登录状态已失效，请重新登录' });
+    await expect(refreshAccessToken(token)).rejects.toMatchObject({
+      status: 401,
+      message: '登录状态已失效，请重新登录',
+    });
   });
 
   it('管理员 refresh 的租户已过期 → 403', async () => {
     const token = await makeToken({ type: 'refresh', tenantId: 9 });
-    dbMock.select.mockReturnValueOnce(createChain([activeAdminSubject({
-      tenantId: 9,
-      tenantStatus: 'enabled',
-      tenantExpireAt: new Date(Date.now() - 1000),
-    })]));
+    dbMock.select.mockReturnValueOnce(
+      createChain([
+        activeAdminSubject({
+          tenantId: 9,
+          tenantStatus: 'enabled',
+          tenantExpireAt: new Date(Date.now() - 1000),
+        }),
+      ]),
+    );
     await expect(refreshAccessToken(token)).rejects.toMatchObject({ status: 403, message: '租户已被禁用或过期' });
   });
 });

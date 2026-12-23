@@ -14,5 +14,10 @@ export function channelsToTree(nodes: CmsChannel[]): TreeNodeData[] {
 
 /** 内容归属栏目选择：仅列表型栏目可选，其余节点禁用 */
 export function channelsToSelectTree(nodes: CmsChannel[]): TreeNodeData[] {
-  return mapTree<CmsChannel, TreeNodeData>(nodes, (n) => ({ key: String(n.id), value: n.id, label: n.name, disabled: n.type !== 'list' }));
+  return mapTree<CmsChannel, TreeNodeData>(nodes, (n) => ({
+    key: String(n.id),
+    value: n.id,
+    label: n.name,
+    disabled: n.type !== 'list',
+  }));
 }

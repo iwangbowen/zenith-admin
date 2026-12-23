@@ -41,7 +41,8 @@ if (!Object.keys(weights).length) {
   process.exit(1);
 }
 const out = {
-  $comment: 'Vitest 文件级耗时权重（秒），gen-test-weights.mjs 自全量 JSON 报告生成；仅供 CI 分片加权，缺失时退化等权轮询。',
+  $comment:
+    'Vitest 文件级耗时权重（秒），gen-test-weights.mjs 自全量 JSON 报告生成；仅供 CI 分片加权，缺失时退化等权轮询。',
   generatedFrom: relative(serverRoot, resolve(reportPath)).replaceAll('\\', '/'),
   weights,
 };

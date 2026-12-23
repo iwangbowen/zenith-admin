@@ -22,8 +22,9 @@ export interface ParseJsonObjectInputOptions<TEmpty extends EmptyJsonValue = Emp
   errorMessage?: string;
 }
 
-type ParseJsonObjectInputResult<TEmpty extends EmptyJsonValue> =
-  TEmpty extends 'null' ? Record<string, unknown> | null : Record<string, unknown> | undefined;
+type ParseJsonObjectInputResult<TEmpty extends EmptyJsonValue> = TEmpty extends 'null'
+  ? Record<string, unknown> | null
+  : Record<string, unknown> | undefined;
 
 function showJsonToast(toast: JsonToastSeverity, message: string) {
   if (toast === 'warning') Toast.warning(message);
@@ -64,7 +65,10 @@ export function parseJsonObjectInput<TEmpty extends EmptyJsonValue>({
   return parsed as ParseJsonObjectInputResult<TEmpty>;
 }
 
-export function jsonObjectToText(value: Record<string, unknown> | null | undefined, { pretty = false }: { pretty?: boolean } = {}): string {
+export function jsonObjectToText(
+  value: Record<string, unknown> | null | undefined,
+  { pretty = false }: { pretty?: boolean } = {},
+): string {
   return value && Object.keys(value).length > 0 ? JSON.stringify(value, null, pretty ? 2 : undefined) : '';
 }
 

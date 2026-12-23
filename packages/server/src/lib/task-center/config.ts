@@ -22,8 +22,11 @@ function clampDelay(value: number): number {
 export async function getTaskTypePolicy(executor: DbExecutor, taskType: string): Promise<TaskTypeRuntimePolicy> {
   const handler = getTaskHandler(taskType);
   if (!handler) throw new HTTPException(400, { message: `任务类型 "${taskType}" 未注册` });
-  const [row] = await executor.select().from(asyncTaskTypeConfigs)
-    .where(eq(asyncTaskTypeConfigs.taskType, taskType)).limit(1);
+  const [row] = await executor
+    .select()
+    .from(asyncTaskTypeConfigs)
+    .where(eq(asyncTaskTypeConfigs.taskType, taskType))
+    .limit(1);
   if (!row) return defaultsOf(handler);
   return {
     enabled: row.enabled,
@@ -36,13 +39,18 @@ export async function getTaskTypePolicy(executor: DbExecutor, taskType: string):
 
 export async function listTaskTypeConfigs(): Promise<Map<string, TaskTypeRuntimePolicy>> {
   const rows = await db.select().from(asyncTaskTypeConfigs);
-  return new Map(rows.map((row) => [row.taskType, {
-    enabled: row.enabled,
-    allowConcurrent: row.allowConcurrent,
-    maxAttempts: clampAttempts(row.maxAttempts),
-    retryDelayMs: clampDelay(row.retryDelayMs),
-    retentionDays: row.retentionDays ?? null,
-  }]));
+  return new Map(
+    rows.map((row) => [
+      row.taskType,
+      {
+        enabled: row.enabled,
+        allowConcurrent: row.allowConcurrent,
+        maxAttempts: clampAttempts(row.maxAttempts),
+        retryDelayMs: clampDelay(row.retryDelayMs),
+        retentionDays: row.retentionDays ?? null,
+      },
+    ]),
+  );
 }
 
 export interface UpdateTaskTypePolicyInput {
@@ -53,7 +61,10 @@ export interface UpdateTaskTypePolicyInput {
   retentionDays?: number | null;
 }
 
-export async function updateTaskTypePolicy(taskType: string, input: UpdateTaskTypePolicyInput): Promise<TaskTypeRuntimePolicy> {
+export async function updateTaskTypePolicy(
+  taskType: string,
+  input: UpdateTaskTypePolicyInput,
+): Promise<TaskTypeRuntimePolicy> {
   if (!getTaskHandler(taskType)) throw new HTTPException(404, { message: `任务类型 "${taskType}" 未注册` });
   const values = {
     enabled: input.enabled,
@@ -62,7 +73,8 @@ export async function updateTaskTypePolicy(taskType: string, input: UpdateTaskTy
     retryDelayMs: clampDelay(input.retryDelayMs),
     retentionDays: input.retentionDays != null ? Math.min(Math.max(Math.trunc(input.retentionDays), 1), 3650) : null,
   };
-  await db.insert(asyncTaskTypeConfigs)
+  await db
+    .insert(asyncTaskTypeConfigs)
     .values({ taskType, ...values })
     .onConflictDoUpdate({ target: asyncTaskTypeConfigs.taskType, set: values });
   return getTaskTypePolicy(db, taskType);

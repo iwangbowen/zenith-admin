@@ -11,10 +11,14 @@ describe('datetime-sql helpers', () => {
     expect(dialect.sqlToQuery(localTime(sql`col`)).sql).toBe(`timezone('${APP_TIME_ZONE}', col)`);
     expect(dialect.sqlToQuery(localTime(sql`col`)).params).toEqual([]);
 
-    expect(dialect.sqlToQuery(localDate(sql`col`)).sql).toBe(`to_char(timezone('${APP_TIME_ZONE}', col), 'YYYY-MM-DD')`);
+    expect(dialect.sqlToQuery(localDate(sql`col`)).sql).toBe(
+      `to_char(timezone('${APP_TIME_ZONE}', col), 'YYYY-MM-DD')`,
+    );
     expect(dialect.sqlToQuery(localDate(sql`col`)).params).toEqual([]);
 
-    expect(dialect.sqlToQuery(localFormat(sql`col`, 'YYYY-MM')).sql).toBe(`to_char(timezone('${APP_TIME_ZONE}', col), 'YYYY-MM')`);
+    expect(dialect.sqlToQuery(localFormat(sql`col`, 'YYYY-MM')).sql).toBe(
+      `to_char(timezone('${APP_TIME_ZONE}', col), 'YYYY-MM')`,
+    );
     expect(dialect.sqlToQuery(localFormat(sql`col`, 'YYYY-MM-DD HH24:00:00')).params).toEqual([]);
 
     expect(dialect.sqlToQuery(localTrunc('day', sql`col`)).sql).toBe(`date_trunc('day', col, '${APP_TIME_ZONE}')`);

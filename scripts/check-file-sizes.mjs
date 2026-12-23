@@ -24,7 +24,12 @@ function* walk(dir) {
     const full = join(dir, entry.name);
     if (entry.isDirectory()) {
       if (!['node_modules', 'dist'].includes(entry.name)) yield* walk(full);
-    } else if (/\.(ts|tsx)$/.test(entry.name) && !/\.(test|spec)\.(ts|tsx)$/.test(entry.name) && !entry.name.endsWith('.d.ts')) yield full;
+    } else if (
+      /\.(ts|tsx)$/.test(entry.name) &&
+      !/\.(test|spec)\.(ts|tsx)$/.test(entry.name) &&
+      !entry.name.endsWith('.d.ts')
+    )
+      yield full;
   }
 }
 
@@ -49,15 +54,28 @@ const writeMode = process.argv.includes('--write');
 
 if (writeMode) {
   const hasPrev = existsSync(policyFile);
-  const prev = hasPrev ? JSON.parse(readFileSync(policyFile, 'utf8')).files ?? {} : {};
+  const prev = hasPrev ? (JSON.parse(readFileSync(policyFile, 'utf8')).files ?? {}) : {};
   const added = hasPrev ? [...current.keys()].filter((k) => !(k in prev)) : [];
   const grew = [...current.entries()].filter(([k, n]) => k in prev && n > prev[k]);
   if (added.length || grew.length) {
-    console.error(`拒绝写入：新增超限 ${added.join(', ') || '无'}；已登记文件增大 ${grew.map(([k, n]) => `${k} ${prev[k]}→${n}`).join(', ') || '无'}。先拆分再 --write 收窄。`);
+    console.error(
+      `拒绝写入：新增超限 ${added.join(', ') || '无'}；已登记文件增大 ${grew.map(([k, n]) => `${k} ${prev[k]}→${n}`).join(', ') || '无'}。先拆分再 --write 收窄。`,
+    );
     process.exit(1);
   }
   const files = Object.fromEntries([...current.entries()].sort((a, b) => a[0].localeCompare(b[0])));
-  writeFileSync(policyFile, JSON.stringify({ $comment: `超过 ${LIMIT} 行的存量文件祖父名单（只能收窄）：check-file-sizes.mjs --write 在拆分消解后更新；新增超限或已登记文件增大均失败。`, limit: LIMIT, files }, null, 2) + '\n');
+  writeFileSync(
+    policyFile,
+    JSON.stringify(
+      {
+        $comment: `超过 ${LIMIT} 行的存量文件祖父名单（只能收窄）：check-file-sizes.mjs --write 在拆分消解后更新；新增超限或已登记文件增大均失败。`,
+        limit: LIMIT,
+        files,
+      },
+      null,
+      2,
+    ) + '\n',
+  );
   console.log(`已写入祖父名单：${Object.keys(files).length} 个文件`);
   process.exit(0);
 }
@@ -70,10 +88,13 @@ const grandfather = JSON.parse(readFileSync(policyFile, 'utf8')).files ?? {};
 const failures = [];
 for (const [file, lines] of current) {
   if (!(file in grandfather)) failures.push(`${file}：${lines} 行（超过 ${LIMIT}，未登记）`);
-  else if (lines > grandfather[file]) failures.push(`${file}：${lines} 行 > 登记上限 ${grandfather[file]}（已登记文件不得增大，请拆分）`);
+  else if (lines > grandfather[file])
+    failures.push(`${file}：${lines} 行 > 登记上限 ${grandfather[file]}（已登记文件不得增大，请拆分）`);
 }
 if (failures.length) {
   console.error(`\n✖ 文件行数门禁失败（上限 ${LIMIT} 行）：\n${failures.map((f) => `  - ${f}`).join('\n')}`);
   process.exit(1);
 }
-console.log(`✔ 文件行数检查通过：超限存量 ${current.size} 个文件均在祖父名单内（${Object.keys(grandfather).length} 条）`);
+console.log(
+  `✔ 文件行数检查通过：超限存量 ${current.size} 个文件均在祖父名单内（${Object.keys(grandfather).length} 条）`,
+);

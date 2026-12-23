@@ -14,23 +14,22 @@ function lockedMessage(row: Pick<CmsContentRow, 'id' | 'lockReason'>): string {
   return `内容 #${row.id} 已被持久锁定${row.lockReason ? `：${row.lockReason}` : ''}`;
 }
 
-export function assertCmsContentUnlocked(
-  row: Pick<CmsContentRow, 'id' | 'lockedAt' | 'lockReason'>,
-): void {
+export function assertCmsContentUnlocked(row: Pick<CmsContentRow, 'id' | 'lockedAt' | 'lockReason'>): void {
   if (row.lockedAt) throw new HTTPException(423, { message: lockedMessage(row) });
 }
 
 export async function assertCmsContentsUnlocked(ids: number[]): Promise<void> {
   const unique = [...new Set(ids)];
   if (unique.length === 0) return;
-  const [locked] = await db.select({
-    id: cmsContents.id,
-    lockedAt: cmsContents.lockedAt,
-    lockReason: cmsContents.lockReason,
-  }).from(cmsContents).where(and(
-    inArray(cmsContents.id, unique),
-    isNotNull(cmsContents.lockedAt),
-  )).limit(1);
+  const [locked] = await db
+    .select({
+      id: cmsContents.id,
+      lockedAt: cmsContents.lockedAt,
+      lockReason: cmsContents.lockReason,
+    })
+    .from(cmsContents)
+    .where(and(inArray(cmsContents.id, unique), isNotNull(cmsContents.lockedAt)))
+    .limit(1);
   if (locked) throw new HTTPException(423, { message: lockedMessage(locked) });
 }
 
@@ -38,14 +37,15 @@ export async function assertCmsContentsUnlocked(ids: number[]): Promise<void> {
 export async function assertNoLockedCmsMappedCopies(sourceIds: number | number[]): Promise<void> {
   const unique = [...new Set(Array.isArray(sourceIds) ? sourceIds : [sourceIds])];
   if (unique.length === 0) return;
-  const [locked] = await db.select({
-    id: cmsContents.id,
-    lockedAt: cmsContents.lockedAt,
-    lockReason: cmsContents.lockReason,
-  }).from(cmsContents).where(and(
-    inArray(cmsContents.mappingSourceId, unique),
-    isNotNull(cmsContents.lockedAt),
-  )).limit(1);
+  const [locked] = await db
+    .select({
+      id: cmsContents.id,
+      lockedAt: cmsContents.lockedAt,
+      lockReason: cmsContents.lockReason,
+    })
+    .from(cmsContents)
+    .where(and(inArray(cmsContents.mappingSourceId, unique), isNotNull(cmsContents.lockedAt)))
+    .limit(1);
   if (locked) throw new HTTPException(423, { message: lockedMessage(locked) });
 }
 
@@ -57,14 +57,21 @@ export async function lockCmsContent(id: number, reason: string, expectedVersion
   const updated = await db.transaction(async (tx) => {
     const working = await requireCmsWorkingCopy(tx, id, true);
     assertCmsContentVersion(working, expectedVersion);
-    await tx.update(cmsContentWorkingCopies).set({ version: sql`${cmsContentWorkingCopies.version} + 1` }).where(eq(cmsContentWorkingCopies.contentId, id));
-    const [row] = await tx.update(cmsContents).set({
-      lockedAt: now,
-      lockedBy: user.userId,
-      lockReason: reason.trim(),
-      scheduledAt: null,
-      version: sql`${cmsContents.version} + 1`,
-    }).where(and(eq(cmsContents.id, id), isNull(cmsContents.lockedAt))).returning();
+    await tx
+      .update(cmsContentWorkingCopies)
+      .set({ version: sql`${cmsContentWorkingCopies.version} + 1` })
+      .where(eq(cmsContentWorkingCopies.contentId, id));
+    const [row] = await tx
+      .update(cmsContents)
+      .set({
+        lockedAt: now,
+        lockedBy: user.userId,
+        lockReason: reason.trim(),
+        scheduledAt: null,
+        version: sql`${cmsContents.version} + 1`,
+      })
+      .where(and(eq(cmsContents.id, id), isNull(cmsContents.lockedAt)))
+      .returning();
     const locked = requireRow(row, '内容锁状态已变化，请刷新后重试', 409);
     await logContentOp(tx, id, 'locked', reason.trim());
     return locked;
@@ -82,13 +89,20 @@ export async function unlockCmsContent(id: number, expectedVersion?: number) {
   await db.transaction(async (tx) => {
     const working = await requireCmsWorkingCopy(tx, id, true);
     assertCmsContentVersion(working, expectedVersion);
-    await tx.update(cmsContentWorkingCopies).set({ version: sql`${cmsContentWorkingCopies.version} + 1` }).where(eq(cmsContentWorkingCopies.contentId, id));
-    const [row] = await tx.update(cmsContents).set({
-      lockedAt: null,
-      lockedBy: null,
-      lockReason: null,
-      version: sql`${cmsContents.version} + 1`,
-    }).where(and(eq(cmsContents.id, id), isNotNull(cmsContents.lockedAt))).returning({ id: cmsContents.id });
+    await tx
+      .update(cmsContentWorkingCopies)
+      .set({ version: sql`${cmsContentWorkingCopies.version} + 1` })
+      .where(eq(cmsContentWorkingCopies.contentId, id));
+    const [row] = await tx
+      .update(cmsContents)
+      .set({
+        lockedAt: null,
+        lockedBy: null,
+        lockReason: null,
+        version: sql`${cmsContents.version} + 1`,
+      })
+      .where(and(eq(cmsContents.id, id), isNotNull(cmsContents.lockedAt)))
+      .returning({ id: cmsContents.id });
     requireRow(row, '内容锁状态已变化，请刷新后重试', 409);
     await logContentOp(tx, id, 'unlocked');
   });

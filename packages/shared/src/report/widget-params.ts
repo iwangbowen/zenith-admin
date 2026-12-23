@@ -6,7 +6,10 @@ import type { ReportFieldType, ReportFilterType } from './types';
  * 按组件的参数绑定，从看板筛选器当前值中取出该组件的取数参数。
  * 服务端看板取数与前端设计器 / 预览取数共用，保证同一份筛选值两侧算出的参数一致。
  */
-export function computeWidgetParams(widget: ReportWidget, filterValues: Record<string, unknown>): Record<string, unknown> {
+export function computeWidgetParams(
+  widget: ReportWidget,
+  filterValues: Record<string, unknown>,
+): Record<string, unknown> {
   const params: Record<string, unknown> = {};
   for (const binding of widget.paramBindings ?? []) {
     if (binding.filterId && binding.param) params[binding.param] = filterValues[binding.filterId];
@@ -66,13 +69,13 @@ export function findIncompatibleWidgetParamBindings(
       if (!declared) continue;
       const param = declared.find((item) => item.name === binding.param);
       if (!param) {
-        issues.push(`组件「${title}」绑定的参数「${binding.param}」未在${widget.metricId ? `指标 #${widget.metricId} 的数据集` : `数据集 #${widget.datasetId}`}中声明`);
+        issues.push(
+          `组件「${title}」绑定的参数「${binding.param}」未在${widget.metricId ? `指标 #${widget.metricId} 的数据集` : `数据集 #${widget.datasetId}`}中声明`,
+        );
         continue;
       }
       if (!isParamBindingCompatible(filter.type, param.type ?? 'string')) {
-        const reason = filter.type === 'date'
-          ? '日期筛选器只能绑文本/日期参数'
-          : '区间/多选筛选器不能绑定单个参数';
+        const reason = filter.type === 'date' ? '日期筛选器只能绑文本/日期参数' : '区间/多选筛选器不能绑定单个参数';
         issues.push(
           `组件「${title}」的参数「${param.label || param.name}」不能绑定筛选器「${filter.label || filter.id}」：${reason}`,
         );

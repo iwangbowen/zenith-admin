@@ -20,10 +20,7 @@ const mpDraftCrud = defineCrudService(mpDraftContract, {
   notFound: '图文草稿不存在',
   tenant: true,
   list: (q) => ({
-    where: [
-      eq(mpDrafts.accountId, q.accountId),
-      keywordCondition(q.keyword, [mpDrafts.title], 'ilike'),
-    ],
+    where: [eq(mpDrafts.accountId, q.accountId), keywordCondition(q.keyword, [mpDrafts.title], 'ilike')],
     orderBy: [desc(mpDrafts.id)],
   }),
   create: {
@@ -73,6 +70,10 @@ export async function pushMpDraft(id: number) {
   } catch (err) {
     return mapWechatError(err);
   }
-  const [updated] = await db.update(mpDrafts).set({ wechatMediaId: mediaId, status: 'published' }).where(eq(mpDrafts.id, id)).returning();
+  const [updated] = await db
+    .update(mpDrafts)
+    .set({ wechatMediaId: mediaId, status: 'published' })
+    .where(eq(mpDrafts.id, id))
+    .returning();
   return mapMpDraft(updated);
 }

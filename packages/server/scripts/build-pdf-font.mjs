@@ -44,6 +44,6 @@ if (lost.length > 0) {
 fs.writeFileSync(SUBSET_FONT, output);
 const unavailable = [...codePoints].filter((cp) => !full.hasGlyphForCodePoint(cp)).length;
 console.log(
-  `[build-pdf-font] ${codePoints.size} 个码点（全量字体本身不含 ${unavailable} 个）→ ${rel(SUBSET_FONT)}：`
-  + `${mb(source.length)} → ${mb(output.length)}，${subset.numGlyphs} 个字形`,
+  `[build-pdf-font] ${codePoints.size} 个码点（全量字体本身不含 ${unavailable} 个）→ ${rel(SUBSET_FONT)}：` +
+    `${mb(source.length)} → ${mb(output.length)}，${subset.numGlyphs} 个字形`,
 );

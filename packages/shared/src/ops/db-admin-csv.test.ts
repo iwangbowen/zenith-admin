@@ -1,10 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  encodeDbAdminCsv,
-  encodeDbAdminCsvCell,
-  encodeDbAdminCsvHeader,
-  parseDbAdminCsv,
-} from './db-admin-csv';
+import { encodeDbAdminCsv, encodeDbAdminCsvCell, encodeDbAdminCsvHeader, parseDbAdminCsv } from './db-admin-csv';
 import { dbAdminContract } from './contracts/db-admin';
 
 const columns = [
@@ -27,25 +22,29 @@ describe('db-admin 可回导 PostgreSQL CSV', () => {
     ];
 
     const csv = encodeDbAdminCsv(columns, rows, 'reimport');
-    expect(csv).toBe([
-      'id,amount,note,flag,payload',
-      '900719925474099312345,-0.0000,"",false,"{""n"":1.50}"',
-      '2,-123456789012345.6789,,true,',
-      '3,,NULL,,null',
-      '4,-12.3400,=1+1,,',
-      '5,0.0000,"a,b""c\nd",,',
-      '6,1.0000,"  spaced  ",,',
-    ].join('\n'));
+    expect(csv).toBe(
+      [
+        'id,amount,note,flag,payload',
+        '900719925474099312345,-0.0000,"",false,"{""n"":1.50}"',
+        '2,-123456789012345.6789,,true,',
+        '3,,NULL,,null',
+        '4,-12.3400,=1+1,,',
+        '5,0.0000,"a,b""c\nd",,',
+        '6,1.0000,"  spaced  ",,',
+      ].join('\n'),
+    );
 
     const parsed = parseDbAdminCsv(csv, 'reimport');
     expect(parsed.headers).toEqual(['id', 'amount', 'note', 'flag', 'payload']);
-    expect(parsed.rows).toEqual(rows.map((row) => ({
-      id: row.id,
-      amount: row.amount,
-      note: row.note,
-      flag: row.flag === null ? null : String(row.flag),
-      payload: row.payload,
-    })));
+    expect(parsed.rows).toEqual(
+      rows.map((row) => ({
+        id: row.id,
+        amount: row.amount,
+        note: row.note,
+        flag: row.flag === null ? null : String(row.flag),
+        payload: row.payload,
+      })),
+    );
   });
 
   it('短行缺失的尾部字段保持省略，不折叠为 NULL 或空串', () => {
@@ -91,10 +90,9 @@ describe('db-admin Excel 安全 CSV', () => {
 
   it('NULL / 空串输出空字段，对象按 JSON 文本转义，默认模式为 Excel 安全', () => {
     const rows = [{ id: 1, amount: '-12.30', note: '=1+1', flag: false, payload: { n: 1 } }];
-    expect(encodeDbAdminCsv(columns, rows)).toBe([
-      'id,amount,note,flag,payload',
-      '1,-12.30,\'=1+1,false,"{""n"":1}"',
-    ].join('\n'));
+    expect(encodeDbAdminCsv(columns, rows)).toBe(
+      ['id,amount,note,flag,payload', '1,-12.30,\'=1+1,false,"{""n"":1}"'].join('\n'),
+    );
     expect(encodeDbAdminCsvCell(null, 'text', 'excel')).toBe('');
     expect(encodeDbAdminCsvCell('', 'text', 'excel')).toBe('');
     expect(encodeDbAdminCsvHeader([{ name: '=a', dataType: 'text' }], 'excel')).toBe("'=a");
@@ -103,8 +101,10 @@ describe('db-admin Excel 安全 CSV', () => {
   it('导出契约默认 Excel 安全模式，显式接受可回导模式', () => {
     const body = dbAdminContract.exportBrowseCsv.body!;
     expect(body.parse({})).toEqual({ mode: 'excel' });
-    expect(body.parse({ mode: 'reimport', filters: [{ column: 'id', op: 'eq', values: ['1'] }] }))
-      .toMatchObject({ mode: 'reimport', filters: [{ column: 'id', op: 'eq', values: ['1'] }] });
+    expect(body.parse({ mode: 'reimport', filters: [{ column: 'id', op: 'eq', values: ['1'] }] })).toMatchObject({
+      mode: 'reimport',
+      filters: [{ column: 'id', op: 'eq', values: ['1'] }],
+    });
     expect(() => body.parse({ mode: 'unknown' })).toThrow();
   });
 });

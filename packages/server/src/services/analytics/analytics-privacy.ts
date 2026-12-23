@@ -15,7 +15,7 @@ export function scrubAnalyticsProperties<T extends Record<string, unknown> | unk
   value: T,
   schema?: readonly AnalyticsEventPropertyDef[] | null,
 ): T {
-  const privateKeys = new Set(schema?.filter(field => field.pii).map(field => field.key));
+  const privateKeys = new Set(schema?.filter((field) => field.pii).map((field) => field.key));
   const filtered = privateKeys.size
     ? Object.fromEntries(Object.entries(value).filter(([key]) => !privateKeys.has(key)))
     : value;

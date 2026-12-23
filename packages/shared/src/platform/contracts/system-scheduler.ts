@@ -1,5 +1,12 @@
 import * as z from 'zod';
-import { dateRangeQuery, idParam, logCleanupDaysQuery, paginated, paginationQuery, queryEnum } from '../../core/api-schemas';
+import {
+  dateRangeQuery,
+  idParam,
+  logCleanupDaysQuery,
+  paginated,
+  paginationQuery,
+  queryEnum,
+} from '../../core/api-schemas';
 import { defineContract, op } from '../../core/contract';
 import {
   PROCESS_ROLES,
@@ -50,102 +57,114 @@ export const systemSchedulerTaskBaseSchema = z.object({
 
 export type SystemSchedulerTaskBase = z.infer<typeof systemSchedulerTaskBaseSchema>;
 
-export const systemSchedulerTaskSchema = systemSchedulerTaskBaseSchema.extend({
-  nextRunAt: z.string().nullable(),
-  running: z.boolean(),
-  totalRuns: z.int(),
-  successCount: z.int(),
-  failedCount: z.int(),
-  alertCount: z.int(),
-  lastAlertAt: z.string().nullable(),
-  lastAlertMessage: z.string().nullable(),
-  queueQueuedCount: z.int(),
-  queueActiveCount: z.int(),
-  queueDeferredCount: z.int(),
-  queueTotalCount: z.int(),
-  queueFailedCount: z.int(),
-  queueCompletedCount: z.int(),
-  queueStateCounts: z.record(z.string(), z.int()),
-}).meta({ id: 'SystemSchedulerTask' });
+export const systemSchedulerTaskSchema = systemSchedulerTaskBaseSchema
+  .extend({
+    nextRunAt: z.string().nullable(),
+    running: z.boolean(),
+    totalRuns: z.int(),
+    successCount: z.int(),
+    failedCount: z.int(),
+    alertCount: z.int(),
+    lastAlertAt: z.string().nullable(),
+    lastAlertMessage: z.string().nullable(),
+    queueQueuedCount: z.int(),
+    queueActiveCount: z.int(),
+    queueDeferredCount: z.int(),
+    queueTotalCount: z.int(),
+    queueFailedCount: z.int(),
+    queueCompletedCount: z.int(),
+    queueStateCounts: z.record(z.string(), z.int()),
+  })
+  .meta({ id: 'SystemSchedulerTask' });
 
 export type SystemSchedulerTask = z.infer<typeof systemSchedulerTaskSchema>;
 
-export const systemSchedulerRunSchema = z.object({
-  id: z.int(),
-  taskName: z.string(),
-  taskTitle: z.string(),
-  taskType: z.enum(SYSTEM_SCHEDULER_TASK_TYPES),
-  module: z.string(),
-  triggerType: z.enum(SYSTEM_SCHEDULER_TRIGGER_TYPES),
-  status: z.enum(SYSTEM_SCHEDULER_RUN_STATUSES),
-  jobId: z.string().nullable(),
-  nodeId: z.string().nullable(),
-  nodeHostname: z.string().nullable(),
-  nodePid: z.int().nullable(),
-  triggeredBy: z.int().nullable(),
-  startedAt: z.string(),
-  endedAt: z.string().nullable(),
-  durationMs: z.int().nullable(),
-  resultMessage: z.string().nullable(),
-  errorMessage: z.string().nullable(),
-  alertedAt: z.string().nullable(),
-  alertMessage: z.string().nullable(),
-  alertSentAt: z.string().nullable(),
-  alertChannels: z.array(z.enum(SYSTEM_SCHEDULER_ALERT_CHANNELS)),
-  alertAckAt: z.string().nullable(),
-  alertAckBy: z.int().nullable(),
-  alertAckByName: z.string().nullable(),
-  alertAckNote: z.string().nullable(),
-  createdAt: z.string(),
-}).meta({ id: 'SystemSchedulerRun' });
+export const systemSchedulerRunSchema = z
+  .object({
+    id: z.int(),
+    taskName: z.string(),
+    taskTitle: z.string(),
+    taskType: z.enum(SYSTEM_SCHEDULER_TASK_TYPES),
+    module: z.string(),
+    triggerType: z.enum(SYSTEM_SCHEDULER_TRIGGER_TYPES),
+    status: z.enum(SYSTEM_SCHEDULER_RUN_STATUSES),
+    jobId: z.string().nullable(),
+    nodeId: z.string().nullable(),
+    nodeHostname: z.string().nullable(),
+    nodePid: z.int().nullable(),
+    triggeredBy: z.int().nullable(),
+    startedAt: z.string(),
+    endedAt: z.string().nullable(),
+    durationMs: z.int().nullable(),
+    resultMessage: z.string().nullable(),
+    errorMessage: z.string().nullable(),
+    alertedAt: z.string().nullable(),
+    alertMessage: z.string().nullable(),
+    alertSentAt: z.string().nullable(),
+    alertChannels: z.array(z.enum(SYSTEM_SCHEDULER_ALERT_CHANNELS)),
+    alertAckAt: z.string().nullable(),
+    alertAckBy: z.int().nullable(),
+    alertAckByName: z.string().nullable(),
+    alertAckNote: z.string().nullable(),
+    createdAt: z.string(),
+  })
+  .meta({ id: 'SystemSchedulerRun' });
 
 export type SystemSchedulerRun = z.infer<typeof systemSchedulerRunSchema>;
 
-export const systemSchedulerNodeSchema = z.object({
-  nodeId: z.string(),
-  hostname: z.string(),
-  pid: z.int(),
-  /** 该进程承担的角色；只含 `api` 的节点仅声明任务、不执行 */
-  roles: z.array(z.enum(PROCESS_ROLES)),
-  version: z.string().nullable(),
-  startedAt: z.string(),
-  lastHeartbeatAt: z.string(),
-  registeredTaskCount: z.int(),
-  runningJobCount: z.int(),
-  active: z.boolean(),
-  stale: z.boolean(),
-  metadata: z.record(z.string(), z.unknown()),
-  createdAt: z.string(),
-  updatedAt: z.string(),
-}).meta({ id: 'SystemSchedulerNode' });
+export const systemSchedulerNodeSchema = z
+  .object({
+    nodeId: z.string(),
+    hostname: z.string(),
+    pid: z.int(),
+    /** 该进程承担的角色；只含 `api` 的节点仅声明任务、不执行 */
+    roles: z.array(z.enum(PROCESS_ROLES)),
+    version: z.string().nullable(),
+    startedAt: z.string(),
+    lastHeartbeatAt: z.string(),
+    registeredTaskCount: z.int(),
+    runningJobCount: z.int(),
+    active: z.boolean(),
+    stale: z.boolean(),
+    metadata: z.record(z.string(), z.unknown()),
+    createdAt: z.string(),
+    updatedAt: z.string(),
+  })
+  .meta({ id: 'SystemSchedulerNode' });
 
 export type SystemSchedulerNode = z.infer<typeof systemSchedulerNodeSchema>;
 
-export const systemSchedulerRunResultSchema = z.object({
-  message: z.string(),
-  runId: z.int().nullable().meta({ description: '本次触发对应的运行记录；已有排队作业、本次触发与之合并时为 null' }),
-  jobId: z.string().nullable(),
-}).meta({ id: 'SystemSchedulerRunResult' });
+export const systemSchedulerRunResultSchema = z
+  .object({
+    message: z.string(),
+    runId: z.int().nullable().meta({ description: '本次触发对应的运行记录；已有排队作业、本次触发与之合并时为 null' }),
+    jobId: z.string().nullable(),
+  })
+  .meta({ id: 'SystemSchedulerRunResult' });
 
 export type SystemSchedulerRunResult = z.infer<typeof systemSchedulerRunResultSchema>;
 
 /** 任务策略（持久化记录；时间戳为 ISO 8601） */
-export const systemSchedulerTaskConfigSchema = z.object({
-  taskName: z.string(),
-  ...systemSchedulerTaskPolicyFields,
-  createdAt: z.string(),
-  updatedAt: z.string(),
-}).meta({ id: 'SystemSchedulerTaskConfig' });
+export const systemSchedulerTaskConfigSchema = z
+  .object({
+    taskName: z.string(),
+    ...systemSchedulerTaskPolicyFields,
+    createdAt: z.string(),
+    updatedAt: z.string(),
+  })
+  .meta({ id: 'SystemSchedulerTaskConfig' });
 
 export type SystemSchedulerTaskConfig = z.infer<typeof systemSchedulerTaskConfigSchema>;
 
-export const systemSchedulerCleanupResultSchema = z.object({
-  message: z.string(),
-  deletedByAge: z.int(),
-  deletedByCount: z.int(),
-  totalBefore: z.int(),
-  totalAfter: z.int(),
-}).meta({ id: 'SystemSchedulerCleanupResult' });
+export const systemSchedulerCleanupResultSchema = z
+  .object({
+    message: z.string(),
+    deletedByAge: z.int(),
+    deletedByCount: z.int(),
+    totalBefore: z.int(),
+    totalAfter: z.int(),
+  })
+  .meta({ id: 'SystemSchedulerCleanupResult' });
 
 export type SystemSchedulerCleanupResult = z.infer<typeof systemSchedulerCleanupResultSchema>;
 
@@ -166,32 +185,71 @@ export const systemSchedulerRunListQuery = paginationQuery.extend({
 
 export const systemSchedulerCleanupQuery = z.object({
   taskName: z.string().optional().meta({ description: '只清理该任务的运行日志；缺省清理全部' }),
-  days: logCleanupDaysQuery.removeDefault().optional().meta({ description: '清理多少天之前的运行日志；0 表示全部已结束日志，省略时按各任务留存策略清理；运行中记录始终保留' }),
+  days: logCleanupDaysQuery.removeDefault().optional().meta({
+    description: '清理多少天之前的运行日志；0 表示全部已结束日志，省略时按各任务留存策略清理；运行中记录始终保留',
+  }),
 });
 
 export const systemSchedulerTaskNameParam = z.object({
   name: z.string().min(1).meta({ description: '系统调度任务标识', example: 'export-file-cleanup' }),
 });
 
-export const systemSchedulerContract = defineContract('/api/system-scheduler', {
-  tasks: op.get('/tasks', { access: { permission: 'system:scheduler:view' }, response: z.array(systemSchedulerTaskSchema), summary: '系统调度任务列表' }),
-  runs: op.get('/runs', { access: { permission: 'system:scheduler:view' }, query: systemSchedulerRunListQuery, response: paginated(systemSchedulerRunSchema), summary: '系统调度运行日志' }),
-  cleanupRuns: op.post('/runs/cleanup', { access: { permission: 'system:scheduler:cleanup' }, audit: '手动清理系统调度运行日志', query: systemSchedulerCleanupQuery, response: systemSchedulerCleanupResultSchema, summary: '手动清理系统调度运行日志' }),
-  runDetail: op.get('/runs/{id}', { access: { permission: 'system:scheduler:view' }, params: idParam, response: systemSchedulerRunSchema, summary: '系统调度运行日志详情' }),
-  acknowledgeAlert: op.post('/runs/{id}/ack-alert', {
-    access: { permission: 'system:scheduler:alert' }, audit: '确认系统调度告警',
-    params: idParam,
-    body: acknowledgeSystemSchedulerAlertSchema,
-    response: systemSchedulerRunSchema,
-    summary: '确认系统调度告警',
-  }),
-  nodes: op.get('/nodes', { access: { permission: 'system:scheduler:view' }, query: paginationQuery, response: paginated(systemSchedulerNodeSchema), summary: '系统调度节点列表' }),
-  runTask: op.post('/tasks/{name}/run', { access: { permission: 'system:scheduler:run' }, audit: '手动执行系统周期任务', params: systemSchedulerTaskNameParam, response: systemSchedulerRunResultSchema, summary: '手动执行系统周期任务' }),
-  updateTaskConfig: op.put('/tasks/{name}/config', {
-    access: { permission: 'system:scheduler:config' }, audit: '更新系统调度任务策略',
-    params: systemSchedulerTaskNameParam,
-    body: updateSystemSchedulerTaskConfigSchema,
-    response: systemSchedulerTaskConfigSchema,
-    summary: '更新系统调度任务策略',
-  }),
-}, { auditModule: '系统调度', tags: ['SystemScheduler'] });
+export const systemSchedulerContract = defineContract(
+  '/api/system-scheduler',
+  {
+    tasks: op.get('/tasks', {
+      access: { permission: 'system:scheduler:view' },
+      response: z.array(systemSchedulerTaskSchema),
+      summary: '系统调度任务列表',
+    }),
+    runs: op.get('/runs', {
+      access: { permission: 'system:scheduler:view' },
+      query: systemSchedulerRunListQuery,
+      response: paginated(systemSchedulerRunSchema),
+      summary: '系统调度运行日志',
+    }),
+    cleanupRuns: op.post('/runs/cleanup', {
+      access: { permission: 'system:scheduler:cleanup' },
+      audit: '手动清理系统调度运行日志',
+      query: systemSchedulerCleanupQuery,
+      response: systemSchedulerCleanupResultSchema,
+      summary: '手动清理系统调度运行日志',
+    }),
+    runDetail: op.get('/runs/{id}', {
+      access: { permission: 'system:scheduler:view' },
+      params: idParam,
+      response: systemSchedulerRunSchema,
+      summary: '系统调度运行日志详情',
+    }),
+    acknowledgeAlert: op.post('/runs/{id}/ack-alert', {
+      access: { permission: 'system:scheduler:alert' },
+      audit: '确认系统调度告警',
+      params: idParam,
+      body: acknowledgeSystemSchedulerAlertSchema,
+      response: systemSchedulerRunSchema,
+      summary: '确认系统调度告警',
+    }),
+    nodes: op.get('/nodes', {
+      access: { permission: 'system:scheduler:view' },
+      query: paginationQuery,
+      response: paginated(systemSchedulerNodeSchema),
+      summary: '系统调度节点列表',
+    }),
+    runTask: op.post('/tasks/{name}/run', {
+      access: { permission: 'system:scheduler:run' },
+      audit: '手动执行系统周期任务',
+      params: systemSchedulerTaskNameParam,
+      response: systemSchedulerRunResultSchema,
+      summary: '手动执行系统周期任务',
+    }),
+    updateTaskConfig: op.put('/tasks/{name}/config', {
+      access: { permission: 'system:scheduler:config' },
+      audit: '更新系统调度任务策略',
+      params: systemSchedulerTaskNameParam,
+      body: updateSystemSchedulerTaskConfigSchema,
+      response: systemSchedulerTaskConfigSchema,
+      summary: '更新系统调度任务策略',
+    }),
+  },
+  { auditModule: '系统调度', tags: ['SystemScheduler'] },
+);

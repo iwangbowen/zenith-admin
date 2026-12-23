@@ -52,7 +52,10 @@ export function verifyLicenseEnvelope(raw: string): VerifyResult {
 
   const publicKey = resolveIssuerPublicKey(envelope.keyId);
   if (!publicKey) {
-    return { ok: false, reason: `无法识别的签发密钥（keyId=${envelope.keyId}），请检查 LICENSE_ISSUER_PUBLIC_KEY 配置` };
+    return {
+      ok: false,
+      reason: `无法识别的签发密钥（keyId=${envelope.keyId}），请检查 LICENSE_ISSUER_PUBLIC_KEY 配置`,
+    };
   }
 
   const payloadBytes = decodeBase64Url(envelope.payload);

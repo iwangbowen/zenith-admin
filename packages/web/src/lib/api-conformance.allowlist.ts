@@ -13,6 +13,7 @@ export const API_CONFORMANCE_ALLOWLIST: readonly ApiConformanceException[] = [
   {
     method: 'POST',
     path: '/api/member/files/avatar',
-    reason: '会员前台头像上传（EditProfilePage / useUploadMemberAvatar）尚无服务端路由，需在 member 域补充契约与上传实现',
+    reason:
+      '会员前台头像上传（EditProfilePage / useUploadMemberAvatar）尚无服务端路由，需在 member 域补充契约与上传实现',
   },
 ];

@@ -58,19 +58,32 @@ export const ACQUISITION_CHANNEL_SQL = sql<string>`
 /** 维度 → SQL 取值表达式（NULL 表示空值，由外层归一为「未知」） */
 export function breakdownValueSql(dimension: AnalyticsBreakdownDimension): SQL<string | null> {
   switch (dimension) {
-    case 'browser': return sql`${userEvents.browser}`;
-    case 'os': return sql`${userEvents.os}`;
-    case 'deviceType': return sql`${userEvents.deviceType}::text`;
-    case 'region': return sql`${userEvents.region}`;
-    case 'country': return sql`${userEvents.country}`;
-    case 'source': return sql`${userEvents.source}::text`;
-    case 'appId': return sql`${userEvents.appId}`;
-    case 'environment': return sql`${userEvents.environment}`;
-    case 'channel': return ACQUISITION_CHANNEL_SQL as SQL<string | null>;
-    case 'utmSource': return sql`${userEvents.utmSource}`;
-    case 'utmMedium': return sql`${userEvents.utmMedium}`;
-    case 'utmCampaign': return sql`${userEvents.utmCampaign}`;
-    case 'referrerHost': return REFERRER_HOST_SQL;
+    case 'browser':
+      return sql`${userEvents.browser}`;
+    case 'os':
+      return sql`${userEvents.os}`;
+    case 'deviceType':
+      return sql`${userEvents.deviceType}::text`;
+    case 'region':
+      return sql`${userEvents.region}`;
+    case 'country':
+      return sql`${userEvents.country}`;
+    case 'source':
+      return sql`${userEvents.source}::text`;
+    case 'appId':
+      return sql`${userEvents.appId}`;
+    case 'environment':
+      return sql`${userEvents.environment}`;
+    case 'channel':
+      return ACQUISITION_CHANNEL_SQL as SQL<string | null>;
+    case 'utmSource':
+      return sql`${userEvents.utmSource}`;
+    case 'utmMedium':
+      return sql`${userEvents.utmMedium}`;
+    case 'utmCampaign':
+      return sql`${userEvents.utmCampaign}`;
+    case 'referrerHost':
+      return REFERRER_HOST_SQL;
     default:
       throw new HTTPException(400, { message: `不支持的拆分维度：${dimension as string}` });
   }
@@ -90,7 +103,10 @@ export function breakdownValueCondition(dimension: AnalyticsBreakdownDimension, 
 export function breakdownLabel(dimension: AnalyticsBreakdownDimension, value: string): string {
   if (value !== '') return value;
   // 来源类维度的空值语义是「没有来源」，即直接访问，而不是「不知道」
-  return dimension === 'referrerHost' || dimension === 'utmSource' || dimension === 'utmMedium' || dimension === 'utmCampaign'
+  return dimension === 'referrerHost' ||
+    dimension === 'utmSource' ||
+    dimension === 'utmMedium' ||
+    dimension === 'utmCampaign'
     ? '直接访问'
     : ANALYTICS_BREAKDOWN_UNKNOWN_LABEL;
 }
@@ -151,7 +167,10 @@ export async function resolveComparisonSeries(
         key: ANALYTICS_BREAKDOWN_OTHER_KEY,
         label: ANALYTICS_BREAKDOWN_OTHER_LABEL,
         // COALESCE 到 '' 后再取反，才能把 NULL 行正确归入长尾（NULL NOT IN (...) 恒为 NULL）
-        condition: sql`COALESCE(${expr}, '') NOT IN (${sql.join(head.map((v) => sql`${v}`), sql`, `)})`,
+        condition: sql`COALESCE(${expr}, '') NOT IN (${sql.join(
+          head.map((v) => sql`${v}`),
+          sql`, `,
+        )})`,
       });
     }
     return series;

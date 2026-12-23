@@ -37,17 +37,15 @@ export function useFilePreviewWorkspace<T>({
 
   const openPreview = useEventCallback(async (item: T): Promise<void> => {
     const target = toTarget(item);
-    const useSidebar = mode === 'sidebar' && (
-      shouldUseSidebar
-        ? shouldUseSidebar(item, target)
-        : isSidebarPreviewFile(target.mimeType, target.originalName)
-    );
+    const useSidebar =
+      mode === 'sidebar' &&
+      (shouldUseSidebar ? shouldUseSidebar(item, target) : isSidebarPreviewFile(target.mimeType, target.originalName));
     if (useSidebar) {
-      setPreviewTabs((prev) => (
+      setPreviewTabs((prev) =>
         prev.some((tab) => tab.id === target.id)
           ? prev.map((tab) => (tab.id === target.id ? target : tab))
-          : [...prev, target]
-      ));
+          : [...prev, target],
+      );
       setActivePreviewKey(target.id);
       return;
     }
@@ -67,18 +65,23 @@ export function useFilePreviewWorkspace<T>({
     setActivePreviewKey(result.activeKey);
   });
 
-  const closePreviewTab = useCallback((key: string) => {
-    closePreviewTabAction('close', key);
-  }, [closePreviewTabAction]);
+  const closePreviewTab = useCallback(
+    (key: string) => {
+      closePreviewTabAction('close', key);
+    },
+    [closePreviewTabAction],
+  );
   const closeAllPreviews = useCallback(() => {
     setPreviewTabs([]);
     setActivePreviewKey(null);
   }, []);
 
   const reorderPreviews = useCallback((fromKey: string, toKey: string) => {
-    setPreviewTabs((prev) => reorderTabList(prev, fromKey, toKey, {
-      keyOf: (tab) => tab.id,
-    }));
+    setPreviewTabs((prev) =>
+      reorderTabList(prev, fromKey, toKey, {
+        keyOf: (tab) => tab.id,
+      }),
+    );
   }, []);
 
   const changeMode = useEventCallback((next: FilePreviewMode) => {

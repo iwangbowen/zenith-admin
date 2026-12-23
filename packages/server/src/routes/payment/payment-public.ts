@@ -16,13 +16,21 @@ import { HTTPException } from 'hono/http-exception';
 import { lazyService } from '../../lib/lazy-service';
 
 const { handleNotify } = lazyService(() => import('../../services/payment/payment.service'));
-const { handleWechatComplaintNotification } = lazyService(() => import('../../services/payment/payment-dispute.service'));
+const { handleWechatComplaintNotification } = lazyService(
+  () => import('../../services/payment/payment-dispute.service'),
+);
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 
 const NotifyParam = z.object({
-  channel: z.enum(['wechat', 'alipay', 'unionpay']).openapi({ param: { name: 'channel', in: 'path' }, example: 'wechat' }),
-  callbackToken: z.string().min(32).max(64).openapi({ param: { name: 'callbackToken', in: 'path' }, example: 'nondiscoverable-callback-token' }),
+  channel: z
+    .enum(['wechat', 'alipay', 'unionpay'])
+    .openapi({ param: { name: 'channel', in: 'path' }, example: 'wechat' }),
+  callbackToken: z
+    .string()
+    .min(32)
+    .max(64)
+    .openapi({ param: { name: 'callbackToken', in: 'path' }, example: 'nondiscoverable-callback-token' }),
 });
 
 const notifyRoute = defineOpenAPIRoute({
@@ -32,13 +40,20 @@ const notifyRoute = defineOpenAPIRoute({
     tags: ['支付回调（公开）'],
     summary: '支付异步回调（公开，无需登录，由微信/支付宝服务器调用）',
     security: [],
-    description: '渠道服务器在支付/退款完成后回调此端点。服务端读取原始 body 验签后幂等更新订单/退款，并返回渠道要求的 ACK（微信 JSON、支付宝纯文本）。',
+    description:
+      '渠道服务器在支付/退款完成后回调此端点。服务端读取原始 body 验签后幂等更新订单/退款，并返回渠道要求的 ACK（微信 JSON、支付宝纯文本）。',
     request: { params: NotifyParam },
     responses: {
-      200: { description: '回调处理 ACK（渠道要求的纯文本或 JSON）', content: { 'text/plain': { schema: z.string() } } },
+      200: {
+        description: '回调处理 ACK（渠道要求的纯文本或 JSON）',
+        content: { 'text/plain': { schema: z.string() } },
+      },
       400: { description: '回调报文不合法 ACK', content: { 'text/plain': { schema: z.string() } } },
       401: { description: '验签失败 ACK', content: { 'text/plain': { schema: z.string() } } },
-      500: { description: '业务处理失败 ACK（渠道将按其重试策略重发通知）', content: { 'text/plain': { schema: z.string() } } },
+      500: {
+        description: '业务处理失败 ACK（渠道将按其重试策略重发通知）',
+        content: { 'text/plain': { schema: z.string() } },
+      },
     },
   }),
   handler: async (c) => {

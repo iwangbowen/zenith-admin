@@ -34,5 +34,7 @@ export function parseTemplateVariables(raw: string | undefined): Record<string, 
     Toast.error('变量必须是 JSON 对象');
     abortSubmit();
   }
-  return Object.fromEntries(Object.entries(parsed as Record<string, unknown>).map(([key, value]) => [key, String(value)]));
+  return Object.fromEntries(
+    Object.entries(parsed as Record<string, unknown>).map(([key, value]) => [key, String(value)]),
+  );
 }

@@ -1,4 +1,9 @@
-import { businessFileContract, fileAuditContract, fileContract, fileStorageConfigContract } from '@zenith/shared/platform';
+import {
+  businessFileContract,
+  fileAuditContract,
+  fileContract,
+  fileStorageConfigContract,
+} from '@zenith/shared/platform';
 import { defineRouteDomain } from '../_kit';
 import businessFilesRoutes from './business-files';
 import fileAuditRoutes from './file-audit';

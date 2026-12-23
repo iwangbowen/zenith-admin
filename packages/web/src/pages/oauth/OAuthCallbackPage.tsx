@@ -31,7 +31,9 @@ export default function OAuthCallbackPage() {
     const failTo = (path: '/profile' | '/login', text: string) => {
       setMessage(text);
       Toast.error(text);
-      setTimeout(() => { void navigate({ href: path, replace: true }).catch(() => {}); }, 2000);
+      setTimeout(() => {
+        void navigate({ href: path, replace: true }).catch(() => {});
+      }, 2000);
     };
 
     if (!code || !state || !provider) {
@@ -39,7 +41,10 @@ export default function OAuthCallbackPage() {
       return;
     }
     if (!pending || pending.state !== state || pending.provider !== provider) {
-      failTo(pending?.intent === 'bind' ? '/profile' : '/login', '第三方登录状态已失效或不是由本浏览器发起，请重新操作');
+      failTo(
+        pending?.intent === 'bind' ? '/profile' : '/login',
+        '第三方登录状态已失效或不是由本浏览器发起，请重新操作',
+      );
       return;
     }
 
@@ -81,7 +86,16 @@ export default function OAuthCallbackPage() {
   }, [code, provider, state, navigate]);
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100vh', gap: 16 }}>
+    <div
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        justifyContent: 'center',
+        height: '100vh',
+        gap: 16,
+      }}
+    >
       <Spin size="large" />
       <span>{message}</span>
     </div>

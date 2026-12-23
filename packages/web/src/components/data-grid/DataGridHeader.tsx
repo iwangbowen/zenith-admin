@@ -63,29 +63,39 @@ export function DataGridHeader({
               icon={<Database size={13} />}
               active={serverSorted === 'asc'}
               onClick={() => applySort('server', col.name, 'asc')}
-            >数据库升序排序</Dropdown.Item>
+            >
+              数据库升序排序
+            </Dropdown.Item>
             <Dropdown.Item
               icon={<Database size={13} />}
               active={serverSorted === 'desc'}
               onClick={() => applySort('server', col.name, 'desc')}
-            >数据库降序排序</Dropdown.Item>
+            >
+              数据库降序排序
+            </Dropdown.Item>
             <Dropdown.Divider />
             <Dropdown.Item
               icon={<ArrowUp size={13} />}
               active={localSorted === 'asc'}
               onClick={() => applySort('local', col.name, 'asc')}
-            >当前页升序排序</Dropdown.Item>
+            >
+              当前页升序排序
+            </Dropdown.Item>
             <Dropdown.Item
               icon={<ArrowDown size={13} />}
               active={localSorted === 'desc'}
               onClick={() => applySort('local', col.name, 'desc')}
-            >当前页降序排序</Dropdown.Item>
+            >
+              当前页降序排序
+            </Dropdown.Item>
             <Dropdown.Divider />
             <Dropdown.Item
               icon={<X size={13} />}
               disabled={!serverSorted && !localSorted}
               onClick={() => applySort('clear', col.name)}
-            >清除排序</Dropdown.Item>
+            >
+              清除排序
+            </Dropdown.Item>
           </Dropdown.Menu>
         );
         return (
@@ -99,18 +109,25 @@ export function DataGridHeader({
             {col.isPrimaryKey && <KeyRound size={11} className="dg-pk-icon" />}
             {col.fk && <Link2 size={11} style={{ color: 'var(--semi-color-info)', flexShrink: 0 }} />}
             <span className="dg-header-cell__name">{col.name}</span>
-            {col.dataType && (
-              <span className="dg-header-cell__type">{shortTypeName(col.dataType)}</span>
-            )}
+            {col.dataType && <span className="dg-header-cell__type">{shortTypeName(col.dataType)}</span>}
             <span className="dg-header-cell__icons" onClick={(e) => e.stopPropagation()}>
               {localSorted && <span className="dg-sort-badge">页</span>}
-              <Dropdown trigger="click" position="bottomRight" render={sortMenu} getPopupContainer={() => document.body}>
+              <Dropdown
+                trigger="click"
+                position="bottomRight"
+                render={sortMenu}
+                getPopupContainer={() => document.body}
+              >
                 <button
                   type="button"
                   className="dg-cell-action dg-header-sort-btn"
                   aria-label={`排序 ${col.name}`}
                   title={showSortTip ? '打开排序菜单' : undefined}
-                  style={sorted ? { color: 'var(--semi-color-primary)', background: 'var(--semi-color-primary-light-default)' } : undefined}
+                  style={
+                    sorted
+                      ? { color: 'var(--semi-color-primary)', background: 'var(--semi-color-primary-light-default)' }
+                      : undefined
+                  }
                 >
                   {(() => {
                     if (sorted === 'asc') return <ArrowUp size={12} />;
@@ -124,7 +141,10 @@ export function DataGridHeader({
             <span
               className={`dg-resize-handle${resizingCol === col.name ? ' dg-resize-handle--active' : ''}`}
               onMouseDown={(e) => onResizeStart(e, col.name)}
-              onDoubleClick={(e) => { e.stopPropagation(); onAutoFit(col.name); }}
+              onDoubleClick={(e) => {
+                e.stopPropagation();
+                onAutoFit(col.name);
+              }}
               onClick={(e) => e.stopPropagation()}
             />
           </div>

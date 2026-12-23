@@ -34,7 +34,9 @@ describe('formatZodIssue', () => {
 
   it('枚举错误（v4 code=invalid_value）列出允许值', () => {
     const schema = z.object({ status: z.enum(['on', 'off']) });
-    expect(formatZodIssue(firstIssue(schema, { status: 'x' }))).toBe('参数「status」取值不在允许范围内（允许："on" / "off"）');
+    expect(formatZodIssue(firstIssue(schema, { status: 'x' }))).toBe(
+      '参数「status」取值不在允许范围内（允许："on" / "off"）',
+    );
   });
 
   it('字符串长度上限（too_big + origin=string）', () => {
@@ -54,7 +56,9 @@ describe('formatZodIssue', () => {
 
   it('格式错误（invalid_format）带格式名', () => {
     const schema = z.object({ email: z.email() });
-    expect(formatZodIssue(firstIssue(schema, { email: 'not-mail' }))).toBe('参数「email」格式不正确（要求 email 格式）');
+    expect(formatZodIssue(firstIssue(schema, { email: 'not-mail' }))).toBe(
+      '参数「email」格式不正确（要求 email 格式）',
+    );
   });
 
   it('未知字段（unrecognized_keys）列出字段名', () => {

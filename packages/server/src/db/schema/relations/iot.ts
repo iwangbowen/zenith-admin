@@ -1,7 +1,34 @@
 import { relations } from 'drizzle-orm';
 import { tenants } from '../core';
 import { managedFiles } from '../files';
-import { iotAlarmRules, iotAlarms, iotCommands, iotDeviceEvents, iotDeviceGroupMembers, iotDeviceGroups, iotDevices, iotDeviceState, iotProductEvents, iotProductProperties, iotProducts, iotProductServices, iotTelemetry, iotFirmwares, iotOtaTaskDevices, iotOtaTasks, iotTelemetryHourly, iotAutomationRuns, iotAutomations, iotForwardRules, iotForwardLogs, iotDeviceLogs, iotMaintenanceWindows, iotSchedules, iotScheduleRuns, iotDeviceWhitelist } from '../iot';
+import {
+  iotAlarmRules,
+  iotAlarms,
+  iotCommands,
+  iotDeviceEvents,
+  iotDeviceGroupMembers,
+  iotDeviceGroups,
+  iotDevices,
+  iotDeviceState,
+  iotProductEvents,
+  iotProductProperties,
+  iotProducts,
+  iotProductServices,
+  iotTelemetry,
+  iotFirmwares,
+  iotOtaTaskDevices,
+  iotOtaTasks,
+  iotTelemetryHourly,
+  iotAutomationRuns,
+  iotAutomations,
+  iotForwardRules,
+  iotForwardLogs,
+  iotDeviceLogs,
+  iotMaintenanceWindows,
+  iotSchedules,
+  iotScheduleRuns,
+  iotDeviceWhitelist,
+} from '../iot';
 
 export const iotProductsRelations = relations(iotProducts, ({ many, one }) => ({
   tenant: one(tenants, { fields: [iotProducts.tenantId], references: [tenants.id] }),

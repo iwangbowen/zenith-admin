@@ -24,7 +24,13 @@ describe('publishWsFanout', () => {
     expect(publish).toHaveBeenCalledTimes(1);
     const [channel, raw] = publish.mock.calls[0] as [string, string];
     expect(channel).toBe(fanout.WS_FANOUT_CHANNEL);
-    expect(JSON.parse(raw)).toEqual({ v: 1, from: expect.stringMatching(/^.+:\d+$/), kind: 'user', target: 7, message: PING });
+    expect(JSON.parse(raw)).toEqual({
+      v: 1,
+      from: expect.stringMatching(/^.+:\d+$/),
+      kind: 'user',
+      target: 7,
+      message: PING,
+    });
   });
 
   it('发布失败只计数并节流告警，不向调用方抛出', async () => {
@@ -49,7 +55,9 @@ describe('dispatchWsFanout', () => {
   });
 
   it('畸形载荷、未知版本、无处理器与处理器异常都计入 dropped 且不抛出', async () => {
-    fanout.onWsFanout('broadcast', () => { throw new Error('boom'); });
+    fanout.onWsFanout('broadcast', () => {
+      throw new Error('boom');
+    });
     await fanout.dispatchWsFanout('not-json');
     await fanout.dispatchWsFanout(JSON.stringify({ v: 2, from: 'x:1', kind: 'broadcast', message: PING }));
     await fanout.dispatchWsFanout(JSON.stringify({ v: 1, from: 'x:1', kind: 'token', target: 't', message: PING }));
@@ -82,7 +90,10 @@ describe('startWsFanoutSubscriber', () => {
 
     // 经经纪从「另一个进程」发布
     const publish = redis.publish as (channel: string, message: string) => Promise<unknown>;
-    await publish(fanout.WS_FANOUT_CHANNEL, JSON.stringify({ v: 1, from: 'peer:9', kind: 'user', target: 3, message: PING }));
+    await publish(
+      fanout.WS_FANOUT_CHANNEL,
+      JSON.stringify({ v: 1, from: 'peer:9', kind: 'user', target: 3, message: PING }),
+    );
     await vi.waitFor(() => expect(handler).toHaveBeenCalledWith(expect.objectContaining({ target: 3 })));
 
     await fanout.stopWsFanoutSubscriber();

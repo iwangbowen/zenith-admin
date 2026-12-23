@@ -2,7 +2,11 @@ import { eq } from 'drizzle-orm';
 import type { WorkflowExternalApprovalConfig } from '@zenith/shared/workflow';
 import { db } from '../../../db';
 import { workflowTasks, workflowInstances } from '../../../db/schema';
-import { approveTaskByCallback, rejectTaskByCallback, handleNodeExecutionError } from '../../../services/workflow/workflow-instances.service';
+import {
+  approveTaskByCallback,
+  rejectTaskByCallback,
+  handleNodeExecutionError,
+} from '../../../services/workflow/workflow-instances.service';
 import { invokeConnector, getConnectorRowById } from '../../../services/workflow/workflow-connectors.service';
 import { workflowHttpPost } from '../../workflow-outbound';
 import logger from '../../logger';
@@ -18,7 +22,10 @@ const FALLBACK_COMMENT = '[系统] 外部审批服务调用失败，按节点 fa
 const ACTOR = { userId: 0, name: 'system:external-approver' } as const;
 
 /** 调用失败兜底：按 fallbackStrategy 自动通过/拒绝（manual 则保持待人工） */
-async function applyFallback(callbackId: string, strategy: WorkflowExternalApprovalConfig['fallbackStrategy'] = 'manual'): Promise<void> {
+async function applyFallback(
+  callbackId: string,
+  strategy: WorkflowExternalApprovalConfig['fallbackStrategy'] = 'manual',
+): Promise<void> {
   if (strategy === 'manual') return;
   try {
     if (strategy === 'autoApprove') await approveTaskByCallback(callbackId, FALLBACK_COMMENT, 'fallback');
@@ -33,8 +40,15 @@ async function applyFallback(callbackId: string, strategy: WorkflowExternalAppro
  * payload: { taskId }
  */
 async function handle({ payload, attempt, job }: WorkflowJobContext): Promise<WorkflowJobResult | void> {
-  const taskId = (() => { try { return requireNumber(payload, 'taskId'); } catch { return NaN; } })();
-  if (!Number.isFinite(taskId)) throw new WorkflowJobError('external_dispatch: payload.taskId 缺失', { permanent: true });
+  const taskId = (() => {
+    try {
+      return requireNumber(payload, 'taskId');
+    } catch {
+      return NaN;
+    }
+  })();
+  if (!Number.isFinite(taskId))
+    throw new WorkflowJobError('external_dispatch: payload.taskId 缺失', { permanent: true });
 
   const [task] = await db.select().from(workflowTasks).where(eq(workflowTasks.id, taskId)).limit(1);
   if (!task?.externalCallbackId) throw new WorkflowJobSkip('任务无外部回调 ID');
@@ -45,7 +59,14 @@ async function handle({ payload, attempt, job }: WorkflowJobContext): Promise<Wo
   const ext = snapshotNodeConfig(inst, task.nodeKey)?.externalApproval;
   if (!ext?.enabled || !ext.url) {
     logger.warn('[external-approver] 缺少 externalApproval 配置', { taskId });
-    const handled = await handleNodeExecutionError({ instance: inst, task, nodeKey: task.nodeKey, nodeName: task.nodeName, errorMessage: '外部审批配置缺失', actor: ACTOR });
+    const handled = await handleNodeExecutionError({
+      instance: inst,
+      task,
+      nodeKey: task.nodeKey,
+      nodeName: task.nodeName,
+      errorMessage: '外部审批配置缺失',
+      actor: ACTOR,
+    });
     if (!handled) await applyFallback(task.externalCallbackId, ext?.fallbackStrategy);
     throw new WorkflowJobError('外部审批配置缺失', { permanent: true });
   }
@@ -76,7 +97,13 @@ async function handle({ payload, attempt, job }: WorkflowJobContext): Promise<Wo
       errorMessage = `外部审批连接器 #${ext.connectorId} 不存在`;
     } else {
       detailBase.requestUrl = `[connector:${connector.code}] ${ext.url ?? ''}`.trim();
-      const r = await invokeConnector(connector, { path: ext.url || undefined, method: 'POST', headers, body: payloadBody, source: 'external' });
+      const r = await invokeConnector(connector, {
+        path: ext.url || undefined,
+        method: 'POST',
+        headers,
+        body: payloadBody,
+        source: 'external',
+      });
       if (r.ok) {
         return { ...detailBase, responseStatus: r.status, responseBody: r.responseSnippet };
       }
@@ -105,7 +132,14 @@ async function handle({ payload, attempt, job }: WorkflowJobContext): Promise<Wo
     throw new WorkflowJobError(errorMessage, { detail: detailBase });
   }
   // 最终失败：路由流程 + fallback，再死信留痕
-  const handled = await handleNodeExecutionError({ instance: inst, task, nodeKey: task.nodeKey, nodeName: task.nodeName, errorMessage, actor: ACTOR });
+  const handled = await handleNodeExecutionError({
+    instance: inst,
+    task,
+    nodeKey: task.nodeKey,
+    nodeName: task.nodeName,
+    errorMessage,
+    actor: ACTOR,
+  });
   if (!handled) await applyFallback(task.externalCallbackId, ext.fallbackStrategy);
   throw new WorkflowJobError(errorMessage, { detail: detailBase, permanent: true });
 }

@@ -30,12 +30,18 @@ export async function batchGetWechatMaterials(
   offset = 0,
   count = 20,
 ): Promise<{ total: number; items: WechatMaterialItem[] }> {
-  const data = await wechatApiPost<BatchgetResponse>(account, '/cgi-bin/material/batchget_material', { type, offset, count });
+  const data = await wechatApiPost<BatchgetResponse>(account, '/cgi-bin/material/batchget_material', {
+    type,
+    offset,
+    count,
+  });
   return { total: data.total_count ?? 0, items: data.item ?? [] };
 }
 
 export async function deleteWechatMaterial(account: MpCredential, mediaId: string): Promise<void> {
-  await wechatApiPost<{ errcode?: number; errmsg?: string }>(account, '/cgi-bin/material/del_material', { media_id: mediaId });
+  await wechatApiPost<{ errcode?: number; errmsg?: string }>(account, '/cgi-bin/material/del_material', {
+    media_id: mediaId,
+  });
 }
 
 interface AddMaterialResponse {
@@ -65,7 +71,10 @@ export async function uploadWechatMaterial(
     const form = new FormData();
     form.append('media', file, filename);
     if (type === 'video') {
-      form.append('description', JSON.stringify({ title: videoMeta?.title ?? filename, introduction: videoMeta?.introduction ?? '' }));
+      form.append(
+        'description',
+        JSON.stringify({ title: videoMeta?.title ?? filename, introduction: videoMeta?.introduction ?? '' }),
+      );
     }
     const url = `${WECHAT_API_BASE}/cgi-bin/material/add_material?access_token=${encodeURIComponent(token)}&type=${type}`;
     const resp = await httpPost(url, form, { timeout: 30_000, httpLog: { level: 'off' } });

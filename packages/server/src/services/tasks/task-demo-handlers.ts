@@ -11,7 +11,8 @@ export function registerTaskDemoHandlers(): void {
     taskType: 'demo-batch',
     title: '批量处理演示',
     module: '业务示例',
-    description: '模拟逐条批量处理：可配置总条数、单条耗时、硬失败点（整个任务失败，触发自动重试/断点恢复）与软失败间隔（单条失败计入明细但任务继续）。',
+    description:
+      '模拟逐条批量处理：可配置总条数、单条耗时、硬失败点（整个任务失败，触发自动重试/断点恢复）与软失败间隔（单条失败计入明细但任务继续）。',
     allowConcurrent: true,
     maxAttempts: 3,
     retryDelayMs: 5000,
@@ -36,12 +37,14 @@ export function registerTaskDemoHandlers(): void {
         const softFailed = failEvery !== null && i % failEvery === 0;
         if (softFailed) failed++;
         processed = i;
-        await ctx.reportItems([{
-          key: `item-${i}`,
-          label: `第 ${i} 条记录`,
-          status: softFailed ? 'failed' : 'success',
-          message: softFailed ? `模拟软失败：第 ${i} 条数据校验不通过` : null,
-        }]);
+        await ctx.reportItems([
+          {
+            key: `item-${i}`,
+            label: `第 ${i} 条记录`,
+            status: softFailed ? 'failed' : 'success',
+            message: softFailed ? `模拟软失败：第 ${i} 条数据校验不通过` : null,
+          },
+        ]);
         const { cancelRequested } = await ctx.progress({
           processed,
           failed,
@@ -51,7 +54,11 @@ export function registerTaskDemoHandlers(): void {
         });
         if (cancelRequested) return; // 协作式取消：保存完断点后退出
       }
-      return { processed, failed, message: `批量处理完成，共 ${processed} 条${failed > 0 ? `，失败 ${failed} 条` : ''}` };
+      return {
+        processed,
+        failed,
+        message: `批量处理完成，共 ${processed} 条${failed > 0 ? `，失败 ${failed} 条` : ''}`,
+      };
     },
   });
 
@@ -59,7 +66,8 @@ export function registerTaskDemoHandlers(): void {
     taskType: 'demo-serial',
     title: '串行阶段演示',
     module: '业务示例',
-    description: '模拟多阶段长任务（阶段数不可枚举为逐条进度，演示不定进度条）；同一用户同时只允许一个实例，演示重复提交拦截。',
+    description:
+      '模拟多阶段长任务（阶段数不可枚举为逐条进度，演示不定进度条）；同一用户同时只允许一个实例，演示重复提交拦截。',
     allowConcurrent: false,
     async run(ctx) {
       const stages = ['准备数据', '汇总统计', '生成报告', '归档结果'];

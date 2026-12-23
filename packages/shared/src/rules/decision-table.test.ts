@@ -1,6 +1,12 @@
 /** 决策表命中策略：服务端与 Mock 共用语义的回归用例。 */
 import { describe, expect, it } from 'vitest';
-import { aggregateCollectedOutputs, defaultDecisionOutputs, matchDecisionRows, resolveDecisionHits, type DecisionTableLike } from './decision-table';
+import {
+  aggregateCollectedOutputs,
+  defaultDecisionOutputs,
+  matchDecisionRows,
+  resolveDecisionHits,
+  type DecisionTableLike,
+} from './decision-table';
 import type { RuleDecisionOutput, RuleDecisionRow } from './contracts';
 
 const outputs: RuleDecisionOutput[] = [
@@ -39,28 +45,66 @@ describe('matchDecisionRows', () => {
 
 describe('resolveDecisionHits', () => {
   it('未命中：默认不回退；fallbackToDefaults 时输出各列默认值且 usedFallback', () => {
-    expect(resolveDecisionHits(table('first'), [], build)).toEqual({ matched: false, outputs: {}, matchedRowIds: [], hitPolicy: 'first', reason: 'no_match' });
+    expect(resolveDecisionHits(table('first'), [], build)).toEqual({
+      matched: false,
+      outputs: {},
+      matchedRowIds: [],
+      hitPolicy: 'first',
+      reason: 'no_match',
+    });
     expect(resolveDecisionHits(table('first', { fallbackToDefaults: true }), [], build)).toEqual({
-      matched: false, outputs: { level: 'normal', discount: null }, matchedRowIds: [], hitPolicy: 'first', reason: 'no_match', usedFallback: true,
+      matched: false,
+      outputs: { level: 'normal', discount: null },
+      matchedRowIds: [],
+      hitPolicy: 'first',
+      reason: 'no_match',
+      usedFallback: true,
     });
   });
 
   it('first：取首个命中行', () => {
-    expect(resolveDecisionHits(table('first'), rows, build)).toEqual({ matched: true, outputs: { level: 'gold', discount: 0.8 }, matchedRowIds: ['r1'], hitPolicy: 'first' });
+    expect(resolveDecisionHits(table('first'), rows, build)).toEqual({
+      matched: true,
+      outputs: { level: 'gold', discount: 0.8 },
+      matchedRowIds: ['r1'],
+      hitPolicy: 'first',
+    });
   });
 
   it('unique：多命中视为冲突', () => {
     expect(resolveDecisionHits(table('unique'), [rows[0]], build).matched).toBe(true);
-    expect(resolveDecisionHits(table('unique'), rows, build)).toEqual({ matched: false, outputs: {}, matchedRowIds: ['r1', 'r2', 'r3'], hitPolicy: 'unique', reason: 'unique_conflict' });
+    expect(resolveDecisionHits(table('unique'), rows, build)).toEqual({
+      matched: false,
+      outputs: {},
+      matchedRowIds: ['r1', 'r2', 'r3'],
+      hitPolicy: 'unique',
+      reason: 'unique_conflict',
+    });
   });
 
   it('priority：取 priority 最大的行', () => {
-    expect(resolveDecisionHits(table('priority'), rows, build)).toEqual({ matched: true, outputs: { level: 'silver', discount: 0.9 }, matchedRowIds: ['r2'], hitPolicy: 'priority' });
+    expect(resolveDecisionHits(table('priority'), rows, build)).toEqual({
+      matched: true,
+      outputs: { level: 'silver', discount: 0.9 },
+      matchedRowIds: ['r2'],
+      hitPolicy: 'priority',
+    });
   });
 
   it('any：命中行输出一致才算命中', () => {
-    expect(resolveDecisionHits(table('any'), [rows[0], rows[2]], build)).toEqual({ matched: true, outputs: { level: 'gold', discount: 0.8 }, matchedRowIds: ['r1', 'r3'], hitPolicy: 'any' });
-    expect(resolveDecisionHits(table('any'), rows, build)).toEqual({ matched: false, outputs: {}, matchedRowIds: ['r1', 'r2', 'r3'], hitPolicy: 'any', reason: 'any_conflict' });
+    expect(resolveDecisionHits(table('any'), [rows[0], rows[2]], build)).toEqual({
+      matched: true,
+      outputs: { level: 'gold', discount: 0.8 },
+      matchedRowIds: ['r1', 'r3'],
+      hitPolicy: 'any',
+    });
+    expect(resolveDecisionHits(table('any'), rows, build)).toEqual({
+      matched: false,
+      outputs: {},
+      matchedRowIds: ['r1', 'r2', 'r3'],
+      hitPolicy: 'any',
+      reason: 'any_conflict',
+    });
   });
 
   it('collect：默认 list 聚合并附带 collected', () => {
@@ -80,8 +124,14 @@ describe('aggregateCollectedOutputs', () => {
     expect(aggregateCollectedOutputs(collected, outputs, 'min')).toEqual({ level: null, discount: 0.8 });
     expect(aggregateCollectedOutputs(collected, outputs, 'max')).toEqual({ level: null, discount: 0.9 });
     expect(aggregateCollectedOutputs(collected, outputs, 'count')).toEqual({ level: 3, discount: 3 });
-    expect(aggregateCollectedOutputs(collected, outputs, 'distinct')).toEqual({ level: ['gold', 'silver'], discount: [0.8, 0.9] });
-    expect(aggregateCollectedOutputs(collected, outputs, 'list')).toEqual({ level: ['gold', 'silver', 'gold'], discount: [0.8, 0.9, 0.8] });
+    expect(aggregateCollectedOutputs(collected, outputs, 'distinct')).toEqual({
+      level: ['gold', 'silver'],
+      discount: [0.8, 0.9],
+    });
+    expect(aggregateCollectedOutputs(collected, outputs, 'list')).toEqual({
+      level: ['gold', 'silver', 'gold'],
+      discount: [0.8, 0.9, 0.8],
+    });
   });
 
   it('defaultDecisionOutputs 缺省值为 null', () => {

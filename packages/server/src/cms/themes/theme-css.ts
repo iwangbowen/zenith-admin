@@ -49,14 +49,18 @@ export function buildThemeOverrides(
   settings: Record<string, unknown>,
   darkVars: string,
 ): { css: string; darkMode: 'auto' | 'light' | 'dark' } {
-  const primary = typeof settings.themePrimary === 'string' && /^#[0-9a-fA-F]{3,8}$/.test(settings.themePrimary)
-    ? settings.themePrimary
-    : null;
+  const primary =
+    typeof settings.themePrimary === 'string' && /^#[0-9a-fA-F]{3,8}$/.test(settings.themePrimary)
+      ? settings.themePrimary
+      : null;
   const darkMode = settings.themeDark === 'dark' || settings.themeDark === 'auto' ? settings.themeDark : 'light';
   let css = '';
   if (primary) css += `:root { --primary: ${primary}; }\n`;
   if (darkMode !== 'light' && darkVars) {
-    css += darkMode === 'dark' ? `html:not([data-theme="light"]) { ${darkVars} }\n` : `html[data-theme="dark"] { ${darkVars} }\n`;
+    css +=
+      darkMode === 'dark'
+        ? `html:not([data-theme="light"]) { ${darkVars} }\n`
+        : `html[data-theme="dark"] { ${darkVars} }\n`;
     if (darkMode === 'auto') {
       css += `@media (prefers-color-scheme: dark) { html:not([data-theme="light"]) { ${darkVars} } }\n`;
     }

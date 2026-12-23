@@ -10,22 +10,31 @@ import { createHash } from 'node:crypto';
 import { OpenAPIHono, createRoute, defineOpenAPIRoute, z } from '@hono/zod-openapi';
 import { validationHook } from '../../lib/openapi-schemas';
 
-
-
-
-
 import redis from '../../lib/redis';
 
-
-import { verifyWechatSignature, msgSignature, timingSafeCompare, decryptWechatMessage, encryptWechatMessage, parseWechatXml, buildWechatXml, buildPassiveReplyXml, summarizePassiveReply } from '../../lib/wechat';
+import {
+  verifyWechatSignature,
+  msgSignature,
+  timingSafeCompare,
+  decryptWechatMessage,
+  encryptWechatMessage,
+  parseWechatXml,
+  buildWechatXml,
+  buildPassiveReplyXml,
+  summarizePassiveReply,
+} from '../../lib/wechat';
 import logger from '../../lib/logger';
 import type { MpMessageType } from '@zenith/shared/mp';
 import { lazyService } from '../../lib/lazy-service';
 const { getMpAccountForCallback } = lazyService(() => import('../../services/mp/mp-account.service'));
-const { storeInboundMessage, storeOutboundAutoReply } = lazyService(() => import('../../services/mp/mp-message.service'));
+const { storeInboundMessage, storeOutboundAutoReply } = lazyService(
+  () => import('../../services/mp/mp-message.service'),
+);
 const { resolveAutoReply } = lazyService(() => import('../../services/mp/mp-auto-reply.service'));
 const { incrementQrcodeScan, rewardScanPoints } = lazyService(() => import('../../services/mp/mp-qrcode.service'));
-const { autoCreateMemberOnSubscribe, syncFanSubscribeState } = lazyService(() => import('../../services/mp/mp-member.service'));
+const { autoCreateMemberOnSubscribe, syncFanSubscribeState } = lazyService(
+  () => import('../../services/mp/mp-member.service'),
+);
 const { onFanInboundMessage } = lazyService(() => import('../../services/mp/mp-kf-session.service'));
 const { handleTemplateSendReceipt } = lazyService(() => import('../../services/mp/mp-template.service'));
 
@@ -35,7 +44,10 @@ const router = new OpenAPIHono({ defaultHook: validationHook });
 const MAX_CALLBACK_BODY = 64 * 1024;
 
 const CallbackParam = z.object({
-  accountId: z.coerce.number().int().openapi({ param: { name: 'accountId', in: 'path' }, example: 1 }),
+  accountId: z.coerce
+    .number()
+    .int()
+    .openapi({ param: { name: 'accountId', in: 'path' }, example: 1 }),
 });
 
 const CallbackQuery = z.object({
@@ -61,11 +73,16 @@ function normalizeType(t: string): MpMessageType {
 
 function extractContent(type: string, f: Record<string, string>): string | null {
   switch (type) {
-    case 'text': return f.Content ?? null;
-    case 'event': return f.EventKey ?? null;
-    case 'link': return f.Url ?? f.Title ?? null;
-    case 'location': return [f.Location_X, f.Location_Y].filter(Boolean).join(',') + (f.Label ? ` ${f.Label}` : '');
-    default: return null;
+    case 'text':
+      return f.Content ?? null;
+    case 'event':
+      return f.EventKey ?? null;
+    case 'link':
+      return f.Url ?? f.Title ?? null;
+    case 'location':
+      return [f.Location_X, f.Location_Y].filter(Boolean).join(',') + (f.Label ? ` ${f.Label}` : '');
+    default:
+      return null;
   }
 }
 
@@ -154,7 +171,8 @@ const receiveRoute = defineOpenAPIRoute({
     if (encrypted) {
       const encrypt = parseWechatXml(rawBody).Encrypt;
       if (!encrypt) return c.text('', 403);
-      if (!timingSafeCompare(msgSignature(account.token, timestamp ?? '', nonce ?? '', encrypt), msgSig)) return c.text('', 403);
+      if (!timingSafeCompare(msgSignature(account.token, timestamp ?? '', nonce ?? '', encrypt), msgSig))
+        return c.text('', 403);
       if (!account.encodingAesKey) return c.text('', 403);
       try {
         plainXml = decryptWechatMessage(account.encodingAesKey, account.appId, encrypt);
@@ -274,7 +292,9 @@ const receiveRoute = defineOpenAPIRoute({
         reply = await resolveAutoReply(accountId, { event: 'subscribe' }, account.tenantId);
       } else if (msgType === 'text') {
         // 微信重试（非首次落库）仍返回被动回复，但不再重复计未命中热词
-        reply = await resolveAutoReply(accountId, { text: f.Content ?? '' }, account.tenantId, { recordUnmatched: isNew });
+        reply = await resolveAutoReply(accountId, { text: f.Content ?? '' }, account.tenantId, {
+          recordUnmatched: isNew,
+        });
       }
 
       if (reply) {

@@ -17,22 +17,26 @@ import { Hono } from 'hono';
 import type { UpgradeWebSocket, WSContext } from 'hono/ws';
 import * as z from 'zod';
 import {
-  IOT_WS_FRAME_TYPES, iotTelemetryIngestSchema, iotCommandAckSchema, iotEventIngestSchema,
-  iotGatewayBatchSchema, iotGatewayEventSchema, iotLogIngestSchema, iotOtaProgressSchema,
+  IOT_WS_FRAME_TYPES,
+  iotTelemetryIngestSchema,
+  iotCommandAckSchema,
+  iotEventIngestSchema,
+  iotGatewayBatchSchema,
+  iotGatewayEventSchema,
+  iotLogIngestSchema,
+  iotOtaProgressSchema,
 } from '@zenith/shared/iot';
 import type { IotDeviceRow } from '../../db/schema';
-
-
-
-
-
-
 
 import { registerDeviceConnection, removeDeviceConnection } from '../../services/iot/iot-gateway.service';
 import logger from '../../lib/logger';
 import { lazyService } from '../../lib/lazy-service';
-const { authenticateDevice, markDeviceOnline, markDeviceOffline, touchDevice } = lazyService(() => import('../../services/iot/iot-access.service'));
-const { ingestTelemetry, ackIotCommand, getPendingCommandPayloads, markCommandsDelivered } = lazyService(() => import('../../services/iot/iot-telemetry.service'));
+const { authenticateDevice, markDeviceOnline, markDeviceOffline, touchDevice } = lazyService(
+  () => import('../../services/iot/iot-access.service'),
+);
+const { ingestTelemetry, ackIotCommand, getPendingCommandPayloads, markCommandsDelivered } = lazyService(
+  () => import('../../services/iot/iot-telemetry.service'),
+);
 const { ingestIotDeviceEvents } = lazyService(() => import('../../services/iot/iot-events.service'));
 const { ingestIotDeviceLogs } = lazyService(() => import('../../services/iot/iot-device-logs.service'));
 const { ingestGatewayBatch, ingestGatewayEvent } = lazyService(() => import('../../services/iot/iot-topology.service'));
@@ -47,7 +51,9 @@ const logFrameSchema = z.compile(iotLogIngestSchema, { strict: true });
 const gatewayBatchFrameSchema = z.compile(iotGatewayBatchSchema, { strict: true });
 const gatewayEventFrameSchema = z.compile(iotGatewayEventSchema, { strict: true });
 const otaProgressFrameSchema = z.compile(iotOtaProgressSchema, { strict: true });
-const ackFrameSchema = z.compile(iotCommandAckSchema.extend({ commandId: z.number().int().positive() }), { strict: true });
+const ackFrameSchema = z.compile(iotCommandAckSchema.extend({ commandId: z.number().int().positive() }), {
+  strict: true,
+});
 
 /**
  * 单连接待处理帧上限。WS 没有逐帧回执，设备可以不顾服务端处理速度持续推帧；
@@ -91,7 +97,10 @@ async function handleDeviceFrame(device: IotDeviceRow, ws: WSContext, data: unkn
     }
     case IOT_WS_FRAME_TYPES.otaProgress: {
       const parsed = otaProgressFrameSchema.safeParse(frame.payload);
-      if (parsed.success) await reportIotOtaProgress(device, parsed.data).catch(() => { /* 任务已结束等业务性拒绝，忽略 */ });
+      if (parsed.success)
+        await reportIotOtaProgress(device, parsed.data).catch(() => {
+          /* 任务已结束等业务性拒绝，忽略 */
+        });
       break;
     }
     case IOT_WS_FRAME_TYPES.commandAck: {
@@ -162,15 +171,21 @@ export function createIotWsRoute(upgradeWebSocket: UpgradeWebSocket) {
           if (backlog >= WS_MAX_BACKLOG_PER_CONNECTION) {
             dropped += 1;
             if (dropped === 1 || dropped % 1000 === 0) {
-              logger.warn(`[iot-ws] sn=${d.sn} 帧积压超过 ${WS_MAX_BACKLOG_PER_CONNECTION}，已丢弃 ${dropped} 帧（设备上报速率超出服务端处理能力）`);
+              logger.warn(
+                `[iot-ws] sn=${d.sn} 帧积压超过 ${WS_MAX_BACKLOG_PER_CONNECTION}，已丢弃 ${dropped} 帧（设备上报速率超出服务端处理能力）`,
+              );
             }
             return;
           }
           backlog += 1;
           chain = chain
             .then(() => handleDeviceFrame(d, ws, evt.data))
-            .catch(() => { /* 忽略畸形帧与业务性拒绝 */ })
-            .finally(() => { backlog -= 1; });
+            .catch(() => {
+              /* 忽略畸形帧与业务性拒绝 */
+            })
+            .finally(() => {
+              backlog -= 1;
+            });
         },
         onClose(_evt, ws) {
           if (!device) return;

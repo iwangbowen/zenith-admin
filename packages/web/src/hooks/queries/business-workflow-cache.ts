@@ -16,12 +16,20 @@ export function invalidateBusinessWorkflow(qc: QueryClient, instanceId?: number)
     }
   };
   const matches = (id: number) => instanceId === undefined || id === instanceId;
-  for (const operation of [workflowInstanceContract.detail, workflowInstanceContract.list,
-    workflowInstanceContract.pendingMine, workflowInstanceContract.handledMine,
-    workflowInstanceContract.ccMine, workflowInstanceContract.monitor]) {
-    for (const [, data] of qc.getQueriesData<Partial<WorkflowInstance> & {
-      instance?: WorkflowInstance; list?: Partial<WorkflowInstance>[];
-    }>({ queryKey: contractKey(operation) })) {
+  for (const operation of [
+    workflowInstanceContract.detail,
+    workflowInstanceContract.list,
+    workflowInstanceContract.pendingMine,
+    workflowInstanceContract.handledMine,
+    workflowInstanceContract.ccMine,
+    workflowInstanceContract.monitor,
+  ]) {
+    for (const [, data] of qc.getQueriesData<
+      Partial<WorkflowInstance> & {
+        instance?: WorkflowInstance;
+        list?: Partial<WorkflowInstance>[];
+      }
+    >({ queryKey: contractKey(operation) })) {
       if (!data) continue;
       for (const item of data.list ?? [data.instance ?? data]) {
         if (item.id && matches(item.id)) add(item.bizType, item.bizId);
@@ -29,7 +37,8 @@ export function invalidateBusinessWorkflow(qc: QueryClient, instanceId?: number)
     }
   }
   for (const [type, operation] of [
-    ['biz_leave', bizLeaveContract.workflowContext], ['cms_content', cmsContentContract.workflowContext],
+    ['biz_leave', bizLeaveContract.workflowContext],
+    ['cms_content', cmsContentContract.workflowContext],
   ] as const) {
     for (const [key, data] of qc.getQueriesData<WorkflowBusinessContext>({ queryKey: contractKey(operation) })) {
       if (!data) continue;

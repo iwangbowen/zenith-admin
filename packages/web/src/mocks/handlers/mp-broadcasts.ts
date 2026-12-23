@@ -9,13 +9,30 @@ import { mockResource } from '@/mocks/utils/resource';
 
 export const mpBroadcastsHandlers = [
   mock(mpBroadcastContract.list, ({ query, ok, paginate }) => {
-    const filtered = mockMpBroadcasts.filter((b) => b.accountId === query.accountId && matchesFilter(b.status, query.status));
+    const filtered = mockMpBroadcasts.filter(
+      (b) => b.accountId === query.accountId && matchesFilter(b.status, query.status),
+    );
     return ok(paginate([...filtered].sort((a, b) => b.id - a.id)));
   }),
   ...mockResource(mpBroadcastContract, {
     store: mockMpBroadcasts,
     notFound: '群发记录不存在',
-    create: (body, id, now): MpBroadcast => ({ id, accountId: body.accountId, msgType: body.msgType, target: body.target, tagId: body.target === 'tag' ? (body.tagId ?? null) : null, content: body.msgType === 'text' ? (body.content ?? null) : null, mediaId: body.msgType === 'text' ? null : (body.mediaId ?? null), status: 'draft', wechatMsgId: null, scheduledAt: body.scheduledAt ?? null, errorMsg: null, sentAt: null, createdAt: now, updatedAt: now }),
+    create: (body, id, now): MpBroadcast => ({
+      id,
+      accountId: body.accountId,
+      msgType: body.msgType,
+      target: body.target,
+      tagId: body.target === 'tag' ? (body.tagId ?? null) : null,
+      content: body.msgType === 'text' ? (body.content ?? null) : null,
+      mediaId: body.msgType === 'text' ? null : (body.mediaId ?? null),
+      status: 'draft',
+      wechatMsgId: null,
+      scheduledAt: body.scheduledAt ?? null,
+      errorMsg: null,
+      sentAt: null,
+      createdAt: now,
+      updatedAt: now,
+    }),
     messages: { create: '已创建群发草稿' },
     exclude: ['list', 'update'],
   }),
@@ -27,7 +44,8 @@ export const mpBroadcastsHandlers = [
     Object.assign(b, rest, { updatedAt: mockDateTime() });
     if (scheduledAt !== undefined) b.scheduledAt = scheduledAt ?? null;
     if (b.target === 'all') b.tagId = null;
-    if (b.msgType === 'text') b.mediaId = null; else b.content = null;
+    if (b.msgType === 'text') b.mediaId = null;
+    else b.content = null;
     return ok(b, '更新成功');
   }),
 

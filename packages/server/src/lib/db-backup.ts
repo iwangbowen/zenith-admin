@@ -16,16 +16,17 @@ async function ensureBackupDir() {
 }
 
 async function getDefaultStorageConfig() {
-  const [cfg] = await db
-    .select()
-    .from(fileStorageConfigs)
-    .where(eq(fileStorageConfigs.isDefault, true))
-    .limit(1);
+  const [cfg] = await db.select().from(fileStorageConfigs).where(eq(fileStorageConfigs.isDefault, true)).limit(1);
   return cfg || null;
 }
 
 /** 上传备份文件到默认存储并登记 managed_files，返回 fileId（无默认存储时返回 null） */
-async function uploadBackupToStorage(filePath: string, filename: string, mimeType: string, backupId: number): Promise<string | null> {
+async function uploadBackupToStorage(
+  filePath: string,
+  filename: string,
+  mimeType: string,
+  backupId: number,
+): Promise<string | null> {
   const storageCfg = await getDefaultStorageConfig();
   if (!storageCfg) return null;
   const fileBuffer = await fs.readFile(filePath);
@@ -63,8 +64,11 @@ export async function runBackupJob(
   produce: () => Promise<{ filename: string; filePath: string; mimeType: string }>,
 ): Promise<void> {
   const startedAt = new Date();
-  const [claimed] = await db.update(dbBackups).set({ status: 'running', startedAt })
-    .where(and(eq(dbBackups.id, backupId), eq(dbBackups.status, 'pending'))).returning({ id: dbBackups.id });
+  const [claimed] = await db
+    .update(dbBackups)
+    .set({ status: 'running', startedAt })
+    .where(and(eq(dbBackups.id, backupId), eq(dbBackups.status, 'pending')))
+    .returning({ id: dbBackups.id });
   if (!claimed) return;
 
   try {
@@ -88,7 +92,11 @@ export async function runBackupJob(
 
     // 人工结案 / 删除已撤销记录的产物所有权，迟到上传的文件交回现有 GC。
     if (!completed) {
-      if (fileId) await db.update(managedFiles).set({ gcState: 'orphan', orphanedAt: completedAt }).where(eq(managedFiles.id, fileId));
+      if (fileId)
+        await db
+          .update(managedFiles)
+          .set({ gcState: 'orphan', orphanedAt: completedAt })
+          .where(eq(managedFiles.id, fileId));
       logger.warn(`${label}结果未接纳：备份记录已结束或删除`);
       return;
     }

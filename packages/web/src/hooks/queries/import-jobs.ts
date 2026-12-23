@@ -54,14 +54,18 @@ export type ImportInspectionInput = InputOf<typeof importJobContract.inspect>;
 
 /** 导入任务详情轮询（运行期 1s 一拉，终态停止） */
 export function useImportTaskPolling(taskId: number | null) {
-  return useApiQuery(asyncTaskContract.detail, { params: { id: taskId ?? 0 } }, {
-    enabled: taskId !== null,
-    refetchInterval: (query) => {
-      const status = query.state.data?.status;
-      return status === 'pending' || status === 'running' ? 1000 : false;
+  return useApiQuery(
+    asyncTaskContract.detail,
+    { params: { id: taskId ?? 0 } },
+    {
+      enabled: taskId !== null,
+      refetchInterval: (query) => {
+        const status = query.state.data?.status;
+        return status === 'pending' || status === 'running' ? 1000 : false;
+      },
+      requestOptions: { silent: true },
     },
-    requestOptions: { silent: true },
-  });
+  );
 }
 
 /** 下载导入模板（带鉴权的二进制下载） */

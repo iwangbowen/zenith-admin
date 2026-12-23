@@ -3,11 +3,28 @@ import { driveSpaceContract } from '@zenith/shared/drive';
 import { setAuditAfterData, setAuditBeforeData } from '../../middleware/guard';
 import { defineContractRoute } from '../../lib/contract-route';
 import { ErrorResponse, jsonContent, okBody, validationHook } from '../../lib/openapi-schemas';
-import { archiveDriveSpace, createQuotaRequest, listSpaceQuotaRequests, unarchiveDriveSpace } from '../../services/drive/drive-governance.service';
+import {
+  archiveDriveSpace,
+  createQuotaRequest,
+  listSpaceQuotaRequests,
+  unarchiveDriveSpace,
+} from '../../services/drive/drive-governance.service';
 
 import { mountCrud } from '../_crud';
 import { lazyService } from '../../lib/lazy-service';
-const { createTeamSpace, deleteDriveSpace, ensureDriveSpaceExists, getDriveSpace, getSpaceMembersBeforeAudit, listDriveSpaces, listMySpaces, listSpaceMembers, saveSpaceMembers, transferDriveSpace, updateDriveSpace } = lazyService(() => import('../../services/drive/drive-spaces.service'));
+const {
+  createTeamSpace,
+  deleteDriveSpace,
+  ensureDriveSpaceExists,
+  getDriveSpace,
+  getSpaceMembersBeforeAudit,
+  listDriveSpaces,
+  listMySpaces,
+  listSpaceMembers,
+  saveSpaceMembers,
+  transferDriveSpace,
+  updateDriveSpace,
+} = lazyService(() => import('../../services/drive/drive-spaces.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 
@@ -74,14 +91,23 @@ const unarchiveRoute = defineContractRoute(driveSpaceContract.unarchive, {
 });
 
 const requestQuotaRoute = defineContractRoute(driveSpaceContract.requestQuota, {
-  handler: async (c) => c.json(okBody(await createQuotaRequest(c.req.valid('param').id, c.req.valid('json')), '扩容申请已提交，等待网盘管理员审批'), 200),
+  handler: async (c) =>
+    c.json(
+      okBody(
+        await createQuotaRequest(c.req.valid('param').id, c.req.valid('json')),
+        '扩容申请已提交，等待网盘管理员审批',
+      ),
+      200,
+    ),
 });
 
 const quotaRequestsRoute = defineContractRoute(driveSpaceContract.quotaRequests, {
   handler: async (c) => c.json(okBody(await listSpaceQuotaRequests(c.req.valid('param').id)), 200),
 });
 
-mountCrud(router, driveSpaceContract,
+mountCrud(
+  router,
+  driveSpaceContract,
   { list: listDriveSpaces, get: getDriveSpace },
   {
     exclude: ['create', 'update', 'remove'],

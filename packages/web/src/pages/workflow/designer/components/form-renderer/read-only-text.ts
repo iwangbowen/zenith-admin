@@ -8,9 +8,28 @@ import type { WorkflowFormField } from '@zenith/shared/workflow';
 import { CURRENCY_OPTIONS } from '../../form-types';
 
 export const READONLY_TEXT_TYPES = new Set<string>([
-  'text', 'textarea', 'number', 'amount', 'phone', 'email', 'idCard', 'url',
-  'date', 'time', 'dateRange', 'select', 'multiSelect', 'radio', 'checkbox',
-  'switch', 'slider', 'rate', 'nps', 'tags', 'autoComplete', 'formula',
+  'text',
+  'textarea',
+  'number',
+  'amount',
+  'phone',
+  'email',
+  'idCard',
+  'url',
+  'date',
+  'time',
+  'dateRange',
+  'select',
+  'multiSelect',
+  'radio',
+  'checkbox',
+  'switch',
+  'slider',
+  'rate',
+  'nps',
+  'tags',
+  'autoComplete',
+  'formula',
 ]);
 
 function readOnlyOptionLabel(field: WorkflowFormField, value: string): string {
@@ -28,7 +47,12 @@ export function formatReadOnlyValue(field: WorkflowFormField, value: unknown): s
       return '已签署';
     case 'attachment':
     case 'image':
-      return Array.isArray(value) ? value.map((file) => file && typeof file === 'object' && 'name' in file ? String(file.name) : '').filter(Boolean).join('、') : '';
+      return Array.isArray(value)
+        ? value
+            .map((file) => (file && typeof file === 'object' && 'name' in file ? String(file.name) : ''))
+            .filter(Boolean)
+            .join('、')
+        : '';
     case 'switch':
       return value ? '是' : '否';
     case 'multiSelect':
@@ -43,13 +67,16 @@ export function formatReadOnlyValue(field: WorkflowFormField, value: unknown): s
     case 'amount':
     case 'number':
     case 'formula': {
-      if (typeof value !== 'number' && (typeof value !== 'string' || !value.trim() || !Number.isFinite(Number(value)))) return String(value);
+      if (typeof value !== 'number' && (typeof value !== 'string' || !value.trim() || !Number.isFinite(Number(value))))
+        return String(value);
       const num = typeof value === 'number' ? value : Number(value);
       const precision = field.precision ?? (field.type === 'number' ? undefined : 2);
-      return Number.isFinite(num) ? num.toLocaleString('zh-CN', {
-        minimumFractionDigits: precision,
-        maximumFractionDigits: precision ?? 20,
-      }) : String(value);
+      return Number.isFinite(num)
+        ? num.toLocaleString('zh-CN', {
+            minimumFractionDigits: precision,
+            maximumFractionDigits: precision ?? 20,
+          })
+        : String(value);
     }
     default:
       return typeof value === 'object' ? JSON.stringify(value) : String(value);
@@ -58,7 +85,7 @@ export function formatReadOnlyValue(field: WorkflowFormField, value: unknown): s
 
 export function readOnlyFieldLabel(field: WorkflowFormField): string {
   if (field.type === 'amount') {
-    const currencyLabel = CURRENCY_OPTIONS.find(c => c.value === (field.currency ?? 'CNY'))?.label ?? 'CNY';
+    const currencyLabel = CURRENCY_OPTIONS.find((c) => c.value === (field.currency ?? 'CNY'))?.label ?? 'CNY';
     const suffix = field.unit ? ` · ${field.unit}` : '';
     return `${field.label}（${currencyLabel}${suffix}）`;
   }

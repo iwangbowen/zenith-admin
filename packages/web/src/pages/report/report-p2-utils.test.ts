@@ -59,14 +59,16 @@ describe('ChatBI P2 states', () => {
     expect(chatbiRequestErrorMessage(new ApiError(422, 'SQL 只允许读取'))).toContain('SQL 只允许读取');
     expect(chatbiRequestErrorMessage({ malformed: true })).toContain('请求失败');
 
-    const widget = buildSafeChatbiWidget(chatMessage({
-      chartSuggestion: {
-        type: 'html' as never,
-        title: 'unsafe',
-        categoryField: '<script>',
-        valueFields: ['missing'],
-      },
-    }));
+    const widget = buildSafeChatbiWidget(
+      chatMessage({
+        chartSuggestion: {
+          type: 'html' as never,
+          title: 'unsafe',
+          categoryField: '<script>',
+          valueFields: ['missing'],
+        },
+      }),
+    );
     expect(widget.type).toBe('table');
     expect(widget.options.categoryField).toBe('month');
     expect(widget.options.valueFields).toEqual(['amount']);
@@ -74,24 +76,31 @@ describe('ChatBI P2 states', () => {
 
   it('exposes save versus open-saved action state explicitly', () => {
     expect(getChatbiSavedResourceAction(chatMessage())).toBeNull();
-    expect(getChatbiSavedResourceAction(chatMessage({
-      savedResourceId: 9,
-      savedResourceType: 'dashboard',
-    }))).toMatchObject({ resourceType: 'dashboard' });
+    expect(
+      getChatbiSavedResourceAction(
+        chatMessage({
+          savedResourceId: 9,
+          savedResourceType: 'dashboard',
+        }),
+      ),
+    ).toMatchObject({ resourceType: 'dashboard' });
   });
 });
 
 describe('report fill P2 states', () => {
   it('validates typed template fields and detects publish revision conflicts', () => {
-    const invalid = validateFillTemplateInput({
-      code: 'sales_fill',
-      name: '销售填报',
-      formSchema: {
-        fields: [{ key: '', label: '金额', type: 'number' }],
-        settings: {},
+    const invalid = validateFillTemplateInput(
+      {
+        code: 'sales_fill',
+        name: '销售填报',
+        formSchema: {
+          fields: [{ key: '', label: '金额', type: 'number' }],
+          settings: {},
+        },
+        needReview: false,
       },
-      needReview: false,
-    }, false);
+      false,
+    );
     expect(invalid.success).toBe(false);
     expect(isRevisionConflict(new ApiError(409, 'revision conflict'))).toBe(true);
     expect(isRevisionConflict(new ApiError(400, 'invalid'))).toBe(false);
@@ -102,15 +111,27 @@ describe('report fill P2 states', () => {
     expect(shouldShowFillReviewTab(true)).toBe(true);
     expect(canRunFillRecordAction(fillRecord(), 'edit')).toBe(true);
     expect(canRunFillRecordAction(fillRecord({ status: 'approved' }), 'edit')).toBe(false);
-    expect(canRunFillRecordAction(fillRecord({
-      status: 'submitted',
-      templateNeedReview: true,
-    }), 'review', true)).toBe(true);
-    expect(canRunFillRecordAction(fillRecord({
-      status: 'submitted',
-      templateNeedReview: true,
-      workflowInstanceId: 12,
-    }), 'review', true)).toBe(false);
+    expect(
+      canRunFillRecordAction(
+        fillRecord({
+          status: 'submitted',
+          templateNeedReview: true,
+        }),
+        'review',
+        true,
+      ),
+    ).toBe(true);
+    expect(
+      canRunFillRecordAction(
+        fillRecord({
+          status: 'submitted',
+          templateNeedReview: true,
+          workflowInstanceId: 12,
+        }),
+        'review',
+        true,
+      ),
+    ).toBe(false);
   });
 
   it('persists entry values before submitting the exact returned revision', async () => {

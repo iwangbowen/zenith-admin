@@ -2,7 +2,13 @@
  * App 推送发送记录（追加型日志,回执回调更新送达状态）。
  */
 import { and, asc, desc, eq, gte, isNull, or, sql } from 'drizzle-orm';
-import { pushSendLogSchema, type PushDeliveryStatus, type PushProvider, type PushSendLogStats, type pushSendLogContract } from '@zenith/shared/messaging';
+import {
+  pushSendLogSchema,
+  type PushDeliveryStatus,
+  type PushProvider,
+  type PushSendLogStats,
+  type pushSendLogContract,
+} from '@zenith/shared/messaging';
 import type { QueryOutputOf } from '@zenith/shared/core';
 import { db } from '../../db';
 import { pushSendLogs, type PushSendLogRow } from '../../db/schema';
@@ -12,7 +18,7 @@ import { pageOffset } from '../../lib/pagination';
 import { buildListResult } from '../../lib/list-query';
 import { resolveUserNames } from '../../lib/user-nicknames';
 import { pickEntity } from '../../lib/entity-map';
-import { localDate } from "../../lib/datetime-sql";
+import { localDate } from '../../lib/datetime-sql';
 
 export function mapPushSendLog(row: PushSendLogRow & { app?: { name: string } | null }, subjectName?: string | null) {
   return pickEntity(pushSendLogSchema, row, {
@@ -48,7 +54,10 @@ export async function listPushSendLogs(q: QueryOutputOf<typeof pushSendLogContra
       // 管理端收件人只展示 user 主体的昵称;member 主体显示 ID 即可
       const nameMap = await resolveUserNames(rows.filter((r) => r.subjectType === 'user').map((r) => r.subjectId));
 
-      return rows.map((row) => ({ row, subjectName: row.subjectType === 'user' && row.subjectId ? nameMap.get(row.subjectId) : null }));
+      return rows.map((row) => ({
+        row,
+        subjectName: row.subjectType === 'user' && row.subjectId ? nameMap.get(row.subjectId) : null,
+      }));
     },
     map: ({ row, subjectName }) => mapPushSendLog(row, subjectName),
   });
@@ -74,24 +83,28 @@ export async function applyPushReceipt(event: PushReceiptEvent): Promise<boolean
   const eventAt = (event.itime ? new Date(event.itime * 1000) : new Date()).toISOString();
   const result = await db
     .update(pushSendLogs)
-    .set(event.type === 'click'
-      ? {
-        deliveryStatus: 'clicked' satisfies PushDeliveryStatus,
-        clickedAt: sql`coalesce(${pushSendLogs.clickedAt}, ${eventAt}::timestamptz)`,
-        deliveredAt: sql`coalesce(${pushSendLogs.deliveredAt}, ${eventAt}::timestamptz)`,
-      }
-      : {
-        // 已是 clicked 的不回退为 delivered
-        deliveryStatus: sql`coalesce(${pushSendLogs.deliveryStatus}, 'delivered')`,
-        deliveredAt: sql`coalesce(${pushSendLogs.deliveredAt}, ${eventAt}::timestamptz)`,
-      })
-    .where(and(
-      eq(pushSendLogs.provider, event.provider),
-      eq(pushSendLogs.providerMsgId, event.msgId),
+    .set(
       event.type === 'click'
-        ? or(isNull(pushSendLogs.clickedAt), isNull(pushSendLogs.deliveredAt))
-        : isNull(pushSendLogs.deliveredAt),
-    ))
+        ? {
+            deliveryStatus: 'clicked' satisfies PushDeliveryStatus,
+            clickedAt: sql`coalesce(${pushSendLogs.clickedAt}, ${eventAt}::timestamptz)`,
+            deliveredAt: sql`coalesce(${pushSendLogs.deliveredAt}, ${eventAt}::timestamptz)`,
+          }
+        : {
+            // 已是 clicked 的不回退为 delivered
+            deliveryStatus: sql`coalesce(${pushSendLogs.deliveryStatus}, 'delivered')`,
+            deliveredAt: sql`coalesce(${pushSendLogs.deliveredAt}, ${eventAt}::timestamptz)`,
+          },
+    )
+    .where(
+      and(
+        eq(pushSendLogs.provider, event.provider),
+        eq(pushSendLogs.providerMsgId, event.msgId),
+        event.type === 'click'
+          ? or(isNull(pushSendLogs.clickedAt), isNull(pushSendLogs.deliveredAt))
+          : isNull(pushSendLogs.deliveredAt),
+      ),
+    )
     .returning({ id: pushSendLogs.id });
   return result.length > 0;
 }

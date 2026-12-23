@@ -21,7 +21,13 @@ import {
 import { useAllUsers } from '@/hooks/queries/users';
 import { useEditModal } from '@/hooks/useEditModal';
 import { BatchDeleteButton, CreateButton } from '@/components/toolbar-controls';
-import { confirmAndDelete, ListSearchToolbar, useRowSelection, useStatusToggle, useCrudOperationColumn } from '@/components/list-page';
+import {
+  confirmAndDelete,
+  ListSearchToolbar,
+  useRowSelection,
+  useStatusToggle,
+  useCrudOperationColumn,
+} from '@/components/list-page';
 import { MemberAssignmentSheet, memberPreviewColumn } from '@/components/members/MemberAssignmentSheet';
 import { useListPage } from '@/hooks/useListPage';
 import { EditFormModal } from '@/components/EditFormModal';
@@ -67,8 +73,14 @@ export default function PositionsPage() {
   const deleteMutation = useDeletePositions();
   const assignMembersMutation = useAssignPositionMembers();
   const status = useStatusToggle<Position>({
-    toggle: (pos, enabled) => toggleStatusMutation.mutateAsync({ id: pos.id, values: { status: enabled ? 'enabled' : 'disabled' } }),
-    confirmDisable: (pos) => ({ danger: true, title: `确认停用岗位「${pos.name}」？`, content: '停用后该岗位将不可选择。', okText: '确认停用' }),
+    toggle: (pos, enabled) =>
+      toggleStatusMutation.mutateAsync({ id: pos.id, values: { status: enabled ? 'enabled' : 'disabled' } }),
+    confirmDisable: (pos) => ({
+      danger: true,
+      title: `确认停用岗位「${pos.name}」？`,
+      content: '停用后该岗位将不可选择。',
+      okText: '确认停用',
+    }),
     disabled: !hasPermission('system:position:update'),
   });
 
@@ -99,7 +111,9 @@ export default function PositionsPage() {
 
   const operationColumn = useCrudOperationColumn<Position>({
     permission: 'system:position',
-    edit: (record) => { positionModal.openEdit(record); },
+    edit: (record) => {
+      positionModal.openEdit(record);
+    },
     remove: deleteMutation,
     title: '确定要删除该岗位吗？',
     extraBetween: (record) => [
@@ -107,7 +121,9 @@ export default function PositionsPage() {
         key: 'members',
         label: '成员',
         hidden: !canManageMembers,
-        onClick: () => { void openMembers(record); },
+        onClick: () => {
+          void openMembers(record);
+        },
       },
     ],
     width: 210,
@@ -141,23 +157,37 @@ export default function PositionsPage() {
         page={page}
         filters={['keyword', 'status', ['startTime', 'endTime']]}
         create={<CreateButton permission="system:position:create" onClick={positionModal.openCreate} />}
-        actions={(
+        actions={
           <>
-            <ExportButton entity="system.positions" query={filterQuery} selectedIds={selectedRowKeys} pageIds={tableProps.dataSource?.map(row => row.id)} />
-            {selectedRowKeys.length > 0 && hasPermission('system:position:delete') && <BatchDeleteButton count={selectedRowKeys.length} onClick={handleBatchDelete} />}
+            <ExportButton
+              entity="system.positions"
+              query={filterQuery}
+              selectedIds={selectedRowKeys}
+              pageIds={tableProps.dataSource?.map((row) => row.id)}
+            />
+            {selectedRowKeys.length > 0 && hasPermission('system:position:delete') && (
+              <BatchDeleteButton count={selectedRowKeys.length} onClick={handleBatchDelete} />
+            )}
           </>
-        )}
+        }
         filterTitle="岗位筛选"
       />
 
-      <ConfigurableTable<Position>
-        columns={columns}
-        {...tableProps}
-      />
+      <ConfigurableTable<Position> columns={columns} {...tableProps} />
 
       <EditFormModal modal={positionModal} width={520}>
-        <Form.Input field="name" label="岗位名称" placeholder="请输入岗位名称" rules={[{ required: true, message: '请输入岗位名称' }]} />
-        <Form.Input field="code" label="岗位编码" placeholder="请输入岗位编码" rules={[{ required: true, message: '请输入岗位编码' }]} />
+        <Form.Input
+          field="name"
+          label="岗位名称"
+          placeholder="请输入岗位名称"
+          rules={[{ required: true, message: '请输入岗位名称' }]}
+        />
+        <Form.Input
+          field="code"
+          label="岗位编码"
+          placeholder="请输入岗位编码"
+          rules={[{ required: true, message: '请输入岗位编码' }]}
+        />
         <Form.InputNumber field="sort" label="排序" placeholder="请输入排序" min={0} style={{ width: '100%' }} />
         <Form.Select
           field="status"

@@ -42,10 +42,14 @@ export function useServerTableSort<Field extends string>(
     resetPage?.();
   };
 
-  const sortColumn = useCallback((field: Field) => ({
-    sorter: true,
-    sortOrder: sort.sortBy === field ? (sort.sortOrder === 'asc' ? 'ascend' : 'descend') : false,
-  } as const), [sort]);
+  const sortColumn = useCallback(
+    (field: Field) =>
+      ({
+        sorter: true,
+        sortOrder: sort.sortBy === field ? (sort.sortOrder === 'asc' ? 'ascend' : 'descend') : false,
+      }) as const,
+    [sort],
+  );
 
   return { sort, sortColumn, changeSort };
 }
@@ -59,8 +63,10 @@ export const DATE_COLUMN_WIDTH = 120;
 /** 两个完整日期与区间分隔符，保证日期范围单行展示。 */
 export const DATE_RANGE_COLUMN_WIDTH = 260;
 
-export function singleLineColumns<RecordType extends Data>(columns: ColumnProps<RecordType>[]): ColumnProps<RecordType>[] {
-  return columns.map(column => ({
+export function singleLineColumns<RecordType extends Data>(
+  columns: ColumnProps<RecordType>[],
+): ColumnProps<RecordType>[] {
+  return columns.map((column) => ({
     ...column,
     ellipsis: { showTitle: true },
     onCell: (record, index) => {
@@ -155,7 +161,9 @@ export function copyableNoColumn<RecordType extends Data = Data>(
           onClick={(e) => e.stopPropagation()}
           onKeyDown={(e) => e.stopPropagation()}
         >
-          <Typography.Text ellipsis={{ showTooltip: true }} style={{ minWidth: 0 }}>{text}</Typography.Text>
+          <Typography.Text ellipsis={{ showTooltip: true }} style={{ minWidth: 0 }}>
+            {text}
+          </Typography.Text>
           <Typography.Text style={{ flexShrink: 0 }} copyable={{ content, successTip: COPY_SUCCESS_TIP }} />
         </span>
       );
@@ -265,7 +273,14 @@ export function enabledStatusColumn<RecordType extends Data = Data>(
     dataIndex,
     width: 80,
     fixed: 'right',
-    ...(sortable ? { sorter: enumSorter<RecordType>((row) => getByPath(row, dataIndex) as string | undefined, ['disabled', 'enabled']) } : {}),
+    ...(sortable
+      ? {
+          sorter: enumSorter<RecordType>(
+            (row) => getByPath(row, dataIndex) as string | undefined,
+            ['disabled', 'enabled'],
+          ),
+        }
+      : {}),
     ...rest,
     render: renderEnabledStatusTag,
   };
@@ -276,10 +291,7 @@ type DateColumnValue = Date | string | number | null | undefined;
 /** 时间戳数值的单位；后端多数返回字符串时间，Docker 等外部系统返回 unix 秒 */
 type TimeUnit = 'millisecond' | 'second';
 
-type TimeColumnOptions<RecordType extends Data> = Omit<
-  ColumnProps<RecordType>,
-  'title' | 'dataIndex' | 'render'
-> & {
+type TimeColumnOptions<RecordType extends Data> = Omit<ColumnProps<RecordType>, 'title' | 'dataIndex' | 'render'> & {
   /** 空值展示文案，用于「永久」「未发布」等语义化占位；默认 '—' */
   empty?: string;
   /** 数值时间戳的单位，默认毫秒；unix 秒时间戳传 'second' */
@@ -300,13 +312,13 @@ function createTimeColumn<RecordType extends Data>(
     title,
     dataIndex,
     width,
-    ...(sortable ? { sorter: dateTimeSorter<RecordType>((row) => getByPath(row, dataIndex) as DateColumnValue, unit) } : {}),
+    ...(sortable
+      ? { sorter: dateTimeSorter<RecordType>((row) => getByPath(row, dataIndex) as DateColumnValue, unit) }
+      : {}),
     ...rest,
     render: (value: unknown) => {
       if (!value) return empty;
-      const input = (unit === 'second' && typeof value === 'number'
-        ? value * 1000
-        : value) as DateColumnValue;
+      const input = (unit === 'second' && typeof value === 'number' ? value * 1000 : value) as DateColumnValue;
       // 日期时间列跟随「时间显示方式」偏好（绝对 / 相对）；纯日期列没有相对语义，保持绝对
       return format === 'date-time' ? <DateTimeText value={input} empty={empty} /> : format(input);
     },

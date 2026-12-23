@@ -8,9 +8,8 @@ vi.mock('../../db', () => ({
     select: () => ({
       from: (table: unknown) => ({
         where: () => ({
-          limit: async () => table === runtime.tables.cmsSites
-            ? [{ id: 1, code: 'purge-snapshot-test', staticMode: 'hybrid' }]
-            : [],
+          limit: async () =>
+            table === runtime.tables.cmsSites ? [{ id: 1, code: 'purge-snapshot-test', staticMode: 'hybrid' }] : [],
         }),
       }),
     }),
@@ -41,19 +40,22 @@ describe('CMS purged content path snapshot', () => {
     const target = resolveStaticFile('purge-snapshot-test', 'news/removed.html')!;
     await fs.mkdir(path.dirname(target), { recursive: true });
     await fs.writeFile(target, 'old');
-    await applyCmsContentPublishSnapshot({
-      contentId: 99,
-      siteId: 1,
-      contentVersion: 3,
-      channelId: 8,
-      channelPath: 'news',
-      slug: 'removed',
-      bodyPages: 1,
-      build: false,
-      purged: true,
-      paths: [],
-      refreshChannelIds: [],
-    }, ['news/removed.html']);
+    await applyCmsContentPublishSnapshot(
+      {
+        contentId: 99,
+        siteId: 1,
+        contentVersion: 3,
+        channelId: 8,
+        channelPath: 'news',
+        slug: 'removed',
+        bodyPages: 1,
+        build: false,
+        purged: true,
+        paths: [],
+        refreshChannelIds: [],
+      },
+      ['news/removed.html'],
+    );
     await expect(fs.lstat(target)).rejects.toMatchObject({ code: 'ENOENT' });
   });
 });

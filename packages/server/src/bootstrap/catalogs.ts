@@ -20,7 +20,10 @@ let declared = false;
 export function declareApplicationCatalogs(): void {
   if (declared) return;
   // DomainEvent 端口接线（② Phase 4）：lib 层经端口记录领域事件，实现由本组合根注入
-  registerDomainEventRecorder({ record: (tx, input) => recordDomainEvent(tx, input), recordNewBatch: recordNewDomainEvents });
+  registerDomainEventRecorder({
+    record: (tx, input) => recordDomainEvent(tx, input),
+    recordNewBatch: recordNewDomainEvents,
+  });
   registerWorkflowIntegrations();
   registerAccessTaskHandlers();
   registerCmsPublishingTaskPolicy({ where: cmsPublishingTaskScopedWhere, retry: cmsPublishingAction });

@@ -15,9 +15,25 @@ interface ReportOwnerFolderFieldsProps {
   readonly folderLabel?: string;
 }
 
-export function ReportOwnerFolderFields({ userOptions, folderOptions, layout = 'stack', folderLabel = '资源目录' }: ReportOwnerFolderFieldsProps) {
-  const owner = <Form.Select field="ownerId" label="负责人" filter showClear style={{ width: '100%' }} optionList={userOptions} />;
-  const folder = <Form.Select field="folderId" label={folderLabel} filter showClear style={{ width: '100%' }} optionList={folderOptions} />;
+export function ReportOwnerFolderFields({
+  userOptions,
+  folderOptions,
+  layout = 'stack',
+  folderLabel = '资源目录',
+}: ReportOwnerFolderFieldsProps) {
+  const owner = (
+    <Form.Select field="ownerId" label="负责人" filter showClear style={{ width: '100%' }} optionList={userOptions} />
+  );
+  const folder = (
+    <Form.Select
+      field="folderId"
+      label={folderLabel}
+      filter
+      showClear
+      style={{ width: '100%' }}
+      optionList={folderOptions}
+    />
+  );
   if (layout === 'row') {
     return (
       <Row gutter={16}>
@@ -26,5 +42,10 @@ export function ReportOwnerFolderFields({ userOptions, folderOptions, layout = '
       </Row>
     );
   }
-  return <>{owner}{folder}</>;
+  return (
+    <>
+      {owner}
+      {folder}
+    </>
+  );
 }

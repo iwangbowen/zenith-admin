@@ -1,7 +1,15 @@
 import { requireRow } from '../../lib/db-assert';
 import { HTTPException } from 'hono/http-exception';
 import { and, asc, count, eq, inArray } from 'drizzle-orm';
-import { reportFolderSchema, type CreateReportFolderInput, type MoveReportFolderInput, type ReportFolder, type ReportFolderTreeNode, type ReportResourceType, type UpdateReportFolderInput } from '@zenith/shared/report';
+import {
+  reportFolderSchema,
+  type CreateReportFolderInput,
+  type MoveReportFolderInput,
+  type ReportFolder,
+  type ReportFolderTreeNode,
+  type ReportResourceType,
+  type UpdateReportFolderInput,
+} from '@zenith/shared/report';
 import { db } from '../../db';
 import {
   reportAssetTemplates,
@@ -39,8 +47,11 @@ async function ensureFolderManager(row: typeof reportFolders.$inferSelect): Prom
 }
 
 export async function ensureReportFolderExists(id: number) {
-  const [rowOrUndefined] = await db.select().from(reportFolders)
-    .where(reportScopedWhere(reportFolders, eq(reportFolders.id, id))).limit(1);
+  const [rowOrUndefined] = await db
+    .select()
+    .from(reportFolders)
+    .where(reportScopedWhere(reportFolders, eq(reportFolders.id, id)))
+    .limit(1);
   const row = requireRow(rowOrUndefined, '资源目录不存在');
   return row;
 }
@@ -69,7 +80,9 @@ const FOLDER_RESOURCE_TABLES = {
   asset_template: reportAssetTemplates,
 } as const;
 
-async function countFolderResourcesByFolder(rows: Array<{ id: number; resourceType: ReportResourceType }>): Promise<Map<number, number>> {
+async function countFolderResourcesByFolder(
+  rows: Array<{ id: number; resourceType: ReportResourceType }>,
+): Promise<Map<number, number>> {
   const idsByType = new Map<ReportResourceType, number[]>();
   for (const row of rows) {
     const ids = idsByType.get(row.resourceType) ?? [];
@@ -77,16 +90,19 @@ async function countFolderResourcesByFolder(rows: Array<{ id: number; resourceTy
     idsByType.set(row.resourceType, ids);
   }
   const result = new Map<number, number>();
-  await Promise.all([...idsByType].map(async ([type, ids]) => {
-    const table = FOLDER_RESOURCE_TABLES[type];
-    const grouped = await db.select({ folderId: table.folderId, total: count() })
-      .from(table)
-      .where(inArray(table.folderId, ids))
-      .groupBy(table.folderId);
-    for (const item of grouped) {
-      if (item.folderId != null) result.set(item.folderId, Number(item.total));
-    }
-  }));
+  await Promise.all(
+    [...idsByType].map(async ([type, ids]) => {
+      const table = FOLDER_RESOURCE_TABLES[type];
+      const grouped = await db
+        .select({ folderId: table.folderId, total: count() })
+        .from(table)
+        .where(inArray(table.folderId, ids))
+        .groupBy(table.folderId);
+      for (const item of grouped) {
+        if (item.folderId != null) result.set(item.folderId, Number(item.total));
+      }
+    }),
+  );
   return result;
 }
 
@@ -117,20 +133,20 @@ export async function getReportFolder(id: number): Promise<ReportFolder> {
 export async function createReportFolder(input: CreateReportFolderInput): Promise<ReportFolder> {
   const tenantId = reportCreateTenantId();
   const ownerId = input.ownerId ?? defaultReportOwnerId();
-  await Promise.all([
-    ensureParent(input.parentId, input.resourceType, tenantId),
-    ensureReportOwner(ownerId, tenantId),
-  ]);
+  await Promise.all([ensureParent(input.parentId, input.resourceType, tenantId), ensureReportOwner(ownerId, tenantId)]);
   try {
-    const [row] = await db.insert(reportFolders).values({
-      tenantId,
-      parentId: input.parentId ?? null,
-      name: input.name,
-      resourceType: input.resourceType,
-      ownerId,
-      sort: input.sort ?? 0,
-      status: input.status ?? 'enabled',
-    }).returning();
+    const [row] = await db
+      .insert(reportFolders)
+      .values({
+        tenantId,
+        parentId: input.parentId ?? null,
+        name: input.name,
+        resourceType: input.resourceType,
+        ownerId,
+        sort: input.sort ?? 0,
+        status: input.status ?? 'enabled',
+      })
+      .returning();
     return mapReportFolder(row);
   } catch (error) {
     rethrowPgUniqueViolation(error, '同级目录名称已存在');
@@ -149,13 +165,17 @@ export async function updateReportFolder(id: number, input: UpdateReportFolderIn
   ]);
   if (nextParentId) await ensureNoFolderCycle(id, nextParentId);
   try {
-    const [rowOrUndefined] = await db.update(reportFolders).set({
-      parentId: input.parentId,
-      name: input.name,
-      ownerId: input.ownerId,
-      sort: input.sort,
-      status: input.status,
-    }).where(eq(reportFolders.id, id)).returning();
+    const [rowOrUndefined] = await db
+      .update(reportFolders)
+      .set({
+        parentId: input.parentId,
+        name: input.name,
+        ownerId: input.ownerId,
+        sort: input.sort,
+        status: input.status,
+      })
+      .where(eq(reportFolders.id, id))
+      .returning();
     const row = requireRow(rowOrUndefined, '资源目录不存在');
     return mapReportFolder(row);
   } catch (error) {
@@ -165,8 +185,10 @@ export async function updateReportFolder(id: number, input: UpdateReportFolderIn
 }
 
 async function ensureNoFolderCycle(id: number, parentId: number): Promise<void> {
-  const rows = await db.select({ id: reportFolders.id, parentId: reportFolders.parentId })
-    .from(reportFolders).where(reportTenantScope(reportFolders));
+  const rows = await db
+    .select({ id: reportFolders.id, parentId: reportFolders.parentId })
+    .from(reportFolders)
+    .where(reportTenantScope(reportFolders));
   const parents = new Map(rows.map((row) => [row.id, row.parentId]));
   const seen = new Set<number>();
   let cursor: number | null | undefined = parentId;
@@ -183,13 +205,20 @@ export async function moveReportFolder(id: number, input: MoveReportFolderInput)
 
 async function countFolderResources(type: ReportResourceType, folderId: number): Promise<number> {
   switch (type) {
-    case 'datasource': return db.$count(reportDatasources, eq(reportDatasources.folderId, folderId));
-    case 'dataset': return db.$count(reportDatasets, eq(reportDatasets.folderId, folderId));
-    case 'dashboard': return db.$count(reportDashboards, eq(reportDashboards.folderId, folderId));
-    case 'metric': return db.$count(reportMetrics, eq(reportMetrics.folderId, folderId));
-    case 'print_template': return db.$count(reportPrintTemplates, eq(reportPrintTemplates.folderId, folderId));
-    case 'fill_template': return db.$count(reportFillTemplates, eq(reportFillTemplates.folderId, folderId));
-    case 'asset_template': return db.$count(reportAssetTemplates, eq(reportAssetTemplates.folderId, folderId));
+    case 'datasource':
+      return db.$count(reportDatasources, eq(reportDatasources.folderId, folderId));
+    case 'dataset':
+      return db.$count(reportDatasets, eq(reportDatasets.folderId, folderId));
+    case 'dashboard':
+      return db.$count(reportDashboards, eq(reportDashboards.folderId, folderId));
+    case 'metric':
+      return db.$count(reportMetrics, eq(reportMetrics.folderId, folderId));
+    case 'print_template':
+      return db.$count(reportPrintTemplates, eq(reportPrintTemplates.folderId, folderId));
+    case 'fill_template':
+      return db.$count(reportFillTemplates, eq(reportFillTemplates.folderId, folderId));
+    case 'asset_template':
+      return db.$count(reportAssetTemplates, eq(reportAssetTemplates.folderId, folderId));
   }
 }
 
@@ -204,11 +233,15 @@ export async function deleteReportFolder(id: number): Promise<void> {
     throw new HTTPException(400, { message: '目录仍包含子目录或资源，无法删除' });
   }
   await db.transaction(async (tx) => {
-    await tx.delete(reportResourceAcls).where(and(
-      eq(reportResourceAcls.resourceType, current.resourceType),
-      eq(reportResourceAcls.resourceId, id),
-      eq(reportResourceAcls.inheritFromFolder, true),
-    ));
+    await tx
+      .delete(reportResourceAcls)
+      .where(
+        and(
+          eq(reportResourceAcls.resourceType, current.resourceType),
+          eq(reportResourceAcls.resourceId, id),
+          eq(reportResourceAcls.inheritFromFolder, true),
+        ),
+      );
     await tx.delete(reportFolders).where(eq(reportFolders.id, id));
   });
 }

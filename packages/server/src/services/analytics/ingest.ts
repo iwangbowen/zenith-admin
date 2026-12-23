@@ -4,7 +4,17 @@ import { db } from '../../db';
 import { userEvents, analyticsSessions } from '../../db/schema';
 import type { DbExecutor, DbTransaction } from '../../db/types';
 import type { TrackEventInput, AnalyticsIdentityType, AnalyticsIngestReceipt } from '@zenith/shared/analytics';
-import { allowsAnalyticsCollection, allowsAnalyticsEvent, redactAnalyticsText, stripAnalyticsUrl, ANALYTICS_SERVER_PAYMENT_EVENT_NAMES, ANALYTICS_SERVER_WORKFLOW_EVENT_NAMES, ANALYTICS_SERVER_MEMBER_EVENT_NAMES, ANALYTICS_SERVER_SHORTLINK_EVENT_NAMES, isAnalyticsTestEvent } from '@zenith/shared/analytics';
+import {
+  allowsAnalyticsCollection,
+  allowsAnalyticsEvent,
+  redactAnalyticsText,
+  stripAnalyticsUrl,
+  ANALYTICS_SERVER_PAYMENT_EVENT_NAMES,
+  ANALYTICS_SERVER_WORKFLOW_EVENT_NAMES,
+  ANALYTICS_SERVER_MEMBER_EVENT_NAMES,
+  ANALYTICS_SERVER_SHORTLINK_EVENT_NAMES,
+  isAnalyticsTestEvent,
+} from '@zenith/shared/analytics';
 import { currentUserOrNull } from '../../lib/context';
 import { currentMemberOrNull } from '../../lib/member-context';
 import { getCreateTenantId } from '../../lib/tenant';
@@ -27,7 +37,17 @@ import logger from '../../lib/logger';
 // 采集（ingest）
 // ════════════════════════════════════════════════════════════════════════════
 
-export interface IngestReqCtx { ip: string; ua: string; siteKey?: string | null; origin?: string | null; dnt?: boolean; /** Set only by the signed CMS collector, never request JSON. */ cmsVerified?: boolean; onInserted?: (eventIds: string[]) => void; onRejected?: (reason: string) => void; onPersisted?: (tx: DbTransaction, eventIds: string[]) => Promise<void> }
+export interface IngestReqCtx {
+  ip: string;
+  ua: string;
+  siteKey?: string | null;
+  origin?: string | null;
+  dnt?: boolean;
+  /** Set only by the signed CMS collector, never request JSON. */ cmsVerified?: boolean;
+  onInserted?: (eventIds: string[]) => void;
+  onRejected?: (reason: string) => void;
+  onPersisted?: (tx: DbTransaction, eventIds: string[]) => Promise<void>;
+}
 type NormalizedTrackEvent = TrackEventInput & { eventId: string };
 const serverEventNames = new Set<string>([
   ...ANALYTICS_SERVER_PAYMENT_EVENT_NAMES,
@@ -45,7 +65,8 @@ class SiteQuotaExceededError extends Error {}
 export function resolveDistinctId(e: TrackEventInput, userId: number | null, memberId?: number | null): string {
   if (userId != null) return `u:${userId}`;
   if (memberId != null) return `m:${memberId}`;
-  if (e.distinctId && !e.distinctId.startsWith('u:') && !e.distinctId.startsWith('m:')) return e.distinctId.slice(0, 64);
+  if (e.distinctId && !e.distinctId.startsWith('u:') && !e.distinctId.startsWith('m:'))
+    return e.distinctId.slice(0, 64);
   if (e.anonymousId) return e.anonymousId.slice(0, 64);
   return e.sessionId;
 }
@@ -55,7 +76,11 @@ function firstQualityEventName(events: TrackEventInput[]): string {
   return named ?? events[0]?.eventType ?? 'unknown';
 }
 
-async function recordSiteRejection(site: ResolvedAnalyticsSite, events: TrackEventInput[], issueType: 'origin_rejected' | 'quota_exceeded'): Promise<void> {
+async function recordSiteRejection(
+  site: ResolvedAnalyticsSite,
+  events: TrackEventInput[],
+  issueType: 'origin_rejected' | 'quota_exceeded',
+): Promise<void> {
   const tenantId = site.tenantId ?? 0;
   const eventName = firstQualityEventName(events);
   await recordQualityIssue(tenantId, eventName, issueType).catch((err) => {
@@ -138,9 +163,12 @@ function buildIngestRow(e: NormalizedTrackEvent, ctx: IngestIdentityCtx) {
 
 type IngestEventRow = ReturnType<typeof buildIngestRow> & { id: number };
 
-export async function batchInsertEvents(rawEvents: TrackEventInput[], reqCtx: IngestReqCtx): Promise<AnalyticsIngestReceipt> {
+export async function batchInsertEvents(
+  rawEvents: TrackEventInput[],
+  reqCtx: IngestReqCtx,
+): Promise<AnalyticsIngestReceipt> {
   if (rawEvents.length === 0) return { results: [] };
-  const input = rawEvents.map(event => {
+  const input = rawEvents.map((event) => {
     if (!event.eventId) throw new HTTPException(400, { message: '事件缺少 eventId' });
     return { ...event, eventId: event.eventId.toLowerCase() };
   });
@@ -162,19 +190,35 @@ export async function batchInsertEvents(rawEvents: TrackEventInput[], reqCtx: In
   const user = reqCtx.cmsVerified ? null : currentUserOrNull();
   // 管理员 / 会员身份互斥：单次请求只会经过其中一种认证中间件
   const member = user ? undefined : currentMemberOrNull();
-  const site = (reqCtx.cmsVerified || (!user && !member)) ? await resolveSiteByKey(reqCtx.siteKey) : null;
+  const site = reqCtx.cmsVerified || (!user && !member) ? await resolveSiteByKey(reqCtx.siteKey) : null;
   if (reqCtx.siteKey && !site && !user && !member) return rejectBatch('site_unavailable');
   if (site && !reqCtx.cmsVerified && !isSiteOriginAllowed(reqCtx.origin, site.allowedOrigins)) {
     await recordSiteRejection(site, rawEvents, 'origin_rejected');
     const result = rejectBatch('origin_rejected');
-    recordIngestDiagnosticsBestEffort({ tenantId: site.tenantId ?? 0, site, rawEvents: input, results: result.results, receivedAt, hasAdmin: !!user, hasMember: !!member });
+    recordIngestDiagnosticsBestEffort({
+      tenantId: site.tenantId ?? 0,
+      site,
+      rawEvents: input,
+      results: result.results,
+      receivedAt,
+      hasAdmin: !!user,
+      hasMember: !!member,
+    });
     return result;
   }
   const tenantId = user ? getCreateTenantId(user) : member ? (member.tenantId ?? null) : (site?.tenantId ?? null);
   const policy = await getIngestPolicy(tenantId);
   if (!allowsAnalyticsCollection(policy, reqCtx.dnt === true)) {
     const result = rejectBatch('collection_disabled');
-    recordIngestDiagnosticsBestEffort({ tenantId, site, rawEvents: input, results: result.results, receivedAt, hasAdmin: !!user, hasMember: !!member });
+    recordIngestDiagnosticsBestEffort({
+      tenantId,
+      site,
+      rawEvents: input,
+      results: result.results,
+      receivedAt,
+      hasAdmin: !!user,
+      hasMember: !!member,
+    });
     return result;
   }
   const candidates = new Map<string, NormalizedTrackEvent>();
@@ -182,9 +226,17 @@ export async function batchInsertEvents(rawEvents: TrackEventInput[], reqCtx: In
     if (candidates.has(event.eventId) || rejected.has(event.eventId)) continue;
     const pagePath = stripAnalyticsUrl(event.pagePath) || '/';
     const clean = { ...event, pagePath };
-    if (!reqCtx.cmsVerified && event.eventName && (serverEventNames.has(event.eventName) || event.eventName.startsWith('cms.'))) {
+    if (
+      !reqCtx.cmsVerified &&
+      event.eventName &&
+      (serverEventNames.has(event.eventName) || event.eventName.startsWith('cms.'))
+    ) {
       rejected.set(event.eventId, 'reserved_event');
-    } else if (!reqCtx.cmsVerified && event.ts && (event.ts < receivedAt.getTime() - 24 * 60 * 60_000 || event.ts > receivedAt.getTime() + 5 * 60_000)) {
+    } else if (
+      !reqCtx.cmsVerified &&
+      event.ts &&
+      (event.ts < receivedAt.getTime() - 24 * 60 * 60_000 || event.ts > receivedAt.getTime() + 5 * 60_000)
+    ) {
       rejected.set(event.eventId, 'event_time_out_of_range');
     } else if (event.eventType === 'identify' && !user && !member) {
       rejected.set(event.eventId, 'identity_required');
@@ -198,8 +250,9 @@ export async function batchInsertEvents(rawEvents: TrackEventInput[], reqCtx: In
       candidates.set(event.eventId, clean);
     }
   }
-  const invalidExposures = await invalidExperimentExposures([...candidates.values()], tenantId,
-    event => resolveDistinctId(event, user?.userId ?? null, member?.memberId ?? null));
+  const invalidExposures = await invalidExperimentExposures([...candidates.values()], tenantId, (event) =>
+    resolveDistinctId(event, user?.userId ?? null, member?.memberId ?? null),
+  );
   for (const event of invalidExposures) {
     if (!event.eventId) continue;
     candidates.delete(event.eventId);
@@ -207,10 +260,18 @@ export async function batchInsertEvents(rawEvents: TrackEventInput[], reqCtx: In
   }
   const governed = await evaluateEvents([...candidates.values()], tenantId);
   for (const [eventId, reason] of governed.rejected ?? []) rejected.set(eventId, reason);
-  const events: NormalizedTrackEvent[] = governed.accepted.map(event => ({ ...event, eventId: event.eventId! }));
+  const events: NormalizedTrackEvent[] = governed.accepted.map((event) => ({ ...event, eventId: event.eventId! }));
   if (events.length === 0) {
     const result = receipt();
-    recordIngestDiagnosticsBestEffort({ tenantId, site, rawEvents: input, results: result.results, receivedAt, hasAdmin: !!user, hasMember: !!member });
+    recordIngestDiagnosticsBestEffort({
+      tenantId,
+      site,
+      rawEvents: input,
+      results: result.results,
+      receivedAt,
+      hasAdmin: !!user,
+      hasMember: !!member,
+    });
     return result;
   }
 
@@ -236,14 +297,16 @@ export async function batchInsertEvents(rawEvents: TrackEventInput[], reqCtx: In
     cmsVerified: reqCtx.cmsVerified,
     receivedAt,
   };
-  const rows = events.map(e => buildIngestRow(e, identityCtx));
+  const rows = events.map((e) => buildIngestRow(e, identityCtx));
 
   // 前向身份合并：匿名批次中命中 identity_map 的事件，入库前把 distinctId 改写为权威身份，
   // 让同一真人的后续匿名浏览（清了 token 但 anonymousId 未变）直接归属既有身份
   if (!user && !member) {
     const anonIds = [...new Set(rows.map((r) => r.anonymousId).filter((v): v is string => !!v))];
     if (anonIds.length > 0) {
-      const mappings = await resolveAnonymousMappings(anonIds, tenantId).catch(() => new Map<string, { distinctId: string }>());
+      const mappings = await resolveAnonymousMappings(anonIds, tenantId).catch(
+        () => new Map<string, { distinctId: string }>(),
+      );
       if (mappings.size > 0) {
         for (const row of rows) {
           const mapped = row.anonymousId ? mappings.get(row.anonymousId) : undefined;
@@ -262,20 +325,34 @@ export async function batchInsertEvents(rawEvents: TrackEventInput[], reqCtx: In
         .values(rows)
         .onConflictDoNothing(reqCtx.cmsVerified ? undefined : { target: userEvents.eventId })
         .returning({ id: userEvents.id, eventId: userEvents.eventId });
-      const insertedIds = new Set(inserted.flatMap((row) => row.eventId ? [row.eventId] : []));
-      const insertedRowIds = new Map(inserted.map(row => [row.eventId, row.id]));
+      const insertedIds = new Set(inserted.flatMap((row) => (row.eventId ? [row.eventId] : [])));
+      const insertedRowIds = new Map(inserted.map((row) => [row.eventId, row.id]));
       const freshEvents = events.filter((event) => insertedIds.has(event.eventId));
-      const freshRows = rows.filter((row) => insertedIds.has(row.eventId)).map(row => ({ ...row, id: insertedRowIds.get(row.eventId)! }));
+      const freshRows = rows
+        .filter((row) => insertedIds.has(row.eventId))
+        .map((row) => ({ ...row, id: insertedRowIds.get(row.eventId)! }));
       if (site?.dailyEventQuota != null && freshEvents.length > 0) {
         const quota = await checkAndConsumeSiteQuota(site.id, site.dailyEventQuota, freshEvents.length);
         if (!quota.allowed) throw new SiteQuotaExceededError();
         consumedQuotaCount = freshEvents.length;
       }
       await reqCtx.onPersisted?.(tx, [...insertedIds]);
-      await upsertSessions(tx, freshRows, { tenantId, userId: identityCtx.userId, memberId: identityCtx.memberId, username: displayName, env, geo });
-      await upsertUserProfiles(tx, freshRows, { identityType, userId: identityCtx.userId, memberId: identityCtx.memberId, displayName });
+      await upsertSessions(tx, freshRows, {
+        tenantId,
+        userId: identityCtx.userId,
+        memberId: identityCtx.memberId,
+        username: displayName,
+        env,
+        geo,
+      });
+      await upsertUserProfiles(tx, freshRows, {
+        identityType,
+        userId: identityCtx.userId,
+        memberId: identityCtx.memberId,
+        displayName,
+      });
       const today = formatDate(receivedAt);
-      const pastDates = [...new Set(freshRows.map(row => formatDate(row.createdAt)).filter(date => date < today))];
+      const pastDates = [...new Set(freshRows.map((row) => formatDate(row.createdAt)).filter((date) => date < today))];
       if (pastDates.length) await invalidateAnalyticsRollupDates(tx, tenantId, pastDates);
       return freshEvents;
     });
@@ -283,35 +360,53 @@ export async function batchInsertEvents(rawEvents: TrackEventInput[], reqCtx: In
     if (err instanceof SiteQuotaExceededError && site) {
       await recordSiteRejection(site, events, 'quota_exceeded');
       const result = rejectBatch('quota_exceeded');
-      recordIngestDiagnosticsBestEffort({ tenantId, site, rawEvents: input, results: result.results, receivedAt, hasAdmin: !!user, hasMember: !!member });
+      recordIngestDiagnosticsBestEffort({
+        tenantId,
+        site,
+        rawEvents: input,
+        results: result.results,
+        receivedAt,
+        hasAdmin: !!user,
+        hasMember: !!member,
+      });
       return result;
     }
     if (site && consumedQuotaCount > 0) await refundSiteQuota(site.id, consumedQuotaCount);
     throw err;
   }
-  reqCtx.onInserted?.(insertedEvents.map(event => event.eventId));
+  reqCtx.onInserted?.(insertedEvents.map((event) => event.eventId));
   if (governed.pendingSchemaIssues.length > 0) {
     // 只对真正新鲜落库（未被 onConflictDoNothing 去重）的事件计入质量问题，避免重放批次重复计数
     const freshEventIds = new Set(insertedEvents.map((e) => e.eventId));
-    const freshPending = governed.pendingSchemaIssues.filter(p => p.event.eventId && freshEventIds.has(p.event.eventId));
+    const freshPending = governed.pendingSchemaIssues.filter(
+      (p) => p.event.eventId && freshEventIds.has(p.event.eventId),
+    );
     await Promise.allSettled(
       freshPending.map((p) => recordSchemaIssues(p.tenantId, p.event.eventName as string, p.issues)),
     );
   }
   if (insertedEvents.length === 0) {
     const result = receipt();
-    recordIngestDiagnosticsBestEffort({ tenantId, site, rawEvents: input, results: result.results, receivedAt, hasAdmin: !!user, hasMember: !!member });
+    recordIngestDiagnosticsBestEffort({
+      tenantId,
+      site,
+      rawEvents: input,
+      results: result.results,
+      receivedAt,
+      hasAdmin: !!user,
+      hasMember: !!member,
+    });
     return result;
   }
 
   // 回溯身份合并：$identify 落库后，把该匿名 ID 的历史事件 / 会话 / 画像并入权威身份。
   // best-effort：失败仅记日志，下次 identify 幂等重试，不阻塞采集响应。
   if (user || member) {
-    const identifyAnonIds = [...new Set(
-      insertedEvents
-        .filter((e) => e.eventType === 'identify' && e.anonymousId)
-        .map((e) => e.anonymousId as string),
-    )];
+    const identifyAnonIds = [
+      ...new Set(
+        insertedEvents.filter((e) => e.eventType === 'identify' && e.anonymousId).map((e) => e.anonymousId as string),
+      ),
+    ];
     if (identifyAnonIds.length > 0) {
       const canonical = member ? `m:${member.memberId}` : `u:${user!.userId}`;
       const bindings: IdentityBinding[] = identifyAnonIds.map((anonymousId) => ({
@@ -328,10 +423,20 @@ export async function batchInsertEvents(rawEvents: TrackEventInput[], reqCtx: In
   }
 
   // 事件字典登记（best-effort，不阻塞）
-  void touchEventMeta(insertedEvents, tenantId).catch(() => { /* ignore */ });
+  void touchEventMeta(insertedEvents, tenantId).catch(() => {
+    /* ignore */
+  });
   notifyIngest(insertedEvents.length);
-  const result = receipt(new Set(insertedEvents.map(event => event.eventId)));
-  recordIngestDiagnosticsBestEffort({ tenantId, site, rawEvents: input, results: result.results, receivedAt, hasAdmin: !!user, hasMember: !!member });
+  const result = receipt(new Set(insertedEvents.map((event) => event.eventId)));
+  recordIngestDiagnosticsBestEffort({
+    tenantId,
+    site,
+    rawEvents: input,
+    results: result.results,
+    receivedAt,
+    hasAdmin: !!user,
+    hasMember: !!member,
+  });
   return result;
 }
 
@@ -343,7 +448,11 @@ function notifyIngest(count: number): void {
   const nowMs = Date.now();
   if (nowMs - lastIngestBroadcastAt < INGEST_BROADCAST_MIN_INTERVAL_MS) return;
   lastIngestBroadcastAt = nowMs;
-  try { broadcast({ type: 'analytics:ingest', payload: { count } }); } catch { /* ignore */ }
+  try {
+    broadcast({ type: 'analytics:ingest', payload: { count } });
+  } catch {
+    /* ignore */
+  }
 }
 
 async function upsertSessions(
@@ -366,7 +475,8 @@ async function upsertSessions(
     allTest: boolean;
   }
   const bySession = new Map<string, Agg>();
-  const eventOrder = (a: IngestEventRow, b: IngestEventRow) => a.createdAt.getTime() - b.createdAt.getTime() || a.id - b.id;
+  const eventOrder = (a: IngestEventRow, b: IngestEventRow) =>
+    a.createdAt.getTime() - b.createdAt.getTime() || a.id - b.id;
   for (const r of rows) {
     const cur = bySession.get(r.sessionId) ?? { events: 0, pageviews: 0, first: r, last: r, allTest: true };
     cur.events += 1;
@@ -456,7 +566,12 @@ async function upsertSessions(
 async function upsertUserProfiles(
   executor: DbExecutor,
   rows: IngestEventRow[],
-  identity: { identityType: AnalyticsIdentityType; userId: number | null; memberId: number | null; displayName: string | null },
+  identity: {
+    identityType: AnalyticsIdentityType;
+    userId: number | null;
+    memberId: number | null;
+    displayName: string | null;
+  },
 ): Promise<void> {
   // 首事件优先：同一批次同一 distinctId 只取第一条事件的平台字段写入画像属性
   const byDistinct = new Map<string, { first: IngestEventRow; last: Date; allTest: boolean }>();

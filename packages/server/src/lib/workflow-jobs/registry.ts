@@ -14,7 +14,11 @@ const settlementHandlers = new Map<WorkflowJobType, WorkflowJobSettlementHandler
 const cancellationSettlements = new Set<WorkflowJobType>();
 
 /** Domain continuations commit with attempt settlement, including expired leases. */
-export function registerJobSettlementHandler(jobType: WorkflowJobType, handler: WorkflowJobSettlementHandler, options: { includeCanceled?: boolean } = {}): void {
+export function registerJobSettlementHandler(
+  jobType: WorkflowJobType,
+  handler: WorkflowJobSettlementHandler,
+  options: { includeCanceled?: boolean } = {},
+): void {
   if (settlementHandlers.has(jobType)) throw new Error(`workflow job settlement already registered for "${jobType}"`);
   settlementHandlers.set(jobType, handler);
   if (options.includeCanceled) cancellationSettlements.add(jobType);

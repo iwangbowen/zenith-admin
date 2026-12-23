@@ -18,14 +18,22 @@ function DefCard({ def, onOpen }: Readonly<{ def: WorkflowDefinition; onOpen: ()
       style={mobileOk ? undefined : { opacity: 0.65, cursor: 'default' }}
       role="button"
       tabIndex={0}
-      onClick={() => { if (mobileOk) onOpen(); }}
-      onKeyDown={(e) => { if (e.key === 'Enter' && mobileOk) onOpen(); }}
+      onClick={() => {
+        if (mobileOk) onOpen();
+      }}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' && mobileOk) onOpen();
+      }}
     >
       <div className="ap-card__title-row">
         <span className="ap-card__title">{def.name}</span>
-        {mobileOk
-          ? <ChevronRight size={16} color="var(--semi-color-text-2)" />
-          : <Tag size="small" color="grey" prefixIcon={<Monitor size={12} />}>请到桌面端发起</Tag>}
+        {mobileOk ? (
+          <ChevronRight size={16} color="var(--semi-color-text-2)" />
+        ) : (
+          <Tag size="small" color="grey" prefixIcon={<Monitor size={12} />}>
+            请到桌面端发起
+          </Tag>
+        )}
       </div>
       {def.description && <div className="ap-card__meta">{def.description}</div>}
     </div>
@@ -47,18 +55,15 @@ export default function LaunchListPage() {
   const filtered = useMemo(() => {
     const kw = keyword.trim();
     if (!kw) return defs;
-    return defs.filter((d) =>
-      textMatches(d.name, kw) || textMatches(d.description ?? '', kw));
-  // oxlint-disable-next-line react/exhaustive-deps
+    return defs.filter((d) => textMatches(d.name, kw) || textMatches(d.description ?? '', kw));
+    // oxlint-disable-next-line react/exhaustive-deps
   }, [defs, keyword, pinyinReady]);
 
   // 最近使用：仅在未搜索时展示，按 localStorage 顺序取仍已发布的定义
   const recent = useMemo(() => {
     if (keyword.trim()) return [];
     const ids = getRecentDefinitionIds();
-    return ids
-      .map((id) => defs.find((d) => d.id === id))
-      .filter((d): d is WorkflowDefinition => d != null);
+    return ids.map((id) => defs.find((d) => d.id === id)).filter((d): d is WorkflowDefinition => d != null);
   }, [defs, keyword]);
 
   const groups = useMemo(() => {
@@ -75,9 +80,21 @@ export default function LaunchListPage() {
   return (
     <div className="ap-page">
       <div className="ap-header">
-        <Button theme="borderless" icon={<ChevronLeft size={18} />} onClick={() => router.history.back()} aria-label="返回" />
+        <Button
+          theme="borderless"
+          icon={<ChevronLeft size={18} />}
+          onClick={() => router.history.back()}
+          aria-label="返回"
+        />
         <span className="ap-header__title">发起申请</span>
-        <Button theme="borderless" onClick={() => { void navigate({ to: '/', search: { tab: 'mine', status: 'draft' } }).catch(() => {}); }}>草稿箱</Button>
+        <Button
+          theme="borderless"
+          onClick={() => {
+            void navigate({ to: '/', search: { tab: 'mine', status: 'draft' } }).catch(() => {});
+          }}
+        >
+          草稿箱
+        </Button>
       </div>
       <div className="ap-search">
         <KeywordInput placeholder="搜索流程名称" value={keyword} onChange={setKeyword} />
@@ -89,7 +106,10 @@ export default function LaunchListPage() {
         )}
         {recent.length > 0 && (
           <div>
-            <div className="ap-section-title"><Clock size={12} style={{ verticalAlign: -1, marginRight: 4 }} />最近使用</div>
+            <div className="ap-section-title">
+              <Clock size={12} style={{ verticalAlign: -1, marginRight: 4 }} />
+              最近使用
+            </div>
             {recent.map((def) => (
               <DefCard key={`recent-${def.id}`} def={def} onOpen={() => openDefinition(def.id)} />
             ))}

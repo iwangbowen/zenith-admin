@@ -122,7 +122,8 @@ function createChain(result: unknown[]): any {
   for (const method of ['from', 'leftJoin', 'where', 'limit', 'offset', 'orderBy', 'returning', 'set', 'values']) {
     chain[method] = vi.fn(() => chain);
   }
-  chain.then = (resolve: (value: unknown) => unknown, reject?: (error: unknown) => unknown) => Promise.resolve(result).then(resolve, reject);
+  chain.then = (resolve: (value: unknown) => unknown, reject?: (error: unknown) => unknown) =>
+    Promise.resolve(result).then(resolve, reject);
   return chain;
 }
 
@@ -140,7 +141,16 @@ function activeAdminSubject() {
 async function makeToken(payload: object = {}) {
   const now = Math.floor(Date.now() / 1000);
   return sign(
-    { userId: 1, username: 'admin', roles: ['super_admin'], tenantId: null, jti: 'test-jti', iat: now, exp: now + 3600, ...payload },
+    {
+      userId: 1,
+      username: 'admin',
+      roles: ['super_admin'],
+      tenantId: null,
+      jti: 'test-jti',
+      iat: now,
+      exp: now + 3600,
+      ...payload,
+    },
     'unit-test-only-fake-secret-do-not-use-in-production',
     'HS256',
   );
@@ -185,7 +195,9 @@ describe('GET /api/users - 列表查询', () => {
     const token = await makeToken();
 
     dbMock.$count.mockResolvedValueOnce(0);
-    (dbMock.query.users.findMany as unknown as { mockResolvedValueOnce: (value: unknown[]) => void }).mockResolvedValueOnce([]);
+    (
+      dbMock.query.users.findMany as unknown as { mockResolvedValueOnce: (value: unknown[]) => void }
+    ).mockResolvedValueOnce([]);
 
     const app = buildApp();
     const res = await app.request('/api/users', {

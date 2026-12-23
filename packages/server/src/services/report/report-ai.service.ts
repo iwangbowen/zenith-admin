@@ -22,7 +22,10 @@ async function loadSchemaText(): Promise<string> {
   for (const [t, cols] of byTable) {
     if (!cols.length) continue;
     const line = `${t}(${cols.map((c) => c.name).join(', ')})\n`;
-    if (schemaText.length + line.length > MAX_SCHEMA_CHARS) { schemaText += '... (schema 已截断)\n'; break; }
+    if (schemaText.length + line.length > MAX_SCHEMA_CHARS) {
+      schemaText += '... (schema 已截断)\n';
+      break;
+    }
     schemaText += line;
   }
   return schemaText;
@@ -55,7 +58,9 @@ async function buildSchemaContext(datasetId?: number): Promise<string> {
       const fields = (ds.fields ?? []) as ReportField[];
       if (dsSql) parts.push(`【当前数据集 SQL（参考其涉及的表）】\n${dsSql}`);
       if (fields.length) parts.push(`【当前数据集字段】${fields.map((f) => f.name).join(', ')}`);
-    } catch { /* 忽略 */ }
+    } catch {
+      /* 忽略 */
+    }
   }
 
   parts.push(`【可用表与字段（PostgreSQL public schema，敏感表/列已隐藏）】\n${await loadSchemaText()}`);

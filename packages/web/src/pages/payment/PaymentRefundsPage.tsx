@@ -4,15 +4,34 @@ import { formatYuan, PAYMENT_CHANNEL_TAG_COLOR, PAYMENT_REFUND_STATUS_TAG_COLOR 
 import { Form, Input, SideSheet, Tag, Toast, Typography, Descriptions } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import ConfigurableTable from '@/components/ConfigurableTable';
-import { createOperationColumn, ResponsiveTableActions, type ResponsiveTableAction } from '@/components/ResponsiveTableActions';
+import {
+  createOperationColumn,
+  ResponsiveTableActions,
+  type ResponsiveTableAction,
+} from '@/components/ResponsiveTableActions';
 import ExportButton from '@/components/ExportButton';
 import { AppModal } from '@/components/AppModal';
 import { formatDateTime, formatDateTimeRangeForApi } from '@/utils/date';
 import { usePermission } from '@/hooks/usePermission';
 import { useListSearch } from '@/hooks/useListSearch';
 import { enumValueOf } from '@zenith/shared/core';
-import { PAYMENT_CHANNEL_LABELS, PAYMENT_CHANNEL_OPTIONS, PAYMENT_CHANNELS, PAYMENT_REFUND_APPROVAL_STATUSES, PAYMENT_REFUND_STATUS_LABELS, PAYMENT_REFUND_APPROVAL_STATUS_LABELS, PAYMENT_REFUND_STATUS_OPTIONS, PAYMENT_REFUND_STATUSES, PAYMENT_REFUND_APPROVAL_STATUS_OPTIONS } from '@zenith/shared/payment';
-import type { PaymentChannel, PaymentRefund, PaymentRefundStatus, PaymentRefundApprovalStatus } from '@zenith/shared/payment';
+import {
+  PAYMENT_CHANNEL_LABELS,
+  PAYMENT_CHANNEL_OPTIONS,
+  PAYMENT_CHANNELS,
+  PAYMENT_REFUND_APPROVAL_STATUSES,
+  PAYMENT_REFUND_STATUS_LABELS,
+  PAYMENT_REFUND_APPROVAL_STATUS_LABELS,
+  PAYMENT_REFUND_STATUS_OPTIONS,
+  PAYMENT_REFUND_STATUSES,
+  PAYMENT_REFUND_APPROVAL_STATUS_OPTIONS,
+} from '@zenith/shared/payment';
+import type {
+  PaymentChannel,
+  PaymentRefund,
+  PaymentRefundStatus,
+  PaymentRefundApprovalStatus,
+} from '@zenith/shared/payment';
 import { paymentRefundSortFields } from '@zenith/shared/payment';
 import {
   paymentRefundKeys,
@@ -28,11 +47,26 @@ import { EMPTY_PLACEHOLDER, copyableNoColumn, dateTimeColumn, useServerTableSort
 import { useFilterQuery } from '@/hooks/useFilterQuery';
 import { EntityContextView } from '@/components/entity-relations/EntityRelationButton';
 
-const APPROVAL_COLOR = { none: 'grey', pending: 'amber', approved: 'green', rejected: 'red' } as const satisfies Record<PaymentRefundApprovalStatus, string>;
+const APPROVAL_COLOR = { none: 'grey', pending: 'amber', approved: 'green', rejected: 'red' } as const satisfies Record<
+  PaymentRefundApprovalStatus,
+  string
+>;
 const yuan = formatYuan;
 
-interface SearchParams { keyword: string; channel?: string; status?: string; approvalStatus?: string; timeRange: [Date, Date] | null; }
-const defaultSearch: SearchParams = { keyword: '', channel: undefined, status: undefined, approvalStatus: undefined, timeRange: null };
+interface SearchParams {
+  keyword: string;
+  channel?: string;
+  status?: string;
+  approvalStatus?: string;
+  timeRange: [Date, Date] | null;
+}
+const defaultSearch: SearchParams = {
+  keyword: '',
+  channel: undefined,
+  status: undefined,
+  approvalStatus: undefined,
+  timeRange: null,
+};
 
 const paymentRefundsSearch = {
   refundId: optionalNumberField({ integer: true, positive: true }),
@@ -43,11 +77,8 @@ export default function PaymentRefundsPage() {
   const linkedRefundId = pageSearch.values.refundId;
   const setPageSearch = pageSearch.set;
   const { hasPermission } = usePermission();
-  const {
-    page, pageSize, resetPage, buildPagination,
-    bind, bindKeyword, submittedParams,
-    handleSearch, handleReset,
-  } = useListSearch<SearchParams>({ defaults: defaultSearch, listKey: paymentRefundKeys.lists });
+  const { page, pageSize, resetPage, buildPagination, bind, bindKeyword, submittedParams, handleSearch, handleReset } =
+    useListSearch<SearchParams>({ defaults: defaultSearch, listKey: paymentRefundKeys.lists });
   const [detail, setDetail] = useState<PaymentRefund | null>(null);
   const [approveTarget, setApproveTarget] = useState<PaymentRefund | null>(null);
   const [approveRemark, setApproveRemark] = useState('');
@@ -98,68 +129,129 @@ export default function PaymentRefundsPage() {
   }
 
   function handleRefundQuery(record: PaymentRefund) {
-    queryMutation.mutate({ params: { id: record.id } }, {
-      onSuccess: (refund) => Toast.success(`最新状态：${PAYMENT_REFUND_STATUS_LABELS[refund.status]}`),
-    });
+    queryMutation.mutate(
+      { params: { id: record.id } },
+      {
+        onSuccess: (refund) => Toast.success(`最新状态：${PAYMENT_REFUND_STATUS_LABELS[refund.status]}`),
+      },
+    );
   }
 
   // 审批通过是资金流出操作：与驳回一致走确认弹窗（展示金额并支持审批意见），禁止单击直发
-  function openApprove(record: PaymentRefund) { setApproveTarget(record); setApproveRemark(''); }
+  function openApprove(record: PaymentRefund) {
+    setApproveTarget(record);
+    setApproveRemark('');
+  }
   async function submitApprove() {
     if (!approveTarget) return;
-    await approveMutation.mutateAsync({ params: { id: approveTarget.id }, body: { remark: approveRemark.trim() || undefined } });
+    await approveMutation.mutateAsync({
+      params: { id: approveTarget.id },
+      body: { remark: approveRemark.trim() || undefined },
+    });
     Toast.success('已审批通过，退款执行中');
     setApproveTarget(null);
   }
 
-  function openReject(record: PaymentRefund) { setRejectTarget(record); setRejectRemark(''); }
+  function openReject(record: PaymentRefund) {
+    setRejectTarget(record);
+    setRejectRemark('');
+  }
   async function submitReject() {
     if (!rejectTarget) return;
-    if (!rejectRemark.trim()) { Toast.warning('请填写驳回原因'); return; }
+    if (!rejectRemark.trim()) {
+      Toast.warning('请填写驳回原因');
+      return;
+    }
     await rejectMutation.mutateAsync({ params: { id: rejectTarget.id }, body: { remark: rejectRemark.trim() } });
     Toast.success('已驳回');
     setRejectTarget(null);
   }
 
   const refundActions = (r: PaymentRefund): ResponsiveTableAction[] => [
-        {
-          key: 'detail',
-          label: '详情',
-          onClick: () => openDetail(r),
-        },
-        ...(hasPermission('payment:refund:sync') && (r.status === 'processing' || r.status === 'pending' || r.status === 'unknown') && r.approvalStatus !== 'pending' ? [{
-          key: 'query',
-          label: '查单',
-          loading: queryingId === r.id,
-          onClick: () => handleRefundQuery(r),
-        }] : []),
-        ...(r.approvalStatus === 'pending' && hasPermission('payment:refund:approve') ? [{
-          key: 'approve',
-          label: '通过',
-          type: 'primary' as const,
-          loading: approvingId === r.id,
-          onClick: () => openApprove(r),
-        }, {
-          key: 'reject',
-          label: '驳回',
-          danger: true,
-          onClick: () => openReject(r),
-        }] : []),
-      ];
+    {
+      key: 'detail',
+      label: '详情',
+      onClick: () => openDetail(r),
+    },
+    ...(hasPermission('payment:refund:sync') &&
+    (r.status === 'processing' || r.status === 'pending' || r.status === 'unknown') &&
+    r.approvalStatus !== 'pending'
+      ? [
+          {
+            key: 'query',
+            label: '查单',
+            loading: queryingId === r.id,
+            onClick: () => handleRefundQuery(r),
+          },
+        ]
+      : []),
+    ...(r.approvalStatus === 'pending' && hasPermission('payment:refund:approve')
+      ? [
+          {
+            key: 'approve',
+            label: '通过',
+            type: 'primary' as const,
+            loading: approvingId === r.id,
+            onClick: () => openApprove(r),
+          },
+          {
+            key: 'reject',
+            label: '驳回',
+            danger: true,
+            onClick: () => openReject(r),
+          },
+        ]
+      : []),
+  ];
 
   const columns: ColumnProps<PaymentRefund>[] = [
     copyableNoColumn('退款单号', 'refundNo', { flex: true }),
     copyableNoColumn('原订单号', 'orderNo'),
-    { title: '退款金额', dataIndex: 'refundAmount', ...sortColumn('refundAmount'), width: 124, align: 'right', render: (v: number) => yuan(v) },
-    { title: '原单金额', dataIndex: 'totalAmount', ...sortColumn('totalAmount'), width: 124, align: 'right', render: (v: number) => yuan(v) },
-    { title: '渠道', dataIndex: 'channel', width: 100, render: (v: PaymentChannel) => <Tag color={PAYMENT_CHANNEL_TAG_COLOR[v]}>{PAYMENT_CHANNEL_LABELS[v]}</Tag> },
+    {
+      title: '退款金额',
+      dataIndex: 'refundAmount',
+      ...sortColumn('refundAmount'),
+      width: 124,
+      align: 'right',
+      render: (v: number) => yuan(v),
+    },
+    {
+      title: '原单金额',
+      dataIndex: 'totalAmount',
+      ...sortColumn('totalAmount'),
+      width: 124,
+      align: 'right',
+      render: (v: number) => yuan(v),
+    },
+    {
+      title: '渠道',
+      dataIndex: 'channel',
+      width: 100,
+      render: (v: PaymentChannel) => <Tag color={PAYMENT_CHANNEL_TAG_COLOR[v]}>{PAYMENT_CHANNEL_LABELS[v]}</Tag>,
+    },
     { ...dateTimeColumn<PaymentRefund>('退款时间', 'refundedAt'), ...sortColumn('refundedAt') },
     { ...dateTimeColumn<PaymentRefund>('创建时间', 'createdAt'), ...sortColumn('createdAt') },
     {
-      title: '审批', dataIndex: 'approvalStatus', width: 100, fixed: 'right',
-      render: (v: PaymentRefundApprovalStatus) => (v === 'none' ? <Typography.Text type="tertiary">-</Typography.Text> : <Tag color={APPROVAL_COLOR[v]}>{PAYMENT_REFUND_APPROVAL_STATUS_LABELS[v]}</Tag>),
+      title: '审批',
+      dataIndex: 'approvalStatus',
+      width: 100,
+      fixed: 'right',
+      render: (v: PaymentRefundApprovalStatus) =>
+        v === 'none' ? (
+          <Typography.Text type="tertiary">-</Typography.Text>
+        ) : (
+          <Tag color={APPROVAL_COLOR[v]}>{PAYMENT_REFUND_APPROVAL_STATUS_LABELS[v]}</Tag>
+        ),
     },
-    { title: '状态', dataIndex: 'status', width: 110, fixed: 'right', render: (v: PaymentRefundStatus) => <Tag color={PAYMENT_REFUND_STATUS_TAG_COLOR[v]}>{PAYMENT_REFUND_STATUS_LABELS[v]}</Tag> },
+    {
+      title: '状态',
+      dataIndex: 'status',
+      width: 110,
+      fixed: 'right',
+      render: (v: PaymentRefundStatus) => (
+        <Tag color={PAYMENT_REFUND_STATUS_TAG_COLOR[v]}>{PAYMENT_REFUND_STATUS_LABELS[v]}</Tag>
+      ),
+    },
     createOperationColumn<PaymentRefund>({
       width: 120,
       desktopInlineKeys: ['detail'],
@@ -171,17 +263,10 @@ export default function PaymentRefundsPage() {
     <div className="page-container">
       <ListSearchToolbar
         keyword={<KeywordInput placeholder="退款单号/订单号..." {...bindKeyword('keyword')} width={200} />}
-        filters={(
+        filters={
           <>
-            <FilterSelect
-              placeholder="全部渠道"
-              items={PAYMENT_CHANNEL_OPTIONS}
-              {...bind('channel')}
-            />
-            <StatusSelect
-              items={PAYMENT_REFUND_STATUS_OPTIONS}
-              {...bind('status')}
-            />
+            <FilterSelect placeholder="全部渠道" items={PAYMENT_CHANNEL_OPTIONS} {...bind('channel')} />
+            <StatusSelect items={PAYMENT_REFUND_STATUS_OPTIONS} {...bind('status')} />
             <FilterSelect
               placeholder="全部审批状态"
               items={PAYMENT_REFUND_APPROVAL_STATUS_OPTIONS}
@@ -190,7 +275,7 @@ export default function PaymentRefundsPage() {
             />
             <DateRangeFilter placeholder={['创建开始', '创建结束']} {...bind('timeRange')} />
           </>
-        )}
+        }
         onSearch={handleSearch}
         onReset={handleReset}
         actions={<ExportButton entity="payment.refunds" query={filterQuery} />}
@@ -218,10 +303,30 @@ export default function PaymentRefundsPage() {
               { key: '渠道', value: PAYMENT_CHANNEL_LABELS[refundDetail.channel] },
               { key: '退款金额', value: yuan(refundDetail.refundAmount) },
               { key: '原单金额', value: yuan(refundDetail.totalAmount) },
-              { key: '状态', value: <Tag color={PAYMENT_REFUND_STATUS_TAG_COLOR[refundDetail.status]}>{PAYMENT_REFUND_STATUS_LABELS[refundDetail.status]}</Tag> },
-              { key: '审批状态', value: <Tag color={APPROVAL_COLOR[refundDetail.approvalStatus]}>{PAYMENT_REFUND_APPROVAL_STATUS_LABELS[refundDetail.approvalStatus]}</Tag> },
-              { key: '审批时间', value: refundDetail.approvedAt ? formatDateTime(refundDetail.approvedAt) : EMPTY_PLACEHOLDER },
-              { key: '退款时间', value: refundDetail.refundedAt ? formatDateTime(refundDetail.refundedAt) : EMPTY_PLACEHOLDER },
+              {
+                key: '状态',
+                value: (
+                  <Tag color={PAYMENT_REFUND_STATUS_TAG_COLOR[refundDetail.status]}>
+                    {PAYMENT_REFUND_STATUS_LABELS[refundDetail.status]}
+                  </Tag>
+                ),
+              },
+              {
+                key: '审批状态',
+                value: (
+                  <Tag color={APPROVAL_COLOR[refundDetail.approvalStatus]}>
+                    {PAYMENT_REFUND_APPROVAL_STATUS_LABELS[refundDetail.approvalStatus]}
+                  </Tag>
+                ),
+              },
+              {
+                key: '审批时间',
+                value: refundDetail.approvedAt ? formatDateTime(refundDetail.approvedAt) : EMPTY_PLACEHOLDER,
+              },
+              {
+                key: '退款时间',
+                value: refundDetail.refundedAt ? formatDateTime(refundDetail.refundedAt) : EMPTY_PLACEHOLDER,
+              },
               { key: '创建时间', value: formatDateTime(refundDetail.createdAt), span: 2 },
               { key: '退款原因', value: refundDetail.reason ?? EMPTY_PLACEHOLDER, span: 2 },
               { key: '审批意见', value: refundDetail.approvalRemark ?? EMPTY_PLACEHOLDER, span: 2 },
@@ -229,19 +334,34 @@ export default function PaymentRefundsPage() {
             ]}
           />
         )}
-        {refundDetail && <>
+        {refundDetail && (
+          <>
             <ResponsiveTableActions actions={refundActions(refundDetail).filter((action) => action.key !== 'detail')} />
-          <Typography.Title heading={6} style={{ marginTop: 20 }}>关联信息</Typography.Title>
-          <EntityContextView entityType="payment.refund" entityKey={String(refundDetail.id)} />
-        </>}
+            <Typography.Title heading={6} style={{ marginTop: 20 }}>
+              关联信息
+            </Typography.Title>
+            <EntityContextView entityType="payment.refund" entityKey={String(refundDetail.id)} />
+          </>
+        )}
       </SideSheet>
 
-      <AppModal title="审批通过退款" visible={!!approveTarget} onOk={submitApprove} onCancel={() => setApproveTarget(null)} okText="确认通过" okButtonProps={{ loading: approveMutation.isPending }} width={460} closeOnEsc>
+      <AppModal
+        title="审批通过退款"
+        visible={!!approveTarget}
+        onOk={submitApprove}
+        onCancel={() => setApproveTarget(null)}
+        okText="确认通过"
+        okButtonProps={{ loading: approveMutation.isPending }}
+        width={460}
+        closeOnEsc
+      >
         {approveTarget && (
           <Form labelPosition="left" labelWidth={90}>
             <Form.Slot label="退款单号">{approveTarget.refundNo}</Form.Slot>
             <Form.Slot label="原订单号">{approveTarget.orderNo}</Form.Slot>
-            <Form.Slot label="退款金额"><Typography.Text type="danger">{yuan(approveTarget.refundAmount)}</Typography.Text></Form.Slot>
+            <Form.Slot label="退款金额">
+              <Typography.Text type="danger">{yuan(approveTarget.refundAmount)}</Typography.Text>
+            </Form.Slot>
             <Form.Slot label="审批意见">
               <Input value={approveRemark} onChange={setApproveRemark} placeholder="可选" maxLength={256} showClear />
             </Form.Slot>
@@ -249,13 +369,29 @@ export default function PaymentRefundsPage() {
         )}
       </AppModal>
 
-      <AppModal title="驳回退款" visible={!!rejectTarget} onOk={submitReject} onCancel={() => setRejectTarget(null)} okButtonProps={{ loading: rejectMutation.isPending, type: 'danger' }} width={460} closeOnEsc>
+      <AppModal
+        title="驳回退款"
+        visible={!!rejectTarget}
+        onOk={submitReject}
+        onCancel={() => setRejectTarget(null)}
+        okButtonProps={{ loading: rejectMutation.isPending, type: 'danger' }}
+        width={460}
+        closeOnEsc
+      >
         {rejectTarget && (
           <Form labelPosition="left" labelWidth={90}>
             <Form.Slot label="退款单号">{rejectTarget.refundNo}</Form.Slot>
-            <Form.Slot label="退款金额"><Typography.Text type="danger">{yuan(rejectTarget.refundAmount)}</Typography.Text></Form.Slot>
+            <Form.Slot label="退款金额">
+              <Typography.Text type="danger">{yuan(rejectTarget.refundAmount)}</Typography.Text>
+            </Form.Slot>
             <Form.Slot label="驳回原因">
-              <Input value={rejectRemark} onChange={setRejectRemark} placeholder="请填写驳回原因（必填）" maxLength={256} showClear />
+              <Input
+                value={rejectRemark}
+                onChange={setRejectRemark}
+                placeholder="请填写驳回原因（必填）"
+                maxLength={256}
+                showClear
+              />
             </Form.Slot>
           </Form>
         )}

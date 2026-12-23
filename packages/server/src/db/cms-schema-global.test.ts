@@ -22,24 +22,36 @@ describe('global CMS schema', () => {
   it('keeps every exported CMS table outside tenant ownership', () => {
     const tables = cmsTables();
     expect(tables.length).toBeGreaterThan(0);
-    expect(tables.map((item) => item.name)).toEqual(expect.arrayContaining([
-      'cms_resource_refs', 'cms_open_app_grants', 'cms_content_tombstones',
-      'cms_widgets', 'cms_widget_refs', 'cms_widget_source_refs',
-      'cms_page_presets', 'cms_page_preset_versions',
-      'cms_components', 'cms_component_versions', 'cms_vocabularies',
-      'cms_content_collections', 'cms_content_collection_versions',
-    ]));
-    expect(tables.map((item) => item.name)).not.toEqual(expect.arrayContaining([
-      'cms_surveys',
-      'cms_survey_questions',
-      'cms_survey_answers',
-      'cms_polls',
-      'cms_poll_votes',
-      'cms_templates',
-      'cms_template_versions',
-      'cms_theme_packages',
-      'cms_theme_deployments',
-    ]));
+    expect(tables.map((item) => item.name)).toEqual(
+      expect.arrayContaining([
+        'cms_resource_refs',
+        'cms_open_app_grants',
+        'cms_content_tombstones',
+        'cms_widgets',
+        'cms_widget_refs',
+        'cms_widget_source_refs',
+        'cms_page_presets',
+        'cms_page_preset_versions',
+        'cms_components',
+        'cms_component_versions',
+        'cms_vocabularies',
+        'cms_content_collections',
+        'cms_content_collection_versions',
+      ]),
+    );
+    expect(tables.map((item) => item.name)).not.toEqual(
+      expect.arrayContaining([
+        'cms_surveys',
+        'cms_survey_questions',
+        'cms_survey_answers',
+        'cms_polls',
+        'cms_poll_votes',
+        'cms_templates',
+        'cms_template_versions',
+        'cms_theme_packages',
+        'cms_theme_deployments',
+      ]),
+    );
     for (const { name, table } of tables) {
       const tenantColumn = getTableConfig(table).columns.find((column) => dbColumnName(column) === 'tenant_id');
       expect(tenantColumn, `${name} must not expose tenant_id`).toBeUndefined();
@@ -59,22 +71,26 @@ describe('global CMS schema', () => {
 
   it('stores explicit per-field inheritance and governed distribution without a CMS tenant', () => {
     const inheritance = getTableConfig(cmsSiteInheritances);
-    expect(inheritance.columns.map((column) => dbColumnName(column))).toEqual(expect.arrayContaining([
-      'seo_title',
-      'static_mode',
-      'review_mode',
-      'webhook',
-      'cdn',
-      'theme',
-      'theme_config',
-      'templates',
-    ]));
+    expect(inheritance.columns.map((column) => dbColumnName(column))).toEqual(
+      expect.arrayContaining([
+        'seo_title',
+        'static_mode',
+        'review_mode',
+        'webhook',
+        'cdn',
+        'theme',
+        'theme_config',
+        'templates',
+      ]),
+    );
     const distribution = getTableConfig(cmsDistributionRules);
     expect(distribution.columns.find((column) => dbColumnName(column) === 'tenant_id')).toBeUndefined();
-    expect(distribution.indexes.map((index) => index.config.name)).toEqual(expect.arrayContaining([
-      'cms_distribution_rules_source_idx',
-      'cms_distribution_rules_target_idx',
-      'cms_distribution_rules_due_idx',
-    ]));
+    expect(distribution.indexes.map((index) => index.config.name)).toEqual(
+      expect.arrayContaining([
+        'cms_distribution_rules_source_idx',
+        'cms_distribution_rules_target_idx',
+        'cms_distribution_rules_due_idx',
+      ]),
+    );
   });
 });

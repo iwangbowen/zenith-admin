@@ -6,8 +6,21 @@
  * 名称与首段必须一一对应：按分类删除按 segment 扫描 key，同名会让删除目标产生歧义。
  */
 export const CACHE_CATEGORY_COLORS = [
-  'amber', 'blue', 'cyan', 'green', 'indigo', 'light-blue', 'light-green',
-  'lime', 'orange', 'pink', 'purple', 'red', 'teal', 'violet', 'yellow',
+  'amber',
+  'blue',
+  'cyan',
+  'green',
+  'indigo',
+  'light-blue',
+  'light-green',
+  'lime',
+  'orange',
+  'pink',
+  'purple',
+  'red',
+  'teal',
+  'violet',
+  'yellow',
 ] as const;
 
 export type CacheCategoryColor = (typeof CACHE_CATEGORY_COLORS)[number];

@@ -13,16 +13,21 @@ import { useListDeepLink } from '@/hooks/useListDeepLink';
 import { usePagination } from '@/hooks/usePagination';
 import { formatDateTimeRangeForApi } from '@/utils/date';
 import {
-  directorySyncRunKeys, useDirectorySyncRunList, useDirectorySyncRunItems,
-  useRetryDirectorySyncRun, useDirectorySyncSourceList,
+  directorySyncRunKeys,
+  useDirectorySyncRunList,
+  useDirectorySyncRunItems,
+  useRetryDirectorySyncRun,
+  useDirectorySyncSourceList,
   useMarkDirectorySyncRunFailed,
 } from '@/hooks/queries/directory-sync';
 import type { DirectorySyncRun, DirectorySyncRunItem } from '@zenith/shared/identity';
 import { enumValueOf } from '@zenith/shared/core';
 import {
-  DIRECTORY_SYNC_RUN_STATUSES, DIRECTORY_SYNC_RUN_STATUS_LABELS,
+  DIRECTORY_SYNC_RUN_STATUSES,
+  DIRECTORY_SYNC_RUN_STATUS_LABELS,
   DIRECTORY_SYNC_TRIGGER_TYPE_LABELS,
-  DIRECTORY_SYNC_ITEM_ACTIONS, DIRECTORY_SYNC_ITEM_ACTION_LABELS,
+  DIRECTORY_SYNC_ITEM_ACTIONS,
+  DIRECTORY_SYNC_ITEM_ACTION_LABELS,
   DIRECTORY_SYNC_ENTITY_TYPE_LABELS,
 } from '@zenith/shared/identity';
 import { DIRECTORY_SYNC_RUN_STATUS_TAG_COLOR } from './directory-sync-tag-colors';
@@ -53,8 +58,12 @@ function renderDiff(diff: DirectorySyncRunItem['diff']) {
     <div>
       {Object.entries(diff).map(([field, delta]) => (
         <div key={field} style={{ fontSize: 12 }}>
-          <Typography.Text type="tertiary" size="small">{field}：</Typography.Text>
-          <Typography.Text type="danger" size="small" delete>{String(delta.from ?? '空')}</Typography.Text>
+          <Typography.Text type="tertiary" size="small">
+            {field}：
+          </Typography.Text>
+          <Typography.Text type="danger" size="small" delete>
+            {String(delta.from ?? '空')}
+          </Typography.Text>
           <Typography.Text size="small"> → {String(delta.to ?? '空')}</Typography.Text>
         </div>
       ))}
@@ -66,12 +75,21 @@ export default function DirectorySyncLogsPage() {
   const { hasPermission } = usePermission();
 
   const {
-    page, pageSize, setPage, buildPagination,
-    bind, submittedParams, searchVersion,
-    handleSearch, handleReset, applySearch,
+    page,
+    pageSize,
+    setPage,
+    buildPagination,
+    bind,
+    submittedParams,
+    searchVersion,
+    handleSearch,
+    handleReset,
+    applySearch,
   } = useListSearch<SearchParams>({ defaults: defaultSearchParams, listKey: directorySyncRunKeys.lists });
   const { sort, sortColumn, changeSort } = useServerTableSort(directorySyncRunSortFields);
-  useListDeepLink(['status'], (params) => applySearch({ ...defaultSearchParams, status: enumValueOf(DIRECTORY_SYNC_RUN_STATUSES, params.status) }));
+  useListDeepLink(['status'], (params) =>
+    applySearch({ ...defaultSearchParams, status: enumValueOf(DIRECTORY_SYNC_RUN_STATUSES, params.status) }),
+  );
 
   const listQuery = useDirectorySyncRunList({
     page,
@@ -99,7 +117,11 @@ export default function DirectorySyncLogsPage() {
   const itemsPagination = usePagination(20);
   const itemsQuery = useDirectorySyncRunItems(
     detailRun?.id,
-    { page: itemsPagination.page, pageSize: itemsPagination.pageSize, action: enumValueOf(DIRECTORY_SYNC_ITEM_ACTIONS, itemAction) },
+    {
+      page: itemsPagination.page,
+      pageSize: itemsPagination.pageSize,
+      action: enumValueOf(DIRECTORY_SYNC_ITEM_ACTIONS, itemAction),
+    },
     detailRun !== null,
   );
 
@@ -110,9 +132,12 @@ export default function DirectorySyncLogsPage() {
   }
 
   function handleRetry(run: DirectorySyncRun) {
-    retryMutation.mutate({ params: { id: run.id } }, {
-      onSuccess: () => Toast.success('重试任务已提交，将对该源重新执行一次同步'),
-    });
+    retryMutation.mutate(
+      { params: { id: run.id } },
+      {
+        onSuccess: () => Toast.success('重试任务已提交，将对该源重新执行一次同步'),
+      },
+    );
   }
 
   function handleMarkFailed(run: DirectorySyncRun) {
@@ -122,7 +147,7 @@ export default function DirectorySyncLogsPage() {
       okText: '标记为失败',
       onOk: async () => {
         const updated = await markFailedMutation.mutateAsync({ params: { id: run.id } });
-        setDetailRun((current) => current?.id === updated.id ? updated : current);
+        setDetailRun((current) => (current?.id === updated.id ? updated : current));
         Toast.success('卡死同步已标记为失败');
       },
     });
@@ -132,15 +157,21 @@ export default function DirectorySyncLogsPage() {
     { title: 'ID', dataIndex: 'id', width: 70 },
     { title: '同步源', dataIndex: 'sourceName', minWidth: 150, render: renderEllipsis },
     {
-      title: '触发方式', dataIndex: 'triggerType', width: 90,
+      title: '触发方式',
+      dataIndex: 'triggerType',
+      width: 90,
       render: (_: unknown, r: DirectorySyncRun) => DIRECTORY_SYNC_TRIGGER_TYPE_LABELS[r.triggerType] ?? r.triggerType,
     },
     {
-      title: '模式', dataIndex: 'dryRun', width: 80,
-      render: (v: boolean) => v ? <Tag color="grey">预览</Tag> : <Tag color="blue">同步</Tag>,
+      title: '模式',
+      dataIndex: 'dryRun',
+      width: 80,
+      render: (v: boolean) => (v ? <Tag color="grey">预览</Tag> : <Tag color="blue">同步</Tag>),
     },
     {
-      title: '结果统计', dataIndex: 'message', width: 320,
+      title: '结果统计',
+      dataIndex: 'message',
+      width: 320,
       render: (_: unknown, r: DirectorySyncRun) => (
         <span style={{ fontSize: 12 }}>
           新增 {r.userCreated} / 绑定 {r.userLinked} / 更新 {r.userUpdated} / 禁用 {r.userDisabled}
@@ -153,23 +184,42 @@ export default function DirectorySyncLogsPage() {
     { ...dateTimeColumn('开始时间', 'startedAt'), ...sortColumn('startedAt') },
     { ...dateTimeColumn('结束时间', 'finishedAt'), ...sortColumn('finishedAt') },
     {
-      title: '状态', dataIndex: 'status', width: 100, fixed: 'right',
+      title: '状态',
+      dataIndex: 'status',
+      width: 100,
+      fixed: 'right',
       render: (_: unknown, r: DirectorySyncRun) => (
-        <Tag color={DIRECTORY_SYNC_RUN_STATUS_TAG_COLOR[r.status] ?? 'grey'}>{DIRECTORY_SYNC_RUN_STATUS_LABELS[r.status]}</Tag>
+        <Tag color={DIRECTORY_SYNC_RUN_STATUS_TAG_COLOR[r.status] ?? 'grey'}>
+          {DIRECTORY_SYNC_RUN_STATUS_LABELS[r.status]}
+        </Tag>
       ),
     },
     createOperationColumn<DirectorySyncRun>({
       width: 220,
       desktopInlineKeys: ['detail', 'retry'],
       actions: (record) => [
-        ...(hasPermission('system:dirsync-log:detail') ? [{
-          key: 'detail', label: '查看差异', onClick: () => openDetail(record),
-        }] : []),
-        ...(hasPermission('system:dirsync-log:retry') && record.failedCount > 0 && record.status !== 'running' ? [{
-          key: 'retry', label: '重试失败项', onClick: () => handleRetry(record),
-        }] : []),
+        ...(hasPermission('system:dirsync-log:detail')
+          ? [
+              {
+                key: 'detail',
+                label: '查看差异',
+                onClick: () => openDetail(record),
+              },
+            ]
+          : []),
+        ...(hasPermission('system:dirsync-log:retry') && record.failedCount > 0 && record.status !== 'running'
+          ? [
+              {
+                key: 'retry',
+                label: '重试失败项',
+                onClick: () => handleRetry(record),
+              },
+            ]
+          : []),
         {
-          key: 'mark-failed', label: '标记为失败', danger: true,
+          key: 'mark-failed',
+          label: '标记为失败',
+          danger: true,
           hidden: !hasPermission('system:dirsync-log:retry') || !isDirectorySyncRunStuck(record),
           loading: markFailedMutation.isPending && markFailedMutation.variables?.params.id === record.id,
           onClick: () => handleMarkFailed(record),
@@ -180,19 +230,25 @@ export default function DirectorySyncLogsPage() {
 
   const itemColumns: ColumnProps<DirectorySyncRunItem>[] = [
     {
-      title: '对象', dataIndex: 'entityType', width: 80,
+      title: '对象',
+      dataIndex: 'entityType',
+      width: 80,
       render: (_: unknown, r: DirectorySyncRunItem) => DIRECTORY_SYNC_ENTITY_TYPE_LABELS[r.entityType] ?? r.entityType,
     },
     { title: '名称', dataIndex: 'name', width: 140, render: renderEllipsis },
     { title: '外部 ID', dataIndex: 'externalId', width: 160, render: renderEllipsis },
     {
-      title: '动作', dataIndex: 'action', width: 80,
+      title: '动作',
+      dataIndex: 'action',
+      width: 80,
       render: (_: unknown, r: DirectorySyncRunItem) => (
         <Tag color={ITEM_ACTION_TAG_COLOR[r.action] ?? 'grey'}>{DIRECTORY_SYNC_ITEM_ACTION_LABELS[r.action]}</Tag>
       ),
     },
     {
-      title: '字段变更', dataIndex: 'diff', width: 240,
+      title: '字段变更',
+      dataIndex: 'diff',
+      width: 240,
       render: (_: unknown, r: DirectorySyncRunItem) => renderDiff(r.diff),
     },
     { title: '说明', dataIndex: 'message', width: 200, render: renderEllipsis },
@@ -201,23 +257,16 @@ export default function DirectorySyncLogsPage() {
   return (
     <div className="page-container">
       <ListSearchToolbar
-        filters={(
+        filters={
           <>
-            <FilterSelect<number>
-              placeholder="全部同步源"
-              width={160}
-              items={sourceItems}
-              {...bind('sourceId')}
-            />
+            <FilterSelect<number> placeholder="全部同步源" width={160} items={sourceItems} {...bind('sourceId')} />
             <StatusSelect
               items={DIRECTORY_SYNC_RUN_STATUSES.map((s) => ({ value: s, label: DIRECTORY_SYNC_RUN_STATUS_LABELS[s] }))}
               {...bind('status')}
             />
-            <DateRangeFilter
-              {...bind('timeRange')}
-            />
+            <DateRangeFilter {...bind('timeRange')} />
           </>
-        )}
+        }
         onSearch={handleSearch}
         onReset={handleReset}
         filterTitle="筛选条件"
@@ -235,7 +284,11 @@ export default function DirectorySyncLogsPage() {
       />
 
       <SideSheet
-        title={detailRun ? `差异明细 #${detailRun.id}（${detailRun.sourceName ?? ''}${detailRun.dryRun ? ' · 预览' : ''}）` : '差异明细'}
+        title={
+          detailRun
+            ? `差异明细 #${detailRun.id}（${detailRun.sourceName ?? ''}${detailRun.dryRun ? ' · 预览' : ''}）`
+            : '差异明细'
+        }
         visible={detailRun !== null}
         onCancel={() => setDetailRun(null)}
         width={760}
@@ -249,7 +302,10 @@ export default function DirectorySyncLogsPage() {
             <div style={{ marginBottom: 12 }}>
               <FilterSelect
                 placeholder="全部动作"
-                items={DIRECTORY_SYNC_ITEM_ACTIONS.map((a) => ({ value: a, label: DIRECTORY_SYNC_ITEM_ACTION_LABELS[a] }))}
+                items={DIRECTORY_SYNC_ITEM_ACTIONS.map((a) => ({
+                  value: a,
+                  label: DIRECTORY_SYNC_ITEM_ACTION_LABELS[a],
+                }))}
                 value={itemAction}
                 onChange={(v) => {
                   setItemAction(v);

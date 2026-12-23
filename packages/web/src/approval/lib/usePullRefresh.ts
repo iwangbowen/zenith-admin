@@ -97,9 +97,12 @@ export function useInfiniteSentinel(hasMore: boolean, loading: boolean, onLoadMo
   useEffect(() => {
     const el = sentinelRef.current;
     if (!el || !hasMore || loading) return;
-    const observer = new IntersectionObserver((entries) => {
-      if (entries[0]?.isIntersecting) cbRef.current();
-    }, { rootMargin: '120px' });
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) cbRef.current();
+      },
+      { rootMargin: '120px' },
+    );
     observer.observe(el);
     return () => observer.disconnect();
   }, [hasMore, loading]);

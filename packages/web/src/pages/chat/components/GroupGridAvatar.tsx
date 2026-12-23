@@ -15,9 +15,7 @@ export function GroupGridAvatar({
     char: member.nickname.slice(0, 1),
   }));
 
-  const cells = memberCells.length > 0
-    ? memberCells
-    : [{ key: `placeholder-${name}`, avatar: null, char: '' }];
+  const cells = memberCells.length > 0 ? memberCells : [{ key: `placeholder-${name}`, avatar: null, char: '' }];
 
   const count = cells.length;
   let cols: number;

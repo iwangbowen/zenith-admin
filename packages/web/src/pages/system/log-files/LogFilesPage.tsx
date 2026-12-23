@@ -11,7 +11,13 @@ import DateTimeText from '@/components/DateTimeText';
 import { usePermission } from '@/hooks/usePermission';
 import { useUrlSelectionParams } from '@/hooks/useUrlSelectionState';
 import type { LogFile } from '@zenith/shared/ops';
-import { batchDownloadLogFiles, logFileDownloadUrl, useBatchDeleteLogFiles, useDeleteLogFile, useLogFiles } from '@/hooks/queries/log-files';
+import {
+  batchDownloadLogFiles,
+  logFileDownloadUrl,
+  useBatchDeleteLogFiles,
+  useDeleteLogFile,
+  useLogFiles,
+} from '@/hooks/queries/log-files';
 import { logSourceKey, type LogSource } from '@/hooks/queries/log-source';
 import { confirmAndDelete, useRowSelection } from '@/components/list-page';
 import { BatchDeleteButton, BatchDownloadButton } from '@/components/toolbar-controls';
@@ -28,13 +34,15 @@ export default function LogFilesPage() {
   const { hasPermission } = usePermission();
   const [keyword, setKeyword] = useState('');
   // 文件与定位条件成组管理，消费深链或切换到同一文件的另一条链路时不会丢失筛选。
-  const [selection, setSelection] = useUrlSelectionParams(['file', 'level', 'keyword', 'correlationId'], { replaceOnNavigate: true });
+  const [selection, setSelection] = useUrlSelectionParams(['file', 'level', 'keyword', 'correlationId'], {
+    replaceOnNavigate: true,
+  });
   const selectedFileKey = selection.file;
 
   const filesQuery = useLogFiles();
   const files = filesQuery.data ?? EMPTY_LOG_FILES;
   const selected = useMemo(
-    () => (selectedFileKey ? files.find((f) => f.name === selectedFileKey) ?? null : null),
+    () => (selectedFileKey ? (files.find((f) => f.name === selectedFileKey) ?? null) : null),
     [files, selectedFileKey],
   );
   const deleteMutation = useDeleteLogFile();
@@ -60,10 +68,13 @@ export default function LogFilesPage() {
   const allChecked = filteredFiles.length > 0 && checkedOnFiltered.length === filteredFiles.length;
   const someChecked = checkedOnFiltered.length > 0 && !allChecked;
 
-  const selectFile = useCallback((file: LogFile) => {
-    if (selected?.name === file.name) return;
-    setSelection({ file: file.name, level: null, keyword: null, correlationId: null });
-  }, [selected, setSelection]);
+  const selectFile = useCallback(
+    (file: LogFile) => {
+      if (selected?.name === file.name) return;
+      setSelection({ file: file.name, level: null, keyword: null, correlationId: null });
+    },
+    [selected, setSelection],
+  );
 
   // URL ?file= 深链：文件列表就绪后应用（刷新/分享链接/告警事件跳转直达）。
   // 页面可能被页签缓存复用，因此按参数值追踪而非只应用一次；
@@ -71,8 +82,8 @@ export default function LogFilesPage() {
   useEffect(() => {
     if (!selectedFileKey) return;
     if (files.length === 0) return;
-    const target = files.find((f) => f.name === selectedFileKey)
-      ?? files.find((f) => f.name === `${selectedFileKey}.gz`);
+    const target =
+      files.find((f) => f.name === selectedFileKey) ?? files.find((f) => f.name === `${selectedFileKey}.gz`);
     if (!target) {
       if (!filesQuery.isFetching) setSelection({ file: null, level: null, keyword: null, correlationId: null });
       return;
@@ -84,9 +95,8 @@ export default function LogFilesPage() {
 
   const initialLevel = parseLevelParam(selection.level);
   const initialKeyword = selection.keyword?.trim().slice(0, 200) || undefined;
-  const initialCorrelationId = selection.correlationId && /^[\w-]{8,64}$/.test(selection.correlationId)
-    ? selection.correlationId
-    : undefined;
+  const initialCorrelationId =
+    selection.correlationId && /^[\w-]{8,64}$/.test(selection.correlationId) ? selection.correlationId : undefined;
 
   const handleDownload = async (file: LogFile) => {
     try {
@@ -136,16 +146,18 @@ export default function LogFilesPage() {
   };
 
   const toggleChecked = (name: string, checked: boolean) => {
-    checkboxSelection.setSelectedRowKeys((prev) => (checked
-      ? prev.includes(name) ? prev : [...prev, name]
-      : prev.filter((key) => key !== name)));
+    checkboxSelection.setSelectedRowKeys((prev) =>
+      checked ? (prev.includes(name) ? prev : [...prev, name]) : prev.filter((key) => key !== name),
+    );
   };
 
   const toggleCheckedAll = (checked: boolean) => {
     const visible = new Set(filteredFiles.map((file) => file.name));
-    checkboxSelection.setSelectedRowKeys((prev) => (checked
-      ? [...prev, ...[...visible].filter((name) => !prev.includes(name))]
-      : prev.filter((name) => !visible.has(name))));
+    checkboxSelection.setSelectedRowKeys((prev) =>
+      checked
+        ? [...prev, ...[...visible].filter((name) => !prev.includes(name))]
+        : prev.filter((name) => !visible.has(name)),
+    );
   };
 
   const [downloading, setDownloading] = useState(false);
@@ -192,41 +204,51 @@ export default function LogFilesPage() {
       persistKey="log-files"
       showDetail={selected !== null}
       onBack={deselectFile}
-      master={(
-          <NavListPanel
-            title="日志文件"
-            headerExtra={
-              <>
-                {/* 选中数量放头部：底部操作条在 260px 面板里只装得下图标按钮 + 全选/退出，
+      master={
+        <NavListPanel
+          title="日志文件"
+          headerExtra={
+            <>
+              {/* 选中数量放头部：底部操作条在 260px 面板里只装得下图标按钮 + 全选/退出，
                     文字放那儿必被截断；标题行有空间容纳这一行短文本 */}
-                {selecting && (
-                  <Typography.Text type="tertiary" size="small" className="log-files-select-count">
-                    {checkedNames.length > 0 ? `已选 ${checkedNames.length} 项` : `共 ${filteredFiles.length} 个文件`}
-                  </Typography.Text>
-                )}
-                <Button
-                  icon={<RefreshCw size={13} />}
-                  size="small"
-                  theme="borderless"
-                  loading={filesQuery.isFetching}
-                  onClick={() => void filesQuery.refetch()}
+              {selecting && (
+                <Typography.Text type="tertiary" size="small" className="log-files-select-count">
+                  {checkedNames.length > 0 ? `已选 ${checkedNames.length} 项` : `共 ${filteredFiles.length} 个文件`}
+                </Typography.Text>
+              )}
+              <Button
+                icon={<RefreshCw size={13} />}
+                size="small"
+                theme="borderless"
+                loading={filesQuery.isFetching}
+                onClick={() => void filesQuery.refetch()}
+              />
+              {canDelete && (
+                <NavListItemActions
+                  items={[
+                    {
+                      key: 'clean-gz',
+                      label: `清理压缩日志（${gzFiles.length} 个）`,
+                      icon: <Trash2 size={14} />,
+                      danger: true,
+                      disabled: gzFiles.length === 0,
+                      onClick: handleCleanGz,
+                    },
+                  ]}
                 />
-                {canDelete && (
-                  <NavListItemActions items={[
-                    { key: 'clean-gz', label: `清理压缩日志（${gzFiles.length} 个）`, icon: <Trash2 size={14} />, danger: true, disabled: gzFiles.length === 0, onClick: handleCleanGz },
-                  ]} />
-                )}
-              </>
-            }
-            search={{
-              value: keyword,
-              onChange: (value) => setKeyword(value),
-              placeholder: '搜索文件名',
-            }}
-            loading={filesQuery.isFetching}
-            emptyText={files.length === 0 ? '暂无日志文件' : '未找到匹配的日志文件'}
-            /* 选择模式的入口与出口同在底部操作条，避免「顶部进入、底部退出」两处入口 */
-            footer={canSelect && (selecting || filteredFiles.length > 0) ? (
+              )}
+            </>
+          }
+          search={{
+            value: keyword,
+            onChange: (value) => setKeyword(value),
+            placeholder: '搜索文件名',
+          }}
+          loading={filesQuery.isFetching}
+          emptyText={files.length === 0 ? '暂无日志文件' : '未找到匹配的日志文件'}
+          /* 选择模式的入口与出口同在底部操作条，避免「顶部进入、底部退出」两处入口 */
+          footer={
+            canSelect && (selecting || filteredFiles.length > 0) ? (
               <div className="log-files-select-bar">
                 {selecting ? (
                   <>
@@ -267,7 +289,9 @@ export default function LogFilesPage() {
                         )}
                       </span>
                     )}
-                    <Button size="small" theme="borderless" onClick={exitSelecting}>退出</Button>
+                    <Button size="small" theme="borderless" onClick={exitSelecting}>
+                      退出
+                    </Button>
                   </>
                 ) : (
                   <>
@@ -285,89 +309,128 @@ export default function LogFilesPage() {
                   </>
                 )}
               </div>
-            ) : undefined}
-            dataSource={filteredFiles}
-            renderItem={(file) => {
-              const active = selected?.name === file.name;
-              return (
-                <NavListItem
-                  key={file.name}
-                  active={active}
-                  onClick={() => selectFile(file)}
-                  checkbox={canSelect && selecting ? {
-                    checked: checkboxSelection.selectedRowKeys.includes(file.name),
-                    onChange: (checked) => toggleChecked(file.name, checked),
-                    'aria-label': `选择 ${file.name}`,
-                  } : undefined}
-                  icon={file.isGzip
-                    ? <FileArchive size={13} style={{ color: 'var(--semi-color-text-2)', flexShrink: 0 }} />
-                    : <FileText size={13} style={{ color: 'var(--semi-color-primary)', flexShrink: 0 }} />}
-                  primary={file.name}
-                  meta={
-                    <>
-                      <span>{formatBytes(file.size)}</span>
-                      <span title={file.modifiedAt}><DateTimeText value={file.modifiedAt} /></span>
-                    </>
-                  }
-                  extra={
-                    <NavListItemActions items={[
-                      { key: 'download', label: '下载', icon: <Download size={14} />, hidden: !canDownload, onClick: () => void handleDownload(file) },
-                      { key: 'delete', label: '删除', icon: <Trash2 size={14} />, danger: true, hidden: !canDelete, onClick: () => handleDelete(file) },
-                    ]} />
-                  }
-                />
-              );
-            }}
-          />
-      )}
-      detail={(
+            ) : undefined
+          }
+          dataSource={filteredFiles}
+          renderItem={(file) => {
+            const active = selected?.name === file.name;
+            return (
+              <NavListItem
+                key={file.name}
+                active={active}
+                onClick={() => selectFile(file)}
+                checkbox={
+                  canSelect && selecting
+                    ? {
+                        checked: checkboxSelection.selectedRowKeys.includes(file.name),
+                        onChange: (checked) => toggleChecked(file.name, checked),
+                        'aria-label': `选择 ${file.name}`,
+                      }
+                    : undefined
+                }
+                icon={
+                  file.isGzip ? (
+                    <FileArchive size={13} style={{ color: 'var(--semi-color-text-2)', flexShrink: 0 }} />
+                  ) : (
+                    <FileText size={13} style={{ color: 'var(--semi-color-primary)', flexShrink: 0 }} />
+                  )
+                }
+                primary={file.name}
+                meta={
+                  <>
+                    <span>{formatBytes(file.size)}</span>
+                    <span title={file.modifiedAt}>
+                      <DateTimeText value={file.modifiedAt} />
+                    </span>
+                  </>
+                }
+                extra={
+                  <NavListItemActions
+                    items={[
+                      {
+                        key: 'download',
+                        label: '下载',
+                        icon: <Download size={14} />,
+                        hidden: !canDownload,
+                        onClick: () => void handleDownload(file),
+                      },
+                      {
+                        key: 'delete',
+                        label: '删除',
+                        icon: <Trash2 size={14} />,
+                        danger: true,
+                        hidden: !canDelete,
+                        onClick: () => handleDelete(file),
+                      },
+                    ]}
+                  />
+                }
+              />
+            );
+          }}
+        />
+      }
+      detail={
         <>
           {selected && source ? (
             <LogWorkbench
               key={JSON.stringify([logSourceKey(source), initialLevel, initialKeyword, initialCorrelationId])}
               source={source}
               initialLoadingFallback={<PageLoading inline />}
-              title={(
+              title={
                 <>
                   <FileText size={14} style={{ flexShrink: 0, color: 'var(--semi-color-primary)' }} />
                   <Typography.Text style={{ fontFamily: 'monospace', fontSize: 13, fontWeight: 600 }}>
                     {selected.name}
                   </Typography.Text>
                 </>
-              )}
+              }
               canTail={!selected.isGzip && hasPermission('system:log:files')}
               initialLevel={initialLevel}
               initialKeyword={initialKeyword}
               initialCorrelationId={initialCorrelationId}
-              onCorrelationIdChange={(correlationId) => setSelection((prev) => ({ ...prev, correlationId: correlationId ?? null }))}
+              onCorrelationIdChange={(correlationId) =>
+                setSelection((prev) => ({ ...prev, correlationId: correlationId ?? null }))
+              }
               exportName={selected.name}
-              menuExtra={(canDownload || canDelete) ? (
-                <>
-                  {canDownload && (
-                    <Dropdown.Item onClick={() => void handleDownload(selected)}>
-                      <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                        <Download size={14} /> 下载
-                      </span>
-                    </Dropdown.Item>
-                  )}
-                  {canDelete && (
-                    <Dropdown.Item type="danger" onClick={() => handleDelete(selected)}>
-                      <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                        <Trash2 size={14} /> 删除
-                      </span>
-                    </Dropdown.Item>
-                  )}
-                </>
-              ) : undefined}
+              menuExtra={
+                canDownload || canDelete ? (
+                  <>
+                    {canDownload && (
+                      <Dropdown.Item onClick={() => void handleDownload(selected)}>
+                        <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                          <Download size={14} /> 下载
+                        </span>
+                      </Dropdown.Item>
+                    )}
+                    {canDelete && (
+                      <Dropdown.Item type="danger" onClick={() => handleDelete(selected)}>
+                        <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                          <Trash2 size={14} /> 删除
+                        </span>
+                      </Dropdown.Item>
+                    )}
+                  </>
+                ) : undefined
+              }
             />
           ) : (
-            <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
+            <div
+              style={{
+                flex: 1,
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 8,
+              }}
+            >
               <FileText size={40} style={{ color: 'var(--semi-color-text-3)' }} />
               <Typography.Text type="tertiary">请从左侧选择一个日志文件查看</Typography.Text>
             </div>
           )}
         </>
-      )}
+      }
     />
   );
 }

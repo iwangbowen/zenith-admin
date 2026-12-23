@@ -19,7 +19,10 @@ export type LeftListRowProps = LeftListContext;
 /** 全局搜索面板的透传属性（视图模式由本组件注入） */
 export type GlobalSearchProps = Omit<ComponentProps<typeof GlobalSearchPane>, 'leftPaneMode'>;
 /** 右键菜单的透传属性（菜单状态与 setter 由本组件注入） */
-export type LeftPaneContextMenuProps = Omit<ComponentProps<typeof LeftPaneContextMenu>, 'leftPaneContextMenu' | 'setLeftPaneContextMenu'>;
+export type LeftPaneContextMenuProps = Omit<
+  ComponentProps<typeof LeftPaneContextMenu>,
+  'leftPaneContextMenu' | 'setLeftPaneContextMenu'
+>;
 
 interface ChatLeftPaneProps {
   isQuick: boolean;
@@ -59,14 +62,42 @@ interface ChatLeftPaneProps {
 
 /** 左栏：头部操作（发现频道 / 新建对话 / 快捷面板控制）、会话搜索、视图切换与三种列表（会话 / 收藏 / 全局搜索） */
 export function ChatLeftPane({
-  isQuick, onOpenFullPage, onClose, activeConvId, totalUnread, openDiscover, showNewChat, setShowNewChat,
-  handleNewDirectChat, handleGroupCreated, convSearch, setConvSearch, leftPaneMode, setLeftPaneMode, loadingConvs,
-  showArchiveToggle, showArchived, setShowArchived, archivedConvs, archivedUnread, leftListItems, listRowProps,
-  favoriteMessages, conversations, setFavPreviewMsg, setFavPreviewVisible,
-  globalSearch, leftPaneContextMenu, setLeftPaneContextMenu, contextMenuProps,
+  isQuick,
+  onOpenFullPage,
+  onClose,
+  activeConvId,
+  totalUnread,
+  openDiscover,
+  showNewChat,
+  setShowNewChat,
+  handleNewDirectChat,
+  handleGroupCreated,
+  convSearch,
+  setConvSearch,
+  leftPaneMode,
+  setLeftPaneMode,
+  loadingConvs,
+  showArchiveToggle,
+  showArchived,
+  setShowArchived,
+  archivedConvs,
+  archivedUnread,
+  leftListItems,
+  listRowProps,
+  favoriteMessages,
+  conversations,
+  setFavPreviewMsg,
+  setFavPreviewVisible,
+  globalSearch,
+  leftPaneContextMenu,
+  setLeftPaneContextMenu,
+  contextMenuProps,
 }: Readonly<ChatLeftPaneProps>) {
   // 发送失败的会话集合只按 failedMessages 聚合一次，行内不再 O(n) 扫描
-  const failedConvIds = useMemo(() => new Set(listRowProps.failedMessages.map((m) => m.convId)), [listRowProps.failedMessages]);
+  const failedConvIds = useMemo(
+    () => new Set(listRowProps.failedMessages.map((m) => m.convId)),
+    [listRowProps.failedMessages],
+  );
   return (
     <>
       <MasterDetailLayout.Header
@@ -74,7 +105,9 @@ export function ChatLeftPane({
           <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
             <Tooltip content="发现频道">
               <Button
-                size="small" theme="borderless" type="primary"
+                size="small"
+                theme="borderless"
+                type="primary"
                 icon={<Compass size={16} />}
                 aria-label="发现频道"
                 onClick={openDiscover}
@@ -82,7 +115,9 @@ export function ChatLeftPane({
             </Tooltip>
             <Tooltip content="新建对话">
               <Button
-                size="small" theme="borderless" type="primary"
+                size="small"
+                theme="borderless"
+                type="primary"
                 icon={<MessageSquarePlus size={16} />}
                 aria-label="新建对话"
                 onClick={() => setShowNewChat((v) => !v)}
@@ -126,14 +161,26 @@ export function ChatLeftPane({
           centered
         >
           <NewChatPanel
-            onSelectUser={(u) => { handleNewDirectChat(u); setShowNewChat(false); }}
-            onGroupCreated={(c) => { handleGroupCreated(c); setShowNewChat(false); }}
+            onSelectUser={(u) => {
+              handleNewDirectChat(u);
+              setShowNewChat(false);
+            }}
+            onGroupCreated={(c) => {
+              handleGroupCreated(c);
+              setShowNewChat(false);
+            }}
           />
         </AppModal>
       )}
 
       <div style={{ padding: '8px 12px' }}>
-        <Input prefix={<Search size={13} />} placeholder="搜索会话" size="small" value={convSearch} onChange={setConvSearch} />
+        <Input
+          prefix={<Search size={13} />}
+          placeholder="搜索会话"
+          size="small"
+          value={convSearch}
+          onChange={setConvSearch}
+        />
       </div>
 
       <div style={{ padding: '0 12px 8px', display: 'flex', gap: 8 }}>
@@ -169,11 +216,15 @@ export function ChatLeftPane({
       </div>
 
       <div style={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', minWidth: 0 }}>
-        {loadingConvs && leftListItems.length === 0 ? <PageLoading inline /> : (
+        {loadingConvs && leftListItems.length === 0 ? (
+          <PageLoading inline />
+        ) : (
           <Spin spinning={loadingConvs}>
             {leftPaneMode === 'conversations' && showArchiveToggle && (
               <ArchiveToggle
-                showArchived={showArchived} setShowArchived={setShowArchived} archivedConvs={archivedConvs}
+                showArchived={showArchived}
+                setShowArchived={setShowArchived}
+                archivedConvs={archivedConvs}
                 archivedUnread={archivedUnread}
               />
             )}
@@ -181,7 +232,11 @@ export function ChatLeftPane({
               <SemiList
                 className="chat-conv-list"
                 dataSource={leftListItems}
-                emptyContent={loadingConvs ? null : <Empty description="暂无会话" style={{ padding: '40px 0' }} imageStyle={{ width: 80 }} />}
+                emptyContent={
+                  loadingConvs ? null : (
+                    <Empty description="暂无会话" style={{ padding: '40px 0' }} imageStyle={{ width: 80 }} />
+                  )
+                }
                 split={false}
                 renderItem={(item: LeftListItem) => (
                   <LeftListRow
@@ -195,13 +250,20 @@ export function ChatLeftPane({
               <SemiList
                 className="chat-conv-list"
                 dataSource={favoriteMessages}
-                emptyContent={loadingConvs ? null : <Empty description="暂无收藏消息" style={{ padding: '40px 0' }} imageStyle={{ width: 80 }} />}
+                emptyContent={
+                  loadingConvs ? null : (
+                    <Empty description="暂无收藏消息" style={{ padding: '40px 0' }} imageStyle={{ width: 80 }} />
+                  )
+                }
                 split={false}
                 renderItem={(msg: ChatMessage) => (
                   <FavoriteListRow
                     key={msg.id}
-                    msg={msg} conversations={conversations} setFavPreviewMsg={setFavPreviewMsg}
-                    setFavPreviewVisible={setFavPreviewVisible} setLeftPaneContextMenu={setLeftPaneContextMenu}
+                    msg={msg}
+                    conversations={conversations}
+                    setFavPreviewMsg={setFavPreviewMsg}
+                    setFavPreviewVisible={setFavPreviewVisible}
+                    setLeftPaneContextMenu={setLeftPaneContextMenu}
                   />
                 )}
               />

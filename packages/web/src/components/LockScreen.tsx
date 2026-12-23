@@ -70,7 +70,11 @@ export function LockScreen({ user, onVerify, onUnlocked, onReLogin }: Readonly<L
       <div className="lock-screen__content">
         <div className="lock-screen__clock">
           <div className="lock-screen__time">
-            {h}<span className="lock-screen__colon">:</span>{m}<span className="lock-screen__colon">:</span>{s}
+            {h}
+            <span className="lock-screen__colon">:</span>
+            {m}
+            <span className="lock-screen__colon">:</span>
+            {s}
           </div>
           <div className="lock-screen__date">{dateStr}</div>
           <div className="lock-screen__lunar">
@@ -92,7 +96,10 @@ export function LockScreen({ user, onVerify, onUnlocked, onReLogin }: Readonly<L
 
         <form
           className={`lock-screen__form${shaking ? ' lock-screen__form--shake' : ''}`}
-          onSubmit={(e) => { e.preventDefault(); handleUnlock(); }}
+          onSubmit={(e) => {
+            e.preventDefault();
+            handleUnlock();
+          }}
         >
           <PasswordInput
             ref={inputRef}
@@ -101,7 +108,10 @@ export function LockScreen({ user, onVerify, onUnlocked, onReLogin }: Readonly<L
             placeholder="请输入锁屏密码"
             value={password}
             validateStatus={error ? 'error' : 'default'}
-            onChange={(v) => { setPassword(v); setError(false); }}
+            onChange={(v) => {
+              setPassword(v);
+              setError(false);
+            }}
             className="lock-screen__input"
             aria-label="锁屏密码"
           />

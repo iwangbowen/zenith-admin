@@ -23,9 +23,11 @@ export const wikiDocTreeKeys = {
 export const wikiDocVersionKeys = {
   lists: contractKey(wikiDocContract.versions),
   listOf: (docId: number) => [...contractKey(wikiDocContract.versions), { params: { id: docId } }] as const,
-  list: (docId: number, params: WikiDocPageParams) => contractKey(wikiDocContract.versions, { params: { id: docId }, query: params }),
+  list: (docId: number, params: WikiDocPageParams) =>
+    contractKey(wikiDocContract.versions, { params: { id: docId }, query: params }),
   detailOf: (docId: number) => [...contractKey(wikiDocContract.versionDetail), { params: { id: docId } }] as const,
-  detail: (docId: number, version: number) => contractKey(wikiDocContract.versionDetail, { params: { id: docId, version } }),
+  detail: (docId: number, version: number) =>
+    contractKey(wikiDocContract.versionDetail, { params: { id: docId, version } }),
 };
 
 /** 文档产生新版本（保存正文 / 回滚）后，该文档的版本列表与已缓存的版本详情整组回源 */
@@ -94,7 +96,11 @@ export const wikiDocDetailPrefix = contractKey(wikiDocContract.detail);
 // ─── 查询 ─────────────────────────────────────────────────────────────────────
 
 export function useWikiDocTree(spaceId: number | undefined, enabled = true) {
-  return useApiQuery(wikiDocContract.tree, { query: { spaceId: spaceId ?? 0 } }, { enabled: enabled && spaceId !== undefined });
+  return useApiQuery(
+    wikiDocContract.tree,
+    { query: { spaceId: spaceId ?? 0 } },
+    { enabled: enabled && spaceId !== undefined },
+  );
 }
 
 export function useMyFavoriteWikiDocs(params: WikiDocFavoriteListParams, enabled = true) {
@@ -106,10 +112,14 @@ export function useWikiDocRecycleList(params: WikiDocListParams) {
 }
 
 export function useWikiDocSearch(params: WikiDocSearchParams, enabled = true) {
-  return useApiQuery(wikiDocContract.search, { query: params }, {
-    placeholderData: keepPreviousData,
-    enabled: enabled && params.keyword.trim().length > 0,
-  });
+  return useApiQuery(
+    wikiDocContract.search,
+    { query: params },
+    {
+      placeholderData: keepPreviousData,
+      enabled: enabled && params.keyword.trim().length > 0,
+    },
+  );
 }
 
 /** 搜索点击回报：纯统计上报，不触发任何失效 */
@@ -118,32 +128,56 @@ export function useReportWikiSearchClick() {
 }
 
 export function useRecentWikiDocs(limit = 20, offset = 0, enabled = true) {
-  return useApiQuery(wikiDocContract.recent, { query: { limit, offset } }, { enabled, placeholderData: keepPreviousData });
+  return useApiQuery(
+    wikiDocContract.recent,
+    { query: { limit, offset } },
+    { enabled, placeholderData: keepPreviousData },
+  );
 }
 
 export function useWikiDocVersions(docId: number | undefined, params: WikiDocPageParams, enabled = true) {
-  return useApiQuery(wikiDocContract.versions, { params: { id: docId ?? 0 }, query: params }, {
-    placeholderData: keepPreviousData,
-    enabled: enabled && docId !== undefined,
-  });
+  return useApiQuery(
+    wikiDocContract.versions,
+    { params: { id: docId ?? 0 }, query: params },
+    {
+      placeholderData: keepPreviousData,
+      enabled: enabled && docId !== undefined,
+    },
+  );
 }
 
 export function useWikiDocVersionDetail(docId: number | undefined, version: number | undefined, enabled = true) {
-  return useApiQuery(wikiDocContract.versionDetail, { params: { id: docId ?? 0, version: version ?? 0 } }, {
-    enabled: enabled && docId !== undefined && version !== undefined,
-  });
+  return useApiQuery(
+    wikiDocContract.versionDetail,
+    { params: { id: docId ?? 0, version: version ?? 0 } },
+    {
+      enabled: enabled && docId !== undefined && version !== undefined,
+    },
+  );
 }
 
 export function useWikiDocReadReceipts(docId: number | undefined, enabled = true) {
-  return useApiQuery(wikiDocContract.readReceipts, { params: { id: docId ?? 0 } }, { enabled: enabled && docId !== undefined });
+  return useApiQuery(
+    wikiDocContract.readReceipts,
+    { params: { id: docId ?? 0 } },
+    { enabled: enabled && docId !== undefined },
+  );
 }
 
 export function useWikiDocReviewRecords(docId: number | undefined, enabled = true) {
-  return useApiQuery(wikiDocContract.reviewRecords, { params: { id: docId ?? 0 } }, { enabled: enabled && docId !== undefined });
+  return useApiQuery(
+    wikiDocContract.reviewRecords,
+    { params: { id: docId ?? 0 } },
+    { enabled: enabled && docId !== undefined },
+  );
 }
 
 export function useMyProcessedReviews(params: WikiDocPageParams, enabled = true) {
-  return useApiQuery(wikiDocContract.processedReviews, { query: params }, { placeholderData: keepPreviousData, enabled });
+  return useApiQuery(
+    wikiDocContract.processedReviews,
+    { query: params },
+    { placeholderData: keepPreviousData, enabled },
+  );
 }
 
 // ─── 保存 ─────────────────────────────────────────────────────────────────────

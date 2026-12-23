@@ -64,8 +64,16 @@ export default defineRouteDomain({
     [workflowAttachmentContract.basePath, workflowAttachmentsRoutes, { feature: 'workflow' }],
     [workflowHealthContract.basePath, workflowHealthRoutes, { feature: 'workflow' }],
     [workflowEngineContract.basePath, workflowEngineRoutes, { feature: 'workflow' }],
-    [workflowExternalCallbackContract.basePath, workflowExternalCallbackRoutes, { licenseExempt: '外部业务审批回调必须保持可达' }],
-    [workflowTriggerCallbackContract.basePath, workflowTriggerCallbackRoutes, { licenseExempt: '外部自动化触发入口保留自身密钥鉴权' }],
+    [
+      workflowExternalCallbackContract.basePath,
+      workflowExternalCallbackRoutes,
+      { licenseExempt: '外部业务审批回调必须保持可达' },
+    ],
+    [
+      workflowTriggerCallbackContract.basePath,
+      workflowTriggerCallbackRoutes,
+      { licenseExempt: '外部自动化触发入口保留自身密钥鉴权' },
+    ],
     [workflowInstanceContract.basePath, workflowInstancesRoutes, { feature: 'workflow' }],
   ],
 });

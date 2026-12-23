@@ -1,12 +1,34 @@
 import { sortMockRows } from '../utils/resource';
-import type { AzureContainerAccessLevel, FileBucketAccessInfo, FileStorageConfig, FolderEntry, ManagedFile, ManagedFileAudit, StorageBrowseResult, UpdateFileBucketAccess } from '@zenith/shared/platform';
+import type {
+  AzureContainerAccessLevel,
+  FileBucketAccessInfo,
+  FileStorageConfig,
+  FolderEntry,
+  ManagedFile,
+  ManagedFileAudit,
+  StorageBrowseResult,
+  UpdateFileBucketAccess,
+} from '@zenith/shared/platform';
 import { fillPath } from '@zenith/shared/core';
-import { FILE_BUCKET_ACCESS_SUPPORT, fileAuditContract, fileContract, fileStorageConfigContract, getFileBucketAccessChangeError, parseUploadCorsTarget } from '@zenith/shared/platform';
+import {
+  FILE_BUCKET_ACCESS_SUPPORT,
+  fileAuditContract,
+  fileContract,
+  fileStorageConfigContract,
+  getFileBucketAccessChangeError,
+  parseUploadCorsTarget,
+} from '@zenith/shared/platform';
 import { mock } from '@/mocks/utils/contract';
 import { removeByIds, requireItem } from '@/mocks/utils/crud';
 import { badRequest, notFound, nextIdFrom } from '@/mocks/utils/handlers';
 import { includesKeyword, matchesFilter, withinDateRange } from '@/mocks/utils/filter';
-import { abortMockUploadSession, completeMockUploadSession, initMockUploadSession, mockUploadSessionStatus, receiveMockUploadChunk } from '@/mocks/utils/upload-sessions';
+import {
+  abortMockUploadSession,
+  completeMockUploadSession,
+  initMockUploadSession,
+  mockUploadSessionStatus,
+  receiveMockUploadChunk,
+} from '@/mocks/utils/upload-sessions';
 import { mockFileStorageConfigs, STORAGE_SECRET_FIELDS, type MockFileStorageConfig } from '@/mocks/data/system';
 import { mockDateTime } from '@/mocks/utils/date';
 import { mockResource } from '@/mocks/utils/resource';
@@ -15,8 +37,11 @@ import { hashFileSha256 } from '@/utils/file-hash';
 
 function mockUuidV7() {
   const timeHex = Date.now().toString(16).padStart(12, '0').slice(-12);
-  const rand = () => Math.floor(Math.random() * 0xffff).toString(16).padStart(4, '0');
-  return `${timeHex.slice(0, 8)}-${timeHex.slice(8, 12)}-7${rand().slice(1)}-${((8 + Math.floor(Math.random() * 4)).toString(16) + rand().slice(1))}-${rand()}${rand()}${rand()}`;
+  const rand = () =>
+    Math.floor(Math.random() * 0xffff)
+      .toString(16)
+      .padStart(4, '0');
+  return `${timeHex.slice(0, 8)}-${timeHex.slice(8, 12)}-7${rand().slice(1)}-${(8 + Math.floor(Math.random() * 4)).toString(16) + rand().slice(1)}-${rand()}${rand()}${rand()}`;
 }
 
 /** 稳定代理路径由契约派生（与服务端 mapManagedFile 的 url 字段一致） */
@@ -213,11 +238,23 @@ function stripStorageSecrets(config: MockFileStorageConfig): FileStorageConfig {
 const mockAzureContainerAccess = new Map<number, AzureContainerAccessLevel>();
 const mockDraftBucketAccess = new Map<string, FileBucketAccessInfo>();
 
-function bucketAccessInfo(config: Pick<FileStorageConfig, 'bucketAcl' | 'bucketBlockPublicAccess' | 'bucketPolicyPublic' | 'bucketPublicStatus' | 'bucketAccountBlockPublicAccess'>): FileBucketAccessInfo {
-  const effectivePublic = config.bucketAccountBlockPublicAccess !== true && (
-    config.bucketPublicStatus ?? ((config.bucketAcl === 'public-read' || config.bucketAcl === 'public-read-write' || config.bucketPolicyPublic === true)
-      && config.bucketBlockPublicAccess !== true)
-  );
+function bucketAccessInfo(
+  config: Pick<
+    FileStorageConfig,
+    | 'bucketAcl'
+    | 'bucketBlockPublicAccess'
+    | 'bucketPolicyPublic'
+    | 'bucketPublicStatus'
+    | 'bucketAccountBlockPublicAccess'
+  >,
+): FileBucketAccessInfo {
+  const effectivePublic =
+    config.bucketAccountBlockPublicAccess !== true &&
+    (config.bucketPublicStatus ??
+      ((config.bucketAcl === 'public-read' ||
+        config.bucketAcl === 'public-read-write' ||
+        config.bucketPolicyPublic === true) &&
+        config.bucketBlockPublicAccess !== true));
   return {
     bucketAcl: config.bucketAcl ?? null,
     blockPublicAccess: config.bucketBlockPublicAccess ?? null,
@@ -229,15 +266,29 @@ function bucketAccessInfo(config: Pick<FileStorageConfig, 'bucketAcl' | 'bucketB
   };
 }
 
-function mockBucketAccessChangeError(provider: FileStorageConfig['provider'], info: FileBucketAccessInfo, changes: UpdateFileBucketAccess) {
+function mockBucketAccessChangeError(
+  provider: FileStorageConfig['provider'],
+  info: FileBucketAccessInfo,
+  changes: UpdateFileBucketAccess,
+) {
   const error = getFileBucketAccessChangeError(provider, changes);
   if (error) return error;
   const acl = changes.azurePublicAccess ?? changes.acl;
-  if (acl && acl !== 'private' && (info.accountBlockPublicAccess || (changes.blockPublicAccess ?? info.blockPublicAccess))) return '已开启阻止公共访问';
+  if (
+    acl &&
+    acl !== 'private' &&
+    (info.accountBlockPublicAccess || (changes.blockPublicAccess ?? info.blockPublicAccess))
+  )
+    return '已开启阻止公共访问';
 }
 
 function updateMockBucketAccess(info: FileBucketAccessInfo, changes: UpdateFileBucketAccess): FileBucketAccessInfo {
-  const acl = changes.azurePublicAccess === undefined ? changes.acl : changes.azurePublicAccess === 'private' ? 'private' : 'public-read';
+  const acl =
+    changes.azurePublicAccess === undefined
+      ? changes.acl
+      : changes.azurePublicAccess === 'private'
+        ? 'private'
+        : 'public-read';
   return {
     ...bucketAccessInfo({
       bucketAcl: acl ?? info.bucketAcl,
@@ -255,8 +306,11 @@ function getMockDraftBucketAccess(config: { provider: FileStorageConfig['provide
   if (!target.success) return null;
   const key = JSON.stringify(target.data);
   const info = mockDraftBucketAccess.get(key) ?? {
-    ...bucketAccessInfo({ bucketAcl: 'private', bucketBlockPublicAccess: FILE_BUCKET_ACCESS_SUPPORT[config.provider]?.setBlockPublicAccess ? false : null }),
-    azurePublicAccess: config.provider === 'azure' ? 'private' as const : undefined,
+    ...bucketAccessInfo({
+      bucketAcl: 'private',
+      bucketBlockPublicAccess: FILE_BUCKET_ACCESS_SUPPORT[config.provider]?.setBlockPublicAccess ? false : null,
+    }),
+    azurePublicAccess: config.provider === 'azure' ? ('private' as const) : undefined,
   };
   return { key, info };
 }
@@ -271,18 +325,29 @@ export const filesHandlers = [
     const { keyword, provider, fileType, startTime, endTime, sortBy, sortOrder } = query;
     const rows = mockManagedFiles.filter((file) => {
       const mime = file.mimeType ?? '';
-      const matchesType = !fileType || (fileType === 'document'
-        ? /^(text\/|application\/pdf)|msword|wordprocessingml|spreadsheetml|presentationml|powerpoint|excel/.test(mime)
-        : mime.startsWith(`${fileType}/`));
-      return file.visibility !== 'restricted'
-        && matchesType
-        && matchesFilter(file.provider, provider)
-        && withinDateRange(file.createdAt, startTime, endTime)
-        && includesKeyword(keyword, file.originalName, file.objectKey, file.storageName, { caseInsensitive: true });
+      const matchesType =
+        !fileType ||
+        (fileType === 'document'
+          ? /^(text\/|application\/pdf)|msword|wordprocessingml|spreadsheetml|presentationml|powerpoint|excel/.test(
+              mime,
+            )
+          : mime.startsWith(`${fileType}/`));
+      return (
+        file.visibility !== 'restricted' &&
+        matchesType &&
+        matchesFilter(file.provider, provider) &&
+        withinDateRange(file.createdAt, startTime, endTime) &&
+        includesKeyword(keyword, file.originalName, file.objectKey, file.storageName, { caseInsensitive: true })
+      );
     });
     const direction = sortOrder === 'asc' ? 1 : -1;
     rows.sort((a, b) => {
-      const cmp = sortBy === 'size' ? a.size - b.size : sortBy === 'name' ? a.originalName.localeCompare(b.originalName) : a.createdAt.localeCompare(b.createdAt);
+      const cmp =
+        sortBy === 'size'
+          ? a.size - b.size
+          : sortBy === 'name'
+            ? a.originalName.localeCompare(b.originalName)
+            : a.createdAt.localeCompare(b.createdAt);
       return cmp * direction || b.id.localeCompare(a.id);
     });
     return ok(paginate(rows));
@@ -292,30 +357,49 @@ export const filesHandlers = [
     const { keyword, provider, fileType, visibility, startTime, endTime, sortBy, sortOrder } = query;
     const rows = mockManagedFiles.filter((file) => {
       const mime = file.mimeType ?? '';
-      const matchesType = !fileType || (fileType === 'document'
-        ? /^(text\/|application\/pdf)|msword|wordprocessingml|spreadsheetml|presentationml|powerpoint|excel/.test(mime)
-        : mime.startsWith(`${fileType}/`));
-      return matchesFilter(file.visibility, visibility)
-        && matchesType
-        && matchesFilter(file.provider, provider)
-        && withinDateRange(file.createdAt, startTime, endTime)
-        && includesKeyword(keyword, file.originalName, file.objectKey, file.storageName, { caseInsensitive: true });
+      const matchesType =
+        !fileType ||
+        (fileType === 'document'
+          ? /^(text\/|application\/pdf)|msword|wordprocessingml|spreadsheetml|presentationml|powerpoint|excel/.test(
+              mime,
+            )
+          : mime.startsWith(`${fileType}/`));
+      return (
+        matchesFilter(file.visibility, visibility) &&
+        matchesType &&
+        matchesFilter(file.provider, provider) &&
+        withinDateRange(file.createdAt, startTime, endTime) &&
+        includesKeyword(keyword, file.originalName, file.objectKey, file.storageName, { caseInsensitive: true })
+      );
     });
     const direction = sortOrder === 'asc' ? 1 : -1;
     rows.sort((a, b) => {
-      const cmp = sortBy === 'size' ? a.size - b.size : sortBy === 'name' ? a.originalName.localeCompare(b.originalName) : a.createdAt.localeCompare(b.createdAt);
+      const cmp =
+        sortBy === 'size'
+          ? a.size - b.size
+          : sortBy === 'name'
+            ? a.originalName.localeCompare(b.originalName)
+            : a.createdAt.localeCompare(b.createdAt);
       return cmp * direction || b.id.localeCompare(a.id);
     });
     return ok(paginate(rows.map(auditFileOf)));
   }),
-  mock(fileAuditContract.detail, ({ params, ok }) => ok(auditFileOf(requireItem(mockManagedFiles, params.id, '文件不存在')))),
+  mock(fileAuditContract.detail, ({ params, ok }) =>
+    ok(auditFileOf(requireItem(mockManagedFiles, params.id, '文件不存在'))),
+  ),
   mock(fileAuditContract.content, ({ params }) => {
     const file = requireItem(mockManagedFiles, params.id, '文件不存在');
-    return new Response(file.directUrl ?? '', { headers: { 'Content-Type': file.mimeType ?? 'text/plain', 'Cache-Control': 'private, no-store' } });
+    return new Response(file.directUrl ?? '', {
+      headers: { 'Content-Type': file.mimeType ?? 'text/plain', 'Cache-Control': 'private, no-store' },
+    });
   }),
-  mock(fileAuditContract.batchDownload, () => new Response(new Uint8Array(), {
-    headers: { 'Content-Type': 'application/zip', 'Content-Disposition': 'attachment; filename="files.zip"' },
-  })),
+  mock(
+    fileAuditContract.batchDownload,
+    () =>
+      new Response(new Uint8Array(), {
+        headers: { 'Content-Type': 'application/zip', 'Content-Disposition': 'attachment; filename="files.zip"' },
+      }),
+  ),
 
   // 按存储配置浏览文件目录（必须放在 detail 之前）
   mock(fileContract.browse, ({ query, ok }) => ok(buildBrowseResult(query.storageConfigId, query.path ?? ''))),
@@ -326,9 +410,17 @@ export const filesHandlers = [
   mock(fileContract.quickUpload, ({ body, ok }) => {
     const policy = body.duplicatePolicy ?? getMockSettings('files').uploadDuplicatePolicy;
     const storageConfigId = body.storageConfigId ?? mockFileStorageConfigs.find((item) => item.isDefault)?.id;
-    const existing = policy === 'skip' ? mockManagedFiles.find((file) => file.storageConfigId === storageConfigId
-      && file.visibility === 'public' && file.size === body.fileSize && file.originalName === body.fileName
-      && file.contentHash === body.contentHash.toLowerCase()) : undefined;
+    const existing =
+      policy === 'skip'
+        ? mockManagedFiles.find(
+            (file) =>
+              file.storageConfigId === storageConfigId &&
+              file.visibility === 'public' &&
+              file.size === body.fileSize &&
+              file.originalName === body.fileName &&
+              file.contentHash === body.contentHash.toLowerCase(),
+          )
+        : undefined;
     return ok(existing ?? null);
   }),
 
@@ -409,15 +501,42 @@ export const filesHandlers = [
       counts[cat]++;
       sizes[cat] += f.size ?? 0;
     }
-    const typeLabels: Record<string, string> = { image: '图片', video: '视频', audio: '音频', document: '文档', other: '其他' };
-    const typeStats = Object.entries(counts).map(([type, count]) => ({ type, label: typeLabels[type] ?? type, count, size: sizes[type as keyof typeof sizes] }));
+    const typeLabels: Record<string, string> = {
+      image: '图片',
+      video: '视频',
+      audio: '音频',
+      document: '文档',
+      other: '其他',
+    };
+    const typeStats = Object.entries(counts).map(([type, count]) => ({
+      type,
+      label: typeLabels[type] ?? type,
+      count,
+      size: sizes[type as keyof typeof sizes],
+    }));
     return ok({
-      summary: { totalFiles: total, totalSize, imageCount: counts.image, docCount: counts.document, videoCount: counts.video, audioCount: counts.audio, todayCount: 2, thisMonthCount: total },
+      summary: {
+        totalFiles: total,
+        totalSize,
+        imageCount: counts.image,
+        docCount: counts.document,
+        videoCount: counts.video,
+        audioCount: counts.audio,
+        todayCount: 2,
+        thisMonthCount: total,
+      },
       typeStats,
       providerStats: [{ provider: 'local', count: total, size: totalSize }],
-      monthlyStats: [{ month: '2026-01', count: 3 }, { month: '2026-02', count: total - 3 }],
+      monthlyStats: [
+        { month: '2026-01', count: 3 },
+        { month: '2026-02', count: total - 3 },
+      ],
       uploaderStats: [{ username: 'Admin', count: total, size: totalSize }],
-      sizeRangeStats: [{ range: '< 1MB', count: total - 1 }, { range: '1-10MB', count: 1 }, { range: '> 10MB', count: 0 }],
+      sizeRangeStats: [
+        { range: '< 1MB', count: total - 1 },
+        { range: '1-10MB', count: 1 },
+        { range: '> 10MB', count: 0 },
+      ],
     });
   }),
 
@@ -460,9 +579,13 @@ export const filesHandlers = [
 
   // 测试存储配置连接（新增表单）
   mock(fileStorageConfigContract.test, ({ ok }) => ok(null, '存储连接测试通过')),
-  mock(fileStorageConfigContract.probeOssUploadCors, ({ ok }) => ok({ status: 'unverified', message: '演示模式无法探测真实 OSS Bucket 的 CORS。' })),
+  mock(fileStorageConfigContract.probeOssUploadCors, ({ ok }) =>
+    ok({ status: 'unverified', message: '演示模式无法探测真实 OSS Bucket 的 CORS。' }),
+  ),
   mock(fileStorageConfigContract.configureOssUploadCors, () => badRequest('演示模式无法修改真实 OSS Bucket 的 CORS。')),
-  mock(fileStorageConfigContract.probeUploadCors, ({ ok }) => ok({ status: 'unverified', message: '演示模式无法探测真实云存储的 CORS。' })),
+  mock(fileStorageConfigContract.probeUploadCors, ({ ok }) =>
+    ok({ status: 'unverified', message: '演示模式无法探测真实云存储的 CORS。' }),
+  ),
   mock(fileStorageConfigContract.configureUploadCors, () => badRequest('演示模式无法修改真实云存储的 CORS。')),
   mock(fileStorageConfigContract.readUploadCorsRules, () => badRequest('演示模式无法读取真实云存储的 CORS。')),
   mock(fileStorageConfigContract.updateUploadCorsOrigins, () => badRequest('演示模式无法修改真实云存储的 CORS。')),
@@ -495,9 +618,10 @@ export const filesHandlers = [
     config.bucketAccessError = null;
     return ok({
       ...info,
-      azurePublicAccess: config.provider === 'azure'
-        ? mockAzureContainerAccess.get(config.id) ?? (config.bucketAcl === 'public-read' ? 'blob' : 'private')
-        : undefined,
+      azurePublicAccess:
+        config.provider === 'azure'
+          ? (mockAzureContainerAccess.get(config.id) ?? (config.bucketAcl === 'public-read' ? 'blob' : 'private'))
+          : undefined,
     });
   }),
 
@@ -506,7 +630,10 @@ export const filesHandlers = [
     const info = bucketAccessInfo(config);
     const error = mockBucketAccessChangeError(config.provider, info, body);
     if (error) return badRequest(error);
-    const updated = updateMockBucketAccess({ ...info, azurePublicAccess: mockAzureContainerAccess.get(config.id) }, body);
+    const updated = updateMockBucketAccess(
+      { ...info, azurePublicAccess: mockAzureContainerAccess.get(config.id) },
+      body,
+    );
     if (config.provider === 'azure') {
       updated.azurePublicAccess = body.azurePublicAccess ?? (body.acl === 'private' ? 'private' : 'blob');
       mockAzureContainerAccess.set(config.id, updated.azurePublicAccess);
@@ -557,7 +684,9 @@ export const filesHandlers = [
 
   mock(fileStorageConfigContract.setDefault, ({ params, ok }) => {
     const target = requireItem(mockFileStorageConfigs, params.id, '存储配置不存在');
-    mockFileStorageConfigs.forEach((c) => { c.isDefault = c.id === params.id; });
+    mockFileStorageConfigs.forEach((c) => {
+      c.isDefault = c.id === params.id;
+    });
     return ok(stripStorageSecrets(target), '默认文件服务已更新');
   }),
 ];

@@ -132,7 +132,13 @@ export default function BusinessFormHost({
   };
 
   return (
-    <Suspense fallback={<div style={{ textAlign: 'center', padding: 40 }}><Spin /></div>}>
+    <Suspense
+      fallback={
+        <div style={{ textAlign: 'center', padding: 40 }}>
+          <Spin />
+        </div>
+      }
+    >
       <Component {...(businessProps as unknown as Record<string, unknown>)} />
     </Suspense>
   );

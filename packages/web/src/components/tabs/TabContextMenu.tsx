@@ -47,25 +47,41 @@ export function TabContextMenu<T, K extends TabKey>({
       point={menu}
       contextKey={String(menu.key)}
       onClose={onClose}
-      render={(
+      render={
         <Dropdown.Menu>
           <Dropdown.Item icon={<X size={14} />} disabled={!targetClosable} onClick={() => runAction('close')}>
             关闭当前
           </Dropdown.Item>
-          <Dropdown.Item icon={<XCircle size={14} />} disabled={!targetFlags?.hasClosableOthers} onClick={() => runAction('closeOthers')}>
+          <Dropdown.Item
+            icon={<XCircle size={14} />}
+            disabled={!targetFlags?.hasClosableOthers}
+            onClick={() => runAction('closeOthers')}
+          >
             关闭其他
           </Dropdown.Item>
-          <Dropdown.Item icon={<ChevronLeft size={14} />} disabled={!targetFlags?.hasClosableLeft} onClick={() => runAction('closeLeft')}>
+          <Dropdown.Item
+            icon={<ChevronLeft size={14} />}
+            disabled={!targetFlags?.hasClosableLeft}
+            onClick={() => runAction('closeLeft')}
+          >
             关闭左侧
           </Dropdown.Item>
-          <Dropdown.Item icon={<ChevronRight size={14} />} disabled={!targetFlags?.hasClosableRight} onClick={() => runAction('closeRight')}>
+          <Dropdown.Item
+            icon={<ChevronRight size={14} />}
+            disabled={!targetFlags?.hasClosableRight}
+            onClick={() => runAction('closeRight')}
+          >
             关闭右侧
           </Dropdown.Item>
-          <Dropdown.Item icon={<Trash2 size={14} />} disabled={!targetFlags?.hasAnyClosable} onClick={() => runAction('closeAll')}>
+          <Dropdown.Item
+            icon={<Trash2 size={14} />}
+            disabled={!targetFlags?.hasAnyClosable}
+            onClick={() => runAction('closeAll')}
+          >
             全部关闭
           </Dropdown.Item>
         </Dropdown.Menu>
-      )}
+      }
     />
   );
 }

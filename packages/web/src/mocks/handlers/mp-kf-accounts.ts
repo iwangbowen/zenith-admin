@@ -8,7 +8,9 @@ import { filterByKeyword } from '@/mocks/utils/filter';
 
 export const mpKfAccountsHandlers = [
   mock(mpKfAccountContract.list, ({ query, ok, paginate }) => {
-    const filtered = filterByKeyword(mockMpKfAccounts, query.keyword, [(k) => k.nickname]).filter((k) => k.accountId === query.accountId);
+    const filtered = filterByKeyword(mockMpKfAccounts, query.keyword, [(k) => k.nickname]).filter(
+      (k) => k.accountId === query.accountId,
+    );
     return ok(paginate(filtered));
   }),
 
@@ -23,8 +25,17 @@ export const mpKfAccountsHandlers = [
     }
     const now = mockDateTime();
     const item: MpKfAccount = {
-      id: getNextMpKfAccountId(), accountId: body.accountId, kfAccount: body.kfAccount, nickname: body.nickname,
-      avatar: null, kfId: null, inviteStatus: 'none', inviteWx: null, status: body.status ?? 'enabled', createdAt: now, updatedAt: now,
+      id: getNextMpKfAccountId(),
+      accountId: body.accountId,
+      kfAccount: body.kfAccount,
+      nickname: body.nickname,
+      avatar: null,
+      kfId: null,
+      inviteStatus: 'none',
+      inviteWx: null,
+      status: body.status ?? 'enabled',
+      createdAt: now,
+      updatedAt: now,
     };
     mockMpKfAccounts.push(item);
     return ok(item, '创建成功');

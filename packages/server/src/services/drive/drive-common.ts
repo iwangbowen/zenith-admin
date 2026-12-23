@@ -1,7 +1,18 @@
 import { and, eq, inArray } from 'drizzle-orm';
 import type { DriveNode, DriveRole, DriveSpace, DriveSubjectType, DriveTag } from '@zenith/shared/drive';
 import { db } from '../../db';
-import { departments, driveNodes, driveSpaces, roles, userGroups, userRoles, users, type DriveNodeRow, type DriveSpaceRow, type DriveTagRow } from '../../db/schema';
+import {
+  departments,
+  driveNodes,
+  driveSpaces,
+  roles,
+  userGroups,
+  userRoles,
+  users,
+  type DriveNodeRow,
+  type DriveSpaceRow,
+  type DriveTagRow,
+} from '../../db/schema';
 import type { DbExecutor } from '../../db/types';
 import type { JwtPayload } from '../../middleware/auth';
 import { formatNullableDateTime, formatTimestamps } from '../../lib/datetime';
@@ -29,10 +40,15 @@ export function drivePublicShareUrl(token: string): string {
  * （文件收集以链接创建者身份落盘）。用户不存在或已停用返回 null。
  */
 export async function loadDriveActorPayload(userId: number, executor: DbExecutor = db): Promise<JwtPayload | null> {
-  const [row] = await executor.select({ id: users.id, username: users.username, tenantId: users.tenantId }).from(users)
-    .where(and(eq(users.id, userId), eq(users.status, 'enabled'))).limit(1);
+  const [row] = await executor
+    .select({ id: users.id, username: users.username, tenantId: users.tenantId })
+    .from(users)
+    .where(and(eq(users.id, userId), eq(users.status, 'enabled')))
+    .limit(1);
   if (!row) return null;
-  const roleRows = await executor.select({ code: roles.code }).from(userRoles)
+  const roleRows = await executor
+    .select({ code: roles.code })
+    .from(userRoles)
     .innerJoin(roles, eq(roles.id, userRoles.roleId))
     .where(and(eq(userRoles.userId, userId), eq(roles.status, 'enabled')));
   return { userId: row.id, username: row.username, roles: roleRows.map((r) => r.code), tenantId: row.tenantId ?? null };
@@ -60,8 +76,18 @@ export async function resolveNodeSpaceLabels(
   const nodeIds = [...new Set(rows.map((r) => r.nodeId))];
   const spaceIds = [...new Set(rows.map((r) => r.spaceId))];
   const [nodes, spaces] = await Promise.all([
-    nodeIds.length ? executor.select({ id: driveNodes.id, name: driveNodes.name, type: driveNodes.type }).from(driveNodes).where(inArray(driveNodes.id, nodeIds)) : [],
-    spaceIds.length ? executor.select({ id: driveSpaces.id, name: driveSpaces.name }).from(driveSpaces).where(inArray(driveSpaces.id, spaceIds)) : [],
+    nodeIds.length
+      ? executor
+          .select({ id: driveNodes.id, name: driveNodes.name, type: driveNodes.type })
+          .from(driveNodes)
+          .where(inArray(driveNodes.id, nodeIds))
+      : [],
+    spaceIds.length
+      ? executor
+          .select({ id: driveSpaces.id, name: driveSpaces.name })
+          .from(driveSpaces)
+          .where(inArray(driveSpaces.id, spaceIds))
+      : [],
   ]);
   const nodeMap = new Map(nodes.map((n) => [n.id, n]));
   const spaceMap = new Map(spaces.map((s) => [s.id, s.name]));
@@ -81,13 +107,38 @@ export async function resolveSubjectNames(
   subjects: Array<{ subjectType: DriveSubjectType; subjectId: number }>,
   executor: DbExecutor = db,
 ): Promise<Map<string, string>> {
-  const byType: Record<DriveSubjectType, Set<number>> = { user: new Set(), department: new Set(), role: new Set(), user_group: new Set() };
+  const byType: Record<DriveSubjectType, Set<number>> = {
+    user: new Set(),
+    department: new Set(),
+    role: new Set(),
+    user_group: new Set(),
+  };
   for (const s of subjects) byType[s.subjectType].add(s.subjectId);
   const [userRows, deptRows, roleRows, groupRows] = await Promise.all([
-    byType.user.size ? executor.select({ id: users.id, nickname: users.nickname, username: users.username }).from(users).where(inArray(users.id, [...byType.user])) : Promise.resolve([]),
-    byType.department.size ? executor.select({ id: departments.id, name: departments.name }).from(departments).where(inArray(departments.id, [...byType.department])) : Promise.resolve([]),
-    byType.role.size ? executor.select({ id: roles.id, name: roles.name }).from(roles).where(inArray(roles.id, [...byType.role])) : Promise.resolve([]),
-    byType.user_group.size ? executor.select({ id: userGroups.id, name: userGroups.name }).from(userGroups).where(inArray(userGroups.id, [...byType.user_group])) : Promise.resolve([]),
+    byType.user.size
+      ? executor
+          .select({ id: users.id, nickname: users.nickname, username: users.username })
+          .from(users)
+          .where(inArray(users.id, [...byType.user]))
+      : Promise.resolve([]),
+    byType.department.size
+      ? executor
+          .select({ id: departments.id, name: departments.name })
+          .from(departments)
+          .where(inArray(departments.id, [...byType.department]))
+      : Promise.resolve([]),
+    byType.role.size
+      ? executor
+          .select({ id: roles.id, name: roles.name })
+          .from(roles)
+          .where(inArray(roles.id, [...byType.role]))
+      : Promise.resolve([]),
+    byType.user_group.size
+      ? executor
+          .select({ id: userGroups.id, name: userGroups.name })
+          .from(userGroups)
+          .where(inArray(userGroups.id, [...byType.user_group]))
+      : Promise.resolve([]),
   ]);
   const map = new Map<string, string>();
   for (const r of userRows) map.set(subjectKey('user', r.id), r.nickname || r.username);
@@ -171,21 +222,21 @@ export function mapDriveNode(row: DriveNodeRow, extras: NodeMapExtras = {}): Dri
     currentVersion: row.currentVersion,
     inheritPermissions: row.inheritPermissions,
     lockedBy: row.lockedBy ?? null,
-    lockedByName: row.lockedBy ? names?.get(row.lockedBy) ?? null : null,
+    lockedByName: row.lockedBy ? (names?.get(row.lockedBy) ?? null) : null,
     lockedAt: formatNullableDateTime(row.lockedAt),
     lockExpiresAt: formatNullableDateTime(row.lockExpiresAt),
     thumbnailUrl: extras.hasThumbnail ? driveNodeThumbnailUrl(row.id) : null,
     url: row.type === 'file' ? driveNodeContentUrl(row.id) : null,
     deletedAt: formatNullableDateTime(row.deletedAt),
     deletedBy: row.deletedBy ?? null,
-    deletedByName: row.deletedBy ? names?.get(row.deletedBy) ?? null : null,
+    deletedByName: row.deletedBy ? (names?.get(row.deletedBy) ?? null) : null,
     isStarred: extras.isStarred,
     myRole: extras.myRole,
     tags: extras.tags,
     createdBy: row.createdBy ?? null,
-    createdByName: row.createdBy ? names?.get(row.createdBy) ?? null : null,
+    createdByName: row.createdBy ? (names?.get(row.createdBy) ?? null) : null,
     updatedBy: row.updatedBy ?? null,
-    updatedByName: row.updatedBy ? names?.get(row.updatedBy) ?? null : null,
+    updatedByName: row.updatedBy ? (names?.get(row.updatedBy) ?? null) : null,
     ...formatTimestamps(row),
   };
 }
@@ -213,7 +264,10 @@ export function collectNodeUserIds(rows: DriveNodeRow[]): number[] {
 export function extensionOf(name: string): string | null {
   const idx = name.lastIndexOf('.');
   if (idx <= 0 || idx === name.length - 1) return null;
-  return name.slice(idx + 1).toLowerCase().slice(0, 32);
+  return name
+    .slice(idx + 1)
+    .toLowerCase()
+    .slice(0, 32);
 }
 
 /** 生成「name (n).ext」形式的候选名 */

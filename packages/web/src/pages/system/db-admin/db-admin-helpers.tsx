@@ -1,13 +1,22 @@
 /* oxlint-disable react/only-export-components -- 懒加载面板/常量与类型别名同文件（无缓存副作用） */
 import { lazy } from 'react';
 import { Spin } from '@douyinfe/semi-ui';
-import type { DbAdminQueryHistoryItem, DbAdminTableItem, DbAdminTableStructure, DbAdminColumn as DbAdminColumnInfo, DbAdminForeignKey as DbAdminForeignKeyInfo, DbAdminIndex as DbAdminIndexInfo } from '@zenith/shared/ops';
+import type {
+  DbAdminQueryHistoryItem,
+  DbAdminTableItem,
+  DbAdminTableStructure,
+  DbAdminColumn as DbAdminColumnInfo,
+  DbAdminForeignKey as DbAdminForeignKeyInfo,
+  DbAdminIndex as DbAdminIndexInfo,
+} from '@zenith/shared/ops';
 import { DB_ADMIN_PROTECTED_TABLES, isDbAdminProtectedSchema } from '@zenith/shared/ops';
 
 /** 数据库管理页的懒加载面板、类型别名与系统表常量（原 DbAdminPage.tsx 内嵌）。 */
-export const ErDiagram = lazy(() => import('./ErDiagram').then((module) => ({
-  default: module.ErDiagram,
-})));
+export const ErDiagram = lazy(() =>
+  import('./ErDiagram').then((module) => ({
+    default: module.ErDiagram,
+  })),
+);
 export const MonacoEditor = lazy(() => import('@/lib/monaco-editor'));
 export const lazyPanelFallback = (
   <div style={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -23,8 +32,11 @@ export type TableStructure = DbAdminTableStructure;
 export type HistoryItem = DbAdminQueryHistoryItem;
 
 export function isWritableTable(table: TableItem): boolean {
-  return table.kind === 'table' && !isDbAdminProtectedSchema(table.schema)
-    && !DB_ADMIN_PROTECTED_TABLES.has(`${table.schema}.${table.name}`);
+  return (
+    table.kind === 'table' &&
+    !isDbAdminProtectedSchema(table.schema) &&
+    !DB_ADMIN_PROTECTED_TABLES.has(`${table.schema}.${table.name}`)
+  );
 }
 
 export const EMPTY_TABLES: TableItem[] = [];
@@ -42,7 +54,5 @@ export function tableRowText(t: TableItem): string | null {
 /** 侧边栏表条目的副标题：schema / 类型 / 行数估算 / 体积 */
 export function tableSecondary(t: TableItem, includeSchema = false): string {
   const kindLabel = t.kind === 'view' ? '视图' : t.kind === 'matview' ? '物化视图' : null;
-  return [includeSchema ? t.schema : null, kindLabel, tableRowText(t), t.sizeText]
-    .filter(Boolean)
-    .join(' · ');
+  return [includeSchema ? t.schema : null, kindLabel, tableRowText(t), t.sizeText].filter(Boolean).join(' · ');
 }

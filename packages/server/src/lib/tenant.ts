@@ -67,10 +67,7 @@ export function requireTenantScopeId(user: JwtPayload): number | null {
  * - Normal user → filter by their tenantId
  */
 // oxlint-disable-next-line typescript/no-explicit-any
-export function tenantCondition<T extends { tenantId: any }>(
-  table: T,
-  user: JwtPayload,
-): SQL | undefined {
+export function tenantCondition<T extends { tenantId: any }>(table: T, user: JwtPayload): SQL | undefined {
   if (!config.multiTenantMode) return undefined;
 
   const effectiveTenantId = getEffectiveTenantId(user);
@@ -161,7 +158,10 @@ export function resolveManagedTenantId(
  * 租户精确匹配优先，其次回退平台级（`tenantId` 为 null）；
  * `tenantId` 为 `undefined`（无租户上下文：会员 / 定时任务）且仅剩单一候选时兼容使用（单租户历史数据）。
  */
-export function pickTenantScopedRow<T extends { tenantId: number | null }>(candidates: readonly T[], tenantId: number | null | undefined): T | null {
+export function pickTenantScopedRow<T extends { tenantId: number | null }>(
+  candidates: readonly T[],
+  tenantId: number | null | undefined,
+): T | null {
   if (tenantId != null) {
     const exact = candidates.find((r) => r.tenantId === tenantId);
     if (exact) return exact;

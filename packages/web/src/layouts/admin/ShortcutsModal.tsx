@@ -69,7 +69,12 @@ export function ShortcutsModal({
 
   return (
     <AppModal
-      title={<span style={{ display: 'flex', alignItems: 'center', gap: 8 }}><Keyboard size={16} />快捷键</span>}
+      title={
+        <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <Keyboard size={16} />
+          快捷键
+        </span>
+      }
       visible={shortcutsVisible}
       onCancel={() => setShortcutsVisible(false)}
       footer={null}
@@ -99,7 +104,17 @@ export function ShortcutsModal({
         )}
       </div>
       {canEditPreference('enableCharacterShortcuts') && (
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '0 0 10px', marginBottom: 8, borderBottom: '1px solid var(--semi-color-border)' }}>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 12,
+            padding: '0 0 10px',
+            marginBottom: 8,
+            borderBottom: '1px solid var(--semi-color-border)',
+          }}
+        >
           <span style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
             <span style={{ color: 'var(--semi-color-text-1)', fontSize: 12 }}>{characterShortcuts.label}</span>
             <span style={{ color: 'var(--semi-color-text-2)', fontSize: 11 }}>{characterShortcuts.description}</span>
@@ -114,20 +129,72 @@ export function ShortcutsModal({
       )}
       <div style={{ maxHeight: '62vh', overflowY: 'auto' }}>
         {groups.length === 0 && (
-          <div style={{ padding: '24px 0', textAlign: 'center', color: 'var(--semi-color-text-2)', fontSize: 12 }}>没有匹配的快捷键</div>
+          <div style={{ padding: '24px 0', textAlign: 'center', color: 'var(--semi-color-text-2)', fontSize: 12 }}>
+            没有匹配的快捷键
+          </div>
         )}
         {groups.map(([group, items], index, arr) => (
           <div key={group}>
-            <Divider align="left" style={{ margin: '0 0 8px', fontSize: 11, color: 'var(--semi-color-text-2)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em' }}>{group}</Divider>
+            <Divider
+              align="left"
+              style={{
+                margin: '0 0 8px',
+                fontSize: 11,
+                color: 'var(--semi-color-text-2)',
+                fontWeight: 600,
+                textTransform: 'uppercase',
+                letterSpacing: '0.05em',
+              }}
+            >
+              {group}
+            </Divider>
             <div style={{ marginBottom: index < arr.length - 1 ? 12 : 0 }}>
               {items.map(({ keys, desc, hotkeyId, customized, static: isStatic }) => (
-                <div key={`${group}:${desc}:${keys}:${hotkeyId ?? ''}`} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, padding: '4px 0' }}>
-                  <span style={{ color: 'var(--semi-color-text-1)', fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
+                <div
+                  key={`${group}:${desc}:${keys}:${hotkeyId ?? ''}`}
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    gap: 8,
+                    padding: '4px 0',
+                  }}
+                >
+                  <span
+                    style={{
+                      color: 'var(--semi-color-text-1)',
+                      fontSize: 12,
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 6,
+                      minWidth: 0,
+                    }}
+                  >
                     <span>{desc}</span>
-                    {customized ? <Tag size="small" color="blue">自定义</Tag> : null}
+                    {customized ? (
+                      <Tag size="small" color="blue">
+                        自定义
+                      </Tag>
+                    ) : null}
                   </span>
                   <span style={{ display: 'flex', alignItems: 'center', gap: 4, flexShrink: 0 }}>
-                    <kbd style={{ display: 'inline-flex', alignItems: 'center', padding: '1px 5px', background: 'var(--surface-card)', border: '1px solid var(--semi-color-border)', borderRadius: 'var(--semi-border-radius-small)', fontSize: 11, fontFamily: 'inherit', color: 'var(--semi-color-text-0)', boxShadow: '0 1px 0 var(--semi-color-border)', whiteSpace: 'nowrap' }}>{keys}</kbd>
+                    <kbd
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        padding: '1px 5px',
+                        background: 'var(--surface-card)',
+                        border: '1px solid var(--semi-color-border)',
+                        borderRadius: 'var(--semi-border-radius-small)',
+                        fontSize: 11,
+                        fontFamily: 'inherit',
+                        color: 'var(--semi-color-text-0)',
+                        boxShadow: '0 1px 0 var(--semi-color-border)',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      {keys}
+                    </kbd>
                     {!isStatic && hotkeyId ? (
                       <>
                         <HotkeyRecorderButton hotkeyId={hotkeyId} />

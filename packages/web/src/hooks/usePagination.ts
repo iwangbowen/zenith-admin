@@ -88,7 +88,13 @@ function sameResetKey(a: unknown, b: unknown): boolean {
  * ```
  */
 export function usePagination(options?: number | UsePaginationOptions): UsePaginationReturn {
-  const { pageSize: overrideDefaultPageSize, pageSizeOpts, resetKey, initialPage, initialPageSize } = typeof options === 'number' ? { pageSize: options } : (options ?? {});
+  const {
+    pageSize: overrideDefaultPageSize,
+    pageSizeOpts,
+    resetKey,
+    initialPage,
+    initialPageSize,
+  } = typeof options === 'number' ? { pageSize: options } : (options ?? {});
   const preferences = useOptionalPreferences()?.preferences ?? defaultPreferences;
   const defaultPageSize = overrideDefaultPageSize ?? preferences.tablePageSize ?? 10;
   const [page, setPage] = useState(initialPage ?? 1);

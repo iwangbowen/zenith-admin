@@ -98,9 +98,15 @@
   background: var(--semi-color-success);
 }
 
-.job-monitor-health-dot--warn { background: var(--semi-color-warning); }
-.job-monitor-health-dot--critical { background: var(--semi-color-danger); }
-.job-monitor-health-dot--unavailable { background: var(--semi-color-text-3); }
+.job-monitor-health-dot--warn {
+  background: var(--semi-color-warning);
+}
+.job-monitor-health-dot--critical {
+  background: var(--semi-color-danger);
+}
+.job-monitor-health-dot--unavailable {
+  background: var(--semi-color-text-3);
+}
 
 .job-monitor-workers__grid {
   display: grid;
@@ -151,7 +157,7 @@
 
 .job-monitor-source-list__row {
   display: grid;
-  grid-template-columns: minmax(260px, 1.1fr) minmax(460px, 2fr) minmax(170px, .8fr) 300px;
+  grid-template-columns: minmax(260px, 1.1fr) minmax(460px, 2fr) minmax(170px, 0.8fr) 300px;
   align-items: center;
   gap: 16px;
   min-width: 0;
@@ -365,7 +371,9 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .job-monitor-workers__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .job-monitor-workers__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 @media (--md-down) {

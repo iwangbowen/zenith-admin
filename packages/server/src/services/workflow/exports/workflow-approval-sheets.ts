@@ -15,7 +15,10 @@ function pickQuery(query: Record<string, unknown>): WorkflowBatchPrintQueryInput
   return parsed.data;
 }
 
-export const workflowApprovalSheetsExportDefinition = defineExport<WorkflowBatchPrintQueryInput & Record<string, unknown>, Record<string, unknown>>({
+export const workflowApprovalSheetsExportDefinition = defineExport<
+  WorkflowBatchPrintQueryInput & Record<string, unknown>,
+  Record<string, unknown>
+>({
   entity: 'workflow.approval-sheets',
   moduleName: '审批单',
   filenamePrefix: '审批单',
@@ -26,7 +29,9 @@ export const workflowApprovalSheetsExportDefinition = defineExport<WorkflowBatch
   // 一份审批单 = 一次完整渲染（表单 + 流转 + PDF）：少量同步返回，更多进后台任务
   execution: { mode: 'auto', syncMaxRows: 10, syncModeOverridesAsyncPolicies: false },
   columns: [],
-  authorizeDownload: async query => { for (const id of pickQuery(query).instanceIds) await getInstanceDetail(id); },
+  authorizeDownload: async (query) => {
+    for (const id of pickQuery(query).instanceIds) await getInstanceDetail(id);
+  },
   countRows: async (query) => pickQuery(query).instanceIds.length,
   streamRows: () => [],
   renderFile: async (ctx) => {

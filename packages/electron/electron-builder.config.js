@@ -40,13 +40,7 @@ const config = {
   extraMetadata: updateServer ? { updateServer } : {},
 
   // 打包主进程编译产物，排除构建输出目录自身
-  files: [
-    'dist/**',
-    '!dist/**/*.map',
-    '!dist/win-unpacked/**',
-    '!dist/mac/**',
-    '!dist/linux-unpacked/**',
-  ],
+  files: ['dist/**', '!dist/**/*.map', '!dist/win-unpacked/**', '!dist/mac/**', '!dist/linux-unpacked/**'],
 
   // 将前端构建产物作为附加资源打包
   extraResources: [

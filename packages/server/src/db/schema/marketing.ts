@@ -16,75 +16,92 @@ export const marketingCampaignStatusEnum = pgEnum('marketing_campaign_status', [
 
 export const marketingPrizeTypeEnum = pgEnum('marketing_prize_type', ['points', 'coupon', 'physical', 'none']);
 
-export const marketingGrantStatusEnum = pgEnum('marketing_grant_status', ['none', 'granted', 'failed', 'pending', 'manual']);
-
-export const marketingCampaigns = pgTable('marketing_campaigns', {
-  id:                  idColumn(),
-  name:                varchar({ length: 128 }).notNull(),
-  type:                marketingCampaignTypeEnum().notNull().default('lottery'),
-  status:              marketingCampaignStatusEnum().notNull().default('draft'),
-  startAt:             timestamptz().notNull(),
-  endAt:               timestamptz().notNull(),
-  /** 每位会员总参与次数上限 */
-  perMemberLimit:      integer().notNull().default(1),
-  /** 每位会员每日参与次数上限，null = 不限 */
-  dailyPerMemberLimit: integer(),
-  /** C 端活动落地页地址（分享短链目标，选填） */
-  landingUrl:          varchar({ length: 2048 }),
-  description:         text(),
-  tenantId:            tenantIdColumn(),
-  ...auditColumns(),
-  ...timestampColumns(),
-}, (t) => [
-  index('idx_marketing_campaigns_status').on(t.status),
-  index('idx_marketing_campaigns_tenant').on(t.tenantId),
+export const marketingGrantStatusEnum = pgEnum('marketing_grant_status', [
+  'none',
+  'granted',
+  'failed',
+  'pending',
+  'manual',
 ]);
+
+export const marketingCampaigns = pgTable(
+  'marketing_campaigns',
+  {
+    id: idColumn(),
+    name: varchar({ length: 128 }).notNull(),
+    type: marketingCampaignTypeEnum().notNull().default('lottery'),
+    status: marketingCampaignStatusEnum().notNull().default('draft'),
+    startAt: timestamptz().notNull(),
+    endAt: timestamptz().notNull(),
+    /** 每位会员总参与次数上限 */
+    perMemberLimit: integer().notNull().default(1),
+    /** 每位会员每日参与次数上限，null = 不限 */
+    dailyPerMemberLimit: integer(),
+    /** C 端活动落地页地址（分享短链目标，选填） */
+    landingUrl: varchar({ length: 2048 }),
+    description: text(),
+    tenantId: tenantIdColumn(),
+    ...auditColumns(),
+    ...timestampColumns(),
+  },
+  (t) => [index('idx_marketing_campaigns_status').on(t.status), index('idx_marketing_campaigns_tenant').on(t.tenantId)],
+);
 
 export type MarketingCampaignRow = typeof marketingCampaigns.$inferSelect;
 
 export type NewMarketingCampaign = typeof marketingCampaigns.$inferInsert;
 
-export const marketingPrizes = pgTable('marketing_prizes', {
-  id:         idColumn(),
-  campaignId: integer().notNull().references(() => marketingCampaigns.id, { onDelete: 'cascade' }),
-  name:       varchar({ length: 128 }).notNull(),
-  prizeType:  marketingPrizeTypeEnum().notNull(),
-  /** prize_type=points 时的积分数 */
-  points:     integer(),
-  /** prize_type=coupon 时的优惠券模板 */
-  couponId:   integer().references(() => coupons.id, { onDelete: 'set null' }),
-  /** 剩余库存（none 类型不扣减）；抽中时原子扣减兜底并发 */
-  stock:      integer().notNull().default(0),
-  totalStock: integer().notNull().default(0),
-  /** 抽取权重，越大越易中 */
-  weight:     integer().notNull().default(1),
-  sort:       sortColumn(),
-  ...timestampColumns(),
-}, (t) => [
-  index('idx_marketing_prizes_campaign').on(t.campaignId),
-]);
+export const marketingPrizes = pgTable(
+  'marketing_prizes',
+  {
+    id: idColumn(),
+    campaignId: integer()
+      .notNull()
+      .references(() => marketingCampaigns.id, { onDelete: 'cascade' }),
+    name: varchar({ length: 128 }).notNull(),
+    prizeType: marketingPrizeTypeEnum().notNull(),
+    /** prize_type=points 时的积分数 */
+    points: integer(),
+    /** prize_type=coupon 时的优惠券模板 */
+    couponId: integer().references(() => coupons.id, { onDelete: 'set null' }),
+    /** 剩余库存（none 类型不扣减）；抽中时原子扣减兜底并发 */
+    stock: integer().notNull().default(0),
+    totalStock: integer().notNull().default(0),
+    /** 抽取权重，越大越易中 */
+    weight: integer().notNull().default(1),
+    sort: sortColumn(),
+    ...timestampColumns(),
+  },
+  (t) => [index('idx_marketing_prizes_campaign').on(t.campaignId)],
+);
 
 export type MarketingPrizeRow = typeof marketingPrizes.$inferSelect;
 
 export type NewMarketingPrize = typeof marketingPrizes.$inferInsert;
 
-export const marketingParticipations = pgTable('marketing_participations', {
-  id:          idColumn(),
-  campaignId:  integer().notNull().references(() => marketingCampaigns.id, { onDelete: 'cascade' }),
-  memberId:    integer().notNull(),
-  /** 抽中的奖品；null = 未中奖（谢谢参与） */
-  prizeId:     integer().references(() => marketingPrizes.id, { onDelete: 'set null' }),
-  prizeName:   varchar({ length: 128 }),
-  prizeType:   marketingPrizeTypeEnum(),
-  rewardPoints: integer(),
-  rewardCouponId: integer(),
-  grantStatus: marketingGrantStatusEnum().notNull().default('none'),
-  grantNote:   varchar({ length: 256 }),
-  createdAt:   timestamptz().defaultNow().notNull(),
-}, (t) => [
-  index('idx_marketing_participations_campaign_member').on(t.campaignId, t.memberId),
-  index('idx_marketing_participations_campaign_time').on(t.campaignId, t.createdAt),
-]);
+export const marketingParticipations = pgTable(
+  'marketing_participations',
+  {
+    id: idColumn(),
+    campaignId: integer()
+      .notNull()
+      .references(() => marketingCampaigns.id, { onDelete: 'cascade' }),
+    memberId: integer().notNull(),
+    /** 抽中的奖品；null = 未中奖（谢谢参与） */
+    prizeId: integer().references(() => marketingPrizes.id, { onDelete: 'set null' }),
+    prizeName: varchar({ length: 128 }),
+    prizeType: marketingPrizeTypeEnum(),
+    rewardPoints: integer(),
+    rewardCouponId: integer(),
+    grantStatus: marketingGrantStatusEnum().notNull().default('none'),
+    grantNote: varchar({ length: 256 }),
+    createdAt: timestamptz().defaultNow().notNull(),
+  },
+  (t) => [
+    index('idx_marketing_participations_campaign_member').on(t.campaignId, t.memberId),
+    index('idx_marketing_participations_campaign_time').on(t.campaignId, t.createdAt),
+  ],
+);
 
 export type MarketingParticipationRow = typeof marketingParticipations.$inferSelect;
 

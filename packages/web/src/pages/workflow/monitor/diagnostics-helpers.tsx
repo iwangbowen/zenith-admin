@@ -1,13 +1,37 @@
 import { JsonViewer, Tag, Typography } from '@douyinfe/semi-ui';
 import { Activity, DatabaseZap, GitBranch, TimerReset } from 'lucide-react';
-import { WORKFLOW_ENGINE_COMPONENT_STATUS_LABELS, WORKFLOW_JOB_TYPE_LABELS, WORKFLOW_NODE_TYPE_LABELS, type WorkflowEngineComponent, type WorkflowEngineComponentStatus, type WorkflowEngineRuntimeIssue } from '@zenith/shared/workflow';
+import {
+  WORKFLOW_ENGINE_COMPONENT_STATUS_LABELS,
+  WORKFLOW_JOB_TYPE_LABELS,
+  WORKFLOW_NODE_TYPE_LABELS,
+  type WorkflowEngineComponent,
+  type WorkflowEngineComponentStatus,
+  type WorkflowEngineRuntimeIssue,
+} from '@zenith/shared/workflow';
 import type { ChartPalette } from '@/components/charts';
 import { EMPTY_PLACEHOLDER } from '@/utils/table-columns';
 import { downloadBlob } from '@/utils/download';
 import { WORKFLOW_ISSUE_SEVERITY_META as ISSUE_META } from './constants';
 
 /** 工作流引擎诊断页常量与标签/格式化助手（原 WorkflowEngineDiagnosticsView.tsx 内嵌）。 */
-export type TagColor = 'amber' | 'blue' | 'cyan' | 'green' | 'grey' | 'indigo' | 'light-blue' | 'light-green' | 'lime' | 'orange' | 'pink' | 'purple' | 'red' | 'teal' | 'violet' | 'yellow' | 'white';
+export type TagColor =
+  | 'amber'
+  | 'blue'
+  | 'cyan'
+  | 'green'
+  | 'grey'
+  | 'indigo'
+  | 'light-blue'
+  | 'light-green'
+  | 'lime'
+  | 'orange'
+  | 'pink'
+  | 'purple'
+  | 'red'
+  | 'teal'
+  | 'violet'
+  | 'yellow'
+  | 'white';
 
 export const STATUS_COLORS: Record<WorkflowEngineComponentStatus, TagColor> = {
   healthy: 'green',

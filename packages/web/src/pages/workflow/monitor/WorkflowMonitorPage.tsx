@@ -1,13 +1,46 @@
 import PageLoading from '@/components/PageLoading';
-import { RUNNING_STATUSES, NODE_STATE_MAP, NODE_STATE_TIMELINE_TYPE, buildDiagNodes, getNodeConfigItems, type DiagNode } from './diagnostics-model';
+import {
+  RUNNING_STATUSES,
+  NODE_STATE_MAP,
+  NODE_STATE_TIMELINE_TYPE,
+  buildDiagNodes,
+  getNodeConfigItems,
+  type DiagNode,
+} from './diagnostics-model';
 import { lazy, Suspense, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, Form, Input, Modal, SideSheet, Space, Spin, Tabs, TabPane, Tag, Timeline, Toast, Tooltip, Typography } from '@douyinfe/semi-ui';
+import {
+  Button,
+  Form,
+  Input,
+  Modal,
+  SideSheet,
+  Space,
+  Spin,
+  Tabs,
+  TabPane,
+  Tag,
+  Timeline,
+  Toast,
+  Tooltip,
+  Typography,
+} from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import type { FormApi } from '@douyinfe/semi-ui/lib/es/form/interface';
 import { Download, UserRoundCog } from 'lucide-react';
 import dayjs from 'dayjs';
-import { WORKFLOW_INSTANCE_PRIORITIES, WORKFLOW_INSTANCE_STATUSES, WORKFLOW_JOB_STATUSES, type WorkflowCategory, type WorkflowExecutionToken, type WorkflowInstanceListItem, type WorkflowJobStatus, type WorkflowRuntimeOutboxEvent, type WorkflowTask, type WorkflowTriggerExecution } from '@zenith/shared/workflow';
+import {
+  WORKFLOW_INSTANCE_PRIORITIES,
+  WORKFLOW_INSTANCE_STATUSES,
+  WORKFLOW_JOB_STATUSES,
+  type WorkflowCategory,
+  type WorkflowExecutionToken,
+  type WorkflowInstanceListItem,
+  type WorkflowJobStatus,
+  type WorkflowRuntimeOutboxEvent,
+  type WorkflowTask,
+  type WorkflowTriggerExecution,
+} from '@zenith/shared/workflow';
 import { enumValueOf } from '@zenith/shared/core';
 import { workflowInstanceOpsContract } from '@zenith/shared/workflow';
 import { api } from '@/lib/contract-query';
@@ -33,13 +66,25 @@ import { INSTANCE_STATUS_MAP, nodeStatusDisplay } from '@/components/workflow/wo
 import { resolveWorkflowFlowData, resolveWorkflowFormFields } from '@/utils/workflow-snapshot';
 import {
   WORKFLOW_NODE_TYPE_LABEL as NODE_TYPE_LABEL,
-  taskAssigneeColumn, taskCommentColumn, taskIdColumn, taskNodeColumn, taskNodeTypeColumn, taskStatusColumn, taskStayDurationColumn,
+  taskAssigneeColumn,
+  taskCommentColumn,
+  taskIdColumn,
+  taskNodeColumn,
+  taskNodeTypeColumn,
+  taskStatusColumn,
+  taskStayDurationColumn,
 } from '@/components/workflow/workflow-task-columns';
 import WorkflowHandoverModal from './WorkflowHandoverModal';
 import WorkflowDiagnosticsSummary from './WorkflowDiagnosticsSummary';
 import WorkflowEngineTraceView from './WorkflowEngineTraceView';
 import { useWorkflowCategories } from '@/hooks/useWorkflowCategories';
-import { dateTimeColumn, EMPTY_PLACEHOLDER, overflowTagColumn, renderEllipsis, useServerTableSort } from '../../../utils/table-columns';
+import {
+  dateTimeColumn,
+  EMPTY_PLACEHOLDER,
+  overflowTagColumn,
+  renderEllipsis,
+  useServerTableSort,
+} from '../../../utils/table-columns';
 import {
   fetchWorkflowDiagnosticBundle,
   useCancelWorkflowInstance,
@@ -78,19 +123,44 @@ const WorkflowCompensationsView = lazy(() => import('./WorkflowCompensationsView
 const tabFallback = <PageLoading inline />;
 
 export default function WorkflowMonitorPage() {
-  const [activeTab, setActiveTab] = useUrlTabState(['list', 'tasks', 'analytics', 'engine', 'jobs', 'compensations'] as const, 'list');
+  const [activeTab, setActiveTab] = useUrlTabState(
+    ['list', 'tasks', 'analytics', 'engine', 'jobs', 'compensations'] as const,
+    'list',
+  );
   const [initialJobStatus, setInitialJobStatus] = useState<WorkflowJobStatus | undefined>();
   useListDeepLink(['status'], (params) => {
     if (activeTab === 'jobs') setInitialJobStatus(enumValueOf(WORKFLOW_JOB_STATUSES, params.status));
   });
   const queryClient = useQueryClient();
-  interface SearchParams { keyword: string; initiator: string; status?: string; categoryId?: number; definitionId?: number; priority?: string }
-  const defaultSearchParams: SearchParams = { keyword: '', initiator: '', status: undefined, categoryId: undefined, definitionId: undefined, priority: undefined };
+  interface SearchParams {
+    keyword: string;
+    initiator: string;
+    status?: string;
+    categoryId?: number;
+    definitionId?: number;
+    priority?: string;
+  }
+  const defaultSearchParams: SearchParams = {
+    keyword: '',
+    initiator: '',
+    status: undefined,
+    categoryId: undefined,
+    definitionId: undefined,
+    priority: undefined,
+  };
   const { sort, sortColumn, changeSort } = useServerTableSort(['createdAt'] as const);
   const {
-    page, pageSize, setPage, buildPagination,
-    draftParams, bind, bindKeyword, submittedParams,
-    handleSearch, applySearch, handleReset,
+    page,
+    pageSize,
+    setPage,
+    buildPagination,
+    draftParams,
+    bind,
+    bindKeyword,
+    submittedParams,
+    handleSearch,
+    applySearch,
+    handleReset,
   } = useListSearch<SearchParams>({ defaults: defaultSearchParams, listKey: workflowMonitorKeys.monitorLists });
   // 已提交筛选 → 契约查询参数：列表与导出共用同一份映射
   const filterQuery = useFilterQuery({
@@ -132,7 +202,7 @@ export default function WorkflowMonitorPage() {
 
   // 流程定义（用于数据分析筛选 + 强制跳转节点选择）；监控只读角色可能没有定义读取权限，避免无效 403
   const definitionsQuery = useWorkflowMonitorDefinitionOptions(canReadDefinitions);
-  const definitions = canReadDefinitions ? definitionsQuery.data ?? [] : [];
+  const definitions = canReadDefinitions ? (definitionsQuery.data ?? []) : [];
   // 管理员：强制跳转
   const [jumpRecord, setJumpRecord] = useState<WorkflowInstanceListItem | null>(null);
   const [jumpPreviewToken, setJumpPreviewToken] = useState<string>();
@@ -189,7 +259,26 @@ export default function WorkflowMonitorPage() {
     if (!diagnosticsId) return;
     const tokenView = await api(workflowInstanceOpsContract.tokens, { params: { id: diagnosticsId } });
     let reason = '';
-    await new Promise<void>(resolve => { Modal.confirm({ title: '确认强制干预', content: <Input placeholder="必填：干预原因" onChange={v => { reason = v; }} />, onOk: () => { if (reason.trim().length < 2) { Toast.warning('请填写原因'); throw new Error('missing reason'); } resolve(); } }); });
+    await new Promise<void>((resolve) => {
+      Modal.confirm({
+        title: '确认强制干预',
+        content: (
+          <Input
+            placeholder="必填：干预原因"
+            onChange={(v) => {
+              reason = v;
+            }}
+          />
+        ),
+        onOk: () => {
+          if (reason.trim().length < 2) {
+            Toast.warning('请填写原因');
+            throw new Error('missing reason');
+          }
+          resolve();
+        },
+      });
+    });
     const input = { params: { id: tokenId }, body: { reason, previewToken: tokenView.previewToken! } };
     await (op === 'skip' ? skipTokenMutation.mutateAsync(input) : replayTokenMutation.mutateAsync(input));
     Toast.success(op === 'skip' ? '已跳过并推进' : '已从该节点重放');
@@ -223,16 +312,26 @@ export default function WorkflowMonitorPage() {
       content: (
         <div>
           <Typography.Paragraph>
-            挂起后流程「{record.title}」暂停流转：待办不可处理，延时、超时、触发器、外部审批与子流程作业暂停；恢复后按剩余时长继续。
+            挂起后流程「{record.title}
+            」暂停流转：待办不可处理，延时、超时、触发器、外部审批与子流程作业暂停；恢复后按剩余时长继续。
           </Typography.Paragraph>
-          <Input placeholder="请填写挂起原因（必填）" onChange={(v) => { reason = v; }} maxLength={500} />
+          <Input
+            placeholder="请填写挂起原因（必填）"
+            onChange={(v) => {
+              reason = v;
+            }}
+            maxLength={500}
+          />
         </div>
       ),
       okText: '确定挂起',
       okButtonProps: { type: 'warning', theme: 'solid' },
       cancelText: '关闭',
       onOk: async () => {
-        if (!reason.trim()) { Toast.warning('请填写挂起原因'); return Promise.reject(new Error('validation')); }
+        if (!reason.trim()) {
+          Toast.warning('请填写挂起原因');
+          return Promise.reject(new Error('validation'));
+        }
         await suspendMutation.mutateAsync({ params: { id: record.id }, body: { reason: reason.trim() } });
         Toast.success('流程已挂起，自动推进已暂停');
       },
@@ -256,17 +355,33 @@ export default function WorkflowMonitorPage() {
   const handleMigrate = async (record: WorkflowInstanceListItem) => {
     const p = await migratePreflightMutation.mutateAsync({ params: { id: record.id } });
     if (!p) return;
-    if (!p.migratable) { Toast.warning(p.blocked.length ? `无法迁移：新版本缺失节点 ${p.blocked.join(', ')}` : '无需迁移或已是最新版本'); return; }
+    if (!p.migratable) {
+      Toast.warning(p.blocked.length ? `无法迁移：新版本缺失节点 ${p.blocked.join(', ')}` : '无需迁移或已是最新版本');
+      return;
+    }
     Modal.confirm({
-      title: '迁移到最新版本', content: `将实例「${record.title}」从 v${p.fromVersion} 迁移到 v${p.toVersion}？`,
+      title: '迁移到最新版本',
+      content: `将实例「${record.title}」从 v${p.fromVersion} 迁移到 v${p.toVersion}？`,
       onOk: async () => {
-        await migrateMutation.mutateAsync({ params: { id: record.id }, body: { targetVersion: p.toVersion, previewToken: p.previewToken } });
+        await migrateMutation.mutateAsync({
+          params: { id: record.id },
+          body: { targetVersion: p.toVersion, previewToken: p.previewToken },
+        });
         Toast.success('迁移成功');
       },
     });
   };
 
-  const stats = data?.stats ?? { total: 0, running: 0, suspended: 0, returned: 0, approved: 0, rejected: 0, withdrawn: 0, cancelled: 0 };
+  const stats = data?.stats ?? {
+    total: 0,
+    running: 0,
+    suspended: 0,
+    returned: 0,
+    approved: 0,
+    rejected: 0,
+    withdrawn: 0,
+    cancelled: 0,
+  };
 
   const openJump = async (record: WorkflowInstanceListItem) => {
     setJumpRecord(record);
@@ -284,12 +399,17 @@ export default function WorkflowMonitorPage() {
   const submitJump = async () => {
     if (!jumpRecord) return;
     try {
-      const values = await jumpFormApi.current?.validate() as { targetNodeKey: string; comment: string };
+      const values = (await jumpFormApi.current?.validate()) as { targetNodeKey: string; comment: string };
       if (!jumpPreviewToken) return;
-      await jumpMutation.mutateAsync({ params: { id: jumpRecord.id }, body: { ...values, previewToken: jumpPreviewToken } });
+      await jumpMutation.mutateAsync({
+        params: { id: jumpRecord.id },
+        body: { ...values, previewToken: jumpPreviewToken },
+      });
       Toast.success('已强制跳转');
       setJumpRecord(null);
-    } catch { /* validation */ }
+    } catch {
+      /* validation */
+    }
   };
 
   const openReassign = async (record: WorkflowInstanceListItem) => {
@@ -305,11 +425,20 @@ export default function WorkflowMonitorPage() {
   const submitReassign = async () => {
     if (!reassignRecord) return;
     try {
-      const values = await reassignFormApi.current?.validate() as { taskId: number; targetUserId: number; comment?: string };
-      await reassignMutation.mutateAsync({ params: { taskId: values.taskId }, body: { targetUserId: values.targetUserId, comment: values.comment } });
+      const values = (await reassignFormApi.current?.validate()) as {
+        taskId: number;
+        targetUserId: number;
+        comment?: string;
+      };
+      await reassignMutation.mutateAsync({
+        params: { taskId: values.taskId },
+        body: { targetUserId: values.targetUserId, comment: values.comment },
+      });
       Toast.success('已改派');
       setReassignRecord(null);
-    } catch { /* validation */ }
+    } catch {
+      /* validation */
+    }
   };
 
   const renderDiagnostics = () => {
@@ -327,24 +456,52 @@ export default function WorkflowMonitorPage() {
     ];
     const triggerColumns: ColumnProps<WorkflowTriggerExecution>[] = [
       { title: 'ID', dataIndex: 'id', width: 70 },
-      { title: '任务', dataIndex: 'taskId', width: 80, render: (v: number | null) => v ? `#${v}` : EMPTY_PLACEHOLDER },
+      {
+        title: '任务',
+        dataIndex: 'taskId',
+        width: 80,
+        render: (v: number | null) => (v ? `#${v}` : EMPTY_PLACEHOLDER),
+      },
       { title: '节点', dataIndex: 'nodeName', width: 140, render: (_: unknown, row) => row.nodeName || row.nodeKey },
       { title: '类型', dataIndex: 'triggerType', width: 110 },
       { title: '状态', dataIndex: 'status', width: 130 },
       { title: '尝试', dataIndex: 'attempt', width: 70 },
       { title: 'HTTP', dataIndex: 'responseStatus', width: 80, render: (v: number | null) => v ?? EMPTY_PLACEHOLDER },
-      { title: '耗时', dataIndex: 'durationMs', width: 90, align: 'right', render: (v: number | null) => v != null ? `${v}ms` : EMPTY_PLACEHOLDER },
-      { title: '错误', dataIndex: 'errorMessage', minWidth: 220, ellipsis: { showTitle: true }, render: (v: string | null) => v ?? EMPTY_PLACEHOLDER },
+      {
+        title: '耗时',
+        dataIndex: 'durationMs',
+        width: 90,
+        align: 'right',
+        render: (v: number | null) => (v != null ? `${v}ms` : EMPTY_PLACEHOLDER),
+      },
+      {
+        title: '错误',
+        dataIndex: 'errorMessage',
+        minWidth: 220,
+        ellipsis: { showTitle: true },
+        render: (v: string | null) => v ?? EMPTY_PLACEHOLDER,
+      },
       dateTimeColumn('创建时间', 'createdAt'),
     ];
     const outboxColumns: ColumnProps<WorkflowRuntimeOutboxEvent>[] = [
       { title: 'ID', dataIndex: 'id', width: 70 },
       { title: '事件', dataIndex: 'eventType', width: 360, render: renderEllipsis },
-      { title: '任务', dataIndex: 'taskId', width: 80, render: (v: number | null) => v ? `#${v}` : EMPTY_PLACEHOLDER },
+      {
+        title: '任务',
+        dataIndex: 'taskId',
+        width: 80,
+        render: (v: number | null) => (v ? `#${v}` : EMPTY_PLACEHOLDER),
+      },
       { title: '状态', dataIndex: 'status', width: 130 },
       { title: '尝试', dataIndex: 'attempts', width: 70 },
       dateTimeColumn('下次重试', 'nextRetryAt'),
-      { title: '错误', dataIndex: 'errorMessage', minWidth: 260, ellipsis: { showTitle: true }, render: (v: string | null) => v ?? EMPTY_PLACEHOLDER },
+      {
+        title: '错误',
+        dataIndex: 'errorMessage',
+        minWidth: 260,
+        ellipsis: { showTitle: true },
+        render: (v: string | null) => v ?? EMPTY_PLACEHOLDER,
+      },
       dateTimeColumn('创建时间', 'createdAt'),
     ];
 
@@ -369,22 +526,52 @@ export default function WorkflowMonitorPage() {
         },
         tagSize: 'small',
       }),
-      { title: '分支', dataIndex: 'branchPath', width: 150, render: (bp: WorkflowExecutionToken['branchPath']) => bp.length === 0 ? '主路径' : bp.map((f) => `${f.index + 1}/${f.total}`).join(' · ') },
+      {
+        title: '分支',
+        dataIndex: 'branchPath',
+        width: 150,
+        render: (bp: WorkflowExecutionToken['branchPath']) =>
+          bp.length === 0 ? '主路径' : bp.map((f) => `${f.index + 1}/${f.total}`).join(' · '),
+      },
       { title: '深度', dataIndex: 'depth', width: 70 },
-      { title: '父 Token', dataIndex: 'parentTokenId', width: 110, render: (v: number | null) => v ? `#${v}` : EMPTY_PLACEHOLDER },
-      { title: '作用域', dataIndex: 'scopeKey', width: 180, ellipsis: { showTitle: true }, render: (v: string | null) => v ?? EMPTY_PLACEHOLDER },
+      {
+        title: '父 Token',
+        dataIndex: 'parentTokenId',
+        width: 110,
+        render: (v: number | null) => (v ? `#${v}` : EMPTY_PLACEHOLDER),
+      },
+      {
+        title: '作用域',
+        dataIndex: 'scopeKey',
+        width: 180,
+        ellipsis: { showTitle: true },
+        render: (v: string | null) => v ?? EMPTY_PLACEHOLDER,
+      },
       dateTimeColumn('创建', 'createdAt'),
       dateTimeColumn('消费/终止', 'consumedAt'),
       createOperationColumn<WorkflowExecutionToken>({
         width: 150,
         actions: (r) => [
           {
-            key: 'skip', label: '跳过', hidden: r.status !== 'active' || !hasPermission('workflow:instance:intervene'),
-            onClick: () => { Modal.confirm({ title: '跳过该卡死 Token 并推进流程？', onOk: () => runTokenOp(r.id, 'skip') }); },
+            key: 'skip',
+            label: '跳过',
+            hidden: r.status !== 'active' || !hasPermission('workflow:instance:intervene'),
+            onClick: () => {
+              Modal.confirm({ title: '跳过该卡死 Token 并推进流程？', onOk: () => runTokenOp(r.id, 'skip') });
+            },
           },
           {
-            key: 'replay', label: '重放', danger: true, hidden: !hasPermission('workflow:instance:intervene') || diagnostics.instance.status !== 'running',
-            onClick: () => { confirmDanger({ title: '从该 Token 节点重放？', content: '将清场全部活动 Token 并在该节点重建路径', onOk: () => runTokenOp(r.id, 'replay') }); },
+            key: 'replay',
+            label: '重放',
+            danger: true,
+            hidden: !hasPermission('workflow:instance:intervene') || diagnostics.instance.status !== 'running',
+            onClick: () => {
+              confirmDanger({
+                title: '从该 Token 节点重放？',
+                content: '将清场全部活动 Token 并在该节点重建路径',
+                onOk: () => runTokenOp(r.id, 'replay'),
+              });
+            },
           },
         ],
       }),
@@ -401,7 +588,9 @@ export default function WorkflowMonitorPage() {
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '2px 16px', margin: '2px 0 6px' }}>
           {items.map((it) => (
             <span key={it.label} style={{ fontSize: 12 }}>
-              <Typography.Text type="tertiary" size="small">{it.label}：</Typography.Text>
+              <Typography.Text type="tertiary" size="small">
+                {it.label}：
+              </Typography.Text>
               <Typography.Text size="small">{it.value}</Typography.Text>
             </span>
           ))}
@@ -412,22 +601,28 @@ export default function WorkflowMonitorPage() {
     const renderNodeTaskRow = (task: WorkflowTask) => {
       const display = nodeStatusDisplay(task.status, task.nodeType === 'ccNode');
       return (
-      <div key={task.id} style={{ display: 'flex', flexDirection: 'column', gap: 2, padding: '4px 0' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-          <Typography.Text type="tertiary" size="small" style={{ width: 40 }}>#{task.id}</Typography.Text>
-          <Tag size="small" color={display.color}>{display.label}</Tag>
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minWidth: 110 }}>
-            <UserAvatar name={task.assigneeName || '未指定'} avatar={task.assigneeAvatar} size={20} />
-            <Typography.Text size="small">{task.assigneeName || '未指定'}</Typography.Text>
-          </span>
-          <Typography.Text type="tertiary" size="small" style={{ marginLeft: 'auto' }}>{task.actionAt || task.createdAt}</Typography.Text>
+        <div key={task.id} style={{ display: 'flex', flexDirection: 'column', gap: 2, padding: '4px 0' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+            <Typography.Text type="tertiary" size="small" style={{ width: 40 }}>
+              #{task.id}
+            </Typography.Text>
+            <Tag size="small" color={display.color}>
+              {display.label}
+            </Tag>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minWidth: 110 }}>
+              <UserAvatar name={task.assigneeName || '未指定'} avatar={task.assigneeAvatar} size={20} />
+              <Typography.Text size="small">{task.assigneeName || '未指定'}</Typography.Text>
+            </span>
+            <Typography.Text type="tertiary" size="small" style={{ marginLeft: 'auto' }}>
+              {task.actionAt || task.createdAt}
+            </Typography.Text>
+          </div>
+          {task.comment && (
+            <Typography.Text size="small" ellipsis={{ showTooltip: true }}>
+              “{task.comment}”
+            </Typography.Text>
+          )}
         </div>
-        {task.comment && (
-          <Typography.Text size="small" ellipsis={{ showTooltip: true }}>
-            “{task.comment}”
-          </Typography.Text>
-        )}
-      </div>
       );
     };
 
@@ -448,12 +643,24 @@ export default function WorkflowMonitorPage() {
               <Timeline.Item key={node.key} type={NODE_STATE_TIMELINE_TYPE[node.state]}>
                 <div style={{ paddingBottom: 6 }}>
                   <Space spacing={8} wrap align="center" style={{ marginBottom: 2 }}>
-                    <Tag size="small" color="grey" type="light">{typeLabel}</Tag>
+                    <Tag size="small" color="grey" type="light">
+                      {typeLabel}
+                    </Tag>
                     <Typography.Text strong>{node.name}</Typography.Text>
-                    <Typography.Text type="tertiary" size="small">{node.key}</Typography.Text>
-                    {node.isCurrent && <Tag size="small" color="light-blue">当前</Tag>}
-                    <Tag size="small" color={stateMeta.color}>{stateMeta.text}</Tag>
-                    <Typography.Text type="tertiary" size="small">{node.tasks.length} 个任务</Typography.Text>
+                    <Typography.Text type="tertiary" size="small">
+                      {node.key}
+                    </Typography.Text>
+                    {node.isCurrent && (
+                      <Tag size="small" color="light-blue">
+                        当前
+                      </Tag>
+                    )}
+                    <Tag size="small" color={stateMeta.color}>
+                      {stateMeta.text}
+                    </Tag>
+                    <Typography.Text type="tertiary" size="small">
+                      {node.tasks.length} 个任务
+                    </Typography.Text>
                   </Space>
                   {renderNodeConfigSummary(node)}
                   {node.tasks.length > 0 ? (
@@ -461,7 +668,9 @@ export default function WorkflowMonitorPage() {
                       {node.tasks.map(renderNodeTaskRow)}
                     </div>
                   ) : (
-                    <Typography.Text type="tertiary" size="small">该节点暂未生成运行时任务</Typography.Text>
+                    <Typography.Text type="tertiary" size="small">
+                      该节点暂未生成运行时任务
+                    </Typography.Text>
                   )}
                 </div>
               </Timeline.Item>
@@ -473,10 +682,7 @@ export default function WorkflowMonitorPage() {
 
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-        <WorkflowDiagnosticsSummary
-          diagnostics={diagnostics}
-          nodes={diagNodes}
-        />
+        <WorkflowDiagnosticsSummary diagnostics={diagnostics} nodes={diagNodes} />
 
         <Tabs collapsible="auto" type="line" activeKey={diagnosticsTab} onChange={setDiagnosticsTab}>
           <TabPane tab="引擎轨迹" itemKey="trace">
@@ -491,22 +697,61 @@ export default function WorkflowMonitorPage() {
             {renderNodes()}
           </TabPane>
           <TabPane tab={`任务 ${diagnostics.tasks.length}`} itemKey="tasks">
-            <ConfigurableTable bordered columns={taskColumns} dataSource={diagnostics.tasks} rowKey="id" pagination={false} />
+            <ConfigurableTable
+              bordered
+              columns={taskColumns}
+              dataSource={diagnostics.tasks}
+              rowKey="id"
+              pagination={false}
+            />
           </TabPane>
           <TabPane tab={`触发器 ${diagnostics.triggerExecutions.length}`} itemKey="triggers">
-            <ConfigurableTable bordered columns={triggerColumns} dataSource={diagnostics.triggerExecutions} rowKey="id" pagination={false} />
+            <ConfigurableTable
+              bordered
+              columns={triggerColumns}
+              dataSource={diagnostics.triggerExecutions}
+              rowKey="id"
+              pagination={false}
+            />
           </TabPane>
           <TabPane tab={`事件派发 ${diagnostics.outboxEvents.length}`} itemKey="outbox">
-            <ConfigurableTable bordered columns={outboxColumns} dataSource={diagnostics.outboxEvents} rowKey="id" pagination={false} />
+            <ConfigurableTable
+              bordered
+              columns={outboxColumns}
+              dataSource={diagnostics.outboxEvents}
+              rowKey="id"
+              pagination={false}
+            />
           </TabPane>
           <TabPane tab={`执行 Token ${diagnostics.tokens.length}`} itemKey="tokens">
-            <div style={{ marginBottom: 10, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+            <div
+              style={{
+                marginBottom: 10,
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                gap: 8,
+              }}
+            >
               <Typography.Text type="tertiary" size="small">
-                显式执行 Token = 活动执行路径的权威单元：fork 沿分支栈分裂、join 凑齐后汇聚消费；已消费/终止 token 保留为执行树血缘。卡死可「跳过」、断点可「重放」。
+                显式执行 Token = 活动执行路径的权威单元：fork 沿分支栈分裂、join 凑齐后汇聚消费；已消费/终止 token
+                保留为执行树血缘。卡死可「跳过」、断点可「重放」。
               </Typography.Text>
-              <Button size="small" icon={<Download size={14} />} onClick={() => exportDiagnosticBundle(diagnostics.instance.id)}>导出诊断包</Button>
+              <Button
+                size="small"
+                icon={<Download size={14} />}
+                onClick={() => exportDiagnosticBundle(diagnostics.instance.id)}
+              >
+                导出诊断包
+              </Button>
             </div>
-            <ConfigurableTable bordered columns={tokenColumns} dataSource={diagnostics.tokens} rowKey="id" pagination={false} />
+            <ConfigurableTable
+              bordered
+              columns={tokenColumns}
+              dataSource={diagnostics.tokens}
+              rowKey="id"
+              pagination={false}
+            />
           </TabPane>
           <TabPane tab="流程图" itemKey="graph">
             <div style={{ marginBottom: 10 }}>
@@ -514,7 +759,12 @@ export default function WorkflowMonitorPage() {
                 基于发起时的流程定义快照，叠加运行时任务状态（驳回回退轨迹会高亮提示）。
               </Typography.Text>
             </div>
-            <WorkflowGraphView flowData={flowData} tasks={diagnostics.tasks} instanceStatus={inst.status} formFields={resolveWorkflowFormFields(inst, null)} />
+            <WorkflowGraphView
+              flowData={flowData}
+              tasks={diagnostics.tasks}
+              instanceStatus={inst.status}
+              formFields={resolveWorkflowFormFields(inst, null)}
+            />
           </TabPane>
           <TabPane tab="表单数据" itemKey="formData">
             <DiagnosticsJsonBlock value={diagnostics.snapshot.formData} />
@@ -552,13 +802,27 @@ export default function WorkflowMonitorPage() {
       title: '分类',
       dataIndex: 'categoryName',
       width: 200,
-      render: (v: string | null) => v
-        ? (
+      render: (v: string | null) =>
+        v ? (
           <Tooltip content={v}>
-            <Tag size="small" color="blue" style={{ maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', display: 'inline-block', verticalAlign: 'middle' }}>{v}</Tag>
+            <Tag
+              size="small"
+              color="blue"
+              style={{
+                maxWidth: '100%',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+                display: 'inline-block',
+                verticalAlign: 'middle',
+              }}
+            >
+              {v}
+            </Tag>
           </Tooltip>
-        )
-        : <span style={{ color: 'var(--semi-color-text-2)' }}>—</span>,
+        ) : (
+          <span style={{ color: 'var(--semi-color-text-2)' }}>—</span>
+        ),
     },
     overflowTagColumn<WorkflowInstanceListItem>({
       title: '当前节点',
@@ -566,9 +830,12 @@ export default function WorkflowMonitorPage() {
       width: 180,
       contentWidth: 148,
       getItems: (v, record) => {
-        const names = (record.currentNodeNames && record.currentNodeNames.length > 0)
-          ? record.currentNodeNames
-          : (typeof v === 'string' && v ? [v] : []);
+        const names =
+          record.currentNodeNames && record.currentNodeNames.length > 0
+            ? record.currentNodeNames
+            : typeof v === 'string' && v
+              ? [v]
+              : [];
         return names.map((name) => ({ key: name, label: name }));
       },
       tagColor: 'cyan',
@@ -580,11 +847,22 @@ export default function WorkflowMonitorPage() {
       dataIndex: 'initiatorName',
       width: 200,
       render: (v: string | null, record: WorkflowInstanceListItem) => (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, maxWidth: '100%', overflow: 'hidden', whiteSpace: 'nowrap' }}>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 6,
+            maxWidth: '100%',
+            overflow: 'hidden',
+            whiteSpace: 'nowrap',
+          }}
+        >
           <span style={{ flexShrink: 0, display: 'inline-flex' }}>
             <UserAvatar name={v ?? '?'} avatar={record.initiatorAvatar} semiSize="extra-extra-small" size={20} />
           </span>
-          <Typography.Text ellipsis={{ showTooltip: true }} style={{ minWidth: 0, flex: 1 }}>{v ?? EMPTY_PLACEHOLDER}</Typography.Text>
+          <Typography.Text ellipsis={{ showTooltip: true }} style={{ minWidth: 0, flex: 1 }}>
+            {v ?? EMPTY_PLACEHOLDER}
+          </Typography.Text>
         </div>
       ),
     },
@@ -600,7 +878,11 @@ export default function WorkflowMonitorPage() {
         if (record.status === 'draft') return <span style={{ color: 'var(--semi-color-text-2)' }}>—</span>;
         if (!record.submittedAt) return EMPTY_PLACEHOLDER;
         const end = RUNNING_STATUSES.has(record.status) ? dayjs().format('YYYY-MM-DD HH:mm:ss') : record.completedAt;
-        return <span style={{ color: 'var(--semi-color-text-1)', whiteSpace: 'nowrap' }}>{end ? formatSecondsBetween(record.submittedAt, end) : EMPTY_PLACEHOLDER}</span>;
+        return (
+          <span style={{ color: 'var(--semi-color-text-1)', whiteSpace: 'nowrap' }}>
+            {end ? formatSecondsBetween(record.submittedAt, end) : EMPTY_PLACEHOLDER}
+          </span>
+        );
       },
     },
     workflowInstanceStatusColumn<WorkflowInstanceListItem>(),
@@ -608,7 +890,8 @@ export default function WorkflowMonitorPage() {
       width: 180,
       desktopInlineKeys: ['detail', 'diagnostics'],
       actions: (record) => {
-        const canCancel = hasPermission('workflow:instance:cancel') && (record.status === 'running' || record.status === 'suspended');
+        const canCancel =
+          hasPermission('workflow:instance:cancel') && (record.status === 'running' || record.status === 'suspended');
         const canDelete = hasPermission('workflow:instance:delete') && !RUNNING_STATUSES.has(record.status);
         const canJump = canAdmin && record.status === 'running';
         const canOperate = hasPermission('workflow:engine:operate');
@@ -621,8 +904,18 @@ export default function WorkflowMonitorPage() {
             hidden: !canJump,
             onClick: () => void openJump(record),
           },
-          { key: 'reassign', label: '改派处理人', hidden: !hasPermission('workflow:instance:cancel') || !['running', 'suspended'].includes(record.status), onClick: () => void openReassign(record) },
-          { key: 'migrate', label: '迁移版本', hidden: !hasPermission('workflow:engine:operate') || record.status !== 'running', onClick: () => void handleMigrate(record) },
+          {
+            key: 'reassign',
+            label: '改派处理人',
+            hidden: !hasPermission('workflow:instance:cancel') || !['running', 'suspended'].includes(record.status),
+            onClick: () => void openReassign(record),
+          },
+          {
+            key: 'migrate',
+            label: '迁移版本',
+            hidden: !hasPermission('workflow:engine:operate') || record.status !== 'running',
+            onClick: () => void handleMigrate(record),
+          },
           {
             key: 'suspend',
             label: '挂起',
@@ -655,145 +948,254 @@ export default function WorkflowMonitorPage() {
     }),
   ];
 
-
   return (
     <div className="page-container page-tabs-page">
-      <Suspense fallback={tabFallback}><Tabs lazyRender keepDOM={false} collapsible="auto" type="line" activeKey={activeTab} onChange={(k) => setActiveTab(k as typeof activeTab)}>
-        <TabPane tab="实例监控" itemKey="list">
-      <Typography.Text type="tertiary">统计范围：当前筛选（状态除外）</Typography.Text>
-      {listQuery.isLoading ? (
-        <StatGridSkeleton count={9} minItemWidth={120} style={{ marginBottom: 16 }} />
-      ) : (
-        <StatGrid minItemWidth={120} style={{ marginBottom: 16 }}>
-          <StatCard title="全部" value={stats.total} accent="var(--semi-color-text-0)" onClick={() => handleStatCardClick(undefined)} active={!draftParams.status} />
-          <StatCard title="草稿" value={stats.draft ?? 0} onClick={() => handleStatCardClick('draft')} active={draftParams.status === 'draft'} />
-          <StatCard title="审批中" value={stats.running} accent="var(--semi-color-primary)" onClick={() => handleStatCardClick('running')} active={draftParams.status === 'running'} />
-          <StatCard title="已挂起" value={stats.suspended ?? 0} accent="var(--semi-color-warning)" onClick={() => handleStatCardClick('suspended')} active={draftParams.status === 'suspended'} />
-          <StatCard title="已退回" value={stats.returned ?? 0} accent="var(--semi-color-warning)" onClick={() => handleStatCardClick('returned')} active={draftParams.status === 'returned'} />
-          <StatCard title="已通过" value={stats.approved} accent="#0dc87c" onClick={() => handleStatCardClick('approved')} active={draftParams.status === 'approved'} />
-          <StatCard title="已驳回" value={stats.rejected} accent="#ff4d4f" onClick={() => handleStatCardClick('rejected')} active={draftParams.status === 'rejected'} />
-          <StatCard title="已撤回" value={stats.withdrawn ?? 0} accent="var(--semi-color-warning)" onClick={() => handleStatCardClick('withdrawn')} active={draftParams.status === 'withdrawn'} />
-          <StatCard title="已取消" value={stats.cancelled ?? 0} accent="#8b5cf6" onClick={() => handleStatCardClick('cancelled')} active={draftParams.status === 'cancelled'} />
-        </StatGrid>
-      )}
+      <Suspense fallback={tabFallback}>
+        <Tabs
+          lazyRender
+          keepDOM={false}
+          collapsible="auto"
+          type="line"
+          activeKey={activeTab}
+          onChange={(k) => setActiveTab(k as typeof activeTab)}
+        >
+          <TabPane tab="实例监控" itemKey="list">
+            <Typography.Text type="tertiary">统计范围：当前筛选（状态除外）</Typography.Text>
+            {listQuery.isLoading ? (
+              <StatGridSkeleton count={9} minItemWidth={120} style={{ marginBottom: 16 }} />
+            ) : (
+              <StatGrid minItemWidth={120} style={{ marginBottom: 16 }}>
+                <StatCard
+                  title="全部"
+                  value={stats.total}
+                  accent="var(--semi-color-text-0)"
+                  onClick={() => handleStatCardClick(undefined)}
+                  active={!draftParams.status}
+                />
+                <StatCard
+                  title="草稿"
+                  value={stats.draft ?? 0}
+                  onClick={() => handleStatCardClick('draft')}
+                  active={draftParams.status === 'draft'}
+                />
+                <StatCard
+                  title="审批中"
+                  value={stats.running}
+                  accent="var(--semi-color-primary)"
+                  onClick={() => handleStatCardClick('running')}
+                  active={draftParams.status === 'running'}
+                />
+                <StatCard
+                  title="已挂起"
+                  value={stats.suspended ?? 0}
+                  accent="var(--semi-color-warning)"
+                  onClick={() => handleStatCardClick('suspended')}
+                  active={draftParams.status === 'suspended'}
+                />
+                <StatCard
+                  title="已退回"
+                  value={stats.returned ?? 0}
+                  accent="var(--semi-color-warning)"
+                  onClick={() => handleStatCardClick('returned')}
+                  active={draftParams.status === 'returned'}
+                />
+                <StatCard
+                  title="已通过"
+                  value={stats.approved}
+                  accent="#0dc87c"
+                  onClick={() => handleStatCardClick('approved')}
+                  active={draftParams.status === 'approved'}
+                />
+                <StatCard
+                  title="已驳回"
+                  value={stats.rejected}
+                  accent="#ff4d4f"
+                  onClick={() => handleStatCardClick('rejected')}
+                  active={draftParams.status === 'rejected'}
+                />
+                <StatCard
+                  title="已撤回"
+                  value={stats.withdrawn ?? 0}
+                  accent="var(--semi-color-warning)"
+                  onClick={() => handleStatCardClick('withdrawn')}
+                  active={draftParams.status === 'withdrawn'}
+                />
+                <StatCard
+                  title="已取消"
+                  value={stats.cancelled ?? 0}
+                  accent="#8b5cf6"
+                  onClick={() => handleStatCardClick('cancelled')}
+                  active={draftParams.status === 'cancelled'}
+                />
+              </StatGrid>
+            )}
 
-      {/* 搜索栏 */}
-      <SavedViewsBar
-        pageKey="workflow-monitor"
-        currentFilters={draftParams as unknown as Record<string, unknown>}
-        onApply={(filters) => {
-          const next = { ...defaultSearchParams, ...(filters as Partial<SearchParams>) };
-          applySearch(next);
-        }}
-      />
-      <ListSearchToolbar
-        keyword={<KeywordInput placeholder="搜索申请标题 / 流程名称" {...bindKeyword('keyword')} width={240} />}
-        filters={(
-          <>
-            {canReadDefinitions && <FilterSelect
-              placeholder="全部所有分类"
-              items={categories.map((c: WorkflowCategory) => ({ label: c.name, value: c.id }))}
-              {...bind('categoryId')}
-              width={140}
-            />}
-            {canReadDefinitions && <FilterSelect
-              placeholder="全部所有流程"
-              items={definitions.map((d) => ({ label: d.name, value: d.id }))}
-              {...bind('definitionId')}
-              width={160}
-              filter
-            />}
-            <Input
-              placeholder="申请人"
-              showClear
-              {...bind('initiator')}
-              onEnterPress={handleSearch}
-              style={{ width: 120 }}
+            {/* 搜索栏 */}
+            <SavedViewsBar
+              pageKey="workflow-monitor"
+              currentFilters={draftParams as unknown as Record<string, unknown>}
+              onApply={(filters) => {
+                const next = { ...defaultSearchParams, ...(filters as Partial<SearchParams>) };
+                applySearch(next);
+              }}
             />
-            <FilterSelect
-              placeholder="全部所有状态"
-              items={['draft', 'running', 'suspended', 'returned', 'approved', 'rejected', 'withdrawn', 'cancelled'].map((s) => ({ value: s, label: INSTANCE_STATUS_MAP[s].text }))}
-              {...bind('status')}
-              width={140}
+            <ListSearchToolbar
+              keyword={<KeywordInput placeholder="搜索申请标题 / 流程名称" {...bindKeyword('keyword')} width={240} />}
+              filters={
+                <>
+                  {canReadDefinitions && (
+                    <FilterSelect
+                      placeholder="全部所有分类"
+                      items={categories.map((c: WorkflowCategory) => ({ label: c.name, value: c.id }))}
+                      {...bind('categoryId')}
+                      width={140}
+                    />
+                  )}
+                  {canReadDefinitions && (
+                    <FilterSelect
+                      placeholder="全部所有流程"
+                      items={definitions.map((d) => ({ label: d.name, value: d.id }))}
+                      {...bind('definitionId')}
+                      width={160}
+                      filter
+                    />
+                  )}
+                  <Input
+                    placeholder="申请人"
+                    showClear
+                    {...bind('initiator')}
+                    onEnterPress={handleSearch}
+                    style={{ width: 120 }}
+                  />
+                  <FilterSelect
+                    placeholder="全部所有状态"
+                    items={[
+                      'draft',
+                      'running',
+                      'suspended',
+                      'returned',
+                      'approved',
+                      'rejected',
+                      'withdrawn',
+                      'cancelled',
+                    ].map((s) => ({ value: s, label: INSTANCE_STATUS_MAP[s].text }))}
+                    {...bind('status')}
+                    width={140}
+                  />
+                  <FilterSelect
+                    placeholder="全部所有优先级"
+                    items={WORKFLOW_PRIORITY_OPTIONS}
+                    {...bind('priority')}
+                    width={140}
+                  />
+                </>
+              }
+              onSearch={handleSearch}
+              onReset={handleReset}
+              actions={
+                <>
+                  <ExportButton entity="workflow.instances" query={filterQuery} formats={['xlsx']} />
+                  {selectedPrintableIds.length > 0 ? (
+                    <ExportButton
+                      entity="workflow.approval-sheets"
+                      formats={['pdf']}
+                      label={`导出审批单 PDF（${selectedPrintableIds.length}）`}
+                      executionMode="auto"
+                      permission="workflow:instance:print"
+                      query={{ instanceIds: selectedPrintableIds }}
+                    />
+                  ) : null}
+                  {hasPermission('workflow:task:handover') ? (
+                    <Button type="primary" icon={<UserRoundCog size={14} />} onClick={() => setHandoverVisible(true)}>
+                      离职交接
+                    </Button>
+                  ) : null}
+                </>
+              }
+              filterTitle="实例监控筛选"
             />
-            <FilterSelect
-              placeholder="全部所有优先级"
-              items={WORKFLOW_PRIORITY_OPTIONS}
-              {...bind('priority')}
-              width={140}
+
+            <ConfigurableTable<WorkflowInstanceListItem>
+              columns={columns}
+              onChange={(change) => changeSort(change, () => setPage(1))}
+              {...listTableProps(listQuery, {
+                pagination: buildPagination,
+                rowSelection: hasPermission('workflow:instance:print') ? rowSelection : undefined,
+              })}
             />
-          </>
-        )}
-        onSearch={handleSearch}
-        onReset={handleReset}
-        actions={(
-          <>
-            <ExportButton entity="workflow.instances" query={filterQuery} formats={['xlsx']} />
-            {selectedPrintableIds.length > 0 ? (
-              <ExportButton
-                entity="workflow.approval-sheets"
-                formats={['pdf']}
-                label={`导出审批单 PDF（${selectedPrintableIds.length}）`}
-                executionMode="auto"
-                permission="workflow:instance:print"
-                query={{ instanceIds: selectedPrintableIds }}
+          </TabPane>
+          <TabPane tab="任务监控" itemKey="tasks">
+            {activeTab === 'tasks' && (
+              <WorkflowTasksMonitorView
+                onOpenInstance={(id) => {
+                  setDetailVisible(true);
+                  loadDetail(id);
+                }}
               />
-            ) : null}
-            {hasPermission('workflow:task:handover') ? (
-              <Button type="primary" icon={<UserRoundCog size={14} />} onClick={() => setHandoverVisible(true)}>离职交接</Button>
-            ) : null}
-          </>
-        )}
-        filterTitle="实例监控筛选"
-      />
-
-      <ConfigurableTable<WorkflowInstanceListItem>
-        columns={columns}
-        onChange={(change) => changeSort(change, () => setPage(1))}
-        {...listTableProps(listQuery, {
-          pagination: buildPagination,
-          rowSelection: hasPermission('workflow:instance:print') ? rowSelection : undefined,
-        })}
-      />
-        </TabPane>
-        <TabPane tab="任务监控" itemKey="tasks">
-          {activeTab === 'tasks' && <WorkflowTasksMonitorView onOpenInstance={(id) => { setDetailVisible(true); loadDetail(id); }} />}
-        </TabPane>
-        <TabPane tab="数据分析" itemKey="analytics">
-          {activeTab === 'analytics' && <Suspense fallback={tabFallback}><WorkflowAnalyticsView definitions={definitions} /></Suspense>}
-        </TabPane>
-        <TabPane tab="引擎诊断" itemKey="engine">
-          {activeTab === 'engine' && <Suspense fallback={tabFallback}><WorkflowEngineDiagnosticsView onOpenInstanceDiagnostics={openDiagnosticsById} /></Suspense>}
-        </TabPane>
-        <TabPane tab="作业账本" itemKey="jobs">
-          {activeTab === 'jobs' && <Suspense fallback={tabFallback}><WorkflowJobsView initialStatus={initialJobStatus} /></Suspense>}
-        </TabPane>
-        <TabPane tab="补偿工单" itemKey="compensations">
-          {activeTab === 'compensations' && <Suspense fallback={tabFallback}><WorkflowCompensationsView /></Suspense>}
-        </TabPane>
-      </Tabs></Suspense>
+            )}
+          </TabPane>
+          <TabPane tab="数据分析" itemKey="analytics">
+            {activeTab === 'analytics' && (
+              <Suspense fallback={tabFallback}>
+                <WorkflowAnalyticsView definitions={definitions} />
+              </Suspense>
+            )}
+          </TabPane>
+          <TabPane tab="引擎诊断" itemKey="engine">
+            {activeTab === 'engine' && (
+              <Suspense fallback={tabFallback}>
+                <WorkflowEngineDiagnosticsView onOpenInstanceDiagnostics={openDiagnosticsById} />
+              </Suspense>
+            )}
+          </TabPane>
+          <TabPane tab="作业账本" itemKey="jobs">
+            {activeTab === 'jobs' && (
+              <Suspense fallback={tabFallback}>
+                <WorkflowJobsView initialStatus={initialJobStatus} />
+              </Suspense>
+            )}
+          </TabPane>
+          <TabPane tab="补偿工单" itemKey="compensations">
+            {activeTab === 'compensations' && (
+              <Suspense fallback={tabFallback}>
+                <WorkflowCompensationsView />
+              </Suspense>
+            )}
+          </TabPane>
+        </Tabs>
+      </Suspense>
 
       {/* 详情弹窗 */}
       <SideSheet
         title="流程详情"
         visible={detailVisible}
-        onCancel={() => { setDetailVisible(false); setDetailId(undefined); }}
+        onCancel={() => {
+          setDetailVisible(false);
+          setDetailId(undefined);
+        }}
         width={1080}
         bodyStyle={{ padding: 0, height: '100%', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}
       >
         <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
           {/* 占位符只在首次加载时出现，后台 refetch 不能卸载面板（否则 Tabs 页签与面板内状态会重置） */}
           {detailLoading && !detail ? (
-            <div style={{ textAlign: 'center', padding: 40 }}><Spin /></div>
+            <div style={{ textAlign: 'center', padding: 40 }}>
+              <Spin />
+            </div>
           ) : (
-            <WorkflowInstanceDetailPanel instance={detail} definition={detailDef} loading={detailLoading} onOpenInstance={loadDetail} />
+            <WorkflowInstanceDetailPanel
+              instance={detail}
+              definition={detailDef}
+              loading={detailLoading}
+              onOpenInstance={loadDetail}
+            />
           )}
         </div>
       </SideSheet>
 
       <SideSheet
         aria-label="运行时诊断"
-        title={(
+        title={
           <div className="workflow-diagnostics-summary__drawer-title">
             <span>运行时诊断</span>
             {diagnostics && !diagnosticsQuery.isError && (
@@ -804,16 +1206,28 @@ export default function WorkflowMonitorPage() {
               </Tooltip>
             )}
           </div>
-        )}
+        }
         headerStyle={{ gap: 8 }}
         visible={diagnosticsVisible}
-        onCancel={() => { setDiagnosticsVisible(false); setDiagnosticsId(undefined); setDefSnapshotVisible(false); }}
+        onCancel={() => {
+          setDiagnosticsVisible(false);
+          setDiagnosticsId(undefined);
+          setDefSnapshotVisible(false);
+        }}
         width={980}
         bodyStyle={{ padding: 16 }}
       >
-        {diagnosticsQuery.isError ? <div role="alert">诊断读取失败。<Button onClick={() => void diagnosticsQuery.refetch()}>重试</Button></div> : diagnosticsLoading ? (
-          <div style={{ textAlign: 'center', padding: 40 }}><Spin /></div>
-        ) : renderDiagnostics()}
+        {diagnosticsQuery.isError ? (
+          <div role="alert">
+            诊断读取失败。<Button onClick={() => void diagnosticsQuery.refetch()}>重试</Button>
+          </div>
+        ) : diagnosticsLoading ? (
+          <div style={{ textAlign: 'center', padding: 40 }}>
+            <Spin />
+          </div>
+        ) : (
+          renderDiagnostics()
+        )}
       </SideSheet>
 
       <SideSheet
@@ -825,8 +1239,19 @@ export default function WorkflowMonitorPage() {
         bodyStyle={{ padding: 0, height: '100%' }}
       >
         {defSnapshotVisible && (
-          <Suspense fallback={<div style={{ textAlign: 'center', padding: 40 }}><Spin /></div>}>
-            <WorkflowDesignerPage embedded readOnly drawerZIndex={1100} presetDefinition={diagnostics?.instance.definitionSnapshot ?? null} />
+          <Suspense
+            fallback={
+              <div style={{ textAlign: 'center', padding: 40 }}>
+                <Spin />
+              </div>
+            }
+          >
+            <WorkflowDesignerPage
+              embedded
+              readOnly
+              drawerZIndex={1100}
+              presetDefinition={diagnostics?.instance.definitionSnapshot ?? null}
+            />
           </Suspense>
         )}
       </SideSheet>
@@ -846,20 +1271,50 @@ export default function WorkflowMonitorPage() {
           将终止「{jumpRecord?.title}」当前所有待办任务，直接推进到所选审批节点。此操作不可恢复。
         </Typography.Text>
         {jumpActiveTasks.length > 0 && (
-          <div style={{ marginBottom: 12, padding: '8px 10px', background: 'var(--semi-color-fill-0)', borderRadius: 'var(--semi-border-radius-medium)' }}>
+          <div
+            style={{
+              marginBottom: 12,
+              padding: '8px 10px',
+              background: 'var(--semi-color-fill-0)',
+              borderRadius: 'var(--semi-border-radius-medium)',
+            }}
+          >
             <Typography.Text size="small" strong style={{ display: 'block', marginBottom: 4 }}>
               将终止 {jumpActiveTasks.length} 个活动任务：
             </Typography.Text>
             {jumpActiveTasks.map((t) => (
               <Typography.Text key={t.id} size="small" type="tertiary" style={{ display: 'block' }}>
-                #{t.id} {t.nodeName || t.nodeKey} · {t.assigneeName ?? '未指定'}（{t.status === 'pending' ? '待处理' : '等待中'}）
+                #{t.id} {t.nodeName || t.nodeKey} · {t.assigneeName ?? '未指定'}（
+                {t.status === 'pending' ? '待处理' : '等待中'}）
               </Typography.Text>
             ))}
           </div>
         )}
-        <Form getFormApi={(api) => { jumpFormApi.current = api; }} labelPosition="left" labelWidth={90}>
-          <Form.Select field="targetNodeKey" label="目标节点" placeholder="请选择要跳转到的审批节点" optionList={jumpNodes} rules={[{ required: true, message: '请选择目标节点' }]} style={{ width: '100%' }} />
-          <Form.TextArea field="comment" label="跳转原因" placeholder="必填，记录到审计与任务备注" rows={2} rules={[{ required: true, message: '请填写跳转原因' }, { validator: (_, v: string) => (v ?? '').trim().length >= 2, message: '原因至少 2 个字符' }]} />
+        <Form
+          getFormApi={(api) => {
+            jumpFormApi.current = api;
+          }}
+          labelPosition="left"
+          labelWidth={90}
+        >
+          <Form.Select
+            field="targetNodeKey"
+            label="目标节点"
+            placeholder="请选择要跳转到的审批节点"
+            optionList={jumpNodes}
+            rules={[{ required: true, message: '请选择目标节点' }]}
+            style={{ width: '100%' }}
+          />
+          <Form.TextArea
+            field="comment"
+            label="跳转原因"
+            placeholder="必填，记录到审计与任务备注"
+            rows={2}
+            rules={[
+              { required: true, message: '请填写跳转原因' },
+              { validator: (_, v: string) => (v ?? '').trim().length >= 2, message: '原因至少 2 个字符' },
+            ]}
+          />
         </Form>
       </AppModal>
 
@@ -874,9 +1329,30 @@ export default function WorkflowMonitorPage() {
         closeOnEsc
         width={460}
       >
-        <Form getFormApi={(api) => { reassignFormApi.current = api; }} labelPosition="left" labelWidth={90}>
-          <Form.Select field="taskId" label="待办任务" placeholder="请选择要改派的待办" optionList={reassignTasks} rules={[{ required: true, message: '请选择待办任务' }]} style={{ width: '100%' }} />
-          <Form.Select field="targetUserId" label="新处理人" placeholder="请选择新的处理人" filter optionList={userOptions} rules={[{ required: true, message: '请选择新处理人' }]} style={{ width: '100%' }} />
+        <Form
+          getFormApi={(api) => {
+            reassignFormApi.current = api;
+          }}
+          labelPosition="left"
+          labelWidth={90}
+        >
+          <Form.Select
+            field="taskId"
+            label="待办任务"
+            placeholder="请选择要改派的待办"
+            optionList={reassignTasks}
+            rules={[{ required: true, message: '请选择待办任务' }]}
+            style={{ width: '100%' }}
+          />
+          <Form.Select
+            field="targetUserId"
+            label="新处理人"
+            placeholder="请选择新的处理人"
+            filter
+            optionList={userOptions}
+            rules={[{ required: true, message: '请选择新处理人' }]}
+            style={{ width: '100%' }}
+          />
           <Form.TextArea field="comment" label="说明" placeholder="可选" rows={2} />
         </Form>
       </AppModal>

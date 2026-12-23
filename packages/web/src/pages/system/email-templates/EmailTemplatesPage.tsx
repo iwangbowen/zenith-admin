@@ -50,7 +50,8 @@ export default function EmailTemplatesPage() {
   const toggleStatusMutation = useSaveEmailTemplate();
   const deleteMutation = useDeleteEmailTemplate();
   const status = useStatusToggle<EmailTemplate>({
-    toggle: (record, enabled) => toggleStatusMutation.mutateAsync({ id: record.id, values: { status: enabled ? 'enabled' : 'disabled' } }),
+    toggle: (record, enabled) =>
+      toggleStatusMutation.mutateAsync({ id: record.id, values: { status: enabled ? 'enabled' : 'disabled' } }),
     confirmDisable: (record) => ({ danger: true, title: `确认禁用模板「${record.name}」？`, okText: '确认禁用' }),
     disabled: !can('system:email-template:update'),
     messages: { disabled: '已禁用' },
@@ -94,18 +95,32 @@ export default function EmailTemplatesPage() {
         <TemplateNameCodeRow isEdit={modal.isEdit} codePlaceholder="如：welcome_email" />
         <Row gutter={16}>
           <Col span={12}>
-            <Form.Input field="subject" label="邮件主题" placeholder="请输入邮件主题"
-              rules={[{ required: true, message: '请输入邮件主题' }]} />
+            <Form.Input
+              field="subject"
+              label="邮件主题"
+              placeholder="请输入邮件主题"
+              rules={[{ required: true, message: '请输入邮件主题' }]}
+            />
           </Col>
           <Col span={12}>
-            <Form.Select field="status" label="状态" style={{ width: '100%' }} placeholder="请选择状态"
-              optionList={statusOptions} />
+            <Form.Select
+              field="status"
+              label="状态"
+              style={{ width: '100%' }}
+              placeholder="请选择状态"
+              optionList={statusOptions}
+            />
           </Col>
         </Row>
         <Row gutter={16}>
           <Col span={24}>
-            <Form.TextArea field="content" label="邮件内容" rows={6} placeholder="请输入邮件内容"
-              rules={[{ required: true, message: '请输入邮件内容' }]} />
+            <Form.TextArea
+              field="content"
+              label="邮件内容"
+              rows={6}
+              placeholder="请输入邮件内容"
+              rules={[{ required: true, message: '请输入邮件内容' }]}
+            />
           </Col>
         </Row>
         <TemplateVariablesRemarkRows />

@@ -20,10 +20,12 @@ export async function takeWorkflowSequence(key: NumberingCounterKey): Promise<bi
     }
     let refill = refills.get(cacheKey);
     if (!refill) {
-      refill = reserveNumberingCounterBlock(db, key, blockSize).then((next) => {
-        if (blocks.size >= cacheLimit) blocks.delete(blocks.keys().next().value!);
-        blocks.set(cacheKey, next);
-      }).finally(() => refills.delete(cacheKey));
+      refill = reserveNumberingCounterBlock(db, key, blockSize)
+        .then((next) => {
+          if (blocks.size >= cacheLimit) blocks.delete(blocks.keys().next().value!);
+          blocks.set(cacheKey, next);
+        })
+        .finally(() => refills.delete(cacheKey));
       refills.set(cacheKey, refill);
     }
     await refill;

@@ -14,11 +14,20 @@ function loadPinyin(): PinyinFn {
   return pinyinLoader;
 }
 
-export function slugifyCmsName(name: string, strategy: 'initials' | 'pinyin' = 'pinyin', fallbackPrefix = 'item'): string {
-  const py = strategy === 'initials'
-    ? loadPinyin()(name, { pattern: 'first', toneType: 'none', type: 'array', nonZh: 'consecutive' }).join('')
-    : loadPinyin()(name, { toneType: 'none', type: 'array', nonZh: 'consecutive' }).join('-');
-  const slug = py.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 100);
+export function slugifyCmsName(
+  name: string,
+  strategy: 'initials' | 'pinyin' = 'pinyin',
+  fallbackPrefix = 'item',
+): string {
+  const py =
+    strategy === 'initials'
+      ? loadPinyin()(name, { pattern: 'first', toneType: 'none', type: 'array', nonZh: 'consecutive' }).join('')
+      : loadPinyin()(name, { toneType: 'none', type: 'array', nonZh: 'consecutive' }).join('-');
+  const slug = py
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 100);
   return slug || `${fallbackPrefix}-${Date.now()}`;
 }
 

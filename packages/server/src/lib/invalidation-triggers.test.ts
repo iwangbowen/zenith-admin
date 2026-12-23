@@ -12,7 +12,11 @@ describe('跨实例缓存失效触发器', () => {
     for (const file of sourceFiles(join(SERVER, 'src'))) {
       for (const m of readFileSync(file, 'utf8').matchAll(/onInvalidate\(\s*'([a-z_]+)'/g)) topics.add(m[1]);
     }
-    const ddl = readdirSync(join(SERVER, 'drizzle')).filter(file => file.endsWith('.sql')).sort().map(file => readFileSync(join(SERVER, 'drizzle', file), 'utf8')).join('\n');
+    const ddl = readdirSync(join(SERVER, 'drizzle'))
+      .filter((file) => file.endsWith('.sql'))
+      .sort()
+      .map((file) => readFileSync(join(SERVER, 'drizzle', file), 'utf8'))
+      .join('\n');
     const triggered = new Set(
       [...ddl.matchAll(/ON "([a-z_]+)"\s+FOR EACH ROW EXECUTE FUNCTION notify_cache_invalidate/g)].map((m) => m[1]),
     );

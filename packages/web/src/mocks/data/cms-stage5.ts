@@ -1,37 +1,41 @@
 import type { CmsDistributionRule, CmsDistributionRun } from '@zenith/shared/cms';
-import { SEED_CMS_DISTRIBUTION_RULES, SEED_CMS_DISTRIBUTION_TASK_ITEMS, SEED_CMS_DISTRIBUTION_TASKS } from '@zenith/shared/seed';
+import {
+  SEED_CMS_DISTRIBUTION_RULES,
+  SEED_CMS_DISTRIBUTION_TASK_ITEMS,
+  SEED_CMS_DISTRIBUTION_TASKS,
+} from '@zenith/shared/seed';
 import type { AsyncTaskItem } from '@zenith/shared/tasks';
 import { nextIdFrom } from '@/mocks/utils/handlers';
 
-export const mockCmsDistributionRules: CmsDistributionRule[] =
-  SEED_CMS_DISTRIBUTION_RULES.map((rule) => structuredClone(rule));
+export const mockCmsDistributionRules: CmsDistributionRule[] = SEED_CMS_DISTRIBUTION_RULES.map((rule) =>
+  structuredClone(rule),
+);
 
-export const mockCmsDistributionRuns: CmsDistributionRun[] =
-  SEED_CMS_DISTRIBUTION_TASKS.map((task) => {
-    const result = task.result;
-    return {
-      ...task,
-      module: 'CMS内容管理',
-      errorMessage: null,
-      cancelRequested: false,
-      retryDelayMs: 5000,
-      nextRunAt: null,
-      createdBy: 1,
-      createdByName: '管理员',
-      tenantId: null,
-      correlationId: null,
-      ruleId: Number(task.payload.ruleId),
-      ruleName: SEED_CMS_DISTRIBUTION_RULES.find((rule) => rule.id === Number(task.payload.ruleId))?.name ?? null,
-      sourceSiteId: Number(task.payload.sourceSiteId),
-      sourceSiteName: 'Zenith 官方网站',
-      targetSiteId: Number(task.payload.targetSiteId),
-      targetSiteName: 'Zenith 技术子站',
-      trigger: task.payload.trigger as CmsDistributionRun['trigger'],
-      succeeded: Number(result.succeeded),
-      skipped: Number(result.skipped),
-      conflicts: Number(result.conflicts),
-    };
-  });
+export const mockCmsDistributionRuns: CmsDistributionRun[] = SEED_CMS_DISTRIBUTION_TASKS.map((task) => {
+  const result = task.result;
+  return {
+    ...task,
+    module: 'CMS内容管理',
+    errorMessage: null,
+    cancelRequested: false,
+    retryDelayMs: 5000,
+    nextRunAt: null,
+    createdBy: 1,
+    createdByName: '管理员',
+    tenantId: null,
+    correlationId: null,
+    ruleId: Number(task.payload.ruleId),
+    ruleName: SEED_CMS_DISTRIBUTION_RULES.find((rule) => rule.id === Number(task.payload.ruleId))?.name ?? null,
+    sourceSiteId: Number(task.payload.sourceSiteId),
+    sourceSiteName: 'Zenith 官方网站',
+    targetSiteId: Number(task.payload.targetSiteId),
+    targetSiteName: 'Zenith 技术子站',
+    trigger: task.payload.trigger as CmsDistributionRun['trigger'],
+    succeeded: Number(result.succeeded),
+    skipped: Number(result.skipped),
+    conflicts: Number(result.conflicts),
+  };
+});
 
 export const mockCmsDistributionItems = new Map<number, AsyncTaskItem[]>([
   [

@@ -39,7 +39,16 @@ import logger from '../../lib/logger';
 import { verifyMemberSmsCode } from './member-sms.service';
 import { publishAnalyticsFactWithin } from '../analytics/analytics-server-events.service';
 import { decide } from '../platform/rules-runtime.service';
-import { memberSchema, type MemberRegisterInput, type MemberLoginInput, type MemberUpdateProfileInput, type MemberChangePasswordInput, type MemberResetPasswordInput, type MemberLoginResult, type MemberLoginResponse } from '@zenith/shared/member';
+import {
+  memberSchema,
+  type MemberRegisterInput,
+  type MemberLoginInput,
+  type MemberUpdateProfileInput,
+  type MemberChangePasswordInput,
+  type MemberResetPasswordInput,
+  type MemberLoginResult,
+  type MemberLoginResponse,
+} from '@zenith/shared/member';
 import { verifyCaptcha } from '../../lib/captcha';
 import { issueLoginCaptchaChallenge } from '../../lib/login-captcha-challenge';
 import { ANALYTICS_EVENT_NAMES } from '@zenith/shared/analytics';
@@ -82,7 +91,12 @@ export async function issueMemberTokens(member: { id: number; identifier: string
   return { accessToken, refreshToken, tokenId };
 }
 
-function memberIdentifier(m: { id: number; phone?: string | null; username?: string | null; email?: string | null }): string {
+function memberIdentifier(m: {
+  id: number;
+  phone?: string | null;
+  username?: string | null;
+  email?: string | null;
+}): string {
   return m.phone || m.username || m.email || `member-${m.id}`;
 }
 
@@ -100,18 +114,27 @@ async function getDefaultLevelId(): Promise<number | null> {
 async function ensureIdentifiersAvailable(ids: { username?: string; phone?: string; email?: string }): Promise<void> {
   // 仅检查未删除会员：软删除后释放的标识符允许再次注册（与部分唯一索引一致）
   if (ids.username) {
-    const [e] = await db.select({ id: members.id }).from(members)
-      .where(and(eq(members.username, ids.username), isNull(members.deletedAt))).limit(1);
+    const [e] = await db
+      .select({ id: members.id })
+      .from(members)
+      .where(and(eq(members.username, ids.username), isNull(members.deletedAt)))
+      .limit(1);
     if (e) throw new HTTPException(400, { message: '用户名已被注册' });
   }
   if (ids.phone) {
-    const [e] = await db.select({ id: members.id }).from(members)
-      .where(and(eq(members.phone, ids.phone), isNull(members.deletedAt))).limit(1);
+    const [e] = await db
+      .select({ id: members.id })
+      .from(members)
+      .where(and(eq(members.phone, ids.phone), isNull(members.deletedAt)))
+      .limit(1);
     if (e) throw new HTTPException(400, { message: '手机号已被注册' });
   }
   if (ids.email) {
-    const [e] = await db.select({ id: members.id }).from(members)
-      .where(and(eq(members.email, ids.email), isNull(members.deletedAt))).limit(1);
+    const [e] = await db
+      .select({ id: members.id })
+      .from(members)
+      .where(and(eq(members.email, ids.email), isNull(members.deletedAt)))
+      .limit(1);
     if (e) throw new HTTPException(400, { message: '邮箱已被注册' });
   }
 }
@@ -120,18 +143,23 @@ async function findMemberByAccount(account: string): Promise<MemberRow | undefin
   const [m] = await db
     .select()
     .from(members)
-    .where(and(
-      or(eq(members.username, account), eq(members.phone, account), eq(members.email, account)),
-      isNull(members.deletedAt),
-    ))
+    .where(
+      and(
+        or(eq(members.username, account), eq(members.phone, account), eq(members.email, account)),
+        isNull(members.deletedAt),
+      ),
+    )
     .limit(1);
   return m;
 }
 
 export async function ensureMemberExists(id: number): Promise<MemberRow> {
   return requireFirstRow(
-    db.select().from(members)
-      .where(and(eq(members.id, id), isNull(members.deletedAt))).limit(1),
+    db
+      .select()
+      .from(members)
+      .where(and(eq(members.id, id), isNull(members.deletedAt)))
+      .limit(1),
     '会员不存在',
   );
 }
@@ -151,18 +179,24 @@ interface MemberLoginLogParams {
 export function recordMemberLoginLog(params: MemberLoginLogParams): void {
   const { browser, os } = resolveReportedClient(params, params.ua);
   // 各列按 schema 长度截断兜底；写入失败只告警，不影响调用方（fire-and-forget 不产生 unhandledRejection）
-  db.insert(memberLoginLogs).values({
-    memberId: params.memberId ?? null,
-    ip: truncateVarchar(params.ip, 64),
-    location: params.ip ? truncateVarchar(lookupIpLocation(params.ip), 128) : null,
-    browser: truncateVarchar(browser, 64),
-    os: truncateVarchar(os, 64),
-    userAgent: truncateVarchar(params.ua, 512),
-    status: params.status,
-    message: truncateVarchar(params.message, 256),
-  }).catch((err: unknown) => {
-    logger.warn('会员登录日志写入失败', { memberId: params.memberId, status: params.status, error: err instanceof Error ? err.message : String(err) });
-  });
+  db.insert(memberLoginLogs)
+    .values({
+      memberId: params.memberId ?? null,
+      ip: truncateVarchar(params.ip, 64),
+      location: params.ip ? truncateVarchar(lookupIpLocation(params.ip), 128) : null,
+      browser: truncateVarchar(browser, 64),
+      os: truncateVarchar(os, 64),
+      userAgent: truncateVarchar(params.ua, 512),
+      status: params.status,
+      message: truncateVarchar(params.message, 256),
+    })
+    .catch((err: unknown) => {
+      logger.warn('会员登录日志写入失败', {
+        memberId: params.memberId,
+        status: params.status,
+        error: err instanceof Error ? err.message : String(err),
+      });
+    });
 }
 
 /** 会员端：我的登录历史（本人可见，不附加昵称列） */
@@ -171,9 +205,17 @@ export async function listMyLoginLogs(q: { page: number; pageSize: number }) {
   return buildListResult({
     page: q.page,
     pageSize: q.pageSize,
-    rows: () => withPagination(db.select().from(memberLoginLogs)
-      .where(eq(memberLoginLogs.memberId, memberId))
-      .orderBy(desc(memberLoginLogs.createdAt)).$dynamic(), q.page, q.pageSize),
+    rows: () =>
+      withPagination(
+        db
+          .select()
+          .from(memberLoginLogs)
+          .where(eq(memberLoginLogs.memberId, memberId))
+          .orderBy(desc(memberLoginLogs.createdAt))
+          .$dynamic(),
+        q.page,
+        q.pageSize,
+      ),
     count: () => db.$count(memberLoginLogs, eq(memberLoginLogs.memberId, memberId)),
     map: (r) => ({
       id: r.id,
@@ -202,10 +244,18 @@ export interface MemberRegisterServiceInput extends MemberRegisterInput {
  * 名单不存在/禁用/求值异常按未命中放行（optional 语义），不阻断正常注册登录；
  * 命中由 decide() 统一留痕（caller=member.auth），可在规则中心执行记录追溯。
  */
-async function ensureNotBlacklisted(subjects: Array<string | null | undefined>, entry: '注册' | '登录', meta: { ip: string; ua: string }): Promise<void> {
+async function ensureNotBlacklisted(
+  subjects: Array<string | null | undefined>,
+  entry: '注册' | '登录',
+  meta: { ip: string; ua: string },
+): Promise<void> {
   const values = subjects.filter((s): s is string => !!s?.trim());
   if (values.length === 0) return;
-  const decision = await decide({ kind: 'list', key: 'risk_blacklist' }, {}, { caller: 'member.auth', tenantId: null, subjects: values, bizRef: `member:${values[0]}`.slice(0, 128) });
+  const decision = await decide(
+    { kind: 'list', key: 'risk_blacklist' },
+    {},
+    { caller: 'member.auth', tenantId: null, subjects: values, bizRef: `member:${values[0]}`.slice(0, 128) },
+  );
   if (!decision.matched) return;
   recordMemberLoginLog({ ip: meta.ip, ua: meta.ua, status: 'fail', message: `${entry}被风控名单拦截` });
   throw new HTTPException(403, { message: '当前账号或网络环境存在风险，暂无法完成操作，请联系客服' });
@@ -255,10 +305,22 @@ export async function registerMember(input: MemberRegisterServiceInput): Promise
     }
     await tx.insert(memberPointAccounts).values({ memberId: created.id });
     await tx.insert(memberWallets).values({ memberId: created.id });
-    await publishAnalyticsFactWithin(tx, {
-      eventName: ANALYTICS_EVENT_NAMES.memberRegistered, memberId: created.id, tenantId: created.tenantId ?? null,
-      properties: { memberId: created.id, source: input.source ?? 'web', hasPhone: !!created.phone, hasEmail: !!created.email },
-    }, { type: 'member.member', key: String(created.id), role: 'primary' }, String(created.id));
+    await publishAnalyticsFactWithin(
+      tx,
+      {
+        eventName: ANALYTICS_EVENT_NAMES.memberRegistered,
+        memberId: created.id,
+        tenantId: created.tenantId ?? null,
+        properties: {
+          memberId: created.id,
+          source: input.source ?? 'web',
+          hasPhone: !!created.phone,
+          hasEmail: !!created.email,
+        },
+      },
+      { type: 'member.member', key: String(created.id), role: 'primary' },
+      String(created.id),
+    );
     return created;
   });
 
@@ -286,13 +348,30 @@ export async function loginMember(input: MemberLoginServiceInput): Promise<Membe
     if (!input.phone || !input.smsCode) throw new HTTPException(400, { message: '请输入手机号和验证码' });
     const ok = await verifyMemberSmsCode(input.phone, 'login', input.smsCode);
     if (!ok) {
-      recordMemberLoginLog({ ip: input.ip, ua: input.ua, browser: input.browser, os: input.os, status: 'fail', message: '验证码错误或已过期' });
+      recordMemberLoginLog({
+        ip: input.ip,
+        ua: input.ua,
+        browser: input.browser,
+        os: input.os,
+        status: 'fail',
+        message: '验证码错误或已过期',
+      });
       throw new HTTPException(400, { message: '验证码错误或已过期' });
     }
-    [member] = await db.select().from(members)
-      .where(and(eq(members.phone, input.phone), isNull(members.deletedAt))).limit(1);
+    [member] = await db
+      .select()
+      .from(members)
+      .where(and(eq(members.phone, input.phone), isNull(members.deletedAt)))
+      .limit(1);
     if (!member) {
-      recordMemberLoginLog({ ip: input.ip, ua: input.ua, browser: input.browser, os: input.os, status: 'fail', message: '该手机号未注册' });
+      recordMemberLoginLog({
+        ip: input.ip,
+        ua: input.ua,
+        browser: input.browser,
+        os: input.os,
+        status: 'fail',
+        message: '该手机号未注册',
+      });
       throw new HTTPException(400, { message: '该手机号未注册' });
     }
   } else {
@@ -312,13 +391,28 @@ export async function loginMember(input: MemberLoginServiceInput): Promise<Membe
 
     member = await findMemberByAccount(input.account);
     if (!member?.password) {
-      recordMemberLoginLog({ ip: input.ip, ua: input.ua, browser: input.browser, os: input.os, status: 'fail', message: '账号或密码错误' });
+      recordMemberLoginLog({
+        ip: input.ip,
+        ua: input.ua,
+        browser: input.browser,
+        os: input.os,
+        status: 'fail',
+        message: '账号或密码错误',
+      });
       await recordMemberLoginFailure(account, input.ip);
       throw new HTTPException(400, { message: '账号或密码错误' });
     }
     const valid = await verifyPassword(input.password, member.password);
     if (!valid) {
-      recordMemberLoginLog({ memberId: member.id, ip: input.ip, ua: input.ua, browser: input.browser, os: input.os, status: 'fail', message: '账号或密码错误' });
+      recordMemberLoginLog({
+        memberId: member.id,
+        ip: input.ip,
+        ua: input.ua,
+        browser: input.browser,
+        os: input.os,
+        status: 'fail',
+        message: '账号或密码错误',
+      });
       await recordMemberLoginFailure(account, input.ip, member.tenantId ?? null);
       throw new HTTPException(400, { message: '账号或密码错误' });
     }
@@ -326,11 +420,27 @@ export async function loginMember(input: MemberLoginServiceInput): Promise<Membe
   }
 
   if (member.status === 'banned') {
-    recordMemberLoginLog({ memberId: member.id, ip: input.ip, ua: input.ua, browser: input.browser, os: input.os, status: 'fail', message: '账号已被封禁' });
+    recordMemberLoginLog({
+      memberId: member.id,
+      ip: input.ip,
+      ua: input.ua,
+      browser: input.browser,
+      os: input.os,
+      status: 'fail',
+      message: '账号已被封禁',
+    });
     throw new HTTPException(403, { message: '账号已被封禁' });
   }
   if (member.status === 'inactive') {
-    recordMemberLoginLog({ memberId: member.id, ip: input.ip, ua: input.ua, browser: input.browser, os: input.os, status: 'fail', message: '账号未激活' });
+    recordMemberLoginLog({
+      memberId: member.id,
+      ip: input.ip,
+      ua: input.ua,
+      browser: input.browser,
+      os: input.os,
+      status: 'fail',
+      message: '账号未激活',
+    });
     throw new HTTPException(403, { message: '账号未激活，请联系客服' });
   }
 
@@ -338,7 +448,10 @@ export async function loginMember(input: MemberLoginServiceInput): Promise<Membe
 }
 
 /** 登录/注册成功后：签发 token、注册会话、更新最后登录信息、记录日志 */
-async function finalizeAuth(member: MemberRow, client: { ip: string; ua: string; browser?: string; os?: string }): Promise<MemberLoginResult> {
+async function finalizeAuth(
+  member: MemberRow,
+  client: { ip: string; ua: string; browser?: string; os?: string },
+): Promise<MemberLoginResult> {
   const identifier = memberIdentifier(member);
   const { accessToken, refreshToken, tokenId } = await issueMemberTokens({
     id: member.id,
@@ -360,9 +473,20 @@ async function finalizeAuth(member: MemberRow, client: { ip: string; ua: string;
       loginAt: new Date(),
     }),
     grantMemberRefresh(tokenId),
-    db.update(members).set({ lastLoginAt: new Date(), lastLoginIp: truncateVarchar(client.ip, 64) }).where(eq(members.id, member.id)),
+    db
+      .update(members)
+      .set({ lastLoginAt: new Date(), lastLoginIp: truncateVarchar(client.ip, 64) })
+      .where(eq(members.id, member.id)),
   ]);
-  recordMemberLoginLog({ memberId: member.id, ip: client.ip, ua: client.ua, browser: client.browser, os: client.os, status: 'success', message: '登录成功' });
+  recordMemberLoginLog({
+    memberId: member.id,
+    ip: client.ip,
+    ua: client.ua,
+    browser: client.browser,
+    os: client.os,
+    status: 'success',
+    message: '登录成功',
+  });
   return { member: mapMember(member), token: { accessToken, refreshToken } };
 }
 
@@ -386,29 +510,53 @@ export async function refreshMemberToken(refreshToken: string): Promise<{ access
   } catch {
     throw new HTTPException(401, { message: '无效的刷新令牌' });
   }
-  if (payload.type !== 'member-refresh' || !Number.isInteger(payload.memberId) || payload.memberId <= 0 || !payload.jti) {
+  if (
+    payload.type !== 'member-refresh' ||
+    !Number.isInteger(payload.memberId) ||
+    payload.memberId <= 0 ||
+    !payload.jti
+  ) {
     throw new HTTPException(401, { message: '无效的刷新令牌' });
   }
   const previousTokenId = payload.jti;
-  if (await isMemberTokenBlacklisted(previousTokenId) || !(await consumeMemberRefreshGrant(previousTokenId))) {
+  if ((await isMemberTokenBlacklisted(previousTokenId)) || !(await consumeMemberRefreshGrant(previousTokenId))) {
     throw new HTTPException(401, { message: '登录状态已失效，请重新登录' });
   }
-  const revokePrevious = async () => { try { await removeMemberSession(previousTokenId); } catch { /* best-effort */ } };
-  const [member] = await db.select().from(members)
-    .where(and(eq(members.id, payload.memberId), isNull(members.deletedAt))).limit(1);
-  if (!member) { await revokePrevious(); throw new HTTPException(401, { message: '会员不存在' }); }
-  if (member.status !== 'active') { await revokePrevious(); throw new HTTPException(403, { message: '账号不可用' }); }
+  const revokePrevious = async () => {
+    try {
+      await removeMemberSession(previousTokenId);
+    } catch {
+      /* best-effort */
+    }
+  };
+  const [member] = await db
+    .select()
+    .from(members)
+    .where(and(eq(members.id, payload.memberId), isNull(members.deletedAt)))
+    .limit(1);
+  if (!member) {
+    await revokePrevious();
+    throw new HTTPException(401, { message: '会员不存在' });
+  }
+  if (member.status !== 'active') {
+    await revokePrevious();
+    throw new HTTPException(403, { message: '账号不可用' });
+  }
   const dbTenantId = member.tenantId ?? null;
   if ((payload.tenantId ?? null) !== dbTenantId) {
     await revokePrevious();
     throw new HTTPException(401, { message: '登录状态已失效，请重新登录' });
   }
   if (dbTenantId !== null) {
-    const [tenant] = await db.select({ status: tenants.status, expireAt: tenants.expireAt })
+    const [tenant] = await db
+      .select({ status: tenants.status, expireAt: tenants.expireAt })
       .from(tenants)
       .where(eq(tenants.id, dbTenantId))
       .limit(1);
-    if (!tenant) { await revokePrevious(); throw new HTTPException(403, { message: '租户不存在' }); }
+    if (!tenant) {
+      await revokePrevious();
+      throw new HTTPException(403, { message: '租户不存在' });
+    }
     if (!isTenantActive(tenant)) {
       await revokePrevious();
       throw new HTTPException(403, { message: '租户已被禁用或过期' });
@@ -472,12 +620,19 @@ export async function updateMyMemberProfile(input: MemberUpdateProfileInput) {
   if (input.email !== undefined) patch.email = input.email;
   if (Object.keys(patch).length > 0) {
     try {
-      await db.transaction(async tx => {
+      await db.transaction(async (tx) => {
         await tx.update(members).set(patch).where(eq(members.id, memberId));
-        await publishAnalyticsFactWithin(tx, {
-          eventName: ANALYTICS_EVENT_NAMES.memberProfileUpdated, memberId, tenantId: tenantId ?? null,
-          properties: { memberId, changedFields: Object.keys(patch) },
-        }, { type: 'member.member', key: String(memberId), role: 'primary' }, randomUUID());
+        await publishAnalyticsFactWithin(
+          tx,
+          {
+            eventName: ANALYTICS_EVENT_NAMES.memberProfileUpdated,
+            memberId,
+            tenantId: tenantId ?? null,
+            properties: { memberId, changedFields: Object.keys(patch) },
+          },
+          { type: 'member.member', key: String(memberId), role: 'primary' },
+          randomUUID(),
+        );
       });
     } catch (err) {
       rethrowPgUniqueViolation(err, '邮箱已被占用');
@@ -489,8 +644,11 @@ export async function updateMyMemberProfile(input: MemberUpdateProfileInput) {
 
 export async function changeMyMemberPassword(input: MemberChangePasswordInput): Promise<void> {
   const { memberId } = currentMember();
-  const [member] = await db.select().from(members)
-    .where(and(eq(members.id, memberId), isNull(members.deletedAt))).limit(1);
+  const [member] = await db
+    .select()
+    .from(members)
+    .where(and(eq(members.id, memberId), isNull(members.deletedAt)))
+    .limit(1);
   const current = requireRow(member, '会员不存在');
   // 已设密码时需校验原密码
   if (current.password) {
@@ -506,8 +664,11 @@ export async function changeMyMemberPassword(input: MemberChangePasswordInput): 
 export async function resetMemberPassword(input: MemberResetPasswordInput): Promise<void> {
   const ok = await verifyMemberSmsCode(input.phone, 'reset', input.smsCode);
   if (!ok) throw new HTTPException(400, { message: '验证码错误或已过期' });
-  const [maybeMember] = await db.select().from(members)
-    .where(and(eq(members.phone, input.phone), isNull(members.deletedAt))).limit(1);
+  const [maybeMember] = await db
+    .select()
+    .from(members)
+    .where(and(eq(members.phone, input.phone), isNull(members.deletedAt)))
+    .limit(1);
   const member = requireRow(maybeMember, '该手机号未注册', 400);
   const hashed = await hashPassword(input.newPassword);
   await db.update(members).set({ password: hashed }).where(eq(members.id, member.id));
@@ -522,8 +683,11 @@ export async function resetMemberPassword(input: MemberResetPasswordInput): Prom
  */
 export async function deactivateMyAccount(input: { password?: string; smsCode?: string }) {
   const { memberId } = currentMember();
-  const [member] = await db.select().from(members)
-    .where(and(eq(members.id, memberId), isNull(members.deletedAt))).limit(1);
+  const [member] = await db
+    .select()
+    .from(members)
+    .where(and(eq(members.id, memberId), isNull(members.deletedAt)))
+    .limit(1);
   const current = requireRow(member, '会员不存在');
 
   if (current.password) {

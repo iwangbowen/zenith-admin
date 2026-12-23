@@ -37,14 +37,15 @@ function snapshotNodeCfg(
   inst: typeof workflowInstances.$inferSelect,
   nodeKey: string,
 ): TaskAction['nodeConfig'] | null {
-  return inst.definitionSnapshot?.flowData?.nodes
-    .find((n) => n.data.key === nodeKey)?.data ?? null;
+  return inst.definitionSnapshot?.flowData?.nodes.find((n) => n.data.key === nodeKey)?.data ?? null;
 }
 
 /** 查找已发布的子流程定义 */
 async function loadPublishedSubProcessDef(subProcessId?: number) {
   if (!subProcessId) return null;
-  const [def] = await db.select().from(workflowDefinitions)
+  const [def] = await db
+    .select()
+    .from(workflowDefinitions)
     .where(and(eq(workflowDefinitions.id, subProcessId), eq(workflowDefinitions.status, 'published')))
     .limit(1);
   return def ?? null;
@@ -100,50 +101,80 @@ async function createChildInstanceAndMaterialize(
   const childStarter = await buildStarterContext(childInitiatorId, parentInst.tenantId);
   childFormData = normalizeInstanceFormData(childFormSnapshot, childFormData);
 
-  const preparedNumber = await prepareWorkflowInstanceNumber({ definitionId: def.id, tenantId: parentInst.tenantId, initiatorId: childInitiatorId, flowData, formData: childFormData, formSnapshot: childFormSnapshot });
+  const preparedNumber = await prepareWorkflowInstanceNumber({
+    definitionId: def.id,
+    tenantId: parentInst.tenantId,
+    initiatorId: childInitiatorId,
+    flowData,
+    formData: childFormData,
+    formSnapshot: childFormSnapshot,
+  });
   const childInst = await workflowTransaction(async (tx) => {
-    const [created] = await tx.insert(workflowInstances).values({
-      definitionId: def.id,
-      definitionSnapshot: toDefinitionSnapshot(def),
-      title: childTitle.slice(0, 128),
-      formData: childFormData,
-      formSnapshot: childFormSnapshot,
-      status: 'running',
-      currentNodeKey: null,
-      initiatorId: childInitiatorId,
-      tenantId: parentInst.tenantId,
-      parentInstanceId: parentInst.id,
-      parentTaskId: parentTask.id,
-      parentTaskItemKey: opts?.itemKey ?? null,
-      parentTaskItemIndex: opts?.itemIndex ?? null,
-    }).returning();
+    const [created] = await tx
+      .insert(workflowInstances)
+      .values({
+        definitionId: def.id,
+        definitionSnapshot: toDefinitionSnapshot(def),
+        title: childTitle.slice(0, 128),
+        formData: childFormData,
+        formSnapshot: childFormSnapshot,
+        status: 'running',
+        currentNodeKey: null,
+        initiatorId: childInitiatorId,
+        tenantId: parentInst.tenantId,
+        parentInstanceId: parentInst.id,
+        parentTaskId: parentTask.id,
+        parentTaskItemKey: opts?.itemKey ?? null,
+        parentTaskItemIndex: opts?.itemIndex ?? null,
+      })
+      .returning();
     const serialNo = await recordWorkflowInstanceNumber(tx, created.id, preparedNumber);
-    childFormData = await bindWorkflowFormAttachments(tx, created, childFormSnapshot, childFormData, 0, [parentInst.id]);
-    await tx.update(workflowInstances).set({ formData: childFormData, serialNo }).where(eq(workflowInstances.id, created.id));
-    const materialized = await advanceAndMaterialize({ kind: 'seed' }, {
-      instanceId: created.id,
-      initiatorId: childInitiatorId,
-      executor: tx,
-      flowData,
-      formData: childFormData,
-      settings: flowData.settings,
-      starter: childStarter,
-      tenantId: parentInst.tenantId,
-      // 子流程血缘：子实例 token 标记来源父实例/父任务/循环项，便于多实例汇聚的可观测追踪
-      scopeKey: `sub:${parentInst.id}:${parentTask.id}${opts?.itemKey ? ':' + opts.itemKey : ''}`,
-    });
-    const [updated] = await tx.update(workflowInstances).set({
-      status: materialized.rejected ? 'rejected' : (materialized.finished ? 'approved' : 'running'),
-      currentNodeKey: materialized.rejected || materialized.finished ? null : materialized.currentNodeKeys[0] ?? null,
-    }).where(eq(workflowInstances.id, created.id)).returning();
+    childFormData = await bindWorkflowFormAttachments(tx, created, childFormSnapshot, childFormData, 0, [
+      parentInst.id,
+    ]);
+    await tx
+      .update(workflowInstances)
+      .set({ formData: childFormData, serialNo })
+      .where(eq(workflowInstances.id, created.id));
+    const materialized = await advanceAndMaterialize(
+      { kind: 'seed' },
+      {
+        instanceId: created.id,
+        initiatorId: childInitiatorId,
+        executor: tx,
+        flowData,
+        formData: childFormData,
+        settings: flowData.settings,
+        starter: childStarter,
+        tenantId: parentInst.tenantId,
+        // 子流程血缘：子实例 token 标记来源父实例/父任务/循环项，便于多实例汇聚的可观测追踪
+        scopeKey: `sub:${parentInst.id}:${parentTask.id}${opts?.itemKey ? ':' + opts.itemKey : ''}`,
+      },
+    );
+    const [updated] = await tx
+      .update(workflowInstances)
+      .set({
+        status: materialized.rejected ? 'rejected' : materialized.finished ? 'approved' : 'running',
+        currentNodeKey:
+          materialized.rejected || materialized.finished ? null : (materialized.currentNodeKeys[0] ?? null),
+      })
+      .where(eq(workflowInstances.id, created.id))
+      .returning();
     await enqueueSubprocessJoin(updated, tx);
     const meta = { definitionId: updated.definitionId, tenantId: updated.tenantId, actor };
     await emitInstanceEvent('instance.created', mapInstance(updated), actor, tx);
     for (const task of materialized.createdTasks) {
-      await emitNodeEvent('node.entered', {
-        instanceId: updated.id, ...meta, nodeKey: task.nodeKey,
-        nodeName: task.nodeName, nodeType: task.nodeType,
-      }, tx);
+      await emitNodeEvent(
+        'node.entered',
+        {
+          instanceId: updated.id,
+          ...meta,
+          nodeKey: task.nodeKey,
+          nodeName: task.nodeName,
+          nodeType: task.nodeType,
+        },
+        tx,
+      );
       await emitTaskEvent('task.created', mapTask(task), meta, tx);
       if (task.assigneeId && task.status === 'pending') {
         await emitTaskEvent('task.assigned', mapTask(task), meta, tx);
@@ -199,7 +230,11 @@ async function loadValidatedSubProcessDef(
   const def = await loadPublishedSubProcessDef(nodeCfg.subProcessId);
   if (!def) {
     if (!opts?.detached) await failWith('子流程定义不存在或未发布');
-    else logger.warn('[subProcess] async child def missing', { parentInstanceId: parentInst.id, subProcessId: nodeCfg.subProcessId });
+    else
+      logger.warn('[subProcess] async child def missing', {
+        parentInstanceId: parentInst.id,
+        subProcessId: nodeCfg.subProcessId,
+      });
     return null;
   }
   const validation = validateFlowData(def.flowData as WorkflowFlowData);
@@ -219,8 +254,11 @@ async function spawnSingleSubProcessChild(
   opts?: { detached?: boolean },
 ): Promise<void> {
   // 单实例以父任务为幂等边界；多实例在每个 itemKey 上分别去重。
-  const [existing] = await db.select().from(workflowInstances)
-    .where(eq(workflowInstances.parentTaskId, parentTask.id)).limit(1);
+  const [existing] = await db
+    .select()
+    .from(workflowInstances)
+    .where(eq(workflowInstances.parentTaskId, parentTask.id))
+    .limit(1);
   if (existing) {
     if (!opts?.detached && (existing.status === 'approved' || existing.status === 'rejected')) {
       await applySubProcessOutputAndResume(parentInst, parentTask, existing, existing.status, actor);
@@ -235,7 +273,15 @@ async function spawnSingleSubProcessChild(
   const childTitle = `${parentInst.title} / ${nodeCfg.label ?? nodeCfg.subProcessName ?? '子流程'}`;
   let childInst: typeof workflowInstances.$inferSelect;
   try {
-    childInst = await createChildInstanceAndMaterialize(parentInst, parentTask, def, childFormData, childInitiatorId, childTitle, actor);
+    childInst = await createChildInstanceAndMaterialize(
+      parentInst,
+      parentTask,
+      def,
+      childFormData,
+      childInitiatorId,
+      childTitle,
+      actor,
+    );
   } catch (err) {
     if (!opts?.detached) {
       const handled = await handleNodeExecutionError({
@@ -248,7 +294,11 @@ async function spawnSingleSubProcessChild(
       });
       if (!handled) await rejectTaskCore(parentTask, parentInst, '子流程发起失败', actor);
     } else {
-      logger.error('[subProcess] async single child failed', { parentInstanceId: parentInst.id, taskId: parentTask.id, err });
+      logger.error('[subProcess] async single child failed', {
+        parentInstanceId: parentInst.id,
+        taskId: parentTask.id,
+        err,
+      });
     }
     return;
   }
@@ -261,7 +311,6 @@ async function spawnSingleSubProcessChild(
 }
 
 /** 解析多实例循环数据源为数组 */
-
 
 /** 创建多实例中第 index 个子实例，并在即时完结时触发汇聚 */
 async function spawnMultiInstanceChild(
@@ -276,7 +325,9 @@ async function spawnMultiInstanceChild(
 ): Promise<typeof workflowInstances.$inferSelect | null> {
   const item = items[index];
   const itemKey = buildSubProcessItemKey(parentTask.id, index, item);
-  const [existing] = await db.select().from(workflowInstances)
+  const [existing] = await db
+    .select()
+    .from(workflowInstances)
     .where(and(eq(workflowInstances.parentTaskId, parentTask.id), eq(workflowInstances.parentTaskItemKey, itemKey)))
     .limit(1);
   if (existing) return null;
@@ -286,10 +337,19 @@ async function spawnMultiInstanceChild(
   const childTitle = `${parentInst.title} / ${nodeCfg.label ?? nodeCfg.subProcessName ?? '子流程'} #${index + 1}`;
   let childInst: typeof workflowInstances.$inferSelect;
   try {
-    childInst = await createChildInstanceAndMaterialize(parentInst, parentTask, def, childFormData, childInitiatorId, childTitle, actor, {
-      itemKey,
-      itemIndex: index,
-    });
+    childInst = await createChildInstanceAndMaterialize(
+      parentInst,
+      parentTask,
+      def,
+      childFormData,
+      childInitiatorId,
+      childTitle,
+      actor,
+      {
+        itemKey,
+        itemIndex: index,
+      },
+    );
   } catch (err) {
     if (isPgUniqueViolation(err)) return null;
     throw err;
@@ -328,15 +388,20 @@ async function spawnMultiSubProcess(
   if (opts?.detached) {
     // 异步：fire-and-forget，全部发起，不汇聚
     for (let i = 0; i < items.length; i++) {
-      await spawnMultiInstanceChild(parentInst, parentTask, nodeCfg, def, items, i, childInitiatorId, actor)
-        .catch((err) => logger.error('[subProcess] async multi child failed', { parentInstanceId: parentInst.id, index: i, err }));
+      await spawnMultiInstanceChild(parentInst, parentTask, nodeCfg, def, items, i, childInitiatorId, actor).catch(
+        (err) =>
+          logger.error('[subProcess] async multi child failed', { parentInstanceId: parentInst.id, index: i, err }),
+      );
     }
     return;
   }
 
   // 同步：先固化期望子实例总数，再发起
   await workflowTransaction(async (tx) => {
-    await tx.update(workflowTasks).set({ subTotal: items.length, subDone: 0 }).where(eq(workflowTasks.id, parentTask.id));
+    await tx
+      .update(workflowTasks)
+      .set({ subTotal: items.length, subDone: 0 })
+      .where(eq(workflowTasks.id, parentTask.id));
   });
   const serial = nodeCfg.subProcessMultiExecution === 'serial';
   try {
@@ -349,7 +414,11 @@ async function spawnMultiSubProcess(
     }
     await reconcileMultiSubProcess(parentTask.id, parentInst.id, actor);
   } catch (err) {
-    logger.error('[subProcess] multi spawn failed, rejecting parent', { parentInstanceId: parentInst.id, taskId: parentTask.id, err });
+    logger.error('[subProcess] multi spawn failed, rejecting parent', {
+      parentInstanceId: parentInst.id,
+      taskId: parentTask.id,
+      err,
+    });
     const [pt] = await db.select().from(workflowTasks).where(eq(workflowTasks.id, parentTask.id)).limit(1);
     const [pi] = await db.select().from(workflowInstances).where(eq(workflowInstances.id, parentInst.id)).limit(1);
     if (pt && pi && pt.status === 'waiting' && pi.status === 'running') {
@@ -388,23 +457,26 @@ export async function reconcileMultiSubProcess(
 
   const decision: Decision = await workflowTransaction(async (tx) => {
     // 锁定父任务，串行化同一父任务上的并发汇聚/对账
-    const [pt] = await tx.select().from(workflowTasks)
-      .where(eq(workflowTasks.id, parentTaskId)).for('update').limit(1);
+    const [pt] = await tx.select().from(workflowTasks).where(eq(workflowTasks.id, parentTaskId)).for('update').limit(1);
     if (!pt || pt.status !== 'waiting' || pt.subTotal == null) return null;
     const [pi] = await tx.select().from(workflowInstances).where(eq(workflowInstances.id, parentInstId)).limit(1);
     if (!pi || pi.status !== 'running') return null;
     const nodeCfg = snapshotNodeCfg(pi, pt.nodeKey);
 
     // 基于实际子实例状态重算（绝对值，幂等）
-    const settledChildren = await tx.select({
-      id: workflowInstances.id,
-      status: workflowInstances.status,
-      formData: workflowInstances.formData,
-    }).from(workflowInstances)
-      .where(and(
-        eq(workflowInstances.parentTaskId, pt.id),
-        inArray(workflowInstances.status, ['approved', 'rejected', 'withdrawn', 'cancelled']),
-      ))
+    const settledChildren = await tx
+      .select({
+        id: workflowInstances.id,
+        status: workflowInstances.status,
+        formData: workflowInstances.formData,
+      })
+      .from(workflowInstances)
+      .where(
+        and(
+          eq(workflowInstances.parentTaskId, pt.id),
+          inArray(workflowInstances.status, ['approved', 'rejected', 'withdrawn', 'cancelled']),
+        ),
+      )
       .orderBy(workflowInstances.id);
     const settledCount = settledChildren.length;
     if (settledCount !== pt.subDone) {
@@ -420,16 +492,33 @@ export async function reconcileMultiSubProcess(
           .map((c) => (c.formData as Record<string, unknown> | null)?.[childKey])
           .filter((v) => v !== undefined);
       }
-      await tx.update(workflowInstances).set({ formData: await bindWorkflowFormAttachments(tx, pi, pi.formSnapshot, parentFormData, 0, settledChildren.map((child) => child.id)) }).where(eq(workflowInstances.id, pi.id));
+      await tx
+        .update(workflowInstances)
+        .set({
+          formData: await bindWorkflowFormAttachments(
+            tx,
+            pi,
+            pi.formSnapshot,
+            parentFormData,
+            0,
+            settledChildren.map((child) => child.id),
+          ),
+        })
+        .where(eq(workflowInstances.id, pi.id));
     }
 
-    const outcome = runtimeSubprocessOutcome(nodeCfg, settledChildren.map(child => child.status), pt.subTotal);
+    const outcome = runtimeSubprocessOutcome(
+      nodeCfg,
+      settledChildren.map((child) => child.status),
+      pt.subTotal,
+    );
     const wantReject = outcome === 'reject';
     const wantApprove = outcome === 'approve';
 
     if (wantReject || wantApprove) {
       // 抢占式 claim：将父任务移出 waiting，确保只有一个 settler 推进父流程
-      const [claimed] = await tx.update(workflowTasks)
+      const [claimed] = await tx
+        .update(workflowTasks)
         .set({ status: 'pending' })
         .where(and(eq(workflowTasks.id, pt.id), eq(workflowTasks.status, 'waiting')))
         .returning();
@@ -443,9 +532,11 @@ export async function reconcileMultiSubProcess(
         return { action: 'spawnNext', index: spawnedCount, parentTaskId: pt.id, parentInstId: pi.id };
       }
     } else if (nodeCfg) {
-      const spawnedChildren = await tx.select({
-        parentTaskItemIndex: workflowInstances.parentTaskItemIndex,
-      }).from(workflowInstances)
+      const spawnedChildren = await tx
+        .select({
+          parentTaskItemIndex: workflowInstances.parentTaskItemIndex,
+        })
+        .from(workflowInstances)
         .where(eq(workflowInstances.parentTaskId, pt.id));
       const spawnedIndexes = new Set(
         spawnedChildren
@@ -548,13 +639,19 @@ export async function applySubProcessOutputAndResume(
     if (outputMapping && Object.keys(outputMapping).length > 0) {
       const childFormData = (childInst.formData ?? {}) as Record<string, unknown>;
       const parentFormData = await workflowTransaction(async (tx) => {
-        const [locked] = await tx.select({ formData: workflowInstances.formData }).from(workflowInstances)
-          .where(eq(workflowInstances.id, latestParent.id)).for('update').limit(1);
-        const next = { ...(locked?.formData ?? {}) as Record<string, unknown> };
+        const [locked] = await tx
+          .select({ formData: workflowInstances.formData })
+          .from(workflowInstances)
+          .where(eq(workflowInstances.id, latestParent.id))
+          .for('update')
+          .limit(1);
+        const next = { ...((locked?.formData ?? {}) as Record<string, unknown>) };
         for (const [parentKey, childKey] of Object.entries(outputMapping)) {
           if (childKey in childFormData) next[parentKey] = childFormData[childKey];
         }
-        const bound = await bindWorkflowFormAttachments(tx, latestParent, latestParent.formSnapshot, next, 0, [childInst.id]);
+        const bound = await bindWorkflowFormAttachments(tx, latestParent, latestParent.formSnapshot, next, 0, [
+          childInst.id,
+        ]);
         await tx.update(workflowInstances).set({ formData: bound }).where(eq(workflowInstances.id, latestParent.id));
         return bound;
       });
@@ -582,9 +679,17 @@ export async function resumeParentSubProcess(
   actor: WorkflowEventActor,
 ): Promise<void> {
   if (!childInst.parentInstanceId || !childInst.parentTaskId) return;
-  const [parentTask] = await db.select().from(workflowTasks).where(eq(workflowTasks.id, childInst.parentTaskId)).limit(1);
+  const [parentTask] = await db
+    .select()
+    .from(workflowTasks)
+    .where(eq(workflowTasks.id, childInst.parentTaskId))
+    .limit(1);
   if (!parentTask) return;
-  const [parentInst] = await db.select().from(workflowInstances).where(eq(workflowInstances.id, childInst.parentInstanceId)).limit(1);
+  const [parentInst] = await db
+    .select()
+    .from(workflowInstances)
+    .where(eq(workflowInstances.id, childInst.parentInstanceId))
+    .limit(1);
   if (!parentInst) return;
   // 异步（fire-and-forget）子流程：父流程在 fork 时已越过该节点，子实例结束不应再次推进父任务，否则会重复展开下游。
   const parentNodeCfg = snapshotNodeCfg(parentInst, parentTask.nodeKey);

@@ -17,10 +17,7 @@ export function validateHost(host: string): void {
 }
 
 /** 启动 ping 或 traceroute 子进程，返回 stdout 流和 kill 函数 */
-export function spawnNetDiag(
-  type: NetDiagType,
-  host: string,
-): { kill: () => void; lines: NodeJS.ReadableStream } {
+export function spawnNetDiag(type: NetDiagType, host: string): { kill: () => void; lines: NodeJS.ReadableStream } {
   const platform = os.platform();
 
   let cmd: string;
@@ -36,10 +33,18 @@ export function spawnNetDiag(
 
   const proc = spawn(cmd, args, { stdio: ['ignore', 'pipe', 'pipe'] });
   // 合并 stderr 到输出
-  proc.stderr?.on('data', (d: Buffer) => { proc.stdout.push(d); });
+  proc.stderr?.on('data', (d: Buffer) => {
+    proc.stdout.push(d);
+  });
 
   return {
-    kill: () => { try { proc.kill('SIGTERM'); } catch { /* ignore */ } },
+    kill: () => {
+      try {
+        proc.kill('SIGTERM');
+      } catch {
+        /* ignore */
+      }
+    },
     lines: proc.stdout as NodeJS.ReadableStream,
   };
 }
@@ -84,22 +89,40 @@ export async function checkPort(
 // ─── DNS 记录解析（A/AAAA/MX/TXT/NS/CNAME/SOA）──────────────────────────────
 export type DnsRecordType = 'A' | 'AAAA' | 'MX' | 'TXT' | 'NS' | 'CNAME' | 'SOA';
 
-export async function resolveDns(host: string, type: DnsRecordType): Promise<{ type: DnsRecordType; records: string[] }> {
+export async function resolveDns(
+  host: string,
+  type: DnsRecordType,
+): Promise<{ type: DnsRecordType; records: string[] }> {
   try {
     let records: string[] = [];
     switch (type) {
-      case 'A': records = await dns.resolve4(host); break;
-      case 'AAAA': records = await dns.resolve6(host); break;
-      case 'MX': records = (await dns.resolveMx(host)).map((r) => `${r.priority} ${r.exchange}`); break;
-      case 'TXT': records = (await dns.resolveTxt(host)).map((r) => r.join('')); break;
-      case 'NS': records = await dns.resolveNs(host); break;
-      case 'CNAME': records = await dns.resolveCname(host); break;
+      case 'A':
+        records = await dns.resolve4(host);
+        break;
+      case 'AAAA':
+        records = await dns.resolve6(host);
+        break;
+      case 'MX':
+        records = (await dns.resolveMx(host)).map((r) => `${r.priority} ${r.exchange}`);
+        break;
+      case 'TXT':
+        records = (await dns.resolveTxt(host)).map((r) => r.join(''));
+        break;
+      case 'NS':
+        records = await dns.resolveNs(host);
+        break;
+      case 'CNAME':
+        records = await dns.resolveCname(host);
+        break;
       case 'SOA': {
         const soa = await dns.resolveSoa(host);
-        records = [`nsname=${soa.nsname} hostmaster=${soa.hostmaster} serial=${soa.serial} refresh=${soa.refresh} retry=${soa.retry} expire=${soa.expire} minttl=${soa.minttl}`];
+        records = [
+          `nsname=${soa.nsname} hostmaster=${soa.hostmaster} serial=${soa.serial} refresh=${soa.refresh} retry=${soa.retry} expire=${soa.expire} minttl=${soa.minttl}`,
+        ];
         break;
       }
-      default: records = [];
+      default:
+        records = [];
     }
     return { type, records };
   } catch (err) {
@@ -122,9 +145,15 @@ export async function reverseDns(ip: string): Promise<{ hostnames: string[] }> {
 
 /** HTTP(S) 探测：返回状态码、耗时、关键响应头 */
 export async function httpProbe(url: string): Promise<{
-  ok: boolean; status: number; statusText: string; latencyMs: number;
-  server: string | null; contentType: string | null; contentLength: string | null;
-  redirectLocation: string | null; error: string | null;
+  ok: boolean;
+  status: number;
+  statusText: string;
+  latencyMs: number;
+  server: string | null;
+  contentType: string | null;
+  contentLength: string | null;
+  redirectLocation: string | null;
+  error: string | null;
 }> {
   const start = Date.now();
   try {
@@ -144,8 +173,14 @@ export async function httpProbe(url: string): Promise<{
     };
   } catch (err) {
     return {
-      ok: false, status: 0, statusText: '', latencyMs: Date.now() - start,
-      server: null, contentType: null, contentLength: null, redirectLocation: null,
+      ok: false,
+      status: 0,
+      statusText: '',
+      latencyMs: Date.now() - start,
+      server: null,
+      contentType: null,
+      contentLength: null,
+      redirectLocation: null,
       error: err instanceof Error ? err.message : String(err),
     };
   }

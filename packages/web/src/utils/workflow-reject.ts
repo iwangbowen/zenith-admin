@@ -21,7 +21,7 @@ export function resolveRejectTargetHint(
   };
   if (!instance || !flowData || !instance.currentNodeKey) return fallback;
 
-  const currentNode = flowData.nodes.find(n => n.data.key === instance.currentNodeKey);
+  const currentNode = flowData.nodes.find((n) => n.data.key === instance.currentNodeKey);
   const strategy: WorkflowRejectStrategy = currentNode?.data.rejectStrategy ?? 'terminate';
 
   if (strategy === 'terminate') return fallback;
@@ -36,7 +36,7 @@ export function resolveRejectTargetHint(
 
   if (strategy === 'returnToNode') {
     const targetKey = currentNode?.data.rejectToNodeKey;
-    const target = flowData.nodes.find(n => n.data.key === targetKey);
+    const target = flowData.nodes.find((n) => n.data.key === targetKey);
     if (target) {
       return {
         strategy,
@@ -53,7 +53,7 @@ export function resolveRejectTargetHint(
   // returnPrev：尝试从历史任务里推断上一审批节点名称
   const tasks = instance.tasks ?? [];
   const prev = [...tasks]
-    .filter(t => t.status === 'approved' && (t.nodeType === 'approve' || t.nodeType === 'handler'))
+    .filter((t) => t.status === 'approved' && (t.nodeType === 'approve' || t.nodeType === 'handler'))
     .sort((a, b) => {
       const aT = a.actionAt ? new Date(a.actionAt).getTime() : 0;
       const bT = b.actionAt ? new Date(b.actionAt).getTime() : 0;

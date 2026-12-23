@@ -20,8 +20,17 @@ export function layoutWithDagre<N extends RFNode>(nodes: N[], edges: RFEdge[], o
   const g = new dagre.graphlib.Graph();
   g.setDefaultEdgeLabel(() => ({}));
   const margin = options.margin ?? 20;
-  g.setGraph({ rankdir: options.rankdir, nodesep: options.nodesep, ranksep: options.ranksep, marginx: margin, marginy: margin });
-  const sizeOf = typeof options.nodeSize === 'function' ? options.nodeSize : () => options.nodeSize as { width: number; height: number };
+  g.setGraph({
+    rankdir: options.rankdir,
+    nodesep: options.nodesep,
+    ranksep: options.ranksep,
+    marginx: margin,
+    marginy: margin,
+  });
+  const sizeOf =
+    typeof options.nodeSize === 'function'
+      ? options.nodeSize
+      : () => options.nodeSize as { width: number; height: number };
   // dagre 会把计算结果写回节点对象；固定尺寸时必须为每个节点创建独立对象，否则所有节点共享同一份 x/y。
   nodes.forEach((n) => {
     const size = sizeOf(n);

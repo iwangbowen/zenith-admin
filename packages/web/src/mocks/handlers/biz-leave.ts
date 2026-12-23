@@ -4,10 +4,21 @@ import { mock } from '@/mocks/utils/contract';
 import { removeByIds, requireItem } from '@/mocks/utils/crud';
 import { badRequest } from '@/mocks/utils/handlers';
 import { mockBizLeaves, getNextLeaveId } from '@/mocks/data/biz-leave';
-import { getMockBusinessContext, previewMockBusinessWorkflow, requireMockBusinessInstance, resolveMockBusinessDefinition, startMockBusinessWorkflow, syncMockWorkflowBusinessResult } from '@/mocks/utils/workflow-business';
+import {
+  getMockBusinessContext,
+  previewMockBusinessWorkflow,
+  requireMockBusinessInstance,
+  resolveMockBusinessDefinition,
+  startMockBusinessWorkflow,
+  syncMockWorkflowBusinessResult,
+} from '@/mocks/utils/workflow-business';
 import { mockDateTime } from '@/mocks/utils/date';
 import { filterByKeyword } from '@/mocks/utils/filter';
-import { allocateMockBusinessNumber, attachMockBusinessNumber, withMockNumberingTransaction } from '@/mocks/utils/numbering';
+import {
+  allocateMockBusinessNumber,
+  attachMockBusinessNumber,
+  withMockNumberingTransaction,
+} from '@/mocks/utils/numbering';
 import { mockUsers } from '@/mocks/data/users';
 import { mockDepartments } from '@/mocks/data/departments';
 import { mockTenants } from '@/mocks/data/tenants';
@@ -25,17 +36,30 @@ export const bizLeaveHandlers = [
       list.sort((a, b) => {
         const va = a[sortBy];
         const vb = b[sortBy];
-        return direction * (typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb))) || b.id - a.id;
+        return (
+          direction *
+            (typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb))) ||
+          b.id - a.id
+        );
       });
     }
     return ok(paginate(list));
   }),
 
-  mock(bizLeaveContract.workflowPreview, ({ ok }) => ok(previewMockBusinessWorkflow(resolveMockBusinessDefinition('请假审批')))),
+  mock(bizLeaveContract.workflowPreview, ({ ok }) =>
+    ok(previewMockBusinessWorkflow(resolveMockBusinessDefinition('请假审批'))),
+  ),
 
   mock(bizLeaveContract.workflowContext, ({ params, query, ok }) => {
     const leave = requireItem(mockBizLeaves, params.id, '请假单不存在', { status: 404 });
-    return ok(getMockBusinessContext('biz_leave', leave.id, leave.status === 'draft' ? null : leave.workflowInstanceId, query.instanceId));
+    return ok(
+      getMockBusinessContext(
+        'biz_leave',
+        leave.id,
+        leave.status === 'draft' ? null : leave.workflowInstanceId,
+        query.instanceId,
+      ),
+    );
   }),
 
   // 审批查看详情：指定轮次必须关联当前业务记录。
@@ -51,10 +75,13 @@ export const bizLeaveHandlers = [
     if (leave.status !== 'draft') return badRequest('该请假单已提交，无法重复提交');
     const instance = startMockBusinessWorkflow({
       definition: resolveMockBusinessDefinition('请假审批'),
-      bizType: 'biz_leave', bizId: leave.id,
+      bizType: 'biz_leave',
+      bizId: leave.id,
       title: `请假申请 - ${leave.applicantName ?? '管理员'} - ${leave.startDate}`,
       variables: { days: leave.days, leaveType: leave.leaveType },
-      initiatorId: leave.applicantId ?? 1, initiatorName: leave.applicantName, tenantId: leave.tenantId,
+      initiatorId: leave.applicantId ?? 1,
+      initiatorName: leave.applicantName,
+      tenantId: leave.tenantId,
     });
     leave.status = 'pending';
     leave.workflowInstanceId = instance.id;
@@ -87,19 +114,40 @@ export const bizLeaveHandlers = [
     const now = mockDateTime();
     return withMockNumberingTransaction(() => {
       const id = getNextLeaveId();
-      const actor = mockUsers.find(user => user.id === 1);
+      const actor = mockUsers.find((user) => user.id === 1);
       const tenantId = actor?.tenantId ?? null;
-      const department = mockDepartments.find(item => item.id === actor?.departmentId);
-      const tenant = mockTenants.find(item => item.id === tenantId);
-      const leaveNo = allocateMockBusinessNumber({ scene: 'biz.leave', tenantId, allocationKey: String(id),
-        context: { categoryCode: body.leaveType, username: actor?.username ?? 'admin', nickname: actor?.nickname ?? '管理员',
+      const department = mockDepartments.find((item) => item.id === actor?.departmentId);
+      const tenant = mockTenants.find((item) => item.id === tenantId);
+      const leaveNo = allocateMockBusinessNumber({
+        scene: 'biz.leave',
+        tenantId,
+        allocationKey: String(id),
+        context: {
+          categoryCode: body.leaveType,
+          username: actor?.username ?? 'admin',
+          nickname: actor?.nickname ?? '管理员',
           tenantCode: tenant?.code ?? 'platform',
-          ...(department ? { departmentId: department.id, departmentCode: department.code, departmentName: department.name } : {}) },
+          ...(department
+            ? { departmentId: department.id, departmentCode: department.code, departmentName: department.name }
+            : {}),
+        },
       });
       const leave: BizLeave = {
-        id, leaveNo, leaveType: body.leaveType, startDate: body.startDate, endDate: body.endDate,
-        days: body.days, reason: body.reason ?? null, status: 'draft', workflowInstanceId: null,
-        workflowStatus: null, applicantId: 1, applicantName: '管理员', tenantId, createdAt: now, updatedAt: now,
+        id,
+        leaveNo,
+        leaveType: body.leaveType,
+        startDate: body.startDate,
+        endDate: body.endDate,
+        days: body.days,
+        reason: body.reason ?? null,
+        status: 'draft',
+        workflowInstanceId: null,
+        workflowStatus: null,
+        applicantId: 1,
+        applicantName: '管理员',
+        tenantId,
+        createdAt: now,
+        updatedAt: now,
       };
       mockBizLeaves.unshift(leave);
       attachMockBusinessNumber({ scene: 'biz.leave', tenantId, number: leaveNo, businessKey: String(id) });

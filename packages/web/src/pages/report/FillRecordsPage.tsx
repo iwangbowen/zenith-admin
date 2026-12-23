@@ -1,11 +1,29 @@
 import { useMemo, useRef, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { toHistoryState } from '@/lib/router-core';
-import { Banner, Button, Descriptions, Form, Modal, SideSheet, Space, Spin, TabPane, Tabs, Tag, Toast, Typography } from '@douyinfe/semi-ui';
+import {
+  Banner,
+  Button,
+  Descriptions,
+  Form,
+  Modal,
+  SideSheet,
+  Space,
+  Spin,
+  TabPane,
+  Tabs,
+  Tag,
+  Toast,
+  Typography,
+} from '@douyinfe/semi-ui';
 import type { FormApi } from '@douyinfe/semi-ui/lib/es/form/interface';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { ClipboardPlus, ExternalLink } from 'lucide-react';
-import { REPORT_FILL_RECORD_STATUS_LABELS, REPORT_FILL_RECORD_STATUS_OPTIONS, REPORT_FILL_SYNC_STATUS_LABELS } from '@zenith/shared/report';
+import {
+  REPORT_FILL_RECORD_STATUS_LABELS,
+  REPORT_FILL_RECORD_STATUS_OPTIONS,
+  REPORT_FILL_SYNC_STATUS_LABELS,
+} from '@zenith/shared/report';
 import type { ReportFillRecord, ReportFillRecordStatus } from '@zenith/shared/report';
 import type { AsyncTask } from '@zenith/shared/tasks';
 import ConfigurableTable from '@/components/ConfigurableTable';
@@ -54,16 +72,21 @@ const DEFAULT_MINE: MineFilters = { keyword: '' };
 const DEFAULT_ADMIN: AdminFilters = {};
 
 function recordStatusTag(status: ReportFillRecordStatus) {
-  const color = status === 'approved'
-    ? 'green'
-    : status === 'rejected'
-      ? 'red'
-      : status === 'submitted' || status === 'in_review'
-        ? 'blue'
-        : status === 'cancelled'
-          ? 'grey'
-          : 'amber';
-  return <Tag size="small" color={color}>{REPORT_FILL_RECORD_STATUS_LABELS[status]}</Tag>;
+  const color =
+    status === 'approved'
+      ? 'green'
+      : status === 'rejected'
+        ? 'red'
+        : status === 'submitted' || status === 'in_review'
+          ? 'blue'
+          : status === 'cancelled'
+            ? 'grey'
+            : 'amber';
+  return (
+    <Tag size="small" color={color}>
+      {REPORT_FILL_RECORD_STATUS_LABELS[status]}
+    </Tag>
+  );
 }
 
 function syncStatus(record: ReportFillRecord, task?: AsyncTask) {
@@ -71,7 +94,11 @@ function syncStatus(record: ReportFillRecord, task?: AsyncTask) {
     return <AsyncTaskProgress task={task} noteDisplay="tooltip" />;
   }
   const color = record.syncStatus === 'succeeded' ? 'green' : record.syncStatus === 'failed' ? 'red' : 'grey';
-  return <Tag size="small" color={color}>{REPORT_FILL_SYNC_STATUS_LABELS[record.syncStatus]}</Tag>;
+  return (
+    <Tag size="small" color={color}>
+      {REPORT_FILL_SYNC_STATUS_LABELS[record.syncStatus]}
+    </Tag>
+  );
 }
 
 export default function FillRecordsPage() {
@@ -80,9 +107,14 @@ export default function FillRecordsPage() {
   const canCreate = hasPermission('report:fill:record:create');
   const canReview = shouldShowFillReviewTab(hasPermission('report:fill:record:review'));
   const [activeTab, setActiveTab] = useUrlTabState(['mine', 'admin'] as const, 'mine');
-  const { sort, sortColumn, changeSort } = useServerTableSort(['submittedAt'] as const, { defaultSort: { sortBy: 'submittedAt', sortOrder: 'desc' } });
+  const { sort, sortColumn, changeSort } = useServerTableSort(['submittedAt'] as const, {
+    defaultSort: { sortBy: 'submittedAt', sortOrder: 'desc' },
+  });
   const mineSearch = useListSearch<MineFilters>({ defaults: DEFAULT_MINE, listKey: reportFillKeys.recordMineLists });
-  const adminSearch = useListSearch<AdminFilters>({ defaults: DEFAULT_ADMIN, listKey: reportFillKeys.recordAdminLists });
+  const adminSearch = useListSearch<AdminFilters>({
+    defaults: DEFAULT_ADMIN,
+    listKey: reportFillKeys.recordAdminLists,
+  });
   const mineSubmitted = mineSearch.submittedParams;
   const adminSubmitted = adminSearch.submittedParams;
   const [detailId, setDetailId] = useState<number>();
@@ -111,12 +143,15 @@ export default function FillRecordsPage() {
     ...mineFilterQuery,
     ...sort,
   });
-  const adminQuery = useReportFillRecordAdmin({
-    page: adminSearch.page,
-    pageSize: adminSearch.pageSize,
-    ...adminFilterQuery,
-    ...sort,
-  }, canReview);
+  const adminQuery = useReportFillRecordAdmin(
+    {
+      page: adminSearch.page,
+      pageSize: adminSearch.pageSize,
+      ...adminFilterQuery,
+      ...sort,
+    },
+    canReview,
+  );
   const detailQuery = useReportFillRecordDetail(detailId);
   const { tasks: fillTasks } = useMyAsyncTasks({ taskTypes: ['report-fill-sync'], pageSize: 100 });
   const reviewMutation = useReviewReportFillRecord();
@@ -134,7 +169,10 @@ export default function FillRecordsPage() {
     }
     const template = findTemplate(record);
     const entryCode = template?.code ?? `record-${record.templateId}`;
-    void navigate({ href: `/report/fill/${encodeURIComponent(entryCode)}?recordId=${record.id}`, state: toHistoryState({ tabTitle: `填报·${template?.name ?? record.templateName ?? entryCode}` }) });
+    void navigate({
+      href: `/report/fill/${encodeURIComponent(entryCode)}?recordId=${record.id}`,
+      state: toHistoryState({ tabTitle: `填报·${template?.name ?? record.templateName ?? entryCode}` }),
+    });
   }
 
   async function handleWithdraw(record: ReportFillRecord) {
@@ -159,7 +197,10 @@ export default function FillRecordsPage() {
 
   const reviewSave = {
     isPending: reviewMutation.isPending,
-    mutateAsync: async (vars: { id?: number; values: { decision: typeof reviewDecision; expectedRevision: number; comment?: string } }) => {
+    mutateAsync: async (vars: {
+      id?: number;
+      values: { decision: typeof reviewDecision; expectedRevision: number; comment?: string };
+    }) => {
       try {
         return await reviewMutation.mutateAsync({ params: { id: vars.id ?? 0 }, body: vars.values });
       } catch (error) {
@@ -177,14 +218,18 @@ export default function FillRecordsPage() {
       }
     },
   };
-  const reviewModal = useEditModal<ReportFillRecord, { comment?: string }, { decision: typeof reviewDecision; expectedRevision: number; comment?: string }>({
+  const reviewModal = useEditModal<
+    ReportFillRecord,
+    { comment?: string },
+    { decision: typeof reviewDecision; expectedRevision: number; comment?: string }
+  >({
     save: reviewSave,
     beforeSave: (values, { editing }) => ({
       decision: reviewDecision,
       expectedRevision: editing?.revision ?? 0,
       comment: values.comment?.trim() || undefined,
     }),
-    successMessage: () => reviewDecision === 'approved' ? '审核已通过' : '记录已拒绝',
+    successMessage: () => (reviewDecision === 'approved' ? '审核已通过' : '记录已拒绝'),
     onSaved: (_saved, { editing }) => {
       if (detailId === editing?.id) void detailQuery.refetch();
     },
@@ -192,47 +237,64 @@ export default function FillRecordsPage() {
 
   const createColumns = (admin: boolean): ColumnProps<ReportFillRecord>[] => [
     { title: '记录号', dataIndex: 'id', width: 90, render: (value: number) => `#${value}` },
-    { title: '模板', dataIndex: 'templateName', minWidth: 180, render: (value: string | null, record) => renderEllipsis(value || `模板 #${record.templateId}`) },
-    ...(admin ? [{
-      title: '提交人',
-      dataIndex: 'submitterName',
-      width: 120,
-      render: (value: string | null, record: ReportFillRecord) => value || `用户 #${record.submitterId}`,
-    } satisfies ColumnProps<ReportFillRecord>] : []),
+    {
+      title: '模板',
+      dataIndex: 'templateName',
+      minWidth: 180,
+      render: (value: string | null, record) => renderEllipsis(value || `模板 #${record.templateId}`),
+    },
+    ...(admin
+      ? [
+          {
+            title: '提交人',
+            dataIndex: 'submitterName',
+            width: 120,
+            render: (value: string | null, record: ReportFillRecord) => value || `用户 #${record.submitterId}`,
+          } satisfies ColumnProps<ReportFillRecord>,
+        ]
+      : []),
     { title: '模板版本', dataIndex: 'templateRevision', width: 90 },
     {
       title: '工作流',
       dataIndex: 'workflowInstanceId',
       width: 120,
-      render: (value: number | null) => value ? (
-        <Button
-          theme="borderless"
-          size="small"
-          icon={<ExternalLink size={13} />}
-          onClick={() => void navigate({ href: `/workflow/instance/${value}` })}
-        >
-          #{value}
-        </Button>
-      ) : EMPTY_PLACEHOLDER,
+      render: (value: number | null) =>
+        value ? (
+          <Button
+            theme="borderless"
+            size="small"
+            icon={<ExternalLink size={13} />}
+            onClick={() => void navigate({ href: `/workflow/instance/${value}` })}
+          >
+            #{value}
+          </Button>
+        ) : (
+          EMPTY_PLACEHOLDER
+        ),
     },
     {
       title: '消费同步',
       dataIndex: 'syncStatus',
       width: 190,
-      render: (_value: string, record) => syncStatus(
-        record,
-        record.syncTaskId ? taskMap.get(record.syncTaskId) : undefined,
-      ),
+      render: (_value: string, record) =>
+        syncStatus(record, record.syncTaskId ? taskMap.get(record.syncTaskId) : undefined),
     },
     {
       title: '消费数据集',
       dataIndex: 'generatedDatasetId',
       width: 120,
-      render: (value: number | null, record) => record.status === 'approved' && value ? (
-        <Button theme="borderless" size="small" onClick={() => void navigate({ href: `/report/datasets?resourceId=${value}` })}>
-          数据集 #{value}
-        </Button>
-      ) : EMPTY_PLACEHOLDER,
+      render: (value: number | null, record) =>
+        record.status === 'approved' && value ? (
+          <Button
+            theme="borderless"
+            size="small"
+            onClick={() => void navigate({ href: `/report/datasets?resourceId=${value}` })}
+          >
+            数据集 #{value}
+          </Button>
+        ) : (
+          EMPTY_PLACEHOLDER
+        ),
     },
     { ...dateTimeColumn('提交时间', 'submittedAt'), ...sortColumn('submittedAt') },
     dateTimeColumn('更新时间', 'updatedAt'),
@@ -249,32 +311,39 @@ export default function FillRecordsPage() {
       desktopInlineKeys: admin ? ['detail', 'review'] : ['detail', 'edit'],
       actions: (record) => [
         { key: 'detail', label: '详情', onClick: () => setDetailId(record.id) },
-        ...(!admin ? [{
-          key: 'edit',
-          label: record.status === 'rejected' ? '修改重提' : '编辑',
-          hidden: !hasPermission('report:fill:record:update') || !canRunFillRecordAction(record, 'edit'),
-          onClick: () => openEntry(record),
-        }, {
-          key: 'withdraw',
-          label: record.status === 'draft' ? '取消草稿' : '撤回',
-          danger: record.status === 'draft',
-          hidden: !hasPermission('report:fill:record:cancel') || !canRunFillRecordAction(record, 'withdraw'),
-          onClick: () => {
-            Modal.confirm({
-              title: record.status === 'draft' ? '取消该草稿？' : '撤回该填报？',
-              content: '操作后当前记录将变为已取消。',
-              onOk: () => handleWithdraw(record),
-            });
-          },
-        }] : [{
-          key: 'review',
-          label: '审核',
-          hidden: !canRunFillRecordAction(record, 'review', canReview),
-          onClick: () => {
-            setReviewDecision('approved');
-            reviewModal.openEdit(record);
-          },
-        }]),
+        ...(!admin
+          ? [
+              {
+                key: 'edit',
+                label: record.status === 'rejected' ? '修改重提' : '编辑',
+                hidden: !hasPermission('report:fill:record:update') || !canRunFillRecordAction(record, 'edit'),
+                onClick: () => openEntry(record),
+              },
+              {
+                key: 'withdraw',
+                label: record.status === 'draft' ? '取消草稿' : '撤回',
+                danger: record.status === 'draft',
+                hidden: !hasPermission('report:fill:record:cancel') || !canRunFillRecordAction(record, 'withdraw'),
+                onClick: () => {
+                  Modal.confirm({
+                    title: record.status === 'draft' ? '取消该草稿？' : '撤回该填报？',
+                    content: '操作后当前记录将变为已取消。',
+                    onOk: () => handleWithdraw(record),
+                  });
+                },
+              },
+            ]
+          : [
+              {
+                key: 'review',
+                label: '审核',
+                hidden: !canRunFillRecordAction(record, 'review', canReview),
+                onClick: () => {
+                  setReviewDecision('approved');
+                  reviewModal.openEdit(record);
+                },
+              },
+            ]),
       ],
     }),
   ];
@@ -282,20 +351,22 @@ export default function FillRecordsPage() {
   const mineColumns = createColumns(false);
   const adminColumns = createColumns(true);
 
-  const mineKeyword = (
-    <KeywordInput placeholder="搜索模板名称/编码" {...mineSearch.bindKeyword('keyword')} />
-  );
-  const templateFilter = (value: number | undefined, onChange: (value?: number) => void) => canCreate ? (
-    <FilterSelect
-      placeholder="全部模板"
-      items={templates.map((template) => ({ value: template.id, label: template.name }))}
-      value={value}
-      onChange={(next) => onChange(next)}
-      width={160}
-      filter
-    />
-  ) : null;
-  const statusFilter = (value: ReportFillRecordStatus | undefined, onChange: (value?: ReportFillRecordStatus) => void) => (
+  const mineKeyword = <KeywordInput placeholder="搜索模板名称/编码" {...mineSearch.bindKeyword('keyword')} />;
+  const templateFilter = (value: number | undefined, onChange: (value?: number) => void) =>
+    canCreate ? (
+      <FilterSelect
+        placeholder="全部模板"
+        items={templates.map((template) => ({ value: template.id, label: template.name }))}
+        value={value}
+        onChange={(next) => onChange(next)}
+        width={160}
+        filter
+      />
+    ) : null;
+  const statusFilter = (
+    value: ReportFillRecordStatus | undefined,
+    onChange: (value?: ReportFillRecordStatus) => void,
+  ) => (
     <StatusSelect
       items={REPORT_FILL_RECORD_STATUS_OPTIONS}
       value={value}
@@ -308,21 +379,30 @@ export default function FillRecordsPage() {
 
   return (
     <div className="page-container page-tabs-page">
-      <Tabs collapsible="auto" type="line" activeKey={activeTab} onChange={(key) => setActiveTab(key as typeof activeTab)}>
+      <Tabs
+        collapsible="auto"
+        type="line"
+        activeKey={activeTab}
+        onChange={(key) => setActiveTab(key as typeof activeTab)}
+      >
         <TabPane tab="我的填报" itemKey="mine">
           <ListSearchToolbar
             keyword={mineKeyword}
-            filters={(
+            filters={
               <>
                 {statusFilter(mineSearch.draftParams.status, mineSearch.setField('status'))}
                 {templateFilter(mineSearch.draftParams.templateId, mineSearch.setField('templateId'))}
               </>
-            )}
+            }
             onSearch={mineSearch.handleSearch}
             onReset={mineSearch.handleReset}
-            create={canCreate ? (
-              <Button type="primary" icon={<ClipboardPlus size={14} />} onClick={() => openEntry()}>新增填报</Button>
-            ) : null}
+            create={
+              canCreate ? (
+                <Button type="primary" icon={<ClipboardPlus size={14} />} onClick={() => openEntry()}>
+                  新增填报
+                </Button>
+              ) : null
+            }
           />
           <ConfigurableTable<ReportFillRecord>
             columns={mineColumns}
@@ -334,7 +414,7 @@ export default function FillRecordsPage() {
         {canReview && (
           <TabPane tab="审核管理" itemKey="admin">
             <ListSearchToolbar
-              filters={(
+              filters={
                 <>
                   {statusFilter(adminSearch.draftParams.status, adminSearch.setField('status'))}
                   {templateFilter(adminSearch.draftParams.templateId, adminSearch.setField('templateId'))}
@@ -346,17 +426,17 @@ export default function FillRecordsPage() {
                     filter
                   />
                 </>
-              )}
+              }
               onSearch={adminSearch.handleSearch}
               onReset={adminSearch.handleReset}
-              actions={(
+              actions={
                 <ExportButton
                   entity="report.fill-records"
                   query={adminFilterQuery}
                   executionMode="async"
                   permission="report:fill:record:export"
                 />
-              )}
+              }
             />
             <ConfigurableTable<ReportFillRecord>
               columns={adminColumns}
@@ -373,30 +453,48 @@ export default function FillRecordsPage() {
         visible={Boolean(detailId)}
         width={680}
         onCancel={() => setDetailId(undefined)}
-        footer={detail ? (
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-            {detail.workflowInstanceId && (
-              <Button onClick={() => void navigate({ href: `/workflow/instance/${detail.workflowInstanceId}` })}>查看工作流</Button>
-            )}
-            {canRunFillRecordAction(detail, 'edit') && hasPermission('report:fill:record:update') && (
-              <Button type="primary" onClick={() => openEntry(detail)}>编辑记录</Button>
-            )}
-            {canRunFillRecordAction(detail, 'review', canReview) && (
-              <>
-                <Button type="danger" onClick={() => {
-                  setReviewDecision('rejected');
-                  reviewModal.openEdit(detail);
-                }}>拒绝</Button>
-                <Button type="primary" onClick={() => {
-                  setReviewDecision('approved');
-                  reviewModal.openEdit(detail);
-                }}>通过</Button>
-              </>
-            )}
-          </div>
-        ) : null}
+        footer={
+          detail ? (
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+              {detail.workflowInstanceId && (
+                <Button onClick={() => void navigate({ href: `/workflow/instance/${detail.workflowInstanceId}` })}>
+                  查看工作流
+                </Button>
+              )}
+              {canRunFillRecordAction(detail, 'edit') && hasPermission('report:fill:record:update') && (
+                <Button type="primary" onClick={() => openEntry(detail)}>
+                  编辑记录
+                </Button>
+              )}
+              {canRunFillRecordAction(detail, 'review', canReview) && (
+                <>
+                  <Button
+                    type="danger"
+                    onClick={() => {
+                      setReviewDecision('rejected');
+                      reviewModal.openEdit(detail);
+                    }}
+                  >
+                    拒绝
+                  </Button>
+                  <Button
+                    type="primary"
+                    onClick={() => {
+                      setReviewDecision('approved');
+                      reviewModal.openEdit(detail);
+                    }}
+                  >
+                    通过
+                  </Button>
+                </>
+              )}
+            </div>
+          ) : null
+        }
       >
-        {detailQuery.isLoading ? <Spin /> : detailQuery.isError ? (
+        {detailQuery.isLoading ? (
+          <Spin />
+        ) : detailQuery.isError ? (
           <Banner type="danger" closeIcon={null} description={detailQuery.error.message} />
         ) : detail ? (
           <Space vertical align="start" spacing={16} style={{ width: '100%' }}>
@@ -416,7 +514,11 @@ export default function FillRecordsPage() {
             {detail.syncError && <Banner type="danger" closeIcon={null} description={detail.syncError} />}
             {detail.status === 'approved' && detail.generatedDatasetId && (
               <div>
-                <Banner type="success" closeIcon={null} description={`已同步为治理数据集 #${detail.generatedDatasetId}`} />
+                <Banner
+                  type="success"
+                  closeIcon={null}
+                  description={`已同步为治理数据集 #${detail.generatedDatasetId}`}
+                />
                 <div>
                   <Button
                     theme="borderless"
@@ -448,13 +550,13 @@ export default function FillRecordsPage() {
         width={500}
         onCancel={reviewModal.close}
         onOk={reviewModal.modalProps.onOk}
-        okButtonProps={{ ...reviewModal.modalProps.okButtonProps, type: reviewDecision === 'approved' ? 'primary' : 'danger' }}
+        okButtonProps={{
+          ...reviewModal.modalProps.okButtonProps,
+          type: reviewDecision === 'approved' ? 'primary' : 'danger',
+        }}
         closeOnEsc
       >
-        <Form
-          {...reviewModal.formProps}
-          key={`${reviewModal.formKey}-${reviewDecision}`}
-        >
+        <Form {...reviewModal.formProps} key={`${reviewModal.formKey}-${reviewDecision}`}>
           <Form.TextArea
             field="comment"
             label="审核意见"
@@ -471,20 +573,35 @@ export default function FillRecordsPage() {
         width={520}
         onCancel={() => setEntryVisible(false)}
         onOk={async () => {
-          const values = await entryFormApi.current?.validate() as { templateId: number };
+          const values = (await entryFormApi.current?.validate()) as { templateId: number };
           const template = templates.find((item) => item.id === Number(values.templateId));
-          if (!template) { Toast.error('模板不存在或已下线'); abortSubmit(); }
+          if (!template) {
+            Toast.error('模板不存在或已下线');
+            abortSubmit();
+          }
           setEntryVisible(false);
-          void navigate({ href: `/report/fill/${encodeURIComponent(template.code)}`, state: toHistoryState({ tabTitle: `填报·${template.name}` }) });
+          void navigate({
+            href: `/report/fill/${encodeURIComponent(template.code)}`,
+            state: toHistoryState({ tabTitle: `填报·${template.name}` }),
+          });
         }}
       >
-        <Form labelPosition="left" labelWidth={90} getFormApi={(api) => { entryFormApi.current = api; }}>
+        <Form
+          labelPosition="left"
+          labelWidth={90}
+          getFormApi={(api) => {
+            entryFormApi.current = api;
+          }}
+        >
           <Form.Select
             field="templateId"
             label="填报模板"
             style={{ width: '100%' }}
             rules={[{ required: true, message: '请选择填报模板' }]}
-            optionList={templates.map((template) => ({ value: template.id, label: `${template.name}（${template.code}）` }))}
+            optionList={templates.map((template) => ({
+              value: template.id,
+              label: `${template.name}（${template.code}）`,
+            }))}
             filter
           />
         </Form>

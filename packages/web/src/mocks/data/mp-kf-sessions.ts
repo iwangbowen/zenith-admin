@@ -1,5 +1,12 @@
 import type { MpKfSession, MpKfSessionEvent, MpKfRoutingConfig, MpKfSessionStats, MpMessage } from '@zenith/shared/mp';
-import { SEED_MP_KF_SESSIONS, SEED_MP_KF_SESSION_EVENTS, SEED_MP_KF_ROUTING_CONFIGS, SEED_MP_KF_ACCOUNTS, SEED_MP_FANS, SEED_MP_MESSAGES } from '@zenith/shared/seed';
+import {
+  SEED_MP_KF_SESSIONS,
+  SEED_MP_KF_SESSION_EVENTS,
+  SEED_MP_KF_ROUTING_CONFIGS,
+  SEED_MP_KF_ACCOUNTS,
+  SEED_MP_FANS,
+  SEED_MP_MESSAGES,
+} from '@zenith/shared/seed';
 import { mockDateTime } from '@/mocks/utils/date';
 import { nextIdFrom } from '@/mocks/utils/handlers';
 
@@ -68,18 +75,29 @@ export const mockMpKfRoutingConfigs: MpKfRoutingConfig[] = SEED_MP_KF_ROUTING_CO
 }));
 
 let nextEventId = nextIdFrom(mockMpKfSessionEvents);
-export function getNextMpKfEventId() { return nextEventId++; }
+export function getNextMpKfEventId() {
+  return nextEventId++;
+}
 
 let nextMsgId = nextIdFrom(mockMpKfMessages);
-export function getNextMpKfMessageId() { return nextMsgId++; }
+export function getNextMpKfMessageId() {
+  return nextMsgId++;
+}
 
 export function ensureMpKfConfig(accountId: number): MpKfRoutingConfig {
   let cfg = mockMpKfRoutingConfigs.find((c) => c.accountId === accountId);
   if (!cfg) {
     cfg = {
-      id: mockMpKfRoutingConfigs.length + 1, accountId, enabled: true, strategy: 'least_active',
-      maxConcurrent: 5, waitTimeoutMinutes: 3, idleTimeoutMinutes: 15, autoCloseEnabled: true,
-      welcomeText: null, updatedAt: mockDateTime(),
+      id: mockMpKfRoutingConfigs.length + 1,
+      accountId,
+      enabled: true,
+      strategy: 'least_active',
+      maxConcurrent: 5,
+      waitTimeoutMinutes: 3,
+      idleTimeoutMinutes: 15,
+      autoCloseEnabled: true,
+      welcomeText: null,
+      updatedAt: mockDateTime(),
     };
     mockMpKfRoutingConfigs.push(cfg);
   }

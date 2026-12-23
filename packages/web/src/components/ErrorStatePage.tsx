@@ -13,7 +13,13 @@ interface ErrorStatePageProps {
 }
 
 /** 整页错误态（403 / 404）：插画 + 文案 + 「返回首页 / 返回上一页」，并上报一次语义事件 */
-export default function ErrorStatePage({ image, darkModeImage, title, description, trackEventName }: ErrorStatePageProps) {
+export default function ErrorStatePage({
+  image,
+  darkModeImage,
+  title,
+  description,
+  trackEventName,
+}: ErrorStatePageProps) {
   const router = useRouter();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
 
@@ -23,14 +29,16 @@ export default function ErrorStatePage({ image, darkModeImage, title, descriptio
 
   return (
     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '60vh' }}>
-      <Empty
-        image={image}
-        darkModeImage={darkModeImage}
-        title={title}
-        description={description}
-      >
+      <Empty image={image} darkModeImage={darkModeImage} title={title} description={description}>
         <div style={{ display: 'flex', justifyContent: 'center', gap: 12, marginTop: 16 }}>
-          <Button type="primary" onClick={() => { void router.navigate({ to: '/' }).catch(() => {}); }}>返回首页</Button>
+          <Button
+            type="primary"
+            onClick={() => {
+              void router.navigate({ to: '/' }).catch(() => {});
+            }}
+          >
+            返回首页
+          </Button>
           <Button onClick={() => router.history.back()}>返回上一页</Button>
         </div>
       </Empty>

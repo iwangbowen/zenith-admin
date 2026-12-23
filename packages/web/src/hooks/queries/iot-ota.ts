@@ -1,7 +1,13 @@
 // oxlint-disable-next-line no-restricted-imports -- H5 保留：手写 useQuery / useMutation 的理由见本文件对应 hook 的注释；queryKey 仍由 contractKey 生成
 import { keepPreviousData, useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import type { OutputOf, QueryOf } from '@zenith/shared/core';
-import { iotFirmwareContract, iotOtaTaskContract, type InitIotFirmwareUploadInput, type IotFirmware, type IotOtaTask } from '@zenith/shared/iot';
+import {
+  iotFirmwareContract,
+  iotOtaTaskContract,
+  type InitIotFirmwareUploadInput,
+  type IotFirmware,
+  type IotOtaTask,
+} from '@zenith/shared/iot';
 import { fileContract } from '@zenith/shared/platform';
 import { invalidateEntityRelations } from '@/lib/entity-relation-cache';
 import { request } from '@/utils/request';
@@ -21,8 +27,12 @@ export const {
   useSave: useSaveIotFirmware,
   useDelete: useDeleteIotFirmwares,
 } = createResourceQueries(iotFirmwareContract, {
-  onSaved: (qc) => { void invalidateEntityRelations(qc); },
-  onDeleted: (qc) => { void invalidateEntityRelations(qc); },
+  onSaved: (qc) => {
+    void invalidateEntityRelations(qc);
+  },
+  onDeleted: (qc) => {
+    void invalidateEntityRelations(qc);
+  },
 });
 
 /** 固件上传通道：init / 服务端分片 / 浏览器直传都由固件契约派生 */
@@ -36,7 +46,8 @@ const FIRMWARE_UPLOAD_ENDPOINTS: BusinessUploadEndpoints<IotFirmware> = {
   },
   direct: {
     partUrl: (uploadId, partNumber) => api(fileContract.businessUploadPartUrl, { params: { uploadId, partNumber } }),
-    partAck: (uploadId, partNumber, body) => api(fileContract.businessUploadPartAck, { params: { uploadId, partNumber }, body }),
+    partAck: (uploadId, partNumber, body) =>
+      api(fileContract.businessUploadPartAck, { params: { uploadId, partNumber }, body }),
     status: (uploadId) => api(fileContract.businessUploadStatus, { params: { uploadId } }),
     complete: (uploadId) => api(iotFirmwareContract.uploadComplete, { body: { uploadId } }),
     abort: (uploadId) => api(fileContract.businessUploadAbort, { params: { uploadId } }),
@@ -60,7 +71,14 @@ export function useUploadIotFirmware() {
   const qc = useQueryClient();
   const chunkThreshold = useChunkUploadThreshold();
   return useMutation({
-    mutationFn: ({ file, productId, version, releaseNotes, onProgress, signal }: UploadIotFirmwareVariables): Promise<IotFirmware> => {
+    mutationFn: ({
+      file,
+      productId,
+      version,
+      releaseNotes,
+      onProgress,
+      signal,
+    }: UploadIotFirmwareVariables): Promise<IotFirmware> => {
       if (file.size > chunkThreshold) {
         return uploadBusinessFile<IotFirmware>({
           file,
@@ -76,7 +94,12 @@ export function useUploadIotFirmware() {
       formData.append('productId', String(productId));
       formData.append('version', version);
       if (releaseNotes) formData.append('releaseNotes', releaseNotes);
-      return request.postForm<OutputOf<typeof iotFirmwareContract.upload>>(urlOf(iotFirmwareContract.upload), formData, { onProgress, signal }).then(unwrap);
+      return request
+        .postForm<OutputOf<typeof iotFirmwareContract.upload>>(urlOf(iotFirmwareContract.upload), formData, {
+          onProgress,
+          signal,
+        })
+        .then(unwrap);
     },
     onSuccess: () => {
       void invalidateEntityRelations(qc);
@@ -103,11 +126,15 @@ export const iotOtaTaskDeviceKeys = {
 };
 
 export function useIotOtaTaskDevices(taskId: number | null, params: IotOtaTaskDeviceListParams, polling = false) {
-  return useApiQuery(iotOtaTaskContract.devices, { params: { id: taskId ?? 0 }, query: params }, {
-    enabled: taskId !== null,
-    refetchInterval: polling ? 5_000 : false,
-    placeholderData: keepPreviousData,
-  });
+  return useApiQuery(
+    iotOtaTaskContract.devices,
+    { params: { id: taskId ?? 0 }, query: params },
+    {
+      enabled: taskId !== null,
+      refetchInterval: polling ? 5_000 : false,
+      placeholderData: keepPreviousData,
+    },
+  );
 }
 
 /** 创建升级任务：任务与固件（任务数列）都要刷新 */

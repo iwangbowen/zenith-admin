@@ -7,11 +7,7 @@ import {
   mockReportDatasets,
   mockReportDatasources,
 } from '@/mocks/data/report';
-import {
-  mockReportChatbiMessages,
-  mockReportChatbiSessions,
-  nextReportP2Id,
-} from '@/mocks/data/report-p2';
+import { mockReportChatbiMessages, mockReportChatbiSessions, nextReportP2Id } from '@/mocks/data/report-p2';
 import { removeWhere } from '@/mocks/utils/array';
 import { mock } from '@/mocks/utils/contract';
 import { mockDateTime } from '@/mocks/utils/date';
@@ -28,7 +24,8 @@ function ownedSession(id: number): ReportChatbiSession | undefined {
 function sessionDetail(session: ReportChatbiSession): ReportChatbiSessionDetail {
   return {
     session,
-    messages: mockReportChatbiMessages.filter((message) => message.sessionId === session.id)
+    messages: mockReportChatbiMessages
+      .filter((message) => message.sessionId === session.id)
       .sort((a, b) => a.id - b.id),
   };
 }
@@ -46,24 +43,29 @@ function addMessage(message: Omit<ReportChatbiMessage, 'id' | 'tenantId' | 'crea
 
 export const reportChatbiHandlers = [
   mock(reportChatbiContract.sessions, ({ query, ok, paginate }) => {
-    const list = mockReportChatbiSessions.filter((item) =>
-      item.userId === DEMO_USER_ID
-      && includesKeyword(query.keyword, item.title)
-      && matchesFilter(item.status, query.status)
-      && matchesFilter(item.userId, query.userId));
+    const list = mockReportChatbiSessions.filter(
+      (item) =>
+        item.userId === DEMO_USER_ID &&
+        includesKeyword(query.keyword, item.title) &&
+        matchesFilter(item.status, query.status) &&
+        matchesFilter(item.userId, query.userId),
+    );
     return ok(paginate(list));
   }),
 
   mock(reportChatbiContract.createSession, ({ body, ok }) => {
     const datasetId = body.datasetId ?? null;
     const dataset = datasetId ? mockReportDatasets.find((item) => item.id === datasetId) : null;
-    const datasource = mockReportDatasources.find((item) => item.id === (dataset?.datasourceId ?? body.datasourceId ?? null));
+    const datasource = mockReportDatasources.find(
+      (item) => item.id === (dataset?.datasourceId ?? body.datasourceId ?? null),
+    );
     if (!datasource) return badRequest('必须选择有效的数据源或数据集上下文', { status: 400 });
     const requestedTables = body.allowedTables ?? [];
     const allowedTables = requestedTables.length
-      ? requestedTables.filter((table) => SAFE_TABLES.includes(table as typeof SAFE_TABLES[number]))
+      ? requestedTables.filter((table) => SAFE_TABLES.includes(table as (typeof SAFE_TABLES)[number]))
       : [...SAFE_TABLES];
-    if (requestedTables.length && allowedTables.length !== requestedTables.length) return badRequest('包含不允许访问的数据表', { status: 400 });
+    if (requestedTables.length && allowedTables.length !== requestedTables.length)
+      return badRequest('包含不允许访问的数据表', { status: 400 });
     const now = mockDateTime();
     const session: ReportChatbiSession = {
       id: nextReportP2Id('chatbi-session', mockReportChatbiSessions),
@@ -80,9 +82,16 @@ export const reportChatbiHandlers = [
         datasetId: dataset?.id ?? null,
         tables: allowedTables.map((name) => ({
           name,
-          columns: name === 'departments'
-            ? [{ name: 'id', type: 'number' }, { name: 'name', type: 'string' }]
-            : [{ name: 'id', type: 'number' }, { name: 'status', type: 'string' }],
+          columns:
+            name === 'departments'
+              ? [
+                  { name: 'id', type: 'number' },
+                  { name: 'name', type: 'string' },
+                ]
+              : [
+                  { name: 'id', type: 'number' },
+                  { name: 'status', type: 'string' },
+                ],
         })),
         frozenAt: now,
       },
@@ -165,21 +174,30 @@ export const reportChatbiHandlers = [
       ? 'SELECT name, COUNT(*) AS user_count FROM departments GROUP BY name ORDER BY user_count DESC LIMIT 100'
       : 'SELECT type, COUNT(*) AS item_count FROM menus GROUP BY type ORDER BY item_count DESC LIMIT 100';
     const resultSample = asksDepartment
-      ? [{ name: '研发部', user_count: 28 }, { name: '产品部', user_count: 16 }]
-      : [{ type: 'directory', item_count: 33 }, { type: 'menu', item_count: 265 }];
+      ? [
+          { name: '研发部', user_count: 28 },
+          { name: '产品部', user_count: 16 },
+        ]
+      : [
+          { type: 'directory', item_count: 33 },
+          { type: 'menu', item_count: 265 },
+        ];
     const assistant = addMessage({
       sessionId: session.id,
       userId: DEMO_USER_ID,
       role: 'assistant',
       content: asksDepartment ? '研发部人数最多，其次是产品部。' : '按钮类型数量最多，其次是菜单类型。',
       generatedSql,
-      chartSuggestion: body.requestChart === false ? null : {
-        type: 'bar',
-        title: asksDepartment ? '部门用户数' : '菜单类型分布',
-        categoryField: asksDepartment ? 'name' : 'type',
-        valueFields: [asksDepartment ? 'user_count' : 'item_count'],
-        options: {},
-      },
+      chartSuggestion:
+        body.requestChart === false
+          ? null
+          : {
+              type: 'bar',
+              title: asksDepartment ? '部门用户数' : '菜单类型分布',
+              categoryField: asksDepartment ? 'name' : 'type',
+              valueFields: [asksDepartment ? 'user_count' : 'item_count'],
+              options: {},
+            },
       resultSample,
       resultRowCount: resultSample.length,
       resultByteSize: JSON.stringify(resultSample).length,
@@ -203,7 +221,8 @@ export const reportChatbiHandlers = [
 
   mock(reportChatbiContract.saveMessage, ({ params, body, ok }) => {
     const message = mockReportChatbiMessages.find((item) => item.id === params.id && item.userId === DEMO_USER_ID);
-    if (!message || message.role !== 'assistant' || !message.generatedSql) return notFound('可保存的 ChatBI 回答不存在', { status: 404 });
+    if (!message || message.role !== 'assistant' || !message.generatedSql)
+      return notFound('可保存的 ChatBI 回答不存在', { status: 404 });
     const name = body.name?.trim() ? body.name.trim() : `ChatBI 分析 ${message.id}`;
     const now = mockDateTime();
     if (body.resourceType === 'dataset') {
@@ -213,7 +232,11 @@ export const reportChatbiHandlers = [
         id: getNextReportDatasetId(),
         name,
         content: { sql: message.generatedSql },
-        fields: Object.keys(message.resultSample[0] ?? {}).map((field) => ({ name: field, label: field, type: 'string' as const })),
+        fields: Object.keys(message.resultSample[0] ?? {}).map((field) => ({
+          name: field,
+          label: field,
+          type: 'string' as const,
+        })),
         folderId: body.folderId ?? null,
         ownerId: DEMO_USER_ID,
         createdAt: now,
@@ -223,7 +246,10 @@ export const reportChatbiHandlers = [
       message.savedResourceType = 'dataset';
       message.savedResourceId = dataset.id;
       message.savedDatasetId = dataset.id;
-      return ok({ resourceType: 'dataset' as const, resourceId: dataset.id, name: dataset.name, datasetId: dataset.id }, '保存成功');
+      return ok(
+        { resourceType: 'dataset' as const, resourceId: dataset.id, name: dataset.name, datasetId: dataset.id },
+        '保存成功',
+      );
     }
     const targetDashboardId = body.targetDashboardId ?? null;
     const target = targetDashboardId ? mockReportDashboards.find((item) => item.id === targetDashboardId) : null;
@@ -243,7 +269,10 @@ export const reportChatbiHandlers = [
       message.savedResourceType = 'dashboard';
       message.savedResourceId = target.id;
       message.savedDashboardId = target.id;
-      return ok({ resourceType: 'dashboard' as const, resourceId: target.id, name: target.name, datasetId: null }, '保存成功');
+      return ok(
+        { resourceType: 'dashboard' as const, resourceId: target.id, name: target.name, datasetId: null },
+        '保存成功',
+      );
     }
     const source = mockReportDashboards[0];
     const dashboard = {
@@ -254,12 +283,14 @@ export const reportChatbiHandlers = [
       ownerId: DEMO_USER_ID,
       layout: [{ i: `chatbi_${message.id}`, x: 0, y: 0, w: 12, h: 6 }],
       canvasLayout: [],
-      widgets: [{
-        i: `chatbi_${message.id}`,
-        type: message.chartSuggestion?.type ?? 'table',
-        title: message.chartSuggestion?.title ?? name,
-        options: message.chartSuggestion?.options ?? {},
-      }],
+      widgets: [
+        {
+          i: `chatbi_${message.id}`,
+          type: message.chartSuggestion?.type ?? 'table',
+          title: message.chartSuggestion?.title ?? name,
+          options: message.chartSuggestion?.options ?? {},
+        },
+      ],
       filters: [],
       lifecycleStatus: 'draft' as const,
       revision: 1,
@@ -274,11 +305,16 @@ export const reportChatbiHandlers = [
     message.savedResourceType = 'dashboard';
     message.savedResourceId = dashboard.id;
     message.savedDashboardId = dashboard.id;
-    return ok({ resourceType: 'dashboard' as const, resourceId: dashboard.id, name: dashboard.name, datasetId: null }, '保存成功');
+    return ok(
+      { resourceType: 'dashboard' as const, resourceId: dashboard.id, name: dashboard.name, datasetId: null },
+      '保存成功',
+    );
   }),
 
   mock(reportChatbiContract.myQuota, ({ ok }) => {
-    const messages = mockReportChatbiMessages.filter((item) => item.userId === DEMO_USER_ID && item.role === 'assistant');
+    const messages = mockReportChatbiMessages.filter(
+      (item) => item.userId === DEMO_USER_ID && item.role === 'assistant',
+    );
     return ok({
       aiPromptTokensToday: messages.reduce((sum, item) => sum + item.promptTokens, 0),
       aiCompletionTokensToday: messages.reduce((sum, item) => sum + item.completionTokens, 0),
@@ -291,10 +327,12 @@ export const reportChatbiHandlers = [
   }),
 
   mock(reportChatbiContract.audit, ({ query, ok, paginate }) => {
-    const list = mockReportChatbiMessages.filter((item) =>
-      item.role === 'assistant'
-      && matchesFilter(item.userId, query.userId)
-      && (!query.failedOnly || Boolean(item.errorMessage)));
+    const list = mockReportChatbiMessages.filter(
+      (item) =>
+        item.role === 'assistant' &&
+        matchesFilter(item.userId, query.userId) &&
+        (!query.failedOnly || Boolean(item.errorMessage)),
+    );
     return ok(paginate(list));
   }),
 ];

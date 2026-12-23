@@ -34,7 +34,8 @@ export function createAppWebhookRouter(contract: AppWebhookContract, options: Ap
   const router = new OpenAPIHono({ defaultHook: validationHook });
 
   const deliveryBatchRetry = defineContractRoute(contract.batchRetryDeliveries, {
-    handler: async (c) => c.json(okBody(await scheduleBatchRetryDeliveries(c.req.valid('json').ids, domain), '已加入重试队列'), 200),
+    handler: async (c) =>
+      c.json(okBody(await scheduleBatchRetryDeliveries(c.req.valid('json').ids, domain), '已加入重试队列'), 200),
   });
 
   const events = defineContractRoute(contract.events, {
@@ -70,10 +71,13 @@ export function createAppWebhookRouter(contract: AppWebhookContract, options: Ap
   });
 
   const test = defineContractRoute(contract.test, {
-    handler: async (c) => c.json(okBody(await testSubscription(c.req.valid('param').id, domain), '已发送测试投递'), 200),
+    handler: async (c) =>
+      c.json(okBody(await testSubscription(c.req.valid('param').id, domain), '已发送测试投递'), 200),
   });
 
-  mountCrud(router, contract,
+  mountCrud(
+    router,
+    contract,
     {
       list: (q) => listSubscriptions(q, domain),
       get: (id) => getSubscription(id, domain),

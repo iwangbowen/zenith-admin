@@ -14,13 +14,24 @@ export interface CmsSubmitGuardResult {
 }
 
 /** 主体标识集合：IP + 会员 ID + 表单中的联系方式（email/phone），空值自动剔除 */
-export async function ensureCmsSubmitAllowed(subjects: Array<string | null | undefined>, bizRef: string): Promise<CmsSubmitGuardResult> {
+export async function ensureCmsSubmitAllowed(
+  subjects: Array<string | null | undefined>,
+  bizRef: string,
+): Promise<CmsSubmitGuardResult> {
   const values = [...new Set(subjects.filter((s): s is string => !!s?.trim()))];
   if (values.length === 0) return { watch: false };
-  const blocked = await decide({ kind: 'list', key: 'risk_blacklist' }, {}, { caller: 'cms.submit', tenantId: null, subjects: values, bizRef });
+  const blocked = await decide(
+    { kind: 'list', key: 'risk_blacklist' },
+    {},
+    { caller: 'cms.submit', tenantId: null, subjects: values, bizRef },
+  );
   if (blocked.matched) {
     throw new HTTPException(403, { message: '提交被拒绝：当前来源存在风险，请联系站点管理员' });
   }
-  const watched = await decide({ kind: 'list', key: 'cms_watchlist' }, {}, { caller: 'cms.submit', tenantId: null, subjects: values, bizRef });
+  const watched = await decide(
+    { kind: 'list', key: 'cms_watchlist' },
+    {},
+    { caller: 'cms.submit', tenantId: null, subjects: values, bizRef },
+  );
   return { watch: watched.matched };
 }

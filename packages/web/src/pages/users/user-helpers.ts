@@ -11,7 +11,7 @@ export function isAdminUser(user: Pick<User, 'username'>) {
 
 export function protectedSuperRoleId(user: User | null) {
   return user && isAdminUser(user) && user.tenantId == null
-    ? user.roles.find(role => role.code === 'super_admin')?.id
+    ? user.roles.find((role) => role.code === 'super_admin')?.id
     : undefined;
 }
 

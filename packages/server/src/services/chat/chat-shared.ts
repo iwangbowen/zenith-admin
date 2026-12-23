@@ -55,9 +55,7 @@ export function mapChatMessage(
 
 /** 联表查询行中的发送人信息（senderId 为空时返回 null，供 mapChatMessage 使用） */
 export function rowSender(r: { msg: { senderId: number | null }; nickname: string | null; avatar: string | null }) {
-  return r.msg.senderId
-    ? { id: r.msg.senderId, nickname: r.nickname ?? '', avatar: r.avatar ?? null }
-    : null;
+  return r.msg.senderId ? { id: r.msg.senderId, nickname: r.nickname ?? '', avatar: r.avatar ?? null } : null;
 }
 
 /** 加载用户的昵称和头像。成员选取时传入会话归属租户。 */
@@ -98,10 +96,19 @@ export async function ensureConversationMember(conversationId: number) {
 type ChatMemberRole = (typeof chatConversationMembers.$inferSelect)['role'];
 
 /** 群聊归属与操作者账号的租户一致。 */
-export async function requireChatGroup(conversationId: number, messages: { notGroup?: string; notFound?: string } = {}) {
-  const conversation = requireRow(await db.query.chatConversations.findFirst({
-    where: and(eq(chatConversations.id, conversationId), exactTenantCondition(chatConversations.tenantId, currentUser().tenantId)),
-  }), messages.notFound ?? '会话不存在');
+export async function requireChatGroup(
+  conversationId: number,
+  messages: { notGroup?: string; notFound?: string } = {},
+) {
+  const conversation = requireRow(
+    await db.query.chatConversations.findFirst({
+      where: and(
+        eq(chatConversations.id, conversationId),
+        exactTenantCondition(chatConversations.tenantId, currentUser().tenantId),
+      ),
+    }),
+    messages.notFound ?? '会话不存在',
+  );
   if (conversation.type !== 'group') throw new HTTPException(400, { message: messages.notGroup ?? '仅群聊支持该操作' });
   return conversation;
 }

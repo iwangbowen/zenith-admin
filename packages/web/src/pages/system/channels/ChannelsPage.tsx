@@ -9,11 +9,7 @@ import { ListSearchToolbar, useCrudOperationColumn } from '@/components/list-pag
 import { UserAvatar } from '@/components/UserAvatar';
 import { useDictItems } from '@/hooks/useDictItems';
 import { useEditModal } from '@/hooks/useEditModal';
-import {
-  useChannelList,
-  useDeleteChannel,
-  useSaveChannel,
-} from '@/hooks/queries/channels';
+import { useChannelList, useDeleteChannel, useSaveChannel } from '@/hooks/queries/channels';
 import { CreateButton } from '@/components/toolbar-controls';
 import { dateTimeColumn, renderEnabledStatusTag } from '@/utils/table-columns';
 import { useListPage } from '@/hooks/useListPage';
@@ -25,11 +21,19 @@ const TYPE_META: Record<string, { text: string; color: 'green' | 'blue' }> = {
 };
 
 // 频道各抽屉 / 弹层只在用户首次打开时加载；发布与自动回复共用完整富文本编辑器（wangEditor）。
-const ChannelPublishModal = lazy(() => import('./ChannelPublishModal').then((m) => ({ default: m.ChannelPublishModal })));
-const ChannelAutoReplyDrawer = lazy(() => import('./ChannelAutoReplyDrawer').then((m) => ({ default: m.ChannelAutoReplyDrawer })));
+const ChannelPublishModal = lazy(() =>
+  import('./ChannelPublishModal').then((m) => ({ default: m.ChannelPublishModal })),
+);
+const ChannelAutoReplyDrawer = lazy(() =>
+  import('./ChannelAutoReplyDrawer').then((m) => ({ default: m.ChannelAutoReplyDrawer })),
+);
 const ChannelMenuDrawer = lazy(() => import('./ChannelMenuDrawer').then((m) => ({ default: m.ChannelMenuDrawer })));
-const ChannelMessagesDrawer = lazy(() => import('./ChannelMessagesDrawer').then((m) => ({ default: m.ChannelMessagesDrawer })));
-const ChannelSubscribersDrawer = lazy(() => import('./ChannelSubscribersDrawer').then((m) => ({ default: m.ChannelSubscribersDrawer })));
+const ChannelMessagesDrawer = lazy(() =>
+  import('./ChannelMessagesDrawer').then((m) => ({ default: m.ChannelMessagesDrawer })),
+);
+const ChannelSubscribersDrawer = lazy(() =>
+  import('./ChannelSubscribersDrawer').then((m) => ({ default: m.ChannelSubscribersDrawer })),
+);
 
 export default function ChannelsPage() {
   const { hasPermission } = usePermission();
@@ -62,18 +66,31 @@ export default function ChannelsPage() {
       description: ch.description ?? '',
       status: ch.status,
     }),
-    beforeSave: (values, { isEdit }) => (
+    beforeSave: (values, { isEdit }) =>
       isEdit
-        ? { name: values.name, avatar: avatarUrl || null, description: values.description || null, status: values.status }
-        : { code: values.code, name: values.name, avatar: avatarUrl || null, description: values.description || null }
-    ),
+        ? {
+            name: values.name,
+            avatar: avatarUrl || null,
+            description: values.description || null,
+            status: values.status,
+          }
+        : { code: values.code, name: values.name, avatar: avatarUrl || null, description: values.description || null },
     successMessage: ({ isEdit }) => (isEdit ? '已更新' : '已创建'),
   });
 
-  const openCreate = () => { setAvatarUrl(''); modal.openCreate(); };
-  const openEdit = (ch: ChannelAdmin) => { setAvatarUrl(ch.avatar ?? ''); modal.openEdit(ch); };
+  const openCreate = () => {
+    setAvatarUrl('');
+    modal.openCreate();
+  };
+  const openEdit = (ch: ChannelAdmin) => {
+    setAvatarUrl(ch.avatar ?? '');
+    modal.openEdit(ch);
+  };
 
-  const openPublish = (ch: ChannelAdmin) => { setPublishTarget(ch); setPublishVisible(true); };
+  const openPublish = (ch: ChannelAdmin) => {
+    setPublishTarget(ch);
+    setPublishVisible(true);
+  };
 
   const operationColumn = useCrudOperationColumn<ChannelAdmin>({
     permission: 'channel:channel',
@@ -122,16 +139,28 @@ export default function ChannelsPage() {
 
   const columns: ColumnProps<ChannelAdmin>[] = [
     {
-      title: '频道', dataIndex: 'name',
+      title: '频道',
+      dataIndex: 'name',
       render: (v: string, r: ChannelAdmin) => (
         <Space align="center">
           <UserAvatar name={v} avatar={r.avatar} size={36} />
           <Typography.Text strong>{v}</Typography.Text>
-          <Typography.Text type="tertiary" size="small">{r.code}</Typography.Text>
+          <Typography.Text type="tertiary" size="small">
+            {r.code}
+          </Typography.Text>
         </Space>
       ),
     },
-    { title: '类型', dataIndex: 'type', width: 90, render: (v: string) => <Tag color={TYPE_META[v]?.color ?? 'grey'} size="small">{TYPE_META[v]?.text ?? v}</Tag> },
+    {
+      title: '类型',
+      dataIndex: 'type',
+      width: 90,
+      render: (v: string) => (
+        <Tag color={TYPE_META[v]?.color ?? 'grey'} size="small">
+          {TYPE_META[v]?.text ?? v}
+        </Tag>
+      ),
+    },
     { title: '订阅数', dataIndex: 'subscriberCount', width: 90, align: 'right' },
     { title: '消息数', dataIndex: 'messageCount', width: 90, align: 'right' },
     { title: '状态', dataIndex: 'status', width: 80, render: renderEnabledStatusTag },
@@ -148,10 +177,7 @@ export default function ChannelsPage() {
         actionTitle="频道操作"
       />
 
-      <ConfigurableTable<ChannelAdmin>
-        columns={columns}
-        {...tableProps}
-      />
+      <ConfigurableTable<ChannelAdmin> columns={columns} {...tableProps} />
 
       <EditFormModal modal={modal} title={modal.isEdit ? '编辑频道' : '新建运营号'} okText="保存" width={520}>
         <Form.Input

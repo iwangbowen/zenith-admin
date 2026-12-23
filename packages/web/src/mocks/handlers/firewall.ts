@@ -13,8 +13,26 @@ const mockRules: FirewallRule[] = [
   { id: '1', type: 'allow', protocol: 'tcp', port: '22', from: 'any', to: 'any', direction: 'in', comment: 'SSH' },
   { id: '2', type: 'allow', protocol: 'tcp', port: '80', from: 'any', to: 'any', direction: 'in', comment: 'HTTP' },
   { id: '3', type: 'allow', protocol: 'tcp', port: '443', from: 'any', to: 'any', direction: 'in', comment: 'HTTPS' },
-  { id: '4', type: 'allow', protocol: 'tcp', port: '3000', from: '127.0.0.1', to: 'any', direction: 'in', comment: 'Node Dev' },
-  { id: '5', type: 'deny', protocol: 'any', port: 'any', from: '192.168.1.100', to: 'any', direction: 'in', comment: null },
+  {
+    id: '4',
+    type: 'allow',
+    protocol: 'tcp',
+    port: '3000',
+    from: '127.0.0.1',
+    to: 'any',
+    direction: 'in',
+    comment: 'Node Dev',
+  },
+  {
+    id: '5',
+    type: 'deny',
+    protocol: 'any',
+    port: 'any',
+    from: '192.168.1.100',
+    to: 'any',
+    direction: 'in',
+    comment: null,
+  },
 ];
 
 export const firewallHandlers = [

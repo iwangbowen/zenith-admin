@@ -28,11 +28,21 @@ class FakeXhr {
     FakeXhr.instances.push(this);
   }
 
-  open() { /* no-op */ }
-  setRequestHeader(key: string, value: string) { this.headers[key] = value; }
-  getResponseHeader(key: string) { return key.toLowerCase() === 'etag' ? '"fake-etag"' : null; }
-  addEventListener() { /* no-op */ }
-  abort() { this.onabort?.(); }
+  open() {
+    /* no-op */
+  }
+  setRequestHeader(key: string, value: string) {
+    this.headers[key] = value;
+  }
+  getResponseHeader(key: string) {
+    return key.toLowerCase() === 'etag' ? '"fake-etag"' : null;
+  }
+  addEventListener() {
+    /* no-op */
+  }
+  abort() {
+    this.onabort?.();
+  }
   send() {
     this.status = 200;
     this.responseText = '';
@@ -51,7 +61,10 @@ function initSession(mode: 'server-proxy' | 'browser-direct'): UploadSessionInit
   };
 }
 
-function baseEndpoints(mode: 'server-proxy' | 'browser-direct', overrides: Partial<BusinessUploadEndpoints<{ id: string }>> = {}) {
+function baseEndpoints(
+  mode: 'server-proxy' | 'browser-direct',
+  overrides: Partial<BusinessUploadEndpoints<{ id: string }>> = {},
+) {
   return {
     init: vi.fn().mockResolvedValue(initSession(mode)),
     proxy: {
@@ -93,9 +106,11 @@ describe('uploadBusinessFile', () => {
   });
 
   it('uses the server-proxy channel when init returns server-proxy', async () => {
-    mocks.post.mockImplementation(async (url: string) => url === '/proxy/complete'
-      ? { code: 0, data: { id: 'proxy-result' } }
-      : { code: 0, data: { index: 0, receivedCount: 1 } });
+    mocks.post.mockImplementation(async (url: string) =>
+      url === '/proxy/complete'
+        ? { code: 0, data: { id: 'proxy-result' } }
+        : { code: 0, data: { index: 0, receivedCount: 1 } },
+    );
 
     const endpoints = baseEndpoints('server-proxy');
     const result = await uploadBusinessFile<{ id: string }>({
@@ -121,7 +136,10 @@ describe('uploadBusinessFile', () => {
     expect(result).toEqual({ id: 'direct-result' });
     expect(endpoints.direct.partUrl).toHaveBeenCalledTimes(2);
     expect(endpoints.direct.partAck).toHaveBeenCalledTimes(2);
-    expect(endpoints.direct.complete).toHaveBeenCalledWith('u-browser-direct', expect.objectContaining({ contentHash: expect.any(String) }));
+    expect(endpoints.direct.complete).toHaveBeenCalledWith(
+      'u-browser-direct',
+      expect.objectContaining({ contentHash: expect.any(String) }),
+    );
     expect(mocks.post).not.toHaveBeenCalled();
   });
 });

@@ -28,7 +28,10 @@ const kindMeta = (kind: CmsContentCalendarEventKind) => EVENT_KINDS.find((entry)
  * 服务端按应用时区返回 `YYYY-MM-DD`（与全站日期展示一致），因此这里直接按字符串取月份 / 日，
  * 不再做二次时区换算，避免月初月末的边界被本地时区推错一格。
  */
-export default function CmsContentCalendar({ siteId, onOpen }: Readonly<{ siteId?: number; onOpen: (id: number) => void }>) {
+export default function CmsContentCalendar({
+  siteId,
+  onOpen,
+}: Readonly<{ siteId?: number; onOpen: (id: number) => void }>) {
   const [month, setMonth] = useState(() => dayjs().startOf('month'));
   const query = useCmsContentCalendar(siteId, month.format('YYYY-MM'), !!siteId);
   const dayMap = useMemo(() => new Map((query.data ?? []).map((day) => [day.date, day])), [query.data]);
@@ -42,14 +45,22 @@ export default function CmsContentCalendar({ siteId, onOpen }: Readonly<{ siteId
         <div style={{ maxHeight: 240, overflow: 'auto', display: 'flex', flexDirection: 'column', gap: 6 }}>
           {day.items.map((item) => (
             <div key={`${item.kind}-${item.contentId}`} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-              <Tag color={kindMeta(item.kind)?.color} size="small">{kindMeta(item.kind)?.label}</Tag>
+              <Tag color={kindMeta(item.kind)?.color} size="small">
+                {kindMeta(item.kind)?.label}
+              </Tag>
               <Button theme="borderless" size="small" onClick={() => onOpen(item.contentId)}>
-                <Text link ellipsis={{ showTooltip: true }} style={{ maxWidth: 160 }}>{item.title || `#${item.contentId}`}</Text>
+                <Text link ellipsis={{ showTooltip: true }} style={{ maxWidth: 160 }}>
+                  {item.title || `#${item.contentId}`}
+                </Text>
               </Button>
             </div>
           ))}
         </div>
-        {hidden > 0 && <Text type="tertiary" size="small">另有 {hidden} 项，可在内容列表按日期查看</Text>}
+        {hidden > 0 && (
+          <Text type="tertiary" size="small">
+            另有 {hidden} 项，可在内容列表按日期查看
+          </Text>
+        )}
       </div>
     );
   }
@@ -65,7 +76,9 @@ export default function CmsContentCalendar({ siteId, onOpen }: Readonly<{ siteId
         ))}
       </div>
 
-      {query.isLoading ? <PageLoading inline /> : (
+      {query.isLoading ? (
+        <PageLoading inline />
+      ) : (
         <MonthCalendar
           month={month}
           onMonthChange={setMonth}
@@ -74,11 +87,26 @@ export default function CmsContentCalendar({ siteId, onOpen }: Readonly<{ siteId
           dateGridRender={(_, date) => {
             const day = dayMap.get(dayjs(date).format('YYYY-MM-DD'));
             if (!day) return null;
-            const summary = EVENT_KINDS.filter(item => day.counts[item.kind] > 0);
+            const summary = EVENT_KINDS.filter((item) => day.counts[item.kind] > 0);
             return (
               <Popover content={renderDayDetail(day)} trigger="click" position="top" showArrow>
-                <button type="button" aria-label={`${day.date} ${summary.map(item => `${item.label} ${day.counts[item.kind]} 项`).join('，')}`}
-                  style={{ position: 'absolute', bottom: 6, left: 4, right: 4, display: 'flex', flexWrap: 'wrap', gap: 4, padding: 0, border: 0, background: 'transparent', cursor: 'pointer' }}>
+                <button
+                  type="button"
+                  aria-label={`${day.date} ${summary.map((item) => `${item.label} ${day.counts[item.kind]} 项`).join('，')}`}
+                  style={{
+                    position: 'absolute',
+                    bottom: 6,
+                    left: 4,
+                    right: 4,
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    gap: 4,
+                    padding: 0,
+                    border: 0,
+                    background: 'transparent',
+                    cursor: 'pointer',
+                  }}
+                >
                   {summary.map((item) => (
                     <span
                       key={item.kind}

@@ -12,12 +12,27 @@
  * });
  * ```
  */
-import { createRoute, defineOpenAPIRoute, type OpenAPIRoute, type RouteConfig, type RouteHandler, type RouteHook } from '@hono/zod-openapi';
+import {
+  createRoute,
+  defineOpenAPIRoute,
+  type OpenAPIRoute,
+  type RouteConfig,
+  type RouteHandler,
+  type RouteHook,
+} from '@hono/zod-openapi';
 import type { Context, MiddlewareHandler } from 'hono';
 import type { z } from 'zod';
 import {
-  accessPermissions, accessPlatformOnly, isMultipart, MULTIPART_CONTENT_TYPE,
-  type AnyOperation, type ContractStatusResponse, type MultipartBody, type OperationAudit, type ParamsSchema, type SecurityScheme,
+  accessPermissions,
+  accessPlatformOnly,
+  isMultipart,
+  MULTIPART_CONTENT_TYPE,
+  type AnyOperation,
+  type ContractStatusResponse,
+  type MultipartBody,
+  type OperationAudit,
+  type ParamsSchema,
+  type SecurityScheme,
 } from '@zenith/shared/core';
 import { IOT_SIGN_HEADER, IOT_SN_HEADER, IOT_TIMESTAMP_HEADER } from '@zenith/shared/iot';
 import { isLicenseFeatureKey } from '@zenith/shared/licensing';
@@ -84,7 +99,11 @@ type RequestFor<Op extends AnyOperation> = Record<never, never> &
   (Op['params'] extends ParamsSchema ? { params: Op['params'] } : unknown) &
   (Op['query'] extends ParamsSchema ? { query: Op['query'] } : unknown) &
   (Op['headers'] extends ParamsSchema ? { headers: Op['headers'] } : unknown) &
-  (Op['body'] extends MultipartBody ? { body: MultipartRequestBody<Op['body']> } : Op['body'] extends z.ZodType ? { body: JsonBody<Op['body']> } : unknown);
+  (Op['body'] extends MultipartBody
+    ? { body: MultipartRequestBody<Op['body']> }
+    : Op['body'] extends z.ZodType
+      ? { body: JsonBody<Op['body']> }
+      : unknown);
 
 type JsonSuccess<R extends z.ZodType> = {
   200: { content: { 'application/json': { schema: ReturnType<typeof apiResponse<R>> } }; description: string };
@@ -93,19 +112,24 @@ type JsonSuccess<R extends z.ZodType> = {
 type SseSuccess = { 200: { content: { 'text/event-stream': { schema: z.ZodString } }; description: string } };
 
 /** 由契约推导成功响应段 */
-type SuccessFor<Op extends AnyOperation> =
-  Op['kind'] extends 'json' ? JsonSuccess<Op['response']>
-    : Op['kind'] extends 'excel' ? ReturnType<typeof okExcel>
-      : Op['kind'] extends 'csv' ? ReturnType<typeof okCsv>
-        : Op['kind'] extends 'file' ? ReturnType<typeof okFile>
-          : SseSuccess;
+type SuccessFor<Op extends AnyOperation> = Op['kind'] extends 'json'
+  ? JsonSuccess<Op['response']>
+  : Op['kind'] extends 'excel'
+    ? ReturnType<typeof okExcel>
+    : Op['kind'] extends 'csv'
+      ? ReturnType<typeof okCsv>
+      : Op['kind'] extends 'file'
+        ? ReturnType<typeof okFile>
+        : SseSuccess;
 
 type SuccessResponseFor<Op extends AnyOperation> = SuccessFor<Op> extends { 200: infer Response } ? Response : never;
 
-type StatusResponsesFor<Op extends AnyOperation> = Op['statusResponses'] extends readonly (infer Status extends ContractStatusResponse)[]
+type StatusResponsesFor<Op extends AnyOperation> = Op['statusResponses'] extends readonly (infer Status extends
+  ContractStatusResponse)[]
   ? {
-      [ResponseStatus in Status as ResponseStatus['status']]:
-        Omit<SuccessResponseFor<Op>, 'description'> & { description: ResponseStatus['description'] };
+      [ResponseStatus in Status as ResponseStatus['status']]: Omit<SuccessResponseFor<Op>, 'description'> & {
+        description: ResponseStatus['description'];
+      };
     }
   : Record<never, never>;
 
@@ -185,10 +209,9 @@ function buildStatusResponses(op: AnyOperation): RouteConfig['responses'] {
   const successResponse = success[200];
   const statusResponses: readonly ContractStatusResponse[] = op.statusResponses;
   if (!successResponse || statusResponses.length === 0) return {};
-  return Object.fromEntries(statusResponses.map(({ status, description }) => [
-    status,
-    { ...successResponse, description },
-  ]));
+  return Object.fromEntries(
+    statusResponses.map(({ status, description }) => [status, { ...successResponse, description }]),
+  );
 }
 
 function toAuditLogOptions(audit: OperationAudit): AuditLogOptions {
@@ -204,13 +227,19 @@ function toAuditLogOptions(audit: OperationAudit): AuditLogOptions {
  * 按契约 `access` 装配门禁链：preAuth → authMiddleware → [平台超管] → guard(权限 / 审计 / 功能门控) → 路由追加中间件。
  * 非 bearer 操作先执行路由提供的凭证校验中间件，再追加契约声明的 License 门控。
  */
-export function resolveRouteMiddleware(op: AnyOperation, options: Pick<RouteOptions<readonly MiddlewareHandler[], ExtraResponses>, 'middleware' | 'preAuth'>): MiddlewareHandler[] {
+export function resolveRouteMiddleware(
+  op: AnyOperation,
+  options: Pick<RouteOptions<readonly MiddlewareHandler[], ExtraResponses>, 'middleware' | 'preAuth'>,
+): MiddlewareHandler[] {
   const explicit = [...(options.middleware ?? [])];
   if (op.feature !== undefined && !isLicenseFeatureKey(op.feature)) {
-    throw new Error(`契约 feature 不是已登记的 License 功能：${op.feature}（${op.method.toUpperCase()} ${op.fullPath}）`);
+    throw new Error(
+      `契约 feature 不是已登记的 License 功能：${op.feature}（${op.method.toUpperCase()} ${op.fullPath}）`,
+    );
   }
   if (op.security !== 'bearer') {
-    if (options.preAuth?.length) throw new Error(`preAuth 只对登录令牌（bearer）操作生效：${op.method.toUpperCase()} ${op.fullPath}`);
+    if (options.preAuth?.length)
+      throw new Error(`preAuth 只对登录令牌（bearer）操作生效：${op.method.toUpperCase()} ${op.fullPath}`);
     if (op.feature && isLicenseFeatureKey(op.feature)) explicit.push(licenseFeatureGate(op.feature));
     return explicit;
   }
@@ -220,7 +249,8 @@ export function resolveRouteMiddleware(op: AnyOperation, options: Pick<RouteOpti
   }
   const chain: MiddlewareHandler[] = [...(options.preAuth ?? []), authMiddleware];
   const platformOnly = accessPlatformOnly(op.access);
-  if (platformOnly) chain.push(platformAdminOnly(platformOnly === 'multi-tenant' ? { onlyInMultiTenant: true } : undefined));
+  if (platformOnly)
+    chain.push(platformAdminOnly(platformOnly === 'multi-tenant' ? { onlyInMultiTenant: true } : undefined));
   const permission = accessPermissions(op.access);
   const audit = op.audit ? toAuditLogOptions(op.audit) : undefined;
   const guardOptions = {
@@ -264,7 +294,12 @@ export function toRoute<
     middleware: [metadataMiddleware, ...restMiddleware],
     ...(options.hide ? { hide: true } : {}),
     request: buildRequest(op),
-    responses: { ...buildSuccess(op), ...buildStatusResponses(op), ...commonErrorResponses, ...(options.responses ?? {}) },
+    responses: {
+      ...buildSuccess(op),
+      ...buildStatusResponses(op),
+      ...commonErrorResponses,
+      ...(options.responses ?? {}),
+    },
   };
   // 运行时对象按契约逐字段构造；精确类型由 RouteOf 静态推导（createRoute 的泛型约束无法在
   // 未实例化的条件类型上求值，此处是全仓唯一一处需要显式断言的地方）
@@ -297,5 +332,9 @@ export function defineContractRoute<
   const route = toRoute(op, { middleware, preAuth, responses, hide });
   const masked = withDataMasking(op, handler as unknown as (c: Context) => Response | Promise<Response>);
   // 同 toRoute：泛型 Op 下 RouteOf 无法静态满足 RouteConfig 约束，具体实例的类型由返回类型给出
-  return defineOpenAPIRoute({ route: route as RouteConfig, handler: masked as never, hook: hook as never }) as unknown as Registered<RouteOf<Op, M, Extra>>;
+  return defineOpenAPIRoute({
+    route: route as RouteConfig,
+    handler: masked as never,
+    hook: hook as never,
+  }) as unknown as Registered<RouteOf<Op, M, Extra>>;
 }

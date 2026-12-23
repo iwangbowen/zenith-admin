@@ -1,7 +1,12 @@
 import { invalidateCmsPublishingViews } from './cms-stage3';
 import { keepPreviousData, type QueryClient } from '@tanstack/react-query';
 import type { QueryOf } from '@zenith/shared/core';
-import { cmsWidgetContract, cmsWorkbenchContract, type CmsWidgetRendererKey, type CmsWidgetType } from '@zenith/shared/cms';
+import {
+  cmsWidgetContract,
+  cmsWorkbenchContract,
+  type CmsWidgetRendererKey,
+  type CmsWidgetType,
+} from '@zenith/shared/cms';
 import { contractKey, createResourceQueries, useApiMutation, useApiQuery } from '@/lib/contract-query';
 import { LOOKUP_STALE_TIME } from '@/lib/query';
 
@@ -9,7 +14,10 @@ export type CmsWidgetListParams = NonNullable<QueryOf<typeof cmsWidgetContract.l
 
 const resource = createResourceQueries(cmsWidgetContract, {
   // 预览按草稿渲染，保存草稿后必须回源；renderers / slots 是站点级配置，不随单个部件变化
-  onSaved: (qc, saved) => { void qc.invalidateQueries({ queryKey: cmsWidgetKeys.previewsOf(saved.id) }); void qc.invalidateQueries({ queryKey: contractKey(cmsWorkbenchContract.configurationState) }); },
+  onSaved: (qc, saved) => {
+    void qc.invalidateQueries({ queryKey: cmsWidgetKeys.previewsOf(saved.id) });
+    void qc.invalidateQueries({ queryKey: contractKey(cmsWorkbenchContract.configurationState) });
+  },
 });
 
 export const cmsWidgetKeys = {
@@ -45,36 +53,48 @@ export function invalidateAfterCmsWidgetStatusChange(qc: QueryClient) {
 }
 
 export function useCmsWidgetList(params: Omit<CmsWidgetListParams, 'siteId'> & { siteId: number | undefined }) {
-  return useApiQuery(cmsWidgetContract.list, { query: { ...params, siteId: params.siteId ?? 0 } }, {
-    enabled: params.siteId !== undefined,
-    placeholderData: keepPreviousData,
-  });
+  return useApiQuery(
+    cmsWidgetContract.list,
+    { query: { ...params, siteId: params.siteId ?? 0 } },
+    {
+      enabled: params.siteId !== undefined,
+      placeholderData: keepPreviousData,
+    },
+  );
 }
 
 export const useCmsWidgetDetail = resource.useDetail;
 
 export function usePublishedCmsWidgets(siteId: number | undefined, enabled = true) {
-  return useApiQuery(cmsWidgetContract.options, { query: { siteId: siteId ?? 0 } }, {
-    enabled: enabled && siteId !== undefined,
-    staleTime: LOOKUP_STALE_TIME,
-  });
+  return useApiQuery(
+    cmsWidgetContract.options,
+    { query: { siteId: siteId ?? 0 } },
+    {
+      enabled: enabled && siteId !== undefined,
+      staleTime: LOOKUP_STALE_TIME,
+    },
+  );
 }
 
-export function useCmsWidgetRenderers(
-  siteId: number | undefined,
-  type: CmsWidgetType = 'manual-list',
-  enabled = true,
-) {
-  return useApiQuery(cmsWidgetContract.renderers, { query: { siteId: siteId ?? 0, type } }, {
-    enabled: enabled && siteId !== undefined,
-    staleTime: LOOKUP_STALE_TIME,
-  });
+export function useCmsWidgetRenderers(siteId: number | undefined, type: CmsWidgetType = 'manual-list', enabled = true) {
+  return useApiQuery(
+    cmsWidgetContract.renderers,
+    { query: { siteId: siteId ?? 0, type } },
+    {
+      enabled: enabled && siteId !== undefined,
+      staleTime: LOOKUP_STALE_TIME,
+    },
+  );
 }
 
 export function useCmsWidgetRefs(id: number | undefined, enabled = true) {
-  return useApiQuery(cmsWidgetContract.refs, { params: { id: id ?? 0 } }, {
-    enabled: enabled && id !== undefined,
-  });
+  return useApiQuery(
+    cmsWidgetContract.refs,
+    { params: { id: id ?? 0 } },
+    {
+      enabled: enabled && id !== undefined,
+    },
+  );
 }
 
 export function useCmsWidgetSourceRefs(
@@ -82,25 +102,33 @@ export function useCmsWidgetSourceRefs(
   sourceId: number | undefined,
   enabled = true,
 ) {
-  return useApiQuery(cmsWidgetContract.sourceRefs, { query: { sourceType, sourceId: sourceId ?? 0 } }, {
-    enabled: enabled && sourceId !== undefined,
-  });
+  return useApiQuery(
+    cmsWidgetContract.sourceRefs,
+    { query: { sourceType, sourceId: sourceId ?? 0 } },
+    {
+      enabled: enabled && sourceId !== undefined,
+    },
+  );
 }
 
-export function useCmsWidgetPreview(
-  id: number | undefined,
-  rendererKey?: CmsWidgetRendererKey,
-  enabled = true,
-) {
-  return useApiQuery(cmsWidgetContract.preview, { params: { id: id ?? 0 }, query: { rendererKey } }, {
-    enabled: enabled && id !== undefined,
-  });
+export function useCmsWidgetPreview(id: number | undefined, rendererKey?: CmsWidgetRendererKey, enabled = true) {
+  return useApiQuery(
+    cmsWidgetContract.preview,
+    { params: { id: id ?? 0 }, query: { rendererKey } },
+    {
+      enabled: enabled && id !== undefined,
+    },
+  );
 }
 
 export function useCmsWidgetSlots(siteId: number | undefined, enabled = true) {
-  return useApiQuery(cmsWidgetContract.slots, { query: { siteId: siteId ?? 0 } }, {
-    enabled: enabled && siteId !== undefined,
-  });
+  return useApiQuery(
+    cmsWidgetContract.slots,
+    { query: { siteId: siteId ?? 0 } },
+    {
+      enabled: enabled && siteId !== undefined,
+    },
+  );
 }
 
 export const useSaveCmsWidget = resource.useSave;

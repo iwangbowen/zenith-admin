@@ -62,9 +62,9 @@ export function useMonitorRefreshController({
     REALTIME_REFRESH_OPTIONS.find((option) => option.value === initialRefreshInterval)?.value ?? 30000,
   );
   const [historyInterval, setHistoryInterval] = useState(
-    HISTORY_REFRESH_OPTIONS.find((option) => option.value === initialHistoryRefreshInterval)?.value
+    HISTORY_REFRESH_OPTIONS.find((option) => option.value === initialHistoryRefreshInterval)?.value ??
       // 旧版本仅有全页暂停偏好，迁移时保持历史页也暂停。
-      ?? (initialRefreshInterval === 0 ? 0 : 60000),
+      (initialRefreshInterval === 0 ? 0 : 60000),
   );
   const sseEnabled = !isHistory && realtimeInterval === -1;
   const [data, setData] = useState<MonitorSnapshot | null>(null);
@@ -92,12 +92,17 @@ export function useMonitorRefreshController({
     !isHistory && realtimeInterval > 0 ? realtimeInterval : false,
     !isHistory && !sseEnabled,
   );
-  const historyQuery = useMonitorHistory(historyRange, isHistory, isHistory && historyInterval > 0 ? historyInterval : false);
+  const historyQuery = useMonitorHistory(
+    historyRange,
+    isHistory,
+    isHistory && historyInterval > 0 ? historyInterval : false,
+  );
   const history = historyQuery.data?.points ?? EMPTY_HISTORY;
 
   useEffect(() => {
     // 模式切换前尚未完成的 HTTP 请求不能覆盖当前 SSE 差量基线。
-    if (isHistory || sseEnabled || !snapshotQuery.data || snapshotQuery.dataUpdatedAt <= latestAppliedAt.current) return;
+    if (isHistory || sseEnabled || !snapshotQuery.data || snapshotQuery.dataUpdatedAt <= latestAppliedAt.current)
+      return;
     latestAppliedAt.current = snapshotQuery.dataUpdatedAt;
     setData(snapshotQuery.data.data);
     setSeries(snapshotQuery.data.series);
@@ -122,7 +127,7 @@ export function useMonitorRefreshController({
         const payload: unknown = JSON.parse(dataLine);
         if (event === 'metrics' || event === 'metrics:diff') {
           if (event === 'metrics') setData(payload as MonitorSnapshot);
-          else setData((prev) => prev ? mergePatch(prev, payload) as MonitorSnapshot : prev);
+          else setData((prev) => (prev ? (mergePatch(prev, payload) as MonitorSnapshot) : prev));
           const now = Date.now();
           latestAppliedAt.current = now;
           setLastUpdated(now);
@@ -137,7 +142,9 @@ export function useMonitorRefreshController({
         } else if (event === 'ws') {
           setWsMetrics(payload as MonitorWsMetrics);
         }
-      } catch { /* 忽略不可解析的帧，保留上次有效数据 */ }
+      } catch {
+        /* 忽略不可解析的帧，保留上次有效数据 */
+      }
     };
 
     const connectOnce = async () => {
@@ -151,20 +158,23 @@ export function useMonitorRefreshController({
             if (frameData) handleFrame(event, frameData);
           }
         });
-      } catch { /* 连接中断后统一重连；主动退出不更新状态 */ }
+      } catch {
+        /* 连接中断后统一重连；主动退出不更新状态 */
+      }
       return !ctrl.signal.aborted;
     };
 
-    const sleep = (ms: number) => new Promise<void>((resolve) => {
-      const finish = () => {
-        clearTimeout(timer);
-        ctrl.signal.removeEventListener('abort', finish);
-        resolve();
-      };
-      const timer = setTimeout(finish, ms);
-      ctrl.signal.addEventListener('abort', finish, { once: true });
-      if (ctrl.signal.aborted) finish();
-    });
+    const sleep = (ms: number) =>
+      new Promise<void>((resolve) => {
+        const finish = () => {
+          clearTimeout(timer);
+          ctrl.signal.removeEventListener('abort', finish);
+          resolve();
+        };
+        const timer = setTimeout(finish, ms);
+        ctrl.signal.addEventListener('abort', finish, { once: true });
+        if (ctrl.signal.aborted) finish();
+      });
 
     void (async () => {
       let attempt = 0;
@@ -203,7 +213,8 @@ export function useMonitorRefreshController({
       const result = await historyQuery.refetch();
       if (contextRef.current !== context || refreshRequestRef.current !== requestId) return;
       if (result.isError) Toast.error(`历史趋势刷新失败：${result.error.message}`);
-      else if (previous && JSON.stringify(previous.points) === JSON.stringify(result.data?.points)) Toast.info('已刷新，暂无新增采样');
+      else if (previous && JSON.stringify(previous.points) === JSON.stringify(result.data?.points))
+        Toast.info('已刷新，暂无新增采样');
       else Toast.success('历史趋势已刷新');
     } else {
       const result = await snapshotQuery.refetch();
@@ -234,6 +245,10 @@ export function useMonitorRefreshController({
     latestHistoryPeriod: history.at(-1)?.t,
     sseEnabled,
     sseStatus,
-    errorMessage: sseEnabled ? sseError : queryError ? `${isHistory ? '历史趋势' : '监控数据'}更新失败：${queryError.message}。请点击刷新重试。` : null,
+    errorMessage: sseEnabled
+      ? sseError
+      : queryError
+        ? `${isHistory ? '历史趋势' : '监控数据'}更新失败：${queryError.message}。请点击刷新重试。`
+        : null,
   };
 }

@@ -42,43 +42,90 @@ function numberSorter(pick: (row: CronJobStatsPerJob) => number | null) {
 }
 
 /** 任务健康表：每行一个任务，横向密排调度 / 结果 / 耗时 / 时间 / 操作 */
-export function CronJobHealthTable({ rows, loading, now, onRefresh, canExecute, canUpdate, onViewLogs, onOpenDetail, onRun, onToggleStatus }: Props) {
+export function CronJobHealthTable({
+  rows,
+  loading,
+  now,
+  onRefresh,
+  canExecute,
+  canUpdate,
+  onViewLogs,
+  onOpenDetail,
+  onRun,
+  onToggleStatus,
+}: Props) {
   const columns: ColumnProps<CronJobStatsPerJob>[] = [
     {
-      title: '任务', dataIndex: 'jobName', width: 240,
+      title: '任务',
+      dataIndex: 'jobName',
+      width: 240,
       sorter: (a?: CronJobStatsPerJob, b?: CronJobStatsPerJob) => (a && b ? a.jobName.localeCompare(b.jobName) : 0),
       render: (_: unknown, r: CronJobStatsPerJob) => (
         <div className="cron-cell">
-          <Typography.Text link className="cron-cell__title" onClick={() => onOpenDetail(r.jobId, r.jobName)} title={r.jobName}>{r.jobName}</Typography.Text>
-          {!r.enabled && <Tag size="small" color="grey" type="light">已停用</Tag>}
+          <Typography.Text
+            link
+            className="cron-cell__title"
+            onClick={() => onOpenDetail(r.jobId, r.jobName)}
+            title={r.jobName}
+          >
+            {r.jobName}
+          </Typography.Text>
+          {!r.enabled && (
+            <Tag size="small" color="grey" type="light">
+              已停用
+            </Tag>
+          )}
           {r.consecutiveFails >= CRON_HEALTH_RULES.consecutiveFailThreshold && (
-            <Tag size="small" color="red">连败 {r.consecutiveFails}</Tag>
+            <Tag size="small" color="red">
+              连败 {r.consecutiveFails}
+            </Tag>
           )}
         </div>
       ),
     },
     {
-      title: '处理器', dataIndex: 'handler', width: 220,
-      render: (v: string) => <span className="cron-mono cron-cell__title" title={v} style={{ fontSize: 12 }}>{v}</span>,
+      title: '处理器',
+      dataIndex: 'handler',
+      width: 220,
+      render: (v: string) => (
+        <span className="cron-mono cron-cell__title" title={v} style={{ fontSize: 12 }}>
+          {v}
+        </span>
+      ),
     },
     {
-      title: '表达式', dataIndex: 'cronExpression', width: 140,
-      render: (v: string) => <span className="cron-mono" title={v} style={{ fontSize: 12 }}>{v}</span>,
+      title: '表达式',
+      dataIndex: 'cronExpression',
+      width: 140,
+      render: (v: string) => (
+        <span className="cron-mono" title={v} style={{ fontSize: 12 }}>
+          {v}
+        </span>
+      ),
     },
     {
       // 20 块 × 6px + 19 处 2px 间距 = 158，加单元格左右 padding 32
-      title: '近 20 次', dataIndex: 'recentResults', width: 192,
-      render: (_: unknown, r: CronJobStatsPerJob) => <RecentResultBlocks results={r.recentResults} durations={r.recentDurations} />,
+      title: '近 20 次',
+      dataIndex: 'recentResults',
+      width: 192,
+      render: (_: unknown, r: CronJobStatsPerJob) => (
+        <RecentResultBlocks results={r.recentResults} durations={r.recentDurations} />
+      ),
     },
     {
-      title: '耗时趋势', dataIndex: 'recentDurations', width: 120,
+      title: '耗时趋势',
+      dataIndex: 'recentDurations',
+      width: 120,
       render: (v: (number | null)[]) => <DurationSparkline values={v} width={88} />,
     },
     {
-      title: '成功率', dataIndex: 'successRate', width: 170,
+      title: '成功率',
+      dataIndex: 'successRate',
+      width: 170,
       sorter: numberSorter((r) => r.successRate),
       render: (_: unknown, r: CronJobStatsPerJob) => {
-        if (r.successRate == null) return <span style={{ color: 'var(--semi-color-text-3)' }}>{EMPTY_PLACEHOLDER}</span>;
+        if (r.successRate == null)
+          return <span style={{ color: 'var(--semi-color-text-3)' }}>{EMPTY_PLACEHOLDER}</span>;
         return (
           <span style={{ whiteSpace: 'nowrap', color: rateColor(r.successRate), fontSize: 12 }}>
             {r.successRate}% · {r.successCount}/{r.runs} 次{' '}
@@ -88,31 +135,47 @@ export function CronJobHealthTable({ rows, loading, now, onRefresh, canExecute, 
       },
     },
     {
-      title: '执行', dataIndex: 'runs', width: 130, align: 'right',
+      title: '执行',
+      dataIndex: 'runs',
+      width: 130,
+      align: 'right',
       sorter: numberSorter((r) => r.runs),
       render: (_: unknown, r: CronJobStatsPerJob) => (
         <div className="cron-cell cron-cell--right">
-          <Tooltip content={`历史累计 ${r.totalRuns} 次`} position="top"><span>{r.runs}</span></Tooltip>
+          <Tooltip content={`历史累计 ${r.totalRuns} 次`} position="top">
+            <span>{r.runs}</span>
+          </Tooltip>
           <span className="cron-cell__sub">今日 {r.todayRuns}</span>
         </div>
       ),
     },
     {
-      title: '失败 / 超时', dataIndex: 'failCount', width: 140, align: 'right',
+      title: '失败 / 超时',
+      dataIndex: 'failCount',
+      width: 140,
+      align: 'right',
       sorter: numberSorter((r) => r.failCount + r.timeoutCount),
       render: (_: unknown, r: CronJobStatsPerJob) => (
         <div className="cron-cell cron-cell--right">
           <span>
             <span style={r.failCount > 0 ? { color: FAIL_COLOR, fontWeight: 500 } : undefined}>{r.failCount}</span>
             <span style={{ color: 'var(--semi-color-text-3)' }}> / </span>
-            <span style={r.timeoutCount > 0 ? { color: TIMEOUT_COLOR, fontWeight: 500 } : undefined}>{r.timeoutCount}</span>
+            <span style={r.timeoutCount > 0 ? { color: TIMEOUT_COLOR, fontWeight: 500 } : undefined}>
+              {r.timeoutCount}
+            </span>
           </span>
-          <span className="cron-cell__sub">今日 {r.todayFailCount}{r.retryCount > 0 ? ` · 重试 ${r.retryCount}` : ''}</span>
+          <span className="cron-cell__sub">
+            今日 {r.todayFailCount}
+            {r.retryCount > 0 ? ` · 重试 ${r.retryCount}` : ''}
+          </span>
         </div>
       ),
     },
     {
-      title: '平均 / P95', dataIndex: 'avgDurationMs', width: 144, align: 'right',
+      title: '平均 / P95',
+      dataIndex: 'avgDurationMs',
+      width: 144,
+      align: 'right',
       sorter: numberSorter((r) => r.p95DurationMs),
       render: (_: unknown, r: CronJobStatsPerJob) => {
         const slowTail = isCronSlowTail(r.avgDurationMs, r.p95DurationMs);
@@ -121,31 +184,48 @@ export function CronJobHealthTable({ rows, loading, now, onRefresh, canExecute, 
             <span title={r.maxDurationMs != null ? `最长 ${formatDurationMs(r.maxDurationMs)}` : undefined}>
               {formatDurationMs(r.avgDurationMs)}
               <span style={{ color: 'var(--semi-color-text-3)' }}> / </span>
-              <span style={slowTail ? { color: 'var(--semi-color-warning)' } : undefined} title={slowTail ? '最慢 5% 的执行显著慢于平均值，耗时不稳定' : undefined}>
+              <span
+                style={slowTail ? { color: 'var(--semi-color-warning)' } : undefined}
+                title={slowTail ? '最慢 5% 的执行显著慢于平均值，耗时不稳定' : undefined}
+              >
                 {formatDurationMs(r.p95DurationMs)}
               </span>
             </span>
             <span className="cron-cell__sub">
               {r.prevAvgDurationMs != null ? `上期 ${formatDurationMs(r.prevAvgDurationMs)} ` : ''}
-              <TrendMark current={r.avgDurationMs} previous={r.prevAvgDurationMs} invert format={(d) => formatDurationMs(d)} />
+              <TrendMark
+                current={r.avgDurationMs}
+                previous={r.prevAvgDurationMs}
+                invert
+                format={(d) => formatDurationMs(d)}
+              />
             </span>
           </div>
         );
       },
     },
     {
-      title: '调度延迟', dataIndex: 'avgLatencyMs', width: 116, align: 'right',
+      title: '调度延迟',
+      dataIndex: 'avgLatencyMs',
+      width: 116,
+      align: 'right',
       sorter: numberSorter((r) => r.avgLatencyMs),
       render: (v: number | null) => (
-        <span style={v != null && v >= 10_000 ? { color: 'var(--semi-color-warning)' } : undefined} title="周期内平均：实际开始 − 计划触发">
+        <span
+          style={v != null && v >= 10_000 ? { color: 'var(--semi-color-warning)' } : undefined}
+          title="周期内平均：实际开始 − 计划触发"
+        >
           {formatDurationMs(v == null ? null : Math.max(v, 0))}
         </span>
       ),
     },
     {
       // 复合列：状态 + 精确时刻
-      title: '最近执行', dataIndex: 'lastRunAt', width: 210,
-      sorter: (a?: CronJobStatsPerJob, b?: CronJobStatsPerJob) => (a && b ? (a.lastRunAt ?? '').localeCompare(b.lastRunAt ?? '') : 0),
+      title: '最近执行',
+      dataIndex: 'lastRunAt',
+      width: 210,
+      sorter: (a?: CronJobStatsPerJob, b?: CronJobStatsPerJob) =>
+        a && b ? (a.lastRunAt ?? '').localeCompare(b.lastRunAt ?? '') : 0,
       render: (_: unknown, r: CronJobStatsPerJob) => {
         const meta = statusMeta(r.lastRunStatus);
         return (
@@ -156,7 +236,9 @@ export function CronJobHealthTable({ rows, loading, now, onRefresh, canExecute, 
                 <span>{meta.label}</span>
               </div>
               <span className="cron-cell__sub" title={r.lastError ?? undefined}>
-                {(r.lastRunStatus === 'fail' || r.lastRunStatus === 'timeout') && r.lastError ? r.lastError : (r.lastRunAt ?? '尚无执行记录')}
+                {(r.lastRunStatus === 'fail' || r.lastRunStatus === 'timeout') && r.lastError
+                  ? r.lastError
+                  : (r.lastRunAt ?? '尚无执行记录')}
               </span>
             </div>
           </Tooltip>
@@ -164,8 +246,11 @@ export function CronJobHealthTable({ rows, loading, now, onRefresh, canExecute, 
       },
     },
     {
-      title: '下次执行', dataIndex: 'nextRunAt', width: 180,
-      sorter: (a?: CronJobStatsPerJob, b?: CronJobStatsPerJob) => (a && b ? (a.nextRunAt ?? '9').localeCompare(b.nextRunAt ?? '9') : 0),
+      title: '下次执行',
+      dataIndex: 'nextRunAt',
+      width: 180,
+      sorter: (a?: CronJobStatsPerJob, b?: CronJobStatsPerJob) =>
+        a && b ? (a.nextRunAt ?? '9').localeCompare(b.nextRunAt ?? '9') : 0,
       render: (v: string | null, r: CronJobStatsPerJob) => {
         if (!r.enabled) return <span style={{ color: 'var(--semi-color-text-3)' }}>已停用</span>;
         if (!v) return <span style={{ color: 'var(--semi-color-text-3)' }}>表达式无效</span>;
@@ -185,7 +270,13 @@ export function CronJobHealthTable({ rows, loading, now, onRefresh, canExecute, 
         { key: 'detail', label: '详情', onClick: () => onOpenDetail(r.jobId, r.jobName) },
         { key: 'execute', label: '执行', hidden: !canExecute, onClick: () => onRun(r.jobId, r.jobName) },
         { key: 'logs', label: '日志', onClick: () => onViewLogs(r.jobId, r.jobName) },
-        { key: 'toggle', label: r.enabled ? '停用' : '启用', hidden: !canUpdate, danger: r.enabled, onClick: () => onToggleStatus(r) },
+        {
+          key: 'toggle',
+          label: r.enabled ? '停用' : '启用',
+          hidden: !canUpdate,
+          danger: r.enabled,
+          onClick: () => onToggleStatus(r),
+        },
       ],
     }),
   ];
@@ -202,7 +293,11 @@ export function CronJobHealthTable({ rows, loading, now, onRefresh, canExecute, 
       pagination={false}
       onRefresh={onRefresh}
       refreshLoading={loading}
-      onRow={(record) => (record && record.consecutiveFails >= CRON_HEALTH_RULES.consecutiveFailThreshold ? { className: 'cron-row--alert' } : {})}
+      onRow={(record) =>
+        record && record.consecutiveFails >= CRON_HEALTH_RULES.consecutiveFailThreshold
+          ? { className: 'cron-row--alert' }
+          : {}
+      }
       empty="暂无任务"
     />
   );

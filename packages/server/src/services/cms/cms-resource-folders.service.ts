@@ -5,7 +5,12 @@ import { db } from '../../db';
 import { cmsResourceFolders, cmsResources } from '../../db/schema';
 import type { CmsResourceFolderRow } from '../../db/schema';
 import { rethrowPgUniqueViolation } from '../../lib/db-errors';
-import { cmsResourceFolderFieldsSchema, type CmsResourceFolder, type CreateCmsResourceFolderInput, type UpdateCmsResourceFolderInput } from '@zenith/shared/cms';
+import {
+  cmsResourceFolderFieldsSchema,
+  type CmsResourceFolder,
+  type CreateCmsResourceFolderInput,
+  type UpdateCmsResourceFolderInput,
+} from '@zenith/shared/cms';
 import { pickEntity } from '../../lib/entity-map';
 import { assertSiteAccess, ensureCmsSiteExists } from './cms-sites.service';
 import { buildTree } from '@zenith/shared/core';
@@ -15,7 +20,10 @@ export function mapCmsResourceFolder(row: CmsResourceFolderRow, resourceCount = 
 }
 
 export async function ensureCmsResourceFolderExists(id: number): Promise<CmsResourceFolderRow> {
-  return requireFirstRow(db.select().from(cmsResourceFolders).where(eq(cmsResourceFolders.id, id)).limit(1), '素材文件夹不存在');
+  return requireFirstRow(
+    db.select().from(cmsResourceFolders).where(eq(cmsResourceFolders.id, id)).limit(1),
+    '素材文件夹不存在',
+  );
 }
 
 async function ensureParent(siteId: number, parentId: number | null, selfId?: number): Promise<void> {
@@ -41,10 +49,12 @@ export async function listCmsResourceFolderTree(siteId: number): Promise<CmsReso
     .from(cmsResources)
     .groupBy(cmsResources.folderId)
     .as('resource_counts');
-  const rows = await db.select({
-    folder: cmsResourceFolders,
-    resourceCount: sql<number>`coalesce(${resourceCounts.cnt}, 0)`,
-  }).from(cmsResourceFolders)
+  const rows = await db
+    .select({
+      folder: cmsResourceFolders,
+      resourceCount: sql<number>`coalesce(${resourceCounts.cnt}, 0)`,
+    })
+    .from(cmsResourceFolders)
     .leftJoin(resourceCounts, eq(resourceCounts.folderId, cmsResourceFolders.id))
     .where(eq(cmsResourceFolders.siteId, siteId))
     .orderBy(asc(cmsResourceFolders.sort), asc(cmsResourceFolders.id));
@@ -56,10 +66,13 @@ export async function createCmsResourceFolder(input: CreateCmsResourceFolderInpu
   await assertSiteAccess(input.siteId);
   await ensureParent(input.siteId, input.parentId ?? null);
   try {
-    const [row] = await db.insert(cmsResourceFolders).values({
-      ...input,
-      parentId: input.parentId ?? null,
-    }).returning();
+    const [row] = await db
+      .insert(cmsResourceFolders)
+      .values({
+        ...input,
+        parentId: input.parentId ?? null,
+      })
+      .returning();
     return mapCmsResourceFolder(row);
   } catch (err) {
     rethrowPgUniqueViolation(err, '同级目录下已存在同名文件夹');
@@ -72,7 +85,9 @@ export async function updateCmsResourceFolder(id: number, input: UpdateCmsResour
   const parentId = input.parentId ?? current.parentId;
   await ensureParent(current.siteId, parentId, id);
   try {
-    const [row] = await db.update(cmsResourceFolders).set(input)
+    const [row] = await db
+      .update(cmsResourceFolders)
+      .set(input)
       .where(and(eq(cmsResourceFolders.id, id), eq(cmsResourceFolders.siteId, current.siteId)))
       .returning();
     return mapCmsResourceFolder(row);

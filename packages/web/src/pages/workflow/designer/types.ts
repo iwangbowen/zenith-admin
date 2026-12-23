@@ -1,5 +1,9 @@
 import type { WorkflowTaskConsult } from '@zenith/shared/workflow';
-import type { WorkflowDesignerBranch, WorkflowDesignerNode, WorkflowDesignerProcess } from '@zenith/shared/workflow/designer-graph';
+import type {
+  WorkflowDesignerBranch,
+  WorkflowDesignerNode,
+  WorkflowDesignerProcess,
+} from '@zenith/shared/workflow/designer-graph';
 /**
  * 钉钉/飞书风格流程设计器 — 数据模型
  *
@@ -26,54 +30,54 @@ export type FlowNodeType =
 
 /** 审批人指定策略 */
 export type AssigneeType =
-  | 'user'                       // 指定成员
-  | 'role'                       // 指定角色
-  | 'department'                 // 部门负责人
-  | 'post'                       // 指定岗位
-  | 'deptMember'                 // 指定部门成员
-  | 'initiator'                  // 发起人自己
-  | 'startUserDeptResponsible'   // 发起人部门分管领导
-  | 'manager'                    // 直属主管（支持多层级）
-  | 'formUser'                   // 表单内联系人字段
-  | 'initiatorSelect'            // 发起人自选
-  | 'initiatorSelectScope'       // 发起人自选指定范围
-  | 'approverSelect'             // 上一节点审批人自选
-  | 'multiLevelManager'          // 连续多级上级
-  | 'multiLevelDeptHead'         // 连续多级部门负责人
-  | 'nodeApprover'               // 节点审批人（关联前序节点）
-  | 'userGroup'                  // 用户组
-  | 'formDepartment'             // 表单内部门
-  | 'decision'                   // 审批人矩阵：决策表
-  | 'expression';                // 流程表达式
+  | 'user' // 指定成员
+  | 'role' // 指定角色
+  | 'department' // 部门负责人
+  | 'post' // 指定岗位
+  | 'deptMember' // 指定部门成员
+  | 'initiator' // 发起人自己
+  | 'startUserDeptResponsible' // 发起人部门分管领导
+  | 'manager' // 直属主管（支持多层级）
+  | 'formUser' // 表单内联系人字段
+  | 'initiatorSelect' // 发起人自选
+  | 'initiatorSelectScope' // 发起人自选指定范围
+  | 'approverSelect' // 上一节点审批人自选
+  | 'multiLevelManager' // 连续多级上级
+  | 'multiLevelDeptHead' // 连续多级部门负责人
+  | 'nodeApprover' // 节点审批人（关联前序节点）
+  | 'userGroup' // 用户组
+  | 'formDepartment' // 表单内部门
+  | 'decision' // 审批人矩阵：决策表
+  | 'expression'; // 流程表达式
 
 /** 审批类型（节点级总开关） */
 export type ApprovalType =
-  | 'manual'       // 人工审批（默认）
-  | 'autoApprove'  // 自动通过
-  | 'autoReject';  // 自动拒绝
+  | 'manual' // 人工审批（默认）
+  | 'autoApprove' // 自动通过
+  | 'autoReject'; // 自动拒绝
 
 /** 多人审批方式 */
 export type ApproveMethod =
-  | 'or'          // 或签（一人通过即可）
-  | 'and'         // 会签（所有人通过）
-  | 'sequential'  // 依次审批
-  | 'ratio'       // 比例会签
-  | 'random'      // 随机挑选一人审批
-  | 'auto';       // 自动通过（无需人工审批）
+  | 'or' // 或签（一人通过即可）
+  | 'and' // 会签（所有人通过）
+  | 'sequential' // 依次审批
+  | 'ratio' // 比例会签
+  | 'random' // 随机挑选一人审批
+  | 'auto'; // 自动通过（无需人工审批）
 
 /** 空审批人处理策略 */
 export type EmptyAssigneeStrategy =
-  | 'autoApprove'     // 自动通过
-  | 'assignToAdmin'   // 转交管理员
-  | 'reject'          // 自动拒绝
-  | 'assignTo';       // 转交指定人
+  | 'autoApprove' // 自动通过
+  | 'assignToAdmin' // 转交管理员
+  | 'reject' // 自动拒绝
+  | 'assignTo'; // 转交指定人
 
 /** 拒绝策略 */
 export type RejectStrategy =
-  | 'terminate'      // 终止流程
-  | 'returnPrev'     // 退回上一步审批节点
-  | 'returnStart'    // 退回发起人（流程从头开始）
-  | 'returnToNode';  // 退回到指定节点
+  | 'terminate' // 终止流程
+  | 'returnPrev' // 退回上一步审批节点
+  | 'returnStart' // 退回发起人（流程从头开始）
+  | 'returnToNode'; // 退回到指定节点
 
 /** 审批意见要求；签名策略由 signaturePolicy 独立定义。 */
 export type OperationPermission = 'opinionRequired';
@@ -81,14 +85,7 @@ export type OperationPermission = 'opinionRequired';
 export type FieldPermission = 'read' | 'edit' | 'hidden';
 
 /** 审批操作按钮 key */
-export type ActionButtonKey =
-  | 'approve'
-  | 'reject'
-  | 'transfer'
-  | 'delegate'
-  | 'addSign'
-  | 'reduceSign'
-  | 'return';
+export type ActionButtonKey = 'approve' | 'reject' | 'transfer' | 'delegate' | 'addSign' | 'reduceSign' | 'return';
 
 /**
  * 附件配置：执行此动作时的附件上传策略
@@ -116,7 +113,7 @@ export interface TimeoutConfig {
   /** 时间单位（默认 hours，向后兼容） */
   unit?: 'minutes' | 'hours' | 'days';
   action: 'remind' | 'autoApprove' | 'autoReject';
-  remindCount?: number;   // 提醒次数（action='remind' 时）
+  remindCount?: number; // 提醒次数（action='remind' 时）
   /** 提醒耗尽仍未处理时的升级动作（仅 action='remind' 时生效） */
   escalateAction?: 'none' | 'autoApprove' | 'autoReject' | 'transferToManager';
   /** escalateAction='transferToManager' 时的上级层级（1=直属上级，默认 1） */
@@ -129,53 +126,53 @@ export interface TimeoutConfig {
 
 /** 审批人与发起人为同一人时的处理策略 */
 export type SameInitiatorStrategy =
-  | 'selfApprove'       // 由发起人自己审批
-  | 'autoSkip'          // 自动跳过
-  | 'toDirectManager'   // 转交给直接上级审批
-  | 'toDeptHead';       // 转交给部门负责人审批
+  | 'selfApprove' // 由发起人自己审批
+  | 'autoSkip' // 自动跳过
+  | 'toDirectManager' // 转交给直接上级审批
+  | 'toDeptHead'; // 转交给部门负责人审批
 
 /** 审批人去重策略（多节点中同一审批人） */
 export type DeduplicateStrategy =
-  | 'inherit'          // 跟随流程级 approverDedupMode
-  | 'autoSkip'          // 显式自动跳过（后续节点自动同意）
-  | 'repeatApprove';    // 仍需审批
+  | 'inherit' // 跟随流程级 approverDedupMode
+  | 'autoSkip' // 显式自动跳过（后续节点自动同意）
+  | 'repeatApprove'; // 仍需审批
 
 /** 审批人节点 Props */
 export interface ApproverNodeProps {
-  approvalType?: ApprovalType;            // 审批类型（默认 manual）
-  includeInEfficiencyStats?: boolean;     // 是否计入审批效率统计（默认 true）
+  approvalType?: ApprovalType; // 审批类型（默认 manual）
+  includeInEfficiencyStats?: boolean; // 是否计入审批效率统计（默认 true）
   assigneeType: AssigneeType;
-  assigneeIds?: number[];                 // user 策略
+  assigneeIds?: number[]; // user 策略
   assigneeNames?: string[];
-  roleIds?: number[];                     // role 策略
+  roleIds?: number[]; // role 策略
   roleNames?: string[];
-  managerLevel?: number;                  // manager 策略层级
-  formUserField?: string;                 // formUser 策略
-  multiLevelEndType?: 'topLevel' | 'level' | 'role';  // 连续多级的审批终点类型
-  multiLevelEndLevel?: number;            // 连续多级终点层级
-  multiLevelEndRoleId?: number;           // 连续多级终点角色
-  nodeApproverNodeId?: string;            // 节点审批人：关联的前序节点ID
-  userGroupIds?: number[];                // 用户组ID
-  userGroupNames?: string[];              // 用户组名称
-  postIds?: number[];                     // 岗位ID（post 策略）
+  managerLevel?: number; // manager 策略层级
+  formUserField?: string; // formUser 策略
+  multiLevelEndType?: 'topLevel' | 'level' | 'role'; // 连续多级的审批终点类型
+  multiLevelEndLevel?: number; // 连续多级终点层级
+  multiLevelEndRoleId?: number; // 连续多级终点角色
+  nodeApproverNodeId?: string; // 节点审批人：关联的前序节点ID
+  userGroupIds?: number[]; // 用户组ID
+  userGroupNames?: string[]; // 用户组名称
+  postIds?: number[]; // 岗位ID（post 策略）
   postNames?: string[];
-  deptMemberDeptIds?: number[];           // 指定部门成员的部门 IDs（deptMember 策略）
+  deptMemberDeptIds?: number[]; // 指定部门成员的部门 IDs（deptMember 策略）
   deptMemberDeptNames?: string[];
-  deptMemberIncludeChildren?: boolean;    // deptMember: 是否包含子部门
+  deptMemberIncludeChildren?: boolean; // deptMember: 是否包含子部门
   selectScopeType?: 'user' | 'role' | 'department' | 'userGroup'; // approverSelect / initiatorSelectScope 的范围类型
-  selectScopeIds?: number[];              // 对应的范围 IDs
-  assigneeExpression?: string;            // 流程表达式（expression 策略）
-  formDeptField?: string;                 // 表单内部门字段
-  formDeptHeadLevel?: number;             // 表单内部门负责人层级
+  selectScopeIds?: number[]; // 对应的范围 IDs
+  assigneeExpression?: string; // 流程表达式（expression 策略）
+  formDeptField?: string; // 表单内部门字段
+  formDeptHeadLevel?: number; // 表单内部门负责人层级
   approveMethod: ApproveMethod;
-  approveRatio?: number;                  // 比例会签阈值（1-100，仅 approveMethod='ratio' 时生效）
+  approveRatio?: number; // 比例会签阈值（1-100，仅 approveMethod='ratio' 时生效）
   rejectStrategy: RejectStrategy;
-  rejectToNodeKey?: string;               // 当 rejectStrategy='returnToNode' 时，目标节点 id
+  rejectToNodeKey?: string; // 当 rejectStrategy='returnToNode' 时，目标节点 id
   emptyStrategy: EmptyAssigneeStrategy;
-  emptyAssignToIds?: number[];            // assignTo 策略（多人时全部生成会签任务）
+  emptyAssignToIds?: number[]; // assignTo 策略（多人时全部生成会签任务）
   emptyAssignToNames?: string[];
-  sameInitiatorStrategy?: SameInitiatorStrategy;  // 审批人=发起人时
-  deduplicateStrategy?: DeduplicateStrategy;      // 审批人去重
+  sameInitiatorStrategy?: SameInitiatorStrategy; // 审批人=发起人时
+  deduplicateStrategy?: DeduplicateStrategy; // 审批人去重
   /** 退回模式：reexecute 重新执行后续路径（默认）/ backToOrigin 被退回节点通过后跳回本节点 */
   returnMode?: 'reexecute' | 'backToOrigin';
   /** 审批人为空异常处理：toAdmin 转管理员 / notify 通知并自动通过 / terminate 终止 */
@@ -212,7 +209,7 @@ export interface CcNodeProps {
   roleNames?: string[];
   managerLevel?: number;
   formUserField?: string;
-  onlyOnApprove?: boolean;  // 仅同意时抄送
+  onlyOnApprove?: boolean; // 仅同意时抄送
   fieldPermissions: Record<string, FieldPermission>;
 }
 
@@ -269,10 +266,20 @@ export interface InitiatorNodeProps {
 // ─── 条件 ────────────────────────────────────────────────────────────
 
 export type ConditionOperator =
-  | 'eq' | 'neq' | 'gt' | 'gte' | 'lt' | 'lte'
-  | 'in' | 'notIn' | 'contains'
-  | 'isEmpty' | 'isNotEmpty'
-  | 'between' | 'withinDays' | 'beforeDays';
+  | 'eq'
+  | 'neq'
+  | 'gt'
+  | 'gte'
+  | 'lt'
+  | 'lte'
+  | 'in'
+  | 'notIn'
+  | 'contains'
+  | 'isEmpty'
+  | 'isNotEmpty'
+  | 'between'
+  | 'withinDays'
+  | 'beforeDays';
 
 export interface ConditionRule {
   field: string;

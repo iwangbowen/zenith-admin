@@ -10,7 +10,8 @@ export const reportMaterializationKeys = {
     const { datasetId, ...query } = params;
     return contractKey(reportMaterializationContract.snapshots, { params: { id: datasetId }, query });
   },
-  current: (datasetId: number | undefined) => contractKey(reportMaterializationContract.current, { params: { id: datasetId ?? 0 } }),
+  current: (datasetId: number | undefined) =>
+    contractKey(reportMaterializationContract.current, { params: { id: datasetId ?? 0 } }),
 };
 
 const invalidateAll = {
@@ -18,16 +19,27 @@ const invalidateAll = {
   invalidate: (qc: QueryClient) => void qc.invalidateQueries({ queryKey: reportMaterializationKeys.all }),
 } as const;
 
-export function useReportMaterializationList(params: { datasetId: number; page: number; pageSize: number }, enabled = true) {
+export function useReportMaterializationList(
+  params: { datasetId: number; page: number; pageSize: number },
+  enabled = true,
+) {
   const { datasetId, ...query } = params;
-  return useApiQuery(reportMaterializationContract.snapshots, { params: { id: datasetId }, query }, {
-    placeholderData: keepPreviousData,
-    enabled: enabled && datasetId > 0,
-  });
+  return useApiQuery(
+    reportMaterializationContract.snapshots,
+    { params: { id: datasetId }, query },
+    {
+      placeholderData: keepPreviousData,
+      enabled: enabled && datasetId > 0,
+    },
+  );
 }
 
 export function useCurrentReportMaterialization(datasetId: number | undefined, enabled = true) {
-  return useApiQuery(reportMaterializationContract.current, { params: { id: datasetId ?? 0 } }, { enabled: enabled && !!datasetId });
+  return useApiQuery(
+    reportMaterializationContract.current,
+    { params: { id: datasetId ?? 0 } },
+    { enabled: enabled && !!datasetId },
+  );
 }
 
 export function useRefreshReportMaterialization() {

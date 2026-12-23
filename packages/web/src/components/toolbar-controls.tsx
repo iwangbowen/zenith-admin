@@ -47,11 +47,25 @@ export function ResetButton({ onClick, disabled, loading, children = '重置' }:
  * 列表刷新按钮：与 `ResetButton` 视觉一致，但语义是「重新拉取数据」而非「清空筛选条件」。
  * 单独成组件，避免二者被同一次样式改动误伤。
  */
-export function RefreshButton({ onClick, disabled, loading, children = '刷新', size }: ToolbarButtonProps & Readonly<{
-  size?: 'small' | 'default' | 'large';
-}>) {
+export function RefreshButton({
+  onClick,
+  disabled,
+  loading,
+  children = '刷新',
+  size,
+}: ToolbarButtonProps &
+  Readonly<{
+    size?: 'small' | 'default' | 'large';
+  }>) {
   return (
-    <Button type="tertiary" size={size} icon={<RotateCcw size={14} />} onClick={onClick} disabled={disabled} loading={loading}>
+    <Button
+      type="tertiary"
+      size={size}
+      icon={<RotateCcw size={14} />}
+      onClick={onClick}
+      disabled={disabled}
+      loading={loading}
+    >
       {children}
     </Button>
   );
@@ -100,7 +114,14 @@ function batchActionName(label: ReactNode, fallback: string, count: number): str
  * 批量删除按钮（danger + 浅色 + 垃圾桶图标），文案带选中数。
  * 是否渲染由调用方按「有选中 && 有权限」判断——工具栏据此决定移动端是否出现「更多操作」菜单，组件内部不能自行返回 null。
  */
-export function BatchDeleteButton({ count, onClick, disabled, loading, label = '批量删除', iconOnly = false }: BatchDeleteButtonProps) {
+export function BatchDeleteButton({
+  count,
+  onClick,
+  disabled,
+  loading,
+  label = '批量删除',
+  iconOnly = false,
+}: BatchDeleteButtonProps) {
   const button = (
     <Button
       type="danger"
@@ -111,7 +132,11 @@ export function BatchDeleteButton({ count, onClick, disabled, loading, label = '
       loading={loading}
       aria-label={iconOnly ? batchActionName(label, '批量删除', count) : undefined}
     >
-      {iconOnly ? null : <>{label} ({count})</>}
+      {iconOnly ? null : (
+        <>
+          {label} ({count})
+        </>
+      )}
     </Button>
   );
   return iconOnly ? <Tooltip content={batchActionName(label, '批量删除', count)}>{button}</Tooltip> : button;
@@ -121,7 +146,14 @@ export function BatchDeleteButton({ count, onClick, disabled, loading, label = '
  * 批量打包下载按钮（浅色 + 下载图标），文案带选中数。
  * 渲染时机同 `BatchDeleteButton`：由调用方按「有选中 && 有权限」判断。
  */
-export function BatchDownloadButton({ count, onClick, disabled, loading, label = '打包下载', iconOnly = false }: BatchDeleteButtonProps) {
+export function BatchDownloadButton({
+  count,
+  onClick,
+  disabled,
+  loading,
+  label = '打包下载',
+  iconOnly = false,
+}: BatchDeleteButtonProps) {
   const button = (
     <Button
       theme="light"
@@ -131,7 +163,11 @@ export function BatchDownloadButton({ count, onClick, disabled, loading, label =
       loading={loading}
       aria-label={iconOnly ? batchActionName(label, '打包下载', count) : undefined}
     >
-      {iconOnly ? null : <>{label} ({count})</>}
+      {iconOnly ? null : (
+        <>
+          {label} ({count})
+        </>
+      )}
     </Button>
   );
   return iconOnly ? <Tooltip content={batchActionName(label, '打包下载', count)}>{button}</Tooltip> : button;
@@ -154,9 +190,23 @@ export function BatchEnableButton({ count, onClick, disabled, loading, label = '
 }
 
 /** 批量停用 / 禁用按钮（浅色 warning + 禁止图标）；停用是破坏性语义（如禁用账号）时传 `danger` */
-export function BatchDisableButton({ count, onClick, disabled, loading, label = '批量停用', danger = false }: BatchStatusButtonProps & { readonly danger?: boolean }) {
+export function BatchDisableButton({
+  count,
+  onClick,
+  disabled,
+  loading,
+  label = '批量停用',
+  danger = false,
+}: BatchStatusButtonProps & { readonly danger?: boolean }) {
   return (
-    <Button type={danger ? 'danger' : 'warning'} theme="light" icon={<Ban size={14} />} onClick={onClick} disabled={disabled} loading={loading}>
+    <Button
+      type={danger ? 'danger' : 'warning'}
+      theme="light"
+      icon={<Ban size={14} />}
+      onClick={onClick}
+      disabled={disabled}
+      loading={loading}
+    >
       {label} ({count})
     </Button>
   );
@@ -177,7 +227,13 @@ export function BatchStatusButtons({ count, onChange, disableLabel, danger, load
   return (
     <>
       <BatchEnableButton count={count} onClick={() => void onChange('enabled')} loading={loading} />
-      <BatchDisableButton count={count} label={disableLabel} danger={danger} onClick={() => void onChange('disabled')} loading={loading} />
+      <BatchDisableButton
+        count={count}
+        label={disableLabel}
+        danger={danger}
+        onClick={() => void onChange('disabled')}
+        loading={loading}
+      />
     </>
   );
 }

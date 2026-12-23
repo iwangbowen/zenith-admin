@@ -17,7 +17,11 @@ import './workflow-print.service';
 describe('workflow-print sensitive field registration', () => {
   it('登记 WorkflowForm 的手机号 / 邮箱 / 证件号三类字段，来源标记为 PRINT workflow_instance', () => {
     const entries = listSensitiveFieldEntries().filter((entry) => entry.entity === 'WorkflowForm');
-    expect(entries.map((entry) => `${entry.field}:${entry.kind}`).sort()).toEqual(['email:email', 'idCard:id_card', 'phone:phone']);
+    expect(entries.map((entry) => `${entry.field}:${entry.kind}`).sort()).toEqual([
+      'email:email',
+      'idCard:id_card',
+      'phone:phone',
+    ]);
     expect(entries.every((entry) => entry.operations.includes('PRINT workflow_instance'))).toBe(true);
   });
 });

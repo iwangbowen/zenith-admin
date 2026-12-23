@@ -18,9 +18,11 @@ export async function isSystemdAvailable(hostId?: number | null): Promise<boolea
 }
 
 export async function listServices(hostId?: number | null): Promise<ServiceInfo[]> {
-  const { stdout } = await (await resolveExecutor(hostId)).exec('systemctl', [
-    'list-units', '--type=service', '--all', '--no-pager', '--plain', '--no-legend',
-  ], { timeoutMs: 15000 });
+  const { stdout } = await (
+    await resolveExecutor(hostId)
+  ).exec('systemctl', ['list-units', '--type=service', '--all', '--no-pager', '--plain', '--no-legend'], {
+    timeoutMs: 15000,
+  });
 
   return stdout
     .trim()
@@ -40,25 +42,33 @@ export async function listServices(hostId?: number | null): Promise<ServiceInfo[
 
 export type ServiceAction = 'start' | 'stop' | 'restart' | 'reload' | 'enable' | 'disable' | 'mask' | 'unmask';
 
-export async function controlService(
-  name: string,
-  action: ServiceAction,
-  hostId?: number | null,
-): Promise<void> {
+export async function controlService(name: string, action: ServiceAction, hostId?: number | null): Promise<void> {
   await (await resolveExecutor(hostId)).exec('systemctl', [action, `${name}.service`], { timeoutMs: 30000 });
 }
 
 /** 获取服务详情（systemctl show 选取关键字段） */
 export async function getServiceDetail(name: string, hostId?: number | null): Promise<Record<string, string>> {
   const props = [
-    'Id', 'Description', 'LoadState', 'ActiveState', 'SubState', 'UnitFileState',
-    'MainPID', 'ExecMainStartTimestamp', 'MemoryCurrent', 'CPUUsageNSec',
-    'Restart', 'FragmentPath', 'TriggeredBy', 'Requires', 'WantedBy',
+    'Id',
+    'Description',
+    'LoadState',
+    'ActiveState',
+    'SubState',
+    'UnitFileState',
+    'MainPID',
+    'ExecMainStartTimestamp',
+    'MemoryCurrent',
+    'CPUUsageNSec',
+    'Restart',
+    'FragmentPath',
+    'TriggeredBy',
+    'Requires',
+    'WantedBy',
   ];
   try {
-    const { stdout } = await (await resolveExecutor(hostId)).exec('systemctl', [
-      'show', `${name}.service`, '--no-pager', '-p', props.join(','),
-    ], { timeoutMs: 10000 });
+    const { stdout } = await (
+      await resolveExecutor(hostId)
+    ).exec('systemctl', ['show', `${name}.service`, '--no-pager', '-p', props.join(',')], { timeoutMs: 10000 });
     const detail: Record<string, string> = {};
     for (const line of stdout.trim().split('\n')) {
       const idx = line.indexOf('=');
@@ -73,9 +83,11 @@ export async function getServiceDetail(name: string, hostId?: number | null): Pr
 
 export async function getServiceLogs(name: string, lines = 100, hostId?: number | null): Promise<string> {
   try {
-    const { stdout } = await (await resolveExecutor(hostId)).exec('journalctl', [
-      '-u', `${name}.service`, '-n', String(lines), '--no-pager', '--output=short-iso',
-    ], { timeoutMs: 10000 });
+    const { stdout } = await (
+      await resolveExecutor(hostId)
+    ).exec('journalctl', ['-u', `${name}.service`, '-n', String(lines), '--no-pager', '--output=short-iso'], {
+      timeoutMs: 10000,
+    });
     return stdout;
   } catch {
     return '';

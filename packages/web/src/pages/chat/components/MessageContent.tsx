@@ -28,7 +28,15 @@ function getForwardedItemPreview(item: ForwardedMessageItem): string {
 }
 
 export function MessageContent({
-  msg, isSelf, onOpenImage, onOpenForwardView, currentUserId, onVote, onOpenFilePreview, onCardAction, onOpenWorkflow,
+  msg,
+  isSelf,
+  onOpenImage,
+  onOpenForwardView,
+  currentUserId,
+  onVote,
+  onOpenFilePreview,
+  onCardAction,
+  onOpenWorkflow,
 }: Readonly<{
   msg: ChatMessage;
   isSelf: boolean;
@@ -50,7 +58,9 @@ export function MessageContent({
     color: isSelf ? '#fff' : 'inherit',
     padding: '8px 12px',
     borderRadius: isSelf ? '12px 12px 4px 12px' : '12px 12px 12px 4px',
-    fontSize: 14, lineHeight: 1.5, wordBreak: 'break-word',
+    fontSize: 14,
+    lineHeight: 1.5,
+    wordBreak: 'break-word',
   };
 
   if (msg.type === 'forward') {
@@ -75,11 +85,21 @@ export function MessageContent({
           width: '100%',
         }}
       >
-        <div style={{ padding: '8px 12px', borderBottom: isSelf ? '1px solid rgba(255,255,255,0.18)' : '1px solid var(--semi-color-border)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+        <div
+          style={{
+            padding: '8px 12px',
+            borderBottom: isSelf ? '1px solid rgba(255,255,255,0.18)' : '1px solid var(--semi-color-border)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+          }}
+        >
           <Text strong style={{ fontSize: 12, color: isSelf ? '#fff' : 'var(--semi-color-text-0)' }}>
             {title}
           </Text>
-          <Text style={{ fontSize: 11, color: isSelf ? 'rgba(255,255,255,0.65)' : 'var(--semi-color-text-3)' }}>点击查看</Text>
+          <Text style={{ fontSize: 11, color: isSelf ? 'rgba(255,255,255,0.65)' : 'var(--semi-color-text-3)' }}>
+            点击查看
+          </Text>
         </div>
         <div style={{ padding: '6px 12px 8px' }}>
           <List
@@ -88,10 +108,27 @@ export function MessageContent({
             renderItem={(item) => (
               <List.Item key={getForwardedItemKey(item)} style={{ padding: 0, marginBottom: 4, border: 'none' }}>
                 <div style={{ display: 'flex', gap: 6, alignItems: 'flex-start' }}>
-                  <Text style={{ fontSize: 11, color: isSelf ? 'rgba(255,255,255,0.75)' : 'var(--semi-color-text-3)', flexShrink: 0, lineHeight: 1.6 }}>
+                  <Text
+                    style={{
+                      fontSize: 11,
+                      color: isSelf ? 'rgba(255,255,255,0.75)' : 'var(--semi-color-text-3)',
+                      flexShrink: 0,
+                      lineHeight: 1.6,
+                    }}
+                  >
                     {item.senderName ?? '未知'}：
                   </Text>
-                  <Text style={{ fontSize: 12, color: isSelf ? 'rgba(255,255,255,0.9)' : 'var(--semi-color-text-1)', lineHeight: 1.6, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1 }}>
+                  <Text
+                    style={{
+                      fontSize: 12,
+                      color: isSelf ? 'rgba(255,255,255,0.9)' : 'var(--semi-color-text-1)',
+                      lineHeight: 1.6,
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
+                      flex: 1,
+                    }}
+                  >
                     {getForwardedItemPreview(item)}
                   </Text>
                 </div>
@@ -99,7 +136,9 @@ export function MessageContent({
             )}
           />
           {items.length > 4 && (
-            <Text type="tertiary" style={{ fontSize: 11 }}>…共 {items.length} 条消息</Text>
+            <Text type="tertiary" style={{ fontSize: 11 }}>
+              …共 {items.length} 条消息
+            </Text>
           )}
         </div>
       </button>
@@ -216,9 +255,7 @@ export function MessageContent({
     const currentVote = voteData.votes.find((v) => v.userId === currentUserId);
     const currentSelected = new Set(currentVote?.optionIds ?? []);
     const totalVoters = voteData.votes.length;
-    const isExpired = voteData.expireAt
-      ? Date.now() > new Date(voteData.expireAt.replace(' ', 'T')).getTime()
-      : false;
+    const isExpired = voteData.expireAt ? Date.now() > new Date(voteData.expireAt.replace(' ', 'T')).getTime() : false;
     const disabled = voteData.isClosed || isExpired;
 
     return (
@@ -272,8 +309,11 @@ export function MessageContent({
             );
           })}
         </div>
-        <div style={{ marginTop: 8, fontSize: 12, color: isSelf ? 'rgba(255,255,255,0.75)' : 'var(--semi-color-text-2)' }}>
-          {voteData.isMultiple ? '多选' : '单选'} · {voteData.isAnonymous ? '匿名投票' : '实名投票'} · 共 {totalVoters} 人参与
+        <div
+          style={{ marginTop: 8, fontSize: 12, color: isSelf ? 'rgba(255,255,255,0.75)' : 'var(--semi-color-text-2)' }}
+        >
+          {voteData.isMultiple ? '多选' : '单选'} · {voteData.isAnonymous ? '匿名投票' : '实名投票'} · 共 {totalVoters}{' '}
+          人参与
         </div>
         {(voteData.isClosed || isExpired) && (
           <div style={{ marginTop: 4, fontSize: 12, color: 'var(--semi-color-warning)' }}>
@@ -344,7 +384,11 @@ export function MessageContent({
             )}
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 6 }}>
               {linkPreview.favicon && (
-                <img src={safeHttpUrl(linkPreview.favicon)} alt="favicon" style={{ width: 14, height: 14, borderRadius: 'var(--semi-border-radius-small)' }} />
+                <img
+                  src={safeHttpUrl(linkPreview.favicon)}
+                  alt="favicon"
+                  style={{ width: 14, height: 14, borderRadius: 'var(--semi-border-radius-small)' }}
+                />
               )}
               <Text
                 type="tertiary"

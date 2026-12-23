@@ -65,10 +65,16 @@ export default function ResetPasswordPage() {
         <div style={{ textAlign: 'center', padding: '16px 0' }}>
           <CheckCircle size={48} style={{ color: 'var(--semi-color-success)', marginBottom: 16 }} />
           <p style={{ fontSize: 15, fontWeight: 500, marginBottom: 8 }}>密码重置成功</p>
-          <p style={{ color: 'var(--semi-color-text-2)', fontSize: 13, marginBottom: 20 }}>
-            请使用新密码登录
-          </p>
-          <Button type="primary" theme="solid" block size="large" onClick={() => { void navigate({ to: '/login', replace: true }).catch(() => {}); }}>
+          <p style={{ color: 'var(--semi-color-text-2)', fontSize: 13, marginBottom: 20 }}>请使用新密码登录</p>
+          <Button
+            type="primary"
+            theme="solid"
+            block
+            size="large"
+            onClick={() => {
+              void navigate({ to: '/login', replace: true }).catch(() => {});
+            }}
+          >
             立即登录
           </Button>
         </div>
@@ -77,10 +83,16 @@ export default function ResetPasswordPage() {
     if (tokenValid === false) {
       return (
         <div style={{ textAlign: 'center', padding: '16px 0' }}>
-          <p style={{ color: 'var(--semi-color-danger)', marginBottom: 20 }}>
-            重置链接无效或已过期，请重新申请。
-          </p>
-          <Button type="primary" theme="solid" block size="large" onClick={() => { void navigate({ to: '/login', replace: true }).catch(() => {}); }}>
+          <p style={{ color: 'var(--semi-color-danger)', marginBottom: 20 }}>重置链接无效或已过期，请重新申请。</p>
+          <Button
+            type="primary"
+            theme="solid"
+            block
+            size="large"
+            onClick={() => {
+              void navigate({ to: '/login', replace: true }).catch(() => {});
+            }}
+          >
             返回登录
           </Button>
         </div>
@@ -125,30 +137,54 @@ export default function ResetPasswordPage() {
   };
 
   return (
-    <div style={{
-      display: 'flex', alignItems: 'center', justifyContent: 'center',
-      height: '100vh',
-    }}>
-      <div style={{
-        width: 400, padding: '40px 36px',
-        background: 'var(--semi-color-bg-2)',
-        borderRadius: 'var(--semi-border-radius-large)',
-        boxShadow: 'var(--semi-shadow-elevated)',
-      }}>
+    <div
+      style={{
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        height: '100vh',
+      }}
+    >
+      <div
+        style={{
+          width: 400,
+          padding: '40px 36px',
+          background: 'var(--semi-color-bg-2)',
+          borderRadius: 'var(--semi-border-radius-large)',
+          boxShadow: 'var(--semi-shadow-elevated)',
+        }}
+      >
         <div style={{ textAlign: 'center', marginBottom: 28 }}>
-          <div style={{
-            display: 'inline-flex', alignItems: 'center', gap: 8,
-            marginBottom: 20, cursor: 'pointer',
-          }}>
-            <div style={{
-              width: 36, height: 36, borderRadius: 'var(--semi-border-radius-medium)',
-              background: 'var(--semi-color-primary)',
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-              color: '#fff', fontWeight: 700, fontSize: 18,
-            }}>Z</div>
+          <div
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 8,
+              marginBottom: 20,
+              cursor: 'pointer',
+            }}
+          >
+            <div
+              style={{
+                width: 36,
+                height: 36,
+                borderRadius: 'var(--semi-border-radius-medium)',
+                background: 'var(--semi-color-primary)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                color: '#fff',
+                fontWeight: 700,
+                fontSize: 18,
+              }}
+            >
+              Z
+            </div>
             <span style={{ fontWeight: 700, fontSize: 16 }}>{config.appTitle}</span>
           </div>
-          <Title heading={3} style={{ marginBottom: 6 }}>重置密码</Title>
+          <Title heading={3} style={{ marginBottom: 6 }}>
+            重置密码
+          </Title>
           <Text type="tertiary" style={{ fontSize: 13 }}>
             请设置您的新密码
           </Text>

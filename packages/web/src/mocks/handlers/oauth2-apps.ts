@@ -1,6 +1,12 @@
 import { sortMockRows } from '../utils/resource';
 import { oauth2ClientContract } from '@zenith/shared/open-platform';
-import type { OAuth2Client, OAuth2ClientCreated, OAuth2MyGrant, OAuth2Token, OAuth2UserGrant } from '@zenith/shared/open-platform';
+import type {
+  OAuth2Client,
+  OAuth2ClientCreated,
+  OAuth2MyGrant,
+  OAuth2Token,
+  OAuth2UserGrant,
+} from '@zenith/shared/open-platform';
 import { mock } from '@/mocks/utils/contract';
 import { requireItem } from '@/mocks/utils/crud';
 import { notFound } from '@/mocks/utils/handlers';
@@ -131,38 +137,47 @@ export const mockOAuth2Clients: OAuth2Client[] = [
 
 /** 演示用的用户授权记录：管理员对前两个应用各授权一次 */
 function grantsOf(client: OAuth2Client): OAuth2UserGrant[] {
-  return [{
-    id: 1,
-    userId: 1,
-    username: 'admin',
-    nickname: '系统管理员',
-    clientId: client.clientId,
-    scopes: client.allowedScopes.slice(0, 2),
-    createdAt: '2026-06-01 10:00:00',
-    updatedAt: '2026-06-01 10:00:00',
-  }];
+  return [
+    {
+      id: 1,
+      userId: 1,
+      username: 'admin',
+      nickname: '系统管理员',
+      clientId: client.clientId,
+      scopes: client.allowedScopes.slice(0, 2),
+      createdAt: '2026-06-01 10:00:00',
+      updatedAt: '2026-06-01 10:00:00',
+    },
+  ];
 }
 
 export const oauth2AppsHandlers = [
   mock(oauth2ClientContract.list, ({ query, ok, paginate }) => {
-    const filtered = mockOAuth2Clients.filter((client) =>
-      includesKeyword(query.keyword, client.name)
-      && matchesFilter(client.environment, query.environment)
-      && matchesFilter(client.reviewStatus, query.reviewStatus),
+    const filtered = mockOAuth2Clients.filter(
+      (client) =>
+        includesKeyword(query.keyword, client.name) &&
+        matchesFilter(client.environment, query.environment) &&
+        matchesFilter(client.reviewStatus, query.reviewStatus),
     );
     return ok(paginate(sortMockRows(filtered, query)));
   }),
 
   // 应用选项（供 Webhook/SDK 下拉）
-  mock(oauth2ClientContract.options, ({ ok }) => ok(mockOAuth2Clients.filter((c) => c.status === 'enabled').map((c) => ({
-    id: c.id,
-    clientId: c.clientId,
-    name: c.name,
-    environment: c.environment,
-    reviewStatus: c.reviewStatus,
-    isPublic: c.isPublic,
-    signEnabled: c.signEnabled,
-  })))),
+  mock(oauth2ClientContract.options, ({ ok }) =>
+    ok(
+      mockOAuth2Clients
+        .filter((c) => c.status === 'enabled')
+        .map((c) => ({
+          id: c.id,
+          clientId: c.clientId,
+          name: c.name,
+          environment: c.environment,
+          reviewStatus: c.reviewStatus,
+          isPublic: c.isPublic,
+          signEnabled: c.signEnabled,
+        })),
+    ),
+  ),
 
   // 我的已授权应用（用户自助）
   mock(oauth2ClientContract.myGrants, ({ ok, paginate }) => {
@@ -252,7 +267,10 @@ export const oauth2AppsHandlers = [
     mockAppSecrets.set(found.clientId, clientSecret);
     found.clientSecretPrefix = `${clientSecret.slice(0, 10)}...`;
     found.previousSecretExpiresAt = '2026-07-16 10:00:00';
-    return ok({ clientId: found.clientId, clientSecret, previousValidUntil: found.previousSecretExpiresAt }, 'secret 已重置');
+    return ok(
+      { clientId: found.clientId, clientSecret, previousValidUntil: found.previousSecretExpiresAt },
+      'secret 已重置',
+    );
   }),
 
   mock(oauth2ClientContract.review, ({ params, body, ok }) => {

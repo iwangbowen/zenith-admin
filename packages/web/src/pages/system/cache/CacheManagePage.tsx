@@ -2,7 +2,22 @@ import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { AppModal } from '@/components/AppModal';
-import { Badge, Button, Dropdown, Empty, InputNumber, JsonViewer, Radio, RadioGroup, Space, Tag, TextArea, Toast, Tooltip, Typography } from '@douyinfe/semi-ui';
+import {
+  Badge,
+  Button,
+  Dropdown,
+  Empty,
+  InputNumber,
+  JsonViewer,
+  Radio,
+  RadioGroup,
+  Space,
+  Tag,
+  TextArea,
+  Toast,
+  Tooltip,
+  Typography,
+} from '@douyinfe/semi-ui';
 import { RefreshCw, Trash2, MoreHorizontal, Pencil, Clock } from 'lucide-react';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { usePermission } from '@/hooks/usePermission';
@@ -59,8 +74,18 @@ const TYPE_COLORS: Record<string, 'blue' | 'green' | 'orange' | 'purple' | 'cyan
 const CATEGORY_COLORS = CACHE_CATEGORY_COLOR_BY_LABEL;
 
 function TtlBadge({ ttl }: Readonly<{ ttl: number }>) {
-  if (ttl === -1) return <Tag color="grey" size="small">永久</Tag>;
-  if (ttl <= 0) return <Tag color="red" size="small">已过期</Tag>;
+  if (ttl === -1)
+    return (
+      <Tag color="grey" size="small">
+        永久
+      </Tag>
+    );
+  if (ttl <= 0)
+    return (
+      <Tag color="red" size="small">
+        已过期
+      </Tag>
+    );
   const hours = Math.floor(ttl / 3600);
   const minutes = Math.floor((ttl % 3600) / 60);
   const seconds = ttl % 60;
@@ -72,7 +97,11 @@ function TtlBadge({ ttl }: Readonly<{ ttl: number }>) {
   if (ttl < 300) color = 'orange';
   else if (ttl < 3600) color = 'yellow';
   else color = 'green';
-  return <Tag color={color} size="small">{text}</Tag>;
+  return (
+    <Tag color={color} size="small">
+      {text}
+    </Tag>
+  );
 }
 
 function formatBytes(bytes: number): string {
@@ -124,11 +153,11 @@ function summarizeCategory(items: readonly CacheItem[]): CategorySummary {
     }
   }
 
-  const typeEntries = [...typeCounts.entries()]
-    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
-  const types = typeEntries.length > 1
-    ? typeEntries.map(([type, count]) => `${type} ${count}`).join(' · ')
-    : typeEntries[0]?.[0] ?? EMPTY_PLACEHOLDER;
+  const typeEntries = [...typeCounts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  const types =
+    typeEntries.length > 1
+      ? typeEntries.map(([type, count]) => `${type} ${count}`).join(' · ')
+      : (typeEntries[0]?.[0] ?? EMPTY_PLACEHOLDER);
 
   const capacityParts: string[] = [];
   if (typeCounts.has('string')) capacityParts.push(formatBytes(stringBytes));
@@ -155,11 +184,13 @@ function CategoryStat({
       <span className="cache-category-stat__label">{label}</span>
       <span
         className="cache-category-stat__value"
-        style={tone === 'warning'
-          ? { color: 'var(--semi-color-warning)' }
-          : tone === 'danger'
-            ? { color: 'var(--semi-color-danger)' }
-            : undefined}
+        style={
+          tone === 'warning'
+            ? { color: 'var(--semi-color-warning)' }
+            : tone === 'danger'
+              ? { color: 'var(--semi-color-danger)' }
+              : undefined
+        }
       >
         {value}
       </span>
@@ -244,9 +275,9 @@ export default function CacheManagePage() {
 
   // 选中派生：URL 深链值优先；无深链时桌面端回退首个分类（默认选中不入 URL），窄屏不自动选中
   const explicitCategory = selectedCategoryKey
-    ? categoryRows.find((r) => r.category === selectedCategoryKey) ?? null
+    ? (categoryRows.find((r) => r.category === selectedCategoryKey) ?? null)
     : null;
-  const selectedCategory = explicitCategory ?? (isNarrowLayout ? null : categoryRows[0] ?? null);
+  const selectedCategory = explicitCategory ?? (isNarrowLayout ? null : (categoryRows[0] ?? null));
 
   // 深链校验：数据就绪后分类不存在则清参，回退默认行为
   useEffect(() => {
@@ -256,12 +287,8 @@ export default function CacheManagePage() {
   }, [listQuery.data, setSelectedCategoryKey]);
 
   // 右侧：当前选中分类的全部 key，关键词仅在分类内过滤
-  const categoryItems = selectedCategory
-    ? data.filter((item) => item.category === selectedCategory.category)
-    : [];
-  const displayedItems = keyword
-    ? categoryItems.filter((item) => item.displayKey.includes(keyword))
-    : categoryItems;
+  const categoryItems = selectedCategory ? data.filter((item) => item.category === selectedCategory.category) : [];
+  const displayedItems = keyword ? categoryItems.filter((item) => item.displayKey.includes(keyword)) : categoryItems;
   // 分类统计摘要：按分类全量计算，不受关键词过滤影响
   const categorySummary = summarizeCategory(categoryItems);
 
@@ -356,7 +383,9 @@ export default function CacheManagePage() {
       dataIndex: 'type',
       width: 80,
       render: (v: string) => (
-        <Tag color={TYPE_COLORS[v] ?? 'grey'} size="small">{v}</Tag>
+        <Tag color={TYPE_COLORS[v] ?? 'grey'} size="small">
+          {v}
+        </Tag>
       ),
     },
     {
@@ -384,9 +413,7 @@ export default function CacheManagePage() {
       render: (v: string | null) =>
         v ? (
           <Tooltip content={v} style={{ maxWidth: 480 }}>
-            <span style={{ fontFamily: 'monospace', fontSize: 12, color: 'var(--semi-color-text-2)' }}>
-              {v}
-            </span>
+            <span style={{ fontFamily: 'monospace', fontSize: 12, color: 'var(--semi-color-text-2)' }}>{v}</span>
           </Tooltip>
         ) : (
           <span style={{ color: 'var(--semi-color-text-3)' }}>—</span>
@@ -398,7 +425,9 @@ export default function CacheManagePage() {
         {
           key: 'view',
           label: '查看',
-          onClick: () => { void openValueModal(record); },
+          onClick: () => {
+            void openValueModal(record);
+          },
         },
         {
           key: 'ttl',
@@ -409,7 +438,11 @@ export default function CacheManagePage() {
         deleteAction({
           hidden: !canDelete,
           title: '确定要删除该缓存键吗？',
-          content: <span>Key：<code>{record.displayKey}</code></span>,
+          content: (
+            <span>
+              Key：<code>{record.displayKey}</code>
+            </span>
+          ),
           run: () => deleteKeyMutation.mutateAsync({ body: { key: record.key } }),
         }),
       ],
@@ -433,7 +466,10 @@ export default function CacheManagePage() {
       <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
         <span
           style={{
-            width: 8, height: 8, borderRadius: '50%', display: 'inline-block',
+            width: 8,
+            height: 8,
+            borderRadius: '50%',
+            display: 'inline-block',
             background: overview.connected ? 'var(--semi-color-success)' : 'var(--semi-color-danger)',
           }}
         />
@@ -442,7 +478,9 @@ export default function CacheManagePage() {
           {overview.connected ? '已连接' : '未连接'}
         </Tag>
         {overview.version && (
-          <Typography.Text type="tertiary" size="small">v{overview.version}</Typography.Text>
+          <Typography.Text type="tertiary" size="small">
+            v{overview.version}
+          </Typography.Text>
         )}
         <Button
           style={{ marginLeft: 'auto' }}
@@ -464,16 +502,30 @@ export default function CacheManagePage() {
         <StatCard
           title="命中率"
           value={`${overview.hitRate}%`}
-          accent={overview.hitRate >= 90 ? 'var(--semi-color-success)' : overview.hitRate < 70 ? 'var(--semi-color-warning)' : undefined}
+          accent={
+            overview.hitRate >= 90
+              ? 'var(--semi-color-success)'
+              : overview.hitRate < 70
+                ? 'var(--semi-color-warning)'
+                : undefined
+          }
         />
         <StatCard title="客户端连接" value={String(overview.connectedClients)} />
         <StatCard title="运行时长" value={formatUptime(overview.uptimeSeconds)} />
-        <StatCard title="内存碎片率" value={overview.memFragmentationRatio ? overview.memFragmentationRatio.toFixed(2) : EMPTY_PLACEHOLDER} accent={overview.memFragmentationRatio > 1.5 ? 'var(--semi-color-warning)' : undefined} />
+        <StatCard
+          title="内存碎片率"
+          value={overview.memFragmentationRatio ? overview.memFragmentationRatio.toFixed(2) : EMPTY_PLACEHOLDER}
+          accent={overview.memFragmentationRatio > 1.5 ? 'var(--semi-color-warning)' : undefined}
+        />
       </StatGrid>
     </div>
-  ) : overviewQuery.isLoading ? <div style={{ flexShrink: 0 }}><PageLoading inline /></div>
-  : overviewQuery.isError ? <Empty description="Redis 概览加载失败" style={{ flexShrink: 0, padding: 12 }} />
-  : null;
+  ) : overviewQuery.isLoading ? (
+    <div style={{ flexShrink: 0 }}>
+      <PageLoading inline />
+    </div>
+  ) : overviewQuery.isError ? (
+    <Empty description="Redis 概览加载失败" style={{ flexShrink: 0, padding: 12 }} />
+  ) : null;
 
   const cacheMaster = (
     <>
@@ -514,15 +566,19 @@ export default function CacheManagePage() {
             active={selectedCategory?.category === row.category}
             onClick={() => setSelectedCategoryKey(row.category)}
             icon={
-              <span style={{
-                width: 8, height: 8, borderRadius: '50%', flexShrink: 0, display: 'inline-block',
-                background: `var(--semi-color-${CATEGORY_COLORS[row.category] ?? 'grey'}-5, var(--semi-color-primary))`,
-              }} />
+              <span
+                style={{
+                  width: 8,
+                  height: 8,
+                  borderRadius: '50%',
+                  flexShrink: 0,
+                  display: 'inline-block',
+                  background: `var(--semi-color-${CATEGORY_COLORS[row.category] ?? 'grey'}-5, var(--semi-color-primary))`,
+                }}
+              />
             }
             primary={row.category}
-            secondary={
-              <Badge count={row.count} overflowCount={9999} type="primary" />
-            }
+            secondary={<Badge count={row.count} overflowCount={9999} type="primary" />}
             extraAlwaysVisible
             extra={
               canDelete ? (
@@ -530,7 +586,10 @@ export default function CacheManagePage() {
                   theme="borderless"
                   type="danger"
                   size="small"
-                  onClick={(e) => { e.stopPropagation(); handleDeleteCategory(row); }}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleDeleteCategory(row);
+                  }}
                 >
                   删除
                 </Button>
@@ -548,7 +607,11 @@ export default function CacheManagePage() {
       <MasterDetailLayout.Header>
         {selectedCategory ? (
           <>
-            <Tag color={CATEGORY_COLORS[selectedCategory.category] ?? 'grey'} size="small" style={{ whiteSpace: 'nowrap' }}>
+            <Tag
+              color={CATEGORY_COLORS[selectedCategory.category] ?? 'grey'}
+              size="small"
+              style={{ whiteSpace: 'nowrap' }}
+            >
               {selectedCategory.category}
             </Tag>
             <Badge count={displayedItems.length} overflowCount={9999} type="primary" />
@@ -556,9 +619,7 @@ export default function CacheManagePage() {
               <CategoryStat label="类型" value={categorySummary.types} />
               <CategoryStat label="容量" value={categorySummary.capacity} />
               <CategoryStat label="平均 TTL" value={categorySummary.avgTtl} />
-              {categorySummary.permanent > 0 && (
-                <CategoryStat label="永久" value={categorySummary.permanent} />
-              )}
+              {categorySummary.permanent > 0 && <CategoryStat label="永久" value={categorySummary.permanent} />}
               {categorySummary.expiring > 0 && (
                 <CategoryStat label="即将过期" value={categorySummary.expiring} tone="warning" />
               )}
@@ -591,10 +652,14 @@ export default function CacheManagePage() {
               onRefresh={refreshAll}
               refreshLoading={loading}
               rowKey="key"
-              rowSelection={canDelete ? {
-                selectedRowKeys: selectedKeys,
-                onChange: (keys?: (string | number)[]) => setSelectedKeys((keys ?? []).map(String)),
-              } : undefined}
+              rowSelection={
+                canDelete
+                  ? {
+                      selectedRowKeys: selectedKeys,
+                      onChange: (keys?: (string | number)[]) => setSelectedKeys((keys ?? []).map(String)),
+                    }
+                  : undefined
+              }
               pagination={{ pageSize }}
               empty="该分类暂无缓存数据"
             />
@@ -650,7 +715,11 @@ export default function CacheManagePage() {
           </span>
         }
         visible={viewingItem != null}
-        onCancel={() => { setViewingItem(null); setFullValue(null); setEditMode(false); }}
+        onCancel={() => {
+          setViewingItem(null);
+          setFullValue(null);
+          setEditMode(false);
+        }}
         footer={
           viewingItem && canEdit && viewingItem.type === 'string' ? (
             editMode ? (
@@ -661,11 +730,7 @@ export default function CacheManagePage() {
                 </Button>
               </Space>
             ) : (
-              <Button
-                icon={<Pencil size={14} />}
-                onClick={startEditValue}
-                disabled={fullValueLoading}
-              >
+              <Button icon={<Pencil size={14} />} onClick={startEditValue} disabled={fullValueLoading}>
                 编辑
               </Button>
             )
@@ -679,8 +744,11 @@ export default function CacheManagePage() {
             value={(() => {
               const raw = fullValue ?? viewingItem.value;
               if (!raw) return '';
-              try { return JSON.stringify(JSON.parse(raw), null, 2); }
-              catch { return raw; }
+              try {
+                return JSON.stringify(JSON.parse(raw), null, 2);
+              } catch {
+                return raw;
+              }
             })()}
             height={360}
             width="100%"

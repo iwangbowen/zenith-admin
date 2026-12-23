@@ -50,7 +50,8 @@ export function isInsecureSecretValue(value: string): boolean {
 export function validateJwtSecret(value: string): string | null {
   const v = value.trim();
   if (!v) return 'JWT_SECRET 未配置';
-  if (v.length < JWT_SECRET_MIN_LENGTH) return `JWT_SECRET 至少需要 ${JWT_SECRET_MIN_LENGTH} 个字符（HS256 要求 ≥ 256 bit 密钥）`;
+  if (v.length < JWT_SECRET_MIN_LENGTH)
+    return `JWT_SECRET 至少需要 ${JWT_SECRET_MIN_LENGTH} 个字符（HS256 要求 ≥ 256 bit 密钥）`;
   if (isInsecureSecretValue(v)) return 'JWT_SECRET 使用了默认值 / 占位值或随机性不足';
   return null;
 }

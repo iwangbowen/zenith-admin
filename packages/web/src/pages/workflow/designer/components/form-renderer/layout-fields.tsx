@@ -18,14 +18,20 @@ interface LayoutFieldProps {
   renderField: RenderField;
 }
 
-function renderPaneFields(pane: { fields: WorkflowFormField[] }, renderField: RenderField, values: Record<string, unknown>): ReactNode {
+function renderPaneFields(
+  pane: { fields: WorkflowFormField[] },
+  renderField: RenderField,
+  values: Record<string, unknown>,
+): ReactNode {
   return (
     <Row gutter={16}>
-      {pane.fields.map((cf) => (
+      {pane.fields.map((cf) =>
         isFieldVisible(cf, values) ? (
-          <Col span={colSpanOf(cf)} key={cf.key}>{renderField(cf)}</Col>
-        ) : null
-      ))}
+          <Col span={colSpanOf(cf)} key={cf.key}>
+            {renderField(cf)}
+          </Col>
+        ) : null,
+      )}
     </Row>
   );
 }
@@ -39,9 +45,9 @@ export function RowLayout({ field, renderField }: Readonly<LayoutFieldProps>) {
     <Row gutter={16}>
       {columns.map((col) => (
         <Col span={col.span} key={getColumnKey(field.key, col)}>
-          {(col.fields || []).map(childField => (
-            isFieldVisible(childField, values) ? renderField(childField) : null
-          ))}
+          {(col.fields || []).map((childField) =>
+            isFieldVisible(childField, values) ? renderField(childField) : null,
+          )}
         </Col>
       ))}
     </Row>
@@ -54,7 +60,7 @@ export function GroupLayout({ field, renderField }: Readonly<LayoutFieldProps>) 
   if (visibleChildren.length === 0) return null;
   const groupBody = (
     <Row gutter={16}>
-      {visibleChildren.map(childField => (
+      {visibleChildren.map((childField) => (
         <Col span={colSpanOf(childField)} key={childField.key}>
           {renderField(childField)}
         </Col>
@@ -74,12 +80,16 @@ export function GroupLayout({ field, renderField }: Readonly<LayoutFieldProps>) 
   }
   return (
     <div style={{ marginBottom: 24 }}>
-      <div style={{
-        fontSize: 15, fontWeight: 600,
-        color: 'var(--semi-color-text-0)',
-        borderBottom: '1px solid var(--semi-color-border)',
-        paddingBottom: 8, marginBottom: 16,
-      }}>
+      <div
+        style={{
+          fontSize: 15,
+          fontWeight: 600,
+          color: 'var(--semi-color-text-0)',
+          borderBottom: '1px solid var(--semi-color-border)',
+          paddingBottom: 8,
+          marginBottom: 16,
+        }}
+      >
         {field.title || field.label}
       </div>
       {groupBody}
@@ -113,7 +123,9 @@ export function StepsLayout({ field, renderField }: Readonly<LayoutFieldProps>) 
   return (
     <div style={{ marginBottom: 24 }}>
       <Steps type="basic" size="small" current={cur} onChange={setCurrent} style={{ marginBottom: 16 }}>
-        {panes.map((p, i) => <Steps.Step key={`${field.key}-step-${i}`} title={p.title || `步骤${i + 1}`} />)}
+        {panes.map((p, i) => (
+          <Steps.Step key={`${field.key}-step-${i}`} title={p.title || `步骤${i + 1}`} />
+        ))}
       </Steps>
       {panes.map((pane, i) => (
         <div key={`${field.key}-pane-${i}`} style={{ display: i === cur ? 'block' : 'none' }}>
@@ -121,8 +133,12 @@ export function StepsLayout({ field, renderField }: Readonly<LayoutFieldProps>) 
         </div>
       ))}
       <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 12 }}>
-        <Button disabled={cur === 0} onClick={() => setCurrent(cur - 1)}>上一步</Button>
-        <Button disabled={cur === panes.length - 1} onClick={() => setCurrent(cur + 1)}>下一步</Button>
+        <Button disabled={cur === 0} onClick={() => setCurrent(cur - 1)}>
+          上一步
+        </Button>
+        <Button disabled={cur === panes.length - 1} onClick={() => setCurrent(cur + 1)}>
+          下一步
+        </Button>
       </div>
     </div>
   );

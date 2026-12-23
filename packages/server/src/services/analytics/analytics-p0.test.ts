@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { getTableConfig } from 'drizzle-orm/pg-core';
-import { ANALYTICS_PROPERTIES_MAX_BYTES, createErrorAlertRuleSchema, funnelStepSchema, trackEventInputSchema } from '@zenith/shared/analytics';
+import {
+  ANALYTICS_PROPERTIES_MAX_BYTES,
+  createErrorAlertRuleSchema,
+  funnelStepSchema,
+  trackEventInputSchema,
+} from '@zenith/shared/analytics';
 import { SEED_MENUS, SEED_RATE_LIMIT_RULES } from '@zenith/shared/seed';
 import type { TrackEventInput } from '@zenith/shared/analytics';
 import { userEvents } from '../../db/schema';
@@ -14,48 +19,63 @@ const baseEvent = {
 
 describe('analytics P0 contracts', () => {
   it('requires a stable eventId', () => {
-    expect(trackEventInputSchema.safeParse({ ...baseEvent, eventId: undefined, eventType: 'page_view' }).success).toBe(false);
-    expect(trackEventInputSchema.safeParse({
-      ...baseEvent,
-      eventId: 'not-a-uuid',
-      eventType: 'page_view',
-    }).success).toBe(false);
+    expect(trackEventInputSchema.safeParse({ ...baseEvent, eventId: undefined, eventType: 'page_view' }).success).toBe(
+      false,
+    );
+    expect(
+      trackEventInputSchema.safeParse({
+        ...baseEvent,
+        eventId: 'not-a-uuid',
+        eventType: 'page_view',
+      }).success,
+    ).toBe(false);
     expect(trackEventInputSchema.safeParse({ ...baseEvent, eventType: 'page_view' }).success).toBe(true);
   });
 
   it('enforces event-type-specific required fields', () => {
     expect(trackEventInputSchema.safeParse({ ...baseEvent, eventType: 'custom' }).success).toBe(false);
-    expect(trackEventInputSchema.safeParse({ ...baseEvent, eventType: 'custom', eventName: 'order_submit' }).success).toBe(true);
+    expect(
+      trackEventInputSchema.safeParse({ ...baseEvent, eventType: 'custom', eventName: 'order_submit' }).success,
+    ).toBe(true);
     expect(trackEventInputSchema.safeParse({ ...baseEvent, eventType: 'perf', metricName: 'LCP' }).success).toBe(false);
-    expect(trackEventInputSchema.safeParse({ ...baseEvent, eventType: 'perf', metricName: 'LCP', metricValue: 1200 }).success).toBe(true);
+    expect(
+      trackEventInputSchema.safeParse({ ...baseEvent, eventType: 'perf', metricName: 'LCP', metricValue: 1200 })
+        .success,
+    ).toBe(true);
     expect(trackEventInputSchema.safeParse({ ...baseEvent, eventType: 'identify' }).success).toBe(false);
   });
 
   it('rejects oversized or overly broad event property bags', () => {
     const tooMany = Object.fromEntries(Array.from({ length: 51 }, (_, index) => [`k${index}`, index]));
-    expect(trackEventInputSchema.safeParse({
-      ...baseEvent,
-      eventType: 'custom',
-      eventName: 'wide_event',
-      properties: tooMany,
-    }).success).toBe(false);
-    expect(trackEventInputSchema.safeParse({
-      ...baseEvent,
-      eventType: 'custom',
-      eventName: 'large_event',
-      properties: { payload: 'x'.repeat(ANALYTICS_PROPERTIES_MAX_BYTES) },
-    }).success).toBe(false);
+    expect(
+      trackEventInputSchema.safeParse({
+        ...baseEvent,
+        eventType: 'custom',
+        eventName: 'wide_event',
+        properties: tooMany,
+      }).success,
+    ).toBe(false);
+    expect(
+      trackEventInputSchema.safeParse({
+        ...baseEvent,
+        eventType: 'custom',
+        eventName: 'large_event',
+        properties: { payload: 'x'.repeat(ANALYTICS_PROPERTIES_MAX_BYTES) },
+      }).success,
+    ).toBe(false);
   });
 
   it('requires an actual funnel condition and a deliverable enabled alert', () => {
     expect(funnelStepSchema.safeParse({ label: '任意事件' }).success).toBe(false);
     expect(funnelStepSchema.safeParse({ label: '支付成功', eventName: 'payment_success' }).success).toBe(true);
     expect(createErrorAlertRuleSchema.safeParse({ name: '无渠道规则' }).success).toBe(false);
-    expect(createErrorAlertRuleSchema.safeParse({
-      name: 'Webhook 规则',
-      channels: ['webhook'],
-      webhookUrl: 'https://example.com/alerts',
-    }).success).toBe(true);
+    expect(
+      createErrorAlertRuleSchema.safeParse({
+        name: 'Webhook 规则',
+        channels: ['webhook'],
+        webhookUrl: 'https://example.com/alerts',
+      }).success,
+    ).toBe(true);
   });
 
   it('forces authenticated distinct IDs to the verified user identity', () => {
@@ -83,10 +103,9 @@ describe('analytics P0 contracts', () => {
   it('declares the P0 persistence and seed controls', () => {
     expect(userEvents.eventId).toBeDefined();
     expect(getTableConfig(userEvents).indexes.map((index) => index.config.name)).toContain('user_events_event_id_uq');
-    expect(SEED_RATE_LIMIT_RULES.map((rule) => rule.name)).toEqual(expect.arrayContaining([
-      'analytics-ingest',
-      'error-report',
-    ]));
+    expect(SEED_RATE_LIMIT_RULES.map((rule) => rule.name)).toEqual(
+      expect.arrayContaining(['analytics-ingest', 'error-report']),
+    );
     expect(SEED_MENUS.some((menu) => menu.permission === 'analytics:clean')).toBe(false);
   });
 });

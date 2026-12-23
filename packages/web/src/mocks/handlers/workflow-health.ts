@@ -22,7 +22,12 @@ export const workflowHealthHandlers = [
       if (task.status === 'waiting' || task.nodeType === 'trigger' || task.nodeType === 'subProcess') {
         issues.push({
           id: `mock-${task.id}`,
-          type: task.nodeType === 'trigger' ? 'trigger_waiting_no_execution' : (task.nodeType === 'subProcess' ? 'subprocess_waiting' : 'waiting_task_stuck'),
+          type:
+            task.nodeType === 'trigger'
+              ? 'trigger_waiting_no_execution'
+              : task.nodeType === 'subProcess'
+                ? 'subprocess_waiting'
+                : 'waiting_task_stuck',
           severity: task.nodeType === 'trigger' ? 'critical' : 'warning',
           title: task.nodeType === 'trigger' ? '触发器未生成执行记录' : '任务等待过久',
           description: 'Demo 巡检样例：该任务处于未完成状态且超过阈值。',
@@ -37,7 +42,9 @@ export const workflowHealthHandlers = [
         });
       }
     }
-    const filtered = issues.filter(issue => matchesFilter(issue.type, query.type) && matchesFilter(issue.severity, query.severity));
+    const filtered = issues.filter(
+      (issue) => matchesFilter(issue.type, query.type) && matchesFilter(issue.severity, query.severity),
+    );
     const summary = summarizeWorkflowHealth(filtered, { thresholdMinutes, checkedAt: mockDateTime() }, query);
     const { list, page, pageSize, total } = paginate(summary.issues);
     return ok({ ...summary, issues: list, page, pageSize, total, truncated: total > pageSize });

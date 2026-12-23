@@ -43,7 +43,8 @@ export const workflowCategoriesHandlers = [
     const idx = mockWorkflowCategories.findIndex((c) => c.id === params.id);
     if (idx === -1) return notFound('分类不存在', { status: 404 });
     if (body.code && body.code !== mockWorkflowCategories[idx].code) {
-      if (mockWorkflowCategories.some((c) => c.code === body.code)) return badRequest('分类编码已存在', { status: 400 });
+      if (mockWorkflowCategories.some((c) => c.code === body.code))
+        return badRequest('分类编码已存在', { status: 400 });
     }
     const updated: WorkflowCategory = {
       ...mockWorkflowCategories[idx],

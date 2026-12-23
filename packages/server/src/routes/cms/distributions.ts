@@ -7,7 +7,16 @@ import { okBody, validationHook } from '../../lib/openapi-schemas';
 
 import { mountCrud } from '../_crud';
 import { lazyService } from '../../lib/lazy-service';
-const { createCmsDistributionRule, deleteCmsDistributionRule, getCmsDistributionRule, getCmsDistributionRunDetail, listCmsDistributionRules, listCmsDistributionRuns, submitCmsDistributionRun, updateCmsDistributionRule } = lazyService(() => import('../../services/cms/cms-distributions.service'));
+const {
+  createCmsDistributionRule,
+  deleteCmsDistributionRule,
+  getCmsDistributionRule,
+  getCmsDistributionRunDetail,
+  listCmsDistributionRules,
+  listCmsDistributionRuns,
+  submitCmsDistributionRun,
+  updateCmsDistributionRule,
+} = lazyService(() => import('../../services/cms/cms-distributions.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 
@@ -38,13 +47,12 @@ const updateRoute = defineContractRoute(cmsDistributionContract.update, {
 
 const runRoute = defineContractRoute(cmsDistributionContract.run, {
   middleware: [idempotencyGuard({ ttlSeconds: 30 })],
-  handler: async (c) => c.json(okBody(
-    await submitCmsDistributionRun(c.req.valid('param').id),
-    '分发任务已提交',
-  ), 200),
+  handler: async (c) => c.json(okBody(await submitCmsDistributionRun(c.req.valid('param').id), '分发任务已提交'), 200),
 });
 
-mountCrud(router, cmsDistributionContract,
+mountCrud(
+  router,
+  cmsDistributionContract,
   { list: listCmsDistributionRules, get: getCmsDistributionRule, remove: deleteCmsDistributionRule },
   { exclude: ['create', 'update'] },
   [runsRoute, runDetailRoute, createRouteDef, runRoute, updateRoute],

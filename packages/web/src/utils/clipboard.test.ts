@@ -11,8 +11,9 @@ vi.mock('@douyinfe/semi-ui', () => ({ Toast: toastMock }));
 
 import { canWriteClipboardItems, readClipboardText } from './clipboard';
 
-const originalClipboard = Object.getOwnPropertyDescriptor(Navigator.prototype, 'clipboard')
-  ?? Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+const originalClipboard =
+  Object.getOwnPropertyDescriptor(Navigator.prototype, 'clipboard') ??
+  Object.getOwnPropertyDescriptor(navigator, 'clipboard');
 
 function setClipboard(value: Partial<Clipboard> | undefined) {
   Object.defineProperty(navigator, 'clipboard', { value, configurable: true });

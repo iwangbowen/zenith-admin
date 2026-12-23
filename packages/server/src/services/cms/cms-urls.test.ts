@@ -91,23 +91,44 @@ describe('buildCmsContentUrls', () => {
   const base = { id: 42, slug: 'hello', staticPath: null, publishedAt: AT, createdAt: AT };
 
   it('uses the same archive rule for canonical and preview URLs', () => {
-    expect(buildCmsContentUrls({ ...base, externalLink: null, status: 'published' }, {
-      siteCode: 'main', channelPath: channel.path, detailPathRule: channel.detailPathRule,
-    })).toEqual({
+    expect(
+      buildCmsContentUrls(
+        { ...base, externalLink: null, status: 'published' },
+        {
+          siteCode: 'main',
+          channelPath: channel.path,
+          detailPathRule: channel.detailPathRule,
+        },
+      ),
+    ).toEqual({
       canonicalUrl: '/news/2026/hello.html',
       previewUrl: '/__cms/main/news/2026/hello.html',
     });
   });
 
   it('honours custom static paths', () => {
-    expect(buildCmsContentUrls({ ...base, staticPath: 'topic/special.html', externalLink: null, status: 'published' }, {
-      siteCode: 'main', channelPath: channel.path, detailPathRule: channel.detailPathRule,
-    }).canonicalUrl).toBe('/topic/special.html');
+    expect(
+      buildCmsContentUrls(
+        { ...base, staticPath: 'topic/special.html', externalLink: null, status: 'published' },
+        {
+          siteCode: 'main',
+          channelPath: channel.path,
+          detailPathRule: channel.detailPathRule,
+        },
+      ).canonicalUrl,
+    ).toBe('/topic/special.html');
   });
 
   it('does not expose an unsigned public-looking URL for drafts', () => {
-    expect(buildCmsContentUrls({ ...base, externalLink: null, status: 'draft' }, {
-      siteCode: 'main', channelPath: channel.path, detailPathRule: channel.detailPathRule,
-    }).previewUrl).toBeNull();
+    expect(
+      buildCmsContentUrls(
+        { ...base, externalLink: null, status: 'draft' },
+        {
+          siteCode: 'main',
+          channelPath: channel.path,
+          detailPathRule: channel.detailPathRule,
+        },
+      ).previewUrl,
+    ).toBeNull();
   });
 });

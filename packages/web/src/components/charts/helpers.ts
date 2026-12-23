@@ -81,9 +81,7 @@ export function makeCommonCartesianSpec(palette: ChartPalette) {
 }
 
 /** 判断一组数据是否「全为空」（用于切换空状态占位） */
-export function isEmptyValues(
-  values: readonly { readonly count?: number; readonly value?: number }[],
-): boolean {
+export function isEmptyValues(values: readonly { readonly count?: number; readonly value?: number }[]): boolean {
   return values.length === 0 || values.every((d) => (d.count ?? d.value ?? 0) === 0);
 }
 

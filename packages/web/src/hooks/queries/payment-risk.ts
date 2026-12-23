@@ -41,25 +41,39 @@ export function usePaymentRiskHitList(params: PaymentRiskHitListParams) {
   return useApiQuery(paymentRiskOpsContract.hits, { query: params }, { placeholderData: keepPreviousData });
 }
 export function usePaymentRiskHitDetail(id: number | undefined, enabled = true) {
-  return useApiQuery(paymentRiskOpsContract.hitDetail, { params: { id: id ?? 0 } }, { enabled: enabled && id !== undefined });
+  return useApiQuery(
+    paymentRiskOpsContract.hitDetail,
+    { params: { id: id ?? 0 } },
+    { enabled: enabled && id !== undefined },
+  );
 }
 
 export function usePaymentRiskReviewList(params: PaymentRiskReviewListParams) {
   return useApiQuery(paymentRiskOpsContract.reviews, { query: params }, { placeholderData: keepPreviousData });
 }
 export function usePaymentRiskReviewDetail(id: number | undefined, enabled = true) {
-  return useApiQuery(paymentRiskOpsContract.reviewDetail, { params: { id: id ?? 0 } }, { enabled: enabled && id !== undefined });
+  return useApiQuery(
+    paymentRiskOpsContract.reviewDetail,
+    { params: { id: id ?? 0 } },
+    { enabled: enabled && id !== undefined },
+  );
 }
 
 /** 审核结论只改变审核队列；命中记录是历史留痕，不随审核变化 */
 export function useApprovePaymentRiskReview() {
   return useApiMutation(paymentRiskOpsContract.approveReview, {
-    invalidate: (qc) => { void invalidateEntityRelations(qc); void qc.invalidateQueries({ queryKey: REVIEW_LISTS_KEY }); },
+    invalidate: (qc) => {
+      void invalidateEntityRelations(qc);
+      void qc.invalidateQueries({ queryKey: REVIEW_LISTS_KEY });
+    },
   });
 }
 
 export function useRejectPaymentRiskReview() {
   return useApiMutation(paymentRiskOpsContract.rejectReview, {
-    invalidate: (qc) => { void invalidateEntityRelations(qc); void qc.invalidateQueries({ queryKey: REVIEW_LISTS_KEY }); },
+    invalidate: (qc) => {
+      void invalidateEntityRelations(qc);
+      void qc.invalidateQueries({ queryKey: REVIEW_LISTS_KEY });
+    },
   });
 }

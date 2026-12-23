@@ -218,8 +218,12 @@
 }
 
 @keyframes fm-progress-slide {
-  0% { transform: translateX(-100%); }
-  100% { transform: translateX(350%); }
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(350%);
+  }
 }
 
 /* ── 剪切中的条目（半透明提示） ── */

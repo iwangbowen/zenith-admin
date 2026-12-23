@@ -55,7 +55,10 @@ describe('pickEntity', () => {
 
   it('overrides 原样采用，并免除该键对行的要求', () => {
     const { description: _omit, ...rowWithoutDescription } = row;
-    const entity = pickEntity(tagSchema, rowWithoutDescription, { description: '来自覆盖', name: row.name.toUpperCase() });
+    const entity = pickEntity(tagSchema, rowWithoutDescription, {
+      description: '来自覆盖',
+      name: row.name.toUpperCase(),
+    });
     expect(entity.description).toBe('来自覆盖');
     expect(entity.name).toBe('重点');
   });
@@ -99,10 +102,25 @@ describe('entityMapper', () => {
   });
 
   it('带覆盖：覆盖函数按标注的行类型取内部列，映射入参为「行类型 ∩ 实体要求」', () => {
-    const secretSchema = z.object({ id: z.int(), name: z.string(), secret: z.string().nullable(), createdAt: z.string() });
-    interface SecretRow { id: number; name: string; secretEncrypted: string | null; createdAt: Date }
+    const secretSchema = z.object({
+      id: z.int(),
+      name: z.string(),
+      secret: z.string().nullable(),
+      createdAt: z.string(),
+    });
+    interface SecretRow {
+      id: number;
+      name: string;
+      secretEncrypted: string | null;
+      createdAt: Date;
+    }
     const mapSecret = entityMapper(secretSchema, (r: SecretRow) => ({ secret: r.secretEncrypted ? '******' : null }));
-    expect(mapSecret({ id: 1, name: 'k', secretEncrypted: 'enc', createdAt })).toEqual({ id: 1, name: 'k', secret: '******', createdAt: formatDateTime(createdAt) });
+    expect(mapSecret({ id: 1, name: 'k', secretEncrypted: 'enc', createdAt })).toEqual({
+      id: 1,
+      name: 'k',
+      secret: '******',
+      createdAt: formatDateTime(createdAt),
+    });
     expect(mapSecret({ id: 2, name: 'k', secretEncrypted: null, createdAt }).secret).toBeNull();
     expectTypeOf(mapSecret).returns.toEqualTypeOf<z.output<typeof secretSchema>>();
   });

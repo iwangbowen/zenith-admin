@@ -39,7 +39,16 @@ export function buildCronTrendSpec(data: CronDailyTrendPoint[], palette: ChartPa
       { field: 'timeoutCount', name: '超时', color: TIMEOUT_COLOR },
     ],
     line: { field: 'avgDurationMs', name: '平均耗时', color: DURATION_COLOR, format: (v) => formatDurationMs(v) },
-    extraLines: [{ field: 'p95DurationMs', name: 'P95 耗时', color: P95_COLOR, lineWidth: 1.5, showPoint: false, format: (v) => formatDurationMs(v) }],
+    extraLines: [
+      {
+        field: 'p95DurationMs',
+        name: 'P95 耗时',
+        color: P95_COLOR,
+        lineWidth: 1.5,
+        showPoint: false,
+        format: (v) => formatDurationMs(v),
+      },
+    ],
     axis: { xLabel: shortDate, rightLabel: (v) => formatDurationMs(v) },
     tooltip: { title: (x) => `日期：${x}`, barValue: (v) => `${v} 次` },
   });
@@ -58,11 +67,21 @@ export interface RecentLogsSearchParams {
   range?: [Date, Date] | null;
 }
 
-const RECENT_LOGS_DEFAULTS: RecentLogsSearchParams = { keyword: '', status: undefined, trigger: undefined, jobId: undefined, range: null };
+const RECENT_LOGS_DEFAULTS: RecentLogsSearchParams = {
+  keyword: '',
+  status: undefined,
+  trigger: undefined,
+  jobId: undefined,
+  range: null,
+};
 
 /** 执行记录面板的搜索状态：由概览页持有，失败原因榜单点击时经 `applySearch` 直接下发条件 */
 export function useRecentLogsSearch() {
-  return useListSearch<RecentLogsSearchParams>({ defaults: RECENT_LOGS_DEFAULTS, listKey: cronJobKeys.logs, pageSize: 20 });
+  return useListSearch<RecentLogsSearchParams>({
+    defaults: RECENT_LOGS_DEFAULTS,
+    listKey: cronJobKeys.logs,
+    pageSize: 20,
+  });
 }
 
 export const RESULT_META: Record<CronRunStatus, { color: string; label: string; tag: TagColor }> = {
@@ -121,12 +140,31 @@ export function DurationSparkline({
   const stepX = values.length > 1 ? (width - 4) / (values.length - 1) : 0;
   const toX = (i: number) => 2 + i * stepX;
   const toY = (v: number) => 2 + (height - 4) * (1 - (v - min) / span);
-  const path = points.map((p, idx) => `${idx === 0 ? 'M' : 'L'}${toX(p.i).toFixed(1)},${toY(p.v).toFixed(1)}`).join(' ');
+  const path = points
+    .map((p, idx) => `${idx === 0 ? 'M' : 'L'}${toX(p.i).toFixed(1)},${toY(p.v).toFixed(1)}`)
+    .join(' ');
   const last = points[points.length - 1];
   return (
-    <Tooltip content={`近 ${points.length} 次：最短 ${formatDurationMs(min)} · 最长 ${formatDurationMs(max)} · 最近 ${formatDurationMs(last.v)}`} position="top">
-      <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} aria-label="耗时趋势" style={{ display: 'block' }}>
-        <path d={path} fill="none" stroke={color} strokeWidth={1.5} strokeLinejoin="round" strokeLinecap="round" opacity={0.85} />
+    <Tooltip
+      content={`近 ${points.length} 次：最短 ${formatDurationMs(min)} · 最长 ${formatDurationMs(max)} · 最近 ${formatDurationMs(last.v)}`}
+      position="top"
+    >
+      <svg
+        width={width}
+        height={height}
+        viewBox={`0 0 ${width} ${height}`}
+        aria-label="耗时趋势"
+        style={{ display: 'block' }}
+      >
+        <path
+          d={path}
+          fill="none"
+          stroke={color}
+          strokeWidth={1.5}
+          strokeLinejoin="round"
+          strokeLinecap="round"
+          opacity={0.85}
+        />
         <circle cx={toX(last.i)} cy={toY(last.v)} r={2.2} fill={color} />
       </svg>
     </Tooltip>
@@ -134,8 +172,17 @@ export function DurationSparkline({
 }
 
 /** 「3 分钟前」+ 悬浮显示精确时刻 */
-export function RelativeTime({ value, now, className }: Readonly<{ value: string | null; now: Date; className?: string }>) {
-  if (!value) return <span className={className} style={{ color: 'var(--semi-color-text-3)' }}>{EMPTY_PLACEHOLDER}</span>;
+export function RelativeTime({
+  value,
+  now,
+  className,
+}: Readonly<{ value: string | null; now: Date; className?: string }>) {
+  if (!value)
+    return (
+      <span className={className} style={{ color: 'var(--semi-color-text-3)' }}>
+        {EMPTY_PLACEHOLDER}
+      </span>
+    );
   return (
     <Tooltip content={value} position="top">
       <span className={className}>{formatRelativeTime(value, now)}</span>
@@ -157,5 +204,9 @@ export function TrendMark({
   let cls = 'cron-trend ';
   if (better) cls += 'cron-trend--up';
   else cls += invert ? 'cron-trend--worse' : 'cron-trend--down';
-  return <span className={cls}>{delta > 0 ? '▲' : '▼'} {format(Math.abs(delta))}</span>;
+  return (
+    <span className={cls}>
+      {delta > 0 ? '▲' : '▼'} {format(Math.abs(delta))}
+    </span>
+  );
 }

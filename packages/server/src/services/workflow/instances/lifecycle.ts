@@ -10,7 +10,14 @@ import { releaseManagedFiles } from '../../files/file-gc.service';
 import { currentWorkflowJobContext, workflowTransaction } from '../../../lib/workflow-jobs/lease';
 import { readWorkflowJobStepResult, runWorkflowJobStep } from '../../../lib/workflow-jobs/steps';
 import { enqueueSubprocessJoin } from './async-jobs';
-import { workflowInstances, workflowTasks, workflowDefinitions, workflowForms, workflowJobs, users } from '../../../db/schema';
+import {
+  workflowInstances,
+  workflowTasks,
+  workflowDefinitions,
+  workflowForms,
+  workflowJobs,
+  users,
+} from '../../../db/schema';
 import { tenantCondition, getCreateTenantId, exactTenantCondition } from '../../../lib/tenant';
 import { buildWhere } from '../../../lib/where-helpers';
 import { cancelJobs, WORKFLOW_ADVANCING_JOB_TYPES } from '../../../lib/workflow-jobs/engine';
@@ -21,7 +28,11 @@ import { currentUser } from '../../../lib/context';
 import { buildStarterContext } from '../workflow-assignee-resolver.service';
 import { definitionFormSnapshot } from '../workflow-forms.service';
 import type { DbTransaction } from '../../../db/types';
-import { prepareWorkflowInstanceNumber, recordWorkflowInstanceNumber, requirePinnedWorkflowNumbering } from '../workflow-numbering.service';
+import {
+  prepareWorkflowInstanceNumber,
+  recordWorkflowInstanceNumber,
+  requirePinnedWorkflowNumbering,
+} from '../workflow-numbering.service';
 import { isPgUniqueViolation } from '../../../lib/db-errors';
 import logger from '../../../lib/logger';
 import { applyInitiatorSelectedApprovers, hasExecutableEntry, sanitizeFormByStartPerms } from './initiator-select';
@@ -29,7 +40,16 @@ import type { SelectedApproverMap } from './initiator-select';
 import { assertLaunchMatchesFormType, buildInstanceFormSnapshot, mapInstance, mapTask } from './mapping';
 import { advanceAndMaterialize, killInstanceTokens } from './materialize';
 import { normalizeInstanceFormData } from './form-derived';
-import { applyWorkflowBusinessOutcome, emitInstanceEvent, emitTaskEvent, emitTasksEnteredEvents, persistNewInstanceEvents, toDefinitionSnapshot, lockInstanceExpecting, requireVisibleInstance } from './shared';
+import {
+  applyWorkflowBusinessOutcome,
+  emitInstanceEvent,
+  emitTaskEvent,
+  emitTasksEnteredEvents,
+  persistNewInstanceEvents,
+  toDefinitionSnapshot,
+  lockInstanceExpecting,
+  requireVisibleInstance,
+} from './shared';
 import { requireRow } from '../../../lib/db-assert';
 import { assertWorkflowInitiatorScope } from '../workflow-launch-access';
 import { findWorkflowLaunch, lockWorkflowLaunch, recordWorkflowLaunch, workflowLaunchReceipt } from './launch-receipt';
@@ -55,7 +75,10 @@ export function assertRequiredFormFields(
   // 必填错误保持原有「请填写必填字段：…」聚合文案；其余规则直接透出首条详细信息
   const missing = errors.filter((e) => e.kind === 'required');
   if (missing.length > 0) {
-    const head = missing.slice(0, 5).map((e) => e.label).join('、');
+    const head = missing
+      .slice(0, 5)
+      .map((e) => e.label)
+      .join('、');
     const suffix = missing.length > 5 ? ` 等 ${missing.length} 项` : '';
     throw new HTTPException(400, { message: `请填写必填字段：${head}${suffix}` });
   }
@@ -78,9 +101,15 @@ interface WorkflowLaunchInput {
 type WorkflowLaunchCaller = { userId: number; username: string; tenantId: number | null; roles?: string[] };
 type InsertWorkflow = (tx: DbTransaction) => Promise<{ instanceId: number; replayed?: true }>;
 type BusinessLaunchCommit = (insert: InsertWorkflow) => ReturnType<InsertWorkflow>;
-const { definitionSnapshot: _definitionSnapshot, formSnapshot: _formSnapshot, formData: _formData, ...launchColumns } = getTableColumns(workflowInstances);
+const {
+  definitionSnapshot: _definitionSnapshot,
+  formSnapshot: _formSnapshot,
+  formData: _formData,
+  ...launchColumns
+} = getTableColumns(workflowInstances);
 const definitionColumns = {
-  definition: getTableColumns(workflowDefinitions), rowRevision: sql<string>`"workflow_definitions".xmin::text`,
+  definition: getTableColumns(workflowDefinitions),
+  rowRevision: sql<string>`"workflow_definitions".xmin::text`,
   form: { name: workflowForms.name, schema: workflowForms.schema, revision: workflowForms.revision },
 };
 
@@ -109,7 +138,12 @@ async function launchInstance(
   businessCommit?: BusinessLaunchCommit,
 ) {
   const user = callerOverride
-    ? { userId: callerOverride.userId, username: callerOverride.username, roles: callerOverride.roles ?? [], tenantId: callerOverride.tenantId }
+    ? {
+        userId: callerOverride.userId,
+        username: callerOverride.username,
+        roles: callerOverride.roles ?? [],
+        tenantId: callerOverride.tenantId,
+      }
     : currentUser();
   const { idempotencyKey, ...request } = data;
   const tenantId = getCreateTenantId(user);
@@ -122,21 +156,37 @@ async function launchInstance(
   if (creationStepKey) {
     const receipt = await readWorkflowJobStepResult<{ instanceId: number }>(creationStepKey);
     if (receipt) {
-      const [existing] = await db.select().from(workflowInstances).where(buildWhere(eq(workflowInstances.id, receipt.instanceId), tenantCondition(workflowInstances, user))).limit(1);
+      const [existing] = await db
+        .select()
+        .from(workflowInstances)
+        .where(buildWhere(eq(workflowInstances.id, receipt.instanceId), tenantCondition(workflowInstances, user)))
+        .limit(1);
       return mapInstance(requireRow(existing, '已发起的流程实例不存在'));
     }
   }
   const skipScopeCheck = !!callerOverride;
   // 租户隔离：定义查询强制限定当前身份可见租户（多租户关闭时无过滤，行为不变）。
   // callerOverride（定时发起/自动化/子流程）同样生效——其 tenantId 来自所属租户配置行。
-  const [source] = await db.select(definitionColumns).from(workflowDefinitions).leftJoin(workflowForms, and(
-    eq(workflowForms.id, workflowDefinitions.formId),
-    sql`${workflowForms.tenantId} is not distinct from ${workflowDefinitions.tenantId}`,
-  )).where(buildWhere(
-    eq(workflowDefinitions.id, data.definitionId),
-    eq(workflowDefinitions.status, 'published'),
-    tenantCondition(workflowDefinitions, user),
-  )).limit(1).prepare('workflow_launch_definition').execute();
+  const [source] = await db
+    .select(definitionColumns)
+    .from(workflowDefinitions)
+    .leftJoin(
+      workflowForms,
+      and(
+        eq(workflowForms.id, workflowDefinitions.formId),
+        sql`${workflowForms.tenantId} is not distinct from ${workflowDefinitions.tenantId}`,
+      ),
+    )
+    .where(
+      buildWhere(
+        eq(workflowDefinitions.id, data.definitionId),
+        eq(workflowDefinitions.status, 'published'),
+        tenantCondition(workflowDefinitions, user),
+      ),
+    )
+    .limit(1)
+    .prepare('workflow_launch_definition')
+    .execute();
   const { definition: def, form, rowRevision } = requireRow(source, '流程定义不存在或未发布');
   const normalizedBizType = data.bizType?.trim() || null;
   const normalizedBizId = data.bizId?.trim() || null;
@@ -150,27 +200,47 @@ async function launchInstance(
   let formData: Record<string, unknown> = sanitizeFormByStartPerms(baseFlowData, data.formData ?? {});
   const definitionAdapter = getWorkflowDefinitionBusinessAdapter(toDefinitionSnapshot(def));
   const externalAdapter = getWorkflowBusinessAdapter(normalizedBizType);
-  if (Boolean(externalAdapter?.businessLaunchOnly) !== Boolean(businessCommit)
-    || (businessCommit && (definitionAdapter || !normalizedBizId))) {
+  if (
+    Boolean(externalAdapter?.businessLaunchOnly) !== Boolean(businessCommit) ||
+    (businessCommit && (definitionAdapter || !normalizedBizId))
+  ) {
     throw new HTTPException(400, { message: '该工作流必须由所属业务发起' });
   }
   const businessAdapter = businessCommit ? externalAdapter : definitionAdapter;
   if (businessAdapter?.prepare && !data.asDraft) {
-    const prepared = await businessAdapter.prepare({ mode: 'submit', definition: toDefinitionSnapshot(def), formData, flowData: baseFlowData, actor: user });
+    const prepared = await businessAdapter.prepare({
+      mode: 'submit',
+      definition: toDefinitionSnapshot(def),
+      formData,
+      flowData: baseFlowData,
+      actor: user,
+    });
     formData = prepared.formData;
     baseFlowData = prepared.flowData;
   }
   const formSnapshot = buildInstanceFormSnapshot(def, definitionFormSnapshot(form));
 
-  const existingBizInstance = businessCommit ? null : await findInstanceByBusinessKey(normalizedBizType, normalizedBizId, tenantId);
+  const existingBizInstance = businessCommit
+    ? null
+    : await findInstanceByBusinessKey(normalizedBizType, normalizedBizId, tenantId);
   if (existingBizInstance) return mapInstance(existingBizInstance);
-  formData = await resolveWorkflowFormSignatures(formSnapshot, formData, {}, callerOverride ? { userId: user.userId, tenantId: user.tenantId ?? null } : undefined);
+  formData = await resolveWorkflowFormSignatures(
+    formSnapshot,
+    formData,
+    {},
+    callerOverride ? { userId: user.userId, tenantId: user.tenantId ?? null } : undefined,
+  );
   // 服务端权威派生值：公式/天数/明细聚合在入库前重算（客户端提交值不可信，条件分级依赖它）
   formData = normalizeInstanceFormData(formSnapshot, formData);
-  const starter = !data.asDraft && launchNeedsStarter(baseFlowData) ? await buildStarterContext(user.userId, tenantId) : undefined;
-  const flowData = data.asDraft ? baseFlowData : await applyInitiatorSelectedApprovers(
-    baseFlowData, data.selectedInitiatorApprovers, { formData, formFields: formSnapshot?.fields, starter },
-  );
+  const starter =
+    !data.asDraft && launchNeedsStarter(baseFlowData) ? await buildStarterContext(user.userId, tenantId) : undefined;
+  const flowData = data.asDraft
+    ? baseFlowData
+    : await applyInitiatorSelectedApprovers(baseFlowData, data.selectedInitiatorApprovers, {
+        formData,
+        formFields: formSnapshot?.fields,
+        starter,
+      });
   const definitionSnapshot = toDefinitionSnapshot(def, data.asDraft ? undefined : flowData);
 
   // 草稿：仅保存表单，不进入流转、不生成业务编号、不触发事件
@@ -178,28 +248,51 @@ async function launchInstance(
     const draft = await db.transaction(async (tx) => {
       const existingId = await lockWorkflowLaunch(tx, receipt);
       if (existingId !== undefined) {
-        const [existing] = await tx.select().from(workflowInstances).where(eq(workflowInstances.id, existingId)).limit(1);
+        const [existing] = await tx
+          .select()
+          .from(workflowInstances)
+          .where(eq(workflowInstances.id, existingId))
+          .limit(1);
         return requireRow(existing, '该幂等键关联的流程实例已删除', 410);
       }
-      await requirePinnedWorkflowNumbering(tx, { id: def.id, tenantId: getCreateTenantId(user), flowData: baseFlowData });
-      const [created] = await tx.insert(workflowInstances).values({
-        definitionId: def.id,
-        definitionSnapshot,
-        title: data.title,
-        formData,
-        formSnapshot,
-        draftIntent: { ccUserIds: data.ccUserIds ?? [], selectedInitiatorApprovers: data.selectedInitiatorApprovers },
-        draftFormRevision: form?.revision ?? null,
-        status: 'draft',
-        priority: data.priority ?? 'normal',
-        currentNodeKey: null,
-        initiatorId: user.userId,
+      await requirePinnedWorkflowNumbering(tx, {
+        id: def.id,
         tenantId: getCreateTenantId(user),
-        bizType: normalizedBizType,
-        bizId: normalizedBizId,
-      }).returning();
-      const bound = await bindWorkflowFormAttachments(tx, created, formSnapshot, formData, user.userId, copyAttachmentSourceIds, true);
-      const [draft] = await tx.update(workflowInstances).set({ formData: bound }).where(eq(workflowInstances.id, created.id)).returning();
+        flowData: baseFlowData,
+      });
+      const [created] = await tx
+        .insert(workflowInstances)
+        .values({
+          definitionId: def.id,
+          definitionSnapshot,
+          title: data.title,
+          formData,
+          formSnapshot,
+          draftIntent: { ccUserIds: data.ccUserIds ?? [], selectedInitiatorApprovers: data.selectedInitiatorApprovers },
+          draftFormRevision: form?.revision ?? null,
+          status: 'draft',
+          priority: data.priority ?? 'normal',
+          currentNodeKey: null,
+          initiatorId: user.userId,
+          tenantId: getCreateTenantId(user),
+          bizType: normalizedBizType,
+          bizId: normalizedBizId,
+        })
+        .returning();
+      const bound = await bindWorkflowFormAttachments(
+        tx,
+        created,
+        formSnapshot,
+        formData,
+        user.userId,
+        copyAttachmentSourceIds,
+        true,
+      );
+      const [draft] = await tx
+        .update(workflowInstances)
+        .set({ formData: bound })
+        .where(eq(workflowInstances.id, created.id))
+        .returning();
       await recordWorkflowLaunch(tx, receipt, draft.id);
       return draft;
     });
@@ -211,90 +304,151 @@ async function launchInstance(
   }
   // 定时发起/自动化（callerOverride）沿用既有宽松语义：预置 formData 可能刻意留空
   if (!skipScopeCheck) assertRequiredFormFields(formSnapshot, formData, flowData);
-  const preparedNumber = await prepareWorkflowInstanceNumber({ definitionId: def.id, tenantId, initiatorId: user.userId, flowData, formData, formSnapshot });
+  const preparedNumber = await prepareWorkflowInstanceNumber({
+    definitionId: def.id,
+    tenantId,
+    initiatorId: user.userId,
+    flowData,
+    formData,
+    formSnapshot,
+  });
   let instanceId: number;
   let replayed: true | undefined;
-  let createdInstanceResult: { row: typeof workflowInstances.$inferSelect; dto: ReturnType<typeof mapInstance> } | undefined;
+  let createdInstanceResult:
+    | { row: typeof workflowInstances.$inferSelect; dto: ReturnType<typeof mapInstance> }
+    | undefined;
   try {
     const create: InsertWorkflow = async (tx) => {
       workflowLaunchPhase('instance');
       const existingId = await lockWorkflowLaunch(tx, receipt);
       if (existingId !== undefined) return { instanceId: existingId, replayed: true };
       if (businessCommit) {
-        const [published] = await tx.select({ id: workflowDefinitions.id }).from(workflowDefinitions).where(and(
-          eq(workflowDefinitions.id, def.id), eq(workflowDefinitions.status, 'published'), eq(workflowDefinitions.version, def.version),
-          tenantCondition(workflowDefinitions, user),
-        )).for('share').limit(1);
+        const [published] = await tx
+          .select({ id: workflowDefinitions.id })
+          .from(workflowDefinitions)
+          .where(
+            and(
+              eq(workflowDefinitions.id, def.id),
+              eq(workflowDefinitions.status, 'published'),
+              eq(workflowDefinitions.version, def.version),
+              tenantCondition(workflowDefinitions, user),
+            ),
+          )
+          .for('share')
+          .limit(1);
         requireRow(published, '流程定义已变更，请重新提交', 409);
       }
       const jobContext = currentWorkflowJobContext();
       if (jobContext?.job.jobType === 'schedule_launch') {
-        const [initiator] = await tx.select({ status: users.status }).from(users)
+        const [initiator] = await tx
+          .select({ status: users.status })
+          .from(users)
           .where(buildWhere(eq(users.id, user.userId), exactTenantCondition(users.tenantId, jobContext.job.tenantId)))
-          .limit(1).for('share');
-        if (initiator?.status !== 'enabled') throw new HTTPException(400, { message: '发起人不存在或已停用，不能创建新的流程申请' });
+          .limit(1)
+          .for('share');
+        if (initiator?.status !== 'enabled')
+          throw new HTTPException(400, { message: '发起人不存在或已停用，不能创建新的流程申请' });
       }
-      const [createdInstance] = await tx.insert(workflowInstances).values({
-        definitionId: def.id,
-        definitionSnapshot,
-        title: data.title,
-        formData,
-        formSnapshot,
-        status: 'running',
-        priority: data.priority ?? 'normal',
-        currentNodeKey: null,
-        initiatorId: user.userId,
-        tenantId,
-        serialNo: preparedNumber.number,
-        bizType: normalizedBizType,
-        bizId: normalizedBizId,
-      }).returning(launchColumns).prepare('workflow_launch_instance').execute();
+      const [createdInstance] = await tx
+        .insert(workflowInstances)
+        .values({
+          definitionId: def.id,
+          definitionSnapshot,
+          title: data.title,
+          formData,
+          formSnapshot,
+          status: 'running',
+          priority: data.priority ?? 'normal',
+          currentNodeKey: null,
+          initiatorId: user.userId,
+          tenantId,
+          serialNo: preparedNumber.number,
+          bizType: normalizedBizType,
+          bizId: normalizedBizId,
+        })
+        .returning(launchColumns)
+        .prepare('workflow_launch_instance')
+        .execute();
       const created = { ...createdInstance, definitionSnapshot, formSnapshot, formData };
       await recordWorkflowInstanceNumber(tx, createdInstance.id, preparedNumber);
       const preparedFormData = formData;
-      formData = await bindWorkflowFormAttachments(tx, created, formSnapshot, formData, user.userId, copyAttachmentSourceIds, true);
-      const attached = formData !== preparedFormData;
-      if (attached && businessAdapter) await tx.update(workflowInstances).set({ formData }).where(eq(workflowInstances.id, createdInstance.id));
-      const businessRef = await businessAdapter?.attachInTransaction?.(tx, { ...created, formData });
-      if (businessRef) await tx.update(workflowInstances).set(businessRef).where(eq(workflowInstances.id, createdInstance.id));
-      workflowLaunchPhase('materialize');
-      const materialized = await advanceAndMaterialize({ kind: 'seed' }, {
-        instanceId: createdInstance.id,
-        initiatorId: user.userId,
-        executor: tx,
-        flowData,
+      formData = await bindWorkflowFormAttachments(
+        tx,
+        created,
+        formSnapshot,
         formData,
-        settings: flowData.settings,
-        starter,
-        tenantId: createdInstance.tenantId,
-        emptyInstance: !businessAdapter,
-        definitionId: def.id,
-      });
-      const update = tx.update(workflowInstances).set({
-        status: materialized.rejected ? 'rejected' : (materialized.finished ? 'approved' : 'running'),
-        currentNodeKey: materialized.rejected || materialized.finished ? null : materialized.currentNodeKeys[0] ?? null,
-        ...(attached && !businessAdapter ? { formData } : {}),
-      }).where(eq(workflowInstances.id, createdInstance.id));
+        user.userId,
+        copyAttachmentSourceIds,
+        true,
+      );
+      const attached = formData !== preparedFormData;
+      if (attached && businessAdapter)
+        await tx.update(workflowInstances).set({ formData }).where(eq(workflowInstances.id, createdInstance.id));
+      const businessRef = await businessAdapter?.attachInTransaction?.(tx, { ...created, formData });
+      if (businessRef)
+        await tx.update(workflowInstances).set(businessRef).where(eq(workflowInstances.id, createdInstance.id));
+      workflowLaunchPhase('materialize');
+      const materialized = await advanceAndMaterialize(
+        { kind: 'seed' },
+        {
+          instanceId: createdInstance.id,
+          initiatorId: user.userId,
+          executor: tx,
+          flowData,
+          formData,
+          settings: flowData.settings,
+          starter,
+          tenantId: createdInstance.tenantId,
+          emptyInstance: !businessAdapter,
+          definitionId: def.id,
+        },
+      );
+      const update = tx
+        .update(workflowInstances)
+        .set({
+          status: materialized.rejected ? 'rejected' : materialized.finished ? 'approved' : 'running',
+          currentNodeKey:
+            materialized.rejected || materialized.finished ? null : (materialized.currentNodeKeys[0] ?? null),
+          ...(attached && !businessAdapter ? { formData } : {}),
+        })
+        .where(eq(workflowInstances.id, createdInstance.id));
       const updatedInstance = businessAdapter
         ? (await update.returning())[0]
-        : { ...(await update.returning(launchColumns).prepare('workflow_launch_state').execute())[0], definitionSnapshot, formSnapshot, formData };
+        : {
+            ...(await update.returning(launchColumns).prepare('workflow_launch_state').execute())[0],
+            definitionSnapshot,
+            formSnapshot,
+            formData,
+          };
       // 事务性 outbox：发起事件在同一事务内入队，与实例/任务插入原子提交（崩溃不丢）
       workflowLaunchPhase('events');
       await enqueueSubprocessJoin(updatedInstance, tx);
       const dto = mapInstance(updatedInstance);
-      await emitInstanceStartEvents(dto, updatedInstance, materialized.createdTasks, { userId: user.userId, name: user.username }, tx);
+      await emitInstanceStartEvents(
+        dto,
+        updatedInstance,
+        materialized.createdTasks,
+        { userId: user.userId, name: user.username },
+        tx,
+      );
       await recordWorkflowLaunch(tx, receipt, updatedInstance.id);
       if (creationStepKey && jobContext?.job.jobType === 'schedule_launch') {
-        await tx.update(workflowJobs).set({ instanceId: updatedInstance.id }).where(eq(workflowJobs.id, jobContext.job.id));
+        await tx
+          .update(workflowJobs)
+          .set({ instanceId: updatedInstance.id })
+          .where(eq(workflowJobs.id, jobContext.job.id));
       }
-      if (!businessAdapter && !businessCommit && !creationStepKey) createdInstanceResult = { row: updatedInstance, dto };
+      if (!businessAdapter && !businessCommit && !creationStepKey)
+        createdInstanceResult = { row: updatedInstance, dto };
       workflowLaunchPhase('commit');
       return { instanceId: updatedInstance.id };
     };
     workflowLaunchPhase('begin');
     const created = businessCommit
       ? await businessCommit(create)
-      : creationStepKey ? await runWorkflowJobStep(creationStepKey, create) : await workflowTransaction(create);
+      : creationStepKey
+        ? await runWorkflowJobStep(creationStepKey, create)
+        : await workflowTransaction(create);
     instanceId = created.instanceId;
     replayed = created.replayed;
   } catch (err) {
@@ -305,8 +459,15 @@ async function launchInstance(
     throw err;
   }
   workflowLaunchPhase('response');
-  const instance = createdInstanceResult?.row
-    ?? (await db.select().from(workflowInstances).where(buildWhere(eq(workflowInstances.id, instanceId), tenantCondition(workflowInstances, user))).limit(1))[0];
+  const instance =
+    createdInstanceResult?.row ??
+    (
+      await db
+        .select()
+        .from(workflowInstances)
+        .where(buildWhere(eq(workflowInstances.id, instanceId), tenantCondition(workflowInstances, user)))
+        .limit(1)
+    )[0];
   requireRow(instance, replayed ? '该幂等键关联的流程实例已删除' : '流程实例不存在', replayed ? 410 : 404);
   const instanceDto = createdInstanceResult?.dto ?? mapInstance(instance);
   if (replayed) return instanceDto;
@@ -317,24 +478,29 @@ async function launchInstance(
     try {
       const [validUsers, existing] = await Promise.all([
         db.select({ id: users.id }).from(users).where(inArray(users.id, ccIds)),
-        db.select({ assigneeId: workflowTasks.assigneeId }).from(workflowTasks)
+        db
+          .select({ assigneeId: workflowTasks.assigneeId })
+          .from(workflowTasks)
           .where(and(eq(workflowTasks.instanceId, instance.id), eq(workflowTasks.nodeType, 'ccNode'))),
       ]);
       const validSet = new Set(validUsers.map((u) => u.id));
       const existingSet = new Set(existing.map((r) => r.assigneeId).filter((v): v is number => typeof v === 'number'));
       const toAdd = ccIds.filter((uid) => validSet.has(uid) && !existingSet.has(uid));
       if (toAdd.length > 0) {
-        await db.insert(workflowTasks).values(toAdd.map((uid) => ({
-          instanceId: instance.id,
-          nodeKey: '__initiator_cc__',
-          nodeName: '发起抄送',
-          nodeType: 'ccNode' as const, taskKind: 'cc' as const,
-          assigneeId: uid,
-          status: 'skipped' as const,
-          comment: `[发起抄送] 由 ${user.username ?? '系统'} 指定`,
-          actionAt: null,
-          activationId: null,
-        })));
+        await db.insert(workflowTasks).values(
+          toAdd.map((uid) => ({
+            instanceId: instance.id,
+            nodeKey: '__initiator_cc__',
+            nodeName: '发起抄送',
+            nodeType: 'ccNode' as const,
+            taskKind: 'cc' as const,
+            assigneeId: uid,
+            status: 'skipped' as const,
+            comment: `[发起抄送] 由 ${user.username ?? '系统'} 指定`,
+            actionAt: null,
+            activationId: null,
+          })),
+        );
       }
     } catch (err) {
       logger.error('[workflow] 发起时自选抄送写入失败', { instanceId: instance.id, err });
@@ -347,7 +513,7 @@ async function launchInstance(
 export async function emitInstanceStartEvents(
   instanceDto: ReturnType<typeof mapInstance>,
   instance: typeof workflowInstances.$inferSelect,
-  createdTasks: typeof workflowTasks.$inferSelect[],
+  createdTasks: (typeof workflowTasks.$inferSelect)[],
   actor: { userId: number; name: string },
   executor: DbTransaction,
 ): Promise<void> {
@@ -367,11 +533,16 @@ export async function emitInstanceStartEvents(
 export async function emitMaterializedAdvanceEvents(
   instanceDto: ReturnType<typeof mapInstance>,
   instance: typeof workflowInstances.$inferSelect,
-  createdTasks: typeof workflowTasks.$inferSelect[],
+  createdTasks: (typeof workflowTasks.$inferSelect)[],
   actor: { userId: number; name: string },
   executor: DbTransaction,
 ): Promise<void> {
-  await emitTasksEnteredEvents(instance.id, createdTasks, { definitionId: instance.definitionId, tenantId: instance.tenantId, actor }, executor);
+  await emitTasksEnteredEvents(
+    instance.id,
+    createdTasks,
+    { definitionId: instance.definitionId, tenantId: instance.tenantId, actor },
+    executor,
+  );
   if (instance.status === 'approved') await emitInstanceEvent('instance.approved', instanceDto, actor, executor);
   if (instance.status === 'rejected') await emitInstanceEvent('instance.rejected', instanceDto, actor, executor);
 }
@@ -387,13 +558,17 @@ async function findInstanceByBusinessKey(
   tenantId: number | null,
 ): Promise<typeof workflowInstances.$inferSelect | null> {
   if (!bizType || !bizId) return null;
-  const [existing] = await db.select().from(workflowInstances)
-    .where(and(
-      eq(workflowInstances.bizType, bizType),
-      eq(workflowInstances.bizId, bizId),
-      exactTenantCondition(workflowInstances.tenantId, tenantId),
-      inArray(workflowInstances.status, [...WORKFLOW_ACTIVE_INSTANCE_STATUSES]),
-    ))
+  const [existing] = await db
+    .select()
+    .from(workflowInstances)
+    .where(
+      and(
+        eq(workflowInstances.bizType, bizType),
+        eq(workflowInstances.bizId, bizId),
+        exactTenantCondition(workflowInstances.tenantId, tenantId),
+        inArray(workflowInstances.status, [...WORKFLOW_ACTIVE_INSTANCE_STATUSES]),
+      ),
+    )
     .orderBy(desc(workflowInstances.id))
     .limit(1);
   return existing ?? null;
@@ -412,7 +587,9 @@ export async function withdrawInstance(id: number) {
   const { row: updated } = await workflowTransaction(async (tx) => {
     // 实例行级锁 + 锁内重校验：避免与并发审批推进竞态（撤回时流程正被推进，导致状态互相覆盖或残留任务）
     await lockInstanceExpecting(tx, id, 'running', '流程实例状态已变化，请刷新后重试');
-    const cancelled = await tx.update(workflowTasks).set({ status: 'skipped', actionAt: new Date(), comment: '[发起人撤回] 流程已撤回，本待办作废' })
+    const cancelled = await tx
+      .update(workflowTasks)
+      .set({ status: 'skipped', actionAt: new Date(), comment: '[发起人撤回] 流程已撤回，本待办作废' })
       .where(and(eq(workflowTasks.instanceId, id), inArray(workflowTasks.status, ['pending', 'waiting'])))
       .returning();
     await killInstanceTokens(tx, id);
@@ -422,7 +599,12 @@ export async function withdrawInstance(id: number) {
     // 事务性 outbox：撤回事件与状态变更原子提交（提交后崩溃不丢事件）
     const actor = { userId: user.userId, name: user.username };
     for (const t of cancelled) {
-      await emitTaskEvent('task.skipped', mapTask(t), { definitionId: row.definitionId, tenantId: row.tenantId, actor }, tx);
+      await emitTaskEvent(
+        'task.skipped',
+        mapTask(t),
+        { definitionId: row.definitionId, tenantId: row.tenantId, actor },
+        tx,
+      );
     }
     await emitInstanceEvent('instance.withdrawn', mapInstance(row), actor, tx);
     return { row, cancelledTasks: cancelled };
@@ -431,26 +613,56 @@ export async function withdrawInstance(id: number) {
 }
 
 /** Business invalidation uses the same token, task, job and outcome cleanup as administrator cancellation. */
-export async function cancelWorkflowInstanceInTransaction(tx: DbTransaction, id: number, tenantId: number | null, actor: WorkflowEventActor | undefined, reason: string) {
+export async function cancelWorkflowInstanceInTransaction(
+  tx: DbTransaction,
+  id: number,
+  tenantId: number | null,
+  actor: WorkflowEventActor | undefined,
+  reason: string,
+) {
   const where = and(eq(workflowInstances.id, id), exactTenantCondition(workflowInstances.tenantId, tenantId));
-  const [locked] = await tx.select({ status: workflowInstances.status }).from(workflowInstances).where(where).for('update').limit(1);
+  const [locked] = await tx
+    .select({ status: workflowInstances.status })
+    .from(workflowInstances)
+    .where(where)
+    .for('update')
+    .limit(1);
   if (!locked || !['running', 'suspended'].includes(locked.status)) return null;
-  const cancelled = await tx.update(workflowTasks).set({ status: 'skipped', actionAt: new Date(), comment: reason })
-    .where(and(eq(workflowTasks.instanceId, id), inArray(workflowTasks.status, ['pending', 'waiting']))).returning();
+  const cancelled = await tx
+    .update(workflowTasks)
+    .set({ status: 'skipped', actionAt: new Date(), comment: reason })
+    .where(and(eq(workflowTasks.instanceId, id), inArray(workflowTasks.status, ['pending', 'waiting'])))
+    .returning();
   await killInstanceTokens(tx, id);
   await cancelJobs({ instanceId: id, jobTypes: WORKFLOW_ADVANCING_JOB_TYPES }, tx);
-  const [row] = await tx.update(workflowInstances).set({ status: 'cancelled', currentNodeKey: null, suspendedAt: null, suspendReason: null }).where(where).returning();
+  const [row] = await tx
+    .update(workflowInstances)
+    .set({ status: 'cancelled', currentNodeKey: null, suspendedAt: null, suspendReason: null })
+    .where(where)
+    .returning();
   await enqueueSubprocessJoin(row, tx);
   await applyWorkflowBusinessOutcome(tx, mapInstance(row), actor?.userId ?? null, reason);
-  for (const task of cancelled) await emitTaskEvent('task.skipped', mapTask(task), { definitionId: row.definitionId, tenantId: row.tenantId, actor }, tx);
+  for (const task of cancelled)
+    await emitTaskEvent(
+      'task.skipped',
+      mapTask(task),
+      { definitionId: row.definitionId, tenantId: row.tenantId, actor },
+      tx,
+    );
   return row;
 }
 
 export async function cancelInstance(id: number) {
   const user = currentUser();
   const instance = await requireMonitorWorkflowInstance(id);
-  const updated = await workflowTransaction(async tx => {
-    const result = await cancelWorkflowInstanceInTransaction(tx, id, instance.tenantId, { userId: user.userId, name: user.username }, '[管理员取消] 流程已取消，本待办作废');
+  const updated = await workflowTransaction(async (tx) => {
+    const result = await cancelWorkflowInstanceInTransaction(
+      tx,
+      id,
+      instance.tenantId,
+      { userId: user.userId, name: user.username },
+      '[管理员取消] 流程已取消，本待办作废',
+    );
     if (!result) throw new HTTPException(400, { message: '只能取消进行中或已挂起的流程' });
     return result;
   });
@@ -466,7 +678,9 @@ export async function deleteInstance(id: number) {
   }
   await db.transaction(async (tx) => {
     await releaseWorkflowAttachments(tx, inst);
-    await tx.delete(workflowInstances).where(buildWhere(eq(workflowInstances.id, id), tenantCondition(workflowInstances, user)));
+    await tx
+      .delete(workflowInstances)
+      .where(buildWhere(eq(workflowInstances.id, id), tenantCondition(workflowInstances, user)));
     // 归档件随实例生命周期：解除引用后由托管文件 GC 延迟回收
     if (inst.archiveFileId) await releaseManagedFiles(tx, [inst.archiveFileId]);
   });

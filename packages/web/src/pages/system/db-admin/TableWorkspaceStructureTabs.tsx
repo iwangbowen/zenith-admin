@@ -2,24 +2,28 @@ import { Empty, Space, Tag, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import ConfigurableTable from '@/components/ConfigurableTable';
 import { renderEllipsis } from '@/utils/table-columns';
-import {
-  ColumnInfo,
-  ForeignKeyInfo,
-  IndexInfo,
-  TableStructure,
-} from './db-admin-helpers';
+import { ColumnInfo, ForeignKeyInfo, IndexInfo, TableStructure } from './db-admin-helpers';
 
 const { Text } = Typography;
 
 const structureColumns: ColumnProps<ColumnInfo>[] = [
-  { title: '列名', dataIndex: 'name', width: 200, render: (v: string, r) => (
-    <Space>
-      <Text strong>{v}</Text>
-      {r.isPrimaryKey && <Tag color="orange" size="small">PK</Tag>}
-    </Space>
-  )},
+  {
+    title: '列名',
+    dataIndex: 'name',
+    width: 200,
+    render: (v: string, r) => (
+      <Space>
+        <Text strong>{v}</Text>
+        {r.isPrimaryKey && (
+          <Tag color="orange" size="small">
+            PK
+          </Tag>
+        )}
+      </Space>
+    ),
+  },
   { title: '类型', dataIndex: 'dataType', width: 180 },
-  { title: '可空', dataIndex: 'isNullable', width: 80, render: (v: boolean) => v ? '是' : '否' },
+  { title: '可空', dataIndex: 'isNullable', width: 80, render: (v: boolean) => (v ? '是' : '否') },
   { title: '默认值', dataIndex: 'defaultValue', width: 180, render: renderEllipsis },
   { title: '注释', dataIndex: 'comment', render: renderEllipsis },
 ];
@@ -27,13 +31,24 @@ const structureColumns: ColumnProps<ColumnInfo>[] = [
 const indexColumns: ColumnProps<IndexInfo>[] = [
   { title: '索引名', dataIndex: 'name' },
   { title: '列', dataIndex: 'columns', render: (v: string[]) => v.join(', ') },
-  { title: '类型', render: (_, r) => (
-    <Space>
-      {r.isPrimary && <Tag color="orange" size="small">PRIMARY</Tag>}
-      {r.isUnique && !r.isPrimary && <Tag color="blue" size="small">UNIQUE</Tag>}
-      {!r.isUnique && !r.isPrimary && <Tag size="small">INDEX</Tag>}
-    </Space>
-  )},
+  {
+    title: '类型',
+    render: (_, r) => (
+      <Space>
+        {r.isPrimary && (
+          <Tag color="orange" size="small">
+            PRIMARY
+          </Tag>
+        )}
+        {r.isUnique && !r.isPrimary && (
+          <Tag color="blue" size="small">
+            UNIQUE
+          </Tag>
+        )}
+        {!r.isUnique && !r.isPrimary && <Tag size="small">INDEX</Tag>}
+      </Space>
+    ),
+  },
 ];
 
 const fkColumns: ColumnProps<ForeignKeyInfo>[] = [

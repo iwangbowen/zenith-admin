@@ -18,7 +18,10 @@ export const workflowConnectorKeys = {
   ...resource.keys,
   monitors: CONNECTOR_MONITOR_PREFIX,
   monitor: (id: number | null | undefined, days: number) =>
-    [...contractKey(workflowConnectorContract.stats, { params: { id: id ?? 0 }, query: { days } }), 'with-invocations'] as const,
+    [
+      ...contractKey(workflowConnectorContract.stats, { params: { id: id ?? 0 }, query: { days } }),
+      'with-invocations',
+    ] as const,
 };
 
 export const useWorkflowConnectorList = resource.useList;

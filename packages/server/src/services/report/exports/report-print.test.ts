@@ -2,11 +2,15 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const renderPrintTemplate = vi.fn();
 const renderPrintExportFile = vi.fn();
-const reportPrintWorkUnits = vi.fn((result: { sheets: Array<{ rowCount: number; grid?: { rows: number; cols: number } }> }) =>
-  result.sheets.reduce((sum, sheet) => sum + Math.max(
-    sheet.rowCount,
-    Math.max(1, sheet.grid?.rows ?? sheet.rowCount) * Math.max(1, sheet.grid?.cols ?? 1),
-  ), 0));
+const reportPrintWorkUnits = vi.fn(
+  (result: { sheets: Array<{ rowCount: number; grid?: { rows: number; cols: number } }> }) =>
+    result.sheets.reduce(
+      (sum, sheet) =>
+        sum +
+        Math.max(sheet.rowCount, Math.max(1, sheet.grid?.rows ?? sheet.rowCount) * Math.max(1, sheet.grid?.cols ?? 1)),
+      0,
+    ),
+);
 
 vi.mock('../report-print.service', () => ({
   renderPrintTemplate,
@@ -35,7 +39,12 @@ describe('reportPrintExportDefinition', () => {
 
     expect(reportPrintExportDefinition.formats).toEqual(['xlsx', 'pdf', 'docx']);
     expect(reportPrintExportDefinition.execution).toMatchObject({ mode: 'auto', syncMaxRows: 800 });
-    await expect(reportPrintExportDefinition.countRows!({ templateId: 1 }, { userId: 1, username: 'tester', roles: [], tenantId: null })).resolves.toBe(16);
+    await expect(
+      reportPrintExportDefinition.countRows!(
+        { templateId: 1 },
+        { userId: 1, username: 'tester', roles: [], tenantId: null },
+      ),
+    ).resolves.toBe(16);
   });
 
   it('渲染 pdf 文件时透传 renderFile 返回值', async () => {
@@ -60,7 +69,10 @@ describe('reportPrintExportDefinition', () => {
       user: { id: 1, username: 'admin' },
     } as never);
 
-    expect(renderPrintExportFile).toHaveBeenCalledWith({ sheets: [{ rowCount: 2, grid: { rows: 2, cols: 1 } }] }, 'pdf');
+    expect(renderPrintExportFile).toHaveBeenCalledWith(
+      { sheets: [{ rowCount: 2, grid: { rows: 2, cols: 1 } }] },
+      'pdf',
+    );
     expect(file.mimeType).toBe('application/pdf');
     expect(file.filename).toBe('打印报表_99.pdf');
     expect(file.rowCount).toBe(2);

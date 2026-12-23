@@ -1,9 +1,34 @@
 import { relations } from 'drizzle-orm';
-import { departments, menus, positions, roleDeptScopes, roleMenus, roles, tenantPackageFeatures, tenantPackages, tenants, userDeptScopes, userGroupMembers, userGroupRoles, userGroups, userMenus, userPositions, userRoles, users } from '../core';
+import {
+  departments,
+  menus,
+  positions,
+  roleDeptScopes,
+  roleMenus,
+  roles,
+  tenantPackageFeatures,
+  tenantPackages,
+  tenants,
+  userDeptScopes,
+  userGroupMembers,
+  userGroupRoles,
+  userGroups,
+  userMenus,
+  userPositions,
+  userRoles,
+  users,
+} from '../core';
 import { managedFiles } from '../files';
 import { exportJobDownloads, exportJobs } from '../tasks';
 import { identityRoleVersions, identityUserPermissions, identityAccessGrants } from '../identity-access';
-import { loginRiskEvents, passwordResetTokens, userApiTokens, userMfaFactors, userOauthAccounts, userTrustedDevices } from '../auth';
+import {
+  loginRiskEvents,
+  passwordResetTokens,
+  userApiTokens,
+  userMfaFactors,
+  userOauthAccounts,
+  userTrustedDevices,
+} from '../auth';
 import { tenantIdentityProviders, userIdentityAccounts } from '../identity-providers';
 import { dicts } from '../dicts';
 import { analyticsExperiments } from '../analytics';

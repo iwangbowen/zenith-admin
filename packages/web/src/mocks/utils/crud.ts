@@ -9,7 +9,12 @@ type WithId = { id: number | string };
  * `init` 与 `notFound` 的第二参数一致：需要与真实后端同样返回 HTTP 404 时传 `{ status: 404 }`，
  * 省略则沿用历史上「HTTP 200 + code 404」的写法。
  */
-export function requireItem<T extends WithId>(list: readonly T[], id: T['id'], message: string, init?: ResponseInit): T {
+export function requireItem<T extends WithId>(
+  list: readonly T[],
+  id: T['id'],
+  message: string,
+  init?: ResponseInit,
+): T {
   const item = list.find((entry) => entry.id === id);
   if (!item) throw new MockHttpError(notFound(message, init));
   return item;

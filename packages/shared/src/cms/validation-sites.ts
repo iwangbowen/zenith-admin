@@ -65,33 +65,42 @@ export const moveCmsSiteSchema = z.object({
   parentId: z.number().int().positive().nullable(),
 });
 
-export const updateCmsSiteInheritanceSchema = partialForUpdate(cmsSiteInheritanceSchema)
-  .refine((value) => Object.keys(value).some((key) => CMS_SITE_INHERITABLE_FIELDS.includes(key as (typeof CMS_SITE_INHERITABLE_FIELDS)[number])), {
+export const updateCmsSiteInheritanceSchema = partialForUpdate(cmsSiteInheritanceSchema).refine(
+  (value) =>
+    Object.keys(value).some((key) =>
+      CMS_SITE_INHERITABLE_FIELDS.includes(key as (typeof CMS_SITE_INHERITABLE_FIELDS)[number]),
+    ),
+  {
     message: '至少提交一个继承项',
-  });
+  },
+);
 
 /** 站点内容策略（cms_sites.settings 的受控子集，逐项可缺省） */
-export const cmsSiteOpsSettingsSchema = partialForUpdate(z.object({
-  publishedContentEditable: z.boolean(),
-  recycleKeepDays: z.number().int().min(0).max(3650),
-  maxPageOnContentPublish: z.number().int().min(0).max(1000),
-  autoReplaceSensitiveWords: z.boolean(),
-  autoReplaceErrorProneWords: z.boolean(),
-  autoCoverFromBody: z.boolean(),
-}));
+export const cmsSiteOpsSettingsSchema = partialForUpdate(
+  z.object({
+    publishedContentEditable: z.boolean(),
+    recycleKeepDays: z.number().int().min(0).max(3650),
+    maxPageOnContentPublish: z.number().int().min(0).max(1000),
+    autoReplaceSensitiveWords: z.boolean(),
+    autoReplaceErrorProneWords: z.boolean(),
+    autoCoverFromBody: z.boolean(),
+  }),
+);
 
 export type CmsSiteOpsSettingsInput = z.input<typeof cmsSiteOpsSettingsSchema>;
 
-export const cmsDistributionFiltersSchema = z.object({
-  statuses: z.array(z.literal('published')).min(1).default(['published']),
-  contentTypes: z.array(z.enum(['article', 'album', 'media', 'link'])).default([]),
-  keyword: z.string().max(100).nullable().default(null),
-  publishedFrom: dateTimeStringSchema.nullable().default(null),
-  publishedTo: dateTimeStringSchema.nullable().default(null),
-}).refine((value) => !value.publishedFrom || !value.publishedTo || value.publishedFrom <= value.publishedTo, {
-  message: '发布时间范围无效',
-  path: ['publishedTo'],
-});
+export const cmsDistributionFiltersSchema = z
+  .object({
+    statuses: z.array(z.literal('published')).min(1).default(['published']),
+    contentTypes: z.array(z.enum(['article', 'album', 'media', 'link'])).default([]),
+    keyword: z.string().max(100).nullable().default(null),
+    publishedFrom: dateTimeStringSchema.nullable().default(null),
+    publishedTo: dateTimeStringSchema.nullable().default(null),
+  })
+  .refine((value) => !value.publishedFrom || !value.publishedTo || value.publishedFrom <= value.publishedTo, {
+    message: '发布时间范围无效',
+    path: ['publishedTo'],
+  });
 
 const cmsDistributionRuleBaseSchema = z.object({
   name: z.string().trim().min(1, '规则名称不能为空').max(100),
@@ -128,9 +137,13 @@ function validateCmsDistributionRuleShape(
   }
 }
 
-export const createCmsDistributionRuleSchema = cmsDistributionRuleBaseSchema.superRefine(validateCmsDistributionRuleShape);
+export const createCmsDistributionRuleSchema = cmsDistributionRuleBaseSchema.superRefine(
+  validateCmsDistributionRuleShape,
+);
 
-export const updateCmsDistributionRuleSchema = partialForUpdate(cmsDistributionRuleBaseSchema).superRefine(validateCmsDistributionRuleShape);
+export const updateCmsDistributionRuleSchema = partialForUpdate(cmsDistributionRuleBaseSchema).superRefine(
+  validateCmsDistributionRuleShape,
+);
 
 export const submitCmsSiteGroupPublishSchema = z.object({
   rootSiteId: z.number().int().positive(),

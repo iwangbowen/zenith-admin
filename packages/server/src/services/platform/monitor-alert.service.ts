@@ -11,7 +11,17 @@ import { HTTPException } from 'hono/http-exception';
 import { db } from '../../db';
 import { monitorAlertRules, monitorAlertEvents, users } from '../../db/schema';
 import type { MonitorAlertRuleRow, MonitorAlertEventRow } from '../../db/schema';
-import type { CreateMonitorAlertRuleInput, UpdateMonitorAlertRuleInput, MonitorAlertRuleQuery, MonitorAlertEventQuery, HandleMonitorAlertEventInput, MonitorAlertOverview, MonitorAlertOverviewRange, MonitorMetric, MonitorAlertOperator } from '@zenith/shared/platform';
+import type {
+  CreateMonitorAlertRuleInput,
+  UpdateMonitorAlertRuleInput,
+  MonitorAlertRuleQuery,
+  MonitorAlertEventQuery,
+  HandleMonitorAlertEventInput,
+  MonitorAlertOverview,
+  MonitorAlertOverviewRange,
+  MonitorMetric,
+  MonitorAlertOperator,
+} from '@zenith/shared/platform';
 import { MONITOR_ALERT_LEVELS, MONITOR_METRIC_META, formatMonitorMetricValue } from '@zenith/shared/platform';
 import { compareNumber, uniquePositiveInts } from '@zenith/shared/core';
 import { tenantScope, currentCreateTenantId } from '../../lib/tenant';
@@ -22,11 +32,17 @@ import { requireFirstRow } from '../../lib/db-assert';
 import { buildListResult } from '../../lib/list-query';
 import { collectMonitorMetrics } from './monitor-alert-metrics';
 import { validateAlertDelivery } from '../../lib/alert-validation';
-import { dispatchAlertChannels, dispatchQueuedAlert, enqueueAlertWithin, type AlertDispatchResult, type QueuedAlertDispatch } from '../../lib/alert-dispatch';
+import {
+  dispatchAlertChannels,
+  dispatchQueuedAlert,
+  enqueueAlertWithin,
+  type AlertDispatchResult,
+  type QueuedAlertDispatch,
+} from '../../lib/alert-dispatch';
 import { countActiveWorkerNodes } from '../../lib/pg-boss-scheduler';
 import logger from '../../lib/logger';
 import type { DbExecutor, DbTransaction } from '../../db/types';
-import { localDate } from "../../lib/datetime-sql";
+import { localDate } from '../../lib/datetime-sql';
 
 const OPERATOR_SYMBOL: Record<MonitorAlertOperator, string> = { gt: '>', gte: '≥', lt: '<', lte: '≤' };
 
@@ -52,19 +68,17 @@ async function validateRecipientUsers(
   const rows = await db
     .select({ id: users.id, email: users.email })
     .from(users)
-    .where(buildWhere(
-      inArray(users.id, userIds),
-      eq(users.status, 'enabled'),
-      tenantId == null ? undefined : eq(users.tenantId, tenantId),
-    ));
+    .where(
+      buildWhere(
+        inArray(users.id, userIds),
+        eq(users.status, 'enabled'),
+        tenantId == null ? undefined : eq(users.tenantId, tenantId),
+      ),
+    );
   if (rows.length !== userIds.length) {
     throw new HTTPException(400, { message: '接收用户不存在、已停用或不属于当前租户' });
   }
-  if (
-    channels.includes('email')
-    && recipientEmails.length === 0
-    && !rows.some((user) => Boolean(user.email))
-  ) {
+  if (channels.includes('email') && recipientEmails.length === 0 && !rows.some((user) => Boolean(user.email))) {
     throw new HTTPException(400, { message: '所选用户均未配置邮箱，请选择有邮箱的用户或填写额外邮箱' });
   }
 }
@@ -156,22 +170,32 @@ export async function listRules(q: MonitorAlertRuleQuery) {
     page,
     pageSize,
     count: () => db.$count(monitorAlertRules, where),
-    rows: () => withPagination(db
-      .select({
-        row: monitorAlertRules,
-        // 事件数按规则聚合（含租户隔离），避免逐行查询
-        eventCount: sql<number>`(select count(*) from ${monitorAlertEvents} where ${and(eq(monitorAlertEvents.ruleId, monitorAlertRules.id), tenantScope(monitorAlertEvents))})`,
-      })
-      .from(monitorAlertRules)
-      .where(where)
-      .orderBy(desc(monitorAlertRules.id)).$dynamic(), page, pageSize),
+    rows: () =>
+      withPagination(
+        db
+          .select({
+            row: monitorAlertRules,
+            // 事件数按规则聚合（含租户隔离），避免逐行查询
+            eventCount: sql<number>`(select count(*) from ${monitorAlertEvents} where ${and(eq(monitorAlertEvents.ruleId, monitorAlertRules.id), tenantScope(monitorAlertEvents))})`,
+          })
+          .from(monitorAlertRules)
+          .where(where)
+          .orderBy(desc(monitorAlertRules.id))
+          .$dynamic(),
+        page,
+        pageSize,
+      ),
     map: (item) => mapRule(item.row, Number(item.eventCount)),
   });
 }
 
 export async function ensureRuleExists(id: number) {
   return requireFirstRow(
-    db.select().from(monitorAlertRules).where(buildWhere(eq(monitorAlertRules.id, id), tenantScope(monitorAlertRules))).limit(1),
+    db
+      .select()
+      .from(monitorAlertRules)
+      .where(buildWhere(eq(monitorAlertRules.id, id), tenantScope(monitorAlertRules)))
+      .limit(1),
     '告警规则不存在',
   );
 }
@@ -369,21 +393,31 @@ export async function listEvents(q: MonitorAlertEventQuery) {
   const { page, pageSize } = q;
   const where = buildEventListWhere(q);
   const levelRank = sql<number>`case ${monitorAlertEvents.level} when 'info' then 0 when 'warning' then 1 when 'critical' then 2 else 3 end`;
-  const orderBy = q.sortBy === 'level'
-    ? [q.sortOrder === 'asc' ? asc(levelRank) : desc(levelRank), desc(monitorAlertEvents.id)]
-    : q.sortBy === 'triggeredAt'
-      ? [q.sortOrder === 'asc' ? asc(monitorAlertEvents.triggeredAt) : desc(monitorAlertEvents.triggeredAt), desc(monitorAlertEvents.id)]
-      : [desc(monitorAlertEvents.id)];
+  const orderBy =
+    q.sortBy === 'level'
+      ? [q.sortOrder === 'asc' ? asc(levelRank) : desc(levelRank), desc(monitorAlertEvents.id)]
+      : q.sortBy === 'triggeredAt'
+        ? [
+            q.sortOrder === 'asc' ? asc(monitorAlertEvents.triggeredAt) : desc(monitorAlertEvents.triggeredAt),
+            desc(monitorAlertEvents.id),
+          ]
+        : [desc(monitorAlertEvents.id)];
   return buildListResult({
     page,
     pageSize,
     count: () => db.$count(monitorAlertEvents, where),
-    rows: () => withPagination(db
-      .select({ row: monitorAlertEvents, handledByName: users.nickname })
-      .from(monitorAlertEvents)
-      .leftJoin(users, eq(users.id, monitorAlertEvents.handledBy))
-      .where(where)
-      .orderBy(...orderBy).$dynamic(), page, pageSize),
+    rows: () =>
+      withPagination(
+        db
+          .select({ row: monitorAlertEvents, handledByName: users.nickname })
+          .from(monitorAlertEvents)
+          .leftJoin(users, eq(users.id, monitorAlertEvents.handledBy))
+          .where(where)
+          .orderBy(...orderBy)
+          .$dynamic(),
+        page,
+        pageSize,
+      ),
     map: (item) => mapEvent(item.row, item.handledByName),
   });
 }
@@ -484,7 +518,13 @@ function enqueueAlert(
       eventKey: 'ops.monitor.alert',
       vars: { ruleName: rule.name, tag, message },
       html: `<h3>系统监控${tag}</h3><p><b>规则：</b>${rule.name}</p><p><b>详情：</b>${message}</p><p>请前往后台「监控告警 / 告警记录」查看处理。</p>`,
-      inAppType: recovered ? 'resolved' : rule.level === 'critical' ? 'error' : rule.level === 'info' ? 'info' : 'warning',
+      inAppType: recovered
+        ? 'resolved'
+        : rule.level === 'critical'
+          ? 'error'
+          : rule.level === 'info'
+            ? 'info'
+            : 'warning',
       dedupeKey: `monitor-alert:${rule.id}:${eventId ?? 'none'}:${transition}:${at.getTime()}`,
       webhookBody: {
         type: recovered ? 'monitor_recovered' : 'monitor_alert',
@@ -500,7 +540,11 @@ function enqueueAlert(
 }
 
 /** 把真实派发结果落到事件行上，供告警事件列表展示「有没有通知到人」 */
-async function recordNotifyResult(eventId: number, eventStatus: 'firing' | 'resolved', result: AlertDispatchResult): Promise<void> {
+async function recordNotifyResult(
+  eventId: number,
+  eventStatus: 'firing' | 'resolved',
+  result: AlertDispatchResult,
+): Promise<void> {
   await db
     .update(monitorAlertEvents)
     .set({
@@ -570,7 +614,7 @@ const OVERVIEW_RANGE_DAYS: Record<MonitorAlertOverviewRange, number> = { '24h': 
 function avgMinutes(value: unknown): number | null {
   if (value == null) return null;
   const num = Number(value);
-  return Number.isFinite(num) ? Math.round(num / 60 * 10) / 10 : null;
+  return Number.isFinite(num) ? Math.round((num / 60) * 10) / 10 : null;
 }
 
 export async function getAlertOverview(range: MonitorAlertOverviewRange): Promise<MonitorAlertOverview> {
@@ -583,13 +627,7 @@ export async function getAlertOverview(range: MonitorAlertOverviewRange): Promis
   // 驱动序列化参数时直接抛 ERR_INVALID_ARG_TYPE
   const rangeWhere = buildWhere(scope, gte(monitorAlertEvents.triggeredAt, since));
 
-  const [
-    levelRows,
-    pendingRows,
-    rangeStatRows,
-    trendRows,
-    topRuleRows,
-  ] = await Promise.all([
+  const [levelRows, pendingRows, rangeStatRows, trendRows, topRuleRows] = await Promise.all([
     db
       .select({ level: monitorAlertEvents.level, count: sql<number>`count(*)::int` })
       .from(monitorAlertEvents)
@@ -607,8 +645,12 @@ export async function getAlertOverview(range: MonitorAlertOverviewRange): Promis
         fired: sql<number>`count(*)::int`,
         resolved: sql<number>`count(*) filter (where ${monitorAlertEvents.status} = 'resolved')::int`,
         notifyFailed: sql<number>`count(*) filter (where ${monitorAlertEvents.notifyStatus} in ('partial', 'failed'))::int`,
-        mtta: sql<number | null>`avg(extract(epoch from (${monitorAlertEvents.acknowledgedAt} - ${monitorAlertEvents.triggeredAt})))`,
-        mttr: sql<number | null>`avg(extract(epoch from (${monitorAlertEvents.resolvedAt} - ${monitorAlertEvents.triggeredAt})))`,
+        mtta: sql<
+          number | null
+        >`avg(extract(epoch from (${monitorAlertEvents.acknowledgedAt} - ${monitorAlertEvents.triggeredAt})))`,
+        mttr: sql<
+          number | null
+        >`avg(extract(epoch from (${monitorAlertEvents.resolvedAt} - ${monitorAlertEvents.triggeredAt})))`,
       })
       .from(monitorAlertEvents)
       .where(rangeWhere),
@@ -688,29 +730,39 @@ async function applyMetricObservation(
   const readableThreshold = formatMonitorMetricValue(rule.metric, rule.threshold);
 
   if (breaching && rule.state !== 'firing' && durationReached) {
-    const message = `${label} 当前 ${readableValue}，已满足条件 ${OPERATOR_SYMBOL[rule.operator]} ${readableThreshold}`
-      + (rule.durationMinutes > 0 ? `（持续 ${rule.durationMinutes} 分钟）` : '');
-    const [event] = await tx.insert(monitorAlertEvents).values({
-      tenantId: rule.tenantId,
-      ruleId: rule.id,
-      ruleName: rule.name,
-      metric: rule.metric,
-      level: rule.level,
-      operator: rule.operator,
-      threshold: rule.threshold,
-      value,
-      status: 'firing',
-      message,
-    }).returning({ id: monitorAlertEvents.id });
-    await tx.update(monitorAlertRules)
+    const message =
+      `${label} 当前 ${readableValue}，已满足条件 ${OPERATOR_SYMBOL[rule.operator]} ${readableThreshold}` +
+      (rule.durationMinutes > 0 ? `（持续 ${rule.durationMinutes} 分钟）` : '');
+    const [event] = await tx
+      .insert(monitorAlertEvents)
+      .values({
+        tenantId: rule.tenantId,
+        ruleId: rule.id,
+        ruleName: rule.name,
+        metric: rule.metric,
+        level: rule.level,
+        operator: rule.operator,
+        threshold: rule.threshold,
+        value,
+        status: 'firing',
+        message,
+      })
+      .returning({ id: monitorAlertEvents.id });
+    await tx
+      .update(monitorAlertRules)
       .set({ state: 'firing', breachingSince, lastTriggeredAt: at, lastValue: value })
       .where(ruleWhere);
     return { kind: 'fired', eventId: event.id, queued: await enqueueAlert(tx, rule, message, 'fired', event.id, at) };
   }
 
   const silenceMs = rule.silenceMinutes * 60_000;
-  if (breaching && rule.state === 'firing' && silenceMs > 0 && rule.lastTriggeredAt
-      && at.getTime() - rule.lastTriggeredAt.getTime() >= silenceMs) {
+  if (
+    breaching &&
+    rule.state === 'firing' &&
+    silenceMs > 0 &&
+    rule.lastTriggeredAt &&
+    at.getTime() - rule.lastTriggeredAt.getTime() >= silenceMs
+  ) {
     const message = `${label} 持续告警，当前 ${readableValue}（阈值 ${OPERATOR_SYMBOL[rule.operator]} ${readableThreshold}）`;
     const eventId = await findFiringEventId(tx, rule.id);
     await tx.update(monitorAlertRules).set({ lastTriggeredAt: at, lastValue: value }).where(ruleWhere);
@@ -721,16 +773,17 @@ async function applyMetricObservation(
     const message = `${label} 已恢复，当前 ${readableValue}`;
     const eventId = await findFiringEventId(tx, rule.id);
     await resolveActiveRuleEvents(tx, rule.id, at);
-    await tx.update(monitorAlertRules)
-      .set({ state: 'ok', breachingSince: null, lastValue: value })
-      .where(ruleWhere);
+    await tx.update(monitorAlertRules).set({ state: 'ok', breachingSince: null, lastValue: value }).where(ruleWhere);
     return { kind: 'resolved', eventId, queued: await enqueueAlert(tx, rule, message, 'resolved', eventId, at) };
   }
 
-  await tx.update(monitorAlertRules).set({
-    lastValue: value,
-    ...(rule.state === 'firing' ? {} : { breachingSince: breaching ? breachingSince : null }),
-  }).where(ruleWhere);
+  await tx
+    .update(monitorAlertRules)
+    .set({
+      lastValue: value,
+      ...(rule.state === 'firing' ? {} : { breachingSince: breaching ? breachingSince : null }),
+    })
+    .where(ruleWhere);
   return null;
 }
 
@@ -745,12 +798,16 @@ async function finishAlertDispatch(transition: AlertTransition): Promise<void> {
   }
 }
 
-export async function evaluateMonitorAlerts(options: EvaluateMonitorAlertsOptions = {}): Promise<{ evaluated: number; fired: number; resolved: number }> {
-  const metrics = options.workerWatchdog ? ['schedulerWorkerNodes'] as const : options.metrics;
-  const rules = await db.select().from(monitorAlertRules).where(buildWhere(
-    eq(monitorAlertRules.enabled, true),
-    metrics ? inArray(monitorAlertRules.metric, metrics) : undefined,
-  ));
+export async function evaluateMonitorAlerts(
+  options: EvaluateMonitorAlertsOptions = {},
+): Promise<{ evaluated: number; fired: number; resolved: number }> {
+  const metrics = options.workerWatchdog ? (['schedulerWorkerNodes'] as const) : options.metrics;
+  const rules = await db
+    .select()
+    .from(monitorAlertRules)
+    .where(
+      buildWhere(eq(monitorAlertRules.enabled, true), metrics ? inArray(monitorAlertRules.metric, metrics) : undefined),
+    );
   if (rules.length === 0) return { evaluated: 0, fired: 0, resolved: 0 };
 
   const snapshots = await collectMonitorMetrics(rules.map(({ metric, tenantId }) => ({ metric, tenantId })));
@@ -763,8 +820,11 @@ export async function evaluateMonitorAlerts(options: EvaluateMonitorAlertsOption
     if (value == null) continue;
 
     const result = await db.transaction(async (tx) => {
-      const [current] = await tx.select().from(monitorAlertRules)
-        .where(and(eq(monitorAlertRules.id, rule.id), eq(monitorAlertRules.enabled, true))).for('update');
+      const [current] = await tx
+        .select()
+        .from(monitorAlertRules)
+        .where(and(eq(monitorAlertRules.id, rule.id), eq(monitorAlertRules.enabled, true)))
+        .for('update');
       if (!current || current.tenantId !== rule.tenantId || current.metric !== rule.metric) return null;
 
       // The heartbeat may have changed while waiting for another API or Worker to release the rule.

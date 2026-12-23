@@ -24,7 +24,12 @@ function operatorSnapshot() {
 }
 
 /** 记录单条内容操作日志（时间线埋点；写入失败仅告警，不阻断主流程） */
-export async function logContentOp(executor: DbExecutor, contentId: number, action: CmsContentOpAction, detail?: string | null): Promise<void> {
+export async function logContentOp(
+  executor: DbExecutor,
+  contentId: number,
+  action: CmsContentOpAction,
+  detail?: string | null,
+): Promise<void> {
   try {
     await executor.insert(cmsContentOpLogs).values({
       contentId,
@@ -47,12 +52,14 @@ export async function logContentOps(
   if (contents.length === 0) return;
   const snapshot = operatorSnapshot();
   try {
-    await executor.insert(cmsContentOpLogs).values(contents.map((content) => ({
-      contentId: content.id,
-      action,
-      detail: detail ? detail.slice(0, 500) : null,
-      ...snapshot,
-    })));
+    await executor.insert(cmsContentOpLogs).values(
+      contents.map((content) => ({
+        contentId: content.id,
+        action,
+        detail: detail ? detail.slice(0, 500) : null,
+        ...snapshot,
+      })),
+    );
   } catch (err) {
     logger.warn(`[CMS] 内容操作日志批量写入失败（action=${action}, count=${contents.length}）`, err);
   }
@@ -61,10 +68,10 @@ export async function logContentOps(
 /** 内容操作时间线（新→旧，最多返回最近 100 条） */
 export async function listContentOpLogs(contentId: number) {
   await requireCmsContentAccess(contentId);
-  const rows = await db.select().from(cmsContentOpLogs)
-    .where(and(
-      eq(cmsContentOpLogs.contentId, contentId),
-    ))
+  const rows = await db
+    .select()
+    .from(cmsContentOpLogs)
+    .where(and(eq(cmsContentOpLogs.contentId, contentId)))
     .orderBy(desc(cmsContentOpLogs.id))
     .limit(100);
   return rows.map(mapCmsContentOpLog);
@@ -73,7 +80,5 @@ export async function listContentOpLogs(contentId: number) {
 /** 清理指定内容集合的日志（仅供物化/维护场景显式调用；常规删除走 FK 级联） */
 export async function purgeContentOpLogs(executor: DbExecutor, contentIds: number[]): Promise<void> {
   if (contentIds.length === 0) return;
-  await executor.delete(cmsContentOpLogs).where(and(
-    inArray(cmsContentOpLogs.contentId, contentIds),
-  ));
+  await executor.delete(cmsContentOpLogs).where(and(inArray(cmsContentOpLogs.contentId, contentIds)));
 }

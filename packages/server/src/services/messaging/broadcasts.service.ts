@@ -10,7 +10,12 @@ import { desc, eq, inArray } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import { requireFirstRow, requireRow } from '../../lib/db-assert';
 import { buildListResult } from '../../lib/list-query';
-import type { BroadcastChannel, CreateBroadcastInput, UpdateBroadcastInput, broadcastContract } from '@zenith/shared/messaging';
+import type {
+  BroadcastChannel,
+  CreateBroadcastInput,
+  UpdateBroadcastInput,
+  broadcastContract,
+} from '@zenith/shared/messaging';
 import type { QueryOutputOf } from '@zenith/shared/core';
 import { db } from '../../db';
 import { broadcastCampaigns, members, users, type BroadcastCampaignRow } from '../../db/schema';
@@ -58,22 +63,26 @@ export async function listBroadcasts(q: QueryOutputOf<typeof broadcastContract.l
     page,
     pageSize,
     count: () => db.$count(broadcastCampaigns, where),
-    rows: () => db.query.broadcastCampaigns.findMany({
-      where,
-      with: { creator: { columns: { nickname: true } } },
-      orderBy: desc(broadcastCampaigns.id),
-      limit: pageSize,
-      offset: pageOffset(page, pageSize),
-    }),
+    rows: () =>
+      db.query.broadcastCampaigns.findMany({
+        where,
+        with: { creator: { columns: { nickname: true } } },
+        orderBy: desc(broadcastCampaigns.id),
+        limit: pageSize,
+        offset: pageOffset(page, pageSize),
+      }),
     map: mapBroadcast,
   });
 }
 
 export async function getBroadcast(id: number) {
-  const row = requireRow(await db.query.broadcastCampaigns.findFirst({
-    where: eq(broadcastCampaigns.id, id),
-    with: { creator: { columns: { nickname: true } } },
-  }), '群发活动不存在');
+  const row = requireRow(
+    await db.query.broadcastCampaigns.findFirst({
+      where: eq(broadcastCampaigns.id, id),
+      with: { creator: { columns: { nickname: true } } },
+    }),
+    '群发活动不存在',
+  );
   return mapBroadcast(row);
 }
 
@@ -82,7 +91,8 @@ export async function getBroadcastBeforeAudit(id: number) {
 }
 
 export async function createBroadcast(data: CreateBroadcastInput) {
-  const [row] = await db.insert(broadcastCampaigns)
+  const [row] = await db
+    .insert(broadcastCampaigns)
     .values({ ...data, createdBy: currentUser().userId })
     .returning();
   return mapBroadcast(row);
@@ -93,9 +103,18 @@ export async function updateBroadcast(id: number, data: UpdateBroadcastInput) {
   if (existing.status !== 'draft' && existing.status !== 'failed' && existing.status !== 'cancelled') {
     throw new HTTPException(400, { message: '仅草稿/失败/已取消状态可编辑' });
   }
-  const [row] = await db.update(broadcastCampaigns)
+  const [row] = await db
+    .update(broadcastCampaigns)
     // 编辑后回到草稿,清掉上次发送痕迹
-    .set({ ...data, updatedBy: currentUser().userId, status: 'draft', taskId: null, totalRecipients: null, enqueuedCount: 0, sentAt: null })
+    .set({
+      ...data,
+      updatedBy: currentUser().userId,
+      status: 'draft',
+      taskId: null,
+      totalRecipients: null,
+      enqueuedCount: 0,
+      sentAt: null,
+    })
     .where(eq(broadcastCampaigns.id, id))
     .returning();
   return mapBroadcast(row);
@@ -126,13 +145,17 @@ export async function resolveBroadcastAudience(row: BroadcastCampaignRow): Promi
     }
     case 'user_ids': {
       if (row.audienceIds.length === 0) return [];
-      const rows = await db.select({ id: users.id }).from(users)
+      const rows = await db
+        .select({ id: users.id })
+        .from(users)
         .where(buildWhere(inArray(users.id, row.audienceIds), eq(users.status, 'enabled')));
       return rows.map((r) => ({ type: 'user' as const, id: r.id }));
     }
     case 'member_ids': {
       if (row.audienceIds.length === 0) return [];
-      const rows = await db.select({ id: members.id }).from(members)
+      const rows = await db
+        .select({ id: members.id })
+        .from(members)
         .where(buildWhere(inArray(members.id, row.audienceIds), eq(members.status, 'active')));
       return rows.map((r) => ({ type: 'member' as const, id: r.id }));
     }
@@ -154,7 +177,8 @@ export async function sendBroadcast(id: number) {
     payload: { campaignId: id },
     idempotencyKey: `broadcast-send-${id}-${Date.now()}`,
   });
-  await db.update(broadcastCampaigns)
+  await db
+    .update(broadcastCampaigns)
     .set({ status: 'sending', taskId: task.id, enqueuedCount: 0, totalRecipients: null, sentAt: null })
     .where(eq(broadcastCampaigns.id, id));
   return mapAsyncTask(task);

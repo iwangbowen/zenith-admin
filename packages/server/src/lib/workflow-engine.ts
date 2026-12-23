@@ -5,8 +5,26 @@
  * services/workflow/instances/materialize.ts 的 advanceAndMaterialize 调用并落库。
  * 自动节点由 workflow-jobs 调度，子实例展开与汇聚由 instances/subprocess.ts 负责。
  */
-import type { WorkflowFlowData, WorkflowNodeConfig, WorkflowEdge, WorkflowStarterContext, WorkflowApproveMethod, WorkflowResolvedApproveMethod, WorkflowFormField, WorkflowPredictedPathNode } from '@zenith/shared/workflow';
-import { WORKFLOW_SCHEMA_VERSION, classifyWorkflowNode, evaluateWorkflowCondition, evaluateWorkflowConditionGroup, evaluateWorkflowConditionGroups, workflowEdgeHasCondition, workflowEdgeMatchesCondition, planWorkflowPath } from '@zenith/shared/workflow';
+import type {
+  WorkflowFlowData,
+  WorkflowNodeConfig,
+  WorkflowEdge,
+  WorkflowStarterContext,
+  WorkflowApproveMethod,
+  WorkflowResolvedApproveMethod,
+  WorkflowFormField,
+  WorkflowPredictedPathNode,
+} from '@zenith/shared/workflow';
+import {
+  WORKFLOW_SCHEMA_VERSION,
+  classifyWorkflowNode,
+  evaluateWorkflowCondition,
+  evaluateWorkflowConditionGroup,
+  evaluateWorkflowConditionGroups,
+  workflowEdgeHasCondition,
+  workflowEdgeMatchesCondition,
+  planWorkflowPath,
+} from '@zenith/shared/workflow';
 
 /**
  * 将不同 schema 版本的 flowData 迁移到当前引擎 schema（运行时兼容迁移）。
@@ -115,14 +133,25 @@ export function isDefaultEdge(edge: WorkflowEdge, _targetNode?: FlowNode): boole
 
 /** 同一网关内条件去重用的稳定签名（忽略空规则） */
 export function workflowConditionSignature(edge: WorkflowEdge): string | null {
-  const groups = edge.conditions?.length ? edge.conditions : edge.condition ? [{ type: 'and' as const, rules: [edge.condition] }] : [];
+  const groups = edge.conditions?.length
+    ? edge.conditions
+    : edge.condition
+      ? [{ type: 'and' as const, rules: [edge.condition] }]
+      : [];
   if (!groups.length) return null;
-  return JSON.stringify(groups.map((group) => ({
-    type: group.type,
-    rules: group.rules.map((rule) => [
-      rule.field, rule.operator, String(rule.value ?? ''), rule.source ?? 'form', rule.aggregate ?? '', rule.aggregateField ?? '',
-    ]),
-  })));
+  return JSON.stringify(
+    groups.map((group) => ({
+      type: group.type,
+      rules: group.rules.map((rule) => [
+        rule.field,
+        rule.operator,
+        String(rule.value ?? ''),
+        rule.source ?? 'form',
+        rule.aggregate ?? '',
+        rule.aggregateField ?? '',
+      ]),
+    })),
+  );
 }
 
 // ─── 任务/推进结果共享类型（token 引擎产出、仿真器 dry-run 共用）──────────────
@@ -198,24 +227,33 @@ export function predictRemainingPath(
 ): PredictedPathNode[] {
   const active = new Set(fromNodeKeys);
   const plan = planWorkflowPath(flowData, { formData, starter, activeNodeKeys: fromNodeKeys, ...options });
-  const configs = new Map(flowData.nodes.map(node => [node.data.key, node.data]));
-  return plan.nodes.filter(node => !active.has(node.nodeKey) && !options.completedNodeKeys?.includes(node.nodeKey)
-    && ['approve', 'handler', 'ccNode', 'subProcess', 'delay', 'trigger'].includes(node.nodeType)).map(node => {
-    const behavior = configs.has(node.nodeKey) ? classifyWorkflowNode(configs.get(node.nodeKey)!) : null;
-    return {
-      key: node.nodeKey,
-      name: node.nodeName || node.nodeKey,
-      type: node.nodeType === 'ccNode' ? 'cc' : node.nodeType as 'approve' | 'handler' | 'subProcess' | 'delay' | 'trigger',
-      branchLabel: plan.branches.find(branch => branch.target === node.nodeId)?.label ?? null,
-      status: node.status,
-      reason: node.reason,
-      blocking: behavior?.kind === 'wait' && behavior.blocks,
-      waitReason: behavior?.waitReason,
-      requiresApproverSelection: behavior?.requiresApproverSelection,
-      estimatedApprovers: [],
-      approverReason: null,
-    };
-  });
+  const configs = new Map(flowData.nodes.map((node) => [node.data.key, node.data]));
+  return plan.nodes
+    .filter(
+      (node) =>
+        !active.has(node.nodeKey) &&
+        !options.completedNodeKeys?.includes(node.nodeKey) &&
+        ['approve', 'handler', 'ccNode', 'subProcess', 'delay', 'trigger'].includes(node.nodeType),
+    )
+    .map((node) => {
+      const behavior = configs.has(node.nodeKey) ? classifyWorkflowNode(configs.get(node.nodeKey)!) : null;
+      return {
+        key: node.nodeKey,
+        name: node.nodeName || node.nodeKey,
+        type:
+          node.nodeType === 'ccNode'
+            ? 'cc'
+            : (node.nodeType as 'approve' | 'handler' | 'subProcess' | 'delay' | 'trigger'),
+        branchLabel: plan.branches.find((branch) => branch.target === node.nodeId)?.label ?? null,
+        status: node.status,
+        reason: node.reason,
+        blocking: behavior?.kind === 'wait' && behavior.blocks,
+        waitReason: behavior?.waitReason,
+        requiresApproverSelection: behavior?.requiresApproverSelection,
+        estimatedApprovers: [],
+        approverReason: null,
+      };
+    });
 }
 
 /**
@@ -347,14 +385,14 @@ export function validateFlowData(flowData: WorkflowFlowData): { valid: boolean; 
     normalInEdges.set(targetNode.id, ins);
   }
 
-  const startNodes = flowData.nodes.filter(n => n.data.type === 'start');
+  const startNodes = flowData.nodes.filter((n) => n.data.type === 'start');
   if (startNodes.length === 0) errors.push('流程缺少开始节点');
   if (startNodes.length > 1) errors.push('流程只能有一个开始节点');
 
-  const endNodes = flowData.nodes.filter(n => n.data.type === 'end');
+  const endNodes = flowData.nodes.filter((n) => n.data.type === 'end');
   if (endNodes.length === 0) errors.push('流程缺少结束节点');
 
-  const approveNodes = flowData.nodes.filter(n => n.data.type === 'approve' || n.data.type === 'handler');
+  const approveNodes = flowData.nodes.filter((n) => n.data.type === 'approve' || n.data.type === 'handler');
   if (approveNodes.length === 0) errors.push('流程至少需要一个审批/办理节点');
 
   // 检查条件型网关（排他/路由/包容）出边的条件与默认分支配置
@@ -364,10 +402,11 @@ export function validateFlowData(flowData: WorkflowFlowData): { valid: boolean; 
     const normalIn = normalInEdges.get(node.id) ?? [];
     const normalOut = normalOutEdges.get(node.id) ?? [];
     const exceptionIn = exceptionInEdges.get(node.id) ?? [];
-    const isGateway = gwType === 'exclusiveGateway'
-      || gwType === 'routeGateway'
-      || gwType === 'inclusiveGateway'
-      || gwType === 'parallelGateway';
+    const isGateway =
+      gwType === 'exclusiveGateway' ||
+      gwType === 'routeGateway' ||
+      gwType === 'inclusiveGateway' ||
+      gwType === 'parallelGateway';
 
     if (gwType === 'start') {
       if (normalIn.length > 0) errors.push(`开始节点"${node.data.label}"不应有入边`);
@@ -402,13 +441,13 @@ export function validateFlowData(flowData: WorkflowFlowData): { valid: boolean; 
         errors.push(`网关"${node.data.label}"至少需要2条出边`);
       }
       if (outs.length > 1) {
-        const hasCondition = outs.some(o => edgeHasCondition(o.edge));
+        const hasCondition = outs.some((o) => edgeHasCondition(o.edge));
         if (!hasCondition) {
           errors.push(`网关"${node.data.label}"的出边需要配置条件`);
         }
         // isDefaultEdge 对"显式默认"与"未配置条件"的分支均为 true；
         // 正常情况下应恰好保留一个默认分支，出现多个即存在未配置条件的分支。
-        const defaultLike = outs.filter(o => isDefaultEdge(o.edge, nodeMap.get(o.target)));
+        const defaultLike = outs.filter((o) => isDefaultEdge(o.edge, nodeMap.get(o.target)));
         if (defaultLike.length === 0) {
           errors.push(`网关"${node.data.label}"需要保留一个默认分支`);
         } else if (defaultLike.length > 1) {
@@ -417,9 +456,12 @@ export function validateFlowData(flowData: WorkflowFlowData): { valid: boolean; 
         // 条件重复 / 空条件组：运行期互斥网关首条命中后其余分支永远不可达，必须在发布前拦截
         const seenConditions = new Map<string, string>();
         for (const { edge, target } of outs) {
-          const groups = edge.conditions?.length ? edge.conditions
-            : edge.condition ? [{ type: 'and' as const, rules: [edge.condition] }] : [];
-          if (groups.some(group => group.rules.length === 0)) {
+          const groups = edge.conditions?.length
+            ? edge.conditions
+            : edge.condition
+              ? [{ type: 'and' as const, rules: [edge.condition] }]
+              : [];
+          if (groups.some((group) => group.rules.length === 0)) {
             errors.push(`网关"${node.data.label}"存在空条件组，请补全或删除该分支`);
             continue;
           }
@@ -456,9 +498,10 @@ export function validateFlowData(flowData: WorkflowFlowData): { valid: boolean; 
       }
     }
     if (gwType === 'ccNode') {
-      const hasAssignee = node.data.assigneeType
-        || (Array.isArray(node.data.assigneeIds) && node.data.assigneeIds.length > 0)
-        || typeof node.data.assigneeId === 'number';
+      const hasAssignee =
+        node.data.assigneeType ||
+        (Array.isArray(node.data.assigneeIds) && node.data.assigneeIds.length > 0) ||
+        typeof node.data.assigneeId === 'number';
       if (!hasAssignee) {
         errors.push(`抄送节点"${node.data.label}"未配置抄送人`);
       }

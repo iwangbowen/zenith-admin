@@ -50,9 +50,14 @@ export default function AiSettingsModal({ visible, initialTab = 'instructions', 
   const profileDirty = profileDraft !== null && profileDraft !== (profileQuery.data?.content ?? '');
 
   const handleOk = async () => {
-    const values = formApi.current?.getValues() as {
-      aboutMe?: string; replyStyle?: string; instructionsEnabled?: boolean; memoryEnabled?: boolean;
-    } | undefined;
+    const values = formApi.current?.getValues() as
+      | {
+          aboutMe?: string;
+          replyStyle?: string;
+          instructionsEnabled?: boolean;
+          memoryEnabled?: boolean;
+        }
+      | undefined;
     await saveMutation.mutateAsync({
       body: {
         instructions: {
@@ -82,7 +87,9 @@ export default function AiSettingsModal({ visible, initialTab = 'instructions', 
     >
       <Form
         key={formKey}
-        getFormApi={(api) => { formApi.current = api; }}
+        getFormApi={(api) => {
+          formApi.current = api;
+        }}
         initValues={{
           aboutMe: s?.instructions.aboutMe ?? '',
           replyStyle: s?.instructions.replyStyle ?? '',
@@ -119,7 +126,9 @@ export default function AiSettingsModal({ visible, initialTab = 'instructions', 
             <Form.Switch field="memoryEnabled" label="启用 AI 记忆" />
             <div style={{ marginTop: 12 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                <Text strong style={{ fontSize: 13 }}>记忆画像</Text>
+                <Text strong style={{ fontSize: 13 }}>
+                  记忆画像
+                </Text>
                 <Popconfirm
                   title="确定清空 AI 记忆画像吗？"
                   content="清空后 AI 将忘记已学到的所有信息"
@@ -136,7 +145,9 @@ export default function AiSettingsModal({ visible, initialTab = 'instructions', 
                 </Popconfirm>
               </div>
               {profileQuery.isLoading ? (
-                <div style={{ textAlign: 'center', padding: '16px 0' }}><Spin /></div>
+                <div style={{ textAlign: 'center', padding: '16px 0' }}>
+                  <Spin />
+                </div>
               ) : (
                 <TextArea
                   value={profileContent}

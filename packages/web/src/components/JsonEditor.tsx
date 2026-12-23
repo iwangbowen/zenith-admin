@@ -1,4 +1,14 @@
-import { memo, lazy, Suspense, useCallback, useLayoutEffect, useRef, useState, type CSSProperties, type FocusEvent } from 'react';
+import {
+  memo,
+  lazy,
+  Suspense,
+  useCallback,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type FocusEvent,
+} from 'react';
 import { Spin, withField } from '@douyinfe/semi-ui';
 import type JsonViewerInstance from '@douyinfe/semi-ui/lib/es/jsonViewer';
 import { useEventCallback } from '@/hooks/useEventCallback';
@@ -46,7 +56,7 @@ export const JsonEditor = memo(function JsonEditor({
   useLayoutEffect(() => {
     // Semi 重设 value 时会重建编辑器。只有外部替换内容时才更新初始值。
     if (viewerRef.current?.getValue() !== text) {
-      setEditor(previous => ({ initialValue: text, revision: previous.revision + 1 }));
+      setEditor((previous) => ({ initialValue: text, revision: previous.revision + 1 }));
     }
   }, [text]);
 
@@ -73,11 +83,20 @@ export const JsonEditor = memo(function JsonEditor({
       ref={rootRef}
       data-sensitive=""
       style={{ width: '100%', minWidth: 0, ...style }}
-      onBlur={onBlur && (event => {
-        if (!event.currentTarget.contains(event.relatedTarget)) onBlur(event);
-      })}
+      onBlur={
+        onBlur &&
+        ((event) => {
+          if (!event.currentTarget.contains(event.relatedTarget)) onBlur(event);
+        })
+      }
     >
-      <Suspense fallback={<div style={{ height, width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Spin /></div>}>
+      <Suspense
+        fallback={
+          <div style={{ height, width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <Spin />
+          </div>
+        }
+      >
         <LazyJsonViewer
           key={editor.revision}
           ref={bindViewer}

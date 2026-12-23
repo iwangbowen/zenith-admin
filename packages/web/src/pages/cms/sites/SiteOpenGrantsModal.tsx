@@ -39,7 +39,10 @@ export default function SiteOpenGrantsModal({ site, onClose }: Readonly<SiteOpen
       Toast.warning('请填写开放应用 AppKey');
       return;
     }
-    await saveGrantMutation.mutateAsync({ params: { id: site.id }, body: { ...draft, clientId: draft.clientId.trim() } });
+    await saveGrantMutation.mutateAsync({
+      params: { id: site.id },
+      body: { ...draft, clientId: draft.clientId.trim() },
+    });
     setDraft(EMPTY_DRAFT);
     Toast.success('授权已保存');
   }
@@ -55,8 +58,8 @@ export default function SiteOpenGrantsModal({ site, onClose }: Readonly<SiteOpen
     >
       <div style={{ marginBottom: 12, color: 'var(--semi-color-text-2)', fontSize: 13 }}>
         开放应用持有 <code>cms:write</code> 只代表能调写接口，能写哪个站点由此处决定：**未在此授权的应用一律拒绝**。
-        栏目留空表示该站点全部栏目。「允许直接发布」还需应用同时持有 <code>cms:publish</code>，
-        且在站点编辑 →「内容策略」中开启「允许开放 API 直接发布」。
+        栏目留空表示该站点全部栏目。「允许直接发布」还需应用同时持有 <code>cms:publish</code>， 且在站点编辑
+        →「内容策略」中开启「允许开放 API 直接发布」。
       </div>
       <Space wrap align="end" style={{ marginBottom: 12, width: '100%' }}>
         <Input
@@ -73,11 +76,14 @@ export default function SiteOpenGrantsModal({ site, onClose }: Readonly<SiteOpen
           onChange={(v) => setDraft((d) => ({ ...d, channelIds: (v as number[]) ?? [] }))}
           optionList={channelOptions}
           style={{ width: 240 }}
-          maxTagCount={1} showRestTagsPopover
+          maxTagCount={1}
+          showRestTagsPopover
         />
         <Checkbox
           checked={draft.canPublish}
-          onChange={(e: { target: { checked?: boolean } }) => setDraft((d) => ({ ...d, canPublish: e.target.checked === true }))}
+          onChange={(e: { target: { checked?: boolean } }) =>
+            setDraft((d) => ({ ...d, canPublish: e.target.checked === true }))
+          }
         >
           允许直接发布
         </Checkbox>
@@ -97,28 +103,52 @@ export default function SiteOpenGrantsModal({ site, onClose }: Readonly<SiteOpen
           { title: 'AppKey', dataIndex: 'clientId', width: 180 },
           { title: '应用', dataIndex: 'appName', width: 140, render: renderEllipsis },
           {
-            title: '可写栏目', dataIndex: 'channelIds', minWidth: 160,
-            render: (v: number[]) => (v?.length ? `${v.length} 个栏目` : <Tag size="small" color="blue">全部栏目</Tag>),
+            title: '可写栏目',
+            dataIndex: 'channelIds',
+            minWidth: 160,
+            render: (v: number[]) =>
+              v?.length ? (
+                `${v.length} 个栏目`
+              ) : (
+                <Tag size="small" color="blue">
+                  全部栏目
+                </Tag>
+              ),
           },
           {
-            title: '直接发布', dataIndex: 'canPublish', width: 100,
-            render: (v: boolean) => (v ? <Tag size="small" color="orange">允许</Tag> : <Tag size="small" color="grey">禁止</Tag>),
+            title: '直接发布',
+            dataIndex: 'canPublish',
+            width: 100,
+            render: (v: boolean) =>
+              v ? (
+                <Tag size="small" color="orange">
+                  允许
+                </Tag>
+              ) : (
+                <Tag size="small" color="grey">
+                  禁止
+                </Tag>
+              ),
           },
           enabledStatusColumn({ width: 90, fixed: undefined }),
           createOperationColumn<CmsOpenAppGrant>({
             width: 100,
             desktopInlineKeys: ['delete'],
-            actions: (record) => [{
-              key: 'delete',
-              label: '删除',
-              danger: true,
-              onClick: () => { confirmAndDelete({
-                title: `删除对「${record.clientId}」的授权？`,
-                content: '删除后该应用将无法再写入本站点。',
-                run: () => deleteGrantMutation.mutateAsync({ params: { grantId: record.id } }),
-                successMessage: '已删除',
-              }); },
-            }],
+            actions: (record) => [
+              {
+                key: 'delete',
+                label: '删除',
+                danger: true,
+                onClick: () => {
+                  confirmAndDelete({
+                    title: `删除对「${record.clientId}」的授权？`,
+                    content: '删除后该应用将无法再写入本站点。',
+                    run: () => deleteGrantMutation.mutateAsync({ params: { grantId: record.id } }),
+                    successMessage: '已删除',
+                  });
+                },
+              },
+            ],
           }),
         ]}
       />

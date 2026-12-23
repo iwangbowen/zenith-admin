@@ -34,10 +34,7 @@ export function searchParamsFromLocation(searchStr: string): URLSearchParams {
   return new URLSearchParams(normalizeSearchString(searchStr));
 }
 
-export type RouterSearchInput =
-  | string
-  | URLSearchParams
-  | ((prev: URLSearchParams) => URLSearchParams | string | null);
+export type RouterSearchInput = string | URLSearchParams | ((prev: URLSearchParams) => URLSearchParams | string | null);
 
 /** 把字符串 / URLSearchParams / 函数式更新统一解析为规范查询串；返回 null 表示跳过导航。 */
 export function resolveRouterSearchUpdate(prev: URLSearchParams, next: RouterSearchInput): string | null {
@@ -47,10 +44,7 @@ export function resolveRouterSearchUpdate(prev: URLSearchParams, next: RouterSea
 }
 
 /** 组装原生 router.navigate 所需的站内 href，保留 pathname 与 hash。 */
-export function buildLocationHref(
-  location: { pathname: string; hash: string },
-  search: string,
-): string {
+export function buildLocationHref(location: { pathname: string; hash: string }, search: string): string {
   const normalizedSearch = normalizeSearchString(search);
   const query = normalizedSearch ? `?${normalizedSearch}` : '';
   const hash = location.hash ? (location.hash.startsWith('#') ? location.hash : `#${location.hash}`) : '';
@@ -76,10 +70,20 @@ export function stringifyFlatSearch(search: Record<string, unknown>): string {
     if (Array.isArray(value)) {
       for (const item of value) {
         if (item === undefined || item === null) continue;
-        params.append(key, typeof item === 'string' || typeof item === 'number' || typeof item === 'boolean' ? String(item) : JSON.stringify(item));
+        params.append(
+          key,
+          typeof item === 'string' || typeof item === 'number' || typeof item === 'boolean'
+            ? String(item)
+            : JSON.stringify(item),
+        );
       }
     } else {
-      params.set(key, typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean' ? String(value) : JSON.stringify(value));
+      params.set(
+        key,
+        typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean'
+          ? String(value)
+          : JSON.stringify(value),
+      );
     }
   }
   const query = params.toString();
@@ -99,7 +103,5 @@ export function getAppHistory(hash = import.meta.env.VITE_ELECTRON === 'true') {
 }
 
 export function getAppBasepath(hash = import.meta.env.VITE_ELECTRON === 'true') {
-  return hash
-    ? '/'
-    : (import.meta.env.BASE_URL.replace(/\/$/, '') || '/');
+  return hash ? '/' : import.meta.env.BASE_URL.replace(/\/$/, '') || '/';
 }

@@ -7,7 +7,7 @@ interface PlanNode {
   'Node Type'?: string;
   'Relation Name'?: string;
   'Index Name'?: string;
-  'Alias'?: string;
+  Alias?: string;
   'Startup Cost'?: number;
   'Total Cost'?: number;
   'Plan Rows'?: number;
@@ -17,10 +17,10 @@ interface PlanNode {
   'Actual Rows'?: number;
   'Actual Loops'?: number;
   'Join Type'?: string;
-  'Filter'?: string;
+  Filter?: string;
   'Index Cond'?: string;
   'Hash Cond'?: string;
-  'Plans'?: PlanNode[];
+  Plans?: PlanNode[];
   [key: string]: unknown;
 }
 
@@ -64,21 +64,37 @@ function buildLabel(n: PlanNode, analyzed: boolean): React.ReactNode {
     <div style={{ display: 'inline-flex', flexDirection: 'column', gap: 2, padding: '2px 0' }}>
       <Space spacing={6} align="center">
         <Text strong>{n['Node Type'] ?? 'Node'}</Text>
-        {detail && <Text type="tertiary" size="small">{detail}</Text>}
-        {rowMisestimate && <Tag size="small" color="red">行数估算偏差大</Tag>}
+        {detail && (
+          <Text type="tertiary" size="small">
+            {detail}
+          </Text>
+        )}
+        {rowMisestimate && (
+          <Tag size="small" color="red">
+            行数估算偏差大
+          </Tag>
+        )}
       </Space>
       <Space spacing={10} style={{ fontSize: 11, color: 'var(--semi-color-text-2)' }}>
         {totalCost != null && <span>cost={totalCost.toFixed(2)}</span>}
         {planRows != null && <span>rows={planRows.toLocaleString()}</span>}
-        {analyzed && actualTime != null && <span style={{ color: 'var(--semi-color-success)' }}>实际 {actualTime.toFixed(3)}ms</span>}
+        {analyzed && actualTime != null && (
+          <span style={{ color: 'var(--semi-color-success)' }}>实际 {actualTime.toFixed(3)}ms</span>
+        )}
         {analyzed && actualRows != null && (
           <span style={{ color: rowMisestimate ? 'var(--semi-color-danger)' : 'var(--semi-color-success)' }}>
-            实际行={(actualRows * loops).toLocaleString()}{loops > 1 ? ` (×${loops})` : ''}
+            实际行={(actualRows * loops).toLocaleString()}
+            {loops > 1 ? ` (×${loops})` : ''}
           </span>
         )}
       </Space>
       {cond && (
-        <Text type="tertiary" size="small" style={{ fontFamily: 'monospace', fontSize: 11 }} ellipsis={{ showTooltip: true }}>
+        <Text
+          type="tertiary"
+          size="small"
+          style={{ fontFamily: 'monospace', fontSize: 11 }}
+          ellipsis={{ showTooltip: true }}
+        >
           {cond}
         </Text>
       )}
@@ -113,10 +129,7 @@ export function ExplainView({
   const root = (Array.isArray(plan) ? plan[0] : plan) as ExplainRoot | undefined;
   const planNode = root?.Plan;
 
-  const treeData = useMemo(
-    () => (planNode ? [toTreeData(planNode, analyzed)] : []),
-    [planNode, analyzed],
-  );
+  const treeData = useMemo(() => (planNode ? [toTreeData(planNode, analyzed)] : []), [planNode, analyzed]);
   const expandedKeys = useMemo(() => treeData.flatMap((t) => collectKeys(t)), [treeData]);
 
   const planningTime = num(root?.['Planning Time']);
@@ -126,7 +139,9 @@ export function ExplainView({
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12, minHeight: 360 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
         <Space wrap>
-          <Tag color={analyzed ? 'green' : 'blue'}>{analyzed ? 'EXPLAIN ANALYZE（实际执行）' : 'EXPLAIN（仅估算）'}</Tag>
+          <Tag color={analyzed ? 'green' : 'blue'}>
+            {analyzed ? 'EXPLAIN ANALYZE（实际执行）' : 'EXPLAIN（仅估算）'}
+          </Tag>
           {planningTime != null && <Tag color="grey">规划 {planningTime.toFixed(3)}ms</Tag>}
           {executionTime != null && <Tag color="violet">执行 {executionTime.toFixed(3)}ms</Tag>}
           <Tag color="grey">往返 {durationMs}ms</Tag>
@@ -141,13 +156,16 @@ export function ExplainView({
         treeData.length === 0 ? (
           <Empty title="无法解析查询计划" />
         ) : (
-          <div style={{ border: '1px solid var(--semi-color-border)', borderRadius: 'var(--semi-border-radius-medium)', padding: 8, overflow: 'auto', maxHeight: 460 }}>
-            <Tree
-              treeData={treeData}
-              expandedKeys={expandedKeys}
-              motion={false}
-              style={{ width: '100%' }}
-            />
+          <div
+            style={{
+              border: '1px solid var(--semi-color-border)',
+              borderRadius: 'var(--semi-border-radius-medium)',
+              padding: 8,
+              overflow: 'auto',
+              maxHeight: 460,
+            }}
+          >
+            <Tree treeData={treeData} expandedKeys={expandedKeys} motion={false} style={{ width: '100%' }} />
           </div>
         )
       ) : (

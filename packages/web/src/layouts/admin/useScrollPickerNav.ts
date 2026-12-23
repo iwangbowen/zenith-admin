@@ -6,10 +6,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
  * pauseOffscreen 开启时用 IntersectionObserver 直接在 DOM 上标记视口外条目（不触发 React 重渲染），
  * 让画廊中不可见的加载动画停止运行。
  */
-export function useScrollPickerNav(
-  activeValue: unknown,
-  options?: Readonly<{ pauseOffscreen?: boolean }>,
-) {
+export function useScrollPickerNav(activeValue: unknown, options?: Readonly<{ pauseOffscreen?: boolean }>) {
   const pauseOffscreen = options?.pauseOffscreen ?? false;
   const [scrollEl, setScrollEl] = useState<HTMLDivElement | null>(null);
   const activeRef = useRef<HTMLButtonElement>(null);
@@ -32,13 +29,16 @@ export function useScrollPickerNav(
     if (!scrollEl || !pauseOffscreen || typeof IntersectionObserver !== 'function') return;
     const items = Array.from(scrollEl.children).filter((child): child is HTMLElement => child instanceof HTMLElement);
     for (const item of items) item.dataset.offscreen = 'true';
-    const observer = new IntersectionObserver((entries) => {
-      for (const entry of entries) {
-        const target = entry.target as HTMLElement;
-        if (entry.isIntersecting) delete target.dataset.offscreen;
-        else target.dataset.offscreen = 'true';
-      }
-    }, { root: null, rootMargin: '40px 40px', threshold: 0 });
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          const target = entry.target as HTMLElement;
+          if (entry.isIntersecting) delete target.dataset.offscreen;
+          else target.dataset.offscreen = 'true';
+        }
+      },
+      { root: null, rootMargin: '40px 40px', threshold: 0 },
+    );
     for (const item of items) observer.observe(item);
     return () => {
       observer.disconnect();
@@ -58,9 +58,12 @@ export function useScrollPickerNav(
     else if (activeRect.right > elRect.right) scrollEl.scrollLeft += activeRect.right - elRect.right;
   }, [scrollEl, activeValue]);
 
-  const scrollPage = useCallback((direction: 1 | -1) => {
-    scrollEl?.scrollBy({ left: direction * scrollEl.clientWidth, behavior: 'smooth' });
-  }, [scrollEl]);
+  const scrollPage = useCallback(
+    (direction: 1 | -1) => {
+      scrollEl?.scrollBy({ left: direction * scrollEl.clientWidth, behavior: 'smooth' });
+    },
+    [scrollEl],
+  );
 
   return { scrollRef: setScrollEl, activeRef, nav, scrollPage };
 }

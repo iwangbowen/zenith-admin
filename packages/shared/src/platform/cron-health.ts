@@ -46,25 +46,40 @@ export function describeCronDurationMs(ms: number | null): string {
 
 /** P95 显著高于平均：一部分执行特别慢，耗时不稳定 */
 export function isCronSlowTail(avgDurationMs: number | null, p95DurationMs: number | null): boolean {
-  return avgDurationMs != null && p95DurationMs != null && avgDurationMs > 0
-    && p95DurationMs > avgDurationMs * CRON_HEALTH_RULES.slowTailRatio;
+  return (
+    avgDurationMs != null &&
+    p95DurationMs != null &&
+    avgDurationMs > 0 &&
+    p95DurationMs > avgDurationMs * CRON_HEALTH_RULES.slowTailRatio
+  );
 }
 
 /** 平均耗时逼近监控超时（`monitorTimeoutSeconds` 为秒） */
 export function isCronNearTimeout(avgDurationMs: number | null, monitorTimeoutSeconds: number | null): boolean {
-  return avgDurationMs != null && monitorTimeoutSeconds != null && monitorTimeoutSeconds > 0
-    && avgDurationMs >= monitorTimeoutSeconds * 1000 * CRON_HEALTH_RULES.nearTimeoutRatio;
+  return (
+    avgDurationMs != null &&
+    monitorTimeoutSeconds != null &&
+    monitorTimeoutSeconds > 0 &&
+    avgDurationMs >= monitorTimeoutSeconds * 1000 * CRON_HEALTH_RULES.nearTimeoutRatio
+  );
 }
 
 /** 运行中记录已超过监控超时（`monitorTimeoutSeconds` 为秒） */
-export function isCronRunningTimeout(startedAtMs: number, nowMs: number, monitorTimeoutSeconds: number | null): boolean {
-  return monitorTimeoutSeconds != null && monitorTimeoutSeconds > 0
-    && nowMs - startedAtMs > monitorTimeoutSeconds * 1000;
+export function isCronRunningTimeout(
+  startedAtMs: number,
+  nowMs: number,
+  monitorTimeoutSeconds: number | null,
+): boolean {
+  return (
+    monitorTimeoutSeconds != null && monitorTimeoutSeconds > 0 && nowMs - startedAtMs > monitorTimeoutSeconds * 1000
+  );
 }
 
 /** 成功率是否偏低（样本不足时不评估） */
 export function isCronLowSuccessRate(successRatePercent: number | null, total: number): boolean {
-  return successRatePercent != null
-    && total >= CRON_HEALTH_RULES.successRateMinRuns
-    && successRatePercent < CRON_HEALTH_RULES.lowSuccessRatePercent;
+  return (
+    successRatePercent != null &&
+    total >= CRON_HEALTH_RULES.successRateMinRuns &&
+    successRatePercent < CRON_HEALTH_RULES.lowSuccessRatePercent
+  );
 }

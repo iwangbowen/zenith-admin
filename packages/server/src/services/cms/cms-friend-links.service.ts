@@ -9,7 +9,12 @@ import type { CmsFriendLinkRow } from '../../db/schema';
 import { buildWhere, withPagination, keywordCondition } from '../../lib/where-helpers';
 import type { CreateCmsFriendLinkInput, UpdateCmsFriendLinkInput } from '@zenith/shared/cms';
 import { assertSiteAccess, ensureCmsSiteExists } from './cms-sites.service';
-import { canonicalizeCmsResourceFields, deleteCmsResourceRefsForOwner, syncCmsResourceRefs, resolveCmsResourcePayload } from './cms-resource-refs.service';
+import {
+  canonicalizeCmsResourceFields,
+  deleteCmsResourceRefsForOwner,
+  syncCmsResourceRefs,
+  resolveCmsResourcePayload,
+} from './cms-resource-refs.service';
 import { ensureFriendLinkGroupInSite } from './cms-friend-link-groups.service';
 import { buildCmsLinkResolver } from './cms-link.service';
 import { refreshCmsPublicConfiguration } from './cms-public-config-refresh.service';
@@ -35,7 +40,11 @@ export async function listCmsFriendLinks(q: QueryOutputOf<typeof cmsFriendLinkCo
     eq(cmsFriendLinks.siteId, q.siteId),
     keywordCondition(q.keyword, [cmsFriendLinks.name]),
     q.status ? eq(cmsFriendLinks.status, q.status) : undefined,
-    q.groupId !== undefined ? (q.groupId === 0 ? isNull(cmsFriendLinks.groupId) : eq(cmsFriendLinks.groupId, q.groupId)) : undefined,
+    q.groupId !== undefined
+      ? q.groupId === 0
+        ? isNull(cmsFriendLinks.groupId)
+        : eq(cmsFriendLinks.groupId, q.groupId)
+      : undefined,
   );
   return buildListResult({
     page: q.page,
@@ -43,15 +52,20 @@ export async function listCmsFriendLinks(q: QueryOutputOf<typeof cmsFriendLinkCo
     count: () => db.$count(cmsFriendLinks, where),
     rows: async () => {
       const list = await withPagination(
-        db.select({ link: cmsFriendLinks, groupName: cmsFriendLinkGroups.name })
+        db
+          .select({ link: cmsFriendLinks, groupName: cmsFriendLinkGroups.name })
           .from(cmsFriendLinks)
           .leftJoin(cmsFriendLinkGroups, eq(cmsFriendLinks.groupId, cmsFriendLinkGroups.id))
           .where(where)
-          .orderBy(asc(cmsFriendLinks.sort), asc(cmsFriendLinks.id)).$dynamic(),
+          .orderBy(asc(cmsFriendLinks.sort), asc(cmsFriendLinks.id))
+          .$dynamic(),
         q.page,
         q.pageSize,
       );
-      return resolveCmsResourcePayload(list.map((row) => mapCmsFriendLink(row.link, row.groupName)), q.siteId);
+      return resolveCmsResourcePayload(
+        list.map((row) => mapCmsFriendLink(row.link, row.groupName)),
+        q.siteId,
+      );
     },
   });
 }
@@ -62,15 +76,23 @@ export async function listCmsFriendLinks(q: QueryOutputOf<typeof cmsFriendLinkCo
  */
 export async function listEnabledFriendLinkGroups(siteId: number, baseUrl = '') {
   const [links, groups] = await Promise.all([
-    db.select().from(cmsFriendLinks)
+    db
+      .select()
+      .from(cmsFriendLinks)
       .where(and(eq(cmsFriendLinks.siteId, siteId), eq(cmsFriendLinks.status, 'enabled')))
       .orderBy(asc(cmsFriendLinks.sort), asc(cmsFriendLinks.id)),
-    db.select().from(cmsFriendLinkGroups)
+    db
+      .select()
+      .from(cmsFriendLinkGroups)
       .where(and(eq(cmsFriendLinkGroups.siteId, siteId), eq(cmsFriendLinkGroups.status, 'enabled')))
       .orderBy(asc(cmsFriendLinkGroups.sort), asc(cmsFriendLinkGroups.id)),
   ]);
-  const resolver = await buildCmsLinkResolver(siteId, baseUrl, links.map((link) => link.url));
-  const byGroup = new Map<number | null, (typeof links[number])[]>();
+  const resolver = await buildCmsLinkResolver(
+    siteId,
+    baseUrl,
+    links.map((link) => link.url),
+  );
+  const byGroup = new Map<number | null, (typeof links)[number][]>();
   for (const link of links) {
     const resolvedUrl = resolver(link.url)?.url;
     if (!resolvedUrl) continue;
@@ -87,17 +109,27 @@ export async function listEnabledFriendLinkGroups(siteId: number, baseUrl = '') 
     .filter((group) => group.links.length > 0);
   const ungrouped = byGroup.get(null) ?? [];
   if (ungrouped.length > 0) {
-    result.push({ code: '', name: '', links: ungrouped.map((l) => ({ name: l.name, url: l.url, logo: l.logo ?? null })) });
+    result.push({
+      code: '',
+      name: '',
+      links: ungrouped.map((l) => ({ name: l.name, url: l.url, logo: l.logo ?? null })),
+    });
   }
   return result;
 }
 
 /** 前台渲染上下文用：站点全部启用友链（平铺，兼容不分组的主题） */
 export async function listEnabledFriendLinks(siteId: number, baseUrl = '') {
-  const rows = await db.select().from(cmsFriendLinks)
+  const rows = await db
+    .select()
+    .from(cmsFriendLinks)
     .where(and(eq(cmsFriendLinks.siteId, siteId), eq(cmsFriendLinks.status, 'enabled')))
     .orderBy(asc(cmsFriendLinks.sort), asc(cmsFriendLinks.id));
-  const resolver = await buildCmsLinkResolver(siteId, baseUrl, rows.map((row) => row.url));
+  const resolver = await buildCmsLinkResolver(
+    siteId,
+    baseUrl,
+    rows.map((row) => row.url),
+  );
   return rows.flatMap((row) => {
     const url = resolver(row.url)?.url;
     return url ? [mapCmsFriendLink({ ...row, url })] : [];
@@ -108,8 +140,11 @@ export async function listEnabledFriendLinks(siteId: number, baseUrl = '') {
 /** 写操作返回体也要带 groupName，避免前端拿到与列表不一致的结构 */
 async function resolveGroupName(groupId: number | null): Promise<string | null> {
   if (!groupId) return null;
-  const [row] = await db.select({ name: cmsFriendLinkGroups.name }).from(cmsFriendLinkGroups)
-    .where(eq(cmsFriendLinkGroups.id, groupId)).limit(1);
+  const [row] = await db
+    .select({ name: cmsFriendLinkGroups.name })
+    .from(cmsFriendLinkGroups)
+    .where(eq(cmsFriendLinkGroups.id, groupId))
+    .limit(1);
   return row?.name ?? null;
 }
 
@@ -118,7 +153,8 @@ export async function createCmsFriendLink(data: CreateCmsFriendLinkInput) {
   await assertSiteAccess(data.siteId);
   await ensureFriendLinkGroupInSite(data.siteId, data.groupId);
   const row = await db.transaction(async (tx) => {
-    const [created] = await tx.insert(cmsFriendLinks)
+    const [created] = await tx
+      .insert(cmsFriendLinks)
       .values(await canonicalizeCmsResourceFields(tx, data.siteId, data, 'friendLink'))
       .returning();
     await syncCmsResourceRefs(tx, 'friendLink', created.id, created.siteId, created);
@@ -133,11 +169,11 @@ export async function updateCmsFriendLink(id: number, data: UpdateCmsFriendLinkI
   await assertSiteAccess(current.siteId);
   if (data.groupId !== undefined) await ensureFriendLinkGroupInSite(current.siteId, data.groupId);
   const row = await db.transaction(async (tx) => {
-    const [updated] = await tx.update(cmsFriendLinks)
+    const [updated] = await tx
+      .update(cmsFriendLinks)
       .set(await canonicalizeCmsResourceFields(tx, current.siteId, data, 'friendLink'))
-      .where(and(
-        eq(cmsFriendLinks.id, id),
-      )).returning();
+      .where(and(eq(cmsFriendLinks.id, id)))
+      .returning();
     requireRow(updated, '友情链接不存在');
     await syncCmsResourceRefs(tx, 'friendLink', updated.id, updated.siteId, updated);
     return updated;
@@ -150,11 +186,16 @@ export async function deleteCmsFriendLink(id: number) {
   const current = await ensureCmsFriendLinkExists(id);
   await assertSiteAccess(current.siteId);
   await db.transaction(async (tx) => {
-    const [row] = await tx.delete(cmsFriendLinks).where(and(
-      eq(cmsFriendLinks.id, id),
-    )).returning();
+    const [row] = await tx
+      .delete(cmsFriendLinks)
+      .where(and(eq(cmsFriendLinks.id, id)))
+      .returning();
     requireRow(row, '友情链接不存在');
     await deleteCmsResourceRefsForOwner(tx, 'friendLink', [row.id], current.siteId);
   });
-  await refreshCmsPublicConfiguration(current.siteId, '友情链接删除', `friend-link:${current.id}:deleted:${Date.now()}`);
+  await refreshCmsPublicConfiguration(
+    current.siteId,
+    '友情链接删除',
+    `friend-link:${current.id}:deleted:${Date.now()}`,
+  );
 }

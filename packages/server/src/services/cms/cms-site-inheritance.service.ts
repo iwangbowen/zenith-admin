@@ -3,12 +3,7 @@ import { CMS_SECRET_MASK, CMS_SITE_INHERITABLE_FIELDS, CMS_SITE_MAX_DEPTH } from
 import type { CmsSiteEffectiveConfig, CmsSiteInheritableField, CmsSiteInheritanceFlags } from '@zenith/shared/cms';
 import { db } from '../../db';
 import type { DbExecutor } from '../../db/types';
-import {
-  cmsSiteInheritances,
-  cmsSites,
-  type CmsSiteInheritanceRow,
-  type CmsSiteRow,
-} from '../../db/schema';
+import { cmsSiteInheritances, cmsSites, type CmsSiteInheritanceRow, type CmsSiteRow } from '../../db/schema';
 
 export { listCmsSubtreeIds } from './cms-site-tree';
 
@@ -105,28 +100,20 @@ export function resolveCmsSiteSnapshot(
   const chain = buildCmsSiteChain(rows, siteId);
   const flagMap = new Map(inheritanceRows.map((row) => [row.siteId, flagsFromRow(row)]));
   const inheritance = flagMap.get(siteId) ?? { ...DEFAULT_CMS_SITE_INHERITANCE };
-  const sourceSiteIds = Object.fromEntries(CMS_SITE_INHERITABLE_FIELDS.map((field) => [
-    field,
-    sourceSiteForField(chain, flagMap, field).id,
-  ])) as CmsInheritanceSourceIds;
-  const sourceByField = Object.fromEntries(CMS_SITE_INHERITABLE_FIELDS.map((field) => [
-    field,
-    chain.find((row) => row.id === sourceSiteIds[field])!,
-  ])) as Record<CmsSiteInheritableField, CmsSiteRow>;
+  const sourceSiteIds = Object.fromEntries(
+    CMS_SITE_INHERITABLE_FIELDS.map((field) => [field, sourceSiteForField(chain, flagMap, field).id]),
+  ) as CmsInheritanceSourceIds;
+  const sourceByField = Object.fromEntries(
+    CMS_SITE_INHERITABLE_FIELDS.map((field) => [field, chain.find((row) => row.id === sourceSiteIds[field])!]),
+  ) as Record<CmsSiteInheritableField, CmsSiteRow>;
 
   const settings = cloneSettings(chain[0].settings);
   replaceSettingKeys(settings, cloneSettings(sourceByField.reviewMode.settings), [
     'auditMode',
     'auditWorkflowDefinitionId',
   ]);
-  replaceSettingKeys(settings, cloneSettings(sourceByField.webhook.settings), [
-    'webhookUrl',
-    'webhookSecret',
-  ]);
-  replaceSettingKeys(settings, cloneSettings(sourceByField.cdn.settings), [
-    'cdnPurgeUrl',
-    'cdnPurgeToken',
-  ]);
+  replaceSettingKeys(settings, cloneSettings(sourceByField.webhook.settings), ['webhookUrl', 'webhookSecret']);
+  replaceSettingKeys(settings, cloneSettings(sourceByField.cdn.settings), ['cdnPurgeUrl', 'cdnPurgeToken']);
   replaceSettingKeys(settings, cloneSettings(sourceByField.themeConfig.settings), [
     'themeConfig',
     'themePrimary',
@@ -183,10 +170,7 @@ export async function resolveEffectiveCmsSite(
   return resolveCmsSiteSnapshot(state.sites, state.inheritances, siteId);
 }
 
-export async function resolveEffectiveCmsSiteRow(
-  siteId: number,
-  executor: DbExecutor = db,
-): Promise<CmsSiteRow> {
+export async function resolveEffectiveCmsSiteRow(siteId: number, executor: DbExecutor = db): Promise<CmsSiteRow> {
   return (await resolveEffectiveCmsSite(siteId, executor)).site;
 }
 
@@ -201,8 +185,9 @@ export async function listCmsInheritanceAffectedSiteIds(
     .filter((row) => options.enabledOnly === false || row.status === 'enabled')
     .filter((row) => {
       const snapshot = resolveCmsSiteSnapshot(state.sites, state.inheritances, row.id);
-      return snapshot.sourceSiteIds[field] === sourceSiteId
-        && (options.includeSource !== false || row.id !== sourceSiteId);
+      return (
+        snapshot.sourceSiteIds[field] === sourceSiteId && (options.includeSource !== false || row.id !== sourceSiteId)
+      );
     })
     .map((row) => row.id);
   return [...new Set(ids)].sort((a, b) => a - b);
@@ -224,7 +209,7 @@ export async function getCmsSiteEffectiveConfig(
     const source = sourceRows.get(sourceId)!;
     const allowed = visible == null || visible.has(sourceId);
     return {
-      kind: sourceId === siteId ? 'own' as const : 'inherited' as const,
+      kind: sourceId === siteId ? ('own' as const) : ('inherited' as const),
       siteId: allowed ? sourceId : null,
       siteName: allowed ? source.name : null,
     };
@@ -253,16 +238,17 @@ export async function getCmsSiteEffectiveConfig(
       cdnPurgeToken: secretMask(settings.cdnPurgeToken),
       theme: snapshot.site.theme,
       themeSourceSiteId: visible == null || visible.has(themeSourceSiteId) ? themeSourceSiteId : null,
-      themeConfig: settings.themeConfig && typeof settings.themeConfig === 'object'
-        ? structuredClone(settings.themeConfig as Record<string, unknown>)
-        : {},
-      defaultTemplates: settings.defaultTemplates && typeof settings.defaultTemplates === 'object'
-        ? structuredClone(settings.defaultTemplates as Record<string, never>)
-        : {},
+      themeConfig:
+        settings.themeConfig && typeof settings.themeConfig === 'object'
+          ? structuredClone(settings.themeConfig as Record<string, unknown>)
+          : {},
+      defaultTemplates:
+        settings.defaultTemplates && typeof settings.defaultTemplates === 'object'
+          ? structuredClone(settings.defaultTemplates as Record<string, never>)
+          : {},
     },
-    sources: Object.fromEntries(CMS_SITE_INHERITABLE_FIELDS.map((field) => [
-      field,
-      visibleSource(field),
-    ])) as CmsSiteEffectiveConfig['sources'],
+    sources: Object.fromEntries(
+      CMS_SITE_INHERITABLE_FIELDS.map((field) => [field, visibleSource(field)]),
+    ) as CmsSiteEffectiveConfig['sources'],
   };
 }

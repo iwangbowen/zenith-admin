@@ -91,10 +91,50 @@ describe('clusterFailureRows', () => {
   };
   // 按 failedAt 倒序排列（与 getJobFailureClusters 的 orderBy 一致）
   const rows: ClusterInputRow[] = [
-    { ...base, id: 4, jobType: 'webhook_delivery', lastError: 'timeout after 5000ms', instanceId: 1, instanceTitle: '请假单', correlationId: 't-a', failedAt: at('2026-08-21T12:00:00'), createdAt: at('2026-08-21T11:00:00') },
-    { ...base, id: 3, jobType: 'webhook_delivery', lastError: 'timeout after 3000ms', instanceId: 1, instanceTitle: '请假单', correlationId: 't-a', failedAt: at('2026-08-21T10:00:00'), createdAt: at('2026-08-21T09:00:00') },
-    { ...base, id: 2, jobType: 'trigger_dispatch', lastError: 'connection refused', instanceId: 2, instanceTitle: null, correlationId: 't-b', failedAt: at('2026-08-21T09:00:00'), createdAt: at('2026-08-21T08:00:00') },
-    { ...base, id: 1, jobType: 'trigger_dispatch', lastError: null, instanceId: null, instanceTitle: null, correlationId: null, failedAt: at('2026-08-21T08:00:00'), createdAt: at('2026-08-21T07:00:00') },
+    {
+      ...base,
+      id: 4,
+      jobType: 'webhook_delivery',
+      lastError: 'timeout after 5000ms',
+      instanceId: 1,
+      instanceTitle: '请假单',
+      correlationId: 't-a',
+      failedAt: at('2026-08-21T12:00:00'),
+      createdAt: at('2026-08-21T11:00:00'),
+    },
+    {
+      ...base,
+      id: 3,
+      jobType: 'webhook_delivery',
+      lastError: 'timeout after 3000ms',
+      instanceId: 1,
+      instanceTitle: '请假单',
+      correlationId: 't-a',
+      failedAt: at('2026-08-21T10:00:00'),
+      createdAt: at('2026-08-21T09:00:00'),
+    },
+    {
+      ...base,
+      id: 2,
+      jobType: 'trigger_dispatch',
+      lastError: 'connection refused',
+      instanceId: 2,
+      instanceTitle: null,
+      correlationId: 't-b',
+      failedAt: at('2026-08-21T09:00:00'),
+      createdAt: at('2026-08-21T08:00:00'),
+    },
+    {
+      ...base,
+      id: 1,
+      jobType: 'trigger_dispatch',
+      lastError: null,
+      instanceId: null,
+      instanceTitle: null,
+      correlationId: null,
+      failedAt: at('2026-08-21T08:00:00'),
+      createdAt: at('2026-08-21T07:00:00'),
+    },
   ];
 
   it('reason 维度：数字归一后合并相似错误并按数量倒序', () => {

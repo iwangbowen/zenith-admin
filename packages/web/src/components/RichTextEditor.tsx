@@ -51,12 +51,7 @@ export default function RichTextEditor({
   }, [editor, readOnly]);
 
   const toolbarConfig: Partial<IToolbarConfig> = {
-    excludeKeys: [
-      'uploadVideo',
-      'group-video',
-      'insertVideo',
-      ...(disableFullscreen ? ['fullScreen'] : []),
-    ],
+    excludeKeys: ['uploadVideo', 'group-video', 'insertVideo', ...(disableFullscreen ? ['fullScreen'] : [])],
   };
 
   const editorConfig: Partial<IEditorConfig> = {
@@ -82,7 +77,10 @@ export default function RichTextEditor({
         fieldName: 'file',
         headers: request.authHeaders(),
         // 通用上传接口返回文件数组（每次只传一张图），专用接口返回单个文件
-        customInsert(res: { code: number; data: Pick<ManagedFile, 'url'> | Pick<ManagedFile, 'url'>[] }, insertFn: (url: string, alt: string, href: string) => void) {
+        customInsert(
+          res: { code: number; data: Pick<ManagedFile, 'url'> | Pick<ManagedFile, 'url'>[] },
+          insertFn: (url: string, alt: string, href: string) => void,
+        ) {
           const file = Array.isArray(res.data) ? res.data[0] : res.data;
           if (res.code === 0 && file) {
             const url = file.url.startsWith('http') ? file.url : `${appConfig.apiBaseUrl}${file.url}`;
@@ -113,15 +111,34 @@ export default function RichTextEditor({
         }}
       />
       {enablePageBreak && !readOnly ? (
-        <div style={{ padding: '4px 8px', borderBottom: '1px solid var(--semi-color-border)', backgroundColor: 'var(--semi-color-fill-0)', display: 'flex', alignItems: 'center', gap: 8 }}>
+        <div
+          style={{
+            padding: '4px 8px',
+            borderBottom: '1px solid var(--semi-color-border)',
+            backgroundColor: 'var(--semi-color-fill-0)',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 8,
+          }}
+        >
           <button
             type="button"
-            style={{ border: '1px solid var(--semi-color-border)', borderRadius: 'var(--semi-border-radius-small)', padding: '2px 10px', background: 'var(--surface-card)', cursor: 'pointer', fontSize: 12, color: 'var(--semi-color-text-1)' }}
+            style={{
+              border: '1px solid var(--semi-color-border)',
+              borderRadius: 'var(--semi-border-radius-small)',
+              padding: '2px 10px',
+              background: 'var(--surface-card)',
+              cursor: 'pointer',
+              fontSize: 12,
+              color: 'var(--semi-color-text-1)',
+            }}
             onClick={() => editor?.dangerouslyInsertHtml('<p>[分页]</p>')}
           >
             插入分页符
           </button>
-          <span style={{ fontSize: 12, color: 'var(--semi-color-text-2)' }}>前台按 [分页] 标记拆分为多页（详情页 _2.html …）</span>
+          <span style={{ fontSize: 12, color: 'var(--semi-color-text-2)' }}>
+            前台按 [分页] 标记拆分为多页（详情页 _2.html …）
+          </span>
         </div>
       ) : null}
       <Editor

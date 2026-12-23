@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { maintenanceClockAction } from './maintenance-lifecycle';
 describe('maintenance clock transitions', () => {
-  const plan = { status: 'scheduled', scheduledStartAt: 100_000, estimatedEndAt: null, autoEndAt: null, reminderSent: false, remindMinutes: 1 };
+  const plan = {
+    status: 'scheduled',
+    scheduledStartAt: 100_000,
+    estimatedEndAt: null,
+    autoEndAt: null,
+    reminderSent: false,
+    remindMinutes: 1,
+  };
   it('reminds once and starts only when due', () => {
     expect(maintenanceClockAction(plan, 30_000)).toBeNull();
     expect(maintenanceClockAction(plan, 50_000)).toBe('remind');

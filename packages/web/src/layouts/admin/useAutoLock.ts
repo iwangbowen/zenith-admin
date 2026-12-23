@@ -15,10 +15,14 @@ export function useAutoLock(
     const idleDebouncer = new Debouncer(() => lock(), { wait: autoLockMinutes * 60_000 });
     // 活动事件高频触发，1s 前沿节流重置计时
     const activityThrottler = new Throttler(() => idleDebouncer.maybeExecute(), {
-      wait: 1000, leading: true, trailing: false,
+      wait: 1000,
+      leading: true,
+      trailing: false,
     });
     const onActivity = () => activityThrottler.maybeExecute();
-    const onVisibility = () => { if (!document.hidden) onActivity(); };
+    const onVisibility = () => {
+      if (!document.hidden) onActivity();
+    };
     const events = ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart'] as const;
     events.forEach((e) => window.addEventListener(e, onActivity, { passive: true, capture: true }));
     document.addEventListener('visibilitychange', onVisibility);

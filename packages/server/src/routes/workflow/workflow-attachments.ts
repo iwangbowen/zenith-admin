@@ -8,7 +8,8 @@ import { readStoredFile } from '../../lib/file-storage';
 import { inlineOrAttachmentDisposition } from '../../lib/content-disposition';
 import { mountCrud } from '../_crud';
 import { lazyService } from '../../lib/lazy-service';
-const { getWorkflowAttachmentDetail, readWorkflowAttachment, readWorkflowAttachmentUpload, uploadWorkflowAttachment } = lazyService(() => import('../../services/workflow/workflow-attachments.service'));
+const { getWorkflowAttachmentDetail, readWorkflowAttachment, readWorkflowAttachmentUpload, uploadWorkflowAttachment } =
+  lazyService(() => import('../../services/workflow/workflow-attachments.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 
@@ -26,12 +27,14 @@ const uploadRoute = defineContractRoute(workflowAttachmentContract.upload, {
 
 async function contentResponse(source: Awaited<ReturnType<typeof readWorkflowAttachment>>) {
   const stored = await readStoredFile(source.file, source.storageConfig);
-  return new Response(stored.stream, { headers: {
-    'Content-Type': stored.contentType,
-    'Content-Disposition': inlineOrAttachmentDisposition(stored.contentType, stored.fileName),
-    'X-Content-Type-Options': 'nosniff',
-    'Cache-Control': 'private, no-store',
-  } });
+  return new Response(stored.stream, {
+    headers: {
+      'Content-Type': stored.contentType,
+      'Content-Disposition': inlineOrAttachmentDisposition(stored.contentType, stored.fileName),
+      'X-Content-Type-Options': 'nosniff',
+      'Cache-Control': 'private, no-store',
+    },
+  });
 }
 
 const contentRoute = defineContractRoute(workflowAttachmentContract.content, {
@@ -41,6 +44,10 @@ const uploadContentRoute = defineContractRoute(workflowAttachmentContract.upload
   handler: async (c) => contentResponse(await readWorkflowAttachmentUpload(c.req.valid('param').fileId)),
 });
 
-mountCrud(router, workflowAttachmentContract, { get: getWorkflowAttachmentDetail }, {}, [uploadRoute, contentRoute, uploadContentRoute]);
+mountCrud(router, workflowAttachmentContract, { get: getWorkflowAttachmentDetail }, {}, [
+  uploadRoute,
+  contentRoute,
+  uploadContentRoute,
+]);
 
 export default router;

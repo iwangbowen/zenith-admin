@@ -17,7 +17,9 @@ const allRoute = defineContractRoute(wikiTagContract.all, {
   handler: async (c) => c.json(okBody(await listAllWikiTags()), 200),
 });
 
-mountCrud(tagsRouter, wikiTagContract,
+mountCrud(
+  tagsRouter,
+  wikiTagContract,
   {
     list: listWikiTags,
     get: getWikiTag,

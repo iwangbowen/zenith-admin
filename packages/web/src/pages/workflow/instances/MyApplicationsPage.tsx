@@ -19,7 +19,15 @@ import { ExternalLink, Megaphone, Plus, Undo2 } from 'lucide-react';
 import { useNavigate } from '@tanstack/react-router';
 import { optionalEnumField, optionalNumberField, usePageSearch } from '@/lib/page-search';
 import { toHistoryState } from '@/lib/router-core';
-import { WORKFLOW_INSTANCE_PRIORITIES, WORKFLOW_INSTANCE_STATUSES, WORKFLOW_INSTANCE_STATUS_OPTIONS, workflowInstanceContract, type WorkflowDefinition, type WorkflowInstance, type WorkflowUrgeResult } from '@zenith/shared/workflow';
+import {
+  WORKFLOW_INSTANCE_PRIORITIES,
+  WORKFLOW_INSTANCE_STATUSES,
+  WORKFLOW_INSTANCE_STATUS_OPTIONS,
+  workflowInstanceContract,
+  type WorkflowDefinition,
+  type WorkflowInstance,
+  type WorkflowUrgeResult,
+} from '@zenith/shared/workflow';
 import { buildWorkflowSummaryItems } from '@zenith/shared/workflow';
 import { enumValueOf } from '@zenith/shared/core';
 import SavedViewsBar from '@/components/workflow/SavedViewsBar';
@@ -117,9 +125,14 @@ function InstanceDetailDrawer({
   const handleUrge = async () => {
     if (!viewId) return;
     try {
-      const result = await urgeMutation.mutateAsync({ params: { id: viewId }, body: { message: urgeMessage || undefined } });
+      const result = await urgeMutation.mutateAsync({
+        params: { id: viewId },
+        body: { message: urgeMessage || undefined },
+      });
       setUrgeResult(result);
-    } catch { /* request 层已提示 */ }
+    } catch {
+      /* request 层已提示 */
+    }
   };
   const closeUrgeModal = () => {
     setUrgeVisible(false);
@@ -155,7 +168,17 @@ function InstanceDetailDrawer({
 
   // 打印入口由 WorkflowInstanceDetailPanel 内置提供，这里只保留页面级动作
   const openInTabAction = data ? (
-    <Button theme="borderless" size="small" icon={<ExternalLink size={13} />} onClick={() => { onClose(); void navigate({ href: `/workflow/instance/${viewId}`, state: toHistoryState({ tabTitle: data.title }) }); }}>在新页签打开</Button>
+    <Button
+      theme="borderless"
+      size="small"
+      icon={<ExternalLink size={13} />}
+      onClick={() => {
+        onClose();
+        void navigate({ href: `/workflow/instance/${viewId}`, state: toHistoryState({ tabTitle: data.title }) });
+      }}
+    >
+      在新页签打开
+    </Button>
   ) : null;
 
   return (
@@ -168,34 +191,38 @@ function InstanceDetailDrawer({
       footer={
         data?.status === 'running' ? (
           <Space style={{ width: '100%', justifyContent: 'flex-end' }}>
-            <Button onClick={() => { setUrgeMessage(''); setUrgeResult(null); setUrgeVisible(true); }}>催办</Button>
-            {ccNodeOptions.length > 0 && (
-              <Button onClick={() => openCcModal()}>添加抄送人</Button>
-            )}
+            <Button
+              onClick={() => {
+                setUrgeMessage('');
+                setUrgeResult(null);
+                setUrgeVisible(true);
+              }}
+            >
+              催办
+            </Button>
+            {ccNodeOptions.length > 0 && <Button onClick={() => openCcModal()}>添加抄送人</Button>}
             {data?.allowWithdraw !== false && (
               <Popconfirm title="确定要撤回吗？" onConfirm={() => void handleWithdraw()}>
                 <Button type="danger">撤回申请</Button>
               </Popconfirm>
             )}
           </Space>
-        ) : ((data?.status === 'rejected' || data?.status === 'withdrawn') && data?.allowResubmit !== false ? (
+        ) : (data?.status === 'rejected' || data?.status === 'withdrawn') && data?.allowResubmit !== false ? (
           <Space style={{ width: '100%', justifyContent: 'flex-end' }}>
-            <Button
-              type="primary"
-              loading={resubmitMutation.isPending}
-              onClick={() => void handleResubmitFromDetail()}
-            >
+            <Button type="primary" loading={resubmitMutation.isPending} onClick={() => void handleResubmitFromDetail()}>
               重新提交
             </Button>
           </Space>
-        ) : null)
+        ) : null
       }
     >
       <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
         {/* 占位符只在首次加载、尚无数据时出现：后台 refetch（如沟通发完消息回源详情）
             若也把面板换掉，面板会卸载重挂，Tabs 的当前页签随之回到「表单」 */}
         {loading && !data ? (
-          <div style={{ textAlign: 'center', padding: 40 }}><Spin /></div>
+          <div style={{ textAlign: 'center', padding: 40 }}>
+            <Spin />
+          </div>
         ) : (
           <WorkflowInstanceDetailPanel
             instance={data}
@@ -224,7 +251,9 @@ function InstanceDetailDrawer({
         confirmLoading={addCcMutation.isPending}
         okText="提交"
       >
-        <Typography.Text type="tertiary" size="small">为运行中的流程实例的抄送节点动态补加抄送人（自动去重，不会重复抄送）。</Typography.Text>
+        <Typography.Text type="tertiary" size="small">
+          为运行中的流程实例的抄送节点动态补加抄送人（自动去重，不会重复抄送）。
+        </Typography.Text>
         <div style={{ marginTop: 12 }}>
           <Typography.Text strong>抄送节点</Typography.Text>
           <Select
@@ -242,7 +271,8 @@ function InstanceDetailDrawer({
             multiple
             filter
             value={ccUserIds}
-            maxTagCount={2} showRestTagsPopover
+            maxTagCount={2}
+            showRestTagsPopover
             onChange={(v) => setCcUserIds(v as number[])}
             optionList={ccUserOptions}
             placeholder="请选择抄送人"
@@ -253,7 +283,10 @@ function InstanceDetailDrawer({
   );
 }
 
-const myApplicationsSearch = { instanceId: optionalNumberField({ integer: true, positive: true }), status: optionalEnumField(WORKFLOW_INSTANCE_STATUSES) };
+const myApplicationsSearch = {
+  instanceId: optionalNumberField({ integer: true, positive: true }),
+  status: optionalEnumField(WORKFLOW_INSTANCE_STATUSES),
+};
 
 export default function MyApplicationsPage() {
   const launchFormRef = useRef<WorkflowLaunchFormHandle>(null);
@@ -262,7 +295,11 @@ export default function MyApplicationsPage() {
   const [applyVisible, setApplyVisible] = useState(false);
   const [selectedDef, setSelectedDef] = useState<WorkflowDefinition | null>(null);
   const [applyCategoryId, setApplyCategoryId] = useState<number | null>(null);
-  const { selectedRowKeys, clear: clearSelection, rowSelection } = useRowSelection<number, WorkflowInstance>({
+  const {
+    selectedRowKeys,
+    clear: clearSelection,
+    rowSelection,
+  } = useRowSelection<number, WorkflowInstance>({
     // 草稿不参与批量操作
     extra: { getCheckboxProps: (record: WorkflowInstance) => ({ disabled: record.status === 'draft' }) },
   });
@@ -334,25 +371,28 @@ export default function MyApplicationsPage() {
     setSelectedDef(null);
     setApplyCategoryId(null);
     setDynamicFormInitValues({});
-    setFormKey(k => k + 1);
+    setFormKey((k) => k + 1);
     await loadDefinitions();
     setApplyVisible(true);
   };
 
   const openEditDraft = async (record: WorkflowInstance) => {
     const defs = await loadDefinitions();
-    const def = defs.find(d => d.id === record.definitionId) ?? null;
+    const def = defs.find((d) => d.id === record.definitionId) ?? null;
     setEditingDraft(record);
     setSelectedDef(def);
     setApplyCategoryId(def?.categoryId ?? null);
     setDynamicFormInitValues((record.formData as Record<string, unknown>) ?? {});
-    setFormKey(k => k + 1);
+    setFormKey((k) => k + 1);
     setApplyVisible(true);
   };
 
   const launchSubmitNonceRef = useRef<string>('');
   const handleSubmitApply = async () => {
-    if (!selectedDef) { Toast.error('请先选择流程'); return; }
+    if (!selectedDef) {
+      Toast.error('请先选择流程');
+      return;
+    }
     const result = await launchFormRef.current?.collectFormData({ requireInitiatorApprovers: true });
     if (!result) return;
     const { values, formData } = result;
@@ -374,11 +414,19 @@ export default function MyApplicationsPage() {
   };
 
   const handleSaveDraft = async () => {
-    if (!selectedDef) { Toast.error('请先选择流程'); return; }
-    const result = await launchFormRef.current?.collectFormData({ requireInitiatorApprovers: false, validateForm: false });
+    if (!selectedDef) {
+      Toast.error('请先选择流程');
+      return;
+    }
+    const result = await launchFormRef.current?.collectFormData({
+      requireInitiatorApprovers: false,
+      validateForm: false,
+    });
     if (!result) return;
     const { values, formData } = result;
-    await saveDraftMutation.mutateAsync({ headers: {}, body: {
+    await saveDraftMutation.mutateAsync({
+      headers: {},
+      body: {
         definitionId: selectedDef.id,
         title: values.title,
         formData,
@@ -393,7 +441,10 @@ export default function MyApplicationsPage() {
 
   const handleUpdateDraft = async () => {
     if (!editingDraft) return;
-    const result = await launchFormRef.current?.collectFormData({ requireInitiatorApprovers: false, validateForm: false });
+    const result = await launchFormRef.current?.collectFormData({
+      requireInitiatorApprovers: false,
+      validateForm: false,
+    });
     if (!result) return;
     const { values, formData } = result;
     await updateDraftMutation.mutateAsync({
@@ -478,16 +529,25 @@ export default function MyApplicationsPage() {
   };
   const handleRowUrge = async () => {
     if (!rowUrgeId) return;
-    const result = await urgeMutation.mutateAsync({ params: { id: rowUrgeId }, body: { message: rowUrgeMessage.trim() || undefined } });
+    const result = await urgeMutation.mutateAsync({
+      params: { id: rowUrgeId },
+      body: { message: rowUrgeMessage.trim() || undefined },
+    });
     setRowUrgeResult(result);
   };
 
-  const selectedRunningIds = selectedRowKeys.filter((id) => (data?.list ?? []).some((item) => item.id === id && item.status === 'running'));
+  const selectedRunningIds = selectedRowKeys.filter((id) =>
+    (data?.list ?? []).some((item) => item.id === id && item.status === 'running'),
+  );
 
-  const selectedWithdrawableIds = selectedRowKeys.filter((id) => (data?.list ?? []).some((item) => item.id === id && item.status === 'running' && item.allowWithdraw !== false));
+  const selectedWithdrawableIds = selectedRowKeys.filter((id) =>
+    (data?.list ?? []).some((item) => item.id === id && item.status === 'running' && item.allowWithdraw !== false),
+  );
 
   // 已提交的申请都可导出审批单（草稿无审批链与流水号）
-  const selectedPrintableIds = selectedRowKeys.filter((id) => (data?.list ?? []).some((item) => item.id === id && item.status !== 'draft'));
+  const selectedPrintableIds = selectedRowKeys.filter((id) =>
+    (data?.list ?? []).some((item) => item.id === id && item.status !== 'draft'),
+  );
 
   const openBatchWithdraw = () => {
     if (selectedWithdrawableIds.length === 0) {
@@ -504,7 +564,9 @@ export default function MyApplicationsPage() {
       Toast.warning('请选择审批中且允许撤回的申请');
       return;
     }
-    const res = await batchWithdrawMutation.mutateAsync({ body: { instanceIds, comment: batchWithdrawComment.trim() || undefined } });
+    const res = await batchWithdrawMutation.mutateAsync({
+      body: { instanceIds, comment: batchWithdrawComment.trim() || undefined },
+    });
     Toast.success(`成功 ${res.succeeded} 条，失败 ${res.failed} 条`);
     setBatchWithdrawVisible(false);
     setBatchWithdrawComment('');
@@ -532,7 +594,9 @@ export default function MyApplicationsPage() {
       Toast.warning('请选择审批中的申请');
       return;
     }
-    const res = await batchUrgeMutation.mutateAsync({ body: { instanceIds, message: batchUrgeMessage.trim() || undefined } });
+    const res = await batchUrgeMutation.mutateAsync({
+      body: { instanceIds, message: batchUrgeMessage.trim() || undefined },
+    });
     const urged = res.results.flatMap((item) => item.urged);
     const skipped = res.results.flatMap((item) => item.skipped);
     const people = new Set(urged.map((item) => item.assigneeId).filter((id): id is number => id != null)).size;
@@ -555,10 +619,16 @@ export default function MyApplicationsPage() {
         // 客户端按定义快照 settings.summaryFields + 表单快照计算摘要（列表 DTO 含完整快照）
         const summaryKeys = record.definitionSnapshot?.flowData?.settings?.summaryFields;
         const snapFields = normalizeWorkflowFormSnapshot(record.formSnapshot)?.fields ?? [];
-        const items = buildWorkflowSummaryItems(snapFields, (record.formData ?? {}) as Record<string, unknown>, summaryKeys);
+        const items = buildWorkflowSummaryItems(
+          snapFields,
+          (record.formData ?? {}) as Record<string, unknown>,
+          summaryKeys,
+        );
         return (
           <div style={{ minWidth: 0 }}>
-            <Typography.Text ellipsis={{ showTooltip: true }} style={{ display: 'block', minWidth: 0 }}>{v}</Typography.Text>
+            <Typography.Text ellipsis={{ showTooltip: true }} style={{ display: 'block', minWidth: 0 }}>
+              {v}
+            </Typography.Text>
             <WorkflowSummaryLine items={items} />
           </div>
         );
@@ -592,9 +662,14 @@ export default function MyApplicationsPage() {
         {
           key: 'edit-draft',
           // 与「重新提交」区分：退回是在原单上改（保留编号与历史），驳回/撤回是另起新草稿
-          label: record.status === 'returned'
-            ? <Tooltip content="已退回的申请：在原单上修改后重新提交，保留业务编号与审批历史"><span>修改重提</span></Tooltip>
-            : '编辑',
+          label:
+            record.status === 'returned' ? (
+              <Tooltip content="已退回的申请：在原单上修改后重新提交，保留业务编号与审批历史">
+                <span>修改重提</span>
+              </Tooltip>
+            ) : (
+              '编辑'
+            ),
           hidden: record.status !== 'draft' && record.status !== 'returned',
           onClick: () => void openEditDraft(record),
         },
@@ -632,7 +707,10 @@ export default function MyApplicationsPage() {
           onClick: () => {
             confirmDanger({
               title: '确定要撤回该申请吗？',
-              content: record.allowResubmit === false ? '撤回后流程终止。如仍需权限，请回到发起工作台重新申请。' : '撤回后流程终止，需要继续处理时可在本页「重新提交」。',
+              content:
+                record.allowResubmit === false
+                  ? '撤回后流程终止。如仍需权限，请回到发起工作台重新申请。'
+                  : '撤回后流程终止，需要继续处理时可在本页「重新提交」。',
               okText: '确认撤回',
               onOk: () => handleWithdraw(record.id),
             });
@@ -641,7 +719,11 @@ export default function MyApplicationsPage() {
         {
           key: 'resubmit',
           // 与「修改重提」区分：驳回/撤回后按原数据另起一份新草稿，原单保留
-          label: <Tooltip content="已驳回或已撤回的申请：基于原数据生成新草稿重新审批，原单保留"><span>重新提交</span></Tooltip>,
+          label: (
+            <Tooltip content="已驳回或已撤回的申请：基于原数据生成新草稿重新审批，原单保留">
+              <span>重新提交</span>
+            </Tooltip>
+          ),
           hidden: (record.status !== 'rejected' && record.status !== 'withdrawn') || record.allowResubmit === false,
           onClick: () => {
             Modal.confirm({
@@ -655,18 +737,35 @@ export default function MyApplicationsPage() {
   ];
 
   const applySheetTitle = editingDraft
-    ? (editingDraft.status === 'returned' ? '修改并重新提交' : '编辑草稿')
+    ? editingDraft.status === 'returned'
+      ? '修改并重新提交'
+      : '编辑草稿'
     : '发起申请';
 
   const applySheetFooter = editingDraft ? (
-    <Space style={{ width: '100%', justifyContent: 'flex-end' }}><Button onClick={closeApply}>取消</Button>
-      <Button loading={savingDraft} disabled={submitting} onClick={() => void handleUpdateDraft()}>保存</Button>
-      <Button type="primary" loading={submitting} disabled={savingDraft} onClick={() => void handleSaveAndSubmitDraft()}>保存并提交</Button>
+    <Space style={{ width: '100%', justifyContent: 'flex-end' }}>
+      <Button onClick={closeApply}>取消</Button>
+      <Button loading={savingDraft} disabled={submitting} onClick={() => void handleUpdateDraft()}>
+        保存
+      </Button>
+      <Button
+        type="primary"
+        loading={submitting}
+        disabled={savingDraft}
+        onClick={() => void handleSaveAndSubmitDraft()}
+      >
+        保存并提交
+      </Button>
     </Space>
   ) : (
-    <Space style={{ width: '100%', justifyContent: 'flex-end' }}><Button onClick={closeApply}>取消</Button>
-      <Button loading={savingDraft} disabled={submitting} onClick={() => void handleSaveDraft()}>保存草稿</Button>
-      <Button type="primary" loading={submitting} disabled={savingDraft} onClick={() => void handleSubmitApply()}>提交</Button>
+    <Space style={{ width: '100%', justifyContent: 'flex-end' }}>
+      <Button onClick={closeApply}>取消</Button>
+      <Button loading={savingDraft} disabled={submitting} onClick={() => void handleSaveDraft()}>
+        保存草稿
+      </Button>
+      <Button type="primary" loading={submitting} disabled={savingDraft} onClick={() => void handleSubmitApply()}>
+        提交
+      </Button>
     </Space>
   );
 
@@ -691,24 +790,51 @@ export default function MyApplicationsPage() {
         page={page}
         filters={['keyword', 'status', 'priority']}
         overrides={{
-          keyword: (p) => <KeywordInput placeholder="搜索申请标题 / 业务编号 / 流程名称" {...p.bindKeyword('keyword')} width={360} />,
+          keyword: (p) => (
+            <KeywordInput placeholder="搜索申请标题 / 业务编号 / 流程名称" {...p.bindKeyword('keyword')} width={360} />
+          ),
           // 派生 FilterSelect 宽 120 装不下 6 字占位「全部实例状态」，此处仅加宽（占位与契约 description 保持一致）
           status: (p) => (
-            <FilterSelect placeholder="全部实例状态" items={WORKFLOW_INSTANCE_STATUS_OPTIONS} {...p.bind('status')} width={140} />
+            <FilterSelect
+              placeholder="全部实例状态"
+              items={WORKFLOW_INSTANCE_STATUS_OPTIONS}
+              {...p.bind('status')}
+              width={140}
+            />
           ),
         }}
-        create={(
-          <Button type="primary" icon={<Plus size={14} />} onClick={() => { void openApply(); }}>
+        create={
+          <Button
+            type="primary"
+            icon={<Plus size={14} />}
+            onClick={() => {
+              void openApply();
+            }}
+          >
             发起申请
           </Button>
-        )}
-        actions={(
+        }
+        actions={
           <>
             {selectedWithdrawableIds.length > 0 ? (
-              <Button type="tertiary" icon={<Undo2 size={14} />} disabled={selectedWithdrawableIds.length === 0} onClick={openBatchWithdraw}>批量撤回</Button>
+              <Button
+                type="tertiary"
+                icon={<Undo2 size={14} />}
+                disabled={selectedWithdrawableIds.length === 0}
+                onClick={openBatchWithdraw}
+              >
+                批量撤回
+              </Button>
             ) : null}
             {selectedRunningIds.length > 0 ? (
-              <Button type="primary" icon={<Megaphone size={14} />} disabled={selectedRunningIds.length === 0} onClick={openBatchUrge}>批量催办</Button>
+              <Button
+                type="primary"
+                icon={<Megaphone size={14} />}
+                disabled={selectedRunningIds.length === 0}
+                onClick={openBatchUrge}
+              >
+                批量催办
+              </Button>
             ) : null}
             {selectedPrintableIds.length > 0 ? (
               <ExportButton
@@ -721,7 +847,7 @@ export default function MyApplicationsPage() {
               />
             ) : null}
           </>
-        )}
+        }
         filterTitle="我的申请筛选"
       />
       <ConfigurableTable<WorkflowInstance>
@@ -735,7 +861,9 @@ export default function MyApplicationsPage() {
         instanceId={selectedId}
         visible={detailVisible}
         onClose={() => setDetailVisible(false)}
-        onResubmitted={(draft) => { void openEditDraft(draft); }}
+        onResubmitted={(draft) => {
+          void openEditDraft(draft);
+        }}
       />
 
       {/* 发起 / 编辑草稿 */}
@@ -761,7 +889,7 @@ export default function MyApplicationsPage() {
             <div style={{ fontSize: 13, color: 'var(--semi-color-text-1)', marginBottom: 4 }}>流程分类</div>
             <FilterSelect
               placeholder="全部分类"
-              items={categories.map(c => ({ value: c.id, label: c.name }))}
+              items={categories.map((c) => ({ value: c.id, label: c.name }))}
               value={applyCategoryId ?? undefined}
               onChange={(v) => {
                 const next = v ?? null;
@@ -769,7 +897,7 @@ export default function MyApplicationsPage() {
                 if (!editingDraft) {
                   setSelectedDef(null);
                   setDynamicFormInitValues({});
-                  setFormKey(k => k + 1);
+                  setFormKey((k) => k + 1);
                 }
               }}
               width="100%"
@@ -787,13 +915,13 @@ export default function MyApplicationsPage() {
               disabled={editingDraft !== null}
               style={{ width: '100%' }}
               optionList={definitions
-                .filter(d => applyCategoryId === null || d.categoryId === applyCategoryId)
-                .map(d => ({ value: d.id, label: d.name }))}
-              onChange={v => {
-                const def = definitions.find(d => d.id === v) ?? null;
+                .filter((d) => applyCategoryId === null || d.categoryId === applyCategoryId)
+                .map((d) => ({ value: d.id, label: d.name }))}
+              onChange={(v) => {
+                const def = definitions.find((d) => d.id === v) ?? null;
                 setSelectedDef(def);
                 setDynamicFormInitValues({});
-                setFormKey(k => k + 1);
+                setFormKey((k) => k + 1);
               }}
             />
           </div>

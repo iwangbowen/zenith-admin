@@ -110,9 +110,10 @@ export async function runPgDumpToGzip(launch: PgDumpLaunch, filePath: string): P
     throw new Error(message);
   };
   if (spawnError) {
-    const hint = spawnError.code === 'ENOENT'
-      ? `未找到 pg_dump 可执行文件「${launch.file}」，请安装 PostgreSQL 客户端工具或通过 PG_DUMP_PATH 指定路径`
-      : `无法启动 pg_dump「${launch.file}」：${spawnError.message}`;
+    const hint =
+      spawnError.code === 'ENOENT'
+        ? `未找到 pg_dump 可执行文件「${launch.file}」，请安装 PostgreSQL 客户端工具或通过 PG_DUMP_PATH 指定路径`
+        : `无法启动 pg_dump「${launch.file}」：${spawnError.message}`;
     return fail(hint);
   }
   if (code !== 0) {

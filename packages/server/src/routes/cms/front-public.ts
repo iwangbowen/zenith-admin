@@ -21,12 +21,18 @@ import { escapeHtml } from '@zenith/shared/core';
 import { safeReturnUrl } from '../../lib/safe-return-url';
 import { lazyService } from '../../lib/lazy-service';
 
-const { getCmsInteractionPublicState, getPublicCmsInteractionByCode, submitCmsInteraction } = lazyService(() => import('../../services/cms/cms-interactions.service'));
+const { getCmsInteractionPublicState, getPublicCmsInteractionByCode, submitCmsInteraction } = lazyService(
+  () => import('../../services/cms/cms-interactions.service'),
+);
 const { resolveSiteByCode } = lazyService(() => import('../../services/cms/cms-sites.service'));
-const { getCmsCommentSite, submitCmsComment, likeCmsComment, throttleFrontSubmit } = lazyService(() => import('../../services/cms/cms-comments.service'));
+const { getCmsCommentSite, submitCmsComment, likeCmsComment, throttleFrontSubmit } = lazyService(
+  () => import('../../services/cms/cms-comments.service'),
+);
 const { getCmsFormByCode, submitCmsForm } = lazyService(() => import('../../services/cms/cms-forms.service'));
 const { collectCmsTelemetry } = lazyService(() => import('../../services/cms/cms-telemetry.service'));
-const { recordCmsAdClick, getCmsAdClickTarget, recordCmsAdImpressions } = lazyService(() => import('../../services/cms/cms-ad-events.service'));
+const { recordCmsAdClick, getCmsAdClickTarget, recordCmsAdImpressions } = lazyService(
+  () => import('../../services/cms/cms-ad-events.service'),
+);
 
 /**
  * CMS 前台公开接口（评论 / 自定义表单 / 互动问卷 / 广告事件 / 浏览计数）。
@@ -42,7 +48,10 @@ function messagePage(title: string, text: string, backUrl: string): string {
 }
 
 /** 站点开启验证码时校验（一次性）；未开启直接放行 */
-async function assertCaptchaIfEnabled(site: { settings: unknown } | null, body: Record<string, unknown>): Promise<string | null> {
+async function assertCaptchaIfEnabled(
+  site: { settings: unknown } | null,
+  body: Record<string, unknown>,
+): Promise<string | null> {
   if (!site || !isCaptchaEnabled(site as Parameters<typeof isCaptchaEnabled>[0])) return null;
   const passed = await verifyCmsCaptcha(
     typeof body.captchaId === 'string' ? body.captchaId : undefined,
@@ -54,11 +63,22 @@ async function assertCaptchaIfEnabled(site: { settings: unknown } | null, body: 
 export function createCmsFrontPublicRoutes() {
   const app = new OpenAPIHono({ defaultHook: validationHook });
   app.use('*', optionalMemberSessionMiddleware);
-  app.openapiRoutes([defineContractRoute(publicCmsTelemetryContract.collect, {
-    handler: async c => c.json(okBody(await collectCmsTelemetry(c.req.valid('json'), {
-      ip: getClientIp(c), userAgent: c.req.header('user-agent') ?? '', origin: c.req.header('origin') ?? null, host: c.req.header('host') ?? new URL(c.req.url).host,
-    })), 200),
-  })]);
+  app.openapiRoutes([
+    defineContractRoute(publicCmsTelemetryContract.collect, {
+      handler: async (c) =>
+        c.json(
+          okBody(
+            await collectCmsTelemetry(c.req.valid('json'), {
+              ip: getClientIp(c),
+              userAgent: c.req.header('user-agent') ?? '',
+              origin: c.req.header('origin') ?? null,
+              host: c.req.header('host') ?? new URL(c.req.url).host,
+            }),
+          ),
+          200,
+        ),
+    }),
+  ]);
 
   // ─── 图形验证码（站点开启 captchaEnabled 时评论/表单提交必须携带）──────────────
   const captchaRoute = defineContractRoute(publicCmsContract.captcha, {
@@ -161,7 +181,9 @@ export function createCmsFrontPublicRoutes() {
       const site = await getCmsCommentSite(parsed.data.contentId);
       const captchaError = await assertCaptchaIfEnabled(site, body as Record<string, unknown>);
       if (captchaError) {
-        return c.newResponse(messagePage('提交失败', captchaError, backUrl), 400, { 'Content-Type': 'text/html; charset=utf-8' });
+        return c.newResponse(messagePage('提交失败', captchaError, backUrl), 400, {
+          'Content-Type': 'text/html; charset=utf-8',
+        });
       }
       await submitCmsComment({
         contentId: parsed.data.contentId,
@@ -175,9 +197,13 @@ export function createCmsFrontPublicRoutes() {
     } catch (err) {
       const msg = err instanceof HTTPException ? err.message : '提交失败，请稍后再试';
       const status = err instanceof HTTPException ? err.status : 500;
-      return c.newResponse(messagePage('提交失败', msg, backUrl), status, { 'Content-Type': 'text/html; charset=utf-8' });
+      return c.newResponse(messagePage('提交失败', msg, backUrl), status, {
+        'Content-Type': 'text/html; charset=utf-8',
+      });
     }
-    return c.newResponse(messagePage('评论已提交', '审核通过后将显示在页面上。', backUrl), 200, { 'Content-Type': 'text/html; charset=utf-8' });
+    return c.newResponse(messagePage('评论已提交', '审核通过后将显示在页面上。', backUrl), 200, {
+      'Content-Type': 'text/html; charset=utf-8',
+    });
   });
 
   // ─── 自定义表单提交 ─────────────────────────────────────────────────────────
@@ -242,27 +268,41 @@ export function createCmsFrontPublicRoutes() {
       const status = error instanceof HTTPException ? error.status : 403;
       if (status === 403 || status === 409) {
         try {
-          const navigation = verifyCmsAdNavigationToken(token, { eventType: 'click', adId, ip, userAgent: c.req.header('user-agent') ?? null });
+          const navigation = verifyCmsAdNavigationToken(token, {
+            eventType: 'click',
+            adId,
+            ip,
+            userAgent: c.req.header('user-agent') ?? null,
+          });
           const target = await getCmsAdClickTarget(adId, {
-            ip, userAgent: c.req.header('user-agent') ?? null, referrer: null,
-            path: navigation.path, memberId: navigation.memberId, expectedSiteId: navigation.siteId,
+            ip,
+            userAgent: c.req.header('user-agent') ?? null,
+            referrer: null,
+            path: navigation.path,
+            memberId: navigation.memberId,
+            expectedSiteId: navigation.siteId,
           });
           if (target) return c.redirect(target, 302);
-        } catch { /* 未通过签名/访客校验的令牌不得触发导航恢复。 */ }
+        } catch {
+          /* 未通过签名/访客校验的令牌不得触发导航恢复。 */
+        }
       }
       return c.text(error instanceof HTTPException ? error.message : '广告事件令牌无效', status);
     }
     const referrer = c.req.header('referer') ?? null;
     let linkUrl: string | null;
     try {
-      linkUrl = adId > 0 ? await recordCmsAdClick(adId, {
-        ip,
-        userAgent: c.req.header('user-agent') ?? null,
-        referrer,
-        path: payload.path,
-        memberId: payload.memberId,
-        expectedSiteId: payload.siteId,
-      }) : null;
+      linkUrl =
+        adId > 0
+          ? await recordCmsAdClick(adId, {
+              ip,
+              userAgent: c.req.header('user-agent') ?? null,
+              referrer,
+              path: payload.path,
+              memberId: payload.memberId,
+              expectedSiteId: payload.siteId,
+            })
+          : null;
     } catch (error) {
       await releaseCmsAdEventToken(payload);
       throw error;
@@ -290,20 +330,24 @@ export function createCmsFrontPublicRoutes() {
     try {
       payloads = await consumeCmsAdEventTokens(tokens, { eventType: 'impression', ip, userAgent });
       const first = payloads[0];
-      if (payloads.some((item) =>
-        item.siteId !== first.siteId
-        || item.path !== first.path
-        || item.memberId !== first.memberId)) {
+      if (
+        payloads.some(
+          (item) => item.siteId !== first.siteId || item.path !== first.path || item.memberId !== first.memberId,
+        )
+      ) {
         throw new HTTPException(403, { message: '广告曝光令牌不属于同一页面' });
       }
-      await recordCmsAdImpressions(payloads.map((item) => item.adId), {
-        ip,
-        userAgent,
-        referrer: c.req.header('referer') ?? null,
-        path: first.path,
-        memberId: first.memberId,
-        expectedSiteId: first.siteId,
-      });
+      await recordCmsAdImpressions(
+        payloads.map((item) => item.adId),
+        {
+          ip,
+          userAgent,
+          referrer: c.req.header('referer') ?? null,
+          path: first.path,
+          memberId: first.memberId,
+          expectedSiteId: first.siteId,
+        },
+      );
     } catch (error) {
       await Promise.all(payloads.map(releaseCmsAdEventToken));
       const status = error instanceof HTTPException ? error.status : 500;

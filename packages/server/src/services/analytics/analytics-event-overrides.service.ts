@@ -59,8 +59,11 @@ export async function listEventOverrides(q: QueryOutputOf<typeof analyticsContra
 
 export async function ensureEventOverrideExists(id: number, tenantId: number) {
   return requireFirstRow(
-    db.select().from(analyticsEventOverrides)
-      .where(and(eq(analyticsEventOverrides.id, id), eq(analyticsEventOverrides.tenantId, tenantId))).limit(1),
+    db
+      .select()
+      .from(analyticsEventOverrides)
+      .where(and(eq(analyticsEventOverrides.id, id), eq(analyticsEventOverrides.tenantId, tenantId)))
+      .limit(1),
     '事件覆盖规则不存在',
   );
 }
@@ -68,7 +71,8 @@ export async function ensureEventOverrideExists(id: number, tenantId: number) {
 export async function createEventOverride(input: CreateAnalyticsEventOverrideInput) {
   const tenantId = requireViewingTenantId();
   try {
-    const [row] = await db.insert(analyticsEventOverrides)
+    const [row] = await db
+      .insert(analyticsEventOverrides)
       .values({ tenantId, eventName: input.eventName, status: input.status, reason: input.reason ?? null })
       .returning();
     invalidateGovernanceCache();
@@ -82,7 +86,8 @@ export async function createEventOverride(input: CreateAnalyticsEventOverrideInp
 export async function updateEventOverride(id: number, input: UpdateAnalyticsEventOverrideInput) {
   const tenantId = requireViewingTenantId();
   await ensureEventOverrideExists(id, tenantId);
-  const [row] = await db.update(analyticsEventOverrides)
+  const [row] = await db
+    .update(analyticsEventOverrides)
     .set({
       ...(input.status !== undefined ? { status: input.status } : {}),
       ...(input.reason !== undefined ? { reason: input.reason } : {}),
@@ -96,6 +101,8 @@ export async function updateEventOverride(id: number, input: UpdateAnalyticsEven
 export async function deleteEventOverride(id: number) {
   const tenantId = requireViewingTenantId();
   await ensureEventOverrideExists(id, tenantId);
-  await db.delete(analyticsEventOverrides).where(and(eq(analyticsEventOverrides.id, id), eq(analyticsEventOverrides.tenantId, tenantId)));
+  await db
+    .delete(analyticsEventOverrides)
+    .where(and(eq(analyticsEventOverrides.id, id), eq(analyticsEventOverrides.tenantId, tenantId)));
   invalidateGovernanceCache();
 }

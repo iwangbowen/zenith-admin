@@ -87,7 +87,9 @@ function tokenUserId(): string | null {
     const payload = localStorage.getItem(TOKEN_KEY)?.split('.')[1];
     if (!payload) return null;
     const b64 = payload.replace(/-/g, '+').replace(/_/g, '/');
-    const bytes = Uint8Array.from(atob(b64.padEnd(b64.length + (4 - (b64.length % 4)) % 4, '=')), (ch) => ch.charCodeAt(0));
+    const bytes = Uint8Array.from(atob(b64.padEnd(b64.length + ((4 - (b64.length % 4)) % 4), '=')), (ch) =>
+      ch.charCodeAt(0),
+    );
     const userId = (JSON.parse(new TextDecoder().decode(bytes)) as { userId?: unknown }).userId;
     return typeof userId === 'number' || typeof userId === 'string' ? String(userId) : null;
   } catch {
@@ -99,12 +101,18 @@ function ackStorageKey(): string {
   return WS_ACK_KEY_PREFIX + (tokenUserId() ?? 'anonymous');
 }
 function readLastAckedId(): number {
-  try { return Number(localStorage.getItem(ackStorageKey())) || 0; } catch { return 0; }
+  try {
+    return Number(localStorage.getItem(ackStorageKey())) || 0;
+  } catch {
+    return 0;
+  }
 }
 function rememberAckedId(id: number): void {
   try {
     if (id > readLastAckedId()) localStorage.setItem(ackStorageKey(), String(id));
-  } catch { /* 存储不可用时游标退化为每次全量补投，服务端删行后自然收敛 */ }
+  } catch {
+    /* 存储不可用时游标退化为每次全量补投，服务端删行后自然收敛 */
+  }
 }
 
 function notifyListeners(message: WsMessage) {
@@ -142,7 +150,11 @@ function connectSharedSocket() {
     helloCursor = replayCursor;
     replayedFrames = 0;
     replayStalled = false;
-    try { ws.send(JSON.stringify({ type: 'hello', lastAckedId: helloCursor })); } catch { /* 发送失败由下一次重连补投 */ }
+    try {
+      ws.send(JSON.stringify({ type: 'hello', lastAckedId: helloCursor }));
+    } catch {
+      /* 发送失败由下一次重连补投 */
+    }
   };
   /** 统计补投帧并在一页收满时续拉；页面内有失败但游标有前进时也从失败处继续，全失败则停下等重连 */
   const finishReplayFrame = (frame: { id: number; replay?: boolean }, delivered: boolean) => {
@@ -166,7 +178,9 @@ function connectSharedSocket() {
       if (sharedSocket?.readyState !== WebSocket.OPEN) return;
       try {
         sharedSocket.send(JSON.stringify({ type: 'ping' }));
-      } catch { return; }
+      } catch {
+        return;
+      }
       // 如果 5s 内未收到 pong，认为连接已死，主动断开触发重连
       pongTimeoutTimer = setTimeout(() => {
         if (sharedSocket === ws) {
@@ -174,7 +188,11 @@ function connectSharedSocket() {
           notifyStatus(false);
         }
         clearHeartbeat();
-        try { ws.close(); } catch { /* ignore */ }
+        try {
+          ws.close();
+        } catch {
+          /* ignore */
+        }
         scheduleReconnect();
       }, PONG_TIMEOUT);
     }, HEARTBEAT_INTERVAL);
@@ -200,12 +218,20 @@ function connectSharedSocket() {
           // 失败帧不会因为之后更高的 ack 推进游标而被永久跳过（at-least-once）。
           cursorFrozen = true;
           if (frame.replay === true) replayStalled = true;
-          try { localStorage.setItem(ackStorageKey(), String(helloCursor)); } catch { /* 存储不可用时退化为全量补投 */ }
+          try {
+            localStorage.setItem(ackStorageKey(), String(helloCursor));
+          } catch {
+            /* 存储不可用时退化为全量补投 */
+          }
           finishReplayFrame(frame, false);
           return;
         }
         if (!cursorFrozen) rememberAckedId(frame.id);
-        try { ws.send(JSON.stringify({ type: '__ack', id: frame.id })); } catch { /* ack 失败靠重连补投兜底 */ }
+        try {
+          ws.send(JSON.stringify({ type: '__ack', id: frame.id }));
+        } catch {
+          /* ack 失败靠重连补投兜底 */
+        }
         finishReplayFrame(frame, true);
         return;
       }
@@ -258,7 +284,9 @@ export function sendWsMessage(msg: WsMessage) {
  */
 export function subscribeWsStatus(listener: StatusListener): () => void {
   statusListeners.add(listener);
-  return () => { statusListeners.delete(listener); };
+  return () => {
+    statusListeners.delete(listener);
+  };
 }
 
 /**

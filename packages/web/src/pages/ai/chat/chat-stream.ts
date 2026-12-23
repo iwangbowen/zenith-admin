@@ -23,7 +23,11 @@ interface ChatStreamCallbacks {
 }
 
 /** Coalesce text work, while preserving structural SSE events and the saved message identity. */
-export async function consumeChatStream(response: Response, ctx: ChatStreamContext, callbacks: ChatStreamCallbacks): Promise<void> {
+export async function consumeChatStream(
+  response: Response,
+  ctx: ChatStreamContext,
+  callbacks: ChatStreamCallbacks,
+): Promise<void> {
   let assistantId = ctx.assistantMsgId;
   let content = '';
   let reasoning = '';
@@ -48,22 +52,46 @@ export async function consumeChatStream(response: Response, ctx: ChatStreamConte
   const refresh = () => {
     if (!dirty || !ctx.isCurrent()) return;
     dirty = false;
-    patchAssistant({ content: buildAssistantContent(healStreamingMarkdown(content), healStreamingMarkdown(reasoning), finished || content.length > 0, tools, references) });
+    patchAssistant({
+      content: buildAssistantContent(
+        healStreamingMarkdown(content),
+        healStreamingMarkdown(reasoning),
+        finished || content.length > 0,
+        tools,
+        references,
+      ),
+    });
   };
   const render = new Throttler(refresh, { wait: 40, leading: true, trailing: true });
-  const schedule = () => { dirty = true; render.maybeExecute(); };
-  const flush = () => { render.flush(); refresh(); };
+  const schedule = () => {
+    dirty = true;
+    render.maybeExecute();
+  };
+  const flush = () => {
+    render.flush();
+    refresh();
+  };
 
   try {
     await readSseStream(response, (events) => {
       for (const { event, data } of events) {
         if (!data || !ctx.isCurrent()) continue;
         let parsed: Record<string, unknown>;
-        try { parsed = JSON.parse(data) as Record<string, unknown>; } catch { continue; }
+        try {
+          parsed = JSON.parse(data) as Record<string, unknown>;
+        } catch {
+          continue;
+        }
         if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) continue;
         if (event === 'gen' && typeof parsed.genId === 'string') callbacks.onGeneration(parsed.genId);
         else if (event === 'user' && !ctx.skipUserEvent && typeof parsed.content === 'string') {
-          const message: ChatMessage = { id: nextMsgId(), role: 'user', content: parsed.content, createdAt: Date.now() - 1, status: 'completed' };
+          const message: ChatMessage = {
+            id: nextMsgId(),
+            role: 'user',
+            content: parsed.content,
+            createdAt: Date.now() - 1,
+            status: 'completed',
+          };
           const targetId = assistantId;
           callbacks.setMessages((previous) => {
             const index = previous.findIndex((item) => item.id === targetId);
@@ -74,7 +102,11 @@ export async function consumeChatStream(response: Response, ctx: ChatStreamConte
           else reasoning += parsed.content;
           schedule();
         } else if (!finished && event === 'tool_call') {
-          tools.push({ name: String(parsed.name ?? ''), arguments: String(parsed.arguments ?? ''), result: String(parsed.result ?? '') });
+          tools.push({
+            name: String(parsed.name ?? ''),
+            arguments: String(parsed.arguments ?? ''),
+            result: String(parsed.result ?? ''),
+          });
           schedule();
         } else if (!finished && event === 'references' && Array.isArray(parsed.references)) {
           references = parsed.references as KbRefDisplay[];
@@ -90,7 +122,11 @@ export async function consumeChatStream(response: Response, ctx: ChatStreamConte
             assistantId = nextId;
           }
           if (typeof userId === 'number' && ctx.localUserMsgId) {
-            callbacks.setMessages((previous) => previous.map((message) => message.id === ctx.localUserMsgId ? { ...message, id: `api-${userId}` } : message));
+            callbacks.setMessages((previous) =>
+              previous.map((message) =>
+                message.id === ctx.localUserMsgId ? { ...message, id: `api-${userId}` } : message,
+              ),
+            );
           }
           if (typeof id === 'number') callbacks.onSaved(id);
         } else if (event === 'title' && typeof parsed.title === 'string') callbacks.onTitle(parsed.title);

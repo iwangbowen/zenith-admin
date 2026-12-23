@@ -31,7 +31,9 @@ export const tenantsHandlers = [
     return ok({ ...page, list: page.list.map((t) => ({ ...withPackageName(t), userCount: mockUserCount(t) })) });
   }),
 
-  mock(tenantContract.all, ({ ok }) => ok(mockTenants.map(({ id, name, code, status }) => ({ id, name, code, status })))),
+  mock(tenantContract.all, ({ ok }) =>
+    ok(mockTenants.map(({ id, name, code, status }) => ({ id, name, code, status }))),
+  ),
 
   mock(tenantContract.stats, ({ params, ok }) => {
     const t = requireItem(mockTenants, params.id, '租户不存在');
@@ -41,11 +43,20 @@ export const tenantsHandlers = [
       ? Math.ceil((new Date(expireAt.replace(' ', 'T')).getTime() - Date.now()) / 86_400_000)
       : null;
     return ok({
-      id: t.id, name: t.name, code: t.code, status: t.status,
-      userCount: mockUserCount(t), maxUsers: t.maxUsers ?? null,
-      departmentCount: 4, roleCount: 3, positionCount: 5,
-      packageId: t.packageId ?? null, packageName: pkg?.name ?? null, packageFeatureCount: pkg?.features?.length ?? 0,
-      expireAt, daysToExpire,
+      id: t.id,
+      name: t.name,
+      code: t.code,
+      status: t.status,
+      userCount: mockUserCount(t),
+      maxUsers: t.maxUsers ?? null,
+      departmentCount: 4,
+      roleCount: 3,
+      positionCount: 5,
+      packageId: t.packageId ?? null,
+      packageName: pkg?.name ?? null,
+      packageFeatureCount: pkg?.features?.length ?? 0,
+      expireAt,
+      daysToExpire,
     });
   }),
 

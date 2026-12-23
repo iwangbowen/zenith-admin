@@ -29,7 +29,8 @@ type ExportQuery = Omit<QueryOutputOf<typeof openApiStatsContract.logs>, 'page' 
 
 async function* streamOpenApiCallLogs(query: ExportQuery) {
   const baseWhere = buildOpenApiCallLogWhere(query);
-  const [maxRow] = await db.select({ id: openApiCallLogs.id })
+  const [maxRow] = await db
+    .select({ id: openApiCallLogs.id })
     .from(openApiCallLogs)
     .where(baseWhere)
     .orderBy(desc(openApiCallLogs.id))
@@ -38,12 +39,16 @@ async function* streamOpenApiCallLogs(query: ExportQuery) {
 
   let cursor: number | null = null;
   while (true) {
-    const rows = await db.select().from(openApiCallLogs)
-      .where(buildWhere(
-        lte(openApiCallLogs.id, maxRow.id),
-        baseWhere,
-        cursor === null ? undefined : lt(openApiCallLogs.id, cursor),
-      ))
+    const rows = await db
+      .select()
+      .from(openApiCallLogs)
+      .where(
+        buildWhere(
+          lte(openApiCallLogs.id, maxRow.id),
+          baseWhere,
+          cursor === null ? undefined : lt(openApiCallLogs.id, cursor),
+        ),
+      )
       .orderBy(desc(openApiCallLogs.id))
       .limit(1000);
     if (rows.length === 0) return;

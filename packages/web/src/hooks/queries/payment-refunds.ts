@@ -14,7 +14,8 @@ export const paymentRefundKeys = {
   detail: (id: number | undefined) => contractKey(paymentRefundContract.refundDetail, { params: { id: id ?? 0 } }),
   /** 订单关联退款（订单详情弹窗） */
   byOrders: contractKey(paymentRefundContract.orderRefunds),
-  byOrder: (orderId: number | undefined) => contractKey(paymentRefundContract.orderRefunds, { params: { id: orderId ?? 0 } }),
+  byOrder: (orderId: number | undefined) =>
+    contractKey(paymentRefundContract.orderRefunds, { params: { id: orderId ?? 0 } }),
 };
 
 /** 退款状态变化影响退款列表、详情与订单关联退款三处 */
@@ -30,7 +31,11 @@ export function usePaymentRefundList(params: PaymentRefundListParams) {
 }
 
 export function usePaymentRefundDetail(id: number | undefined, enabled = true) {
-  return useApiQuery(paymentRefundContract.refundDetail, { params: { id: id ?? 0 } }, { enabled: enabled && id !== undefined });
+  return useApiQuery(
+    paymentRefundContract.refundDetail,
+    { params: { id: id ?? 0 } },
+    { enabled: enabled && id !== undefined },
+  );
 }
 
 export function useQueryPaymentRefund() {

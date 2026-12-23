@@ -1,7 +1,10 @@
 import type { ChangeInfo } from '@douyinfe/semi-ui/lib/es/table/interface';
 import type { ReportDatasetQueryOptions } from '@zenith/shared/report';
 
-export function reportTableColumnSortOrder(query: ReportDatasetQueryOptions | undefined, field: string): 'ascend' | 'descend' | false {
+export function reportTableColumnSortOrder(
+  query: ReportDatasetQueryOptions | undefined,
+  field: string,
+): 'ascend' | 'descend' | false {
   if (query?.sortField !== field) return false;
   return query.sortOrder === 'asc' ? 'ascend' : query.sortOrder === 'desc' ? 'descend' : false;
 }

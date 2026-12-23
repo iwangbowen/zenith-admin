@@ -48,20 +48,27 @@ export function mountFollow(el: HTMLElement): void {
   for (const [key, value] of Object.entries(body)) {
     if (value != null) query.set(key, String(value));
   }
-  apiJson<SubscriptionRow | null>(`/api/member/cms/subscriptions/status?${query.toString()}`, { headers: apiHeaders(token, false) })
-    .then((result) => { if (isOk(result)) paint(button, result.data); })
+  apiJson<SubscriptionRow | null>(`/api/member/cms/subscriptions/status?${query.toString()}`, {
+    headers: apiHeaders(token, false),
+  })
+    .then((result) => {
+      if (isOk(result)) paint(button, result.data);
+    })
     .catch(() => {});
 
   button.addEventListener('click', () => {
     button.disabled = true;
     const id = Number(button.dataset.subscriptionId) || 0;
     const request = id
-      ? apiJson<SubscriptionRow>(`/api/member/cms/subscriptions/${id}`, { method: 'DELETE', headers: apiHeaders(token, false) })
+      ? apiJson<SubscriptionRow>(`/api/member/cms/subscriptions/${id}`, {
+          method: 'DELETE',
+          headers: apiHeaders(token, false),
+        })
       : apiJson<SubscriptionRow>('/api/member/cms/subscriptions', {
-        method: 'POST',
-        headers: { ...apiHeaders(token, true), 'X-Idempotency-Key': `follow-${Date.now()}` },
-        body: JSON.stringify({ ...body, attribution: getCmsAttributionContext(button.ownerDocument) }),
-      });
+          method: 'POST',
+          headers: { ...apiHeaders(token, true), 'X-Idempotency-Key': `follow-${Date.now()}` },
+          body: JSON.stringify({ ...body, attribution: getCmsAttributionContext(button.ownerDocument) }),
+        });
     request
       .then((result) => {
         if (!isOk(result)) {
@@ -71,6 +78,8 @@ export function mountFollow(el: HTMLElement): void {
         paint(button, id ? null : result.data);
       })
       .catch(() => alert('操作失败，请稍后重试'))
-      .finally(() => { button.disabled = false; });
+      .finally(() => {
+        button.disabled = false;
+      });
   });
 }

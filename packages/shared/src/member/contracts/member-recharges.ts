@@ -8,25 +8,27 @@ import { MEMBER_RECHARGE_STATUSES } from '../constants';
 // ─── 实体 ────────────────────────────────────────────────────────────────────
 
 /** 会员充值记录：支付订单（bizType = member_recharge）的会员视图 */
-export const memberRechargeSchema = z.object({
-  id: z.int(),
-  orderNo: z.string(),
-  outTradeNo: z.string(),
-  channelTradeNo: z.string().nullable(),
-  memberId: z.int().nullable(),
-  memberNickname: z.string().nullable(),
-  memberPhone: sensitive(z.string().nullable(), 'phone', '会员手机号'),
-  subject: z.string(),
-  amount: z.int().meta({ description: '充值金额（分）' }),
-  channel: z.enum(PAYMENT_CHANNELS),
-  payMethod: z.string(),
-  status: z.enum(PAYMENT_ORDER_STATUSES),
-  paidAmount: z.int().nullable(),
-  paidAt: z.string().nullable(),
-  expiredAt: z.string().nullable(),
-  errorMessage: z.string().nullable(),
-  createdAt: z.string(),
-}).meta({ id: 'MemberRecharge' });
+export const memberRechargeSchema = z
+  .object({
+    id: z.int(),
+    orderNo: z.string(),
+    outTradeNo: z.string(),
+    channelTradeNo: z.string().nullable(),
+    memberId: z.int().nullable(),
+    memberNickname: z.string().nullable(),
+    memberPhone: sensitive(z.string().nullable(), 'phone', '会员手机号'),
+    subject: z.string(),
+    amount: z.int().meta({ description: '充值金额（分）' }),
+    channel: z.enum(PAYMENT_CHANNELS),
+    payMethod: z.string(),
+    status: z.enum(PAYMENT_ORDER_STATUSES),
+    paidAmount: z.int().nullable(),
+    paidAt: z.string().nullable(),
+    expiredAt: z.string().nullable(),
+    errorMessage: z.string().nullable(),
+    createdAt: z.string(),
+  })
+  .meta({ id: 'MemberRecharge' });
 
 export type MemberRecharge = z.infer<typeof memberRechargeSchema>;
 
@@ -44,6 +46,15 @@ export const memberRechargeListQuery = paginationQuery.extend({
   dateEnd: dateRangeBound('结束日期', 'end'),
 });
 
-export const memberRechargeContract = defineContract('/api/member-recharges', {
-  list: op.get('/', { access: { permission: 'member:recharge:list' }, query: memberRechargeListQuery, response: paginated(memberRechargeSchema), summary: '会员充值记录' }),
-}, { tags: ['会员充值'] });
+export const memberRechargeContract = defineContract(
+  '/api/member-recharges',
+  {
+    list: op.get('/', {
+      access: { permission: 'member:recharge:list' },
+      query: memberRechargeListQuery,
+      response: paginated(memberRechargeSchema),
+      summary: '会员充值记录',
+    }),
+  },
+  { tags: ['会员充值'] },
+);

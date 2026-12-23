@@ -40,7 +40,12 @@ export function ChannelContentFields({ type, value, onChange, showTextTitle }: R
     return (
       <>
         <Form.Slot label={{ text: '标题', required: true }}>
-          <Input value={value.title} onChange={(v) => onChange({ title: v })} placeholder="请填写图文标题" maxLength={200} />
+          <Input
+            value={value.title}
+            onChange={(v) => onChange({ title: v })}
+            placeholder="请填写图文标题"
+            maxLength={200}
+          />
         </Form.Slot>
         <Form.Slot label="封面图">
           <ImageUploadField
@@ -51,10 +56,21 @@ export function ChannelContentFields({ type, value, onChange, showTextTitle }: R
           />
         </Form.Slot>
         <Form.Slot label="摘要">
-          <TextArea value={value.summary} onChange={(v) => onChange({ summary: v })} placeholder="可选，卡片与列表摘要" autosize={{ minRows: 2, maxRows: 3 }} maxLength={500} />
+          <TextArea
+            value={value.summary}
+            onChange={(v) => onChange({ summary: v })}
+            placeholder="可选，卡片与列表摘要"
+            autosize={{ minRows: 2, maxRows: 3 }}
+            maxLength={500}
+          />
         </Form.Slot>
         <Form.Slot label="跳转链接">
-          <Input value={value.linkUrl} onChange={(v) => onChange({ linkUrl: v })} placeholder="可选，卡片「查看详情」跳转的 URL" maxLength={1000} />
+          <Input
+            value={value.linkUrl}
+            onChange={(v) => onChange({ linkUrl: v })}
+            placeholder="可选，卡片「查看详情」跳转的 URL"
+            maxLength={1000}
+          />
         </Form.Slot>
       </>
     );
@@ -67,7 +83,12 @@ export function ChannelContentFields({ type, value, onChange, showTextTitle }: R
         </Form.Slot>
       )}
       <Form.Slot label={{ text: '内容', required: true }}>
-        <TextArea value={value.content} onChange={(v) => onChange({ content: v })} placeholder="请输入文本内容" autosize={{ minRows: 6, maxRows: 16 }} />
+        <TextArea
+          value={value.content}
+          onChange={(v) => onChange({ content: v })}
+          placeholder="请输入文本内容"
+          autosize={{ minRows: 6, maxRows: 16 }}
+        />
       </Form.Slot>
     </>
   );
@@ -107,19 +128,45 @@ export function ChannelNewsPreviewModal({ visible, onCancel, value }: Readonly<C
   return (
     <AppModal title="图文预览" visible={visible} onCancel={onCancel} footer={null} width={720}>
       <div style={{ maxHeight: '68vh', overflowY: 'auto' }}>
-        {value.cover && <img src={value.cover} alt="封面预览" style={{ width: '100%', maxHeight: 240, objectFit: 'cover', display: 'block', borderRadius: 'var(--semi-border-radius-medium)', marginBottom: 12 }} />}
-        <Typography.Title heading={5} style={{ margin: 0 }}>{title || '图文标题'}</Typography.Title>
-        {summary && (
-          <Typography.Text type="tertiary" style={{ display: 'block', marginTop: 8 }}>{summary}</Typography.Text>
+        {value.cover && (
+          <img
+            src={value.cover}
+            alt="封面预览"
+            style={{
+              width: '100%',
+              maxHeight: 240,
+              objectFit: 'cover',
+              display: 'block',
+              borderRadius: 'var(--semi-border-radius-medium)',
+              marginBottom: 12,
+            }}
+          />
         )}
-        {bodyHtml
-          ? (
-            <div
-              style={{ marginTop: 14, paddingTop: 14, borderTop: '1px solid var(--semi-color-border)', fontSize: 14, lineHeight: 1.8, wordBreak: 'break-word' }}
-              dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(bodyHtml) }}
-            />
-          )
-          : <Typography.Text type="tertiary" style={{ display: 'block', marginTop: 14 }}>（正文为空）</Typography.Text>}
+        <Typography.Title heading={5} style={{ margin: 0 }}>
+          {title || '图文标题'}
+        </Typography.Title>
+        {summary && (
+          <Typography.Text type="tertiary" style={{ display: 'block', marginTop: 8 }}>
+            {summary}
+          </Typography.Text>
+        )}
+        {bodyHtml ? (
+          <div
+            style={{
+              marginTop: 14,
+              paddingTop: 14,
+              borderTop: '1px solid var(--semi-color-border)',
+              fontSize: 14,
+              lineHeight: 1.8,
+              wordBreak: 'break-word',
+            }}
+            dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(bodyHtml) }}
+          />
+        ) : (
+          <Typography.Text type="tertiary" style={{ display: 'block', marginTop: 14 }}>
+            （正文为空）
+          </Typography.Text>
+        )}
       </div>
     </AppModal>
   );

@@ -6,7 +6,11 @@ import { AI_REASONING_LEVELS } from '@zenith/shared/ai';
 
 export type AIChatDialogueInstance = InstanceType<typeof AIChatDialogue>;
 
-export interface ModelOption { value: string; label: string; source: 'system' | 'user' }
+export interface ModelOption {
+  value: string;
+  label: string;
+  source: 'system' | 'user';
+}
 
 export const DEFAULT_MODEL_OPTIONS: ModelOption[] = [];
 

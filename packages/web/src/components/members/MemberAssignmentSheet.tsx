@@ -49,16 +49,18 @@ export function MemberAssignmentSheet<TUser extends UserTransferUser>({
 
   return (
     <SideSheet
-      title={(
+      title={
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
           <Users size={16} />
           <span>{title}</span>
         </span>
-      )}
+      }
       visible={visible}
       onCancel={onCancel}
       width={width}
-      footer={<ModalFooter onCancel={onCancel} onOk={handleSave} okText="保存" loading={saveLoading} disabled={!canSave} />}
+      footer={
+        <ModalFooter onCancel={onCancel} onOk={handleSave} okText="保存" loading={saveLoading} disabled={!canSave} />
+      }
     >
       {loading ? (
         <div style={{ display: 'flex', justifyContent: 'center', padding: 40 }}>
@@ -67,12 +69,7 @@ export function MemberAssignmentSheet<TUser extends UserTransferUser>({
       ) : users.length === 0 ? (
         <Empty title={emptyTitle} description={emptyDescription} />
       ) : (
-        <UserTransferSelect
-          dataSource={users}
-          value={value}
-          onChange={onChange}
-          departments={departments}
-        />
+        <UserTransferSelect dataSource={users} value={value} onChange={onChange} departments={departments} />
       )}
     </SideSheet>
   );

@@ -4,9 +4,6 @@ import { localTrunc } from '../../lib/datetime-sql';
 
 export type ReportTimeBucket = 'hour' | 'day';
 
-export function reportTimeBucketExpression(
-  bucket: ReportTimeBucket,
-  column: AnyPgColumn,
-): SQL<Date> {
+export function reportTimeBucketExpression(bucket: ReportTimeBucket, column: AnyPgColumn): SQL<Date> {
   return localTrunc(bucket, column);
 }

@@ -29,16 +29,32 @@ describe('settings version contracts', () => {
   it('恢复必须携带并发指纹和非空说明', () => {
     expect(settingsRestoreBodySchema.safeParse({ baseToken: 'fingerprint', note: '   ' }).success).toBe(false);
     expect(settingsRestoreBodySchema.safeParse({ note: '恢复' }).success).toBe(false);
-    expect(settingsRestoreBodySchema.parse({ baseToken: 'fingerprint', note: ' 恢复上次配置 ' }))
-      .toEqual({ baseToken: 'fingerprint', note: '恢复上次配置' });
+    expect(settingsRestoreBodySchema.parse({ baseToken: 'fingerprint', note: ' 恢复上次配置 ' })).toEqual({
+      baseToken: 'fingerprint',
+      note: '恢复上次配置',
+    });
   });
 
   it('v0 默认继承状态没有虚构的创建时间', () => {
-    expect(settingsRevisionDetailSchema.safeParse({
-      id: 0, version: 0, action: 'initial', restoredFromVersion: null,
-      note: '', actorId: null, actorName: '系统默认', createdAt: null, changedPaths: [],
-      overrides: {}, inherited: {}, effective: {}, definitionHash: '', definition: {}, inheritedVersion: 0,
-    }).success).toBe(true);
+    expect(
+      settingsRevisionDetailSchema.safeParse({
+        id: 0,
+        version: 0,
+        action: 'initial',
+        restoredFromVersion: null,
+        note: '',
+        actorId: null,
+        actorName: '系统默认',
+        createdAt: null,
+        changedPaths: [],
+        overrides: {},
+        inherited: {},
+        effective: {},
+        definitionHash: '',
+        definition: {},
+        inheritedVersion: 0,
+      }).success,
+    ).toBe(true);
   });
 });
 
@@ -48,13 +64,26 @@ describe('settings version comparison', () => {
     const effective = { password: { minLength: 6 } };
     const inherited = { effective, overrides: {} };
     const overridden = { effective, overrides: { password: { minLength: 6 } } };
-    expect(diffSettingsSnapshots(inherited, overridden, definition)).toEqual([{
-      path: 'password.minLength', title: '密码策略 / 密码最小长度', type: 'integer',
-      before: 6, after: 6, beforeOverridden: false, afterOverridden: true,
-      valueChanged: false, inheritanceChanged: true, added: [], removed: [],
-    }]);
+    expect(diffSettingsSnapshots(inherited, overridden, definition)).toEqual([
+      {
+        path: 'password.minLength',
+        title: '密码策略 / 密码最小长度',
+        type: 'integer',
+        before: 6,
+        after: 6,
+        beforeOverridden: false,
+        afterOverridden: true,
+        valueChanged: false,
+        inheritanceChanged: true,
+        added: [],
+        removed: [],
+      },
+    ]);
     expect(diffSettingsSnapshots(overridden, inherited, definition)[0]).toMatchObject({
-      beforeOverridden: true, afterOverridden: false, valueChanged: false, inheritanceChanged: true,
+      beforeOverridden: true,
+      afterOverridden: false,
+      valueChanged: false,
+      inheritanceChanged: true,
     });
   });
 

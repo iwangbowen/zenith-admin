@@ -27,7 +27,11 @@ export function useSystemSchedulerRuns(params: SystemSchedulerRunListParams, ena
 }
 
 export function useSystemSchedulerRunDetail(id: number | undefined, enabled = true) {
-  return useApiQuery(systemSchedulerContract.runDetail, { params: { id: id ?? 0 } }, { enabled: enabled && id !== undefined });
+  return useApiQuery(
+    systemSchedulerContract.runDetail,
+    { params: { id: id ?? 0 } },
+    { enabled: enabled && id !== undefined },
+  );
 }
 
 export function useSystemSchedulerNodes(params: SystemSchedulerNodeListParams, enabled = true) {

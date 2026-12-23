@@ -9,32 +9,17 @@
  */
 import { resolveFileMimeType } from '@/utils/file-mime';
 
-const HEIC_MIME_TYPES = new Set([
-  'image/heic',
-  'image/heif',
-  'image/heic-sequence',
-  'image/heif-sequence',
-]);
+const HEIC_MIME_TYPES = new Set(['image/heic', 'image/heif', 'image/heic-sequence', 'image/heif-sequence']);
 
-const TIFF_MIME_TYPES = new Set([
-  'image/tiff',
-  'image/x-tiff',
-]);
+const TIFF_MIME_TYPES = new Set(['image/tiff', 'image/x-tiff']);
 
 /** 解析用于判定的 MIME：显式 MIME 优先，缺失或通用二进制时回退文件名扩展 */
-function resolveImageMimeType(
-  blob: Blob,
-  mimeType?: string | null,
-  fileName?: string | null,
-): string | null {
+function resolveImageMimeType(blob: Blob, mimeType?: string | null, fileName?: string | null): string | null {
   return resolveFileMimeType(mimeType ?? blob.type, fileName);
 }
 
 /** 是否为浏览器无法原生解码、需要前端转码的图片格式 */
-export function needsImageTranscode(
-  mimeType?: string | null,
-  fileName?: string | null,
-): boolean {
+export function needsImageTranscode(mimeType?: string | null, fileName?: string | null): boolean {
   const mime = resolveFileMimeType(mimeType, fileName)?.toLowerCase();
   return !!mime && (HEIC_MIME_TYPES.has(mime) || TIFF_MIME_TYPES.has(mime));
 }
@@ -77,10 +62,7 @@ async function decodeTiffToPng(blob: Blob): Promise<Blob> {
   imageData.data.set(rgba.subarray(0, width * height * 4));
   context.putImageData(imageData, 0, 0);
   return await new Promise<Blob>((resolve, reject) => {
-    canvas.toBlob(
-      (result) => (result ? resolve(result) : reject(new Error('TIFF 转 PNG 失败'))),
-      'image/png',
-    );
+    canvas.toBlob((result) => (result ? resolve(result) : reject(new Error('TIFF 转 PNG 失败'))), 'image/png');
   });
 }
 

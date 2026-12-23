@@ -66,7 +66,12 @@ describe('mock 分页', () => {
 
   it('paginate 按 query 切片并返回总数', () => {
     const res = paginate(list, new URL('http://x/api?page=3&pageSize=10'));
-    expect(res).toEqual({ list: [{ id: 21 }, { id: 22 }, { id: 23 }, { id: 24 }, { id: 25 }], total: 25, page: 3, pageSize: 10 });
+    expect(res).toEqual({
+      list: [{ id: 21 }, { id: 22 }, { id: 23 }, { id: 24 }, { id: 25 }],
+      total: 25,
+      page: 3,
+      pageSize: 10,
+    });
   });
 
   it('pageResult 与 paginate 对同样的页码等价', () => {
@@ -74,7 +79,12 @@ describe('mock 分页', () => {
   });
 
   it('越界页码返回空列表但保留总数', () => {
-    expect(paginate(list, new URL('http://x/api?page=9&pageSize=10'))).toEqual({ list: [], total: 25, page: 9, pageSize: 10 });
+    expect(paginate(list, new URL('http://x/api?page=9&pageSize=10'))).toEqual({
+      list: [],
+      total: 25,
+      page: 9,
+      pageSize: 10,
+    });
   });
 });
 

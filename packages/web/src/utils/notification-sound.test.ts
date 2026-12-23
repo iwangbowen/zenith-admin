@@ -1,7 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import {
-  playNotificationSound,
-} from './notification-sound';
+import { playNotificationSound } from './notification-sound';
 
 function createFakeAudioContext() {
   const oscillators: Array<{ type: string; start: ReturnType<typeof vi.fn>; stop: ReturnType<typeof vi.fn> }> = [];
@@ -41,7 +39,14 @@ describe('notification sound', () => {
   it('starts and stops sound without leaving active oscillators', () => {
     const { ctx, oscillators } = createFakeAudioContext();
     // 必须是可 new 的构造器：箭头函数 mock 无法被 new，模块内会静默失败
-    vi.stubGlobal('AudioContext', class FakeAudioContext { constructor() { return ctx; } });
+    vi.stubGlobal(
+      'AudioContext',
+      class FakeAudioContext {
+        constructor() {
+          return ctx;
+        }
+      },
+    );
     playNotificationSound('chime');
     expect(ctx.resume).toHaveBeenCalled();
     expect(oscillators.length).toBeGreaterThan(0);
@@ -57,7 +62,14 @@ describe('notification sound', () => {
     const mod = await import('./notification-sound');
     const { ctx, oscillators } = createFakeAudioContext();
     // 必须是可 new 的构造器：箭头函数 mock 无法被 new，模块内会静默失败
-    vi.stubGlobal('AudioContext', class FakeAudioContext { constructor() { return ctx; } });
+    vi.stubGlobal(
+      'AudioContext',
+      class FakeAudioContext {
+        constructor() {
+          return ctx;
+        }
+      },
+    );
     for (const style of mod.NOTIFICATION_SOUND_STYLES) {
       const before = oscillators.length;
       mod.playNotificationSound(style);

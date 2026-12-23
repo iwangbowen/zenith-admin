@@ -19,11 +19,7 @@ describe('alertEventsDrillUrl', () => {
     ['7d', '2026-11-28 12:00:00'],
     ['30d', '2026-11-05 12:00:00'],
   ] as const)('窗口指标带上 %s 的滚动区间', (range, startTime) => {
-    const params = paramsOf(alertEventsDrillUrl(
-      { notifyStatus: 'failed' },
-      range,
-      new Date('2026-12-05T12:00:00'),
-    ));
+    const params = paramsOf(alertEventsDrillUrl({ notifyStatus: 'failed' }, range, new Date('2026-12-05T12:00:00')));
     expect(params.get('notifyStatus')).toBe('failed');
     expect(params.get('startTime')).toBe(startTime);
     expect(params.get('endTime')).toBe('2026-12-05 12:00:00');

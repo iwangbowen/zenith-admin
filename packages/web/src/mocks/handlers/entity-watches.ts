@@ -1,4 +1,13 @@
-import { canonicalEntityRefSchema, entityWatchContract, ENTITY_TIMELINE_EVENT_LABELS, getDomainEventDefinition, isWatchableDomainEvent, isWatchableEntityType, watchedEntityDetailRoute, type CanonicalEntityRef } from '@zenith/shared/platform';
+import {
+  canonicalEntityRefSchema,
+  entityWatchContract,
+  ENTITY_TIMELINE_EVENT_LABELS,
+  getDomainEventDefinition,
+  isWatchableDomainEvent,
+  isWatchableEntityType,
+  watchedEntityDetailRoute,
+  type CanonicalEntityRef,
+} from '@zenith/shared/platform';
 import { permissionList } from '@zenith/shared/core';
 import { mock } from '@/mocks/utils/contract';
 import { currentMockSession, mockUserPermissions, type MockSession } from '@/mocks/utils/auth';
@@ -11,7 +20,8 @@ import { recordMockNotification } from '@/mocks/data/entity-subjects';
 
 const watches = new Map<string, { ref: CanonicalEntityRef; session: MockSession }>();
 const sent = new Set<string>();
-const keyOf = (ref: CanonicalEntityRef, session: MockSession) => JSON.stringify([session.user.id, session.viewingTenantId ?? session.user.tenantId ?? null, ref.type, ref.key]);
+const keyOf = (ref: CanonicalEntityRef, session: MockSession) =>
+  JSON.stringify([session.user.id, session.viewingTenantId ?? session.user.tenantId ?? null, ref.type, ref.key]);
 
 registerMockWatchObserver((event) => {
   if (!isWatchableDomainEvent(event.eventType)) return;
@@ -21,9 +31,17 @@ registerMockWatchObserver((event) => {
   for (const { ref, session } of watches.values()) {
     const dedupe = `${event.id}:${session.user.id}`;
     if (sent.has(dedupe) || session.user.status !== 'enabled') continue;
-    if (!(ref.type === source.data.type && ref.key === source.data.key) && !event.subjectRefs.some((subject) => subject.type === ref.type && subject.key === ref.key)) continue;
+    if (
+      !(ref.type === source.data.type && ref.key === source.data.key) &&
+      !event.subjectRefs.some((subject) => subject.type === ref.type && subject.key === ref.key)
+    )
+      continue;
     const permissions = mockUserPermissions(session.user);
-    if (!permissions.includes('*') && !permissionList(definition.permission).some((permission) => permissions.includes(permission))) continue;
+    if (
+      !permissions.includes('*') &&
+      !permissionList(definition.permission).some((permission) => permissions.includes(permission))
+    )
+      continue;
     const anchor = resolveAnchor(ref, session);
     if (!anchor || !resolveAnchor(source.data, session)) continue;
     const link = watchedEntityDetailRoute(source.data) ?? watchedEntityDetailRoute(ref);
@@ -31,9 +49,24 @@ registerMockWatchObserver((event) => {
     sent.add(dedupe);
     const label = ENTITY_TIMELINE_EVENT_LABELS[event.eventType as keyof typeof ENTITY_TIMELINE_EVENT_LABELS];
     const messageId = getNextInAppMessageId();
-    mockInAppMessages.unshift({ id: messageId, templateId: null, templateName: null, userId: session.user.id,
-      username: session.user.username, title: `${anchor.title} · ${label}`, content: `你关注的对象发生了业务变化：${label}。`,
-      type: 'info', source: 'system', eventKey: 'platform.entity.changed', isRead: false, readAt: null, senderId: null, senderName: null, link, createdAt: mockDateTime() });
+    mockInAppMessages.unshift({
+      id: messageId,
+      templateId: null,
+      templateName: null,
+      userId: session.user.id,
+      username: session.user.username,
+      title: `${anchor.title} · ${label}`,
+      content: `你关注的对象发生了业务变化：${label}。`,
+      type: 'info',
+      source: 'system',
+      eventKey: 'platform.entity.changed',
+      isRead: false,
+      readAt: null,
+      senderId: null,
+      senderName: null,
+      link,
+      createdAt: mockDateTime(),
+    });
     recordMockNotification('platform.entity.changed', [ref, source.data], session.user.id, messageId);
   }
 });

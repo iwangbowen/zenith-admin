@@ -15,14 +15,15 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { transaction, txInsert, evaluateEvents, recordSchemaIssues, touchEventMeta, upsertUserProfilesBatch } = vi.hoisted(() => ({
-  transaction: vi.fn(),
-  txInsert: vi.fn(),
-  evaluateEvents: vi.fn(),
-  recordSchemaIssues: vi.fn(async () => undefined),
-  touchEventMeta: vi.fn(async () => undefined),
-  upsertUserProfilesBatch: vi.fn(async () => undefined),
-}));
+const { transaction, txInsert, evaluateEvents, recordSchemaIssues, touchEventMeta, upsertUserProfilesBatch } =
+  vi.hoisted(() => ({
+    transaction: vi.fn(),
+    txInsert: vi.fn(),
+    evaluateEvents: vi.fn(),
+    recordSchemaIssues: vi.fn(async () => undefined),
+    touchEventMeta: vi.fn(async () => undefined),
+    upsertUserProfilesBatch: vi.fn(async () => undefined),
+  }));
 
 vi.mock('./analytics-settings.service', () => ({ getIngestPolicy: async () => ({ enabled: true }) }));
 vi.mock('../../lib/settings', () => ({ loadSettingsEntry: async () => ({ effective: { enabled: true } }) }));
@@ -39,25 +40,43 @@ import type { DbTransaction } from '../../db/types';
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 it('writes one analytics batch and updates the profile only for newly inserted facts', async () => {
-  const eventIds = ['11000000-1111-1111-1111-111111111111', '22000000-1111-1111-1111-111111111111',
-    '33000000-1111-1111-1111-111111111111'];
-  const values = vi.fn(() => ({ onConflictDoNothing: () => ({ returning: async () =>
-    eventIds.slice(0, 2).map(eventId => ({ eventId })) }) }));
+  const eventIds = [
+    '11000000-1111-1111-1111-111111111111',
+    '22000000-1111-1111-1111-111111111111',
+    '33000000-1111-1111-1111-111111111111',
+  ];
+  const values = vi.fn(() => ({
+    onConflictDoNothing: () => ({ returning: async () => eventIds.slice(0, 2).map((eventId) => ({ eventId })) }),
+  }));
   txInsert.mockReturnValueOnce({ values });
   const tx = { insert: txInsert } as unknown as DbTransaction;
   const now = new Date();
-  await persistServerEventsWithin(eventIds.map((eventId, index) => ({
-    eventId, eventName: 'workflow.instance.approved', userId: 5, displayName: index === 2 ? 'Duplicate' : 'Active',
-    occurredAt: new Date(now.getTime() + index),
-  })), tx);
+  await persistServerEventsWithin(
+    eventIds.map((eventId, index) => ({
+      eventId,
+      eventName: 'workflow.instance.approved',
+      userId: 5,
+      displayName: index === 2 ? 'Duplicate' : 'Active',
+      occurredAt: new Date(now.getTime() + index),
+    })),
+    tx,
+  );
   expect(evaluateEvents).toHaveBeenCalledTimes(1);
   expect(values.mock.calls).toHaveLength(1);
-  expect(upsertUserProfilesBatch).toHaveBeenCalledWith(tx, [expect.objectContaining({
-    distinctId: 'u:5', displayName: 'Active', firstSeenAt: now, lastSeenAt: new Date(now.getTime() + 1),
-  })]);
+  expect(upsertUserProfilesBatch).toHaveBeenCalledWith(tx, [
+    expect.objectContaining({
+      distinctId: 'u:5',
+      displayName: 'Active',
+      firstSeenAt: now,
+      lastSeenAt: new Date(now.getTime() + 1),
+    }),
+  ]);
   expect(touchEventMeta).not.toHaveBeenCalled();
   await flushTransactionEffects(tx);
-  expect(touchEventMeta).toHaveBeenCalledWith(eventIds.slice(0, 2).map(eventId => expect.objectContaining({ eventId })), null);
+  expect(touchEventMeta).toHaveBeenCalledWith(
+    eventIds.slice(0, 2).map((eventId) => expect.objectContaining({ eventId })),
+    null,
+  );
 });
 
 /** 构造一个"冲突命中（已存在同 eventId）"的 tx.insert 链，幂等场景 */
@@ -77,7 +96,8 @@ beforeEach(() => {
   vi.clearAllMocks();
   capturedRow = undefined;
   transaction.mockImplementation(async (callback: (tx: { insert: typeof txInsert }) => Promise<unknown>) =>
-    callback({ insert: txInsert }));
+    callback({ insert: txInsert }),
+  );
   evaluateEvents.mockImplementation(async (events: unknown[]) => ({ accepted: events, pendingSchemaIssues: [] }));
 });
 
@@ -98,7 +118,12 @@ function mockFreshInsertCapturing(eventId: string) {
 describe('persistServerEvent — 幂等 / 事务边界', () => {
   it('新事件：insert 命中新行 → 画像 upsert + 事件字典登记均执行一次', async () => {
     mockFreshInsertCapturing('11111111-1111-1111-1111-111111111111');
-    await persistServerEvent({ eventName: 'payment.succeeded', userId: 1, eventId: '11111111-1111-1111-1111-111111111111', properties: { orderNo: 'SO-1' } });
+    await persistServerEvent({
+      eventName: 'payment.succeeded',
+      userId: 1,
+      eventId: '11111111-1111-1111-1111-111111111111',
+      properties: { orderNo: 'SO-1' },
+    });
 
     expect(transaction).toHaveBeenCalledTimes(1);
     expect(txInsert).toHaveBeenCalledTimes(1); // 仅 insert userEvents 一次，绝不额外创建 analyticsSessions 行
@@ -162,12 +187,15 @@ describe('persistServerEvent — source / environment', () => {
     expect(capturedRow!.environment).toBe('production');
   });
 
-  it.each(['development', 'test', undefined])('NODE_ENV=%s → environment=development（非 production 一律归为 development）', async (env) => {
-    process.env.NODE_ENV = env;
-    mockFreshInsertCapturing('id');
-    await persistServerEvent({ eventName: 'member.registered' });
-    expect(capturedRow!.environment).toBe('development');
-  });
+  it.each(['development', 'test', undefined])(
+    'NODE_ENV=%s → environment=development（非 production 一律归为 development）',
+    async (env) => {
+      process.env.NODE_ENV = env;
+      mockFreshInsertCapturing('id');
+      await persistServerEvent({ eventName: 'member.registered' });
+      expect(capturedRow!.environment).toBe('development');
+    },
+  );
 });
 
 describe('persistServerEvent — 身份优先级与 distinctId', () => {
@@ -226,7 +254,10 @@ describe('persistServerEvent — properties 安全裁剪', () => {
 
   it('properties 非普通对象（数组）→ 丢弃为 null', async () => {
     mockFreshInsertCapturing('id');
-    await persistServerEvent({ eventName: 'member.points.earned', properties: [1, 2, 3] as unknown as Record<string, unknown> });
+    await persistServerEvent({
+      eventName: 'member.points.earned',
+      properties: [1, 2, 3] as unknown as Record<string, unknown>,
+    });
     expect(capturedRow!.properties).toBeNull();
   });
 
@@ -249,7 +280,13 @@ describe('persistServerEvent — 治理复用（阻断 / strict schema）', () =
     const event = { eventId: 'e1', eventName: 'member.points.earned' };
     evaluateEvents.mockResolvedValue({
       accepted: [event],
-      pendingSchemaIssues: [{ event, tenantId: 9, issues: [{ key: 'amount', issueType: 'missing_required', expected: 'number', actualType: 'undefined' }] }],
+      pendingSchemaIssues: [
+        {
+          event,
+          tenantId: 9,
+          issues: [{ key: 'amount', issueType: 'missing_required', expected: 'number', actualType: 'undefined' }],
+        },
+      ],
     });
     mockFreshInsertCapturing('id');
     await persistServerEvent({ eventName: 'member.points.earned', tenantId: 9 });

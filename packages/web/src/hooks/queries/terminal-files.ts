@@ -38,9 +38,15 @@ export type EditableFileRef =
 /** 在线编辑内容的 key：按来源取所分派契约操作的 key（与 SFTP / 容器目录浏览同一资源前缀，互不连坐） */
 function editableContentKey(ref: EditableFileRef) {
   switch (ref.kind) {
-    case 'local': return contractKey(terminalFileContract.content, { query: { path: ref.path } });
-    case 'sftp': return contractKey(sshSftpContract.content, { params: { profileId: ref.profileId }, query: { path: ref.path } });
-    case 'docker': return contractKey(dockerContract.containerFileContent, { params: { id: ref.containerId }, query: { path: ref.path } });
+    case 'local':
+      return contractKey(terminalFileContract.content, { query: { path: ref.path } });
+    case 'sftp':
+      return contractKey(sshSftpContract.content, { params: { profileId: ref.profileId }, query: { path: ref.path } });
+    case 'docker':
+      return contractKey(dockerContract.containerFileContent, {
+        params: { id: ref.containerId },
+        query: { path: ref.path },
+      });
   }
 }
 
@@ -58,14 +64,19 @@ export const terminalFileKeys = {
   dirSize: (path: string | undefined) => contractKey(terminalFileContract.dirSize, { query: { path: path ?? '' } }),
   sftpHome: (profileId: number) => contractKey(sshSftpContract.home, { params: { profileId } }),
   sftpBrowsePrefix: (profileId: number) => [...contractKey(sshSftpContract.list), { params: { profileId } }] as const,
-  sftpBrowse: (profileId: number, path: string) => contractKey(sshSftpContract.list, { params: { profileId }, query: { path } }),
+  sftpBrowse: (profileId: number, path: string) =>
+    contractKey(sshSftpContract.list, { params: { profileId }, query: { path } }),
   hostHome: (hostId: number) => contractKey(hostFileContract.home, { params: { hostId } }),
   hostBrowsePrefix: (hostId: number) => [...contractKey(hostFileContract.list), { params: { hostId } }] as const,
-  hostBrowse: (hostId: number, path: string) => contractKey(hostFileContract.list, { params: { hostId }, query: { path } }),
+  hostBrowse: (hostId: number, path: string) =>
+    contractKey(hostFileContract.list, { params: { hostId }, query: { path } }),
   hostContentPrefix: (hostId: number) => [...contractKey(hostFileContract.content), { params: { hostId } }] as const,
-  hostContent: (hostId: number, path: string) => contractKey(hostFileContract.content, { params: { hostId }, query: { path } }),
-  dockerBrowsePrefix: (containerId: string) => [...contractKey(dockerContract.containerFiles), { params: { id: containerId } }] as const,
-  dockerBrowse: (containerId: string, path: string) => contractKey(dockerContract.containerFiles, { params: { id: containerId }, query: { path } }),
+  hostContent: (hostId: number, path: string) =>
+    contractKey(hostFileContract.content, { params: { hostId }, query: { path } }),
+  dockerBrowsePrefix: (containerId: string) =>
+    [...contractKey(dockerContract.containerFiles), { params: { id: containerId } }] as const,
+  dockerBrowse: (containerId: string, path: string) =>
+    contractKey(dockerContract.containerFiles, { params: { id: containerId }, query: { path } }),
 };
 
 // ─── 可预取的 queryOptions（Explorer 树按需 fetchQuery） ───────────────────────
@@ -79,13 +90,25 @@ export const sftpHomeQueryOptions = (profileId: number) =>
   apiQueryOptions(sshSftpContract.home, { params: { profileId } }, { requestOptions: { silent: true } });
 
 export const sftpBrowseQueryOptions = (profileId: number, path: string, options?: { silent?: boolean }) =>
-  apiQueryOptions(sshSftpContract.list, { params: { profileId }, query: { path } }, { requestOptions: { silent: options?.silent } });
+  apiQueryOptions(
+    sshSftpContract.list,
+    { params: { profileId }, query: { path } },
+    { requestOptions: { silent: options?.silent } },
+  );
 
 export const hostBrowseQueryOptions = (hostId: number, path: string, options?: { silent?: boolean }) =>
-  apiQueryOptions(hostFileContract.list, { params: { hostId }, query: { path } }, { requestOptions: { silent: options?.silent } });
+  apiQueryOptions(
+    hostFileContract.list,
+    { params: { hostId }, query: { path } },
+    { requestOptions: { silent: options?.silent } },
+  );
 
 export const dockerBrowseQueryOptions = (containerId: string, path: string, options?: { silent?: boolean }) =>
-  apiQueryOptions(dockerContract.containerFiles, { params: { id: containerId }, query: { path } }, { requestOptions: { silent: options?.silent } });
+  apiQueryOptions(
+    dockerContract.containerFiles,
+    { params: { id: containerId }, query: { path } },
+    { requestOptions: { silent: options?.silent } },
+  );
 
 export async function fetchLocalDir(qc: QueryClient, path: string, options?: { silent?: boolean }) {
   return qc.fetchQuery(localBrowseQueryOptions(path, options));
@@ -95,7 +118,12 @@ export async function fetchSftpDir(qc: QueryClient, profileId: number, path: str
   return qc.fetchQuery(sftpBrowseQueryOptions(profileId, path, options));
 }
 
-export async function fetchDockerDir(qc: QueryClient, containerId: string, path: string, options?: { silent?: boolean }) {
+export async function fetchDockerDir(
+  qc: QueryClient,
+  containerId: string,
+  path: string,
+  options?: { silent?: boolean },
+) {
   return qc.fetchQuery(dockerBrowseQueryOptions(containerId, path, options));
 }
 
@@ -106,14 +134,22 @@ export function useHostFileHome(hostId: number, enabled = true) {
 }
 
 export function useHostFileList(hostId: number, path: string, enabled = true) {
-  return useApiQuery(hostFileContract.list, { params: { hostId }, query: { path } }, {
-    enabled: enabled && path !== '',
-    placeholderData: keepPreviousData,
-  });
+  return useApiQuery(
+    hostFileContract.list,
+    { params: { hostId }, query: { path } },
+    {
+      enabled: enabled && path !== '',
+      placeholderData: keepPreviousData,
+    },
+  );
 }
 
 export function useHostFileContent(hostId: number, path: string, enabled = true) {
-  return useApiQuery(hostFileContract.content, { params: { hostId }, query: { path } }, { enabled: enabled && path !== '' });
+  return useApiQuery(
+    hostFileContract.content,
+    { params: { hostId }, query: { path } },
+    { enabled: enabled && path !== '' },
+  );
 }
 
 /** 目录项写操作的统一变量形态（本地 / SFTP / 远程主机共用） */
@@ -131,11 +167,19 @@ export function useHostFileMutation(hostId: number) {
   return useMutation({
     mutationFn: async (op: FsEntryOperation) => {
       switch (op.kind) {
-        case 'delete': return api(hostFileContract.remove, { params, query: { path: op.path } });
-        case 'rename': return api(hostFileContract.rename, { params, body: { from: op.from, to: op.to } });
-        case 'chmod': return api(hostFileContract.chmod, { params, body: { path: op.path, mode: op.mode } });
-        case 'write': return api(hostFileContract.saveContent, { params, body: { path: op.path, content: op.content, baseEtag: op.baseEtag } });
-        case 'create': return api(hostFileContract.create, { params, body: { path: op.path, type: op.type } });
+        case 'delete':
+          return api(hostFileContract.remove, { params, query: { path: op.path } });
+        case 'rename':
+          return api(hostFileContract.rename, { params, body: { from: op.from, to: op.to } });
+        case 'chmod':
+          return api(hostFileContract.chmod, { params, body: { path: op.path, mode: op.mode } });
+        case 'write':
+          return api(hostFileContract.saveContent, {
+            params,
+            body: { path: op.path, content: op.content, baseEtag: op.baseEtag },
+          });
+        case 'create':
+          return api(hostFileContract.create, { params, body: { path: op.path, type: op.type } });
       }
     },
     onSuccess: () => {
@@ -157,7 +201,13 @@ export function useHostFileUpload(hostId: number) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ formData, onProgress, signal }: UploadVariables) =>
-      request.postForm<OutputOf<typeof hostFileContract.upload>>(urlOf(hostFileContract.upload, { params: { hostId } }), formData, { onProgress, signal }).then(unwrap),
+      request
+        .postForm<OutputOf<typeof hostFileContract.upload>>(
+          urlOf(hostFileContract.upload, { params: { hostId } }),
+          formData,
+          { onProgress, signal },
+        )
+        .then(unwrap),
     onSuccess: () => qc.invalidateQueries({ queryKey: terminalFileKeys.hostBrowsePrefix(hostId) }),
   });
 }
@@ -178,9 +228,16 @@ async function readEditableFile(ref: EditableFileRef): Promise<EditableFileConte
   // 编辑器在面板内显示读取错误，避免弹出重复的全局提示。
   const options = { silent: true };
   switch (ref.kind) {
-    case 'local': return api(terminalFileContract.content, { query: { path: ref.path } }, options);
-    case 'sftp': return api(sshSftpContract.content, { params: { profileId: ref.profileId }, query: { path: ref.path } }, options);
-    case 'docker': return api(dockerContract.containerFileContent, { params: { id: ref.containerId }, query: { path: ref.path } }, options);
+    case 'local':
+      return api(terminalFileContract.content, { query: { path: ref.path } }, options);
+    case 'sftp':
+      return api(sshSftpContract.content, { params: { profileId: ref.profileId }, query: { path: ref.path } }, options);
+    case 'docker':
+      return api(
+        dockerContract.containerFileContent,
+        { params: { id: ref.containerId }, query: { path: ref.path } },
+        options,
+      );
   }
 }
 
@@ -198,8 +255,13 @@ export function useSaveFileContent(ref: EditableFileRef) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ content, baseEtag }: { content: string; baseEtag?: string }) => {
-      if (ref.kind === 'local') return api(terminalFileContract.saveContent, { body: { path: ref.path, content, baseEtag } });
-      if (ref.kind === 'sftp') return api(sshSftpContract.saveContent, { params: { profileId: ref.profileId }, body: { path: ref.path, content, baseEtag } });
+      if (ref.kind === 'local')
+        return api(terminalFileContract.saveContent, { body: { path: ref.path, content, baseEtag } });
+      if (ref.kind === 'sftp')
+        return api(sshSftpContract.saveContent, {
+          params: { profileId: ref.profileId },
+          body: { path: ref.path, content, baseEtag },
+        });
       throw new Error('容器内文件为只读');
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: editableContentKey(ref) }),
@@ -208,7 +270,8 @@ export function useSaveFileContent(ref: EditableFileRef) {
 
 export function editableFileDownloadUrl(ref: EditableFileRef): string {
   if (ref.kind === 'local') return urlOf(terminalFileContract.download, { query: { path: ref.path } });
-  if (ref.kind === 'sftp') return urlOf(sshSftpContract.download, { params: { profileId: ref.profileId }, query: { path: ref.path } });
+  if (ref.kind === 'sftp')
+    return urlOf(sshSftpContract.download, { params: { profileId: ref.profileId }, query: { path: ref.path } });
   return '';
 }
 
@@ -220,10 +283,14 @@ export function useTerminalRootInfo(enabled = true) {
 
 /** 目录浏览（keepPreviousData：目录切换保留旧列表避免闪白） */
 export function useTerminalFileList(path: string, enabled = true) {
-  return useApiQuery(terminalFileContract.list, { query: { path } }, {
-    enabled: enabled && path !== '',
-    placeholderData: keepPreviousData,
-  });
+  return useApiQuery(
+    terminalFileContract.list,
+    { query: { path } },
+    {
+      enabled: enabled && path !== '',
+      placeholderData: keepPreviousData,
+    },
+  );
 }
 
 /** 文件夹选择器（移动 / 复制目标）目录浏览，与主列表共享缓存 */
@@ -232,27 +299,39 @@ export function useTerminalPickerList(path: string, enabled = true) {
 }
 
 export function useTerminalChecksum(path: string | undefined, algo: FileChecksumAlgo | undefined, enabled = true) {
-  return useApiQuery(terminalFileContract.checksum, { query: { path: path ?? '', algo } }, {
-    enabled: enabled && path !== undefined && algo !== undefined,
-    // 文件内容随时可能变化，每次打开都重新计算
-    staleTime: 0,
-  });
+  return useApiQuery(
+    terminalFileContract.checksum,
+    { query: { path: path ?? '', algo } },
+    {
+      enabled: enabled && path !== undefined && algo !== undefined,
+      // 文件内容随时可能变化，每次打开都重新计算
+      staleTime: 0,
+    },
+  );
 }
 
 /** 目录大小统计（递归遍历，服务端可能截断，见 truncated 标记；每次按需重新计算） */
 export function useTerminalDirSize(path: string | undefined, enabled = true) {
-  return useApiQuery(terminalFileContract.dirSize, { query: { path: path ?? '' } }, {
-    enabled: enabled && path !== undefined,
-    staleTime: 0,
-  });
+  return useApiQuery(
+    terminalFileContract.dirSize,
+    { query: { path: path ?? '' } },
+    {
+      enabled: enabled && path !== undefined,
+      staleTime: 0,
+    },
+  );
 }
 
 /** 递归深度搜索（按需触发，keyword 为空不发请求；每次搜索都要新鲜结果，不走 staleTime） */
 export function useTerminalSearch(dir: string, keyword: string, enabled = true) {
-  return useApiQuery(terminalFileContract.search, { query: { dir, keyword } }, {
-    enabled: enabled && keyword.trim() !== '',
-    staleTime: 0,
-  });
+  return useApiQuery(
+    terminalFileContract.search,
+    { query: { dir, keyword } },
+    {
+      enabled: enabled && keyword.trim() !== '',
+      staleTime: 0,
+    },
+  );
 }
 
 /** 文件管理器的目录项操作（rename / create / move / copy / chmod） */
@@ -268,11 +347,21 @@ export function useTerminalFileOperation() {
   return useMutation({
     mutationFn: async (op: TerminalFileOperation): Promise<null> => {
       switch (op.kind) {
-        case 'rename': await api(terminalFileContract.rename, { body: { from: op.from, to: op.to } }); break;
-        case 'move': await api(terminalFileContract.move, { body: { from: op.from, to: op.to } }); break;
-        case 'copy': await api(terminalFileContract.copy, { body: { from: op.from, to: op.to } }); break;
-        case 'create': await api(terminalFileContract.create, { body: { path: op.path, type: op.type } }); break;
-        case 'chmod': await api(terminalFileContract.chmod, { body: { path: op.path, mode: op.mode } }); break;
+        case 'rename':
+          await api(terminalFileContract.rename, { body: { from: op.from, to: op.to } });
+          break;
+        case 'move':
+          await api(terminalFileContract.move, { body: { from: op.from, to: op.to } });
+          break;
+        case 'copy':
+          await api(terminalFileContract.copy, { body: { from: op.from, to: op.to } });
+          break;
+        case 'create':
+          await api(terminalFileContract.create, { body: { path: op.path, type: op.type } });
+          break;
+        case 'chmod':
+          await api(terminalFileContract.chmod, { body: { path: op.path, mode: op.mode } });
+          break;
       }
       return null;
     },
@@ -330,11 +419,18 @@ export function useLocalFileMutation() {
   return useMutation({
     mutationFn: async (op: FsEntryOperation) => {
       switch (op.kind) {
-        case 'delete': return api(terminalFileContract.remove, { query: { path: op.path } });
-        case 'rename': return api(terminalFileContract.rename, { body: { from: op.from, to: op.to } });
-        case 'create': return api(terminalFileContract.create, { body: { path: op.path, type: op.type } });
-        case 'chmod': return api(terminalFileContract.chmod, { body: { path: op.path, mode: op.mode } });
-        case 'write': return api(terminalFileContract.saveContent, { body: { path: op.path, content: op.content, baseEtag: op.baseEtag } });
+        case 'delete':
+          return api(terminalFileContract.remove, { query: { path: op.path } });
+        case 'rename':
+          return api(terminalFileContract.rename, { body: { from: op.from, to: op.to } });
+        case 'create':
+          return api(terminalFileContract.create, { body: { path: op.path, type: op.type } });
+        case 'chmod':
+          return api(terminalFileContract.chmod, { body: { path: op.path, mode: op.mode } });
+        case 'write':
+          return api(terminalFileContract.saveContent, {
+            body: { path: op.path, content: op.content, baseEtag: op.baseEtag },
+          });
       }
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: terminalFileKeys.localBrowsePrefix }),
@@ -346,7 +442,13 @@ export function useLocalFileUpload() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ formData, onProgress, silent, signal }: UploadVariables) =>
-      request.postForm<OutputOf<typeof terminalFileContract.upload>>(urlOf(terminalFileContract.upload), formData, { onProgress, silent, signal }).then(unwrap),
+      request
+        .postForm<OutputOf<typeof terminalFileContract.upload>>(urlOf(terminalFileContract.upload), formData, {
+          onProgress,
+          silent,
+          signal,
+        })
+        .then(unwrap),
     onSuccess: () => qc.invalidateQueries({ queryKey: terminalFileKeys.localBrowsePrefix }),
   });
 }
@@ -358,11 +460,19 @@ export function useSftpFileMutation(profileId: number) {
   return useMutation({
     mutationFn: async (op: FsEntryOperation) => {
       switch (op.kind) {
-        case 'delete': return api(sshSftpContract.remove, { params, query: { path: op.path } });
-        case 'rename': return api(sshSftpContract.rename, { params, body: { from: op.from, to: op.to } });
-        case 'chmod': return api(sshSftpContract.chmod, { params, body: { path: op.path, mode: op.mode } });
-        case 'write': return api(sshSftpContract.saveContent, { params, body: { path: op.path, content: op.content, baseEtag: op.baseEtag } });
-        case 'create': return api(sshSftpContract.create, { params, body: { path: op.path, type: op.type } });
+        case 'delete':
+          return api(sshSftpContract.remove, { params, query: { path: op.path } });
+        case 'rename':
+          return api(sshSftpContract.rename, { params, body: { from: op.from, to: op.to } });
+        case 'chmod':
+          return api(sshSftpContract.chmod, { params, body: { path: op.path, mode: op.mode } });
+        case 'write':
+          return api(sshSftpContract.saveContent, {
+            params,
+            body: { path: op.path, content: op.content, baseEtag: op.baseEtag },
+          });
+        case 'create':
+          return api(sshSftpContract.create, { params, body: { path: op.path, type: op.type } });
       }
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: terminalFileKeys.sftpBrowsePrefix(profileId) }),
@@ -371,7 +481,10 @@ export function useSftpFileMutation(profileId: number) {
 
 /** SFTP 上传（超限等错误由全局提示统一呈现） */
 export function uploadSftpFile(profileId: number, formData: FormData) {
-  return request.postForm<OutputOf<typeof sshSftpContract.upload>>(urlOf(sshSftpContract.upload, { params: { profileId } }), formData);
+  return request.postForm<OutputOf<typeof sshSftpContract.upload>>(
+    urlOf(sshSftpContract.upload, { params: { profileId } }),
+    formData,
+  );
 }
 
 export function sftpDownloadUrl(profileId: number, path: string) {

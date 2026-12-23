@@ -8,7 +8,9 @@ import { okBody, validationHook } from '../../lib/openapi-schemas';
 
 import { mountCrud } from '../_crud';
 import { lazyService } from '../../lib/lazy-service';
-const { getPushSendLogStats, listPushSendLogs } = lazyService(() => import('../../services/messaging/push-send-logs.service'));
+const { getPushSendLogStats, listPushSendLogs } = lazyService(
+  () => import('../../services/messaging/push-send-logs.service'),
+);
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 
@@ -16,10 +18,6 @@ const statsRoute = defineContractRoute(pushSendLogContract.stats, {
   handler: async (c) => c.json(okBody(await getPushSendLogStats(c.req.valid('query').days)), 200),
 });
 
-mountCrud(router, pushSendLogContract,
-  { list: listPushSendLogs },
-  {},
-  [statsRoute],
-);
+mountCrud(router, pushSendLogContract, { list: listPushSendLogs }, {}, [statsRoute]);
 
 export default router;

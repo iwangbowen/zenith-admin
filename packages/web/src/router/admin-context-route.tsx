@@ -13,12 +13,17 @@ function LazyRegistryContextPage({ component }: Readonly<{ component: string }>)
     if (registry) return;
     let cancelled = false;
     setError(undefined);
-    void loadPageRegistry().then((next) => {
-      if (!cancelled) setRegistry(next);
-    }, (reason: unknown) => {
-      if (!cancelled) setError(reason instanceof Error ? reason : new Error(String(reason)));
-    });
-    return () => { cancelled = true; };
+    void loadPageRegistry().then(
+      (next) => {
+        if (!cancelled) setRegistry(next);
+      },
+      (reason: unknown) => {
+        if (!cancelled) setError(reason instanceof Error ? reason : new Error(String(reason)));
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
   }, [attempt, registry]);
 
   if (error) {

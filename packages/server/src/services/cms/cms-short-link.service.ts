@@ -16,13 +16,13 @@ export function triggerShortLinkForContent(contentId: number): void {
 }
 
 export async function ensureCmsPublishedShortLink(contentId: number): Promise<void> {
-    const target = await loadPublishedContentTarget(contentId);
-    if (!target) return;
-    await ensureShortLink({
-      targetUrl: `${target.origin}${target.path}`,
-      bizType: 'cms_content',
-      bizRef: String(contentId),
-      title: target.content.title,
-      tenantId: null,
-    });
+  const target = await loadPublishedContentTarget(contentId);
+  if (!target) return;
+  await ensureShortLink({
+    targetUrl: `${target.origin}${target.path}`,
+    bizType: 'cms_content',
+    bizRef: String(contentId),
+    title: target.content.title,
+    tenantId: null,
+  });
 }

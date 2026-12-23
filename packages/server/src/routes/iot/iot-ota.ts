@@ -6,13 +6,31 @@ import { iotDashboardContract, iotFirmwareContract, iotOtaTaskContract } from '@
 import { defineContractRoute } from '../../lib/contract-route';
 import { ErrorResponse, errBody, jsonContent, okBody, validationHook } from '../../lib/openapi-schemas';
 
-
-
 import { mountCrud } from '../_crud';
 import { lazyService } from '../../lib/lazy-service';
 const { getIotDashboard } = lazyService(() => import('../../services/iot/iot-dashboard.service'));
-const { abortIotFirmwareUpload, completeIotFirmwareUpload, createIotFirmware, deleteIotFirmware, getIotFirmware, getIotFirmwareUploadStatus, initIotFirmwareUpload, listIotFirmwares, updateIotFirmware, uploadIotFirmwareChunk } = lazyService(() => import('../../services/iot/iot-firmware.service'));
-const { cancelIotOtaTask, createIotOtaTask, getIotOtaTask, getIotOtaTaskDevice, listIotOtaTaskDevices, listIotOtaTasks, releaseNextIotOtaBatch, resumeIotOtaTask } = lazyService(() => import('../../services/iot/iot-ota.service'));
+const {
+  abortIotFirmwareUpload,
+  completeIotFirmwareUpload,
+  createIotFirmware,
+  deleteIotFirmware,
+  getIotFirmware,
+  getIotFirmwareUploadStatus,
+  initIotFirmwareUpload,
+  listIotFirmwares,
+  updateIotFirmware,
+  uploadIotFirmwareChunk,
+} = lazyService(() => import('../../services/iot/iot-firmware.service'));
+const {
+  cancelIotOtaTask,
+  createIotOtaTask,
+  getIotOtaTask,
+  getIotOtaTaskDevice,
+  listIotOtaTaskDevices,
+  listIotOtaTasks,
+  releaseNextIotOtaBatch,
+  resumeIotOtaTask,
+} = lazyService(() => import('../../services/iot/iot-ota.service'));
 
 const notFound = { 404: { content: jsonContent(ErrorResponse), description: '不存在' } } as const;
 
@@ -73,7 +91,9 @@ const firmwareUploadAbortRoute = defineContractRoute(iotFirmwareContract.uploadA
   },
 });
 
-mountCrud(iotFirmwaresRouter, iotFirmwareContract,
+mountCrud(
+  iotFirmwaresRouter,
+  iotFirmwareContract,
   {
     list: listIotFirmwares,
     get: getIotFirmware,
@@ -131,7 +151,9 @@ const resumeTaskRoute = defineContractRoute(iotOtaTaskContract.resume, {
   },
 });
 
-mountCrud(iotOtaTasksRouter, iotOtaTaskContract,
+mountCrud(
+  iotOtaTasksRouter,
+  iotOtaTaskContract,
   { list: listIotOtaTasks, get: getIotOtaTask, create: createIotOtaTask },
   {
     messages: { create: '升级任务已创建' },

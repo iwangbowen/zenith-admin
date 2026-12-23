@@ -55,11 +55,7 @@ describe('rsaSign + rsaVerify', () => {
 
 /** 辅助：用 Node crypto 加密，再调 aesGcmDecrypt 解密，验证 round-trip */
 function encryptForTest(key: string, nonce: string, aad: string, plaintext: string): string {
-  const cipher = createCipheriv(
-    'aes-256-gcm',
-    Buffer.from(key, 'utf8'),
-    Buffer.from(nonce, 'utf8'),
-  );
+  const cipher = createCipheriv('aes-256-gcm', Buffer.from(key, 'utf8'), Buffer.from(nonce, 'utf8'));
   if (aad) cipher.setAAD(Buffer.from(aad, 'utf8'));
   const encrypted = Buffer.concat([cipher.update(plaintext, 'utf8'), cipher.final()]);
   const tag = cipher.getAuthTag();
@@ -117,9 +113,7 @@ describe('ensurePem', () => {
     expect(result).toMatch(/^-----BEGIN PRIVATE KEY-----/);
     expect(result).toMatch(/-----END PRIVATE KEY-----$/);
     // 每行不超过 64 个字符（去掉 PEM 头尾后检查内容行）
-    const bodyLines = result
-      .split('\n')
-      .filter((l) => !l.startsWith('-----'));
+    const bodyLines = result.split('\n').filter((l) => !l.startsWith('-----'));
     bodyLines.forEach((line) => expect(line.length).toBeLessThanOrEqual(64));
   });
 
@@ -161,7 +155,10 @@ describe('buildWechatPayAuthorization', () => {
       urlPath: '/v3/pay/transactions/native',
       body: '{"a":1}',
     });
-    const m = /^WECHATPAY2-SHA256-RSA2048 mchid="([^"]+)",nonce_str="([^"]+)",signature="([^"]+)",timestamp="(\d+)",serial_no="([^"]+)"$/.exec(auth);
+    const m =
+      /^WECHATPAY2-SHA256-RSA2048 mchid="([^"]+)",nonce_str="([^"]+)",signature="([^"]+)",timestamp="(\d+)",serial_no="([^"]+)"$/.exec(
+        auth,
+      );
     expect(m).not.toBeNull();
     const [, mchid, nonce, signature, timestamp, serialNo] = m!;
     expect(mchid).toBe('1900000001');
@@ -174,7 +171,14 @@ describe('buildWechatPayAuthorization', () => {
 
   it('接受裸 base64 私钥（内部 ensurePem）', () => {
     const rawKey = TEST_PRIVATE_KEY.replace(/-----(BEGIN|END) PRIVATE KEY-----/g, '').replace(/\s+/g, '');
-    const auth = buildWechatPayAuthorization({ mchid: 'm', serialNo: 's', privateKey: rawKey, method: 'GET', urlPath: '/v3/certificates', body: '' });
+    const auth = buildWechatPayAuthorization({
+      mchid: 'm',
+      serialNo: 's',
+      privateKey: rawKey,
+      method: 'GET',
+      urlPath: '/v3/certificates',
+      body: '',
+    });
     expect(auth.startsWith('WECHATPAY2-SHA256-RSA2048 mchid="m"')).toBe(true);
   });
 });

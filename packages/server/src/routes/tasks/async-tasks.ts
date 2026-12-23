@@ -4,7 +4,20 @@ import { setAuditBeforeData } from '../../middleware/guard';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
 import { lazyService } from '../../lib/lazy-service';
-const { batchCancelTasks, batchDeleteTasks, cancelTask, cleanupFinishedTasks, deleteAsyncTask, getAsyncTask, getAsyncTaskStats, listAsyncTaskItems, listAsyncTaskTypes, restartTask, resumeTask, updateAsyncTaskTypePolicy } = lazyService(() => import('../../services/tasks/async-tasks.service'));
+const {
+  batchCancelTasks,
+  batchDeleteTasks,
+  cancelTask,
+  cleanupFinishedTasks,
+  deleteAsyncTask,
+  getAsyncTask,
+  getAsyncTaskStats,
+  listAsyncTaskItems,
+  listAsyncTaskTypes,
+  restartTask,
+  resumeTask,
+  updateAsyncTaskTypePolicy,
+} = lazyService(() => import('../../services/tasks/async-tasks.service'));
 const { listAsyncTasks, listMyAsyncTasks } = lazyService(() => import('../../services/tasks/public/queries'));
 
 const asyncTasksRoute = new OpenAPIHono({ defaultHook: validationHook });
@@ -84,9 +97,20 @@ const cleanupRoute = defineContractRoute(asyncTaskContract.cleanup, {
 });
 
 asyncTasksRoute.openapiRoutes([
-  typesRoute, updateTypePolicyRoute, statsRoute, mineRoute, listRoute, cleanupRoute,
-  batchCancelRoute, batchDeleteRoute, getOneRoute, itemsRoute,
-  cancelRoute, resumeRoute, restartRoute, deleteRoute,
+  typesRoute,
+  updateTypePolicyRoute,
+  statsRoute,
+  mineRoute,
+  listRoute,
+  cleanupRoute,
+  batchCancelRoute,
+  batchDeleteRoute,
+  getOneRoute,
+  itemsRoute,
+  cancelRoute,
+  resumeRoute,
+  restartRoute,
+  deleteRoute,
 ] as const);
 
 export default asyncTasksRoute;

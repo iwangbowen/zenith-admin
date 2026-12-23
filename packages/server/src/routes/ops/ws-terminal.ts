@@ -62,7 +62,11 @@ function requiredPermissionsForTarget(target: string | undefined): string[] {
   const dbMode = parseDbTerminalShellType(target);
   if (dbMode) {
     // psql 的 \! 与 \copy 等价于服务器 shell，权限边界必须与主机终端对齐
-    return ['system:terminal:execute', 'system:db-admin:terminal', ...(dbMode === 'rw' ? ['system:db-admin:write'] : [])];
+    return [
+      'system:terminal:execute',
+      'system:db-admin:terminal',
+      ...(dbMode === 'rw' ? ['system:db-admin:write'] : []),
+    ];
   }
   if (parseManagedHostId(target) != null) return ['system:terminal:execute', 'system:host:use'];
   return ['system:terminal:execute'];
@@ -107,10 +111,14 @@ async function resolveShell(type: string | undefined): Promise<{
     return {
       file: 'docker',
       args: [
-        'exec', '-it',
-        '-e', 'TERM=xterm-256color',
-        '-e', 'PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin',
-        dockerShell.containerId, dockerShell.shellPath,
+        'exec',
+        '-it',
+        '-e',
+        'TERM=xterm-256color',
+        '-e',
+        'PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin',
+        dockerShell.containerId,
+        dockerShell.shellPath,
       ],
     };
   }
@@ -171,7 +179,9 @@ function handleSshShell(
     stream.write(`export ${k}=${JSON.stringify(v)}\r`);
   }
   if (initialCommand) stream.write(`${initialCommand}\r`);
-  const onData = (data: Buffer) => { emit(data.toString('utf8')); };
+  const onData = (data: Buffer) => {
+    emit(data.toString('utf8'));
+  };
   stream.on('data', onData);
   stream.stderr.on('data', onData);
   stream.on('close', () => {
@@ -181,14 +191,35 @@ function handleSshShell(
     try {
       s.currentWs?.send(JSON.stringify({ type: 'terminal:exit' }));
       s.currentWs?.close(1000, 'SSH session closed');
-    } catch { /* ignore */ }
+    } catch {
+      /* ignore */
+    }
     // 用本连接持有的会话 ID 结束，避免误杀同名的他人会话
     endSession(s.sessionId, 'process_exited');
   });
   resolve({
-    write: (d) => { try { stream.write(d); } catch { /* ignore */ } },
-    resize: (c, r) => { try { stream.setWindow(r, c, 0, 0); } catch { /* ignore */ } },
-    kill: () => { try { stream.close(); conn.end(); } catch { /* ignore */ } },
+    write: (d) => {
+      try {
+        stream.write(d);
+      } catch {
+        /* ignore */
+      }
+    },
+    resize: (c, r) => {
+      try {
+        stream.setWindow(r, c, 0, 0);
+      } catch {
+        /* ignore */
+      }
+    },
+    kill: () => {
+      try {
+        stream.close();
+        conn.end();
+      } catch {
+        /* ignore */
+      }
+    },
   });
 }
 
@@ -209,7 +240,11 @@ async function createSshProcess(
     const conn = new SshClient();
     conn.on('ready', () => {
       conn.shell({ term: 'xterm-256color', cols: 80, rows: 24 }, (err, stream) => {
-        if (err) { conn.end(); reject(err); return; }
+        if (err) {
+          conn.end();
+          reject(err);
+          return;
+        }
         handleSshShell(stream, conn, { getSession: getSess, emit, envVars: params.envVars }, resolve, reject);
       });
     });
@@ -219,7 +254,12 @@ async function createSshProcess(
       port: params.port,
       username: params.username,
       ...('password' in params ? { password: (params as { password: string }).password } : {}),
-      ...('privateKey' in params ? { privateKey: (params as { privateKey: string }).privateKey, passphrase: (params as { passphrase?: string }).passphrase } : {}),
+      ...('privateKey' in params
+        ? {
+            privateKey: (params as { privateKey: string }).privateKey,
+            passphrase: (params as { passphrase?: string }).passphrase,
+          }
+        : {}),
       ...('agent' in params ? { agent: (params as { agent: string }).agent } : {}),
       readyTimeout: 10000,
       keepaliveInterval: 30000,
@@ -240,32 +280,47 @@ async function createManagedHostProcess(
   const process = await new Promise<TerminalProcess>((resolve, reject) => {
     const conn = new SshClient();
     conn.on('ready', () => {
-      void target.ensureFingerprintRecorded().then(() => target.assertCurrent()).then(() => {
-        conn.shell({ term: 'xterm-256color', cols: 80, rows: 24 }, (err, channel) => {
-          if (err) { conn.end(); reject(err); return; }
-          handleSshShell(channel, conn, {
-            getSession: getSess,
-            emit,
-            initialCommand: cwd?.startsWith('/') ? `cd -- ${shellQuoteArg(cwd)}` : undefined,
-          }, resolve, reject);
+      void target
+        .ensureFingerprintRecorded()
+        .then(() => target.assertCurrent())
+        .then(() => {
+          conn.shell({ term: 'xterm-256color', cols: 80, rows: 24 }, (err, channel) => {
+            if (err) {
+              conn.end();
+              reject(err);
+              return;
+            }
+            handleSshShell(
+              channel,
+              conn,
+              {
+                getSession: getSess,
+                emit,
+                initialCommand: cwd?.startsWith('/') ? `cd -- ${shellQuoteArg(cwd)}` : undefined,
+              },
+              resolve,
+              reject,
+            );
+          });
+        })
+        .catch((err) => {
+          conn.end();
+          reject(err);
         });
-      }).catch((err) => {
-        conn.end();
-        reject(err);
-      });
     });
     conn.on('error', (err) => {
       const mismatch = target.fingerprintMismatch();
-      reject(mismatch
-        ? new Error(`SSH host key 指纹不匹配（当前 ${mismatch.observed}，预期 ${mismatch.expected}）`)
-        : err);
+      reject(
+        mismatch ? new Error(`SSH host key 指纹不匹配（当前 ${mismatch.observed}，预期 ${mismatch.expected}）`) : err,
+      );
     });
     conn.connect(target.config);
   });
   return { process, label: `主机:${target.label}` };
 }
 
-export function createWsTerminalRoute(upgradeWebSocket: UpgradeWebSocket) {  const wsApp = new Hono();
+export function createWsTerminalRoute(upgradeWebSocket: UpgradeWebSocket) {
+  const wsApp = new Hono();
 
   wsApp.get(
     '/',
@@ -297,7 +352,9 @@ export function createWsTerminalRoute(upgradeWebSocket: UpgradeWebSocket) {  con
                 ws.close(4001, 'Session revoked');
                 return;
               }
-            } catch { /* Redis 不可用时放行 */ }
+            } catch {
+              /* Redis 不可用时放行 */
+            }
           }
 
           // 权限校验：普通终端要求 system:terminal:execute；
@@ -334,12 +391,14 @@ export function createWsTerminalRoute(upgradeWebSocket: UpgradeWebSocket) {  con
           // 导致后端所有请求无响应。检测到调试器时拒绝启动 pty，避免卡死整个服务。
           // 正常开发请用 `pnpm run dev`（已通过 scripts/dev.mjs 剖离 inspector）。
           if (os.platform() === 'win32' && inspector.url() !== undefined) {
-            ws.send(JSON.stringify({
-              type: 'terminal:error',
-              message:
-                '检测到 Node 调试器（Inspector）已附加。Windows 下 node-pty 与调试器冲突会导致后端卡死，' +
-                'Web 终端已自动禁用。请改用 `pnpm run dev` 运行后端（已自动剖离调试器）。',
-            }));
+            ws.send(
+              JSON.stringify({
+                type: 'terminal:error',
+                message:
+                  '检测到 Node 调试器（Inspector）已附加。Windows 下 node-pty 与调试器冲突会导致后端卡死，' +
+                  'Web 终端已自动禁用。请改用 `pnpm run dev` 运行后端（已自动剖离调试器）。',
+              }),
+            );
             ws.close(1011, 'Inspector attached');
             return;
           }
@@ -388,7 +447,8 @@ export function createWsTerminalRoute(upgradeWebSocket: UpgradeWebSocket) {  con
           const isDocker = shellType?.startsWith('docker-exec:');
           const isDb = requestedDbMode !== null;
           const canonicalTarget = requestedHostId != null ? `host:${requestedHostId}` : (shellType ?? '');
-          const kind: TerminalKind = (isSsh || requestedHostId != null) ? 'ssh' : isDocker ? 'docker' : isDb ? 'db' : 'local';
+          const kind: TerminalKind =
+            isSsh || requestedHostId != null ? 'ssh' : isDocker ? 'docker' : isDb ? 'db' : 'local';
           const clientIp = getClientIp(c);
 
           let termProcess: TerminalProcess;
@@ -404,7 +464,11 @@ export function createWsTerminalRoute(upgradeWebSocket: UpgradeWebSocket) {  con
               return;
             }
             appendOutput(currentSession, data);
-            try { currentSession.currentWs?.send(JSON.stringify({ type: 'terminal:output', data })); } catch { /* ignore */ }
+            try {
+              currentSession.currentWs?.send(JSON.stringify({ type: 'terminal:output', data }));
+            } catch {
+              /* ignore */
+            }
           };
           try {
             if (requestedHostId != null) {
@@ -425,7 +489,12 @@ export function createWsTerminalRoute(upgradeWebSocket: UpgradeWebSocket) {  con
               label = ssh.label;
             } else {
               // ── 本地 PTY / Docker exec / 数据库 psql ──
-              const { file: shellFile, args: shellArgs, env: shellEnv, label: shellLabel } = await resolveShell(shellType);
+              const {
+                file: shellFile,
+                args: shellArgs,
+                env: shellEnv,
+                label: shellLabel,
+              } = await resolveShell(shellType);
               const isWsl = shellType?.startsWith('wsl:');
               if (isDb) {
                 label = shellLabel ?? 'psql';
@@ -448,7 +517,9 @@ export function createWsTerminalRoute(upgradeWebSocket: UpgradeWebSocket) {  con
                   if ((await fs.promises.stat(cwdParam)).isDirectory()) {
                     cwd = cwdParam;
                   }
-                } catch { /* 无效路径回退默认 */ }
+                } catch {
+                  /* 无效路径回退默认 */
+                }
               }
               initialCwd = isWsl || isDocker || isDb ? undefined : cwd;
 
@@ -460,14 +531,18 @@ export function createWsTerminalRoute(upgradeWebSocket: UpgradeWebSocket) {  con
                 env: shellEnv ? { ...process.env, ...shellEnv } : process.env,
               });
 
-              ptyProcess.onData((data) => { emitOutput(data); });
+              ptyProcess.onData((data) => {
+                emitOutput(data);
+              });
               ptyProcess.onExit(() => {
                 const currentSession = ownedSession.current;
                 if (!currentSession) return;
                 try {
                   currentSession.currentWs?.send(JSON.stringify({ type: 'terminal:exit' }));
                   currentSession.currentWs?.close(1000, 'Process exited');
-                } catch { /* ignore */ }
+                } catch {
+                  /* ignore */
+                }
                 // 用本连接持有的会话 ID 结束，避免误杀同名的他人会话
                 endSession(currentSession.sessionId, 'process_exited');
               });
@@ -475,7 +550,13 @@ export function createWsTerminalRoute(upgradeWebSocket: UpgradeWebSocket) {  con
               termProcess = {
                 write: (d) => ptyProcess.write(d),
                 resize: (cols, rows) => ptyProcess.resize(Math.max(1, cols), Math.max(1, rows)),
-                kill: () => { try { ptyProcess.kill(); } catch { /* ignore */ } },
+                kill: () => {
+                  try {
+                    ptyProcess.kill();
+                  } catch {
+                    /* ignore */
+                  }
+                },
                 pid: ptyProcess.pid,
               };
             }
@@ -509,7 +590,11 @@ export function createWsTerminalRoute(upgradeWebSocket: UpgradeWebSocket) {  con
           });
           if (!session) {
             // UUIDv7 撞号只可能是程序错误；宁可放弃本次会话也不覆盖已登记会话
-            try { termProcess.kill(); } catch { /* ignore */ }
+            try {
+              termProcess.kill();
+            } catch {
+              /* ignore */
+            }
             ws.close(1011, 'Failed to register session');
             return;
           }
@@ -532,7 +617,11 @@ export function createWsTerminalRoute(upgradeWebSocket: UpgradeWebSocket) {  con
             emitOutput(buffered);
           }
           if (initialCwd) {
-            try { ws.send(JSON.stringify({ type: 'terminal:cwd', cwd: initialCwd })); } catch { /* ignore */ }
+            try {
+              ws.send(JSON.stringify({ type: 'terminal:cwd', cwd: initialCwd }));
+            } catch {
+              /* ignore */
+            }
           }
         },
 
@@ -540,7 +629,10 @@ export function createWsTerminalRoute(upgradeWebSocket: UpgradeWebSocket) {  con
           // 只操作本连接持有的会话：未通过 onOpen 授权的连接在此直接返回
           const session = ownedSession.current;
           if (!session) return;
-          if (!payload || !(await maintenanceRealtimeAllowed(payload))) { _ws.close(1013, 'Maintenance'); return; }
+          if (!payload || !(await maintenanceRealtimeAllowed(payload))) {
+            _ws.close(1013, 'Maintenance');
+            return;
+          }
           try {
             const raw: unknown = typeof evt.data === 'string' ? JSON.parse(evt.data) : null;
             if (!raw || typeof raw !== 'object') return;
@@ -556,7 +648,9 @@ export function createWsTerminalRoute(upgradeWebSocket: UpgradeWebSocket) {  con
               // 客户端明确要求关闭：立即结束
               endSession(session.sessionId, 'client_closed');
             }
-          } catch { /* ignore malformed */ }
+          } catch {
+            /* ignore malformed */
+          }
         },
 
         onClose() {
@@ -610,7 +704,9 @@ export function createWsTerminalMonitorRoute(upgradeWebSocket: UpgradeWebSocket)
                 ws.close(4001, 'Session revoked');
                 return;
               }
-            } catch { /* Redis 不可用时放行 */ }
+            } catch {
+              /* Redis 不可用时放行 */
+            }
           }
 
           // 权限校验：超管 或 system:terminal:monitor
@@ -637,7 +733,15 @@ export function createWsTerminalMonitorRoute(upgradeWebSocket: UpgradeWebSocket)
           }
 
           monitored = watched;
-          observer = { send: (data: string) => { try { ws.send(data); } catch { /* ignore */ } } };
+          observer = {
+            send: (data: string) => {
+              try {
+                ws.send(data);
+              } catch {
+                /* ignore */
+              }
+            },
+          };
           const buffer = attachObserver(watched, observer);
           ws.send(JSON.stringify({ type: 'monitor:attached', meta: toSessionMeta(watched), takeover: allowTakeover }));
           if (buffer) ws.send(JSON.stringify({ type: 'terminal:output', data: buffer }));
@@ -645,7 +749,10 @@ export function createWsTerminalMonitorRoute(upgradeWebSocket: UpgradeWebSocket)
 
         async onMessage(evt, _ws) {
           if (!payload || !allowTakeover || !monitored) return;
-          if (!(await maintenanceRealtimeAllowed(payload))) { _ws.close(1013, 'Maintenance'); return; }
+          if (!(await maintenanceRealtimeAllowed(payload))) {
+            _ws.close(1013, 'Maintenance');
+            return;
+          }
           try {
             const raw: unknown = typeof evt.data === 'string' ? JSON.parse(evt.data) : null;
             if (!raw || typeof raw !== 'object') return;
@@ -653,7 +760,9 @@ export function createWsTerminalMonitorRoute(upgradeWebSocket: UpgradeWebSocket)
             if (msg.type === 'terminal:input' && typeof msg.data === 'string') {
               writeToSession(monitored, msg.data, payload.userId);
             }
-          } catch { /* ignore malformed */ }
+          } catch {
+            /* ignore malformed */
+          }
         },
 
         onClose() {

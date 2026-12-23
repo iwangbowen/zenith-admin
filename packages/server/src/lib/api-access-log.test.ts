@@ -4,12 +4,16 @@ import type { NewApiAccessLog } from '../db/schema';
 vi.mock('../db', () => ({ db: {} }));
 vi.mock('./logger', () => ({ default: { warn: vi.fn() } }));
 vi.mock('./tenant', () => ({ getEffectiveTenantId: (user: { tenantId: number | null }) => user.tenantId }));
-vi.mock('../config', () => ({ config: { multiTenantMode: false, roles: { label: 'api' }, otel: { serviceName: 'test' } } }));
+vi.mock('../config', () => ({
+  config: { multiTenantMode: false, roles: { label: 'api' }, otel: { serviceName: 'test' } },
+}));
 import { createApiAccessLogBuffer } from './api-access-log';
 
 const entry = (index: number): NewApiAccessLog => ({ method: 'GET', path: `/api/probe/${index}` });
 
-afterEach(() => { vi.useRealTimers(); });
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 describe('API access log batch buffer', () => {
   it('does not invoke storage on the request stack and drains all batches on shutdown', async () => {
@@ -29,7 +33,12 @@ describe('API access log batch buffer', () => {
   it('limits in-flight writes to one and bounds the queue while a write is slow', async () => {
     vi.useFakeTimers();
     let complete: (() => void) | undefined;
-    const write = vi.fn((_rows: NewApiAccessLog[]) => new Promise<void>((resolve) => { complete = resolve; }));
+    const write = vi.fn(
+      (_rows: NewApiAccessLog[]) =>
+        new Promise<void>((resolve) => {
+          complete = resolve;
+        }),
+    );
     const buffer = createApiAccessLogBuffer(write);
     buffer.enqueue(entry(0));
     const flushing = buffer.flush();
@@ -47,7 +56,8 @@ describe('API access log batch buffer', () => {
 
   it('counts failed batches, drops them without retries, and continues draining', async () => {
     vi.useFakeTimers();
-    const write = vi.fn(async (_rows: NewApiAccessLog[]) => undefined)
+    const write = vi
+      .fn(async (_rows: NewApiAccessLog[]) => undefined)
       .mockRejectedValueOnce(new Error('database unavailable'));
     const buffer = createApiAccessLogBuffer(write);
     for (let i = 0; i < 101; i++) buffer.enqueue(entry(i));

@@ -18,7 +18,8 @@ export function datasetGovernanceWarningColumn(warningMap: ReadonlyMap<number, D
       if (!warning) return [];
       return [
         ...(warning.anomalies > 0
-          ? [{ key: 'anomalies', label: `质量异常 ${warning.anomalies}`, color: 'orange' as const }] : []),
+          ? [{ key: 'anomalies', label: `质量异常 ${warning.anomalies}`, color: 'orange' as const }]
+          : []),
         ...(warning.deprecated ? [{ key: 'deprecated', label: '已弃用', color: 'red' as const }] : []),
       ];
     },

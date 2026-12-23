@@ -2,7 +2,12 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { DispatchClockContext } from './job-dispatch-clock-context';
 
 /** 客户端时钟：以快照 `asOfMs` 为基准、按刷新间隔内的客户端流逝补齐。 */
-export function DispatchClockProvider({ asOfMs, syncedAt, running, children }: Readonly<{
+export function DispatchClockProvider({
+  asOfMs,
+  syncedAt,
+  running,
+  children,
+}: Readonly<{
   asOfMs: number;
   syncedAt: number;
   running: boolean;

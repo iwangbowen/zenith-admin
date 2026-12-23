@@ -7,7 +7,9 @@ import { createLabelOptions } from '../core/enum-options';
 export const CONSOLE_LOG_ROLES = ['all', 'api', 'worker'] as const;
 export type ConsoleLogRole = (typeof CONSOLE_LOG_ROLES)[number];
 export const CONSOLE_LOG_ROLE_LABELS: Record<ConsoleLogRole, string> = {
-  all: 'API + Worker', api: 'API', worker: 'Worker',
+  all: 'API + Worker',
+  api: 'API',
+  worker: 'Worker',
 };
 export const CONSOLE_LOG_ROLE_OPTIONS = createLabelOptions(CONSOLE_LOG_ROLES, CONSOLE_LOG_ROLE_LABELS);
 
@@ -15,8 +17,19 @@ export const CONSOLE_LOG_ROLE_OPTIONS = createLabelOptions(CONSOLE_LOG_ROLES, CO
 
 export const MAINTENANCE_LOG_STATUSES = ['scheduled', 'ongoing', 'completed', 'cancelled'] as const;
 export type MaintenanceLogStatus = (typeof MAINTENANCE_LOG_STATUSES)[number];
-export const MAINTENANCE_LOG_STATUS_OPTIONS = createLabelOptions(MAINTENANCE_LOG_STATUSES, { scheduled: '待开始', ongoing: '维护中', completed: '已结束', cancelled: '已取消' });
-export const MAINTENANCE_ACTION_LABELS: Record<string, string> = { plan: '安排计划', start: '开始维护', update: '更新维护', finish: '结束维护', cancel: '取消计划' };
+export const MAINTENANCE_LOG_STATUS_OPTIONS = createLabelOptions(MAINTENANCE_LOG_STATUSES, {
+  scheduled: '待开始',
+  ongoing: '维护中',
+  completed: '已结束',
+  cancelled: '已取消',
+});
+export const MAINTENANCE_ACTION_LABELS: Record<string, string> = {
+  plan: '安排计划',
+  start: '开始维护',
+  update: '更新维护',
+  finish: '结束维护',
+  cancel: '取消计划',
+};
 
 // ─── SSL 证书 ────────────────────────────────────────────────────────────────
 
@@ -26,11 +39,13 @@ export type SslCertType = (typeof SSL_CERT_TYPES)[number];
 export const SSL_CERT_TYPE_LABELS: Record<SslCertType, string> = {
   self_signed: '自签名',
   uploaded: '上传',
-  letsencrypt: 'Let\'s Encrypt',
+  letsencrypt: "Let's Encrypt",
 };
 
-export const SSL_CERT_TYPE_OPTIONS: Array<{ value: SslCertType; label: string }> =
-  createLabelOptions(SSL_CERT_TYPES, SSL_CERT_TYPE_LABELS);
+export const SSL_CERT_TYPE_OPTIONS: Array<{ value: SslCertType; label: string }> = createLabelOptions(
+  SSL_CERT_TYPES,
+  SSL_CERT_TYPE_LABELS,
+);
 
 export const SSL_CERT_STATUSES = ['valid', 'expiring', 'expired', 'invalid'] as const;
 export type SslCertStatus = (typeof SSL_CERT_STATUSES)[number];
@@ -42,8 +57,10 @@ export const SSL_CERT_STATUS_LABELS: Record<SslCertStatus, string> = {
   invalid: '无效',
 };
 
-export const SSL_CERT_STATUS_OPTIONS: Array<{ value: SslCertStatus; label: string }> =
-  createLabelOptions(SSL_CERT_STATUSES, SSL_CERT_STATUS_LABELS);
+export const SSL_CERT_STATUS_OPTIONS: Array<{ value: SslCertStatus; label: string }> = createLabelOptions(
+  SSL_CERT_STATUSES,
+  SSL_CERT_STATUS_LABELS,
+);
 
 /** 证书下载文件类型：公钥证书 / 私钥 */
 export const SSL_CERT_DOWNLOAD_KINDS = ['cert', 'key'] as const;
@@ -60,8 +77,10 @@ export const DB_BACKUP_TYPE_LABELS: Record<DbBackupType, string> = {
   drizzle_export: 'Drizzle 导出',
 };
 
-export const DB_BACKUP_TYPE_OPTIONS: Array<{ value: DbBackupType; label: string }> =
-  createLabelOptions(DB_BACKUP_TYPES, DB_BACKUP_TYPE_LABELS);
+export const DB_BACKUP_TYPE_OPTIONS: Array<{ value: DbBackupType; label: string }> = createLabelOptions(
+  DB_BACKUP_TYPES,
+  DB_BACKUP_TYPE_LABELS,
+);
 
 /** 备份任务状态机：pending → running → success / failed */
 export const DB_BACKUP_STATUSES = ['pending', 'running', 'success', 'failed'] as const;
@@ -74,8 +93,10 @@ export const DB_BACKUP_STATUS_LABELS: Record<DbBackupStatus, string> = {
   failed: '失败',
 };
 
-export const DB_BACKUP_STATUS_OPTIONS: Array<{ value: DbBackupStatus; label: string }> =
-  createLabelOptions(DB_BACKUP_STATUSES, DB_BACKUP_STATUS_LABELS);
+export const DB_BACKUP_STATUS_OPTIONS: Array<{ value: DbBackupStatus; label: string }> = createLabelOptions(
+  DB_BACKUP_STATUSES,
+  DB_BACKUP_STATUS_LABELS,
+);
 
 /** table=普通表 view=视图 matview=物化视图 */
 export const DB_ADMIN_TABLE_KINDS = ['table', 'view', 'matview'] as const;
@@ -89,7 +110,12 @@ export const DB_ADMIN_SQL_EXPORT_MODES = ['ddl', 'data', 'full'] as const;
 export const DB_ADMIN_ORDER_DIRECTIONS = ['asc', 'desc'] as const;
 export type DbAdminSqlExportMode = (typeof DB_ADMIN_SQL_EXPORT_MODES)[number];
 
-export const DB_ADMIN_COLUMN_DIFF_ISSUES = ['missing_in_db', 'extra_in_db', 'type_mismatch', 'nullable_mismatch'] as const;
+export const DB_ADMIN_COLUMN_DIFF_ISSUES = [
+  'missing_in_db',
+  'extra_in_db',
+  'type_mismatch',
+  'nullable_mismatch',
+] as const;
 export type DbAdminColumnDiffIssue = (typeof DB_ADMIN_COLUMN_DIFF_ISSUES)[number];
 
 export const DB_ADMIN_COLUMN_DIFF_ISSUE_LABELS: Record<DbAdminColumnDiffIssue, string> = {
@@ -138,8 +164,10 @@ export const FIREWALL_TYPE_LABELS: Record<FirewallType, string> = {
   unknown: '未知',
 };
 
-export const FIREWALL_TYPE_OPTIONS: Array<{ value: FirewallType; label: string }> =
-  createLabelOptions(FIREWALL_TYPES, FIREWALL_TYPE_LABELS);
+export const FIREWALL_TYPE_OPTIONS: Array<{ value: FirewallType; label: string }> = createLabelOptions(
+  FIREWALL_TYPES,
+  FIREWALL_TYPE_LABELS,
+);
 
 export const FIREWALL_RULE_TYPES = ['allow', 'deny', 'reject'] as const;
 export type FirewallRuleType = (typeof FIREWALL_RULE_TYPES)[number];
@@ -150,8 +178,10 @@ export const FIREWALL_RULE_TYPE_LABELS: Record<FirewallRuleType, string> = {
   reject: '拒止',
 };
 
-export const FIREWALL_RULE_TYPE_OPTIONS: Array<{ value: FirewallRuleType; label: string }> =
-  createLabelOptions(FIREWALL_RULE_TYPES, FIREWALL_RULE_TYPE_LABELS);
+export const FIREWALL_RULE_TYPE_OPTIONS: Array<{ value: FirewallRuleType; label: string }> = createLabelOptions(
+  FIREWALL_RULE_TYPES,
+  FIREWALL_RULE_TYPE_LABELS,
+);
 
 export const FIREWALL_PROTOCOLS = ['tcp', 'udp', 'any'] as const;
 export type FirewallProtocol = (typeof FIREWALL_PROTOCOLS)[number];
@@ -162,8 +192,10 @@ export const FIREWALL_PROTOCOL_LABELS: Record<FirewallProtocol, string> = {
   any: 'ANY',
 };
 
-export const FIREWALL_PROTOCOL_OPTIONS: Array<{ value: FirewallProtocol; label: string }> =
-  createLabelOptions(FIREWALL_PROTOCOLS, FIREWALL_PROTOCOL_LABELS);
+export const FIREWALL_PROTOCOL_OPTIONS: Array<{ value: FirewallProtocol; label: string }> = createLabelOptions(
+  FIREWALL_PROTOCOLS,
+  FIREWALL_PROTOCOL_LABELS,
+);
 
 export const FIREWALL_DIRECTIONS = ['in', 'out', 'any'] as const;
 export type FirewallDirection = (typeof FIREWALL_DIRECTIONS)[number];
@@ -174,8 +206,10 @@ export const FIREWALL_DIRECTION_LABELS: Record<FirewallDirection, string> = {
   any: '任意',
 };
 
-export const FIREWALL_DIRECTION_OPTIONS: Array<{ value: FirewallDirection; label: string }> =
-  createLabelOptions(FIREWALL_DIRECTIONS, FIREWALL_DIRECTION_LABELS);
+export const FIREWALL_DIRECTION_OPTIONS: Array<{ value: FirewallDirection; label: string }> = createLabelOptions(
+  FIREWALL_DIRECTIONS,
+  FIREWALL_DIRECTION_LABELS,
+);
 
 // ─── Nginx 站点 ──────────────────────────────────────────────────────────────
 
@@ -208,8 +242,10 @@ export const PROCESS_KILL_SIGNAL_LABELS: Record<ProcessKillSignal, string> = {
   SIGHUP: 'SIGHUP（挂起/重载）',
 };
 
-export const PROCESS_KILL_SIGNAL_OPTIONS: Array<{ value: ProcessKillSignal; label: string }> =
-  createLabelOptions(PROCESS_KILL_SIGNALS, PROCESS_KILL_SIGNAL_LABELS);
+export const PROCESS_KILL_SIGNAL_OPTIONS: Array<{ value: ProcessKillSignal; label: string }> = createLabelOptions(
+  PROCESS_KILL_SIGNALS,
+  PROCESS_KILL_SIGNAL_LABELS,
+);
 
 /** Windows 进程优先级类 */
 export const PROCESS_PRIORITY_CLASSES = ['Idle', 'BelowNormal', 'Normal', 'AboveNormal', 'High', 'RealTime'] as const;
@@ -224,8 +260,10 @@ export const PROCESS_PRIORITY_CLASS_LABELS: Record<ProcessPriorityClass, string>
   RealTime: 'RealTime（实时，慎用）',
 };
 
-export const PROCESS_PRIORITY_CLASS_OPTIONS: Array<{ value: ProcessPriorityClass; label: string }> =
-  createLabelOptions(PROCESS_PRIORITY_CLASSES, PROCESS_PRIORITY_CLASS_LABELS);
+export const PROCESS_PRIORITY_CLASS_OPTIONS: Array<{ value: ProcessPriorityClass; label: string }> = createLabelOptions(
+  PROCESS_PRIORITY_CLASSES,
+  PROCESS_PRIORITY_CLASS_LABELS,
+);
 
 // ─── 文件系统（宿主机 / SFTP / 远程主机） ─────────────────────────────────────
 
@@ -313,8 +351,10 @@ export const APP_KIND_LABELS: Record<AppKind, string> = {
   service: '服务端应用',
 };
 
-export const APP_KIND_OPTIONS: Array<{ value: AppKind; label: string }> =
-  createLabelOptions(APP_KINDS, APP_KIND_LABELS);
+export const APP_KIND_OPTIONS: Array<{ value: AppKind; label: string }> = createLabelOptions(
+  APP_KINDS,
+  APP_KIND_LABELS,
+);
 
 export const APP_RELEASE_CHANNELS = ['stable', 'beta', 'internal'] as const;
 export type AppReleaseChannel = (typeof APP_RELEASE_CHANNELS)[number];
@@ -325,8 +365,10 @@ export const APP_RELEASE_CHANNEL_LABELS: Record<AppReleaseChannel, string> = {
   internal: '内部版',
 };
 
-export const APP_RELEASE_CHANNEL_OPTIONS: Array<{ value: AppReleaseChannel; label: string }> =
-  createLabelOptions(APP_RELEASE_CHANNELS, APP_RELEASE_CHANNEL_LABELS);
+export const APP_RELEASE_CHANNEL_OPTIONS: Array<{ value: AppReleaseChannel; label: string }> = createLabelOptions(
+  APP_RELEASE_CHANNELS,
+  APP_RELEASE_CHANNEL_LABELS,
+);
 
 /** 版本发布状态机：draft → published → revoked（revoked 可重新 published） */
 export const APP_RELEASE_STATUSES = ['draft', 'published', 'revoked'] as const;
@@ -338,8 +380,10 @@ export const APP_RELEASE_STATUS_LABELS: Record<AppReleaseStatus, string> = {
   revoked: '已撤回',
 };
 
-export const APP_RELEASE_STATUS_OPTIONS: Array<{ value: AppReleaseStatus; label: string }> =
-  createLabelOptions(APP_RELEASE_STATUSES, APP_RELEASE_STATUS_LABELS);
+export const APP_RELEASE_STATUS_OPTIONS: Array<{ value: AppReleaseStatus; label: string }> = createLabelOptions(
+  APP_RELEASE_STATUSES,
+  APP_RELEASE_STATUS_LABELS,
+);
 
 /** 客户端平台；server = 服务端部署包（应用部署推送到运维主机） */
 export const APP_PLATFORMS = ['windows', 'macos', 'linux', 'android', 'ios', 'web', 'server'] as const;
@@ -355,8 +399,10 @@ export const APP_PLATFORM_LABELS: Record<AppPlatform, string> = {
   server: '服务端',
 };
 
-export const APP_PLATFORM_OPTIONS: Array<{ value: AppPlatform; label: string }> =
-  createLabelOptions(APP_PLATFORMS, APP_PLATFORM_LABELS);
+export const APP_PLATFORM_OPTIONS: Array<{ value: AppPlatform; label: string }> = createLabelOptions(
+  APP_PLATFORMS,
+  APP_PLATFORM_LABELS,
+);
 
 /** CPU 架构 */
 export const APP_ARCHES = ['x64', 'arm64', 'universal'] as const;
@@ -368,8 +414,10 @@ export const APP_ARCH_LABELS: Record<AppArch, string> = {
   universal: '通用',
 };
 
-export const APP_ARCH_OPTIONS: Array<{ value: AppArch; label: string }> =
-  createLabelOptions(APP_ARCHES, APP_ARCH_LABELS);
+export const APP_ARCH_OPTIONS: Array<{ value: AppArch; label: string }> = createLabelOptions(
+  APP_ARCHES,
+  APP_ARCH_LABELS,
+);
 
 /**
  * 制品类型。
@@ -388,8 +436,10 @@ export const APP_ARTIFACT_KIND_LABELS: Record<AppArtifactKind, string> = {
   archive: '部署包',
 };
 
-export const APP_ARTIFACT_KIND_OPTIONS: Array<{ value: AppArtifactKind; label: string }> =
-  createLabelOptions(APP_ARTIFACT_KINDS, APP_ARTIFACT_KIND_LABELS);
+export const APP_ARTIFACT_KIND_OPTIONS: Array<{ value: AppArtifactKind; label: string }> = createLabelOptions(
+  APP_ARTIFACT_KINDS,
+  APP_ARTIFACT_KIND_LABELS,
+);
 
 /** 走文件上传的制品类型（external 走外链录入，不上传文件） */
 export const APP_FILE_ARTIFACT_KINDS = ['installer', 'hotupdate', 'metadata', 'archive'] as const;
@@ -449,8 +499,10 @@ export const DEPLOY_RESTART_MODE_LABELS: Record<DeployRestartMode, string> = {
   none: '无需重启',
 };
 
-export const DEPLOY_RESTART_MODE_OPTIONS: Array<{ value: DeployRestartMode; label: string }> =
-  createLabelOptions(DEPLOY_RESTART_MODES, DEPLOY_RESTART_MODE_LABELS);
+export const DEPLOY_RESTART_MODE_OPTIONS: Array<{ value: DeployRestartMode; label: string }> = createLabelOptions(
+  DEPLOY_RESTART_MODES,
+  DEPLOY_RESTART_MODE_LABELS,
+);
 
 /** 健康检查方式（在目标主机上执行：http 用 curl、tcp 探端口、command 自定义命令退出码） */
 export const DEPLOY_HEALTH_CHECK_TYPES = ['none', 'http', 'tcp', 'command'] as const;
@@ -475,8 +527,10 @@ export const DEPLOY_STRATEGY_LABELS: Record<DeployStrategy, string> = {
   parallel: '并行',
 };
 
-export const DEPLOY_STRATEGY_OPTIONS: Array<{ value: DeployStrategy; label: string }> =
-  createLabelOptions(DEPLOY_STRATEGIES, DEPLOY_STRATEGY_LABELS);
+export const DEPLOY_STRATEGY_OPTIONS: Array<{ value: DeployStrategy; label: string }> = createLabelOptions(
+  DEPLOY_STRATEGIES,
+  DEPLOY_STRATEGY_LABELS,
+);
 
 /** 一次 run 的类型：deploy 部署新版本 / rollback 切回主机上已有的 release / restart 只重启 */
 export const DEPLOY_RUN_KINDS = ['deploy', 'rollback', 'restart'] as const;
@@ -488,8 +542,10 @@ export const DEPLOY_RUN_KIND_LABELS: Record<DeployRunKind, string> = {
   restart: '重启',
 };
 
-export const DEPLOY_RUN_KIND_OPTIONS: Array<{ value: DeployRunKind; label: string }> =
-  createLabelOptions(DEPLOY_RUN_KINDS, DEPLOY_RUN_KIND_LABELS);
+export const DEPLOY_RUN_KIND_OPTIONS: Array<{ value: DeployRunKind; label: string }> = createLabelOptions(
+  DEPLOY_RUN_KINDS,
+  DEPLOY_RUN_KIND_LABELS,
+);
 
 /** run 状态：partial = 部分主机失败（含已自动回滚的主机） */
 export const DEPLOY_RUN_STATUSES = ['pending', 'running', 'succeeded', 'partial', 'failed', 'cancelled'] as const;
@@ -504,8 +560,10 @@ export const DEPLOY_RUN_STATUS_LABELS: Record<DeployRunStatus, string> = {
   cancelled: '已取消',
 };
 
-export const DEPLOY_RUN_STATUS_OPTIONS: Array<{ value: DeployRunStatus; label: string }> =
-  createLabelOptions(DEPLOY_RUN_STATUSES, DEPLOY_RUN_STATUS_LABELS);
+export const DEPLOY_RUN_STATUS_OPTIONS: Array<{ value: DeployRunStatus; label: string }> = createLabelOptions(
+  DEPLOY_RUN_STATUSES,
+  DEPLOY_RUN_STATUS_LABELS,
+);
 
 export const DEPLOY_RUN_TERMINAL_STATUSES: readonly DeployRunStatus[] = ['succeeded', 'partial', 'failed', 'cancelled'];
 
@@ -514,7 +572,15 @@ export function isDeployRunTerminal(status: DeployRunStatus): boolean {
 }
 
 /** 单台主机在一次 run 中的状态：rolled_back = 健康检查失败后已自动切回上一版；skipped = 因失败即停未执行 */
-export const DEPLOY_HOST_STATUSES = ['pending', 'running', 'succeeded', 'failed', 'rolled_back', 'skipped', 'cancelled'] as const;
+export const DEPLOY_HOST_STATUSES = [
+  'pending',
+  'running',
+  'succeeded',
+  'failed',
+  'rolled_back',
+  'skipped',
+  'cancelled',
+] as const;
 export type DeployHostStatus = (typeof DEPLOY_HOST_STATUSES)[number];
 
 export const DEPLOY_HOST_STATUS_LABELS: Record<DeployHostStatus, string> = {
@@ -528,7 +594,16 @@ export const DEPLOY_HOST_STATUS_LABELS: Record<DeployHostStatus, string> = {
 };
 
 /** 部署流水线步骤（每台主机按序执行；rollback / restart 只走其中一部分） */
-export const DEPLOY_STEPS = ['preflight', 'upload', 'unpack', 'before_switch', 'switch', 'restart', 'health_check', 'prune'] as const;
+export const DEPLOY_STEPS = [
+  'preflight',
+  'upload',
+  'unpack',
+  'before_switch',
+  'switch',
+  'restart',
+  'health_check',
+  'prune',
+] as const;
 export type DeployStep = (typeof DEPLOY_STEPS)[number];
 
 export const DEPLOY_STEP_LABELS: Record<DeployStep, string> = {
@@ -554,7 +629,23 @@ export const DEPLOY_SHARED_PATH_RE = /^(?!\.\.(\/|$))(?!.*\/\.\.(\/|$))[A-Za-z0-
 export const DEPLOY_ENV_NAME_RE = /^[A-Z_][A-Z0-9_]{0,63}$/;
 
 /** 部署根目录禁止落在这些系统目录之内（或等于它们） */
-export const DEPLOY_FORBIDDEN_ROOTS = ['/', '/bin', '/boot', '/dev', '/etc', '/lib', '/lib64', '/proc', '/root', '/run', '/sbin', '/sys', '/usr', '/var/lib', '/var/run'] as const;
+export const DEPLOY_FORBIDDEN_ROOTS = [
+  '/',
+  '/bin',
+  '/boot',
+  '/dev',
+  '/etc',
+  '/lib',
+  '/lib64',
+  '/proc',
+  '/root',
+  '/run',
+  '/sbin',
+  '/sys',
+  '/usr',
+  '/var/lib',
+  '/var/run',
+] as const;
 
 // ─── 日志文件打包下载 ────────────────────────────────────────────────────────
 

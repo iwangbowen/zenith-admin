@@ -57,23 +57,59 @@ export const bizPayDemoHandlers = [
     if (demo.status === 'paid') return badRequest('该示例单已支付，无需重复发起');
     const payMethod = body.payMethod;
     const channel = PAYMENT_METHOD_CHANNEL[payMethod];
-    const configId = body.applicationId === 3 && channel === 'alipay' ? 2
-      : (body.applicationId === 1 || body.applicationId === 2) && channel === 'wechat' ? 1 : null;
-    const config = mockPaymentChannels.find(item => item.id === configId && item.status === 'enabled');
+    const configId =
+      body.applicationId === 3 && channel === 'alipay'
+        ? 2
+        : (body.applicationId === 1 || body.applicationId === 2) && channel === 'wechat'
+          ? 1
+          : null;
+    const config = mockPaymentChannels.find((item) => item.id === configId && item.status === 'enabled');
     if (!config) return badRequest('支付应用未绑定所选支付方式对应的商户配置');
-    const existing = demo.paymentOrderNo ? mockPaymentOrders.find(item => item.orderNo === demo.paymentOrderNo && ['pending', 'paying'].includes(item.status)) : undefined;
-    if (existing && (existing.appId !== body.applicationId || existing.payMethod !== payMethod || existing.amount !== demo.amount)) {
+    const existing = demo.paymentOrderNo
+      ? mockPaymentOrders.find(
+          (item) => item.orderNo === demo.paymentOrderNo && ['pending', 'paying'].includes(item.status),
+        )
+      : undefined;
+    if (
+      existing &&
+      (existing.appId !== body.applicationId || existing.payMethod !== payMethod || existing.amount !== demo.amount)
+    ) {
       return badRequest('该示例单已有不同支付参数的处理中订单');
     }
     const order = withMockNumberingTransaction(() => {
-      const order = existing ?? createNumberedMockPaymentOrder({ scene: 'payment.order',
-        allocationKey: `app:${body.applicationId}:request:${crypto.randomUUID()}`, values: {
-          appId: body.applicationId, channel, channelConfigId: config.id, channelAccountId: config.id, credentialVersion: 1,
-          payMethod, bizType: 'biz_pay_demo', bizId: String(demo.id), subject: demo.subject, body: null,
-          amount: demo.amount, currency: 'CNY', status: 'paying', userId: 1, openId: body.openId ?? null,
-          channelTradeNo: null, clientIp: '127.0.0.1', departmentId: null, paidAmount: null, feeAmount: null, netAmount: null,
-          paidAt: null, expiredAt: null, errorMessage: null, version: 0,
-        } });
+      const order =
+        existing ??
+        createNumberedMockPaymentOrder({
+          scene: 'payment.order',
+          allocationKey: `app:${body.applicationId}:request:${crypto.randomUUID()}`,
+          values: {
+            appId: body.applicationId,
+            channel,
+            channelConfigId: config.id,
+            channelAccountId: config.id,
+            credentialVersion: 1,
+            payMethod,
+            bizType: 'biz_pay_demo',
+            bizId: String(demo.id),
+            subject: demo.subject,
+            body: null,
+            amount: demo.amount,
+            currency: 'CNY',
+            status: 'paying',
+            userId: 1,
+            openId: body.openId ?? null,
+            channelTradeNo: null,
+            clientIp: '127.0.0.1',
+            departmentId: null,
+            paidAmount: null,
+            feeAmount: null,
+            netAmount: null,
+            paidAt: null,
+            expiredAt: null,
+            errorMessage: null,
+            version: 0,
+          },
+        });
       demo.status = 'paying';
       demo.payMethod = payMethod;
       demo.paymentOrderNo = order.orderNo;
@@ -97,7 +133,7 @@ export const bizPayDemoHandlers = [
     const demo = requireItem(mockBizPayDemos, params.id, '示例单不存在');
     if (!demo.paymentOrderNo) return badRequest('请先创建支付订单');
     if (demo.status === 'paid') return ok(demo, '已模拟支付成功');
-    const order = mockPaymentOrders.find(item => item.orderNo === demo.paymentOrderNo);
+    const order = mockPaymentOrders.find((item) => item.orderNo === demo.paymentOrderNo);
     if (!order) return badRequest('关联支付订单不存在');
     if (!['pending', 'paying', 'success'].includes(order.status)) return badRequest('关联支付订单当前状态不可模拟成功');
     withMockNumberingTransaction(() => {

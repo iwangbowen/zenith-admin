@@ -10,7 +10,11 @@ import { analyticsHandlers } from '@/mocks/handlers/analytics';
 const ORIGIN = MOCK_ORIGIN;
 
 // oxlint-disable-next-line typescript/no-explicit-any -- 测试中按需访问任意 data 形状
-interface ApiEnvelope { code: number; message: string; data: any }
+interface ApiEnvelope {
+  code: number;
+  message: string;
+  data: any;
+}
 
 /** 遍历 handlers，返回首个匹配该请求的响应体（解析 JSON 包裹）。 */
 async function call(method: string, path: string, body?: unknown): Promise<ApiEnvelope> {
@@ -20,8 +24,10 @@ async function call(method: string, path: string, body?: unknown): Promise<ApiEn
       headers: { 'content-type': 'application/json' },
       body: body != null ? JSON.stringify(body) : undefined,
     });
-    const res = await (h as unknown as { run: (a: unknown) => Promise<{ response?: Response } | null> })
-      .run({ request, requestId: `t-${Math.random()}` });
+    const res = await (h as unknown as { run: (a: unknown) => Promise<{ response?: Response } | null> }).run({
+      request,
+      requestId: `t-${Math.random()}`,
+    });
     if (res?.response) return res.response.json() as Promise<ApiEnvelope>;
   }
   throw new Error(`no handler matched ${method} ${path}`);
@@ -32,11 +38,19 @@ describe('analytics 治理闭环 handlers smoke', () => {
     const j = await call('GET', '/api/analytics/event-overrides?page=1&pageSize=20');
     expect(j.code).toBe(0);
     expect(j.data.total).toBeGreaterThan(0);
-    expect(j.data.list.some((o: { eventName: string; status: string }) => o.eventName === 'order_submit' && o.status === 'disabled')).toBe(true);
+    expect(
+      j.data.list.some(
+        (o: { eventName: string; status: string }) => o.eventName === 'order_submit' && o.status === 'disabled',
+      ),
+    ).toBe(true);
   });
 
   it('租户覆盖：创建 / 更新 / 删除', async () => {
-    const created = await call('POST', '/api/analytics/event-overrides', { eventName: 'custom_test_event', status: 'disabled', reason: '测试' });
+    const created = await call('POST', '/api/analytics/event-overrides', {
+      eventName: 'custom_test_event',
+      status: 'disabled',
+      reason: '测试',
+    });
     expect(created.code).toBe(0);
     const id = created.data.id;
     expect(created.data.eventName).toBe('custom_test_event');
@@ -82,7 +96,9 @@ describe('analytics 治理闭环 handlers smoke', () => {
   it('事件调试：eventName 过滤', async () => {
     const j = await call('GET', '/api/analytics/debug/events?page=1&pageSize=50&eventName=order_submit');
     expect(j.code).toBe(0);
-    expect(j.data.list.every((e: { eventName: string | null }) => (e.eventName ?? '').includes('order_submit'))).toBe(true);
+    expect(j.data.list.every((e: { eventName: string | null }) => (e.eventName ?? '').includes('order_submit'))).toBe(
+      true,
+    );
   });
 
   it('聚合重建：提交后返回 AsyncTask（异步任务化，非同步完成）', async () => {

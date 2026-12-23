@@ -47,7 +47,8 @@ export const workflowMonitorKeys = {
   monitorLists: contractKey(workflowInstanceContract.monitor),
   monitorList: (params: WorkflowMonitorListParams) => contractKey(workflowInstanceContract.monitor, { query: params }),
   taskMonitorLists: contractKey(workflowTaskContract.taskMonitor),
-  taskMonitorList: (params: WorkflowTaskMonitorParams) => contractKey(workflowTaskContract.taskMonitor, { query: params }),
+  taskMonitorList: (params: WorkflowTaskMonitorParams) =>
+    contractKey(workflowTaskContract.taskMonitor, { query: params }),
   /** 监控视角的实例详情与「我的申请」等处的详情是同一份缓存（同一契约操作） */
   monitorDetail: (id: number) => workflowInstanceKeys.detail(id),
   /** 监控筛选含业务系统主导及历史状态，由定义域统一失效。 */
@@ -55,7 +56,8 @@ export const workflowMonitorKeys = {
   definitionDetail: (id: number) => contractKey(workflowDefinitionContract.detail, { params: { id } }),
   diagnostics: (id: number) => contractKey(workflowInstanceOpsContract.diagnostics, { params: { id } }),
   trace: (id: number) => contractKey(workflowInstanceOpsContract.trace, { params: { id } }),
-  analytics: (definitionId: number | undefined) => contractKey(workflowInstanceContract.analytics, { query: { definitionId } }),
+  analytics: (definitionId: number | undefined) =>
+    contractKey(workflowInstanceContract.analytics, { query: { definitionId } }),
   overdue: (definitionId: number | undefined) =>
     contractKey(workflowInstanceContract.overdue, { query: { pageSize: OVERDUE_PAGE_SIZE, definitionId } }),
   jobLists: contractKey(workflowEngineContract.jobs),
@@ -70,7 +72,8 @@ export const workflowMonitorKeys = {
   jobFailureClusters: (dimension: WorkflowJobClusterDimension | undefined) =>
     contractKey(workflowEngineContract.failureClusters, { query: { dimension } }),
   compensationLists: contractKey(workflowInstanceOpsContract.compensations),
-  compensationList: (params: WorkflowCompensationListParams) => contractKey(workflowInstanceOpsContract.compensations, { query: params }),
+  compensationList: (params: WorkflowCompensationListParams) =>
+    contractKey(workflowInstanceOpsContract.compensations, { query: params }),
   compensationDetails: contractKey(workflowInstanceOpsContract.compensationDetail),
   compensationDetail: (id: number) => contractKey(workflowInstanceOpsContract.compensationDetail, { params: { id } }),
   /** 引擎诊断是 introspection + healthHistory 的组合查询，挂在 introspection 前缀之下 */
@@ -93,11 +96,19 @@ export function workflowMonitorInstanceDetailQuery(id: number) {
 }
 
 export function useWorkflowInstanceDetail(id: number | undefined, enabled = true) {
-  return useApiQuery(workflowInstanceContract.detail, { params: { id: id ?? 0 } }, { enabled: enabled && id !== undefined });
+  return useApiQuery(
+    workflowInstanceContract.detail,
+    { params: { id: id ?? 0 } },
+    { enabled: enabled && id !== undefined },
+  );
 }
 
 export function workflowMonitorDefinitionDetailQuery(id: number, options?: { silent?: boolean }) {
-  return apiQueryOptions(workflowDefinitionContract.detail, { params: { id } }, { requestOptions: { silent: options?.silent } });
+  return apiQueryOptions(
+    workflowDefinitionContract.detail,
+    { params: { id } },
+    { requestOptions: { silent: options?.silent } },
+  );
 }
 
 export function useWorkflowDefinitionDetail(id: number | undefined, enabled = true, options?: { silent?: boolean }) {
@@ -113,7 +124,11 @@ export function useWorkflowMonitorDefinitionOptions(enabled = true) {
 }
 
 export function useWorkflowRuntimeDiagnostics(id: number | undefined, enabled = true) {
-  return useApiQuery(workflowInstanceOpsContract.diagnostics, { params: { id: id ?? 0 } }, { enabled: enabled && id !== undefined });
+  return useApiQuery(
+    workflowInstanceOpsContract.diagnostics,
+    { params: { id: id ?? 0 } },
+    { enabled: enabled && id !== undefined },
+  );
 }
 
 export function useWorkflowInstanceTrace(instanceId: number, enabled = true) {
@@ -130,7 +145,11 @@ export function fetchWorkflowTraceDiagnosticBundle(correlationId: string) {
   return api(workflowEngineContract.jobChainBundle, { params: { correlationId } });
 }
 
-export function useWorkflowAnalytics(definitionId: number | undefined, days = 14, timeAxis: 'created' | 'submitted' | 'completed' = 'created') {
+export function useWorkflowAnalytics(
+  definitionId: number | undefined,
+  days = 14,
+  timeAxis: 'created' | 'submitted' | 'completed' = 'created',
+) {
   return useApiQuery(workflowInstanceContract.analytics, { query: { definitionId, days, timeAxis } });
 }
 
@@ -143,11 +162,19 @@ export function useWorkflowJobList(params: WorkflowJobListParams) {
 }
 
 export function useWorkflowJobDetail(id: number | undefined, enabled = true) {
-  return useApiQuery(workflowEngineContract.jobDetail, { params: { id: id ?? 0 } }, { enabled: enabled && id !== undefined });
+  return useApiQuery(
+    workflowEngineContract.jobDetail,
+    { params: { id: id ?? 0 } },
+    { enabled: enabled && id !== undefined },
+  );
 }
 
 export function useWorkflowJobChain(correlationId: string | undefined, enabled = true) {
-  return useApiQuery(workflowEngineContract.jobChain, { params: { correlationId: correlationId ?? '' } }, { enabled: enabled && !!correlationId });
+  return useApiQuery(
+    workflowEngineContract.jobChain,
+    { params: { correlationId: correlationId ?? '' } },
+    { enabled: enabled && !!correlationId },
+  );
 }
 
 export function useWorkflowJobRuntimeStatus() {
@@ -159,15 +186,27 @@ export function useWorkflowJobSummary() {
 }
 
 export function useWorkflowJobFailureClusters(dimension: WorkflowJobClusterDimension | undefined, enabled = true) {
-  return useApiQuery(workflowEngineContract.failureClusters, { query: { dimension } }, { enabled: enabled && !!dimension });
+  return useApiQuery(
+    workflowEngineContract.failureClusters,
+    { query: { dimension } },
+    { enabled: enabled && !!dimension },
+  );
 }
 
 export function useWorkflowCompensationList(params: WorkflowCompensationListParams) {
-  return useApiQuery(workflowInstanceOpsContract.compensations, { query: params }, { placeholderData: keepPreviousData });
+  return useApiQuery(
+    workflowInstanceOpsContract.compensations,
+    { query: params },
+    { placeholderData: keepPreviousData },
+  );
 }
 
 export function useWorkflowCompensationDetail(id: number | undefined, enabled = true) {
-  return useApiQuery(workflowInstanceOpsContract.compensationDetail, { params: { id: id ?? 0 } }, { enabled: enabled && id !== undefined });
+  return useApiQuery(
+    workflowInstanceOpsContract.compensationDetail,
+    { params: { id: id ?? 0 } },
+    { enabled: enabled && id !== undefined },
+  );
 }
 
 /** Current state and platform history have independent loading/error boundaries. */
@@ -177,16 +216,30 @@ export function useWorkflowEngineDiagnostics(params: WorkflowEngineDiagnosticsPa
   const current = useQuery({
     queryKey: workflowMonitorKeys.engineDiagnostics(params),
     queryFn: async () => {
-      const introspection = await api(workflowEngineContract.introspection, { query: { thresholdMinutes: params.thresholdMinutes } });
+      const introspection = await api(workflowEngineContract.introspection, {
+        query: { thresholdMinutes: params.thresholdMinutes },
+      });
       return { introspection, fetchedAt: Date.now() };
     },
     refetchInterval,
     refetchIntervalInBackground: false,
   });
   const platform = platformPermission && current.data?.introspection.scope === 'platform';
-  const history = useApiQuery(workflowEngineContract.healthHistory, { query: { hours: params.historyHours } }, { enabled: platform, refetchInterval });
+  const history = useApiQuery(
+    workflowEngineContract.healthHistory,
+    { query: { hours: params.historyHours } },
+    { enabled: platform, refetchInterval },
+  );
   // oxlint-disable-next-line query/no-rest-destructuring -- Preserve the public query result while exposing independently fetched history.
-  return { ...current, data: current.data ? { ...current.data, history: history.data ?? null, historyError: history.error } : undefined, refetch: async () => { const result = await current.refetch(); if (platform) await history.refetch(); return result; } };
+  return {
+    ...current,
+    data: current.data ? { ...current.data, history: history.data ?? null, historyError: history.error } : undefined,
+    refetch: async () => {
+      const result = await current.refetch();
+      if (platform) await history.refetch();
+      return result;
+    },
+  };
 }
 
 // ─── 实例状态变更（管理员） ───
@@ -196,7 +249,8 @@ export function useWorkflowEngineDiagnostics(params: WorkflowEngineDiagnosticsPa
  * 影响面与用户侧实例状态变化一致（监控列表与统计卡、任务监控、详情 / 诊断 / 轨迹、作业账本、
  * 当事人的待办 / 我的申请 / 已办 / 抄送），统一走实例域 helper；已发布定义下拉与定义详情不受影响。
  */
-const invalidateInstanceRuntime = (qc: QueryClient, instanceId?: number) => invalidateAfterInstanceChange(qc, instanceId);
+const invalidateInstanceRuntime = (qc: QueryClient, instanceId?: number) =>
+  invalidateAfterInstanceChange(qc, instanceId);
 
 export function useCancelWorkflowInstance() {
   return useApiMutation(workflowInstanceContract.cancel, {
@@ -221,7 +275,9 @@ export function useMigrateWorkflowInstance() {
     invalidate: (qc, _output, { params }) => {
       invalidateInstanceRuntime(qc, params.id);
       // 迁移记录与预检结果随版本变化
-      void qc.invalidateQueries({ queryKey: contractKey(workflowInstanceOpsContract.migrations, { params: { id: params.id } }) });
+      void qc.invalidateQueries({
+        queryKey: contractKey(workflowInstanceOpsContract.migrations, { params: { id: params.id } }),
+      });
     },
   });
 }
@@ -393,7 +449,11 @@ export function useWorkflowHandover() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ body }: InputOf<typeof workflowTaskContract.handover>) =>
-      api(workflowTaskContract.handover, { body }, { headers: { 'X-Idempotency-Key': `workflow-handover-${body.fromUserId}-${body.toUserId}` } }),
+      api(
+        workflowTaskContract.handover,
+        { body },
+        { headers: { 'X-Idempotency-Key': `workflow-handover-${body.fromUserId}-${body.toUserId}` } },
+      ),
     onSuccess: (_result, { body }) => {
       invalidateInstanceRuntime(qc);
       if (body.disableDelegations) void qc.invalidateQueries({ queryKey: workflowDelegationKeys.lists });

@@ -1,11 +1,13 @@
 import type { WorkflowFormField } from './types';
 
 type Values = Record<string, unknown>;
-const record = (value: unknown): Values => value && typeof value === 'object' && !Array.isArray(value) ? value as Values : {};
+const record = (value: unknown): Values =>
+  value && typeof value === 'object' && !Array.isArray(value) ? (value as Values) : {};
 
 /** Traverse only declared file fields. Layout containers do not change the value path. */
 export async function mapWorkflowFormAttachments(
-  fields: WorkflowFormField[], values: Values,
+  fields: WorkflowFormField[],
+  values: Values,
   resolve: (value: unknown, field: WorkflowFormField, path: string, fieldKeys: string[]) => Promise<unknown>,
 ): Promise<Values> {
   async function walk(fields: WorkflowFormField[], source: Values, path: string[], parents: string[]): Promise<Values> {

@@ -15,7 +15,13 @@ interface WsOverviewPaneProps {
 
 /** 连接总览页签：关系拓扑、连接趋势与客户端类型分布同屏。 */
 export default function WsOverviewPane({
-  metrics, nodeRates, live, clientStats, onOpenConnection, onInspectTopic, onSelectNode,
+  metrics,
+  nodeRates,
+  live,
+  clientStats,
+  onOpenConnection,
+  onInspectTopic,
+  onSelectNode,
 }: WsOverviewPaneProps) {
   return (
     <div className="ws-monitor-view-pane">

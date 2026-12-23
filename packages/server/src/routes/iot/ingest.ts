@@ -11,12 +11,16 @@ import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
 import { lazyService } from '../../lib/lazy-service';
 const { touchDevice } = lazyService(() => import('../../services/iot/iot-access.service'));
-const { ingestTelemetry, pullPendingCommands, ackIotCommand } = lazyService(() => import('../../services/iot/iot-telemetry.service'));
+const { ingestTelemetry, pullPendingCommands, ackIotCommand } = lazyService(
+  () => import('../../services/iot/iot-telemetry.service'),
+);
 const { ingestIotDeviceEvents } = lazyService(() => import('../../services/iot/iot-events.service'));
 const { ingestIotDeviceLogs } = lazyService(() => import('../../services/iot/iot-device-logs.service'));
 const { ingestGatewayBatch, ingestGatewayEvent } = lazyService(() => import('../../services/iot/iot-topology.service'));
 const { getIotDesiredPayload } = lazyService(() => import('../../services/iot/iot-shadow.service'));
-const { ensureOtaDownloadAllowed, getPendingOtaPayload, reportIotOtaProgress } = lazyService(() => import('../../services/iot/iot-ota.service'));
+const { ensureOtaDownloadAllowed, getPendingOtaPayload, reportIotOtaProgress } = lazyService(
+  () => import('../../services/iot/iot-ota.service'),
+);
 const { getFileAccessUrl } = lazyService(() => import('../../services/files/files.service'));
 
 const ingestRouter = new OpenAPIHono({ defaultHook: validationHook });

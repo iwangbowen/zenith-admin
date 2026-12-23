@@ -38,31 +38,31 @@ async function expectCsrfRejection(response: Response) {
 }
 
 describe('CSRF middleware', () => {
-  it.each(['auth', 'member-auth'] as const)(
-    'allows an originless DELETE through the %s Bearer gate',
-    async (kind) => {
-      const app = createApp();
-      app.delete('/api/documents/7', bearerGate(kind), (c) => c.json(okBody(null, '删除成功'), 200));
+  it.each(['auth', 'member-auth'] as const)('allows an originless DELETE through the %s Bearer gate', async (kind) => {
+    const app = createApp();
+    app.delete('/api/documents/7', bearerGate(kind), (c) => c.json(okBody(null, '删除成功'), 200));
 
-      const response = await app.request('/api/documents/7', {
-        method: 'DELETE',
-        headers: { Authorization: AUTHORIZATION },
-      });
+    const response = await app.request('/api/documents/7', {
+      method: 'DELETE',
+      headers: { Authorization: AUTHORIZATION },
+    });
 
-      expect(response.status).toBe(200);
-      expect(await response.json()).toEqual(okBody(null, '删除成功'));
-    },
-  );
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual(okBody(null, '删除成功'));
+  });
 
   it('preserves originless form POST and multipart upload bodies after the Bearer gate', async () => {
     const app = createApp();
     app.post('/api/documents', bearerGate(), async (c) => {
       const body = await c.req.parseBody();
       const file = body.file;
-      return c.json(okBody({
-        title: body.title,
-        file: file instanceof File ? { name: file.name, text: await file.text() } : null,
-      }), 200);
+      return c.json(
+        okBody({
+          title: body.title,
+          file: file instanceof File ? { name: file.name, text: await file.text() } : null,
+        }),
+        200,
+      );
     });
 
     const formResponse = await app.request('/api/documents', {
@@ -82,10 +82,12 @@ describe('CSRF middleware', () => {
       body: upload,
     });
     expect(uploadResponse.status).toBe(200);
-    expect(await uploadResponse.json()).toEqual(okBody({
-      title: '上传文档',
-      file: { name: 'document.txt', text: 'document content' },
-    }));
+    expect(await uploadResponse.json()).toEqual(
+      okBody({
+        title: '上传文档',
+        file: { name: 'document.txt', text: 'document content' },
+      }),
+    );
   });
 
   it.each([undefined, '', 'Bearer', 'Bearer   ', 'Basic credentials', 'Bearer fake token'])(
@@ -94,10 +96,12 @@ describe('CSRF middleware', () => {
       const app = createApp();
       app.delete('/api/documents/7', bearerGate(), (c) => c.json(okBody(null), 200));
 
-      await expectCsrfRejection(await app.request('/api/documents/7', {
-        method: 'DELETE',
-        headers: authorization === undefined ? {} : { Authorization: authorization },
-      }));
+      await expectCsrfRejection(
+        await app.request('/api/documents/7', {
+          method: 'DELETE',
+          headers: authorization === undefined ? {} : { Authorization: authorization },
+        }),
+      );
     },
   );
 
@@ -123,10 +127,12 @@ describe('CSRF middleware', () => {
     });
 
     for (const path of ['/api/public/action', '/api/cookie/action']) {
-      await expectCsrfRejection(await app.request(path, {
-        method: 'POST',
-        headers: { Authorization: AUTHORIZATION, Cookie: 'session=valid' },
-      }));
+      await expectCsrfRejection(
+        await app.request(path, {
+          method: 'POST',
+          headers: { Authorization: AUTHORIZATION, Cookie: 'session=valid' },
+        }),
+      );
     }
   });
 
@@ -141,24 +147,26 @@ describe('CSRF middleware', () => {
     const app = createApp();
     app.delete('/api/documents/7', bearerGate(), (c) => c.json(okBody(null), 200));
 
-    await expectCsrfRejection(await app.request('/api/documents/7', {
-      method: 'DELETE',
-      headers: { Authorization: AUTHORIZATION, ...headers },
-    }));
+    await expectCsrfRejection(
+      await app.request('/api/documents/7', {
+        method: 'DELETE',
+        headers: { Authorization: AUTHORIZATION, ...headers },
+      }),
+    );
   });
 
-  it.each<Record<string, string>>([
-    { Origin: ALLOWED_ORIGIN },
-    { 'Sec-Fetch-Site': 'same-origin' },
-  ])('preserves Hono source validation for trusted browser headers %j', async (headers) => {
-    const app = createApp();
-    app.post('/api/public/action', (c) => c.json(okBody(null), 200));
+  it.each<Record<string, string>>([{ Origin: ALLOWED_ORIGIN }, { 'Sec-Fetch-Site': 'same-origin' }])(
+    'preserves Hono source validation for trusted browser headers %j',
+    async (headers) => {
+      const app = createApp();
+      app.post('/api/public/action', (c) => c.json(okBody(null), 200));
 
-    const response = await app.request('/api/public/action', { method: 'POST', headers });
+      const response = await app.request('/api/public/action', { method: 'POST', headers });
 
-    expect(response.status).toBe(200);
-    expect(await response.json()).toEqual(okBody(null));
-  });
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual(okBody(null));
+    },
+  );
 
   it('preserves the existing JSON and safe-method behavior without any Bearer exemption', async () => {
     const app = createApp();
@@ -210,10 +218,12 @@ describe('CSRF middleware', () => {
     app.delete('/api/documents/public', (c) => c.json(okBody('public'), 200));
     app.delete('/api/documents/:id', bearerGate(), (c) => c.json(okBody('protected'), 200));
 
-    await expectCsrfRejection(await app.request('/api/documents/public', {
-      method: 'DELETE',
-      headers: { Authorization: AUTHORIZATION },
-    }));
+    await expectCsrfRejection(
+      await app.request('/api/documents/public', {
+        method: 'DELETE',
+        headers: { Authorization: AUTHORIZATION },
+      }),
+    );
     const protectedResponse = await app.request('/api/documents/7', {
       method: 'DELETE',
       headers: { Authorization: AUTHORIZATION },
@@ -254,32 +264,37 @@ describe('CSRF middleware', () => {
     app.delete('/api/documents/7', (c) => c.json(okBody('public'), 200));
     app.delete('/api/documents/7', bearerGate(), (c) => c.json(okBody('protected'), 200));
 
-    await expectCsrfRejection(await app.request('/api/documents/7', {
-      method: 'DELETE',
-      headers: { Authorization: AUTHORIZATION },
-    }));
-  });
-
-  it.each([undefined, ALLOWED_ORIGIN])('preserves later permission and business 403 messages with Origin %j', async (origin) => {
-    const app = createApp();
-    const permissionGate: MiddlewareHandler = () => {
-      throw new HTTPException(403, { message: '没有操作权限' });
-    };
-    app.delete('/api/documents/permission-denied', bearerGate(), permissionGate, (c) => c.json(okBody(null), 200));
-    app.delete('/api/documents/business-denied', bearerGate(), () => {
-      throw new HTTPException(403, { message: '文档已锁定' });
-    });
-
-    for (const [path, message] of [
-      ['/api/documents/permission-denied', '没有操作权限'],
-      ['/api/documents/business-denied', '文档已锁定'],
-    ]) {
-      const response = await app.request(path, {
+    await expectCsrfRejection(
+      await app.request('/api/documents/7', {
         method: 'DELETE',
-        headers: { Authorization: AUTHORIZATION, ...(origin === undefined ? {} : { Origin: origin }) },
-      });
-      expect(response.status).toBe(403);
-      expect(await response.json()).toEqual(errBody(message, 403));
-    }
+        headers: { Authorization: AUTHORIZATION },
+      }),
+    );
   });
+
+  it.each([undefined, ALLOWED_ORIGIN])(
+    'preserves later permission and business 403 messages with Origin %j',
+    async (origin) => {
+      const app = createApp();
+      const permissionGate: MiddlewareHandler = () => {
+        throw new HTTPException(403, { message: '没有操作权限' });
+      };
+      app.delete('/api/documents/permission-denied', bearerGate(), permissionGate, (c) => c.json(okBody(null), 200));
+      app.delete('/api/documents/business-denied', bearerGate(), () => {
+        throw new HTTPException(403, { message: '文档已锁定' });
+      });
+
+      for (const [path, message] of [
+        ['/api/documents/permission-denied', '没有操作权限'],
+        ['/api/documents/business-denied', '文档已锁定'],
+      ]) {
+        const response = await app.request(path, {
+          method: 'DELETE',
+          headers: { Authorization: AUTHORIZATION, ...(origin === undefined ? {} : { Origin: origin }) },
+        });
+        expect(response.status).toBe(403);
+        expect(await response.json()).toEqual(errBody(message, 403));
+      }
+    },
+  );
 });

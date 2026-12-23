@@ -159,7 +159,11 @@ function broadcastToObservers(session: TerminalSession, message: unknown): void 
   if (session.observers.size === 0) return;
   const text = JSON.stringify(message);
   for (const obs of session.observers) {
-    try { obs.send(text); } catch { /* ignore broken observer */ }
+    try {
+      obs.send(text);
+    } catch {
+      /* ignore broken observer */
+    }
   }
 }
 
@@ -214,10 +218,18 @@ export function reattachClient(session: TerminalSession, ws: ClientConn): void {
  * POSIX 下补一次进程组信号，把整组一并回收。
  */
 function killProcessTree(target: TerminalProcess): void {
-  try { target.kill(); } catch { /* ignore */ }
+  try {
+    target.kill();
+  } catch {
+    /* ignore */
+  }
   const { pid } = target;
   if (pid === undefined || os.platform() === 'win32') return;
-  try { process.kill(-pid, 'SIGKILL'); } catch { /* 进程组已消失 */ }
+  try {
+    process.kill(-pid, 'SIGKILL');
+  } catch {
+    /* 进程组已消失 */
+  }
 }
 
 /** 结束会话：杀进程组、清计时器、通知观察者、移除登记并结算记录 */
@@ -264,7 +276,9 @@ export function terminateSession(session: TerminalSession): void {
   try {
     session.currentWs?.send(JSON.stringify({ type: 'terminal:terminated', message: '会话已被管理员强制终止' }));
     session.currentWs?.close(1000, '管理员强制终止');
-  } catch { /* ignore */ }
+  } catch {
+    /* ignore */
+  }
   endSession(session.sessionId, 'terminated_by_admin');
 }
 

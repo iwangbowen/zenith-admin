@@ -17,7 +17,12 @@ export interface PaymentAppFieldProps {
 }
 
 /** 表单内「支付应用」下拉（field=applicationId，可搜索） */
-export function PaymentAppField({ optionList, loading, onChange, requiredMessage = '请选择支付应用' }: Readonly<PaymentAppFieldProps>) {
+export function PaymentAppField({
+  optionList,
+  loading,
+  onChange,
+  requiredMessage = '请选择支付应用',
+}: Readonly<PaymentAppFieldProps>) {
   return (
     <Form.Select
       field="applicationId"
@@ -33,7 +38,10 @@ export function PaymentAppField({ optionList, loading, onChange, requiredMessage
 }
 
 /** 表单内「商户配置」下拉（field=channelConfigId），候选由所选应用绑定的配置决定 */
-export function PaymentMerchantConfigField({ optionList, loading }: Readonly<{ optionList: PaymentAppOption[]; loading: boolean }>) {
+export function PaymentMerchantConfigField({
+  optionList,
+  loading,
+}: Readonly<{ optionList: PaymentAppOption[]; loading: boolean }>) {
   return (
     <Form.Select
       field="channelConfigId"
@@ -61,7 +69,12 @@ export function PaymentCurrencyField({ disabled }: Readonly<{ disabled?: boolean
 }
 
 /** 列表工具栏的「支付应用」筛选（按应用维度查询的列表页） */
-export function PaymentAppFilterSelect({ value, onChange, optionList, loading }: Readonly<{
+export function PaymentAppFilterSelect({
+  value,
+  onChange,
+  optionList,
+  loading,
+}: Readonly<{
   value: number | undefined;
   onChange: (appId: number) => void;
   optionList: PaymentAppOption[];

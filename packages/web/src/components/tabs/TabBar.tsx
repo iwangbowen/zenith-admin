@@ -1,4 +1,12 @@
-import { useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactNode, type Ref } from 'react';
+import {
+  useRef,
+  useState,
+  type CSSProperties,
+  type KeyboardEvent,
+  type MouseEvent,
+  type ReactNode,
+  type Ref,
+} from 'react';
 import { Spin } from '@douyinfe/semi-ui';
 import { X } from 'lucide-react';
 import type { TabCloseAction, TabKey } from '@/utils/tab-list';
@@ -85,10 +93,7 @@ export function TabBar<K extends TabKey>({
   };
 
   return (
-    <div
-      className={`tab-bar tab-bar--${variant}${className ? ` ${className}` : ''}`}
-      style={style}
-    >
+    <div className={`tab-bar tab-bar--${variant}${className ? ` ${className}` : ''}`} style={style}>
       {leading}
       <div ref={scrollRef} className="tab-bar__scroll" role="tablist" aria-label={ariaLabel}>
         {items.map((item) => {
@@ -101,7 +106,9 @@ export function TabBar<K extends TabKey>({
             isActive ? 'is-active' : '',
             isDragging ? 'is-dragging' : '',
             isDragOver ? 'is-drag-over' : '',
-          ].filter(Boolean).join(' ');
+          ]
+            .filter(Boolean)
+            .join(' ');
           return (
             <div
               key={item.key}
@@ -111,44 +118,64 @@ export function TabBar<K extends TabKey>({
               className={itemClassName}
               title={title}
               draggable={canReorder}
-              onDragStart={canReorder ? (event) => {
-                dragRef.current = item.key;
-                event.dataTransfer.effectAllowed = 'move';
-                event.dataTransfer.setData('text/plain', String(item.key));
-              } : undefined}
-              onDragOver={canReorder ? (event) => {
-                event.preventDefault();
-                event.dataTransfer.dropEffect = 'move';
-                if (dragRef.current !== item.key) setDragOverKey(item.key);
-              } : undefined}
-              onDrop={canReorder ? (event) => {
-                event.preventDefault();
-                const fromKey = dragRef.current;
-                if (fromKey !== null && fromKey !== item.key) onReorder?.(fromKey, item.key);
-                resetDrag();
-              } : undefined}
+              onDragStart={
+                canReorder
+                  ? (event) => {
+                      dragRef.current = item.key;
+                      event.dataTransfer.effectAllowed = 'move';
+                      event.dataTransfer.setData('text/plain', String(item.key));
+                    }
+                  : undefined
+              }
+              onDragOver={
+                canReorder
+                  ? (event) => {
+                      event.preventDefault();
+                      event.dataTransfer.dropEffect = 'move';
+                      if (dragRef.current !== item.key) setDragOverKey(item.key);
+                    }
+                  : undefined
+              }
+              onDrop={
+                canReorder
+                  ? (event) => {
+                      event.preventDefault();
+                      const fromKey = dragRef.current;
+                      if (fromKey !== null && fromKey !== item.key) onReorder?.(fromKey, item.key);
+                      resetDrag();
+                    }
+                  : undefined
+              }
               onDragEnd={canReorder ? resetDrag : undefined}
-              onDragLeave={canReorder ? () => {
-                setDragOverKey((current) => (current === item.key ? null : current));
-              } : undefined}
+              onDragLeave={
+                canReorder
+                  ? () => {
+                      setDragOverKey((current) => (current === item.key ? null : current));
+                    }
+                  : undefined
+              }
               onClick={() => onActivate(item.key)}
               onKeyDown={(event) => handleKeyDown(event, item.key)}
-              onContextMenu={onItemContextMenu || onContextMenuAction ? (event) => {
-                event.preventDefault();
-                onItemContextMenu?.(item, event);
-                if (onContextMenuAction) {
-                  setContextMenu({ key: item.key, x: event.clientX, y: event.clientY });
-                }
-              } : undefined}
+              onContextMenu={
+                onItemContextMenu || onContextMenuAction
+                  ? (event) => {
+                      event.preventDefault();
+                      onItemContextMenu?.(item, event);
+                      if (onContextMenuAction) {
+                        setContextMenu({ key: item.key, x: event.clientX, y: event.clientY });
+                      }
+                    }
+                  : undefined
+              }
             >
               {item.icon ? <span className="tab-bar-item__icon">{item.icon}</span> : null}
               {item.pin ? (
-                <span className="tab-bar-item__pin" aria-hidden="true">{item.pin}</span>
+                <span className="tab-bar-item__pin" aria-hidden="true">
+                  {item.pin}
+                </span>
               ) : null}
               <span className="tab-bar-item__text">{item.label}</span>
-              {item.dirty ? (
-                <span className="tab-bar-item__dirty" title={item.dirtyTitle} aria-hidden="true" />
-              ) : null}
+              {item.dirty ? <span className="tab-bar-item__dirty" title={item.dirtyTitle} aria-hidden="true" /> : null}
               {item.busy ? <Spin size="small" className="tab-bar-item__busy" /> : null}
               {item.closable !== false && onClose ? (
                 <button

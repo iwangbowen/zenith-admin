@@ -32,14 +32,20 @@ async function requireResource(id: number) {
 
 export async function listCmsAssetVersions(id: number) {
   await requireResource(id);
-  const rows = await db.select().from(cmsAssetVersions).where(eq(cmsAssetVersions.resourceId, id)).orderBy(desc(cmsAssetVersions.version));
+  const rows = await db
+    .select()
+    .from(cmsAssetVersions)
+    .where(eq(cmsAssetVersions.resourceId, id))
+    .orderBy(desc(cmsAssetVersions.version));
   return rows.map((row) => pickEntity(cmsAssetVersionSchema, row));
 }
 
 export async function getCmsAssetRights(id: number) {
   await requireResource(id);
   const [row] = await db.select().from(cmsAssetRights).where(eq(cmsAssetRights.resourceId, id)).limit(1);
-  return row ? pickEntity(cmsAssetRightsSchema, row) : { resourceId: id, source: null, license: null, expiresAt: null, revoked: false, tags: [], alt: null };
+  return row
+    ? pickEntity(cmsAssetRightsSchema, row)
+    : { resourceId: id, source: null, license: null, expiresAt: null, revoked: false, tags: [], alt: null };
 }
 
 export async function updateCmsAssetRights(id: number, input: BodyOf<typeof cmsResourceContract.updateRights>) {
@@ -58,8 +64,11 @@ export async function updateCmsAssetRights(id: number, input: BodyOf<typeof cmsR
     )`);
     await bumpCmsVisibilityEpoch(tx, resource.siteId);
     const effectiveExpiresAt = values.expiresAt === undefined ? existing?.expiresAt : values.expiresAt;
-    const blocked = (values.revoked ?? existing?.revoked ?? false) || (effectiveExpiresAt?.getTime() ?? Infinity) <= Date.now();
-    return insertCmsDeliveryRun(tx, resource.siteId, { eventKey, cause: blocked ? 'rights' : 'restore',
+    const blocked =
+      (values.revoked ?? existing?.revoked ?? false) || (effectiveExpiresAt?.getTime() ?? Infinity) <= Date.now();
+    return insertCmsDeliveryRun(tx, resource.siteId, {
+      eventKey,
+      cause: blocked ? 'rights' : 'restore',
       paths: await cmsDeliveryRightsPaths(tx, resource.siteId, [id], blocked),
     });
   });
@@ -69,25 +78,54 @@ export async function updateCmsAssetRights(id: number, input: BodyOf<typeof cmsR
 }
 
 export async function removeUnusedCmsAssetVersions(tx: DbExecutor, resourceId: number) {
-  const [resource] = await tx.select({ id: cmsResources.id }).from(cmsResources).where(eq(cmsResources.id, resourceId)).for('update').limit(1);
+  const [resource] = await tx
+    .select({ id: cmsResources.id })
+    .from(cmsResources)
+    .where(eq(cmsResources.id, resourceId))
+    .for('update')
+    .limit(1);
   requireRow(resource, '素材不存在');
-  const used = await tx.$count(cmsContentRevisions, sql`${cmsContentRevisions.snapshot}->'assetVersions' ? ${String(resourceId)}`);
+  const used = await tx.$count(
+    cmsContentRevisions,
+    sql`${cmsContentRevisions.snapshot}->'assetVersions' ? ${String(resourceId)}`,
+  );
   if (used) throw new HTTPException(409, { message: '素材仍被不可变内容修订引用，不能删除' });
-  const configured = await tx.$count(cmsReleases, sql`${cmsReleases.configurationSnapshot}->'assetVersions' ? ${String(resourceId)}`);
+  const configured = await tx.$count(
+    cmsReleases,
+    sql`${cmsReleases.configurationSnapshot}->'assetVersions' ? ${String(resourceId)}`,
+  );
   if (configured) throw new HTTPException(409, { message: '素材仍被固定发布配置引用，不能删除' });
-  const versions = await tx.select({ id: cmsAssetVersions.id, fileId: cmsAssetVersions.fileId }).from(cmsAssetVersions).where(eq(cmsAssetVersions.resourceId, resourceId));
-  await removeUnusedCmsMedia(tx, versions.map((version) => version.id));
+  const versions = await tx
+    .select({ id: cmsAssetVersions.id, fileId: cmsAssetVersions.fileId })
+    .from(cmsAssetVersions)
+    .where(eq(cmsAssetVersions.resourceId, resourceId));
+  await removeUnusedCmsMedia(
+    tx,
+    versions.map((version) => version.id),
+  );
   await tx.delete(cmsAssetVersions).where(eq(cmsAssetVersions.resourceId, resourceId));
-  await releaseManagedFiles(tx, versions.map((version) => version.fileId));
+  await releaseManagedFiles(
+    tx,
+    versions.map((version) => version.fileId),
+  );
 }
 
 /** Rechecked at delivery time; an old deployment cannot undo a later rights revocation. */
-export async function isCmsRevisionAssetVisible(snapshot: { assetVersions?: Record<string, number> }, executor: DbExecutor = db) {
+export async function isCmsRevisionAssetVisible(
+  snapshot: { assetVersions?: Record<string, number> },
+  executor: DbExecutor = db,
+) {
   const ids = Object.keys(snapshot.assetVersions ?? {}).map(Number);
   if (!ids.length) return true;
-  const [blocked] = await executor.select({ id: cmsAssetRights.id }).from(cmsAssetRights).where(and(
-    inArray(cmsAssetRights.resourceId, ids),
-    sql`(${cmsAssetRights.revoked} = true or ${cmsAssetRights.expiresAt} <= ${cmsGenerationNow().toISOString()}::timestamptz)`,
-  )).limit(1);
+  const [blocked] = await executor
+    .select({ id: cmsAssetRights.id })
+    .from(cmsAssetRights)
+    .where(
+      and(
+        inArray(cmsAssetRights.resourceId, ids),
+        sql`(${cmsAssetRights.revoked} = true or ${cmsAssetRights.expiresAt} <= ${cmsGenerationNow().toISOString()}::timestamptz)`,
+      ),
+    )
+    .limit(1);
   return !blocked;
 }

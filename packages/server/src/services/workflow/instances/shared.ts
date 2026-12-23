@@ -2,7 +2,13 @@
 import { eq, sql } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import { getWorkflowBusinessAdapter } from '../../../lib/workflow-business';
-import type { WorkflowTask as WorkflowTaskDto, WorkflowCustomFormConfig, WorkflowDefinitionSnapshot, WorkflowFlowData, WorkflowFormType } from '@zenith/shared/workflow';
+import type {
+  WorkflowTask as WorkflowTaskDto,
+  WorkflowCustomFormConfig,
+  WorkflowDefinitionSnapshot,
+  WorkflowFlowData,
+  WorkflowFormType,
+} from '@zenith/shared/workflow';
 import { currentUser } from '../../../lib/context';
 import { db } from '../../../db';
 import type { DbExecutor, DbTransaction } from '../../../db/types';
@@ -16,15 +22,24 @@ import { mapInstance, mapTask } from './mapping';
 type WorkflowInstanceRow = typeof workflowInstances.$inferSelect;
 
 /** 按 id 取当前用户租户可见范围内的实例（条件：`id` + `tenantCondition`）；不存在或不可见返回 undefined */
-export async function findVisibleInstance(id: number, executor: DbExecutor = db): Promise<WorkflowInstanceRow | undefined> {
-  const [inst] = await executor.select().from(workflowInstances)
+export async function findVisibleInstance(
+  id: number,
+  executor: DbExecutor = db,
+): Promise<WorkflowInstanceRow | undefined> {
+  const [inst] = await executor
+    .select()
+    .from(workflowInstances)
     .where(buildWhere(eq(workflowInstances.id, id), tenantCondition(workflowInstances, currentUser())))
     .limit(1);
   return inst;
 }
 
 /** 同 `findVisibleInstance`，不存在则抛 404；文案按操作语义覆盖（如「任务不存在或无权操作」） */
-export async function requireVisibleInstance(id: number, message = '流程实例不存在', executor: DbExecutor = db): Promise<WorkflowInstanceRow> {
+export async function requireVisibleInstance(
+  id: number,
+  message = '流程实例不存在',
+  executor: DbExecutor = db,
+): Promise<WorkflowInstanceRow> {
   return requireRow(await findVisibleInstance(id, executor), message);
 }
 
@@ -50,14 +65,19 @@ export async function requireCallbackTaskContext(callbackId: string) {
 export async function lockInstanceExpecting(
   tx: DbExecutor,
   instanceId: number,
-  expectedStatus: typeof workflowInstances.$inferSelect['status'],
+  expectedStatus: (typeof workflowInstances.$inferSelect)['status'],
   conflictMessage: string,
   options?: { includeFormData: boolean },
 ) {
-  const [locked] = await tx.select({ status: workflowInstances.status,
-    formData: options?.includeFormData ? workflowInstances.formData : sql<null>`null`,
-  })
-    .from(workflowInstances).where(eq(workflowInstances.id, instanceId)).for('update').limit(1);
+  const [locked] = await tx
+    .select({
+      status: workflowInstances.status,
+      formData: options?.includeFormData ? workflowInstances.formData : sql<null>`null`,
+    })
+    .from(workflowInstances)
+    .where(eq(workflowInstances.id, instanceId))
+    .for('update')
+    .limit(1);
   if (!locked || locked.status !== expectedStatus) {
     throw new HTTPException(409, { message: conflictMessage });
   }
@@ -120,9 +140,24 @@ export async function emitInstanceEvent(
 
 /** 在任务状态变更的同一事务内持久化任务事件。 */
 export function emitTaskEvent(
-  type: 'task.created' | 'task.approved' | 'task.rejected' | 'task.skipped' | 'task.transferred' | 'task.assigned' | 'task.addSigned' | 'task.reduceSigned' | 'task.urged',
+  type:
+    | 'task.created'
+    | 'task.approved'
+    | 'task.rejected'
+    | 'task.skipped'
+    | 'task.transferred'
+    | 'task.assigned'
+    | 'task.addSigned'
+    | 'task.reduceSigned'
+    | 'task.urged',
   task: WorkflowTaskDto,
-  meta: { definitionId: number; tenantId: number | null; actor?: { userId: number; name?: string | null }; comment?: string | null; notify?: boolean },
+  meta: {
+    definitionId: number;
+    tenantId: number | null;
+    actor?: { userId: number; name?: string | null };
+    comment?: string | null;
+    notify?: boolean;
+  },
   executor: DbTransaction,
 ): Promise<unknown> {
   const ev = {
@@ -141,7 +176,15 @@ export function emitTaskEvent(
 /** 在节点推进的同一事务内持久化节点进入/离开事件。 */
 export function emitNodeEvent(
   type: 'node.entered' | 'node.left',
-  meta: { instanceId: number; definitionId: number; tenantId: number | null; nodeKey: string; nodeName: string; nodeType: WorkflowTaskDto['nodeType']; actor?: { userId: number; name?: string | null } },
+  meta: {
+    instanceId: number;
+    definitionId: number;
+    tenantId: number | null;
+    nodeKey: string;
+    nodeName: string;
+    nodeType: WorkflowTaskDto['nodeType'];
+    actor?: { userId: number; name?: string | null };
+  },
   executor: DbTransaction,
 ): Promise<unknown> {
   const ev = {
@@ -159,10 +202,21 @@ export function emitNodeEvent(
 
 type TaskRow = typeof workflowTasks.$inferSelect;
 
-type EnteredTaskMeta = { definitionId: number; tenantId: number | null; actor?: { userId: number; name?: string | null } };
+type EnteredTaskMeta = {
+  definitionId: number;
+  tenantId: number | null;
+  actor?: { userId: number; name?: string | null };
+};
 
 function* enteredTaskEvents(instanceId: number, task: TaskRow, meta: EnteredTaskMeta) {
-  yield { type: 'node.entered', instanceId, ...meta, nodeKey: task.nodeKey, nodeName: task.nodeName, nodeType: task.nodeType } as const;
+  yield {
+    type: 'node.entered',
+    instanceId,
+    ...meta,
+    nodeKey: task.nodeKey,
+    nodeName: task.nodeName,
+    nodeType: task.nodeType,
+  } as const;
   const data = { instanceId, ...meta, task: mapTask(task) };
   yield { ...data, type: 'task.created' } as const;
   if (task.assigneeId && task.status === 'pending') yield { ...data, type: 'task.assigned' } as const;
@@ -187,7 +241,14 @@ export async function persistApprovalEvents(
     { type: 'task.approved', ...meta, task: mapTask(approved), comment },
   ];
   for (const task of skipped) events.push({ type: 'task.skipped', ...meta, task: mapTask(task) });
-  if (outcome.advanced) events.push({ type: 'node.left', ...meta, nodeKey: approved.nodeKey, nodeName: approved.nodeName, nodeType: approved.nodeType });
+  if (outcome.advanced)
+    events.push({
+      type: 'node.left',
+      ...meta,
+      nodeKey: approved.nodeKey,
+      nodeName: approved.nodeName,
+      nodeType: approved.nodeType,
+    });
   for (const task of entered) events.push(...enteredTaskEvents(row.id, task, meta));
   if (outcome.finished) events.push({ type: 'instance.approved', ...meta, instance });
   if (outcome.rejected) events.push({ type: 'instance.rejected', ...meta, instance });
@@ -196,8 +257,11 @@ export async function persistApprovalEvents(
 }
 
 export async function persistNewInstanceEvents(
-  executor: DbTransaction, row: typeof workflowInstances.$inferSelect, instance: ReturnType<typeof mapInstance>,
-  tasks: readonly TaskRow[], actor: NonNullable<EnteredTaskMeta['actor']>,
+  executor: DbTransaction,
+  row: typeof workflowInstances.$inferSelect,
+  instance: ReturnType<typeof mapInstance>,
+  tasks: readonly TaskRow[],
+  actor: NonNullable<EnteredTaskMeta['actor']>,
 ) {
   const meta = { instanceId: row.id, definitionId: row.definitionId, tenantId: row.tenantId, actor };
   const events: Parameters<typeof workflowEventBus.emitNewInTx>[0][number][] = [

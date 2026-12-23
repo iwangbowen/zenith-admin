@@ -6,7 +6,11 @@ import { entityStatusSchema } from '../core/api-schemas';
 // ─── CMS P3 Batch1 Schema ─────────────────────────────────────────────────────
 export const createCmsSearchWordSchema = z.object({
   siteId: z.number().int().positive(),
-  word: z.string().trim().min(1, '词条不能为空').max(50)
+  word: z
+    .string()
+    .trim()
+    .min(1, '词条不能为空')
+    .max(50)
     .regex(CMS_SEARCH_DICTIONARY_WORD_PATTERN, '词条仅允许字母、数字、中文及 _ + . # -，且不能包含空白'),
   type: z.enum(['extension', 'stop']).default('extension'),
   synonyms: z.array(z.string().trim().min(1).max(50).regex(CMS_SEARCH_DICTIONARY_WORD_PATTERN)).max(20).default([]),
@@ -18,13 +22,15 @@ export const createCmsSearchWordSchema = z.object({
 
 export const updateCmsSearchWordSchema = partialForUpdate(createCmsSearchWordSchema).omit({ siteId: true });
 
-export const batchUpdateCmsSearchWordsSchema = z.object({
-  ids: z.array(z.number().int().positive()).min(1).max(1000),
-  status: entityStatusSchema.optional(),
-  groupName: z.string().trim().min(1).max(100).optional(),
-}).refine((value) => value.status !== undefined || value.groupName !== undefined, {
-  message: '至少指定一个批量更新字段',
-});
+export const batchUpdateCmsSearchWordsSchema = z
+  .object({
+    ids: z.array(z.number().int().positive()).min(1).max(1000),
+    status: entityStatusSchema.optional(),
+    groupName: z.string().trim().min(1).max(100).optional(),
+  })
+  .refine((value) => value.status !== undefined || value.groupName !== undefined, {
+    message: '至少指定一个批量更新字段',
+  });
 
 export const createCmsHotwordGroupSchema = z.object({
   siteId: z.number().int().positive(),

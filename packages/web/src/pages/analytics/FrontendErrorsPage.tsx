@@ -2,7 +2,13 @@ import PageLoading from '@/components/PageLoading';
 import { JsonBlock } from '@/components/JsonBlock';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { SearchToolbar } from '@/components/SearchToolbar';
-import { confirmAndDelete, deleteAction, ListSearchToolbar, listTableProps, useRowSelection } from '@/components/list-page';
+import {
+  confirmAndDelete,
+  deleteAction,
+  ListSearchToolbar,
+  listTableProps,
+  useRowSelection,
+} from '@/components/list-page';
 import { optionalNumberField, usePageSearch } from '@/lib/page-search';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -26,7 +32,18 @@ import {
   Space,
 } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
-import { AlertTriangle, Bell, Bug, CheckCircle2, ChevronDown, FileCode, MessageSquare, RefreshCcw, Trash2, Zap } from 'lucide-react';
+import {
+  AlertTriangle,
+  Bell,
+  Bug,
+  CheckCircle2,
+  ChevronDown,
+  FileCode,
+  MessageSquare,
+  RefreshCcw,
+  Trash2,
+  Zap,
+} from 'lucide-react';
 import {
   BarChart,
   LineChart,
@@ -52,7 +69,17 @@ import {
   errorAlertRuleColumns,
   type ErrorAlertRuleValues,
 } from '@/components/error-tracking';
-import type { ErrorAlertLog, ErrorAlertRule, ErrorEvent, ErrorGroup, ErrorLevel, ErrorStatus, FrontendErrorType, SourceMapItem, AnalyticsEnvironment } from '@zenith/shared/analytics';
+import type {
+  ErrorAlertLog,
+  ErrorAlertRule,
+  ErrorEvent,
+  ErrorGroup,
+  ErrorLevel,
+  ErrorStatus,
+  FrontendErrorType,
+  SourceMapItem,
+  AnalyticsEnvironment,
+} from '@zenith/shared/analytics';
 import {
   ANALYTICS_ENVIRONMENT_OPTIONS,
   ERROR_LEVEL_LABELS,
@@ -119,7 +146,13 @@ type TabKey = 'overview' | 'issues' | 'events' | 'sourcemaps' | 'alerts' | 'aler
 
 const ERROR_TABS: readonly TabKey[] = ['overview', 'issues', 'events', 'sourcemaps', 'alerts', 'alertlogs'];
 
-const defaultIssueFilters: IssueFilters = { status: undefined, errorType: undefined, level: undefined, keyword: '', environment: undefined };
+const defaultIssueFilters: IssueFilters = {
+  status: undefined,
+  errorType: undefined,
+  level: undefined,
+  keyword: '',
+  environment: undefined,
+};
 const EMPTY_ADMIN_USERS: { id: number; nickname?: string | null; username: string }[] = [];
 
 const defaultSourceMapUpload: SourceMapUploadForm = {
@@ -147,7 +180,11 @@ export default function FrontendErrorsPage() {
   const [overviewDays, setOverviewDays] = useState(30);
 
   const { selectedRowKeys, setSelectedRowKeys, clear: clearSelection, rowSelection } = useRowSelection();
-  const issueSearch = useListSearch<IssueFilters>({ defaults: defaultIssueFilters, listKey: analyticsKeys.frontendErrors.groupsLists, pageSize: 20 });
+  const issueSearch = useListSearch<IssueFilters>({
+    defaults: defaultIssueFilters,
+    listKey: analyticsKeys.frontendErrors.groupsLists,
+    pageSize: 20,
+  });
   const {
     page: groupPage,
     pageSize: groupPageSize,
@@ -158,7 +195,12 @@ export default function FrontendErrorsPage() {
   const [detailVisible, setDetailVisible] = useState(false);
   const [detailGroupId, setDetailGroupId] = useState<number | undefined>(undefined);
   const [showSymbolicated, setShowSymbolicated] = useState(true);
-  const [groupForm, setGroupForm] = useState<GroupHandleForm>({ status: 'unresolved', level: 'error', assigneeId: null, note: '' });
+  const [groupForm, setGroupForm] = useState<GroupHandleForm>({
+    status: 'unresolved',
+    level: 'error',
+    assigneeId: null,
+    note: '',
+  });
 
   const [eventDetail, setEventDetail] = useState<ErrorEvent | null>(null);
   const {
@@ -177,7 +219,11 @@ export default function FrontendErrorsPage() {
 
   const [uploadVisible, setUploadVisible] = useState(false);
   const [uploadForm, setUploadForm] = useState<SourceMapUploadForm>(defaultSourceMapUpload);
-  const sourceMapSearch = useListSearch<{ release: string }>({ defaults: { release: '' }, listKey: analyticsKeys.frontendErrors.sourceMapsLists, pageSize: 20 });
+  const sourceMapSearch = useListSearch<{ release: string }>({
+    defaults: { release: '' },
+    listKey: analyticsKeys.frontendErrors.sourceMapsLists,
+    pageSize: 20,
+  });
   const {
     page: sourceMapPage,
     pageSize: sourceMapPageSize,
@@ -188,11 +234,7 @@ export default function FrontendErrorsPage() {
 
   const [alertModalVisible, setAlertModalVisible] = useState(false);
   const [editingAlert, setEditingAlert] = useState<ErrorAlertRule | null>(null);
-  const {
-    page: alertPage,
-    pageSize: alertPageSize,
-    buildPagination: buildAlertPagination,
-  } = usePagination(20);
+  const { page: alertPage, pageSize: alertPageSize, buildPagination: buildAlertPagination } = usePagination(20);
   const {
     page: alertLogPage,
     pageSize: alertLogPageSize,
@@ -211,24 +253,41 @@ export default function FrontendErrorsPage() {
     keyword: submittedIssueFilters.keyword.trim(),
     environment: submittedIssueFilters.environment,
   });
-  const { sort, sortColumn, changeSort } = useServerTableSort(errorGroupSortFields, { defaultSort: { sortBy: 'lastSeenAt', sortOrder: 'desc' } });
-  const groupsQuery = useFrontendErrorGroups({
-    page: groupPage,
-    pageSize: groupPageSize,
-    ...groupFilterQuery,
-    ...sort,
-  }, activeTab === 'issues');
+  const { sort, sortColumn, changeSort } = useServerTableSort(errorGroupSortFields, {
+    defaultSort: { sortBy: 'lastSeenAt', sortOrder: 'desc' },
+  });
+  const groupsQuery = useFrontendErrorGroups(
+    {
+      page: groupPage,
+      pageSize: groupPageSize,
+      ...groupFilterQuery,
+      ...sort,
+    },
+    activeTab === 'issues',
+  );
   const detailQuery = useFrontendErrorGroupDetail(detailGroupId, detailVisible);
   const detail = detailQuery.data ?? null;
   const adminUsersQuery = useFrontendAdminUsers(detailVisible && canManageError);
   const adminUsers = adminUsersQuery.data?.list ?? EMPTY_ADMIN_USERS;
   const eventFilterQuery = useFilterQuery({ correlationId: eventCorrelationId });
-  const eventsQuery = useFrontendErrorEvents({ page: eventPage, pageSize: eventPageSize, ...eventFilterQuery }, activeTab === 'events');
+  const eventsQuery = useFrontendErrorEvents(
+    { page: eventPage, pageSize: eventPageSize, ...eventFilterQuery },
+    activeTab === 'events',
+  );
   // 已提交筛选 → 契约查询参数：只映射一次
   const sourceMapFilterQuery = useFilterQuery({ release: submittedSourceRelease.trim() });
-  const sourceMapsQuery = useFrontendSourceMaps({ page: sourceMapPage, pageSize: sourceMapPageSize, ...sourceMapFilterQuery }, activeTab === 'sourcemaps' && canManageError);
-  const alertsQuery = useFrontendAlerts({ page: alertPage, pageSize: alertPageSize }, activeTab === 'alerts' && canListAlert);
-  const alertLogsQuery = useFrontendAlertLogs({ page: alertLogPage, pageSize: alertLogPageSize }, activeTab === 'alertlogs' && canListAlert);
+  const sourceMapsQuery = useFrontendSourceMaps(
+    { page: sourceMapPage, pageSize: sourceMapPageSize, ...sourceMapFilterQuery },
+    activeTab === 'sourcemaps' && canManageError,
+  );
+  const alertsQuery = useFrontendAlerts(
+    { page: alertPage, pageSize: alertPageSize },
+    activeTab === 'alerts' && canListAlert,
+  );
+  const alertLogsQuery = useFrontendAlertLogs(
+    { page: alertLogPage, pageSize: alertLogPageSize },
+    activeTab === 'alertlogs' && canListAlert,
+  );
   const updateGroupMutation = useUpdateFrontendErrorGroup();
   const batchStatusMutation = useBatchUpdateFrontendErrorGroups();
   const batchDeleteMutation = useBatchDeleteFrontendErrorGroups();
@@ -237,10 +296,7 @@ export default function FrontendErrorsPage() {
   const saveAlertMutation = useSaveFrontendAlert();
   const deleteAlertMutation = useDeleteFrontendAlert();
   const testAlertMutation = useTestFrontendAlert();
-  const adminOptions = useMemo(
-    () => toUserOptions(adminUsers),
-    [adminUsers],
-  );
+  const adminOptions = useMemo(() => toUserOptions(adminUsers), [adminUsers]);
 
   useEffect(() => {
     if (detail) {
@@ -289,24 +345,31 @@ export default function FrontendErrorsPage() {
     setIssuePageSearch({ issue: detailVisible && detailGroupId ? detailGroupId : undefined }, { replace: true });
   }, [detailVisible, detailGroupId, setIssuePageSearch]);
 
-  const updateGroupStatus = useCallback(async (id: number, status: ErrorStatus) => {
-    await updateGroupMutation.mutateAsync({ params: { id }, body: { status } });
-    Toast.success('状态已更新');
-    if (detail?.group.id === id) void queryClient.invalidateQueries({ queryKey: analyticsKeys.frontendErrors.groupDetail(id) });
-  }, [detail?.group.id, queryClient, updateGroupMutation]);
+  const updateGroupStatus = useCallback(
+    async (id: number, status: ErrorStatus) => {
+      await updateGroupMutation.mutateAsync({ params: { id }, body: { status } });
+      Toast.success('状态已更新');
+      if (detail?.group.id === id)
+        void queryClient.invalidateQueries({ queryKey: analyticsKeys.frontendErrors.groupDetail(id) });
+    },
+    [detail?.group.id, queryClient, updateGroupMutation],
+  );
 
-  const batchUpdateStatus = useCallback((status: ErrorStatus) => {
-    if (selectedRowKeys.length === 0) return;
-    Modal.confirm({
-      title: `确认批量${ERROR_STATUS_LABELS[status] ?? '更新'}？`,
-      content: `即将处理 ${selectedRowKeys.length} 个错误 Issue。`,
-      onOk: async () => {
-        await batchStatusMutation.mutateAsync({ query: { status }, body: { ids: selectedRowKeys } });
-        Toast.success('更新成功');
-        clearSelection();
-      },
-    });
-  }, [batchStatusMutation, selectedRowKeys, clearSelection]);
+  const batchUpdateStatus = useCallback(
+    (status: ErrorStatus) => {
+      if (selectedRowKeys.length === 0) return;
+      Modal.confirm({
+        title: `确认批量${ERROR_STATUS_LABELS[status] ?? '更新'}？`,
+        content: `即将处理 ${selectedRowKeys.length} 个错误 Issue。`,
+        onOk: async () => {
+          await batchStatusMutation.mutateAsync({ query: { status }, body: { ids: selectedRowKeys } });
+          Toast.success('更新成功');
+          clearSelection();
+        },
+      });
+    },
+    [batchStatusMutation, selectedRowKeys, clearSelection],
+  );
 
   const batchDeleteGroups = useCallback(() => {
     if (selectedRowKeys.length === 0) return;
@@ -360,15 +423,21 @@ export default function FrontendErrorsPage() {
     setAlertModalVisible(true);
   }, []);
 
-  const saveAlert = useCallback(async (values: ErrorAlertRuleValues) => {
-    await saveAlertMutation.mutateAsync({ id: editingAlert?.id, values });
-    Toast.success(editingAlert ? '更新成功' : '创建成功');
-    setAlertModalVisible(false);
-  }, [editingAlert, saveAlertMutation]);
-  const toggleAlert = useCallback(async (rule: ErrorAlertRule, enabled: boolean) => {
-    await saveAlertMutation.mutateAsync({ id: rule.id, values: { enabled } });
-    Toast.success(enabled ? '已启用' : '已停用');
-  }, [saveAlertMutation]);
+  const saveAlert = useCallback(
+    async (values: ErrorAlertRuleValues) => {
+      await saveAlertMutation.mutateAsync({ id: editingAlert?.id, values });
+      Toast.success(editingAlert ? '更新成功' : '创建成功');
+      setAlertModalVisible(false);
+    },
+    [editingAlert, saveAlertMutation],
+  );
+  const toggleAlert = useCallback(
+    async (rule: ErrorAlertRule, enabled: boolean) => {
+      await saveAlertMutation.mutateAsync({ id: rule.id, values: { enabled } });
+      Toast.success(enabled ? '已启用' : '已停用');
+    },
+    [saveAlertMutation],
+  );
 
   const handleIssueSearch = issueSearch.handleSearch;
   const handleIssueReset = issueSearch.handleReset;
@@ -382,176 +451,225 @@ export default function FrontendErrorsPage() {
   const rawStack = detail?.recentEvents[0]?.stack ?? '暂无堆栈';
   const activeStack = showSymbolicated && detail?.symbolicatedStack ? detail.symbolicatedStack : rawStack;
 
-  const issueColumns = useMemo<ColumnProps<ErrorGroup>[]>(() => [
-    {
-      title: '类型',
-      dataIndex: 'errorType',
-      width: 150,
-      render: (_value, record) => (
-        <Space spacing={6}>
-          <TypeIcon type={record.errorType} />
-          <TypeTag type={record.errorType} />
-        </Space>
-      ),
-    },
-    {
-      title: '级别',
-      dataIndex: 'level',
-      width: 100,
-      render: (_value, record) => <LevelTag level={record.level} />,
-    },
-    {
-      title: '错误信息',
-      dataIndex: 'message',
-      minWidth: 420,
-      render: (_value, record) => (
-        <Button theme="borderless" size="small" style={{ padding: 0, maxWidth: 380 }} onClick={() => { openGroupDetail(record.id); }}>
-          <Text ellipsis={{ showTooltip: true }} style={{ maxWidth: 360 }}>{record.message}</Text>
-        </Button>
-      ),
-    },
-    {
-      title: 'Release',
-      dataIndex: 'release',
-      width: 140,
-      render: (_value, record) => (
-        record.release
-          ? <Text ellipsis={{ showTooltip: true }} style={{ maxWidth: 120 }}>{record.release}</Text>
-          : <Text type="tertiary">未关联</Text>
-      ),
-    },
-    {
-      title: '触发',
-      align: 'right',
-      dataIndex: 'count',
-      ...sortColumn('count'),
-      width: 100,
-      render: (_value, record) => <Tag color={record.count >= 10 ? 'red' : 'grey'}>{record.count}</Tag>,
-    },
-    {
-      title: '7日趋势',
-      dataIndex: 'trend',
-      width: 120,
-      render: (_value, record) => <TrendSparkline data={record.trend} />,
-    },
-    { title: '影响用户', dataIndex: 'affectedUsers', ...sortColumn('affectedUsers'), width: 120 },
-    {
-      title: '处理人',
-      dataIndex: 'assigneeName',
-      width: 120,
-      render: (_value, record) => record.assigneeName || EMPTY_PLACEHOLDER,
-    },
-    dateTimeColumn('首次', 'firstSeenAt'),
-    dateTimeColumn('最近', 'lastSeenAt', sortColumn('lastSeenAt')),
-    {
-      title: '状态',
-      dataIndex: 'status',
-      width: 100,
-      fixed: 'right',
-      render: (_value, record) => <StatusTag status={record.status} />,
-    },
-    createOperationColumn<ErrorGroup>({
-      width: 220,
-      desktopInlineKeys: ['detail', 'resolve'],
-      actions: (record) => [
-        {
-          key: 'detail',
-          label: '详情',
-          onClick: () => { openGroupDetail(record.id); },
-        },
-        {
-          key: 'resolve',
-          label: '标记已解决',
-          hidden: !canManageError || record.status === 'resolved',
-          onClick: () => { void updateGroupStatus(record.id, 'resolved'); },
-        },
-        {
-          key: 'ignore',
-          label: '忽略',
-          hidden: !canManageError,
-          onClick: () => { void updateGroupStatus(record.id, 'ignored'); },
-        },
-        deleteAction({
-          hidden: !canManageError,
-          title: '确认删除该错误 Issue？',
-          content: `即将删除「${record.message}」，删除后无法恢复。`,
-          run: () => batchDeleteMutation.mutateAsync({ body: { ids: [record.id] } }),
-          onDeleted: () => {
-            setSelectedRowKeys((prev) => prev.filter((key) => key !== record.id));
-            if (detailGroupId === record.id) {
-              setDetailVisible(false);
-              setDetailGroupId(undefined);
-            }
+  const issueColumns = useMemo<ColumnProps<ErrorGroup>[]>(
+    () => [
+      {
+        title: '类型',
+        dataIndex: 'errorType',
+        width: 150,
+        render: (_value, record) => (
+          <Space spacing={6}>
+            <TypeIcon type={record.errorType} />
+            <TypeTag type={record.errorType} />
+          </Space>
+        ),
+      },
+      {
+        title: '级别',
+        dataIndex: 'level',
+        width: 100,
+        render: (_value, record) => <LevelTag level={record.level} />,
+      },
+      {
+        title: '错误信息',
+        dataIndex: 'message',
+        minWidth: 420,
+        render: (_value, record) => (
+          <Button
+            theme="borderless"
+            size="small"
+            style={{ padding: 0, maxWidth: 380 }}
+            onClick={() => {
+              openGroupDetail(record.id);
+            }}
+          >
+            <Text ellipsis={{ showTooltip: true }} style={{ maxWidth: 360 }}>
+              {record.message}
+            </Text>
+          </Button>
+        ),
+      },
+      {
+        title: 'Release',
+        dataIndex: 'release',
+        width: 140,
+        render: (_value, record) =>
+          record.release ? (
+            <Text ellipsis={{ showTooltip: true }} style={{ maxWidth: 120 }}>
+              {record.release}
+            </Text>
+          ) : (
+            <Text type="tertiary">未关联</Text>
+          ),
+      },
+      {
+        title: '触发',
+        align: 'right',
+        dataIndex: 'count',
+        ...sortColumn('count'),
+        width: 100,
+        render: (_value, record) => <Tag color={record.count >= 10 ? 'red' : 'grey'}>{record.count}</Tag>,
+      },
+      {
+        title: '7日趋势',
+        dataIndex: 'trend',
+        width: 120,
+        render: (_value, record) => <TrendSparkline data={record.trend} />,
+      },
+      { title: '影响用户', dataIndex: 'affectedUsers', ...sortColumn('affectedUsers'), width: 120 },
+      {
+        title: '处理人',
+        dataIndex: 'assigneeName',
+        width: 120,
+        render: (_value, record) => record.assigneeName || EMPTY_PLACEHOLDER,
+      },
+      dateTimeColumn('首次', 'firstSeenAt'),
+      dateTimeColumn('最近', 'lastSeenAt', sortColumn('lastSeenAt')),
+      {
+        title: '状态',
+        dataIndex: 'status',
+        width: 100,
+        fixed: 'right',
+        render: (_value, record) => <StatusTag status={record.status} />,
+      },
+      createOperationColumn<ErrorGroup>({
+        width: 220,
+        desktopInlineKeys: ['detail', 'resolve'],
+        actions: (record) => [
+          {
+            key: 'detail',
+            label: '详情',
+            onClick: () => {
+              openGroupDetail(record.id);
+            },
           },
-        }),
-      ],
-    }),
-  ], [batchDeleteMutation, canManageError, detailGroupId, openGroupDetail, setSelectedRowKeys, sortColumn, updateGroupStatus]);
+          {
+            key: 'resolve',
+            label: '标记已解决',
+            hidden: !canManageError || record.status === 'resolved',
+            onClick: () => {
+              void updateGroupStatus(record.id, 'resolved');
+            },
+          },
+          {
+            key: 'ignore',
+            label: '忽略',
+            hidden: !canManageError,
+            onClick: () => {
+              void updateGroupStatus(record.id, 'ignored');
+            },
+          },
+          deleteAction({
+            hidden: !canManageError,
+            title: '确认删除该错误 Issue？',
+            content: `即将删除「${record.message}」，删除后无法恢复。`,
+            run: () => batchDeleteMutation.mutateAsync({ body: { ids: [record.id] } }),
+            onDeleted: () => {
+              setSelectedRowKeys((prev) => prev.filter((key) => key !== record.id));
+              if (detailGroupId === record.id) {
+                setDetailVisible(false);
+                setDetailGroupId(undefined);
+              }
+            },
+          }),
+        ],
+      }),
+    ],
+    [
+      batchDeleteMutation,
+      canManageError,
+      detailGroupId,
+      openGroupDetail,
+      setSelectedRowKeys,
+      sortColumn,
+      updateGroupStatus,
+    ],
+  );
 
-  const eventColumns = useMemo<ColumnProps<ErrorEvent>[]>(() => [
-    { title: '类型', dataIndex: 'errorType', width: 140, render: (_value, record) => <TypeTag type={record.errorType} /> },
-    { title: '级别', dataIndex: 'level', width: 100, render: (_value, record) => <LevelTag level={record.level} /> },
-    {
-      title: '信息',
-      dataIndex: 'message',
-      minWidth: 360,
-      render: (value) => <Text ellipsis={{ showTooltip: true }} style={{ maxWidth: 330 }}>{String(value)}</Text>,
-    },
-    { title: '用户', dataIndex: 'username', width: 120, render: (_value, record) => record.username || '匿名' },
-    {
-      title: '浏览器/系统',
-      dataIndex: 'browser',
-      width: 260,
-      render: (_value, record) => `${record.browser || '未知'} ${record.browserVersion || ''} / ${record.os || '未知'}`,
-    },
-    {
-      title: '页面',
-      dataIndex: 'pageUrl',
-      width: 260,
-      render: (_value, record) => renderEllipsis(record.pageUrl),
-    },
-    dateTimeColumn('时间', 'createdAt'),
-    createOperationColumn<ErrorEvent>({
-      width: 100,
-      desktopInlineKeys: ['detail'],
-      actions: (record) => [
-        {
-          key: 'detail',
-          label: '详情',
-          onClick: () => setEventDetail(record),
+  const eventColumns = useMemo<ColumnProps<ErrorEvent>[]>(
+    () => [
+      {
+        title: '类型',
+        dataIndex: 'errorType',
+        width: 140,
+        render: (_value, record) => <TypeTag type={record.errorType} />,
+      },
+      { title: '级别', dataIndex: 'level', width: 100, render: (_value, record) => <LevelTag level={record.level} /> },
+      {
+        title: '信息',
+        dataIndex: 'message',
+        minWidth: 360,
+        render: (value) => (
+          <Text ellipsis={{ showTooltip: true }} style={{ maxWidth: 330 }}>
+            {String(value)}
+          </Text>
+        ),
+      },
+      { title: '用户', dataIndex: 'username', width: 120, render: (_value, record) => record.username || '匿名' },
+      {
+        title: '浏览器/系统',
+        dataIndex: 'browser',
+        width: 260,
+        render: (_value, record) =>
+          `${record.browser || '未知'} ${record.browserVersion || ''} / ${record.os || '未知'}`,
+      },
+      {
+        title: '页面',
+        dataIndex: 'pageUrl',
+        width: 260,
+        render: (_value, record) => renderEllipsis(record.pageUrl),
+      },
+      dateTimeColumn('时间', 'createdAt'),
+      createOperationColumn<ErrorEvent>({
+        width: 100,
+        desktopInlineKeys: ['detail'],
+        actions: (record) => [
+          {
+            key: 'detail',
+            label: '详情',
+            onClick: () => setEventDetail(record),
+          },
+        ],
+      }),
+    ],
+    [],
+  );
+
+  const sourceMapColumns = useMemo<ColumnProps<SourceMapItem>[]>(
+    () => [
+      { title: 'Release', dataIndex: 'release', width: 180 },
+      { title: '文件名', dataIndex: 'fileName', minWidth: 260 },
+      { title: '大小', dataIndex: 'size', width: 120, align: 'right', render: (value) => formatBytes(Number(value)) },
+      dateTimeColumn('上传时间', 'createdAt'),
+      createOperationColumn<SourceMapItem>({
+        width: 100,
+        desktopInlineKeys: ['delete'],
+        actions: (record) => [
+          deleteAction({
+            hidden: !canManageError,
+            title: '确定删除该 Source Map？',
+            run: () => deleteSourceMapMutation.mutateAsync({ params: { id: record.id } }),
+          }),
+        ],
+      }),
+    ],
+    [canManageError, deleteSourceMapMutation],
+  );
+
+  const alertColumns = useMemo<ColumnProps<ErrorAlertRule>[]>(
+    () =>
+      errorAlertRuleColumns({
+        canManage: canManageAlert,
+        onEdit: (rule) => openAlertModal(rule),
+        onTest: async (rule) => {
+          await testAlertMutation.mutateAsync({ params: { id: rule.id } });
+          Toast.success('测试告警已登记，请在告警历史查看投递结果');
         },
-      ],
-    }),
-  ], []);
-
-  const sourceMapColumns = useMemo<ColumnProps<SourceMapItem>[]>(() => [
-    { title: 'Release', dataIndex: 'release', width: 180 },
-    { title: '文件名', dataIndex: 'fileName', minWidth: 260 },
-    { title: '大小', dataIndex: 'size', width: 120, align: 'right', render: (value) => formatBytes(Number(value)) },
-    dateTimeColumn('上传时间', 'createdAt'),
-    createOperationColumn<SourceMapItem>({
-      width: 100,
-      desktopInlineKeys: ['delete'],
-      actions: (record) => [
-        deleteAction({
-          hidden: !canManageError,
-          title: '确定删除该 Source Map？',
-          run: () => deleteSourceMapMutation.mutateAsync({ params: { id: record.id } }),
-        }),
-      ],
-    }),
-  ], [canManageError, deleteSourceMapMutation]);
-
-  const alertColumns = useMemo<ColumnProps<ErrorAlertRule>[]>(() => errorAlertRuleColumns({
-    canManage: canManageAlert,
-    onEdit: (rule) => openAlertModal(rule),
-    onTest: async (rule) => {
-      await testAlertMutation.mutateAsync({ params: { id: rule.id } });
-      Toast.success('测试告警已登记，请在告警历史查看投递结果');
-    },
-    onToggle: toggleAlert,
-    onDelete: (rule) => deleteAlertMutation.mutateAsync({ params: { id: rule.id } }),
-  }), [canManageAlert, deleteAlertMutation, openAlertModal, testAlertMutation, toggleAlert]);
+        onToggle: toggleAlert,
+        onDelete: (rule) => deleteAlertMutation.mutateAsync({ params: { id: rule.id } }),
+      }),
+    [canManageAlert, deleteAlertMutation, openAlertModal, testAlertMutation, toggleAlert],
+  );
 
   const alertLogColumns = useMemo<ColumnProps<ErrorAlertLog>[]>(() => errorAlertLogColumns(), []);
   const overviewTypeData = (overview?.byType ?? []).map((item) => ({
@@ -566,41 +684,57 @@ export default function FrontendErrorsPage() {
     groups: item.groups,
   }));
 
-  const overviewTrendSpec = useMemo(() => makeLineSpec({
-    data: overview?.trend ?? [],
-    xField: 'date',
-    series: [
-      { field: 'occurrences', name: '发生次数', color: '#f93920' },
-      { field: 'groups', name: '错误种类', color: '#6a5af9' },
-    ],
-    palette,
-  }), [overview?.trend, palette]);
+  const overviewTrendSpec = useMemo(
+    () =>
+      makeLineSpec({
+        data: overview?.trend ?? [],
+        xField: 'date',
+        series: [
+          { field: 'occurrences', name: '发生次数', color: '#f93920' },
+          { field: 'groups', name: '错误种类', color: '#6a5af9' },
+        ],
+        palette,
+      }),
+    [overview?.trend, palette],
+  );
 
-  const overviewTypePieSpec = useMemo(() => makePieSpec({
-    data: overviewTypeData,
-    categoryField: 'name',
-    valueField: 'value',
-    donut: false,
-    colors: overviewTypeData.map((_, index) => CHART_COLORS[index % CHART_COLORS.length]),
-    palette,
-  }), [overviewTypeData, palette]);
+  const overviewTypePieSpec = useMemo(
+    () =>
+      makePieSpec({
+        data: overviewTypeData,
+        categoryField: 'name',
+        valueField: 'value',
+        donut: false,
+        colors: overviewTypeData.map((_, index) => CHART_COLORS[index % CHART_COLORS.length]),
+        palette,
+      }),
+    [overviewTypeData, palette],
+  );
 
-  const overviewLevelBarSpec = useMemo(() => makeBarSpec({
-    data: overviewLevelData,
-    xField: 'name',
-    series: [
-      { field: 'occurrences', name: '发生次数', color: '#f93920' },
-      { field: 'groups', name: '错误种类', color: '#6a5af9' },
-    ],
-    palette,
-  }), [overviewLevelData, palette]);
+  const overviewLevelBarSpec = useMemo(
+    () =>
+      makeBarSpec({
+        data: overviewLevelData,
+        xField: 'name',
+        series: [
+          { field: 'occurrences', name: '发生次数', color: '#f93920' },
+          { field: 'groups', name: '错误种类', color: '#6a5af9' },
+        ],
+        palette,
+      }),
+    [overviewLevelData, palette],
+  );
 
-  const detailTrendSpec = useMemo(() => makeLineSpec({
-    data: detail?.trend ?? [],
-    xField: 'date',
-    series: [{ field: 'count', name: '次数', color: '#f93920' }],
-    palette,
-  }), [detail?.trend, palette]);
+  const detailTrendSpec = useMemo(
+    () =>
+      makeLineSpec({
+        data: detail?.trend ?? [],
+        xField: 'date',
+        series: [{ field: 'count', name: '次数', color: '#f93920' }],
+        palette,
+      }),
+    [detail?.trend, palette],
+  );
 
   const renderOverviewDaysFilter = () => (
     <Select
@@ -611,55 +745,65 @@ export default function FrontendErrorsPage() {
     />
   );
   const renderOverviewRefreshButton = () => (
-    <Button type="primary" icon={<RefreshCcw size={14} />} loading={overviewQuery.isFetching} onClick={() => void overviewQuery.refetch()}>刷新</Button>
+    <Button
+      type="primary"
+      icon={<RefreshCcw size={14} />}
+      loading={overviewQuery.isFetching}
+      onClick={() => void overviewQuery.refetch()}
+    >
+      刷新
+    </Button>
   );
 
   return (
     <div className="page-container page-tabs-page zx-flat-panels">
-      <Tabs collapsible="auto" type="line" activeKey={activeTab} onChange={(key) => setActiveTab(key as TabKey)} lazyRender>
+      <Tabs
+        collapsible="auto"
+        type="line"
+        activeKey={activeTab}
+        onChange={(key) => setActiveTab(key as TabKey)}
+        lazyRender
+      >
         <TabPane tab="错误 Issue" itemKey="issues">
           <ListSearchToolbar
             keyword={<KeywordInput placeholder="错误信息关键词" {...issueSearch.bindKeyword('keyword')} />}
-            filters={(
+            filters={
               <>
-                <StatusSelect
-                  items={statusOptions}
-                  {...issueSearch.bind('status')}
-                />
+                <StatusSelect items={statusOptions} {...issueSearch.bind('status')} />
                 <FilterSelect
                   placeholder="全部类型"
                   items={typeOptions}
                   {...issueSearch.bind('errorType')}
                   width={150}
                 />
-                <FilterSelect
-                  placeholder="全部级别"
-                  items={levelOptions}
-                  {...issueSearch.bind('level')}
-                />
+                <FilterSelect placeholder="全部级别" items={levelOptions} {...issueSearch.bind('level')} />
                 <FilterSelect
                   placeholder="全部环境"
                   items={ANALYTICS_ENVIRONMENT_OPTIONS}
                   {...issueSearch.bind('environment')}
                 />
               </>
-            )}
+            }
             onSearch={handleIssueSearch}
             onReset={handleIssueReset}
-            actions={(
+            actions={
               canManageError && selectedRowKeys.length > 0 ? (
                 <>
                   <SplitButtonGroup>
-                    <Button type="primary" icon={<CheckCircle2 size={14} />} onClick={() => batchUpdateStatus('resolved')}>
+                    <Button
+                      type="primary"
+                      icon={<CheckCircle2 size={14} />}
+                      onClick={() => batchUpdateStatus('resolved')}
+                    >
                       批量标记已解决 ({selectedRowKeys.length})
                     </Button>
                     <Dropdown
                       trigger="click"
-                      render={(
+                      render={
                         <Dropdown.Menu>
                           <Dropdown.Item onClick={() => batchUpdateStatus('ignored')}>批量忽略</Dropdown.Item>
                         </Dropdown.Menu>
-                      )}
+                      }
                     >
                       <Button type="primary" icon={<ChevronDown size={14} />} />
                     </Dropdown>
@@ -669,20 +813,22 @@ export default function FrontendErrorsPage() {
                   </Button>
                 </>
               ) : null
-            )}
-            mobileActions={canManageError && selectedRowKeys.length > 0 ? (
-              <>
-                <Button icon={<CheckCircle2 size={14} />} onClick={() => batchUpdateStatus('resolved')}>
-                  标记已解决 ({selectedRowKeys.length})
-                </Button>
-                <Button icon={<CheckCircle2 size={14} />} onClick={() => batchUpdateStatus('ignored')}>
-                  批量忽略
-                </Button>
-                <Button type="danger" theme="light" icon={<Trash2 size={14} />} onClick={batchDeleteGroups}>
-                  批量删除
-                </Button>
-              </>
-            ) : null}
+            }
+            mobileActions={
+              canManageError && selectedRowKeys.length > 0 ? (
+                <>
+                  <Button icon={<CheckCircle2 size={14} />} onClick={() => batchUpdateStatus('resolved')}>
+                    标记已解决 ({selectedRowKeys.length})
+                  </Button>
+                  <Button icon={<CheckCircle2 size={14} />} onClick={() => batchUpdateStatus('ignored')}>
+                    批量忽略
+                  </Button>
+                  <Button type="danger" theme="light" icon={<Trash2 size={14} />} onClick={batchDeleteGroups}>
+                    批量删除
+                  </Button>
+                </>
+              ) : null
+            }
             filterTitle="错误 Issue 筛选"
             actionTitle="Issue 操作"
           />
@@ -701,22 +847,47 @@ export default function FrontendErrorsPage() {
         <TabPane tab="概览" itemKey="overview">
           {/* 视图控制（天数 + 刷新），无查询语义；移动端缺省沿用 primary */}
           <SearchToolbar
-            primary={(
+            primary={
               <>
                 {renderOverviewDaysFilter()}
                 {renderOverviewRefreshButton()}
               </>
-            )}
+            }
           />
 
           {overview ? (
             <Space vertical align="start" style={{ width: '100%' }}>
               <StatGrid minItemWidth={180} gap={16} style={{ width: '100%' }}>
-                <StatCard accent="#f93920" icon={<Bug size={22} />} title="错误种类" value={overview.totalGroups.toLocaleString()} />
-                <StatCard accent="#ff8800" icon={<AlertTriangle size={22} />} title="未解决" value={overview.unresolved.toLocaleString()} />
-                <StatCard accent="#6a5af9" icon={<Zap size={22} />} title="总发生次数" value={overview.totalOccurrences.toLocaleString()} />
-                <StatCard accent="#14c9c9" icon={<MessageSquare size={22} />} title="影响用户" value={overview.affectedUsers.toLocaleString()} />
-                <StatCard accent="#00b42a" icon={<CheckCircle2 size={22} />} title="今日新增" value={overview.newToday.toLocaleString()} />
+                <StatCard
+                  accent="#f93920"
+                  icon={<Bug size={22} />}
+                  title="错误种类"
+                  value={overview.totalGroups.toLocaleString()}
+                />
+                <StatCard
+                  accent="#ff8800"
+                  icon={<AlertTriangle size={22} />}
+                  title="未解决"
+                  value={overview.unresolved.toLocaleString()}
+                />
+                <StatCard
+                  accent="#6a5af9"
+                  icon={<Zap size={22} />}
+                  title="总发生次数"
+                  value={overview.totalOccurrences.toLocaleString()}
+                />
+                <StatCard
+                  accent="#14c9c9"
+                  icon={<MessageSquare size={22} />}
+                  title="影响用户"
+                  value={overview.affectedUsers.toLocaleString()}
+                />
+                <StatCard
+                  accent="#00b42a"
+                  icon={<CheckCircle2 size={22} />}
+                  title="今日新增"
+                  value={overview.newToday.toLocaleString()}
+                />
               </StatGrid>
 
               <Card title="趋势分析" style={{ width: '100%' }}>
@@ -730,7 +901,9 @@ export default function FrontendErrorsPage() {
                   <div style={{ height: 260 }}>
                     {overviewTypeData.length > 0 ? (
                       <PieChart {...overviewTypePieSpec} options={chartOptions} height={260} />
-                    ) : <Empty title="暂无数据" />}
+                    ) : (
+                      <Empty title="暂无数据" />
+                    )}
                   </div>
                 </Card>
 
@@ -738,7 +911,9 @@ export default function FrontendErrorsPage() {
                   <div style={{ height: 260 }}>
                     {overviewLevelData.length > 0 ? (
                       <BarChart {...overviewLevelBarSpec} options={chartOptions} height={260} />
-                    ) : <Empty title="暂无数据" />}
+                    ) : (
+                      <Empty title="暂无数据" />
+                    )}
                   </div>
                 </Card>
               </div>
@@ -761,7 +936,9 @@ export default function FrontendErrorsPage() {
                           padding: '10px 0',
                           width: '100%',
                         }}
-                        onClick={() => { openGroupDetail(issue.id); }}
+                        onClick={() => {
+                          openGroupDetail(issue.id);
+                        }}
                         onKeyDown={(event) => {
                           if (event.key === 'Enter') openGroupDetail(issue.id);
                         }}
@@ -772,16 +949,42 @@ export default function FrontendErrorsPage() {
                       </div>
                     ))}
                   </Space>
-                ) : <Empty title="暂无高频错误" />}
+                ) : (
+                  <Empty title="暂无高频错误" />
+                )}
               </Card>
             </Space>
-          ) : overviewQuery.isLoading ? <PageLoading inline /> : <Empty title="暂无概览数据" />}
+          ) : overviewQuery.isLoading ? (
+            <PageLoading inline />
+          ) : (
+            <Empty title="暂无概览数据" />
+          )}
         </TabPane>
 
         <TabPane tab="错误事件" itemKey="events">
           {eventCorrelationId && (
-            <Banner fullMode={false} type="info" bordered closeIcon={null}
-              description={<Space spacing={8}><span>正在按业务关联 ID <Text code>{eventCorrelationId}</Text> 定位事件</span><Button size="small" theme="borderless" onClick={() => { setEventCorrelationId(undefined); setEventPage(1); }}>清除</Button></Space>}
+            <Banner
+              fullMode={false}
+              type="info"
+              bordered
+              closeIcon={null}
+              description={
+                <Space spacing={8}>
+                  <span>
+                    正在按业务关联 ID <Text code>{eventCorrelationId}</Text> 定位事件
+                  </span>
+                  <Button
+                    size="small"
+                    theme="borderless"
+                    onClick={() => {
+                      setEventCorrelationId(undefined);
+                      setEventPage(1);
+                    }}
+                  >
+                    清除
+                  </Button>
+                </Space>
+              }
             />
           )}
           <ConfigurableTable<ErrorEvent>
@@ -799,7 +1002,11 @@ export default function FrontendErrorsPage() {
                 keyword={<KeywordInput placeholder="Release" {...sourceMapSearch.bindKeyword('release')} />}
                 onSearch={handleSourceMapSearch}
                 onReset={sourceMapSearch.handleReset}
-                create={<Button type="primary" icon={<FileCode size={14} />} onClick={openSourceMapUpload}>上传</Button>}
+                create={
+                  <Button type="primary" icon={<FileCode size={14} />} onClick={openSourceMapUpload}>
+                    上传
+                  </Button>
+                }
               />
 
               <ConfigurableTable<SourceMapItem>
@@ -807,14 +1014,22 @@ export default function FrontendErrorsPage() {
                 {...listTableProps(sourceMapsQuery, { pagination: buildSourceMapPagination, empty: '暂无 Source Map' })}
               />
             </>
-          ) : <Empty description="需要错误管理权限查看 Source Map" />}
+          ) : (
+            <Empty description="需要错误管理权限查看 Source Map" />
+          )}
         </TabPane>
 
         <TabPane tab="告警规则" itemKey="alerts">
           {canListAlert ? (
             <>
               <SearchToolbar
-                primary={canManageAlert ? <Button type="primary" icon={<Bell size={14} />} onClick={() => openAlertModal()}>新增</Button> : undefined}
+                primary={
+                  canManageAlert ? (
+                    <Button type="primary" icon={<Bell size={14} />} onClick={() => openAlertModal()}>
+                      新增
+                    </Button>
+                  ) : undefined
+                }
               />
 
               <ConfigurableTable<ErrorAlertRule>
@@ -822,7 +1037,9 @@ export default function FrontendErrorsPage() {
                 {...listTableProps(alertsQuery, { pagination: buildAlertPagination, empty: '暂无告警规则' })}
               />
             </>
-          ) : <Empty description="需要告警查看权限查看告警规则" />}
+          ) : (
+            <Empty description="需要告警查看权限查看告警规则" />
+          )}
         </TabPane>
 
         <TabPane tab="告警历史" itemKey="alertlogs">
@@ -831,12 +1048,27 @@ export default function FrontendErrorsPage() {
               columns={alertLogColumns}
               {...listTableProps(alertLogsQuery, { pagination: buildAlertLogPagination, empty: '暂无告警触发记录' })}
             />
-          ) : <Empty description="需要告警查看权限查看告警历史" />}
+          ) : (
+            <Empty description="需要告警查看权限查看告警历史" />
+          )}
         </TabPane>
       </Tabs>
-
-      <ErrorDetailDrawer visible={detailVisible} onClose={() => setDetailVisible(false)} detail={detail} loading={detailQuery.isFetching} showSymbolicated={showSymbolicated} onShowSymbolicatedChange={setShowSymbolicated} activeStack={activeStack} trendSpec={detailTrendSpec} canManage={canManageError} groupForm={groupForm} onGroupFormChange={setGroupForm} adminOptions={adminOptions} saving={updateGroupMutation.isPending} onSave={saveGroupHandle} />
-
+      <ErrorDetailDrawer
+        visible={detailVisible}
+        onClose={() => setDetailVisible(false)}
+        detail={detail}
+        loading={detailQuery.isFetching}
+        showSymbolicated={showSymbolicated}
+        onShowSymbolicatedChange={setShowSymbolicated}
+        activeStack={activeStack}
+        trendSpec={detailTrendSpec}
+        canManage={canManageError}
+        groupForm={groupForm}
+        onGroupFormChange={setGroupForm}
+        adminOptions={adminOptions}
+        saving={updateGroupMutation.isPending}
+        onSave={saveGroupHandle}
+      />
       <AppModal
         title={eventDetail ? `事件 #${eventDetail.id}` : '事件详情'}
         visible={!!eventDetail}
@@ -854,7 +1086,10 @@ export default function FrontendErrorsPage() {
                   { key: '类型', value: ERROR_TYPE_LABELS[eventDetail.errorType] ?? eventDetail.errorType },
                   { key: '级别', value: ERROR_LEVEL_LABELS[eventDetail.level] ?? eventDetail.level },
                   { key: '用户', value: eventDetail.username || '匿名' },
-                  { key: '浏览器/系统', value: `${eventDetail.browser || '未知'} ${eventDetail.browserVersion || ''} / ${eventDetail.os || '未知'}` },
+                  {
+                    key: '浏览器/系统',
+                    value: `${eventDetail.browser || '未知'} ${eventDetail.browserVersion || ''} / ${eventDetail.os || '未知'}`,
+                  },
                   { key: '页面', value: eventDetail.pageUrl || EMPTY_PLACEHOLDER },
                   { key: '时间', value: formatDateTime(eventDetail.createdAt) },
                 ]}
@@ -865,13 +1100,15 @@ export default function FrontendErrorsPage() {
               <TextBlock>{eventDetail.stack || '暂无堆栈'}</TextBlock>
               <Title heading={6}>Breadcrumbs</Title>
               <BreadcrumbTimeline breadcrumbs={eventDetail.breadcrumbs} />
-              <Title heading={6}>Context <TraceJumpButton event={eventDetail} /><ReplayJumpButton replayId={eventDetail.replayId} /></Title>
+              <Title heading={6}>
+                Context <TraceJumpButton event={eventDetail} />
+                <ReplayJumpButton replayId={eventDetail.replayId} />
+              </Title>
               <JsonBlock value={eventDetail.context} />
             </Space>
           </div>
         )}
       </AppModal>
-
       <AppModal
         title="上传 Source Map"
         visible={uploadVisible}
@@ -883,10 +1120,18 @@ export default function FrontendErrorsPage() {
       >
         <Form labelPosition="left" labelWidth={100}>
           <Form.Slot label="Release">
-            <Input value={uploadForm.release} placeholder="例如 v1.2.3" onChange={(value) => setUploadForm((prev) => ({ ...prev, release: value }))} />
+            <Input
+              value={uploadForm.release}
+              placeholder="例如 v1.2.3"
+              onChange={(value) => setUploadForm((prev) => ({ ...prev, release: value }))}
+            />
           </Form.Slot>
           <Form.Slot label="文件名">
-            <Input value={uploadForm.fileName} placeholder="例如 index-abc.js" onChange={(value) => setUploadForm((prev) => ({ ...prev, fileName: value }))} />
+            <Input
+              value={uploadForm.fileName}
+              placeholder="例如 index-abc.js"
+              onChange={(value) => setUploadForm((prev) => ({ ...prev, fileName: value }))}
+            />
           </Form.Slot>
           <Form.Slot label="文件">
             <Upload
@@ -911,11 +1156,14 @@ export default function FrontendErrorsPage() {
             >
               <Button icon={<FileCode size={14} />}>选择 .map / .json 文件</Button>
             </Upload>
-            {uploadForm.content && <Text type="success" size="small">已读取 {formatBytes(uploadForm.content.length)} 内容</Text>}
+            {uploadForm.content && (
+              <Text type="success" size="small">
+                已读取 {formatBytes(uploadForm.content.length)} 内容
+              </Text>
+            )}
           </Form.Slot>
         </Form>
       </AppModal>
-
       <ErrorAlertRuleModal
         visible={alertModalVisible}
         rule={editingAlert}
@@ -923,6 +1171,7 @@ export default function FrontendErrorsPage() {
         saving={saveAlertMutation.isPending}
         onCancel={() => setAlertModalVisible(false)}
         onSubmit={saveAlert}
-      />    </div>
+      />{' '}
+    </div>
   );
 }

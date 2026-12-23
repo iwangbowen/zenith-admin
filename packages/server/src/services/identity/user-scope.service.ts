@@ -63,11 +63,20 @@ function scopeCondition(scopeType: UserScopeType, scopeId: number): SQL {
     case 'department':
       return eq(users.departmentId, scopeId);
     case 'role':
-      return inArray(users.id, db.select({ id: userRoles.userId }).from(userRoles).where(eq(userRoles.roleId, scopeId)));
+      return inArray(
+        users.id,
+        db.select({ id: userRoles.userId }).from(userRoles).where(eq(userRoles.roleId, scopeId)),
+      );
     case 'position':
-      return inArray(users.id, db.select({ id: userPositions.userId }).from(userPositions).where(eq(userPositions.positionId, scopeId)));
+      return inArray(
+        users.id,
+        db.select({ id: userPositions.userId }).from(userPositions).where(eq(userPositions.positionId, scopeId)),
+      );
     case 'userGroup':
-      return inArray(users.id, db.select({ id: userGroupMembers.userId }).from(userGroupMembers).where(eq(userGroupMembers.groupId, scopeId)));
+      return inArray(
+        users.id,
+        db.select({ id: userGroupMembers.userId }).from(userGroupMembers).where(eq(userGroupMembers.groupId, scopeId)),
+      );
     default: {
       // 穷尽性检查：新增范围类型时此处编译失败，避免漏实现后静默返回全部用户
       const exhaustive: never = scopeType;
@@ -127,9 +136,7 @@ function scopeMemberSource(scopeType: UserScopeType, scopeIds: number[]): SQL {
   }
 }
 
-export function buildScopeMemberSummaryMap(
-  rows: readonly ScopeMemberSummaryRow[],
-): Map<number, ScopeMemberSummary> {
+export function buildScopeMemberSummaryMap(rows: readonly ScopeMemberSummaryRow[]): Map<number, ScopeMemberSummary> {
   const summaries = new Map<number, ScopeMemberSummary>();
   for (const row of rows) {
     let summary = summaries.get(row.scopeId);
@@ -215,15 +222,16 @@ export async function listScopeMembers(
     page,
     pageSize,
     count: () => db.$count(users, where),
-    rows: () => withPagination(
-      db
-        .select({ id: users.id, username: users.username, nickname: users.nickname, avatar: users.avatar })
-        .from(users)
-        .where(where)
-        .orderBy(users.id)
-        .$dynamic(),
-      page,
-      pageSize,
-    ),
+    rows: () =>
+      withPagination(
+        db
+          .select({ id: users.id, username: users.username, nickname: users.nickname, avatar: users.avatar })
+          .from(users)
+          .where(where)
+          .orderBy(users.id)
+          .$dynamic(),
+        page,
+        pageSize,
+      ),
   });
 }

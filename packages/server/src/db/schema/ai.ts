@@ -51,25 +51,31 @@ export type AiProviderConfigRow = typeof aiProviderConfigs.$inferSelect;
 
 export type NewAiProviderConfig = typeof aiProviderConfigs.$inferInsert;
 
-export const aiConversations = pgTable('ai_conversations', {
-  id: idColumn(),
-  userId: integer().notNull().references(() => users.id, { onDelete: 'cascade' }),
-  tenantId: tenantIdColumn(),
-  title: varchar({ length: 200 }).notNull().default('新对话'),
-  providerSnapshot: jsonb().$type<{ providerId: string; model: string; configId?: number }>(),
-  isArchived: boolean().notNull().default(false),
-  isPinned: boolean().notNull().default(false),
-  systemPromptOverride: text(),
-  /** 挂载的知识库 ID（软引用，删除知识库时置空） */
-  knowledgeBaseId: integer(),
-  /** 关联的智能体 ID（软引用，删除智能体后对话保留） */
-  agentId: integer(),
-  /** 用户自定义标签 */
-  tags: text().array(),
-  /** 分支树当前激活叶子消息 ID（null = 线性对话取最新） */
-  activeLeafMsgId: integer(),
-  ...timestampColumns(),
-}, (t) => [index('ai_conversations_user_idx').on(t.userId), index('ai_conversations_tenant_idx').on(t.tenantId)]);
+export const aiConversations = pgTable(
+  'ai_conversations',
+  {
+    id: idColumn(),
+    userId: integer()
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    tenantId: tenantIdColumn(),
+    title: varchar({ length: 200 }).notNull().default('新对话'),
+    providerSnapshot: jsonb().$type<{ providerId: string; model: string; configId?: number }>(),
+    isArchived: boolean().notNull().default(false),
+    isPinned: boolean().notNull().default(false),
+    systemPromptOverride: text(),
+    /** 挂载的知识库 ID（软引用，删除知识库时置空） */
+    knowledgeBaseId: integer(),
+    /** 关联的智能体 ID（软引用，删除智能体后对话保留） */
+    agentId: integer(),
+    /** 用户自定义标签 */
+    tags: text().array(),
+    /** 分支树当前激活叶子消息 ID（null = 线性对话取最新） */
+    activeLeafMsgId: integer(),
+    ...timestampColumns(),
+  },
+  (t) => [index('ai_conversations_user_idx').on(t.userId), index('ai_conversations_tenant_idx').on(t.tenantId)],
+);
 
 export type AiConversationRow = typeof aiConversations.$inferSelect;
 
@@ -83,74 +89,86 @@ export interface AiTraceStep {
   meta?: Record<string, unknown>;
 }
 
-export const aiMessages = pgTable('ai_messages', {
-  id: idColumn(),
-  conversationId: integer().notNull().references(() => aiConversations.id, { onDelete: 'cascade' }),
-  /** 分支树父消息 ID（null = 根消息；同 parent 的多条同角色消息互为兄弟分支） */
-  parentId: integer(),
-  role: aiMessageRoleEnum().notNull(),
-  content: text().notNull(),
-  /** 推理模型的思维链内容（reasoning_content，user 消息为 null） */
-  reasoning: text(),
-  /** 该条 assistant 消息生成时所用的模型（user 消息为 null） */
-  model: varchar({ length: 100 }),
-  tokensInput: integer().notNull().default(0),
-  tokensOutput: integer().notNull().default(0),
-  /** 首字延迟（毫秒，assistant 消息） */
-  ttftMs: integer(),
-  /** 本次生成总耗时（毫秒，assistant 消息） */
-  durationMs: integer(),
-  /** 用户反馈：1 = 👍 点赞，-1 = 👎 点踩，null = 未反馈 */
-  feedback: integer(),
-  /** 点踩原因（如 不准确/不相关/有害/其他） */
-  feedbackReason: varchar({ length: 200 }),
-  /** 反馈处理状态：pending 待处理 / resolved 已处理 / ignored 已忽略 */
-  feedbackStatus: aiFeedbackStatusEnum(),
-  /** 管理员处理备注 */
-  feedbackRemark: varchar({ length: 500 }),
-  feedbackHandledAt: timestamptz(),
-  /** 生成调用链 trace（assistant 消息：检索/工具/LLM 轮次耗时明细） */
-  trace: jsonb().$type<AiTraceStep[]>(),
-  /** 工具调用过程（assistant 消息:名称/参数/结果,刷新后仍可展示） */
-  toolCalls: jsonb().$type<{ name: string; arguments: string; result: string }[]>(),
-  /** 知识库检索引用（assistant 消息,刷新后仍可展示） */
-  kbReferences: jsonb().$type<{ docName: string; content: string; score: number }[]>(),
-  /** 用户消息附带的图片（managed file id 数组，内容经文件中心 `fileContract.content` 访问） */
-  images: jsonb().$type<string[]>(),
-  createdAt: timestamptz().defaultNow().notNull(),
-}, (t) => [
-  index('ai_messages_conversation_idx').on(t.conversationId, t.createdAt),
-  index('ai_messages_created_at_idx').on(t.createdAt),
-]);
+export const aiMessages = pgTable(
+  'ai_messages',
+  {
+    id: idColumn(),
+    conversationId: integer()
+      .notNull()
+      .references(() => aiConversations.id, { onDelete: 'cascade' }),
+    /** 分支树父消息 ID（null = 根消息；同 parent 的多条同角色消息互为兄弟分支） */
+    parentId: integer(),
+    role: aiMessageRoleEnum().notNull(),
+    content: text().notNull(),
+    /** 推理模型的思维链内容（reasoning_content，user 消息为 null） */
+    reasoning: text(),
+    /** 该条 assistant 消息生成时所用的模型（user 消息为 null） */
+    model: varchar({ length: 100 }),
+    tokensInput: integer().notNull().default(0),
+    tokensOutput: integer().notNull().default(0),
+    /** 首字延迟（毫秒，assistant 消息） */
+    ttftMs: integer(),
+    /** 本次生成总耗时（毫秒，assistant 消息） */
+    durationMs: integer(),
+    /** 用户反馈：1 = 👍 点赞，-1 = 👎 点踩，null = 未反馈 */
+    feedback: integer(),
+    /** 点踩原因（如 不准确/不相关/有害/其他） */
+    feedbackReason: varchar({ length: 200 }),
+    /** 反馈处理状态：pending 待处理 / resolved 已处理 / ignored 已忽略 */
+    feedbackStatus: aiFeedbackStatusEnum(),
+    /** 管理员处理备注 */
+    feedbackRemark: varchar({ length: 500 }),
+    feedbackHandledAt: timestamptz(),
+    /** 生成调用链 trace（assistant 消息：检索/工具/LLM 轮次耗时明细） */
+    trace: jsonb().$type<AiTraceStep[]>(),
+    /** 工具调用过程（assistant 消息:名称/参数/结果,刷新后仍可展示） */
+    toolCalls: jsonb().$type<{ name: string; arguments: string; result: string }[]>(),
+    /** 知识库检索引用（assistant 消息,刷新后仍可展示） */
+    kbReferences: jsonb().$type<{ docName: string; content: string; score: number }[]>(),
+    /** 用户消息附带的图片（managed file id 数组，内容经文件中心 `fileContract.content` 访问） */
+    images: jsonb().$type<string[]>(),
+    createdAt: timestamptz().defaultNow().notNull(),
+  },
+  (t) => [
+    index('ai_messages_conversation_idx').on(t.conversationId, t.createdAt),
+    index('ai_messages_created_at_idx').on(t.createdAt),
+  ],
+);
 
 export type AiMessageRow = typeof aiMessages.$inferSelect;
 
 export type NewAiMessage = typeof aiMessages.$inferInsert;
 
-export const userAiConfigs = pgTable('user_ai_configs', {
-  id: idColumn(),
-  userId: integer().notNull().references(() => users.id, { onDelete: 'cascade' }),
-  name: varchar({ length: 100 }),
-  /** Mastra 模型目录 provider ID 或 'custom'(与全局 ai_provider_configs 同构的用户子集) */
-  providerId: varchar({ length: 50 }).notNull().default('custom'),
-  baseUrl: varchar({ length: 500 }),
-  apiKey: varchar({ length: 1000 }),
-  /** 自定义请求头（组织 ID 等，随请求透传） */
-  headers: jsonb().$type<Record<string, string>>(),
-  /** 启用的模型列表（聊天时可切换） */
-  models: text().array().notNull().default([]),
-  /** 默认模型（须包含在 models 中） */
-  defaultModel: varchar({ length: 100 }),
-  /** 模型调用默认设置（temperature / maxOutputTokens / reasoning 等） */
-  modelSettings: jsonb().$type<AiModelSettings>(),
-  /** 服务商特定选项（按 provider 分组透传） */
-  providerOptions: jsonb().$type<Record<string, Record<string, unknown>>>(),
-  /** 模型能力标签（vision / tools） */
-  capabilities: jsonb().$type<AiModelCapabilities>(),
-  systemPrompt: text(),
-  isEnabled: boolean().notNull().default(true),
-  ...timestampColumns(),
-}, (t) => [index('user_ai_configs_user_idx').on(t.userId)]);
+export const userAiConfigs = pgTable(
+  'user_ai_configs',
+  {
+    id: idColumn(),
+    userId: integer()
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    name: varchar({ length: 100 }),
+    /** Mastra 模型目录 provider ID 或 'custom'(与全局 ai_provider_configs 同构的用户子集) */
+    providerId: varchar({ length: 50 }).notNull().default('custom'),
+    baseUrl: varchar({ length: 500 }),
+    apiKey: varchar({ length: 1000 }),
+    /** 自定义请求头（组织 ID 等，随请求透传） */
+    headers: jsonb().$type<Record<string, string>>(),
+    /** 启用的模型列表（聊天时可切换） */
+    models: text().array().notNull().default([]),
+    /** 默认模型（须包含在 models 中） */
+    defaultModel: varchar({ length: 100 }),
+    /** 模型调用默认设置（temperature / maxOutputTokens / reasoning 等） */
+    modelSettings: jsonb().$type<AiModelSettings>(),
+    /** 服务商特定选项（按 provider 分组透传） */
+    providerOptions: jsonb().$type<Record<string, Record<string, unknown>>>(),
+    /** 模型能力标签（vision / tools） */
+    capabilities: jsonb().$type<AiModelCapabilities>(),
+    systemPrompt: text(),
+    isEnabled: boolean().notNull().default(true),
+    ...timestampColumns(),
+  },
+  (t) => [index('user_ai_configs_user_idx').on(t.userId)],
+);
 
 export type UserAiConfigRow = typeof userAiConfigs.$inferSelect;
 
@@ -158,76 +176,112 @@ export type NewUserAiConfig = typeof userAiConfigs.$inferInsert;
 
 export const aiPromptScopeEnum = pgEnum('ai_prompt_scope', ['system', 'user']);
 
-export const aiPromptTemplates = pgTable('ai_prompt_templates', {
-  id: idColumn(),
-  name: varchar({ length: 100 }).notNull(),
-  content: text().notNull(),
-  description: varchar({ length: 300 }),
-  category: varchar({ length: 50 }),
-  scope: aiPromptScopeEnum().notNull().default('system'),
-  userId: integer().references(() => users.id, { onDelete: 'cascade' }),
-  isBuiltin: boolean().notNull().default(false),
-  sort: sortColumn(),
-  /** 被应用为对话角色的累计次数 */
-  usageCount: integer().notNull().default(0),
-  isEnabled: boolean().notNull().default(true),
-  ...auditColumns(),
-  ...timestampColumns(),
-}, (t) => [index('ai_prompt_templates_user_idx').on(t.userId)]);
+export const aiPromptTemplates = pgTable(
+  'ai_prompt_templates',
+  {
+    id: idColumn(),
+    name: varchar({ length: 100 }).notNull(),
+    content: text().notNull(),
+    description: varchar({ length: 300 }),
+    category: varchar({ length: 50 }),
+    scope: aiPromptScopeEnum().notNull().default('system'),
+    userId: integer().references(() => users.id, { onDelete: 'cascade' }),
+    isBuiltin: boolean().notNull().default(false),
+    sort: sortColumn(),
+    /** 被应用为对话角色的累计次数 */
+    usageCount: integer().notNull().default(0),
+    isEnabled: boolean().notNull().default(true),
+    ...auditColumns(),
+    ...timestampColumns(),
+  },
+  (t) => [index('ai_prompt_templates_user_idx').on(t.userId)],
+);
 
 export type AiPromptTemplateRow = typeof aiPromptTemplates.$inferSelect;
 
 export type NewAiPromptTemplate = typeof aiPromptTemplates.$inferInsert;
 
 /** 用户级 AI 设置(单份文档:个人指令 / AI 记忆开关等,分域稀疏存储,读取时与默认值深合并) */
-export const aiUserSettings = pgTable('ai_user_settings', {
-  id: idColumn(),
-  userId: integer().notNull().references(() => users.id, { onDelete: 'cascade' }),
-  settings: jsonb().$type<AiUserSettingsPatch>().notNull().default({}),
-  ...timestampColumns(),
-}, (t) => [uniqueIndex('ai_user_settings_user_id_uq').on(t.userId)]);
+export const aiUserSettings = pgTable(
+  'ai_user_settings',
+  {
+    id: idColumn(),
+    userId: integer()
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    settings: jsonb().$type<AiUserSettingsPatch>().notNull().default({}),
+    ...timestampColumns(),
+  },
+  (t) => [uniqueIndex('ai_user_settings_user_id_uq').on(t.userId)],
+);
 
 export type AiUserSettingsRow = typeof aiUserSettings.$inferSelect;
 
-export const aiSharedConversations = pgTable('ai_shared_conversations', {
-  id: idColumn(),
-  token: varchar({ length: 64 }).notNull(),
-  conversationId: integer().notNull().references(() => aiConversations.id, { onDelete: 'cascade' }),
-  userId: integer().notNull().references(() => users.id, { onDelete: 'cascade' }),
-  /** 过期时间，null = 永久有效 */
-  expiresAt: timestamptz(),
-  createdAt: timestamptz().defaultNow().notNull(),
-}, (t) => [index('ai_shared_conversations_conversation_idx').on(t.conversationId), index('ai_shared_conversations_user_idx').on(t.userId), uniqueIndex('ai_shared_conversations_token_uq').on(t.token)]);
+export const aiSharedConversations = pgTable(
+  'ai_shared_conversations',
+  {
+    id: idColumn(),
+    token: varchar({ length: 64 }).notNull(),
+    conversationId: integer()
+      .notNull()
+      .references(() => aiConversations.id, { onDelete: 'cascade' }),
+    userId: integer()
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    /** 过期时间，null = 永久有效 */
+    expiresAt: timestamptz(),
+    createdAt: timestamptz().defaultNow().notNull(),
+  },
+  (t) => [
+    index('ai_shared_conversations_conversation_idx').on(t.conversationId),
+    index('ai_shared_conversations_user_idx').on(t.userId),
+    uniqueIndex('ai_shared_conversations_token_uq').on(t.token),
+  ],
+);
 
 export type AiSharedConversationRow = typeof aiSharedConversations.$inferSelect;
 
 /** 多模型对比（Arena）投票记录 */
-export const aiArenaVotes = pgTable('ai_arena_votes', {
-  id: idColumn(),
-  userId: integer().notNull().references(() => users.id, { onDelete: 'cascade' }),
-  question: text().notNull(),
-  modelA: varchar({ length: 100 }).notNull(),
-  modelB: varchar({ length: 100 }).notNull(),
-  /** a / b / tie */
-  winner: varchar({ length: 10 }).notNull(),
-  createdAt: timestamptz().defaultNow().notNull(),
-}, (t) => [index('ai_arena_votes_user_idx').on(t.userId)]);
+export const aiArenaVotes = pgTable(
+  'ai_arena_votes',
+  {
+    id: idColumn(),
+    userId: integer()
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    question: text().notNull(),
+    modelA: varchar({ length: 100 }).notNull(),
+    modelB: varchar({ length: 100 }).notNull(),
+    /** a / b / tie */
+    winner: varchar({ length: 10 }).notNull(),
+    createdAt: timestamptz().defaultNow().notNull(),
+  },
+  (t) => [index('ai_arena_votes_user_idx').on(t.userId)],
+);
 
-export const aiKnowledgeBases = pgTable('ai_knowledge_bases', {
-  id: idColumn(),
-  name: varchar({ length: 100 }).notNull(),
-  description: varchar({ length: 300 }),
-  userId: integer().notNull().references(() => users.id, { onDelete: 'cascade' }),
-  /** 向量化所用 embedding 模型快照（空 = 未向量化，走关键词检索） */
-  embeddingModel: varchar({ length: 100 }),
-  ...timestampColumns(),
-}, (t) => [index('ai_knowledge_bases_user_idx').on(t.userId)]);
+export const aiKnowledgeBases = pgTable(
+  'ai_knowledge_bases',
+  {
+    id: idColumn(),
+    name: varchar({ length: 100 }).notNull(),
+    description: varchar({ length: 300 }),
+    userId: integer()
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    /** 向量化所用 embedding 模型快照（空 = 未向量化，走关键词检索） */
+    embeddingModel: varchar({ length: 100 }),
+    ...timestampColumns(),
+  },
+  (t) => [index('ai_knowledge_bases_user_idx').on(t.userId)],
+);
 
 export type AiKnowledgeBaseRow = typeof aiKnowledgeBases.$inferSelect;
 
 export const aiKbDocuments = pgTable('ai_kb_documents', {
   id: idColumn(),
-  kbId: integer().notNull().references(() => aiKnowledgeBases.id, { onDelete: 'cascade' }),
+  kbId: integer()
+    .notNull()
+    .references(() => aiKnowledgeBases.id, { onDelete: 'cascade' }),
   name: varchar({ length: 200 }).notNull(),
   /** 网页抓取来源 URL（手工文本 / 文件导入为 null） */
   sourceUrl: varchar({ length: 500 }),
@@ -244,8 +298,12 @@ export type AiKbDocumentRow = typeof aiKbDocuments.$inferSelect;
 /** 知识库分块（embedding 为空时该分块走关键词检索） */
 export const aiKbChunks = pgTable('ai_kb_chunks', {
   id: idColumn(),
-  kbId: integer().notNull().references(() => aiKnowledgeBases.id, { onDelete: 'cascade' }),
-  docId: integer().notNull().references(() => aiKbDocuments.id, { onDelete: 'cascade' }),
+  kbId: integer()
+    .notNull()
+    .references(() => aiKnowledgeBases.id, { onDelete: 'cascade' }),
+  docId: integer()
+    .notNull()
+    .references(() => aiKbDocuments.id, { onDelete: 'cascade' }),
   /** 分块文本(关键词兜底检索 + UI 展示);向量归 Mastra PgVector(mastra schema,索引 kb_{kbId}) */
   content: text().notNull(),
   tokenCount: integer().notNull().default(0),
@@ -256,32 +314,38 @@ export type AiKbChunkRow = typeof aiKbChunks.$inferSelect;
 // ─── 自定义智能体 ─────────────────────────────────────────────────────────
 
 /** 自定义智能体(Mastra AgentConfig 形状:instructions + model + tools + memory 组合;创建即用) */
-export const aiAgents = pgTable('ai_agents', {
-  id: idColumn(),
-  userId: integer().notNull().references(() => users.id, { onDelete: 'cascade' }),
-  name: varchar({ length: 100 }).notNull(),
-  description: varchar({ length: 300 }),
-  avatar: varchar({ length: 20 }).notNull().default('🤖'),
-  /** Agent 指令(Mastra instructions) */
-  instructions: text().notNull(),
-  /** 指定服务商配置（null = 系统默认配置），软引用 */
-  configId: integer(),
-  /** 指定模型（null = 配置默认模型） */
-  model: varchar({ length: 100 }),
-  /** 模型调用设置(temperature / maxOutputTokens 等,Mastra ModelSettings 子集) */
-  modelSettings: jsonb().$type<AiModelSettings>(),
-  /** 工具循环最大步数(null = 系统默认) */
-  maxSteps: integer(),
-  /** 绑定知识库（软引用，删除知识库时置空） */
-  knowledgeBaseId: integer(),
-  /** 启用的工具名集合（内置 + HTTP 工具） */
-  tools: text().array(),
-  openingMessage: text(),
-  suggestedQuestions: text().array(),
-  usageCount: integer().notNull().default(0),
-  isEnabled: boolean().notNull().default(true),
-  ...timestampColumns(),
-}, (t) => [index('ai_agents_user_idx').on(t.userId)]);
+export const aiAgents = pgTable(
+  'ai_agents',
+  {
+    id: idColumn(),
+    userId: integer()
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    name: varchar({ length: 100 }).notNull(),
+    description: varchar({ length: 300 }),
+    avatar: varchar({ length: 20 }).notNull().default('🤖'),
+    /** Agent 指令(Mastra instructions) */
+    instructions: text().notNull(),
+    /** 指定服务商配置（null = 系统默认配置），软引用 */
+    configId: integer(),
+    /** 指定模型（null = 配置默认模型） */
+    model: varchar({ length: 100 }),
+    /** 模型调用设置(temperature / maxOutputTokens 等,Mastra ModelSettings 子集) */
+    modelSettings: jsonb().$type<AiModelSettings>(),
+    /** 工具循环最大步数(null = 系统默认) */
+    maxSteps: integer(),
+    /** 绑定知识库（软引用，删除知识库时置空） */
+    knowledgeBaseId: integer(),
+    /** 启用的工具名集合（内置 + HTTP 工具） */
+    tools: text().array(),
+    openingMessage: text(),
+    suggestedQuestions: text().array(),
+    usageCount: integer().notNull().default(0),
+    isEnabled: boolean().notNull().default(true),
+    ...timestampColumns(),
+  },
+  (t) => [index('ai_agents_user_idx').on(t.userId)],
+);
 
 export type AiAgentRow = typeof aiAgents.$inferSelect;
 
@@ -300,20 +364,24 @@ export interface AiHttpToolParam {
 }
 
 /** 管理员配置的 HTTP API 工具（动态注入 function calling 工具集） */
-export const aiHttpTools = pgTable('ai_http_tools', {
-  id: idColumn(),
-  /** 工具函数名（a-z0-9_，全局唯一，与内置工具共用命名空间） */
-  name: varchar({ length: 60 }).notNull(),
-  description: varchar({ length: 500 }).notNull(),
-  method: varchar({ length: 10 }).notNull().default('GET'),
-  /** 支持 {param} 路径占位符 */
-  urlTemplate: varchar({ length: 500 }).notNull(),
-  headers: jsonb().$type<Record<string, string>>(),
-  params: jsonb().$type<AiHttpToolParam[]>(),
-  isEnabled: boolean().notNull().default(true),
-  ...auditColumns(),
-  ...timestampColumns(),
-}, (t) => [uniqueIndex('ai_http_tools_name_uq').on(t.name)]);
+export const aiHttpTools = pgTable(
+  'ai_http_tools',
+  {
+    id: idColumn(),
+    /** 工具函数名（a-z0-9_，全局唯一，与内置工具共用命名空间） */
+    name: varchar({ length: 60 }).notNull(),
+    description: varchar({ length: 500 }).notNull(),
+    method: varchar({ length: 10 }).notNull().default('GET'),
+    /** 支持 {param} 路径占位符 */
+    urlTemplate: varchar({ length: 500 }).notNull(),
+    headers: jsonb().$type<Record<string, string>>(),
+    params: jsonb().$type<AiHttpToolParam[]>(),
+    isEnabled: boolean().notNull().default(true),
+    ...auditColumns(),
+    ...timestampColumns(),
+  },
+  (t) => [uniqueIndex('ai_http_tools_name_uq').on(t.name)],
+);
 
 export type AiHttpToolRow = typeof aiHttpTools.$inferSelect;
 
@@ -322,7 +390,9 @@ export type AiHttpToolRow = typeof aiHttpTools.$inferSelect;
 /** 提示词模板历史版本快照（内容变更时自动留档） */
 export const aiPromptTemplateVersions = pgTable('ai_prompt_template_versions', {
   id: idColumn(),
-  templateId: integer().notNull().references(() => aiPromptTemplates.id, { onDelete: 'cascade' }),
+  templateId: integer()
+    .notNull()
+    .references(() => aiPromptTemplates.id, { onDelete: 'cascade' }),
   version: integer().notNull(),
   name: varchar({ length: 100 }).notNull(),
   content: text().notNull(),

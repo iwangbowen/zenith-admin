@@ -18,7 +18,7 @@ describe('权限清单对账（契约 access ↔ 权限注册表）', () => {
   it('契约 access 引用的每个权限码都必须在权限注册表声明', () => {
     const registered = new Set(Object.keys(ALL_PERMISSIONS));
     expect(registered.size).toBeGreaterThan(0);
-    expect(SEED_MENUS.every(menu => menu.type === 'directory' || menu.type === 'menu')).toBe(true);
+    expect(SEED_MENUS.every((menu) => menu.type === 'directory' || menu.type === 'menu')).toBe(true);
 
     const missing = new Map<string, string[]>();
     let referenced = 0;
@@ -40,19 +40,33 @@ describe('权限清单对账（契约 access ↔ 权限注册表）', () => {
     ).toBe(0);
   });
   it('告警菜单使用独立顶级目录且不保留旧系统运维节点', () => {
-    expect(SEED_MENUS).toEqual(expect.arrayContaining([
-      expect.objectContaining({ id: 15000, parentId: 0, title: '告警中心', type: 'directory', sort: 4 }),
-      expect.objectContaining({ id: 15010, parentId: 15000, path: '/alerts/rules', component: 'alerts/rules/AlertRulesPage' }),
-      expect.objectContaining({ id: 15020, parentId: 15000, path: '/alerts/events', component: 'alerts/events/AlertEventsPage' }),
-    ]));
+    expect(SEED_MENUS).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ id: 15000, parentId: 0, title: '告警中心', type: 'directory', sort: 4 }),
+        expect.objectContaining({
+          id: 15010,
+          parentId: 15000,
+          path: '/alerts/rules',
+          component: 'alerts/rules/AlertRulesPage',
+        }),
+        expect.objectContaining({
+          id: 15020,
+          parentId: 15000,
+          path: '/alerts/events',
+          component: 'alerts/events/AlertEventsPage',
+        }),
+      ]),
+    );
     expect(SEED_MENUS.some((menu) => [2550, 2551, 2552, 2553, 2554, 2560, 2561].includes(menu.id))).toBe(false);
     expect(SEED_MENUS.some((menu) => menu.permission?.startsWith('system:monitor:alert'))).toBe(false);
   });
 
   it('数据库备份并入数据库管理页，不保留独立菜单与 system:db-backup:* 权限码', () => {
-    expect(SEED_MENUS).toEqual(expect.arrayContaining([
-      expect.objectContaining({ id: 2370, path: '/system/db-admin', component: 'system/db-admin/DbAdminPage' }),
-    ]));
+    expect(SEED_MENUS).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ id: 2370, path: '/system/db-admin', component: 'system/db-admin/DbAdminPage' }),
+      ]),
+    );
     expect(SEED_MENUS.some((menu) => menu.id >= 2110 && menu.id <= 2113)).toBe(false);
     expect(SEED_MENUS.some((menu) => menu.path === '/system/db-backups')).toBe(false);
     expect(SEED_MENUS.some((menu) => menu.permission?.startsWith('system:db-backup:'))).toBe(false);

@@ -12,7 +12,11 @@ import { and, desc, eq, gte, inArray, lte, type SQL } from 'drizzle-orm';
 import type { CreateIotMaintenanceWindowInput } from '@zenith/shared/iot';
 import { db } from '../../db';
 import {
-  iotDeviceGroupMembers, iotDeviceGroups, iotDevices, iotMaintenanceWindows, iotProducts,
+  iotDeviceGroupMembers,
+  iotDeviceGroups,
+  iotDevices,
+  iotMaintenanceWindows,
+  iotProducts,
   type IotMaintenanceWindowRow,
 } from '../../db/schema';
 import { formatDateTime, formatTimestamps, parseDateTimeInput } from '../../lib/datetime';
@@ -46,7 +50,10 @@ export function mapIotMaintenanceWindow(
   };
 }
 
-export type ListMaintenanceWindowsFilter = Omit<QueryOutputOf<typeof iotMaintenanceWindowContract.list>, 'page' | 'pageSize'>;
+export type ListMaintenanceWindowsFilter = Omit<
+  QueryOutputOf<typeof iotMaintenanceWindowContract.list>,
+  'page' | 'pageSize'
+>;
 
 function buildWindowWhere(q: ListMaintenanceWindowsFilter & { id?: number }): SQL | undefined {
   return buildWhere(
@@ -63,47 +70,58 @@ export async function listIotMaintenanceWindows(q: QueryOutputOf<typeof iotMaint
     page,
     pageSize,
     count: () => db.$count(iotMaintenanceWindows, where),
-    rows: () => withPagination(
-      db.select({
-        window: iotMaintenanceWindows,
-        productName: iotProducts.name,
-        groupName: iotDeviceGroups.name,
-        deviceName: iotDevices.name,
-      })
-        .from(iotMaintenanceWindows)
-        .leftJoin(iotProducts, eq(iotMaintenanceWindows.productId, iotProducts.id))
-        .leftJoin(iotDeviceGroups, eq(iotMaintenanceWindows.groupId, iotDeviceGroups.id))
-        .leftJoin(iotDevices, eq(iotMaintenanceWindows.deviceId, iotDevices.id))
-        .where(where)
-        .orderBy(desc(iotMaintenanceWindows.endAt))
-        .$dynamic(),
-      page,
-      pageSize,
-    ),
-    map: (r) => mapIotMaintenanceWindow(r.window, {
-      productName: r.productName, groupName: r.groupName, deviceName: r.deviceName,
-    }),
+    rows: () =>
+      withPagination(
+        db
+          .select({
+            window: iotMaintenanceWindows,
+            productName: iotProducts.name,
+            groupName: iotDeviceGroups.name,
+            deviceName: iotDevices.name,
+          })
+          .from(iotMaintenanceWindows)
+          .leftJoin(iotProducts, eq(iotMaintenanceWindows.productId, iotProducts.id))
+          .leftJoin(iotDeviceGroups, eq(iotMaintenanceWindows.groupId, iotDeviceGroups.id))
+          .leftJoin(iotDevices, eq(iotMaintenanceWindows.deviceId, iotDevices.id))
+          .where(where)
+          .orderBy(desc(iotMaintenanceWindows.endAt))
+          .$dynamic(),
+        page,
+        pageSize,
+      ),
+    map: (r) =>
+      mapIotMaintenanceWindow(r.window, {
+        productName: r.productName,
+        groupName: r.groupName,
+        deviceName: r.deviceName,
+      }),
   });
 }
 
 export async function ensureIotMaintenanceWindowExists(id: number): Promise<IotMaintenanceWindowRow> {
-  return requireFirstRow(db.select().from(iotMaintenanceWindows).where(buildWindowWhere({ id })).limit(1), '维护窗口不存在');
+  return requireFirstRow(
+    db.select().from(iotMaintenanceWindows).where(buildWindowWhere({ id })).limit(1),
+    '维护窗口不存在',
+  );
 }
 
 export async function createIotMaintenanceWindow(data: CreateIotMaintenanceWindowInput) {
   const startAt = parseDateTimeInput(data.startAt);
   const endAt = parseDateTimeInput(data.endAt);
   if (!startAt || !endAt) throw new HTTPException(400, { message: '时间格式不合法' });
-  const [row] = await db.insert(iotMaintenanceWindows).values({
-    name: data.name,
-    productId: data.productId ?? null,
-    groupId: data.groupId ?? null,
-    deviceId: data.deviceId ?? null,
-    startAt,
-    endAt,
-    reason: data.reason ?? null,
-    tenantId: getCreateTenantId(currentUser()),
-  }).returning();
+  const [row] = await db
+    .insert(iotMaintenanceWindows)
+    .values({
+      name: data.name,
+      productId: data.productId ?? null,
+      groupId: data.groupId ?? null,
+      deviceId: data.deviceId ?? null,
+      startAt,
+      endAt,
+      reason: data.reason ?? null,
+      tenantId: getCreateTenantId(currentUser()),
+    })
+    .returning();
   invalidateMaintenanceCache();
   return mapIotMaintenanceWindow(row);
 }
@@ -112,15 +130,19 @@ export async function updateIotMaintenanceWindow(id: number, data: Partial<Creat
   await ensureIotMaintenanceWindowExists(id);
   const startAt = data.startAt !== undefined ? parseDateTimeInput(data.startAt) : undefined;
   const endAt = data.endAt !== undefined ? parseDateTimeInput(data.endAt) : undefined;
-  const [row] = await db.update(iotMaintenanceWindows).set({
-    ...(data.name !== undefined ? { name: data.name } : {}),
-    ...(data.productId !== undefined ? { productId: data.productId } : {}),
-    ...(data.groupId !== undefined ? { groupId: data.groupId } : {}),
-    ...(data.deviceId !== undefined ? { deviceId: data.deviceId } : {}),
-    ...(startAt ? { startAt } : {}),
-    ...(endAt ? { endAt } : {}),
-    ...(data.reason !== undefined ? { reason: data.reason } : {}),
-  }).where(buildWindowWhere({ id })).returning();
+  const [row] = await db
+    .update(iotMaintenanceWindows)
+    .set({
+      ...(data.name !== undefined ? { name: data.name } : {}),
+      ...(data.productId !== undefined ? { productId: data.productId } : {}),
+      ...(data.groupId !== undefined ? { groupId: data.groupId } : {}),
+      ...(data.deviceId !== undefined ? { deviceId: data.deviceId } : {}),
+      ...(startAt ? { startAt } : {}),
+      ...(endAt ? { endAt } : {}),
+      ...(data.reason !== undefined ? { reason: data.reason } : {}),
+    })
+    .where(buildWindowWhere({ id }))
+    .returning();
   const updated = requireRow(row, '维护窗口不存在');
   invalidateMaintenanceCache();
   return mapIotMaintenanceWindow(updated);
@@ -152,11 +174,13 @@ async function loadActiveWindows(): Promise<ActiveWindowsCache> {
   const now = Date.now();
   if (activeCache && activeCache.expiresAt > now) return activeCache;
   const nowDate = new Date();
-  const rows = await db.select({
-    productId: iotMaintenanceWindows.productId,
-    groupId: iotMaintenanceWindows.groupId,
-    deviceId: iotMaintenanceWindows.deviceId,
-  }).from(iotMaintenanceWindows)
+  const rows = await db
+    .select({
+      productId: iotMaintenanceWindows.productId,
+      groupId: iotMaintenanceWindows.groupId,
+      deviceId: iotMaintenanceWindows.deviceId,
+    })
+    .from(iotMaintenanceWindows)
     .where(and(lte(iotMaintenanceWindows.startAt, nowDate), gte(iotMaintenanceWindows.endAt, nowDate)));
 
   const deviceIds = new Set<number>();
@@ -169,7 +193,8 @@ async function loadActiveWindows(): Promise<ActiveWindowsCache> {
   }
   const groupMembers = new Set<number>();
   if (groupIds.size > 0) {
-    const members = await db.select({ deviceId: iotDeviceGroupMembers.deviceId })
+    const members = await db
+      .select({ deviceId: iotDeviceGroupMembers.deviceId })
       .from(iotDeviceGroupMembers)
       .where(inArray(iotDeviceGroupMembers.groupId, [...groupIds]));
     for (const m of members) groupMembers.add(m.deviceId);

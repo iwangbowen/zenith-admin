@@ -17,12 +17,19 @@ import { deleteLogRows } from './log-cleanup';
 export type ApiAccessLogsListFilter = Omit<QueryOutputOf<typeof apiAccessLogContract.list>, 'page' | 'pageSize'>;
 
 export function assertApiAccessLogScope(user: JwtPayload): void {
-  if (config.multiTenantMode && !isPlatformAdmin(user)) throw new HTTPException(403, { message: '仅平台管理员可查看 API 访问日志' });
+  if (config.multiTenantMode && !isPlatformAdmin(user))
+    throw new HTTPException(403, { message: '仅平台管理员可查看 API 访问日志' });
 }
 
 /** 列表/导出投影一致，禁止将请求快照与UA带入高频分页传输。 */
 export const apiAccessLogSummaryColumns = (() => {
-  const { queryParams: _query, requestBody: _body, userAgent: _agent, errorMessage: _message, ...columns } = getTableColumns(apiAccessLogs);
+  const {
+    queryParams: _query,
+    requestBody: _body,
+    userAgent: _agent,
+    errorMessage: _message,
+    ...columns
+  } = getTableColumns(apiAccessLogs);
   return columns;
 })();
 
@@ -43,11 +50,17 @@ export function buildApiAccessLogsWhere(q: ApiAccessLogsListFilter, user: JwtPay
     keywordCondition(q.path, [apiAccessLogs.path]),
     keywordCondition(q.routePath, [apiAccessLogs.routePath]),
     keywordCondition(q.correlationId, [apiAccessLogs.correlationId], 'like', 'prefix'),
-    keywordCondition(q.content, [sql`${apiAccessLogs.queryParams}::text`, sql`${apiAccessLogs.requestBody}::text`], 'ilike'),
+    keywordCondition(
+      q.content,
+      [sql`${apiAccessLogs.queryParams}::text`, sql`${apiAccessLogs.requestBody}::text`],
+      'ilike',
+    ),
     keywordCondition(q.serviceName, [apiAccessLogs.serviceName]),
     keywordCondition(q.ip, [apiAccessLogs.ip]),
     q.responseCode != null ? eq(apiAccessLogs.responseCode, q.responseCode) : undefined,
-    q.status === 'success' ? and(gte(apiAccessLogs.responseCode, 200), lte(apiAccessLogs.responseCode, 399)) : undefined,
+    q.status === 'success'
+      ? and(gte(apiAccessLogs.responseCode, 200), lte(apiAccessLogs.responseCode, 399))
+      : undefined,
     q.status === 'fail' ? gte(apiAccessLogs.responseCode, 400) : undefined,
     ...dateRangeConditions(apiAccessLogs.createdAt, q.startTime, q.endTime),
     q.minDurationMs != null ? gte(apiAccessLogs.durationMs, q.minDurationMs) : undefined,
@@ -65,22 +78,35 @@ export async function listApiAccessLogs(q: QueryOutputOf<typeof apiAccessLogCont
     page: q.page,
     pageSize: q.pageSize,
     count: () => db.$count(apiAccessLogs, where),
-    rows: () => withPagination(
-      db.select(apiAccessLogSummaryColumns).from(apiAccessLogs).where(where)
-        .orderBy(...(q.sortBy
-          ? [q.sortOrder === 'asc' ? asc(apiAccessLogs[q.sortBy]) : desc(apiAccessLogs[q.sortBy]), desc(apiAccessLogs.id)]
-          : [desc(apiAccessLogs.createdAt), desc(apiAccessLogs.id)]))
-        .$dynamic(),
-      q.page,
-      q.pageSize,
-    ),
+    rows: () =>
+      withPagination(
+        db
+          .select(apiAccessLogSummaryColumns)
+          .from(apiAccessLogs)
+          .where(where)
+          .orderBy(
+            ...(q.sortBy
+              ? [
+                  q.sortOrder === 'asc' ? asc(apiAccessLogs[q.sortBy]) : desc(apiAccessLogs[q.sortBy]),
+                  desc(apiAccessLogs.id),
+                ]
+              : [desc(apiAccessLogs.createdAt), desc(apiAccessLogs.id)]),
+          )
+          .$dynamic(),
+        q.page,
+        q.pageSize,
+      ),
     map: mapApiAccessLogSummary,
   });
 }
 
 export async function getApiAccessLog(id: number) {
   assertApiAccessLogScope(currentUser());
-  const [row] = await db.select().from(apiAccessLogs).where(and(eq(apiAccessLogs.id, id), tenantCondition(apiAccessLogs, currentUser()))).limit(1);
+  const [row] = await db
+    .select()
+    .from(apiAccessLogs)
+    .where(and(eq(apiAccessLogs.id, id), tenantCondition(apiAccessLogs, currentUser())))
+    .limit(1);
   requireRow(row, 'API 访问日志不存在');
   return mapApiAccessLog(row);
 }
@@ -102,4 +128,3 @@ export async function getCleanApiAccessLogsBeforeAudit(days: number) {
 export async function cleanApiAccessLogs(days: number) {
   return deleteLogRows(apiAccessLogs, buildCleanApiAccessLogsWhere(days));
 }
-

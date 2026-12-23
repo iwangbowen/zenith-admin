@@ -1,5 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
-import { AhoCorasick, applyReplacements, createTtlCache, dedupeOverlaps, toCodePoints, type AcMatch } from './aho-corasick';
+import {
+  AhoCorasick,
+  applyReplacements,
+  createTtlCache,
+  dedupeOverlaps,
+  toCodePoints,
+  type AcMatch,
+} from './aho-corasick';
 
 /** 测试辅助：把文本扫成 `{ start, end, payload }` 命中列表，等价于三个词库服务的用法 */
 function collect(automaton: AhoCorasick<string>, text: string): AcMatch<string>[] {
@@ -122,9 +129,7 @@ describe('createTtlCache', () => {
   });
 
   it('加载失败不写入缓存，下次读取重试', async () => {
-    const load = vi.fn()
-      .mockRejectedValueOnce(new Error('db down'))
-      .mockResolvedValueOnce('v');
+    const load = vi.fn().mockRejectedValueOnce(new Error('db down')).mockResolvedValueOnce('v');
     const cache = createTtlCache(load, 60_000);
     await expect(cache.get()).rejects.toThrow('db down');
     await expect(cache.get()).resolves.toBe('v');

@@ -42,20 +42,26 @@ export default function WikiRecyclePage() {
         const isSpaceAdmin = spaceRole === 'admin' || spaceRole === 'owner';
         const isAuthor = record.createdBy === user?.id;
         return [
-        ...(hasPermission('wiki:recycle:restore') && (isAuthor || isSpaceAdmin) ? [{
-          key: 'restore', label: '还原',
-          onClick: () => restoreMutation.mutate({ params: { id: record.id } }, { onSuccess: () => Toast.success('已还原') }),
-        }] : []),
-        deleteAction({
-          key: 'purge',
-          label: '彻底删除',
-          // 彻底删除限空间管理员（后端同口径），非管理员不展示入口
-          hidden: !hasPermission('wiki:recycle:purge') || !isSpaceAdmin,
-          title: `彻底删除「${record.title}」？`,
-          content: '彻底删除后文档及其版本、评论、收藏将全部清除，不可恢复！',
-          run: () => purgeMutation.mutateAsync({ params: { id: record.id } }),
-          successMessage: '已彻底删除',
-        }),
+          ...(hasPermission('wiki:recycle:restore') && (isAuthor || isSpaceAdmin)
+            ? [
+                {
+                  key: 'restore',
+                  label: '还原',
+                  onClick: () =>
+                    restoreMutation.mutate({ params: { id: record.id } }, { onSuccess: () => Toast.success('已还原') }),
+                },
+              ]
+            : []),
+          deleteAction({
+            key: 'purge',
+            label: '彻底删除',
+            // 彻底删除限空间管理员（后端同口径），非管理员不展示入口
+            hidden: !hasPermission('wiki:recycle:purge') || !isSpaceAdmin,
+            title: `彻底删除「${record.title}」？`,
+            content: '彻底删除后文档及其版本、评论、收藏将全部清除，不可恢复！',
+            run: () => purgeMutation.mutateAsync({ params: { id: record.id } }),
+            successMessage: '已彻底删除',
+          }),
         ];
       },
     }),
@@ -63,10 +69,7 @@ export default function WikiRecyclePage() {
 
   return (
     <div className="page-container">
-      <ListSearchToolbar
-        page={page}
-        filters={['keyword']}
-      />
+      <ListSearchToolbar page={page} filters={['keyword']} />
 
       <ConfigurableTable<WikiDoc>
         columns={columns}

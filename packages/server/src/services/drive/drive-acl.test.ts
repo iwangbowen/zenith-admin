@@ -1,15 +1,36 @@
 import { describe, expect, it } from 'vitest';
 import { DRIVE_ROLES } from '@zenith/shared/drive';
 import {
-  childAclOf, computeNodeRole, computeSpaceRole, effectiveGrantNodeIds, EMPTY_SUBJECTS,
-  matchedGrantRoles, ownAclOf, rolesAtLeast, type DriveSubjectSet, type ParentAclLike, type SpaceLike,
+  childAclOf,
+  computeNodeRole,
+  computeSpaceRole,
+  effectiveGrantNodeIds,
+  EMPTY_SUBJECTS,
+  matchedGrantRoles,
+  ownAclOf,
+  rolesAtLeast,
+  type DriveSubjectSet,
+  type ParentAclLike,
+  type SpaceLike,
 } from './drive-acl';
 
 const subjects: DriveSubjectSet = {
-  userId: 10, user: new Set([10]), department: new Set([20, 21]), role: new Set([30]),
-  user_group: new Set([40]), departmentId: 21, isAdmin: false,
+  userId: 10,
+  user: new Set([10]),
+  department: new Set([20, 21]),
+  role: new Set([30]),
+  user_group: new Set([40]),
+  departmentId: 21,
+  isAdmin: false,
 };
-const space: SpaceLike = { id: 1, type: 'team', ownerId: 99, departmentId: null, defaultMemberRole: 'editor', status: 'enabled' };
+const space: SpaceLike = {
+  id: 1,
+  type: 'team',
+  ownerId: 99,
+  departmentId: null,
+  defaultMemberRole: 'editor',
+  status: 'enabled',
+};
 const context = { members: [], leaderDeptIds: new Set<number>() };
 
 describe('materialized drive ACL', () => {
@@ -41,13 +62,18 @@ describe('materialized drive ACL', () => {
   });
 
   it('matches all four subject categories but not unrelated subjects', () => {
-    expect(matchedGrantRoles([
-      { subjectType: 'user', subjectId: 10, role: 'viewer' },
-      { subjectType: 'department', subjectId: 20, role: 'downloader' },
-      { subjectType: 'role', subjectId: 30, role: 'editor' },
-      { subjectType: 'user_group', subjectId: 40, role: 'manager' },
-      { subjectType: 'user', subjectId: 99, role: 'manager' },
-    ], subjects)).toEqual(['viewer', 'downloader', 'editor', 'manager']);
+    expect(
+      matchedGrantRoles(
+        [
+          { subjectType: 'user', subjectId: 10, role: 'viewer' },
+          { subjectType: 'department', subjectId: 20, role: 'downloader' },
+          { subjectType: 'role', subjectId: 30, role: 'editor' },
+          { subjectType: 'user_group', subjectId: 40, role: 'manager' },
+          { subjectType: 'user', subjectId: 99, role: 'manager' },
+        ],
+        subjects,
+      ),
+    ).toEqual(['viewer', 'downloader', 'editor', 'manager']);
   });
 
   it('does not give anonymous or missing creators a public team role', () => {
@@ -57,7 +83,12 @@ describe('materialized drive ACL', () => {
   it('handles default managers, owners, department leaders and disabled spaces', () => {
     expect(computeSpaceRole({ ...space, defaultMemberRole: 'manager' }, subjects, context)).toBe('manager');
     expect(computeSpaceRole({ ...space, ownerId: 10 }, subjects, context)).toBe('manager');
-    expect(computeSpaceRole({ ...space, type: 'department', departmentId: 20 }, subjects, { ...context, leaderDeptIds: new Set([20]) })).toBe('manager');
+    expect(
+      computeSpaceRole({ ...space, type: 'department', departmentId: 20 }, subjects, {
+        ...context,
+        leaderDeptIds: new Set([20]),
+      }),
+    ).toBe('manager');
     expect(computeSpaceRole({ ...space, status: 'disabled' }, subjects, context)).toBeNull();
     expect(computeSpaceRole(space, { ...subjects, isAdmin: true }, context)).toBe('manager');
     expect(rolesAtLeast('downloader')).toEqual(['downloader', 'editor', 'manager']);

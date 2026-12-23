@@ -21,7 +21,10 @@ export function mountLikes(el: HTMLElement): void {
   const favCount = el.querySelector<HTMLElement>('#fav-count');
 
   const api = (method: string, path: string) =>
-    apiJson<InteractionState>(`/api/member/cms/contents/${contentId}${path}`, { method, headers: apiHeaders(token, true) });
+    apiJson<InteractionState>(`/api/member/cms/contents/${contentId}${path}`, {
+      method,
+      headers: apiHeaders(token, true),
+    });
 
   const paint = (state: InteractionState | undefined) => {
     if (!state || !likeButton || !favButton) return;
@@ -34,7 +37,11 @@ export function mountLikes(el: HTMLElement): void {
   };
 
   if (token) {
-    api('GET', '/interaction-state').then((result) => { if (isOk(result)) paint(result.data); }).catch(() => {});
+    api('GET', '/interaction-state')
+      .then((result) => {
+        if (isOk(result)) paint(result.data);
+      })
+      .catch(() => {});
     api('POST', '/view').catch(() => {});
   }
 

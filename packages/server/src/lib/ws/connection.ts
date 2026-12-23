@@ -1,6 +1,22 @@
 /** WS 连接注册与本地/跨进程投递（原 ws-manager.ts）。 */
 import { queuePresenceChange } from './presence';
-import { connections, tokenSockets, userSockets, userLastSeen, counters, nodeId, recordWsMessage, messageTypeFromWire, messageBytes, recentDisconnects, RECENT_DISCONNECT_MAX, trySend, addToIndex, removeFromIndex, nextConnSeq } from './state';
+import {
+  connections,
+  tokenSockets,
+  userSockets,
+  userLastSeen,
+  counters,
+  nodeId,
+  recordWsMessage,
+  messageTypeFromWire,
+  messageBytes,
+  recentDisconnects,
+  RECENT_DISCONNECT_MAX,
+  trySend,
+  addToIndex,
+  removeFromIndex,
+  nextConnSeq,
+} from './state';
 import { remoteWsNodes } from './stats';
 import { onWsFanout, publishWsFanout } from '../ws-fanout';
 import { type WsMessage } from '@zenith/shared/platform';
@@ -95,7 +111,13 @@ export function sendRawToSocket(ws: WSContext, message: unknown): void {
   const data = JSON.stringify(message);
   const meta = connections.get(ws);
   const type = (message as { type?: unknown } | null)?.type;
-  recordWsMessage(meta, 'outbound', typeof type === 'string' ? type : 'unknown', Buffer.byteLength(data, 'utf8'), trySend(ws, data));
+  recordWsMessage(
+    meta,
+    'outbound',
+    typeof type === 'string' ? type : 'unknown',
+    Buffer.byteLength(data, 'utf8'),
+    trySend(ws, data),
+  );
 }
 
 export function sendWsControl(ws: WSContext, message: { type: string }): void {
@@ -127,7 +149,9 @@ export const broadcastListeners = new Set<(message: WsMessage) => void>();
 /** 在向浏览器投递前应用本进程副作用；本地广播与跨进程广播走同一路径。 */
 export function onBroadcastMessage(listener: (message: WsMessage) => void): () => void {
   broadcastListeners.add(listener);
-  return () => { broadcastListeners.delete(listener); };
+  return () => {
+    broadcastListeners.delete(listener);
+  };
 }
 
 export function deliverBroadcast(message: WsMessage) {
@@ -141,14 +165,20 @@ export function closeSockets(sockets: Set<WSContext> | undefined, reason: string
   for (const ws of [...sockets]) {
     try {
       ws.close(1000, reason);
-    } catch { /* ignore */ }
+    } catch {
+      /* ignore */
+    }
     removeConnection(ws, reason);
   }
 }
 
 onWsFanout('user', (e) => deliverToUser(e.target, e.message));
-onWsFanout('users', (e) => { for (const userId of e.targets) deliverToUser(userId, e.message); });
-onWsFanout('perUser', (e) => { for (const entry of e.entries) deliverToUser(entry.target, entry.message); });
+onWsFanout('users', (e) => {
+  for (const userId of e.targets) deliverToUser(userId, e.message);
+});
+onWsFanout('perUser', (e) => {
+  for (const entry of e.entries) deliverToUser(entry.target, entry.message);
+});
 onWsFanout('token', (e) => deliverToToken(e.target, e.message));
 onWsFanout('broadcast', (e) => deliverBroadcast(e.message));
 onWsFanout('closeToken', (e) => closeSockets(tokenSockets.get(e.target), e.reason));

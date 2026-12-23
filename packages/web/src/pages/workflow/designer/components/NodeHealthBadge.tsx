@@ -15,13 +15,23 @@ export default function NodeHealthBadge({ health }: Readonly<{ health?: NodeHeal
   const content = (
     <div style={{ maxWidth: 280, padding: '4px 2px' }}>
       {criticalIssues.map((iss, idx) => (
-        <div key={idx} style={{ padding: '4px 0', borderBottom: idx < criticalIssues.length - 1 ? '1px dashed var(--semi-color-border)' : undefined }}>
+        <div
+          key={idx}
+          style={{
+            padding: '4px 0',
+            borderBottom: idx < criticalIssues.length - 1 ? '1px dashed var(--semi-color-border)' : undefined,
+          }}
+        >
           <div style={{ display: 'flex', gap: 6, alignItems: 'flex-start' }}>
-            <Tag size="small" color="red">严重</Tag>
+            <Tag size="small" color="red">
+              严重
+            </Tag>
             <div style={{ flex: 1 }}>
               <Typography.Text size="small">{iss.message}</Typography.Text>
               {iss.suggestion && (
-                <Typography.Paragraph size="small" type="tertiary" style={{ margin: '2px 0 0' }}>建议：{iss.suggestion}</Typography.Paragraph>
+                <Typography.Paragraph size="small" type="tertiary" style={{ margin: '2px 0 0' }}>
+                  建议：{iss.suggestion}
+                </Typography.Paragraph>
               )}
             </div>
           </div>
@@ -35,7 +45,13 @@ export default function NodeHealthBadge({ health }: Readonly<{ health?: NodeHeal
       <span
         role="none"
         className="fd-node-health-badge"
-        style={{ display: 'inline-flex', alignItems: 'center', gap: 2, color: 'var(--semi-color-danger)', cursor: 'help' }}
+        style={{
+          display: 'inline-flex',
+          alignItems: 'center',
+          gap: 2,
+          color: 'var(--semi-color-danger)',
+          cursor: 'help',
+        }}
         onClick={(e) => e.stopPropagation()}
       >
         <AlertTriangle size={13} />

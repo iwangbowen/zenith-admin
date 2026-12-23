@@ -18,7 +18,9 @@ import { sql, type SQL } from 'drizzle-orm';
 const { execute, ensureSegmentAccessible, segmentMemberDistinctIdSubquery, tenantScope } = vi.hoisted(() => ({
   execute: vi.fn<(query: SQL) => Promise<unknown[]>>(async () => []),
   ensureSegmentAccessible: vi.fn(async () => ({ id: 1, tenantId: null })),
-  segmentMemberDistinctIdSubquery: vi.fn(() => sql`SELECT distinct_id FROM analytics_segment_members WHERE segment_id = 42`),
+  segmentMemberDistinctIdSubquery: vi.fn(
+    () => sql`SELECT distinct_id FROM analytics_segment_members WHERE segment_id = 42`,
+  ),
   tenantScope: vi.fn(() => undefined as unknown),
 }));
 
@@ -49,14 +51,22 @@ describe('getFunnel — 有序转化漏斗', () => {
   });
 
   it('defaults conversionWindowHours to 72 (make_interval(hours => $N))', async () => {
-    await getFunnel({ steps: [{ label: '浏览', eventName: 'view' }, { label: '下单', eventName: 'order' }] } as never);
+    await getFunnel({
+      steps: [
+        { label: '浏览', eventName: 'view' },
+        { label: '下单', eventName: 'order' },
+      ],
+    } as never);
     const { params } = renderLastExecuteCall();
     expect(params).toContain(72);
   });
 
   it('clamps an out-of-range conversionWindowHours into [1, 720]', async () => {
     await getFunnel({
-      steps: [{ label: '浏览', eventName: 'view' }, { label: '下单', eventName: 'order' }],
+      steps: [
+        { label: '浏览', eventName: 'view' },
+        { label: '下单', eventName: 'order' },
+      ],
       conversionWindowHours: 5000,
     } as never);
     const { params } = renderLastExecuteCall();
@@ -64,14 +74,20 @@ describe('getFunnel — 有序转化漏斗', () => {
 
     // 0 是 falsy，与 clampDays/clampLimit 同源的 `Number(x) || fallback` 写法一致，回落到默认值 72（而非夹到下限 1）
     await getFunnel({
-      steps: [{ label: '浏览', eventName: 'view' }, { label: '下单', eventName: 'order' }],
+      steps: [
+        { label: '浏览', eventName: 'view' },
+        { label: '下单', eventName: 'order' },
+      ],
       conversionWindowHours: 0,
     } as never);
     const { params: params2 } = renderLastExecuteCall();
     expect(params2).toContain(72);
 
     await getFunnel({
-      steps: [{ label: '浏览', eventName: 'view' }, { label: '下单', eventName: 'order' }],
+      steps: [
+        { label: '浏览', eventName: 'view' },
+        { label: '下单', eventName: 'order' },
+      ],
       conversionWindowHours: -5,
     } as never);
     const { params: params3 } = renderLastExecuteCall();
@@ -80,7 +96,10 @@ describe('getFunnel — 有序转化漏斗', () => {
 
   it('honors a custom conversionWindowHours within range', async () => {
     await getFunnel({
-      steps: [{ label: '浏览', eventName: 'view' }, { label: '下单', eventName: 'order' }],
+      steps: [
+        { label: '浏览', eventName: 'view' },
+        { label: '下单', eventName: 'order' },
+      ],
       conversionWindowHours: 10,
     } as never);
     const { params } = renderLastExecuteCall();
@@ -89,7 +108,10 @@ describe('getFunnel — 有序转化漏斗', () => {
 
   it('enforces strict step ordering: join condition orders by both time and ID and <= prev.first_at + window', async () => {
     await getFunnel({
-      steps: [{ label: '浏览', eventName: 'view' }, { label: '下单', eventName: 'order' }],
+      steps: [
+        { label: '浏览', eventName: 'view' },
+        { label: '下单', eventName: 'order' },
+      ],
     } as never);
     const { sqlText } = renderLastExecuteCall();
     expect(sqlText).toContain('> (prev.step_at, prev.step_id)');
@@ -100,7 +122,10 @@ describe('getFunnel — 有序转化漏斗', () => {
 
   it('applies a segment comparison only to the first step and validates tenant ownership via ensureSegmentAccessible', async () => {
     await getFunnel({
-      steps: [{ label: '浏览', eventName: 'view' }, { label: '下单', eventName: 'order' }],
+      steps: [
+        { label: '浏览', eventName: 'view' },
+        { label: '下单', eventName: 'order' },
+      ],
       comparison: { type: 'segments', segmentIds: [42] },
     } as never);
     expect(ensureSegmentAccessible).toHaveBeenCalledWith(42);
@@ -114,7 +139,10 @@ describe('getFunnel — 有序转化漏斗', () => {
 
   it('runs one funnel per segment when comparing multiple segments', async () => {
     await getFunnel({
-      steps: [{ label: '浏览', eventName: 'view' }, { label: '下单', eventName: 'order' }],
+      steps: [
+        { label: '浏览', eventName: 'view' },
+        { label: '下单', eventName: 'order' },
+      ],
       comparison: { type: 'segments', segmentIds: [1, 2, 3] },
     } as never);
     expect(ensureSegmentAccessible).toHaveBeenCalledWith(1);
@@ -124,7 +152,12 @@ describe('getFunnel — 有序转化漏斗', () => {
   });
 
   it('does not touch segment helpers when the comparison axis is none', async () => {
-    await getFunnel({ steps: [{ label: '浏览', eventName: 'view' }, { label: '下单', eventName: 'order' }] } as never);
+    await getFunnel({
+      steps: [
+        { label: '浏览', eventName: 'view' },
+        { label: '下单', eventName: 'order' },
+      ],
+    } as never);
     expect(ensureSegmentAccessible).not.toHaveBeenCalled();
     expect(segmentMemberDistinctIdSubquery).not.toHaveBeenCalled();
   });
@@ -132,14 +165,23 @@ describe('getFunnel — 有序转化漏斗', () => {
   it('maps counts/averages back into a single overall series when no comparison is requested', async () => {
     execute.mockResolvedValue([{ c0: 100, c1: 40, a0: null, a1: 125000 }]);
     const result = await getFunnel({
-      steps: [{ label: '浏览', eventName: 'view' }, { label: '下单', eventName: 'order' }],
+      steps: [
+        { label: '浏览', eventName: 'view' },
+        { label: '下单', eventName: 'order' },
+      ],
     } as never);
     expect(result.series).toHaveLength(1);
     const series = result.series[0];
     expect(series.key).toBe('__overall__');
     expect(series.totalUsers).toBe(100);
     expect(series.steps[0]).toMatchObject({ users: 100, conversionRate: 100, averageConversionMs: null });
-    expect(series.steps[1]).toMatchObject({ users: 40, conversionRate: 40, stepConversionRate: 40, dropoff: 60, averageConversionMs: 125000 });
+    expect(series.steps[1]).toMatchObject({
+      users: 40,
+      conversionRate: 40,
+      stepConversionRate: 40,
+      dropoff: 60,
+      averageConversionMs: 125000,
+    });
     expect(series.overallConversionRate).toBe(40);
   });
 });

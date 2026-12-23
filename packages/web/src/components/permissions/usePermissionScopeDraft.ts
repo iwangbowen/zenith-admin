@@ -9,16 +9,19 @@ export function usePermissionScopeDraft(initialValue: PermissionScopeValue) {
   const initial = useMemo(() => normalizeScopeValue(initialValue), [initialValue]);
 
   const setPageIds = useCallback((pageIds: number[]) => {
-    setValue(prev => normalizeScopeValue({ ...prev, pageIds }));
+    setValue((prev) => normalizeScopeValue({ ...prev, pageIds }));
   }, []);
 
   const setPermissionCodes = useCallback((permissionCodes: string[]) => {
-    setValue(prev => normalizeScopeValue({ ...prev, permissionCodes }));
+    setValue((prev) => normalizeScopeValue({ ...prev, permissionCodes }));
   }, []);
 
-  const reset = useCallback((next: PermissionScopeValue = initial) => {
-    setValue(normalizeScopeValue(next));
-  }, [initial]);
+  const reset = useCallback(
+    (next: PermissionScopeValue = initial) => {
+      setValue(normalizeScopeValue(next));
+    },
+    [initial],
+  );
 
   return {
     value,

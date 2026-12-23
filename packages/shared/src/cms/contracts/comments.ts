@@ -8,31 +8,35 @@ import { cmsSiteScopeQuery } from './tags';
 
 export const cmsCommentStatusSchema = z.enum(CMS_COMMENT_STATUSES);
 
-export const cmsCommentSchema = z.object({
-  id: z.int(),
-  siteId: z.int(),
-  contentId: z.int(),
-  contentTitle: z.string().nullable().optional(),
-  parentId: z.int().meta({ description: '父评论 id，0 = 顶级' }),
-  parentNickname: z.string().nullable().optional(),
-  memberId: z.int().nullable().meta({ description: '会员评论：非空表示由登录会员提交' }),
-  memberUsername: z.string().nullable().optional(),
-  nickname: z.string(),
-  content: z.string(),
-  likeCount: z.int(),
-  status: cmsCommentStatusSchema,
-  riskFlag: z.string().nullable().meta({ description: '风控标注：watchlist=命中观察灰名单' }),
-  ip: z.string().nullable(),
-  userAgent: z.string().nullable(),
-  createdAt: z.string(),
-  updatedAt: z.string(),
-}).meta({ id: 'CmsComment' });
+export const cmsCommentSchema = z
+  .object({
+    id: z.int(),
+    siteId: z.int(),
+    contentId: z.int(),
+    contentTitle: z.string().nullable().optional(),
+    parentId: z.int().meta({ description: '父评论 id，0 = 顶级' }),
+    parentNickname: z.string().nullable().optional(),
+    memberId: z.int().nullable().meta({ description: '会员评论：非空表示由登录会员提交' }),
+    memberUsername: z.string().nullable().optional(),
+    nickname: z.string(),
+    content: z.string(),
+    likeCount: z.int(),
+    status: cmsCommentStatusSchema,
+    riskFlag: z.string().nullable().meta({ description: '风控标注：watchlist=命中观察灰名单' }),
+    ip: z.string().nullable(),
+    userAgent: z.string().nullable(),
+    createdAt: z.string(),
+    updatedAt: z.string(),
+  })
+  .meta({ id: 'CmsComment' });
 
 export type CmsComment = z.infer<typeof cmsCommentSchema>;
 
-export const cmsPendingCommentCountSchema = z.object({
-  count: z.int(),
-}).meta({ id: 'CmsPendingCommentCount' });
+export const cmsPendingCommentCountSchema = z
+  .object({
+    count: z.int(),
+  })
+  .meta({ id: 'CmsPendingCommentCount' });
 
 export type CmsPendingCommentCount = z.infer<typeof cmsPendingCommentCountSchema>;
 
@@ -50,11 +54,39 @@ export const cmsCommentListQuery = paginationQuery.extend({
 
 // ─── 契约 ────────────────────────────────────────────────────────────────────
 
-export const cmsCommentContract = defineContract('/api/cms/comments', {
-  list: op.get('/', { access: { permission: 'cms:comment:list' }, query: cmsCommentListQuery, response: paginated(cmsCommentSchema), summary: '评论分页列表' }),
-  pendingCount: op.get('/pending-count', { access: { permission: 'cms:comment:list' }, query: cmsSiteScopeQuery, response: cmsPendingCommentCountSchema, summary: '待审核评论数' }),
-  approve: op.post('/approve', { access: { permission: 'cms:comment:audit' }, audit: 'CMS 评论审核通过', body: batchIdsBody, summary: '批量审核通过（同步刷新详情页静态文件）' }),
-  reject: op.post('/reject', { access: { permission: 'cms:comment:audit' }, audit: 'CMS 评论拒绝', body: batchIdsBody, summary: '批量拒绝' }),
-  batchDelete: op.post('/delete', { access: { permission: 'cms:comment:delete' }, audit: 'CMS 评论删除', body: batchIdsBody, summary: '批量删除' }),
-}, { auditModule: 'CMS内容管理', tags: ['CMS-评论管理'] });
-
+export const cmsCommentContract = defineContract(
+  '/api/cms/comments',
+  {
+    list: op.get('/', {
+      access: { permission: 'cms:comment:list' },
+      query: cmsCommentListQuery,
+      response: paginated(cmsCommentSchema),
+      summary: '评论分页列表',
+    }),
+    pendingCount: op.get('/pending-count', {
+      access: { permission: 'cms:comment:list' },
+      query: cmsSiteScopeQuery,
+      response: cmsPendingCommentCountSchema,
+      summary: '待审核评论数',
+    }),
+    approve: op.post('/approve', {
+      access: { permission: 'cms:comment:audit' },
+      audit: 'CMS 评论审核通过',
+      body: batchIdsBody,
+      summary: '批量审核通过（同步刷新详情页静态文件）',
+    }),
+    reject: op.post('/reject', {
+      access: { permission: 'cms:comment:audit' },
+      audit: 'CMS 评论拒绝',
+      body: batchIdsBody,
+      summary: '批量拒绝',
+    }),
+    batchDelete: op.post('/delete', {
+      access: { permission: 'cms:comment:delete' },
+      audit: 'CMS 评论删除',
+      body: batchIdsBody,
+      summary: '批量删除',
+    }),
+  },
+  { auditModule: 'CMS内容管理', tags: ['CMS-评论管理'] },
+);

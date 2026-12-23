@@ -1,18 +1,77 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
-import { channelContract, channelCsContract, channelDashboardContract, channelMessageContract } from '@zenith/shared/messaging';
+import {
+  channelContract,
+  channelCsContract,
+  channelDashboardContract,
+  channelMessageContract,
+} from '@zenith/shared/messaging';
 import { setAuditAfterData, setAuditBeforeData } from '../../middleware/guard';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
 
-
-
-
 import { mountCrud } from '../_crud';
 import { lazyService } from '../../lib/lazy-service';
-const { listMyChannels, listChannelMessages, markChannelRead, listChannelsAdmin, createChannel, updateChannel, deleteChannel, publishToChannel, subscribeChannel, unsubscribeChannel, listDiscoverableChannels, listChannelMessageRecords, updateDeferredMessage, deleteDeferredMessage, publishDeferredMessageNow, estimateAudience, retractMessage, testSend, listChannelSubscribers, addChannelSubscribers, removeChannelSubscriber, exportChannelSubscribers, getChannelBeforeAudit, getChannelMessageBeforeAudit } = lazyService(() => import('../../services/messaging/channel.service'));
+const {
+  listMyChannels,
+  listChannelMessages,
+  markChannelRead,
+  listChannelsAdmin,
+  createChannel,
+  updateChannel,
+  deleteChannel,
+  publishToChannel,
+  subscribeChannel,
+  unsubscribeChannel,
+  listDiscoverableChannels,
+  listChannelMessageRecords,
+  updateDeferredMessage,
+  deleteDeferredMessage,
+  publishDeferredMessageNow,
+  estimateAudience,
+  retractMessage,
+  testSend,
+  listChannelSubscribers,
+  addChannelSubscribers,
+  removeChannelSubscriber,
+  exportChannelSubscribers,
+  getChannelBeforeAudit,
+  getChannelMessageBeforeAudit,
+} = lazyService(() => import('../../services/messaging/channel.service'));
 const { getChannelDashboard } = lazyService(() => import('../../services/messaging/channel-dashboard.service'));
-const { listChannelTemplates, createChannelTemplate, updateChannelTemplate, deleteChannelTemplate, getChannelTemplateBeforeAudit } = lazyService(() => import('../../services/messaging/channel-template.service'));
-const { getChannelMenus, saveChannelMenus, listChannelAutoReplies, createChannelAutoReply, updateChannelAutoReply, deleteChannelAutoReply, getChannelAutoReplyBeforeAudit, sendUserMessage, replyAsAgent, handleSubscribeAutoReply, listCsChannels, listChannelConversations, listConversationMessages, listChannelQuickReplies, createChannelQuickReply, updateChannelQuickReply, deleteChannelQuickReply, getChannelQuickReplyBeforeAudit, assignConversation, resolveConversation, setConversationTags, listCsAgents, rateConversation, getCsPerformance, getConversationBeforeAudit } = lazyService(() => import('../../services/messaging/channel-cs.service'));
+const {
+  listChannelTemplates,
+  createChannelTemplate,
+  updateChannelTemplate,
+  deleteChannelTemplate,
+  getChannelTemplateBeforeAudit,
+} = lazyService(() => import('../../services/messaging/channel-template.service'));
+const {
+  getChannelMenus,
+  saveChannelMenus,
+  listChannelAutoReplies,
+  createChannelAutoReply,
+  updateChannelAutoReply,
+  deleteChannelAutoReply,
+  getChannelAutoReplyBeforeAudit,
+  sendUserMessage,
+  replyAsAgent,
+  handleSubscribeAutoReply,
+  listCsChannels,
+  listChannelConversations,
+  listConversationMessages,
+  listChannelQuickReplies,
+  createChannelQuickReply,
+  updateChannelQuickReply,
+  deleteChannelQuickReply,
+  getChannelQuickReplyBeforeAudit,
+  assignConversation,
+  resolveConversation,
+  setConversationTags,
+  listCsAgents,
+  rateConversation,
+  getCsPerformance,
+  getConversationBeforeAudit,
+} = lazyService(() => import('../../services/messaging/channel-cs.service'));
 
 const channelsRoute = new OpenAPIHono({ defaultHook: validationHook });
 
@@ -355,7 +414,9 @@ const audienceEstimate = defineContractRoute(channelMessageContract.audienceEsti
 });
 
 // 单批 openapiRoutes 超过约 30 条会触发 TS2589，按主题分三批注册
-mountCrud(channelsRoute, channelContract,
+mountCrud(
+  channelsRoute,
+  channelContract,
   {
     list: listChannelsAdmin,
     get: getChannelBeforeAudit,
@@ -382,13 +443,37 @@ mountCrud(channelsRoute, channelContract,
   ],
 );
 channelsRoute.openapiRoutes([
-  adminMessages, updateDraft, deleteDraft, publishDraftNow, retract, audienceEstimate, dashboard,
-  subscribers, addSubscribers, removeSubscriber,
-  listTemplates, createTemplate, updateTemplate, removeTemplate, testSendRoute, rateConv, csPerformance,
+  adminMessages,
+  updateDraft,
+  deleteDraft,
+  publishDraftNow,
+  retract,
+  audienceEstimate,
+  dashboard,
+  subscribers,
+  addSubscribers,
+  removeSubscriber,
+  listTemplates,
+  createTemplate,
+  updateTemplate,
+  removeTemplate,
+  testSendRoute,
+  rateConv,
+  csPerformance,
 ] as const);
 channelsRoute.openapiRoutes([
-  listQuickReplies, createQuickReply, updateQuickReply, deleteQuickReply,
-  csChannels, csAgents, csConversations, csMessages, csReply, csAssign, csResolve, csTags,
+  listQuickReplies,
+  createQuickReply,
+  updateQuickReply,
+  deleteQuickReply,
+  csChannels,
+  csAgents,
+  csConversations,
+  csMessages,
+  csReply,
+  csAssign,
+  csResolve,
+  csTags,
 ] as const);
 
 export default channelsRoute;

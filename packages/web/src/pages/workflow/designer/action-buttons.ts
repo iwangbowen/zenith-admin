@@ -14,14 +14,11 @@ const UPLOAD_MODES = new Set<ActionUploadMode>(['hidden', 'optional', 'required'
 
 function normalizeUploadMode(value: unknown): ActionUploadMode | undefined {
   return typeof value === 'string' && UPLOAD_MODES.has(value as ActionUploadMode)
-    ? value as ActionUploadMode
+    ? (value as ActionUploadMode)
     : undefined;
 }
 
-function normalizeSingleButton(
-  input: ActionButtonConfig | undefined,
-  meta: ActionButtonMeta,
-): ActionButtonConfig {
+function normalizeSingleButton(input: ActionButtonConfig | undefined, meta: ActionButtonMeta): ActionButtonConfig {
   const button: ActionButtonConfig = {
     enabled: input?.enabled ?? meta.defaultEnabled,
     displayName: input?.displayName?.trim() || meta.defaultDisplayName,

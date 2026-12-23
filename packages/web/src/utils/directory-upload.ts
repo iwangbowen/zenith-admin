@@ -3,7 +3,9 @@ export interface DirectoryUploadFile {
   relativePath: string;
 }
 
-export async function collectDroppedDirectory(data: DataTransfer): Promise<{ files: DirectoryUploadFile[]; directories: string[] }> {
+export async function collectDroppedDirectory(
+  data: DataTransfer,
+): Promise<{ files: DirectoryUploadFile[]; directories: string[] }> {
   const files: DirectoryUploadFile[] = [];
   const directories: string[] = [];
   const visit = async (entry: FileSystemEntry, prefix: string) => {
@@ -21,9 +23,12 @@ export async function collectDroppedDirectory(data: DataTransfer): Promise<{ fil
       }
     }
   };
-  const entries = Array.from(data.items).filter((item) => item.kind === 'file').map((item) => ({
-    entry: item.webkitGetAsEntry?.() ?? null, file: item.getAsFile(),
-  }));
+  const entries = Array.from(data.items)
+    .filter((item) => item.kind === 'file')
+    .map((item) => ({
+      entry: item.webkitGetAsEntry?.() ?? null,
+      file: item.getAsFile(),
+    }));
   for (const item of entries) {
     if (item.entry) await visit(item.entry, '');
     else if (item.file) files.push({ file: item.file, relativePath: item.file.name });

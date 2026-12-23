@@ -6,7 +6,9 @@ import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
 import { assertRemoteHostAccess } from '../../lib/host-access';
 import { lazyService } from '../../lib/lazy-service';
-const { listProcesses, getProcessDetail, killProcess, setProcessPriority } = lazyService(() => import('../../services/ops/processes.service'));
+const { listProcesses, getProcessDetail, killProcess, setProcessPriority } = lazyService(
+  () => import('../../services/ops/processes.service'),
+);
 
 const processesRouter = new OpenAPIHono({ defaultHook: validationHook });
 
@@ -31,7 +33,9 @@ const streamRoute = defineContractRoute(processContract.stream, {
       try {
         const data = await listProcesses(hostId);
         await stream.writeSSE({ data: JSON.stringify(data), event: 'processes' });
-      } catch { /* ignore */ }
+      } catch {
+        /* ignore */
+      }
 
       let pending = false;
       const interval = setInterval(async () => {
@@ -40,7 +44,9 @@ const streamRoute = defineContractRoute(processContract.stream, {
         try {
           const data = await listProcesses(hostId);
           await stream.writeSSE({ data: JSON.stringify(data), event: 'processes' });
-        } catch { /* ignore */ } finally {
+        } catch {
+          /* ignore */
+        } finally {
           pending = false;
         }
       }, 3000);
@@ -57,8 +63,15 @@ const streamRoute = defineContractRoute(processContract.stream, {
       c.req.raw.signal.addEventListener('abort', cleanup);
 
       await new Promise<void>((resolve) => {
-        if (c.req.raw.signal.aborted) { cleanup(); resolve(); return; }
-        c.req.raw.signal.addEventListener('abort', () => { cleanup(); resolve(); });
+        if (c.req.raw.signal.aborted) {
+          cleanup();
+          resolve();
+          return;
+        }
+        c.req.raw.signal.addEventListener('abort', () => {
+          cleanup();
+          resolve();
+        });
       });
     });
   },

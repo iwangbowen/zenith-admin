@@ -156,7 +156,10 @@ export interface ExportDefinition<
    * Own the snapshot lifetime around row consumption. Providers may materialize once in a
    * transaction; the export center streams the result to disk before this callback ends.
    */
-  withSnapshot?: (ctx: ExportRuntimeContext<TQuery>, consume: (rows: AsyncIterable<TRow>, total: number) => Promise<void>) => Promise<void>;
+  withSnapshot?: (
+    ctx: ExportRuntimeContext<TQuery>,
+    consume: (rows: AsyncIterable<TRow>, total: number) => Promise<void>,
+  ) => Promise<void>;
   /**
    * 动态列解析钩子（可选）。用于列结构在运行时才能确定的导出（如报表数据集）。
    * 提供后，writer 渲染时调用它替代静态 `columns`，xlsx / csv 均可用。

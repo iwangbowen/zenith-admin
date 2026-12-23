@@ -5,7 +5,9 @@ import { DEFAULT_EXPORT_EXECUTION, DEFAULT_EXPORT_RETENTION } from './types';
 const registry = new Map<string, AnyExportDefinition>();
 let sealed = false;
 
-export function sealExportRegistry(): void { sealed = true; }
+export function sealExportRegistry(): void {
+  sealed = true;
+}
 
 export function defineExport<TQuery extends Record<string, unknown>, TRow extends Record<string, unknown>>(
   definition: ExportDefinition<TQuery, TRow>,

@@ -6,7 +6,21 @@ import CmsChannelFormField from './CmsChannelFormField';
 import { channelBoundFormCode, channelSettingsWithForm } from './channel-form-binding';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { Button, Dropdown, Empty, Form, Spin, Tag, Toast, Row, Col, Select, Tooltip, Tree, Typography } from '@douyinfe/semi-ui';
+import {
+  Button,
+  Dropdown,
+  Empty,
+  Form,
+  Spin,
+  Tag,
+  Toast,
+  Row,
+  Col,
+  Select,
+  Tooltip,
+  Tree,
+  Typography,
+} from '@douyinfe/semi-ui';
 import type { FormApi } from '@douyinfe/semi-ui/lib/es/form/interface';
 import type { TreeNodeData } from '@douyinfe/semi-ui/lib/es/tree/interface';
 import { Plus, ExternalLink, Merge, ListPlus, Eye, MoreHorizontal, RefreshCw } from 'lucide-react';
@@ -18,13 +32,29 @@ import { usePinyinReady } from '@/hooks/usePinyinReady';
 import { textMatches } from '@/utils/pinyin';
 import { useUrlSelectionParams } from '@/hooks/useUrlSelectionState';
 import {
-  useCmsChannelTree, useAllCmsModels, useAllCmsSites, useSaveCmsChannel, useDeleteCmsChannel,
-  useCmsThemeTemplates, useMergeCmsChannels, useClearCmsChannel, useBatchCreateCmsChannels,
-  useCmsChannelUsers, useSetCmsChannelUsers, useCmsChannelSampleContent, CMS_CHANNEL_SAMPLE_CONTENT_QUERY,
+  useCmsChannelTree,
+  useAllCmsModels,
+  useAllCmsSites,
+  useSaveCmsChannel,
+  useDeleteCmsChannel,
+  useCmsThemeTemplates,
+  useMergeCmsChannels,
+  useClearCmsChannel,
+  useBatchCreateCmsChannels,
+  useCmsChannelUsers,
+  useSetCmsChannelUsers,
+  useCmsChannelSampleContent,
+  CMS_CHANNEL_SAMPLE_CONTENT_QUERY,
 } from '@/hooks/queries/cms';
 import { useAllUsers } from '@/hooks/queries/users';
 import { confirmDelete as confirmDeleteModal } from '@/utils/confirm';
-import { CMS_CHANNEL_DETAIL_PATH_RULE_LABELS, CMS_CHANNEL_DETAIL_PATH_RULES, CMS_CHANNEL_STATIC_MODE_LABELS, CMS_CHANNEL_STATIC_MODES, CMS_CHANNEL_TYPE_LABELS } from '@zenith/shared/cms';
+import {
+  CMS_CHANNEL_DETAIL_PATH_RULE_LABELS,
+  CMS_CHANNEL_DETAIL_PATH_RULES,
+  CMS_CHANNEL_STATIC_MODE_LABELS,
+  CMS_CHANNEL_STATIC_MODES,
+  CMS_CHANNEL_TYPE_LABELS,
+} from '@zenith/shared/cms';
 import type { CmsChannel } from '@zenith/shared/cms';
 import { flattenChannels } from './channel-tree';
 import { CmsSiteSelect, cmsPreviewUrl } from './CmsSiteSelect';
@@ -95,7 +125,10 @@ export default function ChannelsPage() {
     if (!sites.some((s) => s.id === urlSiteId)) setUrlSelection({ site: null, channel: null });
   }, [urlSiteId, sites, setUrlSelection]);
 
-  const { data: themeTemplates } = useCmsThemeTemplates(currentSite?.effectiveTheme ?? currentSite?.theme, currentSite?.id);
+  const { data: themeTemplates } = useCmsThemeTemplates(
+    currentSite?.effectiveTheme ?? currentSite?.theme,
+    currentSite?.id,
+  );
 
   // 选中栏目以 ?site=&channel= 复合入 URL（见顶部声明）；新建态不入 URL
   /** 非 null 表示处于新建态，值为新栏目的父栏目 id（0 = 顶级） */
@@ -113,9 +146,7 @@ export default function ChannelsPage() {
 
   const flatChannels = useMemo(() => flattenChannels(tree), [tree]);
   // 编辑对象由 selectedId 从最新树数据派生，保存后 refetch 即可自动刷新，避免持有过期快照
-  const editingRecord = createParentId === null
-    ? flatChannels.find((c) => c.id === selectedId) ?? null
-    : null;
+  const editingRecord = createParentId === null ? (flatChannels.find((c) => c.id === selectedId) ?? null) : null;
   const editorOpen = createParentId !== null || editingRecord !== null;
 
   // 深链进入时补齐编辑态派生状态（点选路径由 openEdit 同步初始化并登记 ref，不会重跑，
@@ -160,7 +191,10 @@ export default function ChannelsPage() {
 
   async function handleUsersModalOk() {
     if (!usersModalChannel) return;
-    await setChannelUsersMutation.mutateAsync({ params: { id: usersModalChannel.id }, body: { userIds: selectedUserIds } });
+    await setChannelUsersMutation.mutateAsync({
+      params: { id: usersModalChannel.id },
+      body: { userIds: selectedUserIds },
+    });
     Toast.success('保存成功');
     setUsersModalChannel(null);
   }
@@ -224,7 +258,16 @@ export default function ChannelsPage() {
         staticMode: editingRecord.staticMode,
         detailPathRule: editingRecord.detailPathRule,
       }
-    : { parentId: createParentId ?? 0, type: 'list', pageSize: 20, sort: 0, visible: true, status: 'enabled', staticMode: 'inherit', detailPathRule: 'none' };
+    : {
+        parentId: createParentId ?? 0,
+        type: 'list',
+        pageSize: 20,
+        sort: 0,
+        visible: true,
+        status: 'enabled',
+        staticMode: 'inherit',
+        detailPathRule: 'none',
+      };
 
   async function handleSave() {
     if (!siteId) return;
@@ -241,7 +284,11 @@ export default function ChannelsPage() {
     values.listTemplate = values.listTemplate ?? null;
     values.detailTemplate = values.detailTemplate ?? null;
     const { formCode, ...fields } = values;
-    const payload: Record<string, unknown> = { ...fields, pageContent, settings: channelSettingsWithForm(editingRecord?.settings, values.type, formCode) };
+    const payload: Record<string, unknown> = {
+      ...fields,
+      pageContent,
+      settings: channelSettingsWithForm(editingRecord?.settings, values.type, formCode),
+    };
     if (!editingRecord) payload.siteId = siteId;
     let saved: CmsChannel;
     try {
@@ -271,16 +318,23 @@ export default function ChannelsPage() {
   async function previewDetailTemplate() {
     const saved = await handleSave();
     if (!saved) return;
-    const data = await sampleContentMutation.mutateAsync({ query: { siteId: saved.siteId, channelId: saved.id, ...CMS_CHANNEL_SAMPLE_CONTENT_QUERY } }).catch(() => null);
+    const data = await sampleContentMutation
+      .mutateAsync({ query: { siteId: saved.siteId, channelId: saved.id, ...CMS_CHANNEL_SAMPLE_CONTENT_QUERY } })
+      .catch(() => null);
     const content = data?.list?.[0];
-    if (!content) { Toast.info('该栏目暂无已发布内容，无法预览详情模板'); return; }
+    if (!content) {
+      Toast.info('该栏目暂无已发布内容，无法预览详情模板');
+      return;
+    }
     setPreviewPath(`/@content/${content.id}`);
   }
 
   async function handleMergeOk() {
     const values = await mergeFormApi.current?.validate().catch(() => null);
     if (!values?.sourceIds || !(values.sourceIds as number[]).length || !values.targetId) abortSubmit('validation');
-    await mergeMutation.mutateAsync({ body: { sourceIds: values.sourceIds as number[], targetId: values.targetId as number } });
+    await mergeMutation.mutateAsync({
+      body: { sourceIds: values.sourceIds as number[], targetId: values.targetId as number },
+    });
     setMergeModalVisible(false);
     Toast.success('合并完成，来源栏目已删除');
   }
@@ -289,13 +343,18 @@ export default function ChannelsPage() {
     if (!siteId) return;
     const values = await batchFormApi.current?.validate().catch(() => null);
     if (!values?.names) abortSubmit('validation');
-    const names = String(values.names).split('\n').map((s) => s.trim()).filter(Boolean);
+    const names = String(values.names)
+      .split('\n')
+      .map((s) => s.trim())
+      .filter(Boolean);
     if (names.length === 0) {
       Toast.warning('请输入至少一个栏目名称');
       abortSubmit('validation');
     }
     const slugStrategy = (values.slugStrategy as 'initials' | 'pinyin') ?? 'initials';
-    await batchCreateMutation.mutateAsync({ body: { siteId, parentId: (values.parentId as number) ?? 0, names, slugStrategy } });
+    await batchCreateMutation.mutateAsync({
+      body: { siteId, parentId: (values.parentId as number) ?? 0, names, slugStrategy },
+    });
     setBatchModalVisible(false);
     Toast.success(`已创建 ${names.length} 个栏目`);
   }
@@ -303,12 +362,13 @@ export default function ChannelsPage() {
   const channelById = useMemo(() => new Map(flatChannels.map((c) => [c.id, c])), [flatChannels]);
 
   const channelTreeData: TreeNodeData[] = useMemo(() => {
-    const build = (nodes: CmsChannel[]): TreeNodeData[] => nodes.map((n) => ({
-      key: String(n.id),
-      value: n.id,
-      label: n.name,
-      children: n.children?.length ? build(n.children) : undefined,
-    }));
+    const build = (nodes: CmsChannel[]): TreeNodeData[] =>
+      nodes.map((n) => ({
+        key: String(n.id),
+        value: n.id,
+        label: n.name,
+        children: n.children?.length ? build(n.children) : undefined,
+      }));
     return build(tree);
   }, [tree]);
 
@@ -335,14 +395,14 @@ export default function ChannelsPage() {
     <Dropdown.Menu>
       <Dropdown.Item
         disabled={!currentSite}
-        onClick={() => { if (currentSite) window.open(cmsPreviewUrl(currentSite.code, `${record.path}/`), '_blank'); }}
+        onClick={() => {
+          if (currentSite) window.open(cmsPreviewUrl(currentSite.code, `${record.path}/`), '_blank');
+        }}
       >
         访问前台
       </Dropdown.Item>
       {hasPermission('cms:widget:list') ? (
-        <Dropdown.Item
-          onClick={() => setWidgetSourceTarget({ type: 'channel', id: record.id, name: record.name })}
-        >
+        <Dropdown.Item onClick={() => setWidgetSourceTarget({ type: 'channel', id: record.id, name: record.name })}>
           页面部件引用
         </Dropdown.Item>
       ) : null}
@@ -353,12 +413,16 @@ export default function ChannelsPage() {
         <Dropdown.Item onClick={() => openUsersModal(record)}>授权用户</Dropdown.Item>
       ) : null}
       {hasPermission('cms:channel:update') && record.type === 'list' ? (
-        <Dropdown.Item type="danger" onClick={() => confirmClear(record)}>清空栏目</Dropdown.Item>
+        <Dropdown.Item type="danger" onClick={() => confirmClear(record)}>
+          清空栏目
+        </Dropdown.Item>
       ) : null}
       {hasPermission('cms:channel:delete') ? (
         <>
           <Dropdown.Divider />
-          <Dropdown.Item type="danger" onClick={() => confirmDelete(record)}>删除</Dropdown.Item>
+          <Dropdown.Item type="danger" onClick={() => confirmDelete(record)}>
+            删除
+          </Dropdown.Item>
         </>
       ) : null}
     </Dropdown.Menu>
@@ -389,9 +453,15 @@ export default function ChannelsPage() {
           </Tag>
         )}
         {record.visible ? null : (
-          <Tooltip content="不在前台导航中显示"><Tag size="small">隐藏</Tag></Tooltip>
+          <Tooltip content="不在前台导航中显示">
+            <Tag size="small">隐藏</Tag>
+          </Tooltip>
         )}
-        {record.status === 'disabled' ? <Tag size="small" color="red">停用</Tag> : null}
+        {record.status === 'disabled' ? (
+          <Tag size="small" color="red">
+            停用
+          </Tag>
+        ) : null}
         <Dropdown trigger="click" clickToHide stopPropagation position="bottomRight" render={channelNodeMenu(record)}>
           <Button
             size="small"
@@ -408,7 +478,9 @@ export default function ChannelsPage() {
   const editorForm = (
     <Form
       key={editingRecord ? `edit-${editingRecord.id}` : `create-${createParentId ?? 0}`}
-      getFormApi={(api) => { formApi.current = api; }}
+      getFormApi={(api) => {
+        formApi.current = api;
+      }}
       allowEmpty
       initValues={formInitValues}
       onValueChange={(values) => {
@@ -428,39 +500,45 @@ export default function ChannelsPage() {
       />
       <Row gutter={16}>
         <Col span={24} lg={12}>
-          <Form.Input
-            field="name"
-            label="栏目名称"
-            rules={[{ required: true, message: '请输入栏目名称' }]}
-          />
+          <Form.Input field="name" label="栏目名称" rules={[{ required: true, message: '请输入栏目名称' }]} />
         </Col>
         <Col span={24} lg={12}>
           <Form.Input field="slug" label="URL 标识" placeholder="留空按名称自动生成，或填小写字母/数字/中划线" />
         </Col>
         <Col span={24} lg={12}>
-          <Form.Input
-            field="code"
-            label="栏目标识"
-            placeholder="留空自动取 URL 标识"
-          />
+          <Form.Input field="code" label="栏目标识" placeholder="留空自动取 URL 标识" />
         </Col>
         <Col span={24} lg={12}>
-          <Form.Select field="type" label="栏目类型" style={{ width: '100%' }}
+          <Form.Select
+            field="type"
+            label="栏目类型"
+            style={{ width: '100%' }}
             optionList={[
               { value: 'list', label: '列表栏目（挂内容）' },
               { value: 'page', label: '单页栏目（富文本）' },
               { value: 'link', label: '外链栏目（跳转）' },
-            ]} />
+            ]}
+          />
         </Col>
         {channelType === 'list' ? (
           <Col span={24} lg={12}>
-            <Form.Select field="modelId" label="内容模型" style={{ width: '100%' }} showClear
-              optionList={(models ?? []).map((m) => ({ value: m.id, label: m.name }))} />
+            <Form.Select
+              field="modelId"
+              label="内容模型"
+              style={{ width: '100%' }}
+              showClear
+              optionList={(models ?? []).map((m) => ({ value: m.id, label: m.name }))}
+            />
           </Col>
         ) : null}
         {channelType === 'link' ? (
           <Col span={24} lg={12}>
-            <Form.Input field="linkUrl" label="跳转地址" placeholder="https://..." rules={[{ required: true, message: '请输入跳转地址' }]} />
+            <Form.Input
+              field="linkUrl"
+              label="跳转地址"
+              placeholder="https://..."
+              rules={[{ required: true, message: '请输入跳转地址' }]}
+            />
           </Col>
         ) : null}
         {channelType === 'list' ? (
@@ -507,7 +585,13 @@ export default function ChannelsPage() {
         </Col>
       </Row>
       {channelType === 'page' ? (
-        <FormChannelFormField field="formCode" label="绑定表单" siteId={siteId} disabled={!hasPermission('cms:form:list')} extraText="可选；表单显示在单页正文下方。切换栏目类型会清除绑定。" />
+        <FormChannelFormField
+          field="formCode"
+          label="绑定表单"
+          siteId={siteId}
+          disabled={!hasPermission('cms:form:list')}
+          extraText="可选；表单显示在单页正文下方。切换栏目类型会清除绑定。"
+        />
       ) : null}
       {channelType === 'page' ? (
         <Form.Slot label="单页内容">
@@ -522,26 +606,46 @@ export default function ChannelsPage() {
             <Col span={24}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <Form.Select field="listTemplate" label="列表模板" style={{ width: '100%' }} showClear
+                  <Form.Select
+                    field="listTemplate"
+                    label="列表模板"
+                    style={{ width: '100%' }}
+                    showClear
                     placeholder="跟随站点默认"
-                    optionList={(themeTemplates?.list ?? []).map((t) => ({ value: t.name, label: t.label }))} />
+                    optionList={(themeTemplates?.list ?? []).map((t) => ({ value: t.name, label: t.label }))}
+                  />
                 </div>
                 {editingRecord ? (
-                  <Button icon={<Eye size={14} />} title="以当前选中模板试穿预览栏目列表页（不影响线上）"
-                    onClick={() => void previewListTemplate()}>保存后预览</Button>
+                  <Button
+                    icon={<Eye size={14} />}
+                    title="以当前选中模板试穿预览栏目列表页（不影响线上）"
+                    onClick={() => void previewListTemplate()}
+                  >
+                    保存后预览
+                  </Button>
                 ) : null}
               </div>
             </Col>
             <Col span={24}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <Form.Select field="detailTemplate" label="详情模板" style={{ width: '100%' }} showClear
+                  <Form.Select
+                    field="detailTemplate"
+                    label="详情模板"
+                    style={{ width: '100%' }}
+                    showClear
                     placeholder="跟随站点默认"
-                    optionList={(themeTemplates?.detail ?? []).map((t) => ({ value: t.name, label: t.label }))} />
+                    optionList={(themeTemplates?.detail ?? []).map((t) => ({ value: t.name, label: t.label }))}
+                  />
                 </div>
                 {editingRecord ? (
-                  <Button icon={<Eye size={14} />} title="以当前选中模板试穿预览最新一篇已发布内容（不影响线上）"
-                    onClick={() => void previewDetailTemplate()}>保存后预览</Button>
+                  <Button
+                    icon={<Eye size={14} />}
+                    title="以当前选中模板试穿预览最新一篇已发布内容（不影响线上）"
+                    onClick={() => void previewDetailTemplate()}
+                  >
+                    保存后预览
+                  </Button>
                 ) : null}
               </div>
             </Col>
@@ -560,22 +664,25 @@ export default function ChannelsPage() {
   const treeActionsMenu = (
     <Dropdown.Menu>
       {hasPermission('cms:channel:create') ? (
-        <Dropdown.Item icon={<ListPlus size={14} />} onClick={() => setBatchModalVisible(true)}>批量新增</Dropdown.Item>
+        <Dropdown.Item icon={<ListPlus size={14} />} onClick={() => setBatchModalVisible(true)}>
+          批量新增
+        </Dropdown.Item>
       ) : null}
       {hasPermission('cms:channel:update') ? (
-        <Dropdown.Item icon={<Merge size={14} />} onClick={() => setMergeModalVisible(true)}>栏目合并</Dropdown.Item>
+        <Dropdown.Item icon={<Merge size={14} />} onClick={() => setMergeModalVisible(true)}>
+          栏目合并
+        </Dropdown.Item>
       ) : null}
-      <Dropdown.Item
-        icon={<RefreshCw size={14} />}
-        onClick={() => void treeQuery.refetch()}
-      >
+      <Dropdown.Item icon={<RefreshCw size={14} />} onClick={() => void treeQuery.refetch()}>
         刷新栏目树
       </Dropdown.Item>
       <Dropdown.Divider />
       <Dropdown.Item
         icon={<ExternalLink size={14} />}
         disabled={!currentSite}
-        onClick={() => { if (currentSite) window.open(cmsPreviewUrl(currentSite.code), '_blank'); }}
+        onClick={() => {
+          if (currentSite) window.open(cmsPreviewUrl(currentSite.code), '_blank');
+        }}
       >
         访问站点
       </Dropdown.Item>
@@ -585,7 +692,7 @@ export default function ChannelsPage() {
   const masterPanel = (
     <>
       <MasterDetailLayout.Header
-        extra={(
+        extra={
           <>
             {hasPermission('cms:channel:create') ? (
               <Tooltip content="新增顶级栏目">
@@ -596,7 +703,7 @@ export default function ChannelsPage() {
               <Button size="small" theme="borderless" type="tertiary" icon={<MoreHorizontal size={16} />} />
             </Dropdown>
           </>
-        )}
+        }
       >
         <CmsSiteSelect value={siteId} onChange={handleSiteChange} width="100%" />
       </MasterDetailLayout.Header>
@@ -605,16 +712,19 @@ export default function ChannelsPage() {
           <Typography.Text type="tertiary" style={{ display: 'block', padding: '24px 8px', textAlign: 'center' }}>
             请先选择站点
           </Typography.Text>
-        ) : treeQuery.isLoading ? <PageLoading inline /> : channelTreeData.length === 0 ? (
-          <Typography.Text type="tertiary" style={{ display: 'block', padding: '24px 8px', textAlign: 'center' }}>暂无栏目，点击右上角「+」创建</Typography.Text>
+        ) : treeQuery.isLoading ? (
+          <PageLoading inline />
+        ) : channelTreeData.length === 0 ? (
+          <Typography.Text type="tertiary" style={{ display: 'block', padding: '24px 8px', textAlign: 'center' }}>
+            暂无栏目，点击右上角「+」创建
+          </Typography.Text>
         ) : (
           <Tree
             treeData={channelTreeData}
             value={selectedId === null ? '' : String(selectedId)}
-            filterTreeNode={(input, _node, data) => textMatches(
-              String((data as { label?: unknown } | undefined)?.label ?? ''),
-              String(input),
-            )}
+            filterTreeNode={(input, _node, data) =>
+              textMatches(String((data as { label?: unknown } | undefined)?.label ?? ''), String(input))
+            }
             showFilteredOnly
             searchPlaceholder="搜索栏目名称"
             defaultExpandAll
@@ -634,23 +744,23 @@ export default function ChannelsPage() {
   const detailPanel = editorOpen ? (
     <>
       <MasterDetailLayout.Header
-        extra={(
+        extra={
           <>
-            <Button type="tertiary" onClick={closeEditor}>取消</Button>
+            <Button type="tertiary" onClick={closeEditor}>
+              取消
+            </Button>
             <Button type="primary" theme="solid" loading={saveMutation.isPending} onClick={() => void handleSave()}>
               保存
             </Button>
           </>
-        )}
+        }
       >
         <Typography.Text strong ellipsis={{ showTooltip: true }} style={{ maxWidth: 320 }}>
           {editingRecord ? editingRecord.name : '新增栏目'}
         </Typography.Text>
       </MasterDetailLayout.Header>
       <MasterDetailLayout.Body padding="16px 20px">
-        <div style={{ maxWidth: 900 }}>
-          {editorForm}
-        </div>
+        <div style={{ maxWidth: 900 }}>{editorForm}</div>
       </MasterDetailLayout.Body>
     </>
   ) : (
@@ -687,16 +797,33 @@ export default function ChannelsPage() {
         width={520}
         closeOnEsc
       >
-        <Form getFormApi={(api) => { mergeFormApi.current = api; }} allowEmpty labelPosition="left" labelWidth={90}>
-          <Form.TreeSelect field="sourceIds" label="来源栏目" multiple style={{ width: '100%' }}
-            maxTagCount={1} showRestTagsPopover
+        <Form
+          getFormApi={(api) => {
+            mergeFormApi.current = api;
+          }}
+          allowEmpty
+          labelPosition="left"
+          labelWidth={90}
+        >
+          <Form.TreeSelect
+            field="sourceIds"
+            label="来源栏目"
+            multiple
+            style={{ width: '100%' }}
+            maxTagCount={1}
+            showRestTagsPopover
             treeData={toTreeSelectData(tree)}
             placeholder="内容将被迁出并删除的栏目（须为无子栏目的列表栏目）"
-            rules={[{ required: true, message: '请选择来源栏目' }]} />
-          <Form.TreeSelect field="targetId" label="目标栏目" style={{ width: '100%' }}
+            rules={[{ required: true, message: '请选择来源栏目' }]}
+          />
+          <Form.TreeSelect
+            field="targetId"
+            label="目标栏目"
+            style={{ width: '100%' }}
             treeData={toTreeSelectData(tree)}
             placeholder="内容并入的列表栏目"
-            rules={[{ required: true, message: '请选择目标栏目' }]} />
+            rules={[{ required: true, message: '请选择目标栏目' }]}
+          />
         </Form>
       </AppModal>
 
@@ -710,17 +837,34 @@ export default function ChannelsPage() {
         width={520}
         closeOnEsc
       >
-        <Form getFormApi={(api) => { batchFormApi.current = api; }} allowEmpty labelPosition="left" labelWidth={90}
-          initValues={{ parentId: 0, slugStrategy: 'initials' }}>
-          <Form.TreeSelect field="parentId" label="父栏目" style={{ width: '100%' }}
-            treeData={[{ key: '0', value: 0, label: '顶级栏目' }, ...toTreeSelectData(tree)]} />
+        <Form
+          getFormApi={(api) => {
+            batchFormApi.current = api;
+          }}
+          allowEmpty
+          labelPosition="left"
+          labelWidth={90}
+          initValues={{ parentId: 0, slugStrategy: 'initials' }}
+        >
+          <Form.TreeSelect
+            field="parentId"
+            label="父栏目"
+            style={{ width: '100%' }}
+            treeData={[{ key: '0', value: 0, label: '顶级栏目' }, ...toTreeSelectData(tree)]}
+          />
           <Form.RadioGroup field="slugStrategy" label="URL 标识">
             <Form.Radio value="initials">首字母缩写（政务公开 → zwgk）</Form.Radio>
             <Form.Radio value="pinyin">逐字全拼（政务公开 → zheng-wu-gong-kai）</Form.Radio>
           </Form.RadioGroup>
-          <Form.TextArea field="names" label="栏目名称" rows={6}
-            placeholder={'每行一个栏目，支持「名称|slug」显式指定标识，如：\n政务公开\n通知公告|tzgg\n新闻中心|news\n\n未指定 slug 时按上方策略自动生成，路径冲突自动加序号'}
-            rules={[{ required: true, message: '请输入栏目名称' }]} />
+          <Form.TextArea
+            field="names"
+            label="栏目名称"
+            rows={6}
+            placeholder={
+              '每行一个栏目，支持「名称|slug」显式指定标识，如：\n政务公开\n通知公告|tzgg\n新闻中心|news\n\n未指定 slug 时按上方策略自动生成，路径冲突自动加序号'
+            }
+            rules={[{ required: true, message: '请输入栏目名称' }]}
+          />
         </Form>
       </AppModal>
 
@@ -744,17 +888,21 @@ export default function ChannelsPage() {
           value={selectedUserIds}
           onChange={(v) => setSelectedUserIds((v as number[]) ?? [])}
           style={{ width: '100%' }}
-          maxTagCount={2} showRestTagsPopover
+          maxTagCount={2}
+          showRestTagsPopover
           loading={channelUsersQuery.isFetching}
           optionList={(allUsers ?? []).map((u) => ({ value: u.id, label: `${u.nickname}（${u.username}）` }))}
         />
       </AppModal>
-      <CmsWidgetSourceRefsSheet
-        target={widgetSourceTarget}
-        onClose={() => setWidgetSourceTarget(null)}
-      />
+      <CmsWidgetSourceRefsSheet target={widgetSourceTarget} onClose={() => setWidgetSourceTarget(null)} />
       <CmsConfigurationNotice siteId={siteId} />
-      <CmsWorkbenchPreview visible={previewPath !== undefined} onClose={() => setPreviewPath(undefined)} siteId={siteId} initialPath={previewPath} selection={{ includeSiteConfiguration: true }} />
+      <CmsWorkbenchPreview
+        visible={previewPath !== undefined}
+        onClose={() => setPreviewPath(undefined)}
+        siteId={siteId}
+        initialPath={previewPath}
+        selection={{ includeSiteConfiguration: true }}
+      />
     </div>
   );
 }

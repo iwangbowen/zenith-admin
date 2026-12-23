@@ -59,7 +59,9 @@ const myKeys = {
 export function invalidateMyAnnouncements(qc: QueryClient, id?: number) {
   void invalidateEntityRelations(qc);
   void qc.invalidateQueries({ queryKey: myKeys.myLists });
-  void qc.invalidateQueries({ queryKey: id === undefined ? contractKey(announcementContract.detail) : myKeys.myDetail(id) });
+  void qc.invalidateQueries({
+    queryKey: id === undefined ? contractKey(announcementContract.detail) : myKeys.myDetail(id),
+  });
   void qc.invalidateQueries({ queryKey: myKeys.myUnreadCount });
   void qc.invalidateQueries({ queryKey: myKeys.published });
 }
@@ -111,10 +113,14 @@ export function useMyAnnouncementList(params: MyAnnouncementListParams) {
  * 收件箱页是用户显式打开详情，保持默认的错误提示。
  */
 export function useMyAnnouncementDetail(id: number | undefined, enabled = true, silent = false) {
-  return useApiQuery(announcementContract.detail, { params: { id: id ?? 0 } }, {
-    enabled: enabled && id !== undefined,
-    requestOptions: { silent },
-  });
+  return useApiQuery(
+    announcementContract.detail,
+    { params: { id: id ?? 0 } },
+    {
+      enabled: enabled && id !== undefined,
+      requestOptions: { silent },
+    },
+  );
 }
 
 /** 标记已读只动收件箱与已读统计；管理端的已读统计在另一路由，未挂载时仅标脏 */
@@ -172,11 +178,15 @@ export function useAnnouncementRecipientOptions(enabled = true) {
 
 /** 用户列表按 keyword 匹配用户名 / 昵称；选项形状由 select 派生，缓存里仍是用户列表本身 */
 export function useAnnouncementUserSearch(keyword: string, enabled = true) {
-  return useApiQuery(userContract.list, { query: { ...USER_SEARCH_PAGE, keyword } }, {
-    staleTime: LOOKUP_STALE_TIME,
-    select: (data) => data.list.map((u) => ({ value: u.id, label: `${u.nickname}（${u.username}）` })),
-    enabled: enabled && keyword.trim().length > 0,
-  });
+  return useApiQuery(
+    userContract.list,
+    { query: { ...USER_SEARCH_PAGE, keyword } },
+    {
+      staleTime: LOOKUP_STALE_TIME,
+      select: (data) => data.list.map((u) => ({ value: u.id, label: `${u.nickname}（${u.username}）` })),
+      enabled: enabled && keyword.trim().length > 0,
+    },
+  );
 }
 
 /** 上下架 / 取消定时：直接决定公告是否出现在收件箱，故连带刷新读者侧 */

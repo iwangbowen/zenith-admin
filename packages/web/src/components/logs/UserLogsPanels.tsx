@@ -89,15 +89,12 @@ export function UserLoginLogsPanel({ scope, enabled = true, columnSettingsKey }:
   const isSelf = scope.kind === 'self';
   const { listKey, extraKeys } = useScopeListKey(profileKeys.loginLogs, loginLogKeys.lists, scope);
 
-  const {
-    page, pageSize, buildPagination,
-    bind, submittedParams,
-    handleSearch, handleReset,
-  } = useListSearch<LoginLogSearchParams>({
-    defaults: { eventType: undefined, status: undefined, timeRange: null },
-    listKey,
-    extraKeys,
-  });
+  const { page, pageSize, buildPagination, bind, submittedParams, handleSearch, handleReset } =
+    useListSearch<LoginLogSearchParams>({
+      defaults: { eventType: undefined, status: undefined, timeRange: null },
+      listKey,
+      extraKeys,
+    });
 
   const filterQuery = useFilterQuery({
     eventType: enumValueOf(LOGIN_EVENT_TYPES, submittedParams.eventType),
@@ -119,20 +116,13 @@ export function UserLoginLogsPanel({ scope, enabled = true, columnSettingsKey }:
   return (
     <>
       <ListSearchToolbar
-        filters={(
+        filters={
           <>
-            <FilterSelect
-              placeholder="全部事件"
-              items={LOGIN_EVENT_TYPE_OPTIONS}
-              {...bind('eventType')}
-            />
-            <StatusSelect
-              items={LOGIN_STATUS_OPTIONS}
-              {...bind('status')}
-            />
+            <FilterSelect placeholder="全部事件" items={LOGIN_EVENT_TYPE_OPTIONS} {...bind('eventType')} />
+            <StatusSelect items={LOGIN_STATUS_OPTIONS} {...bind('status')} />
             <DateRangeFilter {...bind('timeRange')} />
           </>
-        )}
+        }
         onSearch={handleSearch}
         onReset={handleReset}
         filterTitle="登录记录筛选"
@@ -152,18 +142,22 @@ export function UserOperationLogsPanel({ scope, enabled = true, columnSettingsKe
   const isSelf = scope.kind === 'self';
   const { listKey, extraKeys } = useScopeListKey(profileKeys.operationLogs, operationLogKeys.lists, scope);
 
-  const {
-    page, pageSize, buildPagination,
-    bind, bindKeyword, submittedParams,
-    handleSearch, handleReset,
-  } = useListSearch<OperationLogSearchParams>({
-    defaults: {
-      module: '', description: '', method: undefined, path: '', ip: '',
-      status: undefined, content: '', impersonated: undefined, timeRange: null,
-    },
-    listKey,
-    extraKeys,
-  });
+  const { page, pageSize, buildPagination, bind, bindKeyword, submittedParams, handleSearch, handleReset } =
+    useListSearch<OperationLogSearchParams>({
+      defaults: {
+        module: '',
+        description: '',
+        method: undefined,
+        path: '',
+        ip: '',
+        status: undefined,
+        content: '',
+        impersonated: undefined,
+        timeRange: null,
+      },
+      listKey,
+      extraKeys,
+    });
 
   const filterQuery = useFilterQuery({
     module: submittedParams.module,
@@ -173,7 +167,8 @@ export function UserOperationLogsPanel({ scope, enabled = true, columnSettingsKe
     ip: submittedParams.ip,
     status: enumValueOf(OPERATION_LOG_RESULTS, submittedParams.status),
     content: submittedParams.content,
-    impersonated: submittedParams.impersonated === 'true' ? true : submittedParams.impersonated === 'false' ? false : undefined,
+    impersonated:
+      submittedParams.impersonated === 'true' ? true : submittedParams.impersonated === 'false' ? false : undefined,
     ...formatDateTimeRangeForApi(submittedParams.timeRange),
   });
 
@@ -190,23 +185,15 @@ export function UserOperationLogsPanel({ scope, enabled = true, columnSettingsKe
   return (
     <>
       <ListSearchToolbar
-        filters={(
+        filters={
           <>
             <KeywordInput placeholder="请输入功能模块" {...bindKeyword('module')} width={160} />
             <KeywordInput placeholder="请输入操作描述" {...bindKeyword('description')} width={160} />
-            <FilterSelect
-              placeholder="全部请求方法"
-              items={OPERATION_METHOD_OPTIONS}
-              {...bind('method')}
-              width={140}
-            />
+            <FilterSelect placeholder="全部请求方法" items={OPERATION_METHOD_OPTIONS} {...bind('method')} width={140} />
             <KeywordInput placeholder="请输入请求路径" {...bindKeyword('path')} width={180} />
             <KeywordInput placeholder="请输入 IP 地址" {...bindKeyword('ip')} width={160} />
             <KeywordInput placeholder="请求/变更内容包含…" {...bindKeyword('content')} width={180} />
-            <StatusSelect
-              items={OPERATION_LOG_RESULT_OPTIONS}
-              {...bind('status')}
-            />
+            <StatusSelect items={OPERATION_LOG_RESULT_OPTIONS} {...bind('status')} />
             <FilterSelect
               placeholder="全部操作来源"
               items={OPERATION_IMPERSONATED_OPTIONS}
@@ -215,7 +202,7 @@ export function UserOperationLogsPanel({ scope, enabled = true, columnSettingsKe
             />
             <DateRangeFilter {...bind('timeRange')} />
           </>
-        )}
+        }
         onSearch={handleSearch}
         onReset={handleReset}
         filterTitle="操作记录筛选"

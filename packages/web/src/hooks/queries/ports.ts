@@ -9,10 +9,14 @@ export const portKeys = {
 };
 
 export function usePortList(refetchInterval: number | false, hostId: number | null = null) {
-  return useApiQuery(portContract.list, { query: hostQueryOf(hostId) }, {
-    requestOptions: { silent: true },
-    refetchInterval,
-  });
+  return useApiQuery(
+    portContract.list,
+    { query: hostQueryOf(hostId) },
+    {
+      requestOptions: { silent: true },
+      refetchInterval,
+    },
+  );
 }
 
 /** 结束占用端口的进程：该进程的全部监听行消失，各主机端口列表整体失效 */

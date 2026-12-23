@@ -7,17 +7,30 @@ import { mockIpAccessLogs } from '@/mocks/data/logs';
 import { withinDateRange } from '@/mocks/utils/filter';
 
 export const ipAccessLogsHandlers = [
-  mock(ipAccessContract.logHealth, ({ ok }) => ok({ accepted: 5, stored: 5, dropped: 0, flushFailures: 0, pending: 0, flushing: false })),
+  mock(ipAccessContract.logHealth, ({ ok }) =>
+    ok({ accepted: 5, stored: 5, dropped: 0, flushFailures: 0, pending: 0, flushing: false }),
+  ),
   mock(ipAccessContract.context, ({ ok }) => {
     const current = mockSettingsEnvelope('ipAccess');
-    return ok({ clientIp: '192.0.2.10', version: current.version, baseToken: current.baseToken, decision: evaluateIpAccess(current.effective, '192.0.2.10') });
+    return ok({
+      clientIp: '192.0.2.10',
+      version: current.version,
+      baseToken: current.baseToken,
+      decision: evaluateIpAccess(current.effective, '192.0.2.10'),
+    });
   }),
   mock(ipAccessContract.diagnose, ({ body, ok }) => {
     assertMockSettingsBase('ipAccess', body.baseToken);
     const clientIp = '192.0.2.10';
     const testedIp = body.ip ?? clientIp;
-    return ok({ clientIp, testedIp, version: mockSettingsEnvelope('ipAccess').version, baseToken: body.baseToken,
-      currentDecision: evaluateIpAccess(body.policy, clientIp), decision: evaluateIpAccess(body.policy, testedIp) });
+    return ok({
+      clientIp,
+      testedIp,
+      version: mockSettingsEnvelope('ipAccess').version,
+      baseToken: body.baseToken,
+      currentDecision: evaluateIpAccess(body.policy, clientIp),
+      decision: evaluateIpAccess(body.policy, testedIp),
+    });
   }),
   mock(ipAccessLogContract.list, ({ query, ok, paginate }) => {
     const { ip, blockType, startTime, endTime } = query;

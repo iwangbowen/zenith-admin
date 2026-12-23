@@ -6,11 +6,7 @@ import { formatDateTime, formatNullableDateTime } from '../../lib/datetime';
 
 export const QUERY_TIMEOUT = '60s';
 export const MAX_ROWS = 5000;
-const HIDDEN_SCHEMAS = new Set([
-  'pg_catalog',
-  'information_schema',
-  'pg_toast',
-]);
+const HIDDEN_SCHEMAS = new Set(['pg_catalog', 'information_schema', 'pg_toast']);
 
 // ─── 类型 ──────────────────────────────────────────────────────────────────────
 export interface TableItem {
@@ -80,7 +76,10 @@ export function quoteIdent(value: string): string {
 
 // ─── 1. 表列表 ──────────────────────────────────────────────────────────────────
 const RELKIND_TO_KIND: Record<string, TableItem['kind']> = {
-  r: 'table', p: 'table', v: 'view', m: 'matview',
+  r: 'table',
+  p: 'table',
+  v: 'view',
+  m: 'matview',
 };
 
 export function assertWritableTableName(schema: string, name: string): void {
@@ -93,8 +92,11 @@ export function assertWritableTableName(schema: string, name: string): void {
 }
 
 export async function listTables(): Promise<TableItem[]> {
-  const hidden = Array.from(HIDDEN_SCHEMAS).map((s) => `'${s}'`).join(', ');
-  const rows = await db.execute(sql.raw(`
+  const hidden = Array.from(HIDDEN_SCHEMAS)
+    .map((s) => `'${s}'`)
+    .join(', ');
+  const rows = await db.execute(
+    sql.raw(`
     SELECT n.nspname AS schema,
            c.relname AS name,
            c.relkind AS relkind,
@@ -109,11 +111,19 @@ export async function listTables(): Promise<TableItem[]> {
       AND n.nspname NOT LIKE 'pg_temp_%'
       AND n.nspname NOT LIKE 'pg_toast_temp_%'
     ORDER BY n.nspname, c.relname
-  `));
-  return (rows as unknown as Array<{
-    schema: string; name: string; relkind: string; row_estimate: string | number;
-    size_bytes: string | number; size_text: string; comment: string | null;
-  }>).map((r) => ({
+  `),
+  );
+  return (
+    rows as unknown as Array<{
+      schema: string;
+      name: string;
+      relkind: string;
+      row_estimate: string | number;
+      size_bytes: string | number;
+      size_text: string;
+      comment: string | null;
+    }>
+  ).map((r) => ({
     schema: r.schema,
     name: r.name,
     kind: RELKIND_TO_KIND[r.relkind] ?? 'table',
@@ -152,9 +162,12 @@ export interface DbOverview {
 
 /** 数据库总览：版本、容量、对象计数、连接数、Top 表 */
 export async function getOverview(): Promise<DbOverview> {
-  const hidden = Array.from(HIDDEN_SCHEMAS).map((s) => `'${s}'`).join(', ');
+  const hidden = Array.from(HIDDEN_SCHEMAS)
+    .map((s) => `'${s}'`)
+    .join(', ');
   const [summaryRows, topRows] = await Promise.all([
-    db.execute(sql.raw(`
+    db.execute(
+      sql.raw(`
       SELECT
         current_setting('server_version') AS version,
         current_database() AS database_name,
@@ -175,8 +188,10 @@ export async function getOverview(): Promise<DbOverview> {
            WHERE c.relkind = 'i' AND n.nspname NOT IN (${hidden}))::int AS index_count,
         (SELECT COALESCE(sum(GREATEST(c.reltuples, 0)), 0) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
            WHERE c.relkind IN ('r','p') AND n.nspname NOT IN (${hidden}))::bigint AS total_row_estimate
-    `)),
-    db.execute(sql.raw(`
+    `),
+    ),
+    db.execute(
+      sql.raw(`
       SELECT n.nspname AS schema, c.relname AS name,
              pg_total_relation_size(c.oid)::bigint AS size_bytes,
              pg_size_pretty(pg_total_relation_size(c.oid)) AS size_text,
@@ -185,14 +200,21 @@ export async function getOverview(): Promise<DbOverview> {
       WHERE c.relkind IN ('r','p','m') AND n.nspname NOT IN (${hidden})
       ORDER BY pg_total_relation_size(c.oid) DESC
       LIMIT 10
-    `)),
+    `),
+    ),
   ]);
 
   const s = (summaryRows as unknown as Array<Record<string, unknown>>)[0] ?? {};
   const startedAtRaw = s.started_at;
-  const topTables: OverviewTopTable[] = (topRows as unknown as Array<{
-    schema: string; name: string; size_bytes: string | number; size_text: string; row_estimate: string | number;
-  }>).map((r) => ({
+  const topTables: OverviewTopTable[] = (
+    topRows as unknown as Array<{
+      schema: string;
+      name: string;
+      size_bytes: string | number;
+      size_text: string;
+      row_estimate: string | number;
+    }>
+  ).map((r) => ({
     schema: r.schema,
     name: r.name,
     sizeBytes: Number(r.size_bytes),
@@ -212,7 +234,10 @@ export async function getOverview(): Promise<DbOverview> {
     totalRowEstimate: Number(s.total_row_estimate ?? 0),
     activeConnections: Number(s.active_connections ?? 0),
     maxConnections: Number(s.max_connections ?? 0),
-    startedAt: startedAtRaw instanceof Date ? formatDateTime(startedAtRaw) : formatNullableDateTime(startedAtRaw as string | null),
+    startedAt:
+      startedAtRaw instanceof Date
+        ? formatDateTime(startedAtRaw)
+        : formatNullableDateTime(startedAtRaw as string | null),
     uptimeSeconds: Number(s.uptime_seconds ?? 0),
     topTables,
   };
@@ -272,9 +297,15 @@ export async function getErSchema(): Promise<ErDiagramSchema> {
   ]);
 
   const tablesMap = new Map<string, ErDiagramTable>();
-  (tableRows as unknown as Array<{
-    schema: string; table: string; column_name: string; data_type: string; is_primary_key: boolean;
-  }>).forEach((r) => {
+  (
+    tableRows as unknown as Array<{
+      schema: string;
+      table: string;
+      column_name: string;
+      data_type: string;
+      is_primary_key: boolean;
+    }>
+  ).forEach((r) => {
     const key = `${r.schema}.${r.table}`;
     let t = tablesMap.get(key);
     if (!t) {
@@ -320,10 +351,16 @@ export async function listAllForeignKeys(): Promise<ErDiagramFk[]> {
       AND ns.nspname NOT IN ('pg_catalog', 'information_schema', 'pg_toast')
     ORDER BY ns.nspname, cls.relname, con.conname
   `);
-  return (rows as unknown as Array<{
-    schema: string; table: string; columns: string[];
-    referenced_schema: string; referenced_table: string; referenced_columns: string[];
-  }>).map((r) => ({
+  return (
+    rows as unknown as Array<{
+      schema: string;
+      table: string;
+      columns: string[];
+      referenced_schema: string;
+      referenced_table: string;
+      referenced_columns: string[];
+    }>
+  ).map((r) => ({
     schema: r.schema,
     table: r.table,
     columns: r.columns ?? [],
@@ -356,7 +393,7 @@ export type TableDataColumn = ColumnInfo & { asText: boolean; largeValue: boolea
 export async function getTableRowMetadata(schema: string, name: string) {
   assertIdent(schema, 'schema');
   assertIdent(name, 'table');
-  const rows = await db.execute(sql`
+  const rows = (await db.execute(sql`
       SELECT c.relkind, pk.columns AS primary_key, a.attname AS name,
              format_type(a.atttypid, a.atttypmod) AS data_type,
              NOT a.attnotnull AS is_nullable,
@@ -392,26 +429,32 @@ export async function getTableRowMetadata(schema: string, name: string) {
       ) pk ON true
       WHERE n.nspname = ${schema} AND c.relname = ${name} AND c.relkind IN ('r', 'p', 'v', 'm')
       ORDER BY a.attnum
-  `) as unknown as TableColumnCatalogRow[];
+  `)) as unknown as TableColumnCatalogRow[];
   const kind = RELKIND_TO_KIND[rows[0]?.relkind ?? ''];
   if (!kind) throw new HTTPException(404, { message: '表或视图不存在' });
   const primaryKey = rows[0]?.primary_key ?? [];
   const pkSet = new Set(primaryKey);
-  const columns: TableDataColumn[] = rows.flatMap((row) => row.name === null ? [] : [{
-    name: row.name,
-    dataType: row.data_type,
-    isNullable: row.is_nullable,
-    defaultValue: row.default_value,
-    identity: row.identity === 'a' ? 'always' : row.identity === 'd' ? 'by_default' : null,
-    generated: row.generated,
-    isPrimaryKey: pkSet.has(row.name),
-    comment: row.comment,
-    maxLength: row.max_length,
-    enumValues: row.enum_values,
-    asText: row.as_text,
-    largeValue: row.large_value,
-    cursorSortable: row.cursor_sortable,
-  }]);
+  const columns: TableDataColumn[] = rows.flatMap((row) =>
+    row.name === null
+      ? []
+      : [
+          {
+            name: row.name,
+            dataType: row.data_type,
+            isNullable: row.is_nullable,
+            defaultValue: row.default_value,
+            identity: row.identity === 'a' ? 'always' : row.identity === 'd' ? 'by_default' : null,
+            generated: row.generated,
+            isPrimaryKey: pkSet.has(row.name),
+            comment: row.comment,
+            maxLength: row.max_length,
+            enumValues: row.enum_values,
+            asText: row.as_text,
+            largeValue: row.large_value,
+            cursorSortable: row.cursor_sortable,
+          },
+        ],
+  );
   return { kind, primaryKey, columns };
 }
 
@@ -462,11 +505,19 @@ export async function getTableStructure(schema: string, name: string): Promise<T
     `),
   ]);
   const { primaryKey } = metadata;
-  const columns = metadata.columns.map(({ asText: _asText, largeValue: _largeValue, cursorSortable: _cursorSortable, ...column }) => column);
+  const columns = metadata.columns.map(
+    ({ asText: _asText, largeValue: _largeValue, cursorSortable: _cursorSortable, ...column }) => column,
+  );
 
-  const indexes: IndexInfo[] = (indexesRows as unknown as Array<{
-    name: string; is_unique: boolean; is_primary: boolean; definition: string; columns: string[];
-  }>).map((r) => ({
+  const indexes: IndexInfo[] = (
+    indexesRows as unknown as Array<{
+      name: string;
+      is_unique: boolean;
+      is_primary: boolean;
+      definition: string;
+      columns: string[];
+    }>
+  ).map((r) => ({
     name: r.name,
     isUnique: r.is_unique,
     isPrimary: r.is_primary,
@@ -475,12 +526,23 @@ export async function getTableStructure(schema: string, name: string): Promise<T
   }));
 
   const fkActionMap: Record<string, string> = {
-    a: 'NO ACTION', r: 'RESTRICT', c: 'CASCADE', n: 'SET NULL', d: 'SET DEFAULT',
+    a: 'NO ACTION',
+    r: 'RESTRICT',
+    c: 'CASCADE',
+    n: 'SET NULL',
+    d: 'SET DEFAULT',
   };
-  const foreignKeys: ForeignKeyInfo[] = (fkRows as unknown as Array<{
-    name: string; columns: string[]; referenced_schema: string; referenced_table: string;
-    referenced_columns: string[]; on_update: string; on_delete: string;
-  }>).map((r) => ({
+  const foreignKeys: ForeignKeyInfo[] = (
+    fkRows as unknown as Array<{
+      name: string;
+      columns: string[];
+      referenced_schema: string;
+      referenced_table: string;
+      referenced_columns: string[];
+      on_update: string;
+      on_delete: string;
+    }>
+  ).map((r) => ({
     name: r.name,
     columns: r.columns ?? [],
     referencedSchema: r.referenced_schema,

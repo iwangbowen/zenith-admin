@@ -1,15 +1,33 @@
 // oxlint-disable-next-line no-restricted-imports -- 治理批量结果计数只在响应信封 message 里，经 apiRaw 手写回传（同 rules 域 H5 保留模式）；失效仍按 contractKey 精确前缀
 import { keepPreviousData, useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query';
-import { wikiGovernanceContract, type WikiGovernanceArchiveInput, type WikiGovernanceBatchInput, type WikiGovernanceKind, type WikiGovernanceOwnerInput, type WikiGovernanceReviewInput } from '@zenith/shared/wiki';
+import {
+  wikiGovernanceContract,
+  type WikiGovernanceArchiveInput,
+  type WikiGovernanceBatchInput,
+  type WikiGovernanceKind,
+  type WikiGovernanceOwnerInput,
+  type WikiGovernanceReviewInput,
+} from '@zenith/shared/wiki';
 import { apiRaw, useApiMutation, useApiQuery } from '@/lib/contract-query';
 import { unwrap } from '@/lib/query';
-import { wikiDocDetailPrefix, wikiDocFavoriteKeys, wikiDocKeys, wikiDocRecentKey, wikiDocSearchKey, wikiDocTreeKeys } from './wiki-docs';
+import {
+  wikiDocDetailPrefix,
+  wikiDocFavoriteKeys,
+  wikiDocKeys,
+  wikiDocRecentKey,
+  wikiDocSearchKey,
+  wikiDocTreeKeys,
+} from './wiki-docs';
 import { wikiGovernanceKeys, wikiStatsKeys, type WikiGovernanceDocListParams } from './wiki-query-keys';
 
 export { wikiGovernanceKeys, type WikiGovernanceDocListParams } from './wiki-query-keys';
 
 export function useWikiGovernanceDocs(kind: WikiGovernanceKind, params: WikiGovernanceDocListParams, enabled = true) {
-  return useApiQuery(wikiGovernanceContract.listDocs, { query: { ...params, kind } }, { placeholderData: keepPreviousData, enabled });
+  return useApiQuery(
+    wikiGovernanceContract.listDocs,
+    { query: { ...params, kind } },
+    { placeholderData: keepPreviousData, enabled },
+  );
 }
 
 export function useWikiNoResultKeywords(enabled = true) {

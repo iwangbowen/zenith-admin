@@ -22,7 +22,11 @@ export interface ContentSecResult {
  */
 export async function msgSecCheck(account: MpCredential, content: string): Promise<ContentSecResult> {
   try {
-    const data = await wechatApiPost<MsgSecCheckResponse>(account, '/wxa/msg_sec_check', { version: 2, scene: 1, content });
+    const data = await wechatApiPost<MsgSecCheckResponse>(account, '/wxa/msg_sec_check', {
+      version: 2,
+      scene: 1,
+      content,
+    });
     // v2 语义：errcode=0 时以 result.suggest 为准（pass=通过，risky/review=违规），不能恒判通过
     const suggest = data.result?.suggest;
     return { pass: suggest === undefined || suggest === 'pass', suggest: suggest ?? 'pass' };

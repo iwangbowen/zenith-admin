@@ -1,9 +1,18 @@
-import { resolveNodeFieldPermissions, type WorkflowFieldPermission, type WorkflowFlowData } from '@zenith/shared/workflow';
+import {
+  resolveNodeFieldPermissions,
+  type WorkflowFieldPermission,
+  type WorkflowFlowData,
+} from '@zenith/shared/workflow';
 
 export interface WorkflowFormViewerContext {
   initiatorId: number;
   definitionSnapshot?: { flowData?: WorkflowFlowData | null } | null;
-  tasks: Array<{ assigneeId: number | null; nodeKey: string; originalAssigneeId?: number | null; delegatedFromId?: number | null }>;
+  tasks: Array<{
+    assigneeId: number | null;
+    nodeKey: string;
+    originalAssigneeId?: number | null;
+    delegatedFromId?: number | null;
+  }>;
   additionalViewerNodeKeys?: string[];
 }
 
@@ -17,7 +26,11 @@ export function hiddenWorkflowFieldKeys(row: WorkflowFormViewerContext, userId: 
     if (!permissions) return new Set();
     maps.push(permissions);
   }
-  const participantKeys = row.tasks.filter((task) => task.assigneeId === userId || task.originalAssigneeId === userId || task.delegatedFromId === userId).map((task) => task.nodeKey);
+  const participantKeys = row.tasks
+    .filter(
+      (task) => task.assigneeId === userId || task.originalAssigneeId === userId || task.delegatedFromId === userId,
+    )
+    .map((task) => task.nodeKey);
   for (const key of new Set([...participantKeys, ...(row.additionalViewerNodeKeys ?? [])])) {
     const permissions = resolveNodeFieldPermissions(flowData, key);
     if (!permissions) return new Set();
@@ -27,7 +40,10 @@ export function hiddenWorkflowFieldKeys(row: WorkflowFormViewerContext, userId: 
   return new Set(Object.keys(maps[0]).filter((key) => maps.every((permissions) => permissions[key] === 'hidden')));
 }
 
-export function sanitizeDetailFormDataForViewer(row: WorkflowFormViewerContext & { formData: unknown }, userId: number): unknown {
+export function sanitizeDetailFormDataForViewer(
+  row: WorkflowFormViewerContext & { formData: unknown },
+  userId: number,
+): unknown {
   if (!row.formData || typeof row.formData !== 'object' || Array.isArray(row.formData)) return row.formData;
   const hidden = hiddenWorkflowFieldKeys(row, userId);
   return Object.fromEntries(Object.entries(row.formData).filter(([key]) => !hidden.has(key)));

@@ -1,7 +1,18 @@
 import { and, eq, inArray, ne, notInArray, sql } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import { db } from '../../db';
-import { paymentChannelConfigs, paymentChannelCredentialVersions, paymentIntents, paymentApps, paymentOrders, paymentRefunds, type PaymentChannelConfigRow, type PaymentNotifyLogRow, type PaymentOrderRow, type PaymentRefundRow } from '../../db/schema';
+import {
+  paymentChannelConfigs,
+  paymentChannelCredentialVersions,
+  paymentIntents,
+  paymentApps,
+  paymentOrders,
+  paymentRefunds,
+  type PaymentChannelConfigRow,
+  type PaymentNotifyLogRow,
+  type PaymentOrderRow,
+  type PaymentRefundRow,
+} from '../../db/schema';
 import { config } from '../../config';
 import { requireRow } from '../../lib/db-assert';
 import { currentUser, currentUserOrNull } from '../../lib/context';
@@ -10,12 +21,22 @@ import { getDataScopeCondition } from '../../lib/data-scope';
 import { buildWhere } from '../../lib/where-helpers';
 import { decryptField } from '../../lib/encryption';
 import { paymentOrderSchema, paymentRefundSchema, paymentNotifyLogSchema } from '@zenith/shared/payment';
-import type { PaymentChannel, PaymentNotifyLog, PaymentOrder, PaymentOrderStatus, PaymentRefund } from '@zenith/shared/payment';
+import type {
+  PaymentChannel,
+  PaymentNotifyLog,
+  PaymentOrder,
+  PaymentOrderStatus,
+  PaymentRefund,
+} from '@zenith/shared/payment';
 import type { AdapterContext, DecryptedSecrets, NotifyResult } from '../../lib/payment';
 import { recordEvent } from './payment-outbox.service';
 import { buildPaymentEventPayload } from './payment-events';
 import { releaseCouponForPaymentWithin } from './payment-coupon.service';
-import { MEMBER_RENEWAL_BIZ_TYPE, MEMBER_VIP_PURCHASE_BIZ_TYPE, MEMBER_WALLET_RECHARGE_BIZ_TYPE } from '@zenith/shared/member';
+import {
+  MEMBER_RENEWAL_BIZ_TYPE,
+  MEMBER_VIP_PURCHASE_BIZ_TYPE,
+  MEMBER_WALLET_RECHARGE_BIZ_TYPE,
+} from '@zenith/shared/member';
 import type { DbExecutor } from '../../db/types';
 import { assertEffectivePaymentOperation } from './payment-capability-evaluator';
 import { pickEntity } from '../../lib/entity-map';
@@ -43,7 +64,8 @@ export function assertNotifyUrl(notifyUrl: string, sandbox: boolean): void {
   if (sandbox) return;
   if (!/^https?:\/\//.test(notifyUrl)) {
     throw new HTTPException(400, {
-      message: '未配置有效的支付回调地址（需公网 http(s) 绝对地址）：请在渠道配置填写 notifyUrl，或设置 PAYMENT_NOTIFY_BASE_URL / PUBLIC_BASE_URL 环境变量',
+      message:
+        '未配置有效的支付回调地址（需公网 http(s) 绝对地址）：请在渠道配置填写 notifyUrl，或设置 PAYMENT_NOTIFY_BASE_URL / PUBLIC_BASE_URL 环境变量',
     });
   }
 }
@@ -82,20 +104,28 @@ export async function loadOrderConfig(order: PaymentOrderRow): Promise<PaymentCh
   const [row] = await db
     .select()
     .from(paymentChannelConfigs)
-    .where(and(
-      eq(paymentChannelConfigs.id, order.channelConfigId),
-      eq(paymentChannelConfigs.channel, order.channel),
-      tenantScope,
-    ))
+    .where(
+      and(
+        eq(paymentChannelConfigs.id, order.channelConfigId),
+        eq(paymentChannelConfigs.channel, order.channel),
+        tenantScope,
+      ),
+    )
     .limit(1);
   if (!row || row.channelAccountId !== order.channelAccountId) return null;
   if (row.credentialVersion === order.credentialVersion) return row;
-  const [version] = await db.select().from(paymentChannelCredentialVersions).where(and(
-    eq(paymentChannelCredentialVersions.channelConfigId, row.id),
-    eq(paymentChannelCredentialVersions.channelAccountId, order.channelAccountId),
-    eq(paymentChannelCredentialVersions.version, order.credentialVersion),
-    exactTenantCondition(paymentChannelCredentialVersions.tenantId, order.tenantId),
-  )).limit(1);
+  const [version] = await db
+    .select()
+    .from(paymentChannelCredentialVersions)
+    .where(
+      and(
+        eq(paymentChannelCredentialVersions.channelConfigId, row.id),
+        eq(paymentChannelCredentialVersions.channelAccountId, order.channelAccountId),
+        eq(paymentChannelCredentialVersions.version, order.credentialVersion),
+        exactTenantCondition(paymentChannelCredentialVersions.tenantId, order.tenantId),
+      ),
+    )
+    .limit(1);
   const snapshot = version && decryptField(version.encryptedSnapshot);
   if (!snapshot) return null;
   return { ...row, ...JSON.parse(snapshot), credentialVersion: order.credentialVersion };
@@ -127,38 +157,59 @@ export function createOrderConfigResolver(): OrderConfigResolver {
 
 export async function getOrderRowByNo(orderNo: string): Promise<PaymentOrderRow> {
   const tc = currentUserOrNull() ? tenantCondition(paymentOrders, currentUser()) : undefined;
-  const [row] = await db.select().from(paymentOrders).where(and(eq(paymentOrders.orderNo, orderNo), tc)).limit(1);
+  const [row] = await db
+    .select()
+    .from(paymentOrders)
+    .where(and(eq(paymentOrders.orderNo, orderNo), tc))
+    .limit(1);
   requireRow(row, '支付订单不存在');
   return row;
 }
 
 export async function buildOrderIdWhere(id: number) {
   const user = currentUser();
-  const scope = await getDataScopeCondition({ currentUserId: user.userId, deptColumn: paymentOrders.departmentId, ownerColumn: paymentOrders.createdBy });
+  const scope = await getDataScopeCondition({
+    currentUserId: user.userId,
+    deptColumn: paymentOrders.departmentId,
+    ownerColumn: paymentOrders.createdBy,
+  });
   return buildWhere(buildWhere(eq(paymentOrders.id, id), tenantCondition(paymentOrders, user)), scope);
 }
 
 export async function buildOrderNoWhere(orderNo: string) {
   const user = currentUser();
-  const scope = await getDataScopeCondition({ currentUserId: user.userId, deptColumn: paymentOrders.departmentId, ownerColumn: paymentOrders.createdBy });
+  const scope = await getDataScopeCondition({
+    currentUserId: user.userId,
+    deptColumn: paymentOrders.departmentId,
+    ownerColumn: paymentOrders.createdBy,
+  });
   return buildWhere(buildWhere(eq(paymentOrders.orderNo, orderNo), tenantCondition(paymentOrders, user)), scope);
 }
 
-export async function markOrderClosed(order: PaymentOrderRow, options: { replacement?: boolean; cancel?: boolean } = {}): Promise<boolean> {
+export async function markOrderClosed(
+  order: PaymentOrderRow,
+  options: { replacement?: boolean; cancel?: boolean } = {},
+): Promise<boolean> {
   return db.transaction(async (tx) => {
     if (options.cancel) {
-      await tx.select({ id: paymentIntents.id }).from(paymentIntents).where(and(
-        eq(paymentIntents.id, order.intentId), exactTenantCondition(paymentIntents.tenantId, order.tenantId),
-      )).for('update');
+      await tx
+        .select({ id: paymentIntents.id })
+        .from(paymentIntents)
+        .where(
+          and(eq(paymentIntents.id, order.intentId), exactTenantCondition(paymentIntents.tenantId, order.tenantId)),
+        )
+        .for('update');
     }
     const updated = await tx
       .update(paymentOrders)
       .set({ status: 'closed', superseded: options.replacement ?? false, version: sql`${paymentOrders.version} + 1` })
-      .where(and(
-        eq(paymentOrders.id, order.id),
-        eq(paymentOrders.version, order.version),
-        inArray(paymentOrders.status, ['pending', 'paying', 'unknown']),
-      ))
+      .where(
+        and(
+          eq(paymentOrders.id, order.id),
+          eq(paymentOrders.version, order.version),
+          inArray(paymentOrders.status, ['pending', 'paying', 'unknown']),
+        ),
+      )
       .returning();
     if (updated.length === 0) return false;
     if (options.replacement) {
@@ -167,11 +218,19 @@ export async function markOrderClosed(order: PaymentOrderRow, options: { replace
     }
     const finalOrder = updated[0];
     if (options.cancel) {
-      await tx.update(paymentIntents).set({ cancelledAt: new Date() }).where(and(
-        eq(paymentIntents.id, order.intentId), exactTenantCondition(paymentIntents.tenantId, order.tenantId),
-      ));
+      await tx
+        .update(paymentIntents)
+        .set({ cancelledAt: new Date() })
+        .where(
+          and(eq(paymentIntents.id, order.intentId), exactTenantCondition(paymentIntents.tenantId, order.tenantId)),
+        );
     }
-    await recordEvent(tx, { type: 'payment.closed', orderNo: finalOrder.orderNo, tenantId: finalOrder.tenantId, payload: buildPaymentEventPayload('payment.closed', finalOrder) });
+    await recordEvent(tx, {
+      type: 'payment.closed',
+      orderNo: finalOrder.orderNo,
+      tenantId: finalOrder.tenantId,
+      payload: buildPaymentEventPayload('payment.closed', finalOrder),
+    });
     return true;
   });
 }
@@ -206,7 +265,11 @@ export async function recomputeOrderRefundState(executor: DbExecutor, orderId: n
   return nextStatus;
 }
 
-export async function markRefundFailed(order: PaymentOrderRow, refund: Pick<PaymentRefundRow, 'id' | 'refundNo' | 'refundAmount'>, message?: string): Promise<void> {
+export async function markRefundFailed(
+  order: PaymentOrderRow,
+  refund: Pick<PaymentRefundRow, 'id' | 'refundNo' | 'refundAmount'>,
+  message?: string,
+): Promise<void> {
   const setValues: Partial<PaymentRefundRow> = { status: 'failed' };
   if (message) setValues.errorMessage = message.slice(0, 500);
   await db.transaction(async (tx) => {
@@ -223,7 +286,11 @@ export async function markRefundFailed(order: PaymentOrderRow, refund: Pick<Paym
       type: 'refund.failed',
       orderNo: order.orderNo,
       tenantId: order.tenantId,
-      payload: buildPaymentEventPayload('refund.failed', order, { refundId: refund.id, refundNo: refund.refundNo, refundAmount: refund.refundAmount }),
+      payload: buildPaymentEventPayload('refund.failed', order, {
+        refundId: refund.id,
+        refundNo: refund.refundNo,
+        refundAmount: refund.refundAmount,
+      }),
     });
   });
 }
@@ -243,11 +310,18 @@ export function mapNotifyLog(row: PaymentNotifyLogRow): PaymentNotifyLog {
 }
 
 export function isMemberPaymentBusiness(bizType: string): boolean {
-  return bizType === MEMBER_WALLET_RECHARGE_BIZ_TYPE || bizType === MEMBER_RENEWAL_BIZ_TYPE || bizType === MEMBER_VIP_PURCHASE_BIZ_TYPE;
+  return (
+    bizType === MEMBER_WALLET_RECHARGE_BIZ_TYPE ||
+    bizType === MEMBER_RENEWAL_BIZ_TYPE ||
+    bizType === MEMBER_VIP_PURCHASE_BIZ_TYPE
+  );
 }
 
 export class ProviderResultMismatchError extends Error {
-  constructor(readonly code: string, message: string) {
+  constructor(
+    readonly code: string,
+    message: string,
+  ) {
     super(message);
     this.name = 'ProviderResultMismatchError';
   }
@@ -313,12 +387,19 @@ export async function markOrderFailedAfterQuery(order: PaymentOrderRow, replacem
   const result = await db.transaction(async (tx) => {
     const [failed] = await tx
       .update(paymentOrders)
-      .set({ status: 'failed', superseded: replacement, errorMessage: '渠道查单确认支付失败', version: sql`${paymentOrders.version} + 1` })
-      .where(and(
-        eq(paymentOrders.id, order.id),
-        eq(paymentOrders.version, order.version),
-        inArray(paymentOrders.status, ['pending', 'paying', 'unknown']),
-      ))
+      .set({
+        status: 'failed',
+        superseded: replacement,
+        errorMessage: '渠道查单确认支付失败',
+        version: sql`${paymentOrders.version} + 1`,
+      })
+      .where(
+        and(
+          eq(paymentOrders.id, order.id),
+          eq(paymentOrders.version, order.version),
+          inArray(paymentOrders.status, ['pending', 'paying', 'unknown']),
+        ),
+      )
       .returning();
     if (!failed) return { row: order, eventId: null };
     if (replacement) {
@@ -354,7 +435,8 @@ export async function settleRefundSuccess(
       status: 'success',
       refundedAt: patch.refundedAt ?? new Date(),
     };
-    if (patch.channelRefundNo !== undefined && patch.channelRefundNo !== null) setValues.channelRefundNo = patch.channelRefundNo;
+    if (patch.channelRefundNo !== undefined && patch.channelRefundNo !== null)
+      setValues.channelRefundNo = patch.channelRefundNo;
     if (patch.notifyData !== undefined) setValues.notifyData = patch.notifyData;
     const claimed = await tx
       .update(paymentRefunds)
@@ -367,9 +449,14 @@ export async function settleRefundSuccess(
     if (order.exceptionalPayment) {
       const amount = String(refund.refundAmount);
       await postSystemJournalWithin(tx, {
-        tenantId: order.tenantId, appId: order.appId, currency: order.currency,
-        channelConfigId: order.channelConfigId, sourceType: 'payment.exception.refund', sourceId: refund.refundNo,
-        operatorId: null, description: `待查收款原路退回 ${refund.refundNo}`,
+        tenantId: order.tenantId,
+        appId: order.appId,
+        currency: order.currency,
+        channelConfigId: order.channelConfigId,
+        sourceType: 'payment.exception.refund',
+        sourceId: refund.refundNo,
+        operatorId: null,
+        description: `待查收款原路退回 ${refund.refundNo}`,
         lines: [
           { accountCode: 'suspense', debitAmount: amount },
           { accountCode: 'provider_clearing', creditAmount: amount },
@@ -377,7 +464,16 @@ export async function settleRefundSuccess(
       });
       return true;
     }
-    return recordEvent(tx, { type: 'refund.succeeded', orderNo: order.orderNo, tenantId: order.tenantId, payload: buildPaymentEventPayload('refund.succeeded', order, { refundId: refund.id, refundNo: refund.refundNo, refundAmount: refund.refundAmount }) });
+    return recordEvent(tx, {
+      type: 'refund.succeeded',
+      orderNo: order.orderNo,
+      tenantId: order.tenantId,
+      payload: buildPaymentEventPayload('refund.succeeded', order, {
+        refundId: refund.id,
+        refundNo: refund.refundNo,
+        refundAmount: refund.refundAmount,
+      }),
+    });
   });
   if (eventId == null) return false;
   return true;
@@ -389,6 +485,8 @@ export async function settleRefundSuccess(
  */
 export function calcLockedRefundAmount(refunds: Array<{ amount: number; status: string }>): number {
   return refunds
-    .filter((r) => r.status === 'pending' || r.status === 'processing' || r.status === 'unknown' || r.status === 'success')
+    .filter(
+      (r) => r.status === 'pending' || r.status === 'processing' || r.status === 'unknown' || r.status === 'success',
+    )
     .reduce((s, r) => s + r.amount, 0);
 }

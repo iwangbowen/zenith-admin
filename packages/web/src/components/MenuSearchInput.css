@@ -14,7 +14,10 @@
   cursor: pointer;
   flex-shrink: 0;
   outline: none;
-  transition: background 0.15s, border-color 0.15s, color 0.15s;
+  transition:
+    background 0.15s,
+    border-color 0.15s,
+    color 0.15s;
 }
 
 .menu-search-trigger:hover {
@@ -27,7 +30,7 @@
   border-color: transparent;
 }
 
-.menu-search-trigger[aria-expanded="true"]:focus-visible {
+.menu-search-trigger[aria-expanded='true']:focus-visible {
   border-color: var(--semi-color-primary);
 }
 

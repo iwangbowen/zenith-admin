@@ -7,7 +7,12 @@ import { notificationPreferenceContract } from '@zenith/shared/messaging';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
 import { lazyService } from '../../lib/lazy-service';
-const { getMyNotificationMatrix, getMyNotificationSettings, saveMyNotificationPreferences, saveMyNotificationSettings } = lazyService(() => import('../../services/messaging/notification-preferences.service'));
+const {
+  getMyNotificationMatrix,
+  getMyNotificationSettings,
+  saveMyNotificationPreferences,
+  saveMyNotificationSettings,
+} = lazyService(() => import('../../services/messaging/notification-preferences.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 
@@ -30,11 +35,6 @@ const saveSettingsRoute = defineContractRoute(notificationPreferenceContract.sav
   handler: async (c) => c.json(okBody(await saveMyNotificationSettings(c.req.valid('json')), '保存成功'), 200),
 });
 
-router.openapiRoutes([
-  matrixRoute,
-  saveMatrixRoute,
-  settingsRoute,
-  saveSettingsRoute,
-] as const);
+router.openapiRoutes([matrixRoute, saveMatrixRoute, settingsRoute, saveSettingsRoute] as const);
 
 export default router;

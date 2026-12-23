@@ -8,7 +8,8 @@ import { okBody, validationHook } from '../../lib/openapi-schemas';
 
 import { mountCrud } from '../_crud';
 import { lazyService } from '../../lib/lazy-service';
-const { createPushConfig, deletePushConfig, getPushConfig, listPushConfigs, testPushSend, updatePushConfig } = lazyService(() => import('../../services/messaging/push-configs.service'));
+const { createPushConfig, deletePushConfig, getPushConfig, listPushConfigs, testPushSend, updatePushConfig } =
+  lazyService(() => import('../../services/messaging/push-configs.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 
@@ -19,7 +20,9 @@ const testSendRoute = defineContractRoute(pushConfigContract.testSend, {
   },
 });
 
-mountCrud(router, pushConfigContract,
+mountCrud(
+  router,
+  pushConfigContract,
   {
     list: listPushConfigs,
     get: getPushConfig,

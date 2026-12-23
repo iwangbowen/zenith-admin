@@ -62,9 +62,14 @@ export default function MaintenanceOverlay({ info, onAdminLogin }: Readonly<Prop
         overflow: 'auto',
       }}
     >
-      <section aria-label="系统维护" style={{ maxWidth: 460, width: '100%', textAlign: 'center', overflowWrap: 'anywhere' }}>
+      <section
+        aria-label="系统维护"
+        style={{ maxWidth: 460, width: '100%', textAlign: 'center', overflowWrap: 'anywhere' }}
+      >
         <h1 style={{ fontSize: 28, marginBottom: 16 }}>系统维护中</h1>
-        <p style={{ color: 'var(--semi-color-text-2)', lineHeight: 1.7, marginBottom: 24 }}>{info.message || '系统正在进行维护升级，请稍后再试。'}</p>
+        <p style={{ color: 'var(--semi-color-text-2)', lineHeight: 1.7, marginBottom: 24 }}>
+          {info.message || '系统正在进行维护升级，请稍后再试。'}
+        </p>
         <div
           style={{
             display: 'flex',
@@ -81,23 +86,32 @@ export default function MaintenanceOverlay({ info, onAdminLogin }: Readonly<Prop
                 padding: '10px 20px',
               }}
             >
-              <Text type="secondary" size="small">预计恢复时间：</Text>
+              <Text type="secondary" size="small">
+                预计恢复时间：
+              </Text>
               <Text strong>{info.estimatedEndAt}</Text>
             </div>
           )}
 
-          <Button
-            loading={checking}
-            onClick={() => void refetch()}
-          >
+          <Button loading={checking} onClick={() => void refetch()}>
             {checking ? '正在检查' : '检查是否恢复'}
           </Button>
 
           <Text type="tertiary" size="small" aria-live="polite">
-            {checking ? '正在获取最新维护状态…' : isError ? '状态检查失败，登录凭证已保留，请重试' : '每 30 秒自动检查一次；预计时间不代表自动开放'}
+            {checking
+              ? '正在获取最新维护状态…'
+              : isError
+                ? '状态检查失败，登录凭证已保留，请重试'
+                : '每 30 秒自动检查一次；预计时间不代表自动开放'}
           </Text>
-          {info.estimatedEndAt && (parseDateTimeParam(info.estimatedEndAt)?.getTime() ?? Infinity) < Date.now() ? <Text type="warning">维护已超过预计时间，请等待管理员确认恢复</Text> : null}
-          {onAdminLogin ? <Button theme="borderless" onClick={onAdminLogin}>管理员登录 / 恢复管理</Button> : null}
+          {info.estimatedEndAt && (parseDateTimeParam(info.estimatedEndAt)?.getTime() ?? Infinity) < Date.now() ? (
+            <Text type="warning">维护已超过预计时间，请等待管理员确认恢复</Text>
+          ) : null}
+          {onAdminLogin ? (
+            <Button theme="borderless" onClick={onAdminLogin}>
+              管理员登录 / 恢复管理
+            </Button>
+          ) : null}
         </div>
       </section>
     </div>

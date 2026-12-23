@@ -1,7 +1,19 @@
 import ipRangeCheck from 'ip-range-check';
-import type { ReportDashboard, ReportDashboardSnapshot, ReportDashboardVersionDiff, ReportDashboardVersionWidgetChange, ReportFilter, ReportWidget, ReportWidgetDataResult } from '@zenith/shared/report';
+import type {
+  ReportDashboard,
+  ReportDashboardSnapshot,
+  ReportDashboardVersionDiff,
+  ReportDashboardVersionWidgetChange,
+  ReportFilter,
+  ReportWidget,
+  ReportWidgetDataResult,
+} from '@zenith/shared/report';
 
-type SnapshotLike = Pick<ReportDashboard, 'name' | 'layout' | 'canvasLayout' | 'widgets' | 'filters' | 'config' | 'categoryId' | 'remark'>
+type SnapshotLike =
+  | Pick<
+      ReportDashboard,
+      'name' | 'layout' | 'canvasLayout' | 'widgets' | 'filters' | 'config' | 'categoryId' | 'remark'
+    >
   | ReportDashboardSnapshot;
 
 function stable(value: unknown): string {
@@ -53,8 +65,21 @@ export function compareDashboardSnapshots(
       added.push(widgetSummary(widget));
       continue;
     }
-    const changedFields = ['title', 'type', 'datasetId', 'options', 'paramBindings', 'interaction', 'drilldown', 'style', 'page']
-      .filter((field) => stable((prev as unknown as Record<string, unknown>)[field]) !== stable((widget as unknown as Record<string, unknown>)[field]));
+    const changedFields = [
+      'title',
+      'type',
+      'datasetId',
+      'options',
+      'paramBindings',
+      'interaction',
+      'drilldown',
+      'style',
+      'page',
+    ].filter(
+      (field) =>
+        stable((prev as unknown as Record<string, unknown>)[field]) !==
+        stable((widget as unknown as Record<string, unknown>)[field]),
+    );
     if (changedFields.length > 0) {
       modified.push({ ...widgetSummary(widget), changedFields });
     }
@@ -63,19 +88,22 @@ export function compareDashboardSnapshots(
     if (!rightWidgets.has(id)) removed.push(widgetSummary(widget));
   }
 
-  const layoutChanged = stable(left.layout ?? []) !== stable(right.layout ?? [])
-    || stable(left.canvasLayout ?? []) !== stable(right.canvasLayout ?? []);
+  const layoutChanged =
+    stable(left.layout ?? []) !== stable(right.layout ?? []) ||
+    stable(left.canvasLayout ?? []) !== stable(right.canvasLayout ?? []);
   const filtersChanged = stable(left.filters ?? []) !== stable(right.filters ?? []);
   const configChanged = stable(left.config ?? {}) !== stable(right.config ?? {});
-  const metadataChanged = stable({
-    name: left.name,
-    categoryId: left.categoryId ?? null,
-    remark: left.remark ?? null,
-  }) !== stable({
-    name: right.name,
-    categoryId: right.categoryId ?? null,
-    remark: right.remark ?? null,
-  });
+  const metadataChanged =
+    stable({
+      name: left.name,
+      categoryId: left.categoryId ?? null,
+      remark: left.remark ?? null,
+    }) !==
+    stable({
+      name: right.name,
+      categoryId: right.categoryId ?? null,
+      remark: right.remark ?? null,
+    });
 
   const summary: string[] = [];
   if (added.length > 0) summary.push(`新增组件 ${added.length} 个`);
@@ -106,7 +134,8 @@ export function sanitizePublicFilterOptions(
   const out: Record<string, Array<{ value: string; label: string }>> = {};
   for (const filter of filters) {
     const source = filter.optionSource;
-    if ((filter.type !== 'select' && filter.type !== 'multiSelect') || source?.kind !== 'dataset' || !source.datasetId) continue;
+    if ((filter.type !== 'select' && filter.type !== 'multiSelect') || source?.kind !== 'dataset' || !source.datasetId)
+      continue;
     const entry = data[filter.id];
     const result = entry?.data;
     if (!result) {
@@ -125,11 +154,7 @@ export function sanitizePublicFilterOptions(
   return out;
 }
 
-export function ensureAccessAllowedByIp(
-  clientIp: string,
-  allowedIps: string[],
-  allowedCidrs: string[],
-): boolean {
+export function ensureAccessAllowedByIp(clientIp: string, allowedIps: string[], allowedCidrs: string[]): boolean {
   if (allowedIps.length === 0 && allowedCidrs.length === 0) return true;
   if (allowedIps.includes(clientIp)) return true;
   return allowedCidrs.some((cidr) => {

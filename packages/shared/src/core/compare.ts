@@ -9,12 +9,19 @@ export type NumericCompareOp = (typeof NUMERIC_COMPARE_OPS)[number];
 /** 未知算子恒为 false（fail-closed），与各域实现一致 */
 export function compareNumber(value: number, op: NumericCompareOp, threshold: number): boolean {
   switch (op) {
-    case 'gt': return value > threshold;
-    case 'gte': return value >= threshold;
-    case 'lt': return value < threshold;
-    case 'lte': return value <= threshold;
-    case 'eq': return value === threshold;
-    case 'neq': return value !== threshold;
-    default: return false;
+    case 'gt':
+      return value > threshold;
+    case 'gte':
+      return value >= threshold;
+    case 'lt':
+      return value < threshold;
+    case 'lte':
+      return value <= threshold;
+    case 'eq':
+      return value === threshold;
+    case 'neq':
+      return value !== threshold;
+    default:
+      return false;
   }
 }

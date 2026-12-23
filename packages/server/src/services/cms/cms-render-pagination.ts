@@ -9,7 +9,13 @@ export interface BuildCmsPaginationInput {
   windowSize?: number;
 }
 
-export function buildCmsPagination({ page, pageSize, total, makeUrl, windowSize = 5 }: BuildCmsPaginationInput): CmsPagination {
+export function buildCmsPagination({
+  page,
+  pageSize,
+  total,
+  makeUrl,
+  windowSize = 5,
+}: BuildCmsPaginationInput): CmsPagination {
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
   const start = Math.max(1, Math.min(page - Math.floor(windowSize / 2), totalPages - windowSize + 1));
   const end = Math.min(totalPages, start + windowSize - 1);

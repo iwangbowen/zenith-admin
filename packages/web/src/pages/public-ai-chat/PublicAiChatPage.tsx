@@ -48,8 +48,12 @@ export default function PublicAiChatPage() {
       <div style={{ maxWidth: 860, margin: '0 auto', padding: '32px 20px 64px' }}>
         <div style={{ textAlign: 'center', marginBottom: 24 }}>
           <Sparkles size={28} color="var(--semi-color-primary)" />
-          <Title heading={3} style={{ margin: '8px 0 4px' }}>{data.title}</Title>
-          <Text type="tertiary" size="small">AI 对话分享（只读） · 分享于 <DateTimeText value={data.sharedAt} /></Text>
+          <Title heading={3} style={{ margin: '8px 0 4px' }}>
+            {data.title}
+          </Title>
+          <Text type="tertiary" size="small">
+            AI 对话分享（只读） · 分享于 <DateTimeText value={data.sharedAt} />
+          </Text>
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           {data.messages.map((m) => {
@@ -67,8 +71,14 @@ export default function PublicAiChatPage() {
                 >
                   <Text type="tertiary" size="small" style={{ display: 'block', marginBottom: 4 }}>
                     {isUser ? '用户' : 'AI 助手'}
-                    {m.model && <Tag size="small" color="blue" style={{ marginLeft: 6 }}>{m.model}</Tag>}
-                    <span style={{ marginLeft: 8 }}><DateTimeText value={m.createdAt} /></span>
+                    {m.model && (
+                      <Tag size="small" color="blue" style={{ marginLeft: 6 }}>
+                        {m.model}
+                      </Tag>
+                    )}
+                    <span style={{ marginLeft: 8 }}>
+                      <DateTimeText value={m.createdAt} />
+                    </span>
                   </Text>
                   {m.reasoning && (
                     <details style={{ marginBottom: 8, fontSize: 12, color: 'var(--semi-color-text-2)' }}>

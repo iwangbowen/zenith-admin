@@ -36,7 +36,13 @@ vi.mock('../../lib/context', () => ({
 }));
 
 import { db } from '../../db';
-import { evaluateMonitorAlerts, handleEvent, setRuleEnabled, setRulesEnabled, updateRule } from './monitor-alert.service';
+import {
+  evaluateMonitorAlerts,
+  handleEvent,
+  setRuleEnabled,
+  setRulesEnabled,
+  updateRule,
+} from './monitor-alert.service';
 import { registerMonitorMetricSource } from './monitor-alert-metrics';
 import { countActiveWorkerNodes } from '../../lib/pg-boss-scheduler';
 import { dispatchQueuedAlert, enqueueAlertWithin } from '../../lib/alert-dispatch';
@@ -95,9 +101,7 @@ describe('setRuleEnabled', () => {
     const eventUpdate = createChain([]);
 
     dbMock.select.mockReturnValueOnce(createChain([current]));
-    dbMock.update
-      .mockReturnValueOnce(ruleUpdate)
-      .mockReturnValueOnce(eventUpdate);
+    dbMock.update.mockReturnValueOnce(ruleUpdate).mockReturnValueOnce(eventUpdate);
 
     const result = await setRuleEnabled(current.id, false);
 
@@ -127,9 +131,7 @@ describe('setRuleEnabled', () => {
 
   it('启用规则时拒绝不存在、停用或跨租户的接收用户', async () => {
     const current = alertRule({ enabled: false, state: 'ok' });
-    dbMock.select
-      .mockReturnValueOnce(createChain([current]))
-      .mockReturnValueOnce(createChain([]));
+    dbMock.select.mockReturnValueOnce(createChain([current])).mockReturnValueOnce(createChain([]));
 
     await expect(setRuleEnabled(current.id, true)).rejects.toMatchObject({
       message: '接收用户不存在、已停用或不属于当前租户',
@@ -163,12 +165,8 @@ describe('setRulesEnabled', () => {
     const ruleUpdate = createChain([{ id: 7 }, { id: 8 }]);
     const eventUpdate = createChain([]);
 
-    dbMock.select
-      .mockReturnValueOnce(createChain([first]))
-      .mockReturnValueOnce(createChain([second]));
-    dbMock.update
-      .mockReturnValueOnce(ruleUpdate)
-      .mockReturnValueOnce(eventUpdate);
+    dbMock.select.mockReturnValueOnce(createChain([first])).mockReturnValueOnce(createChain([second]));
+    dbMock.update.mockReturnValueOnce(ruleUpdate).mockReturnValueOnce(eventUpdate);
 
     const count = await setRulesEnabled([7, 8], false);
 
@@ -204,18 +202,18 @@ describe('updateRule', () => {
     const eventUpdate = createChain([]);
 
     dbMock.select.mockReturnValueOnce(createChain([current]));
-    dbMock.update
-      .mockReturnValueOnce(ruleUpdate)
-      .mockReturnValueOnce(eventUpdate);
+    dbMock.update.mockReturnValueOnce(ruleUpdate).mockReturnValueOnce(eventUpdate);
 
     const result = await updateRule(current.id, { enabled: false });
 
     expect(dbMock.transaction).toHaveBeenCalledOnce();
-    expect(ruleUpdate.set).toHaveBeenCalledWith(expect.objectContaining({
-      enabled: false,
-      state: 'ok',
-      breachingSince: null,
-    }));
+    expect(ruleUpdate.set).toHaveBeenCalledWith(
+      expect.objectContaining({
+        enabled: false,
+        state: 'ok',
+        breachingSince: null,
+      }),
+    );
     expect(eventUpdate.set).toHaveBeenCalledWith({
       status: 'resolved',
       resolvedAt: expect.any(Date),
@@ -280,10 +278,12 @@ describe('handleEvent', () => {
 
     await handleEvent(current.id, { handleStatus: 'closed' });
 
-    expect(update.set).toHaveBeenCalledWith(expect.objectContaining({
-      handleStatus: 'closed',
-      acknowledgedAt,
-    }));
+    expect(update.set).toHaveBeenCalledWith(
+      expect.objectContaining({
+        handleStatus: 'closed',
+        acknowledgedAt,
+      }),
+    );
   });
 
   it('直接关闭未认领的告警时同样计入一次响应', async () => {
@@ -294,10 +294,12 @@ describe('handleEvent', () => {
 
     await handleEvent(current.id, { handleStatus: 'closed' });
 
-    expect(update.set).toHaveBeenCalledWith(expect.objectContaining({
-      handleStatus: 'closed',
-      acknowledgedAt: expect.any(Date),
-    }));
+    expect(update.set).toHaveBeenCalledWith(
+      expect.objectContaining({
+        handleStatus: 'closed',
+        acknowledgedAt: expect.any(Date),
+      }),
+    );
   });
 
   it('撤销认领清空全部处理痕迹，让告警回到待处理池', async () => {
@@ -331,17 +333,27 @@ describe('evaluateMonitorAlerts', () => {
   registerMonitorMetricSource({ scope: 'global', metrics: ['jobsStuck'], read: job });
   registerMonitorMetricSource({ scope: 'global', metrics: ['schedulerQueueBacklog'], read: backlog });
   registerMonitorMetricSource({
-    scope: 'global', metrics: ['schedulerWorkerNodes'], read: async () => ({ schedulerWorkerNodes: await countActiveWorkerNodes() }),
+    scope: 'global',
+    metrics: ['schedulerWorkerNodes'],
+    read: async () => ({ schedulerWorkerNodes: await countActiveWorkerNodes() }),
   });
 
   const workerRule = alertRule({
-    id: 19, metric: 'schedulerWorkerNodes', operator: 'lt', threshold: 1, durationMinutes: 0,
-    state: 'ok', breachingSince: null, lastTriggeredAt: null,
+    id: 19,
+    metric: 'schedulerWorkerNodes',
+    operator: 'lt',
+    threshold: 1,
+    durationMinutes: 0,
+    state: 'ok',
+    breachingSince: null,
+    lastTriggeredAt: null,
   });
 
   it('keeps the current alarm state when a source fails', async () => {
     dbMock.select.mockReturnValueOnce(createChain([alertRule({ metric: 'jobsStuck' })]));
-    job.mockImplementationOnce(() => { throw new Error('queue unavailable'); });
+    job.mockImplementationOnce(() => {
+      throw new Error('queue unavailable');
+    });
 
     expect(await evaluateMonitorAlerts()).toEqual({ evaluated: 0, fired: 0, resolved: 0 });
     expect(dbMock.transaction).not.toHaveBeenCalled();
@@ -374,11 +386,20 @@ describe('evaluateMonitorAlerts', () => {
     expect(job).not.toHaveBeenCalled();
     expect(backlog).not.toHaveBeenCalled();
     expect(countActiveWorkerNodes).toHaveBeenNthCalledWith(2, db);
-    expect(insertValues.mock.calls[0][0]).toMatchObject({ ruleId: 19, metric: 'schedulerWorkerNodes', value: 0, status: 'firing' });
-    expect(enqueueAlertWithin).toHaveBeenCalledWith(db, expect.objectContaining({ tenantId: null }), expect.objectContaining({
-      eventKey: 'ops.monitor.alert',
-      dedupeKey: expect.stringContaining('monitor-alert:19:501:fired:'),
-    }));
+    expect(insertValues.mock.calls[0][0]).toMatchObject({
+      ruleId: 19,
+      metric: 'schedulerWorkerNodes',
+      value: 0,
+      status: 'firing',
+    });
+    expect(enqueueAlertWithin).toHaveBeenCalledWith(
+      db,
+      expect.objectContaining({ tenantId: null }),
+      expect.objectContaining({
+        eventKey: 'ops.monitor.alert',
+        dedupeKey: expect.stringContaining('monitor-alert:19:501:fired:'),
+      }),
+    );
     expect(dispatchQueuedAlert).toHaveBeenCalledOnce();
   });
 
@@ -392,9 +413,9 @@ describe('evaluateMonitorAlerts', () => {
   });
 
   it('uses the current locked state when another evaluator already raised the alert', async () => {
-    dbMock.select.mockReturnValueOnce(createChain([workerRule])).mockReturnValueOnce(createChain([
-      { ...workerRule, state: 'firing', lastTriggeredAt: new Date() },
-    ]));
+    dbMock.select
+      .mockReturnValueOnce(createChain([workerRule]))
+      .mockReturnValueOnce(createChain([{ ...workerRule, state: 'firing', lastTriggeredAt: new Date() }]));
     vi.mocked(countActiveWorkerNodes).mockResolvedValue(0);
     dbMock.update.mockReturnValue(createChain([]));
 
@@ -405,10 +426,13 @@ describe('evaluateMonitorAlerts', () => {
 
   it('evaluates all available rules and skips only the unavailable source', async () => {
     const cpuRule = alertRule({ metric: 'cpu', state: 'ok', breachingSince: null });
-    dbMock.select.mockReturnValueOnce(createChain([cpuRule, alertRule({ metric: 'jobsStuck' }), workerRule]))
+    dbMock.select
+      .mockReturnValueOnce(createChain([cpuRule, alertRule({ metric: 'jobsStuck' }), workerRule]))
       .mockReturnValueOnce(createChain([cpuRule]))
       .mockReturnValueOnce(createChain([workerRule]));
-    job.mockImplementationOnce(() => { throw new Error('queue unavailable'); });
+    job.mockImplementationOnce(() => {
+      throw new Error('queue unavailable');
+    });
     vi.mocked(countActiveWorkerNodes).mockResolvedValue(2);
     dbMock.update.mockReturnValue(createChain([]));
 

@@ -32,7 +32,14 @@ export function useReportPrintTemplateLookup(params: ReportLookupParams = {}, en
  */
 export function useWorkflowPrintTemplateOptions(definitionId: number | null | undefined, enabled = true) {
   return useReportPrintTemplateList(
-    { page: 1, pageSize: 200, status: 'enabled', sourceType: 'entity', entityKind: 'workflow_instance', ...(definitionId ? { entityRefId: definitionId } : {}) },
+    {
+      page: 1,
+      pageSize: 200,
+      status: 'enabled',
+      sourceType: 'entity',
+      entityKind: 'workflow_instance',
+      ...(definitionId ? { entityRefId: definitionId } : {}),
+    },
     enabled,
   );
 }

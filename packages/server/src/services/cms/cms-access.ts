@@ -8,11 +8,7 @@ export function isCmsPlatformAdmin(user: JwtPayload = currentUser()): boolean {
 }
 
 /** Fail closed: every requested object must be present in the resolved result set. */
-export function assertCompleteCmsBatch(
-  requestedIds: number[],
-  foundIds: number[],
-  label = 'CMS 对象',
-): number[] {
+export function assertCompleteCmsBatch(requestedIds: number[], foundIds: number[], label = 'CMS 对象'): number[] {
   const requested = [...new Set(requestedIds)];
   const found = new Set(foundIds);
   if (requested.some((id) => !found.has(id))) {

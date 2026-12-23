@@ -12,16 +12,27 @@ export interface ExpandedDetailSection {
   readonly visible?: boolean;
 }
 
-export function PaymentExpandedDetail({ meta, sections }: Readonly<{ meta?: ReactNode; sections: readonly ExpandedDetailSection[] }>) {
+export function PaymentExpandedDetail({
+  meta,
+  sections,
+}: Readonly<{ meta?: ReactNode; sections: readonly ExpandedDetailSection[] }>) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12, padding: '4px 0', flex: 1, minWidth: 0 }}>
-      {meta !== undefined && <Typography.Text type="tertiary" size="small">{meta}</Typography.Text>}
-      {sections.filter((section) => section.visible !== false).map((section) => (
-        <div key={section.title}>
-          <Typography.Text strong style={{ display: 'block', marginBottom: 6 }}>{section.title}</Typography.Text>
-          {section.content}
-        </div>
-      ))}
+      {meta !== undefined && (
+        <Typography.Text type="tertiary" size="small">
+          {meta}
+        </Typography.Text>
+      )}
+      {sections
+        .filter((section) => section.visible !== false)
+        .map((section) => (
+          <div key={section.title}>
+            <Typography.Text strong style={{ display: 'block', marginBottom: 6 }}>
+              {section.title}
+            </Typography.Text>
+            {section.content}
+          </div>
+        ))}
     </div>
   );
 }

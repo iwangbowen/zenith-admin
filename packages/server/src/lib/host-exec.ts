@@ -112,7 +112,14 @@ class LocalExecutor implements HostExecutor {
         { timeout: opts.timeoutMs ?? DEFAULT_TIMEOUT_MS, maxBuffer: opts.maxBuffer ?? DEFAULT_MAX_BUFFER },
         (err, stdout, stderr) => {
           if (err) {
-            reject(new HostExecError(err.message, String(stdout ?? ''), String(stderr ?? ''), (err as { code?: number }).code ?? null));
+            reject(
+              new HostExecError(
+                err.message,
+                String(stdout ?? ''),
+                String(stderr ?? ''),
+                (err as { code?: number }).code ?? null,
+              ),
+            );
             return;
           }
           resolve({ stdout: String(stdout), stderr: String(stderr) });
@@ -137,7 +144,15 @@ class LocalExecutor implements HostExecutor {
       exited = true;
       opts.onExit?.(code);
     });
-    return Promise.resolve({ kill: () => { try { child.kill(); } catch { /* ignore */ } } });
+    return Promise.resolve({
+      kill: () => {
+        try {
+          child.kill();
+        } catch {
+          /* ignore */
+        }
+      },
+    });
   }
 }
 
@@ -167,7 +182,11 @@ function disposeConnection(hostId: number, conn: PooledConnection): void {
   if (conn.idleTimer) clearTimeout(conn.idleTimer);
   const closedError = new HTTPException(409, { message: '主机连接已关闭，请重试' });
   for (const waiter of conn.waiters.splice(0)) waiter.reject(closedError);
-  try { conn.client.end(); } catch { /* ignore */ }
+  try {
+    conn.client.end();
+  } catch {
+    /* ignore */
+  }
   if (pool.get(hostId) === conn) pool.delete(hostId);
 }
 
@@ -253,16 +272,20 @@ export async function getHostSshConnectionOptions(hostId: number): Promise<HostS
         fingerprintWrite = (async () => {
           // CAS：多进程同时首连时只有一个实例能从 null 写入；失败者必须读取并比对，
           // 不能无条件覆盖另一个实例刚固定的指纹。
-          const [claimed] = await db.update(opsHosts)
+          const [claimed] = await db
+            .update(opsHosts)
             .set({ hostKeyFingerprint: fingerprint })
-            .where(and(
-              eq(opsHosts.id, hostId),
-              eq(opsHosts.connectionVersion, row.connectionVersion),
-              isNull(opsHosts.hostKeyFingerprint),
-            ))
+            .where(
+              and(
+                eq(opsHosts.id, hostId),
+                eq(opsHosts.connectionVersion, row.connectionVersion),
+                isNull(opsHosts.hostKeyFingerprint),
+              ),
+            )
             .returning({ fingerprint: opsHosts.hostKeyFingerprint });
           if (claimed) return;
-          const [current] = await db.select({ fingerprint: opsHosts.hostKeyFingerprint })
+          const [current] = await db
+            .select({ fingerprint: opsHosts.hostKeyFingerprint })
             .from(opsHosts)
             .where(eq(opsHosts.id, hostId))
             .limit(1);
@@ -280,9 +303,10 @@ export async function getHostSshConnectionOptions(hostId: number): Promise<HostS
   return {
     config,
     label: `${row.username}@${row.host}:${row.port}`,
-    fingerprintMismatch: () => fingerprintMismatch && row.hostKeyFingerprint
-      ? { expected: row.hostKeyFingerprint, observed: observedFingerprint }
-      : null,
+    fingerprintMismatch: () =>
+      fingerprintMismatch && row.hostKeyFingerprint
+        ? { expected: row.hostKeyFingerprint, observed: observedFingerprint }
+        : null,
     ensureFingerprintRecorded: async () => {
       try {
         await fingerprintWrite;
@@ -292,10 +316,14 @@ export async function getHostSshConnectionOptions(hostId: number): Promise<HostS
       }
     },
     assertCurrent: async () => {
-      const [current] = await db.select({
-        version: opsHosts.connectionVersion,
-        enabled: opsHosts.enabled,
-      }).from(opsHosts).where(eq(opsHosts.id, hostId)).limit(1);
+      const [current] = await db
+        .select({
+          version: opsHosts.connectionVersion,
+          enabled: opsHosts.enabled,
+        })
+        .from(opsHosts)
+        .where(eq(opsHosts.id, hostId))
+        .limit(1);
       if (!current || !current.enabled || current.version !== row.connectionVersion) {
         throw new HTTPException(409, { message: '主机配置在连接期间已变更，请重试' });
       }
@@ -310,21 +338,29 @@ async function createConnection(hostId: number): Promise<PooledConnection> {
 
   const ready = new Promise<void>((resolve, reject) => {
     client.on('ready', () => {
-      void target.ensureFingerprintRecorded()
+      void target
+        .ensureFingerprintRecorded()
         .then(() => target.assertCurrent())
         .then(resolve)
         .catch((err) => {
-          try { client.end(); } catch { /* ignore */ }
+          try {
+            client.end();
+          } catch {
+            /* ignore */
+          }
           reject(err);
         });
     });
     client.on('error', (err) => {
       const mismatch = target.fingerprintMismatch();
       if (mismatch) {
-        reject(new HTTPException(409, {
-          message: `主机指纹不匹配(可能是主机重装或中间人攻击)。当前指纹 ${mismatch.observed},`
-            + '确认无风险后请在主机管理中重置指纹。',
-        }));
+        reject(
+          new HTTPException(409, {
+            message:
+              `主机指纹不匹配(可能是主机重装或中间人攻击)。当前指纹 ${mismatch.observed},` +
+              '确认无风险后请在主机管理中重置指纹。',
+          }),
+        );
         return;
       }
       reject(new HTTPException(502, { message: `SSH 连接失败: ${err.message}` }));
@@ -424,16 +460,25 @@ class SshExecutor implements RemoteHostExecutor {
           const timer = setTimeout(() => {
             if (settled) return;
             settled = true;
-            try { stream.close(); } catch { /* ignore */ }
+            try {
+              stream.close();
+            } catch {
+              /* ignore */
+            }
             reject(new HostExecError(`命令执行超时(${timeoutMs}ms)`, stdout, stderr, null));
           }, timeoutMs);
 
           const guard = (chunk: string, target: 'out' | 'err') => {
-            if (target === 'out') stdout += chunk; else stderr += chunk;
+            if (target === 'out') stdout += chunk;
+            else stderr += chunk;
             if (stdout.length + stderr.length > maxBuffer && !settled) {
               settled = true;
               clearTimeout(timer);
-              try { stream.close(); } catch { /* ignore */ }
+              try {
+                stream.close();
+              } catch {
+                /* ignore */
+              }
               reject(new HostExecError('命令输出超出上限', stdout.slice(0, 4096), stderr.slice(0, 4096), null));
             }
           };
@@ -444,7 +489,15 @@ class SshExecutor implements RemoteHostExecutor {
             settled = true;
             clearTimeout(timer);
             if (code === 0) resolve({ stdout, stderr });
-            else reject(new HostExecError(`命令退出码 ${code ?? 'unknown'}${stderr ? `: ${stderr.slice(0, 500)}` : ''}`, stdout, stderr, code));
+            else
+              reject(
+                new HostExecError(
+                  `命令退出码 ${code ?? 'unknown'}${stderr ? `: ${stderr.slice(0, 500)}` : ''}`,
+                  stdout,
+                  stderr,
+                  code,
+                ),
+              );
           });
         });
       });
@@ -482,8 +535,14 @@ class SshExecutor implements RemoteHostExecutor {
             try {
               // 长驻命令(tail -f)对 close 无响应,发 SIGKILL 信号后强制关通道
               stream.signal('KILL');
-            } catch { /* ignore */ }
-            try { stream.close(); } catch { /* ignore */ }
+            } catch {
+              /* ignore */
+            }
+            try {
+              stream.close();
+            } catch {
+              /* ignore */
+            }
             release();
           },
         });

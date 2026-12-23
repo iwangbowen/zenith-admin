@@ -8,11 +8,29 @@ import { defineContractRoute } from '../../../lib/contract-route';
 import { okBody } from '../../../lib/openapi-schemas';
 import { lazyService } from '../../../lib/lazy-service';
 const { previewBatchSkipStuckTokens } = lazyService(() => import('../../../services/workflow/instances/admin-ops'));
-const { skipStuckToken, replayFromToken, batchSkipStuckTokens, getInstanceForAdminAudit, getWorkflowTaskBeforeAudit, getWorkflowTaskForAdminAudit, jumpInstance, reassignTask, recallTask, suspendInstance, resumeInstance, previewHandover, handoverTasks } = lazyService(() => import('../../../services/workflow/workflow-instances.service'));
+const {
+  skipStuckToken,
+  replayFromToken,
+  batchSkipStuckTokens,
+  getInstanceForAdminAudit,
+  getWorkflowTaskBeforeAudit,
+  getWorkflowTaskForAdminAudit,
+  jumpInstance,
+  reassignTask,
+  recallTask,
+  suspendInstance,
+  resumeInstance,
+  previewHandover,
+  handoverTasks,
+} = lazyService(() => import('../../../services/workflow/workflow-instances.service'));
 
 export const tokenSkipRoute = defineContractRoute(workflowInstanceOpsContract.skipToken, {
   handler: async (c) => {
-    const after = await skipStuckToken(c.req.valid('param').id, c.req.valid('json').reason, c.req.valid('json').previewToken);
+    const after = await skipStuckToken(
+      c.req.valid('param').id,
+      c.req.valid('json').reason,
+      c.req.valid('json').previewToken,
+    );
     setAuditAfterData(c, redactWorkflowSignatureImages(after));
     return c.json(okBody(after, '已跳过并推进'), 200);
   },
@@ -20,7 +38,11 @@ export const tokenSkipRoute = defineContractRoute(workflowInstanceOpsContract.sk
 
 export const tokenReplayRoute = defineContractRoute(workflowInstanceOpsContract.replayToken, {
   handler: async (c) => {
-    const after = await replayFromToken(c.req.valid('param').id, c.req.valid('json').reason, c.req.valid('json').previewToken);
+    const after = await replayFromToken(
+      c.req.valid('param').id,
+      c.req.valid('json').reason,
+      c.req.valid('json').previewToken,
+    );
     setAuditAfterData(c, redactWorkflowSignatureImages(after));
     return c.json(okBody(after, '已从该节点重放'), 200);
   },
@@ -32,7 +54,9 @@ export const batchSkipStuckRoute = defineContractRoute(workflowInstanceOpsContra
     return c.json(okBody(res, `已推进 ${res.success}/${res.total} 个实例`), 200);
   },
 });
-export const batchSkipPreviewRoute = defineContractRoute(workflowInstanceOpsContract.batchSkipPreview, { handler: async c => c.json(okBody(await previewBatchSkipStuckTokens(c.req.valid('json'))), 200) });
+export const batchSkipPreviewRoute = defineContractRoute(workflowInstanceOpsContract.batchSkipPreview, {
+  handler: async (c) => c.json(okBody(await previewBatchSkipStuckTokens(c.req.valid('json'))), 200),
+});
 
 export const jumpInstanceRoute = defineContractRoute(workflowInstanceOpsContract.jump, {
   handler: async (c) => {

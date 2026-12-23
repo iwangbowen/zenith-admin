@@ -49,12 +49,14 @@ const reservationCreateRoute = defineContractRoute(paymentJournalContract.create
 
 const reservationCaptureRoute = defineContractRoute(paymentJournalContract.captureReservation, {
   middleware: [idempotencyGuard({ ttlSeconds: 15 })],
-  handler: async (c) => c.json(okBody(await captureFundReservation(c.req.valid('param').id, c.req.valid('json')), '核销成功'), 200),
+  handler: async (c) =>
+    c.json(okBody(await captureFundReservation(c.req.valid('param').id, c.req.valid('json')), '核销成功'), 200),
 });
 
 const reservationReleaseRoute = defineContractRoute(paymentJournalContract.releaseReservation, {
   middleware: [idempotencyGuard({ ttlSeconds: 15 })],
-  handler: async (c) => c.json(okBody(await releaseFundReservation(c.req.valid('param').id, c.req.valid('json')), '释放成功'), 200),
+  handler: async (c) =>
+    c.json(okBody(await releaseFundReservation(c.req.valid('param').id, c.req.valid('json')), '释放成功'), 200),
 });
 const journalPostRoute = defineContractRoute(paymentJournalContract.post, {
   middleware: [idempotencyGuard({ ttlSeconds: 60 })],
@@ -68,21 +70,17 @@ const journalReverseRoute = defineContractRoute(paymentJournalContract.reverse, 
   },
 });
 
-mountCrud(router, paymentJournalContract,
-  { list: listJournals, get: getJournal },
-  {},
-  [
-    accountListRoute,
-    accountCreateRoute,
-    activeReservationRoute,
-    accountBalanceRoute,
-    reservationListRoute,
-    reservationCreateRoute,
-    reservationCaptureRoute,
-    reservationReleaseRoute,
-    journalPostRoute,
-    journalReverseRoute,
-  ],
-);
+mountCrud(router, paymentJournalContract, { list: listJournals, get: getJournal }, {}, [
+  accountListRoute,
+  accountCreateRoute,
+  activeReservationRoute,
+  accountBalanceRoute,
+  reservationListRoute,
+  reservationCreateRoute,
+  reservationCaptureRoute,
+  reservationReleaseRoute,
+  journalPostRoute,
+  journalReverseRoute,
+]);
 
 export default router;

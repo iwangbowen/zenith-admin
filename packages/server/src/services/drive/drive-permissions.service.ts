@@ -1,6 +1,11 @@
 import { HTTPException } from 'hono/http-exception';
 import { and, asc, eq, gt, inArray, isNull, or } from 'drizzle-orm';
-import type { DriveNodePermission, DriveNodePermissionsResult, SaveDriveNodePermissionsInput, SetDriveNodeInheritInput } from '@zenith/shared/drive';
+import type {
+  DriveNodePermission,
+  DriveNodePermissionsResult,
+  SaveDriveNodePermissionsInput,
+  SetDriveNodeInheritInput,
+} from '@zenith/shared/drive';
 import { db } from '../../db';
 import { driveNodePermissions, driveNodes, type DriveNodePermissionRow, type DriveNodeRow } from '../../db/schema';
 import { currentUser } from '../../lib/context';
@@ -29,7 +34,7 @@ async function mapPermissions(
     role: r.role,
     expireAt: formatNullableDateTime(r.expireAt),
     createdBy: r.createdBy ?? null,
-    createdByName: r.createdBy ? userNames.get(r.createdBy) ?? null : null,
+    createdByName: r.createdBy ? (userNames.get(r.createdBy) ?? null) : null,
     createdAt: formatDateTime(r.createdAt),
     inheritedFrom: inheritedFrom.get(r.nodeId) ?? null,
   }));
@@ -38,8 +43,10 @@ async function mapPermissions(
 /** 生效的祖先链：从最近一个断开继承的祖先（含）到父节点 */
 async function effectiveAncestorChain(node: DriveNodeRow): Promise<Array<{ id: number; name: string }>> {
   if (node.aclChainIds.length === 0) return [];
-  const rows = await db.select({ id: driveNodes.id, name: driveNodes.name })
-    .from(driveNodes).where(inArray(driveNodes.id, node.aclChainIds));
+  const rows = await db
+    .select({ id: driveNodes.id, name: driveNodes.name })
+    .from(driveNodes)
+    .where(inArray(driveNodes.id, node.aclChainIds));
   const byId = new Map(rows.map((r) => [r.id, r]));
   return node.aclChainIds.map((id) => byId.get(id)).filter((r): r is NonNullable<typeof r> => !!r);
 }
@@ -51,11 +58,25 @@ export async function getDriveNodePermissions(nodeId: number): Promise<DriveNode
   const chain = await effectiveAncestorChain(node);
   const activeCondition = or(isNull(driveNodePermissions.expireAt), gt(driveNodePermissions.expireAt, new Date()));
   const [direct, inherited] = await Promise.all([
-    db.select().from(driveNodePermissions).where(eq(driveNodePermissions.nodeId, nodeId)).orderBy(asc(driveNodePermissions.id)),
+    db
+      .select()
+      .from(driveNodePermissions)
+      .where(eq(driveNodePermissions.nodeId, nodeId))
+      .orderBy(asc(driveNodePermissions.id)),
     chain.length
-      ? db.select().from(driveNodePermissions)
-        .where(and(inArray(driveNodePermissions.nodeId, chain.map((c) => c.id)), activeCondition))
-        .orderBy(asc(driveNodePermissions.nodeId), asc(driveNodePermissions.id))
+      ? db
+          .select()
+          .from(driveNodePermissions)
+          .where(
+            and(
+              inArray(
+                driveNodePermissions.nodeId,
+                chain.map((c) => c.id),
+              ),
+              activeCondition,
+            ),
+          )
+          .orderBy(asc(driveNodePermissions.nodeId), asc(driveNodePermissions.id))
       : Promise.resolve([]),
   ]);
   const chainMap = new Map(chain.map((c) => [c.id, c]));
@@ -75,11 +96,22 @@ export async function getDriveNodePermissions(nodeId: number): Promise<DriveNode
 
 export async function getDriveNodePermissionsBeforeAudit(nodeId: number) {
   const rows = await db.select().from(driveNodePermissions).where(eq(driveNodePermissions.nodeId, nodeId));
-  return { nodeId, permissions: rows.map((r) => ({ subjectType: r.subjectType, subjectId: r.subjectId, role: r.role, expireAt: formatNullableDateTime(r.expireAt) })) };
+  return {
+    nodeId,
+    permissions: rows.map((r) => ({
+      subjectType: r.subjectType,
+      subjectId: r.subjectId,
+      role: r.role,
+      expireAt: formatNullableDateTime(r.expireAt),
+    })),
+  };
 }
 
 /** 全量替换节点直接授权；对新增的用户主体发送通知 */
-export async function saveDriveNodePermissions(nodeId: number, data: SaveDriveNodePermissionsInput): Promise<DriveNodePermissionsResult> {
+export async function saveDriveNodePermissions(
+  nodeId: number,
+  data: SaveDriveNodePermissionsInput,
+): Promise<DriveNodePermissionsResult> {
   const node = await ensureDriveNodeExists(nodeId);
   await ensureNodeRole(node, 'manager', '只有管理者可以修改授权');
   const before = await db.select().from(driveNodePermissions).where(eq(driveNodePermissions.nodeId, nodeId));
@@ -89,35 +121,54 @@ export async function saveDriveNodePermissions(nodeId: number, data: SaveDriveNo
   await db.transaction(async (tx) => {
     await tx.delete(driveNodePermissions).where(eq(driveNodePermissions.nodeId, nodeId));
     if (dedup.size > 0) {
-      await tx.insert(driveNodePermissions).values([...dedup.values()].map((p) => ({
-        nodeId,
-        subjectType: p.subjectType,
-        subjectId: p.subjectId,
-        role: p.role,
-        expireAt: p.expireAt ? parseDateTimeInput(p.expireAt) : null,
-        tenantId: getCreateTenantId(user),
-      })));
+      await tx.insert(driveNodePermissions).values(
+        [...dedup.values()].map((p) => ({
+          nodeId,
+          subjectType: p.subjectType,
+          subjectId: p.subjectId,
+          role: p.role,
+          expireAt: p.expireAt ? parseDateTimeInput(p.expireAt) : null,
+          tenantId: getCreateTenantId(user),
+        })),
+      );
     }
-    await logDriveActivity({
-      spaceId: node.spaceId, nodeId: node.id, nodeName: node.name, nodeType: node.type, action: 'permission_change',
-      detail: { before: before.length, after: dedup.size },
-    }, tx);
+    await logDriveActivity(
+      {
+        spaceId: node.spaceId,
+        nodeId: node.id,
+        nodeName: node.name,
+        nodeType: node.type,
+        action: 'permission_change',
+        detail: { before: before.length, after: dedup.size },
+      },
+      tx,
+    );
   });
   const added = [...dedup.values()].filter((p) => !beforeKeys.has(subjectKey(p.subjectType, p.subjectId)));
   if (added.length) await notifyNodeShared(node, added);
   return getDriveNodePermissions(nodeId);
 }
 
-export async function setDriveNodeInherit(nodeId: number, data: SetDriveNodeInheritInput): Promise<DriveNodePermissionsResult> {
+export async function setDriveNodeInherit(
+  nodeId: number,
+  data: SetDriveNodeInheritInput,
+): Promise<DriveNodePermissionsResult> {
   const node = await ensureDriveNodeExists(nodeId);
   await ensureNodeRole(node, 'manager', '只有管理者可以修改继承设置');
   if (node.inheritPermissions !== data.inherit) {
     await db.transaction(async (tx) => {
       await rewriteAclAfterInheritChange(tx, node, data.inherit);
-      await logDriveActivity({
-        spaceId: node.spaceId, nodeId: node.id, nodeName: node.name, nodeType: node.type, action: 'inherit_change',
-        detail: { inherit: data.inherit },
-      }, tx);
+      await logDriveActivity(
+        {
+          spaceId: node.spaceId,
+          nodeId: node.id,
+          nodeName: node.name,
+          nodeType: node.type,
+          action: 'inherit_change',
+          detail: { inherit: data.inherit },
+        },
+        tx,
+      );
     });
   }
   return getDriveNodePermissions(nodeId);

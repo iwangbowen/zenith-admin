@@ -8,7 +8,18 @@ import { platformHostOnly } from '../../lib/host-access';
 import { currentUser } from '../../lib/context';
 import { mountCrud } from '../_crud';
 import { lazyService } from '../../lib/lazy-service';
-const { createOpsHost, deleteOpsHost, getOpsHost, importOpsHostFromSshProfile, listOpsHosts, probeAllOpsHosts, probeOpsHost, resetOpsHostKey, testOpsHostConnection, updateOpsHost } = lazyService(() => import('../../services/ops/hosts.service'));
+const {
+  createOpsHost,
+  deleteOpsHost,
+  getOpsHost,
+  importOpsHostFromSshProfile,
+  listOpsHosts,
+  probeAllOpsHosts,
+  probeOpsHost,
+  resetOpsHostKey,
+  testOpsHostConnection,
+  updateOpsHost,
+} = lazyService(() => import('../../services/ops/hosts.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 
@@ -48,7 +59,9 @@ const importSshProfileRoute = defineContractRoute(opsHostContract.importSshProfi
   },
 });
 
-mountCrud(router, opsHostContract,
+mountCrud(
+  router,
+  opsHostContract,
   { list: listOpsHosts, get: getOpsHost, create: createOpsHost, update: updateOpsHost, remove: deleteOpsHost },
   {
     messages: { create: '已创建', update: '已更新', remove: '已删除' },

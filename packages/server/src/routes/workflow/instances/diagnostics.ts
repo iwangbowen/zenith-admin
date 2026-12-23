@@ -3,7 +3,8 @@ import { workflowInstanceOpsContract } from '@zenith/shared/workflow';
 import { defineContractRoute } from '../../../lib/contract-route';
 import { okBody } from '../../../lib/openapi-schemas';
 import { lazyService } from '../../../lib/lazy-service';
-const { getInstanceRuntimeDiagnostics, getInstanceTrace, getInstanceExecutionTokens, exportInstanceDiagnosticBundle } = lazyService(() => import('../../../services/workflow/workflow-instances.service'));
+const { getInstanceRuntimeDiagnostics, getInstanceTrace, getInstanceExecutionTokens, exportInstanceDiagnosticBundle } =
+  lazyService(() => import('../../../services/workflow/workflow-instances.service'));
 
 export const diagnosticsRoute = defineContractRoute(workflowInstanceOpsContract.diagnostics, {
   handler: async (c) => c.json(okBody(await getInstanceRuntimeDiagnostics(c.req.valid('param').id)), 200),

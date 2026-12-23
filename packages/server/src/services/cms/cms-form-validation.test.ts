@@ -28,16 +28,18 @@ describe('CMS form field validation', () => {
   });
 
   it('accepts valid values and uses a field-level custom message', () => {
-    expect(validateCmsFormFields([
-      field({ fieldType: 'email' }),
-      field({ name: 'score', label: '分数', fieldType: 'number', min: 1, max: 10 }),
-    ], { value: 'user@example.com', score: '8' })).toEqual({
+    expect(
+      validateCmsFormFields(
+        [field({ fieldType: 'email' }), field({ name: 'score', label: '分数', fieldType: 'number', min: 1, max: 10 })],
+        { value: 'user@example.com', score: '8' },
+      ),
+    ).toEqual({
       value: 'user@example.com',
       score: '8',
     });
-    expect(() => validateCmsFormFields([
-      field({ minLength: 5, errorMessage: '自定义错误' }),
-    ], { value: 'x' })).toThrow('自定义错误');
+    expect(() => validateCmsFormFields([field({ minLength: 5, errorMessage: '自定义错误' })], { value: 'x' })).toThrow(
+      '自定义错误',
+    );
   });
 
   it('compiles reviewer payloads with RE2 and executes them in linear time', () => {
@@ -48,12 +50,14 @@ describe('CMS form field validation', () => {
       expect(compiled.test(input)).toBe(false);
       expect(performance.now() - started).toBeLessThan(1000);
     }
-    expect(createCmsFormSchema.safeParse({
-      siteId: 1,
-      code: 're2-linear',
-      name: 'RE2 线性表单',
-      fields: [{ name: 'value', label: '值', fieldType: 'text', pattern: '(a+)+$' }],
-    }).success).toBe(true);
+    expect(
+      createCmsFormSchema.safeParse({
+        siteId: 1,
+        code: 're2-linear',
+        name: 'RE2 线性表单',
+        fields: [{ name: 'value', label: '值', fieldType: 'text', pattern: '(a+)+$' }],
+      }).success,
+    ).toBe(true);
   });
 
   it('retains legal email and code patterns', () => {
@@ -68,12 +72,10 @@ describe('CMS form field validation', () => {
       siteId: 1,
       code: 'duplicate-fields',
       name: '重复字段表单',
-      fields: [
-        field({ name: 'email', label: '邮箱' }),
-        field({ name: 'email', label: '备用邮箱' }),
-      ],
+      fields: [field({ name: 'email', label: '邮箱' }), field({ name: 'email', label: '备用邮箱' })],
     });
     expect(result.success).toBe(false);
-    if (!result.success) expect(result.error.issues.some((issue) => issue.path.join('.') === 'fields.1.name')).toBe(true);
+    if (!result.success)
+      expect(result.error.issues.some((issue) => issue.path.join('.') === 'fields.1.name')).toBe(true);
   });
 });

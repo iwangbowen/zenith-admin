@@ -88,7 +88,9 @@ export function configureSymbolicateCache(options?: { maxBytes?: number }): void
 }
 
 /** 借用一个 consumer：命中缓存刷新 LRU 序并加引用；未命中则解析（keyed 场景写入缓存） */
-async function acquireConsumer(entry: SourceMapEntry): Promise<{ consumer: SourceMapConsumer; slot: CacheSlot | null } | null> {
+async function acquireConsumer(
+  entry: SourceMapEntry,
+): Promise<{ consumer: SourceMapConsumer; slot: CacheSlot | null } | null> {
   if (entry.cacheKey) {
     const hit = cache.get(entry.cacheKey);
     if (hit) {
@@ -118,7 +120,10 @@ async function acquireConsumer(entry: SourceMapEntry): Promise<{ consumer: Sourc
 /**
  * 将压缩堆栈逐帧映射回源码位置。无法匹配的帧原样保留。
  */
-export async function symbolicateStack(stack: string | null | undefined, maps: SourceMapEntry[]): Promise<string | null> {
+export async function symbolicateStack(
+  stack: string | null | undefined,
+  maps: SourceMapEntry[],
+): Promise<string | null> {
   if (!stack || maps.length === 0) return null;
   const byBase = new Map<string, SourceMapEntry>();
   for (const m of maps) byBase.set(basename(m.fileName), m);
@@ -131,19 +136,28 @@ export async function symbolicateStack(stack: string | null | undefined, maps: S
   try {
     for (const line of lines) {
       const m = FRAME_RE.exec(line);
-      if (!m) { out.push(line); continue; }
+      if (!m) {
+        out.push(line);
+        continue;
+      }
       const fnName = m[1];
       const url = m[2];
       const lineNo = Number(m[3]);
       const colNo = Number(m[4]);
       const base = basename(url);
       const entry = byBase.get(base);
-      if (!entry) { out.push(line); continue; }
+      if (!entry) {
+        out.push(line);
+        continue;
+      }
 
       let held = borrowed.get(base);
       if (!held) {
         const acquired = await acquireConsumer(entry);
-        if (!acquired) { out.push(line); continue; }
+        if (!acquired) {
+          out.push(line);
+          continue;
+        }
         held = acquired;
         borrowed.set(base, held);
       }

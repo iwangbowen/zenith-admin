@@ -13,30 +13,55 @@ import { changePointsInTransaction } from '../member/member-points.service';
 import { notifyWithin } from '../messaging/notification-outbox.service';
 import { ensureMarketingCampaignExists, mapParticipation } from './marketing-campaigns.service';
 
-async function fulfillRewardWithin(tx: DbTransaction, campaignId: number, participationId: number, tenantId: number | null, memberId?: number) {
-  const [campaign] = await tx.select({ name: marketingCampaigns.name }).from(marketingCampaigns)
-    .where(and(eq(marketingCampaigns.id, campaignId), exactTenantCondition(marketingCampaigns.tenantId, tenantId))).for('share');
-  const [record] = await tx.select().from(marketingParticipations).where(buildWhere(
-    eq(marketingParticipations.id, participationId), eq(marketingParticipations.campaignId, campaignId),
-    memberId === undefined ? undefined : eq(marketingParticipations.memberId, memberId),
-  )).for('update');
+async function fulfillRewardWithin(
+  tx: DbTransaction,
+  campaignId: number,
+  participationId: number,
+  tenantId: number | null,
+  memberId?: number,
+) {
+  const [campaign] = await tx
+    .select({ name: marketingCampaigns.name })
+    .from(marketingCampaigns)
+    .where(and(eq(marketingCampaigns.id, campaignId), exactTenantCondition(marketingCampaigns.tenantId, tenantId)))
+    .for('share');
+  const [record] = await tx
+    .select()
+    .from(marketingParticipations)
+    .where(
+      buildWhere(
+        eq(marketingParticipations.id, participationId),
+        eq(marketingParticipations.campaignId, campaignId),
+        memberId === undefined ? undefined : eq(marketingParticipations.memberId, memberId),
+      ),
+    )
+    .for('update');
   if (!campaign || !record) throw new HTTPException(404, { message: '参与记录不存在' });
   if (record.grantStatus !== 'pending' && record.grantStatus !== 'failed') return record;
   let grantNote: string;
   try {
     grantNote = await tx.transaction(async (rewardTx) => {
-      const [recipient] = await rewardTx.select({ status: members.status, deletedAt: members.deletedAt }).from(members).where(and(
-        eq(members.id, record.memberId), exactTenantCondition(members.tenantId, tenantId),
-      )).for('update');
+      const [recipient] = await rewardTx
+        .select({ status: members.status, deletedAt: members.deletedAt })
+        .from(members)
+        .where(and(eq(members.id, record.memberId), exactTenantCondition(members.tenantId, tenantId)))
+        .for('update');
       if (!recipient || recipient.status !== 'active' || recipient.deletedAt) {
         throw new HTTPException(409, { message: '会员当前无法接收奖励' });
       }
       const source = { bizType: 'marketing_lottery', bizId: String(record.id) };
       if (record.prizeType === 'points' && record.rewardPoints) {
-        await changePointsInTransaction({
-          memberId: record.memberId, type: 'earn', amount: record.rewardPoints, ...source, allowClosing: true,
-          remark: `营销活动「${campaign.name}」中奖发放`,
-        }, rewardTx);
+        await changePointsInTransaction(
+          {
+            memberId: record.memberId,
+            type: 'earn',
+            amount: record.rewardPoints,
+            ...source,
+            allowClosing: true,
+            remark: `营销活动「${campaign.name}」中奖发放`,
+          },
+          rewardTx,
+        );
         return `已发放 ${record.rewardPoints} 积分`;
       }
       if (record.prizeType === 'coupon' && record.rewardCouponId) {
@@ -47,19 +72,25 @@ async function fulfillRewardWithin(tx: DbTransaction, campaignId: number, partic
     });
   } catch (error) {
     if (!(error instanceof HTTPException) || error.status >= 500) throw error;
-    const [failed] = await tx.update(marketingParticipations)
+    const [failed] = await tx
+      .update(marketingParticipations)
       .set({ grantStatus: 'failed', grantNote: error.message.slice(0, 256) })
-      .where(eq(marketingParticipations.id, record.id)).returning();
+      .where(eq(marketingParticipations.id, record.id))
+      .returning();
     return failed;
   }
   await notifyWithin(tx, 'marketing.award.won', {
     recipients: [{ type: 'member', id: record.memberId }],
     vars: { campaignName: campaign.name, prizeName: record.prizeName ?? '活动奖励' },
-    tenantId, dedupeKey: `marketing-award:${record.id}`,
+    tenantId,
+    dedupeKey: `marketing-award:${record.id}`,
     subjectRefs: [{ type: 'member.member', key: String(record.memberId), role: 'primary' }],
   });
-  const [granted] = await tx.update(marketingParticipations).set({ grantStatus: 'granted', grantNote })
-    .where(eq(marketingParticipations.id, record.id)).returning();
+  const [granted] = await tx
+    .update(marketingParticipations)
+    .set({ grantStatus: 'granted', grantNote })
+    .where(eq(marketingParticipations.id, record.id))
+    .returning();
   return granted;
 }
 

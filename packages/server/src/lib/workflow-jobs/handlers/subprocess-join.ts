@@ -1,7 +1,10 @@
 import { and, eq, inArray } from 'drizzle-orm';
 import { db } from '../../../db';
 import { workflowTasks, workflowInstances } from '../../../db/schema';
-import { resumeParentSubProcess, reconcileMultiSubProcess } from '../../../services/workflow/workflow-instances.service';
+import {
+  resumeParentSubProcess,
+  reconcileMultiSubProcess,
+} from '../../../services/workflow/workflow-instances.service';
 import { registerJobHandler } from '../registry';
 import { WorkflowJobSkip, WorkflowJobPermanentError } from '../errors';
 import type { WorkflowJobContext } from '../types';
@@ -33,11 +36,15 @@ async function handle({ payload }: WorkflowJobContext): Promise<void> {
   }
 
   // 单实例：找到已结束的子实例并唤醒父任务
-  const [child] = await db.select().from(workflowInstances)
-    .where(and(
-      eq(workflowInstances.parentTaskId, parentTask.id),
-      inArray(workflowInstances.status, ['approved', 'rejected', 'withdrawn', 'cancelled']),
-    ))
+  const [child] = await db
+    .select()
+    .from(workflowInstances)
+    .where(
+      and(
+        eq(workflowInstances.parentTaskId, parentTask.id),
+        inArray(workflowInstances.status, ['approved', 'rejected', 'withdrawn', 'cancelled']),
+      ),
+    )
     .orderBy(workflowInstances.id)
     .limit(1);
   if (!child) throw new WorkflowJobSkip('尚无已结束子实例，等待子流程完成');

@@ -1,6 +1,20 @@
 export const SEMANTIC_STATUSES = [
-  'info', 'success', 'warning', 'error', 'resolved', 'approved', 'rejected', 'revision',
-  'pending', 'execution_error', 'withdrawn', 'agreed', 'declined', 'skipped', 'transferred', 'processed',
+  'info',
+  'success',
+  'warning',
+  'error',
+  'resolved',
+  'approved',
+  'rejected',
+  'revision',
+  'pending',
+  'execution_error',
+  'withdrawn',
+  'agreed',
+  'declined',
+  'skipped',
+  'transferred',
+  'processed',
 ] as const;
 export type SemanticStatus = (typeof SEMANTIC_STATUSES)[number];
 export type SemanticTone = 'info' | 'success' | 'warning' | 'danger' | 'neutral';

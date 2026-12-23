@@ -30,9 +30,7 @@ export class TailRingBuffer {
   }
 
   toArray(): string[] {
-    return this.filled
-      ? [...this.buf.slice(this.idx), ...this.buf.slice(0, this.idx)]
-      : this.buf.slice(0, this.idx);
+    return this.filled ? [...this.buf.slice(this.idx), ...this.buf.slice(0, this.idx)] : this.buf.slice(0, this.idx);
   }
 }
 
@@ -92,7 +90,10 @@ export async function collectTailLines(
       ring.push(line);
       continue;
     }
-    if ((!keyword || line.toLowerCase().includes(keyword)) && (!opts.correlationId || matchesLogCorrelationId(line, opts.correlationId))) {
+    if (
+      (!keyword || line.toLowerCase().includes(keyword)) &&
+      (!opts.correlationId || matchesLogCorrelationId(line, opts.correlationId))
+    ) {
       for (const b of before) ring.push(b);
       before.length = 0;
       ring.push(line);
@@ -132,7 +133,10 @@ export function splitLogLines(text: string): string[] {
 /**
  * 行切分器：分块文本 → 完整行批次；块末尾的半行缓存到下一块，`flush()` 在流结束时吐出残余。
  */
-export function createLineSplitter(onLines: (lines: string[]) => void): { push: (chunk: string) => void; flush: () => void } {
+export function createLineSplitter(onLines: (lines: string[]) => void): {
+  push: (chunk: string) => void;
+  flush: () => void;
+} {
   let carry = '';
   return {
     push(chunk) {
@@ -153,8 +157,14 @@ export function createLineSplitter(onLines: (lines: string[]) => void): { push: 
 /** 可中止的延时（abort 时提前 resolve） */
 function sleep(ms: number, signal: AbortSignal): Promise<void> {
   return new Promise((resolve) => {
-    if (signal.aborted) { resolve(); return; }
-    const onAbort = () => { clearTimeout(timer); resolve(); };
+    if (signal.aborted) {
+      resolve();
+      return;
+    }
+    const onAbort = () => {
+      clearTimeout(timer);
+      resolve();
+    };
     const timer = setTimeout(() => {
       signal.removeEventListener('abort', onAbort);
       resolve();

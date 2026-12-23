@@ -61,10 +61,12 @@ const issueRoute = defineContractRoute(couponContract.issue, {
   },
 });
 
-mountCrud(couponsRouter, couponContract,
-  couponService,
-  {},
-  [recordsRoute, revokeRoute, byCodeRoute, redeemRoute, issueRoute],
-);
+mountCrud(couponsRouter, couponContract, couponService, {}, [
+  recordsRoute,
+  revokeRoute,
+  byCodeRoute,
+  redeemRoute,
+  issueRoute,
+]);
 
 export default couponsRouter;

@@ -7,15 +7,38 @@ describe('cmsContentListColumns', () => {
     expect(keys).not.toContain('body');
     expect(keys).not.toContain('searchVector');
     expect(keys).not.toContain('attachments');
-    for (const key of ['id', 'siteId', 'channelId', 'title', 'summary', 'excerpt', 'coverImage', 'extend', 'mediaData', 'slug', 'staticPath', 'publishedAt', 'createdAt', 'externalLink']) {
+    for (const key of [
+      'id',
+      'siteId',
+      'channelId',
+      'title',
+      'summary',
+      'excerpt',
+      'coverImage',
+      'extend',
+      'mediaData',
+      'slug',
+      'staticPath',
+      'publishedAt',
+      'createdAt',
+      'externalLink',
+    ]) {
       expect(keys).toContain(key);
     }
   });
 
   it('链接投影只含拼「标题 + 链接」所需的列', () => {
-    expect(Object.keys(cmsContentLinkColumns).sort()).toEqual(
-      ['channelId', 'createdAt', 'externalLink', 'id', 'publishedAt', 'siteId', 'slug', 'staticPath', 'title'],
-    );
+    expect(Object.keys(cmsContentLinkColumns).sort()).toEqual([
+      'channelId',
+      'createdAt',
+      'externalLink',
+      'id',
+      'publishedAt',
+      'siteId',
+      'slug',
+      'staticPath',
+      'title',
+    ]);
   });
 });
 

@@ -16,22 +16,33 @@ export const cmsModelKeys = {
   ...resource.keys,
   /** 全部（各站点范围）模型下拉源的公共前缀就是工厂的 lookup 键 */
   allModels: (siteId?: number) => contractKey(cmsModelContract.all, { query: { siteId } }),
-  refs: (id: number | undefined, siteId?: number) => contractKey(cmsModelContract.refs, { params: { id: id ?? 0 }, query: { siteId } }),
+  refs: (id: number | undefined, siteId?: number) =>
+    contractKey(cmsModelContract.refs, { params: { id: id ?? 0 }, query: { siteId } }),
 };
 
 export const useCmsModelList = resource.useList;
 export const useCmsModelDetail = resource.useDetail;
 
 export function usePublishCmsModel() {
-  return useApiMutation(cmsModelContract.publish, { invalidate: (qc, _data, { params }) => invalidateAfterCmsModelChange(qc, params.id) });
+  return useApiMutation(cmsModelContract.publish, {
+    invalidate: (qc, _data, { params }) => invalidateAfterCmsModelChange(qc, params.id),
+  });
 }
 
 export function useCmsModelVersions(id?: number, siteId?: number) {
-  return useApiQuery(cmsModelContract.versions, { params: { id: id ?? 0 }, query: { siteId } }, { enabled: id !== undefined });
+  return useApiQuery(
+    cmsModelContract.versions,
+    { params: { id: id ?? 0 }, query: { siteId } },
+    { enabled: id !== undefined },
+  );
 }
 
 export function useCmsModelPublishImpact(id?: number, siteId?: number) {
-  return useApiQuery(cmsModelContract.publishImpact, { params: { id: id ?? 0 }, query: { siteId } }, { enabled: id !== undefined });
+  return useApiQuery(
+    cmsModelContract.publishImpact,
+    { params: { id: id ?? 0 }, query: { siteId } },
+    { enabled: id !== undefined },
+  );
 }
 
 /** 全部启用模型；siteId 提供时按站群可见性过滤（平台共享 + 该站点专属） */

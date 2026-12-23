@@ -64,7 +64,13 @@ interface SearchParams {
 }
 
 const defaultSearchParams: SearchParams = {
-  keyword: '', metric: undefined, level: undefined, status: undefined, notifyStatus: undefined, handleStatus: undefined, timeRange: null,
+  keyword: '',
+  metric: undefined,
+  level: undefined,
+  status: undefined,
+  notifyStatus: undefined,
+  handleStatus: undefined,
+  timeRange: null,
 };
 
 /** 处理动作的文案随目标状态变化，避免「确定」按钮下用户不知道自己在做什么；
@@ -75,15 +81,21 @@ const HANDLE_ACTION_META: Record<
   { title: string; okText: string; done: string; hint: string }
 > = {
   acknowledged: {
-    title: '认领告警', okText: '认领', done: '已认领',
+    title: '认领告警',
+    okText: '认领',
+    done: '已认领',
     hint: '认领后该告警计入你的处理中列表，其他人能看到已有人跟进。',
   },
   closed: {
-    title: '标记已处理', okText: '标记已处理', done: '已标记为已处理',
+    title: '标记已处理',
+    okText: '标记已处理',
+    done: '已标记为已处理',
     hint: '确认问题已处理完毕；系统仍会按指标独立判断是否恢复。',
   },
   pending: {
-    title: '撤销认领', okText: '撤销认领', done: '已撤销认领',
+    title: '撤销认领',
+    okText: '撤销认领',
+    done: '已撤销认领',
     hint: '撤销后清空处理人与备注，告警重新回到待处理列表。',
   },
 };
@@ -100,18 +112,41 @@ function renderAlertEventDetails(event?: MonitorAlertEvent) {
   const hasHandleDetails = event.handleStatus !== 'pending' || Boolean(event.handleNote?.trim());
 
   return (
-    <Descriptions size="small" data={[
-      ...(event.message?.trim() ? [{ key: '告警描述', value: <Typography.Text style={textStyle}>{event.message}</Typography.Text> }] : []),
-      ...(channels || event.notifyStatus === 'skipped' ? [{ key: '通知渠道', value: channels || '规则未配置任何通知渠道' }] : []),
-      ...(event.notifyError?.trim() ? [{ key: '通知错误', value: <Typography.Text type="danger" style={textStyle}>{event.notifyError}</Typography.Text> }] : []),
-      ...(hasHandleDetails ? [
-        { key: '处理状态', value: HANDLE_CONFIG[event.handleStatus]?.label ?? event.handleStatus },
-        { key: '处理人', value: event.handledByName ?? EMPTY_PLACEHOLDER },
-        { key: '处理时间', value: event.handledAt ?? EMPTY_PLACEHOLDER },
-        ...(event.acknowledgedAt ? [{ key: '认领时间', value: event.acknowledgedAt }] : []),
-        { key: '处理备注', value: <Typography.Text style={textStyle}>{event.handleNote ?? '暂无备注'}</Typography.Text> },
-      ] : []),
-    ]} />
+    <Descriptions
+      size="small"
+      data={[
+        ...(event.message?.trim()
+          ? [{ key: '告警描述', value: <Typography.Text style={textStyle}>{event.message}</Typography.Text> }]
+          : []),
+        ...(channels || event.notifyStatus === 'skipped'
+          ? [{ key: '通知渠道', value: channels || '规则未配置任何通知渠道' }]
+          : []),
+        ...(event.notifyError?.trim()
+          ? [
+              {
+                key: '通知错误',
+                value: (
+                  <Typography.Text type="danger" style={textStyle}>
+                    {event.notifyError}
+                  </Typography.Text>
+                ),
+              },
+            ]
+          : []),
+        ...(hasHandleDetails
+          ? [
+              { key: '处理状态', value: HANDLE_CONFIG[event.handleStatus]?.label ?? event.handleStatus },
+              { key: '处理人', value: event.handledByName ?? EMPTY_PLACEHOLDER },
+              { key: '处理时间', value: event.handledAt ?? EMPTY_PLACEHOLDER },
+              ...(event.acknowledgedAt ? [{ key: '认领时间', value: event.acknowledgedAt }] : []),
+              {
+                key: '处理备注',
+                value: <Typography.Text style={textStyle}>{event.handleNote ?? '暂无备注'}</Typography.Text>,
+              },
+            ]
+          : []),
+      ]}
+    />
   );
 }
 
@@ -119,12 +154,18 @@ function renderAlertEventDetails(event?: MonitorAlertEvent) {
  * 告警事件面板：表格 + 全套筛选（保留查询条件） + 批量处理 + 导出 + 处理弹窗。
  * `ruleId` 锁定单规则时由调用方传入（规则页抽屉）；路由页不传，改从 URL 取。
  */
-export function AlertEventsPanel({ ruleId, onClearRuleId, initialFilters }: Readonly<{
+export function AlertEventsPanel({
+  ruleId,
+  onClearRuleId,
+  initialFilters,
+}: Readonly<{
   ruleId?: number;
   /** 锁定规则可清除时提供：规则标签显示关闭按钮 */
   onClearRuleId?: () => void;
   /** 挂载时的筛选初值（路由页透传 URL 参数） */
-  initialFilters?: Partial<Pick<SearchParams, 'keyword' | 'level' | 'status' | 'notifyStatus' | 'handleStatus' | 'timeRange'>>;
+  initialFilters?: Partial<
+    Pick<SearchParams, 'keyword' | 'level' | 'status' | 'notifyStatus' | 'handleStatus' | 'timeRange'>
+  >;
 }>) {
   const { hasPermission } = usePermission();
   const navigate = useNavigate();
@@ -133,26 +174,18 @@ export function AlertEventsPanel({ ruleId, onClearRuleId, initialFilters }: Read
 
   const canHandle = hasPermission('alert:event:handle');
   const { selectedRowKeys, clear: clearSelection, rowSelection } = useRowSelection();
-  const [handleTarget, setHandleTarget] = useState<
-    { ids: number[]; handleStatus: MonitorAlertHandleStatus } | null
-  >(null);
+  const [handleTarget, setHandleTarget] = useState<{ ids: number[]; handleStatus: MonitorAlertHandleStatus } | null>(
+    null,
+  );
   const [handleFormApi, setHandleFormApi] = useState<FormApi | null>(null);
 
   // 调用方携带的筛选作为初始条件，保证跳转/打开时表单控件与列表结果一致
-  const searchDefaults: () => (SearchParams) = () => ({
+  const searchDefaults: () => SearchParams = () => ({
     ...defaultSearchParams,
     ...initialFilters,
   });
   const { sort, sortColumn, changeSort } = useServerTableSort(monitorAlertEventSortFields);
-  const {
-    bind,
-    bindKeyword,
-    handleSearch,
-    handleReset,
-    resetPage,
-    tableProps,
-    filterQuery,
-  } = useListPage({
+  const { bind, bindKeyword, handleSearch, handleReset, resetPage, tableProps, filterQuery } = useListPage({
     defaults: searchDefaults,
     listKey: monitorAlertKeys.eventLists,
     onSearch: clearSelection,
@@ -171,7 +204,6 @@ export function AlertEventsPanel({ ruleId, onClearRuleId, initialFilters }: Read
     table: { rowSelection: canHandle ? rowSelection : undefined },
     extraQuery: sort,
   });
-
 
   const handleMutation = useHandleMonitorAlertEvent();
   const batchHandleMutation = useBatchHandleMonitorAlertEvents();
@@ -197,20 +229,51 @@ export function AlertEventsPanel({ ruleId, onClearRuleId, initialFilters }: Read
   }
 
   const columns: ColumnProps<MonitorAlertEvent>[] = [
-    { title: '规则', dataIndex: 'ruleName', width: 180, ellipsis: true, render: (value: string) => value || EMPTY_PLACEHOLDER },
+    {
+      title: '规则',
+      dataIndex: 'ruleName',
+      width: 180,
+      ellipsis: true,
+      render: (value: string) => value || EMPTY_PLACEHOLDER,
+    },
     { ...dateTimeColumn('触发时间', 'triggeredAt'), ...sortColumn('triggeredAt') },
-    { title: '触发条件', dataIndex: 'metric', width: 210, render: (_: unknown, r: MonitorAlertEvent) => <MonitorMetricCondition metric={r.metric} operator={r.operator} threshold={r.threshold} /> },
-    { title: '实际值', dataIndex: 'value', width: 130, render: (v: number, r: MonitorAlertEvent) => <b>{formatMonitorMetricValue(r.metric, v)}</b> },
-    { title: '级别', dataIndex: 'level', width: 80, ...sortColumn('level'), render: (v: string) => <MonitorAlertLevelTag level={v} /> },
+    {
+      title: '触发条件',
+      dataIndex: 'metric',
+      width: 210,
+      render: (_: unknown, r: MonitorAlertEvent) => (
+        <MonitorMetricCondition metric={r.metric} operator={r.operator} threshold={r.threshold} />
+      ),
+    },
+    {
+      title: '实际值',
+      dataIndex: 'value',
+      width: 130,
+      render: (v: number, r: MonitorAlertEvent) => <b>{formatMonitorMetricValue(r.metric, v)}</b>,
+    },
+    {
+      title: '级别',
+      dataIndex: 'level',
+      width: 80,
+      ...sortColumn('level'),
+      render: (v: string) => <MonitorAlertLevelTag level={v} />,
+    },
     { title: '描述', dataIndex: 'message', minWidth: 280, render: renderEllipsis },
     {
-      title: '通知状态', dataIndex: 'notifyStatus', width: 120,
+      title: '通知状态',
+      dataIndex: 'notifyStatus',
+      width: 120,
       render: (_: unknown, r: MonitorAlertEvent) => {
         const config = NOTIFY_CONFIG[r.notifyStatus];
         const channels = formatNotifyChannels(r);
-        const tip = r.notifyError
-          ?? (r.notifyStatus === 'skipped' ? '规则未配置任何通知渠道' : channels ? `已尝试渠道：${channels}` : undefined);
-        const tag = <Tag color={config?.color ?? 'grey'} size="small">{config?.label ?? r.notifyStatus}</Tag>;
+        const tip =
+          r.notifyError ??
+          (r.notifyStatus === 'skipped' ? '规则未配置任何通知渠道' : channels ? `已尝试渠道：${channels}` : undefined);
+        const tag = (
+          <Tag color={config?.color ?? 'grey'} size="small">
+            {config?.label ?? r.notifyStatus}
+          </Tag>
+        );
         return tip ? <Tooltip content={tip}>{tag}</Tooltip> : tag;
       },
     },
@@ -218,15 +281,25 @@ export function AlertEventsPanel({ ruleId, onClearRuleId, initialFilters }: Read
     { title: '处理人', dataIndex: 'handledByName', width: 110, render: renderEllipsis },
     dateTimeColumn('恢复时间', 'resolvedAt'),
     {
-      title: '处理状态', dataIndex: 'handleStatus', width: 110, fixed: 'right',
+      title: '处理状态',
+      dataIndex: 'handleStatus',
+      width: 110,
+      fixed: 'right',
       render: (_: unknown, r: MonitorAlertEvent) => {
         const config = HANDLE_CONFIG[r.handleStatus];
-        const tag = <Tag color={config?.color ?? 'grey'} size="small">{config?.label ?? r.handleStatus}</Tag>;
+        const tag = (
+          <Tag color={config?.color ?? 'grey'} size="small">
+            {config?.label ?? r.handleStatus}
+          </Tag>
+        );
         return r.handleNote ? <Tooltip content={r.handleNote}>{tag}</Tooltip> : tag;
       },
     },
     {
-      title: '状态', dataIndex: 'status', width: 90, fixed: 'right',
+      title: '状态',
+      dataIndex: 'status',
+      width: 90,
+      fixed: 'right',
       render: (s: string) => <MonitorAlertStateTag state={s} okText="已恢复" />,
     },
     createOperationColumn<MonitorAlertEvent>({
@@ -240,7 +313,9 @@ export function AlertEventsPanel({ ruleId, onClearRuleId, initialFilters }: Read
           onClick: () => {
             // 按触发日期定位当天应用日志文件（app.日期.1.log）
             const date = record.triggeredAt?.slice(0, 10);
-            void navigate({ href: `/system/log-files?file=app.${date}.1.log&level=${LOG_METRIC_LEVEL[record.metric]}` });
+            void navigate({
+              href: `/system/log-files?file=app.${date}.1.log&level=${LOG_METRIC_LEVEL[record.metric]}`,
+            });
           },
         },
         {
@@ -265,67 +340,67 @@ export function AlertEventsPanel({ ruleId, onClearRuleId, initialFilters }: Read
     }),
   ];
 
-  const renderBatchActions = () => canHandle && selectedRowKeys.length > 0 ? (
-    <>
-      <Button theme="light" onClick={() => openHandleModal(selectedRowKeys, 'acknowledged')}>
-        批量认领 ({selectedRowKeys.length})
-      </Button>
-      <Button theme="light" onClick={() => openHandleModal(selectedRowKeys, 'closed')}>
-        批量标记已处理 ({selectedRowKeys.length})
-      </Button>
-    </>
-  ) : null;
+  const renderBatchActions = () =>
+    canHandle && selectedRowKeys.length > 0 ? (
+      <>
+        <Button theme="light" onClick={() => openHandleModal(selectedRowKeys, 'acknowledged')}>
+          批量认领 ({selectedRowKeys.length})
+        </Button>
+        <Button theme="light" onClick={() => openHandleModal(selectedRowKeys, 'closed')}>
+          批量标记已处理 ({selectedRowKeys.length})
+        </Button>
+      </>
+    ) : null;
 
   const actionMeta = handleTarget ? HANDLE_ACTION_META[handleTarget.handleStatus] : null;
 
   return (
     <div className="page-container">
       <ListSearchToolbar
-        keyword={lockedRule ? undefined : <>{ruleId ? (
-          <Tag color="blue" closable={onClearRuleId !== undefined} onClose={onClearRuleId}>
-            仅看规则 #{ruleId}
-          </Tag>
-        ) : null}<KeywordInput
-          placeholder="搜索规则名称或描述..."
-          {...bindKeyword('keyword')}
-        /></>}
-        filters={<>
-          {lockedRule ? null : <>
-            <MonitorMetricFilterSelect
-              {...bind('metric')}
+        keyword={
+          lockedRule ? undefined : (
+            <>
+              {ruleId ? (
+                <Tag color="blue" closable={onClearRuleId !== undefined} onClose={onClearRuleId}>
+                  仅看规则 #{ruleId}
+                </Tag>
+              ) : null}
+              <KeywordInput placeholder="搜索规则名称或描述..." {...bindKeyword('keyword')} />
+            </>
+          )
+        }
+        filters={
+          <>
+            {lockedRule ? null : (
+              <>
+                <MonitorMetricFilterSelect {...bind('metric')} />
+                <FilterSelect placeholder="全部级别" items={MONITOR_ALERT_LEVEL_OPTIONS} {...bind('level')} />
+              </>
+            )}
+            <StatusSelect items={MONITOR_ALERT_EVENT_STATUS_OPTIONS} {...bind('status')} />
+            <FilterSelect
+              placeholder="全部处理状态"
+              items={MONITOR_ALERT_HANDLE_STATUS_OPTIONS}
+              {...bind('handleStatus')}
+              width={140}
             />
             <FilterSelect
-              placeholder="全部级别"
-              items={MONITOR_ALERT_LEVEL_OPTIONS}
-              {...bind('level')}
+              placeholder="全部通知状态"
+              items={MONITOR_ALERT_NOTIFY_STATUS_OPTIONS}
+              {...bind('notifyStatus')}
+              width={140}
             />
-          </>}
-          <StatusSelect
-            items={MONITOR_ALERT_EVENT_STATUS_OPTIONS}
-            {...bind('status')}
-          />
-          <FilterSelect
-            placeholder="全部处理状态"
-            items={MONITOR_ALERT_HANDLE_STATUS_OPTIONS}
-            {...bind('handleStatus')}
-            width={140}
-          />
-          <FilterSelect
-            placeholder="全部通知状态"
-            items={MONITOR_ALERT_NOTIFY_STATUS_OPTIONS}
-            {...bind('notifyStatus')}
-            width={140}
-          />
-          <DateRangeFilter
-            {...bind('timeRange')}
-          />
-        </>}
+            <DateRangeFilter {...bind('timeRange')} />
+          </>
+        }
         onSearch={handleSearch}
         onReset={handleReset}
-        actions={<>
-          {renderBatchActions()}
-          <ExportButton entity="alert.monitor-alert-events" query={filterQuery} permission="alert:event:export" />
-        </>}
+        actions={
+          <>
+            {renderBatchActions()}
+            <ExportButton entity="alert.monitor-alert-events" query={filterQuery} permission="alert:event:export" />
+          </>
+        }
         filterTitle="告警事件筛选"
       />
 
@@ -335,10 +410,17 @@ export function AlertEventsPanel({ ruleId, onClearRuleId, initialFilters }: Read
         onChange={(change) => changeSort(change, resetPage)}
         {...tableProps}
         hideExpandedColumn
-        rowExpandable={(event) => Boolean(event && (
-          event.message?.trim() || event.notifyError?.trim() || event.notifyChannels.length ||
-          event.notifyStatus === 'skipped' || event.handleStatus !== 'pending' || event.handleNote?.trim()
-        ))}
+        rowExpandable={(event) =>
+          Boolean(
+            event &&
+            (event.message?.trim() ||
+              event.notifyError?.trim() ||
+              event.notifyChannels.length ||
+              event.notifyStatus === 'skipped' ||
+              event.handleStatus !== 'pending' ||
+              event.handleNote?.trim()),
+          )
+        }
         expandedRowRender={renderAlertEventDetails}
       />
 

@@ -17,7 +17,11 @@ function chain(rows: unknown[]): any {
 }
 
 describe('webhook delivery job health', () => {
-  beforeEach(() => { vi.clearAllMocks(); vi.useFakeTimers(); vi.setSystemTime(now); });
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.useFakeTimers();
+    vi.setSystemTime(now);
+  });
   afterEach(() => vi.useRealTimers());
 
   it('detects both overdue retries and unrecovered pending attempts while leaving recovery grace', () => {
@@ -32,9 +36,26 @@ describe('webhook delivery job health', () => {
   });
 
   it('excludes future retry slots from backlog and measures outcomes by finishedAt', async () => {
-    select.mockReturnValue(chain([{ pending: 8, running: 3, stuck: 2, dead: 5, failed24h: 4, succeeded24h: 26, failed1h: 1, oldestPendingAgeSec: 800 }]));
+    select.mockReturnValue(
+      chain([
+        {
+          pending: 8,
+          running: 3,
+          stuck: 2,
+          dead: 5,
+          failed24h: 4,
+          succeeded24h: 26,
+          failed1h: 1,
+          oldestPendingAgeSec: 800,
+        },
+      ]),
+    );
     const result = await getWebhookDeliveryHealth();
-    expect(result).toMatchObject({ counts: { pending: 8, running: 3, stuck: 2, dead: 5, failed24h: 4, succeeded24h: 26 }, failed1h: 1, oldestPendingAgeSec: 800 });
+    expect(result).toMatchObject({
+      counts: { pending: 8, running: 3, stuck: 2, dead: 5, failed24h: 4, succeeded24h: 26 },
+      failed1h: 1,
+      oldestPendingAgeSec: 800,
+    });
     const fields = select.mock.calls[0][0];
     expect(dialect.sqlToQuery(fields.pending).sql).toContain('"next_retry_at" <=');
     expect(dialect.sqlToQuery(fields.running).sql).toContain('"started_at" >');
@@ -47,6 +68,11 @@ describe('webhook delivery job health', () => {
 
   it('returns an empty health summary when no records exist', async () => {
     select.mockReturnValue(chain([]));
-    expect(await getWebhookDeliveryHealth()).toEqual({ counts: { pending: 0, running: 0, stuck: 0, dead: 0, failed24h: 0, succeeded24h: 0 }, oldestPendingAgeSec: null, failed1h: 0, issues: [] });
+    expect(await getWebhookDeliveryHealth()).toEqual({
+      counts: { pending: 0, running: 0, stuck: 0, dead: 0, failed24h: 0, succeeded24h: 0 },
+      oldestPendingAgeSec: null,
+      failed1h: 0,
+      issues: [],
+    });
   });
 });

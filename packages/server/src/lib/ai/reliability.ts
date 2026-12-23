@@ -98,7 +98,10 @@ function releaseSlot(configId: number) {
  * 获取指定服务商配置的并发槽位。返回释放函数；maxConcurrent 为 null/0 表示不限（直接放行）。
  * 排队超过 15s 抛错，防止请求无限堆积。
  */
-export async function acquireProviderSlot(configId: number | undefined, maxConcurrent: number | null | undefined): Promise<() => void> {
+export async function acquireProviderSlot(
+  configId: number | undefined,
+  maxConcurrent: number | null | undefined,
+): Promise<() => void> {
   if (!configId || !maxConcurrent || maxConcurrent <= 0) return () => {};
   let sem = semaphores.get(configId);
   if (!sem) {

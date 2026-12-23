@@ -29,7 +29,7 @@ function compareValues(a: unknown, b: unknown, kind: CellKind): number {
     const sa = String(a);
     const sb = String(b);
     // ISO / YYYY-MM-DD HH:mm:ss 格式字典序即时间序
-    return sa < sb ? -1 : (sa > sb ? 1 : 0);
+    return sa < sb ? -1 : sa > sb ? 1 : 0;
   }
   const sa = typeof a === 'object' ? JSON.stringify(a) : String(a);
   const sb = typeof b === 'object' ? JSON.stringify(b) : String(b);
@@ -41,11 +41,7 @@ function compareValues(a: unknown, b: unknown, kind: CellKind): number {
  * 1. NULL 恒排尾（与方向无关）；2. 类型感知比较；3. 稳定排序（相等保留原顺序）。
  * 返回排序后的新数组（输入不变）；无需排序时返回原引用。
  */
-export function sortRowsLocally(
-  rows: Row[],
-  column: DataGridColumn | undefined,
-  dir: SortDir | undefined,
-): Row[] {
+export function sortRowsLocally(rows: Row[], column: DataGridColumn | undefined, dir: SortDir | undefined): Row[] {
   if (!column || !dir || rows.length <= 1) return rows;
   const kind = columnKind(column.dataType);
   const name = column.name;

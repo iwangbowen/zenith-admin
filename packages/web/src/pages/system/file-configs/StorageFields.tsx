@@ -1,10 +1,18 @@
 /* oxlint-disable react/only-export-components -- 表单字段组件与策略助手/常量同文件（无缓存副作用），与 table-columns 同例 */
 import { Button, Form, Select, Space, Typography, useFormState } from '@douyinfe/semi-ui';
 import {
-  parseUploadCorsTarget, sameUploadCorsTarget,
-  FILE_ACCESS_STRATEGY_LABELS, FILE_ACCESS_STRATEGY_OPTIONS, FILE_BUCKET_ACCESS_SUPPORT,
-  FILE_DIRECT_UPLOAD_SUPPORT, FILE_OBJECT_ACL_SUPPORT, FILE_UPLOAD_MODE_OPTIONS,
-  type FileAccessStrategy, type FileBucketAcl, type FileObjectAcl, type FileStorageProvider,
+  parseUploadCorsTarget,
+  sameUploadCorsTarget,
+  FILE_ACCESS_STRATEGY_LABELS,
+  FILE_ACCESS_STRATEGY_OPTIONS,
+  FILE_BUCKET_ACCESS_SUPPORT,
+  FILE_DIRECT_UPLOAD_SUPPORT,
+  FILE_OBJECT_ACL_SUPPORT,
+  FILE_UPLOAD_MODE_OPTIONS,
+  type FileAccessStrategy,
+  type FileBucketAcl,
+  type FileObjectAcl,
+  type FileStorageProvider,
 } from '@zenith/shared/platform';
 import type { useProbeUploadCors } from '@/hooks/queries/file-storage-configs';
 import type { FileStorageConfigFormValues } from './storage-config-payload';
@@ -16,7 +24,10 @@ export function uploadCorsProbeInput(values: object, provider: FileStorageProvid
   return storage.success ? { storage: storage.data, origin: window.location.origin } : null;
 }
 
-export function UploadModeField({ provider, corsProbe }: Readonly<{
+export function UploadModeField({
+  provider,
+  corsProbe,
+}: Readonly<{
   provider: FileStorageProvider;
   corsProbe: ReturnType<typeof useProbeUploadCors>;
 }>) {
@@ -36,22 +47,32 @@ export function UploadModeField({ provider, corsProbe }: Readonly<{
       label="上传方式"
       style={{ width: '100%' }}
       disabled={!supportsDirect}
-      onChange={(value) => { if (supportsDirect && value === 'browser-direct') runProbe(); }}
-      extraText={showCors ? (
-        <>
-          <Space spacing={8} wrap>
-            <Button size="small" loading={corsProbe.isPending} disabled={!input} onClick={runProbe}>检测直传 CORS</Button>
-            {result && <Text type={result.status === 'allowed' ? 'success' : 'warning'}>{result.message}</Text>}
-            {matches && corsProbe.isError && <Text type="warning">CORS 探测失败，请重试。</Text>}
-          </Space>
-          {result?.status !== 'allowed' && (
-            <div>在「管理权限」中为当前网页配置 CORS，或切换为服务端中转。</div>
-          )}
-        </>
-      ) : supportsDirect ? '浏览器直传使用预签名地址将分片上传到云存储，由服务端完成校验。' : '当前存储类型仅支持服务端中转。'}
+      onChange={(value) => {
+        if (supportsDirect && value === 'browser-direct') runProbe();
+      }}
+      extraText={
+        showCors ? (
+          <>
+            <Space spacing={8} wrap>
+              <Button size="small" loading={corsProbe.isPending} disabled={!input} onClick={runProbe}>
+                检测直传 CORS
+              </Button>
+              {result && <Text type={result.status === 'allowed' ? 'success' : 'warning'}>{result.message}</Text>}
+              {matches && corsProbe.isError && <Text type="warning">CORS 探测失败，请重试。</Text>}
+            </Space>
+            {result?.status !== 'allowed' && <div>在「管理权限」中为当前网页配置 CORS，或切换为服务端中转。</div>}
+          </>
+        ) : supportsDirect ? (
+          '浏览器直传使用预签名地址将分片上传到云存储，由服务端完成校验。'
+        ) : (
+          '当前存储类型仅支持服务端中转。'
+        )
+      }
     >
       {FILE_UPLOAD_MODE_OPTIONS.map((opt) => (
-        <Select.Option key={opt.value} value={opt.value}>{opt.label}</Select.Option>
+        <Select.Option key={opt.value} value={opt.value}>
+          {opt.label}
+        </Select.Option>
       ))}
     </Form.Select>
   );
@@ -69,14 +90,12 @@ export const ACCESS_STRATEGY_HINTS: Record<FileAccessStrategy, string> = {
 };
 
 export function accessStrategiesFor(provider: FileStorageProvider): FileAccessStrategy[] {
-  return FILE_ACCESS_STRATEGY_OPTIONS
-    .map((option) => option.value)
-    .filter((strategy) => {
-      if (strategy === 'proxy' || strategy === 'public-domain') return true;
-      if (strategy === 'presigned') return provider !== 'local' && provider !== 'sftp';
-      if (strategy === 'public-object') return Boolean(FILE_OBJECT_ACL_SUPPORT[provider]);
-      return Boolean(FILE_BUCKET_ACCESS_SUPPORT[provider]?.probe);
-    });
+  return FILE_ACCESS_STRATEGY_OPTIONS.map((option) => option.value).filter((strategy) => {
+    if (strategy === 'proxy' || strategy === 'public-domain') return true;
+    if (strategy === 'presigned') return provider !== 'local' && provider !== 'sftp';
+    if (strategy === 'public-object') return Boolean(FILE_OBJECT_ACL_SUPPORT[provider]);
+    return Boolean(FILE_BUCKET_ACCESS_SUPPORT[provider]?.probe);
+  });
 }
 
 export function publicDownloadStrategyFor(acl: FileObjectAcl): 'public-bucket' | 'public-object' | undefined {
@@ -89,9 +108,10 @@ export function DownloadStrategyField({ provider }: Readonly<{ provider: FileSto
   const acl = values.objectAcl ?? 'default';
   const strategy = values.accessStrategy ?? 'proxy';
   const publicStrategy = publicDownloadStrategyFor(acl);
-  const hint = strategy === 'public-object' && publicStrategy === 'public-bucket'
-    ? `当前读写权限为「继承 Bucket」。请改选「${FILE_ACCESS_STRATEGY_LABELS['public-bucket']}」。`
-    : ACCESS_STRATEGY_HINTS[strategy];
+  const hint =
+    strategy === 'public-object' && publicStrategy === 'public-bucket'
+      ? `当前读写权限为「继承 Bucket」。请改选「${FILE_ACCESS_STRATEGY_LABELS['public-bucket']}」。`
+      : ACCESS_STRATEGY_HINTS[strategy];
 
   return (
     <Form.Select field="accessStrategy" label="下载方式" style={{ width: '100%' }} extraText={hint}>

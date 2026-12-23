@@ -7,7 +7,7 @@ import { formatDateTime, startOfToday } from '../../lib/datetime';
 import { tenantCondition } from '../../lib/tenant';
 import { buildWhere } from '../../lib/where-helpers';
 import { effectiveQuotaBytes, getDriveSettings } from './drive-settings.service';
-import { localDate } from "../../lib/datetime-sql";
+import { localDate } from '../../lib/datetime-sql';
 
 function categoryExpr() {
   return sql<string>`case
@@ -31,33 +31,87 @@ export async function getDriveAdminStats(): Promise<DriveAdminStats> {
   const weekAgo = new Date(todayStart.getTime() - 6 * 86_400_000);
 
   return readSnapshot(async (tx) => {
-    const [spaceRows, nodeAgg, recycleAgg, versionAgg, shareCount, todayUploads, todayDownloads, topSpaces, typeRows, trendRows] = await Promise.all([
-      tx.select({ type: driveSpaces.type, count: sql<number>`count(*)::int` }).from(driveSpaces).where(spaceTenant).groupBy(driveSpaces.type),
-      tx.select({
-        files: sql<number>`count(*) filter (where ${driveNodes.type} = 'file')::int`,
-        folders: sql<number>`count(*) filter (where ${driveNodes.type} = 'folder')::int`,
-        bytes: sql<number>`coalesce(sum(${driveNodes.size}) filter (where ${driveNodes.type} = 'file'), 0)::bigint`,
-      }).from(driveNodes).where(buildWhere(isNull(driveNodes.deletedAt), nodeTenant)),
-      tx.select({ bytes: sql<number>`coalesce(sum(${driveNodes.size}), 0)::bigint` }).from(driveNodes)
+    const [
+      spaceRows,
+      nodeAgg,
+      recycleAgg,
+      versionAgg,
+      shareCount,
+      todayUploads,
+      todayDownloads,
+      topSpaces,
+      typeRows,
+      trendRows,
+    ] = await Promise.all([
+      tx
+        .select({ type: driveSpaces.type, count: sql<number>`count(*)::int` })
+        .from(driveSpaces)
+        .where(spaceTenant)
+        .groupBy(driveSpaces.type),
+      tx
+        .select({
+          files: sql<number>`count(*) filter (where ${driveNodes.type} = 'file')::int`,
+          folders: sql<number>`count(*) filter (where ${driveNodes.type} = 'folder')::int`,
+          bytes: sql<number>`coalesce(sum(${driveNodes.size}) filter (where ${driveNodes.type} = 'file'), 0)::bigint`,
+        })
+        .from(driveNodes)
+        .where(buildWhere(isNull(driveNodes.deletedAt), nodeTenant)),
+      tx
+        .select({ bytes: sql<number>`coalesce(sum(${driveNodes.size}), 0)::bigint` })
+        .from(driveNodes)
         .where(buildWhere(isNotNull(driveNodes.deletedAt), eq(driveNodes.type, 'file'), nodeTenant)),
-      tx.select({ bytes: sql<number>`coalesce(sum(${driveFileVersions.size}), 0)::bigint` }).from(driveFileVersions)
+      tx
+        .select({ bytes: sql<number>`coalesce(sum(${driveFileVersions.size}), 0)::bigint` })
+        .from(driveFileVersions)
         .innerJoin(driveNodes, eq(driveNodes.id, driveFileVersions.nodeId))
         .where(buildWhere(ne(driveFileVersions.version, driveNodes.currentVersion), nodeTenant)),
-      tx.$count(driveShareLinks, buildWhere(
-        isNull(driveShareLinks.revokedAt), eq(driveShareLinks.enabled, true),
-        sql`(${driveShareLinks.expireAt} is null or ${driveShareLinks.expireAt} > now())`,
-        tenantCondition(driveShareLinks, user),
-      )),
-      tx.$count(driveActivities, buildWhere(eq(driveActivities.action, 'upload'), gte(driveActivities.createdAt, todayStart), tenantCondition(driveActivities, user))),
-      tx.$count(driveActivities, buildWhere(eq(driveActivities.action, 'download'), gte(driveActivities.createdAt, todayStart), tenantCondition(driveActivities, user))),
-      tx.select().from(driveSpaces).where(spaceTenant).orderBy(sql`${driveSpaces.usedBytes} desc`).limit(10),
-      tx.select({ category: categoryExpr(), count: sql<number>`count(*)::int`, bytes: sql<number>`coalesce(sum(${driveNodes.size}), 0)::bigint` })
-        .from(driveNodes).where(buildWhere(eq(driveNodes.type, 'file'), isNull(driveNodes.deletedAt), nodeTenant)).groupBy(categoryExpr()),
-      tx.select({
-        day: localDate(driveActivities.createdAt),
-        uploads: sql<number>`count(*) filter (where ${driveActivities.action} = 'upload')::int`,
-        downloads: sql<number>`count(*) filter (where ${driveActivities.action} = 'download')::int`,
-      }).from(driveActivities)
+      tx.$count(
+        driveShareLinks,
+        buildWhere(
+          isNull(driveShareLinks.revokedAt),
+          eq(driveShareLinks.enabled, true),
+          sql`(${driveShareLinks.expireAt} is null or ${driveShareLinks.expireAt} > now())`,
+          tenantCondition(driveShareLinks, user),
+        ),
+      ),
+      tx.$count(
+        driveActivities,
+        buildWhere(
+          eq(driveActivities.action, 'upload'),
+          gte(driveActivities.createdAt, todayStart),
+          tenantCondition(driveActivities, user),
+        ),
+      ),
+      tx.$count(
+        driveActivities,
+        buildWhere(
+          eq(driveActivities.action, 'download'),
+          gte(driveActivities.createdAt, todayStart),
+          tenantCondition(driveActivities, user),
+        ),
+      ),
+      tx
+        .select()
+        .from(driveSpaces)
+        .where(spaceTenant)
+        .orderBy(sql`${driveSpaces.usedBytes} desc`)
+        .limit(10),
+      tx
+        .select({
+          category: categoryExpr(),
+          count: sql<number>`count(*)::int`,
+          bytes: sql<number>`coalesce(sum(${driveNodes.size}), 0)::bigint`,
+        })
+        .from(driveNodes)
+        .where(buildWhere(eq(driveNodes.type, 'file'), isNull(driveNodes.deletedAt), nodeTenant))
+        .groupBy(categoryExpr()),
+      tx
+        .select({
+          day: localDate(driveActivities.createdAt),
+          uploads: sql<number>`count(*) filter (where ${driveActivities.action} = 'upload')::int`,
+          downloads: sql<number>`count(*) filter (where ${driveActivities.action} = 'download')::int`,
+        })
+        .from(driveActivities)
         .where(buildWhere(gte(driveActivities.createdAt, weekAgo), tenantCondition(driveActivities, user)))
         .groupBy(localDate(driveActivities.createdAt)),
     ]);
@@ -81,10 +135,15 @@ export async function getDriveAdminStats(): Promise<DriveAdminStats> {
       activeShareLinks: shareCount,
       todayUploads,
       todayDownloads,
-      topSpaces: topSpaces.map((s) => ({ id: s.id, name: s.name, type: s.type, usedBytes: s.usedBytes, quotaBytes: effectiveQuotaBytes(settings, s) })),
+      topSpaces: topSpaces.map((s) => ({
+        id: s.id,
+        name: s.name,
+        type: s.type,
+        usedBytes: s.usedBytes,
+        quotaBytes: effectiveQuotaBytes(settings, s),
+      })),
       typeDistribution: typeRows.map((r) => ({ category: r.category, count: r.count, bytes: Number(r.bytes) })),
       dailyTrend,
     };
   });
 }
-

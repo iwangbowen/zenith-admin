@@ -86,7 +86,12 @@ export async function replayCrashSentinelsOnStartup(): Promise<void> {
         userId: null,
         tenantId: null,
         occurredAt: record.crashedAt ? new Date(record.crashedAt) : undefined,
-        extra: { sentinel: name, crashedPid: record.pid ?? null, uptimeSec: record.uptimeSec ?? null, nodeVersion: record.nodeVersion ?? null },
+        extra: {
+          sentinel: name,
+          crashedPid: record.pid ?? null,
+          uptimeSec: record.uptimeSec ?? null,
+          nodeVersion: record.nodeVersion ?? null,
+        },
       });
       logger.error('[crash-report] 检测到上一次进程异常崩溃', { sentinel: name, ...record });
 
@@ -114,7 +119,9 @@ export async function replayCrashSentinelsOnStartup(): Promise<void> {
     }
 
     if (notifyFrom > 0) {
-      logger.warn(`[crash-report] 崩溃哨兵共 ${names.length} 条，仅最新 ${MAX_NOTIFY_PER_STARTUP} 条发送通知，其余已归档`);
+      logger.warn(
+        `[crash-report] 崩溃哨兵共 ${names.length} 条，仅最新 ${MAX_NOTIFY_PER_STARTUP} 条发送通知，其余已归档`,
+      );
     }
   } catch (err) {
     logger.error('[crash-report] 崩溃哨兵补投异常（不影响启动）', err);

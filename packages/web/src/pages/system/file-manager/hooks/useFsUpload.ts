@@ -39,9 +39,9 @@ export function useFsUpload(currentPath: string) {
   /** 用户显式取消：带原因中止，不再计入失败 */
   const cancelUpload = useCallback((id: string) => {
     controllersRef.current.get(id)?.abort(CHUNKED_UPLOAD_CANCELLED);
-    setUploading((prev) => prev.map((item) => (item.id === id && item.status === 'uploading'
-      ? { ...item, status: 'cancelled' }
-      : item)));
+    setUploading((prev) =>
+      prev.map((item) => (item.id === id && item.status === 'uploading' ? { ...item, status: 'cancelled' } : item)),
+    );
   }, []);
 
   const clearFinished = useCallback(() => {
@@ -49,38 +49,57 @@ export function useFsUpload(currentPath: string) {
   }, []);
 
   /** 上传一组文件到指定目录（工具栏选择 / 右键菜单 / 拖拽共用） */
-  const uploadFiles = useCallback((files: File[], dir: string) => {
-    if (!files.length || !dir) return;
-    const items: FsUploadItem[] = files.map((f) => ({ id: crypto.randomUUID(), name: f.name, progress: 0, status: 'uploading' }));
-    setUploading(items);
-    const settle = (results: PromiseSettledResult<boolean>[]) => {
-      const success = results.filter((r) => r.status === 'fulfilled' && r.value).length;
-      if (success === files.length) Toast.success(`已上传 ${success} 个文件`);
-      else Toast.warning(`已上传 ${success}/${files.length} 个文件，${files.length - success} 个失败`);
-    };
-    void Promise.allSettled(
-      files.map((f, i) => {
-        const controller = new AbortController();
-        controllersRef.current.set(items[i].id, controller);
-        const formData = new FormData();
-        formData.append('path', dir);
-        formData.append('file', f);
-        return uploadTerminalFileMutation.mutateAsync({
-          formData,
-          signal: controller.signal,
-          onProgress: (pct) => patch(items[i].id, { progress: pct }),
-        }).then(
-          () => { patch(items[i].id, { progress: 100, status: 'success' }); return true; },
-          (error: unknown) => {
-            patch(items[i].id, controller.signal.aborted
-              ? { status: 'cancelled' }
-              : { status: 'error', error: error instanceof Error ? error.message : '上传失败' });
-            return false;
-          },
-        ).finally(() => { controllersRef.current.delete(items[i].id); });
-      }),
-    ).then(settle);
-  }, [patch, uploadTerminalFileMutation]);
+  const uploadFiles = useCallback(
+    (files: File[], dir: string) => {
+      if (!files.length || !dir) return;
+      const items: FsUploadItem[] = files.map((f) => ({
+        id: crypto.randomUUID(),
+        name: f.name,
+        progress: 0,
+        status: 'uploading',
+      }));
+      setUploading(items);
+      const settle = (results: PromiseSettledResult<boolean>[]) => {
+        const success = results.filter((r) => r.status === 'fulfilled' && r.value).length;
+        if (success === files.length) Toast.success(`已上传 ${success} 个文件`);
+        else Toast.warning(`已上传 ${success}/${files.length} 个文件，${files.length - success} 个失败`);
+      };
+      void Promise.allSettled(
+        files.map((f, i) => {
+          const controller = new AbortController();
+          controllersRef.current.set(items[i].id, controller);
+          const formData = new FormData();
+          formData.append('path', dir);
+          formData.append('file', f);
+          return uploadTerminalFileMutation
+            .mutateAsync({
+              formData,
+              signal: controller.signal,
+              onProgress: (pct) => patch(items[i].id, { progress: pct }),
+            })
+            .then(
+              () => {
+                patch(items[i].id, { progress: 100, status: 'success' });
+                return true;
+              },
+              (error: unknown) => {
+                patch(
+                  items[i].id,
+                  controller.signal.aborted
+                    ? { status: 'cancelled' }
+                    : { status: 'error', error: error instanceof Error ? error.message : '上传失败' },
+                );
+                return false;
+              },
+            )
+            .finally(() => {
+              controllersRef.current.delete(items[i].id);
+            });
+        }),
+      ).then(settle);
+    },
+    [patch, uploadTerminalFileMutation],
+  );
 
   const handleUploadChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files ?? []);
@@ -104,11 +123,14 @@ export function useFsUpload(currentPath: string) {
     for (const d of dirs) {
       const abs = d.split('/').reduce((acc, seg) => joinPath(acc, seg), currentPath);
       // 目录已存在时后端返回 400，静默忽略
-      await fileOperationMutation
-        .mutateAsync({ kind: 'create', path: abs, type: 'dir' })
-        .catch(() => {});
+      await fileOperationMutation.mutateAsync({ kind: 'create', path: abs, type: 'dir' }).catch(() => {});
     }
-    const items: FsUploadItem[] = files.map((f) => ({ id: crypto.randomUUID(), name: rel(f), progress: 0, status: 'uploading' }));
+    const items: FsUploadItem[] = files.map((f) => ({
+      id: crypto.randomUUID(),
+      name: rel(f),
+      progress: 0,
+      status: 'uploading',
+    }));
     setUploading(items);
     const results = await Promise.allSettled(
       files.map((f, i) => {
@@ -119,19 +141,30 @@ export function useFsUpload(currentPath: string) {
         const formData = new FormData();
         formData.append('path', destDir);
         formData.append('file', f);
-        return uploadTerminalFileMutation.mutateAsync({
-          formData,
-          signal: controller.signal,
-          onProgress: (pct) => patch(items[i].id, { progress: pct }),
-        }).then(
-          () => { patch(items[i].id, { progress: 100, status: 'success' }); return true; },
-          (error: unknown) => {
-            patch(items[i].id, controller.signal.aborted
-              ? { status: 'cancelled' }
-              : { status: 'error', error: error instanceof Error ? error.message : '上传失败' });
-            return false;
-          },
-        ).finally(() => { controllersRef.current.delete(items[i].id); });
+        return uploadTerminalFileMutation
+          .mutateAsync({
+            formData,
+            signal: controller.signal,
+            onProgress: (pct) => patch(items[i].id, { progress: pct }),
+          })
+          .then(
+            () => {
+              patch(items[i].id, { progress: 100, status: 'success' });
+              return true;
+            },
+            (error: unknown) => {
+              patch(
+                items[i].id,
+                controller.signal.aborted
+                  ? { status: 'cancelled' }
+                  : { status: 'error', error: error instanceof Error ? error.message : '上传失败' },
+              );
+              return false;
+            },
+          )
+          .finally(() => {
+            controllersRef.current.delete(items[i].id);
+          });
       }),
     );
     const success = results.filter((r) => r.status === 'fulfilled' && r.value).length;
@@ -159,14 +192,17 @@ export function useFsUpload(currentPath: string) {
     if (dragDepthRef.current === 0) setDragOver(false);
   }, []);
 
-  const handleDrop = useCallback((e: React.DragEvent) => {
-    if (!e.dataTransfer.types.includes('Files')) return;
-    e.preventDefault();
-    dragDepthRef.current = 0;
-    setDragOver(false);
-    const files = Array.from(e.dataTransfer.files ?? []);
-    uploadFiles(files, currentPath);
-  }, [uploadFiles, currentPath]);
+  const handleDrop = useCallback(
+    (e: React.DragEvent) => {
+      if (!e.dataTransfer.types.includes('Files')) return;
+      e.preventDefault();
+      dragDepthRef.current = 0;
+      setDragOver(false);
+      const files = Array.from(e.dataTransfer.files ?? []);
+      uploadFiles(files, currentPath);
+    },
+    [uploadFiles, currentPath],
+  );
 
   /** 打开文件选择器，上传到指定目录（默认当前目录） */
   const openUploadPicker = (dir?: string) => {

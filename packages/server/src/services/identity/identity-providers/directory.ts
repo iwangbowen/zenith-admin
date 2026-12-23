@@ -3,8 +3,19 @@ import { db } from '../../../db';
 import { identityProviderSyncLogs, tenantIdentityProviders } from '../../../db/schema';
 import { getManageableUsableProvider } from './discovery';
 import { getErrorMessage, normalizeExternalProfile, syncUserForProvider } from './enterprise';
-import { normalizeMapping, readMappedString, DEFAULT_LDAP_USER_FILTER, DEFAULT_LDAP_USER_SEARCH_FILTER, DEFAULT_LDAP_SYNC_FILTER } from './shared';
-import type { IdentityProviderConnectionTestResult, IdentityProviderSyncResult, IdentityProviderType, LdapDirectoryUser } from '@zenith/shared/identity';
+import {
+  normalizeMapping,
+  readMappedString,
+  DEFAULT_LDAP_USER_FILTER,
+  DEFAULT_LDAP_USER_SEARCH_FILTER,
+  DEFAULT_LDAP_SYNC_FILTER,
+} from './shared';
+import type {
+  IdentityProviderConnectionTestResult,
+  IdentityProviderSyncResult,
+  IdentityProviderType,
+  LdapDirectoryUser,
+} from '@zenith/shared/identity';
 import { eq } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import type { Client, Entry } from 'ldapts';
@@ -61,12 +72,18 @@ async function withDirectoryClient<T>(
 function escapeLdapFilterValue(value: string): string {
   return value.replace(/[\0()*\\]/g, (char) => {
     switch (char) {
-      case '\0': return '\\00';
-      case '(': return '\\28';
-      case ')': return '\\29';
-      case '*': return '\\2a';
-      case '\\': return '\\5c';
-      default: return char;
+      case '\0':
+        return '\\00';
+      case '(':
+        return '\\28';
+      case ')':
+        return '\\29';
+      case '*':
+        return '\\2a';
+      case '\\':
+        return '\\5c';
+      default:
+        return char;
     }
   });
 }
@@ -77,7 +94,8 @@ function renderLdapFilter(template: string, variables: Record<string, string>): 
 
 function normalizeEntryValue(attribute: string, value: Entry[string]): string | string[] | undefined {
   const normalizeOne = (item: Buffer | string): string => {
-    if (Buffer.isBuffer(item)) return item.toString(attribute.toLowerCase() === 'objectguid' ? 'base64' : 'utf8').trim();
+    if (Buffer.isBuffer(item))
+      return item.toString(attribute.toLowerCase() === 'objectguid' ? 'base64' : 'utf8').trim();
     return item.trim();
   };
   if (Buffer.isBuffer(value) || typeof value === 'string') {
@@ -85,9 +103,7 @@ function normalizeEntryValue(attribute: string, value: Entry[string]): string | 
     return normalized || undefined;
   }
   if (Array.isArray(value)) {
-    const values = value
-      .map((item) => normalizeOne(item))
-      .filter(Boolean);
+    const values = value.map((item) => normalizeOne(item)).filter(Boolean);
     if (values.length === 0) return undefined;
     return values.length === 1 ? values[0] : values;
   }
@@ -106,22 +122,29 @@ function entryToRecord(entry: Entry): Record<string, unknown> {
 
 function directorySearchAttributes(provider: typeof tenantIdentityProviders.$inferSelect): string[] {
   const mapping = normalizeMapping(provider.attributeMapping, provider.type);
-  return Array.from(new Set([
-    ...Object.values(mapping),
-    'cn',
-    'displayName',
-    'mail',
-    'uid',
-    'sAMAccountName',
-    'telephoneNumber',
-    'department',
-    'ou',
-    'entryUUID',
-    'objectGUID',
-  ].filter(Boolean)));
+  return Array.from(
+    new Set(
+      [
+        ...Object.values(mapping),
+        'cn',
+        'displayName',
+        'mail',
+        'uid',
+        'sAMAccountName',
+        'telephoneNumber',
+        'department',
+        'ou',
+        'entryUUID',
+        'objectGUID',
+      ].filter(Boolean),
+    ),
+  );
 }
 
-export function mapDirectoryProfile(provider: typeof tenantIdentityProviders.$inferSelect, entry: Entry): { profile: Record<string, unknown>; user: LdapDirectoryUser } {
+export function mapDirectoryProfile(
+  provider: typeof tenantIdentityProviders.$inferSelect,
+  entry: Entry,
+): { profile: Record<string, unknown>; user: LdapDirectoryUser } {
   const profile = entryToRecord(entry);
   const external = normalizeExternalProfile(provider, profile);
   const mapping = normalizeMapping(provider.attributeMapping, provider.type);
@@ -142,11 +165,12 @@ export async function searchDirectoryEntries(
   options: { keyword?: string; username?: string; limit: number; mode: 'login' | 'search' | 'sync' },
 ): Promise<Entry[]> {
   ensureDirectoryProvider(provider);
-  const template = options.mode === 'login'
-    ? (provider.ldapUserFilter || DEFAULT_LDAP_USER_FILTER)
-    : options.mode === 'sync'
-      ? (provider.ldapSyncFilter || DEFAULT_LDAP_SYNC_FILTER)
-      : (provider.ldapUserSearchFilter || DEFAULT_LDAP_USER_SEARCH_FILTER);
+  const template =
+    options.mode === 'login'
+      ? provider.ldapUserFilter || DEFAULT_LDAP_USER_FILTER
+      : options.mode === 'sync'
+        ? provider.ldapSyncFilter || DEFAULT_LDAP_SYNC_FILTER
+        : provider.ldapUserSearchFilter || DEFAULT_LDAP_USER_SEARCH_FILTER;
   const filter = renderLdapFilter(template, {
     username: options.username ?? '',
     keyword: options.keyword ?? '',
@@ -203,13 +227,16 @@ export async function syncIdentityProviderUsers(
   const provider = await getManageableUsableProvider(id);
   ensureDirectoryProvider(provider);
   const startedAt = new Date();
-  const [log] = await db.insert(identityProviderSyncLogs).values({
-    providerId: provider.id,
-    status: 'failed',
-    triggerType: 'manual',
-    startedAt,
-    message: '同步中',
-  }).returning();
+  const [log] = await db
+    .insert(identityProviderSyncLogs)
+    .values({
+      providerId: provider.id,
+      status: 'failed',
+      triggerType: 'manual',
+      startedAt,
+      message: '同步中',
+    })
+    .returning();
   const stats = {
     total: 0,
     created: 0,
@@ -238,28 +265,32 @@ export async function syncIdentityProviderUsers(
         if (failures.length < 50) failures.push({ dn: entry.dn, reason: getErrorMessage(err, '同步失败') });
       }
     }
-    const status: IdentityProviderSyncResult['status'] = stats.failed > 0
-      ? 'partial'
-      : 'success';
+    const status: IdentityProviderSyncResult['status'] = stats.failed > 0 ? 'partial' : 'success';
     const message = `同步完成：创建 ${stats.created}，绑定 ${stats.linked}，更新 ${stats.updated}，跳过 ${stats.skipped}，失败 ${stats.failed}`;
-    await db.update(identityProviderSyncLogs).set({
-      ...stats,
-      status,
-      message,
-      details: failures,
-      completedAt: new Date(),
-    }).where(eq(identityProviderSyncLogs.id, log.id));
+    await db
+      .update(identityProviderSyncLogs)
+      .set({
+        ...stats,
+        status,
+        message,
+        details: failures,
+        completedAt: new Date(),
+      })
+      .where(eq(identityProviderSyncLogs.id, log.id));
     return { logId: log.id, status, ...stats, message };
   } catch (err) {
     const message = `同步失败：${getErrorMessage(err, '未知错误')}`;
-    await db.update(identityProviderSyncLogs).set({
-      ...stats,
-      status: 'failed',
-      message,
-      errorMessage: getErrorMessage(err, '未知错误'),
-      details: failures,
-      completedAt: new Date(),
-    }).where(eq(identityProviderSyncLogs.id, log.id));
+    await db
+      .update(identityProviderSyncLogs)
+      .set({
+        ...stats,
+        status: 'failed',
+        message,
+        errorMessage: getErrorMessage(err, '未知错误'),
+        details: failures,
+        completedAt: new Date(),
+      })
+      .where(eq(identityProviderSyncLogs.id, log.id));
     return { logId: log.id, status: 'failed', ...stats, message };
   }
 }

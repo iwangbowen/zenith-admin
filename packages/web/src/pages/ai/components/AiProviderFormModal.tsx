@@ -1,7 +1,14 @@
 import { FormPasswordInput } from '@/components/PasswordInput';
 import { useEffect, useState } from 'react';
 import { Button, Col, Form, Row, SideSheet, Spin, Toast, useFormState } from '@douyinfe/semi-ui';
-import type { AiModelFallbackRef, AiModelSettings, AiProviderConfig, AiReasoningLevel, SaveUserAiConfigInput, UserAiConfig } from '@zenith/shared/ai';
+import type {
+  AiModelFallbackRef,
+  AiModelSettings,
+  AiProviderConfig,
+  AiReasoningLevel,
+  SaveUserAiConfigInput,
+  UserAiConfig,
+} from '@zenith/shared/ai';
 import { AI_CUSTOM_PROVIDER_ID, AI_REASONING_LEVELS } from '@zenith/shared/ai';
 import { SECRET_PLACEHOLDER } from '@zenith/shared/core';
 import {
@@ -180,7 +187,9 @@ export default function AiProviderFormModal(props: AiProviderFormModalProps) {
   const { visible, onClose } = props;
   const isUser = props.mode === 'user';
   const editTarget = isUser ? undefined : props.editTarget;
-  const existingUserConfig = isUser ? (props as { mode: 'user'; userConfig?: UserAiConfig | null }).userConfig ?? null : null;
+  const existingUserConfig = isUser
+    ? ((props as { mode: 'user'; userConfig?: UserAiConfig | null }).userConfig ?? null)
+    : null;
   const allProvidersQuery = useAiProviderList({ enabled: visible && !isUser });
   const catalogQuery = useAiProviderCatalog({ enabled: visible });
   const saveProviderMutation = useSaveAiProvider();
@@ -273,7 +282,18 @@ export default function AiProviderFormModal(props: AiProviderFormModalProps) {
       systemModal.openCreate();
       setProviderId(AI_CUSTOM_PROVIDER_ID);
     }
-  }, [visible, isUser, existingUserConfig, editTarget, systemModal.openCreate, systemModal.openEdit, systemModal.close, userModal.openCreate, userModal.openEdit, userModal.close]);
+  }, [
+    visible,
+    isUser,
+    existingUserConfig,
+    editTarget,
+    systemModal.openCreate,
+    systemModal.openEdit,
+    systemModal.close,
+    userModal.openCreate,
+    userModal.openEdit,
+    userModal.close,
+  ]);
 
   const activeModal = isUser ? userModal : systemModal;
   const isEditing = activeModal.isEdit;
@@ -366,15 +386,35 @@ export default function AiProviderFormModal(props: AiProviderFormModalProps) {
     <SideSheet
       title={title}
       visible={activeModal.visible}
-      onCancel={() => { activeModal.close(); onClose(); }}
+      onCancel={() => {
+        activeModal.close();
+        onClose();
+      }}
       footer={
         <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
           <Button loading={testLoading} disabled={detailLoading} onClick={() => void handleTestConnection()}>
             测试连接
           </Button>
           <div style={{ display: 'flex', gap: 8 }}>
-            <Button type="tertiary" disabled={submitLoading || testLoading} onClick={() => { activeModal.close(); onClose(); }}>取消</Button>
-            <Button type="primary" theme="solid" loading={submitLoading} disabled={detailLoading || testLoading} onClick={() => void activeModal.modalProps.onOk()}>确定</Button>
+            <Button
+              type="tertiary"
+              disabled={submitLoading || testLoading}
+              onClick={() => {
+                activeModal.close();
+                onClose();
+              }}
+            >
+              取消
+            </Button>
+            <Button
+              type="primary"
+              theme="solid"
+              loading={submitLoading}
+              disabled={detailLoading || testLoading}
+              onClick={() => void activeModal.modalProps.onOk()}
+            >
+              确定
+            </Button>
           </div>
         </div>
       }
@@ -387,7 +427,8 @@ export default function AiProviderFormModal(props: AiProviderFormModalProps) {
         </div>
       ) : (
         <Form
-          key={activeModal.formKey} {...activeModal.formProps}
+          key={activeModal.formKey}
+          {...activeModal.formProps}
           onValueChange={(values: Partial<FormValues>) => {
             if (values.providerId && values.providerId !== providerId) setProviderId(values.providerId);
           }}
@@ -431,7 +472,7 @@ export default function AiProviderFormModal(props: AiProviderFormModalProps) {
                 placeholder="输入模型名后回车添加，或点击右侧「从 API 获取」"
                 allowDuplicates={false}
                 rules={[{ required: true, message: '至少启用一个模型' }]}
-                extraText={(
+                extraText={
                   <span>
                     聊天时可在启用的模型间切换
                     <Button
@@ -445,7 +486,7 @@ export default function AiProviderFormModal(props: AiProviderFormModalProps) {
                       从 API 获取
                     </Button>
                   </span>
-                )}
+                }
               />
             ) : (
               <Form.Select
@@ -457,7 +498,8 @@ export default function AiProviderFormModal(props: AiProviderFormModalProps) {
                 filter
                 allowCreate
                 loading={catalogModelsQuery.isLoading}
-                maxTagCount={3} showRestTagsPopover
+                maxTagCount={3}
+                showRestTagsPopover
                 optionList={(catalogModelsQuery.data ?? []).map((m) => ({ value: m, label: m }))}
                 style={{ width: '100%' }}
                 rules={[{ required: true, message: '至少启用一个模型' }]}
@@ -468,18 +510,48 @@ export default function AiProviderFormModal(props: AiProviderFormModalProps) {
             <DefaultModelField />
             <Row gutter={16}>
               <Col span={12}>
-                <Form.InputNumber field="temperature" label="温度" min={0} max={2} step={0.1} placeholder="留空用模型默认" style={{ width: '100%' }} extraText="0–2，越大越发散" />
+                <Form.InputNumber
+                  field="temperature"
+                  label="温度"
+                  min={0}
+                  max={2}
+                  step={0.1}
+                  placeholder="留空用模型默认"
+                  style={{ width: '100%' }}
+                  extraText="0–2，越大越发散"
+                />
               </Col>
               <Col span={12}>
-                <Form.InputNumber field="maxOutputTokens" label="最大输出" min={1} placeholder="留空用模型默认" style={{ width: '100%' }} extraText="单次回复最大 Token" />
+                <Form.InputNumber
+                  field="maxOutputTokens"
+                  label="最大输出"
+                  min={1}
+                  placeholder="留空用模型默认"
+                  style={{ width: '100%' }}
+                  extraText="单次回复最大 Token"
+                />
               </Col>
             </Row>
             <Row gutter={16}>
               <Col span={12}>
-                <Form.Select field="reasoning" label="推理力度" optionList={REASONING_OPTIONS} style={{ width: '100%' }} placeholder="跟随模型默认" extraText="仅推理模型生效，开启后回复带思考过程" />
+                <Form.Select
+                  field="reasoning"
+                  label="推理力度"
+                  optionList={REASONING_OPTIONS}
+                  style={{ width: '100%' }}
+                  placeholder="跟随模型默认"
+                  extraText="仅推理模型生效，开启后回复带思考过程"
+                />
               </Col>
               <Col span={12}>
-                <Form.InputNumber field="contextWindow" label="上下文窗口" min={0} placeholder="可选" style={{ width: '100%' }} extraText="单位 Token" />
+                <Form.InputNumber
+                  field="contextWindow"
+                  label="上下文窗口"
+                  min={0}
+                  placeholder="可选"
+                  style={{ width: '100%' }}
+                  extraText="单位 Token"
+                />
               </Col>
             </Row>
             <Form.Slot label="模型能力">
@@ -494,10 +566,24 @@ export default function AiProviderFormModal(props: AiProviderFormModalProps) {
             <Form.Section text="成本与可靠性">
               <Row gutter={16}>
                 <Col span={12}>
-                  <Form.InputNumber field="priceInputPerM" label="输入单价" min={0} placeholder="留空不计成本" style={{ width: '100%' }} extraText="分 / 百万 Token" />
+                  <Form.InputNumber
+                    field="priceInputPerM"
+                    label="输入单价"
+                    min={0}
+                    placeholder="留空不计成本"
+                    style={{ width: '100%' }}
+                    extraText="分 / 百万 Token"
+                  />
                 </Col>
                 <Col span={12}>
-                  <Form.InputNumber field="priceOutputPerM" label="输出单价" min={0} placeholder="留空不计成本" style={{ width: '100%' }} extraText="分 / 百万 Token" />
+                  <Form.InputNumber
+                    field="priceOutputPerM"
+                    label="输出单价"
+                    min={0}
+                    placeholder="留空不计成本"
+                    style={{ width: '100%' }}
+                    extraText="分 / 百万 Token"
+                  />
                 </Col>
               </Row>
               <Row gutter={16}>
@@ -510,18 +596,29 @@ export default function AiProviderFormModal(props: AiProviderFormModalProps) {
                     filter
                     showClear
                     style={{ width: '100%' }}
-                    maxTagCount={2} showRestTagsPopover
+                    maxTagCount={2}
+                    showRestTagsPopover
                     extraText="失败(5xx/限流/超时)时按顺序自动切换,可多级"
                     optionList={(allProvidersQuery.data ?? [])
                       .filter((pr) => pr.id !== editTarget?.id && pr.isEnabled)
-                      .flatMap((pr) => (pr.models ?? []).map((m) => ({
-                        value: `${pr.id}:${m}`,
-                        label: `${pr.name} / ${m}`,
-                      })))}
+                      .flatMap((pr) =>
+                        (pr.models ?? []).map((m) => ({
+                          value: `${pr.id}:${m}`,
+                          label: `${pr.name} / ${m}`,
+                        })),
+                      )}
                   />
                 </Col>
                 <Col span={12}>
-                  <Form.InputNumber field="maxConcurrent" label="并发上限" min={0} max={1000} placeholder="留空不限制" style={{ width: '100%' }} extraText="同时进行的流式请求数" />
+                  <Form.InputNumber
+                    field="maxConcurrent"
+                    label="并发上限"
+                    min={0}
+                    max={1000}
+                    placeholder="留空不限制"
+                    style={{ width: '100%' }}
+                    extraText="同时进行的流式请求数"
+                  />
                 </Col>
               </Row>
             </Form.Section>
@@ -539,7 +636,12 @@ export default function AiProviderFormModal(props: AiProviderFormModalProps) {
             <Form.Slot label="状态">
               <div style={{ display: 'flex', gap: 24 }}>
                 {!isUser && <Form.Switch field="isDefault" noLabel label="默认" extraText="设为默认服务商" />}
-                <Form.Switch field="isEnabled" noLabel label="启用" extraText={isUser ? '启用此配置' : '启用此服务商'} />
+                <Form.Switch
+                  field="isEnabled"
+                  noLabel
+                  label="启用"
+                  extraText={isUser ? '启用此配置' : '启用此服务商'}
+                />
               </div>
             </Form.Slot>
           </Form.Section>

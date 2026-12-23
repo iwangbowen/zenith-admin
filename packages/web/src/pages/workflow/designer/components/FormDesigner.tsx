@@ -5,10 +5,42 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { HotkeysProvider } from '@tanstack/react-hotkeys';
 import { Button, Tooltip, Modal, Toast, Typography, Tabs, TabPane, Input, Dropdown } from '@douyinfe/semi-ui';
-import { Undo2, Redo2, ArrowUp, ArrowDown, ClipboardPaste, CopyPlus, Asterisk, Trash2, Copy as CopyIcon, BookmarkPlus, Columns, History, X } from 'lucide-react';
+import {
+  Undo2,
+  Redo2,
+  ArrowUp,
+  ArrowDown,
+  ClipboardPaste,
+  CopyPlus,
+  Asterisk,
+  Trash2,
+  Copy as CopyIcon,
+  BookmarkPlus,
+  Columns,
+  History,
+  X,
+} from 'lucide-react';
 import type { WorkflowFormField, WorkflowFormFieldType, WorkflowFormSettings } from '@zenith/shared/workflow';
 import { FORM_FIELD_TYPES, COLUMN_SPAN_OPTIONS } from '../form-types';
-import { findField, updateField, removeField, insertField, insertAfterKey, isDescendant, isContainerType, findFieldDependents, pruneFieldReferences, pruneCascadeMappings, renameFieldKey, moveFieldSibling, cloneFieldWithNewKeys, generateFieldKey, canNestContainer, containerHeightOf, type DropTarget } from '../form-tree';
+import {
+  findField,
+  updateField,
+  removeField,
+  insertField,
+  insertAfterKey,
+  isDescendant,
+  isContainerType,
+  findFieldDependents,
+  pruneFieldReferences,
+  pruneCascadeMappings,
+  renameFieldKey,
+  moveFieldSibling,
+  cloneFieldWithNewKeys,
+  generateFieldKey,
+  canNestContainer,
+  containerHeightOf,
+  type DropTarget,
+} from '../form-tree';
 import { saveFieldTemplate } from '../form-field-templates';
 import FieldPalette from './FieldPalette';
 import FormCanvas from './FormCanvas';
@@ -67,7 +99,7 @@ export interface FormHistoryControls {
 const generateKey = generateFieldKey;
 
 function getDefaultLabel(type: WorkflowFormFieldType): string {
-  const info = FORM_FIELD_TYPES.find(t => t.type === type);
+  const info = FORM_FIELD_TYPES.find((t) => t.type === type);
   return info?.label ?? '字段';
 }
 
@@ -261,10 +293,29 @@ interface HistoryState {
 const MAX_HISTORY = 100;
 
 /** 不适用「必填」的类型（布局/展示/系统生成） */
-const REQUIRED_EXCLUDE = new Set<WorkflowFormFieldType>(['row', 'group', 'tabs', 'steps', 'divider', 'description', 'formula', 'serialNumber']);
+const REQUIRED_EXCLUDE = new Set<WorkflowFormFieldType>([
+  'row',
+  'group',
+  'tabs',
+  'steps',
+  'divider',
+  'description',
+  'formula',
+  'serialNumber',
+]);
 const canToggleRequired = (t: WorkflowFormFieldType): boolean => !REQUIRED_EXCLUDE.has(t);
 
-export default function FormDesigner({ fields, onChange, settings, onSettingsChange, showToolbar = true, onHistoryChange, onRenameKey, baselineKey, signatureMode = 'workflow' }: Readonly<FormDesignerProps>) {
+export default function FormDesigner({
+  fields,
+  onChange,
+  settings,
+  onSettingsChange,
+  showToolbar = true,
+  onHistoryChange,
+  onRenameKey,
+  baselineKey,
+  signatureMode = 'workflow',
+}: Readonly<FormDesignerProps>) {
   const [selectedKeys, setSelectedKeys] = useState<string[]>([]);
   const undoKey = useHotkeyLabel('formDesigner.undo');
   const redoKey = useHotkeyLabel('formDesigner.redo');
@@ -282,7 +333,11 @@ export default function FormDesigner({ fields, onChange, settings, onSettingsCha
   const settingsRef = useRef<WorkflowFormSettings>(settings ?? {});
   settingsRef.current = settings ?? {};
   // 撤销/重做历史栈（快照含字段与表单级设置，所有变更走 commit 统一入栈）
-  const historyRef = useRef<HistoryState>({ stack: [{ fields, settings: settings ?? {}, label: '初始状态' }], pointer: 0, lastTag: null });
+  const historyRef = useRef<HistoryState>({
+    stack: [{ fields, settings: settings ?? {}, label: '初始状态' }],
+    pointer: 0,
+    lastTag: null,
+  });
   const [histVersion, bumpHistory] = useState(0);
 
   // 基线重建：异步数据注入后（baselineKey 变化）以当前 props 重置初始快照，
@@ -291,8 +346,12 @@ export default function FormDesigner({ fields, onChange, settings, onSettingsCha
   useEffect(() => {
     if (baselineKeyRef.current === baselineKey) return;
     baselineKeyRef.current = baselineKey;
-    historyRef.current = { stack: [{ fields, settings: settings ?? {}, label: '初始状态' }], pointer: 0, lastTag: null };
-    bumpHistory(v => v + 1);
+    historyRef.current = {
+      stack: [{ fields, settings: settings ?? {}, label: '初始状态' }],
+      pointer: 0,
+      lastTag: null,
+    };
+    bumpHistory((v) => v + 1);
     // oxlint-disable-next-line react/exhaustive-deps -- 仅在基线标识变化时用当次渲染的 fields/settings 重建
   }, [baselineKey]);
 
@@ -303,48 +362,57 @@ export default function FormDesigner({ fields, onChange, settings, onSettingsCha
     : 0;
 
   // 还原快照：同时还原字段与表单级设置
-  const restore = useCallback((snap: DesignerSnapshot) => {
-    onChange(snap.fields);
-    onSettingsChange?.(snap.settings);
-  }, [onChange, onSettingsChange]);
+  const restore = useCallback(
+    (snap: DesignerSnapshot) => {
+      onChange(snap.fields);
+      onSettingsChange?.(snap.settings);
+    },
+    [onChange, onSettingsChange],
+  );
 
   // 统一提交字段变更：写入历史栈（连带当前设置）并通知父级。tag 相同的连续变更合并为一步
-  const commit = useCallback((next: WorkflowFormField[], tag?: string, label?: string) => {
-    const h = historyRef.current;
-    const snap: DesignerSnapshot = { fields: next, settings: settingsRef.current, label: label ?? '编辑字段' };
-    const coalesce = tag != null && tag === h.lastTag && h.pointer === h.stack.length - 1;
-    if (coalesce) {
-      h.stack[h.pointer] = snap;
-    } else {
-      h.stack = h.stack.slice(0, h.pointer + 1);
-      h.stack.push(snap);
-      if (h.stack.length > MAX_HISTORY) h.stack.shift();
-      h.pointer = h.stack.length - 1;
-    }
-    h.lastTag = tag ?? null;
-    bumpHistory(v => v + 1);
-    onChange(next);
-  }, [onChange]);
+  const commit = useCallback(
+    (next: WorkflowFormField[], tag?: string, label?: string) => {
+      const h = historyRef.current;
+      const snap: DesignerSnapshot = { fields: next, settings: settingsRef.current, label: label ?? '编辑字段' };
+      const coalesce = tag != null && tag === h.lastTag && h.pointer === h.stack.length - 1;
+      if (coalesce) {
+        h.stack[h.pointer] = snap;
+      } else {
+        h.stack = h.stack.slice(0, h.pointer + 1);
+        h.stack.push(snap);
+        if (h.stack.length > MAX_HISTORY) h.stack.shift();
+        h.pointer = h.stack.length - 1;
+      }
+      h.lastTag = tag ?? null;
+      bumpHistory((v) => v + 1);
+      onChange(next);
+    },
+    [onChange],
+  );
 
   // 提交表单级设置变更（纳入历史栈）
-  const commitSettings = useCallback((nextSettings: WorkflowFormSettings) => {
-    const h = historyRef.current;
-    settingsRef.current = nextSettings;
-    h.stack = h.stack.slice(0, h.pointer + 1);
-    h.stack.push({ fields, settings: nextSettings, label: '表单设置变更' });
-    if (h.stack.length > MAX_HISTORY) h.stack.shift();
-    h.pointer = h.stack.length - 1;
-    h.lastTag = null;
-    bumpHistory(v => v + 1);
-    onSettingsChange?.(nextSettings);
-  }, [fields, onSettingsChange]);
+  const commitSettings = useCallback(
+    (nextSettings: WorkflowFormSettings) => {
+      const h = historyRef.current;
+      settingsRef.current = nextSettings;
+      h.stack = h.stack.slice(0, h.pointer + 1);
+      h.stack.push({ fields, settings: nextSettings, label: '表单设置变更' });
+      if (h.stack.length > MAX_HISTORY) h.stack.shift();
+      h.pointer = h.stack.length - 1;
+      h.lastTag = null;
+      bumpHistory((v) => v + 1);
+      onSettingsChange?.(nextSettings);
+    },
+    [fields, onSettingsChange],
+  );
 
   const undo = useCallback(() => {
     const h = historyRef.current;
     if (h.pointer <= 0) return;
     h.pointer -= 1;
     h.lastTag = null;
-    bumpHistory(v => v + 1);
+    bumpHistory((v) => v + 1);
     restore(h.stack[h.pointer]);
   }, [restore]);
 
@@ -353,7 +421,7 @@ export default function FormDesigner({ fields, onChange, settings, onSettingsCha
     if (h.pointer >= h.stack.length - 1) return;
     h.pointer += 1;
     h.lastTag = null;
-    bumpHistory(v => v + 1);
+    bumpHistory((v) => v + 1);
     restore(h.stack[h.pointer]);
   }, [restore]);
 
@@ -364,7 +432,10 @@ export default function FormDesigner({ fields, onChange, settings, onSettingsCha
   const canRedo = hist.pointer < hist.stack.length - 1;
 
   const selectField = useCallback((key: string) => selectOnly(key), [selectOnly]);
-  const commitFields = useCallback((next: WorkflowFormField[], label?: string) => commit(next, undefined, label ?? '外部更新（导入/模板/批量）'), [commit]);
+  const commitFields = useCallback(
+    (next: WorkflowFormField[], label?: string) => commit(next, undefined, label ?? '外部更新（导入/模板/批量）'),
+    [commit],
+  );
 
   // 历史步骤列表与跳转（F09）
   const getHistoryEntries = useCallback(() => {
@@ -375,131 +446,188 @@ export default function FormDesigner({ fields, onChange, settings, onSettingsCha
     };
   }, []);
 
-  const jumpTo = useCallback((index: number) => {
-    const h = historyRef.current;
-    if (index < 0 || index >= h.stack.length || index === h.pointer) return;
-    h.pointer = index;
-    h.lastTag = null;
-    bumpHistory(v => v + 1);
-    restore(h.stack[index]);
-  }, [restore]);
+  const jumpTo = useCallback(
+    (index: number) => {
+      const h = historyRef.current;
+      if (index < 0 || index >= h.stack.length || index === h.pointer) return;
+      h.pointer = index;
+      h.lastTag = null;
+      bumpHistory((v) => v + 1);
+      restore(h.stack[index]);
+    },
+    [restore],
+  );
 
   // 向外部上报撤销/重做状态与设置提交/字段定位能力（供外部工具栏与体检面板）
   useEffect(() => {
-    onHistoryChange?.({ undo, redo, canUndo, canRedo, commitFields, commitSettings, selectField, getHistoryEntries, jumpTo });
+    onHistoryChange?.({
+      undo,
+      redo,
+      canUndo,
+      canRedo,
+      commitFields,
+      commitSettings,
+      selectField,
+      getHistoryEntries,
+      jumpTo,
+    });
     // histVersion 使历史栈追加（canUndo/canRedo 不变时）也能触发外部刷新
-  }, [onHistoryChange, undo, redo, canUndo, canRedo, commitFields, commitSettings, selectField, getHistoryEntries, jumpTo, histVersion]);
+  }, [
+    onHistoryChange,
+    undo,
+    redo,
+    canUndo,
+    canRedo,
+    commitFields,
+    commitSettings,
+    selectField,
+    getHistoryEntries,
+    jumpTo,
+    histVersion,
+  ]);
 
   // 点击左侧面板添加字段（追加到顶层末尾）
-  const handleAddField = useCallback((type: WorkflowFormFieldType) => {
-    const newField = createField(type);
-    commit([...fields, newField], undefined, `添加「${newField.label}」`);
-    selectOnly(newField.key);
-  }, [fields, commit, selectOnly]);
+  const handleAddField = useCallback(
+    (type: WorkflowFormFieldType) => {
+      const newField = createField(type);
+      commit([...fields, newField], undefined, `添加「${newField.label}」`);
+      selectOnly(newField.key);
+    },
+    [fields, commit, selectOnly],
+  );
 
   // 从面板拖放到画布指定位置（支持顶层 / 分栏列 / 分组 / 面板；容器按嵌套规则放行）
-  const handleDropNew = useCallback((type: WorkflowFormFieldType, target: DropTarget) => {
-    if (!canNestContainer(fields, target, { type, height: 1 })) {
-      Toast.warning('该位置不支持放入此容器（嵌套规则/深度限制）');
-      return;
-    }
-    const newField = createField(type);
-    commit(insertField(fields, target, newField), undefined, `添加「${newField.label}」`);
-    selectOnly(newField.key);
-  }, [fields, commit, selectOnly]);
+  const handleDropNew = useCallback(
+    (type: WorkflowFormFieldType, target: DropTarget) => {
+      if (!canNestContainer(fields, target, { type, height: 1 })) {
+        Toast.warning('该位置不支持放入此容器（嵌套规则/深度限制）');
+        return;
+      }
+      const newField = createField(type);
+      commit(insertField(fields, target, newField), undefined, `添加「${newField.label}」`);
+      selectOnly(newField.key);
+    },
+    [fields, commit, selectOnly],
+  );
 
   // 移动已有字段到目标位置（跨容器拖拽 / 排序）
-  const handleMoveField = useCallback((moveKey: string, target: DropTarget) => {
-    if (target.beforeKey === moveKey) return; // 拖到自身之前 = 无操作
-    const moved = findField(fields, moveKey);
-    if (!moved) return;
-    if (target.container === 'col' && (target.rowKey === moveKey || isDescendant(fields, moveKey, target.rowKey))) return;
-    if (target.container === 'group' && (target.groupKey === moveKey || isDescendant(fields, moveKey, target.groupKey))) return;
-    if (target.container === 'pane' && (target.paneKey === moveKey || isDescendant(fields, moveKey, target.paneKey))) return;
-    if (!canNestContainer(fields, target, { type: moved.type, height: containerHeightOf(moved) })) {
-      Toast.warning('该位置不支持放入此容器（嵌套规则/深度限制）');
-      return;
-    }
-    const [next, rm] = removeField(fields, moveKey);
-    if (!rm) return;
-    commit(insertField(next, target, rm), undefined, `移动「${rm.label}」`);
-    selectOnly(moveKey);
-  }, [fields, commit, selectOnly]);
+  const handleMoveField = useCallback(
+    (moveKey: string, target: DropTarget) => {
+      if (target.beforeKey === moveKey) return; // 拖到自身之前 = 无操作
+      const moved = findField(fields, moveKey);
+      if (!moved) return;
+      if (target.container === 'col' && (target.rowKey === moveKey || isDescendant(fields, moveKey, target.rowKey)))
+        return;
+      if (
+        target.container === 'group' &&
+        (target.groupKey === moveKey || isDescendant(fields, moveKey, target.groupKey))
+      )
+        return;
+      if (target.container === 'pane' && (target.paneKey === moveKey || isDescendant(fields, moveKey, target.paneKey)))
+        return;
+      if (!canNestContainer(fields, target, { type: moved.type, height: containerHeightOf(moved) })) {
+        Toast.warning('该位置不支持放入此容器（嵌套规则/深度限制）');
+        return;
+      }
+      const [next, rm] = removeField(fields, moveKey);
+      if (!rm) return;
+      commit(insertField(next, target, rm), undefined, `移动「${rm.label}」`);
+      selectOnly(moveKey);
+    },
+    [fields, commit, selectOnly],
+  );
 
   // 删除字段（任意层级）。删除前扫描依赖，提示并清理孤儿引用
-  const handleRemove = useCallback((key: string) => {
-    const target = findField(fields, key);
-    const doRemove = () => {
-      const [next] = removeField(fields, key);
-      commit(pruneFieldReferences(next, key), undefined, `删除「${target?.label ?? key}」`);
-      setSelectedKeys((prev) => prev.filter((k) => k !== key));
-    };
-    const deps = findFieldDependents(fields, key);
-    if (deps.length === 0) { doRemove(); return; }
-    confirmDelete({
-      title: `删除字段「${target?.label ?? key}」`,
-      content: (
-        <div>
-          <Typography.Paragraph type="warning" style={{ marginBottom: 8 }}>
-            以下 {deps.length} 个字段依赖它，删除后相关引用将被自动清理：
-          </Typography.Paragraph>
-          <ul style={{ margin: 0, paddingLeft: 18 }}>
-            {deps.map((d) => (
-              <li key={d.field.key}>
-                <Typography.Text strong>{d.field.label || d.field.key}</Typography.Text>
-                <Typography.Text type="tertiary" size="small">（{d.reasons.join('、')}）</Typography.Text>
-              </li>
-            ))}
-          </ul>
-        </div>
-      ),
-      okText: '仍然删除并清理引用',
-      cancelText: '取消',
-      onOk: doRemove,
-    });
-  }, [fields, commit]);
+  const handleRemove = useCallback(
+    (key: string) => {
+      const target = findField(fields, key);
+      const doRemove = () => {
+        const [next] = removeField(fields, key);
+        commit(pruneFieldReferences(next, key), undefined, `删除「${target?.label ?? key}」`);
+        setSelectedKeys((prev) => prev.filter((k) => k !== key));
+      };
+      const deps = findFieldDependents(fields, key);
+      if (deps.length === 0) {
+        doRemove();
+        return;
+      }
+      confirmDelete({
+        title: `删除字段「${target?.label ?? key}」`,
+        content: (
+          <div>
+            <Typography.Paragraph type="warning" style={{ marginBottom: 8 }}>
+              以下 {deps.length} 个字段依赖它，删除后相关引用将被自动清理：
+            </Typography.Paragraph>
+            <ul style={{ margin: 0, paddingLeft: 18 }}>
+              {deps.map((d) => (
+                <li key={d.field.key}>
+                  <Typography.Text strong>{d.field.label || d.field.key}</Typography.Text>
+                  <Typography.Text type="tertiary" size="small">
+                    （{d.reasons.join('、')}）
+                  </Typography.Text>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ),
+        okText: '仍然删除并清理引用',
+        cancelText: '取消',
+        onOk: doRemove,
+      });
+    },
+    [fields, commit],
+  );
 
   // 复制字段（插入到原字段之后，任意层级）
-  const handleCopy = useCallback((key: string) => {
-    const target = findField(fields, key);
-    if (!target) return;
-    const cloned = cloneFieldWithNewKeys(target);
-    commit(insertAfterKey(fields, key, cloned), undefined, `复制「${target.label}」`);
-    selectOnly(cloned.key);
-  }, [fields, commit, selectOnly]);
+  const handleCopy = useCallback(
+    (key: string) => {
+      const target = findField(fields, key);
+      if (!target) return;
+      const cloned = cloneFieldWithNewKeys(target);
+      commit(insertAfterKey(fields, key, cloned), undefined, `复制「${target.label}」`);
+      selectOnly(cloned.key);
+    },
+    [fields, commit, selectOnly],
+  );
 
   // 修改字段属性（任意层级；连续编辑同一字段合并为一步撤销）
-  const handleFieldChange = useCallback((updates: Partial<WorkflowFormField>) => {
-    if (!selectedKey) return;
-    let next = updateField(fields, selectedKey, updates);
-    // 父字段选项变化时，裁剪依赖它的子字段级联 mapping 中的孤儿父选项键
-    if (updates.options !== undefined) {
-      const edited = findField(next, selectedKey);
-      if (edited && (edited.type === 'select' || edited.type === 'multiSelect')) {
-        const pruned = pruneCascadeMappings(next, selectedKey, edited.options ?? []);
-        next = pruned.fields;
-        if (pruned.affected.length > 0) {
-          Toast.info(`已同步裁剪级联子字段：${pruned.affected.join('、')}`);
+  const handleFieldChange = useCallback(
+    (updates: Partial<WorkflowFormField>) => {
+      if (!selectedKey) return;
+      let next = updateField(fields, selectedKey, updates);
+      // 父字段选项变化时，裁剪依赖它的子字段级联 mapping 中的孤儿父选项键
+      if (updates.options !== undefined) {
+        const edited = findField(next, selectedKey);
+        if (edited && (edited.type === 'select' || edited.type === 'multiSelect')) {
+          const pruned = pruneCascadeMappings(next, selectedKey, edited.options ?? []);
+          next = pruned.fields;
+          if (pruned.affected.length > 0) {
+            Toast.info(`已同步裁剪级联子字段：${pruned.affected.join('、')}`);
+          }
+        }
+        // 选项变化时裁剪本字段联动赋值映射中的孤儿选项键
+        if (edited?.autoFill) {
+          const opts = new Set(edited.options ?? []);
+          const byOption = Object.fromEntries(Object.entries(edited.autoFill.byOption).filter(([o]) => opts.has(o)));
+          next = updateField(next, selectedKey, { autoFill: { ...edited.autoFill, byOption } });
         }
       }
-      // 选项变化时裁剪本字段联动赋值映射中的孤儿选项键
-      if (edited?.autoFill) {
-        const opts = new Set(edited.options ?? []);
-        const byOption = Object.fromEntries(Object.entries(edited.autoFill.byOption).filter(([o]) => opts.has(o)));
-        next = updateField(next, selectedKey, { autoFill: { ...edited.autoFill, byOption } });
-      }
-    }
-    const editedLabel = findField(next, selectedKey)?.label ?? selectedKey;
-    commit(next, `edit:${selectedKey}`, `编辑「${editedLabel}」`);
-  }, [fields, commit, selectedKey]);
+      const editedLabel = findField(next, selectedKey)?.label ?? selectedKey;
+      commit(next, `edit:${selectedKey}`, `编辑「${editedLabel}」`);
+    },
+    [fields, commit, selectedKey],
+  );
 
   // 重命名字段 key：级联更新所有引用并保持选中
-  const handleRenameKey = useCallback((newKey: string) => {
-    if (!selectedKey || newKey === selectedKey) return;
-    commit(renameFieldKey(fields, selectedKey, newKey), undefined, `重命名标识 ${selectedKey} → ${newKey}`);
-    onRenameKey?.(selectedKey, newKey);
-    selectOnly(newKey);
-  }, [fields, commit, selectedKey, onRenameKey, selectOnly]);
+  const handleRenameKey = useCallback(
+    (newKey: string) => {
+      if (!selectedKey || newKey === selectedKey) return;
+      commit(renameFieldKey(fields, selectedKey, newKey), undefined, `重命名标识 ${selectedKey} → ${newKey}`);
+      onRenameKey?.(selectedKey, newKey);
+      selectOnly(newKey);
+    },
+    [fields, commit, selectedKey, onRenameKey, selectOnly],
+  );
 
   // ─── 画布定位 / 剪贴板 / 右键菜单 ──────────────────────────────────
 
@@ -512,44 +640,61 @@ export default function FormDesigner({ fields, onChange, settings, onSettingsCha
     });
   }, []);
 
-  const copyToClipboard = useCallback((key: string) => {
-    const target = findField(fields, key);
-    if (!target) return;
-    clipboardRef.current = structuredClone(target);
-    setHasClipboard(true);
-    Toast.success(`已复制「${target.label || target.key}」，Ctrl+V 粘贴`);
-  }, [fields]);
+  const copyToClipboard = useCallback(
+    (key: string) => {
+      const target = findField(fields, key);
+      if (!target) return;
+      clipboardRef.current = structuredClone(target);
+      setHasClipboard(true);
+      Toast.success(`已复制「${target.label || target.key}」，Ctrl+V 粘贴`);
+    },
+    [fields],
+  );
 
   // 粘贴：普通字段插到目标字段之后；容器类字段仅允许顶层（目标在顶层则插其后，否则追加末尾）
-  const pasteFromClipboard = useCallback((afterKey?: string | null) => {
-    const clip = clipboardRef.current;
-    if (!clip) return;
-    const cloned = cloneFieldWithNewKeys(clip, false);
-    let next: WorkflowFormField[];
-    if (afterKey && findField(fields, afterKey)) {
-      const targetAtRoot = fields.some((f) => f.key === afterKey);
-      next = isContainerType(cloned.type) && !targetAtRoot
-        ? [...fields, cloned]
-        : insertAfterKey(fields, afterKey, cloned);
-    } else {
-      next = [...fields, cloned];
-    }
-    commit(next, undefined, `粘贴「${cloned.label}」`);
-    selectOnly(cloned.key);
-    scrollToField(cloned.key);
-  }, [fields, commit, scrollToField, selectOnly]);
+  const pasteFromClipboard = useCallback(
+    (afterKey?: string | null) => {
+      const clip = clipboardRef.current;
+      if (!clip) return;
+      const cloned = cloneFieldWithNewKeys(clip, false);
+      let next: WorkflowFormField[];
+      if (afterKey && findField(fields, afterKey)) {
+        const targetAtRoot = fields.some((f) => f.key === afterKey);
+        next =
+          isContainerType(cloned.type) && !targetAtRoot
+            ? [...fields, cloned]
+            : insertAfterKey(fields, afterKey, cloned);
+      } else {
+        next = [...fields, cloned];
+      }
+      commit(next, undefined, `粘贴「${cloned.label}」`);
+      selectOnly(cloned.key);
+      scrollToField(cloned.key);
+    },
+    [fields, commit, scrollToField, selectOnly],
+  );
 
   // 同级上移 / 下移
-  const handleMoveSibling = useCallback((key: string, dir: -1 | 1) => {
-    const next = moveFieldSibling(fields, key, dir);
-    if (next !== fields) commit(next, undefined, dir === -1 ? '上移字段' : '下移字段');
-  }, [fields, commit]);
+  const handleMoveSibling = useCallback(
+    (key: string, dir: -1 | 1) => {
+      const next = moveFieldSibling(fields, key, dir);
+      if (next !== fields) commit(next, undefined, dir === -1 ? '上移字段' : '下移字段');
+    },
+    [fields, commit],
+  );
 
-  const toggleRequired = useCallback((key: string) => {
-    const f = findField(fields, key);
-    if (!f || !canToggleRequired(f.type)) return;
-    commit(updateField(fields, key, { required: !f.required || undefined }), undefined, `${f.required ? '取消必填' : '设为必填'}「${f.label}」`);
-  }, [fields, commit]);
+  const toggleRequired = useCallback(
+    (key: string) => {
+      const f = findField(fields, key);
+      if (!f || !canToggleRequired(f.type)) return;
+      commit(
+        updateField(fields, key, { required: !f.required || undefined }),
+        undefined,
+        `${f.required ? '取消必填' : '设为必填'}「${f.label}」`,
+      );
+    },
+    [fields, commit],
+  );
 
   const openMenu = useCallback((key: string, x: number, y: number) => {
     setSelectedKeys((prev) => (prev.includes(key) ? prev : [key]));
@@ -573,48 +718,57 @@ export default function FormDesigner({ fields, onChange, settings, onSettingsCha
   }, [tplDraft, fields]);
 
   // 从「我的模板」插入字段（克隆并重置 key，追加到末尾）
-  const handleAddTemplateField = useCallback((field: WorkflowFormField) => {
-    const cloned = cloneFieldWithNewKeys(field, false);
-    commit([...fields, cloned], undefined, `插入模板字段「${cloned.label}」`);
-    selectOnly(cloned.key);
-    scrollToField(cloned.key);
-  }, [fields, commit, scrollToField, selectOnly]);
+  const handleAddTemplateField = useCallback(
+    (field: WorkflowFormField) => {
+      const cloned = cloneFieldWithNewKeys(field, false);
+      commit([...fields, cloned], undefined, `插入模板字段「${cloned.label}」`);
+      selectOnly(cloned.key);
+      scrollToField(cloned.key);
+    },
+    [fields, commit, scrollToField, selectOnly],
+  );
 
   const menuField = menu ? findField(fields, menu.key) : null;
 
   // ─── 多选（F04）：Ctrl 点选切换 / Shift 范围选 / 批量操作 ───────────────
 
-  const handleCanvasSelect = useCallback((key: string | null, opts?: { ctrl?: boolean; shift?: boolean }) => {
-    if (!key) {
-      setSelectedKeys([]);
-      return;
-    }
-    if (opts?.shift && selectedKeys.length > 0) {
-      const order = flatFields.map((f) => f.key);
-      const a = order.indexOf(selectedKeys[0]);
-      const b = order.indexOf(key);
-      if (a >= 0 && b >= 0) {
-        const [s, e] = a <= b ? [a, b] : [b, a];
-        setSelectedKeys(order.slice(s, e + 1));
+  const handleCanvasSelect = useCallback(
+    (key: string | null, opts?: { ctrl?: boolean; shift?: boolean }) => {
+      if (!key) {
+        setSelectedKeys([]);
         return;
       }
-    }
-    if (opts?.ctrl) {
-      setSelectedKeys((prev) => (prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]));
-      return;
-    }
-    setSelectedKeys([key]);
-  }, [selectedKeys, flatFields]);
+      if (opts?.shift && selectedKeys.length > 0) {
+        const order = flatFields.map((f) => f.key);
+        const a = order.indexOf(selectedKeys[0]);
+        const b = order.indexOf(key);
+        if (a >= 0 && b >= 0) {
+          const [s, e] = a <= b ? [a, b] : [b, a];
+          setSelectedKeys(order.slice(s, e + 1));
+          return;
+        }
+      }
+      if (opts?.ctrl) {
+        setSelectedKeys((prev) => (prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]));
+        return;
+      }
+      setSelectedKeys([key]);
+    },
+    [selectedKeys, flatFields],
+  );
 
   // 批量应用属性（跳过布局/展示类）
-  const batchApply = useCallback((patch: Partial<WorkflowFormField>) => {
-    let next = fields;
-    for (const k of selectedKeys) {
-      const f = findField(next, k);
-      if (f && canToggleRequired(f.type)) next = updateField(next, k, patch);
-    }
-    commit(next, undefined, `批量设置 ${selectedKeys.length} 个字段`);
-  }, [fields, selectedKeys, commit]);
+  const batchApply = useCallback(
+    (patch: Partial<WorkflowFormField>) => {
+      let next = fields;
+      for (const k of selectedKeys) {
+        const f = findField(next, k);
+        if (f && canToggleRequired(f.type)) next = updateField(next, k, patch);
+      }
+      commit(next, undefined, `批量设置 ${selectedKeys.length} 个字段`);
+    },
+    [fields, selectedKeys, commit],
+  );
 
   // 批量删除：聚合扫描选区外的依赖字段，一次确认
   const batchRemove = useCallback(() => {
@@ -636,9 +790,10 @@ export default function FormDesigner({ fields, onChange, settings, onSettingsCha
     };
     confirmDelete({
       title: `删除选中的 ${selectedKeys.length} 个字段？`,
-      content: outsideDeps.size > 0
-        ? `以下字段依赖被删字段，相关引用将被自动清理：${Array.from(outsideDeps.values()).join('、')}`
-        : '删除后可通过撤销恢复。',
+      content:
+        outsideDeps.size > 0
+          ? `以下字段依赖被删字段，相关引用将被自动清理：${Array.from(outsideDeps.values()).join('、')}`
+          : '删除后可通过撤销恢复。',
       okText: '删除',
       cancelText: '取消',
       onOk: doRemove,
@@ -668,264 +823,372 @@ export default function FormDesigner({ fields, onChange, settings, onSettingsCha
     const firstIdx = fields.findIndex((f) => f.key === ordered[0].key);
     const rest = fields.filter((f) => !picked.has(f.key));
     const insertAt = fields.slice(0, firstIdx).filter((f) => !picked.has(f.key)).length;
-    commit([...rest.slice(0, insertAt), rowField, ...rest.slice(insertAt)], undefined, `合并 ${ordered.length} 个字段为分栏`);
+    commit(
+      [...rest.slice(0, insertAt), rowField, ...rest.slice(insertAt)],
+      undefined,
+      `合并 ${ordered.length} 个字段为分栏`,
+    );
     selectOnly(rowField.key);
   }, [fields, selectedKeys, commit, selectOnly]);
 
   // 画布内联属性更新（列宽拖拽结束 / 双击均分）：一次调用即一步撤销
-  const handleCanvasUpdateField = useCallback((key: string, updates: Partial<WorkflowFormField>) => {
-    commit(updateField(fields, key, updates), undefined, '调整布局');
-  }, [fields, commit]);
+  const handleCanvasUpdateField = useCallback(
+    (key: string, updates: Partial<WorkflowFormField>) => {
+      commit(updateField(fields, key, updates), undefined, '调整布局');
+    },
+    [fields, commit],
+  );
 
   // 键盘操作由 FormDesignerHotkeys 在 form-designer 作用域内注册
 
   return (
     <HotkeysProvider scope="form-designer">
-    <SignatureModeContext.Provider value={signatureMode}>
-    <FormDesignerHotkeys
-      undo={undo}
-      redo={redo}
-      selectedKey={selectedKey}
-      selectedKeys={selectedKeys}
-      flatFields={flatFields}
-      hasClipboard={hasClipboard}
-      copyToClipboard={copyToClipboard}
-      pasteFromClipboard={pasteFromClipboard}
-      handleRemove={handleRemove}
-      batchRemove={batchRemove}
-      scrollToField={scrollToField}
-      selectOnly={selectOnly}
-      closeMenu={() => setMenu(null)}
-    />
-    <div className="fd-form-designer-shell">
-      {/* 顶部工具栏：撤销 / 重做（由外部工具栏接管时隐藏） */}
-      {showToolbar && (
-        <div className="fd-form-designer__toolbar">
-          <Tooltip content={`撤销 (${undoKey})`}>
-            <Button
-              size="small"
-              theme="borderless"
-              type="tertiary"
-              icon={<Undo2 size={15} />}
-              disabled={!canUndo}
-              onClick={undo}
-              aria-label="撤销"
-              aria-keyshortcuts={undoAria}
-            />
-          </Tooltip>
-          <Tooltip content={`重做 (${redoKey})`}>
-            <Button
-              size="small"
-              theme="borderless"
-              type="tertiary"
-              icon={<Redo2 size={15} />}
-              disabled={!canRedo}
-              onClick={redo}
-              aria-label="重做"
-              aria-keyshortcuts={redoAria}
-            />
-          </Tooltip>
-          <Dropdown
-            trigger="click"
-            position="bottomLeft"
-            render={(
-              <Dropdown.Menu className="fd-history-menu">
-                {getHistoryEntries().entries.slice().reverse().map((en) => (
-                  <Dropdown.Item
-                    key={en.index}
-                    active={en.index === hist.pointer}
-                    onClick={() => jumpTo(en.index)}
-                  >
-                    <span className="fd-history-menu__idx">{en.index}</span>
-                    {en.label}
-                  </Dropdown.Item>
-                ))}
-              </Dropdown.Menu>
-            )}
-          >
-            <Button size="small" theme="borderless" type="tertiary" icon={<History size={15} />} aria-label="历史记录" />
-          </Dropdown>
-          <span className="fd-form-designer__toolbar-hint">点击或拖拽左侧控件添加字段 · {undoKey} 撤销 / {redoKey} 重做</span>
-        </div>
-      )}
+      <SignatureModeContext.Provider value={signatureMode}>
+        <FormDesignerHotkeys
+          undo={undo}
+          redo={redo}
+          selectedKey={selectedKey}
+          selectedKeys={selectedKeys}
+          flatFields={flatFields}
+          hasClipboard={hasClipboard}
+          copyToClipboard={copyToClipboard}
+          pasteFromClipboard={pasteFromClipboard}
+          handleRemove={handleRemove}
+          batchRemove={batchRemove}
+          scrollToField={scrollToField}
+          selectOnly={selectOnly}
+          closeMenu={() => setMenu(null)}
+        />
+        <div className="fd-form-designer-shell">
+          {/* 顶部工具栏：撤销 / 重做（由外部工具栏接管时隐藏） */}
+          {showToolbar && (
+            <div className="fd-form-designer__toolbar">
+              <Tooltip content={`撤销 (${undoKey})`}>
+                <Button
+                  size="small"
+                  theme="borderless"
+                  type="tertiary"
+                  icon={<Undo2 size={15} />}
+                  disabled={!canUndo}
+                  onClick={undo}
+                  aria-label="撤销"
+                  aria-keyshortcuts={undoAria}
+                />
+              </Tooltip>
+              <Tooltip content={`重做 (${redoKey})`}>
+                <Button
+                  size="small"
+                  theme="borderless"
+                  type="tertiary"
+                  icon={<Redo2 size={15} />}
+                  disabled={!canRedo}
+                  onClick={redo}
+                  aria-label="重做"
+                  aria-keyshortcuts={redoAria}
+                />
+              </Tooltip>
+              <Dropdown
+                trigger="click"
+                position="bottomLeft"
+                render={
+                  <Dropdown.Menu className="fd-history-menu">
+                    {getHistoryEntries()
+                      .entries.slice()
+                      .reverse()
+                      .map((en) => (
+                        <Dropdown.Item
+                          key={en.index}
+                          active={en.index === hist.pointer}
+                          onClick={() => jumpTo(en.index)}
+                        >
+                          <span className="fd-history-menu__idx">{en.index}</span>
+                          {en.label}
+                        </Dropdown.Item>
+                      ))}
+                  </Dropdown.Menu>
+                }
+              >
+                <Button
+                  size="small"
+                  theme="borderless"
+                  type="tertiary"
+                  icon={<History size={15} />}
+                  aria-label="历史记录"
+                />
+              </Dropdown>
+              <span className="fd-form-designer__toolbar-hint">
+                点击或拖拽左侧控件添加字段 · {undoKey} 撤销 / {redoKey} 重做
+              </span>
+            </div>
+          )}
 
-      <div className="fd-form-designer">
-        {/* 左侧：控件面板 / 大纲树 */}
-        <div className="fd-form-designer__palette">
-          <Tabs collapsible="auto" type="line" size="small" className="fd-form-designer__palette-tabs" lazyRender>
-            <TabPane tab="控件" itemKey="palette">
-              <FieldPalette onAddField={handleAddField} onAddTemplateField={handleAddTemplateField} />
-            </TabPane>
-            <TabPane tab="大纲" itemKey="outline">
-              <FormOutline
+          <div className="fd-form-designer">
+            {/* 左侧：控件面板 / 大纲树 */}
+            <div className="fd-form-designer__palette">
+              <Tabs collapsible="auto" type="line" size="small" className="fd-form-designer__palette-tabs" lazyRender>
+                <TabPane tab="控件" itemKey="palette">
+                  <FieldPalette onAddField={handleAddField} onAddTemplateField={handleAddTemplateField} />
+                </TabPane>
+                <TabPane tab="大纲" itemKey="outline">
+                  <FormOutline
+                    fields={fields}
+                    selectedKey={selectedKey}
+                    onSelect={(key) => {
+                      selectOnly(key);
+                      scrollToField(key);
+                    }}
+                  />
+                </TabPane>
+              </Tabs>
+            </div>
+
+            {/* 中间：画布 */}
+            <div className="fd-form-designer__canvas" ref={canvasRef}>
+              <FormCanvas
                 fields={fields}
-                selectedKey={selectedKey}
-                onSelect={(key) => { selectOnly(key); scrollToField(key); }}
+                settings={settings}
+                selectedKeys={selectedKeys}
+                onSelect={handleCanvasSelect}
+                onMoveField={handleMoveField}
+                onRemove={handleRemove}
+                onCopy={handleCopy}
+                onDropNew={handleDropNew}
+                onContextMenu={openMenu}
+                onUpdateField={handleCanvasUpdateField}
               />
-            </TabPane>
-          </Tabs>
-        </div>
-
-        {/* 中间：画布 */}
-        <div className="fd-form-designer__canvas" ref={canvasRef}>
-          <FormCanvas
-            fields={fields}
-            settings={settings}
-            selectedKeys={selectedKeys}
-            onSelect={handleCanvasSelect}
-            onMoveField={handleMoveField}
-            onRemove={handleRemove}
-            onCopy={handleCopy}
-            onDropNew={handleDropNew}
-            onContextMenu={openMenu}
-            onUpdateField={handleCanvasUpdateField}
-          />
-        </div>
-
-        {/* 右侧：属性配置 / 多选批量操作（窄屏浮层化，空闲时隐藏） */}
-        <div className={`fd-form-designer__config${selectedKeys.length <= 1 && !selectedField ? ' fd-form-designer__config--idle' : ''}`}>
-          <button
-            type="button"
-            className="fd-form-designer__config-close"
-            aria-label="关闭配置面板"
-            onClick={() => { setSelectedKeys([]); selectOnly(null); }}
-          >
-            <X size={14} />
-          </button>
-          {selectedKeys.length > 1 ? (
-            <div className="fd-form-batch">
-              <Typography.Text strong>已选中 {selectedKeys.length} 个字段</Typography.Text>
-              <Typography.Text type="tertiary" size="small" style={{ display: 'block', margin: '4px 0 12px' }}>
-                Ctrl+点击 增减选择，Shift+点击 范围选择
-              </Typography.Text>
-              <div className="fd-form-batch__section">
-                <Typography.Text strong size="small">字段宽度</Typography.Text>
-                <div className="fd-form-batch__row">
-                  {COLUMN_SPAN_OPTIONS.map((opt) => (
-                    <Button key={opt.value} size="small" type="tertiary" onClick={() => batchApply({ columnSpan: opt.value === 24 ? undefined : opt.value })}>
-                      {opt.label}
-                    </Button>
-                  ))}
-                </div>
-              </div>
-              <div className="fd-form-batch__section">
-                <Typography.Text strong size="small">批量设置</Typography.Text>
-                <div className="fd-form-batch__row">
-                  <Button size="small" type="tertiary" onClick={() => batchApply({ required: true })}>设为必填</Button>
-                  <Button size="small" type="tertiary" onClick={() => batchApply({ required: undefined })}>取消必填</Button>
-                  <Button size="small" type="tertiary" onClick={() => batchApply({ readOnly: true })}>设为只读</Button>
-                  <Button size="small" type="tertiary" onClick={() => batchApply({ readOnly: undefined })}>取消只读</Button>
-                </div>
-              </div>
-              <div className="fd-form-batch__section">
-                <Typography.Text strong size="small">结构操作</Typography.Text>
-                <div className="fd-form-batch__row">
-                  <Button size="small" type="primary" theme="light" icon={<Columns size={13} />} onClick={mergeToRow}>合并为分栏</Button>
-                  <Button size="small" type="danger" theme="light" icon={<Trash2 size={13} />} onClick={batchRemove}>批量删除</Button>
-                </div>
-              </div>
-              <Button size="small" type="tertiary" theme="borderless" onClick={() => setSelectedKeys([])}>取消多选（Esc）</Button>
             </div>
-          ) : selectedField ? (
-            <>
-              {duplicateLabelCount > 0 && (
-                <div className="fd-form-designer__field-warning">
-                  当前表单已有 {duplicateLabelCount} 个同名字段，建议调整名称以便审批条件和报表识别。
-                </div>
-              )}
-              <FieldConfigPanel
-                field={selectedField}
-                allFields={fields}
-                onChange={handleFieldChange}
-                onRenameKey={handleRenameKey}
-              />
-            </>
-          ) : (
-            <div className="fd-form-designer__config-empty">
-              <span>点击左侧字段进行配置</span>
-            </div>
-          )}
-        </div>
-      </div>
 
-      {/* 画布右键菜单 */}
-      {menu && menuField && (
-        <CursorContextDropdown
-          point={menu}
-          contextKey={menu.key}
-          onClose={() => setMenu(null)}
-          render={(
-            <Dropdown.Menu style={{ minWidth: 176 }}>
-              <Dropdown.Item icon={<ArrowUp size={13} />} onClick={() => { handleMoveSibling(menu.key, -1); setMenu(null); }}>
-                上移
-              </Dropdown.Item>
-              <Dropdown.Item icon={<ArrowDown size={13} />} onClick={() => { handleMoveSibling(menu.key, 1); setMenu(null); }}>
-                下移
-              </Dropdown.Item>
-              <Dropdown.Divider />
-              <Dropdown.Item icon={<CopyIcon size={13} />} onClick={() => { copyToClipboard(menu.key); setMenu(null); }}>
-                <span className="fd-form-menu__content">复制 <span className="fd-form-menu__hint">Ctrl+C</span></span>
-              </Dropdown.Item>
-              <Dropdown.Item
-                icon={<ClipboardPaste size={13} />}
-                disabled={!hasClipboard}
-                onClick={() => { pasteFromClipboard(menu.key); setMenu(null); }}
+            {/* 右侧：属性配置 / 多选批量操作（窄屏浮层化，空闲时隐藏） */}
+            <div
+              className={`fd-form-designer__config${selectedKeys.length <= 1 && !selectedField ? ' fd-form-designer__config--idle' : ''}`}
+            >
+              <button
+                type="button"
+                className="fd-form-designer__config-close"
+                aria-label="关闭配置面板"
+                onClick={() => {
+                  setSelectedKeys([]);
+                  selectOnly(null);
+                }}
               >
-                <span className="fd-form-menu__content">粘贴到其后 <span className="fd-form-menu__hint">Ctrl+V</span></span>
-              </Dropdown.Item>
-              <Dropdown.Item icon={<CopyPlus size={13} />} onClick={() => { handleCopy(menu.key); setMenu(null); }}>
-                创建副本
-              </Dropdown.Item>
-              <Dropdown.Item
-                icon={<BookmarkPlus size={13} />}
-                onClick={() => { setTplDraft({ key: menu.key, name: menuField.label || '' }); setMenu(null); }}
-              >
-                存为我的模板
-              </Dropdown.Item>
-              {canToggleRequired(menuField.type) && (
+                <X size={14} />
+              </button>
+              {selectedKeys.length > 1 ? (
+                <div className="fd-form-batch">
+                  <Typography.Text strong>已选中 {selectedKeys.length} 个字段</Typography.Text>
+                  <Typography.Text type="tertiary" size="small" style={{ display: 'block', margin: '4px 0 12px' }}>
+                    Ctrl+点击 增减选择，Shift+点击 范围选择
+                  </Typography.Text>
+                  <div className="fd-form-batch__section">
+                    <Typography.Text strong size="small">
+                      字段宽度
+                    </Typography.Text>
+                    <div className="fd-form-batch__row">
+                      {COLUMN_SPAN_OPTIONS.map((opt) => (
+                        <Button
+                          key={opt.value}
+                          size="small"
+                          type="tertiary"
+                          onClick={() => batchApply({ columnSpan: opt.value === 24 ? undefined : opt.value })}
+                        >
+                          {opt.label}
+                        </Button>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="fd-form-batch__section">
+                    <Typography.Text strong size="small">
+                      批量设置
+                    </Typography.Text>
+                    <div className="fd-form-batch__row">
+                      <Button size="small" type="tertiary" onClick={() => batchApply({ required: true })}>
+                        设为必填
+                      </Button>
+                      <Button size="small" type="tertiary" onClick={() => batchApply({ required: undefined })}>
+                        取消必填
+                      </Button>
+                      <Button size="small" type="tertiary" onClick={() => batchApply({ readOnly: true })}>
+                        设为只读
+                      </Button>
+                      <Button size="small" type="tertiary" onClick={() => batchApply({ readOnly: undefined })}>
+                        取消只读
+                      </Button>
+                    </div>
+                  </div>
+                  <div className="fd-form-batch__section">
+                    <Typography.Text strong size="small">
+                      结构操作
+                    </Typography.Text>
+                    <div className="fd-form-batch__row">
+                      <Button
+                        size="small"
+                        type="primary"
+                        theme="light"
+                        icon={<Columns size={13} />}
+                        onClick={mergeToRow}
+                      >
+                        合并为分栏
+                      </Button>
+                      <Button
+                        size="small"
+                        type="danger"
+                        theme="light"
+                        icon={<Trash2 size={13} />}
+                        onClick={batchRemove}
+                      >
+                        批量删除
+                      </Button>
+                    </div>
+                  </div>
+                  <Button size="small" type="tertiary" theme="borderless" onClick={() => setSelectedKeys([])}>
+                    取消多选（Esc）
+                  </Button>
+                </div>
+              ) : selectedField ? (
                 <>
-                  <Dropdown.Divider />
-                  <Dropdown.Item icon={<Asterisk size={13} />} onClick={() => { toggleRequired(menu.key); setMenu(null); }}>
-                    {menuField.required ? '取消必填' : '设为必填'}
-                  </Dropdown.Item>
+                  {duplicateLabelCount > 0 && (
+                    <div className="fd-form-designer__field-warning">
+                      当前表单已有 {duplicateLabelCount} 个同名字段，建议调整名称以便审批条件和报表识别。
+                    </div>
+                  )}
+                  <FieldConfigPanel
+                    field={selectedField}
+                    allFields={fields}
+                    onChange={handleFieldChange}
+                    onRenameKey={handleRenameKey}
+                  />
                 </>
+              ) : (
+                <div className="fd-form-designer__config-empty">
+                  <span>点击左侧字段进行配置</span>
+                </div>
               )}
-              <Dropdown.Divider />
-              <Dropdown.Item
-                type="danger"
-                icon={<Trash2 size={13} />}
-                onClick={() => { handleRemove(menu.key); setMenu(null); }}
-              >
-                <span className="fd-form-menu__content">删除 <span className="fd-form-menu__hint">Del</span></span>
-              </Dropdown.Item>
-            </Dropdown.Menu>
-          )}
-        />
-      )}
+            </div>
+          </div>
 
-      {/* 存为我的模板 */}
-      <Modal
-        title="存为我的模板"
-        visible={tplDraft != null}
-        onCancel={() => setTplDraft(null)}
-        onOk={saveAsTemplate}
-        okText="保存"
-        cancelText="取消"
-        width={400}
-        closeOnEsc
-      >
-        <Typography.Text type="tertiary" size="small" style={{ display: 'block', marginBottom: 8 }}>
-          将当前字段（含校验、联动等全部配置）保存到本地模板库，插入时自动重新生成字段标识。
-        </Typography.Text>
-        <Input
-          value={tplDraft?.name ?? ''}
-          onChange={(v) => setTplDraft((prev) => (prev ? { ...prev, name: v } : prev))}
-          placeholder="模板名称"
-          onEnterPress={saveAsTemplate}
-        />
-      </Modal>
-    </div>
-    </SignatureModeContext.Provider>
+          {/* 画布右键菜单 */}
+          {menu && menuField && (
+            <CursorContextDropdown
+              point={menu}
+              contextKey={menu.key}
+              onClose={() => setMenu(null)}
+              render={
+                <Dropdown.Menu style={{ minWidth: 176 }}>
+                  <Dropdown.Item
+                    icon={<ArrowUp size={13} />}
+                    onClick={() => {
+                      handleMoveSibling(menu.key, -1);
+                      setMenu(null);
+                    }}
+                  >
+                    上移
+                  </Dropdown.Item>
+                  <Dropdown.Item
+                    icon={<ArrowDown size={13} />}
+                    onClick={() => {
+                      handleMoveSibling(menu.key, 1);
+                      setMenu(null);
+                    }}
+                  >
+                    下移
+                  </Dropdown.Item>
+                  <Dropdown.Divider />
+                  <Dropdown.Item
+                    icon={<CopyIcon size={13} />}
+                    onClick={() => {
+                      copyToClipboard(menu.key);
+                      setMenu(null);
+                    }}
+                  >
+                    <span className="fd-form-menu__content">
+                      复制 <span className="fd-form-menu__hint">Ctrl+C</span>
+                    </span>
+                  </Dropdown.Item>
+                  <Dropdown.Item
+                    icon={<ClipboardPaste size={13} />}
+                    disabled={!hasClipboard}
+                    onClick={() => {
+                      pasteFromClipboard(menu.key);
+                      setMenu(null);
+                    }}
+                  >
+                    <span className="fd-form-menu__content">
+                      粘贴到其后 <span className="fd-form-menu__hint">Ctrl+V</span>
+                    </span>
+                  </Dropdown.Item>
+                  <Dropdown.Item
+                    icon={<CopyPlus size={13} />}
+                    onClick={() => {
+                      handleCopy(menu.key);
+                      setMenu(null);
+                    }}
+                  >
+                    创建副本
+                  </Dropdown.Item>
+                  <Dropdown.Item
+                    icon={<BookmarkPlus size={13} />}
+                    onClick={() => {
+                      setTplDraft({ key: menu.key, name: menuField.label || '' });
+                      setMenu(null);
+                    }}
+                  >
+                    存为我的模板
+                  </Dropdown.Item>
+                  {canToggleRequired(menuField.type) && (
+                    <>
+                      <Dropdown.Divider />
+                      <Dropdown.Item
+                        icon={<Asterisk size={13} />}
+                        onClick={() => {
+                          toggleRequired(menu.key);
+                          setMenu(null);
+                        }}
+                      >
+                        {menuField.required ? '取消必填' : '设为必填'}
+                      </Dropdown.Item>
+                    </>
+                  )}
+                  <Dropdown.Divider />
+                  <Dropdown.Item
+                    type="danger"
+                    icon={<Trash2 size={13} />}
+                    onClick={() => {
+                      handleRemove(menu.key);
+                      setMenu(null);
+                    }}
+                  >
+                    <span className="fd-form-menu__content">
+                      删除 <span className="fd-form-menu__hint">Del</span>
+                    </span>
+                  </Dropdown.Item>
+                </Dropdown.Menu>
+              }
+            />
+          )}
+
+          {/* 存为我的模板 */}
+          <Modal
+            title="存为我的模板"
+            visible={tplDraft != null}
+            onCancel={() => setTplDraft(null)}
+            onOk={saveAsTemplate}
+            okText="保存"
+            cancelText="取消"
+            width={400}
+            closeOnEsc
+          >
+            <Typography.Text type="tertiary" size="small" style={{ display: 'block', marginBottom: 8 }}>
+              将当前字段（含校验、联动等全部配置）保存到本地模板库，插入时自动重新生成字段标识。
+            </Typography.Text>
+            <Input
+              value={tplDraft?.name ?? ''}
+              onChange={(v) => setTplDraft((prev) => (prev ? { ...prev, name: v } : prev))}
+              placeholder="模板名称"
+              onEnterPress={saveAsTemplate}
+            />
+          </Modal>
+        </div>
+      </SignatureModeContext.Provider>
     </HotkeysProvider>
   );
 }

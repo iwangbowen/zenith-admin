@@ -9,24 +9,44 @@ import { requestId } from 'hono/request-id';
 import { HTTPException } from 'hono/http-exception';
 
 const mocks = vi.hoisted(() => ({
-  recordErrorEventBatch: vi.fn(async (inputs: unknown[]) => inputs.map(() => ({ groupId: 1, isNewGroup: true, count: 1 }))),
+  recordErrorEventBatch: vi.fn(async (inputs: unknown[]) =>
+    inputs.map(() => ({ groupId: 1, isNewGroup: true, count: 1 })),
+  ),
   bumpErrorGroupCounts: vi.fn(async () => undefined),
 }));
 
-vi.mock('./store', () => ({ recordErrorEventBatch: mocks.recordErrorEventBatch, bumpErrorGroupCounts: mocks.bumpErrorGroupCounts }));
-vi.mock('../settings', () => ({ getSettings: async () => { throw new Error('unavailable'); } }));
+vi.mock('./store', () => ({
+  recordErrorEventBatch: mocks.recordErrorEventBatch,
+  bumpErrorGroupCounts: mocks.bumpErrorGroupCounts,
+}));
+vi.mock('../settings', () => ({
+  getSettings: async () => {
+    throw new Error('unavailable');
+  },
+}));
 vi.mock('../context', () => ({ currentUserOrNull: () => ({ userId: 9, username: 'ops', tenantId: 2 }) }));
 vi.mock('../member-context', () => ({ currentMemberOrNull: () => undefined }));
 vi.mock('../trace-context', () => ({ currentCorrelationId: () => 'trace-from-als' }));
 vi.mock('../fatal-handlers', () => ({ isFatalShutdownInProgress: () => false }));
 vi.mock('../process-identity', () => ({ PROCESS_HOSTNAME: 'host-a', PROCESS_PID: 1 }));
 vi.mock('../../config', () => ({
-  config: { nodeEnv: 'production', roles: { label: 'api' }, otel: { enabled: false, serviceVersion: 'test' }, log: { level: 'error', dir: 'logs', maxFiles: 1, pretty: false } },
+  config: {
+    nodeEnv: 'production',
+    roles: { label: 'api' },
+    otel: { enabled: false, serviceVersion: 'test' },
+    log: { level: 'error', dir: 'logs', maxFiles: 1, pretty: false },
+  },
 }));
 
 import logger from '../logger';
 import { errBody, internalErrorBody } from '../openapi-schemas';
-import { __resetErrorReporterForTests, captureRequestException, flushErrorReporter, startErrorReporter, stopErrorReporter } from './reporter';
+import {
+  __resetErrorReporterForTests,
+  captureRequestException,
+  flushErrorReporter,
+  startErrorReporter,
+  stopErrorReporter,
+} from './reporter';
 import type { ErrorEventInput } from './types';
 
 function buildApp() {
@@ -36,8 +56,12 @@ function buildApp() {
     await c.req.json();
     throw new TypeError('Cannot read properties of undefined');
   });
-  app.get('/api/probe/business', () => { throw new HTTPException(400, { message: '参数错误' }); });
-  app.get('/api/probe/upstream', () => { throw new HTTPException(502, { message: '上游不可用' }); });
+  app.get('/api/probe/business', () => {
+    throw new HTTPException(400, { message: '参数错误' });
+  });
+  app.get('/api/probe/upstream', () => {
+    throw new HTTPException(502, { message: '上游不可用' });
+  });
   app.onError((err, c) => {
     if (err instanceof HTTPException) {
       if (err.status >= 500) void captureRequestException(err, c, { status: err.status });
@@ -60,7 +84,9 @@ describe('HTTP 异常采集', () => {
     __resetErrorReporterForTests();
     startErrorReporter();
   });
-  afterEach(async () => { await stopErrorReporter(10); });
+  afterEach(async () => {
+    await stopErrorReporter(10);
+  });
 
   it('未捕获异常 → 500 带 correlationId；事件含路由模板 / 状态 / 脱敏请求体，且不被 logger 兜底网重复记录', async () => {
     const res = await buildApp().request('http://localhost/api/probe/42?token=abc&page=1', {
@@ -76,8 +102,20 @@ describe('HTTP 异常采集', () => {
     const inputs = stored();
     expect(inputs).toHaveLength(1);
     const [input] = inputs;
-    expect(input).toMatchObject({ errorType: 'server_exception', level: 'error', message: 'Cannot read properties of undefined', identity: 'u:9' });
-    expect(input.event).toMatchObject({ route: '/api/probe/:id', httpStatus: 500, httpMethod: 'POST', errorName: 'TypeError', correlationId: 'trace-from-als', affectedTenantId: 2 });
+    expect(input).toMatchObject({
+      errorType: 'server_exception',
+      level: 'error',
+      message: 'Cannot read properties of undefined',
+      identity: 'u:9',
+    });
+    expect(input.event).toMatchObject({
+      route: '/api/probe/:id',
+      httpStatus: 500,
+      httpMethod: 'POST',
+      errorName: 'TypeError',
+      correlationId: 'trace-from-als',
+      affectedTenantId: 2,
+    });
     const request = (input.event.context as { request: Record<string, unknown> }).request;
     expect(request.headers).toEqual({ 'content-type': 'application/json', 'x-request-id': 'req-abc' });
     expect(request.query).toEqual({ token: '***', page: '1' });

@@ -3,7 +3,16 @@ import { systemSchedulerContract } from '@zenith/shared/platform';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
 import { lazyService } from '../../lib/lazy-service';
-const { acknowledgeSystemSchedulerRunAlert, cleanupSystemSchedulerRuns, getSystemSchedulerRun, listSystemSchedulerNodes, listSystemSchedulerRuns, listSystemSchedulerTasks, runSystemSchedulerTask, updateSystemSchedulerTaskConfig } = lazyService(() => import('../../services/tasks/system-scheduler.service'));
+const {
+  acknowledgeSystemSchedulerRunAlert,
+  cleanupSystemSchedulerRuns,
+  getSystemSchedulerRun,
+  listSystemSchedulerNodes,
+  listSystemSchedulerRuns,
+  listSystemSchedulerTasks,
+  runSystemSchedulerTask,
+  updateSystemSchedulerTaskConfig,
+} = lazyService(() => import('../../services/tasks/system-scheduler.service'));
 
 const systemSchedulerRoutes = new OpenAPIHono({ defaultHook: validationHook });
 
@@ -20,7 +29,8 @@ const runDetailRoute = defineContractRoute(systemSchedulerContract.runDetail, {
 });
 
 const acknowledgeAlertRoute = defineContractRoute(systemSchedulerContract.acknowledgeAlert, {
-  handler: async (c) => c.json(okBody(await acknowledgeSystemSchedulerRunAlert(c.req.valid('param').id, c.req.valid('json').note)), 200),
+  handler: async (c) =>
+    c.json(okBody(await acknowledgeSystemSchedulerRunAlert(c.req.valid('param').id, c.req.valid('json').note)), 200),
 });
 
 const nodesRoute = defineContractRoute(systemSchedulerContract.nodes, {
@@ -32,13 +42,23 @@ const runRoute = defineContractRoute(systemSchedulerContract.runTask, {
 });
 
 const updateConfigRoute = defineContractRoute(systemSchedulerContract.updateTaskConfig, {
-  handler: async (c) => c.json(okBody(await updateSystemSchedulerTaskConfig(c.req.valid('param').name, c.req.valid('json'))), 200),
+  handler: async (c) =>
+    c.json(okBody(await updateSystemSchedulerTaskConfig(c.req.valid('param').name, c.req.valid('json'))), 200),
 });
 
 const cleanupRunsRoute = defineContractRoute(systemSchedulerContract.cleanupRuns, {
   handler: async (c) => c.json(okBody(await cleanupSystemSchedulerRuns(c.req.valid('query')), '清理完成'), 200),
 });
 
-systemSchedulerRoutes.openapiRoutes([tasksRoute, runsRoute, cleanupRunsRoute, runDetailRoute, acknowledgeAlertRoute, nodesRoute, runRoute, updateConfigRoute] as const);
+systemSchedulerRoutes.openapiRoutes([
+  tasksRoute,
+  runsRoute,
+  cleanupRunsRoute,
+  runDetailRoute,
+  acknowledgeAlertRoute,
+  nodesRoute,
+  runRoute,
+  updateConfigRoute,
+] as const);
 
 export default systemSchedulerRoutes;

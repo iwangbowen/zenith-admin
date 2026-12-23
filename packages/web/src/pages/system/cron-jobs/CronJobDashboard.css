@@ -124,7 +124,7 @@
 }
 
 .cron-mono {
-  font-family: Menlo, Consolas, "Courier New", monospace;
+  font-family: Menlo, Consolas, 'Courier New', monospace;
   font-variant-numeric: tabular-nums;
 }
 
@@ -153,9 +153,15 @@
   border-radius: 50%;
 }
 
-.cron-alert__level--danger { background: var(--semi-color-danger); }
-.cron-alert__level--warning { background: var(--semi-color-warning); }
-.cron-alert__level--info { background: var(--semi-color-text-3); }
+.cron-alert__level--danger {
+  background: var(--semi-color-danger);
+}
+.cron-alert__level--warning {
+  background: var(--semi-color-warning);
+}
+.cron-alert__level--info {
+  background: var(--semi-color-text-3);
+}
 
 .cron-alert__job {
   flex-shrink: 0;
@@ -266,9 +272,15 @@
   font-size: 11px;
 }
 
-.cron-trend--up { color: var(--semi-color-success); }
-.cron-trend--down { color: var(--semi-color-danger); }
-.cron-trend--worse { color: var(--semi-color-warning); }
+.cron-trend--up {
+  color: var(--semi-color-success);
+}
+.cron-trend--down {
+  color: var(--semi-color-danger);
+}
+.cron-trend--worse {
+  color: var(--semi-color-warning);
+}
 
 /* ── 近 N 次执行状态块 ── */
 .cron-result-blocks {

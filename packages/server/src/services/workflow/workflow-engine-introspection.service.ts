@@ -3,10 +3,45 @@ import { workflowMonitorScope } from './workflow-access';
 import { getWorkflowHealthSummary } from './workflow-health.service';
 import { and, asc, desc, eq, gte, inArray, isNotNull, lt, notInArray, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
-import type { WorkflowEngineApdex, WorkflowEngineComponent, WorkflowEngineComponentStatus, WorkflowEngineDefinitionSnapshot, WorkflowEngineEventBucket, WorkflowEngineHistogramBucket, WorkflowEngineInstanceBucket, WorkflowEngineIntrospection, WorkflowEngineMetric, WorkflowEngineQueueKey, WorkflowEngineQueueSnapshot, WorkflowEngineRuntimeIssue, WorkflowEngineRuntimeTask, WorkflowEngineScoreFactor, WorkflowEngineTelemetry, WorkflowEngineThresholds, WorkflowEngineTriggerExecution, WorkflowEngineOutboxEvent, WorkflowFlowData, WorkflowInstancePriority } from '@zenith/shared/workflow';
-import { buildWorkflowEngineQueueSnapshot as queueSnapshot, worstWorkflowEngineStatus as worstStatus } from '@zenith/shared/workflow';
+import type {
+  WorkflowEngineApdex,
+  WorkflowEngineComponent,
+  WorkflowEngineComponentStatus,
+  WorkflowEngineDefinitionSnapshot,
+  WorkflowEngineEventBucket,
+  WorkflowEngineHistogramBucket,
+  WorkflowEngineInstanceBucket,
+  WorkflowEngineIntrospection,
+  WorkflowEngineMetric,
+  WorkflowEngineQueueKey,
+  WorkflowEngineQueueSnapshot,
+  WorkflowEngineRuntimeIssue,
+  WorkflowEngineRuntimeTask,
+  WorkflowEngineScoreFactor,
+  WorkflowEngineTelemetry,
+  WorkflowEngineThresholds,
+  WorkflowEngineTriggerExecution,
+  WorkflowEngineOutboxEvent,
+  WorkflowFlowData,
+  WorkflowInstancePriority,
+} from '@zenith/shared/workflow';
+import {
+  buildWorkflowEngineQueueSnapshot as queueSnapshot,
+  worstWorkflowEngineStatus as worstStatus,
+} from '@zenith/shared/workflow';
 import { db } from '../../db';
-import { eventConsumerDeliveries, eventConsumerAttempts, eventOutbox, workflowDefinitions, workflowInstances, workflowJobExecutions, workflowJobs, workflowTasks, workflowTokens, users } from '../../db/schema';
+import {
+  eventConsumerDeliveries,
+  eventConsumerAttempts,
+  eventOutbox,
+  workflowDefinitions,
+  workflowInstances,
+  workflowJobExecutions,
+  workflowJobs,
+  workflowTasks,
+  workflowTokens,
+  users,
+} from '../../db/schema';
 import { currentUser, hasPermission } from '../../lib/context';
 import { getDataScopeCondition } from '../../lib/data-scope';
 import { formatDateTime, formatNullableDateTime, parseDateTimeInput } from '../../lib/datetime';
@@ -43,7 +78,8 @@ const COMPONENT_LABELS: Record<ComponentKey, { name: string; description: string
   },
   triggerDispatcher: {
     name: '触发器调度器',
-    description: '监听 node.entered，对 trigger 节点执行 webhook/callback/updateData/deleteData 副作用，并维护重试状态。',
+    description:
+      '监听 node.entered，对 trigger 节点执行 webhook/callback/updateData/deleteData 副作用，并维护重试状态。',
   },
   externalApprover: {
     name: '外部审批分派',
@@ -77,7 +113,13 @@ function isDateTimeDue(value: string | null | undefined, boundary: Date): boolea
   return parsed != null && parsed.getTime() <= boundary.getTime();
 }
 
-function metric(label: string, value: number | string, status?: WorkflowEngineComponentStatus, hint?: string | null, unit?: string | null): WorkflowEngineMetric {
+function metric(
+  label: string,
+  value: number | string,
+  status?: WorkflowEngineComponentStatus,
+  hint?: string | null,
+  unit?: string | null,
+): WorkflowEngineMetric {
   return { label, value, status: status ?? null, hint: hint ?? null, unit: unit ?? null };
 }
 
@@ -120,32 +162,35 @@ function validateDefinitions(rows: Array<typeof workflowDefinitions.$inferSelect
   };
 }
 
-function mapRuntimeTask(row: {
-  queue: WorkflowEngineQueueKey;
-  taskId: number;
-  instanceId: number;
-  instanceTitle: string;
-  serialNo: string | null;
-  definitionId: number;
-  definitionName: string | null;
-  nodeKey: string;
-  nodeName: string;
-  nodeType: typeof workflowTasks.$inferSelect['nodeType'];
-  status: typeof workflowTasks.$inferSelect['status'];
-  assigneeId: number | null;
-  assigneeName: string | null;
-  assigneeAvatar: string | null;
-  priority: string;
-  externalCallbackId: string | null;
-  externalDispatchStatus: WorkflowEngineRuntimeTask['externalDispatchStatus'];
-  triggerDispatchStatus: WorkflowEngineRuntimeTask['triggerDispatchStatus'];
-  triggerAttempt: number;
-  triggerNextRetryAt: Date | null;
-  triggerLastError: string | null;
-  timeoutAt: Date | null;
-  wakeAt: Date | null;
-  createdAt: Date;
-}, now: Date): WorkflowEngineRuntimeTask {
+function mapRuntimeTask(
+  row: {
+    queue: WorkflowEngineQueueKey;
+    taskId: number;
+    instanceId: number;
+    instanceTitle: string;
+    serialNo: string | null;
+    definitionId: number;
+    definitionName: string | null;
+    nodeKey: string;
+    nodeName: string;
+    nodeType: (typeof workflowTasks.$inferSelect)['nodeType'];
+    status: (typeof workflowTasks.$inferSelect)['status'];
+    assigneeId: number | null;
+    assigneeName: string | null;
+    assigneeAvatar: string | null;
+    priority: string;
+    externalCallbackId: string | null;
+    externalDispatchStatus: WorkflowEngineRuntimeTask['externalDispatchStatus'];
+    triggerDispatchStatus: WorkflowEngineRuntimeTask['triggerDispatchStatus'];
+    triggerAttempt: number;
+    triggerNextRetryAt: Date | null;
+    triggerLastError: string | null;
+    timeoutAt: Date | null;
+    wakeAt: Date | null;
+    createdAt: Date;
+  },
+  now: Date,
+): WorkflowEngineRuntimeTask {
   return {
     queue: row.queue,
     taskId: row.taskId,
@@ -187,19 +232,32 @@ function mapTriggerExecution(row: {
   };
 }
 
-function mapOutboxEvent(row: { delivery: typeof eventConsumerDeliveries.$inferSelect; event: typeof eventOutbox.$inferSelect }, now: Date): WorkflowEngineOutboxEvent {
+function mapOutboxEvent(
+  row: { delivery: typeof eventConsumerDeliveries.$inferSelect; event: typeof eventOutbox.$inferSelect },
+  now: Date,
+): WorkflowEngineOutboxEvent {
   const payload = row.event.payload;
   const rawInstanceId = payload.instanceId;
   const rawTask = payload.task;
   const rawTaskId = rawTask && typeof rawTask === 'object' && 'id' in rawTask ? (rawTask as { id?: unknown }).id : null;
-  const status = row.delivery.status === 'succeeded' || row.delivery.status === 'skipped'
-    ? 'success' : row.delivery.status === 'running' ? 'processing' : row.delivery.status === 'dead' ? 'failed' : row.delivery.status;
+  const status =
+    row.delivery.status === 'succeeded' || row.delivery.status === 'skipped'
+      ? 'success'
+      : row.delivery.status === 'running'
+        ? 'processing'
+        : row.delivery.status === 'dead'
+          ? 'failed'
+          : row.delivery.status;
   return {
-    id: row.delivery.id, eventId: row.event.eventId, eventType: row.event.eventType,
+    id: row.delivery.id,
+    eventId: row.event.eventId,
+    eventType: row.event.eventType,
     instanceId: typeof rawInstanceId === 'number' ? rawInstanceId : null,
     instanceTitle: typeof row.event.scope.label === 'string' ? row.event.scope.label : null,
     taskId: typeof rawTaskId === 'number' ? rawTaskId : null,
-    status, attempts: row.delivery.attempts, errorMessage: row.delivery.lastError ?? null,
+    status,
+    attempts: row.delivery.attempts,
+    errorMessage: row.delivery.lastError ?? null,
     nextRetryAt: row.delivery.status === 'retrying' ? formatDateTime(row.delivery.runAt) : null,
     processedAt: row.delivery.finishedAt ? formatDateTime(row.delivery.finishedAt) : null,
     ageMinutes: ageMinutes(row.event.occurredAt, now) ?? 0,
@@ -207,7 +265,12 @@ function mapOutboxEvent(row: { delivery: typeof eventConsumerDeliveries.$inferSe
   };
 }
 
-function component(key: ComponentKey, status: WorkflowEngineComponentStatus, metrics: WorkflowEngineMetric[], internals?: Record<string, unknown>): WorkflowEngineComponent {
+function component(
+  key: ComponentKey,
+  status: WorkflowEngineComponentStatus,
+  metrics: WorkflowEngineMetric[],
+  internals?: Record<string, unknown>,
+): WorkflowEngineComponent {
   const meta = COMPONENT_LABELS[key];
   return {
     key,
@@ -281,10 +344,22 @@ function buildHistogram(counts: number[]): WorkflowEngineHistogramBucket[] {
 }
 
 /** 由满意/容忍/沮丧计数计算 Apdex。 */
-function buildApdex(satisfied: number, tolerating: number, frustrated: number, thresholdMs: number): WorkflowEngineApdex {
+function buildApdex(
+  satisfied: number,
+  tolerating: number,
+  frustrated: number,
+  thresholdMs: number,
+): WorkflowEngineApdex {
   const total = satisfied + tolerating + frustrated;
   const score = total > 0 ? (satisfied + tolerating / 2) / total : null;
-  return { score: score != null ? Math.round(score * 1000) / 1000 : null, thresholdMs, satisfied, tolerating, frustrated, total };
+  return {
+    score: score != null ? Math.round(score * 1000) / 1000 : null,
+    thresholdMs,
+    satisfied,
+    tolerating,
+    frustrated,
+    total,
+  };
 }
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -351,7 +426,14 @@ export async function getWorkflowEngineIntrospection(
   // systemWide：定时采集等无请求上下文场景，平台级统计，跳过租户/数据权限过滤。
   const systemWide = options.systemWide === true;
   const user = systemWide ? null : currentUser();
-  const platform = systemWide || !!(user && isPlatformAdmin(user) && user.viewingTenantId == null && await hasPermission('workflow:engine:platform'));
+  const platform =
+    systemWide ||
+    !!(
+      user &&
+      isPlatformAdmin(user) &&
+      user.viewingTenantId == null &&
+      (await hasPermission('workflow:engine:platform'))
+    );
   const assigneeUsers = alias(users, 'workflow_engine_task_assignee');
   const externalJob = alias(workflowJobs, 'workflow_engine_external_job');
   const triggerJob = alias(workflowJobs, 'workflow_engine_trigger_job');
@@ -379,53 +461,88 @@ export async function getWorkflowEngineIntrospection(
   const apdexT = thresholds.apdexThresholdMs;
   // 消费者处理延迟：事件发生到该消费者终结；复用于 P95/P99/直方图/Apdex。
   const evLatency = sql`extract(epoch from (${eventConsumerDeliveries.finishedAt} - ${eventOutbox.occurredAt})) * 1000`;
-  const evDone24h = and(inArray(eventConsumerDeliveries.status, ['succeeded', 'skipped']), gte(eventOutbox.occurredAt, since24h));
-  const trDone24h = and(eq(workflowJobExecutions.jobType, 'trigger_dispatch'), eq(workflowJobExecutions.status, 'succeeded'), isNotNull(workflowJobExecutions.durationMs), gte(workflowJobExecutions.createdAt, since24h));
+  const evDone24h = and(
+    inArray(eventConsumerDeliveries.status, ['succeeded', 'skipped']),
+    gte(eventOutbox.occurredAt, since24h),
+  );
+  const trDone24h = and(
+    eq(workflowJobExecutions.jobType, 'trigger_dispatch'),
+    eq(workflowJobExecutions.status, 'succeeded'),
+    isNotNull(workflowJobExecutions.durationMs),
+    gte(workflowJobExecutions.createdAt, since24h),
+  );
   const trDuration = sql`${workflowJobExecutions.durationMs}`;
   const terminalStatuses = ['approved', 'rejected', 'withdrawn', 'cancelled'] as const;
   const canceledStatuses = ['withdrawn', 'cancelled'] as const;
-  const outboxScopeWhere = buildWhere(outboxTenant, eq(eventOutbox.domain, 'workflow'), user
-    ? sql`exists (${db.select({ id: workflowInstances.id }).from(workflowInstances).where(buildWhere(await workflowMonitorScope(), sql`${eventOutbox.orderingKey} = 'workflow:' || ${workflowInstances.id}::text`))})`
-    : undefined);
+  const outboxScopeWhere = buildWhere(
+    outboxTenant,
+    eq(eventOutbox.domain, 'workflow'),
+    user
+      ? sql`exists (${db
+          .select({ id: workflowInstances.id })
+          .from(workflowInstances)
+          .where(
+            buildWhere(
+              await workflowMonitorScope(),
+              sql`${eventOutbox.orderingKey} = 'workflow:' || ${workflowInstances.id}::text`,
+            ),
+          )})`
+      : undefined,
+  );
   const triggerScopeWhere = buildWhere(eq(workflowJobExecutions.jobType, 'trigger_dispatch'), instTenant, taskScope);
 
-  const [definitions, runningInstanceRows, activeInstanceRows, runtimeTaskRows, triggerRows, outboxRows, eventStatsRows, triggerStatsRows, instanceStatsRows, eventSeriesRows, instanceSeriesRows] = await Promise.all([
+  const [
+    definitions,
+    runningInstanceRows,
+    activeInstanceRows,
+    runtimeTaskRows,
+    triggerRows,
+    outboxRows,
+    eventStatsRows,
+    triggerStatsRows,
+    instanceStatsRows,
+    eventSeriesRows,
+    instanceSeriesRows,
+  ] = await Promise.all([
     db.select().from(workflowDefinitions).where(defTenant),
-    db.select({
-      instanceId: workflowInstances.id,
-      title: workflowInstances.title,
-      serialNo: workflowInstances.serialNo,
-      definitionId: workflowInstances.definitionId,
-      definitionName: workflowDefinitions.name,
-      currentNodeKey: workflowInstances.currentNodeKey,
-      createdAt: workflowInstances.createdAt,
-    })
+    db
+      .select({
+        instanceId: workflowInstances.id,
+        title: workflowInstances.title,
+        serialNo: workflowInstances.serialNo,
+        definitionId: workflowInstances.definitionId,
+        definitionName: workflowDefinitions.name,
+        currentNodeKey: workflowInstances.currentNodeKey,
+        createdAt: workflowInstances.createdAt,
+      })
       .from(workflowInstances)
       .leftJoin(workflowDefinitions, eq(workflowInstances.definitionId, workflowDefinitions.id))
       .leftJoin(users, eq(workflowInstances.initiatorId, users.id))
       .where(and(instanceBaseWhere, eq(workflowInstances.status, 'running'))),
-    db.select({ instanceId: workflowTasks.instanceId })
+    db
+      .select({ instanceId: workflowTasks.instanceId })
       .from(workflowTasks)
       .innerJoin(workflowInstances, eq(workflowTasks.instanceId, workflowInstances.id))
       .leftJoin(users, eq(workflowInstances.initiatorId, users.id))
       .where(and(taskBaseWhere, inArray(workflowTasks.status, ['pending', 'waiting']))),
-    db.select({
-      taskId: workflowTasks.id,
-      instanceId: workflowTasks.instanceId,
-      instanceTitle: workflowInstances.title,
-      serialNo: workflowInstances.serialNo,
-      definitionId: workflowInstances.definitionId,
-      definitionName: workflowDefinitions.name,
-      nodeKey: workflowTasks.nodeKey,
-      nodeName: workflowTasks.nodeName,
-      nodeType: workflowTasks.nodeType,
-      status: workflowTasks.status,
-      assigneeId: workflowTasks.assigneeId,
-      assigneeName: assigneeUsers.nickname,
-      assigneeAvatar: assigneeUsers.avatar,
-      priority: workflowInstances.priority,
-      externalCallbackId: workflowTasks.externalCallbackId,
-      externalDispatchStatus: sql<WorkflowEngineRuntimeTask['externalDispatchStatus']>`
+    db
+      .select({
+        taskId: workflowTasks.id,
+        instanceId: workflowTasks.instanceId,
+        instanceTitle: workflowInstances.title,
+        serialNo: workflowInstances.serialNo,
+        definitionId: workflowInstances.definitionId,
+        definitionName: workflowDefinitions.name,
+        nodeKey: workflowTasks.nodeKey,
+        nodeName: workflowTasks.nodeName,
+        nodeType: workflowTasks.nodeType,
+        status: workflowTasks.status,
+        assigneeId: workflowTasks.assigneeId,
+        assigneeName: assigneeUsers.nickname,
+        assigneeAvatar: assigneeUsers.avatar,
+        priority: workflowInstances.priority,
+        externalCallbackId: workflowTasks.externalCallbackId,
+        externalDispatchStatus: sql<WorkflowEngineRuntimeTask['externalDispatchStatus']>`
         case
           when ${externalJob.status} = 'pending' then 'pending'
           when ${externalJob.status} = 'running' then 'dispatched'
@@ -433,7 +550,7 @@ export async function getWorkflowEngineIntrospection(
           when ${externalJob.status} in ('failed', 'dead') then 'failed'
           else null
         end`,
-      triggerDispatchStatus: sql<WorkflowEngineRuntimeTask['triggerDispatchStatus']>`
+        triggerDispatchStatus: sql<WorkflowEngineRuntimeTask['triggerDispatchStatus']>`
         case
           when ${triggerJob.id} is null then null
           when ${triggerJob.status} = 'succeeded' then 'success'
@@ -443,138 +560,252 @@ export async function getWorkflowEngineIntrospection(
             then case when ${triggerJob.attempts} > 0 then 'retrying' else 'pending' end
           else 'failed'
         end`,
-      triggerAttempt: sql<number>`coalesce(${triggerJob.attempts}, 0)`.mapWith(Number),
-      triggerNextRetryAt: triggerJob.runAt,
-      triggerLastError: triggerJob.lastError,
-      timeoutAt: workflowTasks.slaDeadline,
-      wakeAt: delayJob.runAt,
-      createdAt: workflowTasks.createdAt,
-    })
+        triggerAttempt: sql<number>`coalesce(${triggerJob.attempts}, 0)`.mapWith(Number),
+        triggerNextRetryAt: triggerJob.runAt,
+        triggerLastError: triggerJob.lastError,
+        timeoutAt: workflowTasks.slaDeadline,
+        wakeAt: delayJob.runAt,
+        createdAt: workflowTasks.createdAt,
+      })
       .from(workflowTasks)
       .innerJoin(workflowInstances, eq(workflowTasks.instanceId, workflowInstances.id))
       .leftJoin(workflowDefinitions, eq(workflowInstances.definitionId, workflowDefinitions.id))
       .leftJoin(users, eq(workflowInstances.initiatorId, users.id))
       .leftJoin(assigneeUsers, eq(workflowTasks.assigneeId, assigneeUsers.id))
-      .leftJoin(externalJob, and(eq(externalJob.taskId, workflowTasks.id), eq(externalJob.jobType, 'external_dispatch')))
+      .leftJoin(
+        externalJob,
+        and(eq(externalJob.taskId, workflowTasks.id), eq(externalJob.jobType, 'external_dispatch')),
+      )
       .leftJoin(triggerJob, and(eq(triggerJob.taskId, workflowTasks.id), eq(triggerJob.jobType, 'trigger_dispatch')))
       .leftJoin(timeoutJob, and(eq(timeoutJob.taskId, workflowTasks.id), eq(timeoutJob.jobType, 'task_timeout')))
       .leftJoin(delayJob, and(eq(delayJob.taskId, workflowTasks.id), eq(delayJob.jobType, 'delay_wake')))
-      .where(and(
-        taskBaseWhere,
-        or(
-          eq(workflowTasks.status, 'pending'),
-          eq(workflowTasks.status, 'waiting'),
-          inArray(externalJob.status, ['failed', 'dead']),
-          inArray(triggerJob.status, ['failed', 'dead']),
-        )!,
-      ))
-      .orderBy(asc(workflowTasks.createdAt))
-      ,
-    jobExecutionsWithJob({ execution: workflowJobExecutions, job: workflowJobs, nodeName: workflowTasks.nodeName, instanceTitle: workflowInstances.title })
+      .where(
+        and(
+          taskBaseWhere,
+          or(
+            eq(workflowTasks.status, 'pending'),
+            eq(workflowTasks.status, 'waiting'),
+            inArray(externalJob.status, ['failed', 'dead']),
+            inArray(triggerJob.status, ['failed', 'dead']),
+          )!,
+        ),
+      )
+      .orderBy(asc(workflowTasks.createdAt)),
+    jobExecutionsWithJob({
+      execution: workflowJobExecutions,
+      job: workflowJobs,
+      nodeName: workflowTasks.nodeName,
+      instanceTitle: workflowInstances.title,
+    })
       .innerJoin(workflowInstances, eq(workflowJobs.instanceId, workflowInstances.id))
       .leftJoin(workflowTasks, eq(workflowJobs.taskId, workflowTasks.id))
       .leftJoin(users, eq(workflowInstances.initiatorId, users.id))
-      .where(buildWhere(
-        instTenant,
-        taskScope,
-        eq(workflowJobExecutions.jobType, 'trigger_dispatch'),
-        notInArray(workflowJobExecutions.status, ['succeeded']),
-        // 活动问题只关注近 24h 的失败执行：历史失败已沉淀在作业账本/死信，避免长期压制健康分
-        gte(workflowJobExecutions.createdAt, since24h),
-      ))
-      .orderBy(desc(workflowJobExecutions.id))
-      ,
-    db.select({ delivery: eventConsumerDeliveries, event: eventOutbox })
+      .where(
+        buildWhere(
+          instTenant,
+          taskScope,
+          eq(workflowJobExecutions.jobType, 'trigger_dispatch'),
+          notInArray(workflowJobExecutions.status, ['succeeded']),
+          // 活动问题只关注近 24h 的失败执行：历史失败已沉淀在作业账本/死信，避免长期压制健康分
+          gte(workflowJobExecutions.createdAt, since24h),
+        ),
+      )
+      .orderBy(desc(workflowJobExecutions.id)),
+    db
+      .select({ delivery: eventConsumerDeliveries, event: eventOutbox })
       .from(eventConsumerDeliveries)
       .innerJoin(eventOutbox, eq(eventOutbox.id, eventConsumerDeliveries.eventId))
       .where(buildWhere(outboxScopeWhere, notInArray(eventConsumerDeliveries.status, ['succeeded', 'skipped'])))
-      .orderBy(desc(eventConsumerDeliveries.id))
-      ,
-    db.select({
-      total1h: sql<number>`count(*) filter (where ${gte(eventOutbox.occurredAt, since1h)})`.mapWith(Number),
-      success1h: sql<number>`count(*) filter (where ${and(inArray(eventConsumerDeliveries.status, ['succeeded', 'skipped']), gte(eventOutbox.occurredAt, since1h))})`.mapWith(Number),
-      failed1h: sql<number>`count(*) filter (where ${and(eq(eventConsumerDeliveries.status, 'dead'), gte(eventOutbox.occurredAt, since1h))})`.mapWith(Number),
-      total24h: sql<number>`count(*) filter (where ${gte(eventOutbox.occurredAt, since24h)})`.mapWith(Number),
-      success24h: sql<number>`count(*) filter (where ${and(inArray(eventConsumerDeliveries.status, ['succeeded', 'skipped']), gte(eventOutbox.occurredAt, since24h))})`.mapWith(Number),
-      failed24h: sql<number>`count(*) filter (where ${and(eq(eventConsumerDeliveries.status, 'dead'), gte(eventOutbox.occurredAt, since24h))})`.mapWith(Number),
-      totalPrev24h: sql<number>`count(*) filter (where ${and(gte(eventOutbox.occurredAt, since48h), lt(eventOutbox.occurredAt, since24h))})`.mapWith(Number),
-      successPrev24h: sql<number>`count(*) filter (where ${and(inArray(eventConsumerDeliveries.status, ['succeeded', 'skipped']), gte(eventOutbox.occurredAt, since48h), lt(eventOutbox.occurredAt, since24h))})`.mapWith(Number),
-      failedPrev24h: sql<number>`count(*) filter (where ${and(eq(eventConsumerDeliveries.status, 'dead'), gte(eventOutbox.occurredAt, since48h), lt(eventOutbox.occurredAt, since24h))})`.mapWith(Number),
-      pendingRetry: sql<number>`count(*) filter (where ${inArray(eventConsumerDeliveries.status, ['pending', 'running', 'retrying'])})`.mapWith(Number),
-      avgLatencyMs: sql<number | null>`avg(${evLatency}) filter (where ${evDone24h})`.mapWith(Number),
-      p95LatencyMs: sql<number | null>`percentile_cont(0.95) within group (order by ${evLatency}) filter (where ${evDone24h})`.mapWith(Number),
-      p99LatencyMs: sql<number | null>`percentile_cont(0.99) within group (order by ${evLatency}) filter (where ${evDone24h})`.mapWith(Number),
-      h0: sql<number>`count(*) filter (where ${evDone24h} and ${evLatency} < 50)`.mapWith(Number),
-      h1: sql<number>`count(*) filter (where ${evDone24h} and ${evLatency} >= 50 and ${evLatency} < 100)`.mapWith(Number),
-      h2: sql<number>`count(*) filter (where ${evDone24h} and ${evLatency} >= 100 and ${evLatency} < 250)`.mapWith(Number),
-      h3: sql<number>`count(*) filter (where ${evDone24h} and ${evLatency} >= 250 and ${evLatency} < 500)`.mapWith(Number),
-      h4: sql<number>`count(*) filter (where ${evDone24h} and ${evLatency} >= 500 and ${evLatency} < 1000)`.mapWith(Number),
-      h5: sql<number>`count(*) filter (where ${evDone24h} and ${evLatency} >= 1000 and ${evLatency} < 5000)`.mapWith(Number),
-      h6: sql<number>`count(*) filter (where ${evDone24h} and ${evLatency} >= 5000)`.mapWith(Number),
-      apdexSatisfied: sql<number>`count(*) filter (where ${evDone24h} and ${evLatency} <= ${apdexT})`.mapWith(Number),
-      apdexTolerating: sql<number>`count(*) filter (where ${evDone24h} and ${evLatency} > ${apdexT} and ${evLatency} <= ${apdexT * 4})`.mapWith(Number),
-      apdexFrustrated: sql<number>`count(*) filter (where ${evDone24h} and ${evLatency} > ${apdexT * 4})`.mapWith(Number),
-    })
+      .orderBy(desc(eventConsumerDeliveries.id)),
+    db
+      .select({
+        total1h: sql<number>`count(*) filter (where ${gte(eventOutbox.occurredAt, since1h)})`.mapWith(Number),
+        success1h:
+          sql<number>`count(*) filter (where ${and(inArray(eventConsumerDeliveries.status, ['succeeded', 'skipped']), gte(eventOutbox.occurredAt, since1h))})`.mapWith(
+            Number,
+          ),
+        failed1h:
+          sql<number>`count(*) filter (where ${and(eq(eventConsumerDeliveries.status, 'dead'), gte(eventOutbox.occurredAt, since1h))})`.mapWith(
+            Number,
+          ),
+        total24h: sql<number>`count(*) filter (where ${gte(eventOutbox.occurredAt, since24h)})`.mapWith(Number),
+        success24h:
+          sql<number>`count(*) filter (where ${and(inArray(eventConsumerDeliveries.status, ['succeeded', 'skipped']), gte(eventOutbox.occurredAt, since24h))})`.mapWith(
+            Number,
+          ),
+        failed24h:
+          sql<number>`count(*) filter (where ${and(eq(eventConsumerDeliveries.status, 'dead'), gte(eventOutbox.occurredAt, since24h))})`.mapWith(
+            Number,
+          ),
+        totalPrev24h:
+          sql<number>`count(*) filter (where ${and(gte(eventOutbox.occurredAt, since48h), lt(eventOutbox.occurredAt, since24h))})`.mapWith(
+            Number,
+          ),
+        successPrev24h:
+          sql<number>`count(*) filter (where ${and(inArray(eventConsumerDeliveries.status, ['succeeded', 'skipped']), gte(eventOutbox.occurredAt, since48h), lt(eventOutbox.occurredAt, since24h))})`.mapWith(
+            Number,
+          ),
+        failedPrev24h:
+          sql<number>`count(*) filter (where ${and(eq(eventConsumerDeliveries.status, 'dead'), gte(eventOutbox.occurredAt, since48h), lt(eventOutbox.occurredAt, since24h))})`.mapWith(
+            Number,
+          ),
+        pendingRetry:
+          sql<number>`count(*) filter (where ${inArray(eventConsumerDeliveries.status, ['pending', 'running', 'retrying'])})`.mapWith(
+            Number,
+          ),
+        avgLatencyMs: sql<number | null>`avg(${evLatency}) filter (where ${evDone24h})`.mapWith(Number),
+        p95LatencyMs: sql<
+          number | null
+        >`percentile_cont(0.95) within group (order by ${evLatency}) filter (where ${evDone24h})`.mapWith(Number),
+        p99LatencyMs: sql<
+          number | null
+        >`percentile_cont(0.99) within group (order by ${evLatency}) filter (where ${evDone24h})`.mapWith(Number),
+        h0: sql<number>`count(*) filter (where ${evDone24h} and ${evLatency} < 50)`.mapWith(Number),
+        h1: sql<number>`count(*) filter (where ${evDone24h} and ${evLatency} >= 50 and ${evLatency} < 100)`.mapWith(
+          Number,
+        ),
+        h2: sql<number>`count(*) filter (where ${evDone24h} and ${evLatency} >= 100 and ${evLatency} < 250)`.mapWith(
+          Number,
+        ),
+        h3: sql<number>`count(*) filter (where ${evDone24h} and ${evLatency} >= 250 and ${evLatency} < 500)`.mapWith(
+          Number,
+        ),
+        h4: sql<number>`count(*) filter (where ${evDone24h} and ${evLatency} >= 500 and ${evLatency} < 1000)`.mapWith(
+          Number,
+        ),
+        h5: sql<number>`count(*) filter (where ${evDone24h} and ${evLatency} >= 1000 and ${evLatency} < 5000)`.mapWith(
+          Number,
+        ),
+        h6: sql<number>`count(*) filter (where ${evDone24h} and ${evLatency} >= 5000)`.mapWith(Number),
+        apdexSatisfied: sql<number>`count(*) filter (where ${evDone24h} and ${evLatency} <= ${apdexT})`.mapWith(Number),
+        apdexTolerating:
+          sql<number>`count(*) filter (where ${evDone24h} and ${evLatency} > ${apdexT} and ${evLatency} <= ${apdexT * 4})`.mapWith(
+            Number,
+          ),
+        apdexFrustrated: sql<number>`count(*) filter (where ${evDone24h} and ${evLatency} > ${apdexT * 4})`.mapWith(
+          Number,
+        ),
+      })
       .from(eventConsumerDeliveries)
       .innerJoin(eventOutbox, eq(eventOutbox.id, eventConsumerDeliveries.eventId))
       .where(outboxScopeWhere),
     jobExecutionsWithJob({
       total24h: sql<number>`count(*) filter (where ${gte(workflowJobExecutions.createdAt, since24h)})`.mapWith(Number),
-      success24h: sql<number>`count(*) filter (where ${and(eq(workflowJobExecutions.status, 'succeeded'), gte(workflowJobExecutions.createdAt, since24h))})`.mapWith(Number),
-      failed24h: sql<number>`count(*) filter (where ${and(eq(workflowJobExecutions.status, 'failed'), gte(workflowJobExecutions.createdAt, since24h))})`.mapWith(Number),
-      retrying24h: sql<number>`count(*) filter (where ${and(eq(workflowJobExecutions.status, 'failed'), sql`${workflowJobs.attempts} < ${workflowJobs.maxAttempts}`, gte(workflowJobExecutions.createdAt, since24h))})`.mapWith(Number),
-      totalPrev24h: sql<number>`count(*) filter (where ${and(gte(workflowJobExecutions.createdAt, since48h), lt(workflowJobExecutions.createdAt, since24h))})`.mapWith(Number),
-      successPrev24h: sql<number>`count(*) filter (where ${and(eq(workflowJobExecutions.status, 'succeeded'), gte(workflowJobExecutions.createdAt, since48h), lt(workflowJobExecutions.createdAt, since24h))})`.mapWith(Number),
-      failedPrev24h: sql<number>`count(*) filter (where ${and(eq(workflowJobExecutions.status, 'failed'), gte(workflowJobExecutions.createdAt, since48h), lt(workflowJobExecutions.createdAt, since24h))})`.mapWith(Number),
-      retryingPrev24h: sql<number>`count(*) filter (where ${and(eq(workflowJobExecutions.status, 'failed'), sql`${workflowJobs.attempts} < ${workflowJobs.maxAttempts}`, gte(workflowJobExecutions.createdAt, since48h), lt(workflowJobExecutions.createdAt, since24h))})`.mapWith(Number),
+      success24h:
+        sql<number>`count(*) filter (where ${and(eq(workflowJobExecutions.status, 'succeeded'), gte(workflowJobExecutions.createdAt, since24h))})`.mapWith(
+          Number,
+        ),
+      failed24h:
+        sql<number>`count(*) filter (where ${and(eq(workflowJobExecutions.status, 'failed'), gte(workflowJobExecutions.createdAt, since24h))})`.mapWith(
+          Number,
+        ),
+      retrying24h:
+        sql<number>`count(*) filter (where ${and(eq(workflowJobExecutions.status, 'failed'), sql`${workflowJobs.attempts} < ${workflowJobs.maxAttempts}`, gte(workflowJobExecutions.createdAt, since24h))})`.mapWith(
+          Number,
+        ),
+      totalPrev24h:
+        sql<number>`count(*) filter (where ${and(gte(workflowJobExecutions.createdAt, since48h), lt(workflowJobExecutions.createdAt, since24h))})`.mapWith(
+          Number,
+        ),
+      successPrev24h:
+        sql<number>`count(*) filter (where ${and(eq(workflowJobExecutions.status, 'succeeded'), gte(workflowJobExecutions.createdAt, since48h), lt(workflowJobExecutions.createdAt, since24h))})`.mapWith(
+          Number,
+        ),
+      failedPrev24h:
+        sql<number>`count(*) filter (where ${and(eq(workflowJobExecutions.status, 'failed'), gte(workflowJobExecutions.createdAt, since48h), lt(workflowJobExecutions.createdAt, since24h))})`.mapWith(
+          Number,
+        ),
+      retryingPrev24h:
+        sql<number>`count(*) filter (where ${and(eq(workflowJobExecutions.status, 'failed'), sql`${workflowJobs.attempts} < ${workflowJobs.maxAttempts}`, gte(workflowJobExecutions.createdAt, since48h), lt(workflowJobExecutions.createdAt, since24h))})`.mapWith(
+          Number,
+        ),
       avgDurationMs: sql<number | null>`avg(${trDuration}) filter (where ${trDone24h})`.mapWith(Number),
-      p95DurationMs: sql<number | null>`percentile_cont(0.95) within group (order by ${trDuration}) filter (where ${trDone24h})`.mapWith(Number),
-      p99DurationMs: sql<number | null>`percentile_cont(0.99) within group (order by ${trDuration}) filter (where ${trDone24h})`.mapWith(Number),
+      p95DurationMs: sql<
+        number | null
+      >`percentile_cont(0.95) within group (order by ${trDuration}) filter (where ${trDone24h})`.mapWith(Number),
+      p99DurationMs: sql<
+        number | null
+      >`percentile_cont(0.99) within group (order by ${trDuration}) filter (where ${trDone24h})`.mapWith(Number),
       th0: sql<number>`count(*) filter (where ${trDone24h} and ${trDuration} < 50)`.mapWith(Number),
-      th1: sql<number>`count(*) filter (where ${trDone24h} and ${trDuration} >= 50 and ${trDuration} < 100)`.mapWith(Number),
-      th2: sql<number>`count(*) filter (where ${trDone24h} and ${trDuration} >= 100 and ${trDuration} < 250)`.mapWith(Number),
-      th3: sql<number>`count(*) filter (where ${trDone24h} and ${trDuration} >= 250 and ${trDuration} < 500)`.mapWith(Number),
-      th4: sql<number>`count(*) filter (where ${trDone24h} and ${trDuration} >= 500 and ${trDuration} < 1000)`.mapWith(Number),
-      th5: sql<number>`count(*) filter (where ${trDone24h} and ${trDuration} >= 1000 and ${trDuration} < 5000)`.mapWith(Number),
+      th1: sql<number>`count(*) filter (where ${trDone24h} and ${trDuration} >= 50 and ${trDuration} < 100)`.mapWith(
+        Number,
+      ),
+      th2: sql<number>`count(*) filter (where ${trDone24h} and ${trDuration} >= 100 and ${trDuration} < 250)`.mapWith(
+        Number,
+      ),
+      th3: sql<number>`count(*) filter (where ${trDone24h} and ${trDuration} >= 250 and ${trDuration} < 500)`.mapWith(
+        Number,
+      ),
+      th4: sql<number>`count(*) filter (where ${trDone24h} and ${trDuration} >= 500 and ${trDuration} < 1000)`.mapWith(
+        Number,
+      ),
+      th5: sql<number>`count(*) filter (where ${trDone24h} and ${trDuration} >= 1000 and ${trDuration} < 5000)`.mapWith(
+        Number,
+      ),
       th6: sql<number>`count(*) filter (where ${trDone24h} and ${trDuration} >= 5000)`.mapWith(Number),
     })
       .innerJoin(workflowInstances, eq(workflowJobs.instanceId, workflowInstances.id))
       .leftJoin(users, eq(workflowInstances.initiatorId, users.id))
       .where(triggerScopeWhere),
-    db.select({
-      createdLast24h: sql<number>`count(*) filter (where ${gte(workflowInstances.createdAt, since24h)})`.mapWith(Number),
-      completedLast24h: sql<number>`count(*) filter (where ${and(inArray(workflowInstances.status, [...terminalStatuses]), gte(workflowInstances.completedAt, since24h))})`.mapWith(Number),
-      canceledLast24h: sql<number>`count(*) filter (where ${and(inArray(workflowInstances.status, [...canceledStatuses]), gte(workflowInstances.completedAt, since24h))})`.mapWith(Number),
-      createdPrev24h: sql<number>`count(*) filter (where ${and(gte(workflowInstances.createdAt, since48h), lt(workflowInstances.createdAt, since24h))})`.mapWith(Number),
-      completedPrev24h: sql<number>`count(*) filter (where ${and(inArray(workflowInstances.status, [...terminalStatuses]), gte(workflowInstances.completedAt, since48h), lt(workflowInstances.completedAt, since24h))})`.mapWith(Number),
-    })
+    db
+      .select({
+        createdLast24h: sql<number>`count(*) filter (where ${gte(workflowInstances.createdAt, since24h)})`.mapWith(
+          Number,
+        ),
+        completedLast24h:
+          sql<number>`count(*) filter (where ${and(inArray(workflowInstances.status, [...terminalStatuses]), gte(workflowInstances.completedAt, since24h))})`.mapWith(
+            Number,
+          ),
+        canceledLast24h:
+          sql<number>`count(*) filter (where ${and(inArray(workflowInstances.status, [...canceledStatuses]), gte(workflowInstances.completedAt, since24h))})`.mapWith(
+            Number,
+          ),
+        createdPrev24h:
+          sql<number>`count(*) filter (where ${and(gte(workflowInstances.createdAt, since48h), lt(workflowInstances.createdAt, since24h))})`.mapWith(
+            Number,
+          ),
+        completedPrev24h:
+          sql<number>`count(*) filter (where ${and(inArray(workflowInstances.status, [...terminalStatuses]), gte(workflowInstances.completedAt, since48h), lt(workflowInstances.completedAt, since24h))})`.mapWith(
+            Number,
+          ),
+      })
       .from(workflowInstances)
       .leftJoin(users, eq(workflowInstances.initiatorId, users.id))
       .where(instanceBaseWhere),
-    db.select({ createdAt: eventOutbox.occurredAt, status: eventConsumerDeliveries.status })
+    db
+      .select({ createdAt: eventOutbox.occurredAt, status: eventConsumerDeliveries.status })
       .from(eventConsumerDeliveries)
       .innerJoin(eventOutbox, eq(eventOutbox.id, eventConsumerDeliveries.eventId))
-      .where(buildWhere(outboxScopeWhere, gte(eventOutbox.occurredAt, since24h)))
-      ,
-    db.select({ createdAt: workflowInstances.createdAt, updatedAt: workflowInstances.completedAt, status: workflowInstances.status })
+      .where(buildWhere(outboxScopeWhere, gte(eventOutbox.occurredAt, since24h))),
+    db
+      .select({
+        createdAt: workflowInstances.createdAt,
+        updatedAt: workflowInstances.completedAt,
+        status: workflowInstances.status,
+      })
       .from(workflowInstances)
       .leftJoin(users, eq(workflowInstances.initiatorId, users.id))
-      .where(buildWhere(
-        instanceBaseWhere,
-        or(
-          gte(workflowInstances.createdAt, since24h),
-          and(inArray(workflowInstances.status, [...terminalStatuses]), gte(workflowInstances.completedAt, since24h)),
-        )!,
-      ))
-      ,
+      .where(
+        buildWhere(
+          instanceBaseWhere,
+          or(
+            gte(workflowInstances.createdAt, since24h),
+            and(inArray(workflowInstances.status, [...terminalStatuses]), gte(workflowInstances.completedAt, since24h)),
+          )!,
+        ),
+      ),
   ]);
 
   const definitionsSnapshot = validateDefinitions(definitions);
   const activeInstanceIds = new Set(activeInstanceRows.map((row) => row.instanceId));
   const runningInstanceIds = runningInstanceRows.map((row) => row.instanceId);
-  const activeTokenCount = runningInstanceIds.length > 0
-    ? await db.$count(workflowTokens, and(inArray(workflowTokens.instanceId, runningInstanceIds), eq(workflowTokens.status, 'active')))
-    : 0;
+  const activeTokenCount =
+    runningInstanceIds.length > 0
+      ? await db.$count(
+          workflowTokens,
+          and(inArray(workflowTokens.instanceId, runningInstanceIds), eq(workflowTokens.status, 'active')),
+        )
+      : 0;
   const runningWithoutActiveTasks = runningInstanceRows
     .filter((row) => !activeInstanceIds.has(row.instanceId))
     .map((row) => ({
@@ -588,13 +819,24 @@ export async function getWorkflowEngineIntrospection(
       createdAt: formatDateTime(row.createdAt),
     }));
 
-  const waitingSubTaskIds = runtimeTaskRows.filter((row) => row.nodeType === 'subProcess' && row.status === 'waiting').map((row) => row.taskId);
-  const children = waitingSubTaskIds.length ? await db.select({ parentTaskId: workflowInstances.parentTaskId, status: workflowInstances.status })
-    .from(workflowInstances).where(inArray(workflowInstances.parentTaskId, waitingSubTaskIds)) : [];
-  const backgroundSubTaskIds = new Set(waitingSubTaskIds.filter((id) => {
-    const group = children.filter((child) => child.parentTaskId === id);
-    return !group.length || group.every((child) => ['approved', 'rejected', 'cancelled', 'withdrawn'].includes(child.status));
-  }));
+  const waitingSubTaskIds = runtimeTaskRows
+    .filter((row) => row.nodeType === 'subProcess' && row.status === 'waiting')
+    .map((row) => row.taskId);
+  const children = waitingSubTaskIds.length
+    ? await db
+        .select({ parentTaskId: workflowInstances.parentTaskId, status: workflowInstances.status })
+        .from(workflowInstances)
+        .where(inArray(workflowInstances.parentTaskId, waitingSubTaskIds))
+    : [];
+  const backgroundSubTaskIds = new Set(
+    waitingSubTaskIds.filter((id) => {
+      const group = children.filter((child) => child.parentTaskId === id);
+      return (
+        !group.length ||
+        group.every((child) => ['approved', 'rejected', 'cancelled', 'withdrawn'].includes(child.status))
+      );
+    }),
+  );
   const jobRuntime = await getWorkflowJobRuntimeStatus();
   const runtimeTasks: WorkflowEngineRuntimeTask[] = runtimeTaskRows.flatMap((row) => {
     const queues: WorkflowEngineQueueKey[] = [];
@@ -603,7 +845,8 @@ export async function getWorkflowEngineIntrospection(
     if (row.status === 'pending' && row.timeoutAt && row.timeoutAt <= now) queues.push('timeouts');
     if (row.nodeType === 'trigger') queues.push('triggerDispatch');
     if (row.externalCallbackId || row.externalDispatchStatus) queues.push('externalApprovals');
-    if (row.nodeType === 'subProcess' && row.status === 'waiting' && backgroundSubTaskIds.has(row.taskId)) queues.push('subProcessJoin');
+    if (row.nodeType === 'subProcess' && row.status === 'waiting' && backgroundSubTaskIds.has(row.taskId))
+      queues.push('subProcessJoin');
     return queues.map((queue) => mapRuntimeTask({ ...row, queue }, now));
   });
   const triggerExecutions = triggerRows.map((row) => mapTriggerExecution(row));
@@ -621,8 +864,11 @@ export async function getWorkflowEngineIntrospection(
   const pendingOutbox = outboxEvents.filter((event) => event.status === 'pending');
   const retryingOutbox = outboxEvents.filter((event) => event.status === 'retrying' || event.status === 'processing');
   const failedOutbox = outboxEvents.filter((event) => event.status === 'failed');
-  const workflowJobsDrainRegistered = scheduler.systemRecurringJobs.some((item) => item.name === 'workflow-jobs-drain')
-    || scheduler.systemQueueWorkers.some((item) => item.name === WORKFLOW_JOB_QUEUE || item.name === 'workflow-jobs-drain');
+  const workflowJobsDrainRegistered =
+    scheduler.systemRecurringJobs.some((item) => item.name === 'workflow-jobs-drain') ||
+    scheduler.systemQueueWorkers.some(
+      (item) => item.name === WORKFLOW_JOB_QUEUE || item.name === 'workflow-jobs-drain',
+    );
 
   const queues = [
     queueSnapshot({
@@ -631,7 +877,8 @@ export async function getWorkflowEngineIntrospection(
       ready: pendingTasks.length,
       oldestAgeMinutes: pendingTasks.length ? Math.max(...pendingTasks.map((task) => task.ageMinutes)) : null,
       details: {
-        dueSoon: runtimeTasks.filter((task) => task.queue === 'humanTasks' && isDateTimeDue(task.timeoutAt, dueSoon)).length,
+        dueSoon: runtimeTasks.filter((task) => task.queue === 'humanTasks' && isDateTimeDue(task.timeoutAt, dueSoon))
+          .length,
       },
     }),
     queueSnapshot({
@@ -650,7 +897,9 @@ export async function getWorkflowEngineIntrospection(
     queueSnapshot({
       key: 'triggerDispatch',
       name: '触发器调度队列',
-      ready: triggerTasks.filter((task) => task.triggerDispatchStatus === null || task.triggerDispatchStatus === 'pending').length,
+      ready: triggerTasks.filter(
+        (task) => task.triggerDispatchStatus === null || task.triggerDispatchStatus === 'pending',
+      ).length,
       running: triggerTasks.filter((task) => task.triggerDispatchStatus === 'running').length,
       delayed: triggerTasks.filter((task) => task.triggerDispatchStatus === 'retrying').length,
       failed: triggerTasks.filter((task) => task.triggerDispatchStatus === 'failed').length,
@@ -661,7 +910,9 @@ export async function getWorkflowEngineIntrospection(
       name: '外部审批分派队列',
       ready: externalTasks.filter((task) => task.externalDispatchStatus === 'pending').length,
       running: externalTasks.filter((task) => task.externalDispatchStatus === 'dispatched').length,
-      failed: externalTasks.filter((task) => task.externalDispatchStatus === 'failed' || task.externalDispatchStatus === 'fallback').length,
+      failed: externalTasks.filter(
+        (task) => task.externalDispatchStatus === 'failed' || task.externalDispatchStatus === 'fallback',
+      ).length,
       oldestAgeMinutes: externalTasks.length ? Math.max(...externalTasks.map((task) => task.ageMinutes)) : null,
     }),
     queueSnapshot({
@@ -681,97 +932,262 @@ export async function getWorkflowEngineIntrospection(
   ];
 
   const health = await getWorkflowHealthSummary(threshold, { systemWide, allIssues: true });
-  const issues: WorkflowEngineRuntimeIssue[] = health.issues.map(issue => ({
-    id: issue.fingerprint ?? issue.id, component: issue.type.startsWith('trigger') ? 'triggerDispatcher' : issue.type.startsWith('external') ? 'externalApprover' : issue.type.startsWith('subprocess') ? 'subProcessRecovery' : issue.type.startsWith('workflow_event') ? 'outbox' : issue.type.startsWith('delay') ? 'delayScheduler' : issue.type === 'task_timeout_overdue' ? 'timeoutProcessor' : 'taskMaterializer',
-    severity: issue.severity, title: issue.title, description: issue.description, refType: issue.type.startsWith('workflow_event') ? 'outbox' : issue.taskId ? 'task' : 'instance', refId: issue.taskId ?? issue.instanceId ?? undefined, instanceId: issue.instanceId, ageMinutes: issue.ageMinutes, createdAt: issue.createdAt, metadata: issue.evidence,
+  const issues: WorkflowEngineRuntimeIssue[] = health.issues.map((issue) => ({
+    id: issue.fingerprint ?? issue.id,
+    component: issue.type.startsWith('trigger')
+      ? 'triggerDispatcher'
+      : issue.type.startsWith('external')
+        ? 'externalApprover'
+        : issue.type.startsWith('subprocess')
+          ? 'subProcessRecovery'
+          : issue.type.startsWith('workflow_event')
+            ? 'outbox'
+            : issue.type.startsWith('delay')
+              ? 'delayScheduler'
+              : issue.type === 'task_timeout_overdue'
+                ? 'timeoutProcessor'
+                : 'taskMaterializer',
+    severity: issue.severity,
+    title: issue.title,
+    description: issue.description,
+    refType: issue.type.startsWith('workflow_event') ? 'outbox' : issue.taskId ? 'task' : 'instance',
+    refId: issue.taskId ?? issue.instanceId ?? undefined,
+    instanceId: issue.instanceId,
+    ageMinutes: issue.ageMinutes,
+    createdAt: issue.createdAt,
+    metadata: issue.evidence,
   }));
 
-  const componentStatusByIssue = (key: ComponentKey): WorkflowEngineComponentStatus => worstStatus(issues.filter((issue) => issue.component === key).map((issue) => issue.severity === 'info' ? 'healthy' : issue.severity));
-  if (platform && jobRuntime.backlog > 0 && (jobRuntime.activeWorkers === 0 || (jobRuntime.oldestDueSeconds ?? 0) >= 30)) {
+  const componentStatusByIssue = (key: ComponentKey): WorkflowEngineComponentStatus =>
+    worstStatus(
+      issues
+        .filter((issue) => issue.component === key)
+        .map((issue) => (issue.severity === 'info' ? 'healthy' : issue.severity)),
+    );
+  if (
+    platform &&
+    jobRuntime.backlog > 0 &&
+    (jobRuntime.activeWorkers === 0 || (jobRuntime.oldestDueSeconds ?? 0) >= 30)
+  ) {
     issues.unshift({
-      id: 'scheduler:workflow-ledger-backlog', component: 'scheduler', refType: 'scheduler',
+      id: 'scheduler:workflow-ledger-backlog',
+      component: 'scheduler',
+      refType: 'scheduler',
       severity: jobRuntime.activeWorkers === 0 || (jobRuntime.oldestDueSeconds ?? 0) >= 120 ? 'critical' : 'warning',
       title: jobRuntime.activeWorkers === 0 ? '工作流到期作业没有执行 Worker' : '工作流后台作业领取延迟',
       description: `到期待处理 ${jobRuntime.backlog} 项，最老等待 ${Math.floor(jobRuntime.oldestDueSeconds ?? 0)} 秒；不包含人工审批等待。`,
-      metadata: { dueCount: jobRuntime.backlog, oldestDueSeconds: jobRuntime.oldestDueSeconds, queueP95Ms: jobRuntime.queueP95Ms },
+      metadata: {
+        dueCount: jobRuntime.backlog,
+        oldestDueSeconds: jobRuntime.oldestDueSeconds,
+        queueP95Ms: jobRuntime.queueP95Ms,
+      },
     });
   }
   const queueStatus = (key: WorkflowEngineQueueKey) => queues.find((queue) => queue.key === key)?.status ?? 'healthy';
 
   const components: WorkflowEngineComponent[] = [
-    component('dagExecutor', componentStatusByIssue('dagExecutor'), [
-      metric('定义总数', definitionsSnapshot.total),
-      metric('已发布', definitionsSnapshot.published),
-      metric('校验失败', definitionsSnapshot.invalid, definitionsSnapshot.invalidPublished > 0 ? 'critical' : definitionsSnapshot.invalid > 0 ? 'warning' : 'healthy'),
-      metric('节点数', Object.values(definitionsSnapshot.nodeTypeCounts).reduce((sum, value) => sum + value, 0)),
-      metric('连线数', definitionsSnapshot.edgeCount),
-    ], { nodeTypeCounts: definitionsSnapshot.nodeTypeCounts }),
+    component(
+      'dagExecutor',
+      componentStatusByIssue('dagExecutor'),
+      [
+        metric('定义总数', definitionsSnapshot.total),
+        metric('已发布', definitionsSnapshot.published),
+        metric(
+          '校验失败',
+          definitionsSnapshot.invalid,
+          definitionsSnapshot.invalidPublished > 0
+            ? 'critical'
+            : definitionsSnapshot.invalid > 0
+              ? 'warning'
+              : 'healthy',
+        ),
+        metric(
+          '节点数',
+          Object.values(definitionsSnapshot.nodeTypeCounts).reduce((sum, value) => sum + value, 0),
+        ),
+        metric('连线数', definitionsSnapshot.edgeCount),
+      ],
+      { nodeTypeCounts: definitionsSnapshot.nodeTypeCounts },
+    ),
     component('taskMaterializer', componentStatusByIssue('taskMaterializer'), [
       metric('运行实例', runningInstanceRows.length),
-      metric('无活动任务实例', runningWithoutActiveTasks.length, runningWithoutActiveTasks.length > 0 ? 'critical' : 'healthy'),
+      metric(
+        '无活动任务实例',
+        runningWithoutActiveTasks.length,
+        runningWithoutActiveTasks.length > 0 ? 'critical' : 'healthy',
+      ),
       metric('活动任务', activeInstanceRows.length),
       metric('活动 Token', activeTokenCount),
     ]),
-    component('delayScheduler', worstStatus([queueStatus('delayWakeups'), workflowJobsDrainRegistered ? 'healthy' : 'warning']), [
-      metric('等待唤醒', delayTasks.length),
-      metric('已到期', overdueDelayTasks.length, overdueDelayTasks.length > 0 ? 'warning' : 'healthy'),
-      metric('队列 worker', workflowJobsDrainRegistered ? '已注册' : '未注册', workflowJobsDrainRegistered ? 'healthy' : 'warning'),
-    ]),
-    component('timeoutProcessor', worstStatus([queueStatus('timeouts'), workflowJobsDrainRegistered ? 'healthy' : 'warning']), [
-      metric('待处理超时', timeoutTasks.length, timeoutTasks.length > 0 ? 'warning' : 'healthy'),
-      metric('近 24h 到期', pendingTasks.filter((task) => isDateTimeDue(task.timeoutAt, dueSoon)).length),
-      metric('Job Drain', workflowJobsDrainRegistered ? '已注册' : '未注册', workflowJobsDrainRegistered ? 'healthy' : 'warning'),
-    ]),
-    component('triggerDispatcher', worstStatus([queueStatus('triggerDispatch'), componentStatusByIssue('triggerDispatcher')]), [
-      metric('任务数', triggerTasks.length),
-      metric('重试中', triggerTasks.filter((task) => task.triggerDispatchStatus === 'retrying').length),
-      metric('失败', triggerTasks.filter((task) => task.triggerDispatchStatus === 'failed').length, triggerTasks.some((task) => task.triggerDispatchStatus === 'failed') ? 'critical' : 'healthy'),
-      metric('失败执行记录', triggerExecutions.filter((item) => item.status === 'failed').length),
-    ]),
-    component('externalApprover', worstStatus([queueStatus('externalApprovals'), componentStatusByIssue('externalApprover')]), [
-      metric('等待外部回调', externalTasks.filter((task) => task.status === 'waiting').length),
-      metric('分派失败', externalTasks.filter((task) => task.externalDispatchStatus === 'failed').length, externalTasks.some((task) => task.externalDispatchStatus === 'failed') ? 'critical' : 'healthy'),
-      metric('fallback', externalTasks.filter((task) => task.externalDispatchStatus === 'fallback').length),
-    ]),
-    component('subProcessRecovery', worstStatus([queueStatus('subProcessJoin'), componentStatusByIssue('subProcessRecovery')]), [
-      metric('等待汇聚', subProcessTasks.length),
-      metric('作业处理器', workflowJobsDrainRegistered ? '已注册' : '未注册', workflowJobsDrainRegistered ? 'healthy' : 'warning'),
-    ]),
-    component('eventBus', eventBus.totalListenerCount > 0 ? 'healthy' : 'critical', [
-      metric('监听器总数', eventBus.totalListenerCount, eventBus.totalListenerCount > 0 ? 'healthy' : 'critical'),
-      metric('事件类型', eventBus.listeners.length),
-    ], { listeners: eventBus.listeners }),
+    component(
+      'delayScheduler',
+      worstStatus([queueStatus('delayWakeups'), workflowJobsDrainRegistered ? 'healthy' : 'warning']),
+      [
+        metric('等待唤醒', delayTasks.length),
+        metric('已到期', overdueDelayTasks.length, overdueDelayTasks.length > 0 ? 'warning' : 'healthy'),
+        metric(
+          '队列 worker',
+          workflowJobsDrainRegistered ? '已注册' : '未注册',
+          workflowJobsDrainRegistered ? 'healthy' : 'warning',
+        ),
+      ],
+    ),
+    component(
+      'timeoutProcessor',
+      worstStatus([queueStatus('timeouts'), workflowJobsDrainRegistered ? 'healthy' : 'warning']),
+      [
+        metric('待处理超时', timeoutTasks.length, timeoutTasks.length > 0 ? 'warning' : 'healthy'),
+        metric('近 24h 到期', pendingTasks.filter((task) => isDateTimeDue(task.timeoutAt, dueSoon)).length),
+        metric(
+          'Job Drain',
+          workflowJobsDrainRegistered ? '已注册' : '未注册',
+          workflowJobsDrainRegistered ? 'healthy' : 'warning',
+        ),
+      ],
+    ),
+    component(
+      'triggerDispatcher',
+      worstStatus([queueStatus('triggerDispatch'), componentStatusByIssue('triggerDispatcher')]),
+      [
+        metric('任务数', triggerTasks.length),
+        metric('重试中', triggerTasks.filter((task) => task.triggerDispatchStatus === 'retrying').length),
+        metric(
+          '失败',
+          triggerTasks.filter((task) => task.triggerDispatchStatus === 'failed').length,
+          triggerTasks.some((task) => task.triggerDispatchStatus === 'failed') ? 'critical' : 'healthy',
+        ),
+        metric('失败执行记录', triggerExecutions.filter((item) => item.status === 'failed').length),
+      ],
+    ),
+    component(
+      'externalApprover',
+      worstStatus([queueStatus('externalApprovals'), componentStatusByIssue('externalApprover')]),
+      [
+        metric('等待外部回调', externalTasks.filter((task) => task.status === 'waiting').length),
+        metric(
+          '分派失败',
+          externalTasks.filter((task) => task.externalDispatchStatus === 'failed').length,
+          externalTasks.some((task) => task.externalDispatchStatus === 'failed') ? 'critical' : 'healthy',
+        ),
+        metric('fallback', externalTasks.filter((task) => task.externalDispatchStatus === 'fallback').length),
+      ],
+    ),
+    component(
+      'subProcessRecovery',
+      worstStatus([queueStatus('subProcessJoin'), componentStatusByIssue('subProcessRecovery')]),
+      [
+        metric('等待汇聚', subProcessTasks.length),
+        metric(
+          '作业处理器',
+          workflowJobsDrainRegistered ? '已注册' : '未注册',
+          workflowJobsDrainRegistered ? 'healthy' : 'warning',
+        ),
+      ],
+    ),
+    component(
+      'eventBus',
+      eventBus.totalListenerCount > 0 ? 'healthy' : 'critical',
+      [
+        metric('监听器总数', eventBus.totalListenerCount, eventBus.totalListenerCount > 0 ? 'healthy' : 'critical'),
+        metric('事件类型', eventBus.listeners.length),
+      ],
+      { listeners: eventBus.listeners },
+    ),
     component('outbox', worstStatus([queueStatus('eventOutbox'), componentStatusByIssue('outbox')]), [
       metric('pending', pendingOutbox.length),
       metric('retrying', retryingOutbox.length),
       metric('failed', failedOutbox.length, failedOutbox.length > 0 ? 'critical' : 'healthy'),
     ]),
-    component('scheduler', worstStatus([scheduler.initialized ? 'healthy' : 'critical', componentStatusByIssue('scheduler')]), [
-      metric('初始化', scheduler.initialized ? '是' : '否', scheduler.initialized ? 'healthy' : 'critical'),
-      metric('运行中 Job', scheduler.runningJobCount),
-      metric('系统周期任务', scheduler.systemRecurringJobs.length),
-      metric('系统队列 Worker', scheduler.systemQueueWorkers.length),
-      metric('到期业务作业', jobRuntime.backlog),
-      metric('最老领取等待(秒)', Math.floor(jobRuntime.oldestDueSeconds ?? 0)),
-      metric('排队 p95(ms)', jobRuntime.queueP95Ms ?? '—'),
-    ], { wip: scheduler.wip }),
+    component(
+      'scheduler',
+      worstStatus([scheduler.initialized ? 'healthy' : 'critical', componentStatusByIssue('scheduler')]),
+      [
+        metric('初始化', scheduler.initialized ? '是' : '否', scheduler.initialized ? 'healthy' : 'critical'),
+        metric('运行中 Job', scheduler.runningJobCount),
+        metric('系统周期任务', scheduler.systemRecurringJobs.length),
+        metric('系统队列 Worker', scheduler.systemQueueWorkers.length),
+        metric('到期业务作业', jobRuntime.backlog),
+        metric('最老领取等待(秒)', Math.floor(jobRuntime.oldestDueSeconds ?? 0)),
+        metric('排队 p95(ms)', jobRuntime.queueP95Ms ?? '—'),
+      ],
+      { wip: scheduler.wip },
+    ),
   ];
 
-  const eventStats = eventStatsRows[0] ?? { total1h: 0, success1h: 0, failed1h: 0, total24h: 0, success24h: 0, failed24h: 0, totalPrev24h: 0, successPrev24h: 0, failedPrev24h: 0, pendingRetry: 0, avgLatencyMs: null, p95LatencyMs: null, p99LatencyMs: null, h0: 0, h1: 0, h2: 0, h3: 0, h4: 0, h5: 0, h6: 0, apdexSatisfied: 0, apdexTolerating: 0, apdexFrustrated: 0 };
-  const triggerStats = triggerStatsRows[0] ?? { total24h: 0, success24h: 0, failed24h: 0, retrying24h: 0, totalPrev24h: 0, successPrev24h: 0, failedPrev24h: 0, retryingPrev24h: 0, avgDurationMs: null, p95DurationMs: null, p99DurationMs: null, th0: 0, th1: 0, th2: 0, th3: 0, th4: 0, th5: 0, th6: 0 };
-  const instanceStats = instanceStatsRows[0] ?? { createdLast24h: 0, completedLast24h: 0, canceledLast24h: 0, createdPrev24h: 0, completedPrev24h: 0 };
+  const eventStats = eventStatsRows[0] ?? {
+    total1h: 0,
+    success1h: 0,
+    failed1h: 0,
+    total24h: 0,
+    success24h: 0,
+    failed24h: 0,
+    totalPrev24h: 0,
+    successPrev24h: 0,
+    failedPrev24h: 0,
+    pendingRetry: 0,
+    avgLatencyMs: null,
+    p95LatencyMs: null,
+    p99LatencyMs: null,
+    h0: 0,
+    h1: 0,
+    h2: 0,
+    h3: 0,
+    h4: 0,
+    h5: 0,
+    h6: 0,
+    apdexSatisfied: 0,
+    apdexTolerating: 0,
+    apdexFrustrated: 0,
+  };
+  const triggerStats = triggerStatsRows[0] ?? {
+    total24h: 0,
+    success24h: 0,
+    failed24h: 0,
+    retrying24h: 0,
+    totalPrev24h: 0,
+    successPrev24h: 0,
+    failedPrev24h: 0,
+    retryingPrev24h: 0,
+    avgDurationMs: null,
+    p95DurationMs: null,
+    p99DurationMs: null,
+    th0: 0,
+    th1: 0,
+    th2: 0,
+    th3: 0,
+    th4: 0,
+    th5: 0,
+    th6: 0,
+  };
+  const instanceStats = instanceStatsRows[0] ?? {
+    createdLast24h: 0,
+    completedLast24h: 0,
+    canceledLast24h: 0,
+    createdPrev24h: 0,
+    completedPrev24h: 0,
+  };
   const eventSeries = buildEventSeries(eventSeriesRows, now);
   const instanceSeries = buildInstanceSeries(instanceSeriesRows, now, terminalStatuses);
   const { score: healthScore, breakdown: scoreBreakdown } = computeHealthScore(issues, queues);
 
-  const uniqueEvents24h = await db.$count(eventOutbox, buildWhere(outboxScopeWhere, gte(eventOutbox.occurredAt, since24h)));
-  const [attemptCount] = await db.select({ count: sql<number>`count(*)::int` }).from(eventConsumerAttempts).innerJoin(eventConsumerDeliveries, eq(eventConsumerAttempts.deliveryId, eventConsumerDeliveries.id)).innerJoin(eventOutbox, eq(eventConsumerDeliveries.eventId, eventOutbox.id)).where(buildWhere(outboxScopeWhere, gte(eventConsumerAttempts.startedAt, since24h)));
+  const uniqueEvents24h = await db.$count(
+    eventOutbox,
+    buildWhere(outboxScopeWhere, gte(eventOutbox.occurredAt, since24h)),
+  );
+  const [attemptCount] = await db
+    .select({ count: sql<number>`count(*)::int` })
+    .from(eventConsumerAttempts)
+    .innerJoin(eventConsumerDeliveries, eq(eventConsumerAttempts.deliveryId, eventConsumerDeliveries.id))
+    .innerJoin(eventOutbox, eq(eventConsumerDeliveries.eventId, eventOutbox.id))
+    .where(buildWhere(outboxScopeWhere, gte(eventConsumerAttempts.startedAt, since24h)));
   const telemetry: WorkflowEngineTelemetry = {
     healthScore,
     scoreBreakdown,
     apdex: buildApdex(eventStats.apdexSatisfied, eventStats.apdexTolerating, eventStats.apdexFrustrated, apdexT),
     events: {
-      uniqueEvents24h, deliveries24h: eventStats.total24h, attempts24h: Number(attemptCount?.count ?? 0),
+      uniqueEvents24h,
+      deliveries24h: eventStats.total24h,
+      attempts24h: Number(attemptCount?.count ?? 0),
       last1h: { total: eventStats.total1h, success: eventStats.success1h, failed: eventStats.failed1h },
       last24h: { total: eventStats.total24h, success: eventStats.success24h, failed: eventStats.failed24h },
       prev24h: { total: eventStats.totalPrev24h, success: eventStats.successPrev24h, failed: eventStats.failedPrev24h },
@@ -779,16 +1195,42 @@ export async function getWorkflowEngineIntrospection(
       avgLatencyMs: eventStats.avgLatencyMs != null ? Math.round(eventStats.avgLatencyMs) : null,
       p95LatencyMs: eventStats.p95LatencyMs != null ? Math.round(eventStats.p95LatencyMs) : null,
       p99LatencyMs: eventStats.p99LatencyMs != null ? Math.round(eventStats.p99LatencyMs) : null,
-      latencyHistogram: buildHistogram([eventStats.h0, eventStats.h1, eventStats.h2, eventStats.h3, eventStats.h4, eventStats.h5, eventStats.h6]),
+      latencyHistogram: buildHistogram([
+        eventStats.h0,
+        eventStats.h1,
+        eventStats.h2,
+        eventStats.h3,
+        eventStats.h4,
+        eventStats.h5,
+        eventStats.h6,
+      ]),
       series24h: eventSeries,
     },
     triggers: {
-      last24h: { total: triggerStats.total24h, success: triggerStats.success24h, failed: triggerStats.failed24h, retrying: triggerStats.retrying24h },
-      prev24h: { total: triggerStats.totalPrev24h, success: triggerStats.successPrev24h, failed: triggerStats.failedPrev24h, retrying: triggerStats.retryingPrev24h },
+      last24h: {
+        total: triggerStats.total24h,
+        success: triggerStats.success24h,
+        failed: triggerStats.failed24h,
+        retrying: triggerStats.retrying24h,
+      },
+      prev24h: {
+        total: triggerStats.totalPrev24h,
+        success: triggerStats.successPrev24h,
+        failed: triggerStats.failedPrev24h,
+        retrying: triggerStats.retryingPrev24h,
+      },
       avgDurationMs: triggerStats.avgDurationMs != null ? Math.round(triggerStats.avgDurationMs) : null,
       p95DurationMs: triggerStats.p95DurationMs != null ? Math.round(triggerStats.p95DurationMs) : null,
       p99DurationMs: triggerStats.p99DurationMs != null ? Math.round(triggerStats.p99DurationMs) : null,
-      durationHistogram: buildHistogram([triggerStats.th0, triggerStats.th1, triggerStats.th2, triggerStats.th3, triggerStats.th4, triggerStats.th5, triggerStats.th6]),
+      durationHistogram: buildHistogram([
+        triggerStats.th0,
+        triggerStats.th1,
+        triggerStats.th2,
+        triggerStats.th3,
+        triggerStats.th4,
+        triggerStats.th5,
+        triggerStats.th6,
+      ]),
     },
     instances: {
       running: runningInstanceRows.length,
@@ -808,8 +1250,17 @@ export async function getWorkflowEngineIntrospection(
   };
 
   return {
-    scope: platform ? 'platform' : 'business', ruleVersion: 'workflow-health-v2',
-    completeness: { issuesTotal: issues.length, criticalTotal: issues.filter(i => i.severity === 'critical').length, warningTotal: issues.filter(i => i.severity === 'warning').length, issuesReturned: Math.min(issues.length, 100), tasksTotal: runtimeTasks.length, tasksReturned: Math.min(runtimeTasks.length, 300), truncated: issues.length > 100 || runtimeTasks.length > 300 },
+    scope: platform ? 'platform' : 'business',
+    ruleVersion: 'workflow-health-v2',
+    completeness: {
+      issuesTotal: issues.length,
+      criticalTotal: issues.filter((i) => i.severity === 'critical').length,
+      warningTotal: issues.filter((i) => i.severity === 'warning').length,
+      issuesReturned: Math.min(issues.length, 100),
+      tasksTotal: runtimeTasks.length,
+      tasksReturned: Math.min(runtimeTasks.length, 300),
+      truncated: issues.length > 100 || runtimeTasks.length > 300,
+    },
     healthy: issues.length === 0 && healthScore >= thresholds.healthWarn,
     generatedAt: formatDateTime(now),
     thresholdMinutes: threshold,
@@ -826,7 +1277,19 @@ export async function getWorkflowEngineIntrospection(
     queues,
     definitions: definitionsSnapshot,
     eventBus: !platform ? { totalListenerCount: 0, listeners: [] } : eventBus,
-    scheduler: !platform ? { ...scheduler, initialized: false, runningJobCount: 0, node: { id: '', hostname: '', pid: 0, roles: [] }, registeredHandlers: [], warnings: [], systemRecurringJobs: [], systemQueueWorkers: [], wip: [] } : scheduler,
+    scheduler: !platform
+      ? {
+          ...scheduler,
+          initialized: false,
+          runningJobCount: 0,
+          node: { id: '', hostname: '', pid: 0, roles: [] },
+          registeredHandlers: [],
+          warnings: [],
+          systemRecurringJobs: [],
+          systemQueueWorkers: [],
+          wip: [],
+        }
+      : scheduler,
     runtime: {
       runningInstances: runningInstanceRows.length,
       activeTokens: activeTokenCount,

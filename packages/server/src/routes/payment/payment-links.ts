@@ -6,7 +6,9 @@ import { okBody, validationHook } from '../../lib/openapi-schemas';
 
 import { mountCrud } from '../_crud';
 import { lazyService } from '../../lib/lazy-service';
-const { listLinks, getLink, createLink, updateLink, deleteLink, rotateLinkToken } = lazyService(() => import('../../services/payment/payment-link.service'));
+const { listLinks, getLink, createLink, updateLink, deleteLink, rotateLinkToken } = lazyService(
+  () => import('../../services/payment/payment-link.service'),
+);
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 
@@ -38,7 +40,9 @@ const rotateTokenRoute = defineContractRoute(paymentLinkContract.rotateToken, {
   },
 });
 
-mountCrud(router, paymentLinkContract,
+mountCrud(
+  router,
+  paymentLinkContract,
   { list: listLinks, get: getLink, remove: deleteLink },
   { exclude: ['create', 'update'] },
   [createRouteDef, updateRoute, rotateTokenRoute],

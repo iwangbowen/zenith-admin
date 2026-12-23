@@ -12,13 +12,19 @@ const eventSwitch: Partial<Record<UserBehaviorEventType, CollectionSwitch>> = {
   api_request: 'trackApi',
 };
 
-export function allowsAnalyticsCollection(policy: Pick<AnalyticsPublicConfig, 'enabled' | 'respectDnt'>, dnt: boolean): boolean {
+export function allowsAnalyticsCollection(
+  policy: Pick<AnalyticsPublicConfig, 'enabled' | 'respectDnt'>,
+  dnt: boolean,
+): boolean {
   return policy.enabled && !(policy.respectDnt && dnt);
 }
 
-export function allowsAnalyticsEvent(policy: Pick<AnalyticsPublicConfig, CollectionSwitch | 'blacklistPaths'>, event: { eventType: UserBehaviorEventType; pagePath: string }): boolean {
+export function allowsAnalyticsEvent(
+  policy: Pick<AnalyticsPublicConfig, CollectionSwitch | 'blacklistPaths'>,
+  event: { eventType: UserBehaviorEventType; pagePath: string },
+): boolean {
   const key = eventSwitch[event.eventType];
-  return (!key || policy[key]) && !policy.blacklistPaths.some(path => path && event.pagePath.startsWith(path));
+  return (!key || policy[key]) && !policy.blacklistPaths.some((path) => path && event.pagePath.startsWith(path));
 }
 
 /** URL 参数、片段和用户凭证不属于埋点数据。 */
@@ -29,7 +35,7 @@ export function stripAnalyticsUrl(value: string): string {
 
 export function redactAnalyticsText(value: string): string {
   return value
-    .replace(/https?:\/\/[^\s"'<>()[\]]+|\/[^\s"'<>()[\]]*[?#][^\s"'<>()[\]]*/gi, url => {
+    .replace(/https?:\/\/[^\s"'<>()[\]]+|\/[^\s"'<>()[\]]*[?#][^\s"'<>()[\]]*/gi, (url) => {
       const path = stripAnalyticsUrl(url);
       return path !== url ? path + (url.match(/:\d+:\d+$/)?.[0] ?? '') : path;
     })

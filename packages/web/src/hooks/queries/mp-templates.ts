@@ -19,7 +19,8 @@ export const mpTemplateLogKeys = {
 };
 
 export const mpTemplateIndustryKeys = {
-  detail: (accountId: number | null | undefined) => contractKey(mpTemplateContract.industry, { query: { accountId: accountId ?? 0 } }),
+  detail: (accountId: number | null | undefined) =>
+    contractKey(mpTemplateContract.industry, { query: { accountId: accountId ?? 0 } }),
 };
 
 export function useMpTemplateLogList(params: MpTemplateLogListParams, enabled = true) {
@@ -27,7 +28,11 @@ export function useMpTemplateLogList(params: MpTemplateLogListParams, enabled = 
 }
 
 export function useMpTemplateIndustry(accountId: number | null | undefined, enabled = true) {
-  return useApiQuery(mpTemplateContract.industry, { query: { accountId: accountId ?? 0 } }, { enabled: enabled && !!accountId });
+  return useApiQuery(
+    mpTemplateContract.industry,
+    { query: { accountId: accountId ?? 0 } },
+    { enabled: enabled && !!accountId },
+  );
 }
 
 /** 同步只重建模板清单；发送日志与行业设置不受影响 */
@@ -52,6 +57,7 @@ export function useBatchSendMpTemplate() {
 
 export function useSaveMpTemplateIndustry() {
   return useApiMutation(mpTemplateContract.setIndustry, {
-    invalidate: (qc, _output, { body }) => void qc.invalidateQueries({ queryKey: mpTemplateIndustryKeys.detail(body.accountId) }),
+    invalidate: (qc, _output, { body }) =>
+      void qc.invalidateQueries({ queryKey: mpTemplateIndustryKeys.detail(body.accountId) }),
   });
 }

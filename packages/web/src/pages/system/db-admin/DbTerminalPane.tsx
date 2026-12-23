@@ -57,9 +57,19 @@ export function DbTerminalPane({ paneId, shell, active }: DbTerminalPaneProps) {
             </Button>
           </Tooltip>
         ))}
-        <Text type="tertiary" size="small">会话自动录制审计 · 关闭标签即结束连接</Text>
+        <Text type="tertiary" size="small">
+          会话自动录制审计 · 关闭标签即结束连接
+        </Text>
       </Space>
-      <div style={{ flex: 1, minHeight: 320, border: '1px solid var(--semi-color-border)', borderRadius: 'var(--semi-border-radius-medium)', overflow: 'hidden' }}>
+      <div
+        style={{
+          flex: 1,
+          minHeight: 320,
+          border: '1px solid var(--semi-color-border)',
+          borderRadius: 'var(--semi-border-radius-medium)',
+          overflow: 'hidden',
+        }}
+      >
         <TerminalTab sessionId={paneId} active={active} shell={shell} label={label} />
       </div>
     </div>

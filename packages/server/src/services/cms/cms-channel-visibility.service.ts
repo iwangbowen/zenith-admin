@@ -12,14 +12,18 @@ export async function getEffectivelyEnabledCmsChannelIds(
   executor: DbExecutor = db,
 ): Promise<Set<number>> {
   const key = `enabled-channels:${siteId}`;
-  const load = () => memoCmsBuild(key, async () => {
-    const rows = await executor.select({
-      id: cmsChannels.id,
-      parentId: cmsChannels.parentId,
-      status: cmsChannels.status,
-    }).from(cmsChannels).where(eq(cmsChannels.siteId, siteId));
-    return resolveEffectivelyEnabledChannelIds(rows);
-  });
+  const load = () =>
+    memoCmsBuild(key, async () => {
+      const rows = await executor
+        .select({
+          id: cmsChannels.id,
+          parentId: cmsChannels.parentId,
+          status: cmsChannels.status,
+        })
+        .from(cmsChannels)
+        .where(eq(cmsChannels.siteId, siteId));
+      return resolveEffectivelyEnabledChannelIds(rows);
+    });
   return new Set(await (executor === db ? memoCmsRender(key, load) : load()));
 }
 

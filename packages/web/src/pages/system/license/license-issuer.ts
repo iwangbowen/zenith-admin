@@ -13,7 +13,8 @@ export interface LicenseSigningKey {
   privateKey: string;
 }
 
-const UNSUPPORTED_MESSAGE = '当前浏览器不支持本地 Ed25519 签发，请使用支持 Web Crypto 的浏览器，并通过 HTTPS 或 localhost 打开页面。';
+const UNSUPPORTED_MESSAGE =
+  '当前浏览器不支持本地 Ed25519 签发，请使用支持 Web Crypto 的浏览器，并通过 HTTPS 或 localhost 打开页面。';
 const INVALID_KEY_MESSAGE = '私钥无效：请提供未加密的 Ed25519 PKCS8 base64 或 PRIVATE KEY PEM。';
 
 function isUnsupported(error: unknown): boolean {

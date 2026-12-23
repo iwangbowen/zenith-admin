@@ -6,24 +6,54 @@ import { buildWhere } from '../../lib/where-helpers';
 import { formatDate, startOfRecentDays } from '../../lib/datetime';
 import { tenantScope } from '../../lib/tenant';
 import { ensureMpAccountExists } from './mp-account.service';
-import { getUserSummary, getUserCumulate, getUpstreamMsg, getArticleSummary, getUserShare, getInterfaceSummary, DATACUBE_MAX_SPAN_DAYS } from '../../lib/wechat';
+import {
+  getUserSummary,
+  getUserCumulate,
+  getUpstreamMsg,
+  getArticleSummary,
+  getUserShare,
+  getInterfaceSummary,
+  DATACUBE_MAX_SPAN_DAYS,
+} from '../../lib/wechat';
 import { mapWechatError } from '../../lib/wechat-error';
 import type { MpStats, MpDatacube } from '@zenith/shared/mp';
-import { localDate } from "../../lib/datetime-sql";
+import { localDate } from '../../lib/datetime-sql';
 
 /** 公众号数据统计（基于本地数据聚合，近 7 日趋势） */
 export async function getMpStats(accountId: number): Promise<MpStats> {
   await ensureMpAccountExists(accountId);
 
-  const [fanTotal, fanSubscribed, fanUnsubscribed, tagTotal, materialTotal, draftTotal, messageIn, messageOut, autoReplyTotal] = await Promise.all([
+  const [
+    fanTotal,
+    fanSubscribed,
+    fanUnsubscribed,
+    tagTotal,
+    materialTotal,
+    draftTotal,
+    messageIn,
+    messageOut,
+    autoReplyTotal,
+  ] = await Promise.all([
     db.$count(mpFans, buildWhere(and(eq(mpFans.accountId, accountId), tenantScope(mpFans)))),
-    db.$count(mpFans, buildWhere(and(eq(mpFans.accountId, accountId), eq(mpFans.subscribe, 'subscribed'), tenantScope(mpFans)))),
-    db.$count(mpFans, buildWhere(and(eq(mpFans.accountId, accountId), eq(mpFans.subscribe, 'unsubscribed'), tenantScope(mpFans)))),
+    db.$count(
+      mpFans,
+      buildWhere(and(eq(mpFans.accountId, accountId), eq(mpFans.subscribe, 'subscribed'), tenantScope(mpFans))),
+    ),
+    db.$count(
+      mpFans,
+      buildWhere(and(eq(mpFans.accountId, accountId), eq(mpFans.subscribe, 'unsubscribed'), tenantScope(mpFans))),
+    ),
     db.$count(mpTags, buildWhere(and(eq(mpTags.accountId, accountId), tenantScope(mpTags)))),
     db.$count(mpMaterials, buildWhere(and(eq(mpMaterials.accountId, accountId), tenantScope(mpMaterials)))),
     db.$count(mpDrafts, buildWhere(and(eq(mpDrafts.accountId, accountId), tenantScope(mpDrafts)))),
-    db.$count(mpMessages, buildWhere(and(eq(mpMessages.accountId, accountId), eq(mpMessages.direction, 'in'), tenantScope(mpMessages)))),
-    db.$count(mpMessages, buildWhere(and(eq(mpMessages.accountId, accountId), eq(mpMessages.direction, 'out'), tenantScope(mpMessages)))),
+    db.$count(
+      mpMessages,
+      buildWhere(and(eq(mpMessages.accountId, accountId), eq(mpMessages.direction, 'in'), tenantScope(mpMessages))),
+    ),
+    db.$count(
+      mpMessages,
+      buildWhere(and(eq(mpMessages.accountId, accountId), eq(mpMessages.direction, 'out'), tenantScope(mpMessages))),
+    ),
     db.$count(mpAutoReplies, buildWhere(and(eq(mpAutoReplies.accountId, accountId), tenantScope(mpAutoReplies)))),
   ]);
 
@@ -38,13 +68,17 @@ export async function getMpStats(accountId: number): Promise<MpStats> {
   const since = startOfRecentDays(7);
 
   const [fanRows, msgRows] = await Promise.all([
-    db.select({ d: localDate(mpFans.createdAt), n: sql<number>`count(*)::int` })
+    db
+      .select({ d: localDate(mpFans.createdAt), n: sql<number>`count(*)::int` })
       .from(mpFans)
       .where(buildWhere(and(eq(mpFans.accountId, accountId), gte(mpFans.createdAt, since), tenantScope(mpFans))))
       .groupBy(localDate(mpFans.createdAt)),
-    db.select({ d: localDate(mpMessages.createdAt), dir: mpMessages.direction, n: sql<number>`count(*)::int` })
+    db
+      .select({ d: localDate(mpMessages.createdAt), dir: mpMessages.direction, n: sql<number>`count(*)::int` })
       .from(mpMessages)
-      .where(buildWhere(and(eq(mpMessages.accountId, accountId), gte(mpMessages.createdAt, since), tenantScope(mpMessages))))
+      .where(
+        buildWhere(and(eq(mpMessages.accountId, accountId), gte(mpMessages.createdAt, since), tenantScope(mpMessages))),
+      )
       .groupBy(localDate(mpMessages.createdAt), mpMessages.direction),
   ]);
 
@@ -73,7 +107,8 @@ export async function getMpDatacube(accountId: number, beginDate: string, endDat
   const account = await ensureMpAccountExists(accountId);
   const spanDays = Math.floor((Date.parse(`${endDate}T00:00:00`) - Date.parse(`${beginDate}T00:00:00`)) / 86_400_000);
   if (Number.isNaN(spanDays) || spanDays < 0) throw new HTTPException(400, { message: '日期范围无效' });
-  if (spanDays >= DATACUBE_MAX_SPAN_DAYS) throw new HTTPException(400, { message: `查询跨度不能超过 ${DATACUBE_MAX_SPAN_DAYS} 天` });
+  if (spanDays >= DATACUBE_MAX_SPAN_DAYS)
+    throw new HTTPException(400, { message: `查询跨度不能超过 ${DATACUBE_MAX_SPAN_DAYS} 天` });
   try {
     const [userSummary, userCumulate, upstreamMsg, articleSummary, userShare, interfaceSummary] = await Promise.all([
       getUserSummary(account, beginDate, endDate),

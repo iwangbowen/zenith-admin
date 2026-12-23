@@ -1,7 +1,10 @@
 import { eq } from 'drizzle-orm';
 import { db } from '../../../db';
 import { workflowTasks, workflowInstances } from '../../../db/schema';
-import { maybeSpawnSubProcessChild, handleNodeExecutionError } from '../../../services/workflow/workflow-instances.service';
+import {
+  maybeSpawnSubProcessChild,
+  handleNodeExecutionError,
+} from '../../../services/workflow/workflow-instances.service';
 import { registerJobHandler } from '../registry';
 import { WorkflowJobSkip, WorkflowJobPermanentError, WorkflowJobError } from '../errors';
 import type { WorkflowJobContext } from '../types';
@@ -35,7 +38,14 @@ async function handle({ payload, attempt, job }: WorkflowJobContext): Promise<vo
   } catch (err) {
     const errorMessage = err instanceof Error ? err.message : String(err);
     if (attempt < job.maxAttempts) throw new WorkflowJobError(errorMessage);
-    await handleNodeExecutionError({ instance: inst, task, nodeKey: task.nodeKey, nodeName: task.nodeName, errorMessage, actor: ACTOR });
+    await handleNodeExecutionError({
+      instance: inst,
+      task,
+      nodeKey: task.nodeKey,
+      nodeName: task.nodeName,
+      errorMessage,
+      actor: ACTOR,
+    });
     throw new WorkflowJobError(errorMessage, { permanent: true });
   }
 }

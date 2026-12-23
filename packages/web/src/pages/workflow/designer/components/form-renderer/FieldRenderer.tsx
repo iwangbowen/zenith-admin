@@ -15,13 +15,31 @@ import { formFieldDisplayLabel, formLabelWidth } from '../../form-types';
 import { rmbUpper } from '@/utils/rmb';
 import { InstanceSerialNoContext, ReadOnlyTextContext, SignatureModeContext, useFormValues } from './contexts';
 import {
-  EMAIL_REGEX, ID_CARD_REGEX, PHONE_REGEX, URL_REGEX,
-  fieldLabelNode, getDisplayOptions, optionLabelNode, toCascaderTreeData,
+  EMAIL_REGEX,
+  ID_CARD_REGEX,
+  PHONE_REGEX,
+  URL_REGEX,
+  fieldLabelNode,
+  getDisplayOptions,
+  optionLabelNode,
+  toCascaderTreeData,
 } from './field-utils';
 import { buildDetailRules, buildFieldRules, requiredRules } from './field-rules';
 import {
-  FormColorPicker, FormDataSourceSelect, FormDateField, FormDeptSelect, FormDictSelect, FormFileUpload, FormRating,
-  FormRegion, FormRelationSelect, FormRichText, FormSignature, FormImageSignature, FormTextArea, FormUserSelect,
+  FormColorPicker,
+  FormDataSourceSelect,
+  FormDateField,
+  FormDeptSelect,
+  FormDictSelect,
+  FormFileUpload,
+  FormRating,
+  FormRegion,
+  FormRelationSelect,
+  FormRichText,
+  FormSignature,
+  FormImageSignature,
+  FormTextArea,
+  FormUserSelect,
 } from './field-controls';
 import { FormDetailTable } from './DetailTableInput';
 import { FormMatrix } from './MatrixInput';
@@ -39,9 +57,7 @@ interface FieldRendererProps {
 }
 
 export const FieldRenderer = memo(function FieldRenderer({ field, readOnly }: Readonly<FieldRendererProps>) {
-  return field.type === 'formula'
-    ? <FormulaField field={field} />
-    : <LinkedField field={field} readOnly={readOnly} />;
+  return field.type === 'formula' ? <FormulaField field={field} /> : <LinkedField field={field} readOnly={readOnly} />;
 });
 
 function LinkedField({ field, readOnly }: Readonly<FieldRendererProps>) {
@@ -59,9 +75,15 @@ function LinkedField({ field, readOnly }: Readonly<FieldRendererProps>) {
   return <FieldControl field={field} readOnly={readOnly} values={values} />;
 }
 
-function FieldControl({ field, readOnly, values }: Readonly<FieldRendererProps & {
-  values: Record<string, unknown>;
-}>) {
+function FieldControl({
+  field,
+  readOnly,
+  values,
+}: Readonly<
+  FieldRendererProps & {
+    values: Record<string, unknown>;
+  }
+>) {
   const signatureMode = useContext(SignatureModeContext);
   const readOnlyAsText = useContext(ReadOnlyTextContext);
   const instanceSerialNo = useContext(InstanceSerialNoContext);
@@ -89,9 +111,11 @@ function FieldControl({ field, readOnly, values }: Readonly<FieldRendererProps &
     case 'text':
       return (
         <Form.Input
-          field={field.key} label={field.label}
+          field={field.key}
+          label={field.label}
           placeholder={field.placeholder ?? `请输入${field.label}`}
-          rules={rules} disabled={disabled}
+          rules={rules}
+          disabled={disabled}
           {...extraProps}
         />
       );
@@ -99,10 +123,12 @@ function FieldControl({ field, readOnly, values }: Readonly<FieldRendererProps &
     case 'textarea':
       return (
         <FormTextArea
-          field={field.key} label={field.label}
+          field={field.key}
+          label={field.label}
           placeholder={field.placeholder ?? `请输入${field.label}`}
           autosize={{ minRows: 2, maxRows: 6 }}
-          rules={rules} disabled={disabled}
+          rules={rules}
+          disabled={disabled}
           {...extraProps}
         />
       );
@@ -110,13 +136,11 @@ function FieldControl({ field, readOnly, values }: Readonly<FieldRendererProps &
     case 'phone':
       return (
         <Form.Input
-          field={field.key} label={field.label}
+          field={field.key}
+          label={field.label}
           placeholder={field.placeholder ?? '请输入手机号'}
           disabled={disabled}
-          rules={[
-            ...requiredRules(field, dynamicRequired),
-            { pattern: PHONE_REGEX, message: '手机号格式不正确' },
-          ]}
+          rules={[...requiredRules(field, dynamicRequired), { pattern: PHONE_REGEX, message: '手机号格式不正确' }]}
           {...extraProps}
         />
       );
@@ -124,13 +148,11 @@ function FieldControl({ field, readOnly, values }: Readonly<FieldRendererProps &
     case 'email':
       return (
         <Form.Input
-          field={field.key} label={field.label}
+          field={field.key}
+          label={field.label}
           placeholder={field.placeholder ?? '请输入邮箱'}
           disabled={disabled}
-          rules={[
-            ...requiredRules(field, dynamicRequired),
-            { pattern: EMAIL_REGEX, message: '邮箱格式不正确' },
-          ]}
+          rules={[...requiredRules(field, dynamicRequired), { pattern: EMAIL_REGEX, message: '邮箱格式不正确' }]}
           {...extraProps}
         />
       );
@@ -138,13 +160,12 @@ function FieldControl({ field, readOnly, values }: Readonly<FieldRendererProps &
     case 'idCard':
       return (
         <Form.Input
-          field={field.key} label={field.label}
+          field={field.key}
+          label={field.label}
           placeholder={field.placeholder ?? '请输入身份证号'}
-          maxLength={18} disabled={disabled}
-          rules={[
-            ...requiredRules(field, dynamicRequired),
-            { pattern: ID_CARD_REGEX, message: '身份证号格式不正确' },
-          ]}
+          maxLength={18}
+          disabled={disabled}
+          rules={[...requiredRules(field, dynamicRequired), { pattern: ID_CARD_REGEX, message: '身份证号格式不正确' }]}
           {...extraProps}
         />
       );
@@ -152,7 +173,8 @@ function FieldControl({ field, readOnly, values }: Readonly<FieldRendererProps &
     case 'url':
       return (
         <Form.Input
-          field={field.key} label={field.label}
+          field={field.key}
+          label={field.label}
           placeholder={field.placeholder ?? '请输入网址'}
           disabled={disabled}
           rules={[
@@ -166,9 +188,11 @@ function FieldControl({ field, readOnly, values }: Readonly<FieldRendererProps &
     case 'password':
       return (
         <FormPasswordInput
-          field={field.key} label={field.label}
+          field={field.key}
+          label={field.label}
           placeholder={field.placeholder ?? `请输入${field.label}`}
-          rules={rules} disabled={disabled}
+          rules={rules}
+          disabled={disabled}
           {...extraProps}
         />
       );
@@ -176,9 +200,11 @@ function FieldControl({ field, readOnly, values }: Readonly<FieldRendererProps &
     case 'pinCode':
       return (
         <Form.PinCode
-          field={field.key} label={field.label}
+          field={field.key}
+          label={field.label}
           count={field.maxCount ?? 6}
-          rules={rules} disabled={disabled}
+          rules={rules}
+          disabled={disabled}
           {...extraProps}
         />
       );
@@ -186,10 +212,13 @@ function FieldControl({ field, readOnly, values }: Readonly<FieldRendererProps &
     case 'autoComplete':
       return (
         <Form.AutoComplete
-          field={field.key} label={field.label}
+          field={field.key}
+          label={field.label}
           data={field.options ?? []}
           placeholder={field.placeholder ?? `请输入${field.label}`}
-          style={{ width: '100%' }} rules={rules} disabled={disabled}
+          style={{ width: '100%' }}
+          rules={rules}
+          disabled={disabled}
           {...extraProps}
         />
       );
@@ -197,10 +226,20 @@ function FieldControl({ field, readOnly, values }: Readonly<FieldRendererProps &
     case 'rate':
       return (
         <FormRating
-          field={field.key} label={fieldLabelNode(field, dynamicRequired)}
+          field={field.key}
+          label={fieldLabelNode(field, dynamicRequired)}
           count={field.rateMax ?? 5}
           disabled={disabled}
-          rules={dynamicRequired ? [{ validator: (_r: unknown, v: unknown) => typeof v === 'number' && v > 0, message: `请为${field.label}评分` }] : undefined}
+          rules={
+            dynamicRequired
+              ? [
+                  {
+                    validator: (_r: unknown, v: unknown) => typeof v === 'number' && v > 0,
+                    message: `请为${field.label}评分`,
+                  },
+                ]
+              : undefined
+          }
           {...extraProps}
         />
       );
@@ -212,8 +251,10 @@ function FieldControl({ field, readOnly, values }: Readonly<FieldRendererProps &
           field={field.key}
           label={formFieldDisplayLabel(field)}
           placeholder={field.placeholder ?? `请输入${field.label}`}
-          precision={field.precision} step={field.step}
-          min={field.min} max={field.max}
+          precision={field.precision}
+          step={field.step}
+          min={field.min}
+          max={field.max}
           style={{ width: '100%' }}
           disabled={disabled || auto}
           rules={numberRules}
@@ -228,12 +269,15 @@ function FieldControl({ field, readOnly, values }: Readonly<FieldRendererProps &
       const amountExtra = upper ? `大写：${upper}` : (extraProps as { extraText?: ReactNode }).extraText;
       return (
         <Form.InputNumber
-          field={field.key} label={formFieldDisplayLabel(field)}
+          field={field.key}
+          label={formFieldDisplayLabel(field)}
           placeholder={field.placeholder ?? `请输入${field.label}`}
           precision={field.precision ?? 2}
-          min={field.min} max={field.max}
+          min={field.min}
+          max={field.max}
           style={{ width: '100%' }}
-          prefix="¥" disabled={disabled}
+          prefix="¥"
+          disabled={disabled}
           rules={numberRules}
           {...extraProps}
           extraText={amountExtra}
@@ -248,11 +292,13 @@ function FieldControl({ field, readOnly, values }: Readonly<FieldRendererProps &
     case 'time':
       return (
         <Form.TimePicker
-          field={field.key} label={field.label}
+          field={field.key}
+          label={field.label}
           placeholder={field.placeholder ?? `请选择${field.label}`}
           style={{ width: '100%' }}
           format={field.timeFormat ?? 'HH:mm'}
-          rules={rules} disabled={disabled}
+          rules={rules}
+          disabled={disabled}
           {...extraProps}
         />
       );
@@ -260,9 +306,11 @@ function FieldControl({ field, readOnly, values }: Readonly<FieldRendererProps &
     case 'region':
       return (
         <FormRegion
-          field={field.key} label={field.label}
+          field={field.key}
+          label={field.label}
           placeholder={field.placeholder ?? '请选择省/市/区'}
-          rules={rules} disabled={disabled}
+          rules={rules}
+          disabled={disabled}
           style={{ width: '100%' }}
           {...extraProps}
         />
@@ -270,14 +318,26 @@ function FieldControl({ field, readOnly, values }: Readonly<FieldRendererProps &
 
     case 'signature':
       if (disabled) {
-        const sig = signatureMode === 'image'
-          ? (values[field.key] as string | undefined) ?? (field.defaultValue as string | undefined)
-          : (values[field.key] as SignatureSnapshot | null)?.dataUrl;
+        const sig =
+          signatureMode === 'image'
+            ? ((values[field.key] as string | undefined) ?? (field.defaultValue as string | undefined))
+            : (values[field.key] as SignatureSnapshot | null)?.dataUrl;
         return (
           <Form.Slot label={field.label} {...extraProps}>
-            {sig
-              ? <img src={sig} alt="签名" style={{ maxWidth: '100%', maxHeight: 150, border: '1px solid var(--semi-color-border)', borderRadius: 'var(--semi-border-radius-medium)' }} />
-              : <Typography.Text type="tertiary">（未签名）</Typography.Text>}
+            {sig ? (
+              <img
+                src={sig}
+                alt="签名"
+                style={{
+                  maxWidth: '100%',
+                  maxHeight: 150,
+                  border: '1px solid var(--semi-color-border)',
+                  borderRadius: 'var(--semi-border-radius-medium)',
+                }}
+              />
+            ) : (
+              <Typography.Text type="tertiary">（未签名）</Typography.Text>
+            )}
           </Form.Slot>
         );
       }
@@ -286,7 +346,8 @@ function FieldControl({ field, readOnly, values }: Readonly<FieldRendererProps &
       }
       return (
         <FormSignature
-          field={field.key} label={field.label}
+          field={field.key}
+          label={field.label}
           policy={field.signaturePolicy ?? 'reusable'}
           rules={rules}
           {...extraProps}
@@ -298,15 +359,18 @@ function FieldControl({ field, readOnly, values }: Readonly<FieldRendererProps &
         const html = (values[field.key] as string) ?? (field.defaultValue as string) ?? '';
         return (
           <Form.Slot label={field.label} {...extraProps}>
-            {html
-              ? <div className="wf-richtext-readonly" dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(html) }} />
-              : <Typography.Text type="tertiary">（无内容）</Typography.Text>}
+            {html ? (
+              <div className="wf-richtext-readonly" dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(html) }} />
+            ) : (
+              <Typography.Text type="tertiary">（无内容）</Typography.Text>
+            )}
           </Form.Slot>
         );
       }
       return (
         <FormRichText
-          field={field.key} label={field.label}
+          field={field.key}
+          label={field.label}
           placeholder={field.placeholder ?? `请输入${field.label}`}
           rules={rules}
           {...extraProps}
@@ -317,10 +381,12 @@ function FieldControl({ field, readOnly, values }: Readonly<FieldRendererProps &
       if (field.dataSourceId) {
         return (
           <FormDataSourceSelect
-            field={field.key} label={field.label}
+            field={field.key}
+            label={field.label}
             dataSourceId={field.dataSourceId}
             placeholder={field.placeholder ?? `请选择${field.label}`}
-           rules={rules} disabled={disabled}
+            rules={rules}
+            disabled={disabled}
             {...extraProps}
           />
         );
@@ -329,23 +395,32 @@ function FieldControl({ field, readOnly, values }: Readonly<FieldRendererProps &
       if (field.allowOther) {
         return (
           <FormOptionInput
-            field={field.key} label={field.label}
-            mode="select" options={options} allowOther
+            field={field.key}
+            label={field.label}
+            mode="select"
+            options={options}
+            allowOther
             placeholder={field.placeholder ?? `请选择${field.label}`}
-           rules={rules} disabled={disabled}
+            rules={rules}
+            disabled={disabled}
             {...extraProps}
           />
         );
       }
       return (
         <Form.Select
-          field={field.key} label={field.label}
+          field={field.key}
+          label={field.label}
           placeholder={field.placeholder ?? `请选择${field.label}`}
-          style={{ width: '100%' }} rules={rules} disabled={disabled}
+          style={{ width: '100%' }}
+          rules={rules}
+          disabled={disabled}
           {...extraProps}
         >
-          {options.map(opt => (
-            <Select.Option key={opt.value} value={opt.value} disabled={opt.disabled}>{optionLabelNode(opt)}</Select.Option>
+          {options.map((opt) => (
+            <Select.Option key={opt.value} value={opt.value} disabled={opt.disabled}>
+              {optionLabelNode(opt)}
+            </Select.Option>
           ))}
         </Form.Select>
       );
@@ -355,14 +430,21 @@ function FieldControl({ field, readOnly, values }: Readonly<FieldRendererProps &
       const options = getDisplayOptions(field, values);
       return (
         <Form.Select
-          field={field.key} label={field.label}
+          field={field.key}
+          label={field.label}
           placeholder={field.placeholder ?? `请选择${field.label}`}
-          multiple style={{ width: '100%' }} rules={rules} disabled={disabled}
-          maxTagCount={3} showRestTagsPopover
+          multiple
+          style={{ width: '100%' }}
+          rules={rules}
+          disabled={disabled}
+          maxTagCount={3}
+          showRestTagsPopover
           {...extraProps}
         >
-          {options.map(opt => (
-            <Select.Option key={opt.value} value={opt.value} disabled={opt.disabled}>{optionLabelNode(opt)}</Select.Option>
+          {options.map((opt) => (
+            <Select.Option key={opt.value} value={opt.value} disabled={opt.disabled}>
+              {optionLabelNode(opt)}
+            </Select.Option>
           ))}
         </Form.Select>
       );
@@ -373,18 +455,24 @@ function FieldControl({ field, readOnly, values }: Readonly<FieldRendererProps &
       if (field.allowOther) {
         return (
           <FormOptionInput
-            field={field.key} label={field.label}
-            mode="radio" options={options} allowOther
-           rules={rules} disabled={disabled}
+            field={field.key}
+            label={field.label}
+            mode="radio"
+            options={options}
+            allowOther
+            rules={rules}
+            disabled={disabled}
             {...extraProps}
           />
         );
       }
       return (
         <Form.RadioGroup
-          field={field.key} label={field.label}
-          rules={rules} disabled={disabled}
-          options={options.map(opt => ({ label: optionLabelNode(opt), value: opt.value, disabled: opt.disabled }))}
+          field={field.key}
+          label={field.label}
+          rules={rules}
+          disabled={disabled}
+          options={options.map((opt) => ({ label: optionLabelNode(opt), value: opt.value, disabled: opt.disabled }))}
           {...extraProps}
         />
       );
@@ -394,31 +482,30 @@ function FieldControl({ field, readOnly, values }: Readonly<FieldRendererProps &
       const options = getDisplayOptions(field, values);
       return (
         <Form.CheckboxGroup
-          field={field.key} label={field.label}
+          field={field.key}
+          label={field.label}
           direction="horizontal"
-          rules={rules} disabled={disabled}
-          options={options.map(opt => ({ label: optionLabelNode(opt), value: opt.value, disabled: opt.disabled }))}
+          rules={rules}
+          disabled={disabled}
+          options={options.map((opt) => ({ label: optionLabelNode(opt), value: opt.value, disabled: opt.disabled }))}
           {...extraProps}
         />
       );
     }
 
     case 'switch':
-      return (
-        <Form.Switch
-          field={field.key} label={field.label}
-          disabled={disabled}
-          {...extraProps}
-        />
-      );
+      return <Form.Switch field={field.key} label={field.label} disabled={disabled} {...extraProps} />;
 
     case 'slider': {
       const sMin = field.min ?? 0;
       const sMax = field.max ?? 100;
       return (
         <Form.Slider
-          field={field.key} label={formFieldDisplayLabel(field)}
-          min={sMin} max={sMax} step={field.step ?? 1}
+          field={field.key}
+          label={formFieldDisplayLabel(field)}
+          min={sMin}
+          max={sMax}
+          step={field.step ?? 1}
           marks={field.sliderMarks ? { [sMin]: String(sMin), [sMax]: String(sMax) } : undefined}
           disabled={disabled}
           {...extraProps}
@@ -430,19 +517,24 @@ function FieldControl({ field, readOnly, values }: Readonly<FieldRendererProps &
       const mRows = field.matrixRows ?? [];
       const mCols = field.matrixColumns ?? [];
       const matrixRules = dynamicRequired
-        ? [{
-          validator: (_r: unknown, v: unknown) => {
-            const val = (v ?? {}) as Record<string, string>;
-            return mRows.every((r) => !!val[r]);
-          },
-          message: `请完成${field.label}的全部行选择`,
-        }]
+        ? [
+            {
+              validator: (_r: unknown, v: unknown) => {
+                const val = (v ?? {}) as Record<string, string>;
+                return mRows.every((r) => !!val[r]);
+              },
+              message: `请完成${field.label}的全部行选择`,
+            },
+          ]
         : undefined;
       return (
         <FormMatrix
-          field={field.key} label={fieldLabelNode(field, dynamicRequired)}
-          rows={mRows} cols={mCols}
-          rules={matrixRules} disabled={disabled}
+          field={field.key}
+          label={fieldLabelNode(field, dynamicRequired)}
+          rows={mRows}
+          cols={mCols}
+          rules={matrixRules}
+          disabled={disabled}
           {...extraProps}
         />
       );
@@ -450,19 +542,23 @@ function FieldControl({ field, readOnly, values }: Readonly<FieldRendererProps &
 
     case 'location': {
       const locationRules = dynamicRequired
-        ? [{
-          validator: (_r: unknown, v: unknown) => {
-            const val = (v ?? {}) as { lng?: number; address?: string };
-            return !!val.address || val.lng != null;
-          },
-          message: `请填写${field.label}`,
-        }]
+        ? [
+            {
+              validator: (_r: unknown, v: unknown) => {
+                const val = (v ?? {}) as { lng?: number; address?: string };
+                return !!val.address || val.lng != null;
+              },
+              message: `请填写${field.label}`,
+            },
+          ]
         : undefined;
       return (
         <FormLocation
-          field={field.key} label={fieldLabelNode(field, dynamicRequired)}
+          field={field.key}
+          label={fieldLabelNode(field, dynamicRequired)}
           placeholder={field.placeholder}
-          rules={locationRules} disabled={disabled}
+          rules={locationRules}
+          disabled={disabled}
           {...extraProps}
         />
       );
@@ -471,30 +567,42 @@ function FieldControl({ field, readOnly, values }: Readonly<FieldRendererProps &
     case 'cascader':
       return (
         <Form.Cascader
-          field={field.key} label={field.label}
+          field={field.key}
+          label={field.label}
           placeholder={field.placeholder ?? `请选择${field.label}`}
           treeData={toCascaderTreeData(field.cascaderOptions ?? [])}
           changeOnSelect={field.cascaderChangeOnSelect}
           showClear
-          style={{ width: '100%' }} rules={rules} disabled={disabled}
+          style={{ width: '100%' }}
+          rules={rules}
+          disabled={disabled}
           {...extraProps}
         />
       );
 
     case 'nps': {
-      const npsExtra = (field.npsMinLabel || field.npsMaxLabel)
-        ? (
-          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: 'var(--semi-color-text-2)' }}>
+      const npsExtra =
+        field.npsMinLabel || field.npsMaxLabel ? (
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              fontSize: 12,
+              color: 'var(--semi-color-text-2)',
+            }}
+          >
             <span>0 · {field.npsMinLabel ?? '完全不推荐'}</span>
             <span>10 · {field.npsMaxLabel ?? '强烈推荐'}</span>
           </div>
-        )
-        : undefined;
+        ) : undefined;
       return (
         <Form.RadioGroup
-          field={field.key} label={field.label}
-          type="button" buttonSize="middle"
-          rules={rules} disabled={disabled}
+          field={field.key}
+          label={field.label}
+          type="button"
+          buttonSize="middle"
+          rules={rules}
+          disabled={disabled}
           options={Array.from({ length: 11 }, (_, i) => ({ label: String(i), value: i }))}
           {...extraProps}
           extraText={npsExtra ?? (extraProps as { extraText?: ReactNode }).extraText}
@@ -505,10 +613,12 @@ function FieldControl({ field, readOnly, values }: Readonly<FieldRendererProps &
     case 'tags':
       return (
         <Form.TagInput
-          field={field.key} label={field.label}
+          field={field.key}
+          label={field.label}
           placeholder={field.placeholder ?? `请输入${field.label}后回车`}
           max={field.maxCount}
-          rules={rules} disabled={disabled}
+          rules={rules}
+          disabled={disabled}
           {...extraProps}
         />
       );
@@ -516,9 +626,11 @@ function FieldControl({ field, readOnly, values }: Readonly<FieldRendererProps &
     case 'colorPicker':
       return (
         <FormColorPicker
-          field={field.key} label={field.label}
+          field={field.key}
+          label={field.label}
           alpha={field.alpha}
-          rules={rules} disabled={disabled}
+          rules={rules}
+          disabled={disabled}
           {...extraProps}
         />
       );
@@ -539,7 +651,16 @@ function FieldControl({ field, readOnly, values }: Readonly<FieldRendererProps &
           accept={field.accept}
           maxSizeMb={field.maxSize}
           disabled={disabled}
-          rules={dynamicRequired ? [{ validator: (_r: unknown, v: unknown) => Array.isArray(v) && v.length > 0, message: `请上传${field.label}` }] : undefined}
+          rules={
+            dynamicRequired
+              ? [
+                  {
+                    validator: (_r: unknown, v: unknown) => Array.isArray(v) && v.length > 0,
+                    message: `请上传${field.label}`,
+                  },
+                ]
+              : undefined
+          }
           extraText={limitParts.length ? limitParts.join(' · ') : undefined}
           {...extraProps}
         />
@@ -549,10 +670,12 @@ function FieldControl({ field, readOnly, values }: Readonly<FieldRendererProps &
     case 'userSelect':
       return (
         <FormUserSelect
-          field={field.key} label={field.label}
+          field={field.key}
+          label={field.label}
           multiple={field.multiple}
           placeholder={field.placeholder ?? '请选择人员'}
-          rules={rules} disabled={disabled}
+          rules={rules}
+          disabled={disabled}
           {...extraProps}
         />
       );
@@ -560,10 +683,12 @@ function FieldControl({ field, readOnly, values }: Readonly<FieldRendererProps &
     case 'deptSelect':
       return (
         <FormDeptSelect
-          field={field.key} label={field.label}
+          field={field.key}
+          label={field.label}
           multiple={field.multiple}
           placeholder={field.placeholder ?? '请选择部门'}
-          rules={rules} disabled={disabled}
+          rules={rules}
+          disabled={disabled}
           {...extraProps}
         />
       );
@@ -571,11 +696,13 @@ function FieldControl({ field, readOnly, values }: Readonly<FieldRendererProps &
     case 'dictSelect':
       return (
         <FormDictSelect
-          field={field.key} label={field.label}
+          field={field.key}
+          label={field.label}
           dictCode={field.dictCode}
           multiple={field.multiple}
           placeholder={field.placeholder ?? '请选择'}
-          rules={rules} disabled={disabled}
+          rules={rules}
+          disabled={disabled}
           {...extraProps}
         />
       );
@@ -583,18 +710,28 @@ function FieldControl({ field, readOnly, values }: Readonly<FieldRendererProps &
     case 'relation':
       return (
         <FormRelationSelect
-          field={field.key} label={field.label}
+          field={field.key}
+          label={field.label}
           relationDefinitionId={field.relationDefinitionId}
           multiple={field.multiple}
           placeholder={field.placeholder ?? '请选择关联审批单'}
-          rules={rules} disabled={disabled}
+          rules={rules}
+          disabled={disabled}
           {...extraProps}
         />
       );
 
     case 'description':
       return (
-        <div className="wf-form-description" style={{ marginBottom: 16, padding: '12px', background: 'var(--semi-color-fill-0)', borderRadius: 'var(--semi-border-radius-medium)' }}>
+        <div
+          className="wf-form-description"
+          style={{
+            marginBottom: 16,
+            padding: '12px',
+            background: 'var(--semi-color-fill-0)',
+            borderRadius: 'var(--semi-border-radius-medium)',
+          }}
+        >
           {field.description ? (
             <ReactMarkdown remarkPlugins={[remarkGfm]}>{field.description}</ReactMarkdown>
           ) : (
@@ -630,9 +767,13 @@ function FieldControl({ field, readOnly, values }: Readonly<FieldRendererProps &
       return <RowLayout field={field} renderField={renderField} />;
 
     case 'divider':
-      return field.title
-        ? <Divider style={{ margin: '16px 0' }} align="center">{field.title}</Divider>
-        : <Divider style={{ margin: '16px 0' }} />;
+      return field.title ? (
+        <Divider style={{ margin: '16px 0' }} align="center">
+          {field.title}
+        </Divider>
+      ) : (
+        <Divider style={{ margin: '16px 0' }} />
+      );
 
     case 'group':
       return <GroupLayout field={field} renderField={renderField} />;
@@ -646,8 +787,11 @@ function FieldControl({ field, readOnly, values }: Readonly<FieldRendererProps &
     default:
       return (
         <Form.Input
-          field={field.key} label={field.label}
-          placeholder={field.placeholder} rules={rules} disabled={disabled}
+          field={field.key}
+          label={field.label}
+          placeholder={field.placeholder}
+          rules={rules}
+          disabled={disabled}
         />
       );
   }

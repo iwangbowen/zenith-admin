@@ -32,9 +32,19 @@ interface FmListViewProps {
 }
 
 export default function FmListView({
-  entries, isWindows, loading, sortState, onSortChange,
-  selectedPaths, onSelectionChange, onToggleSelect, clipboard,
-  onRefresh, onOpenEntry, onContextMenu, actions,
+  entries,
+  isWindows,
+  loading,
+  sortState,
+  onSortChange,
+  selectedPaths,
+  onSelectionChange,
+  onToggleSelect,
+  clipboard,
+  onRefresh,
+  onOpenEntry,
+  onContextMenu,
+  actions,
 }: Readonly<FmListViewProps>) {
   const columns: ColumnProps<FsEntry>[] = [
     {
@@ -54,24 +64,53 @@ export default function FmListView({
         );
       },
     },
-    { title: '大小', dataIndex: 'size', width: 100, align: 'right', sorter: true, sortOrder: sortState?.field === 'size' ? sortState.order : false, render: (v: number, r: FsEntry) => r.type === 'dir' ? EMPTY_PLACEHOLDER : formatBytes(v) },
-    dateTimeColumn('修改时间', 'mtime', { sorter: true, sortOrder: sortState?.field === 'mtime' ? sortState.order : false }),
+    {
+      title: '大小',
+      dataIndex: 'size',
+      width: 100,
+      align: 'right',
+      sorter: true,
+      sortOrder: sortState?.field === 'size' ? sortState.order : false,
+      render: (v: number, r: FsEntry) => (r.type === 'dir' ? EMPTY_PLACEHOLDER : formatBytes(v)),
+    },
+    dateTimeColumn('修改时间', 'mtime', {
+      sorter: true,
+      sortOrder: sortState?.field === 'mtime' ? sortState.order : false,
+    }),
     // Windows 下权限/属主概念不适用，隐藏对应列
-    ...(isWindows ? [] : [
-      { title: '权限', dataIndex: 'permissions', width: 110, render: (v?: string) => v ? <Tag size="small" color="grey">{v}</Tag> : EMPTY_PLACEHOLDER },
-      { title: 'UID', dataIndex: 'uid', width: 70, render: (v?: number) => v ?? EMPTY_PLACEHOLDER },
-      { title: 'GID', dataIndex: 'gid', width: 70, render: (v?: number) => v ?? EMPTY_PLACEHOLDER },
-    ] satisfies ColumnProps<FsEntry>[]),
+    ...(isWindows
+      ? []
+      : ([
+          {
+            title: '权限',
+            dataIndex: 'permissions',
+            width: 110,
+            render: (v?: string) =>
+              v ? (
+                <Tag size="small" color="grey">
+                  {v}
+                </Tag>
+              ) : (
+                EMPTY_PLACEHOLDER
+              ),
+          },
+          { title: 'UID', dataIndex: 'uid', width: 70, render: (v?: number) => v ?? EMPTY_PLACEHOLDER },
+          { title: 'GID', dataIndex: 'gid', width: 70, render: (v?: number) => v ?? EMPTY_PLACEHOLDER },
+        ] satisfies ColumnProps<FsEntry>[])),
     createOperationColumn<FsEntry>({
       width: 180,
       desktopInlineKeys: ['open', 'preview', 'edit'],
       actions: (record) => [
         ...(record.type === 'dir'
-          ? [{
-              key: 'open',
-              label: '打开',
-              onClick: () => { void actions.navigateTo(record.path); },
-            }]
+          ? [
+              {
+                key: 'open',
+                label: '打开',
+                onClick: () => {
+                  void actions.navigateTo(record.path);
+                },
+              },
+            ]
           : [
               {
                 key: 'preview',
@@ -79,11 +118,13 @@ export default function FmListView({
                 onClick: () => actions.onPreview(record),
               },
               ...(isEditableFile(record.name)
-                ? [{
-                    key: 'edit',
-                    label: '编辑',
-                    onClick: () => actions.onEdit(record),
-                  }]
+                ? [
+                    {
+                      key: 'edit',
+                      label: '编辑',
+                      onClick: () => actions.onEdit(record),
+                    },
+                  ]
                 : []),
               {
                 key: 'download',
@@ -175,14 +216,18 @@ export default function FmListView({
         // 剪切中的条目半透明提示
         className: r && clipboard?.op === 'cut' && clipboard.paths.includes(r.path) ? 'fm-row--cut' : undefined,
         // 与网格视图统一：行空白处单击选中、双击打开（按钮/复选框/链接自身的点击不参与）
-        onClick: r ? (e: React.MouseEvent) => {
-          if ((e.target as HTMLElement).closest('button, a, input, .semi-checkbox, .semi-switch')) return;
-          onToggleSelect(r.path);
-        } : undefined,
-        onDoubleClick: r ? (e: React.MouseEvent) => {
-          if ((e.target as HTMLElement).closest('button, a, input, .semi-checkbox, .semi-switch')) return;
-          onOpenEntry(r);
-        } : undefined,
+        onClick: r
+          ? (e: React.MouseEvent) => {
+              if ((e.target as HTMLElement).closest('button, a, input, .semi-checkbox, .semi-switch')) return;
+              onToggleSelect(r.path);
+            }
+          : undefined,
+        onDoubleClick: r
+          ? (e: React.MouseEvent) => {
+              if ((e.target as HTMLElement).closest('button, a, input, .semi-checkbox, .semi-switch')) return;
+              onOpenEntry(r);
+            }
+          : undefined,
       })}
     />
   );

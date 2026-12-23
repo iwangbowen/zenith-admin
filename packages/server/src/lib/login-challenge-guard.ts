@@ -67,9 +67,9 @@ export function createLoginChallengeGuard(prefix: string): LoginChallengeGuard {
   const challengeKey = `${prefix}challenge:`;
 
   function check(username: string, ip: string): Promise<boolean> {
-    return redis.smembers(`${challengeKey}${username}`).then(
-      (challenged) => challenged.includes(ALL_SOURCES_MARK) || challenged.includes(ip),
-    );
+    return redis
+      .smembers(`${challengeKey}${username}`)
+      .then((challenged) => challenged.includes(ALL_SOURCES_MARK) || challenged.includes(ip));
   }
 
   function isSourceChallenged(username: string, ip: string): Promise<boolean> {

@@ -1,6 +1,9 @@
 import type { DbTransaction } from '../../db/types';
 import { ACCESS_REQUEST_BIZ_TYPE } from '@zenith/shared/identity';
-import { attachAccessRequestToWorkflow as attachRequest, recordAccessWorkflowOutcome } from '../../services/identity/public/access-approval';
+import {
+  attachAccessRequestToWorkflow as attachRequest,
+  recordAccessWorkflowOutcome,
+} from '../../services/identity/public/access-approval';
 import { lastBusinessDecision } from '../../services/workflow/public/access-approval';
 
 export const attachAccessRequestToWorkflow = attachRequest;

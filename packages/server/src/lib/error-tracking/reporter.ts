@@ -75,7 +75,14 @@ interface ReporterState {
   flushing: Promise<void> | null;
   consecutiveFailures: number;
   pausedUntil: number;
-  stats: { captured: number; stored: number; countOnly: number; dropped: number; ignored: number; flushFailures: number };
+  stats: {
+    captured: number;
+    stored: number;
+    countOnly: number;
+    dropped: number;
+    ignored: number;
+    flushFailures: number;
+  };
   listeners: Array<(input: ErrorEventInput, recorded: RecordedError) => void>;
   settingsRefreshing: boolean;
   lastWarnAt: number;
@@ -115,7 +122,11 @@ let state = createState();
 function compilePatterns(patterns: readonly string[]): RegExp[] {
   const out: RegExp[] = [];
   for (const pattern of patterns) {
-    try { out.push(new RegExp(pattern, 'i')); } catch { /* 无效正则忽略：设置页保存时已提示，这里不能因它抛错 */ }
+    try {
+      out.push(new RegExp(pattern, 'i'));
+    } catch {
+      /* 无效正则忽略：设置页保存时已提示，这里不能因它抛错 */
+    }
   }
   return out;
 }
@@ -180,7 +191,9 @@ export function markCaptured(err: unknown): void {
   if (typeof err !== 'object' || err === null) return;
   try {
     Object.defineProperty(err, CAPTURED, { value: true, enumerable: false, configurable: true });
-  } catch { /* 冻结对象等极端情况忽略 */ }
+  } catch {
+    /* 冻结对象等极端情况忽略 */
+  }
 }
 
 /** 内建过滤：预期内的业务失败 / 客户端中断 / 停机中的收尾错误不记 */
@@ -199,7 +212,10 @@ function shouldSkip(cause: unknown, ctx: CaptureContext): boolean {
 
 function isIgnoredByPattern(message: string): boolean {
   if (state.ignoreRegexps.source !== state.settings.ignorePatterns) {
-    state.ignoreRegexps = { source: state.settings.ignorePatterns, compiled: compilePatterns(state.settings.ignorePatterns) };
+    state.ignoreRegexps = {
+      source: state.settings.ignorePatterns,
+      compiled: compilePatterns(state.settings.ignorePatterns),
+    };
   }
   return state.ignoreRegexps.compiled.some((re) => re.test(message));
 }
@@ -210,13 +226,20 @@ function buildInput(cause: unknown, ctx: CaptureContext): ErrorEventInput {
   const level = defaultLevel(kind, ctx);
   const environment = resolveEnvironment();
   const message = (ctx.message ? `${ctx.message}: ${normalized.message}` : normalized.message).slice(0, MESSAGE_MAX);
-  const fingerprint = computeServerFingerprint({ environment, errorType: kind, errorName: normalized.name, message, stack: normalized.stack, override: ctx.fingerprint });
+  const fingerprint = computeServerFingerprint({
+    environment,
+    errorType: kind,
+    errorName: normalized.name,
+    message,
+    stack: normalized.stack,
+    override: ctx.fingerprint,
+  });
 
   const user = currentUserOrNull();
   const member = user ? undefined : currentMemberOrNull();
-  const userId = ctx.userId !== undefined ? ctx.userId : user?.userId ?? null;
-  const username = ctx.username !== undefined ? ctx.username : user?.username ?? member?.identifier ?? null;
-  const affectedTenantId = ctx.tenantId !== undefined ? ctx.tenantId : user?.tenantId ?? member?.tenantId ?? null;
+  const userId = ctx.userId !== undefined ? ctx.userId : (user?.userId ?? null);
+  const username = ctx.username !== undefined ? ctx.username : (user?.username ?? member?.identifier ?? null);
+  const affectedTenantId = ctx.tenantId !== undefined ? ctx.tenantId : (user?.tenantId ?? member?.tenantId ?? null);
   const identity = userId != null ? `u:${userId}` : member?.memberId != null ? `m:${member.memberId}` : null;
   const correlationId = (ctx.correlationId !== undefined ? ctx.correlationId : currentCorrelationId()) ?? null;
   const request = ctx.request;
@@ -276,14 +299,20 @@ export function captureException(cause: unknown, ctx: CaptureContext = {}): void
  * HTTP 处理链的采集入口：先同步打标（随后的 `logger.error` 兜底网不会抢先记一条无上下文的事件），
  * 再异步构建脱敏请求快照后入队。
  */
-export async function captureRequestException(cause: unknown, c: Context, options: { status: number; extra?: Record<string, unknown> } ): Promise<void> {
+export async function captureRequestException(
+  cause: unknown,
+  c: Context,
+  options: { status: number; extra?: Record<string, unknown> },
+): Promise<void> {
   if (isCaptured(cause)) return;
   markCaptured(cause);
   let request: RequestSnapshot | undefined;
   try {
     const { captureBody, bodyMaxBytes, redactKeys } = state.settings.request;
     request = await snapshotRequest(c, { status: options.status, captureBody, bodyMaxBytes, extraKeys: redactKeys });
-  } catch { /* 快照失败不影响采集 */ }
+  } catch {
+    /* 快照失败不影响采集 */
+  }
   captureMarked(cause, { kind: 'server_exception', request, extra: options.extra });
 }
 
@@ -339,9 +368,15 @@ function refreshSettings(): void {
   if (state.settingsRefreshing) return;
   state.settingsRefreshing = true;
   getSettings('errorTracking')
-    .then((settings) => { state.settings = settings; })
-    .catch(() => { /* 设置不可读时沿用上一份（首次为 schema 默认值） */ })
-    .finally(() => { state.settingsRefreshing = false; });
+    .then((settings) => {
+      state.settings = settings;
+    })
+    .catch(() => {
+      /* 设置不可读时沿用上一份（首次为 schema 默认值） */
+    })
+    .finally(() => {
+      state.settingsRefreshing = false;
+    });
 }
 
 async function flushOnce(): Promise<void> {
@@ -365,7 +400,11 @@ async function flushOnce(): Promise<void> {
       state.stats.stored += recorded.length;
       recorded.forEach((result, index) => {
         for (const listener of state.listeners) {
-          try { listener(batch[index].input, result); } catch { /* 监听器自身失败不影响采集 */ }
+          try {
+            listener(batch[index].input, result);
+          } catch {
+            /* 监听器自身失败不影响采集 */
+          }
         }
       });
     }
@@ -378,9 +417,15 @@ async function flushOnce(): Promise<void> {
     if (state.consecutiveFailures >= BREAKER_FAILURES) {
       state.pausedUntil = Date.now() + BREAKER_PAUSE_MS;
       state.consecutiveFailures = 0;
-      warnThrottled('[error-tracking] 连续落库失败，暂停采集 30 秒', { err: err instanceof Error ? err.message : String(err), dropped: batch.length });
+      warnThrottled('[error-tracking] 连续落库失败，暂停采集 30 秒', {
+        err: err instanceof Error ? err.message : String(err),
+        dropped: batch.length,
+      });
     } else {
-      warnThrottled('[error-tracking] 异常事件落库失败', { err: err instanceof Error ? err.message : String(err), dropped: batch.length });
+      warnThrottled('[error-tracking] 异常事件落库失败', {
+        err: err instanceof Error ? err.message : String(err),
+        dropped: batch.length,
+      });
     }
   }
 }
@@ -389,14 +434,18 @@ async function flushOnce(): Promise<void> {
 export function flushErrorReporter(): Promise<void> {
   if (state.flushing) return state.flushing;
   refreshSettings();
-  state.flushing = flushOnce().finally(() => { state.flushing = null; });
+  state.flushing = flushOnce().finally(() => {
+    state.flushing = null;
+  });
   return state.flushing;
 }
 
 /** 事件落库后的回调（告警评估等由上层注册，lib 不反向依赖 service） */
 export function onErrorRecorded(listener: (input: ErrorEventInput, recorded: RecordedError) => void): () => void {
   state.listeners.push(listener);
-  return () => { state.listeners = state.listeners.filter((l) => l !== listener); };
+  return () => {
+    state.listeners = state.listeners.filter((l) => l !== listener);
+  };
 }
 
 /**
@@ -405,7 +454,9 @@ export function onErrorRecorded(listener: (input: ErrorEventInput, recorded: Rec
 export function startErrorReporter(): void {
   if (state.timer) return;
   refreshSettings();
-  state.timer = setInterval(() => { void flushErrorReporter(); }, FLUSH_INTERVAL_MS);
+  state.timer = setInterval(() => {
+    void flushErrorReporter();
+  }, FLUSH_INTERVAL_MS);
   state.timer.unref?.();
   setLoggedErrorSink(({ err, message, level }) => {
     captureException(err, { kind: 'logged_error', level: level === 'fatal' ? 'fatal' : 'error', message });
@@ -421,7 +472,9 @@ export async function stopErrorReporter(timeoutMs = 3000): Promise<void> {
   setLoggedErrorSink(undefined);
   await Promise.race([
     flushErrorReporter(),
-    new Promise<void>((resolve) => { setTimeout(resolve, timeoutMs).unref?.(); }),
+    new Promise<void>((resolve) => {
+      setTimeout(resolve, timeoutMs).unref?.();
+    }),
   ]);
 }
 
@@ -439,6 +492,7 @@ export function __resetErrorReporterForTests(settings?: Partial<ErrorTrackingSet
   if (state.timer) clearInterval(state.timer);
   setLoggedErrorSink(undefined);
   state = createState();
-  if (settings) state.settings = { ...state.settings, ...settings, request: { ...state.settings.request, ...settings.request } };
+  if (settings)
+    state.settings = { ...state.settings, ...settings, request: { ...state.settings.request, ...settings.request } };
   state.globalBucket = newBucket(state.settings.globalPerMinute, Date.now());
 }

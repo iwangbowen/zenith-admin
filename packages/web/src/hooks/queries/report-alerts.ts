@@ -22,9 +22,10 @@ const resource = createResourceQueries(reportAlertContract, {
 
 export const reportAlertKeys = {
   ...resource.keys,
-  history: (id?: number) => id === undefined
-    ? contractKey(reportDeliveryRunContract.list)
-    : contractKey(reportDeliveryRunContract.list, { query: historyQuery(id) }),
+  history: (id?: number) =>
+    id === undefined
+      ? contractKey(reportDeliveryRunContract.list)
+      : contractKey(reportDeliveryRunContract.list, { query: historyQuery(id) }),
 };
 
 /** 预警规则的任何变更都会改写列表上的状态列与最近投递结果，整域失效 */
@@ -45,11 +46,17 @@ export function useToggleReportAlertEnabled() {
 }
 
 export function useEvaluateReportAlert() {
-  return useApiMutation(reportAlertContract.evaluate, { requestOptions: { silent: true }, invalidate: invalidateAlerts });
+  return useApiMutation(reportAlertContract.evaluate, {
+    requestOptions: { silent: true },
+    invalidate: invalidateAlerts,
+  });
 }
 
 export function useBatchReportAlertEnabled() {
-  return useApiMutation(reportAlertContract.batchStatus, { requestOptions: { silent: true }, invalidate: invalidateAlerts });
+  return useApiMutation(reportAlertContract.batchStatus, {
+    requestOptions: { silent: true },
+    invalidate: invalidateAlerts,
+  });
 }
 
 export function useReportAlertHistory(id: number | undefined, enabled = true) {
@@ -57,5 +64,8 @@ export function useReportAlertHistory(id: number | undefined, enabled = true) {
 }
 
 export function useAcknowledgeReportAlertRun() {
-  return useApiMutation(reportDeliveryRunContract.acknowledge, { requestOptions: { silent: true }, invalidate: invalidateAlerts });
+  return useApiMutation(reportDeliveryRunContract.acknowledge, {
+    requestOptions: { silent: true },
+    invalidate: invalidateAlerts,
+  });
 }

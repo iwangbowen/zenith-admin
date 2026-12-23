@@ -22,7 +22,12 @@ import { CMS_SECRET_MASK, cmsFormContract, cmsFormSchema, cmsFormSubmissionSchem
 import type { CmsFormField, CreateCmsFormInput, UpdateCmsFormInput } from '@zenith/shared/cms';
 import { assertCompleteCmsBatch } from './cms-access';
 import { ensureCmsSiteExists } from './cms-sites.service';
-import { canonicalizeCmsResourceContent, deleteCmsResourceRefsForOwner, syncCmsResourceRefs, resolveCmsResourcePayload } from './cms-resource-refs.service';
+import {
+  canonicalizeCmsResourceContent,
+  deleteCmsResourceRefsForOwner,
+  syncCmsResourceRefs,
+  resolveCmsResourcePayload,
+} from './cms-resource-refs.service';
 import { validateCmsFormFields } from './cms-form-validation';
 import { verifyCmsFormCaptcha } from './cms-form-captcha.service';
 import { compileCmsFormPattern } from './cms-form-pattern';
@@ -51,18 +56,28 @@ export async function ensureCmsFormExists(id: number): Promise<CmsFormRow> {
 }
 
 /** 前台渲染/提交：按站点+标识取启用表单 */
-export async function getCmsFormByCode(siteId: number, code: string, options?: { forSubmission?: boolean }): Promise<(CmsFormRow & { generationId: number | null }) | null> {
+export async function getCmsFormByCode(
+  siteId: number,
+  code: string,
+  options?: { forSubmission?: boolean },
+): Promise<(CmsFormRow & { generationId: number | null }) | null> {
   return withCmsPublicGeneration(siteId, async () => {
-    const [row] = await db.select().from(cmsForms)
-      .where(and(eq(cmsForms.siteId, siteId), eq(cmsForms.code, code), eq(cmsForms.status, 'enabled'))).limit(1);
+    const [row] = await db
+      .select()
+      .from(cmsForms)
+      .where(and(eq(cmsForms.siteId, siteId), eq(cmsForms.code, code), eq(cmsForms.status, 'enabled')))
+      .limit(1);
     if (!row) return null;
     const generation = cmsGenerationContext();
     const result = { ...row, generationId: generation?.generationId ?? null };
     if (generation && !generation.candidate) {
       // Operational status and credentials remain live. The public field definition is frozen.
-      const [live] = await db.execute<{ status: string; turnstileSecret: string | null; notifyEmail: string | null }>(sql`SELECT status,turnstile_secret AS "turnstileSecret",notify_email AS "notifyEmail" FROM public.cms_forms WHERE id=${row.id} AND site_id=${siteId}`);
+      const [live] = await db.execute<{ status: string; turnstileSecret: string | null; notifyEmail: string | null }>(
+        sql`SELECT status,turnstile_secret AS "turnstileSecret",notify_email AS "notifyEmail" FROM public.cms_forms WHERE id=${row.id} AND site_id=${siteId}`,
+      );
       if (live?.status !== 'enabled') return null;
-      if (options?.forSubmission) return { ...result, turnstileSecret: live.turnstileSecret, notifyEmail: live.notifyEmail };
+      if (options?.forSubmission)
+        return { ...result, turnstileSecret: live.turnstileSecret, notifyEmail: live.notifyEmail };
     }
     return result;
   });
@@ -82,7 +97,7 @@ export async function submitCmsForm(input: SubmitFormInput) {
   await throttleFrontSubmit(input.ip);
   const validated = validateCmsFormFields(input.form.fields as CmsFormField[], input.raw);
   // 表单里的联系方式（email/phone/tel 类字段）一并纳入名单主体判定
-  const contactValues = (input.form.fields as CmsFormField[] ?? [])
+  const contactValues = ((input.form.fields as CmsFormField[]) ?? [])
     .filter((f) => /email|phone|mobile|tel/i.test(`${f.fieldType ?? ''} ${f.name}`))
     .map((f) => validated[f.name])
     .filter((v): v is string => typeof v === 'string' && !!v.trim());
@@ -94,16 +109,36 @@ export async function submitCmsForm(input: SubmitFormInput) {
   }
   const row = await db.transaction(async (tx) => {
     await acquireCmsSitePublishLock(tx, input.site.id);
-    const [pointer] = await tx.select({ id: cmsSiteGenerations.activeGenerationId }).from(cmsSiteGenerations).where(eq(cmsSiteGenerations.siteId, input.site.id)).limit(1);
-    if ((pointer?.id ?? null) !== input.form.generationId) throw new HTTPException(409, { message: '表单所在的公开版本已变化，请刷新页面后重新提交' });
+    const [pointer] = await tx
+      .select({ id: cmsSiteGenerations.activeGenerationId })
+      .from(cmsSiteGenerations)
+      .where(eq(cmsSiteGenerations.siteId, input.site.id))
+      .limit(1);
+    if ((pointer?.id ?? null) !== input.form.generationId)
+      throw new HTTPException(409, { message: '表单所在的公开版本已变化，请刷新页面后重新提交' });
     const [live] = await tx.select().from(cmsForms).where(eq(cmsForms.id, input.form.id)).for('update').limit(1);
     if (live?.status !== 'enabled') throw new HTTPException(404, { message: '表单不存在或已停用' });
-    if ((!input.form.generationId && live.updatedAt.getTime() !== input.form.updatedAt.getTime()) || live.turnstileSecret !== input.form.turnstileSecret) {
+    if (
+      (!input.form.generationId && live.updatedAt.getTime() !== input.form.updatedAt.getTime()) ||
+      live.turnstileSecret !== input.form.turnstileSecret
+    ) {
       throw new HTTPException(409, { message: '表单配置已变化，请刷新页面后重新提交' });
     }
-    const [submission] = await tx.insert(cmsFormSubmissions).values({ formId: input.form.id, data, ip: input.ip, userAgent: input.userAgent }).returning();
+    const [submission] = await tx
+      .insert(cmsFormSubmissions)
+      .values({ formId: input.form.id, data, ip: input.ip, userAgent: input.userAgent })
+      .returning();
     await createCmsFeedbackForSubmission(tx, input.form, submission);
-    await enqueueCmsTelemetryConversion(tx,input.site.id,'form',submission.id,input.raw._cmsAttribution,null,`form:${input.form.id}`,input.form.name);
+    await enqueueCmsTelemetryConversion(
+      tx,
+      input.site.id,
+      'form',
+      submission.id,
+      input.raw._cmsAttribution,
+      null,
+      `form:${input.form.id}`,
+      input.form.name,
+    );
     return submission;
   });
   notifyFormSubmission(input.form, data);
@@ -118,24 +153,25 @@ function notifyFormSubmission(form: CmsFormRow, data: Record<string, unknown>): 
     .filter((s) => s.includes('@'));
   if (recipients.length === 0) return;
   const rows = (form.fields ?? [])
-    .map((f) => `<tr><td style="padding:4px 16px 4px 0;color:#595959">${escapeHtml(f.label)}</td><td style="padding:4px 0">${escapeHtml(String(data[f.name] ?? ''))}</td></tr>`)
+    .map(
+      (f) =>
+        `<tr><td style="padding:4px 16px 4px 0;color:#595959">${escapeHtml(f.label)}</td><td style="padding:4px 0">${escapeHtml(String(data[f.name] ?? ''))}</td></tr>`,
+    )
     .join('');
   const html = `<h3 style="margin:0 0 12px">表单「${escapeHtml(form.name)}」收到新提交</h3><table>${rows}</table>`;
-  void Promise.allSettled(recipients.map((to) => sendMail(to, `【表单通知】${form.name} 收到新提交`, html)))
-    .then((results) => {
+  void Promise.allSettled(recipients.map((to) => sendMail(to, `【表单通知】${form.name} 收到新提交`, html))).then(
+    (results) => {
       const failed = results.filter((r) => r.status === 'rejected').length;
       if (failed > 0) logger.warn(`[CMS] 表单 ${form.code} 提交通知邮件 ${failed}/${recipients.length} 发送失败`);
-    });
+    },
+  );
 }
 
 // ─── 表单 CRUD ────────────────────────────────────────────────────────────────
 export async function listCmsForms(q: QueryOutputOf<typeof cmsFormContract.list>) {
   await ensureCmsSiteExists(q.siteId);
   await assertSiteAccess(q.siteId);
-  const where = buildWhere(
-    eq(cmsForms.siteId, q.siteId),
-    keywordCondition(q.keyword, [cmsForms.name]),
-  );
+  const where = buildWhere(eq(cmsForms.siteId, q.siteId), keywordCondition(q.keyword, [cmsForms.name]));
   // 提交数按表单分组后 LEFT JOIN（sql`` 裸列名不带表限定，禁止模板内跨表比较）
   const submissionCounts = db
     .select({ formId: cmsFormSubmissions.formId, cnt: sql<number>`count(*)::int`.as('cnt') })
@@ -148,14 +184,23 @@ export async function listCmsForms(q: QueryOutputOf<typeof cmsFormContract.list>
     count: () => db.$count(cmsForms, where),
     rows: async () => {
       const rows = await withPagination(
-        db.select({
-          form: cmsForms,
-          submissionCount: sql<number>`coalesce(${submissionCounts.cnt}, 0)`,
-        }).from(cmsForms).leftJoin(submissionCounts, eq(submissionCounts.formId, cmsForms.id)).where(where).orderBy(asc(cmsForms.id)).$dynamic(),
+        db
+          .select({
+            form: cmsForms,
+            submissionCount: sql<number>`coalesce(${submissionCounts.cnt}, 0)`,
+          })
+          .from(cmsForms)
+          .leftJoin(submissionCounts, eq(submissionCounts.formId, cmsForms.id))
+          .where(where)
+          .orderBy(asc(cmsForms.id))
+          .$dynamic(),
         q.page,
         q.pageSize,
       );
-      return resolveCmsResourcePayload(rows.map((r) => mapCmsForm(r.form, r.submissionCount)), q.siteId);
+      return resolveCmsResourcePayload(
+        rows.map((r) => mapCmsForm(r.form, r.submissionCount)),
+        q.siteId,
+      );
     },
   });
 }
@@ -228,11 +273,14 @@ export async function createCmsForm(data: CreateCmsFormInput) {
   try {
     const row = await db.transaction(async (tx) => {
       await acquireCmsSitePublishLock(tx, data.siteId);
-      const [created] = await tx.insert(cmsForms).values({
-        ...data,
-        fields: await canonicalizeCmsResourceContent(tx, data.siteId, normalizeCmsFormFields(data.fields)),
-        turnstileSecret,
-      }).returning();
+      const [created] = await tx
+        .insert(cmsForms)
+        .values({
+          ...data,
+          fields: await canonicalizeCmsResourceContent(tx, data.siteId, normalizeCmsFormFields(data.fields)),
+          turnstileSecret,
+        })
+        .returning();
       await syncCmsResourceRefs(tx, 'form', created.id, created.siteId, created);
       return created;
     });
@@ -256,13 +304,17 @@ export async function updateCmsForm(id: number, data: UpdateCmsFormInput) {
   try {
     const row = await db.transaction(async (tx) => {
       await acquireCmsSitePublishLock(tx, current.siteId);
-      const [updated] = await tx.update(cmsForms).set({
-        ...rest,
-        ...(fields !== undefined
-          ? { fields: await canonicalizeCmsResourceContent(tx, current.siteId, normalizeCmsFormFields(fields)) }
-          : {}),
-        ...(incomingSecret !== undefined ? { turnstileSecret } : {}),
-      }).where(eq(cmsForms.id, id)).returning();
+      const [updated] = await tx
+        .update(cmsForms)
+        .set({
+          ...rest,
+          ...(fields !== undefined
+            ? { fields: await canonicalizeCmsResourceContent(tx, current.siteId, normalizeCmsFormFields(fields)) }
+            : {}),
+          ...(incomingSecret !== undefined ? { turnstileSecret } : {}),
+        })
+        .where(eq(cmsForms.id, id))
+        .returning();
       await syncCmsResourceRefs(tx, 'form', updated.id, updated.siteId, updated);
       return updated;
     });
@@ -305,13 +357,16 @@ export async function deleteCmsFormSubmissions(formId: number, ids: number[]) {
   await assertSiteAccess(form.siteId);
   if (ids.length === 0) return;
   await assertCmsSubmissionsDeletable(formId, ids);
-  const rows = await db.select({ id: cmsFormSubmissions.id }).from(cmsFormSubmissions).where(and(
-    eq(cmsFormSubmissions.formId, formId),
-    inArray(cmsFormSubmissions.id, ids),
-  ));
-  assertCompleteCmsBatch(ids, rows.map((row) => row.id), '表单提交');
-  await db.delete(cmsFormSubmissions).where(and(
-    eq(cmsFormSubmissions.formId, formId),
-    inArray(cmsFormSubmissions.id, ids),
-  ));
+  const rows = await db
+    .select({ id: cmsFormSubmissions.id })
+    .from(cmsFormSubmissions)
+    .where(and(eq(cmsFormSubmissions.formId, formId), inArray(cmsFormSubmissions.id, ids)));
+  assertCompleteCmsBatch(
+    ids,
+    rows.map((row) => row.id),
+    '表单提交',
+  );
+  await db
+    .delete(cmsFormSubmissions)
+    .where(and(eq(cmsFormSubmissions.formId, formId), inArray(cmsFormSubmissions.id, ids)));
 }

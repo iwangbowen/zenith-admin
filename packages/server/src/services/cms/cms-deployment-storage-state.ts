@@ -4,13 +4,29 @@ import type { DbExecutor } from '../../db/types';
 import { cmsDeploymentStorage } from '../../db/schema/cms-deployment-retention';
 
 export async function assertCmsDeploymentStorageAvailable(executor: DbExecutor, deploymentId: number): Promise<void> {
-  const [storage] = await executor.select({ state: cmsDeploymentStorage.storageState }).from(cmsDeploymentStorage).where(eq(cmsDeploymentStorage.deploymentId, deploymentId)).limit(1);
-  if (storage && storage.state !== 'available') throw new HTTPException(409, { message: storage.state === 'purged' ? '该部署存储已回收，不能预览或回滚；请基于当前站点重新构建发布单' : '该部署正在回收，不能作为发布或恢复来源' });
+  const [storage] = await executor
+    .select({ state: cmsDeploymentStorage.storageState })
+    .from(cmsDeploymentStorage)
+    .where(eq(cmsDeploymentStorage.deploymentId, deploymentId))
+    .limit(1);
+  if (storage && storage.state !== 'available')
+    throw new HTTPException(409, {
+      message:
+        storage.state === 'purged'
+          ? '该部署存储已回收，不能预览或回滚；请基于当前站点重新构建发布单'
+          : '该部署正在回收，不能作为发布或恢复来源',
+    });
 }
 
 /** Never cascade into an unrelated schema, even if someone manually added a view on a retained generation. */
-export async function assertNoExternalCmsSchemaDependencies(executor: DbExecutor, namespaces: readonly string[]): Promise<void> {
-  const names = sql.join(namespaces.map(name => sql`${name}`), sql`,`);
+export async function assertNoExternalCmsSchemaDependencies(
+  executor: DbExecutor,
+  namespaces: readonly string[],
+): Promise<void> {
+  const names = sql.join(
+    namespaces.map((name) => sql`${name}`),
+    sql`,`,
+  );
   const [dependency] = await executor.execute<{ identity: string }>(sql`select identified.identity from pg_depend d
     join pg_class target on d.refclassid='pg_class'::regclass and target.oid=d.refobjid
     join pg_namespace target_ns on target_ns.oid=target.relnamespace

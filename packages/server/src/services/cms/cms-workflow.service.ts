@@ -18,12 +18,24 @@ import { resolveEffectiveCmsSiteRow } from './cms-site-inheritance.service';
 import { assertSiteAccess } from './cms-sites.service';
 import { assertChannelAccess, ensureCmsChannelExists } from './cms-channels.service';
 import { db } from '../../db';
-import { cmsContentWorkingCopies, roles, userRoles, users, workflowDefinitions, workflowInstances } from '../../db/schema';
+import {
+  cmsContentWorkingCopies,
+  roles,
+  userRoles,
+  users,
+  workflowDefinitions,
+  workflowInstances,
+} from '../../db/schema';
 import { runWithCurrentUser } from '../../lib/context';
 import type { JwtPayload } from '../../middleware/auth';
 import logger from '../../lib/logger';
 import { startWorkflowForBiz, onWorkflowResult } from '../../lib/workflow-biz-bridge';
-import { approveCmsRevision, bindCmsReviewRevision, getCmsReviewRevision, requireCmsWorkingCopy } from './cms-content-revisions.service';
+import {
+  approveCmsRevision,
+  bindCmsReviewRevision,
+  getCmsReviewRevision,
+  requireCmsWorkingCopy,
+} from './cms-content-revisions.service';
 
 export const CMS_CONTENT_BIZ_TYPE = 'cms_content';
 const CMS_AUDIT_WORKFLOW_NAME = 'CMS 内容审核';
@@ -36,37 +48,53 @@ export function isWorkflowAuditEnabled(settings: Record<string, unknown> | null 
 async function resolveAuditDefinitionId(settings: Record<string, unknown>): Promise<number> {
   const configured = Number(settings.auditWorkflowDefinitionId);
   if (Number.isInteger(configured) && configured > 0) {
-    const [def] = await db.select({ id: workflowDefinitions.id }).from(workflowDefinitions)
-      .where(and(
-        isNull(workflowDefinitions.tenantId),
-        eq(workflowDefinitions.id, configured),
-        eq(workflowDefinitions.status, 'published'),
-        eq(workflowDefinitions.formType, 'external'),
-      ))
+    const [def] = await db
+      .select({ id: workflowDefinitions.id })
+      .from(workflowDefinitions)
+      .where(
+        and(
+          isNull(workflowDefinitions.tenantId),
+          eq(workflowDefinitions.id, configured),
+          eq(workflowDefinitions.status, 'published'),
+          eq(workflowDefinitions.formType, 'external'),
+        ),
+      )
       .limit(1);
     if (def) return def.id;
     throw new HTTPException(400, { message: '站点配置的内容审核流程不存在、未发布或不是业务系统主导流程' });
   }
-  const [fallback] = await db.select({ id: workflowDefinitions.id }).from(workflowDefinitions)
-    .where(and(
-      eq(workflowDefinitions.name, CMS_AUDIT_WORKFLOW_NAME),
-      isNull(workflowDefinitions.tenantId),
-      eq(workflowDefinitions.status, 'published'),
-      eq(workflowDefinitions.formType, 'external'),
-    ))
+  const [fallback] = await db
+    .select({ id: workflowDefinitions.id })
+    .from(workflowDefinitions)
+    .where(
+      and(
+        eq(workflowDefinitions.name, CMS_AUDIT_WORKFLOW_NAME),
+        isNull(workflowDefinitions.tenantId),
+        eq(workflowDefinitions.status, 'published'),
+        eq(workflowDefinitions.formType, 'external'),
+      ),
+    )
     .orderBy(desc(workflowDefinitions.id))
     .limit(1);
   if (!fallback) {
-    throw new HTTPException(400, { message: `未找到可用的内容审核流程定义，请在站点设置中选择或发布「${CMS_AUDIT_WORKFLOW_NAME}」流程` });
+    throw new HTTPException(400, {
+      message: `未找到可用的内容审核流程定义，请在站点设置中选择或发布「${CMS_AUDIT_WORKFLOW_NAME}」流程`,
+    });
   }
   return fallback.id;
 }
 
-export function cmsContentWorkflowVariables(data: { title: string; siteName: string; channelName: string }): Record<string, unknown> {
+export function cmsContentWorkflowVariables(data: {
+  title: string;
+  siteName: string;
+  channelName: string;
+}): Record<string, unknown> {
   return { contentTitle: data.title, siteName: data.siteName, channelName: data.channelName };
 }
 
-export async function previewCmsContentWorkflow(data: BodyOf<typeof cmsContentContract.workflowPreview>): Promise<WorkflowBusinessPreview> {
+export async function previewCmsContentWorkflow(
+  data: BodyOf<typeof cmsContentContract.workflowPreview>,
+): Promise<WorkflowBusinessPreview> {
   await assertSiteAccess(data.siteId);
   await assertChannelAccess(data.channelId);
   const channel = await ensureCmsChannelExists(data.channelId);
@@ -74,9 +102,14 @@ export async function previewCmsContentWorkflow(data: BodyOf<typeof cmsContentCo
   const site = await resolveEffectiveCmsSiteRow(data.siteId);
   const settings = (site.settings ?? {}) as Record<string, unknown>;
   if (!isWorkflowAuditEnabled(settings)) return { definition: null, nodes: [] };
-  return previewBusinessWorkflow(await resolveAuditDefinitionId(settings), cmsContentWorkflowVariables({
-    title: data.title ?? '', siteName: site.name, channelName: channel.name,
-  }));
+  return previewBusinessWorkflow(
+    await resolveAuditDefinitionId(settings),
+    cmsContentWorkflowVariables({
+      title: data.title ?? '',
+      siteName: site.name,
+      channelName: channel.name,
+    }),
+  );
 }
 
 export async function getCmsContentWorkflowContext(id: number, instanceId?: number) {
@@ -87,12 +120,16 @@ export async function getCmsContentWorkflowContext(id: number, instanceId?: numb
 
 /** 查内容当前活跃的审核流程实例（终态不算占用） */
 export async function findActiveContentWorkflow(contentId: number) {
-  const [instance] = await db.select().from(workflowInstances)
-    .where(and(
-      eq(workflowInstances.bizType, CMS_CONTENT_BIZ_TYPE),
-      eq(workflowInstances.bizId, String(contentId)),
-      inArray(workflowInstances.status, [...WORKFLOW_ACTIVE_INSTANCE_STATUSES]),
-    ))
+  const [instance] = await db
+    .select()
+    .from(workflowInstances)
+    .where(
+      and(
+        eq(workflowInstances.bizType, CMS_CONTENT_BIZ_TYPE),
+        eq(workflowInstances.bizId, String(contentId)),
+        inArray(workflowInstances.status, [...WORKFLOW_ACTIVE_INSTANCE_STATUSES]),
+      ),
+    )
     .orderBy(desc(workflowInstances.id))
     .limit(1);
   return instance ?? null;
@@ -125,7 +162,11 @@ export async function startCmsContentWorkflow(input: {
     title: `内容审核 - ${input.title}`,
     bizType: CMS_CONTENT_BIZ_TYPE,
     bizId: input.contentId,
-    variables: { ...cmsContentWorkflowVariables(input), revisionId: input.revisionId, revisionHash: input.revisionHash },
+    variables: {
+      ...cmsContentWorkflowVariables(input),
+      revisionId: input.revisionId,
+      revisionHash: input.revisionHash,
+    },
     caller: input.caller,
   });
 }
@@ -138,7 +179,8 @@ export function registerCmsWorkflowSubscribers(): void {
   onWorkflowResult(CMS_CONTENT_BIZ_TYPE, {
     onCreated: async (_tx, instance) => {
       const revisionId = Number(instance.formData?.revisionId);
-      if (!Number.isInteger(revisionId) || revisionId <= 0) throw new HTTPException(409, { message: '内容审核实例缺少精确修订' });
+      if (!Number.isInteger(revisionId) || revisionId <= 0)
+        throw new HTTPException(409, { message: '内容审核实例缺少精确修订' });
       await bindCmsReviewRevision(Number(instance.bizId), instance.id, revisionId);
     },
     onApproved: async (_tx, instance) => {
@@ -146,23 +188,49 @@ export function registerCmsWorkflowSubscribers(): void {
       const revision = await getCmsReviewRevision(contentId, instance.id);
       await db.transaction(async (tx) => {
         const working = await requireCmsWorkingCopy(tx, contentId, true);
-        if (working.submittedRevisionId !== revision.id) throw new HTTPException(409, { message: '审核轮次不再是当前提交的修订' });
+        if (working.submittedRevisionId !== revision.id)
+          throw new HTTPException(409, { message: '审核轮次不再是当前提交的修订' });
         await approveCmsRevision(tx, revision.id, instance.id);
-        await tx.update(cmsContentWorkingCopies).set({ approvedRevisionId: revision.id,
-          editorialStatus: working.editorialStatus === 'draft' ? 'draft' : 'approved',
-          version: sql`${cmsContentWorkingCopies.version} + 1`,
-        }).where(eq(cmsContentWorkingCopies.contentId, contentId));
+        await tx
+          .update(cmsContentWorkingCopies)
+          .set({
+            approvedRevisionId: revision.id,
+            editorialStatus: working.editorialStatus === 'draft' ? 'draft' : 'approved',
+            version: sql`${cmsContentWorkingCopies.version} + 1`,
+          })
+          .where(eq(cmsContentWorkingCopies.contentId, contentId));
       });
       const { publishCmsContent } = await import('./cms-contents.service');
-      const publish = () => publishCmsContent(contentId, { fromWorkflow: true, skipAccessCheck: true, revisionId: revision.id });
+      const publish = () =>
+        publishCmsContent(contentId, { fromWorkflow: true, skipAccessCheck: true, revisionId: revision.id });
       // 本回调由领域事件 outbox 消费者异步执行、没有请求登录态，而建单/发布权限断言依赖 currentUser：
       // 按流程发起人身份执行（审批已通过，发布动作仅落单），发起人行不存在时回落无身份直调并让错误暴露
       const initiatorId = instance.initiatorId;
-      const [initiator] = initiatorId ? await db.select({ id: users.id, username: users.username, tenantId: users.tenantId }).from(users).where(eq(users.id, initiatorId)).limit(1) : [];
+      const [initiator] = initiatorId
+        ? await db
+            .select({ id: users.id, username: users.username, tenantId: users.tenantId })
+            .from(users)
+            .where(eq(users.id, initiatorId))
+            .limit(1)
+        : [];
       if (initiator) {
         // 角色须从库加载真实绑定：平台管理员旁路与发布权限都依赖 payload.roles / DB 权限，前端伪造空角色会误判无权访问站点
-        const roleCodes = (await db.select({ code: roles.code }).from(userRoles).innerJoin(roles, eq(userRoles.roleId, roles.id)).where(eq(userRoles.userId, initiator.id))).map((row) => row.code);
-        await runWithCurrentUser({ userId: initiator.id, username: initiator.username, roles: roleCodes, tenantId: initiator.tenantId } as JwtPayload, publish);
+        const roleCodes = (
+          await db
+            .select({ code: roles.code })
+            .from(userRoles)
+            .innerJoin(roles, eq(userRoles.roleId, roles.id))
+            .where(eq(userRoles.userId, initiator.id))
+        ).map((row) => row.code);
+        await runWithCurrentUser(
+          {
+            userId: initiator.id,
+            username: initiator.username,
+            roles: roleCodes,
+            tenantId: initiator.tenantId,
+          } as JwtPayload,
+          publish,
+        );
       } else {
         await publish();
       }
@@ -172,14 +240,29 @@ export function registerCmsWorkflowSubscribers(): void {
       const contentId = Number(instance.bizId);
       const revision = await getCmsReviewRevision(contentId, instance.id);
       const { rejectCmsContent } = await import('./cms-contents.service');
-      await rejectCmsContent(contentId, '工作流审核驳回', { fromWorkflow: true, skipAccessCheck: true, revisionId: revision.id });
+      await rejectCmsContent(contentId, '工作流审核驳回', {
+        fromWorkflow: true,
+        skipAccessCheck: true,
+        revisionId: revision.id,
+      });
     },
     onWithdrawn: async (_tx, instance) => {
       const contentId = Number(instance.bizId);
       const revision = await getCmsReviewRevision(contentId, instance.id);
-      await db.update(cmsContentWorkingCopies).set({ editorialStatus: 'draft', submittedRevisionId: null, approvedRevisionId: null,
-        version: sql`${cmsContentWorkingCopies.version} + 1`,
-      }).where(and(eq(cmsContentWorkingCopies.contentId, contentId), eq(cmsContentWorkingCopies.submittedRevisionId, revision.id)));
+      await db
+        .update(cmsContentWorkingCopies)
+        .set({
+          editorialStatus: 'draft',
+          submittedRevisionId: null,
+          approvedRevisionId: null,
+          version: sql`${cmsContentWorkingCopies.version} + 1`,
+        })
+        .where(
+          and(
+            eq(cmsContentWorkingCopies.contentId, contentId),
+            eq(cmsContentWorkingCopies.submittedRevisionId, revision.id),
+          ),
+        );
     },
   });
 }

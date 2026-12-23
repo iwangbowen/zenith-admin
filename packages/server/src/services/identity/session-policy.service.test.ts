@@ -18,8 +18,14 @@ const mocks = vi.hoisted(() => ({
   redis: { set: vi.fn(), getdel: vi.fn() },
 }));
 
-vi.mock('../../lib/session-manager', () => ({ listUserSessions: mocks.listUserSessions, revokeSessions: mocks.revokeSessions }));
-vi.mock('../../lib/ws-manager', () => ({ sendToToken: mocks.sendToToken, closeTokenConnection: mocks.closeTokenConnection }));
+vi.mock('../../lib/session-manager', () => ({
+  listUserSessions: mocks.listUserSessions,
+  revokeSessions: mocks.revokeSessions,
+}));
+vi.mock('../../lib/ws-manager', () => ({
+  sendToToken: mocks.sendToToken,
+  closeTokenConnection: mocks.closeTokenConnection,
+}));
 vi.mock('../../lib/settings', () => ({ getSettings: mocks.getSettings }));
 vi.mock('../../lib/redis', () => ({ default: mocks.redis }));
 vi.mock('../../config', () => ({ config: { redis: { keyPrefix: 'test:' } } }));
@@ -37,19 +43,39 @@ const at = (min: number) => new Date(T0.getTime() + min * 60_000);
 
 function session(tokenId: string, loginMin: number, overrides: Partial<SessionInfo> = {}): SessionInfo {
   return {
-    tokenId, userId: 1, username: 'alice', nickname: 'Alice', tenantId: null, client: 'web',
-    ip: '10.0.0.1', location: null, browser: 'Chrome 120', os: 'Windows 10',
-    loginAt: at(loginMin), lastActiveAt: at(loginMin), ...overrides,
+    tokenId,
+    userId: 1,
+    username: 'alice',
+    nickname: 'Alice',
+    tenantId: null,
+    client: 'web',
+    ip: '10.0.0.1',
+    location: null,
+    browser: 'Chrome 120',
+    os: 'Windows 10',
+    loginAt: at(loginMin),
+    lastActiveAt: at(loginMin),
+    ...overrides,
   };
 }
 
 const newLogin: NewLoginContext = {
-  userId: 1, tenantId: null, tokenId: 'new', client: 'web',
-  ip: '10.0.0.9', location: '广东深圳', browser: 'Edge 130', os: 'macOS 15', loginAt: at(100),
+  userId: 1,
+  tenantId: null,
+  tokenId: 'new',
+  client: 'web',
+  ip: '10.0.0.9',
+  location: '广东深圳',
+  browser: 'Edge 130',
+  os: 'macOS 15',
+  loginAt: at(100),
 };
 
 const policy = (overrides: Partial<SessionConcurrencyPolicy> = {}): SessionConcurrencyPolicy => ({
-  maxSessions: 1, scope: 'global', exceedAction: 'kick-oldest', ...overrides,
+  maxSessions: 1,
+  scope: 'global',
+  exceedAction: 'kick-oldest',
+  ...overrides,
 });
 
 beforeEach(() => {
@@ -74,7 +100,12 @@ describe('enforceSessionLimit', () => {
   });
 
   it('上限 N：只挤掉最早的 (既有 + 1 - N) 个', async () => {
-    mocks.listUserSessions.mockResolvedValue([session('new', 100), session('c', 30), session('a', 10), session('b', 20)]);
+    mocks.listUserSessions.mockResolvedValue([
+      session('new', 100),
+      session('c', 30),
+      session('a', 10),
+      session('b', 20),
+    ]);
 
     const kicked = await enforceSessionLimit(newLogin, { policy: policy({ maxSessions: 3 }) });
 
@@ -83,7 +114,9 @@ describe('enforceSessionLimit', () => {
 
   it('按终端分别计算：只有同类终端参与统计', async () => {
     mocks.listUserSessions.mockResolvedValue([
-      session('new', 100), session('phone', 10, { client: 'mobile' }), session('web-old', 20),
+      session('new', 100),
+      session('phone', 10, { client: 'mobile' }),
+      session('web-old', 20),
     ]);
 
     const kicked = await enforceSessionLimit(newLogin, { policy: policy({ scope: 'per-client' }) });
@@ -92,7 +125,10 @@ describe('enforceSessionLimit', () => {
   });
 
   it('模拟会话是操作者的会话：不计数、不被挤', async () => {
-    mocks.listUserSessions.mockResolvedValue([session('new', 100), session('imp', 10, { impersonatorId: 99, impersonatorName: 'admin' })]);
+    mocks.listUserSessions.mockResolvedValue([
+      session('new', 100),
+      session('imp', 10, { impersonatorId: 99, impersonatorName: 'admin' }),
+    ]);
 
     expect(await enforceSessionLimit(newLogin, { policy: policy() })).toEqual([]);
     expect(mocks.revokeSessions).not.toHaveBeenCalled();
@@ -102,7 +138,10 @@ describe('enforceSessionLimit', () => {
     mocks.listUserSessions.mockResolvedValue([session('new', 100), session('a', 10), session('b', 20)]);
 
     expect(await enforceSessionLimit(newLogin, { policy: policy({ exceedAction: 'reject-new' }) })).toEqual([]);
-    const kicked = await enforceSessionLimit(newLogin, { policy: policy({ exceedAction: 'reject-new', maxSessions: 5 }), evictAll: true });
+    const kicked = await enforceSessionLimit(newLogin, {
+      policy: policy({ exceedAction: 'reject-new', maxSessions: 5 }),
+      evictAll: true,
+    });
     expect(kicked.map((s) => s.tokenId)).toEqual(['a', 'b']);
   });
 
@@ -116,7 +155,13 @@ describe('enforceSessionLimit', () => {
       payload: expect.objectContaining({
         code: 'concurrent-login',
         reason: expect.stringContaining('广东深圳 · 网页 Edge 130 / macOS 15 登录'),
-        by: expect.objectContaining({ client: 'web', ip: '10.0.0.9', location: '广东深圳', browser: 'Edge 130', os: 'macOS 15' }),
+        by: expect.objectContaining({
+          client: 'web',
+          ip: '10.0.0.9',
+          location: '广东深圳',
+          browser: 'Edge 130',
+          os: 'macOS 15',
+        }),
       }),
     });
     expect(mocks.closeTokenConnection).not.toHaveBeenCalled();
@@ -134,7 +179,12 @@ describe('enforceSessionLimit', () => {
 describe('findConflictingSessions', () => {
   it('非拒绝模式或未启用限制：不读会话、返回空', async () => {
     expect(await findConflictingSessions({ userId: 1, tenantId: null, client: 'web' }, policy())).toEqual([]);
-    expect(await findConflictingSessions({ userId: 1, tenantId: null, client: 'web' }, policy({ maxSessions: 0, exceedAction: 'reject-new' }))).toEqual([]);
+    expect(
+      await findConflictingSessions(
+        { userId: 1, tenantId: null, client: 'web' },
+        policy({ maxSessions: 0, exceedAction: 'reject-new' }),
+      ),
+    ).toEqual([]);
     expect(mocks.listUserSessions).not.toHaveBeenCalled();
   });
 
@@ -142,15 +192,24 @@ describe('findConflictingSessions', () => {
     mocks.listUserSessions.mockResolvedValue([session('a', 10), session('imp', 5, { impersonatorId: 9 })]);
     const login = { userId: 1, tenantId: null, client: 'web' as const };
 
-    expect((await findConflictingSessions(login, policy({ exceedAction: 'reject-new' }))).map((s) => s.tokenId)).toEqual(['a']);
+    expect(
+      (await findConflictingSessions(login, policy({ exceedAction: 'reject-new' }))).map((s) => s.tokenId),
+    ).toEqual(['a']);
     expect(await findConflictingSessions(login, policy({ exceedAction: 'reject-new', maxSessions: 2 }))).toEqual([]);
   });
 });
 
 describe('冲突票据', () => {
   const context = {
-    userId: 1, username: 'alice', tenantId: null, ip: '10.0.0.9', ua: 'UA', client: 'web' as const,
-    deviceId: 'd1', rememberDevice: true, logMessage: '登录成功',
+    userId: 1,
+    username: 'alice',
+    tenantId: null,
+    ip: '10.0.0.9',
+    ua: 'UA',
+    client: 'web' as const,
+    deviceId: 'd1',
+    rememberDevice: true,
+    logMessage: '登录成功',
   };
 
   it('issueSessionConflict：5 分钟一次性票据落 Redis，返回冲突结果（不含 tokenId，按活跃时间倒序）', async () => {
@@ -160,9 +219,20 @@ describe('冲突票据', () => {
     expect(result.maxSessions).toBe(1);
     expect(result.sessions.map((s) => s.loginAt)).toEqual(['2026-09-15 08:20:00', '2026-09-15 08:10:00']);
     expect(result.sessions[0]).not.toHaveProperty('tokenId');
-    expect(mocks.redis.set).toHaveBeenCalledWith(`test:session-conflict:${result.ticket}`, expect.any(String), 'EX', 300);
+    expect(mocks.redis.set).toHaveBeenCalledWith(
+      `test:session-conflict:${result.ticket}`,
+      expect.any(String),
+      'EX',
+      300,
+    );
     const stored = JSON.parse(mocks.redis.set.mock.calls[0][1] as string);
-    expect(stored).toMatchObject({ userId: 1, client: 'web', deviceId: 'd1', rememberDevice: true, logMessage: '登录成功' });
+    expect(stored).toMatchObject({
+      userId: 1,
+      client: 'web',
+      deviceId: 'd1',
+      rememberDevice: true,
+      logMessage: '登录成功',
+    });
     expect(stored.expiresAt).toBe(result.expiresAt);
   });
 

@@ -18,10 +18,14 @@ export function useLogFiles(enabled = true) {
 
 /** 日志内容随时在变，不复用 30s 内的缓存：每次挂载 / 切换都回源 */
 export function useLogFileContent(filename: string | undefined, params: LogFileContentParams, enabled = true) {
-  return useApiQuery(logFileContract.content, { params: { filename: filename ?? '' }, query: params }, {
-    enabled: enabled && !!filename,
-    staleTime: 0,
-  });
+  return useApiQuery(
+    logFileContract.content,
+    { params: { filename: filename ?? '' }, query: params },
+    {
+      enabled: enabled && !!filename,
+      staleTime: 0,
+    },
+  );
 }
 
 export function useDeleteLogFile() {
@@ -60,7 +64,9 @@ type LogBatchDownloadTask = OutputOf<typeof logFileContract.batchDownload>;
  * 超过阈值时返回任务 JSON（完成后经通知中心下载）。混合响应无法走 api()，
  * 用原始 fetch 按 content-type 分流。
  */
-export async function batchDownloadLogFiles(filenames: string[]): Promise<{ mode: 'sync' } | LogBatchDownloadTask | null> {
+export async function batchDownloadLogFiles(
+  filenames: string[],
+): Promise<{ mode: 'sync' } | LogBatchDownloadTask | null> {
   const res = await request.fetchRaw(urlOf(logFileContract.batchDownload), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -69,7 +75,7 @@ export async function batchDownloadLogFiles(filenames: string[]): Promise<{ mode
   if (!res) return null;
   const contentType = res.headers.get('content-type') ?? '';
   if (contentType.includes('application/json')) {
-    const body = await res.json() as { code: number; message: string; data: LogBatchDownloadTask | null };
+    const body = (await res.json()) as { code: number; message: string; data: LogBatchDownloadTask | null };
     if (body.code !== 0) throw new Error(body.message || '打包失败');
     return body.data ?? { mode: 'task', taskId: null };
   }

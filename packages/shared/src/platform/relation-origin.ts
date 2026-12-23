@@ -1,7 +1,9 @@
 import type { EntityRelationSectionDescriptor } from './contracts/entity-relations';
 
 /** Public explanations of the registered relation predicates, shared with Demo. */
-export function explainEntityRelation(section: Pick<EntityRelationSectionDescriptor, 'key' | 'kind' | 'labelKey'>): string {
+export function explainEntityRelation(
+  section: Pick<EntityRelationSectionDescriptor, 'key' | 'kind' | 'labelKey'>,
+): string {
   if (section.labelKey === 'relation.common.related') return '由有权限的用户手动建立，同一租户的双方对象互相关联';
   if (section.labelKey === 'relation.common.subjects') return '该通知、任务或操作记录保存的来源业务对象引用';
   const suffix = section.key.split('.').at(-1);

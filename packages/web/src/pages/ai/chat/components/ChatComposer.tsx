@@ -27,9 +27,19 @@ interface ChatComposerProps {
 
 /** 输入区：语音识别草稿条、vision 待发图片条、麦克风 / 选图按钮与带模型配置区的 AIChatInput */
 export const ChatComposer = memo(function ChatComposer({
-  generating, modelOptions, visionEnabled, pendingImages, setPendingImages,
-  recording, sttDraft, onSttDraftChange, onToggleRecording, onSendText,
-  onMessageSend, onStopGenerate, onConfigureChange,
+  generating,
+  modelOptions,
+  visionEnabled,
+  pendingImages,
+  setPendingImages,
+  recording,
+  sttDraft,
+  onSttDraftChange,
+  onToggleRecording,
+  onSendText,
+  onMessageSend,
+  onStopGenerate,
+  onConfigureChange,
 }: Readonly<ChatComposerProps>) {
   const imageInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -60,11 +70,39 @@ export const ChatComposer = memo(function ChatComposer({
   };
 
   return (
-    <div style={{ padding: '12px 20px', borderTop: '1px solid var(--semi-color-border)', background: 'var(--surface-card)', flexShrink: 0 }}>
+    <div
+      style={{
+        padding: '12px 20px',
+        borderTop: '1px solid var(--semi-color-border)',
+        background: 'var(--surface-card)',
+        flexShrink: 0,
+      }}
+    >
       {/* STT 语音识别草稿条 */}
       {(recording || sttDraft) && (
-        <div style={{ display: 'flex', gap: 8, marginBottom: 8, alignItems: 'center', padding: '6px 10px', borderRadius: 'var(--semi-border-radius-medium)', background: 'var(--semi-color-fill-0)' }}>
-          {recording && <span style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--semi-color-danger)', flexShrink: 0, animation: 'zx-live-pulse 1.2s infinite' }} />}
+        <div
+          style={{
+            display: 'flex',
+            gap: 8,
+            marginBottom: 8,
+            alignItems: 'center',
+            padding: '6px 10px',
+            borderRadius: 'var(--semi-border-radius-medium)',
+            background: 'var(--semi-color-fill-0)',
+          }}
+        >
+          {recording && (
+            <span
+              style={{
+                width: 8,
+                height: 8,
+                borderRadius: '50%',
+                background: 'var(--semi-color-danger)',
+                flexShrink: 0,
+                animation: 'zx-live-pulse 1.2s infinite',
+              }}
+            />
+          )}
           <Input
             value={sttDraft}
             onChange={onSttDraftChange}
@@ -82,8 +120,19 @@ export const ChatComposer = memo(function ChatComposer({
               if (recording) onToggleRecording();
               onSendText(text);
             }}
-          >发送</Button>
-          <Button size="small" type="tertiary" onClick={() => { onSttDraftChange(''); if (recording) onToggleRecording(); }}>清除</Button>
+          >
+            发送
+          </Button>
+          <Button
+            size="small"
+            type="tertiary"
+            onClick={() => {
+              onSttDraftChange('');
+              if (recording) onToggleRecording();
+            }}
+          >
+            清除
+          </Button>
         </div>
       )}
       {/* vision 待发送图片缩略图条 */}
@@ -91,13 +140,32 @@ export const ChatComposer = memo(function ChatComposer({
         <div style={{ display: 'flex', gap: 8, marginBottom: 8, flexWrap: 'wrap' }}>
           {pendingImages.map((url, i) => (
             <div key={`img-${i}`} style={{ position: 'relative', width: 56, height: 56 }}>
-              <img src={url} alt={`待发送图片 ${i + 1}`} style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: 'var(--semi-border-radius-medium)', border: '1px solid var(--semi-color-border)' }} />
+              <img
+                src={url}
+                alt={`待发送图片 ${i + 1}`}
+                style={{
+                  width: '100%',
+                  height: '100%',
+                  objectFit: 'cover',
+                  borderRadius: 'var(--semi-border-radius-medium)',
+                  border: '1px solid var(--semi-color-border)',
+                }}
+              />
               <Button
                 theme="solid"
                 type="tertiary"
                 size="small"
                 icon={<X size={10} />}
-                style={{ position: 'absolute', top: -6, right: -6, width: 18, height: 18, minWidth: 18, borderRadius: '50%', padding: 0 }}
+                style={{
+                  position: 'absolute',
+                  top: -6,
+                  right: -6,
+                  width: 18,
+                  height: 18,
+                  minWidth: 18,
+                  borderRadius: '50%',
+                  padding: 0,
+                }}
                 onClick={() => setPendingImages((prev) => prev.filter((_, idx) => idx !== i))}
               />
             </div>
@@ -122,7 +190,10 @@ export const ChatComposer = memo(function ChatComposer({
               accept="image/*"
               multiple
               style={{ display: 'none' }}
-              onChange={(e) => { handlePickImages(e.target.files); e.target.value = ''; }}
+              onChange={(e) => {
+                handlePickImages(e.target.files);
+                e.target.value = '';
+              }}
             />
             <Tooltip content="添加图片（当前模型支持图片理解）">
               <Button
@@ -167,13 +238,24 @@ export const ChatComposer = memo(function ChatComposer({
                       <div
                         role="menuitem"
                         tabIndex={0}
-                        style={{ ...renderProps.style, display: 'flex', alignItems: 'center', gap: 6, padding: '6px 12px' }}
+                        style={{
+                          ...renderProps.style,
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 6,
+                          padding: '6px 12px',
+                        }}
                         className={renderProps.className}
                         onMouseEnter={renderProps.onMouseEnter}
                         onClick={renderProps.onClick}
-                        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') renderProps.onClick?.(e as unknown as React.MouseEvent); }}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ')
+                            renderProps.onClick?.(e as unknown as React.MouseEvent);
+                        }}
                       >
-                        <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{renderProps.label}</span>
+                        <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          {renderProps.label}
+                        </span>
                         <Tag color={isUser ? 'violet' : 'blue'} size="small" style={{ flexShrink: 0 }}>
                           {isUser ? '我的' : '系统'}
                         </Tag>

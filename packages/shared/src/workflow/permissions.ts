@@ -5,8 +5,18 @@ import { definePermissions } from '../core/permissions';
  * 操作权限只存在于本注册表；契约操作 / 路由门禁 / 前端按钮以 `Permission` 类型引用。
  * `uiOnly` = 服务端没有任何接口检查该码（纯前端门控或待清理）。
  */
-const WORKFLOW_CONTROL = { riskLevel: 'critical', approvalPolicy: 'two_person', reviewIntervalDays: 30, selfRequestable: false } as const;
-const WORKFLOW_ADMIN = { riskLevel: 'high', approvalPolicy: 'manager_security', reviewIntervalDays: 90, selfRequestable: false } as const;
+const WORKFLOW_CONTROL = {
+  riskLevel: 'critical',
+  approvalPolicy: 'two_person',
+  reviewIntervalDays: 30,
+  selfRequestable: false,
+} as const;
+const WORKFLOW_ADMIN = {
+  riskLevel: 'high',
+  approvalPolicy: 'manager_security',
+  reviewIntervalDays: 90,
+  selfRequestable: false,
+} as const;
 
 export const WORKFLOW_PERMISSIONS = definePermissions({
   'workflow:instance:create': { label: '发起申请', menu: ['WorkflowLaunchpad', 'MyApplications'] },
@@ -17,9 +27,16 @@ export const WORKFLOW_PERMISSIONS = definePermissions({
   'workflow:instance:collaborate': { label: '催办、评论、转发与保存视图', menu: ['MyApplications', 'WorkflowCcToMe'] },
   'workflow:delegation:view': { label: '查询', menu: 'WorkflowDelegations' },
   'workflow:delegation:manage': { label: '管理审批代理', menu: 'WorkflowDelegations' },
-  'workflow:definition:list': { label: '查询', menu: ['WorkflowDefinitions', 'WorkflowTemplates', 'WorkflowAutomations'] },
+  'workflow:definition:list': {
+    label: '查询',
+    menu: ['WorkflowDefinitions', 'WorkflowTemplates', 'WorkflowAutomations'],
+  },
   'workflow:definition:create': { label: '新建流程', menu: 'WorkflowDefinitions', ...WORKFLOW_CONTROL },
-  'workflow:definition:edit': { label: '编辑流程 / 自动化规则', menu: ['WorkflowDefinitions', 'WorkflowAutomations'], ...WORKFLOW_CONTROL },
+  'workflow:definition:edit': {
+    label: '编辑流程 / 自动化规则',
+    menu: ['WorkflowDefinitions', 'WorkflowAutomations'],
+    ...WORKFLOW_CONTROL,
+  },
   'workflow:definition:delete': { label: '删除流程', menu: 'WorkflowDefinitions', ...WORKFLOW_CONTROL },
   'workflow:definition:publish': { label: '发布/禁用', menu: 'WorkflowDefinitions', ...WORKFLOW_CONTROL },
   'workflow:form:list': { label: '查询', menu: 'WorkflowForms' },

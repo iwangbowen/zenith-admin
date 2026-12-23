@@ -16,11 +16,9 @@ describe('CMS Stage4 subscriptions', () => {
     const config = getTableConfig(cmsMemberSubscriptions);
     const unique = config.indexes.find((item) => item.config.name === 'cms_member_subscriptions_subject_uq');
     expect(unique?.config.unique).toBe(true);
-    expect(config.columns.map((column) => dbColumnName(column))).toEqual(expect.arrayContaining([
-      'active',
-      'points_awarded_at',
-      'notification_enabled',
-    ]));
+    expect(config.columns.map((column) => dbColumnName(column))).toEqual(
+      expect.arrayContaining(['active', 'points_awarded_at', 'notification_enabled']),
+    );
   });
 
   it('wires IDOR ownership, CMS point idempotency and outbox notifications', async () => {
@@ -38,13 +36,15 @@ describe('CMS Stage4 subscriptions', () => {
     expect(service).toContain("eq(cmsSites.status, 'enabled')");
     expect(service).toContain("eq(cmsChannels.status, 'enabled')");
     expect(service).toContain("eq(cmsContents.status, 'published')");
-    expect(service).toContain("from(cmsMemberSubscriptions)");
+    expect(service).toContain('from(cmsMemberSubscriptions)');
     expect(tasks).toContain("taskType: 'cms-subscription-notify'");
     expect(tasks).toContain('createMemberNotification');
     expect(tasks).toContain('subscriberCutoffId');
     expect(tasks).toContain('getPublicCmsSubscriptionNotificationContent');
     expect(tasks).toContain('runWithCurrentUser({');
     expect(tasks).not.toContain('label: `会员 #${recipient.memberId}`');
-    expect(contents).toContain("if (content.status === 'published') notifications.push(await insertCmsSubscriptionNotificationOutbox(tx, content))");
+    expect(contents).toContain(
+      "if (content.status === 'published') notifications.push(await insertCmsSubscriptionNotificationOutbox(tx, content))",
+    );
   });
 });

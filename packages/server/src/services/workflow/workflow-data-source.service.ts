@@ -28,7 +28,9 @@ function decryptHeaders(encrypted: string | null | undefined): Record<string, st
   try {
     const v = JSON.parse(decryptSecret(encrypted)) as unknown;
     if (v && typeof v === 'object' && !Array.isArray(v)) return v as Record<string, string>;
-  } catch { /* 解密/解析失败按无请求头处理 */ }
+  } catch {
+    /* 解密/解析失败按无请求头处理 */
+  }
   return null;
 }
 
@@ -164,7 +166,12 @@ async function fetchDataSourceRawItems(id: number, keyword?: string): Promise<Ar
 
   let json: unknown;
   try {
-    const res = await workflowHttp(url, { method, headers: decryptHeaders(src.headersEncrypted) ?? undefined, body, timeout: 10_000 });
+    const res = await workflowHttp(url, {
+      method,
+      headers: decryptHeaders(src.headersEncrypted) ?? undefined,
+      body,
+      timeout: 10_000,
+    });
     if (!res.ok) throw new HTTPException(502, { message: `数据源返回状态 ${res.status}` });
     json = await res.json();
   } catch (err) {
@@ -183,11 +190,14 @@ async function fetchDataSourceRawItems(id: number, keyword?: string): Promise<Ar
 function toOptionText(v: unknown): string {
   if (v == null) return '';
   switch (typeof v) {
-    case 'string': return v;
+    case 'string':
+      return v;
     case 'number':
     case 'boolean':
-    case 'bigint': return String(v);
-    default: return '';
+    case 'bigint':
+      return String(v);
+    default:
+      return '';
   }
 }
 

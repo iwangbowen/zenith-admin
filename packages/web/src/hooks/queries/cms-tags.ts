@@ -20,8 +20,12 @@ export const useDeleteCmsTags = resource.useDelete;
 
 /** 站点全部标签（内容打标下拉），按站点分片缓存 */
 export function useAllCmsTags(siteId: number | undefined) {
-  return useApiQuery(cmsTagContract.all, { query: { siteId: siteId ?? 0 } }, {
-    enabled: siteId !== undefined,
-    staleTime: LOOKUP_STALE_TIME,
-  });
+  return useApiQuery(
+    cmsTagContract.all,
+    { query: { siteId: siteId ?? 0 } },
+    {
+      enabled: siteId !== undefined,
+      staleTime: LOOKUP_STALE_TIME,
+    },
+  );
 }

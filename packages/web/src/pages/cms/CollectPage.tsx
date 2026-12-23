@@ -10,14 +10,25 @@ import { usePagination } from '@/hooks/usePagination';
 import { useMyAsyncTasks } from '@/hooks/useAsyncTasks';
 import AsyncTaskProgress from '@/components/AsyncTaskProgress';
 import {
-  useCmsChannelTree, useCmsCollectRules, useSaveCmsCollectRule, useDeleteCmsCollectRules,
-  useRunCmsCollectRule, useCmsCollectItems, cmsCollectKeys,
+  useCmsChannelTree,
+  useCmsCollectRules,
+  useSaveCmsCollectRule,
+  useDeleteCmsCollectRules,
+  useRunCmsCollectRule,
+  useCmsCollectItems,
+  cmsCollectKeys,
 } from '@/hooks/queries/cms';
 import type { CmsCollectRule, CmsCollectItem } from '@zenith/shared/cms';
 import { CmsSiteSelect } from './CmsSiteSelect';
 import { CreateButton } from '@/components/toolbar-controls';
 import { KeywordInput } from '@/components/search-filters';
-import { EMPTY_PLACEHOLDER, dateTimeColumn, enabledStatusColumn, overflowTagColumn, renderEllipsis } from '@/utils/table-columns';
+import {
+  EMPTY_PLACEHOLDER,
+  dateTimeColumn,
+  enabledStatusColumn,
+  overflowTagColumn,
+  renderEllipsis,
+} from '@/utils/table-columns';
 import { abortSubmit } from '@/lib/abort-submit';
 import { channelsToSelectTree } from './channel-tree';
 import { deleteAction, ListSearchToolbar, listTableProps } from '@/components/list-page';
@@ -30,19 +41,15 @@ const ITEM_STATUS_META: Record<CmsCollectItem['status'], { label: string; color:
   skipped: { label: '跳过', color: 'grey' },
   failed: { label: '失败', color: 'red' },
 };
-interface SearchParams { keyword: string }
+interface SearchParams {
+  keyword: string;
+}
 const defaultSearchParams: SearchParams = { keyword: '' };
 
 export default function CollectPage() {
   const { hasPermission } = usePermission();
   const [siteId, setSiteId] = useState<number | undefined>(undefined);
-  const {
-    resetPage,
-    bindKeyword,
-    handleSearch,
-    handleReset,
-    tableProps,
-  } = useListPage({
+  const { resetPage, bindKeyword, handleSearch, handleReset, tableProps } = useListPage({
     defaults: defaultSearchParams,
     listKey: cmsCollectKeys.lists,
     useList: useCmsCollectRules,
@@ -57,13 +64,33 @@ export default function CollectPage() {
   const modal = useEditModal<CmsCollectRule, Partial<CmsCollectRule>, Record<string, unknown>>({
     entityName: '采集规则',
     save: saveMutation,
-    defaults: { pageStart: 1, pageEnd: 1, maxItems: 50, autoPublish: false, localizeImages: false, status: 'enabled', removeSelectors: [] },
+    defaults: {
+      pageStart: 1,
+      pageEnd: 1,
+      maxItems: 50,
+      autoPublish: false,
+      localizeImages: false,
+      status: 'enabled',
+      removeSelectors: [],
+    },
     labelWidth: 110,
     toValues: (record) => ({
-      channelId: record.channelId, name: record.name, listUrl: record.listUrl, pageStart: record.pageStart, pageEnd: record.pageEnd,
-      listSelector: record.listSelector, titleSelector: record.titleSelector, bodySelector: record.bodySelector, summarySelector: record.summarySelector ?? '',
-      coverSelector: record.coverSelector ?? '', removeSelectors: record.removeSelectors, autoPublish: record.autoPublish, localizeImages: record.localizeImages,
-      maxItems: record.maxItems, status: record.status, remark: record.remark ?? '',
+      channelId: record.channelId,
+      name: record.name,
+      listUrl: record.listUrl,
+      pageStart: record.pageStart,
+      pageEnd: record.pageEnd,
+      listSelector: record.listSelector,
+      titleSelector: record.titleSelector,
+      bodySelector: record.bodySelector,
+      summarySelector: record.summarySelector ?? '',
+      coverSelector: record.coverSelector ?? '',
+      removeSelectors: record.removeSelectors,
+      autoPublish: record.autoPublish,
+      localizeImages: record.localizeImages,
+      maxItems: record.maxItems,
+      status: record.status,
+      remark: record.remark ?? '',
     }),
     beforeSave: (values, { isEdit }) => {
       if (!isEdit && !siteId) abortSubmit('validation');
@@ -72,7 +99,10 @@ export default function CollectPage() {
   });
   const deleteMutation = useDeleteCmsCollectRules();
   const runMutation = useRunCmsCollectRule();
-  const itemsQuery = useCmsCollectItems(itemsRule?.id, { page: itemsPagination.page, pageSize: itemsPagination.pageSize });
+  const itemsQuery = useCmsCollectItems(itemsRule?.id, {
+    page: itemsPagination.page,
+    pageSize: itemsPagination.pageSize,
+  });
   const { tasks, refresh: refreshTasks } = useMyAsyncTasks({ taskTypes: ['cms-collect-run'] });
   const runningTasks = useMemo(() => tasks.filter((t) => t.status === 'running' || t.status === 'pending'), [tasks]);
 
@@ -86,7 +116,11 @@ export default function CollectPage() {
     { title: '规则名称', dataIndex: 'name', width: 160 },
     { title: '目标栏目', dataIndex: 'channelName', width: 120, render: (v: string | null) => v || EMPTY_PLACEHOLDER },
     { title: '列表页 URL', dataIndex: 'listUrl', minWidth: 260, render: renderEllipsis },
-    { title: '翻页', width: 90, render: (_: unknown, r) => (r.listUrl.includes('{page}') ? `${r.pageStart}-${r.pageEnd}` : '单页') },
+    {
+      title: '翻页',
+      width: 90,
+      render: (_: unknown, r) => (r.listUrl.includes('{page}') ? `${r.pageStart}-${r.pageEnd}` : '单页'),
+    },
     { title: '单次上限', dataIndex: 'maxItems', width: 90, align: 'right' },
     overflowTagColumn<CmsCollectRule>({
       title: '选项',
@@ -107,21 +141,34 @@ export default function CollectPage() {
       width: 210,
       desktopInlineKeys: ['run', 'items'],
       actions: (record) => [
-        ...(hasPermission('cms:collect:run') && record.status === 'enabled' ? [{
-          key: 'run',
-          label: '执行采集',
-          onClick: () => { void handleRun(record); },
-        }] : []),
+        ...(hasPermission('cms:collect:run') && record.status === 'enabled'
+          ? [
+              {
+                key: 'run',
+                label: '执行采集',
+                onClick: () => {
+                  void handleRun(record);
+                },
+              },
+            ]
+          : []),
         {
           key: 'items',
           label: '明细',
-          onClick: () => { itemsPagination.setPage(1); setItemsRule(record); },
+          onClick: () => {
+            itemsPagination.setPage(1);
+            setItemsRule(record);
+          },
         },
-        ...(hasPermission('cms:collect:update') ? [{
-          key: 'edit',
-          label: '编辑',
-          onClick: () => modal.openEdit(record),
-        }] : []),
+        ...(hasPermission('cms:collect:update')
+          ? [
+              {
+                key: 'edit',
+                label: '编辑',
+                onClick: () => modal.openEdit(record),
+              },
+            ]
+          : []),
         deleteAction({
           hidden: !hasPermission('cms:collect:delete'),
           title: `删除规则「${record.name}」？`,
@@ -139,7 +186,11 @@ export default function CollectPage() {
       title: '状态',
       dataIndex: 'status',
       width: 80,
-      render: (v: CmsCollectItem['status']) => <Tag size="small" color={ITEM_STATUS_META[v].color}>{ITEM_STATUS_META[v].label}</Tag>,
+      render: (v: CmsCollectItem['status']) => (
+        <Tag size="small" color={ITEM_STATUS_META[v].color}>
+          {ITEM_STATUS_META[v].label}
+        </Tag>
+      ),
     },
     { title: '错误', dataIndex: 'error', width: 200, render: renderEllipsis },
     dateTimeColumn('采集时间', 'createdAt'),
@@ -148,12 +199,18 @@ export default function CollectPage() {
   return (
     <div className="page-container">
       <ListSearchToolbar
-        keyword={(
+        keyword={
           <>
-            <CmsSiteSelect value={siteId} onChange={(v) => { setSiteId(v); resetPage(); }} />
+            <CmsSiteSelect
+              value={siteId}
+              onChange={(v) => {
+                setSiteId(v);
+                resetPage();
+              }}
+            />
             <KeywordInput placeholder="规则名称" {...bindKeyword('keyword')} width={200} />
           </>
-        )}
+        }
         onSearch={handleSearch}
         onReset={handleReset}
         create={<CreateButton permission="cms:collect:create" onClick={modal.openCreate} />}
@@ -161,14 +218,13 @@ export default function CollectPage() {
 
       {runningTasks.length > 0 ? (
         <div style={{ marginBottom: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
-          {runningTasks.map((t) => <AsyncTaskProgress key={t.id} task={t} />)}
+          {runningTasks.map((t) => (
+            <AsyncTaskProgress key={t.id} task={t} />
+          ))}
         </div>
       ) : null}
 
-      <ConfigurableTable<CmsCollectRule>
-        columns={columns}
-        {...tableProps}
-      />
+      <ConfigurableTable<CmsCollectRule> columns={columns} {...tableProps} />
 
       <EditFormSheet modal={modal} width={720}>
         <Form.Section text="基础信息">
@@ -177,13 +233,21 @@ export default function CollectPage() {
               <Form.Input field="name" label="规则名称" rules={[{ required: true, message: '请输入规则名称' }]} />
             </Col>
             <Col span={12}>
-              <Form.TreeSelect field="channelId" label="目标栏目" style={{ width: '100%' }}
+              <Form.TreeSelect
+                field="channelId"
+                label="目标栏目"
+                style={{ width: '100%' }}
                 treeData={channelsToSelectTree(treeQuery.data ?? [])}
-                rules={[{ required: true, message: '请选择目标栏目' }]} />
+                rules={[{ required: true, message: '请选择目标栏目' }]}
+              />
             </Col>
           </Row>
-          <Form.Input field="listUrl" label="列表页 URL" placeholder="https://example.com/news?page={page}（{page} 占位翻页）"
-            rules={[{ required: true, message: '请输入列表页 URL' }]} />
+          <Form.Input
+            field="listUrl"
+            label="列表页 URL"
+            placeholder="https://example.com/news?page={page}（{page} 占位翻页）"
+            rules={[{ required: true, message: '请输入列表页 URL' }]}
+          />
           <Form.Slot label="翻页范围">
             <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
               <Form.InputNumber field="pageStart" noLabel min={1} style={{ width: 110 }} />
@@ -197,18 +261,30 @@ export default function CollectPage() {
         <Form.Section text="页面选择器">
           <Row gutter={16}>
             <Col span={12}>
-              <Form.Input field="listSelector" label="条目选择器" placeholder="如 .news-list li a"
-                rules={[{ required: true, message: '请输入条目链接选择器' }]} />
+              <Form.Input
+                field="listSelector"
+                label="条目选择器"
+                placeholder="如 .news-list li a"
+                rules={[{ required: true, message: '请输入条目链接选择器' }]}
+              />
             </Col>
             <Col span={12}>
-              <Form.Input field="titleSelector" label="标题选择器" placeholder="如 h1.title"
-                rules={[{ required: true, message: '请输入标题选择器' }]} />
+              <Form.Input
+                field="titleSelector"
+                label="标题选择器"
+                placeholder="如 h1.title"
+                rules={[{ required: true, message: '请输入标题选择器' }]}
+              />
             </Col>
           </Row>
           <Row gutter={16}>
             <Col span={12}>
-              <Form.Input field="bodySelector" label="正文选择器" placeholder="如 .article-content"
-                rules={[{ required: true, message: '请输入正文选择器' }]} />
+              <Form.Input
+                field="bodySelector"
+                label="正文选择器"
+                placeholder="如 .article-content"
+                rules={[{ required: true, message: '请输入正文选择器' }]}
+              />
             </Col>
             <Col span={12}>
               <Form.Input field="summarySelector" label="摘要选择器" placeholder="选填，如 .summary" />
@@ -219,7 +295,11 @@ export default function CollectPage() {
               <Form.Input field="coverSelector" label="封面选择器" placeholder="选填，如 .cover img" />
             </Col>
           </Row>
-          <Form.TagInput field="removeSelectors" label="清洗选择器" placeholder="回车添加：正文中要移除的节点（广告等）" />
+          <Form.TagInput
+            field="removeSelectors"
+            label="清洗选择器"
+            placeholder="回车添加：正文中要移除的节点（广告等）"
+          />
         </Form.Section>
 
         <Form.Section text="采集选项">

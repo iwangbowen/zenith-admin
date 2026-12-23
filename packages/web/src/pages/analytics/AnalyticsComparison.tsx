@@ -7,10 +7,7 @@
 import { useMemo, useState } from 'react';
 import { Button, Empty, Input, Select, SideSheet, Space, Tag, Toast, Typography } from '@douyinfe/semi-ui';
 import type { AnalyticsComparison, AnalyticsBreakdownDimension, AnalyticsDrillContext } from '@zenith/shared/analytics';
-import {
-  ANALYTICS_BREAKDOWN_DIMENSION_OPTIONS,
-  ANALYTICS_COMPARE_MAX_SEGMENTS,
-} from '@zenith/shared/analytics';
+import { ANALYTICS_BREAKDOWN_DIMENSION_OPTIONS, ANALYTICS_COMPARE_MAX_SEGMENTS } from '@zenith/shared/analytics';
 import { ConfigurableTable } from '@/components/ConfigurableTable';
 import { AppModal } from '@/components/AppModal';
 import { listTableProps } from '@/components/list-page';
@@ -69,7 +66,9 @@ export function ComparisonPicker({ value, onChange }: ComparisonPickerProps) {
           value={value.segmentIds}
           optionList={segmentOptions}
           loading={segmentsQuery.isFetching}
-          onChange={(v) => onChange({ type: 'segments', segmentIds: ((v as number[]) ?? []).slice(0, ANALYTICS_COMPARE_MAX_SEGMENTS) })}
+          onChange={(v) =>
+            onChange({ type: 'segments', segmentIds: ((v as number[]) ?? []).slice(0, ANALYTICS_COMPARE_MAX_SEGMENTS) })
+          }
           style={{ minWidth: 220 }}
           maxTagCount={2}
           showRestTagsPopover
@@ -134,7 +133,13 @@ export function DrillUsersSheet({ context, title, description, onClose }: DrillU
         )}
         <span style={{ flex: 1 }} />
         {canFreeze && (
-          <Button size="small" onClick={() => { setFreezeName(title.slice(0, 80)); setFreezeVisible(true); }}>
+          <Button
+            size="small"
+            onClick={() => {
+              setFreezeName(title.slice(0, 80));
+              setFreezeVisible(true);
+            }}
+          >
             保存为分群
           </Button>
         )}
@@ -152,11 +157,20 @@ export function DrillUsersSheet({ context, title, description, onClose }: DrillU
               render: (value: string, record) => (
                 <Space spacing={4}>
                   <Typography.Text>{record.displayName || value}</Typography.Text>
-                  {record.identityType === 'anonymous' && <Tag size="small" color="grey">匿名</Tag>}
+                  {record.identityType === 'anonymous' && (
+                    <Tag size="small" color="grey">
+                      匿名
+                    </Tag>
+                  )}
                 </Space>
               ),
             },
-            { title: 'Distinct ID', key: 'distinctId', dataIndex: 'distinctId', render: (v: string) => <Typography.Text code>{v}</Typography.Text> },
+            {
+              title: 'Distinct ID',
+              key: 'distinctId',
+              dataIndex: 'distinctId',
+              render: (v: string) => <Typography.Text code>{v}</Typography.Text>,
+            },
             dateTimeColumn('首次出现', 'firstSeenAt'),
             dateTimeColumn('最近活跃', 'lastSeenAt'),
           ]}

@@ -11,8 +11,9 @@ import { ACTION_BUTTON_META, getActionButtonConfig, normalizeActionButtons } fro
 
 describe('设计器操作按钮默认值', () => {
   it('可执行动作的默认启用状态与服务端一致', () => {
-    expect(Object.fromEntries(ACTION_BUTTON_META.map(meta => [meta.key, meta.defaultEnabled])))
-      .toEqual(Object.fromEntries(WORKFLOW_ACTION_BUTTONS.map(meta => [meta.key, meta.defaultEnabled])));
+    expect(Object.fromEntries(ACTION_BUTTON_META.map((meta) => [meta.key, meta.defaultEnabled]))).toEqual(
+      Object.fromEntries(WORKFLOW_ACTION_BUTTONS.map((meta) => [meta.key, meta.defaultEnabled])),
+    );
   });
 
   it('未配置按钮的节点保存后仍只启用通过与拒绝', () => {
@@ -29,7 +30,12 @@ describe('设计器操作按钮默认值', () => {
       transfer: { enabled: true, displayName: '转给同事', opinionName: '说明', uploadMode: 'required' },
       approve: { enabled: false },
     });
-    expect(normalized.transfer).toMatchObject({ enabled: true, displayName: '转给同事', opinionName: '说明', uploadMode: 'required' });
+    expect(normalized.transfer).toMatchObject({
+      enabled: true,
+      displayName: '转给同事',
+      opinionName: '说明',
+      uploadMode: 'required',
+    });
     expect(normalized.approve?.enabled).toBe(false);
   });
 

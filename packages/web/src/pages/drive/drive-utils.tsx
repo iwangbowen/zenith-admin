@@ -1,16 +1,32 @@
 import { Tag } from '@douyinfe/semi-ui';
 import { formatBytes, percentOf } from '@zenith/shared/core';
 import type { ManagedFile } from '@zenith/shared/platform';
-import { DRIVE_ROLE_RANK, DRIVE_SHARE_LINK_STATE_LABELS, driveNodeContract, type DriveNode, type DriveRole, type DriveShareLink, type DriveShareLinkState, type DriveSpaceType } from '@zenith/shared/drive';
+import {
+  DRIVE_ROLE_RANK,
+  DRIVE_SHARE_LINK_STATE_LABELS,
+  driveNodeContract,
+  type DriveNode,
+  type DriveRole,
+  type DriveShareLink,
+  type DriveShareLinkState,
+  type DriveSpaceType,
+} from '@zenith/shared/drive';
 import { urlOf } from '@/lib/contract-query';
 
-
 export const SHARE_STATE_COLORS: Record<DriveShareLinkState, 'green' | 'grey' | 'orange' | 'red'> = {
-  active: 'green', expired: 'grey', exhausted: 'orange', disabled: 'grey', revoked: 'red',
+  active: 'green',
+  expired: 'grey',
+  exhausted: 'orange',
+  disabled: 'grey',
+  revoked: 'red',
 };
 
 export function shareLinkStateTag(state: DriveShareLinkState) {
-  return <Tag color={SHARE_STATE_COLORS[state]} size="small">{DRIVE_SHARE_LINK_STATE_LABELS[state]}</Tag>;
+  return (
+    <Tag color={SHARE_STATE_COLORS[state]} size="small">
+      {DRIVE_SHARE_LINK_STATE_LABELS[state]}
+    </Tag>
+  );
 }
 
 /** 外链完整地址（前端公开页） */
@@ -26,7 +42,9 @@ export function roleAtLeast(role: DriveRole | null | undefined, min: DriveRole):
 
 /** 节点的站内链接：文件夹落到目录，文件落到详情抽屉（供聊天卡片 / Wiki 引用等互通场景） */
 export function driveNodeUrl(node: Pick<DriveNode, 'id' | 'spaceId' | 'type'>): string {
-  return node.type === 'folder' ? `/drive?space=${node.spaceId}&folder=${node.id}` : `/drive?space=${node.spaceId}&node=${node.id}`;
+  return node.type === 'folder'
+    ? `/drive?space=${node.spaceId}&folder=${node.id}`
+    : `/drive?space=${node.spaceId}&node=${node.id}`;
 }
 
 /** 把网盘文件节点适配成预览层需要的 ManagedFile 形状（url 为网盘鉴权地址） */

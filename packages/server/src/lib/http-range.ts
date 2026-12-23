@@ -29,7 +29,8 @@ export function parseRangeHeader(rangeHeader: string | undefined, size: number):
     start = Number(rawStart);
     end = rawEnd ? Number(rawEnd) : size - 1;
   }
-  if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start < 0 || end < start || start >= size) return 'invalid';
+  if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start < 0 || end < start || start >= size)
+    return 'invalid';
   return { start, end: Math.min(end, size - 1) };
 }
 

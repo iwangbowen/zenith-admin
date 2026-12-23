@@ -25,7 +25,9 @@ const listRunsRoute = defineContractRoute(iotScheduleContract.runs, {
   handler: async (c) => c.json(okBody(await listIotScheduleRuns(c.req.valid('query'))), 200),
 });
 
-mountCrud(iotSchedulesRouter, iotScheduleContract,
+mountCrud(
+  iotSchedulesRouter,
+  iotScheduleContract,
   {
     list: listIotSchedules,
     get: async (id: number) => mapIotSchedule(await ensureIotScheduleExists(id)),

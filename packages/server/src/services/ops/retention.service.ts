@@ -34,11 +34,14 @@ export async function listPolicies(): Promise<RetentionPolicy[]> {
 
 export async function updatePolicy(key: string, input: UpdateRetentionPolicyInput): Promise<RetentionPolicy> {
   ensurePolicy(key);
-  await db.update(retentionPolicies).set({
-    ...(input.enabled === undefined ? {} : { enabled: input.enabled }),
-    ...(input.retentionDays === undefined ? {} : { retentionDays: input.retentionDays }),
-    ...(input.batchSize === undefined ? {} : { batchSize: input.batchSize }),
-  }).where(eq(retentionPolicies.policyKey, key));
+  await db
+    .update(retentionPolicies)
+    .set({
+      ...(input.enabled === undefined ? {} : { enabled: input.enabled }),
+      ...(input.retentionDays === undefined ? {} : { retentionDays: input.retentionDays }),
+      ...(input.batchSize === undefined ? {} : { batchSize: input.batchSize }),
+    })
+    .where(eq(retentionPolicies.policyKey, key));
   const list = await listRetentionPolicies();
   return list.find((item) => item.key === key)!;
 }

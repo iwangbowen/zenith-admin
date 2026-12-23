@@ -14,13 +14,13 @@ export function useSidebarCollapseState(sidebarHoverTrigger: boolean) {
   // hover 模式：鼠标悬浮时侧边栏临时滑出
   const [sidebarHovered, setSidebarHovered] = useState(false);
   // 响应式断点统一走 useMediaQuery，断点值来自 @/lib/breakpoints（与 CSS 对齐）
-  const isMobileNav = useIsMobile();                 // < 768：启用移动端导航
-  const isBelowLg = useMediaQuery(mediaDown('lg'));  // < 992：侧边栏自动收起
+  const isMobileNav = useIsMobile(); // < 768：启用移动端导航
+  const isBelowLg = useMediaQuery(mediaDown('lg')); // < 992：侧边栏自动收起
   const [mobileNavVisible, setMobileNavVisible] = useState(false);
   const [mobilePagesVisible, setMobilePagesVisible] = useState(false);
 
   // hover 模式下实际用于渲染的 collapsed：开启 hover 模式且已收起且鼠标悬浮时临时展开
-  const effectiveCollapsed = (sidebarHoverTrigger && collapsed && sidebarHovered) ? false : collapsed;
+  const effectiveCollapsed = sidebarHoverTrigger && collapsed && sidebarHovered ? false : collapsed;
 
   // ─── 响应式侧边栏断点 ──────────────────────────────────────────────────────
   // < 992：自动收起侧栏；变宽时仅在「自动收起」状态下还原，尊重用户的手动操作

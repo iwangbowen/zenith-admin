@@ -28,7 +28,10 @@ let snapshot: LicenseSnapshot | null = null;
 let loading: Promise<LicenseSnapshot> | null = null;
 
 /** 评估签名有效的 payload 在当前时刻的状态 */
-export function evaluatePayloadStatus(payload: LicensePayload, now: Date): { status: LicenseStatus; reason: string | null } {
+export function evaluatePayloadStatus(
+  payload: LicensePayload,
+  now: Date,
+): { status: LicenseStatus; reason: string | null } {
   const nowMs = now.getTime();
   if (nowMs < Date.parse(payload.notBefore)) {
     return { status: 'invalid', reason: `License 尚未生效（notBefore=${payload.notBefore}）` };
@@ -53,12 +56,7 @@ async function loadSnapshot(): Promise<LicenseSnapshot> {
   };
 
   // 只认一条「当前」License：非 replaced/deactivated 的最新激活记录
-  const [row] = await db
-    .select()
-    .from(licenses)
-    .where(eq(licenses.status, 'active'))
-    .orderBy(licenses.id)
-    .limit(1);
+  const [row] = await db.select().from(licenses).where(eq(licenses.status, 'active')).orderBy(licenses.id).limit(1);
 
   if (!row) {
     return {
@@ -153,6 +151,10 @@ export function logFeatureDeniedThrottled(feature: LicenseFeatureKey, licenseRow
   deniedLoggedAt.set(feature, now);
   void db
     .insert(licenseEvents)
-    .values({ licenseId: licenseRowId, type: 'feature_denied', detail: `功能「${feature}」未授权（warn 模式放行并记录）` })
+    .values({
+      licenseId: licenseRowId,
+      type: 'feature_denied',
+      detail: `功能「${feature}」未授权（warn 模式放行并记录）`,
+    })
     .catch((err) => logger.warn(`记录 feature_denied 事件失败: ${err}`));
 }

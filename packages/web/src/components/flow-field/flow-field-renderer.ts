@@ -1,6 +1,4 @@
-import {
-  pointOnFlowBand, type FlowBandGeometry, type FlowFieldLayout, type FlowTone,
-} from './flow-field-layout';
+import { pointOnFlowBand, type FlowBandGeometry, type FlowFieldLayout, type FlowTone } from './flow-field-layout';
 
 export interface FlowPalette {
   tones: Record<FlowTone, string>;
@@ -8,8 +6,13 @@ export interface FlowPalette {
 }
 
 const TONE_FALLBACKS: Record<FlowTone, string> = {
-  blue: '#2563eb', violet: '#8b5cf6', cyan: '#06b6d4', amber: '#d97706',
-  green: '#10b981', red: '#ef4444', neutral: '#64748b',
+  blue: '#2563eb',
+  violet: '#8b5cf6',
+  cyan: '#06b6d4',
+  amber: '#d97706',
+  green: '#10b981',
+  red: '#ef4444',
+  neutral: '#64748b',
 };
 
 /** 从画布容器的 CSS 自定义属性解析主题色，深浅主题切换后由调用方重新读取。 */
@@ -133,7 +136,7 @@ function buildRibbonPath(band: FlowBandGeometry) {
 }
 
 function easeInOutCubic(value: number) {
-  return value < 0.5 ? 4 * value * value * value : 1 - ((-2 * value + 2) ** 3) / 2;
+  return value < 0.5 ? 4 * value * value * value : 1 - (-2 * value + 2) ** 3 / 2;
 }
 
 /**
@@ -197,8 +200,12 @@ export class FlowFieldScene {
 
   setFocus(focus: FlowFocusState) {
     const previous = this.focus;
-    if (previous.selectedId === focus.selectedId && previous.hoveredId === focus.hoveredId
-      && previous.sourceId === focus.sourceId) return;
+    if (
+      previous.selectedId === focus.selectedId &&
+      previous.hoveredId === focus.hoveredId &&
+      previous.sourceId === focus.sourceId
+    )
+      return;
     this.focus = focus;
     this.recomputeFocus();
     this.redrawInstant();
@@ -215,7 +222,9 @@ export class FlowFieldScene {
         nextSeen.add(key);
         if (this.seenPulses.has(key) || this.pulses.length >= MAX_PULSES) continue;
         this.pulses.push({
-          key, bandId, tone: motion.tone,
+          key,
+          bandId,
+          tone: motion.tone,
           startAt: this.clock + motion.delay,
           duration: PULSE_DURATION_MS,
         });
@@ -288,7 +297,9 @@ export class FlowFieldScene {
     const layout = this.layout;
     if (!layout) return;
     const columnOf = new Map<string, number>(layout.stations.map((station) => [station.id, station.columnIndex]));
-    const firstColumn = new Set<string>(layout.stations.filter((station) => station.columnIndex === 0).map((station) => station.id));
+    const firstColumn = new Set<string>(
+      layout.stations.filter((station) => station.columnIndex === 0).map((station) => station.id),
+    );
     const { selectedId, hoveredId, sourceId } = this.focus;
 
     if (selectedId && columnOf.has(selectedId)) {

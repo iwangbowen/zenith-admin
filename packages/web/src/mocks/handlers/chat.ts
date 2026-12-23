@@ -1,14 +1,27 @@
 import { chatContract } from '@zenith/shared/chat';
 import type {
-  ChatConversation, ChatCustomEmoji, ChatGroupInvite, ChatGroupJoinRequest, ChatGroupMember,
-  ChatMessage, ChatQuickReply, ChatReadState, ChatReplySnapshot, ChatScheduledMessage,
+  ChatConversation,
+  ChatCustomEmoji,
+  ChatGroupInvite,
+  ChatGroupJoinRequest,
+  ChatGroupMember,
+  ChatMessage,
+  ChatQuickReply,
+  ChatReadState,
+  ChatReplySnapshot,
+  ChatScheduledMessage,
 } from '@zenith/shared/chat';
 import { mock } from '@/mocks/utils/contract';
 import { removeByIds, requireItem } from '@/mocks/utils/crud';
 import { badRequest, forbidden, notFound } from '@/mocks/utils/handlers';
 import {
-  mockChatConversations, mockChatUsers, getMockConvMessages,
-  addMockMessage, getNextMsgId, mockChatMessages, mockGroupMembers,
+  mockChatConversations,
+  mockChatUsers,
+  getMockConvMessages,
+  addMockMessage,
+  getNextMsgId,
+  mockChatMessages,
+  mockGroupMembers,
 } from '@/mocks/data/chat';
 import { mockDepartments } from '@/mocks/data/departments';
 import { mockUsers } from '@/mocks/data/users';
@@ -94,7 +107,7 @@ export const chatHandlers = [
 
     return ok({
       url: parsed.toString(),
-      title: isImageUrl ? (parsed.pathname.split('/').pop() || parsed.hostname) : parsed.hostname,
+      title: isImageUrl ? parsed.pathname.split('/').pop() || parsed.hostname : parsed.hostname,
       description: `这是 ${parsed.hostname} 的链接预览（Demo）`,
       siteName: parsed.hostname,
       image: isImageUrl ? parsed.toString() : null,
@@ -106,9 +119,7 @@ export const chatHandlers = [
   mock(chatContract.users, ({ query, ok }) => {
     const keyword = query.keyword ?? '';
     const filtered = keyword
-      ? mockChatUsers.filter((u) =>
-          u.nickname.includes(keyword) || u.username.includes(keyword),
-        )
+      ? mockChatUsers.filter((u) => u.nickname.includes(keyword) || u.username.includes(keyword))
       : mockChatUsers;
     return ok(filtered);
   }),
@@ -122,8 +133,11 @@ export const chatHandlers = [
       users: mockUsers
         .filter((u) => u.id !== CURRENT_USER_ID && u.status === 'enabled')
         .map((u) => ({
-          id: u.id, nickname: u.nickname, username: u.username,
-          avatar: u.avatar ?? null, departmentId: u.departmentId ?? null,
+          id: u.id,
+          nickname: u.nickname,
+          username: u.username,
+          avatar: u.avatar ?? null,
+          departmentId: u.departmentId ?? null,
         })),
     });
   }),
@@ -137,7 +151,10 @@ export const chatHandlers = [
   }),
 
   mock(chatContract.globalFavoriteMessages, ({ ok, paginate }) => {
-    const all = mockChatMessages.filter((m) => m.extra?.isFavorited).slice().reverse();
+    const all = mockChatMessages
+      .filter((m) => m.extra?.isFavorited)
+      .slice()
+      .reverse();
     return ok(paginate(all));
   }),
 
@@ -152,9 +169,8 @@ export const chatHandlers = [
     for (const msg of page.list) {
       const conv = mockChatConversations.find((c) => c.id === msg.conversationId);
       if (conv) {
-        conversationNames[String(msg.conversationId)] = conv.type === 'direct'
-          ? (conv.targetUser?.nickname ?? '私聊')
-          : (conv.name ?? '群聊');
+        conversationNames[String(msg.conversationId)] =
+          conv.type === 'direct' ? (conv.targetUser?.nickname ?? '私聊') : (conv.name ?? '群聊');
       }
     }
     return ok({
@@ -168,9 +184,7 @@ export const chatHandlers = [
   mock(chatContract.createDirect, ({ body, ok }) => {
     const targetUser = requireItem(mockChatUsers, body.targetUserId, '用户不存在', { status: 404 });
 
-    const existing = mockChatConversations.find(
-      (c) => c.type === 'direct' && c.targetUser?.id === body.targetUserId,
-    );
+    const existing = mockChatConversations.find((c) => c.type === 'direct' && c.targetUser?.id === body.targetUserId);
     if (existing) return ok(existing);
 
     const newConv: ChatConversation = {
@@ -194,7 +208,9 @@ export const chatHandlers = [
   // 消息列表（游标分页，最新在前）
   mock(chatContract.messages, ({ params, query, ok }) => {
     const { beforeId, limit = 30 } = query;
-    const all = getMockConvMessages(params.id).slice().sort((a, b) => b.id - a.id); // 最新在前（按 id 降序）
+    const all = getMockConvMessages(params.id)
+      .slice()
+      .sort((a, b) => b.id - a.id); // 最新在前（按 id 降序）
     const filtered = beforeId === undefined ? all : all.filter((m) => m.id < beforeId);
     const batch = filtered.slice(0, limit);
     const hasMore = filtered.length > limit;
@@ -216,7 +232,15 @@ export const chatHandlers = [
         ? ((): ChatReplySnapshot | null => {
             const orig = mockChatMessages.find((m) => m.id === body.replyToId);
             if (!orig) return null;
-            return { id: orig.id, senderId: orig.senderId, senderName: orig.senderName, type: orig.type, content: orig.content, isRecalled: orig.isRecalled, extra: orig.extra };
+            return {
+              id: orig.id,
+              senderId: orig.senderId,
+              senderName: orig.senderName,
+              type: orig.type,
+              content: orig.content,
+              isRecalled: orig.isRecalled,
+              extra: orig.extra,
+            };
           })()
         : null,
       isRecalled: false,
@@ -290,7 +314,10 @@ export const chatHandlers = [
   }),
 
   mock(chatContract.favoriteMessages, ({ params, ok, paginate }) => {
-    const all = getMockConvMessages(params.id).filter((m) => m.extra?.isFavorited).slice().reverse();
+    const all = getMockConvMessages(params.id)
+      .filter((m) => m.extra?.isFavorited)
+      .slice()
+      .reverse();
     return ok(paginate(all));
   }),
 
@@ -312,7 +339,14 @@ export const chatHandlers = [
         .filter((m) => m.id !== CURRENT_USER_ID)
         .map((m) => ({ userId: m.id, nickname: m.nickname, avatar: m.avatar ?? null, lastReadAt: mockDateTime() }));
     } else if (conv?.targetUser) {
-      states = [{ userId: conv.targetUser.id, nickname: conv.targetUser.nickname, avatar: conv.targetUser.avatar ?? null, lastReadAt: mockDateTime() }];
+      states = [
+        {
+          userId: conv.targetUser.id,
+          nickname: conv.targetUser.nickname,
+          avatar: conv.targetUser.avatar ?? null,
+          lastReadAt: mockDateTime(),
+        },
+      ];
     }
     return ok(states);
   }),
@@ -356,14 +390,24 @@ export const chatHandlers = [
     const initialMembers: ChatGroupMember[] = (body.memberIds ?? [])
       .map((id) => mockUsers.find((u) => u.id === id))
       .filter((u): u is NonNullable<typeof u> => !!u && u.id !== CURRENT_USER_ID)
-      .map((u) => ({ id: u.id, nickname: u.nickname, username: u.username, avatar: null, role: 'member', mutedUntil: null }));
+      .map((u) => ({
+        id: u.id,
+        nickname: u.nickname,
+        username: u.username,
+        avatar: null,
+        role: 'member',
+        mutedUntil: null,
+      }));
     mockGroupMembers[newConv.id] = [
       { id: 1, nickname: '管理员', username: 'admin', avatar: null, role: 'owner', mutedUntil: null },
       ...initialMembers,
     ];
     addSystemMessage(newConv.id, `${CURRENT_USER_NICKNAME} 创建了群聊`);
     if (initialMembers.length > 0) {
-      addSystemMessage(newConv.id, `${CURRENT_USER_NICKNAME} 邀请 ${initialMembers.map((m) => m.nickname).join('、')} 加入了群聊`);
+      addSystemMessage(
+        newConv.id,
+        `${CURRENT_USER_NICKNAME} 邀请 ${initialMembers.map((m) => m.nickname).join('、')} 加入了群聊`,
+      );
     }
     return ok(newConv);
   }),
@@ -387,9 +431,12 @@ export const chatHandlers = [
     const target = requireItem(mockGroupMembers[params.id] ?? [], params.userId, '该用户不在群聊中', { status: 404 });
     if (target.role === 'owner') return badRequest('不能修改群主角色', { status: 400 });
     target.role = body.role;
-    addSystemMessage(params.id, body.role === 'admin'
-      ? `${CURRENT_USER_NICKNAME} 将 ${target.nickname} 设为管理员`
-      : `${CURRENT_USER_NICKNAME} 取消了 ${target.nickname} 的管理员身份`);
+    addSystemMessage(
+      params.id,
+      body.role === 'admin'
+        ? `${CURRENT_USER_NICKNAME} 将 ${target.nickname} 设为管理员`
+        : `${CURRENT_USER_NICKNAME} 取消了 ${target.nickname} 的管理员身份`,
+    );
     return ok(null);
   }),
 
@@ -401,7 +448,10 @@ export const chatHandlers = [
       target.mutedUntil = body.durationMinutes
         ? mockDateTimeOffset(body.durationMinutes * 60 * 1000)
         : '9999-12-31 00:00:00';
-      addSystemMessage(params.id, `${target.nickname} 已被 ${CURRENT_USER_NICKNAME} 禁言${body.durationMinutes ? '' : '（永久）'}`);
+      addSystemMessage(
+        params.id,
+        `${target.nickname} 已被 ${CURRENT_USER_NICKNAME} 禁言${body.durationMinutes ? '' : '（永久）'}`,
+      );
     } else {
       target.mutedUntil = null;
       addSystemMessage(params.id, `${target.nickname} 已被 ${CURRENT_USER_NICKNAME} 解除禁言`);
@@ -412,9 +462,10 @@ export const chatHandlers = [
   mock(chatContract.setMuteAll, ({ params, body, ok }) => {
     const conv = requireItem(mockChatConversations, params.id, '会话不存在', { status: 404 });
     conv.muteAll = body.muteAll;
-    addSystemMessage(params.id, body.muteAll
-      ? `${CURRENT_USER_NICKNAME} 开启了全员禁言`
-      : `${CURRENT_USER_NICKNAME} 解除了全员禁言`);
+    addSystemMessage(
+      params.id,
+      body.muteAll ? `${CURRENT_USER_NICKNAME} 开启了全员禁言` : `${CURRENT_USER_NICKNAME} 解除了全员禁言`,
+    );
     return ok(null);
   }),
 
@@ -447,13 +498,17 @@ export const chatHandlers = [
   }),
 
   // ── 常用语 ──
-  mock(chatContract.quickReplies, ({ ok }) =>
-    ok([...mockQuickReplies].sort((a, b) => a.sort - b.sort || a.id - b.id)),
-  ),
+  mock(chatContract.quickReplies, ({ ok }) => ok([...mockQuickReplies].sort((a, b) => a.sort - b.sort || a.id - b.id))),
 
   mock(chatContract.createQuickReply, ({ body, ok }) => {
     if (!body.content.trim()) return badRequest('内容不能为空', { status: 400 });
-    const item: ChatQuickReply = { id: nextQuickReplyId++, content: body.content.trim(), sort: body.sort ?? 0, createdAt: mockDateTime(), updatedAt: mockDateTime() };
+    const item: ChatQuickReply = {
+      id: nextQuickReplyId++,
+      content: body.content.trim(),
+      sort: body.sort ?? 0,
+      createdAt: mockDateTime(),
+      updatedAt: mockDateTime(),
+    };
     mockQuickReplies.push(item);
     return ok(item);
   }),
@@ -509,16 +564,19 @@ export const chatHandlers = [
   }),
 
   // ── 自定义表情 ──
-  mock(chatContract.customEmojis, ({ ok }) =>
-    ok([...mockCustomEmojis].sort((a, b) => b.id - a.id)),
-  ),
+  mock(chatContract.customEmojis, ({ ok }) => ok([...mockCustomEmojis].sort((a, b) => b.id - a.id))),
 
   mock(chatContract.addCustomEmoji, ({ body, ok }) => {
     const dup = mockCustomEmojis.find((e) => e.url === body.url);
     if (dup) return ok(dup);
     const item: ChatCustomEmoji = {
-      id: nextEmojiId++, url: body.url, fileId: body.fileId ?? null, name: body.name ?? null,
-      width: body.width ?? null, height: body.height ?? null, createdAt: mockDateTime(),
+      id: nextEmojiId++,
+      url: body.url,
+      fileId: body.fileId ?? null,
+      name: body.name ?? null,
+      width: body.width ?? null,
+      height: body.height ?? null,
+      createdAt: mockDateTime(),
     };
     mockCustomEmojis.push(item);
     return ok(item);
@@ -569,13 +627,25 @@ export const chatHandlers = [
     }
     if (conv?.joinApproval) {
       mockJoinRequests.push({
-        id: nextJoinRequestId++, conversationId: invite.conversationId, userId: CURRENT_USER_ID,
-        nickname: CURRENT_USER_NICKNAME, avatar: null, message: body.message ?? null,
-        status: 'pending', createdAt: mockDateTime(),
+        id: nextJoinRequestId++,
+        conversationId: invite.conversationId,
+        userId: CURRENT_USER_ID,
+        nickname: CURRENT_USER_NICKNAME,
+        avatar: null,
+        message: body.message ?? null,
+        status: 'pending',
+        createdAt: mockDateTime(),
       });
       return ok({ joined: false });
     }
-    members.push({ id: CURRENT_USER_ID, nickname: CURRENT_USER_NICKNAME, username: 'admin', avatar: null, role: 'member', mutedUntil: null });
+    members.push({
+      id: CURRENT_USER_ID,
+      nickname: CURRENT_USER_NICKNAME,
+      username: 'admin',
+      avatar: null,
+      role: 'member',
+      mutedUntil: null,
+    });
     invite.usedCount += 1;
     addSystemMessage(invite.conversationId, `${CURRENT_USER_NICKNAME} 通过邀请链接加入了群聊`);
     return ok({ joined: true });
@@ -593,7 +663,14 @@ export const chatHandlers = [
     if (body.approve) {
       const members = mockGroupMembers[req.conversationId] ?? [];
       if (!members.some((m) => m.id === req.userId)) {
-        members.push({ id: req.userId, nickname: req.nickname, username: `user${req.userId}`, avatar: null, role: 'member', mutedUntil: null });
+        members.push({
+          id: req.userId,
+          nickname: req.nickname,
+          username: `user${req.userId}`,
+          avatar: null,
+          role: 'member',
+          mutedUntil: null,
+        });
       }
       addSystemMessage(req.conversationId, `${req.nickname} 通过邀请链接加入了群聊`);
     }
@@ -618,7 +695,14 @@ export const chatHandlers = [
     if (!mockGroupMembers[params.id]) mockGroupMembers[params.id] = [];
     const already = mockGroupMembers[params.id].some((m) => m.id === body.userId);
     if (already) return badRequest('已是群成员', { status: 400 });
-    mockGroupMembers[params.id].push({ id: user.id, nickname: user.nickname, username: user.username, avatar: null, role: 'member', mutedUntil: null });
+    mockGroupMembers[params.id].push({
+      id: user.id,
+      nickname: user.nickname,
+      username: user.username,
+      avatar: null,
+      role: 'member',
+      mutedUntil: null,
+    });
     addSystemMessage(params.id, `${user.nickname} 加入了群聊`);
     return ok(null);
   }),
@@ -663,7 +747,13 @@ export const chatHandlers = [
   }),
 
   mock(chatContract.removeAnnouncementHistory, ({ params, ok }) => {
-    const idx = mockChatMessages.findIndex((m) => m.id === params.messageId && m.conversationId === params.id && m.type === 'system' && m.extra?.announcementHistory);
+    const idx = mockChatMessages.findIndex(
+      (m) =>
+        m.id === params.messageId &&
+        m.conversationId === params.id &&
+        m.type === 'system' &&
+        m.extra?.announcementHistory,
+    );
     if (idx < 0) return notFound('公告历史不存在', { status: 404 });
     mockChatMessages.splice(idx, 1);
     return ok(null);
@@ -674,7 +764,9 @@ export const chatHandlers = [
     const members = mockGroupMembers[params.id];
     if (!members) return notFound('群聊不存在', { status: 404 });
     const target = requireItem(members, body.newOwnerId, '目标用户不在群聊中', { status: 404 });
-    members.forEach((m) => { m.role = m.id === body.newOwnerId ? 'owner' : 'member'; });
+    members.forEach((m) => {
+      m.role = m.id === body.newOwnerId ? 'owner' : 'member';
+    });
     addSystemMessage(params.id, `${CURRENT_USER_NICKNAME} 将群主转让给 ${target.nickname}`);
     return ok(null);
   }),

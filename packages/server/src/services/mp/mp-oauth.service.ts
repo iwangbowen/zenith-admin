@@ -17,7 +17,14 @@ export interface MpOAuthResult {
   openid: string;
   unionid: string | null;
   scope: string;
-  userInfo: { nickname?: string; sex?: number; province?: string; city?: string; country?: string; headimgurl?: string } | null;
+  userInfo: {
+    nickname?: string;
+    sex?: number;
+    province?: string;
+    city?: string;
+    country?: string;
+    headimgurl?: string;
+  } | null;
 }
 
 /** 公开回调：用 code 换取 openid/unionid，snsapi_userinfo 时附带用户信息。 */
@@ -29,7 +36,14 @@ export async function handleMpOAuthCallback(accountId: number, code: string): Pr
     let userInfo: MpOAuthResult['userInfo'] = null;
     if (token.scope.includes('snsapi_userinfo')) {
       const info = await getWebAuthUserInfo(token.accessToken, token.openid);
-      userInfo = { nickname: info.nickname, sex: info.sex, province: info.province, city: info.city, country: info.country, headimgurl: info.headimgurl };
+      userInfo = {
+        nickname: info.nickname,
+        sex: info.sex,
+        province: info.province,
+        city: info.city,
+        country: info.country,
+        headimgurl: info.headimgurl,
+      };
     }
     return { openid: token.openid, unionid: token.unionid, scope: token.scope, userInfo };
   } catch (err) {

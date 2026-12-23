@@ -46,7 +46,7 @@ export default function QuickChatButton({ onHide }: Readonly<{ onHide?: () => vo
     }
     openRef.current = true;
     setEverOpened(true);
-    setUnreadCount(0);  // 乐观清空未读数
+    setUnreadCount(0); // 乐观清空未读数
     setOpen(true);
   }, [closePanel]);
 
@@ -80,19 +80,22 @@ export default function QuickChatButton({ onHide }: Readonly<{ onHide?: () => vo
     lastActiveConvIdRef.current = null;
   }, [location.pathname, location.search, navigate]);
 
-  const handleWsMessage = useCallback((wsMsg: WsMessage) => {
-    if (location.pathname.startsWith('/chat')) return;
+  const handleWsMessage = useCallback(
+    (wsMsg: WsMessage) => {
+      if (location.pathname.startsWith('/chat')) return;
 
-    if (wsMsg.type === 'chat:message') {
-      if (openRef.current || wsMsg.payload.senderId === currentUserId) return;
-      setUnreadCount((count) => count + 1);
-      return;
-    }
+      if (wsMsg.type === 'chat:message') {
+        if (openRef.current || wsMsg.payload.senderId === currentUserId) return;
+        setUnreadCount((count) => count + 1);
+        return;
+      }
 
-    if (wsMsg.type === 'chat:read' && wsMsg.payload.userId === currentUserId) {
-      void refetchUnreadCount();
-    }
-  }, [currentUserId, location.pathname, refetchUnreadCount]);
+      if (wsMsg.type === 'chat:read' && wsMsg.payload.userId === currentUserId) {
+        void refetchUnreadCount();
+      }
+    },
+    [currentUserId, location.pathname, refetchUnreadCount],
+  );
 
   useWebSocket(handleWsMessage);
   const wsConnected = useWsConnected();
@@ -114,13 +117,16 @@ export default function QuickChatButton({ onHide }: Readonly<{ onHide?: () => vo
     void refetchUnreadCount();
   }, [refetchUnreadCount, wsConnected]);
 
-  const handleOpenFullPage = useCallback((convId?: number | null) => {
-    openRef.current = false;
-    lastActiveConvIdRef.current = null; // handleOpenFullPage 自带 convId，无需再读 ref
-    setOpen(false);
-    setClosing(false);
-    void navigate({ href: convId ? `/chat?conv=${convId}` : '/chat' }).catch(() => {});
-  }, [navigate]);
+  const handleOpenFullPage = useCallback(
+    (convId?: number | null) => {
+      openRef.current = false;
+      lastActiveConvIdRef.current = null; // handleOpenFullPage 自带 convId，无需再读 ref
+      setOpen(false);
+      setClosing(false);
+      void navigate({ href: convId ? `/chat?conv=${convId}` : '/chat' }).catch(() => {});
+    },
+    [navigate],
+  );
 
   if (location.pathname.startsWith('/chat')) return null;
 
@@ -138,19 +144,21 @@ export default function QuickChatButton({ onHide }: Readonly<{ onHide?: () => vo
           onClick={handleToggle}
           shape="round"
         />
-        {onHide && <button
-          title="隐藏快捷聊天"
-          className="qc-hide-btn"
-          onClick={(e) => {
-            e.stopPropagation();
-            openRef.current = false;
-            setOpen(false);
-            setClosing(false);
-            onHide?.();
-          }}
-        >
-          <X size={12} />
-        </button>}
+        {onHide && (
+          <button
+            title="隐藏快捷聊天"
+            className="qc-hide-btn"
+            onClick={(e) => {
+              e.stopPropagation();
+              openRef.current = false;
+              setOpen(false);
+              setClosing(false);
+              onHide?.();
+            }}
+          >
+            <X size={12} />
+          </button>
+        )}
       </div>
 
       {everOpened && (
@@ -158,13 +166,21 @@ export default function QuickChatButton({ onHide }: Readonly<{ onHide?: () => vo
           ref={panelRef}
           className={`qc-panel${!open && !closing ? ' qc-panel--hidden' : ''}${closing ? ' qc-panel--closing' : ''}`}
         >
-          <Suspense fallback={<div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Spin /></div>}>
+          <Suspense
+            fallback={
+              <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <Spin />
+              </div>
+            }
+          >
             <QuickChatPanel
               variant="quick"
               onClose={closePanel}
               onOpenFullPage={handleOpenFullPage}
               onUnreadChange={setUnreadCount}
-              onConvChange={(id) => { lastActiveConvIdRef.current = id; }}
+              onConvChange={(id) => {
+                lastActiveConvIdRef.current = id;
+              }}
             />
           </Suspense>
         </div>

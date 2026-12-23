@@ -79,9 +79,11 @@ export function CmsSiteSelect({ value, onChange, width = 200 }: Readonly<CmsSite
       const stored = readStoredSiteId();
       const params = new URLSearchParams(search);
       const requested = Number(params.get('siteId') ?? params.get('site'));
-      const preferred = sites.find((s) => s.id === requested) ?? sites.find((s) => s.id === stored)
-        ?? sites.find((s) => s.isDefault)
-        ?? sites[0];
+      const preferred =
+        sites.find((s) => s.id === requested) ??
+        sites.find((s) => s.id === stored) ??
+        sites.find((s) => s.isDefault) ??
+        sites[0];
       onChangeRef.current(preferred.id);
     }
   }, [value, sites, search]);

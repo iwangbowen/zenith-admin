@@ -19,4 +19,8 @@ export type DispatchStation = {
   waitingCount?: number;
 };
 
-export type DispatchColumn = { title?: string; /** 纵向窄布局的阶段短标签 */ shortTitle?: string; stations: readonly DispatchStation[] };
+export type DispatchColumn = {
+  title?: string;
+  /** 纵向窄布局的阶段短标签 */ shortTitle?: string;
+  stations: readonly DispatchStation[];
+};

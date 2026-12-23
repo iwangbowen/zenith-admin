@@ -49,7 +49,10 @@ function deletePath(doc: SettingsDoc, path: readonly PropertyKey[]): void {
  * 2. 失败 → 按 issue 路径剔除违规字段（它们退回上级 / 默认值）后重试一次；
  * 3. 仍失败 → 返回纯默认文档。后两种情况 `degraded = true`，调用方应记 error 日志。
  */
-export function resolveSettings<M extends SettingsModuleKey>(module: M, layers: readonly SettingsDoc[]): ResolvedSettings<M> {
+export function resolveSettings<M extends SettingsModuleKey>(
+  module: M,
+  layers: readonly SettingsDoc[],
+): ResolvedSettings<M> {
   const schema = SETTINGS_MODULES[module].schema;
   const merged = layers.reduce<SettingsDoc>((acc, layer) => mergeSettingsLayers(acc, layer), {});
   const first = schema.safeParse(merged);

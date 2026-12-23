@@ -5,7 +5,11 @@ import { logViewerContract } from '@zenith/shared/ops';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
 import {
-  readLastLines, followLogLines, openLogForDownload, resolveLogPath, assertTailable,
+  readLastLines,
+  followLogLines,
+  openLogForDownload,
+  resolveLogPath,
+  assertTailable,
 } from '../../services/ops/log-viewer.service';
 import { TAIL_REPLAY_LINES } from '../../services/ops/log-reader';
 import { assertRemoteHostAccess } from '../../lib/host-access';
@@ -43,12 +47,16 @@ const downloadRoute = defineContractRoute(logViewerContract.download, {
     c.header('Content-Disposition', attachmentDisposition(file.filename));
     c.header('Content-Length', String(file.size));
     return stream(c, async (s) => {
-      s.onAbort(() => { file.stream.destroy(); });
+      s.onAbort(() => {
+        file.stream.destroy();
+      });
       try {
         for await (const chunk of file.stream) {
           await s.write(chunk as Uint8Array);
         }
-      } catch { /* client disconnected */ } finally {
+      } catch {
+        /* client disconnected */
+      } finally {
         file.stream.destroy();
       }
     });

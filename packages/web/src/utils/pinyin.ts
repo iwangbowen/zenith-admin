@@ -29,7 +29,9 @@ export function isPinyinReady(): boolean {
 export function subscribePinyinReady(listener: () => void): () => void {
   readyListeners.add(listener);
   void ensurePinyin();
-  return () => { readyListeners.delete(listener); };
+  return () => {
+    readyListeners.delete(listener);
+  };
 }
 
 /** 与 pinyin-pro 的 match 同签名；词典未就绪时返回 null 并触发加载 */

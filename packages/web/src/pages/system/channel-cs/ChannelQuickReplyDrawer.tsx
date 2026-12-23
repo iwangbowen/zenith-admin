@@ -36,15 +36,27 @@ export function ChannelQuickReplyDrawer({ channelId, channelName, visible, onClo
   const saveMutation = useSaveChannelQuickReply();
   const deleteMutation = useDeleteChannelQuickReply();
 
-  const openCreate = () => { setEditing(null); setEditVisible(true); };
-  const openEdit = (r: ChannelQuickReply) => { setEditing(r); setEditVisible(true); };
+  const openCreate = () => {
+    setEditing(null);
+    setEditVisible(true);
+  };
+  const openEdit = (r: ChannelQuickReply) => {
+    setEditing(r);
+    setEditVisible(true);
+  };
 
   const handleSubmit = async () => {
     const values = formValues as { scope?: 'global' | 'channel'; title?: string; content?: string; sort?: number };
     const title = values.title?.trim();
     const content = values.content?.trim();
-    if (!title) { Toast.error('请填写标题'); return; }
-    if (!content) { Toast.error('请填写内容'); return; }
+    if (!title) {
+      Toast.error('请填写标题');
+      return;
+    }
+    if (!content) {
+      Toast.error('请填写内容');
+      return;
+    }
     const payload = {
       channelId: (values.scope ?? 'global') === 'channel' ? channelId : null,
       title,
@@ -57,15 +69,23 @@ export function ChannelQuickReplyDrawer({ channelId, channelName, visible, onClo
     onChanged?.();
   };
 
-
   const columns: ColumnProps<ChannelQuickReply>[] = [
     { title: '标题', dataIndex: 'title', width: 160, render: renderEllipsis },
     { title: '内容', dataIndex: 'content', render: renderEllipsis },
     {
-      title: '作用域', dataIndex: 'channelId', width: 120,
-      render: (v: number | null, r: ChannelQuickReply) => (v == null
-        ? <Tag color="green" size="small">全局</Tag>
-        : <Tag color="blue" size="small">{r.channelName ?? `频道#${v}`}</Tag>),
+      title: '作用域',
+      dataIndex: 'channelId',
+      width: 120,
+      render: (v: number | null, r: ChannelQuickReply) =>
+        v == null ? (
+          <Tag color="green" size="small">
+            全局
+          </Tag>
+        ) : (
+          <Tag color="blue" size="small">
+            {r.channelName ?? `频道#${v}`}
+          </Tag>
+        ),
     },
     { title: '排序', dataIndex: 'sort', width: 60 },
     createOperationColumn<ChannelQuickReply>({
@@ -90,14 +110,12 @@ export function ChannelQuickReplyDrawer({ channelId, channelName, visible, onClo
   return (
     <SideSheet title={`快捷回复 · ${channelName}`} visible={visible} onCancel={onClose} width={680} placement="right">
       <div style={{ marginBottom: 12, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <Typography.Text type="tertiary" size="small">全局快捷回复对所有运营号可用，频道专属仅对当前运营号生效</Typography.Text>
+        <Typography.Text type="tertiary" size="small">
+          全局快捷回复对所有运营号可用，频道专属仅对当前运营号生效
+        </Typography.Text>
         <CreateButton onClick={openCreate} />
       </div>
-      <ConfigurableTable
-        columnSettingsKey="channel-quick-replies"
-        columns={columns}
-        {...listTableProps(listQuery)}
-      />
+      <ConfigurableTable columnSettingsKey="channel-quick-replies" columns={columns} {...listTableProps(listQuery)} />
 
       <AppModal
         title={editing ? '编辑快捷回复' : '新增快捷回复'}
@@ -130,7 +148,13 @@ export function ChannelQuickReplyDrawer({ channelId, channelName, visible, onClo
             ]}
           />
           <Form.Input field="title" label="标题" rules={[{ required: true, message: '请填写标题' }]} maxLength={100} />
-          <Form.TextArea field="content" label="内容" rules={[{ required: true, message: '请填写内容' }]} autosize={{ minRows: 3, maxRows: 6 }} maxCount={2000} />
+          <Form.TextArea
+            field="content"
+            label="内容"
+            rules={[{ required: true, message: '请填写内容' }]}
+            autosize={{ minRows: 3, maxRows: 6 }}
+            maxCount={2000}
+          />
           <Form.InputNumber field="sort" label="排序" min={0} style={{ width: '100%' }} />
         </Form>
       </AppModal>

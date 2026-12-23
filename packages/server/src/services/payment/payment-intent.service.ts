@@ -1,6 +1,12 @@
 import { and, desc, eq, inArray, isNotNull } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
-import { paymentAttemptRequests, paymentIntents, paymentOrders, type PaymentIntentRow, type PaymentOrderRow } from '../../db/schema';
+import {
+  paymentAttemptRequests,
+  paymentIntents,
+  paymentOrders,
+  type PaymentIntentRow,
+  type PaymentOrderRow,
+} from '../../db/schema';
 import type { DbExecutor, DbTransaction } from '../../db/types';
 import { requireRow } from '../../lib/db-assert';
 import { exactTenantCondition } from '../../lib/tenant';
@@ -11,20 +17,41 @@ type RequestScope = Pick<PaymentIntentRow, 'tenantId' | 'appId'>;
 
 export async function findPaymentAttemptRequest(executor: DbExecutor, scope: RequestScope, key: string | null) {
   if (!key) return undefined;
-  const [row] = await executor.select({
-    attemptId: paymentAttemptRequests.attemptId, requestHash: paymentAttemptRequests.requestHash,
-  }).from(paymentAttemptRequests).where(and(
-    exactTenantCondition(paymentAttemptRequests.tenantId, scope.tenantId),
-    eq(paymentAttemptRequests.appId, scope.appId), eq(paymentAttemptRequests.idempotencyKey, key),
-  )).limit(1);
+  const [row] = await executor
+    .select({
+      attemptId: paymentAttemptRequests.attemptId,
+      requestHash: paymentAttemptRequests.requestHash,
+    })
+    .from(paymentAttemptRequests)
+    .where(
+      and(
+        exactTenantCondition(paymentAttemptRequests.tenantId, scope.tenantId),
+        eq(paymentAttemptRequests.appId, scope.appId),
+        eq(paymentAttemptRequests.idempotencyKey, key),
+      ),
+    )
+    .limit(1);
   return row;
 }
 
-export async function bindPaymentAttemptRequest(tx: DbTransaction, attempt: PaymentOrderRow, key: string | null, requestHash: string) {
+export async function bindPaymentAttemptRequest(
+  tx: DbTransaction,
+  attempt: PaymentOrderRow,
+  key: string | null,
+  requestHash: string,
+) {
   if (!key) return;
-  const [inserted] = await tx.insert(paymentAttemptRequests).values({
-    appId: attempt.appId, tenantId: attempt.tenantId, attemptId: attempt.id, idempotencyKey: key, requestHash,
-  }).onConflictDoNothing().returning({ id: paymentAttemptRequests.id });
+  const [inserted] = await tx
+    .insert(paymentAttemptRequests)
+    .values({
+      appId: attempt.appId,
+      tenantId: attempt.tenantId,
+      attemptId: attempt.id,
+      idempotencyKey: key,
+      requestHash,
+    })
+    .onConflictDoNothing()
+    .returning({ id: paymentAttemptRequests.id });
   if (inserted) return;
   const existing = await findPaymentAttemptRequest(tx, attempt, key);
   if (existing?.attemptId !== attempt.id || existing.requestHash !== requestHash) {
@@ -32,7 +59,10 @@ export async function bindPaymentAttemptRequest(tx: DbTransaction, attempt: Paym
   }
 }
 
-type IntentInput = Pick<PaymentIntentRow, 'tenantId' | 'appId' | 'environment' | 'kind' | 'bizType' | 'bizId' | 'receivableKey' | 'amount' | 'currency'>;
+type IntentInput = Pick<
+  PaymentIntentRow,
+  'tenantId' | 'appId' | 'environment' | 'kind' | 'bizType' | 'bizId' | 'receivableKey' | 'amount' | 'currency'
+>;
 
 export function paymentIntentBusinessScope(input: Omit<IntentInput, 'amount' | 'bizId'>) {
   return and(
@@ -56,30 +86,58 @@ export async function ensurePaymentIntentWithin(tx: DbTransaction, input: Intent
   return intent;
 }
 
-export async function findSuccessfulAttempt(executor: DbExecutor, intent: Pick<PaymentIntentRow, 'id' | 'tenantId'>): Promise<PaymentOrderRow | undefined> {
-  const [row] = await executor.select().from(paymentOrders).where(and(
-    eq(paymentOrders.intentId, intent.id),
-    exactTenantCondition(paymentOrders.tenantId, intent.tenantId),
-    eq(paymentOrders.exceptionalPayment, false),
-    isNotNull(paymentOrders.paidAt),
-  )).limit(1);
+export async function findSuccessfulAttempt(
+  executor: DbExecutor,
+  intent: Pick<PaymentIntentRow, 'id' | 'tenantId'>,
+): Promise<PaymentOrderRow | undefined> {
+  const [row] = await executor
+    .select()
+    .from(paymentOrders)
+    .where(
+      and(
+        eq(paymentOrders.intentId, intent.id),
+        exactTenantCondition(paymentOrders.tenantId, intent.tenantId),
+        eq(paymentOrders.exceptionalPayment, false),
+        isNotNull(paymentOrders.paidAt),
+      ),
+    )
+    .limit(1);
   return row;
 }
 
-export async function findActiveAttempt(executor: DbExecutor, intent: Pick<PaymentIntentRow, 'id' | 'tenantId'>): Promise<PaymentOrderRow | undefined> {
-  const [row] = await executor.select().from(paymentOrders).where(and(
-    eq(paymentOrders.intentId, intent.id),
-    exactTenantCondition(paymentOrders.tenantId, intent.tenantId),
-    inArray(paymentOrders.status, ACTIVE_PAYMENT_ATTEMPTS),
-  )).limit(1);
+export async function findActiveAttempt(
+  executor: DbExecutor,
+  intent: Pick<PaymentIntentRow, 'id' | 'tenantId'>,
+): Promise<PaymentOrderRow | undefined> {
+  const [row] = await executor
+    .select()
+    .from(paymentOrders)
+    .where(
+      and(
+        eq(paymentOrders.intentId, intent.id),
+        exactTenantCondition(paymentOrders.tenantId, intent.tenantId),
+        inArray(paymentOrders.status, ACTIVE_PAYMENT_ATTEMPTS),
+      ),
+    )
+    .limit(1);
   return row;
 }
 
-export async function findLatestAttempt(executor: DbExecutor, intent: Pick<PaymentIntentRow, 'id' | 'tenantId'>): Promise<PaymentOrderRow | undefined> {
-  const [row] = await executor.select().from(paymentOrders).where(and(
-    eq(paymentOrders.intentId, intent.id),
-    exactTenantCondition(paymentOrders.tenantId, intent.tenantId),
-    eq(paymentOrders.exceptionalPayment, false),
-  )).orderBy(desc(paymentOrders.id)).limit(1);
+export async function findLatestAttempt(
+  executor: DbExecutor,
+  intent: Pick<PaymentIntentRow, 'id' | 'tenantId'>,
+): Promise<PaymentOrderRow | undefined> {
+  const [row] = await executor
+    .select()
+    .from(paymentOrders)
+    .where(
+      and(
+        eq(paymentOrders.intentId, intent.id),
+        exactTenantCondition(paymentOrders.tenantId, intent.tenantId),
+        eq(paymentOrders.exceptionalPayment, false),
+      ),
+    )
+    .orderBy(desc(paymentOrders.id))
+    .limit(1);
   return row;
 }

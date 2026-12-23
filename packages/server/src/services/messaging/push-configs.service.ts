@@ -10,7 +10,12 @@ import { and, eq, inArray } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import { requireFirstRow, requireRow } from '../../lib/db-assert';
 import { buildListResult } from '../../lib/list-query';
-import type { CreatePushConfigInput, TestPushSendInput, UpdatePushConfigInput, pushConfigContract } from '@zenith/shared/messaging';
+import type {
+  CreatePushConfigInput,
+  TestPushSendInput,
+  UpdatePushConfigInput,
+  pushConfigContract,
+} from '@zenith/shared/messaging';
 import { db } from '../../db';
 import { pushConfigs, pushSendLogs, type PushConfigRow } from '../../db/schema';
 import { formatTimestamps } from '../../lib/datetime';
@@ -50,10 +55,7 @@ export function mapPushConfigForEdit(row: PushConfigWithApp) {
 }
 
 export async function ensurePushConfigExists(id: number): Promise<PushConfigRow> {
-  return requireFirstRow(
-    db.select().from(pushConfigs).where(eq(pushConfigs.id, id)).limit(1),
-    '推送配置不存在',
-  );
+  return requireFirstRow(db.select().from(pushConfigs).where(eq(pushConfigs.id, id)).limit(1), '推送配置不存在');
 }
 
 export async function listPushConfigs(q: QueryOutputOf<typeof pushConfigContract.list>) {
@@ -67,22 +69,26 @@ export async function listPushConfigs(q: QueryOutputOf<typeof pushConfigContract
     page,
     pageSize,
     count: () => db.$count(pushConfigs, where),
-    rows: () => db.query.pushConfigs.findMany({
-      where,
-      with: { app: { columns: { name: true } } },
-      orderBy: listOrderBy(q.sortBy ? pushConfigs[q.sortBy] : undefined, q.sortOrder, [pushConfigs.id]),
-      limit: pageSize,
-      offset: pageOffset(page, pageSize),
-    }),
+    rows: () =>
+      db.query.pushConfigs.findMany({
+        where,
+        with: { app: { columns: { name: true } } },
+        orderBy: listOrderBy(q.sortBy ? pushConfigs[q.sortBy] : undefined, q.sortOrder, [pushConfigs.id]),
+        limit: pageSize,
+        offset: pageOffset(page, pageSize),
+      }),
     map: mapPushConfigSafe,
   });
 }
 
 export async function getPushConfig(id: number) {
-  const row = requireRow(await db.query.pushConfigs.findFirst({
-    where: eq(pushConfigs.id, id),
-    with: { app: { columns: { name: true } } },
-  }), '推送配置不存在');
+  const row = requireRow(
+    await db.query.pushConfigs.findFirst({
+      where: eq(pushConfigs.id, id),
+      with: { app: { columns: { name: true } } },
+    }),
+    '推送配置不存在',
+  );
   return mapPushConfigForEdit(row);
 }
 
@@ -91,10 +97,13 @@ export async function getPushConfigBeforeAudit(id: number) {
 }
 
 async function findPushConfigSafeById(id: number) {
-  const row = requireRow(await db.query.pushConfigs.findFirst({
-    where: eq(pushConfigs.id, id),
-    with: { app: { columns: { name: true } } },
-  }), '推送配置不存在');
+  const row = requireRow(
+    await db.query.pushConfigs.findFirst({
+      where: eq(pushConfigs.id, id),
+      with: { app: { columns: { name: true } } },
+    }),
+    '推送配置不存在',
+  );
   return mapPushConfigSafe(row);
 }
 
@@ -140,16 +149,19 @@ export async function findEnabledPushConfigsByAppIds(appIds: number[]): Promise<
 /** 测试发送:直发 registrationId,验证凭证与通道,成败都落发送记录 */
 export async function testPushSend(configId: number, input: TestPushSendInput) {
   const config = await ensurePushConfigExists(configId);
-  const [log] = await db.insert(pushSendLogs).values({
-    configId: config.id,
-    appId: config.appId,
-    provider: config.provider,
-    deviceCount: 1,
-    title: input.title,
-    content: input.content,
-    status: 'pending',
-    source: 'test',
-  }).returning({ id: pushSendLogs.id });
+  const [log] = await db
+    .insert(pushSendLogs)
+    .values({
+      configId: config.id,
+      appId: config.appId,
+      provider: config.provider,
+      deviceCount: 1,
+      title: input.title,
+      content: input.content,
+      status: 'pending',
+      source: 'test',
+    })
+    .returning({ id: pushSendLogs.id });
 
   const result = await sendPushByProvider({
     config,
@@ -158,12 +170,15 @@ export async function testPushSend(configId: number, input: TestPushSendInput) {
     content: input.content,
   });
 
-  await db.update(pushSendLogs).set({
-    status: result.success ? 'success' : 'failed',
-    providerMsgId: result.msgId,
-    errorMsg: result.errorMsg,
-    sentAt: new Date(),
-  }).where(eq(pushSendLogs.id, log.id));
+  await db
+    .update(pushSendLogs)
+    .set({
+      status: result.success ? 'success' : 'failed',
+      providerMsgId: result.msgId,
+      errorMsg: result.errorMsg,
+      sentAt: new Date(),
+    })
+    .where(eq(pushSendLogs.id, log.id));
 
   // 测试直发的 RID 若被供应商判无效且恰好是某设备的绑定,一并清理
   if (result.invalidRegistrationIds?.length) {

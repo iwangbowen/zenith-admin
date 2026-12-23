@@ -7,7 +7,20 @@ import { parseDataFile } from '../../lib/report-file-parse';
 import { mountCrud } from '../_crud';
 import { lazyService } from '../../lib/lazy-service';
 
-const { listDatasets, getDataset, createDataset, updateDataset, deleteDataset, ensureDatasetExists, previewDataset, getDatasetData, collectDatasetRefs, batchSetDatasetStatus, cloneDataset, listDatasetLookup } = lazyService(() => import('../../services/report/report-dataset.service'));
+const {
+  listDatasets,
+  getDataset,
+  createDataset,
+  updateDataset,
+  deleteDataset,
+  ensureDatasetExists,
+  previewDataset,
+  getDatasetData,
+  collectDatasetRefs,
+  batchSetDatasetStatus,
+  cloneDataset,
+  listDatasetLookup,
+} = lazyService(() => import('../../services/report/report-dataset.service'));
 const { submitDatasetMaterializeTask } = lazyService(() => import('../../services/report/report-dataset-tasks'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
@@ -32,7 +45,13 @@ const parseFileRoute = defineContractRoute(reportDatasetContract.parseFile, {
     const file = body.file;
     if (!(file instanceof File)) return c.json(errBody('请上传文件（字段名 file）', 400), 400);
     if (file.size > MAX_PARSE_FILE_BYTES) {
-      return c.json(errBody(`文件过大（${(file.size / 1024 / 1024).toFixed(1)}MB），超出解析上限 ${MAX_PARSE_FILE_BYTES / 1024 / 1024}MB`, 413), 413);
+      return c.json(
+        errBody(
+          `文件过大（${(file.size / 1024 / 1024).toFixed(1)}MB），超出解析上限 ${MAX_PARSE_FILE_BYTES / 1024 / 1024}MB`,
+          413,
+        ),
+        413,
+      );
     }
     const buffer = Buffer.from(await file.arrayBuffer());
     const result = await parseDataFile(buffer, file.name);
@@ -58,7 +77,11 @@ const batchStatusRoute = defineContractRoute(reportDatasetContract.batchStatus, 
 
 const materializeRoute = defineContractRoute(reportDatasetContract.materialize, {
   responses: notFound,
-  handler: async (c) => c.json(okBody(await submitDatasetMaterializeTask(c.req.valid('param').id), '任务已提交，可在任务中心查看进度'), 200),
+  handler: async (c) =>
+    c.json(
+      okBody(await submitDatasetMaterializeTask(c.req.valid('param').id), '任务已提交，可在任务中心查看进度'),
+      200,
+    ),
 });
 
 const refsRoute = defineContractRoute(reportDatasetContract.refs, {
@@ -71,24 +94,18 @@ const refsRoute = defineContractRoute(reportDatasetContract.refs, {
 });
 
 const cloneRoute = defineContractRoute(reportDatasetContract.clone, {
-  handler: async (c) => c.json(okBody(await cloneDataset(c.req.valid('param').id, c.req.valid('json')), '复制成功'), 200),
+  handler: async (c) =>
+    c.json(okBody(await cloneDataset(c.req.valid('param').id, c.req.valid('json')), '复制成功'), 200),
 });
 
-mountCrud(router, reportDatasetContract,
+mountCrud(
+  router,
+  reportDatasetContract,
   { list: listDatasets, get: getDataset, create: createDataset, update: updateDataset, remove: deleteDataset },
   {
     responses: { detail: notFound, update: notFound, remove: notFound },
   },
-  [
-    lookupRoute,
-    previewRoute,
-    dataRoute,
-    batchStatusRoute,
-    materializeRoute,
-    refsRoute,
-    cloneRoute,
-    parseFileRoute,
-  ],
+  [lookupRoute, previewRoute, dataRoute, batchStatusRoute, materializeRoute, refsRoute, cloneRoute, parseFileRoute],
 );
 
 export default router;

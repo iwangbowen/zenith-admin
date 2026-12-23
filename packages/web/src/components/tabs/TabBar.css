@@ -107,7 +107,9 @@
   border-radius: var(--semi-border-radius-small);
   cursor: pointer;
   opacity: 0;
-  transition: opacity 0.15s, background 0.15s;
+  transition:
+    opacity 0.15s,
+    background 0.15s;
 }
 
 .tab-bar-item__close:hover {
@@ -223,7 +225,9 @@
   background: var(--surface-card);
   border: 1px solid var(--semi-color-border);
   border-radius: var(--semi-border-radius-medium);
-  transition: background 0.15s, color 0.15s;
+  transition:
+    background 0.15s,
+    color 0.15s;
 }
 
 .tab-bar--outline .tab-bar-item:hover:not(.is-active) {

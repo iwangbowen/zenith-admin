@@ -81,7 +81,11 @@ export type TestEmailConfigInput = z.infer<typeof testEmailConfigSchema>;
 // ── 邮件模板 ────────────────────────────────────────────────────────────────
 export const createEmailTemplateSchema = z.object({
   name: z.string().min(1, '模板名称不能为空').max(100),
-  code: z.string().min(1, '模板编码不能为空').max(100).regex(/^[a-zA-Z]\w*$/, '编码只能包含字母、数字和下划线，且以字母开头'),
+  code: z
+    .string()
+    .min(1, '模板编码不能为空')
+    .max(100)
+    .regex(/^[a-zA-Z]\w*$/, '编码只能包含字母、数字和下划线，且以字母开头'),
   subject: z.string().min(1, '邮件主题不能为空').max(200),
   content: z.string().min(1, '邮件内容不能为空'),
   variables: z.string().optional(),
@@ -130,7 +134,11 @@ export type UpdateSmsConfigInput = z.infer<typeof updateSmsConfigSchema>;
 // ── 短信模板 ────────────────────────────────────────────────────────────────
 export const createSmsTemplateSchema = z.object({
   name: z.string().min(1, '模板名称不能为空').max(100),
-  code: z.string().min(1, '模板编码不能为空').max(100).regex(/^[a-zA-Z]\w*$/, '编码只能包含字母、数字和下划线，且以字母开头'),
+  code: z
+    .string()
+    .min(1, '模板编码不能为空')
+    .max(100)
+    .regex(/^[a-zA-Z]\w*$/, '编码只能包含字母、数字和下划线，且以字母开头'),
   templateCode: z.string().min(1, '厂商模板ID不能为空').max(100),
   signName: z.string().max(64).optional(),
   content: z.string().min(1, '模板内容不能为空'),
@@ -158,7 +166,11 @@ export type SendSmsInput = z.infer<typeof sendSmsSchema>;
 // ── 站内信模板 ──────────────────────────────────────────────────────────────
 export const createInAppTemplateSchema = z.object({
   name: z.string().min(1, '模板名称不能为空').max(100),
-  code: z.string().min(1, '模板编码不能为空').max(100).regex(/^[a-zA-Z]\w*$/, '编码只能包含字母、数字和下划线，且以字母开头'),
+  code: z
+    .string()
+    .min(1, '模板编码不能为空')
+    .max(100)
+    .regex(/^[a-zA-Z]\w*$/, '编码只能包含字母、数字和下划线，且以字母开头'),
   title: z.string().min(1, '标题不能为空').max(200),
   content: z.string().min(1, '内容不能为空'),
   type: z.enum(IN_APP_MESSAGE_TYPES).default('info'),
@@ -187,7 +199,11 @@ export type SendInAppInput = z.infer<typeof sendInAppSchema>;
 
 // ─── Channel（站内公众号）管理 ────────────────────────────────────────────────
 export const createChannelSchema = z.object({
-  code: z.string().min(1).max(64).regex(/^[a-z0-9-]+$/, 'code 只能包含小写字母、数字和连字符'),
+  code: z
+    .string()
+    .min(1)
+    .max(64)
+    .regex(/^[a-z0-9-]+$/, 'code 只能包含小写字母、数字和连字符'),
   name: z.string().min(1).max(64),
   avatar: z.string().max(256).nullable().optional(),
   description: z.string().max(255).nullable().optional(),
@@ -268,16 +284,15 @@ export const createChannelAutoReplySchema = z
 
 export type CreateChannelAutoReplyInput = z.infer<typeof createChannelAutoReplySchema>;
 
-export const updateChannelAutoReplySchema = z
-  .object({
-    keyword: z.string().max(100).nullable().optional(),
-    keywordMode: z.enum(CHANNEL_AUTO_REPLY_KEYWORD_MODES).optional(),
-    replyType: z.enum(['text', 'image', 'news']).optional(),
-    replyContent: z.string().max(10000).optional(),
-    replyExtra: channelRichReplyExtraSchema.nullable().optional(),
-    status: entityStatusSchema.optional(),
-    sort: z.number().int().min(0).optional(),
-  });
+export const updateChannelAutoReplySchema = z.object({
+  keyword: z.string().max(100).nullable().optional(),
+  keywordMode: z.enum(CHANNEL_AUTO_REPLY_KEYWORD_MODES).optional(),
+  replyType: z.enum(['text', 'image', 'news']).optional(),
+  replyContent: z.string().max(10000).optional(),
+  replyExtra: channelRichReplyExtraSchema.nullable().optional(),
+  status: entityStatusSchema.optional(),
+  sort: z.number().int().min(0).optional(),
+});
 
 export type UpdateChannelAutoReplyInput = z.infer<typeof updateChannelAutoReplySchema>;
 
@@ -315,13 +330,14 @@ export const sendAiMessageSchema = z.object({
 
 export type SendAiMessageInput = z.infer<typeof sendAiMessageSchema>;
 
-export const sendMpMessageSchema = z.object({
-  accountId: z.number().int().positive(),
-  openid: z.string().min(1, '请选择粉丝').max(64),
-  msgType: z.enum(MP_CUSTOM_MSG_TYPES).default('text'),
-  content: z.string().max(2000).optional(),
-  mediaId: z.string().max(128).optional(),
-})
+export const sendMpMessageSchema = z
+  .object({
+    accountId: z.number().int().positive(),
+    openid: z.string().min(1, '请选择粉丝').max(64),
+    msgType: z.enum(MP_CUSTOM_MSG_TYPES).default('text'),
+    content: z.string().max(2000).optional(),
+    mediaId: z.string().max(128).optional(),
+  })
   .refine((d) => d.msgType !== 'text' || !!d.content, { message: '消息内容不能为空', path: ['content'] })
   .refine((d) => d.msgType === 'text' || !!d.mediaId, { message: '请选择素材', path: ['mediaId'] });
 
@@ -361,20 +377,23 @@ export const saveNotificationPreferencesSchema = z.object({
   items: z.array(saveNotificationPreferenceItemSchema).min(1, '至少提交一项变更').max(500),
 });
 
-export const saveNotificationSettingsSchema = z.object({
-  globalMuted: z.boolean(),
-  timezone: z.string().min(1).max(64),
-  quietStart: clockSchema.nullable(),
-  quietEnd: clockSchema.nullable(),
-  digestMode: z.enum(NOTIFICATION_DIGEST_MODES),
-  digestHour: z.number().int().min(0).max(23),
-}).refine(
-  (v) => (v.quietStart === null) === (v.quietEnd === null),
-  { message: '免打扰起止时间需同时设置或同时留空', path: ['quietEnd'] },
-).refine(
-  (v) => v.quietStart === null || v.quietStart !== v.quietEnd,
-  { message: '免打扰起止时间不能相同', path: ['quietEnd'] },
-);
+export const saveNotificationSettingsSchema = z
+  .object({
+    globalMuted: z.boolean(),
+    timezone: z.string().min(1).max(64),
+    quietStart: clockSchema.nullable(),
+    quietEnd: clockSchema.nullable(),
+    digestMode: z.enum(NOTIFICATION_DIGEST_MODES),
+    digestHour: z.number().int().min(0).max(23),
+  })
+  .refine((v) => (v.quietStart === null) === (v.quietEnd === null), {
+    message: '免打扰起止时间需同时设置或同时留空',
+    path: ['quietEnd'],
+  })
+  .refine((v) => v.quietStart === null || v.quietStart !== v.quietEnd, {
+    message: '免打扰起止时间不能相同',
+    path: ['quietEnd'],
+  });
 
 export const saveNotificationOverrideSchema = z.object({
   eventKey: z.string().min(1).max(100),
@@ -437,11 +456,13 @@ export const jpushReceiptEventSchema = z.looseObject({
 export type JPushReceiptEvent = z.infer<typeof jpushReceiptEventSchema>;
 
 /** 极光回调报文：data 支持单事件或事件数组 */
-export const jpushCallbackSchema = z.object({
-  appKey: z.string().optional(),
-  token: z.string().optional(),
-  data: z.union([jpushReceiptEventSchema, z.array(jpushReceiptEventSchema)]),
-}).meta({ id: 'JPushCallbackBody' });
+export const jpushCallbackSchema = z
+  .object({
+    appKey: z.string().optional(),
+    token: z.string().optional(),
+    data: z.union([jpushReceiptEventSchema, z.array(jpushReceiptEventSchema)]),
+  })
+  .meta({ id: 'JPushCallbackBody' });
 
 export type JPushCallbackInput = z.infer<typeof jpushCallbackSchema>;
 
@@ -454,19 +475,21 @@ export type TestFireNotificationInput = z.infer<typeof testFireNotificationSchem
 
 // ─── 运营群发 Schema ──────────────────────────────────────────────────────────
 
-export const createBroadcastSchema = z.object({
-  title: z.string().min(1, '标题不能为空').max(200),
-  content: z.string().min(1, '内容不能为空').max(2000),
-  link: z.string().max(500).optional().nullable(),
-  channels: z.array(z.enum(BROADCAST_CHANNELS)).min(1, '至少选择一个投递渠道'),
-  audienceType: z.enum(BROADCAST_AUDIENCE_TYPES),
-  audienceIds: z.array(z.number().int().positive()).max(10000).default([]),
-  remark: z.string().max(500).optional().nullable(),
-}).superRefine((val, ctx) => {
-  if ((val.audienceType === 'user_ids' || val.audienceType === 'member_ids') && val.audienceIds.length === 0) {
-    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['audienceIds'], message: '指定名单时至少填写一个 ID' });
-  }
-});
+export const createBroadcastSchema = z
+  .object({
+    title: z.string().min(1, '标题不能为空').max(200),
+    content: z.string().min(1, '内容不能为空').max(2000),
+    link: z.string().max(500).optional().nullable(),
+    channels: z.array(z.enum(BROADCAST_CHANNELS)).min(1, '至少选择一个投递渠道'),
+    audienceType: z.enum(BROADCAST_AUDIENCE_TYPES),
+    audienceIds: z.array(z.number().int().positive()).max(10000).default([]),
+    remark: z.string().max(500).optional().nullable(),
+  })
+  .superRefine((val, ctx) => {
+    if ((val.audienceType === 'user_ids' || val.audienceType === 'member_ids') && val.audienceIds.length === 0) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['audienceIds'], message: '指定名单时至少填写一个 ID' });
+    }
+  });
 
 export type CreateBroadcastInput = z.infer<typeof createBroadcastSchema>;
 

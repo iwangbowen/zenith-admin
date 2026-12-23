@@ -53,7 +53,8 @@ const groupDetailRoute = defineContractRoute(exceptionLogContract.groupDetail, {
 });
 
 const groupUpdateRoute = defineContractRoute(exceptionLogContract.updateGroup, {
-  handler: async (c) => c.json(okBody(await updateExceptionGroup(c.req.valid('param').id, c.req.valid('json')), '更新成功'), 200),
+  handler: async (c) =>
+    c.json(okBody(await updateExceptionGroup(c.req.valid('param').id, c.req.valid('json')), '更新成功'), 200),
 });
 
 const eventListRoute = defineContractRoute(exceptionLogContract.events, {
@@ -73,7 +74,8 @@ const alertCreateRoute = defineContractRoute(exceptionLogContract.createAlert, {
 });
 
 const alertUpdateRoute = defineContractRoute(exceptionLogContract.updateAlert, {
-  handler: async (c) => c.json(okBody(await updateExceptionAlertRule(c.req.valid('param').id, c.req.valid('json')), '更新成功'), 200),
+  handler: async (c) =>
+    c.json(okBody(await updateExceptionAlertRule(c.req.valid('param').id, c.req.valid('json')), '更新成功'), 200),
 });
 
 const alertDeleteRoute = defineContractRoute(exceptionLogContract.removeAlert, {
@@ -95,10 +97,21 @@ const alertLogListRoute = defineContractRoute(exceptionLogContract.alertLogs, {
 });
 
 r.openapiRoutes([
-  overviewRoute, reporterStatusRoute,
-  groupListRoute, batchStatusRoute, batchDeleteRoute, groupDetailRoute, groupUpdateRoute,
-  eventListRoute, eventDetailRoute,
-  alertListRoute, alertCreateRoute, alertUpdateRoute, alertDeleteRoute, alertTestRoute, alertLogListRoute,
+  overviewRoute,
+  reporterStatusRoute,
+  groupListRoute,
+  batchStatusRoute,
+  batchDeleteRoute,
+  groupDetailRoute,
+  groupUpdateRoute,
+  eventListRoute,
+  eventDetailRoute,
+  alertListRoute,
+  alertCreateRoute,
+  alertUpdateRoute,
+  alertDeleteRoute,
+  alertTestRoute,
+  alertLogListRoute,
 ]);
 
 export default r;

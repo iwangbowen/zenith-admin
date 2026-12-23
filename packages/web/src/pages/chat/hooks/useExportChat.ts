@@ -15,17 +15,30 @@ export function useExportChat() {
       let result;
       try {
         result = await api(exportJobContract.create, {
-          body: { entity: 'chat.messages', format: 'xlsx', query: { conversationId: convId }, raw: false, watermark: true, executionMode: 'sync' },
+          body: {
+            entity: 'chat.messages',
+            format: 'xlsx',
+            query: { conversationId: convId },
+            raw: false,
+            watermark: true,
+            executionMode: 'sync',
+          },
         });
       } catch (err) {
         // 业务失败已由请求层提示
         if (err instanceof ApiError) return;
         throw err;
       }
-      if (!result) { Toast.error('导出失败'); return; }
+      if (!result) {
+        Toast.error('导出失败');
+        return;
+      }
       const { job, mode } = result;
       if (job.status === 'success' && job.fileId) {
-        await request.download(urlOf(exportJobContract.download, { params: { id: job.id } }), job.filename ?? '聊天记录.xlsx');
+        await request.download(
+          urlOf(exportJobContract.download, { params: { id: job.id } }),
+          job.filename ?? '聊天记录.xlsx',
+        );
         Toast.success('导出完成');
         return;
       }

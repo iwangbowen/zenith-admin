@@ -49,8 +49,10 @@ export const ANALYTICS_SAVED_REPORT_VISIBILITY_LABELS: Record<AnalyticsSavedRepo
   private: '仅自己',
 };
 
-export const ANALYTICS_SAVED_REPORT_VISIBILITY_OPTIONS: Array<{ value: AnalyticsSavedReportVisibility; label: string }> =
-  createLabelOptions(ANALYTICS_SAVED_REPORT_VISIBILITIES, ANALYTICS_SAVED_REPORT_VISIBILITY_LABELS);
+export const ANALYTICS_SAVED_REPORT_VISIBILITY_OPTIONS: Array<{
+  value: AnalyticsSavedReportVisibility;
+  label: string;
+}> = createLabelOptions(ANALYTICS_SAVED_REPORT_VISIBILITIES, ANALYTICS_SAVED_REPORT_VISIBILITY_LABELS);
 
 /** 分群来源：规则圈选 / 漏斗流失冻结 / 留存未回访冻结 */
 export const ANALYTICS_SEGMENT_SOURCE_TYPES = ['rule', 'funnel', 'retention'] as const;
@@ -76,8 +78,10 @@ export const ANALYTICS_METRIC_TYPE_LABELS: Record<AnalyticsMetricType, string> =
   ratio: '事件比率',
 };
 
-export const ANALYTICS_METRIC_TYPE_OPTIONS: Array<{ value: AnalyticsMetricType; label: string }> =
-  createLabelOptions(ANALYTICS_METRIC_TYPES, ANALYTICS_METRIC_TYPE_LABELS);
+export const ANALYTICS_METRIC_TYPE_OPTIONS: Array<{ value: AnalyticsMetricType; label: string }> = createLabelOptions(
+  ANALYTICS_METRIC_TYPES,
+  ANALYTICS_METRIC_TYPE_LABELS,
+);
 
 /** 自定义指标去重对象：事件 / 会话 / 用户 */
 export const ANALYTICS_METRIC_DEDUP_KEYS = ['event', 'session', 'distinct_id'] as const;
@@ -96,7 +100,14 @@ export const ANALYTICS_METRIC_DEDUP_KEY_OPTIONS: Array<{ value: AnalyticsMetricD
 // ─── 数据分析与报表 ────────────────────────────────────────────────────
 /** 行为事件类型（SDK 上报、服务端落库枚举与前端筛选共用） */
 export const USER_BEHAVIOR_EVENT_TYPES = [
-  'page_view', 'page_leave', 'feature_use', 'area_click', 'custom', 'perf', 'api_request', 'identify',
+  'page_view',
+  'page_leave',
+  'feature_use',
+  'area_click',
+  'custom',
+  'perf',
+  'api_request',
+  'identify',
 ] as const;
 
 export type UserBehaviorEventType = (typeof USER_BEHAVIOR_EVENT_TYPES)[number];
@@ -128,8 +139,10 @@ export const ANALYTICS_DEVICE_TYPE_LABELS: Record<AnalyticsDeviceType, string> =
   unknown: '未知',
 };
 
-export const ANALYTICS_DEVICE_TYPE_OPTIONS: Array<{ value: AnalyticsDeviceType; label: string }> =
-  createLabelOptions(ANALYTICS_DEVICE_TYPES, ANALYTICS_DEVICE_TYPE_LABELS);
+export const ANALYTICS_DEVICE_TYPE_OPTIONS: Array<{ value: AnalyticsDeviceType; label: string }> = createLabelOptions(
+  ANALYTICS_DEVICE_TYPES,
+  ANALYTICS_DEVICE_TYPE_LABELS,
+);
 
 /** Web Vitals 指标评级 */
 export const ANALYTICS_PERF_RATINGS = ['good', 'needs-improvement', 'poor'] as const;
@@ -149,8 +162,10 @@ export const ANALYTICS_PERF_METRIC_LABELS: Record<AnalyticsPerfMetric, string> =
   TTFB: '首字节时间 (TTFB)',
 };
 
-export const ANALYTICS_PERF_METRIC_OPTIONS: Array<{ value: AnalyticsPerfMetric; label: string }> =
-  createLabelOptions(ANALYTICS_PERF_METRICS, ANALYTICS_PERF_METRIC_LABELS);
+export const ANALYTICS_PERF_METRIC_OPTIONS: Array<{ value: AnalyticsPerfMetric; label: string }> = createLabelOptions(
+  ANALYTICS_PERF_METRICS,
+  ANALYTICS_PERF_METRIC_LABELS,
+);
 
 /** 性能看板拆分维度 */
 export const ANALYTICS_PERF_GROUP_DIMENSIONS = ['route', 'device', 'app', 'environment', 'version'] as const;
@@ -180,8 +195,10 @@ export const ANALYTICS_EVENT_SOURCE_LABELS: Record<AnalyticsEventSource, string>
   server: '服务端',
 };
 
-export const ANALYTICS_EVENT_SOURCE_OPTIONS: Array<{ value: AnalyticsEventSource; label: string }> =
-  createLabelOptions(ANALYTICS_EVENT_SOURCES, ANALYTICS_EVENT_SOURCE_LABELS);
+export const ANALYTICS_EVENT_SOURCE_OPTIONS: Array<{ value: AnalyticsEventSource; label: string }> = createLabelOptions(
+  ANALYTICS_EVENT_SOURCES,
+  ANALYTICS_EVENT_SOURCE_LABELS,
+);
 
 /** 采集环境（与 DB varchar 列对应，取值受校验层约束，允许后续扩展） */
 export const ANALYTICS_ENVIRONMENTS = ['production', 'staging', 'development'] as const;
@@ -194,8 +211,10 @@ export const ANALYTICS_ENVIRONMENT_LABELS: Record<AnalyticsEnvironment, string> 
   development: '开发环境',
 };
 
-export const ANALYTICS_ENVIRONMENT_OPTIONS: Array<{ value: AnalyticsEnvironment; label: string }> =
-  createLabelOptions(ANALYTICS_ENVIRONMENTS, ANALYTICS_ENVIRONMENT_LABELS);
+export const ANALYTICS_ENVIRONMENT_OPTIONS: Array<{ value: AnalyticsEnvironment; label: string }> = createLabelOptions(
+  ANALYTICS_ENVIRONMENTS,
+  ANALYTICS_ENVIRONMENT_LABELS,
+);
 
 // ─── 采集接入诊断 ─────────────────────────────────────────────────────────────
 export const ANALYTICS_INGEST_RECEIPT_STATUSES = ['duplicate', 'rejected'] as const;
@@ -249,7 +268,8 @@ export const ANALYTICS_EVENT_OVERRIDE_STATUSES = ['enabled', 'disabled'] as cons
 export type AnalyticsEventOverrideStatus = (typeof ANALYTICS_EVENT_OVERRIDE_STATUSES)[number];
 
 /** 事件覆盖 / 分群状态标签（enabled|disabled，与 COMMON_STATUS_LABELS 同源） */
-export const ANALYTICS_EVENT_OVERRIDE_STATUS_LABELS: Record<AnalyticsEventOverrideStatus, string> = COMMON_STATUS_LABELS;
+export const ANALYTICS_EVENT_OVERRIDE_STATUS_LABELS: Record<AnalyticsEventOverrideStatus, string> =
+  COMMON_STATUS_LABELS;
 
 export const ANALYTICS_EVENT_OVERRIDE_STATUS_OPTIONS: Array<{ value: AnalyticsEventOverrideStatus; label: string }> =
   COMMON_STATUS_OPTIONS;
@@ -268,7 +288,14 @@ export const ANALYTICS_EVENT_META_STATUS_LABELS: Record<AnalyticsEventMetaStatus
 export const ANALYTICS_EVENT_META_STATUS_OPTIONS: Array<{ value: AnalyticsEventMetaStatus; label: string }> =
   createLabelOptions(ANALYTICS_EVENT_META_STATUSES, ANALYTICS_EVENT_META_STATUS_LABELS);
 
-export const ANALYTICS_QUALITY_ISSUE_TYPES = ['missing_required', 'type_mismatch', 'invalid_enum', 'event_disabled', 'origin_rejected', 'quota_exceeded'] as const;
+export const ANALYTICS_QUALITY_ISSUE_TYPES = [
+  'missing_required',
+  'type_mismatch',
+  'invalid_enum',
+  'event_disabled',
+  'origin_rejected',
+  'quota_exceeded',
+] as const;
 
 export type AnalyticsQualityIssueType = (typeof ANALYTICS_QUALITY_ISSUE_TYPES)[number];
 
@@ -281,8 +308,10 @@ export const ANALYTICS_QUALITY_ISSUE_TYPE_LABELS: Record<(typeof ANALYTICS_QUALI
   quota_exceeded: '站点配额超限',
 };
 
-export const ANALYTICS_QUALITY_ISSUE_TYPE_OPTIONS: Array<{ value: (typeof ANALYTICS_QUALITY_ISSUE_TYPES)[number]; label: string }> =
-  createLabelOptions(ANALYTICS_QUALITY_ISSUE_TYPES, ANALYTICS_QUALITY_ISSUE_TYPE_LABELS);
+export const ANALYTICS_QUALITY_ISSUE_TYPE_OPTIONS: Array<{
+  value: (typeof ANALYTICS_QUALITY_ISSUE_TYPES)[number];
+  label: string;
+}> = createLabelOptions(ANALYTICS_QUALITY_ISSUE_TYPES, ANALYTICS_QUALITY_ISSUE_TYPE_LABELS);
 
 export const ANALYTICS_EVENT_PROPERTY_TYPES = ['string', 'number', 'boolean', 'datetime', 'object', 'array'] as const;
 
@@ -298,21 +327,35 @@ export const ANALYTICS_EVENT_PROPERTY_TYPE_LABELS: Record<(typeof ANALYTICS_EVEN
   array: '数组',
 };
 
-export const ANALYTICS_EVENT_PROPERTY_TYPE_OPTIONS: Array<{ value: (typeof ANALYTICS_EVENT_PROPERTY_TYPES)[number]; label: string }> =
-  createLabelOptions(ANALYTICS_EVENT_PROPERTY_TYPES, ANALYTICS_EVENT_PROPERTY_TYPE_LABELS);
+export const ANALYTICS_EVENT_PROPERTY_TYPE_OPTIONS: Array<{
+  value: (typeof ANALYTICS_EVENT_PROPERTY_TYPES)[number];
+  label: string;
+}> = createLabelOptions(ANALYTICS_EVENT_PROPERTY_TYPES, ANALYTICS_EVENT_PROPERTY_TYPE_LABELS);
 
 export const ANALYTICS_SEGMENT_COMPARE_OPS = ['eq', 'neq', 'gt', 'gte', 'lt', 'lte', 'in'] as const;
 
 /** 分群条件比较运算符 */
 export type AnalyticsSegmentCompareOp = (typeof ANALYTICS_SEGMENT_COMPARE_OPS)[number];
 
-export const ANALYTICS_SEGMENT_MEMBER_WINDOW_FIELDS = ['registeredWithinDays', 'pointsExpiringWithinDays', 'couponExpiringWithinDays', 'vipExpiringWithinDays'] as const;
+export const ANALYTICS_SEGMENT_MEMBER_WINDOW_FIELDS = [
+  'registeredWithinDays',
+  'pointsExpiringWithinDays',
+  'couponExpiringWithinDays',
+  'vipExpiringWithinDays',
+] as const;
 export const ANALYTICS_SEGMENT_MEMBER_WINDOW_MAX_DAYS = 365;
-export function isAnalyticsSegmentMemberWindowField(field: string): field is (typeof ANALYTICS_SEGMENT_MEMBER_WINDOW_FIELDS)[number] {
+export function isAnalyticsSegmentMemberWindowField(
+  field: string,
+): field is (typeof ANALYTICS_SEGMENT_MEMBER_WINDOW_FIELDS)[number] {
   return ANALYTICS_SEGMENT_MEMBER_WINDOW_FIELDS.some((value) => value === field);
 }
 
-export const ANALYTICS_SEGMENT_MEMBER_FIELDS = ['levelId', 'tagId', 'pointsBalance', ...ANALYTICS_SEGMENT_MEMBER_WINDOW_FIELDS] as const;
+export const ANALYTICS_SEGMENT_MEMBER_FIELDS = [
+  'levelId',
+  'tagId',
+  'pointsBalance',
+  ...ANALYTICS_SEGMENT_MEMBER_WINDOW_FIELDS,
+] as const;
 export type AnalyticsSegmentMemberField = (typeof ANALYTICS_SEGMENT_MEMBER_FIELDS)[number];
 export const ANALYTICS_SEGMENT_MEMBER_FIELD_OPTIONS = createLabelOptions(ANALYTICS_SEGMENT_MEMBER_FIELDS, {
   levelId: '会员等级',
@@ -347,8 +390,10 @@ export const ANALYTICS_SEGMENT_COMPARE_OP_LABELS: Record<(typeof ANALYTICS_SEGME
   in: '属于',
 };
 
-export const ANALYTICS_SEGMENT_COMPARE_OP_OPTIONS: Array<{ value: (typeof ANALYTICS_SEGMENT_COMPARE_OPS)[number]; label: string }> =
-  createLabelOptions(ANALYTICS_SEGMENT_COMPARE_OPS, ANALYTICS_SEGMENT_COMPARE_OP_LABELS);
+export const ANALYTICS_SEGMENT_COMPARE_OP_OPTIONS: Array<{
+  value: (typeof ANALYTICS_SEGMENT_COMPARE_OPS)[number];
+  label: string;
+}> = createLabelOptions(ANALYTICS_SEGMENT_COMPARE_OPS, ANALYTICS_SEGMENT_COMPARE_OP_LABELS);
 
 export const ANALYTICS_EXPERIMENT_STATUSES = ['draft', 'running', 'paused', 'completed'] as const;
 
@@ -381,7 +426,11 @@ export const ANALYTICS_CAMPAIGN_CHANNEL_OPTIONS: Array<{ value: AnalyticsCampaig
 export const ANALYTICS_CAMPAIGN_STATUSES = ['draft', 'running', 'completed', 'failed'] as const;
 export const ANALYTICS_CAMPAIGN_DELIVERY_STATUSES = ['pending', 'queued', 'sent', 'failed', 'skipped'] as const;
 export const ANALYTICS_CAMPAIGN_DELIVERY_STATUS_LABELS = {
-  pending: '待提交', queued: '等待投递', sent: '已投递', failed: '投递失败', skipped: '已跳过',
+  pending: '待提交',
+  queued: '等待投递',
+  sent: '已投递',
+  failed: '投递失败',
+  skipped: '已跳过',
 } as const;
 
 export type AnalyticsCampaignStatus = (typeof ANALYTICS_CAMPAIGN_STATUSES)[number];
@@ -398,13 +447,25 @@ export const ANALYTICS_CAMPAIGN_STATUS_OPTIONS: Array<{ value: AnalyticsCampaign
 
 // ─── 行为中心阶段 1：通用事件分析工作台 ────────────────────────────────────────
 export const ANALYTICS_EVENT_QUERY_GROUP_BY_FIELDS = [
-  'date', 'eventName', 'pagePath', 'source', 'appId', 'environment', 'browser', 'os', 'deviceType', 'region',
+  'date',
+  'eventName',
+  'pagePath',
+  'source',
+  'appId',
+  'environment',
+  'browser',
+  'os',
+  'deviceType',
+  'region',
 ] as const;
 
 /** 事件分析可分组维度白名单：禁止任意列/原始 SQL，仅允许以上预置维度 */
 export type AnalyticsEventQueryGroupByField = (typeof ANALYTICS_EVENT_QUERY_GROUP_BY_FIELDS)[number];
 
-export const ANALYTICS_EVENT_QUERY_GROUP_BY_LABELS: Record<(typeof ANALYTICS_EVENT_QUERY_GROUP_BY_FIELDS)[number], string> = {
+export const ANALYTICS_EVENT_QUERY_GROUP_BY_LABELS: Record<
+  (typeof ANALYTICS_EVENT_QUERY_GROUP_BY_FIELDS)[number],
+  string
+> = {
   date: '日期',
   eventName: '事件名称',
   pagePath: '页面路径',
@@ -417,11 +478,22 @@ export const ANALYTICS_EVENT_QUERY_GROUP_BY_LABELS: Record<(typeof ANALYTICS_EVE
   region: '地区',
 };
 
-export const ANALYTICS_EVENT_QUERY_GROUP_BY_OPTIONS: Array<{ value: (typeof ANALYTICS_EVENT_QUERY_GROUP_BY_FIELDS)[number]; label: string }> =
-  createLabelOptions(ANALYTICS_EVENT_QUERY_GROUP_BY_FIELDS, ANALYTICS_EVENT_QUERY_GROUP_BY_LABELS);
+export const ANALYTICS_EVENT_QUERY_GROUP_BY_OPTIONS: Array<{
+  value: (typeof ANALYTICS_EVENT_QUERY_GROUP_BY_FIELDS)[number];
+  label: string;
+}> = createLabelOptions(ANALYTICS_EVENT_QUERY_GROUP_BY_FIELDS, ANALYTICS_EVENT_QUERY_GROUP_BY_LABELS);
 
 export const ANALYTICS_EVENT_QUERY_METRICS = [
-  'events', 'uv', 'eventsPerUser', 'sum', 'avg', 'min', 'max', 'p50', 'p90', 'p95',
+  'events',
+  'uv',
+  'eventsPerUser',
+  'sum',
+  'avg',
+  'min',
+  'max',
+  'p50',
+  'p90',
+  'p95',
 ] as const;
 
 /**
@@ -444,8 +516,10 @@ export const ANALYTICS_EVENT_QUERY_METRIC_LABELS: Record<(typeof ANALYTICS_EVENT
   p95: '属性 P95',
 };
 
-export const ANALYTICS_EVENT_QUERY_METRIC_OPTIONS: Array<{ value: (typeof ANALYTICS_EVENT_QUERY_METRICS)[number]; label: string }> =
-  createLabelOptions(ANALYTICS_EVENT_QUERY_METRICS, ANALYTICS_EVENT_QUERY_METRIC_LABELS);
+export const ANALYTICS_EVENT_QUERY_METRIC_OPTIONS: Array<{
+  value: (typeof ANALYTICS_EVENT_QUERY_METRICS)[number];
+  label: string;
+}> = createLabelOptions(ANALYTICS_EVENT_QUERY_METRICS, ANALYTICS_EVENT_QUERY_METRIC_LABELS);
 
 /**
  * 需要指定数值属性字段的指标。
@@ -469,8 +543,10 @@ export const ANALYTICS_RETENTION_MODE_LABELS: Record<(typeof ANALYTICS_RETENTION
   window_first: '窗口内首现',
 };
 
-export const ANALYTICS_RETENTION_MODE_OPTIONS: Array<{ value: (typeof ANALYTICS_RETENTION_MODES)[number]; label: string }> =
-  createLabelOptions(ANALYTICS_RETENTION_MODES, ANALYTICS_RETENTION_MODE_LABELS);
+export const ANALYTICS_RETENTION_MODE_OPTIONS: Array<{
+  value: (typeof ANALYTICS_RETENTION_MODES)[number];
+  label: string;
+}> = createLabelOptions(ANALYTICS_RETENTION_MODES, ANALYTICS_RETENTION_MODE_LABELS);
 
 // ─── 留存周期粒度（日 / 周 / 月留存）──────────────────────────────────────────
 export const ANALYTICS_RETENTION_PERIOD_TYPES = ['day', 'week', 'month'] as const;
@@ -478,21 +554,25 @@ export const ANALYTICS_RETENTION_PERIOD_TYPES = ['day', 'week', 'month'] as cons
 /** 留存周期粒度：day = 日留存，week = 周留存，month = 月留存 */
 export type AnalyticsRetentionPeriodType = (typeof ANALYTICS_RETENTION_PERIOD_TYPES)[number];
 
-export const ANALYTICS_RETENTION_PERIOD_TYPE_LABELS: Record<(typeof ANALYTICS_RETENTION_PERIOD_TYPES)[number], string> = {
-  day: '日留存',
-  week: '周留存',
-  month: '月留存',
-};
+export const ANALYTICS_RETENTION_PERIOD_TYPE_LABELS: Record<(typeof ANALYTICS_RETENTION_PERIOD_TYPES)[number], string> =
+  {
+    day: '日留存',
+    week: '周留存',
+    month: '月留存',
+  };
 
-export const ANALYTICS_RETENTION_PERIOD_TYPE_OPTIONS: Array<{ value: (typeof ANALYTICS_RETENTION_PERIOD_TYPES)[number]; label: string }> =
-  createLabelOptions(ANALYTICS_RETENTION_PERIOD_TYPES, ANALYTICS_RETENTION_PERIOD_TYPE_LABELS);
+export const ANALYTICS_RETENTION_PERIOD_TYPE_OPTIONS: Array<{
+  value: (typeof ANALYTICS_RETENTION_PERIOD_TYPES)[number];
+  label: string;
+}> = createLabelOptions(ANALYTICS_RETENTION_PERIOD_TYPES, ANALYTICS_RETENTION_PERIOD_TYPE_LABELS);
 
 /** 留存矩阵列标题前缀（day → Day 1、week → Week 1、month → Month 1） */
-export const ANALYTICS_RETENTION_PERIOD_UNIT_LABELS: Record<(typeof ANALYTICS_RETENTION_PERIOD_TYPES)[number], string> = {
-  day: '日',
-  week: '周',
-  month: '月',
-};
+export const ANALYTICS_RETENTION_PERIOD_UNIT_LABELS: Record<(typeof ANALYTICS_RETENTION_PERIOD_TYPES)[number], string> =
+  {
+    day: '日',
+    week: '周',
+    month: '月',
+  };
 
 /**
  * 各粒度的回溯窗口与周期列数上限。
@@ -521,9 +601,19 @@ export const ANALYTICS_RETENTION_MAX_PERIODS = 30;
  * 且每条序列的样本量被摊薄到失去统计意义。
  */
 export const ANALYTICS_BREAKDOWN_DIMENSIONS = [
-  'browser', 'os', 'deviceType', 'region', 'country',
-  'source', 'appId', 'environment',
-  'channel', 'utmSource', 'utmMedium', 'utmCampaign', 'referrerHost',
+  'browser',
+  'os',
+  'deviceType',
+  'region',
+  'country',
+  'source',
+  'appId',
+  'environment',
+  'channel',
+  'utmSource',
+  'utmMedium',
+  'utmCampaign',
+  'referrerHost',
 ] as const;
 
 export type AnalyticsBreakdownDimension = (typeof ANALYTICS_BREAKDOWN_DIMENSIONS)[number];
@@ -544,8 +634,10 @@ export const ANALYTICS_BREAKDOWN_DIMENSION_LABELS: Record<(typeof ANALYTICS_BREA
   referrerHost: '引荐域名',
 };
 
-export const ANALYTICS_BREAKDOWN_DIMENSION_OPTIONS: Array<{ value: (typeof ANALYTICS_BREAKDOWN_DIMENSIONS)[number]; label: string }> =
-  createLabelOptions(ANALYTICS_BREAKDOWN_DIMENSIONS, ANALYTICS_BREAKDOWN_DIMENSION_LABELS);
+export const ANALYTICS_BREAKDOWN_DIMENSION_OPTIONS: Array<{
+  value: (typeof ANALYTICS_BREAKDOWN_DIMENSIONS)[number];
+  label: string;
+}> = createLabelOptions(ANALYTICS_BREAKDOWN_DIMENSIONS, ANALYTICS_BREAKDOWN_DIMENSION_LABELS);
 
 /** 维度拆分保留的序列数上限：超出部分归入「其他」，避免图表被长尾淹没 */
 export const ANALYTICS_BREAKDOWN_MAX_SERIES = 6;
@@ -563,7 +655,13 @@ export const ANALYTICS_SERIES_OVERALL_LABEL = '全部用户';
 
 // ─── 阶段 2：获客渠道与归因 ───────────────────────────────────────────────────
 export const ANALYTICS_ACQUISITION_CHANNELS = [
-  'direct', 'organic_search', 'paid_search', 'social', 'email', 'referral', 'other',
+  'direct',
+  'organic_search',
+  'paid_search',
+  'social',
+  'email',
+  'referral',
+  'other',
 ] as const;
 
 export type AnalyticsAcquisitionChannel = (typeof ANALYTICS_ACQUISITION_CHANNELS)[number];
@@ -578,8 +676,10 @@ export const ANALYTICS_ACQUISITION_CHANNEL_LABELS: Record<(typeof ANALYTICS_ACQU
   other: '其他',
 };
 
-export const ANALYTICS_ACQUISITION_CHANNEL_OPTIONS: Array<{ value: (typeof ANALYTICS_ACQUISITION_CHANNELS)[number]; label: string }> =
-  createLabelOptions(ANALYTICS_ACQUISITION_CHANNELS, ANALYTICS_ACQUISITION_CHANNEL_LABELS);
+export const ANALYTICS_ACQUISITION_CHANNEL_OPTIONS: Array<{
+  value: (typeof ANALYTICS_ACQUISITION_CHANNELS)[number];
+  label: string;
+}> = createLabelOptions(ANALYTICS_ACQUISITION_CHANNELS, ANALYTICS_ACQUISITION_CHANNEL_LABELS);
 
 /**
  * 归因模型：把转化「归功于」用户的哪一次触点。
@@ -595,16 +695,26 @@ export const ANALYTICS_ATTRIBUTION_MODEL_LABELS: Record<(typeof ANALYTICS_ATTRIB
   last_touch: '末次触点',
 };
 
-export const ANALYTICS_ATTRIBUTION_MODEL_OPTIONS: Array<{ value: (typeof ANALYTICS_ATTRIBUTION_MODELS)[number]; label: string }> =
-  createLabelOptions(ANALYTICS_ATTRIBUTION_MODELS, ANALYTICS_ATTRIBUTION_MODEL_LABELS);
+export const ANALYTICS_ATTRIBUTION_MODEL_OPTIONS: Array<{
+  value: (typeof ANALYTICS_ATTRIBUTION_MODELS)[number];
+  label: string;
+}> = createLabelOptions(ANALYTICS_ATTRIBUTION_MODELS, ANALYTICS_ATTRIBUTION_MODEL_LABELS);
 
 /** 获客报表的拆分维度（对比轴维度的来源侧子集） */
-export const ANALYTICS_ACQUISITION_DIMENSIONS = ['channel', 'utmSource', 'utmMedium', 'utmCampaign', 'referrerHost'] as const;
+export const ANALYTICS_ACQUISITION_DIMENSIONS = [
+  'channel',
+  'utmSource',
+  'utmMedium',
+  'utmCampaign',
+  'referrerHost',
+] as const;
 
 export type AnalyticsAcquisitionDimension = (typeof ANALYTICS_ACQUISITION_DIMENSIONS)[number];
 
-export const ANALYTICS_ACQUISITION_DIMENSION_OPTIONS: Array<{ value: (typeof ANALYTICS_ACQUISITION_DIMENSIONS)[number]; label: string }> =
-  ANALYTICS_ACQUISITION_DIMENSIONS.map((value) => ({ value, label: ANALYTICS_BREAKDOWN_DIMENSION_LABELS[value] }));
+export const ANALYTICS_ACQUISITION_DIMENSION_OPTIONS: Array<{
+  value: (typeof ANALYTICS_ACQUISITION_DIMENSIONS)[number];
+  label: string;
+}> = ANALYTICS_ACQUISITION_DIMENSIONS.map((value) => ({ value, label: ANALYTICS_BREAKDOWN_DIMENSION_LABELS[value] }));
 
 // ─── 阶段 2：图表下钻 ─────────────────────────────────────────────────────────
 /** 漏斗下钻口径：转化 = 到达该步；流失 = 到达上一步但没到该步 */
@@ -622,7 +732,10 @@ export const ANALYTICS_DRILL_RETENTION_OUTCOMES = ['retained', 'churned'] as con
 
 export type AnalyticsDrillRetentionOutcome = (typeof ANALYTICS_DRILL_RETENTION_OUTCOMES)[number];
 
-export const ANALYTICS_DRILL_RETENTION_OUTCOME_LABELS: Record<(typeof ANALYTICS_DRILL_RETENTION_OUTCOMES)[number], string> = {
+export const ANALYTICS_DRILL_RETENTION_OUTCOME_LABELS: Record<
+  (typeof ANALYTICS_DRILL_RETENTION_OUTCOMES)[number],
+  string
+> = {
   retained: '已回访',
   churned: '未回访',
 };
@@ -634,28 +747,51 @@ export const ANALYTICS_DRILL_PAGE_SIZE_MAX = 100;
 // 命名约定：与来源事件总线类型同名（支付）或加 `workflow.` 前缀（工作流），会员业务事件用 `member.<域>.<动作>`。
 // 业务域只应引用这些常量拼装 eventName，禁止裸字符串拼写，避免事件字典与实际上报口径漂移。
 export const ANALYTICS_SERVER_PAYMENT_EVENT_NAMES = [
-  'payment.succeeded', 'payment.closed', 'payment.failed', 'refund.succeeded', 'refund.failed',
+  'payment.succeeded',
+  'payment.closed',
+  'payment.failed',
+  'refund.succeeded',
+  'refund.failed',
 ] as const;
 
 export const ANALYTICS_SERVER_WORKFLOW_EVENT_NAMES = [
-  'workflow.instance.created', 'workflow.instance.approved', 'workflow.instance.rejected', 'workflow.instance.withdrawn',
-  'workflow.node.entered', 'workflow.node.left',
-  'workflow.task.created', 'workflow.task.assigned', 'workflow.task.approved', 'workflow.task.rejected',
-  'workflow.task.skipped', 'workflow.task.transferred', 'workflow.task.addSigned', 'workflow.task.reduceSigned', 'workflow.task.urged',
+  'workflow.instance.created',
+  'workflow.instance.approved',
+  'workflow.instance.rejected',
+  'workflow.instance.withdrawn',
+  'workflow.node.entered',
+  'workflow.node.left',
+  'workflow.task.created',
+  'workflow.task.assigned',
+  'workflow.task.approved',
+  'workflow.task.rejected',
+  'workflow.task.skipped',
+  'workflow.task.transferred',
+  'workflow.task.addSigned',
+  'workflow.task.reduceSigned',
+  'workflow.task.urged',
 ] as const;
 
 export const ANALYTICS_SERVER_MEMBER_EVENT_NAMES = [
-  'member.registered', 'member.profile.updated',
-  'member.points.earned', 'member.points.redeemed', 'member.points.adjusted', 'member.points.expired', 'member.points.refunded',
-  'member.coupon.received', 'member.coupon.redeemed',
+  'member.registered',
+  'member.profile.updated',
+  'member.points.earned',
+  'member.points.redeemed',
+  'member.points.adjusted',
+  'member.points.expired',
+  'member.points.refunded',
+  'member.coupon.received',
+  'member.coupon.redeemed',
   'member.checkin.completed',
 ] as const;
 
-export const ANALYTICS_SERVER_SHORTLINK_EVENT_NAMES = [
-  'shortlink.link.clicked',
-] as const;
+export const ANALYTICS_SERVER_SHORTLINK_EVENT_NAMES = ['shortlink.link.clicked'] as const;
 
-export const ANALYTICS_CLIENT_SYSTEM_EVENT_NAMES = [ANALYTICS_EXPERIMENT_EXPOSURE_EVENT, 'page_not_found', 'page_forbidden'] as const;
+export const ANALYTICS_CLIENT_SYSTEM_EVENT_NAMES = [
+  ANALYTICS_EXPERIMENT_EXPOSURE_EVENT,
+  'page_not_found',
+  'page_forbidden',
+] as const;
 
 export const ANALYTICS_SEMANTIC_EVENT_NAMES = [
   ...CMS_ATTRIBUTION_EVENTS,
@@ -692,7 +828,10 @@ export const ANALYTICS_EVENT_NAMES = {
 } as const satisfies Record<string, AnalyticsSemanticEventName>;
 
 /** member.points.* 系列事件按 `member-points.service.ts` 的 PointTxType 一一映射，避免拼写漂移 */
-export const ANALYTICS_MEMBER_POINTS_EVENT_BY_TX_TYPE: Record<'earn' | 'redeem' | 'expire' | 'adjust' | 'refund', AnalyticsSemanticEventName> = {
+export const ANALYTICS_MEMBER_POINTS_EVENT_BY_TX_TYPE: Record<
+  'earn' | 'redeem' | 'expire' | 'adjust' | 'refund',
+  AnalyticsSemanticEventName
+> = {
   earn: ANALYTICS_EVENT_NAMES.memberPointsEarned,
   redeem: ANALYTICS_EVENT_NAMES.memberPointsRedeemed,
   expire: ANALYTICS_EVENT_NAMES.memberPointsExpired,
@@ -741,7 +880,13 @@ export const ANALYTICS_SEMANTIC_EVENT_LABELS: Record<AnalyticsSemanticEventName,
 // ─── 错误监控（Issue 模型：前端 + 服务端共用一套分组 / 事件 / 告警）────────────
 /** 浏览器侧错误类型（SDK 上报接受的取值） */
 export const FRONTEND_ERROR_TYPES = [
-  'js_error', 'promise_rejection', 'resource_error', 'console_error', 'http_error', 'white_screen', 'crash',
+  'js_error',
+  'promise_rejection',
+  'resource_error',
+  'console_error',
+  'http_error',
+  'white_screen',
+  'crash',
 ] as const;
 
 export type FrontendErrorType = (typeof FRONTEND_ERROR_TYPES)[number];
@@ -756,8 +901,10 @@ export const FRONTEND_ERROR_TYPE_LABELS: Record<FrontendErrorType, string> = {
   crash: '崩溃',
 };
 
-export const FRONTEND_ERROR_TYPE_OPTIONS: Array<{ value: FrontendErrorType; label: string }> =
-  createLabelOptions(FRONTEND_ERROR_TYPES, FRONTEND_ERROR_TYPE_LABELS);
+export const FRONTEND_ERROR_TYPE_OPTIONS: Array<{ value: FrontendErrorType; label: string }> = createLabelOptions(
+  FRONTEND_ERROR_TYPES,
+  FRONTEND_ERROR_TYPE_LABELS,
+);
 
 /**
  * 服务端异常类型（进程内 `captureException()` 采集，不接受客户端上报）：
@@ -769,7 +916,12 @@ export const FRONTEND_ERROR_TYPE_OPTIONS: Array<{ value: FrontendErrorType; labe
  * - logged_error：`logger.error / fatal` 携带 Error 对象的写入点（兜底网，覆盖已捕获但只打日志的失败）
  */
 export const SERVER_ERROR_TYPES = [
-  'server_exception', 'job_failure', 'cron_failure', 'event_failure', 'process_crash', 'logged_error',
+  'server_exception',
+  'job_failure',
+  'cron_failure',
+  'event_failure',
+  'process_crash',
+  'logged_error',
 ] as const;
 
 export type ServerErrorType = (typeof SERVER_ERROR_TYPES)[number];
@@ -783,17 +935,25 @@ export const SERVER_ERROR_TYPE_LABELS: Record<ServerErrorType, string> = {
   logged_error: '日志错误',
 };
 
-export const SERVER_ERROR_TYPE_OPTIONS: Array<{ value: ServerErrorType; label: string }> =
-  createLabelOptions(SERVER_ERROR_TYPES, SERVER_ERROR_TYPE_LABELS);
+export const SERVER_ERROR_TYPE_OPTIONS: Array<{ value: ServerErrorType; label: string }> = createLabelOptions(
+  SERVER_ERROR_TYPES,
+  SERVER_ERROR_TYPE_LABELS,
+);
 
 /** 全部错误类型（DB 枚举 `error_type` 与契约实体取值） */
 export const ERROR_TYPES = [...FRONTEND_ERROR_TYPES, ...SERVER_ERROR_TYPES] as const;
 
 export type ErrorType = (typeof ERROR_TYPES)[number];
 
-export const ERROR_TYPE_LABELS: Record<ErrorType, string> = { ...FRONTEND_ERROR_TYPE_LABELS, ...SERVER_ERROR_TYPE_LABELS };
+export const ERROR_TYPE_LABELS: Record<ErrorType, string> = {
+  ...FRONTEND_ERROR_TYPE_LABELS,
+  ...SERVER_ERROR_TYPE_LABELS,
+};
 
-export const ERROR_TYPE_OPTIONS: Array<{ value: ErrorType; label: string }> = createLabelOptions(ERROR_TYPES, ERROR_TYPE_LABELS);
+export const ERROR_TYPE_OPTIONS: Array<{ value: ErrorType; label: string }> = createLabelOptions(
+  ERROR_TYPES,
+  ERROR_TYPE_LABELS,
+);
 
 export function isServerErrorType(type: string): type is ServerErrorType {
   return (SERVER_ERROR_TYPES as readonly string[]).includes(type);
@@ -810,8 +970,10 @@ export const ERROR_LEVEL_LABELS: Record<ErrorLevel, string> = {
   info: '信息',
 };
 
-export const ERROR_LEVEL_OPTIONS: Array<{ value: ErrorLevel; label: string }> =
-  createLabelOptions(ERROR_LEVELS, ERROR_LEVEL_LABELS);
+export const ERROR_LEVEL_OPTIONS: Array<{ value: ErrorLevel; label: string }> = createLabelOptions(
+  ERROR_LEVELS,
+  ERROR_LEVEL_LABELS,
+);
 
 export const ERROR_STATUSES = ['unresolved', 'resolved', 'ignored', 'muted'] as const;
 
@@ -824,8 +986,10 @@ export const ERROR_STATUS_LABELS: Record<ErrorStatus, string> = {
   muted: '已静音',
 };
 
-export const ERROR_STATUS_OPTIONS: Array<{ value: ErrorStatus; label: string }> =
-  createLabelOptions(ERROR_STATUSES, ERROR_STATUS_LABELS);
+export const ERROR_STATUS_OPTIONS: Array<{ value: ErrorStatus; label: string }> = createLabelOptions(
+  ERROR_STATUSES,
+  ERROR_STATUS_LABELS,
+);
 
 export const ERROR_ALERT_CONDITIONS = ['new_error', 'threshold', 'spike'] as const;
 
@@ -837,8 +1001,10 @@ export const ERROR_ALERT_CONDITION_LABELS: Record<ErrorAlertCondition, string> =
   spike: '激增',
 };
 
-export const ERROR_ALERT_CONDITION_OPTIONS: Array<{ value: ErrorAlertCondition; label: string }> =
-  createLabelOptions(ERROR_ALERT_CONDITIONS, ERROR_ALERT_CONDITION_LABELS);
+export const ERROR_ALERT_CONDITION_OPTIONS: Array<{ value: ErrorAlertCondition; label: string }> = createLabelOptions(
+  ERROR_ALERT_CONDITIONS,
+  ERROR_ALERT_CONDITION_LABELS,
+);
 
 /** 告警规则可选通知渠道 */
 export const ERROR_ALERT_CHANNELS = ['email', 'webhook', 'inapp'] as const;
@@ -851,8 +1017,10 @@ export const ERROR_ALERT_CHANNEL_LABELS: Record<ErrorAlertChannel, string> = {
   inapp: '站内',
 };
 
-export const ERROR_ALERT_CHANNEL_OPTIONS: Array<{ value: ErrorAlertChannel; label: string }> =
-  createLabelOptions(ERROR_ALERT_CHANNELS, ERROR_ALERT_CHANNEL_LABELS);
+export const ERROR_ALERT_CHANNEL_OPTIONS: Array<{ value: ErrorAlertChannel; label: string }> = createLabelOptions(
+  ERROR_ALERT_CHANNELS,
+  ERROR_ALERT_CHANNEL_LABELS,
+);
 
 /** 错误现场面包屑类型 */
 export const ERROR_BREADCRUMB_TYPES = ['navigation', 'click', 'http', 'console', 'custom'] as const;
@@ -876,8 +1044,10 @@ export const REPLAY_STATUS_LABELS: Record<ReplayStatus, string> = {
   expired: '已超时',
 };
 
-export const REPLAY_STATUS_OPTIONS: Array<{ value: ReplayStatus; label: string }> =
-  createLabelOptions(REPLAY_STATUSES, REPLAY_STATUS_LABELS);
+export const REPLAY_STATUS_OPTIONS: Array<{ value: ReplayStatus; label: string }> = createLabelOptions(
+  REPLAY_STATUSES,
+  REPLAY_STATUS_LABELS,
+);
 
 /** 回放触发器类型（可扩展：二期 rage_click/white_screen，三期反馈联动等） */
 export const REPLAY_TRIGGER_TYPES = ['error', 'sampled', 'manual', 'rage_click', 'white_screen'] as const;
@@ -892,5 +1062,7 @@ export const REPLAY_TRIGGER_TYPE_LABELS: Record<ReplayTriggerType, string> = {
   white_screen: '白屏',
 };
 
-export const REPLAY_TRIGGER_TYPE_OPTIONS: Array<{ value: ReplayTriggerType; label: string }> =
-  createLabelOptions(REPLAY_TRIGGER_TYPES, REPLAY_TRIGGER_TYPE_LABELS);
+export const REPLAY_TRIGGER_TYPE_OPTIONS: Array<{ value: ReplayTriggerType; label: string }> = createLabelOptions(
+  REPLAY_TRIGGER_TYPES,
+  REPLAY_TRIGGER_TYPE_LABELS,
+);

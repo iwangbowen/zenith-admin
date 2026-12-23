@@ -128,12 +128,14 @@ export function snapshotHasPreviewColumns(
   rows: ReadonlyArray<Record<string, unknown>>,
   columns: ReadonlyArray<DataGridColumn>,
 ): boolean {
-  return snapshot.matrix.some((line) => line.some((pos) => {
-    const column = columns[pos.col];
-    const row = rows[pos.row];
-    if (!column || !row) return false;
-    return previewColumnsOf(row as Record<string, unknown>).includes(column.name);
-  }));
+  return snapshot.matrix.some((line) =>
+    line.some((pos) => {
+      const column = columns[pos.col];
+      const row = rows[pos.row];
+      if (!column || !row) return false;
+      return previewColumnsOf(row as Record<string, unknown>).includes(column.name);
+    }),
+  );
 }
 
 /** 选区中是否存在被截断的长字段预览（客户端导出无法还原完整值） */
@@ -159,7 +161,9 @@ function MenuOption(props: Readonly<{ title: string; description: string }>) {
   return (
     <div style={{ whiteSpace: 'normal', maxWidth: 380, lineHeight: 1.4 }}>
       <div>{title}</div>
-      <Text size="small" type="tertiary">{description}</Text>
+      <Text size="small" type="tertiary">
+        {description}
+      </Text>
     </div>
   );
 }
@@ -167,7 +171,16 @@ function MenuOption(props: Readonly<{ title: string; description: string }>) {
 /** 表数据导出面板：明确区分服务端全部筛选结果 / 整表 / 已加载行 / 选区与两种 CSV 模式，且不导出未提交草稿 */
 export function TableExportMenu(props: Readonly<TableExportMenuProps>) {
   const {
-    schema, table, criteria, rows, visibleColumns, getSelection, getSelectionRows, hasMore, hasDrafts, canExport,
+    schema,
+    table,
+    criteria,
+    rows,
+    visibleColumns,
+    getSelection,
+    getSelectionRows,
+    hasMore,
+    hasDrafts,
+    canExport,
   } = props;
   const [busy, setBusy] = useState<ServerExportKind | null>(null);
   const [csvMode, setCsvMode] = useState<DbAdminCsvMode>('excel');
@@ -182,15 +195,10 @@ export function TableExportMenu(props: Readonly<TableExportMenuProps>) {
   const downloadServerCsv = (blob: Blob, kind: 'filtered' | 'table', mode: DbAdminCsvMode) => {
     downloadBlob(blob, `${baseName}_${kind}_${mode}_${Date.now()}.csv`);
     const label = DB_ADMIN_CSV_MODE_LABELS[mode];
-    Toast.success(kind === 'filtered'
-      ? `已导出当前筛选条件下的全部结果（${label}）`
-      : `已导出整表（${label}）`);
+    Toast.success(kind === 'filtered' ? `已导出当前筛选条件下的全部结果（${label}）` : `已导出整表（${label}）`);
   };
 
-  const exportBrowseCsv = async (
-    kind: 'filtered' | 'table',
-    body: Record<string, unknown>,
-  ) => {
+  const exportBrowseCsv = async (kind: 'filtered' | 'table', body: Record<string, unknown>) => {
     if (!canExport || busy) return;
     setOpen(false);
     setBusy(kind);
@@ -198,7 +206,9 @@ export function TableExportMenu(props: Readonly<TableExportMenuProps>) {
     try {
       const url = urlOf(dbAdminContract.exportBrowseCsv, { params: { schema, name: table } });
       const blob = await request.getBlob(url, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
       });
       if (!blob) return;
       downloadServerCsv(blob, kind, mode);
@@ -220,7 +230,9 @@ export function TableExportMenu(props: Readonly<TableExportMenuProps>) {
     try {
       const result = await api(exportJobContract.create, {
         body: {
-          entity: 'ops.db-admin-table', format: 'xlsx', executionMode: 'async',
+          entity: 'ops.db-admin-table',
+          format: 'xlsx',
+          executionMode: 'async',
           query: { schema, name: table, criteria: scope === 'table' ? {} : criteria },
         },
       });
@@ -273,7 +285,9 @@ export function TableExportMenu(props: Readonly<TableExportMenuProps>) {
   if (!canExport) {
     return (
       <Tooltip content="无导出权限">
-        <Button size="small" icon={<Download size={14} />} disabled>导出</Button>
+        <Button size="small" icon={<Download size={14} />} disabled>
+          导出
+        </Button>
       </Tooltip>
     );
   }
@@ -285,13 +299,15 @@ export function TableExportMenu(props: Readonly<TableExportMenuProps>) {
       position="bottomRight"
       visible={open}
       onVisibleChange={setOpen}
-      render={(
+      render={
         <Dropdown.Menu>
           <div
             style={{ padding: '6px 12px 8px', maxWidth: 380, whiteSpace: 'normal' }}
             onClick={(event) => event.stopPropagation()}
           >
-            <Text strong size="small">CSV 导出模式</Text>
+            <Text strong size="small">
+              CSV 导出模式
+            </Text>
             <RadioGroup
               type="button"
               buttonSize="small"
@@ -301,17 +317,23 @@ export function TableExportMenu(props: Readonly<TableExportMenuProps>) {
               style={{ marginTop: 6 }}
             >
               {DB_ADMIN_CSV_MODES.map((mode) => (
-                <Radio key={mode} value={mode}>{DB_ADMIN_CSV_MODE_LABELS[mode]}</Radio>
+                <Radio key={mode} value={mode}>
+                  {DB_ADMIN_CSV_MODE_LABELS[mode]}
+                </Radio>
               ))}
             </RadioGroup>
             <div style={{ marginTop: 6 }}>
-              <Text size="small" type="tertiary">{modeDescription}</Text>
+              <Text size="small" type="tertiary">
+                {modeDescription}
+              </Text>
             </div>
           </div>
           <Dropdown.Divider />
           <Dropdown.Item
             disabled={selectionBusy}
-            onClick={() => { void exportFiltered(); }}
+            onClick={() => {
+              void exportFiltered();
+            }}
           >
             <MenuOption
               title={`导出全部筛选结果（${modeLabel}）`}
@@ -320,7 +342,9 @@ export function TableExportMenu(props: Readonly<TableExportMenuProps>) {
           </Dropdown.Item>
           <Dropdown.Item
             disabled={selectionBusy}
-            onClick={() => { void exportWholeTable(); }}
+            onClick={() => {
+              void exportWholeTable();
+            }}
           >
             <MenuOption
               title={`导出整表（${modeLabel}）`}
@@ -332,7 +356,9 @@ export function TableExportMenu(props: Readonly<TableExportMenuProps>) {
             <>
               <Dropdown.Item
                 disabled={selectionBusy}
-                onClick={() => { void exportInBackground('filtered').catch(() => undefined); }}
+                onClick={() => {
+                  void exportInBackground('filtered').catch(() => undefined);
+                }}
               >
                 <MenuOption
                   title="后台导出全部筛选结果（Excel）"
@@ -341,7 +367,9 @@ export function TableExportMenu(props: Readonly<TableExportMenuProps>) {
               </Dropdown.Item>
               <Dropdown.Item
                 disabled={selectionBusy}
-                onClick={() => { void exportInBackground('table').catch(() => undefined); }}
+                onClick={() => {
+                  void exportInBackground('table').catch(() => undefined);
+                }}
               >
                 <MenuOption
                   title="后台导出整表（Excel）"
@@ -350,19 +378,13 @@ export function TableExportMenu(props: Readonly<TableExportMenuProps>) {
               </Dropdown.Item>
             </>
           )}
-          <Dropdown.Item
-            disabled={selectionBusy || !hasLoadedRows}
-            onClick={exportLoadedRows}
-          >
+          <Dropdown.Item disabled={selectionBusy || !hasLoadedRows} onClick={exportLoadedRows}>
             <MenuOption
               title={`导出已加载行（${modeLabel} · ${rows.length} 行）`}
               description={`浏览器端导出 · 仅当前已加载 ${rows.length} 行可见列${hasMore ? ' · 还有更多行未加载' : ''} · ${modeDescription} · 含长字段预览时请用服务端导出${draftNote}`}
             />
           </Dropdown.Item>
-          <Dropdown.Item
-            disabled={selectionBusy || !hasLoadedRows}
-            onClick={exportSelection}
-          >
+          <Dropdown.Item disabled={selectionBusy || !hasLoadedRows} onClick={exportSelection}>
             <MenuOption
               title={`导出选区（${modeLabel}）`}
               description={`浏览器端导出 · 仅当前选中的单元格 / 行（按可见列） · ${modeDescription}${draftNote}`}
@@ -372,14 +394,18 @@ export function TableExportMenu(props: Readonly<TableExportMenuProps>) {
             <>
               <Dropdown.Divider />
               <div style={{ padding: '4px 12px 8px', maxWidth: 380, whiteSpace: 'normal' }}>
-                <Text size="small" type="warning">存在未提交的暂存草稿：以上导出均不包含草稿修改，请先保存后再导出。</Text>
+                <Text size="small" type="warning">
+                  存在未提交的暂存草稿：以上导出均不包含草稿修改，请先保存后再导出。
+                </Text>
               </div>
             </>
           )}
         </Dropdown.Menu>
-      )}
+      }
     >
-      <Button size="small" icon={<Download size={14} />} loading={busy !== null}>导出</Button>
+      <Button size="small" icon={<Download size={14} />} loading={busy !== null}>
+        导出
+      </Button>
     </Dropdown>
   );
 }

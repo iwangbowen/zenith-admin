@@ -35,7 +35,9 @@ export interface SignatureParts {
 }
 
 export function buildStringToSign(parts: SignatureParts): string {
-  const bodyHash = createHash('sha256').update(parts.body ?? '').digest('hex');
+  const bodyHash = createHash('sha256')
+    .update(parts.body ?? '')
+    .digest('hex');
   return [
     parts.method.toUpperCase(),
     parts.path,

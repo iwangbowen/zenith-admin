@@ -44,13 +44,15 @@ describe('toQueryString', () => {
 
   describe('compactQuery', () => {
     it('drops empty values while preserving zero and false', () => {
-      expect(compactQuery({
-        keyword: '',
-        status: undefined,
-        page: 0,
-        enabled: false,
-        channel: 'wechat',
-      })).toEqual({
+      expect(
+        compactQuery({
+          keyword: '',
+          status: undefined,
+          page: 0,
+          enabled: false,
+          channel: 'wechat',
+        }),
+      ).toEqual({
         page: 0,
         enabled: false,
         channel: 'wechat',
@@ -60,12 +62,19 @@ describe('toQueryString', () => {
 
   describe('compactParams', () => {
     it('与 compactQuery 同语义：丢弃 undefined / null / 空串，保留 0 / false', () => {
-      expect(compactParams({ keyword: '', status: undefined, tenantId: null, minDurationMs: 0, enabled: false, type: 'a' }))
-        .toEqual({ minDurationMs: 0, enabled: false, type: 'a' });
+      expect(
+        compactParams({ keyword: '', status: undefined, tenantId: null, minDurationMs: 0, enabled: false, type: 'a' }),
+      ).toEqual({ minDurationMs: 0, enabled: false, type: 'a' });
     });
 
     it('保留键类型：结果可展开进带可选字段的契约查询参数', () => {
-      interface ListQuery { page: number; pageSize: number; keyword?: string; status?: 'enabled' | 'disabled'; limit?: number }
+      interface ListQuery {
+        page: number;
+        pageSize: number;
+        keyword?: string;
+        status?: 'enabled' | 'disabled';
+        limit?: number;
+      }
       const status = 'enabled' as 'enabled' | 'disabled' | undefined;
       const filter = compactParams({ keyword: '' as string | undefined, status, limit: 0 as number | null });
       // 类型断言：filter 的键为可选且已剔除 null / ''，可与分页字段一起满足 ListQuery
@@ -83,7 +92,9 @@ describe('toQueryString', () => {
   });
 
   it('对特殊字符进行 URL 编码', () => {
-    expect(toQueryString({ keyword: '张三&李四' })).toBe(`?keyword=${encodeURIComponent('张三&李四').replaceAll('%20', '+')}`);
+    expect(toQueryString({ keyword: '张三&李四' })).toBe(
+      `?keyword=${encodeURIComponent('张三&李四').replaceAll('%20', '+')}`,
+    );
   });
 
   it('boolean 与 number 转为字符串', () => {

@@ -16,10 +16,18 @@ import { pickEntity } from '../../lib/entity-map';
 import { MAX_ROWS, QUERY_TIMEOUT, type QueryResult } from './schema-browse';
 
 // ─── 7. SQL 执行历史 ────────────────────────────────────────────────────────────
-export async function listQueryHistory(page: number, pageSize: number): Promise<{
+export async function listQueryHistory(
+  page: number,
+  pageSize: number,
+): Promise<{
   list: Array<{
-    id: number; sqlText: string; durationMs: number; rowCount: number;
-    success: boolean; errorMessage: string | null; executedAt: string;
+    id: number;
+    sqlText: string;
+    durationMs: number;
+    rowCount: number;
+    success: boolean;
+    errorMessage: string | null;
+    executedAt: string;
   }>;
   total: number;
   page: number;
@@ -31,11 +39,14 @@ export async function listQueryHistory(page: number, pageSize: number): Promise<
     page,
     pageSize,
     count: () => db.$count(dbAdminQueryHistory, eq(dbAdminQueryHistory.userId, userId)),
-    rows: () => db.select().from(dbAdminQueryHistory)
-      .where(eq(dbAdminQueryHistory.userId, userId))
-      .orderBy(desc(dbAdminQueryHistory.id))
-      .limit(pageSize)
-      .offset(offset),
+    rows: () =>
+      db
+        .select()
+        .from(dbAdminQueryHistory)
+        .where(eq(dbAdminQueryHistory.userId, userId))
+        .orderBy(desc(dbAdminQueryHistory.id))
+        .limit(pageSize)
+        .offset(offset),
     map: (r) => ({
       id: r.id,
       sqlText: r.sqlText,
@@ -50,7 +61,9 @@ export async function listQueryHistory(page: number, pageSize: number): Promise<
 
 export async function getQueryHistoryBeforeAudit(id: number) {
   const userId = currentUserId();
-  const [row] = await db.select().from(dbAdminQueryHistory)
+  const [row] = await db
+    .select()
+    .from(dbAdminQueryHistory)
     .where(and(eq(dbAdminQueryHistory.id, id), eq(dbAdminQueryHistory.userId, userId)))
     .limit(1);
   if (!row) return null;
@@ -69,7 +82,9 @@ export async function getQueryHistoryClearBeforeAudit() {
   const userId = currentUserId();
   const [total, rows] = await Promise.all([
     db.$count(dbAdminQueryHistory, eq(dbAdminQueryHistory.userId, userId)),
-    db.select().from(dbAdminQueryHistory)
+    db
+      .select()
+      .from(dbAdminQueryHistory)
       .where(eq(dbAdminQueryHistory.userId, userId))
       .orderBy(desc(dbAdminQueryHistory.id))
       .limit(20),
@@ -95,7 +110,8 @@ export async function clearQueryHistory(): Promise<void> {
 
 export async function deleteQueryHistory(id: number): Promise<void> {
   const userId = currentUserId();
-  await db.delete(dbAdminQueryHistory)
+  await db
+    .delete(dbAdminQueryHistory)
     .where(and(eq(dbAdminQueryHistory.id, id), eq(dbAdminQueryHistory.userId, userId)));
 }
 
@@ -111,19 +127,63 @@ export async function runReadOnly<T>(callback: (tx: DbTransaction) => Promise<T>
 
 /** 常见 PostgreSQL 类型 OID → 可读类型名，未收录的返回空字符串。 */
 export const PG_TYPE_NAMES: Record<number, string> = {
-  16: 'bool', 17: 'bytea', 18: 'char', 19: 'name', 20: 'int8', 21: 'int2',
-  23: 'int4', 25: 'text', 26: 'oid', 114: 'json', 142: 'xml', 600: 'point',
-  700: 'float4', 701: 'float8', 829: 'macaddr', 869: 'inet', 650: 'cidr',
-  1000: 'bool[]', 1001: 'bytea[]', 1005: 'int2[]', 1007: 'int4[]',
-  1009: 'text[]', 1014: 'bpchar[]', 1015: 'varchar[]', 1016: 'int8[]',
-  1021: 'float4[]', 1022: 'float8[]', 1028: 'oid[]', 1041: 'inet[]',
-  1042: 'bpchar', 1043: 'varchar', 1082: 'date', 1083: 'time',
-  1114: 'timestamp', 1115: 'timestamp[]', 1182: 'date[]', 1183: 'time[]',
-  1184: 'timestamptz', 1185: 'timestamptz[]', 1186: 'interval', 1187: 'interval[]',
-  1231: 'numeric[]', 1700: 'numeric', 2249: 'record', 2278: 'void',
-  2950: 'uuid', 2951: 'uuid[]', 3614: 'tsvector', 3615: 'tsquery',
-  3802: 'jsonb', 3807: 'jsonb[]', 3904: 'int4range', 3906: 'numrange',
-  3908: 'tsrange', 3910: 'tstzrange', 3912: 'daterange', 3926: 'int8range',
+  16: 'bool',
+  17: 'bytea',
+  18: 'char',
+  19: 'name',
+  20: 'int8',
+  21: 'int2',
+  23: 'int4',
+  25: 'text',
+  26: 'oid',
+  114: 'json',
+  142: 'xml',
+  600: 'point',
+  700: 'float4',
+  701: 'float8',
+  829: 'macaddr',
+  869: 'inet',
+  650: 'cidr',
+  1000: 'bool[]',
+  1001: 'bytea[]',
+  1005: 'int2[]',
+  1007: 'int4[]',
+  1009: 'text[]',
+  1014: 'bpchar[]',
+  1015: 'varchar[]',
+  1016: 'int8[]',
+  1021: 'float4[]',
+  1022: 'float8[]',
+  1028: 'oid[]',
+  1041: 'inet[]',
+  1042: 'bpchar',
+  1043: 'varchar',
+  1082: 'date',
+  1083: 'time',
+  1114: 'timestamp',
+  1115: 'timestamp[]',
+  1182: 'date[]',
+  1183: 'time[]',
+  1184: 'timestamptz',
+  1185: 'timestamptz[]',
+  1186: 'interval',
+  1187: 'interval[]',
+  1231: 'numeric[]',
+  1700: 'numeric',
+  2249: 'record',
+  2278: 'void',
+  2950: 'uuid',
+  2951: 'uuid[]',
+  3614: 'tsvector',
+  3615: 'tsquery',
+  3802: 'jsonb',
+  3807: 'jsonb[]',
+  3904: 'int4range',
+  3906: 'numrange',
+  3908: 'tsrange',
+  3910: 'tstzrange',
+  3912: 'daterange',
+  3926: 'int8range',
 };
 
 /** postgres-js 内部解析器名（非真实 PG 类型，需要忽略）。 */
@@ -158,7 +218,17 @@ export function buildQueryResult(rawRows: unknown): QueryResult {
   } else {
     columns = [];
   }
-  return { columns, rows, rowCount: arr.length, durationMs: 0, truncated, paginated: false, total: null, page: null, pageSize: null };
+  return {
+    columns,
+    rows,
+    rowCount: arr.length,
+    durationMs: 0,
+    truncated,
+    paginated: false,
+    total: null,
+    page: null,
+    pageSize: null,
+  };
 }
 
 /** 行序列化：将 Date/Buffer/复杂对象转为可 JSON 化的形式。 */
@@ -181,8 +251,11 @@ export function serializeCell(value: unknown): unknown {
 export const csvEscape = csvCell;
 
 export async function recordHistory(params: {
-  sqlText: string; durationMs: number; rowCount: number;
-  success: boolean; errorMessage: string | null;
+  sqlText: string;
+  durationMs: number;
+  rowCount: number;
+  success: boolean;
+  errorMessage: string | null;
 }): Promise<void> {
   try {
     const userId = currentUserId();
@@ -200,7 +273,6 @@ export async function recordHistory(params: {
 }
 
 // ─── SQL 收藏夹 ────────────────────────────────────────────────────────────────────
-
 
 export function mapDbQueryFavorite(row: DbQueryFavoriteRow) {
   return pickEntity(dbQueryFavoriteSchema, row, {
@@ -231,12 +303,7 @@ export async function getQueryFavoriteBeforeAudit(id: number) {
   return mapDbQueryFavorite(row);
 }
 
-export async function createQueryFavorite(input: {
-  name: string;
-  sql: string;
-  description?: string;
-  tags?: string[];
-}) {
+export async function createQueryFavorite(input: { name: string; sql: string; description?: string; tags?: string[] }) {
   const userId = currentUserId();
   const [row] = await db
     .insert(dbQueryFavorites)
@@ -280,7 +347,5 @@ export async function updateQueryFavorite(
 
 export async function deleteQueryFavorite(id: number): Promise<void> {
   const userId = currentUserId();
-  await db
-    .delete(dbQueryFavorites)
-    .where(and(eq(dbQueryFavorites.id, id), eq(dbQueryFavorites.userId, userId)));
+  await db.delete(dbQueryFavorites).where(and(eq(dbQueryFavorites.id, id), eq(dbQueryFavorites.userId, userId)));
 }

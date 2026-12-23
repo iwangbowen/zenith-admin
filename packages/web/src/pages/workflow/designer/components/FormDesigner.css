@@ -719,28 +719,29 @@
   min-width: 0;
 }
 
-.fd-form-canvas__item-body:is([data-label-position="left"], [data-label-position="inset"]) {
+.fd-form-canvas__item-body:is([data-label-position='left'], [data-label-position='inset']) {
   display: grid;
   align-items: start;
   column-gap: 8px;
 }
 
-.fd-form-canvas__item-body:is([data-label-position="left"], [data-label-position="inset"]) > .fd-form-canvas__item-label {
+.fd-form-canvas__item-body:is([data-label-position='left'], [data-label-position='inset'])
+  > .fd-form-canvas__item-label {
   padding-block: 7px;
   overflow-wrap: anywhere;
 }
 
-.fd-form-canvas__item-body[data-label-position="inset"] {
+.fd-form-canvas__item-body[data-label-position='inset'] {
   padding-inline-start: 8px;
   border-radius: var(--semi-border-radius-small);
   background: var(--semi-color-fill-0);
 }
 
-.fd-form-canvas__item-body[data-label-position="inset"] > .fd-form-canvas__control {
+.fd-form-canvas__item-body[data-label-position='inset'] > .fd-form-canvas__control {
   margin-top: 0;
 }
 
-.fd-form-canvas__item-body[data-label-align="right"] > .fd-form-canvas__item-label {
+.fd-form-canvas__item-body[data-label-align='right'] > .fd-form-canvas__item-label {
   text-align: right;
 }
 
@@ -867,7 +868,8 @@
   margin-bottom: 0;
 }
 
-.fill-template-designer .fd-form-config__field:not(.fd-form-config__field--inline):has(> .semi-typography:first-child + *) {
+.fill-template-designer
+  .fd-form-config__field:not(.fd-form-config__field--inline):has(> .semi-typography:first-child + *) {
   display: grid;
   grid-template-columns: minmax(0, 34%) minmax(0, 1fr);
   align-items: start;
@@ -879,7 +881,9 @@
   overflow-wrap: anywhere;
 }
 
-.fill-template-designer .fd-form-config__field:not(.fd-form-config__field--inline):has(> .semi-typography:first-child) > :nth-child(n + 2) {
+.fill-template-designer
+  .fd-form-config__field:not(.fd-form-config__field--inline):has(> .semi-typography:first-child)
+  > :nth-child(n + 2) {
   grid-column: 2;
   min-width: 0;
 }
@@ -1224,12 +1228,12 @@
 }
 
 /* Layout item styling in canvas - wider for layout containers */
-.fd-form-canvas__item[data-type="row"],
-.fd-form-canvas__item[data-type="group"] {
+.fd-form-canvas__item[data-type='row'],
+.fd-form-canvas__item[data-type='group'] {
   background: var(--surface-card);
 }
 
-.fd-form-canvas__item[data-type="divider"] .fd-form-canvas__item-body {
+.fd-form-canvas__item[data-type='divider'] .fd-form-canvas__item-body {
   padding: 0 4px;
 }
 

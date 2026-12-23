@@ -46,8 +46,12 @@ export function isPlainObject(value: unknown): value is Record<string, unknown> 
  */
 export function getByPath(source: unknown, path: string | null | undefined): unknown {
   if (!path) return source;
-  return path.replaceAll(/\[(\d+)\]/g, '.$1').split('.').reduce<unknown>(
-    (current, key) => (current && typeof current === 'object' ? (current as Record<string, unknown>)[key.trim()] : undefined),
-    source,
-  );
+  return path
+    .replaceAll(/\[(\d+)\]/g, '.$1')
+    .split('.')
+    .reduce<unknown>(
+      (current, key) =>
+        current && typeof current === 'object' ? (current as Record<string, unknown>)[key.trim()] : undefined,
+      source,
+    );
 }

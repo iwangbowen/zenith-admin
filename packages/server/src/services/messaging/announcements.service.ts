@@ -2,7 +2,15 @@ import { count, desc, eq, and, lte, inArray, isNull, isNotNull, sql, or, getTabl
 import { buildWhere, dateRangeConditions, withPagination, keywordCondition } from '../../lib/where-helpers';
 import { db } from '../../db';
 import type { DbExecutor } from '../../db/types';
-import { announcements, announcementRecipients, announcementReads, users, userRoles, roles, departments } from '../../db/schema';
+import {
+  announcements,
+  announcementRecipients,
+  announcementReads,
+  users,
+  userRoles,
+  roles,
+  departments,
+} from '../../db/schema';
 import { broadcast, sendToUser } from '../../lib/ws-manager';
 import { tenantCondition, getCreateTenantId } from '../../lib/tenant';
 import { requireFirstRow, requireRow } from '../../lib/db-assert';
@@ -67,18 +75,16 @@ export async function saveRecipients(
   if (recipientList.length > 0) {
     await executor
       .insert(announcementRecipients)
-      .values(recipientList.map((r) => ({ announcementId, recipientType: r.recipientType, recipientId: r.recipientId })))
+      .values(
+        recipientList.map((r) => ({ announcementId, recipientType: r.recipientType, recipientId: r.recipientId })),
+      )
       .onConflictDoNothing();
   }
 }
 
 // ─── 附件管理 ─────────────────────────────────────────────────────────────────
 
-async function saveAnnouncementAttachments(
-  executor: DbExecutor,
-  announcementId: number,
-  fileIds: string[],
-) {
+async function saveAnnouncementAttachments(executor: DbExecutor, announcementId: number, fileIds: string[]) {
   await saveBusinessFiles(executor, 'announcement', announcementId, fileIds);
 }
 
@@ -92,20 +98,33 @@ async function listAnnouncementAttachments(announcementId: number): Promise<Anno
 
 import type { WsMessage } from '@zenith/shared/platform';
 
-async function resolveAnnouncementAudience(announcementId: number, targetType: string, tenantId: number | null): Promise<'all' | Set<number>> {
+async function resolveAnnouncementAudience(
+  announcementId: number,
+  targetType: string,
+  tenantId: number | null,
+): Promise<'all' | Set<number>> {
   if (targetType === 'all') return 'all';
-  const recipientRows = await db.select().from(announcementRecipients).where(eq(announcementRecipients.announcementId, announcementId));
+  const recipientRows = await db
+    .select()
+    .from(announcementRecipients)
+    .where(eq(announcementRecipients.announcementId, announcementId));
   const userIdSet = new Set<number>();
   recipientRows.filter((r) => r.recipientType === 'user').forEach((r) => userIdSet.add(r.recipientId));
   const roleIds = recipientRows.filter((r) => r.recipientType === 'role').map((r) => r.recipientId);
   if (roleIds.length > 0) {
-    const roleUsers = await db.select({ userId: userRoles.userId }).from(userRoles).where(inArray(userRoles.roleId, roleIds));
+    const roleUsers = await db
+      .select({ userId: userRoles.userId })
+      .from(userRoles)
+      .where(inArray(userRoles.roleId, roleIds));
     roleUsers.forEach((r) => userIdSet.add(r.userId));
   }
   const deptIds = recipientRows.filter((r) => r.recipientType === 'dept').map((r) => r.recipientId);
   if (deptIds.length > 0) {
     const tenantFilter = tenantId == null ? undefined : eq(users.tenantId, tenantId);
-    const deptUsers = await db.select({ id: users.id }).from(users).where(and(inArray(users.departmentId, deptIds), tenantFilter));
+    const deptUsers = await db
+      .select({ id: users.id })
+      .from(users)
+      .where(and(inArray(users.departmentId, deptIds), tenantFilter));
     deptUsers.forEach((u) => userIdSet.add(u.id));
   }
   return userIdSet;
@@ -152,14 +171,20 @@ export async function markAllAnnouncementsRead() {
   });
   const unreadIds = rows.filter((r) => r.reads.length === 0).map((r) => r.id);
   if (unreadIds.length === 0) return;
-  await db.insert(announcementReads).values(unreadIds.map((announcementId) => ({ announcementId, userId }))).onConflictDoNothing();
+  await db
+    .insert(announcementReads)
+    .values(unreadIds.map((announcementId) => ({ announcementId, userId })))
+    .onConflictDoNothing();
   setImmediate(() => sendToUser(userId, { type: 'announcement:read-all', payload: {} }));
 }
 
 export async function getUnreadAnnouncementCount(): Promise<number> {
   const user = currentUser();
   const baseWhere = visibleAnnouncementsWhere(user);
-  const joinCond = and(eq(announcementReads.announcementId, announcements.id), eq(announcementReads.userId, user.userId));
+  const joinCond = and(
+    eq(announcementReads.announcementId, announcements.id),
+    eq(announcementReads.userId, user.userId),
+  );
   const [row] = await db
     .select({ count: count() })
     .from(announcements)
@@ -172,7 +197,10 @@ export async function getInbox(q: QueryOutputOf<typeof announcementContract.inbo
   const user = currentUser();
   const { page, pageSize, isRead } = q;
   const baseWhere = visibleAnnouncementsWhere(user);
-  const joinCond = and(eq(announcementReads.announcementId, announcements.id), eq(announcementReads.userId, user.userId));
+  const joinCond = and(
+    eq(announcementReads.announcementId, announcements.id),
+    eq(announcementReads.userId, user.userId),
+  );
   let readFilter: ReturnType<typeof isNotNull | typeof isNull> | undefined;
   const readValue: unknown = isRead;
   if (readValue === true || readValue === 'true') readFilter = isNotNull(announcementReads.id);
@@ -181,17 +209,25 @@ export async function getInbox(q: QueryOutputOf<typeof announcementContract.inbo
   return buildListResult({
     page,
     pageSize,
-    count: () => db.select({ total: count() }).from(announcements).leftJoin(announcementReads, joinCond).where(where)
-      .then((r) => r[0].total),
-    rows: () => withPagination(
-      db.select({ ...getTableColumns(announcements), isRead: isNotNull(announcementReads.id).mapWith(Boolean) })
+    count: () =>
+      db
+        .select({ total: count() })
         .from(announcements)
         .leftJoin(announcementReads, joinCond)
         .where(where)
-        .orderBy(desc(announcements.publishTime))
-        .$dynamic(),
-      page, pageSize,
-    ),
+        .then((r) => r[0].total),
+    rows: () =>
+      withPagination(
+        db
+          .select({ ...getTableColumns(announcements), isRead: isNotNull(announcementReads.id).mapWith(Boolean) })
+          .from(announcements)
+          .leftJoin(announcementReads, joinCond)
+          .where(where)
+          .orderBy(desc(announcements.publishTime))
+          .$dynamic(),
+        page,
+        pageSize,
+      ),
     map: ({ isRead, ...announcementRow }) => ({ ...mapAnnouncement(announcementRow), isRead }),
   });
 }
@@ -215,11 +251,20 @@ export async function listAnnouncements(q: QueryOutputOf<typeof announcementCont
     pageSize,
     count: () => db.$count(announcements, finalWhere),
     rows: async () => {
-      const rows = await withPagination(db.select().from(announcements).where(finalWhere).orderBy(desc(announcements.createdAt)).$dynamic(), page, pageSize);
+      const rows = await withPagination(
+        db.select().from(announcements).where(finalWhere).orderBy(desc(announcements.createdAt)).$dynamic(),
+        page,
+        pageSize,
+      );
       const announcementIds = rows.map((r) => r.id);
-      const readCountRows = announcementIds.length > 0
-        ? await db.select({ announcementId: announcementReads.announcementId, cnt: count() }).from(announcementReads).where(inArray(announcementReads.announcementId, announcementIds)).groupBy(announcementReads.announcementId)
-        : [];
+      const readCountRows =
+        announcementIds.length > 0
+          ? await db
+              .select({ announcementId: announcementReads.announcementId, cnt: count() })
+              .from(announcementReads)
+              .where(inArray(announcementReads.announcementId, announcementIds))
+              .groupBy(announcementReads.announcementId)
+          : [];
       const readCountMap = new Map(readCountRows.map((r) => [r.announcementId, r.cnt]));
       return rows.map((r) => ({ row: r, readCount: readCountMap.get(r.id) ?? 0 }));
     },
@@ -232,10 +277,17 @@ export async function batchDeleteAnnouncements(ids: number[]) {
   if (!Array.isArray(ids) || ids.length === 0) throw new HTTPException(400, { message: '请选择要删除的公告' });
   const validIds = ids.filter((id): id is number => typeof id === 'number' && Number.isInteger(id));
   if (validIds.length === 0) throw new HTTPException(400, { message: '公告ID格式无效' });
-  const toDelete = await db.select({ id: announcements.id, targetType: announcements.targetType, tenantId: announcements.tenantId }).from(announcements).where(and(inArray(announcements.id, validIds), tenantCondition(announcements, user)));
-  const audiences = await Promise.all(toDelete.map((row) => resolveAnnouncementAudience(row.id, row.targetType, row.tenantId)));
+  const toDelete = await db
+    .select({ id: announcements.id, targetType: announcements.targetType, tenantId: announcements.tenantId })
+    .from(announcements)
+    .where(and(inArray(announcements.id, validIds), tenantCondition(announcements, user)));
+  const audiences = await Promise.all(
+    toDelete.map((row) => resolveAnnouncementAudience(row.id, row.targetType, row.tenantId)),
+  );
   await db.delete(announcements).where(and(inArray(announcements.id, validIds), tenantCondition(announcements, user)));
-  toDelete.forEach((row, i) => dispatchToAudience(audiences[i], { type: 'announcement:deleted', payload: { id: row.id } }));
+  toDelete.forEach((row, i) =>
+    dispatchToAudience(audiences[i], { type: 'announcement:deleted', payload: { id: row.id } }),
+  );
   return validIds.length;
 }
 
@@ -243,7 +295,11 @@ export async function getAnnouncementsBeforeAudit(ids: number[]) {
   const user = currentUser();
   const validIds = ids.filter((id): id is number => typeof id === 'number' && Number.isInteger(id));
   if (validIds.length === 0) return [];
-  const rows = await db.select().from(announcements).where(and(inArray(announcements.id, validIds), tenantCondition(announcements, user))).orderBy(desc(announcements.id));
+  const rows = await db
+    .select()
+    .from(announcements)
+    .where(and(inArray(announcements.id, validIds), tenantCondition(announcements, user)))
+    .orderBy(desc(announcements.id));
   return rows.map(mapAnnouncement);
 }
 
@@ -252,7 +308,10 @@ export async function getAnnouncementReadStats(id: number, q: QueryOutputOf<type
   const { page, pageSize, tab: rawTab } = q;
   const tab = rawTab === 'unread' ? 'unread' : 'read';
   const announcement = await requireFirstRow(
-    db.select().from(announcements).where(and(eq(announcements.id, id), tenantCondition(announcements, user))),
+    db
+      .select()
+      .from(announcements)
+      .where(and(eq(announcements.id, id), tenantCondition(announcements, user))),
     '公告不存在',
   );
 
@@ -264,14 +323,21 @@ export async function getAnnouncementReadStats(id: number, q: QueryOutputOf<type
     const tc = tenantCondition(users, user);
     baseWhere = buildWhere(eq(users.status, 'enabled'), ...(tc ? [tc] : []));
   } else {
-    const recipients = await db.select().from(announcementRecipients).where(eq(announcementRecipients.announcementId, id));
+    const recipients = await db
+      .select()
+      .from(announcementRecipients)
+      .where(eq(announcementRecipients.announcementId, id));
     const userIdSet = new Set<number>();
     recipients.filter((r) => r.recipientType === 'user').forEach((r) => userIdSet.add(r.recipientId));
     const roleIds = recipients.filter((r) => r.recipientType === 'role').map((r) => r.recipientId);
     const deptIds = recipients.filter((r) => r.recipientType === 'dept').map((r) => r.recipientId);
     const [roleUsers, deptUsers] = await Promise.all([
-      roleIds.length > 0 ? db.select({ userId: userRoles.userId }).from(userRoles).where(inArray(userRoles.roleId, roleIds)) : Promise.resolve([]),
-      deptIds.length > 0 ? db.select({ id: users.id }).from(users).where(inArray(users.departmentId, deptIds)) : Promise.resolve([]),
+      roleIds.length > 0
+        ? db.select({ userId: userRoles.userId }).from(userRoles).where(inArray(userRoles.roleId, roleIds))
+        : Promise.resolve([]),
+      deptIds.length > 0
+        ? db.select({ id: users.id }).from(users).where(inArray(users.departmentId, deptIds))
+        : Promise.resolve([]),
     ]);
     roleUsers.forEach((r) => userIdSet.add(r.userId));
     deptUsers.forEach((u) => userIdSet.add(u.id));
@@ -280,17 +346,29 @@ export async function getAnnouncementReadStats(id: number, q: QueryOutputOf<type
   }
 
   const [readCountRow, totalCount, totalRow, list] = await Promise.all([
-    db.select({ cnt: count() }).from(users).leftJoin(announcementReads, joinCond).where(and(baseWhere, isNotNull(announcementReads.id))),
+    db
+      .select({ cnt: count() })
+      .from(users)
+      .leftJoin(announcementReads, joinCond)
+      .where(and(baseWhere, isNotNull(announcementReads.id))),
     db.$count(users, baseWhere),
     db.select({ cnt: count() }).from(users).leftJoin(announcementReads, joinCond).where(and(baseWhere, tabFilter)),
     withPagination(
-      db.select({ id: users.id, username: users.username, nickname: users.nickname, avatar: users.avatar, readAt: announcementReads.readAt })
+      db
+        .select({
+          id: users.id,
+          username: users.username,
+          nickname: users.nickname,
+          avatar: users.avatar,
+          readAt: announcementReads.readAt,
+        })
         .from(users)
         .leftJoin(announcementReads, joinCond)
         .where(and(baseWhere, tabFilter))
         .orderBy(users.id)
         .$dynamic(),
-      page, pageSize,
+      page,
+      pageSize,
     ),
   ]);
 
@@ -313,7 +391,10 @@ export async function getAnnouncementReadStats(id: number, q: QueryOutputOf<type
 export async function getAnnouncementDetail(id: number) {
   const user = currentUser();
   const row = await requireFirstRow(
-    db.select().from(announcements).where(and(eq(announcements.id, id), tenantCondition(announcements, user))),
+    db
+      .select()
+      .from(announcements)
+      .where(and(eq(announcements.id, id), tenantCondition(announcements, user))),
     '公告不存在',
   );
 
@@ -327,9 +408,18 @@ export async function getAnnouncementDetail(id: number) {
   const roleIds = recipientRows.filter((r) => r.recipientType === 'role').map((r) => r.recipientId);
   const deptIds = recipientRows.filter((r) => r.recipientType === 'dept').map((r) => r.recipientId);
   const [userRows, roleRows, deptRows] = await Promise.all([
-    userIds.length ? db.select({ id: users.id, label: users.nickname }).from(users).where(inArray(users.id, userIds)) : Promise.resolve([]),
-    roleIds.length ? db.select({ id: roles.id, label: roles.name }).from(roles).where(inArray(roles.id, roleIds)) : Promise.resolve([]),
-    deptIds.length ? db.select({ id: departments.id, label: departments.name }).from(departments).where(inArray(departments.id, deptIds)) : Promise.resolve([]),
+    userIds.length
+      ? db.select({ id: users.id, label: users.nickname }).from(users).where(inArray(users.id, userIds))
+      : Promise.resolve([]),
+    roleIds.length
+      ? db.select({ id: roles.id, label: roles.name }).from(roles).where(inArray(roles.id, roleIds))
+      : Promise.resolve([]),
+    deptIds.length
+      ? db
+          .select({ id: departments.id, label: departments.name })
+          .from(departments)
+          .where(inArray(departments.id, deptIds))
+      : Promise.resolve([]),
   ]);
   const labelMap = new Map([
     ...userRows.map((r) => [`user:${r.id}`, r.label ?? ''] as [string, string]),
@@ -346,7 +436,9 @@ export async function getAnnouncementDetail(id: number) {
 }
 
 export interface CreateAnnouncementInput {
-  title: string; content: string; type: string;
+  title: string;
+  content: string;
+  type: string;
   publishStatus: 'draft' | 'published' | 'recalled' | 'scheduled';
   priority: string;
   targetType: 'all' | 'specific';
@@ -368,19 +460,22 @@ export async function createAnnouncement(data: CreateAnnouncementInput) {
   }
 
   const row = await db.transaction(async (tx) => {
-    const [inserted] = await tx.insert(announcements).values({
-      title: data.title,
-      // 富文本在持久化边界统一白名单净化（与 CMS 正文同一规则），渲染端 DOMPurify 只是兜底
-      content: sanitizeCmsHtml(data.content),
-      type: data.type,
-      publishStatus: data.publishStatus,
-      priority: data.priority,
-      targetType: data.targetType ?? 'all',
-      publishTime,
-      createById: user?.userId ?? null,
-      createByName: user?.username ?? null,
-      tenantId: getCreateTenantId(user),
-    }).returning();
+    const [inserted] = await tx
+      .insert(announcements)
+      .values({
+        title: data.title,
+        // 富文本在持久化边界统一白名单净化（与 CMS 正文同一规则），渲染端 DOMPurify 只是兜底
+        content: sanitizeCmsHtml(data.content),
+        type: data.type,
+        publishStatus: data.publishStatus,
+        priority: data.priority,
+        targetType: data.targetType ?? 'all',
+        publishTime,
+        createById: user?.userId ?? null,
+        createByName: user?.username ?? null,
+        tenantId: getCreateTenantId(user),
+      })
+      .returning();
     const recipientList = data.targetType === 'specific' ? (data.recipients ?? []) : [];
     await saveRecipients(tx, inserted.id, recipientList);
     if (data.fileIds && data.fileIds.length > 0) {
@@ -396,16 +491,13 @@ export async function createAnnouncement(data: CreateAnnouncementInput) {
 
 export async function publishScheduledAnnouncements(): Promise<number> {
   const now = new Date();
-  const pendingList = await db.select().from(announcements)
-    .where(and(
-      eq(announcements.publishStatus, 'scheduled'),
-      lte(announcements.publishTime, now),
-    ));
+  const pendingList = await db
+    .select()
+    .from(announcements)
+    .where(and(eq(announcements.publishStatus, 'scheduled'), lte(announcements.publishTime, now)));
   if (pendingList.length === 0) return 0;
   for (const row of pendingList) {
-    await db.update(announcements)
-      .set({ publishStatus: 'published' })
-      .where(eq(announcements.id, row.id));
+    await db.update(announcements).set({ publishStatus: 'published' }).where(eq(announcements.id, row.id));
     const updated = mapAnnouncement({ ...row, publishStatus: 'published' });
     await broadcastAnnouncement(updated, row.id);
   }
@@ -430,7 +522,11 @@ export async function updateAnnouncement(id: number, data: Partial<CreateAnnounc
       if (publishTime <= now) throw new HTTPException(400, { message: '定时发布时间必须是未来时间' });
     } else {
       // publishTime not provided in this update — check existing record
-      const [existing] = await db.select({ publishTime: announcements.publishTime }).from(announcements).where(eq(announcements.id, id)).limit(1);
+      const [existing] = await db
+        .select({ publishTime: announcements.publishTime })
+        .from(announcements)
+        .where(eq(announcements.id, id))
+        .limit(1);
       if (!existing?.publishTime) throw new HTTPException(400, { message: '定时发布时间不能为空' });
       if (existing.publishTime <= now) throw new HTTPException(400, { message: '定时发布时间必须是未来时间' });
     }
@@ -442,7 +538,11 @@ export async function updateAnnouncement(id: number, data: Partial<CreateAnnounc
   if (publishTime !== undefined) updateData.publishTime = publishTime;
 
   const row = await db.transaction(async (tx) => {
-    const [updated] = await tx.update(announcements).set(updateData).where(and(eq(announcements.id, id), tenantCondition(announcements, user))).returning();
+    const [updated] = await tx
+      .update(announcements)
+      .set(updateData)
+      .where(and(eq(announcements.id, id), tenantCondition(announcements, user)))
+      .returning();
     if (!updated) return null;
     if (data.targetType !== undefined || data.recipients !== undefined) {
       const newTargetType = data.targetType ?? updated.targetType;
@@ -468,18 +568,29 @@ export async function updateAnnouncement(id: number, data: Partial<CreateAnnounc
 export async function deleteAnnouncement(id: number) {
   const user = currentUser();
   const existing = await requireFirstRow(
-    db.select({ id: announcements.id, targetType: announcements.targetType, tenantId: announcements.tenantId }).from(announcements).where(and(eq(announcements.id, id), tenantCondition(announcements, user))).limit(1),
+    db
+      .select({ id: announcements.id, targetType: announcements.targetType, tenantId: announcements.tenantId })
+      .from(announcements)
+      .where(and(eq(announcements.id, id), tenantCondition(announcements, user)))
+      .limit(1),
     '公告不存在',
   );
   const audience = await resolveAnnouncementAudience(existing.id, existing.targetType, existing.tenantId);
-  const [row] = await db.delete(announcements).where(and(eq(announcements.id, id), tenantCondition(announcements, user))).returning();
+  const [row] = await db
+    .delete(announcements)
+    .where(and(eq(announcements.id, id), tenantCondition(announcements, user)))
+    .returning();
   requireRow(row, '公告不存在');
   dispatchToAudience(audience, { type: 'announcement:deleted', payload: { id } });
 }
 
 export async function getAnnouncementBeforeAudit(id: number) {
   const user = currentUser();
-  const [row] = await db.select().from(announcements).where(and(eq(announcements.id, id), tenantCondition(announcements, user))).limit(1);
+  const [row] = await db
+    .select()
+    .from(announcements)
+    .where(and(eq(announcements.id, id), tenantCondition(announcements, user)))
+    .limit(1);
   if (!row) return null;
   return mapAnnouncement(row);
 }

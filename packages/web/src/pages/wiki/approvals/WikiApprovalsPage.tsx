@@ -1,5 +1,17 @@
 import { lazy, Suspense, useState } from 'react';
-import { Banner, Button, Modal, Space, Spin, Tabs, Tag, TextArea, Timeline, Toast, Typography } from '@douyinfe/semi-ui';
+import {
+  Banner,
+  Button,
+  Modal,
+  Space,
+  Spin,
+  Tabs,
+  Tag,
+  TextArea,
+  Timeline,
+  Toast,
+  Typography,
+} from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { Check, X } from 'lucide-react';
 import type { WikiDoc, WikiReviewRecord } from '@zenith/shared/wiki';
@@ -16,8 +28,13 @@ import { useListSearch } from '@/hooks/useListSearch';
 import { usePagination } from '@/hooks/usePagination';
 import { useUrlTabState } from '@/hooks/useUrlTabState';
 import {
-  useMyProcessedReviews, useReviewWikiDoc, useWikiDocDetail, useWikiDocList,
-  useWikiDocReviewRecords, useWithdrawWikiDoc, wikiDocKeys,
+  useMyProcessedReviews,
+  useReviewWikiDoc,
+  useWikiDocDetail,
+  useWikiDocList,
+  useWikiDocReviewRecords,
+  useWithdrawWikiDoc,
+  wikiDocKeys,
 } from '@/hooks/queries/wiki-docs';
 import { WIKI_DOC_STATUS_TAG_COLOR } from '../wiki-tag-colors';
 import { useFilterQuery } from '@/hooks/useFilterQuery';
@@ -46,13 +63,11 @@ function PendingPane() {
   const { user } = useAuth();
   const canReview = hasPermission('wiki:approval:review');
   // 禁自审（与后端同口径）：作者或最后编辑人为本人时不展示审核动作
-  const isSelfReview = (record: WikiDoc) => record.createdBy === user?.id || record.updatedBy === user?.id || record.lastSubmitActorId === user?.id;
+  const isSelfReview = (record: WikiDoc) =>
+    record.createdBy === user?.id || record.updatedBy === user?.id || record.lastSubmitActorId === user?.id;
 
-  const {
-    page, pageSize, buildPagination,
-    bindKeyword, submittedParams,
-    handleSearch, handleReset,
-  } = useListSearch<SearchParams>({ defaults: defaultSearchParams, listKey: wikiDocKeys.lists });
+  const { page, pageSize, buildPagination, bindKeyword, submittedParams, handleSearch, handleReset } =
+    useListSearch<SearchParams>({ defaults: defaultSearchParams, listKey: wikiDocKeys.lists });
 
   // 已提交筛选 → 契约查询参数：只映射一次
   const filterQuery = useFilterQuery({ keyword: submittedParams.keyword });
@@ -109,13 +124,24 @@ function PendingPane() {
       desktopInlineKeys: ['preview', 'approve', 'reject'],
       actions: (record) => [
         { key: 'preview', label: '预览', onClick: () => setPreviewId(record.id) },
-        ...(canReview && !isSelfReview(record) ? [{
-          key: 'approve', label: '通过',
-          onClick: () => handleApprove(record),
-        }, {
-          key: 'reject', label: '驳回', danger: true,
-          onClick: () => { setRejectTarget(record); setRejectReason(''); },
-        }] : []),
+        ...(canReview && !isSelfReview(record)
+          ? [
+              {
+                key: 'approve',
+                label: '通过',
+                onClick: () => handleApprove(record),
+              },
+              {
+                key: 'reject',
+                label: '驳回',
+                danger: true,
+                onClick: () => {
+                  setRejectTarget(record);
+                  setRejectReason('');
+                },
+              },
+            ]
+          : []),
       ],
     }),
   ];
@@ -123,12 +149,7 @@ function PendingPane() {
   return (
     <>
       <ListSearchToolbar
-        keyword={(
-          <KeywordInput
-            placeholder="搜索标题..."
-            {...bindKeyword('keyword')}
-          />
-        )}
+        keyword={<KeywordInput placeholder="搜索标题..." {...bindKeyword('keyword')} />}
         onSearch={handleSearch}
         onReset={handleReset}
       />
@@ -145,41 +166,59 @@ function PendingPane() {
         closeOnEsc
         width={860}
         onCancel={() => setPreviewId(undefined)}
-        footer={canReview && previewQuery.data && !isSelfReview(previewQuery.data) ? (
-          <Space spacing={8}>
-            <Button
-              icon={<X size={14} />}
-              type="danger"
-              onClick={() => { setRejectTarget(previewQuery.data!); setRejectReason(''); }}
-            >
-              驳回
-            </Button>
-            <Button
-              theme="solid"
-              icon={<Check size={14} />}
-              loading={reviewMutation.isPending}
-              onClick={() => handleApprove(previewQuery.data!)}
-            >
-              通过并发布
-            </Button>
-          </Space>
-        ) : null}
+        footer={
+          canReview && previewQuery.data && !isSelfReview(previewQuery.data) ? (
+            <Space spacing={8}>
+              <Button
+                icon={<X size={14} />}
+                type="danger"
+                onClick={() => {
+                  setRejectTarget(previewQuery.data!);
+                  setRejectReason('');
+                }}
+              >
+                驳回
+              </Button>
+              <Button
+                theme="solid"
+                icon={<Check size={14} />}
+                loading={reviewMutation.isPending}
+                onClick={() => handleApprove(previewQuery.data!)}
+              >
+                通过并发布
+              </Button>
+            </Space>
+          ) : null
+        }
       >
         {canReview && previewQuery.data && isSelfReview(previewQuery.data) ? (
-          <Banner type="warning" description="这是你自己编辑/提交的文档，按职责分离不能自审，请等待其他审核人处理" style={{ marginBottom: 12 }} />
+          <Banner
+            type="warning"
+            description="这是你自己编辑/提交的文档，按职责分离不能自审，请等待其他审核人处理"
+            style={{ marginBottom: 12 }}
+          />
         ) : null}
         {previewQuery.isError ? (
           <Banner type="danger" description="文档预览加载失败" style={{ marginBottom: 12 }}>
-            <Button size="small" style={{ marginTop: 8 }} onClick={() => void previewQuery.refetch()}>重试</Button>
+            <Button size="small" style={{ marginTop: 8 }} onClick={() => void previewQuery.refetch()}>
+              重试
+            </Button>
           </Banner>
         ) : null}
-        <div style={{ height: '60vh', overflow: 'hidden', border: '1px solid var(--semi-color-border)', borderRadius: 'var(--semi-border-radius-medium)' }}>
+        <div
+          style={{
+            height: '60vh',
+            overflow: 'hidden',
+            border: '1px solid var(--semi-color-border)',
+            borderRadius: 'var(--semi-border-radius-medium)',
+          }}
+        >
           <Suspense
-            fallback={(
+            fallback={
               <div style={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                 <Spin size="large" tip="加载预览组件..." />
               </div>
-            )}
+            }
           >
             <MarkdownPreviewPanel content={previewQuery.data?.content ?? ''} />
           </Suspense>
@@ -224,7 +263,9 @@ function MySubmissionsPane() {
     { title: '标题', dataIndex: 'title', minWidth: 240, render: renderEllipsis },
     { title: '所属空间', dataIndex: 'spaceName', width: 140, render: renderEllipsis },
     {
-      title: '状态', dataIndex: 'status', width: 90,
+      title: '状态',
+      dataIndex: 'status',
+      width: 90,
       render: (v: WikiDoc['status']) => <Tag color={WIKI_DOC_STATUS_TAG_COLOR[v]}>{WIKI_DOC_STATUS_LABELS[v]}</Tag>,
     },
     { title: '驳回意见', dataIndex: 'rejectReason', width: 220, render: renderEllipsis },
@@ -234,18 +275,24 @@ function MySubmissionsPane() {
       desktopInlineKeys: ['timeline', 'withdraw'],
       actions: (record) => [
         { key: 'timeline', label: '审核记录', onClick: () => setTimelineDocId(record.id) },
-        ...(record.status === 'pending' && hasPermission('wiki:doc:publish') ? [{
-          key: 'withdraw', label: '撤回',
-          onClick: () => Modal.confirm({
-            title: `撤回「${record.title}」的审核申请？`,
-            content: '撤回后文档回到草稿，可继续编辑后重新提交。',
-            okText: '撤回',
-            onOk: async () => {
-              await withdrawMutation.mutateAsync({ params: { id: record.id } });
-              Toast.success('已撤回，可继续编辑');
-            },
-          }),
-        }] : []),
+        ...(record.status === 'pending' && hasPermission('wiki:doc:publish')
+          ? [
+              {
+                key: 'withdraw',
+                label: '撤回',
+                onClick: () =>
+                  Modal.confirm({
+                    title: `撤回「${record.title}」的审核申请？`,
+                    content: '撤回后文档回到草稿，可继续编辑后重新提交。',
+                    okText: '撤回',
+                    onOk: async () => {
+                      await withdrawMutation.mutateAsync({ params: { id: record.id } });
+                      Toast.success('已撤回，可继续编辑');
+                    },
+                  }),
+              },
+            ]
+          : []),
       ],
     }),
   ];
@@ -270,7 +317,9 @@ function MySubmissionsPane() {
         {timelineQuery.isError ? (
           <div>
             <Text type="danger">审核记录加载失败。</Text>
-            <Button size="small" style={{ marginLeft: 8 }} onClick={() => void timelineQuery.refetch()}>重试</Button>
+            <Button size="small" style={{ marginLeft: 8 }} onClick={() => void timelineQuery.refetch()}>
+              重试
+            </Button>
           </div>
         ) : null}
         <Timeline>
@@ -281,11 +330,21 @@ function MySubmissionsPane() {
               type={r.action === 'approve' ? 'success' : r.action === 'reject' ? 'error' : 'default'}
             >
               <Space spacing={8}>
-                <Tag size="small" color={ACTION_TAG_COLOR[r.action]}>{WIKI_REVIEW_ACTION_LABELS[r.action]}</Tag>
+                <Tag size="small" color={ACTION_TAG_COLOR[r.action]}>
+                  {WIKI_REVIEW_ACTION_LABELS[r.action]}
+                </Tag>
                 <Text>{r.actorName ?? EMPTY_PLACEHOLDER}</Text>
-                <Text type="tertiary" size="small">v{r.version}</Text>
+                <Text type="tertiary" size="small">
+                  v{r.version}
+                </Text>
               </Space>
-              {r.reason ? <div><Text type="tertiary" size="small">{r.reason}</Text></div> : null}
+              {r.reason ? (
+                <div>
+                  <Text type="tertiary" size="small">
+                    {r.reason}
+                  </Text>
+                </div>
+              ) : null}
             </Timeline.Item>
           ))}
         </Timeline>
@@ -303,7 +362,9 @@ function ProcessedPane() {
   const columns: ColumnProps<WikiReviewRecord>[] = [
     { title: '文档标题', dataIndex: 'docTitle', width: 260, render: renderEllipsis },
     {
-      title: '处理结果', dataIndex: 'action', width: 110,
+      title: '处理结果',
+      dataIndex: 'action',
+      width: 110,
       render: (v: WikiReviewRecord['action']) => <Tag color={ACTION_TAG_COLOR[v]}>{WIKI_REVIEW_ACTION_LABELS[v]}</Tag>,
     },
     { title: '版本', dataIndex: 'version', width: 80, render: (v: number) => `v${v}` },

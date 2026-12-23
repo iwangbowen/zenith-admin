@@ -2,7 +2,15 @@ import { OpenAPIHono } from '@hono/zod-openapi';
 import { reportCategoryContract } from '@zenith/shared/report';
 import { defineContractRoute } from '../../lib/contract-route';
 import { ErrorResponse, jsonContent, okBody, validationHook } from '../../lib/openapi-schemas';
-import { listCategories, createCategory, updateCategory, deleteCategory, ensureCategoryExists, listCategoryLookup, mapCategory } from '../../services/report/report-ops.service';
+import {
+  listCategories,
+  createCategory,
+  updateCategory,
+  deleteCategory,
+  ensureCategoryExists,
+  listCategoryLookup,
+  mapCategory,
+} from '../../services/report/report-ops.service';
 import { mountCrud } from '../_crud';
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
@@ -13,7 +21,9 @@ const lookupRoute = defineContractRoute(reportCategoryContract.lookup, {
   handler: async (c) => c.json(okBody(await listCategoryLookup(c.req.valid('query'))), 200),
 });
 
-mountCrud(router, reportCategoryContract,
+mountCrud(
+  router,
+  reportCategoryContract,
   {
     get: async (id: number) => mapCategory(await ensureCategoryExists(id)),
     create: createCategory,

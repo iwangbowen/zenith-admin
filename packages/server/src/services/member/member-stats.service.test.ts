@@ -6,7 +6,8 @@ import { getMemberStats } from './member-stats.service';
 const mocks = vi.hoisted(() => {
   vi.stubEnv('APP_TIME_ZONE', 'Asia/Shanghai');
   return {
-    count: vi.fn(), aggregateWhere: vi.fn(async (_condition: SQL) => [{ v: 0 }]),
+    count: vi.fn(),
+    aggregateWhere: vi.fn(async (_condition: SQL) => [{ v: 0 }]),
     execute: vi.fn<(query: SQL) => Promise<Record<string, number | boolean>[]>>(),
   };
 });
@@ -23,7 +24,8 @@ vi.mock('../../db', () => ({
 }));
 
 beforeEach(() => {
-  mocks.execute.mockResolvedValueOnce([{ eligible: 15, activated: 9, checkedIn: 7, exchanged: 5 }])
+  mocks.execute
+    .mockResolvedValueOnce([{ eligible: 15, activated: 9, checkedIn: 7, exchanged: 5 }])
     .mockResolvedValueOnce([{ retained: true, reminded: 3, redeemed: 2 }]);
 });
 
@@ -48,10 +50,13 @@ describe('会员统计业务月边界', () => {
       '2026-10-01T16:00:00Z',
     ].map(Date.parse);
     mocks.count.mockImplementation((_table: unknown, condition: SQL) => {
-      const bounds = dialect.sqlToQuery(condition).params
-        .filter((value): value is string => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(value))
+      const bounds = dialect
+        .sqlToQuery(condition)
+        .params.filter((value): value is string => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(value))
         .map(Date.parse);
-      return Promise.resolve(createdTimes.filter((at) => (!bounds[0] || at >= bounds[0]) && (!bounds[1] || at < bounds[1])).length);
+      return Promise.resolve(
+        createdTimes.filter((at) => (!bounds[0] || at >= bounds[0]) && (!bounds[1] || at < bounds[1])).length,
+      );
     });
     const stats = await getMemberStats();
     expect(stats.monthNewMembers).toBe(3);
@@ -81,7 +86,7 @@ describe('会员统计业务月边界', () => {
     expect(params).toEqual(['2026-08-31T17:30:00.000Z', '2026-09-23T17:30:00.000Z']);
     expect(sql).toContain("interval '168 hours'");
     expect(sql).toContain('"member_checkins"."is_makeup" = false');
-    expect(sql).toContain("\"member_point_transactions\".\"biz_type\" = 'coupon_exchange'");
+    expect(sql).toContain('"member_point_transactions"."biz_type" = \'coupon_exchange\'');
     expect(sql).toContain('count(*) FILTER (WHERE checked_in OR exchanged)');
   });
 });

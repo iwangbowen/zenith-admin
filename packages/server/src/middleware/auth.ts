@@ -5,7 +5,12 @@ import type { Context } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import { jwt, type JwtVariables } from 'hono/jwt';
 import { getTokenRevocation, touchSession, registerSession } from '../lib/session-manager';
-import { checkSessionLiveness, clientFingerprint, sessionRevokedBody, SessionRevokedException } from '../lib/session-liveness';
+import {
+  checkSessionLiveness,
+  clientFingerprint,
+  sessionRevokedBody,
+  SessionRevokedException,
+} from '../lib/session-liveness';
 import { db } from '../db';
 import { impersonationSessions, tenants, userApiTokens, users } from '../db/schema';
 import { and, eq, isNull, lt, or } from 'drizzle-orm';
@@ -73,9 +78,7 @@ const jwtMiddleware = jwt({
 const API_TOKEN_PREFIX = 'zat_';
 const API_TOKEN_LAST_USED_THROTTLE_MS = 5 * 60_000;
 
-type AdminJwtCheck =
-  | { ok: true; payload: JwtPayload }
-  | { ok: false; status: 401 | 403; message: string };
+type AdminJwtCheck = { ok: true; payload: JwtPayload } | { ok: false; status: 401 | 403; message: string };
 
 // ─── 主体权威行的进程内副本 ──────────────────────────────────────────────────
 /**
@@ -99,7 +102,9 @@ interface TenantLivenessRow {
 /** userId → 用户行（含所属租户状态）；不存在的用户缓存为 null，避免伪造 / 已删除主体反复回源 */
 const subjectRows = new TtlCache<number, SubjectRow | null>(SUBJECT_CACHE_TTL_MS, { staleWhileRevalidate: false });
 /** tenantId → 租户行；仅供平台管理员「切换租户视角」声明的活性校验 */
-const tenantRows = new TtlCache<number, TenantLivenessRow | null>(SUBJECT_CACHE_TTL_MS, { staleWhileRevalidate: false });
+const tenantRows = new TtlCache<number, TenantLivenessRow | null>(SUBJECT_CACHE_TTL_MS, {
+  staleWhileRevalidate: false,
+});
 
 interface ImpersonationLivenessRow {
   tokenId: string;
@@ -108,10 +113,17 @@ interface ImpersonationLivenessRow {
 }
 
 /** impersonation_sessions.id → 记录行；结束 / 强制结束时由 service 主动删除副本 */
-const impersonationRows = new TtlCache<number, ImpersonationLivenessRow | null>(SUBJECT_CACHE_TTL_MS, { staleWhileRevalidate: false });
+const impersonationRows = new TtlCache<number, ImpersonationLivenessRow | null>(SUBJECT_CACHE_TTL_MS, {
+  staleWhileRevalidate: false,
+});
 
 async function loadImpersonationRow(id: number): Promise<ImpersonationLivenessRow | null> {
-  const [row] = await db.select({ tokenId: impersonationSessions.tokenId, expiresAt: impersonationSessions.expiresAt, endedAt: impersonationSessions.endedAt })
+  const [row] = await db
+    .select({
+      tokenId: impersonationSessions.tokenId,
+      expiresAt: impersonationSessions.expiresAt,
+      endedAt: impersonationSessions.endedAt,
+    })
     .from(impersonationSessions)
     .where(eq(impersonationSessions.id, id))
     .limit(1);
@@ -124,7 +136,8 @@ export function invalidateImpersonationSubject(id: number): void {
 }
 
 async function loadTenantRow(tenantId: number): Promise<TenantLivenessRow | null> {
-  const [row] = await db.select({ status: tenants.status, expireAt: tenants.expireAt })
+  const [row] = await db
+    .select({ status: tenants.status, expireAt: tenants.expireAt })
     .from(tenants)
     .where(eq(tenants.id, tenantId))
     .limit(1);
@@ -219,7 +232,12 @@ export async function checkAdminJwtSubject(payload: JwtPayload): Promise<AdminJw
   // must be live as well; otherwise an old switched-tenant token survives a
   // tenant suspension even though the platform account itself is active.
   if (payload.viewingTenantId != null) {
-    if (!isSuperAdmin(payload) || dbTenantId !== null || !Number.isInteger(payload.viewingTenantId) || payload.viewingTenantId <= 0) {
+    if (
+      !isSuperAdmin(payload) ||
+      dbTenantId !== null ||
+      !Number.isInteger(payload.viewingTenantId) ||
+      payload.viewingTenantId <= 0
+    ) {
       return { ok: false, status: 401, message: '登录状态已失效，请重新登录' };
     }
     const viewingTenantId = payload.viewingTenantId;
@@ -234,14 +252,21 @@ export async function checkAdminJwtSubject(payload: JwtPayload): Promise<AdminJw
   // 记录行（已结束 / 已到期 / jti 不匹配）是 Redis 黑名单之外的权威兜底（Redis 重启后黑名单丢失也不会复活）
   if (payload.impersonation) {
     const { id, byUserId } = payload.impersonation;
-    if (!Number.isInteger(id) || id <= 0 || !Number.isInteger(byUserId) || byUserId <= 0 || byUserId === payload.userId) {
+    if (
+      !Number.isInteger(id) ||
+      id <= 0 ||
+      !Number.isInteger(byUserId) ||
+      byUserId <= 0 ||
+      byUserId === payload.userId
+    ) {
       return { ok: false, status: 401, message: '无效的访问令牌' };
     }
     const [operatorRow, record] = await Promise.all([
       subjectRows.get(byUserId, () => loadSubjectRow(byUserId)),
       impersonationRows.get(id, () => loadImpersonationRow(id)),
     ]);
-    if (!checkSubjectLiveness(operatorRow).ok) return { ok: false, status: 401, message: '模拟会话已失效：操作者账号不可用' };
+    if (!checkSubjectLiveness(operatorRow).ok)
+      return { ok: false, status: 401, message: '模拟会话已失效：操作者账号不可用' };
     if (!record || record.tokenId !== payload.jti || record.endedAt !== null || record.expiresAt <= new Date()) {
       return { ok: false, status: 401, message: '模拟会话已结束' };
     }
@@ -265,10 +290,9 @@ function touchApiTokenLastUsed(token: ApiTokenRow): void {
   token.lastUsedAt = now;
   db.update(userApiTokens)
     .set({ lastUsedAt: now })
-    .where(and(
-      eq(userApiTokens.id, token.id),
-      or(isNull(userApiTokens.lastUsedAt), lt(userApiTokens.lastUsedAt, cutoff)),
-    ))
+    .where(
+      and(eq(userApiTokens.id, token.id), or(isNull(userApiTokens.lastUsedAt), lt(userApiTokens.lastUsedAt, cutoff))),
+    )
     .catch((err) => logger.warn('[Auth] API token last-used update failed:', err));
 }
 
@@ -310,8 +334,11 @@ export async function authenticateAdminRequest(c: Context): Promise<JwtPayload> 
     }
 
     // Delegate signature and claims verification to Hono's official JWT middleware.
-    try { await jwtMiddleware(c, async () => {}); }
-    catch { throw new HTTPException(401, { message: '登录已过期' }); }
+    try {
+      await jwtMiddleware(c, async () => {});
+    } catch {
+      throw new HTTPException(401, { message: '登录已过期' });
+    }
     const payload = c.get('jwtPayload') as JwtPayload;
 
     // 安全隔离：拒绝会员 token 访问管理端接口（会员 token 带 type='member'）
@@ -333,7 +360,11 @@ export async function authenticateAdminRequest(c: Context): Promise<JwtPayload> 
     // (each best-effort: Redis errors log a warning and never block the request)
     if (payload.jti) {
       const jti = payload.jti;
-      const { revoked, touched } = await checkSessionLiveness(jti, { revocation: getTokenRevocation, touch: touchSession, logPrefix: '[Auth]' });
+      const { revoked, touched } = await checkSessionLiveness(jti, {
+        revocation: getTokenRevocation,
+        touch: touchSession,
+        logPrefix: '[Auth]',
+      });
       if (revoked) {
         throw new SessionRevokedException(revoked);
       }
@@ -341,7 +372,11 @@ export async function authenticateAdminRequest(c: Context): Promise<JwtPayload> 
       // (best-effort: any failure here must not block the request)
       if (!touched) {
         try {
-          const [u] = await db.select({ nickname: users.nickname }).from(users).where(eq(users.id, subject.payload.userId)).limit(1);
+          const [u] = await db
+            .select({ nickname: users.nickname })
+            .from(users)
+            .where(eq(users.id, subject.payload.userId))
+            .limit(1);
           if (u) {
             registerSession({
               tokenId: jti,
@@ -354,7 +389,9 @@ export async function authenticateAdminRequest(c: Context): Promise<JwtPayload> 
               loginAt: new Date(),
               impersonatorId: subject.payload.impersonation?.byUserId ?? null,
               impersonatorName: subject.payload.impersonation?.byUsername ?? null,
-            }).catch(() => { /* best-effort, ignore errors */ });
+            }).catch(() => {
+              /* best-effort, ignore errors */
+            });
           }
         } catch (err) {
           logger.warn('[Auth] Session lazy re-register failed, allowing request:', err);
@@ -373,8 +410,9 @@ export async function authenticateAdminRequest(c: Context): Promise<JwtPayload> 
 
 export const authMiddleware = createMiddleware<AuthEnv>(async (c, next) => {
   let payload: JwtPayload;
-  try { payload = await authenticateAdminRequest(c); }
-  catch (error) {
+  try {
+    payload = await authenticateAdminRequest(c);
+  } catch (error) {
     if (error instanceof SessionRevokedException) return c.json(sessionRevokedBody(error.reason), 401);
     if (error instanceof HTTPException) return c.json(errBody(error.message, error.status), error.status);
     throw error;

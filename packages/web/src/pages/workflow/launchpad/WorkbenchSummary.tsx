@@ -21,12 +21,48 @@ interface CardSpec {
 }
 
 const CARDS: readonly CardSpec[] = [
-  { key: 'pending', title: '待我审批', icon: <ClipboardCheck size={16} />, to: '/workflow/pending', accent: 'var(--semi-color-primary)' },
-  { key: 'consultsPending', title: '待我协办', icon: <MessageSquareText size={16} />, to: '/workflow/pending?consults=1', accent: 'var(--semi-color-primary)' },
-  { key: 'ccUnread', title: '抄送未读', icon: <Send size={16} />, to: '/workflow/cc', accent: 'var(--semi-color-info)' },
-  { key: 'myReturned', title: '退回待修改', icon: <Undo2 size={16} />, to: '/workflow/applications?status=returned', accent: 'var(--semi-color-warning)' },
-  { key: 'myDrafts', title: '我的草稿', icon: <FileEdit size={16} />, to: '/workflow/applications?status=draft', accent: 'var(--semi-color-text-1)' },
-  { key: 'myRunning', title: '审批中', icon: <Hourglass size={16} />, to: '/workflow/applications?status=running', accent: 'var(--semi-color-text-1)' },
+  {
+    key: 'pending',
+    title: '待我审批',
+    icon: <ClipboardCheck size={16} />,
+    to: '/workflow/pending',
+    accent: 'var(--semi-color-primary)',
+  },
+  {
+    key: 'consultsPending',
+    title: '待我协办',
+    icon: <MessageSquareText size={16} />,
+    to: '/workflow/pending?consults=1',
+    accent: 'var(--semi-color-primary)',
+  },
+  {
+    key: 'ccUnread',
+    title: '抄送未读',
+    icon: <Send size={16} />,
+    to: '/workflow/cc',
+    accent: 'var(--semi-color-info)',
+  },
+  {
+    key: 'myReturned',
+    title: '退回待修改',
+    icon: <Undo2 size={16} />,
+    to: '/workflow/applications?status=returned',
+    accent: 'var(--semi-color-warning)',
+  },
+  {
+    key: 'myDrafts',
+    title: '我的草稿',
+    icon: <FileEdit size={16} />,
+    to: '/workflow/applications?status=draft',
+    accent: 'var(--semi-color-text-1)',
+  },
+  {
+    key: 'myRunning',
+    title: '审批中',
+    icon: <Hourglass size={16} />,
+    to: '/workflow/applications?status=running',
+    accent: 'var(--semi-color-text-1)',
+  },
 ];
 
 const ZERO_COLOR = 'var(--semi-color-text-3)';
@@ -45,7 +81,7 @@ export default function WorkbenchSummary() {
       <StatGrid minItemWidth={150} gap={12}>
         {visible.map((card) => {
           const value = data?.[card.key] ?? null;
-          const overdue = card.key === 'pending' ? data?.pendingOverdue ?? 0 : 0;
+          const overdue = card.key === 'pending' ? (data?.pendingOverdue ?? 0) : 0;
           return (
             <StatCard
               key={card.key}
@@ -53,7 +89,13 @@ export default function WorkbenchSummary() {
               icon={card.icon}
               value={isPending || value === null ? LOADING_VALUE : value}
               accent={value ? card.accent : ZERO_COLOR}
-              sub={overdue > 0 ? <Typography.Text type="danger" size="small">超时 {overdue}</Typography.Text> : undefined}
+              sub={
+                overdue > 0 ? (
+                  <Typography.Text type="danger" size="small">
+                    超时 {overdue}
+                  </Typography.Text>
+                ) : undefined
+              }
               onClick={() => void navigate({ href: card.to })}
             />
           );

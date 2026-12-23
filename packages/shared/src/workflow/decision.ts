@@ -39,16 +39,16 @@ const GATEWAY_TYPES = new Set<WorkflowNodeConfig['type']>([
 /** 触发器是否为“门控”语义：token 停在节点，等异步作业/外部回调完成才继续 */
 export function isGatedTrigger(cfg: { triggerType?: string; onFailure?: string } | null | undefined): boolean {
   if (!cfg) return false;
-  return cfg.triggerType === 'callback'
-    || cfg.onFailure === 'block'
-    || cfg.triggerType === 'updateData'
-    || cfg.triggerType === 'deleteData';
+  return (
+    cfg.triggerType === 'callback' ||
+    cfg.onFailure === 'block' ||
+    cfg.triggerType === 'updateData' ||
+    cfg.triggerType === 'deleteData'
+  );
 }
 
 function isAutomaticNode(node: WorkflowNodeConfig): boolean {
-  return node.approvalType === 'autoApprove'
-    || node.approvalType === 'autoReject'
-    || node.approveMethod === 'auto';
+  return node.approvalType === 'autoApprove' || node.approvalType === 'autoReject' || node.approveMethod === 'auto';
 }
 
 export function classifyWorkflowNode(node: WorkflowNodeConfig): WorkflowNodeBehavior {
@@ -100,33 +100,46 @@ export function selectWorkflowPathBranches(
   if (node.type === 'exclusiveGateway' || node.type === 'routeGateway') {
     // 汇聚网关通常只有一个出口：不是“条件默认分支”，避免把「所有条件均不成立」错误地挂到汇聚后的主线
     if (edges.length <= 1) return edges.map(() => ({ status: 'matched' as const, reason: '正常后续路径' }));
-    let earlierUnknown = false, certainCandidate = false;
-    const firstDefault = edges.findIndex(edge => !workflowEdgeHasCondition(edge));
-    const selected = edges.map(edge => {
+    let earlierUnknown = false,
+      certainCandidate = false;
+    const firstDefault = edges.findIndex((edge) => !workflowEdgeHasCondition(edge));
+    const selected = edges.map((edge) => {
       if (!workflowEdgeHasCondition(edge)) return { status: 'excluded' as const, reason: '未使用的默认分支' };
       if (certainCandidate) return { status: 'excluded' as const, reason: '前面已有成立的优先分支' };
       const result = condition(edge);
       if (result.status === 'excluded') return result;
-      if (result.status === 'unknown') { earlierUnknown = true; return result; }
+      if (result.status === 'unknown') {
+        earlierUnknown = true;
+        return result;
+      }
       certainCandidate = true;
       return earlierUnknown ? { status: 'unknown' as const, reason: '前面的优先分支尚不确定' } : result;
     });
-    if (firstDefault >= 0) selected[firstDefault] = certainCandidate
-      ? { status: 'excluded', reason: '已有成立的条件分支' }
-      : earlierUnknown ? { status: 'unknown', reason: '条件尚不确定，暂不能确定默认分支' }
-        : { status: 'matched', reason: '所有条件均不成立，使用默认分支' };
+    if (firstDefault >= 0)
+      selected[firstDefault] = certainCandidate
+        ? { status: 'excluded', reason: '已有成立的条件分支' }
+        : earlierUnknown
+          ? { status: 'unknown', reason: '条件尚不确定，暂不能确定默认分支' }
+          : { status: 'matched', reason: '所有条件均不成立，使用默认分支' };
     return selected;
   }
   if (node.type === 'inclusiveGateway' && edges.length > 1) {
-    const selected = edges.map(edge => workflowEdgeHasCondition(edge) ? condition(edge) : { status: 'excluded' as const, reason: '未使用的默认分支' });
+    const selected = edges.map((edge) =>
+      workflowEdgeHasCondition(edge) ? condition(edge) : { status: 'excluded' as const, reason: '未使用的默认分支' },
+    );
     const conditional = selected.filter((_, index) => workflowEdgeHasCondition(edges[index]));
     // The existing inclusive engine takes the last unconditional fallback; valid designer graphs have one.
-    const fallback = edges.reduce((last, edge, index) => !workflowEdgeHasCondition(edge) ? index : last, -1);
-    if (fallback >= 0) selected[fallback] = conditional.some(result => result.status === 'matched')
-      ? { status: 'excluded', reason: '已有成立的条件分支' }
-      : conditional.some(result => result.status === 'unknown') ? { status: 'unknown', reason: '条件尚不确定，暂不能确定默认分支' }
-        : { status: 'matched', reason: '所有条件均不成立，使用默认分支' };
+    const fallback = edges.reduce((last, edge, index) => (!workflowEdgeHasCondition(edge) ? index : last), -1);
+    if (fallback >= 0)
+      selected[fallback] = conditional.some((result) => result.status === 'matched')
+        ? { status: 'excluded', reason: '已有成立的条件分支' }
+        : conditional.some((result) => result.status === 'unknown')
+          ? { status: 'unknown', reason: '条件尚不确定，暂不能确定默认分支' }
+          : { status: 'matched', reason: '所有条件均不成立，使用默认分支' };
     return selected;
   }
-  return edges.map(() => ({ status: 'matched', reason: node.type === 'parallelGateway' ? '并行分支均需经过' : '正常后续路径' }));
+  return edges.map(() => ({
+    status: 'matched',
+    reason: node.type === 'parallelGateway' ? '并行分支均需经过' : '正常后续路径',
+  }));
 }

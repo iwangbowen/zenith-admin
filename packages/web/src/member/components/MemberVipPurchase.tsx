@@ -17,7 +17,9 @@ export default function MemberVipPurchase() {
     if (!payMethod) return;
     requestId.current ??= crypto.randomUUID();
     try {
-      const { payParams, orderNo } = await purchase.mutateAsync({ body: { payMethod, idempotencyKey: requestId.current } });
+      const { payParams, orderNo } = await purchase.mutateAsync({
+        body: { payMethod, idempotencyKey: requestId.current },
+      });
       requestId.current = null;
       if (payParams.payUrl) {
         globalThis.location.assign(payParams.payUrl);
@@ -28,7 +30,12 @@ export default function MemberVipPurchase() {
       } else {
         Modal.info({
           title: payParams.codeUrl ? '扫码支付' : '订单已创建',
-          content: <>{payParams.codeUrl && <QRCodeSVG value={payParams.codeUrl} />}<p>订单号 {orderNo}</p></>,
+          content: (
+            <>
+              {payParams.codeUrl && <QRCodeSVG value={payParams.codeUrl} />}
+              <p>订单号 {orderNo}</p>
+            </>
+          ),
         });
       }
     } catch {
@@ -37,13 +44,31 @@ export default function MemberVipPurchase() {
   };
   return (
     <section className="mc-card">
-      <h2>{name} · {days} 天</h2>
+      <h2>
+        {name} · {days} 天
+      </h2>
       <Space wrap>
-        <Select value={payMethod} aria-label="单次购买支付方式" optionList={methods.map((entry) => ({
-          value: entry.method, label: entry.label,
-        }))} onChange={(value) => { setMethod(value as PaymentCashierMethod); requestId.current = null; }} />
-        <Button type="primary" theme="solid" disabled={!payMethod} loading={purchase.isPending}
-          onClick={() => void handlePurchase()}>单次购买 · {formatYuan(amount)}</Button>
+        <Select
+          value={payMethod}
+          aria-label="单次购买支付方式"
+          optionList={methods.map((entry) => ({
+            value: entry.method,
+            label: entry.label,
+          }))}
+          onChange={(value) => {
+            setMethod(value as PaymentCashierMethod);
+            requestId.current = null;
+          }}
+        />
+        <Button
+          type="primary"
+          theme="solid"
+          disabled={!payMethod}
+          loading={purchase.isPending}
+          onClick={() => void handlePurchase()}
+        >
+          单次购买 · {formatYuan(amount)}
+        </Button>
       </Space>
     </section>
   );

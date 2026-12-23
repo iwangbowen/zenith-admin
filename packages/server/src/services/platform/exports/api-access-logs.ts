@@ -1,8 +1,17 @@
 import { desc, lt, lte } from 'drizzle-orm';
-import { API_ACCESS_CREDENTIAL_LABELS, API_ACCESS_ACCESSOR_TYPE_LABELS, apiAccessLogListQuery } from '@zenith/shared/platform';
+import {
+  API_ACCESS_CREDENTIAL_LABELS,
+  API_ACCESS_ACCESSOR_TYPE_LABELS,
+  apiAccessLogListQuery,
+} from '@zenith/shared/platform';
 import { db } from '../../../db/index';
 import { apiAccessLogs } from '../../../db/schema';
-import { buildApiAccessLogsWhere, apiAccessLogSummaryColumns, assertApiAccessLogScope, type ApiAccessLogsListFilter } from '../api-access-logs.service';
+import {
+  buildApiAccessLogsWhere,
+  apiAccessLogSummaryColumns,
+  assertApiAccessLogScope,
+  type ApiAccessLogsListFilter,
+} from '../api-access-logs.service';
 import { buildWhere } from '../../../lib/where-helpers';
 import type { JwtPayload } from '../../../middleware/auth';
 import { defineExport } from '../../../lib/export-center/registry';
@@ -33,20 +42,37 @@ function normalizeQuery(query: Record<string, unknown>) {
 
 async function* streamRows(query: ApiAccessLogsListFilter, user: JwtPayload) {
   const where = buildApiAccessLogsWhere(query, user);
-  const [max] = await db.select({ id: apiAccessLogs.id }).from(apiAccessLogs).where(where).orderBy(desc(apiAccessLogs.id)).limit(1);
+  const [max] = await db
+    .select({ id: apiAccessLogs.id })
+    .from(apiAccessLogs)
+    .where(where)
+    .orderBy(desc(apiAccessLogs.id))
+    .limit(1);
   if (!max) return;
   let cursor: number | undefined;
   while (true) {
-    const rows = await db.select(apiAccessLogSummaryColumns).from(apiAccessLogs)
-      .where(buildWhere(where, lte(apiAccessLogs.id, max.id), cursor === undefined ? undefined : lt(apiAccessLogs.id, cursor)))
-      .orderBy(desc(apiAccessLogs.id)).limit(1000);
+    const rows = await db
+      .select(apiAccessLogSummaryColumns)
+      .from(apiAccessLogs)
+      .where(
+        buildWhere(
+          where,
+          lte(apiAccessLogs.id, max.id),
+          cursor === undefined ? undefined : lt(apiAccessLogs.id, cursor),
+        ),
+      )
+      .orderBy(desc(apiAccessLogs.id))
+      .limit(1000);
     if (rows.length === 0) return;
     yield* rows;
     cursor = rows[rows.length - 1].id;
   }
 }
 
-export const apiAccessLogsExportDefinition = defineExport<ApiAccessLogsListFilter & Record<string, unknown>, Record<string, unknown>>({
+export const apiAccessLogsExportDefinition = defineExport<
+  ApiAccessLogsListFilter & Record<string, unknown>,
+  Record<string, unknown>
+>({
   entity: 'system.api-access-logs',
   moduleName: 'API 访问日志',
   filenamePrefix: 'API访问日志',
@@ -56,7 +82,10 @@ export const apiAccessLogsExportDefinition = defineExport<ApiAccessLogsListFilte
   execution: { mode: 'auto', syncMaxRows: 5000, syncModeOverridesAsyncPolicies: false },
   retention: { normalDays: 7, sensitiveDays: 3, rawDays: 3 },
   columns,
-  prepareQuery: async (query, user) => { assertApiAccessLogScope(user); return normalizeQuery(query); },
+  prepareQuery: async (query, user) => {
+    assertApiAccessLogScope(user);
+    return normalizeQuery(query);
+  },
   countRows: async (query, user) => db.$count(apiAccessLogs, buildApiAccessLogsWhere(normalizeQuery(query), user)),
   streamRows: (query, user) => streamRows(normalizeQuery(query), user),
 });

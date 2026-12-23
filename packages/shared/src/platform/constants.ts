@@ -1,14 +1,48 @@
 import { createLabelOptions, createLabelOptionsFromMap } from '../core/enum-options';
 import type { FileObjectAcl } from './types';
 
-export const API_ACCESS_ACCESSOR_TYPES = ['admin_user', 'member_user', 'open_application', 'device_client', 'anonymous'] as const;
+export const API_ACCESS_ACCESSOR_TYPES = [
+  'admin_user',
+  'member_user',
+  'open_application',
+  'device_client',
+  'anonymous',
+] as const;
 export type ApiAccessAccessorType = (typeof API_ACCESS_ACCESSOR_TYPES)[number];
-export const API_ACCESS_ACCESSOR_TYPE_LABELS: Record<ApiAccessAccessorType, string> = { admin_user: '管理端用户', member_user: '会员端用户', open_application: '开放平台应用', device_client: '设备客户端', anonymous: '未登录访问' };
-export const API_ACCESS_ACCESSOR_TYPE_OPTIONS = createLabelOptions(API_ACCESS_ACCESSOR_TYPES, API_ACCESS_ACCESSOR_TYPE_LABELS);
-export const API_ACCESS_CREDENTIAL_TYPES = ['admin_session', 'admin_api_token', 'member_session', 'open_oauth', 'open_signature', 'device_signature', 'none'] as const;
+export const API_ACCESS_ACCESSOR_TYPE_LABELS: Record<ApiAccessAccessorType, string> = {
+  admin_user: '管理端用户',
+  member_user: '会员端用户',
+  open_application: '开放平台应用',
+  device_client: '设备客户端',
+  anonymous: '未登录访问',
+};
+export const API_ACCESS_ACCESSOR_TYPE_OPTIONS = createLabelOptions(
+  API_ACCESS_ACCESSOR_TYPES,
+  API_ACCESS_ACCESSOR_TYPE_LABELS,
+);
+export const API_ACCESS_CREDENTIAL_TYPES = [
+  'admin_session',
+  'admin_api_token',
+  'member_session',
+  'open_oauth',
+  'open_signature',
+  'device_signature',
+  'none',
+] as const;
 export type ApiAccessCredentialType = (typeof API_ACCESS_CREDENTIAL_TYPES)[number];
-export const API_ACCESS_CREDENTIAL_LABELS: Record<ApiAccessCredentialType, string> = { admin_session: '管理端登录态', admin_api_token: '管理端 API Token', member_session: '会员端登录态', open_oauth: '开放平台 OAuth2', open_signature: '开放平台应用签名', device_signature: '设备签名', none: '未使用凭证' };
-export const API_ACCESS_CREDENTIAL_OPTIONS = createLabelOptions(API_ACCESS_CREDENTIAL_TYPES, API_ACCESS_CREDENTIAL_LABELS);
+export const API_ACCESS_CREDENTIAL_LABELS: Record<ApiAccessCredentialType, string> = {
+  admin_session: '管理端登录态',
+  admin_api_token: '管理端 API Token',
+  member_session: '会员端登录态',
+  open_oauth: '开放平台 OAuth2',
+  open_signature: '开放平台应用签名',
+  device_signature: '设备签名',
+  none: '未使用凭证',
+};
+export const API_ACCESS_CREDENTIAL_OPTIONS = createLabelOptions(
+  API_ACCESS_CREDENTIAL_TYPES,
+  API_ACCESS_CREDENTIAL_LABELS,
+);
 
 // ─── WebSocket ────────────────────────────────────────────────────────────────
 
@@ -50,15 +84,19 @@ export const FILE_OBJECT_ACL_LABELS: Record<FileObjectAcl, string> = {
   'public-read-write': '公共读写',
 };
 
-export const FILE_OBJECT_ACL_OPTIONS: Array<{ value: FileObjectAcl; label: string }> =
-  createLabelOptions(FILE_OBJECT_ACLS, FILE_OBJECT_ACL_LABELS);
+export const FILE_OBJECT_ACL_OPTIONS: Array<{ value: FileObjectAcl; label: string }> = createLabelOptions(
+  FILE_OBJECT_ACLS,
+  FILE_OBJECT_ACL_LABELS,
+);
 
 /**
  * 各 provider 支持的对象级读写权限（canned ACL）；default = 继承 Bucket（上传时不发送 ACL 参数）。
  * COS 对象级 ACL 无 public-read-write；BOS 对象级 ACL 仅 private / public-read。
  * 未列出的 provider（local/kodo/azure/sftp）不支持对象级 ACL。
  */
-export const FILE_OBJECT_ACL_SUPPORT: Partial<Record<(typeof FILE_STORAGE_PROVIDERS)[number], readonly (typeof FILE_OBJECT_ACLS)[number][]>> = {
+export const FILE_OBJECT_ACL_SUPPORT: Partial<
+  Record<(typeof FILE_STORAGE_PROVIDERS)[number], readonly (typeof FILE_OBJECT_ACLS)[number][]>
+> = {
   oss: ['default', 'private', 'public-read', 'public-read-write'],
   s3: ['default', 'private', 'public-read', 'public-read-write'],
   cos: ['default', 'private', 'public-read'],
@@ -76,13 +114,15 @@ export const FILE_UPLOAD_DUPLICATE_POLICY_LABELS: Record<FileUploadDuplicatePoli
   keep: '保留两份',
   skip: '跳过重复文件',
 };
-export const FILE_UPLOAD_DUPLICATE_POLICY_OPTIONS = createLabelOptions(FILE_UPLOAD_DUPLICATE_POLICIES, FILE_UPLOAD_DUPLICATE_POLICY_LABELS);
+export const FILE_UPLOAD_DUPLICATE_POLICY_OPTIONS = createLabelOptions(
+  FILE_UPLOAD_DUPLICATE_POLICIES,
+  FILE_UPLOAD_DUPLICATE_POLICY_LABELS,
+);
 
 /** 各云对象存储支持的浏览器直传凭证；本地磁盘与 SFTP 只能走服务端中转 */
-export const FILE_DIRECT_UPLOAD_SUPPORT: Partial<Record<
-  (typeof FILE_STORAGE_PROVIDERS)[number],
-  'presigned-put' | 'sas' | 'upload-token'
->> = {
+export const FILE_DIRECT_UPLOAD_SUPPORT: Partial<
+  Record<(typeof FILE_STORAGE_PROVIDERS)[number], 'presigned-put' | 'sas' | 'upload-token'>
+> = {
   oss: 'presigned-put',
   s3: 'presigned-put',
   cos: 'presigned-put',
@@ -109,7 +149,13 @@ export const FILE_UPLOAD_CORS_REQUIREMENTS = {
  * - public-bucket：Bucket ACL 为公共读，对象继承；
  * - public-domain：自定义域名 / CDN 公开，Bucket 可保持私有。
  */
-export const FILE_ACCESS_STRATEGIES = ['proxy', 'presigned', 'public-object', 'public-bucket', 'public-domain'] as const;
+export const FILE_ACCESS_STRATEGIES = [
+  'proxy',
+  'presigned',
+  'public-object',
+  'public-bucket',
+  'public-domain',
+] as const;
 export type FileAccessStrategy = (typeof FILE_ACCESS_STRATEGIES)[number];
 
 /** 直链解析结果（对外 API 的 `strategy` 字段），与配置里的 accessStrategy 区分 */
@@ -129,13 +175,18 @@ export const AZURE_CONTAINER_ACCESS_LABELS: Record<AzureContainerAccessLevel, st
   container: '容器及 Blob 公开读',
 };
 
-export const AZURE_CONTAINER_ACCESS_OPTIONS = createLabelOptions(AZURE_CONTAINER_ACCESS_LEVELS, AZURE_CONTAINER_ACCESS_LABELS);
+export const AZURE_CONTAINER_ACCESS_OPTIONS = createLabelOptions(
+  AZURE_CONTAINER_ACCESS_LEVELS,
+  AZURE_CONTAINER_ACCESS_LABELS,
+);
 
 /** 各 provider 的 Bucket 权限探测 / 设置能力；未列出的 provider 不支持云端实时管理 */
-export const FILE_BUCKET_ACCESS_SUPPORT: Partial<Record<
-  (typeof FILE_STORAGE_PROVIDERS)[number],
-  { probe: boolean; aclOptions: readonly FileBucketAcl[]; setBlockPublicAccess: boolean }
->> = {
+export const FILE_BUCKET_ACCESS_SUPPORT: Partial<
+  Record<
+    (typeof FILE_STORAGE_PROVIDERS)[number],
+    { probe: boolean; aclOptions: readonly FileBucketAcl[]; setBlockPublicAccess: boolean }
+  >
+> = {
   oss: { probe: true, aclOptions: FILE_BUCKET_ACLS, setBlockPublicAccess: true },
   s3: { probe: true, aclOptions: FILE_BUCKET_ACLS, setBlockPublicAccess: true },
   cos: { probe: true, aclOptions: FILE_BUCKET_ACLS, setBlockPublicAccess: false },
@@ -169,8 +220,10 @@ export const STORAGE_BROWSE_MODE_LABELS: Record<StorageBrowseMode, string> = {
   unregistered: '仅未收录',
 };
 
-export const STORAGE_BROWSE_MODE_OPTIONS: Array<{ value: StorageBrowseMode; label: string }> =
-  createLabelOptions(STORAGE_BROWSE_MODES, STORAGE_BROWSE_MODE_LABELS);
+export const STORAGE_BROWSE_MODE_OPTIONS: Array<{ value: StorageBrowseMode; label: string }> = createLabelOptions(
+  STORAGE_BROWSE_MODES,
+  STORAGE_BROWSE_MODE_LABELS,
+);
 
 /** 文件列表按 MIME 大类筛选 */
 export const FILE_TYPE_FILTERS = ['image', 'video', 'audio', 'document'] as const;
@@ -183,8 +236,10 @@ export const FILE_TYPE_FILTER_LABELS: Record<FileTypeFilter, string> = {
   document: '文档',
 };
 
-export const FILE_TYPE_FILTER_OPTIONS: Array<{ value: FileTypeFilter; label: string }> =
-  createLabelOptions(FILE_TYPE_FILTERS, FILE_TYPE_FILTER_LABELS);
+export const FILE_TYPE_FILTER_OPTIONS: Array<{ value: FileTypeFilter; label: string }> = createLabelOptions(
+  FILE_TYPE_FILTERS,
+  FILE_TYPE_FILTER_LABELS,
+);
 
 /** 文件访问直链用途：download 时云直链附带 attachment disposition */
 export const FILE_ACCESS_PURPOSES = ['preview', 'download'] as const;
@@ -221,8 +276,10 @@ export const RATE_LIMIT_KEY_TYPE_LABELS: Record<RateLimitKeyType, string> = {
   ip_path: 'IP + 路径',
 };
 
-export const RATE_LIMIT_KEY_TYPE_OPTIONS: Array<{ value: RateLimitKeyType; label: string }> =
-  createLabelOptions(RATE_LIMIT_KEY_TYPES, RATE_LIMIT_KEY_TYPE_LABELS);
+export const RATE_LIMIT_KEY_TYPE_OPTIONS: Array<{ value: RateLimitKeyType; label: string }> = createLabelOptions(
+  RATE_LIMIT_KEY_TYPES,
+  RATE_LIMIT_KEY_TYPE_LABELS,
+);
 
 /** enforce=超限拦截；monitor=观察模式（超限只记数不拦截，用于新规则安全调参） */
 export const RATE_LIMIT_MODES = ['enforce', 'monitor'] as const;
@@ -233,8 +290,10 @@ export const RATE_LIMIT_MODE_LABELS: Record<RateLimitMode, string> = {
   monitor: '观察',
 };
 
-export const RATE_LIMIT_MODE_OPTIONS: Array<{ value: RateLimitMode; label: string }> =
-  createLabelOptions(RATE_LIMIT_MODES, RATE_LIMIT_MODE_LABELS);
+export const RATE_LIMIT_MODE_OPTIONS: Array<{ value: RateLimitMode; label: string }> = createLabelOptions(
+  RATE_LIMIT_MODES,
+  RATE_LIMIT_MODE_LABELS,
+);
 
 /** fixed_window=固定窗口计数；sliding_window=两桶加权滑动窗口（消除窗口边界突刺） */
 export const RATE_LIMIT_ALGORITHMS = ['fixed_window', 'sliding_window'] as const;
@@ -245,8 +304,10 @@ export const RATE_LIMIT_ALGORITHM_LABELS: Record<RateLimitAlgorithm, string> = {
   sliding_window: '滑动窗口',
 };
 
-export const RATE_LIMIT_ALGORITHM_OPTIONS: Array<{ value: RateLimitAlgorithm; label: string }> =
-  createLabelOptions(RATE_LIMIT_ALGORITHMS, RATE_LIMIT_ALGORITHM_LABELS);
+export const RATE_LIMIT_ALGORITHM_OPTIONS: Array<{ value: RateLimitAlgorithm; label: string }> = createLabelOptions(
+  RATE_LIMIT_ALGORITHMS,
+  RATE_LIMIT_ALGORITHM_LABELS,
+);
 
 /** 限流窗口时长的表单输入单位（表单输入 值 × 单位 → windowMs） */
 export const RATE_LIMIT_WINDOW_UNITS = ['second', 'minute', 'hour'] as const;
@@ -258,8 +319,10 @@ export const RATE_LIMIT_WINDOW_UNIT_LABELS: Record<RateLimitWindowUnit, string> 
   hour: '小时',
 };
 
-export const RATE_LIMIT_WINDOW_UNIT_OPTIONS: Array<{ value: RateLimitWindowUnit; label: string }> =
-  createLabelOptions(RATE_LIMIT_WINDOW_UNITS, RATE_LIMIT_WINDOW_UNIT_LABELS);
+export const RATE_LIMIT_WINDOW_UNIT_OPTIONS: Array<{ value: RateLimitWindowUnit; label: string }> = createLabelOptions(
+  RATE_LIMIT_WINDOW_UNITS,
+  RATE_LIMIT_WINDOW_UNIT_LABELS,
+);
 
 /** 规则挂载来源：code=代码挂载；path=路径绑定；code_path=两者皆有；none=未生效（死规则） */
 export const RATE_LIMIT_MOUNT_SOURCES = ['code', 'path', 'code_path', 'none'] as const;
@@ -288,16 +351,20 @@ export const FILE_ACCESS_STRATEGY_LABELS: Record<FileAccessStrategy, string> = {
   'public-domain': '公开直链（自定义域名 / CDN）',
 };
 
-export const FILE_ACCESS_STRATEGY_OPTIONS: Array<{ value: FileAccessStrategy; label: string }> =
-  createLabelOptions(FILE_ACCESS_STRATEGIES, FILE_ACCESS_STRATEGY_LABELS);
+export const FILE_ACCESS_STRATEGY_OPTIONS: Array<{ value: FileAccessStrategy; label: string }> = createLabelOptions(
+  FILE_ACCESS_STRATEGIES,
+  FILE_ACCESS_STRATEGY_LABELS,
+);
 
 export const FILE_UPLOAD_MODE_LABELS: Record<FileUploadMode, string> = {
   'server-proxy': '服务端中转',
   'browser-direct': '浏览器直传',
 };
 
-export const FILE_UPLOAD_MODE_OPTIONS: Array<{ value: FileUploadMode; label: string }> =
-  createLabelOptions(FILE_UPLOAD_MODES, FILE_UPLOAD_MODE_LABELS);
+export const FILE_UPLOAD_MODE_OPTIONS: Array<{ value: FileUploadMode; label: string }> = createLabelOptions(
+  FILE_UPLOAD_MODES,
+  FILE_UPLOAD_MODE_LABELS,
+);
 
 export const FILE_BUCKET_ACL_LABELS: Record<FileBucketAcl, string> = {
   private: '私有',
@@ -305,8 +372,10 @@ export const FILE_BUCKET_ACL_LABELS: Record<FileBucketAcl, string> = {
   'public-read-write': '公共读写',
 };
 
-export const FILE_BUCKET_ACL_OPTIONS: Array<{ value: FileBucketAcl; label: string }> =
-  createLabelOptions(FILE_BUCKET_ACLS, FILE_BUCKET_ACL_LABELS);
+export const FILE_BUCKET_ACL_OPTIONS: Array<{ value: FileBucketAcl; label: string }> = createLabelOptions(
+  FILE_BUCKET_ACLS,
+  FILE_BUCKET_ACL_LABELS,
+);
 
 /** 临时签名有效期（秒）：默认 30 分钟，限制在 1 分钟 ~ 7 天（S3 SigV4 上限） */
 export const PRESIGNED_EXPIRY_DEFAULT_SECONDS = 1800;
@@ -352,8 +421,10 @@ export const OPERATION_LOG_RESULT_LABELS: Record<OperationLogResult, string> = {
   fail: '失败',
 };
 
-export const OPERATION_LOG_RESULT_OPTIONS: Array<{ value: OperationLogResult; label: string }> =
-  createLabelOptions(OPERATION_LOG_RESULTS, OPERATION_LOG_RESULT_LABELS);
+export const OPERATION_LOG_RESULT_OPTIONS: Array<{ value: OperationLogResult; label: string }> = createLabelOptions(
+  OPERATION_LOG_RESULTS,
+  OPERATION_LOG_RESULT_LABELS,
+);
 
 // ─── 意见反馈 ─────────────────────────────────────────────────────────────────
 
@@ -526,7 +597,8 @@ export const MONITOR_SYSTEM_TASKS = {
     title: '系统指标与采样落库',
     module: '系统监控',
     cronExpression: '* * * * *',
-    description: '每分钟将系统指标快照、pg_stat_statements Top SQL 采样与 WebSocket 连接趋势采样落库；SQL 采样间隔由「SQL 监控」设置控制。',
+    description:
+      '每分钟将系统指标快照、pg_stat_statements Top SQL 采样与 WebSocket 连接趋势采样落库；SQL 采样间隔由「SQL 监控」设置控制。',
     allowManualRun: true,
   },
   alerts: {
@@ -576,7 +648,14 @@ export const REGION_LEVEL_LABELS: Record<RegionLevel, string> = {
 // ─── 系统监控告警指标 ─────────────────────────────────────────────────────────
 
 /** 指标分组：决定告警规则表单里下拉的分组顺序 */
-export const MONITOR_METRIC_GROUPS = ['infra', 'scheduler', 'workflow', 'payment', 'openPlatform', 'analytics'] as const;
+export const MONITOR_METRIC_GROUPS = [
+  'infra',
+  'scheduler',
+  'workflow',
+  'payment',
+  'openPlatform',
+  'analytics',
+] as const;
 
 export type MonitorMetricGroup = (typeof MONITOR_METRIC_GROUPS)[number];
 
@@ -615,18 +694,46 @@ export interface MonitorMetricMeta {
  */
 export const MONITOR_METRICS = [
   // 基础设施
-  'cpu', 'memory', 'disk', 'swap', 'load1', 'procCpu', 'heap', 'loopLag',
-  'qps', 'errorRate', 'netRxBps', 'netTxBps', 'diskReadBps', 'diskWriteBps',
-  'logErrorPerMin', 'logWarnPerMin',
+  'cpu',
+  'memory',
+  'disk',
+  'swap',
+  'load1',
+  'procCpu',
+  'heap',
+  'loopLag',
+  'qps',
+  'errorRate',
+  'netRxBps',
+  'netTxBps',
+  'diskReadBps',
+  'diskWriteBps',
+  'logErrorPerMin',
+  'logWarnPerMin',
   // 后台调度（api / worker 拆分部署的执行面健康）
-  'schedulerWorkerNodes', 'schedulerQueueBacklog',
-  'jobsBacklog', 'jobsStuck', 'jobsDead', 'jobsFailed1h',
+  'schedulerWorkerNodes',
+  'schedulerQueueBacklog',
+  'jobsBacklog',
+  'jobsStuck',
+  'jobsDead',
+  'jobsFailed1h',
   // 流程引擎
-  'workflowHealth', 'workflowBacklog', 'workflowDeadLetter', 'workflowFailureRate', 'workflowStuckRunning',
+  'workflowHealth',
+  'workflowBacklog',
+  'workflowDeadLetter',
+  'workflowFailureRate',
+  'workflowStuckRunning',
   // 支付
-  'paymentFailureRate', 'paymentStuckPaying', 'paymentReconDiff', 'paymentEventBacklog', 'paymentWebhookFailureRate',
+  'paymentFailureRate',
+  'paymentStuckPaying',
+  'paymentReconDiff',
+  'paymentEventBacklog',
+  'paymentWebhookFailureRate',
   // 开放平台
-  'openApiErrorRate', 'openApiAppErrorRate', 'openWebhookFailureRate', 'openWebhookDisabledSubs',
+  'openApiErrorRate',
+  'openApiAppErrorRate',
+  'openWebhookFailureRate',
+  'openWebhookDisabledSubs',
   // 数据分析
   'replayStorageMb',
 ] as const;
@@ -634,56 +741,222 @@ export const MONITOR_METRICS = [
 export type MonitorMetric = (typeof MONITOR_METRICS)[number];
 
 export const MONITOR_METRIC_META: Record<MonitorMetric, MonitorMetricMeta> = {
-  jobsBacklog: { label: '作业总积压', group: 'scheduler', unit: 'count', scope: 'global', description: '已到期未领取的作业数；业务镜像行不重复计数' },
-  jobsStuck: { label: '作业卡死数', group: 'scheduler', unit: 'count', scope: 'global', description: '超过各域自动推进或回收窗口仍未推进的作业数' },
-  jobsDead: { label: '作业死信数', group: 'scheduler', unit: 'count', scope: 'global', description: '各作业源重试耗尽的死信总数' },
-  jobsFailed1h: { label: '近 1h 作业失败', group: 'scheduler', unit: 'count', scope: 'global', description: '按各域执行结束时间统计近一小时失败数' },
+  jobsBacklog: {
+    label: '作业总积压',
+    group: 'scheduler',
+    unit: 'count',
+    scope: 'global',
+    description: '已到期未领取的作业数；业务镜像行不重复计数',
+  },
+  jobsStuck: {
+    label: '作业卡死数',
+    group: 'scheduler',
+    unit: 'count',
+    scope: 'global',
+    description: '超过各域自动推进或回收窗口仍未推进的作业数',
+  },
+  jobsDead: {
+    label: '作业死信数',
+    group: 'scheduler',
+    unit: 'count',
+    scope: 'global',
+    description: '各作业源重试耗尽的死信总数',
+  },
+  jobsFailed1h: {
+    label: '近 1h 作业失败',
+    group: 'scheduler',
+    unit: 'count',
+    scope: 'global',
+    description: '按各域执行结束时间统计近一小时失败数',
+  },
   cpu: { label: 'CPU 使用率', group: 'infra', unit: 'percent', scope: 'global', description: '宿主机 CPU 使用率' },
-  memory: { label: '内存使用率', group: 'infra', unit: 'percent', scope: 'global', description: '宿主机物理内存使用率' },
-  disk: { label: '磁盘使用率', group: 'infra', unit: 'percent', scope: 'global', description: '所有挂载点中最高的磁盘使用率' },
+  memory: {
+    label: '内存使用率',
+    group: 'infra',
+    unit: 'percent',
+    scope: 'global',
+    description: '宿主机物理内存使用率',
+  },
+  disk: {
+    label: '磁盘使用率',
+    group: 'infra',
+    unit: 'percent',
+    scope: 'global',
+    description: '所有挂载点中最高的磁盘使用率',
+  },
   swap: { label: 'Swap 使用率', group: 'infra', unit: 'percent', scope: 'global', description: '交换分区使用率' },
   load1: { label: '系统负载(1m)', group: 'infra', unit: 'number', scope: 'global', description: '1 分钟平均负载' },
-  procCpu: { label: '进程 CPU', group: 'infra', unit: 'percent', scope: 'global', description: 'Node 进程自身 CPU 占用' },
+  procCpu: {
+    label: '进程 CPU',
+    group: 'infra',
+    unit: 'percent',
+    scope: 'global',
+    description: 'Node 进程自身 CPU 占用',
+  },
   heap: { label: '堆内存使用率', group: 'infra', unit: 'percent', scope: 'global', description: 'V8 堆内存使用率' },
-  loopLag: { label: '事件循环延迟', group: 'infra', unit: 'ms', scope: 'global', description: '近一个采样周期（约 10s）内事件循环延迟峰值（max），对同步阻塞尖峰敏感' },
+  loopLag: {
+    label: '事件循环延迟',
+    group: 'infra',
+    unit: 'ms',
+    scope: 'global',
+    description: '近一个采样周期（约 10s）内事件循环延迟峰值（max），对同步阻塞尖峰敏感',
+  },
   qps: { label: '请求 QPS', group: 'infra', unit: 'number', scope: 'global', description: 'HTTP 每秒请求数' },
   errorRate: { label: 'HTTP 错误率', group: 'infra', unit: 'percent', scope: 'global', description: 'HTTP 5xx 占比' },
   netRxBps: { label: '网络下行', group: 'infra', unit: 'bps', scope: 'global', description: '网卡接收速率' },
   netTxBps: { label: '网络上行', group: 'infra', unit: 'bps', scope: 'global', description: '网卡发送速率' },
   diskReadBps: { label: '磁盘读取', group: 'infra', unit: 'bps', scope: 'global', description: '磁盘读取速率' },
   diskWriteBps: { label: '磁盘写入', group: 'infra', unit: 'bps', scope: 'global', description: '磁盘写入速率' },
-  logErrorPerMin: { label: '日志 ERROR 频率', group: 'infra', unit: 'number', scope: 'global', description: '近 5 分钟应用日志 ERROR 级别平均每分钟条数；覆盖后台任务、事件订阅者等 HTTP 之外的错误' },
-  logWarnPerMin: { label: '日志 WARN 频率', group: 'infra', unit: 'number', scope: 'global', description: '近 5 分钟应用日志 WARN 级别平均每分钟条数' },
+  logErrorPerMin: {
+    label: '日志 ERROR 频率',
+    group: 'infra',
+    unit: 'number',
+    scope: 'global',
+    description: '近 5 分钟应用日志 ERROR 级别平均每分钟条数；覆盖后台任务、事件订阅者等 HTTP 之外的错误',
+  },
+  logWarnPerMin: {
+    label: '日志 WARN 频率',
+    group: 'infra',
+    unit: 'number',
+    scope: 'global',
+    description: '近 5 分钟应用日志 WARN 级别平均每分钟条数',
+  },
 
-  schedulerWorkerNodes: { label: '后台 worker 进程数', group: 'scheduler', unit: 'count', scope: 'global', description: '近 90 秒内有心跳的 worker 角色进程数。为 0 时任务中心 / 定时任务 / 系统作业只会排队而无人执行，建议规则 < 1；该指标在 api 进程上也会被评估，worker 全部下线时告警仍能发出' },
-  schedulerQueueBacklog: { label: '后台作业积压', group: 'scheduler', unit: 'count', scope: 'global', description: '全部 pg-boss 队列中已到执行时间、等待 worker 领取的作业总数（不含延后执行的作业）；持续偏高说明 worker 副本不足，可作为 worker 扩容信号' },
+  schedulerWorkerNodes: {
+    label: '后台 worker 进程数',
+    group: 'scheduler',
+    unit: 'count',
+    scope: 'global',
+    description:
+      '近 90 秒内有心跳的 worker 角色进程数。为 0 时任务中心 / 定时任务 / 系统作业只会排队而无人执行，建议规则 < 1；该指标在 api 进程上也会被评估，worker 全部下线时告警仍能发出',
+  },
+  schedulerQueueBacklog: {
+    label: '后台作业积压',
+    group: 'scheduler',
+    unit: 'count',
+    scope: 'global',
+    description:
+      '全部 pg-boss 队列中已到执行时间、等待 worker 领取的作业总数（不含延后执行的作业）；持续偏高说明 worker 副本不足，可作为 worker 扩容信号',
+  },
 
-  workflowHealth: { label: '流程引擎健康分', group: 'workflow', unit: 'score', scope: 'global', description: '最近一次引擎健康快照的综合评分（越低越差，建议用 < 比较）' },
-  workflowBacklog: { label: '流程引擎队列积压', group: 'workflow', unit: 'count', scope: 'global', description: '最近一次健康快照的各队列待处理作业总数' },
-  workflowDeadLetter: { label: '流程作业死信数', group: 'workflow', unit: 'count', scope: 'global', description: '重试耗尽进入死信的流程作业数' },
-  workflowFailureRate: { label: '流程作业失败率', group: 'workflow', unit: 'percent', scope: 'global', description: '近 60 分钟流程作业执行失败占比' },
-  workflowStuckRunning: { label: '流程作业卡死数', group: 'workflow', unit: 'count', scope: 'global', description: '领取后超过 30 分钟未结束的流程作业数' },
+  workflowHealth: {
+    label: '流程引擎健康分',
+    group: 'workflow',
+    unit: 'score',
+    scope: 'global',
+    description: '最近一次引擎健康快照的综合评分（越低越差，建议用 < 比较）',
+  },
+  workflowBacklog: {
+    label: '流程引擎队列积压',
+    group: 'workflow',
+    unit: 'count',
+    scope: 'global',
+    description: '最近一次健康快照的各队列待处理作业总数',
+  },
+  workflowDeadLetter: {
+    label: '流程作业死信数',
+    group: 'workflow',
+    unit: 'count',
+    scope: 'global',
+    description: '重试耗尽进入死信的流程作业数',
+  },
+  workflowFailureRate: {
+    label: '流程作业失败率',
+    group: 'workflow',
+    unit: 'percent',
+    scope: 'global',
+    description: '近 60 分钟流程作业执行失败占比',
+  },
+  workflowStuckRunning: {
+    label: '流程作业卡死数',
+    group: 'workflow',
+    unit: 'count',
+    scope: 'global',
+    description: '领取后超过 30 分钟未结束的流程作业数',
+  },
 
-  paymentFailureRate: { label: '支付失败率', group: 'payment', unit: 'percent', scope: 'tenant', description: '近 60 分钟内到达终态的订单中支付失败占比（分母为成功 + 失败，不含用户主动放弃的关单）' },
-  paymentStuckPaying: { label: '支付卡单数', group: 'payment', unit: 'count', scope: 'tenant', description: '进入「支付中」后超过 30 分钟仍未拿到终态结果的订单数，通常意味着渠道回调链路异常' },
-  paymentReconDiff: { label: '对账差异待处理', group: 'payment', unit: 'count', scope: 'tenant', description: '对账比对出的差异条目中仍未人工处理（handleStatus=pending）的数量' },
-  paymentEventBacklog: { label: '支付事件积压', group: 'payment', unit: 'count', scope: 'tenant', description: '支付事件未成功派发的条数：待派发超过 5 分钟，或重试耗尽已置失败' },
-  paymentWebhookFailureRate: { label: '支付回调失败率', group: 'payment', unit: 'percent', scope: 'tenant', description: '近 60 分钟商户 Webhook 投递中失败占比' },
+  paymentFailureRate: {
+    label: '支付失败率',
+    group: 'payment',
+    unit: 'percent',
+    scope: 'tenant',
+    description: '近 60 分钟内到达终态的订单中支付失败占比（分母为成功 + 失败，不含用户主动放弃的关单）',
+  },
+  paymentStuckPaying: {
+    label: '支付卡单数',
+    group: 'payment',
+    unit: 'count',
+    scope: 'tenant',
+    description: '进入「支付中」后超过 30 分钟仍未拿到终态结果的订单数，通常意味着渠道回调链路异常',
+  },
+  paymentReconDiff: {
+    label: '对账差异待处理',
+    group: 'payment',
+    unit: 'count',
+    scope: 'tenant',
+    description: '对账比对出的差异条目中仍未人工处理（handleStatus=pending）的数量',
+  },
+  paymentEventBacklog: {
+    label: '支付事件积压',
+    group: 'payment',
+    unit: 'count',
+    scope: 'tenant',
+    description: '支付事件未成功派发的条数：待派发超过 5 分钟，或重试耗尽已置失败',
+  },
+  paymentWebhookFailureRate: {
+    label: '支付回调失败率',
+    group: 'payment',
+    unit: 'percent',
+    scope: 'tenant',
+    description: '近 60 分钟商户 Webhook 投递中失败占比',
+  },
 
-  openApiErrorRate: { label: '开放 API 错误率', group: 'openPlatform', unit: 'percent', scope: 'global', description: '近 60 分钟全部开放 API 调用的失败占比' },
-  openApiAppErrorRate: { label: '单应用最高错误率', group: 'openPlatform', unit: 'percent', scope: 'global', description: '近 60 分钟按应用统计的最高错误率（仅统计调用量 ≥ 20 次的应用，避免小样本噪声）' },
-  openWebhookFailureRate: { label: '应用 Webhook 失败率', group: 'openPlatform', unit: 'percent', scope: 'global', description: '近 60 分钟应用事件 Webhook 投递失败占比' },
-  openWebhookDisabledSubs: { label: '自动停用订阅数', group: 'openPlatform', unit: 'count', scope: 'global', description: '因连续投递失败被自动停用的应用 Webhook 订阅数' },
+  openApiErrorRate: {
+    label: '开放 API 错误率',
+    group: 'openPlatform',
+    unit: 'percent',
+    scope: 'global',
+    description: '近 60 分钟全部开放 API 调用的失败占比',
+  },
+  openApiAppErrorRate: {
+    label: '单应用最高错误率',
+    group: 'openPlatform',
+    unit: 'percent',
+    scope: 'global',
+    description: '近 60 分钟按应用统计的最高错误率（仅统计调用量 ≥ 20 次的应用，避免小样本噪声）',
+  },
+  openWebhookFailureRate: {
+    label: '应用 Webhook 失败率',
+    group: 'openPlatform',
+    unit: 'percent',
+    scope: 'global',
+    description: '近 60 分钟应用事件 Webhook 投递失败占比',
+  },
+  openWebhookDisabledSubs: {
+    label: '自动停用订阅数',
+    group: 'openPlatform',
+    unit: 'count',
+    scope: 'global',
+    description: '因连续投递失败被自动停用的应用 Webhook 订阅数',
+  },
 
-  replayStorageMb: { label: '回放存储占用', group: 'analytics', unit: 'number', scope: 'global', description: '会话回放录像的当前总占用（MB）；建议阈值设为配额的 75%~90%，在滚动淘汰触发前收到预警' },
+  replayStorageMb: {
+    label: '回放存储占用',
+    group: 'analytics',
+    unit: 'number',
+    scope: 'global',
+    description: '会话回放录像的当前总占用（MB）；建议阈值设为配额的 75%~90%，在滚动淘汰触发前收到预警',
+  },
 };
 
 export const MONITOR_METRIC_LABELS: Record<MonitorMetric, string> = Object.fromEntries(
   MONITOR_METRICS.map((metric) => [metric, MONITOR_METRIC_META[metric].label]),
 ) as Record<MonitorMetric, string>;
 
-export const MONITOR_METRIC_OPTIONS: Array<{ value: MonitorMetric; label: string }> =
-  createLabelOptions(MONITOR_METRICS, MONITOR_METRIC_LABELS);
+export const MONITOR_METRIC_OPTIONS: Array<{ value: MonitorMetric; label: string }> = createLabelOptions(
+  MONITOR_METRICS,
+  MONITOR_METRIC_LABELS,
+);
 
 /** 按分组聚合的下拉选项（分组内保持 MONITOR_METRICS 的声明顺序） */
 export const MONITOR_METRIC_GROUPED_OPTIONS: Array<{
@@ -693,14 +966,16 @@ export const MONITOR_METRIC_GROUPED_OPTIONS: Array<{
 }> = MONITOR_METRIC_GROUPS.map((group) => ({
   group,
   label: MONITOR_METRIC_GROUP_LABELS[group],
-  children: MONITOR_METRICS
-    .filter((metric) => MONITOR_METRIC_META[metric].group === group)
-    .map((metric) => ({ value: metric, label: MONITOR_METRIC_LABELS[metric] })),
+  children: MONITOR_METRICS.filter((metric) => MONITOR_METRIC_META[metric].group === group).map((metric) => ({
+    value: metric,
+    label: MONITOR_METRIC_LABELS[metric],
+  })),
 }));
 
 /** 需要按规则租户重新取数的业务指标 */
-export const TENANT_SCOPED_MONITOR_METRICS: MonitorMetric[] =
-  MONITOR_METRICS.filter((metric) => MONITOR_METRIC_META[metric].scope === 'tenant');
+export const TENANT_SCOPED_MONITOR_METRICS: MonitorMetric[] = MONITOR_METRICS.filter(
+  (metric) => MONITOR_METRIC_META[metric].scope === 'tenant',
+);
 
 // ─── 告警级别 / 事件状态 / 通知派发结果（枚举 SSOT）──────────────────────────
 export const MONITOR_ALERT_OPERATORS = ['gt', 'gte', 'lt', 'lte'] as const;
@@ -717,8 +992,10 @@ export const MONITOR_ALERT_STATE_LABELS: Record<MonitorAlertState, string> = {
   firing: '告警中',
 };
 
-export const MONITOR_ALERT_STATE_OPTIONS: Array<{ value: MonitorAlertState; label: string }> =
-  createLabelOptions(MONITOR_ALERT_STATES, MONITOR_ALERT_STATE_LABELS);
+export const MONITOR_ALERT_STATE_OPTIONS: Array<{ value: MonitorAlertState; label: string }> = createLabelOptions(
+  MONITOR_ALERT_STATES,
+  MONITOR_ALERT_STATE_LABELS,
+);
 
 export const MONITOR_ALERT_LEVELS = ['info', 'warning', 'critical'] as const;
 
@@ -742,9 +1019,13 @@ export const MONITOR_ALERT_EVENT_STATUS_LABELS: Record<(typeof MONITOR_ALERT_EVE
   resolved: '已恢复',
 };
 
-export const MONITOR_ALERT_EVENT_STATUS_OPTIONS:
-  Array<{ value: (typeof MONITOR_ALERT_EVENT_STATUSES)[number]; label: string }> =
-  MONITOR_ALERT_EVENT_STATUSES.map((status) => ({ value: status, label: MONITOR_ALERT_EVENT_STATUS_LABELS[status] }));
+export const MONITOR_ALERT_EVENT_STATUS_OPTIONS: Array<{
+  value: (typeof MONITOR_ALERT_EVENT_STATUSES)[number];
+  label: string;
+}> = MONITOR_ALERT_EVENT_STATUSES.map((status) => ({
+  value: status,
+  label: MONITOR_ALERT_EVENT_STATUS_LABELS[status],
+}));
 
 /**
  * 告警通知的派发结果。
@@ -807,7 +1088,14 @@ export type MonitorHistoryRange = (typeof MONITOR_HISTORY_RANGES)[number];
 export const SQL_MONITOR_SESSION_ACTIONS = ['cancel', 'terminate'] as const;
 export type SqlMonitorSessionAction = (typeof SQL_MONITOR_SESSION_ACTIONS)[number];
 
-export const SQL_MONITOR_QUERY_SORTS = ['totalMs', 'meanMs', 'calls', 'rows', 'sharedBlksRead', 'tempBlksRead'] as const;
+export const SQL_MONITOR_QUERY_SORTS = [
+  'totalMs',
+  'meanMs',
+  'calls',
+  'rows',
+  'sharedBlksRead',
+  'tempBlksRead',
+] as const;
 export type SqlMonitorQuerySort = (typeof SQL_MONITOR_QUERY_SORTS)[number];
 export const SQL_MONITOR_QUERY_SORT_LABELS: Record<SqlMonitorQuerySort, string> = {
   totalMs: '总耗时',
@@ -836,7 +1124,10 @@ const BYTE_RATE_UNITS = ['B/s', 'KB/s', 'MB/s', 'GB/s'];
 function formatByteRate(value: number): string {
   let v = value;
   let i = 0;
-  while (Math.abs(v) >= 1024 && i < BYTE_RATE_UNITS.length - 1) { v /= 1024; i += 1; }
+  while (Math.abs(v) >= 1024 && i < BYTE_RATE_UNITS.length - 1) {
+    v /= 1024;
+    i += 1;
+  }
   return `${Math.round(v * 10) / 10} ${BYTE_RATE_UNITS[i]}`;
 }
 
@@ -846,13 +1137,20 @@ function formatByteRate(value: number): string {
  */
 export function formatMonitorMetricValue(metric: MonitorMetric, value: number): string {
   switch (MONITOR_METRIC_META[metric]?.unit) {
-    case 'percent': return `${Math.round(value * 10) / 10}%`;
-    case 'score': return `${Math.round(value)} 分`;
-    case 'count': return `${Math.round(value)} 项`;
-    case 'ms': return `${Math.round(value * 100) / 100}ms`;
-    case 'bps': return formatByteRate(value);
-    case 'number': return `${Math.round(value * 100) / 100}`;
-    default: return `${value}`;
+    case 'percent':
+      return `${Math.round(value * 10) / 10}%`;
+    case 'score':
+      return `${Math.round(value)} 分`;
+    case 'count':
+      return `${Math.round(value)} 项`;
+    case 'ms':
+      return `${Math.round(value * 100) / 100}ms`;
+    case 'bps':
+      return formatByteRate(value);
+    case 'number':
+      return `${Math.round(value * 100) / 100}`;
+    default:
+      return `${value}`;
   }
 }
 
@@ -881,44 +1179,131 @@ export const TRACE_NODE_STATUS_LABELS: Record<TraceNodeStatus, string> = {
   running: '进行中',
   pending: '待处理',
 };
-export const JOB_SOURCE_KEYS = ['scheduler-queue', 'async-task', 'export-job', 'cron-job', 'workflow-job', 'domain-event-consumer', 'notification-outbox', 'webhook-delivery', 'directory-sync', 'db-backup', 'entity-watch-delivery', 'cms-telemetry-outbox', 'payment-event-outbox', 'drive-rendition', 'report-delivery', 'report-dq', 'payment-recon', 'deploy-run', 'broadcast', 'cms-pipeline', 'scheduled-dispatch'] as const;
+export const JOB_SOURCE_KEYS = [
+  'scheduler-queue',
+  'async-task',
+  'export-job',
+  'cron-job',
+  'workflow-job',
+  'domain-event-consumer',
+  'notification-outbox',
+  'webhook-delivery',
+  'directory-sync',
+  'db-backup',
+  'entity-watch-delivery',
+  'cms-telemetry-outbox',
+  'payment-event-outbox',
+  'drive-rendition',
+  'report-delivery',
+  'report-dq',
+  'payment-recon',
+  'deploy-run',
+  'broadcast',
+  'cms-pipeline',
+  'scheduled-dispatch',
+] as const;
 export const JOB_MONITOR_SCHEDULE_GRACE_MS = 3 * 60_000;
 export const JOB_SOURCE_CATEGORIES = ['runtime', 'delivery', 'business', 'schedule'] as const;
-export type JobSourceCategory = typeof JOB_SOURCE_CATEGORIES[number];
-export const JOB_SOURCE_CATEGORY_LABELS = { runtime: '执行运行时', delivery: '事件与内容投递', business: '业务作业', schedule: '到期调度' } as const;
+export type JobSourceCategory = (typeof JOB_SOURCE_CATEGORIES)[number];
+export const JOB_SOURCE_CATEGORY_LABELS = {
+  runtime: '执行运行时',
+  delivery: '事件与内容投递',
+  business: '业务作业',
+  schedule: '到期调度',
+} as const;
 export const JOB_MONITOR_DIRECTORY_STUCK_MS = 60 * 60_000;
 export const JOB_MONITOR_BACKUP_STUCK_MS = 2 * 60 * 60_000;
 export const JOB_MONITOR_BACKUP_PENDING_STUCK_MS = 10 * 60_000;
-export type JobSourceKey = typeof JOB_SOURCE_KEYS[number];
+export type JobSourceKey = (typeof JOB_SOURCE_KEYS)[number];
 export const JOB_HEALTH_LEVELS = ['ok', 'warn', 'critical', 'unavailable'] as const;
-export type JobHealthLevel = typeof JOB_HEALTH_LEVELS[number];
+export type JobHealthLevel = (typeof JOB_HEALTH_LEVELS)[number];
 export const JOB_HEALTH_LABELS = { ok: '正常', warn: '警告', critical: '严重', unavailable: '不可用' } as const;
-export const JOB_HEALTH_OPTIONS = JOB_HEALTH_LEVELS.map(value => ({ value, label: JOB_HEALTH_LABELS[value] }));
+export const JOB_HEALTH_OPTIONS = JOB_HEALTH_LEVELS.map((value) => ({ value, label: JOB_HEALTH_LABELS[value] }));
 export const JOB_MONITOR_DEFAULT_THRESHOLDS = {
-  oldestPendingWarnSec: 300, oldestPendingCriticalSec: 1800,
-  failureRateWarn: 0.1, failureRateCritical: 0.3, failureRateMinSample: 20,
-  deadLevel: 'warn' as const, stuckLevel: 'critical' as const,
+  oldestPendingWarnSec: 300,
+  oldestPendingCriticalSec: 1800,
+  failureRateWarn: 0.1,
+  failureRateCritical: 0.3,
+  failureRateMinSample: 20,
+  deadLevel: 'warn' as const,
+  stuckLevel: 'critical' as const,
 };
 export type JobMonitorThresholds = Omit<typeof JOB_MONITOR_DEFAULT_THRESHOLDS, 'deadLevel' | 'stuckLevel'> & {
-  deadLevel: 'warn' | 'critical'; stuckLevel: 'warn' | 'critical';
+  deadLevel: 'warn' | 'critical';
+  stuckLevel: 'warn' | 'critical';
 };
 export const JOB_MONITOR_TREND_RANGES = ['1h', '6h', '24h', '7d'] as const;
-export type JobMonitorTrendRange = typeof JOB_MONITOR_TREND_RANGES[number];
-export const JOB_MONITOR_TREND_RANGE_LABELS = { '1h': '近 1 小时', '6h': '近 6 小时', '24h': '近 24 小时', '7d': '近 7 天' } as const;
-export const JOB_MONITOR_TREND_RANGE_OPTIONS = JOB_MONITOR_TREND_RANGES.map(value => ({ value, label: JOB_MONITOR_TREND_RANGE_LABELS[value] }));
+export type JobMonitorTrendRange = (typeof JOB_MONITOR_TREND_RANGES)[number];
+export const JOB_MONITOR_TREND_RANGE_LABELS = {
+  '1h': '近 1 小时',
+  '6h': '近 6 小时',
+  '24h': '近 24 小时',
+  '7d': '近 7 天',
+} as const;
+export const JOB_MONITOR_TREND_RANGE_OPTIONS = JOB_MONITOR_TREND_RANGES.map((value) => ({
+  value,
+  label: JOB_MONITOR_TREND_RANGE_LABELS[value],
+}));
 // ─── 通用业务编号 ─────────────────────────────────────────────────────────
 export const NUMBERING_RESET_PERIODS = ['never', 'daily', 'monthly', 'yearly'] as const;
-export type NumberingResetPeriod = typeof NUMBERING_RESET_PERIODS[number];
-export const NUMBERING_RESET_PERIOD_LABELS: Record<NumberingResetPeriod, string> = { never: '不重置', daily: '按日', monthly: '按月', yearly: '按年' };
-export const NUMBERING_RESET_PERIOD_OPTIONS = NUMBERING_RESET_PERIODS.map(value => ({ value, label: NUMBERING_RESET_PERIOD_LABELS[value] }));
+export type NumberingResetPeriod = (typeof NUMBERING_RESET_PERIODS)[number];
+export const NUMBERING_RESET_PERIOD_LABELS: Record<NumberingResetPeriod, string> = {
+  never: '不重置',
+  daily: '按日',
+  monthly: '按月',
+  yearly: '按年',
+};
+export const NUMBERING_RESET_PERIOD_OPTIONS = NUMBERING_RESET_PERIODS.map((value) => ({
+  value,
+  label: NUMBERING_RESET_PERIOD_LABELS[value],
+}));
 export const NUMBERING_SCOPES = ['global', 'tenant', 'owner', 'department'] as const;
-export type NumberingScope = typeof NUMBERING_SCOPES[number];
-export const NUMBERING_SCOPE_LABELS: Record<NumberingScope, string> = { global: '全局', tenant: '租户', owner: '业务对象', department: '部门' };
-export const NUMBERING_SCOPE_OPTIONS = NUMBERING_SCOPES.map(value => ({ value, label: NUMBERING_SCOPE_LABELS[value] }));
-export const NUMBERING_SCENE_CODES = ['workflow.instance', 'biz.leave', 'payment.order', 'payment.refund', 'payment.transfer', 'payment.preauth', 'payment.sharing', 'payment.settlement', 'payment.risk', 'payment.link', 'payment.contract', 'payment.dispute', 'payment.deduction', 'payment.capture'] as const;
-export type NumberingSceneCode = typeof NUMBERING_SCENE_CODES[number];
-export const NUMBERING_DATE_TOKENS = ['YYYYMMDDHHmmss', 'YYYYMMDD', 'YYYYMM', 'YYMMDD', 'HHmmss', 'YYYY', 'YY', 'MM', 'DD', 'HH', 'mm', 'ss'] as const;
-export const NUMBERING_DATE_TOKEN_METADATA: Record<typeof NUMBERING_DATE_TOKENS[number], { label: string; example: string }> = {
+export type NumberingScope = (typeof NUMBERING_SCOPES)[number];
+export const NUMBERING_SCOPE_LABELS: Record<NumberingScope, string> = {
+  global: '全局',
+  tenant: '租户',
+  owner: '业务对象',
+  department: '部门',
+};
+export const NUMBERING_SCOPE_OPTIONS = NUMBERING_SCOPES.map((value) => ({
+  value,
+  label: NUMBERING_SCOPE_LABELS[value],
+}));
+export const NUMBERING_SCENE_CODES = [
+  'workflow.instance',
+  'biz.leave',
+  'payment.order',
+  'payment.refund',
+  'payment.transfer',
+  'payment.preauth',
+  'payment.sharing',
+  'payment.settlement',
+  'payment.risk',
+  'payment.link',
+  'payment.contract',
+  'payment.dispute',
+  'payment.deduction',
+  'payment.capture',
+] as const;
+export type NumberingSceneCode = (typeof NUMBERING_SCENE_CODES)[number];
+export const NUMBERING_DATE_TOKENS = [
+  'YYYYMMDDHHmmss',
+  'YYYYMMDD',
+  'YYYYMM',
+  'YYMMDD',
+  'HHmmss',
+  'YYYY',
+  'YY',
+  'MM',
+  'DD',
+  'HH',
+  'mm',
+  'ss',
+] as const;
+export const NUMBERING_DATE_TOKEN_METADATA: Record<
+  (typeof NUMBERING_DATE_TOKENS)[number],
+  { label: string; example: string }
+> = {
   YYYYMMDDHHmmss: { label: '年月日时分秒', example: '20261011143005' },
   YYYYMMDD: { label: '年月日', example: '20261011' },
   YYYYMM: { label: '年月', example: '202610' },
@@ -934,4 +1319,13 @@ export const NUMBERING_DATE_TOKEN_METADATA: Record<typeof NUMBERING_DATE_TOKENS[
 };
 export const NUMBERING_UNIQUE_SCOPES = ['global', 'tenant', 'owner'] as const;
 export const NUMBERING_MAX_SEQUENCE = '9223372036854775807';
-export const NUMBERING_SYSTEM_PARAMETERS = ['tenantId', 'ownerKey', 'departmentId', 'departmentCode', 'departmentName', 'username', 'nickname', 'tenantCode'] as const;
+export const NUMBERING_SYSTEM_PARAMETERS = [
+  'tenantId',
+  'ownerKey',
+  'departmentId',
+  'departmentCode',
+  'departmentName',
+  'username',
+  'nickname',
+  'tenantCode',
+] as const;

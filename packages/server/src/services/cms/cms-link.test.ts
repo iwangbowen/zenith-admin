@@ -1,6 +1,15 @@
 import { readFile } from 'node:fs/promises';
 import { describe, expect, it } from 'vitest';
-import { buildCmsChannelCodeLink, buildCmsEntityLink, buildCmsInternalLink, isCmsEntityLink, isCmsSiteLink, isValidCmsLink, parseCmsLink, remapCmsEntityLink } from '@zenith/shared/cms';
+import {
+  buildCmsChannelCodeLink,
+  buildCmsEntityLink,
+  buildCmsInternalLink,
+  isCmsEntityLink,
+  isCmsSiteLink,
+  isValidCmsLink,
+  parseCmsLink,
+  remapCmsEntityLink,
+} from '@zenith/shared/cms';
 
 describe('CMS 链接协议', () => {
   it('按 scheme 分层解析实体引用 / 站内路径 / 站外链接', () => {
@@ -11,8 +20,18 @@ describe('CMS 链接协议', () => {
   });
 
   it('按栏目标识引用栏目（站点复制后仍有效的稳定写法）', () => {
-    expect(parseCmsLink('entity:channel@news')).toEqual({ kind: 'entity', entityType: 'channel', id: null, code: 'news' });
-    expect(parseCmsLink('entity:channel@notice-2')).toEqual({ kind: 'entity', entityType: 'channel', id: null, code: 'notice-2' });
+    expect(parseCmsLink('entity:channel@news')).toEqual({
+      kind: 'entity',
+      entityType: 'channel',
+      id: null,
+      code: 'news',
+    });
+    expect(parseCmsLink('entity:channel@notice-2')).toEqual({
+      kind: 'entity',
+      entityType: 'channel',
+      id: null,
+      code: 'notice-2',
+    });
     expect(buildCmsChannelCodeLink('news')).toBe('entity:channel@news');
     expect(isCmsEntityLink('entity:channel@news')).toBe(true);
     expect(isCmsSiteLink('entity:channel@news')).toBe(true);
@@ -85,7 +104,9 @@ describe('CMS 链接协议', () => {
   });
 
   it('站点导入时改写实体 id，映射缺失则置空而非错指同 id 记录', () => {
-    const remap = remapCmsEntityLink('entity:content/10', (type, id) => (type === 'content' && id === 10 ? 99 : undefined));
+    const remap = remapCmsEntityLink('entity:content/10', (type, id) =>
+      type === 'content' && id === 10 ? 99 : undefined,
+    );
     expect(remap).toBe('entity:content/99');
     // 目标未随包导入 → 置空，绝不能保留旧 id 指向本站不相干的记录
     expect(remapCmsEntityLink('entity:channel/10', () => undefined)).toBeNull();
@@ -103,8 +124,9 @@ describe('CMS 链接协议', () => {
     expect(service).toContain('MAX_HOPS');
 
     // cms-render.service 已拆为子模块，链接解析出口分布在 page-renderers / render-assets
-    const render = (await readFile(new URL('./page-renderers.ts', import.meta.url), 'utf8'))
-      + (await readFile(new URL('./render-assets.ts', import.meta.url), 'utf8'));
+    const render =
+      (await readFile(new URL('./page-renderers.ts', import.meta.url), 'utf8')) +
+      (await readFile(new URL('./render-assets.ts', import.meta.url), 'utf8'));
     // 列表项 / 详情页 302 / 栏目页 302 / RSS 四个出口都必须走解析
     expect(render).toContain('resolveLink');
     expect(render).toContain('resolveCmsLink(site.id, baseUrl, row.externalLink)');

@@ -21,7 +21,10 @@ export default function FmEditorSheet({ entry, onClose }: Readonly<FmEditorSheet
         title: '有未保存的修改',
         content: '关闭将丢弃未保存的内容（编辑器内 Ctrl+S 可保存），确定关闭吗？',
         okText: '丢弃并关闭',
-        onOk: () => { dirtyRef.current = false; onClose(); },
+        onOk: () => {
+          dirtyRef.current = false;
+          onClose();
+        },
       });
       return;
     }
@@ -38,7 +41,9 @@ export default function FmEditorSheet({ entry, onClose }: Readonly<FmEditorSheet
               编辑 — {entry.name}
             </Typography.Text>
           </div>
-        ) : '编辑'
+        ) : (
+          '编辑'
+        )
       }
       visible={!!entry}
       onCancel={handleCancel}
@@ -52,7 +57,9 @@ export default function FmEditorSheet({ entry, onClose }: Readonly<FmEditorSheet
           <EditorTab
             filePath={entry.path}
             active
-            onDirtyChange={(d) => { dirtyRef.current = d; }}
+            onDirtyChange={(d) => {
+              dirtyRef.current = d;
+            }}
           />
         </div>
       )}

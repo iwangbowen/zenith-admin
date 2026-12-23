@@ -99,24 +99,25 @@ async function resolveRecipientUserIds(executor: DbExecutor, target: AlertDispat
   const rows = await executor
     .select({ id: users.id })
     .from(users)
-    .where(buildWhere(
-      or(...recipientConditions),
-      eq(users.status, 'enabled'),
-      target.tenantId == null ? undefined : eq(users.tenantId, target.tenantId),
-    ));
+    .where(
+      buildWhere(
+        or(...recipientConditions),
+        eq(users.status, 'enabled'),
+        target.tenantId == null ? undefined : eq(users.tenantId, target.tenantId),
+      ),
+    );
   return [...new Set(rows.map((row) => row.id))];
 }
 
 /** 规则上的额外邮箱：没有账号，按 external 收件人直投。 */
 function externalEmails(target: AlertDispatchTarget): string[] {
-  return [...new Set(
-    [
-      ...(target.recipientEmails ?? []),
-      ...(target.recipients ?? []).filter((recipient) => recipient.includes('@')),
-    ]
-      .map((email) => email.trim().toLowerCase())
-      .filter(Boolean),
-  )];
+  return [
+    ...new Set(
+      [...(target.recipientEmails ?? []), ...(target.recipients ?? []).filter((recipient) => recipient.includes('@'))]
+        .map((email) => email.trim().toLowerCase())
+        .filter(Boolean),
+    ),
+  ];
 }
 
 /** 汇总派发留痕，还原出「每个渠道到底通没通」。 */
@@ -125,12 +126,15 @@ async function summarizeDispatch(
   channels: NotificationChannel[],
   logTag: string,
 ): Promise<AlertDispatchResult> {
-  const rows = await db.select({
-    channel: notificationDispatches.channel,
-    decision: notificationDispatches.decision,
-    reasonCode: notificationDispatches.reasonCode,
-    reasonDetail: notificationDispatches.reasonDetail,
-  }).from(notificationDispatches).where(eq(notificationDispatches.outboxId, outboxId));
+  const rows = await db
+    .select({
+      channel: notificationDispatches.channel,
+      decision: notificationDispatches.decision,
+      reasonCode: notificationDispatches.reasonCode,
+      reasonDetail: notificationDispatches.reasonDetail,
+    })
+    .from(notificationDispatches)
+    .where(eq(notificationDispatches.outboxId, outboxId));
 
   const failures: string[] = [];
   let succeeded = 0;
@@ -140,9 +144,10 @@ async function summarizeDispatch(
       succeeded += 1;
       continue;
     }
-    const reason = channelRows.find((row) => row.reasonDetail)?.reasonDetail
-      ?? channelRows.find((row) => row.reasonCode)
-      ?? '没有匹配到可投递的接收人';
+    const reason =
+      channelRows.find((row) => row.reasonDetail)?.reasonDetail ??
+      channelRows.find((row) => row.reasonCode) ??
+      '没有匹配到可投递的接收人';
     failures.push(`${channel}: ${typeof reason === 'string' ? reason : reason.reasonCode}`);
   }
 
@@ -173,11 +178,13 @@ export async function enqueueAlertWithin<K extends NotificationEventKey>(
     recipients.push(...userIds.map((id) => ({ type: 'user' as const, id })));
   }
   if (channels.includes('email')) {
-    recipients.push(...externalEmails(target).map((address) => ({
-      type: 'external' as const,
-      channel: 'email' as const,
-      address,
-    })));
+    recipients.push(
+      ...externalEmails(target).map((address) => ({
+        type: 'external' as const,
+        channel: 'email' as const,
+        address,
+      })),
+    );
   }
   // Webhook 是地址而不是人：作为 external 收件人只投一次，
   // 否则规则配了 5 个接收人就会把同一个 Webhook 打 5 次

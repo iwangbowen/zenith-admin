@@ -5,9 +5,21 @@ import { loadApprovalActivation } from './approval-state';
 // ─── 管理员强制操作与令牌运维恢复（拆分自 workflow-instances.service.ts）───
 import { eq, and, asc, lte, inArray, sql, isNotNull } from 'drizzle-orm';
 import { db } from '../../../db';
-import { workflowInstances, workflowTasks, workflowTokens, workflowDefinitions, workflowDelegations, users } from '../../../db/schema';
+import {
+  workflowInstances,
+  workflowTasks,
+  workflowTokens,
+  workflowDefinitions,
+  workflowDelegations,
+  users,
+} from '../../../db/schema';
 import { tenantCondition } from '../../../lib/tenant';
-import type { WorkflowFlowData, WorkflowHandoverPreview, WorkflowHandoverResult, WorkflowRecoveryBatchResult } from '@zenith/shared/workflow';
+import type {
+  WorkflowFlowData,
+  WorkflowHandoverPreview,
+  WorkflowHandoverResult,
+  WorkflowRecoveryBatchResult,
+} from '@zenith/shared/workflow';
 import { WORKFLOW_SUSPENDABLE_JOB_TYPES } from '@zenith/shared/workflow';
 import { HTTPException } from 'hono/http-exception';
 import { currentUser } from '../../../lib/context';
@@ -46,33 +58,59 @@ export async function jumpInstance(id: number, targetNodeKey: string, comment?: 
   const note = `[管理员强制跳转至「${targetNode.data.label}」]${comment ? ' ' + comment : ''}`;
   const instance = await workflowTransaction(async (tx) => {
     await lockInstanceExpecting(tx, id, 'running', '流程状态已变化，无法跳转');
-    const currentTasks = await tx.select({ id: workflowTasks.id, status: workflowTasks.status, activationId: workflowTasks.activationId }).from(workflowTasks).where(eq(workflowTasks.instanceId, id)).orderBy(workflowTasks.id);
-    assertWorkflowPreview(previewToken, 'jump', { instanceId: id }, { status: inst.status, snapshot: inst.definitionSnapshot, tasks: currentTasks });
-    await tx.update(workflowTasks).set({ status: 'skipped', actionAt: new Date(), comment: note })
+    const currentTasks = await tx
+      .select({ id: workflowTasks.id, status: workflowTasks.status, activationId: workflowTasks.activationId })
+      .from(workflowTasks)
+      .where(eq(workflowTasks.instanceId, id))
+      .orderBy(workflowTasks.id);
+    assertWorkflowPreview(
+      previewToken,
+      'jump',
+      { instanceId: id },
+      { status: inst.status, snapshot: inst.definitionSnapshot, tasks: currentTasks },
+    );
+    await tx
+      .update(workflowTasks)
+      .set({ status: 'skipped', actionAt: new Date(), comment: note })
       .where(and(eq(workflowTasks.instanceId, id), inArray(workflowTasks.status, ['pending', 'waiting'])));
     await killInstanceTokens(tx, id);
-    const materialized = await advanceAndMaterialize({ kind: 'enterNode', nodeKey: targetNode.data.key }, {
-      instanceId: id,
-      initiatorId: inst.initiatorId,
-      executor: tx,
-      flowData,
-      formData,
-      settings: flowData.settings,
-      starter,
-      tenantId: inst.tenantId,
-    });
-    const [updatedInstance] = await tx.update(workflowInstances).set({
-      status: materialized.rejected ? 'rejected' : (materialized.finished ? 'approved' : 'running'),
-      currentNodeKey: materialized.rejected || materialized.finished ? null : (materialized.currentNodeKeys[0] ?? targetNode.data.key),
-    }).where(eq(workflowInstances.id, id)).returning();
+    const materialized = await advanceAndMaterialize(
+      { kind: 'enterNode', nodeKey: targetNode.data.key },
+      {
+        instanceId: id,
+        initiatorId: inst.initiatorId,
+        executor: tx,
+        flowData,
+        formData,
+        settings: flowData.settings,
+        starter,
+        tenantId: inst.tenantId,
+      },
+    );
+    const [updatedInstance] = await tx
+      .update(workflowInstances)
+      .set({
+        status: materialized.rejected ? 'rejected' : materialized.finished ? 'approved' : 'running',
+        currentNodeKey:
+          materialized.rejected || materialized.finished
+            ? null
+            : (materialized.currentNodeKeys[0] ?? targetNode.data.key),
+      })
+      .where(eq(workflowInstances.id, id))
+      .returning();
     // 强跳不是新实例：仅发新任务/节点/终态事件，不再重复 instance.created（避免误触发 created 自动化）
     await enqueueSubprocessJoin(updatedInstance, tx);
-    await emitMaterializedAdvanceEvents(mapInstance(updatedInstance), updatedInstance, materialized.createdTasks, { userId: user.userId, name: user.username }, tx);
+    await emitMaterializedAdvanceEvents(
+      mapInstance(updatedInstance),
+      updatedInstance,
+      materialized.createdTasks,
+      { userId: user.userId, name: user.username },
+      tx,
+    );
     return updatedInstance;
   });
   return mapInstance(instance);
 }
-
 
 /** 挂起实例：冻结待办操作与自动推进作业，用于争议冻结/外部故障排查（仅 running 可挂起） */
 export async function suspendInstance(id: number, reason: string) {
@@ -84,10 +122,24 @@ export async function suspendInstance(id: number, reason: string) {
     await lockInstanceExpecting(tx, id, 'running', '流程状态已变化，无法挂起');
     const now = new Date();
     await pauseInstanceJobs(tx, id, WORKFLOW_SUSPENDABLE_JOB_TYPES);
-    await tx.update(workflowTasks).set({ slaPausedRemainingMs: sql`extract(epoch from (${workflowTasks.slaDeadline} - clock_timestamp())) * 1000`, slaDeadline: null }).where(and(eq(workflowTasks.instanceId, id), eq(workflowTasks.status, 'pending'), isNotNull(workflowTasks.slaDeadline)));
-    const [updated] = await tx.update(workflowInstances)
+    await tx
+      .update(workflowTasks)
+      .set({
+        slaPausedRemainingMs: sql`extract(epoch from (${workflowTasks.slaDeadline} - clock_timestamp())) * 1000`,
+        slaDeadline: null,
+      })
+      .where(
+        and(
+          eq(workflowTasks.instanceId, id),
+          eq(workflowTasks.status, 'pending'),
+          isNotNull(workflowTasks.slaDeadline),
+        ),
+      );
+    const [updated] = await tx
+      .update(workflowInstances)
       .set({ status: 'suspended', suspendedAt: now, suspendReason: reason })
-      .where(eq(workflowInstances.id, id)).returning();
+      .where(eq(workflowInstances.id, id))
+      .returning();
     return updated;
   });
   logger.info('workflow instance suspended', { instanceId: id, operator: user.userId, reason });
@@ -103,10 +155,25 @@ export async function resumeInstance(id: number) {
   const { instance, restoredJobs } = await db.transaction(async (tx) => {
     await lockInstanceExpecting(tx, id, 'suspended', '流程状态已变化，无法恢复');
     const restored = await resumeInstanceJobs(tx, id, WORKFLOW_SUSPENDABLE_JOB_TYPES);
-    await tx.update(workflowTasks).set({ slaDeadline: sql`clock_timestamp() + ${workflowTasks.slaPausedRemainingMs} * interval '1 millisecond'`, slaPausedRemainingMs: null, pausedDurationMs: sql`${workflowTasks.pausedDurationMs} + extract(epoch from (clock_timestamp() - ${sql.param(inst.suspendedAt, workflowInstances.suspendedAt)})) * 1000` }).where(and(eq(workflowTasks.instanceId, id), eq(workflowTasks.status, 'pending'), isNotNull(workflowTasks.slaPausedRemainingMs)));
-    const [updated] = await tx.update(workflowInstances)
+    await tx
+      .update(workflowTasks)
+      .set({
+        slaDeadline: sql`clock_timestamp() + ${workflowTasks.slaPausedRemainingMs} * interval '1 millisecond'`,
+        slaPausedRemainingMs: null,
+        pausedDurationMs: sql`${workflowTasks.pausedDurationMs} + extract(epoch from (clock_timestamp() - ${sql.param(inst.suspendedAt, workflowInstances.suspendedAt)})) * 1000`,
+      })
+      .where(
+        and(
+          eq(workflowTasks.instanceId, id),
+          eq(workflowTasks.status, 'pending'),
+          isNotNull(workflowTasks.slaPausedRemainingMs),
+        ),
+      );
+    const [updated] = await tx
+      .update(workflowInstances)
       .set({ status: 'running', suspendedAt: null, suspendReason: null })
-      .where(eq(workflowInstances.id, id)).returning();
+      .where(eq(workflowInstances.id, id))
+      .returning();
     return { instance: updated, restoredJobs: restored };
   });
   // Resume commits the new generation before publishing its wakeups.
@@ -118,7 +185,12 @@ export async function resumeInstance(id: number) {
 }
 
 /** 管理员改派：将未处理任务的处理人替换为指定用户（action 区分常规改派与离职交接） */
-export async function reassignTask(taskId: number, targetUserId: number, comment?: string, action: 'reassign' | 'handover' = 'reassign') {
+export async function reassignTask(
+  taskId: number,
+  targetUserId: number,
+  comment?: string,
+  action: 'reassign' | 'handover' = 'reassign',
+) {
   const user = currentUser();
   const [task] = await db.select().from(workflowTasks).where(eq(workflowTasks.id, taskId)).limit(1);
   requireRow(task, '任务不存在');
@@ -130,18 +202,58 @@ export async function reassignTask(taskId: number, targetUserId: number, comment
   // 目标人已在本节点同轮持有活动任务时给出友好 409（否则撞 wf_tasks_active_uniq 唯一索引）；
   // 离职交接逐条改派复用本函数，冲突任务会按「单条失败不阻断」记入结果
   await assertAssigneesNotActiveOnNode(db, {
-    instanceId: inst.id, nodeKey: task.nodeKey, activationId: task.activationId,
-    userIds: [targetUserId], excludeTaskId: task.id,
+    instanceId: inst.id,
+    nodeKey: task.nodeKey,
+    activationId: task.activationId,
+    userIds: [targetUserId],
+    excludeTaskId: task.id,
   });
   const note = action === 'handover' ? (comment ?? '[离职交接]') : `[管理员改派]${comment ? ' ' + comment : ''}`;
   const updated = await workflowTransaction(async (tx) => {
     await lockInstanceExpecting(tx, inst.id, inst.status, '流程状态已变化，无法改派');
-    await assertAssigneesNotActiveOnNode(tx, { instanceId: inst.id, nodeKey: task.nodeKey, activationId: task.activationId, userIds: [targetUserId], excludeTaskId: task.id });
-    const [row] = await tx.update(workflowTasks).set({ assigneeId: targetUserId, delegatedFromId: null, delegationMode: null, taskKind: task.slotId == null ? task.taskKind : 'approval', comment: note }).where(and(eq(workflowTasks.id, taskId), inArray(workflowTasks.status, ['pending', 'waiting']))).returning();
+    await assertAssigneesNotActiveOnNode(tx, {
+      instanceId: inst.id,
+      nodeKey: task.nodeKey,
+      activationId: task.activationId,
+      userIds: [targetUserId],
+      excludeTaskId: task.id,
+    });
+    const [row] = await tx
+      .update(workflowTasks)
+      .set({
+        assigneeId: targetUserId,
+        delegatedFromId: null,
+        delegationMode: null,
+        taskKind: task.slotId == null ? task.taskKind : 'approval',
+        comment: note,
+      })
+      .where(and(eq(workflowTasks.id, taskId), inArray(workflowTasks.status, ['pending', 'waiting'])))
+      .returning();
     requireRow(row, '任务状态已变化，无法改派', 409);
-    if (task.slotId != null) await tx.update(workflowApprovalSlots).set({ currentAssigneeId: targetUserId }).where(eq(workflowApprovalSlots.id, task.slotId));
-    await recordTaskTransfer(tx, { taskId, instanceId: inst.id, fromUserId: task.assigneeId, toUserId: targetUserId, action, reason: comment ?? null, operatorId: user.userId, tenantId: inst.tenantId, businessType: inst.bizType, businessId: inst.bizId, nodeKey: task.nodeKey });
-    await emitTaskEvent('task.transferred', mapTask(row), { definitionId: inst.definitionId, tenantId: inst.tenantId, actor: { userId: user.userId, name: user.username } }, tx);
+    if (task.slotId != null)
+      await tx
+        .update(workflowApprovalSlots)
+        .set({ currentAssigneeId: targetUserId })
+        .where(eq(workflowApprovalSlots.id, task.slotId));
+    await recordTaskTransfer(tx, {
+      taskId,
+      instanceId: inst.id,
+      fromUserId: task.assigneeId,
+      toUserId: targetUserId,
+      action,
+      reason: comment ?? null,
+      operatorId: user.userId,
+      tenantId: inst.tenantId,
+      businessType: inst.bizType,
+      businessId: inst.bizId,
+      nodeKey: task.nodeKey,
+    });
+    await emitTaskEvent(
+      'task.transferred',
+      mapTask(row),
+      { definitionId: inst.definitionId, tenantId: inst.tenantId, actor: { userId: user.userId, name: user.username } },
+      tx,
+    );
     return row;
   });
   return mapTask(updated);
@@ -149,36 +261,82 @@ export async function reassignTask(taskId: number, targetUserId: number, comment
 
 /** 审批人撤回刚做的通过/驳回：要求后续节点均未被处理，流程仍可回退 */
 export async function recallTask(taskId: number, comment?: string) {
- const user = currentUser();
- const [task] = await db.select().from(workflowTasks).where(and(eq(workflowTasks.id, taskId), eq(workflowTasks.assigneeId, user.userId))).limit(1);
- requireRow(task, '任务不存在或无权撤回');
- if (task.status !== 'approved' && task.status !== 'rejected') throw new HTTPException(400, { message: '只有已处理意见可撤回' });
- if (task.taskKind === 'suggestion') throw new HTTPException(400, { message: '委派建议不形成正式意见，不能撤回正式审批' });
- const inst = await requireVisibleInstance(task.instanceId);
- const flowData = requireRow(inst.definitionSnapshot?.flowData, '流程快照数据异常', 409);
- const actor = { userId: user.userId, name: user.username };
- await workflowTransaction(async (tx) => {
-  await lockInstanceExpecting(tx, inst.id, 'running', '流程已结束或状态变化，无法撤回');
-  const activation = await loadApprovalActivation(tx, inst.id, requireRow(task.activationId, '该意见没有正式审批轮次，不可撤回', 409));
-  const [freshTask] = await tx.select().from(workflowTasks).where(eq(workflowTasks.id, task.id)).limit(1);
-  if (!freshTask || (freshTask.status !== 'approved' && freshTask.status !== 'rejected')) throw new HTTPException(409, { message: '任务状态已变化' });
-  const later = await tx.select({ id: workflowNodeActivations.id }).from(workflowNodeActivations)
-    .where(laterActivationsWhere(inst.id, activation.id));
-  const laterIds = later.map((entry) => entry.id);
-  if (laterIds.length > 0) {
-   const [actioned] = await tx.select({ id: workflowTasks.id }).from(workflowTasks).where(and(inArray(workflowTasks.activationId, laterIds), inArray(workflowTasks.status, ['approved', 'rejected']))).limit(1);
-   if (actioned) throw new HTTPException(400, { message: '后续节点已被处理，无法撤回' });
-  }
-  if (activation.signGroups.some((group) => group.slots.some((slot) => slot.currentTaskId !== task.id && (slot.status === 'approved' || slot.status === 'rejected')))) throw new HTTPException(400, { message: '补充审批已有正式意见，不能撤回其前置审批' });
-  await tx.update(workflowTasks).set({ status: 'skipped', actionAt: new Date(), comment: '[撤回重审] 原审批链作废' }).where(and(eq(workflowTasks.instanceId, inst.id), inArray(workflowTasks.status, ['pending', 'waiting'])));
-  await tx.update(workflowTasks).set({ comment: `[已撤回${comment ? `：${comment}` : ''}] ${freshTask.comment ?? ''}` }).where(eq(workflowTasks.id, task.id));
-  await killInstanceTokens(tx, inst.id);
-  const starter = await buildStarterContext(inst.initiatorId, inst.tenantId, tx);
-  const materialized = await advanceAndMaterialize({ kind: 'enterNode', nodeKey: task.nodeKey }, { instanceId: inst.id, initiatorId: inst.initiatorId, executor: tx, flowData, formData: (inst.formData ?? {}) as Record<string, unknown>, starter, tenantId: inst.tenantId });
-  await tx.update(workflowInstances).set({ currentNodeKey: materialized.currentNodeKeys[0] ?? task.nodeKey }).where(eq(workflowInstances.id, inst.id));
-  await emitMaterializedAdvanceEvents(mapInstance(inst), inst, materialized.createdTasks, actor, tx);
- });
- return getInstanceDetail(inst.id);
+  const user = currentUser();
+  const [task] = await db
+    .select()
+    .from(workflowTasks)
+    .where(and(eq(workflowTasks.id, taskId), eq(workflowTasks.assigneeId, user.userId)))
+    .limit(1);
+  requireRow(task, '任务不存在或无权撤回');
+  if (task.status !== 'approved' && task.status !== 'rejected')
+    throw new HTTPException(400, { message: '只有已处理意见可撤回' });
+  if (task.taskKind === 'suggestion')
+    throw new HTTPException(400, { message: '委派建议不形成正式意见，不能撤回正式审批' });
+  const inst = await requireVisibleInstance(task.instanceId);
+  const flowData = requireRow(inst.definitionSnapshot?.flowData, '流程快照数据异常', 409);
+  const actor = { userId: user.userId, name: user.username };
+  await workflowTransaction(async (tx) => {
+    await lockInstanceExpecting(tx, inst.id, 'running', '流程已结束或状态变化，无法撤回');
+    const activation = await loadApprovalActivation(
+      tx,
+      inst.id,
+      requireRow(task.activationId, '该意见没有正式审批轮次，不可撤回', 409),
+    );
+    const [freshTask] = await tx.select().from(workflowTasks).where(eq(workflowTasks.id, task.id)).limit(1);
+    if (!freshTask || (freshTask.status !== 'approved' && freshTask.status !== 'rejected'))
+      throw new HTTPException(409, { message: '任务状态已变化' });
+    const later = await tx
+      .select({ id: workflowNodeActivations.id })
+      .from(workflowNodeActivations)
+      .where(laterActivationsWhere(inst.id, activation.id));
+    const laterIds = later.map((entry) => entry.id);
+    if (laterIds.length > 0) {
+      const [actioned] = await tx
+        .select({ id: workflowTasks.id })
+        .from(workflowTasks)
+        .where(
+          and(inArray(workflowTasks.activationId, laterIds), inArray(workflowTasks.status, ['approved', 'rejected'])),
+        )
+        .limit(1);
+      if (actioned) throw new HTTPException(400, { message: '后续节点已被处理，无法撤回' });
+    }
+    if (
+      activation.signGroups.some((group) =>
+        group.slots.some(
+          (slot) => slot.currentTaskId !== task.id && (slot.status === 'approved' || slot.status === 'rejected'),
+        ),
+      )
+    )
+      throw new HTTPException(400, { message: '补充审批已有正式意见，不能撤回其前置审批' });
+    await tx
+      .update(workflowTasks)
+      .set({ status: 'skipped', actionAt: new Date(), comment: '[撤回重审] 原审批链作废' })
+      .where(and(eq(workflowTasks.instanceId, inst.id), inArray(workflowTasks.status, ['pending', 'waiting'])));
+    await tx
+      .update(workflowTasks)
+      .set({ comment: `[已撤回${comment ? `：${comment}` : ''}] ${freshTask.comment ?? ''}` })
+      .where(eq(workflowTasks.id, task.id));
+    await killInstanceTokens(tx, inst.id);
+    const starter = await buildStarterContext(inst.initiatorId, inst.tenantId, tx);
+    const materialized = await advanceAndMaterialize(
+      { kind: 'enterNode', nodeKey: task.nodeKey },
+      {
+        instanceId: inst.id,
+        initiatorId: inst.initiatorId,
+        executor: tx,
+        flowData,
+        formData: (inst.formData ?? {}) as Record<string, unknown>,
+        starter,
+        tenantId: inst.tenantId,
+      },
+    );
+    await tx
+      .update(workflowInstances)
+      .set({ currentNodeKey: materialized.currentNodeKeys[0] ?? task.nodeKey })
+      .where(eq(workflowInstances.id, inst.id));
+    await emitMaterializedAdvanceEvents(mapInstance(inst), inst, materialized.createdTasks, actor, tx);
+  });
+  return getInstanceDetail(inst.id);
 }
 
 /** 加载指定 Token 及其所属实例（含租户校验），供运营恢复操作复用 */
@@ -201,36 +359,70 @@ export async function skipStuckToken(tokenId: number, reason?: string, previewTo
   const flowData = inst.definitionSnapshot?.flowData;
   if (!flowData) throw new HTTPException(500, { message: '流程快照数据异常' });
   const nodeCfg = flowData.nodes.find((n) => n.data.key === tok.nodeKey)?.data;
-  if (nodeCfg?.type === 'approve' || nodeCfg?.type === 'handler') throw new HTTPException(409, { message: '正常人工审批不能通过恢复跳过，请使用带预检的强制干预' });
+  if (nodeCfg?.type === 'approve' || nodeCfg?.type === 'handler')
+    throw new HTTPException(409, { message: '正常人工审批不能通过恢复跳过，请使用带预检的强制干预' });
   const nodeName = nodeCfg?.label ?? tok.nodeKey;
   const note = `[运营·跳过卡死 Token #${tokenId}]${reason ? ' ' + reason : ''}`;
 
   await workflowTransaction(async (tx) => {
     await lockInstanceExpecting(tx, inst.id, 'running', '实例状态已变化，请刷新后重试');
-    const tokenState = await tx.select({ id: workflowTokens.id, status: workflowTokens.status, nodeKey: workflowTokens.nodeKey }).from(workflowTokens).where(eq(workflowTokens.instanceId, inst.id)).orderBy(workflowTokens.id);
+    const tokenState = await tx
+      .select({ id: workflowTokens.id, status: workflowTokens.status, nodeKey: workflowTokens.nodeKey })
+      .from(workflowTokens)
+      .where(eq(workflowTokens.instanceId, inst.id))
+      .orderBy(workflowTokens.id);
     assertWorkflowPreview(previewToken, 'tokens', { instanceId: inst.id }, tokenState);
-    await tx.update(workflowTasks).set({ status: 'skipped', actionAt: new Date(), comment: note })
-      .where(and(eq(workflowTasks.instanceId, inst.id), eq(workflowTasks.nodeKey, tok.nodeKey), inArray(workflowTasks.status, ['pending', 'waiting'])));
+    await tx
+      .update(workflowTasks)
+      .set({ status: 'skipped', actionAt: new Date(), comment: note })
+      .where(
+        and(
+          eq(workflowTasks.instanceId, inst.id),
+          eq(workflowTasks.nodeKey, tok.nodeKey),
+          inArray(workflowTasks.status, ['pending', 'waiting']),
+        ),
+      );
     const formData = (inst.formData ?? {}) as Record<string, unknown>;
     const starter = await buildStarterContext(inst.initiatorId, inst.tenantId, tx);
-    const materialized = await advanceAndMaterialize({ kind: 'advanceNode', nodeKey: tok.nodeKey }, {
-      instanceId: inst.id, initiatorId: inst.initiatorId, executor: tx, flowData, formData, settings: flowData.settings, starter, tenantId: inst.tenantId,
-    });
+    const materialized = await advanceAndMaterialize(
+      { kind: 'advanceNode', nodeKey: tok.nodeKey },
+      {
+        instanceId: inst.id,
+        initiatorId: inst.initiatorId,
+        executor: tx,
+        flowData,
+        formData,
+        settings: flowData.settings,
+        starter,
+        tenantId: inst.tenantId,
+      },
+    );
     let status: 'running' | 'approved' | 'rejected' = 'running';
     if (materialized.rejected) {
       status = 'rejected';
-      await tx.update(workflowTasks).set({ status: 'skipped', actionAt: new Date(), comment: '[自动拒绝] 流程被自动拒绝终止，本待办作废' })
+      await tx
+        .update(workflowTasks)
+        .set({ status: 'skipped', actionAt: new Date(), comment: '[自动拒绝] 流程被自动拒绝终止，本待办作废' })
         .where(and(eq(workflowTasks.instanceId, inst.id), inArray(workflowTasks.status, ['pending', 'waiting'])));
     } else if (materialized.finished) {
       status = 'approved';
     }
-    const [row] = await tx.update(workflowInstances).set({
-      status, currentNodeKey: status === 'running' ? (materialized.currentNodeKeys[0] ?? null) : null,
-    }).where(eq(workflowInstances.id, inst.id)).returning();
+    const [row] = await tx
+      .update(workflowInstances)
+      .set({
+        status,
+        currentNodeKey: status === 'running' ? (materialized.currentNodeKeys[0] ?? null) : null,
+      })
+      .where(eq(workflowInstances.id, inst.id))
+      .returning();
     await enqueueSubprocessJoin(row, tx);
     const actor = { userId: user.userId, name: user.username };
     const meta = { definitionId: row.definitionId, tenantId: row.tenantId, actor };
-    await emitNodeEvent('node.left', { instanceId: row.id, ...meta, nodeKey: tok.nodeKey, nodeName, nodeType: nodeCfg?.type ?? null }, tx);
+    await emitNodeEvent(
+      'node.left',
+      { instanceId: row.id, ...meta, nodeKey: tok.nodeKey, nodeName, nodeType: nodeCfg?.type ?? null },
+      tx,
+    );
     await emitMaterializedAdvanceEvents(mapInstance(row), row, materialized.createdTasks, actor, tx);
   });
 
@@ -244,7 +436,11 @@ export async function skipStuckToken(tokenId: number, reason?: string, previewTo
 export async function replayFromToken(tokenId: number, reason?: string, previewToken?: string) {
   const { tok, inst } = await loadTokenForOps(tokenId);
   if (inst.status !== 'running') throw new HTTPException(400, { message: '仅运行中实例可重放' });
-  const tokens = await db.select({ id: workflowTokens.id, status: workflowTokens.status, nodeKey: workflowTokens.nodeKey }).from(workflowTokens).where(eq(workflowTokens.instanceId, inst.id)).orderBy(workflowTokens.id);
+  const tokens = await db
+    .select({ id: workflowTokens.id, status: workflowTokens.status, nodeKey: workflowTokens.nodeKey })
+    .from(workflowTokens)
+    .where(eq(workflowTokens.instanceId, inst.id))
+    .orderBy(workflowTokens.id);
   assertWorkflowPreview(previewToken, 'tokens', { instanceId: inst.id }, tokens);
   const detail = await getInstanceDetail(inst.id);
   return jumpInstance(inst.id, tok.nodeKey, reason, detail.interventionPreviewToken);
@@ -257,32 +453,54 @@ const BATCH_RECOVERY_CAP = 200;
  * 用于某节点配置错误 / 外部派发失败导致多实例集体卡死时的批量外科恢复（按候选逐个隔离，单个失败不影响其它）。
  */
 async function batchRecoveryCandidates(input: { definitionId: number; nodeKey: string; olderThanMinutes?: number }) {
-  return db.select({ tokenId: workflowTokens.id })
+  return db
+    .select({ tokenId: workflowTokens.id })
     .from(workflowTokens)
     .innerJoin(workflowInstances, eq(workflowTokens.instanceId, workflowInstances.id))
-    .where(buildWhere(
-      eq(workflowTokens.status, 'active'),
-      eq(workflowTokens.nodeKey, input.nodeKey),
-      eq(workflowInstances.status, 'running'),
-      eq(workflowInstances.definitionId, input.definitionId),
-      await workflowMonitorScope(),
-      input.olderThanMinutes && input.olderThanMinutes > 0
-        ? lte(workflowTokens.createdAt, new Date(Date.now() - input.olderThanMinutes * 60_000))
-        : undefined,
-    ))
+    .where(
+      buildWhere(
+        eq(workflowTokens.status, 'active'),
+        eq(workflowTokens.nodeKey, input.nodeKey),
+        eq(workflowInstances.status, 'running'),
+        eq(workflowInstances.definitionId, input.definitionId),
+        await workflowMonitorScope(),
+        input.olderThanMinutes && input.olderThanMinutes > 0
+          ? lte(workflowTokens.createdAt, new Date(Date.now() - input.olderThanMinutes * 60_000))
+          : undefined,
+      ),
+    )
     .orderBy(asc(workflowTokens.id))
     .limit(BATCH_RECOVERY_CAP);
- }
-
-export async function previewBatchSkipStuckTokens(input: { definitionId: number; nodeKey: string; olderThanMinutes?: number }) {
-  const rows = await batchRecoveryCandidates(input);
-  const filter = { definitionId: input.definitionId, nodeKey: input.nodeKey, olderThanMinutes: input.olderThanMinutes };
-  return { total: rows.length, tokenIds: rows.map(r => r.tokenId), previewToken: issueWorkflowPreview('batch-recovery', filter, rows) };
 }
 
-export async function batchSkipStuckTokens(input: { definitionId: number; nodeKey: string; olderThanMinutes?: number; reason?: string; previewToken: string }): Promise<WorkflowRecoveryBatchResult> {
+export async function previewBatchSkipStuckTokens(input: {
+  definitionId: number;
+  nodeKey: string;
+  olderThanMinutes?: number;
+}) {
   const rows = await batchRecoveryCandidates(input);
-  assertWorkflowPreview(input.previewToken, 'batch-recovery', { definitionId: input.definitionId, nodeKey: input.nodeKey, olderThanMinutes: input.olderThanMinutes }, rows);
+  const filter = { definitionId: input.definitionId, nodeKey: input.nodeKey, olderThanMinutes: input.olderThanMinutes };
+  return {
+    total: rows.length,
+    tokenIds: rows.map((r) => r.tokenId),
+    previewToken: issueWorkflowPreview('batch-recovery', filter, rows),
+  };
+}
+
+export async function batchSkipStuckTokens(input: {
+  definitionId: number;
+  nodeKey: string;
+  olderThanMinutes?: number;
+  reason?: string;
+  previewToken: string;
+}): Promise<WorkflowRecoveryBatchResult> {
+  const rows = await batchRecoveryCandidates(input);
+  assertWorkflowPreview(
+    input.previewToken,
+    'batch-recovery',
+    { definitionId: input.definitionId, nodeKey: input.nodeKey, olderThanMinutes: input.olderThanMinutes },
+    rows,
+  );
   let success = 0;
   let failed = 0;
   for (const r of rows) {
@@ -318,17 +536,22 @@ export async function previewHandover(fromUserId: number): Promise<WorkflowHando
   const user = currentUser();
   const from = await requireTenantUser(fromUserId, '交接人不存在', { status: 404 });
 
-  const tasks = await db.select({ id: workflowTasks.id, status: workflowTasks.status })
+  const tasks = await db
+    .select({ id: workflowTasks.id, status: workflowTasks.status })
     .from(workflowTasks)
     .innerJoin(workflowInstances, eq(workflowTasks.instanceId, workflowInstances.id))
     .where(await handoverTaskScopeWhere(fromUserId, user));
 
-  const delegations = await db.select({ id: workflowDelegations.id }).from(workflowDelegations)
+  const delegations = await db
+    .select({ id: workflowDelegations.id })
+    .from(workflowDelegations)
     .where(and(eq(workflowDelegations.principalId, fromUserId), eq(workflowDelegations.enabled, true)));
 
   // 检测报告：已发布定义中把该用户写死为「指定成员」审批人的节点（仅提示，不自动改定义）
-  const defs = await db.select({ id: workflowDefinitions.id, name: workflowDefinitions.name, flowData: workflowDefinitions.flowData })
-    .from(workflowDefinitions).where(buildWhere(eq(workflowDefinitions.status, 'published'), tenantCondition(workflowDefinitions, user)));
+  const defs = await db
+    .select({ id: workflowDefinitions.id, name: workflowDefinitions.name, flowData: workflowDefinitions.flowData })
+    .from(workflowDefinitions)
+    .where(buildWhere(eq(workflowDefinitions.status, 'published'), tenantCondition(workflowDefinitions, user)));
   const affectedDefinitions: WorkflowHandoverPreview['affectedDefinitions'] = [];
   for (const def of defs) {
     const flow = def.flowData as WorkflowFlowData | null;
@@ -336,7 +559,9 @@ export async function previewHandover(fromUserId: number): Promise<WorkflowHando
     const nodes = flow.nodes.filter((n) => {
       const d = n.data;
       if (d.assigneeType !== 'user') return false;
-      const ids = [d.assigneeId, ...(d.assigneeIds ?? []), ...(d.userIds ?? [])].filter((v): v is number => typeof v === 'number');
+      const ids = [d.assigneeId, ...(d.assigneeIds ?? []), ...(d.userIds ?? [])].filter(
+        (v): v is number => typeof v === 'number',
+      );
       return ids.includes(fromUserId);
     });
     if (nodes.length > 0) {
@@ -345,7 +570,11 @@ export async function previewHandover(fromUserId: number): Promise<WorkflowHando
   }
 
   return {
-    previewToken: issueWorkflowPreview('handover', { fromUserId }, { tasks: tasks.map(t => ({ id: t.id, status: t.status })), delegations }),
+    previewToken: issueWorkflowPreview(
+      'handover',
+      { fromUserId },
+      { tasks: tasks.map((t) => ({ id: t.id, status: t.status })), delegations },
+    ),
     fromUserName: from.nickname || from.username,
     pendingTaskCount: tasks.filter((t) => t.status === 'pending').length,
     waitingTaskCount: tasks.filter((t) => t.status === 'waiting').length,
@@ -355,17 +584,36 @@ export async function previewHandover(fromUserId: number): Promise<WorkflowHando
 }
 
 /** 执行离职交接：逐条改派待办（互不阻断）+ 可选停用其审批代理规则 */
-export async function handoverTasks(input: { fromUserId: number; toUserId: number; disableDelegations?: boolean; comment?: string; previewToken: string }): Promise<WorkflowHandoverResult> {
+export async function handoverTasks(input: {
+  fromUserId: number;
+  toUserId: number;
+  disableDelegations?: boolean;
+  comment?: string;
+  previewToken: string;
+}): Promise<WorkflowHandoverResult> {
   const user = currentUser();
   const { fromUserId, toUserId, disableDelegations = true, comment } = input;
   if (fromUserId === toUserId) throw new HTTPException(400, { message: '接手人不能与交接人相同' });
   const [tgt] = await db.select({ id: users.id }).from(users).where(eq(users.id, toUserId)).limit(1);
   requireRow(tgt, '接手人不存在', 400);
-  const currentTasks = await db.select({ id: workflowTasks.id, status: workflowTasks.status }).from(workflowTasks).innerJoin(workflowInstances, eq(workflowTasks.instanceId, workflowInstances.id)).where(await handoverTaskScopeWhere(fromUserId, user));
-  const currentDelegations = await db.select({ id: workflowDelegations.id }).from(workflowDelegations).where(and(eq(workflowDelegations.principalId, fromUserId), eq(workflowDelegations.enabled, true)));
-  assertWorkflowPreview(input.previewToken, 'handover', { fromUserId }, { tasks: currentTasks, delegations: currentDelegations });
+  const currentTasks = await db
+    .select({ id: workflowTasks.id, status: workflowTasks.status })
+    .from(workflowTasks)
+    .innerJoin(workflowInstances, eq(workflowTasks.instanceId, workflowInstances.id))
+    .where(await handoverTaskScopeWhere(fromUserId, user));
+  const currentDelegations = await db
+    .select({ id: workflowDelegations.id })
+    .from(workflowDelegations)
+    .where(and(eq(workflowDelegations.principalId, fromUserId), eq(workflowDelegations.enabled, true)));
+  assertWorkflowPreview(
+    input.previewToken,
+    'handover',
+    { fromUserId },
+    { tasks: currentTasks, delegations: currentDelegations },
+  );
 
-  const tasks = await db.select({ id: workflowTasks.id, nodeName: workflowTasks.nodeName, title: workflowInstances.title })
+  const tasks = await db
+    .select({ id: workflowTasks.id, nodeName: workflowTasks.nodeName, title: workflowInstances.title })
     .from(workflowTasks)
     .innerJoin(workflowInstances, eq(workflowTasks.instanceId, workflowInstances.id))
     .where(await handoverTaskScopeWhere(fromUserId, user))
@@ -389,12 +637,21 @@ export async function handoverTasks(input: { fromUserId: number; toUserId: numbe
 
   let delegationsDisabled = 0;
   if (disableDelegations) {
-    const disabled = await db.update(workflowDelegations).set({ enabled: false })
+    const disabled = await db
+      .update(workflowDelegations)
+      .set({ enabled: false })
       .where(and(eq(workflowDelegations.principalId, fromUserId), eq(workflowDelegations.enabled, true)))
       .returning({ id: workflowDelegations.id });
     delegationsDisabled = disabled.length;
   }
 
-  logger.info('workflow handover done', { fromUserId, toUserId, total: tasks.length, succeeded, delegationsDisabled, operator: user.userId });
+  logger.info('workflow handover done', {
+    fromUserId,
+    toUserId,
+    total: tasks.length,
+    succeeded,
+    delegationsDisabled,
+    operator: user.userId,
+  });
   return { taskTotal: tasks.length, succeeded, failed: tasks.length - succeeded, delegationsDisabled, results };
 }

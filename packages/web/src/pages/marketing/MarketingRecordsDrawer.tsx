@@ -35,37 +35,76 @@ export default function MarketingRecordsDrawer({ campaign, onClose }: MarketingR
   const canOpenMember = hasPermission('member:member:list');
 
   const columns: ColumnProps<MarketingParticipation>[] = [
-    { title: '会员', width: 160, render: (_: unknown, r: MarketingParticipation) => (
-      <EntityRefBadge entityRef={{ type: 'member.member', key: String(r.memberId) }} capabilities={{ view: true, open: canOpenMember }}>
-        {r.memberNickname ?? `会员 #${r.memberId}`}
-      </EntityRefBadge>
-    ) },
     {
-      title: '结果', width: 150,
-      render: (_: unknown, r: MarketingParticipation) => r.prizeId
-        ? <Tag color="light-blue" size="small">{r.prizeName}</Tag>
-        : <Tag color="grey" size="small">未中奖</Tag>,
+      title: '会员',
+      width: 160,
+      render: (_: unknown, r: MarketingParticipation) => (
+        <EntityRefBadge
+          entityRef={{ type: 'member.member', key: String(r.memberId) }}
+          capabilities={{ view: true, open: canOpenMember }}
+        >
+          {r.memberNickname ?? `会员 #${r.memberId}`}
+        </EntityRefBadge>
+      ),
     },
     {
-      title: '发放状态', dataIndex: 'grantStatus', width: 100,
-      render: (v: MarketingParticipation['grantStatus'], r: MarketingParticipation) => r.prizeId
-        ? <Tag color={GRANT_STATUS_COLORS[v]} size="small">{MARKETING_GRANT_STATUS_LABELS[v]}</Tag>
-        : EMPTY_PLACEHOLDER,
+      title: '结果',
+      width: 150,
+      render: (_: unknown, r: MarketingParticipation) =>
+        r.prizeId ? (
+          <Tag color="light-blue" size="small">
+            {r.prizeName}
+          </Tag>
+        ) : (
+          <Tag color="grey" size="small">
+            未中奖
+          </Tag>
+        ),
+    },
+    {
+      title: '发放状态',
+      dataIndex: 'grantStatus',
+      width: 100,
+      render: (v: MarketingParticipation['grantStatus'], r: MarketingParticipation) =>
+        r.prizeId ? (
+          <Tag color={GRANT_STATUS_COLORS[v]} size="small">
+            {MARKETING_GRANT_STATUS_LABELS[v]}
+          </Tag>
+        ) : (
+          EMPTY_PLACEHOLDER
+        ),
     },
     { title: '备注', dataIndex: 'grantNote', width: 220, render: renderEllipsis },
     dateTimeColumn('参与时间', 'createdAt'),
-    ...(canRetry ? [{
-      title: '操作', width: 96,
-      render: (_: unknown, record: MarketingParticipation) => (
-        (record.grantStatus === 'failed' || record.grantStatus === 'pending') &&
-        <Button size="small" loading={retryReward.isPending && retryReward.variables?.params.participationId === record.id}
-          disabled={retryReward.isPending}
-          onClick={() => retryReward.mutate({ params: { campaignId: record.campaignId, participationId: record.id } }, {
-            onSuccess: (result) => result.grantStatus === 'granted' ? Toast.success('奖励已发放') : Toast.warning(result.grantNote ?? '奖励尚未发放'),
-          })}
-        >重试发奖</Button>
-      ),
-    }] : []),
+    ...(canRetry
+      ? [
+          {
+            title: '操作',
+            width: 96,
+            render: (_: unknown, record: MarketingParticipation) =>
+              (record.grantStatus === 'failed' || record.grantStatus === 'pending') && (
+                <Button
+                  size="small"
+                  loading={retryReward.isPending && retryReward.variables?.params.participationId === record.id}
+                  disabled={retryReward.isPending}
+                  onClick={() =>
+                    retryReward.mutate(
+                      { params: { campaignId: record.campaignId, participationId: record.id } },
+                      {
+                        onSuccess: (result) =>
+                          result.grantStatus === 'granted'
+                            ? Toast.success('奖励已发放')
+                            : Toast.warning(result.grantNote ?? '奖励尚未发放'),
+                      },
+                    )
+                  }
+                >
+                  重试发奖
+                </Button>
+              ),
+          },
+        ]
+      : []),
   ];
 
   return (

@@ -18,7 +18,8 @@ const resource = createResourceQueries(workflowEventSubscriptionContract, {
 export const workflowEventSubscriptionKeys = {
   ...resource.keys,
   deliveries: DELIVERIES_KEY,
-  deliveryList: (params: WorkflowEventDeliveryListParams) => contractKey(workflowEventSubscriptionContract.deliveries, { query: params }),
+  deliveryList: (params: WorkflowEventDeliveryListParams) =>
+    contractKey(workflowEventSubscriptionContract.deliveries, { query: params }),
 };
 
 export const useWorkflowEventSubscriptionList = resource.useList;
@@ -27,12 +28,16 @@ export const useSaveWorkflowEventSubscription = resource.useSave;
 export const useDeleteWorkflowEventSubscriptions = resource.useDelete;
 
 export function useWorkflowEventDeliveries(params: WorkflowEventDeliveryListParams, enabled = true) {
-  return useApiQuery(workflowEventSubscriptionContract.deliveries, { query: params }, {
-    enabled: enabled && params.subscriptionId !== undefined,
-    placeholderData: keepPreviousData,
-    // Replayed jobs have no execution row until the worker claims them; keep an open log live even when empty.
-    refetchInterval: enabled ? 2000 : false,
-  });
+  return useApiQuery(
+    workflowEventSubscriptionContract.deliveries,
+    { query: params },
+    {
+      enabled: enabled && params.subscriptionId !== undefined,
+      placeholderData: keepPreviousData,
+      // Replayed jobs have no execution row until the worker claims them; keep an open log live even when empty.
+      refetchInterval: enabled ? 2000 : false,
+    },
+  );
 }
 
 export function useToggleWorkflowEventSubscription() {

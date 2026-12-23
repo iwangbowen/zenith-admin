@@ -4,10 +4,14 @@ import { reportDeliveryRunContract, type ReportDeliveryRun } from '@zenith/share
 import { reportHandlers } from './handlers/report';
 
 async function list(status?: string): Promise<ReportDeliveryRun[]> {
-  const request = new Request(new URL(`${reportDeliveryRunContract.list.fullPath}${status ? `?status=${status}` : ''}`, MOCK_ORIGIN));
+  const request = new Request(
+    new URL(`${reportDeliveryRunContract.list.fullPath}${status ? `?status=${status}` : ''}`, MOCK_ORIGIN),
+  );
   for (const handler of reportHandlers) {
-    const result = await (handler as unknown as { run: (args: unknown) => Promise<{ response?: Response } | null> }).run({ request, requestId: 'delivery-filter-test' });
-    if (result?.response) return (await result.response.json() as { data: { list: ReportDeliveryRun[] } }).data.list;
+    const result = await (
+      handler as unknown as { run: (args: unknown) => Promise<{ response?: Response } | null> }
+    ).run({ request, requestId: 'delivery-filter-test' });
+    if (result?.response) return ((await result.response.json()) as { data: { list: ReportDeliveryRun[] } }).data.list;
   }
   throw new Error('No delivery-run mock matched');
 }

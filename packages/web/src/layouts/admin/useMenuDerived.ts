@@ -25,15 +25,9 @@ export function useFlatMenus(menuTree: Menu[]) {
 }
 
 export function useBreadcrumbData(menuTree: Menu[], pathname: string, breadcrumbShowHome: boolean | undefined) {
-  const currentSectionKeys = useMemo(
-    () => findAncestorKeys(menuTree, pathname),
-    [menuTree, pathname]
-  );
+  const currentSectionKeys = useMemo(() => findAncestorKeys(menuTree, pathname), [menuTree, pathname]);
 
-  const breadcrumbs = useMemo(
-    () => findBreadcrumbs(menuTree, pathname),
-    [menuTree, pathname]
-  );
+  const breadcrumbs = useMemo(() => findBreadcrumbs(menuTree, pathname), [menuTree, pathname]);
   const displayBreadcrumbs = useMemo<BreadcrumbData[]>(() => {
     if ((breadcrumbShowHome ?? true) && pathname !== '/') {
       // 找到首页菜单的图标（findBreadcrumbs 不包含首页）
@@ -65,18 +59,16 @@ export function useNavItems(menuTree: Menu[], chatUnreadCount: number) {
     () => menuTree.map(menuToNavItem).filter((item): item is NavItem => item !== null),
     // 图标集合异步加载完成后重建 nav 项以补齐菜单图标
     // oxlint-disable-next-line react/exhaustive-deps
-    [menuTree, iconVersion]
+    [menuTree, iconVersion],
   );
 
   // 未读徽标只影响顶层 /chat 一项，浅层重建即可；无未读时直接透传保持引用不变
   const navItems = useMemo(() => {
     if (chatUnreadCount <= 0) return baseNavItems;
     if (!baseNavItems.some((item) => item.itemKey === '/chat')) return baseNavItems;
-    return baseNavItems.map((item) => (
-      item.itemKey === '/chat'
-        ? { ...item, badge: { count: chatUnreadCount, overflowCount: 99 } }
-        : item
-    ));
+    return baseNavItems.map((item) =>
+      item.itemKey === '/chat' ? { ...item, badge: { count: chatUnreadCount, overflowCount: 99 } } : item,
+    );
   }, [baseNavItems, chatUnreadCount]);
 
   return navItems;
@@ -84,9 +76,7 @@ export function useNavItems(menuTree: Menu[], chatUnreadCount: number) {
 
 export function useMenuMaps(menuTree: Menu[]) {
   const pathMetaMap = useMemo(() => {
-    const map = new Map<string, { title: string; icon?: string }>([
-      ['/search', { title: '搜索中心', icon: 'Search' }],
-    ]);
+    const map = new Map<string, { title: string; icon?: string }>([['/search', { title: '搜索中心', icon: 'Search' }]]);
     function traverse(nodes: Menu[]) {
       for (const node of nodes) {
         if (node.path && node.title) map.set(node.path, { title: node.title, icon: node.icon ?? undefined });
@@ -104,30 +94,27 @@ export function useMenuMaps(menuTree: Menu[]) {
    * 且必须取**最长**前缀——`/workflow/forms/designer/5` 同时匹配「表单库」`/workflow/forms`
    * 与「表单设计」`/workflow/forms/designer`，按遍历顺序取首个会命中父级菜单。
    */
-  const resolveMeta = useCallback((pathname: string) => {
-    const exact = pathMetaMap.get(pathname);
-    if (exact) return exact;
-    let best: { title: string; icon?: string } | undefined;
-    let bestLength = -1;
-    for (const [path, meta] of pathMetaMap) {
-      if (path.length > bestLength && pathname.startsWith(`${path}/`)) {
-        best = meta;
-        bestLength = path.length;
+  const resolveMeta = useCallback(
+    (pathname: string) => {
+      const exact = pathMetaMap.get(pathname);
+      if (exact) return exact;
+      let best: { title: string; icon?: string } | undefined;
+      let bestLength = -1;
+      for (const [path, meta] of pathMetaMap) {
+        if (path.length > bestLength && pathname.startsWith(`${path}/`)) {
+          best = meta;
+          bestLength = path.length;
+        }
       }
-    }
-    return best;
-  }, [pathMetaMap]);
-
-  const resolveTitle = useCallback(
-    (pathname: string) => resolveMeta(pathname)?.title ?? pathname,
-    [resolveMeta],
+      return best;
+    },
+    [pathMetaMap],
   );
+
+  const resolveTitle = useCallback((pathname: string) => resolveMeta(pathname)?.title ?? pathname, [resolveMeta]);
 
   /** 页签图标：与标题同一套匹配规则，否则动态参数页面会缺图标 */
-  const resolveIcon = useCallback(
-    (pathname: string) => resolveMeta(pathname)?.icon,
-    [resolveMeta],
-  );
+  const resolveIcon = useCallback((pathname: string) => resolveMeta(pathname)?.icon, [resolveMeta]);
 
   return { resolveTitle, resolveIcon };
 }
@@ -141,9 +128,7 @@ export function useAutoTopKey(
   const autoTopKey = useMemo(() => {
     if (navLayout !== 'mixed' && navLayout !== 'double') return null;
     function contains(items: NavItem[], path: string): boolean {
-      return items.some((item) =>
-        item.itemKey === path || (item.items ? contains(item.items, path) : false),
-      );
+      return items.some((item) => item.itemKey === path || (item.items ? contains(item.items, path) : false));
     }
     for (const item of navItems) {
       if (contains([item], pathname)) return item.itemKey;

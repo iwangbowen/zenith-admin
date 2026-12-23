@@ -23,8 +23,8 @@ export const REPORT_EMBED_EVENTS = [
   'stateSnapshot',
 ] as const;
 
-export type ReportEmbedCommandName = typeof REPORT_EMBED_COMMANDS[number];
-export type ReportEmbedEventName = typeof REPORT_EMBED_EVENTS[number];
+export type ReportEmbedCommandName = (typeof REPORT_EMBED_COMMANDS)[number];
+export type ReportEmbedEventName = (typeof REPORT_EMBED_EVENTS)[number];
 
 export type ReportEmbedFilterValue = string | number | boolean | null | Array<string | number | boolean | null>;
 export type ReportEmbedFilterValues = Record<string, ReportEmbedFilterValue | undefined>;

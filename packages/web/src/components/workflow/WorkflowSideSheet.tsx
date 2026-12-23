@@ -45,19 +45,25 @@ export default function WorkflowSideSheet({
       visible={visible}
       onCancel={onCancel}
       width={resolvedWidth}
-      bodyStyle={isSplit
-        ? { padding: 0, height: '100%', display: 'flex', flexDirection: 'column', overflow: 'hidden' }
-        : { padding: 16 }}
-      footer={hasFooter ? (
-        <div className="wf-sidesheet-footer">
-          <div className="wf-sidesheet-footer__left">{footerLeft}</div>
-          <div className="wf-sidesheet-footer__right">{footerRight}</div>
-        </div>
-      ) : undefined}
+      bodyStyle={
+        isSplit
+          ? { padding: 0, height: '100%', display: 'flex', flexDirection: 'column', overflow: 'hidden' }
+          : { padding: 16 }
+      }
+      footer={
+        hasFooter ? (
+          <div className="wf-sidesheet-footer">
+            <div className="wf-sidesheet-footer__left">{footerLeft}</div>
+            <div className="wf-sidesheet-footer__right">{footerRight}</div>
+          </div>
+        ) : undefined
+      }
     >
-      {isSplit
-        ? <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>{children}</div>
-        : children}
+      {isSplit ? (
+        <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>{children}</div>
+      ) : (
+        children
+      )}
     </AppSideSheet>
   );
 }

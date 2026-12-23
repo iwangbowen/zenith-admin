@@ -73,12 +73,7 @@ export default function UserAiConfigModal({ visible, onClose, onSaved }: UserAiC
         title={
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingRight: 8 }}>
             <span>AI 配置</span>
-            <Button
-              type="primary"
-              size="small"
-              icon={<Plus size={13} />}
-              onClick={openCreate}
-            >
+            <Button type="primary" size="small" icon={<Plus size={13} />} onClick={openCreate}>
               新增我的配置
             </Button>
           </div>
@@ -106,7 +101,9 @@ export default function UserAiConfigModal({ visible, onClose, onSaved }: UserAiC
                     header={
                       <Space>
                         <span>{PROVIDER_LABELS.get(pType) ?? pType}</span>
-                        <Tag size="small" color="blue">{grouped.get(pType)?.length ?? 0}</Tag>
+                        <Tag size="small" color="blue">
+                          {grouped.get(pType)?.length ?? 0}
+                        </Tag>
                       </Space>
                     }
                     itemKey={pType}
@@ -139,34 +136,46 @@ export default function UserAiConfigModal({ visible, onClose, onSaved }: UserAiC
                                 </Tag>
                                 <Text style={{ fontSize: 13, fontWeight: 600 }}>{name}</Text>
                                 {!isUser && (config as AiChatModel).isDefault && (
-                                  <Tag color="cyan" size="small">默认</Tag>
+                                  <Tag color="cyan" size="small">
+                                    默认
+                                  </Tag>
                                 )}
                                 <Tag color={isEnabled ? 'green' : 'grey'} size="small">
                                   {isEnabled ? '启用' : '禁用'}
                                 </Tag>
                                 {model && (
-                                  <Text type="tertiary" style={{ fontSize: 12 }}>{model}</Text>
+                                  <Text type="tertiary" style={{ fontSize: 12 }}>
+                                    {model}
+                                  </Text>
                                 )}
                               </Space>
                             }
-                            extra={isUser ? (
-                              <Space>
-                                <Button theme="borderless" size="small" onClick={() => openEdit(config as UserAiConfig)}>编辑</Button>
-                                <Popconfirm
-                                  title="确定删除这个配置吗？"
-                                  onConfirm={() => void handleDelete(config.id)}
-                                >
+                            extra={
+                              isUser ? (
+                                <Space>
                                   <Button
                                     theme="borderless"
-                                    type="danger"
                                     size="small"
-                                    loading={deletingId === config.id}
+                                    onClick={() => openEdit(config as UserAiConfig)}
                                   >
-                                    删除
+                                    编辑
                                   </Button>
-                                </Popconfirm>
-                              </Space>
-                            ) : null}
+                                  <Popconfirm
+                                    title="确定删除这个配置吗？"
+                                    onConfirm={() => void handleDelete(config.id)}
+                                  >
+                                    <Button
+                                      theme="borderless"
+                                      type="danger"
+                                      size="small"
+                                      loading={deletingId === config.id}
+                                    >
+                                      删除
+                                    </Button>
+                                  </Popconfirm>
+                                </Space>
+                              ) : null
+                            }
                           />
                         );
                       }}

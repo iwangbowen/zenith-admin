@@ -12,7 +12,11 @@ const { Text } = Typography;
  * 占位层、解码状态和图片节点交替挂载而产生额外闪烁。
  */
 export const ChatImageMessage = memo(function ChatImageMessage({
-  src, name, width, height, onOpen,
+  src,
+  name,
+  width,
+  height,
+  onOpen,
 }: Readonly<{
   src: string;
   name?: string | null;
@@ -58,7 +62,9 @@ export const ChatImageMessage = memo(function ChatImageMessage({
   if (failed) {
     return (
       <div style={frameStyle} role="img" aria-label={name ?? '图片'}>
-        <Text type="tertiary" style={{ fontSize: 12 }}>图片加载失败</Text>
+        <Text type="tertiary" style={{ fontSize: 12 }}>
+          图片加载失败
+        </Text>
       </div>
     );
   }
@@ -99,7 +105,9 @@ export const ChatImageMessage = memo(function ChatImageMessage({
           decoding="async"
           draggable={false}
           onLoad={handleRemoteLoad}
-          onError={() => { if (!handoffPreview) setFailedSrc(safeSrc); }}
+          onError={() => {
+            if (!handoffPreview) setFailedSrc(safeSrc);
+          }}
           style={{
             display: 'block',
             position: handoffPreview ? 'absolute' : 'relative',

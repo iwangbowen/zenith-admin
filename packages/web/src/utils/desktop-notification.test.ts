@@ -8,7 +8,10 @@ import {
 type NotificationCtor = typeof Notification;
 const original = (globalThis as { Notification?: NotificationCtor }).Notification;
 
-function installFakeNotification(permission: NotificationPermission, requestResult: NotificationPermission = permission) {
+function installFakeNotification(
+  permission: NotificationPermission,
+  requestResult: NotificationPermission = permission,
+) {
   const instances: Array<{ title: string; options?: NotificationOptions }> = [];
   class FakeNotification {
     static permission: NotificationPermission = permission;
@@ -16,7 +19,10 @@ function installFakeNotification(permission: NotificationPermission, requestResu
       FakeNotification.permission = requestResult;
       return requestResult;
     });
-    constructor(public title: string, public options?: NotificationOptions) {
+    constructor(
+      public title: string,
+      public options?: NotificationOptions,
+    ) {
       instances.push(this);
     }
   }

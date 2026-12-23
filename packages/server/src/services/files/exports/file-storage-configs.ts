@@ -17,7 +17,10 @@ const columns: ExportColumn[] = [
   { key: 'createdAt', header: '创建时间', width: 20, type: 'datetime' },
 ];
 
-export const fileStorageConfigsExportDefinition = defineExport<FileStorageConfigListFilter & Record<string, unknown>, Record<string, unknown>>({
+export const fileStorageConfigsExportDefinition = defineExport<
+  FileStorageConfigListFilter & Record<string, unknown>,
+  Record<string, unknown>
+>({
   entity: 'system.file-storage-configs',
   moduleName: '文件配置',
   filenamePrefix: '文件存储配置',
@@ -29,5 +32,9 @@ export const fileStorageConfigsExportDefinition = defineExport<FileStorageConfig
   columns,
   countRows: async (query) => db.$count(fileStorageConfigs, buildFileStorageConfigsWhere(query)),
   streamRows: async (query) =>
-    db.select().from(fileStorageConfigs).where(buildFileStorageConfigsWhere(query)).orderBy(desc(fileStorageConfigs.isDefault), asc(fileStorageConfigs.id)),
+    db
+      .select()
+      .from(fileStorageConfigs)
+      .where(buildFileStorageConfigsWhere(query))
+      .orderBy(desc(fileStorageConfigs.isDefault), asc(fileStorageConfigs.id)),
 });

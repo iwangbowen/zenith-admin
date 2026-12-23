@@ -43,7 +43,18 @@ interface TerminalTabProps {
   readonly onOpenTerminalAt?: (cwd: string) => void;
 }
 
-function TerminalTab({ sessionId, active, focused, shell, label, cwd, serverSessionId, onServerSessionId, onTitleChange, onOpenTerminalAt }: TerminalTabProps) {
+function TerminalTab({
+  sessionId,
+  active,
+  focused,
+  shell,
+  label,
+  cwd,
+  serverSessionId,
+  onServerSessionId,
+  onTitleChange,
+  onOpenTerminalAt,
+}: TerminalTabProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const { isDark } = useThemeController();
@@ -91,12 +102,15 @@ function TerminalTab({ sessionId, active, focused, shell, label, cwd, serverSess
   const initCfgRef = useRef(initCfg);
   initCfgRef.current = initCfg;
 
-  const doSearch = useCallback((text: string, direction: 'next' | 'prev') => {
-    if (!text) return;
-    const opts = { caseSensitive: searchCaseSensitive };
-    if (direction === 'next') terminalSessionStore.findNext(sessionId, text, opts);
-    else terminalSessionStore.findPrevious(sessionId, text, opts);
-  }, [sessionId, searchCaseSensitive]);
+  const doSearch = useCallback(
+    (text: string, direction: 'next' | 'prev') => {
+      if (!text) return;
+      const opts = { caseSensitive: searchCaseSensitive };
+      if (direction === 'next') terminalSessionStore.findNext(sessionId, text, opts);
+      else terminalSessionStore.findPrevious(sessionId, text, opts);
+    },
+    [sessionId, searchCaseSensitive],
+  );
 
   const openSearch = useCallback(() => {
     setSearchVisible(true);
@@ -299,24 +313,31 @@ function TerminalTab({ sessionId, active, focused, shell, label, cwd, serverSess
     });
   }, [
     currentTheme,
-    terminal.fontSize, terminal.fontFamily, terminal.lineHeight, terminal.scrollback,
-    terminal.cursorStyle, terminal.cursorBlink, terminal.copyOnSelect, terminal.fastScrollSensitivity,
-    terminal.letterSpacing, terminal.fontWeight,
-    terminal.rightClickSelectsWord, terminal.minimumContrastRatio,
+    terminal.fontSize,
+    terminal.fontFamily,
+    terminal.lineHeight,
+    terminal.scrollback,
+    terminal.cursorStyle,
+    terminal.cursorBlink,
+    terminal.copyOnSelect,
+    terminal.fastScrollSensitivity,
+    terminal.letterSpacing,
+    terminal.fontWeight,
+    terminal.rightClickSelectsWord,
+    terminal.minimumContrastRatio,
     sessionId,
   ]);
 
   const statusCwd = status?.cwd ?? cwd;
   const shellLabel = label || status?.shell || shell || 'shell';
-  const reconnectSeconds = status?.reconnectNextAt
-    ? Math.max(0, Math.ceil((status.reconnectNextAt - now) / 1000))
-    : 0;
+  const reconnectSeconds = status?.reconnectNextAt ? Math.max(0, Math.ceil((status.reconnectNextAt - now) / 1000)) : 0;
   const connectionText: Record<NonNullable<TerminalStatusSnapshot['connectionState']>, string> = {
     connecting: '连接中',
     connected: '已连接',
-    reconnecting: reconnectSeconds > 0
-      ? `${reconnectSeconds}s 后重连 ${status?.reconnectAttempts ?? 0}/${status?.reconnectMaxAttempts ?? 0}`
-      : `重连中 ${status?.reconnectAttempts ?? 0}/${status?.reconnectMaxAttempts ?? 0}`,
+    reconnecting:
+      reconnectSeconds > 0
+        ? `${reconnectSeconds}s 后重连 ${status?.reconnectAttempts ?? 0}/${status?.reconnectMaxAttempts ?? 0}`
+        : `重连中 ${status?.reconnectAttempts ?? 0}/${status?.reconnectMaxAttempts ?? 0}`,
     disconnected: status?.message ?? '已断开',
     exited: status?.message ?? '已退出',
     error: status?.message ?? '连接异常',
@@ -338,7 +359,7 @@ function TerminalTab({ sessionId, active, focused, shell, label, cwd, serverSess
           point={contextMenu}
           contextKey={sessionId}
           onClose={() => setContextMenu(null)}
-          render={(
+          render={
             <Dropdown.Menu>
               <Dropdown.Item icon={<Copy size={14} />} onClick={() => void copySelection()}>
                 复制
@@ -359,7 +380,11 @@ function TerminalTab({ sessionId, active, focused, shell, label, cwd, serverSess
                 </Dropdown.Item>
               )}
               <Dropdown.Divider />
-              <Dropdown.Item icon={<FolderOpen size={14} />} disabled={!contextCwd} onClick={() => void copyCurrentPath()}>
+              <Dropdown.Item
+                icon={<FolderOpen size={14} />}
+                disabled={!contextCwd}
+                onClick={() => void copyCurrentPath()}
+              >
                 复制当前路径
               </Dropdown.Item>
               <Dropdown.Item
@@ -374,43 +399,115 @@ function TerminalTab({ sessionId, active, focused, shell, label, cwd, serverSess
                 清屏
               </Dropdown.Item>
             </Dropdown.Menu>
-          )}
+          }
         />
       )}
       {/* 搜索栏（Ctrl+F 唤出，Escape 关闭） */}
       {searchVisible && (
-        <div style={{
-          position: 'absolute', top: 4, right: 4, zIndex: 20,
-          display: 'flex', alignItems: 'center', gap: 4,
-          background: 'var(--semi-color-bg-2)',
-          border: '1px solid var(--semi-color-border)',
-          borderRadius: 'var(--semi-border-radius-medium)', padding: '3px 6px',
-          boxShadow: 'var(--semi-shadow-elevated)',
-        }}>
+        <div
+          style={{
+            position: 'absolute',
+            top: 4,
+            right: 4,
+            zIndex: 20,
+            display: 'flex',
+            alignItems: 'center',
+            gap: 4,
+            background: 'var(--semi-color-bg-2)',
+            border: '1px solid var(--semi-color-border)',
+            borderRadius: 'var(--semi-border-radius-medium)',
+            padding: '3px 6px',
+            boxShadow: 'var(--semi-shadow-elevated)',
+          }}
+        >
           <input
             ref={inputRef}
             value={searchText}
             onChange={(e) => {
               setSearchText(e.target.value);
-              if (e.target.value) terminalSessionStore.findNext(sessionId, e.target.value, { caseSensitive: searchCaseSensitive });
+              if (e.target.value)
+                terminalSessionStore.findNext(sessionId, e.target.value, { caseSensitive: searchCaseSensitive });
               else terminalSessionStore.clearSearch(sessionId);
             }}
             onKeyDown={(e) => {
-              if (e.key === 'Enter') { e.preventDefault(); doSearch(searchText, e.shiftKey ? 'prev' : 'next'); }
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                doSearch(searchText, e.shiftKey ? 'prev' : 'next');
+              }
               if (e.key === 'Escape') closeSearch();
             }}
             placeholder="搜索终端..."
-            style={{ border: 'none', outline: 'none', background: 'transparent', fontSize: 13, width: 180, color: 'var(--semi-color-text-0)' }}
+            style={{
+              border: 'none',
+              outline: 'none',
+              background: 'transparent',
+              fontSize: 13,
+              width: 180,
+              color: 'var(--semi-color-text-0)',
+            }}
           />
           <button
             type="button"
             title={`大小写${searchCaseSensitive ? '敏感' : '不敏感'}`}
             onClick={() => setSearchCaseSensitive((v) => !v)}
-            style={{ border: 'none', background: searchCaseSensitive ? 'var(--semi-color-primary-light-default)' : 'none', borderRadius: 'var(--semi-border-radius-small)', padding: '1px 4px', cursor: 'pointer', fontSize: 11, fontWeight: 700, color: searchCaseSensitive ? 'var(--semi-color-primary)' : 'var(--semi-color-text-2)' }}
-          >Aa</button>
-          <button type="button" title="上一个（Shift+Enter）" onClick={() => doSearch(searchText, 'prev')} style={{ border: 'none', background: 'none', cursor: 'pointer', padding: 2, display: 'flex', color: 'var(--semi-color-text-1)' }}><ChevronUp size={14} /></button>
-          <button type="button" title="下一个（Enter）" onClick={() => doSearch(searchText, 'next')} style={{ border: 'none', background: 'none', cursor: 'pointer', padding: 2, display: 'flex', color: 'var(--semi-color-text-1)' }}><ChevronDown size={14} /></button>
-          <button type="button" title="关闭（Esc）" onClick={closeSearch} style={{ border: 'none', background: 'none', cursor: 'pointer', padding: 2, display: 'flex', color: 'var(--semi-color-text-2)' }}><X size={14} /></button>
+            style={{
+              border: 'none',
+              background: searchCaseSensitive ? 'var(--semi-color-primary-light-default)' : 'none',
+              borderRadius: 'var(--semi-border-radius-small)',
+              padding: '1px 4px',
+              cursor: 'pointer',
+              fontSize: 11,
+              fontWeight: 700,
+              color: searchCaseSensitive ? 'var(--semi-color-primary)' : 'var(--semi-color-text-2)',
+            }}
+          >
+            Aa
+          </button>
+          <button
+            type="button"
+            title="上一个（Shift+Enter）"
+            onClick={() => doSearch(searchText, 'prev')}
+            style={{
+              border: 'none',
+              background: 'none',
+              cursor: 'pointer',
+              padding: 2,
+              display: 'flex',
+              color: 'var(--semi-color-text-1)',
+            }}
+          >
+            <ChevronUp size={14} />
+          </button>
+          <button
+            type="button"
+            title="下一个（Enter）"
+            onClick={() => doSearch(searchText, 'next')}
+            style={{
+              border: 'none',
+              background: 'none',
+              cursor: 'pointer',
+              padding: 2,
+              display: 'flex',
+              color: 'var(--semi-color-text-1)',
+            }}
+          >
+            <ChevronDown size={14} />
+          </button>
+          <button
+            type="button"
+            title="关闭（Esc）"
+            onClick={closeSearch}
+            style={{
+              border: 'none',
+              background: 'none',
+              cursor: 'pointer',
+              padding: 2,
+              display: 'flex',
+              color: 'var(--semi-color-text-2)',
+            }}
+          >
+            <X size={14} />
+          </button>
         </div>
       )}
       <div ref={containerRef} className="terminal-tab-body" />
@@ -424,7 +521,10 @@ function TerminalTab({ sessionId, active, focused, shell, label, cwd, serverSess
             <Radio size={12} className="terminal-status-bar__icon" />
             <span className="terminal-status-bar__text">{shellLabel}</span>
           </span>
-          <span className="terminal-status-bar__item terminal-status-bar__item--path" title={statusCwd || '未获取当前路径'}>
+          <span
+            className="terminal-status-bar__item terminal-status-bar__item--path"
+            title={statusCwd || '未获取当前路径'}
+          >
             <Folder size={12} className="terminal-status-bar__icon" />
             <span className="terminal-status-bar__text">{statusCwd || '未获取当前路径'}</span>
           </span>

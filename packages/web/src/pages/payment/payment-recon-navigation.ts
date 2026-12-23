@@ -23,21 +23,35 @@ export function usePaymentReconNavigation() {
   const [statementId, setStatementId] = useState<number>();
   const [caseId, setCaseId] = useState<number>();
 
-  const openPeriod = (id: number) => { setCaseId(undefined); setPeriodId(id); setStatementId(undefined); };
-  const closePeriod = () => { setPeriodId(undefined); setStatementId(undefined); };
-  const openCase = (id: number) => { closePeriod(); setCaseId(id); };
+  const openPeriod = (id: number) => {
+    setCaseId(undefined);
+    setPeriodId(id);
+    setStatementId(undefined);
+  };
+  const closePeriod = () => {
+    setPeriodId(undefined);
+    setStatementId(undefined);
+  };
+  const openCase = (id: number) => {
+    closePeriod();
+    setCaseId(id);
+  };
   const closeCase = () => setCaseId(undefined);
 
-  useListDeepLink(['caseId', 'periodId'], (params) => {
-    const target = getTarget(params);
-    if (target?.tab === 'cases') openCase(target.id);
-    else if (target?.tab === 'periods') openPeriod(target.id);
-  }, {
-    getNextParams: (params) => {
+  useListDeepLink(
+    ['caseId', 'periodId'],
+    (params) => {
       const target = getTarget(params);
-      return target ? { tab: target.tab } : undefined;
+      if (target?.tab === 'cases') openCase(target.id);
+      else if (target?.tab === 'periods') openPeriod(target.id);
     },
-  });
+    {
+      getNextParams: (params) => {
+        const target = getTarget(params);
+        return target ? { tab: target.tab } : undefined;
+      },
+    },
+  );
 
   return { tab, setTab, periodId, statementId, setStatementId, caseId, openPeriod, closePeriod, openCase, closeCase };
 }

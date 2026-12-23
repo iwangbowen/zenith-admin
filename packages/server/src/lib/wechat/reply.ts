@@ -32,7 +32,10 @@ export function buildPassiveReplyXml(party: ReplyParty, reply: PassiveReply): st
     case 'news': {
       const arts = (reply.newsArticles ?? []).slice(0, 8);
       const items = arts
-        .map((a) => `<item><Title>${cdata(a.title)}</Title><Description>${cdata(a.description ?? '')}</Description><PicUrl>${cdata(a.picUrl ?? '')}</PicUrl><Url>${cdata(a.url)}</Url></item>`)
+        .map(
+          (a) =>
+            `<item><Title>${cdata(a.title)}</Title><Description>${cdata(a.description ?? '')}</Description><PicUrl>${cdata(a.picUrl ?? '')}</PicUrl><Url>${cdata(a.url)}</Url></item>`,
+        )
         .join('');
       return `<xml>${header}<MsgType>${cdata('news')}</MsgType><ArticleCount>${arts.length}</ArticleCount><Articles>${items}</Articles></xml>`;
     }
@@ -45,11 +48,16 @@ export function buildPassiveReplyXml(party: ReplyParty, reply: PassiveReply): st
 /** 将被动回复摘要为一行文本（用于会话落库展示） */
 export function summarizePassiveReply(reply: PassiveReply): string {
   switch (reply.contentType) {
-    case 'image': return '[图片消息]';
-    case 'voice': return '[语音消息]';
-    case 'video': return reply.content ? `[视频] ${reply.content}` : '[视频消息]';
-    case 'news': return `[图文] ${(reply.newsArticles ?? []).map((a) => a.title).join('、')}`.trim();
+    case 'image':
+      return '[图片消息]';
+    case 'voice':
+      return '[语音消息]';
+    case 'video':
+      return reply.content ? `[视频] ${reply.content}` : '[视频消息]';
+    case 'news':
+      return `[图文] ${(reply.newsArticles ?? []).map((a) => a.title).join('、')}`.trim();
     case 'text':
-    default: return reply.content ?? '';
+    default:
+      return reply.content ?? '';
   }
 }

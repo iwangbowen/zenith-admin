@@ -12,8 +12,6 @@ const { listRuleExecutions } = lazyService(() => import('../../services/platform
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 
-mountCrud(router, ruleExecutionContract,
-  { list: listRuleExecutions },
-);
+mountCrud(router, ruleExecutionContract, { list: listRuleExecutions });
 
 export default router;

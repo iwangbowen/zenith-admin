@@ -6,16 +6,37 @@ import { defineContractRoute } from '../../lib/contract-route';
 import { validationHook, okBody } from '../../lib/openapi-schemas';
 import { getThemeSettingsSchema, isThemeRegistered, listThemes, listThemeTemplates } from '../../cms/themes/registry';
 
-
-import { exportCmsSite, importCmsSite, listCmsSiteBlueprints, createCmsSiteFromBlueprint } from '../../services/cms/cms-site-transfer.service';
-
+import {
+  exportCmsSite,
+  importCmsSite,
+  listCmsSiteBlueprints,
+  createCmsSiteFromBlueprint,
+} from '../../services/cms/cms-site-transfer.service';
 
 import { attachmentDisposition } from '../../lib/content-disposition';
 import { mountCrud } from '../_crud';
 import { lazyService } from '../../lib/lazy-service';
-const { listCmsSites, listAllCmsSites, getCmsSite, createCmsSite, updateCmsSite, deleteCmsSite, getCmsSiteUsers, setCmsSiteUsers, enableSiteAnalytics, assertSiteAccess, getCmsEffectiveConfig, getCmsSiteInheritanceChain, listCmsSiteTree, moveCmsSite, updateCmsSiteInheritance } = lazyService(() => import('../../services/cms/cms-sites.service'));
+const {
+  listCmsSites,
+  listAllCmsSites,
+  getCmsSite,
+  createCmsSite,
+  updateCmsSite,
+  deleteCmsSite,
+  getCmsSiteUsers,
+  setCmsSiteUsers,
+  enableSiteAnalytics,
+  assertSiteAccess,
+  getCmsEffectiveConfig,
+  getCmsSiteInheritanceChain,
+  listCmsSiteTree,
+  moveCmsSite,
+  updateCmsSiteInheritance,
+} = lazyService(() => import('../../services/cms/cms-sites.service'));
 const { getSiteTemplateHealth } = lazyService(() => import('../../services/cms/cms-template-refs.service'));
-const { deleteCmsOpenAppGrant, listCmsOpenAppGrants, saveCmsOpenAppGrant } = lazyService(() => import('../../services/cms/cms-open-grants.service'));
+const { deleteCmsOpenAppGrant, listCmsOpenAppGrants, saveCmsOpenAppGrant } = lazyService(
+  () => import('../../services/cms/cms-open-grants.service'),
+);
 const { assertAllCmsSiteChannelsAccess } = lazyService(() => import('../../services/cms/cms-channels.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
@@ -156,7 +177,9 @@ const deleteGrantRoute = defineContractRoute(cmsSiteContract.removeOpenGrant, {
   },
 });
 
-mountCrud(router, cmsSiteContract,
+mountCrud(
+  router,
+  cmsSiteContract,
   { list: listCmsSites, get: getCmsSite, create: createCmsSite, update: updateCmsSite, remove: deleteCmsSite },
   {},
   [
@@ -174,7 +197,10 @@ mountCrud(router, cmsSiteContract,
     setSiteUsersRoute,
     enableAnalyticsRoute,
     defineContractRoute(cmsSiteContract.blueprints, { handler: (c) => c.json(okBody(listCmsSiteBlueprints()), 200) }),
-    defineContractRoute(cmsSiteContract.fromBlueprint, { handler: async (c) => c.json(okBody(await createCmsSiteFromBlueprint(c.req.valid('json')), '建站配置已准备，待补充内容并发布'), 200) }),
+    defineContractRoute(cmsSiteContract.fromBlueprint, {
+      handler: async (c) =>
+        c.json(okBody(await createCmsSiteFromBlueprint(c.req.valid('json')), '建站配置已准备，待补充内容并发布'), 200),
+    }),
     importSiteRoute,
     exportSiteRoute,
     listGrantsRoute,

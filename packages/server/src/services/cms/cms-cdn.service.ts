@@ -6,12 +6,8 @@ import { siteOrigin } from './cms-render.service';
 import type { DbTransaction } from '../../db/types';
 import { persistAsyncTask, registerTaskHandler, submitAsyncTask } from '../../lib/task-center';
 import { resolveEffectiveCmsSiteRow } from './cms-site-inheritance.service';
-import {
-  CMS_CDN_HTTP_SAFETY_OPTIONS, cmsCdnPurgeHostAllowlist, validateCdnPurgeEndpoint,
-} from './cms-cdn-policy';
-export {
-  cmsCdnPurgeHostAllowlist, validateCdnPurgeEndpoint,
-} from './cms-cdn-policy';
+import { CMS_CDN_HTTP_SAFETY_OPTIONS, cmsCdnPurgeHostAllowlist, validateCdnPurgeEndpoint } from './cms-cdn-policy';
+export { cmsCdnPurgeHostAllowlist, validateCdnPurgeEndpoint } from './cms-cdn-policy';
 
 /**
  * CDN 刷新对接（P5 企业级治理）：静态化产物更新后向通用 purge webhook 推送变更路径，
@@ -34,9 +30,10 @@ function cdnConfig(site: CmsSiteRow): CdnPurgeConfig | null {
   const rawUrl = typeof settings.cdnPurgeUrl === 'string' ? settings.cdnPurgeUrl.trim() : '';
   if (!rawUrl) return null;
   const url = validateCdnPurgeEndpoint(rawUrl, cmsCdnPurgeHostAllowlist()).toString();
-  const token = typeof settings.cdnPurgeToken === 'string' && settings.cdnPurgeToken.trim() !== ''
-    ? settings.cdnPurgeToken.trim()
-    : null;
+  const token =
+    typeof settings.cdnPurgeToken === 'string' && settings.cdnPurgeToken.trim() !== ''
+      ? settings.cdnPurgeToken.trim()
+      : null;
   return { url, token };
 }
 
@@ -47,7 +44,12 @@ function normalizePath(p: string): string {
   return cleaned.startsWith('/') ? cleaned : `/${cleaned}`;
 }
 
-export async function sendCmsCdnPurge(site: CmsSiteRow, paths: string[], purgeAll: boolean, idempotencyKey?: string): Promise<{ status: 'not_configured' | 'accepted'; httpStatus: number | null; message: string }> {
+export async function sendCmsCdnPurge(
+  site: CmsSiteRow,
+  paths: string[],
+  purgeAll: boolean,
+  idempotencyKey?: string,
+): Promise<{ status: 'not_configured' | 'accepted'; httpStatus: number | null; message: string }> {
   const cfg = cdnConfig(site);
   if (!cfg) return { status: 'not_configured', httpStatus: null, message: '未配置 CDN 刷新入口；实际页面验证单独判定' };
   const origin = siteOrigin(site);
@@ -57,7 +59,7 @@ export async function sendCmsCdnPurge(site: CmsSiteRow, paths: string[], purgeAl
     origin,
     purgeAll,
     paths: purgeAll ? [] : unique,
-    urls: purgeAll ? [] : (origin ? unique.map((p) => `${origin}${p}`) : []),
+    urls: purgeAll ? [] : origin ? unique.map((p) => `${origin}${p}`) : [],
   };
   const res = await httpPost(cfg.url, body, {
     headers: {
@@ -76,15 +78,35 @@ export async function sendCmsCdnPurge(site: CmsSiteRow, paths: string[], purgeAl
 }
 
 export async function insertCmsCdnPurgeOutbox(tx: DbTransaction, siteId: number, eventKey: string) {
-  return persistAsyncTask(tx, { taskType: 'cms-cdn-purge', title: 'CMS CDN 生效', tenantId: null, payload: { siteId, purgeAll: true, paths: [] }, idempotencyKey: `cms-cdn:${eventKey}` });
+  return persistAsyncTask(tx, {
+    taskType: 'cms-cdn-purge',
+    title: 'CMS CDN 生效',
+    tenantId: null,
+    payload: { siteId, purgeAll: true, paths: [] },
+    idempotencyKey: `cms-cdn:${eventKey}`,
+  });
 }
 export function registerCmsCdnTaskHandler(): void {
-  registerTaskHandler({ taskType: 'cms-cdn-purge', title: 'CMS CDN 刷新', module: 'CMS内容管理', allowConcurrent: true, maxAttempts: 5, retryDelayMs: 30000,
+  registerTaskHandler({
+    taskType: 'cms-cdn-purge',
+    title: 'CMS CDN 刷新',
+    module: 'CMS内容管理',
+    allowConcurrent: true,
+    maxAttempts: 5,
+    retryDelayMs: 30000,
     async run(ctx) {
       const site = await resolveEffectiveCmsSiteRow(Number(ctx.payload.siteId));
-      const paths = Array.isArray(ctx.payload.paths) ? ctx.payload.paths.filter((item): item is string => typeof item === 'string') : [];
+      const paths = Array.isArray(ctx.payload.paths)
+        ? ctx.payload.paths.filter((item): item is string => typeof item === 'string')
+        : [];
       const purge = await sendCmsCdnPurge(site, paths, ctx.payload.purgeAll === true, `cms-cdn-task:${ctx.taskId}`);
-      return { siteId: site.id, paths: paths.length, purgeAll: ctx.payload.purgeAll === true, ...purge, deliveryVerified: false };
+      return {
+        siteId: site.id,
+        paths: paths.length,
+        purgeAll: ctx.payload.purgeAll === true,
+        ...purge,
+        deliveryVerified: false,
+      };
     },
   });
 }
@@ -93,7 +115,12 @@ export function triggerCdnPurge(site: CmsSiteRow, paths: string[]): void {
   if (cmsGenerationContext()?.candidate) return;
   if (paths.length === 0) return;
   if (!(site.settings as Record<string, unknown> | null)?.cdnPurgeUrl) return;
-  void submitAsyncTask({ taskType: 'cms-cdn-purge', title: `CMS CDN 刷新：${site.name}`, tenantId: null, payload: { siteId: site.id, paths, purgeAll: false } }).catch((err) => {
+  void submitAsyncTask({
+    taskType: 'cms-cdn-purge',
+    title: `CMS CDN 刷新：${site.name}`,
+    tenantId: null,
+    payload: { siteId: site.id, paths, purgeAll: false },
+  }).catch((err) => {
     logger.warn(`[CMS] 站点 ${site.code} CDN 刷新失败: ${err instanceof Error ? err.message : err}`);
   });
 }
@@ -102,7 +129,12 @@ export function triggerCdnPurge(site: CmsSiteRow, paths: string[]): void {
 export function triggerCdnPurgeAll(site: CmsSiteRow): void {
   if (cmsGenerationContext()?.candidate) return;
   if (!(site.settings as Record<string, unknown> | null)?.cdnPurgeUrl) return;
-  void submitAsyncTask({ taskType: 'cms-cdn-purge', title: `CMS CDN 全站刷新：${site.name}`, tenantId: null, payload: { siteId: site.id, paths: [], purgeAll: true } }).catch((err) => {
+  void submitAsyncTask({
+    taskType: 'cms-cdn-purge',
+    title: `CMS CDN 全站刷新：${site.name}`,
+    tenantId: null,
+    payload: { siteId: site.id, paths: [], purgeAll: true },
+  }).catch((err) => {
     logger.warn(`[CMS] 站点 ${site.code} CDN 全站刷新失败: ${err instanceof Error ? err.message : err}`);
   });
 }

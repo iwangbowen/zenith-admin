@@ -48,8 +48,11 @@ export function mapMpAccountForEdit(row: MpAccountRow) {
 
 export async function ensureMpAccountExists(id: number): Promise<MpAccountRow> {
   return requireFirstRow(
-    db.select().from(mpAccounts)
-      .where(and(eq(mpAccounts.id, id), tenantScope(mpAccounts))).limit(1),
+    db
+      .select()
+      .from(mpAccounts)
+      .where(and(eq(mpAccounts.id, id), tenantScope(mpAccounts)))
+      .limit(1),
     '公众号不存在',
   );
 }
@@ -96,7 +99,11 @@ export async function getMpAccountDefaultAudit(id: number) {
 
 /** 取消同租户内其它默认公众号（保证默认唯一）。按目标账号的 tenantId 精确过滤，避免平台管理员无租户上下文时跨租户清除。 */
 async function clearOtherDefaults(executor: DbExecutor, tenantId: number | null): Promise<void> {
-  await clearDefaultFlag(executor, mpAccounts, and(eq(mpAccounts.isDefault, true), exactTenantCondition(mpAccounts.tenantId, tenantId)));
+  await clearDefaultFlag(
+    executor,
+    mpAccounts,
+    and(eq(mpAccounts.isDefault, true), exactTenantCondition(mpAccounts.tenantId, tenantId)),
+  );
 }
 
 /** 兼容/安全模式必须配有效的 EncodingAESKey（43 字符），否则回调解密必失败 */
@@ -112,7 +119,10 @@ export async function createMpAccount(data: CreateMpAccountInput) {
     return await db.transaction(async (tx) => {
       const tenantId = currentCreateTenantId();
       if (data.isDefault) await clearOtherDefaults(tx, tenantId);
-      const [row] = await tx.insert(mpAccounts).values({ ...data, tenantId }).returning();
+      const [row] = await tx
+        .insert(mpAccounts)
+        .values({ ...data, tenantId })
+        .returning();
       return mapMpAccountSafe(row);
     });
   } catch (err) {
@@ -191,30 +201,41 @@ export async function testMpAccountConnection(id: number): Promise<{ success: bo
 /**
  * 公开回调专用：按 id 查询公众号凭证（不做租户过滤）。用于网页授权 code 换取等需要 appSecret 的公开场景。
  */
-export async function getMpAccountAuthCredential(id: number): Promise<
-  Pick<MpAccountRow, 'id' | 'appId' | 'appSecret' | 'tenantId' | 'status'> | null
-> {
-  const [row] = await db.select({
-    id: mpAccounts.id,
-    appId: mpAccounts.appId,
-    appSecret: mpAccounts.appSecret,
-    tenantId: mpAccounts.tenantId,
-    status: mpAccounts.status,
-  }).from(mpAccounts).where(eq(mpAccounts.id, id)).limit(1);
+export async function getMpAccountAuthCredential(
+  id: number,
+): Promise<Pick<MpAccountRow, 'id' | 'appId' | 'appSecret' | 'tenantId' | 'status'> | null> {
+  const [row] = await db
+    .select({
+      id: mpAccounts.id,
+      appId: mpAccounts.appId,
+      appSecret: mpAccounts.appSecret,
+      tenantId: mpAccounts.tenantId,
+      status: mpAccounts.status,
+    })
+    .from(mpAccounts)
+    .where(eq(mpAccounts.id, id))
+    .limit(1);
   return row ?? null;
 }
-export async function getMpAccountForCallback(id: number): Promise<
-  Pick<MpAccountRow, 'id' | 'appId' | 'token' | 'encryptMode' | 'encodingAesKey' | 'tenantId' | 'status' | 'autoCreateMember'> | null
-> {
-  const [row] = await db.select({
-    id: mpAccounts.id,
-    appId: mpAccounts.appId,
-    token: mpAccounts.token,
-    encryptMode: mpAccounts.encryptMode,
-    encodingAesKey: mpAccounts.encodingAesKey,
-    tenantId: mpAccounts.tenantId,
-    status: mpAccounts.status,
-    autoCreateMember: mpAccounts.autoCreateMember,
-  }).from(mpAccounts).where(eq(mpAccounts.id, id)).limit(1);
+export async function getMpAccountForCallback(
+  id: number,
+): Promise<Pick<
+  MpAccountRow,
+  'id' | 'appId' | 'token' | 'encryptMode' | 'encodingAesKey' | 'tenantId' | 'status' | 'autoCreateMember'
+> | null> {
+  const [row] = await db
+    .select({
+      id: mpAccounts.id,
+      appId: mpAccounts.appId,
+      token: mpAccounts.token,
+      encryptMode: mpAccounts.encryptMode,
+      encodingAesKey: mpAccounts.encodingAesKey,
+      tenantId: mpAccounts.tenantId,
+      status: mpAccounts.status,
+      autoCreateMember: mpAccounts.autoCreateMember,
+    })
+    .from(mpAccounts)
+    .where(eq(mpAccounts.id, id))
+    .limit(1);
   return row ?? null;
 }

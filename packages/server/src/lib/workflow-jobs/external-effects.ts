@@ -15,17 +15,29 @@ export async function markWorkflowExternalEffect(method: string, target: string)
   const context = currentWorkflowJobContext();
   if (!context || SAFE_METHODS.has(method.toUpperCase())) return;
   await workflowTransaction(async (tx) => {
-    const [row] = await tx.update(workflowJobExecutions)
+    const [row] = await tx
+      .update(workflowJobExecutions)
       .set({ requestMethod: method.toUpperCase(), requestUrl: target, effectStatus: 'sent_unknown' })
-      .where(and(
-        eq(workflowJobExecutions.id, context.executionId),
-        eq(workflowJobExecutions.jobId, context.job.id),
-        eq(workflowJobExecutions.generation, context.generation),
-        eq(workflowJobExecutions.status, 'running'),
-      )).returning({ id: workflowJobExecutions.id });
+      .where(
+        and(
+          eq(workflowJobExecutions.id, context.executionId),
+          eq(workflowJobExecutions.jobId, context.job.id),
+          eq(workflowJobExecutions.generation, context.generation),
+          eq(workflowJobExecutions.status, 'running'),
+        ),
+      )
+      .returning({ id: workflowJobExecutions.id });
     if (!row) throw new WorkflowJobLeaseLostError();
-    await tx.update(workflowJobs).set({ effectStatus: 'sent_unknown' })
-      .where(and(eq(workflowJobs.id, context.job.id), eq(workflowJobs.generation, context.generation), eq(workflowJobs.leaseToken, context.leaseToken)));
+    await tx
+      .update(workflowJobs)
+      .set({ effectStatus: 'sent_unknown' })
+      .where(
+        and(
+          eq(workflowJobs.id, context.job.id),
+          eq(workflowJobs.generation, context.generation),
+          eq(workflowJobs.leaseToken, context.leaseToken),
+        ),
+      );
   });
 }
 
@@ -37,14 +49,18 @@ export async function throwIfWorkflowExternalEffectUncertain(
   const context = currentWorkflowJobContext();
   if (!context || !isIndeterminateExternalStatus(detail.responseStatus)) return;
   const marked = await workflowTransaction(async (tx) => {
-    const [row] = await tx.select({ requestMethod: workflowJobExecutions.requestMethod })
+    const [row] = await tx
+      .select({ requestMethod: workflowJobExecutions.requestMethod })
       .from(workflowJobExecutions)
-      .where(and(
-        eq(workflowJobExecutions.id, context.executionId),
-        eq(workflowJobExecutions.jobId, context.job.id),
-        eq(workflowJobExecutions.generation, context.generation),
-        eq(workflowJobExecutions.status, 'running'),
-      )).limit(1);
+      .where(
+        and(
+          eq(workflowJobExecutions.id, context.executionId),
+          eq(workflowJobExecutions.jobId, context.job.id),
+          eq(workflowJobExecutions.generation, context.generation),
+          eq(workflowJobExecutions.status, 'running'),
+        ),
+      )
+      .limit(1);
     return row?.requestMethod && !SAFE_METHODS.has(row.requestMethod.toUpperCase());
   });
   if (marked) throw new WorkflowJobError(message, { detail, permanent: true });

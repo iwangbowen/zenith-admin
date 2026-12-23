@@ -44,12 +44,19 @@ export async function getDbInfo(): Promise<DbInfo | null> {
       const c = Number(row.c);
       totalConn += c;
       switch (row.state) {
-        case 'active': states.active += c; break;
-        case 'idle': states.idle += c; break;
+        case 'active':
+          states.active += c;
+          break;
+        case 'idle':
+          states.idle += c;
+          break;
         case 'idle in transaction':
         case 'idle in transaction (aborted)':
-          states.idleInTransaction += c; break;
-        default: states.other += c; break;
+          states.idleInTransaction += c;
+          break;
+        default:
+          states.other += c;
+          break;
       }
     }
 
@@ -106,7 +113,12 @@ async function getSlowQueries(): Promise<DbSlowQuery[] | null> {
       WHERE dbid = (SELECT oid FROM pg_database WHERE datname = current_database())
       ORDER BY mean_exec_time DESC
       LIMIT 5
-    `)) as unknown as Array<{ query: string; calls: number | string; mean_ms: number | string; total_ms: number | string }>;
+    `)) as unknown as Array<{
+      query: string;
+      calls: number | string;
+      mean_ms: number | string;
+      total_ms: number | string;
+    }>;
     return rows.map((r) => ({
       query: typeof r.query === 'string' ? r.query.slice(0, 500) : String(r.query),
       calls: Number(r.calls ?? 0),

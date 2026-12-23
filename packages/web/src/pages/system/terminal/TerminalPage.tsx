@@ -86,7 +86,9 @@ function layoutStorageKey(): string {
       const payload = JSON.parse(atob(token.split('.')[1])) as { userId?: number };
       if (payload?.userId) return `${LAYOUT_STORAGE_KEY}:${payload.userId}`;
     }
-  } catch { /* ignore */ }
+  } catch {
+    /* ignore */
+  }
   return LAYOUT_STORAGE_KEY;
 }
 
@@ -140,7 +142,9 @@ function DemoNotice() {
       }}
     >
       <TerminalSquare size={48} strokeWidth={1.2} style={{ opacity: 0.4 }} />
-      <Typography.Title heading={5} style={{ margin: 0 }}>Web 终端</Typography.Title>
+      <Typography.Title heading={5} style={{ margin: 0 }}>
+        Web 终端
+      </Typography.Title>
       <Typography.Text type="tertiary">演示模式下终端功能不可用</Typography.Text>
     </div>
   );
@@ -250,7 +254,10 @@ export default function TerminalPage() {
   useEffect(() => {
     if (IS_DEMO || deepLinkDoneRef.current) return;
     if (!openParam && !cwdParam) return;
-    if (openParam && (openParam.startsWith('docker-exec:') || openParam.startsWith('ssh:') || openParam.startsWith('host:'))) {
+    if (
+      openParam &&
+      (openParam.startsWith('docker-exec:') || openParam.startsWith('ssh:') || openParam.startsWith('host:'))
+    ) {
       const title = titleParam ?? openParam;
       const leaf = createLeaf({ kind: 'terminal', shell: openParam, cwd: cwdParam, title });
       const tabId = nextTabId();
@@ -273,7 +280,9 @@ export default function TerminalPage() {
       } else {
         localStorage.setItem(layoutStorageKey(), JSON.stringify({ sessions, activeId }));
       }
-    } catch { /* 配额不足等忽略 */ }
+    } catch {
+      /* 配额不足等忽略 */
+    }
   }, [sessions, activeId]);
 
   const openEditor = useCallback((filePath: string) => {
@@ -354,9 +363,16 @@ export default function TerminalPage() {
   };
 
   const removeSessionNow = (id: string) => {
-    applyCloseResult(closeTabs(sessions, activeId, { scope: 'one', key: id }, {
-      keyOf: (session) => session.id,
-    }));
+    applyCloseResult(
+      closeTabs(
+        sessions,
+        activeId,
+        { scope: 'one', key: id },
+        {
+          keyOf: (session) => session.id,
+        },
+      ),
+    );
   };
 
   const removeSession = (id: string) => {
@@ -506,9 +522,16 @@ export default function TerminalPage() {
   }, []);
 
   const closeOthersNow = (id: string) => {
-    applyCloseResult(closeTabs(sessions, activeId, { scope: 'others', key: id }, {
-      keyOf: (session) => session.id,
-    }));
+    applyCloseResult(
+      closeTabs(
+        sessions,
+        activeId,
+        { scope: 'others', key: id },
+        {
+          keyOf: (session) => session.id,
+        },
+      ),
+    );
   };
 
   const closeOthers = (id: string) => {
@@ -517,9 +540,16 @@ export default function TerminalPage() {
   };
 
   const closeRightNow = (id: string) => {
-    applyCloseResult(closeTabs(sessions, activeId, { scope: 'right', key: id }, {
-      keyOf: (session) => session.id,
-    }));
+    applyCloseResult(
+      closeTabs(
+        sessions,
+        activeId,
+        { scope: 'right', key: id },
+        {
+          keyOf: (session) => session.id,
+        },
+      ),
+    );
   };
 
   const closeRight = (id: string) => {
@@ -529,9 +559,16 @@ export default function TerminalPage() {
   };
 
   const closeLeftNow = (id: string) => {
-    applyCloseResult(closeTabs(sessions, activeId, { scope: 'left', key: id }, {
-      keyOf: (session) => session.id,
-    }));
+    applyCloseResult(
+      closeTabs(
+        sessions,
+        activeId,
+        { scope: 'left', key: id },
+        {
+          keyOf: (session) => session.id,
+        },
+      ),
+    );
   };
 
   const closeLeft = (id: string) => {
@@ -541,9 +578,16 @@ export default function TerminalPage() {
   };
 
   const closeAllNow = () => {
-    applyCloseResult(closeTabs(sessions, activeId, { scope: 'all' }, {
-      keyOf: (session) => session.id,
-    }));
+    applyCloseResult(
+      closeTabs(
+        sessions,
+        activeId,
+        { scope: 'all' },
+        {
+          keyOf: (session) => session.id,
+        },
+      ),
+    );
   };
 
   const closeAll = () => {
@@ -553,11 +597,21 @@ export default function TerminalPage() {
 
   const handleTabCloseAction = (action: TabCloseAction, id: string) => {
     switch (action) {
-      case 'close': removeSession(id); break;
-      case 'closeOthers': closeOthers(id); break;
-      case 'closeLeft': closeLeft(id); break;
-      case 'closeRight': closeRight(id); break;
-      case 'closeAll': closeAll(); break;
+      case 'close':
+        removeSession(id);
+        break;
+      case 'closeOthers':
+        closeOthers(id);
+        break;
+      case 'closeLeft':
+        closeLeft(id);
+        break;
+      case 'closeRight':
+        closeRight(id);
+        break;
+      case 'closeAll':
+        closeAll();
+        break;
     }
   };
 
@@ -596,7 +650,13 @@ export default function TerminalPage() {
     </Dropdown.Menu>
   );
 
-  const activePanel: TerminalPanelKey | null = showExplorer ? 'explorer' : showSshProfiles ? 'ssh' : showDocker ? 'docker' : null;
+  const activePanel: TerminalPanelKey | null = showExplorer
+    ? 'explorer'
+    : showSshProfiles
+      ? 'ssh'
+      : showDocker
+        ? 'docker'
+        : null;
   const togglePanel = (panel: TerminalPanelKey) => {
     if (panel === 'explorer') setShowExplorer((v) => !v);
     else setShowExplorer(false);
@@ -638,7 +698,7 @@ export default function TerminalPage() {
         borderBottom: tabPosition === 'top' ? '1px solid var(--semi-color-border)' : undefined,
         borderTop: tabPosition === 'bottom' ? '1px solid var(--semi-color-border)' : undefined,
       }}
-      leading={(
+      leading={
         <>
           <TerminalPanelButton
             panel="explorer"
@@ -659,18 +719,42 @@ export default function TerminalPage() {
             style={{ marginRight: 4, flexShrink: 0, alignSelf: 'center' }}
           />
         </>
-      )}
-      trailing={(
-        <Space spacing={2} style={{ padding: '0 8px', borderLeft: '1px solid var(--semi-color-border)', flexShrink: 0 }}>
-          <Button icon={<Plus size={13} />} size="small" theme="borderless" type="tertiary" onClick={() => addTerminal()} title="新建终端" />
+      }
+      trailing={
+        <Space
+          spacing={2}
+          style={{ padding: '0 8px', borderLeft: '1px solid var(--semi-color-border)', flexShrink: 0 }}
+        >
+          <Button
+            icon={<Plus size={13} />}
+            size="small"
+            theme="borderless"
+            type="tertiary"
+            onClick={() => addTerminal()}
+            title="新建终端"
+          />
           <Dropdown trigger="click" position="bottomRight" render={shellMenu}>
-            <Button icon={<ChevronDown size={13} />} size="small" theme="borderless" type="tertiary" title="选择 Shell 类型" />
+            <Button
+              icon={<ChevronDown size={13} />}
+              size="small"
+              theme="borderless"
+              type="tertiary"
+              title="选择 Shell 类型"
+            />
           </Dropdown>
-          {canEditTerminalPreferences && <Tooltip content="终端设置">
-            <Button icon={<Settings size={13} />} size="small" theme="borderless" type="tertiary" onClick={openSettings} />
-          </Tooltip>}
+          {canEditTerminalPreferences && (
+            <Tooltip content="终端设置">
+              <Button
+                icon={<Settings size={13} />}
+                size="small"
+                theme="borderless"
+                type="tertiary"
+                onClick={openSettings}
+              />
+            </Tooltip>
+          )}
         </Space>
-      )}
+      }
     />
   );
 
@@ -685,15 +769,17 @@ export default function TerminalPage() {
       <div className="terminal-sidebar__tools">
         {tabCollapsed ? (
           /* 折叠态：折叠按鈕 */
-          canEditPreference('terminal.tabCollapsed') && <Tooltip content="展开标签栏" position={isLeft ? 'right' : 'left'}>
-            <Button
-              icon={isLeft ? <ChevronRight size={13} /> : <ChevronLeft size={13} />}
-              size="small"
-              theme="borderless"
-              type="tertiary"
-              onClick={() => setTerminalPref({ tabCollapsed: false })}
-            />
-          </Tooltip>
+          canEditPreference('terminal.tabCollapsed') && (
+            <Tooltip content="展开标签栏" position={isLeft ? 'right' : 'left'}>
+              <Button
+                icon={isLeft ? <ChevronRight size={13} /> : <ChevronLeft size={13} />}
+                size="small"
+                theme="borderless"
+                type="tertiary"
+                onClick={() => setTerminalPref({ tabCollapsed: false })}
+              />
+            </Tooltip>
+          )
         ) : (
           /* 展开态：横排按钮 */
           <>
@@ -701,22 +787,45 @@ export default function TerminalPage() {
             <TerminalPanelButton panel="ssh" activePanel={activePanel} onToggle={togglePanel} />
             <TerminalPanelButton panel="docker" activePanel={activePanel} onToggle={togglePanel} />
             <div style={{ flex: 1 }} />
-            <Button icon={<Plus size={13} />} size="small" theme="borderless" type="tertiary" onClick={() => addTerminal()} title="新建终端" />
+            <Button
+              icon={<Plus size={13} />}
+              size="small"
+              theme="borderless"
+              type="tertiary"
+              onClick={() => addTerminal()}
+              title="新建终端"
+            />
             <Dropdown trigger="click" position="bottomLeft" render={shellMenu}>
-              <Button icon={<ChevronDown size={13} />} size="small" theme="borderless" type="tertiary" title="选择 Shell 类型" />
-            </Dropdown>
-            {canEditTerminalPreferences && <Tooltip content="终端设置">
-              <Button icon={<Settings size={13} />} size="small" theme="borderless" type="tertiary" onClick={openSettings} />
-            </Tooltip>}
-            {canEditPreference('terminal.tabCollapsed') && <Tooltip content="折叠标签栏">
               <Button
-                icon={isLeft ? <ChevronLeft size={13} /> : <ChevronRight size={13} />}
+                icon={<ChevronDown size={13} />}
                 size="small"
                 theme="borderless"
                 type="tertiary"
-                onClick={() => setTerminalPref({ tabCollapsed: true })}
+                title="选择 Shell 类型"
               />
-            </Tooltip>}
+            </Dropdown>
+            {canEditTerminalPreferences && (
+              <Tooltip content="终端设置">
+                <Button
+                  icon={<Settings size={13} />}
+                  size="small"
+                  theme="borderless"
+                  type="tertiary"
+                  onClick={openSettings}
+                />
+              </Tooltip>
+            )}
+            {canEditPreference('terminal.tabCollapsed') && (
+              <Tooltip content="折叠标签栏">
+                <Button
+                  icon={isLeft ? <ChevronLeft size={13} /> : <ChevronRight size={13} />}
+                  size="small"
+                  theme="borderless"
+                  type="tertiary"
+                  onClick={() => setTerminalPref({ tabCollapsed: true })}
+                />
+              </Tooltip>
+            )}
           </>
         )}
       </div>
@@ -735,8 +844,16 @@ export default function TerminalPage() {
                 tabIndex={0}
                 aria-selected={isActive}
                 onClick={() => setActiveId(s.id)}
-                onContextMenu={(e) => { e.preventDefault(); setCtxMenu({ key: s.id, x: e.clientX, y: e.clientY }); }}
-                onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setActiveId(s.id); } }}
+                onContextMenu={(e) => {
+                  e.preventDefault();
+                  setCtxMenu({ key: s.id, x: e.clientX, y: e.clientY });
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    setActiveId(s.id);
+                  }
+                }}
               >
                 <span className="terminal-sidebar__item__icon">
                   <TerminalTabIcon leaf={leaf} size={14} />
@@ -747,7 +864,10 @@ export default function TerminalPage() {
                     <button
                       className="terminal-sidebar__item__close"
                       aria-label="关闭标签"
-                      onClick={(e) => { e.stopPropagation(); removeSession(s.id); }}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        removeSession(s.id);
+                      }}
                     >
                       <X size={12} />
                     </button>
@@ -759,34 +879,100 @@ export default function TerminalPage() {
         })}
       </div>
 
-        {(tabCollapsed && !isLeft) && (
-          <div style={{ padding: '4px 0', borderTop: '1px solid var(--semi-color-border)', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2 }}>
-            <TerminalPanelButton panel="explorer" activePanel={showExplorer ? 'explorer' : null} onToggle={() => setShowExplorer((v) => !v)} tooltipPosition="left" />
-            <Tooltip content="新建终端" position="left">
-              <Button icon={<Plus size={13} />} size="small" theme="borderless" type="tertiary" onClick={() => addTerminal()} />
+      {tabCollapsed && !isLeft && (
+        <div
+          style={{
+            padding: '4px 0',
+            borderTop: '1px solid var(--semi-color-border)',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            gap: 2,
+          }}
+        >
+          <TerminalPanelButton
+            panel="explorer"
+            activePanel={showExplorer ? 'explorer' : null}
+            onToggle={() => setShowExplorer((v) => !v)}
+            tooltipPosition="left"
+          />
+          <Tooltip content="新建终端" position="left">
+            <Button
+              icon={<Plus size={13} />}
+              size="small"
+              theme="borderless"
+              type="tertiary"
+              onClick={() => addTerminal()}
+            />
+          </Tooltip>
+          {canEditTerminalPreferences && (
+            <Tooltip content="终端设置" position="left">
+              <Button
+                icon={<Settings size={13} />}
+                size="small"
+                theme="borderless"
+                type="tertiary"
+                onClick={openSettings}
+              />
             </Tooltip>
-            {canEditTerminalPreferences && <Tooltip content="终端设置" position="left">
-              <Button icon={<Settings size={13} />} size="small" theme="borderless" type="tertiary" onClick={openSettings} />
-            </Tooltip>}
-          </div>
-        )}
-        {(tabCollapsed && isLeft) && (
-          <div style={{ padding: '4px 0', borderTop: '1px solid var(--semi-color-border)', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2 }}>
-            <TerminalPanelButton panel="explorer" activePanel={showExplorer ? 'explorer' : null} onToggle={() => setShowExplorer((v) => !v)} tooltipPosition="right" />
-            <Tooltip content="新建终端" position="right">
-              <Button icon={<Plus size={13} />} size="small" theme="borderless" type="tertiary" onClick={() => addTerminal()} />
+          )}
+        </div>
+      )}
+      {tabCollapsed && isLeft && (
+        <div
+          style={{
+            padding: '4px 0',
+            borderTop: '1px solid var(--semi-color-border)',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            gap: 2,
+          }}
+        >
+          <TerminalPanelButton
+            panel="explorer"
+            activePanel={showExplorer ? 'explorer' : null}
+            onToggle={() => setShowExplorer((v) => !v)}
+            tooltipPosition="right"
+          />
+          <Tooltip content="新建终端" position="right">
+            <Button
+              icon={<Plus size={13} />}
+              size="small"
+              theme="borderless"
+              type="tertiary"
+              onClick={() => addTerminal()}
+            />
+          </Tooltip>
+          {canEditTerminalPreferences && (
+            <Tooltip content="终端设置" position="right">
+              <Button
+                icon={<Settings size={13} />}
+                size="small"
+                theme="borderless"
+                type="tertiary"
+                onClick={openSettings}
+              />
             </Tooltip>
-            {canEditTerminalPreferences && <Tooltip content="终端设置" position="right">
-              <Button icon={<Settings size={13} />} size="small" theme="borderless" type="tertiary" onClick={openSettings} />
-            </Tooltip>}
-          </div>
-        )}
+          )}
+        </div>
+      )}
     </div>
   );
 
   /** 内容区：文件浏览器 + SSH 面板 + 终端面板 */
   const contentArea = (
-    <div ref={terminalContentRef} style={{ flex: 1, minHeight: 0, minWidth: 0, display: 'flex', position: 'relative', background: 'var(--color-content-bg)' }}>
+    <div
+      ref={terminalContentRef}
+      style={{
+        flex: 1,
+        minHeight: 0,
+        minWidth: 0,
+        display: 'flex',
+        position: 'relative',
+        background: 'var(--color-content-bg)',
+      }}
+    >
       {showExplorer && (
         <div style={{ width: SIDE_PANEL_WIDTH, flexShrink: 0, borderRight: '1px solid var(--semi-color-border)' }}>
           <Suspense fallback={panelFallback}>
@@ -795,21 +981,48 @@ export default function TerminalPage() {
         </div>
       )}
       {showSshProfiles && (
-        <div style={{ width: SIDE_PANEL_WIDTH, flexShrink: 0, borderRight: '1px solid var(--semi-color-border)', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+        <div
+          style={{
+            width: SIDE_PANEL_WIDTH,
+            flexShrink: 0,
+            borderRight: '1px solid var(--semi-color-border)',
+            display: 'flex',
+            flexDirection: 'column',
+            overflow: 'hidden',
+          }}
+        >
           <Suspense fallback={panelFallback}>
             <SshProfilesManager onConnect={handleSshConnect} onBrowseSftp={openSftp} />
           </Suspense>
         </div>
       )}
       {showSftp && sftpProfile && (
-        <div style={{ width: SIDE_PANEL_WIDTH, flexShrink: 0, borderRight: '1px solid var(--semi-color-border)', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+        <div
+          style={{
+            width: SIDE_PANEL_WIDTH,
+            flexShrink: 0,
+            borderRight: '1px solid var(--semi-color-border)',
+            display: 'flex',
+            flexDirection: 'column',
+            overflow: 'hidden',
+          }}
+        >
           <Suspense fallback={panelFallback}>
             <SftpExplorer key={sftpProfile.id} profile={sftpProfile} onOpenFile={openEditor} />
           </Suspense>
         </div>
       )}
       {showDocker && (
-        <div style={{ width: SIDE_PANEL_WIDTH, flexShrink: 0, borderRight: '1px solid var(--semi-color-border)', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+        <div
+          style={{
+            width: SIDE_PANEL_WIDTH,
+            flexShrink: 0,
+            borderRight: '1px solid var(--semi-color-border)',
+            display: 'flex',
+            flexDirection: 'column',
+            overflow: 'hidden',
+          }}
+        >
           <Suspense fallback={panelFallback}>
             <DockerExplorer active={showDocker} onOpenFile={openEditor} onAttachShell={handleDockerAttach} />
           </Suspense>
@@ -856,7 +1069,7 @@ export default function TerminalPage() {
       style={{
         height: '100%',
         display: 'flex',
-        flexDirection: (tabPosition === 'right' || tabPosition === 'left') ? 'row' : 'column',
+        flexDirection: tabPosition === 'right' || tabPosition === 'left' ? 'row' : 'column',
         overflow: 'hidden',
       }}
     >

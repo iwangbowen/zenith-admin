@@ -17,19 +17,14 @@ export function PrefsActionsSection({
   return (
     <div className="prefs-reset-btn" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       <SplitButtonGroup style={{ display: 'flex' }}>
-        <Button
-          theme="light"
-          icon={<Copy size={14} />}
-          onClick={handleCopyPreferences}
-          style={{ flex: 1 }}
-        >
+        <Button theme="light" icon={<Copy size={14} />} onClick={handleCopyPreferences} style={{ flex: 1 }}>
           复制偏好
         </Button>
         <Dropdown
           trigger="click"
           position="bottomRight"
           clickToHide
-          render={(
+          render={
             <Dropdown.Menu>
               <Dropdown.Item icon={<ClipboardPaste size={14} />} onClick={onOpenImport}>
                 导入偏好
@@ -38,7 +33,7 @@ export function PrefsActionsSection({
                 导出配置文件
               </Dropdown.Item>
             </Dropdown.Menu>
-          )}
+          }
         >
           <Button theme="light" icon={<ChevronDown size={14} />} aria-label="更多偏好操作" />
         </Dropdown>

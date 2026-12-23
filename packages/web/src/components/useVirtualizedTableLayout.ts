@@ -8,7 +8,10 @@ export function useVirtualizedTableLayout<RecordType extends Data>(
   const rootRef = useRef<HTMLDivElement>(null);
   const fitted = Boolean(virtualized && fitVirtualizedHeight);
   const [virtualizedHeight, setVirtualizedHeight] = useState(1);
-  const scroll = useMemo(() => fitted ? { ...tableScroll, y: virtualizedHeight } : tableScroll, [fitted, tableScroll, virtualizedHeight]);
+  const scroll = useMemo(
+    () => (fitted ? { ...tableScroll, y: virtualizedHeight } : tableScroll),
+    [fitted, tableScroll, virtualizedHeight],
+  );
   // 虚拟化表格：Semi 把 scroll.x 写成 wrapper 宽度（非最小宽度），铺满容器必须量出容器宽度；
   // 各列之和要按 body 可视宽度（clientWidth）给——行宽等于各列之和，纵向滚动条又占在 body 内部。
   // 记「Semi wrapper 宽 − body 可视宽」为 chrome（边框 + 滚动条），容器变化时用它一次渲染到位；
@@ -43,18 +46,23 @@ export function useVirtualizedTableLayout<RecordType extends Data>(
       // 从同一张表读取两端的宽度，避免把这个差值或全屏容器的内边距算成滚动条占位。
       setVirtualizedChrome(Math.max(0, wrapper.offsetWidth - body.clientWidth));
     };
-    const bodyObserver = fitted ? new ResizeObserver(([entry]) => {
-      const height = Math.floor(entry.borderBoxSize[0].blockSize);
-      if (height > 0) setVirtualizedHeight(height);
-      measure();
-    }) : undefined;
+    const bodyObserver = fitted
+      ? new ResizeObserver(([entry]) => {
+          const height = Math.floor(entry.borderBoxSize[0].blockSize);
+          if (height > 0) setVirtualizedHeight(height);
+          measure();
+        })
+      : undefined;
     measure();
     // 纵向滚动条随虚拟列表内容高度出现 / 消失，body 自身盒子尺寸不变、ResizeObserver 不会触发，
     // 靠子树变更（行渲染 / 数据到达 / body 重建）驱动重新度量，按帧节流
     let frame = 0;
     const mutationObserver = new MutationObserver(() => {
       if (frame) return;
-      frame = requestAnimationFrame(() => { frame = 0; measure(); });
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        measure();
+      });
     });
     mutationObserver.observe(root, { childList: true, subtree: true });
     return () => {

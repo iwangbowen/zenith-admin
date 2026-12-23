@@ -29,24 +29,36 @@ export function useExportPreview() {
 }
 
 export function useExportJobDetail(id: number | undefined) {
-  return useApiQuery(exportJobContract.detail, { params: { id: id ?? 0 } }, {
-    enabled: id !== undefined,
-    refetchInterval: q => q.state.data && ['pending', 'running'].includes(q.state.data.status) ? 3000 : false,
-  });
+  return useApiQuery(
+    exportJobContract.detail,
+    { params: { id: id ?? 0 } },
+    {
+      enabled: id !== undefined,
+      refetchInterval: (q) => (q.state.data && ['pending', 'running'].includes(q.state.data.status) ? 3000 : false),
+    },
+  );
 }
 
 export function useExportJobList(params: ExportJobListParams) {
-  return useApiQuery(exportJobContract.list, { query: params }, {
-    placeholderData: keepPreviousData,
-    refetchInterval: (query) => {
-      const data = query.state.data;
-      return data?.list.some((item) => item.status === 'pending' || item.status === 'running') ? 5000 : false;
+  return useApiQuery(
+    exportJobContract.list,
+    { query: params },
+    {
+      placeholderData: keepPreviousData,
+      refetchInterval: (query) => {
+        const data = query.state.data;
+        return data?.list.some((item) => item.status === 'pending' || item.status === 'running') ? 5000 : false;
+      },
     },
-  });
+  );
 }
 
 export function useExportJobDownloads(id: number | undefined, enabled = true) {
-  return useApiQuery(exportJobContract.downloads, { params: { id: id ?? 0 } }, { enabled: enabled && id !== undefined });
+  return useApiQuery(
+    exportJobContract.downloads,
+    { params: { id: id ?? 0 } },
+    { enabled: enabled && id !== undefined },
+  );
 }
 
 export function useCancelExportJob() {
@@ -118,16 +130,21 @@ export function useBatchDeleteExportJobs() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (ids: number[]) => {
-      const results = await Promise.allSettled(ids.map((id) => api(exportJobContract.remove, { params: { id } }, { silent: true })));
+      const results = await Promise.allSettled(
+        ids.map((id) => api(exportJobContract.remove, { params: { id } }, { silent: true })),
+      );
       const deleted = ids.filter((_id, index) => results[index].status === 'fulfilled');
       for (const id of deleted) {
         qc.removeQueries({ queryKey: exportJobKeys.downloads(id) });
         qc.removeQueries({ queryKey: exportJobKeys.detail(id) });
       }
-      if (deleted.length !== ids.length) throw new Error('已删除 ' + deleted.length + ' 项，另有 ' + (ids.length - deleted.length) + ' 项失败，请刷新后重试');
+      if (deleted.length !== ids.length)
+        throw new Error(
+          '已删除 ' + deleted.length + ' 项，另有 ' + (ids.length - deleted.length) + ' 项失败，请刷新后重试',
+        );
       return results;
     },
-    onError: error => Toast.error(error instanceof Error ? error.message : '批量删除失败'),
+    onError: (error) => Toast.error(error instanceof Error ? error.message : '批量删除失败'),
     onSettled: () => {
       void qc.invalidateQueries({ queryKey: exportJobKeys.lists });
       void qc.invalidateQueries({ queryKey: exportJobKeys.stats });

@@ -15,7 +15,12 @@ const { Text } = Typography;
  * 列出当前账号与全部停靠账号，支持一键切换、注销单个停靠账号、
  * 添加其他账号与退出全部账号。切换成功后由 AuthProvider 整页重载。
  */
-export function AccountSwitcherModal({ visible, onClose, navigate, disconnectWs }: Readonly<{
+export function AccountSwitcherModal({
+  visible,
+  onClose,
+  navigate,
+  disconnectWs,
+}: Readonly<{
   visible: boolean;
   onClose: () => void;
   navigate: AdminNavigate;
@@ -83,14 +88,7 @@ export function AccountSwitcherModal({ visible, onClose, navigate, disconnectWs 
   };
 
   return (
-    <Modal
-      title="切换账号"
-      visible={visible}
-      onCancel={onClose}
-      footer={null}
-      closeOnEsc
-      width={380}
-    >
+    <Modal title="切换账号" visible={visible} onCancel={onClose} footer={null} closeOnEsc width={380}>
       <div className="account-switcher-list">
         {user && (
           <div className="account-switcher-item is-current">
@@ -103,7 +101,9 @@ export function AccountSwitcherModal({ visible, onClose, navigate, disconnectWs 
                   {user.tenantName ? ` · ${user.tenantName}` : ''}
                 </span>
               </span>
-              <Tag color="green" size="small">当前</Tag>
+              <Tag color="green" size="small">
+                当前
+              </Tag>
             </button>
           </div>
         )}
@@ -115,7 +115,12 @@ export function AccountSwitcherModal({ visible, onClose, navigate, disconnectWs 
               disabled={switchingId !== null}
               onClick={() => void handleSwitch(account.userId)}
             >
-              <UserAvatar name={account.nickname || account.username} avatar={account.avatar} semiSize="default" size={32} />
+              <UserAvatar
+                name={account.nickname || account.username}
+                avatar={account.avatar}
+                semiSize="default"
+                size={32}
+              />
               <span className="account-switcher-meta">
                 <span className="account-switcher-name">{account.nickname || account.username}</span>
                 <span className="account-switcher-sub">
@@ -147,7 +152,9 @@ export function AccountSwitcherModal({ visible, onClose, navigate, disconnectWs 
           添加其他账号
         </Button>
         {!canAddAccount && (
-          <Text type="tertiary" size="small">最多同时保持 {MAX_STORED_ACCOUNTS} 个账号登录，请先退出其中一个。</Text>
+          <Text type="tertiary" size="small">
+            最多同时保持 {MAX_STORED_ACCOUNTS} 个账号登录，请先退出其中一个。
+          </Text>
         )}
         {parkedAccounts.length > 0 && (
           <Button icon={<LogOut size={14} />} block type="danger" theme="borderless" onClick={handleLogoutAll}>

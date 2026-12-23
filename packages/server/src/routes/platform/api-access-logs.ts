@@ -6,7 +6,9 @@ import { setAuditAfterData, setAuditBeforeData } from '../../middleware/guard';
 
 import { mountCrud } from '../_crud';
 import { lazyService } from '../../lib/lazy-service';
-const { cleanApiAccessLogs, getApiAccessLog, getCleanApiAccessLogsBeforeAudit, listApiAccessLogs } = lazyService(() => import('../../services/platform/api-access-logs.service'));
+const { cleanApiAccessLogs, getApiAccessLog, getCleanApiAccessLogsBeforeAudit, listApiAccessLogs } = lazyService(
+  () => import('../../services/platform/api-access-logs.service'),
+);
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 
@@ -23,4 +25,3 @@ const cleanRoute = defineContractRoute(apiAccessLogContract.clean, {
 mountCrud(router, apiAccessLogContract, { list: listApiAccessLogs, get: getApiAccessLog }, {}, [cleanRoute]);
 
 export default router;
-

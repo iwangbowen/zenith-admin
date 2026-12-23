@@ -96,7 +96,14 @@ export async function verifyWechatSignature(ctx: AdapterContext, headers: Header
   const nonce = headers.get('Wechatpay-Nonce');
   const signature = headers.get('Wechatpay-Signature');
   const serial = headers.get('Wechatpay-Serial');
-  if (!nonce || !signature || !serial || !/^\d+$/.test(timestamp) || Math.abs(Date.now() / 1000 - Number(timestamp)) > 300) return false;
+  if (
+    !nonce ||
+    !signature ||
+    !serial ||
+    !/^\d+$/.test(timestamp) ||
+    Math.abs(Date.now() / 1000 - Number(timestamp)) > 300
+  )
+    return false;
   let key: string | null = null;
   if (serial.startsWith('PUB_KEY_ID_')) {
     if (serial !== ctx.config.wechatPublicKeyId || !ctx.config.wechatPublicKey) return false;
@@ -107,7 +114,9 @@ export async function verifyWechatSignature(ctx: AdapterContext, headers: Header
       try {
         const cert = new X509Certificate(ensurePem(configured, 'CERTIFICATE'));
         if (cert.serialNumber.toUpperCase() === serial.toUpperCase()) key = cert.toString();
-      } catch { /* 继续按序列号查找渠道证书。 */ }
+      } catch {
+        /* 继续按序列号查找渠道证书。 */
+      }
     }
     key ??= await getPlatformCert(ctx, serial);
   }

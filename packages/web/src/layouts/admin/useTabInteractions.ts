@@ -1,4 +1,13 @@
-import { startTransition, useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react';
+import {
+  startTransition,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type Dispatch,
+  type SetStateAction,
+} from 'react';
 import type { AdminLocation, AdminNavigate } from './navigation';
 import { useTabsStore, type TabItem } from '@/hooks/useTabsStore';
 import { useFavoriteMenus } from '@/hooks/useFavoriteMenus';
@@ -76,13 +85,16 @@ export function useTabInteractions({
     if (dragSrcKey.current !== key) setDragOverKey(key);
   }, []);
 
-  const handleDrop = useCallback((key: string) => {
-    if (dragSrcKey.current && dragSrcKey.current !== key) {
-      reorderTabs(dragSrcKey.current, key);
-    }
-    dragSrcKey.current = null;
-    setDragOverKey(null);
-  }, [reorderTabs]);
+  const handleDrop = useCallback(
+    (key: string) => {
+      if (dragSrcKey.current && dragSrcKey.current !== key) {
+        reorderTabs(dragSrcKey.current, key);
+      }
+      dragSrcKey.current = null;
+      setDragOverKey(null);
+    },
+    [reorderTabs],
+  );
 
   const handleDragEnd = useCallback(() => {
     dragSrcKey.current = null;
@@ -97,12 +109,16 @@ export function useTabInteractions({
       if (newTab) {
         setEnteringTabKeys((s) => new Set([...s, newTab.key]));
         setTimeout(() => {
-          setEnteringTabKeys((s) => { const n = new Set(s); n.delete(newTab.key); return n; });
+          setEnteringTabKeys((s) => {
+            const n = new Set(s);
+            n.delete(newTab.key);
+            return n;
+          });
         }, 420);
       }
     }
     prevTabsLengthRef.current = tabs.length;
-  // oxlint-disable-next-line react/exhaustive-deps
+    // oxlint-disable-next-line react/exhaustive-deps
   }, [tabs.length]);
 
   // 页签栏发起的导航：目标页签在当前页签左侧 → 后退方向，「左滑」路由动画反向播放（其余动画不受影响）
@@ -117,7 +133,12 @@ export function useTabInteractions({
     // 最近关闭快照（会话内有效，供标签切换器重开）：重开走路由导航，标题/图标由路由元数据重新解析
     const closing = tabs.find((t) => t.key === key);
     if (closing?.closable) {
-      const snapshot = { key: closing.key, title: closing.title, ...(closing.icon ? { icon: closing.icon } : {}), closedAt: Date.now() };
+      const snapshot = {
+        key: closing.key,
+        title: closing.title,
+        ...(closing.icon ? { icon: closing.icon } : {}),
+        closedAt: Date.now(),
+      };
       setRecentlyClosed((prev) => [snapshot, ...prev.filter((t) => t.key !== key)].slice(0, 10));
     }
     removeTab(key);
@@ -150,7 +171,11 @@ export function useTabInteractions({
     }
     setExitingTabKeys((s) => new Set([...s, key]));
     setTimeout(() => {
-      setExitingTabKeys((s) => { const n = new Set(s); n.delete(key); return n; });
+      setExitingTabKeys((s) => {
+        const n = new Set(s);
+        n.delete(key);
+        return n;
+      });
       doRemoveTab(key);
     }, 280);
   });
@@ -229,35 +254,53 @@ export function useTabInteractions({
 
   // 操作集合经 useEventCallback 全部稳定化，此 useMemo 因而只计算一次；
   // 这是 memo 化的 TabBarItem 能在 AdminLayout 无关重渲染时整体跳过的前提。
-  const tabActions = useMemo<TabBarItemActions>(() => ({
-    onSelect: handleTabChange,
-    onClose: handleTabClose,
-    onRefresh: handleTabRefresh,
-    onDoubleClick: handleTabDoubleClick,
-    onMiddleClick: (tab) => handleTabClose(tab.key),
-    onPinToggle: handleTabPinToggle,
-    onToggleFullscreen: handleToggleContentFullscreen,
-    onToggleFavorite: toggleFavoriteById,
-    onCopyName: handleCopyTabName,
-    onCopyLink: handleCopyTabLink,
-    onCopyBreadcrumb: handleCopyTabBreadcrumb,
-    onOpenInNewWindow: handleOpenTabInNewWindow,
-    onCloseOthers: handleCloseOthers,
-    onCloseLeft: handleCloseLeft,
-    onCloseRight: handleCloseRight,
-    onCloseAll: handleCloseAll,
-    onDragStart: handleDragStart,
-    onDragOver: handleDragOver,
-    onDrop: handleDrop,
-    onDragEnd: handleDragEnd,
-    onDragLeave: handleDragLeave,
-  }), [
-    handleTabChange, handleTabClose, handleTabRefresh, handleTabDoubleClick,
-    handleTabPinToggle, handleToggleContentFullscreen, toggleFavoriteById,
-    handleCopyTabName, handleCopyTabLink, handleCopyTabBreadcrumb, handleOpenTabInNewWindow,
-    handleCloseOthers, handleCloseLeft, handleCloseRight, handleCloseAll,
-    handleDragStart, handleDragOver, handleDrop, handleDragEnd, handleDragLeave,
-  ]);
+  const tabActions = useMemo<TabBarItemActions>(
+    () => ({
+      onSelect: handleTabChange,
+      onClose: handleTabClose,
+      onRefresh: handleTabRefresh,
+      onDoubleClick: handleTabDoubleClick,
+      onMiddleClick: (tab) => handleTabClose(tab.key),
+      onPinToggle: handleTabPinToggle,
+      onToggleFullscreen: handleToggleContentFullscreen,
+      onToggleFavorite: toggleFavoriteById,
+      onCopyName: handleCopyTabName,
+      onCopyLink: handleCopyTabLink,
+      onCopyBreadcrumb: handleCopyTabBreadcrumb,
+      onOpenInNewWindow: handleOpenTabInNewWindow,
+      onCloseOthers: handleCloseOthers,
+      onCloseLeft: handleCloseLeft,
+      onCloseRight: handleCloseRight,
+      onCloseAll: handleCloseAll,
+      onDragStart: handleDragStart,
+      onDragOver: handleDragOver,
+      onDrop: handleDrop,
+      onDragEnd: handleDragEnd,
+      onDragLeave: handleDragLeave,
+    }),
+    [
+      handleTabChange,
+      handleTabClose,
+      handleTabRefresh,
+      handleTabDoubleClick,
+      handleTabPinToggle,
+      handleToggleContentFullscreen,
+      toggleFavoriteById,
+      handleCopyTabName,
+      handleCopyTabLink,
+      handleCopyTabBreadcrumb,
+      handleOpenTabInNewWindow,
+      handleCloseOthers,
+      handleCloseLeft,
+      handleCloseRight,
+      handleCloseAll,
+      handleDragStart,
+      handleDragOver,
+      handleDrop,
+      handleDragEnd,
+      handleDragLeave,
+    ],
+  );
   return {
     dragSrcKey,
     dragOverKey,

@@ -16,7 +16,7 @@ vi.mock('../../db/index', () => ({
 vi.mock('../redis', () => ({ default: { get: vi.fn(), set: vi.fn(), del: vi.fn(), scan: vi.fn() } }));
 vi.mock('../logger', () => ({ default: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() } }));
 vi.mock('../context', async (importOriginal) => ({
-  ...await importOriginal<typeof import('../context')>(),
+  ...(await importOriginal<typeof import('../context')>()),
   currentUser: vi.fn(() => ({ userId: 1, username: 'admin', roles: ['admin'], tenantId: null })),
   currentUserOrNull: vi.fn(() => null),
 }));
@@ -36,10 +36,19 @@ const render = (condition: SQL | undefined) => (condition ? dialect.sqlToQuery(c
 
 describe('导出定义消费页面筛选', () => {
   const definitions = [
-    ['identity', 'positions'], ['identity', 'roles'], ['platform', 'dicts'], ['messaging', 'announcements'],
-    ['identity', 'tenants'], ['tasks', 'cron-jobs'], ['identity', 'departments'],
-    ['files', 'file-storage-configs'], ['identity', 'login-logs'], ['ops', 'processes'],
-    ['platform', 'regions'], ['short-link', 'short-links'], ['platform', 'user-feedbacks'],
+    ['identity', 'positions'],
+    ['identity', 'roles'],
+    ['platform', 'dicts'],
+    ['messaging', 'announcements'],
+    ['identity', 'tenants'],
+    ['tasks', 'cron-jobs'],
+    ['identity', 'departments'],
+    ['files', 'file-storage-configs'],
+    ['identity', 'login-logs'],
+    ['ops', 'processes'],
+    ['platform', 'regions'],
+    ['short-link', 'short-links'],
+    ['platform', 'user-feedbacks'],
   ];
 
   it.each(definitions)('%s/%s：countRows / streamRows 均接收 query', async (domain, name) => {

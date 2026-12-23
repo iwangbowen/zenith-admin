@@ -10,9 +10,11 @@ import { MemberPublicLayoutContext, type PublicOutletContext } from './public-la
 
 export type { PublicOutletContext } from './public-layout-context';
 
-const AuthModal = lazy(() => import('../components/AuthModal').then((module) => ({
-  default: module.AuthModal,
-})));
+const AuthModal = lazy(() =>
+  import('../components/AuthModal').then((module) => ({
+    default: module.AuthModal,
+  })),
+);
 
 // oxlint-disable-next-line react/only-export-components
 export const PUBLIC_NAV = [
@@ -47,12 +49,22 @@ export default function PublicLayout() {
   const avatarMenu = (
     <Dropdown.Menu>
       <Dropdown.Title>欢迎，{member?.nickname ?? '会员'}</Dropdown.Title>
-      <Dropdown.Item icon={<House size={14} />} onClick={() => navigate('/home')}>会员概览</Dropdown.Item>
-      <Dropdown.Item icon={<Coins size={14} />} onClick={() => navigate('/points')}>我的积分</Dropdown.Item>
-      <Dropdown.Item icon={<Wallet size={14} />} onClick={() => navigate('/wallet')}>我的钱包</Dropdown.Item>
-      <Dropdown.Item icon={<Ticket size={14} />} onClick={() => navigate('/coupons')}>我的卡券</Dropdown.Item>
+      <Dropdown.Item icon={<House size={14} />} onClick={() => navigate('/home')}>
+        会员概览
+      </Dropdown.Item>
+      <Dropdown.Item icon={<Coins size={14} />} onClick={() => navigate('/points')}>
+        我的积分
+      </Dropdown.Item>
+      <Dropdown.Item icon={<Wallet size={14} />} onClick={() => navigate('/wallet')}>
+        我的钱包
+      </Dropdown.Item>
+      <Dropdown.Item icon={<Ticket size={14} />} onClick={() => navigate('/coupons')}>
+        我的卡券
+      </Dropdown.Item>
       <Dropdown.Divider />
-      <Dropdown.Item icon={<LogOut size={14} />} type="danger" onClick={() => logout()}>退出登录</Dropdown.Item>
+      <Dropdown.Item icon={<LogOut size={14} />} type="danger" onClick={() => logout()}>
+        退出登录
+      </Dropdown.Item>
     </Dropdown.Menu>
   );
 
@@ -88,18 +100,26 @@ export default function PublicLayout() {
           {member ? (
             <Dropdown render={avatarMenu} position="bottomRight" trigger="click">
               <div className="mc-landing-avatar">
-                <Avatar size="small" src={member.avatar ?? undefined} style={{ background: 'var(--m-primary)', flexShrink: 0 }}>
+                <Avatar
+                  size="small"
+                  src={member.avatar ?? undefined}
+                  style={{ background: 'var(--m-primary)', flexShrink: 0 }}
+                >
                   {member.nickname?.[0] ?? 'U'}
                 </Avatar>
                 <span className="mc-landing-avatar-name">{member.nickname ?? '会员'}</span>
                 {member.levelName && (
-                  <span className="mc-member-level" style={{ fontSize: 11 }}>{member.levelName}</span>
+                  <span className="mc-member-level" style={{ fontSize: 11 }}>
+                    {member.levelName}
+                  </span>
                 )}
               </div>
             </Dropdown>
           ) : (
             <>
-              <Button theme="borderless" onClick={openLogin}>登录</Button>
+              <Button theme="borderless" onClick={openLogin}>
+                登录
+              </Button>
               <Button theme="solid" onClick={openRegister} style={{ background: 'var(--m-primary)' }}>
                 免费注册
               </Button>

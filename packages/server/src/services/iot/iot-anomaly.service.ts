@@ -12,11 +12,18 @@
 import { and, eq, gte, inArray, sql } from 'drizzle-orm';
 import type { IotMetricValue } from '@zenith/shared/iot';
 import {
-  IOT_ANOMALY_BASELINE_DAYS, IOT_ANOMALY_DEBOUNCE_SECONDS, IOT_ANOMALY_MIN_SAMPLES, IOT_ANOMALY_SIGMA,
+  IOT_ANOMALY_BASELINE_DAYS,
+  IOT_ANOMALY_DEBOUNCE_SECONDS,
+  IOT_ANOMALY_MIN_SAMPLES,
+  IOT_ANOMALY_SIGMA,
 } from '@zenith/shared/iot';
 import { db } from '../../db';
 import {
-  iotDeviceEvents, iotDevices, iotProductProperties, iotTelemetryHourly, type IotDeviceRow,
+  iotDeviceEvents,
+  iotDevices,
+  iotProductProperties,
+  iotTelemetryHourly,
+  type IotDeviceRow,
 } from '../../db/schema';
 import { formatDateTime } from '../../lib/datetime';
 import redis from '../../lib/redis';
@@ -47,30 +54,37 @@ function loadBaselines(productId: number): Promise<Map<string, PropertyBaseline>
 
 async function computeBaselines(productId: number): Promise<Map<string, PropertyBaseline>> {
   const now = Date.now();
-  const props = await db.select({ identifier: iotProductProperties.identifier, name: iotProductProperties.name })
+  const props = await db
+    .select({ identifier: iotProductProperties.identifier, name: iotProductProperties.name })
     .from(iotProductProperties)
-    .where(and(
-      eq(iotProductProperties.productId, productId),
-      eq(iotProductProperties.anomalyEnabled, true),
-      eq(iotProductProperties.dataType, 'number'),
-    ));
+    .where(
+      and(
+        eq(iotProductProperties.productId, productId),
+        eq(iotProductProperties.anomalyEnabled, true),
+        eq(iotProductProperties.dataType, 'number'),
+      ),
+    );
   const baselines = new Map<string, PropertyBaseline>();
   if (props.length > 0) {
     const since = new Date(now - IOT_ANOMALY_BASELINE_DAYS * 86_400_000);
     const identifiers = props.map((p) => p.identifier);
     // 产品维度基线：该产品全部设备的小时均值分布（hourly 表无产品列，经设备表关联）
-    const rows = await db.select({
-      property: iotTelemetryHourly.property,
-      mean: sql<number>`avg(${iotTelemetryHourly.avgValue})`,
-      std: sql<number>`coalesce(stddev_samp(${iotTelemetryHourly.avgValue}), 0)`,
-      samples: sql<number>`count(*)`,
-    }).from(iotTelemetryHourly)
+    const rows = await db
+      .select({
+        property: iotTelemetryHourly.property,
+        mean: sql<number>`avg(${iotTelemetryHourly.avgValue})`,
+        std: sql<number>`coalesce(stddev_samp(${iotTelemetryHourly.avgValue}), 0)`,
+        samples: sql<number>`count(*)`,
+      })
+      .from(iotTelemetryHourly)
       .innerJoin(iotDevices, eq(iotTelemetryHourly.deviceId, iotDevices.id))
-      .where(and(
-        eq(iotDevices.productId, productId),
-        inArray(iotTelemetryHourly.property, identifiers),
-        gte(iotTelemetryHourly.bucket, since),
-      ))
+      .where(
+        and(
+          eq(iotDevices.productId, productId),
+          inArray(iotTelemetryHourly.property, identifiers),
+          gte(iotTelemetryHourly.bucket, since),
+        ),
+      )
       .groupBy(iotTelemetryHourly.property);
     const nameMap = new Map(props.map((p) => [p.identifier, p.name]));
     for (const row of rows) {
@@ -110,22 +124,25 @@ export async function evaluateIotAnomalies(
       if (fresh === null) continue;
 
       const sigma = baseline.std > 0 ? deviation / baseline.std : 0;
-      const [event] = await db.insert(iotDeviceEvents).values({
-        deviceId: device.id,
-        kind: 'anomaly',
-        identifier,
-        name: `${baseline.propertyName}异常`,
-        level: 'warn',
-        payload: {
-          value,
-          mean: Number(baseline.mean.toFixed(4)),
-          std: Number(baseline.std.toFixed(4)),
-          sigma: Number(sigma.toFixed(2)),
-          baselineDays: IOT_ANOMALY_BASELINE_DAYS,
-          samples: baseline.samples,
-        },
-        reportedAt: new Date(),
-      }).returning();
+      const [event] = await db
+        .insert(iotDeviceEvents)
+        .values({
+          deviceId: device.id,
+          kind: 'anomaly',
+          identifier,
+          name: `${baseline.propertyName}异常`,
+          level: 'warn',
+          payload: {
+            value,
+            mean: Number(baseline.mean.toFixed(4)),
+            std: Number(baseline.std.toFixed(4)),
+            sigma: Number(sigma.toFixed(2)),
+            baselineDays: IOT_ANOMALY_BASELINE_DAYS,
+            samples: baseline.samples,
+          },
+          reportedAt: new Date(),
+        })
+        .returning();
       pushIotRealtime({
         type: 'iot:device-event',
         payload: {
@@ -137,7 +154,9 @@ export async function evaluateIotAnomalies(
           reportedAt: formatDateTime(event ? event.reportedAt : new Date()),
         },
       });
-      logger.info(`[iot-anomaly] 设备 ${device.sn} 属性 ${identifier} 偏离基线 ${sigma.toFixed(1)}σ（值 ${value}，均值 ${baseline.mean.toFixed(2)}）`);
+      logger.info(
+        `[iot-anomaly] 设备 ${device.sn} 属性 ${identifier} 偏离基线 ${sigma.toFixed(1)}σ（值 ${value}，均值 ${baseline.mean.toFixed(2)}）`,
+      );
     }
   } catch (err) {
     logger.warn(`[iot-anomaly] 异常判定失败 deviceId=${device.id}: ${(err as Error).message}`);

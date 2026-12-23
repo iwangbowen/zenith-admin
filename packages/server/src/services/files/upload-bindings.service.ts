@@ -12,15 +12,16 @@ import { requireRow } from '../../lib/db-assert';
 import { getCreateTenantId } from '../../lib/tenant';
 
 export async function bindUploadSession(uploadId: string, module: string, payload: Record<string, unknown>) {
-  await db.insert(uploadSessionBindings).values({ uploadId, module, payload, tenantId: getCreateTenantId(currentUser()) });
+  await db
+    .insert(uploadSessionBindings)
+    .values({ uploadId, module, payload, tenantId: getCreateTenantId(currentUser()) });
 }
 
 /** 显式中止时释放绑定；会话保留到保留策略清理，绑定随会话级联删除亦可兜底 */
 export async function unbindUploadSession(uploadId: string, module: string) {
-  await db.delete(uploadSessionBindings).where(and(
-    eq(uploadSessionBindings.uploadId, uploadId),
-    eq(uploadSessionBindings.module, module),
-  ));
+  await db
+    .delete(uploadSessionBindings)
+    .where(and(eq(uploadSessionBindings.uploadId, uploadId), eq(uploadSessionBindings.module, module)));
 }
 
 /**
@@ -31,11 +32,13 @@ export async function requireUploadBinding<T>(uploadId: string, module: string, 
   const [row] = await db
     .select({ payload: uploadSessionBindings.payload })
     .from(uploadSessionBindings)
-    .where(and(
-      eq(uploadSessionBindings.uploadId, uploadId),
-      eq(uploadSessionBindings.module, module),
-      eq(uploadSessionBindings.createdBy, currentUserId()),
-    ))
+    .where(
+      and(
+        eq(uploadSessionBindings.uploadId, uploadId),
+        eq(uploadSessionBindings.module, module),
+        eq(uploadSessionBindings.createdBy, currentUserId()),
+      ),
+    )
     .limit(1);
   const binding = requireRow(row, '上传会话不存在');
   const parsed = schema.safeParse(binding.payload);

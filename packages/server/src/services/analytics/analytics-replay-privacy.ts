@@ -16,12 +16,16 @@ function mask(value: string) {
 export async function scrubReplaySegment(data: Buffer, maskAllText: boolean): Promise<Buffer> {
   let events: unknown;
   try {
-    const decoded = data[0] === 0x1f && data[1] === 0x8b ? await unzip(data, { maxOutputLength: MAX_DECODED_BYTES }) : data;
+    const decoded =
+      data[0] === 0x1f && data[1] === 0x8b ? await unzip(data, { maxOutputLength: MAX_DECODED_BYTES }) : data;
     events = JSON.parse(decoded.toString('utf8'));
   } catch {
     throw new HTTPException(400, { message: '无法读取回放分片' });
   }
-  if (!Array.isArray(events) || events.some(event => !isPlainObject(event) || !Number.isFinite(event.timestamp) || !Number.isInteger(event.type))) {
+  if (
+    !Array.isArray(events) ||
+    events.some((event) => !isPlainObject(event) || !Number.isFinite(event.timestamp) || !Number.isInteger(event.type))
+  ) {
     throw new HTTPException(400, { message: '回放分片格式非法' });
   }
   const objects: unknown[] = [...events];
@@ -35,7 +39,11 @@ export async function scrubReplaySegment(data: Buffer, maskAllText: boolean): Pr
     for (const [key, item] of Object.entries(value)) {
       if (typeof item !== 'string') {
         if (item && typeof item === 'object') objects.push(item);
-      } else if (key === 'value' || (key === 'text' && value.source === 5) || (maskAllText && ['text', 'textContent', 'label', 'title', 'placeholder', 'alt', 'aria-label'].includes(key))) {
+      } else if (
+        key === 'value' ||
+        (key === 'text' && value.source === 5) ||
+        (maskAllText && ['text', 'textContent', 'label', 'title', 'placeholder', 'alt', 'aria-label'].includes(key))
+      ) {
         value[key] = mask(item);
       } else if (['href', 'url', 'src', 'pageUrl'].includes(key)) {
         value[key] = stripAnalyticsUrl(item);

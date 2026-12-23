@@ -8,8 +8,21 @@ import { db } from '../../db';
 import { cmsChannels, cmsModels, cmsSites, cmsDeployments } from '../../db/schema';
 import type { CmsSiteRow, CmsChannelRow } from '../../db/schema';
 import { formatNullableDateTime } from '../../lib/datetime';
-import { getBuiltinThemeFallback, resolveListTemplate, resolveDetailTemplate, resolveThemeConfig } from '../../cms/themes/registry';
-import type { CmsBaseContext, CmsNavItem, CmsSeo, CmsContentItem, CmsPagination, CmsBreadcrumb, CmsChannelInfo } from '../../cms/themes/types';
+import {
+  getBuiltinThemeFallback,
+  resolveListTemplate,
+  resolveDetailTemplate,
+  resolveThemeConfig,
+} from '../../cms/themes/registry';
+import type {
+  CmsBaseContext,
+  CmsNavItem,
+  CmsSeo,
+  CmsContentItem,
+  CmsPagination,
+  CmsBreadcrumb,
+  CmsChannelInfo,
+} from '../../cms/themes/types';
 import { buildSiteThemeCss } from '../../cms/themes/theme-css';
 import { getIslandsAsset, type IslandsAsset } from '../../cms/themes/islands-asset';
 import { resolveStaticFile } from './cms-static-path';
@@ -35,12 +48,16 @@ export { channelUrl, tagUrl, contentUrl, customPageUrl, customPagePath } from '.
 export type { CmsUrlChannel } from './cms-urls';
 
 /** 正文分页拆分：编辑器插入 <p>[分页]</p>（兼容 <!-- pagebreak --> 与 <hr data-page-break>） */
-const PAGE_BREAK_RE = /<p[^>]*>(?:\s|&nbsp;|<br\s*\/?>)*\[分页\](?:\s|&nbsp;|<br\s*\/?>)*<\/p>|<!--\s*pagebreak\s*-->|<hr[^>]*data-page-break[^>]*\/?>/gi;
+const PAGE_BREAK_RE =
+  /<p[^>]*>(?:\s|&nbsp;|<br\s*\/?>)*\[分页\](?:\s|&nbsp;|<br\s*\/?>)*<\/p>|<!--\s*pagebreak\s*-->|<hr[^>]*data-page-break[^>]*\/?>/gi;
 export const SEARCH_PAGE_SIZE = 10;
 
 export function splitBodyPages(body: string | null | undefined): string[] {
   if (!body) return [''];
-  const parts = body.split(PAGE_BREAK_RE).map((p) => p.trim()).filter((p) => p !== '');
+  const parts = body
+    .split(PAGE_BREAK_RE)
+    .map((p) => p.trim())
+    .filter((p) => p !== '');
   return parts.length > 0 ? parts : [body];
 }
 
@@ -53,12 +70,23 @@ export function siteOrigin(site: CmsSiteRow): string | null {
 
 // ─── 渲染结果 ─────────────────────────────────────────────────────────────────
 export type RenderResult =
-  | { status: 200; html: string; kind: 'home' | 'list' | 'page' | 'detail' | 'search'; contentId?: number; pageId?: number; channelId?: number; dynamicAudience?: boolean }
+  | {
+      status: 200;
+      html: string;
+      kind: 'home' | 'list' | 'page' | 'detail' | 'search';
+      contentId?: number;
+      pageId?: number;
+      channelId?: number;
+      dynamicAudience?: boolean;
+    }
   | { status: 404; html: string; kind: 'notFound' }
   | { status: 302; location: string };
 
 export function renderDoc<P extends object>(component: ComponentType<P>, props: P): string {
-  return stampCmsDeliveryMarkers('<!DOCTYPE html>' + renderToStaticMarkup(createElement(component, props)), cmsDeliverySnapshot());
+  return stampCmsDeliveryMarkers(
+    '<!DOCTYPE html>' + renderToStaticMarkup(createElement(component, props)),
+    cmsDeliverySnapshot(),
+  );
 }
 
 // ─── 模板解析链 ───────────────────────────────────────────────────────────────
@@ -89,10 +117,7 @@ async function getModelCode(modelId: number): Promise<string | null> {
 /** 列表模板：试穿参数（预览态） → 栏目 → 站点默认 → 主题默认 */
 export function resolveListComponent(site: CmsSiteRow, channel: CmsChannelRow, templateOverride?: string | null) {
   const theme = getBuiltinThemeFallback(site.theme);
-  const name = (templateOverride || null)
-    || channel.listTemplate
-    || siteTemplateDefaults(site).list
-    || null;
+  const name = templateOverride || null || channel.listTemplate || siteTemplateDefaults(site).list || null;
   return { component: resolveListTemplate(theme, name), templateCode: name };
 }
 
@@ -112,12 +137,12 @@ export async function resolveDetailComponent(
   templateOverride?: string | null,
 ) {
   const theme = getBuiltinThemeFallback(site.theme);
-  let name = (templateOverride || null) || contentTemplate || channel.detailTemplate || null;
+  let name = templateOverride || null || contentTemplate || channel.detailTemplate || null;
   if (!name) {
     const modelId = contentModelId ?? channel.modelId;
     const modelCode = modelId ? await getModelCode(modelId) : null;
     const siteCfg = siteTemplateDefaults(site);
-    name = (modelCode ? siteCfg.detailByModel?.[modelCode] ?? null : null) || siteCfg.detail || null;
+    name = (modelCode ? (siteCfg.detailByModel?.[modelCode] ?? null) : null) || siteCfg.detail || null;
   }
   return { component: resolveDetailTemplate(theme, name), templateCode: name };
 }
@@ -133,18 +158,20 @@ async function navFromTree(tree: CmsChannel[], baseUrl: string, siteId: number):
   };
   collect(tree);
   const resolveLink = await buildCmsLinkResolver(siteId, baseUrl, rawLinks);
-  const walk = (nodes: CmsChannel[]): CmsNavItem[] => nodes
-    .filter((n) => n.visible)
-    .map((n) => {
-      const resolved = n.type === 'link' ? resolveLink(n.linkUrl) : null;
-      return {
-        id: n.id,
-        name: n.name,
-        url: n.type === 'link' ? (resolved?.url ?? '#') : channelUrl(baseUrl, n.path, 1),
-        target: n.type === 'link' ? (resolved?.isExternal ? '_blank' as const : '_self' as const) : '_self' as const,
-        ...(n.children && n.children.length > 0 ? { children: walk(n.children) } : {}),
-      };
-    });
+  const walk = (nodes: CmsChannel[]): CmsNavItem[] =>
+    nodes
+      .filter((n) => n.visible)
+      .map((n) => {
+        const resolved = n.type === 'link' ? resolveLink(n.linkUrl) : null;
+        return {
+          id: n.id,
+          name: n.name,
+          url: n.type === 'link' ? (resolved?.url ?? '#') : channelUrl(baseUrl, n.path, 1),
+          target:
+            n.type === 'link' ? (resolved?.isExternal ? ('_blank' as const) : ('_self' as const)) : ('_self' as const),
+          ...(n.children && n.children.length > 0 ? { children: walk(n.children) } : {}),
+        };
+      });
   return walk(tree);
 }
 
@@ -154,16 +181,17 @@ export function mergeSeo(site: CmsSiteRow, overrides: Partial<CmsSeo> & { pathFo
   const siteTitle = site.title?.trim() || site.name;
   const title = overrides.title?.trim() || siteTitle;
   const description = overrides.description?.trim() || site.description?.trim() || '';
-  const canonical = origin && overrides.pathForCanonical !== undefined ? `${origin}${overrides.pathForCanonical}` : null;
+  const canonical =
+    origin && overrides.pathForCanonical !== undefined ? `${origin}${overrides.pathForCanonical}` : null;
   const image = overrides.ogImage ?? site.logo ?? null;
   const imageAbsolute = image && origin && image.startsWith('/') ? `${origin}${image}` : image;
   const twitterCard = settings.twitterCard === 'summary' ? 'summary' : 'summary_large_image';
-  const twitterSite = typeof settings.twitterSite === 'string' && settings.twitterSite.trim()
-    ? settings.twitterSite.trim()
-    : null;
-  const defaultImageAlt = typeof settings.socialImageAlt === 'string' && settings.socialImageAlt.trim()
-    ? settings.socialImageAlt.trim()
-    : site.name;
+  const twitterSite =
+    typeof settings.twitterSite === 'string' && settings.twitterSite.trim() ? settings.twitterSite.trim() : null;
+  const defaultImageAlt =
+    typeof settings.socialImageAlt === 'string' && settings.socialImageAlt.trim()
+      ? settings.socialImageAlt.trim()
+      : site.name;
   return {
     pagePath: overrides.pathForCanonical ?? overrides.pagePath ?? '/',
     title,
@@ -191,17 +219,36 @@ export function mergeSeo(site: CmsSiteRow, overrides: Partial<CmsSeo> & { pathFo
   };
 }
 
-export async function buildBaseContext(site: CmsSiteRow, baseUrl: string, seo: CmsSeo, analyticsContentId?: number, analyticsChannelId?: number): Promise<CmsBaseContext> {
+export async function buildBaseContext(
+  site: CmsSiteRow,
+  baseUrl: string,
+  seo: CmsSeo,
+  analyticsContentId?: number,
+  analyticsChannelId?: number,
+): Promise<CmsBaseContext> {
   if (!isCmsFrozenBuild()) return buildBaseContextUncached(site, baseUrl, seo, analyticsContentId, analyticsChannelId);
-  const common = await memoCmsBuild(`render-base:${site.id}:${baseUrl}`, () => buildBaseContextUncached(site, baseUrl, seo));
+  const common = await memoCmsBuild(`render-base:${site.id}:${baseUrl}`, () =>
+    buildBaseContextUncached(site, baseUrl, seo),
+  );
   // Templates receive independent props; page-specific SEO and telemetry never enter the shared memo.
   const base = structuredClone(common);
-  return { ...base, seo: await resolveCmsResourcePayload(seo, site.id),
+  return {
+    ...base,
+    seo: await resolveCmsResourcePayload(seo, site.id),
     telemetry: await buildCmsTelemetryContext(site, seo, analyticsContentId, undefined, analyticsChannelId),
-    analytics: base.analytics ? { ...base.analytics, ...(analyticsContentId ? { contentId: analyticsContentId } : {}) } : null };
+    analytics: base.analytics
+      ? { ...base.analytics, ...(analyticsContentId ? { contentId: analyticsContentId } : {}) }
+      : null,
+  };
 }
 
-async function buildBaseContextUncached(site: CmsSiteRow, baseUrl: string, seo: CmsSeo, analyticsContentId?: number, analyticsChannelId?: number): Promise<CmsBaseContext> {
+async function buildBaseContextUncached(
+  site: CmsSiteRow,
+  baseUrl: string,
+  seo: CmsSeo,
+  analyticsContentId?: number,
+  analyticsChannelId?: number,
+): Promise<CmsBaseContext> {
   const [tree, friendLinks, friendLinkGroups, ads, langAlternates, assets, themeSlots] = await Promise.all([
     listCmsChannelTree({ siteId: site.id, status: 'enabled' }, { skipAccessCheck: true }),
     listEnabledFriendLinks(site.id, baseUrl),
@@ -214,7 +261,11 @@ async function buildBaseContextUncached(site: CmsSiteRow, baseUrl: string, seo: 
   const analyticsSiteKey = (site.settings as Record<string, unknown> | null)?.analyticsSiteKey;
   const generation = cmsGenerationContext();
   const [deployment] = generation?.generationId
-    ? await db.select({ releaseId: cmsDeployments.releaseId }).from(cmsDeployments).where(eq(cmsDeployments.id, generation.generationId)).limit(1)
+    ? await db
+        .select({ releaseId: cmsDeployments.releaseId })
+        .from(cmsDeployments)
+        .where(eq(cmsDeployments.id, generation.generationId))
+        .limit(1)
     : [];
   // 站点 logo/favicon/主题配置、广告、友链都以素材句柄存储，
   // 整块上下文统一解析一次，避免逐个模板忘记解析而渲染出 cms-res:// 裸串
@@ -223,39 +274,49 @@ async function buildBaseContextUncached(site: CmsSiteRow, baseUrl: string, seo: 
   if (typeof themeConfig.bannerLink === 'string') {
     themeConfig.bannerLink = (await resolveCmsLink(site.id, baseUrl, themeConfig.bannerLink))?.url ?? '';
   }
-  return resolveCmsResourcePayload({
-    site: {
-      id: site.id,
-      code: site.code,
-      name: site.name,
-      title: site.title ?? null,
-      keywords: site.keywords ?? null,
-      description: site.description ?? null,
-      logo: site.logo ?? null,
-      favicon: site.favicon ?? null,
-      icp: site.icp ?? null,
-      copyright: site.copyright ?? (generation?.buildAt ? `© ${generation.buildAt.getFullYear()} ${site.name}` : null),
-      theme: site.theme,
-      extend: site.extend ?? {},
-      settings: site.settings ?? {},
-      themeConfig,
+  return resolveCmsResourcePayload(
+    {
+      site: {
+        id: site.id,
+        code: site.code,
+        name: site.name,
+        title: site.title ?? null,
+        keywords: site.keywords ?? null,
+        description: site.description ?? null,
+        logo: site.logo ?? null,
+        favicon: site.favicon ?? null,
+        icp: site.icp ?? null,
+        copyright:
+          site.copyright ?? (generation?.buildAt ? `© ${generation.buildAt.getFullYear()} ${site.name}` : null),
+        theme: site.theme,
+        extend: site.extend ?? {},
+        settings: site.settings ?? {},
+        themeConfig,
+      },
+      baseUrl,
+      nav,
+      ads,
+      friendLinks: friendLinks.map((l) => ({ name: l.name, url: l.url, logo: l.logo })),
+      friendLinkGroups,
+      seo,
+      searchUrl: `${baseUrl}/search`,
+      telemetry: await buildCmsTelemetryContext(site, seo, analyticsContentId, undefined, analyticsChannelId),
+      analytics:
+        typeof analyticsSiteKey === 'string' && analyticsSiteKey
+          ? {
+              siteKey: analyticsSiteKey,
+              ...(analyticsContentId ? { contentId: analyticsContentId } : {}),
+              ...(generation?.generationId ? { deploymentId: generation.generationId } : {}),
+              ...(deployment?.releaseId ? { releaseId: deployment.releaseId } : {}),
+            }
+          : null,
+      langAlternates,
+      audience: { dynamic: false, member: false },
+      assets,
+      themeSlots,
     },
-    baseUrl,
-    nav,
-    ads,
-    friendLinks: friendLinks.map((l) => ({ name: l.name, url: l.url, logo: l.logo })),
-    friendLinkGroups,
-    seo,
-    searchUrl: `${baseUrl}/search`,
-    telemetry: await buildCmsTelemetryContext(site, seo, analyticsContentId, undefined, analyticsChannelId),
-    analytics: typeof analyticsSiteKey === 'string' && analyticsSiteKey
-      ? { siteKey: analyticsSiteKey, ...(analyticsContentId ? { contentId: analyticsContentId } : {}), ...(generation?.generationId ? { deploymentId: generation.generationId } : {}), ...(deployment?.releaseId ? { releaseId: deployment.releaseId } : {}) }
-      : null,
-    langAlternates,
-    audience: { dynamic: false, member: false },
-    assets,
-    themeSlots,
-  }, site.id);
+    site.id,
+  );
 }
 
 // ─── 主题样式资产 ─────────────────────────────────────────────────────────────
@@ -264,7 +325,9 @@ async function buildBaseContextUncached(site: CmsSiteRow, baseUrl: string, seo: 
  * 确保站点主题 CSS 资产已写盘（_assets/theme.{hash}.css），返回当前指纹与内容。
  * 只有冻结构建可以写入代次目录；公开请求和候选预览按需返回资产内容，不改变封存产物。
  */
-export async function ensureSiteThemeCssAsset(site: CmsSiteRow): Promise<{ relPath: string; hash: string; css: string; darkMode: 'auto' | 'light' | 'dark' }> {
+export async function ensureSiteThemeCssAsset(
+  site: CmsSiteRow,
+): Promise<{ relPath: string; hash: string; css: string; darkMode: 'auto' | 'light' | 'dark' }> {
   const theme = getBuiltinThemeFallback(site.theme);
   const result = buildSiteThemeCss(theme, site.settings as Record<string, unknown> | null);
   const relPath = `_assets/theme.${result.hash}.css`;
@@ -316,7 +379,12 @@ async function resolveThemeAssets(site: CmsSiteRow, baseUrl: string): Promise<Cm
     return { cssHref: null, inlineCss: result.css, darkMode: result.darkMode, jsHref: `${baseUrl}/${islands.relPath}` };
   }
   const [asset, islands] = await Promise.all([ensureSiteThemeCssAsset(site), ensureSiteIslandsAsset(site)]);
-  return { cssHref: `${baseUrl}/${asset.relPath}`, inlineCss: null, darkMode: asset.darkMode, jsHref: `${baseUrl}/${islands.relPath}` };
+  return {
+    cssHref: `${baseUrl}/${asset.relPath}`,
+    inlineCss: null,
+    darkMode: asset.darkMode,
+    jsHref: `${baseUrl}/${islands.relPath}`,
+  };
 }
 
 /**
@@ -330,13 +398,24 @@ async function buildLangAlternates(site: CmsSiteRow): Promise<CmsBaseContext['la
   const rawLinks = Array.isArray(settings.langLinks) ? settings.langLinks : [];
   const links = rawLinks
     .map((l) => l as { language?: unknown; siteCode?: unknown })
-    .filter((l): l is { language: string; siteCode: string } =>
-      typeof l.language === 'string' && l.language.trim() !== '' && typeof l.siteCode === 'string' && l.siteCode.trim() !== '')
+    .filter(
+      (l): l is { language: string; siteCode: string } =>
+        typeof l.language === 'string' &&
+        l.language.trim() !== '' &&
+        typeof l.siteCode === 'string' &&
+        l.siteCode.trim() !== '',
+    )
     .map((l) => ({ language: l.language.trim(), siteCode: l.siteCode.trim() }));
   if (!language || links.length === 0) return [];
 
   const linkedSites = await db.query.cmsSites.findMany({
-    where: and(inArray(cmsSites.code, links.map((l) => l.siteCode)), eq(cmsSites.status, 'enabled')),
+    where: and(
+      inArray(
+        cmsSites.code,
+        links.map((l) => l.siteCode),
+      ),
+      eq(cmsSites.status, 'enabled'),
+    ),
   });
   const siteByCode = new Map(linkedSites.map((s) => [s.code, s]));
   const urlOf = (s: CmsSiteRow) => siteOrigin(s) ?? `/__cms/${s.code}`;
@@ -353,7 +432,13 @@ async function buildLangAlternates(site: CmsSiteRow): Promise<CmsBaseContext['la
 }
 
 /** 列表项映射：只接受列表投影行（无 body），导语走 listSummaryOf（手填摘要 → 生成列 excerpt） */
-export function toContentItem(row: CmsContentListRow & { coverThumb?: string | null }, baseUrl: string, channel: CmsUrlChannel, resolveLink?: CmsLinkResolver, listFieldDefs?: Map<number, CmsListModelFieldDefs>): CmsContentItem {
+export function toContentItem(
+  row: CmsContentListRow & { coverThumb?: string | null },
+  baseUrl: string,
+  channel: CmsUrlChannel,
+  resolveLink?: CmsLinkResolver,
+  listFieldDefs?: Map<number, CmsListModelFieldDefs>,
+): CmsContentItem {
   const rawLink = row.externalLink?.trim();
   // 链接型内容：解析后指向目标；目标已删除/下线时降级为不可点（避免指向必然 404 的自身详情页）
   // A resolver miss is a dead/invalid link. Never fall back to the raw value,
@@ -386,12 +471,23 @@ export function toContentItem(row: CmsContentListRow & { coverThumb?: string | n
     isRecommend: row.isRecommend,
     isHot: row.isHot,
     modelFields: listFieldDefs
-      ? buildCmsListModelFieldValues(row.modelId, (row.extend ?? {}) as Record<string, unknown>, listFieldDefs, row.modelVersionId)
+      ? buildCmsListModelFieldValues(
+          row.modelId,
+          (row.extend ?? {}) as Record<string, unknown>,
+          listFieldDefs,
+          row.modelVersionId,
+        )
       : [],
   };
 }
 
-export function buildPagination(baseUrl: string, channelPath: string, page: number, pageSize: number, total: number): CmsPagination {
+export function buildPagination(
+  baseUrl: string,
+  channelPath: string,
+  page: number,
+  pageSize: number,
+  total: number,
+): CmsPagination {
   return buildCmsPagination({
     page,
     pageSize,
@@ -400,18 +496,24 @@ export function buildPagination(baseUrl: string, channelPath: string, page: numb
   });
 }
 
-export async function buildBreadcrumbs(site: CmsSiteRow, baseUrl: string, channel: CmsChannelRow): Promise<CmsBreadcrumb[]> {
+export async function buildBreadcrumbs(
+  site: CmsSiteRow,
+  baseUrl: string,
+  channel: CmsChannelRow,
+): Promise<CmsBreadcrumb[]> {
   const crumbs: CmsBreadcrumb[] = [{ name: '首页', url: `${baseUrl}/` }];
   const chain: CmsChannelRow[] = [];
   let cursor: CmsChannelRow | null = channel;
   while (cursor) {
     chain.unshift(cursor);
     if (cursor.parentId === 0) break;
-    const [parent] = await db.select().from(cmsChannels).where(and(
-      eq(cmsChannels.id, cursor.parentId),
-      eq(cmsChannels.siteId, site.id),
-      eq(cmsChannels.status, 'enabled'),
-    )).limit(1);
+    const [parent] = await db
+      .select()
+      .from(cmsChannels)
+      .where(
+        and(eq(cmsChannels.id, cursor.parentId), eq(cmsChannels.siteId, site.id), eq(cmsChannels.status, 'enabled')),
+      )
+      .limit(1);
     cursor = parent ?? null;
   }
   for (const ch of chain) {

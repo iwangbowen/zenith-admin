@@ -26,12 +26,15 @@ function evaluateRule(rule: UserGroupMemberRule): number[] {
   return [...target];
 }
 
-function publicView(g: typeof mockUserGroups[number]): UserGroup {
+function publicView(g: (typeof mockUserGroups)[number]): UserGroup {
   const { memberIds: _memberIds, roleIds: _roleIds, ...rest } = g;
-  const memberPreview = g.memberIds.slice(0, 5).map((uid) => {
-    const u = mockUsers.find((mu) => mu.id === uid);
-    return u ? { id: u.id, nickname: u.nickname, avatar: u.avatar ?? null } : null;
-  }).filter((x): x is NonNullable<typeof x> => x !== null);
+  const memberPreview = g.memberIds
+    .slice(0, 5)
+    .map((uid) => {
+      const u = mockUsers.find((mu) => mu.id === uid);
+      return u ? { id: u.id, nickname: u.nickname, avatar: u.avatar ?? null } : null;
+    })
+    .filter((x): x is NonNullable<typeof x> => x !== null);
   const rolePreview = g.roleIds
     .map((roleId) => mockRoles.find((role) => role.id === roleId))
     .filter((role): role is NonNullable<typeof role> => !!role)
@@ -40,15 +43,12 @@ function publicView(g: typeof mockUserGroups[number]): UserGroup {
 }
 
 export const userGroupsHandlers = [
-  mock(userGroupContract.all, ({ ok }) =>
-    ok(mockUserGroups.map(publicView))),
+  mock(userGroupContract.all, ({ ok }) => ok(mockUserGroups.map(publicView))),
 
   // 规则 dry-run（必须先于 /{id} 注册）
   mock(userGroupContract.rulePreview, ({ body, ok }) => {
     const target = evaluateRule(body.memberRule);
-    const current = body.groupId != null
-      ? (mockUserGroups.find((g) => g.id === body.groupId)?.memberIds ?? [])
-      : [];
+    const current = body.groupId != null ? (mockUserGroups.find((g) => g.id === body.groupId)?.memberIds ?? []) : [];
     const currentSet = new Set(current);
     const targetSet = new Set(target);
     const joining = target.filter((id) => !currentSet.has(id));
@@ -82,7 +82,16 @@ export const userGroupsHandlers = [
     const members = grp.memberIds.flatMap((uid) => {
       const u = mockUsers.find((mu) => mu.id === uid);
       return u
-        ? [{ id: u.id, username: u.username, nickname: u.nickname, email: u.email, departmentName: null, joinedAt: grp.createdAt }]
+        ? [
+            {
+              id: u.id,
+              username: u.username,
+              nickname: u.nickname,
+              email: u.email,
+              departmentName: null,
+              joinedAt: grp.createdAt,
+            },
+          ]
         : [];
     });
     return ok(members);
@@ -201,7 +210,10 @@ export const userGroupsHandlers = [
     // 在用保护仅针对静态组：动态组成员是规则物化产物，允许直接删除
     const blocked = mockUserGroups.filter((g) => ids.has(g.id) && g.memberMode === 'static' && g.memberCount > 0);
     if (blocked.length > 0) {
-      const names = blocked.slice(0, 3).map((g) => `「${g.name}」`).join('、');
+      const names = blocked
+        .slice(0, 3)
+        .map((g) => `「${g.name}」`)
+        .join('、');
       const suffix = blocked.length > 3 ? ` 等 ${blocked.length} 个用户组` : '';
       return conflict(`${names}${suffix}仍有成员，请先移除成员后再删除`, { status: 409 });
     }

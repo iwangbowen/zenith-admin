@@ -30,7 +30,11 @@ export function sandboxCall<T>(path: string, body?: Record<string, unknown> | un
   // 带参二维码：返回沙箱 ticket（前端凭 url 展示，演示环境为占位地址）
   if (path === '/cgi-bin/qrcode/create') {
     const isTemp = b.action_name === 'QR_STR_SCENE';
-    return { ...ok, ticket: `sandbox-ticket-${nextId()}`, ...(isTemp ? { expire_seconds: b.expire_seconds ?? 604800 } : {}) } as T;
+    return {
+      ...ok,
+      ticket: `sandbox-ticket-${nextId()}`,
+      ...(isTemp ? { expire_seconds: b.expire_seconds ?? 604800 } : {}),
+    } as T;
   }
   // 群发：返回模拟 msg_id；状态查询恒为发送成功
   if (path === '/cgi-bin/message/mass/sendall') {
@@ -62,7 +66,11 @@ export function sandboxCall<T>(path: string, body?: Record<string, unknown> | un
     return { ...ok, template_list: [] } as T;
   }
   if (path === '/cgi-bin/template/get_industry') {
-    return { ...ok, primary_industry: { first_class: 'IT科技', second_class: '互联网|电子商务' }, secondary_industry: { first_class: 'IT科技', second_class: 'IT软件与服务' } } as T;
+    return {
+      ...ok,
+      primary_industry: { first_class: 'IT科技', second_class: '互联网|电子商务' },
+      secondary_industry: { first_class: 'IT科技', second_class: 'IT软件与服务' },
+    } as T;
   }
   // JS-SDK ticket
   if (path === '/cgi-bin/ticket/getticket') {

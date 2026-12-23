@@ -11,9 +11,8 @@ import postgres from 'postgres';
 
 const compiled = process.argv.includes('--compiled');
 const compiledHook = new URL('./compiled-workspace-hook.mjs', import.meta.url).href;
-const entry = (path) => compiled
-  ? ['--import', compiledHook, `dist/${path}.js`]
-  : ['--import', 'tsx', `src/${path}.ts`];
+const entry = (path) =>
+  compiled ? ['--import', compiledHook, `dist/${path}.js`] : ['--import', 'tsx', `src/${path}.ts`];
 const API_PORT = Number(process.env.VERIFY_API_PORT ?? 3390);
 const WORKER_PORT = Number(process.env.VERIFY_WORKER_PORT ?? 3391);
 const SECOND_WORKER_PORT = WORKER_PORT + 1;
@@ -23,15 +22,22 @@ const API = `http://127.0.0.1:${API_PORT}`;
 const WORKER = `http://127.0.0.1:${WORKER_PORT}`;
 
 const configured = new URL(process.env.DATABASE_URL ?? 'postgresql://postgres:postgres@localhost:5432/zenith_admin');
-if (!['localhost', '127.0.0.1', '[::1]'].includes(configured.hostname)) throw new Error('Split QA requires a local PostgreSQL server');
+if (!['localhost', '127.0.0.1', '[::1]'].includes(configured.hostname))
+  throw new Error('Split QA requires a local PostgreSQL server');
 const database = 'zenith_split_qa_' + Date.now();
 const endpoint = new URL(configured);
 endpoint.pathname = '/' + database;
 const scratch = await mkdtemp(join(tmpdir(), 'zenith-split-'));
 const baseEnv = {
-  ...process.env, NODE_ENV: 'development', LOG_CONSOLE_PRETTY: 'false', DATABASE_URL: endpoint.toString(),
-  REDIS_KEY_PREFIX: database + ':', LOG_DIR: join(scratch, 'logs'),
-  CMS_STATIC_ROOT: join(scratch, 'cms'), STORAGE_SHARED: 'true', STORAGE_ROOT: join(scratch, 'files'),
+  ...process.env,
+  NODE_ENV: 'development',
+  LOG_CONSOLE_PRETTY: 'false',
+  DATABASE_URL: endpoint.toString(),
+  REDIS_KEY_PREFIX: database + ':',
+  LOG_DIR: join(scratch, 'logs'),
+  CMS_STATIC_ROOT: join(scratch, 'cms'),
+  STORAGE_SHARED: 'true',
+  STORAGE_ROOT: join(scratch, 'files'),
 };
 delete baseEnv.NODE_OPTIONS;
 delete baseEnv.VSCODE_INSPECTOR_OPTIONS;
@@ -40,8 +46,17 @@ let databaseCreated = false;
 
 const children = [];
 function start(label, env) {
-  const child = spawn(process.execPath, entry('index'), { env: { ...baseEnv, ...env }, stdio: ['ignore', 'pipe', 'pipe'] });
-  const tag = (chunk) => chunk.toString().trimEnd().split('\n').map((line) => `[${label}] ${line}`).join('\n');
+  const child = spawn(process.execPath, entry('index'), {
+    env: { ...baseEnv, ...env },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  const tag = (chunk) =>
+    chunk
+      .toString()
+      .trimEnd()
+      .split('\n')
+      .map((line) => `[${label}] ${line}`)
+      .join('\n');
   child.stdout.on('data', (c) => process.stdout.write(`${tag(c)}\n`));
   child.stderr.on('data', (c) => process.stderr.write(`${tag(c)}\n`));
   children.push(child);
@@ -93,7 +108,11 @@ async function main() {
 
   const apiStarted = performance.now();
   start('api', { ZENITH_ROLES: 'api', PORT: String(API_PORT) });
-  const apiReady = await waitFor(API + '/api/health/readyz', (res, body) => res.ok && body?.data?.ready === true, 90_000);
+  const apiReady = await waitFor(
+    API + '/api/health/readyz',
+    (res, body) => res.ok && body?.data?.ready === true,
+    90_000,
+  );
   assert(JSON.stringify(apiReady.data.roles) === '["api"]', 'API-only process is ready');
   assert(apiReady.data.checks.workers === 'degraded', 'API is ready before workers exist');
   const apiReadyMs = Math.round(performance.now() - apiStarted);
@@ -105,17 +124,21 @@ async function main() {
   });
   const loginBody = await login.json();
   if (login.status !== 200 || loginBody.code !== 0) {
-    throw new Error(`登录失败（${login.status}）：${loginBody.message ?? ''}。可用 VERIFY_ADMIN_USER / VERIFY_ADMIN_PASSWORD 指定账号`);
+    throw new Error(
+      `登录失败（${login.status}）：${loginBody.message ?? ''}。可用 VERIFY_ADMIN_USER / VERIFY_ADMIN_PASSWORD 指定账号`,
+    );
   }
   const accessToken = loginBody.data?.token?.accessToken;
   if (!accessToken) throw new Error('登录响应缺少 accessToken（账号可能启用了 MFA，请换一个未启用 MFA 的管理员）');
   const headers = { authorization: `Bearer ${accessToken}`, 'content-type': 'application/json' };
   const submit = await fetch(`${API}/api/task-demo/submit`, {
-    method: 'POST', headers,
+    method: 'POST',
+    headers,
     body: JSON.stringify({ taskType: 'demo-batch', totalItems: 5, itemDelayMs: 50 }),
   });
   const submitted = await submit.json();
-  if (submit.status !== 200 || submitted.code !== 0) throw new Error(`提交演示任务失败：${submitted.message ?? submit.status}`);
+  if (submit.status !== 200 || submitted.code !== 0)
+    throw new Error(`提交演示任务失败：${submitted.message ?? submit.status}`);
   const taskId = submitted.data.id;
   console.log(`  已提交任务 #${taskId}`);
 
@@ -125,19 +148,33 @@ async function main() {
   const workersStarted = performance.now();
   start('worker-a', { ZENITH_ROLES: 'worker', WORKER_HEALTH_PORT: String(WORKER_PORT) });
   start('worker-b', { ZENITH_ROLES: 'worker', WORKER_HEALTH_PORT: String(SECOND_WORKER_PORT) });
-  const workerStartupMs = await Promise.all([WORKER, 'http://127.0.0.1:' + SECOND_WORKER_PORT].map(async (url) => {
-    const ready = await waitFor(url + '/readyz', (res, body) => res.ok && body?.data?.ready === true, 90_000);
-    assert(JSON.stringify(ready.data.roles) === '["worker"]', 'Worker-only process is ready');
-    assert((await fetch(url + '/api/auth/me')).status === 404, 'Worker exposes no business routes');
-    return Math.round(performance.now() - workersStarted);
-  }));
-  const health = await waitFor(API + '/api/health', (res, body) => res.ok && body?.data?.checks?.workers === 'ok', 30_000);
+  const workerStartupMs = await Promise.all(
+    [WORKER, 'http://127.0.0.1:' + SECOND_WORKER_PORT].map(async (url) => {
+      const ready = await waitFor(url + '/readyz', (res, body) => res.ok && body?.data?.ready === true, 90_000);
+      assert(JSON.stringify(ready.data.roles) === '["worker"]', 'Worker-only process is ready');
+      assert((await fetch(url + '/api/auth/me')).status === 404, 'Worker exposes no business routes');
+      return Math.round(performance.now() - workersStarted);
+    }),
+  );
+  const health = await waitFor(
+    API + '/api/health',
+    (res, body) => res.ok && body?.data?.checks?.workers === 'ok',
+    30_000,
+  );
   assert(health.data.checks.wsFanout === 'ok', 'API subscribed to WebSocket fan-out');
   const metrics = await (await fetch(WORKER + '/metrics')).text();
   assert(metrics.includes('process_role="worker"'), 'Worker metrics include role label');
 
-  const done = await waitFor(API + '/api/async-tasks/' + taskId, (res, body) => res.ok && ['success', 'failed', 'cancelled'].includes(body?.data?.status), 60_000, headers);
-  assert(done.data.status === 'success' && done.data.attempts === 1, 'one Worker completed the submitted task in one attempt');
+  const done = await waitFor(
+    API + '/api/async-tasks/' + taskId,
+    (res, body) => res.ok && ['success', 'failed', 'cancelled'].includes(body?.data?.status),
+    60_000,
+    headers,
+  );
+  assert(
+    done.data.status === 'success' && done.data.attempts === 1,
+    'one Worker completed the submitted task in one attempt',
+  );
   console.log(JSON.stringify({ apiReadyMs, workerStartupMs, taskId, taskStatus: done.data.status }));
 }
 

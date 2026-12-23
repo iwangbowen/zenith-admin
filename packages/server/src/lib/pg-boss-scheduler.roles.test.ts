@@ -8,40 +8,104 @@ type Scheduler = typeof import('./pg-boss-scheduler');
 
 const fake = vi.hoisted(() => {
   const calls: Record<string, unknown[][]> = {};
-  const record = (name: string) => (...args: unknown[]) => { (calls[name] ??= []).push(args); };
+  const record =
+    (name: string) =>
+    (...args: unknown[]) => {
+      (calls[name] ??= []).push(args);
+    };
   const ctorOptions: Array<Record<string, unknown>> = [];
   /** 额外的队列（用例按需塞入下线节点的节点队列） */
   const extraQueues: Array<Record<string, unknown>> = [];
   const schedules: Array<Record<string, unknown>> = [];
   let businessQueuesEmpty = false;
   class PgBoss {
-    constructor(options: Record<string, unknown>) { ctorOptions.push(options); }
+    constructor(options: Record<string, unknown>) {
+      ctorOptions.push(options);
+    }
     on = record('on');
-    start = async () => { record('start')(); };
-    stop = async (...args: unknown[]) => { record('stop')(...args); };
+    start = async () => {
+      record('start')();
+    };
+    stop = async (...args: unknown[]) => {
+      record('stop')(...args);
+    };
     schemaVersion = async () => 27;
     detectSchemaDrift = async () => ({
-      ok: true, missingTables: [], missing: [], invalid: [], mismatched: [],
-      missingFunctions: [], mismatchedFunctions: [], columnDrift: [], constraintDrift: [], enumDrift: false,
+      ok: true,
+      missingTables: [],
+      missing: [],
+      invalid: [],
+      mismatched: [],
+      missingFunctions: [],
+      mismatchedFunctions: [],
+      columnDrift: [],
+      constraintDrift: [],
+      enumDrift: false,
     });
     getQueue = async () => null;
-    getQueues = async () => businessQueuesEmpty ? [] : [
-      { name: 'async-tasks', queuedCount: 12, deferredCount: 4, readyCount: 8, activeCount: 3, failedCount: 1, totalCount: 40 },
-      { name: 'cron-jobs', policy: 'stately', queuedCount: 0, deferredCount: 0, readyCount: 0, activeCount: 1, failedCount: 0, totalCount: 5 },
-      { name: '__pgboss__send-it', queuedCount: 9, deferredCount: 0, readyCount: 9, activeCount: 0, failedCount: 0, totalCount: 9 },
-      ...extraQueues,
-    ];
-    createQueue = async (...args: unknown[]) => { record('createQueue')(...args); };
-    updateQueue = async (...args: unknown[]) => { record('updateQueue')(...args); };
-    work = async (...args: unknown[]) => { record('work')(...args); return `worker-${(calls.work ?? []).length}`; };
-    offWork = async (...args: unknown[]) => { record('offWork')(...args); };
-    schedule = async (...args: unknown[]) => { record('schedule')(...args); };
-    unschedule = async (...args: unknown[]) => { record('unschedule')(...args); };
+    getQueues = async () =>
+      businessQueuesEmpty
+        ? []
+        : [
+            {
+              name: 'async-tasks',
+              queuedCount: 12,
+              deferredCount: 4,
+              readyCount: 8,
+              activeCount: 3,
+              failedCount: 1,
+              totalCount: 40,
+            },
+            {
+              name: 'cron-jobs',
+              policy: 'stately',
+              queuedCount: 0,
+              deferredCount: 0,
+              readyCount: 0,
+              activeCount: 1,
+              failedCount: 0,
+              totalCount: 5,
+            },
+            {
+              name: '__pgboss__send-it',
+              queuedCount: 9,
+              deferredCount: 0,
+              readyCount: 9,
+              activeCount: 0,
+              failedCount: 0,
+              totalCount: 9,
+            },
+            ...extraQueues,
+          ];
+    createQueue = async (...args: unknown[]) => {
+      record('createQueue')(...args);
+    };
+    updateQueue = async (...args: unknown[]) => {
+      record('updateQueue')(...args);
+    };
+    work = async (...args: unknown[]) => {
+      record('work')(...args);
+      return `worker-${(calls.work ?? []).length}`;
+    };
+    offWork = async (...args: unknown[]) => {
+      record('offWork')(...args);
+    };
+    schedule = async (...args: unknown[]) => {
+      record('schedule')(...args);
+    };
+    unschedule = async (...args: unknown[]) => {
+      record('unschedule')(...args);
+    };
     getSchedules = async () => schedules;
-    deleteQueue = async (...args: unknown[]) => { record('deleteQueue')(...args); };
+    deleteQueue = async (...args: unknown[]) => {
+      record('deleteQueue')(...args);
+    };
     findJobs = async () => [];
     cancel = async () => undefined;
-    send = async (...args: unknown[]) => { record('send')(...args); return 'job-1'; };
+    send = async (...args: unknown[]) => {
+      record('send')(...args);
+      return 'job-1';
+    };
     sendAfter = async () => 'job-2';
     deleteJob = async () => undefined;
     notifyWorker = record('notifyWorker');
@@ -49,14 +113,22 @@ const fake = vi.hoisted(() => {
     isMaintaining = () => false;
     getBamStatus = async () => [];
   }
-  const reset = () => { for (const key of Object.keys(calls)) delete calls[key]; ctorOptions.length = 0; extraQueues.length = 0; schedules.length = 0; businessQueuesEmpty = false; };
+  const reset = () => {
+    for (const key of Object.keys(calls)) delete calls[key];
+    ctorOptions.length = 0;
+    extraQueues.length = 0;
+    schedules.length = 0;
+    businessQueuesEmpty = false;
+  };
   return {
     PgBoss,
     calls,
     ctorOptions,
     extraQueues,
     schedules,
-    set businessQueuesEmpty(value: boolean) { businessQueuesEmpty = value; },
+    set businessQueuesEmpty(value: boolean) {
+      businessQueuesEmpty = value;
+    },
     reset,
   };
 });
@@ -68,13 +140,14 @@ vi.mock('./db-backup', () => ({ createPgDumpBackup: vi.fn(), createDrizzleExport
 vi.mock('../services/messaging/notification-outbox.service', () => ({ notify: vi.fn() }));
 // 任意链式查询都能走通的 db 替身：insert 链解析为一行 { id: 1 }（returning），其余解析为空结果
 vi.mock('../db', () => {
-  const chain = (root: string): unknown => new Proxy(() => chain(root), {
-    get(_t, prop) {
-      if (prop === 'then') return (resolve: (v: unknown[]) => void) => resolve(root === 'insert' ? [{ id: 1 }] : []);
-      return () => chain(root);
-    },
-    apply: () => chain(root),
-  });
+  const chain = (root: string): unknown =>
+    new Proxy(() => chain(root), {
+      get(_t, prop) {
+        if (prop === 'then') return (resolve: (v: unknown[]) => void) => resolve(root === 'insert' ? [{ id: 1 }] : []);
+        return () => chain(root);
+      },
+      apply: () => chain(root),
+    });
   const db = new Proxy({}, { get: (_t, prop: string) => () => chain(prop) });
   return { db };
 });
@@ -95,7 +168,13 @@ async function loadScheduler(roles: 'api' | 'worker' | 'all'): Promise<Scheduler
   vi.doMock('../config', () => ({
     config: {
       ...baseConfig,
-      roles: { api, worker, explicit: true, list: [...(api ? ['api'] : []), ...(worker ? ['worker'] : [])], label: roles },
+      roles: {
+        api,
+        worker,
+        explicit: true,
+        list: [...(api ? ['api'] : []), ...(worker ? ['worker'] : [])],
+        label: roles,
+      },
     },
   }));
   const mod = await import('./pg-boss-scheduler');
@@ -105,8 +184,19 @@ async function loadScheduler(roles: 'api' | 'worker' | 'all'): Promise<Scheduler
 
 async function declareAll(s: Scheduler): Promise<void> {
   await s.connectScheduler();
-  await s.registerSystemQueueWorker({ name: 'demo-queue', title: '演示队列', module: '测试', handler: async () => undefined });
-  s.registerSystemRecurringJob({ name: 'demo-recurring', title: '演示周期任务', module: '测试', cronExpression: '*/5 * * * *', run: async () => 'ok' });
+  await s.registerSystemQueueWorker({
+    name: 'demo-queue',
+    title: '演示队列',
+    module: '测试',
+    handler: async () => undefined,
+  });
+  s.registerSystemRecurringJob({
+    name: 'demo-recurring',
+    title: '演示周期任务',
+    module: '测试',
+    cronExpression: '*/5 * * * *',
+    run: async () => 'ok',
+  });
   fake.extraQueues.push({ name: s.SYSTEM_RECURRING_QUEUE, policy: 'stately' }, { name: 'demo-queue' });
   await s.prepareSchedulerCatalog();
   await s.bindSchedulerWorkers();
@@ -116,17 +206,29 @@ afterEach(() => vi.doUnmock('../config'));
 
 // Compile the full shared/schema module graph as suite setup. Each case still
 // reloads state and keeps the normal 15-second execution deadline.
-beforeAll(async () => { await loadScheduler('api'); }, 120_000);
+beforeAll(async () => {
+  await loadScheduler('api');
+}, 120_000);
 
 describe('api 角色（只发不执行）', () => {
   it('provisions schema, queues and schedule defaults without binding any workers', async () => {
     const s = await loadScheduler('api');
     await s.connectScheduler(true);
     s.registerSystemQueueWorker({ name: 'demo-queue', title: '队列', module: '测试', handler: async () => undefined });
-    s.registerSystemRecurringJob({ name: 'schedule-diff', title: '计划', module: '测试', cronExpression: '*/5 * * * *', run: async () => 'ok' });
+    s.registerSystemRecurringJob({
+      name: 'schedule-diff',
+      title: '计划',
+      module: '测试',
+      cronExpression: '*/5 * * * *',
+      run: async () => 'ok',
+    });
     await s.provisionSchedulerCatalog();
     expect(fake.ctorOptions[0]).toMatchObject({ migrate: true, supervise: false, schedule: false });
-    expect(fake.calls.createQueue.map(([name]) => name)).toEqual([s.CRON_JOBS_QUEUE, s.SYSTEM_RECURRING_QUEUE, 'demo-queue']);
+    expect(fake.calls.createQueue.map(([name]) => name)).toEqual([
+      s.CRON_JOBS_QUEUE,
+      s.SYSTEM_RECURRING_QUEUE,
+      'demo-queue',
+    ]);
     expect(fake.calls.schedule).toHaveLength(1);
     expect(fake.calls.work).toBeUndefined();
   });
@@ -154,7 +256,12 @@ describe('api 角色（只发不执行）', () => {
   it('fails readiness when a declared queue is missing after migration', async () => {
     const s = await loadScheduler('api');
     await s.connectScheduler();
-    s.registerSystemQueueWorker({ name: 'missing-queue', title: '队列', module: '测试', handler: async () => undefined });
+    s.registerSystemQueueWorker({
+      name: 'missing-queue',
+      title: '队列',
+      module: '测试',
+      handler: async () => undefined,
+    });
     await expect(s.prepareSchedulerCatalog()).rejects.toThrow('missing-queue');
     expect(fake.calls.createQueue).toBeUndefined();
     expect(fake.calls.work).toBeUndefined();
@@ -172,7 +279,14 @@ describe('api 角色（只发不执行）', () => {
     await s.connectScheduler();
     fake.extraQueues.push({ name: s.SYSTEM_RECURRING_QUEUE, policy: 'stately' });
     // runSystemRecurringJobNow 需要 allowManualRun 与策略；这里只验证 send 路径不抛
-    await s.registerSystemRecurringJob({ name: 'manual-job', title: '手动', module: '测试', cronExpression: '0 0 * * *', allowManualRun: true, run: async () => 'ok' });
+    await s.registerSystemRecurringJob({
+      name: 'manual-job',
+      title: '手动',
+      module: '测试',
+      cronExpression: '0 0 * * *',
+      allowManualRun: true,
+      run: async () => 'ok',
+    });
     await s.prepareSchedulerCatalog();
     await s.runSystemRecurringJobNow('manual-job', null);
     expect(fake.calls.notifyWorker).toBeUndefined();
@@ -182,7 +296,13 @@ describe('api 角色（只发不执行）', () => {
   it('forceLocal 的系统队列在 api 角色也会激活本地 worker（节点亲和队列的唯一例外）', async () => {
     const s = await loadScheduler('api');
     await s.connectScheduler();
-    await s.registerSystemQueueWorker({ name: 'local-only', title: '本地', module: '测试', forceLocal: true, handler: async () => undefined });
+    await s.registerSystemQueueWorker({
+      name: 'local-only',
+      title: '本地',
+      module: '测试',
+      forceLocal: true,
+      handler: async () => undefined,
+    });
     fake.extraQueues.push({ name: s.SYSTEM_RECURRING_QUEUE, policy: 'stately' }, { name: 'local-only' });
     expect(fake.calls.work).toBeUndefined();
     await s.prepareSchedulerCatalog();
@@ -248,7 +368,10 @@ describe('队列积压读数', () => {
     await expect(s.getQueueDepths()).rejects.toThrow('scheduler_not_initialized');
     await expect(s.getQueueBacklog()).resolves.toBeNull();
     await expect(s.getQueueDepthSnapshot()).resolves.toMatchObject({
-      status: 'unavailable', queues: null, error: 'scheduler_not_initialized', generatedAt: null,
+      status: 'unavailable',
+      queues: null,
+      error: 'scheduler_not_initialized',
+      generatedAt: null,
     });
   });
 
@@ -280,7 +403,10 @@ describe('gcDeadNodeQueues', () => {
     );
     fake.calls.deleteQueue = [];
     await expect(s.gcDeadNodeQueues()).resolves.toBe(2);
-    expect(fake.calls.deleteQueue.map(([name]) => name).sort()).toEqual(['async-tasks/node/dead-host_1', 'async-tasks/node/dead-host_2']);
+    expect(fake.calls.deleteQueue.map(([name]) => name).sort()).toEqual([
+      'async-tasks/node/dead-host_1',
+      'async-tasks/node/dead-host_2',
+    ]);
   });
 });
 
@@ -338,7 +464,13 @@ describe('ensureLocalNodeQueue（节点队列被误删后的自愈）', () => {
     // timekeeper.schedule 的外键改写
     expect(s.isQueueNotFoundError(new Error('Queue async-tasks/node/x not found'))).toBe(true);
     // 队列缓存仍命中、INSERT 撞外键（postgres 错误带 code）
-    expect(s.isQueueNotFoundError(Object.assign(new Error('insert or update on table "job" violates foreign key constraint "q_fkey"'), { code: '23503' }))).toBe(true);
+    expect(
+      s.isQueueNotFoundError(
+        Object.assign(new Error('insert or update on table "job" violates foreign key constraint "q_fkey"'), {
+          code: '23503',
+        }),
+      ),
+    ).toBe(true);
     expect(s.isQueueNotFoundError(new Error('connection refused'))).toBe(false);
     expect(s.isQueueNotFoundError('not an error')).toBe(false);
   });

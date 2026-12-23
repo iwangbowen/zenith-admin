@@ -30,7 +30,13 @@ const defaultMediaSearch: MediaSearchParams = { keyword: '' };
  * 媒体库选择器：从文件中心（managed_files）挑选已有文件，支持关键词搜索与就地上传。
  * 用于 CMS 封面图、模型 image/file 字段、广告图等需要复用媒资的场景。
  */
-export function MediaPickerModal({ visible, onCancel, onSelect, imageOnly = true, title = '媒体库' }: Readonly<MediaPickerModalProps>) {
+export function MediaPickerModal({
+  visible,
+  onCancel,
+  onSelect,
+  imageOnly = true,
+  title = '媒体库',
+}: Readonly<MediaPickerModalProps>) {
   // 选择器固定 12 条 / 页；关键字经「查询」/ 回车提交并回源
   const { page, setPage, bindKeyword, submittedParams, handleSearch } = useListSearch<MediaSearchParams>({
     defaults: defaultMediaSearch,
@@ -39,7 +45,7 @@ export function MediaPickerModal({ visible, onCancel, onSelect, imageOnly = true
   });
   const filterQuery = useFilterQuery({
     keyword: submittedParams.keyword.trim(),
-    fileType: imageOnly ? 'image' as const : undefined,
+    fileType: imageOnly ? ('image' as const) : undefined,
   });
 
   const listQuery = useFileList({ page, pageSize: PAGE_SIZE, ...filterQuery });
@@ -49,14 +55,7 @@ export function MediaPickerModal({ visible, onCancel, onSelect, imageOnly = true
   const total = listQuery.data?.total ?? 0;
 
   return (
-    <AppModal
-      title={title}
-      visible={visible}
-      onCancel={onCancel}
-      footer={null}
-      width={720}
-      closeOnEsc
-    >
+    <AppModal title={title} visible={visible} onCancel={onCancel} footer={null} width={720} closeOnEsc>
       <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
         {/* 弹窗内的搜索框跟随剩余宽度自适应 */}
         <KeywordInput placeholder="搜索文件名" {...bindKeyword('keyword')} width="auto" style={{ flex: 1 }} />
@@ -80,7 +79,9 @@ export function MediaPickerModal({ visible, onCancel, onSelect, imageOnly = true
             }
           }}
         >
-          <Button icon={<UploadCloud size={14} />} loading={uploadMutation.isPending}>上传新文件</Button>
+          <Button icon={<UploadCloud size={14} />} loading={uploadMutation.isPending}>
+            上传新文件
+          </Button>
         </Upload>
       </div>
 
@@ -114,14 +115,35 @@ export function MediaPickerModal({ visible, onCancel, onSelect, imageOnly = true
                     textAlign: 'center',
                   }}
                 >
-                  <div style={{ height: 100, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--semi-color-fill-0)' }}>
+                  <div
+                    style={{
+                      height: 100,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      background: 'var(--semi-color-fill-0)',
+                    }}
+                  >
                     {isImage ? (
-                      <img src={file.url} alt={file.originalName} loading="lazy" style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }} />
+                      <img
+                        src={file.url}
+                        alt={file.originalName}
+                        loading="lazy"
+                        style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }}
+                      />
                     ) : (
                       <FileText size={32} color="var(--semi-color-text-2)" />
                     )}
                   </div>
-                  <div style={{ padding: '6px 8px', fontSize: 12, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  <div
+                    style={{
+                      padding: '6px 8px',
+                      fontSize: 12,
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
                     {file.originalName}
                   </div>
                 </button>
@@ -132,7 +154,14 @@ export function MediaPickerModal({ visible, onCancel, onSelect, imageOnly = true
       </Spin>
 
       <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 12 }}>
-        <Pagination total={total} pageSize={PAGE_SIZE} currentPage={page} onPageChange={setPage} size="small" hoverShowPageSelect />
+        <Pagination
+          total={total}
+          pageSize={PAGE_SIZE}
+          currentPage={page}
+          onPageChange={setPage}
+          size="small"
+          hoverShowPageSelect
+        />
       </div>
     </AppModal>
   );

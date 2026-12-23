@@ -2,10 +2,19 @@ import { createRequire } from 'node:module';
 import { Readable } from 'node:stream';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FileStorageConfigRow } from '../db/schema';
-import { createDirectPartTarget, getBucketAccessInfo, getDirectMultipartDriver, setBucketAccessInfo, uploadObjectByConfig } from './file-storage';
+import {
+  createDirectPartTarget,
+  getBucketAccessInfo,
+  getDirectMultipartDriver,
+  setBucketAccessInfo,
+  uploadObjectByConfig,
+} from './file-storage';
 import { httpPost } from './http-client';
 
-vi.mock('./http-client', async (importOriginal) => ({ ...await importOriginal<typeof import('./http-client')>(), httpPost: vi.fn() }));
+vi.mock('./http-client', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./http-client')>()),
+  httpPost: vi.fn(),
+}));
 
 const accountKey = Buffer.alloc(32, 7).toString('base64');
 const require = createRequire(import.meta.url);
@@ -20,14 +29,34 @@ const ObsConstructor = require('esdk-obs-nodejs') as new (...args: unknown[]) =>
 function config(provider: string, values: Record<string, unknown>): FileStorageConfigRow {
   return {
     provider,
-    ossRegion: 'oss-cn-hangzhou', ossEndpoint: 'https://oss-cn-hangzhou.aliyuncs.com', ossBucket: 'test-bucket',
-    ossAccessKeyId: 'test-ak', ossAccessKeySecret: 'test-secret',
-    s3Region: 'us-east-1', s3Bucket: 'test-bucket', s3AccessKeyId: 'test-ak', s3SecretAccessKey: 'test-secret',
-    cosRegion: 'ap-shanghai', cosBucket: 'test-1250000000', cosSecretId: 'test-ak', cosSecretKey: 'test-secret',
-    obsEndpoint: 'https://obs.cn-east-3.myhuaweicloud.com', obsBucket: 'test-bucket', obsAccessKeyId: 'test-ak', obsSecretAccessKey: 'test-secret',
-    kodoAccessKey: 'test-ak', kodoSecretKey: 'test-secret', kodoBucket: 'test-bucket', kodoRegion: 'Zone_z0',
-    bosEndpoint: 'https://bj.bcebos.com', bosBucket: 'test-bucket', bosAccessKeyId: 'test-ak', bosSecretAccessKey: 'test-secret',
-    azureAccountName: 'testaccount', azureAccountKey: accountKey, azureContainerName: 'test-container',
+    ossRegion: 'oss-cn-hangzhou',
+    ossEndpoint: 'https://oss-cn-hangzhou.aliyuncs.com',
+    ossBucket: 'test-bucket',
+    ossAccessKeyId: 'test-ak',
+    ossAccessKeySecret: 'test-secret',
+    s3Region: 'us-east-1',
+    s3Bucket: 'test-bucket',
+    s3AccessKeyId: 'test-ak',
+    s3SecretAccessKey: 'test-secret',
+    cosRegion: 'ap-shanghai',
+    cosBucket: 'test-1250000000',
+    cosSecretId: 'test-ak',
+    cosSecretKey: 'test-secret',
+    obsEndpoint: 'https://obs.cn-east-3.myhuaweicloud.com',
+    obsBucket: 'test-bucket',
+    obsAccessKeyId: 'test-ak',
+    obsSecretAccessKey: 'test-secret',
+    kodoAccessKey: 'test-ak',
+    kodoSecretKey: 'test-secret',
+    kodoBucket: 'test-bucket',
+    kodoRegion: 'Zone_z0',
+    bosEndpoint: 'https://bj.bcebos.com',
+    bosBucket: 'test-bucket',
+    bosAccessKeyId: 'test-ak',
+    bosSecretAccessKey: 'test-secret',
+    azureAccountName: 'testaccount',
+    azureAccountKey: accountKey,
+    azureContainerName: 'test-container',
     ...values,
   } as unknown as FileStorageConfigRow;
 }
@@ -74,10 +103,17 @@ describe('original filename metadata', () => {
   const disposition = 'inline; filename="__.pdf"; filename*=UTF-8\'\'%E6%8A%A5%E5%91%8A.pdf';
 
   it('writes the Qiniu metadata using the management API after a regular upload', async () => {
-    const upload = vi.spyOn(QiniuSdk.form_up.FormUploader.prototype, 'putStream').mockResolvedValue({ ok: () => true } as never);
+    const upload = vi
+      .spyOn(QiniuSdk.form_up.FormUploader.prototype, 'putStream')
+      .mockResolvedValue({ ok: () => true } as never);
     const result = new Response(null, { status: 200 });
     vi.mocked(httpPost).mockResolvedValue({ ok: true, raw: result } as never);
-    await uploadObjectByConfig(config('kodo', {}), { ...metadata, objectKey: key, stream: Readable.from('pdf'), size: 3 });
+    await uploadObjectByConfig(config('kodo', {}), {
+      ...metadata,
+      objectKey: key,
+      stream: Readable.from('pdf'),
+      size: 3,
+    });
     expect(upload.mock.calls[0][3]).toMatchObject({ fname: metadata.originalName, mimeType: metadata.mimeType });
     const [url, , options] = vi.mocked(httpPost).mock.lastCall!;
     const endpoint = new URL(url);
@@ -92,20 +128,33 @@ describe('original filename metadata', () => {
     vi.mocked(httpPost).mockResolvedValue({ ok: true, status: 200, json: async () => ({}) } as never);
     const parts = [{ partNumber: 1, etag: 'part-1' }];
     await getDirectMultipartDriver('kodo')!.complete(config('kodo', {}), key, 'id', parts, metadata);
-    expect(vi.mocked(httpPost).mock.lastCall?.[1]).toMatchObject({ contentDisposition: disposition, mimeType: metadata.mimeType });
+    expect(vi.mocked(httpPost).mock.lastCall?.[1]).toMatchObject({
+      contentDisposition: disposition,
+      mimeType: metadata.mimeType,
+    });
     const commit = vi.spyOn(AzureSdk.BlockBlobClient.prototype, 'commitBlockList').mockResolvedValue({} as never);
     await getDirectMultipartDriver('azure')!.complete(config('azure', {}), key, 'id', parts, metadata);
-    expect(commit).toHaveBeenCalledWith(['part-1'], { blobHTTPHeaders: { blobContentType: metadata.mimeType, blobContentDisposition: disposition } });
+    expect(commit).toHaveBeenCalledWith(['part-1'], {
+      blobHTTPHeaders: { blobContentType: metadata.mimeType, blobContentDisposition: disposition },
+    });
     commit.mockRestore();
   });
 
   it('passes BOS disposition to the SDK as an actual multipart request header', async () => {
-    const sdk = BosSdk.BosClient.prototype as unknown as { sendRequest(method: string, data: unknown): Promise<unknown> };
+    const sdk = BosSdk.BosClient.prototype as unknown as {
+      sendRequest(method: string, data: unknown): Promise<unknown>;
+    };
     const send = vi.spyOn(sdk, 'sendRequest').mockResolvedValue({ body: { uploadId: 'id' } });
     await getDirectMultipartDriver('bos')!.init(config('bos', {}), key, metadata);
-    expect(send).toHaveBeenCalledWith('POST', expect.objectContaining({ headers: expect.objectContaining({
-      'Content-Type': metadata.mimeType, 'Content-Disposition': disposition,
-    }) }));
+    expect(send).toHaveBeenCalledWith(
+      'POST',
+      expect.objectContaining({
+        headers: expect.objectContaining({
+          'Content-Type': metadata.mimeType,
+          'Content-Disposition': disposition,
+        }),
+      }),
+    );
     send.mockRestore();
   });
 });
@@ -125,16 +174,24 @@ describe('OSS bucket public access probing', () => {
       }
       expect(params.subres).toBe('publicAccessBlock');
       if (!params.bucket) {
-        return { data: Buffer.from('<PublicAccessBlockConfiguration><BlockPublicAccess>false</BlockPublicAccess></PublicAccessBlockConfiguration>') };
+        return {
+          data: Buffer.from(
+            '<PublicAccessBlockConfiguration><BlockPublicAccess>false</BlockPublicAccess></PublicAccessBlockConfiguration>',
+          ),
+        };
       }
       return {
-        data: Buffer.from('<PublicAccessBlockConfiguration><BlockPublicAccess>true</BlockPublicAccess></PublicAccessBlockConfiguration>'),
+        data: Buffer.from(
+          '<PublicAccessBlockConfiguration><BlockPublicAccess>true</BlockPublicAccess></PublicAccessBlockConfiguration>',
+        ),
       };
     });
 
-    const result = await getBucketAccessInfo(config('oss', {
-      ossBucket: 'demo-bucket',
-    }));
+    const result = await getBucketAccessInfo(
+      config('oss', {
+        ossBucket: 'demo-bucket',
+      }),
+    );
 
     expect(getBucketInfo).toHaveBeenCalledOnce();
     expect(request).toHaveBeenCalledTimes(3);
@@ -163,13 +220,21 @@ describe('OSS public Bucket ACL guard', () => {
     };
     return vi.spyOn(requestPrototype, 'request').mockImplementation(async (params) => {
       if (!params.bucket) {
-        return { data: Buffer.from(`<PublicAccessBlockConfiguration><BlockPublicAccess>${accountBlockPublicAccess}</BlockPublicAccess></PublicAccessBlockConfiguration>`) };
+        return {
+          data: Buffer.from(
+            `<PublicAccessBlockConfiguration><BlockPublicAccess>${accountBlockPublicAccess}</BlockPublicAccess></PublicAccessBlockConfiguration>`,
+          ),
+        };
       }
       if (params.subres === 'policyStatus') {
         return { data: Buffer.from('<PolicyStatus><IsPublic>false</IsPublic></PolicyStatus>') };
       }
       expect(params.subres).toBe('publicAccessBlock');
-      return { data: Buffer.from(`<PublicAccessBlockConfiguration><BlockPublicAccess>${bucketBlockPublicAccess}</BlockPublicAccess></PublicAccessBlockConfiguration>`) };
+      return {
+        data: Buffer.from(
+          `<PublicAccessBlockConfiguration><BlockPublicAccess>${bucketBlockPublicAccess}</BlockPublicAccess></PublicAccessBlockConfiguration>`,
+        ),
+      };
     });
   }
 
@@ -177,8 +242,9 @@ describe('OSS public Bucket ACL guard', () => {
     const request = mockOssAccess(false, true);
     const putBucketACL = vi.spyOn(OssConstructor.prototype, 'putBucketACL').mockResolvedValue(undefined as never);
 
-    await expect(setBucketAccessInfo(config('oss', {}), { acl: 'public-read' }))
-      .rejects.toThrow('请先关闭阿里云 OSS Bucket 的阻止公共访问，再设置公共 ACL');
+    await expect(setBucketAccessInfo(config('oss', {}), { acl: 'public-read' })).rejects.toThrow(
+      '请先关闭阿里云 OSS Bucket 的阻止公共访问，再设置公共 ACL',
+    );
     expect(request).toHaveBeenCalled();
     expect(putBucketACL).not.toHaveBeenCalled();
   });
@@ -187,8 +253,9 @@ describe('OSS public Bucket ACL guard', () => {
     mockOssAccess(true, false);
     const putBucketACL = vi.spyOn(OssConstructor.prototype, 'putBucketACL').mockResolvedValue(undefined as never);
 
-    await expect(setBucketAccessInfo(config('oss', {}), { acl: 'public-read' }))
-      .rejects.toThrow('账号级阻止公共访问已开启，无法设置公共 ACL');
+    await expect(setBucketAccessInfo(config('oss', {}), { acl: 'public-read' })).rejects.toThrow(
+      '账号级阻止公共访问已开启，无法设置公共 ACL',
+    );
     expect(putBucketACL).not.toHaveBeenCalled();
   });
 });
@@ -196,7 +263,10 @@ describe('OSS public Bucket ACL guard', () => {
 describe('OBS bucket public access probing', () => {
   it('reads BPA and the provider public status instead of treating ACL as the whole truth', async () => {
     type ObsCallback = (err: unknown, data?: { InterfaceResult?: Record<string, unknown> }) => void;
-    const prototype = ObsConstructor.prototype as unknown as Record<string, (params: Record<string, unknown>, cb: ObsCallback) => void>;
+    const prototype = ObsConstructor.prototype as unknown as Record<
+      string,
+      (params: Record<string, unknown>, cb: ObsCallback) => void
+    >;
     vi.spyOn(prototype, 'getBucketAcl').mockImplementation((_params, cb) => {
       cb(null, { InterfaceResult: { AccessControlList: { Grants: [] } } });
     });
@@ -225,14 +295,15 @@ describe('OBS bucket public access probing', () => {
 describe('COS multipart authorization', () => {
   it('signs multipart uploadId and partNumber as query parameters', async () => {
     const getObjectUrl = vi.spyOn(CosConstructor.prototype, 'getObjectUrl').mockImplementation((params, callback) => {
-      const url = 'https://test-1250000000.cos.ap-shanghai.myqcloud.com/uploads/file.bin?' +
+      const url =
+        'https://test-1250000000.cos.ap-shanghai.myqcloud.com/uploads/file.bin?' +
         new URLSearchParams(params.Query as Record<string, string>).toString();
       callback?.(null as never, { Url: url } as never);
       return url as never;
     });
-    const getAuth = vi.spyOn(CosConstructor.prototype, 'getAuth').mockReturnValue(
-      'q-sign-algorithm=sha1&q-url-param-list=partnumber%3Buploadid&q-signature=signature',
-    );
+    const getAuth = vi
+      .spyOn(CosConstructor.prototype, 'getAuth')
+      .mockReturnValue('q-sign-algorithm=sha1&q-url-param-list=partnumber%3Buploadid&q-signature=signature');
 
     const target = await createDirectPartTarget(config('cos', {}), 'uploads/file.bin', 'cos-upload', 3, 600);
     const url = new URL(target.url);
@@ -240,8 +311,13 @@ describe('COS multipart authorization', () => {
     expect(url.searchParams.get('uploadId')).toBe('cos-upload');
     expect(url.searchParams.get('partNumber')).toBe('3');
     expect(url.searchParams.get('q-signature')).toBe('signature');
-    expect(getObjectUrl).toHaveBeenCalledWith(expect.objectContaining({ Sign: false, Query: { uploadId: 'cos-upload', partNumber: '3' } }), expect.any(Function));
-    expect(getAuth).toHaveBeenCalledWith(expect.objectContaining({ Method: 'PUT', Query: { uploadId: 'cos-upload', partNumber: '3' } }));
+    expect(getObjectUrl).toHaveBeenCalledWith(
+      expect.objectContaining({ Sign: false, Query: { uploadId: 'cos-upload', partNumber: '3' } }),
+      expect.any(Function),
+    );
+    expect(getAuth).toHaveBeenCalledWith(
+      expect.objectContaining({ Method: 'PUT', Query: { uploadId: 'cos-upload', partNumber: '3' } }),
+    );
   });
 });
 
@@ -253,23 +329,32 @@ describe('S3 public bucket ACL detection', () => {
       }
       return {} as never;
     });
-    await expect(setBucketAccessInfo(config('s3', {}), { acl: 'public-read-write' })).rejects.toThrow('Bucket owner enforced');
+    await expect(setBucketAccessInfo(config('s3', {}), { acl: 'public-read-write' })).rejects.toThrow(
+      'Bucket owner enforced',
+    );
     expect(send.mock.calls.some(([command]) => command instanceof S3Sdk.PutBucketAclCommand)).toBe(false);
   });
 
   it('reports an S3-compatible endpoint without bucket ACL operations', async () => {
-    vi.spyOn(S3Sdk.S3Client.prototype, 'send').mockRejectedValue(Object.assign(new Error(), { name: 'NotImplemented' }));
-    await expect(getBucketAccessInfo(config('s3', {}))).resolves.toMatchObject({ bucketAcl: null, aclUnavailableReason: '当前 S3 端点不支持 Bucket ACL。' });
+    vi.spyOn(S3Sdk.S3Client.prototype, 'send').mockRejectedValue(
+      Object.assign(new Error(), { name: 'NotImplemented' }),
+    );
+    await expect(getBucketAccessInfo(config('s3', {}))).resolves.toMatchObject({
+      bucketAcl: null,
+      aclUnavailableReason: '当前 S3 端点不支持 Bucket ACL。',
+    });
   });
 
   it('treats FULL_CONTROL as both public read and public write', async () => {
     vi.spyOn(S3Sdk.S3Client.prototype, 'send').mockImplementation(async (command: unknown) => {
       if ((command as { constructor: { name: string } }).constructor.name === 'GetBucketAclCommand') {
         return {
-          Grants: [{
-            Permission: 'FULL_CONTROL',
-            Grantee: { URI: 'http://acs.amazonaws.com/groups/global/AllUsers' },
-          }],
+          Grants: [
+            {
+              Permission: 'FULL_CONTROL',
+              Grantee: { URI: 'http://acs.amazonaws.com/groups/global/AllUsers' },
+            },
+          ],
         } as never;
       }
       return {
@@ -291,10 +376,12 @@ describe('S3 public bucket ACL detection', () => {
     vi.spyOn(S3Sdk.S3Client.prototype, 'send').mockImplementation(async (command: unknown) => {
       if ((command as { constructor: { name: string } }).constructor.name === 'GetBucketAclCommand') {
         return {
-          Grants: [{
-            Permission: 'WRITE',
-            Grantee: { URI: 'http://acs.amazonaws.com/groups/global/AllUsers' },
-          }],
+          Grants: [
+            {
+              Permission: 'WRITE',
+              Grantee: { URI: 'http://acs.amazonaws.com/groups/global/AllUsers' },
+            },
+          ],
         } as never;
       }
       return {
@@ -317,7 +404,9 @@ describe('Azure container access levels', () => {
   it('sets container read access and retains stored access policies', async () => {
     const signedIdentifiers = [{ id: 'existing-policy', accessPolicy: { permissions: 'r' } }];
     vi.spyOn(AzureSdk.ContainerClient.prototype, 'getAccessPolicy').mockResolvedValue({ signedIdentifiers } as never);
-    vi.spyOn(AzureSdk.ContainerClient.prototype, 'getProperties').mockResolvedValue({ blobPublicAccess: 'container' } as never);
+    vi.spyOn(AzureSdk.ContainerClient.prototype, 'getProperties').mockResolvedValue({
+      blobPublicAccess: 'container',
+    } as never);
     const update = vi.spyOn(AzureSdk.ContainerClient.prototype, 'setAccessPolicy').mockResolvedValue({} as never);
 
     const result = await setBucketAccessInfo(config('azure', {}), { azurePublicAccess: 'container' });

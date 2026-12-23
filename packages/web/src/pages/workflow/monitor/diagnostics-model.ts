@@ -1,8 +1,32 @@
-import type { WorkflowAssigneeType, WorkflowFlowData, WorkflowNodeConfig, WorkflowRuntimeDiagnostics, WorkflowRuntimeIssue, WorkflowTask } from '@zenith/shared/workflow';
+import type {
+  WorkflowAssigneeType,
+  WorkflowFlowData,
+  WorkflowNodeConfig,
+  WorkflowRuntimeDiagnostics,
+  WorkflowRuntimeIssue,
+  WorkflowTask,
+} from '@zenith/shared/workflow';
 import { WORKFLOW_APPROVE_METHOD_LABELS } from '@zenith/shared/workflow';
 import dayjs from 'dayjs';
 import { formatSecondsBetween } from '@/utils/format';
-export type TagColor = 'amber' | 'blue' | 'cyan' | 'green' | 'grey' | 'indigo' | 'light-blue' | 'light-green' | 'lime' | 'orange' | 'pink' | 'purple' | 'red' | 'teal' | 'violet' | 'yellow' | 'white';
+export type TagColor =
+  | 'amber'
+  | 'blue'
+  | 'cyan'
+  | 'green'
+  | 'grey'
+  | 'indigo'
+  | 'light-blue'
+  | 'light-green'
+  | 'lime'
+  | 'orange'
+  | 'pink'
+  | 'purple'
+  | 'red'
+  | 'teal'
+  | 'violet'
+  | 'yellow'
+  | 'white';
 
 export const RUNNING_STATUSES = new Set(['draft', 'running', 'suspended']);
 
@@ -163,23 +187,39 @@ export function getTaskEndTime(task: WorkflowTask, generatedAt: string): string 
 
 export function buildFocusDiagnosis(diagnostics: WorkflowRuntimeDiagnostics, diagNodes: DiagNode[]): FocusDiagnosis {
   const inst = diagnostics.instance;
-  const activeTasks = diagnostics.activeTasks.slice().sort((a, b) => dayjs(a.createdAt).valueOf() - dayjs(b.createdAt).valueOf());
+  const activeTasks = diagnostics.activeTasks
+    .slice()
+    .sort((a, b) => dayjs(a.createdAt).valueOf() - dayjs(b.createdAt).valueOf());
   const oldestActiveTask = activeTasks[0];
-  const oldestActiveNode = oldestActiveTask ? diagNodes.find((node) => node.key === oldestActiveTask.nodeKey) : undefined;
+  const oldestActiveNode = oldestActiveTask
+    ? diagNodes.find((node) => node.key === oldestActiveTask.nodeKey)
+    : undefined;
   const longestTask = diagnostics.tasks
     .map((task) => ({ task, seconds: diffSeconds(task.createdAt, getTaskEndTime(task, diagnostics.generatedAt)) }))
     .sort((a, b) => b.seconds - a.seconds)[0];
 
   const criticalIssues = diagnostics.issues.filter((issue) => issue.severity === 'critical');
-  const activeTaskIds = new Set(activeTasks.map(task => task.id));
-  const failedTriggers = diagnostics.triggerExecutions.filter((item) => item.status === 'failed' && item.taskId != null && activeTaskIds.has(item.taskId));
-  const retryingTriggers = diagnostics.triggerExecutions.filter((item) => item.status === 'retrying' || item.status === 'running');
+  const activeTaskIds = new Set(activeTasks.map((task) => task.id));
+  const failedTriggers = diagnostics.triggerExecutions.filter(
+    (item) => item.status === 'failed' && item.taskId != null && activeTaskIds.has(item.taskId),
+  );
+  const retryingTriggers = diagnostics.triggerExecutions.filter(
+    (item) => item.status === 'retrying' || item.status === 'running',
+  );
   const failedOutbox = diagnostics.outboxEvents.filter((item) => item.status.toLowerCase() === 'failed');
-  const pendingOutbox = diagnostics.outboxEvents.filter((item) => ['pending', 'retrying'].includes(item.status.toLowerCase()));
+  const pendingOutbox = diagnostics.outboxEvents.filter((item) =>
+    ['pending', 'retrying'].includes(item.status.toLowerCase()),
+  );
   const externalFailedTasks = diagnostics.issues.filter((issue) => issue.title === '外部审批分派失败');
-  const triggerFailedTasks = diagnostics.issues.filter((issue) => issue.source === 'trigger' && issue.title === '触发器执行失败');
-  const emptyAssigneeTasks = activeTasks.filter((task) => task.taskKind === 'approval' && task.assigneeId == null && !task.assigneeName);
-  const longestActiveWaitingSec = oldestActiveTask ? diffSeconds(oldestActiveTask.createdAt, diagnostics.generatedAt) : 0;
+  const triggerFailedTasks = diagnostics.issues.filter(
+    (issue) => issue.source === 'trigger' && issue.title === '触发器执行失败',
+  );
+  const emptyAssigneeTasks = activeTasks.filter(
+    (task) => task.taskKind === 'approval' && task.assigneeId == null && !task.assigneeName,
+  );
+  const longestActiveWaitingSec = oldestActiveTask
+    ? diffSeconds(oldestActiveTask.createdAt, diagnostics.generatedAt)
+    : 0;
   const longWaitingCritical = longestActiveWaitingSec >= 72 * 3600;
   const longWaitingWarning = longestActiveWaitingSec >= 24 * 3600;
 
@@ -195,14 +235,18 @@ export function buildFocusDiagnosis(diagnostics: WorkflowRuntimeDiagnostics, dia
 
   const running = RUNNING_STATUSES.has(inst.status);
   const assigneeType = oldestActiveNode?.config.assigneeType;
-  const assigneeSource = assigneeType ? ASSIGNEE_TYPE_LABEL[assigneeType] ?? assigneeType : undefined;
-  const longestStay = longestTask && longestTask.seconds > 0
-    ? {
-        taskId: longestTask.task.id,
-        nodeName: longestTask.task.nodeName || longestTask.task.nodeKey,
-        duration: formatSecondsBetween(longestTask.task.createdAt, getTaskEndTime(longestTask.task, diagnostics.generatedAt)),
-      }
-    : undefined;
+  const assigneeSource = assigneeType ? (ASSIGNEE_TYPE_LABEL[assigneeType] ?? assigneeType) : undefined;
+  const longestStay =
+    longestTask && longestTask.seconds > 0
+      ? {
+          taskId: longestTask.task.id,
+          nodeName: longestTask.task.nodeName || longestTask.task.nodeKey,
+          duration: formatSecondsBetween(
+            longestTask.task.createdAt,
+            getTaskEndTime(longestTask.task, diagnostics.generatedAt),
+          ),
+        }
+      : undefined;
 
   let title = '流程已结束';
   let description: string | undefined;
@@ -212,11 +256,14 @@ export function buildFocusDiagnosis(diagnostics: WorkflowRuntimeDiagnostics, dia
     title = oldestActiveTask.nodeName || oldestActiveTask.nodeKey;
     nextAction = '联系当前处理人继续审批，必要时改派处理人或强制跳转。';
     if (oldestActiveTask.nodeType === 'delay') {
-      title = '等待计划唤醒'; nextAction = '核对延时唤醒作业与计划时刻，到期后由系统推进。';
+      title = '等待计划唤醒';
+      nextAction = '核对延时唤醒作业与计划时刻，到期后由系统推进。';
     } else if (oldestActiveTask.nodeType === 'subProcess') {
-      title = '等待子流程汇聚'; nextAction = '查看关联子实例及汇聚作业。';
+      title = '等待子流程汇聚';
+      nextAction = '查看关联子实例及汇聚作业。';
     } else if (oldestActiveTask.nodeType === 'trigger') {
-      title = '等待自动执行'; nextAction = '查看触发器执行记录和作业状态。';
+      title = '等待自动执行';
+      nextAction = '查看触发器执行记录和作业状态。';
     } else if (oldestActiveTask.status === 'waiting' || oldestActiveTask.externalCallbackId) {
       nextAction = '该任务正在等待外部系统回调，优先检查外部分派状态、回调地址和外部系统处理结果。';
     }
@@ -228,7 +275,8 @@ export function buildFocusDiagnosis(diagnostics: WorkflowRuntimeDiagnostics, dia
     nextAction = '查看“节点”和“定义快照”，确认当前节点是否应该生成任务；必要时使用强制跳转恢复流程。';
   }
 
-  if (failedOutbox.length > 0) nextAction = '优先打开“事件派发”标签查看失败事件、错误信息和下次重试时间，必要时检查订阅地址或重试投递。';
+  if (failedOutbox.length > 0)
+    nextAction = '优先打开“事件派发”标签查看失败事件、错误信息和下次重试时间，必要时检查订阅地址或重试投递。';
   if (failedTriggers.length > 0) nextAction = '优先打开“触发器”标签查看失败请求、HTTP 状态、响应体和最近错误。';
   if (externalFailedTasks.length > 0) nextAction = '优先检查外部分派配置和外部系统回调；若无法恢复，可改派到人工处理。';
   if (criticalIssues.length > 0) nextAction = '优先处理下方标记为严重的问题，再到节点和任务页签确认流程是否恢复。';
@@ -245,4 +293,3 @@ export function buildFocusDiagnosis(diagnostics: WorkflowRuntimeDiagnostics, dia
     longestStay,
   };
 }
-

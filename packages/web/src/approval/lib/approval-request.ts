@@ -30,7 +30,9 @@ class ApprovalRequest extends HttpClient {
 
 export const approvalRequest = new ApprovalRequest({
   sessionScope: approvalSessionScope,
-  onUnauthorized: () => { clearApprovalSession(); },
+  onUnauthorized: () => {
+    clearApprovalSession();
+  },
   baseUrl: config.apiBaseUrl,
   handleMaintenance: true,
   tokenKey: TOKEN_KEY,

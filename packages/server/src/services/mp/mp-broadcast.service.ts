@@ -13,29 +13,50 @@ import { ensureMpAccountExists } from './mp-account.service';
 import { assertContentSafe } from './mp-security.service';
 import { massSend, previewMassSend, getMassSendResult, WechatApiError } from '../../lib/wechat';
 import { mapWechatError } from '../../lib/wechat-error';
-import { collectScheduledJobs, listOverdueScheduledJobs, type ScheduledMonitorQuery } from '../../lib/job-monitor/scheduled';
+import {
+  collectScheduledJobs,
+  listOverdueScheduledJobs,
+  type ScheduledMonitorQuery,
+} from '../../lib/job-monitor/scheduled';
 
 export function mpBroadcastDueCondition(asOf: Date) {
-  return and(eq(mpBroadcasts.status, 'draft'), isNotNull(mpBroadcasts.scheduledAt), lte(mpBroadcasts.scheduledAt, asOf));
+  return and(
+    eq(mpBroadcasts.status, 'draft'),
+    isNotNull(mpBroadcasts.scheduledAt),
+    lte(mpBroadcasts.scheduledAt, asOf),
+  );
 }
 
 const scheduledMonitor: ScheduledMonitorQuery = {
-  key: 'mp-broadcast', label: '公众号定时群发', table: mpBroadcasts, due: mpBroadcastDueCondition,
-  id: mpBroadcasts.id, title: sql`'公众号群发 #' || ${mpBroadcasts.id}`, status: mpBroadcasts.status,
-  dueAt: mpBroadcasts.scheduledAt, dateColumn: mpBroadcasts.scheduledAt,
+  key: 'mp-broadcast',
+  label: '公众号定时群发',
+  table: mpBroadcasts,
+  due: mpBroadcastDueCondition,
+  id: mpBroadcasts.id,
+  title: sql`'公众号群发 #' || ${mpBroadcasts.id}`,
+  status: mpBroadcasts.status,
+  dueAt: mpBroadcasts.scheduledAt,
+  dateColumn: mpBroadcasts.scheduledAt,
   drillDown: { path: '/mp/broadcasts', label: '查看公众号群发' },
 };
 
-export function getMpScheduledHealth() { return collectScheduledJobs(scheduledMonitor); }
-export function listOverdueMpScheduled(limit: number) { return listOverdueScheduledJobs(scheduledMonitor, limit); }
+export function getMpScheduledHealth() {
+  return collectScheduledJobs(scheduledMonitor);
+}
+export function listOverdueMpScheduled(limit: number) {
+  return listOverdueScheduledJobs(scheduledMonitor, limit);
+}
 
 export const mapMpBroadcast = entityMapper(mpBroadcastSchema);
 
 /** 按标签群发前置校验：标签必须存在、属于该公众号且当前租户可见（否则落入错误受众或 FK 500） */
 export async function assertBroadcastTag(accountId: number, tagId: number | null | undefined): Promise<void> {
   if (!tagId) throw new HTTPException(400, { message: '按标签群发时请选择标签' });
-  const [tag] = await db.select({ id: mpTags.id }).from(mpTags)
-    .where(buildWhere(and(eq(mpTags.id, tagId), eq(mpTags.accountId, accountId)), tenantScope(mpTags))).limit(1);
+  const [tag] = await db
+    .select({ id: mpTags.id })
+    .from(mpTags)
+    .where(buildWhere(and(eq(mpTags.id, tagId), eq(mpTags.accountId, accountId)), tenantScope(mpTags)))
+    .limit(1);
   if (!tag) throw new HTTPException(400, { message: '群发标签不存在或不属于该公众号' });
 }
 
@@ -45,10 +66,7 @@ const mpBroadcastCrud = defineCrudService(mpBroadcastContract, {
   notFound: '群发记录不存在',
   tenant: true,
   list: (q) => ({
-    where: [
-      eq(mpBroadcasts.accountId, q.accountId),
-      q.status ? eq(mpBroadcasts.status, q.status) : undefined,
-    ],
+    where: [eq(mpBroadcasts.accountId, q.accountId), q.status ? eq(mpBroadcasts.status, q.status) : undefined],
     orderBy: [desc(mpBroadcasts.id)],
   }),
   create: {
@@ -119,8 +137,13 @@ export async function sendMpBroadcast(id: number) {
   let wechatTagId: number | null = null;
   if (broadcast.target === 'tag') {
     if (!broadcast.tagId) throw new HTTPException(400, { message: '请先指定群发标签' });
-    const [tag] = await db.select({ wechatTagId: mpTags.wechatTagId }).from(mpTags)
-      .where(buildWhere(and(eq(mpTags.id, broadcast.tagId), eq(mpTags.accountId, broadcast.accountId)), tenantScope(mpTags))).limit(1);
+    const [tag] = await db
+      .select({ wechatTagId: mpTags.wechatTagId })
+      .from(mpTags)
+      .where(
+        buildWhere(and(eq(mpTags.id, broadcast.tagId), eq(mpTags.accountId, broadcast.accountId)), tenantScope(mpTags)),
+      )
+      .limit(1);
     requireRow(tag, '群发标签不存在或不属于该公众号', 400);
     if (tag.wechatTagId == null) throw new HTTPException(400, { message: '该标签尚未同步到微信，无法按标签群发' });
     wechatTagId = tag.wechatTagId;
@@ -128,8 +151,11 @@ export async function sendMpBroadcast(id: number) {
 
   // 占用态抢占（CAS）：并发双发/手动-定时抢发只有一个能进入发送；
   // 失败态允许人工重试（定时扫描仍只捞 draft，失败记录不会被反复重发）
-  const claimed = await db.update(mpBroadcasts).set({ status: 'sending' })
-    .where(and(eq(mpBroadcasts.id, id), inArray(mpBroadcasts.status, ['draft', 'failed']))).returning({ id: mpBroadcasts.id });
+  const claimed = await db
+    .update(mpBroadcasts)
+    .set({ status: 'sending' })
+    .where(and(eq(mpBroadcasts.id, id), inArray(mpBroadcasts.status, ['draft', 'failed'])))
+    .returning({ id: mpBroadcasts.id });
   if (claimed.length === 0) throw new HTTPException(400, { message: '该群发已发送或正在发送中' });
 
   try {
@@ -141,9 +167,11 @@ export async function sendMpBroadcast(id: number) {
       content: broadcast.content,
       mediaId: broadcast.mediaId,
     });
-    const [row] = await db.update(mpBroadcasts)
+    const [row] = await db
+      .update(mpBroadcasts)
       .set({ status: 'sent', wechatMsgId: msgId, errorMsg: null, sentAt: new Date() })
-      .where(eq(mpBroadcasts.id, id)).returning();
+      .where(eq(mpBroadcasts.id, id))
+      .returning();
     return mapMpBroadcast(row);
   } catch (err) {
     const message = err instanceof WechatApiError ? err.message : '调用微信接口失败，请检查网络或稍后重试';
@@ -158,7 +186,12 @@ export async function previewMpBroadcast(id: number, openid: string) {
   const account = await ensureMpAccountExists(broadcast.accountId);
   try {
     await assertContentSafe(account, broadcast.content);
-    await previewMassSend(account, { msgType: broadcast.msgType, content: broadcast.content, mediaId: broadcast.mediaId, openid });
+    await previewMassSend(account, {
+      msgType: broadcast.msgType,
+      content: broadcast.content,
+      mediaId: broadcast.mediaId,
+      openid,
+    });
   } catch (err) {
     mapWechatError(err);
   }
@@ -181,19 +214,25 @@ export async function getMpBroadcastResult(id: number) {
 export async function runDueMpBroadcasts(): Promise<{ sent: number; failed: number }> {
   // 回收卡死在「发送中」的群发（进程在微信调用期间崩溃）：超过 10 分钟退回草稿待下轮扫描
   const staleBefore = new Date(Date.now() - 10 * 60 * 1000);
-  await db.update(mpBroadcasts).set({ status: 'draft' })
+  await db
+    .update(mpBroadcasts)
+    .set({ status: 'draft' })
     .where(and(eq(mpBroadcasts.status, 'sending'), lte(mpBroadcasts.updatedAt, staleBefore)));
 
-  const due = await db.select().from(mpBroadcasts)
-    .where(mpBroadcastDueCondition(new Date()));
+  const due = await db.select().from(mpBroadcasts).where(mpBroadcastDueCondition(new Date()));
   if (due.length === 0) return { sent: 0, failed: 0 };
   // 批量预取账号与标签，避免循环内逐条查询（N+1）
   const accountIds = [...new Set(due.map((b) => b.accountId))];
-  const tagIds = [...new Set(due.map((b) => (b.target === 'tag' ? b.tagId : null)).filter((id): id is number => id != null))];
+  const tagIds = [
+    ...new Set(due.map((b) => (b.target === 'tag' ? b.tagId : null)).filter((id): id is number => id != null)),
+  ];
   const [accounts, tags] = await Promise.all([
     db.select().from(mpAccounts).where(inArray(mpAccounts.id, accountIds)),
     tagIds.length > 0
-      ? db.select({ id: mpTags.id, accountId: mpTags.accountId, wechatTagId: mpTags.wechatTagId }).from(mpTags).where(inArray(mpTags.id, tagIds))
+      ? db
+          .select({ id: mpTags.id, accountId: mpTags.accountId, wechatTagId: mpTags.wechatTagId })
+          .from(mpTags)
+          .where(inArray(mpTags.id, tagIds))
       : Promise.resolve([]),
   ]);
   const accountById = new Map(accounts.map((a) => [a.id, a]));
@@ -209,7 +248,8 @@ export async function runDueMpBroadcasts(): Promise<{ sent: number; failed: numb
       if (b.target === 'tag') {
         const tag = b.tagId ? tagById.get(b.tagId) : undefined;
         if (!tag || tag.accountId !== b.accountId || tag.wechatTagId == null) {
-          await db.update(mpBroadcasts)
+          await db
+            .update(mpBroadcasts)
             .set({ status: 'failed', errorMsg: '群发标签不存在、不属于该公众号或尚未同步到微信' })
             .where(and(eq(mpBroadcasts.id, b.id), eq(mpBroadcasts.status, 'draft')));
           failed += 1;
@@ -218,15 +258,30 @@ export async function runDueMpBroadcasts(): Promise<{ sent: number; failed: numb
         wechatTagId = tag.wechatTagId;
       }
       // 占用态抢占（CAS），与手动发送互斥
-      const claimed = await db.update(mpBroadcasts).set({ status: 'sending' })
-        .where(and(eq(mpBroadcasts.id, b.id), eq(mpBroadcasts.status, 'draft'))).returning({ id: mpBroadcasts.id });
+      const claimed = await db
+        .update(mpBroadcasts)
+        .set({ status: 'sending' })
+        .where(and(eq(mpBroadcasts.id, b.id), eq(mpBroadcasts.status, 'draft')))
+        .returning({ id: mpBroadcasts.id });
       if (claimed.length === 0) continue;
       await assertContentSafe(account, b.content);
-      const { msgId } = await massSend(account, { isToAll: b.target === 'all', tagId: wechatTagId, msgType: b.msgType, content: b.content, mediaId: b.mediaId });
-      await db.update(mpBroadcasts).set({ status: 'sent', wechatMsgId: msgId, errorMsg: null, sentAt: new Date() }).where(eq(mpBroadcasts.id, b.id));
+      const { msgId } = await massSend(account, {
+        isToAll: b.target === 'all',
+        tagId: wechatTagId,
+        msgType: b.msgType,
+        content: b.content,
+        mediaId: b.mediaId,
+      });
+      await db
+        .update(mpBroadcasts)
+        .set({ status: 'sent', wechatMsgId: msgId, errorMsg: null, sentAt: new Date() })
+        .where(eq(mpBroadcasts.id, b.id));
       sent += 1;
     } catch (err) {
-      await db.update(mpBroadcasts).set({ status: 'failed', errorMsg: (err as Error).message.slice(0, 500) }).where(eq(mpBroadcasts.id, b.id));
+      await db
+        .update(mpBroadcasts)
+        .set({ status: 'failed', errorMsg: (err as Error).message.slice(0, 500) })
+        .where(eq(mpBroadcasts.id, b.id));
       failed += 1;
     }
   }

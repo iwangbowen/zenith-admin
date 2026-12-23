@@ -16,14 +16,19 @@ export const cmsCollectKeys = {
   itemsAll: contractKey(cmsCollectContract.items),
   /** 某条规则全部分页明细的前缀（按 params 段匹配） */
   itemsOf: (ruleId: number) => [...contractKey(cmsCollectContract.items), { params: { id: ruleId } }] as const,
-  items: (ruleId: number, params: CmsCollectItemListParams) => contractKey(cmsCollectContract.items, { params: { id: ruleId }, query: params }),
+  items: (ruleId: number, params: CmsCollectItemListParams) =>
+    contractKey(cmsCollectContract.items, { params: { id: ruleId }, query: params }),
 };
 
 export function useCmsCollectRules(params: Omit<CmsCollectRuleListParams, 'siteId'> & { siteId: number | undefined }) {
-  return useApiQuery(cmsCollectContract.list, { query: { ...params, siteId: params.siteId ?? 0 } }, {
-    enabled: !!params.siteId,
-    placeholderData: keepPreviousData,
-  });
+  return useApiQuery(
+    cmsCollectContract.list,
+    { query: { ...params, siteId: params.siteId ?? 0 } },
+    {
+      enabled: !!params.siteId,
+      placeholderData: keepPreviousData,
+    },
+  );
 }
 
 export const useSaveCmsCollectRule = resource.useSave;
@@ -44,8 +49,12 @@ export function useRunCmsCollectRule() {
 }
 
 export function useCmsCollectItems(ruleId: number | undefined, params: CmsCollectItemListParams) {
-  return useApiQuery(cmsCollectContract.items, { params: { id: ruleId ?? 0 }, query: params }, {
-    enabled: !!ruleId,
-    placeholderData: keepPreviousData,
-  });
+  return useApiQuery(
+    cmsCollectContract.items,
+    { params: { id: ruleId ?? 0 }, query: params },
+    {
+      enabled: !!ruleId,
+      placeholderData: keepPreviousData,
+    },
+  );
 }

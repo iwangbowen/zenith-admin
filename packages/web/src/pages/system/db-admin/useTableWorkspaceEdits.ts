@@ -88,10 +88,13 @@ export function useTableWorkspaceEdits({
   };
 
   // ─── 内联编辑：审阅 / 保存 / 放弃 / 局部撤销 ─────────────────────────────────
-  const handleCountsChange = useCallback((counts: { modified: number; added: number; deleted: number; total: number }) => {
-    setPendingCounts(counts);
-    setPendingCount(counts.total);
-  }, []);
+  const handleCountsChange = useCallback(
+    (counts: { modified: number; added: number; deleted: number; total: number }) => {
+      setPendingCounts(counts);
+      setPendingCount(counts.total);
+    },
+    [],
+  );
 
   const captureReviewSnapshot = useCallback((): ReviewSnapshot | null => {
     const mutations = gridRef.current?.getMutations();
@@ -117,73 +120,93 @@ export function useTableWorkspaceEdits({
     setReviewSnapshot(null);
   }, [pendingSaving]);
 
-  const handleSaveReviewSnapshot = useCallback(async (snapshot: ReviewSnapshot) => {
-    const built = buildBatchMutateBody(snapshot, primaryKeyCols);
-    if (!built.ok) throw new Error(built.error);
-    const d = await batchMutateRowsMutation.mutateAsync({
-      params: { schema, name },
-      body: built.body,
-    });
-    const parts = [
-      d.inserted ? `新增 ${d.inserted}` : '',
-      d.updated ? `更新 ${d.updated}` : '',
-      d.deleted ? `删除 ${d.deleted}` : '',
-    ].filter(Boolean);
-    Toast.success(`已保存：${parts.join('，') || '完成'}`);
-    const current = captureReviewSnapshot();
-    if (current && snapshotKey(current) === snapshotKey(snapshot)) {
-      gridRef.current?.discardPending();
-      setPendingCount(0);
-      setPendingCounts({ modified: 0, added: 0, deleted: 0, total: 0 });
-      setReviewOpen(false);
-      setReviewSnapshot(null);
-    } else if (current) {
-      // 保存期间出现了新的暂存草稿：保留草稿并刷新审阅内容，避免误清空
-      setReviewSnapshot(current);
-      Toast.warning('保存成功，但之后产生的暂存修改已保留，请重新审阅');
-    } else {
-      setReviewOpen(false);
-      setReviewSnapshot(null);
-    }
-    await rowsData.refresh();
-  }, [schema, name, primaryKeyCols, batchMutateRowsMutation, captureReviewSnapshot, gridRef, rowsData]);
+  const handleSaveReviewSnapshot = useCallback(
+    async (snapshot: ReviewSnapshot) => {
+      const built = buildBatchMutateBody(snapshot, primaryKeyCols);
+      if (!built.ok) throw new Error(built.error);
+      const d = await batchMutateRowsMutation.mutateAsync({
+        params: { schema, name },
+        body: built.body,
+      });
+      const parts = [
+        d.inserted ? `新增 ${d.inserted}` : '',
+        d.updated ? `更新 ${d.updated}` : '',
+        d.deleted ? `删除 ${d.deleted}` : '',
+      ].filter(Boolean);
+      Toast.success(`已保存：${parts.join('，') || '完成'}`);
+      const current = captureReviewSnapshot();
+      if (current && snapshotKey(current) === snapshotKey(snapshot)) {
+        gridRef.current?.discardPending();
+        setPendingCount(0);
+        setPendingCounts({ modified: 0, added: 0, deleted: 0, total: 0 });
+        setReviewOpen(false);
+        setReviewSnapshot(null);
+      } else if (current) {
+        // 保存期间出现了新的暂存草稿：保留草稿并刷新审阅内容，避免误清空
+        setReviewSnapshot(current);
+        Toast.warning('保存成功，但之后产生的暂存修改已保留，请重新审阅');
+      } else {
+        setReviewOpen(false);
+        setReviewSnapshot(null);
+      }
+      await rowsData.refresh();
+    },
+    [schema, name, primaryKeyCols, batchMutateRowsMutation, captureReviewSnapshot, gridRef, rowsData],
+  );
 
-  const refreshReviewAfterUndo = useCallback((message = '已撤销') => {
-    const next = captureReviewSnapshot();
-    if (!next) {
-      setReviewSnapshot(null);
-      setReviewOpen(false);
-      Toast.success(`${message}，暂存修改已清空`);
-      return;
-    }
-    setReviewSnapshot(next);
-    Toast.success(message);
-  }, [captureReviewSnapshot]);
+  const refreshReviewAfterUndo = useCallback(
+    (message = '已撤销') => {
+      const next = captureReviewSnapshot();
+      if (!next) {
+        setReviewSnapshot(null);
+        setReviewOpen(false);
+        Toast.success(`${message}，暂存修改已清空`);
+        return;
+      }
+      setReviewSnapshot(next);
+      Toast.success(message);
+    },
+    [captureReviewSnapshot],
+  );
 
-  const handleUndoReviewUpdate = useCallback((update: ReviewUpdateItem) => {
-    if (pendingSaving) return;
-    gridRef.current?.discardMutation({ kind: 'update', pk: update.pk });
-    refreshReviewAfterUndo();
-  }, [pendingSaving, gridRef, refreshReviewAfterUndo]);
+  const handleUndoReviewUpdate = useCallback(
+    (update: ReviewUpdateItem) => {
+      if (pendingSaving) return;
+      gridRef.current?.discardMutation({ kind: 'update', pk: update.pk });
+      refreshReviewAfterUndo();
+    },
+    [pendingSaving, gridRef, refreshReviewAfterUndo],
+  );
 
-  const handleResolveReviewCell = (update: ReviewUpdateItem, column: string, current: string | null, keepDraft: boolean) => {
+  const handleResolveReviewCell = (
+    update: ReviewUpdateItem,
+    column: string,
+    current: string | null,
+    keepDraft: boolean,
+  ) => {
     if (pendingSaving) return;
     gridRef.current?.resolveDraftCell(update.pk, column, current, keepDraft);
     refreshReviewAfterUndo(keepDraft ? '已按最新库值保留草稿' : '已采用数据库当前值');
     void rowsData.refresh();
   };
 
-  const handleUndoReviewDelete = useCallback((deletion: ReviewDeleteItem) => {
-    if (pendingSaving) return;
-    gridRef.current?.discardMutation({ kind: 'delete', pk: deletion.pk });
-    refreshReviewAfterUndo();
-  }, [pendingSaving, gridRef, refreshReviewAfterUndo]);
+  const handleUndoReviewDelete = useCallback(
+    (deletion: ReviewDeleteItem) => {
+      if (pendingSaving) return;
+      gridRef.current?.discardMutation({ kind: 'delete', pk: deletion.pk });
+      refreshReviewAfterUndo();
+    },
+    [pendingSaving, gridRef, refreshReviewAfterUndo],
+  );
 
-  const handleUndoReviewInsert = useCallback((insertIndex: number) => {
-    if (pendingSaving) return;
-    gridRef.current?.discardMutation({ kind: 'insert', index: insertIndex });
-    refreshReviewAfterUndo();
-  }, [pendingSaving, gridRef, refreshReviewAfterUndo]);
+  const handleUndoReviewInsert = useCallback(
+    (insertIndex: number) => {
+      if (pendingSaving) return;
+      gridRef.current?.discardMutation({ kind: 'insert', index: insertIndex });
+      refreshReviewAfterUndo();
+    },
+    [pendingSaving, gridRef, refreshReviewAfterUndo],
+  );
 
   const handleDiscardPending = useCallback(() => {
     if (pendingSaving) {
@@ -210,22 +233,28 @@ export function useTableWorkspaceEdits({
     });
   }, [pendingCount, pendingSaving, gridRef]);
 
-  const handleStageNull = useCallback((rowIndex: number, columnName: string) => {
-    if (pendingSaving || reviewOpen) {
-      Toast.warning('正在保存或审阅，暂不可编辑');
-      return;
-    }
-    gridRef.current?.stageCellValue(rowIndex, columnName, null);
-  }, [pendingSaving, reviewOpen, gridRef]);
+  const handleStageNull = useCallback(
+    (rowIndex: number, columnName: string) => {
+      if (pendingSaving || reviewOpen) {
+        Toast.warning('正在保存或审阅，暂不可编辑');
+        return;
+      }
+      gridRef.current?.stageCellValue(rowIndex, columnName, null);
+    },
+    [pendingSaving, reviewOpen, gridRef],
+  );
 
-  const handleGridDeleteRows = useCallback((rowIndexes: number[]) => {
-    if (!canEditRows) return;
-    if (pendingSaving || reviewOpen) {
-      Toast.warning('正在保存或审阅，暂不可编辑');
-      return;
-    }
-    gridRef.current?.stageDeleteRows(rowIndexes);
-  }, [canEditRows, pendingSaving, reviewOpen, gridRef]);
+  const handleGridDeleteRows = useCallback(
+    (rowIndexes: number[]) => {
+      if (!canEditRows) return;
+      if (pendingSaving || reviewOpen) {
+        Toast.warning('正在保存或审阅，暂不可编辑');
+        return;
+      }
+      gridRef.current?.stageDeleteRows(rowIndexes);
+    },
+    [canEditRows, pendingSaving, reviewOpen, gridRef],
+  );
 
   return {
     pendingCount,

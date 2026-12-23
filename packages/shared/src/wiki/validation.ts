@@ -23,10 +23,14 @@ export type UpdateWikiSpaceInput = z.infer<typeof updateWikiSpaceSchema>;
 
 /** 全量保存空间成员（replace 模式） */
 export const saveWikiSpaceMembersSchema = z.object({
-  members: z.array(z.object({
-    userId: z.number().int().positive(),
-    role: z.enum(WIKI_SPACE_MEMBER_ROLES),
-  })).max(1000),
+  members: z
+    .array(
+      z.object({
+        userId: z.number().int().positive(),
+        role: z.enum(WIKI_SPACE_MEMBER_ROLES),
+      }),
+    )
+    .max(1000),
 });
 
 export type SaveWikiSpaceMembersInput = z.infer<typeof saveWikiSpaceMembersSchema>;
@@ -36,7 +40,9 @@ export type SaveWikiSpaceMembersInput = z.infer<typeof saveWikiSpaceMembersSchem
 /** 正文长度上限（字符）：schema 不设 max（存量超限文档仍可打开），由 service 在内容变更时校验 */
 export const WIKI_DOC_CONTENT_MAX_CHARS = 500_000;
 
-const wikiTagIdsSchema = z.array(z.number().int().positive()).max(20)
+const wikiTagIdsSchema = z
+  .array(z.number().int().positive())
+  .max(20)
   .refine((v) => new Set(v).size === v.length, { message: '标签不能重复' });
 
 export const createWikiDocSchema = z.object({
@@ -78,10 +84,12 @@ export const moveWikiDocSchema = z.object({
 export type MoveWikiDocInput = z.infer<typeof moveWikiDocSchema>;
 
 /** 审核（通过 / 驳回） */
-export const reviewWikiDocSchema = z.object({
-  action: z.enum(['approve', 'reject']),
-  reason: z.string().max(500).optional(),
-}).refine((v) => v.action !== 'reject' || !!v.reason?.trim(), { message: '驳回时必须填写驳回意见', path: ['reason'] });
+export const reviewWikiDocSchema = z
+  .object({
+    action: z.enum(['approve', 'reject']),
+    reason: z.string().max(500).optional(),
+  })
+  .refine((v) => v.action !== 'reject' || !!v.reason?.trim(), { message: '驳回时必须填写驳回意见', path: ['reason'] });
 
 export type ReviewWikiDocInput = z.infer<typeof reviewWikiDocSchema>;
 
@@ -193,10 +201,15 @@ export type WikiGovernanceReviewInput = z.infer<typeof wikiGovernanceReviewSchem
 export const importWikiDocsSchema = z.object({
   spaceId: z.number().int().positive(),
   parentId: z.number().int().positive().nullable().optional(),
-  files: z.array(z.object({
-    name: z.string().min(1).max(200),
-    content: z.string().max(500_000, '单个文件不能超过 500000 字符'),
-  })).min(1, '请选择要导入的文件').max(20, '单次最多导入 20 个文件'),
+  files: z
+    .array(
+      z.object({
+        name: z.string().min(1).max(200),
+        content: z.string().max(500_000, '单个文件不能超过 500000 字符'),
+      }),
+    )
+    .min(1, '请选择要导入的文件')
+    .max(20, '单次最多导入 20 个文件'),
 });
 
 export type ImportWikiDocsInput = z.infer<typeof importWikiDocsSchema>;

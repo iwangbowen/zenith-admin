@@ -78,31 +78,44 @@ export interface CmsContentUrlContext {
  * deterministic public-looking draft URL would only lead callers to a 404.
  */
 export function buildCmsContentUrls(
-  content: Pick<CmsUrlContent, 'id' | 'slug' | 'staticPath' | 'publishedAt' | 'createdAt'>
-    & { externalLink: string | null; status: CmsContentStatus },
+  content: Pick<CmsUrlContent, 'id' | 'slug' | 'staticPath' | 'publishedAt' | 'createdAt'> & {
+    externalLink: string | null;
+    status: CmsContentStatus;
+  },
   context: CmsContentUrlContext,
 ): { canonicalUrl: string | null; previewUrl: string | null } {
   const external = content.externalLink?.trim();
   if (external) {
     const parsed = parseCmsLink(external);
-    const directUrl = parsed?.kind === 'external' ? parsed.url : parsed?.kind === 'internal' ? cmsSiteRelativePath(parsed.path, context.siteCode) : null;
-    const previewUrl = content.status === 'published' && directUrl
-      ? (parsed?.kind === 'internal' && context.siteCode
-        ? `${CMS_PREVIEW_PREFIX}/${context.siteCode}${directUrl}`
-        : directUrl)
-      : null;
+    const directUrl =
+      parsed?.kind === 'external'
+        ? parsed.url
+        : parsed?.kind === 'internal'
+          ? cmsSiteRelativePath(parsed.path, context.siteCode)
+          : null;
+    const previewUrl =
+      content.status === 'published' && directUrl
+        ? parsed?.kind === 'internal' && context.siteCode
+          ? `${CMS_PREVIEW_PREFIX}/${context.siteCode}${directUrl}`
+          : directUrl
+        : null;
     return { canonicalUrl: directUrl, previewUrl };
   }
   if (!context.channelPath || !context.detailPathRule) {
     return { canonicalUrl: null, previewUrl: null };
   }
-  const canonicalUrl = contentUrl('', {
-    path: context.channelPath,
-    detailPathRule: context.detailPathRule,
-  }, content);
-  const previewUrl = content.status === 'published' && context.siteCode
-    ? `${CMS_PREVIEW_PREFIX}/${context.siteCode}${canonicalUrl}`
-    : null;
+  const canonicalUrl = contentUrl(
+    '',
+    {
+      path: context.channelPath,
+      detailPathRule: context.detailPathRule,
+    },
+    content,
+  );
+  const previewUrl =
+    content.status === 'published' && context.siteCode
+      ? `${CMS_PREVIEW_PREFIX}/${context.siteCode}${canonicalUrl}`
+      : null;
   return { canonicalUrl, previewUrl };
 }
 
@@ -129,20 +142,20 @@ export function contentArchiveDir(rule: CmsChannelDetailPathRule, content: CmsUr
   const m = d.month() + 1;
   const day = d.date();
   switch (rule) {
-    case 'year': return `${y}/`;
-    case 'month': return `${y}/${m}/`;
-    case 'date': return `${y}/${m}/${day}/`;
-    case 'dateStr': return `${y}-${pad2(m)}-${pad2(day)}/`;
-    default: return '';
+    case 'year':
+      return `${y}/`;
+    case 'month':
+      return `${y}/${m}/`;
+    case 'date':
+      return `${y}/${m}/${day}/`;
+    case 'dateStr':
+      return `${y}-${pad2(m)}-${pad2(day)}/`;
+    default:
+      return '';
   }
 }
 
-export function contentUrl(
-  baseUrl: string,
-  channel: CmsUrlChannel,
-  content: CmsUrlContent,
-  bodyPage = 1,
-): string {
+export function contentUrl(baseUrl: string, channel: CmsUrlChannel, content: CmsUrlContent, bodyPage = 1): string {
   // 自定义静态路径优先：整条相对路径由运营指定，正文分页在扩展名前追加 _N
   const custom = content.staticPath?.trim();
   if (custom) {

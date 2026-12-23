@@ -31,7 +31,13 @@ import { FilterSelect, KeywordInput, StatusSelect } from '@/components/search-fi
 import { CreateButton } from '@/components/toolbar-controls';
 import { deleteAction, ListSearchToolbar, listTableProps } from '@/components/list-page';
 import { FormSliderInput } from '@/components/SliderInput';
-import { EMPTY_PLACEHOLDER, createdAtColumn, dateTimeColumn, renderEllipsis, useServerTableSort } from '@/utils/table-columns';
+import {
+  EMPTY_PLACEHOLDER,
+  createdAtColumn,
+  dateTimeColumn,
+  renderEllipsis,
+  useServerTableSort,
+} from '@/utils/table-columns';
 import { useEditModal } from '@/hooks/useEditModal';
 import { useListSearch } from '@/hooks/useListSearch';
 import { usePermission } from '@/hooks/usePermission';
@@ -48,7 +54,13 @@ import {
 } from '@/hooks/queries/app-releases';
 import { useFilterQuery } from '@/hooks/useFilterQuery';
 import { EditFormModal } from '@/components/EditFormModal';
-import { AppsManageModal, ArtifactsSheet, CHANNEL_TAG_COLORS, RolloutModal, STATUS_TAG_COLORS } from './AppReleaseModals';
+import {
+  AppsManageModal,
+  ArtifactsSheet,
+  CHANNEL_TAG_COLORS,
+  RolloutModal,
+  STATUS_TAG_COLORS,
+} from './AppReleaseModals';
 import { DevicesTab, ReleaseStatsTab } from './AppReleaseTabs';
 
 const { Text } = Typography;
@@ -68,11 +80,8 @@ function ReleaseManageTab({ active }: { active: boolean }) {
   const navigate = useNavigate();
   const { hasPermission } = usePermission();
   const { sort, sortColumn, changeSort } = useServerTableSort(appReleaseSortFields);
-  const {
-    page, pageSize, buildPagination, resetPage,
-    bind, bindKeyword, submittedParams,
-    handleSearch, handleReset,
-  } = useListSearch<SearchParams>({ defaults: defaultSearchParams, listKey: appReleaseKeys.lists });
+  const { page, pageSize, buildPagination, resetPage, bind, bindKeyword, submittedParams, handleSearch, handleReset } =
+    useListSearch<SearchParams>({ defaults: defaultSearchParams, listKey: appReleaseKeys.lists });
 
   // 已提交筛选 → 契约查询参数：只映射一次
   const filterQuery = useFilterQuery({
@@ -146,54 +155,104 @@ function ReleaseManageTab({ active }: { active: boolean }) {
 
   const columns: ColumnProps<AppRelease>[] = [
     {
-      title: '版本号', dataIndex: 'version', width: 120, ...sortColumn('version'),
+      title: '版本号',
+      dataIndex: 'version',
+      width: 120,
+      ...sortColumn('version'),
       render: (v: string) => <Text strong>{v}</Text>,
     },
     { title: '应用', dataIndex: 'appName', minWidth: 140, render: renderEllipsis },
     {
-      title: '渠道', dataIndex: 'channel', width: 90,
-      render: (v: AppReleaseChannel, record: AppRelease) => appById.get(record.appId)?.kind === 'service'
-        ? EMPTY_PLACEHOLDER
-        : <Tag color={CHANNEL_TAG_COLORS[v]} size="small">{APP_RELEASE_CHANNEL_LABELS[v]}</Tag>,
+      title: '渠道',
+      dataIndex: 'channel',
+      width: 90,
+      render: (v: AppReleaseChannel, record: AppRelease) =>
+        appById.get(record.appId)?.kind === 'service' ? (
+          EMPTY_PLACEHOLDER
+        ) : (
+          <Tag color={CHANNEL_TAG_COLORS[v]} size="small">
+            {APP_RELEASE_CHANNEL_LABELS[v]}
+          </Tag>
+        ),
     },
     {
-      title: '强制更新', dataIndex: 'mandatory', width: 130,
+      title: '强制更新',
+      dataIndex: 'mandatory',
+      width: 130,
       render: (v: boolean, record: AppRelease) => {
         if (appById.get(record.appId)?.kind === 'service') return EMPTY_PLACEHOLDER;
-        return v || record.minVersion
-          ? <Tag color="red" size="small">{v ? '强更' : `< ${record.minVersion} 强更`}</Tag>
-          : EMPTY_PLACEHOLDER;
+        return v || record.minVersion ? (
+          <Tag color="red" size="small">
+            {v ? '强更' : `< ${record.minVersion} 强更`}
+          </Tag>
+        ) : (
+          EMPTY_PLACEHOLDER
+        );
       },
     },
     {
-      title: '灰度', dataIndex: 'rolloutPercent', width: 80,
-      render: (v: number, record: AppRelease) => appById.get(record.appId)?.kind === 'service' ? EMPTY_PLACEHOLDER : (v === 100 ? '全量' : `${v}%`),
+      title: '灰度',
+      dataIndex: 'rolloutPercent',
+      width: 80,
+      render: (v: number, record: AppRelease) =>
+        appById.get(record.appId)?.kind === 'service' ? EMPTY_PLACEHOLDER : v === 100 ? '全量' : `${v}%`,
     },
     { title: '制品数', dataIndex: 'artifactCount', width: 80 },
     dateTimeColumn('发布时间', 'publishedAt', { empty: '未发布' }),
     { ...createdAtColumn, ...sortColumn('createdAt') },
     {
-      title: '状态', dataIndex: 'status', width: 90, fixed: 'right',
-      render: (v: AppReleaseStatus) => <Tag color={STATUS_TAG_COLORS[v]} size="small">{APP_RELEASE_STATUS_LABELS[v]}</Tag>,
+      title: '状态',
+      dataIndex: 'status',
+      width: 90,
+      fixed: 'right',
+      render: (v: AppReleaseStatus) => (
+        <Tag color={STATUS_TAG_COLORS[v]} size="small">
+          {APP_RELEASE_STATUS_LABELS[v]}
+        </Tag>
+      ),
     },
     createOperationColumn<AppRelease>({
       width: 220,
       desktopInlineKeys: ['artifacts', 'deploy', 'edit'],
       actions: (record) => [
         { key: 'artifacts', label: '制品', onClick: () => setArtifactReleaseId(record.id) },
-        ...(appById.get(record.appId)?.kind === 'service' && record.status === 'published' ? [{
-          key: 'deploy', label: '部署', onClick: () => void navigate({ href: `/system/deploy?tab=records&release=${record.id}` }),
-        }] : []),
+        ...(appById.get(record.appId)?.kind === 'service' && record.status === 'published'
+          ? [
+              {
+                key: 'deploy',
+                label: '部署',
+                onClick: () => void navigate({ href: `/system/deploy?tab=records&release=${record.id}` }),
+              },
+            ]
+          : []),
         ...(canUpdate ? [{ key: 'edit', label: '编辑', onClick: () => modal.openEdit(record) }] : []),
-        ...(canPublish && record.status !== 'published' ? [{
-          key: 'publish', label: '发布', onClick: () => confirmPublish(record),
-        }] : []),
-        ...(canPublish && record.status === 'published' ? [{
-          key: 'revoke', label: '撤回', onClick: () => confirmRevoke(record),
-        }] : []),
-        ...(canUpdate && record.status === 'published' ? [{
-          key: 'rollout', label: '灰度', onClick: () => setRolloutRelease(record),
-        }] : []),
+        ...(canPublish && record.status !== 'published'
+          ? [
+              {
+                key: 'publish',
+                label: '发布',
+                onClick: () => confirmPublish(record),
+              },
+            ]
+          : []),
+        ...(canPublish && record.status === 'published'
+          ? [
+              {
+                key: 'revoke',
+                label: '撤回',
+                onClick: () => confirmRevoke(record),
+              },
+            ]
+          : []),
+        ...(canUpdate && record.status === 'published'
+          ? [
+              {
+                key: 'rollout',
+                label: '灰度',
+                onClick: () => setRolloutRelease(record),
+              },
+            ]
+          : []),
         deleteAction({
           hidden: !hasPermission('system:app-release:delete') || record.status === 'published',
           title: `确定要删除版本 v${record.version} 吗？`,
@@ -210,29 +269,25 @@ function ReleaseManageTab({ active }: { active: boolean }) {
     <>
       <ListSearchToolbar
         keyword={<KeywordInput placeholder="搜索版本号 / 更新日志..." {...bindKeyword('keyword')} />}
-        filters={<>
-          <FilterSelect
-            placeholder="全部应用"
-            items={appOptions}
-            {...bind('appId')}
-            width={160}
-          />
-          <FilterSelect
-            placeholder="全部渠道"
-            items={APP_RELEASE_CHANNEL_OPTIONS}
-            {...bind('channel')}
-          />
-          <StatusSelect
-            items={APP_RELEASE_STATUS_OPTIONS}
-            {...bind('status')}
-          />
-        </>}
+        filters={
+          <>
+            <FilterSelect placeholder="全部应用" items={appOptions} {...bind('appId')} width={160} />
+            <FilterSelect placeholder="全部渠道" items={APP_RELEASE_CHANNEL_OPTIONS} {...bind('channel')} />
+            <StatusSelect items={APP_RELEASE_STATUS_OPTIONS} {...bind('status')} />
+          </>
+        }
         onSearch={handleSearch}
         onReset={handleReset}
-        actions={(
-          <Button icon={<Settings2 size={14} />} theme="light" onClick={() => setAppsModalVisible(true)}>应用管理</Button>
-        )}
-        create={<CreateButton permission="system:app-release:create" onClick={modal.openCreate}>新增版本</CreateButton>}
+        actions={
+          <Button icon={<Settings2 size={14} />} theme="light" onClick={() => setAppsModalVisible(true)}>
+            应用管理
+          </Button>
+        }
+        create={
+          <CreateButton permission="system:app-release:create" onClick={modal.openCreate}>
+            新增版本
+          </CreateButton>
+        }
         filterTitle="筛选条件"
       />
 
@@ -246,31 +301,56 @@ function ReleaseManageTab({ active }: { active: boolean }) {
       <EditFormModal modal={modal} width={660}>
         <Row gutter={16}>
           <Col span={12}>
-            <Form.Select field="appId" label="所属应用" style={{ width: '100%' }}
-              optionList={appOptions} disabled={modal.isEdit}
-              rules={[{ required: true, message: '请选择应用' }]} />
+            <Form.Select
+              field="appId"
+              label="所属应用"
+              style={{ width: '100%' }}
+              optionList={appOptions}
+              disabled={modal.isEdit}
+              rules={[{ required: true, message: '请选择应用' }]}
+            />
           </Col>
           <Col span={12}>
-            <Form.Select field="channel" label="渠道" style={{ width: '100%' }}
-              optionList={APP_RELEASE_CHANNEL_OPTIONS} disabled={isEditLocked} />
+            <Form.Select
+              field="channel"
+              label="渠道"
+              style={{ width: '100%' }}
+              optionList={APP_RELEASE_CHANNEL_OPTIONS}
+              disabled={isEditLocked}
+            />
           </Col>
         </Row>
         <Row gutter={16}>
           <Col span={12}>
-            <Form.Input field="version" label="版本号" placeholder="如 1.86.0" disabled={isEditLocked}
+            <Form.Input
+              field="version"
+              label="版本号"
+              placeholder="如 1.86.0"
+              disabled={isEditLocked}
               rules={[
                 { required: true, message: '版本号不能为空' },
                 { pattern: /^\d+\.\d+\.\d+(?:[-+][\w.-]+)?$/, message: '须为 semver 格式，如 1.2.3' },
-              ]} />
+              ]}
+            />
           </Col>
           <Col span={12}>
-            <Form.Input field="minVersion" label="最低版本" placeholder="低于该版本强制更新（选填）"
-              rules={[{ pattern: /^$|^\d+\.\d+\.\d+(?:[-+][\w.-]+)?$/, message: '须为 semver 格式' }]} />
+            <Form.Input
+              field="minVersion"
+              label="最低版本"
+              placeholder="低于该版本强制更新（选填）"
+              rules={[{ pattern: /^$|^\d+\.\d+\.\d+(?:[-+][\w.-]+)?$/, message: '须为 semver 格式' }]}
+            />
           </Col>
         </Row>
         <FormSliderInput field="rolloutPercent" label="灰度比例" min={0} max={100} suffix="%" />
         <Form.Switch field="mandatory" label="强制更新" />
-        <Form.TextArea field="notes" label="更新日志" placeholder="支持 Markdown，客户端更新弹窗展示" rows={5} maxCount={20000} />
+        <Form.TextArea
+          field="notes"
+          label="更新日志"
+          placeholder="支持 Markdown，客户端更新弹窗展示"
+          rows={5}
+          maxCount={20000}
+        />
       </EditFormModal>
 
       <AppsManageModal visible={appsModalVisible} onClose={() => setAppsModalVisible(false)} />

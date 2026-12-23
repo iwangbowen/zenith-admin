@@ -25,9 +25,14 @@ export const useDeleteWorkflowAutomations = resource.useDelete;
 
 /** 自动化动作执行记录（打开执行记录抽屉时启用） */
 export function useWorkflowAutomationRunList(params: WorkflowAutomationRunListParams, enabled = true) {
-  return useApiQuery(workflowAutomationContract.runs, { query: params }, { enabled, refetchInterval: enabled ? 3000 : false });
+  return useApiQuery(
+    workflowAutomationContract.runs,
+    { query: params },
+    { enabled, refetchInterval: enabled ? 3000 : false },
+  );
 }
 
-export const useRetryWorkflowAutomationRun = () => useApiMutation(workflowAutomationContract.retryRun, {
-  invalidate: (qc) => qc.invalidateQueries({ queryKey: workflowAutomationKeys.runs }),
-});
+export const useRetryWorkflowAutomationRun = () =>
+  useApiMutation(workflowAutomationContract.retryRun, {
+    invalidate: (qc) => qc.invalidateQueries({ queryKey: workflowAutomationKeys.runs }),
+  });

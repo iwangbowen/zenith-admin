@@ -48,9 +48,13 @@ export function registerIotDevicesImport(): void {
     async prepare() {
       const user = currentUser();
       const [products, groups, existingSns] = await Promise.all([
-        db.select({ id: iotProducts.id, name: iotProducts.name }).from(iotProducts)
+        db
+          .select({ id: iotProducts.id, name: iotProducts.name })
+          .from(iotProducts)
           .where(buildWhere(eq(iotProducts.status, 'enabled'), tenantCondition(iotProducts, user))),
-        db.select({ id: iotDeviceGroups.id, name: iotDeviceGroups.name }).from(iotDeviceGroups)
+        db
+          .select({ id: iotDeviceGroups.id, name: iotDeviceGroups.name })
+          .from(iotDeviceGroups)
           .where(tenantCondition(iotDeviceGroups, user)),
         db.select({ sn: iotDevices.sn }).from(iotDevices),
       ]);
@@ -80,7 +84,12 @@ export function registerIotDevicesImport(): void {
         }
         status = normalized;
       }
-      const groupNames = cells.groupNames ? cells.groupNames.split(/[,，]/).map((s) => s.trim()).filter(Boolean) : [];
+      const groupNames = cells.groupNames
+        ? cells.groupNames
+            .split(/[,，]/)
+            .map((s) => s.trim())
+            .filter(Boolean)
+        : [];
       const missingGroups = groupNames.filter((g) => !prepared.groupByName.has(g));
       if (missingGroups.length > 0) throw new Error(`分组不存在: ${missingGroups.join('、')}`);
       return {
@@ -95,19 +104,24 @@ export function registerIotDevicesImport(): void {
     },
     async insertRow(row, prepared) {
       await db.transaction(async (tx) => {
-        const [created] = await tx.insert(iotDevices).values({
-          sn: row.sn,
-          secret: generateDeviceSecret(),
-          productId: row.productId,
-          name: row.name,
-          status: row.status,
-          firmwareVersion: row.firmwareVersion,
-          remark: row.remark,
-          tenantId: prepared.tenantId,
-        }).returning();
+        const [created] = await tx
+          .insert(iotDevices)
+          .values({
+            sn: row.sn,
+            secret: generateDeviceSecret(),
+            productId: row.productId,
+            name: row.name,
+            status: row.status,
+            firmwareVersion: row.firmwareVersion,
+            remark: row.remark,
+            tenantId: prepared.tenantId,
+          })
+          .returning();
         await tx.insert(iotDeviceState).values({ deviceId: created.id });
         if (row.groupIds.length > 0) {
-          await tx.insert(iotDeviceGroupMembers).values(row.groupIds.map((groupId) => ({ groupId, deviceId: created.id })));
+          await tx
+            .insert(iotDeviceGroupMembers)
+            .values(row.groupIds.map((groupId) => ({ groupId, deviceId: created.id })));
         }
       });
       prepared.snSet.add(row.sn);

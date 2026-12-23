@@ -5,13 +5,25 @@ import dayjs from 'dayjs';
 
 export type CmsStatsDimension = NonNullable<CmsStatsReportQuery['dimension']>;
 export function cmsStatsDimensionLabel(dimension: CmsStatsDimension, key: string, label: string): string {
-  return dimension === 'device' ? ANALYTICS_DEVICE_TYPE_LABELS[key as AnalyticsDeviceType] ?? label : label;
+  return dimension === 'device' ? (ANALYTICS_DEVICE_TYPE_LABELS[key as AnalyticsDeviceType] ?? label) : label;
 }
-export { CMS_STAT_DIMENSION_LABELS as DIMENSION_LABELS, CMS_STAT_METRIC_LABELS as METRIC_LABELS } from '@zenith/shared/cms';
-const RATES = new Set<keyof CmsStatMetrics>(['engagementRate', 'bounceRate', 'conversionRate', 'ctr', 'avgScrollDepth', 'readRate', 'searchClickRate']);
+export {
+  CMS_STAT_DIMENSION_LABELS as DIMENSION_LABELS,
+  CMS_STAT_METRIC_LABELS as METRIC_LABELS,
+} from '@zenith/shared/cms';
+const RATES = new Set<keyof CmsStatMetrics>([
+  'engagementRate',
+  'bounceRate',
+  'conversionRate',
+  'ctr',
+  'avgScrollDepth',
+  'readRate',
+  'searchClickRate',
+]);
 export function formatCmsMetric(key: keyof CmsStatMetrics, value: number): string {
   if (RATES.has(key)) return `${value.toFixed(1)}%`;
-  if (key === 'activeMs' || key === 'avgActiveMs') return value < 60_000 ? `${(value / 1000).toFixed(1)} 秒` : `${(value / 60_000).toFixed(1)} 分钟`;
+  if (key === 'activeMs' || key === 'avgActiveMs')
+    return value < 60_000 ? `${(value / 1000).toFixed(1)} 秒` : `${(value / 60_000).toFixed(1)} 分钟`;
   return value.toLocaleString('zh-CN');
 }
 export function displayCmsMetric(metrics: CmsStatMetrics, key: keyof CmsStatMetrics): string {
@@ -28,13 +40,26 @@ export function cmsStatsCsv(rows: readonly (readonly (string | number)[])[]): st
 }
 
 export function cmsStatsDateRange(timeZone: string, now = new Date()): [Date, Date] {
-  const parts = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(now);
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(now);
   const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((item) => item.type === type)?.value;
   const today = dayjs(`${part('year')}-${part('month')}-${part('day')}`);
   return [today.subtract(29, 'day').startOf('day').toDate(), today.endOf('day').toDate()];
 }
 export function formatCmsScopeTime(value: string, timeZone: string): string {
-  const parts = new Intl.DateTimeFormat('zh-CN', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(value.replace(' ', 'T')));
-  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find(item => item.type === type)?.value ?? '';
+  const parts = new Intl.DateTimeFormat('zh-CN', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(new Date(value.replace(' ', 'T')));
+  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((item) => item.type === type)?.value ?? '';
   return `${part('year')}-${part('month')}-${part('day')} ${part('hour')}:${part('minute')}`;
 }

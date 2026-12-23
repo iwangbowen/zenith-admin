@@ -64,24 +64,52 @@ export default function MemberWalletPage() {
   const adjustMutation = useAdjustMemberWallet();
   const refundMutation = useRefundMemberWallet();
 
-  const openModal = (m: 'adjust' | 'refund') => { setMode(m); setModalVisible(true); };
+  const openModal = (m: 'adjust' | 'refund') => {
+    setMode(m);
+    setModalVisible(true);
+  };
 
   const handleSubmit = async () => {
     let values: { memberId: number; amount: number; remark?: string; bizId?: string };
-    try { values = (await formApi.current!.validate()) as { memberId: number; amount: number; remark?: string; bizId?: string }; } catch { abortSubmit('validation'); }
+    try {
+      values = (await formApi.current!.validate()) as {
+        memberId: number;
+        amount: number;
+        remark?: string;
+        bizId?: string;
+      };
+    } catch {
+      abortSubmit('validation');
+    }
     const amount = Math.round(values.amount * 100);
     if (mode === 'adjust') {
       await adjustMutation.mutateAsync({ body: { memberId: values.memberId, amount, remark: values.remark } });
     } else {
       // 退款原因必填由服务端校验兜底，表单 rules 已保证非空
-      await refundMutation.mutateAsync({ body: { memberId: values.memberId, amount, remark: values.remark ?? '', ...(values.bizId ? { bizId: values.bizId } : {}) } });
+      await refundMutation.mutateAsync({
+        body: {
+          memberId: values.memberId,
+          amount,
+          remark: values.remark ?? '',
+          ...(values.bizId ? { bizId: values.bizId } : {}),
+        },
+      });
     }
     Toast.success(mode === 'adjust' ? '已调整' : '已退款');
     setModalVisible(false);
   };
 
   const columns: ColumnProps<MemberWalletTransaction>[] = [
-    { title: '流水编号', dataIndex: 'id', width: 100, render: (id: number) => <Button theme="borderless" onClick={() => setDetailId(id)}>{id}</Button> },
+    {
+      title: '流水编号',
+      dataIndex: 'id',
+      width: 100,
+      render: (id: number) => (
+        <Button theme="borderless" onClick={() => setDetailId(id)}>
+          {id}
+        </Button>
+      ),
+    },
     ledgerMemberColumn<MemberWalletTransaction>(),
     ledgerTypeColumn<MemberWalletTransaction>(WALLET_TX_TYPE_LABELS, TYPE_COLORS),
     { title: '变动(元)', dataIndex: 'amount', width: 110, align: 'right', render: signedYuanChange },
@@ -97,11 +125,20 @@ export default function MemberWalletPage() {
         exportEntity="member.wallet-transactions"
         exportPermission="member:wallet:list"
         filterTitle="钱包流水筛选"
-        create={<>{hasPermission('member:wallet:adjust') ? (
-          <Button type="primary" icon={<WalletCards size={14} />} onClick={() => openModal('adjust')}>调整余额</Button>
-        ) : null}{hasPermission('member:wallet:refund') ? (
-          <Button type="primary" icon={<Undo2 size={14} />} onClick={() => openModal('refund')}>退款</Button>
-        ) : null}</>}
+        create={
+          <>
+            {hasPermission('member:wallet:adjust') ? (
+              <Button type="primary" icon={<WalletCards size={14} />} onClick={() => openModal('adjust')}>
+                调整余额
+              </Button>
+            ) : null}
+            {hasPermission('member:wallet:refund') ? (
+              <Button type="primary" icon={<Undo2 size={14} />} onClick={() => openModal('refund')}>
+                退款
+              </Button>
+            ) : null}
+          </>
+        }
       />
 
       <ConfigurableTable<MemberWalletTransaction>
@@ -111,23 +148,54 @@ export default function MemberWalletPage() {
       />
 
       <MemberWalletTransactionDetail id={detailId} onClose={() => setDetailId(null)} />
-      <AppModal title={mode === 'adjust' ? '调整会员余额' : '会员钱包退款'} visible={modalVisible} width={480}
-        onCancel={() => setModalVisible(false)} onOk={handleSubmit}>
+      <AppModal
+        title={mode === 'adjust' ? '调整会员余额' : '会员钱包退款'}
+        visible={modalVisible}
+        width={480}
+        onCancel={() => setModalVisible(false)}
+        onOk={handleSubmit}
+      >
         {mode === 'refund' && (
-          <Banner type="info" closeIcon={null} style={{ marginBottom: 12 }}
-            description="退款为入账操作：金额将增加到会员钱包余额（如订单/充值退款退回钱包），不会从钱包扣款。" />
+          <Banner
+            type="info"
+            closeIcon={null}
+            style={{ marginBottom: 12 }}
+            description="退款为入账操作：金额将增加到会员钱包余额（如订单/充值退款退回钱包），不会从钱包扣款。"
+          />
         )}
-        <Form key={mode} getFormApi={(api) => { formApi.current = api; }} labelPosition="left" labelWidth={90}>
+        <Form
+          key={mode}
+          getFormApi={(api) => {
+            formApi.current = api;
+          }}
+          labelPosition="left"
+          labelWidth={90}
+        >
           <MemberSelect field="memberId" required />
-          <Form.InputNumber field="amount" label="金额(元)" style={{ width: '100%' }}
+          <Form.InputNumber
+            field="amount"
+            label="金额(元)"
+            style={{ width: '100%' }}
             placeholder={mode === 'adjust' ? '正数增加，负数扣减' : '退款金额（元）'}
-            min={mode === 'refund' ? 0.01 : undefined} precision={2}
-            rules={[{ required: true, message: '请输入金额' }]} />
+            min={mode === 'refund' ? 0.01 : undefined}
+            precision={2}
+            rules={[{ required: true, message: '请输入金额' }]}
+          />
           {mode === 'refund' && (
-            <Form.Input field="bizId" label="业务单号" placeholder="关联的支付/退款单号（可选，便于审计追溯）" maxLength={64} />
+            <Form.Input
+              field="bizId"
+              label="业务单号"
+              placeholder="关联的支付/退款单号（可选，便于审计追溯）"
+              maxLength={64}
+            />
           )}
-          <Form.TextArea field="remark" label="备注" placeholder={mode === 'adjust' ? '调整原因' : '退款原因（必填）'} maxCount={256}
-            rules={mode === 'refund' ? [{ required: true, message: '请填写退款原因' }] : undefined} />
+          <Form.TextArea
+            field="remark"
+            label="备注"
+            placeholder={mode === 'adjust' ? '调整原因' : '退款原因（必填）'}
+            maxCount={256}
+            rules={mode === 'refund' ? [{ required: true, message: '请填写退款原因' }] : undefined}
+          />
         </Form>
       </AppModal>
     </div>

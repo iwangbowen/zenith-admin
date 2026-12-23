@@ -129,10 +129,12 @@ describe('renameWorkflowFormFieldKeys', () => {
   it('字段改名保留图节点与连线身份，不生成第二份流程结构', () => {
     const original = makeFlowData();
     const out = renameWorkflowFormFieldKeys(original, { amount: 'totalAmount' });
-    expect(out.nodes.map(node => ({ id: node.id, key: node.data.key, position: node.position })))
-      .toEqual(original.nodes.map(node => ({ id: node.id, key: node.data.key, position: node.position })));
-    expect(out.edges.map(edge => ({ id: edge.id, source: edge.source, target: edge.target })))
-      .toEqual(original.edges.map(edge => ({ id: edge.id, source: edge.source, target: edge.target })));
+    expect(out.nodes.map((node) => ({ id: node.id, key: node.data.key, position: node.position }))).toEqual(
+      original.nodes.map((node) => ({ id: node.id, key: node.data.key, position: node.position })),
+    );
+    expect(out.edges.map((edge) => ({ id: edge.id, source: edge.source, target: edge.target }))).toEqual(
+      original.edges.map((edge) => ({ id: edge.id, source: edge.source, target: edge.target })),
+    );
     expect(out).not.toHaveProperty('process');
   });
 

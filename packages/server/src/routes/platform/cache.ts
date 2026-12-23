@@ -4,7 +4,21 @@ import { setAuditAfterData, setAuditBeforeData } from '../../middleware/guard';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
 import { lazyService } from '../../lib/lazy-service';
-const { getCacheList, deleteCacheKey, deleteCacheByCategory, deleteAllCache, getCacheBeforeAudit, getCachesByCategoryBeforeAudit, getAllCachesBeforeAudit, getCacheFullValue, getCacheOverview, updateCacheTtl, updateCacheValue, deleteCacheKeys, getCacheKeysBeforeAudit } = lazyService(() => import('../../services/platform/cache.service'));
+const {
+  getCacheList,
+  deleteCacheKey,
+  deleteCacheByCategory,
+  deleteAllCache,
+  getCacheBeforeAudit,
+  getCachesByCategoryBeforeAudit,
+  getAllCachesBeforeAudit,
+  getCacheFullValue,
+  getCacheOverview,
+  updateCacheTtl,
+  updateCacheValue,
+  deleteCacheKeys,
+  getCacheKeysBeforeAudit,
+} = lazyService(() => import('../../services/platform/cache.service'));
 
 const cacheRouter = new OpenAPIHono({ defaultHook: validationHook });
 
@@ -87,6 +101,16 @@ const deleteAllRoute = defineContractRoute(cacheContract.removeAll, {
   },
 });
 
-cacheRouter.openapiRoutes([listRoute, overviewRoute, getValueRoute, updateTtlRoute, updateValueRoute, deleteOneRoute, deleteBatchRoute, deleteByCategoryRoute, deleteAllRoute] as const);
+cacheRouter.openapiRoutes([
+  listRoute,
+  overviewRoute,
+  getValueRoute,
+  updateTtlRoute,
+  updateValueRoute,
+  deleteOneRoute,
+  deleteBatchRoute,
+  deleteByCategoryRoute,
+  deleteAllRoute,
+] as const);
 
 export default cacheRouter;

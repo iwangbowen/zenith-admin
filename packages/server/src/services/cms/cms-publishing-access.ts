@@ -25,8 +25,12 @@ export async function cmsPublishingTaskScopedWhere(access: AsyncTaskAccess = 're
       sql`exists (select 1 from ${cmsSites} where ${cmsSites.id}::text = ${siteId})`,
     )!;
   }
-  return and(taskType, eq(asyncTasks.createdBy, user.userId), sql`exists (
+  return and(
+    taskType,
+    eq(asyncTasks.createdBy, user.userId),
+    sql`exists (
     select 1 from ${cmsSiteUsers}
     where ${cmsSiteUsers.userId} = ${user.userId} and ${cmsSiteUsers.siteId}::text = ${siteId}
-  )`)!;
+  )`,
+  )!;
 }

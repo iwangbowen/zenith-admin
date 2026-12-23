@@ -2,11 +2,7 @@ import { useCallback } from 'react';
 import type { Setter } from '../types';
 
 /** 聊天草稿：localStorage 持久化 + draftsMap 同步 */
-export function useChatDrafts({
-  setDraftsMap,
-}: {
-  setDraftsMap: Setter<Record<number, string>>;
-}) {
+export function useChatDrafts({ setDraftsMap }: { setDraftsMap: Setter<Record<number, string>> }) {
   const DRAFT_STORAGE_KEY = 'zenith_chat_drafts';
 
   const saveDraft = useCallback((convId: number, text: string) => {
@@ -25,7 +21,9 @@ export function useChatDrafts({
         delete next[convId];
         return next;
       });
-    } catch { /* ignore */ }
+    } catch {
+      /* ignore */
+    }
   }, []);
 
   const loadDraft = useCallback((convId: number): string => {

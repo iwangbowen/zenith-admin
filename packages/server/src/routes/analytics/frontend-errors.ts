@@ -8,15 +8,33 @@ import { okBody, validationHook } from '../../lib/openapi-schemas';
 import { getClientIp } from '../../lib/request-helpers';
 import { lazyService } from '../../lib/lazy-service';
 const { runAnalyticsQuery } = lazyService(() => import('../../services/analytics/analytics-query-budget'));
-const { reportError, getErrorOverview, listGroups, getGroupDetail, updateGroup, batchUpdateGroupStatus, deleteGroups, listErrorEvents, cleanErrors, uploadSourceMap, listSourceMaps, deleteSourceMap } = lazyService(() => import('../../services/analytics/frontend-errors.service'));
-const { listAlertRules, createAlertRule, updateAlertRule, deleteAlertRule, listAlertLogs, testAlertRule } = lazyService(() => import('../../services/analytics/error-alert.service'));
+const {
+  reportError,
+  getErrorOverview,
+  listGroups,
+  getGroupDetail,
+  updateGroup,
+  batchUpdateGroupStatus,
+  deleteGroups,
+  listErrorEvents,
+  cleanErrors,
+  uploadSourceMap,
+  listSourceMaps,
+  deleteSourceMap,
+} = lazyService(() => import('../../services/analytics/frontend-errors.service'));
+const { listAlertRules, createAlertRule, updateAlertRule, deleteAlertRule, listAlertLogs, testAlertRule } = lazyService(
+  () => import('../../services/analytics/error-alert.service'),
+);
 
 const r = new OpenAPIHono({ defaultHook: validationHook });
 
 // ─── 上报 ─────────────────────────────────────────────────────────────────────
 // 浏览器错误风暴时该入口会被突发打满：在 server 使用点对契约请求体做 AOT 预编译换事件循环余量
 // （不在 shared 定义点编译，避免把 zod 编译器带进 web 包；strict 保证 schema 不可编译时启动即报错）
-const reportOp = { ...frontendErrorContract.report, body: z.compile(frontendErrorContract.report.body, { strict: true }) };
+const reportOp = {
+  ...frontendErrorContract.report,
+  body: z.compile(frontendErrorContract.report.body, { strict: true }),
+};
 
 const reportRoute = defineContractRoute(reportOp, {
   middleware: [optionalAuthMiddleware, namedRateLimit('error-report')],
@@ -61,7 +79,8 @@ const groupDetailRoute = defineContractRoute(frontendErrorContract.groupDetail, 
 });
 
 const groupUpdateRoute = defineContractRoute(frontendErrorContract.updateGroup, {
-  handler: async (c) => c.json(okBody(await updateGroup(c.req.valid('param').id, c.req.valid('json')), '更新成功'), 200),
+  handler: async (c) =>
+    c.json(okBody(await updateGroup(c.req.valid('param').id, c.req.valid('json')), '更新成功'), 200),
 });
 
 // ─── 错误事件 ─────────────────────────────────────────────────────────────────
@@ -102,7 +121,8 @@ const alertCreateRoute = defineContractRoute(frontendErrorContract.createAlert, 
 });
 
 const alertUpdateRoute = defineContractRoute(frontendErrorContract.updateAlert, {
-  handler: async (c) => c.json(okBody(await updateAlertRule(c.req.valid('param').id, c.req.valid('json')), '更新成功'), 200),
+  handler: async (c) =>
+    c.json(okBody(await updateAlertRule(c.req.valid('param').id, c.req.valid('json')), '更新成功'), 200),
 });
 
 const alertDeleteRoute = defineContractRoute(frontendErrorContract.removeAlert, {
@@ -124,11 +144,24 @@ const alertTestRoute = defineContractRoute(frontendErrorContract.testAlert, {
 });
 
 r.openapiRoutes([
-  reportRoute, overviewRoute,
-  groupListRoute, batchStatusRoute, batchDeleteRoute, groupDetailRoute, groupUpdateRoute,
-  eventListRoute, cleanRoute,
-  sourceMapListRoute, sourceMapUploadRoute, sourceMapDeleteRoute,
-  alertListRoute, alertCreateRoute, alertUpdateRoute, alertDeleteRoute, alertLogListRoute, alertTestRoute,
+  reportRoute,
+  overviewRoute,
+  groupListRoute,
+  batchStatusRoute,
+  batchDeleteRoute,
+  groupDetailRoute,
+  groupUpdateRoute,
+  eventListRoute,
+  cleanRoute,
+  sourceMapListRoute,
+  sourceMapUploadRoute,
+  sourceMapDeleteRoute,
+  alertListRoute,
+  alertCreateRoute,
+  alertUpdateRoute,
+  alertDeleteRoute,
+  alertLogListRoute,
+  alertTestRoute,
 ] as const);
 
 export default r;

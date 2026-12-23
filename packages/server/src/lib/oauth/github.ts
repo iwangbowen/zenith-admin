@@ -16,15 +16,19 @@ export class GitHubProvider implements OAuthProvider {
   }
 
   async getToken(code: string): Promise<OAuthTokenResult> {
-    const resp = await httpPost('https://github.com/login/oauth/access_token', {
-      client_id: this.cfg.clientId,
-      client_secret: this.cfg.clientSecret,
-      code,
-    }, {
-      headers: { Accept: 'application/json' },
-      timeout: 10_000,
-      retries: 1,
-    });
+    const resp = await httpPost(
+      'https://github.com/login/oauth/access_token',
+      {
+        client_id: this.cfg.clientId,
+        client_secret: this.cfg.clientSecret,
+        code,
+      },
+      {
+        headers: { Accept: 'application/json' },
+        timeout: 10_000,
+        retries: 1,
+      },
+    );
     if (!resp.ok) throw new HttpClientError('GitHub token request failed', { status: resp.status, url: resp.url });
     const data = await resp.json<Record<string, unknown>>();
     if (data.error) throw new Error(`GitHub OAuth error: ${(data.error_description || data.error) as string}`);

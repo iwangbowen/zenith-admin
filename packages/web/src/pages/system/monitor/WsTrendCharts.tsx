@@ -61,10 +61,7 @@ export default function WsTrendCharts({ refetchInterval }: Readonly<{ refetchInt
   const [scope, setScope] = useState<TrendScope>('live');
   const live = scope === 'live';
   const liveQuery = useMonitorWsTrend(live ? refetchInterval : false);
-  const historyQuery = useMonitorWsTrendHistory(
-    scope === 'live' ? '1h' : scope,
-    !live,
-  );
+  const historyQuery = useMonitorWsTrendHistory(scope === 'live' ? '1h' : scope, !live);
   const palette = useChartPalette();
   const query = live ? liveQuery : historyQuery;
   const intervalSec = liveQuery.data?.intervalSec ?? 10;
@@ -108,7 +105,9 @@ export default function WsTrendCharts({ refetchInterval }: Readonly<{ refetchInt
         { field: 'users', name: '在线用户', color: palette.success },
         { field: 'idle', name: '空闲连接', color: palette.warning },
       ],
-      note: live ? '瞬时值；空闲 = 最后活动超过 120 秒' : `每个点取该桶末值（${windowLabel}/桶）；空闲 = 最后活动超过 120 秒`,
+      note: live
+        ? '瞬时值；空闲 = 最后活动超过 120 秒'
+        : `每个点取该桶末值（${windowLabel}/桶）；空闲 = 最后活动超过 120 秒`,
     },
     {
       title: '消息速率（条/秒）',
@@ -155,10 +154,18 @@ export default function WsTrendCharts({ refetchInterval }: Readonly<{ refetchInt
     return (
       <div className="ws-monitor-trends">
         <div className="ws-monitor-trends__header">
-          <Text type="tertiary" size="small">连接趋势</Text>
+          <Text type="tertiary" size="small">
+            连接趋势
+          </Text>
           {rangePicker}
         </div>
-        {query.isPending ? <PageLoading inline /> : <Text type="tertiary" size="small">{empty}</Text>}
+        {query.isPending ? (
+          <PageLoading inline />
+        ) : (
+          <Text type="tertiary" size="small">
+            {empty}
+          </Text>
+        )}
       </div>
     );
   }
@@ -184,9 +191,13 @@ export default function WsTrendCharts({ refetchInterval }: Readonly<{ refetchInt
           });
           return (
             <div className="ws-monitor-trend" key={card.title}>
-              <Text strong size="small">{card.title}</Text>
+              <Text strong size="small">
+                {card.title}
+              </Text>
               <LineChart {...spec} options={chartOptions} height={170} />
-              <Text type="tertiary" size="small">{card.note}</Text>
+              <Text type="tertiary" size="small">
+                {card.note}
+              </Text>
             </div>
           );
         })}

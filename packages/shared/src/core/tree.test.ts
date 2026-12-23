@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { buildTree, flattenTree, mapTree } from './tree';
 
-interface Node { id: number; parentId: number | null; name: string; children?: Node[] }
+interface Node {
+  id: number;
+  parentId: number | null;
+  name: string;
+  children?: Node[];
+}
 
 const list: Node[] = [
   { id: 1, parentId: null, name: 'root' },
@@ -30,7 +35,10 @@ describe('tree helpers', () => {
   });
 
   it('buildTree 自环节点提升为根且不丢失', () => {
-    const tree = buildTree<Node>([{ id: 1, parentId: 1, name: 'self' }, { id: 2, parentId: null, name: 'root' }]);
+    const tree = buildTree<Node>([
+      { id: 1, parentId: 1, name: 'self' },
+      { id: 2, parentId: null, name: 'root' },
+    ]);
     const flat = flattenTree(tree);
     expect(new Set(flat.map((n) => n.id))).toEqual(new Set([1, 2]));
     expect(tree.map((n) => n.id)).toContain(1);
@@ -50,7 +58,10 @@ describe('tree helpers', () => {
   });
 
   it('mapTree 递归映射并保留层级', () => {
-    interface MappedNode { key: string; children?: MappedNode[] }
+    interface MappedNode {
+      key: string;
+      children?: MappedNode[];
+    }
     const mapped = mapTree<Node, MappedNode>(buildTree(list), (n) => ({ key: `k${n.id}` }));
     expect(mapped[0].key).toBe('k1');
     expect(mapped[0].children?.[0].children?.[0].key).toBe('k3');

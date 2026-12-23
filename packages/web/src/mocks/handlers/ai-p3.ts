@@ -66,7 +66,8 @@ const BUILTIN_AGENTS: AiBuiltinAgent[] = [
   {
     agentId: 'biz-ops-assistant',
     name: '运营助理（编程式）',
-    description: '代码定义的教学示例：zod 工具查询真实运营数据 + 周报 Workflow 编排（Agent 步骤 + structuredOutput），并把 Workflow 挂为 Agent 工具。',
+    description:
+      '代码定义的教学示例：zod 工具查询真实运营数据 + 周报 Workflow 编排（Agent 步骤 + structuredOutput），并把 Workflow 挂为 Agent 工具。',
     avatar: '🛠️',
     openingMessage: '我是编程式运营助理，可以查询运营快照或生成结构化周报。',
     suggestedQuestions: ['查询本周运营快照', '生成一份运营周报'],
@@ -84,9 +85,7 @@ const toolStore: AiHttpTool[] = [
     method: 'GET',
     urlTemplate: 'https://api.example.com/weather?city={city}',
     headers: null,
-    params: [
-      { name: 'city', type: 'string', description: '城市名称（如 北京）', required: true, location: 'path' },
-    ],
+    params: [{ name: 'city', type: 'string', description: '城市名称（如 北京）', required: true, location: 'path' }],
     isEnabled: true,
     createdAt: '2025-01-01 00:00:00',
     updatedAt: '2025-01-01 00:00:00',
@@ -115,48 +114,60 @@ const datasetStore: AiEvalDataset[] = [
   },
 ];
 const itemStore = new Map<string, AiEvalDatasetItem[]>([
-  ['ds-demo-1', [
-    { id: 'item-1', input: '用一句话解释什么是 RBAC 权限模型', groundTruth: '基于角色的访问控制' },
-    { id: 'item-2', input: '把这句话翻译成英文：今天天气很好', groundTruth: 'The weather is nice today' },
-  ]],
+  [
+    'ds-demo-1',
+    [
+      { id: 'item-1', input: '用一句话解释什么是 RBAC 权限模型', groundTruth: '基于角色的访问控制' },
+      { id: 'item-2', input: '把这句话翻译成英文：今天天气很好', groundTruth: 'The weather is nice today' },
+    ],
+  ],
 ]);
 const experimentStore = new Map<string, AiEvalExperiment[]>([
-  ['ds-demo-1', [
-    {
-      id: 'exp-demo-1',
-      name: 'baseline',
-      datasetId: 'ds-demo-1',
-      targetId: 'zenith-chat',
-      status: 'completed',
-      totalCount: 2,
-      succeededCount: 2,
-      failedCount: 0,
-      avgScores: { 'ground-truth': 0.62 },
-      createdAt: '2025-01-05 10:00:00',
-    },
-  ]],
+  [
+    'ds-demo-1',
+    [
+      {
+        id: 'exp-demo-1',
+        name: 'baseline',
+        datasetId: 'ds-demo-1',
+        targetId: 'zenith-chat',
+        status: 'completed',
+        totalCount: 2,
+        succeededCount: 2,
+        failedCount: 0,
+        avgScores: { 'ground-truth': 0.62 },
+        createdAt: '2025-01-05 10:00:00',
+      },
+    ],
+  ],
 ]);
 const resultStore = new Map<string, AiEvalExperimentResult[]>([
-  ['exp-demo-1', [
-    {
-      itemId: 'item-1',
-      input: '用一句话解释什么是 RBAC 权限模型',
-      groundTruth: '基于角色的访问控制',
-      output: 'RBAC 是基于角色的访问控制模型，通过给用户分配角色、给角色分配权限来管理访问。',
-      scores: { 'ground-truth': 0.71, 'answer-similarity': 0.9 },
-      reasons: { 'answer-similarity': '输出准确表达了「基于角色的访问控制」核心语义，且补充了角色-权限分配机制，语义高度一致。' },
-      error: null,
-    },
-    {
-      itemId: 'item-2',
-      input: '把这句话翻译成英文：今天天气很好',
-      groundTruth: 'The weather is nice today',
-      output: 'The weather is very nice today.',
-      scores: { 'ground-truth': 0.53, 'answer-similarity': 0.85 },
-      reasons: { 'answer-similarity': '译文与期望答案语义一致，仅多出程度副词 very，不影响正确性。' },
-      error: null,
-    },
-  ]],
+  [
+    'exp-demo-1',
+    [
+      {
+        itemId: 'item-1',
+        input: '用一句话解释什么是 RBAC 权限模型',
+        groundTruth: '基于角色的访问控制',
+        output: 'RBAC 是基于角色的访问控制模型，通过给用户分配角色、给角色分配权限来管理访问。',
+        scores: { 'ground-truth': 0.71, 'answer-similarity': 0.9 },
+        reasons: {
+          'answer-similarity':
+            '输出准确表达了「基于角色的访问控制」核心语义，且补充了角色-权限分配机制，语义高度一致。',
+        },
+        error: null,
+      },
+      {
+        itemId: 'item-2',
+        input: '把这句话翻译成英文：今天天气很好',
+        groundTruth: 'The weather is nice today',
+        output: 'The weather is very nice today.',
+        scores: { 'ground-truth': 0.53, 'answer-similarity': 0.85 },
+        reasons: { 'answer-similarity': '译文与期望答案语义一致，仅多出程度副词 very，不影响正确性。' },
+        error: null,
+      },
+    ],
+  ],
 ]);
 
 export const aiP3Handlers = [
@@ -196,7 +207,13 @@ export const aiP3Handlers = [
 
   // ── HTTP 工具（静态 /available 早于动态 /:id）──
   mock(aiHttpToolContract.all, ({ ok }) =>
-    ok([...BUILTIN_TOOLS, ...toolStore.filter((t) => t.isEnabled).map((t) => ({ name: t.name, description: t.description, source: 'http' as const }))])),
+    ok([
+      ...BUILTIN_TOOLS,
+      ...toolStore
+        .filter((t) => t.isEnabled)
+        .map((t) => ({ name: t.name, description: t.description, source: 'http' as const })),
+    ]),
+  ),
   mock(aiHttpToolContract.list, ({ ok }) => ok(toolStore)),
   mock(aiHttpToolContract.create, ({ body, ok }) => {
     const now = mockDateTime();
@@ -278,15 +295,18 @@ export const aiP3Handlers = [
     const list = experimentStore.get(dataset.id) ?? [];
     list.unshift(experiment);
     experimentStore.set(dataset.id, list);
-    resultStore.set(experimentId, items.map((it, i) => ({
-      itemId: it.id,
-      input: it.input,
-      groundTruth: it.groundTruth,
-      output: `【Demo】${body.targetId} 对「${it.input.slice(0, 30)}」的模拟回答（第 ${i + 1} 题）。`,
-      scores: { 'ground-truth': 0.58 },
-      reasons: {},
-      error: null,
-    })));
+    resultStore.set(
+      experimentId,
+      items.map((it, i) => ({
+        itemId: it.id,
+        input: it.input,
+        groundTruth: it.groundTruth,
+        output: `【Demo】${body.targetId} 对「${it.input.slice(0, 30)}」的模拟回答（第 ${i + 1} 题）。`,
+        scores: { 'ground-truth': 0.58 },
+        reasons: {},
+        error: null,
+      })),
+    );
     return ok({ experimentId, name }, '实验已发起');
   }),
 
@@ -295,7 +315,11 @@ export const aiP3Handlers = [
   mock(aiEvalContract.create, ({ body, ok }) => {
     const now = mockDateTime();
     const id = `ds-${Date.now()}`;
-    const items = (body.items ?? []).map((it) => ({ id: `item-${nextItemId++}`, input: it.input, groundTruth: it.groundTruth ?? null }));
+    const items = (body.items ?? []).map((it) => ({
+      id: `item-${nextItemId++}`,
+      input: it.input,
+      groundTruth: it.groundTruth ?? null,
+    }));
     const dataset: AiEvalDataset = {
       id,
       name: body.name,

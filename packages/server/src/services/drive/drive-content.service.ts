@@ -34,7 +34,11 @@ async function resolveNodeFile(node: DriveNodeRow, version?: number) {
 }
 
 /** 第一步：ACL 校验 + 定位对象（不打开流，供路由先解析 Range） */
-export async function prepareDriveNodeContent(nodeId: number, download: boolean, version?: number): Promise<PreparedContent> {
+export async function prepareDriveNodeContent(
+  nodeId: number,
+  download: boolean,
+  version?: number,
+): Promise<PreparedContent> {
   const node = await ensureDriveNodeExists(nodeId, { allowDeleted: true });
   const minRole: DriveRole = download ? 'downloader' : 'viewer';
   await ensureNodeRole(node, minRole, download ? '没有该文件的下载权限' : '没有该文件的访问权限');
@@ -49,8 +53,12 @@ export async function openDriveNodeContent(prepared: PreparedContent, range: Sto
   if (!range || range.start === 0) {
     await Promise.all([
       logDriveActivity({
-        spaceId: node.spaceId, nodeId: node.id, nodeName: node.name, nodeType: 'file',
-        action: download ? 'download' : 'preview', detail: version ? { version } : undefined,
+        spaceId: node.spaceId,
+        nodeId: node.id,
+        nodeName: node.name,
+        nodeType: 'file',
+        action: download ? 'download' : 'preview',
+        detail: version ? { version } : undefined,
       }),
       touchDriveRecent(node.id, download ? 'download' : 'preview'),
     ]);
@@ -61,10 +69,17 @@ export async function openDriveNodeContent(prepared: PreparedContent, range: Sto
 export async function readDriveNodeThumbnail(nodeId: number) {
   const node = await ensureDriveNodeExists(nodeId, { allowDeleted: true });
   await ensureNodeRole(node, 'viewer', '没有该文件的访问权限');
-  const [rendition] = await db.select({ fileId: driveNodeRenditions.fileId }).from(driveNodeRenditions).where(and(
-    eq(driveNodeRenditions.nodeId, node.id), eq(driveNodeRenditions.version, node.currentVersion),
-    eq(driveNodeRenditions.kind, 'thumbnail'), eq(driveNodeRenditions.status, 'ready'),
-  ));
+  const [rendition] = await db
+    .select({ fileId: driveNodeRenditions.fileId })
+    .from(driveNodeRenditions)
+    .where(
+      and(
+        eq(driveNodeRenditions.nodeId, node.id),
+        eq(driveNodeRenditions.version, node.currentVersion),
+        eq(driveNodeRenditions.kind, 'thumbnail'),
+        eq(driveNodeRenditions.status, 'ready'),
+      ),
+    );
   if (!rendition?.fileId) throw new HTTPException(404, { message: '缩略图不存在' });
   const { file, storageConfig } = await getRestrictedFileForRead(rendition.fileId);
   return { node, file, stored: await readStoredFile(file, storageConfig) };
@@ -75,13 +90,26 @@ export async function getDriveNodeAccessUrl(nodeId: number, purpose: 'preview' |
   const node = await ensureDriveNodeExists(nodeId);
   await ensureNodeRole(node, purpose === 'download' ? 'downloader' : 'viewer');
   const { file, storageConfig } = await resolveNodeFile(node);
-  const contentDisposition = purpose === 'download'
-    ? attachmentDisposition(node.name)
-    : undefined;
+  const contentDisposition = purpose === 'download' ? attachmentDisposition(node.name) : undefined;
   const result = await resolveFileAccessUrl(file, storageConfig, { contentDisposition });
   if (result.strategy === 'proxy') {
-    return { url: `/api/drive/nodes/${node.id}/content${purpose === 'download' ? '?download=true' : ''}`, strategy: 'proxy' as const, expiresAt: null };
+    return {
+      url: `/api/drive/nodes/${node.id}/content${purpose === 'download' ? '?download=true' : ''}`,
+      strategy: 'proxy' as const,
+      expiresAt: null,
+    };
   }
-  await logDriveActivity({ spaceId: node.spaceId, nodeId: node.id, nodeName: node.name, nodeType: 'file', action: purpose === 'download' ? 'download' : 'preview', detail: { via: result.strategy } });
-  return { url: result.url, strategy: result.strategy, expiresAt: result.expiresAt ? formatDateTime(result.expiresAt) : null };
+  await logDriveActivity({
+    spaceId: node.spaceId,
+    nodeId: node.id,
+    nodeName: node.name,
+    nodeType: 'file',
+    action: purpose === 'download' ? 'download' : 'preview',
+    detail: { via: result.strategy },
+  });
+  return {
+    url: result.url,
+    strategy: result.strategy,
+    expiresAt: result.expiresAt ? formatDateTime(result.expiresAt) : null,
+  };
 }

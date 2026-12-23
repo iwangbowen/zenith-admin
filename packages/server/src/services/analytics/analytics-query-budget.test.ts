@@ -12,7 +12,9 @@ vi.mock('../../db', () => ({
   withDbExecutor: (_tx: unknown, work: () => Promise<unknown>) => work(),
 }));
 vi.mock('../../config', () => ({ config: { database: { maxConnections: 12 } } }));
-vi.mock('../../lib/context', () => ({ currentUser: () => ({ userId: 1, username: 'admin', tenantId: 1, roles: ['user'] }) }));
+vi.mock('../../lib/context', () => ({
+  currentUser: () => ({ userId: 1, username: 'admin', tenantId: 1, roles: ['user'] }),
+}));
 vi.mock('../../lib/tenant', () => ({ getTenantScopeId: () => 1 }));
 
 import { runAnalyticsQuery } from './analytics-query-budget';

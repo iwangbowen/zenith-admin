@@ -14,12 +14,36 @@ const summary: ObservabilitySummary = {
   partial: true,
   window: window(300),
   sources: [
-    { key: 'infrastructure', status: 'ok', generatedAt: new Date(now - 1000).toISOString(), ageSeconds: 1, error: null },
+    {
+      key: 'infrastructure',
+      status: 'ok',
+      generatedAt: new Date(now - 1000).toISOString(),
+      ageSeconds: 1,
+      error: null,
+    },
     { key: 'monitor-sampler', status: 'not_sampled', generatedAt: null, ageSeconds: null, error: null },
-    { key: 'worker-heartbeat', status: 'ok', generatedAt: new Date(now - 3000).toISOString(), ageSeconds: 3, error: null },
-    { key: 'queue-depth', status: 'stale', generatedAt: new Date(now - 45_000).toISOString(), ageSeconds: 45, error: null },
+    {
+      key: 'worker-heartbeat',
+      status: 'ok',
+      generatedAt: new Date(now - 3000).toISOString(),
+      ageSeconds: 3,
+      error: null,
+    },
+    {
+      key: 'queue-depth',
+      status: 'stale',
+      generatedAt: new Date(now - 45_000).toISOString(),
+      ageSeconds: 45,
+      error: null,
+    },
     { key: 'slo-engine', status: 'ok', generatedAt: new Date(now - 1000).toISOString(), ageSeconds: 1, error: null },
-    { key: 'telemetry', status: 'unavailable', generatedAt: null, ageSeconds: null, error: 'telemetry_initialization_failed' },
+    {
+      key: 'telemetry',
+      status: 'unavailable',
+      generatedAt: null,
+      ageSeconds: null,
+      error: 'telemetry_initialization_failed',
+    },
   ],
   dependencies: {
     database: 'ok',
@@ -28,20 +52,22 @@ const summary: ObservabilitySummary = {
     workers: 'ok',
     telemetry: 'unavailable',
   },
-  slos: [{
-    key: 'api.request.success',
-    name: 'API 请求成功率',
-    target: 0.995,
-    status: 'ok',
-    achieved: 0.999,
-    totalEvents: 1000,
-    badEvents: 1,
-    errorBudgetRemaining: 0.8,
-    burnRateFast: 0.2,
-    burnRateSlow: 0.35,
-    fastWindow: window(300),
-    slowWindow: window(3600),
-  }],
+  slos: [
+    {
+      key: 'api.request.success',
+      name: 'API 请求成功率',
+      target: 0.995,
+      status: 'ok',
+      achieved: 0.999,
+      totalEvents: 1000,
+      badEvents: 1,
+      errorBudgetRemaining: 0.8,
+      burnRateFast: 0.2,
+      burnRateSlow: 0.35,
+      fastWindow: window(300),
+      slowWindow: window(3600),
+    },
+  ],
   capacity: {
     database: { activeConnections: 3, observedConnections: 8, poolLimit: 20, utilization: 0.15 },
     redis: { connectedClients: 20, maxClients: null, utilization: null, usedMemory: 1024 * 1024 },
@@ -57,6 +83,4 @@ const summary: ObservabilitySummary = {
   },
 };
 
-export const observabilityHandlers = [
-  mock(observabilityContract.summary, ({ ok }) => ok(summary, 'success')),
-];
+export const observabilityHandlers = [mock(observabilityContract.summary, ({ ok }) => ok(summary, 'success'))];

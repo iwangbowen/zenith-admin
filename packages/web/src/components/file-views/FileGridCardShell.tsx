@@ -66,7 +66,9 @@ export function FileGridCardShell({
     muted ? 'file-grid-card--muted' : '',
     interactive ? '' : 'file-grid-card--static',
     className ?? '',
-  ].filter(Boolean).join(' ');
+  ]
+    .filter(Boolean)
+    .join(' ');
 
   return (
     <div className={rootClassName} title={title} onContextMenu={onContextMenu}>

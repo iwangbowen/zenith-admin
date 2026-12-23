@@ -8,12 +8,18 @@ import { validationHook } from '../../lib/openapi-schemas';
 
 import { mountCrud } from '../_crud';
 import { lazyService } from '../../lib/lazy-service';
-const { listApps, getApp, createApp, updateApp, deleteApp } = lazyService(() => import('../../services/payment/payment-apps.service'));
+const { listApps, getApp, createApp, updateApp, deleteApp } = lazyService(
+  () => import('../../services/payment/payment-apps.service'),
+);
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 
-mountCrud(router, paymentAppContract,
-  { list: listApps, get: getApp, create: createApp, update: updateApp, remove: deleteApp },
-);
+mountCrud(router, paymentAppContract, {
+  list: listApps,
+  get: getApp,
+  create: createApp,
+  update: updateApp,
+  remove: deleteApp,
+});
 
 export default router;

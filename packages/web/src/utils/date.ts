@@ -56,34 +56,29 @@ export function parseDateTimeParam(value: string | null | undefined): Date | nul
   return parsed.isValid() ? parsed.toDate() : null;
 }
 
-export function formatDateTimeRangeValuesForApi(
-  range: readonly [DefinedDateInput, DefinedDateInput],
-): [string, string];
-export function formatDateTimeRangeValuesForApi(
-  range: DateRangeInput,
-  emptyValue: string,
-): [string, string];
-export function formatDateTimeRangeValuesForApi(
-  range: DateRangeInput,
-): [string | undefined, string | undefined];
+export function formatDateTimeRangeValuesForApi(range: readonly [DefinedDateInput, DefinedDateInput]): [string, string];
+export function formatDateTimeRangeValuesForApi(range: DateRangeInput, emptyValue: string): [string, string];
+export function formatDateTimeRangeValuesForApi(range: DateRangeInput): [string | undefined, string | undefined];
 export function formatDateTimeRangeValuesForApi(
   range: DateRangeInput,
   emptyValue?: string,
 ): [string | undefined, string | undefined] {
-  const formatBound = (value: DateInput) =>
-    value == null ? emptyValue : formatDateTimeForApi(value);
+  const formatBound = (value: DateInput) => (value == null ? emptyValue : formatDateTimeForApi(value));
   return [formatBound(range?.[0]), formatBound(range?.[1])];
 }
 
-export function formatDateTimeRangeForApi(
-  range: readonly [DefinedDateInput, DefinedDateInput],
-): { startTime: string; endTime: string };
-export function formatDateTimeRangeForApi(
-  range: DateRangeInput,
-): { startTime: string | undefined; endTime: string | undefined };
-export function formatDateTimeRangeForApi(
-  range: DateRangeInput,
-): { startTime: string | undefined; endTime: string | undefined } {
+export function formatDateTimeRangeForApi(range: readonly [DefinedDateInput, DefinedDateInput]): {
+  startTime: string;
+  endTime: string;
+};
+export function formatDateTimeRangeForApi(range: DateRangeInput): {
+  startTime: string | undefined;
+  endTime: string | undefined;
+};
+export function formatDateTimeRangeForApi(range: DateRangeInput): {
+  startTime: string | undefined;
+  endTime: string | undefined;
+} {
   if (!range) return { startTime: undefined, endTime: undefined };
   const [startTime, endTime] = formatDateTimeRangeValuesForApi(range, '');
   return { startTime, endTime };
@@ -111,9 +106,18 @@ export function formatDateRangeValuesForApi(range: DateRangeInput): [string | un
 }
 
 /** 日期级区间 → 契约标准端点 `{ startTime, endTime }`（`YYYY-MM-DD`）；端点键名不同的契约用 `formatDateRangeValuesForApi` */
-export function formatDateRangeForApi(range: readonly [DefinedDateInput, DefinedDateInput]): { startTime: string; endTime: string };
-export function formatDateRangeForApi(range: DateRangeInput): { startTime: string | undefined; endTime: string | undefined };
-export function formatDateRangeForApi(range: DateRangeInput): { startTime: string | undefined; endTime: string | undefined } {
+export function formatDateRangeForApi(range: readonly [DefinedDateInput, DefinedDateInput]): {
+  startTime: string;
+  endTime: string;
+};
+export function formatDateRangeForApi(range: DateRangeInput): {
+  startTime: string | undefined;
+  endTime: string | undefined;
+};
+export function formatDateRangeForApi(range: DateRangeInput): {
+  startTime: string | undefined;
+  endTime: string | undefined;
+} {
   const [startTime, endTime] = formatDateRangeValuesForApi(range);
   return { startTime, endTime };
 }

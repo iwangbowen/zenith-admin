@@ -1,6 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ComponentProps } from 'react';
-import { Button, Select, Tag, Form, Pagination, Toast, TreeSelect, JsonViewer, Row, Col, Space, Switch } from '@douyinfe/semi-ui';
+import {
+  Button,
+  Select,
+  Tag,
+  Form,
+  Pagination,
+  Toast,
+  TreeSelect,
+  JsonViewer,
+  Row,
+  Col,
+  Space,
+  Switch,
+} from '@douyinfe/semi-ui';
 import { Plus, BookOpen, ChevronsDownUp, ChevronsUpDown, RefreshCw, Pencil, Trash2 } from 'lucide-react';
 import type { CreateDictInput, CreateDictItemInput, Dict, DictItem } from '@zenith/shared/platform';
 import DateTimeText from '@/components/DateTimeText';
@@ -56,10 +69,9 @@ export default function DictsPage() {
 
   // ─── 字典列表 ──────────────────────────────────────────────────────────────
   const [dicts, setDicts] = useState<Dict[]>([]);
-  const {
-    page, pageSize, setPage, setPageSize,
-    draftParams, setField, submittedParams, handleSearch,
-  } = useListSearch<{ keyword: string }>({ defaults: { keyword: '' }, listKey: dictKeys.lists });
+  const { page, pageSize, setPage, setPageSize, draftParams, setField, submittedParams, handleSearch } = useListSearch<{
+    keyword: string;
+  }>({ defaults: { keyword: '' }, listKey: dictKeys.lists });
   // 已提交筛选 → 契约查询参数：列表与导出共用同一份映射
   const filterQuery = useFilterQuery({
     keyword: submittedParams.keyword,
@@ -91,11 +103,11 @@ export default function DictsPage() {
   // 不在页内时按 id 拉详情兜底，仅确认无效（非法 id / 404）才清参回退
   const explicitId = selectedDictKey !== null ? Number(selectedDictKey) : undefined;
   const explicitIdValid = explicitId !== undefined && Number.isInteger(explicitId) && explicitId > 0;
-  const dictInPage = explicitIdValid ? dicts.find((d) => d.id === explicitId) ?? null : null;
+  const dictInPage = explicitIdValid ? (dicts.find((d) => d.id === explicitId) ?? null) : null;
   const dictFallbackQuery = useDictDetail(explicitId, explicitIdValid && !dictInPage);
-  const explicitDict = dictInPage
-    ?? (dictFallbackQuery.data && dictFallbackQuery.data.id === explicitId ? dictFallbackQuery.data : null);
-  const selectedDict = explicitDict ?? (isNarrowLayout ? null : dicts[0] ?? null);
+  const explicitDict =
+    dictInPage ?? (dictFallbackQuery.data && dictFallbackQuery.data.id === explicitId ? dictFallbackQuery.data : null);
+  const selectedDict = explicitDict ?? (isNarrowLayout ? null : (dicts[0] ?? null));
 
   useEffect(() => {
     if (selectedDictKey === null) return;
@@ -105,7 +117,10 @@ export default function DictsPage() {
   const itemsQuery = useDictItemsById(selectedDict?.id);
   const items = useMemo(() => itemsQuery.data ?? [], [itemsQuery.data]);
   // 字典项全量取回后在客户端过滤：submittedParams 进过滤谓词，「查询 / 重置」仍回源刷新当前字典的项
-  const itemSearch = useListSearch<ItemSearchParams>({ defaults: defaultItemSearch, listKey: dictKeys.items(selectedDict?.id) });
+  const itemSearch = useListSearch<ItemSearchParams>({
+    defaults: defaultItemSearch,
+    listKey: dictKeys.items(selectedDict?.id),
+  });
 
   const saveDictMutation = useSaveDict();
   const dictModal = useEditModal<Dict, Partial<CreateDictInput>>({
@@ -120,7 +135,9 @@ export default function DictsPage() {
   const updateItemMutation = useUpdateDictItem();
   const toggleItemStatusMutation = useUpdateDictItem();
   const deleteItemMutation = useDeleteDictItem();
-  const togglingDictStatusId = toggleDictStatusMutation.isPending ? (toggleDictStatusMutation.variables?.id ?? null) : null;
+  const togglingDictStatusId = toggleDictStatusMutation.isPending
+    ? (toggleDictStatusMutation.variables?.id ?? null)
+    : null;
 
   // 字典项是所选字典的子资源：创建 / 更新契约都绑定 dictId，由 save 适配层按是否有 id 分派；
   // 父级 / 颜色 / 元数据不在 Semi 表单内（Form.Slot 受控控件），在 beforeSave 合入载荷
@@ -137,7 +154,13 @@ export default function DictsPage() {
     },
     useDetail: useDictItemModalDetail,
     defaults: { status: 'enabled', sort: 0 },
-    toValues: (item) => ({ label: item.label, value: item.value, sort: item.sort, status: item.status, remark: item.remark ?? undefined }),
+    toValues: (item) => ({
+      label: item.label,
+      value: item.value,
+      sort: item.sort,
+      status: item.status,
+      remark: item.remark ?? undefined,
+    }),
     beforeSave: (values) => {
       let metadata: Record<string, unknown> | null = null;
       const currentJson = (jsonViewerRef.current?.getValue() ?? metadataStr).trim();
@@ -150,7 +173,12 @@ export default function DictsPage() {
         }
       }
       // 表单值来自 Semi validate()，形状由表单字段决定；label / value 必填由表单 rules 保证
-      return { ...values, parentId: itemParentId ?? undefined, color: itemColor ?? null, metadata } as CreateDictItemInput;
+      return {
+        ...values,
+        parentId: itemParentId ?? undefined,
+        color: itemColor ?? null,
+        metadata,
+      } as CreateDictItemInput;
     },
     labelWidth: 72,
   });
@@ -214,10 +242,8 @@ export default function DictsPage() {
       });
   }, [filteredItems]);
 
-  const {
-    expandedRowKeys, setExpandedRowKeys, allRowKeys,
-    isAllExpanded, toggleExpandAll, onExpandedRowsChange,
-  } = useTreeExpansion(treeItems);
+  const { expandedRowKeys, setExpandedRowKeys, allRowKeys, isAllExpanded, toggleExpandAll, onExpandedRowsChange } =
+    useTreeExpansion(treeItems);
 
   useEffect(() => {
     if (!selectedDict || itemsQuery.data === undefined) return;
@@ -231,10 +257,12 @@ export default function DictsPage() {
     if (!editingItem) return new Set<number>();
     const result = new Set<number>([editingItem.id]);
     const addDescendants = (id: number) => {
-      items.filter((i) => i.parentId === id).forEach((child) => {
-        result.add(child.id);
-        addDescendants(child.id);
-      });
+      items
+        .filter((i) => i.parentId === id)
+        .forEach((child) => {
+          result.add(child.id);
+          addDescendants(child.id);
+        });
     };
     addDescendants(editingItem.id);
     return result;
@@ -253,10 +281,7 @@ export default function DictsPage() {
           disabled: editingSubtreeIds.has(item.id),
           children: buildTree(item.id),
         }));
-    return [
-      { label: '无（根项目）', value: 0, key: '0' },
-      ...buildTree(null),
-    ];
+    return [{ label: '无（根项目）', value: 0, key: '0' }, ...buildTree(null)];
   }, [items, editingSubtreeIds]);
 
   // ─── 字典 CRUD ─────────────────────────────────────────────────────────────
@@ -298,7 +323,10 @@ export default function DictsPage() {
   const itemStatus = useStatusToggle<DictItem>({
     toggle: (item, enabled) => {
       if (!selectedDict) return Promise.resolve();
-      return toggleItemStatusMutation.mutateAsync({ params: { id: selectedDict.id, itemId: item.id }, body: { status: enabled ? 'enabled' : 'disabled' } });
+      return toggleItemStatusMutation.mutateAsync({
+        params: { id: selectedDict.id, itemId: item.id },
+        body: { status: enabled ? 'enabled' : 'disabled' },
+      });
     },
     confirmDisable: (item) => ({ danger: true, title: `确认禁用字典项「${item.label}」？`, okText: '确认禁用' }),
     disabled: !selectedDict || !hasPermission('system:dict:item'),
@@ -325,25 +353,47 @@ export default function DictsPage() {
         onClick={() => selectDict(dict)}
         primary={dict.name}
         secondary={dict.code}
-        meta={dict.status === 'disabled'
-          ? <span style={{ flex: 1, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}><span><DateTimeText value={dict.createdAt} /></span><Tag size="small" color="grey">停用</Tag></span>
-          : <DateTimeText value={dict.createdAt} />
+        meta={
+          dict.status === 'disabled' ? (
+            <span style={{ flex: 1, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <span>
+                <DateTimeText value={dict.createdAt} />
+              </span>
+              <Tag size="small" color="grey">
+                停用
+              </Tag>
+            </span>
+          ) : (
+            <DateTimeText value={dict.createdAt} />
+          )
         }
         style={dict.status === 'disabled' ? { opacity: 0.55 } : undefined}
         extra={
-          <NavListItemActions items={[
-            { key: 'edit', label: '编辑', icon: <Pencil size={14} />, hidden: !hasPermission('system:dict:update'), onClick: () => void openEditDict(dict) },
-            {
-              key: 'delete', label: '删除', icon: <Trash2 size={14} />, danger: true, hidden: !hasPermission('system:dict:delete'),
-              onClick: () => {
-                confirmDelete({
-                  title: '确认删除此字典？',
-                  content: '字典下的所有字典项也将一并删除',
-                  onOk: () => handleDictDelete(dict.id),
-                });
+          <NavListItemActions
+            items={[
+              {
+                key: 'edit',
+                label: '编辑',
+                icon: <Pencil size={14} />,
+                hidden: !hasPermission('system:dict:update'),
+                onClick: () => void openEditDict(dict),
               },
-            },
-          ]} />
+              {
+                key: 'delete',
+                label: '删除',
+                icon: <Trash2 size={14} />,
+                danger: true,
+                hidden: !hasPermission('system:dict:delete'),
+                onClick: () => {
+                  confirmDelete({
+                    title: '确认删除此字典？',
+                    content: '字典下的所有字典项也将一并删除',
+                    onOk: () => handleDictDelete(dict.id),
+                  });
+                },
+              },
+            ]}
+          />
         }
       />
     );
@@ -355,10 +405,23 @@ export default function DictsPage() {
       headerExtra={
         <Space spacing={6}>
           <ExportButton entity="system.dicts" query={filterQuery} />
-          <NavListItemActions items={[
-            { key: 'refresh', label: '刷新', icon: <RefreshCw size={14} />, onClick: () => void dictListQuery.refetch() },
-            { key: 'create', label: '新增字典', icon: <Plus size={14} />, hidden: !hasPermission('system:dict:create'), onClick: dictModal.openCreate },
-          ]} />
+          <NavListItemActions
+            items={[
+              {
+                key: 'refresh',
+                label: '刷新',
+                icon: <RefreshCw size={14} />,
+                onClick: () => void dictListQuery.refetch(),
+              },
+              {
+                key: 'create',
+                label: '新增字典',
+                icon: <Plus size={14} />,
+                hidden: !hasPermission('system:dict:create'),
+                onClick: dictModal.openCreate,
+              },
+            ]}
+          />
         </Space>
       }
       search={{
@@ -406,8 +469,18 @@ export default function DictsPage() {
   });
 
   const itemColumns: ColumnProps<DictItem>[] = [
-    { title: '标签', dataIndex: 'label', width: 160, render: (v: string, record: DictItem) =>
-      record.color ? <Tag color={tagColor(record.color)} size="small">{v}</Tag> : renderEllipsis(v)
+    {
+      title: '标签',
+      dataIndex: 'label',
+      width: 160,
+      render: (v: string, record: DictItem) =>
+        record.color ? (
+          <Tag color={tagColor(record.color)} size="small">
+            {v}
+          </Tag>
+        ) : (
+          renderEllipsis(v)
+        ),
     },
     { title: '键值', dataIndex: 'value', width: 160, render: renderEllipsis },
     { title: '排序', dataIndex: 'sort', width: 70, align: 'center' },
@@ -417,16 +490,17 @@ export default function DictsPage() {
     operationColumn,
   ];
 
-  const renderItemExpandButton = () => allRowKeys.length > 0 ? (
-    <Button
-      type="primary"
-      icon={isAllExpanded ? <ChevronsDownUp size={14} /> : <ChevronsUpDown size={14} />}
-      onClick={toggleExpandAll}
-      disabled={!selectedDict}
-    >
-      {isAllExpanded ? '全部折叠' : '全部展开'}
-    </Button>
-  ) : null;
+  const renderItemExpandButton = () =>
+    allRowKeys.length > 0 ? (
+      <Button
+        type="primary"
+        icon={isAllExpanded ? <ChevronsDownUp size={14} /> : <ChevronsUpDown size={14} />}
+        onClick={toggleExpandAll}
+        disabled={!selectedDict}
+      >
+        {isAllExpanded ? '全部折叠' : '全部展开'}
+      </Button>
+    ) : null;
 
   const dictDetail = (
     <>
@@ -437,13 +511,17 @@ export default function DictsPage() {
               <BookOpen size={16} />
               <span title={selectedDict.name}>{selectedDict.name}</span>
             </div>
-            <Tag size="small" color="blue">{selectedDict.code}</Tag>
+            <Tag size="small" color="blue">
+              {selectedDict.code}
+            </Tag>
             <Switch
               size="small"
               checked={selectedDict.status === 'enabled'}
               loading={togglingDictStatusId === selectedDict.id}
               disabled={!hasPermission('system:dict:update')}
-              onChange={(checked: boolean) => void handleToggleDictStatus(selectedDict, checked ? 'enabled' : 'disabled')}
+              onChange={(checked: boolean) =>
+                void handleToggleDictStatus(selectedDict, checked ? 'enabled' : 'disabled')
+              }
             />
           </>
         ) : (
@@ -452,24 +530,20 @@ export default function DictsPage() {
       </MasterDetailLayout.Header>
       <MasterDetailLayout.Body>
         <ListSearchToolbar
-          keyword={(
+          keyword={
             <KeywordInput
               placeholder="标签/键值"
               {...itemSearch.bindKeyword('keyword')}
               width={180}
               disabled={!selectedDict}
             />
-          )}
-          filters={(
-            <StatusSelect
-              items={statusItems}
-              {...itemSearch.bind('status')}
-              disabled={!selectedDict}
-            />
-          )}
+          }
+          filters={<StatusSelect items={statusItems} {...itemSearch.bind('status')} disabled={!selectedDict} />}
           onSearch={itemSearch.handleSearch}
           onReset={itemSearch.handleReset}
-          create={<CreateButton permission="system:dict:item" onClick={() => openCreateItem()} disabled={!selectedDict} />}
+          create={
+            <CreateButton permission="system:dict:item" onClick={() => openCreateItem()} disabled={!selectedDict} />
+          }
           actions={renderItemExpandButton()}
           filterTitle="字典项筛选"
           actionTitle="字典项操作"
@@ -510,10 +584,25 @@ export default function DictsPage() {
 
       {/* 字典创建/编辑 Modal */}
       <EditFormModal modal={dictModal} width={480}>
-        <Form.Input field="name" label="字典名称" placeholder="请输入字典名称" style={{ width: '100%' }} rules={[{ required: true, message: '请输入字典名称' }]} />
-        <Form.Input field="code" label="字典编码" placeholder="请输入字典编码" style={{ width: '100%' }} rules={[{ required: true, message: '请输入字典编码' }]} />
+        <Form.Input
+          field="name"
+          label="字典名称"
+          placeholder="请输入字典名称"
+          style={{ width: '100%' }}
+          rules={[{ required: true, message: '请输入字典名称' }]}
+        />
+        <Form.Input
+          field="code"
+          label="字典编码"
+          placeholder="请输入字典编码"
+          style={{ width: '100%' }}
+          rules={[{ required: true, message: '请输入字典编码' }]}
+        />
         <Form.Input field="description" label="描述" placeholder="请输入描述" style={{ width: '100%' }} />
-        <Form.Select field="status" label="状态" style={{ width: '100%' }}
+        <Form.Select
+          field="status"
+          label="状态"
+          style={{ width: '100%' }}
           optionList={statusOptions}
           placeholder="请选择状态"
         />
@@ -523,10 +612,22 @@ export default function DictsPage() {
       <EditFormModal modal={itemModal} width={600}>
         <Row gutter={16}>
           <Col span={12}>
-            <Form.Input field="label" label="标签" placeholder="请输入标签" style={{ width: '100%' }} rules={[{ required: true, message: '请输入标签' }]} />
+            <Form.Input
+              field="label"
+              label="标签"
+              placeholder="请输入标签"
+              style={{ width: '100%' }}
+              rules={[{ required: true, message: '请输入标签' }]}
+            />
           </Col>
           <Col span={12}>
-            <Form.Input field="value" label="键值" placeholder="请输入键值" style={{ width: '100%' }} rules={[{ required: true, message: '请输入键值' }]} />
+            <Form.Input
+              field="value"
+              label="键值"
+              placeholder="请输入键值"
+              style={{ width: '100%' }}
+              rules={[{ required: true, message: '请输入键值' }]}
+            />
           </Col>
         </Row>
 
@@ -561,12 +662,43 @@ export default function DictsPage() {
           <Col span={12}>
             <Form.Slot label={{ text: '颜色' }}>
               {(() => {
-                const TAG_COLORS = ['amber', 'blue', 'cyan', 'green', 'grey', 'indigo', 'light-blue', 'light-green', 'lime', 'orange', 'pink', 'purple', 'red', 'teal', 'violet', 'yellow', 'white'];
+                const TAG_COLORS = [
+                  'amber',
+                  'blue',
+                  'cyan',
+                  'green',
+                  'grey',
+                  'indigo',
+                  'light-blue',
+                  'light-green',
+                  'lime',
+                  'orange',
+                  'pink',
+                  'purple',
+                  'red',
+                  'teal',
+                  'violet',
+                  'yellow',
+                  'white',
+                ];
                 const COLOR_LABELS: Record<string, string> = {
-                  amber: '琥珀', blue: '蓝色', cyan: '青色', green: '绿色', grey: '灰色',
-                  indigo: '靛蓝', 'light-blue': '浅蓝', 'light-green': '浅绿', lime: '柠绿',
-                  orange: '橙色', pink: '粉色', purple: '紫色', red: '红色', teal: '蓝绿',
-                  violet: '紫罗兰', yellow: '黄色', white: '白色',
+                  amber: '琥珀',
+                  blue: '蓝色',
+                  cyan: '青色',
+                  green: '绿色',
+                  grey: '灰色',
+                  indigo: '靛蓝',
+                  'light-blue': '浅蓝',
+                  'light-green': '浅绿',
+                  lime: '柠绿',
+                  orange: '橙色',
+                  pink: '粉色',
+                  purple: '紫色',
+                  red: '红色',
+                  teal: '蓝绿',
+                  violet: '紫罗兰',
+                  yellow: '黄色',
+                  white: '白色',
                 };
                 return (
                   <Select
@@ -598,13 +730,17 @@ export default function DictsPage() {
                           textAlign: 'left',
                         }}
                       >
-                        <Tag color={tagColor(value as string)} size="small">{label as string}</Tag>
+                        <Tag color={tagColor(value as string)} size="small">
+                          {label as string}
+                        </Tag>
                       </button>
                     )}
                   >
                     {TAG_COLORS.map((c) => (
                       <Select.Option key={c} value={c} label={COLOR_LABELS[c] ?? c}>
-                        <Tag color={tagColor(c)} size="small">{COLOR_LABELS[c] ?? c}</Tag>
+                        <Tag color={tagColor(c)} size="small">
+                          {COLOR_LABELS[c] ?? c}
+                        </Tag>
                       </Select.Option>
                     ))}
                   </Select>
@@ -623,13 +759,7 @@ export default function DictsPage() {
         <Row gutter={16}>
           <Col span={24}>
             <Form.Slot label={{ text: '元数据' }}>
-              <JsonViewer
-                key={metadataStr}
-                ref={jsonViewerRef}
-                value={metadataStr}
-                height={200}
-                width="100%"
-              />
+              <JsonViewer key={metadataStr} ref={jsonViewerRef} value={metadataStr} height={200} width="100%" />
             </Form.Slot>
           </Col>
         </Row>

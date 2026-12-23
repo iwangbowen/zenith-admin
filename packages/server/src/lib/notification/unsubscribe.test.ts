@@ -21,7 +21,12 @@ describe('unsubscribe token wire format', () => {
   it('签发结果与原始公式逐字节一致（默认 60 天有效）', () => {
     vi.useFakeTimers();
     vi.setSystemTime(NOW);
-    const payload = { recipientType: 'user' as const, recipientId: 42, scope: 'event' as const, eventKey: 'workflow.task.assigned' };
+    const payload = {
+      recipientType: 'user' as const,
+      recipientId: 42,
+      scope: 'event' as const,
+      eventKey: 'workflow.task.assigned',
+    };
     const token = createUnsubscribeToken(payload);
     expect(token).toBe(goldenToken({ ...payload, exp: NOW + 60 * 86_400_000 }));
     expect(token).not.toContain('=');
@@ -38,7 +43,13 @@ describe('unsubscribe token wire format', () => {
   it('校验：合法令牌还原载荷；过期 / 篡改 / 缺段返回 null', () => {
     vi.useFakeTimers();
     vi.setSystemTime(NOW);
-    const live: UnsubscribePayload = { recipientType: 'user', recipientId: 42, scope: 'event', eventKey: 'k', exp: NOW + 1000 };
+    const live: UnsubscribePayload = {
+      recipientType: 'user',
+      recipientId: 42,
+      scope: 'event',
+      eventKey: 'k',
+      exp: NOW + 1000,
+    };
     expect(verifyUnsubscribeToken(goldenToken(live))).toEqual(live);
     expect(verifyUnsubscribeToken(goldenToken({ ...live, exp: NOW - 1 }))).toBeNull();
     const token = goldenToken(live);
@@ -53,11 +64,21 @@ describe('unsubscribe token wire format', () => {
   it('校验：载荷字段不合法返回 null', () => {
     vi.useFakeTimers();
     vi.setSystemTime(NOW);
-    const base: UnsubscribePayload = { recipientType: 'user', recipientId: 1, scope: 'event', eventKey: 'k', exp: NOW + 1000 };
+    const base: UnsubscribePayload = {
+      recipientType: 'user',
+      recipientId: 1,
+      scope: 'event',
+      eventKey: 'k',
+      exp: NOW + 1000,
+    };
     expect(verifyUnsubscribeToken(goldenToken({ ...base, recipientType: 'admin' as never }))).toBeNull();
     expect(verifyUnsubscribeToken(goldenToken({ ...base, recipientId: 0 }))).toBeNull();
     expect(verifyUnsubscribeToken(goldenToken({ ...base, scope: 'sms' as never }))).toBeNull();
     expect(verifyUnsubscribeToken(goldenToken({ ...base, eventKey: undefined }))).toBeNull();
-    expect(verifyUnsubscribeToken(goldenToken({ ...base, scope: 'all-email', eventKey: undefined }))).toEqual({ ...base, scope: 'all-email', eventKey: undefined });
+    expect(verifyUnsubscribeToken(goldenToken({ ...base, scope: 'all-email', eventKey: undefined }))).toEqual({
+      ...base,
+      scope: 'all-email',
+      eventKey: undefined,
+    });
   });
 });

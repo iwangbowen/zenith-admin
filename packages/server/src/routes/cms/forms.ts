@@ -33,7 +33,9 @@ const deleteSubmissionsRoute = defineContractRoute(cmsFormContract.deleteSubmiss
   },
 });
 
-mountCrud(router, cmsFormContract,
+mountCrud(
+  router,
+  cmsFormContract,
   {
     list: listCmsForms,
     get: async (id: number) => mapCmsForm(await ensureCmsFormExists(id)),

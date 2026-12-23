@@ -53,14 +53,23 @@ const DRAIN_BUDGET_MS = 45_000;
 
 /** 已超过一次正常回收窗口仍持有旧认领，说明补投链路未能自动推进。 */
 export function stuckNotificationOutboxCondition(asOf = new Date()) {
-  return and(eq(notificationOutbox.status, 'pending'), lt(notificationOutbox.claimedAt, new Date(asOf.getTime() - 2 * CLAIM_TIMEOUT_MS)));
+  return and(
+    eq(notificationOutbox.status, 'pending'),
+    lt(notificationOutbox.claimedAt, new Date(asOf.getTime() - 2 * CLAIM_TIMEOUT_MS)),
+  );
 }
 
 /** 包括到期摘要；将可回收认领计入积压，免打扰尚未到期的通知不计入。 */
 function pendingNotificationOutboxCondition(asOf: Date) {
-  return and(eq(notificationOutbox.status, 'pending'), lt(notificationOutbox.attempts, MAX_ATTEMPTS),
+  return and(
+    eq(notificationOutbox.status, 'pending'),
+    lt(notificationOutbox.attempts, MAX_ATTEMPTS),
     or(isNull(notificationOutbox.scheduledAt), lte(notificationOutbox.scheduledAt, asOf)),
-    or(isNull(notificationOutbox.claimedAt), lte(notificationOutbox.claimedAt, new Date(asOf.getTime() - CLAIM_TIMEOUT_MS))));
+    or(
+      isNull(notificationOutbox.claimedAt),
+      lte(notificationOutbox.claimedAt, new Date(asOf.getTime() - CLAIM_TIMEOUT_MS)),
+    ),
+  );
 }
 
 export async function getNotificationOutboxHealth(): Promise<JobSourceRawSummary> {
@@ -68,32 +77,67 @@ export async function getNotificationOutboxHealth(): Promise<JobSourceRawSummary
   const since = new Date(now.getTime() - 86_400_000);
   const hour = new Date(now.getTime() - 3_600_000);
   const due = pendingNotificationOutboxCondition(now);
-  const [row] = await db.select({
-    pending: sql<number>`count(*) filter (where ${due})::int`,
-    running: sql<number>`count(*) filter (where ${notificationOutbox.status} = 'pending' and ${gt(notificationOutbox.claimedAt, new Date(now.getTime() - CLAIM_TIMEOUT_MS))})::int`,
-    stuck: sql<number>`count(*) filter (where ${stuckNotificationOutboxCondition(now)})::int`,
-    dead: sql<number>`count(*) filter (where ${notificationOutbox.status} = 'failed')::int`,
-    failed24h: sql<number>`count(*) filter (where ${notificationOutbox.status} = 'failed' and ${notificationOutbox.finishedAt} >= ${sql.param(since, notificationOutbox.finishedAt)})::int`,
-    succeeded24h: sql<number>`count(*) filter (where ${notificationOutbox.status} = 'done' and ${notificationOutbox.finishedAt} >= ${sql.param(since, notificationOutbox.finishedAt)})::int`,
-    failed1h: sql<number>`count(*) filter (where ${notificationOutbox.status} = 'failed' and ${notificationOutbox.finishedAt} >= ${sql.param(hour, notificationOutbox.finishedAt)})::int`,
-    oldestPendingAgeSec: sql<number | null>`floor(extract(epoch from (${sql.param(now, notificationOutbox.scheduledAt)}::timestamptz - min(coalesce(${notificationOutbox.scheduledAt}, ${notificationOutbox.createdAt})) filter (where ${due}))))::int`,
-  }).from(notificationOutbox).where(or(inArray(notificationOutbox.status, ['pending', 'failed']), and(eq(notificationOutbox.status, 'done'), gte(notificationOutbox.finishedAt, since))));
+  const [row] = await db
+    .select({
+      pending: sql<number>`count(*) filter (where ${due})::int`,
+      running: sql<number>`count(*) filter (where ${notificationOutbox.status} = 'pending' and ${gt(notificationOutbox.claimedAt, new Date(now.getTime() - CLAIM_TIMEOUT_MS))})::int`,
+      stuck: sql<number>`count(*) filter (where ${stuckNotificationOutboxCondition(now)})::int`,
+      dead: sql<number>`count(*) filter (where ${notificationOutbox.status} = 'failed')::int`,
+      failed24h: sql<number>`count(*) filter (where ${notificationOutbox.status} = 'failed' and ${notificationOutbox.finishedAt} >= ${sql.param(since, notificationOutbox.finishedAt)})::int`,
+      succeeded24h: sql<number>`count(*) filter (where ${notificationOutbox.status} = 'done' and ${notificationOutbox.finishedAt} >= ${sql.param(since, notificationOutbox.finishedAt)})::int`,
+      failed1h: sql<number>`count(*) filter (where ${notificationOutbox.status} = 'failed' and ${notificationOutbox.finishedAt} >= ${sql.param(hour, notificationOutbox.finishedAt)})::int`,
+      oldestPendingAgeSec: sql<
+        number | null
+      >`floor(extract(epoch from (${sql.param(now, notificationOutbox.scheduledAt)}::timestamptz - min(coalesce(${notificationOutbox.scheduledAt}, ${notificationOutbox.createdAt})) filter (where ${due}))))::int`,
+    })
+    .from(notificationOutbox)
+    .where(
+      or(
+        inArray(notificationOutbox.status, ['pending', 'failed']),
+        and(eq(notificationOutbox.status, 'done'), gte(notificationOutbox.finishedAt, since)),
+      ),
+    );
   return {
-    counts: { pending: row?.pending ?? 0, running: row?.running ?? 0, stuck: row?.stuck ?? 0, dead: row?.dead ?? 0, failed24h: row?.failed24h ?? 0, succeeded24h: row?.succeeded24h ?? 0 },
-    oldestPendingAgeSec: row?.oldestPendingAgeSec ?? null, failed1h: row?.failed1h ?? 0, issues: [],
+    counts: {
+      pending: row?.pending ?? 0,
+      running: row?.running ?? 0,
+      stuck: row?.stuck ?? 0,
+      dead: row?.dead ?? 0,
+      failed24h: row?.failed24h ?? 0,
+      succeeded24h: row?.succeeded24h ?? 0,
+    },
+    oldestPendingAgeSec: row?.oldestPendingAgeSec ?? null,
+    failed1h: row?.failed1h ?? 0,
+    issues: [],
   };
 }
 
 export async function listStuckOutbox(limit: number): Promise<JobStuckItem[]> {
   const now = new Date();
-  const rows = await db.select({ id: notificationOutbox.id, eventKey: notificationOutbox.eventKey, status: notificationOutbox.status,
-    claimedAt: notificationOutbox.claimedAt, attempts: notificationOutbox.attempts, lastError: notificationOutbox.lastError,
-  }).from(notificationOutbox).where(stuckNotificationOutboxCondition(now)).orderBy(asc(notificationOutbox.claimedAt), asc(notificationOutbox.id)).limit(limit);
-  return rows.map(row => ({
-    source: 'notification-outbox', refId: String(row.id), title: row.eventKey, status: row.status,
-    startedAt: row.claimedAt ? formatDateTime(row.claimedAt) : null, lastSeenAt: row.claimedAt ? formatDateTime(row.claimedAt) : null,
+  const rows = await db
+    .select({
+      id: notificationOutbox.id,
+      eventKey: notificationOutbox.eventKey,
+      status: notificationOutbox.status,
+      claimedAt: notificationOutbox.claimedAt,
+      attempts: notificationOutbox.attempts,
+      lastError: notificationOutbox.lastError,
+    })
+    .from(notificationOutbox)
+    .where(stuckNotificationOutboxCondition(now))
+    .orderBy(asc(notificationOutbox.claimedAt), asc(notificationOutbox.id))
+    .limit(limit);
+  return rows.map((row) => ({
+    source: 'notification-outbox',
+    refId: String(row.id),
+    title: row.eventKey,
+    status: row.status,
+    startedAt: row.claimedAt ? formatDateTime(row.claimedAt) : null,
+    lastSeenAt: row.claimedAt ? formatDateTime(row.claimedAt) : null,
     ageSec: row.claimedAt ? Math.max(0, Math.floor((now.getTime() - row.claimedAt.getTime()) / 1000)) : 0,
-    nodeId: null, detail: row.lastError ?? `已尝试 ${row.attempts} 次`, drillDown: null,
+    nodeId: null,
+    detail: row.lastError ?? `已尝试 ${row.attempts} 次`,
+    drillDown: null,
   }));
 }
 export interface NotifyInput<K extends NotificationEventKey> {
@@ -157,9 +201,12 @@ async function persistNotification<K extends NotificationEventKey>(
     throw new Error(`未注册的通知事件：${String(eventKey)}`);
   }
   const subjects = normalizeAuditSubjects(input.subjectRefs ?? []);
-  if (subjects.some((subject) => !isCanonicalEntityType(subject.type))) throw new Error('Notification has an unregistered subject type');
-  if (subjects.length > 0 && input.tenantId === undefined) throw new Error('Notification subjects require their business tenant');
-  const [row] = await executor.insert(notificationOutbox)
+  if (subjects.some((subject) => !isCanonicalEntityType(subject.type)))
+    throw new Error('Notification has an unregistered subject type');
+  if (subjects.length > 0 && input.tenantId === undefined)
+    throw new Error('Notification subjects require their business tenant');
+  const [row] = await executor
+    .insert(notificationOutbox)
     .values(buildValues(eventKey, input))
     // 幂等键是部分唯一索引（仅 dedupe_key 非空时生效），
     // ON CONFLICT 必须同时给出索引谓词，否则 PG 无法推断仲裁索引（42P10）
@@ -170,13 +217,15 @@ async function persistNotification<K extends NotificationEventKey>(
     .returning({ id: notificationOutbox.id });
   if (!row) return null;
   if (subjects.length > 0) {
-    await executor.insert(notificationOutboxSubjects).values(subjects.map((subject) => ({
-      outboxId: row.id,
-      tenantId: input.tenantId ?? null,
-      entityType: subject.type,
-      entityKey: subject.key,
-      role: subject.role,
-    })));
+    await executor.insert(notificationOutboxSubjects).values(
+      subjects.map((subject) => ({
+        outboxId: row.id,
+        tenantId: input.tenantId ?? null,
+        entityType: subject.type,
+        entityKey: subject.key,
+        role: subject.role,
+      })),
+    );
     await recordDomainEvent(executor, {
       eventType: 'messaging.notification.queued',
       payload: { eventKey },
@@ -239,27 +288,46 @@ function claimableCondition(now: Date) {
 async function deliverClaimedRow(row: NotificationOutboxRow): Promise<void> {
   let summary: DeliverSummary;
   try {
-    summary = await runWithPersistedOtelContext(row, () => runWithCorrelationId(row.correlationId ?? `notification:${row.id}`, () =>
-      runWithParentRef(`notification:${row.id}`, () => withAsyncSpan('zenith.notification.dispatch', () => deliverOutboxRow(row), {
-        'zenith.async.kind': 'notification_dispatch',
-        'zenith.notification.event': row.eventKey,
-      }))));
+    summary = await runWithPersistedOtelContext(row, () =>
+      runWithCorrelationId(row.correlationId ?? `notification:${row.id}`, () =>
+        runWithParentRef(`notification:${row.id}`, () =>
+          withAsyncSpan('zenith.notification.dispatch', () => deliverOutboxRow(row), {
+            'zenith.async.kind': 'notification_dispatch',
+            'zenith.notification.event': row.eventKey,
+          }),
+        ),
+      ),
+    );
   } catch (err) {
     const attempts = row.attempts + 1;
     const status = attempts >= MAX_ATTEMPTS ? 'failed' : 'pending';
     const lastError = (err instanceof Error ? err.message : String(err)).slice(0, 500);
     // 保留认领时间：下一次重试要等认领超时，而不是被紧接着的补投轮次立刻再打一遍
     await db.transaction(async (tx) => {
-      const [updated] = await tx.update(notificationOutbox).set({ attempts, status, lastError, claimedAt: new Date(), finishedAt: status === 'failed' ? new Date() : null })
-        .where(claimedRowCondition(row)).returning();
-      if (updated && status === 'failed') await recordNotificationOutcome(tx, updated, 'failed', { sent: 0, failed: 0, deferred: 0, suppressed: 0 });
+      const [updated] = await tx
+        .update(notificationOutbox)
+        .set({
+          attempts,
+          status,
+          lastError,
+          claimedAt: new Date(),
+          finishedAt: status === 'failed' ? new Date() : null,
+        })
+        .where(claimedRowCondition(row))
+        .returning();
+      if (updated && status === 'failed')
+        await recordNotificationOutcome(tx, updated, 'failed', { sent: 0, failed: 0, deferred: 0, suppressed: 0 });
     });
     logger.error('[notification-outbox] 派发失败', { id: row.id, attempts, lastError });
     return;
   }
   // Do not turn a failed state/event commit into a delivery failure: the claim expires and retries safely.
   await db.transaction(async (tx) => {
-    const [updated] = await tx.update(notificationOutbox).set({ status: 'done', finishedAt: new Date() }).where(claimedRowCondition(row)).returning();
+    const [updated] = await tx
+      .update(notificationOutbox)
+      .set({ status: 'done', finishedAt: new Date() })
+      .where(claimedRowCondition(row))
+      .returning();
     if (updated) await recordNotificationOutcome(tx, updated, 'done', summary);
   });
   if (summary.failed > 0) {
@@ -268,9 +336,12 @@ async function deliverClaimedRow(row: NotificationOutboxRow): Promise<void> {
 }
 
 function claimedRowCondition(row: NotificationOutboxRow) {
-  return and(eq(notificationOutbox.id, row.id), eq(notificationOutbox.status, 'pending'),
+  return and(
+    eq(notificationOutbox.id, row.id),
+    eq(notificationOutbox.status, 'pending'),
     exactTenantCondition(notificationOutbox.tenantId, row.tenantId),
-    row.claimedAt ? eq(notificationOutbox.claimedAt, row.claimedAt) : isNull(notificationOutbox.claimedAt));
+    row.claimedAt ? eq(notificationOutbox.claimedAt, row.claimedAt) : isNull(notificationOutbox.claimedAt),
+  );
 }
 
 /**
@@ -298,13 +369,15 @@ export async function processNotificationOutbox(id: number): Promise<void> {
  */
 async function claimOutboxBatch(limit: number): Promise<NotificationOutboxRow[]> {
   const now = new Date();
-  const candidates = db.select({ id: notificationOutbox.id })
+  const candidates = db
+    .select({ id: notificationOutbox.id })
     .from(notificationOutbox)
     .where(claimableCondition(now))
     .orderBy(asc(notificationOutbox.id))
     .limit(limit)
     .for('update', { skipLocked: true });
-  return db.update(notificationOutbox)
+  return db
+    .update(notificationOutbox)
     .set({ claimedAt: now })
     .where(inArray(notificationOutbox.id, candidates))
     .returning();
@@ -344,12 +417,16 @@ export async function dispatchPendingNotifications(): Promise<number> {
  */
 export async function aggregateNotificationDigests(): Promise<{ groups: number; items: number }> {
   const now = new Date();
-  const due = await db.select().from(notificationOutbox)
-    .where(buildWhere(
-      eq(notificationOutbox.status, 'pending'),
-      isNotNull(notificationOutbox.digestKey),
-      lte(notificationOutbox.scheduledAt, now),
-    ))
+  const due = await db
+    .select()
+    .from(notificationOutbox)
+    .where(
+      buildWhere(
+        eq(notificationOutbox.status, 'pending'),
+        isNotNull(notificationOutbox.digestKey),
+        lte(notificationOutbox.scheduledAt, now),
+      ),
+    )
     .limit(SCAN_LIMIT);
   if (due.length === 0) return { groups: 0, items: 0 };
 
@@ -369,12 +446,10 @@ export async function aggregateNotificationDigests(): Promise<{ groups: number; 
       // 认领与摘要入队同事务：若在两步之间崩溃，认领回滚、行保持 pending，
       // 否则被置 done 的行既没有摘要也没有留痕，延后的邮件会静默丢失
       const summary = await db.transaction(async (tx) => {
-        const claimed = await tx.update(notificationOutbox)
+        const claimed = await tx
+          .update(notificationOutbox)
           .set({ status: 'done', claimedAt: new Date(), finishedAt: new Date() })
-          .where(and(
-            inArrayIds(rows.map((r) => r.id)),
-            eq(notificationOutbox.status, 'pending'),
-          ))
+          .where(and(inArrayIds(rows.map((r) => r.id)), eq(notificationOutbox.status, 'pending')))
           .returning({ id: notificationOutbox.id });
         if (claimed.length === 0) return null;
         const claimedIds = new Set(claimed.map((r) => r.id));
@@ -382,23 +457,28 @@ export async function aggregateNotificationDigests(): Promise<{ groups: number; 
         const recipient = items[0].recipients[0];
         if (!recipient || recipient.type === 'external') return null;
 
-        const lines = items.map((r) => {
-          if (!isNotificationEventKey(r.eventKey)) return null;
-          const vars = normalizeTemplateVars(r.vars ?? {});
-          const def = getNotificationEvent(r.eventKey);
-          return {
-            title: renderTemplate(def.title, vars),
-            content: renderTemplate(def.content, vars),
-            link: r.link,
-            at: formatDateTime(r.createdAt),
-          };
-        }).filter((line): line is NonNullable<typeof line> => line !== null);
+        const lines = items
+          .map((r) => {
+            if (!isNotificationEventKey(r.eventKey)) return null;
+            const vars = normalizeTemplateVars(r.vars ?? {});
+            const def = getNotificationEvent(r.eventKey);
+            return {
+              title: renderTemplate(def.title, vars),
+              content: renderTemplate(def.content, vars),
+              link: r.link,
+              at: formatDateTime(r.createdAt),
+            };
+          })
+          .filter((line): line is NonNullable<typeof line> => line !== null);
         if (lines.length === 0) return null;
 
         const html = [
           `<h3>通知摘要（${lines.length} 条）</h3>`,
           '<ul style="padding-left:18px">',
-          ...lines.map((line) => `<li style="margin-bottom:8px"><b>${escapeHtml(line.title)}</b><br/>${escapeHtml(line.content)}<br/><span style="color:#888;font-size:12px">${line.at}</span></li>`),
+          ...lines.map(
+            (line) =>
+              `<li style="margin-bottom:8px"><b>${escapeHtml(line.title)}</b><br/>${escapeHtml(line.content)}<br/><span style="color:#888;font-size:12px">${line.at}</span></li>`,
+          ),
           '</ul>',
         ].join('');
 
@@ -409,7 +489,8 @@ export async function aggregateNotificationDigests(): Promise<{ groups: number; 
           channelPolicy: { only: ['email'] },
           channelOptions: { email: { html, subject: `通知摘要：${lines.length} 条未读通知` } },
         });
-        for (const item of items) await recordNotificationOutcome(tx, item, 'done', { sent: 0, failed: 0, deferred: 1, suppressed: 0 });
+        for (const item of items)
+          await recordNotificationOutcome(tx, item, 'done', { sent: 0, failed: 0, deferred: 1, suppressed: 0 });
         return { outboxId, itemCount: items.length };
       });
 
@@ -426,5 +507,8 @@ export async function aggregateNotificationDigests(): Promise<{ groups: number; 
 }
 
 function inArrayIds(ids: number[]) {
-  return sql`${notificationOutbox.id} in (${sql.join(ids.map((id) => sql`${id}`), sql`, `)})`;
+  return sql`${notificationOutbox.id} in (${sql.join(
+    ids.map((id) => sql`${id}`),
+    sql`, `,
+  )})`;
 }

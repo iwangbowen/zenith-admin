@@ -53,7 +53,11 @@ const SEAT_WARN_INTERVAL_MS = 60 * 60 * 1000;
  *     required 模式超限即拒绝；warn 模式放行但限流记录 limit_warning 事件；off 跳过
  *  2. 租户级席位：租户 maxUsers 与套餐 quotas.maxUsers 取最小值（仅多租户模式）
  */
-export async function reserveTenantSeats(tx: DbExecutor, tenantId: number | null | undefined, adding = 1): Promise<void> {
+export async function reserveTenantSeats(
+  tx: DbExecutor,
+  tenantId: number | null | undefined,
+  adding = 1,
+): Promise<void> {
   await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext('zenith:user_seats'))`);
 
   // ── 1. 部署级 License 席位 ──
@@ -90,7 +94,10 @@ export async function reserveTenantSeats(tx: DbExecutor, tenantId: number | null
   if (!config.multiTenantMode || tenantId == null) return;
   const limit = await getTenantUserLimit(tenantId);
   if (limit == null) return;
-  const rows = await tx.select({ count: sql<number>`count(*)::int` }).from(users).where(eq(users.tenantId, tenantId));
+  const rows = await tx
+    .select({ count: sql<number>`count(*)::int` })
+    .from(users)
+    .where(eq(users.tenantId, tenantId));
   const count = rows[0]?.count ?? 0;
   if (count + adding > limit) {
     throw new HTTPException(400, { message: `该租户用户数已达上限（${limit}），无法新增` });

@@ -1,8 +1,4 @@
-import {
-  pushGenEvent,
-  finishGeneration,
-  isCancelRequested,
-} from '../../lib/ai/generation-buffer';
+import { pushGenEvent, finishGeneration, isCancelRequested } from '../../lib/ai/generation-buffer';
 import {
   saveAssistantMessage,
   saveMessages,
@@ -72,7 +68,19 @@ const CANCEL_CHECK_INTERVAL = 800;
  * 客户端断开不影响生成，通过 cancel 端点显式停止。
  */
 export async function runGeneration(params: StartGenerationParams): Promise<void> {
-  const { genId, conversation, userId, message, regenerate, parentMsgId, configSource, configId, model, reasoning, images } = params;
+  const {
+    genId,
+    conversation,
+    userId,
+    message,
+    regenerate,
+    parentMsgId,
+    configSource,
+    configId,
+    model,
+    reasoning,
+    images,
+  } = params;
   const push = (event: string, data: unknown) => pushGenEvent(genId, event, JSON.stringify(data));
 
   let assistantContent = '';
@@ -104,7 +112,9 @@ export async function runGeneration(params: StartGenerationParams): Promise<void
     }
   };
   // 上游停滞时的取消兜底轮询
-  const cancelTimer = setInterval(() => { void checkCancel(); }, 1000);
+  const cancelTimer = setInterval(() => {
+    void checkCancel();
+  }, 1000);
 
   try {
     // 智能体：解析预设（提示词 / 模型 / 知识库 / 工具集）
@@ -116,7 +126,10 @@ export async function runGeneration(params: StartGenerationParams): Promise<void
       regenerateParentId = await getActivePathLastUserId(conversation.id, conversation.activeLeafMsgId);
       const path = await getActivePathRaw(conversation.id, { activeLeafMsgId: conversation.activeLeafMsgId });
       for (let i = path.length - 1; i >= 0; i--) {
-        if (path[i].role === 'user') { regenerateInput = path[i].content; break; }
+        if (path[i].role === 'user') {
+          regenerateInput = path[i].content;
+          break;
+        }
       }
       // 回放至最后 user 之前;该 user 消息随后作为本轮输入由 Memory 重新写入
       await rebuildThreadMirror(conversation.id, userId, {
@@ -139,7 +152,12 @@ export async function runGeneration(params: StartGenerationParams): Promise<void
       const kbStart = Date.now();
       const refs = await retrieveKbContext(kbId, userId, queryText).catch(() => []);
       if (refs.length > 0) {
-        trace.push({ type: 'retrieval', label: '知识库检索', durationMs: Date.now() - kbStart, meta: { chunks: refs.length, topScore: refs[0]?.score } });
+        trace.push({
+          type: 'retrieval',
+          label: '知识库检索',
+          durationMs: Date.now() - kbStart,
+          meta: { chunks: refs.length, topScore: refs[0]?.score },
+        });
         contextMessages.push({
           role: 'system',
           content: `请优先基于以下知识库内容回答用户问题（如无相关内容请如实说明）：\n\n${refs
@@ -175,9 +193,7 @@ export async function runGeneration(params: StartGenerationParams): Promise<void
       systemPromptOverride: conversation.systemPromptOverride ?? agent?.instructions ?? null,
       model: agent?.model ?? model,
       // 会话级推理力度 > 智能体 modelSettings > 服务商配置默认
-      modelSettingsOverride: reasoning
-        ? { ...agent?.modelSettings, reasoning }
-        : (agent?.modelSettings ?? null),
+      modelSettingsOverride: reasoning ? { ...agent?.modelSettings, reasoning } : (agent?.modelSettings ?? null),
       toolFilter: agent ? (agent.tools ?? []) : undefined,
       memory: {
         thread: chatThreadId(conversation.id),
@@ -199,12 +215,21 @@ export async function runGeneration(params: StartGenerationParams): Promise<void
         await push('reasoning', { content: chunk.content });
       } else if (chunk.type === 'tool_result') {
         toolRounds += 1;
-        trace.push({ type: 'tool_call', label: `工具 ${chunk.name}`, durationMs: chunk.durationMs, meta: { arguments: chunk.arguments.slice(0, 500) } });
+        trace.push({
+          type: 'tool_call',
+          label: `工具 ${chunk.name}`,
+          durationMs: chunk.durationMs,
+          meta: { arguments: chunk.arguments.slice(0, 500) },
+        });
         // 落库与 SSE 同构同截断:刷新/回放后工具调用过程仍可展示
         collectedToolCalls.push({ name: chunk.name, arguments: chunk.arguments, result: chunk.result.slice(0, 2000) });
         await push('tool_call', { name: chunk.name, arguments: chunk.arguments, result: chunk.result.slice(0, 2000) });
       } else if (chunk.type === 'failover') {
-        trace.push({ type: 'failover', label: `主备切换 ${chunk.from} → ${chunk.to}`, durationMs: Date.now() - llmStart });
+        trace.push({
+          type: 'failover',
+          label: `主备切换 ${chunk.from} → ${chunk.to}`,
+          durationMs: Date.now() - llmStart,
+        });
         await push('failover', { from: chunk.from, to: chunk.to });
       } else if (chunk.type === 'done') {
         tokensInput = chunk.tokensInput;
@@ -250,7 +275,15 @@ export async function runGeneration(params: StartGenerationParams): Promise<void
       let userMsgId: number | null = null;
       let assistantMsgId: number | null = null;
       if (regenerate) {
-        const saved = await saveAssistantMessage(conversation.id, assistantContent, tokensInput, tokensOutput, snapshot, meta, regenerateParentId);
+        const saved = await saveAssistantMessage(
+          conversation.id,
+          assistantContent,
+          tokensInput,
+          tokensOutput,
+          snapshot,
+          meta,
+          regenerateParentId,
+        );
         assistantMsgId = saved.assistantMsgId;
       } else {
         // 图片落统一文件存储，消息只存引用（内容经文件中心 `fileContract.content` 访问）
@@ -281,14 +314,17 @@ export async function runGeneration(params: StartGenerationParams): Promise<void
 
       // 首轮完成后自动生成对话标题（LLM 总结，失败回退前 30 字）
       if (!regenerate && !errored && !cancelled && conversation.title === '新对话') {
-        const title = await generateConversationTitle(conversation.id, message ?? '', assistantContent).catch(() => null);
+        const title = await generateConversationTitle(conversation.id, message ?? '', assistantContent).catch(
+          () => null,
+        );
         if (title) await push('title', { title });
       }
     } else {
       // 无任何回复内容(连接失败/立即取消):账本未落库,但 Memory 已保存本轮 user 输入,
       // 重建镜像修正,避免 thread 比激活路径多一条无回复的 user 消息
-      void rebuildThreadMirror(conversation.id, userId, { activeLeafMsgId: conversation.activeLeafMsgId })
-        .catch((err) => logger.warn('[ai-gen] thread mirror repair failed', err));
+      void rebuildThreadMirror(conversation.id, userId, { activeLeafMsgId: conversation.activeLeafMsgId }).catch(
+        (err) => logger.warn('[ai-gen] thread mirror repair failed', err),
+      );
     }
   } catch (err) {
     logger.error('[ai-gen] persist failed', err);

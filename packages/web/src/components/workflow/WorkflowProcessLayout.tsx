@@ -53,21 +53,18 @@ export default function WorkflowProcessLayout({
       <MasterDetailLayout.Header
         className="wf-process-sidebar__bar"
         style={{ minHeight: 40 }}
-        extra={(
+        extra={
           <Space spacing={4}>
             {headerExtra}
-            <Button
-              size="small"
-              theme="borderless"
-              icon={<Workflow size={14} />}
-              onClick={() => setGraphVisible(true)}
-            >
+            <Button size="small" theme="borderless" icon={<Workflow size={14} />} onClick={() => setGraphVisible(true)}>
               流程图
             </Button>
           </Space>
-        )}
+        }
       >
-        <Typography.Text strong className="wf-process-sidebar__title">审批流程</Typography.Text>
+        <Typography.Text strong className="wf-process-sidebar__title">
+          审批流程
+        </Typography.Text>
       </MasterDetailLayout.Header>
       <div className="wf-process-sidebar__body">{chain}</div>
     </div>
@@ -95,7 +92,11 @@ export default function WorkflowProcessLayout({
 
   return (
     <div className="wf-process-layout">
-      {header ? <div className={`wf-process-layout__header${narrow ? ' wf-process-layout__header--stacked' : ''}`}>{header}</div> : null}
+      {header ? (
+        <div className={`wf-process-layout__header${narrow ? ' wf-process-layout__header--stacked' : ''}`}>
+          {header}
+        </div>
+      ) : null}
       {body}
       <SideSheet
         title="流程图"

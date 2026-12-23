@@ -10,9 +10,7 @@ import { useCallback, useLayoutEffect, useRef } from 'react';
  * 约束：返回的函数不可在渲染期调用（ref 在 layout effect 阶段才更新），
  * 只能用于事件处理器 / effect。
  */
-export function useEventCallback<Args extends unknown[], R>(
-  fn: (...args: Args) => R,
-): (...args: Args) => R {
+export function useEventCallback<Args extends unknown[], R>(fn: (...args: Args) => R): (...args: Args) => R {
   const ref = useRef(fn);
   useLayoutEffect(() => {
     ref.current = fn;

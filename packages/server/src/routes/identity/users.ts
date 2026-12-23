@@ -6,16 +6,45 @@ import { validationHook, okBody } from '../../lib/openapi-schemas';
 
 import { mountCrud } from '../_crud';
 import { lazyService } from '../../lib/lazy-service';
-const { listAlertRecipientUsers, listAllUsers, listUsers, createUser, batchDeleteUsers, batchUpdateUserStatus, batchResetUsersPassword, updateUser, updateUserOrganization, manageUser, deleteUser, updateUserPassword, unlockUserById, getUserBeforeAudit, getUsersBeforeAudit, getUser, getUserMenuPermissions, assignUserMenus, getUserDataPermission, updateUserDataPermission, getUserEffectivePermissions, getUserPreferences, getUserPreferencesBeforeAudit, updateUserPreferences, assignRolesToUser, getUserRoleAssignmentAudit, getUserMenuPermissionsBeforeAudit, getUserDataPermissionBeforeAudit } = lazyService(() => import('../../services/identity/users.service'));
+const {
+  listAlertRecipientUsers,
+  listAllUsers,
+  listUsers,
+  createUser,
+  batchDeleteUsers,
+  batchUpdateUserStatus,
+  batchResetUsersPassword,
+  updateUser,
+  updateUserOrganization,
+  manageUser,
+  deleteUser,
+  updateUserPassword,
+  unlockUserById,
+  getUserBeforeAudit,
+  getUsersBeforeAudit,
+  getUser,
+  getUserMenuPermissions,
+  assignUserMenus,
+  getUserDataPermission,
+  updateUserDataPermission,
+  getUserEffectivePermissions,
+  getUserPreferences,
+  getUserPreferencesBeforeAudit,
+  updateUserPreferences,
+  assignRolesToUser,
+  getUserRoleAssignmentAudit,
+  getUserMenuPermissionsBeforeAudit,
+  getUserDataPermissionBeforeAudit,
+} = lazyService(() => import('../../services/identity/users.service'));
 
 const usersRouter = new OpenAPIHono({ defaultHook: validationHook });
 
 const manageUserRoute = defineContractRoute(userContract.manage, {
-  handler: async c => c.json(okBody(await manageUser(c.req.valid('param').id, c.req.valid('json'))), 200),
+  handler: async (c) => c.json(okBody(await manageUser(c.req.valid('param').id, c.req.valid('json'))), 200),
 });
 
 const updateOrganizationRoute = defineContractRoute(userContract.organization, {
-  handler: async c => c.json(okBody(await updateUserOrganization(c.req.valid('param').id, c.req.valid('json'))), 200),
+  handler: async (c) => c.json(okBody(await updateUserOrganization(c.req.valid('param').id, c.req.valid('json'))), 200),
 });
 
 const getAllUsersRoute = defineContractRoute(userContract.all, {
@@ -140,7 +169,9 @@ const updateUserPreferencesRoute = defineContractRoute(userContract.updatePrefer
   },
 });
 
-mountCrud(usersRouter, userContract,
+mountCrud(
+  usersRouter,
+  userContract,
   { list: listUsers, get: getUser, create: createUser, update: updateUser, remove: deleteUser },
   { exclude: ['removeBatch'] },
   [

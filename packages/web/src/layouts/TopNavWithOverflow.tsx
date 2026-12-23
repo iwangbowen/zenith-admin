@@ -56,9 +56,7 @@ function toSemiItems(items: TopNavItem[]): SemiNavItem[] {
 
 /** 溢出项中是否有被选中（含后代），用于高亮「更多」 */
 function anyKeySelected(items: SemiNavItem[], selected: Set<string>): boolean {
-  return items.some(
-    (it) => selected.has(it.itemKey) || (it.items ? anyKeySelected(it.items, selected) : false),
-  );
+  return items.some((it) => selected.has(it.itemKey) || (it.items ? anyKeySelected(it.items, selected) : false));
 }
 
 /**
@@ -66,14 +64,7 @@ function anyKeySelected(items: SemiNavItem[], selected: Set<string>): boolean {
  * 仅对放不下的项用一个合成的「更多」Sub 收纳（Semi 原生下拉）。
  * 通过隐藏的探测 Nav 测量各项宽度，配合 ResizeObserver 实现响应式收纳。
  */
-export function TopNavWithOverflow({
-  items,
-  selectedKeys,
-  renderWrapper,
-  className,
-  ariaLabel,
-  onItemClick,
-}: Props) {
+export function TopNavWithOverflow({ items, selectedKeys, renderWrapper, className, ariaLabel, onItemClick }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const probeRef = useRef<HTMLDivElement>(null);
   const [visibleCount, setVisibleCount] = useState(items.length);
@@ -82,10 +73,7 @@ export function TopNavWithOverflow({
 
   // 隐藏探测 Nav：渲染全部项 + 一个「更多」Sub（带占位子项以带出展开箭头），仅用于测量
   const probeItems = useMemo<SemiNavItem[]>(
-    () => [
-      ...semiItems,
-      { itemKey: MORE_KEY, text: MORE_TEXT, items: [{ itemKey: `${MORE_KEY}__probe`, text: ' ' }] },
-    ],
+    () => [...semiItems, { itemKey: MORE_KEY, text: MORE_TEXT, items: [{ itemKey: `${MORE_KEY}__probe`, text: ' ' }] }],
     [semiItems],
   );
 

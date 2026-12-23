@@ -20,10 +20,10 @@ function demoErr() {
 const DEMO_HOME = '/home/demo';
 
 const ROOT_ENTRIES: FsEntry[] = [
-  { name: 'home',  path: '/home',  type: 'dir', size: 0, mtime: '2024-01-01 08:00:00', permissions: 'drwxr-xr-x' },
-  { name: 'etc',   path: '/etc',   type: 'dir', size: 0, mtime: '2024-01-01 08:00:00', permissions: 'drwxr-xr-x' },
-  { name: 'tmp',   path: '/tmp',   type: 'dir', size: 0, mtime: '2024-01-01 08:00:00', permissions: 'drwxrwxrwt' },
-  { name: 'var',   path: '/var',   type: 'dir', size: 0, mtime: '2024-01-01 08:00:00', permissions: 'drwxr-xr-x' },
+  { name: 'home', path: '/home', type: 'dir', size: 0, mtime: '2024-01-01 08:00:00', permissions: 'drwxr-xr-x' },
+  { name: 'etc', path: '/etc', type: 'dir', size: 0, mtime: '2024-01-01 08:00:00', permissions: 'drwxr-xr-x' },
+  { name: 'tmp', path: '/tmp', type: 'dir', size: 0, mtime: '2024-01-01 08:00:00', permissions: 'drwxrwxrwt' },
+  { name: 'var', path: '/var', type: 'dir', size: 0, mtime: '2024-01-01 08:00:00', permissions: 'drwxr-xr-x' },
 ];
 
 const HOME_ENTRIES: FsEntry[] = [
@@ -31,11 +31,46 @@ const HOME_ENTRIES: FsEntry[] = [
 ];
 
 const DEMO_ENTRIES: FsEntry[] = [
-  { name: 'documents', path: `${DEMO_HOME}/documents`, type: 'dir',  size: 0,    mtime: '2024-01-10 09:00:00', permissions: 'drwxr-xr-x' },
-  { name: 'downloads', path: `${DEMO_HOME}/downloads`, type: 'dir',  size: 0,    mtime: '2024-01-10 09:00:00', permissions: 'drwxr-xr-x' },
-  { name: 'logs',      path: `${DEMO_HOME}/logs`,      type: 'dir',  size: 0,    mtime: '2024-03-15 14:20:00', permissions: 'drwxr-xr-x' },
-  { name: 'README.md', path: `${DEMO_HOME}/README.md`, type: 'file', size: 1280, mtime: '2024-01-01 08:00:00', permissions: '-rw-r--r--' },
-  { name: '.bashrc',   path: `${DEMO_HOME}/.bashrc`,   type: 'file', size: 3517, mtime: '2024-01-01 08:00:00', permissions: '-rw-r--r--' },
+  {
+    name: 'documents',
+    path: `${DEMO_HOME}/documents`,
+    type: 'dir',
+    size: 0,
+    mtime: '2024-01-10 09:00:00',
+    permissions: 'drwxr-xr-x',
+  },
+  {
+    name: 'downloads',
+    path: `${DEMO_HOME}/downloads`,
+    type: 'dir',
+    size: 0,
+    mtime: '2024-01-10 09:00:00',
+    permissions: 'drwxr-xr-x',
+  },
+  {
+    name: 'logs',
+    path: `${DEMO_HOME}/logs`,
+    type: 'dir',
+    size: 0,
+    mtime: '2024-03-15 14:20:00',
+    permissions: 'drwxr-xr-x',
+  },
+  {
+    name: 'README.md',
+    path: `${DEMO_HOME}/README.md`,
+    type: 'file',
+    size: 1280,
+    mtime: '2024-01-01 08:00:00',
+    permissions: '-rw-r--r--',
+  },
+  {
+    name: '.bashrc',
+    path: `${DEMO_HOME}/.bashrc`,
+    type: 'file',
+    size: 3517,
+    mtime: '2024-01-01 08:00:00',
+    permissions: '-rw-r--r--',
+  },
 ];
 
 export const terminalFilesHandlers = [
@@ -92,19 +127,28 @@ export const terminalFilesHandlers = [
   // ── 日志文件（演示模式返回空列表）────────────────────────────────────────
   mock(logFileContract.list, ({ ok }) => ok([])),
 
-  mock(logLocatorContract.locate, ({ query, ok }) => ok({
-    correlationId: query.correlationId,
-    status: 'source_error',
-    matches: [],
-    sources: [
-      { role: 'all', hostname: 'zenith-demo', status: 'scanned', scannedFiles: 2, scannedBytes: 4096, error: null },
-      { role: 'api', hostname: null, status: 'unavailable', scannedFiles: 0, scannedBytes: 0, error: '日志卷未挂载' },
-      { role: 'worker', hostname: 'zenith-demo', status: 'error', scannedFiles: 1, scannedBytes: 2048, error: 'worker_log_read_error' },
-    ],
-    scannedFiles: 3,
-    scannedBytes: 6144,
-    truncated: false,
-  })),
+  mock(logLocatorContract.locate, ({ query, ok }) =>
+    ok({
+      correlationId: query.correlationId,
+      status: 'source_error',
+      matches: [],
+      sources: [
+        { role: 'all', hostname: 'zenith-demo', status: 'scanned', scannedFiles: 2, scannedBytes: 4096, error: null },
+        { role: 'api', hostname: null, status: 'unavailable', scannedFiles: 0, scannedBytes: 0, error: '日志卷未挂载' },
+        {
+          role: 'worker',
+          hostname: 'zenith-demo',
+          status: 'error',
+          scannedFiles: 1,
+          scannedBytes: 2048,
+          error: 'worker_log_read_error',
+        },
+      ],
+      scannedFiles: 3,
+      scannedBytes: 6144,
+      truncated: false,
+    }),
+  ),
 
   mock(logFileContract.content, ({ ok }) => ok({ lines: ['[INFO] 演示模式：日志内容不可访问'] })),
 

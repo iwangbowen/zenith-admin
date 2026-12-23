@@ -6,7 +6,18 @@ import { validationHook, okBody } from '../../lib/openapi-schemas';
 
 import { mountCrud } from '../_crud';
 import { lazyService } from '../../lib/lazy-service';
-const { listCmsChannelTree, getCmsChannel, createCmsChannel, updateCmsChannel, deleteCmsChannel, mergeCmsChannels, clearCmsChannel, batchCreateCmsChannels, getCmsChannelUsers, setCmsChannelUsers } = lazyService(() => import('../../services/cms/cms-channels.service'));
+const {
+  listCmsChannelTree,
+  getCmsChannel,
+  createCmsChannel,
+  updateCmsChannel,
+  deleteCmsChannel,
+  mergeCmsChannels,
+  clearCmsChannel,
+  batchCreateCmsChannels,
+  getCmsChannelUsers,
+  setCmsChannelUsers,
+} = lazyService(() => import('../../services/cms/cms-channels.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 
@@ -53,7 +64,9 @@ const setChannelUsersRoute = defineContractRoute(cmsChannelContract.setUsers, {
   },
 });
 
-mountCrud(router, cmsChannelContract,
+mountCrud(
+  router,
+  cmsChannelContract,
   { get: getCmsChannel, create: createCmsChannel, update: updateCmsChannel, remove: deleteCmsChannel },
   {},
   [treeRoute, mergeRoute, clearRoute, batchCreateRoute, getChannelUsersRoute, setChannelUsersRoute],

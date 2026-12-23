@@ -25,7 +25,12 @@ function userKey(id: number): string {
  * - 多选模式：勾选成员或整个部门，onChange 返回选中的用户列表（用于建群选人）
  */
 export function OrgTreePicker({
-  multiple = false, excludeIds, value, onChange, onSelectUser, height = 320,
+  multiple = false,
+  excludeIds,
+  value,
+  onChange,
+  onSelectUser,
+  height = 320,
 }: Readonly<{
   multiple?: boolean;
   /** 需要排除的用户 ID（如已在群内的成员） */
@@ -46,19 +51,22 @@ export function OrgTreePicker({
 
     const uMap = new Map<number, ChatOrgUser>(users.map((u) => [u.id, u]));
 
-    const makeUserNode = (u: ChatOrgUser): TreeNodeData => ({
-      key: userKey(u.id),
-      value: userKey(u.id),
-      label: (
-        <Space spacing={6}>
-          <UserAvatar name={u.nickname} avatar={u.avatar} size={20} />
-          <span style={{ fontSize: 12 }}>{u.nickname}</span>
-          <Text type="tertiary" style={{ fontSize: 11 }}>@{u.username}</Text>
-        </Space>
-      ),
-      // 供内置搜索匹配
-      filterLabel: `${u.nickname} ${u.username}`,
-    } as TreeNodeData);
+    const makeUserNode = (u: ChatOrgUser): TreeNodeData =>
+      ({
+        key: userKey(u.id),
+        value: userKey(u.id),
+        label: (
+          <Space spacing={6}>
+            <UserAvatar name={u.nickname} avatar={u.avatar} size={20} />
+            <span style={{ fontSize: 12 }}>{u.nickname}</span>
+            <Text type="tertiary" style={{ fontSize: 11 }}>
+              @{u.username}
+            </Text>
+          </Space>
+        ),
+        // 供内置搜索匹配
+        filterLabel: `${u.nickname} ${u.username}`,
+      }) as TreeNodeData;
 
     const deptNodes = new Map<number, TreeNodeData>();
     for (const d of departments) {
@@ -122,7 +130,12 @@ export function OrgTreePicker({
     return { treeData: roots, userMap: uMap, deptUserMap: duMap };
   }, [orgQuery.data, excludeIds]);
 
-  const toChatUser = (u: ChatOrgUser): ChatUser => ({ id: u.id, nickname: u.nickname, username: u.username, avatar: u.avatar });
+  const toChatUser = (u: ChatOrgUser): ChatUser => ({
+    id: u.id,
+    nickname: u.nickname,
+    username: u.username,
+    avatar: u.avatar,
+  });
   // 拼音词典就绪后重渲染，补上已输入关键字的拼音命中
   usePinyinReady();
   // 部门 / 成员搜索：子串 + 拼音首字母 / 全拼
@@ -135,7 +148,11 @@ export function OrgTreePicker({
     );
   }
   if (treeData.length === 0) {
-    return <Text type="tertiary" style={{ display: 'block', padding: '16px 0', textAlign: 'center', fontSize: 12 }}>暂无可选成员</Text>;
+    return (
+      <Text type="tertiary" style={{ display: 'block', padding: '16px 0', textAlign: 'center', fontSize: 12 }}>
+        暂无可选成员
+      </Text>
+    );
   }
 
   if (multiple) {
@@ -161,7 +178,10 @@ export function OrgTreePicker({
               for (const id of deptUserMap.get(key) ?? []) ids.add(id);
             }
           }
-          const users = [...ids].map((id) => userMap.get(id)).filter((u): u is ChatOrgUser => !!u).map(toChatUser);
+          const users = [...ids]
+            .map((id) => userMap.get(id))
+            .filter((u): u is ChatOrgUser => !!u)
+            .map(toChatUser);
           onChange?.(users);
         }}
         style={{ maxHeight: height, overflowY: 'auto' }}

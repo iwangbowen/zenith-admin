@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { csvCell } from './csv';
 describe('spreadsheet CSV values', () => {
-  it.each(['=1+1', '+cmd', '-cmd', '@sum', ' 	=1+1'])('keeps %s literal', value => expect(csvCell(value)).toContain("'" + value));
+  it.each(['=1+1', '+cmd', '-cmd', '@sum', ' 	=1+1'])('keeps %s literal', (value) =>
+    expect(csvCell(value)).toContain("'" + value),
+  );
   it('preserves numeric values and escapes CSV delimiters', () => {
     expect(csvCell(-12.3)).toBe('-12.3');
     const cr = String.fromCharCode(13);

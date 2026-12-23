@@ -69,7 +69,21 @@ export type WorkflowNodeType =
   | 'subProcess'
   | 'catchNode';
 
-export type WorkflowConditionOperator = 'eq' | 'neq' | 'gt' | 'gte' | 'lt' | 'lte' | 'in' | 'notIn' | 'contains' | 'isEmpty' | 'isNotEmpty' | 'between' | 'withinDays' | 'beforeDays';
+export type WorkflowConditionOperator =
+  | 'eq'
+  | 'neq'
+  | 'gt'
+  | 'gte'
+  | 'lt'
+  | 'lte'
+  | 'in'
+  | 'notIn'
+  | 'contains'
+  | 'isEmpty'
+  | 'isNotEmpty'
+  | 'between'
+  | 'withinDays'
+  | 'beforeDays';
 
 /** 子流程调用模式 */
 export type WorkflowSubProcessMode = 'single' | 'multi';
@@ -85,7 +99,7 @@ export type WorkflowSubProcessInitiator = 'parentInitiator' | 'formField' | 'spe
 
 // 连线条件表达式（排他网关出边使用）
 export interface WorkflowEdgeCondition {
-  field: string;         // source='form' 时为表单字段 key；source='starter' 时为 'user'|'dept'|'role'|'post'
+  field: string; // source='form' 时为表单字段 key；source='starter' 时为 'user'|'dept'|'role'|'post'
   operator: WorkflowConditionOperator;
   value: string | number | boolean;
   /** 条件来源：'form'(默认)=按表单字段；'starter'=按发起人维度（本人/部门/角色/岗位） */
@@ -114,28 +128,28 @@ export interface WorkflowConditionGroup {
 
 /** 审批人来源类型 */
 export type WorkflowAssigneeType =
-  | 'user'                       // 指定成员
-  | 'role'                       // 指定角色
-  | 'department'                 // 部门负责人
-  | 'userGroup'                  // 用户组
-  | 'post'                       // 指定岗位
-  | 'deptMember'                 // 指定部门成员（可选包含子部门）
-  | 'initiator'                  // 发起人本人
-  | 'initiatorLeader'            // 发起人上级（兼容旧字段）
-  | 'initiatorDept'              // 发起人部门主管（兼容旧字段）
-  | 'startUserDeptResponsible'   // 发起人部门分管领导
-  | 'manager'                    // 直属主管（支持多层级 managerLevel）
-  | 'multiLevelManager'          // 连续多级上级
-  | 'multiLevelDeptHead'         // 连续多级部门负责人
-  | 'formUser'                   // 表单内联系人字段
-  | 'formDepartment'             // 表单内部门字段
-  | 'nodeApprover'               // 节点审批人（关联前序节点）
-  | 'initiatorSelect'            // 发起人自选（在发起时已经填到 userIds 中）
-  | 'initiatorSelectScope'       // 发起人自选指定范围
-  | 'approverSelect'             // 上一节点审批人自选
-  | 'decision'                   // 审批人矩阵：决策表输出来源类型+id
+  | 'user' // 指定成员
+  | 'role' // 指定角色
+  | 'department' // 部门负责人
+  | 'userGroup' // 用户组
+  | 'post' // 指定岗位
+  | 'deptMember' // 指定部门成员（可选包含子部门）
+  | 'initiator' // 发起人本人
+  | 'initiatorLeader' // 发起人上级（兼容旧字段）
+  | 'initiatorDept' // 发起人部门主管（兼容旧字段）
+  | 'startUserDeptResponsible' // 发起人部门分管领导
+  | 'manager' // 直属主管（支持多层级 managerLevel）
+  | 'multiLevelManager' // 连续多级上级
+  | 'multiLevelDeptHead' // 连续多级部门负责人
+  | 'formUser' // 表单内联系人字段
+  | 'formDepartment' // 表单内部门字段
+  | 'nodeApprover' // 节点审批人（关联前序节点）
+  | 'initiatorSelect' // 发起人自选（在发起时已经填到 userIds 中）
+  | 'initiatorSelectScope' // 发起人自选指定范围
+  | 'approverSelect' // 上一节点审批人自选
+  | 'decision' // 审批人矩阵：决策表输出来源类型+id
   | 'expression';
-                // 流程表达式
+// 流程表达式
 
 /** 审批方式 */
 /**
@@ -147,13 +161,13 @@ export type WorkflowAssigneeType =
  * `resolveRuntimeApproveMethod()` 在任务展开时显式转换，避免「设计态 6 值 / 运行态 4 值」隐性错配。
  */
 export type WorkflowApproveMethod =
-  | 'and'         // 会签：所有人通过
-  | 'or'          // 或签：任一人通过
-  | 'sequential'  // 顺序会签：按顺序逐一通过
-  | 'ratio'       // 比例会签：达到指定百分比通过即可
-  | 'random'      // 随机挑选一人审批（系统在候选人中随机指派一人）
+  | 'and' // 会签：所有人通过
+  | 'or' // 或签：任一人通过
+  | 'sequential' // 顺序会签：按顺序逐一通过
+  | 'ratio' // 比例会签：达到指定百分比通过即可
+  | 'random' // 随机挑选一人审批（系统在候选人中随机指派一人）
   | 'auto';
-       // 自动通过
+// 自动通过
 
 /**
  * 运行态/落库的多人审批方式（workflow_tasks.approve_method 列与 DB pg enum 一致，4 值）。
@@ -171,29 +185,28 @@ export type WorkflowDeduplicateStrategy = 'inherit' | 'autoSkip' | 'repeatApprov
 
 /** 流程级「自动去重」模式：同一审批人在流程中重复出现时的处理方式 */
 export type WorkflowApproverDedupMode =
-  | 'none'         // 不自动通过
-  | 'all'          // 仅审批一次，后续重复的审批节点均自动通过
+  | 'none' // 不自动通过
+  | 'all' // 仅审批一次，后续重复的审批节点均自动通过
   | 'consecutive';
- // 仅针对连续审批的节点自动通过
+// 仅针对连续审批的节点自动通过
 /**
  * 审批要求开关（节点行为约束，非操作按钮）。
  * 按钮启停/展示名/意见与附件要求的唯一事实源是 actionButtons（WorkflowActionButtonKey → WorkflowActionButtonConfig）。
  */
-export type WorkflowOperationPermission =
-  | 'opinionRequired';
+export type WorkflowOperationPermission = 'opinionRequired';
 
 export type WorkflowFieldPermission = 'read' | 'edit' | 'hidden';
 
 /** 审批操作按钮 key（运行时支持的任务动作） */
 export type WorkflowActionButtonKey =
-  | 'approve'    // 通过
-  | 'reject'     // 拒绝
-  | 'transfer'   // 转办
-  | 'delegate'   // 委派
-  | 'addSign'    // 加签
+  | 'approve' // 通过
+  | 'reject' // 拒绝
+  | 'transfer' // 转办
+  | 'delegate' // 委派
+  | 'addSign' // 加签
   | 'reduceSign' // 减签
   | 'return';
-    // 退回
+// 退回
 
 /**
  * 附件配置（执行此动作时的附件上传策略）：
@@ -240,22 +253,22 @@ export interface WorkflowTimeoutConfig {
 
 /** 审批节点被驳回时的处理策略 */
 export type WorkflowRejectStrategy =
-  | 'terminate'      // 终止流程
-  | 'returnPrev'     // 退回上一审批节点
-  | 'returnStart'    // 退回发起人（从头开始）
+  | 'terminate' // 终止流程
+  | 'returnPrev' // 退回上一审批节点
+  | 'returnStart' // 退回发起人（从头开始）
   | 'returnToNode';
-  // 退回到指定节点（由 rejectToNodeKey 指定）
+// 退回到指定节点（由 rejectToNodeKey 指定）
 
 // 流程节点配置（存在 flowData JSON 中）
 export interface WorkflowNodeConfig {
-  key: string;       // 节点唯一标识
+  key: string; // 节点唯一标识
   type: WorkflowNodeType;
-  label: string;     // 显示名称
-  assigneeId?: number | null;   // 审批人 ID（approve 节点单人）
+  label: string; // 显示名称
+  assigneeId?: number | null; // 审批人 ID（approve 节点单人）
   assigneeName?: string | null;
-  assigneeIds?: number[] | null;  // 抄送节点 / 多人配置：多个接收人 ID
+  assigneeIds?: number[] | null; // 抄送节点 / 多人配置：多个接收人 ID
   assigneeNames?: string[] | null;
-  isDefault?: boolean;            // 排他网关：是否默认出口
+  isDefault?: boolean; // 排他网关：是否默认出口
   /** 审批人来源类型（人工节点） */
   assigneeType?: WorkflowAssigneeType;
   approvalType?: WorkflowApprovalType;
@@ -431,22 +444,10 @@ export interface WorkflowExternalApprovalConfig {
  * - notify：通知管理员并挂起为「待人工修复」补偿工单
  * - terminate：终止流程实例
  */
-export type WorkflowNodeFailureAction =
-  | 'continue'
-  | 'retry'
-  | 'compensate'
-  | 'fallback'
-  | 'notify'
-  | 'terminate';
+export type WorkflowNodeFailureAction = 'continue' | 'retry' | 'compensate' | 'fallback' | 'notify' | 'terminate';
 
 /** 补偿 / 反向 / 兜底动作类型 */
-export type WorkflowCompensationActionType =
-  | 'none'
-  | 'http'
-  | 'connector'
-  | 'sms'
-  | 'email'
-  | 'updateData';
+export type WorkflowCompensationActionType = 'none' | 'http' | 'connector' | 'sms' | 'email' | 'updateData';
 
 /**
  * 补偿 / 反向动作配置（可复用于 compensate 反向动作与 fallback 备选动作）。
@@ -508,7 +509,7 @@ export interface WorkflowEdge {
   label?: string;
   /** 同一源节点出边的求值顺序（0 起，越小优先级越高）；缺省时按数组顺序 */
   priority?: number;
-  condition?: WorkflowEdgeCondition | null;  // 排他网关出边的条件
+  condition?: WorkflowEdgeCondition | null; // 排他网关出边的条件
   conditions?: WorkflowConditionGroup[] | null;
   isDefault?: boolean;
   /** 异常边：当 source 节点执行异常时走向 target（通常指向 catchNode） */
@@ -565,52 +566,52 @@ export interface WorkflowFlowData {
 
 // 表单字段类型
 export type WorkflowFormFieldType =
-  | 'text'          // 单行文本
-  | 'textarea'      // 多行文本
-  | 'number'        // 数字
-  | 'date'          // 日期
-  | 'dateRange'     // 日期区间
-  | 'time'          // 时间
-  | 'select'        // 单选下拉
-  | 'multiSelect'   // 多选下拉
-  | 'autoComplete'  // 自动完成（带建议的输入）
-  | 'radio'         // 单选框组
-  | 'checkbox'      // 复选框组
-  | 'switch'        // 开关
-  | 'slider'        // 滑块
-  | 'tags'          // 标签录入
-  | 'colorPicker'   // 颜色选择器
-  | 'amount'        // 金额
-  | 'phone'         // 手机号
-  | 'email'         // 邮箱
-  | 'idCard'        // 身份证
-  | 'url'           // 网址
-  | 'password'      // 密码
-  | 'pinCode'       // PIN 码 / 验证码
-  | 'rate'          // 评分
-  | 'formula'       // 公式计算
-  | 'attachment'    // 附件
-  | 'image'         // 图片
-  | 'region'        // 省市区联动
-  | 'signature'     // 手写签名
-  | 'richtext'      // 富文本
-  | 'userSelect'    // 用户选择器（系统集成）
-  | 'deptSelect'    // 部门选择器（系统集成）
-  | 'dictSelect'    // 数据字典选择器（系统集成）
-  | 'cascader'      // 级联选择（树形选项，自定义层级）
-  | 'nps'           // NPS 净推荐值量表（0-10 打分）
-  | 'matrix'        // 矩阵量表（多行同一组选项打分/选择）
-  | 'location'      // 定位（经纬度 + 地址文本）
-  | 'detail'        // 明细/表格
-  | 'description'   // 说明文字
-  | 'serialNumber'  // 流水号
-  | 'relation'      // 关联审批单（引用其他流程实例）
-  | 'row'           // 栅格行
-  | 'divider'       // 分割线
-  | 'group'         // 分组标题
-  | 'tabs'          // 标签页容器（多面板切换）
+  | 'text' // 单行文本
+  | 'textarea' // 多行文本
+  | 'number' // 数字
+  | 'date' // 日期
+  | 'dateRange' // 日期区间
+  | 'time' // 时间
+  | 'select' // 单选下拉
+  | 'multiSelect' // 多选下拉
+  | 'autoComplete' // 自动完成（带建议的输入）
+  | 'radio' // 单选框组
+  | 'checkbox' // 复选框组
+  | 'switch' // 开关
+  | 'slider' // 滑块
+  | 'tags' // 标签录入
+  | 'colorPicker' // 颜色选择器
+  | 'amount' // 金额
+  | 'phone' // 手机号
+  | 'email' // 邮箱
+  | 'idCard' // 身份证
+  | 'url' // 网址
+  | 'password' // 密码
+  | 'pinCode' // PIN 码 / 验证码
+  | 'rate' // 评分
+  | 'formula' // 公式计算
+  | 'attachment' // 附件
+  | 'image' // 图片
+  | 'region' // 省市区联动
+  | 'signature' // 手写签名
+  | 'richtext' // 富文本
+  | 'userSelect' // 用户选择器（系统集成）
+  | 'deptSelect' // 部门选择器（系统集成）
+  | 'dictSelect' // 数据字典选择器（系统集成）
+  | 'cascader' // 级联选择（树形选项，自定义层级）
+  | 'nps' // NPS 净推荐值量表（0-10 打分）
+  | 'matrix' // 矩阵量表（多行同一组选项打分/选择）
+  | 'location' // 定位（经纬度 + 地址文本）
+  | 'detail' // 明细/表格
+  | 'description' // 说明文字
+  | 'serialNumber' // 流水号
+  | 'relation' // 关联审批单（引用其他流程实例）
+  | 'row' // 栅格行
+  | 'divider' // 分割线
+  | 'group' // 分组标题
+  | 'tabs' // 标签页容器（多面板切换）
   | 'steps';
-        // 分步容器（向导式分页）
+// 分步容器（向导式分页）
 
 // 字段显隐条件
 export interface WorkflowFieldVisibilityCondition {
@@ -629,24 +630,24 @@ export interface WorkflowFieldVisibilityRuleGroup {
 }
 
 export interface WorkflowFormFieldColumn {
-  span: number;          // 1-24 grid span
+  span: number; // 1-24 grid span
   fields: WorkflowFormField[];
 }
 
 /** 增强选项项（select/multiSelect/radio/checkbox）：支持独立 value/label、颜色、禁用 */
 export interface WorkflowFormFieldOptionItem {
   value: string;
-  label?: string;        // 显示文案，缺省取 value
-  color?: string;        // 选项标签颜色（十六进制，如 #1677ff）
-  disabled?: boolean;    // 是否禁用该选项
-  imageUrl?: string;     // 选项配图 URL（radio 渲染为图片卡片单选）
+  label?: string; // 显示文案，缺省取 value
+  color?: string; // 选项标签颜色（十六进制，如 #1677ff）
+  disabled?: boolean; // 是否禁用该选项
+  imageUrl?: string; // 选项配图 URL（radio 渲染为图片卡片单选）
 }
 
 /** 跨字段比较校验规则：当前字段值与目标字段值比较，不满足时报错 */
 export interface WorkflowFormFieldCompareRule {
   operator: 'gt' | 'gte' | 'lt' | 'lte' | 'eq' | 'neq';
-  field: string;         // 目标字段 key
-  message?: string;      // 校验失败提示
+  field: string; // 目标字段 key
+  message?: string; // 校验失败提示
 }
 
 /** tabs/steps 容器的单个面板（标签页 / 步骤） */
@@ -658,7 +659,7 @@ export interface WorkflowFormFieldPane {
 /** 级联选择（cascader）树形选项节点 */
 export interface WorkflowFormCascaderNode {
   value: string;
-  label?: string;        // 显示文案，缺省取 value
+  label?: string; // 显示文案，缺省取 value
   children?: WorkflowFormCascaderNode[];
 }
 
@@ -670,104 +671,106 @@ export interface WorkflowFormField {
   type: WorkflowFormFieldType;
   required?: boolean;
   placeholder?: string;
-  helpText?: string;               // 帮助提示（label 下方/旁边的说明）
-  options?: string[];              // select/multiSelect 的选项（值列表，作为规范数据源）
-  optionItems?: WorkflowFormFieldOptionItem[];  // 增强选项（value/label/颜色/禁用）；与 options 并存，options 始终镜像其 value
-  allowOther?: boolean;            // select/radio：允许填写「其他」自定义值
+  helpText?: string; // 帮助提示（label 下方/旁边的说明）
+  options?: string[]; // select/multiSelect 的选项（值列表，作为规范数据源）
+  optionItems?: WorkflowFormFieldOptionItem[]; // 增强选项（value/label/颜色/禁用）；与 options 并存，options 始终镜像其 value
+  allowOther?: boolean; // select/radio：允许填写「其他」自定义值
   defaultValue?: unknown;
   visibilityCondition?: WorkflowFieldVisibilityCondition;
-  visibilityRules?: WorkflowFieldVisibilityRuleGroup;   // 高级联动：多条件 and/or 显隐
-  requiredRules?: WorkflowFieldVisibilityRuleGroup;     // 条件必填：满足规则时必填
-  readOnlyRules?: WorkflowFieldVisibilityRuleGroup;     // 条件只读：满足规则时只读
-  children?: WorkflowFormField[];  // 明细子字段
-  precision?: number;              // 数字/金额精度
-  step?: number;                   // 数字步长
-  unit?: string;                   // 数字/金额单位（如 "元" "天" "件"）
-  currency?: string;               // 金额币种
-  amountInWords?: boolean;         // 金额字段：联动显示人民币中文大写
-  dateFormat?: string;             // 日期格式
-  maxCount?: number;               // 附件/图片限制数
-  description?: string;            // 说明文字内容
-  rateMax?: number;                // 评分上限（默认 5）
-  formula?: string;                // 公式表达式，如 "{amount} * {days}"
-  defaultFormula?: string;         // 默认值公式：表单初始渲染时按各字段默认值求值一次（如 "{price}*{qty}"、CONCAT）
-  validationFormula?: string;      // 自定义校验公式：求值结果为真通过（如 "{end} > {start}"）
-  validationMessage?: string;      // 校验公式失败时的提示文案
-  detailSummary?: boolean;         // 明细子列：是否在底部显示合计
-  detailColumnWidth?: number;      // 明细子列：列宽（px，缺省自动均分）
+  visibilityRules?: WorkflowFieldVisibilityRuleGroup; // 高级联动：多条件 and/or 显隐
+  requiredRules?: WorkflowFieldVisibilityRuleGroup; // 条件必填：满足规则时必填
+  readOnlyRules?: WorkflowFieldVisibilityRuleGroup; // 条件只读：满足规则时只读
+  children?: WorkflowFormField[]; // 明细子字段
+  precision?: number; // 数字/金额精度
+  step?: number; // 数字步长
+  unit?: string; // 数字/金额单位（如 "元" "天" "件"）
+  currency?: string; // 金额币种
+  amountInWords?: boolean; // 金额字段：联动显示人民币中文大写
+  dateFormat?: string; // 日期格式
+  maxCount?: number; // 附件/图片限制数
+  description?: string; // 说明文字内容
+  rateMax?: number; // 评分上限（默认 5）
+  formula?: string; // 公式表达式，如 "{amount} * {days}"
+  defaultFormula?: string; // 默认值公式：表单初始渲染时按各字段默认值求值一次（如 "{price}*{qty}"、CONCAT）
+  validationFormula?: string; // 自定义校验公式：求值结果为真通过（如 "{end} > {start}"）
+  validationMessage?: string; // 校验公式失败时的提示文案
+  detailSummary?: boolean; // 明细子列：是否在底部显示合计
+  detailColumnWidth?: number; // 明细子列：列宽（px，缺省自动均分）
   // 校验规则
-  minLength?: number;              // 文本最小长度
-  maxLength?: number;              // 文本最大长度
-  min?: number;                    // 数字/金额最小值
-  max?: number;                    // 数字/金额最大值
-  pattern?: string;                // 正则表达式
-  patternMessage?: string;         // 正则不匹配时的提示
-  unique?: boolean;                // 唯一性校验：明细列内行级查重（标量字段则标记，供提交时校验）
-  compareRules?: WorkflowFormFieldCompareRule[];  // 跨字段比较校验（number/amount/date）
-  dateLimit?: 'none' | 'noPast' | 'noFuture' | 'custom';  // 日期可选范围模式（date/dateRange）
-  minDate?: string;                // dateLimit='custom' 时最早可选日期（YYYY-MM-DD）
-  maxDate?: string;                // dateLimit='custom' 时最晚可选日期（YYYY-MM-DD）
-  accept?: string;                 // 附件/图片允许的文件类型（如 '.pdf,.docx,image/*'）
-  maxSize?: number;                // 附件/图片单文件大小上限（MB）
+  minLength?: number; // 文本最小长度
+  maxLength?: number; // 文本最大长度
+  min?: number; // 数字/金额最小值
+  max?: number; // 数字/金额最大值
+  pattern?: string; // 正则表达式
+  patternMessage?: string; // 正则不匹配时的提示
+  unique?: boolean; // 唯一性校验：明细列内行级查重（标量字段则标记，供提交时校验）
+  compareRules?: WorkflowFormFieldCompareRule[]; // 跨字段比较校验（number/amount/date）
+  dateLimit?: 'none' | 'noPast' | 'noFuture' | 'custom'; // 日期可选范围模式（date/dateRange）
+  minDate?: string; // dateLimit='custom' 时最早可选日期（YYYY-MM-DD）
+  maxDate?: string; // dateLimit='custom' 时最晚可选日期（YYYY-MM-DD）
+  accept?: string; // 附件/图片允许的文件类型（如 '.pdf,.docx,image/*'）
+  maxSize?: number; // 附件/图片单文件大小上限（MB）
   // 字段联动
-  daysFromKey?: string;            // 数字字段：从指定 dateRange 字段自动计算天数
-  optionsFrom?: {                  // select/multiSelect：依据父字段值动态生成选项
-    sourceKey: string;             // 父字段 key
+  daysFromKey?: string; // 数字字段：从指定 dateRange 字段自动计算天数
+  optionsFrom?: {
+    // select/multiSelect：依据父字段值动态生成选项
+    sourceKey: string; // 父字段 key
     mapping: Record<string, string[]>; // 父值 -> 子选项数组
   };
-  autoFill?: {                     // select：选中某选项时自动填充其它字段
-    targets: string[];             // 受控目标字段 key 列表
+  autoFill?: {
+    // select：选中某选项时自动填充其它字段
+    targets: string[]; // 受控目标字段 key 列表
     byOption: Record<string, Record<string, string>>; // 选项值 -> { 目标key: 填充值 }（静态映射模式）
-    dataSourceFieldMap?: Record<string, string>;      // 目标key -> 数据源记录字段名（远程数据源模式，选中后按记录回填）
+    dataSourceFieldMap?: Record<string, string>; // 目标key -> 数据源记录字段名（远程数据源模式，选中后按记录回填）
   };
-  dataSourceId?: number;           // select：选项来自登记的远程数据源（设置后忽略静态 options）
+  dataSourceId?: number; // select：选项来自登记的远程数据源（设置后忽略静态 options）
   // Layout fields
-  columns?: WorkflowFormFieldColumn[];  // for 'row' type
-  panes?: WorkflowFormFieldPane[];      // for 'tabs' / 'steps' type（标签页 / 分步面板）
-  title?: string;                       // for 'group' type header
-  collapsible?: boolean;                // group：是否可折叠
-  defaultCollapsed?: boolean;           // group：默认折叠
+  columns?: WorkflowFormFieldColumn[]; // for 'row' type
+  panes?: WorkflowFormFieldPane[]; // for 'tabs' / 'steps' type（标签页 / 分步面板）
+  title?: string; // for 'group' type header
+  collapsible?: boolean; // group：是否可折叠
+  defaultCollapsed?: boolean; // group：默认折叠
   // 响应式列宽（飞书风格自动并排）：24=整行, 12=半列, 8=三分之一, 6=四分之一
   columnSpan?: number;
   // 字段状态
-  readOnly?: boolean;                   // 只读（展示但不可编辑）
-  hidden?: boolean;                     // 默认隐藏
+  readOnly?: boolean; // 只读（展示但不可编辑）
+  hidden?: boolean; // 默认隐藏
   // 类型特定
-  timeFormat?: string;                  // time 字段时间格式（默认 HH:mm）
-  regionLevel?: 'province' | 'city' | 'district';  // region 字段选择层级深度
+  timeFormat?: string; // time 字段时间格式（默认 HH:mm）
+  regionLevel?: 'province' | 'city' | 'district'; // region 字段选择层级深度
   // 系统集成选择器（userSelect/deptSelect/dictSelect）
-  dictCode?: string;                    // dictSelect：绑定的数据字典 code
-  multiple?: boolean;                   // userSelect/deptSelect/dictSelect：是否允许多选
+  dictCode?: string; // dictSelect：绑定的数据字典 code
+  multiple?: boolean; // userSelect/deptSelect/dictSelect：是否允许多选
   // relation 关联审批单
-  relationDefinitionId?: number;        // 关联的目标流程定义 id（为空则可关联任意流程）
-  relationDisplayField?: string;        // 关联记录展示用的表单字段 key（默认显示标题）
+  relationDefinitionId?: number; // 关联的目标流程定义 id（为空则可关联任意流程）
+  relationDisplayField?: string; // 关联记录展示用的表单字段 key（默认显示标题）
   // slider 滑块
-  sliderMarks?: boolean;                // 是否显示刻度标记
+  sliderMarks?: boolean; // 是否显示刻度标记
   // cascader 级联选择
-  cascaderOptions?: WorkflowFormCascaderNode[];  // 树形选项
-  cascaderChangeOnSelect?: boolean;              // 允许选中任意层级（默认仅叶子可选）
+  cascaderOptions?: WorkflowFormCascaderNode[]; // 树形选项
+  cascaderChangeOnSelect?: boolean; // 允许选中任意层级（默认仅叶子可选）
   // nps 量表
-  npsMinLabel?: string;                 // 左端说明（如「完全不推荐」）
-  npsMaxLabel?: string;                 // 右端说明（如「强烈推荐」）
+  npsMinLabel?: string; // 左端说明（如「完全不推荐」）
+  npsMaxLabel?: string; // 右端说明（如「强烈推荐」）
   // matrix 矩阵量表
-  matrixRows?: string[];                // 行（题目）列表
-  matrixColumns?: string[];             // 列（选项）列表，各行共用
+  matrixRows?: string[]; // 行（题目）列表
+  matrixColumns?: string[]; // 列（选项）列表，各行共用
   // colorPicker 颜色选择器
-  alpha?: boolean;                      // 是否支持透明度（rgba）
+  alpha?: boolean; // 是否支持透明度（rgba）
   // 字段级标签设置（覆盖表单级 settings）
-  labelPosition?: 'top' | 'left' | 'inset';   // 字段级标签位置
-  labelAlign?: 'left' | 'right';               // 字段级标签对齐
-  labelWidth?: number;                          // 字段级标签宽度
+  labelPosition?: 'top' | 'left' | 'inset'; // 字段级标签位置
+  labelAlign?: 'left' | 'right'; // 字段级标签对齐
+  labelWidth?: number; // 字段级标签宽度
 }
 
 // ─── 表单库 ─────────────────────────────────────────────────────────────────
 
 export interface WorkflowFormSettings {
-  description?: string;                 // 表单顶部说明
-  submitButtonText?: string;            // 提交按钮文案
-  labelPosition?: 'top' | 'left' | 'inset';  // 标签位置
-  labelAlign?: 'left' | 'right';        // 标签对齐方式
-  labelWidth?: number;                  // 左侧标签宽度（labelPosition='left'/'inset' 时）
+  description?: string; // 表单顶部说明
+  submitButtonText?: string; // 提交按钮文案
+  labelPosition?: 'top' | 'left' | 'inset'; // 标签位置
+  labelAlign?: 'left' | 'right'; // 标签对齐方式
+  labelWidth?: number; // 左侧标签宽度（labelPosition='left'/'inset' 时）
 }
 
 /** 表单 schema：字段 + 表单级设置 */
@@ -902,7 +905,17 @@ export type WorkflowAutomationAction =
 /** 流程仿真中对指定节点预设的处理动作 */
 export interface WorkflowSimulationDecision {
   nodeKey: string;
-  action: 'approve' | 'reject' | 'skip' | 'wait' | 'advanceTime' | 'resubmit' | 'transfer' | 'delegate' | 'addSign' | 'reduceSign';
+  action:
+    | 'approve'
+    | 'reject'
+    | 'skip'
+    | 'wait'
+    | 'advanceTime'
+    | 'resubmit'
+    | 'transfer'
+    | 'delegate'
+    | 'addSign'
+    | 'reduceSign';
   assigneeId?: number;
   taskId?: number;
   executionPath?: string;
@@ -967,22 +980,27 @@ export interface WorkflowNodeEventPayload extends WorkflowEventBase {
 }
 
 export interface WorkflowTaskEventPayload extends WorkflowEventBase {
-  type: 'task.created' | 'task.assigned' | 'task.approved' | 'task.rejected' | 'task.skipped' | 'task.transferred' | 'task.addSigned' | 'task.reduceSigned' | 'task.urged';
+  type:
+    | 'task.created'
+    | 'task.assigned'
+    | 'task.approved'
+    | 'task.rejected'
+    | 'task.skipped'
+    | 'task.transferred'
+    | 'task.addSigned'
+    | 'task.reduceSigned'
+    | 'task.urged';
   task: WorkflowTask;
   comment?: string | null;
   /** false = 同一催办批次中该处理人已有代表事件，仅保留事件/审计，不再重复发通知 */
   notify?: boolean;
 }
 
-export type WorkflowEvent =
-  | WorkflowInstanceEventPayload
-  | WorkflowNodeEventPayload
-  | WorkflowTaskEventPayload;
+export type WorkflowEvent = WorkflowInstanceEventPayload | WorkflowNodeEventPayload | WorkflowTaskEventPayload;
 
 export type WorkflowEventSignMode = (typeof WORKFLOW_EVENT_SIGN_MODES)[number];
 
 export type WorkflowEventDeliveryStatus = (typeof WORKFLOW_EVENT_DELIVERY_STATUSES)[number];
-
 
 // ─── 触发器节点执行 ──────────────────────────────────────────────────────────
 export type WorkflowTriggerExecutionStatus = (typeof WORKFLOW_TRIGGER_EXECUTION_STATUSES)[number];

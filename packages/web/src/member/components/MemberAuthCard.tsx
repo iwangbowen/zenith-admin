@@ -45,19 +45,9 @@ export function SmsCodeField({
 }) {
   return (
     <>
-      <Input
-        size="large"
-        placeholder="手机号"
-        value={phone}
-        onChange={onPhoneChange}
-        style={{ marginBottom: 12 }}
-      />
+      <Input size="large" placeholder="手机号" value={phone} onChange={onPhoneChange} style={{ marginBottom: 12 }} />
       <div style={{ marginBottom: 12 }}>
-        <PinCode
-          count={6}
-          value={smsCode}
-          onChange={onSmsCodeChange}
-        />
+        <PinCode count={6} value={smsCode} onChange={onSmsCodeChange} />
         <div style={{ textAlign: 'right', marginTop: 8 }}>
           <Button theme="borderless" size="small" disabled={counting > 0} onClick={onSend}>
             {counting > 0 ? `${counting}s` : '获取验证码'}

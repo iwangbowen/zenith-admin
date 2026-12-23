@@ -30,7 +30,9 @@ function base(theme: string): CmsBaseContext {
     nav: [{ id: 1, name: '新闻', url: '/news/', target: '_self' }],
     ads: {},
     friendLinks: [{ name: '友链A', url: 'https://friend.example.test', logo: null }],
-    friendLinkGroups: [{ code: 'links', name: '友情链接', links: [{ name: '友链A', url: 'https://friend.example.test', logo: null }] }],
+    friendLinkGroups: [
+      { code: 'links', name: '友情链接', links: [{ name: '友链A', url: 'https://friend.example.test', logo: null }] },
+    ],
     seo: {
       title: 'Title',
       keywords: '',
@@ -66,7 +68,10 @@ function base(theme: string): CmsBaseContext {
 describe('loadHomeBlocks', () => {
   it('按中英文逗号切分 homeChannels、去空白、截断上限并过滤不存在的栏目', async () => {
     const list = vi.fn(async ({ channelCode }: { channelCode?: string; limit: number }) => ({
-      channel: channelCode === 'missing' ? null : { id: 1, code: channelCode ?? '', name: channelCode ?? '', url: `/${channelCode}/` },
+      channel:
+        channelCode === 'missing'
+          ? null
+          : { id: 1, code: channelCode ?? '', name: channelCode ?? '', url: `/${channelCode}/` },
       list: [],
     }));
     const cms: CmsThemeDataApi = { contents: { list } };

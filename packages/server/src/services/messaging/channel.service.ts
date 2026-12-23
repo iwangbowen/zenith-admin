@@ -14,12 +14,29 @@ import { db } from '../../db';
 import { rememberTransactionEffect, flushTransactionEffects } from '../../lib/transaction-effects';
 import type { DbExecutor, DbTransaction } from '../../db/types';
 import {
-  channels, channelMessages, channelSubscriptions, channelMessageTargets, users, userRoles,
-  type ChannelRow, type ChannelMessageRow,
+  channels,
+  channelMessages,
+  channelSubscriptions,
+  channelMessageTargets,
+  users,
+  userRoles,
+  type ChannelRow,
+  type ChannelMessageRow,
 } from '../../db/schema';
 import type { ChatCard, ChatMessageExtra } from '@zenith/shared/chat';
 import type { PaginatedResponse, QueryOutputOf } from '@zenith/shared/core';
-import { channelContract, channelMessageContract, type Channel, type ChannelAdmin, type ChannelMessage, type ChannelMessageType, type ChannelSubscriber, type CreateChannelInput, type UpdateChannelInput, type ChannelPublishAudienceInput } from '@zenith/shared/messaging';
+import {
+  channelContract,
+  channelMessageContract,
+  type Channel,
+  type ChannelAdmin,
+  type ChannelMessage,
+  type ChannelMessageType,
+  type ChannelSubscriber,
+  type CreateChannelInput,
+  type UpdateChannelInput,
+  type ChannelPublishAudienceInput,
+} from '@zenith/shared/messaging';
 import type { PublishChannelInput } from '@zenith/shared/mp';
 import { SYSTEM_CHANNEL_CODE } from '@zenith/shared/platform';
 import { HTTPException } from 'hono/http-exception';
@@ -34,14 +51,27 @@ import { broadcast, scheduleBroadcast, scheduleSendToUsers } from '../../lib/ws-
 import { keywordCondition, withPagination, buildWhere } from '../../lib/where-helpers';
 import { sanitizeCmsHtml } from '../cms/cms-html-sanitizer';
 import logger from '../../lib/logger';
-import { collectScheduledJobs, listOverdueScheduledJobs, type ScheduledMonitorQuery } from '../../lib/job-monitor/scheduled';
+import {
+  collectScheduledJobs,
+  listOverdueScheduledJobs,
+  type ScheduledMonitorQuery,
+} from '../../lib/job-monitor/scheduled';
 
 /** 频道为平台资源。租户账号通过用户侧入口消费启用频道。 */
-export async function ensurePlatformChannel(channelId: number, options: { enabledOnly?: boolean } = {}): Promise<ChannelRow> {
-  return requireRow(await db.query.channels.findFirst({
-    where: buildWhere(eq(channels.id, channelId), exactTenantCondition(channels.tenantId, null),
-      options.enabledOnly ? eq(channels.status, 'enabled') : undefined),
-  }), '频道不存在');
+export async function ensurePlatformChannel(
+  channelId: number,
+  options: { enabledOnly?: boolean } = {},
+): Promise<ChannelRow> {
+  return requireRow(
+    await db.query.channels.findFirst({
+      where: buildWhere(
+        eq(channels.id, channelId),
+        exactTenantCondition(channels.tenantId, null),
+        options.enabledOnly ? eq(channels.status, 'enabled') : undefined,
+      ),
+    }),
+    '频道不存在',
+  );
 }
 
 /** 频道导出由通用导出接口执行，沿用频道管理的授权规则。 */
@@ -56,14 +86,24 @@ export function channelScheduledMessageDueCondition(asOf: Date) {
 }
 
 const scheduledMonitor: ScheduledMonitorQuery = {
-  key: 'channel-message', label: '频道定时消息', table: channelMessages, due: channelScheduledMessageDueCondition,
-  id: channelMessages.id, title: sql`coalesce(nullif(${channelMessages.title}, ''), '频道定时消息 #' || ${channelMessages.id})`, status: channelMessages.status,
-  dueAt: channelMessages.scheduledAt, dateColumn: channelMessages.scheduledAt,
+  key: 'channel-message',
+  label: '频道定时消息',
+  table: channelMessages,
+  due: channelScheduledMessageDueCondition,
+  id: channelMessages.id,
+  title: sql`coalesce(nullif(${channelMessages.title}, ''), '频道定时消息 #' || ${channelMessages.id})`,
+  status: channelMessages.status,
+  dueAt: channelMessages.scheduledAt,
+  dateColumn: channelMessages.scheduledAt,
   drillDown: { path: '/system/channels', label: '查看频道管理' },
 };
 
-export function getChannelScheduledHealth() { return collectScheduledJobs(scheduledMonitor); }
-export function listOverdueChannelScheduled(limit: number) { return listOverdueScheduledJobs(scheduledMonitor, limit); }
+export function getChannelScheduledHealth() {
+  return collectScheduledJobs(scheduledMonitor);
+}
+export function listOverdueChannelScheduled(limit: number) {
+  return listOverdueScheduledJobs(scheduledMonitor, limit);
+}
 
 interface PublishInput {
   type: ChannelMessageType;
@@ -74,7 +114,11 @@ interface PublishInput {
   dedupeKey?: string | null;
 }
 
-export function mapChannelMessage(row: ChannelMessageRow, isRead: boolean, senderUserName: string | null = null): ChannelMessage {
+export function mapChannelMessage(
+  row: ChannelMessageRow,
+  isRead: boolean,
+  senderUserName: string | null = null,
+): ChannelMessage {
   const retracted = row.retractedAt != null;
   return {
     id: row.id,
@@ -106,10 +150,12 @@ function visibleMessagesWhere(channelCondition: SQL, userId: number) {
       eq(channelMessages.audienceType, 'broadcast'),
       and(eq(channelMessages.direction, 'in'), eq(channelMessages.senderUserId, userId)),
       exists(
-        db.select({ x: sql`1` }).from(channelMessageTargets).where(and(
-          eq(channelMessageTargets.messageId, channelMessages.id),
-          eq(channelMessageTargets.userId, userId),
-        )),
+        db
+          .select({ x: sql`1` })
+          .from(channelMessageTargets)
+          .where(
+            and(eq(channelMessageTargets.messageId, channelMessages.id), eq(channelMessageTargets.userId, userId)),
+          ),
       ),
     ),
   );
@@ -138,15 +184,18 @@ export async function getSystemChannelId(): Promise<number | null> {
 
 /** 广播：发布一条全员可见的频道消息，并实时推送给所有用户 */
 export async function publishBroadcast(channelId: number, input: PublishInput): Promise<ChannelMessage> {
-  const [row] = await db.insert(channelMessages).values({
-    channelId,
-    audienceType: 'broadcast',
-    type: input.type,
-    title: input.title ?? null,
-    content: input.content,
-    extra: input.extra ?? null,
-    publishedById: input.publishedById ?? null,
-  }).returning();
+  const [row] = await db
+    .insert(channelMessages)
+    .values({
+      channelId,
+      audienceType: 'broadcast',
+      type: input.type,
+      title: input.title ?? null,
+      content: input.content,
+      extra: input.extra ?? null,
+      publishedById: input.publishedById ?? null,
+    })
+    .returning();
 
   const msg = mapChannelMessage(row, false);
   // 全员消息直接推给全部在线连接（WS 仅管理员可连，与 users 全表等价），省掉整表查询
@@ -155,28 +204,40 @@ export async function publishBroadcast(channelId: number, input: PublishInput): 
 }
 
 /** Caller commits the message, target rows and consumer receipt together; WS is only a post-commit hint. */
-export async function publishTargetedWithin(tx: DbTransaction, channelId: number, userIds: number[], input: PublishInput): Promise<ChannelMessage | null> {
+export async function publishTargetedWithin(
+  tx: DbTransaction,
+  channelId: number,
+  userIds: number[],
+  input: PublishInput,
+): Promise<ChannelMessage | null> {
   const unique = [...new Set(userIds)].filter((id) => id > 0);
   if (unique.length === 0) return null;
   const dedupeKey = input.dedupeKey?.slice(0, 192) || null;
   const result = await (async () => {
-    const [inserted] = await tx.insert(channelMessages).values({
-      channelId,
-      audienceType: 'targeted',
-      type: input.type,
-      title: input.title ?? null,
-      content: input.content,
-      extra: input.extra ?? null,
-      publishedById: input.publishedById ?? null,
-      dedupeKey,
-    }).onConflictDoNothing({
-      target: channelMessages.dedupeKey,
-      where: sql`${channelMessages.dedupeKey} is not null`,
-    }).returning();
+    const [inserted] = await tx
+      .insert(channelMessages)
+      .values({
+        channelId,
+        audienceType: 'targeted',
+        type: input.type,
+        title: input.title ?? null,
+        content: input.content,
+        extra: input.extra ?? null,
+        publishedById: input.publishedById ?? null,
+        dedupeKey,
+      })
+      .onConflictDoNothing({
+        target: channelMessages.dedupeKey,
+        where: sql`${channelMessages.dedupeKey} is not null`,
+      })
+      .returning();
     if (!inserted) {
       if (!dedupeKey) throw new Error('频道定向消息写入失败');
-      const [existing] = await tx.select().from(channelMessages)
-        .where(eq(channelMessages.dedupeKey, dedupeKey)).limit(1);
+      const [existing] = await tx
+        .select()
+        .from(channelMessages)
+        .where(eq(channelMessages.dedupeKey, dedupeKey))
+        .limit(1);
       if (!existing) throw new Error('频道定向消息幂等回查失败');
       return { row: existing, inserted: false };
     }
@@ -184,23 +245,37 @@ export async function publishTargetedWithin(tx: DbTransaction, channelId: number
     return { row: inserted, inserted: true };
   })();
   const msg = mapChannelMessage(result.row, false);
-  if (result.inserted) rememberTransactionEffect(tx, `channel-message:${msg.id}`, async () => {
-    scheduleSendToUsers(unique.map((userId) => ({ userId })), { type: 'channel:message', payload: msg });
-  });
+  if (result.inserted)
+    rememberTransactionEffect(tx, `channel-message:${msg.id}`, async () => {
+      scheduleSendToUsers(
+        unique.map((userId) => ({ userId })),
+        { type: 'channel:message', payload: msg },
+      );
+    });
   return msg;
 }
 
 /** 定向发布的请求入口。 */
-export async function publishTargeted(channelId: number, userIds: number[], input: PublishInput): Promise<ChannelMessage | null> {
+export async function publishTargeted(
+  channelId: number,
+  userIds: number[],
+  input: PublishInput,
+): Promise<ChannelMessage | null> {
   let committed: DbTransaction | undefined;
-  const message = await db.transaction((tx) => { committed = tx; return publishTargetedWithin(tx, channelId, userIds, input); });
+  const message = await db.transaction((tx) => {
+    committed = tx;
+    return publishTargetedWithin(tx, channelId, userIds, input);
+  });
   await flushTransactionEffects(committed!);
   return message;
 }
 
 export async function getSystemChannelIdWithin(tx: DbTransaction): Promise<number | null> {
-  const [row] = await tx.select({ id: channels.id }).from(channels)
-    .where(and(eq(channels.code, SYSTEM_CHANNEL_CODE), exactTenantCondition(channels.tenantId, null))).limit(1);
+  const [row] = await tx
+    .select({ id: channels.id })
+    .from(channels)
+    .where(and(eq(channels.code, SYSTEM_CHANNEL_CODE), exactTenantCondition(channels.tenantId, null)))
+    .limit(1);
   return row?.id ?? null;
 }
 
@@ -210,11 +285,14 @@ type SubscriptionState = Pick<typeof channelSubscriptions.$inferSelect, 'lastRea
 
 /** 当前用户的全部订阅：channelId → 订阅状态（未订阅的频道不在其中） */
 async function loadSubscriptionMap(userId: number, executor: DbExecutor = db): Promise<Map<number, SubscriptionState>> {
-  const rows = await executor.select({
-    channelId: channelSubscriptions.channelId,
-    lastReadAt: channelSubscriptions.lastReadAt,
-    isMuted: channelSubscriptions.isMuted,
-  }).from(channelSubscriptions).where(eq(channelSubscriptions.userId, userId));
+  const rows = await executor
+    .select({
+      channelId: channelSubscriptions.channelId,
+      lastReadAt: channelSubscriptions.lastReadAt,
+      isMuted: channelSubscriptions.isMuted,
+    })
+    .from(channelSubscriptions)
+    .where(eq(channelSubscriptions.userId, userId));
   return new Map(rows.map((r) => [r.channelId, { lastReadAt: r.lastReadAt, isMuted: r.isMuted }]));
 }
 
@@ -240,31 +318,38 @@ export async function buildChannelViews(
   const unread = sql<number>`count(*)::int`;
 
   const [broadcastRows, targetedRows, lastRows] = await Promise.all([
-    executor.select({ channelId: channelMessages.channelId, unread })
+    executor
+      .select({ channelId: channelMessages.channelId, unread })
       .from(channelMessages)
-      .leftJoin(channelSubscriptions, and(
-        eq(channelSubscriptions.channelId, channelMessages.channelId),
-        eq(channelSubscriptions.userId, userId),
-      ))
-      .where(and(
-        inChannels,
-        eq(channelMessages.audienceType, 'broadcast'),
-        sentAndVisible,
-        or(isNull(channelSubscriptions.lastReadAt), gt(channelMessages.createdAt, channelSubscriptions.lastReadAt)),
-      ))
+      .leftJoin(
+        channelSubscriptions,
+        and(eq(channelSubscriptions.channelId, channelMessages.channelId), eq(channelSubscriptions.userId, userId)),
+      )
+      .where(
+        and(
+          inChannels,
+          eq(channelMessages.audienceType, 'broadcast'),
+          sentAndVisible,
+          or(isNull(channelSubscriptions.lastReadAt), gt(channelMessages.createdAt, channelSubscriptions.lastReadAt)),
+        ),
+      )
       .groupBy(channelMessages.channelId),
-    executor.select({ channelId: channelMessages.channelId, unread })
+    executor
+      .select({ channelId: channelMessages.channelId, unread })
       .from(channelMessageTargets)
       .innerJoin(channelMessages, eq(channelMessages.id, channelMessageTargets.messageId))
-      .where(and(
-        eq(channelMessageTargets.userId, userId),
-        isNull(channelMessageTargets.readAt),
-        inChannels,
-        eq(channelMessages.audienceType, 'targeted'),
-        sentAndVisible,
-      ))
+      .where(
+        and(
+          eq(channelMessageTargets.userId, userId),
+          isNull(channelMessageTargets.readAt),
+          inChannels,
+          eq(channelMessages.audienceType, 'targeted'),
+          sentAndVisible,
+        ),
+      )
       .groupBy(channelMessages.channelId),
-    executor.selectDistinctOn([channelMessages.channelId])
+    executor
+      .selectDistinctOn([channelMessages.channelId])
       .from(channelMessages)
       .where(visibleMessagesWhere(inChannels, userId))
       .orderBy(channelMessages.channelId, desc(channelMessages.id)),
@@ -325,22 +410,25 @@ export async function listChannelMessages(channelId: number, q: QueryOutputOf<ty
     pageSize,
     count: () => db.$count(channelMessages, where),
     rows: async () => {
-      const rows = await withPagination(db.select().from(channelMessages).where(where)
-        .orderBy(desc(channelMessages.id)).$dynamic(), page, pageSize);
+      const rows = await withPagination(
+        db.select().from(channelMessages).where(where).orderBy(desc(channelMessages.id)).$dynamic(),
+        page,
+        pageSize,
+      );
 
       const targetedIds = rows.filter((r) => r.audienceType === 'targeted').map((r) => r.id);
       const readMap = new Map<number, Date | null>();
       if (targetedIds.length > 0) {
-        const tg = await db.select({ messageId: channelMessageTargets.messageId, readAt: channelMessageTargets.readAt })
+        const tg = await db
+          .select({ messageId: channelMessageTargets.messageId, readAt: channelMessageTargets.readAt })
           .from(channelMessageTargets)
           .where(and(inArray(channelMessageTargets.messageId, targetedIds), eq(channelMessageTargets.userId, me)));
         tg.forEach((t) => readMap.set(t.messageId, t.readAt));
       }
 
       return rows.map((r) => {
-        const isRead = r.audienceType === 'broadcast'
-          ? (lastReadAt != null && r.createdAt <= lastReadAt)
-          : (readMap.get(r.id) != null);
+        const isRead =
+          r.audienceType === 'broadcast' ? lastReadAt != null && r.createdAt <= lastReadAt : readMap.get(r.id) != null;
         return mapChannelMessage(r, isRead);
       });
     },
@@ -353,46 +441,74 @@ export async function markChannelRead(channelId: number): Promise<void> {
   const me = currentUser().userId;
   const now = new Date();
 
-  await db.insert(channelSubscriptions).values({ channelId, userId: me, lastReadAt: now })
+  await db
+    .insert(channelSubscriptions)
+    .values({ channelId, userId: me, lastReadAt: now })
     .onConflictDoUpdate({
       target: [channelSubscriptions.channelId, channelSubscriptions.userId],
       set: { lastReadAt: now },
     });
 
-  const targetedMsgIds = db.select({ id: channelMessages.id }).from(channelMessages)
+  const targetedMsgIds = db
+    .select({ id: channelMessages.id })
+    .from(channelMessages)
     .where(and(eq(channelMessages.channelId, channelId), eq(channelMessages.audienceType, 'targeted')));
-  await db.update(channelMessageTargets).set({ readAt: now }).where(and(
-    inArray(channelMessageTargets.messageId, targetedMsgIds),
-    eq(channelMessageTargets.userId, me),
-    isNull(channelMessageTargets.readAt),
-  ));
+  await db
+    .update(channelMessageTargets)
+    .set({ readAt: now })
+    .where(
+      and(
+        inArray(channelMessageTargets.messageId, targetedMsgIds),
+        eq(channelMessageTargets.userId, me),
+        isNull(channelMessageTargets.readAt),
+      ),
+    );
 }
 
 /** 将某条卡片消息标记为已处理（置灰按钮 + 结果文案），并广播实时更新 */
-export async function markChannelCardDoneWithin(tx: DbTransaction, messageId: number, semanticStatus: SemanticStatus): Promise<void> {
+export async function markChannelCardDoneWithin(
+  tx: DbTransaction,
+  messageId: number,
+  semanticStatus: SemanticStatus,
+): Promise<void> {
   const row = await tx.query.channelMessages.findFirst({ where: eq(channelMessages.id, messageId) });
   if (!row || row.type !== 'card') return;
   const extra = (row.extra as ChatMessageExtra | null) ?? {};
   if (!extra.card || extra.card.status === 'done') return;
 
   const newExtra: ChatMessageExtra = { ...extra, card: { ...extra.card, status: 'done', semanticStatus } };
-  const [updated] = await tx.update(channelMessages).set({ extra: newExtra })
-    .where(eq(channelMessages.id, messageId)).returning();
+  const [updated] = await tx
+    .update(channelMessages)
+    .set({ extra: newExtra })
+    .where(eq(channelMessages.id, messageId))
+    .returning();
 
   const msg = mapChannelMessage(updated, false);
   if (updated.audienceType === 'broadcast') {
-    rememberTransactionEffect(tx, `channel-card:${msg.id}`, async () => { scheduleBroadcast({ type: 'channel:message', payload: msg }); });
+    rememberTransactionEffect(tx, `channel-card:${msg.id}`, async () => {
+      scheduleBroadcast({ type: 'channel:message', payload: msg });
+    });
   } else {
-    const tg = await tx.select({ userId: channelMessageTargets.userId })
-      .from(channelMessageTargets).where(eq(channelMessageTargets.messageId, messageId));
-    rememberTransactionEffect(tx, `channel-card:${msg.id}`, async () => { scheduleSendToUsers(tg, { type: 'channel:message', payload: msg }); });
+    const tg = await tx
+      .select({ userId: channelMessageTargets.userId })
+      .from(channelMessageTargets)
+      .where(eq(channelMessageTargets.messageId, messageId));
+    rememberTransactionEffect(tx, `channel-card:${msg.id}`, async () => {
+      scheduleSendToUsers(tg, { type: 'channel:message', payload: msg });
+    });
   }
 }
 
 /** 将某工作流任务对应的待审批卡片置灰（jsonb 包含查询定位，重启后仍可靠） */
-export async function markChannelTaskCardsDoneWithin(tx: DbTransaction, taskId: number, semanticStatus: SemanticStatus): Promise<void> {
+export async function markChannelTaskCardsDoneWithin(
+  tx: DbTransaction,
+  taskId: number,
+  semanticStatus: SemanticStatus,
+): Promise<void> {
   const match = JSON.stringify({ card: { status: 'pending', actions: [{ taskId }] } });
-  const rows = await tx.select({ id: channelMessages.id }).from(channelMessages)
+  const rows = await tx
+    .select({ id: channelMessages.id })
+    .from(channelMessages)
     .where(and(eq(channelMessages.type, 'card'), sql`${channelMessages.extra} @> ${match}::jsonb`));
   for (const r of rows) {
     await markChannelCardDoneWithin(tx, r.id, semanticStatus);
@@ -401,12 +517,18 @@ export async function markChannelTaskCardsDoneWithin(tx: DbTransaction, taskId: 
 
 export async function markChannelCardDone(messageId: number, semanticStatus: SemanticStatus): Promise<void> {
   let committed: DbTransaction | undefined;
-  await db.transaction((tx) => { committed = tx; return markChannelCardDoneWithin(tx, messageId, semanticStatus); });
+  await db.transaction((tx) => {
+    committed = tx;
+    return markChannelCardDoneWithin(tx, messageId, semanticStatus);
+  });
   await flushTransactionEffects(committed!);
 }
 export async function markChannelTaskCardsDone(taskId: number, semanticStatus: SemanticStatus): Promise<void> {
   let committed: DbTransaction | undefined;
-  await db.transaction((tx) => { committed = tx; return markChannelTaskCardsDoneWithin(tx, taskId, semanticStatus); });
+  await db.transaction((tx) => {
+    committed = tx;
+    return markChannelTaskCardsDoneWithin(tx, taskId, semanticStatus);
+  });
   await flushTransactionEffects(committed!);
 }
 
@@ -430,44 +552,55 @@ function mapChannelAdmin(ch: ChannelRow, subscriberCount: number, messageCount: 
 
 /** 系统号订阅数按全员计（懒创建订阅行不可靠），运营号按订阅表计 */
 async function countSubscribers(ch: ChannelRow, userCount: number): Promise<number> {
-  return ch.type === 'system'
-    ? userCount
-    : db.$count(channelSubscriptions, eq(channelSubscriptions.channelId, ch.id));
+  return ch.type === 'system' ? userCount : db.$count(channelSubscriptions, eq(channelSubscriptions.channelId, ch.id));
 }
 
 export async function listChannelsAdmin(q: QueryOutputOf<typeof channelContract.list>) {
   const { page, pageSize } = q;
-  const where = buildWhere(exactTenantCondition(channels.tenantId, null), keywordCondition(q.keyword, [channels.name, channels.code], 'ilike'));
+  const where = buildWhere(
+    exactTenantCondition(channels.tenantId, null),
+    keywordCondition(q.keyword, [channels.name, channels.code], 'ilike'),
+  );
   return buildListResult({
     page,
     pageSize,
     count: () => db.$count(channels, where),
     rows: async () => {
       const [rows, userCount] = await Promise.all([
-        withPagination(db.select().from(channels).where(where)
-          .orderBy(desc(channels.builtin), channels.id).$dynamic(), page, pageSize),
+        withPagination(
+          db.select().from(channels).where(where).orderBy(desc(channels.builtin), channels.id).$dynamic(),
+          page,
+          pageSize,
+        ),
         db.$count(users),
       ]);
       // 两条 GROUP BY 聚合取齐本页频道计数，查询数与页大小无关。
       const ids = rows.map((ch) => ch.id);
-      const [subRows, msgRows] = ids.length === 0 ? [[], []] : await Promise.all([
-        db.select({ channelId: channelSubscriptions.channelId, count: sql<number>`count(*)::int` })
-          .from(channelSubscriptions)
-          .where(inArray(channelSubscriptions.channelId, ids))
-          .groupBy(channelSubscriptions.channelId),
-        db.select({ channelId: channelMessages.channelId, count: sql<number>`count(*)::int` })
-          .from(channelMessages)
-          .where(inArray(channelMessages.channelId, ids))
-          .groupBy(channelMessages.channelId),
-      ]);
+      const [subRows, msgRows] =
+        ids.length === 0
+          ? [[], []]
+          : await Promise.all([
+              db
+                .select({ channelId: channelSubscriptions.channelId, count: sql<number>`count(*)::int` })
+                .from(channelSubscriptions)
+                .where(inArray(channelSubscriptions.channelId, ids))
+                .groupBy(channelSubscriptions.channelId),
+              db
+                .select({ channelId: channelMessages.channelId, count: sql<number>`count(*)::int` })
+                .from(channelMessages)
+                .where(inArray(channelMessages.channelId, ids))
+                .groupBy(channelMessages.channelId),
+            ]);
       const subCounts = new Map(subRows.map((r) => [r.channelId, Number(r.count)]));
       const msgCounts = new Map(msgRows.map((r) => [r.channelId, Number(r.count)]));
-      return rows.map((ch) => mapChannelAdmin(
-        ch,
-        // 与 countSubscribers 同一口径：系统号订阅数按全员计（懒创建订阅行不可靠）
-        ch.type === 'system' ? userCount : (subCounts.get(ch.id) ?? 0),
-        msgCounts.get(ch.id) ?? 0,
-      ));
+      return rows.map((ch) =>
+        mapChannelAdmin(
+          ch,
+          // 与 countSubscribers 同一口径：系统号订阅数按全员计（懒创建订阅行不可靠）
+          ch.type === 'system' ? userCount : (subCounts.get(ch.id) ?? 0),
+          msgCounts.get(ch.id) ?? 0,
+        ),
+      );
     },
   });
 }
@@ -484,16 +617,19 @@ export async function getChannelBeforeAudit(id: number): Promise<ChannelAdmin> {
 
 export async function createChannel(input: CreateChannelInput): Promise<ChannelAdmin> {
   try {
-    const [row] = await db.insert(channels).values({
-      code: input.code,
-      name: input.name,
-      avatar: input.avatar ?? null,
-      description: input.description ?? null,
-      type: 'business',
-      tenantId: null,
-      builtin: false,
-      status: 'enabled',
-    }).returning();
+    const [row] = await db
+      .insert(channels)
+      .values({
+        code: input.code,
+        name: input.name,
+        avatar: input.avatar ?? null,
+        description: input.description ?? null,
+        type: 'business',
+        tenantId: null,
+        builtin: false,
+        status: 'enabled',
+      })
+      .returning();
     return mapChannelAdmin(row, 0, 0);
   } catch (err) {
     rethrowPgUniqueViolation(err, '频道 code 已存在');
@@ -502,12 +638,16 @@ export async function createChannel(input: CreateChannelInput): Promise<ChannelA
 }
 
 export async function updateChannel(id: number, input: UpdateChannelInput): Promise<ChannelAdmin> {
-  const [row] = await db.update(channels).set({
-    ...(input.name === undefined ? {} : { name: input.name }),
-    ...(input.avatar === undefined ? {} : { avatar: input.avatar }),
-    ...(input.description === undefined ? {} : { description: input.description }),
-    ...(input.status === undefined ? {} : { status: input.status }),
-  }).where(and(eq(channels.id, id), exactTenantCondition(channels.tenantId, null))).returning();
+  const [row] = await db
+    .update(channels)
+    .set({
+      ...(input.name === undefined ? {} : { name: input.name }),
+      ...(input.avatar === undefined ? {} : { avatar: input.avatar }),
+      ...(input.description === undefined ? {} : { description: input.description }),
+      ...(input.status === undefined ? {} : { status: input.status }),
+    })
+    .where(and(eq(channels.id, id), exactTenantCondition(channels.tenantId, null)))
+    .returning();
   requireRow(row, '频道不存在');
   const userCount = await db.$count(users);
   const [subscriberCount, messageCount] = await Promise.all([
@@ -584,7 +724,13 @@ function buildPublishPayload(input: PublishChannelInput, publishedById: number):
       status: null,
     };
     const excerpt = bodyHtml ? htmlToPlainExcerpt(bodyHtml) : '';
-    return { type: 'news', title: card.title, content: excerpt || input.summary || card.title, extra: { card }, publishedById };
+    return {
+      type: 'news',
+      title: card.title,
+      content: excerpt || input.summary || card.title,
+      extra: { card },
+      publishedById,
+    };
   }
   return { type: 'text', title: input.title ?? null, content: input.content, extra: null, publishedById };
 }
@@ -620,21 +766,28 @@ export async function testSend(id: number, input: PublishChannelInput): Promise<
 // ─── 草稿 / 定时群发 ────────────────────────────────────────────────────────────
 
 /** 写入一条草稿/定时消息（不投递；定时由扫描任务到点发布） */
-async function saveDeferredMessage(channelId: number, input: PublishChannelInput, payload: PublishInput): Promise<ChannelMessage> {
+async function saveDeferredMessage(
+  channelId: number,
+  input: PublishChannelInput,
+  payload: PublishInput,
+): Promise<ChannelMessage> {
   const audienceType = input.audience.mode === 'all' ? 'broadcast' : 'targeted';
   const scheduledAt = input.sendMode === 'scheduled' ? parseDateTimeInput(input.scheduledAt) : null;
-  const [row] = await db.insert(channelMessages).values({
-    channelId,
-    audienceType,
-    type: payload.type,
-    title: payload.title ?? null,
-    content: payload.content,
-    extra: payload.extra ?? null,
-    publishedById: payload.publishedById ?? null,
-    status: input.sendMode === 'draft' ? 'draft' : 'scheduled',
-    scheduledAt,
-    targetSpec: input.audience,
-  }).returning();
+  const [row] = await db
+    .insert(channelMessages)
+    .values({
+      channelId,
+      audienceType,
+      type: payload.type,
+      title: payload.title ?? null,
+      content: payload.content,
+      extra: payload.extra ?? null,
+      publishedById: payload.publishedById ?? null,
+      status: input.sendMode === 'draft' ? 'draft' : 'scheduled',
+      scheduledAt,
+      targetSpec: input.audience,
+    })
+    .returning();
   return mapChannelMessage(row, false);
 }
 
@@ -651,7 +804,10 @@ async function deliverDeferredRow(row: ChannelMessageRow): Promise<void> {
   const userIds = [...new Set((await resolveAudienceUserIds(spec)) ?? [])].filter((x) => x > 0);
   if (userIds.length > 0) {
     await db.insert(channelMessageTargets).values(userIds.map((userId) => ({ messageId: row.id, userId })));
-    scheduleSendToUsers(userIds.map((userId) => ({ userId })), { type: 'channel:message', payload: msg });
+    scheduleSendToUsers(
+      userIds.map((userId) => ({ userId })),
+      { type: 'channel:message', payload: msg },
+    );
   }
 }
 
@@ -691,19 +847,25 @@ export async function listChannelMessageRecords(
     table: channelMessages,
     where,
     orderBy: [desc(channelMessages.id)],
-        map: (r) => mapChannelMessage(r, true),
+    map: (r) => mapChannelMessage(r, true),
   });
 }
 
 export async function getChannelMessageBeforeAudit(messageId: number): Promise<ChannelMessage> {
-  const row = requireRow(await db.query.channelMessages.findFirst({ where: eq(channelMessages.id, messageId) }), '消息不存在');
+  const row = requireRow(
+    await db.query.channelMessages.findFirst({ where: eq(channelMessages.id, messageId) }),
+    '消息不存在',
+  );
   await ensurePlatformChannel(row.channelId);
   return mapChannelMessage(row, true);
 }
 
 /** 取出一条可编辑的延迟消息（草稿/定时），已发拒绝 */
 async function ensureDeferredMessage(messageId: number): Promise<ChannelMessageRow> {
-  const row = requireRow(await db.query.channelMessages.findFirst({ where: eq(channelMessages.id, messageId) }), '消息不存在');
+  const row = requireRow(
+    await db.query.channelMessages.findFirst({ where: eq(channelMessages.id, messageId) }),
+    '消息不存在',
+  );
   await ensurePlatformChannel(row.channelId);
   if (row.status === 'sent') throw new HTTPException(400, { message: '已发送的消息不可修改' });
   return row;
@@ -716,16 +878,20 @@ export async function updateDeferredMessage(messageId: number, input: PublishCha
   const payload = buildPublishPayload(input, me.userId);
   const audienceType = input.audience.mode === 'all' ? 'broadcast' : 'targeted';
   const scheduledAt = input.sendMode === 'scheduled' ? parseDateTimeInput(input.scheduledAt) : null;
-  const [updated] = await db.update(channelMessages).set({
-    audienceType,
-    type: payload.type,
-    title: payload.title ?? null,
-    content: payload.content,
-    extra: payload.extra ?? null,
-    status: input.sendMode === 'draft' ? 'draft' : 'scheduled',
-    scheduledAt,
-    targetSpec: input.audience,
-  }).where(eq(channelMessages.id, row.id)).returning();
+  const [updated] = await db
+    .update(channelMessages)
+    .set({
+      audienceType,
+      type: payload.type,
+      title: payload.title ?? null,
+      content: payload.content,
+      extra: payload.extra ?? null,
+      status: input.sendMode === 'draft' ? 'draft' : 'scheduled',
+      scheduledAt,
+      targetSpec: input.audience,
+    })
+    .where(eq(channelMessages.id, row.id))
+    .returning();
   return mapChannelMessage(updated, false);
 }
 
@@ -745,7 +911,10 @@ export async function publishDeferredMessageNow(messageId: number): Promise<Chan
 
 /** 撤回一条已发送的群发/客服消息（F）：标记 retractedAt + WS 通知客户端移除 */
 export async function retractMessage(messageId: number): Promise<void> {
-  const row = requireRow(await db.query.channelMessages.findFirst({ where: eq(channelMessages.id, messageId) }), '消息不存在');
+  const row = requireRow(
+    await db.query.channelMessages.findFirst({ where: eq(channelMessages.id, messageId) }),
+    '消息不存在',
+  );
   await ensurePlatformChannel(row.channelId);
   if (row.status !== 'sent') throw new HTTPException(400, { message: '仅已发送的消息可撤回' });
   if (row.direction !== 'out') throw new HTTPException(400, { message: '仅频道发出的消息可撤回' });
@@ -756,8 +925,10 @@ export async function retractMessage(messageId: number): Promise<void> {
   if (row.audienceType === 'broadcast') {
     broadcast({ type: 'channel:message-retract', payload });
   } else {
-    const tg = await db.select({ userId: channelMessageTargets.userId })
-      .from(channelMessageTargets).where(eq(channelMessageTargets.messageId, messageId));
+    const tg = await db
+      .select({ userId: channelMessageTargets.userId })
+      .from(channelMessageTargets)
+      .where(eq(channelMessageTargets.messageId, messageId));
     scheduleSendToUsers(tg, { type: 'channel:message-retract', payload });
   }
 }
@@ -768,7 +939,8 @@ export async function subscribeChannel(channelId: number): Promise<boolean> {
   const me = currentUser().userId;
   const ch = await ensurePlatformChannel(channelId, { enabledOnly: true });
   if (ch.type === 'system') throw new HTTPException(400, { message: '系统号默认全员订阅，无需操作' });
-  const inserted = await db.insert(channelSubscriptions)
+  const inserted = await db
+    .insert(channelSubscriptions)
     .values({ channelId, userId: me, lastReadAt: null })
     .onConflictDoNothing()
     .returning({ channelId: channelSubscriptions.channelId });
@@ -780,10 +952,9 @@ export async function unsubscribeChannel(channelId: number): Promise<void> {
   const me = currentUser().userId;
   const ch = await ensurePlatformChannel(channelId);
   if (ch.type === 'system') throw new HTTPException(400, { message: '系统号不可退订' });
-  await db.delete(channelSubscriptions).where(and(
-    eq(channelSubscriptions.channelId, channelId),
-    eq(channelSubscriptions.userId, me),
-  ));
+  await db
+    .delete(channelSubscriptions)
+    .where(and(eq(channelSubscriptions.channelId, channelId), eq(channelSubscriptions.userId, me)));
 }
 
 /** 可发现（未订阅）的运营号列表 */
@@ -805,12 +976,25 @@ export async function listDiscoverableChannels(keyword?: string): Promise<Channe
 
 // ─── 订阅者管理 ────────────────────────────────────────────────────────────────
 
-function mapSubscriber(u: { id: number; nickname: string | null; username: string; avatar: string | null }, subscribedAt: Date | null, isMuted: boolean): ChannelSubscriber {
-  return { userId: u.id, name: u.nickname || u.username, avatar: u.avatar, subscribedAt: formatNullableDateTime(subscribedAt), isMuted };
+function mapSubscriber(
+  u: { id: number; nickname: string | null; username: string; avatar: string | null },
+  subscribedAt: Date | null,
+  isMuted: boolean,
+): ChannelSubscriber {
+  return {
+    userId: u.id,
+    name: u.nickname || u.username,
+    avatar: u.avatar,
+    subscribedAt: formatNullableDateTime(subscribedAt),
+    isMuted,
+  };
 }
 
 /** 订阅者列表：系统号=全员用户（只读）；运营号=订阅表用户。分页 + 按名称搜索。 */
-export async function listChannelSubscribers(channelId: number, q: QueryOutputOf<typeof channelContract.subscribers>): Promise<PaginatedResponse<ChannelSubscriber>> {
+export async function listChannelSubscribers(
+  channelId: number,
+  q: QueryOutputOf<typeof channelContract.subscribers>,
+): Promise<PaginatedResponse<ChannelSubscriber>> {
   const { page, pageSize } = q;
   const ch = await ensurePlatformChannel(channelId);
   const nameWhere = keywordCondition(q.keyword, [users.nickname, users.username], 'ilike');
@@ -820,26 +1004,51 @@ export async function listChannelSubscribers(channelId: number, q: QueryOutputOf
       page,
       pageSize,
       count: () => db.$count(users, nameWhere),
-      rows: () => withPagination(db.select({ id: users.id, nickname: users.nickname, username: users.username, avatar: users.avatar })
-        .from(users).where(nameWhere).orderBy(users.id).$dynamic(), page, pageSize),
+      rows: () =>
+        withPagination(
+          db
+            .select({ id: users.id, nickname: users.nickname, username: users.username, avatar: users.avatar })
+            .from(users)
+            .where(nameWhere)
+            .orderBy(users.id)
+            .$dynamic(),
+          page,
+          pageSize,
+        ),
       map: (u) => mapSubscriber(u, null, false),
     });
   }
 
   const where = buildWhere(eq(channelSubscriptions.channelId, channelId), nameWhere);
-  const subscribed = exists(db.select({ id: channelSubscriptions.userId }).from(channelSubscriptions)
-    .where(and(eq(channelSubscriptions.channelId, channelId), eq(channelSubscriptions.userId, users.id))));
+  const subscribed = exists(
+    db
+      .select({ id: channelSubscriptions.userId })
+      .from(channelSubscriptions)
+      .where(and(eq(channelSubscriptions.channelId, channelId), eq(channelSubscriptions.userId, users.id))),
+  );
   return buildListResult({
     page,
     pageSize,
     count: () => db.$count(users, and(nameWhere, subscribed)),
-    rows: () => withPagination(db.select({
-      id: users.id, nickname: users.nickname, username: users.username, avatar: users.avatar,
-      subscribedAt: channelSubscriptions.subscribedAt, isMuted: channelSubscriptions.isMuted,
-    }).from(channelSubscriptions)
-      .innerJoin(users, eq(users.id, channelSubscriptions.userId))
-      .where(where)
-      .orderBy(desc(channelSubscriptions.subscribedAt)).$dynamic(), page, pageSize),
+    rows: () =>
+      withPagination(
+        db
+          .select({
+            id: users.id,
+            nickname: users.nickname,
+            username: users.username,
+            avatar: users.avatar,
+            subscribedAt: channelSubscriptions.subscribedAt,
+            isMuted: channelSubscriptions.isMuted,
+          })
+          .from(channelSubscriptions)
+          .innerJoin(users, eq(users.id, channelSubscriptions.userId))
+          .where(where)
+          .orderBy(desc(channelSubscriptions.subscribedAt))
+          .$dynamic(),
+        page,
+        pageSize,
+      ),
     map: (r) => mapSubscriber(r, r.subscribedAt, r.isMuted),
   });
 }
@@ -850,7 +1059,8 @@ export async function addChannelSubscribers(channelId: number, userIds: number[]
   if (ch.type === 'system') throw new HTTPException(400, { message: '系统号默认全员订阅，无需添加' });
   const unique = [...new Set(userIds)].filter((x) => x > 0);
   if (unique.length === 0) return;
-  await db.insert(channelSubscriptions)
+  await db
+    .insert(channelSubscriptions)
     .values(unique.map((userId) => ({ channelId, userId, lastReadAt: null })))
     .onConflictDoNothing();
 }
@@ -859,10 +1069,9 @@ export async function addChannelSubscribers(channelId: number, userIds: number[]
 export async function removeChannelSubscriber(channelId: number, userId: number): Promise<void> {
   const ch = await ensurePlatformChannel(channelId);
   if (ch.type === 'system') throw new HTTPException(400, { message: '系统号不可移除订阅者' });
-  await db.delete(channelSubscriptions).where(and(
-    eq(channelSubscriptions.channelId, channelId),
-    eq(channelSubscriptions.userId, userId),
-  ));
+  await db
+    .delete(channelSubscriptions)
+    .where(and(eq(channelSubscriptions.channelId, channelId), eq(channelSubscriptions.userId, userId)));
 }
 
 /** 导出订阅者（全部，不分页） */
@@ -872,14 +1081,23 @@ export async function exportChannelSubscribers(channelId: number, keyword?: stri
   const nameWhere = keywordCondition(keyword, [users.nickname, users.username], 'ilike');
 
   if (ch.type === 'system') {
-    const rows = await db.select({ id: users.id, nickname: users.nickname, username: users.username, avatar: users.avatar })
-      .from(users).where(nameWhere).orderBy(users.id);
+    const rows = await db
+      .select({ id: users.id, nickname: users.nickname, username: users.username, avatar: users.avatar })
+      .from(users)
+      .where(nameWhere)
+      .orderBy(users.id);
     return rows.map((u) => mapSubscriber(u, null, false));
   }
-  const rows = await db.select({
-    id: users.id, nickname: users.nickname, username: users.username, avatar: users.avatar,
-    subscribedAt: channelSubscriptions.subscribedAt, isMuted: channelSubscriptions.isMuted,
-  }).from(channelSubscriptions)
+  const rows = await db
+    .select({
+      id: users.id,
+      nickname: users.nickname,
+      username: users.username,
+      avatar: users.avatar,
+      subscribedAt: channelSubscriptions.subscribedAt,
+      isMuted: channelSubscriptions.isMuted,
+    })
+    .from(channelSubscriptions)
     .innerJoin(users, eq(users.id, channelSubscriptions.userId))
     .where(and(eq(channelSubscriptions.channelId, channelId), nameWhere))
     .orderBy(desc(channelSubscriptions.subscribedAt));

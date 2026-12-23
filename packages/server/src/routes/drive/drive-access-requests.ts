@@ -5,7 +5,14 @@ import { okBody, validationHook } from '../../lib/openapi-schemas';
 
 import { mountCrud } from '../_crud';
 import { lazyService } from '../../lib/lazy-service';
-const { cancelDriveAccessRequest, countPendingDriveAccessRequests, createDriveAccessRequest, decideDriveAccessRequest, getDriveAccessTarget, listDriveAccessRequests } = lazyService(() => import('../../services/drive/drive-access-requests.service'));
+const {
+  cancelDriveAccessRequest,
+  countPendingDriveAccessRequests,
+  createDriveAccessRequest,
+  decideDriveAccessRequest,
+  getDriveAccessTarget,
+  listDriveAccessRequests,
+} = lazyService(() => import('../../services/drive/drive-access-requests.service'));
 
 /**
  * 访问申请：申请人只需网盘查询权限；审批由节点 ACL（manager）决定，授权动作复用 drive:node:grant 审计。
@@ -34,10 +41,12 @@ const cancelRoute = defineContractRoute(driveAccessRequestContract.cancel, {
   handler: async (c) => c.json(okBody(await cancelDriveAccessRequest(c.req.valid('param').id), '已撤回'), 200),
 });
 
-mountCrud(router, driveAccessRequestContract,
-  { list: listDriveAccessRequests },
-  { exclude: ['create'] },
-  [pendingCountRoute, targetRoute, createRoute, decideRoute, cancelRoute],
-);
+mountCrud(router, driveAccessRequestContract, { list: listDriveAccessRequests }, { exclude: ['create'] }, [
+  pendingCountRoute,
+  targetRoute,
+  createRoute,
+  decideRoute,
+  cancelRoute,
+]);
 
 export default router;

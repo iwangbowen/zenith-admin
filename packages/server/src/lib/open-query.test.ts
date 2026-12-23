@@ -73,8 +73,9 @@ describe('open-query DSL', () => {
 
   describe('扩展字段过滤', () => {
     it('只识别 extend. 前缀', () => {
-      expect(parseCmsOpenExtendFilters({ 'extend.price': '99', channel: 'news' }))
-        .toEqual([{ field: 'price', value: '99' }]);
+      expect(parseCmsOpenExtendFilters({ 'extend.price': '99', channel: 'news' })).toEqual([
+        { field: 'price', value: '99' },
+      ]);
     });
 
     it('拒绝非法字段名（防 JSONB 路径注入）', () => {
@@ -104,7 +105,11 @@ describe('open-query DSL', () => {
     });
 
     it('伪造/损坏的游标报错而不是被当成默认值', () => {
-      for (const raw of ['not-base64!!', Buffer.from('a:b').toString('base64url'), Buffer.from('1:2:3').toString('base64url')]) {
+      for (const raw of [
+        'not-base64!!',
+        Buffer.from('a:b').toString('base64url'),
+        Buffer.from('1:2:3').toString('base64url'),
+      ]) {
         expect(() => decodeCmsOpenCursor(raw)).toThrow(OpenQueryError);
       }
     });
@@ -119,10 +124,13 @@ describe('open-query DSL', () => {
     });
 
     it('日期边界必须是有效且有序的日期', () => {
-      expect(parseCmsOpenQuery({ publishedFrom: '2026-02-01', publishedTo: '2026-02-28' }).publishedFrom)
-        .toBe('2026-02-01');
+      expect(parseCmsOpenQuery({ publishedFrom: '2026-02-01', publishedTo: '2026-02-28' }).publishedFrom).toBe(
+        '2026-02-01',
+      );
       expect(() => parseCmsOpenQuery({ publishedFrom: '2026-02-30' })).toThrow(OpenQueryError);
-      expect(() => parseCmsOpenQuery({ publishedFrom: '2026-09-02', publishedTo: '2026-09-01' })).toThrow(OpenQueryError);
+      expect(() => parseCmsOpenQuery({ publishedFrom: '2026-09-02', publishedTo: '2026-09-01' })).toThrow(
+        OpenQueryError,
+      );
     });
 
     it('多值参数按逗号切分并去重', () => {

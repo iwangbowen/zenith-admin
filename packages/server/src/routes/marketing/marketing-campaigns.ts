@@ -6,10 +6,21 @@ import { marketingCampaignContract } from '@zenith/shared/marketing';
 import { defineContractRoute } from '../../lib/contract-route';
 import { validationHook, okBody } from '../../lib/openapi-schemas';
 
-
 import { mountCrud } from '../_crud';
 import { lazyService } from '../../lib/lazy-service';
-const { listMarketingCampaigns, getMarketingCampaign, createMarketingCampaign, updateMarketingCampaign, deleteMarketingCampaign, publishMarketingCampaign, endMarketingCampaign, listMarketingPrizes, saveMarketingPrize, deleteMarketingPrize, listMarketingParticipations } = lazyService(() => import('../../services/marketing/marketing-campaigns.service'));
+const {
+  listMarketingCampaigns,
+  getMarketingCampaign,
+  createMarketingCampaign,
+  updateMarketingCampaign,
+  deleteMarketingCampaign,
+  publishMarketingCampaign,
+  endMarketingCampaign,
+  listMarketingPrizes,
+  saveMarketingPrize,
+  deleteMarketingPrize,
+  listMarketingParticipations,
+} = lazyService(() => import('../../services/marketing/marketing-campaigns.service'));
 const { retryMarketingReward } = lazyService(() => import('../../services/marketing/marketing-rewards.service'));
 
 const marketingRouter = new OpenAPIHono({ defaultHook: validationHook });
@@ -64,7 +75,9 @@ const retryRewardRoute = defineContractRoute(marketingCampaignContract.retryRewa
   },
 });
 
-mountCrud(marketingRouter, marketingCampaignContract,
+mountCrud(
+  marketingRouter,
+  marketingCampaignContract,
   {
     list: listMarketingCampaigns,
     get: getMarketingCampaign,

@@ -60,6 +60,8 @@ describe('computeWalletChange', () => {
   });
 
   it('退款类型即使为正也不累计 totalRecharge', () => {
-    expect(computeWalletChange({ balance: 0, totalRecharge: 0, totalConsume: 0 }, 'refund', 1000).newTotalRecharge).toBe(0);
+    expect(
+      computeWalletChange({ balance: 0, totalRecharge: 0, totalConsume: 0 }, 'refund', 1000).newTotalRecharge,
+    ).toBe(0);
   });
 });

@@ -42,20 +42,24 @@ beforeEach(() => dbMocks.select.mockReset());
 
 describe('listConfiguredProviders', () => {
   it('只返回已启用且凭据完整的提供方，并按 OAUTH_PROVIDERS 声明顺序排列', async () => {
-    dbMocks.select.mockReturnValueOnce(createSelectChain([
-      row({ provider: 'feishu' }),
-      row({ provider: 'github' }),
-      row({ provider: 'dingtalk', enabled: false }),
-      row({ provider: 'wechat_work', corpId: null }),
-    ]));
+    dbMocks.select.mockReturnValueOnce(
+      createSelectChain([
+        row({ provider: 'feishu' }),
+        row({ provider: 'github' }),
+        row({ provider: 'dingtalk', enabled: false }),
+        row({ provider: 'wechat_work', corpId: null }),
+      ]),
+    );
     await expect(listConfiguredProviders()).resolves.toEqual(['github', 'feishu']);
   });
 
   it('企业微信补齐 corpId 后可用；缺 clientSecret 的不可用', async () => {
-    dbMocks.select.mockReturnValueOnce(createSelectChain([
-      row({ provider: 'wechat_work', agentId: 'agent', corpId: 'corp' }),
-      row({ provider: 'github', clientSecret: '' }),
-    ]));
+    dbMocks.select.mockReturnValueOnce(
+      createSelectChain([
+        row({ provider: 'wechat_work', agentId: 'agent', corpId: 'corp' }),
+        row({ provider: 'github', clientSecret: '' }),
+      ]),
+    );
     await expect(listConfiguredProviders()).resolves.toEqual(['wechat_work']);
   });
 

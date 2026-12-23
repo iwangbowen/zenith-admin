@@ -7,10 +7,7 @@
 import { useMemo, type ReactNode } from 'react';
 import { PieChart, chartOptions, makePieSpec, useChartPalette } from '@/components/charts';
 
-const PIE_COLORS = [
-  '#4A90E2', '#52C41A', '#FA8C16', '#13C2C2',
-  '#722ED1', '#F5222D', '#EB2F96', '#1677FF',
-];
+const PIE_COLORS = ['#4A90E2', '#52C41A', '#FA8C16', '#13C2C2', '#722ED1', '#F5222D', '#EB2F96', '#1677FF'];
 const OTHER_COLOR = '#94A3B8';
 const OTHER_MODULE = '其他';
 
@@ -53,10 +50,10 @@ export function ModuleOperationPie({ data, height = 200, empty = null, onSliceCl
 
   const sliceClick = onSliceClick
     ? (payload: { datum?: { module?: unknown } } | undefined) => {
-      const module = payload?.datum?.module;
-      if (typeof module !== 'string' || module === OTHER_MODULE) return;
-      onSliceClick(module);
-    }
+        const module = payload?.datum?.module;
+        if (typeof module !== 'string' || module === OTHER_MODULE) return;
+        onSliceClick(module);
+      }
     : undefined;
 
   if (data.length === 0) return <>{empty}</>;

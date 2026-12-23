@@ -124,10 +124,12 @@ describe('assertDefaultRolesGrantable', () => {
   it('rejects the platform super admin role even for a platform admin configuring a platform-level provider', async () => {
     vi.mocked(currentUser).mockReturnValue(platformAdmin);
     vi.mocked(isPlatformAdmin).mockReturnValue(true);
-    dbMock.select.mockReturnValueOnce(createChain([
-      { id: 1, code: 'super_admin', tenantId: null },
-      { id: 2, code: 'ops', tenantId: null },
-    ]));
+    dbMock.select.mockReturnValueOnce(
+      createChain([
+        { id: 1, code: 'super_admin', tenantId: null },
+        { id: 2, code: 'ops', tenantId: null },
+      ]),
+    );
 
     await expectHttpError(
       () => assertDefaultRolesGrantable([1, 2], null),

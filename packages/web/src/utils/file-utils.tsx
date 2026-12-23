@@ -26,21 +26,28 @@ function getIconIdForMime(mimeType: string): string | null {
   if (mime === 'application/pdf') return 'vscode-icons:file-type-pdf2';
   if (isOfdFile(mime)) return 'vscode-icons:file-type-pdf2';
   if (
-    mime.includes('msword') || mime.includes('wordprocessingml') ||
-    mime.includes('vnd.ms-word') || mime.includes('opendocument.text') || mime.includes('rtf')
-  ) return 'vscode-icons:file-type-word';
+    mime.includes('msword') ||
+    mime.includes('wordprocessingml') ||
+    mime.includes('vnd.ms-word') ||
+    mime.includes('opendocument.text') ||
+    mime.includes('rtf')
+  )
+    return 'vscode-icons:file-type-word';
+  if (mime.includes('presentationml') || mime.includes('powerpoint') || mime.includes('opendocument.presentation'))
+    return 'vscode-icons:file-type-powerpoint';
+  if (mime === 'text/csv' || mime === 'application/csv' || mime === 'text/tab-separated-values')
+    return 'vscode-icons:file-type-excel2';
   if (
-    mime.includes('presentationml') || mime.includes('powerpoint') ||
-    mime.includes('opendocument.presentation')
-  ) return 'vscode-icons:file-type-powerpoint';
-  if (mime === 'text/csv' || mime === 'application/csv' || mime === 'text/tab-separated-values') return 'vscode-icons:file-type-excel2';
-  if (
-    mime.includes('spreadsheetml') || mime.includes('excel') ||
-    mime.includes('opendocument.spreadsheet') || mime.includes('apple.numbers') ||
+    mime.includes('spreadsheetml') ||
+    mime.includes('excel') ||
+    mime.includes('opendocument.spreadsheet') ||
+    mime.includes('apple.numbers') ||
     mime.includes('iwork-numbers')
-  ) return 'vscode-icons:file-type-excel';
+  )
+    return 'vscode-icons:file-type-excel';
   if (isArchiveFile(mime)) return 'vscode-icons:file-type-zip';
-  if (mime.startsWith('font/') || mime.includes('ttf') || mime.includes('woff') || mime.includes('opentype')) return 'vscode-icons:file-type-font';
+  if (mime.startsWith('font/') || mime.includes('ttf') || mime.includes('woff') || mime.includes('opentype'))
+    return 'vscode-icons:file-type-font';
   if (mime.includes('json')) return 'vscode-icons:file-type-json';
   if (mime.includes('javascript')) return 'vscode-icons:file-type-js-official';
   if (mime.includes('typescript')) return 'vscode-icons:file-type-typescript';
@@ -57,7 +64,8 @@ function getIconIdForMime(mimeType: string): string | null {
     mime === 'application/vnd.microsoft.portable-executable' ||
     mime === 'application/x-executable' ||
     mime === 'application/x-msdos-program'
-  ) return 'vscode-icons:file-type-binary';
+  )
+    return 'vscode-icons:file-type-binary';
   if (mime.startsWith('text/') || mime.includes('document')) return 'vscode-icons:file-type-text';
   return null;
 }
@@ -73,16 +81,11 @@ export function getFileTypeIcon(mimeType?: string | null, iconSize = 15, fileNam
     if (byName !== 'vscode-icons:default-file') iconId = byName;
   }
   if (!iconId && mimeType) iconId = getIconIdForMime(mimeType);
-  return (
-    <FileTypeIcon icon={iconId ?? 'vscode-icons:default-file'} size={iconSize} />
-  );
+  return <FileTypeIcon icon={iconId ?? 'vscode-icons:default-file'} size={iconSize} />;
 }
 
 /** 判断文件是否支持预览；MIME 缺失或为通用二进制类型时可按文件名回退。 */
-export function canPreviewFile(
-  mimeType: string | null | undefined,
-  fileName?: string | null,
-): boolean {
+export function canPreviewFile(mimeType: string | null | undefined, fileName?: string | null): boolean {
   const resolvedMimeType = resolveFileMimeType(mimeType, fileName);
   if (!resolvedMimeType) return false;
   return (
@@ -202,17 +205,28 @@ export function isDrawingFile(mimeType?: string | null): boolean {
 
 const DATA_ASSET_MIME_TYPES = new Set([
   // 字体
-  'font/ttf', 'font/otf', 'font/woff', 'font/woff2',
-  'application/x-font-ttf', 'application/x-font-otf', 'application/font-woff',
-  'application/font-woff2', 'application/vnd.ms-opentype',
+  'font/ttf',
+  'font/otf',
+  'font/woff',
+  'font/woff2',
+  'application/x-font-ttf',
+  'application/x-font-otf',
+  'application/font-woff',
+  'application/font-woff2',
+  'application/vnd.ms-opentype',
   // 设计资产（PSD 的规范 MIME 以 image/ 开头，必须显式识别，否则会被当成普通图片）
-  'image/vnd.adobe.photoshop', 'image/x-photoshop', 'application/x-photoshop', 'application/photoshop',
+  'image/vnd.adobe.photoshop',
+  'image/x-photoshop',
+  'application/x-photoshop',
+  'application/photoshop',
   // 结构化数据
   // 不含 Avro：avsc 的浏览器入口是为 browserify 写的，模块加载期就执行
   // util.inherits(BlobReader, stream.Readable)，而 Vite 会把 stream / util 外部化为空模块，
   // 导致 import 阶段直接抛错。要支持需给整个 web 包引入 Node 内置 polyfill，代价与收益不匹配。
-  'application/vnd.sqlite3', 'application/x-sqlite3',
-  'application/vnd.apache.parquet', 'application/x-parquet',
+  'application/vnd.sqlite3',
+  'application/x-sqlite3',
+  'application/vnd.apache.parquet',
+  'application/x-parquet',
   'application/wasm',
 ]);
 
@@ -231,19 +245,13 @@ export function isDataAssetFile(mimeType?: string | null): boolean {
  * 但它需要 Data renderer 解析图层，塞进 `<img>` 只会得到裂图。
  * HEIC/HEIF/TIFF 仍属于本类——它们由 `@/utils/image-decode` 转码后照常进图集。
  */
-export function isGalleryImageFile(
-  mimeType?: string | null,
-  fileName?: string | null,
-): boolean {
+export function isGalleryImageFile(mimeType?: string | null, fileName?: string | null): boolean {
   const mime = resolveFileMimeType(mimeType, fileName);
   return !!mime && mime.startsWith('image/') && !isDataAssetFile(mime);
 }
 
 /** 文件浏览页统一策略：侧边栏只接管原本走 FilePreviewModal 的非媒体文件；图片/音频/视频保持原预览 */
-export function isSidebarPreviewFile(
-  mimeType?: string | null,
-  fileName?: string | null,
-): boolean {
+export function isSidebarPreviewFile(mimeType?: string | null, fileName?: string | null): boolean {
   const resolvedMimeType = resolveFileMimeType(mimeType, fileName);
   if (!resolvedMimeType || !canPreviewFile(mimeType, fileName)) return false;
   if (isGalleryImageFile(mimeType, fileName)) return false;
@@ -319,11 +327,7 @@ export function isCodeFile(mimeType?: string | null): boolean {
 export function isZipFile(mimeType?: string | null): boolean {
   if (!mimeType) return false;
   const mime = mimeType.toLowerCase();
-  return (
-    mime === 'application/zip' ||
-    mime === 'application/x-zip-compressed' ||
-    mime === 'application/x-zip'
-  );
+  return mime === 'application/zip' || mime === 'application/x-zip-compressed' || mime === 'application/x-zip';
 }
 
 const ARCHIVE_MIME_TYPES = new Set([
@@ -374,8 +378,12 @@ export async function fetchProtectedFile(url: string): Promise<Blob> {
   } else {
     const authed = await request.fetchRaw(url, { silent: true });
     if (!authed) throw new Error('文件读取失败');
-    if (authed.status >= 400 && authed.status < 500 && authed.headers.get('content-type')?.includes('application/json')) {
-      const body = await authed.json().catch(() => null) as { message?: unknown } | null;
+    if (
+      authed.status >= 400 &&
+      authed.status < 500 &&
+      authed.headers.get('content-type')?.includes('application/json')
+    ) {
+      const body = (await authed.json().catch(() => null)) as { message?: unknown } | null;
       if (typeof body?.message === 'string' && body.message.trim()) throw new Error(body.message);
     }
     response = authed;

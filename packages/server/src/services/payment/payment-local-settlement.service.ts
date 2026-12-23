@@ -4,7 +4,11 @@ import { paymentOrders, paymentRefunds } from '../../db/schema';
 import type { PaymentEvent } from '../../lib/payment-event';
 import { exactTenantCondition } from '../../lib/tenant';
 import { MEMBER_RENEWAL_BIZ_TYPE, MEMBER_VIP_PURCHASE_BIZ_TYPE } from '@zenith/shared/member';
-import { creditWalletOnRechargeWithin, reverseWalletRechargeOnRefundWithin, WALLET_RECHARGE_BIZ_TYPE } from '../member/member-wallet.service';
+import {
+  creditWalletOnRechargeWithin,
+  reverseWalletRechargeOnRefundWithin,
+  WALLET_RECHARGE_BIZ_TYPE,
+} from '../member/member-wallet.service';
 import { extendVipOnRenewalWithin, revokeVipOnRefundWithin } from '../member/member-renewal.service';
 import { updateCashierSessionFromPaymentEventWithin } from './payment-cashier-session.service';
 import { completeDisputeRefundWithin, recordDisputeRefundFailureWithin } from './payment-dispute.service';
@@ -19,28 +23,62 @@ async function lockPaymentFact(tx: DbTransaction, event: PaymentEvent): Promise<
   if (event.tenantId === undefined || event.appId == null || !Number.isSafeInteger(event.amount) || event.amount <= 0) {
     throw new Error('Payment settlement requires an explicit tenant, application and positive amount');
   }
-  const [order] = await tx.select().from(paymentOrders).where(and(
-    eq(paymentOrders.orderNo, event.orderNo), eq(paymentOrders.appId, event.appId),
-    exactTenantCondition(paymentOrders.tenantId, event.tenantId),
-  )).for('update').limit(1);
-  if (!order || order.bizType !== event.bizType || order.bizId !== event.bizId || order.channel !== event.channel
-    || order.channelConfigId !== event.channelConfigId || order.currency !== event.currency
-    || (order.paidAmount ?? order.amount) !== event.amount
-    || (event.originalAmount != null && event.originalAmount !== (order.originalAmount ?? order.amount))) {
+  const [order] = await tx
+    .select()
+    .from(paymentOrders)
+    .where(
+      and(
+        eq(paymentOrders.orderNo, event.orderNo),
+        eq(paymentOrders.appId, event.appId),
+        exactTenantCondition(paymentOrders.tenantId, event.tenantId),
+      ),
+    )
+    .for('update')
+    .limit(1);
+  if (
+    !order ||
+    order.bizType !== event.bizType ||
+    order.bizId !== event.bizId ||
+    order.channel !== event.channel ||
+    order.channelConfigId !== event.channelConfigId ||
+    order.currency !== event.currency ||
+    (order.paidAmount ?? order.amount) !== event.amount ||
+    (event.originalAmount != null && event.originalAmount !== (order.originalAmount ?? order.amount))
+  ) {
     throw new Error('Payment settlement fact does not match its source order');
   }
-  if (event.type === 'payment.succeeded' && (!order.paidAt || !['success', 'refunding', 'refunded'].includes(order.status))) {
+  if (
+    event.type === 'payment.succeeded' &&
+    (!order.paidAt || !['success', 'refunding', 'refunded'].includes(order.status))
+  ) {
     throw new Error('Payment settlement requires a committed paid fact');
   }
   if (event.type.startsWith('refund.')) {
-    if (!event.refundNo || typeof event.refundAmount !== 'number' || !Number.isSafeInteger(event.refundAmount) || event.refundAmount <= 0) {
+    if (
+      !event.refundNo ||
+      typeof event.refundAmount !== 'number' ||
+      !Number.isSafeInteger(event.refundAmount) ||
+      event.refundAmount <= 0
+    ) {
       throw new Error('Refund settlement requires a refund identity and positive amount');
     }
-    const [refund] = await tx.select({ amount: paymentRefunds.refundAmount, status: paymentRefunds.status }).from(paymentRefunds).where(and(
-      eq(paymentRefunds.refundNo, event.refundNo), eq(paymentRefunds.orderId, order.id),
-      exactTenantCondition(paymentRefunds.tenantId, event.tenantId),
-    )).for('update').limit(1);
-    if (!refund || refund.amount !== event.refundAmount || (event.type === 'refund.succeeded' && refund.status !== 'success')) {
+    const [refund] = await tx
+      .select({ amount: paymentRefunds.refundAmount, status: paymentRefunds.status })
+      .from(paymentRefunds)
+      .where(
+        and(
+          eq(paymentRefunds.refundNo, event.refundNo),
+          eq(paymentRefunds.orderId, order.id),
+          exactTenantCondition(paymentRefunds.tenantId, event.tenantId),
+        ),
+      )
+      .for('update')
+      .limit(1);
+    if (
+      !refund ||
+      refund.amount !== event.refundAmount ||
+      (event.type === 'refund.succeeded' && refund.status !== 'success')
+    ) {
       throw new Error('Refund settlement fact does not match its source refund');
     }
   }
@@ -56,7 +94,8 @@ export async function settlePaymentEventWithin(tx: DbTransaction, event: Payment
     case 'payment.succeeded':
       await updateCashierSessionFromPaymentEventWithin(tx, event, 'succeeded');
       if (event.bizType === WALLET_RECHARGE_BIZ_TYPE) await creditWalletOnRechargeWithin(tx, event);
-      if (event.bizType === MEMBER_RENEWAL_BIZ_TYPE || event.bizType === MEMBER_VIP_PURCHASE_BIZ_TYPE) await extendVipOnRenewalWithin(tx, event);
+      if (event.bizType === MEMBER_RENEWAL_BIZ_TYPE || event.bizType === MEMBER_VIP_PURCHASE_BIZ_TYPE)
+        await extendVipOnRenewalWithin(tx, event);
       await advanceContractOnPaidWithin(tx, event);
       await settlePaymentCouponWithin(tx, event);
       if (event.bizType === BIZ_PAY_DEMO_TYPE) await markBizPayDemoPaidWithin(tx, event);
@@ -71,7 +110,8 @@ export async function settlePaymentEventWithin(tx: DbTransaction, event: Payment
     case 'refund.succeeded':
       await completeDisputeRefundWithin(tx, event.refundNo!, event.tenantId!);
       if (event.bizType === WALLET_RECHARGE_BIZ_TYPE) await reverseWalletRechargeOnRefundWithin(tx, event);
-      if (event.bizType === MEMBER_RENEWAL_BIZ_TYPE || event.bizType === MEMBER_VIP_PURCHASE_BIZ_TYPE) await revokeVipOnRefundWithin(tx, event);
+      if (event.bizType === MEMBER_RENEWAL_BIZ_TYPE || event.bizType === MEMBER_VIP_PURCHASE_BIZ_TYPE)
+        await revokeVipOnRefundWithin(tx, event);
       await restoreFullyRefundedPaymentCouponWithin(tx, event.orderNo);
       // Release the refundable fee before the gross refund debit is checked.
       await reverseFeeOnRefundWithin(tx, event);

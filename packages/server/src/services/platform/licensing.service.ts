@@ -36,7 +36,10 @@ import { withPagination } from '../../lib/where-helpers';
 
 const isoToDisplay = (iso: string | null): string | null => (iso ? formatDateTime(new Date(iso)) : null);
 
-function mapLicenseInfo(row: LicenseRow, override?: { status?: LicenseStatus; invalidReason?: string | null }): LicenseInfo {
+function mapLicenseInfo(
+  row: LicenseRow,
+  override?: { status?: LicenseStatus; invalidReason?: string | null },
+): LicenseInfo {
   const p = row.payload;
   const status = (override?.status ?? row.status) as LicenseStatus;
   return {
@@ -96,25 +99,27 @@ export async function getLicensingStatus(): Promise<{
     }
   }
 
-  const effective: LicenseEffectiveState = config.licenseMode === 'off'
-    ? {
-        mode: 'off',
-        status: snapshot.status,
-        features: [...LICENSE_FEATURES],
-        limits: snapshot.payload?.limits ?? null,
-        expiresAt: license?.expiresAt ?? null,
-        graceUntil: license?.graceUntil ?? null,
-        restricted: false,
-      }
-    : {
-        mode: config.licenseMode,
-        status: snapshot.status,
-        features: config.licenseMode === 'warn' ? [...LICENSE_FEATURES] : snapshot.restricted ? [] : [...snapshot.features],
-        limits: snapshot.payload?.limits ?? null,
-        expiresAt: license?.expiresAt ?? null,
-        graceUntil: license?.graceUntil ?? null,
-        restricted: snapshot.restricted,
-      };
+  const effective: LicenseEffectiveState =
+    config.licenseMode === 'off'
+      ? {
+          mode: 'off',
+          status: snapshot.status,
+          features: [...LICENSE_FEATURES],
+          limits: snapshot.payload?.limits ?? null,
+          expiresAt: license?.expiresAt ?? null,
+          graceUntil: license?.graceUntil ?? null,
+          restricted: false,
+        }
+      : {
+          mode: config.licenseMode,
+          status: snapshot.status,
+          features:
+            config.licenseMode === 'warn' ? [...LICENSE_FEATURES] : snapshot.restricted ? [] : [...snapshot.features],
+          limits: snapshot.payload?.limits ?? null,
+          expiresAt: license?.expiresAt ?? null,
+          graceUntil: license?.graceUntil ?? null,
+          restricted: snapshot.restricted,
+        };
 
   return {
     installation: {
@@ -151,7 +156,11 @@ export async function activateLicense(envelopeRaw: string, operatorUserId: numbe
     throw new HTTPException(400, { message: 'License 已过期且超出宽限期，无法激活' });
   }
 
-  const [existingSame] = await db.select({ id: licenses.id, status: licenses.status }).from(licenses).where(eq(licenses.licenseId, payload.licenseId)).limit(1);
+  const [existingSame] = await db
+    .select({ id: licenses.id, status: licenses.status })
+    .from(licenses)
+    .where(eq(licenses.licenseId, payload.licenseId))
+    .limit(1);
   if (existingSame && existingSame.status === 'active') {
     throw new HTTPException(400, { message: '该 License 已处于激活状态' });
   }
@@ -211,13 +220,22 @@ export async function activateLicense(envelopeRaw: string, operatorUserId: numbe
 /** 停用当前 License（回到未授权状态；required 模式将进入受限） */
 export async function deactivateLicense(): Promise<void> {
   const row = await requireFirstRow(
-    db.select({ id: licenses.id, licenseId: licenses.licenseId }).from(licenses).where(eq(licenses.status, 'active')).limit(1),
+    db
+      .select({ id: licenses.id, licenseId: licenses.licenseId })
+      .from(licenses)
+      .where(eq(licenses.status, 'active'))
+      .limit(1),
     '当前没有已激活的 License',
   );
 
   await db.transaction(async (tx) => {
-    await tx.update(licenses).set({ status: 'revoked', invalidReason: '管理员手动停用' }).where(eq(licenses.id, row.id));
-    await tx.insert(licenseEvents).values({ licenseId: row.id, type: 'deactivated', detail: `停用 License「${row.licenseId}」` });
+    await tx
+      .update(licenses)
+      .set({ status: 'revoked', invalidReason: '管理员手动停用' })
+      .where(eq(licenses.id, row.id));
+    await tx
+      .insert(licenseEvents)
+      .values({ licenseId: row.id, type: 'deactivated', detail: `停用 License「${row.licenseId}」` });
     await bumpLicenseEpoch(tx);
   });
   invalidateLicenseSnapshot();
@@ -229,7 +247,8 @@ export async function listLicenseEvents(q: QueryOutputOf<typeof licensingContrac
     page,
     pageSize,
     count: () => db.$count(licenseEvents),
-    rows: () => withPagination(db.select().from(licenseEvents).orderBy(desc(licenseEvents.id)).$dynamic(), page, pageSize),
+    rows: () =>
+      withPagination(db.select().from(licenseEvents).orderBy(desc(licenseEvents.id)).$dynamic(), page, pageSize),
     map: (r) => ({
       id: r.id,
       licenseId: r.licenseId,
@@ -263,7 +282,11 @@ export async function runLicenseInspection(): Promise<string> {
 
   // 时钟回拨检测：容差 10 分钟
   if (current.lastVerifiedAt && now.getTime() < current.lastVerifiedAt.getTime() - 10 * 60 * 1000) {
-    await writeEvent(current.id, 'clock_anomaly', `系统时间（${formatDateTime(now)}）早于上次校验时间（${formatDateTime(current.lastVerifiedAt)}），疑似时钟回拨`);
+    await writeEvent(
+      current.id,
+      'clock_anomaly',
+      `系统时间（${formatDateTime(now)}）早于上次校验时间（${formatDateTime(current.lastVerifiedAt)}），疑似时钟回拨`,
+    );
   }
 
   const verified = verifyLicenseEnvelope(current.envelope);
@@ -271,7 +294,10 @@ export async function runLicenseInspection(): Promise<string> {
   const recipients = platformAdminIds.map((id) => ({ type: 'user' as const, id }));
 
   if (!verified.ok) {
-    await db.update(licenses).set({ status: 'invalid', invalidReason: verified.reason, lastVerifiedAt: now }).where(eq(licenses.id, current.id));
+    await db
+      .update(licenses)
+      .set({ status: 'invalid', invalidReason: verified.reason, lastVerifiedAt: now })
+      .where(eq(licenses.id, current.id));
     await writeEvent(current.id, 'invalid_signature', verified.reason);
     await bumpLicenseEpoch();
     invalidateLicenseSnapshot();
@@ -292,10 +318,13 @@ export async function runLicenseInspection(): Promise<string> {
 
   if (evaluated !== current.status && (evaluated === 'grace' || evaluated === 'expired')) {
     await db.update(licenses).set({ status: evaluated, lastVerifiedAt: now }).where(eq(licenses.id, current.id));
-    await writeEvent(current.id, evaluated === 'grace' ? 'entered_grace' : 'expired',
+    await writeEvent(
+      current.id,
+      evaluated === 'grace' ? 'entered_grace' : 'expired',
       evaluated === 'grace'
         ? `License 已过期，进入宽限期（截止 ${isoToDisplay(verified.payload.graceUntil)}）`
-        : 'License 已过期且超出宽限期');
+        : 'License 已过期且超出宽限期',
+    );
     await bumpLicenseEpoch();
     invalidateLicenseSnapshot();
     summary.push(`状态迁移 ${current.status} → ${evaluated}`);

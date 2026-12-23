@@ -33,19 +33,31 @@ interface InitInput {
 }
 
 /** 创建会话；文件超出分片上限时返回 null */
-export function initMockUploadSession<TMeta extends Record<string, unknown>>(input: InitInput, meta: TMeta): UploadSessionInit | null {
+export function initMockUploadSession<TMeta extends Record<string, unknown>>(
+  input: InitInput,
+  meta: TMeta,
+): UploadSessionInit | null {
   const chunkSize = resolveUploadChunkSize(input.fileSize, input.chunkSize);
   if (chunkSize === null) return null;
   const uploadId = `mock-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   const totalChunks = countUploadChunks(input.fileSize, chunkSize);
   sessions.set(uploadId, {
-    uploadId, fileName: input.fileName, fileSize: input.fileSize, mimeType: input.mimeType,
-    chunkSize, totalChunks, received: new Set(), status: 'uploading', meta,
+    uploadId,
+    fileName: input.fileName,
+    fileSize: input.fileSize,
+    mimeType: input.mimeType,
+    chunkSize,
+    totalChunks,
+    received: new Set(),
+    status: 'uploading',
+    meta,
   });
   return { uploadId, mode: 'server-proxy', chunkSize, totalChunks, received: [] };
 }
 
-export function getMockUploadSession<TMeta = Record<string, unknown>>(uploadId: string): MockUploadSession<TMeta> | null {
+export function getMockUploadSession<TMeta = Record<string, unknown>>(
+  uploadId: string,
+): MockUploadSession<TMeta> | null {
   return (sessions.get(uploadId) as MockUploadSession<TMeta> | undefined) ?? null;
 }
 
@@ -61,13 +73,18 @@ export function mockUploadSessionStatus(uploadId: string): UploadSessionStatus |
   const session = sessions.get(uploadId);
   if (!session) return null;
   return {
-    uploadId: session.uploadId, status: session.status, chunkSize: session.chunkSize,
-    totalChunks: session.totalChunks, received: [...session.received].sort((a, b) => a - b),
+    uploadId: session.uploadId,
+    status: session.status,
+    chunkSize: session.chunkSize,
+    totalChunks: session.totalChunks,
+    received: [...session.received].sort((a, b) => a - b),
   };
 }
 
 /** 完成会话：取出并移除，供归属模块落业务对象；会话不存在返回 null */
-export function completeMockUploadSession<TMeta = Record<string, unknown>>(uploadId: string): MockUploadSession<TMeta> | null {
+export function completeMockUploadSession<TMeta = Record<string, unknown>>(
+  uploadId: string,
+): MockUploadSession<TMeta> | null {
   const session = sessions.get(uploadId) as MockUploadSession<TMeta> | undefined;
   if (!session) return null;
   session.status = 'completed';

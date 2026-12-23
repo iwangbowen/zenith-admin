@@ -52,7 +52,13 @@ export function buildAssistantContent(
     });
   }
   for (const tc of toolCalls ?? []) {
-    items.push({ type: 'function_call', status: 'completed', name: tc.name, arguments: tc.arguments, output: tc.result });
+    items.push({
+      type: 'function_call',
+      status: 'completed',
+      name: tc.name,
+      arguments: tc.arguments,
+      output: tc.result,
+    });
   }
   items.push({ type: 'message', role: 'assistant', status: 'completed', content: [{ type: 'output_text', text }] });
   if (references?.length) {
@@ -64,13 +70,15 @@ export function buildAssistantContent(
 /** 组装 user 消息内容：Semi 官方多模态形态（input_text 文本 + input_image 图片附件） */
 export function buildUserContent(text: string, imageUrls: string[]): NonNullable<AIChatMessage['content']> {
   if (imageUrls.length === 0) return text;
-  const items: Record<string, unknown>[] = [{
-    type: 'message',
-    content: [
-      ...(text ? [{ type: 'input_text', text }] : []),
-      ...imageUrls.map((url) => ({ type: 'input_image', image_url: url })),
-    ],
-  }];
+  const items: Record<string, unknown>[] = [
+    {
+      type: 'message',
+      content: [
+        ...(text ? [{ type: 'input_text', text }] : []),
+        ...imageUrls.map((url) => ({ type: 'input_image', image_url: url })),
+      ],
+    },
+  ];
   return items as NonNullable<AIChatMessage['content']>;
 }
 
@@ -79,16 +87,22 @@ export function convertApiMessage(m: AiMessage): ChatMessage {
   return {
     id: `api-${m.id}`,
     role: m.role,
-    content: m.role === 'assistant'
-      ? buildAssistantContent(m.content, m.reasoning, true, m.toolCalls ?? undefined, m.references ?? undefined)
-      : buildUserContent(m.content, (m.images ?? []).map((id) => `${config.apiBaseUrl}${urlOf(fileContract.content, { params: { id }, query: {} })}`)),
+    content:
+      m.role === 'assistant'
+        ? buildAssistantContent(m.content, m.reasoning, true, m.toolCalls ?? undefined, m.references ?? undefined)
+        : buildUserContent(
+            m.content,
+            (m.images ?? []).map(
+              (id) => `${config.apiBaseUrl}${urlOf(fileContract.content, { params: { id }, query: {} })}`,
+            ),
+          ),
     // ⚠️ 不能设 output_text:Semi 对数组 content 优先渲染 output_text 纯文本,
     // 会整体短路 reasoning / 工具调用 / 引用等块(复制与朗读经 extractPlainText 提取)
     ...(m.role === 'assistant' && m.model && { model: m.model }),
     createdAt: new Date(m.createdAt).getTime(),
     status: 'completed',
     // 映射 DB feedback 字段到 Semi AIChatDialogue 的 like/dislike 显示状态
-    ...(m.feedback === 1  && { like: true }),
+    ...(m.feedback === 1 && { like: true }),
     ...(m.feedback === -1 && { dislike: true }),
   };
 }
@@ -108,7 +122,10 @@ export function extractPlainText(msg: ChatMessage): string {
   for (const item of msg.content as Record<string, unknown>[]) {
     if (item.type !== 'message') continue;
     const inner = item.content;
-    if (typeof inner === 'string') { texts.push(inner); continue; }
+    if (typeof inner === 'string') {
+      texts.push(inner);
+      continue;
+    }
     if (!Array.isArray(inner)) continue;
     for (const part of inner as Record<string, unknown>[]) {
       if ((part.type === 'output_text' || part.type === 'input_text') && typeof part.text === 'string') {

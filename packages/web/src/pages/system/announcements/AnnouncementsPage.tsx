@@ -2,15 +2,43 @@ import AnnouncementDetailModal from '@/components/AnnouncementDetailModal';
 import { lazy, Suspense, useState, useEffect } from 'react';
 import { useDebouncer } from '@tanstack/react-pacer';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, Tag, Space, Modal, SideSheet, Form, Spin, Toast, Select, RadioGroup, Radio, Tabs, TabPane, Typography } from '@douyinfe/semi-ui';
+import {
+  Button,
+  Tag,
+  Space,
+  Modal,
+  SideSheet,
+  Form,
+  Spin,
+  Toast,
+  Select,
+  RadioGroup,
+  Radio,
+  Tabs,
+  TabPane,
+  Typography,
+} from '@douyinfe/semi-ui';
 import { enumValueOf } from '@zenith/shared/core';
 import { ANNOUNCEMENT_PUBLISH_STATUSES } from '@zenith/shared/messaging';
-import type { Announcement, AnnouncementTargetType, AnnouncementReadStats, AnnouncementAttachment, CreateAnnouncementInput } from '@zenith/shared/messaging';
+import type {
+  Announcement,
+  AnnouncementTargetType,
+  AnnouncementReadStats,
+  AnnouncementAttachment,
+  CreateAnnouncementInput,
+} from '@zenith/shared/messaging';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { UserAvatar } from '@/components/UserAvatar';
 import ExportButton from '@/components/ExportButton';
 import ConfigurableTable from '@/components/ConfigurableTable';
-import { confirmAndDelete, deleteAction as listDeleteAction, ListSearchToolbar, listTableProps, type ListQueryLike, useRowSelection } from '@/components/list-page';
+import {
+  confirmAndDelete,
+  deleteAction as listDeleteAction,
+  ListSearchToolbar,
+  listTableProps,
+  type ListQueryLike,
+  useRowSelection,
+} from '@/components/list-page';
 import { createOperationColumn, type ResponsiveTableAction } from '@/components/ResponsiveTableActions';
 import FileAttachment from '@/components/FileAttachment';
 import { MetricMeter } from '@/components/data-viz/MetricMeter';
@@ -86,16 +114,28 @@ export default function AnnouncementsPage() {
   const queryClient = useQueryClient();
   const defaultSearchParams: SearchParams = { title: '', type: undefined, publishStatus: undefined, timeRange: null };
   const {
-    page, pageSize, buildPagination,
-    bind, bindKeyword, submittedParams,
-    handleSearch, handleReset, applySearch,
+    page,
+    pageSize,
+    buildPagination,
+    bind,
+    bindKeyword,
+    submittedParams,
+    handleSearch,
+    handleReset,
+    applySearch,
   } = useListSearch<SearchParams>({ defaults: defaultSearchParams, listKey: announcementKeys.lists });
   const [relationAnnouncementId, setRelationAnnouncementId] = useState<number | null>(null);
   const relationAnnouncement = useAnnouncementDetail(relationAnnouncementId ?? undefined);
   useListDeepLink(['title', 'announcementId'], (params) => {
     if (params.title !== undefined) applySearch({ ...defaultSearchParams, title: params.title });
     const id = Number(params.announcementId);
-    if (params.announcementId && /^[1-9]\d*$/.test(params.announcementId) && Number.isSafeInteger(id) && id <= 2_147_483_647) setRelationAnnouncementId(id);
+    if (
+      params.announcementId &&
+      /^[1-9]\d*$/.test(params.announcementId) &&
+      Number.isSafeInteger(id) &&
+      id <= 2_147_483_647
+    )
+      setRelationAnnouncementId(id);
   });
 
   const { selectedRowKeys, setSelectedRowKeys, clear: clearSelection, rowSelection } = useRowSelection();
@@ -152,9 +192,10 @@ export default function AnnouncementsPage() {
       type: notice.type,
       publishStatus: notice.publishStatus === 'scheduled' ? 'draft' : notice.publishStatus,
       priority: notice.priority,
-      scheduledPublishTime: notice.publishStatus === 'scheduled' && notice.publishTime
-        ? new Date(notice.publishTime.replace(' ', 'T'))
-        : undefined,
+      scheduledPublishTime:
+        notice.publishStatus === 'scheduled' && notice.publishTime
+          ? new Date(notice.publishTime.replace(' ', 'T'))
+          : undefined,
     }),
     beforeSave: (values) => {
       const isContentEmpty = !contentHtml || contentHtml === '<p><br></p>';
@@ -214,7 +255,9 @@ export default function AnnouncementsPage() {
   const updateStatusMutation = useUpdateAnnouncementStatus();
 
   useEffect(() => {
-    const handler = () => { void queryClient.invalidateQueries({ queryKey: announcementKeys.lists }); };
+    const handler = () => {
+      void queryClient.invalidateQueries({ queryKey: announcementKeys.lists });
+    };
     globalThis.addEventListener('announcement:refresh', handler);
     return () => globalThis.removeEventListener('announcement:refresh', handler);
   }, [queryClient]);
@@ -247,7 +290,6 @@ export default function AnnouncementsPage() {
     setUserOptions((prev) => mergeUserOptions(prev, userSearchQuery.data ?? [], new Set(currentSelectedIds)));
   }, [selectedUserIds, userSearchQuery.data]);
 
-
   const openStatsDrawer = (notice: Announcement) => {
     setStatsNotice(notice);
     setStatsTab('read');
@@ -257,7 +299,10 @@ export default function AnnouncementsPage() {
 
   const handleUserSearch = (keyword: string) => {
     const trimmed = keyword.trim();
-    if (!trimmed) { userSearchDebouncer.cancel(); return; }
+    if (!trimmed) {
+      userSearchDebouncer.cancel();
+      return;
+    }
     userSearchDebouncer.maybeExecute(trimmed);
   };
 
@@ -287,13 +332,11 @@ export default function AnnouncementsPage() {
     setAttachmentFileIds([]);
     setUploadedAttachments([]);
     modal.openEdit(record);
-
   };
 
   const openViewModal = async (record: Announcement) => {
     await openEditModal(record, true);
   };
-
 
   const handlePublish = async (id: number) => {
     await updateStatusMutation.mutateAsync({ params: { id }, body: { publishStatus: 'published' } });
@@ -319,13 +362,11 @@ export default function AnnouncementsPage() {
     });
   };
 
-
   /** 渲染已读统计 SideSheet 内容 */
   const renderStatsContent = () => {
     if (!statsData) return null;
-    const readRatePercent = statsData.totalCount > 0
-      ? Math.round((statsData.readCount / statsData.totalCount) * 100)
-      : 0;
+    const readRatePercent =
+      statsData.totalCount > 0 ? Math.round((statsData.readCount / statsData.totalCount) * 100) : 0;
     const userColumns = [
       {
         title: '用户',
@@ -335,7 +376,9 @@ export default function AnnouncementsPage() {
             <UserAvatar name={u.nickname ?? 'U'} avatar={u.avatar} semiSize="extra-extra-small" size={20} />
             <span>
               {u.nickname}
-              <Typography.Text type="tertiary" size="small" style={{ marginLeft: 4 }}>({u.username})</Typography.Text>
+              <Typography.Text type="tertiary" size="small" style={{ marginLeft: 4 }}>
+                ({u.username})
+              </Typography.Text>
             </span>
           </Space>
         ),
@@ -346,19 +389,33 @@ export default function AnnouncementsPage() {
         {/* 概要统计卡片 */}
         <div style={{ display: 'flex', gap: 24, padding: '0 0 20px', alignItems: 'center' }}>
           <div style={{ textAlign: 'center', minWidth: 64 }}>
-            <div style={{ fontSize: 28, fontWeight: 700, color: 'var(--semi-color-success)' }}>{statsData.readCount}</div>
-            <Typography.Text type="tertiary" size="small">已读人数</Typography.Text>
+            <div style={{ fontSize: 28, fontWeight: 700, color: 'var(--semi-color-success)' }}>
+              {statsData.readCount}
+            </div>
+            <Typography.Text type="tertiary" size="small">
+              已读人数
+            </Typography.Text>
           </div>
           <div style={{ textAlign: 'center', minWidth: 64 }}>
             <div style={{ fontSize: 28, fontWeight: 700 }}>{statsData.totalCount}</div>
-            <Typography.Text type="tertiary" size="small">收件人数</Typography.Text>
+            <Typography.Text type="tertiary" size="small">
+              收件人数
+            </Typography.Text>
           </div>
           <div style={{ flex: 1 }}>
             <div style={{ marginBottom: 6, display: 'flex', justifyContent: 'space-between' }}>
               <Typography.Text size="small">阅读率</Typography.Text>
-              <Typography.Text size="small" strong>{readRatePercent}%</Typography.Text>
+              <Typography.Text size="small" strong>
+                {readRatePercent}%
+              </Typography.Text>
             </div>
-            <MetricMeter value={readRatePercent} label="公告阅读率" valueText={`${readRatePercent}%`} height={12} tone={readRatePercent >= 80 ? 'success' : 'primary'} />
+            <MetricMeter
+              value={readRatePercent}
+              label="公告阅读率"
+              valueText={`${readRatePercent}%`}
+              height={12}
+              tone={readRatePercent >= 80 ? 'success' : 'primary'}
+            />
           </div>
         </div>
 
@@ -382,10 +439,7 @@ export default function AnnouncementsPage() {
               pagination={buildStatsPagination(statsTab === 'read' ? statsData.total : statsData.readCount)}
               onRefresh={() => void statsQuery.refetch()}
               refreshLoading={statsLoading}
-              columns={[
-                ...userColumns,
-                dateTimeColumn('已读时间', 'readAt'),
-              ]}
+              columns={[...userColumns, dateTimeColumn('已读时间', 'readAt')]}
             />
           </TabPane>
           <TabPane tab={`未读 (${statsData.totalCount - statsData.readCount})`} itemKey="unread">
@@ -396,7 +450,9 @@ export default function AnnouncementsPage() {
               loading={statsLoading}
               dataSource={statsTab === 'unread' ? statsData.list : []}
               rowKey="id"
-              pagination={buildStatsPagination(statsTab === 'unread' ? statsData.total : statsData.totalCount - statsData.readCount)}
+              pagination={buildStatsPagination(
+                statsTab === 'unread' ? statsData.total : statsData.totalCount - statsData.readCount,
+              )}
               onRefresh={() => void statsQuery.refetch()}
               refreshLoading={statsLoading}
               columns={userColumns}
@@ -434,12 +490,13 @@ export default function AnnouncementsPage() {
     },
   });
 
-  const deleteAction = (record: Announcement): ResponsiveTableAction => listDeleteAction({
-    hidden: !hasPermission('system:announcement:delete'),
-    title: '确定要删除该公告吗？',
-    run: () => deleteMutation.mutateAsync([record.id]),
-    onDeleted: () => setSelectedRowKeys((keys) => keys.filter((k) => k !== record.id)),
-  });
+  const deleteAction = (record: Announcement): ResponsiveTableAction =>
+    listDeleteAction({
+      hidden: !hasPermission('system:announcement:delete'),
+      title: '确定要删除该公告吗？',
+      run: () => deleteMutation.mutateAsync([record.id]),
+      onDeleted: () => setSelectedRowKeys((keys) => keys.filter((k) => k !== record.id)),
+    });
 
   const getAnnouncementActions = (record: Announcement): ResponsiveTableAction[] => {
     if (record.publishStatus === 'draft') {
@@ -456,7 +513,9 @@ export default function AnnouncementsPage() {
           key: 'view',
           label: '查看',
           hidden: !hasPermission('system:announcement:update'),
-          onClick: () => { void openViewModal(record); },
+          onClick: () => {
+            void openViewModal(record);
+          },
         },
         {
           key: 'recall',
@@ -533,12 +592,7 @@ export default function AnnouncementsPage() {
       title: '收件对象',
       dataIndex: 'targetType',
       width: 110,
-      render: (v: string) =>
-        v === 'all' ? (
-          <Tag color="blue">全体用户</Tag>
-        ) : (
-          <Tag color="purple">指定范围</Tag>
-        ),
+      render: (v: string) => (v === 'all' ? <Tag color="blue">全体用户</Tag> : <Tag color="purple">指定范围</Tag>),
     },
     {
       title: '已读统计',
@@ -575,34 +629,24 @@ export default function AnnouncementsPage() {
     <div className="page-container">
       <ListSearchToolbar
         keyword={<KeywordInput placeholder="搜索标题" {...bindKeyword('title')} width={200} />}
-        filters={(
+        filters={
           <>
-            <FilterSelect
-              placeholder="全部公告类型"
-              items={typeItems}
-              {...bind('type')}
-              width={140}
-            />
-            <FilterSelect
-              placeholder="全部发布状态"
-              items={statusItems}
-              {...bind('publishStatus')}
-              width={140}
-            />
+            <FilterSelect placeholder="全部公告类型" items={typeItems} {...bind('type')} width={140} />
+            <FilterSelect placeholder="全部发布状态" items={statusItems} {...bind('publishStatus')} width={140} />
             <DateRangeFilter {...bind('timeRange')} />
           </>
-        )}
+        }
         onSearch={handleSearch}
         onReset={handleReset}
         create={<CreateButton permission="system:announcement:create" onClick={openCreateModal} />}
-        actions={(
+        actions={
           <>
             <ExportButton entity="system.announcements" query={filterQuery} />
             {selectedRowKeys.length > 0 && hasPermission('system:announcement:delete') && (
               <BatchDeleteButton count={selectedRowKeys.length} onClick={handleBatchDelete} />
             )}
           </>
-        )}
+        }
         filterTitle="公告筛选"
         actionTitle="公告操作"
       />
@@ -631,149 +675,158 @@ export default function AnnouncementsPage() {
         }
       >
         <Spin spinning={modalDetailLoading} tip="加载中..." size="small">
-        {/* oxlint-disable-next-line eslint-js/no-restricted-syntax -- viewOnly 双态 footer 与带 tip 的加载态，属复合抽屉 */}
-        <Form
-          key={modal.formKey} {...modal.formProps}
-          layout="vertical"
-        >
-          <Form.Input
-            field="title"
-            label="标题"
-            placeholder="请输入公告标题"
-            rules={[{ required: true, message: '标题不能为空' }]}
-            disabled={viewOnly}
-          />
-          <div className="auto-grid" style={{ ['--auto-grid-min' as string]: '320px', ['--auto-grid-cols' as string]: 2 }}>
-            <Form.Select
-              field="type"
-              label="公告类型"
-              optionList={typeOptions}
-              placeholder="请选择类型"
-              style={{ width: '100%' }}
+          {/* oxlint-disable-next-line eslint-js/no-restricted-syntax -- viewOnly 双态 footer 与带 tip 的加载态，属复合抽屉 */}
+          <Form key={modal.formKey} {...modal.formProps} layout="vertical">
+            <Form.Input
+              field="title"
+              label="标题"
+              placeholder="请输入公告标题"
+              rules={[{ required: true, message: '标题不能为空' }]}
               disabled={viewOnly}
             />
-            <Form.Select
-              field="publishStatus"
-              label="发布状态"
-              optionList={statusItems.filter(i => i.value !== 'scheduled').map((i) => ({ label: i.label, value: i.value }))}
-              placeholder="请选择状态"
-              style={{ width: '100%' }}
-              disabled={viewOnly}
-            />
-            <Form.Select
-              field="priority"
-              label="优先级"
-              optionList={priorityOptions}
-              placeholder="请选择优先级"
-              style={{ width: '100%' }}
-              disabled={viewOnly}
-            />
-          </div>
-          <Form.DatePicker
-            field="scheduledPublishTime"
-            label="定时发布时间"
-            type="dateTime"
-            placeholder="留空则不定时发布，填入未来时间后保存将自动设为「定时发布」状态"
-            disabledDate={(date: Date | undefined) => !!date && date < new Date()}
-            style={{ width: '100%' }}
-            extraText="提示：填入未来时间后保存将自动切换为「定时发布」状态"
-            disabled={viewOnly}
-          />
-          <Form.Slot label="收件对象">
-            <RadioGroup
-              value={targetType}
-              onChange={(e) => setTargetType(e.target.value as AnnouncementTargetType)}
-              disabled={viewOnly}
+            <div
+              className="auto-grid"
+              style={{ ['--auto-grid-min' as string]: '320px', ['--auto-grid-cols' as string]: 2 }}
             >
-              <Radio value="all">全体用户</Radio>
-              <Radio value="specific">指定范围</Radio>
-            </RadioGroup>
-          </Form.Slot>
-          {targetType === 'specific' && (
-            <>
-              <Form.Slot label="用户">
-                <Select
-                  multiple
-                  showClear
-                  filter
-                  remote
-                  loading={false}
-                  placeholder="输入姓名或账号搜索"
-                  value={selectedUserIds}
-                  optionList={userOptions}
-                  onSearch={handleUserSearch}
-                  maxTagCount={2} showRestTagsPopover
-                  onChange={(v) => setSelectedUserIds(v as number[])}
-                  style={{ width: '100%' }}
-                  disabled={viewOnly}
-                />
-              </Form.Slot>
-              <Form.Slot label="角色">
-                <Select
-                  multiple
-                  showClear
-                  filter
-                  loading={recipientOptionsQuery.isFetching}
-                  placeholder="请选择角色"
-                  value={selectedRoleIds}
-                  maxTagCount={2} showRestTagsPopover
-                  optionList={roleOptions}
-                  onChange={(v) => setSelectedRoleIds(v as number[])}
-                  style={{ width: '100%' }}
-                  disabled={viewOnly}
-                />
-              </Form.Slot>
-              <Form.Slot label="部门">
-                <Select
-                  multiple
-                  showClear
-                  filter
-                  loading={recipientOptionsQuery.isFetching}
-                  placeholder="请选择部门"
-                  value={selectedDeptIds}
-                  maxTagCount={2} showRestTagsPopover
-                  optionList={deptOptions}
-                  onChange={(v) => setSelectedDeptIds(v as number[])}
-                  style={{ width: '100%' }}
-                  disabled={viewOnly}
-                />
-              </Form.Slot>
-            </>
-          )}
-
-          <Form.Slot label="内容">
-            {modalVisible ? (
-              <Suspense fallback={editorLoadingFallback}>
-                <RichTextEditor
-                  key={editorKey}
-                  value={contentHtml}
-                  onChange={setContentHtml}
-                  placeholder="请输入公告内容"
-                  height={500}
-                  readOnly={viewOnly}
-                />
-              </Suspense>
-            ) : null}
-          </Form.Slot>
-
-          <Form.Slot label={uploadedAttachments.length ? `附件（${uploadedAttachments.length}）` : '附件'}>
-            <FileAttachment
-              value={uploadedAttachments}
-              mode={viewOnly ? 'view' : 'edit'}
-              onChange={(items) => {
-                setUploadedAttachments(items);
-                setAttachmentFileIds(items.map((a) => a.fileId));
-              }}
-              showTitle={false}
-              uploadTip="点击或拖拽上传附件"
+              <Form.Select
+                field="type"
+                label="公告类型"
+                optionList={typeOptions}
+                placeholder="请选择类型"
+                style={{ width: '100%' }}
+                disabled={viewOnly}
+              />
+              <Form.Select
+                field="publishStatus"
+                label="发布状态"
+                optionList={statusItems
+                  .filter((i) => i.value !== 'scheduled')
+                  .map((i) => ({ label: i.label, value: i.value }))}
+                placeholder="请选择状态"
+                style={{ width: '100%' }}
+                disabled={viewOnly}
+              />
+              <Form.Select
+                field="priority"
+                label="优先级"
+                optionList={priorityOptions}
+                placeholder="请选择优先级"
+                style={{ width: '100%' }}
+                disabled={viewOnly}
+              />
+            </div>
+            <Form.DatePicker
+              field="scheduledPublishTime"
+              label="定时发布时间"
+              type="dateTime"
+              placeholder="留空则不定时发布，填入未来时间后保存将自动设为「定时发布」状态"
+              disabledDate={(date: Date | undefined) => !!date && date < new Date()}
+              style={{ width: '100%' }}
+              extraText="提示：填入未来时间后保存将自动切换为「定时发布」状态"
+              disabled={viewOnly}
             />
-          </Form.Slot>
-        </Form>
+            <Form.Slot label="收件对象">
+              <RadioGroup
+                value={targetType}
+                onChange={(e) => setTargetType(e.target.value as AnnouncementTargetType)}
+                disabled={viewOnly}
+              >
+                <Radio value="all">全体用户</Radio>
+                <Radio value="specific">指定范围</Radio>
+              </RadioGroup>
+            </Form.Slot>
+            {targetType === 'specific' && (
+              <>
+                <Form.Slot label="用户">
+                  <Select
+                    multiple
+                    showClear
+                    filter
+                    remote
+                    loading={false}
+                    placeholder="输入姓名或账号搜索"
+                    value={selectedUserIds}
+                    optionList={userOptions}
+                    onSearch={handleUserSearch}
+                    maxTagCount={2}
+                    showRestTagsPopover
+                    onChange={(v) => setSelectedUserIds(v as number[])}
+                    style={{ width: '100%' }}
+                    disabled={viewOnly}
+                  />
+                </Form.Slot>
+                <Form.Slot label="角色">
+                  <Select
+                    multiple
+                    showClear
+                    filter
+                    loading={recipientOptionsQuery.isFetching}
+                    placeholder="请选择角色"
+                    value={selectedRoleIds}
+                    maxTagCount={2}
+                    showRestTagsPopover
+                    optionList={roleOptions}
+                    onChange={(v) => setSelectedRoleIds(v as number[])}
+                    style={{ width: '100%' }}
+                    disabled={viewOnly}
+                  />
+                </Form.Slot>
+                <Form.Slot label="部门">
+                  <Select
+                    multiple
+                    showClear
+                    filter
+                    loading={recipientOptionsQuery.isFetching}
+                    placeholder="请选择部门"
+                    value={selectedDeptIds}
+                    maxTagCount={2}
+                    showRestTagsPopover
+                    optionList={deptOptions}
+                    onChange={(v) => setSelectedDeptIds(v as number[])}
+                    style={{ width: '100%' }}
+                    disabled={viewOnly}
+                  />
+                </Form.Slot>
+              </>
+            )}
+
+            <Form.Slot label="内容">
+              {modalVisible ? (
+                <Suspense fallback={editorLoadingFallback}>
+                  <RichTextEditor
+                    key={editorKey}
+                    value={contentHtml}
+                    onChange={setContentHtml}
+                    placeholder="请输入公告内容"
+                    height={500}
+                    readOnly={viewOnly}
+                  />
+                </Suspense>
+              ) : null}
+            </Form.Slot>
+
+            <Form.Slot label={uploadedAttachments.length ? `附件（${uploadedAttachments.length}）` : '附件'}>
+              <FileAttachment
+                value={uploadedAttachments}
+                mode={viewOnly ? 'view' : 'edit'}
+                onChange={(items) => {
+                  setUploadedAttachments(items);
+                  setAttachmentFileIds(items.map((a) => a.fileId));
+                }}
+                showTitle={false}
+                uploadTip="点击或拖拽上传附件"
+              />
+            </Form.Slot>
+          </Form>
         </Spin>
       </SideSheet>
 
-      <AnnouncementDetailModal visible={relationAnnouncementId !== null} announcement={relationAnnouncement.data ?? null}
-        loading={relationAnnouncement.isLoading} onClose={() => setRelationAnnouncementId(null)} />
+      <AnnouncementDetailModal
+        visible={relationAnnouncementId !== null}
+        announcement={relationAnnouncement.data ?? null}
+        loading={relationAnnouncement.isLoading}
+        onClose={() => setRelationAnnouncementId(null)}
+      />
       {/* 已读统计 SideSheet */}
       <SideSheet
         title={`《${statsNotice?.title ?? ''}》已读统计`}
@@ -782,9 +835,13 @@ export default function AnnouncementsPage() {
         width={640}
         footer={null}
       >
-        {statsLoading && !statsData
-          ? <div style={{ textAlign: 'center', padding: 60 }}><Spin size="large" /></div>
-          : renderStatsContent()}
+        {statsLoading && !statsData ? (
+          <div style={{ textAlign: 'center', padding: 60 }}>
+            <Spin size="large" />
+          </div>
+        ) : (
+          renderStatsContent()
+        )}
       </SideSheet>
     </div>
   );

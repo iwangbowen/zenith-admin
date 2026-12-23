@@ -50,42 +50,73 @@ describe.skipIf(!connection)('Task and CMS scope on PostgreSQL', () => {
 
     const { SEED_MENUS } = await import('@zenith/shared/seed/menus');
     const names = new Set(['SystemSettings', 'SystemTaskCenter', 'Cms', 'CmsPublishing']);
-    const chosen = SEED_MENUS.filter(row => (row.name && names.has(row.name)) || row.id === 14000);
+    const chosen = SEED_MENUS.filter((row) => (row.name && names.has(row.name)) || row.id === 14000);
     for (const menu of chosen) {
-      const [inserted] = await database.db.insert(schema.menus).overridingSystemValue().values({
-        id: menu.id, parentId: menu.parentId, name: menu.name, title: menu.title, type: menu.type,
-        path: menu.path, component: menu.component, permission: menu.permission, status: menu.status,
-      }).onConflictDoNothing({ target: schema.menus.id }).returning({ id: schema.menus.id });
+      const [inserted] = await database.db
+        .insert(schema.menus)
+        .overridingSystemValue()
+        .values({
+          id: menu.id,
+          parentId: menu.parentId,
+          name: menu.name,
+          title: menu.title,
+          type: menu.type,
+          path: menu.path,
+          component: menu.component,
+          permission: menu.permission,
+          status: menu.status,
+        })
+        .onConflictDoNothing({ target: schema.menus.id })
+        .returning({ id: schema.menus.id });
       if (inserted) insertedMenuIds.push(inserted.id);
     }
-    const [platform] = await database.db.insert(schema.users).values({
-      username: `${label}-platform`, nickname: 'Task platform admin', password: 'test-only',
-    }).returning();
+    const [platform] = await database.db
+      .insert(schema.users)
+      .values({
+        username: `${label}-platform`,
+        nickname: 'Task platform admin',
+        password: 'test-only',
+      })
+      .returning();
     userIds.push(platform.id);
     globalAdmin = { userId: platform.id, username: platform.username, tenantId: null, roles: ['super_admin'] };
 
     async function tenant(suffix: string): Promise<JwtPayload> {
       const username = `${label}-${suffix}`;
       const result = await context.runWithCurrentUser(globalAdmin, () =>
-        createTenant({ name: username, code: username, status: 'enabled', adminUsername: username }));
+        createTenant({ name: username, code: username, status: 'enabled', adminUsername: username }),
+      );
       tenantIds.push(result.id);
-      const [account] = await database.db.select().from(schema.users).where(eq(schema.users.username, username)).limit(1);
+      const [account] = await database.db
+        .select()
+        .from(schema.users)
+        .where(eq(schema.users.username, username))
+        .limit(1);
       userIds.push(account.id);
       return { userId: account.id, username, tenantId: result.id, roles: ['tenant_admin'] };
     }
 
     adminA = await tenant('a');
     adminB = await tenant('b');
-    const [owner] = await database.db.insert(schema.users).values({
-      username: `${label}-owner`, nickname: 'Task owner', tenantId: adminA.tenantId, password: 'test-only',
-    }).returning();
+    const [owner] = await database.db
+      .insert(schema.users)
+      .values({
+        username: `${label}-owner`,
+        nickname: 'Task owner',
+        tenantId: adminA.tenantId,
+        password: 'test-only',
+      })
+      .returning();
     userIds.push(owner.id);
     ownerA = { userId: owner.id, username: owner.username, tenantId: owner.tenantId, roles: [] };
 
-    const [siteA, siteB] = await database.db.insert(schema.cmsSites).values([
-      { name: `${label}-a`, code: `${label}-a` },
-      { name: `${label}-b`, code: `${label}-b` },
-    ]).returning();
+    const [siteA, siteB] = await database.db
+      .insert(schema.cmsSites)
+      .values([
+        { name: `${label}-a`, code: `${label}-a` },
+        { name: `${label}-b`, code: `${label}-b` },
+      ])
+      .returning();
     siteIds.push(siteA.id, siteB.id);
     await database.db.insert(schema.cmsSiteUsers).values([
       { siteId: siteA.id, userId: adminA.userId },
@@ -93,9 +124,15 @@ describe.skipIf(!connection)('Task and CMS scope on PostgreSQL', () => {
     ]);
 
     async function task(values: Partial<typeof schema.asyncTasks.$inferInsert>) {
-      const [row] = await database.db.insert(schema.asyncTasks).values({
-        title: label, taskType: 'scope-test', retryDelayMs: 5000, ...values,
-      }).returning();
+      const [row] = await database.db
+        .insert(schema.asyncTasks)
+        .values({
+          title: label,
+          taskType: 'scope-test',
+          retryDelayMs: 5000,
+          ...values,
+        })
+        .returning();
       taskIds.push(row.id);
       return row.id;
     }
@@ -103,8 +140,18 @@ describe.skipIf(!connection)('Task and CMS scope on PostgreSQL', () => {
     taskB = await task({ tenantId: adminB.tenantId, createdBy: adminB.userId, payload: { label: 'tenant B' } });
     taskSystem = await task({ tenantId: adminA.tenantId, createdBy: null });
     taskBTerminal = await task({ tenantId: adminB.tenantId, createdBy: adminB.userId, status: 'failed' });
-    cmsA = await task({ taskType: 'cms-publish-build', createdBy: adminA.userId, tenantId: null, payload: { siteId: siteA.id } });
-    cmsB = await task({ taskType: 'cms-publish-build', createdBy: adminB.userId, tenantId: null, payload: { siteId: siteB.id } });
+    cmsA = await task({
+      taskType: 'cms-publish-build',
+      createdBy: adminA.userId,
+      tenantId: null,
+      payload: { siteId: siteA.id },
+    });
+    cmsB = await task({
+      taskType: 'cms-publish-build',
+      createdBy: adminB.userId,
+      tenantId: null,
+      payload: { siteId: siteB.id },
+    });
     await database.db.insert(schema.asyncTaskItems).values([
       { taskId: taskA, itemKey: 'a', label: 'Tenant A fixture', status: 'pending' },
       { taskId: taskB, itemKey: 'b', label: 'Tenant B fixture', status: 'pending' },
@@ -117,7 +164,8 @@ describe.skipIf(!connection)('Task and CMS scope on PostgreSQL', () => {
       if (siteIds.length) await database.db.delete(schema.cmsSites).where(inArray(schema.cmsSites.id, siteIds));
       if (userIds.length) await database.db.delete(schema.users).where(inArray(schema.users.id, userIds));
       if (tenantIds.length) await database.db.delete(schema.tenants).where(inArray(schema.tenants.id, tenantIds));
-      if (insertedMenuIds.length) await database.db.delete(schema.menus).where(inArray(schema.menus.id, insertedMenuIds));
+      if (insertedMenuIds.length)
+        await database.db.delete(schema.menus).where(inArray(schema.menus.id, insertedMenuIds));
       await database.closeDb();
     }
     vi.unstubAllEnvs();
@@ -132,7 +180,7 @@ describe.skipIf(!connection)('Task and CMS scope on PostgreSQL', () => {
 
     const asA = <T>(fn: () => Promise<T>) => context.runWithCurrentUser(adminA, fn);
     const view = await asA(() => queries.listAsyncTasks(query));
-    expect(view.list.map(row => row.id).sort()).toEqual([taskA, taskSystem, cmsA].sort());
+    expect(view.list.map((row) => row.id).sort()).toEqual([taskA, taskSystem, cmsA].sort());
     expect(view.total).toBe(3);
     expect((await asA(service.getAsyncTaskStats)).total).toBe(3);
     expect((await asA(() => service.getAsyncTask(taskA))).payload).toEqual({ label: 'tenant A' });
@@ -140,12 +188,14 @@ describe.skipIf(!connection)('Task and CMS scope on PostgreSQL', () => {
     await expect(asA(() => service.getAsyncTask(taskB))).rejects.toMatchObject({ status: 404 });
     await expect(asA(() => service.listAsyncTaskItems(taskB, query))).rejects.toMatchObject({ status: 404 });
     const mine = await context.runWithCurrentUser(ownerA, () => queries.listMyAsyncTasks(query));
-    expect(mine.list.map(row => row.id)).toEqual([taskA]);
+    expect(mine.list.map((row) => row.id)).toEqual([taskA]);
 
     const all = await context.runWithCurrentUser(globalAdmin, () => queries.listAsyncTasks(query));
     expect(all.total).toBe(6);
-    const selected = await context.runWithCurrentUser({ ...globalAdmin, viewingTenantId: adminA.tenantId }, () => queries.listAsyncTasks(query));
-    expect(selected.list.map(row => row.id).sort()).toEqual([taskA, taskSystem].sort());
+    const selected = await context.runWithCurrentUser({ ...globalAdmin, viewingTenantId: adminA.tenantId }, () =>
+      queries.listAsyncTasks(query),
+    );
+    expect(selected.list.map((row) => row.id).sort()).toEqual([taskA, taskSystem].sort());
     await expect(asA(service.cleanupFinishedTasks)).rejects.toMatchObject({ status: 403 });
   });
 
@@ -155,10 +205,18 @@ describe.skipIf(!connection)('Task and CMS scope on PostgreSQL', () => {
     await expect(asA(() => service.deleteAsyncTask(taskBTerminal))).rejects.toMatchObject({ status: 404 });
     expect(await asA(() => service.batchDeleteTasks([taskBTerminal]))).toEqual({ affected: 0 });
     expect(await asA(() => service.batchCancelTasks([taskA, taskA, taskB, taskSystem]))).toEqual({ affected: 1 });
-    const rows = await database.db.select().from(schema.asyncTasks).where(inArray(schema.asyncTasks.id, [taskA, taskB, taskSystem, taskBTerminal]));
-    expect(rows.map(row => [row.id, row.status])).toEqual(expect.arrayContaining([
-      [taskA, 'cancelled'], [taskB, 'pending'], [taskSystem, 'pending'], [taskBTerminal, 'failed'],
-    ]));
+    const rows = await database.db
+      .select()
+      .from(schema.asyncTasks)
+      .where(inArray(schema.asyncTasks.id, [taskA, taskB, taskSystem, taskBTerminal]));
+    expect(rows.map((row) => [row.id, row.status])).toEqual(
+      expect.arrayContaining([
+        [taskA, 'cancelled'],
+        [taskB, 'pending'],
+        [taskSystem, 'pending'],
+        [taskBTerminal, 'failed'],
+      ]),
+    );
   });
 
   it('enforces the live CMS site ACL in both task views and mutations', async () => {

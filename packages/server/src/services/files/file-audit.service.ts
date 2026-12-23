@@ -2,11 +2,7 @@ import { Readable } from 'node:stream';
 import { asc, desc, eq, inArray, like, or, type SQL } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import type { QueryOutputOf } from '@zenith/shared/core';
-import {
-  fileAuditContract,
-  managedFileAuditSchema,
-  type ManagedFileAudit,
-} from '@zenith/shared/platform';
+import { fileAuditContract, managedFileAuditSchema, type ManagedFileAudit } from '@zenith/shared/platform';
 import { config } from '../../config';
 import { db } from '../../db';
 import { fileStorageConfigs, managedFileAccessLogs, managedFiles, tenants } from '../../db/schema';
@@ -56,7 +52,7 @@ function mapAuditFile(
     url: buildManagedFileProxyUrl(row.id),
     directUrl: buildPublicFileUrl(row, storageConfig),
     uploaderName: extra.uploaderName ?? null,
-    tenantName: row.tenantId == null ? null : extra.tenantName ?? null,
+    tenantName: row.tenantId == null ? null : (extra.tenantName ?? null),
   });
 }
 
@@ -67,11 +63,7 @@ async function loadTenantNameMap(tenantIds: Array<number | null>) {
   return new Map(rows.map((row) => [row.id, row.name]));
 }
 
-export async function logFileAuditAccess(
-  file: ManagedFileRow,
-  action: FileAuditAction,
-  meta?: FileAuditRequestMeta,
-) {
+export async function logFileAuditAccess(file: ManagedFileRow, action: FileAuditAction, meta?: FileAuditRequestMeta) {
   if (file.visibility !== 'restricted') return;
   const actor = currentUser();
   try {
@@ -94,24 +86,25 @@ export async function logFileAuditAccess(
 
 export async function listAuditFiles(q: AuditListQuery) {
   const user = assertAuditScope();
-  const fileTypeCondition: SQL | undefined = q.fileType === 'image'
-    ? like(managedFiles.mimeType, 'image/%')
-    : q.fileType === 'video'
-      ? like(managedFiles.mimeType, 'video/%')
-      : q.fileType === 'audio'
-        ? like(managedFiles.mimeType, 'audio/%')
-        : q.fileType === 'document'
-          ? or(
-              like(managedFiles.mimeType, 'text/%'),
-              like(managedFiles.mimeType, 'application/pdf%'),
-              like(managedFiles.mimeType, '%msword%'),
-              like(managedFiles.mimeType, '%wordprocessingml%'),
-              like(managedFiles.mimeType, '%spreadsheetml%'),
-              like(managedFiles.mimeType, '%presentationml%'),
-              like(managedFiles.mimeType, '%powerpoint%'),
-              like(managedFiles.mimeType, '%excel%'),
-            )
-          : undefined;
+  const fileTypeCondition: SQL | undefined =
+    q.fileType === 'image'
+      ? like(managedFiles.mimeType, 'image/%')
+      : q.fileType === 'video'
+        ? like(managedFiles.mimeType, 'video/%')
+        : q.fileType === 'audio'
+          ? like(managedFiles.mimeType, 'audio/%')
+          : q.fileType === 'document'
+            ? or(
+                like(managedFiles.mimeType, 'text/%'),
+                like(managedFiles.mimeType, 'application/pdf%'),
+                like(managedFiles.mimeType, '%msword%'),
+                like(managedFiles.mimeType, '%wordprocessingml%'),
+                like(managedFiles.mimeType, '%spreadsheetml%'),
+                like(managedFiles.mimeType, '%presentationml%'),
+                like(managedFiles.mimeType, '%powerpoint%'),
+                like(managedFiles.mimeType, '%excel%'),
+              )
+            : undefined;
   const where = buildWhere(
     keywordCondition(q.keyword, [managedFiles.originalName, managedFiles.objectKey, managedFiles.storageName]),
     q.provider ? eq(managedFiles.provider, q.provider) : undefined,
@@ -121,7 +114,8 @@ export async function listAuditFiles(q: AuditListQuery) {
     ...dateRangeConditions(managedFiles.createdAt, q.startTime, q.endTime),
     tenantCondition(managedFiles, user),
   );
-  const sortColumn = q.sortBy === 'size' ? managedFiles.size : q.sortBy === 'name' ? managedFiles.originalName : managedFiles.createdAt;
+  const sortColumn =
+    q.sortBy === 'size' ? managedFiles.size : q.sortBy === 'name' ? managedFiles.originalName : managedFiles.createdAt;
   const sortDirection = q.sortOrder === 'asc' ? asc : desc;
   return buildListResult({
     page: q.page,
@@ -129,61 +123,82 @@ export async function listAuditFiles(q: AuditListQuery) {
     count: () => db.$count(managedFiles, where),
     rows: async () => {
       const [rows, configMap] = await Promise.all([
-        db.select().from(managedFiles).where(where).orderBy(sortDirection(sortColumn), desc(managedFiles.id)).limit(q.pageSize).offset((q.page - 1) * q.pageSize),
+        db
+          .select()
+          .from(managedFiles)
+          .where(where)
+          .orderBy(sortDirection(sortColumn), desc(managedFiles.id))
+          .limit(q.pageSize)
+          .offset((q.page - 1) * q.pageSize),
         getStorageConfigMap(),
       ]);
       const [uploaderMap, tenantMap] = await Promise.all([
         resolveUserNames(rows.map((row) => row.createdBy)),
         loadTenantNameMap(rows.map((row) => row.tenantId)),
       ]);
-      return rows.map((row) => mapAuditFile(row, configMap.get(row.storageConfigId), {
-        uploaderName: row.createdBy ? uploaderMap.get(row.createdBy) ?? null : null,
-        tenantName: row.tenantId != null ? tenantMap.get(row.tenantId) ?? null : null,
-      }));
+      return rows.map((row) =>
+        mapAuditFile(row, configMap.get(row.storageConfigId), {
+          uploaderName: row.createdBy ? (uploaderMap.get(row.createdBy) ?? null) : null,
+          tenantName: row.tenantId != null ? (tenantMap.get(row.tenantId) ?? null) : null,
+        }),
+      );
     },
   });
 }
 
 export async function getAuditFileDetail(id: string, meta?: FileAuditRequestMeta): Promise<ManagedFileAudit> {
   const user = assertAuditScope();
-  const [row] = await db.select().from(managedFiles).where(buildWhere(
-    eq(managedFiles.id, id),
-    tenantCondition(managedFiles, user),
-  )).limit(1);
+  const [row] = await db
+    .select()
+    .from(managedFiles)
+    .where(buildWhere(eq(managedFiles.id, id), tenantCondition(managedFiles, user)))
+    .limit(1);
   const file = requireRow(row, '文件不存在');
   const [storageConfig, uploaderMap, tenantMap] = await Promise.all([
-    db.select().from(fileStorageConfigs).where(eq(fileStorageConfigs.id, file.storageConfigId)).then((rows) => rows[0]),
+    db
+      .select()
+      .from(fileStorageConfigs)
+      .where(eq(fileStorageConfigs.id, file.storageConfigId))
+      .then((rows) => rows[0]),
     resolveUserNames([file.createdBy]),
     loadTenantNameMap([file.tenantId]),
   ]);
   await logFileAuditAccess(file, 'detail', meta);
   return mapAuditFile(file, storageConfig, {
-    uploaderName: file.createdBy ? uploaderMap.get(file.createdBy) ?? null : null,
-    tenantName: file.tenantId != null ? tenantMap.get(file.tenantId) ?? null : null,
+    uploaderName: file.createdBy ? (uploaderMap.get(file.createdBy) ?? null) : null,
+    tenantName: file.tenantId != null ? (tenantMap.get(file.tenantId) ?? null) : null,
   });
 }
 
 export async function getAuditFileForRead(id: string) {
   const user = assertAuditScope();
-  const [row] = await db.select().from(managedFiles).where(buildWhere(
-    eq(managedFiles.id, id),
-    tenantCondition(managedFiles, user),
-  )).limit(1);
+  const [row] = await db
+    .select()
+    .from(managedFiles)
+    .where(buildWhere(eq(managedFiles.id, id), tenantCondition(managedFiles, user)))
+    .limit(1);
   const file = requireRow(row, '文件不存在');
-  const [storageConfig] = await db.select().from(fileStorageConfigs).where(eq(fileStorageConfigs.id, file.storageConfigId)).limit(1);
+  const [storageConfig] = await db
+    .select()
+    .from(fileStorageConfigs)
+    .where(eq(fileStorageConfigs.id, file.storageConfigId))
+    .limit(1);
   return {
     file,
     storageConfig: requireRow(storageConfig, '文件存储配置不存在'),
   };
 }
 
-export async function batchDownloadAuditFilesAsZip(ids: string[], meta?: FileAuditRequestMeta): Promise<{ stream: ReadableStream; filename: string }> {
+export async function batchDownloadAuditFilesAsZip(
+  ids: string[],
+  meta?: FileAuditRequestMeta,
+): Promise<{ stream: ReadableStream; filename: string }> {
   if (ids.length === 0) throw new HTTPException(400, { message: '请选择要下载的文件' });
   const user = assertAuditScope();
-  const files = await db.select().from(managedFiles).where(buildWhere(
-    inArray(managedFiles.id, ids),
-    tenantCondition(managedFiles, user),
-  ));
+  const files = await db
+    .select()
+    .from(managedFiles)
+    .where(buildWhere(inArray(managedFiles.id, ids), tenantCondition(managedFiles, user)));
   if (files.length !== new Set(ids).size) throw new HTTPException(404, { message: '部分文件不存在或无权访问' });
 
   const configIds = [...new Set(files.map((file) => file.storageConfigId))];
@@ -196,10 +211,12 @@ export async function batchDownloadAuditFilesAsZip(ids: string[], meta?: FileAud
     const count = nameCount[file.originalName] ?? 0;
     nameCount[file.originalName] = count + 1;
     const name = count === 0 ? file.originalName : deduplicateEntryName(file.originalName, count);
-    return [{
-      name,
-      open: async () => toNodeReadable((await readStoredFile(file, storageConfig)).stream),
-    }];
+    return [
+      {
+        name,
+        open: async () => toNodeReadable((await readStoredFile(file, storageConfig)).stream),
+      },
+    ];
   });
   const zipStream = await buildZipStream(zipEntries, { skipEntryErrors: true });
   await Promise.all(files.map((file) => logFileAuditAccess(file, 'batch-download', meta)));

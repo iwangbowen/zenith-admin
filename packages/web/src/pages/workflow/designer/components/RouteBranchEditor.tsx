@@ -51,12 +51,12 @@ export default function RouteBranchEditor({
 
   // 可选路由字段：仅 select / radio
   const routableFields = useMemo(
-    () => formFields.filter(f => f.type === 'select' || f.type === 'radio'),
+    () => formFields.filter((f) => f.type === 'select' || f.type === 'radio'),
     [formFields],
   );
 
   // 当前选定字段（用于解析 options）
-  const currentField = routableFields.find(f => f.key === routeFieldKey);
+  const currentField = routableFields.find((f) => f.key === routeFieldKey);
 
   // 同级分支已占用的 caseValue（用于禁用重复值）
   const occupiedCaseValues = useMemo(() => {
@@ -64,7 +64,7 @@ export default function RouteBranchEditor({
     return new Set(
       parentNode.branches
         .filter((b): b is FlowBranch & { caseValue: string } => b.id !== branch.id && !b.isDefault && !!b.caseValue)
-        .map(b => b.caseValue),
+        .map((b) => b.caseValue),
     );
   }, [parentNode, branch]);
 
@@ -115,8 +115,8 @@ export default function RouteBranchEditor({
     onSave(branch.id, updates);
   };
 
-  const fieldOptions = routableFields.map(f => ({ value: f.key, label: f.label }));
-  const valueOptions = (currentField?.options ?? []).map(o => ({
+  const fieldOptions = routableFields.map((f) => ({ value: f.key, label: f.label }));
+  const valueOptions = (currentField?.options ?? []).map((o) => ({
     value: o,
     label: o,
     disabled: occupiedCaseValues.has(o),
@@ -135,9 +135,7 @@ export default function RouteBranchEditor({
       {isDefault ? (
         <div style={{ textAlign: 'center', padding: '40px 0', color: 'var(--semi-color-text-2)' }}>
           <Typography.Title heading={6}>默认分支</Typography.Title>
-          <Typography.Text type="tertiary">
-            未命中其它分支的匹配值时，将进入此分支，无需配置。
-          </Typography.Text>
+          <Typography.Text type="tertiary">未命中其它分支的匹配值时，将进入此分支，无需配置。</Typography.Text>
         </div>
       ) : (
         <div className="fd-condition-editor">
@@ -151,7 +149,9 @@ export default function RouteBranchEditor({
           )}
 
           <div style={{ marginBottom: 16 }}>
-            <Typography.Text strong style={{ display: 'block', marginBottom: 6 }}>路由字段</Typography.Text>
+            <Typography.Text strong style={{ display: 'block', marginBottom: 6 }}>
+              路由字段
+            </Typography.Text>
             <Select
               value={routeFieldKey || undefined}
               onChange={(v) => handleRouteFieldChange(v as string)}
@@ -169,18 +169,16 @@ export default function RouteBranchEditor({
           </div>
 
           <div style={{ marginBottom: 16 }}>
-            <Typography.Text strong style={{ display: 'block', marginBottom: 6 }}>分支名称</Typography.Text>
-            <Input
-              value={name}
-              onChange={setName}
-              placeholder="请输入分支名称"
-              maxLength={20}
-              showClear
-            />
+            <Typography.Text strong style={{ display: 'block', marginBottom: 6 }}>
+              分支名称
+            </Typography.Text>
+            <Input value={name} onChange={setName} placeholder="请输入分支名称" maxLength={20} showClear />
           </div>
 
           <div style={{ marginBottom: 16 }}>
-            <Typography.Text strong style={{ display: 'block', marginBottom: 6 }}>匹配值</Typography.Text>
+            <Typography.Text strong style={{ display: 'block', marginBottom: 6 }}>
+              匹配值
+            </Typography.Text>
             <Select
               value={caseValue || undefined}
               onChange={(v) => setCaseValue(v as string)}
@@ -192,9 +190,7 @@ export default function RouteBranchEditor({
             />
           </div>
 
-          {error && (
-            <Banner type="danger" description={error} closeIcon={null} style={{ marginTop: 8 }} />
-          )}
+          {error && <Banner type="danger" description={error} closeIcon={null} style={{ marginTop: 8 }} />}
         </div>
       )}
     </SideSheet>

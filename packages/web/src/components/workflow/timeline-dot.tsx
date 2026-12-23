@@ -7,16 +7,18 @@ import './timeline.css';
 
 export function timelineDot(Icon: LucideIcon, iconColor: string) {
   return (
-    <div style={{
-      width: 28,
-      height: 28,
-      borderRadius: '50%',
-      backgroundColor: `color-mix(in srgb, ${iconColor} 10%, transparent)`,
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      flexShrink: 0,
-    }}>
+    <div
+      style={{
+        width: 28,
+        height: 28,
+        borderRadius: '50%',
+        backgroundColor: `color-mix(in srgb, ${iconColor} 10%, transparent)`,
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        flexShrink: 0,
+      }}
+    >
       <Icon size={15} color={iconColor} />
     </div>
   );

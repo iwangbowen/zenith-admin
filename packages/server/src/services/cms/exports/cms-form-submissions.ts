@@ -38,7 +38,9 @@ async function loadRows(query: Record<string, unknown>): Promise<Record<string, 
   if (!formId) return [];
   const form = await ensureCmsFormExists(formId);
   await assertSiteAccess(form.siteId);
-  const rows = await db.select().from(cmsFormSubmissions)
+  const rows = await db
+    .select()
+    .from(cmsFormSubmissions)
     .where(eq(cmsFormSubmissions.formId, formId))
     .orderBy(desc(cmsFormSubmissions.id))
     .limit(50_001);

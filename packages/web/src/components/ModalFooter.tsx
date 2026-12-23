@@ -37,12 +37,24 @@ export function ModalFooter({
   extraActions,
 }: Readonly<ModalFooterProps>) {
   return (
-    <div style={{ display: 'flex', justifyContent: extra ? 'space-between' : 'flex-end', alignItems: 'center', gap: 8 }}>
+    <div
+      style={{ display: 'flex', justifyContent: extra ? 'space-between' : 'flex-end', alignItems: 'center', gap: 8 }}
+    >
       {extra ? <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>{extra}</div> : null}
       <div style={{ display: 'flex', gap: 8 }}>
         {extraActions}
-        <Button type="tertiary" onClick={onCancel}>{cancelText}</Button>
-        <Button type={okType} theme="solid" loading={loading} disabled={disabled} onClick={() => { void onOk(); }}>
+        <Button type="tertiary" onClick={onCancel}>
+          {cancelText}
+        </Button>
+        <Button
+          type={okType}
+          theme="solid"
+          loading={loading}
+          disabled={disabled}
+          onClick={() => {
+            void onOk();
+          }}
+        >
           {okText}
         </Button>
       </div>

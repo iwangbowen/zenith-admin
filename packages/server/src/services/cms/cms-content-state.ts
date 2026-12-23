@@ -10,10 +10,7 @@ export const CMS_CONTENT_STATUS_TRANSITIONS = {
 
 export type CmsContentTransitionAction = keyof typeof CMS_CONTENT_STATUS_TRANSITIONS;
 
-export function canTransitionCmsContentStatus(
-  current: CmsContentStatus,
-  action: CmsContentTransitionAction,
-): boolean {
+export function canTransitionCmsContentStatus(current: CmsContentStatus, action: CmsContentTransitionAction): boolean {
   return (CMS_CONTENT_STATUS_TRANSITIONS[action] as readonly CmsContentStatus[]).includes(current);
 }
 
@@ -25,8 +22,10 @@ export function isCmsContentPubliclyVisible(
   row: Pick<CmsContentRow, 'status' | 'deletedAt' | 'archivedAt' | 'expireAt'>,
   now = new Date(),
 ): boolean {
-  return row.status === 'published'
-    && row.deletedAt == null
-    && row.archivedAt == null
-    && (row.expireAt == null || row.expireAt > now);
+  return (
+    row.status === 'published' &&
+    row.deletedAt == null &&
+    row.archivedAt == null &&
+    (row.expireAt == null || row.expireAt > now)
+  );
 }

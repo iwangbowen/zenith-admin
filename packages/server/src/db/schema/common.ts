@@ -11,7 +11,8 @@ export const pushProviderEnum = pgEnum('push_provider', ['jpush']);
 export const idColumn = () => integer().primaryKey().generatedAlwaysAsIdentity();
 
 /** 启用 / 禁用状态列，默认 `enabled`：`status: statusColumn()` / `statusColumn('disabled')` */
-export const statusColumn = (defaultValue: 'enabled' | 'disabled' = 'enabled') => statusEnum().notNull().default(defaultValue);
+export const statusColumn = (defaultValue: 'enabled' | 'disabled' = 'enabled') =>
+  statusEnum().notNull().default(defaultValue);
 
 /** 排序值，默认 0：`sort: sortColumn()` */
 export const sortColumn = () => integer().notNull().default(0);
@@ -29,5 +30,8 @@ export const timestamptz = () => timestamp({ withTimezone: true });
  */
 export const timestampColumns = () => ({
   createdAt: timestamptz().defaultNow().notNull(),
-  updatedAt: timestamptz().defaultNow().$onUpdate(() => new Date()).notNull(),
+  updatedAt: timestamptz()
+    .defaultNow()
+    .$onUpdate(() => new Date())
+    .notNull(),
 });

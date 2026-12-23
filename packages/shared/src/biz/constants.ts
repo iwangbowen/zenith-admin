@@ -15,8 +15,10 @@ export const BIZ_LEAVE_STATUS_LABELS: Record<BizLeaveStatus, string> = {
   cancelled: '已取消',
 };
 
-export const BIZ_LEAVE_STATUS_OPTIONS: Array<{ value: BizLeaveStatus; label: string }> =
-  createLabelOptions(BIZ_LEAVE_STATUSES, BIZ_LEAVE_STATUS_LABELS);
+export const BIZ_LEAVE_STATUS_OPTIONS: Array<{ value: BizLeaveStatus; label: string }> = createLabelOptions(
+  BIZ_LEAVE_STATUSES,
+  BIZ_LEAVE_STATUS_LABELS,
+);
 
 // ─── 业务接入示例：支付接入 ───────────────────────────────────────────────────
 export const BIZ_PAY_DEMO_STATUSES = ['pending', 'paying', 'paid', 'closed'] as const;
@@ -29,5 +31,7 @@ export const BIZ_PAY_DEMO_STATUS_LABELS: Record<BizPayDemoStatus, string> = {
   closed: '已关闭',
 };
 
-export const BIZ_PAY_DEMO_STATUS_OPTIONS: Array<{ value: BizPayDemoStatus; label: string }> =
-  createLabelOptions(BIZ_PAY_DEMO_STATUSES, BIZ_PAY_DEMO_STATUS_LABELS);
+export const BIZ_PAY_DEMO_STATUS_OPTIONS: Array<{ value: BizPayDemoStatus; label: string }> = createLabelOptions(
+  BIZ_PAY_DEMO_STATUSES,
+  BIZ_PAY_DEMO_STATUS_LABELS,
+);

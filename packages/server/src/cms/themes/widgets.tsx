@@ -1,7 +1,12 @@
 import { createElement, type ComponentType } from 'react';
 import { renderToStaticMarkup } from './render-server';
 import { CMS_WIDGET_RENDERER_KEYS, CMS_WIDGET_RENDERER_LABELS } from '@zenith/shared/cms';
-import type { CmsResolvedWidget, CmsWidgetRendererKey, CmsWidgetRendererOption, CmsWidgetType } from '@zenith/shared/cms';
+import type {
+  CmsResolvedWidget,
+  CmsWidgetRendererKey,
+  CmsWidgetRendererOption,
+  CmsWidgetType,
+} from '@zenith/shared/cms';
 
 export interface CmsWidgetRendererProps {
   widget: CmsResolvedWidget;
@@ -41,7 +46,12 @@ function EmptyWidget({ widget }: CmsWidgetRendererProps) {
 function SidebarRenderer({ widget }: CmsWidgetRendererProps) {
   if (widget.items.length === 0) return <EmptyWidget widget={widget} />;
   return (
-    <section data-cms-placement="widget" data-cms-block-id={String(widget.id)} data-cms-component-name={widget.name} className="cms-widget cms-widget-sidebar">
+    <section
+      data-cms-placement="widget"
+      data-cms-block-id={String(widget.id)}
+      data-cms-component-name={widget.name}
+      className="cms-widget cms-widget-sidebar"
+    >
       <h2 className="cms-widget__title">{widget.name}</h2>
       {widget.items.map((item) => (
         <div className="cms-widget-sidebar__item" key={item.id}>
@@ -57,7 +67,12 @@ function SidebarRenderer({ widget }: CmsWidgetRendererProps) {
 function GridRenderer({ widget }: CmsWidgetRendererProps) {
   if (widget.items.length === 0) return <EmptyWidget widget={widget} />;
   return (
-    <section data-cms-placement="widget" data-cms-block-id={String(widget.id)} data-cms-component-name={widget.name} className="cms-widget">
+    <section
+      data-cms-placement="widget"
+      data-cms-block-id={String(widget.id)}
+      data-cms-component-name={widget.name}
+      className="cms-widget"
+    >
       <h2 className="cms-widget__title">{widget.name}</h2>
       <div className="cms-widget-grid">
         {widget.items.map((item) => (
@@ -77,7 +92,12 @@ function GridRenderer({ widget }: CmsWidgetRendererProps) {
 function CarouselRenderer({ widget }: CmsWidgetRendererProps) {
   if (widget.items.length === 0) return <EmptyWidget widget={widget} />;
   return (
-    <section data-cms-placement="widget" data-cms-block-id={String(widget.id)} data-cms-component-name={widget.name} className="cms-widget">
+    <section
+      data-cms-placement="widget"
+      data-cms-block-id={String(widget.id)}
+      data-cms-component-name={widget.name}
+      className="cms-widget"
+    >
       <h2 className="cms-widget__title">{widget.name}</h2>
       <div className="cms-widget-carousel">
         {widget.items.map((item) => (
@@ -110,12 +130,16 @@ const coreRenderers: Record<CmsWidgetType, Record<CmsWidgetRendererKey, CmsWidge
 
 export function listCoreCmsWidgetRenderers(type: CmsWidgetType): CmsWidgetRendererOption[] {
   const renderers = coreRenderers[type];
-  return CMS_WIDGET_RENDERER_KEYS
-    .filter((key) => renderers[key] != null)
-    .map((key) => ({ key, label: renderers[key].label }));
+  return CMS_WIDGET_RENDERER_KEYS.filter((key) => renderers[key] != null).map((key) => ({
+    key,
+    label: renderers[key].label,
+  }));
 }
 
-export function resolveCoreCmsWidgetRenderer(type: CmsWidgetType, key: CmsWidgetRendererKey): CmsWidgetRendererDefinition | null {
+export function resolveCoreCmsWidgetRenderer(
+  type: CmsWidgetType,
+  key: CmsWidgetRendererKey,
+): CmsWidgetRendererDefinition | null {
   return coreRenderers[type]?.[key] ?? null;
 }
 

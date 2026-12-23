@@ -18,13 +18,22 @@ import type {
   AnalyticsRetentionMode,
   AnalyticsRetentionPeriodType,
 } from '@zenith/shared/analytics';
-import { ANALYTICS_RETENTION_PERIOD_LIMITS, ANALYTICS_RETENTION_PERIOD_TYPES, analyticsDrillUsersSchema } from '@zenith/shared/analytics';
+import {
+  ANALYTICS_RETENTION_PERIOD_LIMITS,
+  ANALYTICS_RETENTION_PERIOD_TYPES,
+  analyticsDrillUsersSchema,
+} from '@zenith/shared/analytics';
 import type * as z from 'zod';
 import { clampDays, startOfDaysAgo } from '../../lib/analytics-helpers';
 import { formatNullableDateTime } from '../../lib/datetime';
 import { pageOffset } from '../../lib/pagination';
 import { findSeriesByKey, resolveComparisonSeries } from './analytics-breakdown';
-import { buildFunnelCtes, buildRetentionCtes, retentionPeriodAxis, topBreakdownValues } from './analytics-conversion.service';
+import {
+  buildFunnelCtes,
+  buildRetentionCtes,
+  retentionPeriodAxis,
+  topBreakdownValues,
+} from './analytics-conversion.service';
 import { ensureSegmentAccessible } from './analytics-segments.service';
 import { emptyListResult } from '../../lib/list-query';
 
@@ -43,7 +52,10 @@ async function segmentDisplayName(segmentId: number): Promise<string> {
  *
  * 复用 buildFunnelCtes，转化窗口与步骤条件与图表完全一致。
  */
-export function buildFunnelDrillSql(context: Extract<AnalyticsDrillContext, { type: 'funnel' }>, seriesCondition?: SQL): SQL {
+export function buildFunnelDrillSql(
+  context: Extract<AnalyticsDrillContext, { type: 'funnel' }>,
+  seriesCondition?: SQL,
+): SQL {
   const days = clampDays(context.days, 30);
   const start = startOfDaysAgo(days);
   const windowHours = Math.min(Math.max(Number(context.conversionWindowHours) || 72, 1), 720);
@@ -69,8 +81,13 @@ export function buildFunnelDrillSql(context: Extract<AnalyticsDrillContext, { ty
  * 队列归属口径（first_seen 全历史 / window_first 窗口内）与留存矩阵保持一致，
  * 否则下钻出的队列规模会和矩阵第一列对不上。
  */
-export function buildRetentionDrillSql(context: Extract<AnalyticsDrillContext, { type: 'retention' }>, seriesCondition?: SQL): SQL {
-  const periodType: AnalyticsRetentionPeriodType = ANALYTICS_RETENTION_PERIOD_TYPES.includes(context.periodType as AnalyticsRetentionPeriodType)
+export function buildRetentionDrillSql(
+  context: Extract<AnalyticsDrillContext, { type: 'retention' }>,
+  seriesCondition?: SQL,
+): SQL {
+  const periodType: AnalyticsRetentionPeriodType = ANALYTICS_RETENTION_PERIOD_TYPES.includes(
+    context.periodType as AnalyticsRetentionPeriodType,
+  )
     ? (context.periodType as AnalyticsRetentionPeriodType)
     : 'day';
   const limits = ANALYTICS_RETENTION_PERIOD_LIMITS[periodType];
@@ -100,7 +117,9 @@ export function buildRetentionDrillSql(context: Extract<AnalyticsDrillContext, {
  * 不会因为 JOIN 不到画像而凭空少人。
  */
 /** 留存上下文的周期粒度归一（与 getRetention 同口径） */
-function retentionPeriodTypeOf(context: Extract<AnalyticsDrillContext, { type: 'retention' }>): AnalyticsRetentionPeriodType {
+function retentionPeriodTypeOf(
+  context: Extract<AnalyticsDrillContext, { type: 'retention' }>,
+): AnalyticsRetentionPeriodType {
   return ANALYTICS_RETENTION_PERIOD_TYPES.includes(context.periodType as AnalyticsRetentionPeriodType)
     ? (context.periodType as AnalyticsRetentionPeriodType)
     : 'day';
@@ -124,11 +143,14 @@ export async function drillUsers(input: DrillUsersBody): Promise<AnalyticsDrillU
   );
   const target = findSeriesByKey(series, context.seriesKey);
 
-  const idSql = context.type === 'funnel'
-    ? buildFunnelDrillSql(context, target.condition)
-    : buildRetentionDrillSql(context, target.condition);
+  const idSql =
+    context.type === 'funnel'
+      ? buildFunnelDrillSql(context, target.condition)
+      : buildRetentionDrillSql(context, target.condition);
 
-  const countRows = (await db.execute(sql`SELECT COUNT(*)::int AS n FROM (${idSql}) AS ids`)) as unknown as Array<{ n: number }>;
+  const countRows = (await db.execute(sql`SELECT COUNT(*)::int AS n FROM (${idSql}) AS ids`)) as unknown as Array<{
+    n: number;
+  }>;
   const matchedUsers = Number(countRows[0]?.n ?? 0);
   if (matchedUsers === 0) return { ...emptyListResult(page, pageSize), matchedUsers: 0 };
 

@@ -33,7 +33,9 @@ export interface ListSearchToolbarSlotProps extends ListSearchToolbarBaseProps {
  * 查询 / 重置从 `page` 取，专用控件在 `overrides` 里给出，额外的手写控件仍可放 `extraFilters`。
  */
 export interface ListSearchToolbarContractProps<TSearch> extends ListSearchToolbarBaseProps {
-  page: FilterPageLike<TSearch> & { readonly toolbarProps: { readonly onSearch: () => void; readonly onReset: () => void } };
+  page: FilterPageLike<TSearch> & {
+    readonly toolbarProps: { readonly onSearch: () => void; readonly onReset: () => void };
+  };
   filters: ReadonlyArray<FilterSpec<TSearch>>;
   overrides?: FilterOverrides<TSearch>;
   /** 契约之外的手写筛选控件（`{...page.bind('x')}` 绑定），排在派生控件之后 */
@@ -43,7 +45,9 @@ export interface ListSearchToolbarContractProps<TSearch> extends ListSearchToolb
   onReset?: undefined;
 }
 
-export type ListSearchToolbarProps<TSearch = Record<string, unknown>> = ListSearchToolbarSlotProps | ListSearchToolbarContractProps<TSearch>;
+export type ListSearchToolbarProps<TSearch = Record<string, unknown>> =
+  | ListSearchToolbarSlotProps
+  | ListSearchToolbarContractProps<TSearch>;
 
 const present = (node: ReactNode) => Boolean(node) && !(Array.isArray(node) && node.length === 0);
 
@@ -62,35 +66,45 @@ export function ListSearchToolbar<TSearch = Record<string, unknown>>(props: List
   if (props.page) {
     const derived = deriveFilterControls({ page: props.page, specs: props.filters, overrides: props.overrides });
     keyword = derived.keyword.length ? derived.keyword : undefined;
-    filters = derived.filters.length || props.extraFilters ? <>{derived.filters}{props.extraFilters}</> : undefined;
+    filters =
+      derived.filters.length || props.extraFilters ? (
+        <>
+          {derived.filters}
+          {props.extraFilters}
+        </>
+      ) : undefined;
     ({ onSearch, onReset } = props.page.toolbarProps);
   } else {
     ({ keyword, filters, onSearch, onReset } = props);
   }
   // 低频操作可能整体渲染为空（带 permission 的导出 / 按选中数出现的批量按钮）：按实际渲染结果决定移动端是否出现更多菜单
   const actionsSlot = useRenderedSlot();
-  const desktopActions = present(create) || present(actions)
-    ? <>{create}<SlotProbe ref={actionsSlot.probeRef}>{actions}</SlotProbe></>
-    : undefined;
+  const desktopActions =
+    present(create) || present(actions) ? (
+      <>
+        {create}
+        <SlotProbe ref={actionsSlot.probeRef}>{actions}</SlotProbe>
+      </>
+    ) : undefined;
   return (
     <SearchToolbar
       className={className}
-      primary={(
+      primary={
         <>
           {keyword}
           {filters}
           <SearchButton onClick={onSearch} />
           <ResetButton onClick={onReset} />
         </>
-      )}
+      }
       actions={desktopActions}
-      mobilePrimary={(
+      mobilePrimary={
         <>
           {keyword}
           <SearchButton onClick={onSearch} />
           {create}
         </>
-      )}
+      }
       mobileFilters={present(filters) ? filters : undefined}
       // SearchToolbar 对 mobileActions 缺省回落到 actions（含新增按钮，而新增已在移动主区），这里显式给出：
       // 页面覆盖优先；否则只有低频操作真的渲染出了元素才复用，用 false 明确「没有更多操作」

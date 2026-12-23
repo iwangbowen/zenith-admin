@@ -1,10 +1,22 @@
 import { sortMockRows } from '../utils/resource';
 import {
-  wikiCommentContract, wikiDocContract, wikiGovernanceContract,
-  wikiSpaceContract, wikiStatsContract, wikiTagContract, wikiTemplateContract,
+  wikiCommentContract,
+  wikiDocContract,
+  wikiGovernanceContract,
+  wikiSpaceContract,
+  wikiStatsContract,
+  wikiTagContract,
+  wikiTemplateContract,
 } from '@zenith/shared/wiki';
 import type {
-  WikiComment, WikiDoc, WikiDocTag, WikiDocTreeNode, WikiReviewRecord, WikiSpace, WikiTag, WikiTemplate,
+  WikiComment,
+  WikiDoc,
+  WikiDocTag,
+  WikiDocTreeNode,
+  WikiReviewRecord,
+  WikiSpace,
+  WikiTag,
+  WikiTemplate,
 } from '@zenith/shared/wiki';
 import { mock } from '@/mocks/utils/contract';
 import { removeByIds, requireItem } from '@/mocks/utils/crud';
@@ -104,9 +116,15 @@ function pushVersion(doc: MockWikiDoc, changeNote: string | null) {
 
 /** 与服务端一致：新文档追加到目标层级末尾 */
 function nextSortIn(spaceId: number, parentId: number | null): number {
-  return 1 + Math.max(-1, ...mockWikiDocs
-    .filter((d) => d.spaceId === spaceId && (d.parentId ?? null) === parentId && !d.deletedAt)
-    .map((d) => d.sort));
+  return (
+    1 +
+    Math.max(
+      -1,
+      ...mockWikiDocs
+        .filter((d) => d.spaceId === spaceId && (d.parentId ?? null) === parentId && !d.deletedAt)
+        .map((d) => d.sort),
+    )
+  );
 }
 
 function newDraftDoc(input: {
@@ -168,11 +186,17 @@ const spaceHandlers = [
     return ok(paginate(sortMockRows(list, query)));
   }),
   mock(wikiSpaceContract.listMembers, ({ params, ok }) =>
-    ok(mockWikiSpaceMembers.filter((m) => m.spaceId === params.id))),
+    ok(mockWikiSpaceMembers.filter((m) => m.spaceId === params.id)),
+  ),
 
   // 可 @ 用户：私有空间仅成员，公开空间回退成员名单近似（Demo 数据）
   mock(wikiSpaceContract.mentionableUsers, ({ params, ok }) =>
-    ok(mockWikiSpaceMembers.filter((m) => m.spaceId === params.id).map((m) => ({ id: m.userId, nickname: m.nickname || m.username || `用户 ${m.userId}` })))),
+    ok(
+      mockWikiSpaceMembers
+        .filter((m) => m.spaceId === params.id)
+        .map((m) => ({ id: m.userId, nickname: m.nickname || m.username || `用户 ${m.userId}` })),
+    ),
+  ),
 
   mock(wikiSpaceContract.saveMembers, ({ params, body, ok }) => {
     const spaceId = params.id;
@@ -183,7 +207,12 @@ const spaceHandlers = [
     removeWhere(mockWikiSpaceMembers, (m) => m.spaceId === spaceId);
     for (const m of body.members) {
       mockWikiSpaceMembers.push({
-        spaceId, userId: m.userId, role: m.role, username: `user${m.userId}`, nickname: `用户 ${m.userId}`, createdAt: mockDateTime(),
+        spaceId,
+        userId: m.userId,
+        role: m.role,
+        username: `user${m.userId}`,
+        nickname: `用户 ${m.userId}`,
+        createdAt: mockDateTime(),
       });
     }
     return ok(null, '保存成功');
@@ -211,7 +240,14 @@ const spaceHandlers = [
       updatedAt: now,
     };
     mockWikiSpaces.push(space);
-    mockWikiSpaceMembers.push({ spaceId: space.id, userId: 1, role: 'owner', username: 'admin', nickname: '管理员', createdAt: now });
+    mockWikiSpaceMembers.push({
+      spaceId: space.id,
+      userId: 1,
+      role: 'owner',
+      username: 'admin',
+      nickname: '管理员',
+      createdAt: now,
+    });
     return ok(space, '创建成功');
   }),
   mock(wikiSpaceContract.remove, ({ params, ok }) => {
@@ -231,21 +267,33 @@ const spaceHandlers = [
 const docHandlers = [
   mock(wikiDocContract.search, ({ query, ok, paginate }) => {
     const keyword = query.keyword.toLowerCase();
-    let list = mockWikiDocs.filter((d) => !d.deletedAt && includesKeyword(keyword, d.title, d.summary, d.content, { caseInsensitive: true }));
+    let list = mockWikiDocs.filter(
+      (d) => !d.deletedAt && includesKeyword(keyword, d.title, d.summary, d.content, { caseInsensitive: true }),
+    );
     const { spaceId, status, tagId } = query;
     if (spaceId !== undefined) list = list.filter((d) => d.spaceId === spaceId);
     if (status) list = list.filter((d) => d.status === status);
     if (tagId !== undefined) list = list.filter((d) => d.tagIds.includes(tagId));
     const withSnippet = list.map((d) => ({
       ...toListDoc(d),
-      snippet: d.content.replace(/[#>*`\-|[\]()]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120),
+      snippet: d.content
+        .replace(/[#>*`\-|[\]()]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 120),
     }));
     return ok(paginate(withSnippet));
   }),
   mock(wikiDocContract.reportSearchClick, ({ ok }) => ok(null)),
 
   mock(wikiDocContract.recent, ({ query, ok }) =>
-    ok(mockWikiDocs.filter((d) => !d.deletedAt && d.status === 'published').slice(query.offset, query.offset + query.limit).map(toListDoc))),
+    ok(
+      mockWikiDocs
+        .filter((d) => !d.deletedAt && d.status === 'published')
+        .slice(query.offset, query.offset + query.limit)
+        .map(toListDoc),
+    ),
+  ),
 
   mock(wikiDocContract.processedReviews, ({ ok, paginate }) => {
     const list = mockReviewRecords
@@ -260,7 +308,16 @@ const docHandlers = [
       .sort((a, b) => Number(b.isPinned) - Number(a.isPinned) || a.sort - b.sort || a.id - b.id);
     const nodes = new Map<number, WikiDocTreeNode>();
     for (const d of docs) {
-      nodes.set(d.id, { id: d.id, parentId: d.parentId, title: d.title, status: d.status, isPinned: d.isPinned, sort: d.sort, createdBy: d.createdBy ?? null, children: [] });
+      nodes.set(d.id, {
+        id: d.id,
+        parentId: d.parentId,
+        title: d.title,
+        status: d.status,
+        isPinned: d.isPinned,
+        sort: d.sort,
+        createdBy: d.createdBy ?? null,
+        children: [],
+      });
     }
     const roots: WikiDocTreeNode[] = [];
     for (const node of nodes.values()) {
@@ -294,7 +351,9 @@ const docHandlers = [
     if (mine) list = list.filter((d) => d.createdBy === 1);
     if (submitted) {
       const submittedIds = new Set(
-        mockReviewRecords.filter((record) => record.action === 'submit' && record.actorId === 1).map((record) => record.docId),
+        mockReviewRecords
+          .filter((record) => record.action === 'submit' && record.actorId === 1)
+          .map((record) => record.docId),
       );
       list = list.filter((d) => submittedIds.has(d.id));
     }
@@ -337,12 +396,21 @@ const docHandlers = [
     if (!doc || doc.deletedAt) return notFound('文档不存在', { status: 404 });
     // 与服务端一致：目标层级兄弟（不含自身）按展示序在 index 处插入后整层重排 sort
     const siblings = mockWikiDocs
-      .filter((d) => d.spaceId === doc.spaceId && (d.parentId ?? null) === body.parentId && !d.deletedAt && !d.isArchived && d.id !== doc.id)
+      .filter(
+        (d) =>
+          d.spaceId === doc.spaceId &&
+          (d.parentId ?? null) === body.parentId &&
+          !d.deletedAt &&
+          !d.isArchived &&
+          d.id !== doc.id,
+      )
       .sort((a, b) => Number(b.isPinned) - Number(a.isPinned) || a.sort - b.sort || a.id - b.id);
     const insertAt = body.index === undefined ? siblings.length : Math.min(body.index, siblings.length);
     siblings.splice(insertAt, 0, doc);
     doc.parentId = body.parentId;
-    siblings.forEach((d, position) => { d.sort = position; });
+    siblings.forEach((d, position) => {
+      d.sort = position;
+    });
     doc.updatedAt = mockDateTime();
     return ok(toDetailDoc(doc), '移动成功');
   }),
@@ -400,7 +468,8 @@ const docHandlers = [
   }),
 
   mock(wikiDocContract.reviewRecords, ({ params, ok }) =>
-    ok(mockReviewRecords.filter((r) => r.docId === params.id).sort((a, b) => b.id - a.id))),
+    ok(mockReviewRecords.filter((r) => r.docId === params.id).sort((a, b) => b.id - a.id)),
+  ),
 
   mock(wikiDocContract.review, ({ params, body, ok }) => {
     const doc = findDoc(params.id);
@@ -523,7 +592,16 @@ const templateHandlers = [
   ...mockResource(wikiTemplateContract, {
     store: mockWikiTemplates,
     notFound: '模板不存在',
-    create: (body, id, now): WikiTemplate => ({ id, name: body.name, description: body.description ?? null, content: body.content, status: body.status, sort: body.sort, createdAt: now, updatedAt: now }),
+    create: (body, id, now): WikiTemplate => ({
+      id,
+      name: body.name,
+      description: body.description ?? null,
+      content: body.content,
+      status: body.status,
+      sort: body.sort,
+      createdAt: now,
+      updatedAt: now,
+    }),
     exclude: ['list'],
   }),
 ];
@@ -544,7 +622,13 @@ const tagHandlers = [
     store: mockWikiTags,
     notFound: '标签不存在',
     unique: { field: 'name', message: '标签名称已存在' },
-    create: (body, id, now): WikiTag => ({ id, name: body.name, color: body.color ?? null, createdAt: now, updatedAt: now }),
+    create: (body, id, now): WikiTag => ({
+      id,
+      name: body.name,
+      color: body.color ?? null,
+      createdAt: now,
+      updatedAt: now,
+    }),
     exclude: ['list', 'remove'],
   }),
 
@@ -648,14 +732,18 @@ const statsHandlers = [
   }),
 
   mock(wikiStatsContract.hotDocs, ({ query, ok }) =>
-    ok(mockWikiDocs
-      .filter((d) => !d.deletedAt && d.status === 'published')
-      .sort((a, b) => b.viewCount - a.viewCount)
-      .slice(0, query.limit)
-      .map((d) => ({ id: d.id, title: d.title, spaceName: spaceName(d.spaceId), viewCount: d.viewCount })))),
+    ok(
+      mockWikiDocs
+        .filter((d) => !d.deletedAt && d.status === 'published')
+        .sort((a, b) => b.viewCount - a.viewCount)
+        .slice(0, query.limit)
+        .map((d) => ({ id: d.id, title: d.title, spaceName: spaceName(d.spaceId), viewCount: d.viewCount })),
+    ),
+  ),
 
   mock(wikiStatsContract.contributors, ({ ok }) =>
-    ok([{ userId: 1, nickname: '管理员', docCount: mockWikiDocs.filter((d) => !d.deletedAt).length }])),
+    ok([{ userId: 1, nickname: '管理员', docCount: mockWikiDocs.filter((d) => !d.deletedAt).length }]),
+  ),
 
   mock(wikiStatsContract.staleDocs, ({ ok }) => ok([])),
 
@@ -690,15 +778,32 @@ const governanceHandlers = [
     // 演示时间比较：mockDateTime 与种子日期同为 YYYY-MM-DD HH:mm:ss，可直接按字符串比较
     const staleBefore = mockDateTimeOffset(-180 * 24 * 60 * 60 * 1000);
     switch (query.kind) {
-      case 'all': list = list.filter((d) => !d.isArchived); break;
-      case 'expired': list = list.filter((d) => !d.isArchived && d.expireAt != null && d.expireAt <= nowText); break;
-      case 'review-due': list = list.filter((d) => !d.isArchived && d.nextReviewAt != null && d.nextReviewAt <= nowText); break;
-      case 'stale': list = list.filter((d) => !d.isArchived && d.status === 'published' && d.updatedAt < staleBefore); break;
-      case 'archived': list = list.filter((d) => d.isArchived); break;
-      case 'no-owner': list = list.filter((d) => !d.isArchived && d.ownerId == null); break;
-      case 'draft-backlog': list = list.filter((d) => !d.isArchived && d.status === 'draft'); break;
-      case 'review-backlog': list = list.filter((d) => !d.isArchived && d.status === 'pending'); break;
-      default: list = [];
+      case 'all':
+        list = list.filter((d) => !d.isArchived);
+        break;
+      case 'expired':
+        list = list.filter((d) => !d.isArchived && d.expireAt != null && d.expireAt <= nowText);
+        break;
+      case 'review-due':
+        list = list.filter((d) => !d.isArchived && d.nextReviewAt != null && d.nextReviewAt <= nowText);
+        break;
+      case 'stale':
+        list = list.filter((d) => !d.isArchived && d.status === 'published' && d.updatedAt < staleBefore);
+        break;
+      case 'archived':
+        list = list.filter((d) => d.isArchived);
+        break;
+      case 'no-owner':
+        list = list.filter((d) => !d.isArchived && d.ownerId == null);
+        break;
+      case 'draft-backlog':
+        list = list.filter((d) => !d.isArchived && d.status === 'draft');
+        break;
+      case 'review-backlog':
+        list = list.filter((d) => !d.isArchived && d.status === 'pending');
+        break;
+      default:
+        list = [];
     }
     const rows = list.map((d) => ({
       id: d.id,
@@ -717,10 +822,12 @@ const governanceHandlers = [
     return ok(paginate(rows));
   }),
 
-  mock(wikiGovernanceContract.noResultKeywords, ({ ok }) => ok([
-    { keyword: '差旅报销标准', searchCount: 6, lastSearchedAt: mockDateTime() },
-    { keyword: 'VPN 配置', searchCount: 3, lastSearchedAt: mockDateTime() },
-  ])),
+  mock(wikiGovernanceContract.noResultKeywords, ({ ok }) =>
+    ok([
+      { keyword: '差旅报销标准', searchCount: 6, lastSearchedAt: mockDateTime() },
+      { keyword: 'VPN 配置', searchCount: 3, lastSearchedAt: mockDateTime() },
+    ]),
+  ),
 
   mock(wikiGovernanceContract.remind, ({ body, ok }) => ok(null, `已提醒 ${body.ids.length} 位负责人`)),
 
@@ -738,7 +845,10 @@ const governanceHandlers = [
         doc.ownerName = body.ownerId === null ? null : `用户 ${body.ownerId}`;
       }
     }
-    return ok(null, body.ownerId === null ? `已清空 ${body.ids.length} 篇文档负责人` : `已为 ${body.ids.length} 篇文档指定负责人`);
+    return ok(
+      null,
+      body.ownerId === null ? `已清空 ${body.ids.length} 篇文档负责人` : `已为 ${body.ids.length} 篇文档指定负责人`,
+    );
   }),
 
   mock(wikiGovernanceContract.setReviewCycle, ({ body, ok }) => {

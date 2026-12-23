@@ -10,7 +10,6 @@ import { paymentLinkPublicContract } from '@zenith/shared/payment';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
 
-
 import { getClientIp } from '../../lib/request-helpers';
 import { namedRateLimit } from '../../middleware/rate-limit';
 import { idempotencyGuard } from '../../middleware/idempotency';

@@ -5,7 +5,17 @@ import { okBody, validationHook } from '../../lib/openapi-schemas';
 
 import { mountCrud } from '../_crud';
 import { lazyService } from '../../lib/lazy-service';
-const { listKnowledgeBases, createKnowledgeBase, updateKnowledgeBase, deleteKnowledgeBase, listKbDocuments, listKbChunks, addKbDocument, importKbUrl, deleteKbDocument } = lazyService(() => import('../../services/ai/ai-knowledge.service'));
+const {
+  listKnowledgeBases,
+  createKnowledgeBase,
+  updateKnowledgeBase,
+  deleteKnowledgeBase,
+  listKbDocuments,
+  listKbChunks,
+  addKbDocument,
+  importKbUrl,
+  deleteKbDocument,
+} = lazyService(() => import('../../services/ai/ai-knowledge.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 
@@ -64,7 +74,9 @@ const removeDoc = defineContractRoute(aiKnowledgeBaseContract.removeDocument, {
   },
 });
 
-mountCrud(router, aiKnowledgeBaseContract,
+mountCrud(
+  router,
+  aiKnowledgeBaseContract,
   { create: createKnowledgeBase, list: listKnowledgeBases },
   { exclude: ['update', 'remove'] },
   [available, update, remove, listDocs, addDoc, importUrl, listChunks, removeDoc],

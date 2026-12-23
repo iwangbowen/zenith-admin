@@ -7,13 +7,19 @@ import { defineContractRoute } from '../../lib/contract-route';
 import { ErrorResponse, apiResponse, errBody, jsonContent, okBody, validationHook } from '../../lib/openapi-schemas';
 import { streamLogTail } from '../../lib/http-stream';
 
-
-
 import { TAIL_REPLAY_LINES, readTailLinesStream, watchTail } from '../../services/ops/log-reader';
 import { attachmentDisposition } from '../../lib/content-disposition';
 import { orderRoutes } from '../_crud';
 import { lazyService } from '../../lib/lazy-service';
-const { listLogFiles, readLogFileLines, deleteLogFile, resolveLogFile, getLogFileBeforeAudit, batchDeleteLogFiles, getLogFilesBeforeAudit } = lazyService(() => import('../../services/ops/log-files.service'));
+const {
+  listLogFiles,
+  readLogFileLines,
+  deleteLogFile,
+  resolveLogFile,
+  getLogFileBeforeAudit,
+  batchDeleteLogFiles,
+  getLogFilesBeforeAudit,
+} = lazyService(() => import('../../services/ops/log-files.service'));
 const { locateCorrelationLogs } = lazyService(() => import('../../services/ops/log-locator.service'));
 const { batchDownloadLogFiles } = lazyService(() => import('../../services/ops/log-files-download.service'));
 
@@ -36,7 +42,12 @@ const contentRoute = defineContractRoute(logFileContract.content, {
   responses: fileErrorResponses,
   handler: async (c) => {
     const { lines, keyword, correlationId, locateCorrelationId, context } = c.req.valid('query');
-    const result = await readLogFileLines(c.req.valid('param').filename, lines ?? 500, { keyword, correlationId, locateCorrelationId, context });
+    const result = await readLogFileLines(c.req.valid('param').filename, lines ?? 500, {
+      keyword,
+      correlationId,
+      locateCorrelationId,
+      context,
+    });
     return c.json(okBody({ lines: result }, 'success'), 200);
   },
 });
@@ -121,6 +132,17 @@ const tailRoute = defineContractRoute(logFileContract.tail, {
 });
 
 // orderRoutes：静态段先于参数段注册，`DELETE /batch` 不会被 `DELETE /{filename}` 抢先匹配
-router.openapiRoutes(orderRoutes([listRoute, locateRoute, contentRoute, deleteApiRoute, batchDeleteRoute, batchDownloadRoute, downloadRoute, tailRoute]));
+router.openapiRoutes(
+  orderRoutes([
+    listRoute,
+    locateRoute,
+    contentRoute,
+    deleteApiRoute,
+    batchDeleteRoute,
+    batchDownloadRoute,
+    downloadRoute,
+    tailRoute,
+  ]),
+);
 
 export default router;

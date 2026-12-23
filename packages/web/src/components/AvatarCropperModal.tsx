@@ -75,10 +75,14 @@ export function AvatarCropperModal({ file, confirmLoading, onCancel, onConfirm }
   function handleConfirm() {
     const canvas = cropperRef.current?.getCropperCanvas();
     if (!canvas) return;
-    canvas.toBlob((blob) => {
-      if (!blob) return;
-      onConfirm(blob);
-    }, 'image/jpeg', 0.85);
+    canvas.toBlob(
+      (blob) => {
+        if (!blob) return;
+        onConfirm(blob);
+      },
+      'image/jpeg',
+      0.85,
+    );
   }
 
   return (
@@ -89,7 +93,9 @@ export function AvatarCropperModal({ file, confirmLoading, onCancel, onConfirm }
       footer={
         <Space>
           <Button onClick={onCancel}>取消</Button>
-          <Button type="primary" loading={confirmLoading} onClick={handleConfirm}>确认并上传</Button>
+          <Button type="primary" loading={confirmLoading} onClick={handleConfirm}>
+            确认并上传
+          </Button>
         </Space>
       }
       width={520}
@@ -114,13 +120,37 @@ export function AvatarCropperModal({ file, confirmLoading, onCancel, onConfirm }
         )}
       </div>
       <div style={{ display: 'flex', justifyContent: 'center', gap: 12, marginTop: 12 }}>
-        <Button icon={<RotateCcw size={14} />} size="small" theme="borderless" onClick={() => handleRotate(-90)}>向左旋转</Button>
-        <Button icon={<RotateCw size={14} />} size="small" theme="borderless" onClick={() => handleRotate(90)}>向右旋转</Button>
+        <Button icon={<RotateCcw size={14} />} size="small" theme="borderless" onClick={() => handleRotate(-90)}>
+          向左旋转
+        </Button>
+        <Button icon={<RotateCw size={14} />} size="small" theme="borderless" onClick={() => handleRotate(90)}>
+          向右旋转
+        </Button>
       </div>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12, marginTop: 8 }}>
-        <Button icon={<ZoomOut size={14} />} size="small" theme="borderless" aria-label="缩小" disabled={zoom <= MIN_ZOOM} onClick={() => handleZoomStep(-ZOOM_STEP)}>缩小</Button>
-        <span style={{ fontSize: 12, color: 'var(--semi-color-text-2)', minWidth: 44, textAlign: 'center' }}>{zoom.toFixed(1)}x</span>
-        <Button icon={<ZoomIn size={14} />} size="small" theme="borderless" aria-label="放大" disabled={zoom >= MAX_ZOOM} onClick={() => handleZoomStep(ZOOM_STEP)}>放大</Button>
+        <Button
+          icon={<ZoomOut size={14} />}
+          size="small"
+          theme="borderless"
+          aria-label="缩小"
+          disabled={zoom <= MIN_ZOOM}
+          onClick={() => handleZoomStep(-ZOOM_STEP)}
+        >
+          缩小
+        </Button>
+        <span style={{ fontSize: 12, color: 'var(--semi-color-text-2)', minWidth: 44, textAlign: 'center' }}>
+          {zoom.toFixed(1)}x
+        </span>
+        <Button
+          icon={<ZoomIn size={14} />}
+          size="small"
+          theme="borderless"
+          aria-label="放大"
+          disabled={zoom >= MAX_ZOOM}
+          onClick={() => handleZoomStep(ZOOM_STEP)}
+        >
+          放大
+        </Button>
       </div>
     </AppModal>
   );

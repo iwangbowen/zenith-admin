@@ -23,7 +23,8 @@ export const cmsFriendLinkKeys = {
   groupList: (params: CmsFriendLinkGroupListParams) => contractKey(cmsFriendLinkContract.groupList, { query: params }),
   /** 全部站点分组下拉源的公共前缀 */
   groupAlls: contractKey(cmsFriendLinkContract.groupAll),
-  groupAll: (siteId: number | undefined) => contractKey(cmsFriendLinkContract.groupAll, { query: { siteId: siteId ?? 0 } }),
+  groupAll: (siteId: number | undefined) =>
+    contractKey(cmsFriendLinkContract.groupAll, { query: { siteId: siteId ?? 0 } }),
 };
 
 /**
@@ -41,18 +42,26 @@ export const useSaveCmsFriendLink = resource.useSave;
 export const useDeleteCmsFriendLinks = resource.useDelete;
 
 export function useCmsFriendLinkGroupList(params: CmsFriendLinkGroupListParams, enabled = true) {
-  return useApiQuery(cmsFriendLinkContract.groupList, { query: params }, {
-    placeholderData: keepPreviousData,
-    enabled,
-  });
+  return useApiQuery(
+    cmsFriendLinkContract.groupList,
+    { query: params },
+    {
+      placeholderData: keepPreviousData,
+      enabled,
+    },
+  );
 }
 
 /** 站点全部启用分组（友链表单下拉 / 列表筛选） */
 export function useAllCmsFriendLinkGroups(siteId: number | undefined, enabled = true) {
-  return useApiQuery(cmsFriendLinkContract.groupAll, { query: { siteId: siteId ?? 0 } }, {
-    enabled: enabled && siteId !== undefined,
-    staleTime: LOOKUP_STALE_TIME,
-  });
+  return useApiQuery(
+    cmsFriendLinkContract.groupAll,
+    { query: { siteId: siteId ?? 0 } },
+    {
+      enabled: enabled && siteId !== undefined,
+      staleTime: LOOKUP_STALE_TIME,
+    },
+  );
 }
 
 export function useSaveCmsFriendLinkGroup() {

@@ -20,10 +20,7 @@ const mpTagCrud = defineCrudService(mpTagContract, {
   unique: '该标签名称已存在',
   tenant: true,
   list: (q) => ({
-    where: [
-      eq(mpTags.accountId, q.accountId),
-      keywordCondition(q.keyword, [mpTags.name], 'ilike'),
-    ],
+    where: [eq(mpTags.accountId, q.accountId), keywordCondition(q.keyword, [mpTags.name], 'ilike')],
     orderBy: [mpTags.id],
   }),
   create: {
@@ -45,11 +42,7 @@ export async function listMpTags(q: Parameters<typeof mpTagCrud.list>[0]) {
   return mpTagCrud.list(q);
 }
 
-export const {
-  ensure: ensureMpTagExists,
-  create: createMpTag,
-  update: updateMpTag,
-} = mpTagCrud;
+export const { ensure: ensureMpTagExists, create: createMpTag, update: updateMpTag } = mpTagCrud;
 
 export const getMpTagBeforeAudit = mpTagCrud.get;
 
@@ -71,7 +64,9 @@ export async function deleteMpTag(id: number) {
 export const mpTagService = { ...mpTagCrud, list: listMpTags, remove: deleteMpTag };
 
 /** 从微信同步标签到本地（按 wechatTagId / name 去重 upsert） */
-export async function syncMpTags(accountId: number): Promise<{ success: boolean; created: number; updated: number; total: number }> {
+export async function syncMpTags(
+  accountId: number,
+): Promise<{ success: boolean; created: number; updated: number; total: number }> {
   const account = await ensureMpAccountExists(accountId);
   let wechatTags;
   try {
@@ -86,20 +81,28 @@ export async function syncMpTags(accountId: number): Promise<{ success: boolean;
   try {
     await db.transaction(async (tx) => {
       for (const wt of wechatTags) {
-        const [byTagId] = await tx.select().from(mpTags)
-          .where(and(eq(mpTags.accountId, accountId), eq(mpTags.wechatTagId, wt.id))).limit(1);
+        const [byTagId] = await tx
+          .select()
+          .from(mpTags)
+          .where(and(eq(mpTags.accountId, accountId), eq(mpTags.wechatTagId, wt.id)))
+          .limit(1);
         if (byTagId) {
           await tx.update(mpTags).set({ name: wt.name, fansCount: wt.count }).where(eq(mpTags.id, byTagId.id));
           updated += 1;
           continue;
         }
-        const [byName] = await tx.select().from(mpTags)
-          .where(and(eq(mpTags.accountId, accountId), eq(mpTags.name, wt.name))).limit(1);
+        const [byName] = await tx
+          .select()
+          .from(mpTags)
+          .where(and(eq(mpTags.accountId, accountId), eq(mpTags.name, wt.name)))
+          .limit(1);
         if (byName) {
           await tx.update(mpTags).set({ wechatTagId: wt.id, fansCount: wt.count }).where(eq(mpTags.id, byName.id));
           updated += 1;
         } else {
-          await tx.insert(mpTags).values({ accountId, wechatTagId: wt.id, name: wt.name, fansCount: wt.count, tenantId });
+          await tx
+            .insert(mpTags)
+            .values({ accountId, wechatTagId: wt.id, name: wt.name, fansCount: wt.count, tenantId });
           created += 1;
         }
       }

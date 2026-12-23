@@ -13,12 +13,14 @@ export async function listChatUsers(keyword?: string) {
   const rows = await db
     .select({ id: users.id, nickname: users.nickname, avatar: users.avatar, username: users.username })
     .from(users)
-    .where(buildWhere(
-      ne(users.id, me.userId),
-      eq(users.status, 'enabled'),
-      exactTenantCondition(users.tenantId, me.tenantId),
-      keywordCondition(keyword, [users.nickname, users.username], 'ilike'),
-    ))
+    .where(
+      buildWhere(
+        ne(users.id, me.userId),
+        eq(users.status, 'enabled'),
+        exactTenantCondition(users.tenantId, me.tenantId),
+        keywordCondition(keyword, [users.nickname, users.username], 'ilike'),
+      ),
+    )
     .limit(50);
 
   return rows;
@@ -33,22 +35,24 @@ export async function getChatOrgData() {
     db
       .select({ id: departments.id, name: departments.name, parentId: departments.parentId })
       .from(departments)
-      .where(buildWhere(
-        eq(departments.status, 'enabled'),
-        exactTenantCondition(departments.tenantId, me.tenantId),
-      ))
+      .where(buildWhere(eq(departments.status, 'enabled'), exactTenantCondition(departments.tenantId, me.tenantId)))
       .orderBy(asc(departments.sort), asc(departments.id)),
     db
       .select({
-        id: users.id, nickname: users.nickname, username: users.username,
-        avatar: users.avatar, departmentId: users.departmentId,
+        id: users.id,
+        nickname: users.nickname,
+        username: users.username,
+        avatar: users.avatar,
+        departmentId: users.departmentId,
       })
       .from(users)
-      .where(buildWhere(
-        ne(users.id, me.userId),
-        eq(users.status, 'enabled'),
-        exactTenantCondition(users.tenantId, me.tenantId),
-      ))
+      .where(
+        buildWhere(
+          ne(users.id, me.userId),
+          eq(users.status, 'enabled'),
+          exactTenantCondition(users.tenantId, me.tenantId),
+        ),
+      )
       .orderBy(asc(users.id)),
   ]);
 

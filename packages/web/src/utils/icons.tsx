@@ -23,17 +23,19 @@ const listeners = new Set<() => void>();
 
 function notifyIconUpdate(): void {
   version += 1;
-  listeners.forEach(listener => listener());
+  listeners.forEach((listener) => listener());
 }
 
 function ensureMenuIcons(): Promise<void> {
-  menuPromise ??= import('./builtin-menu-icons').then(icons => {
-    menuIcons = icons;
-    notifyIconUpdate();
-  }).catch(error => {
-    menuPromise = null;
-    throw error;
-  });
+  menuPromise ??= import('./builtin-menu-icons')
+    .then((icons) => {
+      menuIcons = icons;
+      notifyIconUpdate();
+    })
+    .catch((error) => {
+      menuPromise = null;
+      throw error;
+    });
   return menuPromise;
 }
 
@@ -50,25 +52,24 @@ export function ensureLucideIcons(): Promise<void> {
   // 会强制保留全量导出，使首屏静态图中的 lucide chunk 膨胀回 ~600KB。
   // CJS 路径是独立模块实例，全量表只存在于本懒加载 chunk 中。
   // @ts-expect-error CJS 深路径无类型声明，运行时形状与 ESM 入口一致
-  loadPromise ??= import('lucide-react/dist/cjs/lucide-react.js?zenith-catalog').then((mod) => {
-    const LucideIcons = ((mod as Record<string, unknown>).default ?? mod) as Record<string, unknown>;
-    // lucide-react 图标使用 React.forwardRef 封装，typeof 为 'object' 而非 'function'
-    // 过滤规则：大写字母开头、不以 Icon 结尾（避免 ActivityIcon / Activity 重复）
-    registry = Object.fromEntries(
-      Object.entries(LucideIcons).filter(
-        ([key, val]) =>
-          /^[A-Z]/.test(key) &&
-          !key.endsWith('Icon') &&
-          key !== 'createLucideIcon' &&
-          isReactComponent(val),
-      ),
-    ) as Registry;
-    allNames = Object.keys(registry).sort((a, b) => a.localeCompare(b));
-    notifyIconUpdate();
-  }).catch(error => {
-    loadPromise = null;
-    throw error;
-  });
+  loadPromise ??= import('lucide-react/dist/cjs/lucide-react.js?zenith-catalog')
+    .then((mod) => {
+      const LucideIcons = ((mod as Record<string, unknown>).default ?? mod) as Record<string, unknown>;
+      // lucide-react 图标使用 React.forwardRef 封装，typeof 为 'object' 而非 'function'
+      // 过滤规则：大写字母开头、不以 Icon 结尾（避免 ActivityIcon / Activity 重复）
+      registry = Object.fromEntries(
+        Object.entries(LucideIcons).filter(
+          ([key, val]) =>
+            /^[A-Z]/.test(key) && !key.endsWith('Icon') && key !== 'createLucideIcon' && isReactComponent(val),
+        ),
+      ) as Registry;
+      allNames = Object.keys(registry).sort((a, b) => a.localeCompare(b));
+      notifyIconUpdate();
+    })
+    .catch((error) => {
+      loadPromise = null;
+      throw error;
+    });
   return loadPromise;
 }
 
@@ -83,7 +84,11 @@ function subscribe(cb: () => void): () => void {
 
 /** 两个图标集合分别就绪时触发订阅组件更新。 */
 export function useLucideIconVersion(): number {
-  return useSyncExternalStore(subscribe, () => version, () => 0);
+  return useSyncExternalStore(
+    subscribe,
+    () => version,
+    () => 0,
+  );
 }
 
 /** 全部图标名（IconPicker 用）；未就绪时为空数组，就绪后自动重渲染 */
@@ -102,5 +107,8 @@ export function renderLucideIcon(name: string, size = 16): React.ReactElement | 
     else if (!registry) void ensureLucideIcons().catch(() => {});
     return null;
   }
-  return React.createElement(Icon as React.ComponentType<{ size: number; strokeWidth?: number }>, { size, strokeWidth: 1.5 });
+  return React.createElement(Icon as React.ComponentType<{ size: number; strokeWidth?: number }>, {
+    size,
+    strokeWidth: 1.5,
+  });
 }

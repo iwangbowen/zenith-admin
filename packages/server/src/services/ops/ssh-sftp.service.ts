@@ -50,7 +50,9 @@ setInterval(() => {
   for (const [key, entry] of pool.entries()) {
     if (now - entry.lastUsed > SFTP_IDLE_MS) {
       pool.delete(key);
-      void entry.client.end().catch(() => { /* ignore */ });
+      void entry.client.end().catch(() => {
+        /* ignore */
+      });
     }
   }
 }, 30_000).unref();
@@ -66,7 +68,10 @@ async function connectClient(userId: number, profileId: number): Promise<SftpCli
     readyTimeout: 10000,
     ...('password' in params ? { password: (params as { password: string }).password } : {}),
     ...('privateKey' in params
-      ? { privateKey: (params as { privateKey: string }).privateKey, passphrase: (params as { passphrase?: string }).passphrase }
+      ? {
+          privateKey: (params as { privateKey: string }).privateKey,
+          passphrase: (params as { passphrase?: string }).passphrase,
+        }
       : {}),
     ...('agent' in params ? { agent: (params as { agent: string }).agent } : {}),
   };
@@ -234,7 +239,9 @@ async function renameOverwrite(c: SftpClient, from: string, to: string): Promise
     try {
       await client.posixRename(from, to);
       return;
-    } catch { /* 服务端不支持该扩展，走回退分支 */ }
+    } catch {
+      /* 服务端不支持该扩展，走回退分支 */
+    }
   }
   await c.delete(to, true).catch(() => undefined);
   await c.rename(from, to);
@@ -284,12 +291,7 @@ export async function sftpChmod(userId: number, profileId: number, targetPath: s
 }
 
 /** 重命名 / 移动远程文件或目录 */
-export async function sftpRename(
-  userId: number,
-  profileId: number,
-  from: string,
-  to: string,
-): Promise<SftpFileEntry> {
+export async function sftpRename(userId: number, profileId: number, from: string, to: string): Promise<SftpFileEntry> {
   if (!from?.trim() || !to?.trim()) throw new HTTPException(400, { message: '缺少路径参数' });
   const src = posixPath.resolve('/', from);
   const dst = posixPath.resolve('/', to);

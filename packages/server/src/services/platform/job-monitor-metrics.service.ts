@@ -8,9 +8,11 @@ export type JobMonitorAlertMetrics = Record<JobMonitorMetricKey, number | null>;
 /** Missing observations must not resolve a live alert or fabricate a zero trend. */
 export async function getJobMonitorAlertMetrics(): Promise<JobMonitorAlertMetrics> {
   const sources = listJobSources();
-  const results = await Promise.all(sources.map(source => section(source.collect)));
-  if (sources.length === 0 || results.some(result => !result.available)) {
-    logger.warn('[job-monitor] 作业指标采集不完整，跳过本次告警评估', { unavailable: results.map((r, i) => r.available ? null : sources[i].key).filter(Boolean) });
+  const results = await Promise.all(sources.map((source) => section(source.collect)));
+  if (sources.length === 0 || results.some((result) => !result.available)) {
+    logger.warn('[job-monitor] 作业指标采集不完整，跳过本次告警评估', {
+      unavailable: results.map((r, i) => (r.available ? null : sources[i].key)).filter(Boolean),
+    });
     return { jobsBacklog: null, jobsStuck: null, jobsDead: null, jobsFailed1h: null };
   }
   const totals = { jobsBacklog: 0, jobsStuck: 0, jobsDead: 0, jobsFailed1h: 0 };

@@ -30,9 +30,15 @@ interface PolicyTableStats {
  */
 async function loadPolicyTableStats(): Promise<Map<string, PolicyTableStats>> {
   if (RETENTION_POLICIES.length === 0) return new Map();
-  const names = sql.join(RETENTION_POLICIES.map((policy) => sql`${policy.tableName}`), sql`, `);
+  const names = sql.join(
+    RETENTION_POLICIES.map((policy) => sql`${policy.tableName}`),
+    sql`, `,
+  );
   const rows = await db.execute<{
-    tableName: string; rowEstimate: string | number; sizeBytes: string | number; sizeText: string;
+    tableName: string;
+    rowEstimate: string | number;
+    sizeBytes: string | number;
+    sizeText: string;
   }>(sql`
     SELECT stats.table_name AS "tableName",
            stats.row_estimate::bigint AS "rowEstimate",
@@ -55,11 +61,16 @@ async function loadPolicyTableStats(): Promise<Map<string, PolicyTableStats>> {
         AND c.relname IN (${names})
     ) stats
   `);
-  return new Map(rows.map((row) => [row.tableName, {
-    rowEstimate: Number(row.rowEstimate),
-    sizeBytes: Number(row.sizeBytes),
-    sizeText: row.sizeText,
-  }]));
+  return new Map(
+    rows.map((row) => [
+      row.tableName,
+      {
+        rowEstimate: Number(row.rowEstimate),
+        sizeBytes: Number(row.sizeBytes),
+        sizeText: row.sizeText,
+      },
+    ]),
+  );
 }
 
 function cutoffFor(days: number): Date {
@@ -82,12 +93,20 @@ export async function registerRetentionPolicies(): Promise<void> {
     retentionDays: policy.defaultDays,
     batchSize: policy.batchSize ?? DEFAULT_BATCH_SIZE,
   }));
-  await db.insert(retentionPolicies).values(rows).onConflictDoUpdate({
-    target: retentionPolicies.policyKey,
-    set: { updatedAt: new Date() },
-  });
+  await db
+    .insert(retentionPolicies)
+    .values(rows)
+    .onConflictDoUpdate({
+      target: retentionPolicies.policyKey,
+      set: { updatedAt: new Date() },
+    });
   // 代码中已删除的策略，其残留配置行一并清除
-  await db.delete(retentionPolicies).where(notInArray(retentionPolicies.policyKey, rows.map((row) => row.policyKey)));
+  await db.delete(retentionPolicies).where(
+    notInArray(
+      retentionPolicies.policyKey,
+      rows.map((row) => row.policyKey),
+    ),
+  );
 }
 
 async function loadConfig(key: string) {
@@ -139,9 +158,7 @@ async function purgeByTenant(
   // 先按各租户自定义天数裁剪
   for (const [tenantId, days] of perTenant) {
     if (days <= 0) continue;
-    const tenantMatch = tenantId === null
-      ? sql`tenant_id IS NULL`
-      : sql`tenant_id = ${tenantId}`;
+    const tenantMatch = tenantId === null ? sql`tenant_id IS NULL` : sql`tenant_id = ${tenantId}`;
     for (let i = 0; i < MAX_BATCHES; i++) {
       const res = await db.execute(sql`
         DELETE FROM ${table}
@@ -161,9 +178,8 @@ async function purgeByTenant(
   if (fallbackDays > 0) {
     const covered = [...perTenant.keys()].filter((id): id is number => id !== null);
     const hasNullPolicy = perTenant.has(null);
-    const uncovered = covered.length > 0
-      ? sql`(tenant_id IS NOT NULL AND tenant_id <> ALL(${covered}))`
-      : sql`tenant_id IS NOT NULL`;
+    const uncovered =
+      covered.length > 0 ? sql`(tenant_id IS NOT NULL AND tenant_id <> ALL(${covered}))` : sql`tenant_id IS NOT NULL`;
     const scope = hasNullPolicy ? uncovered : sql`(${uncovered} OR tenant_id IS NULL)`;
     for (let i = 0; i < MAX_BATCHES; i++) {
       const res = await db.execute(sql`
@@ -223,9 +239,10 @@ export async function runPolicy(key: string, override?: { days?: number }): Prom
   if (mode === 'custom') {
     deleted = days > 0 ? await policy.run!(days, batchSize) : 0;
   } else {
-    deleted = policy.perTenant && override?.days === undefined
-      ? await purgeByTenant(policy, days, batchSize)
-      : await purgeByAge(policy, days, batchSize);
+    deleted =
+      policy.perTenant && override?.days === undefined
+        ? await purgeByTenant(policy, days, batchSize)
+        : await purgeByAge(policy, days, batchSize);
     if (mode === 'ageAndCap' && policy.capColumn && policy.capLimit) {
       deleted += await purgeByCap(policy, batchSize);
     }
@@ -233,7 +250,8 @@ export async function runPolicy(key: string, override?: { days?: number }): Prom
 
   if (deleted > 0 && policy.onDeleted) await policy.onDeleted(deleted);
 
-  await db.update(retentionPolicies)
+  await db
+    .update(retentionPolicies)
     .set({ lastRunAt: new Date(), lastDeleted: deleted })
     .where(eq(retentionPolicies.policyKey, key));
   return deleted;

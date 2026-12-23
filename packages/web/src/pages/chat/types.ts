@@ -27,7 +27,6 @@ export type TypingUsersMap = Record<number, { nickname: string; timer: ReturnTyp
 /** 群头像九宫格成员缓存表（key 为会话 id） */
 export type GroupAvatarMap = Record<number, Array<{ id: number; nickname: string; avatar?: string | null }>>;
 
-
 export interface PendingImage {
   id: string;
   file: File;

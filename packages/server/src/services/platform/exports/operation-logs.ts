@@ -20,7 +20,10 @@ const columns: ExportColumn[] = [
   { key: 'createdAt', header: '时间', width: 22, type: 'datetime' },
 ];
 
-export const operationLogsExportDefinition = defineExport<OperationLogsListFilter & Record<string, unknown>, Record<string, unknown>>({
+export const operationLogsExportDefinition = defineExport<
+  OperationLogsListFilter & Record<string, unknown>,
+  Record<string, unknown>
+>({
   entity: 'system.operation-logs',
   moduleName: '操作日志',
   filenamePrefix: '操作日志',

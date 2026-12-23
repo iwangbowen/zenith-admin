@@ -35,30 +35,44 @@ export default function CallOverlayHost() {
   // 注入身份
   useEffect(() => {
     if (user?.id) {
-      callManager.configure({ userId: user.id, nickname: user.nickname ?? user.username ?? '我', avatar: user.avatar ?? null });
+      callManager.configure({
+        userId: user.id,
+        nickname: user.nickname ?? user.username ?? '我',
+        avatar: user.avatar ?? null,
+      });
     }
   }, [user?.id, user?.nickname, user?.username, user?.avatar]);
 
   // 注入信令
-  useWebSocket((msg) => { void callManager.handleSignal(msg); });
+  useWebSocket((msg) => {
+    void callManager.handleSignal(msg);
+  });
 
   // 来电提示音（WebAudio，无需音频资源）
   useEffect(() => {
     const ringing = snapshot.phase === 'incoming' || snapshot.phase === 'outgoing';
     const stop = () => {
-      if (ringTimerRef.current) { clearInterval(ringTimerRef.current); ringTimerRef.current = undefined; }
+      if (ringTimerRef.current) {
+        clearInterval(ringTimerRef.current);
+        ringTimerRef.current = undefined;
+      }
     };
-    if (!ringing) { stop(); return; }
+    if (!ringing) {
+      stop();
+      return;
+    }
     const beep = () => {
       try {
-        const Ctor = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+        const Ctor =
+          window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
         if (!Ctor) return;
         audioCtxRef.current = audioCtxRef.current ?? new Ctor();
         const ctx = audioCtxRef.current;
         void ctx.resume?.();
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
-        osc.connect(gain); gain.connect(ctx.destination);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
         osc.type = 'sine';
         osc.frequency.setValueAtTime(snapshot.phase === 'incoming' ? 620 : 440, ctx.currentTime);
         gain.gain.setValueAtTime(0.0001, ctx.currentTime);
@@ -66,7 +80,9 @@ export default function CallOverlayHost() {
         gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.5);
         osc.start();
         osc.stop(ctx.currentTime + 0.55);
-      } catch { /* ignore */ }
+      } catch {
+        /* ignore */
+      }
     };
     beep();
     ringTimerRef.current = setInterval(beep, snapshot.phase === 'incoming' ? 1500 : 3500);
@@ -79,9 +95,10 @@ export default function CallOverlayHost() {
   const incoming = snapshot.incoming;
   const isIncoming = snapshot.phase === 'incoming' && !!incoming;
   const callerName = incoming?.from.nickname ?? '对方';
-  const incomingTitle = incoming?.mode === 'group'
-    ? `${incoming.from.nickname} 发起了${incoming.callType === 'video' ? '视频' : '语音'}群通话`
-    : `${callerName} 邀请你${incoming?.callType === 'video' ? '视频' : '语音'}通话`;
+  const incomingTitle =
+    incoming?.mode === 'group'
+      ? `${incoming.from.nickname} 发起了${incoming.callType === 'video' ? '视频' : '语音'}群通话`
+      : `${callerName} 邀请你${incoming?.callType === 'video' ? '视频' : '语音'}通话`;
 
   return (
     <>
@@ -91,20 +108,17 @@ export default function CallOverlayHost() {
       ))}
 
       {/* 来电弹窗 */}
-      <Modal
-        visible={isIncoming}
-        footer={null}
-        closable={false}
-        maskClosable={false}
-        centered
-        width={360}
-      >
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14, padding: '12px 4px 4px' }}>
+      <Modal visible={isIncoming} footer={null} closable={false} maskClosable={false} centered width={360}>
+        <div
+          style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14, padding: '12px 4px 4px' }}
+        >
           <UserAvatar name={callerName} avatar={incoming?.from.avatar ?? null} size={72} />
           <div style={{ textAlign: 'center' }}>
             <div style={{ fontSize: 16, fontWeight: 600 }}>{incomingTitle}</div>
             {incoming?.mode === 'group' && incoming.conversationName && (
-              <div style={{ fontSize: 13, color: 'var(--semi-color-text-2)', marginTop: 4 }}>{incoming.conversationName}</div>
+              <div style={{ fontSize: 13, color: 'var(--semi-color-text-2)', marginTop: 4 }}>
+                {incoming.conversationName}
+              </div>
             )}
           </div>
           <div style={{ display: 'flex', gap: 32, marginTop: 8 }}>
@@ -112,7 +126,18 @@ export default function CallOverlayHost() {
               <button
                 type="button"
                 onClick={() => callManager.reject()}
-                style={{ width: 56, height: 56, borderRadius: '50%', border: 'none', background: 'var(--semi-color-danger)', color: '#fff', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
+                style={{
+                  width: 56,
+                  height: 56,
+                  borderRadius: '50%',
+                  border: 'none',
+                  background: 'var(--semi-color-danger)',
+                  color: '#fff',
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
                 title="拒绝"
               >
                 <PhoneOff size={24} />
@@ -122,8 +147,21 @@ export default function CallOverlayHost() {
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
               <button
                 type="button"
-                onClick={() => { void callManager.accept().catch((e) => Toast.error(e instanceof Error ? e.message : '接听失败')); }}
-                style={{ width: 56, height: 56, borderRadius: '50%', border: 'none', background: 'var(--semi-color-success)', color: '#fff', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
+                onClick={() => {
+                  void callManager.accept().catch((e) => Toast.error(e instanceof Error ? e.message : '接听失败'));
+                }}
+                style={{
+                  width: 56,
+                  height: 56,
+                  borderRadius: '50%',
+                  border: 'none',
+                  background: 'var(--semi-color-success)',
+                  color: '#fff',
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
                 title="接听"
               >
                 {incoming?.callType === 'video' ? <Video size={24} /> : <Phone size={24} />}

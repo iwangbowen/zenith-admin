@@ -4,7 +4,10 @@ import { resourceKeyOf, type QueryOf } from '@zenith/shared/core';
 import { api, contractKey, useApiMutation, useApiQuery } from '@/lib/contract-query';
 
 /** 侧栏列表的筛选条件；分页参数（limit / offset）由无限加载自行补充 */
-export type AiConversationListParams = Pick<NonNullable<QueryOf<typeof aiConversationContract.list>>, 'keyword' | 'archived'>;
+export type AiConversationListParams = Pick<
+  NonNullable<QueryOf<typeof aiConversationContract.list>>,
+  'keyword' | 'archived'
+>;
 
 /** 会话列表分页大小（侧栏无限加载） */
 export const AI_CONV_PAGE_SIZE = 30;
@@ -13,7 +16,8 @@ export const aiConversationKeys = {
   all: [resourceKeyOf(aiConversationContract.basePath)] as const,
   lists: contractKey(aiConversationContract.list),
   list: (params: AiConversationListParams) => contractKey(aiConversationContract.list, { query: params }),
-  messages: (id: number | null | undefined) => contractKey(aiConversationContract.messages, { params: { id: id ?? 0 } }),
+  messages: (id: number | null | undefined) =>
+    contractKey(aiConversationContract.messages, { params: { id: id ?? 0 } }),
 };
 
 /** 会话列表无限加载（offset 分页，末页不足 pageSize 即为最后一页） */

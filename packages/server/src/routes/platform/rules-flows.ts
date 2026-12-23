@@ -39,7 +39,8 @@ const toggleRoute = defineContractRoute(decisionFlowContract.toggle, {
 });
 
 const testRoute = defineContractRoute(decisionFlowContract.test, {
-  handler: async (c) => c.json(okBody(await testEvaluateDecisionFlow(c.req.valid('param').id, c.req.valid('json').input)), 200),
+  handler: async (c) =>
+    c.json(okBody(await testEvaluateDecisionFlow(c.req.valid('param').id, c.req.valid('json').input)), 200),
 });
 
 const evaluateRoute = defineContractRoute(decisionFlowContract.evaluate, {
@@ -50,10 +51,13 @@ const evaluateRoute = defineContractRoute(decisionFlowContract.evaluate, {
   },
 });
 
-mountCrud(router, decisionFlowContract,
-  decisionFlowService,
-  { messages: { removeBatch: '删除成功' } },
-  [versionsRoute, rollbackRoute, publishRoute, toggleRoute, testRoute, evaluateRoute],
-);
+mountCrud(router, decisionFlowContract, decisionFlowService, { messages: { removeBatch: '删除成功' } }, [
+  versionsRoute,
+  rollbackRoute,
+  publishRoute,
+  toggleRoute,
+  testRoute,
+  evaluateRoute,
+]);
 
 export default router;

@@ -7,7 +7,15 @@ const FREE = 0xffffffff;
 const END = 0xfffffffe;
 const FAT = 0xfffffffd;
 
-function directoryEntry(buffer: Buffer, index: number, name: string, type: number, start: number, size: number, child = FREE) {
+function directoryEntry(
+  buffer: Buffer,
+  index: number,
+  name: string,
+  type: number,
+  start: number,
+  size: number,
+  child = FREE,
+) {
   const offset = index * 128;
   const nameBytes = Buffer.from(`${name}\0`, 'utf16le');
   nameBytes.copy(buffer, offset);
@@ -42,7 +50,8 @@ function legacyOfficeFile(kind: 'doc' | 'xls' | 'ppt' | 'unknown'): Buffer<Array
   header.writeUInt32LE(1, 76);
   for (let offset = 80; offset < 512; offset += 4) header.writeUInt32LE(FREE, offset);
 
-  const streamName = kind === 'doc' ? 'WordDocument' : kind === 'xls' ? 'Workbook' : kind === 'ppt' ? 'PowerPoint Document' : 'Data';
+  const streamName =
+    kind === 'doc' ? 'WordDocument' : kind === 'xls' ? 'Workbook' : kind === 'ppt' ? 'PowerPoint Document' : 'Data';
   const directory = file.subarray(sectorSize, sectorSize * 2);
   directoryEntry(directory, 0, 'Root Entry', 5, END, 0, 1);
   directoryEntry(directory, 1, streamName, 2, 2, streamSize);
@@ -77,12 +86,19 @@ describe('legacy Office upload type detection', () => {
   it('does not treat an arbitrary CFB container as Office', async () => {
     const source = blobUploadTypeSource(new Blob([legacyOfficeFile('unknown')]));
     await expect(detectUploadMimeType(source, 'application/octet-stream')).resolves.toBe('application/x-cfb');
-    await expect(validateUploadType(source, 'application/octet-stream', settings)).rejects.toMatchObject({ status: 400 });
+    await expect(validateUploadType(source, 'application/octet-stream', settings)).rejects.toMatchObject({
+      status: 400,
+    });
   });
 
   it('still enforces the configured MIME list after detecting legacy Office', async () => {
     const source = blobUploadTypeSource(new Blob([legacyOfficeFile('doc')]));
-    await expect(validateUploadType(source, 'application/octet-stream', { uploadValidateType: true, uploadAllowedTypes: ['application/pdf'] })).rejects.toMatchObject({ status: 400 });
+    await expect(
+      validateUploadType(source, 'application/octet-stream', {
+        uploadValidateType: true,
+        uploadAllowedTypes: ['application/pdf'],
+      }),
+    ).rejects.toMatchObject({ status: 400 });
   });
 
   it.each([
@@ -93,13 +109,20 @@ describe('legacy Office upload type detection', () => {
     const bytes = await readFile(new URL(`./fixtures/legacy-office/${name}`, import.meta.url));
     const source = blobUploadTypeSource(new File([bytes], 'renamed.pdf', { type: 'application/pdf' }));
     await expect(validateUploadType(source, 'application/pdf', settings)).resolves.toBe(mime);
-    await expect(validateUploadType(source, 'application/pdf', { uploadValidateType: true, uploadAllowedTypes: ['application/pdf'] })).rejects.toMatchObject({ status: 400 });
+    await expect(
+      validateUploadType(source, 'application/pdf', {
+        uploadValidateType: true,
+        uploadAllowedTypes: ['application/pdf'],
+      }),
+    ).rejects.toMatchObject({ status: 400 });
   });
 
   it('does not trust a Word stream name without the matching stream signature', async () => {
     const bytes = legacyOfficeFile('doc');
     bytes.writeUInt16LE(0, 512 * 3);
-    await expect(validateUploadType(blobUploadTypeSource(new Blob([bytes])), 'application/msword', settings)).rejects.toMatchObject({ status: 400 });
+    await expect(
+      validateUploadType(blobUploadTypeSource(new Blob([bytes])), 'application/msword', settings),
+    ).rejects.toMatchObject({ status: 400 });
   });
 
   it.each([
@@ -124,7 +147,9 @@ describe('legacy Office upload type detection', () => {
     bytes.writeUInt32LE(FAT, 8192 + 4);
     bytes.writeUInt32LE(END, 8192 + 8);
     bytes.writeUInt16LE(0xa5ec, 12288);
-    await expect(validateUploadType(blobUploadTypeSource(new Blob([bytes])), 'application/octet-stream', settings)).resolves.toBe('application/msword');
+    await expect(
+      validateUploadType(blobUploadTypeSource(new Blob([bytes])), 'application/octet-stream', settings),
+    ).resolves.toBe('application/msword');
   });
 
   it('reads small Office streams from the root mini stream', async () => {
@@ -138,7 +163,9 @@ describe('legacy Office upload type detection', () => {
     bytes.fill(0xff, 1536, 2048);
     bytes.writeUInt32LE(END, 1536);
     bytes.writeUInt16LE(0x0809, 2048);
-    await expect(validateUploadType(blobUploadTypeSource(new Blob([bytes])), 'application/octet-stream', settings)).resolves.toBe('application/vnd.ms-excel');
+    await expect(
+      validateUploadType(blobUploadTypeSource(new Blob([bytes])), 'application/octet-stream', settings),
+    ).resolves.toBe('application/vnd.ms-excel');
   });
 
   it('does not classify an embedded Word stream as the top-level file type', async () => {
@@ -146,14 +173,18 @@ describe('legacy Office upload type detection', () => {
     const directory = bytes.subarray(512, 1024);
     directoryEntry(directory, 1, 'EmbeddedObject', 1, END, 0, 2);
     directoryEntry(directory, 2, 'WordDocument', 2, 2, 4096);
-    await expect(validateUploadType(blobUploadTypeSource(new Blob([bytes])), 'application/msword', settings)).rejects.toMatchObject({ status: 400 });
+    await expect(
+      validateUploadType(blobUploadTypeSource(new Blob([bytes])), 'application/msword', settings),
+    ).rejects.toMatchObject({ status: 400 });
   });
 
   it('does not identify an encrypted OOXML container as legacy Word', async () => {
     const bytes = legacyOfficeFile('doc');
     const directory = bytes.subarray(512, 1024);
     directoryEntry(directory, 1, 'EncryptedPackage', 2, 2, 4096);
-    await expect(validateUploadType(blobUploadTypeSource(new Blob([bytes])), 'application/msword', settings)).rejects.toMatchObject({ status: 400 });
+    await expect(
+      validateUploadType(blobUploadTypeSource(new Blob([bytes])), 'application/msword', settings),
+    ).rejects.toMatchObject({ status: 400 });
   });
 
   it('rejects ambiguous top-level Office streams', async () => {
@@ -161,31 +192,61 @@ describe('legacy Office upload type detection', () => {
     const directory = bytes.subarray(512, 1024);
     directory.writeUInt32LE(2, 128 + 72);
     directoryEntry(directory, 2, 'Workbook', 2, 2, 4096);
-    await expect(validateUploadType(blobUploadTypeSource(new Blob([bytes])), 'application/msword', settings)).rejects.toMatchObject({ status: 400 });
+    await expect(
+      validateUploadType(blobUploadTypeSource(new Blob([bytes])), 'application/msword', settings),
+    ).rejects.toMatchObject({ status: 400 });
   });
 
   it('rejects truncated CFB input instead of trusting its declared Office MIME', async () => {
     const bytes = legacyOfficeFile('doc').subarray(0, 512);
-    await expect(validateUploadType(blobUploadTypeSource(new Blob([bytes])), 'application/msword', settings)).rejects.toMatchObject({ status: 400 });
+    await expect(
+      validateUploadType(blobUploadTypeSource(new Blob([bytes])), 'application/msword', settings),
+    ).rejects.toMatchObject({ status: 400 });
   });
 
   it('stops cyclic directory chains with a bounded number of reads', async () => {
     const bytes = legacyOfficeFile('doc');
     bytes.writeUInt32LE(0, 512 * 2);
     let reads = 0;
-    const source = { size: bytes.length, read: async (offset: number, length: number) => { reads++; return bytes.subarray(offset, offset + length); } };
+    const source = {
+      size: bytes.length,
+      read: async (offset: number, length: number) => {
+        reads++;
+        return bytes.subarray(offset, offset + length);
+      },
+    };
     await expect(validateUploadType(source, 'application/msword', settings)).rejects.toMatchObject({ status: 400 });
     expect(reads).toBeLessThan(10);
   });
 
   it('respects explicit CFB permission and the disabled validation switch', async () => {
     const source = blobUploadTypeSource(new Blob([legacyOfficeFile('unknown')]));
-    await expect(validateUploadType(source, 'application/msword', { uploadValidateType: true, uploadAllowedTypes: ['application/x-cfb'] })).resolves.toBe('application/x-cfb');
-    await expect(validateUploadType({ size: 100, read: async () => { throw new Error('must not read'); } }, 'application/msword', { uploadValidateType: false, uploadAllowedTypes: [] })).resolves.toBe('application/msword');
+    await expect(
+      validateUploadType(source, 'application/msword', {
+        uploadValidateType: true,
+        uploadAllowedTypes: ['application/x-cfb'],
+      }),
+    ).resolves.toBe('application/x-cfb');
+    await expect(
+      validateUploadType(
+        {
+          size: 100,
+          read: async () => {
+            throw new Error('must not read');
+          },
+        },
+        'application/msword',
+        { uploadValidateType: false, uploadAllowedTypes: [] },
+      ),
+    ).resolves.toBe('application/msword');
   });
 
   it('keeps PDF, plain text and image wildcard validation', async () => {
-    for (const [bytes, mime] of [[Buffer.from('%PDF-1.7\n'), 'application/pdf'], [Buffer.from('hello\n'), 'text/plain'], [Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex'), 'image/png']] as const) {
+    for (const [bytes, mime] of [
+      [Buffer.from('%PDF-1.7\n'), 'application/pdf'],
+      [Buffer.from('hello\n'), 'text/plain'],
+      [Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex'), 'image/png'],
+    ] as const) {
       await expect(validateUploadType(blobUploadTypeSource(new Blob([bytes])), mime, settings)).resolves.toBe(mime);
     }
   });

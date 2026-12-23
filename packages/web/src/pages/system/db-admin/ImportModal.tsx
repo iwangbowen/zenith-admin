@@ -1,6 +1,18 @@
 import { lazy, Suspense, useMemo, useRef, useState } from 'react';
 import {
-  Banner, Button, Radio, RadioGroup, Select, Space, Spin, Table, Tabs, TabPane, Toast, Typography, Upload,
+  Banner,
+  Button,
+  Radio,
+  RadioGroup,
+  Select,
+  Space,
+  Spin,
+  Table,
+  Tabs,
+  TabPane,
+  Toast,
+  Typography,
+  Upload,
 } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { ShieldCheck, Upload as UploadIcon } from 'lucide-react';
@@ -33,7 +45,8 @@ import {
 
 // Univer 体积大，仅在切到「从 Excel 粘贴」页签时按需加载
 const SpreadsheetPasteTab = lazy(() =>
-  import('./SpreadsheetPasteTab').then((m) => ({ default: m.SpreadsheetPasteTab })));
+  import('./SpreadsheetPasteTab').then((m) => ({ default: m.SpreadsheetPasteTab })),
+);
 
 const { Text } = Typography;
 
@@ -110,10 +123,7 @@ export function ImportModal(props: Readonly<Props>) {
     [columns],
   );
 
-  const mappedRows = useMemo(
-    () => buildImportRows(rawRows, mapping, columns),
-    [rawRows, mapping, columns],
-  );
+  const mappedRows = useMemo(() => buildImportRows(rawRows, mapping, columns), [rawRows, mapping, columns]);
 
   const previewSummary = useMemo(() => summarizeImportPreview(preview), [preview]);
   const canSubmit = useMemo(
@@ -251,7 +261,9 @@ export function ImportModal(props: Readonly<Props>) {
   const previewColumns: ColumnProps<Record<string, unknown>>[] = headers.map((header) => ({
     title: (
       <Space vertical spacing={2} align="start">
-        <Text size="small" type="tertiary">{header}</Text>
+        <Text size="small" type="tertiary">
+          {header}
+        </Text>
         <Select
           size="small"
           value={mapping[header] ?? SKIP_IMPORT_COLUMN}
@@ -313,20 +325,24 @@ export function ImportModal(props: Readonly<Props>) {
   ];
 
   const previewFailedCount = preview ? Math.max(0, preview.total - preview.valid) : 0;
-  const previewFailureText = preview ? [
-    `预检未通过：共 ${preview.total} 行，通过 ${preview.valid} 行，失败 ${previewFailedCount} 行。`,
-    preview.truncated ? '错误条目较多，仅展示部分错误，请缩小数据范围后重新预检。' : '',
-    previewSummary.duplicateRowCount > 0 && duplicateMode === 'error'
-      ? `其中 ${previewSummary.duplicateRowCount} 行是重复键冲突：可改用「跳过重复行」策略走异步任务，或修正重复数据后再同步导入。`
-      : '',
-    previewSummary.blockingRowCount > 0
-      ? `存在 ${previewSummary.blockingRowCount} 行非重复错误，需修正后才能提交。`
-      : '',
-    previewSummary.truncated && duplicateMode === 'skip'
-      ? '错误明细已截断，无法确认剩余错误是否仅为重复键，暂不能按跳过策略提交。'
-      : '',
-    '失败数据不能直接提交。',
-  ].filter(Boolean).join('') : '';
+  const previewFailureText = preview
+    ? [
+        `预检未通过：共 ${preview.total} 行，通过 ${preview.valid} 行，失败 ${previewFailedCount} 行。`,
+        preview.truncated ? '错误条目较多，仅展示部分错误，请缩小数据范围后重新预检。' : '',
+        previewSummary.duplicateRowCount > 0 && duplicateMode === 'error'
+          ? `其中 ${previewSummary.duplicateRowCount} 行是重复键冲突：可改用「跳过重复行」策略走异步任务，或修正重复数据后再同步导入。`
+          : '',
+        previewSummary.blockingRowCount > 0
+          ? `存在 ${previewSummary.blockingRowCount} 行非重复错误，需修正后才能提交。`
+          : '',
+        previewSummary.truncated && duplicateMode === 'skip'
+          ? '错误明细已截断，无法确认剩余错误是否仅为重复键，暂不能按跳过策略提交。'
+          : '',
+        '失败数据不能直接提交。',
+      ]
+        .filter(Boolean)
+        .join('')
+    : '';
 
   const executionBanner = !hasData ? null : executionMode === 'sync' ? (
     <Banner
@@ -334,13 +350,13 @@ export function ImportModal(props: Readonly<Props>) {
       fullMode={false}
       closeIcon={null}
       style={{ width: '100%' }}
-      description={(
+      description={
         <span>
           当前路径：<Text strong>同步原子导入</Text>（{mappedRows.length} 行 · 重复策略：遇重复报错）。
           全部行在同一事务中写入，任一行失败或唯一键冲突都会整体回滚，不会部分写入；
           验收以接口返回实际写入行数、且表格刷新后数据可见为准。
         </span>
-      )}
+      }
     />
   ) : (
     <Banner
@@ -348,18 +364,19 @@ export function ImportModal(props: Readonly<Props>) {
       fullMode={false}
       closeIcon={null}
       style={{ width: '100%' }}
-      description={(
+      description={
         <span>
           当前路径：<Text strong>异步任务导入</Text>（{mappedRows.length} 行 · 重复策略：
           {duplicateMode === 'skip'
             ? '跳过重复行'
-            : `遇重复报错${mappedRows.length > SYNC_IMPORT_MAX_ROWS ? `，超过同步上限 ${SYNC_IMPORT_MAX_ROWS} 行` : ''}`}）。
+            : `遇重复报错${mappedRows.length > SYNC_IMPORT_MAX_ROWS ? `，超过同步上限 ${SYNC_IMPORT_MAX_ROWS} 行` : ''}`}
+          ）。
           {duplicateMode === 'skip'
             ? '与现有数据重复的行会被跳过，其余行继续写入；'
             : '任一错误或重复键 / 唯一约束冲突都会导致整批回滚，不会部分写入；'}
           验收以返回的任务编号在任务中心查看最终成功 / 失败 / 跳过明细为准，关闭弹窗不代表数据已写入。
         </span>
-      )}
+      }
     />
   );
 
@@ -373,11 +390,13 @@ export function ImportModal(props: Readonly<Props>) {
         onClose();
       }}
       onOk={() => void handleImport()}
-      okText={!hasData
-        ? '导入'
-        : executionMode === 'sync'
-          ? `同步导入 ${mappedRows.length} 行`
-          : `提交异步任务（${mappedRows.length} 行）`}
+      okText={
+        !hasData
+          ? '导入'
+          : executionMode === 'sync'
+            ? `同步导入 ${mappedRows.length} 行`
+            : `提交异步任务（${mappedRows.length} 行）`
+      }
       cancelText="取消"
       cancelButtonProps={{ disabled: importing }}
       okButtonProps={{
@@ -410,7 +429,9 @@ export function ImportModal(props: Readonly<Props>) {
                 onChange={(event) => handleCsvModeChange(event.target.value as DbAdminImportCsvMode)}
               >
                 {DB_ADMIN_IMPORT_CSV_MODES.map((mode) => (
-                  <Radio key={mode} value={mode}>{DB_ADMIN_IMPORT_CSV_MODE_LABELS[mode]}</Radio>
+                  <Radio key={mode} value={mode}>
+                    {DB_ADMIN_IMPORT_CSV_MODE_LABELS[mode]}
+                  </Radio>
                 ))}
               </RadioGroup>
               <Text type="tertiary" size="small">
@@ -432,17 +453,36 @@ export function ImportModal(props: Readonly<Props>) {
               onRemove={() => reset()}
               style={{ width: '100%', marginTop: 8 }}
             >
-              <div style={{ padding: '20px 16px', textAlign: 'center', border: '1px dashed var(--semi-color-border)', borderRadius: 'var(--semi-border-radius-medium)', width: '100%' }}>
+              <div
+                style={{
+                  padding: '20px 16px',
+                  textAlign: 'center',
+                  border: '1px dashed var(--semi-color-border)',
+                  borderRadius: 'var(--semi-border-radius-medium)',
+                  width: '100%',
+                }}
+              >
                 <UploadIcon size={24} style={{ color: 'var(--semi-color-text-2)' }} />
-                <div style={{ marginTop: 6 }}><Text>点击或拖拽上传 CSV / JSON 文件</Text></div>
-                <Text type="tertiary" size="small">CSV 首行须为列名（模式语义见上方，短行缺失列省略，数字精度不经过 JS Number）；JSON 须为对象数组，数字与嵌套 JSON 无损解析</Text>
+                <div style={{ marginTop: 6 }}>
+                  <Text>点击或拖拽上传 CSV / JSON 文件</Text>
+                </div>
+                <Text type="tertiary" size="small">
+                  CSV 首行须为列名（模式语义见上方，短行缺失列省略，数字精度不经过 JS Number）；JSON
+                  须为对象数组，数字与嵌套 JSON 无损解析
+                </Text>
               </div>
             </Upload>
           </TabPane>
           <TabPane tab="从 Excel 粘贴" itemKey="paste">
             <div style={{ marginTop: 8 }}>
               {sourceTab === 'paste' && (
-                <Suspense fallback={<div style={{ padding: 48, textAlign: 'center' }}><Spin /></div>}>
+                <Suspense
+                  fallback={
+                    <div style={{ padding: 48, textAlign: 'center' }}>
+                      <Spin />
+                    </div>
+                  }
+                >
                   <SpreadsheetPasteTab
                     onData={(hdrs, rows) => acceptData(`表格粘贴（${rows.length} 行）`, hdrs, rows)}
                   />
@@ -452,14 +492,18 @@ export function ImportModal(props: Readonly<Props>) {
           </TabPane>
         </Tabs>
 
-        {parseError && <Banner type="danger" fullMode={false} closeIcon={null} description={parseError} style={{ width: '100%' }} />}
+        {parseError && (
+          <Banner type="danger" fullMode={false} closeIcon={null} description={parseError} style={{ width: '100%' }} />
+        )}
 
         {fileName && rawRows.length > 0 && (
           <>
             <Space>
               <FileTypeIcon icon={getFileIcon(fileName)} size={14} />
               <Text strong>{fileName}</Text>
-              <Text type="tertiary" size="small">{rawRows.length} 行 · 已映射 {mappedCount} / {headers.length} 列</Text>
+              <Text type="tertiary" size="small">
+                {rawRows.length} 行 · 已映射 {mappedCount} / {headers.length} 列
+              </Text>
             </Space>
 
             <Space vertical align="start" spacing={4}>
@@ -507,7 +551,9 @@ export function ImportModal(props: Readonly<Props>) {
                   </Text>
                 )}
                 {preview && !canSubmit && (
-                  <Text type="danger" size="small">预检未通过，修正前无法提交</Text>
+                  <Text type="danger" size="small">
+                    预检未通过，修正前无法提交
+                  </Text>
                 )}
               </Space>
             </div>
@@ -522,8 +568,8 @@ export function ImportModal(props: Readonly<Props>) {
               />
             )}
 
-            {preview && (
-              previewSummary.strictPassed ? (
+            {preview &&
+              (previewSummary.strictPassed ? (
                 <Banner
                   type="success"
                   fullMode={false}
@@ -547,8 +593,7 @@ export function ImportModal(props: Readonly<Props>) {
                   style={{ width: '100%' }}
                   description={previewFailureText}
                 />
-              )
-            )}
+              ))}
             {preview && errorRows.length > 0 && (
               <div style={{ width: '100%', maxHeight: 220, overflow: 'auto' }}>
                 <Table
@@ -573,7 +618,11 @@ export function ImportModal(props: Readonly<Props>) {
                 scroll={{ x: 'max-content' }}
               />
             </div>
-            {rawRows.length > 8 && <Text type="tertiary" size="small">仅预览前 8 行</Text>}
+            {rawRows.length > 8 && (
+              <Text type="tertiary" size="small">
+                仅预览前 8 行
+              </Text>
+            )}
           </>
         )}
       </Space>

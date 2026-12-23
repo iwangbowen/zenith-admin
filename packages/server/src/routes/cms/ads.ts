@@ -18,7 +18,6 @@ import {
   mapCmsAd,
 } from '../../services/cms/cms-ads.service';
 
-
 import { mountCrud } from '../_crud';
 import { lazyService } from '../../lib/lazy-service';
 const { getCmsAdEventStats, listCmsAdEvents } = lazyService(() => import('../../services/cms/cms-ad-events.service'));
@@ -60,13 +59,12 @@ const eventStats = defineContractRoute(cmsAdContract.eventStats, {
 });
 
 const cleanupEvents = defineContractRoute(cmsAdContract.cleanupEvents, {
-  handler: async (c) => c.json(okBody(
-    await submitCmsAdEventCleanupTask(c.req.valid('json')),
-    '清理任务已提交',
-  ), 200),
+  handler: async (c) => c.json(okBody(await submitCmsAdEventCleanupTask(c.req.valid('json')), '清理任务已提交'), 200),
 });
 
-mountCrud(router, cmsAdContract,
+mountCrud(
+  router,
+  cmsAdContract,
   {
     list: listCmsAds,
     get: async (id: number) => mapCmsAd(await ensureCmsAdExists(id)),

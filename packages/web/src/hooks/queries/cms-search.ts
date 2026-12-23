@@ -18,36 +18,51 @@ export type CmsSearchTestParams = { siteId: number | undefined; keyword: string;
 
 export const cmsSearchKeys = {
   tests: contractKey(cmsSearchContract.test),
-  test: (params: CmsSearchTestParams) => contractKey(cmsSearchContract.test, { query: { ...params, siteId: params.siteId ?? 0, pageSize: 10 } }),
+  test: (params: CmsSearchTestParams) =>
+    contractKey(cmsSearchContract.test, { query: { ...params, siteId: params.siteId ?? 0, pageSize: 10 } }),
   segments: contractKey(cmsSearchContract.segment),
-  segment: (siteId: number | undefined, text: string) => contractKey(cmsSearchContract.segment, { query: { siteId: siteId ?? 0, text } }),
+  segment: (siteId: number | undefined, text: string) =>
+    contractKey(cmsSearchContract.segment, { query: { siteId: siteId ?? 0, text } }),
 };
 
 export function useCmsSearchTest(params: CmsSearchTestParams, enabled: boolean) {
-  return useApiQuery(cmsSearchContract.test, { query: { ...params, siteId: params.siteId ?? 0, pageSize: 10 } }, {
-    enabled: enabled && params.siteId !== undefined && !!params.keyword,
-    placeholderData: keepPreviousData,
-  });
+  return useApiQuery(
+    cmsSearchContract.test,
+    { query: { ...params, siteId: params.siteId ?? 0, pageSize: 10 } },
+    {
+      enabled: enabled && params.siteId !== undefined && !!params.keyword,
+      placeholderData: keepPreviousData,
+    },
+  );
 }
 
 export function useCmsSegmentPreview(siteId: number | undefined, text: string, enabled: boolean) {
-  return useApiQuery(cmsSearchContract.segment, { query: { siteId: siteId ?? 0, text } }, {
-    enabled: enabled && siteId !== undefined && !!text,
-  });
+  return useApiQuery(
+    cmsSearchContract.segment,
+    { query: { siteId: siteId ?? 0, text } },
+    {
+      enabled: enabled && siteId !== undefined && !!text,
+    },
+  );
 }
 
 // ─── 检索词典 / 热词 ──────────────────────────────────────────────────────────
 export type CmsSearchWordListParams = NonNullable<QueryOf<typeof cmsSearchContract.wordList>>;
 
-export type CmsHotKeywordParams = Omit<NonNullable<QueryOf<typeof cmsSearchContract.hotKeywords>>, 'siteId' | 'limit'> & { siteId: number | undefined };
+export type CmsHotKeywordParams = Omit<
+  NonNullable<QueryOf<typeof cmsSearchContract.hotKeywords>>,
+  'siteId' | 'limit'
+> & { siteId: number | undefined };
 
 export const cmsSearchWordKeys = {
   lists: contractKey(cmsSearchContract.wordList),
   hotLists: contractKey(cmsSearchContract.hotKeywords),
   groupLists: contractKey(cmsSearchContract.hotwordGroups),
   list: (params: CmsSearchWordListParams) => contractKey(cmsSearchContract.wordList, { query: params }),
-  hot: (params: CmsHotKeywordParams) => contractKey(cmsSearchContract.hotKeywords, { query: { ...params, siteId: params.siteId ?? 0, limit: 200 } }),
-  groups: (siteId: number | undefined) => contractKey(cmsSearchContract.hotwordGroups, { query: { siteId: siteId ?? 0 } }),
+  hot: (params: CmsHotKeywordParams) =>
+    contractKey(cmsSearchContract.hotKeywords, { query: { ...params, siteId: params.siteId ?? 0, limit: 200 } }),
+  groups: (siteId: number | undefined) =>
+    contractKey(cmsSearchContract.hotwordGroups, { query: { siteId: siteId ?? 0 } }),
 };
 
 /**
@@ -70,10 +85,14 @@ export function invalidateAfterCmsHotwordChange(qc: QueryClient) {
 }
 
 export function useCmsSearchWordList(params: CmsSearchWordListParams, enabled = true) {
-  return useApiQuery(cmsSearchContract.wordList, { query: params }, {
-    placeholderData: keepPreviousData,
-    enabled,
-  });
+  return useApiQuery(
+    cmsSearchContract.wordList,
+    { query: params },
+    {
+      placeholderData: keepPreviousData,
+      enabled,
+    },
+  );
 }
 
 export type CmsSearchWordSaveValues = Partial<BodyOf<typeof cmsSearchContract.wordCreate>>;
@@ -108,15 +127,23 @@ export function useBatchCmsSearchWords() {
 }
 
 export function useCmsHotKeywords(params: CmsHotKeywordParams) {
-  return useApiQuery(cmsSearchContract.hotKeywords, { query: { ...params, siteId: params.siteId ?? 0, limit: 200 } }, {
-    enabled: params.siteId !== undefined,
-  });
+  return useApiQuery(
+    cmsSearchContract.hotKeywords,
+    { query: { ...params, siteId: params.siteId ?? 0, limit: 200 } },
+    {
+      enabled: params.siteId !== undefined,
+    },
+  );
 }
 
 export function useCmsHotwordGroups(siteId: number | undefined) {
-  return useApiQuery(cmsSearchContract.hotwordGroups, { query: { siteId: siteId ?? 0 } }, {
-    enabled: siteId !== undefined,
-  });
+  return useApiQuery(
+    cmsSearchContract.hotwordGroups,
+    { query: { siteId: siteId ?? 0 } },
+    {
+      enabled: siteId !== undefined,
+    },
+  );
 }
 
 export type CmsHotwordGroupSaveValues = Partial<BodyOf<typeof cmsSearchContract.hotwordGroupCreate>>;

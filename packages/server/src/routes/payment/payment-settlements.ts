@@ -6,7 +6,16 @@ import { okBody, validationHook } from '../../lib/openapi-schemas';
 
 import { mountCrud } from '../_crud';
 import { lazyService } from '../../lib/lazy-service';
-const { listSettlements, getSettlement, listSettlementItems, generateSettlement, transitionSettlement, deleteSettlement, listPayoutEvidence, confirmSettlementPayout } = lazyService(() => import('../../services/payment/payment-settlement.service'));
+const {
+  listSettlements,
+  getSettlement,
+  listSettlementItems,
+  generateSettlement,
+  transitionSettlement,
+  deleteSettlement,
+  listPayoutEvidence,
+  confirmSettlementPayout,
+} = lazyService(() => import('../../services/payment/payment-settlement.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 const itemsRoute = defineContractRoute(paymentSettlementContract.items, {
@@ -37,7 +46,9 @@ const confirmPayoutRoute = defineContractRoute(paymentSettlementContract.confirm
   },
 });
 
-mountCrud(router, paymentSettlementContract,
+mountCrud(
+  router,
+  paymentSettlementContract,
   { list: listSettlements, get: getSettlement, remove: deleteSettlement },
   {},
   [itemsRoute, generateRoute, transitionRoute, payoutCandidatesRoute, confirmPayoutRoute],

@@ -13,7 +13,12 @@ import * as nodePath from 'node:path';
 import { HTTPException } from 'hono/http-exception';
 import { getRemoteExecutor, resolveExecutor, type StreamHandle } from '../../lib/host-exec';
 import {
-  collectTailLines, createLineSplitter, readTailLinesStream, splitLogLines, watchTail, type TailReadOptions,
+  collectTailLines,
+  createLineSplitter,
+  readTailLinesStream,
+  splitLogLines,
+  watchTail,
+  type TailReadOptions,
 } from './log-reader';
 
 /**
@@ -53,7 +58,12 @@ const GREP_GROUP_SEPARATOR = '--';
  * 远端读取末尾 N 行：源（gzip 归档用 gzip -dc 解压）→ 可选 grep 全文过滤 → tail 截断，
  * 全部在远端完成，只把结果行传回；参数经 sh 位置参数传递，不拼接进命令串。
  */
-async function readRemoteTailLines(hostId: number, target: string, n: number, opts: TailReadOptions): Promise<string[]> {
+async function readRemoteTailLines(
+  hostId: number,
+  target: string,
+  n: number,
+  opts: TailReadOptions,
+): Promise<string[]> {
   const executor = await resolveExecutor(hostId);
   const keyword = opts.keyword?.trim();
   const isGzip = target.endsWith('.gz');
@@ -68,7 +78,11 @@ async function readRemoteTailLines(hostId: number, target: string, n: number, op
   const filter = keyword ? ' | grep -i -F -C "$3" -e "$2"' : '';
   const script = `${source}${filter} | tail -n "$4"`;
   const context = keyword ? Math.max(0, Math.min(opts.context ?? 0, 10)) : 0;
-  const { stdout } = await executor.exec('sh', ['-c', script, 'sh', target, keyword ?? '', String(context), String(n)], execOptions);
+  const { stdout } = await executor.exec(
+    'sh',
+    ['-c', script, 'sh', target, keyword ?? '', String(context), String(n)],
+    execOptions,
+  );
   const lines = splitLogLines(stdout).filter((line) => !(context > 0 && line === GREP_GROUP_SEPARATOR));
   return collectTailLines(lines, n);
 }
@@ -108,19 +122,27 @@ async function followRemoteLines(
       writes = writes.then(() => emit(lines)).catch(finish);
     });
     signal.addEventListener('abort', finish, { once: true });
-    executor.execStream('tail', ['-f', '-n', '0', '--', target], {
-      onData: (chunk) => { if (!settled) splitter.push(chunk); },
-      onExit: () => { splitter.flush(); finish(); },
-    }).then((h) => {
-      handle = h;
-      if (settled) h.kill();
-    }).catch(finish);
+    executor
+      .execStream('tail', ['-f', '-n', '0', '--', target], {
+        onData: (chunk) => {
+          if (!settled) splitter.push(chunk);
+        },
+        onExit: () => {
+          splitter.flush();
+          finish();
+        },
+      })
+      .then((h) => {
+        handle = h;
+        if (settled) h.kill();
+      })
+      .catch(finish);
   });
 }
 
 /**
  * 实时追踪：持续推送新增行直到 signal 中止。本机按文件增长轮询（无需 tail 二进制，Windows 可用），
-  * 远端走 SSH `tail -f`。返回前已完成路径形态校验，调用方应先用 `resolveLogPath` 把错误以 JSON 返回。
+ * 远端走 SSH `tail -f`。返回前已完成路径形态校验，调用方应先用 `resolveLogPath` 把错误以 JSON 返回。
  */
 export async function followLogLines(
   filePath: string,
@@ -150,7 +172,7 @@ export async function openLogForDownload(
     let stat: { size: number; isFile(): boolean };
     try {
       stat = await new Promise<{ size: number; isFile(): boolean }>((resolve, reject) => {
-        sftp.stat(target, (err, attrs) => err ? reject(err) : resolve(attrs));
+        sftp.stat(target, (err, attrs) => (err ? reject(err) : resolve(attrs)));
       });
     } catch (err) {
       lease.release();
@@ -162,7 +184,9 @@ export async function openLogForDownload(
     }
     if (stat.size > maxBytes) {
       lease.release();
-      throw new Error(`文件过大（${(stat.size / 1024 / 1024).toFixed(1)}MB），超出下载上限 ${maxBytes / 1024 / 1024}MB`);
+      throw new Error(
+        `文件过大（${(stat.size / 1024 / 1024).toFixed(1)}MB），超出下载上限 ${maxBytes / 1024 / 1024}MB`,
+      );
     }
     const stream = sftp.createReadStream(target) as NodeJS.ReadableStream & { destroy(): void };
     stream.once('close', lease.release);
@@ -175,6 +199,7 @@ export async function openLogForDownload(
     };
   }
   const stat = await fs.promises.stat(target);
-  if (stat.size > maxBytes) throw new Error(`文件过大（${(stat.size / 1024 / 1024).toFixed(1)}MB），超出下载上限 ${maxBytes / 1024 / 1024}MB`);
+  if (stat.size > maxBytes)
+    throw new Error(`文件过大（${(stat.size / 1024 / 1024).toFixed(1)}MB），超出下载上限 ${maxBytes / 1024 / 1024}MB`);
   return { filename: nodePath.basename(target), size: stat.size, stream: fs.createReadStream(target) };
 }

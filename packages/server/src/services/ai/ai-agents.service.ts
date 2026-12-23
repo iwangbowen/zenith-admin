@@ -51,19 +51,29 @@ async function ensureAgentOwner(id: number): Promise<AiAgentRow> {
 /** 校验智能体引用的配置 / 知识库存在且归属合法 */
 async function validateAgentRefs(input: { configId?: number | null; knowledgeBaseId?: number | null }) {
   if (input.configId) {
-    const [cfg] = await db.select({ id: aiProviderConfigs.id, isEnabled: aiProviderConfigs.isEnabled }).from(aiProviderConfigs).where(eq(aiProviderConfigs.id, input.configId));
+    const [cfg] = await db
+      .select({ id: aiProviderConfigs.id, isEnabled: aiProviderConfigs.isEnabled })
+      .from(aiProviderConfigs)
+      .where(eq(aiProviderConfigs.id, input.configId));
     if (!cfg || !cfg.isEnabled) throw new HTTPException(400, { message: '所选服务商配置不存在或已禁用' });
   }
   if (input.knowledgeBaseId) {
     const user = currentUser();
-    const [kb] = await db.select({ id: aiKnowledgeBases.id, userId: aiKnowledgeBases.userId }).from(aiKnowledgeBases).where(eq(aiKnowledgeBases.id, input.knowledgeBaseId));
+    const [kb] = await db
+      .select({ id: aiKnowledgeBases.id, userId: aiKnowledgeBases.userId })
+      .from(aiKnowledgeBases)
+      .where(eq(aiKnowledgeBases.id, input.knowledgeBaseId));
     if (!kb || kb.userId !== user.userId) throw new HTTPException(400, { message: '所选知识库不存在或不属于你' });
   }
 }
 
 export async function listMyAgents(): Promise<AgentView[]> {
   const user = currentUser();
-  const rows = await db.select().from(aiAgents).where(eq(aiAgents.userId, user.userId)).orderBy(desc(aiAgents.updatedAt));
+  const rows = await db
+    .select()
+    .from(aiAgents)
+    .where(eq(aiAgents.userId, user.userId))
+    .orderBy(desc(aiAgents.updatedAt));
   return rows.map((r) => mapAgent(r));
 }
 
@@ -206,12 +216,14 @@ async function buildMastraAgentFromRow(
     name: row.name,
     description: row.description ?? undefined,
     instructions: row.instructions,
-    model: buildModelChain([{
-      source: cfg,
-      model,
-      maxRetries: 1,
-      modelSettings: { ...cfg.modelSettings, ...row.modelSettings },
-    }]),
+    model: buildModelChain([
+      {
+        source: cfg,
+        model,
+        maxRetries: 1,
+        modelSettings: { ...cfg.modelSettings, ...row.modelSettings },
+      },
+    ]),
     ...(Object.keys(tools).length > 0 ? { tools: tools as never } : {}),
     memory: (() => getChatMemory()) as never,
     ...(row.maxSteps ? { maxSteps: row.maxSteps } : {}),
@@ -219,7 +231,9 @@ async function buildMastraAgentFromRow(
 }
 
 /** 启动时批量注册全部启用的表单智能体(getMastra 初始化时调用,传入实例避免互等死锁) */
-export async function registerAllBizAgents(mastra: { addAgent: (agent: never, key?: string) => unknown }): Promise<void> {
+export async function registerAllBizAgents(mastra: {
+  addAgent: (agent: never, key?: string) => unknown;
+}): Promise<void> {
   const rows = await db.select().from(aiAgents).where(eq(aiAgents.isEnabled, true));
   if (rows.length === 0) return;
   const [{ bizAgentId, getChatMemory }, { Agent }] = await Promise.all([

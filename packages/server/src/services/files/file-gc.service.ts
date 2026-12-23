@@ -20,10 +20,14 @@ export const FILE_GC_GRACE_HOURS = 24;
 const GC_BATCH = 200;
 
 /** 增加引用计数（同一 id 出现多次按次数累加）；复活孤儿标记 */
-export async function retainManagedFiles(executor: DbExecutor, fileIds: Array<string | null | undefined>): Promise<void> {
+export async function retainManagedFiles(
+  executor: DbExecutor,
+  fileIds: Array<string | null | undefined>,
+): Promise<void> {
   const counts = countIds(fileIds);
   for (const [id, n] of counts) {
-    const retained = await executor.update(managedFiles)
+    const retained = await executor
+      .update(managedFiles)
       .set({ refCount: sql`${managedFiles.refCount} + ${n}`, gcState: 'live', orphanedAt: null })
       .where(and(eq(managedFiles.id, id), ne(managedFiles.gcState, 'deleting')))
       .returning({ id: managedFiles.id });
@@ -32,10 +36,14 @@ export async function retainManagedFiles(executor: DbExecutor, fileIds: Array<st
 }
 
 /** 减少引用计数；归零时打孤儿标记（不立即删除） */
-export async function releaseManagedFiles(executor: DbExecutor, fileIds: Array<string | null | undefined>): Promise<void> {
+export async function releaseManagedFiles(
+  executor: DbExecutor,
+  fileIds: Array<string | null | undefined>,
+): Promise<void> {
   const counts = countIds(fileIds);
   for (const [id, n] of counts) {
-    const released = await executor.update(managedFiles)
+    const released = await executor
+      .update(managedFiles)
       .set({
         refCount: sql`${managedFiles.refCount} - ${n}`,
         gcState: sql`case when ${managedFiles.refCount} = ${n} then 'orphan'::file_gc_state else ${managedFiles.gcState} end`,
@@ -65,9 +73,14 @@ function collectible(cutoff: Date) {
 }
 
 /** 删除一批超过宽限期且计数仍为 0 的孤儿对象；返回删除数 */
-export async function runManagedFileGc(graceHours = FILE_GC_GRACE_HOURS, batch = GC_BATCH): Promise<{ deleted: number; failed: number }> {
+export async function runManagedFileGc(
+  graceHours = FILE_GC_GRACE_HOURS,
+  batch = GC_BATCH,
+): Promise<{ deleted: number; failed: number }> {
   const cutoff = new Date(Date.now() - graceHours * 3_600_000);
-  const rows = await db.select({ id: managedFiles.id }).from(managedFiles)
+  const rows = await db
+    .select({ id: managedFiles.id })
+    .from(managedFiles)
     .where(collectible(cutoff))
     .orderBy(asc(managedFiles.orphanedAt), asc(managedFiles.id))
     .limit(batch);
@@ -77,16 +90,23 @@ export async function runManagedFileGc(graceHours = FILE_GC_GRACE_HOURS, batch =
   for (const file of rows) {
     try {
       // Commit the tombstone before external I/O: a crashed delete can never be resurrected.
-      const claimed = await db.update(managedFiles).set({ gcState: 'deleting' })
+      const claimed = await db
+        .update(managedFiles)
+        .set({ gcState: 'deleting' })
         .where(and(eq(managedFiles.id, file.id), collectible(cutoff)))
         .returning({ id: managedFiles.id });
       if (!claimed.length) continue;
       const removed = await db.transaction(async (tx) => {
-        const [locked] = await tx.select().from(managedFiles)
+        const [locked] = await tx
+          .select()
+          .from(managedFiles)
           .where(and(eq(managedFiles.id, file.id), eq(managedFiles.gcState, 'deleting'), eq(managedFiles.refCount, 0)))
           .for('update', { skipLocked: true });
         if (!locked) return false;
-        const [cfg] = await tx.select().from(fileStorageConfigs).where(eq(fileStorageConfigs.id, locked.storageConfigId));
+        const [cfg] = await tx
+          .select()
+          .from(fileStorageConfigs)
+          .where(eq(fileStorageConfigs.id, locked.storageConfigId));
         if (!cfg) throw new Error(`Missing storage configuration: ${locked.storageConfigId}`);
         await deleteStoredFile(locked, cfg);
         await tx.delete(managedFiles).where(eq(managedFiles.id, locked.id));

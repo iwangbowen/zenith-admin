@@ -3,5 +3,5 @@ export async function readFormOrJsonBody(request: Request): Promise<Record<strin
   if (contentType.includes('application/x-www-form-urlencoded')) {
     return Object.fromEntries(new URLSearchParams(await request.text()));
   }
-  return await request.json() as Record<string, string>;
+  return (await request.json()) as Record<string, string>;
 }

@@ -25,7 +25,9 @@ const listRunsRoute = defineContractRoute(iotAutomationContract.runs, {
   handler: async (c) => c.json(okBody(await listIotAutomationRuns(c.req.valid('query'))), 200),
 });
 
-mountCrud(iotAutomationsRouter, iotAutomationContract,
+mountCrud(
+  iotAutomationsRouter,
+  iotAutomationContract,
   {
     list: listIotAutomations,
     get: async (id: number) => mapIotAutomation(await ensureIotAutomationExists(id)),

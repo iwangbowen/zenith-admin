@@ -20,7 +20,8 @@ export function fmtNumber(v: number, decimals?: number, prefix?: string, unit?: 
 export function sortAndLimit(rows: Record<string, unknown>[], o: ReportWidgetOptions): Record<string, unknown>[] {
   let out = rows;
   if (o.sortField) {
-    const f = o.sortField; const dir = o.sortOrder === 'asc' ? 1 : -1;
+    const f = o.sortField;
+    const dir = o.sortOrder === 'asc' ? 1 : -1;
     out = [...rows].sort((a, b) => (toNumber(a[f]) - toNumber(b[f])) * dir);
   }
   if (o.topN && o.topN > 0) out = out.slice(0, o.topN);
@@ -29,18 +30,30 @@ export function sortAndLimit(rows: Record<string, unknown>[], o: ReportWidgetOpt
 
 function matchCondition(value: number, cf: ReportConditionalFormat): boolean {
   switch (cf.op) {
-    case 'gte': return value >= cf.value;
-    case 'lte': return value <= cf.value;
-    case 'gt': return value > cf.value;
-    case 'lt': return value < cf.value;
-    case 'eq': return value === cf.value;
-    case 'neq': return value !== cf.value;
-    case 'between': return value >= cf.value && value <= (cf.value2 ?? cf.value);
-    default: return false;
+    case 'gte':
+      return value >= cf.value;
+    case 'lte':
+      return value <= cf.value;
+    case 'gt':
+      return value > cf.value;
+    case 'lt':
+      return value < cf.value;
+    case 'eq':
+      return value === cf.value;
+    case 'neq':
+      return value !== cf.value;
+    case 'between':
+      return value >= cf.value && value <= (cf.value2 ?? cf.value);
+    default:
+      return false;
   }
 }
 
-export function cellStyle(field: string, value: unknown, formats?: ReportConditionalFormat[]): CSSProperties | undefined {
+export function cellStyle(
+  field: string,
+  value: unknown,
+  formats?: ReportConditionalFormat[],
+): CSSProperties | undefined {
   if (!formats?.length || typeof value !== 'number') {
     const n = Number(value);
     if (!Number.isFinite(n)) return undefined;

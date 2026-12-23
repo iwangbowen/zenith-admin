@@ -13,10 +13,7 @@
  *
  * 站内信走 `notify()` 统一派发，幂等与派发留痕自动具备（不直写 in_app_messages）。
  */
-import type {
-  NotificationChannelOptions,
-  NotificationChannelPolicy,
-} from '@zenith/shared/messaging';
+import type { NotificationChannelOptions, NotificationChannelPolicy } from '@zenith/shared/messaging';
 import type { WorkflowNotifyChannels } from '@zenith/shared/workflow';
 import type { DbTransaction } from '../../db/types';
 import type { OutboxEventRow } from '../../db/schema/event-outbox';
@@ -32,12 +29,16 @@ interface NotifyContext {
 }
 
 function loadNotifyContext(fact: OutboxEventRow): NotifyContext {
-  return { label: String(fact.scope.label), channels: fact.scope.notifyChannels as WorkflowNotifyChannels | undefined,
-    notifyInitiator: fact.scope.notifyInitiator !== false };
+  return {
+    label: String(fact.scope.label),
+    channels: fact.scope.notifyChannels as WorkflowNotifyChannels | undefined,
+    notifyInitiator: fact.scope.notifyInitiator !== false,
+  };
 }
 
 /** 待办处理深链（待我审批页自动弹出对应详情） */
-const pendingLink = (instanceId: number, taskId: number) => `/workflow/pending?instanceId=${instanceId}&taskId=${taskId}`;
+const pendingLink = (instanceId: number, taskId: number) =>
+  `/workflow/pending?instanceId=${instanceId}&taskId=${taskId}`;
 /** 实例查看深链（我的申请页自动弹出详情，参与人均可查看） */
 const instanceLink = (instanceId: number) => `/workflow/applications?instanceId=${instanceId}`;
 
@@ -67,11 +68,14 @@ function toChannelOptions(
 }
 
 export function registerNotificationWorkflowSubscriber(): void {
-  registerWorkflowEventConsumer('workflow.notification', ['task.created'], async (tx, event, fact) => {
-    const task = event.task;
-    if (!task.assigneeId) return;
-    const isCc = task.nodeType === 'ccNode';
-    if (!isCc && task.status !== 'pending') return;
+  registerWorkflowEventConsumer(
+    'workflow.notification',
+    ['task.created'],
+    async (tx, event, fact) => {
+      const task = event.task;
+      if (!task.assigneeId) return;
+      const isCc = task.nodeType === 'ccNode';
+      if (!isCc && task.status !== 'pending') return;
 
       const { label, channels } = loadNotifyContext(fact);
       const vars = { instanceId: event.instanceId, taskId: task.id, title: label, node: task.nodeName };
@@ -81,7 +85,7 @@ export function registerNotificationWorkflowSubscriber(): void {
           recipients: [{ type: 'user', id: task.assigneeId }],
           vars,
           tenantId: event.tenantId,
-        subjectRefs: [{ type: 'workflow.instance', key: String(event.instanceId), role: 'primary' }],
+          subjectRefs: [{ type: 'workflow.instance', key: String(event.instanceId), role: 'primary' }],
           dedupeKey: `workflow-event:${event.eventId}`,
           link: `/workflow/cc?instanceId=${event.instanceId}`,
         });
@@ -102,44 +106,46 @@ export function registerNotificationWorkflowSubscriber(): void {
           { title: label, node: task.nodeName },
         ),
       });
-  }, { skipPublication: ({ task }) => !task.assigneeId || (task.nodeType !== 'ccNode' && task.status !== 'pending') });
+    },
+    { skipPublication: ({ task }) => !task.assigneeId || (task.nodeType !== 'ccNode' && task.status !== 'pending') },
+  );
 
   registerWorkflowEventConsumer('workflow.notification', ['task.urged'], async (tx, event, fact) => {
     const task = event.task;
     if (!task.assigneeId || event.notify === false) return;
-    if (!await findEnabledUserInTenant(tx, task.assigneeId, fact.tenantId)) return;
+    if (!(await findEnabledUserInTenant(tx, task.assigneeId, fact.tenantId))) return;
 
-      const { label } = loadNotifyContext(fact);
-      await notifyWithin(tx, 'workflow.task.urged', {
-        recipients: [{ type: 'user', id: task.assigneeId }],
-        vars: {
-          instanceId: event.instanceId,
-          taskId: task.id,
-          title: label,
-          node: task.nodeName,
-          extra: event.comment ? `：${event.comment}` : '',
-        },
-        tenantId: fact.tenantId,
-        subjectRefs: [{ type: 'workflow.instance', key: String(event.instanceId), role: 'primary' }],
-        dedupeKey: `workflow-event:${event.eventId}`,
-        link: pendingLink(event.instanceId, task.id),
-      });
+    const { label } = loadNotifyContext(fact);
+    await notifyWithin(tx, 'workflow.task.urged', {
+      recipients: [{ type: 'user', id: task.assigneeId }],
+      vars: {
+        instanceId: event.instanceId,
+        taskId: task.id,
+        title: label,
+        node: task.nodeName,
+        extra: event.comment ? `：${event.comment}` : '',
+      },
+      tenantId: fact.tenantId,
+      subjectRefs: [{ type: 'workflow.instance', key: String(event.instanceId), role: 'primary' }],
+      dedupeKey: `workflow-event:${event.eventId}`,
+      link: pendingLink(event.instanceId, task.id),
+    });
   });
 
   registerWorkflowEventConsumer('workflow.notification', ['task.transferred'], async (tx, event, fact) => {
     const task = event.task;
     if (!task.assigneeId || task.status !== 'pending') return;
-    if (!await findEnabledUserInTenant(tx, task.assigneeId, fact.tenantId)) return;
+    if (!(await findEnabledUserInTenant(tx, task.assigneeId, fact.tenantId))) return;
 
-      const { label } = loadNotifyContext(fact);
-      await notifyWithin(tx, 'workflow.task.transferred', {
-        recipients: [{ type: 'user', id: task.assigneeId }],
-        vars: { instanceId: event.instanceId, taskId: task.id, title: label, node: task.nodeName },
-        tenantId: fact.tenantId,
-        subjectRefs: [{ type: 'workflow.instance', key: String(event.instanceId), role: 'primary' }],
-        dedupeKey: `workflow-event:${event.eventId}`,
-        link: pendingLink(event.instanceId, task.id),
-      });
+    const { label } = loadNotifyContext(fact);
+    await notifyWithin(tx, 'workflow.task.transferred', {
+      recipients: [{ type: 'user', id: task.assigneeId }],
+      vars: { instanceId: event.instanceId, taskId: task.id, title: label, node: task.nodeName },
+      tenantId: fact.tenantId,
+      subjectRefs: [{ type: 'workflow.instance', key: String(event.instanceId), role: 'primary' }],
+      dedupeKey: `workflow-event:${event.eventId}`,
+      link: pendingLink(event.instanceId, task.id),
+    });
   });
 
   const INSTANCE_EVENTS = {
@@ -149,12 +155,21 @@ export function registerNotificationWorkflowSubscriber(): void {
     returned: { key: 'workflow.instance.returned', status: '申请被退回' },
   } as const;
 
-  const notifyInitiator = (status: keyof typeof INSTANCE_EVENTS) => async (
-    tx: DbTransaction, event: { eventId: string; instanceId: number; tenantId: number | null; instance: { initiatorId: number; title: string; serialNo?: string | null } }, fact: OutboxEventRow,
-  ) => {
-    const inst = event.instance;
-    const label = inst.serialNo ? `${inst.title}（${inst.serialNo}）` : inst.title;
-    const meta = INSTANCE_EVENTS[status];
+  const notifyInitiator =
+    (status: keyof typeof INSTANCE_EVENTS) =>
+    async (
+      tx: DbTransaction,
+      event: {
+        eventId: string;
+        instanceId: number;
+        tenantId: number | null;
+        instance: { initiatorId: number; title: string; serialNo?: string | null };
+      },
+      fact: OutboxEventRow,
+    ) => {
+      const inst = event.instance;
+      const label = inst.serialNo ? `${inst.title}（${inst.serialNo}）` : inst.title;
+      const meta = INSTANCE_EVENTS[status];
 
       const { channels, notifyInitiator: shouldNotify } = loadNotifyContext(fact);
       if (!shouldNotify) return;
@@ -172,12 +187,16 @@ export function registerNotificationWorkflowSubscriber(): void {
         dedupeKey: `workflow-event:${event.eventId}`,
         link: instanceLink(event.instanceId),
         channelPolicy: toChannelPolicy(channels),
-        channelOptions: toChannelOptions(channels, `【${meta.status}】${label}`, text, { title: label, status: meta.status }),
+        channelOptions: toChannelOptions(channels, `【${meta.status}】${label}`, text, {
+          title: label,
+          status: meta.status,
+        }),
       });
-  };
+    };
 
   for (const type of ['approved', 'rejected', 'withdrawn', 'returned'] as const) {
-    registerWorkflowEventConsumer('workflow.notification', [`instance.${type}`], notifyInitiator(type),
-      { skipPublication: (_event, scope) => scope.notifyInitiator === false });
+    registerWorkflowEventConsumer('workflow.notification', [`instance.${type}`], notifyInitiator(type), {
+      skipPublication: (_event, scope) => scope.notifyInitiator === false,
+    });
   }
 }

@@ -183,13 +183,13 @@ async function resolveNginxLayout(): Promise<NginxLayout> {
   const confd = path.join(configDir, 'conf.d');
   const servers = path.join(configDir, 'servers');
 
-  if (await pathExists(sitesAvailable) || await pathExists(sitesEnabled)) {
+  if ((await pathExists(sitesAvailable)) || (await pathExists(sitesEnabled))) {
     return { mode: 'symlink', configPath: detected.configPath, sitesAvailable, sitesEnabled };
   }
   if (await pathExists(confd)) {
     return { mode: 'single-dir', configPath: detected.configPath, sitesAvailable: confd, sitesEnabled: confd };
   }
-  if (isMac || await pathExists(servers)) {
+  if (isMac || (await pathExists(servers))) {
     return { mode: 'single-dir', configPath: detected.configPath, sitesAvailable: servers, sitesEnabled: servers };
   }
   return { mode: 'symlink', configPath: detected.configPath, sitesAvailable, sitesEnabled };
@@ -198,28 +198,28 @@ async function resolveNginxLayout(): Promise<NginxLayout> {
 function parseSiteConfig(content: string): ParsedSiteConfig {
   const serverName = content.match(/server_name\s+([^;]+);/i)?.[1]?.trim() ?? null;
   const listenLine = content.match(/listen\s+([^;]+);/i)?.[1] ?? null;
-  const listenPort = listenLine
-    ? Number.parseInt(listenLine.match(/(\d{1,5})/)?.[1] ?? '', 10) || null
-    : null;
+  const listenPort = listenLine ? Number.parseInt(listenLine.match(/(\d{1,5})/)?.[1] ?? '', 10) || null : null;
   const root = content.match(/root\s+([^;]+);/i)?.[1]?.trim() ?? null;
-  const sslEnabled = /listen\s+[^;]*\bssl\b/i.test(content)
-    || /ssl\s+on\s*;/i.test(content)
-    || /ssl_certificate\s+/i.test(content);
+  const sslEnabled =
+    /listen\s+[^;]*\bssl\b/i.test(content) || /ssl\s+on\s*;/i.test(content) || /ssl_certificate\s+/i.test(content);
   // 日志指令取第一个路径参数;值为 off / syslog 等非文件目标时不提供深链
   const accessLogRaw = content.match(/access_log\s+([^;\s]+)/i)?.[1] ?? null;
   const errorLogRaw = content.match(/error_log\s+([^;\s]+)/i)?.[1] ?? null;
   const toLogPath = (raw: string | null) => (raw && raw !== 'off' && raw.startsWith('/') ? raw : null);
-  return { serverName, listenPort, root, sslEnabled, accessLog: toLogPath(accessLogRaw), errorLog: toLogPath(errorLogRaw) };
+  return {
+    serverName,
+    listenPort,
+    root,
+    sslEnabled,
+    accessLog: toLogPath(accessLogRaw),
+    errorLog: toLogPath(errorLogRaw),
+  };
 }
 
 function generateSiteConfig(input: CreateNginxSiteInput): string {
   const sslEnabled = !!input.sslEnabled;
   const port = sslEnabled ? 443 : input.listenPort;
-  const lines = [
-    'server {',
-    `    listen ${port}${sslEnabled ? ' ssl' : ''};`,
-    `    server_name ${input.serverName};`,
-  ];
+  const lines = ['server {', `    listen ${port}${sslEnabled ? ' ssl' : ''};`, `    server_name ${input.serverName};`];
 
   if (sslEnabled) {
     if (input.sslCertPath) lines.push(`    ssl_certificate ${input.sslCertPath};`);
@@ -284,9 +284,12 @@ async function buildSiteData(name: string, enabled: boolean, configPath: string)
   };
 }
 
-async function resolveSymlinkSitePath(layout: Extract<NginxLayout, { mode: 'symlink' }>, name: string): Promise<string> {
+async function resolveSymlinkSitePath(
+  layout: Extract<NginxLayout, { mode: 'symlink' }>,
+  name: string,
+): Promise<string> {
   const availablePath = path.join(layout.sitesAvailable, name);
-  if (!await pathExists(availablePath)) {
+  if (!(await pathExists(availablePath))) {
     throw new HTTPException(404, { message: '站点不存在' });
   }
   return availablePath;
@@ -352,14 +355,14 @@ export async function listNginxSites(): Promise<NginxSiteData[]> {
       enabledDirExists ? fsp.readdir(layout.sitesEnabled, { withFileTypes: true }) : Promise.resolve([]),
     ]);
     const enabledNames = new Set(
-      enabledEntries
-        .filter((entry) => entry.isFile() || entry.isSymbolicLink())
-        .map((entry) => entry.name),
+      enabledEntries.filter((entry) => entry.isFile() || entry.isSymbolicLink()).map((entry) => entry.name),
     );
     const sites = await Promise.all(
       availableEntries
         .filter((entry) => entry.isFile())
-        .map((entry) => buildSiteData(entry.name, enabledNames.has(entry.name), path.join(layout.sitesAvailable, entry.name))),
+        .map((entry) =>
+          buildSiteData(entry.name, enabledNames.has(entry.name), path.join(layout.sitesAvailable, entry.name)),
+        ),
     );
     return sites.sort((a, b) => a.name.localeCompare(b.name, 'zh-CN'));
   }
@@ -370,9 +373,7 @@ export async function listNginxSites(): Promise<NginxSiteData[]> {
       .filter((entry) => entry.isFile() && (entry.name.endsWith('.conf') || entry.name.endsWith('.conf.disabled')))
       .map((entry) => {
         const enabled = entry.name.endsWith('.conf');
-        const siteName = enabled
-          ? entry.name.replace(/\.conf$/i, '')
-          : entry.name.replace(/\.conf\.disabled$/i, '');
+        const siteName = enabled ? entry.name.replace(/\.conf$/i, '') : entry.name.replace(/\.conf\.disabled$/i, '');
         return buildSiteData(siteName, enabled, path.join(layout.sitesAvailable, entry.name));
       }),
   );
@@ -419,7 +420,7 @@ export async function createNginxSite(input: CreateNginxSiteInput): Promise<void
     await ensureDir(layout.sitesAvailable);
     const enabledPath = buildSingleDirEnabledPath(layout.sitesAvailable, input.name);
     const disabledPath = buildSingleDirDisabledPath(layout.sitesAvailable, input.name);
-    if (await pathExists(enabledPath) || await pathExists(disabledPath)) {
+    if ((await pathExists(enabledPath)) || (await pathExists(disabledPath))) {
       throw new HTTPException(400, { message: '站点已存在' });
     }
     await fsp.writeFile(disabledPath, content, 'utf-8');

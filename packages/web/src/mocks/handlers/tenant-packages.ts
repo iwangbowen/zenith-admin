@@ -10,7 +10,9 @@ import { includesKeyword } from '@/mocks/utils/filter';
 const withFeatureCount = (p: TenantPackage): TenantPackage => ({ ...p, featureCount: (p.features ?? []).length });
 
 export const tenantPackagesHandlers = [
-  mock(tenantPackageContract.all, ({ ok }) => ok(mockTenantPackages.map(({ id, name, status }) => ({ id, name, status })))),
+  mock(tenantPackageContract.all, ({ ok }) =>
+    ok(mockTenantPackages.map(({ id, name, status }) => ({ id, name, status }))),
+  ),
 
   mock(tenantPackageContract.list, ({ query, ok, paginate }) => {
     const filtered = mockTenantPackages.filter((p) => {

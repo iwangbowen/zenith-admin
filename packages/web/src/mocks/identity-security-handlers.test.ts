@@ -31,7 +31,7 @@ beforeEach(() => {
   mockUsers[1].roles = [reader];
 });
 afterEach(() => {
-  const index = mockRoles.findIndex(role => role.id === readerId);
+  const index = mockRoles.findIndex((role) => role.id === readerId);
   if (index >= 0) mockRoles.splice(index, 1);
   mockUsers.splice(0, mockUsers.length, ...originals.map((user) => ({ ...user, roles: [...user.roles] })));
 });
@@ -58,8 +58,12 @@ describe('risk event Mock authorization and tenant scope', () => {
     expect(data.list[0].tenantId).toBeNull();
   });
   it('keeps a super-admin tenant view through token refresh', async () => {
-    const switched = await (await call(authContract.switchTenant.fullPath, mockAccessToken('admin'), { tenantId: 2 })).json();
-    const refreshed = await (await call(authContract.refresh.fullPath, undefined, { refreshToken: switched.data.refreshToken })).json();
+    const switched = await (
+      await call(authContract.switchTenant.fullPath, mockAccessToken('admin'), { tenantId: 2 })
+    ).json();
+    const refreshed = await (
+      await call(authContract.refresh.fullPath, undefined, { refreshToken: switched.data.refreshToken })
+    ).json();
     const { data } = await (await call(path, refreshed.data.accessToken)).json();
     expect(data.total).toBe(1);
     expect(data.list[0].tenantId).toBe(2);

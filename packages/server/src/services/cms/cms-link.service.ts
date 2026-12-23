@@ -29,12 +29,21 @@ export type CmsLinkResolver = (raw: string | null | undefined) => CmsLinkResolut
 const MAX_HOPS = 3;
 
 type ContentTarget = {
-  id: number; slug: string | null; staticPath: string | null;
-  publishedAt: Date | null; createdAt: Date; channelId: number; externalLink: string | null;
+  id: number;
+  slug: string | null;
+  staticPath: string | null;
+  publishedAt: Date | null;
+  createdAt: Date;
+  channelId: number;
+  externalLink: string | null;
 };
 type ChannelTarget = {
-  id: number; code: string; path: string;
-  detailPathRule: CmsChannelDetailPathRule; type: string; linkUrl: string | null;
+  id: number;
+  code: string;
+  path: string;
+  detailPathRule: CmsChannelDetailPathRule;
+  type: string;
+  linkUrl: string | null;
 };
 
 function collectRefs(rawLinks: Iterable<string | null | undefined>): Map<string, CmsLinkRef> {
@@ -69,29 +78,33 @@ async function loadContentTargets(siteId: number, seedIds: Set<number>): Promise
   const loaded = new Map<number, ContentTarget>();
   let pending = seedIds;
   for (let hop = 0; hop < MAX_HOPS && pending.size > 0; hop++) {
-    const rows = await db.select({
-      id: cmsContents.id,
-      slug: cmsContents.slug,
-      staticPath: cmsContents.staticPath,
-      publishedAt: cmsContents.publishedAt,
-      createdAt: cmsContents.createdAt,
-      channelId: cmsContents.channelId,
-      externalLink: cmsContents.externalLink,
-    })
+    const rows = await db
+      .select({
+        id: cmsContents.id,
+        slug: cmsContents.slug,
+        staticPath: cmsContents.staticPath,
+        publishedAt: cmsContents.publishedAt,
+        createdAt: cmsContents.createdAt,
+        channelId: cmsContents.channelId,
+        externalLink: cmsContents.externalLink,
+      })
       .from(cmsContents)
-      .where(and(
-        eq(cmsContents.siteId, siteId),
-        inArray(cmsContents.id, [...pending]),
-        eq(cmsContents.status, 'published'),
-        isNull(cmsContents.deletedAt),
-        isNull(cmsContents.archivedAt),
-        or(isNull(cmsContents.expireAt), gt(cmsContents.expireAt, cmsGenerationNow())),
-      ));
+      .where(
+        and(
+          eq(cmsContents.siteId, siteId),
+          inArray(cmsContents.id, [...pending]),
+          eq(cmsContents.status, 'published'),
+          isNull(cmsContents.deletedAt),
+          isNull(cmsContents.archivedAt),
+          or(isNull(cmsContents.expireAt), gt(cmsContents.expireAt, cmsGenerationNow())),
+        ),
+      );
     const next = new Set<number>();
     for (const row of rows) {
       loaded.set(row.id, row);
       const ref = parseCmsLink(row.externalLink);
-      if (ref?.kind === 'entity' && ref.entityType === 'content' && ref.id !== null && !loaded.has(ref.id)) next.add(ref.id);
+      if (ref?.kind === 'entity' && ref.entityType === 'content' && ref.id !== null && !loaded.has(ref.id))
+        next.add(ref.id);
     }
     pending = next;
   }
@@ -122,30 +135,38 @@ export async function buildCmsLinkResolver(
     contentMap = await loadContentTargets(siteId, seedContentIds);
     const effectiveChannelIds = await getEffectivelyEnabledCmsChannelIds(siteId);
     // 内容目标还需其所属栏目的 path；站点栏目量级小，一次全量取回比按需二次查询更省
-    const channelRows = await db.select({
-      id: cmsChannels.id,
-      code: cmsChannels.code,
-      path: cmsChannels.path,
-      detailPathRule: cmsChannels.detailPathRule,
-      type: cmsChannels.type,
-      linkUrl: cmsChannels.linkUrl,
-      status: cmsChannels.status,
-    })
+    const channelRows = await db
+      .select({
+        id: cmsChannels.id,
+        code: cmsChannels.code,
+        path: cmsChannels.path,
+        detailPathRule: cmsChannels.detailPathRule,
+        type: cmsChannels.type,
+        linkUrl: cmsChannels.linkUrl,
+        status: cmsChannels.status,
+      })
       .from(cmsChannels)
-      .where(and(
-        eq(cmsChannels.siteId, siteId),
-        eq(cmsChannels.status, 'enabled'),
-        effectiveChannelIds.size > 0 ? inArray(cmsChannels.id, [...effectiveChannelIds]) : sql`false`,
-      ));
+      .where(
+        and(
+          eq(cmsChannels.siteId, siteId),
+          eq(cmsChannels.status, 'enabled'),
+          effectiveChannelIds.size > 0 ? inArray(cmsChannels.id, [...effectiveChannelIds]) : sql`false`,
+        ),
+      );
     channelMap = new Map(channelRows.map((row) => [row.id, row]));
     channelByCode = new Map(channelRows.map((row) => [row.code, row]));
   }
 
   const previewCode = /^\/__cms\/([^/]+)$/.exec(baseUrl)?.[1];
-  const needsSiteCode = [...refs.values()].some((ref) => ref.kind === 'internal' && ref.path.startsWith('/__cms/'))
-    || [...contentMap.values()].some((row) => row.externalLink?.includes('/__cms/'))
-    || [...channelMap.values()].some((row) => row.linkUrl?.includes('/__cms/'));
-  const siteCode = previewCode ?? (needsSiteCode ? (await db.query.cmsSites.findFirst({ where: eq(cmsSites.id, siteId), columns: { code: true } }))?.code : undefined);
+  const needsSiteCode =
+    [...refs.values()].some((ref) => ref.kind === 'internal' && ref.path.startsWith('/__cms/')) ||
+    [...contentMap.values()].some((row) => row.externalLink?.includes('/__cms/')) ||
+    [...channelMap.values()].some((row) => row.linkUrl?.includes('/__cms/'));
+  const siteCode =
+    previewCode ??
+    (needsSiteCode
+      ? (await db.query.cmsSites.findFirst({ where: eq(cmsSites.id, siteId), columns: { code: true } }))?.code
+      : undefined);
   const resolveRef = (ref: CmsLinkRef, seen: Set<string>): CmsLinkResolution | null => {
     if (ref.kind === 'external') return { url: ref.url, isExternal: true };
     if (ref.kind === 'internal') {
@@ -224,11 +245,20 @@ export async function describeCmsLink(siteId: number, raw: string | null | undef
   const value = raw?.trim() ?? '';
   const ref = parseCmsLink(value);
   if (!ref) return { kind: 'invalid', label: value, targetId: null, targetCode: null, exists: false };
-  if (ref.kind === 'external') return { kind: 'external', label: ref.url, targetId: null, targetCode: null, exists: true };
+  if (ref.kind === 'external')
+    return { kind: 'external', label: ref.url, targetId: null, targetCode: null, exists: true };
   if (ref.kind === 'internal') {
-    const site = ref.path.startsWith('/__cms/') ? await db.query.cmsSites.findFirst({ where: eq(cmsSites.id, siteId), columns: { code: true } }) : null;
+    const site = ref.path.startsWith('/__cms/')
+      ? await db.query.cmsSites.findFirst({ where: eq(cmsSites.id, siteId), columns: { code: true } })
+      : null;
     const path = cmsSiteRelativePath(ref.path, site?.code);
-    return { kind: 'internal', label: path ?? '该预览链接不属于当前站点，请使用目标站点的完整地址', targetId: null, targetCode: null, exists: path !== null };
+    return {
+      kind: 'internal',
+      label: path ?? '该预览链接不属于当前站点，请使用目标站点的完整地址',
+      targetId: null,
+      targetCode: null,
+      exists: path !== null,
+    };
   }
 
   if (ref.code !== null) {
@@ -279,7 +309,8 @@ export async function ensureCmsLinkTargetExists(siteId: number, raw: string | nu
   const ref = parseCmsLink(raw);
   if (ref?.kind === 'internal' && ref.path.startsWith('/__cms/')) {
     const site = await db.query.cmsSites.findFirst({ where: eq(cmsSites.id, siteId), columns: { code: true } });
-    if (cmsSiteRelativePath(ref.path, site?.code) === null) throw new HTTPException(400, { message: '预览链接不属于当前站点，请使用目标站点的完整地址' });
+    if (cmsSiteRelativePath(ref.path, site?.code) === null)
+      throw new HTTPException(400, { message: '预览链接不属于当前站点，请使用目标站点的完整地址' });
   }
   if (ref?.kind !== 'entity') return;
 
@@ -288,7 +319,8 @@ export async function ensureCmsLinkTargetExists(siteId: number, raw: string | nu
       where: and(eq(cmsChannels.code, ref.code), eq(cmsChannels.siteId, siteId), eq(cmsChannels.status, 'enabled')),
       columns: { id: true },
     });
-    if (!target || !(await getEffectivelyEnabledCmsChannelIds(siteId)).has(target.id)) throw new HTTPException(400, { message: '内部链接指向的栏目不存在或已停用' });
+    if (!target || !(await getEffectivelyEnabledCmsChannelIds(siteId)).has(target.id))
+      throw new HTTPException(400, { message: '内部链接指向的栏目不存在或已停用' });
     return;
   }
 
@@ -297,7 +329,8 @@ export async function ensureCmsLinkTargetExists(siteId: number, raw: string | nu
       where: publiclyVisibleContentWhere(siteId, ref.id),
       columns: { id: true, channelId: true },
     });
-    if (!target || !(await getEffectivelyEnabledCmsChannelIds(siteId)).has(target.channelId)) throw new HTTPException(400, { message: '内部链接只能指向当前站点公开可见的内容' });
+    if (!target || !(await getEffectivelyEnabledCmsChannelIds(siteId)).has(target.channelId))
+      throw new HTTPException(400, { message: '内部链接只能指向当前站点公开可见的内容' });
     return;
   }
 
@@ -305,7 +338,8 @@ export async function ensureCmsLinkTargetExists(siteId: number, raw: string | nu
     where: and(eq(cmsChannels.id, ref.id), eq(cmsChannels.siteId, siteId), eq(cmsChannels.status, 'enabled')),
     columns: { id: true },
   });
-  if (!target || !(await getEffectivelyEnabledCmsChannelIds(siteId)).has(target.id)) throw new HTTPException(400, { message: '内部链接指向的栏目不存在或已停用' });
+  if (!target || !(await getEffectivelyEnabledCmsChannelIds(siteId)).has(target.id))
+    throw new HTTPException(400, { message: '内部链接指向的栏目不存在或已停用' });
 }
 
 /**

@@ -23,7 +23,11 @@ vi.mock('./snapshot', () => ({
   invalidateLicenseSnapshot: vi.fn(),
   evaluatePayloadStatus: vi.fn(),
 }));
-vi.mock('./installation', () => ({ ensureInstallation: vi.fn(), readLicenseEpoch: vi.fn(), bumpLicenseEpoch: vi.fn() }));
+vi.mock('./installation', () => ({
+  ensureInstallation: vi.fn(),
+  readLicenseEpoch: vi.fn(),
+  bumpLicenseEpoch: vi.fn(),
+}));
 vi.mock('../../middleware/auth', () => ({ authMiddleware: vi.fn() }));
 vi.mock('../../middleware/guard', () => ({ guard: vi.fn() }));
 vi.mock('../../middleware/platform-admin', () => ({ platformAdminOnly: vi.fn() }));
@@ -94,17 +98,20 @@ function memberMarketingApp() {
   const authenticated = vi.fn();
   const handled = vi.fn();
   const credential: MiddlewareHandler = async (c, next) => {
-    if (c.req.header('authorization') !== 'Bearer member-test-token') return c.json(errBody('会员登录已失效', 401), 401);
+    if (c.req.header('authorization') !== 'Bearer member-test-token')
+      return c.json(errBody('会员登录已失效', 401), 401);
     authenticated();
     await next();
   };
-  router.openapiRoutes([defineContractRoute(memberMarketingContract.myRecords, {
-    middleware: [credential],
-    handler: async (c) => {
-      handled();
-      return c.json(okBody([]), 200);
-    },
-  })] as const);
+  router.openapiRoutes([
+    defineContractRoute(memberMarketingContract.myRecords, {
+      middleware: [credential],
+      handler: async (c) => {
+        handled();
+        return c.json(okBody([]), 200);
+      },
+    }),
+  ] as const);
   const app = new OpenAPIHono();
   // 刻意不加域挂载门控：确保会员契约自身仍执行授权。
   app.route(memberMarketingContract.basePath, router);

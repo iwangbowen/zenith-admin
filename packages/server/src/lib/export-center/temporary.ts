@@ -11,8 +11,11 @@ export async function cleanupAbandonedExportTemps(root = tmpdir(), now = Date.no
     try {
       const info = await lstat(path);
       if (info.isSymbolicLink() || now - info.mtimeMs <= MAX_TEMP_AGE_MS) continue;
-      await rm(path, { recursive: true, force: true }); deleted++;
-    } catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error; }
+      await rm(path, { recursive: true, force: true });
+      deleted++;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+    }
   }
   return deleted;
 }

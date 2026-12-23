@@ -18,10 +18,7 @@ export const {
 
 export type PushSendLogListParams = NonNullable<QueryOf<typeof pushSendLogContract.list>>;
 
-export const {
-  keys: pushSendLogKeys,
-  useList: usePushSendLogList,
-} = createResourceQueries(pushSendLogContract);
+export const { keys: pushSendLogKeys, useList: usePushSendLogList } = createResourceQueries(pushSendLogContract);
 
 /** 测试发送：产生一条发送记录 → 失效记录域（列表 + 统计）；配置本身不变 */
 export function useTestPushSend() {

@@ -3,7 +3,12 @@ import { createMiddleware } from 'hono/factory';
 import type { JwtPayload } from './auth';
 import { setAuditAfter, setAuditBefore, runWithOperationPermissions, type AppEnv } from '../lib/context';
 import { isSuperAdmin, getUserPermissions } from '../lib/permissions';
-import { clampAuditJson, sliceUtf8Text, AUDIT_REQUEST_BODY_BUDGET_BYTES, AUDIT_SNAPSHOT_BUDGET_BYTES } from '../lib/audit-clamp';
+import {
+  clampAuditJson,
+  sliceUtf8Text,
+  AUDIT_REQUEST_BODY_BUDGET_BYTES,
+  AUDIT_SNAPSHOT_BUDGET_BYTES,
+} from '../lib/audit-clamp';
 import { redactBody, truncateVarchar } from '../lib/sanitize';
 import { db } from '../db';
 import { operationLogSubjects, operationLogs } from '../db/schema';
@@ -59,7 +64,8 @@ async function writeOperationLog(
 ) {
   try {
     const user = c.get('user') as JwtPayload | undefined;
-    if (subjects.length > 0 && subjectTenantId === undefined) throw new Error('Audit subjects require their business tenant');
+    if (subjects.length > 0 && subjectTenantId === undefined)
+      throw new Error('Audit subjects require their business tenant');
     const tenantId = subjectTenantId !== undefined ? subjectTenantId : user ? getEffectiveTenantId(user) : null;
     const ip = getClientIp(c);
     const ua = c.req.header('user-agent') ?? '';
@@ -101,19 +107,28 @@ async function writeOperationLog(
     };
 
     await db.transaction(async (tx) => {
-      const [operationLog] = await tx.insert(operationLogs).values(operationLogValues).returning({ id: operationLogs.id });
+      const [operationLog] = await tx
+        .insert(operationLogs)
+        .values(operationLogValues)
+        .returning({ id: operationLogs.id });
       if (!operationLog) throw new Error('Operation audit insert returned no row');
       if (subjects.length === 0) return;
-      await tx.insert(operationLogSubjects).values(subjects.map((subject) => ({
-        operationLogId: operationLog.id,
-        tenantId,
-        entityType: subject.type,
-        entityKey: subject.key,
-        role: subject.role,
-      })));
+      await tx.insert(operationLogSubjects).values(
+        subjects.map((subject) => ({
+          operationLogId: operationLog.id,
+          tenantId,
+          entityType: subject.type,
+          entityKey: subject.key,
+          role: subject.role,
+        })),
+      );
     });
   } catch (err) {
-    logger.error('[audit] operation and subjects were not persisted', { err, correlationId: c.get('requestId'), path: c.req.path });
+    logger.error('[audit] operation and subjects were not persisted', {
+      err,
+      correlationId: c.get('requestId'),
+      path: c.req.path,
+    });
   }
 }
 
@@ -159,7 +174,7 @@ export function guard(opts: GuardOptions) {
       if (isSuperAdmin(user)) operationPermissions = perms;
       else {
         const userPerms = await getUserPermissions(user.userId);
-        operationPermissions = perms.filter(permission => userPerms.includes(permission));
+        operationPermissions = perms.filter((permission) => userPerms.includes(permission));
         if (!operationPermissions.length) return c.json(errBody('权限不足', 403), 403);
       }
     }
@@ -213,7 +228,17 @@ export function guard(opts: GuardOptions) {
           } catch {
             // 响应体读取失败，忽略
           }
-          await writeOperationLog(c, auditOpts, durationMs, body, beforeData, afterData, responseBodyStr, auditSubjects, auditTenantId);
+          await writeOperationLog(
+            c,
+            auditOpts,
+            durationMs,
+            body,
+            beforeData,
+            afterData,
+            responseBodyStr,
+            auditSubjects,
+            auditTenantId,
+          );
         })().catch((err) => logger.error('[audit] operation audit failed', { err, path: c.req.path }));
       });
       return;

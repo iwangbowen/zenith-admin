@@ -30,12 +30,20 @@ export function gbToBytes(gb: number | null | undefined): number | null {
 
 /** 空间类型对应的默认配额（字节）；0 = 不限 */
 export function defaultQuotaBytes(settings: DriveSettings, type: DriveSpaceType): number {
-  const gb = type === 'personal' ? settings.personalQuotaGb : type === 'department' ? settings.departmentQuotaGb : settings.teamQuotaGb;
+  const gb =
+    type === 'personal'
+      ? settings.personalQuotaGb
+      : type === 'department'
+        ? settings.departmentQuotaGb
+        : settings.teamQuotaGb;
   return Math.round(gb * GB_BYTES);
 }
 
 /** 生效配额：空间显式配额优先，否则按类型取系统默认 */
-export function effectiveQuotaBytes(settings: DriveSettings, space: { type: DriveSpaceType; quotaBytes: number | null }): number {
+export function effectiveQuotaBytes(
+  settings: DriveSettings,
+  space: { type: DriveSpaceType; quotaBytes: number | null },
+): number {
   return space.quotaBytes ?? defaultQuotaBytes(settings, space.type);
 }
 

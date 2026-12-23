@@ -7,16 +7,43 @@ import { buildListResult } from '../../lib/list-query';
 import { eq, asc, desc, and, or, inArray, notInArray, isNull, isNotNull, ne, lt, gt, sql, type SQL } from 'drizzle-orm';
 import { db } from '../../db';
 import { withCmsPublicGeneration } from './cms-generation-storage.service';
-import { cmsContents, cmsContentTags, cmsContentChannels, cmsContentRelations, cmsContentWorkingCopies, cmsChannels, cmsTags, cmsEditorialNotes, users } from '../../db/schema';
+import {
+  cmsContents,
+  cmsContentTags,
+  cmsContentChannels,
+  cmsContentRelations,
+  cmsContentWorkingCopies,
+  cmsChannels,
+  cmsTags,
+  cmsEditorialNotes,
+  users,
+} from '../../db/schema';
 import type { CmsContentRow, CmsTagRow } from '../../db/schema';
 import dayjs from 'dayjs';
-import { DATE_FORMAT, formatDate, formatTimestamps, parseDateRangeStart, parseDateRangeEnd, APP_TIME_ZONE } from '../../lib/datetime';
+import {
+  DATE_FORMAT,
+  formatDate,
+  formatTimestamps,
+  parseDateRangeStart,
+  parseDateRangeEnd,
+  APP_TIME_ZONE,
+} from '../../lib/datetime';
 import { cmsWallClockAt } from './cms-wall-clock';
 import { pickEntity } from '../../lib/entity-map';
 import { buildWhere, dateRangeConditions, withPagination, keywordCondition } from '../../lib/where-helpers';
 import { getAccessibleChannelIds, assertChannelAccess } from './cms-channels.service';
 import { assertSiteAccess, ensureCmsSiteExists } from './cms-sites.service';
-import { CMS_CONTENT_CALENDAR_DAY_ITEM_LIMIT, cmsContentContract, cmsContentSchema, type CmsContentCalendarEventKind, type CmsContentCalendarItem, type CmsEditorialStatus, type CmsContentRevisionSnapshot, type CmsBodyDocument, type CmsModelField } from '@zenith/shared/cms';
+import {
+  CMS_CONTENT_CALENDAR_DAY_ITEM_LIMIT,
+  cmsContentContract,
+  cmsContentSchema,
+  type CmsContentCalendarEventKind,
+  type CmsContentCalendarItem,
+  type CmsEditorialStatus,
+  type CmsContentRevisionSnapshot,
+  type CmsBodyDocument,
+  type CmsModelField,
+} from '@zenith/shared/cms';
 import { resolveCmsContentRow, resolveCmsContentRows } from './cms-resource-refs.service';
 import { buildCmsContentUrls } from './cms-urls';
 import { getEffectivelyEnabledCmsChannelIds } from './cms-channel-visibility.service';
@@ -39,31 +66,47 @@ export type ResolvedCmsContentRow = CmsContentRow & { coverThumb: string | null 
 export type ResolvedCmsContentListRow = CmsContentListRow & { coverThumb: string | null };
 
 /** 后台列表项：全行映射去掉正文与两个大 JSONB，与契约 `cmsContentListItemSchema` 对齐 */
-export function mapCmsContentListItem(row: Omit<CmsContentMapRow, 'body'>, extra?: {
-  channelName?: string | null;
-  lockedByName?: string | null;
-  canonicalUrl?: string | null;
-  previewUrl?: string | null;
-  listFields?: Record<string, unknown>;
-  modelFields?: CmsModelField[];
-}) {
+export function mapCmsContentListItem(
+  row: Omit<CmsContentMapRow, 'body'>,
+  extra?: {
+    channelName?: string | null;
+    lockedByName?: string | null;
+    canonicalUrl?: string | null;
+    previewUrl?: string | null;
+    listFields?: Record<string, unknown>;
+    modelFields?: CmsModelField[];
+  },
+) {
   const { body: _body, extend: _extend, mediaData: _mediaData, ...item } = mapCmsContent({ ...row, body: null }, extra);
   return { ...item, listFields: extra?.listFields ?? {}, modelFields: extra?.modelFields ?? [] };
 }
 
 /** `mapCmsContent` 不读取 search_vector，列表投影行补上 `body: null` 即可复用同一映射 */
-type CmsContentMapRow = Omit<CmsContentRow, 'searchVector'> & { coverThumb?: string | null; editorialStatus?: CmsEditorialStatus; publishedRevisionId?: number | null; submittedRevisionId?: number | null; approvedRevisionId?: number | null; hasUnpublishedChanges?: boolean; bodyDocument?: CmsBodyDocument | null; modelVersionId?: number | null; assetVersions?: Record<string, number> };
+type CmsContentMapRow = Omit<CmsContentRow, 'searchVector'> & {
+  coverThumb?: string | null;
+  editorialStatus?: CmsEditorialStatus;
+  publishedRevisionId?: number | null;
+  submittedRevisionId?: number | null;
+  approvedRevisionId?: number | null;
+  hasUnpublishedChanges?: boolean;
+  bodyDocument?: CmsBodyDocument | null;
+  modelVersionId?: number | null;
+  assetVersions?: Record<string, number>;
+};
 
-export function mapCmsContent(row: CmsContentMapRow, extra?: {
-  channelName?: string | null;
-  tags?: CmsTagRow[];
-  extraChannelIds?: number[];
-  relatedIds?: number[];
-  mappingSourceTitle?: string | null;
-  lockedByName?: string | null;
-  canonicalUrl?: string | null;
-  previewUrl?: string | null;
-}) {
+export function mapCmsContent(
+  row: CmsContentMapRow,
+  extra?: {
+    channelName?: string | null;
+    tags?: CmsTagRow[];
+    extraChannelIds?: number[];
+    relatedIds?: number[];
+    mappingSourceTitle?: string | null;
+    lockedByName?: string | null;
+    canonicalUrl?: string | null;
+    previewUrl?: string | null;
+  },
+) {
   return pickEntity(cmsContentSchema, row, {
     editorialStatus: row.editorialStatus ?? 'clean',
     publishedRevisionId: row.publishedRevisionId ?? null,
@@ -87,7 +130,15 @@ export function mapCmsContent(row: CmsContentMapRow, extra?: {
 }
 
 function mapCmsTagBrief(t: CmsTagRow) {
-  return { id: t.id, siteId: t.siteId, name: t.name, slug: t.slug, groupName: t.groupName ?? null, contentCount: t.contentCount, ...formatTimestamps(t) };
+  return {
+    id: t.id,
+    siteId: t.siteId,
+    name: t.name,
+    slug: t.slug,
+    groupName: t.groupName ?? null,
+    contentCount: t.contentCount,
+    ...formatTimestamps(t),
+  };
 }
 
 // ─── 前置校验 ─────────────────────────────────────────────────────────────────
@@ -104,7 +155,11 @@ export async function getCmsContent(id: number, options?: { skipAccessCheck?: bo
 export async function getCmsContentForApproval(id: number, instanceId: number) {
   await requireBusinessApprovalInstance(instanceId, 'cms_content', String(id));
   const revision = await getCmsReviewRevision(id, instanceId);
-  return { ...await loadAuthorizedCmsContent(revision.payload, revision.snapshot), revisionId: revision.id, contentHash: revision.hash };
+  return {
+    ...(await loadAuthorizedCmsContent(revision.payload, revision.snapshot)),
+    revisionId: revision.id,
+    contentHash: revision.hash,
+  };
 }
 
 async function loadAuthorizedCmsContent(identity: CmsContentRow, revisionSnapshot?: CmsContentRevisionSnapshot) {
@@ -113,17 +168,52 @@ async function loadAuthorizedCmsContent(identity: CmsContentRow, revisionSnapsho
   const content = cmsRevisionToContentRow(identity, snapshot);
   const [site, channel, tags] = await Promise.all([
     ensureCmsSiteExists(identity.siteId),
-    db.query.cmsChannels.findFirst({ where: eq(cmsChannels.id, snapshot.channelId), columns: { name: true, path: true, detailPathRule: true } }),
-    snapshot.tagIds.length ? db.select().from(cmsTags).where(and(eq(cmsTags.siteId, identity.siteId), inArray(cmsTags.id, snapshot.tagIds))) : Promise.resolve([]),
+    db.query.cmsChannels.findFirst({
+      where: eq(cmsChannels.id, snapshot.channelId),
+      columns: { name: true, path: true, detailPathRule: true },
+    }),
+    snapshot.tagIds.length
+      ? db
+          .select()
+          .from(cmsTags)
+          .where(and(eq(cmsTags.siteId, identity.siteId), inArray(cmsTags.id, snapshot.tagIds)))
+      : Promise.resolve([]),
   ]);
   const resolved = await resolveCmsContentRow(content, site.id);
-  const urls = buildCmsContentUrls(resolved, { siteCode: site.code, channelPath: channel?.path, detailPathRule: channel?.detailPathRule });
-  const [modelVersion] = snapshot.modelVersionId ? await db.select().from(cmsModelVersions).where(eq(cmsModelVersions.id, snapshot.modelVersionId)).limit(1) : [];
-  return { ...mapCmsContent({ ...resolved, version: working.version, updatedAt: working.updatedAt, rejectReason: working.rejectReason,
-    editorialStatus: working.editorialStatus, publishedRevisionId: working.publishedRevisionId, submittedRevisionId: working.submittedRevisionId,
-    approvedRevisionId: working.approvedRevisionId, hasUnpublishedChanges: working.publishedRevisionId == null || working.publicationHash !== working.publishedHash,
-    bodyDocument: snapshot.bodyDocument, modelVersionId: snapshot.modelVersionId, assetVersions: snapshot.assetVersions,
-  }, { channelName: channel?.name, ...urls, tags, extraChannelIds: snapshot.extraChannelIds, relatedIds: snapshot.relatedIds }), modelFields: modelVersion?.fields ?? [] };
+  const urls = buildCmsContentUrls(resolved, {
+    siteCode: site.code,
+    channelPath: channel?.path,
+    detailPathRule: channel?.detailPathRule,
+  });
+  const [modelVersion] = snapshot.modelVersionId
+    ? await db.select().from(cmsModelVersions).where(eq(cmsModelVersions.id, snapshot.modelVersionId)).limit(1)
+    : [];
+  return {
+    ...mapCmsContent(
+      {
+        ...resolved,
+        version: working.version,
+        updatedAt: working.updatedAt,
+        rejectReason: working.rejectReason,
+        editorialStatus: working.editorialStatus,
+        publishedRevisionId: working.publishedRevisionId,
+        submittedRevisionId: working.submittedRevisionId,
+        approvedRevisionId: working.approvedRevisionId,
+        hasUnpublishedChanges: working.publishedRevisionId == null || working.publicationHash !== working.publishedHash,
+        bodyDocument: snapshot.bodyDocument,
+        modelVersionId: snapshot.modelVersionId,
+        assetVersions: snapshot.assetVersions,
+      },
+      {
+        channelName: channel?.name,
+        ...urls,
+        tags,
+        extraChannelIds: snapshot.extraChannelIds,
+        relatedIds: snapshot.relatedIds,
+      },
+    ),
+    modelFields: modelVersion?.fields ?? [],
+  };
 }
 
 // ─── 列表 ─────────────────────────────────────────────────────────────────────
@@ -144,33 +234,70 @@ export async function buildCmsContentListWhere(q: CmsContentListFilter): Promise
   const calendarEnd = parseDateRangeEnd(q.calendarTo)?.toISOString();
   const workingCondition = buildWhere(
     eq(cmsContentWorkingCopies.contentId, cmsContents.id),
-    q.calendarFrom || q.calendarTo ? or(...['scheduledAt', 'expireAt', 'dueAt'].map((field) => {
-      const at = cmsWallClockAt(sql`${cmsContentWorkingCopies.snapshot}->>${field}`);
-      return buildWhere(calendarStart ? sql`(${at}) >= ${calendarStart}::timestamptz` : undefined, calendarEnd ? sql`(${at}) <= ${calendarEnd}::timestamptz` : undefined);
-    })) : undefined,
+    q.calendarFrom || q.calendarTo
+      ? or(
+          ...['scheduledAt', 'expireAt', 'dueAt'].map((field) => {
+            const at = cmsWallClockAt(sql`${cmsContentWorkingCopies.snapshot}->>${field}`);
+            return buildWhere(
+              calendarStart ? sql`(${at}) >= ${calendarStart}::timestamptz` : undefined,
+              calendarEnd ? sql`(${at}) <= ${calendarEnd}::timestamptz` : undefined,
+            );
+          }),
+        )
+      : undefined,
     q.channelId ? eq(workingChannel, q.channelId) : undefined,
     accessibleChannelIds !== null ? inArray(workingChannel, accessibleChannelIds) : undefined,
     q.editorialStatus ? eq(cmsContentWorkingCopies.editorialStatus, q.editorialStatus) : undefined,
     q.modelId ? sql`(${cmsContentWorkingCopies.snapshot}->>'modelId')::integer = ${q.modelId}` : undefined,
     q.ownerId ? sql`(${cmsContentWorkingCopies.snapshot}->>'ownerId')::integer = ${q.ownerId}` : undefined,
     q.locale ? sql`${cmsContentWorkingCopies.snapshot}->>'locale' = ${q.locale}` : undefined,
-    q.hasUnpublishedChanges !== undefined ? (q.hasUnpublishedChanges ? cmsWorkingHasUnpublishedChanges() : sql`not ${cmsWorkingHasUnpublishedChanges()}`) : undefined,
-    q.tags ? sql`${cmsContentWorkingCopies.snapshot}->'tagIds' @> ${JSON.stringify(q.tags.split(',').map(Number))}::jsonb` : undefined,
-    keywordCondition(q.keyword, [sql`${cmsContentWorkingCopies.snapshot}->>'title'`, sql`${cmsContentWorkingCopies.snapshot}->>'author'`], 'ilike'),
+    q.hasUnpublishedChanges !== undefined
+      ? q.hasUnpublishedChanges
+        ? cmsWorkingHasUnpublishedChanges()
+        : sql`not ${cmsWorkingHasUnpublishedChanges()}`
+      : undefined,
+    q.tags
+      ? sql`${cmsContentWorkingCopies.snapshot}->'tagIds' @> ${JSON.stringify(q.tags.split(',').map(Number))}::jsonb`
+      : undefined,
+    keywordCondition(
+      q.keyword,
+      [sql`${cmsContentWorkingCopies.snapshot}->>'title'`, sql`${cmsContentWorkingCopies.snapshot}->>'author'`],
+      'ilike',
+    ),
     q.isTop !== undefined ? sql`(${cmsContentWorkingCopies.snapshot}->>'isTop')::boolean = ${q.isTop}` : undefined,
-    q.isRecommend !== undefined ? sql`(${cmsContentWorkingCopies.snapshot}->>'isRecommend')::boolean = ${q.isRecommend}` : undefined,
+    q.isRecommend !== undefined
+      ? sql`(${cmsContentWorkingCopies.snapshot}->>'isRecommend')::boolean = ${q.isRecommend}`
+      : undefined,
     q.isHot !== undefined ? sql`(${cmsContentWorkingCopies.snapshot}->>'isHot')::boolean = ${q.isHot}` : undefined,
-    q.isOriginal !== undefined ? sql`(${cmsContentWorkingCopies.snapshot}->>'isOriginal')::boolean = ${q.isOriginal}` : undefined,
+    q.isOriginal !== undefined
+      ? sql`(${cmsContentWorkingCopies.snapshot}->>'isOriginal')::boolean = ${q.isOriginal}`
+      : undefined,
     // 待办口径与内容生产指标（getCmsEditorialMetrics）一致：比較用服务端 now()，保证看板数字与列表结果对得上
-    q.overdue !== undefined ? (q.overdue
-      ? and(ne(cmsContentWorkingCopies.editorialStatus, 'clean'), sql`${cmsWallClockAt(sql`${cmsContentWorkingCopies.snapshot}->>'dueAt'`)} < now()`)
-      : or(eq(cmsContentWorkingCopies.editorialStatus, 'clean'), sql`${cmsWallClockAt(sql`${cmsContentWorkingCopies.snapshot}->>'dueAt'`)} >= now()`, sql`nullif(${cmsContentWorkingCopies.snapshot}->>'dueAt', '') is null`)) : undefined,
-    q.scheduled !== undefined ? (q.scheduled
-      ? sql`${cmsWallClockAt(sql`${cmsContentWorkingCopies.snapshot}->>'scheduledAt'`)} > now()`
-      : or(sql`${cmsWallClockAt(sql`${cmsContentWorkingCopies.snapshot}->>'scheduledAt'`)} <= now()`, sql`nullif(${cmsContentWorkingCopies.snapshot}->>'scheduledAt', '') is null`)) : undefined,
-    q.hasUnresolvedNotes !== undefined ? (q.hasUnresolvedNotes
-      ? sql`exists (select 1 from ${cmsEditorialNotes} where ${cmsEditorialNotes.contentId} = ${cmsContents.id} and ${cmsEditorialNotes.resolved} = false)`
-      : sql`not exists (select 1 from ${cmsEditorialNotes} where ${cmsEditorialNotes.contentId} = ${cmsContents.id} and ${cmsEditorialNotes.resolved} = false)`) : undefined,
+    q.overdue !== undefined
+      ? q.overdue
+        ? and(
+            ne(cmsContentWorkingCopies.editorialStatus, 'clean'),
+            sql`${cmsWallClockAt(sql`${cmsContentWorkingCopies.snapshot}->>'dueAt'`)} < now()`,
+          )
+        : or(
+            eq(cmsContentWorkingCopies.editorialStatus, 'clean'),
+            sql`${cmsWallClockAt(sql`${cmsContentWorkingCopies.snapshot}->>'dueAt'`)} >= now()`,
+            sql`nullif(${cmsContentWorkingCopies.snapshot}->>'dueAt', '') is null`,
+          )
+      : undefined,
+    q.scheduled !== undefined
+      ? q.scheduled
+        ? sql`${cmsWallClockAt(sql`${cmsContentWorkingCopies.snapshot}->>'scheduledAt'`)} > now()`
+        : or(
+            sql`${cmsWallClockAt(sql`${cmsContentWorkingCopies.snapshot}->>'scheduledAt'`)} <= now()`,
+            sql`nullif(${cmsContentWorkingCopies.snapshot}->>'scheduledAt', '') is null`,
+          )
+      : undefined,
+    q.hasUnresolvedNotes !== undefined
+      ? q.hasUnresolvedNotes
+        ? sql`exists (select 1 from ${cmsEditorialNotes} where ${cmsEditorialNotes.contentId} = ${cmsContents.id} and ${cmsEditorialNotes.resolved} = false)`
+        : sql`not exists (select 1 from ${cmsEditorialNotes} where ${cmsEditorialNotes.contentId} = ${cmsContents.id} and ${cmsEditorialNotes.resolved} = false)`
+      : undefined,
   );
 
   return buildWhere(
@@ -193,22 +320,40 @@ export async function loadCmsContentListRows(q: CmsContentListFilter, options: {
   const { extend: _extend, mediaData: _mediaData, ...adminColumns } = cmsContentListColumns;
   // Explicit joins preserve the working-copy subquery's table identity.
   // Relational findMany remaps every column in raw SQL to its root alias.
-  const rows = await db.select({ ...adminColumns,
-    channel: { name: cmsChannels.name, path: cmsChannels.path, detailPathRule: cmsChannels.detailPathRule },
-    lockedByUser: { nickname: users.nickname },
-  }).from(cmsContents).leftJoin(cmsChannels, eq(cmsChannels.id, cmsContents.channelId))
-    .leftJoin(users, eq(users.id, cmsContents.lockedBy)).where(where)
-    .orderBy(...(q.sortBy
-      ? [sql`${q.sortOrder === 'asc' ? asc(cmsContents[q.sortBy]) : desc(cmsContents[q.sortBy])} nulls last`, desc(cmsContents.id)]
-      : [desc(cmsContents.isTop), desc(cmsContents.topWeight), desc(cmsContents.id)])).limit(options.limit).offset(options.offset ?? 0);
+  const rows = await db
+    .select({
+      ...adminColumns,
+      channel: { name: cmsChannels.name, path: cmsChannels.path, detailPathRule: cmsChannels.detailPathRule },
+      lockedByUser: { nickname: users.nickname },
+    })
+    .from(cmsContents)
+    .leftJoin(cmsChannels, eq(cmsChannels.id, cmsContents.channelId))
+    .leftJoin(users, eq(users.id, cmsContents.lockedBy))
+    .where(where)
+    .orderBy(
+      ...(q.sortBy
+        ? [
+            sql`${q.sortOrder === 'asc' ? asc(cmsContents[q.sortBy]) : desc(cmsContents[q.sortBy])} nulls last`,
+            desc(cmsContents.id),
+          ]
+        : [desc(cmsContents.isTop), desc(cmsContents.topWeight), desc(cmsContents.id)]),
+    )
+    .limit(options.limit)
+    .offset(options.offset ?? 0);
   if (!rows.length) return [];
-  const drafts = await db.select({
-    publicationHash: cmsContentWorkingCopies.publicationHash, publishedHash: cmsContentWorkingCopies.publishedHash,
-    contentId: cmsContentWorkingCopies.contentId, version: cmsContentWorkingCopies.version,
-    editorialStatus: cmsContentWorkingCopies.editorialStatus, updatedAt: cmsContentWorkingCopies.updatedAt,
-    rejectReason: cmsContentWorkingCopies.rejectReason, publishedRevisionId: cmsContentWorkingCopies.publishedRevisionId,
-    submittedRevisionId: cmsContentWorkingCopies.submittedRevisionId, approvedRevisionId: cmsContentWorkingCopies.approvedRevisionId,
-    snapshot: sql<Omit<CmsContentRevisionSnapshot, 'body' | 'bodyDocument'>>`jsonb_set(
+  const drafts = await db
+    .select({
+      publicationHash: cmsContentWorkingCopies.publicationHash,
+      publishedHash: cmsContentWorkingCopies.publishedHash,
+      contentId: cmsContentWorkingCopies.contentId,
+      version: cmsContentWorkingCopies.version,
+      editorialStatus: cmsContentWorkingCopies.editorialStatus,
+      updatedAt: cmsContentWorkingCopies.updatedAt,
+      rejectReason: cmsContentWorkingCopies.rejectReason,
+      publishedRevisionId: cmsContentWorkingCopies.publishedRevisionId,
+      submittedRevisionId: cmsContentWorkingCopies.submittedRevisionId,
+      approvedRevisionId: cmsContentWorkingCopies.approvedRevisionId,
+      snapshot: sql<Omit<CmsContentRevisionSnapshot, 'body' | 'bodyDocument'>>`jsonb_set(
       ${cmsContentWorkingCopies.snapshot} - 'body' - 'bodyDocument' - 'mediaData' - 'attachments', '{extend}',
       coalesce((select jsonb_object_agg(entry.key, entry.value)
         from jsonb_each(coalesce(${cmsContentWorkingCopies.snapshot}->'extend', '{}'::jsonb)) entry
@@ -216,33 +361,78 @@ export async function loadCmsContentListRows(q: CmsContentListFilter, options: {
           jsonb_array_elements(model_version.fields) field
           where model_version.id = (${cmsContentWorkingCopies.snapshot}->>'modelVersionId')::integer
             and field->>'name' = entry.key and field->>'showInList' = 'true')), '{}'::jsonb))`,
-  }).from(cmsContentWorkingCopies).where(inArray(cmsContentWorkingCopies.contentId, rows.map((row) => row.id)));
+    })
+    .from(cmsContentWorkingCopies)
+    .where(
+      inArray(
+        cmsContentWorkingCopies.contentId,
+        rows.map((row) => row.id),
+      ),
+    );
   const draftMap = new Map(drafts.map((draft) => [draft.contentId, draft]));
-  const channels = await db.select().from(cmsChannels).where(inArray(cmsChannels.id, [...new Set(drafts.map((draft) => draft.snapshot.channelId))]));
+  const channels = await db
+    .select()
+    .from(cmsChannels)
+    .where(inArray(cmsChannels.id, [...new Set(drafts.map((draft) => draft.snapshot.channelId))]));
   const channelMap = new Map(channels.map((channel) => [channel.id, channel]));
-  const modelVersionIds = [...new Set(drafts.flatMap((draft) => draft.snapshot.modelVersionId ? [draft.snapshot.modelVersionId] : []))];
-  const modelVersions = modelVersionIds.length ? await db.select({ id: cmsModelVersions.id, fields: cmsModelVersions.fields }).from(cmsModelVersions).where(inArray(cmsModelVersions.id, modelVersionIds)) : [];
-  const listFieldsByVersion = new Map(modelVersions.map((version) => [version.id, version.fields.filter((field) => field.showInList).map((field) => field.name)]));
+  const modelVersionIds = [
+    ...new Set(drafts.flatMap((draft) => (draft.snapshot.modelVersionId ? [draft.snapshot.modelVersionId] : []))),
+  ];
+  const modelVersions = modelVersionIds.length
+    ? await db
+        .select({ id: cmsModelVersions.id, fields: cmsModelVersions.fields })
+        .from(cmsModelVersions)
+        .where(inArray(cmsModelVersions.id, modelVersionIds))
+    : [];
+  const listFieldsByVersion = new Map(
+    modelVersions.map((version) => [
+      version.id,
+      version.fields.filter((field) => field.showInList).map((field) => field.name),
+    ]),
+  );
   const modelFieldsByVersion = new Map(modelVersions.map((version) => [version.id, version.fields]));
   const editorialRows = rows.map((row) => {
     const draft = requireRow(draftMap.get(row.id), '内容缺少工作稿', 409);
-    return { ...cmsRevisionToContentRow({ ...row, body: null, searchVector: null, extend: {}, mediaData: {}, attachments: [] }, { ...draft.snapshot, body: null, bodyDocument: null, mediaData: {}, attachments: [] }), body: null,
-      version: draft.version, editorialStatus: draft.editorialStatus, publishedRevisionId: draft.publishedRevisionId,
-      submittedRevisionId: draft.submittedRevisionId, approvedRevisionId: draft.approvedRevisionId,
-      hasUnpublishedChanges: draft.publishedRevisionId == null || draft.publicationHash !== draft.publishedHash, updatedAt: draft.updatedAt, rejectReason: draft.rejectReason };
+    return {
+      ...cmsRevisionToContentRow(
+        { ...row, body: null, searchVector: null, extend: {}, mediaData: {}, attachments: [] },
+        { ...draft.snapshot, body: null, bodyDocument: null, mediaData: {}, attachments: [] },
+      ),
+      body: null,
+      version: draft.version,
+      editorialStatus: draft.editorialStatus,
+      publishedRevisionId: draft.publishedRevisionId,
+      submittedRevisionId: draft.submittedRevisionId,
+      approvedRevisionId: draft.approvedRevisionId,
+      hasUnpublishedChanges: draft.publishedRevisionId == null || draft.publicationHash !== draft.publishedHash,
+      updatedAt: draft.updatedAt,
+      rejectReason: draft.rejectReason,
+    };
   });
   const resolvedRows = await resolveCmsContentRows(editorialRows, q.siteId);
   return resolvedRows.map((row) => {
     const channel = channelMap.get(row.channelId);
-    const listFields = Object.fromEntries((listFieldsByVersion.get(row.modelVersionId ?? 0) ?? []).map((name) => [name, row.extend[name]]));
-    return mapCmsContentListItem(row, { listFields, modelFields: modelFieldsByVersion.get(row.modelVersionId ?? 0) ?? [], channelName: channel?.name, ...buildCmsContentUrls(row, { siteCode: site.code, channelPath: channel?.path, detailPathRule: channel?.detailPathRule }) });
+    const listFields = Object.fromEntries(
+      (listFieldsByVersion.get(row.modelVersionId ?? 0) ?? []).map((name) => [name, row.extend[name]]),
+    );
+    return mapCmsContentListItem(row, {
+      listFields,
+      modelFields: modelFieldsByVersion.get(row.modelVersionId ?? 0) ?? [],
+      channelName: channel?.name,
+      ...buildCmsContentUrls(row, {
+        siteCode: site.code,
+        channelPath: channel?.path,
+        detailPathRule: channel?.detailPathRule,
+      }),
+    });
   });
 }
 
 export async function listCmsContents(q: QueryOutputOf<typeof cmsContentContract.list>) {
   const where = await buildCmsContentListWhere(q);
   return buildListResult({
-    page: q.page, pageSize: q.pageSize,
+    page: q.page,
+    pageSize: q.pageSize,
     count: () => db.$count(cmsContents, where),
     rows: () => loadCmsContentListRows(q, { limit: q.pageSize, offset: (q.page - 1) * q.pageSize }),
   });
@@ -275,13 +465,14 @@ export async function getCmsContentCalendar(q: QueryOutputOf<typeof cmsContentCo
   const start = monthStart.toISOString();
   const end = monthStart.add(1, 'month').toISOString();
 
-  const where = buildWhere(
-    eq(cmsContents.siteId, q.siteId),
-    isNull(cmsContents.deletedAt),
-    isNull(cmsContents.archivedAt),
-    accessibleChannelIds !== null ? inArray(cmsContents.channelId, accessibleChannelIds) : undefined,
-    scopeCondition,
-  ) ?? sql`true`;
+  const where =
+    buildWhere(
+      eq(cmsContents.siteId, q.siteId),
+      isNull(cmsContents.deletedAt),
+      isNull(cmsContents.archivedAt),
+      accessibleChannelIds !== null ? inArray(cmsContents.channelId, accessibleChannelIds) : undefined,
+      scopeCondition,
+    ) ?? sql`true`;
 
   // 四类事件用 `values` 摊平后再按月份区间过滤：任一类落在本月即成为一条日历事件。
   const rows = await db.execute<{ contentId: number; title: string; kind: CmsContentCalendarEventKind; at: Date }>(sql`
@@ -302,7 +493,10 @@ export async function getCmsContentCalendar(q: QueryOutputOf<typeof cmsContentCo
     order by calendar_event.at asc, ${cmsContents.id} desc
   `);
 
-  const days = new Map<string, { date: string; counts: Record<CmsContentCalendarEventKind, number>; items: CmsContentCalendarItem[] }>();
+  const days = new Map<
+    string,
+    { date: string; counts: Record<CmsContentCalendarEventKind, number>; items: CmsContentCalendarItem[] }
+  >();
   for (const row of rows) {
     const date = formatDate(row.at);
     let day = days.get(date);
@@ -311,9 +505,13 @@ export async function getCmsContentCalendar(q: QueryOutputOf<typeof cmsContentCo
       days.set(date, day);
     }
     day.counts[row.kind] += 1;
-    if (day.items.length < CMS_CONTENT_CALENDAR_DAY_ITEM_LIMIT) day.items.push({ contentId: row.contentId, title: row.title, kind: row.kind });
+    if (day.items.length < CMS_CONTENT_CALENDAR_DAY_ITEM_LIMIT)
+      day.items.push({ contentId: row.contentId, title: row.title, kind: row.kind });
   }
-  for (const day of days.values()) day.items.sort((a, b) => CALENDAR_KIND_ORDER.indexOf(a.kind) - CALENDAR_KIND_ORDER.indexOf(b.kind) || b.contentId - a.contentId);
+  for (const day of days.values())
+    day.items.sort(
+      (a, b) => CALENDAR_KIND_ORDER.indexOf(a.kind) - CALENDAR_KIND_ORDER.indexOf(b.kind) || b.contentId - a.contentId,
+    );
   return [...days.values()].sort((a, b) => a.date.localeCompare(b.date));
 }
 
@@ -330,7 +528,13 @@ export async function checkCmsContentTitle(siteId: number, title: string, exclud
     accessibleChannelIds !== null ? inArray(cmsContents.channelId, accessibleChannelIds) : undefined,
     excludeId ? ne(cmsContents.id, excludeId) : undefined,
   );
-  const rows = await db.select({ id: cmsContents.id, title: sql<string>`${cmsContentWorkingCopies.snapshot}->>'title'`, status: cmsContents.status, channelId: cmsContents.channelId })
+  const rows = await db
+    .select({
+      id: cmsContents.id,
+      title: sql<string>`${cmsContentWorkingCopies.snapshot}->>'title'`,
+      status: cmsContents.status,
+      channelId: cmsContents.channelId,
+    })
     .from(cmsContents)
     .innerJoin(cmsContentWorkingCopies, eq(cmsContentWorkingCopies.contentId, cmsContents.id))
     .where(where)
@@ -343,22 +547,23 @@ export async function checkCmsContentTitle(siteId: number, title: string, exclud
 }
 
 // ─── 前台查询（渲染上下文使用）────────────────────────────────────────────────
-const publishedWhere = (siteId: number) => and(
-  eq(cmsContents.siteId, siteId),
-  eq(cmsContents.status, 'published'),
-  isNull(cmsContents.deletedAt),
-  // 过期内容即使调度 worker 尚未运行也不能继续出现在任何公开查询中。
-  or(isNull(cmsContents.expireAt), gt(cmsContents.expireAt, cmsGenerationNow())),
-)!;
+const publishedWhere = (siteId: number) =>
+  and(
+    eq(cmsContents.siteId, siteId),
+    eq(cmsContents.status, 'published'),
+    isNull(cmsContents.deletedAt),
+    // 过期内容即使调度 worker 尚未运行也不能继续出现在任何公开查询中。
+    or(isNull(cmsContents.expireAt), gt(cmsContents.expireAt, cmsGenerationNow())),
+  )!;
 
 /** 栏目下已发布内容分页（含以此为副栏目的内容；归档内容不参与聚合；置顶权重优先，发布时间倒序） */
 async function query_listPublishedContents(siteId: number, channelId: number, page: number, pageSize: number) {
   const effectiveChannelIds = await getEffectivelyEnabledCmsChannelIds(siteId);
   if (!effectiveChannelIds.has(channelId)) return { total: 0, rows: [] as ResolvedCmsContentListRow[] };
-  const extraIdsQuery = db.select({ contentId: cmsContentChannels.contentId })
-    .from(cmsContentChannels).where(and(
-      eq(cmsContentChannels.channelId, channelId),
-    ));
+  const extraIdsQuery = db
+    .select({ contentId: cmsContentChannels.contentId })
+    .from(cmsContentChannels)
+    .where(and(eq(cmsContentChannels.channelId, channelId)));
   // 目标栏目已在上面确认为有效栏目，「有效栏目」约束只需落在副栏目聚合分支（内容自身主栏目必须有效）；
   // 若把 channel_id IN (全部有效栏目) 放在外层 AND，规划器会以全站栏目驱动扫描、逐行过滤到本栏目，
   // 堆块访问量随站点总内容数而非栏目内容数增长。
@@ -373,8 +578,17 @@ async function query_listPublishedContents(siteId: number, channelId: number, pa
   const [total, rows] = await Promise.all([
     db.$count(cmsContents, where),
     withPagination(
-      db.select(cmsContentListColumns).from(cmsContents).where(where)
-        .orderBy(desc(cmsContents.isTop), desc(cmsContents.topWeight), desc(cmsContents.sort), desc(cmsContents.publishedAt), desc(cmsContents.id))
+      db
+        .select(cmsContentListColumns)
+        .from(cmsContents)
+        .where(where)
+        .orderBy(
+          desc(cmsContents.isTop),
+          desc(cmsContents.topWeight),
+          desc(cmsContents.sort),
+          desc(cmsContents.publishedAt),
+          desc(cmsContents.id),
+        )
         .$dynamic(),
       page,
       pageSize,
@@ -386,12 +600,36 @@ async function query_listPublishedContents(siteId: number, channelId: number, pa
 /** 首页区块：最新 / 推荐 / 热门（归档内容不参与）；三组行合并做一次素材解析（内容大量重叠，素材 id 只查一遍） */
 async function query_listHomeContents(siteId: number, limit = 10) {
   const effectiveChannelIds = await getEffectivelyEnabledCmsChannelIds(siteId);
-  if (effectiveChannelIds.size === 0) return { latest: [] as ResolvedCmsContentListRow[], recommended: [] as ResolvedCmsContentListRow[], hot: [] as ResolvedCmsContentListRow[] };
-  const base = and(publishedWhere(siteId), isNull(cmsContents.archivedAt), inArray(cmsContents.channelId, [...effectiveChannelIds]))!;
+  if (effectiveChannelIds.size === 0)
+    return {
+      latest: [] as ResolvedCmsContentListRow[],
+      recommended: [] as ResolvedCmsContentListRow[],
+      hot: [] as ResolvedCmsContentListRow[],
+    };
+  const base = and(
+    publishedWhere(siteId),
+    isNull(cmsContents.archivedAt),
+    inArray(cmsContents.channelId, [...effectiveChannelIds]),
+  )!;
   const [latest, recommended, hot] = await Promise.all([
-    db.select(cmsContentListColumns).from(cmsContents).where(base).orderBy(desc(cmsContents.publishedAt), desc(cmsContents.id)).limit(limit),
-    db.select(cmsContentListColumns).from(cmsContents).where(and(base, eq(cmsContents.isRecommend, true))).orderBy(desc(cmsContents.publishedAt), desc(cmsContents.id)).limit(limit),
-    db.select(cmsContentListColumns).from(cmsContents).where(and(base, eq(cmsContents.isHot, true))).orderBy(desc(cmsContents.viewCount), desc(cmsContents.id)).limit(limit),
+    db
+      .select(cmsContentListColumns)
+      .from(cmsContents)
+      .where(base)
+      .orderBy(desc(cmsContents.publishedAt), desc(cmsContents.id))
+      .limit(limit),
+    db
+      .select(cmsContentListColumns)
+      .from(cmsContents)
+      .where(and(base, eq(cmsContents.isRecommend, true)))
+      .orderBy(desc(cmsContents.publishedAt), desc(cmsContents.id))
+      .limit(limit),
+    db
+      .select(cmsContentListColumns)
+      .from(cmsContents)
+      .where(and(base, eq(cmsContents.isHot, true)))
+      .orderBy(desc(cmsContents.viewCount), desc(cmsContents.id))
+      .limit(limit),
   ]);
   const resolved = await resolveCmsContentRows([...latest, ...recommended, ...hot], siteId);
   return {
@@ -402,11 +640,17 @@ async function query_listHomeContents(siteId: number, limit = 10) {
 }
 
 /** 前台详情（按 id 或 slug）；返回 null 表示 404 */
-async function query_getPublishedContent(siteId: number, channelId: number, idOrSlug: string): Promise<ResolvedCmsContentRow | null> {
+async function query_getPublishedContent(
+  siteId: number,
+  channelId: number,
+  idOrSlug: string,
+): Promise<ResolvedCmsContentRow | null> {
   if (!(await getEffectivelyEnabledCmsChannelIds(siteId)).has(channelId)) return null;
   const numericId = /^\d+$/.test(idOrSlug) ? Number(idOrSlug) : null;
   const matcher = numericId !== null ? eq(cmsContents.id, numericId) : eq(cmsContents.slug, idOrSlug);
-  const [row] = await db.select().from(cmsContents)
+  const [row] = await db
+    .select()
+    .from(cmsContents)
     .where(and(publishedWhere(siteId), eq(cmsContents.channelId, channelId), matcher))
     .limit(1);
   return row ? resolveCmsContentRow(row, siteId) : null;
@@ -429,13 +673,19 @@ async function query_findPublishedContentByStaticPath(
   if (!path || !path.endsWith('.html')) return null;
 
   const find = async (staticPath: string) => {
-    const [row] = await db.select().from(cmsContents).where(and(
-      eq(cmsContents.siteId, siteId),
-      eq(cmsContents.staticPath, staticPath),
-      eq(cmsContents.status, 'published'),
-      isNull(cmsContents.deletedAt),
-      or(isNull(cmsContents.expireAt), gt(cmsContents.expireAt, cmsGenerationNow())),
-    )).limit(1);
+    const [row] = await db
+      .select()
+      .from(cmsContents)
+      .where(
+        and(
+          eq(cmsContents.siteId, siteId),
+          eq(cmsContents.staticPath, staticPath),
+          eq(cmsContents.status, 'published'),
+          isNull(cmsContents.deletedAt),
+          or(isNull(cmsContents.expireAt), gt(cmsContents.expireAt, cmsGenerationNow())),
+        ),
+      )
+      .limit(1);
     return row ?? null;
   };
 
@@ -457,8 +707,12 @@ async function query_findPublishedContentByStaticPath(
 async function query_getPublishedContentById(siteId: number, id: number): Promise<ResolvedCmsContentRow | null> {
   const effectiveChannelIds = await getEffectivelyEnabledCmsChannelIds(siteId);
   if (effectiveChannelIds.size === 0) return null;
-  const [row] = await db.select().from(cmsContents)
-    .where(and(publishedWhere(siteId), inArray(cmsContents.channelId, [...effectiveChannelIds]), eq(cmsContents.id, id)))
+  const [row] = await db
+    .select()
+    .from(cmsContents)
+    .where(
+      and(publishedWhere(siteId), inArray(cmsContents.channelId, [...effectiveChannelIds]), eq(cmsContents.id, id)),
+    )
     .limit(1);
   return row ? resolveCmsContentRow(row, siteId) : null;
 }
@@ -493,14 +747,33 @@ export async function resolveContentBodyExtend(
 }
 
 /** 上一篇 / 下一篇（同栏目按发布时间序；跳过归档内容）：只取拼「标题 + 链接」所需的列 */
-async function query_getAdjacentContents(row: Pick<CmsContentRow, 'id' | 'siteId' | 'channelId' | 'publishedAt' | 'createdAt'>) {
+async function query_getAdjacentContents(
+  row: Pick<CmsContentRow, 'id' | 'siteId' | 'channelId' | 'publishedAt' | 'createdAt'>,
+) {
   const effectiveChannelIds = await getEffectivelyEnabledCmsChannelIds(row.siteId);
-  if (!effectiveChannelIds.has(row.channelId)) return { prev: null as CmsContentLinkRow | null, next: null as CmsContentLinkRow | null };
-  const base = and(publishedWhere(row.siteId), isNull(cmsContents.archivedAt), inArray(cmsContents.channelId, [...effectiveChannelIds]), eq(cmsContents.channelId, row.channelId), ne(cmsContents.id, row.id))!;
+  if (!effectiveChannelIds.has(row.channelId))
+    return { prev: null as CmsContentLinkRow | null, next: null as CmsContentLinkRow | null };
+  const base = and(
+    publishedWhere(row.siteId),
+    isNull(cmsContents.archivedAt),
+    inArray(cmsContents.channelId, [...effectiveChannelIds]),
+    eq(cmsContents.channelId, row.channelId),
+    ne(cmsContents.id, row.id),
+  )!;
   const anchor = row.publishedAt ?? row.createdAt;
   const [prevRows, nextRows] = await Promise.all([
-    db.select(cmsContentLinkColumns).from(cmsContents).where(and(base, lt(cmsContents.publishedAt, anchor))).orderBy(desc(cmsContents.publishedAt), desc(cmsContents.id)).limit(1),
-    db.select(cmsContentLinkColumns).from(cmsContents).where(and(base, gt(cmsContents.publishedAt, anchor))).orderBy(asc(cmsContents.publishedAt), asc(cmsContents.id)).limit(1),
+    db
+      .select(cmsContentLinkColumns)
+      .from(cmsContents)
+      .where(and(base, lt(cmsContents.publishedAt, anchor)))
+      .orderBy(desc(cmsContents.publishedAt), desc(cmsContents.id))
+      .limit(1),
+    db
+      .select(cmsContentLinkColumns)
+      .from(cmsContents)
+      .where(and(base, gt(cmsContents.publishedAt, anchor)))
+      .orderBy(asc(cmsContents.publishedAt), asc(cmsContents.id))
+      .limit(1),
   ]);
   return { prev: prevRows[0] ?? null, next: nextRows[0] ?? null };
 }
@@ -515,30 +788,38 @@ export async function listContentTags(contentId: number): Promise<CmsTagRow[]> {
 }
 
 /** 详情页相关文章：手动关联优先（按 sort），不足 limit 时按共同标签自动补齐；只取拼「标题 + 链接」所需的列 */
-async function query_listRelatedContents(row: Pick<CmsContentRow, 'id' | 'siteId'>, limit = 5): Promise<CmsContentLinkRow[]> {
+async function query_listRelatedContents(
+  row: Pick<CmsContentRow, 'id' | 'siteId'>,
+  limit = 5,
+): Promise<CmsContentLinkRow[]> {
   const effectiveChannelIds = await getEffectivelyEnabledCmsChannelIds(row.siteId);
   if (effectiveChannelIds.size === 0) return [];
-  const visible = and(publishedWhere(row.siteId), isNull(cmsContents.archivedAt), inArray(cmsContents.channelId, [...effectiveChannelIds]))!;
-  const result: CmsContentLinkRow[] = await db.select(cmsContentLinkColumns)
+  const visible = and(
+    publishedWhere(row.siteId),
+    isNull(cmsContents.archivedAt),
+    inArray(cmsContents.channelId, [...effectiveChannelIds]),
+  )!;
+  const result: CmsContentLinkRow[] = await db
+    .select(cmsContentLinkColumns)
     .from(cmsContentRelations)
     .innerJoin(cmsContents, eq(cmsContentRelations.relatedId, cmsContents.id))
     .where(and(eq(cmsContentRelations.contentId, row.id), visible))
     .orderBy(asc(cmsContentRelations.sort), asc(cmsContents.id))
     .limit(limit);
   if (result.length < limit) {
-    const tagIdsQuery = db.select({ tagId: cmsContentTags.tagId }).from(cmsContentTags).where(and(
-      eq(cmsContentTags.contentId, row.id),
-    ));
-    const candidateIdsQuery = db.select({ contentId: cmsContentTags.contentId }).from(cmsContentTags).where(and(
-      inArray(cmsContentTags.tagId, tagIdsQuery),
-    ));
+    const tagIdsQuery = db
+      .select({ tagId: cmsContentTags.tagId })
+      .from(cmsContentTags)
+      .where(and(eq(cmsContentTags.contentId, row.id)));
+    const candidateIdsQuery = db
+      .select({ contentId: cmsContentTags.contentId })
+      .from(cmsContentTags)
+      .where(and(inArray(cmsContentTags.tagId, tagIdsQuery)));
     const excluded = [row.id, ...result.map((c) => c.id)];
-    const fill = await db.select(cmsContentLinkColumns).from(cmsContents)
-      .where(and(
-        visible,
-        inArray(cmsContents.id, candidateIdsQuery),
-        notInArray(cmsContents.id, excluded),
-      ))
+    const fill = await db
+      .select(cmsContentLinkColumns)
+      .from(cmsContents)
+      .where(and(visible, inArray(cmsContents.id, candidateIdsQuery), notInArray(cmsContents.id, excluded)))
       .orderBy(desc(cmsContents.publishedAt), desc(cmsContents.id))
       .limit(limit - result.length);
     result.push(...fill);
@@ -550,14 +831,23 @@ async function query_listRelatedContents(row: Pick<CmsContentRow, 'id' | 'siteId
 async function query_listPublishedContentsByTag(siteId: number, tagId: number, page: number, pageSize: number) {
   const effectiveChannelIds = await getEffectivelyEnabledCmsChannelIds(siteId);
   if (effectiveChannelIds.size === 0) return { total: 0, rows: [] as ResolvedCmsContentListRow[] };
-  const idsQuery = db.select({ contentId: cmsContentTags.contentId }).from(cmsContentTags).where(and(
-    eq(cmsContentTags.tagId, tagId),
-  ));
-  const where = and(publishedWhere(siteId), isNull(cmsContents.archivedAt), inArray(cmsContents.channelId, [...effectiveChannelIds]), inArray(cmsContents.id, idsQuery))!;
+  const idsQuery = db
+    .select({ contentId: cmsContentTags.contentId })
+    .from(cmsContentTags)
+    .where(and(eq(cmsContentTags.tagId, tagId)));
+  const where = and(
+    publishedWhere(siteId),
+    isNull(cmsContents.archivedAt),
+    inArray(cmsContents.channelId, [...effectiveChannelIds]),
+    inArray(cmsContents.id, idsQuery),
+  )!;
   const [total, rows] = await Promise.all([
     db.$count(cmsContents, where),
     withPagination(
-      db.select(cmsContentListColumns).from(cmsContents).where(where)
+      db
+        .select(cmsContentListColumns)
+        .from(cmsContents)
+        .where(where)
         .orderBy(desc(cmsContents.publishedAt), desc(cmsContents.id))
         .$dynamic(),
       page,

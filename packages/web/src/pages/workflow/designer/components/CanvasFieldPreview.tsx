@@ -5,7 +5,25 @@ import { PasswordInput } from '@/components/PasswordInput';
  * 让画布布局与最终填写页一致；交互（选中/拖拽/右键）由外层卡片壳负责。
  */
 import { memo, useContext } from 'react';
-import { Input, TextArea, InputNumber, DatePicker, TimePicker, Select, Cascader, RadioGroup, Radio, CheckboxGroup, Switch, Slider, TagInput, Rating, PinCode, Typography, Button } from '@douyinfe/semi-ui';
+import {
+  Input,
+  TextArea,
+  InputNumber,
+  DatePicker,
+  TimePicker,
+  Select,
+  Cascader,
+  RadioGroup,
+  Radio,
+  CheckboxGroup,
+  Switch,
+  Slider,
+  TagInput,
+  Rating,
+  PinCode,
+  Typography,
+  Button,
+} from '@douyinfe/semi-ui';
 import type { CascaderData } from '@douyinfe/semi-ui/lib/es/cascader';
 import { Paperclip, ImageIcon, PenTool } from 'lucide-react';
 import type { WorkflowFormField } from '@zenith/shared/workflow';
@@ -21,7 +39,11 @@ function optionList(field: WorkflowFormField, max = 4) {
 
 function cascaderTree(field: WorkflowFormField): CascaderData[] {
   const walk = (nodes: NonNullable<WorkflowFormField['cascaderOptions']>): CascaderData[] =>
-    nodes.map((n) => ({ label: n.label || n.value, value: n.value, ...(n.children?.length ? { children: walk(n.children) } : {}) }));
+    nodes.map((n) => ({
+      label: n.label || n.value,
+      value: n.value,
+      ...(n.children?.length ? { children: walk(n.children) } : {}),
+    }));
   return walk(field.cascaderOptions ?? []);
 }
 
@@ -49,7 +71,9 @@ function CanvasFieldPreview({ field }: Readonly<{ field: WorkflowFormField }>) {
     case 'amount':
       return (
         <InputNumber
-          style={w} disabled hideButtons={false}
+          style={w}
+          disabled
+          hideButtons={false}
           placeholder={field.placeholder ?? '0'}
           prefix={field.type === 'amount' ? '¥' : undefined}
           suffix={field.unit || undefined}
@@ -57,9 +81,26 @@ function CanvasFieldPreview({ field }: Readonly<{ field: WorkflowFormField }>) {
         />
       );
     case 'date':
-      return <DatePicker style={w} disabled type={dateFormatHasTime(field.dateFormat) ? 'dateTime' : dateFormatHasDay(field.dateFormat) ? 'date' : 'month'} format={toDateFnsToken(field.dateFormat)} placeholder={pickPlaceholder} />;
+      return (
+        <DatePicker
+          style={w}
+          disabled
+          type={
+            dateFormatHasTime(field.dateFormat) ? 'dateTime' : dateFormatHasDay(field.dateFormat) ? 'date' : 'month'
+          }
+          format={toDateFnsToken(field.dateFormat)}
+          placeholder={pickPlaceholder}
+        />
+      );
     case 'dateRange':
-      return <DatePicker style={w} disabled type={dateFormatHasTime(field.dateFormat) ? 'dateTimeRange' : 'dateRange'} format={toDateFnsToken(field.dateFormat)} />;
+      return (
+        <DatePicker
+          style={w}
+          disabled
+          type={dateFormatHasTime(field.dateFormat) ? 'dateTimeRange' : 'dateRange'}
+          format={toDateFnsToken(field.dateFormat)}
+        />
+      );
     case 'time':
       return <TimePicker style={w} disabled format={field.timeFormat ?? 'HH:mm'} placeholder={pickPlaceholder} />;
     case 'select':
@@ -81,7 +122,11 @@ function CanvasFieldPreview({ field }: Readonly<{ field: WorkflowFormField }>) {
     case 'radio':
       return (
         <RadioGroup disabled value={typeof field.defaultValue === 'string' ? field.defaultValue : undefined}>
-          {optionList(field).map((o) => <Radio key={o.value} value={o.value}>{o.label}</Radio>)}
+          {optionList(field).map((o) => (
+            <Radio key={o.value} value={o.value}>
+              {o.label}
+            </Radio>
+          ))}
         </RadioGroup>
       );
     case 'checkbox':
@@ -89,11 +134,20 @@ function CanvasFieldPreview({ field }: Readonly<{ field: WorkflowFormField }>) {
     case 'switch':
       return <Switch disabled checked={field.defaultValue === true} size="small" />;
     case 'slider':
-      return <Slider disabled min={field.min ?? 0} max={field.max ?? 100} value={typeof field.defaultValue === 'number' ? field.defaultValue : (field.min ?? 0)} />;
+      return (
+        <Slider
+          disabled
+          min={field.min ?? 0}
+          max={field.max ?? 100}
+          value={typeof field.defaultValue === 'number' ? field.defaultValue : (field.min ?? 0)}
+        />
+      );
     case 'nps':
       return (
         <div className="fd-canvas-preview__nps">
-          {Array.from({ length: 11 }, (_, i) => <span key={`nps-${i}`}>{i}</span>)}
+          {Array.from({ length: 11 }, (_, i) => (
+            <span key={`nps-${i}`}>{i}</span>
+          ))}
         </div>
       );
     case 'matrix': {
@@ -103,12 +157,16 @@ function CanvasFieldPreview({ field }: Readonly<{ field: WorkflowFormField }>) {
         <div className="fd-canvas-preview__matrix">
           <div className="fd-canvas-preview__matrix-row fd-canvas-preview__matrix-head">
             <span />
-            {cols.map((c) => <span key={c}>{c}</span>)}
+            {cols.map((c) => (
+              <span key={c}>{c}</span>
+            ))}
           </div>
           {rows.map((r) => (
             <div key={r} className="fd-canvas-preview__matrix-row">
               <span>{r}</span>
-              {cols.map((c) => <span key={c}>○</span>)}
+              {cols.map((c) => (
+                <span key={c}>○</span>
+              ))}
             </div>
           ))}
         </div>
@@ -126,7 +184,12 @@ function CanvasFieldPreview({ field }: Readonly<{ field: WorkflowFormField }>) {
     case 'rate':
       return <Rating disabled count={field.rateMax ?? 5} value={0} />;
     case 'colorPicker':
-      return <div className="fd-canvas-preview__color" style={{ background: typeof field.defaultValue === 'string' ? field.defaultValue : '#1677ff' }} />;
+      return (
+        <div
+          className="fd-canvas-preview__color"
+          style={{ background: typeof field.defaultValue === 'string' ? field.defaultValue : '#1677ff' }}
+        />
+      );
     case 'password':
       return <PasswordInput style={w} disabled placeholder={placeholder} />;
     case 'pinCode':
@@ -140,7 +203,16 @@ function CanvasFieldPreview({ field }: Readonly<{ field: WorkflowFormField }>) {
     case 'image':
       return <BlockPlaceholder icon={<ImageIcon size={14} />} text={`上传图片（最多 ${field.maxCount ?? 5} 张）`} />;
     case 'signature':
-      return <BlockPlaceholder icon={<PenTool size={14} />} text={signatureMode === 'image' || field.signaturePolicy === 'handwritten' ? '每次手写签名' : '个人签名 / 手写签名'} />;
+      return (
+        <BlockPlaceholder
+          icon={<PenTool size={14} />}
+          text={
+            signatureMode === 'image' || field.signaturePolicy === 'handwritten'
+              ? '每次手写签名'
+              : '个人签名 / 手写签名'
+          }
+        />
+      );
     case 'richtext':
       return <BlockPlaceholder icon={null} text="富文本编辑器" />;
     case 'description':
@@ -150,7 +222,14 @@ function CanvasFieldPreview({ field }: Readonly<{ field: WorkflowFormField }>) {
         </Typography.Text>
       );
     default:
-      return <Input style={w} disabled placeholder={placeholder} value={typeof field.defaultValue === 'string' ? field.defaultValue : undefined} />;
+      return (
+        <Input
+          style={w}
+          disabled
+          placeholder={placeholder}
+          value={typeof field.defaultValue === 'string' ? field.defaultValue : undefined}
+        />
+      );
   }
 }
 

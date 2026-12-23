@@ -20,6 +20,8 @@ describe('safe-url', () => {
   it('iframeSandboxFor drops allow-same-origin for same-origin embeds only', () => {
     expect(iframeSandboxFor(`${location.origin}/login`)).toBe('allow-scripts allow-popups allow-forms');
     expect(iframeSandboxFor('/public/dashboards/1')).toBe('allow-scripts allow-popups allow-forms');
-    expect(iframeSandboxFor('https://grafana.example.com/d/1')).toBe('allow-scripts allow-popups allow-forms allow-same-origin');
+    expect(iframeSandboxFor('https://grafana.example.com/d/1')).toBe(
+      'allow-scripts allow-popups allow-forms allow-same-origin',
+    );
   });
 });

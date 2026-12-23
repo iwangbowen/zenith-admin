@@ -22,10 +22,7 @@ const DEFAULT_TTL_DAYS = 60;
 /** 无版本段：`<data>.<sig>`，签名输入 `notification-unsubscribe:<data>`（已发出邮件中的链接依赖此格式） */
 const codec = createSignedTokenCodec<UnsubscribePayload>({ purpose: 'notification-unsubscribe' });
 
-export function createUnsubscribeToken(
-  payload: Omit<UnsubscribePayload, 'exp'>,
-  ttlDays = DEFAULT_TTL_DAYS,
-): string {
+export function createUnsubscribeToken(payload: Omit<UnsubscribePayload, 'exp'>, ttlDays = DEFAULT_TTL_DAYS): string {
   return codec.encode({ ...payload, exp: Date.now() + ttlDays * 86_400_000 });
 }
 

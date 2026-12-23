@@ -17,7 +17,11 @@ export function PaymentChannelTag({
 }) {
   const label = PAYMENT_CHANNEL_LABELS[channel];
   if (textOnly) return <>{label}</>;
-  return <Tag color={PAYMENT_CHANNEL_TAG_COLOR[channel]} size={size}>{label}</Tag>;
+  return (
+    <Tag color={PAYMENT_CHANNEL_TAG_COLOR[channel]} size={size}>
+      {label}
+    </Tag>
+  );
 }
 
 export function paymentMoneyColumn<T extends Data>(

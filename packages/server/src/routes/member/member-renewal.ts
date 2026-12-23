@@ -11,8 +11,12 @@ import { okBody, validationHook } from '../../lib/openapi-schemas';
 import { currentMemberId } from '../../lib/member-context';
 import { getClientIp } from '../../lib/request-helpers';
 import { lazyService } from '../../lib/lazy-service';
-const { getMyVipStatus, getVipPurchaseOffer, purchaseVip } = lazyService(() => import('../../services/member/member-vip-purchase.service'));
-const { deductMyRenewalNow, getMyRenewal, listRenewalPlans, signRenewal, terminateMyRenewal } = lazyService(() => import('../../services/member/member-renewal.service'));
+const { getMyVipStatus, getVipPurchaseOffer, purchaseVip } = lazyService(
+  () => import('../../services/member/member-vip-purchase.service'),
+);
+const { deductMyRenewalNow, getMyRenewal, listRenewalPlans, signRenewal, terminateMyRenewal } = lazyService(
+  () => import('../../services/member/member-renewal.service'),
+);
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 
@@ -38,7 +42,19 @@ const plansRoute = defineContractRoute(memberRenewalContract.plans, {
   middleware: member,
   handler: async (c) => {
     const plans = await listRenewalPlans(c.req.valid('query').applicationId, currentMemberId());
-    return c.json(okBody(plans.map((p) => ({ id: p.id, name: p.name, period: p.period, customDays: p.customDays ?? null, amount: p.amount, remark: p.remark ?? null }))), 200);
+    return c.json(
+      okBody(
+        plans.map((p) => ({
+          id: p.id,
+          name: p.name,
+          period: p.period,
+          customDays: p.customDays ?? null,
+          amount: p.amount,
+          remark: p.remark ?? null,
+        })),
+      ),
+      200,
+    );
   },
 });
 
@@ -62,9 +78,22 @@ const terminateRoute = defineContractRoute(memberRenewalContract.terminate, {
 
 const deductNowRoute = defineContractRoute(memberRenewalContract.deduct, {
   middleware: memberIdempotent,
-  handler: async (c) => c.json(okBody(await deductMyRenewalNow(currentMemberId(), c.req.valid('query').applicationId), '扣款执行完成'), 200),
+  handler: async (c) =>
+    c.json(
+      okBody(await deductMyRenewalNow(currentMemberId(), c.req.valid('query').applicationId), '扣款执行完成'),
+      200,
+    ),
 });
 
-router.openapiRoutes([purchaseOfferRoute, purchaseRoute, vipStatusRoute, plansRoute, myRenewalRoute, signRoute, terminateRoute, deductNowRoute] as const);
+router.openapiRoutes([
+  purchaseOfferRoute,
+  purchaseRoute,
+  vipStatusRoute,
+  plansRoute,
+  myRenewalRoute,
+  signRoute,
+  terminateRoute,
+  deductNowRoute,
+] as const);
 
 export default router;

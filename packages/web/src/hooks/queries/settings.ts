@@ -33,7 +33,8 @@ export const settingsKeys = {
 
 /** 泛型调用点用参数化操作类型保住 `SettingsEnvelope<M>`；运行时仍是契约上的原操作 */
 const getOp = <M extends SettingsModuleKey>(module: M) => settingsGetOp(module) as unknown as SettingsGetOperation<M>;
-const updateOp = <M extends SettingsModuleKey>(module: M) => settingsUpdateOp(module) as unknown as SettingsUpdateOperation<M>;
+const updateOp = <M extends SettingsModuleKey>(module: M) =>
+  settingsUpdateOp(module) as unknown as SettingsUpdateOperation<M>;
 
 /** 某模块的读取信封；`enabled` 用于按权限跳过请求 */
 export function useSettings<M extends SettingsModuleKey>(module: M, enabled = true) {
@@ -49,7 +50,11 @@ export function invalidateSettingsProjections(qc: QueryClient) {
 /**
  * 保存与恢复使用同一缓存写入链路，领域联动不受页面入口影响。
  */
-export async function applySettingsSaved<M extends SettingsModuleKey>(qc: QueryClient, module: M, saved: SettingsEnvelope<M>) {
+export async function applySettingsSaved<M extends SettingsModuleKey>(
+  qc: QueryClient,
+  module: M,
+  saved: SettingsEnvelope<M>,
+) {
   const previous = qc.getQueryData<SettingsEnvelope<M>>(settingsKeys.module(module));
   // 保存前发出的旧读取不能在写回新版本后重新覆盖当前信封。
   void qc.cancelQueries({ queryKey: settingsKeys.module(module), exact: true });

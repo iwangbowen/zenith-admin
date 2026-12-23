@@ -6,7 +6,13 @@ import { CronBuilderPopover } from '@/components/CronBuilderPopover';
 import { FormTimezoneSelect } from '@/components/FormTimezoneSelect';
 import { createOperationColumn } from '@/components/ResponsiveTableActions';
 import { formatDateTime } from '@/utils/date';
-import { dateTimeColumn, EMPTY_PLACEHOLDER, overflowTagColumn, renderEllipsis, useServerTableSort } from '@/utils/table-columns';
+import {
+  dateTimeColumn,
+  EMPTY_PLACEHOLDER,
+  overflowTagColumn,
+  renderEllipsis,
+  useServerTableSort,
+} from '@/utils/table-columns';
 import { reportAlertSortFields } from '@zenith/shared/report';
 import { usePermission } from '@/hooks/usePermission';
 import { useEditModal } from '@/hooks/useEditModal';
@@ -23,9 +29,19 @@ import {
 } from '@/hooks/queries/report-alerts';
 import { useReportDatasetDetail, useEnabledReportDatasets } from '@/hooks/queries/report-datasets';
 import { useReportMetricLookup } from '@/hooks/queries/report-metrics';
-import type { CreateReportAlertInput, ReportAlertAggregate, ReportAlertOp, ReportAlertRule, ReportDeliveryRun } from '@zenith/shared/report';
+import type {
+  CreateReportAlertInput,
+  ReportAlertAggregate,
+  ReportAlertOp,
+  ReportAlertRule,
+  ReportDeliveryRun,
+} from '@zenith/shared/report';
 import { NOTIFY_CHANNEL_LABELS } from '@zenith/shared/messaging';
-import { REPORT_DELIVERY_STATUS_LABELS, REPORT_DELIVERY_TRIGGER_LABELS, REPORT_MISFIRE_POLICY_OPTIONS } from '@zenith/shared/report';
+import {
+  REPORT_DELIVERY_STATUS_LABELS,
+  REPORT_DELIVERY_TRIGGER_LABELS,
+  REPORT_MISFIRE_POLICY_OPTIONS,
+} from '@zenith/shared/report';
 import { useDictItems } from '@/hooks/useDictItems';
 import { switchAlertSource } from './report-platform-utils';
 import { CreateButton } from '@/components/toolbar-controls';
@@ -42,7 +58,12 @@ interface SearchParams {
   enabled?: string;
 }
 
-const defaultSearchParams: SearchParams = { keyword: '', datasetId: undefined, metricId: undefined, enabled: undefined };
+const defaultSearchParams: SearchParams = {
+  keyword: '',
+  datasetId: undefined,
+  metricId: undefined,
+  enabled: undefined,
+};
 
 const aggregateOptions: Array<{ value: ReportAlertAggregate; label: string }> = [
   { value: 'sum', label: '求和 sum' },
@@ -79,7 +100,8 @@ const channelLabelMap: Record<'email' | 'inApp' | 'webhook', string> = {
 };
 
 function formatRule(record: ReportAlertRule) {
-  if (record.metricId) return `${record.metricName || `指标 #${record.metricId}`} ${opSymbolMap[record.op]} ${record.threshold}`;
+  if (record.metricId)
+    return `${record.metricName || `指标 #${record.metricId}`} ${opSymbolMap[record.op]} ${record.threshold}`;
   const scope = record.groupByField ? `按${record.groupByField}分组 · ` : '';
   return `${scope}${record.aggregate}(${record.aggregate === 'count' ? '*' : record.field || '-'}) ${opSymbolMap[record.op]} ${record.threshold}`;
 }
@@ -90,37 +112,25 @@ export default function AlertsPage() {
 
   const datasetsQuery = useEnabledReportDatasets();
   const datasets = useMemo(() => datasetsQuery.data ?? [], [datasetsQuery.data]);
-  const metricsQuery = useReportMetricLookup(
-    { status: 'published', limit: 100 },
-    hasPermission('report:metric:list'),
-  );
+  const metricsQuery = useReportMetricLookup({ status: 'published', limit: 100 }, hasPermission('report:metric:list'));
   const metrics = metricsQuery.data ?? [];
-
 
   const { selectedRowKeys, clear: clearSelection, rowSelection } = useRowSelection();
   const { sort, sortColumn, changeSort } = useServerTableSort(reportAlertSortFields);
-  const {
-    draftParams,
-    setDraftParams,
-    bind,
-    bindKeyword,
-    handleSearch,
-    handleReset,
-    resetPage,
-    tableProps,
-  } = useListPage({
-    defaults: defaultSearchParams,
-    listKey: reportAlertKeys.lists,
-    useList: useReportAlertList,
-    toQuery: (s) => ({
-      keyword: s.keyword,
-      datasetId: s.datasetId,
-      metricId: s.metricId,
-      enabled: s.enabled ? s.enabled === 'enabled' : undefined,
-    }),
-    extraQuery: sort,
-    table: { empty: '暂无预警', rowSelection: hasPermission('report:alert:update') ? rowSelection : undefined },
-  });
+  const { draftParams, setDraftParams, bind, bindKeyword, handleSearch, handleReset, resetPage, tableProps } =
+    useListPage({
+      defaults: defaultSearchParams,
+      listKey: reportAlertKeys.lists,
+      useList: useReportAlertList,
+      toQuery: (s) => ({
+        keyword: s.keyword,
+        datasetId: s.datasetId,
+        metricId: s.metricId,
+        enabled: s.enabled ? s.enabled === 'enabled' : undefined,
+      }),
+      extraQuery: sort,
+      table: { empty: '暂无预警', rowSelection: hasPermission('report:alert:update') ? rowSelection : undefined },
+    });
   const [historyTarget, setHistoryTarget] = useState<ReportAlertRule | null>(null);
   const [selectedDatasetId, setSelectedDatasetId] = useState<number | null>(null);
   const [sourceType, setSourceType] = useState<'dataset' | 'metric'>('dataset');
@@ -144,7 +154,18 @@ export default function AlertsPage() {
   const alertModal = useEditModal<ReportAlertRule, Record<string, unknown>, CreateReportAlertInput>({
     entityName: '预警',
     save: saveMutation,
-    defaults: { sourceType: 'dataset', aggregate: 'sum', op: 'gt', cron: '', timezone: DEFAULT_TIMEZONE, misfirePolicy: 'fire_once', channels: ['inApp'], silenceMins: 60, notifyOnRecover: false, enabled: 'enabled' },
+    defaults: {
+      sourceType: 'dataset',
+      aggregate: 'sum',
+      op: 'gt',
+      cron: '',
+      timezone: DEFAULT_TIMEZONE,
+      misfirePolicy: 'fire_once',
+      channels: ['inApp'],
+      silenceMins: 60,
+      notifyOnRecover: false,
+      enabled: 'enabled',
+    },
     toValues: (record) => ({
       name: record.name,
       datasetId: record.datasetId,
@@ -168,7 +189,10 @@ export default function AlertsPage() {
     }),
     beforeSave: buildPayload,
   });
-  const selectedDatasetFieldsQuery = useReportDatasetDetail(selectedDatasetId ?? undefined, alertModal.visible && !!selectedDatasetId);
+  const selectedDatasetFieldsQuery = useReportDatasetDetail(
+    selectedDatasetId ?? undefined,
+    alertModal.visible && !!selectedDatasetId,
+  );
   const selectedFields = selectedDatasetFieldsQuery.data?.fields ?? [];
 
   function openCreate() {
@@ -196,7 +220,7 @@ export default function AlertsPage() {
       name: String(values.name ?? ''),
       datasetId: sourceType === 'dataset' && values.datasetId ? Number(values.datasetId) : null,
       metricId: sourceType === 'metric' && values.metricId ? Number(values.metricId) : null,
-      field: sourceType === 'metric' || aggregate === 'count' ? null : (values.field ? String(values.field) : null),
+      field: sourceType === 'metric' || aggregate === 'count' ? null : values.field ? String(values.field) : null,
       groupByField: sourceType === 'metric' ? null : values.groupByField ? String(values.groupByField) : null,
       aggregate,
       op: values.op as ReportAlertOp,
@@ -248,27 +272,43 @@ export default function AlertsPage() {
   const columns: ColumnProps<ReportAlertRule>[] = [
     { title: '名称', dataIndex: 'name', minWidth: 180, ...sortColumn('name'), render: renderEllipsis },
     {
-      title: '来源', dataIndex: 'datasetName', width: 180,
+      title: '来源',
+      dataIndex: 'datasetName',
+      width: 180,
       render: (_: unknown, record) => (
         <span style={{ display: 'flex', alignItems: 'center', gap: 4, minWidth: 0 }}>
-          {record.metricId
-            ? <Tag color="purple" size="small" style={{ flexShrink: 0 }}>指标</Tag>
-            : <Tag color="blue" size="small" style={{ flexShrink: 0 }}>数据集</Tag>}
-          {renderEllipsis(record.metricId ? (record.metricName || `#${record.metricId}`) : (record.datasetName || `#${record.datasetId}`))}
+          {record.metricId ? (
+            <Tag color="purple" size="small" style={{ flexShrink: 0 }}>
+              指标
+            </Tag>
+          ) : (
+            <Tag color="blue" size="small" style={{ flexShrink: 0 }}>
+              数据集
+            </Tag>
+          )}
+          {renderEllipsis(
+            record.metricId ? record.metricName || `#${record.metricId}` : record.datasetName || `#${record.datasetId}`,
+          )}
         </span>
       ),
     },
-    { title: '规则', dataIndex: 'id', width: 180, render: (_: unknown, record: ReportAlertRule) => renderEllipsis(formatRule(record)) },
+    {
+      title: '规则',
+      dataIndex: 'id',
+      width: 180,
+      render: (_: unknown, record: ReportAlertRule) => renderEllipsis(formatRule(record)),
+    },
     overflowTagColumn<ReportAlertRule>({
       title: '通道',
       dataIndex: 'channels',
       width: 140,
       contentWidth: 108,
-      getItems: (channels) => ((channels as Array<'email' | 'inApp' | 'webhook'> | undefined) ?? []).map((channel) => ({
-        key: channel,
-        label: channelLabelMap[channel],
-        color: channel === 'email' ? 'blue' : channel === 'webhook' ? 'purple' : 'green',
-      })),
+      getItems: (channels) =>
+        ((channels as Array<'email' | 'inApp' | 'webhook'> | undefined) ?? []).map((channel) => ({
+          key: channel,
+          label: channelLabelMap[channel],
+          color: channel === 'email' ? 'blue' : channel === 'webhook' ? 'purple' : 'green',
+        })),
       tagSize: 'small',
       popoverWidth: 160,
     }),
@@ -291,20 +331,55 @@ export default function AlertsPage() {
     },
     { ...dateTimeColumn('下次执行', 'nextRunAt'), ...sortColumn('nextRunAt') },
     { title: '时区', dataIndex: 'timezone', width: 150, render: renderEllipsis },
-    { title: '错过策略', dataIndex: 'misfirePolicy', width: 110, render: (value: string) => REPORT_MISFIRE_POLICY_OPTIONS.find((item) => item.value === value)?.label ?? value },
+    {
+      title: '错过策略',
+      dataIndex: 'misfirePolicy',
+      width: 110,
+      render: (value: string) => REPORT_MISFIRE_POLICY_OPTIONS.find((item) => item.value === value)?.label ?? value,
+    },
     {
       title: '最近投递',
       dataIndex: 'lastDeliveryStatus',
       width: 220,
       render: (_: unknown, record: ReportAlertRule) => (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0, maxWidth: '100%', whiteSpace: 'nowrap' }}>
-          <Tag color={record.lastDeliveryStatus === 'success' ? 'green' : record.lastDeliveryStatus === 'failed' ? 'red' : record.lastDeliveryStatus === 'partial' ? 'orange' : record.lastDeliveryStatus === 'pending' ? 'blue' : 'grey'} size="small" style={{ flexShrink: 0 }}>
+        <div
+          style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0, maxWidth: '100%', whiteSpace: 'nowrap' }}
+        >
+          <Tag
+            color={
+              record.lastDeliveryStatus === 'success'
+                ? 'green'
+                : record.lastDeliveryStatus === 'failed'
+                  ? 'red'
+                  : record.lastDeliveryStatus === 'partial'
+                    ? 'orange'
+                    : record.lastDeliveryStatus === 'pending'
+                      ? 'blue'
+                      : 'grey'
+            }
+            size="small"
+            style={{ flexShrink: 0 }}
+          >
             {record.lastDeliveryStatus ? REPORT_DELIVERY_STATUS_LABELS[record.lastDeliveryStatus] : EMPTY_PLACEHOLDER}
           </Tag>
-          <Typography.Text type="tertiary" size="small" ellipsis={{ showTooltip: true }} style={{ minWidth: 0, flex: 1 }}>
+          <Typography.Text
+            type="tertiary"
+            size="small"
+            ellipsis={{ showTooltip: true }}
+            style={{ minWidth: 0, flex: 1 }}
+          >
             {record.lastDeliveryAt || '未投递'}
           </Typography.Text>
-          {record.lastDeliveryError ? <Typography.Text type="danger" size="small" ellipsis={{ showTooltip: true }} style={{ minWidth: 0, flex: 1 }}>{record.lastDeliveryError}</Typography.Text> : null}
+          {record.lastDeliveryError ? (
+            <Typography.Text
+              type="danger"
+              size="small"
+              ellipsis={{ showTooltip: true }}
+              style={{ minWidth: 0, flex: 1 }}
+            >
+              {record.lastDeliveryError}
+            </Typography.Text>
+          ) : null}
         </div>
       ),
     },
@@ -314,9 +389,15 @@ export default function AlertsPage() {
       width: 240,
       desktopInlineKeys: ['edit', 'evaluate', 'history'],
       actions: (record) => [
-        ...(hasPermission('report:alert:update') ? [{ key: 'edit', label: '编辑', onClick: () => openEdit(record) }] : []),
-        ...(hasPermission('report:alert:list') ? [{ key: 'evaluate', label: '评估', onClick: () => void handleEvaluate(record.id) }] : []),
-        ...(hasPermission('report:alert:list') ? [{ key: 'history', label: '历史', onClick: () => setHistoryTarget(record) }] : []),
+        ...(hasPermission('report:alert:update')
+          ? [{ key: 'edit', label: '编辑', onClick: () => openEdit(record) }]
+          : []),
+        ...(hasPermission('report:alert:list')
+          ? [{ key: 'evaluate', label: '评估', onClick: () => void handleEvaluate(record.id) }]
+          : []),
+        ...(hasPermission('report:alert:list')
+          ? [{ key: 'history', label: '历史', onClick: () => setHistoryTarget(record) }]
+          : []),
         deleteAction({
           hidden: !hasPermission('report:alert:delete'),
           title: '确定要删除吗？',
@@ -327,37 +408,51 @@ export default function AlertsPage() {
     }),
   ];
 
-  const renderBatchEnableBtn = () => selectedRowKeys.length > 0 && hasPermission('report:alert:update')
-    ? <Button onClick={() => handleBatchEnabled(true)}>批量启用</Button> : null;
-  const renderBatchDisableBtn = () => selectedRowKeys.length > 0 && hasPermission('report:alert:update')
-    ? <Button type="danger" onClick={() => handleBatchEnabled(false)}>批量停用</Button> : null;
+  const renderBatchEnableBtn = () =>
+    selectedRowKeys.length > 0 && hasPermission('report:alert:update') ? (
+      <Button onClick={() => handleBatchEnabled(true)}>批量启用</Button>
+    ) : null;
+  const renderBatchDisableBtn = () =>
+    selectedRowKeys.length > 0 && hasPermission('report:alert:update') ? (
+      <Button type="danger" onClick={() => handleBatchEnabled(false)}>
+        批量停用
+      </Button>
+    ) : null;
 
   return (
     <div className="page-container">
       <ListSearchToolbar
         keyword={<KeywordInput placeholder="搜索名称/备注" {...bindKeyword('keyword')} width={200} />}
-        filters={<><FilterSelect<number>
-          placeholder="全部数据集"
-          items={datasets.map((dataset) => ({ value: dataset.id, label: dataset.name }))}
-          value={draftParams.datasetId}
-          onChange={(value) => setDraftParams((prev) => ({ ...prev, datasetId: value, metricId: undefined }))}
-          width={180}
-          filter
-        /><FilterSelect<number>
-          placeholder="全部指标"
-          items={metrics.map((metric) => ({ value: metric.id, label: metric.name }))}
-          value={draftParams.metricId}
-          onChange={(value) => setDraftParams((prev) => ({ ...prev, metricId: value, datasetId: undefined }))}
-          width={180}
-          filter
-        /><StatusSelect
-          items={statusItems}
-          {...bind('enabled')}
-        /></>}
+        filters={
+          <>
+            <FilterSelect<number>
+              placeholder="全部数据集"
+              items={datasets.map((dataset) => ({ value: dataset.id, label: dataset.name }))}
+              value={draftParams.datasetId}
+              onChange={(value) => setDraftParams((prev) => ({ ...prev, datasetId: value, metricId: undefined }))}
+              width={180}
+              filter
+            />
+            <FilterSelect<number>
+              placeholder="全部指标"
+              items={metrics.map((metric) => ({ value: metric.id, label: metric.name }))}
+              value={draftParams.metricId}
+              onChange={(value) => setDraftParams((prev) => ({ ...prev, metricId: value, datasetId: undefined }))}
+              width={180}
+              filter
+            />
+            <StatusSelect items={statusItems} {...bind('enabled')} />
+          </>
+        }
         onSearch={handleSearch}
         onReset={handleReset}
         create={<CreateButton permission="report:alert:create" onClick={openCreate} />}
-        actions={<>{renderBatchEnableBtn()}{renderBatchDisableBtn()}</>}
+        actions={
+          <>
+            {renderBatchEnableBtn()}
+            {renderBatchDisableBtn()}
+          </>
+        }
         filterTitle="预警筛选"
       />
 
@@ -378,7 +473,9 @@ export default function AlertsPage() {
         footer={<ModalFooter {...alertModal.footerProps} okText={alertModal.isEdit ? '保存' : '创建'} />}
       >
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-          <Form key={alertModal.formKey} {...alertModal.formProps}
+          <Form
+            key={alertModal.formKey}
+            {...alertModal.formProps}
             onValueChange={(values, changedValues) => {
               // 只响应本次实际变更的字段；setValue 会同步重入 onValueChange，
               // 无条件处理会因闭包中的旧 state 造成无限递归（栈溢出崩溃）
@@ -395,59 +492,117 @@ export default function AlertsPage() {
                   alertModal.formApi.current?.setValue('field', undefined);
                 }
               }
-              if ('channels' in changed) setSelectedChannels(((values.channels ?? []) as Array<'email' | 'inApp' | 'webhook'>));
+              if ('channels' in changed)
+                setSelectedChannels((values.channels ?? []) as Array<'email' | 'inApp' | 'webhook'>);
               if ('cron' in changed && typeof values.cron === 'string') setCronExprValue(values.cron);
             }}
           >
             <Row gutter={24}>
               <Col xs={24} md={12}>
-                <Form.Input field="name" label="名称" rules={[{ required: true, message: '请输入名称' }]} maxLength={64} showClear />
+                <Form.Input
+                  field="name"
+                  label="名称"
+                  rules={[{ required: true, message: '请输入名称' }]}
+                  maxLength={64}
+                  showClear
+                />
               </Col>
               <Col xs={24} md={12}>
-                <Form.Select field="sourceType" label="来源类型" style={{ width: '100%' }}
-                  optionList={[{ value: 'dataset', label: '数据集' }, { value: 'metric', label: '指标' }]}
+                <Form.Select
+                  field="sourceType"
+                  label="来源类型"
+                  style={{ width: '100%' }}
+                  optionList={[
+                    { value: 'dataset', label: '数据集' },
+                    { value: 'metric', label: '指标' },
+                  ]}
                   onChange={(value) => {
                     const next = value as 'dataset' | 'metric';
                     setSourceType(next);
                     const reset = switchAlertSource(next);
                     Object.entries(reset).forEach(([key, item]) => alertModal.formApi.current?.setValue(key, item));
                     setSelectedDatasetId(null);
-                  }} />
+                  }}
+                />
               </Col>
               {sourceType === 'dataset' ? (
                 <>
                   <Col xs={24} md={12}>
-                    <Form.Select field="datasetId" label="数据集" style={{ width: '100%' }} rules={[{ required: true, message: '请选择数据集' }]} filter
-                      optionList={datasets.map((dataset) => ({ value: dataset.id, label: dataset.name }))} />
+                    <Form.Select
+                      field="datasetId"
+                      label="数据集"
+                      style={{ width: '100%' }}
+                      rules={[{ required: true, message: '请选择数据集' }]}
+                      filter
+                      optionList={datasets.map((dataset) => ({ value: dataset.id, label: dataset.name }))}
+                    />
                   </Col>
                   <Col xs={24} md={12}>
-                    <Form.Select field="aggregate" label="聚合方式" style={{ width: '100%' }} optionList={aggregateOptions} />
+                    <Form.Select
+                      field="aggregate"
+                      label="聚合方式"
+                      style={{ width: '100%' }}
+                      optionList={aggregateOptions}
+                    />
                   </Col>
                   <Col xs={24} md={12}>
-                    <Form.Select field="field" label="监控字段" style={{ width: '100%' }} disabled={selectedAggregate === 'count'}
+                    <Form.Select
+                      field="field"
+                      label="监控字段"
+                      style={{ width: '100%' }}
+                      disabled={selectedAggregate === 'count'}
                       placeholder={selectedAggregate === 'count' ? 'count 不需要选择字段' : '请选择监控字段'}
                       rules={selectedAggregate === 'count' ? [] : [{ required: true, message: '请选择监控字段' }]}
-                      extraText={selectedAggregate === 'count' ? undefined : '仅数值类型字段可参与 sum/avg/min/max 聚合'}
-                      optionList={(selectedAggregate === 'count' ? selectedFields : selectedFields.filter((field) => field.type === 'number'))
-                        .map((field) => ({ value: field.name, label: field.label ? `${field.label}（${field.name}）` : field.name }))} />
+                      extraText={
+                        selectedAggregate === 'count' ? undefined : '仅数值类型字段可参与 sum/avg/min/max 聚合'
+                      }
+                      optionList={(selectedAggregate === 'count'
+                        ? selectedFields
+                        : selectedFields.filter((field) => field.type === 'number')
+                      ).map((field) => ({
+                        value: field.name,
+                        label: field.label ? `${field.label}（${field.name}）` : field.name,
+                      }))}
+                    />
                   </Col>
                   <Col xs={24} md={12}>
-                    <Form.Select field="groupByField" label="分组维度" style={{ width: '100%' }} showClear
+                    <Form.Select
+                      field="groupByField"
+                      label="分组维度"
+                      style={{ width: '100%' }}
+                      showClear
                       placeholder="可选；按该字段分组聚合，任一组命中即触发"
-                      optionList={selectedFields.map((field) => ({ value: field.name, label: field.label ? `${field.label}（${field.name}）` : field.name }))} />
+                      optionList={selectedFields.map((field) => ({
+                        value: field.name,
+                        label: field.label ? `${field.label}（${field.name}）` : field.name,
+                      }))}
+                    />
                   </Col>
                 </>
               ) : (
                 <Col xs={24} md={12}>
-                  <Form.Select field="metricId" label="指标" style={{ width: '100%' }} rules={[{ required: true, message: '请选择指标' }]} filter
-                    optionList={metrics.filter((metric) => metric.status === 'published').map((metric) => ({ value: metric.id, label: `${metric.name}（${metric.code}）` }))} />
+                  <Form.Select
+                    field="metricId"
+                    label="指标"
+                    style={{ width: '100%' }}
+                    rules={[{ required: true, message: '请选择指标' }]}
+                    filter
+                    optionList={metrics
+                      .filter((metric) => metric.status === 'published')
+                      .map((metric) => ({ value: metric.id, label: `${metric.name}（${metric.code}）` }))}
+                  />
                 </Col>
               )}
               <Col xs={24} md={12}>
                 <Form.Select field="op" label="运算符" style={{ width: '100%' }} optionList={opOptions} />
               </Col>
               <Col xs={24} md={12}>
-                <Form.InputNumber field="threshold" label="阈值" style={{ width: '100%' }} rules={[{ required: true, message: '请输入阈值' }]} />
+                <Form.InputNumber
+                  field="threshold"
+                  label="阈值"
+                  style={{ width: '100%' }}
+                  rules={[{ required: true, message: '请输入阈值' }]}
+                />
               </Col>
               <Col xs={24} md={12}>
                 <Form.Input
@@ -456,7 +611,7 @@ export default function AlertsPage() {
                   placeholder="0 */5 * * * *"
                   helpText="留空=仅手动"
                   showClear
-                  addonAfter={(
+                  addonAfter={
                     <CronBuilderPopover
                       value={cronExprValue}
                       onApply={(expression) => {
@@ -464,18 +619,34 @@ export default function AlertsPage() {
                         setCronExprValue(expression);
                       }}
                     />
-                  )}
+                  }
                 />
               </Col>
               <Col xs={24} md={12}>
                 <FormTimezoneSelect />
               </Col>
               <Col xs={24} md={12}>
-                <Form.Select field="misfirePolicy" label="错过策略" style={{ width: '100%' }} optionList={REPORT_MISFIRE_POLICY_OPTIONS} />
+                <Form.Select
+                  field="misfirePolicy"
+                  label="错过策略"
+                  style={{ width: '100%' }}
+                  optionList={REPORT_MISFIRE_POLICY_OPTIONS}
+                />
               </Col>
               <Col xs={24} md={12}>
-                <Form.Select field="channels" label="通知通道" multiple maxTagCount={3} style={{ width: '100%' }} rules={[{ required: true, message: '至少选择一个通道' }]}
-                  optionList={[{ value: 'email', label: channelLabelMap.email }, { value: 'inApp', label: channelLabelMap.inApp }, { value: 'webhook', label: `${channelLabelMap.webhook}（企微/钉钉机器人）` }]} />
+                <Form.Select
+                  field="channels"
+                  label="通知通道"
+                  multiple
+                  maxTagCount={3}
+                  style={{ width: '100%' }}
+                  rules={[{ required: true, message: '至少选择一个通道' }]}
+                  optionList={[
+                    { value: 'email', label: channelLabelMap.email },
+                    { value: 'inApp', label: channelLabelMap.inApp },
+                    { value: 'webhook', label: `${channelLabelMap.webhook}（企微/钉钉机器人）` },
+                  ]}
+                />
               </Col>
               {selectedChannels.includes('email') && (
                 <Col xs={24} md={12}>
@@ -484,13 +655,25 @@ export default function AlertsPage() {
               )}
               {selectedChannels.includes('webhook') && (
                 <Col xs={24} md={12}>
-                  <Form.Input field="webhookUrl" label="Webhook 地址" placeholder="企微/钉钉机器人 Webhook URL 或通用 JSON 端点"
-                    rules={[{ required: true, message: '请填写 Webhook 地址' }]} showClear />
+                  <Form.Input
+                    field="webhookUrl"
+                    label="Webhook 地址"
+                    placeholder="企微/钉钉机器人 Webhook URL 或通用 JSON 端点"
+                    rules={[{ required: true, message: '请填写 Webhook 地址' }]}
+                    showClear
+                  />
                 </Col>
               )}
               <Col xs={24} md={12}>
-                <Form.InputNumber field="silenceMins" label="静默期(分)" min={0} max={10080} step={10} style={{ width: '100%' }}
-                  helpText="持续触发时，距上次通知不足该时长不重复通知；0=每次触发都通知" />
+                <Form.InputNumber
+                  field="silenceMins"
+                  label="静默期(分)"
+                  min={0}
+                  max={10080}
+                  step={10}
+                  style={{ width: '100%' }}
+                  helpText="持续触发时，距上次通知不足该时长不重复通知；0=每次触发都通知"
+                />
               </Col>
               <Col xs={24} md={12}>
                 <Form.Switch field="notifyOnRecover" label="恢复通知" extraText="从触发恢复正常时发送一条恢复通知" />
@@ -520,30 +703,69 @@ export default function AlertsPage() {
           size="small"
           loading={historyQuery.isFetching}
           dataSource={historyQuery.data?.list ?? []}
-          columns={[
-            { title: '类型', dataIndex: 'triggerType', width: 90, render: (value: string) => REPORT_DELIVERY_TRIGGER_LABELS[value as keyof typeof REPORT_DELIVERY_TRIGGER_LABELS] ?? value },
-            { title: '状态', dataIndex: 'status', width: 100, render: (value: string) => <Tag color={value === 'success' ? 'green' : value === 'failed' ? 'red' : value === 'partial' ? 'orange' : value === 'pending' ? 'blue' : 'grey'}>{REPORT_DELIVERY_STATUS_LABELS[value as keyof typeof REPORT_DELIVERY_STATUS_LABELS] ?? value}</Tag> },
-            { title: '值', dataIndex: 'lastValue', width: 80, render: (value: number | null) => value ?? EMPTY_PLACEHOLDER },
-            dateTimeColumn('开始时间', 'startedAt'),
-            dateTimeColumn('完成时间', 'completedAt'),
-            dateTimeColumn('确认时间', 'acknowledgedAt', { empty: '未确认' }),
-            {
-              title: '确认人', dataIndex: 'acknowledgedByName', width: 120,
-              render: (value: string | null) => value || EMPTY_PLACEHOLDER,
-            },
-            { title: '错误', dataIndex: 'errorMessage', minWidth: 220, render: renderEllipsis },
-            {
-              title: '操作',
-              dataIndex: 'id',
-              width: 100,
-              fixed: 'right',
-              render: (_: unknown, record: ReportDeliveryRun) => (
-                record.acknowledgedAt || !hasPermission('report:alert:update')
-                  ? <span style={{ color: '#999' }}>—</span>
-                  : <Button theme="borderless" size="small" onClick={() => void handleAcknowledge(record.id)}>确认</Button>
-              ),
-            },
-          ] as ColumnProps<ReportDeliveryRun>[]}
+          columns={
+            [
+              {
+                title: '类型',
+                dataIndex: 'triggerType',
+                width: 90,
+                render: (value: string) =>
+                  REPORT_DELIVERY_TRIGGER_LABELS[value as keyof typeof REPORT_DELIVERY_TRIGGER_LABELS] ?? value,
+              },
+              {
+                title: '状态',
+                dataIndex: 'status',
+                width: 100,
+                render: (value: string) => (
+                  <Tag
+                    color={
+                      value === 'success'
+                        ? 'green'
+                        : value === 'failed'
+                          ? 'red'
+                          : value === 'partial'
+                            ? 'orange'
+                            : value === 'pending'
+                              ? 'blue'
+                              : 'grey'
+                    }
+                  >
+                    {REPORT_DELIVERY_STATUS_LABELS[value as keyof typeof REPORT_DELIVERY_STATUS_LABELS] ?? value}
+                  </Tag>
+                ),
+              },
+              {
+                title: '值',
+                dataIndex: 'lastValue',
+                width: 80,
+                render: (value: number | null) => value ?? EMPTY_PLACEHOLDER,
+              },
+              dateTimeColumn('开始时间', 'startedAt'),
+              dateTimeColumn('完成时间', 'completedAt'),
+              dateTimeColumn('确认时间', 'acknowledgedAt', { empty: '未确认' }),
+              {
+                title: '确认人',
+                dataIndex: 'acknowledgedByName',
+                width: 120,
+                render: (value: string | null) => value || EMPTY_PLACEHOLDER,
+              },
+              { title: '错误', dataIndex: 'errorMessage', minWidth: 220, render: renderEllipsis },
+              {
+                title: '操作',
+                dataIndex: 'id',
+                width: 100,
+                fixed: 'right',
+                render: (_: unknown, record: ReportDeliveryRun) =>
+                  record.acknowledgedAt || !hasPermission('report:alert:update') ? (
+                    <span style={{ color: '#999' }}>—</span>
+                  ) : (
+                    <Button theme="borderless" size="small" onClick={() => void handleAcknowledge(record.id)}>
+                      确认
+                    </Button>
+                  ),
+              },
+            ] as ColumnProps<ReportDeliveryRun>[]
+          }
           pagination={false}
           empty="暂无执行历史"
         />

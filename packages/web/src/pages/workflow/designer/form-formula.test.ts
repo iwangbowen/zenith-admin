@@ -95,7 +95,13 @@ describe('evalFormula 扩展函数（F11）', () => {
   });
 
   it('LOOKUP 按明细列查表', () => {
-    const values = { items: [{ name: '甲', price: 10 }, { name: '乙', price: 20 }], pick: '乙' };
+    const values = {
+      items: [
+        { name: '甲', price: 10 },
+        { name: '乙', price: 20 },
+      ],
+      pick: '乙',
+    };
     expect(evalFormula('LOOKUP({pick}, {items.name}, {items.price})', values, 0)).toBe(20);
     expect(evalFormula('LOOKUP("丙", {items.name}, {items.price})', values, 0)).toBeNull();
   });

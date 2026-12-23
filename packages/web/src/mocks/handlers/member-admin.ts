@@ -47,15 +47,19 @@ function loginLogView(l: MemberLoginLog): MemberLoginLog {
 export const memberAdminHandlers = [
   mock(memberFulfillmentContract.walletTransaction, ({ params, request, ok }) => {
     const session = currentMockSession(request);
-    if (!session || session.viewingTenantId != null || !isMockPlatformAdmin(session.user)) return notFound('流水不存在', { status: 404 });
+    if (!session || session.viewingTenantId != null || !isMockPlatformAdmin(session.user))
+      return notFound('流水不存在', { status: 404 });
     const row = mockMemberWalletTxs.find((item) => item.id === params.id);
     return row ? ok({ ...row, paymentIntentNo: row.paymentIntentNo ?? null }) : notFound('流水不存在', { status: 404 });
   }),
   mock(memberFulfillmentContract.vipRenewal, ({ params, request, ok }) => {
     const session = currentMockSession(request);
-    if (!session || session.viewingTenantId != null || !isMockPlatformAdmin(session.user)) return notFound('续费记录不存在', { status: 404 });
+    if (!session || session.viewingTenantId != null || !isMockPlatformAdmin(session.user))
+      return notFound('续费记录不存在', { status: 404 });
     const row = mockVipRenewals.find((item) => item.id === params.id);
-    return row ? ok({ ...row, memberName: mockMembers.find((member) => member.id === row.memberId)?.nickname ?? null }) : notFound('续费记录不存在', { status: 404 });
+    return row
+      ? ok({ ...row, memberName: mockMembers.find((member) => member.id === row.memberId)?.nickname ?? null })
+      : notFound('续费记录不存在', { status: 404 });
   }),
   // ── 会员：批量操作（静态段先于 /:id）────────────────────────────────────────
   mock(memberContract.batchStatus, ({ body, ok }) => {
@@ -92,7 +96,13 @@ export const memberAdminHandlers = [
     let list = mockMembers.map(memberView);
     if (query.keyword) {
       const kw = query.keyword.trim().toLowerCase();
-      list = list.filter((m) => m.nickname.toLowerCase().includes(kw) || (m.phone ?? '').includes(kw) || (m.username ?? '').toLowerCase().includes(kw) || (m.email ?? '').toLowerCase().includes(kw));
+      list = list.filter(
+        (m) =>
+          m.nickname.toLowerCase().includes(kw) ||
+          (m.phone ?? '').includes(kw) ||
+          (m.username ?? '').toLowerCase().includes(kw) ||
+          (m.email ?? '').toLowerCase().includes(kw),
+      );
     }
     if (query.status) list = list.filter((m) => m.status === query.status);
     if (query.levelId) list = list.filter((m) => m.levelId === query.levelId);
@@ -101,9 +111,8 @@ export const memberAdminHandlers = [
     if (sortBy === 'createdAt' || sortBy === 'pointBalance' || sortBy === 'walletBalance') {
       const direction = query.sortOrder === 'asc' ? 1 : -1;
       list = [...list].sort((a, b) => {
-        const cmp = sortBy === 'createdAt'
-          ? a.createdAt.localeCompare(b.createdAt)
-          : (a[sortBy] ?? 0) - (b[sortBy] ?? 0);
+        const cmp =
+          sortBy === 'createdAt' ? a.createdAt.localeCompare(b.createdAt) : (a[sortBy] ?? 0) - (b[sortBy] ?? 0);
         return direction * cmp || b.id - a.id;
       });
     }
@@ -112,10 +121,13 @@ export const memberAdminHandlers = [
   mock(memberContract.options, ({ query, ok }) => {
     const kw = (query.keyword ?? '').trim().toLowerCase();
     const rows = mockMembers
-      .filter((m) => !kw
-        || m.nickname.toLowerCase().includes(kw)
-        || (m.phone ?? '').includes(kw)
-        || (m.username ?? '').toLowerCase().includes(kw))
+      .filter(
+        (m) =>
+          !kw ||
+          m.nickname.toLowerCase().includes(kw) ||
+          (m.phone ?? '').includes(kw) ||
+          (m.username ?? '').toLowerCase().includes(kw),
+      )
       .slice(0, 20)
       .map((m) => ({ id: m.id, nickname: m.nickname, phone: m.phone, username: m.username, levelName: m.levelName }));
     return ok(rows);
@@ -178,8 +190,12 @@ export const memberAdminHandlers = [
     if (growthBefore !== m.growthValue || levelBefore !== m.levelId) {
       const sourceRef = { type: 'member.member', key: String(m.id) } as const;
       mockMemberGrowthEvents.push({
-        id: `member-growth:${mockMemberGrowthEvents.length + 1}`, eventType: 'member.growth.changed', occurredAt: new Date().toISOString(),
-        sourceRef, subjectRefs: [{ ...sourceRef, role: 'primary' }], visibility: 'restricted',
+        id: `member-growth:${mockMemberGrowthEvents.length + 1}`,
+        eventType: 'member.growth.changed',
+        occurredAt: new Date().toISOString(),
+        sourceRef,
+        subjectRefs: [{ ...sourceRef, role: 'primary' }],
+        visibility: 'restricted',
         payload: { reason: 'admin', growthBefore, growthAfter: m.growthValue, levelBefore, levelAfter: m.levelId },
       });
     }
@@ -194,7 +210,11 @@ export const memberAdminHandlers = [
     return ok(memberView(m), '已更新');
   }),
   mock(memberContract.update, ({ params, body, ok }) => {
-    const m = updateItem(mockMembers, params.id, body, { notFoundMessage: '会员不存在', now: mockDateTime, init: { status: 404 } });
+    const m = updateItem(mockMembers, params.id, body, {
+      notFoundMessage: '会员不存在',
+      now: mockDateTime,
+      init: { status: 404 },
+    });
     return ok(memberView(m), '更新成功');
   }),
   mock(memberContract.remove, ({ ok }) => ok(null, '删除成功')),
@@ -217,7 +237,11 @@ export const memberAdminHandlers = [
     return ok(created, '创建成功');
   }),
   mock(memberTagContract.update, ({ params, body, ok }) => {
-    const t = updateItem(mockMemberTags, params.id, body, { notFoundMessage: '标签不存在', now: mockDateTime, init: { status: 404 } });
+    const t = updateItem(mockMemberTags, params.id, body, {
+      notFoundMessage: '标签不存在',
+      now: mockDateTime,
+      init: { status: 404 },
+    });
     return ok(t, '更新成功');
   }),
   mock(memberTagContract.remove, ({ params, ok }) => {
@@ -236,10 +260,12 @@ export const memberAdminHandlers = [
     if (query.channel) rows = rows.filter((r) => r.channel === query.channel);
     if (query.keyword) {
       const kw = query.keyword.trim().toLowerCase();
-      rows = rows.filter((r) =>
-        (r.memberNickname ?? '').toLowerCase().includes(kw)
-        || (r.memberPhone ?? '').includes(kw)
-        || r.orderNo.toLowerCase().includes(kw));
+      rows = rows.filter(
+        (r) =>
+          (r.memberNickname ?? '').toLowerCase().includes(kw) ||
+          (r.memberPhone ?? '').includes(kw) ||
+          r.orderNo.toLowerCase().includes(kw),
+      );
     }
     if (query.sortBy) {
       const direction = query.sortOrder === 'asc' ? 1 : -1;
@@ -298,8 +324,11 @@ export const memberAdminHandlers = [
   }),
   mock(memberPointContract.account, ({ params, ok }) => ok({ ...mockMemberPointAccount, memberId: params.id })),
   mock(memberPointContract.adjust, ({ body, ok }) => {
-    const previous = body.requestId && mockMemberPointTxs.find((row) => row.memberId === body.memberId
-      && row.bizType === 'admin_adjust' && row.bizId === body.requestId);
+    const previous =
+      body.requestId &&
+      mockMemberPointTxs.find(
+        (row) => row.memberId === body.memberId && row.bizType === 'admin_adjust' && row.bizId === body.requestId,
+      );
     if (previous) {
       return previous.amount === body.delta
         ? ok({ ...mockMemberPointAccount, memberId: body.memberId }, '已调整')
@@ -370,9 +399,12 @@ export const memberAdminHandlers = [
     if (query.couponId) rows = rows.filter((r) => r.couponId === query.couponId);
     if (query.status) rows = rows.filter((r) => r.status === query.status);
     const direction = query.sortOrder === 'asc' ? 1 : -1;
-    if (query.sortBy === 'receivedAt') rows = [...rows].sort((a, b) => direction * a.receivedAt.localeCompare(b.receivedAt) || b.id - a.id);
-    else if (query.sortBy === 'usedAt') rows = [...rows].sort((a, b) => direction * (a.usedAt ?? '').localeCompare(b.usedAt ?? '') || b.id - a.id);
-    else if (query.sortBy === 'expireAt') rows = [...rows].sort((a, b) => direction * (a.expireAt ?? '').localeCompare(b.expireAt ?? '') || b.id - a.id);
+    if (query.sortBy === 'receivedAt')
+      rows = [...rows].sort((a, b) => direction * a.receivedAt.localeCompare(b.receivedAt) || b.id - a.id);
+    else if (query.sortBy === 'usedAt')
+      rows = [...rows].sort((a, b) => direction * (a.usedAt ?? '').localeCompare(b.usedAt ?? '') || b.id - a.id);
+    else if (query.sortBy === 'expireAt')
+      rows = [...rows].sort((a, b) => direction * (a.expireAt ?? '').localeCompare(b.expireAt ?? '') || b.id - a.id);
     return ok(paginate(rows));
   }),
   mock(couponContract.revokeRecord, ({ params, ok }) => {

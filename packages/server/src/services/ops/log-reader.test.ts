@@ -3,7 +3,14 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import * as zlib from 'node:zlib';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { TailRingBuffer, collectTailLines, createLineSplitter, readTailLinesStream, splitLogLines, watchTail } from './log-reader';
+import {
+  TailRingBuffer,
+  collectTailLines,
+  createLineSplitter,
+  readTailLinesStream,
+  splitLogLines,
+  watchTail,
+} from './log-reader';
 
 const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'zenith-logreader-'));
 const plainFile = path.join(tmpRoot, 'app.log');
@@ -37,12 +44,17 @@ describe('collectTailLines', () => {
   });
 
   it('关键词大小写不敏感过滤，无上下文时只保留命中行', async () => {
-    await expect(collectTailLines(LINES, 10, { keyword: 'INFO' })).resolves.toEqual(['[info] boot', '[info] recovered']);
+    await expect(collectTailLines(LINES, 10, { keyword: 'INFO' })).resolves.toEqual([
+      '[info] boot',
+      '[info] recovered',
+    ]);
   });
 
   it('上下文行围绕命中行保留，且不重复', async () => {
     await expect(collectTailLines(LINES, 10, { keyword: 'boom', context: 1 })).resolves.toEqual([
-      '[warn] slow query', '[error] boom', '  at fn (a.ts:1)',
+      '[warn] slow query',
+      '[error] boom',
+      '  at fn (a.ts:1)',
     ]);
   });
 
@@ -64,7 +76,10 @@ describe('collectTailLines', () => {
     const worker = JSON.stringify({ correlationId: correlationId, role: 'worker', msg: 'notification delivered' });
     const queries = [
       JSON.stringify({ correlationId: 'query-request', msg: `GET /api/trace/${correlationId} 200 37ms` }),
-      JSON.stringify({ correlationId: 'log-request', msg: `GET /api/log-files/app.log/content?correlationId=${correlationId}` }),
+      JSON.stringify({
+        correlationId: 'log-request',
+        msg: `GET /api/log-files/app.log/content?correlationId=${correlationId}`,
+      }),
       JSON.stringify({ correlationId: 'another-request', payload: { correlationId: correlationId } }),
       JSON.stringify({ correlationId: `${correlationId}-suffix` }),
       JSON.stringify({ trace_id: correlationId }),
@@ -73,17 +88,23 @@ describe('collectTailLines', () => {
     ];
 
     // 原日志即使早于最后 N 行，也应先扫描全文件再截取命中结果。
-    await expect(collectTailLines([original, worker, ...queries], 2, { correlationId })).resolves.toEqual([original, worker]);
+    await expect(collectTailLines([original, worker, ...queries], 2, { correlationId })).resolves.toEqual([
+      original,
+      worker,
+    ]);
     await expect(collectTailLines(queries, 2, { correlationId })).resolves.toEqual([]);
-    await expect(collectTailLines([original, worker, ...queries], 5, { correlationId, keyword: 'DELIVERED' })).resolves.toEqual([worker]);
+    await expect(
+      collectTailLines([original, worker, ...queries], 5, { correlationId, keyword: 'DELIVERED' }),
+    ).resolves.toEqual([worker]);
   });
 
   it('链路上下文围绕精确命中保留，正文包含 ID 不会扩大窗口', async () => {
     const correlationId = 'original-request';
     const original = JSON.stringify({ correlationId: correlationId, msg: 'business operation' });
     const query = JSON.stringify({ correlationId: 'query-request', msg: `GET /api/trace/${correlationId}` });
-    await expect(collectTailLines(['before', original, 'after', 'unrelated', query, 'last'], 10, { correlationId, context: 1 }))
-      .resolves.toEqual(['before', original, 'after']);
+    await expect(
+      collectTailLines(['before', original, 'after', 'unrelated', query, 'last'], 10, { correlationId, context: 1 }),
+    ).resolves.toEqual(['before', original, 'after']);
   });
 });
 
@@ -93,7 +114,11 @@ describe('readTailLinesStream', () => {
   });
 
   it('gzip 归档解压后读取，CRLF 同样按行切分', async () => {
-    await expect(readTailLinesStream(gzFile, 3)).resolves.toEqual(['[error] boom', '  at fn (a.ts:1)', '[info] recovered']);
+    await expect(readTailLinesStream(gzFile, 3)).resolves.toEqual([
+      '[error] boom',
+      '  at fn (a.ts:1)',
+      '[info] recovered',
+    ]);
     await expect(readTailLinesStream(gzFile, 10, { keyword: 'warn' })).resolves.toEqual(['[warn] slow query']);
   });
 

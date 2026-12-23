@@ -1,7 +1,15 @@
 import PageLoading from '@/components/PageLoading';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { Empty, Typography } from '@douyinfe/semi-ui';
-import { LngLatBounds, Map as MapLibreMap, Marker, NavigationControl, Popup, setWorkerUrl, type StyleSpecification } from 'maplibre-gl';
+import {
+  LngLatBounds,
+  Map as MapLibreMap,
+  Marker,
+  NavigationControl,
+  Popup,
+  setWorkerUrl,
+  type StyleSpecification,
+} from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 // maplibre 通过运行时拼接 import.meta.url 定位 worker，打包器无法静态收集；显式经 Vite 产出并指定地址，dev 与生产都能加载。
 // 使用工作区包内 node_modules 的相对路径而非裸包名，避免 Vite 依赖预构建把 ?url 当成 JS 模块，也不依赖根 node_modules 提升。
@@ -81,7 +89,10 @@ export default function IotDeviceMap({ devices, loading, onSelect }: Readonly<Io
     markersRef.current = devices.map((device) => {
       const el = document.createElement('div');
       el.style.cssText = [
-        'width:14px', 'height:14px', 'border-radius:50%', 'cursor:pointer',
+        'width:14px',
+        'height:14px',
+        'border-radius:50%',
+        'cursor:pointer',
         'border:2px solid var(--semi-color-bg-0, #fff)',
         `background:${device.online ? 'var(--semi-color-success, #3bb346)' : 'var(--semi-color-text-3, #aaa)'}`,
         'box-shadow:0 1px 4px rgba(0,0,0,.35)',
@@ -93,9 +104,11 @@ export default function IotDeviceMap({ devices, loading, onSelect }: Readonly<Io
       });
       const marker = new Marker({ element: el })
         .setLngLat([device.longitude!, device.latitude!])
-        .setPopup(new Popup({ offset: 12, closeButton: false }).setHTML(
-          `<div style="font-size:12px"><b>${device.name}</b><br/>${device.sn}<br/>${device.online ? '🟢 在线' : '⚪ 离线'}${device.address ? `<br/>${device.address}` : ''}</div>`,
-        ))
+        .setPopup(
+          new Popup({ offset: 12, closeButton: false }).setHTML(
+            `<div style="font-size:12px"><b>${device.name}</b><br/>${device.sn}<br/>${device.online ? '🟢 在线' : '⚪ 离线'}${device.address ? `<br/>${device.address}` : ''}</div>`,
+          ),
+        )
         .addTo(map);
       el.addEventListener('mouseenter', () => marker.togglePopup());
       el.addEventListener('mouseleave', () => marker.togglePopup());
@@ -119,13 +132,19 @@ export default function IotDeviceMap({ devices, loading, onSelect }: Readonly<Io
         </div>
       )}
       {mapReady && !loading && devices.length === 0 && (
-        <div style={{
-          ...FILL_STYLE, display: 'flex', alignItems: 'center', justifyContent: 'center',
-          background: 'color-mix(in srgb, var(--semi-color-bg-0) 72%, transparent)', pointerEvents: 'none',
-        }}>
-          <Empty description={(
-            <Text type="tertiary">暂无已定位设备 — 在设备「编辑」表单中填写经纬度后显示在地图上</Text>
-          )} />
+        <div
+          style={{
+            ...FILL_STYLE,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            background: 'color-mix(in srgb, var(--semi-color-bg-0) 72%, transparent)',
+            pointerEvents: 'none',
+          }}
+        >
+          <Empty
+            description={<Text type="tertiary">暂无已定位设备 — 在设备「编辑」表单中填写经纬度后显示在地图上</Text>}
+          />
         </div>
       )}
     </>

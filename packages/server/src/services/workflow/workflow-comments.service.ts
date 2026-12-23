@@ -18,7 +18,12 @@ type CommentRow = typeof workflowComments.$inferSelect;
 
 export function mapComment(
   row: CommentRow,
-  extras: { userName?: string | null; userAvatar?: string | null; mentionNames?: string[] | null; parentSummary?: { userName: string | null; content: string } | null } = {},
+  extras: {
+    userName?: string | null;
+    userAvatar?: string | null;
+    mentionNames?: string[] | null;
+    parentSummary?: { userName: string | null; content: string } | null;
+  } = {},
 ): WorkflowComment {
   return pickEntity(workflowCommentSchema, row, {
     parentSummary: extras.parentSummary ?? null,
@@ -44,7 +49,10 @@ async function assertParticipant(instanceId: number): Promise<typeof workflowIns
 }
 
 /** 详情场景：加载实例评论（调用方已完成访问控制） */
-export async function loadInstanceCommentsForDetail(instanceId: number, tenantId: number | null): Promise<WorkflowComment[]> {
+export async function loadInstanceCommentsForDetail(
+  instanceId: number,
+  tenantId: number | null,
+): Promise<WorkflowComment[]> {
   const rows = await db
     .select()
     .from(workflowComments)
@@ -68,12 +76,14 @@ export async function mapInstanceComments(rows: readonly CommentRow[]): Promise<
       content: parent.content.length > 60 ? `${parent.content.slice(0, 60)}…` : parent.content,
     };
   };
-  return rows.map((r) => mapComment(r, {
-    userName: names.get(r.userId)?.name ?? null,
-    userAvatar: names.get(r.userId)?.avatar ?? null,
-    mentionNames: (Array.isArray(r.mentions) ? r.mentions : []).map((id) => names.get(id)?.name ?? `用户#${id}`),
-    parentSummary: parentSummaryOf(r),
-  }));
+  return rows.map((r) =>
+    mapComment(r, {
+      userName: names.get(r.userId)?.name ?? null,
+      userAvatar: names.get(r.userId)?.avatar ?? null,
+      mentionNames: (Array.isArray(r.mentions) ? r.mentions : []).map((id) => names.get(id)?.name ?? `用户#${id}`),
+      parentSummary: parentSummaryOf(r),
+    }),
+  );
 }
 
 export async function listInstanceComments(instanceId: number): Promise<WorkflowComment[]> {
@@ -82,7 +92,10 @@ export async function listInstanceComments(instanceId: number): Promise<Workflow
 }
 
 /** 回复引用在同一实例及租户内解析，提及限实例租户的启用账号。 */
-export async function addInstanceComment(instanceId: number, input: CreateWorkflowCommentInput): Promise<WorkflowComment> {
+export async function addInstanceComment(
+  instanceId: number,
+  input: CreateWorkflowCommentInput,
+): Promise<WorkflowComment> {
   const inst = await assertParticipant(instanceId);
   setAuditSubjects([{ type: 'workflow.instance', key: String(inst.id), role: 'primary' }], inst.tenantId);
   const allowComment = inst.definitionSnapshot?.flowData?.settings?.allowComment;
@@ -92,33 +105,72 @@ export async function addInstanceComment(instanceId: number, input: CreateWorkfl
   const user = currentUser();
   const mentions = [...new Set(input.mentions ?? [])].filter((v) => v > 0);
   if (mentions.length > 0) {
-    const available = await db.select({ id: users.id }).from(users).where(and(
-      inArray(users.id, mentions), eq(users.status, 'enabled'), exactTenantCondition(users.tenantId, inst.tenantId),
-    ));
-    if (available.length !== mentions.length) throw new HTTPException(400, { message: '提及的用户须为流程所属租户的启用账号' });
+    const available = await db
+      .select({ id: users.id })
+      .from(users)
+      .where(
+        and(
+          inArray(users.id, mentions),
+          eq(users.status, 'enabled'),
+          exactTenantCondition(users.tenantId, inst.tenantId),
+        ),
+      );
+    if (available.length !== mentions.length)
+      throw new HTTPException(400, { message: '提及的用户须为流程所属租户的启用账号' });
   }
   let parentRow: CommentRow | null = null;
   if (input.parentId) {
-    const [parent] = await db.select().from(workflowComments)
-      .where(and(eq(workflowComments.id, input.parentId), eq(workflowComments.instanceId, instanceId),
-        exactTenantCondition(workflowComments.tenantId, inst.tenantId)))
+    const [parent] = await db
+      .select()
+      .from(workflowComments)
+      .where(
+        and(
+          eq(workflowComments.id, input.parentId),
+          eq(workflowComments.instanceId, instanceId),
+          exactTenantCondition(workflowComments.tenantId, inst.tenantId),
+        ),
+      )
       .limit(1);
     parentRow = requireRow(parent, '被回复的评论不存在', 400);
   }
   const row = await db.transaction(async (tx) => {
-    if (input.taskId) requireRow((await tx.select({ id: workflowTasks.id }).from(workflowTasks).where(and(eq(workflowTasks.id, input.taskId), eq(workflowTasks.instanceId, instanceId))).limit(1))[0], '评论任务不属于当前流程', 400);
-    const [created] = await tx.insert(workflowComments).values({
-    instanceId,
-    taskId: input.taskId ?? null,
-    parentId: parentRow?.id ?? null,
-    userId: user.userId,
-    content: input.content,
-    mentions,
-    attachments: [],
-    tenantId: inst.tenantId,
-    }).returning();
-    const attachments = await bindWorkflowAttachments(tx, inst, { source: 'comment', commentId: created.id }, input.attachments, user.userId);
-    const [bound] = await tx.update(workflowComments).set({ attachments }).where(eq(workflowComments.id, created.id)).returning();
+    if (input.taskId)
+      requireRow(
+        (
+          await tx
+            .select({ id: workflowTasks.id })
+            .from(workflowTasks)
+            .where(and(eq(workflowTasks.id, input.taskId), eq(workflowTasks.instanceId, instanceId)))
+            .limit(1)
+        )[0],
+        '评论任务不属于当前流程',
+        400,
+      );
+    const [created] = await tx
+      .insert(workflowComments)
+      .values({
+        instanceId,
+        taskId: input.taskId ?? null,
+        parentId: parentRow?.id ?? null,
+        userId: user.userId,
+        content: input.content,
+        mentions,
+        attachments: [],
+        tenantId: inst.tenantId,
+      })
+      .returning();
+    const attachments = await bindWorkflowAttachments(
+      tx,
+      inst,
+      { source: 'comment', commentId: created.id },
+      input.attachments,
+      user.userId,
+    );
+    const [bound] = await tx
+      .update(workflowComments)
+      .set({ attachments })
+      .where(eq(workflowComments.id, created.id))
+      .returning();
     return bound;
   });
 

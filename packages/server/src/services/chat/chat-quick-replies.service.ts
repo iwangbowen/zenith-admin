@@ -36,11 +36,14 @@ export async function createQuickReply(content: string, sort?: number): Promise<
   if (count >= MAX_QUICK_REPLIES) {
     throw new HTTPException(400, { message: `常用语最多 ${MAX_QUICK_REPLIES} 条` });
   }
-  const [row] = await db.insert(chatQuickReplies).values({
-    userId: me.userId,
-    content,
-    sort: sort ?? 0,
-  }).returning();
+  const [row] = await db
+    .insert(chatQuickReplies)
+    .values({
+      userId: me.userId,
+      content,
+      sort: sort ?? 0,
+    })
+    .returning();
   return mapQuickReply(row);
 }
 
@@ -53,9 +56,13 @@ async function ensureMyQuickReply(id: number): Promise<ChatQuickReplyRow> {
 }
 
 /** 更新常用语（仅本人） */
-export async function updateQuickReply(id: number, input: { content?: string; sort?: number }): Promise<ChatQuickReply> {
+export async function updateQuickReply(
+  id: number,
+  input: { content?: string; sort?: number },
+): Promise<ChatQuickReply> {
   await ensureMyQuickReply(id);
-  const [row] = await db.update(chatQuickReplies)
+  const [row] = await db
+    .update(chatQuickReplies)
     .set({
       ...(input.content === undefined ? {} : { content: input.content }),
       ...(input.sort === undefined ? {} : { sort: input.sort }),

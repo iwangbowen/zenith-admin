@@ -156,9 +156,12 @@ export class HttpClient {
   /** 读取 401 响应体里的吊销原因（不消费原响应）；解析失败返回 null */
   protected async readInvalidation(res: Response): Promise<AuthInvalidatedReason | null> {
     try {
-      const body = await res.clone().json() as { message?: unknown; reason?: unknown };
+      const body = (await res.clone().json()) as { message?: unknown; reason?: unknown };
       if (typeof body.reason !== 'string') return null;
-      return { reason: body.reason as SessionRevokeReason, message: typeof body.message === 'string' && body.message ? body.message : GENERIC_INVALIDATED_MESSAGE };
+      return {
+        reason: body.reason as SessionRevokeReason,
+        message: typeof body.message === 'string' && body.message ? body.message : GENERIC_INVALIDATED_MESSAGE,
+      };
     } catch {
       return null;
     }
@@ -179,7 +182,8 @@ export class HttpClient {
           headers: { 'Content-Type': 'application/json', ...(client ? { [SESSION_CLIENT_HEADER]: client } : {}) },
           body: JSON.stringify({ refreshToken }),
         });
-        if (scope !== this.sessionScope?.() || refreshToken !== localStorage.getItem(this.refreshTokenKey)) throw new DOMException('Session changed', 'AbortError');
+        if (scope !== this.sessionScope?.() || refreshToken !== localStorage.getItem(this.refreshTokenKey))
+          throw new DOMException('Session changed', 'AbortError');
         // 仅 401/403 表示 refresh token 确认失效；429 限流、5xx 等瞬时故障不得清凭证登出
         if (res.status === 401 || res.status === 403) {
           this.lastInvalidation = await this.readInvalidation(res);
@@ -187,7 +191,8 @@ export class HttpClient {
         }
         if (!res.ok) return 'transient';
         const data = await res.json();
-        if (scope !== this.sessionScope?.() || refreshToken !== localStorage.getItem(this.refreshTokenKey)) throw new DOMException('Session changed', 'AbortError');
+        if (scope !== this.sessionScope?.() || refreshToken !== localStorage.getItem(this.refreshTokenKey))
+          throw new DOMException('Session changed', 'AbortError');
         if (data.code === 0 && data.data?.accessToken) {
           localStorage.setItem(this.tokenKey, data.data.accessToken);
           // 服务端续签同时轮换 refresh token（旧的立即失效），必须以新值覆盖本地保存
@@ -237,12 +242,18 @@ export class HttpClient {
    * 带鉴权的原生 fetch：注入 token，401 时刷新并重试一次，返回原生 Response 供流式 / 二进制读取。
    * 非 401 的失败状态码原样返回，由调用方按业务处理；网络错误与认证失效已处理完毕（含提示与跳转）时返回 null。
    */
-  async fetchRaw(url: string, options: RequestInit & Pick<HttpRequestOptions, 'silent'> = {}): Promise<Response | null> {
+  async fetchRaw(
+    url: string,
+    options: RequestInit & Pick<HttpRequestOptions, 'silent'> = {},
+  ): Promise<Response | null> {
     const scope = this.sessionScope?.();
     const { silent, ...fetchOptions } = options;
     const doFetch = async () => {
       if (scope !== this.sessionScope?.()) throw new DOMException('Session changed', 'AbortError');
-      const response = await fetch(`${this.baseUrl}${url}`, { ...fetchOptions, headers: this.getHeaders(fetchOptions.body, fetchOptions.headers) });
+      const response = await fetch(`${this.baseUrl}${url}`, {
+        ...fetchOptions,
+        headers: this.getHeaders(fetchOptions.body, fetchOptions.headers),
+      });
       if (scope !== this.sessionScope?.()) throw new DOMException('Session changed', 'AbortError');
       return response;
     };
@@ -286,7 +297,10 @@ export class HttpClient {
     const { silent, skipAuth, ...fetchOptions } = options;
     const doFetch = async () => {
       if (scope !== this.sessionScope?.()) throw new DOMException('Session changed', 'AbortError');
-      const response = await fetch(`${this.baseUrl}${url}`, { ...fetchOptions, headers: this.getHeaders(fetchOptions.body, fetchOptions.headers) });
+      const response = await fetch(`${this.baseUrl}${url}`, {
+        ...fetchOptions,
+        headers: this.getHeaders(fetchOptions.body, fetchOptions.headers),
+      });
       if (scope !== this.sessionScope?.()) throw new DOMException('Session changed', 'AbortError');
       return response;
     };
@@ -337,20 +351,25 @@ export class HttpClient {
       const retryAfterHeader = res.headers.get('Retry-After');
       const retryAfterSeconds = retryAfterHeader ? Number.parseInt(retryAfterHeader, 10) : undefined;
       try {
-        const data = await res.json() as ApiResponse<T>;
+        const data = (await res.json()) as ApiResponse<T>;
         if (!silent) showRequestErrorToast(data.message || '请求过于频繁，请稍后再试');
         return retryAfterSeconds ? { ...data, retryAfterSeconds } : data;
       } catch {
         const msg = '请求过于频繁，请稍后再试';
         if (!silent) showRequestErrorToast(msg);
-        return { code: 429, message: msg, data: null as unknown as T, ...(retryAfterSeconds ? { retryAfterSeconds } : {}) };
+        return {
+          code: 429,
+          message: msg,
+          data: null as unknown as T,
+          ...(retryAfterSeconds ? { retryAfterSeconds } : {}),
+        };
       }
     }
 
     if (this.handleMaintenance && res.status === 503 && res.headers.get('X-Zenith-Error') === 'maintenance') {
       let detail: { message?: string; estimatedEndAt?: string | null; startedAt?: string | null } = {};
       try {
-        const parsed = await res.json() as { message: string; data: typeof detail };
+        const parsed = (await res.json()) as { message: string; data: typeof detail };
         detail = parsed.data ?? {};
         globalThis.dispatchEvent(new CustomEvent('maintenance:enabled', { detail }));
         if (!silent) showRequestWarningToast(parsed.message || '系统维护中，请稍后重试');
@@ -380,15 +399,27 @@ export class HttpClient {
   }
 
   post<T>(url: string, body?: unknown, opts: HttpRequestOptions = {}) {
-    return this.request<T>(url, { method: 'POST', body: body instanceof FormData ? body : JSON.stringify(body), ...opts });
+    return this.request<T>(url, {
+      method: 'POST',
+      body: body instanceof FormData ? body : JSON.stringify(body),
+      ...opts,
+    });
   }
 
   put<T>(url: string, body?: unknown, opts: HttpRequestOptions = {}) {
-    return this.request<T>(url, { method: 'PUT', body: body instanceof FormData ? body : JSON.stringify(body), ...opts });
+    return this.request<T>(url, {
+      method: 'PUT',
+      body: body instanceof FormData ? body : JSON.stringify(body),
+      ...opts,
+    });
   }
 
   patch<T>(url: string, body?: unknown, opts: HttpRequestOptions = {}) {
-    return this.request<T>(url, { method: 'PATCH', body: body instanceof FormData ? body : JSON.stringify(body), ...opts });
+    return this.request<T>(url, {
+      method: 'PATCH',
+      body: body instanceof FormData ? body : JSON.stringify(body),
+      ...opts,
+    });
   }
 
   delete<T>(url: string, body?: unknown, opts: HttpRequestOptions = {}) {

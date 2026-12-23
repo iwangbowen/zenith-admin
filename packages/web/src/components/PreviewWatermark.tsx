@@ -18,7 +18,10 @@ export function PreviewWatermark({ content, visible, contained = false }: Previe
   const [style, setStyle] = useState<React.CSSProperties | null>(null);
 
   useEffect(() => {
-    if (!visible || lines.length === 0) { setStyle(null); return; }
+    if (!visible || lines.length === 0) {
+      setStyle(null);
+      return;
+    }
     const isDark = document.body.getAttribute('theme-mode') === 'dark';
     const tile = generateWatermarkTile(lines, 13, 0.22, -22, 180, 110, isDark);
     if (!tile) return;
@@ -32,7 +35,7 @@ export function PreviewWatermark({ content, visible, contained = false }: Previe
       backgroundRepeat: 'repeat',
       backgroundSize: `${tile.cssWidth}px ${tile.cssHeight}px`,
     });
-  // oxlint-disable-next-line react/exhaustive-deps
+    // oxlint-disable-next-line react/exhaustive-deps
   }, [key, visible, contained]);
 
   if (!style) return null;

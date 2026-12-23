@@ -4,7 +4,7 @@ import { mockDateTime } from '@/mocks/utils/date';
 import { nextIdFrom } from '@/mocks/utils/handlers';
 
 function cloneSchema(schema: WorkflowForm['schema']): WorkflowForm['schema'] {
-  return schema ? JSON.parse(JSON.stringify(schema)) as NonNullable<WorkflowForm['schema']> : null;
+  return schema ? (JSON.parse(JSON.stringify(schema)) as NonNullable<WorkflowForm['schema']>) : null;
 }
 
 export const mockWorkflowForms: WorkflowForm[] = SEED_WORKFLOW_FORMS.map((form) => ({

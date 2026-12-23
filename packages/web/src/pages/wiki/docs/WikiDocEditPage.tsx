@@ -54,7 +54,9 @@ export default function WikiDocEditPage() {
   const id = idRaw ? Number(idRaw) : undefined;
   const spaceIdParam = spaceIdRaw ? Number(spaceIdRaw) : undefined;
   const parentIdParam = parentIdRaw ? Number(parentIdRaw) : undefined;
-  const invalidParam = [idRaw, spaceIdRaw, parentIdRaw].some((raw) => raw !== undefined && (!Number.isInteger(Number(raw)) || Number(raw) <= 0));
+  const invalidParam = [idRaw, spaceIdRaw, parentIdRaw].some(
+    (raw) => raw !== undefined && (!Number.isInteger(Number(raw)) || Number(raw) <= 0),
+  );
 
   const detailQuery = useWikiDocDetail(invalidParam ? undefined : id);
   const createMutation = useCreateWikiDoc();
@@ -110,7 +112,11 @@ export default function WikiDocEditPage() {
   }, [draftKey]);
 
   const clearDraft = useCallback(() => {
-    try { localStorage.removeItem(draftKey); } catch { /* storage unavailable */ }
+    try {
+      localStorage.removeItem(draftKey);
+    } catch {
+      /* storage unavailable */
+    }
   }, [draftKey]);
 
   // 编辑模式：详情到达后播种一次表单；新建模式立即检测本地草稿
@@ -134,18 +140,32 @@ export default function WikiDocEditPage() {
   }, [id, detailQuery.data, readDraft]);
 
   // 自动保存草稿：有未保存修改时每 2 秒落一次 localStorage，异常退出可恢复
-  const draftDebouncer = useDebouncer(() => {
-    try {
-      const draft: EditorDraft = {
-        title, summary, content, tagIds, requireReadReceipt, changeNote, attachments,
-        savedAt: new Date().toLocaleString('sv-SE').replace('T', ' ').slice(0, 19),
-      };
-      localStorage.setItem(draftKey, JSON.stringify(draft));
-    } catch { /* storage unavailable */ }
-  }, { wait: 2000 });
+  const draftDebouncer = useDebouncer(
+    () => {
+      try {
+        const draft: EditorDraft = {
+          title,
+          summary,
+          content,
+          tagIds,
+          requireReadReceipt,
+          changeNote,
+          attachments,
+          savedAt: new Date().toLocaleString('sv-SE').replace('T', ' ').slice(0, 19),
+        };
+        localStorage.setItem(draftKey, JSON.stringify(draft));
+      } catch {
+        /* storage unavailable */
+      }
+    },
+    { wait: 2000 },
+  );
 
   useEffect(() => {
-    if (!dirty) { draftDebouncer.cancel(); return; }
+    if (!dirty) {
+      draftDebouncer.cancel();
+      return;
+    }
     draftDebouncer.maybeExecute();
   }, [dirty, title, summary, content, tagIds, requireReadReceipt, changeNote, attachments, draftKey, draftDebouncer]);
 
@@ -171,10 +191,11 @@ export default function WikiDocEditPage() {
   const dirtyRef = useRef(dirty);
   dirtyRef.current = dirty;
   const confirmLeaveRef = useRef<() => Promise<boolean>>(async () => false);
-  confirmLeaveRef.current = () => new Promise<boolean>((resolve) => {
-    pendingLeaveResolveRef.current = resolve;
-    setLeaveConfirmVisible(true);
-  });
+  confirmLeaveRef.current = () =>
+    new Promise<boolean>((resolve) => {
+      pendingLeaveResolveRef.current = resolve;
+      setLeaveConfirmVisible(true);
+    });
   useRouterLeaveGuard({
     pathname: location.pathname,
     shouldBlock: (current, next) => {
@@ -190,16 +211,17 @@ export default function WikiDocEditPage() {
 
   // 页面级门控：与服务端 ensureDocEditable 同口径，不满足只读拦截而非画可写表单等保存才报错
   const gateSpaceId = doc?.spaceId ?? spaceIdParam;
-  const gateRole = gateSpaceId !== undefined
-    ? (mySpacesQuery.data?.find((s) => s.id === gateSpaceId)?.myRole ?? null)
-    : null;
+  const gateRole =
+    gateSpaceId !== undefined ? (mySpacesQuery.data?.find((s) => s.id === gateSpaceId)?.myRole ?? null) : null;
   const isSpaceAdmin = gateRole === 'owner' || gateRole === 'admin';
   const isEditorPlus = isSpaceAdmin || gateRole === 'editor';
-  const canEditExisting = !!doc && hasPermission('wiki:doc:edit')
-    && (isSpaceAdmin || (isEditorPlus && doc.createdBy === user?.id));
+  const canEditExisting =
+    !!doc && hasPermission('wiki:doc:edit') && (isSpaceAdmin || (isEditorPlus && doc.createdBy === user?.id));
   const canCreateHere = !id && gateSpaceId !== undefined && hasPermission('wiki:doc:create') && isEditorPlus;
   const readOnlyReason = !id
-    ? (gateSpaceId !== undefined && mySpacesQuery.data && !canCreateHere ? '当前角色无权在该知识空间新建文档' : null)
+    ? gateSpaceId !== undefined && mySpacesQuery.data && !canCreateHere
+      ? '当前角色无权在该知识空间新建文档'
+      : null
     : doc && doc.status === 'pending'
       ? '文档正在审核中，撤回后才能继续编辑'
       : doc && doc.isArchived
@@ -246,26 +268,52 @@ export default function WikiDocEditPage() {
     }
     const snapshotTitle = title;
     const snapshotContent = content;
-    const snapshotRest = JSON.stringify({ summary, tagIds, requireReadReceipt, changeNote, fileIds: attachments.map((a) => a.fileId) });
+    const snapshotRest = JSON.stringify({
+      summary,
+      tagIds,
+      requireReadReceipt,
+      changeNote,
+      fileIds: attachments.map((a) => a.fileId),
+    });
     const fileIds = attachments.map((a) => a.fileId);
     try {
       let saved: WikiDoc;
       if (id) {
         saved = await updateMutation.mutateAsync({
           params: { id },
-          body: { title: title.trim(), summary: summary || null, content, tagIds, fileIds, requireReadReceipt, changeNote: changeNote || undefined, revision: revisionRef.current },
+          body: {
+            title: title.trim(),
+            summary: summary || null,
+            content,
+            tagIds,
+            fileIds,
+            requireReadReceipt,
+            changeNote: changeNote || undefined,
+            revision: revisionRef.current,
+          },
         });
       } else {
         // 缺少空间参数的新建入口在渲染层已拦截
         if (spaceIdParam === undefined) return null;
         saved = await createMutation.mutateAsync({
-          body: { spaceId: spaceIdParam, parentId: parentIdParam ?? null, title: title.trim(), summary: summary || undefined, content, tagIds, fileIds, requireReadReceipt },
+          body: {
+            spaceId: spaceIdParam,
+            parentId: parentIdParam ?? null,
+            title: title.trim(),
+            summary: summary || undefined,
+            content,
+            tagIds,
+            fileIds,
+            requireReadReceipt,
+          },
         });
       }
       revisionRef.current = saved.revision;
       // 保存期间继续打字：保留 dirty 与在途输入，且先标记已播种防止 navigate 后用服务端版本覆盖新输入
-      const editedDuringSave = titleRef.current !== snapshotTitle || contentRef.current !== snapshotContent
-        || JSON.stringify({
+      const editedDuringSave =
+        titleRef.current !== snapshotTitle ||
+        contentRef.current !== snapshotContent ||
+        JSON.stringify({
           summary: summaryRef.current,
           tagIds: tagIdsRef.current,
           requireReadReceipt: receiptRef.current,
@@ -294,12 +342,15 @@ export default function WikiDocEditPage() {
   async function handleSaveAndSubmit() {
     const savedId = await handleSave();
     if (!savedId) return;
-    submitMutation.mutate({ params: { id: savedId } }, {
-      onSuccess: (saved) => {
-        Toast.success(saved.status === 'published' ? '已发布' : '已提交审核');
-        leave();
+    submitMutation.mutate(
+      { params: { id: savedId } },
+      {
+        onSuccess: (saved) => {
+          Toast.success(saved.status === 'published' ? '已发布' : '已提交审核');
+          leave();
+        },
       },
-    });
+    );
   }
 
   /** 离开编辑页：有站内历史可回退，否则显式回到文档中心并带上空间/文档上下文 */
@@ -353,7 +404,14 @@ export default function WikiDocEditPage() {
     return (
       <div className="page-container">
         <Banner type="danger" description="链接参数不合法（文档/空间 ID 必须为正整数），请从文档中心重新进入" />
-        <Button style={{ marginTop: 12 }} onClick={() => { void navigate({ href: '/wiki/docs' }); }}>返回文档中心</Button>
+        <Button
+          style={{ marginTop: 12 }}
+          onClick={() => {
+            void navigate({ href: '/wiki/docs' });
+          }}
+        >
+          返回文档中心
+        </Button>
       </div>
     );
   }
@@ -371,8 +429,17 @@ export default function WikiDocEditPage() {
       <div className="page-container">
         <Banner type="danger" description="文档加载失败或没有访问权限，无法进入编辑">
           <Space spacing={8} style={{ marginTop: 8 }}>
-            <Button size="small" onClick={() => void detailQuery.refetch()}>重试</Button>
-            <Button size="small" onClick={() => { void navigate({ href: '/wiki/docs' }); }}>返回文档中心</Button>
+            <Button size="small" onClick={() => void detailQuery.refetch()}>
+              重试
+            </Button>
+            <Button
+              size="small"
+              onClick={() => {
+                void navigate({ href: '/wiki/docs' });
+              }}
+            >
+              返回文档中心
+            </Button>
           </Space>
         </Banner>
       </div>
@@ -383,13 +450,18 @@ export default function WikiDocEditPage() {
     return (
       <div className="page-container">
         <Banner type="warning" description={readOnlyReason} />
-        <Button style={{ marginTop: 12 }} onClick={leave}>返回</Button>
+        <Button style={{ marginTop: 12 }} onClick={leave}>
+          返回
+        </Button>
       </div>
     );
   }
 
   return (
-    <div className="page-container page-container--stretch" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+    <div
+      className="page-container page-container--stretch"
+      style={{ display: 'flex', flexDirection: 'column', gap: 12 }}
+    >
       {pendingDraft ? (
         <Banner
           type="info"
@@ -397,8 +469,12 @@ export default function WikiDocEditPage() {
           onClose={() => setPendingDraft(null)}
         >
           <Space spacing={8}>
-            <Button size="small" theme="solid" onClick={restoreDraft}>恢复草稿</Button>
-            <Button size="small" onClick={discardDraft}>丢弃</Button>
+            <Button size="small" theme="solid" onClick={restoreDraft}>
+              恢复草稿
+            </Button>
+            <Button size="small" onClick={discardDraft}>
+              丢弃
+            </Button>
           </Space>
         </Banner>
       ) : null}
@@ -416,10 +492,18 @@ export default function WikiDocEditPage() {
       >
         当前有未保存的修改，离开将丢弃这些修改（自动保存的草稿也会一并清除）。
       </Modal>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+      <div
+        style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}
+      >
         <Space spacing={8}>
-          <Button icon={<ArrowLeft size={14} />} onClick={handleBack}>返回</Button>
-          {doc ? <Text type="tertiary" size="small">当前 v{doc.currentVersion} · {doc.spaceName ?? ''}</Text> : null}
+          <Button icon={<ArrowLeft size={14} />} onClick={handleBack}>
+            返回
+          </Button>
+          {doc ? (
+            <Text type="tertiary" size="small">
+              当前 v{doc.currentVersion} · {doc.spaceName ?? ''}
+            </Text>
+          ) : null}
         </Space>
         <Space spacing={8}>
           <Select
@@ -427,7 +511,9 @@ export default function WikiDocEditPage() {
             style={{ width: 150 }}
             showClear
             optionList={(templatesQuery.data ?? []).map((t) => ({ value: t.id, label: t.name }))}
-            onChange={(v) => { if (v !== undefined) applyTemplate(Number(v)); }}
+            onChange={(v) => {
+              if (v !== undefined) applyTemplate(Number(v));
+            }}
           />
           <Button
             icon={showPreview ? <EyeOff size={14} /> : <Eye size={14} />}
@@ -435,12 +521,10 @@ export default function WikiDocEditPage() {
           >
             {showPreview ? '隐藏预览' : '显示预览'}
           </Button>
-          <Button icon={<HardDrive size={14} />} onClick={() => setDrivePickerVisible(true)}>插入网盘文件</Button>
-          <Button
-            icon={<Save size={14} />}
-            loading={saving}
-            onClick={() => void handleSaveOnly()}
-          >
+          <Button icon={<HardDrive size={14} />} onClick={() => setDrivePickerVisible(true)}>
+            插入网盘文件
+          </Button>
+          <Button icon={<Save size={14} />} loading={saving} onClick={() => void handleSaveOnly()}>
             保存草稿
           </Button>
           {doc?.status !== 'published' ? (
@@ -459,36 +543,51 @@ export default function WikiDocEditPage() {
       {/* 元信息行：统一宽度（flex 1 1 240px），常驻小标签说明字段语义 */}
       <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'flex-end' }}>
         <div style={{ flex: '1 1 240px', minWidth: 200 }}>
-          <Text size="small" type="tertiary" style={{ display: 'block', marginBottom: 4 }}>文档标题（必填）</Text>
+          <Text size="small" type="tertiary" style={{ display: 'block', marginBottom: 4 }}>
+            文档标题（必填）
+          </Text>
           <Input
             style={{ width: '100%' }}
             placeholder="请输入文档标题"
             aria-label="文档标题"
             value={title}
-            onChange={(v) => { setTitle(v); markDirty(); }}
+            onChange={(v) => {
+              setTitle(v);
+              markDirty();
+            }}
             maxLength={200}
           />
         </div>
         <div style={{ flex: '1 1 240px', minWidth: 200 }}>
-          <Text size="small" type="tertiary" style={{ display: 'block', marginBottom: 4 }}>摘要（选填）</Text>
+          <Text size="small" type="tertiary" style={{ display: 'block', marginBottom: 4 }}>
+            摘要（选填）
+          </Text>
           <Input
             style={{ width: '100%' }}
             placeholder="用于列表与搜索展示"
             aria-label="摘要"
             value={summary}
-            onChange={(v) => { setSummary(v); markDirty(); }}
+            onChange={(v) => {
+              setSummary(v);
+              markDirty();
+            }}
             maxLength={500}
           />
         </div>
         <div style={{ flex: '1 1 240px', minWidth: 200 }}>
-          <Text size="small" type="tertiary" style={{ display: 'block', marginBottom: 4 }}>标签</Text>
+          <Text size="small" type="tertiary" style={{ display: 'block', marginBottom: 4 }}>
+            标签
+          </Text>
           <Select
             multiple
             style={{ width: '100%' }}
             placeholder="选择标签"
             aria-label="标签"
             value={tagIds}
-            onChange={(v) => { setTagIds((v as number[]) ?? []); markDirty(); }}
+            onChange={(v) => {
+              setTagIds((v as number[]) ?? []);
+              markDirty();
+            }}
             optionList={(tagsQuery.data ?? []).map((t) => ({ value: t.id, label: t.name }))}
             maxTagCount={4}
             showRestTagsPopover
@@ -496,20 +595,28 @@ export default function WikiDocEditPage() {
         </div>
         {id ? (
           <div style={{ flex: '1 1 240px', minWidth: 200 }}>
-            <Text size="small" type="tertiary" style={{ display: 'block', marginBottom: 4 }}>本次变更说明（选填）</Text>
+            <Text size="small" type="tertiary" style={{ display: 'block', marginBottom: 4 }}>
+              本次变更说明（选填）
+            </Text>
             <Input
               style={{ width: '100%' }}
               placeholder="记入版本历史"
               aria-label="本次变更说明"
               value={changeNote}
-              onChange={(v) => { setChangeNote(v); markDirty(); }}
+              onChange={(v) => {
+                setChangeNote(v);
+                markDirty();
+              }}
               maxLength={300}
             />
           </div>
         ) : null}
         <Checkbox
           checked={requireReadReceipt}
-          onChange={(e) => { setRequireReadReceipt(!!e.target.checked); markDirty(); }}
+          onChange={(e) => {
+            setRequireReadReceipt(!!e.target.checked);
+            markDirty();
+          }}
         >
           要求阅读确认
         </Checkbox>
@@ -518,14 +625,19 @@ export default function WikiDocEditPage() {
       {/* 编辑器主体（高度链：page-container--stretch → wiki-editor-body → textarea） */}
       <div className="wiki-editor-body">
         {loading ? (
-          <div className="wiki-editor-loading"><PageLoading inline /></div>
+          <div className="wiki-editor-loading">
+            <PageLoading inline />
+          </div>
         ) : (
           <>
             <TextArea
               className="wiki-editor-textarea"
               placeholder={'使用 Markdown 编写文档内容...\n\n# 一级标题\n## 二级标题\n- 列表项\n**加粗** `代码`'}
               value={content}
-              onChange={(v) => { setContent(v); markDirty(); }}
+              onChange={(v) => {
+                setContent(v);
+                markDirty();
+              }}
             />
             {showPreview ? (
               <div className="wiki-editor-preview">
@@ -541,11 +653,18 @@ export default function WikiDocEditPage() {
         mode="edit"
         title="附件"
         value={attachments}
-        onChange={(items) => { setAttachments(items); markDirty(); }}
+        onChange={(items) => {
+          setAttachments(items);
+          markDirty();
+        }}
         limit={10}
         maxSizeMB={50}
       />
-      <DriveNodePicker visible={drivePickerVisible} allowFolders title="插入网盘文件链接" okText="插入链接"
+      <DriveNodePicker
+        visible={drivePickerVisible}
+        allowFolders
+        title="插入网盘文件链接"
+        okText="插入链接"
         onCancel={() => setDrivePickerVisible(false)}
         onOk={({ node, url }) => {
           // 只插入站内链接，不复制对象：读者仍按网盘 ACL 判定可见性
@@ -554,7 +673,8 @@ export default function WikiDocEditPage() {
           markDirty();
           setDrivePickerVisible(false);
           Toast.success('已插入网盘链接');
-        }} />
+        }}
+      />
     </div>
   );
 }

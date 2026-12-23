@@ -29,7 +29,10 @@ export type WechatComplaint = z.output<typeof complaintSchema>;
 export async function getWechatComplaint(ctx: AdapterContext, complaintId: string): Promise<WechatComplaint> {
   const response = await wechatRequest(ctx, 'GET', `${endpoint}/${encodeURIComponent(complaintId)}`);
   const complaint = complaintSchema.parse(response);
-  if (complaint.complaint_id !== complaintId || (complaint.complainted_mchid && complaint.complainted_mchid !== ctx.config.wechatMchId)) {
+  if (
+    complaint.complaint_id !== complaintId ||
+    (complaint.complainted_mchid && complaint.complainted_mchid !== ctx.config.wechatMchId)
+  ) {
     throw new HTTPException(409, { message: '微信投诉单号或商户号与请求不一致' });
   }
   return complaint;
@@ -39,7 +42,9 @@ export async function listWechatComplaints(ctx: AdapterContext, beginDate: strin
   const search = new URLSearchParams({ begin_date: beginDate, end_date: endDate, limit: '20', offset: String(offset) });
   if (ctx.config.wechatMchId) search.set('complainted_mchid', ctx.config.wechatMchId);
   const response = await wechatRequest(ctx, 'GET', `${endpoint}?${search}`);
-  const page = z.object({ data: z.array(complaintSchema).optional(), total_count: z.int().nonnegative().optional() }).parse(response);
+  const page = z
+    .object({ data: z.array(complaintSchema).optional(), total_count: z.int().nonnegative().optional() })
+    .parse(response);
   const complaints = page.data ?? [];
   return { complaints, total: page.total_count ?? offset + complaints.length };
 }
@@ -49,14 +54,20 @@ export async function respondToWechatComplaint(ctx: AdapterContext, complaintId:
   const merchant = { complainted_mchid: ctx.config.wechatMchId };
   if (!content) {
     const complaint = await getWechatComplaint(ctx, complaintId);
-    if (complaint.complaint_state !== 'PROCESSED') await wechatRequest(ctx, 'POST', `${complaintPath}/complete`, merchant);
+    if (complaint.complaint_state !== 'PROCESSED')
+      await wechatRequest(ctx, 'POST', `${complaintPath}/complete`, merchant);
     return;
   }
   if ([...content].length > 200) throw new HTTPException(400, { message: '微信投诉回复最多 200 字' });
   await wechatRequest(ctx, 'POST', `${complaintPath}/response`, { ...merchant, response_content: content });
 }
 
-export async function updateWechatComplaintRefundApproval(ctx: AdapterContext, complaintId: string, decision: 'APPROVE' | 'REJECT', reason?: string) {
+export async function updateWechatComplaintRefundApproval(
+  ctx: AdapterContext,
+  complaintId: string,
+  decision: 'APPROVE' | 'REJECT',
+  reason?: string,
+) {
   const complaint = await getWechatComplaint(ctx, complaintId);
   if (complaint.complaint_state === 'PROCESSED') {
     if (decision === 'REJECT' || complaint.complaint_full_refunded) return;
@@ -64,7 +75,10 @@ export async function updateWechatComplaintRefundApproval(ctx: AdapterContext, c
   }
   if (complaint.problem_type !== 'REFUND') return;
   const fields = decision === 'APPROVE' ? { launch_refund_day: 1 } : { reject_reason: reason?.trim().slice(0, 200) };
-  await wechatRequest(ctx, 'POST', `${endpoint}/${encodeURIComponent(complaintId)}/update-refund-progress`, { action: decision, ...fields });
+  await wechatRequest(ctx, 'POST', `${endpoint}/${encodeURIComponent(complaintId)}/update-refund-progress`, {
+    action: decision,
+    ...fields,
+  });
 }
 
 const complaintEnvelopeSchema = z.object({
@@ -76,8 +90,13 @@ const complaintEnvelopeSchema = z.object({
   }),
 });
 
-export async function readWechatComplaintNotification(ctx: AdapterContext, raw: string, headers: Headers): Promise<string> {
-  if (!await verifyWechatSignature(ctx, headers, raw)) throw new HTTPException(401, { message: '微信投诉回调验签失败' });
+export async function readWechatComplaintNotification(
+  ctx: AdapterContext,
+  raw: string,
+  headers: Headers,
+): Promise<string> {
+  if (!(await verifyWechatSignature(ctx, headers, raw)))
+    throw new HTTPException(401, { message: '微信投诉回调验签失败' });
   const key = ctx.secrets.wechatApiV3Key;
   if (!key) throw new HTTPException(409, { message: '缺少微信 APIv3 密钥' });
   try {

@@ -1,7 +1,4 @@
-import type {
-  AnalyticsEnvironment,
-  AnalyticsEventSource,
-} from '@zenith/shared/analytics';
+import type { AnalyticsEnvironment, AnalyticsEventSource } from '@zenith/shared/analytics';
 
 export function analyticsStorageKey(deploymentId: string | undefined, baseKey: string, appId: string): string {
   return `zenith:${deploymentId ?? 'default'}:analytics:${baseKey}:${appId === 'admin' ? 'admin' : appId}`;

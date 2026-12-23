@@ -28,5 +28,9 @@ export function useRolePermissionSets(enabled = true) {
 }
 
 export function useUserPermissionSet(userId: number | null) {
-  return useApiQuery(permissionMatrixContract.user, { params: { id: userId ?? 0 } }, { enabled: userId != null, staleTime: LOOKUP_STALE_TIME });
+  return useApiQuery(
+    permissionMatrixContract.user,
+    { params: { id: userId ?? 0 } },
+    { enabled: userId != null, staleTime: LOOKUP_STALE_TIME },
+  );
 }

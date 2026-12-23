@@ -20,15 +20,19 @@ export class DingTalkProvider implements OAuthProvider {
   }
 
   async getToken(code: string): Promise<OAuthTokenResult> {
-    const resp = await httpPost(`${NEW_API}/v1.0/oauth2/userAccessToken`, {
-      clientId: this.cfg.clientId,
-      clientSecret: this.cfg.clientSecret,
-      code,
-      grantType: 'authorization_code',
-    }, {
-      timeout: 10_000,
-      retries: 1,
-    });
+    const resp = await httpPost(
+      `${NEW_API}/v1.0/oauth2/userAccessToken`,
+      {
+        clientId: this.cfg.clientId,
+        clientSecret: this.cfg.clientSecret,
+        code,
+        grantType: 'authorization_code',
+      },
+      {
+        timeout: 10_000,
+        retries: 1,
+      },
+    );
     if (!resp.ok) throw new HttpClientError('DingTalk token request failed', { status: resp.status, url: resp.url });
     const data = await resp.json<Record<string, unknown>>();
     if (!data.accessToken) throw new Error(`DingTalk OAuth error: ${JSON.stringify(data)}`);

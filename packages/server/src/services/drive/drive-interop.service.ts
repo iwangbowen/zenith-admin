@@ -15,24 +15,48 @@ import { ensureDriveNodeExists, loadBreadcrumbs } from './drive-nodes.service';
 export async function sendDriveNodeToChat(nodeId: number, input: SendDriveNodeToChatInput): Promise<{ sent: number }> {
   const node = await ensureDriveNodeExists(nodeId);
   await ensureNodeRole(node, 'viewer', '没有该文件的访问权限');
-  const [space] = await db.select({ name: driveSpaces.name }).from(driveSpaces).where(eq(driveSpaces.id, node.spaceId)).limit(1);
+  const [space] = await db
+    .select({ name: driveSpaces.name })
+    .from(driveSpaces)
+    .where(eq(driveSpaces.id, node.spaceId))
+    .limit(1);
   const breadcrumbs = await loadBreadcrumbs(node);
   const location = [space?.name ?? '', ...breadcrumbs.map((b) => b.name)].filter(Boolean).join(' / ');
-  const url = node.type === 'folder' ? `/drive?space=${node.spaceId}&folder=${node.id}` : `/drive?space=${node.spaceId}&node=${node.id}`;
+  const url =
+    node.type === 'folder'
+      ? `/drive?space=${node.spaceId}&folder=${node.id}`
+      : `/drive?space=${node.spaceId}&node=${node.id}`;
   const note = input.note?.trim();
   const card = {
     title: node.name,
     text: note || `来自企业网盘的${DRIVE_NODE_TYPE_LABELS[node.type]}`,
     fields: [
       { label: '位置', value: location || '—' },
-      ...(node.type === 'file' ? [{ label: '大小', value: formatBytes(node.size) }, { label: '版本', value: `v${node.currentVersion}` }] : []),
+      ...(node.type === 'file'
+        ? [
+            { label: '大小', value: formatBytes(node.size) },
+            { label: '版本', value: `v${node.currentVersion}` },
+          ]
+        : []),
     ],
-    actions: [{ key: 'open', label: node.type === 'folder' ? '打开文件夹' : '打开文件', action: 'link' as const, url, theme: 'primary' as const }],
+    actions: [
+      {
+        key: 'open',
+        label: node.type === 'folder' ? '打开文件夹' : '打开文件',
+        action: 'link' as const,
+        url,
+        theme: 'primary' as const,
+      },
+    ],
     source: '企业网盘',
   };
   let sent = 0;
   for (const conversationId of [...new Set(input.conversationIds)]) {
-    await sendMessage(conversationId, { type: 'card', content: `[网盘${DRIVE_NODE_TYPE_LABELS[node.type]}] ${node.name}`, extra: { card } });
+    await sendMessage(conversationId, {
+      type: 'card',
+      content: `[网盘${DRIVE_NODE_TYPE_LABELS[node.type]}] ${node.name}`,
+      extra: { card },
+    });
     sent += 1;
   }
   return { sent };

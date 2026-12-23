@@ -26,7 +26,14 @@ import { usePermission } from '@/hooks/usePermission';
 import { useListSearch } from '@/hooks/useListSearch';
 import { useDictItems } from '@/hooks/useDictItems';
 import { useTreeExpansion } from '@/hooks/useTreeExpansion';
-import { cmsSiteExportUrl, cmsSiteKeys, useCmsSiteList, useCmsSiteTree, useDeleteCmsSites, useImportCmsSite } from '@/hooks/queries/cms';
+import {
+  cmsSiteExportUrl,
+  cmsSiteKeys,
+  useCmsSiteList,
+  useCmsSiteTree,
+  useDeleteCmsSites,
+  useImportCmsSite,
+} from '@/hooks/queries/cms';
 import { useSubmitCmsSiteGroupPublish } from '@/hooks/queries/cms-stage3';
 import { CMS_STATIC_MODE_LABELS } from '@zenith/shared/cms';
 import { enumValueOf, USER_STATUSES } from '@zenith/shared/core';
@@ -55,17 +62,14 @@ export default function SitesPage() {
   const { hasPermission } = usePermission();
   const { items: statusItems } = useDictItems('common_status');
 
-  const {
-    page, pageSize, buildPagination,
-    bind, bindKeyword, submittedParams,
-    handleSearch, handleReset,
-  } = useListSearch<SearchParams>({
-    defaults: defaultSearchParams,
-    // 树视图（默认）与列表视图各有独立 query key：两个都要失效，
-    // 否则条件未变化时点「查询」在树视图下不会回源（表现为按钮没反应）
-    listKey: cmsSiteKeys.lists,
-    extraKeys: [...cmsSiteKeys.hierarchy],
-  });
+  const { page, pageSize, buildPagination, bind, bindKeyword, submittedParams, handleSearch, handleReset } =
+    useListSearch<SearchParams>({
+      defaults: defaultSearchParams,
+      // 树视图（默认）与列表视图各有独立 query key：两个都要失效，
+      // 否则条件未变化时点「查询」在树视图下不会回源（表现为按钮没反应）
+      listKey: cmsSiteKeys.lists,
+      extraKeys: [...cmsSiteKeys.hierarchy],
+    });
   const [treeView, setTreeView] = useState(true);
 
   // 已提交筛选 → 契约查询参数：只映射一次
@@ -78,19 +82,29 @@ export default function SitesPage() {
   const total = listQuery.data?.total ?? 0;
   const treeQuery = useCmsSiteTree(filterQuery, treeView);
   const tree = useMemo(() => treeQuery.data ?? [], [treeQuery.data]);
-  const {
-    expandedRowKeys, isAllExpanded: allExpanded, toggleExpandAll, onExpandedRowsChange,
-  } = useTreeExpansion(tree);
+  const { expandedRowKeys, isAllExpanded: allExpanded, toggleExpandAll, onExpandedRowsChange } = useTreeExpansion(tree);
 
   // ── 各工作流弹窗的开关状态（内容与数据由各组件自持） ──────────────────────
   const [blueprintOpen, setBlueprintOpen] = useState(false);
   const [workspaceSiteId, setWorkspaceSiteId] = useState<number>();
   const workspaceSite = useCmsSiteDetail(workspaceSiteId);
-  useListDeepLink(['siteId', 'site'], (picked) => { const id = Number(picked.siteId ?? picked.site); if (Number.isSafeInteger(id) && id > 0) setWorkspaceSiteId(id); });
+  useListDeepLink(['siteId', 'site'], (picked) => {
+    const id = Number(picked.siteId ?? picked.site);
+    if (Number.isSafeInteger(id) && id > 0) setWorkspaceSiteId(id);
+  });
   const [editorTarget, setEditorTarget] = useState<{ id: number; section?: string; block?: string }>();
   const editorSite = useCmsSiteDetail(editorTarget?.id);
-  useListDeepLink(['editSite','section','homeBlock'], picked => { const id = Number(picked.editSite); if (hasPermission('cms:site:update') && Number.isSafeInteger(id) && id > 0) setEditorTarget({ id, section: picked.section, block: picked.homeBlock }); });
-  useEffect(() => { if (editorSite.data && editorSite.data.id === editorTarget?.id) { setEditingSite(editorSite.data); setEditSheetOpen(true); } }, [editorSite.data, editorTarget?.id]);
+  useListDeepLink(['editSite', 'section', 'homeBlock'], (picked) => {
+    const id = Number(picked.editSite);
+    if (hasPermission('cms:site:update') && Number.isSafeInteger(id) && id > 0)
+      setEditorTarget({ id, section: picked.section, block: picked.homeBlock });
+  });
+  useEffect(() => {
+    if (editorSite.data && editorSite.data.id === editorTarget?.id) {
+      setEditingSite(editorSite.data);
+      setEditSheetOpen(true);
+    }
+  }, [editorSite.data, editorTarget?.id]);
   const [editSheetOpen, setEditSheetOpen] = useState(false);
   const [editingSite, setEditingSite] = useState<CmsSite | null>(null);
   const [usersSite, setUsersSite] = useState<CmsSite | null>(null);
@@ -135,7 +149,8 @@ export default function SitesPage() {
 
   // ─── 站点导入导出（P5 整站备份迁移）────────────────────────────────────────
   function handleExport(record: CmsSite) {
-    void request.download(cmsSiteExportUrl(record.id), `cms-site-${record.code}-${Date.now()}.json`)
+    void request
+      .download(cmsSiteExportUrl(record.id), `cms-site-${record.code}-${Date.now()}.json`)
       .catch(() => Toast.error('导出失败'));
   }
 
@@ -152,13 +167,17 @@ export default function SitesPage() {
     }
     try {
       const result = await importMutation.mutateAsync({ body: pkg });
-      Toast.success(`站点「${result.siteName}」导入成功（栏目 ${result.counts.channels ?? 0}、内容 ${result.counts.contents ?? 0}、部件 ${result.counts.widgets ?? 0}）`);
+      Toast.success(
+        `站点「${result.siteName}」导入成功（栏目 ${result.counts.channels ?? 0}、内容 ${result.counts.contents ?? 0}、部件 ${result.counts.widgets ?? 0}）`,
+      );
       if (result.warnings.length > 0) {
         Modal.warning({
           title: '导入完成，以下项目需要处理',
           content: (
             <ul style={{ margin: 0, paddingLeft: 20 }}>
-              {result.warnings.map((warning) => <li key={warning}>{warning}</li>)}
+              {result.warnings.map((warning) => (
+                <li key={warning}>{warning}</li>
+              ))}
             </ul>
           ),
         });
@@ -173,9 +192,10 @@ export default function SitesPage() {
     {
       title: '父级 / 层级',
       width: 200,
-      render: (_: unknown, record) => record.parentName
-        ? `${record.parentName} / L${record.depth ?? EMPTY_PLACEHOLDER}`
-        : `根站点 / L${record.depth ?? 1}`,
+      render: (_: unknown, record) =>
+        record.parentName
+          ? `${record.parentName} / L${record.depth ?? EMPTY_PLACEHOLDER}`
+          : `根站点 / L${record.depth ?? 1}`,
     },
     { title: '标识', dataIndex: 'code', width: 200, render: renderEllipsis },
     {
@@ -183,15 +203,46 @@ export default function SitesPage() {
       dataIndex: 'isDefault',
       width: 90,
       align: 'center',
-      render: (v: boolean) => v ? <Tag size="small" color="green">默认</Tag> : <span style={{ color: 'var(--semi-color-text-2)' }}>—</span>,
+      render: (v: boolean) =>
+        v ? (
+          <Tag size="small" color="green">
+            默认
+          </Tag>
+        ) : (
+          <span style={{ color: 'var(--semi-color-text-2)' }}>—</span>
+        ),
     },
     {
       title: '域名',
       dataIndex: 'domain',
       width: 260,
-      render: (v: string | null) => v ? renderEllipsis(v) : <span style={{ color: 'var(--semi-color-text-2)' }}>未绑定</span>,
+      render: (v: string | null) =>
+        v ? renderEllipsis(v) : <span style={{ color: 'var(--semi-color-text-2)' }}>未绑定</span>,
     },
-    { title: '访问采集配置', width: 200, render: (_: unknown, record) => <Typography.Text link ellipsis={{ showTooltip: true }} style={{ maxWidth: '100%', '--semi-color-link': 'var(--semi-color-primary)', '--semi-color-link-hover': 'var(--semi-color-primary-hover)', '--semi-color-link-active': 'var(--semi-color-primary-active)', '--semi-color-link-visited': 'var(--semi-color-primary)' } as React.CSSProperties} onClick={() => void navigate({ href: `/cms/stats?siteId=${record.id}&tab=quality` })}>{(record.settings.telemetry as { enabled?: boolean } | undefined)?.enabled ? '已启用 · 查看生效状态' : '未启用 · 查看详情'}</Typography.Text> },
+    {
+      title: '访问采集配置',
+      width: 200,
+      render: (_: unknown, record) => (
+        <Typography.Text
+          link
+          ellipsis={{ showTooltip: true }}
+          style={
+            {
+              maxWidth: '100%',
+              '--semi-color-link': 'var(--semi-color-primary)',
+              '--semi-color-link-hover': 'var(--semi-color-primary-hover)',
+              '--semi-color-link-active': 'var(--semi-color-primary-active)',
+              '--semi-color-link-visited': 'var(--semi-color-primary)',
+            } as React.CSSProperties
+          }
+          onClick={() => void navigate({ href: `/cms/stats?siteId=${record.id}&tab=quality` })}
+        >
+          {(record.settings.telemetry as { enabled?: boolean } | undefined)?.enabled
+            ? '已启用 · 查看生效状态'
+            : '未启用 · 查看详情'}
+        </Typography.Text>
+      ),
+    },
     {
       title: '静态化模式',
       dataIndex: 'staticMode',
@@ -211,57 +262,77 @@ export default function SitesPage() {
       width: 180,
       desktopInlineKeys: ['visit', 'edit'],
       actions: (record) => {
-        const actions: ResponsiveTableAction[] = [{ key: 'workspace', label: '工作区', onClick: () => setWorkspaceSiteId(record.id) }, {
-          key: 'visit',
-          label: '访问',
-          onClick: () => { window.open(cmsPreviewUrl(record.code), '_blank'); },
-        }];
-        if (hasPermission('cms:publish:build')) actions.push({
-          key: 'static',
-          label: '静态化',
-          onClick: () => setStaticSheetSite(record),
-        });
-        if (hasPermission('cms:site:update')) actions.push({
-          key: 'edit',
-          label: '编辑',
-          onClick: () => openEdit(record),
-        }, {
-          key: 'users',
-          label: '授权用户',
-          onClick: () => setUsersSite(record),
-        }, {
-          key: 'open-grants',
-          label: '开放授权',
-          onClick: () => setGrantsSite(record),
-        }, {
-          key: 'export',
-          label: '导出',
-          onClick: () => handleExport(record),
-        }, {
-          key: 'analytics',
-          label: '采集设置',
-          onClick: () => telemetrySettings.open(record),
-        });
-        if (hasPermission('cms:site:hierarchy')) actions.push({
-          key: 'inheritance',
-          label: '继承配置',
-          onClick: () => setInheritanceSite(record),
-        }, {
-          key: 'move',
-          label: '移动',
-          onClick: () => setMoveSite(record),
-        });
-        if (hasPermission('cms:publish:group')) actions.push({
-          key: 'group-publish',
-          label: '整组重建',
-          onClick: () => handleGroupPublish(record),
-        });
-        actions.push(deleteAction({
-          hidden: !hasPermission('cms:site:delete'),
-          title: '确定要删除该站点吗？',
-          content: '需先清空站点下的栏目与内容',
-          run: () => deleteMutation.mutateAsync([record.id]),
-        }));
+        const actions: ResponsiveTableAction[] = [
+          { key: 'workspace', label: '工作区', onClick: () => setWorkspaceSiteId(record.id) },
+          {
+            key: 'visit',
+            label: '访问',
+            onClick: () => {
+              window.open(cmsPreviewUrl(record.code), '_blank');
+            },
+          },
+        ];
+        if (hasPermission('cms:publish:build'))
+          actions.push({
+            key: 'static',
+            label: '静态化',
+            onClick: () => setStaticSheetSite(record),
+          });
+        if (hasPermission('cms:site:update'))
+          actions.push(
+            {
+              key: 'edit',
+              label: '编辑',
+              onClick: () => openEdit(record),
+            },
+            {
+              key: 'users',
+              label: '授权用户',
+              onClick: () => setUsersSite(record),
+            },
+            {
+              key: 'open-grants',
+              label: '开放授权',
+              onClick: () => setGrantsSite(record),
+            },
+            {
+              key: 'export',
+              label: '导出',
+              onClick: () => handleExport(record),
+            },
+            {
+              key: 'analytics',
+              label: '采集设置',
+              onClick: () => telemetrySettings.open(record),
+            },
+          );
+        if (hasPermission('cms:site:hierarchy'))
+          actions.push(
+            {
+              key: 'inheritance',
+              label: '继承配置',
+              onClick: () => setInheritanceSite(record),
+            },
+            {
+              key: 'move',
+              label: '移动',
+              onClick: () => setMoveSite(record),
+            },
+          );
+        if (hasPermission('cms:publish:group'))
+          actions.push({
+            key: 'group-publish',
+            label: '整组重建',
+            onClick: () => handleGroupPublish(record),
+          });
+        actions.push(
+          deleteAction({
+            hidden: !hasPermission('cms:site:delete'),
+            title: '确定要删除该站点吗？',
+            content: '需先清空站点下的栏目与内容',
+            run: () => deleteMutation.mutateAsync([record.id]),
+          }),
+        );
         return actions;
       },
     }),
@@ -275,7 +346,7 @@ export default function SitesPage() {
         onSearch={handleSearch}
         onReset={handleReset}
         create={<CreateButton permission="cms:site:create" onClick={openCreate} />}
-        actions={(
+        actions={
           <>
             <Button
               type="tertiary"
@@ -294,10 +365,19 @@ export default function SitesPage() {
               </Button>
             ) : null}
             {hasPermission('cms:site:create') ? (
-              <><Button onClick={() => setBlueprintOpen(true)}>从蓝图建站</Button><Button icon={<UploadIcon size={14} />} loading={importMutation.isPending} onClick={() => importFileRef.current?.click()}>导入</Button></>
+              <>
+                <Button onClick={() => setBlueprintOpen(true)}>从蓝图建站</Button>
+                <Button
+                  icon={<UploadIcon size={14} />}
+                  loading={importMutation.isPending}
+                  onClick={() => importFileRef.current?.click()}
+                >
+                  导入
+                </Button>
+              </>
             ) : null}
           </>
-        )}
+        }
         filterTitle="筛选条件"
       />
 
@@ -317,18 +397,49 @@ export default function SitesPage() {
       />
 
       {/* 站点导入：隐藏文件选择器（读取导出包 JSON 后提交） */}
-      <input type="file" accept=".json,application/json" hidden ref={importFileRef} onChange={(e) => void handleImportFile(e)} />
+      <input
+        type="file"
+        accept=".json,application/json"
+        hidden
+        ref={importFileRef}
+        onChange={(e) => void handleImportFile(e)}
+      />
 
-      <SiteBlueprintSheet visible={blueprintOpen} onClose={() => setBlueprintOpen(false)} onCreated={setWorkspaceSiteId} />
-      <SideSheet title="站点工作区" visible={!!workspaceSiteId} onCancel={() => setWorkspaceSiteId(undefined)} width={880}>
-        <CmsSiteWorkspace siteId={workspaceSiteId} bare onEdit={() => { if (workspaceSite.data) openEdit(workspaceSite.data); }} />
+      <SiteBlueprintSheet
+        visible={blueprintOpen}
+        onClose={() => setBlueprintOpen(false)}
+        onCreated={setWorkspaceSiteId}
+      />
+      <SideSheet
+        title="站点工作区"
+        visible={!!workspaceSiteId}
+        onCancel={() => setWorkspaceSiteId(undefined)}
+        width={880}
+      >
+        <CmsSiteWorkspace
+          siteId={workspaceSiteId}
+          bare
+          onEdit={() => {
+            if (workspaceSite.data) openEdit(workspaceSite.data);
+          }}
+        />
       </SideSheet>
-      <SiteEditSheet initialSection={editorTarget?.section} focusBlockId={editorTarget?.block} open={editSheetOpen} site={editingSite} onClose={closeEditSheet} />
+      <SiteEditSheet
+        initialSection={editorTarget?.section}
+        focusBlockId={editorTarget?.block}
+        open={editSheetOpen}
+        site={editingSite}
+        onClose={closeEditSheet}
+      />
       <SiteUsersModal site={usersSite} onClose={() => setUsersSite(null)} />
       <SiteOpenGrantsModal site={grantsSite} onClose={() => setGrantsSite(null)} />
       <SiteMoveModal site={moveSite} onClose={() => setMoveSite(null)} />
       <SiteInheritanceSheet site={inheritanceSite} onClose={() => setInheritanceSite(null)} />
-      <SiteStaticSheet site={staticSheetSite} canBuild={hasPermission('cms:publish:build')} onClose={() => setStaticSheetSite(null)} />
+      <SiteStaticSheet
+        site={staticSheetSite}
+        canBuild={hasPermission('cms:publish:build')}
+        onClose={() => setStaticSheetSite(null)}
+      />
       {telemetrySettings.editor}
     </div>
   );

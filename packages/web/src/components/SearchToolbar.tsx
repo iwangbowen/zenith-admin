@@ -45,17 +45,17 @@ export function SearchToolbar({
   const [filterVisible, setFilterVisible] = useState(false);
   const actionsSlot = useRenderedSlot();
   const isStructured = Boolean(primary || filters || actions);
-  const toolbarClassName = [
-    'responsive-toolbar',
-    isStructured ? 'responsive-toolbar--structured' : '',
-    className ?? '',
-  ].filter(Boolean).join(' ');
+  const toolbarClassName = ['responsive-toolbar', isStructured ? 'responsive-toolbar--structured' : '', className ?? '']
+    .filter(Boolean)
+    .join(' ');
 
   if (!isStructured) {
     return (
       <div className="search-area">
         <div className={toolbarClassName}>
-          <Space wrap style={{ width: '100%' }}>{children}</Space>
+          <Space wrap style={{ width: '100%' }}>
+            {children}
+          </Space>
         </div>
       </div>
     );
@@ -91,10 +91,7 @@ export function SearchToolbar({
           {(hasFilters || hasActions) && (
             <Space className="responsive-toolbar__mobile-extra" spacing={8}>
               {hasFilters && (
-                <Button
-                  icon={<Filter size={14} />}
-                  onClick={() => setFilterVisible(true)}
-                >
+                <Button icon={<Filter size={14} />} onClick={() => setFilterVisible(true)}>
                   筛选
                 </Button>
               )}
@@ -103,7 +100,7 @@ export function SearchToolbar({
                   trigger="click"
                   position="bottomRight"
                   clickToHide
-                  render={(
+                  render={
                     <div className="responsive-toolbar__mobile-actions">
                       <div className="responsive-toolbar__mobile-actions-title">{actionTitle}</div>
                       <Space vertical align="start" spacing={8} style={{ width: '100%' }}>
@@ -112,7 +109,7 @@ export function SearchToolbar({
                         </ToolbarSlotContext.Provider>
                       </Space>
                     </div>
-                  )}
+                  }
                 >
                   <Button icon={<MoreHorizontal size={14} />} aria-label={actionTitle} />
                 </Dropdown>
@@ -130,22 +127,28 @@ export function SearchToolbar({
           onCancel={() => setFilterVisible(false)}
           placement="bottom"
           height="min(72vh, 420px)"
-          footer={hasFilterFooter ? (
-            <Space>
-              {onFilterReset && (
-                <ResetButton onClick={() => {
-                    onFilterReset();
-                    setFilterVisible(false);
-                  }} />
-              )}
-              {onFilterApply && (
-                <SearchButton onClick={() => {
-                    onFilterApply();
-                    setFilterVisible(false);
-                  }} />
-              )}
-            </Space>
-          ) : null}
+          footer={
+            hasFilterFooter ? (
+              <Space>
+                {onFilterReset && (
+                  <ResetButton
+                    onClick={() => {
+                      onFilterReset();
+                      setFilterVisible(false);
+                    }}
+                  />
+                )}
+                {onFilterApply && (
+                  <SearchButton
+                    onClick={() => {
+                      onFilterApply();
+                      setFilterVisible(false);
+                    }}
+                  />
+                )}
+              </Space>
+            ) : null
+          }
         >
           <Space vertical align="start" spacing={12} style={{ width: '100%' }}>
             {mobileFiltersContent}

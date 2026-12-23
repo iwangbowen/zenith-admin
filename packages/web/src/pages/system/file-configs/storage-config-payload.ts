@@ -1,5 +1,7 @@
 import type {
-  CreateFileStorageConfigInput, FileStorageConfig, FileStorageProvider,
+  CreateFileStorageConfigInput,
+  FileStorageConfig,
+  FileStorageProvider,
   UpdateFileStorageConfigInput,
 } from '@zenith/shared/platform';
 import { PRESIGNED_EXPIRY_DEFAULT_SECONDS } from '@zenith/shared/platform';
@@ -25,7 +27,11 @@ export function baseStorageFields(values: FileStorageConfigFormValues, isDefault
   };
 }
 
-export function buildPayload(provider: FileStorageProvider, isDefault: boolean, values: FileStorageConfigFormValues): CreateFileStorageConfigInput {
+export function buildPayload(
+  provider: FileStorageProvider,
+  isDefault: boolean,
+  values: FileStorageConfigFormValues,
+): CreateFileStorageConfigInput {
   if (provider === 'local') {
     return {
       ...baseStorageFields(values, isDefault),
@@ -157,13 +163,21 @@ export function buildPayload(provider: FileStorageProvider, isDefault: boolean, 
 
 export function getStorageSummary(config: FileStorageConfig) {
   if (config.provider === 'local') return config.localRootPath || EMPTY_PLACEHOLDER;
-  if (config.provider === 'oss') return [config.ossBucket, config.ossRegion].filter(Boolean).join(' / ') || EMPTY_PLACEHOLDER;
-  if (config.provider === 's3') return [config.s3Bucket, config.s3Region].filter(Boolean).join(' / ') || EMPTY_PLACEHOLDER;
-  if (config.provider === 'cos') return [config.cosBucket, config.cosRegion].filter(Boolean).join(' / ') || EMPTY_PLACEHOLDER;
-  if (config.provider === 'obs') return [config.obsBucket, config.obsEndpoint].filter(Boolean).join(' / ') || EMPTY_PLACEHOLDER;
-  if (config.provider === 'kodo') return [config.kodoBucket, config.kodoRegion].filter(Boolean).join(' / ') || EMPTY_PLACEHOLDER;
-  if (config.provider === 'bos') return [config.bosBucket, config.bosEndpoint].filter(Boolean).join(' / ') || EMPTY_PLACEHOLDER;
-  if (config.provider === 'azure') return [config.azureContainerName, config.azureAccountName].filter(Boolean).join(' / ') || EMPTY_PLACEHOLDER;
-  if (config.provider === 'sftp') return [config.sftpHost, config.sftpRootPath].filter(Boolean).join(':') || EMPTY_PLACEHOLDER;
+  if (config.provider === 'oss')
+    return [config.ossBucket, config.ossRegion].filter(Boolean).join(' / ') || EMPTY_PLACEHOLDER;
+  if (config.provider === 's3')
+    return [config.s3Bucket, config.s3Region].filter(Boolean).join(' / ') || EMPTY_PLACEHOLDER;
+  if (config.provider === 'cos')
+    return [config.cosBucket, config.cosRegion].filter(Boolean).join(' / ') || EMPTY_PLACEHOLDER;
+  if (config.provider === 'obs')
+    return [config.obsBucket, config.obsEndpoint].filter(Boolean).join(' / ') || EMPTY_PLACEHOLDER;
+  if (config.provider === 'kodo')
+    return [config.kodoBucket, config.kodoRegion].filter(Boolean).join(' / ') || EMPTY_PLACEHOLDER;
+  if (config.provider === 'bos')
+    return [config.bosBucket, config.bosEndpoint].filter(Boolean).join(' / ') || EMPTY_PLACEHOLDER;
+  if (config.provider === 'azure')
+    return [config.azureContainerName, config.azureAccountName].filter(Boolean).join(' / ') || EMPTY_PLACEHOLDER;
+  if (config.provider === 'sftp')
+    return [config.sftpHost, config.sftpRootPath].filter(Boolean).join(':') || EMPTY_PLACEHOLDER;
   return EMPTY_PLACEHOLDER;
 }

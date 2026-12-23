@@ -28,12 +28,15 @@ export const captureIotRawBody: MiddlewareHandler = async (c, next) => {
 export const iotDeviceHeaderAuth: MiddlewareHandler = async (c, next) => {
   const rawBody = await c.req.text();
   c.set('iotRawBody', rawBody);
-  c.set('iotDevice', await authenticateDevice(
-    c.req.header(IOT_SN_HEADER),
-    c.req.header(IOT_TIMESTAMP_HEADER),
-    c.req.header(IOT_SIGN_HEADER),
-    rawBody,
-  ));
+  c.set(
+    'iotDevice',
+    await authenticateDevice(
+      c.req.header(IOT_SN_HEADER),
+      c.req.header(IOT_TIMESTAMP_HEADER),
+      c.req.header(IOT_SIGN_HEADER),
+      rawBody,
+    ),
+  );
   await next();
 };
 

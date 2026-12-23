@@ -82,12 +82,23 @@ export function computeErrorFingerprint(input: {
     .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, 'UUID')
     .replace(/\d+/g, 'N')
     .slice(0, 300);
-  const topFrame = (input.stack ?? '')
-    .split('\n')
-    .map((l) => l.trim())
-    .find((l) => l.startsWith('at ')) ?? '';
-  const normalizedFrame = topFrame.replace(/:\d+:\d+/g, '').replace(/\d+/g, 'N').slice(0, 200);
-  const raw = [input.tenantId ?? 'global', input.environment ?? 'production', input.errorType, normalizedMsg, input.sourceUrl ?? '', normalizedFrame].join('|');
+  const topFrame =
+    (input.stack ?? '')
+      .split('\n')
+      .map((l) => l.trim())
+      .find((l) => l.startsWith('at ')) ?? '';
+  const normalizedFrame = topFrame
+    .replace(/:\d+:\d+/g, '')
+    .replace(/\d+/g, 'N')
+    .slice(0, 200);
+  const raw = [
+    input.tenantId ?? 'global',
+    input.environment ?? 'production',
+    input.errorType,
+    normalizedMsg,
+    input.sourceUrl ?? '',
+    normalizedFrame,
+  ].join('|');
   return createHash('md5').update(raw).digest('hex').slice(0, 32);
 }
 

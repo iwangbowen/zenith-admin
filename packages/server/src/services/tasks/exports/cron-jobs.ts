@@ -18,7 +18,10 @@ const columns: ExportColumn[] = [
   { key: 'description', header: '描述', width: 30 },
 ];
 
-export const cronJobsExportDefinition = defineExport<CronJobListFilter & Record<string, unknown>, Record<string, unknown>>({
+export const cronJobsExportDefinition = defineExport<
+  CronJobListFilter & Record<string, unknown>,
+  Record<string, unknown>
+>({
   entity: 'system.cron-jobs',
   moduleName: '定时任务',
   filenamePrefix: '定时任务',

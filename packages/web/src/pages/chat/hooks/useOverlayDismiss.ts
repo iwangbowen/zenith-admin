@@ -3,8 +3,15 @@ import type { PendingImage, Setter } from '../types';
 
 /** 覆盖层与引用同步：emoji/reaction 外点关闭、pendingImagesRef 同步、卸载回收预览 URL */
 export function useOverlayDismiss({
-  emojiVisible, setEmojiVisible, emojiContainerRef, emojiPickerRef, reactionPickerVisible, setReactionPickerVisible,
-  reactionPickerRef, pendingImages, pendingImagesRef,
+  emojiVisible,
+  setEmojiVisible,
+  emojiContainerRef,
+  emojiPickerRef,
+  reactionPickerVisible,
+  setReactionPickerVisible,
+  reactionPickerRef,
+  pendingImages,
+  pendingImagesRef,
 }: {
   emojiVisible: boolean;
   setEmojiVisible: Setter<boolean>;
@@ -45,7 +52,10 @@ export function useOverlayDismiss({
     pendingImagesRef.current = pendingImages;
   }, [pendingImages]);
 
-  useEffect(() => () => {
-    pendingImagesRef.current.forEach((item) => URL.revokeObjectURL(item.previewUrl));
-  }, []);
+  useEffect(
+    () => () => {
+      pendingImagesRef.current.forEach((item) => URL.revokeObjectURL(item.previewUrl));
+    },
+    [],
+  );
 }

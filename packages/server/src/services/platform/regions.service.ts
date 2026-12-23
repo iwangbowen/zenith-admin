@@ -1,7 +1,15 @@
 import { asc, eq } from 'drizzle-orm';
 import { db } from '../../db';
 import { regions } from '../../db/schema';
-import { buildRegionTree, filterRegionTree, REGION_LEVEL_SHORT_LABELS, regionFieldsSchema, validateRegionLevelHierarchy, type Region, type RegionLevel } from '@zenith/shared/platform';
+import {
+  buildRegionTree,
+  filterRegionTree,
+  REGION_LEVEL_SHORT_LABELS,
+  regionFieldsSchema,
+  validateRegionLevelHierarchy,
+  type Region,
+  type RegionLevel,
+} from '@zenith/shared/platform';
 import { pickEntity } from '../../lib/entity-map';
 import { HTTPException } from 'hono/http-exception';
 import { rethrowPgUniqueViolation } from '../../lib/db-errors';
@@ -40,20 +48,26 @@ export async function listRegionsFlat() {
 export async function createRegion(data: CreateRegionInput) {
   let parentLevel: string | null = null;
   if (data.parentCode) {
-    const [maybeParent] = await db.select({ code: regions.code, level: regions.level }).from(regions).where(eq(regions.code, data.parentCode));
+    const [maybeParent] = await db
+      .select({ code: regions.code, level: regions.level })
+      .from(regions)
+      .where(eq(regions.code, data.parentCode));
     const parent = requireRow(maybeParent, '父级地区不存在', 400);
     parentLevel = parent.level;
   }
   ensureLevelHierarchy(data.level, parentLevel);
   try {
-    const [row] = await db.insert(regions).values({
-      code: data.code,
-      name: data.name,
-      level: data.level,
-      parentCode: data.parentCode ?? null,
-      sort: data.sort ?? 0,
-      status: data.status ?? 'enabled',
-    }).returning();
+    const [row] = await db
+      .insert(regions)
+      .values({
+        code: data.code,
+        name: data.name,
+        level: data.level,
+        parentCode: data.parentCode ?? null,
+        sort: data.sort ?? 0,
+        status: data.status ?? 'enabled',
+      })
+      .returning();
     return mapRegion(row);
   } catch (err) {
     rethrowPgUniqueViolation(err, '区划代码已存在');
@@ -62,10 +76,15 @@ export async function createRegion(data: CreateRegionInput) {
 
 export async function updateRegion(id: number, data: UpdateRegionInput) {
   const current = await requireFirstRow(
-    db.select({ code: regions.code, level: regions.level, parentCode: regions.parentCode }).from(regions).where(eq(regions.id, id)),
+    db
+      .select({ code: regions.code, level: regions.level, parentCode: regions.parentCode })
+      .from(regions)
+      .where(eq(regions.id, id)),
     '地区不存在',
   );
-  const all = await db.select({ code: regions.code, parentCode: regions.parentCode, level: regions.level }).from(regions);
+  const all = await db
+    .select({ code: regions.code, parentCode: regions.parentCode, level: regions.level })
+    .from(regions);
   if (data.parentCode) {
     if (data.parentCode === current.code) throw new HTTPException(400, { message: '父级地区不能选择自身' });
     if (!all.some((r) => r.code === data.parentCode)) throw new HTTPException(400, { message: '父级地区不存在' });
@@ -83,7 +102,10 @@ export async function updateRegion(id: number, data: UpdateRegionInput) {
       const code = queue.shift();
       if (code === undefined) continue;
       for (const child of childrenByParent.get(code) ?? []) {
-        if (!descendants.has(child)) { descendants.add(child); queue.push(child); }
+        if (!descendants.has(child)) {
+          descendants.add(child);
+          queue.push(child);
+        }
       }
     }
     if (descendants.has(data.parentCode)) throw new HTTPException(400, { message: '父级地区不能选择自身的下级地区' });
@@ -98,11 +120,17 @@ export async function updateRegion(id: number, data: UpdateRegionInput) {
     if (nextLevel === 'county') throw new HTTPException(400, { message: '区县级地区下不允许存在子级，请先迁移子地区' });
     const expectedChild = nextLevel === 'province' ? 'city' : 'county';
     if ([...childLevels].some((lv) => lv !== expectedChild)) {
-      throw new HTTPException(400, { message: `变更层级后与现有子级地区层级冲突（子级须为${REGION_LEVEL_SHORT_LABELS[expectedChild]}级）` });
+      throw new HTTPException(400, {
+        message: `变更层级后与现有子级地区层级冲突（子级须为${REGION_LEVEL_SHORT_LABELS[expectedChild]}级）`,
+      });
     }
   }
   try {
-    const [row] = await db.update(regions).set({ ...data }).where(eq(regions.id, id)).returning();
+    const [row] = await db
+      .update(regions)
+      .set({ ...data })
+      .where(eq(regions.id, id))
+      .returning();
     return mapRegion(requireRow(row, '地区不存在'));
   } catch (err) {
     rethrowPgUniqueViolation(err, '区划代码已存在');
@@ -120,10 +148,7 @@ export async function deleteRegion(id: number) {
 }
 
 export async function getRegion(id: number) {
-  const row = await requireFirstRow(
-    db.select().from(regions).where(eq(regions.id, id)).limit(1),
-    '地区不存在',
-  );
+  const row = await requireFirstRow(db.select().from(regions).where(eq(regions.id, id)).limit(1), '地区不存在');
   return mapRegion(row);
 }
 

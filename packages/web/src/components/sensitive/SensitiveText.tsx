@@ -32,8 +32,8 @@ export function SensitiveText({ entity, id, field, value }: SensitiveTextProps) 
       >
         {text}
       </Typography.Text>
-      {showToggle && (
-        state.revealed === null ? (
+      {showToggle &&
+        (state.revealed === null ? (
           <Tooltip content="查看明文（记录审计）">
             <Button
               size="small"
@@ -48,14 +48,27 @@ export function SensitiveText({ entity, id, field, value }: SensitiveTextProps) 
         ) : (
           <>
             <Tooltip content="复制明文">
-              <Button size="small" theme="borderless" type="tertiary" icon={<Copy size={14} />} aria-label="复制明文" onClick={() => void copyTextWithToast(state.revealed ?? '')} />
+              <Button
+                size="small"
+                theme="borderless"
+                type="tertiary"
+                icon={<Copy size={14} />}
+                aria-label="复制明文"
+                onClick={() => void copyTextWithToast(state.revealed ?? '')}
+              />
             </Tooltip>
             <Tooltip content="收起">
-              <Button size="small" theme="borderless" type="tertiary" icon={<EyeOff size={14} />} aria-label="收起明文" onClick={state.hide} />
+              <Button
+                size="small"
+                theme="borderless"
+                type="tertiary"
+                icon={<EyeOff size={14} />}
+                aria-label="收起明文"
+                onClick={state.hide}
+              />
             </Tooltip>
           </>
-        )
-      )}
+        ))}
     </span>
   );
 }

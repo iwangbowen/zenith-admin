@@ -5,22 +5,25 @@ import { buildListResult, emptyListResult } from '../../lib/list-query';
 import { HTTPException } from 'hono/http-exception';
 import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import { reportMetricContract, formatReportValue, reportMetricSchema } from '@zenith/shared/report';
-import type { CreateReportMetricInput, ReportFieldFormat, ReportMetric, ReportMetricEvaluation, ReportMetricLifecycleActionInput, ReportMetricRefs, ReportMetricType, ReportWidget, ReportDashboardSnapshot, UpdateReportMetricInput } from '@zenith/shared/report';
+import type {
+  CreateReportMetricInput,
+  ReportFieldFormat,
+  ReportMetric,
+  ReportMetricEvaluation,
+  ReportMetricLifecycleActionInput,
+  ReportMetricRefs,
+  ReportMetricType,
+  ReportWidget,
+  ReportDashboardSnapshot,
+  UpdateReportMetricInput,
+} from '@zenith/shared/report';
 import { db } from '../../db';
-import {
-  reportAlertRules,
-  reportDashboards,
-  reportMetrics,
-} from '../../db/schema';
+import { reportAlertRules, reportDashboards, reportMetrics } from '../../db/schema';
 import { currentUserId, currentUserOrNull } from '../../lib/context';
 import { rethrowPgUniqueViolation } from '../../lib/db-errors';
 import { pageOffset } from '../../lib/pagination';
 import { buildWhere, keywordCondition, nullableEq } from '../../lib/where-helpers';
-import {
-  assertDatasetEvaluableGlobally,
-  ensureDatasetExists,
-  getDatasetDataExecution,
-} from './report-dataset.service';
+import { assertDatasetEvaluableGlobally, ensureDatasetExists, getDatasetDataExecution } from './report-dataset.service';
 import { reportCreateTenantId, reportScopedWhere, reportTenantScope } from './report-access';
 import {
   defaultReportOwnerId,
@@ -29,13 +32,10 @@ import {
 } from './report-resource.service';
 import {
   ensureReportResourceAccess,
-  listAccessibleReportResourceIds, accessibleReportResourceCondition,
+  listAccessibleReportResourceIds,
+  accessibleReportResourceCondition,
 } from './report-resource-acl.service';
-import {
-  aggregateMetricRows,
-  analyzeMetricFormula,
-  evaluateMetricFormula,
-} from './report-metric-formula';
+import { aggregateMetricRows, analyzeMetricFormula, evaluateMetricFormula } from './report-metric-formula';
 import { pickEntity } from '../../lib/entity-map';
 
 type MetricRowExt = typeof reportMetrics.$inferSelect & {
@@ -117,19 +117,23 @@ export async function listReportMetrics(query: QueryOutputOf<typeof reportMetric
     page,
     pageSize,
     count: () => db.$count(reportMetrics, where),
-    rows: () => db.query.reportMetrics.findMany({
-            where,
-            with: {
-              folder: { columns: { name: true } },
-              owner: { columns: { nickname: true, username: true } },
-              dataset: { columns: { name: true } },
-            },
-            orderBy: query.sortBy
-              ? [sql`${query.sortOrder === 'asc' ? asc(reportMetrics[query.sortBy]) : desc(reportMetrics[query.sortBy])} nulls last`, desc(reportMetrics.id)]
-              : desc(reportMetrics.id),
-            limit: pageSize,
-            offset: pageOffset(page, pageSize),
-          }),
+    rows: () =>
+      db.query.reportMetrics.findMany({
+        where,
+        with: {
+          folder: { columns: { name: true } },
+          owner: { columns: { nickname: true, username: true } },
+          dataset: { columns: { name: true } },
+        },
+        orderBy: query.sortBy
+          ? [
+              sql`${query.sortOrder === 'asc' ? asc(reportMetrics[query.sortBy]) : desc(reportMetrics[query.sortBy])} nulls last`,
+              desc(reportMetrics.id),
+            ]
+          : desc(reportMetrics.id),
+        limit: pageSize,
+        offset: pageOffset(page, pageSize),
+      }),
     map: mapReportMetric,
   });
 }
@@ -148,13 +152,15 @@ export async function listReportMetricLookup(query: {
     keywordCondition(query.keyword, [reportMetrics.name, reportMetrics.code], 'ilike'),
     query.status ? eq(reportMetrics.lifecycleStatus, query.status) : undefined,
   );
-  const rows = await db.select({
-    id: reportMetrics.id,
-    name: reportMetrics.name,
-    code: reportMetrics.code,
-    status: reportMetrics.lifecycleStatus,
-    datasetId: reportMetrics.datasetId,
-  }).from(reportMetrics)
+  const rows = await db
+    .select({
+      id: reportMetrics.id,
+      name: reportMetrics.name,
+      code: reportMetrics.code,
+      status: reportMetrics.lifecycleStatus,
+      datasetId: reportMetrics.datasetId,
+    })
+    .from(reportMetrics)
     .where(where)
     .orderBy(desc(reportMetrics.id))
     .limit(Math.min(Math.max(query.limit ?? 20, 1), 200));
@@ -175,21 +181,23 @@ async function ensureFormulaGraph(
   currentId?: number,
 ): Promise<void> {
   const visit = async (currentCode: string, currentFormula: string, stack: string[], depth: number): Promise<void> => {
-    if (depth > MAX_METRIC_DEPTH) throw new HTTPException(400, { message: `指标引用深度不能超过 ${MAX_METRIC_DEPTH} 层` });
+    if (depth > MAX_METRIC_DEPTH)
+      throw new HTTPException(400, { message: `指标引用深度不能超过 ${MAX_METRIC_DEPTH} 层` });
     const { metricCodes } = analyzeMetricFormula(currentFormula);
     for (const refCode of metricCodes) {
       if (refCode === code || stack.includes(refCode)) {
         throw new HTTPException(400, { message: `指标公式存在循环引用：${[...stack, refCode].join(' -> ')}` });
       }
-      const [ref] = await db.select({
-        id: reportMetrics.id,
-        code: reportMetrics.code,
-        formula: reportMetrics.formula,
-        type: reportMetrics.type,
-      }).from(reportMetrics).where(and(
-        eq(reportMetrics.code, refCode),
-        metricTenantCondition(tenantId),
-      )).limit(1);
+      const [ref] = await db
+        .select({
+          id: reportMetrics.id,
+          code: reportMetrics.code,
+          formula: reportMetrics.formula,
+          type: reportMetrics.type,
+        })
+        .from(reportMetrics)
+        .where(and(eq(reportMetrics.code, refCode), metricTenantCondition(tenantId)))
+        .limit(1);
       if (!ref || ref.id === currentId) throw new HTTPException(400, { message: `指标引用不存在：${refCode}` });
       await ensureMetricAccess(ref.id);
       if (ref.type !== 'simple' && ref.formula) {
@@ -252,24 +260,27 @@ export async function createReportMetric(input: CreateReportMetricInput): Promis
     validateReportResourcePlacement('metric', { ownerId, folderId: input.folderId, tenantId }),
   ]);
   try {
-    const [row] = await db.insert(reportMetrics).values({
-      tenantId,
-      ownerId,
-      folderId: input.folderId ?? null,
-      code: input.code,
-      name: input.name,
-      description: input.description ?? null,
-      type: input.type,
-      datasetId: input.datasetId,
-      sourceField: input.sourceField ?? null,
-      formula: input.formula ?? null,
-      aggregate: input.aggregate ?? (input.type === 'simple' ? 'sum' : null),
-      dimensions: input.dimensions ?? [],
-      timeField: input.timeField ?? null,
-      unit: input.unit ?? null,
-      format: input.format ?? null,
-      caliber: input.caliber ?? null,
-    }).returning();
+    const [row] = await db
+      .insert(reportMetrics)
+      .values({
+        tenantId,
+        ownerId,
+        folderId: input.folderId ?? null,
+        code: input.code,
+        name: input.name,
+        description: input.description ?? null,
+        type: input.type,
+        datasetId: input.datasetId,
+        sourceField: input.sourceField ?? null,
+        formula: input.formula ?? null,
+        aggregate: input.aggregate ?? (input.type === 'simple' ? 'sum' : null),
+        dimensions: input.dimensions ?? [],
+        timeField: input.timeField ?? null,
+        unit: input.unit ?? null,
+        format: input.format ?? null,
+        caliber: input.caliber ?? null,
+      })
+      .returning();
     return mapReportMetric(row);
   } catch (error) {
     rethrowPgUniqueViolation(error, '指标编码已存在');
@@ -303,25 +314,29 @@ export async function updateReportMetric(id: number, input: UpdateReportMetricIn
     }),
   ]);
   try {
-    const [rowOrUndefined] = await db.update(reportMetrics).set({
-      ownerId: input.ownerId,
-      folderId: input.folderId,
-      code: input.code,
-      name: input.name,
-      description: input.description,
-      type: input.type,
-      datasetId: input.datasetId,
-      sourceField: input.sourceField,
-      formula: input.formula,
-      aggregate: input.aggregate,
-      dimensions: input.dimensions,
-      timeField: input.timeField,
-      unit: input.unit,
-      format: input.format,
-      caliber: input.caliber,
-      lifecycleStatus: 'draft',
-      revision: current.revision + 1,
-    }).where(and(eq(reportMetrics.id, id), eq(reportMetrics.revision, input.expectedRevision))).returning();
+    const [rowOrUndefined] = await db
+      .update(reportMetrics)
+      .set({
+        ownerId: input.ownerId,
+        folderId: input.folderId,
+        code: input.code,
+        name: input.name,
+        description: input.description,
+        type: input.type,
+        datasetId: input.datasetId,
+        sourceField: input.sourceField,
+        formula: input.formula,
+        aggregate: input.aggregate,
+        dimensions: input.dimensions,
+        timeField: input.timeField,
+        unit: input.unit,
+        format: input.format,
+        caliber: input.caliber,
+        lifecycleStatus: 'draft',
+        revision: current.revision + 1,
+      })
+      .where(and(eq(reportMetrics.id, id), eq(reportMetrics.revision, input.expectedRevision)))
+      .returning();
     const row = requireRow(rowOrUndefined, '指标已被其他人更新，请刷新后重试', 409);
     return mapReportMetric(row);
   } catch (error) {
@@ -356,7 +371,8 @@ async function ensureMetricAccessWithDelegation(
   try {
     await ensureReportResourceAccess('metric', metricId, 'viewer');
   } catch (error) {
-    if (!(dashboardAccess?.metricIds.has(metricId) && error instanceof HTTPException && error.status === 403)) throw error;
+    if (!(dashboardAccess?.metricIds.has(metricId) && error instanceof HTTPException && error.status === 403))
+      throw error;
     await ensureReportResourceAccess('dashboard', dashboardAccess.dashboardId, 'viewer');
   }
 }
@@ -369,11 +385,16 @@ async function evaluateMetricRow(
 ): Promise<MetricEvaluationInternal> {
   assertReportMetricReferenceStack(row.id, stack);
   const startedAt = Date.now();
-  const execution = await getDatasetDataExecution(row.datasetId, params, { limit: 5000 }, {
-    scene: 'metric',
-    sourceRefId: row.id,
-    dashboardAccess,
-  });
+  const execution = await getDatasetDataExecution(
+    row.datasetId,
+    params,
+    { limit: 5000 },
+    {
+      scene: 'metric',
+      sourceRefId: row.id,
+      dashboardAccess,
+    },
+  );
   let value: number;
   let cacheHit = execution.cacheHit;
   if (row.type === 'simple') {
@@ -385,17 +406,20 @@ async function evaluateMetricRow(
   } else {
     if (!row.formula) throw new HTTPException(400, { message: '指标公式为空' });
     value = await evaluateMetricFormula(row.formula, execution.data.rows, async (code) => {
-      const [maybeReference] = await db.select().from(reportMetrics)
-        .where(and(eq(reportMetrics.code, code), metricTenantCondition(row.tenantId ?? null))).limit(1);
+      const [maybeReference] = await db
+        .select()
+        .from(reportMetrics)
+        .where(and(eq(reportMetrics.code, code), metricTenantCondition(row.tenantId ?? null)))
+        .limit(1);
       const reference = requireRow(maybeReference, `指标引用不存在：${code}`, 400);
       // 公式依赖与组件同一委托范围：引用指标及其底层数据集都并入看板作用域，
       // 否则跨数据集的复合指标在看板 viewer 缺少底层数据集 ACL 时会整块报错。
       const referenceAccess = dashboardAccess
         ? {
-          ...dashboardAccess,
-          metricIds: new Set([...dashboardAccess.metricIds, reference.id]),
-          datasetIds: new Set([...dashboardAccess.datasetIds, reference.datasetId]),
-        }
+            ...dashboardAccess,
+            metricIds: new Set([...dashboardAccess.metricIds, reference.id]),
+            datasetIds: new Set([...dashboardAccess.datasetIds, reference.datasetId]),
+          }
         : undefined;
       await ensureMetricAccessWithDelegation(reference.id, referenceAccess);
       const result = await evaluateMetricRow(reference, params, [...stack, row.id], referenceAccess);
@@ -427,53 +451,58 @@ export async function evaluateReportMetric(
   return result;
 }
 
-export async function assertReportMetricEvaluableGlobally(
-  id: number,
-  stack: number[] = [],
-): Promise<void> {
+export async function assertReportMetricEvaluableGlobally(id: number, stack: number[] = []): Promise<void> {
   const row = await ensureReportMetricExists(id);
   if (stack.includes(id)) throw new HTTPException(400, { message: '指标存在循环引用' });
-  if (stack.length >= MAX_METRIC_DEPTH) throw new HTTPException(400, { message: `指标引用深度不能超过 ${MAX_METRIC_DEPTH} 层` });
+  if (stack.length >= MAX_METRIC_DEPTH)
+    throw new HTTPException(400, { message: `指标引用深度不能超过 ${MAX_METRIC_DEPTH} 层` });
   await assertDatasetEvaluableGlobally(row.datasetId);
   if (row.formula) {
     const { metricCodes } = analyzeMetricFormula(row.formula);
     for (const code of metricCodes) {
-      const [maybeReference] = await db.select({ id: reportMetrics.id }).from(reportMetrics)
-        .where(and(eq(reportMetrics.code, code), metricTenantCondition(row.tenantId ?? null))).limit(1);
+      const [maybeReference] = await db
+        .select({ id: reportMetrics.id })
+        .from(reportMetrics)
+        .where(and(eq(reportMetrics.code, code), metricTenantCondition(row.tenantId ?? null)))
+        .limit(1);
       const reference = requireRow(maybeReference, `指标引用不存在：${code}`, 400);
       await assertReportMetricEvaluableGlobally(reference.id, [...stack, id]);
     }
   }
 }
 
-export async function publishReportMetric(
-  id: number,
-  input: ReportMetricLifecycleActionInput,
-): Promise<ReportMetric> {
+export async function publishReportMetric(id: number, input: ReportMetricLifecycleActionInput): Promise<ReportMetric> {
   await ensureMetricAccess(id, 'editor');
   const current = await ensureReportMetricExists(id);
   assertReportMetricRevision(current.revision, input.expectedRevision);
-  await validateMetricDefinition({
-    code: current.code,
-    type: current.type,
-    datasetId: current.datasetId,
-    sourceField: current.sourceField,
-    formula: current.formula,
-    dimensions: current.dimensions,
-    timeField: current.timeField,
-    tenantId: current.tenantId ?? null,
-  }, id);
+  await validateMetricDefinition(
+    {
+      code: current.code,
+      type: current.type,
+      datasetId: current.datasetId,
+      sourceField: current.sourceField,
+      formula: current.formula,
+      dimensions: current.dimensions,
+      timeField: current.timeField,
+      tenantId: current.tenantId ?? null,
+    },
+    id,
+  );
   const snapshot = (await resolveReportResource('metric', id)).snapshot;
-  const [rowOrUndefined] = await db.update(reportMetrics).set({
-    lifecycleStatus: 'published',
-    publishedSnapshot: snapshot,
-    publishedAt: new Date(),
-    publishedBy: currentUserId(),
-    deprecatedAt: null,
-    deprecatedBy: null,
-    deprecationReason: null,
-    revision: current.revision + 1,
-  }).where(and(eq(reportMetrics.id, id), eq(reportMetrics.revision, input.expectedRevision))).returning();
+  const [rowOrUndefined] = await db
+    .update(reportMetrics)
+    .set({
+      lifecycleStatus: 'published',
+      publishedSnapshot: snapshot,
+      publishedAt: new Date(),
+      publishedBy: currentUserId(),
+      deprecatedAt: null,
+      deprecatedBy: null,
+      deprecationReason: null,
+      revision: current.revision + 1,
+    })
+    .where(and(eq(reportMetrics.id, id), eq(reportMetrics.revision, input.expectedRevision)))
+    .returning();
   const row = requireRow(rowOrUndefined, '指标版本已变更，请刷新后重试', 409);
   return mapReportMetric(row);
 }
@@ -485,13 +514,17 @@ export async function deprecateReportMetric(
   await ensureMetricAccess(id, 'editor');
   const current = await ensureReportMetricExists(id);
   assertReportMetricRevision(current.revision, input.expectedRevision);
-  const [rowOrUndefined] = await db.update(reportMetrics).set({
-    lifecycleStatus: 'deprecated',
-    deprecatedAt: new Date(),
-    deprecatedBy: currentUserId(),
-    deprecationReason: input.reason ?? null,
-    revision: current.revision + 1,
-  }).where(and(eq(reportMetrics.id, id), eq(reportMetrics.revision, input.expectedRevision))).returning();
+  const [rowOrUndefined] = await db
+    .update(reportMetrics)
+    .set({
+      lifecycleStatus: 'deprecated',
+      deprecatedAt: new Date(),
+      deprecatedBy: currentUserId(),
+      deprecationReason: input.reason ?? null,
+      revision: current.revision + 1,
+    })
+    .where(and(eq(reportMetrics.id, id), eq(reportMetrics.revision, input.expectedRevision)))
+    .returning();
   const row = requireRow(rowOrUndefined, '指标版本已变更，请刷新后重试', 409);
   return mapReportMetric(row);
 }
@@ -500,28 +533,47 @@ export async function collectReportMetricRefs(id: number): Promise<ReportMetricR
   await ensureMetricAccess(id);
   const metric = await ensureReportMetricExists(id);
   const [dashboards, alerts, metrics] = await Promise.all([
-    db.select({
-      id: reportDashboards.id,
-      name: reportDashboards.name,
-      widgets: reportDashboards.widgets,
-      publishedSnapshot: reportDashboards.publishedSnapshot,
-    }).from(reportDashboards).where(reportTenantScope(reportDashboards)),
-    db.select({ id: reportAlertRules.id, name: reportAlertRules.name })
-      .from(reportAlertRules).where(reportScopedWhere(reportAlertRules, eq(reportAlertRules.metricId, id))),
-    db.select({ id: reportMetrics.id, code: reportMetrics.code, name: reportMetrics.name, formula: reportMetrics.formula })
-      .from(reportMetrics).where(reportTenantScope(reportMetrics)),
+    db
+      .select({
+        id: reportDashboards.id,
+        name: reportDashboards.name,
+        widgets: reportDashboards.widgets,
+        publishedSnapshot: reportDashboards.publishedSnapshot,
+      })
+      .from(reportDashboards)
+      .where(reportTenantScope(reportDashboards)),
+    db
+      .select({ id: reportAlertRules.id, name: reportAlertRules.name })
+      .from(reportAlertRules)
+      .where(reportScopedWhere(reportAlertRules, eq(reportAlertRules.metricId, id))),
+    db
+      .select({
+        id: reportMetrics.id,
+        code: reportMetrics.code,
+        name: reportMetrics.name,
+        formula: reportMetrics.formula,
+      })
+      .from(reportMetrics)
+      .where(reportTenantScope(reportMetrics)),
   ]);
-  const dashboardRefs = dashboards.map((dashboard) => {
-    const draft = ((dashboard.widgets ?? []) as ReportWidget[])
-      .filter((widget) => widget.metricId === id).map((widget) => widget.title || widget.i);
-    const published = ((dashboard.publishedSnapshot ?? null) as ReportDashboardSnapshot | null)?.widgets
-      ?.filter((widget) => widget.metricId === id).map((widget) => `${widget.title || widget.i}（已发布）`) ?? [];
-    return { id: dashboard.id, name: dashboard.name, widgets: [...new Set([...draft, ...published])] };
-  }).filter((dashboard) => dashboard.widgets.length > 0);
-  const metricRefs = metrics.filter((candidate) => {
-    if (candidate.id === id || !candidate.formula) return false;
-    return analyzeMetricFormula(candidate.formula).metricCodes.includes(metric.code);
-  }).map(({ id: refId, code, name }) => ({ id: refId, code, name }));
+  const dashboardRefs = dashboards
+    .map((dashboard) => {
+      const draft = ((dashboard.widgets ?? []) as ReportWidget[])
+        .filter((widget) => widget.metricId === id)
+        .map((widget) => widget.title || widget.i);
+      const published =
+        ((dashboard.publishedSnapshot ?? null) as ReportDashboardSnapshot | null)?.widgets
+          ?.filter((widget) => widget.metricId === id)
+          .map((widget) => `${widget.title || widget.i}（已发布）`) ?? [];
+      return { id: dashboard.id, name: dashboard.name, widgets: [...new Set([...draft, ...published])] };
+    })
+    .filter((dashboard) => dashboard.widgets.length > 0);
+  const metricRefs = metrics
+    .filter((candidate) => {
+      if (candidate.id === id || !candidate.formula) return false;
+      return analyzeMetricFormula(candidate.formula).metricCodes.includes(metric.code);
+    })
+    .map(({ id: refId, code, name }) => ({ id: refId, code, name }));
   return { dashboards: dashboardRefs, alerts, metrics: metricRefs };
 }
 
@@ -541,12 +593,16 @@ export async function publishMetricCapturedSnapshot(
   expectedRevision: number,
   snapshot: Record<string, unknown>,
 ): Promise<void> {
-  const [rowOrUndefined] = await db.update(reportMetrics).set({
-    lifecycleStatus: 'published',
-    publishedSnapshot: snapshot,
-    publishedAt: new Date(),
-    publishedBy: currentUserId(),
-    revision: expectedRevision + 1,
-  }).where(and(eq(reportMetrics.id, id), eq(reportMetrics.revision, expectedRevision))).returning({ id: reportMetrics.id });
+  const [rowOrUndefined] = await db
+    .update(reportMetrics)
+    .set({
+      lifecycleStatus: 'published',
+      publishedSnapshot: snapshot,
+      publishedAt: new Date(),
+      publishedBy: currentUserId(),
+      revision: expectedRevision + 1,
+    })
+    .where(and(eq(reportMetrics.id, id), eq(reportMetrics.revision, expectedRevision)))
+    .returning({ id: reportMetrics.id });
   requireRow(rowOrUndefined, '指标版本已变更，审批请求已失效', 409);
 }

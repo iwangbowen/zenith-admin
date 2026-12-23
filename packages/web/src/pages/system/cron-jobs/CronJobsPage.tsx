@@ -2,8 +2,19 @@ import { FormJsonEditor } from '@/components/JsonEditor';
 import { useEffect, useState } from 'react';
 import { Button, Col, Row, SideSheet, Form, Modal, Popover, Space, Tabs, Tag, Toast, Tooltip } from '@douyinfe/semi-ui';
 import { ScrollText, HelpCircle } from 'lucide-react';
-import { cronJobContract, type CreateCronJobInput, type CronJob, type CronJobLog, type CronRunTrigger } from '@zenith/shared/platform';
-import { CRON_RUN_STATUS_LABELS, CRON_RUN_TRIGGER_LABELS, cronSecondsIgnored, toMinuteCron } from '@zenith/shared/platform';
+import {
+  cronJobContract,
+  type CreateCronJobInput,
+  type CronJob,
+  type CronJobLog,
+  type CronRunTrigger,
+} from '@zenith/shared/platform';
+import {
+  CRON_RUN_STATUS_LABELS,
+  CRON_RUN_TRIGGER_LABELS,
+  cronSecondsIgnored,
+  toMinuteCron,
+} from '@zenith/shared/platform';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import DateTimeText from '@/components/DateTimeText';
 import { usePermission } from '@/hooks/usePermission';
@@ -84,16 +95,22 @@ const buildRunLogColumns = (outputWidth: number) => [
     dataIndex: 'trigger',
     width: 90,
     render: (v: CronRunTrigger, r: CronJobLog) => (
-      <Tag color={TRIGGER_TAG[v]} size="small" type="light">{CRON_RUN_TRIGGER_LABELS[v]}{r.attempt > 0 ? ` #${r.attempt}` : ''}</Tag>
+      <Tag color={TRIGGER_TAG[v]} size="small" type="light">
+        {CRON_RUN_TRIGGER_LABELS[v]}
+        {r.attempt > 0 ? ` #${r.attempt}` : ''}
+      </Tag>
     ),
   },
   {
     title: '输出 / 错误',
     dataIndex: 'output',
     minWidth: outputWidth,
-    render: (v: string | null, r: CronJobLog) => (r.errorMessage
-      ? <span style={{ color: 'var(--semi-color-danger)' }}>{renderEllipsis(r.errorMessage)}</span>
-      : renderEllipsis(v)),
+    render: (v: string | null, r: CronJobLog) =>
+      r.errorMessage ? (
+        <span style={{ color: 'var(--semi-color-danger)' }}>{renderEllipsis(r.errorMessage)}</span>
+      ) : (
+        renderEllipsis(v)
+      ),
   },
 ];
 
@@ -128,12 +145,18 @@ export default function CronJobsPage() {
   const data = listQuery.data?.list ?? [];
   const handlersQuery = useCronJobHandlers();
   const handlers = handlersQuery.data ?? [];
-  const jobLogsQuery = useCronJobLogs({ jobId: logsJobId ?? 0, page: logsPage, pageSize: logsPageSize }, logsDrawerVisible && logsJobId != null);
-  const allLogsQuery = useCronJobAllLogs({
-    page: allLogsPage,
-    pageSize: allLogsPageSize,
-    jobId: allLogsJobFilter ?? undefined,
-  }, allLogsDrawerVisible);
+  const jobLogsQuery = useCronJobLogs(
+    { jobId: logsJobId ?? 0, page: logsPage, pageSize: logsPageSize },
+    logsDrawerVisible && logsJobId != null,
+  );
+  const allLogsQuery = useCronJobAllLogs(
+    {
+      page: allLogsPage,
+      pageSize: allLogsPageSize,
+      jobId: allLogsJobFilter ?? undefined,
+    },
+    allLogsDrawerVisible,
+  );
 
   const saveMutation = useSaveCronJob();
   const modal = useEditModal<CronJob, Partial<CreateCronJobInput>>({
@@ -162,7 +185,8 @@ export default function CronJobsPage() {
   const clearJobLogsMutation = useClearCronJobLogsOfJob();
   const clearingLogs = clearLogsMutation.isPending || clearJobLogsMutation.isPending;
   const status = useStatusToggle<CronJob>({
-    toggle: (job, enabled) => toggleStatusMutation.mutateAsync({ params: { id: job.id }, body: { status: enabled ? 'enabled' : 'disabled' } }),
+    toggle: (job, enabled) =>
+      toggleStatusMutation.mutateAsync({ params: { id: job.id }, body: { status: enabled ? 'enabled' : 'disabled' } }),
     confirmDisable: (job) => ({
       title: '暂停定时任务',
       content: `确定要暂停「${job.name}」吗？暂停后该任务将不再自动执行。`,
@@ -259,7 +283,9 @@ export default function CronJobsPage() {
     { title: 'ID', dataIndex: 'id', width: 70 },
     { title: '任务名称', dataIndex: 'name', width: 180, render: renderEllipsis },
     {
-      title: 'Cron 表达式', dataIndex: 'cronExpression', width: 200,
+      title: 'Cron 表达式',
+      dataIndex: 'cronExpression',
+      width: 200,
       render: (v: string) => {
         let scheduleContent: React.ReactNode = '表达式无效';
         const secondsIgnored = cronSecondsIgnored(v);
@@ -280,7 +306,11 @@ export default function CronJobsPage() {
           scheduleContent = (
             <div style={{ fontSize: 12, lineHeight: 1.8 }}>
               <div style={{ marginBottom: 4, color: 'var(--semi-color-text-2)' }}>最近 5 次执行时间：</div>
-              {times.map((t) => <div key={t} style={{ fontVariantNumeric: 'tabular-nums' }}>{t}</div>)}
+              {times.map((t) => (
+                <div key={t} style={{ fontVariantNumeric: 'tabular-nums' }}>
+                  {t}
+                </div>
+              ))}
               {secondsIgnored && (
                 <div style={{ marginTop: 6, color: 'var(--semi-color-warning)' }}>
                   秒位不生效：调度器按分钟触发，实际在整分钟执行
@@ -288,7 +318,9 @@ export default function CronJobsPage() {
               )}
             </div>
           );
-        } catch { /* invalid */ }
+        } catch {
+          /* invalid */
+        }
         return (
           <Space spacing={4}>
             <Tooltip content={v} position="top">
@@ -300,7 +332,14 @@ export default function CronJobsPage() {
               showArrow
               style={{ padding: '10px 14px', minWidth: 180 }}
             >
-              <HelpCircle size={13} style={{ color: secondsIgnored ? 'var(--semi-color-warning)' : 'var(--semi-color-text-2)', flexShrink: 0, cursor: 'help' }} />
+              <HelpCircle
+                size={13}
+                style={{
+                  color: secondsIgnored ? 'var(--semi-color-warning)' : 'var(--semi-color-text-2)',
+                  flexShrink: 0,
+                  cursor: 'help',
+                }}
+              />
             </Popover>
           </Space>
         );
@@ -331,7 +370,8 @@ export default function CronJobsPage() {
       dataIndex: 'nextRunAt',
       width: 160,
       render: (_: unknown, record: CronJob) => {
-        if (record.status !== 'enabled') return <span style={{ color: 'var(--semi-color-text-2)', fontSize: 12 }}>已停用</span>;
+        if (record.status !== 'enabled')
+          return <span style={{ color: 'var(--semi-color-text-2)', fontSize: 12 }}>已停用</span>;
         try {
           const next = CronExpressionParser.parse(toMinuteCron(record.cronExpression)).next().toDate();
           const t = dayjs(next);
@@ -343,7 +383,14 @@ export default function CronJobsPage() {
           else if (dateStr === tomorrow) prefix = '明天';
           else prefix = t.format('MM-DD');
           return (
-            <span style={{ fontSize: 12, color: 'var(--semi-color-text-1)', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
+            <span
+              style={{
+                fontSize: 12,
+                color: 'var(--semi-color-text-1)',
+                fontVariantNumeric: 'tabular-nums',
+                whiteSpace: 'nowrap',
+              }}
+            >
               {prefix} {t.format('HH:mm')}
             </span>
           );
@@ -359,7 +406,13 @@ export default function CronJobsPage() {
 
   return (
     <div className="page-container page-tabs-page">
-      <Tabs collapsible="auto" type="line" lazyRender activeKey={activeTab} onChange={(k) => setActiveTab(k as typeof activeTab)}>
+      <Tabs
+        collapsible="auto"
+        type="line"
+        lazyRender
+        activeKey={activeTab}
+        onChange={(k) => setActiveTab(k as typeof activeTab)}
+      >
         <Tabs.TabPane tab="任务管理" itemKey="jobs">
           <ListSearchToolbar
             page={page}
@@ -376,40 +429,52 @@ export default function CronJobsPage() {
               ),
             }}
             create={<CreateButton permission="system:cronjob:create" onClick={openCreate} />}
-            actions={(
+            actions={
               <>
-                <Button icon={<ScrollText size={14} />} onClick={() => { setAllLogsPage(1); setAllLogsJobFilter(null); setAllLogsDrawerVisible(true); }}>全部执行日志</Button>
+                <Button
+                  icon={<ScrollText size={14} />}
+                  onClick={() => {
+                    setAllLogsPage(1);
+                    setAllLogsJobFilter(null);
+                    setAllLogsDrawerVisible(true);
+                  }}
+                >
+                  全部执行日志
+                </Button>
                 <ExportButton entity="system.cron-jobs" query={filterQuery} />
               </>
-            )}
+            }
             filterTitle="定时任务筛选"
             actionTitle="定时任务操作"
           />
 
-      <ConfigurableTable<CronJob>
-        columns={columns}
-        {...tableProps}
-      />
+          <ConfigurableTable<CronJob> columns={columns} {...tableProps} />
         </Tabs.TabPane>
         <Tabs.TabPane tab="执行概览" itemKey="dashboard">
           <CronJobDashboard onViewLogs={openLogsDrawerFor} />
         </Tabs.TabPane>
       </Tabs>
 
-      <EditFormModal modal={modal} width={720} formProps={{ onValueChange: (v: Record<string, unknown>) => {
+      <EditFormModal
+        modal={modal}
+        width={720}
+        formProps={{
+          onValueChange: (v: Record<string, unknown>) => {
             if (typeof v.cronExpression === 'string') setCronExprValue(v.cronExpression);
-          } }}>
+          },
+        }}
+      >
         <Row gutter={16}>
           <Col span={12}>
-            <Form.Input field="name" label="任务名称" placeholder="请输入任务名称" rules={[{ required: true, message: '请输入任务名称' }]} />
+            <Form.Input
+              field="name"
+              label="任务名称"
+              placeholder="请输入任务名称"
+              rules={[{ required: true, message: '请输入任务名称' }]}
+            />
           </Col>
           <Col span={12}>
-            <Form.Select
-              field="status"
-              label="状态"
-              optionList={statusOptions}
-              style={{ width: '100%' }}
-            />
+            <Form.Select field="status" label="状态" optionList={statusOptions} style={{ width: '100%' }} />
           </Col>
         </Row>
         <Form.Input
@@ -479,7 +544,10 @@ export default function CronJobsPage() {
       <SideSheet
         title="全部执行日志"
         visible={allLogsDrawerVisible}
-        onCancel={() => { setAllLogsDrawerVisible(false); setAllLogsJobFilter(null); }}
+        onCancel={() => {
+          setAllLogsDrawerVisible(false);
+          setAllLogsJobFilter(null);
+        }}
         width={1060}
         closeOnEsc
       >
@@ -525,7 +593,11 @@ export default function CronJobsPage() {
       >
         {hasPermission('system:cronjob:delete') && (
           <div style={{ marginBottom: 12, display: 'flex', justifyContent: 'flex-end' }}>
-            <ClearLogsButtons allowClearAll loading={clearingLogs} onClear={(days) => handleClearLogs(days, logsJobId)} />
+            <ClearLogsButtons
+              allowClearAll
+              loading={clearingLogs}
+              onClear={(days) => handleClearLogs(days, logsJobId)}
+            />
           </div>
         )}
         <ConfigurableTable

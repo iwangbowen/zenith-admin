@@ -33,7 +33,10 @@ export function RelationDefinitionPicker({
 
 // ─── 数据字典选择器（设计态：选择绑定哪个字典 code） ──────────────────
 
-interface DictOption { code: string; name: string }
+interface DictOption {
+  code: string;
+  name: string;
+}
 
 export function DictCodePicker({
   value,

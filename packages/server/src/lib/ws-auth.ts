@@ -22,7 +22,10 @@ export interface WsIdentity {
 export function extractWsBearerToken(c: Context): string | null {
   const header = c.req.header('sec-websocket-protocol');
   if (!header) return null;
-  const entries = header.split(',').map((s) => s.trim()).filter(Boolean);
+  const entries = header
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
   if (!entries.includes(WS_AUTH_SUBPROTOCOL)) return null;
   const token = entries.find((s) => s !== WS_AUTH_SUBPROTOCOL);
   return token && token.split('.').length === 3 ? token : null;
@@ -51,6 +54,8 @@ export async function authenticateAdminWs(c: Context): Promise<WsIdentity | null
   try {
     const session = await getSession(payload.jti);
     if (session?.nickname) nickname = session.nickname;
-  } catch { /* 昵称仅用于展示，失败回落用户名 */ }
+  } catch {
+    /* 昵称仅用于展示，失败回落用户名 */
+  }
   return { payload: subject.payload, nickname };
 }

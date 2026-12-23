@@ -10,8 +10,10 @@ import { FONT_FAMILIES, UI_SCALES, type FontFamilyPreference, type UiScale } fro
 
 /** 字体预设 → CSS font-family 栈；system 即 global.css 的默认栈，移除内联覆盖回退到样式表 */
 const FONT_FAMILY_STACKS: Record<Exclude<FontFamilyPreference, 'system'>, string> = {
-  inter: '"Inter", -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Helvetica Neue", Arial, sans-serif',
-  'noto-sans-sc': '"Noto Sans SC", "Source Han Sans SC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, sans-serif',
+  inter:
+    '"Inter", -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Helvetica Neue", Arial, sans-serif',
+  'noto-sans-sc':
+    '"Noto Sans SC", "Source Han Sans SC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, sans-serif',
   mono: '"Cascadia Code", "JetBrains Mono", "Fira Code", Menlo, Consolas, "Courier New", monospace',
 };
 

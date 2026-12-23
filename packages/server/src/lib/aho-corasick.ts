@@ -139,7 +139,9 @@ export function createTtlCache<T>(load: () => Promise<T>, ttlMs: number) {
           cache = { value, loadedAt: Date.now() };
           return value;
         })
-        .finally(() => { inflight = null; });
+        .finally(() => {
+          inflight = null;
+        });
       return inflight;
     },
     invalidate(): void {

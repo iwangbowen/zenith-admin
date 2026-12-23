@@ -32,15 +32,29 @@ describe('parseDatabaseUrl', () => {
 });
 
 const params = {
-  host: 'localhost', port: '5432', user: 'postgres', password: 'pw',
-  database: 'zenith_admin', sslMode: null,
+  host: 'localhost',
+  port: '5432',
+  user: 'postgres',
+  password: 'pw',
+  database: 'zenith_admin',
+  sslMode: null,
 };
 
 describe('buildPgDumpLaunch', () => {
   it('凭据只进环境变量，参数带 --no-password 避免缺凭据时交互挂起', () => {
     const launch = buildPgDumpLaunch('pg_dump', params);
     expect(launch.file).toBe('pg_dump');
-    expect(launch.args).toEqual(['-h', 'localhost', '-p', '5432', '-U', 'postgres', '-d', 'zenith_admin', '--no-password']);
+    expect(launch.args).toEqual([
+      '-h',
+      'localhost',
+      '-p',
+      '5432',
+      '-U',
+      'postgres',
+      '-d',
+      'zenith_admin',
+      '--no-password',
+    ]);
     expect(launch.args.join(' ')).not.toContain('pw');
     expect(launch.env.PGPASSWORD).toBe('pw');
     expect(launch.env.PGCLIENTENCODING).toBe('UTF8');
@@ -74,18 +88,21 @@ describe('runPgDumpToGzip', () => {
   });
 
   it('非零退出码视为失败：错误带回 stderr，并删除半成品文件', async () => {
-    await expect(runPgDumpToGzip(
-      fakeDump('process.stdout.write("partial"); process.stderr.write("pg_dump: error: connection to server failed"); process.exit(1)'),
-      out,
-    )).rejects.toThrow('pg_dump 退出码 1：pg_dump: error: connection to server failed');
+    await expect(
+      runPgDumpToGzip(
+        fakeDump(
+          'process.stdout.write("partial"); process.stderr.write("pg_dump: error: connection to server failed"); process.exit(1)',
+        ),
+        out,
+      ),
+    ).rejects.toThrow('pg_dump 退出码 1：pg_dump: error: connection to server failed');
     await expect(fs.access(out)).rejects.toThrow();
   });
 
   it('可执行文件不存在时提示安装 / PG_DUMP_PATH，且不留下空 gzip', async () => {
-    await expect(runPgDumpToGzip(
-      { file: path.join(dir, 'no-such-pg_dump'), args: [], env: {} },
-      out,
-    )).rejects.toThrow(/未找到 pg_dump 可执行文件.*PG_DUMP_PATH/);
+    await expect(runPgDumpToGzip({ file: path.join(dir, 'no-such-pg_dump'), args: [], env: {} }, out)).rejects.toThrow(
+      /未找到 pg_dump 可执行文件.*PG_DUMP_PATH/,
+    );
     await expect(fs.access(out)).rejects.toThrow();
   });
 });

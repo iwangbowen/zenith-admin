@@ -122,17 +122,21 @@ export const SENSITIVE_HEADER_PATTERN = /(authorization|api[_-]?key|secret|token
 /** 自定义头中疑似凭据的值不回显明文；更新时以掩码原样回传表示「保持不变」（见 updateSubscription 合并） */
 export function maskSensitiveHeaders(headers: Record<string, string> | null): Record<string, string> | null {
   if (!headers) return null;
-  return Object.fromEntries(Object.entries(headers).map(([key, value]) => [key, SENSITIVE_HEADER_PATTERN.test(key) ? SECRET_MASK : value]));
+  return Object.fromEntries(
+    Object.entries(headers).map(([key, value]) => [key, SENSITIVE_HEADER_PATTERN.test(key) ? SECRET_MASK : value]),
+  );
 }
 
 export function restoreMaskedHeaders(
   incoming: Record<string, string>,
   existing: Record<string, string> | null,
 ): Record<string, string> {
-  return Object.fromEntries(Object.entries(incoming).map(([key, value]) => [
-    key,
-    value === SECRET_MASK && existing?.[key] !== undefined ? existing[key] : value,
-  ]));
+  return Object.fromEntries(
+    Object.entries(incoming).map(([key, value]) => [
+      key,
+      value === SECRET_MASK && existing?.[key] !== undefined ? existing[key] : value,
+    ]),
+  );
 }
 
 export function mapSubscription(row: AppWebhookSubscriptionRow) {
@@ -185,7 +189,8 @@ export async function ensureAppExists(clientId: string, tenantId: number | null)
       .from(oauth2Clients)
       .where(and(eq(oauth2Clients.clientId, clientId), clientTenantScope(tenantId)))
       .limit(1),
-    '指定的应用（AppKey）不存在', 400,
+    '指定的应用（AppKey）不存在',
+    400,
   );
 }
 

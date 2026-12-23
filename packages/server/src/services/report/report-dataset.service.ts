@@ -37,11 +37,5 @@ export {
   getDatasetDataExecution,
   getDatasetData,
 } from './report-dataset-execution.service';
-export {
-  listDatasetExecutionLogs,
-  getDatasetExecutionStats,
-} from './report-dataset-execution-logs.service';
-export {
-  refreshMaterialization,
-  dispatchDueMaterializations,
-} from './report-dataset-refresh.service';
+export { listDatasetExecutionLogs, getDatasetExecutionStats } from './report-dataset-execution-logs.service';
+export { refreshMaterialization, dispatchDueMaterializations } from './report-dataset-refresh.service';

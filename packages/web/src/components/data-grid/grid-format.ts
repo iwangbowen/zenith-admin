@@ -1,16 +1,7 @@
 import { formatDateTime } from '@/utils/date';
 
 /** 单元格类型分类（驱动渲染 / 对齐 / 编辑器选择） */
-export type CellKind =
-  | 'bool'
-  | 'int'
-  | 'number'
-  | 'json'
-  | 'datetime'
-  | 'date'
-  | 'time'
-  | 'uuid'
-  | 'text';
+export type CellKind = 'bool' | 'int' | 'number' | 'json' | 'datetime' | 'date' | 'time' | 'uuid' | 'text';
 
 /** 是否为 PostgreSQL 数组类型（integer[] / _int4 / ARRAY 等） */
 export function isArrayDataType(dataType?: string): boolean {
@@ -100,7 +91,8 @@ export function hasDetail(v: unknown, kind: CellKind): boolean {
   return typeof v === 'string' && v.length > LONG_TEXT_THRESHOLD;
 }
 
-const IMAGE_URL_RE = /^(https?:\/\/\S+\.(png|jpe?g|gif|webp|svg|avif|bmp|ico)(\?\S*)?|data:image\/[a-z+.-]+;base64,[\w+/=]+)$/i;
+const IMAGE_URL_RE =
+  /^(https?:\/\/\S+\.(png|jpe?g|gif|webp|svg|avif|bmp|ico)(\?\S*)?|data:image\/[a-z+.-]+;base64,[\w+/=]+)$/i;
 
 /** 值是否为可预览的图片地址 */
 export function isImageUrl(v: unknown): v is string {

@@ -6,8 +6,6 @@ import { mountCrud } from '../_crud';
 
 const smsTemplatesRouter = new OpenAPIHono({ defaultHook: validationHook });
 
-mountCrud(smsTemplatesRouter, smsTemplateContract,
-  smsTemplateService,
-);
+mountCrud(smsTemplatesRouter, smsTemplateContract, smsTemplateService);
 
 export default smsTemplatesRouter;

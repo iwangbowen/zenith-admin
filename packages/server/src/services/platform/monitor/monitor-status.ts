@@ -144,9 +144,7 @@ export function resolveVisibleWsUserIds(
 ): Set<number> | null {
   const { scope, platformAdmin, platformSuperUserIds } = options;
   if (platformAdmin && scope === undefined) return null;
-  const inScope = scope === undefined
-    ? candidates
-    : candidates.filter((row) => (row.tenantId ?? null) === scope);
+  const inScope = scope === undefined ? candidates : candidates.filter((row) => (row.tenantId ?? null) === scope);
   const visible = platformAdmin ? inScope : inScope.filter((row) => !platformSuperUserIds.has(row.id));
   return new Set(visible.map((row) => row.id));
 }
@@ -187,9 +185,7 @@ export async function getWsMetrics() {
     scope: getTenantScopeId(operator),
     platformAdmin,
     // 平台管理员不需要超管名单；无候选用户时也不必查
-    platformSuperUserIds: platformAdmin || userScopes.length === 0
-      ? EMPTY_USER_IDS
-      : await listPlatformSuperUserIds(),
+    platformSuperUserIds: platformAdmin || userScopes.length === 0 ? EMPTY_USER_IDS : await listPlatformSuperUserIds(),
   });
   const visible = visibleUserIds ? filterWsClusterSnapshot(snap, visibleUserIds) : snap;
 
@@ -237,10 +233,19 @@ export async function getWsMetrics() {
  * 租户名称只在确有跨租户连接需要区分时才查库，单租户部署下多一次查询没有收益。
  */
 async function summarizeWsTenants(
-  connections: ReadonlyArray<{ userId: number; tenantId: number | null; sent: number; recv: number; lastActivityAt: number }>,
+  connections: ReadonlyArray<{
+    userId: number;
+    tenantId: number | null;
+    sent: number;
+    recv: number;
+    lastActivityAt: number;
+  }>,
   now: number,
 ) {
-  const groups = new Map<number | null, { users: Set<number>; connections: number; sent: number; recv: number; idle: number }>();
+  const groups = new Map<
+    number | null,
+    { users: Set<number>; connections: number; sent: number; recv: number; idle: number }
+  >();
   for (const c of connections) {
     const group = groups.get(c.tenantId) ?? { users: new Set<number>(), connections: 0, sent: 0, recv: 0, idle: 0 };
     group.users.add(c.userId);
@@ -254,7 +259,10 @@ async function summarizeWsTenants(
   const tenantIds = [...groups.keys()].filter((id): id is number => id !== null);
   const names = new Map<number, string>();
   if (tenantIds.length > 0) {
-    const rows = await db.select({ id: tenants.id, name: tenants.name }).from(tenants).where(inArray(tenants.id, tenantIds));
+    const rows = await db
+      .select({ id: tenants.id, name: tenants.name })
+      .from(tenants)
+      .where(inArray(tenants.id, tenantIds));
     for (const row of rows) names.set(row.id, row.name);
   }
 
@@ -285,7 +293,8 @@ export function registerMonitorExtCollector(): void {
   let primed = false;
   metricsSampler.registerExtCollector(async () => {
     const [connRows, redisInfoRaw] = await Promise.all([
-      db.execute(sql`SELECT count(*)::int AS c FROM pg_stat_activity WHERE datname = current_database()`)
+      db
+        .execute(sql`SELECT count(*)::int AS c FROM pg_stat_activity WHERE datname = current_database()`)
         .catch(() => null),
       redis.info().catch(() => null),
     ]);
@@ -335,4 +344,3 @@ export function registerMonitorExtCollector(): void {
     };
   });
 }
-

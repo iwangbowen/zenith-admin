@@ -4,7 +4,13 @@
  *
  * 没有任何新表：接口需要什么权限 = 契约声明；谁拥有什么权限 = 角色 / 用户 / 用户组绑定的页面与权限码。
  */
-import { accessPermissions, accessPlatformOnly, type AnyOperation, type OperationAccess, type SecurityScheme } from './core/contract';
+import {
+  accessPermissions,
+  accessPlatformOnly,
+  type AnyOperation,
+  type OperationAccess,
+  type SecurityScheme,
+} from './core/contract';
 import type { Permission } from './core/permissions';
 import { CONTRACT_DOMAIN_LABELS, CONTRACTS_BY_DOMAIN, listAllOperations, type ContractDomain } from './contracts';
 import type { ApiCatalog, ApiCatalogItem } from './identity/contracts/api-catalog';
@@ -74,12 +80,16 @@ function isPermissionCatalogEntry(entry: ApiCatalogEntry): entry is PermissionCa
 }
 
 /** 全部后台登录令牌操作（公开 / 会员 / 设备 / 开放网关操作不在权限矩阵范围内） */
-export function listPermissionCatalog(catalog: readonly ApiCatalogEntry[] = listApiCatalog()): PermissionCatalogEntry[] {
+export function listPermissionCatalog(
+  catalog: readonly ApiCatalogEntry[] = listApiCatalog(),
+): PermissionCatalogEntry[] {
   return catalog.filter(isPermissionCatalogEntry);
 }
 
 /** 权限码 → 引用它的操作（同一码可被多个接口引用；`uiOnly` 的码不会出现在这里） */
-export function operationsByPermission(catalog: readonly PermissionCatalogEntry[] = listPermissionCatalog()): Map<Permission, PermissionCatalogEntry[]> {
+export function operationsByPermission(
+  catalog: readonly PermissionCatalogEntry[] = listPermissionCatalog(),
+): Map<Permission, PermissionCatalogEntry[]> {
   const map = new Map<Permission, PermissionCatalogEntry[]>();
   for (const entry of catalog) {
     for (const code of entry.permissions) {

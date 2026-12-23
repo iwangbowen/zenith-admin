@@ -45,7 +45,12 @@ export function runAds(doc: Document = document): void {
         if (item.viewToken) views.push(item.viewToken);
       }
       if (views.length) {
-        return fetch('/api/public/cms/ads/view', { method: 'POST', headers, body: JSON.stringify({ tokens: views }), keepalive: true });
+        return fetch('/api/public/cms/ads/view', {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({ tokens: views }),
+          keepalive: true,
+        });
       }
     })
     .catch(() => {});

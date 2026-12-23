@@ -44,13 +44,7 @@ export interface SessionCreateOptions {
   recordingEnabled?: boolean;
 }
 
-export type TerminalConnectionState =
-  | 'connecting'
-  | 'connected'
-  | 'reconnecting'
-  | 'disconnected'
-  | 'exited'
-  | 'error';
+export type TerminalConnectionState = 'connecting' | 'connected' | 'reconnecting' | 'disconnected' | 'exited' | 'error';
 
 export interface TerminalStatusSnapshot {
   connectionState: TerminalConnectionState;
@@ -83,18 +77,18 @@ const COPY_ON_SELECT_DEBOUNCE_MS = 150;
 function statusSnapshotEquals(a: TerminalStatusSnapshot | null, b: TerminalStatusSnapshot): boolean {
   if (!a) return false;
   return (
-    a.connectionState === b.connectionState
-    && a.shell === b.shell
-    && a.cwd === b.cwd
-    && a.cols === b.cols
-    && a.rows === b.rows
-    && a.recordingEnabled === b.recordingEnabled
-    && a.recordingActive === b.recordingActive
-    && a.reconnectAttempts === b.reconnectAttempts
-    && a.reconnectMaxAttempts === b.reconnectMaxAttempts
-    && a.reconnectNextAt === b.reconnectNextAt
-    && a.reconnectDelayMs === b.reconnectDelayMs
-    && a.message === b.message
+    a.connectionState === b.connectionState &&
+    a.shell === b.shell &&
+    a.cwd === b.cwd &&
+    a.cols === b.cols &&
+    a.rows === b.rows &&
+    a.recordingEnabled === b.recordingEnabled &&
+    a.recordingActive === b.recordingActive &&
+    a.reconnectAttempts === b.reconnectAttempts &&
+    a.reconnectMaxAttempts === b.reconnectMaxAttempts &&
+    a.reconnectNextAt === b.reconnectNextAt &&
+    a.reconnectDelayMs === b.reconnectDelayMs &&
+    a.message === b.message
   );
 }
 
@@ -192,7 +186,11 @@ function syncWebglRenderer(session: SessionState): void {
     try {
       const addon = new WebglAddon();
       addon.onContextLoss(() => {
-        try { addon.dispose(); } catch { /* ignore */ }
+        try {
+          addon.dispose();
+        } catch {
+          /* ignore */
+        }
         if (session.webglAddon === addon) session.webglAddon = null;
       });
       session.term.loadAddon(addon);
@@ -203,7 +201,11 @@ function syncWebglRenderer(session: SessionState): void {
   } else if (session.webglAddon) {
     const addon = session.webglAddon;
     session.webglAddon = null;
-    try { addon.dispose(); } catch { /* ignore */ }
+    try {
+      addon.dispose();
+    } catch {
+      /* ignore */
+    }
   }
 }
 
@@ -217,9 +219,7 @@ function flushPendingOutput(session: SessionState): void {
     session.outputFlushTimer = null;
   }
   if (session.pendingOutput.length === 0) return;
-  const chunk = session.pendingOutput.length === 1
-    ? session.pendingOutput[0]
-    : session.pendingOutput.join('');
+  const chunk = session.pendingOutput.length === 1 ? session.pendingOutput[0] : session.pendingOutput.join('');
   session.pendingOutput.length = 0;
   session.term.write(chunk);
 }
@@ -452,7 +452,9 @@ class TerminalSessionStore {
       try {
         const newCwd = parseOsc7Cwd(data);
         if (newCwd) this.updateCwd(sessionId, session, newCwd);
-      } catch { /* ignore */ }
+      } catch {
+        /* ignore */
+      }
       return true;
     });
 
@@ -548,16 +550,20 @@ class TerminalSessionStore {
       const rec = session.recording;
       if (rec && rec.events.length > 0) {
         const duration = (Date.now() - rec.startTime) / 1000;
-        void api(terminalRecordingContract.create, {
-          body: {
-            title: `${shell || 'terminal'} 录屏 - ${formatDateTime(Date.now())}`,
-            shell: shell || null,
-            cols: rec.cols,
-            rows: rec.rows,
-            duration,
-            events: rec.events,
+        void api(
+          terminalRecordingContract.create,
+          {
+            body: {
+              title: `${shell || 'terminal'} 录屏 - ${formatDateTime(Date.now())}`,
+              shell: shell || null,
+              cols: rec.cols,
+              rows: rec.rows,
+              duration,
+              events: rec.events,
+            },
           },
-        }, { silent: true }).catch(() => undefined);
+          { silent: true },
+        ).catch(() => undefined);
         session.recording = null;
         this.notifyStatus(sessionId);
       }
@@ -764,7 +770,11 @@ class TerminalSessionStore {
     session.resizeObserver?.disconnect();
     // 通知服务端明确关闭 PTY（保活 5 min 后由服务端自动销毁的预防措施）
     if (session.ws.readyState === WebSocket.OPEN) {
-      try { session.ws.send(JSON.stringify({ type: 'terminal:close' })); } catch { /* ignore */ }
+      try {
+        session.ws.send(JSON.stringify({ type: 'terminal:close' }));
+      } catch {
+        /* ignore */
+      }
     }
     session.connectionState = 'disconnected';
     session.statusMessage = '会话已关闭';
@@ -843,7 +853,8 @@ class TerminalSessionStore {
         session.selectionCopyTimer = null;
       }
     }
-    if (opts.fastScrollSensitivity !== undefined) session.term.options.fastScrollSensitivity = opts.fastScrollSensitivity;
+    if (opts.fastScrollSensitivity !== undefined)
+      session.term.options.fastScrollSensitivity = opts.fastScrollSensitivity;
     if (opts.letterSpacing !== undefined && session.term.options.letterSpacing !== opts.letterSpacing) {
       session.term.options.letterSpacing = opts.letterSpacing;
       geometryChanged = true;
@@ -852,7 +863,8 @@ class TerminalSessionStore {
       session.term.options.fontWeight = opts.fontWeight as ITerminalOptions['fontWeight'];
       geometryChanged = true;
     }
-    if (opts.rightClickSelectsWord !== undefined) session.term.options.rightClickSelectsWord = opts.rightClickSelectsWord;
+    if (opts.rightClickSelectsWord !== undefined)
+      session.term.options.rightClickSelectsWord = opts.rightClickSelectsWord;
     if (opts.minimumContrastRatio !== undefined) session.term.options.minimumContrastRatio = opts.minimumContrastRatio;
     if (geometryChanged) this.scheduleFit(sessionId);
   }
@@ -860,12 +872,20 @@ class TerminalSessionStore {
   // ── 搜索 ──────────────────────────────────────────────────────────────────
 
   /** 向下查找下一个匹配项 */
-  findNext(sessionId: string, text: string, opts?: { caseSensitive?: boolean; regex?: boolean; wholeWord?: boolean }): boolean {
+  findNext(
+    sessionId: string,
+    text: string,
+    opts?: { caseSensitive?: boolean; regex?: boolean; wholeWord?: boolean },
+  ): boolean {
     return this.sessions.get(sessionId)?.searchAddon.findNext(text, opts) ?? false;
   }
 
   /** 向上查找上一个匹配项 */
-  findPrevious(sessionId: string, text: string, opts?: { caseSensitive?: boolean; regex?: boolean; wholeWord?: boolean }): boolean {
+  findPrevious(
+    sessionId: string,
+    text: string,
+    opts?: { caseSensitive?: boolean; regex?: boolean; wholeWord?: boolean },
+  ): boolean {
     return this.sessions.get(sessionId)?.searchAddon.findPrevious(text, opts) ?? false;
   }
 

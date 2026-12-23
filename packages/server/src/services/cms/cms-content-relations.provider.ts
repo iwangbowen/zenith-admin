@@ -21,8 +21,14 @@ function parseId(key: string): number | null {
 
 async function cmsVisibility(access: RelationAccessContext) {
   const [siteIds, channelIds, scope] = await Promise.all([
-    getAccessibleSiteIds(), getAccessibleChannelIds(),
-    getDataScopeCondition({ currentUserId: access.user.userId, executor: access.db, deptColumn: cmsContents.deptId, ownerColumn: cmsContents.createdBy }),
+    getAccessibleSiteIds(),
+    getAccessibleChannelIds(),
+    getDataScopeCondition({
+      currentUserId: access.user.userId,
+      executor: access.db,
+      deptColumn: cmsContents.deptId,
+      ownerColumn: cmsContents.createdBy,
+    }),
   ]);
   return buildWhere(
     isNull(cmsContents.deletedAt),
@@ -36,17 +42,43 @@ async function resolveCmsContents(ids: number[], access: RelationAccessContext):
   return runWithCurrentUser(access.user, async () => {
     if (!(await hasPermission('cms:content:list'))) return [];
     // CMS is platform-owned; explicit site/channel grants replace a tenant column.
-    const rows = await access.db.select({ id: cmsContents.id, siteId: cmsContents.siteId, channelId: cmsContents.channelId, title: cmsContents.title })
-      .from(cmsContents).innerJoin(cmsSites, eq(cmsSites.id, cmsContents.siteId))
-      .innerJoin(cmsChannels, and(eq(cmsChannels.id, cmsContents.channelId), eq(cmsChannels.siteId, cmsContents.siteId)))
-      .where(buildWhere(anchorIdsWhere(cmsContents.id, ids), await cmsVisibility(access))).limit(ids.length);
-    return rows.map((row): VisibleEntityAnchor => ({ ref: { type: 'cms.content', key: String(row.id) }, title: row.title.slice(0, 160), tenantId: null, metadata: { siteId: row.siteId, channelId: row.channelId } }));
+    const rows = await access.db
+      .select({
+        id: cmsContents.id,
+        siteId: cmsContents.siteId,
+        channelId: cmsContents.channelId,
+        title: cmsContents.title,
+      })
+      .from(cmsContents)
+      .innerJoin(cmsSites, eq(cmsSites.id, cmsContents.siteId))
+      .innerJoin(
+        cmsChannels,
+        and(eq(cmsChannels.id, cmsContents.channelId), eq(cmsChannels.siteId, cmsContents.siteId)),
+      )
+      .where(buildWhere(anchorIdsWhere(cmsContents.id, ids), await cmsVisibility(access)))
+      .limit(ids.length);
+    return rows.map((row): VisibleEntityAnchor => ({
+      ref: { type: 'cms.content', key: String(row.id) },
+      title: row.title.slice(0, 160),
+      tenantId: null,
+      metadata: { siteId: row.siteId, channelId: row.channelId },
+    }));
   });
 }
 
 export const cmsContentRelatedProvider: RelationProvider = {
-  sourceType: 'cms.content', key: 'cms.content.related', permissions: ['cms:content:list'],
-  descriptor: { key: 'cms.content.related', labelKey: 'relation.cms.content.related', targetTypes: ['cms.content'], filters: entityRelationRecordFilters('cms.content'), kind: 'direct', cardinality: 'many', capabilities: { view: true, open: true } },
+  sourceType: 'cms.content',
+  key: 'cms.content.related',
+  permissions: ['cms:content:list'],
+  descriptor: {
+    key: 'cms.content.related',
+    labelKey: 'relation.cms.content.related',
+    targetTypes: ['cms.content'],
+    filters: entityRelationRecordFilters('cms.content'),
+    kind: 'direct',
+    cardinality: 'many',
+    capabilities: { view: true, open: true },
+  },
   async list(anchor, { cursor, limit, access, filters }) {
     return runWithCurrentUser(access.user, async () => {
       if (!(await hasPermission('cms:content:list'))) return emptyPage();
@@ -54,12 +86,42 @@ export const cmsContentRelatedProvider: RelationProvider = {
       const siteId = anchor.metadata?.siteId;
       if (contentId == null || typeof siteId !== 'number' || anchor.tenantId !== null) return emptyPage();
       const beforeId = decodeRelationCursor(cursor);
-      const rows = await access.db.select({ id: cmsContents.id, title: cmsContents.title, contentType: cmsContents.contentType, status: cmsContents.status, updatedAt: cmsContents.updatedAt, channelName: cmsChannels.name })
-        .from(cmsContentRelations).innerJoin(cmsContents, eq(cmsContentRelations.relatedId, cmsContents.id))
+      const rows = await access.db
+        .select({
+          id: cmsContents.id,
+          title: cmsContents.title,
+          contentType: cmsContents.contentType,
+          status: cmsContents.status,
+          updatedAt: cmsContents.updatedAt,
+          channelName: cmsChannels.name,
+        })
+        .from(cmsContentRelations)
+        .innerJoin(cmsContents, eq(cmsContentRelations.relatedId, cmsContents.id))
         .innerJoin(cmsChannels, and(eq(cmsContents.channelId, cmsChannels.id), eq(cmsChannels.siteId, siteId)))
-        .where(buildWhere(eq(cmsContentRelations.contentId, contentId), eq(cmsContents.siteId, siteId), await cmsVisibility(access), relationFilterWhere(filters, { keyword: [cmsContents.title], status: cmsContents.status, occurredAt: cmsContents.updatedAt }), beforeId ? lt(cmsContents.id, beforeId) : undefined))
-        .orderBy(desc(cmsContents.id)).limit(limit + 1);
-      return page(rows, limit, (row) => ({ ref: { type: 'cms.content', key: String(row.id) }, relationKey: 'cms.content.related', title: row.title.slice(0, 160), subtitle: `${row.channelName} · ${row.contentType}`.slice(0, 240), status: row.status, occurredAt: formatDateTime(row.updatedAt), capabilities: { view: true, open: true } }));
+        .where(
+          buildWhere(
+            eq(cmsContentRelations.contentId, contentId),
+            eq(cmsContents.siteId, siteId),
+            await cmsVisibility(access),
+            relationFilterWhere(filters, {
+              keyword: [cmsContents.title],
+              status: cmsContents.status,
+              occurredAt: cmsContents.updatedAt,
+            }),
+            beforeId ? lt(cmsContents.id, beforeId) : undefined,
+          ),
+        )
+        .orderBy(desc(cmsContents.id))
+        .limit(limit + 1);
+      return page(rows, limit, (row) => ({
+        ref: { type: 'cms.content', key: String(row.id) },
+        relationKey: 'cms.content.related',
+        title: row.title.slice(0, 160),
+        subtitle: `${row.channelName} · ${row.contentType}`.slice(0, 240),
+        status: row.status,
+        occurredAt: formatDateTime(row.updatedAt),
+        capabilities: { view: true, open: true },
+      }));
     });
   },
 };

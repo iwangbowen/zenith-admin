@@ -1,6 +1,17 @@
 import { relations } from 'drizzle-orm';
 import { tenants, users } from '../core';
-import { analyticsEventMeta, analyticsEventOverrides, analyticsExperiments, analyticsSegmentCampaigns, analyticsSites, analyticsSegmentMembers, analyticsUserProfiles, analyticsUserSegments, errorEvents, errorGroups } from '../analytics';
+import {
+  analyticsEventMeta,
+  analyticsEventOverrides,
+  analyticsExperiments,
+  analyticsSegmentCampaigns,
+  analyticsSites,
+  analyticsSegmentMembers,
+  analyticsUserProfiles,
+  analyticsUserSegments,
+  errorEvents,
+  errorGroups,
+} from '../analytics';
 import { members } from '../member';
 
 export const errorGroupsRelations = relations(errorGroups, ({ many, one }) => ({
@@ -46,12 +57,18 @@ export const analyticsUserSegmentsRelations = relations(analyticsUserSegments, (
 }));
 
 export const analyticsSegmentMembersRelations = relations(analyticsSegmentMembers, ({ one }) => ({
-  segment: one(analyticsUserSegments, { fields: [analyticsSegmentMembers.segmentId], references: [analyticsUserSegments.id] }),
+  segment: one(analyticsUserSegments, {
+    fields: [analyticsSegmentMembers.segmentId],
+    references: [analyticsUserSegments.id],
+  }),
   tenant: one(tenants, { fields: [analyticsSegmentMembers.tenantId], references: [tenants.id] }),
   member: one(members, { fields: [analyticsSegmentMembers.memberId], references: [members.id] }),
 }));
 
 export const analyticsSegmentCampaignsRelations = relations(analyticsSegmentCampaigns, ({ one }) => ({
-  segment: one(analyticsUserSegments, { fields: [analyticsSegmentCampaigns.segmentId], references: [analyticsUserSegments.id] }),
+  segment: one(analyticsUserSegments, {
+    fields: [analyticsSegmentCampaigns.segmentId],
+    references: [analyticsUserSegments.id],
+  }),
   tenant: one(tenants, { fields: [analyticsSegmentCampaigns.tenantId], references: [tenants.id] }),
 }));

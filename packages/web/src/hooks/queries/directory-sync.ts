@@ -53,22 +53,38 @@ function hasRunningRun(data: PageOf<DirectorySyncRun> | undefined): boolean {
 }
 
 export function useDirectorySyncRunList(params: DirectorySyncRunListParams) {
-  return useApiQuery(directorySyncContract.listRuns, { query: params }, {
-    placeholderData: keepPreviousData,
-    // 有进行中的同步时轮询刷新
-    refetchInterval: (query) => (hasRunningRun(query.state.data) ? 5000 : false),
-  });
+  return useApiQuery(
+    directorySyncContract.listRuns,
+    { query: params },
+    {
+      placeholderData: keepPreviousData,
+      // 有进行中的同步时轮询刷新
+      refetchInterval: (query) => (hasRunningRun(query.state.data) ? 5000 : false),
+    },
+  );
 }
 
 export function useDirectorySyncRunDetail(id: number | undefined, enabled = true) {
-  return useApiQuery(directorySyncContract.runDetail, { params: { id: id ?? 0 } }, { enabled: enabled && id !== undefined });
+  return useApiQuery(
+    directorySyncContract.runDetail,
+    { params: { id: id ?? 0 } },
+    { enabled: enabled && id !== undefined },
+  );
 }
 
-export function useDirectorySyncRunItems(runId: number | undefined, params: DirectorySyncRunItemListParams, enabled = true) {
-  return useApiQuery(directorySyncContract.listRunItems, { params: { id: runId ?? 0 }, query: params }, {
-    placeholderData: keepPreviousData,
-    enabled: enabled && runId !== undefined,
-  });
+export function useDirectorySyncRunItems(
+  runId: number | undefined,
+  params: DirectorySyncRunItemListParams,
+  enabled = true,
+) {
+  return useApiQuery(
+    directorySyncContract.listRunItems,
+    { params: { id: runId ?? 0 }, query: params },
+    {
+      placeholderData: keepPreviousData,
+      enabled: enabled && runId !== undefined,
+    },
+  );
 }
 
 /** 失败重试：对所属源重新提交同步任务，新 running 记录随后出现在列表 */
@@ -98,7 +114,8 @@ export type DirectorySyncConflictListParams = NonNullable<QueryOf<typeof directo
 
 export const directorySyncConflictKeys = {
   lists: contractKey(directorySyncContract.listConflicts),
-  list: (params: DirectorySyncConflictListParams) => contractKey(directorySyncContract.listConflicts, { query: params }),
+  list: (params: DirectorySyncConflictListParams) =>
+    contractKey(directorySyncContract.listConflicts, { query: params }),
 };
 
 export function useDirectorySyncConflictList(params: DirectorySyncConflictListParams) {

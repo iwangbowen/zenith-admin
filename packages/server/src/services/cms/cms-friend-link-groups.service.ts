@@ -23,7 +23,10 @@ export function mapCmsFriendLinkGroup(row: CmsFriendLinkGroupRow, linkCount?: nu
 
 // ─── 前置校验 ─────────────────────────────────────────────────────────────────
 export async function ensureCmsFriendLinkGroupExists(id: number): Promise<CmsFriendLinkGroupRow> {
-  return requireFirstRow(db.select().from(cmsFriendLinkGroups).where(eq(cmsFriendLinkGroups.id, id)).limit(1), '友链分组不存在');
+  return requireFirstRow(
+    db.select().from(cmsFriendLinkGroups).where(eq(cmsFriendLinkGroups.id, id)).limit(1),
+    '友链分组不存在',
+  );
 }
 
 /** 校验分组归属站点：跨站点引用会让前台按组取数取到别站数据 */
@@ -48,14 +51,19 @@ export async function listCmsFriendLinkGroups(q: QueryOutputOf<typeof cmsFriendL
     count: () => db.$count(cmsFriendLinkGroups, where),
     rows: async () => {
       const list = await withPagination(
-        db.select().from(cmsFriendLinkGroups).where(where)
-          .orderBy(asc(cmsFriendLinkGroups.sort), asc(cmsFriendLinkGroups.id)).$dynamic(),
+        db
+          .select()
+          .from(cmsFriendLinkGroups)
+          .where(where)
+          .orderBy(asc(cmsFriendLinkGroups.sort), asc(cmsFriendLinkGroups.id))
+          .$dynamic(),
         q.page,
         q.pageSize,
       );
       // 组内友链数：一次取回本站友链的 groupId 做内存聚合，避免逐组统计造成 N+1
       const counts = new Map<number, number>();
-      const countRows = await db.select({ groupId: cmsFriendLinks.groupId })
+      const countRows = await db
+        .select({ groupId: cmsFriendLinks.groupId })
         .from(cmsFriendLinks)
         .where(eq(cmsFriendLinks.siteId, q.siteId));
       for (const row of countRows) {
@@ -70,7 +78,9 @@ export async function listCmsFriendLinkGroups(q: QueryOutputOf<typeof cmsFriendL
 /** 站点全部启用分组（友链编辑下拉 / 前台按组渲染） */
 export async function listAllCmsFriendLinkGroups(siteId: number) {
   await assertSiteAccess(siteId);
-  const rows = await db.select().from(cmsFriendLinkGroups)
+  const rows = await db
+    .select()
+    .from(cmsFriendLinkGroups)
     .where(and(eq(cmsFriendLinkGroups.siteId, siteId), eq(cmsFriendLinkGroups.status, 'enabled')))
     .orderBy(asc(cmsFriendLinkGroups.sort), asc(cmsFriendLinkGroups.id));
   return rows.map((row) => mapCmsFriendLinkGroup(row));
@@ -82,7 +92,11 @@ export async function createCmsFriendLinkGroup(data: CreateCmsFriendLinkGroupInp
   await assertSiteAccess(data.siteId);
   try {
     const [row] = await db.insert(cmsFriendLinkGroups).values(data).returning();
-    await refreshCmsPublicConfiguration(row.siteId, '友链分组创建', `friend-group:${row.id}:${row.updatedAt.getTime()}`);
+    await refreshCmsPublicConfiguration(
+      row.siteId,
+      '友链分组创建',
+      `friend-group:${row.id}:${row.updatedAt.getTime()}`,
+    );
     return mapCmsFriendLinkGroup(row, 0);
   } catch (err) {
     rethrowPgUniqueViolation(err, '同站点下已存在相同标识的友链分组');
@@ -93,10 +107,13 @@ export async function updateCmsFriendLinkGroup(id: number, data: UpdateCmsFriend
   const current = await ensureCmsFriendLinkGroupExists(id);
   await assertSiteAccess(current.siteId);
   try {
-    const [row] = await db.update(cmsFriendLinkGroups).set(data)
-      .where(eq(cmsFriendLinkGroups.id, id)).returning();
+    const [row] = await db.update(cmsFriendLinkGroups).set(data).where(eq(cmsFriendLinkGroups.id, id)).returning();
     requireRow(row, '友链分组不存在');
-    await refreshCmsPublicConfiguration(row.siteId, '友链分组更新', `friend-group:${row.id}:${row.updatedAt.getTime()}`);
+    await refreshCmsPublicConfiguration(
+      row.siteId,
+      '友链分组更新',
+      `friend-group:${row.id}:${row.updatedAt.getTime()}`,
+    );
     return mapCmsFriendLinkGroup(row);
   } catch (err) {
     rethrowPgUniqueViolation(err, '同站点下已存在相同标识的友链分组');
@@ -109,5 +126,9 @@ export async function deleteCmsFriendLinkGroup(id: number) {
   await assertSiteAccess(current.siteId);
   const [row] = await db.delete(cmsFriendLinkGroups).where(eq(cmsFriendLinkGroups.id, id)).returning();
   requireRow(row, '友链分组不存在');
-  await refreshCmsPublicConfiguration(current.siteId, '友链分组删除', `friend-group:${current.id}:deleted:${Date.now()}`);
+  await refreshCmsPublicConfiguration(
+    current.siteId,
+    '友链分组删除',
+    `friend-group:${current.id}:deleted:${Date.now()}`,
+  );
 }

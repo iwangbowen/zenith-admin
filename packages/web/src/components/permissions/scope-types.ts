@@ -40,8 +40,10 @@ export function normalizeScopeValue(value: PermissionScopeValue): PermissionScop
 export function sameScopeValue(a: PermissionScopeValue, b: PermissionScopeValue): boolean {
   const left = normalizeScopeValue(a);
   const right = normalizeScopeValue(b);
-  return left.pageIds.length === right.pageIds.length
-    && left.permissionCodes.length === right.permissionCodes.length
-    && left.pageIds.every((id, index) => id === right.pageIds[index])
-    && left.permissionCodes.every((code, index) => code === right.permissionCodes[index]);
+  return (
+    left.pageIds.length === right.pageIds.length &&
+    left.permissionCodes.length === right.permissionCodes.length &&
+    left.pageIds.every((id, index) => id === right.pageIds[index]) &&
+    left.permissionCodes.every((code, index) => code === right.permissionCodes[index])
+  );
 }

@@ -56,7 +56,9 @@ export default function AnalyticsPerfTab() {
 
   const [debouncedAppId] = useDebouncedValue(appId.trim(), { wait: 400 });
   const [debouncedRoute] = useDebouncedValue(route.trim(), { wait: 400 });
-  const { sort, sortColumn, changeSort } = useServerTableSort(analyticsPerfSortFields, { defaultSort: { sortBy: 'count', sortOrder: 'desc' } });
+  const { sort, sortColumn, changeSort } = useServerTableSort(analyticsPerfSortFields, {
+    defaultSort: { sortBy: 'count', sortOrder: 'desc' },
+  });
 
   const query = useAnalyticsPerfStats({
     days,
@@ -77,18 +79,26 @@ export default function AnalyticsPerfTab() {
   const selectedItem = itemByMetric.get(metric);
   const lowSample = (selectedItem?.count ?? 0) < MIN_RELIABLE_SAMPLES;
 
-  const chartData = useMemo(() => series.map((point) => ({
-    date: point.date,
-    [metric]: point.p75 ?? 0,
-    count: point.count,
-  })), [series, metric]);
+  const chartData = useMemo(
+    () =>
+      series.map((point) => ({
+        date: point.date,
+        [metric]: point.p75 ?? 0,
+        count: point.count,
+      })),
+    [series, metric],
+  );
 
-  const chartSpec = useMemo(() => makeLineSpec({
-    data: chartData,
-    xField: 'date',
-    series: [{ field: metric, name: ANALYTICS_PERF_METRIC_LABELS[metric], color: palette.primary }],
-    palette,
-  }), [chartData, metric, palette]);
+  const chartSpec = useMemo(
+    () =>
+      makeLineSpec({
+        data: chartData,
+        xField: 'date',
+        series: [{ field: metric, name: ANALYTICS_PERF_METRIC_LABELS[metric], color: palette.primary }],
+        palette,
+      }),
+    [chartData, metric, palette],
+  );
 
   const columns: ColumnProps<PerfGroupItem>[] = [
     { title: groupByLabel(groupBy), dataIndex: 'label', minWidth: 220, render: (value: string) => value || '—' },
@@ -118,20 +128,33 @@ export default function AnalyticsPerfTab() {
       title: '评级',
       dataIndex: 'rating',
       width: 100,
-      render: (value: PerfGroupItem['rating']) => <Tag color={RATING_COLORS[value]} size="small">{RATING_LABELS[value]}</Tag>,
+      render: (value: PerfGroupItem['rating']) => (
+        <Tag color={RATING_COLORS[value]} size="small">
+          {RATING_LABELS[value]}
+        </Tag>
+      ),
     },
     {
       title: '样本',
       key: 'sampleQuality',
       width: 100,
-      render: (_value: unknown, row) => row.count < MIN_RELIABLE_SAMPLES ? <Tag color="orange" size="small">样本不足</Tag> : <Tag color="green" size="small">足够</Tag>,
+      render: (_value: unknown, row) =>
+        row.count < MIN_RELIABLE_SAMPLES ? (
+          <Tag color="orange" size="small">
+            样本不足
+          </Tag>
+        ) : (
+          <Tag color="green" size="small">
+            足够
+          </Tag>
+        ),
     },
   ];
 
   return (
     <div>
       <SearchToolbar
-        primary={(
+        primary={
           <>
             <FilterSelect
               items={BEHAVIOR_DAYS_OPTIONS}
@@ -139,19 +162,11 @@ export default function AnalyticsPerfTab() {
               onChange={(value) => setDays(Number(value) || 7)}
               placeholder="统计区间"
             />
-            <KeywordInput
-              placeholder="应用 ID"
-              value={appId}
-              onChange={setAppId}
-            />
-            <KeywordInput
-              placeholder="路由，如 /dashboard"
-              value={route}
-              onChange={setRoute}
-            />
+            <KeywordInput placeholder="应用 ID" value={appId} onChange={setAppId} />
+            <KeywordInput placeholder="路由，如 /dashboard" value={route} onChange={setRoute} />
           </>
-        )}
-        filters={(
+        }
+        filters={
           <>
             <FilterSelect
               items={ANALYTICS_ENVIRONMENT_OPTIONS}
@@ -166,7 +181,7 @@ export default function AnalyticsPerfTab() {
               placeholder="全部设备"
             />
           </>
-        )}
+        }
       />
 
       {query.isLoading ? (
@@ -198,7 +213,9 @@ export default function AnalyticsPerfTab() {
           )}
 
           <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, margin: '16px 0 8px' }}>
-            <Typography.Title heading={6} style={{ margin: 0 }}>{ANALYTICS_PERF_METRIC_LABELS[metric]} 趋势</Typography.Title>
+            <Typography.Title heading={6} style={{ margin: 0 }}>
+              {ANALYTICS_PERF_METRIC_LABELS[metric]} 趋势
+            </Typography.Title>
             <span style={{ flex: 1 }} />
             <FilterSelect
               items={ANALYTICS_PERF_METRIC_OPTIONS}
@@ -226,7 +243,9 @@ export default function AnalyticsPerfTab() {
         </>
       )}
 
-      <Typography.Title heading={6} style={{ margin: '20px 0 8px' }}>{groupByLabel(groupBy)}（前 30）</Typography.Title>
+      <Typography.Title heading={6} style={{ margin: '20px 0 8px' }}>
+        {groupByLabel(groupBy)}（前 30）
+      </Typography.Title>
       <ConfigurableTable
         bordered
         rowKey="key"

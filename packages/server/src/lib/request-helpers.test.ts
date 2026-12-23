@@ -8,7 +8,14 @@
 import { afterEach, beforeEach, describe, it, expect } from 'vitest';
 import { Hono } from 'hono';
 import { REPORTED_CLIENT_LABEL_MAX_LENGTH } from '@zenith/shared/core';
-import { getClientInfo, getClientIp, getRequestRoute, parseUserAgent, resolveReportedClient, resolveRequestClient } from './request-helpers';
+import {
+  getClientInfo,
+  getClientIp,
+  getRequestRoute,
+  parseUserAgent,
+  resolveReportedClient,
+  resolveRequestClient,
+} from './request-helpers';
 import { config } from '../config';
 
 async function ipFor(headers: Record<string, string>): Promise<string> {
@@ -150,7 +157,8 @@ describe('parseUserAgent', () => {
   });
 
   it('Win11 + Sec-CH-UA-Platform-Version ≥ 13 → Windows 11（头值带引号）', () => {
-    const ua = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
+    const ua =
+      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
     expect(parseUserAgent(ua, '"15.0.0"').os).toBe('Windows 11');
     expect(parseUserAgent(ua, '"13.0.0"').os).toBe('Windows 11');
     expect(parseUserAgent(ua, '"10.0.0"').os).toBe('Windows 10');
@@ -167,7 +175,8 @@ describe('parseUserAgent', () => {
   });
 
   it('cached parse results are independent per caller', () => {
-    const ua = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/121.0.0.0 Safari/537.36';
+    const ua =
+      'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/121.0.0.0 Safari/537.36';
     const first = parseUserAgent(ua);
     first.browser = 'mutated';
     expect(parseUserAgent(ua).browser).not.toBe('mutated');
@@ -175,7 +184,8 @@ describe('parseUserAgent', () => {
 });
 
 describe('resolveReportedClient', () => {
-  const CHROME_WIN_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
+  const CHROME_WIN_UA =
+    'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
 
   it('都不自报 → 全部 UA 解析', () => {
     const { browser, os } = resolveReportedClient({}, CHROME_WIN_UA);
@@ -222,7 +232,8 @@ describe('resolveReportedClient', () => {
 });
 
 describe('resolveRequestClient', () => {
-  const CHROME_WIN_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
+  const CHROME_WIN_UA =
+    'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
 
   it('CH 已判出 Win11 → 实时解析优先，令牌不断言覆盖', () => {
     const { browser, os } = resolveRequestClient(CHROME_WIN_UA, '"15.0.0"', 'Windows 10');
@@ -240,7 +251,8 @@ describe('resolveRequestClient', () => {
   });
 
   it('非冻结系统不受断言影响', () => {
-    const mac = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
+    const mac =
+      'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
     expect(resolveRequestClient(mac, null, 'Windows 11').os).not.toBe('Windows 11');
   });
 });

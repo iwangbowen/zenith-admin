@@ -9,7 +9,7 @@ const META_CACHE_PREFIX = `${config.redis.keyPrefix}cms:sitemap:`;
 const CACHE_EPOCH_PREFIX = `${config.redis.keyPrefix}cms:epoch:`;
 
 export async function readCmsCacheEpoch(siteId: number): Promise<string> {
-  const epoch = String(await redis.get(`${CACHE_EPOCH_PREFIX}${siteId}`).catch(() => '0') ?? '0');
+  const epoch = String((await redis.get(`${CACHE_EPOCH_PREFIX}${siteId}`).catch(() => '0')) ?? '0');
   const generation = cmsGenerationContext();
   const visibilityEpoch = cmsDeliverySnapshot().visibilityEpoch;
   return `${generation?.generationId ?? 'null'}:${visibilityEpoch}:${epoch}`;

@@ -8,8 +8,12 @@ export function WsDisconnectedBanner({ marginBottom }: Readonly<{ marginBottom?:
   return (
     <div
       style={{
-        display: 'flex', alignItems: 'center', gap: 8, marginBottom,
-        padding: '8px 10px', borderRadius: 'var(--semi-border-radius-medium)',
+        display: 'flex',
+        alignItems: 'center',
+        gap: 8,
+        marginBottom,
+        padding: '8px 10px',
+        borderRadius: 'var(--semi-border-radius-medium)',
         background: 'var(--semi-color-warning-light-default)',
         border: '1px solid var(--semi-color-warning-light-active)',
         color: 'var(--semi-color-warning)',

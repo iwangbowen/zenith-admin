@@ -30,15 +30,18 @@ interface Props {
  * 前端只传策略键，不传物理表名。
  */
 export default function RetentionTableDataSheet({ policy, visible, onClose }: Props) {
-  const loadPage = useCallback(async (query: TableDataSheetQuery): Promise<TableDataSheetPage | null> => {
-    if (!policy) return null;
-    const data = await fetchRetentionPolicyRows(policy.key, query);
-    return {
-      list: data.list,
-      total: data.total,
-      columns: toGridColumns(data.columns),
-    };
-  }, [policy]);
+  const loadPage = useCallback(
+    async (query: TableDataSheetQuery): Promise<TableDataSheetPage | null> => {
+      if (!policy) return null;
+      const data = await fetchRetentionPolicyRows(policy.key, query);
+      return {
+        list: data.list,
+        total: data.total,
+        columns: toGridColumns(data.columns),
+      };
+    },
+    [policy],
+  );
 
   const initialSort = useMemo<SortState | null>(
     () => (policy ? { column: policy.timeColumn, dir: 'desc' } : null),
@@ -50,13 +53,15 @@ export default function RetentionTableDataSheet({ policy, visible, onClose }: Pr
       visible={visible}
       onClose={onClose}
       title={policy ? `查看数据 · ${policy.title}` : '查看数据'}
-      subtitle={policy && (
-        <>
-          数据表 <Text code>{policy.tableName}</Text>
-          {' · '}
-          默认按 <Text code>{policy.timeColumn}</Text> 倒序
-        </>
-      )}
+      subtitle={
+        policy && (
+          <>
+            数据表 <Text code>{policy.tableName}</Text>
+            {' · '}
+            默认按 <Text code>{policy.timeColumn}</Text> 倒序
+          </>
+        )
+      }
       identity={policy?.key ?? ''}
       loadPage={loadPage}
       initialSort={initialSort}

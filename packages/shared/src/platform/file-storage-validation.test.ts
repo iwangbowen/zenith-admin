@@ -41,21 +41,34 @@ describe('file storage access strategy validation', () => {
   });
 
   it('requires a public object ACL for public-object', () => {
-    const inherited = createFileStorageConfigSchema.safeParse({ ...ossBase, accessStrategy: 'public-object', objectAcl: 'default' });
-    expect(inherited.error?.issues).toContainEqual(expect.objectContaining({
-      path: ['accessStrategy'],
-      message: expect.stringContaining('公开直链（Bucket 公共读）'),
-    }));
-    expect(createFileStorageConfigSchema.safeParse({ ...ossBase, accessStrategy: 'public-object', objectAcl: 'public-read' }).success).toBe(true);
+    const inherited = createFileStorageConfigSchema.safeParse({
+      ...ossBase,
+      accessStrategy: 'public-object',
+      objectAcl: 'default',
+    });
+    expect(inherited.error?.issues).toContainEqual(
+      expect.objectContaining({
+        path: ['accessStrategy'],
+        message: expect.stringContaining('公开直链（Bucket 公共读）'),
+      }),
+    );
+    expect(
+      createFileStorageConfigSchema.safeParse({ ...ossBase, accessStrategy: 'public-object', objectAcl: 'public-read' })
+        .success,
+    ).toBe(true);
   });
 
   it('requires a domain for public-domain', () => {
-    expect(createFileStorageConfigSchema.safeParse({ ...ossBase, accessStrategy: 'public-domain' }).success).toBe(false);
-    expect(createFileStorageConfigSchema.safeParse({
-      ...ossBase,
-      accessStrategy: 'public-domain',
-      publicBaseUrl: 'https://cdn.example.com',
-    }).success).toBe(true);
+    expect(createFileStorageConfigSchema.safeParse({ ...ossBase, accessStrategy: 'public-domain' }).success).toBe(
+      false,
+    );
+    expect(
+      createFileStorageConfigSchema.safeParse({
+        ...ossBase,
+        accessStrategy: 'public-domain',
+        publicBaseUrl: 'https://cdn.example.com',
+      }).success,
+    ).toBe(true);
   });
 
   it('rejects bucket public access for local storage', () => {
@@ -86,7 +99,11 @@ describe('file storage access strategy validation', () => {
       kodoBucket: 'bucket',
     } as const;
     expect(createFileStorageConfigSchema.safeParse(base).success).toBe(false);
-    expect(createFileStorageConfigSchema.safeParse({ ...base, kodoEndpoint: 'https://cdn.example.com' }).success).toBe(true);
-    expect(createFileStorageConfigSchema.safeParse({ ...base, publicBaseUrl: 'https://cdn.example.com' }).success).toBe(true);
+    expect(createFileStorageConfigSchema.safeParse({ ...base, kodoEndpoint: 'https://cdn.example.com' }).success).toBe(
+      true,
+    );
+    expect(createFileStorageConfigSchema.safeParse({ ...base, publicBaseUrl: 'https://cdn.example.com' }).success).toBe(
+      true,
+    );
   });
 });

@@ -10,11 +10,24 @@
  */
 import { and, count, desc, eq, gte, inArray, isNotNull } from 'drizzle-orm';
 import type { QueryOutputOf } from '@zenith/shared/core';
-import type { TraceFailureEntry, TraceListEntry, TraceNodeKind, TraceNodeStatus, TraceTimeline, TraceTimelineNode } from '@zenith/shared/platform';
+import type {
+  TraceFailureEntry,
+  TraceListEntry,
+  TraceNodeKind,
+  TraceNodeStatus,
+  TraceTimeline,
+  TraceTimelineNode,
+} from '@zenith/shared/platform';
 import { traceContract } from '@zenith/shared/platform';
 import { db } from '../../db';
 import {
-  apiAccessLogs, asyncTasks, cronJobLogs, notificationDispatches, notificationOutbox, operationLogs, workflowJobs,
+  apiAccessLogs,
+  asyncTasks,
+  cronJobLogs,
+  notificationDispatches,
+  notificationOutbox,
+  operationLogs,
+  workflowJobs,
 } from '../../db/schema';
 import { formatDateTime } from '../../lib/datetime';
 import { buildWhere } from '../../lib/where-helpers';
@@ -70,7 +83,7 @@ function requestNodes(rows: (typeof operationLogs.$inferSelect)[]): TraceTimelin
     kind: 'request' as const,
     ts: formatDateTime(r.createdAt),
     title: `${r.method} ${r.path}`,
-    status: (r.responseCode ?? 200) < 400 ? 'success' as const : 'failed' as const,
+    status: (r.responseCode ?? 200) < 400 ? ('success' as const) : ('failed' as const),
     durationMs: r.durationMs ?? null,
     refId: r.id,
     detail: {
@@ -90,7 +103,7 @@ function apiAccessRequestNodes(rows: (typeof apiAccessLogs.$inferSelect)[]): Tra
     kind: 'request' as const,
     ts: formatDateTime(r.createdAt),
     title: `${r.method} ${r.path}`,
-    status: (r.responseCode ?? 200) < 400 ? 'success' as const : 'failed' as const,
+    status: (r.responseCode ?? 200) < 400 ? ('success' as const) : ('failed' as const),
     durationMs: r.durationMs ?? null,
     refId: r.id,
     detail: {
@@ -156,49 +169,62 @@ async function cronNodes(correlationId: string): Promise<TraceTimelineNode[]> {
   if (!match) return [];
   const jobId = Number(match[1]);
   const logId = Number(match[2]);
-  const [row] = await db.select().from(cronJobLogs)
+  const [row] = await db
+    .select()
+    .from(cronJobLogs)
     .where(and(eq(cronJobLogs.id, logId), eq(cronJobLogs.jobId, jobId)))
     .limit(1);
   if (!row) return [];
-  return [{
-    kind: 'job' as const,
-    ts: formatDateTime(row.startedAt),
-    title: row.jobName,
-    status: CRON_STATUS_MAP[row.status] ?? 'pending',
-    durationMs: row.durationMs ?? null,
-    refId: row.id,
-    detail: {
-      jobId: row.jobId,
-      executionCount: row.executionCount,
-      trigger: row.trigger,
-      attempt: row.attempt,
-      scheduledAt: row.scheduledAt ? formatDateTime(row.scheduledAt) : null,
-      latencyMs: row.latencyMs,
-      output: row.output,
-      errorMessage: row.errorMessage,
-      nodeId: row.nodeId,
-      triggeredBy: row.triggeredBy,
+  return [
+    {
+      kind: 'job' as const,
+      ts: formatDateTime(row.startedAt),
+      title: row.jobName,
+      status: CRON_STATUS_MAP[row.status] ?? 'pending',
+      durationMs: row.durationMs ?? null,
+      refId: row.id,
+      detail: {
+        jobId: row.jobId,
+        executionCount: row.executionCount,
+        trigger: row.trigger,
+        attempt: row.attempt,
+        scheduledAt: row.scheduledAt ? formatDateTime(row.scheduledAt) : null,
+        latencyMs: row.latencyMs,
+        output: row.output,
+        errorMessage: row.errorMessage,
+        nodeId: row.nodeId,
+        triggeredBy: row.triggeredBy,
+      },
     },
-  }];
+  ];
 }
 
 async function notificationNodes(correlationId: string): Promise<TraceTimelineNode[]> {
   const user = currentUser();
-  const outboxRows = await db.select().from(notificationOutbox)
+  const outboxRows = await db
+    .select()
+    .from(notificationOutbox)
     .where(buildWhere(eq(notificationOutbox.correlationId, correlationId), tenantCondition(notificationOutbox, user)))
     .orderBy(desc(notificationOutbox.id))
     .limit(NODE_LIMIT_PER_KIND);
   if (outboxRows.length === 0) return [];
 
-  const dispatchRows = await db.select({
-    outboxId: notificationDispatches.outboxId,
-    channel: notificationDispatches.channel,
-    decision: notificationDispatches.decision,
-    reasonCode: notificationDispatches.reasonCode,
-    recipientType: notificationDispatches.recipientType,
-    recipientId: notificationDispatches.recipientId,
-  }).from(notificationDispatches)
-    .where(inArray(notificationDispatches.outboxId, outboxRows.map((r) => r.id)));
+  const dispatchRows = await db
+    .select({
+      outboxId: notificationDispatches.outboxId,
+      channel: notificationDispatches.channel,
+      decision: notificationDispatches.decision,
+      reasonCode: notificationDispatches.reasonCode,
+      recipientType: notificationDispatches.recipientType,
+      recipientId: notificationDispatches.recipientId,
+    })
+    .from(notificationDispatches)
+    .where(
+      inArray(
+        notificationDispatches.outboxId,
+        outboxRows.map((r) => r.id),
+      ),
+    );
 
   const byOutbox = new Map<number, typeof dispatchRows>();
   for (const d of dispatchRows) {
@@ -236,19 +262,27 @@ async function notificationNodes(correlationId: string): Promise<TraceTimelineNo
 export async function getTraceTimeline(correlationId: string): Promise<TraceTimeline> {
   const user = currentUser();
   const [logRows, apiAccessRows, jobRows, taskRows, notifNodes, cronRunNodes] = await Promise.all([
-    db.select().from(operationLogs)
+    db
+      .select()
+      .from(operationLogs)
       .where(buildWhere(eq(operationLogs.correlationId, correlationId), tenantCondition(operationLogs, user)))
       .orderBy(desc(operationLogs.id))
       .limit(NODE_LIMIT_PER_KIND),
-    db.select().from(apiAccessLogs)
+    db
+      .select()
+      .from(apiAccessLogs)
       .where(buildWhere(eq(apiAccessLogs.correlationId, correlationId), tenantCondition(apiAccessLogs, user)))
       .orderBy(desc(apiAccessLogs.id))
       .limit(NODE_LIMIT_PER_KIND),
-    db.select().from(workflowJobs)
+    db
+      .select()
+      .from(workflowJobs)
       .where(buildWhere(eq(workflowJobs.correlationId, correlationId), tenantCondition(workflowJobs, user)))
       .orderBy(desc(workflowJobs.id))
       .limit(NODE_LIMIT_PER_KIND),
-    db.select().from(asyncTasks)
+    db
+      .select()
+      .from(asyncTasks)
       .where(buildWhere(eq(asyncTasks.correlationId, correlationId), tenantCondition(asyncTasks, user)))
       .orderBy(desc(asyncTasks.id))
       .limit(NODE_LIMIT_PER_KIND),
@@ -256,7 +290,9 @@ export async function getTraceTimeline(correlationId: string): Promise<TraceTime
     cronNodes(correlationId),
   ]);
 
-  const operationRequestIds = new Set(logRows.map((row) => row.correlationId).filter((correlationId): correlationId is string => Boolean(correlationId)));
+  const operationRequestIds = new Set(
+    logRows.map((row) => row.correlationId).filter((correlationId): correlationId is string => Boolean(correlationId)),
+  );
   const nodes = [
     ...requestNodes(logRows),
     ...apiAccessRequestNodes(apiAccessRows.filter((row) => !operationRequestIds.has(row.correlationId ?? ''))),
@@ -271,7 +307,9 @@ export async function getTraceTimeline(correlationId: string): Promise<TraceTime
 
 // ─── 最近失败链路（排障入口：不知道 correlationId 时从这里进）───────────────────────
 /** 四类锚点的失败记录归一列表（每源限 50，合并倒序取前 50） */
-export async function listRecentTraceFailures(q: QueryOutputOf<typeof traceContract.recentFailures>): Promise<TraceFailureEntry[]> {
+export async function listRecentTraceFailures(
+  q: QueryOutputOf<typeof traceContract.recentFailures>,
+): Promise<TraceFailureEntry[]> {
   const user = currentUser();
   const days = clampDays(q.days, 7, 30);
   const since = new Date(Date.now() - days * 86_400_000);
@@ -279,82 +317,138 @@ export async function listRecentTraceFailures(q: QueryOutputOf<typeof traceContr
 
   const [logRows, jobRows, taskRows, outboxRows] = await Promise.all([
     want('request')
-      ? db.select({
-          id: operationLogs.id, correlationId: operationLogs.correlationId, method: operationLogs.method,
-          path: operationLogs.path, description: operationLogs.description,
-          responseCode: operationLogs.responseCode, createdAt: operationLogs.createdAt,
-        }).from(operationLogs)
-        .where(buildWhere(
-          and(gte(operationLogs.responseCode, 500), isNotNull(operationLogs.correlationId), gte(operationLogs.createdAt, since)),
-          tenantCondition(operationLogs, user),
-        ))
-        .orderBy(desc(operationLogs.id))
-        .limit(FAILURE_LIMIT_PER_SOURCE)
+      ? db
+          .select({
+            id: operationLogs.id,
+            correlationId: operationLogs.correlationId,
+            method: operationLogs.method,
+            path: operationLogs.path,
+            description: operationLogs.description,
+            responseCode: operationLogs.responseCode,
+            createdAt: operationLogs.createdAt,
+          })
+          .from(operationLogs)
+          .where(
+            buildWhere(
+              and(
+                gte(operationLogs.responseCode, 500),
+                isNotNull(operationLogs.correlationId),
+                gte(operationLogs.createdAt, since),
+              ),
+              tenantCondition(operationLogs, user),
+            ),
+          )
+          .orderBy(desc(operationLogs.id))
+          .limit(FAILURE_LIMIT_PER_SOURCE)
       : Promise.resolve([]),
     want('job')
-      ? db.select({
-          id: workflowJobs.id, correlationId: workflowJobs.correlationId, jobType: workflowJobs.jobType,
-          status: workflowJobs.status, lastError: workflowJobs.lastError, createdAt: workflowJobs.createdAt,
-        }).from(workflowJobs)
-        .where(buildWhere(
-          and(inArray(workflowJobs.status, ['failed', 'dead']), isNotNull(workflowJobs.correlationId), gte(workflowJobs.createdAt, since)),
-          tenantCondition(workflowJobs, user),
-        ))
-        .orderBy(desc(workflowJobs.id))
-        .limit(FAILURE_LIMIT_PER_SOURCE)
+      ? db
+          .select({
+            id: workflowJobs.id,
+            correlationId: workflowJobs.correlationId,
+            jobType: workflowJobs.jobType,
+            status: workflowJobs.status,
+            lastError: workflowJobs.lastError,
+            createdAt: workflowJobs.createdAt,
+          })
+          .from(workflowJobs)
+          .where(
+            buildWhere(
+              and(
+                inArray(workflowJobs.status, ['failed', 'dead']),
+                isNotNull(workflowJobs.correlationId),
+                gte(workflowJobs.createdAt, since),
+              ),
+              tenantCondition(workflowJobs, user),
+            ),
+          )
+          .orderBy(desc(workflowJobs.id))
+          .limit(FAILURE_LIMIT_PER_SOURCE)
       : Promise.resolve([]),
     want('task')
-      ? db.select({
-          id: asyncTasks.id, correlationId: asyncTasks.correlationId, title: asyncTasks.title,
-          errorMessage: asyncTasks.errorMessage, createdAt: asyncTasks.createdAt,
-        }).from(asyncTasks)
-        .where(buildWhere(
-          and(eq(asyncTasks.status, 'failed'), isNotNull(asyncTasks.correlationId), gte(asyncTasks.createdAt, since)),
-          tenantCondition(asyncTasks, user),
-        ))
-        .orderBy(desc(asyncTasks.id))
-        .limit(FAILURE_LIMIT_PER_SOURCE)
+      ? db
+          .select({
+            id: asyncTasks.id,
+            correlationId: asyncTasks.correlationId,
+            title: asyncTasks.title,
+            errorMessage: asyncTasks.errorMessage,
+            createdAt: asyncTasks.createdAt,
+          })
+          .from(asyncTasks)
+          .where(
+            buildWhere(
+              and(
+                eq(asyncTasks.status, 'failed'),
+                isNotNull(asyncTasks.correlationId),
+                gte(asyncTasks.createdAt, since),
+              ),
+              tenantCondition(asyncTasks, user),
+            ),
+          )
+          .orderBy(desc(asyncTasks.id))
+          .limit(FAILURE_LIMIT_PER_SOURCE)
       : Promise.resolve([]),
     want('notification')
-      ? db.select({
-          id: notificationOutbox.id, correlationId: notificationOutbox.correlationId, eventKey: notificationOutbox.eventKey,
-          lastError: notificationOutbox.lastError, createdAt: notificationOutbox.createdAt,
-        }).from(notificationOutbox)
-        .where(buildWhere(
-          and(eq(notificationOutbox.status, 'failed'), isNotNull(notificationOutbox.correlationId), gte(notificationOutbox.createdAt, since)),
-          tenantCondition(notificationOutbox, user),
-        ))
-        .orderBy(desc(notificationOutbox.id))
-        .limit(FAILURE_LIMIT_PER_SOURCE)
+      ? db
+          .select({
+            id: notificationOutbox.id,
+            correlationId: notificationOutbox.correlationId,
+            eventKey: notificationOutbox.eventKey,
+            lastError: notificationOutbox.lastError,
+            createdAt: notificationOutbox.createdAt,
+          })
+          .from(notificationOutbox)
+          .where(
+            buildWhere(
+              and(
+                eq(notificationOutbox.status, 'failed'),
+                isNotNull(notificationOutbox.correlationId),
+                gte(notificationOutbox.createdAt, since),
+              ),
+              tenantCondition(notificationOutbox, user),
+            ),
+          )
+          .orderBy(desc(notificationOutbox.id))
+          .limit(FAILURE_LIMIT_PER_SOURCE)
       : Promise.resolve([]),
   ]);
 
   const entries: TraceFailureEntry[] = [
     ...logRows.map((r) => ({
-      kind: 'request' as const, refId: r.id, correlationId: r.correlationId!,
-      title: `${r.method} ${r.path}`, error: `${r.description}（HTTP ${r.responseCode}）`,
+      kind: 'request' as const,
+      refId: r.id,
+      correlationId: r.correlationId!,
+      title: `${r.method} ${r.path}`,
+      error: `${r.description}（HTTP ${r.responseCode}）`,
       ts: formatDateTime(r.createdAt),
     })),
     ...jobRows.map((r) => ({
-      kind: 'job' as const, refId: r.id, correlationId: r.correlationId!,
-      title: r.jobType, error: `${r.status === 'dead' ? '死信：' : ''}${r.lastError ?? '执行失败'}`,
+      kind: 'job' as const,
+      refId: r.id,
+      correlationId: r.correlationId!,
+      title: r.jobType,
+      error: `${r.status === 'dead' ? '死信：' : ''}${r.lastError ?? '执行失败'}`,
       ts: formatDateTime(r.createdAt),
     })),
     ...taskRows.map((r) => ({
-      kind: 'task' as const, refId: r.id, correlationId: r.correlationId!,
-      title: r.title, error: r.errorMessage ?? '任务失败',
+      kind: 'task' as const,
+      refId: r.id,
+      correlationId: r.correlationId!,
+      title: r.title,
+      error: r.errorMessage ?? '任务失败',
       ts: formatDateTime(r.createdAt),
     })),
     ...outboxRows.map((r) => ({
-      kind: 'notification' as const, refId: r.id, correlationId: r.correlationId!,
-      title: r.eventKey, error: r.lastError ?? '派发失败',
+      kind: 'notification' as const,
+      refId: r.id,
+      correlationId: r.correlationId!,
+      title: r.eventKey,
+      error: r.lastError ?? '派发失败',
       ts: formatDateTime(r.createdAt),
     })),
   ];
 
-  return entries
-    .sort((a, b) => b.ts.localeCompare(a.ts) || b.refId - a.refId)
-    .slice(0, FAILURE_LIMIT_TOTAL);
+  return entries.sort((a, b) => b.ts.localeCompare(a.ts) || b.refId - a.refId).slice(0, FAILURE_LIMIT_TOTAL);
 }
 
 // ─── 最近链路（无 ID 浏览入口）───────────────────────────────────────
@@ -379,41 +473,65 @@ export async function listRecentTraces(q: QueryOutputOf<typeof traceContract.rec
 
   // 阶段 1：四类锚点各取最近一批行，合并出候选 correlationId
   const [logRows, jobRows, taskRows, outboxRows] = await Promise.all([
-    db.select({
-      correlationId: operationLogs.correlationId, ts: operationLogs.createdAt,
-      method: operationLogs.method, path: operationLogs.path,
-    }).from(operationLogs)
-      .where(buildWhere(
-        and(isNotNull(operationLogs.correlationId), gte(operationLogs.createdAt, since)),
-        tenantCondition(operationLogs, user),
-      ))
+    db
+      .select({
+        correlationId: operationLogs.correlationId,
+        ts: operationLogs.createdAt,
+        method: operationLogs.method,
+        path: operationLogs.path,
+      })
+      .from(operationLogs)
+      .where(
+        buildWhere(
+          and(isNotNull(operationLogs.correlationId), gte(operationLogs.createdAt, since)),
+          tenantCondition(operationLogs, user),
+        ),
+      )
       .orderBy(desc(operationLogs.id))
       .limit(RECENT_SAMPLE_PER_SOURCE),
-    db.select({
-      correlationId: workflowJobs.correlationId, ts: workflowJobs.createdAt, jobType: workflowJobs.jobType,
-    }).from(workflowJobs)
-      .where(buildWhere(
-        and(isNotNull(workflowJobs.correlationId), gte(workflowJobs.createdAt, since)),
-        tenantCondition(workflowJobs, user),
-      ))
+    db
+      .select({
+        correlationId: workflowJobs.correlationId,
+        ts: workflowJobs.createdAt,
+        jobType: workflowJobs.jobType,
+      })
+      .from(workflowJobs)
+      .where(
+        buildWhere(
+          and(isNotNull(workflowJobs.correlationId), gte(workflowJobs.createdAt, since)),
+          tenantCondition(workflowJobs, user),
+        ),
+      )
       .orderBy(desc(workflowJobs.id))
       .limit(RECENT_SAMPLE_PER_SOURCE),
-    db.select({
-      correlationId: asyncTasks.correlationId, ts: asyncTasks.createdAt, title: asyncTasks.title,
-    }).from(asyncTasks)
-      .where(buildWhere(
-        and(isNotNull(asyncTasks.correlationId), gte(asyncTasks.createdAt, since)),
-        tenantCondition(asyncTasks, user),
-      ))
+    db
+      .select({
+        correlationId: asyncTasks.correlationId,
+        ts: asyncTasks.createdAt,
+        title: asyncTasks.title,
+      })
+      .from(asyncTasks)
+      .where(
+        buildWhere(
+          and(isNotNull(asyncTasks.correlationId), gte(asyncTasks.createdAt, since)),
+          tenantCondition(asyncTasks, user),
+        ),
+      )
       .orderBy(desc(asyncTasks.id))
       .limit(RECENT_SAMPLE_PER_SOURCE),
-    db.select({
-      correlationId: notificationOutbox.correlationId, ts: notificationOutbox.createdAt, eventKey: notificationOutbox.eventKey,
-    }).from(notificationOutbox)
-      .where(buildWhere(
-        and(isNotNull(notificationOutbox.correlationId), gte(notificationOutbox.createdAt, since)),
-        tenantCondition(notificationOutbox, user),
-      ))
+    db
+      .select({
+        correlationId: notificationOutbox.correlationId,
+        ts: notificationOutbox.createdAt,
+        eventKey: notificationOutbox.eventKey,
+      })
+      .from(notificationOutbox)
+      .where(
+        buildWhere(
+          and(isNotNull(notificationOutbox.correlationId), gte(notificationOutbox.createdAt, since)),
+          tenantCondition(notificationOutbox, user),
+        ),
+      )
       .orderBy(desc(notificationOutbox.id))
       .limit(RECENT_SAMPLE_PER_SOURCE),
   ]);
@@ -436,27 +554,29 @@ export async function listRecentTraces(q: QueryOutputOf<typeof traceContract.rec
   for (const r of taskRows) addCandidate(r.correlationId!, r.ts, r.title, 2);
   for (const r of outboxRows) addCandidate(r.correlationId!, r.ts, r.eventKey, 3);
 
-  const top = [...candidates.values()]
-    .sort((a, b) => b.ts.getTime() - a.ts.getTime())
-    .slice(0, RECENT_TRACE_LIMIT);
+  const top = [...candidates.values()].sort((a, b) => b.ts.getTime() - a.ts.getTime()).slice(0, RECENT_TRACE_LIMIT);
   if (top.length === 0) return [];
   const ids = top.map((c) => c.correlationId);
 
   // 阶段 2：按 correlationId 分组统计节点状态分布（与时间线的 *_STATUS_MAP 同一口径，不重复定义状态清单）
   const [logCounts, jobCounts, taskCounts, outboxCounts] = await Promise.all([
-    db.select({ correlationId: operationLogs.correlationId, bucket: operationLogs.responseCode, n: count() })
+    db
+      .select({ correlationId: operationLogs.correlationId, bucket: operationLogs.responseCode, n: count() })
       .from(operationLogs)
       .where(buildWhere(inArray(operationLogs.correlationId, ids), tenantCondition(operationLogs, user)))
       .groupBy(operationLogs.correlationId, operationLogs.responseCode),
-    db.select({ correlationId: workflowJobs.correlationId, bucket: workflowJobs.status, n: count() })
+    db
+      .select({ correlationId: workflowJobs.correlationId, bucket: workflowJobs.status, n: count() })
       .from(workflowJobs)
       .where(buildWhere(inArray(workflowJobs.correlationId, ids), tenantCondition(workflowJobs, user)))
       .groupBy(workflowJobs.correlationId, workflowJobs.status),
-    db.select({ correlationId: asyncTasks.correlationId, bucket: asyncTasks.status, n: count() })
+    db
+      .select({ correlationId: asyncTasks.correlationId, bucket: asyncTasks.status, n: count() })
       .from(asyncTasks)
       .where(buildWhere(inArray(asyncTasks.correlationId, ids), tenantCondition(asyncTasks, user)))
       .groupBy(asyncTasks.correlationId, asyncTasks.status),
-    db.select({ correlationId: notificationOutbox.correlationId, bucket: notificationOutbox.status, n: count() })
+    db
+      .select({ correlationId: notificationOutbox.correlationId, bucket: notificationOutbox.status, n: count() })
       .from(notificationOutbox)
       .where(buildWhere(inArray(notificationOutbox.correlationId, ids), tenantCondition(notificationOutbox, user)))
       .groupBy(notificationOutbox.correlationId, notificationOutbox.status),
@@ -483,10 +603,14 @@ export async function listRecentTraces(q: QueryOutputOf<typeof traceContract.rec
       correlationId: c.correlationId,
       ts: formatDateTime(c.ts),
       title: c.title,
-      status: s.failedCount > 0 ? 'failed' as const
-        : s.running ? 'running' as const
-          : s.pending ? 'pending' as const
-            : 'success' as const,
+      status:
+        s.failedCount > 0
+          ? ('failed' as const)
+          : s.running
+            ? ('running' as const)
+            : s.pending
+              ? ('pending' as const)
+              : ('success' as const),
       nodeCount: s.nodeCount,
       failedCount: s.failedCount,
     };

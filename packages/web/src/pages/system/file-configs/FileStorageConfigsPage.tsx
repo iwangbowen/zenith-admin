@@ -4,8 +4,32 @@ import { useEffect, useRef, useState } from 'react';
 import { Button, Col, Form, Radio, Row, Select, Switch, Tag, Toast, Tooltip, Typography } from '@douyinfe/semi-ui';
 import { PlugZap } from 'lucide-react';
 import type { BodyOf, OutputOf } from '@zenith/shared/core';
-import { configureUploadCorsSchema, fileStorageConfigContract, parseUploadCorsTarget, sameUploadCorsTarget, FILE_UPLOAD_CORS_REQUIREMENTS, type CreateFileStorageConfigInput, type FileAccessStrategy, type FileBucketAccessInfo, type FileObjectAcl, type FileStorageConfig, type FileStorageProvider, type UpdateFileBucketAccess } from '@zenith/shared/platform';
-import { FILE_ACCESS_STRATEGY_LABELS, FILE_BUCKET_ACCESS_SUPPORT, FILE_DIRECT_UPLOAD_SUPPORT, FILE_OBJECT_ACL_LABELS, FILE_OBJECT_ACL_SUPPORT, FILE_STORAGE_PROVIDER_LABELS, FILE_STORAGE_PROVIDER_OPTIONS, PRESIGNED_EXPIRY_DEFAULT_SECONDS, PRESIGNED_EXPIRY_MAX_SECONDS, PRESIGNED_EXPIRY_MIN_SECONDS } from '@zenith/shared/platform';
+import {
+  configureUploadCorsSchema,
+  fileStorageConfigContract,
+  parseUploadCorsTarget,
+  sameUploadCorsTarget,
+  FILE_UPLOAD_CORS_REQUIREMENTS,
+  type CreateFileStorageConfigInput,
+  type FileAccessStrategy,
+  type FileBucketAccessInfo,
+  type FileObjectAcl,
+  type FileStorageConfig,
+  type FileStorageProvider,
+  type UpdateFileBucketAccess,
+} from '@zenith/shared/platform';
+import {
+  FILE_ACCESS_STRATEGY_LABELS,
+  FILE_BUCKET_ACCESS_SUPPORT,
+  FILE_DIRECT_UPLOAD_SUPPORT,
+  FILE_OBJECT_ACL_LABELS,
+  FILE_OBJECT_ACL_SUPPORT,
+  FILE_STORAGE_PROVIDER_LABELS,
+  FILE_STORAGE_PROVIDER_OPTIONS,
+  PRESIGNED_EXPIRY_DEFAULT_SECONDS,
+  PRESIGNED_EXPIRY_MAX_SECONDS,
+  PRESIGNED_EXPIRY_MIN_SECONDS,
+} from '@zenith/shared/platform';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { usePermission } from '@/hooks/usePermission';
 import { useEditModal } from '@/hooks/useEditModal';
@@ -36,7 +60,15 @@ import { useListPage } from '@/hooks/useListPage';
 import { EditFormSheet } from '@/components/EditFormModal';
 import { BucketAccessPanel, BucketAccessSummary } from './BucketAccessPanel';
 import { UploadCorsOriginsEditor } from './UploadCorsOriginsEditor';
-import { DownloadStrategyField, UploadModeField, uploadCorsProbeInput, OBJECT_ACL_PROVIDERS, accessStrategiesFor, publicDownloadStrategyFor, resolveEffectivePublic } from './StorageFields';
+import {
+  DownloadStrategyField,
+  UploadModeField,
+  uploadCorsProbeInput,
+  OBJECT_ACL_PROVIDERS,
+  accessStrategiesFor,
+  publicDownloadStrategyFor,
+  resolveEffectivePublic,
+} from './StorageFields';
 import { buildPayload, getStorageSummary, type FileStorageConfigFormValues } from './storage-config-payload';
 
 import './FileStorageConfigsPage.css';
@@ -172,7 +204,7 @@ export default function FileStorageConfigsPage() {
       }
       return payload;
     },
-    successMessage: ({ isEdit }) => isEdit ? '文件服务配置已更新' : '文件服务配置已创建',
+    successMessage: ({ isEdit }) => (isEdit ? '文件服务配置已更新' : '文件服务配置已创建'),
     labelWidth: 150,
   });
   const deleteMutation = useDeleteFileStorageConfigs();
@@ -205,10 +237,17 @@ export default function FileStorageConfigsPage() {
       policyPublic,
       publicStatus,
       accountBlockPublicAccess,
-      effectivePublic: resolveEffectivePublic(modal.editing.provider, acl, blockPublicAccess, policyPublic, publicStatus, accountBlockPublicAccess),
+      effectivePublic: resolveEffectivePublic(
+        modal.editing.provider,
+        acl,
+        blockPublicAccess,
+        policyPublic,
+        publicStatus,
+        accountBlockPublicAccess,
+      ),
       checkedAt: modal.editing.bucketAccessCheckedAt ?? '',
     };
-    setBucketAccess((live) => live?.checkedAt === snapshot.checkedAt ? live : snapshot);
+    setBucketAccess((live) => (live?.checkedAt === snapshot.checkedAt ? live : snapshot));
   }, [modal.editing]);
 
   // 表单关闭或切换到另一条记录时收起独立权限面板
@@ -324,9 +363,9 @@ export default function FileStorageConfigsPage() {
     }
     const draft = saved ? null : await getCurrentFormPayload();
     if ((!saved && !draft) || revision !== formRevision.current) return;
-    const input = configureUploadCorsSchema.safeParse(saved
-      ? { ...probeInput, target: 'saved', id: saved.id }
-      : { origin, target: 'draft', config: draft });
+    const input = configureUploadCorsSchema.safeParse(
+      saved ? { ...probeInput, target: 'saved', id: saved.id } : { origin, target: 'draft', config: draft },
+    );
     if (!input.success) {
       Toast.warning('请填写完整的存储连接信息和凭据。');
       return;
@@ -339,11 +378,15 @@ export default function FileStorageConfigsPage() {
     if (!operation) return;
     const { target, probeInput, revision } = operation;
     const { storage, origin } = probeInput;
-    if (!(await confirmDangerAsync({
-      title: '配置浏览器直传 CORS？',
-      content: `为 ${origin} 增加 PUT 直传规则。确认后立即应用到${storage.provider === 'azure' ? `存储账号 ${storage.azureAccountName} 的 Blob 服务，影响其中所有容器` : '当前 Bucket'}。`,
-      okText: '确认配置',
-    })) || revision !== formRevision.current) return;
+    if (
+      !(await confirmDangerAsync({
+        title: '配置浏览器直传 CORS？',
+        content: `为 ${origin} 增加 PUT 直传规则。确认后立即应用到${storage.provider === 'azure' ? `存储账号 ${storage.azureAccountName} 的 Blob 服务，影响其中所有容器` : '当前 Bucket'}。`,
+        okText: '确认配置',
+      })) ||
+      revision !== formRevision.current
+    )
+      return;
     const result = await configureCors.mutateAsync({ body: target }).catch(() => undefined);
     if (!result || revision !== formRevision.current) return;
     const verification = await corsProbe.mutateAsync({ body: probeInput }).catch(() => undefined);
@@ -453,7 +496,9 @@ export default function FileStorageConfigsPage() {
         label: '测试连接',
         loading: testingConfigId === record.id,
         hidden: !hasPermission('system:file:config'),
-        onClick: () => { void handleTestSaved(record); },
+        onClick: () => {
+          void handleTestSaved(record);
+        },
       },
     ],
     width: 180,
@@ -474,11 +519,25 @@ export default function FileStorageConfigsPage() {
       width: 120,
       render: (provider: FileStorageProvider) => {
         // 文案统一来自 @zenith/shared；Tag 色为本页特化
-        const colorMap: Record<FileStorageProvider, 'blue' | 'orange' | 'purple' | 'teal' | 'red' | 'cyan' | 'indigo' | 'violet' | 'green'> = {
-          local: 'blue', oss: 'orange', s3: 'purple', cos: 'teal', obs: 'red',
-          kodo: 'cyan', bos: 'indigo', azure: 'violet', sftp: 'green',
+        const colorMap: Record<
+          FileStorageProvider,
+          'blue' | 'orange' | 'purple' | 'teal' | 'red' | 'cyan' | 'indigo' | 'violet' | 'green'
+        > = {
+          local: 'blue',
+          oss: 'orange',
+          s3: 'purple',
+          cos: 'teal',
+          obs: 'red',
+          kodo: 'cyan',
+          bos: 'indigo',
+          azure: 'violet',
+          sftp: 'green',
         };
-        return <Tag color={colorMap[provider]} size="small">{FILE_STORAGE_PROVIDER_LABELS[provider]}</Tag>;
+        return (
+          <Tag color={colorMap[provider]} size="small">
+            {FILE_STORAGE_PROVIDER_LABELS[provider]}
+          </Tag>
+        );
       },
     },
     {
@@ -486,7 +545,14 @@ export default function FileStorageConfigsPage() {
       dataIndex: 'isDefault',
       width: 110,
       align: 'center',
-      render: (isDefault: boolean) => isDefault ? <Tag color="green" size="small">默认</Tag> : <span className="table-cell-placeholder">—</span>,
+      render: (isDefault: boolean) =>
+        isDefault ? (
+          <Tag color="green" size="small">
+            默认
+          </Tag>
+        ) : (
+          <span className="table-cell-placeholder">—</span>
+        ),
     },
     {
       title: '存储信息',
@@ -524,13 +590,17 @@ export default function FileStorageConfigsPage() {
       render: (value: FileObjectAcl | undefined, record: FileStorageConfig) => {
         if (!OBJECT_ACL_PROVIDERS.includes(record.provider)) return <span className="table-cell-placeholder">—</span>;
         const colorMap: Record<FileObjectAcl, 'grey' | 'blue' | 'orange' | 'red'> = {
-          'default': 'grey',
-          'private': 'blue',
+          default: 'grey',
+          private: 'blue',
           'public-read': 'orange',
           'public-read-write': 'red',
         };
         const acl = value ?? 'default';
-        return <Tag color={colorMap[acl]} size="small">{FILE_OBJECT_ACL_LABELS[acl]}</Tag>;
+        return (
+          <Tag color={colorMap[acl]} size="small">
+            {FILE_OBJECT_ACL_LABELS[acl]}
+          </Tag>
+        );
       },
     },
     {
@@ -551,7 +621,9 @@ export default function FileStorageConfigsPage() {
         const label = FILE_ACCESS_STRATEGY_LABELS[strategy];
         return (
           <Tooltip content={label}>
-            <Tag color={colorMap[strategy]} size="small" style={{ maxWidth: '100%' }}>{label}</Tag>
+            <Tag color={colorMap[strategy]} size="small" style={{ maxWidth: '100%' }}>
+              {label}
+            </Tag>
           </Tooltip>
         );
       },
@@ -563,10 +635,21 @@ export default function FileStorageConfigsPage() {
 
   const bucketAccessSupport = FILE_BUCKET_ACCESS_SUPPORT[formProvider];
   const corsRequirements = FILE_UPLOAD_CORS_REQUIREMENTS[formProvider as keyof typeof FILE_UPLOAD_CORS_REQUIREMENTS];
-  const showBucketAccess = Boolean((modal.editing || canCreateConfig) && (bucketAccessSupport?.probe || corsRequirements));
-  const bucketCors = corsRequirements ? { ...corsRequirements, serviceLevel: formProvider === 'azure', origin: window.location.origin, result: corsProbe.data, probeFailed: corsProbe.isError } : undefined;
+  const showBucketAccess = Boolean(
+    (modal.editing || canCreateConfig) && (bucketAccessSupport?.probe || corsRequirements),
+  );
+  const bucketCors = corsRequirements
+    ? {
+        ...corsRequirements,
+        serviceLevel: formProvider === 'azure',
+        origin: window.location.origin,
+        result: corsProbe.data,
+        probeFailed: corsProbe.isError,
+      }
+    : undefined;
   const bucketProbeLoading = probeBucketMutation.isPending || probeDraftBucketMutation.isPending || corsProbe.isPending;
-  const bucketUpdateLoading = updateBucketMutation.isPending || updateDraftBucketMutation.isPending || configureCors.isPending;
+  const bucketUpdateLoading =
+    updateBucketMutation.isPending || updateDraftBucketMutation.isPending || configureCors.isPending;
   const saving = modal.modalProps.okButtonProps.loading || saveCorsProbe.isPending;
 
   return (
@@ -575,14 +658,14 @@ export default function FileStorageConfigsPage() {
         page={page}
         filters={['status', ['startTime', 'endTime']]}
         create={<CreateButton permission="system:file:config:create" onClick={openCreate} />}
-        actions={(
-          <ExportButton entity="system.file-storage-configs" query={filterQuery} />
-        )}
+        actions={<ExportButton entity="system.file-storage-configs" query={filterQuery} />}
         filterTitle="文件配置筛选"
         actionTitle="文件配置操作"
       />
       <div className="storage-configs-tip" style={{ marginBottom: 0, marginTop: -4 }}>
-        <Text type="secondary">当前支持多文件服务配置，但上传时会优先走"默认文件服务"。切换默认服务不会影响历史文件记录。</Text>
+        <Text type="secondary">
+          当前支持多文件服务配置，但上传时会优先走"默认文件服务"。切换默认服务不会影响历史文件记录。
+        </Text>
       </div>
 
       <ConfigurableTable<FileStorageConfig>
@@ -595,54 +678,75 @@ export default function FileStorageConfigsPage() {
         modal={modal}
         width={960}
         onCancel={closeEditor}
-        formProps={{ onValueChange: (values) => {
-          formRevision.current += 1;
-          if (corsProbe.variables) {
-            const next = uploadCorsProbeInput(values, values.provider ?? formProvider);
-            if (!next || !sameUploadCorsTarget(next.storage, corsProbe.variables.body.storage)) corsProbe.reset();
-          }
-          if (!modal.editing) { setBucketAccess(null); setBucketAccessError(null); }
-        } }}
-        header={showBucketAccess ? (
-          <BucketAccessSummary
-            info={bucketAccess}
-            canManage={canManageBucketAccess}
-            probeLoading={bucketProbeLoading}
-            updateLoading={bucketUpdateLoading}
-            cors={bucketCors}
-            error={bucketAccessError}
-            support={bucketAccessSupport}
-            onProbe={() => void handleProbeBucketAccess()}
-            onManage={() => {
-              setBucketPanelVisible(true);
-              if (formProvider === 's3' || formProvider === 'azure') void handleProbeBucketAccess(false);
-            }}
-          />
-        ) : undefined}
-        footer={(
+        formProps={{
+          onValueChange: (values) => {
+            formRevision.current += 1;
+            if (corsProbe.variables) {
+              const next = uploadCorsProbeInput(values, values.provider ?? formProvider);
+              if (!next || !sameUploadCorsTarget(next.storage, corsProbe.variables.body.storage)) corsProbe.reset();
+            }
+            if (!modal.editing) {
+              setBucketAccess(null);
+              setBucketAccessError(null);
+            }
+          },
+        }}
+        header={
+          showBucketAccess ? (
+            <BucketAccessSummary
+              info={bucketAccess}
+              canManage={canManageBucketAccess}
+              probeLoading={bucketProbeLoading}
+              updateLoading={bucketUpdateLoading}
+              cors={bucketCors}
+              error={bucketAccessError}
+              support={bucketAccessSupport}
+              onProbe={() => void handleProbeBucketAccess()}
+              onManage={() => {
+                setBucketPanelVisible(true);
+                if (formProvider === 's3' || formProvider === 'azure') void handleProbeBucketAccess(false);
+              }}
+            />
+          ) : undefined
+        }
+        footer={
           <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
-            <Button icon={<PlugZap size={14} />} loading={modalTestLoading} disabled={modal.detailLoading} onClick={() => void handleModalTest()}>
+            <Button
+              icon={<PlugZap size={14} />}
+              loading={modalTestLoading}
+              disabled={modal.detailLoading}
+              onClick={() => void handleModalTest()}
+            >
               测试连接
             </Button>
             <div style={{ display: 'flex', gap: 8 }}>
-              <Button type="tertiary" onClick={closeEditor}>取消</Button>
+              <Button type="tertiary" onClick={closeEditor}>
+                取消
+              </Button>
               <Button
                 type="primary"
                 theme="solid"
                 loading={saving}
-                disabled={modal.modalProps.okButtonProps.disabled || saving || corsProbe.isPending || configureCors.isPending}
+                disabled={
+                  modal.modalProps.okButtonProps.disabled || saving || corsProbe.isPending || configureCors.isPending
+                }
                 onClick={() => void modal.modalProps.onOk()}
               >
                 保存
               </Button>
             </div>
           </div>
-        )}
+        }
       >
         <Form.Section text="基础信息">
           <Row gutter={16}>
             <Col span={12}>
-              <Form.Input field="name" label="配置名称" placeholder="请输入配置名称" rules={[{ required: true, message: '请输入配置名称' }]} />
+              <Form.Input
+                field="name"
+                label="配置名称"
+                placeholder="请输入配置名称"
+                rules={[{ required: true, message: '请输入配置名称' }]}
+              />
             </Col>
             <Col span={12}>
               <Form.Select
@@ -661,7 +765,9 @@ export default function FileStorageConfigsPage() {
                   if (!FILE_DIRECT_UPLOAD_SUPPORT[next]) {
                     modal.formApi.current?.setValue('uploadMode', 'server-proxy');
                   }
-                  const currentStrategy = modal.formApi.current?.getValue('accessStrategy') as FileAccessStrategy | undefined;
+                  const currentStrategy = modal.formApi.current?.getValue('accessStrategy') as
+                    | FileAccessStrategy
+                    | undefined;
                   if (currentStrategy && !accessStrategiesFor(next).includes(currentStrategy)) {
                     modal.formApi.current?.setValue('accessStrategy', 'proxy');
                   }
@@ -709,20 +815,40 @@ export default function FileStorageConfigsPage() {
             <>
               <Row gutter={16}>
                 <Col span={12}>
-                  <Form.Input field="ossRegion" label="Region" placeholder="请输入 OSS Region" rules={[{ required: true, message: '请输入 OSS Region' }]} />
+                  <Form.Input
+                    field="ossRegion"
+                    label="Region"
+                    placeholder="请输入 OSS Region"
+                    rules={[{ required: true, message: '请输入 OSS Region' }]}
+                  />
                 </Col>
                 <Col span={12}>
-                  <Form.Input field="ossBucket" label="Bucket" placeholder="请输入 OSS Bucket" rules={[{ required: true, message: '请输入 OSS Bucket' }]} />
+                  <Form.Input
+                    field="ossBucket"
+                    label="Bucket"
+                    placeholder="请输入 OSS Bucket"
+                    rules={[{ required: true, message: '请输入 OSS Bucket' }]}
+                  />
                 </Col>
               </Row>
               <Row gutter={16}>
                 <Col span={24}>
-                  <Form.Input field="ossEndpoint" label="Endpoint" placeholder="请输入 OSS Endpoint" rules={[{ required: true, message: '请输入 OSS Endpoint' }]} />
+                  <Form.Input
+                    field="ossEndpoint"
+                    label="Endpoint"
+                    placeholder="请输入 OSS Endpoint"
+                    rules={[{ required: true, message: '请输入 OSS Endpoint' }]}
+                  />
                 </Col>
               </Row>
               <Row gutter={16}>
                 <Col span={24}>
-                  <Form.Input field="ossAccessKeyId" label="AccessKey ID" placeholder="请输入 AccessKey ID" rules={[{ required: true, message: '请输入 AccessKey ID' }]} />
+                  <Form.Input
+                    field="ossAccessKeyId"
+                    label="AccessKey ID"
+                    placeholder="请输入 AccessKey ID"
+                    rules={[{ required: true, message: '请输入 AccessKey ID' }]}
+                  />
                 </Col>
               </Row>
               <Row gutter={16}>
@@ -742,10 +868,20 @@ export default function FileStorageConfigsPage() {
             <>
               <Row gutter={16}>
                 <Col span={12}>
-                  <Form.Input field="s3Region" label="Region" placeholder="请输入 S3 Region" rules={[{ required: true, message: '请输入 S3 Region' }]} />
+                  <Form.Input
+                    field="s3Region"
+                    label="Region"
+                    placeholder="请输入 S3 Region"
+                    rules={[{ required: true, message: '请输入 S3 Region' }]}
+                  />
                 </Col>
                 <Col span={12}>
-                  <Form.Input field="s3Bucket" label="Bucket" placeholder="请输入 S3 Bucket" rules={[{ required: true, message: '请输入 S3 Bucket' }]} />
+                  <Form.Input
+                    field="s3Bucket"
+                    label="Bucket"
+                    placeholder="请输入 S3 Bucket"
+                    rules={[{ required: true, message: '请输入 S3 Bucket' }]}
+                  />
                 </Col>
               </Row>
               <Row gutter={16}>
@@ -755,7 +891,12 @@ export default function FileStorageConfigsPage() {
               </Row>
               <Row gutter={16}>
                 <Col span={24}>
-                  <Form.Input field="s3AccessKeyId" label="Access Key ID" placeholder="请输入 Access Key ID" rules={[{ required: true, message: '请输入 Access Key ID' }]} />
+                  <Form.Input
+                    field="s3AccessKeyId"
+                    label="Access Key ID"
+                    placeholder="请输入 Access Key ID"
+                    rules={[{ required: true, message: '请输入 Access Key ID' }]}
+                  />
                 </Col>
               </Row>
               <Row gutter={16}>
@@ -770,10 +911,16 @@ export default function FileStorageConfigsPage() {
               </Row>
               <Row gutter={16}>
                 <Col span={24}>
-                  <Form.Input field="s3AccountId" label="AWS 账号 ID（可选）" placeholder="12 位数字；用于账号级阻止公共访问探测" />
+                  <Form.Input
+                    field="s3AccountId"
+                    label="AWS 账号 ID（可选）"
+                    placeholder="12 位数字；用于账号级阻止公共访问探测"
+                  />
                 </Col>
               </Row>
-              <Form.Checkbox field="s3ForcePathStyle" noLabel>强制路径样式（MinIO / Ceph 等兼容当需开启）</Form.Checkbox>
+              <Form.Checkbox field="s3ForcePathStyle" noLabel>
+                强制路径样式（MinIO / Ceph 等兼容当需开启）
+              </Form.Checkbox>
             </>
           )}
 
@@ -781,15 +928,30 @@ export default function FileStorageConfigsPage() {
             <>
               <Row gutter={16}>
                 <Col span={12}>
-                  <Form.Input field="cosRegion" label="Region" placeholder="例如 ap-guangzhou" rules={[{ required: true, message: '请输入 COS Region' }]} />
+                  <Form.Input
+                    field="cosRegion"
+                    label="Region"
+                    placeholder="例如 ap-guangzhou"
+                    rules={[{ required: true, message: '请输入 COS Region' }]}
+                  />
                 </Col>
                 <Col span={12}>
-                  <Form.Input field="cosBucket" label="Bucket" placeholder="例如 my-bucket-1250000000" rules={[{ required: true, message: '请输入 COS Bucket' }]} />
+                  <Form.Input
+                    field="cosBucket"
+                    label="Bucket"
+                    placeholder="例如 my-bucket-1250000000"
+                    rules={[{ required: true, message: '请输入 COS Bucket' }]}
+                  />
                 </Col>
               </Row>
               <Row gutter={16}>
                 <Col span={24}>
-                  <Form.Input field="cosSecretId" label="SecretId" placeholder="请输入 SecretId" rules={[{ required: true, message: '请输入 SecretId' }]} />
+                  <Form.Input
+                    field="cosSecretId"
+                    label="SecretId"
+                    placeholder="请输入 SecretId"
+                    rules={[{ required: true, message: '请输入 SecretId' }]}
+                  />
                 </Col>
               </Row>
               <Row gutter={16}>
@@ -809,22 +971,42 @@ export default function FileStorageConfigsPage() {
             <>
               <Row gutter={16}>
                 <Col span={24}>
-                  <Form.Input field="obsEndpoint" label="Endpoint" placeholder="例如 obs.cn-north-4.myhuaweicloud.com" rules={[{ required: true, message: '请输入 OBS Endpoint' }]} />
+                  <Form.Input
+                    field="obsEndpoint"
+                    label="Endpoint"
+                    placeholder="例如 obs.cn-north-4.myhuaweicloud.com"
+                    rules={[{ required: true, message: '请输入 OBS Endpoint' }]}
+                  />
                 </Col>
               </Row>
               <Row gutter={16}>
                 <Col span={24}>
-                  <Form.Input field="obsBucket" label="Bucket" placeholder="请输入 OBS Bucket 名称" rules={[{ required: true, message: '请输入 Bucket' }]} />
+                  <Form.Input
+                    field="obsBucket"
+                    label="Bucket"
+                    placeholder="请输入 OBS Bucket 名称"
+                    rules={[{ required: true, message: '请输入 Bucket' }]}
+                  />
                 </Col>
               </Row>
               <Row gutter={16}>
                 <Col span={24}>
-                  <Form.Input field="obsAccessKeyId" label="Access Key ID" placeholder="请输入 Access Key ID" rules={[{ required: true, message: '请输入 Access Key ID' }]} />
+                  <Form.Input
+                    field="obsAccessKeyId"
+                    label="Access Key ID"
+                    placeholder="请输入 Access Key ID"
+                    rules={[{ required: true, message: '请输入 Access Key ID' }]}
+                  />
                 </Col>
               </Row>
               <Row gutter={16}>
                 <Col span={24}>
-                  <FormPasswordInput field="obsSecretAccessKey" label="Secret Access Key" placeholder={modal.isEdit ? '留空表示不修改' : '请输入 Secret Access Key'} rules={modal.isEdit ? [] : [{ required: true, message: '请输入 Secret Access Key' }]} />
+                  <FormPasswordInput
+                    field="obsSecretAccessKey"
+                    label="Secret Access Key"
+                    placeholder={modal.isEdit ? '留空表示不修改' : '请输入 Secret Access Key'}
+                    rules={modal.isEdit ? [] : [{ required: true, message: '请输入 Secret Access Key' }]}
+                  />
                 </Col>
               </Row>
             </>
@@ -834,7 +1016,12 @@ export default function FileStorageConfigsPage() {
             <>
               <Row gutter={16}>
                 <Col span={12}>
-                  <Form.Input field="kodoBucket" label="Bucket" placeholder="请输入 Kodo Bucket" rules={[{ required: true, message: '请输入 Bucket' }]} />
+                  <Form.Input
+                    field="kodoBucket"
+                    label="Bucket"
+                    placeholder="请输入 Kodo Bucket"
+                    rules={[{ required: true, message: '请输入 Bucket' }]}
+                  />
                 </Col>
                 <Col span={12}>
                   <Form.Input field="kodoRegion" label="Region" placeholder="例如 z0（华东）、z1（华北）" />
@@ -842,17 +1029,31 @@ export default function FileStorageConfigsPage() {
               </Row>
               <Row gutter={16}>
                 <Col span={24}>
-                  <Form.Input field="kodoEndpoint" label="访问域名" placeholder="用于下载文件的公开域名，例如 cdn.example.com" />
+                  <Form.Input
+                    field="kodoEndpoint"
+                    label="访问域名"
+                    placeholder="用于下载文件的公开域名，例如 cdn.example.com"
+                  />
                 </Col>
               </Row>
               <Row gutter={16}>
                 <Col span={24}>
-                  <Form.Input field="kodoAccessKey" label="Access Key" placeholder="请输入 Access Key" rules={[{ required: true, message: '请输入 Access Key' }]} />
+                  <Form.Input
+                    field="kodoAccessKey"
+                    label="Access Key"
+                    placeholder="请输入 Access Key"
+                    rules={[{ required: true, message: '请输入 Access Key' }]}
+                  />
                 </Col>
               </Row>
               <Row gutter={16}>
                 <Col span={24}>
-                  <FormPasswordInput field="kodoSecretKey" label="Secret Key" placeholder={modal.isEdit ? '留空表示不修改' : '请输入 Secret Key'} rules={modal.isEdit ? [] : [{ required: true, message: '请输入 Secret Key' }]} />
+                  <FormPasswordInput
+                    field="kodoSecretKey"
+                    label="Secret Key"
+                    placeholder={modal.isEdit ? '留空表示不修改' : '请输入 Secret Key'}
+                    rules={modal.isEdit ? [] : [{ required: true, message: '请输入 Secret Key' }]}
+                  />
                 </Col>
               </Row>
             </>
@@ -862,22 +1063,42 @@ export default function FileStorageConfigsPage() {
             <>
               <Row gutter={16}>
                 <Col span={24}>
-                  <Form.Input field="bosEndpoint" label="Endpoint" placeholder="例如 https://bj.bcebos.com" rules={[{ required: true, message: '请输入 BOS Endpoint' }]} />
+                  <Form.Input
+                    field="bosEndpoint"
+                    label="Endpoint"
+                    placeholder="例如 https://bj.bcebos.com"
+                    rules={[{ required: true, message: '请输入 BOS Endpoint' }]}
+                  />
                 </Col>
               </Row>
               <Row gutter={16}>
                 <Col span={24}>
-                  <Form.Input field="bosBucket" label="Bucket" placeholder="请输入 BOS Bucket 名称" rules={[{ required: true, message: '请输入 Bucket' }]} />
+                  <Form.Input
+                    field="bosBucket"
+                    label="Bucket"
+                    placeholder="请输入 BOS Bucket 名称"
+                    rules={[{ required: true, message: '请输入 Bucket' }]}
+                  />
                 </Col>
               </Row>
               <Row gutter={16}>
                 <Col span={24}>
-                  <Form.Input field="bosAccessKeyId" label="Access Key ID" placeholder="请输入 Access Key" rules={[{ required: true, message: '请输入 Access Key ID' }]} />
+                  <Form.Input
+                    field="bosAccessKeyId"
+                    label="Access Key ID"
+                    placeholder="请输入 Access Key"
+                    rules={[{ required: true, message: '请输入 Access Key ID' }]}
+                  />
                 </Col>
               </Row>
               <Row gutter={16}>
                 <Col span={24}>
-                  <FormPasswordInput field="bosSecretAccessKey" label="Secret Access Key" placeholder={modal.isEdit ? '留空表示不修改' : '请输入 Secret Key'} rules={modal.isEdit ? [] : [{ required: true, message: '请输入 Secret Access Key' }]} />
+                  <FormPasswordInput
+                    field="bosSecretAccessKey"
+                    label="Secret Access Key"
+                    placeholder={modal.isEdit ? '留空表示不修改' : '请输入 Secret Key'}
+                    rules={modal.isEdit ? [] : [{ required: true, message: '请输入 Secret Access Key' }]}
+                  />
                 </Col>
               </Row>
             </>
@@ -887,28 +1108,55 @@ export default function FileStorageConfigsPage() {
             <>
               <Row gutter={16}>
                 <Col span={12}>
-                  <Form.Input field="azureAccountName" label="Account Name" placeholder="存储账户名称" rules={[{ required: true, message: '请输入 Account Name' }]} />
+                  <Form.Input
+                    field="azureAccountName"
+                    label="Account Name"
+                    placeholder="存储账户名称"
+                    rules={[{ required: true, message: '请输入 Account Name' }]}
+                  />
                 </Col>
                 <Col span={12}>
-                  <Form.Input field="azureContainerName" label="Container" placeholder="Blob 容器名称" rules={[{ required: true, message: '请输入 Container Name' }]} />
+                  <Form.Input
+                    field="azureContainerName"
+                    label="Container"
+                    placeholder="Blob 容器名称"
+                    rules={[{ required: true, message: '请输入 Container Name' }]}
+                  />
                 </Col>
               </Row>
               <Row gutter={16}>
                 <Col span={24}>
-                  <FormPasswordInput field="azureAccountKey" label="Account Key" placeholder={modal.isEdit ? '留空表示不修改' : '存储账户密钥'} rules={modal.isEdit ? [] : [{ required: true, message: '请输入 Account Key' }]} />
+                  <FormPasswordInput
+                    field="azureAccountKey"
+                    label="Account Key"
+                    placeholder={modal.isEdit ? '留空表示不修改' : '存储账户密钥'}
+                    rules={modal.isEdit ? [] : [{ required: true, message: '请输入 Account Key' }]}
+                  />
                 </Col>
               </Row>
               <Row gutter={16}>
                 <Col span={24}>
-                  <Form.Input field="azureEndpoint" label="Endpoint（可选）" placeholder="自定义端点，默认 Azure 全球端点" />
+                  <Form.Input
+                    field="azureEndpoint"
+                    label="Endpoint（可选）"
+                    placeholder="自定义端点，默认 Azure 全球端点"
+                  />
                 </Col>
               </Row>
               <Row gutter={16}>
                 <Col span={12}>
-                  <Form.Input field="azureTenantId" label="管理面 Tenant ID（可选）" placeholder="用于账号级公共访问探测" />
+                  <Form.Input
+                    field="azureTenantId"
+                    label="管理面 Tenant ID（可选）"
+                    placeholder="用于账号级公共访问探测"
+                  />
                 </Col>
                 <Col span={12}>
-                  <Form.Input field="azureClientId" label="管理面 Client ID（可选）" placeholder="Service Principal 客户端 ID" />
+                  <Form.Input
+                    field="azureClientId"
+                    label="管理面 Client ID（可选）"
+                    placeholder="Service Principal 客户端 ID"
+                  />
                 </Col>
               </Row>
               <Row gutter={16}>
@@ -916,7 +1164,11 @@ export default function FileStorageConfigsPage() {
                   <Form.Input field="azureSubscriptionId" label="Subscription ID（可选）" placeholder="Azure 订阅 ID" />
                 </Col>
                 <Col span={12}>
-                  <Form.Input field="azureResourceGroup" label="Resource Group（可选）" placeholder="存储账户所在资源组" />
+                  <Form.Input
+                    field="azureResourceGroup"
+                    label="Resource Group（可选）"
+                    placeholder="存储账户所在资源组"
+                  />
                 </Col>
               </Row>
               <Row gutter={16}>
@@ -928,7 +1180,11 @@ export default function FileStorageConfigsPage() {
                   </Form.Select>
                 </Col>
                 <Col span={12}>
-                  <FormPasswordInput field="azureClientSecret" label="管理面 Client Secret（可选）" placeholder={modal.isEdit ? '留空表示不修改' : 'Service Principal 客户端密钥'} />
+                  <FormPasswordInput
+                    field="azureClientSecret"
+                    label="管理面 Client Secret（可选）"
+                    placeholder={modal.isEdit ? '留空表示不修改' : 'Service Principal 客户端密钥'}
+                  />
                 </Col>
               </Row>
             </>
@@ -938,7 +1194,12 @@ export default function FileStorageConfigsPage() {
             <>
               <Row gutter={16}>
                 <Col span={16}>
-                  <Form.Input field="sftpHost" label="主机地址" placeholder="IP 或域名" rules={[{ required: true, message: '请输入主机地址' }]} />
+                  <Form.Input
+                    field="sftpHost"
+                    label="主机地址"
+                    placeholder="IP 或域名"
+                    rules={[{ required: true, message: '请输入主机地址' }]}
+                  />
                 </Col>
                 <Col span={8}>
                   <Form.InputNumber field="sftpPort" label="端口" placeholder="22" min={1} max={65535} />
@@ -946,10 +1207,19 @@ export default function FileStorageConfigsPage() {
               </Row>
               <Row gutter={16}>
                 <Col span={12}>
-                  <Form.Input field="sftpUsername" label="用户名" placeholder="登录用户名" rules={[{ required: true, message: '请输入用户名' }]} />
+                  <Form.Input
+                    field="sftpUsername"
+                    label="用户名"
+                    placeholder="登录用户名"
+                    rules={[{ required: true, message: '请输入用户名' }]}
+                  />
                 </Col>
                 <Col span={12}>
-                  <FormPasswordInput field="sftpPassword" label="密码" placeholder={modal.isEdit ? '留空表示不修改' : '密码或私钥二选一'} />
+                  <FormPasswordInput
+                    field="sftpPassword"
+                    label="密码"
+                    placeholder={modal.isEdit ? '留空表示不修改' : '密码或私钥二选一'}
+                  />
                 </Col>
               </Row>
               <Row gutter={16}>
@@ -959,12 +1229,21 @@ export default function FileStorageConfigsPage() {
               </Row>
               <Row gutter={16}>
                 <Col span={24}>
-                  <Form.Input field="sftpBaseUrl" label="访问 Base URL" placeholder="文件公开 URL 前缀，例如 https://static.example.com" />
+                  <Form.Input
+                    field="sftpBaseUrl"
+                    label="访问 Base URL"
+                    placeholder="文件公开 URL 前缀，例如 https://static.example.com"
+                  />
                 </Col>
               </Row>
               <Row gutter={16}>
                 <Col span={24}>
-                  <Form.TextArea field="sftpPrivateKey" label="SSH 私钥（可选）" placeholder={modal.isEdit ? '留空表示不修改' : '如果使用私钥登录，请将 PEM 内容粘贴至此'} rows={4} />
+                  <Form.TextArea
+                    field="sftpPrivateKey"
+                    label="SSH 私钥（可选）"
+                    placeholder={modal.isEdit ? '留空表示不修改' : '如果使用私钥登录，请将 PEM 内容粘贴至此'}
+                    rows={4}
+                  />
                 </Col>
               </Row>
             </>
@@ -985,12 +1264,16 @@ export default function FileStorageConfigsPage() {
                 if (next && !accessStrategiesFor(formProvider).includes(next)) return;
                 form?.setValue('accessStrategy', next ?? 'proxy');
               }}
-              extraText={formProvider === 's3'
-                ? '上传文件将按此权限设置对象 ACL。注意：AWS S3 新建桶默认禁用 ACL（Bucket owner enforced），启用前请先在桶设置中开启；MinIO / Cloudflare R2 不支持对象 ACL，请保持「继承 Bucket」。'
-                : '上传文件将按此权限设置对象 ACL；「继承 Bucket」表示不单独指定、跟随 Bucket 权限。公共读 / 公共读写存在数据泄露风险，请谨慎选择。'}
+              extraText={
+                formProvider === 's3'
+                  ? '上传文件将按此权限设置对象 ACL。注意：AWS S3 新建桶默认禁用 ACL（Bucket owner enforced），启用前请先在桶设置中开启；MinIO / Cloudflare R2 不支持对象 ACL，请保持「继承 Bucket」。'
+                  : '上传文件将按此权限设置对象 ACL；「继承 Bucket」表示不单独指定、跟随 Bucket 权限。公共读 / 公共读写存在数据泄露风险，请谨慎选择。'
+              }
             >
               {(FILE_OBJECT_ACL_SUPPORT[formProvider] ?? []).map((acl) => (
-                <Radio key={acl} value={acl}>{FILE_OBJECT_ACL_LABELS[acl]}</Radio>
+                <Radio key={acl} value={acl}>
+                  {FILE_OBJECT_ACL_LABELS[acl]}
+                </Radio>
               ))}
             </Form.RadioGroup>
           )}

@@ -3,14 +3,23 @@ import { Hono } from 'hono';
 import { contextStorage } from 'hono/context-storage';
 import type { AuthEnv, JwtPayload } from '../../middleware/auth';
 import {
-  currentUser, currentUserOrNull, currentTenantId, effectiveTenantId,
-  isSuperAdmin, runWithCmsOpenApiAccess, runWithCurrentUser,
+  currentUser,
+  currentUserOrNull,
+  currentTenantId,
+  effectiveTenantId,
+  isSuperAdmin,
+  runWithCmsOpenApiAccess,
+  runWithCurrentUser,
 } from './principal';
 import { currentAuditUserId, runAsUser } from '../audit-context';
 
-const principal = (userId: number, tenantId: number | null): JwtPayload => ({
-  userId, username: `user-${userId}`, roles: [], tenantId,
-} as JwtPayload);
+const principal = (userId: number, tenantId: number | null): JwtPayload =>
+  ({
+    userId,
+    username: `user-${userId}`,
+    roles: [],
+    tenantId,
+  }) as JwtPayload;
 
 describe('request principal isolation', () => {
   it('does not require a request or database for explicit worker identities', async () => {
@@ -51,11 +60,17 @@ describe('request principal isolation', () => {
       c.set('user', { ...principal(4, null), roles: ['super_admin'] });
       await next();
     });
-    app.get('/', async c => {
+    app.get('/', async (c) => {
       expect(isSuperAdmin()).toBe(true);
-      const openPrivilege = await runWithCmsOpenApiAccess({
-        clientId: 'test', siteId: 1, channelIds: [], permissions: [],
-      }, async () => isSuperAdmin());
+      const openPrivilege = await runWithCmsOpenApiAccess(
+        {
+          clientId: 'test',
+          siteId: 1,
+          channelIds: [],
+          permissions: [],
+        },
+        async () => isSuperAdmin(),
+      );
       return c.json({ userId: currentUser().userId, openPrivilege });
     });
     expect(await (await app.request('/')).json()).toEqual({ userId: 4, openPrivilege: false });

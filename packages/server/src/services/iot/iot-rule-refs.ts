@@ -24,8 +24,11 @@ export async function ensureIotRuleReferencesValid(
   messages: { numericOnly: string },
 ): Promise<void> {
   if (refs.deviceId) {
-    const [maybeDevice] = await db.select({ id: iotDevices.id, productId: iotDevices.productId })
-      .from(iotDevices).where(eq(iotDevices.id, refs.deviceId)).limit(1);
+    const [maybeDevice] = await db
+      .select({ id: iotDevices.id, productId: iotDevices.productId })
+      .from(iotDevices)
+      .where(eq(iotDevices.id, refs.deviceId))
+      .limit(1);
     const device = requireRow(maybeDevice, '指定的设备不存在', 400);
     if (device.productId !== productId) throw new HTTPException(400, { message: '设备不属于该产品' });
   }

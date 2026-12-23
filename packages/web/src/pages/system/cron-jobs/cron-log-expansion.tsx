@@ -9,11 +9,27 @@ export const cronLogExpansion = {
 
     const textStyle = { whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' } as const;
     return (
-      <Descriptions size="small" data={[
-        ...(log.output?.trim() ? [{ key: '执行输出', value: <Typography.Text style={textStyle}>{log.output}</Typography.Text> }] : []),
-        ...(log.errorMessage?.trim() ? [{ key: '失败原因', value: <Typography.Text type="danger" style={textStyle}>{log.errorMessage}</Typography.Text> }] : []),
-        ...(log.attempt > 0 ? [{ key: '重试序号', value: log.attempt }] : []),
-      ]} />
+      <Descriptions
+        size="small"
+        data={[
+          ...(log.output?.trim()
+            ? [{ key: '执行输出', value: <Typography.Text style={textStyle}>{log.output}</Typography.Text> }]
+            : []),
+          ...(log.errorMessage?.trim()
+            ? [
+                {
+                  key: '失败原因',
+                  value: (
+                    <Typography.Text type="danger" style={textStyle}>
+                      {log.errorMessage}
+                    </Typography.Text>
+                  ),
+                },
+              ]
+            : []),
+          ...(log.attempt > 0 ? [{ key: '重试序号', value: log.attempt }] : []),
+        ]}
+      />
     );
   },
 };

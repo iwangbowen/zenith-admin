@@ -35,7 +35,8 @@ type Chain = Record<string, any>;
 function createChain(result: unknown): Chain {
   const chain: Chain = {};
   for (const m of ['where', 'set', 'returning']) chain[m] = vi.fn(() => chain);
-  chain.then = (resolve: (v: unknown) => unknown, reject?: (e: unknown) => unknown) => Promise.resolve(result).then(resolve, reject);
+  chain.then = (resolve: (v: unknown) => unknown, reject?: (e: unknown) => unknown) =>
+    Promise.resolve(result).then(resolve, reject);
   return chain;
 }
 

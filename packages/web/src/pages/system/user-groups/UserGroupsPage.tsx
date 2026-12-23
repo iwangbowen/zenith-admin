@@ -3,7 +3,14 @@ import { Banner, Button, Form, Select, Space, Toast, SideSheet, Empty, Tag, Spin
 import { RefreshCw, Users } from 'lucide-react';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import type { TreeNodeData } from '@douyinfe/semi-ui/lib/es/tree';
-import { userGroupContract, type CreateUserGroupInput, type User, type UserGroup, type UserGroupMemberRule, type UserGroupRulePreview } from '@zenith/shared/identity';
+import {
+  userGroupContract,
+  type CreateUserGroupInput,
+  type User,
+  type UserGroup,
+  type UserGroupMemberRule,
+  type UserGroupRulePreview,
+} from '@zenith/shared/identity';
 import { usePermission } from '@/hooks/usePermission';
 import type { UserTransferUser } from '@/components/UserTransferSelect';
 import { AppModal } from '@/components/AppModal';
@@ -28,7 +35,13 @@ import { useAllRoles } from '@/hooks/queries/roles';
 import { useDictItems } from '@/hooks/useDictItems';
 import { useEditModal } from '@/hooks/useEditModal';
 import { BatchDeleteButton, CreateButton } from '@/components/toolbar-controls';
-import { confirmAndDelete, ListSearchToolbar, useRowSelection, useStatusToggle, useCrudOperationColumn } from '@/components/list-page';
+import {
+  confirmAndDelete,
+  ListSearchToolbar,
+  useRowSelection,
+  useStatusToggle,
+  useCrudOperationColumn,
+} from '@/components/list-page';
 import { MemberAssignmentSheet, memberPreviewColumn } from '@/components/members/MemberAssignmentSheet';
 import { useListPage } from '@/hooks/useListPage';
 import { EditFormSheet } from '@/components/EditFormModal';
@@ -101,8 +114,14 @@ export default function UserGroupsPage() {
   const assignMembersMutation = useAssignUserGroupMembers();
   const assignRolesMutation = useAssignUserGroupRoles();
   const status = useStatusToggle<UserGroup>({
-    toggle: (group, enabled) => toggleStatusMutation.mutateAsync({ id: group.id, values: { status: enabled ? 'enabled' : 'disabled' } }),
-    confirmDisable: (group) => ({ danger: true, title: `确认禁用用户组「${group.name}」？`, content: '禁用后该用户组将不可选择。', okText: '确认禁用' }),
+    toggle: (group, enabled) =>
+      toggleStatusMutation.mutateAsync({ id: group.id, values: { status: enabled ? 'enabled' : 'disabled' } }),
+    confirmDisable: (group) => ({
+      danger: true,
+      title: `确认禁用用户组「${group.name}」？`,
+      content: '禁用后该用户组将不可选择。',
+      okText: '确认禁用',
+    }),
     disabled: !hasPermission('system:user-groups:update'),
   });
 
@@ -160,7 +179,9 @@ export default function UserGroupsPage() {
 
   const operationColumn = useCrudOperationColumn<UserGroup>({
     permission: 'system:user-groups',
-    edit: (record) => { groupModal.openEdit(record); },
+    edit: (record) => {
+      groupModal.openEdit(record);
+    },
     remove: deleteMutation,
     title: '确定要删除该用户组吗？',
     extra: (record) => [
@@ -168,13 +189,17 @@ export default function UserGroupsPage() {
         key: 'members',
         label: '成员',
         hidden: !hasPermission('system:user-groups:assign'),
-        onClick: () => { openMembers(record); },
+        onClick: () => {
+          openMembers(record);
+        },
       },
       {
         key: 'roles',
         label: '角色',
         hidden: !hasPermission('system:user-groups:assign'),
-        onClick: () => { openRoles(record); },
+        onClick: () => {
+          openRoles(record);
+        },
       },
       {
         key: 'sync',
@@ -193,18 +218,27 @@ export default function UserGroupsPage() {
     { title: '用户组名称', dataIndex: 'name', width: 200, render: renderEllipsis },
     { title: '编码', dataIndex: 'code', width: 180, render: renderEllipsis },
     {
-      title: '描述', dataIndex: 'description',
+      title: '描述',
+      dataIndex: 'description',
       render: renderEllipsis,
     },
     {
-      title: '负责人', dataIndex: 'ownerName', width: 180, ellipsis: { showTitle: true },
+      title: '负责人',
+      dataIndex: 'ownerName',
+      width: 180,
+      ellipsis: { showTitle: true },
       render: (v: string | null | undefined) => v || EMPTY_PLACEHOLDER,
     },
     {
-      title: '成员模式', dataIndex: 'memberMode', width: 110,
-      render: (v: string, record: UserGroup) => v === 'dynamic'
-        ? <Tag color="teal">动态{record.ruleSyncedAt ? '' : '（未同步）'}</Tag>
-        : <Tag color="grey">静态</Tag>,
+      title: '成员模式',
+      dataIndex: 'memberMode',
+      width: 110,
+      render: (v: string, record: UserGroup) =>
+        v === 'dynamic' ? (
+          <Tag color="teal">动态{record.ruleSyncedAt ? '' : '（未同步）'}</Tag>
+        ) : (
+          <Tag color="grey">静态</Tag>
+        ),
     },
     memberPreviewColumn<UserGroup>({
       dataIndex: 'memberPreview',
@@ -218,7 +252,8 @@ export default function UserGroupsPage() {
       dataIndex: 'rolePreview',
       width: 260,
       contentWidth: 228,
-      getItems: (roles) => (roles as UserGroup['rolePreview'] ?? []).map((role) => ({ key: String(role.id), label: role.name })),
+      getItems: (roles) =>
+        ((roles as UserGroup['rolePreview']) ?? []).map((role) => ({ key: String(role.id), label: role.name })),
       tagColor: 'blue',
       popoverWidth: 240,
       empty: <Tag color="grey">无角色</Tag>,
@@ -235,99 +270,166 @@ export default function UserGroupsPage() {
         page={page}
         filters={['keyword', 'status']}
         create={<CreateButton permission="system:user-groups:create" onClick={groupModal.openCreate} />}
-        actions={selectedRowKeys.length > 0 && hasPermission('system:user-groups:delete') && <BatchDeleteButton count={selectedRowKeys.length} onClick={handleBatchDelete} />}
+        actions={
+          selectedRowKeys.length > 0 &&
+          hasPermission('system:user-groups:delete') && (
+            <BatchDeleteButton count={selectedRowKeys.length} onClick={handleBatchDelete} />
+          )
+        }
         filterTitle="用户组筛选"
         actionTitle="用户组操作"
       />
 
-      <ConfigurableTable<UserGroup>
-        columns={columns}
-        {...tableProps}
-      />
+      <ConfigurableTable<UserGroup> columns={columns} {...tableProps} />
 
       <EditFormSheet modal={groupModal} width={520} okText="确定">
         {({ formState }) => {
           const memberMode = (formState.values as { memberMode?: string }).memberMode ?? 'static';
           return (
             <>
-              <Form.Input field="name" label="名称" placeholder="请输入用户组名称" rules={[{ required: true, message: '请输入用户组名称' }]} />
-              <Form.Input field="code" label="编码" placeholder="字母数字下划线" rules={[
-                { required: true, message: '请输入用户组编码' },
-                { pattern: /^\w+$/, message: '编码只能包含字母、数字和下划线' },
-              ]} />
-              <Form.Select
-                field="ownerId" label="负责人" placeholder="请选择负责人（可选）"
-                style={{ width: '100%' }} filter showClear
-                optionList={allUsers.map(u => ({ value: u.id, label: `${u.nickname} (${u.username})` }))}
+              <Form.Input
+                field="name"
+                label="名称"
+                placeholder="请输入用户组名称"
+                rules={[{ required: true, message: '请输入用户组名称' }]}
+              />
+              <Form.Input
+                field="code"
+                label="编码"
+                placeholder="字母数字下划线"
+                rules={[
+                  { required: true, message: '请输入用户组编码' },
+                  { pattern: /^\w+$/, message: '编码只能包含字母、数字和下划线' },
+                ]}
               />
               <Form.Select
-                field="status" label="状态" style={{ width: '100%' }}
-                optionList={statusOptions}
+                field="ownerId"
+                label="负责人"
+                placeholder="请选择负责人（可选）"
+                style={{ width: '100%' }}
+                filter
+                showClear
+                optionList={allUsers.map((u) => ({ value: u.id, label: `${u.nickname} (${u.username})` }))}
               />
+              <Form.Select field="status" label="状态" style={{ width: '100%' }} optionList={statusOptions} />
               <Form.Select
-                field="roleIds" label="角色" placeholder="请选择角色（可选）"
-                style={{ width: '100%' }} multiple filter showClear
-                maxTagCount={2} showRestTagsPopover
-                optionList={(allRolesQuery.data ?? []).map((role) => ({ value: role.id, label: `${role.name}（${role.code}）` }))}
+                field="roleIds"
+                label="角色"
+                placeholder="请选择角色（可选）"
+                style={{ width: '100%' }}
+                multiple
+                filter
+                showClear
+                maxTagCount={2}
+                showRestTagsPopover
+                optionList={(allRolesQuery.data ?? []).map((role) => ({
+                  value: role.id,
+                  label: `${role.name}（${role.code}）`,
+                }))}
               />
               {!groupModal.editing && memberMode === 'static' && (
                 <Form.Select
-                  field="userIds" label="成员" placeholder="请选择成员（可选）"
-                  style={{ width: '100%' }} multiple filter showClear
-                  maxTagCount={2} showRestTagsPopover
-                  optionList={allUsers.map((user) => ({ value: user.id, label: `${user.nickname}（${user.username}）` }))}
+                  field="userIds"
+                  label="成员"
+                  placeholder="请选择成员（可选）"
+                  style={{ width: '100%' }}
+                  multiple
+                  filter
+                  showClear
+                  maxTagCount={2}
+                  showRestTagsPopover
+                  optionList={allUsers.map((user) => ({
+                    value: user.id,
+                    label: `${user.nickname}（${user.username}）`,
+                  }))}
                 />
               )}
               <Form.RadioGroup
-                field="memberMode" label="成员模式" type="button"
-                extraText={memberMode === 'dynamic'
-                  ? '成员由规则自动维护：用户的部门/岗位/状态变化后自动加入或退出，不可手工增删'
-                  : '成员由管理员手工维护'}
+                field="memberMode"
+                label="成员模式"
+                type="button"
+                extraText={
+                  memberMode === 'dynamic'
+                    ? '成员由规则自动维护：用户的部门/岗位/状态变化后自动加入或退出，不可手工增删'
+                    : '成员由管理员手工维护'
+                }
               >
                 <Form.Radio value="static">静态（手工维护）</Form.Radio>
                 <Form.Radio value="dynamic">动态（按规则自动维护）</Form.Radio>
               </Form.RadioGroup>
               {memberMode === 'dynamic' && (
-                <div style={{
-                  border: '1px solid var(--semi-color-border)',
-                  borderRadius: 'var(--semi-border-radius-medium)',
-                  padding: '4px 16px 16px',
-                  margin: '12px 0',
-                }}>
+                <div
+                  style={{
+                    border: '1px solid var(--semi-color-border)',
+                    borderRadius: 'var(--semi-border-radius-medium)',
+                    padding: '4px 16px 16px',
+                    margin: '12px 0',
+                  }}
+                >
                   <Form.TreeSelect
-                    field="memberRule.departmentIds" label="命中部门" placeholder="选择部门（可多选）"
-                    style={{ width: '100%' }} multiple filterTreeNode showClear leafOnly={false}
-                    maxTagCount={3} showRestTagsPopover
+                    field="memberRule.departmentIds"
+                    label="命中部门"
+                    placeholder="选择部门（可多选）"
+                    style={{ width: '100%' }}
+                    multiple
+                    filterTreeNode
+                    showClear
+                    leafOnly={false}
+                    maxTagCount={3}
+                    showRestTagsPopover
                     treeData={departmentTreeData}
                   />
-                  <Form.Switch field="memberRule.includeSubDepartments" label="包含子部门" checkedText="是" uncheckedText="否" />
+                  <Form.Switch
+                    field="memberRule.includeSubDepartments"
+                    label="包含子部门"
+                    checkedText="是"
+                    uncheckedText="否"
+                  />
                   <Form.Select
-                    field="memberRule.positionIds" label="命中岗位" placeholder="选择岗位（可多选）"
+                    field="memberRule.positionIds"
+                    label="命中岗位"
+                    placeholder="选择岗位（可多选）"
                     extraText="多个岗位满足任一即可；与部门条件同时设置时须同时满足"
-                    style={{ width: '100%' }} multiple filter showClear
-                    maxTagCount={3} showRestTagsPopover
+                    style={{ width: '100%' }}
+                    multiple
+                    filter
+                    showClear
+                    maxTagCount={3}
+                    showRestTagsPopover
                     optionList={(positionsQuery.data ?? []).map((p) => ({ value: p.id, label: p.name }))}
                   />
                   <Form.Select
-                    field="memberRule.includeUserIds" label="强制包含" placeholder="选择用户（可选）"
+                    field="memberRule.includeUserIds"
+                    label="强制包含"
+                    placeholder="选择用户（可选）"
                     extraText="规则之外的例外成员"
-                    style={{ width: '100%' }} multiple filter showClear
-                    maxTagCount={2} showRestTagsPopover
-                    optionList={allUsers.map(u => ({ value: u.id, label: `${u.nickname} (${u.username})` }))}
+                    style={{ width: '100%' }}
+                    multiple
+                    filter
+                    showClear
+                    maxTagCount={2}
+                    showRestTagsPopover
+                    optionList={allUsers.map((u) => ({ value: u.id, label: `${u.nickname} (${u.username})` }))}
                   />
                   <Form.Select
-                    field="memberRule.excludeUserIds" label="强制排除" placeholder="选择用户（可选）"
+                    field="memberRule.excludeUserIds"
+                    label="强制排除"
+                    placeholder="选择用户（可选）"
                     extraText="优先级最高，命中规则也不会加入"
-                    style={{ width: '100%' }} multiple filter showClear
-                    maxTagCount={2} showRestTagsPopover
-                    optionList={allUsers.map(u => ({ value: u.id, label: `${u.nickname} (${u.username})` }))}
+                    style={{ width: '100%' }}
+                    multiple
+                    filter
+                    showClear
+                    maxTagCount={2}
+                    showRestTagsPopover
+                    optionList={allUsers.map((u) => ({ value: u.id, label: `${u.nickname} (${u.username})` }))}
                   />
                   <Space vertical align="start" spacing={8} style={{ width: '100%', marginTop: 12 }}>
                     <Button
                       theme="light"
                       loading={rulePreviewMutation.isPending}
                       onClick={() => {
-                        const memberRule = ((formState.values as { memberRule?: UserGroupMemberRule }).memberRule ?? {});
+                        const memberRule = (formState.values as { memberRule?: UserGroupMemberRule }).memberRule ?? {};
                         rulePreviewMutation.mutate(
                           { body: { groupId: groupModal.editing?.id, memberRule } },
                           { onSuccess: setRulePreview },
@@ -339,14 +441,21 @@ export default function UserGroupsPage() {
                     {rulePreview && (
                       <div style={{ fontSize: 12, lineHeight: '20px', width: '100%' }}>
                         <Typography.Text type="secondary">
-                          目标成员 {rulePreview.total} 人：新加入 {rulePreview.joiningCount} 人，移除 {rulePreview.leavingCount} 人
+                          目标成员 {rulePreview.total} 人：新加入 {rulePreview.joiningCount} 人，移除{' '}
+                          {rulePreview.leavingCount} 人
                         </Typography.Text>
                         {rulePreview.joining.length > 0 && (
                           <div style={{ marginTop: 4 }}>
                             <Typography.Text type="success">加入：</Typography.Text>
                             <Space wrap spacing={4}>
-                              {rulePreview.joining.map((u) => <Tag key={u.id} size="small" color="green">{u.nickname}</Tag>)}
-                              {rulePreview.joiningCount > rulePreview.joining.length && <Tag size="small">+{rulePreview.joiningCount - rulePreview.joining.length}</Tag>}
+                              {rulePreview.joining.map((u) => (
+                                <Tag key={u.id} size="small" color="green">
+                                  {u.nickname}
+                                </Tag>
+                              ))}
+                              {rulePreview.joiningCount > rulePreview.joining.length && (
+                                <Tag size="small">+{rulePreview.joiningCount - rulePreview.joining.length}</Tag>
+                              )}
                             </Space>
                           </div>
                         )}
@@ -354,8 +463,14 @@ export default function UserGroupsPage() {
                           <div style={{ marginTop: 4 }}>
                             <Typography.Text type="danger">移除：</Typography.Text>
                             <Space wrap spacing={4}>
-                              {rulePreview.leaving.map((u) => <Tag key={u.id} size="small" color="red">{u.nickname}</Tag>)}
-                              {rulePreview.leavingCount > rulePreview.leaving.length && <Tag size="small">+{rulePreview.leavingCount - rulePreview.leaving.length}</Tag>}
+                              {rulePreview.leaving.map((u) => (
+                                <Tag key={u.id} size="small" color="red">
+                                  {u.nickname}
+                                </Tag>
+                              ))}
+                              {rulePreview.leavingCount > rulePreview.leaving.length && (
+                                <Tag size="small">+{rulePreview.leavingCount - rulePreview.leaving.length}</Tag>
+                              )}
                             </Space>
                           </div>
                         )}
@@ -376,13 +491,15 @@ export default function UserGroupsPage() {
             <Space>
               <Users size={16} />
               <span>成员管理 - {memberGroup?.name}</span>
-              <Tag color="teal" size="small">动态</Tag>
+              <Tag color="teal" size="small">
+                动态
+              </Tag>
             </Space>
           }
           visible={memberSheetVisible}
           onCancel={() => setMemberSheetVisible(false)}
           width={720}
-          footer={(
+          footer={
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
               <Button onClick={() => setMemberSheetVisible(false)}>关闭</Button>
               {hasPermission('system:user-groups:assign') && (
@@ -392,14 +509,17 @@ export default function UserGroupsPage() {
                   loading={syncMutation.isPending}
                   onClick={() => {
                     if (!memberGroup) return;
-                    syncMutation.mutate({ params: { id: memberGroup.id } }, { onSuccess: () => Toast.success('成员已按规则同步') });
+                    syncMutation.mutate(
+                      { params: { id: memberGroup.id } },
+                      { onSuccess: () => Toast.success('成员已按规则同步') },
+                    );
                   }}
                 >
                   立即同步
                 </Button>
               )}
             </div>
-          )}
+          }
         >
           <Space vertical align="start" spacing={12} style={{ width: '100%' }}>
             <Banner
@@ -415,7 +535,9 @@ export default function UserGroupsPage() {
               ) : (
                 <Space wrap spacing={6}>
                   {(membersQuery.data ?? []).map((m) => (
-                    <Tag key={m.id} size="large">{m.nickname}（{m.username}）</Tag>
+                    <Tag key={m.id} size="large">
+                      {m.nickname}（{m.username}）
+                    </Tag>
                   ))}
                 </Space>
               )}
@@ -440,7 +562,10 @@ export default function UserGroupsPage() {
       <AppModal
         title={`分配角色 — ${roleGroup?.name ?? ''}`}
         visible={roleModalVisible}
-        onCancel={() => { setRoleModalVisible(false); setRoleGroup(null); }}
+        onCancel={() => {
+          setRoleModalVisible(false);
+          setRoleGroup(null);
+        }}
         onOk={handleSaveRoles}
         okButtonProps={{ disabled: !groupRolesQuery.isSuccess }}
         confirmLoading={assignRolesMutation.isPending}
@@ -455,7 +580,8 @@ export default function UserGroupsPage() {
             filter
             placeholder="请选择角色"
             style={{ width: '100%' }}
-            maxTagCount={1} showRestTagsPopover
+            maxTagCount={1}
+            showRestTagsPopover
             value={roleIds}
             onChange={(v) => setRoleIds((v as number[]) ?? [])}
             optionList={(allRolesQuery.data ?? []).map((r) => ({ value: r.id, label: `${r.name}（${r.code}）` }))}

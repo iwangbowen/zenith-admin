@@ -6,8 +6,30 @@ import { okBody, validationHook } from '../../lib/openapi-schemas';
 
 import { lazyService } from '../../lib/lazy-service';
 
-const { getAccessWorkflowOptions, evaluateAccessWorkflow, getAccessReviewOptions, retryAccessRequestProvision, revokeAccessGrantItem, retryAccessReviewCampaign, assignAccessReviewCampaign, createAccessReviewCampaign, decideReviewItem, getAccessGrant, getAccessRequest, getUserAccessOverview, listAccessGrants, listAccessRequests, listPermissionPolicies, listReviewCampaigns, listReviewItems, revokeAccessGrant, updatePermissionPolicy } = lazyService(() => import('../../services/identity/access-governance.service'));
-const { getAccessWorkflowResult, getGovernanceRequestWorkflow } = lazyService(() => import('../../services/identity/access-workflow-query.service'));
+const {
+  getAccessWorkflowOptions,
+  evaluateAccessWorkflow,
+  getAccessReviewOptions,
+  retryAccessRequestProvision,
+  revokeAccessGrantItem,
+  retryAccessReviewCampaign,
+  assignAccessReviewCampaign,
+  createAccessReviewCampaign,
+  decideReviewItem,
+  getAccessGrant,
+  getAccessRequest,
+  getUserAccessOverview,
+  listAccessGrants,
+  listAccessRequests,
+  listPermissionPolicies,
+  listReviewCampaigns,
+  listReviewItems,
+  revokeAccessGrant,
+  updatePermissionPolicy,
+} = lazyService(() => import('../../services/identity/access-governance.service'));
+const { getAccessWorkflowResult, getGovernanceRequestWorkflow } = lazyService(
+  () => import('../../services/identity/access-workflow-query.service'),
+);
 const { getAssignmentScope } = lazyService(() => import('../../services/identity/access-scope.service'));
 
 const accessGovernanceRouter = new OpenAPIHono({ defaultHook: validationHook });
@@ -48,7 +70,8 @@ const reviewCampaignRetryRoute = defineContractRoute(accessGovernanceContract.re
 });
 const reviewCampaignAssignRoute = defineContractRoute(accessGovernanceContract.reviewCampaignAssign, {
   middleware: [idempotencyGuard()],
-  handler: async (c) => c.json(okBody(await assignAccessReviewCampaign(c.req.valid('param').id, c.req.valid('json'))), 200),
+  handler: async (c) =>
+    c.json(okBody(await assignAccessReviewCampaign(c.req.valid('param').id, c.req.valid('json'))), 200),
 });
 const requestListRoute = defineContractRoute(accessGovernanceContract.requestList, {
   handler: async (c) => c.json(okBody(await listAccessRequests(c.req.valid('query'))), 200),
@@ -85,7 +108,8 @@ const policyListRoute = defineContractRoute(accessGovernanceContract.policyList,
 });
 const policyUpdateRoute = defineContractRoute(accessGovernanceContract.policyUpdate, {
   middleware: [idempotencyGuard()],
-  handler: async (c) => c.json(okBody(await updatePermissionPolicy(c.req.valid('param').permissionCode, c.req.valid('json'))), 200),
+  handler: async (c) =>
+    c.json(okBody(await updatePermissionPolicy(c.req.valid('param').permissionCode, c.req.valid('json'))), 200),
 });
 const userOverviewRoute = defineContractRoute(accessGovernanceContract.userOverview, {
   handler: async (c) => c.json(okBody(await getUserAccessOverview(c.req.valid('param').id)), 200),

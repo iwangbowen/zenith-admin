@@ -1,6 +1,10 @@
 import { keepPreviousData, type QueryClient } from '@tanstack/react-query';
 import { resourceKeyOf, type QueryOf } from '@zenith/shared/core';
-import { ruleScorecardContract, type CreateRuleScorecardInput, type UpdateRuleScorecardInput } from '@zenith/shared/rules';
+import {
+  ruleScorecardContract,
+  type CreateRuleScorecardInput,
+  type UpdateRuleScorecardInput,
+} from '@zenith/shared/rules';
 import { useSaveMutation, contractKey, useApiMutation, useApiQuery } from '@/lib/contract-query';
 
 export type RuleScorecardListParams = NonNullable<QueryOf<typeof ruleScorecardContract.list>>;
@@ -46,7 +50,11 @@ export function useEvaluateRuleScorecard() {
 }
 
 export function useRuleScorecardVersions(id: number | undefined, enabled = true) {
-  return useApiQuery(ruleScorecardContract.versions, { params: { id: id ?? 0 } }, { enabled: enabled && id !== undefined });
+  return useApiQuery(
+    ruleScorecardContract.versions,
+    { params: { id: id ?? 0 } },
+    { enabled: enabled && id !== undefined },
+  );
 }
 
 export function useRollbackRuleScorecard() {

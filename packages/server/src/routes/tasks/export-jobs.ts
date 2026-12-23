@@ -9,17 +9,39 @@ import { getClientIp } from '../../lib/request-helpers';
 import { attachmentDisposition } from '../../lib/content-disposition';
 import { mountCrud } from '../_crud';
 import { lazyService } from '../../lib/lazy-service';
-const { listExportPresets, createExportPreset, deleteExportPreset } = lazyService(() => import('../../services/tasks/export-presets.service'));
-const { cancelExportJob, createExportJob, deleteExportJob, getExportJob, getExportJobDownload, getExportJobStats, listExportEntities, listExportJobDownloads, listExportJobs, retryExportJob } = lazyService(() => import('../../services/tasks/export-jobs.service'));
+const { listExportPresets, createExportPreset, deleteExportPreset } = lazyService(
+  () => import('../../services/tasks/export-presets.service'),
+);
+const {
+  cancelExportJob,
+  createExportJob,
+  deleteExportJob,
+  getExportJob,
+  getExportJobDownload,
+  getExportJobStats,
+  listExportEntities,
+  listExportJobDownloads,
+  listExportJobs,
+  retryExportJob,
+} = lazyService(() => import('../../services/tasks/export-jobs.service'));
 
 const exportJobsRoute = new OpenAPIHono({ defaultHook: validationHook });
 exportJobsRoute.openapiRoutes([
-  defineContractRoute(exportPresetContract.listPresets, { handler: async c => c.json(okBody(await listExportPresets()), 200) }),
-  defineContractRoute(exportPresetContract.createPreset, { handler: async c => c.json(okBody(await createExportPreset(c.req.valid('json'))), 200) }),
-  defineContractRoute(exportPresetContract.removePreset, { handler: async c => { await deleteExportPreset(c.req.valid('param').id); return c.json(okBody(null, '已删除'), 200); } }),
+  defineContractRoute(exportPresetContract.listPresets, {
+    handler: async (c) => c.json(okBody(await listExportPresets()), 200),
+  }),
+  defineContractRoute(exportPresetContract.createPreset, {
+    handler: async (c) => c.json(okBody(await createExportPreset(c.req.valid('json'))), 200),
+  }),
+  defineContractRoute(exportPresetContract.removePreset, {
+    handler: async (c) => {
+      await deleteExportPreset(c.req.valid('param').id);
+      return c.json(okBody(null, '已删除'), 200);
+    },
+  }),
 ]);
 const previewRoute = defineContractRoute(exportJobContract.preview, {
-  handler: async c => c.json(okBody(await previewExport(c.req.valid('json'))), 200),
+  handler: async (c) => c.json(okBody(await previewExport(c.req.valid('json'))), 200),
 });
 
 const entitiesRoute = defineContractRoute(exportJobContract.entities, {
@@ -63,7 +85,9 @@ const retryRoute = defineContractRoute(exportJobContract.retry, {
   handler: async (c) => c.json(okBody(await retryExportJob(c.req.valid('param').id), '已重试'), 200),
 });
 
-mountCrud(exportJobsRoute, exportJobContract,
+mountCrud(
+  exportJobsRoute,
+  exportJobContract,
   { list: listExportJobs, get: getExportJob, create: createExportJob, remove: deleteExportJob },
   {
     messages: { create: '导出任务已创建', remove: '已删除' },

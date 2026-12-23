@@ -4,8 +4,7 @@ import { deriveTriggerExecutionStatus } from './workflow-trigger-executions.serv
 type Job = Parameters<typeof deriveTriggerExecutionStatus>[0];
 type Execution = NonNullable<Parameters<typeof deriveTriggerExecutionStatus>[1]>;
 
-const job = (status: Job['status'], attempts: number, maxAttempts = 3): Job =>
-  ({ status, attempts, maxAttempts });
+const job = (status: Job['status'], attempts: number, maxAttempts = 3): Job => ({ status, attempts, maxAttempts });
 const exec = (status: Execution['status']): Execution => ({ status });
 
 describe('deriveTriggerExecutionStatus', () => {

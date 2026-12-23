@@ -80,7 +80,9 @@ async function resolveRuntimeScorecard(key: string, tenantId: number | null | un
 
 function unavailable(ref: RuleRef, mode: 'optional' | 'required'): RuleDecision {
   if (mode === 'required') {
-    throw new HTTPException(400, { message: `规则资产不可用：${RULE_REF_KIND_LABELS[ref.kind]} ${ref.key}（不存在/未发布/已禁用）` });
+    throw new HTTPException(400, {
+      message: `规则资产不可用：${RULE_REF_KIND_LABELS[ref.kind]} ${ref.key}（不存在/未发布/已禁用）`,
+    });
   }
   return { matched: false, outputs: {}, ref: { ...ref, version: null }, reason: 'not_found' };
 }
@@ -90,32 +92,51 @@ export async function decide(ref: RuleRef, facts: Record<string, unknown>, opts:
   const mode = opts.mode ?? 'optional';
   try {
     switch (ref.kind) {
-      case 'table': return await decideTable(ref, facts, opts, mode);
-      case 'flow': return await decideFlow(ref, facts, opts, mode);
-      case 'scorecard': return await decideScorecard(ref, facts, opts, mode);
-      case 'list': return await decideList(ref, opts, mode);
+      case 'table':
+        return await decideTable(ref, facts, opts, mode);
+      case 'flow':
+        return await decideFlow(ref, facts, opts, mode);
+      case 'scorecard':
+        return await decideScorecard(ref, facts, opts, mode);
+      case 'list':
+        return await decideList(ref, opts, mode);
     }
   } catch (err) {
     if (mode === 'required' || err instanceof HTTPException) throw err;
-    logger.warn(`规则求值异常（optional 降级）：${ref.kind}:${ref.key} caller=${opts.caller}`, { error: err instanceof Error ? err.message : String(err) });
+    logger.warn(`规则求值异常（optional 降级）：${ref.kind}:${ref.key} caller=${opts.caller}`, {
+      error: err instanceof Error ? err.message : String(err),
+    });
     return { matched: false, outputs: {}, ref: { ...ref, version: null }, reason: 'error' };
   }
 }
 
-async function decideTable(ref: RuleRef, facts: Record<string, unknown>, opts: DecideOptions, mode: 'optional' | 'required'): Promise<RuleDecision> {
+async function decideTable(
+  ref: RuleRef,
+  facts: Record<string, unknown>,
+  opts: DecideOptions,
+  mode: 'optional' | 'required',
+): Promise<RuleDecision> {
   // 未显式 pin 版本时应用灰度选版（同一主体稳定命中同一版本）
-  const pinned = opts.version ?? await resolveGrayPinnedVersion(ref.key, facts, opts.tenantId);
+  const pinned = opts.version ?? (await resolveGrayPinnedVersion(ref.key, facts, opts.tenantId));
   const snapshot = await resolveRuntimeDecisionTable(ref.key, { tenantId: opts.tenantId, version: pinned });
   if (!snapshot) return unavailable(ref, mode);
   const res = evaluateDecisionTable(snapshot, facts);
-  if (opts.record !== false) recordRuleExecution({
-    refKind: 'table', refId: snapshot.tableId, ruleKey: ref.key, version: snapshot.version,
-    caller: opts.caller, source: opts.source ?? 'runtime',
-    bizRef: opts.bizRef ?? null,
-    matched: res.matched, hitPolicy: res.hitPolicy,
-    input: snapshotRuleScope(facts), outputs: res.outputs, matchedRowIds: res.matchedRowIds,
-    tenantId: snapshot.tenantId,
-  });
+  if (opts.record !== false)
+    recordRuleExecution({
+      refKind: 'table',
+      refId: snapshot.tableId,
+      ruleKey: ref.key,
+      version: snapshot.version,
+      caller: opts.caller,
+      source: opts.source ?? 'runtime',
+      bizRef: opts.bizRef ?? null,
+      matched: res.matched,
+      hitPolicy: res.hitPolicy,
+      input: snapshotRuleScope(facts),
+      outputs: res.outputs,
+      matchedRowIds: res.matchedRowIds,
+      tenantId: snapshot.tenantId,
+    });
   return {
     matched: res.matched,
     outputs: res.outputs,
@@ -125,7 +146,12 @@ async function decideTable(ref: RuleRef, facts: Record<string, unknown>, opts: D
   };
 }
 
-async function decideFlow(ref: RuleRef, facts: Record<string, unknown>, opts: DecideOptions, mode: 'optional' | 'required'): Promise<RuleDecision> {
+async function decideFlow(
+  ref: RuleRef,
+  facts: Record<string, unknown>,
+  opts: DecideOptions,
+  mode: 'optional' | 'required',
+): Promise<RuleDecision> {
   const tenantId = runtimeTenantId(opts.tenantId);
   const row = await resolveRuntimeFlow(ref.key, tenantId);
   if (!row) return unavailable(ref, mode);
@@ -137,42 +163,76 @@ async function decideFlow(ref: RuleRef, facts: Record<string, unknown>, opts: De
     (k) => resolveRuntimeDecisionTable(k, { tenantId: opts.tenantId }),
     (trace, index, scopeAtEval) => {
       if (trace.skipped) return;
-      if (opts.record !== false) recordRuleExecution({
-        refKind: 'table', refId: null, ruleKey: trace.tableKey, version: null,
-        caller: opts.caller, source: opts.source ?? 'runtime',
-        bizRef: `${stepBase}#step${index + 1}`.slice(0, 128),
-        matched: trace.matched, hitPolicy: trace.hitPolicy ?? null,
-        input: snapshotRuleScope(scopeAtEval), outputs: trace.outputs, matchedRowIds: trace.matchedRowIds,
-        tenantId: row.tenantId ?? null,
-      });
+      if (opts.record !== false)
+        recordRuleExecution({
+          refKind: 'table',
+          refId: null,
+          ruleKey: trace.tableKey,
+          version: null,
+          caller: opts.caller,
+          source: opts.source ?? 'runtime',
+          bizRef: `${stepBase}#step${index + 1}`.slice(0, 128),
+          matched: trace.matched,
+          hitPolicy: trace.hitPolicy ?? null,
+          input: snapshotRuleScope(scopeAtEval),
+          outputs: trace.outputs,
+          matchedRowIds: trace.matchedRowIds,
+          tenantId: row.tenantId ?? null,
+        });
     },
   );
   const matched = res.steps.some((s) => !s.skipped && s.matched);
-  if (opts.record !== false) recordRuleExecution({
-    refKind: 'flow', refId: row.id, ruleKey: ref.key, version: row.version,
-    caller: opts.caller, source: opts.source ?? 'runtime',
-    bizRef: opts.bizRef ?? null,
-    matched, hitPolicy: null,
-    input: snapshotRuleScope(facts), outputs: res.outputs, matchedRowIds: [],
-    tenantId: row.tenantId ?? null,
-  });
-  return { matched, outputs: res.outputs, ref: { ...ref, version: row.version }, reason: matched ? undefined : 'no_match' };
+  if (opts.record !== false)
+    recordRuleExecution({
+      refKind: 'flow',
+      refId: row.id,
+      ruleKey: ref.key,
+      version: row.version,
+      caller: opts.caller,
+      source: opts.source ?? 'runtime',
+      bizRef: opts.bizRef ?? null,
+      matched,
+      hitPolicy: null,
+      input: snapshotRuleScope(facts),
+      outputs: res.outputs,
+      matchedRowIds: [],
+      tenantId: row.tenantId ?? null,
+    });
+  return {
+    matched,
+    outputs: res.outputs,
+    ref: { ...ref, version: row.version },
+    reason: matched ? undefined : 'no_match',
+  };
 }
 
-async function decideScorecard(ref: RuleRef, facts: Record<string, unknown>, opts: DecideOptions, mode: 'optional' | 'required'): Promise<RuleDecision> {
+async function decideScorecard(
+  ref: RuleRef,
+  facts: Record<string, unknown>,
+  opts: DecideOptions,
+  mode: 'optional' | 'required',
+): Promise<RuleDecision> {
   const tenantId = runtimeTenantId(opts.tenantId);
   const row = await resolveRuntimeScorecard(ref.key, tenantId);
   if (!row) return unavailable(ref, mode);
   const res = evaluateScorecard(row.publishedSnapshot as ScorecardLike, snapshotRuleScope(facts));
   const outputs = { totalScore: res.totalScore, baseScore: res.baseScore, grade: res.grade, decision: res.decision };
-  if (opts.record !== false) recordRuleExecution({
-    refKind: 'scorecard', refId: row.id, ruleKey: ref.key, version: row.version,
-    caller: opts.caller, source: opts.source ?? 'runtime',
-    bizRef: opts.bizRef ?? null,
-    matched: true, hitPolicy: null,
-    input: snapshotRuleScope(facts), outputs, matchedRowIds: [],
-    tenantId: row.tenantId ?? null,
-  });
+  if (opts.record !== false)
+    recordRuleExecution({
+      refKind: 'scorecard',
+      refId: row.id,
+      ruleKey: ref.key,
+      version: row.version,
+      caller: opts.caller,
+      source: opts.source ?? 'runtime',
+      bizRef: opts.bizRef ?? null,
+      matched: true,
+      hitPolicy: null,
+      input: snapshotRuleScope(facts),
+      outputs,
+      matchedRowIds: [],
+      tenantId: row.tenantId ?? null,
+    });
   return { matched: true, outputs, ref: { ...ref, version: row.version } };
 }
 
@@ -189,14 +249,22 @@ async function decideList(ref: RuleRef, opts: DecideOptions, mode: 'optional' | 
   };
   // 名单判定量大且未命中是常态，仅命中时留痕
   if (matched) {
-    if (opts.record !== false) recordRuleExecution({
-      refKind: 'list', refId: list.id, ruleKey: ref.key, version: null,
-      caller: opts.caller, source: opts.source ?? 'runtime',
-      bizRef: opts.bizRef ?? null,
-      matched: true, hitPolicy: null,
-      input: { subjects }, outputs, matchedRowIds: hits.map((h) => h.value),
-      tenantId: list.tenantId,
-    });
+    if (opts.record !== false)
+      recordRuleExecution({
+        refKind: 'list',
+        refId: list.id,
+        ruleKey: ref.key,
+        version: null,
+        caller: opts.caller,
+        source: opts.source ?? 'runtime',
+        bizRef: opts.bizRef ?? null,
+        matched: true,
+        hitPolicy: null,
+        input: { subjects },
+        outputs,
+        matchedRowIds: hits.map((h) => h.value),
+        tenantId: list.tenantId,
+      });
   }
   return { matched, outputs, ref: { ...ref, version: null }, reason: matched ? undefined : 'no_match' };
 }

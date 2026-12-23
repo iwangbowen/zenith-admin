@@ -106,110 +106,110 @@
 }
 
 /* 线条：指示线越过行留白贴住栏与内容区的分界线（与横向时下划线贴住栏底一致）；行悬停给底色 */
-.admin-tabs-bar--left[data-tab-style="line"] .admin-tab-item--active::after {
+.admin-tabs-bar--left[data-tab-style='line'] .admin-tab-item--active::after {
   right: calc(-1 * var(--tabs-inset));
 }
 
-.admin-tabs-bar--right[data-tab-style="line"] .admin-tab-item--active::after {
+.admin-tabs-bar--right[data-tab-style='line'] .admin-tab-item--active::after {
   left: calc(-1 * var(--tabs-inset));
 }
 
-.admin-tabs-bar--left[data-tab-style="line"] .admin-tab-item:hover:not(.admin-tab-item--active),
-.admin-tabs-bar--right[data-tab-style="line"] .admin-tab-item:hover:not(.admin-tab-item--active) {
+.admin-tabs-bar--left[data-tab-style='line'] .admin-tab-item:hover:not(.admin-tab-item--active),
+.admin-tabs-bar--right[data-tab-style='line'] .admin-tab-item:hover:not(.admin-tab-item--active) {
   background: var(--semi-color-fill-0);
 }
 
 /* 描边 / 卡片：行有上下 1px 边框，内边距各减 1px，行高与其他风格一致 */
-.admin-tabs-bar--left[data-tab-style="outline"],
-.admin-tabs-bar--right[data-tab-style="outline"],
-.admin-tabs-bar--left[data-tab-style="card"],
-.admin-tabs-bar--right[data-tab-style="card"] {
+.admin-tabs-bar--left[data-tab-style='outline'],
+.admin-tabs-bar--right[data-tab-style='outline'],
+.admin-tabs-bar--left[data-tab-style='card'],
+.admin-tabs-bar--right[data-tab-style='card'] {
   --tab-padding-y: 7px;
 }
 
-.admin-tabs-bar--compact.admin-tabs-bar--left[data-tab-style="outline"],
-.admin-tabs-bar--compact.admin-tabs-bar--right[data-tab-style="outline"],
-.admin-tabs-bar--compact.admin-tabs-bar--left[data-tab-style="card"],
-.admin-tabs-bar--compact.admin-tabs-bar--right[data-tab-style="card"] {
+.admin-tabs-bar--compact.admin-tabs-bar--left[data-tab-style='outline'],
+.admin-tabs-bar--compact.admin-tabs-bar--right[data-tab-style='outline'],
+.admin-tabs-bar--compact.admin-tabs-bar--left[data-tab-style='card'],
+.admin-tabs-bar--compact.admin-tabs-bar--right[data-tab-style='card'] {
   --tab-padding-y: 5px;
 }
 
 /* 分段：轨道竖排，只包住页签；切换器沉底 */
-.admin-tabs-bar--left[data-tab-style="segment"],
-.admin-tabs-bar--right[data-tab-style="segment"] {
+.admin-tabs-bar--left[data-tab-style='segment'],
+.admin-tabs-bar--right[data-tab-style='segment'] {
   --tabs-padding: 2px;
 }
 
-.admin-tabs-bar--left[data-tab-style="segment"] .admin-tabs-bar__scroll,
-.admin-tabs-bar--right[data-tab-style="segment"] .admin-tabs-bar__scroll {
+.admin-tabs-bar--left[data-tab-style='segment'] .admin-tabs-bar__scroll,
+.admin-tabs-bar--right[data-tab-style='segment'] .admin-tabs-bar__scroll {
   margin: 6px;
 }
 
-.admin-tabs-bar--left[data-tab-style="segment"] .admin-tabs-bar__switcher,
-.admin-tabs-bar--right[data-tab-style="segment"] .admin-tabs-bar__switcher {
+.admin-tabs-bar--left[data-tab-style='segment'] .admin-tabs-bar__switcher,
+.admin-tabs-bar--right[data-tab-style='segment'] .admin-tabs-bar__switcher {
   margin-top: auto;
   margin-left: 0;
 }
 
 /* 胶囊：保持胶囊行 */
-.admin-tabs-bar--left[data-tab-style="pill"] .admin-tab-item,
-.admin-tabs-bar--right[data-tab-style="pill"] .admin-tab-item {
+.admin-tabs-bar--left[data-tab-style='pill'] .admin-tab-item,
+.admin-tabs-bar--right[data-tab-style='pill'] .admin-tab-item {
   border-radius: 999px;
 }
 
 /* 卡片：取消与内容区的上下融合，退化为卡片行 */
-.admin-tabs-bar--left[data-tab-style="card"],
-.admin-tabs-bar--right[data-tab-style="card"] {
+.admin-tabs-bar--left[data-tab-style='card'],
+.admin-tabs-bar--right[data-tab-style='card'] {
   box-shadow: none;
 }
 
-.admin-tabs-bar--left[data-tab-style="card"] .admin-tab-item,
-.admin-tabs-bar--right[data-tab-style="card"] .admin-tab-item {
+.admin-tabs-bar--left[data-tab-style='card'] .admin-tab-item,
+.admin-tabs-bar--right[data-tab-style='card'] .admin-tab-item {
   border-bottom: 1px solid transparent;
 }
 
 /* 浏览器：取消连体圆弧与分隔线，当前行取内容区底色 */
-.admin-tabs-bar--left[data-tab-style="chrome"] .admin-tab-item,
-.admin-tabs-bar--right[data-tab-style="chrome"] .admin-tab-item {
+.admin-tabs-bar--left[data-tab-style='chrome'] .admin-tab-item,
+.admin-tabs-bar--right[data-tab-style='chrome'] .admin-tab-item {
   margin: 0;
 }
 
-.admin-tabs-bar--left[data-tab-style="chrome"] .admin-tab-item--active,
-.admin-tabs-bar--right[data-tab-style="chrome"] .admin-tab-item--active {
+.admin-tabs-bar--left[data-tab-style='chrome'] .admin-tab-item--active,
+.admin-tabs-bar--right[data-tab-style='chrome'] .admin-tab-item--active {
   padding-bottom: var(--tab-padding-y);
 }
 
-.admin-tabs-bar--left[data-tab-style="chrome"] .admin-tab-item + .admin-tab-item::before,
-.admin-tabs-bar--right[data-tab-style="chrome"] .admin-tab-item + .admin-tab-item::before,
-.admin-tabs-bar--left[data-tab-style="chrome"] .admin-tabs-bar__scroll .admin-tab-item--active::before,
-.admin-tabs-bar--left[data-tab-style="chrome"] .admin-tabs-bar__scroll .admin-tab-item--active::after,
-.admin-tabs-bar--right[data-tab-style="chrome"] .admin-tabs-bar__scroll .admin-tab-item--active::before,
-.admin-tabs-bar--right[data-tab-style="chrome"] .admin-tabs-bar__scroll .admin-tab-item--active::after {
+.admin-tabs-bar--left[data-tab-style='chrome'] .admin-tab-item + .admin-tab-item::before,
+.admin-tabs-bar--right[data-tab-style='chrome'] .admin-tab-item + .admin-tab-item::before,
+.admin-tabs-bar--left[data-tab-style='chrome'] .admin-tabs-bar__scroll .admin-tab-item--active::before,
+.admin-tabs-bar--left[data-tab-style='chrome'] .admin-tabs-bar__scroll .admin-tab-item--active::after,
+.admin-tabs-bar--right[data-tab-style='chrome'] .admin-tabs-bar__scroll .admin-tab-item--active::before,
+.admin-tabs-bar--right[data-tab-style='chrome'] .admin-tabs-bar__scroll .admin-tab-item--active::after {
   display: none;
 }
 
 /* 编辑器：页签行以横线分隔，主题色标记保持在外侧（左栏在左、右栏在右） */
-.admin-tabs-bar--left[data-tab-style="editor"],
-.admin-tabs-bar--right[data-tab-style="editor"] {
+.admin-tabs-bar--left[data-tab-style='editor'],
+.admin-tabs-bar--right[data-tab-style='editor'] {
   --tabs-gap: 0px;
   --tabs-padding: 0;
   --tab-padding-x: 12px;
 }
 
-.admin-tabs-bar--left[data-tab-style="editor"] .admin-tab-item,
-.admin-tabs-bar--right[data-tab-style="editor"] .admin-tab-item {
+.admin-tabs-bar--left[data-tab-style='editor'] .admin-tab-item,
+.admin-tabs-bar--right[data-tab-style='editor'] .admin-tab-item {
   border-right: 0;
   border-bottom: 1px solid var(--semi-color-border);
   border-radius: 0;
 }
 
-.admin-tabs-bar--left[data-tab-style="editor"] .admin-tab-item--active::after {
+.admin-tabs-bar--left[data-tab-style='editor'] .admin-tab-item--active::after {
   left: 0;
   right: auto;
   border-radius: 0;
 }
 
-.admin-tabs-bar--right[data-tab-style="editor"] .admin-tab-item--active::after {
+.admin-tabs-bar--right[data-tab-style='editor'] .admin-tab-item--active::after {
   left: auto;
   right: 0;
   border-radius: 0;
@@ -249,7 +249,7 @@
 }
 
 /* 分段轨道自带 2px 内衬，外边距相应收窄，图块仍为正方形 */
-.admin-tabs-bar--collapsed[data-tab-style="segment"] .admin-tabs-bar__scroll {
+.admin-tabs-bar--collapsed[data-tab-style='segment'] .admin-tabs-bar__scroll {
   margin: 4px;
   max-width: calc(var(--tabs-side-width) - 9px);
 }
@@ -275,7 +275,9 @@
   color: var(--color-text-secondary);
   cursor: pointer;
   box-shadow: var(--semi-shadow-elevated);
-  transition: color 0.15s, background 0.15s;
+  transition:
+    color 0.15s,
+    background 0.15s;
 }
 
 .admin-tabs-bar--left .admin-tabs-bar__edge-toggle {
@@ -358,7 +360,9 @@
   cursor: pointer;
   padding: 0;
   opacity: 0;
-  transition: opacity 0.15s, background 0.15s;
+  transition:
+    opacity 0.15s,
+    background 0.15s;
 }
 
 .admin-tab-item__close:hover {
@@ -390,4 +394,3 @@
   opacity: 0.7;
   flex-shrink: 0;
 }
-

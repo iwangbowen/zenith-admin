@@ -99,7 +99,11 @@ export default function App() {
   }, [authUserId, status]);
 
   if (status === 'checking') {
-    return <AppChrome><PageLoading /></AppChrome>;
+    return (
+      <AppChrome>
+        <PageLoading />
+      </AppChrome>
+    );
   }
   if (status === 'unavailable') {
     return (

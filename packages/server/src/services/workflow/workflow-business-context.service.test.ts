@@ -1,23 +1,56 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
-  rows: vi.fn(), definitions: vi.fn(), detail: vi.fn(), businessDetail: vi.fn(), visible: vi.fn(), scope: vi.fn(), preview: vi.fn(),
+  rows: vi.fn(),
+  definitions: vi.fn(),
+  detail: vi.fn(),
+  businessDetail: vi.fn(),
+  visible: vi.fn(),
+  scope: vi.fn(),
+  preview: vi.fn(),
 }));
-vi.mock('../../db', () => ({ db: { select: () => ({ from: () => ({
-  where: () => ({ limit: mocks.definitions }),
-  leftJoin: () => ({ where: () => ({ orderBy: mocks.rows }) }),
-}) }) } }));
-vi.mock('../../lib/context', () => ({ currentUser: () => ({ userId: 7, username: 'editor', tenantId: 1, roles: [] }) }));
-vi.mock('./instances/queries', () => ({ getInstanceDetail: mocks.detail, getBusinessInstanceDetail: mocks.businessDetail }));
+vi.mock('../../db', () => ({
+  db: {
+    select: () => ({
+      from: () => ({
+        where: () => ({ limit: mocks.definitions }),
+        leftJoin: () => ({ where: () => ({ orderBy: mocks.rows }) }),
+      }),
+    }),
+  },
+}));
+vi.mock('../../lib/context', () => ({
+  currentUser: () => ({ userId: 7, username: 'editor', tenantId: 1, roles: [] }),
+}));
+vi.mock('./instances/queries', () => ({
+  getInstanceDetail: mocks.detail,
+  getBusinessInstanceDetail: mocks.businessDetail,
+}));
 vi.mock('./instances/shared', () => ({ requireVisibleInstance: mocks.visible }));
 vi.mock('./workflow-launch-access', () => ({ assertWorkflowInitiatorScope: mocks.scope }));
 vi.mock('./workflow-preview.service', () => ({ previewFlowData: mocks.preview }));
 
-import { getBusinessWorkflowContext, previewBusinessWorkflow, requireBusinessApprovalInstance } from './workflow-business-context.service';
+import {
+  getBusinessWorkflowContext,
+  previewBusinessWorkflow,
+  requireBusinessApprovalInstance,
+} from './workflow-business-context.service';
 
 const rounds = [
-  { id: 9, title: '再次申请', status: 'running', createdAt: new Date('2026-09-15T01:00:00Z'), definitionName: '请假审批' },
-  { id: 3, title: '上次申请', status: 'rejected', createdAt: new Date('2026-09-14T01:00:00Z'), definitionName: '请假审批' },
+  {
+    id: 9,
+    title: '再次申请',
+    status: 'running',
+    createdAt: new Date('2026-09-15T01:00:00Z'),
+    definitionName: '请假审批',
+  },
+  {
+    id: 3,
+    title: '上次申请',
+    status: 'rejected',
+    createdAt: new Date('2026-09-14T01:00:00Z'),
+    definitionName: '请假审批',
+  },
 ];
 beforeEach(() => {
   vi.clearAllMocks();
@@ -72,8 +105,21 @@ describe('business preview', () => {
     expect(mocks.preview).not.toHaveBeenCalled();
   });
   it('shares routing input and launch scope and strips graph secrets without mutating source', async () => {
-    const flow = { nodes: [{ id: 'start', data: { type: 'start', key: 'start', label: '发起' } },
-      { id: 'approval', data: { type: 'approve', key: 'approval', label: '审批', externalApproval: { enabled: true, secret: 'secret' } } }], edges: [] };
+    const flow = {
+      nodes: [
+        { id: 'start', data: { type: 'start', key: 'start', label: '发起' } },
+        {
+          id: 'approval',
+          data: {
+            type: 'approve',
+            key: 'approval',
+            label: '审批',
+            externalApproval: { enabled: true, secret: 'secret' },
+          },
+        },
+      ],
+      edges: [],
+    };
     const def = { id: 6, name: '请假审批', description: null, version: 2, flowData: flow };
     mocks.definitions.mockResolvedValueOnce([def]);
     const variables = { days: 2, leaveType: 'annual' };

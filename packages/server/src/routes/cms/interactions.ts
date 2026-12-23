@@ -7,7 +7,20 @@ import { okBody, validationHook } from '../../lib/openapi-schemas';
 import { mountCrud } from '../_crud';
 import { lazyService } from '../../lib/lazy-service';
 
-const { copyCmsInteraction, createCmsInteraction, deleteCmsInteraction, getCmsInteraction, getCmsInteractionCrossStats, getCmsInteractionStats, getCmsInteractionTrend, listCmsInteractionResponses, listCmsInteractionTexts, listCmsInteractions, setCmsInteractionStatus, updateCmsInteraction } = lazyService(() => import('../../services/cms/cms-interactions.service'));
+const {
+  copyCmsInteraction,
+  createCmsInteraction,
+  deleteCmsInteraction,
+  getCmsInteraction,
+  getCmsInteractionCrossStats,
+  getCmsInteractionStats,
+  getCmsInteractionTrend,
+  listCmsInteractionResponses,
+  listCmsInteractionTexts,
+  listCmsInteractions,
+  setCmsInteractionStatus,
+  updateCmsInteraction,
+} = lazyService(() => import('../../services/cms/cms-interactions.service'));
 const { submitCmsInteractionBatchStatusTask } = lazyService(() => import('../../services/cms/cms-stage4-tasks'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
@@ -20,10 +33,16 @@ const statsRoute = defineContractRoute(cmsInteractionContract.stats, {
 });
 
 const textsRoute = defineContractRoute(cmsInteractionContract.texts, {
-  handler: async (c) => c.json(okBody(await listCmsInteractionTexts({
-    interactionId: c.req.valid('param').id,
-    ...c.req.valid('query'),
-  })), 200),
+  handler: async (c) =>
+    c.json(
+      okBody(
+        await listCmsInteractionTexts({
+          interactionId: c.req.valid('param').id,
+          ...c.req.valid('query'),
+        }),
+      ),
+      200,
+    ),
 });
 
 const crossStatsRoute = defineContractRoute(cmsInteractionContract.crossStats, {
@@ -34,10 +53,8 @@ const crossStatsRoute = defineContractRoute(cmsInteractionContract.crossStats, {
 });
 
 const trendRoute = defineContractRoute(cmsInteractionContract.trend, {
-  handler: async (c) => c.json(
-    okBody(await getCmsInteractionTrend(c.req.valid('param').id, c.req.valid('query').days)),
-    200,
-  ),
+  handler: async (c) =>
+    c.json(okBody(await getCmsInteractionTrend(c.req.valid('param').id, c.req.valid('query').days)), 200),
 });
 const updateRouteDef = defineContractRoute(cmsInteractionContract.update, {
   handler: async (c) => {
@@ -56,10 +73,8 @@ const statusRoute = defineContractRoute(cmsInteractionContract.setStatus, {
 });
 
 const batchStatusRoute = defineContractRoute(cmsInteractionContract.batchStatus, {
-  handler: async (c) => c.json(okBody(
-    await submitCmsInteractionBatchStatusTask(c.req.valid('json')),
-    '批量任务已提交',
-  ), 200),
+  handler: async (c) =>
+    c.json(okBody(await submitCmsInteractionBatchStatusTask(c.req.valid('json')), '批量任务已提交'), 200),
 });
 
 const copyRoute = defineContractRoute(cmsInteractionContract.copy, {
@@ -75,7 +90,9 @@ const deleteRouteDef = defineContractRoute(cmsInteractionContract.remove, {
   },
 });
 
-mountCrud(router, cmsInteractionContract,
+mountCrud(
+  router,
+  cmsInteractionContract,
   { list: listCmsInteractions, get: getCmsInteraction, create: createCmsInteraction },
   {
     exclude: ['update', 'remove'],

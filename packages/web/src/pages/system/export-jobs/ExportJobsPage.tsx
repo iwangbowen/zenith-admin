@@ -5,7 +5,16 @@ import { Button, Descriptions, SideSheet, Space, Spin, Tabs, Tag, Toast, Typogra
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { useNavigate } from '@tanstack/react-router';
 import { RefreshCw } from 'lucide-react';
-import { EXPORT_JOB_STATUSES, exportJobContract, exportJobSortFields, type ExportEntityMeta, type ExportJob, type ExportJobDownload, type ExportJobFormat, type ExportJobStatus } from '@zenith/shared/tasks';
+import {
+  EXPORT_JOB_STATUSES,
+  exportJobContract,
+  exportJobSortFields,
+  type ExportEntityMeta,
+  type ExportJob,
+  type ExportJobDownload,
+  type ExportJobFormat,
+  type ExportJobStatus,
+} from '@zenith/shared/tasks';
 import { enumValueOf, formatBytes } from '@zenith/shared/core';
 import { urlOf } from '@/lib/contract-query';
 import { request } from '@/utils/request';
@@ -13,9 +22,21 @@ import ConfigurableTable from '@/components/ConfigurableTable';
 import { taskErrorRowExpansion } from '@/components/async-task-columns';
 import type { OverflowTagItem } from '@/components/OverflowTagList';
 import { createOperationColumn } from '@/components/ResponsiveTableActions';
-import { confirmAndDelete, deleteAction, ListSearchToolbar, listTableProps, useRowSelection } from '@/components/list-page';
+import {
+  confirmAndDelete,
+  deleteAction,
+  ListSearchToolbar,
+  listTableProps,
+  useRowSelection,
+} from '@/components/list-page';
 import { formatDateTime } from '@/utils/date';
-import { EMPTY_PLACEHOLDER, dateTimeColumn, overflowTagColumn, renderEllipsis, useServerTableSort } from '@/utils/table-columns';
+import {
+  EMPTY_PLACEHOLDER,
+  dateTimeColumn,
+  overflowTagColumn,
+  renderEllipsis,
+  useServerTableSort,
+} from '@/utils/table-columns';
 import {
   exportJobKeys,
   rerunExportJobBody,
@@ -64,15 +85,31 @@ const statusTagMap = {
   failed: { color: 'red', label: '失败' },
   cancelled: { color: 'grey', label: '已取消' },
   expired: { color: 'orange', label: '已过期' },
-} as const satisfies Record<ExportJobStatus, { color: 'blue' | 'cyan' | 'green' | 'red' | 'grey' | 'orange'; label: string }>;
+} as const satisfies Record<
+  ExportJobStatus,
+  { color: 'blue' | 'cyan' | 'green' | 'red' | 'grey' | 'orange'; label: string }
+>;
 
 function renderProgress(record: ExportJob) {
-  if (record.cancelRequested && record.status === 'running') return <Typography.Text type="warning">取消中</Typography.Text>;
+  if (record.cancelRequested && record.status === 'running')
+    return <Typography.Text type="warning">取消中</Typography.Text>;
   if (record.status === 'pending') return <Typography.Text type="tertiary">排队中</Typography.Text>;
-  if (record.status === 'running') return record.totalRows == null
-    ? <Space><Spin size="small" /><Typography.Text type="secondary">准备导出</Typography.Text></Space>
-    : <Typography.Text type="secondary" style={{ whiteSpace: 'nowrap' }}>{record.processedRows} / {record.totalRows} 行 · {record.totalRows ? Math.min(100, Math.round(record.processedRows / record.totalRows * 100)) : 100}%</Typography.Text>;
-  if (record.status === 'success') return <Typography.Text type="success">{record.rowCount == null ? '已完成' : `${record.rowCount} 行`}</Typography.Text>;
+  if (record.status === 'running')
+    return record.totalRows == null ? (
+      <Space>
+        <Spin size="small" />
+        <Typography.Text type="secondary">准备导出</Typography.Text>
+      </Space>
+    ) : (
+      <Typography.Text type="secondary" style={{ whiteSpace: 'nowrap' }}>
+        {record.processedRows} / {record.totalRows} 行 ·{' '}
+        {record.totalRows ? Math.min(100, Math.round((record.processedRows / record.totalRows) * 100)) : 100}%
+      </Typography.Text>
+    );
+  if (record.status === 'success')
+    return (
+      <Typography.Text type="success">{record.rowCount == null ? '已完成' : `${record.rowCount} 行`}</Typography.Text>
+    );
   if (record.status === 'failed') return <Typography.Text type="danger">失败</Typography.Text>;
   if (record.status === 'cancelled') return <Typography.Text type="tertiary">已取消</Typography.Text>;
   return <Typography.Text type="warning">文件已过期</Typography.Text>;
@@ -87,7 +124,9 @@ export default function ExportJobsPage() {
   const [currentJob, setCurrentJob] = useState<ExportJob | null>(null);
   const [downloadLoadingId, setDownloadLoadingId] = useState<number | null>(null);
   const { selectedRowKeys, setSelectedRowKeys, clear: clearSelection, rowSelection } = useRowSelection();
-  const { sort, sortColumn, changeSort } = useServerTableSort(exportJobSortFields, { defaultSort: { sortBy: 'createdAt', sortOrder: 'desc' } });
+  const { sort, sortColumn, changeSort } = useServerTableSort(exportJobSortFields, {
+    defaultSort: { sortBy: 'createdAt', sortOrder: 'desc' },
+  });
   const page = useListPage({
     contract: exportJobContract,
     useList: useExportJobList,
@@ -112,12 +151,12 @@ export default function ExportJobsPage() {
   const batchDeleteMutation = useBatchDeleteExportJobs();
 
   const actionLoadingId =
-    downloadLoadingId
-    ?? (cancelMutation.isPending ? cancelMutation.variables?.params.id : null)
-    ?? (retryMutation.isPending ? retryMutation.variables?.params.id : null)
-    ?? (rerunMutation.isPending ? rerunMutation.variables?.sourceId : null)
-    ?? (deleteMutation.isPending ? deleteMutation.variables?.params.id : null)
-    ?? null;
+    downloadLoadingId ??
+    (cancelMutation.isPending ? cancelMutation.variables?.params.id : null) ??
+    (retryMutation.isPending ? retryMutation.variables?.params.id : null) ??
+    (rerunMutation.isPending ? rerunMutation.variables?.sourceId : null) ??
+    (deleteMutation.isPending ? deleteMutation.variables?.params.id : null) ??
+    null;
   const batchDeleting = batchDeleteMutation.isPending;
 
   const entityOptions = useMemo(
@@ -133,7 +172,10 @@ export default function ExportJobsPage() {
   const handleDownload = async (record: ExportJob) => {
     setDownloadLoadingId(record.id);
     try {
-      await request.download(urlOf(exportJobContract.download, { params: { id: record.id } }), record.filename ?? `export-${record.id}.${record.format}`);
+      await request.download(
+        urlOf(exportJobContract.download, { params: { id: record.id } }),
+        record.filename ?? `export-${record.id}.${record.format}`,
+      );
       Toast.success('已开始下载');
       // 下载会写入该任务的下载记录（列表与统计的下载次数随之变化），不涉及可导出实体元数据
       void queryClient.invalidateQueries({ queryKey: exportJobKeys.lists });
@@ -161,7 +203,10 @@ export default function ExportJobsPage() {
   };
 
   const handleCopyQuery = async (record: ExportJob) => {
-    await copyTextWithToast(JSON.stringify(record.query ?? {}, null, 2), { success: '已复制筛选条件', error: '复制失败' });
+    await copyTextWithToast(JSON.stringify(record.query ?? {}, null, 2), {
+      success: '已复制筛选条件',
+      error: '复制失败',
+    });
   };
 
   const handleOpenSource = (record: ExportJob) => {
@@ -194,9 +239,26 @@ export default function ExportJobsPage() {
     { title: '模块', dataIndex: 'moduleName', width: 120 },
     { title: '文件名', dataIndex: 'filename', minWidth: 260, render: renderEllipsis },
     { title: '格式', dataIndex: 'format', width: 80, render: (value: ExportJobFormat) => value.toUpperCase() },
-    { title: '模式', dataIndex: 'executionMode', width: 90, render: (value: string) => (value === 'sync' ? '同步' : '异步') },
-    { title: '进度', dataIndex: 'rowCount', width: 180, render: (_: number | null, record: ExportJob) => renderProgress(record) },
-    { title: '大小', dataIndex: 'fileSize', width: 110, align: 'right', ...sortColumn('fileSize'), render: (size: number | null) => (size == null ? EMPTY_PLACEHOLDER : formatBytes(size)) },
+    {
+      title: '模式',
+      dataIndex: 'executionMode',
+      width: 90,
+      render: (value: string) => (value === 'sync' ? '同步' : '异步'),
+    },
+    {
+      title: '进度',
+      dataIndex: 'rowCount',
+      width: 180,
+      render: (_: number | null, record: ExportJob) => renderProgress(record),
+    },
+    {
+      title: '大小',
+      dataIndex: 'fileSize',
+      width: 110,
+      align: 'right',
+      ...sortColumn('fileSize'),
+      render: (size: number | null) => (size == null ? EMPTY_PLACEHOLDER : formatBytes(size)),
+    },
     overflowTagColumn<ExportJob>({
       title: '安全',
       dataIndex: 'raw',
@@ -205,13 +267,20 @@ export default function ExportJobsPage() {
       getItems: (_, record) => {
         // 脱敏/明文仅对含敏感列的导出有实际意义，无敏感数据的任务不展示
         const items: OverflowTagItem[] = [];
-        if (record.sensitive) items.push({ key: 'raw', label: record.raw ? '明文' : '脱敏', color: record.raw ? 'red' : 'green' });
-        if (record.watermark && record.format === 'xlsx' && entityMap.get(record.entity)?.renderMode === 'table') items.push({ key: 'watermark', label: '元信息', color: 'blue' });
+        if (record.sensitive)
+          items.push({ key: 'raw', label: record.raw ? '明文' : '脱敏', color: record.raw ? 'red' : 'green' });
+        if (record.watermark && record.format === 'xlsx' && entityMap.get(record.entity)?.renderMode === 'table')
+          items.push({ key: 'watermark', label: '元信息', color: 'blue' });
         if (record.sensitive) items.push({ key: 'sensitive', label: '敏感', color: 'orange' });
         return items;
       },
     }),
-    { title: '创建人', dataIndex: 'createdByName', width: 130, render: (value: string | null) => value || EMPTY_PLACEHOLDER },
+    {
+      title: '创建人',
+      dataIndex: 'createdByName',
+      width: 130,
+      render: (value: string | null) => value || EMPTY_PLACEHOLDER,
+    },
     { title: '下载次数', dataIndex: 'downloadCount', width: 100, align: 'right' },
     { ...dateTimeColumn('过期时间', 'expiresAt'), ...sortColumn('expiresAt') },
     { ...dateTimeColumn('创建时间', 'createdAt'), ...sortColumn('createdAt') },
@@ -279,7 +348,9 @@ export default function ExportJobsPage() {
         {
           ...deleteAction({
             title: '删除导出任务',
-            content: record.fileDeletedAt ? '将删除该任务记录。' : '将删除该任务记录，已生成的导出文件会随保留策略清理。',
+            content: record.fileDeletedAt
+              ? '将删除该任务记录。'
+              : '将删除该任务记录，已生成的导出文件会随保留策略清理。',
             run: () => deleteMutation.mutateAsync({ params: { id: record.id } }),
             successMessage: '已删除',
             onDeleted: () => setSelectedRowKeys((prev) => prev.filter((id) => id !== record.id)),
@@ -291,7 +362,12 @@ export default function ExportJobsPage() {
   ];
 
   const downloadLogColumns: ColumnProps<ExportJobDownload>[] = [
-    { title: '下载人', dataIndex: 'downloadedByName', width: 140, render: (value: string | null) => value || EMPTY_PLACEHOLDER },
+    {
+      title: '下载人',
+      dataIndex: 'downloadedByName',
+      width: 140,
+      render: (value: string | null) => value || EMPTY_PLACEHOLDER,
+    },
     { title: 'IP', dataIndex: 'ip', width: 140, render: renderEllipsis },
     { title: 'User Agent', dataIndex: 'userAgent', width: 360, render: renderEllipsis },
     dateTimeColumn('下载时间', 'createdAt'),
@@ -312,33 +388,29 @@ export default function ExportJobsPage() {
             filters={['keyword', 'entity', 'status', 'format']}
             overrides={{
               entity: (p) => (
-                <FilterSelect
-                  placeholder="全部模块"
-                  items={entityOptions}
-                  {...p.bind('entity')}
-                  width={160}
-                />
+                <FilterSelect placeholder="全部模块" items={entityOptions} {...p.bind('entity')} width={160} />
               ),
-              status: (p) => (
-                <StatusSelect
-                  items={statusOptions}
-                  {...p.bind('status')}
-                />
-              ),
-              format: (p) => (
-                <FilterSelect
-                  placeholder="全部格式"
-                  items={formatOptions}
-                  {...p.bind('format')}
-                />
-              ),
+              status: (p) => <StatusSelect items={statusOptions} {...p.bind('status')} />,
+              format: (p) => <FilterSelect placeholder="全部格式" items={formatOptions} {...p.bind('format')} />,
             }}
-            actions={(
+            actions={
               <>
-                <Button icon={<RefreshCw size={14} />} onClick={() => void listQuery.refetch()} loading={listQuery.isFetching}>刷新</Button>
-                {selectedRowKeys.length > 0 && <BatchDeleteButton count={selectedRowKeys.length} loading={batchDeleting} onClick={handleBatchDelete} />}
+                <Button
+                  icon={<RefreshCw size={14} />}
+                  onClick={() => void listQuery.refetch()}
+                  loading={listQuery.isFetching}
+                >
+                  刷新
+                </Button>
+                {selectedRowKeys.length > 0 && (
+                  <BatchDeleteButton
+                    count={selectedRowKeys.length}
+                    loading={batchDeleting}
+                    onClick={handleBatchDelete}
+                  />
+                )}
               </>
-            )}
+            }
           />
 
           <ConfigurableTable<ExportJob>
@@ -355,19 +427,17 @@ export default function ExportJobsPage() {
       </Tabs>
 
       {detailId !== undefined && <ExportJobDetails id={detailId} onClose={() => setDetailId(undefined)} />}
-      <SideSheet
-        title="下载日志"
-        visible={logsVisible}
-        onCancel={() => setLogsVisible(false)}
-        width={720}
-      >
+      <SideSheet title="下载日志" visible={logsVisible} onCancel={() => setLogsVisible(false)} width={720}>
         {currentJob && (
           <Descriptions
             data={[
               { key: '文件名', value: currentJob.filename ?? EMPTY_PLACEHOLDER },
               { key: '任务ID', value: currentJob.id },
               { key: '下载次数', value: currentJob.downloadCount },
-              { key: '最后下载', value: currentJob.lastDownloadedAt ? formatDateTime(currentJob.lastDownloadedAt) : EMPTY_PLACEHOLDER },
+              {
+                key: '最后下载',
+                value: currentJob.lastDownloadedAt ? formatDateTime(currentJob.lastDownloadedAt) : EMPTY_PLACEHOLDER,
+              },
             ]}
             row
             size="small"

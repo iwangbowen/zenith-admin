@@ -3,7 +3,11 @@ import { Button, Form, Select, Input, InputNumber, Toast, Typography, Space } fr
 import { workflowInstanceOpsContract } from '@zenith/shared/workflow';
 import { useApiMutation } from '@/lib/contract-query';
 import AppModal from '@/components/AppModal';
-import { useWorkflowBatchRecovery, useWorkflowDefinitionDetail, useWorkflowMonitorDefinitionOptions } from '@/hooks/queries/workflow-monitor';
+import {
+  useWorkflowBatchRecovery,
+  useWorkflowDefinitionDetail,
+  useWorkflowMonitorDefinitionOptions,
+} from '@/hooks/queries/workflow-monitor';
 
 interface Props {
   visible: boolean;
@@ -77,13 +81,35 @@ export default function WorkflowBatchRecoveryModal({ visible, onClose }: Readonl
       closeOnEsc
     >
       <Space vertical align="start" style={{ width: '100%' }} spacing={12}>
-        <Button loading={previewMutation.isPending} disabled={!definitionId || !nodeKey || reason.trim().length < 2} onClick={async () => { setPreview(await previewMutation.mutateAsync({ body: { definitionId: definitionId!, nodeKey: nodeKey!, olderThanMinutes, reason } })); }}>预检影响范围</Button>
-        {preview && <Typography.Text>匹配 {preview.total} 个 Token：{preview.tokenIds.join('、')}</Typography.Text>}
+        <Button
+          loading={previewMutation.isPending}
+          disabled={!definitionId || !nodeKey || reason.trim().length < 2}
+          onClick={async () => {
+            setPreview(
+              await previewMutation.mutateAsync({
+                body: { definitionId: definitionId!, nodeKey: nodeKey!, olderThanMinutes, reason },
+              }),
+            );
+          }}
+        >
+          预检影响范围
+        </Button>
+        {preview && (
+          <Typography.Text>
+            匹配 {preview.total} 个 Token：{preview.tokenIds.join('、')}
+          </Typography.Text>
+        )}
         <Typography.Text type="tertiary" size="small">
-          找出所选流程下停在指定节点的全部运行中实例，逐个跳过该节点并推进流程。用于节点配置错误 / 外部派发失败导致的集体卡死恢复，单个失败不影响其它。
+          找出所选流程下停在指定节点的全部运行中实例，逐个跳过该节点并推进流程。用于节点配置错误 /
+          外部派发失败导致的集体卡死恢复，单个失败不影响其它。
         </Typography.Text>
-        <Form.Slot labelPosition="left" label={{ text: '流程定义', width: 168, required: true }} style={{ width: '100%', paddingBlock: 0 }}>
-          <Select aria-label="流程定义"
+        <Form.Slot
+          labelPosition="left"
+          label={{ text: '流程定义', width: 168, required: true }}
+          style={{ width: '100%', paddingBlock: 0 }}
+        >
+          <Select
+            aria-label="流程定义"
             style={{ width: '100%' }}
             placeholder="选择流程定义"
             value={definitionId}
@@ -92,8 +118,13 @@ export default function WorkflowBatchRecoveryModal({ visible, onClose }: Readonl
             onChange={(v) => onPickDefinition(Number(v))}
           />
         </Form.Slot>
-        <Form.Slot labelPosition="left" label={{ text: '卡死节点', width: 168, required: true }} style={{ width: '100%', paddingBlock: 0 }}>
-          <Select aria-label="卡死节点"
+        <Form.Slot
+          labelPosition="left"
+          label={{ text: '卡死节点', width: 168, required: true }}
+          style={{ width: '100%', paddingBlock: 0 }}
+        >
+          <Select
+            aria-label="卡死节点"
             style={{ width: '100%' }}
             placeholder={definitionId ? '选择卡死节点' : '请先选择流程'}
             value={nodeKey}
@@ -103,8 +134,13 @@ export default function WorkflowBatchRecoveryModal({ visible, onClose }: Readonl
             onChange={(v) => setNodeKey(String(v))}
           />
         </Form.Slot>
-        <Form.Slot labelPosition="left" label={{ text: '卡死时长下限（分钟）', width: 168 }} style={{ width: '100%', paddingBlock: 0 }}>
-          <InputNumber aria-label="卡死时长下限（分钟）"
+        <Form.Slot
+          labelPosition="left"
+          label={{ text: '卡死时长下限（分钟）', width: 168 }}
+          style={{ width: '100%', paddingBlock: 0 }}
+        >
+          <InputNumber
+            aria-label="卡死时长下限（分钟）"
             style={{ width: '100%' }}
             min={0}
             placeholder="仅推进卡死超过该时长的实例；留空则不限"
@@ -112,8 +148,13 @@ export default function WorkflowBatchRecoveryModal({ visible, onClose }: Readonl
             onChange={(v) => setOlderThanMinutes(typeof v === 'number' ? v : undefined)}
           />
         </Form.Slot>
-        <Form.Slot labelPosition="left" label={{ text: '恢复原因', width: 168, required: true }} style={{ width: '100%', paddingBlock: 0 }}>
-          <Input aria-label="恢复原因"
+        <Form.Slot
+          labelPosition="left"
+          label={{ text: '恢复原因', width: 168, required: true }}
+          style={{ width: '100%', paddingBlock: 0 }}
+        >
+          <Input
+            aria-label="恢复原因"
             value={reason}
             onChange={setReason}
             maxLength={256}

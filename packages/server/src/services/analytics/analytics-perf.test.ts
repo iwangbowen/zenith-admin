@@ -38,7 +38,8 @@ describe('perf stats contract', () => {
     });
     try {
       await runWithCurrentUser({ userId: 1, username: 'admin', tenantId: null, roles: ['super_admin'] }, () =>
-        getPerfStats(analyticsPerfQuery.parse({ sortBy: 'p99', sortOrder: 'asc', pagePath: '/dashboard' })));
+        getPerfStats(analyticsPerfQuery.parse({ sortBy: 'p99', sortOrder: 'asc', pagePath: '/dashboard' })),
+      );
     } finally {
       select.mockRestore();
     }

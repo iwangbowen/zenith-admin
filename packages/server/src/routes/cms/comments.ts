@@ -6,7 +6,9 @@ import { okBody, validationHook } from '../../lib/openapi-schemas';
 import { triggerContentStaticRefresh } from '../../services/cms/cms-static.service';
 import { mountCrud } from '../_crud';
 import { lazyService } from '../../lib/lazy-service';
-const { listCmsComments, auditCmsComments, deleteCmsComments, countPendingComments } = lazyService(() => import('../../services/cms/cms-comments.service'));
+const { listCmsComments, auditCmsComments, deleteCmsComments, countPendingComments } = lazyService(
+  () => import('../../services/cms/cms-comments.service'),
+);
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 
@@ -41,10 +43,11 @@ const deleteRouteDef = defineContractRoute(cmsCommentContract.batchDelete, {
   },
 });
 
-mountCrud(router, cmsCommentContract,
-  { list: listCmsComments },
-  {},
-  [pendingCountRoute, approveRoute, rejectRoute, deleteRouteDef],
-);
+mountCrud(router, cmsCommentContract, { list: listCmsComments }, {}, [
+  pendingCountRoute,
+  approveRoute,
+  rejectRoute,
+  deleteRouteDef,
+]);
 
 export default router;

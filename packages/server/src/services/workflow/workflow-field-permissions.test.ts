@@ -1,15 +1,24 @@
 // ─── 节点级表单字段权限（shared 纯函数）单元测试 ────────────────────────────────
 import { describe, expect, it } from 'vitest';
-import { applyFieldPermissionsToFields, buildWorkflowSummaryItems, hasEditableFieldPermission, resolveNodeFieldPermissions, sanitizeFormUpdatesByNodePerms } from '@zenith/shared/workflow';
+import {
+  applyFieldPermissionsToFields,
+  buildWorkflowSummaryItems,
+  hasEditableFieldPermission,
+  resolveNodeFieldPermissions,
+  sanitizeFormUpdatesByNodePerms,
+} from '@zenith/shared/workflow';
 import type { WorkflowFieldPermission, WorkflowFlowData, WorkflowFormField } from '@zenith/shared/workflow';
 
 const flowData = {
   nodes: [
     { id: 'n1', position: { x: 0, y: 0 }, data: { key: 'start', type: 'start', label: '发起' } },
     {
-      id: 'n2', position: { x: 0, y: 0 },
+      id: 'n2',
+      position: { x: 0, y: 0 },
       data: {
-        key: 'approve_1', type: 'approve', label: '主管审批',
+        key: 'approve_1',
+        type: 'approve',
+        label: '主管审批',
         fieldPermissions: { amount: 'edit', reason: 'read', secret: 'hidden' },
       },
     },
@@ -20,7 +29,11 @@ const flowData = {
 
 describe('resolveNodeFieldPermissions', () => {
   it('返回节点配置的权限表', () => {
-    expect(resolveNodeFieldPermissions(flowData, 'approve_1')).toEqual({ amount: 'edit', reason: 'read', secret: 'hidden' });
+    expect(resolveNodeFieldPermissions(flowData, 'approve_1')).toEqual({
+      amount: 'edit',
+      reason: 'read',
+      secret: 'hidden',
+    });
   });
   it('节点不存在 / 未配置 / flowData 为空时返回 undefined', () => {
     expect(resolveNodeFieldPermissions(flowData, 'missing')).toBeUndefined();
@@ -40,8 +53,9 @@ describe('hasEditableFieldPermission', () => {
 describe('sanitizeFormUpdatesByNodePerms', () => {
   const perms: Record<string, WorkflowFieldPermission> = { amount: 'edit', reason: 'read', secret: 'hidden' };
   it('仅保留 edit 字段，read/hidden/未声明字段全部丢弃', () => {
-    expect(sanitizeFormUpdatesByNodePerms(perms, { amount: 100, reason: 'hack', secret: 'leak', other: 'x' }))
-      .toEqual({ amount: 100 });
+    expect(sanitizeFormUpdatesByNodePerms(perms, { amount: 100, reason: 'hack', secret: 'leak', other: 'x' })).toEqual({
+      amount: 100,
+    });
   });
   it('节点无权限配置时视为无可写字段（写权限必须显式声明）', () => {
     expect(sanitizeFormUpdatesByNodePerms(undefined, { amount: 100 })).toEqual({});
@@ -58,19 +72,27 @@ describe('applyFieldPermissionsToFields', () => {
     { key: 'reason', label: '事由', type: 'text', required: true },
     { key: 'secret', label: '密级', type: 'text' },
     {
-      key: 'layout', label: '分栏', type: 'row',
+      key: 'layout',
+      label: '分栏',
+      type: 'row',
       columns: [
         { span: 12, fields: [{ key: 'inner_secret', label: '内部字段', type: 'text' }] },
         { span: 12, fields: [{ key: 'inner_edit', label: '内部可编辑', type: 'text' }] },
       ],
     },
     {
-      key: 'items', label: '明细', type: 'detail',
+      key: 'items',
+      label: '明细',
+      type: 'detail',
       children: [{ key: 'price', label: '单价', type: 'number' }],
     },
   ];
   const perms: Record<string, WorkflowFieldPermission> = {
-    amount: 'edit', reason: 'read', secret: 'hidden', inner_secret: 'hidden', inner_edit: 'edit',
+    amount: 'edit',
+    reason: 'read',
+    secret: 'hidden',
+    inner_secret: 'hidden',
+    inner_edit: 'edit',
   };
 
   it('hidden 字段（含容器内嵌套）被移除', () => {
@@ -114,7 +136,9 @@ describe('buildWorkflowSummaryItems', () => {
     { key: 'ok', label: '是否加急', type: 'switch' },
     { key: 'files', label: '附件', type: 'attachment' },
     {
-      key: 'layout', label: '分栏', type: 'row',
+      key: 'layout',
+      label: '分栏',
+      type: 'row',
       columns: [{ span: 12, fields: [{ key: 'inner', label: '内部字段', type: 'text' }] }],
     },
   ];
@@ -148,7 +172,9 @@ describe('buildWorkflowSummaryItems', () => {
   });
 
   it('空值输出 -，未配置 summaryFields 返回空数组', () => {
-    expect(buildWorkflowSummaryItems(summaryFields, {}, ['days'])).toEqual([{ key: 'days', label: '天数', value: '-' }]);
+    expect(buildWorkflowSummaryItems(summaryFields, {}, ['days'])).toEqual([
+      { key: 'days', label: '天数', value: '-' },
+    ]);
     expect(buildWorkflowSummaryItems(summaryFields, formData, undefined)).toEqual([]);
     expect(buildWorkflowSummaryItems(summaryFields, formData, [])).toEqual([]);
   });

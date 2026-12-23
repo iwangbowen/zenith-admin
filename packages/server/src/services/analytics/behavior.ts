@@ -99,8 +99,12 @@ export async function getHeatmapData(q: HeatmapQuery) {
         componentArea: sql<string | null>`MAX(${userEvents.componentArea})`,
         count: sql<number>`COUNT(*)::int`,
         uniqueUsers: uniqueVisitors,
-        avgX: sql<number | null>`ROUND(AVG(${userEvents.clickX}) FILTER (WHERE ${userEvents.clickX} IS NOT NULL)::numeric, 1)::float8`,
-        avgY: sql<number | null>`ROUND(AVG(${userEvents.clickY}) FILTER (WHERE ${userEvents.clickY} IS NOT NULL)::numeric, 1)::float8`,
+        avgX: sql<
+          number | null
+        >`ROUND(AVG(${userEvents.clickX}) FILTER (WHERE ${userEvents.clickX} IS NOT NULL)::numeric, 1)::float8`,
+        avgY: sql<
+          number | null
+        >`ROUND(AVG(${userEvents.clickY}) FILTER (WHERE ${userEvents.clickY} IS NOT NULL)::numeric, 1)::float8`,
       })
       .from(userEvents)
       .where(elementWhere)
@@ -119,7 +123,11 @@ export async function getHeatmapData(q: HeatmapQuery) {
       .from(userEvents)
       .where(
         buildWhere(
-          and(...pageConditions, eq(userEvents.eventType, 'custom'), eq(userEvents.eventName, ANALYTICS_RAGE_CLICK_EVENT)),
+          and(
+            ...pageConditions,
+            eq(userEvents.eventType, 'custom'),
+            eq(userEvents.eventName, ANALYTICS_RAGE_CLICK_EVENT),
+          ),
           analyticsEventScope(),
         ),
       )
@@ -182,11 +190,20 @@ export async function getHeatmapPageList(q: QueryOutputOf<typeof analyticsContra
   const days = clampDays(q.days, 30);
   const start = startOfDaysAgo(days);
   const where = buildWhere(
-    and(inArray(userEvents.eventType, [...HEATMAP_EVENT_TYPES]), isNotNull(userEvents.clickX), isNotNull(userEvents.pagePath), gte(userEvents.createdAt, start)),
+    and(
+      inArray(userEvents.eventType, [...HEATMAP_EVENT_TYPES]),
+      isNotNull(userEvents.clickX),
+      isNotNull(userEvents.pagePath),
+      gte(userEvents.createdAt, start),
+    ),
     analyticsEventScope(),
   );
   const rows = await db
-    .select({ pagePath: userEvents.pagePath, pageTitle: sql<string | null>`MAX(${userEvents.pageTitle})`, componentArea: userEvents.componentArea })
+    .select({
+      pagePath: userEvents.pagePath,
+      pageTitle: sql<string | null>`MAX(${userEvents.pageTitle})`,
+      componentArea: userEvents.componentArea,
+    })
     .from(userEvents)
     .where(where)
     .groupBy(userEvents.pagePath, userEvents.componentArea)
@@ -194,24 +211,38 @@ export async function getHeatmapPageList(q: QueryOutputOf<typeof analyticsContra
 
   const pageMap = new Map<string, { pagePath: string; pageTitle: string | null; areas: Set<string> }>();
   for (const r of rows) {
-    if (!pageMap.has(r.pagePath)) pageMap.set(r.pagePath, { pagePath: r.pagePath, pageTitle: r.pageTitle, areas: new Set() });
+    if (!pageMap.has(r.pagePath))
+      pageMap.set(r.pagePath, { pagePath: r.pagePath, pageTitle: r.pageTitle, areas: new Set() });
     if (r.componentArea) pageMap.get(r.pagePath)!.areas.add(r.componentArea);
   }
-  return { pages: Array.from(pageMap.values()).map((p) => ({ pagePath: p.pagePath, pageTitle: p.pageTitle, areas: Array.from(p.areas) })) };
+  return {
+    pages: Array.from(pageMap.values()).map((p) => ({
+      pagePath: p.pagePath,
+      pageTitle: p.pageTitle,
+      areas: Array.from(p.areas),
+    })),
+  };
 }
 
 export async function getUserStats(q: QueryOutputOf<typeof analyticsContract.userStats>) {
   const days = clampDays(q.days, 30);
   const { page, pageSize } = q;
   const start = startOfDaysAgo(days);
-  const where = buildWhere(gte(userEvents.createdAt, start), isNotNull(userEvents.distinctId), ...analyticsEventScopeFilters(q), analyticsEventScope());
+  const where = buildWhere(
+    gte(userEvents.createdAt, start),
+    isNotNull(userEvents.distinctId),
+    ...analyticsEventScopeFilters(q),
+    analyticsEventScope(),
+  );
   // 聚合指标单点定义：select 投影与 ORDER BY 共用同一表达式，分页在排序后截取
   const userStatsMetrics = {
     totalEvents: sql<number>`COUNT(*)::integer`,
     pageViews: sql<number>`SUM(CASE WHEN ${userEvents.eventType} = 'page_view' THEN 1 ELSE 0 END)::integer`,
     uniquePages: sql<number>`COUNT(DISTINCT ${userEvents.pagePath}) FILTER (WHERE ${userEvents.eventType} = 'page_view')::int`,
     featureUses: sql<number>`SUM(CASE WHEN ${userEvents.eventType} = 'feature_use' THEN 1 ELSE 0 END)::integer`,
-    totalDwellMs: sql<number | null>`SUM(CASE WHEN ${userEvents.eventType} = 'page_leave' THEN ${userEvents.durationMs} ELSE NULL END)::bigint`,
+    totalDwellMs: sql<
+      number | null
+    >`SUM(CASE WHEN ${userEvents.eventType} = 'page_leave' THEN ${userEvents.durationMs} ELSE NULL END)::bigint`,
     lastActiveAt: sql<Date | null>`MAX(${userEvents.createdAt})`,
   };
   const userStatsOrder = q.sortBy
@@ -221,32 +252,40 @@ export async function getUserStats(q: QueryOutputOf<typeof analyticsContract.use
   return buildListResult({
     page,
     pageSize,
-    count: () => db
-      .select({
-        total: sql<number>`COUNT(DISTINCT (${userEvents.tenantId}, ${userEvents.distinctId}))::int`,
-      })
-      .from(userEvents)
-      .where(where)
-      .then((r) => Number(r[0]?.total ?? 0)),
-    rows: () => withPagination(
+    count: () =>
       db
         .select({
-          tenantId: userEvents.tenantId,
-          distinctId: userEvents.distinctId,
-          userId: sql<number | null>`COALESCE(MAX(${analyticsUserProfiles.userId}), MAX(${userEvents.userId}))`,
-          memberId: sql<number | null>`COALESCE(MAX(${analyticsUserProfiles.memberId}), MAX(${userEvents.memberId}))`,
-          username: sql<string | null>`COALESCE(MAX(${analyticsUserProfiles.displayName}), MAX(${userEvents.username}))`,
-          ...userStatsMetrics,
+          total: sql<number>`COUNT(DISTINCT (${userEvents.tenantId}, ${userEvents.distinctId}))::int`,
         })
         .from(userEvents)
-        .leftJoin(analyticsUserProfiles, sql`${analyticsUserProfiles.tenantId} IS NOT DISTINCT FROM ${userEvents.tenantId}
-          AND ${analyticsUserProfiles.distinctId} = ${userEvents.distinctId}`)
         .where(where)
-        .groupBy(userEvents.tenantId, userEvents.distinctId)
-        .orderBy(userStatsOrder, userEvents.tenantId, userEvents.distinctId).$dynamic(),
-      page,
-      pageSize,
-    ),
+        .then((r) => Number(r[0]?.total ?? 0)),
+    rows: () =>
+      withPagination(
+        db
+          .select({
+            tenantId: userEvents.tenantId,
+            distinctId: userEvents.distinctId,
+            userId: sql<number | null>`COALESCE(MAX(${analyticsUserProfiles.userId}), MAX(${userEvents.userId}))`,
+            memberId: sql<number | null>`COALESCE(MAX(${analyticsUserProfiles.memberId}), MAX(${userEvents.memberId}))`,
+            username: sql<
+              string | null
+            >`COALESCE(MAX(${analyticsUserProfiles.displayName}), MAX(${userEvents.username}))`,
+            ...userStatsMetrics,
+          })
+          .from(userEvents)
+          .leftJoin(
+            analyticsUserProfiles,
+            sql`${analyticsUserProfiles.tenantId} IS NOT DISTINCT FROM ${userEvents.tenantId}
+          AND ${analyticsUserProfiles.distinctId} = ${userEvents.distinctId}`,
+          )
+          .where(where)
+          .groupBy(userEvents.tenantId, userEvents.distinctId)
+          .orderBy(userStatsOrder, userEvents.tenantId, userEvents.distinctId)
+          .$dynamic(),
+        page,
+        pageSize,
+      ),
     map: (r) => ({
       tenantId: r.tenantId,
       distinctId: r.distinctId!,
@@ -279,13 +318,24 @@ export async function listSessions(q: QueryOutputOf<typeof analyticsContract.ses
     page,
     pageSize,
     count: () => db.$count(analyticsSessions, where),
-    rows: () => withPagination(db
-      .select()
-      .from(analyticsSessions)
-      .where(where)
-      .orderBy(...(q.sortBy
-        ? [sql`${q.sortOrder === 'asc' ? asc(analyticsSessions[q.sortBy]) : desc(analyticsSessions[q.sortBy])} nulls last`, desc(analyticsSessions.id)]
-        : [desc(analyticsSessions.startedAt), desc(analyticsSessions.id)])).$dynamic(), page, pageSize),
+    rows: () =>
+      withPagination(
+        db
+          .select()
+          .from(analyticsSessions)
+          .where(where)
+          .orderBy(
+            ...(q.sortBy
+              ? [
+                  sql`${q.sortOrder === 'asc' ? asc(analyticsSessions[q.sortBy]) : desc(analyticsSessions[q.sortBy])} nulls last`,
+                  desc(analyticsSessions.id),
+                ]
+              : [desc(analyticsSessions.startedAt), desc(analyticsSessions.id)]),
+          )
+          .$dynamic(),
+        page,
+        pageSize,
+      ),
     map: (r) => ({
       id: r.id,
       sessionId: r.sessionId,
@@ -354,17 +404,23 @@ export async function getUserTimeline(input: QueryOutputOf<typeof analyticsContr
       })
       .from(userEvents)
       .where(where),
-    db.select({
-      userId: analyticsUserProfiles.userId,
-      memberId: analyticsUserProfiles.memberId,
-      username: analyticsUserProfiles.displayName,
-      firstSeenAt: analyticsUserProfiles.firstSeenAt,
-      lastSeenAt: analyticsUserProfiles.lastSeenAt,
-    }).from(analyticsUserProfiles).where(buildWhere(
-      eq(analyticsUserProfiles.distinctId, input.distinctId),
-      exactTenantCondition(analyticsUserProfiles.tenantId, input.tenantId ?? null),
-      tenantScope(analyticsUserProfiles),
-    )).limit(1),
+    db
+      .select({
+        userId: analyticsUserProfiles.userId,
+        memberId: analyticsUserProfiles.memberId,
+        username: analyticsUserProfiles.displayName,
+        firstSeenAt: analyticsUserProfiles.firstSeenAt,
+        lastSeenAt: analyticsUserProfiles.lastSeenAt,
+      })
+      .from(analyticsUserProfiles)
+      .where(
+        buildWhere(
+          eq(analyticsUserProfiles.distinctId, input.distinctId),
+          exactTenantCondition(analyticsUserProfiles.tenantId, input.tenantId ?? null),
+          tenantScope(analyticsUserProfiles),
+        ),
+      )
+      .limit(1),
   ]);
 
   const profile = profiles[0];
@@ -420,7 +476,13 @@ export async function getSessionTimeline(id: number, limitRaw?: number) {
       createdAt: userEvents.createdAt,
     })
     .from(userEvents)
-    .where(buildWhere(eq(userEvents.sessionId, sessionId), exactTenantCondition(userEvents.tenantId, session.tenantId), tenantScope(userEvents)))
+    .where(
+      buildWhere(
+        eq(userEvents.sessionId, sessionId),
+        exactTenantCondition(userEvents.tenantId, session.tenantId),
+        tenantScope(userEvents),
+      ),
+    )
     .orderBy(userEvents.createdAt, userEvents.id)
     .limit(limit);
 

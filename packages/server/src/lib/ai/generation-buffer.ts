@@ -55,11 +55,7 @@ export async function pushGenEvent(genId: string, event: string, data: string): 
 
 export async function finishGeneration(genId: string, conversationId: number): Promise<void> {
   try {
-    await redis
-      .multi()
-      .hset(metaKey(genId), 'status', 'done')
-      .del(activeKey(conversationId))
-      .exec();
+    await redis.multi().hset(metaKey(genId), 'status', 'done').del(activeKey(conversationId)).exec();
   } catch (err) {
     logger.warn('[ai-gen] finish failed', err);
   }
@@ -88,7 +84,9 @@ export async function readGenEvents(genId: string, offset: number): Promise<GenE
   for (const item of raw) {
     try {
       events.push(JSON.parse(item) as GenEvent);
-    } catch { /* 忽略坏数据 */ }
+    } catch {
+      /* 忽略坏数据 */
+    }
   }
   return events;
 }

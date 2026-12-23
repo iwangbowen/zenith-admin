@@ -11,33 +11,35 @@ import { includesKeyword, matchesFilter } from '@/mocks/utils/filter';
 import { mockAppSecrets } from './oauth2-apps';
 
 let nextId = 102;
-let apps: OAuth2Client[] = [{
-  id: 101,
-  clientId: 'sandbox-demo-developer-app',
-  clientSecretPrefix: 'oas_demo...',
-  name: '我的沙箱应用',
-  description: '用于体验开放平台自助接入流程',
-  logoUrl: null,
-  redirectUris: ['https://example.com/oauth/callback'],
-  allowedScopes: ['openid', 'profile', 'data:read'],
-  grantTypes: ['authorization_code', 'refresh_token'],
-  isPublic: false,
-  ratePlanId: 1,
-  signEnabled: true,
-  ipAllowlist: [],
-  environment: 'sandbox',
-  reviewStatus: 'draft',
-  reviewComment: null,
-  submittedAt: null,
-  reviewedAt: null,
-  reviewedBy: null,
-  previousSecretExpiresAt: null,
-  status: 'enabled',
-  ownerId: 1,
-  tenantId: null,
-  createdAt: '2026-07-15 10:00:00',
-  updatedAt: '2026-07-15 10:00:00',
-}];
+let apps: OAuth2Client[] = [
+  {
+    id: 101,
+    clientId: 'sandbox-demo-developer-app',
+    clientSecretPrefix: 'oas_demo...',
+    name: '我的沙箱应用',
+    description: '用于体验开放平台自助接入流程',
+    logoUrl: null,
+    redirectUris: ['https://example.com/oauth/callback'],
+    allowedScopes: ['openid', 'profile', 'data:read'],
+    grantTypes: ['authorization_code', 'refresh_token'],
+    isPublic: false,
+    ratePlanId: 1,
+    signEnabled: true,
+    ipAllowlist: [],
+    environment: 'sandbox',
+    reviewStatus: 'draft',
+    reviewComment: null,
+    submittedAt: null,
+    reviewedAt: null,
+    reviewedBy: null,
+    previousSecretExpiresAt: null,
+    status: 'enabled',
+    ownerId: 1,
+    tenantId: null,
+    createdAt: '2026-07-15 10:00:00',
+    updatedAt: '2026-07-15 10:00:00',
+  },
+];
 const secret = () => `oas_mock_${Math.random().toString(36).slice(2)}${Date.now()}`;
 
 /** 供签名验签 Mock 按 AppKey 查找开发者侧应用 */
@@ -48,19 +50,45 @@ export function getDeveloperMockApps(): OAuth2Client[] {
 /** 端点目录：网关核心端点与演示用的两条 CMS 端点均取自契约 */
 const DEBUG_ENDPOINTS: OpenApiDebugEndpoint[] = [
   { method: 'GET', path: urlOf(openGatewayContract.ping), summary: openGatewayContract.ping.summary, scope: null },
-  { method: 'GET', path: urlOf(openGatewayContract.echoQuery), summary: openGatewayContract.echoQuery.summary, scope: 'data:read' },
-  { method: 'POST', path: urlOf(openGatewayContract.echoBody), summary: openGatewayContract.echoBody.summary, scope: 'data:write' },
-  { method: 'GET', path: urlOf(openGatewayContract.userinfo), summary: openGatewayContract.userinfo.summary, scope: 'user:read' },
-  { method: 'GET', path: openCmsContract.channels.fullPath, summary: openCmsContract.channels.summary, scope: 'cms:read' },
-  { method: 'GET', path: openCmsContract.contents.fullPath, summary: openCmsContract.contents.summary, scope: 'cms:read' },
+  {
+    method: 'GET',
+    path: urlOf(openGatewayContract.echoQuery),
+    summary: openGatewayContract.echoQuery.summary,
+    scope: 'data:read',
+  },
+  {
+    method: 'POST',
+    path: urlOf(openGatewayContract.echoBody),
+    summary: openGatewayContract.echoBody.summary,
+    scope: 'data:write',
+  },
+  {
+    method: 'GET',
+    path: urlOf(openGatewayContract.userinfo),
+    summary: openGatewayContract.userinfo.summary,
+    scope: 'user:read',
+  },
+  {
+    method: 'GET',
+    path: openCmsContract.channels.fullPath,
+    summary: openCmsContract.channels.summary,
+    scope: 'cms:read',
+  },
+  {
+    method: 'GET',
+    path: openCmsContract.contents.fullPath,
+    summary: openCmsContract.contents.summary,
+    scope: 'cms:read',
+  },
 ];
 
 export const developerAppsHandlers = [
   mock(developerAppContract.list, ({ query, ok, paginate }) => {
-    const filtered = apps.filter((app) =>
-      includesKeyword(query.keyword, app.name)
-      && matchesFilter(app.environment, query.environment)
-      && matchesFilter(app.reviewStatus, query.reviewStatus),
+    const filtered = apps.filter(
+      (app) =>
+        includesKeyword(query.keyword, app.name) &&
+        matchesFilter(app.environment, query.environment) &&
+        matchesFilter(app.reviewStatus, query.reviewStatus),
     );
     return ok(paginate(sortMockRows(filtered, query)));
   }),

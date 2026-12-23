@@ -22,7 +22,9 @@ export default function WorkflowHandoverModal({ visible, onClose }: Readonly<Pro
   const previewSequence = useRef(0);
   const formApi = useRef<FormApi | null>(null);
   const { userOptions, ensureLoaded } = useUserOptions();
-  useEffect(() => { if (visible) void ensureLoaded(); }, [visible, ensureLoaded]);
+  useEffect(() => {
+    if (visible) void ensureLoaded();
+  }, [visible, ensureLoaded]);
   const previewMutation = useWorkflowHandoverPreview();
   const handoverMutation = useWorkflowHandover();
   const [fromUserId, setFromUserId] = useState<number | null>(null);
@@ -47,14 +49,22 @@ export default function WorkflowHandoverModal({ visible, onClose }: Readonly<Pro
     try {
       const next = await previewMutation.mutateAsync({ query: { fromUserId: v } });
       if (sequence === previewSequence.current) setPreview(next);
-    } catch { /* request 层已提示 */ }
+    } catch {
+      /* request 层已提示 */
+    }
   };
 
   const submit = async () => {
     try {
-      const values = await formApi.current?.validate() as { toUserId: number; comment?: string };
-      if (!fromUserId) { Toast.warning('请选择交接人'); return; }
-      if (values.toUserId === fromUserId) { Toast.error('接手人不能与交接人相同'); return; }
+      const values = (await formApi.current?.validate()) as { toUserId: number; comment?: string };
+      if (!fromUserId) {
+        Toast.warning('请选择交接人');
+        return;
+      }
+      if (values.toUserId === fromUserId) {
+        Toast.error('接手人不能与交接人相同');
+        return;
+      }
       const res = await handoverMutation.mutateAsync({
         body: {
           fromUserId,
@@ -67,7 +77,9 @@ export default function WorkflowHandoverModal({ visible, onClose }: Readonly<Pro
       setResult(res);
       if (res.failed === 0) Toast.success(`已交接 ${res.succeeded}/${res.taskTotal} 条待办`);
       else Toast.warning(`交接完成：成功 ${res.succeeded} 条，失败 ${res.failed} 条，请查看明细`);
-    } catch { /* validation or request */ }
+    } catch {
+      /* validation or request */
+    }
   };
 
   const totalTasks = (preview?.pendingTaskCount ?? 0) + (preview?.waitingTaskCount ?? 0);
@@ -76,13 +88,34 @@ export default function WorkflowHandoverModal({ visible, onClose }: Readonly<Pro
     <AppModal
       title="离职交接"
       visible={visible}
-      onCancel={() => { reset(); onClose(); }}
-      onOk={result ? () => { reset(); onClose(); } : () => void submit()}
+      onCancel={() => {
+        reset();
+        onClose();
+      }}
+      onOk={
+        result
+          ? () => {
+              reset();
+              onClose();
+            }
+          : () => void submit()
+      }
       okText={result ? '完成' : '执行交接'}
-      okButtonProps={{ loading: handoverMutation.isPending, type: 'primary', disabled: !result && (!preview || totalTasks + (preview?.delegationCount ?? 0) === 0) }}
+      okButtonProps={{
+        loading: handoverMutation.isPending,
+        type: 'primary',
+        disabled: !result && (!preview || totalTasks + (preview?.delegationCount ?? 0) === 0),
+      }}
       style={{ width: 560 }}
     >
-      <Form getFormApi={(api) => { formApi.current = api; }} labelPosition="left" labelWidth={90} disabled={!!result}>
+      <Form
+        getFormApi={(api) => {
+          formApi.current = api;
+        }}
+        labelPosition="left"
+        labelWidth={90}
+        disabled={!!result}
+      >
         <Form.Slot label="交接人">
           <Select
             filter
@@ -108,13 +141,13 @@ export default function WorkflowHandoverModal({ visible, onClose }: Readonly<Pro
                   fullMode={false}
                   closeIcon={null}
                   type="warning"
-                  description={(
+                  description={
                     <span>
                       {preview.affectedDefinitions.length} 个已发布流程将其写死为指定审批人（
                       {preview.affectedDefinitions.map((d) => `${d.name}：${d.nodeNames.join('、')}`).join('；')}
                       ），请在流程设计器中另行调整。
                     </span>
-                  )}
+                  }
                 />
               )}
               {totalTasks + preview.delegationCount === 0 && (
@@ -133,7 +166,11 @@ export default function WorkflowHandoverModal({ visible, onClose }: Readonly<Pro
           style={{ width: '100%' }}
         />
         <Form.Slot label="代理规则">
-          <Checkbox checked={disableDelegations} onChange={(e) => setDisableDelegations(!!e.target.checked)} disabled={!!result}>
+          <Checkbox
+            checked={disableDelegations}
+            onChange={(e) => setDisableDelegations(!!e.target.checked)}
+            disabled={!!result}
+          >
             同时停用其名下启用中的审批代理规则
           </Checkbox>
         </Form.Slot>
@@ -142,7 +179,8 @@ export default function WorkflowHandoverModal({ visible, onClose }: Readonly<Pro
       {result && (
         <div style={{ marginTop: 12 }}>
           <Typography.Text strong>
-            交接结果：成功 {result.succeeded} / {result.taskTotal} 条{result.delegationsDisabled > 0 ? `，已停用代理 ${result.delegationsDisabled} 条` : ''}
+            交接结果：成功 {result.succeeded} / {result.taskTotal} 条
+            {result.delegationsDisabled > 0 ? `，已停用代理 ${result.delegationsDisabled} 条` : ''}
           </Typography.Text>
           {result.results.length > 0 && (
             <Table
@@ -156,8 +194,11 @@ export default function WorkflowHandoverModal({ visible, onClose }: Readonly<Pro
                 { title: '申请标题', dataIndex: 'title', ellipsis: true },
                 { title: '节点', dataIndex: 'nodeName', width: 120 },
                 {
-                  title: '结果', dataIndex: 'success', width: 140,
-                  render: (ok: boolean, r) => (ok ? <Tag color="green">已移交</Tag> : <Tag color="red">{r.message ?? '失败'}</Tag>),
+                  title: '结果',
+                  dataIndex: 'success',
+                  width: 140,
+                  render: (ok: boolean, r) =>
+                    ok ? <Tag color="green">已移交</Tag> : <Tag color="red">{r.message ?? '失败'}</Tag>,
                 },
               ]}
             />

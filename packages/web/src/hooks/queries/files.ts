@@ -1,7 +1,14 @@
 // oxlint-disable-next-line no-restricted-imports -- H5 保留：手写 useQuery / useMutation 的理由见本文件对应 hook 的注释；queryKey 仍由 contractKey 生成
 import { keepPreviousData, useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import type { OutputOf, QueryOf } from '@zenith/shared/core';
-import { fileAuditContract, fileContract, UPLOAD_CHUNK_MIN_BYTES, type FileAccessPurpose, type FileAccessUrl, type ManagedFileAudit } from '@zenith/shared/platform';
+import {
+  fileAuditContract,
+  fileContract,
+  UPLOAD_CHUNK_MIN_BYTES,
+  type FileAccessPurpose,
+  type FileAccessUrl,
+  type ManagedFileAudit,
+} from '@zenith/shared/platform';
 import { api, contractKey, createResourceQueries, urlOf, useApiQuery } from '@/lib/contract-query';
 import { unwrap } from '@/lib/query';
 import { request } from '@/utils/request';
@@ -48,7 +55,11 @@ export function useFileAuditList(query: FileAuditListParams, enabled = true) {
 
 /** 受控文件审计详情 */
 export function useFileAuditDetail(id: string | undefined, enabled = true) {
-  return useApiQuery<typeof fileAuditContract.detail, ManagedFileAudit>(fileAuditContract.detail, { params: { id: id ?? '' } }, { enabled: enabled && !!id });
+  return useApiQuery<typeof fileAuditContract.detail, ManagedFileAudit>(
+    fileAuditContract.detail,
+    { params: { id: id ?? '' } },
+    { enabled: enabled && !!id },
+  );
 }
 
 /**
@@ -75,25 +86,32 @@ export function useUploadFile(runtime: { allowDirect?: boolean } = {}) {
     mutationFn: async ({ formData, onProgress, signal, visibility }: UploadVariables) => {
       if (visibility) formData.append('visibility', visibility);
       const files = formData.getAll('file').filter((value): value is File => value instanceof File);
-      const proxy = (file?: File) => request.postForm<OutputOf<typeof fileContract.upload>>(
-        urlOf(fileContract.upload),
-        file ? formDataWithFile(file, formData) : formData,
-        { onProgress, signal },
-      ).then(unwrap);
+      const proxy = (file?: File) =>
+        request
+          .postForm<OutputOf<typeof fileContract.upload>>(
+            urlOf(fileContract.upload),
+            file ? formDataWithFile(file, formData) : formData,
+            { onProgress, signal },
+          )
+          .then(unwrap);
       if (visibility === 'restricted' || runtime.allowDirect === false || files.length === 0) {
         return proxy();
       }
-      const uploaded = await Promise.all(files.map((file) => uploadManagedFileAuto(file, {
-        onProgress,
-        signal,
-        allowDirect: runtime.allowDirect,
-        proxy: async () => {
-          const list = await proxy(file);
-          const first = list[0];
-          if (!first) throw new Error('上传失败');
-          return first;
-        },
-      })));
+      const uploaded = await Promise.all(
+        files.map((file) =>
+          uploadManagedFileAuto(file, {
+            onProgress,
+            signal,
+            allowDirect: runtime.allowDirect,
+            proxy: async () => {
+              const list = await proxy(file);
+              const first = list[0];
+              if (!first) throw new Error('上传失败');
+              return first;
+            },
+          }),
+        ),
+      );
       return uploaded;
     },
     onSuccess: () => invalidateAfterFilesAdded(qc),
@@ -122,13 +140,20 @@ interface DirectUploadVariables {
 export function useDirectUploadFile() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async ({ file, contentHash, onProgress, signal, storageConfigId, abortOnFailure }: DirectUploadVariables) => {
+    mutationFn: async ({
+      file,
+      contentHash,
+      onProgress,
+      signal,
+      storageConfigId,
+      abortOnFailure,
+    }: DirectUploadVariables) => {
       if (import.meta.env.VITE_DEMO_MODE === 'true') {
         const formData = new FormData();
         formData.append('file', file);
-        const uploaded = await request.postForm<OutputOf<typeof fileContract.upload>>(
-          urlOf(fileContract.upload), formData, { onProgress, signal },
-        ).then(unwrap);
+        const uploaded = await request
+          .postForm<OutputOf<typeof fileContract.upload>>(urlOf(fileContract.upload), formData, { onProgress, signal })
+          .then(unwrap);
         return uploaded[0];
       }
       return directMultipartUpload({ file, contentHash, storageConfigId, onProgress, signal, abortOnFailure });
@@ -145,9 +170,14 @@ export function useUploadOneFile() {
   return useMutation({
     mutationFn: async ({ formData, onProgress, signal, visibility }: UploadVariables) => {
       const file = formData.get('file');
-      const proxy = () => request.postForm<OutputOf<typeof fileContract.uploadOne>>(
-        urlOf(fileContract.uploadOne), formData, { onProgress, signal, silent: true },
-      ).then(unwrap);
+      const proxy = () =>
+        request
+          .postForm<OutputOf<typeof fileContract.uploadOne>>(urlOf(fileContract.uploadOne), formData, {
+            onProgress,
+            signal,
+            silent: true,
+          })
+          .then(unwrap);
       if (visibility === 'restricted' || !(file instanceof File)) return proxy();
       return uploadManagedFileAuto(file, { onProgress, signal, proxy });
     },

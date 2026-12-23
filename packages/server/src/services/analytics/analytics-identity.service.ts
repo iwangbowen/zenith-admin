@@ -41,14 +41,16 @@ export async function upsertIdentityBindings(executor: DbExecutor, bindings: Ide
   if (bindings.length === 0) return;
   await executor
     .insert(analyticsIdentityMap)
-    .values(bindings.map((b) => ({
-      tenantId: b.tenantId,
-      anonymousId: b.anonymousId,
-      distinctId: b.distinctId,
-      identityType: b.identityType,
-      userId: b.userId,
-      memberId: b.memberId,
-    })))
+    .values(
+      bindings.map((b) => ({
+        tenantId: b.tenantId,
+        anonymousId: b.anonymousId,
+        distinctId: b.distinctId,
+        identityType: b.identityType,
+        userId: b.userId,
+        memberId: b.memberId,
+      })),
+    )
     .onConflictDoNothing();
 }
 
@@ -56,7 +58,12 @@ export async function upsertIdentityBindings(executor: DbExecutor, bindings: Ide
 export async function resolveAnonymousMappings(
   anonymousIds: string[],
   tenantId: number | null,
-): Promise<Map<string, { distinctId: string; identityType: AnalyticsIdentityType; userId: number | null; memberId: number | null }>> {
+): Promise<
+  Map<
+    string,
+    { distinctId: string; identityType: AnalyticsIdentityType; userId: number | null; memberId: number | null }
+  >
+> {
   if (anonymousIds.length === 0) return new Map();
   const rows = await db
     .select({
@@ -67,8 +74,18 @@ export async function resolveAnonymousMappings(
       memberId: analyticsIdentityMap.memberId,
     })
     .from(analyticsIdentityMap)
-    .where(and(inArray(analyticsIdentityMap.anonymousId, anonymousIds), tenantMatch(analyticsIdentityMap.tenantId, tenantId)));
-  return new Map(rows.map((r) => [r.anonymousId, { distinctId: r.distinctId, identityType: r.identityType, userId: r.userId, memberId: r.memberId }]));
+    .where(
+      and(
+        inArray(analyticsIdentityMap.anonymousId, anonymousIds),
+        tenantMatch(analyticsIdentityMap.tenantId, tenantId),
+      ),
+    );
+  return new Map(
+    rows.map((r) => [
+      r.anonymousId,
+      { distinctId: r.distinctId, identityType: r.identityType, userId: r.userId, memberId: r.memberId },
+    ]),
+  );
 }
 
 /**
@@ -82,15 +99,18 @@ export async function mergeAnonymousIdentity(binding: IdentityBinding): Promise<
     const merged = await tx
       .update(userEvents)
       .set({ distinctId })
-      .where(and(
-        eq(userEvents.anonymousId, anonymousId),
-        isNull(userEvents.userId),
-        isNull(userEvents.memberId),
-        sql`${userEvents.distinctId} <> ${distinctId}`,
-        exactTenantCondition(userEvents.tenantId, tenantId),
-      )).returning({ date: userEvents.createdAt });
+      .where(
+        and(
+          eq(userEvents.anonymousId, anonymousId),
+          isNull(userEvents.userId),
+          isNull(userEvents.memberId),
+          sql`${userEvents.distinctId} <> ${distinctId}`,
+          exactTenantCondition(userEvents.tenantId, tenantId),
+        ),
+      )
+      .returning({ date: userEvents.createdAt });
     const today = formatDate(new Date());
-    const changedDays = [...new Set(merged.map(event => formatDate(event.date)).filter(day => day < today))];
+    const changedDays = [...new Set(merged.map((event) => formatDate(event.date)).filter((day) => day < today))];
     if (changedDays.length) await invalidateAnalyticsRollupDates(tx, tenantId, changedDays);
 
     // 2) 匿名会话归属登录身份（匿名会话行 distinct_id = sessionId，需经 user_events 关联定位）
@@ -123,10 +143,12 @@ export async function mergeAnonymousIdentity(binding: IdentityBinding): Promise<
     `);
     await tx
       .delete(analyticsUserProfiles)
-      .where(and(
-        eq(analyticsUserProfiles.distinctId, anonymousId),
-        exactTenantCondition(analyticsUserProfiles.tenantId, tenantId),
-      ));
+      .where(
+        and(
+          eq(analyticsUserProfiles.distinctId, anonymousId),
+          exactTenantCondition(analyticsUserProfiles.tenantId, tenantId),
+        ),
+      );
   });
 }
 

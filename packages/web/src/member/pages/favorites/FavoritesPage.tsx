@@ -37,7 +37,13 @@ export default function FavoritesPage() {
         emptyDescription="在前台内容页点击「收藏」即可同步到这里"
         meta={(item) => <>收藏于 {item.createdAt}</>}
         extra={(item) => (
-          <Button size="small" theme="borderless" type="danger" icon={<Trash2 size={14} />} onClick={() => handleRemove(item.contentId, item.title)} />
+          <Button
+            size="small"
+            theme="borderless"
+            type="danger"
+            icon={<Trash2 size={14} />}
+            onClick={() => handleRemove(item.contentId, item.title)}
+          />
         )}
       />
     </MemberPage>

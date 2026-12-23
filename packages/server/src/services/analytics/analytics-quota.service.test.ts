@@ -53,7 +53,13 @@ describe('analytics quota service', () => {
 
   it('reads today usage for multiple sites', async () => {
     mget.mockResolvedValue(['5', null, '20']);
-    await expect(getSiteQuotaUsage([1, 2, 3])).resolves.toEqual(new Map([[1, 5], [2, 0], [3, 20]]));
+    await expect(getSiteQuotaUsage([1, 2, 3])).resolves.toEqual(
+      new Map([
+        [1, 5],
+        [2, 0],
+        [3, 20],
+      ]),
+    );
   });
 
   it('refunds consumed quota best-effort', async () => {

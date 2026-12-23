@@ -12,16 +12,19 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('../../db', () => ({
   db: {
-    execute: async () => { if (mocks.dbDown) throw new Error('db down'); return []; },
+    execute: async () => {
+      if (mocks.dbDown) throw new Error('db down');
+      return [];
+    },
     $count: async () => mocks.workerNodes,
   },
 }));
 vi.mock('../../lib/invalidation-bus', async (original) => ({
-  ...await original<typeof import('../../lib/invalidation-bus')>(),
+  ...(await original<typeof import('../../lib/invalidation-bus')>()),
   invalidationBusState: () => mocks.bus,
 }));
 vi.mock('../../lib/ws-fanout', async (importOriginal) => ({
-  ...await importOriginal<typeof import('../../lib/ws-fanout')>(),
+  ...(await importOriginal<typeof import('../../lib/ws-fanout')>()),
   wsFanoutState: () => mocks.fanout,
 }));
 vi.mock('../../lib/health-probe-state', () => ({
@@ -29,11 +32,13 @@ vi.mock('../../lib/health-probe-state', () => ({
   backgroundJobsHealth: () => mocks.backgroundJobs,
 }));
 vi.mock('../../lib/pg-boss-scheduler', async (importOriginal) => ({
-  ...await importOriginal<typeof import('../../lib/pg-boss-scheduler')>(),
+  ...(await importOriginal<typeof import('../../lib/pg-boss-scheduler')>()),
   countActiveWorkerNodes: async () => mocks.workerNodes,
   getSchedulerIntrospection: () => ({ initialized: mocks.scheduler }),
 }));
-vi.mock('../../lib/logger', () => ({ default: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn(), child: vi.fn() } }));
+vi.mock('../../lib/logger', () => ({
+  default: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn(), child: vi.fn() },
+}));
 
 type HealthApp = typeof import('./health').default;
 
@@ -47,7 +52,9 @@ const stubConfigBase = {
 
 async function loadHealth(roles: { api: boolean; worker: boolean; list: string[] }): Promise<HealthApp> {
   vi.resetModules();
-  vi.doMock('../../config', () => ({ config: { ...stubConfigBase, roles: { ...roles, explicit: true, label: roles.list.join(',') } } }));
+  vi.doMock('../../config', () => ({
+    config: { ...stubConfigBase, roles: { ...roles, explicit: true, label: roles.list.join(',') } },
+  }));
   try {
     return (await import('./health')).default;
   } finally {
@@ -57,12 +64,20 @@ async function loadHealth(roles: { api: boolean; worker: boolean; list: string[]
 
 async function check(app: HealthApp) {
   const res = await app.request('/');
-  return { status: res.status, body: (await res.json()) as { data: { status: string; roles: string[]; checks: Record<string, string> } } };
+  return {
+    status: res.status,
+    body: (await res.json()) as { data: { status: string; roles: string[]; checks: Record<string, string> } },
+  };
 }
 
 async function probe(app: HealthApp, path: string) {
   const res = await app.request(path);
-  return { status: res.status, body: (await res.json()) as { data: { status: string; ready: boolean; version: string; roles: string[]; checks: Record<string, string> } } };
+  return {
+    status: res.status,
+    body: (await res.json()) as {
+      data: { status: string; ready: boolean; version: string; roles: string[]; checks: Record<string, string> };
+    },
+  };
 }
 
 // Contract routing and the scheduler load the complete shared/schema graph.
@@ -89,15 +104,28 @@ describe('canonical probes', () => {
     const app = await loadHealth({ api: true, worker: false, list: ['api'] });
     const live = await probe(app, '/livez');
     expect(live.status).toBe(200);
-    expect(live.body.data).toMatchObject({ status: 'ok', ready: true, version: expect.any(String), roles: ['api'], checks: { process: 'ok' } });
+    expect(live.body.data).toMatchObject({
+      status: 'ok',
+      ready: true,
+      version: expect.any(String),
+      roles: ['api'],
+      checks: { process: 'ok' },
+    });
 
     const startup = await probe(app, '/startupz');
     expect(startup.status).toBe(200);
-    expect(startup.body.data).toMatchObject({ ready: true, checks: { process: 'ok', application: 'ok', scheduler: 'ok' } });
+    expect(startup.body.data).toMatchObject({
+      ready: true,
+      checks: { process: 'ok', application: 'ok', scheduler: 'ok' },
+    });
 
     const ready = await probe(app, '/readyz');
     expect(ready.status).toBe(200);
-    expect(ready.body.data).toMatchObject({ status: 'degraded', ready: true, checks: { database: 'ok', redis: 'ok', wsFanout: 'degraded', workers: 'ok' } });
+    expect(ready.body.data).toMatchObject({
+      status: 'degraded',
+      ready: true,
+      checks: { database: 'ok', redis: 'ok', wsFanout: 'degraded', workers: 'ok' },
+    });
   });
 
   it('returns 503 while startup or readiness required dependencies are unavailable', async () => {
@@ -120,7 +148,13 @@ describe('GET /api/health 按角色输出', () => {
     const { status, body } = await check(await loadHealth({ api: true, worker: false, list: ['api'] }));
     expect(status).toBe(200);
     expect(body.data.roles).toEqual(['api']);
-    expect(body.data.checks).toMatchObject({ database: 'ok', redis: 'ok', invalidationBus: 'ok', wsFanout: 'ok', workers: 'ok' });
+    expect(body.data.checks).toMatchObject({
+      database: 'ok',
+      redis: 'ok',
+      invalidationBus: 'ok',
+      wsFanout: 'ok',
+      workers: 'ok',
+    });
     expect(body.data.status).toBe('ok');
   });
 

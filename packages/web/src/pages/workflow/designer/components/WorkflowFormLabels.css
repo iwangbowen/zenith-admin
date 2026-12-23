@@ -1,7 +1,7 @@
 /* WORD JOINER 将必填星号和标签末尾保留在同一行。 */
 .wf-form-required-label::after,
 .wf-form .semi-form-field-label-required .semi-form-field-label-text::after {
-  content: "\2060*";
+  content: '\2060*';
 }
 
 .wf-form-required-label::after {

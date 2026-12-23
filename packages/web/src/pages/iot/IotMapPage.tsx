@@ -12,7 +12,9 @@ const IotDeviceDetailDrawer = lazy(() => import('./IotDeviceDetailDrawer'));
 /** 地图区域外框：定尺寸 + position: relative，lazy 地图与其兜底都铺满它，切换时不跳版 */
 const MAP_FRAME_STYLE: CSSProperties = {
   position: 'relative',
-  width: '100%', height: 'calc(100vh - 280px)', minHeight: 420,
+  width: '100%',
+  height: 'calc(100vh - 280px)',
+  minHeight: 420,
   borderRadius: 'var(--semi-border-radius-medium)',
   border: '1px solid var(--semi-color-border)',
   overflow: 'hidden',
@@ -46,11 +48,19 @@ export default function IotMapPage() {
       </StatGrid>
       <div style={MAP_FRAME_STYLE}>
         <Suspense
-          fallback={(
-            <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          fallback={
+            <div
+              style={{
+                position: 'absolute',
+                inset: 0,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
               <PageLoading inline />
             </div>
-          )}
+          }
         >
           <IotDeviceMap devices={devices} loading={listQuery.isLoading} onSelect={handleSelect} />
         </Suspense>

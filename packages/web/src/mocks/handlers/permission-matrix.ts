@@ -1,4 +1,11 @@
-import { apiCatalogContract, permissionCatalogContract, permissionMatrixContract, type ApiCatalog, type RolePermissionSet, type UserPermissionSet } from '@zenith/shared/identity';
+import {
+  apiCatalogContract,
+  permissionCatalogContract,
+  permissionMatrixContract,
+  type ApiCatalog,
+  type RolePermissionSet,
+  type UserPermissionSet,
+} from '@zenith/shared/identity';
 import { buildApiCatalog } from '@zenith/shared/permission-catalog';
 import { mockMenus } from '@/mocks/data/menus';
 import { buildPermissionDirectory } from '@zenith/shared/permission-features';
@@ -19,7 +26,7 @@ function permissionsOfMenuIds(menuIds: readonly number[]): string[] {
   return [...new Set(codes)].sort();
 }
 
-function toRoleSet(role: typeof mockRoles[number]): RolePermissionSet {
+function toRoleSet(role: (typeof mockRoles)[number]): RolePermissionSet {
   const superAdmin = role.code === 'super_admin';
   return {
     id: role.id,
@@ -28,12 +35,14 @@ function toRoleSet(role: typeof mockRoles[number]): RolePermissionSet {
     status: role.status,
     tenantId: null,
     superAdmin,
-    permissions: superAdmin ? [] : [...new Set([...(role.permissionCodes ?? []), ...permissionsOfMenuIds(role.menuIds ?? [])])].sort(),
+    permissions: superAdmin
+      ? []
+      : [...new Set([...(role.permissionCodes ?? []), ...permissionsOfMenuIds(role.menuIds ?? [])])].sort(),
   };
 }
 
 export const permissionMatrixHandlers = [
-  mock(apiCatalogContract.get, ({ ok }) => ok(cachedCatalog ??= buildApiCatalog())),
+  mock(apiCatalogContract.get, ({ ok }) => ok((cachedCatalog ??= buildApiCatalog()))),
   mock(permissionCatalogContract.directory, ({ ok }) => ok(buildPermissionDirectory(mockMenus))),
   mock(permissionMatrixContract.roles, ({ ok }) => ok(mockRoles.map(toRoleSet))),
   mock(permissionMatrixContract.user, ({ params, ok }) => {
@@ -48,7 +57,15 @@ export const permissionMatrixHandlers = [
       tenantId: user.tenantId ?? null,
       superAdmin,
       roles: roles.map(({ id, name, code }) => ({ id, name, code })),
-      permissions: superAdmin ? [] : [...new Set(roles.filter(r => r.status === 'enabled').flatMap(r => [...(r.permissionCodes ?? []), ...permissionsOfMenuIds(r.menuIds ?? [])]))].sort(),
+      permissions: superAdmin
+        ? []
+        : [
+            ...new Set(
+              roles
+                .filter((r) => r.status === 'enabled')
+                .flatMap((r) => [...(r.permissionCodes ?? []), ...permissionsOfMenuIds(r.menuIds ?? [])]),
+            ),
+          ].sort(),
     };
     return ok(set);
   }),

@@ -60,7 +60,9 @@ export function useFsShortcuts(ctx: ShortcutContext, handlers: ShortcutHandlers)
       },
       {
         hotkey: appHotkeys['fileManager.paste'],
-        callback: () => { void handlers.handlePaste(); },
+        callback: () => {
+          void handlers.handlePaste();
+        },
         options: { enabled: active && ctx.clipboard != null },
       },
       {
@@ -68,7 +70,11 @@ export function useFsShortcuts(ctx: ShortcutContext, handlers: ShortcutHandlers)
         callback: () => {
           confirmDelete({
             title: `确定删除选中的 ${selEntries.length} 项吗？`,
-            content: selEntries.slice(0, 5).map((en) => en.name).join('、') + (selEntries.length > 5 ? ` 等 ${selEntries.length} 项` : ''),
+            content:
+              selEntries
+                .slice(0, 5)
+                .map((en) => en.name)
+                .join('、') + (selEntries.length > 5 ? ` 等 ${selEntries.length} 项` : ''),
             onOk: () => handlers.handleDelete(selEntries.map((en) => en.path)),
           });
         },

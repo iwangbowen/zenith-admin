@@ -53,14 +53,44 @@ const FieldNode = memo(({ data, selected }: NodeProps) => {
         transition: 'opacity 120ms',
       }}
     >
-      <Handle type="target" position={Position.Left} style={{ background: 'var(--semi-color-primary)', width: 6, height: 6 }} />
-      <Handle type="source" position={Position.Right} style={{ background: 'var(--semi-color-primary)', width: 6, height: 6 }} />
-      <div style={{ fontSize: 13, fontWeight: 600, color: d.missing ? 'var(--semi-color-danger)' : 'var(--semi-color-text-0)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-        {d.label}{d.missing ? '（缺失）' : ''}
+      <Handle
+        type="target"
+        position={Position.Left}
+        style={{ background: 'var(--semi-color-primary)', width: 6, height: 6 }}
+      />
+      <Handle
+        type="source"
+        position={Position.Right}
+        style={{ background: 'var(--semi-color-primary)', width: 6, height: 6 }}
+      />
+      <div
+        style={{
+          fontSize: 13,
+          fontWeight: 600,
+          color: d.missing ? 'var(--semi-color-danger)' : 'var(--semi-color-text-0)',
+          whiteSpace: 'nowrap',
+          overflow: 'hidden',
+          textOverflow: 'ellipsis',
+        }}
+      >
+        {d.label}
+        {d.missing ? '（缺失）' : ''}
       </div>
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: 6, marginTop: 2 }}>
         <span style={{ fontSize: 10, color: 'var(--semi-color-text-2)' }}>{d.typeLabel}</span>
-        <span style={{ fontSize: 10, color: 'var(--semi-color-text-2)', fontFamily: 'var(--semi-font-family-mono, monospace)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: 110 }}>{d.fieldKey}</span>
+        <span
+          style={{
+            fontSize: 10,
+            color: 'var(--semi-color-text-2)',
+            fontFamily: 'var(--semi-font-family-mono, monospace)',
+            whiteSpace: 'nowrap',
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+            maxWidth: 110,
+          }}
+        >
+          {d.fieldKey}
+        </span>
       </div>
     </div>
   );
@@ -70,7 +100,12 @@ FieldNode.displayName = 'FieldNode';
 const nodeTypes = { field: FieldNode };
 
 function layoutFieldGraph(nodes: RFNode[], edges: RFEdge[]): RFNode[] {
-  return layoutWithDagre(nodes, edges, { rankdir: 'LR', nodesep: 24, ranksep: 90, nodeSize: { width: NODE_WIDTH, height: NODE_HEIGHT } });
+  return layoutWithDagre(nodes, edges, {
+    rankdir: 'LR',
+    nodesep: 24,
+    ranksep: 90,
+    nodeSize: { width: NODE_WIDTH, height: NODE_HEIGHT },
+  });
 }
 
 function FieldDependencyGraphInner({ fields }: Readonly<{ fields: WorkflowFormField[] }>) {
@@ -86,7 +121,10 @@ function FieldDependencyGraphInner({ fields }: Readonly<{ fields: WorkflowFormFi
 
   const connectedKeys = useMemo(() => {
     const s = new Set<string>();
-    graph.edges.forEach((e) => { s.add(e.source); s.add(e.target); });
+    graph.edges.forEach((e) => {
+      s.add(e.source);
+      s.add(e.target);
+    });
     return s;
   }, [graph.edges]);
 
@@ -157,20 +195,53 @@ function FieldDependencyGraphInner({ fields }: Readonly<{ fields: WorkflowFormFi
   }
 
   return (
-    <div style={{ width: '100%', height: 560, border: '1px solid var(--semi-color-border)', borderRadius: 'var(--semi-border-radius-medium)', background: 'var(--surface-card)', display: 'flex', flexDirection: 'column' }}>
-      <div style={{ padding: '6px 10px', borderBottom: '1px solid var(--semi-color-border)', background: 'var(--semi-color-fill-0)', flexShrink: 0, display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+    <div
+      style={{
+        width: '100%',
+        height: 560,
+        border: '1px solid var(--semi-color-border)',
+        borderRadius: 'var(--semi-border-radius-medium)',
+        background: 'var(--surface-card)',
+        display: 'flex',
+        flexDirection: 'column',
+      }}
+    >
+      <div
+        style={{
+          padding: '6px 10px',
+          borderBottom: '1px solid var(--semi-color-border)',
+          background: 'var(--semi-color-fill-0)',
+          flexShrink: 0,
+          display: 'flex',
+          alignItems: 'center',
+          gap: 12,
+          flexWrap: 'wrap',
+        }}
+      >
         <Space spacing="tight">
           <Switch size="small" checked={hideIsolated} onChange={setHideIsolated} />
           <span style={{ fontSize: 12, color: 'var(--semi-color-text-1)' }}>只看有依赖的字段</span>
         </Space>
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
           {kinds.map((k) => (
-            <span key={k} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11, color: 'var(--semi-color-text-1)' }}>
-              <span style={{ width: 14, height: 2, background: DEP_KIND_COLOR[k], display: 'inline-block' }} />{k}
+            <span
+              key={k}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 4,
+                fontSize: 11,
+                color: 'var(--semi-color-text-1)',
+              }}
+            >
+              <span style={{ width: 14, height: 2, background: DEP_KIND_COLOR[k], display: 'inline-block' }} />
+              {k}
             </span>
           ))}
         </div>
-        <Typography.Text type="tertiary" size="small" style={{ marginLeft: 'auto' }}>箭头：驱动方 → 被影响方；点击节点高亮相关</Typography.Text>
+        <Typography.Text type="tertiary" size="small" style={{ marginLeft: 'auto' }}>
+          箭头：驱动方 → 被影响方；点击节点高亮相关
+        </Typography.Text>
       </div>
       {ready ? (
         <ThemedReactFlow

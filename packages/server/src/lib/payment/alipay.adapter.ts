@@ -130,8 +130,13 @@ function verifyAlipayResponse(rawText: string, method: string, publicKeyPem: str
     else if (char === '}' && --depth === 0) {
       try {
         const signature = (JSON.parse(rawText) as { sign?: unknown }).sign;
-        return typeof signature === 'string' && rsaVerify(rawText.slice(start, index + 1), signature, publicKeyPem, algorithm);
-      } catch { return false; }
+        return (
+          typeof signature === 'string' &&
+          rsaVerify(rawText.slice(start, index + 1), signature, publicKeyPem, algorithm)
+        );
+      } catch {
+        return false;
+      }
     }
   }
   return false;
@@ -156,7 +161,8 @@ async function alipayApiCall(
     throw new HTTPException(providerHttpExceptionStatus(resp.status), { message: `支付宝接口错误(${resp.status})` });
   }
   if (!verifyAlipayResponse(text, method, respPubKey, rsaAlgo(ctx.config.alipaySignType))) {
-    if (method === 'alipay.data.dataservice.bill.downloadurl.query') throw new ProviderBillError('integrity', '支付宝账单申请响应验签失败');
+    if (method === 'alipay.data.dataservice.bill.downloadurl.query')
+      throw new ProviderBillError('integrity', '支付宝账单申请响应验签失败');
     logger.warn('[alipay] response signature invalid', { method });
     throw new HTTPException(502, { message: '支付宝响应验签失败' });
   }
@@ -170,9 +176,13 @@ async function alipayApiCall(
   if (!data) throw new HTTPException(502, { message: '支付宝响应格式异常' });
   if (method === 'alipay.data.dataservice.bill.downloadurl.query' && data.code !== '10000') {
     const code = String(data.sub_code ?? data.code ?? '');
-    if (code === 'BILL_NOT_EXIST') throw new ProviderBillError('no_bill', '支付宝未提供该账期账单，需确认出账状态，不代表零交易');
+    if (code === 'BILL_NOT_EXIST')
+      throw new ProviderBillError('no_bill', '支付宝未提供该账期账单，需确认出账状态，不代表零交易');
     if (code === 'BILL_CREATING') throw new ProviderBillError('waiting', '支付宝账单正在生成');
-    throw new ProviderBillError(data.code === '20000' || code === 'UNKNOWN_ERROR' ? 'temporary' : 'permanent', `支付宝账单申请失败：${code}`);
+    throw new ProviderBillError(
+      data.code === '20000' || code === 'UNKNOWN_ERROR' ? 'temporary' : 'permanent',
+      `支付宝账单申请失败：${code}`,
+    );
   }
   const isQuery = method === 'alipay.trade.query' || method === 'alipay.trade.fastpay.refund.query';
   if (!isQuery && data.code && data.code !== '10000') {
@@ -230,13 +240,27 @@ export const alipayAdapter: PaymentChannelAdapter = {
   async downloadBill(ctx, billDate, kind = 'trade') {
     return providerBillRequest(async () => {
       if (ctx.config.sandbox) throw new ProviderBillError('permanent', '沙箱账单必须由独立模拟来源生成');
-      const result = await alipayApiCall(ctx, 'alipay.data.dataservice.bill.downloadurl.query', {
-        bill_type: kind === 'trade' ? 'trade' : 'signcustomer', bill_date: billDate,
-      }, 'alipay_data_dataservice_bill_downloadurl_query_response');
-      if (typeof result.bill_download_url !== 'string') throw new ProviderBillError('integrity', '支付宝未返回账单下载地址');
-      const response = await httpGet(approvedBillUrl(result.bill_download_url, 'alipay'), { ...providerHttpOptions(), headers: { Accept: 'application/zip' } });
+      const result = await alipayApiCall(
+        ctx,
+        'alipay.data.dataservice.bill.downloadurl.query',
+        {
+          bill_type: kind === 'trade' ? 'trade' : 'signcustomer',
+          bill_date: billDate,
+        },
+        'alipay_data_dataservice_bill_downloadurl_query_response',
+      );
+      if (typeof result.bill_download_url !== 'string')
+        throw new ProviderBillError('integrity', '支付宝未返回账单下载地址');
+      const response = await httpGet(approvedBillUrl(result.bill_download_url, 'alipay'), {
+        ...providerHttpOptions(),
+        headers: { Accept: 'application/zip' },
+      });
       const bytes = await readBillBytes(response);
-      if (!response.ok) throw new ProviderBillError(response.status === 429 || response.status >= 500 ? 'temporary' : 'permanent', `支付宝账单下载失败(${response.status})`);
+      if (!response.ok)
+        throw new ProviderBillError(
+          response.status === 429 || response.status >= 500 ? 'temporary' : 'permanent',
+          `支付宝账单下载失败(${response.status})`,
+        );
       const merchantId = requireField(ctx.config.alipaySellerId, '卖家ID');
       return parseProviderBill('alipay', kind, bytes, `${merchantId}_${billDate}_${kind}.zip`, merchantId, billDate);
     });
@@ -261,7 +285,13 @@ export const alipayAdapter: PaymentChannelAdapter = {
             expiredAt,
           };
         case 'alipay_app':
-          return { orderNo: order.orderNo, channel: 'alipay', payMethod: order.payMethod, appOrderStr: `sandbox_order_str_${mockNo}`, expiredAt };
+          return {
+            orderNo: order.orderNo,
+            channel: 'alipay',
+            payMethod: order.payMethod,
+            appOrderStr: `sandbox_order_str_${mockNo}`,
+            expiredAt,
+          };
         default:
           throw new HTTPException(400, { message: `支付宝不支持的支付方式：${order.payMethod}` });
       }
@@ -284,7 +314,13 @@ export const alipayAdapter: PaymentChannelAdapter = {
           { ...bizBase, product_code: 'FAST_INSTANT_TRADE_PAY' },
           order.returnUrl ? { return_url: order.returnUrl } : {},
         );
-        return { orderNo: order.orderNo, channel: 'alipay', payMethod: order.payMethod, payUrl: `${gateway}?${encodeQuery(params)}`, expiredAt };
+        return {
+          orderNo: order.orderNo,
+          channel: 'alipay',
+          payMethod: order.payMethod,
+          payUrl: `${gateway}?${encodeQuery(params)}`,
+          expiredAt,
+        };
       }
       case 'alipay_wap': {
         const params = buildSignedParams(
@@ -293,11 +329,26 @@ export const alipayAdapter: PaymentChannelAdapter = {
           { ...bizBase, product_code: 'QUICK_WAP_WAY' },
           order.returnUrl ? { return_url: order.returnUrl } : {},
         );
-        return { orderNo: order.orderNo, channel: 'alipay', payMethod: order.payMethod, payUrl: `${gateway}?${encodeQuery(params)}`, expiredAt };
+        return {
+          orderNo: order.orderNo,
+          channel: 'alipay',
+          payMethod: order.payMethod,
+          payUrl: `${gateway}?${encodeQuery(params)}`,
+          expiredAt,
+        };
       }
       case 'alipay_app': {
-        const params = buildSignedParams(ctx, 'alipay.trade.app.pay', { ...bizBase, product_code: 'QUICK_MSECURITY_PAY' });
-        return { orderNo: order.orderNo, channel: 'alipay', payMethod: order.payMethod, appOrderStr: encodeQuery(params), expiredAt };
+        const params = buildSignedParams(ctx, 'alipay.trade.app.pay', {
+          ...bizBase,
+          product_code: 'QUICK_MSECURITY_PAY',
+        });
+        return {
+          orderNo: order.orderNo,
+          channel: 'alipay',
+          payMethod: order.payMethod,
+          appOrderStr: encodeQuery(params),
+          expiredAt,
+        };
       }
       default:
         throw new HTTPException(400, { message: `支付宝不支持的支付方式：${order.payMethod}` });
@@ -315,7 +366,12 @@ export const alipayAdapter: PaymentChannelAdapter = {
         currency: order.currency || 'CNY',
       };
     }
-    const res = await alipayApiCall(ctx, 'alipay.trade.query', { out_trade_no: order.outTradeNo }, 'alipay_trade_query_response');
+    const res = await alipayApiCall(
+      ctx,
+      'alipay.trade.query',
+      { out_trade_no: order.outTradeNo },
+      'alipay_trade_query_response',
+    );
     if (res.code !== '10000') return { status: 'unknown', raw: res };
     if (res.out_trade_no !== order.outTradeNo) {
       throw new HTTPException(502, { message: '支付宝查单响应商户订单号不匹配' });
@@ -351,7 +407,10 @@ export const alipayAdapter: PaymentChannelAdapter = {
 
   async refund(ctx, order, refund): Promise<RefundResult> {
     if (ctx.config.sandbox) {
-      logger.info('[alipay] simulate refund (sandbox)', { outRefundNo: refund.outRefundNo, amount: refund.refundAmount });
+      logger.info('[alipay] simulate refund (sandbox)', {
+        outRefundNo: refund.outRefundNo,
+        amount: refund.refundAmount,
+      });
       await Promise.resolve();
       return { channelRefundNo: `ALIRF${Date.now()}${Math.floor(Math.random() * 1e6)}`, status: 'success' };
     }
@@ -392,7 +451,11 @@ export const alipayAdapter: PaymentChannelAdapter = {
 
   async verifyNotify(ctx, rawBody, headers): Promise<NotifyResult> {
     // 沙箱配置 + 协议头：走统一沙箱回调协议（明文 JSON），生产配置不受影响
-    const sandboxResult = trySandboxNotify(ctx, rawBody, headers, { body: 'success', contentType: 'text/plain', status: 200 });
+    const sandboxResult = trySandboxNotify(ctx, rawBody, headers, {
+      body: 'success',
+      contentType: 'text/plain',
+      status: 200,
+    });
     if (sandboxResult) return sandboxResult;
     const params = parseForm(rawBody);
     const sign = params.sign ?? '';
@@ -408,18 +471,42 @@ export const alipayAdapter: PaymentChannelAdapter = {
     const ack = { body: valid ? 'success' : 'failure', contentType: 'text/plain', status: 200 };
     if (!valid) return { valid: false, scene: 'payment', tradeStatus: 'unknown', ack, message: '支付宝回调验签失败' };
     if (signType !== configuredSignType) {
-      return { valid: false, scene: 'payment', tradeStatus: 'unknown', ack: { ...ack, body: 'failure' }, message: '支付宝回调签名算法与商户配置不匹配' };
+      return {
+        valid: false,
+        scene: 'payment',
+        tradeStatus: 'unknown',
+        ack: { ...ack, body: 'failure' },
+        message: '支付宝回调签名算法与商户配置不匹配',
+      };
     }
     const providerAppId = params.app_id;
     if (!providerAppId || providerAppId !== ctx.config.alipayAppId) {
-      return { valid: false, scene: 'payment', tradeStatus: 'unknown', ack: { ...ack, body: 'failure' }, message: '支付宝回调 AppId 不匹配' };
+      return {
+        valid: false,
+        scene: 'payment',
+        tradeStatus: 'unknown',
+        ack: { ...ack, body: 'failure' },
+        message: '支付宝回调 AppId 不匹配',
+      };
     }
     const merchantId = params.seller_id;
     if (!merchantId || merchantId !== ctx.config.alipaySellerId) {
-      return { valid: false, scene: 'payment', tradeStatus: 'unknown', ack: { ...ack, body: 'failure' }, message: '支付宝回调商户 PID 不匹配' };
+      return {
+        valid: false,
+        scene: 'payment',
+        tradeStatus: 'unknown',
+        ack: { ...ack, body: 'failure' },
+        message: '支付宝回调商户 PID 不匹配',
+      };
     }
     if (!params.notify_id) {
-      return { valid: false, scene: 'payment', tradeStatus: 'unknown', ack: { ...ack, body: 'failure' }, message: '支付宝回调缺少通知标识' };
+      return {
+        valid: false,
+        scene: 'payment',
+        tradeStatus: 'unknown',
+        ack: { ...ack, body: 'failure' },
+        message: '支付宝回调缺少通知标识',
+      };
     }
     return {
       valid: true,
@@ -452,22 +539,42 @@ export const alipayAdapter: PaymentChannelAdapter = {
     }
   },
 
-  async profitShare(ctx: AdapterContext, order, receiver: ProfitShareReceiver, _outSharingNo: string): Promise<ProfitShareResult> {
+  async profitShare(
+    ctx: AdapterContext,
+    order,
+    receiver: ProfitShareReceiver,
+    _outSharingNo: string,
+  ): Promise<ProfitShareResult> {
     if (!ctx.config.sandbox) {
       throw new HTTPException(400, { message: '支付宝生产分账尚未实现，已拒绝执行，禁止以模拟结果记账' });
     }
-    logger.info('[alipay] simulate profit share', { orderNo: order.orderNo, account: receiver.account, amount: receiver.amount });
+    logger.info('[alipay] simulate profit share', {
+      orderNo: order.orderNo,
+      account: receiver.account,
+      amount: receiver.amount,
+    });
     await Promise.resolve();
     return { channelSharingNo: `ALISHARE${Date.now()}${Math.floor(Math.random() * 1e6)}`, status: 'success' };
   },
 
-  async reverseProfitShare(ctx: AdapterContext, order, input: ProfitShareReverseInput): Promise<ProfitShareReverseResult> {
+  async reverseProfitShare(
+    ctx: AdapterContext,
+    order,
+    input: ProfitShareReverseInput,
+  ): Promise<ProfitShareReverseResult> {
     requireSandboxOperation(ctx, 'profit-sharing.reverse', 'alipay');
-    logger.info('[alipay] signed sandbox profit-sharing reversal', { outReversalNo: input.outReversalNo, amount: input.amount });
+    logger.info('[alipay] signed sandbox profit-sharing reversal', {
+      outReversalNo: input.outReversalNo,
+      amount: input.amount,
+    });
     return sandboxProfitShareReverse(ctx, order, input, { prefix: 'ALIPSR', label: 'alipay' });
   },
 
-  async queryProfitShareReverse(ctx: AdapterContext, order, input: ProfitShareReverseInput): Promise<ProfitShareReverseQueryResult> {
+  async queryProfitShareReverse(
+    ctx: AdapterContext,
+    order,
+    input: ProfitShareReverseInput,
+  ): Promise<ProfitShareReverseQueryResult> {
     return sandboxProfitShareReverse(ctx, order, input, { prefix: 'ALIPSR', label: 'alipay', query: true });
   },
 
@@ -495,7 +602,8 @@ export const alipayAdapter: PaymentChannelAdapter = {
       'alipay_fund_trans_uni_transfer_response',
     );
     // code=10000 且 status=SUCCESS 表示转账成功；DEALING 为处理中
-    const status: TransferResult['status'] = res.status === 'SUCCESS' ? 'success' : res.status === 'DEALING' ? 'processing' : 'failed';
+    const status: TransferResult['status'] =
+      res.status === 'SUCCESS' ? 'success' : res.status === 'DEALING' ? 'processing' : 'failed';
     return { channelTransferNo: res.order_id ?? res.pay_fund_order_id, status, raw: res };
   },
 
@@ -510,7 +618,8 @@ export const alipayAdapter: PaymentChannelAdapter = {
       { out_biz_no: input.outTransferNo, product_code: 'TRANS_ACCOUNT_NO_PWD', biz_scene: 'DIRECT_TRANSFER' },
       'alipay_fund_trans_common_query_response',
     );
-    const status: TransferQueryResult['status'] = res.status === 'SUCCESS' ? 'success' : res.status === 'DEALING' ? 'processing' : 'failed';
+    const status: TransferQueryResult['status'] =
+      res.status === 'SUCCESS' ? 'success' : res.status === 'DEALING' ? 'processing' : 'failed';
     return {
       status,
       channelTransferNo: res.order_id ?? res.pay_fund_order_id,

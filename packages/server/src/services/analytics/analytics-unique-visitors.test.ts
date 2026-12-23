@@ -6,11 +6,7 @@ import { dailyUniqueVisitorsSql, rangeUniqueVisitorsSql } from './analytics-uniq
 
 const dialect = new PgDialect({ casing: 'snake_case' });
 const start = new Date('2026-01-01T00:00:00.000Z');
-const where = and(
-  gte(userEvents.createdAt, start),
-  eq(userEvents.siteId, 7),
-  eq(userEvents.isTest, false),
-)!;
+const where = and(gte(userEvents.createdAt, start), eq(userEvents.siteId, 7), eq(userEvents.isTest, false))!;
 
 describe('analytics unique visitors SQL', () => {
   it('renders range UV as a DISTINCT hash-aggregate subquery instead of COUNT(DISTINCT (...))', () => {

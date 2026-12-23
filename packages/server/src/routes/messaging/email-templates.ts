@@ -6,8 +6,6 @@ import { mountCrud } from '../_crud';
 
 const emailTemplatesRouter = new OpenAPIHono({ defaultHook: validationHook });
 
-mountCrud(emailTemplatesRouter, emailTemplateContract,
-  emailTemplateService,
-);
+mountCrud(emailTemplatesRouter, emailTemplateContract, emailTemplateService);
 
 export default emailTemplatesRouter;

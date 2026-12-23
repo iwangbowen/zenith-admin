@@ -13,12 +13,16 @@ import {
 } from './constants';
 import { entityStatusSchema } from '../core/api-schemas';
 
-const ipOrCidrSchema = z.string().min(2).max(64).regex(
-  /^((\d{1,3}\.){3}\d{1,3}|[0-9a-fA-F:]+)(\/\d{1,3})?$/,
-  '请输入有效的 IP 地址或 CIDR',
-);
+const ipOrCidrSchema = z
+  .string()
+  .min(2)
+  .max(64)
+  .regex(/^((\d{1,3}\.){3}\d{1,3}|[0-9a-fA-F:]+)(\/\d{1,3})?$/, '请输入有效的 IP 地址或 CIDR');
 
-const redirectUriSchema = z.string().min(1).max(500)
+const redirectUriSchema = z
+  .string()
+  .min(1)
+  .max(500)
   .refine(isSafeOAuthRedirectUri, '回调 URL 仅允许 HTTPS、localhost HTTP 或安全的自定义协议');
 
 const oauth2ClientFields = {
@@ -221,24 +225,35 @@ function requireSensitiveWebhookSignature(
   }
 }
 
-export const createAppWebhookSchema = z.object({
-  clientId: z.string().min(1, '请选择所属应用'),
-  name: z.string().min(1, '名称不能为空').max(100),
-  url: z.string().regex(/^https?:\/\/.+/, 'URL 必须以 http(s):// 开头').max(512),
-  events: z.array(z.enum(OPEN_WEBHOOK_EVENTS)).default([]),
-  signMode: z.enum(['hmacSha256', 'none']).default('hmacSha256'),
-  headers: webhookHeadersSchema.optional(),
-  status: entityStatusSchema.default('enabled'),
-}).superRefine(requireSensitiveWebhookSignature);
+export const createAppWebhookSchema = z
+  .object({
+    clientId: z.string().min(1, '请选择所属应用'),
+    name: z.string().min(1, '名称不能为空').max(100),
+    url: z
+      .string()
+      .regex(/^https?:\/\/.+/, 'URL 必须以 http(s):// 开头')
+      .max(512),
+    events: z.array(z.enum(OPEN_WEBHOOK_EVENTS)).default([]),
+    signMode: z.enum(['hmacSha256', 'none']).default('hmacSha256'),
+    headers: webhookHeadersSchema.optional(),
+    status: entityStatusSchema.default('enabled'),
+  })
+  .superRefine(requireSensitiveWebhookSignature);
 
-const updateAppWebhookFieldsSchema = z.object({
-  name: z.string().min(1, '名称不能为空').max(100).optional(),
-  url: z.string().regex(/^https?:\/\/.+/, 'URL 必须以 http(s):// 开头').max(512).optional(),
-  events: z.array(z.enum(OPEN_WEBHOOK_EVENTS)).optional(),
-  signMode: z.enum(['hmacSha256', 'none']).optional(),
-  headers: webhookHeadersSchema.optional(),
-  status: entityStatusSchema.optional(),
-}).superRefine(requireSensitiveWebhookSignature);
+const updateAppWebhookFieldsSchema = z
+  .object({
+    name: z.string().min(1, '名称不能为空').max(100).optional(),
+    url: z
+      .string()
+      .regex(/^https?:\/\/.+/, 'URL 必须以 http(s):// 开头')
+      .max(512)
+      .optional(),
+    events: z.array(z.enum(OPEN_WEBHOOK_EVENTS)).optional(),
+    signMode: z.enum(['hmacSha256', 'none']).optional(),
+    headers: webhookHeadersSchema.optional(),
+    status: entityStatusSchema.optional(),
+  })
+  .superRefine(requireSensitiveWebhookSignature);
 
 export const updateAppWebhookSchema = updateAppWebhookFieldsSchema;
 

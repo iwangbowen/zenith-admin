@@ -8,7 +8,13 @@ import { createOperationColumn } from '@/components/ResponsiveTableActions';
 import { SearchToolbar } from '@/components/SearchToolbar';
 import { KeywordInput, StatusSelect } from '@/components/search-filters';
 import { CreateButton } from '@/components/toolbar-controls';
-import { EMPTY_PLACEHOLDER, createdAtColumn, dateTimeColumn, renderEllipsis, enabledStatusColumn } from '@/utils/table-columns';
+import {
+  EMPTY_PLACEHOLDER,
+  createdAtColumn,
+  dateTimeColumn,
+  renderEllipsis,
+  enabledStatusColumn,
+} from '@/utils/table-columns';
 import { useEditModal } from '@/hooks/useEditModal';
 import { usePermission } from '@/hooks/usePermission';
 import { useListSearch } from '@/hooks/useListSearch';
@@ -19,16 +25,27 @@ import { deleteAction, ListSearchToolbar, listTableProps } from '@/components/li
 import { FormStatusRadioGroup } from '@/components/FormStatusRadioGroup';
 import { USER_STATUSES, enumValueOf } from '@zenith/shared/core';
 import {
-  IOT_SCHEDULE_ACTION_LABELS, IOT_SCHEDULE_ACTION_OPTIONS,
-  IOT_SCHEDULE_TYPE_LABELS, IOT_SCHEDULE_TYPE_OPTIONS,
+  IOT_SCHEDULE_ACTION_LABELS,
+  IOT_SCHEDULE_ACTION_OPTIONS,
+  IOT_SCHEDULE_TYPE_LABELS,
+  IOT_SCHEDULE_TYPE_OPTIONS,
 } from '@zenith/shared/iot';
 import type { CreateIotScheduleInput, IotSchedule, IotScheduleRun } from '@zenith/shared/iot';
 import { IotDeviceSelectField, IotProductSelectField, useIotGroupOptions } from './components/IotSelectors';
 import { IotServiceSelectField } from './components/ThingModelFields';
-import { formatIotDateTime, jsonObjectToText, parseJsonObjectInput, toFiveFieldCron, toSixFieldCron } from './iot-form-utils';
 import {
-  iotScheduleKeys, useDeleteIotSchedules, useIotScheduleList,
-  useIotScheduleRunList, useSaveIotSchedule,
+  formatIotDateTime,
+  jsonObjectToText,
+  parseJsonObjectInput,
+  toFiveFieldCron,
+  toSixFieldCron,
+} from './iot-form-utils';
+import {
+  iotScheduleKeys,
+  useDeleteIotSchedules,
+  useIotScheduleList,
+  useIotScheduleRunList,
+  useSaveIotSchedule,
 } from '@/hooks/queries/iot-schedules';
 import { useFilterQuery } from '@/hooks/useFilterQuery';
 import { EditFormModal } from '@/components/EditFormModal';
@@ -57,11 +74,8 @@ const defaultSearch: ScheduleSearchParams = { keyword: '', status: undefined };
 
 function SchedulesTab({ onShowRuns }: Readonly<{ onShowRuns: (schedule: IotSchedule) => void }>) {
   const { hasPermission } = usePermission();
-  const {
-    page, pageSize, buildPagination,
-    bind, bindKeyword, submittedParams,
-    handleSearch, handleReset,
-  } = useListSearch<ScheduleSearchParams>({ defaults: defaultSearch, listKey: iotScheduleKeys.lists });
+  const { page, pageSize, buildPagination, bind, bindKeyword, submittedParams, handleSearch, handleReset } =
+    useListSearch<ScheduleSearchParams>({ defaults: defaultSearch, listKey: iotScheduleKeys.lists });
 
   // 已提交筛选 → 契约查询参数：只映射一次
   const filterQuery = useFilterQuery({
@@ -95,18 +109,38 @@ function SchedulesTab({ onShowRuns }: Readonly<{ onShowRuns: (schedule: IotSched
     defaults: { scheduleType: 'cron', actionType: 'desired', cronExpression: '0 22 * * *', status: 'enabled' },
     beforeSave: (values, { isEdit }) => ({
       name: values.name,
-      ...(isEdit ? {} : {
-        scheduleType: values.scheduleType,
-        productId: values.productId,
-        actionType: values.actionType,
-      }),
-      cronExpression: values.scheduleType === 'cron' ? (values.cronExpression?.trim() || null) : null,
+      ...(isEdit
+        ? {}
+        : {
+            scheduleType: values.scheduleType,
+            productId: values.productId,
+            actionType: values.actionType,
+          }),
+      cronExpression: values.scheduleType === 'cron' ? values.cronExpression?.trim() || null : null,
       runAt: values.scheduleType === 'once' ? formatIotDateTime(values.runAt) : null,
       groupId: values.groupId ?? null,
       deviceId: values.deviceId ?? null,
-      service: values.actionType === 'command' ? (values.service || null) : null,
-      params: values.actionType === 'command' ? ((parseJsonObjectInput({ text: values.paramsText, label: '服务参数', empty: 'undefined', toast: 'warning', objectMessage: '服务参数 需为 JSON 对象，如 {"power":"on"}' }) as Record<string, string | number | boolean> | undefined) ?? null) : null,
-      desired: values.actionType === 'desired' ? ((parseJsonObjectInput({ text: values.desiredText, label: '期望属性', empty: 'undefined', toast: 'warning', objectMessage: '期望属性 需为 JSON 对象，如 {"power":"on"}' }) as Record<string, string | number | boolean> | undefined) ?? null) : null,
+      service: values.actionType === 'command' ? values.service || null : null,
+      params:
+        values.actionType === 'command'
+          ? ((parseJsonObjectInput({
+              text: values.paramsText,
+              label: '服务参数',
+              empty: 'undefined',
+              toast: 'warning',
+              objectMessage: '服务参数 需为 JSON 对象，如 {"power":"on"}',
+            }) as Record<string, string | number | boolean> | undefined) ?? null)
+          : null,
+      desired:
+        values.actionType === 'desired'
+          ? ((parseJsonObjectInput({
+              text: values.desiredText,
+              label: '期望属性',
+              empty: 'undefined',
+              toast: 'warning',
+              objectMessage: '期望属性 需为 JSON 对象，如 {"power":"on"}',
+            }) as Record<string, string | number | boolean> | undefined) ?? null)
+          : null,
       status: values.status,
     }),
     labelWidth: 110,
@@ -116,24 +150,33 @@ function SchedulesTab({ onShowRuns }: Readonly<{ onShowRuns: (schedule: IotSched
 
   const columns: ColumnProps<IotSchedule>[] = [
     {
-      title: '计划名称', dataIndex: 'name', minWidth: 170,
+      title: '计划名称',
+      dataIndex: 'name',
+      minWidth: 170,
       render: (v: string) => renderEllipsis(v),
     },
     {
-      title: '调度', width: 240,
+      title: '调度',
+      width: 240,
       render: (_: unknown, r: IotSchedule) => (
         <span style={{ whiteSpace: 'nowrap' }}>
-          <Tag size="small" color={r.scheduleType === 'cron' ? 'blue' : 'purple'}>{IOT_SCHEDULE_TYPE_LABELS[r.scheduleType]}</Tag>
-          <Text size="small" code style={{ marginLeft: 6 }}>{r.scheduleType === 'cron' ? r.cronExpression : r.runAt}</Text>
+          <Tag size="small" color={r.scheduleType === 'cron' ? 'blue' : 'purple'}>
+            {IOT_SCHEDULE_TYPE_LABELS[r.scheduleType]}
+          </Tag>
+          <Text size="small" code style={{ marginLeft: 6 }}>
+            {r.scheduleType === 'cron' ? r.cronExpression : r.runAt}
+          </Text>
         </span>
       ),
     },
     {
-      title: '动作', width: 210,
+      title: '动作',
+      width: 210,
       render: (_: unknown, r: IotSchedule) => renderEllipsis(describeScheduleAction(r)),
     },
     {
-      title: '目标', width: 190,
+      title: '目标',
+      width: 190,
       render: (_: unknown, r: IotSchedule) => {
         if (r.deviceName) return renderEllipsis(`设备：${r.deviceName}`);
         if (r.groupName) return renderEllipsis(`分组：${r.groupName}`);
@@ -142,10 +185,18 @@ function SchedulesTab({ onShowRuns }: Readonly<{ onShowRuns: (schedule: IotSched
     },
     dateTimeColumn<IotSchedule>('下次执行', 'nextRunAt'),
     {
-      title: '近 24h', dataIndex: 'recentRunCount', width: 90, align: 'right',
-      render: (v: number, r: IotSchedule) => v > 0
-        ? <Text link onClick={() => onShowRuns(r)}>{v} 次</Text>
-        : EMPTY_PLACEHOLDER,
+      title: '近 24h',
+      dataIndex: 'recentRunCount',
+      width: 90,
+      align: 'right',
+      render: (v: number, r: IotSchedule) =>
+        v > 0 ? (
+          <Text link onClick={() => onShowRuns(r)}>
+            {v} 次
+          </Text>
+        ) : (
+          EMPTY_PLACEHOLDER
+        ),
     },
     createdAtColumn,
     enabledStatusColumn(),
@@ -153,9 +204,15 @@ function SchedulesTab({ onShowRuns }: Readonly<{ onShowRuns: (schedule: IotSched
       width: 240,
       actions: (record) => [
         { key: 'runs', label: '执行记录', onClick: () => onShowRuns(record) },
-        ...(hasPermission('iot:schedule:update') ? [{
-          key: 'edit', label: '编辑', onClick: () => modal.openEdit(record),
-        }] : []),
+        ...(hasPermission('iot:schedule:update')
+          ? [
+              {
+                key: 'edit',
+                label: '编辑',
+                onClick: () => modal.openEdit(record),
+              },
+            ]
+          : []),
         deleteAction({
           hidden: !hasPermission('iot:schedule:delete'),
           title: `确定要删除计划「${record.name}」吗？`,
@@ -169,26 +226,23 @@ function SchedulesTab({ onShowRuns }: Readonly<{ onShowRuns: (schedule: IotSched
   return (
     <>
       <ListSearchToolbar
-        keyword={(
-          <KeywordInput
-            placeholder="搜索计划名称..."
-            {...bindKeyword('keyword')}
-          />
-        )}
-        filters={(
-          <StatusSelect
-            items={statusItems}
-            {...bind('status')}
-          />
-        )}
+        keyword={<KeywordInput placeholder="搜索计划名称..." {...bindKeyword('keyword')} />}
+        filters={<StatusSelect items={statusItems} {...bind('status')} />}
         onSearch={handleSearch}
         onReset={handleReset}
-        create={<CreateButton permission="iot:schedule:create" onClick={modal.openCreate}>新增计划</CreateButton>}
+        create={
+          <CreateButton permission="iot:schedule:create" onClick={modal.openCreate}>
+            新增计划
+          </CreateButton>
+        }
         filterTitle="筛选条件"
       />
       <ConfigurableTable<IotSchedule>
         columns={columns}
-        {...listTableProps(listQuery, { pagination: buildPagination, empty: '暂无计划任务，点击「新增计划」创建第一条（如：每天 22:00 关闭指示灯）' })}
+        {...listTableProps(listQuery, {
+          pagination: buildPagination,
+          empty: '暂无计划任务，点击「新增计划」创建第一条（如：每天 22:00 关闭指示灯）',
+        })}
       />
 
       <EditFormModal modal={modal} width={660}>
@@ -204,7 +258,11 @@ function SchedulesTab({ onShowRuns }: Readonly<{ onShowRuns: (schedule: IotSched
   );
 }
 
-function ScheduleFormBody({ isEdit, values, onApplyCron }: Readonly<{
+function ScheduleFormBody({
+  isEdit,
+  values,
+  onApplyCron,
+}: Readonly<{
   isEdit: boolean;
   values: Record<string, unknown>;
   onApplyCron: (expr: string) => void;
@@ -216,14 +274,24 @@ function ScheduleFormBody({ isEdit, values, onApplyCron }: Readonly<{
 
   return (
     <>
-      <Form.Input field="name" label="计划名称" placeholder="如：夜间关闭指示灯"
-        rules={[{ required: true, message: '计划名称不能为空' }]} />
+      <Form.Input
+        field="name"
+        label="计划名称"
+        placeholder="如：夜间关闭指示灯"
+        rules={[{ required: true, message: '计划名称不能为空' }]}
+      />
       <Row gutter={16}>
         <Col span={12}>
-          <Form.RadioGroup field="scheduleType" label="调度类型" disabled={isEdit}
-            extraText={isEdit ? '调度类型不可变更' : undefined}>
+          <Form.RadioGroup
+            field="scheduleType"
+            label="调度类型"
+            disabled={isEdit}
+            extraText={isEdit ? '调度类型不可变更' : undefined}
+          >
             {IOT_SCHEDULE_TYPE_OPTIONS.map((o) => (
-              <Form.Radio key={o.value} value={o.value}>{o.label}</Form.Radio>
+              <Form.Radio key={o.value} value={o.value}>
+                {o.label}
+              </Form.Radio>
             ))}
           </Form.RadioGroup>
         </Col>
@@ -232,7 +300,10 @@ function ScheduleFormBody({ isEdit, values, onApplyCron }: Readonly<{
         </Col>
       </Row>
       {scheduleType === 'cron' ? (
-        <Form.Input field="cronExpression" label="cron 表达式" placeholder="如 0 22 * * *"
+        <Form.Input
+          field="cronExpression"
+          label="cron 表达式"
+          placeholder="如 0 22 * * *"
           rules={[{ required: true, message: '请填写 cron 表达式' }]}
           extraText="五段格式（分 时 日 月 周），如 0 22 * * * = 每天 22:00"
           addonAfter={
@@ -240,11 +311,17 @@ function ScheduleFormBody({ isEdit, values, onApplyCron }: Readonly<{
               value={toSixFieldCron((values.cronExpression as string | undefined) ?? '')}
               onApply={(expr) => onApplyCron(toFiveFieldCron(expr))}
             />
-          } />
+          }
+        />
       ) : (
-        <Form.DatePicker field="runAt" label="执行时刻" type="dateTime" style={{ width: '100%' }}
+        <Form.DatePicker
+          field="runAt"
+          label="执行时刻"
+          type="dateTime"
+          style={{ width: '100%' }}
           rules={[{ required: true, message: '请选择执行时刻' }]}
-          extraText="到点执行一次后自动停用" />
+          extraText="到点执行一次后自动停用"
+        />
       )}
       <Row gutter={16}>
         <Col span={12}>
@@ -255,14 +332,24 @@ function ScheduleFormBody({ isEdit, values, onApplyCron }: Readonly<{
         </Col>
       </Row>
       <Form.Select
-        field="groupId" label="限定分组" placeholder="不限（产品下全部设备）" showClear style={{ width: '100%' }}
+        field="groupId"
+        label="限定分组"
+        placeholder="不限（产品下全部设备）"
+        showClear
+        style={{ width: '100%' }}
         optionList={groupOptions}
         extraText="目标优先级：设备 > 分组 > 产品全部（上限 500 台）"
       />
-      <Form.RadioGroup field="actionType" label="动作类型" disabled={isEdit}
-        extraText={isEdit ? '动作类型不可变更' : undefined}>
+      <Form.RadioGroup
+        field="actionType"
+        label="动作类型"
+        disabled={isEdit}
+        extraText={isEdit ? '动作类型不可变更' : undefined}
+      >
         {IOT_SCHEDULE_ACTION_OPTIONS.map((o) => (
-          <Form.Radio key={o.value} value={o.value}>{o.label}</Form.Radio>
+          <Form.Radio key={o.value} value={o.value}>
+            {o.label}
+          </Form.Radio>
         ))}
       </Form.RadioGroup>
       {actionType === 'command' && (
@@ -271,20 +358,33 @@ function ScheduleFormBody({ isEdit, values, onApplyCron }: Readonly<{
             <IotServiceSelectField productId={productId} />
           </Col>
           <Col span={12}>
-            <FormJsonEditor field="paramsText" height={110} label="服务参数" extraText='JSON 对象（可空），如 {"speed":2}' />
+            <FormJsonEditor
+              field="paramsText"
+              height={110}
+              label="服务参数"
+              extraText='JSON 对象（可空），如 {"speed":2}'
+            />
           </Col>
         </Row>
       )}
       {actionType === 'desired' && (
-        <FormJsonEditor field="desiredText" height={110} label="期望属性" extraText='JSON 对象，如 {"led_enabled":false}'
-          rules={[{ required: true, message: '请填写期望属性' }]} />
+        <FormJsonEditor
+          field="desiredText"
+          height={110}
+          label="期望属性"
+          extraText='JSON 对象，如 {"led_enabled":false}'
+          rules={[{ required: true, message: '请填写期望属性' }]}
+        />
       )}
     </>
   );
 }
 
 // ─── 执行记录 Tab ─────────────────────────────────────────────────────────────
-function ScheduleRunsTab({ filterSchedule, onClearFilter }: Readonly<{
+function ScheduleRunsTab({
+  filterSchedule,
+  onClearFilter,
+}: Readonly<{
   filterSchedule: IotSchedule | null;
   onClearFilter: () => void;
 }>) {
@@ -299,24 +399,38 @@ function ScheduleRunsTab({ filterSchedule, onClearFilter }: Readonly<{
   const columns: ColumnProps<IotScheduleRun>[] = [
     dateTimeColumn<IotScheduleRun>('执行时间', 'createdAt'),
     {
-      title: '计划', dataIndex: 'scheduleName', minWidth: 200,
+      title: '计划',
+      dataIndex: 'scheduleName',
+      minWidth: 200,
       render: (v: string) => renderEllipsis(v),
     },
     { title: '目标数', dataIndex: 'deviceCount', width: 90, align: 'right' },
     {
-      title: '成功', dataIndex: 'successCount', width: 80, align: 'right',
+      title: '成功',
+      dataIndex: 'successCount',
+      width: 80,
+      align: 'right',
       render: (v: number) => <Text type="success">{v}</Text>,
     },
     {
-      title: '失败', dataIndex: 'failedCount', width: 80, align: 'right',
-      render: (v: number) => v > 0 ? <Text type="danger">{v}</Text> : EMPTY_PLACEHOLDER,
+      title: '失败',
+      dataIndex: 'failedCount',
+      width: 80,
+      align: 'right',
+      render: (v: number) => (v > 0 ? <Text type="danger">{v}</Text> : EMPTY_PLACEHOLDER),
     },
     createOperationColumn<IotScheduleRun>({
       width: 120,
       actions: (record) => [
-        ...(record.errors.length > 0 ? [{
-          key: 'detail', label: '失败明细', onClick: () => setDetailRun(record),
-        }] : []),
+        ...(record.errors.length > 0
+          ? [
+              {
+                key: 'detail',
+                label: '失败明细',
+                onClick: () => setDetailRun(record),
+              },
+            ]
+          : []),
       ],
     }),
   ];
@@ -324,9 +438,17 @@ function ScheduleRunsTab({ filterSchedule, onClearFilter }: Readonly<{
   return (
     <>
       <SearchToolbar
-        primary={filterSchedule ? (
-          <Tag closable onClose={onClearFilter} color="blue">计划：{filterSchedule.name}</Tag>
-        ) : <Text type="tertiary" size="small">全部计划的执行流水</Text>}
+        primary={
+          filterSchedule ? (
+            <Tag closable onClose={onClearFilter} color="blue">
+              计划：{filterSchedule.name}
+            </Tag>
+          ) : (
+            <Text type="tertiary" size="small">
+              全部计划的执行流水
+            </Text>
+          )
+        }
       />
       <ConfigurableTable<IotScheduleRun>
         columns={columns}
@@ -336,21 +458,24 @@ function ScheduleRunsTab({ filterSchedule, onClearFilter }: Readonly<{
         })}
       />
 
-      <SideSheet
-        title="失败明细"
-        visible={detailRun !== null}
-        onCancel={() => setDetailRun(null)}
-        width={480}
-      >
+      <SideSheet title="失败明细" visible={detailRun !== null} onCancel={() => setDetailRun(null)} width={480}>
         {detailRun && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             {detailRun.errors.map((e) => (
-              <div key={`${e.deviceId}-${e.sn}`} style={{
-                padding: '8px 12px', borderRadius: 'var(--semi-border-radius-medium)',
-                background: 'var(--semi-color-fill-0)',
-              }}>
-                <Text size="small" strong style={{ display: 'block' }}>{e.sn}</Text>
-                <Text size="small" type="danger">{e.error}</Text>
+              <div
+                key={`${e.deviceId}-${e.sn}`}
+                style={{
+                  padding: '8px 12px',
+                  borderRadius: 'var(--semi-border-radius-medium)',
+                  background: 'var(--semi-color-fill-0)',
+                }}
+              >
+                <Text size="small" strong style={{ display: 'block' }}>
+                  {e.sn}
+                </Text>
+                <Text size="small" type="danger">
+                  {e.error}
+                </Text>
               </div>
             ))}
           </div>
@@ -367,14 +492,22 @@ export default function IotSchedulesPage() {
   const [activeTab, setActiveTab] = useUrlTabState(SCHEDULE_TABS, 'schedules');
   const [runsFilter, setRunsFilter] = useState<IotSchedule | null>(null);
 
-  const showRuns = useMemo(() => (schedule: IotSchedule) => {
-    setRunsFilter(schedule);
-    setActiveTab('runs');
-  }, [setActiveTab]);
+  const showRuns = useMemo(
+    () => (schedule: IotSchedule) => {
+      setRunsFilter(schedule);
+      setActiveTab('runs');
+    },
+    [setActiveTab],
+  );
 
   return (
     <div className="page-container page-tabs-page">
-      <Tabs type="line" collapsible="auto" activeKey={activeTab} onChange={(k) => setActiveTab(k as typeof SCHEDULE_TABS[number])}>
+      <Tabs
+        type="line"
+        collapsible="auto"
+        activeKey={activeTab}
+        onChange={(k) => setActiveTab(k as (typeof SCHEDULE_TABS)[number])}
+      >
         <TabPane tab="计划任务" itemKey="schedules">
           <SchedulesTab onShowRuns={showRuns} />
         </TabPane>

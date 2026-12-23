@@ -110,7 +110,17 @@ export { default as Highlight } from '@douyinfe/semi-ui/lib/es/highlight';
 export { default as LocaleProvider } from '@douyinfe/semi-ui/lib/es/locale/localeProvider';
 export { default as LocaleConsumer } from '@douyinfe/semi-ui/lib/es/locale/localeConsumer';
 /** Form */
-export { Form, useFormApi, useFormState, useFieldApi, useFieldState, withFormState, withFormApi, withField, ArrayField } from '@douyinfe/semi-ui/lib/es/form';
+export {
+  Form,
+  useFormApi,
+  useFormState,
+  useFieldApi,
+  useFieldState,
+  withFormState,
+  withFormApi,
+  withField,
+  ArrayField,
+} from '@douyinfe/semi-ui/lib/es/form';
 export { default as Image } from '@douyinfe/semi-ui/lib/es/image';
 export { Preview as ImagePreview } from '@douyinfe/semi-ui/lib/es/image';
 export { default as semiGlobal } from '@douyinfe/semi-ui/lib/es/_utils/semi-global';
@@ -133,7 +143,14 @@ export { default as FloatButton } from '@douyinfe/semi-ui/lib/es/floatButton';
 export { default as FloatButtonGroup } from '@douyinfe/semi-ui/lib/es/floatButton/floatButtonGroup';
 export { default as AIChatDialogue } from '@douyinfe/semi-ui/lib/es/aiChatDialogue';
 export { default as AIChatInput, getConfigureItem } from '@douyinfe/semi-ui/lib/es/aiChatInput';
-export { chatCompletionToMessage, streamingChatCompletionToMessage, streamingResponseToMessage, responseToMessage, chatInputToMessage, chatInputToChatCompletion } from '@douyinfe/semi-foundation/lib/es/aiChatDialogue/dataAdapter';
+export {
+  chatCompletionToMessage,
+  streamingChatCompletionToMessage,
+  streamingResponseToMessage,
+  responseToMessage,
+  chatInputToMessage,
+  chatInputToChatCompletion,
+} from '@douyinfe/semi-foundation/lib/es/aiChatDialogue/dataAdapter';
 export { default as MCPConfigure } from '@douyinfe/semi-ui/lib/es/sideBar/mcpConfigure';
 export { default as Annotation } from '@douyinfe/semi-ui/lib/es/sideBar/annotation';
 export { default as Sidebar } from '@douyinfe/semi-ui/lib/es/sideBar';

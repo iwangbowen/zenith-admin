@@ -26,24 +26,29 @@ import {
   reportScopedWhere,
   reportTenantScope,
 } from './report-access';
-import {
-  isSensitiveReportHeader,
-  REPORT_SECRET_MASK,
-} from './report-secrets';
+import { isSensitiveReportHeader, REPORT_SECRET_MASK } from './report-secrets';
 import { currentUserOrNull } from '../../lib/context';
 import { config as appConfig } from '../../config';
 import { buildReportCopyName } from './report-copy-name';
 import {
   ensureReportResourceAccess,
-  listAccessibleReportResourceIds, accessibleReportResourceCondition,
+  listAccessibleReportResourceIds,
+  accessibleReportResourceCondition,
 } from './report-resource-acl.service';
-import {
-  defaultReportOwnerId,
-  validateReportResourcePlacement,
-} from './report-resource.service';
+import { defaultReportOwnerId, validateReportResourcePlacement } from './report-resource.service';
 import { isExternalDbType, reportDatasourceContract } from '@zenith/shared/report';
 import type { ReportDatasourceRow } from '../../db/schema';
-import type { ReportDatasource, ReportDatasourceConfig, ReportDatasourceType, ReportExternalDbConfig, ReportApiDatasourceConfig, CreateReportDatasourceInput, UpdateReportDatasourceInput, ReportDatasourceTestInput, ReportLookupOption } from '@zenith/shared/report';
+import type {
+  ReportDatasource,
+  ReportDatasourceConfig,
+  ReportDatasourceType,
+  ReportExternalDbConfig,
+  ReportApiDatasourceConfig,
+  CreateReportDatasourceInput,
+  UpdateReportDatasourceInput,
+  ReportDatasourceTestInput,
+  ReportLookupOption,
+} from '@zenith/shared/report';
 
 type DatasourceRowExt = ReportDatasourceRow & {
   folder?: { name: string } | null;
@@ -67,7 +72,10 @@ function encryptApiHeaders(
   if (!headers) return null;
   const out: Record<string, string> = {};
   for (const [k, v] of Object.entries(headers)) {
-    if (!isSensitiveReportHeader(k) || !v) { out[k] = v; continue; }
+    if (!isSensitiveReportHeader(k) || !v) {
+      out[k] = v;
+      continue;
+    }
     if (v === REPORT_SECRET_MASK) {
       const prev = currentHeaders?.[k];
       if (prev) out[k] = prev; // 沿用旧密文
@@ -79,7 +87,9 @@ function encryptApiHeaders(
 }
 
 /** 取数使用：敏感 header 值解密（密文→明文；非密文原样） */
-export function resolveApiHeaders(headers: Record<string, string> | null | undefined): Record<string, string> | undefined {
+export function resolveApiHeaders(
+  headers: Record<string, string> | null | undefined,
+): Record<string, string> | undefined {
   if (!headers) return undefined;
   const out: Record<string, string> = {};
   for (const [k, v] of Object.entries(headers)) out[k] = isSensitiveReportHeader(k) && v ? (decryptField(v) ?? v) : v;
@@ -91,7 +101,15 @@ export function mapDatasource(row: DatasourceRowExt): ReportDatasource {
   let config = (row.config ?? {}) as ReportDatasourceConfig;
   if (isExternalDbType(row.type)) {
     const c = config as ReportExternalDbConfig;
-    config = { host: c.host, port: c.port, database: c.database, user: c.user, ssl: c.ssl, hasPassword: !!c.password, password: null };
+    config = {
+      host: c.host,
+      port: c.port,
+      database: c.database,
+      user: c.user,
+      ssl: c.ssl,
+      hasPassword: !!c.password,
+      password: null,
+    };
   } else if (row.type === 'api') {
     const c = config as ReportApiDatasourceConfig;
     config = { url: c.url, method: c.method, headers: maskApiHeaders(c.headers) };
@@ -118,18 +136,24 @@ export function mapDatasource(row: DatasourceRowExt): ReportDatasource {
   };
 }
 
-export async function updateDatasourceHealth(id: number, input: {
-  ok: boolean;
-  latencyMs?: number | null;
-  error?: string | null;
-}): Promise<void> {
-  await db.update(reportDatasources).set({
-    lastTestAt: new Date(),
-    lastTestStatus: input.ok ? 'success' : 'failed',
-    lastTestLatencyMs: input.latencyMs == null ? null : Math.max(0, Math.round(input.latencyMs)),
-    lastTestError: input.ok ? null : (input.error?.slice(0, 512) ?? '连接失败'),
-    consecutiveFailures: input.ok ? 0 : sql`${reportDatasources.consecutiveFailures} + 1`,
-  }).where(eq(reportDatasources.id, id));
+export async function updateDatasourceHealth(
+  id: number,
+  input: {
+    ok: boolean;
+    latencyMs?: number | null;
+    error?: string | null;
+  },
+): Promise<void> {
+  await db
+    .update(reportDatasources)
+    .set({
+      lastTestAt: new Date(),
+      lastTestStatus: input.ok ? 'success' : 'failed',
+      lastTestLatencyMs: input.latencyMs == null ? null : Math.max(0, Math.round(input.latencyMs)),
+      lastTestError: input.ok ? null : (input.error?.slice(0, 512) ?? '连接失败'),
+      consecutiveFailures: input.ok ? 0 : sql`${reportDatasources.consecutiveFailures} + 1`,
+    })
+    .where(eq(reportDatasources.id, id));
 }
 
 export async function markDatasourceExecutionHealth(
@@ -160,9 +184,10 @@ export function normalizeDatasourceConfig(
       throw new HTTPException(400, { message: 'API 数据源需提供以 http:// 或 https:// 开头的 URL' });
     }
     const method = cfg.method === 'POST' ? 'POST' : 'GET';
-    const rawHeaders = cfg.headers && typeof cfg.headers === 'object' && !Array.isArray(cfg.headers)
-      ? (cfg.headers as Record<string, string>)
-      : null;
+    const rawHeaders =
+      cfg.headers && typeof cfg.headers === 'object' && !Array.isArray(cfg.headers)
+        ? (cfg.headers as Record<string, string>)
+        : null;
     const currentHeaders = (currentConfig as ReportApiDatasourceConfig | undefined)?.headers ?? null;
     return { url, method, headers: encryptApiHeaders(rawHeaders, currentHeaders) };
   }
@@ -197,7 +222,9 @@ async function assertDatasourceTargetSafe(type: ReportDatasourceType, config: Re
 }
 
 export async function ensureDatasourceExists(id: number): Promise<ReportDatasourceRow> {
-  const [rowOrUndefined] = await db.select().from(reportDatasources)
+  const [rowOrUndefined] = await db
+    .select()
+    .from(reportDatasources)
     .where(reportScopedWhere(reportDatasources, eq(reportDatasources.id, id)))
     .limit(1);
   const row = requireRow(rowOrUndefined, '数据源不存在');
@@ -242,18 +269,22 @@ export async function listDatasources(query: QueryOutputOf<typeof reportDatasour
     page,
     pageSize,
     count: () => db.$count(reportDatasources, where),
-    rows: () => db.query.reportDatasources.findMany({
-            where,
-            with: {
-              folder: { columns: { name: true } },
-              owner: { columns: { nickname: true, username: true } },
-            },
-            orderBy: query.sortBy
-              ? [sql`${query.sortOrder === 'asc' ? asc(reportDatasources[query.sortBy]) : desc(reportDatasources[query.sortBy])} nulls last`, desc(reportDatasources.id)]
-              : desc(reportDatasources.id),
-            limit: pageSize,
-            offset: pageOffset(page, pageSize),
-          }),
+    rows: () =>
+      db.query.reportDatasources.findMany({
+        where,
+        with: {
+          folder: { columns: { name: true } },
+          owner: { columns: { nickname: true, username: true } },
+        },
+        orderBy: query.sortBy
+          ? [
+              sql`${query.sortOrder === 'asc' ? asc(reportDatasources[query.sortBy]) : desc(reportDatasources[query.sortBy])} nulls last`,
+              desc(reportDatasources.id),
+            ]
+          : desc(reportDatasources.id),
+        limit: pageSize,
+        offset: pageOffset(page, pageSize),
+      }),
     map: mapDatasource,
   });
 }
@@ -273,12 +304,17 @@ export async function listDatasourceLookup(query: {
     keywordCondition(keyword, [reportDatasources.name, reportDatasources.remark], 'ilike'),
     status ? eq(reportDatasources.status, status) : undefined,
   );
-  const rows = await db.select({
-    id: reportDatasources.id,
-    name: reportDatasources.name,
-    status: reportDatasources.status,
-    type: reportDatasources.type,
-  }).from(reportDatasources).where(where).orderBy(desc(reportDatasources.id)).limit(Math.min(Math.max(limit, 1), 50));
+  const rows = await db
+    .select({
+      id: reportDatasources.id,
+      name: reportDatasources.name,
+      status: reportDatasources.status,
+      type: reportDatasources.type,
+    })
+    .from(reportDatasources)
+    .where(where)
+    .orderBy(desc(reportDatasources.id))
+    .limit(Math.min(Math.max(limit, 1), 50));
   return rows.map((row) => ({ id: row.id, name: row.name, status: row.status, type: row.type }));
 }
 
@@ -290,16 +326,19 @@ export async function createDatasource(input: CreateReportDatasourceInput): Prom
   const ownerId = input.ownerId ?? defaultReportOwnerId();
   await validateReportResourcePlacement('datasource', { ownerId, folderId: input.folderId, tenantId });
   try {
-    const [row] = await db.insert(reportDatasources).values({
-      tenantId,
-      ownerId,
-      folderId: input.folderId ?? null,
-      name: input.name,
-      type: input.type,
-      config,
-      status: input.status ?? 'enabled',
-      remark: input.remark,
-    }).returning();
+    const [row] = await db
+      .insert(reportDatasources)
+      .values({
+        tenantId,
+        ownerId,
+        folderId: input.folderId ?? null,
+        name: input.name,
+        type: input.type,
+        config,
+        status: input.status ?? 'enabled',
+        remark: input.remark,
+      })
+      .returning();
     return mapDatasource(row);
   } catch (err) {
     rethrowPgUniqueViolation(err, '数据源名称已存在');
@@ -321,9 +360,10 @@ export async function updateDatasource(id: number, input: UpdateReportDatasource
   }
   const currentConfig = (current.config ?? null) as ReportDatasourceConfig | null;
   // 改了 type 或传了 config 时重新规整配置
-  const config = (input.config !== undefined || input.type !== undefined)
-    ? normalizeDatasourceConfig(nextType, (input.config ?? current.config) as Record<string, unknown>, currentConfig)
-    : undefined;
+  const config =
+    input.config !== undefined || input.type !== undefined
+      ? normalizeDatasourceConfig(nextType, (input.config ?? current.config) as Record<string, unknown>, currentConfig)
+      : undefined;
   await assertDatasourceTargetSafe(nextType, config ?? currentConfig ?? {});
   await validateReportResourcePlacement('datasource', {
     ownerId: input.ownerId,
@@ -332,20 +372,27 @@ export async function updateDatasource(id: number, input: UpdateReportDatasource
   });
   try {
     if (isExternalDbType(current.type)) {
-      await invalidateExternalDatasourcePools(current.type, current.config as ReportExternalDbConfig | null | undefined);
+      await invalidateExternalDatasourcePools(
+        current.type,
+        current.config as ReportExternalDbConfig | null | undefined,
+      );
     }
     if (config && isExternalDbType(nextType)) {
       await invalidateExternalDatasourcePools(nextType, config as ReportExternalDbConfig);
     }
-    const [rowOrUndefined] = await db.update(reportDatasources).set({
-      ownerId: input.ownerId,
-      folderId: input.folderId,
-      name: input.name,
-      type: input.type,
-      config,
-      status: input.status,
-      remark: input.remark,
-    }).where(eq(reportDatasources.id, id)).returning();
+    const [rowOrUndefined] = await db
+      .update(reportDatasources)
+      .set({
+        ownerId: input.ownerId,
+        folderId: input.folderId,
+        name: input.name,
+        type: input.type,
+        config,
+        status: input.status,
+        remark: input.remark,
+      })
+      .where(eq(reportDatasources.id, id))
+      .returning();
     const row = requireRow(rowOrUndefined, '数据源不存在');
     return mapDatasource(row);
   } catch (err) {
@@ -367,7 +414,11 @@ export async function batchSetDatasourceStatus(ids: number[], status: 'enabled' 
   const accessible = await listAccessibleReportResourceIds('datasource', 'editor');
   const allowedIds = accessible ? ids.filter((id) => accessible.includes(id)) : ids;
   if (allowedIds.length === 0) return 0;
-  const result = await db.update(reportDatasources).set({ status }).where(reportScopedWhere(reportDatasources, inArray(reportDatasources.id, allowedIds))).returning({ id: reportDatasources.id });
+  const result = await db
+    .update(reportDatasources)
+    .set({ status })
+    .where(reportScopedWhere(reportDatasources, inArray(reportDatasources.id, allowedIds)))
+    .returning({ id: reportDatasources.id });
   return result.length;
 }
 
@@ -380,24 +431,30 @@ export async function cloneDatasource(id: number, input?: { name?: string | null
     folderId: current.folderId,
     tenantId: current.tenantId ?? reportCreateTenantId(),
   });
-  const rows = await db.select({ name: reportDatasources.name }).from(reportDatasources).where(reportTenantScope(reportDatasources));
+  const rows = await db
+    .select({ name: reportDatasources.name })
+    .from(reportDatasources)
+    .where(reportTenantScope(reportDatasources));
   const name = input?.name?.trim() || buildReportCopyName(current.name, new Set(rows.map((row) => row.name)));
   try {
-    const [row] = await db.insert(reportDatasources).values({
-      tenantId: current.tenantId ?? reportCreateTenantId(),
-      ownerId,
-      folderId: current.folderId ?? null,
-      name,
-      type: current.type,
-      config: (current.config ?? {}) as ReportDatasourceConfig,
-      status: current.status,
-      remark: current.remark ?? null,
-      lastTestAt: null,
-      lastTestStatus: 'unknown',
-      lastTestLatencyMs: null,
-      lastTestError: null,
-      consecutiveFailures: 0,
-    }).returning();
+    const [row] = await db
+      .insert(reportDatasources)
+      .values({
+        tenantId: current.tenantId ?? reportCreateTenantId(),
+        ownerId,
+        folderId: current.folderId ?? null,
+        name,
+        type: current.type,
+        config: (current.config ?? {}) as ReportDatasourceConfig,
+        status: current.status,
+        remark: current.remark ?? null,
+        lastTestAt: null,
+        lastTestStatus: 'unknown',
+        lastTestLatencyMs: null,
+        lastTestError: null,
+        consecutiveFailures: 0,
+      })
+      .returning();
     return mapDatasource(row);
   } catch (err) {
     rethrowPgUniqueViolation(err, '复制后的数据源名称已存在，请修改后重试');
@@ -417,7 +474,9 @@ function isTestableType(type: ReportDatasourceType | undefined): type is 'mysql'
 }
 
 /** API 数据源连通性测试：走统一 http-client（防 SSRF），返回状态与耗时 */
-async function testApiConnection(cfg: ReportApiDatasourceConfig): Promise<{ ok: boolean; message: string; latencyMs?: number }> {
+async function testApiConnection(
+  cfg: ReportApiDatasourceConfig,
+): Promise<{ ok: boolean; message: string; latencyMs?: number }> {
   const started = Date.now();
   try {
     const res = await httpRequest(cfg.url, {
@@ -440,7 +499,9 @@ async function testApiConnection(cfg: ReportApiDatasourceConfig): Promise<{ ok: 
   }
 }
 
-export async function testDatasource(input: ReportDatasourceTestInput): Promise<{ ok: boolean; message: string; latencyMs?: number }> {
+export async function testDatasource(
+  input: ReportDatasourceTestInput,
+): Promise<{ ok: boolean; message: string; latencyMs?: number }> {
   let type = input.type;
   let testType: 'mysql' | 'postgresql' | 'sqlserver' | 'api';
   let cfg: ReportDatasourceConfig;

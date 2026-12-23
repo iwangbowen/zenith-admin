@@ -80,9 +80,18 @@ export function createRedisStub(): Record<string, unknown> {
       return subscribed.size;
     }),
     duplicate: vi.fn(() => createRedisStub()),
-    on: vi.fn((event: string, fn: (...args: unknown[]) => void) => { emitter.on(event, fn); return stub; }),
-    off: vi.fn((event: string, fn: (...args: unknown[]) => void) => { emitter.off(event, fn); return stub; }),
-    once: vi.fn((event: string, fn: (...args: unknown[]) => void) => { emitter.once(event, fn); return stub; }),
+    on: vi.fn((event: string, fn: (...args: unknown[]) => void) => {
+      emitter.on(event, fn);
+      return stub;
+    }),
+    off: vi.fn((event: string, fn: (...args: unknown[]) => void) => {
+      emitter.off(event, fn);
+      return stub;
+    }),
+    once: vi.fn((event: string, fn: (...args: unknown[]) => void) => {
+      emitter.once(event, fn);
+      return stub;
+    }),
     connect: vi.fn().mockResolvedValue(undefined),
     quit: vi.fn().mockResolvedValue('OK'),
     disconnect: vi.fn(),

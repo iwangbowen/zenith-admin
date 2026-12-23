@@ -33,7 +33,9 @@ export default function ForceChangePasswordModal({ user, onLogout }: Props) {
     }
     setLoading(true);
     try {
-      await api(authContract.changePassword, { body: { oldPassword: values.oldPassword, newPassword: values.newPassword } });
+      await api(authContract.changePassword, {
+        body: { oldPassword: values.oldPassword, newPassword: values.newPassword },
+      });
       Notification.success({ title: '密码修改成功，请重新登录' });
       setTimeout(() => {
         onLogout();
@@ -49,7 +51,7 @@ export default function ForceChangePasswordModal({ user, onLogout }: Props) {
     if (!formApi.current) return;
     let values: FormValues;
     try {
-      values = await formApi.current.validate() as FormValues;
+      values = (await formApi.current.validate()) as FormValues;
     } catch {
       return;
     }
@@ -64,14 +66,18 @@ export default function ForceChangePasswordModal({ user, onLogout }: Props) {
       closable={false}
       maskClosable={false}
       hasCancel={false}
-      footer={<ModalFooter onCancel={onLogout} onOk={handleOk} cancelText="退出登录" okText="确认修改" loading={loading} />}
+      footer={
+        <ModalFooter onCancel={onLogout} onOk={handleOk} cancelText="退出登录" okText="确认修改" loading={loading} />
+      }
     >
-      <Form getFormApi={(api) => { formApi.current = api; }} labelPosition="left" labelWidth={80}>
-        <FormPasswordInput
-          field="oldPassword"
-          label="原密码"
-          rules={[{ required: true, message: '请输入原密码' }]}
-        />
+      <Form
+        getFormApi={(api) => {
+          formApi.current = api;
+        }}
+        labelPosition="left"
+        labelWidth={80}
+      >
+        <FormPasswordInput field="oldPassword" label="原密码" rules={[{ required: true, message: '请输入原密码' }]} />
         <FormPasswordInput
           field="newPassword"
           label="新密码"

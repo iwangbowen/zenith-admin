@@ -5,11 +5,7 @@ export {
   requestOssBucketCors,
   resolveObjectAcl,
 } from './clients';
-export {
-  getBucketAccessInfo,
-  setBucketAccessInfo,
-  type FileBucketAccessInfo,
-} from './bucket-acl';
+export { getBucketAccessInfo, setBucketAccessInfo, type FileBucketAccessInfo } from './bucket-acl';
 export {
   applyObjectAcl,
   buildManagedFileProxyUrl,
@@ -25,12 +21,7 @@ export {
   type FileAccessUrlResult,
   type StoredObjectHead,
 } from './access-url';
-export {
-  buildUploadObjectKey,
-  mapObjectAclError,
-  uploadFileByConfig,
-  uploadObjectByConfig,
-} from './upload';
+export { buildUploadObjectKey, mapObjectAclError, uploadFileByConfig, uploadObjectByConfig } from './upload';
 export {
   getDirectMultipartDriver,
   getMultipartDriver,

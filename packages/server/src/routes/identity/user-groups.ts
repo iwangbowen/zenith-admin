@@ -7,7 +7,26 @@ import { defineScopeMembersRoute } from './_scope-members';
 
 import { mountCrud } from '../_crud';
 import { lazyService } from '../../lib/lazy-service';
-const { listAllUserGroups, listUserGroups, getUserGroup, createUserGroup, updateUserGroup, deleteUserGroup, batchDeleteUserGroups, getUserGroupsBeforeAudit, listGroupMembers, setGroupMembers, addGroupMembers, removeGroupMembers, getUserGroupMembersBeforeAudit, listGroupRoles, setGroupRoles, getUserGroupRolesBeforeAudit, previewUserGroupRule, syncUserGroupNow } = lazyService(() => import('../../services/identity/user-groups.service'));
+const {
+  listAllUserGroups,
+  listUserGroups,
+  getUserGroup,
+  createUserGroup,
+  updateUserGroup,
+  deleteUserGroup,
+  batchDeleteUserGroups,
+  getUserGroupsBeforeAudit,
+  listGroupMembers,
+  setGroupMembers,
+  addGroupMembers,
+  removeGroupMembers,
+  getUserGroupMembersBeforeAudit,
+  listGroupRoles,
+  setGroupRoles,
+  getUserGroupRolesBeforeAudit,
+  previewUserGroupRule,
+  syncUserGroupNow,
+} = lazyService(() => import('../../services/identity/user-groups.service'));
 
 const memberPreviewRoute = defineScopeMembersRoute({
   op: userGroupContract.memberPreview,
@@ -101,7 +120,9 @@ const syncRoute = defineContractRoute(userGroupContract.sync, {
   },
 });
 
-mountCrud(router, userGroupContract,
+mountCrud(
+  router,
+  userGroupContract,
   {
     list: listUserGroups,
     get: getUserGroup,

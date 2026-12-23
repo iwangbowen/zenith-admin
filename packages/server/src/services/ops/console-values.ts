@@ -46,9 +46,7 @@ export interface ConsoleParserColumn {
  * 精确类型直接返回原文；其余类型沿用列上已有的默认解析器（bool / int4 等保持布尔 / 数字，
  * 以兼容现有图表、复制与详情展示）。
  */
-export function consoleQueryParsers(
-  column: ConsoleParserColumn,
-): ((raw: string) => unknown) | null | undefined {
+export function consoleQueryParsers(column: ConsoleParserColumn): ((raw: string) => unknown) | null | undefined {
   if (column.type != null && EXACT_TEXT_OIDS.has(column.type)) return rawTextParser;
   return column.parser;
 }

@@ -29,9 +29,7 @@ export function DataBar({
   className,
   style,
 }: Readonly<DataBarProps>) {
-  const ratio = Number.isFinite(value) && Number.isFinite(max) && max > 0
-    ? value / max
-    : 0;
+  const ratio = Number.isFinite(value) && Number.isFinite(max) && max > 0 ? value / max : 0;
   const percent = Math.min(100, Math.max(value > 0 ? minPercent : 0, ratio * 100));
   const classes = ['zx-data-bar', className].filter(Boolean).join(' ');
   const barStyle = {

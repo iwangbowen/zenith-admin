@@ -55,19 +55,21 @@ export async function persistSqlQuerySamples(): Promise<number> {
     `)) as unknown as SqlQueryStatRow[];
     if (rows.length === 0) return 0;
 
-    await db.insert(sqlQuerySamples).values(rows.map((row) => ({
-      databaseName: String(row.database_name),
-      queryId: String(row.query_id),
-      query: String(row.query).slice(0, settings.queryTextMaxChars),
-      calls: Number(row.calls ?? 0),
-      totalMs: Number(row.total_ms ?? 0),
-      meanMs: Number(row.mean_ms ?? 0),
-      rows: Number(row.rows ?? 0),
-      sharedBlksHit: Number(row.shared_blks_hit ?? 0),
-      sharedBlksRead: Number(row.shared_blks_read ?? 0),
-      tempBlksRead: Number(row.temp_blks_read ?? 0),
-      tempBlksWritten: Number(row.temp_blks_written ?? 0),
-    })));
+    await db.insert(sqlQuerySamples).values(
+      rows.map((row) => ({
+        databaseName: String(row.database_name),
+        queryId: String(row.query_id),
+        query: String(row.query).slice(0, settings.queryTextMaxChars),
+        calls: Number(row.calls ?? 0),
+        totalMs: Number(row.total_ms ?? 0),
+        meanMs: Number(row.mean_ms ?? 0),
+        rows: Number(row.rows ?? 0),
+        sharedBlksHit: Number(row.shared_blks_hit ?? 0),
+        sharedBlksRead: Number(row.shared_blks_read ?? 0),
+        tempBlksRead: Number(row.temp_blks_read ?? 0),
+        tempBlksWritten: Number(row.temp_blks_written ?? 0),
+      })),
+    );
     return rows.length;
   } catch (err) {
     // 扩展缺失属于可降级环境，不应每分钟写 error 日志或阻断其它监控采样。
@@ -115,8 +117,11 @@ export async function persistMetricSample(): Promise<{
   const wsTrendStored = await db.transaction(async (tx) => {
     // 手工采样 / Cron / 多 worker 共用同一边界；先锁后读，避免轮换节点重复消费自己的整段缓冲。
     await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended('zenith:ws-metric-samples', 0))`);
-    const [latest] = await tx.select({ sampledAt: wsMetricSamples.sampledAt })
-      .from(wsMetricSamples).orderBy(desc(wsMetricSamples.sampledAt)).limit(1);
+    const [latest] = await tx
+      .select({ sampledAt: wsMetricSamples.sampledAt })
+      .from(wsMetricSamples)
+      .orderBy(desc(wsMetricSamples.sampledAt))
+      .limit(1);
     const wsTrend = takeWsTrendWindow(latest?.sampledAt.getTime() ?? 0);
     if (!wsTrend) return false;
     await tx.insert(wsMetricSamples).values(wsTrend);

@@ -7,9 +7,20 @@ import { users, loginLogs, tenants, operationLogs, passwordResetTokens, type Use
 import { reserveTenantSeats } from '../../lib/tenant-quota';
 import { signToken, verifyToken } from '../../lib/jwt';
 import {
-  generateTokenId, registerSession, removeSession, grantRefresh, consumeRefreshGrant, getTokenRevocation,
-  checkLoginGuard, recordLoginFailure, clearLoginAttempts, forceLogout, forceLogoutAllByUser,
-  forceLogoutAllByUserExcept, getSession, listUserSessions,
+  generateTokenId,
+  registerSession,
+  removeSession,
+  grantRefresh,
+  consumeRefreshGrant,
+  getTokenRevocation,
+  checkLoginGuard,
+  recordLoginFailure,
+  clearLoginAttempts,
+  forceLogout,
+  forceLogoutAllByUser,
+  forceLogoutAllByUserExcept,
+  getSession,
+  listUserSessions,
 } from '../../lib/session-manager';
 import { SessionRevokedException } from '../../lib/session-liveness';
 import type { JwtPayload } from '../../middleware/auth';
@@ -20,9 +31,19 @@ import { lookupIpLocation } from '../../lib/ip-location';
 import { clampSmallint, truncateVarchar } from '../../lib/sanitize';
 import logger from '../../lib/logger';
 import { getSettings } from '../../lib/settings';
-import { validatePassword, type IdentitySecuritySettings, type SessionConcurrencyPolicy } from '@zenith/shared/settings';
+import {
+  validatePassword,
+  type IdentitySecuritySettings,
+  type SessionConcurrencyPolicy,
+} from '@zenith/shared/settings';
 import type { QueryOutputOf } from '@zenith/shared/core';
-import { SESSION_CLIENT_KIND_LABELS, type authContract, type LoginEventType as SharedLoginEventType, type SessionClientKind, type UpdateProfileInput } from '@zenith/shared/identity';
+import {
+  SESSION_CLIENT_KIND_LABELS,
+  type authContract,
+  type LoginEventType as SharedLoginEventType,
+  type SessionClientKind,
+  type UpdateProfileInput,
+} from '@zenith/shared/identity';
 import {
   clearMfaChallenge,
   createMfaChallenge,
@@ -30,7 +51,12 @@ import {
   shouldRequireMfa,
   verifyLoginTotp,
 } from './identity-security.service';
-import { consumeSessionConflictTicket, enforceSessionLimit, findConflictingSessions, issueSessionConflict } from './session-policy.service';
+import {
+  consumeSessionConflictTicket,
+  enforceSessionLimit,
+  findConflictingSessions,
+  issueSessionConflict,
+} from './session-policy.service';
 
 // ─── 获取用户角色列表 ─────────────────────────────────────────────────────────
 
@@ -41,14 +67,16 @@ export async function getUserRoles(userId: number, tenantId: number | null) {
     columns: {},
     with: { userRoles: { columns: {}, with: { role: true } } },
   });
-  return (result?.userRoles ?? []).filter(({ role }) => role.tenantId === tenantId).map(({ role: r }) => ({
-    id: r.id,
-    name: r.name,
-    code: r.code,
-    description: r.description,
-    status: r.status,
-    ...formatTimestamps(r),
-  }));
+  return (result?.userRoles ?? [])
+    .filter(({ role }) => role.tenantId === tenantId)
+    .map(({ role: r }) => ({
+      id: r.id,
+      name: r.name,
+      code: r.code,
+      description: r.description,
+      status: r.status,
+      ...formatTimestamps(r),
+    }));
 }
 
 // ─── 签发 AccessToken + RefreshToken ─────────────────────────────────────────
@@ -60,13 +88,19 @@ export async function issueTokens(
 ) {
   const tokenId = generateTokenId();
   const tenantId = user.tenantId ?? null;
-  const viewingTenantClaim = user.viewingTenantId !== undefined
-    ? { viewingTenantId: user.viewingTenantId }
-    : {};
+  const viewingTenantClaim = user.viewingTenantId !== undefined ? { viewingTenantId: user.viewingTenantId } : {};
   // OS 断言只进 access token（逐请求展示用）：Unknown / 缺省不写，避免把"未知"固化进令牌
   const osClaim = extra?.os && extra.os !== 'Unknown' ? { os: extra.os } : {};
   const accessToken = await signToken<JwtPayload>(
-    { userId: user.id, username: user.username, roles: roleCodes, tenantId, ...viewingTenantClaim, ...osClaim, jti: tokenId },
+    {
+      userId: user.id,
+      username: user.username,
+      roles: roleCodes,
+      tenantId,
+      ...viewingTenantClaim,
+      ...osClaim,
+      jti: tokenId,
+    },
     '2h',
   );
   const refreshToken = await signToken(
@@ -130,7 +164,12 @@ export async function recordLoginLog(params: LoginLogParams) {
     });
   } catch (err) {
     // 与操作日志策略对齐：登录日志写入失败只告警，不阻断登录 / 登出主流程
-    logger.warn('登录日志写入失败', { username, eventType, status, error: err instanceof Error ? err.message : String(err) });
+    logger.warn('登录日志写入失败', {
+      username,
+      eventType,
+      status,
+      error: err instanceof Error ? err.message : String(err),
+    });
   }
 }
 
@@ -153,7 +192,9 @@ async function checkPasswordExpiry(
   user: { passwordUpdatedAt: Date | null; createdAt: Date; tenantId?: number | null },
   policy?: IdentitySecuritySettings,
 ): Promise<boolean> {
-  const { expiryEnabled, expiryDays } = (policy ?? await getSettings('identitySecurity', { tenantId: user.tenantId ?? null })).password;
+  const { expiryEnabled, expiryDays } = (
+    policy ?? (await getSettings('identitySecurity', { tenantId: user.tenantId ?? null }))
+  ).password;
   if (!expiryEnabled) return false;
   const pwdUpdate = user.passwordUpdatedAt || user.createdAt;
   const days = (Date.now() - pwdUpdate.getTime()) / (1000 * 60 * 60 * 24);
@@ -196,11 +237,20 @@ export interface LoginClient {
 export async function finalizeLogin(
   user: UserRow,
   input: LoginClient,
-  options: { logMessage: string; requirePasswordChange?: boolean; sessionPolicy?: SessionConcurrencyPolicy; evictOthers?: boolean },
+  options: {
+    logMessage: string;
+    requirePasswordChange?: boolean;
+    sessionPolicy?: SessionConcurrencyPolicy;
+    evictOthers?: boolean;
+  },
 ) {
   const userRoleList = await getUserRoles(user.id, user.tenantId);
   const { browser, os } = resolveReportedClient(input, input.ua);
-  const { accessToken, refreshToken, tokenId } = await issueTokens(user, userRoleList.map((r) => r.code), { os });
+  const { accessToken, refreshToken, tokenId } = await issueTokens(
+    user,
+    userRoleList.map((r) => r.code),
+    { os },
+  );
 
   const client = input.client ?? 'web';
   const location = lookupIpLocation(input.ip);
@@ -241,18 +291,20 @@ export async function finalizeLogin(
       tenantId,
       deviceInfo: input.deviceInfo,
     }),
-    ...kicked.map((victim) => recordLoginLog({
-      eventType: 'kicked',
-      ip: victim.ip,
-      ua: '',
-      browser: victim.browser,
-      os: victim.os,
-      username: user.username,
-      status: 'success',
-      message: `被新登录挤下线：${SESSION_CLIENT_KIND_LABELS[client]} ${browser} / ${os}（${location ? `${location} ` : ''}${input.ip}）`,
-      userId: user.id,
-      tenantId,
-    })),
+    ...kicked.map((victim) =>
+      recordLoginLog({
+        eventType: 'kicked',
+        ip: victim.ip,
+        ua: '',
+        browser: victim.browser,
+        os: victim.os,
+        username: user.username,
+        status: 'success',
+        message: `被新登录挤下线：${SESSION_CLIENT_KIND_LABELS[client]} ${browser} / ${os}（${location ? `${location} ` : ''}${input.ip}）`,
+        userId: user.id,
+        tenantId,
+      }),
+    ),
     db.update(users).set({ lastLoginAt: loginAt }).where(eq(users.id, user.id)),
   ]);
   const { password: _pw, ...userInfo } = user;
@@ -294,7 +346,7 @@ export async function completeLoginWithMfa(
   options: { policy?: IdentitySecuritySettings; evictOthers?: boolean } = {},
 ) {
   const tenantId = user.tenantId ?? null;
-  const policy = options.policy ?? await getSettings('identitySecurity', { tenantId });
+  const policy = options.policy ?? (await getSettings('identitySecurity', { tenantId }));
   const clientKind = client.client ?? 'web';
   // 拒绝模式：凭据已通过，此时判定名额才不会泄露账号在线状态；MFA 之前判定，名额不足时不必再走二次验证
   if (!options.evictOthers) {
@@ -333,7 +385,12 @@ export async function completeLoginWithMfa(
     };
   }
   const requirePasswordChange = await checkPasswordExpiry(user, policy);
-  return finalizeLogin(user, client, { logMessage, requirePasswordChange, sessionPolicy: policy.session, evictOthers: options.evictOthers });
+  return finalizeLogin(user, client, {
+    logMessage,
+    requirePasswordChange,
+    sessionPolicy: policy.session,
+    evictOthers: options.evictOthers,
+  });
 }
 
 /** 拒绝模式：用户在登录页确认「下线其它设备并登录」，凭一次性票据继续原登录流程（不必重输密码） */
@@ -344,7 +401,16 @@ export async function resolveSessionConflict(ticket: string) {
   if (user.status === 'disabled') throw new HTTPException(403, { message: '账号已被禁用' });
   return completeLoginWithMfa(
     user,
-    { ip: payload.ip, ua: payload.ua, client: payload.client, deviceInfo: payload.deviceInfo, deviceId: payload.deviceId, rememberDevice: payload.rememberDevice, browser: payload.browser, os: payload.os },
+    {
+      ip: payload.ip,
+      ua: payload.ua,
+      client: payload.client,
+      deviceInfo: payload.deviceInfo,
+      deviceId: payload.deviceId,
+      rememberDevice: payload.rememberDevice,
+      browser: payload.browser,
+      os: payload.os,
+    },
     `${payload.logMessage}（已下线其它设备）`,
     { evictOthers: true },
   );
@@ -357,7 +423,8 @@ export async function login(input: LoginInput) {
   const captchaSatisfied = auth.captchaEnabled;
   if (auth.captchaEnabled) {
     if (!input.captchaId || !input.captchaCode) throw new HTTPException(400, { message: '请输入验证码' });
-    if (!(await verifyCaptcha(input.captchaId, input.captchaCode))) throw new HTTPException(400, { message: '验证码错误或已过期' });
+    if (!(await verifyCaptcha(input.captchaId, input.captchaCode)))
+      throw new HTTPException(400, { message: '验证码错误或已过期' });
   }
 
   let tenantId: number | null = null;
@@ -374,7 +441,7 @@ export async function login(input: LoginInput) {
 
   // 失败防护：该来源（或整个账号）失败过多时要求验证码。账号永不被锁定——
   // 否则攻击者只要知道用户名，用任意 IP 刷失败次数就能把真正的用户关在门外。
-  if (!captchaSatisfied && await checkLoginGuard(input.username, input.ip)) {
+  if (!captchaSatisfied && (await checkLoginGuard(input.username, input.ip))) {
     if (!input.captchaId || !input.captchaCode) {
       return issueLoginCaptchaChallenge('为确认真实用户操作，请先输入验证码');
     }
@@ -393,19 +460,48 @@ export async function login(input: LoginInput) {
   const [user] = await db.select().from(users).where(userWhere).limit(1);
   if (!user) {
     await Promise.all([
-      recordLoginLog({ ip: input.ip, ua: input.ua, browser: input.browser, os: input.os, username: input.username, status: 'fail', message: '用户名或密码错误', tenantId }),
+      recordLoginLog({
+        ip: input.ip,
+        ua: input.ua,
+        browser: input.browser,
+        os: input.os,
+        username: input.username,
+        status: 'fail',
+        message: '用户名或密码错误',
+        tenantId,
+      }),
       recordLoginFailure(input.username, input.ip, policy.loginChallenge, tenantId),
     ]);
     throw new HTTPException(400, { message: '用户名或密码错误' });
   }
   if (user.status === 'disabled') {
-    await recordLoginLog({ ip: input.ip, ua: input.ua, browser: input.browser, os: input.os, username: input.username, status: 'fail', message: '账号已被禁用', userId: user.id, tenantId });
+    await recordLoginLog({
+      ip: input.ip,
+      ua: input.ua,
+      browser: input.browser,
+      os: input.os,
+      username: input.username,
+      status: 'fail',
+      message: '账号已被禁用',
+      userId: user.id,
+      tenantId,
+    });
     throw new HTTPException(403, { message: '账号已被禁用' });
   }
   const valid = await verifyPassword(input.password, user.password);
   if (!valid) {
     await Promise.all([
-      recordLoginLog({ ip: input.ip, ua: input.ua, browser: input.browser, os: input.os, username: input.username, status: 'fail', message: '用户名或密码错误', userId: user.id, tenantId }),
+      recordLoginLog({
+        ip: input.ip,
+        ua: input.ua,
+        browser: input.browser,
+        os: input.os,
+        username: input.username,
+        status: 'fail',
+        message: '用户名或密码错误',
+        userId: user.id,
+        tenantId,
+      }),
       recordLoginFailure(input.username, input.ip, policy.loginChallenge, tenantId),
     ]);
     throw new HTTPException(400, { message: '用户名或密码错误' });
@@ -433,8 +529,16 @@ export async function register(input: RegisterInput) {
   if (passwordError) throw new HTTPException(400, { message: passwordError });
 
   const [[usernameRow], [emailRow]] = await Promise.all([
-    db.select({ id: users.id }).from(users).where(and(eq(users.username, input.username), isNull(users.tenantId))).limit(1),
-    db.select({ id: users.id }).from(users).where(and(eq(users.email, input.email), isNull(users.tenantId))).limit(1),
+    db
+      .select({ id: users.id })
+      .from(users)
+      .where(and(eq(users.username, input.username), isNull(users.tenantId)))
+      .limit(1),
+    db
+      .select({ id: users.id })
+      .from(users)
+      .where(and(eq(users.email, input.email), isNull(users.tenantId)))
+      .limit(1),
   ]);
   if (usernameRow) throw new HTTPException(400, { message: '用户名已存在' });
   if (emailRow) throw new HTTPException(400, { message: '邮箱已被注册' });
@@ -443,9 +547,15 @@ export async function register(input: RegisterInput) {
   const user = await db.transaction(async (tx) => {
     // 席位校验与插入同事务（License 席位对自助注册同样生效）
     await reserveTenantSeats(tx, null);
-    const [created] = await tx.insert(users).values({
-      username: input.username, nickname: input.nickname, email: input.email, password: hashed,
-    }).returning();
+    const [created] = await tx
+      .insert(users)
+      .values({
+        username: input.username,
+        nickname: input.nickname,
+        email: input.email,
+        password: hashed,
+      })
+      .returning();
     return created;
   });
 
@@ -462,9 +572,20 @@ export async function verifyMfaLogin(challengeId: string, code: string, remember
   await clearMfaChallenge(challengeId);
   return finalizeLogin(
     user,
-    { ip: challenge.ip, ua: challenge.ua, client: challenge.client, deviceInfo: challenge.deviceInfo as DeviceInfo | undefined, browser: challenge.browser, os: challenge.os },
+    {
+      ip: challenge.ip,
+      ua: challenge.ua,
+      client: challenge.client,
+      deviceInfo: challenge.deviceInfo as DeviceInfo | undefined,
+      browser: challenge.browser,
+      os: challenge.os,
+    },
     // 冲突票据兑换后转入 MFA 的挑战带着「已确认下线其它设备」，签发后照约挤掉
-    { logMessage: challenge.logMessage ? `${challenge.logMessage}（MFA 验证）` : 'MFA 验证后登录成功', requirePasswordChange, evictOthers: challenge.evictOthers },
+    {
+      logMessage: challenge.logMessage ? `${challenge.logMessage}（MFA 验证）` : 'MFA 验证后登录成功',
+      requirePasswordChange,
+      evictOthers: challenge.evictOthers,
+    },
   );
 }
 
@@ -475,7 +596,10 @@ export async function verifyMfaLogin(challengeId: string, code: string, remember
  * 2. 每次续签签发新 jti 并把授权与在线会话迁移过去，旧 jti 立即吊销（旧 access / refresh 同时作废），
  *    被盗的 refresh token 最多只能用一次，且与合法客户端并发使用时会立刻暴露。
  */
-export async function refreshAccessToken(token: string, clientInfo?: { ip: string; ua: string; client?: SessionClientKind }) {
+export async function refreshAccessToken(
+  token: string,
+  clientInfo?: { ip: string; ua: string; client?: SessionClientKind },
+) {
   let payload: {
     userId: number;
     username: string;
@@ -491,7 +615,13 @@ export async function refreshAccessToken(token: string, clientInfo?: { ip: strin
     throw new HTTPException(401, { message: 'refresh token 已过期' });
   }
   // 模拟会话从不签发 refresh token；带模拟声明的令牌一律拒绝续签
-  if (payload.type !== 'refresh' || !Number.isInteger(payload.userId) || payload.userId <= 0 || !payload.jti || payload.impersonation !== undefined) {
+  if (
+    payload.type !== 'refresh' ||
+    !Number.isInteger(payload.userId) ||
+    payload.userId <= 0 ||
+    !payload.jti ||
+    payload.impersonation !== undefined
+  ) {
     throw new HTTPException(401, { message: '无效的 refresh token' });
   }
   const previousTokenId = payload.jti;
@@ -502,9 +632,17 @@ export async function refreshAccessToken(token: string, clientInfo?: { ip: strin
     throw new HTTPException(401, { message: '登录状态已失效，请重新登录' });
   }
   // 授权已被消费：后续任何校验失败都必须让该会话彻底作废，避免半开状态
-  const revokePrevious = async () => { try { await removeSession(previousTokenId); } catch { /* best-effort */ } };
+  const revokePrevious = async () => {
+    try {
+      await removeSession(previousTokenId);
+    } catch {
+      /* best-effort */
+    }
+  };
   // 主体活性与 JWT 鉴权同口径（lib/subject-liveness）；租户被禁用/过期后 refresh 同步失效，不受 multiTenantMode 开关影响
-  const verdict = checkSubjectLiveness(await loadSubjectRow(payload.userId), { claimedTenantId: payload.tenantId ?? null });
+  const verdict = checkSubjectLiveness(await loadSubjectRow(payload.userId), {
+    claimedTenantId: payload.tenantId ?? null,
+  });
   if (!verdict.ok) {
     await revokePrevious();
     throw new HTTPException(verdict.status, { message: verdict.message });
@@ -513,18 +651,27 @@ export async function refreshAccessToken(token: string, clientInfo?: { ip: strin
   const dbTenantId = verdict.tenantId;
   const userRoleList = await getUserRoles(payload.userId, dbTenantId);
   if (payload.viewingTenantId != null) {
-    if (!isSuperAdmin({
-      roles: userRoleList.filter((role) => role.status === 'enabled').map((role) => role.code),
-      tenantId: dbTenantId,
-    }) || dbTenantId !== null || !Number.isInteger(payload.viewingTenantId) || payload.viewingTenantId <= 0) {
+    if (
+      !isSuperAdmin({
+        roles: userRoleList.filter((role) => role.status === 'enabled').map((role) => role.code),
+        tenantId: dbTenantId,
+      }) ||
+      dbTenantId !== null ||
+      !Number.isInteger(payload.viewingTenantId) ||
+      payload.viewingTenantId <= 0
+    ) {
       await revokePrevious();
       throw new HTTPException(401, { message: '登录状态已失效，请重新登录' });
     }
-    const [viewingTenant] = await db.select({ status: tenants.status, expireAt: tenants.expireAt })
+    const [viewingTenant] = await db
+      .select({ status: tenants.status, expireAt: tenants.expireAt })
       .from(tenants)
       .where(eq(tenants.id, payload.viewingTenantId))
       .limit(1);
-    if (!viewingTenant) { await revokePrevious(); throw new HTTPException(403, { message: '租户不存在' }); }
+    if (!viewingTenant) {
+      await revokePrevious();
+      throw new HTTPException(403, { message: '租户不存在' });
+    }
     if (!isTenantActive(viewingTenant)) {
       await revokePrevious();
       throw new HTTPException(403, { message: '租户已被禁用或过期' });
@@ -538,11 +685,26 @@ export async function refreshAccessToken(token: string, clientInfo?: { ip: strin
   const migratedOsClaim = existing?.os && existing.os !== 'Unknown' ? { os: existing.os } : {};
   const [accessToken, refreshToken] = await Promise.all([
     signToken<JwtPayload>(
-      { userId: payload.userId, username: u.username, roles: userRoleList.map((r) => r.code), tenantId: dbTenantId, ...viewingTenantClaim, ...migratedOsClaim, jti: tokenId },
+      {
+        userId: payload.userId,
+        username: u.username,
+        roles: userRoleList.map((r) => r.code),
+        tenantId: dbTenantId,
+        ...viewingTenantClaim,
+        ...migratedOsClaim,
+        jti: tokenId,
+      },
       '2h',
     ),
     signToken(
-      { userId: payload.userId, username: u.username, type: 'refresh', tenantId: dbTenantId, ...viewingTenantClaim, jti: tokenId },
+      {
+        userId: payload.userId,
+        username: u.username,
+        type: 'refresh',
+        tenantId: dbTenantId,
+        ...viewingTenantClaim,
+        jti: tokenId,
+      },
       '30d',
     ),
   ]);
@@ -598,7 +760,14 @@ export async function logoutSession(clientInfo?: { ip: string; ua: string }) {
  * 因此以 refresh token 校验身份后按其 jti 移除会话，语义与 logoutSession 一致。
  */
 export async function logoutByRefreshToken(token: string, clientInfo?: { ip: string; ua: string }) {
-  let payload: { userId: number; username: string; type?: string; jti?: string; tenantId?: number | null; viewingTenantId?: number | null };
+  let payload: {
+    userId: number;
+    username: string;
+    type?: string;
+    jti?: string;
+    tenantId?: number | null;
+    viewingTenantId?: number | null;
+  };
   try {
     payload = await verifyToken(token);
   } catch {
@@ -626,7 +795,11 @@ export { getMyPreferences, saveMyPreferences } from './auth-preferences.service'
 
 export async function getMyFavoriteMenus(): Promise<number[]> {
   const userId = currentUser().userId;
-  const [row] = await db.select({ favoriteMenus: users.favoriteMenus }).from(users).where(eq(users.id, userId)).limit(1);
+  const [row] = await db
+    .select({ favoriteMenus: users.favoriteMenus })
+    .from(users)
+    .where(eq(users.id, userId))
+    .limit(1);
   return row?.favoriteMenus ?? [];
 }
 
@@ -639,18 +812,42 @@ export async function saveMyFavoriteMenus(menuIds: number[]): Promise<number[]> 
 export async function getMyProfile() {
   const authUser = currentUser();
   const userId = authUser.userId;
-  const user = requireRow(await db.query.users.findFirst({
-    where: eq(users.id, userId),
-    with: {
-      department: { columns: { id: true, name: true } },
-      userPositions: { columns: {}, with: { position: true } },
-      userRoles: { columns: {}, with: { role: { columns: { id: true, name: true, code: true, description: true, status: true, createdAt: true, updatedAt: true } } } },
-    },
-  }), '用户不存在');
-  const userRoleList = user.userRoles.filter(({ role }) => role.status === 'enabled').map(({ role: r }) => ({
-    id: r.id, name: r.name, code: r.code, description: r.description, status: r.status,
-    ...formatTimestamps(r),
-  }));
+  const user = requireRow(
+    await db.query.users.findFirst({
+      where: eq(users.id, userId),
+      with: {
+        department: { columns: { id: true, name: true } },
+        userPositions: { columns: {}, with: { position: true } },
+        userRoles: {
+          columns: {},
+          with: {
+            role: {
+              columns: {
+                id: true,
+                name: true,
+                code: true,
+                description: true,
+                status: true,
+                createdAt: true,
+                updatedAt: true,
+              },
+            },
+          },
+        },
+      },
+    }),
+    '用户不存在',
+  );
+  const userRoleList = user.userRoles
+    .filter(({ role }) => role.status === 'enabled')
+    .map(({ role: r }) => ({
+      id: r.id,
+      name: r.name,
+      code: r.code,
+      description: r.description,
+      status: r.status,
+      ...formatTimestamps(r),
+    }));
   const [requirePasswordChange, tenantRows, impersonation] = await Promise.all([
     checkPasswordExpiry(user),
     user.tenantId
@@ -681,7 +878,11 @@ export async function getMyProfile() {
     departmentId: user.departmentId,
     departmentName: department?.name ?? null,
     positions: user.userPositions.map(({ position: p }) => ({
-      id: p.id, name: p.name, code: p.code, sort: p.sort, status: p.status,
+      id: p.id,
+      name: p.name,
+      code: p.code,
+      sort: p.sort,
+      status: p.status,
       remark: p.remark ?? null,
       ...formatTimestamps(p),
     })),
@@ -709,7 +910,11 @@ export async function updateMyProfile(data: UpdateProfileInput) {
   if (emailDup[0] && emailDup[0].id !== userId) throw new HTTPException(400, { message: '邮箱已被使用' });
   if (phoneDup[0] && phoneDup[0].id !== userId) throw new HTTPException(400, { message: '手机号已被使用' });
   const [[updated], userRoleList] = await Promise.all([
-    db.update(users).set({ ...data }).where(eq(users.id, userId)).returning(),
+    db
+      .update(users)
+      .set({ ...data })
+      .where(eq(users.id, userId))
+      .returning(),
     getUserRoles(userId, tenantId),
   ]);
   const { password: _pw, ...userInfo } = updated;
@@ -751,7 +956,8 @@ export async function listMyLoginLogs(query: QueryOutputOf<typeof authContract.m
 
 export async function listMyOperationLogs(query: QueryOutputOf<typeof authContract.myOperationLogs>) {
   const userId = currentUser().userId;
-  const { page, pageSize, module, description, method, path, ip, status, content, impersonated, startTime, endTime } = query;
+  const { page, pageSize, module, description, method, path, ip, status, content, impersonated, startTime, endTime } =
+    query;
   const where = buildWhere(
     eq(operationLogs.userId, userId),
     keywordCondition(module, [operationLogs.module]),
@@ -823,11 +1029,26 @@ export async function switchTenantView(targetTenantId: number | null, ip: string
   const migratedOs = existing?.os && existing.os !== 'Unknown' ? existing.os : undefined;
   const tokenId = generateTokenId();
   const newAccessToken = await signToken<JwtPayload>(
-    { userId: payload.userId, username: payload.username, roles: payload.roles, tenantId: payload.tenantId, viewingTenantId: targetTenantId, ...(migratedOs ? { os: migratedOs } : {}), jti: tokenId },
+    {
+      userId: payload.userId,
+      username: payload.username,
+      roles: payload.roles,
+      tenantId: payload.tenantId,
+      viewingTenantId: targetTenantId,
+      ...(migratedOs ? { os: migratedOs } : {}),
+      jti: tokenId,
+    },
     '2h',
   );
   const newRefreshToken = await signToken(
-    { userId: payload.userId, username: payload.username, type: 'refresh', tenantId: payload.tenantId, viewingTenantId: targetTenantId, jti: tokenId },
+    {
+      userId: payload.userId,
+      username: payload.username,
+      type: 'refresh',
+      tenantId: payload.tenantId,
+      viewingTenantId: targetTenantId,
+      jti: tokenId,
+    },
     '30d',
   );
   await Promise.all([
@@ -857,14 +1078,20 @@ export async function switchTenantView(targetTenantId: number | null, ip: string
 export async function listSwitchableTenants() {
   const payload = currentUser();
   if (!isPlatformAdmin(payload)) throw new HTTPException(403, { message: '无权限' });
-  return db.select({ id: tenants.id, name: tenants.name, code: tenants.code, status: tenants.status }).from(tenants).where(eq(tenants.status, 'enabled'));
+  return db
+    .select({ id: tenants.id, name: tenants.name, code: tenants.code, status: tenants.status })
+    .from(tenants)
+    .where(eq(tenants.status, 'enabled'));
 }
 
 export async function forgotPassword(email: string) {
   const auth = await getSettings('auth');
   if (!auth.forgotPasswordEnabled) throw new HTTPException(403, { message: '忘记密码功能未开启' });
-  const [user] = await db.select({ id: users.id, username: users.username })
-    .from(users).where(and(eq(users.email, email), eq(users.status, 'enabled'))).limit(1);
+  const [user] = await db
+    .select({ id: users.id, username: users.username })
+    .from(users)
+    .where(and(eq(users.email, email), eq(users.status, 'enabled')))
+    .limit(1);
   if (user) {
     const token = randomBytes(32).toString('hex');
     const expiresAt = new Date(Date.now() + 30 * 60 * 1000);
@@ -888,11 +1115,23 @@ export async function forgotPassword(email: string) {
 
 export async function resetPassword(token: string, newPassword: string) {
   const now = new Date();
-  const [maybeRecord] = await db.select().from(passwordResetTokens)
-    .where(and(eq(passwordResetTokens.token, token), gt(passwordResetTokens.expiresAt, now), isNull(passwordResetTokens.usedAt)))
+  const [maybeRecord] = await db
+    .select()
+    .from(passwordResetTokens)
+    .where(
+      and(
+        eq(passwordResetTokens.token, token),
+        gt(passwordResetTokens.expiresAt, now),
+        isNull(passwordResetTokens.usedAt),
+      ),
+    )
     .limit(1);
   const record = requireRow(maybeRecord, '重置链接无效或已过期', 400);
-  const [target] = await db.select({ tenantId: users.tenantId }).from(users).where(eq(users.id, record.userId)).limit(1);
+  const [target] = await db
+    .select({ tenantId: users.tenantId })
+    .from(users)
+    .where(eq(users.id, record.userId))
+    .limit(1);
   const passwordError = validatePassword(newPassword, await passwordPolicyFor(target?.tenantId));
   if (passwordError) throw new HTTPException(400, { message: passwordError });
   const hashed = await hashPassword(newPassword);

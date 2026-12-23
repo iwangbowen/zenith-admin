@@ -13,24 +13,30 @@ export function useSpeech() {
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
 
   /** TTS：朗读 / 停止朗读 assistant 消息 */
-  const handleToggleSpeak = useCallback((msg: Message) => {
-    if (speakingMsgId === msg.id) {
-      window.speechSynthesis?.cancel();
-      setSpeakingMsgId(null);
-      return;
-    }
-    const text = extractPlainText(msg);
-    if (!text) return;
-    const ok = speakText(text, () => setSpeakingMsgId(null));
-    if (ok) setSpeakingMsgId(msg.id);
-    else Toast.warning('当前浏览器不支持语音朗读');
-  }, [speakingMsgId]);
+  const handleToggleSpeak = useCallback(
+    (msg: Message) => {
+      if (speakingMsgId === msg.id) {
+        window.speechSynthesis?.cancel();
+        setSpeakingMsgId(null);
+        return;
+      }
+      const text = extractPlainText(msg);
+      if (!text) return;
+      const ok = speakText(text, () => setSpeakingMsgId(null));
+      if (ok) setSpeakingMsgId(msg.id);
+      else Toast.warning('当前浏览器不支持语音朗读');
+    },
+    [speakingMsgId],
+  );
 
   // 卸载时停止朗读 / 录音
-  useEffect(() => () => {
-    window.speechSynthesis?.cancel();
-    recognitionRef.current?.stop();
-  }, []);
+  useEffect(
+    () => () => {
+      window.speechSynthesis?.cancel();
+      recognitionRef.current?.stop();
+    },
+    [],
+  );
 
   /** STT：开始 / 停止语音输入（识别文本进入待发草稿条） */
   const handleToggleRecording = useCallback(() => {

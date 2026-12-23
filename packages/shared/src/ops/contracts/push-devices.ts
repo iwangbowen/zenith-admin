@@ -9,7 +9,20 @@ const deviceIdParam = z.object({
   deviceId: z.string().min(1).max(64).meta({ description: '客户端设备标识', example: 'a1b2c3d4' }),
 });
 
-export const pushDeviceContract = defineContract('/api/push/devices', {
-  bind: op.post('/', { access: 'authenticated', body: bindPushDeviceSchema, response: clientDeviceSchema, summary: '绑定推送设备（登录后上报 RegistrationID）' }),
-  unbind: op.delete('/{deviceId}', { access: 'authenticated', params: deviceIdParam, summary: '解绑推送设备（登出时调用）' }),
-}, { tags: ['推送管理'] });
+export const pushDeviceContract = defineContract(
+  '/api/push/devices',
+  {
+    bind: op.post('/', {
+      access: 'authenticated',
+      body: bindPushDeviceSchema,
+      response: clientDeviceSchema,
+      summary: '绑定推送设备（登录后上报 RegistrationID）',
+    }),
+    unbind: op.delete('/{deviceId}', {
+      access: 'authenticated',
+      params: deviceIdParam,
+      summary: '解绑推送设备（登出时调用）',
+    }),
+  },
+  { tags: ['推送管理'] },
+);

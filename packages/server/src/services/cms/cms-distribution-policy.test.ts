@@ -25,36 +25,46 @@ describe('CMS governed distribution policy', () => {
 
   it('rejects same-site rules, draft leakage and malformed scheduling', () => {
     expect(() => assertCmsDistributionScope({ ...valid, targetSiteId: 1 })).toThrow(/不能相同/);
-    expect(() => assertCmsDistributionScope({
-      ...valid,
-      filters: { ...valid.filters, statuses: [] },
-    })).toThrow(/仅允许处理已发布内容/);
-    expect(() => assertCmsDistributionScope({
-      ...valid,
-      mode: 'scheduled',
-      scheduleCron: null,
-    })).toThrow(/Cron/);
+    expect(() =>
+      assertCmsDistributionScope({
+        ...valid,
+        filters: { ...valid.filters, statuses: [] },
+      }),
+    ).toThrow(/仅允许处理已发布内容/);
+    expect(() =>
+      assertCmsDistributionScope({
+        ...valid,
+        mode: 'scheduled',
+        scheduleCron: null,
+      }),
+    ).toThrow(/Cron/);
   });
 
   it('never overwrites locked targets and applies explicit conflict strategies', () => {
-    expect(decideCmsDistributionConflict({
-      tracked: true,
-      conflict: true,
-      locked: true,
-      strategy: 'overwrite',
-    })).toBe('locked');
-    expect(decideCmsDistributionConflict({
-      tracked: false,
-      conflict: true,
-      locked: false,
-      strategy: 'skip',
-    })).toBe('skip');
-    expect(decideCmsDistributionConflict({
-      tracked: false,
-      conflict: true,
-      locked: false,
-      strategy: 'create-new',
-    })).toBe('create-new');
+    expect(
+      decideCmsDistributionConflict({
+        tracked: true,
+        conflict: true,
+        locked: true,
+        strategy: 'overwrite',
+      }),
+    ).toBe('locked');
+    expect(
+      decideCmsDistributionConflict({
+        tracked: false,
+        conflict: true,
+        locked: false,
+        strategy: 'skip',
+      }),
+    ).toBe('skip');
+    expect(
+      decideCmsDistributionConflict({
+        tracked: false,
+        conflict: true,
+        locked: false,
+        strategy: 'create-new',
+      }),
+    ).toBe('create-new');
   });
 
   it('uses a bounded deterministic idempotency key per revision, trigger and watermark', () => {
@@ -64,18 +74,22 @@ describe('CMS governed distribution policy', () => {
       trigger: 'manual',
       watermark: '10-99-4',
     });
-    expect(first).toBe(cmsDistributionIdempotencyKey({
-      ruleId: 7,
-      revision: 3,
-      trigger: 'manual',
-      watermark: '10-99-4',
-    }));
-    expect(first).not.toBe(cmsDistributionIdempotencyKey({
-      ruleId: 7,
-      revision: 4,
-      trigger: 'manual',
-      watermark: '10-99-4',
-    }));
+    expect(first).toBe(
+      cmsDistributionIdempotencyKey({
+        ruleId: 7,
+        revision: 3,
+        trigger: 'manual',
+        watermark: '10-99-4',
+      }),
+    );
+    expect(first).not.toBe(
+      cmsDistributionIdempotencyKey({
+        ruleId: 7,
+        revision: 4,
+        trigger: 'manual',
+        watermark: '10-99-4',
+      }),
+    );
     expect(first.length).toBeLessThanOrEqual(128);
   });
 
@@ -87,7 +101,7 @@ describe('CMS governed distribution policy', () => {
     expect(source).toContain("eq(cmsContents.status, 'published')");
     expect(source).toContain('sanitizeCmsHtml(resolved.body)');
     expect(source).toContain('assertCmsContentUnlocked(target)');
-    expect(source).toContain("eq(cmsContents.version, locked.version), isNull(cmsContents.lockedAt)");
+    expect(source).toContain('eq(cmsContents.version, locked.version), isNull(cmsContents.lockedAt)');
     expect(source).toContain('TaskCancelledError');
     expect(source).toContain('ctx.reportItems');
     expect(source).toContain('distributionSourceVersion');

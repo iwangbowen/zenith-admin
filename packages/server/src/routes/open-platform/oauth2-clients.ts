@@ -4,11 +4,26 @@ import { setAuditAfterData, setAuditBeforeData } from '../../middleware/guard';
 import { defineContractRoute } from '../../lib/contract-route';
 import { validationHook, okBody } from '../../lib/openapi-schemas';
 
-
 import { currentUser } from '../../lib/context';
 import { mountCrud } from '../_crud';
 import { lazyService } from '../../lib/lazy-service';
-const { listOAuth2Clients, createOAuth2Client, getOAuth2Client, updateOAuth2Client, deleteOAuth2Client, regenerateOAuth2ClientSecret, listClientTokens, revokeToken, getOAuth2ClientBeforeAudit, getOAuth2TokenBeforeAudit, listAppOptions, listClientGrants, listMyGrants, revokeMyGrant, reviewOAuth2Client } = lazyService(() => import('../../services/open-platform/oauth2-clients.service'));
+const {
+  listOAuth2Clients,
+  createOAuth2Client,
+  getOAuth2Client,
+  updateOAuth2Client,
+  deleteOAuth2Client,
+  regenerateOAuth2ClientSecret,
+  listClientTokens,
+  revokeToken,
+  getOAuth2ClientBeforeAudit,
+  getOAuth2TokenBeforeAudit,
+  listAppOptions,
+  listClientGrants,
+  listMyGrants,
+  revokeMyGrant,
+  reviewOAuth2Client,
+} = lazyService(() => import('../../services/open-platform/oauth2-clients.service'));
 const { notifyAppReviewResult } = lazyService(() => import('../../services/open-platform/developer-apps.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
@@ -96,23 +111,14 @@ const revokeMyGrantRoute = defineContractRoute(oauth2ClientContract.revokeMyGran
   },
 });
 
-mountCrud(router, oauth2ClientContract,
+mountCrud(
+  router,
+  oauth2ClientContract,
   { list: listOAuth2Clients, get: getOAuth2Client, remove: deleteOAuth2Client },
   {
     exclude: ['create', 'update'],
   },
-  [
-    options,
-    tokens,
-    revokeTokenRoute,
-    myGrants,
-    revokeMyGrantRoute,
-    create,
-    grants,
-    review,
-    update,
-    regenerateSecret,
-  ],
+  [options, tokens, revokeTokenRoute, myGrants, revokeMyGrantRoute, create, grants, review, update, regenerateSecret],
 );
 
 export default router;

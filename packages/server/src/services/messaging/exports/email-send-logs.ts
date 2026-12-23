@@ -18,13 +18,20 @@ const columns: ExportColumn[] = [
   { key: 'createdAt', header: '创建时间', width: 20, type: 'datetime' },
 ];
 
-export const emailSendLogsExportDefinition = defineExport<EmailSendLogListFilter & Record<string, unknown>, Record<string, unknown>>({
+export const emailSendLogsExportDefinition = defineExport<
+  EmailSendLogListFilter & Record<string, unknown>,
+  Record<string, unknown>
+>({
   entity: 'system.email-send-logs',
   moduleName: '邮件发送记录',
   filenamePrefix: '邮件发送记录',
   sourcePath: '/system/email-send-logs',
   sheetName: '邮件发送记录',
-  permissions: { export: 'system:email-send-log:export', exportRaw: 'system:email-send-log:export-raw', requireExportRawPermission: true },
+  permissions: {
+    export: 'system:email-send-log:export',
+    exportRaw: 'system:email-send-log:export-raw',
+    requireExportRawPermission: true,
+  },
   execution: { mode: 'sync', syncModeOverridesAsyncPolicies: true },
   retention: RETENTION_7_DAYS,
   columns,

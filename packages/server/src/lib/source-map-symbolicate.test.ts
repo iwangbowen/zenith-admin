@@ -17,10 +17,7 @@ function makeSourceMap(source = 'src/original.ts'): string {
   });
 }
 
-const STACK = [
-  'Error: boom',
-  '    at fn (https://cdn.example.com/assets/app.js:1:1)',
-].join('\n');
+const STACK = ['Error: boom', '    at fn (https://cdn.example.com/assets/app.js:1:1)'].join('\n');
 
 afterEach(() => {
   clearSymbolicateCache();
@@ -29,9 +26,7 @@ afterEach(() => {
 
 describe('sourcemap consumer LRU 缓存', () => {
   it('还原堆栈并把帧映射回源码位置', async () => {
-    const result = await symbolicateStack(STACK, [
-      { fileName: 'app.js', content: makeSourceMap(), cacheKey: '1:100' },
-    ]);
+    const result = await symbolicateStack(STACK, [{ fileName: 'app.js', content: makeSourceMap(), cacheKey: '1:100' }]);
     expect(result).toContain('src/original.ts:11:2');
   });
 

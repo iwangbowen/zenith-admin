@@ -154,20 +154,28 @@ export function maskSecret(value: string, options: MaskSecretOptions = {}): stri
 export function applyMask<T>(value: T, type: MaskType, customRule?: CustomMaskRule | null): T | string {
   if (typeof value !== 'string' || value === '') return value;
   switch (type) {
-    case 'phone': return maskPhone(value);
-    case 'email': return maskEmail(value);
-    case 'id_card': return maskIdCard(value);
-    case 'name': return maskName(value);
-    case 'bank_card': return maskBankCard(value);
-    case 'address': return maskAddress(value);
-    case 'redact': return REDACTED_TEXT;
-    case 'custom': return maskCustom(value, customRule ?? DEFAULT_CUSTOM_MASK_RULE);
+    case 'phone':
+      return maskPhone(value);
+    case 'email':
+      return maskEmail(value);
+    case 'id_card':
+      return maskIdCard(value);
+    case 'name':
+      return maskName(value);
+    case 'bank_card':
+      return maskBankCard(value);
+    case 'address':
+      return maskAddress(value);
+    case 'redact':
+      return REDACTED_TEXT;
+    case 'custom':
+      return maskCustom(value, customRule ?? DEFAULT_CUSTOM_MASK_RULE);
   }
 }
 
 /** 规则生效时使用的掩码字符（`custom` 可配置，其余类型固定 `*`） */
 export function maskCharOf(type: MaskType, customRule?: CustomMaskRule | null): string {
-  return type === 'custom' ? (customRule?.maskChar || DEFAULT_MASK_CHAR) : DEFAULT_MASK_CHAR;
+  return type === 'custom' ? customRule?.maskChar || DEFAULT_MASK_CHAR : DEFAULT_MASK_CHAR;
 }
 
 /**
@@ -292,7 +300,9 @@ export function collectSensitiveFields(schema: z.ZodType): SensitiveFieldRef[] {
     const kind = sensitiveKindOf(node);
     if (kind) {
       if (!frame.entity) {
-        throw new Error(`敏感字段「${frame.path.join('.') || '<root>'}」所在对象必须声明 meta.id，策略键需要稳定的实体名`);
+        throw new Error(
+          `敏感字段「${frame.path.join('.') || '<root>'}」所在对象必须声明 meta.id，策略键需要稳定的实体名`,
+        );
       }
       refs.push({
         path: [...frame.path],
@@ -315,7 +325,15 @@ export function collectSensitiveFields(schema: z.ZodType): SensitiveFieldRef[] {
       return;
     }
     if (def.type === 'array') {
-      visit({ ...frame, schema: def.element as z.ZodType, path: [...frame.path, ARRAY_SEGMENT], fieldPath: [...frame.fieldPath, ARRAY_SEGMENT] }, depth + 1);
+      visit(
+        {
+          ...frame,
+          schema: def.element as z.ZodType,
+          path: [...frame.path, ARRAY_SEGMENT],
+          fieldPath: [...frame.fieldPath, ARRAY_SEGMENT],
+        },
+        depth + 1,
+      );
       return;
     }
     for (const child of childrenOf(node)) visit({ ...frame, schema: child }, depth + 1);
@@ -342,7 +360,8 @@ export function maskAtPath<T>(data: T, path: readonly string[], decision: MaskDe
     if (!Array.isArray(data)) return data;
     let changed = false;
     const next = data.map((item) => {
-      const value = rest.length === 0 ? applyMask(item, decision.maskType, decision.customRule) : maskAtPath(item, rest, decision);
+      const value =
+        rest.length === 0 ? applyMask(item, decision.maskType, decision.customRule) : maskAtPath(item, rest, decision);
       if (value !== item) changed = true;
       return value;
     });
@@ -351,9 +370,10 @@ export function maskAtPath<T>(data: T, path: readonly string[], decision: MaskDe
   if (typeof data !== 'object' || Array.isArray(data)) return data;
   const record = data as Record<string, unknown>;
   if (!(head in record)) return data;
-  const next = rest.length === 0
-    ? applyMask(record[head], decision.maskType, decision.customRule)
-    : maskAtPath(record[head], rest, decision);
+  const next =
+    rest.length === 0
+      ? applyMask(record[head], decision.maskType, decision.customRule)
+      : maskAtPath(record[head], rest, decision);
   return next === record[head] ? data : ({ ...record, [head]: next } as T);
 }
 

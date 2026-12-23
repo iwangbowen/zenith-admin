@@ -9,28 +9,48 @@ const definitions = structuredClone(mockWorkflowDefinitions);
 const instances = structuredClone(mockWorkflowInstances);
 const tasks = structuredClone(mockWorkflowTasks);
 afterEach(() => {
-  mockSchedules.splice(0); mockScheduleRuns.splice(0);
+  mockSchedules.splice(0);
+  mockScheduleRuns.splice(0);
   mockWorkflowDefinitions.splice(0, mockWorkflowDefinitions.length, ...structuredClone(definitions));
   mockWorkflowInstances.splice(0, mockWorkflowInstances.length, ...structuredClone(instances));
   mockWorkflowTasks.splice(0, mockWorkflowTasks.length, ...structuredClone(tasks));
 });
 
 async function call<Op extends AnyOperation>(operation: Op, input: InputOf<Op>) {
-  const { params, body, query } = input as { params?: Record<string, unknown>; body?: unknown; query?: Record<string, unknown> };
+  const { params, body, query } = input as {
+    params?: Record<string, unknown>;
+    body?: unknown;
+    query?: Record<string, unknown>;
+  };
   const url = new URL(fillPath(operation.fullPath, params), MOCK_ORIGIN);
   for (const [key, value] of Object.entries(query ?? {})) url.searchParams.set(key, String(value));
   for (const handler of workflowExtraHandlers) {
-    const request = new Request(url, { method: operation.method.toUpperCase(), headers: { 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
-    const result = await (handler as unknown as { run: (args: unknown) => Promise<{ response?: Response } | null> }).run({ request, requestId: 'schedule-ledger-test' });
-    if (result?.response) return { status: result.response.status, body: await result.response.json() as ApiResponse<OutputOf<Op>> };
+    const request = new Request(url, {
+      method: operation.method.toUpperCase(),
+      headers: { 'content-type': 'application/json' },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    const result = await (
+      handler as unknown as { run: (args: unknown) => Promise<{ response?: Response } | null> }
+    ).run({ request, requestId: 'schedule-ledger-test' });
+    if (result?.response)
+      return { status: result.response.status, body: (await result.response.json()) as ApiResponse<OutputOf<Op>> };
   }
   throw new Error('No schedule handler matched');
 }
 
 async function seed() {
   const definition = mockWorkflowDefinitions.find((d) => d.status === 'published' && d.formType !== 'external')!;
-  const result = await call(workflowScheduleContract.create, { body: { name: '测试月度费用', definitionId: definition.id,
-    cronExpression: '0 9 1 * *', initiatorId: 1, formData: { period: '2026-10', amount: 100 }, status: 'enabled' } });
+  const result = await call(workflowScheduleContract.create, {
+    body: {
+      name: '测试月度费用',
+      definitionId: definition.id,
+      cronExpression: '0 9 1 * *',
+      initiatorId: 1,
+      formData: { period: '2026-10', amount: 100 },
+      status: 'enabled',
+    },
+  });
   return result.body.data;
 }
 
@@ -50,16 +70,23 @@ describe('schedule Demo occurrence contract', () => {
     const detail = await call(workflowScheduleContract.runDetail, { params: { id: rule.id, jobId: run.id } });
     expect(workflowScheduleRunDetailSchema.safeParse(detail.body.data).success).toBe(true);
     expect(detail.body.data.executions).toHaveLength(1);
-    expect((await call(workflowScheduleContract.retryRun, { params: { id: rule.id, jobId: run.id } })).status).toBe(400);
+    expect((await call(workflowScheduleContract.retryRun, { params: { id: rule.id, jobId: run.id } })).status).toBe(
+      400,
+    );
   });
 
   it('replay keeps frozen input/history after rule edits and retains the same created instance', async () => {
     const rule = await seed();
     await call(workflowScheduleContract.run, { params: { id: rule.id } });
     await call(workflowScheduleContract.runs, { params: { id: rule.id }, query: {} });
-    const run = mockScheduleRuns[0]; const instanceId = run.instanceId; const payload = structuredClone(run.payload);
+    const run = mockScheduleRuns[0];
+    const instanceId = run.instanceId;
+    const payload = structuredClone(run.payload);
     const originalNext = rule.nextRunAt;
-    await call(workflowScheduleContract.update, { params: { id: rule.id }, body: { name: '新名称', formData: { amount: 999 } } });
+    await call(workflowScheduleContract.update, {
+      params: { id: rule.id },
+      body: { name: '新名称', formData: { amount: 999 } },
+    });
     expect(mockSchedules[0].nextRunAt).toBe(originalNext);
     run.status = 'canceled';
     await call(workflowScheduleContract.retryRun, { params: { id: rule.id, jobId: run.id } });

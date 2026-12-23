@@ -80,7 +80,10 @@ export const departmentsHandlers = [
     requireItem(mockDepartments, params.id, '部门不存在', { status: 404 });
     removeByIds(mockDepartments, [params.id]);
     for (const space of mockDriveSpaces) {
-      if (space.departmentId === params.id) { space.departmentId = null; space.departmentName = null; }
+      if (space.departmentId === params.id) {
+        space.departmentId = null;
+        space.departmentName = null;
+      }
     }
     return ok(null, '删除成功');
   }),

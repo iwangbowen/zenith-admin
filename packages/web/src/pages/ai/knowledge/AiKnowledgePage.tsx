@@ -67,9 +67,7 @@ export default function AiKnowledgePage() {
   }, [kbIdParam, listQuery.data, setPageSearch]);
   // 拼音词典就绪后重渲染，补上已输入关键字的拼音命中
   usePinyinReady();
-  const list = (listQuery.data ?? []).filter(
-    (kb) => textMatches(kb.name, search),
-  );
+  const list = (listQuery.data ?? []).filter((kb) => textMatches(kb.name, search));
   const saveMutation = useSaveAiKnowledgeBase();
   const deleteMutation = useDeleteAiKnowledgeBase();
   const docsQuery = useAiKbDocuments(docsKb?.id ?? null);
@@ -78,7 +76,11 @@ export default function AiKnowledgePage() {
   const importUrlMutation = useImportAiKbUrl();
   const deleteDocMutation = useDeleteAiKbDocument();
 
-  const kbModal = useEditModal<AiKnowledgeBase, { name: string; description?: string }, { name: string; description: string | null }>({
+  const kbModal = useEditModal<
+    AiKnowledgeBase,
+    { name: string; description?: string },
+    { name: string; description: string | null }
+  >({
     entityName: '知识库',
     save: saveMutation,
     defaults: { name: '', description: '' },
@@ -110,7 +112,10 @@ export default function AiKnowledgePage() {
     } catch {
       abortSubmit('validation');
     }
-    await importUrlMutation.mutateAsync({ params: { id: docsKb.id }, body: { url: values.url.trim(), name: values.name?.trim() || undefined } });
+    await importUrlMutation.mutateAsync({
+      params: { id: docsKb.id },
+      body: { url: values.url.trim(), name: values.name?.trim() || undefined },
+    });
     Toast.success('网页已入库');
     setUrlModalVisible(false);
   }
@@ -135,7 +140,9 @@ export default function AiKnowledgePage() {
 
   const operationColumn = useCrudOperationColumn<AiKnowledgeBase>({
     permissions: { edit: 'ai:kb:edit', remove: 'ai:kb:delete' },
-    edit: (record) => { kbModal.openEdit(record); },
+    edit: (record) => {
+      kbModal.openEdit(record);
+    },
     remove: (record) => deleteMutation.mutateAsync({ params: { id: record.id } }),
     title: '确定要删除该知识库吗？',
     content: '将级联删除全部文档与分块，且解除已挂载对话',
@@ -159,9 +166,16 @@ export default function AiKnowledgePage() {
       title: '检索方式',
       dataIndex: 'embeddingModel',
       width: 160,
-      render: (v: string | null) => v
-        ? <Tag color="green" size="small">向量（{v}）</Tag>
-        : <Tag color="grey" size="small">关键词</Tag>,
+      render: (v: string | null) =>
+        v ? (
+          <Tag color="green" size="small">
+            向量（{v}）
+          </Tag>
+        ) : (
+          <Tag color="grey" size="small">
+            关键词
+          </Tag>
+        ),
     },
     dateTimeColumn('更新时间', 'updatedAt'),
     operationColumn,
@@ -175,7 +189,11 @@ export default function AiKnowledgePage() {
       width: 90,
       render: (v: AiKbDocument['status']) => {
         const cfg = DOC_STATUS_TAGS[v];
-        return <Tag color={cfg.color} size="small">{cfg.label}</Tag>;
+        return (
+          <Tag color={cfg.color} size="small">
+            {cfg.label}
+          </Tag>
+        );
       },
     },
     { title: '分块', dataIndex: 'chunkCount', width: 70, align: 'right' },
@@ -205,12 +223,12 @@ export default function AiKnowledgePage() {
   return (
     <div className="page-container">
       <SearchToolbar
-        primary={(
+        primary={
           <>
             <KeywordInput placeholder="搜索知识库名称" value={search} onChange={(v) => setSearch(String(v ?? ''))} />
             <ResetButton onClick={() => setSearch('')} />
           </>
-        )}
+        }
         actions={<CreateButton permission="ai:kb:create" onClick={kbModal.openCreate} />}
       />
       <ConfigurableTable
@@ -226,11 +244,16 @@ export default function AiKnowledgePage() {
       />
 
       <EditFormModal modal={kbModal} width={480}>
-        <Form.Input field="name" label="名称" placeholder="请输入名称" rules={[{ required: true, message: '请输入名称' }]} />
+        <Form.Input
+          field="name"
+          label="名称"
+          placeholder="请输入名称"
+          rules={[{ required: true, message: '请输入名称' }]}
+        />
         <Form.Input field="description" label="描述" placeholder="可选" maxLength={300} />
       </EditFormModal>
 
-        <SideSheet
+      <SideSheet
         title={
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingRight: 8 }}>
             <span>文档管理 — {docsKb?.name}</span>
@@ -279,7 +302,16 @@ export default function AiKnowledgePage() {
             <Text type="tertiary">加载中…</Text>
           </div>
         ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 10, maxHeight: 480, overflowY: 'auto', paddingRight: 4 }}>
+          <div
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 10,
+              maxHeight: 480,
+              overflowY: 'auto',
+              paddingRight: 4,
+            }}
+          >
             {(chunksQuery.data ?? []).map((chunk, i) => (
               <div
                 key={chunk.id}
@@ -299,13 +331,20 @@ export default function AiKnowledgePage() {
               </div>
             ))}
             {(chunksQuery.data ?? []).length === 0 && (
-              <Text type="tertiary" style={{ textAlign: 'center', padding: '24px 0' }}>无分块内容</Text>
+              <Text type="tertiary" style={{ textAlign: 'center', padding: '24px 0' }}>
+                无分块内容
+              </Text>
             )}
           </div>
         )}
       </AppModal>
 
-      <EditFormModal modal={docModal} title="添加文档" width={640} formProps={{ className: 'ai-knowledge-document-form' }}>
+      <EditFormModal
+        modal={docModal}
+        title="添加文档"
+        width={640}
+        formProps={{ className: 'ai-knowledge-document-form' }}
+      >
         <div style={{ marginBottom: 8 }}>
           <Upload
             action=""
@@ -320,7 +359,12 @@ export default function AiKnowledgePage() {
             <Button icon={<FileUp size={14} />}>读取 txt / md 文件</Button>
           </Upload>
         </div>
-        <Form.Input field="name" label="文档名称" placeholder="请输入名称" rules={[{ required: true, message: '请输入名称' }]} />
+        <Form.Input
+          field="name"
+          label="文档名称"
+          placeholder="请输入名称"
+          rules={[{ required: true, message: '请输入名称' }]}
+        />
         <Form.TextArea
           field="content"
           label="文档内容"
@@ -341,7 +385,9 @@ export default function AiKnowledgePage() {
       >
         <Form
           key={`url-${docsKb?.id ?? 0}`}
-          getFormApi={(api) => { urlFormApi.current = api; }}
+          getFormApi={(api) => {
+            urlFormApi.current = api;
+          }}
           labelPosition="left"
           labelWidth={documentLabelWidth}
           className="ai-knowledge-document-form"

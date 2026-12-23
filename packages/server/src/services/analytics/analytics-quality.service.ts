@@ -39,11 +39,25 @@ export async function queryQuality(q: QueryOutputOf<typeof analyticsContract.qua
   );
 
   const [items, totalCount, totals] = await Promise.all([
-    withPagination(db.select().from(analyticsEventQualityDaily).where(where)
-      .orderBy(desc(analyticsEventQualityDaily.statDate), desc(analyticsEventQualityDaily.count)).$dynamic(), page, pageSize),
+    withPagination(
+      db
+        .select()
+        .from(analyticsEventQualityDaily)
+        .where(where)
+        .orderBy(desc(analyticsEventQualityDaily.statDate), desc(analyticsEventQualityDaily.count))
+        .$dynamic(),
+      page,
+      pageSize,
+    ),
     db.$count(analyticsEventQualityDaily, where),
-    db.select({ issueType: analyticsEventQualityDaily.issueType, count: sql<number>`sum(${analyticsEventQualityDaily.count})` })
-      .from(analyticsEventQualityDaily).where(where).groupBy(analyticsEventQualityDaily.issueType),
+    db
+      .select({
+        issueType: analyticsEventQualityDaily.issueType,
+        count: sql<number>`sum(${analyticsEventQualityDaily.count})`,
+      })
+      .from(analyticsEventQualityDaily)
+      .where(where)
+      .groupBy(analyticsEventQualityDaily.issueType),
   ]);
 
   return {
@@ -67,36 +81,38 @@ export async function queryQuality(q: QueryOutputOf<typeof analyticsContract.qua
 
 export async function listDebugEvents(q: QueryOutputOf<typeof analyticsContract.debugEvents>) {
   const { page, pageSize } = q;
-  const where = buildWhere(
-    q.eventName ? eq(userEvents.eventName, q.eventName) : undefined,
-    tenantScope(userEvents),
-  );
+  const where = buildWhere(q.eventName ? eq(userEvents.eventName, q.eventName) : undefined, tenantScope(userEvents));
 
   return buildListResult({
     page,
     pageSize,
     count: () => db.$count(userEvents, where),
     rows: async () => {
-      const rows = await withPagination(db
-        .select({
-          id: userEvents.id,
-          eventId: userEvents.eventId,
-          eventType: userEvents.eventType,
-          eventName: userEvents.eventName,
-          source: userEvents.source,
-          appId: userEvents.appId,
-          environment: userEvents.environment,
-          isTest: userEvents.isTest,
-          distinctId: userEvents.distinctId,
-          memberId: userEvents.memberId,
-          userId: userEvents.userId,
-          pagePath: userEvents.pagePath,
-          properties: userEvents.properties,
-          createdAt: userEvents.createdAt,
-        })
-        .from(userEvents)
-        .where(where)
-        .orderBy(desc(userEvents.createdAt)).$dynamic(), page, pageSize);
+      const rows = await withPagination(
+        db
+          .select({
+            id: userEvents.id,
+            eventId: userEvents.eventId,
+            eventType: userEvents.eventType,
+            eventName: userEvents.eventName,
+            source: userEvents.source,
+            appId: userEvents.appId,
+            environment: userEvents.environment,
+            isTest: userEvents.isTest,
+            distinctId: userEvents.distinctId,
+            memberId: userEvents.memberId,
+            userId: userEvents.userId,
+            pagePath: userEvents.pagePath,
+            properties: userEvents.properties,
+            createdAt: userEvents.createdAt,
+          })
+          .from(userEvents)
+          .where(where)
+          .orderBy(desc(userEvents.createdAt))
+          .$dynamic(),
+        page,
+        pageSize,
+      );
 
       const eventNames = [...new Set(rows.map((r) => r.eventName).filter((n): n is string => !!n))];
       const issueTypesByEventName = new Map<string, AnalyticsQualityIssueType[]>();
@@ -105,11 +121,13 @@ export async function listDebugEvents(q: QueryOutputOf<typeof analyticsContract.
         const issueRows = await db
           .select({ eventName: analyticsEventQualityDaily.eventName, issueType: analyticsEventQualityDaily.issueType })
           .from(analyticsEventQualityDaily)
-          .where(buildWhere(
-            eq(analyticsEventQualityDaily.statDate, today),
-            inArray(analyticsEventQualityDaily.eventName, eventNames),
-            qualityTenantScope(),
-          ));
+          .where(
+            buildWhere(
+              eq(analyticsEventQualityDaily.statDate, today),
+              inArray(analyticsEventQualityDaily.eventName, eventNames),
+              qualityTenantScope(),
+            ),
+          );
         for (const row of issueRows) {
           const list = issueTypesByEventName.get(row.eventName) ?? [];
           if (!list.includes(row.issueType)) list.push(row.issueType);

@@ -6,16 +6,18 @@ describe('开放平台安全约束', () => {
   it('拒绝可执行脚本的 OAuth 回调协议', () => {
     expect(isSafeOAuthRedirectUri('javascript:alert(document.domain)//')).toBe(false);
     expect(isSafeOAuthRedirectUri('data:text/html,<script>alert(1)</script>')).toBe(false);
-    expect(createDeveloperOAuth2ClientSchema.safeParse({
-      name: 'unsafe',
-      redirectUris: ['javascript:alert(1)//'],
-      allowedScopes: ['openid'],
-      grantTypes: ['authorization_code'],
-      isPublic: true,
-      signEnabled: false,
-      ipAllowlist: [],
-      environment: 'sandbox',
-    }).success).toBe(false);
+    expect(
+      createDeveloperOAuth2ClientSchema.safeParse({
+        name: 'unsafe',
+        redirectUris: ['javascript:alert(1)//'],
+        allowedScopes: ['openid'],
+        grantTypes: ['authorization_code'],
+        isPublic: true,
+        signEnabled: false,
+        ipAllowlist: [],
+        environment: 'sandbox',
+      }).success,
+    ).toBe(false);
   });
 
   it('允许 HTTPS、localhost 和原生应用自定义协议', () => {

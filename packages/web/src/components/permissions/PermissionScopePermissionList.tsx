@@ -56,12 +56,14 @@ function groupItems(items: PermissionScopeItem[]): PermissionGroup[] {
     groups.set(key, group);
   }
   return [...groups.values()]
-    .map(group => ({ ...group, items: group.items.sort((a, b) => a.label.localeCompare(b.label)) }))
-    .sort((a, b) => a.key === 'api-only'
-      ? 1
-      : b.key === 'api-only'
-        ? -1
-        : `${a.pathLabel} ${a.title}`.localeCompare(`${b.pathLabel} ${b.title}`));
+    .map((group) => ({ ...group, items: group.items.sort((a, b) => a.label.localeCompare(b.label)) }))
+    .sort((a, b) =>
+      a.key === 'api-only'
+        ? 1
+        : b.key === 'api-only'
+          ? -1
+          : `${a.pathLabel} ${a.title}`.localeCompare(`${b.pathLabel} ${b.title}`),
+    );
 }
 
 /** 页面访问之外的操作权限列表：按页面分组，页面读权限随页面选中自动锁定。 */
@@ -100,32 +102,37 @@ export function PermissionScopePermissionList({
   useEffect(() => {
     if (!defaultExpandAll || initializedDefaultExpand.current || groups.length === 0) return;
     initializedDefaultExpand.current = true;
-    setExpandedGroups(new Set(groups.map(group => group.key)));
+    setExpandedGroups(new Set(groups.map((group) => group.key)));
   }, [defaultExpandAll, groups]);
 
   const isExpanded = (group: PermissionGroup) => keyword.trim().length > 0 || expandedGroups.has(group.key);
-  const toggleGroup = (key: string) => setExpandedGroups((prev) => {
-    const next = new Set(prev);
-    if (next.has(key)) next.delete(key); else next.add(key);
-    return next;
-  });
-  const isAutoGranted = (item: PermissionScopeItem) => item.surface === 'page' && item.pageId !== null && pageSet.has(item.pageId);
-  const groupSelected = (group: PermissionGroup) => group.items.length > 0
-    && group.items.every(item => isAutoGranted(item) || selected.has(item.code));
+  const toggleGroup = (key: string) =>
+    setExpandedGroups((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  const isAutoGranted = (item: PermissionScopeItem) =>
+    item.surface === 'page' && item.pageId !== null && pageSet.has(item.pageId);
+  const groupSelected = (group: PermissionGroup) =>
+    group.items.length > 0 && group.items.every((item) => isAutoGranted(item) || selected.has(item.code));
   const toggleGroupSelection = (group: PermissionGroup) => {
     if (readonly || !onChange) return;
     const next = new Set(selected);
     const select = !groupSelected(group);
     for (const item of group.items) {
       if (isAutoGranted(item) || !item.requestable) continue;
-      if (select) next.add(item.code); else next.delete(item.code);
+      if (select) next.add(item.code);
+      else next.delete(item.code);
     }
     onChange([...next]);
   };
   const toggleItem = (item: PermissionScopeItem, checked: boolean) => {
     if (readonly || !onChange || isAutoGranted(item) || !item.requestable) return;
     const next = new Set(selected);
-    if (checked) next.add(item.code); else next.delete(item.code);
+    if (checked) next.add(item.code);
+    else next.delete(item.code);
     onChange([...next]);
   };
 
@@ -141,13 +148,25 @@ export function PermissionScopePermissionList({
       {showToolbar && (
         <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 8 }}>
           <Space wrap>
-            <Button size="small" theme="borderless" onClick={() => setExpandedGroups(new Set(groups.map(group => group.key)))}>展开全部</Button>
-            <Button size="small" theme="borderless" onClick={() => setExpandedGroups(new Set())}>折叠全部</Button>
+            <Button
+              size="small"
+              theme="borderless"
+              onClick={() => setExpandedGroups(new Set(groups.map((group) => group.key)))}
+            >
+              展开全部
+            </Button>
+            <Button size="small" theme="borderless" onClick={() => setExpandedGroups(new Set())}>
+              折叠全部
+            </Button>
           </Space>
         </div>
       )}
       <div style={{ maxHeight: height, overflow: 'auto', paddingRight: 4 }}>
-        {groups.length === 0 && <Typography.Text type="tertiary">{emptyText ?? (onlySelected ? '没有生效的操作权限' : '没有匹配的权限')}</Typography.Text>}
+        {groups.length === 0 && (
+          <Typography.Text type="tertiary">
+            {emptyText ?? (onlySelected ? '没有生效的操作权限' : '没有匹配的权限')}
+          </Typography.Text>
+        )}
         {groups.map((group) => {
           const expanded = isExpanded(group);
           const allChecked = groupSelected(group);
@@ -159,26 +178,45 @@ export function PermissionScopePermissionList({
                   theme="borderless"
                   aria-label={expanded ? `折叠 ${group.title}` : `展开 ${group.title}`}
                   aria-expanded={expanded}
-                  icon={expanded ? <ChevronDown size={18} strokeWidth={2.2} /> : <ChevronRight size={18} strokeWidth={2.2} />}
+                  icon={
+                    expanded ? (
+                      <ChevronDown size={18} strokeWidth={2.2} />
+                    ) : (
+                      <ChevronRight size={18} strokeWidth={2.2} />
+                    )
+                  }
                   style={{ width: 26, height: 26, padding: 0, flexShrink: 0 }}
                   onClick={() => toggleGroup(group.key)}
                 />
                 <Typography.Text
                   strong
                   onClick={() => toggleGroup(group.key)}
-                  style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', cursor: 'pointer' }}
+                  style={{
+                    minWidth: 0,
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap',
+                    cursor: 'pointer',
+                  }}
                 >
                   {group.title}
                 </Typography.Text>
                 {group.pathLabel && (
-                  <Typography.Text type="tertiary" size="small" style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={group.pathLabel}>
+                  <Typography.Text
+                    type="tertiary"
+                    size="small"
+                    style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+                    title={group.pathLabel}
+                  >
                     {group.pathLabel}
                   </Typography.Text>
                 )}
                 <Tag size="small" color={group.pageId === null ? 'grey' : pageSet.has(group.pageId) ? 'blue' : 'grey'}>
                   {group.pageId === null ? '仅接口' : pageSet.has(group.pageId) ? '页面已授权' : '页面未授权'}
                 </Tag>
-                <Typography.Text type="tertiary" size="small">{group.items.length} 项</Typography.Text>
+                <Typography.Text type="tertiary" size="small">
+                  {group.items.length} 项
+                </Typography.Text>
                 {!readonly && group.pageId !== null && (
                   <Button size="small" theme="borderless" onClick={() => toggleGroupSelection(group)}>
                     {allChecked ? '取消全选' : '全选本页'}
@@ -191,19 +229,26 @@ export function PermissionScopePermissionList({
                     const autoGranted = isAutoGranted(item);
                     const checked = autoGranted || selected.has(item.code);
                     return (
-                      <div key={item.code} style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0, paddingLeft: 22 }}>
+                      <div
+                        key={item.code}
+                        style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0, paddingLeft: 22 }}
+                      >
                         {readonly ? (
-                          <span aria-hidden style={{
-                            width: 6,
-                            height: 6,
-                            borderRadius: '50%',
-                            flexShrink: 0,
-                            background: item.surface === 'page'
-                              ? 'var(--semi-color-primary)'
-                              : item.surface === 'operation'
-                                ? 'var(--semi-color-success)'
-                                : 'var(--semi-color-text-2)',
-                          }} />
+                          <span
+                            aria-hidden
+                            style={{
+                              width: 6,
+                              height: 6,
+                              borderRadius: '50%',
+                              flexShrink: 0,
+                              background:
+                                item.surface === 'page'
+                                  ? 'var(--semi-color-primary)'
+                                  : item.surface === 'operation'
+                                    ? 'var(--semi-color-success)'
+                                    : 'var(--semi-color-text-2)',
+                            }}
+                          />
                         ) : (
                           <Checkbox
                             checked={checked}
@@ -212,20 +257,39 @@ export function PermissionScopePermissionList({
                             onChange={(event) => toggleItem(item, Boolean(event.target.checked))}
                           />
                         )}
-                        <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={item.path.join(' / ')}>
+                        <span
+                          style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+                          title={item.path.join(' / ')}
+                        >
                           {item.label}
                         </span>
-                        <Typography.Text type="tertiary" size="small" style={{ flexShrink: 0 }}>{item.code}</Typography.Text>
+                        <Typography.Text type="tertiary" size="small" style={{ flexShrink: 0 }}>
+                          {item.code}
+                        </Typography.Text>
                         <Tag size="small" color={SURFACE_COLORS[item.surface]}>
                           {autoGranted ? '随页面' : SURFACE_LABELS[item.surface]}
                         </Tag>
                         {showPolicy && item.riskLevel && item.riskLevel !== 'low' && (
-                          <Tag size="small" color={RISK_COLORS[item.riskLevel]}>{item.riskLevel === 'critical' ? '极高危' : '高危'}</Tag>
+                          <Tag size="small" color={RISK_COLORS[item.riskLevel]}>
+                            {item.riskLevel === 'critical' ? '极高危' : '高危'}
+                          </Tag>
                         )}
-                        {item.uiOnly && <Tag size="small" color="orange">仅前端</Tag>}
+                        {item.uiOnly && (
+                          <Tag size="small" color="orange">
+                            仅前端
+                          </Tag>
+                        )}
                         {covered.has(item.code) && <Tag size="small">角色已包含</Tag>}
-                        {item.sources?.length ? <Typography.Text type="tertiary" size="small">{item.sources.join('、')}</Typography.Text> : null}
-                        {!item.requestable && <Tag size="small" color="grey">不可申请</Tag>}
+                        {item.sources?.length ? (
+                          <Typography.Text type="tertiary" size="small">
+                            {item.sources.join('、')}
+                          </Typography.Text>
+                        ) : null}
+                        {!item.requestable && (
+                          <Tag size="small" color="grey">
+                            不可申请
+                          </Tag>
+                        )}
                       </div>
                     );
                   })}

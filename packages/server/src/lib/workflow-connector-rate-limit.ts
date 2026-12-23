@@ -48,9 +48,9 @@ export async function rateLimitAcquire(id: number, cfg: RateLimitConfig): Promis
     const res = await redis
       .multi()
       .zremrangebyscore(key, 0, now - windowMs) // 清理窗口外旧记录
-      .zadd(key, now, member)                    // 先占位
-      .zcard(key)                                // 统计窗口内总数
-      .pexpire(key, windowMs + 1000)             // 窗口 + 缓冲后自动过期
+      .zadd(key, now, member) // 先占位
+      .zcard(key) // 统计窗口内总数
+      .pexpire(key, windowMs + 1000) // 窗口 + 缓冲后自动过期
       .exec();
     const count = Number(res?.[2]?.[1] ?? 0);
     if (count > cfg.max) {
@@ -72,5 +72,7 @@ export async function rateLimitAcquire(id: number, cfg: RateLimitConfig): Promis
 export async function rateLimitReset(id: number): Promise<void> {
   try {
     await redis.del(rlKey(id));
-  } catch { /* ignore */ }
+  } catch {
+    /* ignore */
+  }
 }

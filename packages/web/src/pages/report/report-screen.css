@@ -49,7 +49,9 @@
 .report-screen--dark .report-widget-card {
   background: rgba(10, 24, 56, 0.55);
   border: 1px solid rgba(70, 150, 255, 0.28);
-  box-shadow: 0 0 16px rgba(24, 84, 190, 0.18), inset 0 0 22px rgba(16, 52, 128, 0.25);
+  box-shadow:
+    0 0 16px rgba(24, 84, 190, 0.18),
+    inset 0 0 22px rgba(16, 52, 128, 0.25);
 }
 .report-screen--dark .report-widget-card__header {
   background: linear-gradient(90deg, rgba(34, 96, 200, 0.28), rgba(34, 96, 200, 0));
@@ -227,10 +229,22 @@
   cursor: pointer;
   color: var(--semi-color-text-1);
 }
-.report-carousel-ctrl__arrow:hover { background: var(--semi-color-fill-1); color: var(--semi-color-primary); }
-.report-screen--dark .report-carousel-ctrl__arrow { color: #c8ddff; }
-.report-screen--dark .report-carousel-ctrl__arrow:hover { background: rgba(86, 142, 226, 0.25); color: #fff; }
-.report-carousel-ctrl__dots { display: flex; align-items: center; gap: 7px; }
+.report-carousel-ctrl__arrow:hover {
+  background: var(--semi-color-fill-1);
+  color: var(--semi-color-primary);
+}
+.report-screen--dark .report-carousel-ctrl__arrow {
+  color: #c8ddff;
+}
+.report-screen--dark .report-carousel-ctrl__arrow:hover {
+  background: rgba(86, 142, 226, 0.25);
+  color: #fff;
+}
+.report-carousel-ctrl__dots {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
 .report-carousel-ctrl__dot {
   width: 18px;
   height: 8px;
@@ -240,21 +254,29 @@
   cursor: pointer;
   background: var(--semi-color-fill-2);
   transform: scaleX(0.45);
-  transition: transform 0.2s, background 0.2s;
+  transition:
+    transform 0.2s,
+    background 0.2s;
 }
 .report-carousel-ctrl__dot.is-active {
   border-radius: var(--semi-border-radius-small);
   background: var(--semi-color-primary);
   transform: scaleX(1);
 }
-.report-screen--dark .report-carousel-ctrl__dot { background: rgba(159, 193, 234, 0.35); }
-.report-screen--dark .report-carousel-ctrl__dot.is-active { background: #4ea1ff; }
+.report-screen--dark .report-carousel-ctrl__dot {
+  background: rgba(159, 193, 234, 0.35);
+}
+.report-screen--dark .report-carousel-ctrl__dot.is-active {
+  background: #4ea1ff;
+}
 .report-carousel-ctrl__label {
   font-size: 12px;
   font-variant-numeric: tabular-nums;
   color: var(--semi-color-text-1);
 }
-.report-screen--dark .report-carousel-ctrl__label { color: #c8ddff; }
+.report-screen--dark .report-carousel-ctrl__label {
+  color: #c8ddff;
+}
 
 @media (max-width: 767px) {
   .report-screen-root {

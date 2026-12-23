@@ -12,7 +12,13 @@ export const LOG_DIR = path.resolve(config.log.dir);
  * 返回 null 表示非法文件名。
  */
 export function safeFilename(filename: string): string | null {
-  if (!filename || filename.includes('/') || filename.includes('\\') || filename.includes('..') || filename.startsWith('.')) {
+  if (
+    !filename ||
+    filename.includes('/') ||
+    filename.includes('\\') ||
+    filename.includes('..') ||
+    filename.startsWith('.')
+  ) {
     return null;
   }
   return filename;
@@ -36,16 +42,18 @@ export async function listLogFiles() {
   } catch {
     return []; // 日志目录尚未创建
   }
-  const logEntries = entries.filter(e => e.isFile() && (e.name.endsWith('.log') || e.name.endsWith('.log.gz')));
-  const files = await Promise.all(logEntries.map(async (e) => {
-    const stat = await fsp.stat(path.join(LOG_DIR, e.name));
-    return {
-      name: e.name,
-      size: stat.size,
-      modifiedAt: formatDateTime(stat.mtime),
-      isGzip: e.name.endsWith('.gz'),
-    };
-  }));
+  const logEntries = entries.filter((e) => e.isFile() && (e.name.endsWith('.log') || e.name.endsWith('.log.gz')));
+  const files = await Promise.all(
+    logEntries.map(async (e) => {
+      const stat = await fsp.stat(path.join(LOG_DIR, e.name));
+      return {
+        name: e.name,
+        size: stat.size,
+        modifiedAt: formatDateTime(stat.mtime),
+        isGzip: e.name.endsWith('.gz'),
+      };
+    }),
+  );
   return files.sort((a, b) => b.modifiedAt.localeCompare(a.modifiedAt));
 }
 
@@ -97,23 +105,25 @@ export async function getLogFileBeforeAudit(filename: string) {
 
 /** 批量删除的审计快照：只记录仍存在的文件，已被外部清理的不进 before */
 export async function getLogFilesBeforeAudit(filenames: string[]) {
-  const rows = await Promise.all([...new Set(filenames)].map(async (filename) => {
-    const name = safeFilename(filename);
-    if (!name) return null;
-    const filepath = resolveLogPath(name);
-    if (!filepath) return null;
-    try {
-      const stat = await fsp.stat(filepath);
-      return {
-        name,
-        size: stat.size,
-        modifiedAt: formatDateTime(stat.mtime),
-        isGzip: name.endsWith('.gz'),
-      };
-    } catch {
-      return null;
-    }
-  }));
+  const rows = await Promise.all(
+    [...new Set(filenames)].map(async (filename) => {
+      const name = safeFilename(filename);
+      if (!name) return null;
+      const filepath = resolveLogPath(name);
+      if (!filepath) return null;
+      try {
+        const stat = await fsp.stat(filepath);
+        return {
+          name,
+          size: stat.size,
+          modifiedAt: formatDateTime(stat.mtime),
+          isGzip: name.endsWith('.gz'),
+        };
+      } catch {
+        return null;
+      }
+    }),
+  );
   return rows.filter((row) => row !== null);
 }
 

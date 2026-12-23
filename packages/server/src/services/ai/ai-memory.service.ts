@@ -39,12 +39,17 @@ export async function rebuildThreadMirror(
   if (opts.dropFromLastUser) {
     let lastUserIdx = -1;
     for (let i = path.length - 1; i >= 0; i--) {
-      if (path[i].role === 'user') { lastUserIdx = i; break; }
+      if (path[i].role === 'user') {
+        lastUserIdx = i;
+        break;
+      }
     }
     path = lastUserIdx >= 0 ? path.slice(0, lastUserIdx) : path;
   }
 
-  await memory.deleteThread(threadId).catch(() => { /* thread 尚不存在 */ });
+  await memory.deleteThread(threadId).catch(() => {
+    /* thread 尚不存在 */
+  });
   await memory.createThread({ threadId, resourceId, saveThread: true });
   const replay = path.filter((n) => n.role !== 'system');
   if (replay.length > 0) {

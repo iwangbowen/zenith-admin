@@ -1,6 +1,18 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react';
-import { REPORT_EMBED_BRIDGE_CHANNEL, REPORT_EMBED_BRIDGE_MAX_MESSAGE_BYTES, REPORT_EMBED_BRIDGE_VERSION, REPORT_EMBED_COMMANDS } from '@zenith/shared/report';
-import type { ReportEmbedCommand, ReportEmbedEvent, ReportEmbedEventName, ReportEmbedFilterValue, ReportEmbedFilterValues, ReportEmbedState } from '@zenith/shared/report';
+import {
+  REPORT_EMBED_BRIDGE_CHANNEL,
+  REPORT_EMBED_BRIDGE_MAX_MESSAGE_BYTES,
+  REPORT_EMBED_BRIDGE_VERSION,
+  REPORT_EMBED_COMMANDS,
+} from '@zenith/shared/report';
+import type {
+  ReportEmbedCommand,
+  ReportEmbedEvent,
+  ReportEmbedEventName,
+  ReportEmbedFilterValue,
+  ReportEmbedFilterValues,
+  ReportEmbedState,
+} from '@zenith/shared/report';
 
 const COMMANDS = new Set<string>(REPORT_EMBED_COMMANDS);
 const MAX_FILTER_IDS = 100;
@@ -22,14 +34,17 @@ export function isReportEmbedFilterValue(value: unknown): value is ReportEmbedFi
   if (value === null || typeof value === 'boolean') return true;
   if (typeof value === 'number') return Number.isFinite(value);
   if (typeof value === 'string') return value.length <= MAX_FILTER_VALUE_LENGTH;
-  return Array.isArray(value)
-    && value.length <= MAX_FILTER_IDS
-    && value.every((item) => (
-      item === null
-      || typeof item === 'boolean'
-      || (typeof item === 'number' && Number.isFinite(item))
-      || (typeof item === 'string' && item.length <= MAX_FILTER_VALUE_LENGTH)
-    ));
+  return (
+    Array.isArray(value) &&
+    value.length <= MAX_FILTER_IDS &&
+    value.every(
+      (item) =>
+        item === null ||
+        typeof item === 'boolean' ||
+        (typeof item === 'number' && Number.isFinite(item)) ||
+        (typeof item === 'string' && item.length <= MAX_FILTER_VALUE_LENGTH),
+    )
+  );
 }
 
 export function sanitizeReportEmbedFilterValues(
@@ -115,9 +130,7 @@ export function postReportEmbedEvent<T>({
 
 function parseCommand(value: unknown): { command?: ReportEmbedCommand; error?: string; requestId?: string } {
   if (!isRecord(value) || value.channel !== REPORT_EMBED_BRIDGE_CHANNEL || value.type !== 'command') return {};
-  const requestId = typeof value.requestId === 'string' && value.requestId.length <= 128
-    ? value.requestId
-    : undefined;
+  const requestId = typeof value.requestId === 'string' && value.requestId.length <= 128 ? value.requestId : undefined;
   if (serializedSize(value) > REPORT_EMBED_BRIDGE_MAX_MESSAGE_BYTES) return { error: '消息体过大', requestId };
   const allowedKeys = new Set(['channel', 'version', 'type', 'command', 'requestId', 'payload']);
   if (Object.keys(value).some((key) => !allowedKeys.has(key))) return { error: '消息格式无效', requestId };
@@ -128,10 +141,7 @@ function parseCommand(value: unknown): { command?: ReportEmbedCommand; error?: s
 }
 
 function validateFilterId(filterId: unknown, allowedIds: ReadonlySet<string>): filterId is string {
-  return typeof filterId === 'string'
-    && filterId.length > 0
-    && filterId.length <= 64
-    && allowedIds.has(filterId);
+  return typeof filterId === 'string' && filterId.length > 0 && filterId.length <= 64 && allowedIds.has(filterId);
 }
 
 function parseFilterValues(payload: unknown, allowedIds: ReadonlySet<string>): ReportEmbedFilterValues | null {
@@ -166,8 +176,9 @@ export function attachReportEmbedBridge({
 
     const { command, requestId } = parsed;
     const allowedIds = new Set(handlers.getFilterIds());
-    const mutationBlocked = handlers.getReadOnly()
-      && (command.command === 'setFilter' || command.command === 'setFilters' || command.command === 'resetFilters');
+    const mutationBlocked =
+      handlers.getReadOnly() &&
+      (command.command === 'setFilter' || command.command === 'setFilters' || command.command === 'resetFilters');
     if (mutationBlocked) {
       emit('error', { message: '当前嵌入为只读模式' }, requestId, messageEvent.origin);
       return;
@@ -176,10 +187,12 @@ export function attachReportEmbedBridge({
     const run = async () => {
       switch (command.command) {
         case 'setFilter': {
-          if (!isRecord(command.payload)
-            || Object.keys(command.payload).some((key) => key !== 'filterId' && key !== 'value')
-            || !validateFilterId(command.payload.filterId, allowedIds)
-            || !isReportEmbedFilterValue(command.payload.value)) {
+          if (
+            !isRecord(command.payload) ||
+            Object.keys(command.payload).some((key) => key !== 'filterId' && key !== 'value') ||
+            !validateFilterId(command.payload.filterId, allowedIds) ||
+            !isReportEmbedFilterValue(command.payload.value)
+          ) {
             throw new Error('筛选命令无效');
           }
           handlers.setFilter(command.payload.filterId, command.payload.value);
@@ -219,7 +232,12 @@ export function attachReportEmbedBridge({
       }
     };
     void run().catch((error: unknown) => {
-      emit('error', { message: error instanceof Error ? error.message : '命令执行失败' }, requestId, messageEvent.origin);
+      emit(
+        'error',
+        { message: error instanceof Error ? error.message : '命令执行失败' },
+        requestId,
+        messageEvent.origin,
+      );
     });
   };
 
@@ -242,28 +260,30 @@ export function useReportEmbedBridge(options: UseReportEmbedBridgeOptions) {
   );
   const allowedOriginsKey = JSON.stringify(allowedOrigins);
 
-  useEffect(() => attachReportEmbedBridge({
-    allowedOrigins,
-    handlers: {
-      getFilterIds: () => latest.current.getFilterIds(),
-      getReadOnly: () => latest.current.getReadOnly(),
-      setFilter: (filterId, value) => latest.current.setFilter(filterId, value),
-      setFilters: (values) => latest.current.setFilters(values),
-      resetFilters: () => latest.current.resetFilters(),
-      refresh: () => latest.current.refresh(),
-      getState: () => latest.current.getState(),
-      exportPng: () => latest.current.exportPng(),
-    },
-  }), [allowedOrigins, allowedOriginsKey]);
+  useEffect(
+    () =>
+      attachReportEmbedBridge({
+        allowedOrigins,
+        handlers: {
+          getFilterIds: () => latest.current.getFilterIds(),
+          getReadOnly: () => latest.current.getReadOnly(),
+          setFilter: (filterId, value) => latest.current.setFilter(filterId, value),
+          setFilters: (values) => latest.current.setFilters(values),
+          resetFilters: () => latest.current.resetFilters(),
+          refresh: () => latest.current.refresh(),
+          getState: () => latest.current.getState(),
+          exportPng: () => latest.current.exportPng(),
+        },
+      }),
+    [allowedOrigins, allowedOriginsKey],
+  );
 
-  const emit = useCallback(<T,>(
-    event: ReportEmbedEventName,
-    payload?: T,
-    requestId?: string,
-    targetOrigin?: string,
-  ) => {
-    postReportEmbedEvent({ allowedOrigins, event, payload, requestId, targetOrigin });
-  }, [allowedOrigins]);
+  const emit = useCallback(
+    <T>(event: ReportEmbedEventName, payload?: T, requestId?: string, targetOrigin?: string) => {
+      postReportEmbedEvent({ allowedOrigins, event, payload, requestId, targetOrigin });
+    },
+    [allowedOrigins],
+  );
 
   return useMemo(() => ({ allowedOrigins, emit }), [allowedOrigins, emit]);
 }

@@ -98,26 +98,30 @@ export function mockServerInfra(): void {
  * 当成「查到了」（空数组是真值），进而走进本不该走的分支。
  */
 function createDbStub(): Record<string, unknown> {
-  const makeBuilder = (lastProp: string): unknown => new Proxy(function noop() {} as object, {
-    get(_target, prop: string) {
-      if (prop === 'then') {
-        const value = lastProp === 'findFirst' ? undefined : [];
-        return (resolve: (v: unknown) => unknown) => resolve(value);
-      }
-      return makeBuilder(prop);
-    },
-    apply: () => makeBuilder(lastProp),
-  });
+  const makeBuilder = (lastProp: string): unknown =>
+    new Proxy(function noop() {} as object, {
+      get(_target, prop: string) {
+        if (prop === 'then') {
+          const value = lastProp === 'findFirst' ? undefined : [];
+          return (resolve: (v: unknown) => unknown) => resolve(value);
+        }
+        return makeBuilder(prop);
+      },
+      apply: () => makeBuilder(lastProp),
+    });
 
-  const db: Record<string, unknown> = new Proxy({}, {
-    get(_target, prop: string) {
-      if (prop === 'then') return undefined; // 避免 db 本身被当成 thenable
-      // 事务回调必须真的被执行，否则包在事务里的处理器会静默跳过整段逻辑
-      if (prop === 'transaction') return async (cb: (tx: unknown) => unknown) => cb(db);
-      if (prop === '$count') return async () => 0;
-      return makeBuilder(prop);
+  const db: Record<string, unknown> = new Proxy(
+    {},
+    {
+      get(_target, prop: string) {
+        if (prop === 'then') return undefined; // 避免 db 本身被当成 thenable
+        // 事务回调必须真的被执行，否则包在事务里的处理器会静默跳过整段逻辑
+        if (prop === 'transaction') return async (cb: (tx: unknown) => unknown) => cb(db);
+        if (prop === '$count') return async () => 0;
+        return makeBuilder(prop);
+      },
     },
-  });
+  );
   return db;
 }
 
@@ -148,7 +152,13 @@ export async function buildContractApp(): Promise<{
   }
   const doc = (await res.json()) as OpenAPIDoc;
   const routes = app.routes.map((r) => ({ method: r.method, path: r.path }));
-  return { app: app as AppLike, doc, operations: listOperations(doc), routes, accessFacts: collectRouteAccessFacts(app.routes) };
+  return {
+    app: app as AppLike,
+    doc,
+    operations: listOperations(doc),
+    routes,
+    accessFacts: collectRouteAccessFacts(app.routes),
+  };
 }
 
 /** 把 OpenAPI 文档摊平成操作列表，按 id 稳定排序 */

@@ -4,8 +4,12 @@ import { hashPassword } from '../../lib/password';
 import crypto from 'node:crypto';
 import { db } from '../../db';
 import {
-  directorySyncSources, directorySyncUserLinks, users,
-  type DirectorySyncSourceRow, type DirectorySyncUserLinkRow, type UserRow,
+  directorySyncSources,
+  directorySyncUserLinks,
+  users,
+  type DirectorySyncSourceRow,
+  type DirectorySyncUserLinkRow,
+  type UserRow,
 } from '../../db/schema';
 import { timingSafeCompare } from '../../lib/wechat/signature';
 import { rethrowPgUniqueViolation } from '../../lib/db-errors';
@@ -32,7 +36,11 @@ const SCIM_ERROR_SCHEMA = 'urn:ietf:params:scim:api:messages:2.0:Error';
 const SCIM_PATCH_SCHEMA = 'urn:ietf:params:scim:api:messages:2.0:PatchOp';
 
 export class ScimError extends Error {
-  constructor(readonly status: number, message: string, readonly scimType?: string) {
+  constructor(
+    readonly status: number,
+    message: string,
+    readonly scimType?: string,
+  ) {
     super(message);
   }
 }
@@ -47,8 +55,13 @@ export function scimErrorBody(err: ScimError): Record<string, unknown> {
 }
 
 /** Bearer 认证：按 URL Key 定位 SCIM 源并校验 Token */
-export async function authenticateScimSource(key: string, authorization: string | undefined): Promise<DirectorySyncSourceRow> {
-  const [source] = await db.select().from(directorySyncSources)
+export async function authenticateScimSource(
+  key: string,
+  authorization: string | undefined,
+): Promise<DirectorySyncSourceRow> {
+  const [source] = await db
+    .select()
+    .from(directorySyncSources)
     .where(and(eq(directorySyncSources.callbackUrlKey, key), eq(directorySyncSources.type, 'scim')))
     .limit(1);
   if (!source) throw new ScimError(404, 'SCIM endpoint not found');
@@ -92,10 +105,11 @@ function parseBooleanish(value: unknown): boolean | undefined {
 /** 从 SCIM User 资源提取本端关心的字段（宽容解析，忽略未知属性与扩展 schema） */
 export function extractScimUser(payload: Record<string, unknown>): ScimUserInput {
   const name = payload.name as { formatted?: string; givenName?: string; familyName?: string } | undefined;
-  const displayName = (typeof payload.displayName === 'string' && payload.displayName.trim())
-    || name?.formatted?.trim()
-    || [name?.familyName, name?.givenName].filter(Boolean).join('')
-    || undefined;
+  const displayName =
+    (typeof payload.displayName === 'string' && payload.displayName.trim()) ||
+    name?.formatted?.trim() ||
+    [name?.familyName, name?.givenName].filter(Boolean).join('') ||
+    undefined;
   return {
     userName: typeof payload.userName === 'string' && payload.userName.trim() ? payload.userName.trim() : undefined,
     displayName: displayName || undefined,
@@ -109,7 +123,8 @@ export function extractScimUser(payload: Record<string, unknown>): ScimUserInput
 type LinkedUser = { link: DirectorySyncUserLinkRow; user: UserRow };
 
 async function findLinkedUser(sourceId: number, scimId: string): Promise<LinkedUser | null> {
-  const [row] = await db.select({ link: directorySyncUserLinks, user: users })
+  const [row] = await db
+    .select({ link: directorySyncUserLinks, user: users })
     .from(directorySyncUserLinks)
     .innerJoin(users, eq(directorySyncUserLinks.userId, users.id))
     .where(and(eq(directorySyncUserLinks.sourceId, sourceId), eq(directorySyncUserLinks.externalId, scimId)))
@@ -142,11 +157,13 @@ export function serviceProviderConfig(): Record<string, unknown> {
     changePassword: { supported: false },
     sort: { supported: false },
     etag: { supported: false },
-    authenticationSchemes: [{
-      type: 'oauthbearertoken',
-      name: 'OAuth Bearer Token',
-      description: 'Authorization: Bearer <token>',
-    }],
+    authenticationSchemes: [
+      {
+        type: 'oauthbearertoken',
+        name: 'OAuth Bearer Token',
+        description: 'Authorization: Bearer <token>',
+      },
+    ],
   };
 }
 
@@ -172,7 +189,8 @@ export async function listScimUsers(
     filterValue = match[2];
   }
 
-  const rows = await db.select({ link: directorySyncUserLinks, user: users })
+  const rows = await db
+    .select({ link: directorySyncUserLinks, user: users })
     .from(directorySyncUserLinks)
     .innerJoin(users, eq(directorySyncUserLinks.userId, users.id))
     .where(eq(directorySyncUserLinks.sourceId, source.id))
@@ -235,27 +253,38 @@ function rethrowScimUniqueViolation(err: unknown): void {
   }
 }
 
-async function updateLinkSnapshot(linkId: number, input: ScimUserInput, existing: DirectorySyncUserLinkRow): Promise<void> {
+async function updateLinkSnapshot(
+  linkId: number,
+  input: ScimUserInput,
+  existing: DirectorySyncUserLinkRow,
+): Promise<void> {
   const prev = (existing.externalData ?? {}) as Record<string, unknown>;
-  await db.update(directorySyncUserLinks).set({
-    externalData: {
-      ...prev,
-      ...(input.externalId ? { scimExternalId: input.externalId } : {}),
-      ...(input.userName ? { username: input.userName } : {}),
-      ...(input.displayName ? { nickname: input.displayName } : {}),
-      ...(input.email !== undefined ? { email: input.email } : {}),
-      ...(input.phone !== undefined ? { phone: input.phone } : {}),
-    },
-    lastSeenAt: new Date(),
-  }).where(eq(directorySyncUserLinks.id, linkId));
+  await db
+    .update(directorySyncUserLinks)
+    .set({
+      externalData: {
+        ...prev,
+        ...(input.externalId ? { scimExternalId: input.externalId } : {}),
+        ...(input.userName ? { username: input.userName } : {}),
+        ...(input.displayName ? { nickname: input.displayName } : {}),
+        ...(input.email !== undefined ? { email: input.email } : {}),
+        ...(input.phone !== undefined ? { phone: input.phone } : {}),
+      },
+      lastSeenAt: new Date(),
+    })
+    .where(eq(directorySyncUserLinks.id, linkId));
 }
 
-export async function createScimUser(source: DirectorySyncSourceRow, payload: Record<string, unknown>): Promise<Record<string, unknown>> {
+export async function createScimUser(
+  source: DirectorySyncSourceRow,
+  payload: Record<string, unknown>,
+): Promise<Record<string, unknown>> {
   const input = extractScimUser(payload);
   if (!input.userName) throw new ScimError(400, 'userName is required', 'invalidValue');
 
   // 已存在同名绑定 → 409（IdP 会先 GET filter 再决定 PATCH）
-  const existing = await db.select({ link: directorySyncUserLinks, user: users })
+  const existing = await db
+    .select({ link: directorySyncUserLinks, user: users })
     .from(directorySyncUserLinks)
     .innerJoin(users, eq(directorySyncUserLinks.userId, users.id))
     .where(eq(directorySyncUserLinks.sourceId, source.id));
@@ -268,7 +297,9 @@ export async function createScimUser(source: DirectorySyncSourceRow, payload: Re
 
   // 匹配既有本地账号（按 username，租户内）→ 绑定而非重建；平台超管永不被自动接管，
   // 视为未匹配走新建，最终由 username 唯一约束以 409 拒绝
-  const [candidate] = await db.select().from(users)
+  const [candidate] = await db
+    .select()
+    .from(users)
     .where(and(eq(users.username, input.userName), tenantWhere(source.tenantId)))
     .limit(1);
   const matched = candidate && !(await userHasPlatformSuperRole(candidate.id)) ? candidate : undefined;
@@ -289,15 +320,18 @@ export async function createScimUser(source: DirectorySyncSourceRow, payload: Re
     try {
       userId = await db.transaction(async (tx) => {
         await reserveTenantSeats(tx, source.tenantId);
-        const [created] = await tx.insert(users).values({
-          username: input.userName!.slice(0, 32),
-          nickname: (input.displayName ?? input.userName!).slice(0, 32),
-          email: input.email ?? null,
-          phone: input.phone ?? null,
-          password,
-          status: input.active === false ? 'disabled' : 'enabled',
-          tenantId: source.tenantId,
-        }).returning();
+        const [created] = await tx
+          .insert(users)
+          .values({
+            username: input.userName!.slice(0, 32),
+            nickname: (input.displayName ?? input.userName!).slice(0, 32),
+            email: input.email ?? null,
+            phone: input.phone ?? null,
+            password,
+            status: input.active === false ? 'disabled' : 'enabled',
+            tenantId: source.tenantId,
+          })
+          .returning();
         await tx.insert(directorySyncUserLinks).values({
           sourceId: source.id,
           externalId: scimId,
@@ -323,7 +357,11 @@ export async function createScimUser(source: DirectorySyncSourceRow, payload: Re
   return mapScimUser(created.user, created.link);
 }
 
-export async function replaceScimUser(source: DirectorySyncSourceRow, scimId: string, payload: Record<string, unknown>): Promise<Record<string, unknown>> {
+export async function replaceScimUser(
+  source: DirectorySyncSourceRow,
+  scimId: string,
+  payload: Record<string, unknown>,
+): Promise<Record<string, unknown>> {
   const found = await findLinkedUser(source.id, scimId);
   if (!found) throw new ScimError(404, `User ${scimId} not found`);
   const input = extractScimUser(payload);
@@ -334,7 +372,11 @@ export async function replaceScimUser(source: DirectorySyncSourceRow, scimId: st
 }
 
 /** PATCH（RFC 7644 3.5.2）：兼容 Azure AD 的 path 风格与无 path 的 value 对象风格 */
-export async function patchScimUser(source: DirectorySyncSourceRow, scimId: string, payload: Record<string, unknown>): Promise<Record<string, unknown>> {
+export async function patchScimUser(
+  source: DirectorySyncSourceRow,
+  scimId: string,
+  payload: Record<string, unknown>,
+): Promise<Record<string, unknown>> {
   const schemas = Array.isArray(payload.schemas) ? payload.schemas : [];
   if (!schemas.includes(SCIM_PATCH_SCHEMA)) throw new ScimError(400, 'Invalid PatchOp payload', 'invalidSyntax');
   const operations = Array.isArray(payload.Operations) ? payload.Operations : [];
@@ -350,7 +392,8 @@ export async function patchScimUser(source: DirectorySyncSourceRow, scimId: stri
     const path = (op.path ?? '').trim();
     if (!path) {
       // 无 path：value 是资源片段
-      if (op.value && typeof op.value === 'object') Object.assign(input, extractScimUser(op.value as Record<string, unknown>));
+      if (op.value && typeof op.value === 'object')
+        Object.assign(input, extractScimUser(op.value as Record<string, unknown>));
       continue;
     }
     const lower = path.toLowerCase();
@@ -362,9 +405,19 @@ export async function patchScimUser(source: DirectorySyncSourceRow, scimId: stri
       if (kind === 'remove') continue;
       if (typeof op.value === 'string' && op.value.trim()) input.displayName = op.value.trim();
     } else if (lower.startsWith('emails')) {
-      input.email = kind === 'remove' ? null : (typeof op.value === 'string' ? op.value.trim() : firstValue(op.value) ?? firstValue([op.value]));
+      input.email =
+        kind === 'remove'
+          ? null
+          : typeof op.value === 'string'
+            ? op.value.trim()
+            : (firstValue(op.value) ?? firstValue([op.value]));
     } else if (lower.startsWith('phonenumbers')) {
-      input.phone = kind === 'remove' ? null : (typeof op.value === 'string' ? op.value.trim() : firstValue(op.value) ?? firstValue([op.value]));
+      input.phone =
+        kind === 'remove'
+          ? null
+          : typeof op.value === 'string'
+            ? op.value.trim()
+            : (firstValue(op.value) ?? firstValue([op.value]));
     } else if (lower === 'externalid') {
       if (typeof op.value === 'string') input.externalId = op.value;
     }

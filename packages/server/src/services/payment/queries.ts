@@ -3,19 +3,39 @@ import { and, asc, desc, eq, exists, gte, lte, or, sql } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import { db } from '../../db';
 import { listRows } from '../../lib/list-query';
-import { appWebhookDeliveries, oauth2Clients, paymentIntents, paymentApps, paymentNotifyLogs, paymentOrders, paymentRefunds } from '../../db/schema';
+import {
+  appWebhookDeliveries,
+  oauth2Clients,
+  paymentIntents,
+  paymentApps,
+  paymentNotifyLogs,
+  paymentOrders,
+  paymentRefunds,
+} from '../../db/schema';
 import { requireRow } from '../../lib/db-assert';
 import { currentUser, hasPermission, setAuditSubjects } from '../../lib/context';
 import { tenantCondition, exactTenantCondition } from '../../lib/tenant';
 import { getDataScopeCondition } from '../../lib/data-scope';
 import { buildWhere, dateRangeConditions, keywordCondition } from '../../lib/where-helpers';
-import { paymentAttemptGroupSchema, paymentOrderContract, paymentRefundContract, paymentNotifyLogContract } from '@zenith/shared/payment';
+import {
+  paymentAttemptGroupSchema,
+  paymentOrderContract,
+  paymentRefundContract,
+  paymentNotifyLogContract,
+} from '@zenith/shared/payment';
 import type { PaymentChannel, PaymentNotifyLog, PaymentOrder, PaymentRefund } from '@zenith/shared/payment';
 import { getAdapter } from '../../lib/payment';
 import type { DbExecutor } from '../../db/types';
 import { assertEffectivePaymentOperation } from './payment-capability-evaluator';
 import { formatNullableDateTime } from '../../lib/datetime';
-import { buildAdapterContext, buildOrderIdWhere, buildOrderNoWhere, mapOrder, mapRefund, mapNotifyLog } from './context';
+import {
+  buildAdapterContext,
+  buildOrderIdWhere,
+  buildOrderNoWhere,
+  mapOrder,
+  mapRefund,
+  mapNotifyLog,
+} from './context';
 import { syncOrderStatus, closePayment } from './orders';
 
 export type ListOrdersQuery = QueryOutputOf<typeof paymentOrderContract.orders>;
@@ -24,14 +44,34 @@ export type PaymentOrderListFilter = Omit<ListOrdersQuery, 'page' | 'pageSize'>;
 export async function buildOrdersWhere(q: PaymentOrderListFilter, executor: DbExecutor = db) {
   const user = currentUser();
   const tc = tenantCondition(paymentOrders, user);
-  const scope = await getDataScopeCondition({ currentUserId: user.userId, deptColumn: paymentOrders.departmentId, ownerColumn: paymentOrders.createdBy, executor });
+  const scope = await getDataScopeCondition({
+    currentUserId: user.userId,
+    deptColumn: paymentOrders.departmentId,
+    ownerColumn: paymentOrders.createdBy,
+    executor,
+  });
   const paymentNo = paymentAttemptGroupSchema.shape.paymentNo.safeParse(q.keyword?.trim());
-  const keyword = q.keyword ? or(
-    keywordCondition(q.keyword, [paymentOrders.orderNo, paymentOrders.outTradeNo, paymentOrders.subject, paymentOrders.bizId, paymentOrders.channelTradeNo]),
-    paymentNo.success ? exists(executor.select({ id: paymentIntents.id }).from(paymentIntents).where(and(
-      eq(paymentIntents.id, paymentOrders.intentId), eq(paymentIntents.paymentNo, paymentNo.data),
-    ))) : undefined,
-  ) : undefined;
+  const keyword = q.keyword
+    ? or(
+        keywordCondition(q.keyword, [
+          paymentOrders.orderNo,
+          paymentOrders.outTradeNo,
+          paymentOrders.subject,
+          paymentOrders.bizId,
+          paymentOrders.channelTradeNo,
+        ]),
+        paymentNo.success
+          ? exists(
+              executor
+                .select({ id: paymentIntents.id })
+                .from(paymentIntents)
+                .where(
+                  and(eq(paymentIntents.id, paymentOrders.intentId), eq(paymentIntents.paymentNo, paymentNo.data)),
+                ),
+            )
+          : undefined,
+      )
+    : undefined;
   return buildWhere(
     keyword,
     q.status ? eq(paymentOrders.status, q.status) : undefined,
@@ -63,7 +103,11 @@ export async function listOrders(q: ListOrdersQuery) {
 }
 
 export async function getOrderDetail(id: number): Promise<PaymentOrder> {
-  const [row] = await db.select().from(paymentOrders).where(await buildOrderIdWhere(id)).limit(1);
+  const [row] = await db
+    .select()
+    .from(paymentOrders)
+    .where(await buildOrderIdWhere(id))
+    .limit(1);
   requireRow(row, '支付订单不存在');
   return mapOrder(row);
 }
@@ -72,61 +116,103 @@ export async function getOrderAttempts(id: number) {
   const scope = await buildOrderIdWhere(id);
   const [maybeOrder] = await db.select().from(paymentOrders).where(scope).limit(1);
   const order = requireRow(maybeOrder, '支付订单不存在');
-  const [intent] = await db.select().from(paymentIntents).where(and(
-    eq(paymentIntents.id, order.intentId), exactTenantCondition(paymentIntents.tenantId, order.tenantId),
-  )).limit(1);
+  const [intent] = await db
+    .select()
+    .from(paymentIntents)
+    .where(and(eq(paymentIntents.id, order.intentId), exactTenantCondition(paymentIntents.tenantId, order.tenantId)))
+    .limit(1);
   requireRow(intent, '应收支付单不存在');
   const filters = await buildOrdersWhere({});
-  const attempts = await db.select().from(paymentOrders).where(buildWhere(
-    eq(paymentOrders.intentId, intent.id), exactTenantCondition(paymentOrders.tenantId, intent.tenantId), filters,
-  )).orderBy(desc(paymentOrders.id));
+  const attempts = await db
+    .select()
+    .from(paymentOrders)
+    .where(
+      buildWhere(
+        eq(paymentOrders.intentId, intent.id),
+        exactTenantCondition(paymentOrders.tenantId, intent.tenantId),
+        filters,
+      ),
+    )
+    .orderBy(desc(paymentOrders.id));
   return paymentAttemptGroupSchema.parse({
-    paymentNo: intent.paymentNo, cancelledAt: formatNullableDateTime(intent.cancelledAt), attempts: attempts.map(mapOrder),
+    paymentNo: intent.paymentNo,
+    cancelledAt: formatNullableDateTime(intent.cancelledAt),
+    attempts: attempts.map(mapOrder),
   });
 }
 
 export async function getOrderWebhookDeliveries(id: number) {
-  if (!await hasPermission('payment:order:list')) throw new HTTPException(403, { message: '缺少读取支付订单权限' });
+  if (!(await hasPermission('payment:order:list'))) throw new HTTPException(403, { message: '缺少读取支付订单权限' });
   const where = await buildOrderIdWhere(id);
-  const [scope] = await db.select({ paymentNo: paymentIntents.paymentNo, clientId: oauth2Clients.clientId,
-    tenantId: paymentOrders.tenantId }).from(paymentOrders)
+  const [scope] = await db
+    .select({ paymentNo: paymentIntents.paymentNo, clientId: oauth2Clients.clientId, tenantId: paymentOrders.tenantId })
+    .from(paymentOrders)
     .innerJoin(paymentIntents, eq(paymentIntents.id, paymentOrders.intentId))
     .innerJoin(paymentApps, eq(paymentApps.id, paymentOrders.appId))
     .innerJoin(oauth2Clients, eq(oauth2Clients.id, paymentApps.openClientId))
-    .where(where).limit(1);
+    .where(where)
+    .limit(1);
   requireRow(scope, '支付订单不存在');
-  const rows = await db.select({ id: appWebhookDeliveries.id, eventType: appWebhookDeliveries.eventType,
-    status: appWebhookDeliveries.status, attempt: appWebhookDeliveries.attempt,
-    responseStatus: appWebhookDeliveries.responseStatus, finishedAt: appWebhookDeliveries.finishedAt,
-  }).from(appWebhookDeliveries).where(and(
-    eq(appWebhookDeliveries.clientId, scope.clientId), exactTenantCondition(appWebhookDeliveries.tenantId, scope.tenantId),
-    sql`coalesce(${appWebhookDeliveries.payload}->'data'->>'paymentNo', ${appWebhookDeliveries.payload}->>'paymentNo') = ${scope.paymentNo}`,
-  )).orderBy(desc(appWebhookDeliveries.id)).limit(50);
-  return rows.map(row => ({ ...row, finishedAt: formatNullableDateTime(row.finishedAt) }));
+  const rows = await db
+    .select({
+      id: appWebhookDeliveries.id,
+      eventType: appWebhookDeliveries.eventType,
+      status: appWebhookDeliveries.status,
+      attempt: appWebhookDeliveries.attempt,
+      responseStatus: appWebhookDeliveries.responseStatus,
+      finishedAt: appWebhookDeliveries.finishedAt,
+    })
+    .from(appWebhookDeliveries)
+    .where(
+      and(
+        eq(appWebhookDeliveries.clientId, scope.clientId),
+        exactTenantCondition(appWebhookDeliveries.tenantId, scope.tenantId),
+        sql`coalesce(${appWebhookDeliveries.payload}->'data'->>'paymentNo', ${appWebhookDeliveries.payload}->>'paymentNo') = ${scope.paymentNo}`,
+      ),
+    )
+    .orderBy(desc(appWebhookDeliveries.id))
+    .limit(50);
+  return rows.map((row) => ({ ...row, finishedAt: formatNullableDateTime(row.finishedAt) }));
 }
 
 export async function getOrderDetailByNo(orderNo: string): Promise<PaymentOrder> {
-  const [row] = await db.select().from(paymentOrders).where(await buildOrderNoWhere(orderNo)).limit(1);
+  const [row] = await db
+    .select()
+    .from(paymentOrders)
+    .where(await buildOrderNoWhere(orderNo))
+    .limit(1);
   requireRow(row, '支付订单不存在');
   return mapOrder(row);
 }
 
 export async function refreshOrderById(id: number): Promise<PaymentOrder> {
-  const [row] = await db.select().from(paymentOrders).where(await buildOrderIdWhere(id)).limit(1);
+  const [row] = await db
+    .select()
+    .from(paymentOrders)
+    .where(await buildOrderIdWhere(id))
+    .limit(1);
   requireRow(row, '支付订单不存在');
   setAuditSubjects([{ type: 'payment.order', key: String(row.id), role: 'primary' }], row.tenantId);
   return mapOrder(await syncOrderStatus(row));
 }
 
 export async function closeOrderById(id: number): Promise<void> {
-  const [row] = await db.select({ id: paymentOrders.id, orderNo: paymentOrders.orderNo, tenantId: paymentOrders.tenantId }).from(paymentOrders).where(await buildOrderIdWhere(id)).limit(1);
+  const [row] = await db
+    .select({ id: paymentOrders.id, orderNo: paymentOrders.orderNo, tenantId: paymentOrders.tenantId })
+    .from(paymentOrders)
+    .where(await buildOrderIdWhere(id))
+    .limit(1);
   requireRow(row, '支付订单不存在');
   setAuditSubjects([{ type: 'payment.order', key: String(row.id), role: 'primary' }], row.tenantId);
   await closePayment(row.orderNo);
 }
 
 export async function listOrderRefunds(orderId: number): Promise<PaymentRefund[]> {
-  const [order] = await db.select({ id: paymentOrders.id }).from(paymentOrders).where(await buildOrderIdWhere(orderId)).limit(1);
+  const [order] = await db
+    .select({ id: paymentOrders.id })
+    .from(paymentOrders)
+    .where(await buildOrderIdWhere(orderId))
+    .limit(1);
   requireRow(order, '支付订单不存在');
   const rows = await db
     .select()
@@ -168,7 +254,11 @@ export async function listRefunds(q: ListRefundsQuery) {
 
 export async function getRefundDetail(id: number): Promise<PaymentRefund> {
   const tc = tenantCondition(paymentRefunds, currentUser());
-  const [row] = await db.select().from(paymentRefunds).where(and(eq(paymentRefunds.id, id), tc)).limit(1);
+  const [row] = await db
+    .select()
+    .from(paymentRefunds)
+    .where(and(eq(paymentRefunds.id, id), tc))
+    .limit(1);
   requireRow(row, '退款记录不存在');
   return mapRefund(row);
 }
@@ -188,15 +278,21 @@ export async function listNotifyLogs(q: QueryOutputOf<typeof paymentNotifyLogCon
     pageSize,
     table: paymentNotifyLogs,
     where: finalWhere,
-    orderBy: [q.sortBy
-      ? sql`${paymentNotifyLogs.createdAt} ${q.sortOrder === 'asc' ? sql`asc` : sql`desc`} nulls last`
-      : desc(paymentNotifyLogs.id)],
+    orderBy: [
+      q.sortBy
+        ? sql`${paymentNotifyLogs.createdAt} ${q.sortOrder === 'asc' ? sql`asc` : sql`desc`} nulls last`
+        : desc(paymentNotifyLogs.id),
+    ],
     map: mapNotifyLog,
   });
 }
 
 export async function getNotifyLog(id: number): Promise<PaymentNotifyLog> {
-  const [row] = await db.select().from(paymentNotifyLogs).where(and(eq(paymentNotifyLogs.id, id), tenantCondition(paymentNotifyLogs, currentUser()))).limit(1);
+  const [row] = await db
+    .select()
+    .from(paymentNotifyLogs)
+    .where(and(eq(paymentNotifyLogs.id, id), tenantCondition(paymentNotifyLogs, currentUser())))
+    .limit(1);
   requireRow(row, '回调日志不存在');
   return mapNotifyLog(row);
 }

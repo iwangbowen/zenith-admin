@@ -17,7 +17,8 @@ export function matchesDataMaskFieldQuery(
   query: DataMaskFieldFilter,
 ): boolean {
   const keyword = query.keyword?.trim().toLowerCase();
-  if (keyword && ![item.entity, item.field, item.label, item.key].some((v) => v.toLowerCase().includes(keyword))) return false;
+  if (keyword && ![item.entity, item.field, item.label, item.key].some((v) => v.toLowerCase().includes(keyword)))
+    return false;
   if (query.entity && item.entity !== query.entity) return false;
   if (query.maskType && item.maskType !== query.maskType) return false;
   if (query.enabled !== undefined && item.enabled !== query.enabled) return false;

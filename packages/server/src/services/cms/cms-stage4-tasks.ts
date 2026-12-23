@@ -23,10 +23,7 @@ import {
   ensureCmsAdEventSiteAccess,
   getCmsAdEventRetentionDays,
 } from './cms-ad-events.service';
-import {
-  ensureCmsInteractionExists,
-  setCmsInteractionStatus,
-} from './cms-interactions.service';
+import { ensureCmsInteractionExists, setCmsInteractionStatus } from './cms-interactions.service';
 import { assertSiteAccess } from './cms-sites.service';
 import {
   getPublicCmsSubscriptionNotificationContent,
@@ -80,12 +77,14 @@ export function registerCmsStage4TaskHandlers(): void {
         if (batch.deleted === 0 || !batch.lastId) break;
         lastId = batch.lastId;
         deleted += batch.deleted;
-        await ctx.reportItems([{
-          key: `batch:${lastId}`,
-          label: `截至事件 #${lastId}`,
-          status: 'success',
-          message: `清理 ${batch.deleted} 条`,
-        }]);
+        await ctx.reportItems([
+          {
+            key: `batch:${lastId}`,
+            label: `截至事件 #${lastId}`,
+            status: 'success',
+            message: `清理 ${batch.deleted} 条`,
+          },
+        ]);
         const state = await ctx.progress({
           processed: deleted,
           total: null,
@@ -116,12 +115,14 @@ export function registerCmsStage4TaskHandlers(): void {
         const id = ids[index];
         await setCmsInteractionStatus(id, payload.status);
         processed = index + 1;
-        await ctx.reportItems([{
-          key: `interaction:${id}`,
-          label: `互动问卷 #${id}`,
-          status: 'success',
-          message: payload.status === 'published' ? '已发布' : '已关闭',
-        }]);
+        await ctx.reportItems([
+          {
+            key: `interaction:${id}`,
+            label: `互动问卷 #${id}`,
+            status: 'success',
+            message: payload.status === 'published' ? '已发布' : '已关闭',
+          },
+        ]);
         const state = await ctx.progress({
           processed,
           total: ids.length,
@@ -153,12 +154,12 @@ export function registerCmsStage4TaskHandlers(): void {
         subscriberCutoffId?: number;
       };
       if (
-        !payload.systemTriggered
-        || !payload.contentId
-        || !payload.contentVersion
-        || !payload.siteId
-        || !payload.channelId
-        || !payload.title
+        !payload.systemTriggered ||
+        !payload.contentId ||
+        !payload.contentVersion ||
+        !payload.siteId ||
+        !payload.channelId ||
+        !payload.title
       ) {
         throw new Error('订阅通知任务载荷无效');
       }
@@ -173,20 +174,17 @@ export function registerCmsStage4TaskHandlers(): void {
           payload.contentVersion,
         );
         if (!publicContent) {
-          await ctx.reportItems([{
-            key: `content:${payload.contentId}:not-public`,
-            label: '内容公开状态复验',
-            status: 'skipped',
-            message: '站点、栏目或内容已停止公开，剩余通知不再发送',
-          }]);
+          await ctx.reportItems([
+            {
+              key: `content:${payload.contentId}:not-public`,
+              label: '内容公开状态复验',
+              status: 'skipped',
+              message: '站点、栏目或内容已停止公开，剩余通知不再发送',
+            },
+          ]);
           return { processed, delivered, skipped: true };
         }
-        const recipients = await listCmsSubscriptionRecipients(
-          publicContent,
-          lastSubscriptionId,
-          cutoff,
-          200,
-        );
+        const recipients = await listCmsSubscriptionRecipients(publicContent, lastSubscriptionId, cutoff, 200);
         if (recipients.length === 0) break;
         for (const recipient of recipients) {
           const created = await createMemberNotification({
@@ -199,12 +197,14 @@ export function registerCmsStage4TaskHandlers(): void {
           if (created) delivered += 1;
           processed += 1;
           lastSubscriptionId = recipient.subscriptionId;
-          await ctx.reportItems([{
-            key: `subscription:${recipient.subscriptionId}`,
-            label: `订阅 #${recipient.subscriptionId}`,
-            status: created ? 'success' : 'skipped',
-            message: created ? '通知已发送' : '通知已存在，跳过',
-          }]);
+          await ctx.reportItems([
+            {
+              key: `subscription:${recipient.subscriptionId}`,
+              label: `订阅 #${recipient.subscriptionId}`,
+              status: created ? 'success' : 'skipped',
+              message: created ? '通知已发送' : '通知已存在，跳过',
+            },
+          ]);
         }
         const state = await ctx.progress({
           processed,
@@ -227,7 +227,7 @@ export async function submitCmsAdEventCleanupTask(input: CleanupCmsAdEventsInput
     throw new HTTPException(403, { message: '仅平台超管可清理全部站点广告事件' });
   }
   if (input.siteId) await ensureCmsAdEventSiteAccess(input.siteId);
-  const retentionDays = input.retentionDays ?? await getCmsAdEventRetentionDays();
+  const retentionDays = input.retentionDays ?? (await getCmsAdEventRetentionDays());
   if (retentionDays <= 0) throw new HTTPException(400, { message: '广告事件自动保留期已关闭' });
   const row = await submitAsyncTask({
     taskType: 'cms-ad-events-cleanup',
@@ -259,26 +259,30 @@ export async function insertCmsSubscriptionNotificationOutbox(
   const [cutoff] = await tx.select({ id: max(cmsMemberSubscriptions.id) }).from(cmsMemberSubscriptions);
   const subscriberCutoffId = cutoff?.id ?? 0;
   if (subscriberCutoffId <= 0) return null;
-  const row = await runWithCurrentUser({
-    userId: 1,
-    username: 'admin',
-    roles: ['super_admin'],
-    tenantId: null,
-  }, () => persistAsyncTask(tx, {
-    taskType: 'cms-subscription-notify',
-    title: `CMS 订阅通知：${content.title.slice(0, 80)}`,
-    payload: {
-      systemTriggered: true,
-      contentId: content.id,
-      contentVersion: content.version,
-      title: content.title,
-      siteId: content.siteId,
-      channelId: content.channelId,
-      author: content.author,
-      subscriberCutoffId,
+  const row = await runWithCurrentUser(
+    {
+      userId: 1,
+      username: 'admin',
+      roles: ['super_admin'],
+      tenantId: null,
     },
-    idempotencyKey: `cms-subscription-notify:${content.id}:v${content.version}`,
-  }));
+    () =>
+      persistAsyncTask(tx, {
+        taskType: 'cms-subscription-notify',
+        title: `CMS 订阅通知：${content.title.slice(0, 80)}`,
+        payload: {
+          systemTriggered: true,
+          contentId: content.id,
+          contentVersion: content.version,
+          title: content.title,
+          siteId: content.siteId,
+          channelId: content.channelId,
+          author: content.author,
+          subscriberCutoffId,
+        },
+        idempotencyKey: `cms-subscription-notify:${content.id}:v${content.version}`,
+      }),
+  );
   return mapAsyncTask(row);
 }
 

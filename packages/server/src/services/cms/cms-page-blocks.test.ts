@@ -20,9 +20,11 @@ describe('CMS imported visual content safety', () => {
   it('rejects unknown, duplicate or malformed blocks', () => {
     expect(() => sanitizeCmsPageBlocks({})).toThrow();
     expect(() => sanitizeCmsPageBlocks([{ id: 'x', type: 'unknown', props: {} }])).toThrow();
-    expect(() => sanitizeCmsPageBlocks([
-      { id: 'same', type: 'hero', props: {} },
-      { id: 'same', type: 'image', props: {} },
-    ])).toThrow();
+    expect(() =>
+      sanitizeCmsPageBlocks([
+        { id: 'same', type: 'hero', props: {} },
+        { id: 'same', type: 'image', props: {} },
+      ]),
+    ).toThrow();
   });
 });

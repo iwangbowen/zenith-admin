@@ -8,7 +8,11 @@ export function useBookmarks(currentPath: string) {
 
   const persistBookmarks = (next: { name: string; path: string }[]) => {
     setBookmarks(next);
-    try { localStorage.setItem(FM_BOOKMARKS_KEY, JSON.stringify(next)); } catch { /* 忽略配额错误 */ }
+    try {
+      localStorage.setItem(FM_BOOKMARKS_KEY, JSON.stringify(next));
+    } catch {
+      /* 忽略配额错误 */
+    }
   };
 
   const isBookmarked = bookmarks.some((b) => b.path === currentPath);
@@ -19,7 +23,11 @@ export function useBookmarks(currentPath: string) {
       persistBookmarks(bookmarks.filter((b) => b.path !== currentPath));
       Toast.info({ content: '已取消收藏', duration: 1 });
     } else {
-      const name = currentPath.replace(/[/\\]+$/, '').split(/[\\/]/).pop() || currentPath;
+      const name =
+        currentPath
+          .replace(/[/\\]+$/, '')
+          .split(/[\\/]/)
+          .pop() || currentPath;
       persistBookmarks([{ name, path: currentPath }, ...bookmarks].slice(0, 30));
       Toast.success('已收藏当前目录');
     }

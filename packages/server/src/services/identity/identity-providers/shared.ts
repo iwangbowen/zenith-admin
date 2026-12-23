@@ -13,8 +13,10 @@ export const SAML_STATE_PREFIX = `${config.redis.keyPrefix}idp-saml-state:`;
 export const SAML_REQUEST_PREFIX = `${config.redis.keyPrefix}idp-saml-request:`;
 export const SAML_LOGIN_TICKET_TTL = 60;
 export const SAML_LOGIN_TICKET_PREFIX = `${config.redis.keyPrefix}idp-saml-login-ticket:`;
-export const DEFAULT_LDAP_USER_FILTER = '(&(objectClass=person)(|(uid={{username}})(sAMAccountName={{username}})(mail={{username}})))';
-export const DEFAULT_LDAP_USER_SEARCH_FILTER = '(&(objectClass=person)(|(cn=*{{keyword}}*)(displayName=*{{keyword}}*)(uid=*{{keyword}}*)(sAMAccountName=*{{keyword}}*)(mail=*{{keyword}}*)))';
+export const DEFAULT_LDAP_USER_FILTER =
+  '(&(objectClass=person)(|(uid={{username}})(sAMAccountName={{username}})(mail={{username}})))';
+export const DEFAULT_LDAP_USER_SEARCH_FILTER =
+  '(&(objectClass=person)(|(cn=*{{keyword}}*)(displayName=*{{keyword}}*)(uid=*{{keyword}}*)(sAMAccountName=*{{keyword}}*)(mail=*{{keyword}}*)))';
 export const DEFAULT_LDAP_SYNC_FILTER = '(&(objectClass=person)(|(uid=*)(sAMAccountName=*)(mail=*)))';
 
 export const DEFAULT_MAPPING: Required<IdentityProviderAttributeMapping> = {
@@ -65,13 +67,14 @@ export function normalizeMapping(
   mapping?: IdentityProviderAttributeMapping | null,
   providerType: IdentityProviderType = 'oidc',
 ): Required<IdentityProviderAttributeMapping> {
-  const base = providerType === 'saml'
-    ? SAML_DEFAULT_MAPPING
-    : providerType === 'ldap'
-      ? LDAP_DEFAULT_MAPPING
-      : providerType === 'ad'
-        ? AD_DEFAULT_MAPPING
-        : DEFAULT_MAPPING;
+  const base =
+    providerType === 'saml'
+      ? SAML_DEFAULT_MAPPING
+      : providerType === 'ldap'
+        ? LDAP_DEFAULT_MAPPING
+        : providerType === 'ad'
+          ? AD_DEFAULT_MAPPING
+          : DEFAULT_MAPPING;
   return { ...base, ...(mapping ?? {}) };
 }
 

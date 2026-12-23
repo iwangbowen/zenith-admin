@@ -62,10 +62,16 @@ export default function IotRegisterPage() {
       width: 520,
       content: (
         <div>
-          <Banner type="warning" closeIcon={null} style={{ marginBottom: 12 }}
-            description="密钥明文只展示这一次，请立即复制并烧录到设备产线；刷新后无法再次查看。" />
+          <Banner
+            type="warning"
+            closeIcon={null}
+            style={{ marginBottom: 12 }}
+            description="密钥明文只展示这一次，请立即复制并烧录到设备产线；刷新后无法再次查看。"
+          />
           <Paragraph copyable={{ content: result.registrationSecret }}>
-            <Text code style={{ wordBreak: 'break-all' }}>{result.registrationSecret}</Text>
+            <Text code style={{ wordBreak: 'break-all' }}>
+              {result.registrationSecret}
+            </Text>
           </Paragraph>
         </div>
       ),
@@ -78,27 +84,48 @@ export default function IotRegisterPage() {
 
   const columns: ColumnProps<IotWhitelistEntry>[] = [
     {
-      title: '设备 SN', dataIndex: 'sn', width: 200,
-      render: (v: string) => <Text code style={{ whiteSpace: 'nowrap' }}>{v}</Text>,
+      title: '设备 SN',
+      dataIndex: 'sn',
+      width: 200,
+      render: (v: string) => (
+        <Text code style={{ whiteSpace: 'nowrap' }}>
+          {v}
+        </Text>
+      ),
     },
     {
-      title: '所属产品', dataIndex: 'productName', width: 160,
+      title: '所属产品',
+      dataIndex: 'productName',
+      width: 160,
       render: (v: string | null) => renderEllipsis(v ?? ''),
     },
     {
-      title: '状态', dataIndex: 'used', width: 90,
-      render: (v: boolean) => v
-        ? <Tag color="green" size="small">已注册</Tag>
-        : <Tag color="grey" size="small">待注册</Tag>,
+      title: '状态',
+      dataIndex: 'used',
+      width: 90,
+      render: (v: boolean) =>
+        v ? (
+          <Tag color="green" size="small">
+            已注册
+          </Tag>
+        ) : (
+          <Tag color="grey" size="small">
+            待注册
+          </Tag>
+        ),
     },
     {
-      title: '注册设备', dataIndex: 'deviceName', width: 160,
-      render: (v: string | null) => v ? renderEllipsis(v) : EMPTY_PLACEHOLDER,
+      title: '注册设备',
+      dataIndex: 'deviceName',
+      width: 160,
+      render: (v: string | null) => (v ? renderEllipsis(v) : EMPTY_PLACEHOLDER),
     },
     dateTimeColumn<IotWhitelistEntry>('注册时间', 'usedAt'),
     {
-      title: '备注', dataIndex: 'remark', minWidth: 150,
-      render: (v: string | null) => v ? renderEllipsis(v) : EMPTY_PLACEHOLDER,
+      title: '备注',
+      dataIndex: 'remark',
+      minWidth: 150,
+      render: (v: string | null) => (v ? renderEllipsis(v) : EMPTY_PLACEHOLDER),
     },
     dateTimeColumn<IotWhitelistEntry>('导入时间', 'createdAt'),
     createOperationColumn<IotWhitelistEntry>({
@@ -122,34 +149,59 @@ export default function IotRegisterPage() {
       ) : (
         <StatGrid minItemWidth={200} style={{ marginBottom: 16 }}>
           <StatCard title="白名单总数" value={stats ? `${stats.total} 条` : EMPTY_PLACEHOLDER} />
-          <StatCard title="已注册" value={stats ? `${stats.used} 条` : EMPTY_PLACEHOLDER} accent="var(--semi-color-success)" />
-          <StatCard title="待注册" value={stats ? `${stats.total - stats.used} 条` : EMPTY_PLACEHOLDER} accent="var(--semi-color-primary)" />
+          <StatCard
+            title="已注册"
+            value={stats ? `${stats.used} 条` : EMPTY_PLACEHOLDER}
+            accent="var(--semi-color-success)"
+          />
+          <StatCard
+            title="待注册"
+            value={stats ? `${stats.total - stats.used} 条` : EMPTY_PLACEHOLDER}
+            accent="var(--semi-color-primary)"
+          />
         </StatGrid>
       )}
 
       {canManage && (
-        <div style={{
-          display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 16,
-          padding: '12px 16px', borderRadius: 'var(--semi-border-radius-medium)',
-          background: 'var(--semi-color-fill-0)',
-        }}>
-          <Text strong style={{ whiteSpace: 'nowrap' }}>产品注册密钥</Text>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 12,
+            flexWrap: 'wrap',
+            marginBottom: 16,
+            padding: '12px 16px',
+            borderRadius: 'var(--semi-border-radius-medium)',
+            background: 'var(--semi-color-fill-0)',
+          }}
+        >
+          <Text strong style={{ whiteSpace: 'nowrap' }}>
+            产品注册密钥
+          </Text>
           <Select
-            placeholder="选择产品" style={{ width: 220 }}
+            placeholder="选择产品"
+            style={{ width: 220 }}
             optionList={productOptions}
             value={secretProductId ?? undefined}
             onChange={(v) => setSecretProductId((v as number | undefined) ?? null)}
           />
-          {secretProduct && (
-            secretProduct.registrationEnabled
-              ? <Tag color="green" size="small">已开启动态注册</Tag>
-              : <Tag color="grey" size="small">未开启</Tag>
-          )}
+          {secretProduct &&
+            (secretProduct.registrationEnabled ? (
+              <Tag color="green" size="small">
+                已开启动态注册
+              </Tag>
+            ) : (
+              <Tag color="grey" size="small">
+                未开启
+              </Tag>
+            ))}
           <Button
             icon={<RefreshCw size={14} />}
             disabled={secretProductId === null}
             loading={resetSecretMutation.isPending}
-            onClick={() => { void handleResetSecret(); }}
+            onClick={() => {
+              void handleResetSecret();
+            }}
           >
             {secretProduct?.registrationEnabled ? '重置密钥' : '开启并生成密钥'}
           </Button>
@@ -158,10 +210,14 @@ export default function IotRegisterPage() {
               title="确定关闭该产品的动态注册吗？"
               content="关闭后设备无法再通过注册接口自动建档"
               onConfirm={() => {
-                void disableMutation.mutateAsync({ params: { id: secretProductId as number } }).then(() => Toast.success('已关闭'));
+                void disableMutation
+                  .mutateAsync({ params: { id: secretProductId as number } })
+                  .then(() => Toast.success('已关闭'));
               }}
             >
-              <Button type="danger" loading={disableMutation.isPending}>关闭注册</Button>
+              <Button type="danger" loading={disableMutation.isPending}>
+                关闭注册
+              </Button>
             </Popconfirm>
           )}
           <Text type="tertiary" size="small">
@@ -175,12 +231,7 @@ export default function IotRegisterPage() {
         filters={['keyword', 'productId', 'used']}
         overrides={{
           productId: (p) => (
-            <FilterSelect<number>
-              placeholder="全部产品"
-              items={productOptions}
-              {...p.bind('productId')}
-              width={180}
-            />
+            <FilterSelect<number> placeholder="全部产品" items={productOptions} {...p.bind('productId')} width={180} />
           ),
         }}
         create={canManage ? <CreateButton onClick={() => setImportVisible(true)}>批量导入 SN</CreateButton> : null}
@@ -188,10 +239,7 @@ export default function IotRegisterPage() {
         filterTitle="筛选条件"
       />
 
-      <ConfigurableTable<IotWhitelistEntry>
-        columns={columns}
-        {...tableProps}
-      />
+      <ConfigurableTable<IotWhitelistEntry> columns={columns} {...tableProps} />
 
       <ImportModal
         visible={importVisible}
@@ -207,7 +255,12 @@ export default function IotRegisterPage() {
   );
 }
 
-function ImportModal({ visible, pending, onCancel, onSubmit }: Readonly<{
+function ImportModal({
+  visible,
+  pending,
+  onCancel,
+  onSubmit,
+}: Readonly<{
   visible: boolean;
   pending: boolean;
   onCancel: () => void;
@@ -218,7 +271,10 @@ function ImportModal({ visible, pending, onCancel, onSubmit }: Readonly<{
   const handleOk = async () => {
     if (!formApi) return;
     const values = await formApi.validate();
-    const sns = (values.snsText as string).split('\n').map((s) => s.trim()).filter(Boolean);
+    const sns = (values.snsText as string)
+      .split('\n')
+      .map((s) => s.trim())
+      .filter(Boolean);
     if (sns.length === 0) {
       Toast.warning('请至少填写一个 SN');
       return;
@@ -235,14 +291,18 @@ function ImportModal({ visible, pending, onCancel, onSubmit }: Readonly<{
       title="批量导入白名单 SN"
       visible={visible}
       onCancel={onCancel}
-      onOk={() => { void handleOk(); }}
+      onOk={() => {
+        void handleOk();
+      }}
       okButtonProps={{ loading: pending }}
       width={520}
     >
       <Form key={String(visible)} labelPosition="left" labelWidth={90} getFormApi={(api) => setFormApi(api as never)}>
         <IotProductSelectField />
         <Form.TextArea
-          field="snsText" label="SN 列表" rows={8}
+          field="snsText"
+          label="SN 列表"
+          rows={8}
           placeholder={'每行一个 SN，如：\nSN-A1-0001\nSN-A1-0002'}
           rules={[{ required: true, message: 'SN 列表不能为空' }]}
         />

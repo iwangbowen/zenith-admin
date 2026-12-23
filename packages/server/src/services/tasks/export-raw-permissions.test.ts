@@ -51,8 +51,7 @@ describe('raw export permissions', () => {
   ])('does not let ordinary %s holders request raw data', async (normal, raw) => {
     permissionMock.values = [normal];
     await expect(assertExportPermission(definition(normal, raw), false, user)).resolves.toBeUndefined();
-    await expect(assertExportPermission(definition(normal, raw), true, user))
-      .rejects.toMatchObject({ status: 403 });
+    await expect(assertExportPermission(definition(normal, raw), true, user)).rejects.toMatchObject({ status: 403 });
     permissionMock.values.push(raw);
     await expect(assertExportPermission(definition(normal, raw), true, user)).resolves.toBeUndefined();
   });

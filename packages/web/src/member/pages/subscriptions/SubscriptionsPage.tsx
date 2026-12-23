@@ -4,11 +4,7 @@ import { BellRing } from 'lucide-react';
 import { CMS_SUBSCRIPTION_SUBJECT_TYPE_LABELS, CMS_SUBSCRIPTION_SUBJECT_TYPE_OPTIONS } from '@zenith/shared/cms';
 import type { CmsSubscriptionSubjectType } from '@zenith/shared/cms';
 import { MemberPage } from '../../components/MemberPage';
-import {
-  useCancelCmsSubscription,
-  useMyCmsSubscriptions,
-  useUpdateCmsSubscription,
-} from '../../hooks/queries';
+import { useCancelCmsSubscription, useMyCmsSubscriptions, useUpdateCmsSubscription } from '../../hooks/queries';
 import { usePagination } from '@/hooks/usePagination';
 import { ListPagination } from '@/components/ListPagination';
 
@@ -52,21 +48,15 @@ export default function SubscriptionsPage() {
       </div>
 
       {listQuery.isLoading ? (
-        <div style={{ textAlign: 'center', padding: 40 }}><Spin /></div>
+        <div style={{ textAlign: 'center', padding: 40 }}>
+          <Spin />
+        </div>
       ) : listQuery.isError ? (
-        <Empty
-          title="关注列表加载失败"
-          description="请检查网络后重试"
-          style={{ padding: 40 }}
-        >
+        <Empty title="关注列表加载失败" description="请检查网络后重试" style={{ padding: 40 }}>
           <Button onClick={() => void listQuery.refetch()}>重试</Button>
         </Empty>
       ) : list.length === 0 ? (
-        <Empty
-          title="暂无关注"
-          description="可在 CMS 站点、栏目页或内容作者旁点击「关注」"
-          style={{ padding: 40 }}
-        />
+        <Empty title="暂无关注" description="可在 CMS 站点、栏目页或内容作者旁点击「关注」" style={{ padding: 40 }} />
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           {list.map((item) => (
@@ -105,7 +95,12 @@ export default function SubscriptionsPage() {
                   }}
                 />
               </label>
-              <Button theme="borderless" type="danger" size="small" onClick={() => handleCancel(item.id, item.subjectLabel)}>
+              <Button
+                theme="borderless"
+                type="danger"
+                size="small"
+                onClick={() => handleCancel(item.id, item.subjectLabel)}
+              >
                 取消
               </Button>
             </article>

@@ -5,15 +5,29 @@ import { idempotencyGuard } from '../../middleware/idempotency';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
 
-
-
-
 import { mountCrud } from '../_crud';
 import { lazyService } from '../../lib/lazy-service';
-const { listMembers, getMemberDetail, getMemberOverview, getMemberOptions, listMemberLoginLogs, createMember, updateMember, setMemberStatus, batchSetMemberStatus, batchSetMemberLevel, resetMemberPasswordByAdmin, deleteMember, getMemberBeforeAudit, getMembersBeforeAudit } = lazyService(() => import('../../services/member/admin-members.service'));
+const {
+  listMembers,
+  getMemberDetail,
+  getMemberOverview,
+  getMemberOptions,
+  listMemberLoginLogs,
+  createMember,
+  updateMember,
+  setMemberStatus,
+  batchSetMemberStatus,
+  batchSetMemberLevel,
+  resetMemberPasswordByAdmin,
+  deleteMember,
+  getMemberBeforeAudit,
+  getMembersBeforeAudit,
+} = lazyService(() => import('../../services/member/admin-members.service'));
 const { addGrowthValue } = lazyService(() => import('../../services/member/member-levels.service'));
 const { setMemberTags, batchAddMemberTags } = lazyService(() => import('../../services/member/member-tags.service'));
-const { doMakeupCheckin, getMakeupCheckinBeforeAudit } = lazyService(() => import('../../services/member/member-checkin.service'));
+const { doMakeupCheckin, getMakeupCheckinBeforeAudit } = lazyService(
+  () => import('../../services/member/member-checkin.service'),
+);
 
 const membersRouter = new OpenAPIHono({ defaultHook: validationHook });
 
@@ -116,7 +130,9 @@ const resetPasswordRoute = defineContractRoute(memberContract.resetPassword, {
   },
 });
 
-mountCrud(membersRouter, memberContract,
+mountCrud(
+  membersRouter,
+  memberContract,
   { list: listMembers, get: getMemberDetail, create: createMember, update: updateMember, remove: deleteMember },
   {},
   [

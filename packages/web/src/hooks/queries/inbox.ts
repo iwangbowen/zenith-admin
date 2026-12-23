@@ -23,7 +23,11 @@ export function useInboxList(params: InboxListParams) {
 }
 
 export function useInboxMessageDetail(id: number | undefined, enabled = true) {
-  return useApiQuery(inAppMessageContract.detail, { params: { id: id ?? 0 } }, { enabled: enabled && id !== undefined });
+  return useApiQuery(
+    inAppMessageContract.detail,
+    { params: { id: id ?? 0 } },
+    { enabled: enabled && id !== undefined },
+  );
 }
 
 /** 已读会改变列表行与详情的 isRead、顶栏未读数；铃铛列表与收件箱列表同一操作，由 `lists` 一并覆盖 */
@@ -41,7 +45,10 @@ function removeInboxMessages(qc: QueryClient, ids: number[]) {
 }
 
 export function useMarkInboxMessageRead() {
-  return useApiMutation(inAppMessageContract.markRead, { requestOptions: { silent: true }, invalidate: invalidateInboxAndBell });
+  return useApiMutation(inAppMessageContract.markRead, {
+    requestOptions: { silent: true },
+    invalidate: invalidateInboxAndBell,
+  });
 }
 
 export function useMarkAllInboxMessagesRead() {

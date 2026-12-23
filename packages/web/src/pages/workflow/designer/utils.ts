@@ -2,7 +2,15 @@ import { compileWorkflowTree } from '@zenith/shared/workflow/designer-graph';
 /**
  * 钉钉/飞书风格流程设计器 — 工具函数
  */
-import type { FlowNode, FlowBranch, FlowProcess, FlowNodeType, BranchNodeType, AssigneeType, ConditionGroup } from './types';
+import type {
+  FlowNode,
+  FlowBranch,
+  FlowProcess,
+  FlowNodeType,
+  BranchNodeType,
+  AssigneeType,
+  ConditionGroup,
+} from './types';
 import { DEFAULT_BRANCH_COUNT } from './constants';
 import { resetAssigneePropsForType, sanitizeAssigneePropsForWrite } from './assignee-props';
 
@@ -67,7 +75,11 @@ export function createNode(type: FlowNode['type'], name?: string): FlowNode {
   return node;
 }
 
-export function createBranch(parentType: BranchNodeType, index: number, existingNames: readonly string[] = []): FlowBranch {
+export function createBranch(
+  parentType: BranchNodeType,
+  index: number,
+  existingNames: readonly string[] = [],
+): FlowBranch {
   const prefix = parentType === 'conditionBranch' ? '条件' : parentType === 'parallelBranch' ? '并行' : '分支';
   // 名称按序号生成，但删除分支后序号会被复用；跳过已占用的名称，避免同一条流程出现多个「条件2」。
   const taken = new Set(existingNames);
@@ -100,7 +112,9 @@ export function findFlowNode(root: FlowNode | undefined, nodeId: string): FlowNo
 }
 
 /** 收集流程树中所有节点（用于"节点审批人"等下拉选择） */
-export function collectAllNodes(root: FlowNode | undefined): Array<{ id: string; key?: string; name: string; type: FlowNodeType }> {
+export function collectAllNodes(
+  root: FlowNode | undefined,
+): Array<{ id: string; key?: string; name: string; type: FlowNodeType }> {
   const result: Array<{ id: string; key?: string; name: string; type: FlowNodeType }> = [];
   function walk(node: FlowNode | undefined) {
     if (!node) return;
@@ -175,7 +189,7 @@ export function insertNodeInBranch(
   const cloned = deepClone(process);
   const branchParent = findNodeById(cloned.initiator, branchParentId);
   if (branchParent?.branches) {
-    const branch = branchParent.branches.find(b => b.id === branchId);
+    const branch = branchParent.branches.find((b) => b.id === branchId);
     if (branch) {
       newNode.children = branch.children;
       branch.children = newNode;
@@ -232,9 +246,10 @@ export function updateNode(
     if (updates.name !== undefined) node.name = updates.name;
     if (updates.props !== undefined) {
       const assigneeType = updates.props.assigneeType as AssigneeType | undefined;
-      const previousProps = assigneeType && assigneeType !== node.props.assigneeType
-        ? resetAssigneePropsForType(node.props, assigneeType)
-        : node.props;
+      const previousProps =
+        assigneeType && assigneeType !== node.props.assigneeType
+          ? resetAssigneePropsForType(node.props, assigneeType)
+          : node.props;
       node.props = sanitizeAssigneePropsForWrite({ ...previousProps, ...updates.props });
     }
     if (updates.key !== undefined) {
@@ -253,7 +268,7 @@ export function updateBranch(
   const cloned = deepClone(process);
   traverseAll(cloned.initiator, (node) => {
     if (node.branches) {
-      const branch = node.branches.find(b => b.id === branchId);
+      const branch = node.branches.find((b) => b.id === branchId);
       if (branch) {
         if (updates.name !== undefined) branch.name = updates.name;
         if (updates.conditions !== undefined) branch.conditions = updates.conditions;
@@ -283,7 +298,7 @@ export function addBranch(process: FlowProcess, branchNodeId: string, newBranch:
   if (node?.branches) {
     // 条件分支 / 包容分支：在"其它情况"之前插入
     if (node.type === 'conditionBranch' || node.type === 'inclusiveBranch') {
-      const defaultIdx = node.branches.findIndex(b => b.isDefault);
+      const defaultIdx = node.branches.findIndex((b) => b.isDefault);
       if (defaultIdx >= 0) {
         node.branches.splice(defaultIdx, 0, newBranch);
       } else {
@@ -313,7 +328,7 @@ export function moveBranch(
   const node = findNodeById(cloned.initiator, branchNodeId);
   if (!node?.branches) return cloned;
   const branches = node.branches;
-  const idx = branches.findIndex(b => b.id === branchId);
+  const idx = branches.findIndex((b) => b.id === branchId);
   if (idx < 0 || branches[idx].isDefault) return cloned;
   const swapIdx = direction === 'up' ? idx - 1 : idx + 1;
   if (swapIdx < 0 || swapIdx >= branches.length) return cloned;
@@ -330,7 +345,7 @@ export function removeBranch(process: FlowProcess, branchNodeId: string, branchI
   const cloned = deepClone(process);
   const node = findNodeById(cloned.initiator, branchNodeId);
   if (node?.branches) {
-    node.branches = node.branches.filter(b => b.id !== branchId);
+    node.branches = node.branches.filter((b) => b.id !== branchId);
     // 删除后重排 priority，避免与后续新增分支的序号 / 展示顺序错位
     node.branches.forEach((b, i) => {
       if (node.type !== 'parallelBranch') b.priority = i + 1;
@@ -363,7 +378,7 @@ export function duplicateNode(process: FlowProcess, nodeId: string): FlowProcess
   // 分支节点的分支也要重新生成 id；同时剥离 graphEdge —— 否则复制出的分支会沿用原边 id，
   // 回编译时与原分支边 id 冲突，复制出的分支被去重丢弃。
   if (copy.branches) {
-    copy.branches = copy.branches.map(b => ({
+    copy.branches = copy.branches.map((b) => ({
       ...b,
       id: genId('branch'),
       children: undefined,
@@ -515,10 +530,7 @@ export function validateConditionBranches(process: FlowProcess): string[] {
     const seen = new Map<string, string>();
     for (const b of node.branches) {
       if (b.isDefault) continue;
-      const ruleCount = (b.conditions ?? []).reduce(
-        (sum, g) => sum + g.rules.filter(r => r.field !== '').length,
-        0,
-      );
+      const ruleCount = (b.conditions ?? []).reduce((sum, g) => sum + g.rules.filter((r) => r.field !== '').length, 0);
       if (ruleCount === 0) {
         errors.push(`「${label} / ${b.name}」未配置任何条件`);
         continue;
@@ -541,7 +553,14 @@ function conditionSignature(groups: ConditionGroup[] | undefined): string | null
       type: g.type,
       rules: g.rules
         .filter((r) => r.field !== '')
-        .map((r) => [r.field, r.operator, String(r.value ?? ''), r.source ?? 'form', r.aggregate ?? '', r.aggregateField ?? '']),
+        .map((r) => [
+          r.field,
+          r.operator,
+          String(r.value ?? ''),
+          r.source ?? 'form',
+          r.aggregate ?? '',
+          r.aggregateField ?? '',
+        ]),
     }))
     .filter((g) => g.rules.length > 0);
   return normalized.length > 0 ? JSON.stringify(normalized) : null;
@@ -567,5 +586,6 @@ export function validateBranchChildren(process: FlowProcess): string[] {
 }
 
 /** 将树结构转换为扁平 nodes + edges（用于后端保存） */
-export function treeToFlat(process: FlowProcess) { return compileWorkflowTree(process); }
-
+export function treeToFlat(process: FlowProcess) {
+  return compileWorkflowTree(process);
+}

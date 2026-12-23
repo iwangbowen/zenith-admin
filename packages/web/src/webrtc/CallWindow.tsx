@@ -33,41 +33,119 @@ export function CallWindow({ snapshot, self }: Readonly<{ snapshot: CallSnapshot
   if (snapshot.minimized) {
     return (
       // oxlint-disable-next-line eslint-js/no-restricted-syntax -- 通话最小化浮窗的强调投影（最顶层浮动元素）
-      <div style={{ position: 'fixed', right: 24, bottom: 24, zIndex: 2000, width: 240, background: 'var(--semi-color-bg-2)', border: '1px solid var(--semi-color-border)', borderRadius: 'var(--semi-border-radius-large)', boxShadow: '0 8px 28px rgba(0,0,0,0.28)', padding: 12, display: 'flex', alignItems: 'center', gap: 10 }}>
-        <div style={{ width: 10, height: 10, borderRadius: '50%', background: 'var(--semi-color-success)', flexShrink: 0 }} />
+      <div
+        style={{
+          position: 'fixed',
+          right: 24,
+          bottom: 24,
+          zIndex: 2000,
+          width: 240,
+          background: 'var(--semi-color-bg-2)',
+          border: '1px solid var(--semi-color-border)',
+          borderRadius: 'var(--semi-border-radius-large)',
+          boxShadow: '0 8px 28px rgba(0,0,0,0.28)',
+          padding: 12,
+          display: 'flex',
+          alignItems: 'center',
+          gap: 10,
+        }}
+      >
+        <div
+          style={{ width: 10, height: 10, borderRadius: '50%', background: 'var(--semi-color-success)', flexShrink: 0 }}
+        />
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontSize: 13, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-            {snapshot.mode === 'group' ? (snapshot.conversationName ?? '群通话') : (remote[0]?.info.nickname ?? '通话中')}
+          <div
+            style={{
+              fontSize: 13,
+              fontWeight: 600,
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            {snapshot.mode === 'group'
+              ? (snapshot.conversationName ?? '群通话')
+              : (remote[0]?.info.nickname ?? '通话中')}
           </div>
-          <div style={{ fontSize: 12, color: 'var(--semi-color-text-2)', fontVariantNumeric: 'tabular-nums' }}><CallDuration startedAt={snapshot.startedAt} /></div>
+          <div style={{ fontSize: 12, color: 'var(--semi-color-text-2)', fontVariantNumeric: 'tabular-nums' }}>
+            <CallDuration startedAt={snapshot.startedAt} />
+          </div>
         </div>
         <Tooltip content="展开">
-          <Button size="small" theme="borderless" type="tertiary" icon={<Maximize2 size={15} />} onClick={() => callManager.setMinimized(false)} />
+          <Button
+            size="small"
+            theme="borderless"
+            type="tertiary"
+            icon={<Maximize2 size={15} />}
+            onClick={() => callManager.setMinimized(false)}
+          />
         </Tooltip>
-        <Button size="small" theme="solid" type="danger" icon={<PhoneOff size={15} />} onClick={() => callManager.hangup()} />
+        <Button
+          size="small"
+          theme="solid"
+          type="danger"
+          icon={<PhoneOff size={15} />}
+          onClick={() => callManager.hangup()}
+        />
       </div>
     );
   }
 
-  const title = snapshot.mode === 'group'
-    ? `${snapshot.conversationName ?? '群通话'} · ${tileCount} 人`
-    : (remote[0]?.info.nickname ?? snapshot.incoming?.from.nickname ?? '通话中');
+  const title =
+    snapshot.mode === 'group'
+      ? `${snapshot.conversationName ?? '群通话'} · ${tileCount} 人`
+      : (remote[0]?.info.nickname ?? snapshot.incoming?.from.nickname ?? '通话中');
 
   return (
-    <div style={{ position: 'fixed', inset: 0, zIndex: 2000, background: 'rgba(0,0,0,0.82)', display: 'flex', flexDirection: 'column' }}>
+    <div
+      style={{
+        position: 'fixed',
+        inset: 0,
+        zIndex: 2000,
+        background: 'rgba(0,0,0,0.82)',
+        display: 'flex',
+        flexDirection: 'column',
+      }}
+    >
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '14px 20px', color: '#fff' }}>
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontSize: 16, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{title}</div>
+          <div
+            style={{
+              fontSize: 16,
+              fontWeight: 600,
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            {title}
+          </div>
           <div style={{ fontSize: 13, color: 'rgba(255,255,255,0.7)', fontVariantNumeric: 'tabular-nums' }}>
             {snapshot.phase === 'outgoing' ? '正在呼叫…' : <CallDuration startedAt={snapshot.startedAt} />}
           </div>
         </div>
         <Tooltip content="最小化">
-          <Button theme="borderless" type="tertiary" icon={<Minus size={18} style={{ color: '#fff' }} />} onClick={() => callManager.setMinimized(true)} />
+          <Button
+            theme="borderless"
+            type="tertiary"
+            icon={<Minus size={18} style={{ color: '#fff' }} />}
+            onClick={() => callManager.setMinimized(true)}
+          />
         </Tooltip>
       </div>
 
-      <div style={{ flex: 1, minHeight: 0, padding: '0 20px 12px', display: 'grid', gap: 12, gridTemplateColumns: `repeat(${cols}, 1fr)`, alignContent: 'center', justifyItems: 'stretch' }}>
+      <div
+        style={{
+          flex: 1,
+          minHeight: 0,
+          padding: '0 20px 12px',
+          display: 'grid',
+          gap: 12,
+          gridTemplateColumns: `repeat(${cols}, 1fr)`,
+          alignContent: 'center',
+          justifyItems: 'stretch',
+        }}
+      >
         <div style={{ aspectRatio: '16 / 10', minHeight: 0 }}>
           <MediaTile
             stream={snapshot.localStream}
@@ -92,7 +170,9 @@ export function CallWindow({ snapshot, self }: Readonly<{ snapshot: CallSnapshot
         ))}
       </div>
 
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 16, padding: '16px 20px 28px' }}>
+      <div
+        style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 16, padding: '16px 20px 28px' }}
+      >
         <CallControlButton
           active={!snapshot.muted}
           activeIcon={<Mic size={22} />}
@@ -115,12 +195,25 @@ export function CallWindow({ snapshot, self }: Readonly<{ snapshot: CallSnapshot
           inactiveIcon={<MonitorUp size={22} />}
           label={snapshot.screenSharing ? '停止共享' : '屏幕共享'}
           highlight={snapshot.screenSharing}
-          onClick={() => { void callManager.toggleScreenShare(); }}
+          onClick={() => {
+            void callManager.toggleScreenShare();
+          }}
         />
         <button
           type="button"
           onClick={() => callManager.hangup()}
-          style={{ width: 56, height: 56, borderRadius: '50%', border: 'none', background: 'var(--semi-color-danger)', color: '#fff', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
+          style={{
+            width: 56,
+            height: 56,
+            borderRadius: '50%',
+            border: 'none',
+            background: 'var(--semi-color-danger)',
+            color: '#fff',
+            cursor: 'pointer',
+            display: 'inline-flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
           title="挂断"
         >
           <PhoneOff size={24} />
@@ -131,7 +224,12 @@ export function CallWindow({ snapshot, self }: Readonly<{ snapshot: CallSnapshot
 }
 
 function CallControlButton({
-  active, activeIcon, inactiveIcon, label, onClick, highlight,
+  active,
+  activeIcon,
+  inactiveIcon,
+  label,
+  onClick,
+  highlight,
 }: Readonly<{
   active: boolean;
   activeIcon: React.ReactNode;
@@ -148,7 +246,18 @@ function CallControlButton({
       <button
         type="button"
         onClick={onClick}
-        style={{ width: 52, height: 52, borderRadius: '50%', border: 'none', background: bg, color: '#fff', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
+        style={{
+          width: 52,
+          height: 52,
+          borderRadius: '50%',
+          border: 'none',
+          background: bg,
+          color: '#fff',
+          cursor: 'pointer',
+          display: 'inline-flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
       >
         {active ? activeIcon : inactiveIcon}
       </button>

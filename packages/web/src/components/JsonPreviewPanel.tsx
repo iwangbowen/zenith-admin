@@ -24,10 +24,7 @@ export function JsonPreviewPanel({ content, style }: JsonPreviewPanelProps) {
     // JSON 解析失败，降级为等宽文本
     return (
       <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '16px 20px', ...style }}>
-        <Typography.Text
-          type="warning"
-          style={{ display: 'block', marginBottom: 12, fontSize: 12 }}
-        >
+        <Typography.Text type="warning" style={{ display: 'block', marginBottom: 12, fontSize: 12 }}>
           JSON 格式无效，显示原始内容
         </Typography.Text>
         <pre
@@ -48,12 +45,7 @@ export function JsonPreviewPanel({ content, style }: JsonPreviewPanelProps) {
 
   return (
     <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '12px 16px', ...style }}>
-      <JsonViewer
-        value={JSON.stringify(parsed, null, 2)}
-        height="100%"
-        width="100%"
-        options={{ readOnly: true }}
-      />
+      <JsonViewer value={JSON.stringify(parsed, null, 2)} height="100%" width="100%" options={{ readOnly: true }} />
     </div>
   );
 }

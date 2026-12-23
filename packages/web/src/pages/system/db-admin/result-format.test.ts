@@ -3,9 +3,14 @@ import type { DbAdminQueryResult } from '@zenith/shared/ops';
 import { describeResultScope, rowsToJson } from './result-format';
 
 it('copies JSON and numeric tokens without converting precise digits to JS numbers', () => {
-  const text = rowsToJson([{ doc: '{"id":9007199254740993}', amount: '-12.340000', note: '9007199254740993' }], [
-    { name: 'doc', dataType: 'jsonb' }, { name: 'amount', dataType: 'numeric' }, { name: 'note', dataType: 'text' },
-  ]);
+  const text = rowsToJson(
+    [{ doc: '{"id":9007199254740993}', amount: '-12.340000', note: '9007199254740993' }],
+    [
+      { name: 'doc', dataType: 'jsonb' },
+      { name: 'amount', dataType: 'numeric' },
+      { name: 'note', dataType: 'text' },
+    ],
+  );
   expect(text).toContain('"doc": {"id":9007199254740993}');
   expect(text).toContain('"amount": -12.340000');
   expect(text).toContain('"note": "9007199254740993"');

@@ -13,11 +13,14 @@ import { contractOperations } from '@zenith/shared/core';
 import { defineContractRoute } from '../../lib/contract-route';
 import { requireRow } from '../../lib/db-assert';
 import { ErrorResponse, jsonContent, okBody, validationHook } from '../../lib/openapi-schemas';
-import { decodeCmsOpenCursor, OpenQueryError, parseCmsOpenIncludes, parseCmsOpenQuery, parsePositiveInteger } from '../../lib/open-query';
+import {
+  decodeCmsOpenCursor,
+  OpenQueryError,
+  parseCmsOpenIncludes,
+  parseCmsOpenQuery,
+  parsePositiveInteger,
+} from '../../lib/open-query';
 import { idempotencyGuard } from '../../middleware/idempotency';
-
-
-
 
 import type { CmsSiteRow } from '../../db/schema';
 
@@ -25,8 +28,16 @@ import { cmsGenerationContext } from '../../services/cms/cms-generation-context'
 import { lazyService } from '../../lib/lazy-service';
 const { listCmsChannelTree } = lazyService(() => import('../../services/cms/cms-channels.service'));
 const { resolveSiteByCode } = lazyService(() => import('../../services/cms/cms-sites.service'));
-const { getOpenCmsContent, listOpenCmsContents, listOpenCmsContentsByCursor, syncOpenCmsContents } = lazyService(() => import('../../services/cms/cms-open.service'));
-const { createOpenCmsContent, publishOpenCmsContent, recycleOpenCmsContent, submitOpenCmsContent, updateOpenCmsContent } = lazyService(() => import('../../services/cms/cms-open-write.service'));
+const { getOpenCmsContent, listOpenCmsContents, listOpenCmsContentsByCursor, syncOpenCmsContents } = lazyService(
+  () => import('../../services/cms/cms-open.service'),
+);
+const {
+  createOpenCmsContent,
+  publishOpenCmsContent,
+  recycleOpenCmsContent,
+  submitOpenCmsContent,
+  updateOpenCmsContent,
+} = lazyService(() => import('../../services/cms/cms-open-write.service'));
 const { withCmsPublicGeneration } = lazyService(() => import('../../services/cms/cms-generation-storage.service'));
 const { readPublicCmsCollection } = lazyService(() => import('../../services/cms/cms-content-collections.service'));
 
@@ -60,13 +71,18 @@ async function requireSite(siteCode: string): Promise<CmsSiteRow> {
   if (site.status !== 'enabled') throw new HTTPException(404, { message: '站点已停用' });
   return site;
 }
-async function readPublished<T>(c: Context, site: CmsSiteRow, read: (publishedSite: CmsSiteRow) => Promise<T>): Promise<T> {
+async function readPublished<T>(
+  c: Context,
+  site: CmsSiteRow,
+  read: (publishedSite: CmsSiteRow) => Promise<T>,
+): Promise<T> {
   return withCmsPublicGeneration(site.id, async () => {
     const generation = cmsGenerationContext();
     if (generation) {
       c.header('X-Cms-Generation', String(generation.generationId));
       const expected = c.req.header('X-Cms-Generation');
-      if (expected && expected !== String(generation.generationId)) throw new HTTPException(409, { message: '公开代次已变化，请从第一页重新拉取' });
+      if (expected && expected !== String(generation.generationId))
+        throw new HTTPException(409, { message: '公开代次已变化，请从第一页重新拉取' });
     }
     return read(await requireSite(site.code));
   });
@@ -96,7 +112,9 @@ const channelsRoute = defineContractRoute(openCmsContract.channels, {
   responses: forbidden,
   handler: async (c) => {
     const site = await requireSite(c.req.valid('query').siteCode);
-    const tree = await readPublished(c, site, () => listCmsChannelTree({ siteId: site.id, status: 'enabled' }, { skipAccessCheck: true }));
+    const tree = await readPublished(c, site, () =>
+      listCmsChannelTree({ siteId: site.id, status: 'enabled' }, { skipAccessCheck: true }),
+    );
     return c.json(okBody(tree), 200);
   },
 });
@@ -107,7 +125,10 @@ const contentsRoute = defineContractRoute(openCmsContract.contents, {
   handler: async (c) => {
     const raw = rawQuery(c);
     const site = await requireSite(c.req.valid('query').siteCode);
-    return c.json(okBody(await readPublished(c, site, (publishedSite) => listOpenCmsContents(publishedSite, parseQuery(raw)))), 200);
+    return c.json(
+      okBody(await readPublished(c, site, (publishedSite) => listOpenCmsContents(publishedSite, parseQuery(raw)))),
+      200,
+    );
   },
 });
 
@@ -117,7 +138,12 @@ const contentsCursorRoute = defineContractRoute(openCmsContract.contentsCursor, 
   handler: async (c) => {
     const raw = rawQuery(c);
     const site = await requireSite(c.req.valid('query').siteCode);
-    return c.json(okBody(await readPublished(c, site, (publishedSite) => listOpenCmsContentsByCursor(publishedSite, parseQuery(raw)))), 200);
+    return c.json(
+      okBody(
+        await readPublished(c, site, (publishedSite) => listOpenCmsContentsByCursor(publishedSite, parseQuery(raw))),
+      ),
+      200,
+    );
   },
 });
 
@@ -128,12 +154,19 @@ const syncRoute = defineContractRoute(openCmsContract.sync, {
     const query = c.req.valid('query');
     const site = await requireSite(query.siteCode);
     try {
-      return c.json(okBody(await readPublished(c, site, (publishedSite) => syncOpenCmsContents(publishedSite, {
-        since: query.since ?? null,
-        cursor: decodeCmsOpenCursor(query.cursor),
-        pageSize: parsePositiveInteger(query.pageSize, 100, 'pageSize', CMS_OPEN_SYNC_PAGE_SIZE_MAX),
-        includes: parseCmsOpenIncludes(query.include),
-      }))), 200);
+      return c.json(
+        okBody(
+          await readPublished(c, site, (publishedSite) =>
+            syncOpenCmsContents(publishedSite, {
+              since: query.since ?? null,
+              cursor: decodeCmsOpenCursor(query.cursor),
+              pageSize: parsePositiveInteger(query.pageSize, 100, 'pageSize', CMS_OPEN_SYNC_PAGE_SIZE_MAX),
+              includes: parseCmsOpenIncludes(query.include),
+            }),
+          ),
+        ),
+        200,
+      );
     } catch (err) {
       if (err instanceof OpenQueryError) throw new HTTPException(400, { message: err.message });
       throw err;
@@ -147,7 +180,9 @@ const contentDetailRoute = defineContractRoute(openCmsContract.contentDetail, {
   handler: async (c) => {
     const raw = rawQuery(c);
     const site = await requireSite(c.req.valid('query').siteCode);
-    const content = await readPublished(c, site, (publishedSite) => getOpenCmsContent(publishedSite, c.req.valid('param').idOrSlug, parseQuery(raw)));
+    const content = await readPublished(c, site, (publishedSite) =>
+      getOpenCmsContent(publishedSite, c.req.valid('param').idOrSlug, parseQuery(raw)),
+    );
     return c.json(okBody(content), 200);
   },
 });
@@ -159,9 +194,7 @@ const createContentRoute = defineContractRoute(openCmsContract.createContent, {
   responses: forbidden,
   handler: async (c) => {
     const site = await requireSite(c.req.valid('query').siteCode);
-    const content = await createOpenCmsContent(
-      site, clientIdOf(c), hasScope(c, 'cms:publish'), c.req.valid('json'),
-    );
+    const content = await createOpenCmsContent(site, clientIdOf(c), hasScope(c, 'cms:publish'), c.req.valid('json'));
     return c.json(okBody(content, '创建成功'), 200);
   },
 });
@@ -181,7 +214,12 @@ const submitContentRoute = defineContractRoute(openCmsContract.submitContent, {
   responses: forbidden,
   handler: async (c) => {
     const site = await requireSite(c.req.valid('query').siteCode);
-    const content = await submitOpenCmsContent(site, clientIdOf(c), c.req.valid('param').id, c.req.valid('json').expectedVersion);
+    const content = await submitOpenCmsContent(
+      site,
+      clientIdOf(c),
+      c.req.valid('param').id,
+      c.req.valid('json').expectedVersion,
+    );
     return c.json(okBody(content, '已提交审核'), 200);
   },
 });
@@ -191,7 +229,13 @@ const publishContentRoute = defineContractRoute(openCmsContract.publishContent, 
   responses: forbidden,
   handler: async (c) => {
     const site = await requireSite(c.req.valid('query').siteCode);
-    const content = await publishOpenCmsContent(site, clientIdOf(c), true, c.req.valid('param').id, c.req.valid('json').expectedVersion);
+    const content = await publishOpenCmsContent(
+      site,
+      clientIdOf(c),
+      true,
+      c.req.valid('param').id,
+      c.req.valid('json').expectedVersion,
+    );
     return c.json(okBody(content, '已发布'), 200);
   },
 });
@@ -209,12 +253,31 @@ const deleteContentRoute = defineContractRoute(openCmsContract.recycleContent, {
 // 路径注册顺序有意义：/contents/sync 与 /contents/cursor 必须先于 /contents/{idOrSlug}，
 // 否则会被通配参数吞掉
 router.openapiRoutes([
-  defineContractRoute(openCmsContract.collection, { middleware: [requireScope('cms:read')], responses: forbidden, handler: async c => {
-    const site = await requireSite(c.req.valid('query').siteCode);
-    return c.json(okBody(await readPublished(c, site, publishedSite => readPublicCmsCollection(publishedSite.id, c.req.valid('param').id))), 200);
-  } }),
-  channelsRoute, contentsRoute, contentsCursorRoute, syncRoute, contentDetailRoute,
-  createContentRoute, updateContentRoute, submitContentRoute, publishContentRoute, deleteContentRoute,
+  defineContractRoute(openCmsContract.collection, {
+    middleware: [requireScope('cms:read')],
+    responses: forbidden,
+    handler: async (c) => {
+      const site = await requireSite(c.req.valid('query').siteCode);
+      return c.json(
+        okBody(
+          await readPublished(c, site, (publishedSite) =>
+            readPublicCmsCollection(publishedSite.id, c.req.valid('param').id),
+          ),
+        ),
+        200,
+      );
+    },
+  }),
+  channelsRoute,
+  contentsRoute,
+  contentsCursorRoute,
+  syncRoute,
+  contentDetailRoute,
+  createContentRoute,
+  updateContentRoute,
+  submitContentRoute,
+  publishContentRoute,
+  deleteContentRoute,
 ] as const);
 
 /**

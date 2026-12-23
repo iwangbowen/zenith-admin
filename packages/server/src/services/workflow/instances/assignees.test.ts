@@ -12,8 +12,16 @@ const dialect = new PgDialect({ casing: 'snake_case' });
 
 function task(nodeType: 'approve' | 'handler'): TaskAction {
   return {
-    nodeKey: 'approve_manager', nodeName: '直属主管审批', nodeType,
-    nodeConfig: { key: 'approve_manager', type: nodeType, label: '直属主管审批', assigneeType: 'user', assigneeIds: [23] },
+    nodeKey: 'approve_manager',
+    nodeName: '直属主管审批',
+    nodeType,
+    nodeConfig: {
+      key: 'approve_manager',
+      type: nodeType,
+      label: '直属主管审批',
+      assigneeType: 'user',
+      assigneeIds: [23],
+    },
   } as unknown as TaskAction;
 }
 
@@ -22,23 +30,37 @@ function captureExecutor(rows: Array<{ nodeKey: string; assigneeId: number | nul
   const captured: SQL[] = [];
   const chain = {
     from: () => chain,
-    where: (condition: SQL) => { captured.push(condition); return chain; },
+    where: (condition: SQL) => {
+      captured.push(condition);
+      return chain;
+    },
     orderBy: () => chain,
     then: (resolve: (value: unknown) => unknown) => Promise.resolve(rows).then(resolve),
   };
   return { executor: { select: () => chain } as unknown as DbExecutor, captured };
 }
 
-const run = (executor: DbExecutor, nodeType: 'approve' | 'handler') => applyAssigneeRuntimeStrategies(task(nodeType), [23], {
-  instanceId: 319, initiatorId: 22, executor, settings: { approverDedupMode: 'all' },
-} as never);
+const run = (executor: DbExecutor, nodeType: 'approve' | 'handler') =>
+  applyAssigneeRuntimeStrategies(task(nodeType), [23], {
+    instanceId: 319,
+    initiatorId: 22,
+    executor,
+    settings: { approverDedupMode: 'all' },
+  } as never);
 
 describe('applyAssigneeRuntimeStrategies · 审批人去重轮次范围', () => {
   it('去重限定当前轮次（returnInitiator 之后）并排除重入节点的旧表态，参数中不含 Date', async () => {
-    const { executor, captured } = captureExecutor([{ nodeKey: 'approve_manager', assigneeId: 23, nodeType: 'approve' }]);
+    const { executor, captured } = captureExecutor([
+      { nodeKey: 'approve_manager', assigneeId: 23, nodeType: 'approve' },
+    ]);
     const result = await run(executor, 'approve');
 
-    expect(result).toEqual({ outcome: 'policySkipped', ids: [], emptiedBy: 'dedup', excluded: [{ userId: 23, reason: 'dedup' }] });
+    expect(result).toEqual({
+      outcome: 'policySkipped',
+      ids: [],
+      emptiedBy: 'dedup',
+      excluded: [{ userId: 23, reason: 'dedup' }],
+    });
     expect(captured).toHaveLength(1);
     const { sql, params } = dialect.sqlToQuery(captured[0]);
     // 轮次起点子查询：最近一次「退回发起人」时间；无退回历史时回落到 -infinity（保留既有全实例去重语义）
@@ -77,28 +99,39 @@ describe('applyAssigneeRuntimeStrategies → 同发起人策略', () => {
   it('autoSkip 是主动跳过，不进入空人兜底', async () => {
     const { executor } = captureExecutor([]);
     expect(await runSame(executor, 'autoSkip')).toEqual({
-      outcome: 'policySkipped', ids: [], emptiedBy: 'sameInitiator', excluded: [{ userId: 23, reason: 'sameInitiator' }],
+      outcome: 'policySkipped',
+      ids: [],
+      emptiedBy: 'sameInitiator',
+      excluded: [{ userId: 23, reason: 'sameInitiator' }],
     });
   });
 
   it('转主管后仍无人属于 unresolved，必须走空人兜底', async () => {
     const { executor } = captureExecutor([]);
     expect(await runSame(executor, 'toDirectManager')).toEqual({
-      outcome: 'unresolved', ids: [], emptiedBy: 'sameInitiator', excluded: [{ userId: 23, reason: 'sameInitiator' }],
+      outcome: 'unresolved',
+      ids: [],
+      emptiedBy: 'sameInitiator',
+      excluded: [{ userId: 23, reason: 'sameInitiator' }],
     });
   });
 
   it('selfApprove 保留发起人', async () => {
     const { executor } = captureExecutor([]);
     expect(await runSame(executor, 'selfApprove')).toEqual({
-      outcome: 'assigned', ids: [23], emptiedBy: null, excluded: [],
+      outcome: 'assigned',
+      ids: [23],
+      emptiedBy: null,
+      excluded: [],
     });
   });
 });
 
 describe('applyAssigneeRuntimeStrategies → deduplicateStrategy=inherit', () => {
   it('跟随流程级 none，不触发去重查询', async () => {
-    const { executor, captured } = captureExecutor([{ nodeKey: 'approve_manager', assigneeId: 23, nodeType: 'approve' }]);
+    const { executor, captured } = captureExecutor([
+      { nodeKey: 'approve_manager', assigneeId: 23, nodeType: 'approve' },
+    ]);
     const base = task('approve');
     const result = await applyAssigneeRuntimeStrategies(
       { ...base, nodeConfig: { ...base.nodeConfig, deduplicateStrategy: 'inherit' } },

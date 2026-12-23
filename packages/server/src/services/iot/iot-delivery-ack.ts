@@ -13,16 +13,20 @@ import type { DeviceDeliveryAck } from '../../lib/ws-fanout';
 export async function acknowledgeDeviceDelivery(ack: DeviceDeliveryAck): Promise<void> {
   if (ack.kind === 'command') {
     // 只推进仍为 pending 的记录：设备可能已经通过 HTTP 拉取或回执
-    await db.update(iotCommands)
+    await db
+      .update(iotCommands)
       .set({ status: 'delivered', sentAt: new Date() })
       .where(and(eq(iotCommands.id, ack.commandId), eq(iotCommands.status, 'pending')));
     return;
   }
-  await db.update(iotOtaTaskDevices)
+  await db
+    .update(iotOtaTaskDevices)
     .set({ status: 'notified', notifiedAt: new Date() })
-    .where(and(
-      eq(iotOtaTaskDevices.taskId, ack.taskId),
-      eq(iotOtaTaskDevices.deviceId, ack.deviceId),
-      eq(iotOtaTaskDevices.status, 'pending'),
-    ));
+    .where(
+      and(
+        eq(iotOtaTaskDevices.taskId, ack.taskId),
+        eq(iotOtaTaskDevices.deviceId, ack.deviceId),
+        eq(iotOtaTaskDevices.status, 'pending'),
+      ),
+    );
 }

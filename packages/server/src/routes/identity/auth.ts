@@ -11,8 +11,41 @@ import { getClientInfo } from '../../lib/request-helpers';
 import { signatureRoutes } from './signatures';
 import { lazyService } from '../../lib/lazy-service';
 
-const { login, register, refreshAccessToken, logoutSession, logoutByRefreshToken, getMyProfile, updateMyProfile, changeMyPassword, verifyMyPassword, listMyLoginLogs, listMyOperationLogs, listMySessions, deleteMyOtherSessions, deleteMySession, switchTenantView, listSwitchableTenants, forgotPassword, resetPassword, getMyPreferences, saveMyPreferences, getMyFavoriteMenus, saveMyFavoriteMenus, verifyMfaLogin, resolveSessionConflict } = lazyService(() => import('../../services/identity/auth.service'));
-const { beginTotpSetup, deleteMyMfaFactor, disableMyMfaFactor, listMyMfaFactors, listMyTrustedDevices, removeMyTrustedDevice, verifyTotpSetup } = lazyService(() => import('../../services/identity/identity-security.service'));
+const {
+  login,
+  register,
+  refreshAccessToken,
+  logoutSession,
+  logoutByRefreshToken,
+  getMyProfile,
+  updateMyProfile,
+  changeMyPassword,
+  verifyMyPassword,
+  listMyLoginLogs,
+  listMyOperationLogs,
+  listMySessions,
+  deleteMyOtherSessions,
+  deleteMySession,
+  switchTenantView,
+  listSwitchableTenants,
+  forgotPassword,
+  resetPassword,
+  getMyPreferences,
+  saveMyPreferences,
+  getMyFavoriteMenus,
+  saveMyFavoriteMenus,
+  verifyMfaLogin,
+  resolveSessionConflict,
+} = lazyService(() => import('../../services/identity/auth.service'));
+const {
+  beginTotpSetup,
+  deleteMyMfaFactor,
+  disableMyMfaFactor,
+  listMyMfaFactors,
+  listMyTrustedDevices,
+  removeMyTrustedDevice,
+  verifyTotpSetup,
+} = lazyService(() => import('../../services/identity/identity-security.service'));
 
 const auth = new OpenAPIHono({ defaultHook: validationHook });
 
@@ -224,6 +257,40 @@ const deleteTrustedDeviceRoute = defineContractRoute(authContract.removeTrustedD
 });
 
 // /my-sessions/others 先于 /my-sessions/{tokenId} 注册，否则 "others" 会被当成 tokenId
-auth.openapiRoutes([...signatureRoutes, captchaRoute, loginRoute, registerRoute, refreshRoute, mfaVerifyRoute, resolveSessionConflictRoute, logoutRoute, logoutByRefreshRoute, meRoute, profileRoute, passwordRoute, myLoginLogsRoute, myOperationLogsRoute, mySessionsRoute, deleteOtherSessionsRoute, deleteSessionRoute, switchTenantRoute, authTenantsRoute, forgotPasswordRoute, resetPasswordRoute, getPreferencesRoute, savePreferencesRoute, getFavoriteMenusRoute, saveFavoriteMenusRoute, verifyPasswordRoute, myMfaFactorsRoute, beginTotpSetupRoute, verifyTotpSetupRoute, disableMfaFactorRoute, deleteMfaFactorRoute, myTrustedDevicesRoute, deleteTrustedDeviceRoute] as const);
+auth.openapiRoutes([
+  ...signatureRoutes,
+  captchaRoute,
+  loginRoute,
+  registerRoute,
+  refreshRoute,
+  mfaVerifyRoute,
+  resolveSessionConflictRoute,
+  logoutRoute,
+  logoutByRefreshRoute,
+  meRoute,
+  profileRoute,
+  passwordRoute,
+  myLoginLogsRoute,
+  myOperationLogsRoute,
+  mySessionsRoute,
+  deleteOtherSessionsRoute,
+  deleteSessionRoute,
+  switchTenantRoute,
+  authTenantsRoute,
+  forgotPasswordRoute,
+  resetPasswordRoute,
+  getPreferencesRoute,
+  savePreferencesRoute,
+  getFavoriteMenusRoute,
+  saveFavoriteMenusRoute,
+  verifyPasswordRoute,
+  myMfaFactorsRoute,
+  beginTotpSetupRoute,
+  verifyTotpSetupRoute,
+  disableMfaFactorRoute,
+  deleteMfaFactorRoute,
+  myTrustedDevicesRoute,
+  deleteTrustedDeviceRoute,
+] as const);
 
 export default auth;

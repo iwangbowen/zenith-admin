@@ -11,14 +11,9 @@ import type { DbAdminColumn } from '@zenith/shared/ops';
  */
 export type ColumnValueKind = 'bool' | 'integer' | 'numeric' | 'json' | 'array' | 'text';
 
-export type FieldDraft =
-  | { mode: 'default' }
-  | { mode: 'null' }
-  | { mode: 'value'; text: string };
+export type FieldDraft = { mode: 'default' } | { mode: 'null' } | { mode: 'value'; text: string };
 
-export type ParseDraftResult =
-  | { ok: true; value: unknown; omit?: boolean }
-  | { ok: false; error: string };
+export type ParseDraftResult = { ok: true; value: unknown; omit?: boolean } | { ok: false; error: string };
 
 export interface DraftBuildResult<T> {
   ok: boolean;
@@ -29,7 +24,8 @@ export interface DraftBuildResult<T> {
 const TEXT_TYPE_RE = /^(text|character varying|character|varchar|char|citext|name)(?:\s*\(\s*\d+\s*\))?$/;
 const INTEGER_TYPE_RE = /^(smallint|integer|bigint|int2|int4|int8|serial|smallserial|bigserial)$/;
 const NUMERIC_TYPE_RE = /^(numeric|decimal|real|double precision|money)(?:\s*\(\s*\d+(?:\s*,\s*\d+)?\s*\))?$/;
-const NON_EMPTY_SPECIAL_TEXT_RE = /^(uuid|date|time(?:stamp)?(?:tz)?(?:\s+(?:with|without)\s+time\s+zone)?|interval|inet|cidr|macaddr|bytea|bit varying|bit)(?:\s*\(\s*\d+\s*\))?$/i;
+const NON_EMPTY_SPECIAL_TEXT_RE =
+  /^(uuid|date|time(?:stamp)?(?:tz)?(?:\s+(?:with|without)\s+time\s+zone)?|interval|inet|cidr|macaddr|bytea|bit varying|bit)(?:\s*\(\s*\d+\s*\))?$/i;
 
 export function columnValueKind(dataType: string): ColumnValueKind {
   const t = dataType.trim().toLowerCase();

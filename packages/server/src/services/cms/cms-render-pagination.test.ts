@@ -2,13 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { buildCmsPagination } from './cms-render-pagination';
 
 describe('buildCmsPagination', () => {
-  const pages = (page: number, total: number, pageSize: number, windowSize = 5) => buildCmsPagination({
-    page,
-    pageSize,
-    total,
-    windowSize,
-    makeUrl: (p) => `/items/page/${p}`,
-  }).pages;
+  const pages = (page: number, total: number, pageSize: number, windowSize = 5) =>
+    buildCmsPagination({
+      page,
+      pageSize,
+      total,
+      windowSize,
+      makeUrl: (p) => `/items/page/${p}`,
+    }).pages;
 
   it('centres a five-page window while clamping to the start and end', () => {
     expect(pages(1, 100, 10).map((item) => item.page)).toEqual([1, 2, 3, 4, 5]);

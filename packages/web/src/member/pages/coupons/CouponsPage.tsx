@@ -30,17 +30,15 @@ function useCouponRequestIds() {
       requests.current.set(couponId, requestId);
       return requestId;
     },
-    complete(couponId: number) { requests.current.delete(couponId); },
+    complete(couponId: number) {
+      requests.current.delete(couponId);
+    },
   };
 }
 
 function couponValue(coupon: Coupon) {
   if (coupon.type === 'amount') {
-    return (
-      <span className="m-coupon-value">
-        ¥{coupon.faceValue / 100}
-      </span>
-    );
+    return <span className="m-coupon-value">¥{coupon.faceValue / 100}</span>;
   }
   return (
     <span className="m-coupon-value">
@@ -90,7 +88,11 @@ function MyCoupons() {
   const soonThreshold = dayjs().add(7, 'day');
 
   if (query.isFetching && list.length === 0) {
-    return <div className="m-loading-wrap"><Spin /></div>;
+    return (
+      <div className="m-loading-wrap">
+        <Spin />
+      </div>
+    );
   }
   if (list.length === 0) {
     return <div className="m-empty">暂无优惠券，去领券中心看看吧</div>;
@@ -110,7 +112,11 @@ function MyCoupons() {
             subDate={mc.expireAt ? `有效期至 ${mc.expireAt.slice(0, 10)}` : undefined}
             extra={
               <Space spacing={6}>
-                {expiringSoon && <Tag color="red" size="small">即将过期</Tag>}
+                {expiringSoon && (
+                  <Tag color="red" size="small">
+                    即将过期
+                  </Tag>
+                )}
                 {STATUS_TAG[mc.status]}
               </Space>
             }
@@ -146,7 +152,11 @@ function AvailableCoupons({ closing }: Readonly<{ closing: boolean }>) {
 
   if (closing) return <div className="m-empty">账户正在注销，暂不能领取优惠券。</div>;
   if (query.isFetching) {
-    return <div className="m-loading-wrap"><Spin /></div>;
+    return (
+      <div className="m-loading-wrap">
+        <Spin />
+      </div>
+    );
   }
   if (list.length === 0) {
     return <div className="m-empty">暂无可领取的优惠券</div>;
@@ -204,7 +214,11 @@ function ExchangeCoupons({ closing }: Readonly<{ closing: boolean }>) {
 
   if (closing) return <div className="m-empty">账户正在注销，暂不能兑换优惠券。</div>;
   if (query.isFetching) {
-    return <div className="m-loading-wrap"><Spin /></div>;
+    return (
+      <div className="m-loading-wrap">
+        <Spin />
+      </div>
+    );
   }
   if (list.length === 0) {
     return <div className="m-empty">暂无可兑换的优惠券</div>;
@@ -223,12 +237,22 @@ function ExchangeCoupons({ closing }: Readonly<{ closing: boolean }>) {
             key={c.id}
             coupon={c}
             extra={
-              <span style={{ display: 'inline-flex', gap: 8, alignItems: 'center', width: '100%', justifyContent: 'space-between' }}>
+              <span
+                style={{
+                  display: 'inline-flex',
+                  gap: 8,
+                  alignItems: 'center',
+                  width: '100%',
+                  justifyContent: 'space-between',
+                }}
+              >
                 <span style={{ fontSize: 12, color: 'var(--m-warning)' }}>{cost} 积分</span>
                 <Button
                   size="small"
                   theme="solid"
-                  disabled={!enough || (exchangeMutation.isPending && exchangeMutation.variables?.body.couponId !== c.id)}
+                  disabled={
+                    !enough || (exchangeMutation.isPending && exchangeMutation.variables?.body.couponId !== c.id)
+                  }
                   loading={exchangeMutation.isPending && exchangeMutation.variables?.body.couponId === c.id}
                   onClick={() => exchange(c)}
                   style={enough ? { background: 'var(--m-primary)' } : undefined}

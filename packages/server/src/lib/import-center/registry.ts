@@ -10,7 +10,9 @@ import { DEFAULT_MAX_ROWS, type ImportDefinition } from './types';
 const definitions = new Map<string, ImportDefinition<any, any>>();
 let sealed = false;
 
-export function sealImportRegistry(): void { sealed = true; }
+export function sealImportRegistry(): void {
+  sealed = true;
+}
 
 export function registerImport<TRow, TPrepared>(def: ImportDefinition<TRow, TPrepared>): void {
   if (sealed) throw new Error('导入目录已经冻结');

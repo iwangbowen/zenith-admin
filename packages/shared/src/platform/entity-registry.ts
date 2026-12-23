@@ -10,10 +10,12 @@ export const canonicalEntityTypeSchema = z.enum(ENTITY_TYPES).meta({
 });
 
 /** Validated API references are kept separate from metadata used by the app shell. */
-export const canonicalEntityRefSchema = z.object({
-  type: canonicalEntityTypeSchema,
-  key: entityKeySchema,
-}).meta({ id: 'CanonicalEntityRef' });
+export const canonicalEntityRefSchema = z
+  .object({
+    type: canonicalEntityTypeSchema,
+    key: entityKeySchema,
+  })
+  .meta({ id: 'CanonicalEntityRef' });
 
 export function isCanonicalEntityRef(value: unknown): value is CanonicalEntityRef {
   return canonicalEntityRefSchema.safeParse(value).success;

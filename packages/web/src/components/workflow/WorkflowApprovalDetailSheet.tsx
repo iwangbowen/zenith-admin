@@ -18,8 +18,19 @@ import {
 } from '@douyinfe/semi-ui';
 import { ChevronDown } from 'lucide-react';
 import type { FormApi } from '@douyinfe/semi-ui/lib/es/form/interface';
-import type { WorkflowActionButtonConfig, WorkflowDefinition, WorkflowFieldPermission, WorkflowInstance, WorkflowTask } from '@zenith/shared/workflow';
-import { hasEditableFieldPermission, isWorkflowBaseApprovalTask, resolveWorkflowActionButton as resolveButton, WORKFLOW_RETURN_TO_INITIATOR_KEY } from '@zenith/shared/workflow';
+import type {
+  WorkflowActionButtonConfig,
+  WorkflowDefinition,
+  WorkflowFieldPermission,
+  WorkflowInstance,
+  WorkflowTask,
+} from '@zenith/shared/workflow';
+import {
+  hasEditableFieldPermission,
+  isWorkflowBaseApprovalTask,
+  resolveWorkflowActionButton as resolveButton,
+  WORKFLOW_RETURN_TO_INITIATOR_KEY,
+} from '@zenith/shared/workflow';
 import { resolveRejectTargetHint } from '@/utils/workflow-reject';
 import { resolveWorkflowDetailDefinition, pickPendingConditionValues } from '@/utils/workflow-snapshot';
 import { useQuickPhrases } from '@/hooks/useQuickPhrases';
@@ -36,7 +47,11 @@ import {
   workflowInstanceWithDefinitionQueryOptions,
   type WorkflowNextApproverSearch,
 } from '@/hooks/queries/workflow-shared';
-import { invalidateAfterTaskAction, useWorkflowTaskAction, type WorkflowTaskActionVariables } from '@/hooks/queries/workflow-tasks';
+import {
+  invalidateAfterTaskAction,
+  useWorkflowTaskAction,
+  type WorkflowTaskActionVariables,
+} from '@/hooks/queries/workflow-tasks';
 
 type ApprovalInitialAction = 'approve' | 'reject' | null;
 const SignatureField = lazy(() => import('@/components/signature/SignatureField'));
@@ -47,7 +62,12 @@ type UploadedFile = WorkflowUploadedFile;
 
 type ActionAttachmentKey = 'approve' | 'reject' | 'transfer' | 'delegate' | 'addSign' | 'return';
 const EMPTY_ACTION_ATTACHMENTS: Record<ActionAttachmentKey, UploadedFile[]> = {
-  approve: [], reject: [], transfer: [], delegate: [], addSign: [], return: [],
+  approve: [],
+  reject: [],
+  transfer: [],
+  delegate: [],
+  addSign: [],
+  return: [],
 };
 
 interface Props {
@@ -114,7 +134,9 @@ export default function WorkflowApprovalDetailSheet({
   const [rejectInstance, setRejectInstance] = useState<WorkflowInstance | null>(null);
   const [rejectDef, setRejectDef] = useState<WorkflowDefinition | null>(null);
   const [rejectHintLoading, setRejectHintLoading] = useState(false);
-  const [actionAttachments, setActionAttachments] = useState<Record<ActionAttachmentKey, UploadedFile[]>>(() => ({ ...EMPTY_ACTION_ATTACHMENTS }));
+  const [actionAttachments, setActionAttachments] = useState<Record<ActionAttachmentKey, UploadedFile[]>>(() => ({
+    ...EMPTY_ACTION_ATTACHMENTS,
+  }));
   const [approveSignature, setApproveSignature] = useState<SignatureInput | null>(null);
   const { userOptions, ensureLoaded: ensureUserOptions } = useWorkflowUserOptions();
   const [selectedNextApprovers, setSelectedNextApprovers] = useState<Record<string, number[]>>({});
@@ -153,7 +175,7 @@ export default function WorkflowApprovalDetailSheet({
     return true;
   };
   const attachmentsPayload = (key: ActionAttachmentKey): Array<{ fileId: string }> | undefined =>
-    (actionAttachments[key].length > 0 ? actionAttachments[key].map(({ fileId }) => ({ fileId })) : undefined);
+    actionAttachments[key].length > 0 ? actionAttachments[key].map(({ fileId }) => ({ fileId })) : undefined;
   const renderAttachmentField = (btn: WorkflowActionButtonConfig, key: ActionAttachmentKey) => {
     const mode = btn.uploadMode ?? 'hidden';
     if (mode === 'hidden') return null;
@@ -170,7 +192,18 @@ export default function WorkflowApprovalDetailSheet({
             showTitle={false}
             limit={5}
             value={actionAttachments[key].map((a, i) => workflowFileToAttachment(a, i))}
-            onChange={(items) => setAttachmentsFor(key, items.map((a) => ({ fileId: a.fileId, name: a.file.originalName, url: a.file.url, size: a.file.size, mimeType: a.file.mimeType })))}
+            onChange={(items) =>
+              setAttachmentsFor(
+                key,
+                items.map((a) => ({
+                  fileId: a.fileId,
+                  name: a.file.originalName,
+                  url: a.file.url,
+                  size: a.file.size,
+                  mimeType: a.file.mimeType,
+                })),
+              )
+            }
           />
         </div>
       </div>
@@ -220,9 +253,11 @@ export default function WorkflowApprovalDetailSheet({
   const btnAddSign = useMemo(() => resolveButton(actionButtons, 'addSign'), [actionButtons]);
   const btnReturn = useMemo(() => resolveButton(actionButtons, 'return'), [actionButtons]);
 
-  const canAddSign = !!currentTask && (detail?.approvalActivations ?? []).some((activation) =>
-    activation.slots.some((slot) => isWorkflowBaseApprovalTask(currentTask, slot, currentTask.id)),
-  );
+  const canAddSign =
+    !!currentTask &&
+    (detail?.approvalActivations ?? []).some((activation) =>
+      activation.slots.some((slot) => isWorkflowBaseApprovalTask(currentTask, slot, currentTask.id)),
+    );
 
   const returnTargetOptions = useMemo(() => {
     if (!currentDetailDefinition || !currentTask || !detail) return [] as Array<{ label: string; value: string }>;
@@ -254,26 +289,28 @@ export default function WorkflowApprovalDetailSheet({
     }
 
     const approvedNodeKeys = new Set(
-      (detail.tasks ?? [])
-        .filter((t) => t.id !== currentTask.id && t.status === 'approved')
-        .map((t) => t.nodeKey),
+      (detail.tasks ?? []).filter((t) => t.id !== currentTask.id && t.status === 'approved').map((t) => t.nodeKey),
     );
 
-    return flow.nodes
-      .filter((n) =>
-        (n.data.type === 'approve' || n.data.type === 'handler')
-        && ancestorKeys.has(n.data.key)
-        && approvedNodeKeys.has(n.data.key),
-      )
-      .map((n) => ({ label: n.data.label ?? n.data.key, value: n.data.key }))
-      // 恒定提供「退回发起人」：首个审批节点没有前序节点时也能退回补材料重提
-      .concat([{ label: '发起人（退回修改后重新提交）', value: WORKFLOW_RETURN_TO_INITIATOR_KEY }]);
+    return (
+      flow.nodes
+        .filter(
+          (n) =>
+            (n.data.type === 'approve' || n.data.type === 'handler') &&
+            ancestorKeys.has(n.data.key) &&
+            approvedNodeKeys.has(n.data.key),
+        )
+        .map((n) => ({ label: n.data.label ?? n.data.key, value: n.data.key }))
+        // 恒定提供「退回发起人」：首个审批节点没有前序节点时也能退回补材料重提
+        .concat([{ label: '发起人（退回修改后重新提交）', value: WORKFLOW_RETURN_TO_INITIATOR_KEY }])
+    );
   }, [currentDetailDefinition, currentTask, detail]);
 
   const defaultReturnTargetKeys = useMemo(
-    () => (btnReturn.jumpToNodeKey && returnTargetOptions.some((item) => item.value === btnReturn.jumpToNodeKey)
-      ? [btnReturn.jumpToNodeKey]
-      : []),
+    () =>
+      btnReturn.jumpToNodeKey && returnTargetOptions.some((item) => item.value === btnReturn.jumpToNodeKey)
+        ? [btnReturn.jumpToNodeKey]
+        : [],
     [btnReturn.jumpToNodeKey, returnTargetOptions],
   );
 
@@ -281,12 +318,18 @@ export default function WorkflowApprovalDetailSheet({
   // 候选人已按各节点 selectScope（成员/角色/部门/用户组）在服务端解析收窄，前端无需自行计算范围。
   // 审批操作可用时（pending 且为当前实例）即预取「下一节点自选审批人」候选：
   // 既供审批弹窗使用，也用于判断「同意」能否走一键快速通道（无下游自选才允许）。
-  const nextApproversEnabled = visible && taskId != null && detail?.id === instanceId && currentTask?.status === 'pending';
+  const nextApproversEnabled =
+    visible && taskId != null && detail?.id === instanceId && currentTask?.status === 'pending';
   const pendingConditionValues = useMemo(
     () => pickPendingConditionValues(currentDetailDefinition?.flowData, debouncedPendingFormValues),
     [currentDetailDefinition, debouncedPendingFormValues],
   );
-  const nextApproversQuery = useWorkflowSelectableNextApprovers(taskId, nextApproversEnabled, undefined, pendingConditionValues);
+  const nextApproversQuery = useWorkflowSelectableNextApprovers(
+    taskId,
+    nextApproversEnabled,
+    undefined,
+    pendingConditionValues,
+  );
   const selectedNextGroups = nextApproversEnabled ? (nextApproversQuery.data ?? []) : [];
   const hasApproverSelectDownstream = selectedNextGroups.length > 0;
   // 仅 truncated 的组会发起：只取该节点按关键词过滤后的候选
@@ -304,18 +347,22 @@ export default function WorkflowApprovalDetailSheet({
   );
   const hasBusinessActionForm = !!currentDetailDefinition?.customForm?.actionComponent;
   const approveNeedsModal =
-    hasBusinessActionForm
-    || btnApprove.uploadMode === 'required'
-    || (currentNodeConfig?.operations?.includes('opinionRequired') ?? false)
-    || (currentTask?.signaturePolicy ?? 'none') !== 'none'
-    || hasApproverSelectDownstream;
+    hasBusinessActionForm ||
+    btnApprove.uploadMode === 'required' ||
+    (currentNodeConfig?.operations?.includes('opinionRequired') ?? false) ||
+    (currentTask?.signaturePolicy ?? 'none') !== 'none' ||
+    hasApproverSelectDownstream;
   const canQuickApprove = !approveNeedsModal && !nextApproversQuery.isFetching;
 
   // 节点表单字段权限：hidden 过滤 + edit 可编辑（仅当前待办处理人可编辑）
-  const viewerFieldPermissions = (currentNodeConfig?.fieldPermissions ?? null) as Record<string, WorkflowFieldPermission> | null;
-  const formEditable = currentTask?.status === 'pending'
-    && detail?.id === instanceId
-    && hasEditableFieldPermission(viewerFieldPermissions);
+  const viewerFieldPermissions = (currentNodeConfig?.fieldPermissions ?? null) as Record<
+    string,
+    WorkflowFieldPermission
+  > | null;
+  const formEditable =
+    currentTask?.status === 'pending' &&
+    detail?.id === instanceId &&
+    hasEditableFieldPermission(viewerFieldPermissions);
   // designer 表单为 Semi FormApi；custom 业务表单为组件注册的 WorkflowBusinessFormApi，二者均暴露 validate()
   const detailFormApi = useRef<FormApi | WorkflowBusinessFormApi | null>(null);
 
@@ -336,7 +383,6 @@ export default function WorkflowApprovalDetailSheet({
       throw err;
     }
   };
-
 
   const openReject = useCallback(async () => {
     if (!instanceId) return;
@@ -374,16 +420,23 @@ export default function WorkflowApprovalDetailSheet({
   }, [initialAction, instanceId, openReject, resetNextApprovers, setAttachmentsFor, taskId, visible]);
 
   const rejectHint = useMemo(
-    () => resolveRejectTargetHint(rejectInstance, resolveWorkflowDetailDefinition(rejectInstance, rejectDef)?.flowData ?? null),
+    () =>
+      resolveRejectTargetHint(
+        rejectInstance,
+        resolveWorkflowDetailDefinition(rejectInstance, rejectDef)?.flowData ?? null,
+      ),
     [rejectInstance, rejectDef],
   );
 
   /** 动作成功关闭面板：待办 / 申请 / 监控等缓存在此统一回源（面板内连续动作只回源一次），再通知调用方做业务副作用 */
-  const closeAfterAction = useCallback((result: 'agreed' | 'declined' | 'processed' = 'processed') => {
-    invalidateAfterTaskAction(queryClient, instanceId ?? undefined);
-    onActionDone?.(result);
-    onClose();
-  }, [instanceId, onActionDone, onClose, queryClient]);
+  const closeAfterAction = useCallback(
+    (result: 'agreed' | 'declined' | 'processed' = 'processed') => {
+      invalidateAfterTaskAction(queryClient, instanceId ?? undefined);
+      onActionDone?.(result);
+      onClose();
+    },
+    [instanceId, onActionDone, onClose, queryClient],
+  );
 
   const taskActionMutation = useWorkflowTaskAction();
   const submitting = taskActionMutation.isPending;
@@ -412,7 +465,10 @@ export default function WorkflowApprovalDetailSheet({
         }
       }
       const formUpdates = await collectFormUpdates();
-      if (hasBusinessActionForm && !businessActionFormApi.current) { Toast.warning('补充审批表单尚未就绪，请稍候重试'); return; }
+      if (hasBusinessActionForm && !businessActionFormApi.current) {
+        Toast.warning('补充审批表单尚未就绪，请稍候重试');
+        return;
+      }
       const businessInput = await businessActionFormApi.current?.validate();
       await taskActionMutation.mutateAsync({
         taskId,
@@ -421,7 +477,7 @@ export default function WorkflowApprovalDetailSheet({
           comment: values?.comment ?? '',
           businessInput,
           attachments: attachmentsPayload('approve'),
-          signature: needSignature ? approveSignature ?? undefined : undefined,
+          signature: needSignature ? (approveSignature ?? undefined) : undefined,
           selectedNextApprovers: hasApproverSelectDownstream ? selectedNextApprovers : undefined,
           formUpdates,
         },
@@ -442,7 +498,7 @@ export default function WorkflowApprovalDetailSheet({
     if (taskId == null) return;
     if (submitting) return;
     try {
-      const values = await rejectFormApi.current?.validate() as Record<string, unknown>;
+      const values = (await rejectFormApi.current?.validate()) as Record<string, unknown>;
       if (!ensureUploadSatisfied(btnReject, 'reject')) return;
       await taskActionMutation.mutateAsync({
         taskId,
@@ -473,26 +529,36 @@ export default function WorkflowApprovalDetailSheet({
 
   const handleTransfer = async () => {
     try {
-      const values = await transferFormApi.current?.validate() as { targetUserId: number; comment?: string };
+      const values = (await transferFormApi.current?.validate()) as { targetUserId: number; comment?: string };
       if (!ensureUploadSatisfied(btnTransfer, 'transfer')) return;
       await submitSimpleAction(
         (id) => ({ taskId: id, action: 'transfer', body: { ...values, attachments: attachmentsPayload('transfer') } }),
         '已转办',
-        () => { setTransferVisible(false); setAttachmentsFor('transfer', []); },
+        () => {
+          setTransferVisible(false);
+          setAttachmentsFor('transfer', []);
+        },
       );
-    } catch { /* validation */ }
+    } catch {
+      /* validation */
+    }
   };
 
   const handleDelegate = async () => {
     try {
-      const values = await delegateFormApi.current?.validate() as { targetUserId: number; comment?: string };
+      const values = (await delegateFormApi.current?.validate()) as { targetUserId: number; comment?: string };
       if (!ensureUploadSatisfied(btnDelegate, 'delegate')) return;
       await submitSimpleAction(
         (id) => ({ taskId: id, action: 'delegate', body: { ...values, attachments: attachmentsPayload('delegate') } }),
         '已委派',
-        () => { setDelegateVisible(false); setAttachmentsFor('delegate', []); },
+        () => {
+          setDelegateVisible(false);
+          setAttachmentsFor('delegate', []);
+        },
       );
-    } catch { /* validation */ }
+    } catch {
+      /* validation */
+    }
   };
 
   const resetAddSignForm = useCallback(() => {
@@ -508,7 +574,7 @@ export default function WorkflowApprovalDetailSheet({
 
   const handleAddSign = async () => {
     try {
-      const values = await addSignFormApi.current?.validate() as {
+      const values = (await addSignFormApi.current?.validate()) as {
         targetUserIds: number[];
         position: AddSignPosition;
         comment?: string;
@@ -535,19 +601,26 @@ export default function WorkflowApprovalDetailSheet({
           setAttachmentsFor('addSign', []);
         },
       );
-    } catch { /* validation */ }
+    } catch {
+      /* validation */
+    }
   };
 
   const handleReturn = async () => {
     try {
-      const values = await returnFormApi.current?.validate() as { targetNodeKeys: string[]; comment: string };
+      const values = (await returnFormApi.current?.validate()) as { targetNodeKeys: string[]; comment: string };
       if (!ensureUploadSatisfied(btnReturn, 'return')) return;
       await submitSimpleAction(
         (id) => ({ taskId: id, action: 'return', body: { ...values, attachments: attachmentsPayload('return') } }),
         '已退回',
-        () => { setReturnVisible(false); setAttachmentsFor('return', []); },
+        () => {
+          setReturnVisible(false);
+          setAttachmentsFor('return', []);
+        },
       );
-    } catch { /* validation */ }
+    } catch {
+      /* validation */
+    }
   };
 
   const openUserPickerModal = (opener: () => void) => {
@@ -570,78 +643,110 @@ export default function WorkflowApprovalDetailSheet({
 
   const handleQuickApprove = async () => {
     if (taskId == null || submitting) return;
-    if (hasBusinessActionForm) { openApproveModal(); return; }
+    if (hasBusinessActionForm) {
+      openApproveModal();
+      return;
+    }
     try {
       const formUpdates = await collectFormUpdates();
       await taskActionMutation.mutateAsync({ taskId, action: 'approve', body: { comment: '', formUpdates } });
       Toast.success('审批通过');
       closeAfterAction('agreed');
-    } catch { /* request failed */ }
+    } catch {
+      /* request failed */
+    }
   };
 
   const moreActions: Array<{ key: string; label: string; onClick: () => void }> = [];
-  if (btnTransfer.enabled) moreActions.push({ key: 'transfer', label: btnTransfer.displayName ?? '转办', onClick: () => openUserPickerModal(() => setTransferVisible(true)) });
-  if (btnDelegate.enabled) moreActions.push({ key: 'delegate', label: btnDelegate.displayName ?? '委派', onClick: () => openUserPickerModal(() => setDelegateVisible(true)) });
-  if (btnAddSign.enabled && canAddSign) moreActions.push({ key: 'addSign', label: btnAddSign.displayName ?? '加签', onClick: openAddSignModal });
-  if (btnReturn.enabled) moreActions.push({ key: 'return', label: btnReturn.displayName ?? '退回', onClick: () => setReturnVisible(true) });
+  if (btnTransfer.enabled)
+    moreActions.push({
+      key: 'transfer',
+      label: btnTransfer.displayName ?? '转办',
+      onClick: () => openUserPickerModal(() => setTransferVisible(true)),
+    });
+  if (btnDelegate.enabled)
+    moreActions.push({
+      key: 'delegate',
+      label: btnDelegate.displayName ?? '委派',
+      onClick: () => openUserPickerModal(() => setDelegateVisible(true)),
+    });
+  if (btnAddSign.enabled && canAddSign)
+    moreActions.push({ key: 'addSign', label: btnAddSign.displayName ?? '加签', onClick: openAddSignModal });
+  if (btnReturn.enabled)
+    moreActions.push({ key: 'return', label: btnReturn.displayName ?? '退回', onClick: () => setReturnVisible(true) });
 
   const isHandlerTask = currentTask?.nodeType === 'handler';
   const signaturePolicy = currentTask?.signaturePolicy ?? 'none';
   const isSuggestionTask = currentTask?.taskKind === 'suggestion';
-  const approveActionLabel = isSuggestionTask ? '提交同意建议' : resolveTaskActionLabel(btnApprove.displayName, 'approve', isHandlerTask);
+  const approveActionLabel = isSuggestionTask
+    ? '提交同意建议'
+    : resolveTaskActionLabel(btnApprove.displayName, 'approve', isHandlerTask);
   const approveLabel = signaturePolicy === 'none' ? approveActionLabel : `签名并${approveActionLabel}`;
-  const rejectLabel = isSuggestionTask ? '提交拒绝建议' : resolveTaskActionLabel(btnReject.displayName, 'reject', isHandlerTask);
+  const rejectLabel = isSuggestionTask
+    ? '提交拒绝建议'
+    : resolveTaskActionLabel(btnReject.displayName, 'reject', isHandlerTask);
   // 仅当前 pending 任务显示操作按钮（深链打开已处理任务时只读查看）
-  const extraActions = taskId != null && detail?.id === instanceId && currentTask?.status === 'pending' ? (
-    <Space>
-      {btnApprove.enabled !== false && (
-        canQuickApprove ? (
-          <SplitButtonGroup>
-            {/* 与待办列表「同意」一致：主按钮恒弹意见弹窗（意见选填）；快速通过收进下拉作为显式选项 */}
-            <Button type="primary" loading={submitting} onClick={openApproveModal}>
+  const extraActions =
+    taskId != null && detail?.id === instanceId && currentTask?.status === 'pending' ? (
+      <Space>
+        {btnApprove.enabled !== false &&
+          (canQuickApprove ? (
+            <SplitButtonGroup>
+              {/* 与待办列表「同意」一致：主按钮恒弹意见弹窗（意见选填）；快速通过收进下拉作为显式选项 */}
+              <Button type="primary" loading={submitting} onClick={openApproveModal}>
+                {approveLabel}
+              </Button>
+              <Dropdown
+                trigger="click"
+                position="topRight"
+                clickToHide
+                render={
+                  <Dropdown.Menu>
+                    <Dropdown.Item onClick={() => void handleQuickApprove()}>
+                      快速{approveLabel}（免填意见）
+                    </Dropdown.Item>
+                  </Dropdown.Menu>
+                }
+              >
+                <Button type="primary" icon={<ChevronDown size={14} />} />
+              </Dropdown>
+            </SplitButtonGroup>
+          ) : (
+            <Button type="primary" onClick={openApproveModal}>
               {approveLabel}
             </Button>
-            <Dropdown
-              trigger="click"
-              position="topRight"
-              clickToHide
-              render={(
-                <Dropdown.Menu>
-                  <Dropdown.Item onClick={() => void handleQuickApprove()}>快速{approveLabel}（免填意见）</Dropdown.Item>
-                </Dropdown.Menu>
-              )}
-            >
-              <Button type="primary" icon={<ChevronDown size={14} />} />
-            </Dropdown>
-          </SplitButtonGroup>
-        ) : (
-          <Button type="primary" onClick={openApproveModal}>
-            {approveLabel}
+          ))}
+        {btnReject.enabled !== false && (
+          <Button
+            type="danger"
+            onClick={() => {
+              void openReject();
+            }}
+          >
+            {rejectLabel}
           </Button>
-        )
-      )}
-      {btnReject.enabled !== false && (
-        <Button type="danger" onClick={() => { void openReject(); }}>
-          {rejectLabel}
-        </Button>
-      )}
-      {moreActions.length > 0 && (
-        <Dropdown
-          trigger="click"
-          position="topRight"
-          render={(
-            <Dropdown.Menu>
-              {moreActions.map((a) => (
-                <Dropdown.Item key={a.key} onClick={a.onClick}>{a.label}</Dropdown.Item>
-              ))}
-            </Dropdown.Menu>
-          )}
-        >
-          <Button icon={<ChevronDown size={14} />} iconPosition="right">更多</Button>
-        </Dropdown>
-      )}
-    </Space>
-  ) : undefined;
+        )}
+        {moreActions.length > 0 && (
+          <Dropdown
+            trigger="click"
+            position="topRight"
+            render={
+              <Dropdown.Menu>
+                {moreActions.map((a) => (
+                  <Dropdown.Item key={a.key} onClick={a.onClick}>
+                    {a.label}
+                  </Dropdown.Item>
+                ))}
+              </Dropdown.Menu>
+            }
+          >
+            <Button icon={<ChevronDown size={14} />} iconPosition="right">
+              更多
+            </Button>
+          </Dropdown>
+        )}
+      </Space>
+    ) : undefined;
 
   const detailSheetVisible = visible && initialAction == null;
 
@@ -666,7 +771,9 @@ export default function WorkflowApprovalDetailSheet({
             onOpenInstance={(id) => setViewId(id)}
             viewerFieldPermissions={detail?.id === instanceId ? viewerFieldPermissions : null}
             formEditable={formEditable}
-            onFormApiReady={(api) => { detailFormApi.current = api; }}
+            onFormApiReady={(api) => {
+              detailFormApi.current = api;
+            }}
             onFormValuesChange={setPendingFormValues}
           />
         )}
@@ -677,23 +784,73 @@ export default function WorkflowApprovalDetailSheet({
         title={approveLabel}
         fullscreenable={false}
         visible={approveVisible}
-        onCancel={() => { setApproveVisible(false); setAttachmentsFor('approve', []); setApproveSignature(null); resetNextApprovers(); if (!detailSheetVisible) onClose(); }}
+        onCancel={() => {
+          setApproveVisible(false);
+          setAttachmentsFor('approve', []);
+          setApproveSignature(null);
+          resetNextApprovers();
+          if (!detailSheetVisible) onClose();
+        }}
         onOk={() => void handleApprove()}
-        okButtonProps={{ loading: submitting, type: 'primary', disabled: detailLoading || !currentTask || (signaturePolicy !== 'none' && !approveSignature) }}
+        okButtonProps={{
+          loading: submitting,
+          type: 'primary',
+          disabled: detailLoading || !currentTask || (signaturePolicy !== 'none' && !approveSignature),
+        }}
         okText={signaturePolicy === 'none' ? '确认' : approveLabel}
         style={{ width: 480 }}
       >
-        {detailQuery.isError && <Banner type="danger" closeIcon={null} description={<Space wrap><Typography.Text>审批资料暂时无法加载，请重试后继续。</Typography.Text><Button size="small" onClick={() => void detailQuery.refetch()} loading={detailLoading}>重新加载审批资料</Button></Space>} style={{ marginBottom: 12 }} />}
-        <Form allowEmpty getFormApi={api => { approveFormApi.current = api; }}>
+        {detailQuery.isError && (
+          <Banner
+            type="danger"
+            closeIcon={null}
+            description={
+              <Space wrap>
+                <Typography.Text>审批资料暂时无法加载，请重试后继续。</Typography.Text>
+                <Button size="small" onClick={() => void detailQuery.refetch()} loading={detailLoading}>
+                  重新加载审批资料
+                </Button>
+              </Space>
+            }
+            style={{ marginBottom: 12 }}
+          />
+        )}
+        <Form
+          allowEmpty
+          getFormApi={(api) => {
+            approveFormApi.current = api;
+          }}
+        >
           <Form.TextArea
             field="comment"
             label={btnApprove.opinionName ?? '审批意见'}
             placeholder={`请填写${btnApprove.opinionName ?? '审批意见'}`}
-            rules={currentNodeConfig?.operations?.includes('opinionRequired') ? [{ required: true, message: `请填写${btnApprove.opinionName ?? '审批意见'}` }, { pattern: /\S/, message: '意见不能只包含空白字符' }] : []}
+            rules={
+              currentNodeConfig?.operations?.includes('opinionRequired')
+                ? [
+                    { required: true, message: `请填写${btnApprove.opinionName ?? '审批意见'}` },
+                    { pattern: /\S/, message: '意见不能只包含空白字符' },
+                  ]
+                : []
+            }
             rows={3}
           />
         </Form>
-        {approveVisible && hasBusinessActionForm && detail && <BusinessFormHost key={`action-${taskId}`} customForm={currentDetailDefinition?.customForm} mode="action" definitionId={detail.definitionId} instanceId={detail.id} value={detail.formData ?? {}} bizType={detail.bizType} bizId={detail.bizId} getFormApi={api => { businessActionFormApi.current = api; }} />}
+        {approveVisible && hasBusinessActionForm && detail && (
+          <BusinessFormHost
+            key={`action-${taskId}`}
+            customForm={currentDetailDefinition?.customForm}
+            mode="action"
+            definitionId={detail.definitionId}
+            instanceId={detail.id}
+            value={detail.formData ?? {}}
+            bizType={detail.bizType}
+            bizId={detail.bizId}
+            getFormApi={(api) => {
+              businessActionFormApi.current = api;
+            }}
+          />
+        )}
         {renderPhraseBar((t) => appendPhrase(approveFormApi.current, t))}
         {renderAttachmentField(btnApprove, 'approve')}
         {approveVisible && signaturePolicy !== 'none' && (
@@ -703,8 +860,13 @@ export default function WorkflowApprovalDetailSheet({
             </Typography.Text>
             <div style={{ marginTop: 6 }}>
               <Suspense fallback={<Spin size="small" />}>
-                <SignatureField key={taskId} value={approveSignature} onChange={setApproveSignature}
-                  policy={signaturePolicy} autoSelectSaved={signaturePolicy === 'reusable'} />
+                <SignatureField
+                  key={taskId}
+                  value={approveSignature}
+                  onChange={setApproveSignature}
+                  policy={signaturePolicy}
+                  autoSelectSaved={signaturePolicy === 'reusable'}
+                />
               </Suspense>
             </div>
           </div>
@@ -717,11 +879,12 @@ export default function WorkflowApprovalDetailSheet({
             </Typography.Text>
             {selectedNextGroups.map((group) => {
               const selected = selectedNextApprovers[group.nodeKey] ?? [];
-              const searching = group.truncated
-                && debouncedNextApproverSearch?.nodeKey === group.nodeKey
-                && debouncedNextApproverSearch.keyword !== '';
+              const searching =
+                group.truncated &&
+                debouncedNextApproverSearch?.nodeKey === group.nodeKey &&
+                debouncedNextApproverSearch.keyword !== '';
               const candidates = searching
-                ? nextApproverSearchQuery.data?.find((g) => g.nodeKey === group.nodeKey)?.selectableApprovers ?? []
+                ? (nextApproverSearchQuery.data?.find((g) => g.nodeKey === group.nodeKey)?.selectableApprovers ?? [])
                 : group.selectableApprovers;
               const optionList = [
                 ...candidates.map((u) => ({ value: u.id, label: u.name })),
@@ -733,16 +896,20 @@ export default function WorkflowApprovalDetailSheet({
               return (
                 <div key={group.nodeKey} style={{ marginBottom: 10 }}>
                   <Typography.Text size="small" style={{ display: 'block', marginBottom: 4 }}>
-                    {group.label}<span style={{ color: 'var(--semi-color-danger)' }}> *</span>
+                    {group.label}
+                    <span style={{ color: 'var(--semi-color-danger)' }}> *</span>
                   </Typography.Text>
                   {/* 下一节点可能采用顺序会签，完整展示所选审批人以便核对次序。 */}
                   <Select
                     multiple
                     filter
                     remote={group.truncated}
-                    onSearch={group.truncated
-                      ? (keyword: string) => setNextApproverSearch(keyword ? { nodeKey: group.nodeKey, keyword } : null)
-                      : undefined}
+                    onSearch={
+                      group.truncated
+                        ? (keyword: string) =>
+                            setNextApproverSearch(keyword ? { nodeKey: group.nodeKey, keyword } : null)
+                        : undefined
+                    }
                     loading={nextApproversQuery.isFetching || (searching && nextApproverSearchQuery.isFetching)}
                     style={{ width: '100%' }}
                     placeholder={group.truncated ? '候选人较多，请输入姓名搜索' : '请选择审批人'}
@@ -792,7 +959,11 @@ export default function WorkflowApprovalDetailSheet({
           closeIcon={null}
           style={{ marginBottom: 16 }}
         />
-        <Form getFormApi={api => { rejectFormApi.current = api; }}>
+        <Form
+          getFormApi={(api) => {
+            rejectFormApi.current = api;
+          }}
+        >
           <Form.TextArea
             field="comment"
             label="驳回原因"
@@ -809,13 +980,21 @@ export default function WorkflowApprovalDetailSheet({
         title={btnTransfer.displayName ?? '转办'}
         fullscreenable={false}
         visible={transferVisible}
-        onCancel={() => { setTransferVisible(false); setAttachmentsFor('transfer', []); }}
+        onCancel={() => {
+          setTransferVisible(false);
+          setAttachmentsFor('transfer', []);
+        }}
         onOk={() => void handleTransfer()}
         okButtonProps={{ loading: submitting, type: 'primary' }}
         okText="确认"
         style={{ width: 480 }}
       >
-        <Form allowEmpty getFormApi={api => { transferFormApi.current = api; }}>
+        <Form
+          allowEmpty
+          getFormApi={(api) => {
+            transferFormApi.current = api;
+          }}
+        >
           <Form.Select
             field="targetUserId"
             label="转办人"
@@ -834,13 +1013,21 @@ export default function WorkflowApprovalDetailSheet({
         title={btnDelegate.displayName ?? '委派'}
         fullscreenable={false}
         visible={delegateVisible}
-        onCancel={() => { setDelegateVisible(false); setAttachmentsFor('delegate', []); }}
+        onCancel={() => {
+          setDelegateVisible(false);
+          setAttachmentsFor('delegate', []);
+        }}
         onOk={() => void handleDelegate()}
         okButtonProps={{ loading: submitting, type: 'primary' }}
         okText="确认"
         style={{ width: 480 }}
       >
-        <Form allowEmpty getFormApi={api => { delegateFormApi.current = api; }}>
+        <Form
+          allowEmpty
+          getFormApi={(api) => {
+            delegateFormApi.current = api;
+          }}
+        >
           <Form.Select
             field="targetUserId"
             label="委派人"
@@ -869,14 +1056,20 @@ export default function WorkflowApprovalDetailSheet({
         okText="确认"
         style={{ width: 520 }}
       >
-        <Form getFormApi={api => { addSignFormApi.current = api; }} initValues={{ position: 'after', signMode: 'and' }}>
+        <Form
+          getFormApi={(api) => {
+            addSignFormApi.current = api;
+          }}
+          initValues={{ position: 'after', signMode: 'and' }}
+        >
           <Form.Select
             field="targetUserIds"
             label="加签人"
             placeholder="请选择加签人，可多选"
             multiple
             filter
-            maxTagCount={2} showRestTagsPopover
+            maxTagCount={2}
+            showRestTagsPopover
             optionList={userOptions}
             rules={[{ required: true, message: '请选择加签人' }]}
             style={{ width: '100%' }}
@@ -890,17 +1083,23 @@ export default function WorkflowApprovalDetailSheet({
             <Form.Radio value="parallel">并加签（与自己同时审批）</Form.Radio>
             <Form.Radio value="after">后加签（自己之后再审批）</Form.Radio>
           </Form.RadioGroup>
-            <Form.RadioGroup
-              field="signMode"
-              label="新增组审批方式"
-              onChange={(e) => setSignMode((e.target as HTMLInputElement).value as AddSignMode)}
-            >
-              <Form.Radio value="and">会签（全部通过）</Form.Radio>
-              <Form.Radio value="or">或签（一人通过）</Form.Radio>
-            </Form.RadioGroup>
-          <Banner type="info" closeIcon={null} description={addSignPosition === 'parallel'
-            ? '本组为必办补充意见，不改变原节点的会签方式或比例分母。'
-            : '前/后加签会要求你形成正式意见，即使原节点已达到或签或比例阈值。后加签在你正式同意后才能办理。'} />
+          <Form.RadioGroup
+            field="signMode"
+            label="新增组审批方式"
+            onChange={(e) => setSignMode((e.target as HTMLInputElement).value as AddSignMode)}
+          >
+            <Form.Radio value="and">会签（全部通过）</Form.Radio>
+            <Form.Radio value="or">或签（一人通过）</Form.Radio>
+          </Form.RadioGroup>
+          <Banner
+            type="info"
+            closeIcon={null}
+            description={
+              addSignPosition === 'parallel'
+                ? '本组为必办补充意见，不改变原节点的会签方式或比例分母。'
+                : '前/后加签会要求你形成正式意见，即使原节点已达到或签或比例阈值。后加签在你正式同意后才能办理。'
+            }
+          />
           <Form.TextArea field="comment" label={btnAddSign.opinionName ?? '加签说明'} rows={3} />
         </Form>
         {renderAttachmentField(btnAddSign, 'addSign')}
@@ -910,14 +1109,19 @@ export default function WorkflowApprovalDetailSheet({
         title={btnReturn.displayName ?? '退回'}
         fullscreenable={false}
         visible={returnVisible}
-        onCancel={() => { setReturnVisible(false); setAttachmentsFor('return', []); }}
+        onCancel={() => {
+          setReturnVisible(false);
+          setAttachmentsFor('return', []);
+        }}
         onOk={() => void handleReturn()}
         okButtonProps={{ loading: submitting, type: 'primary' }}
         okText="确认"
         style={{ width: 480 }}
       >
         <Form
-          getFormApi={api => { returnFormApi.current = api; }}
+          getFormApi={(api) => {
+            returnFormApi.current = api;
+          }}
           initValues={{ targetNodeKeys: defaultReturnTargetKeys }}
         >
           <Form.Select
@@ -934,9 +1138,10 @@ export default function WorkflowApprovalDetailSheet({
               // 「发起人」与具体节点互斥：后选者生效
               const arr = (v as string[] | undefined) ?? [];
               if (arr.length > 1 && arr.includes(WORKFLOW_RETURN_TO_INITIATOR_KEY)) {
-                const next = arr[arr.length - 1] === WORKFLOW_RETURN_TO_INITIATOR_KEY
-                  ? [WORKFLOW_RETURN_TO_INITIATOR_KEY]
-                  : arr.filter((k) => k !== WORKFLOW_RETURN_TO_INITIATOR_KEY);
+                const next =
+                  arr[arr.length - 1] === WORKFLOW_RETURN_TO_INITIATOR_KEY
+                    ? [WORKFLOW_RETURN_TO_INITIATOR_KEY]
+                    : arr.filter((k) => k !== WORKFLOW_RETURN_TO_INITIATOR_KEY);
                 returnFormApi.current?.setValue('targetNodeKeys', next);
               }
             }}

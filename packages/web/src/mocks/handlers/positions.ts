@@ -53,7 +53,10 @@ export const positionsHandlers = [
     const list = mockUsers
       .filter((u) => (u.positionIds ?? []).includes(positionId))
       .map((u) => ({
-        id: u.id, username: u.username, nickname: u.nickname, email: u.email,
+        id: u.id,
+        username: u.username,
+        nickname: u.nickname,
+        email: u.email,
         avatar: u.avatar ?? null,
         departmentName: findDepartmentName(u.departmentId),
         joinedAt: u.createdAt,

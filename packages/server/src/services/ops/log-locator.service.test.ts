@@ -45,94 +45,110 @@ async function writeGzip(name: string, value: string): Promise<void> {
 describe('locateCorrelationLogs', () => {
   it('扫描所有角色、日期和轮转序号，并读取 gzip 文件', async () => {
     const correlationId = 'corr-20261106-001';
-    await write('app-api.2026-11-05.1.log', [
-      record({ hostname: 'api-host', pid: 101, msg: 'before' }),
-      record({ correlationId, hostname: 'api-host', pid: 101, msg: 'api first' }),
-      record({ correlationId, hostname: 'api-host', pid: 101, msg: 'api second' }),
-      record({ hostname: 'api-host', pid: 101, msg: 'after' }),
-    ].join('\n'));
+    await write(
+      'app-api.2026-11-05.1.log',
+      [
+        record({ hostname: 'api-host', pid: 101, msg: 'before' }),
+        record({ correlationId, hostname: 'api-host', pid: 101, msg: 'api first' }),
+        record({ correlationId, hostname: 'api-host', pid: 101, msg: 'api second' }),
+        record({ hostname: 'api-host', pid: 101, msg: 'after' }),
+      ].join('\n'),
+    );
     await write('app-api.2026-11-05.2.log', record({ msg: 'same day later rotation' }));
-    await writeGzip('app-worker.2026-11-04.1.log.gz', [
-      record({ msg: 'worker before' }),
-      record({ correlationId, hostname: 'worker-host', pid: 202, msg: 'delayed worker' }),
-      record({ msg: 'worker after' }),
-    ].join('\n'));
+    await writeGzip(
+      'app-worker.2026-11-04.1.log.gz',
+      [
+        record({ msg: 'worker before' }),
+        record({ correlationId, hostname: 'worker-host', pid: 202, msg: 'delayed worker' }),
+        record({ msg: 'worker after' }),
+      ].join('\n'),
+    );
     await write('app.2026-11-06.1.log', record({ correlationId, hostname: 'all-host', pid: 303, msg: 'all role' }));
 
     const result = await locateCorrelationLogs({ correlationId, context: 1 });
 
     expect(result.status).toBe('matched');
     expect(result.truncated).toBe(false);
-    expect(result.matches).toEqual(expect.arrayContaining([
-      expect.objectContaining({
-        role: 'api',
-        filename: 'app-api.2026-11-05.1.log',
-        date: '2026-11-05',
-        sequence: 1,
-        isGzip: false,
-        hostname: 'api-host',
-        pid: 101,
-        matchCount: 2,
-        context: expect.arrayContaining([
-          expect.stringContaining('before'),
-          expect.stringContaining('api first'),
-          expect.stringContaining('api second'),
-        ]),
-      }),
-      expect.objectContaining({
-        role: 'worker',
-        filename: 'app-worker.2026-11-04.1.log.gz',
-        isGzip: true,
-        hostname: 'worker-host',
-        pid: 202,
-        matchCount: 1,
-      }),
-      expect.objectContaining({
-        role: 'all',
-        filename: 'app.2026-11-06.1.log',
-        hostname: 'all-host',
-        pid: 303,
-        matchCount: 1,
-      }),
-    ]));
+    expect(result.matches).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          role: 'api',
+          filename: 'app-api.2026-11-05.1.log',
+          date: '2026-11-05',
+          sequence: 1,
+          isGzip: false,
+          hostname: 'api-host',
+          pid: 101,
+          matchCount: 2,
+          context: expect.arrayContaining([
+            expect.stringContaining('before'),
+            expect.stringContaining('api first'),
+            expect.stringContaining('api second'),
+          ]),
+        }),
+        expect.objectContaining({
+          role: 'worker',
+          filename: 'app-worker.2026-11-04.1.log.gz',
+          isGzip: true,
+          hostname: 'worker-host',
+          pid: 202,
+          matchCount: 1,
+        }),
+        expect.objectContaining({
+          role: 'all',
+          filename: 'app.2026-11-06.1.log',
+          hostname: 'all-host',
+          pid: 303,
+          matchCount: 1,
+        }),
+      ]),
+    );
     expect(result.matches).toHaveLength(3);
-    expect(result.sources).toEqual(expect.arrayContaining([
-      expect.objectContaining({ role: 'api', status: 'scanned', scannedFiles: 2 }),
-      expect.objectContaining({ role: 'worker', status: 'scanned', scannedFiles: 1 }),
-      expect.objectContaining({ role: 'all', status: 'scanned', scannedFiles: 1 }),
-    ]));
+    expect(result.sources).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ role: 'api', status: 'scanned', scannedFiles: 2 }),
+        expect.objectContaining({ role: 'worker', status: 'scanned', scannedFiles: 1 }),
+        expect.objectContaining({ role: 'all', status: 'scanned', scannedFiles: 1 }),
+      ]),
+    );
   });
 
   it('只匹配顶层 correlationId 的完全相等值，不接受 OTel、嵌套或正文中的同串', async () => {
     const correlationId = 'corr-20261106-002';
-    await write('app-api.2026-11-06.1.log', [
-      record({ trace_id: correlationId, msg: 'OTel id only' }),
-      record({ span_id: correlationId, msg: 'span id only' }),
-      record({ payload: { correlationId }, msg: 'nested field only' }),
-      record({ msg: `request URL contains ${correlationId}` }),
-      record({ correlationId: `${correlationId}-suffix`, msg: 'different value' }),
-    ].join('\n'));
+    await write(
+      'app-api.2026-11-06.1.log',
+      [
+        record({ trace_id: correlationId, msg: 'OTel id only' }),
+        record({ span_id: correlationId, msg: 'span id only' }),
+        record({ payload: { correlationId }, msg: 'nested field only' }),
+        record({ msg: `request URL contains ${correlationId}` }),
+        record({ correlationId: `${correlationId}-suffix`, msg: 'different value' }),
+      ].join('\n'),
+    );
 
     const result = await locateCorrelationLogs({ correlationId });
 
     expect(result.status).toBe('not_found');
     expect(result.matches).toEqual([]);
-    expect(result.sources).toEqual(expect.arrayContaining([
-      expect.objectContaining({ role: 'api', status: 'scanned', error: null }),
-    ]));
+    expect(result.sources).toEqual(
+      expect.arrayContaining([expect.objectContaining({ role: 'api', status: 'scanned', error: null })]),
+    );
   });
 
   it('返回首个命中的上下文并统计同文件精确命中次数', async () => {
     const correlationId = 'corr-20261106-003';
-    await write('app.2026-11-06.1.log', [
-      record({ msg: 'line-0' }),
-      record({ msg: 'line-1' }),
-      record({ correlationId, msg: 'line-2' }),
-      record({ msg: 'line-3' }),
-      record({ msg: 'line-4' }),
-      record({ correlationId, msg: 'line-5' }),
-      record({ msg: 'line-6' }),
-    ].join('\n'));
+    await write(
+      'app.2026-11-06.1.log',
+      [
+        record({ msg: 'line-0' }),
+        record({ msg: 'line-1' }),
+        record({ correlationId, msg: 'line-2' }),
+        record({ msg: 'line-3' }),
+        record({ msg: 'line-4' }),
+        record({ correlationId, msg: 'line-5' }),
+        record({ msg: 'line-6' }),
+      ].join('\n'),
+    );
 
     const result = await locateCorrelationLogs({ correlationId, context: 2 });
 
@@ -167,9 +183,9 @@ describe('locateCorrelationLogs', () => {
     const result = await locateCorrelationLogs({ correlationId: 'corr-20261106-005' });
 
     expect(result.status).toBe('source_error');
-    expect(result.sources).toEqual(expect.arrayContaining([
-      expect.objectContaining({ status: 'error', error: 'log_directory_unavailable' }),
-    ]));
+    expect(result.sources).toEqual(
+      expect.arrayContaining([expect.objectContaining({ status: 'error', error: 'log_directory_unavailable' })]),
+    );
     expect(JSON.stringify(result)).not.toContain(tmpRoot);
   });
 
@@ -183,9 +199,9 @@ describe('locateCorrelationLogs', () => {
 
     expect(result.status).toBe('source_error');
     expect(result.matches).toEqual([]);
-    expect(result.sources).toEqual(expect.arrayContaining([
-      expect.objectContaining({ role: 'api', status: 'error', error: 'file_open_error' }),
-    ]));
+    expect(result.sources).toEqual(
+      expect.arrayContaining([expect.objectContaining({ role: 'api', status: 'error', error: 'file_open_error' })]),
+    );
     expect(JSON.stringify(result)).not.toContain(tmpRoot);
   });
 
@@ -201,29 +217,33 @@ describe('locateCorrelationLogs', () => {
 
     expect(result.status).toBe('matched');
     expect(result.matches).toEqual([expect.objectContaining({ filename: 'app-api.2026-11-06.1.log', pid: 606 })]);
-    expect(result.sources).toEqual(expect.arrayContaining([
-      expect.objectContaining({ role: 'api', status: 'error', error: 'file_open_error', scannedFiles: 1 }),
-    ]));
+    expect(result.sources).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ role: 'api', status: 'error', error: 'file_open_error', scannedFiles: 1 }),
+      ]),
+    );
   });
 
   it('允许扫描大型 JSON 日志行并继续定位后续记录', async () => {
     const correlationId = 'corr-20261106-large-line';
-    await write('app-api.2026-11-06.1.log', [
-      record({ msg: 'x'.repeat(77 * 1024) }),
-      record({ correlationId, msg: 'after large line' }),
-    ].join('\n'));
+    await write(
+      'app-api.2026-11-06.1.log',
+      [record({ msg: 'x'.repeat(77 * 1024) }), record({ correlationId, msg: 'after large line' })].join('\n'),
+    );
 
     const result = await locateCorrelationLogs({ correlationId });
 
     expect(result.status).toBe('matched');
-    expect(result.matches).toEqual([expect.objectContaining({
-      role: 'api',
-      filename: 'app-api.2026-11-06.1.log',
-      matchCount: 1,
-    })]);
-    expect(result.sources).toEqual(expect.arrayContaining([
-      expect.objectContaining({ role: 'api', status: 'scanned', error: null }),
-    ]));
+    expect(result.matches).toEqual([
+      expect.objectContaining({
+        role: 'api',
+        filename: 'app-api.2026-11-06.1.log',
+        matchCount: 1,
+      }),
+    ]);
+    expect(result.sources).toEqual(
+      expect.arrayContaining([expect.objectContaining({ role: 'api', status: 'scanned', error: null })]),
+    );
   });
 
   it('gzip 损坏或超过 8 MiB 的单行时保留受控错误状态', async () => {
@@ -235,10 +255,12 @@ describe('locateCorrelationLogs', () => {
 
     expect(result.status).toBe('source_error');
     expect(result.matches).toEqual([]);
-    expect(result.sources).toEqual(expect.arrayContaining([
-      expect.objectContaining({ role: 'worker', status: 'error', error: 'invalid_gzip' }),
-      expect.objectContaining({ role: 'api', status: 'error', error: 'line_too_long' }),
-    ]));
+    expect(result.sources).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ role: 'worker', status: 'error', error: 'invalid_gzip' }),
+        expect.objectContaining({ role: 'api', status: 'error', error: 'line_too_long' }),
+      ]),
+    );
   });
 
   it('按打开时的快照大小读取，文件随后增长的内容不会越过扫描边界', async () => {

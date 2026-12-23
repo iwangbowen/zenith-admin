@@ -10,7 +10,13 @@ const state = vi.hoisted(() => ({
   hasPermission: vi.fn(),
 }));
 
-vi.mock('../../config', () => ({ config: { get multiTenantMode() { return state.multiTenant; } } }));
+vi.mock('../../config', () => ({
+  config: {
+    get multiTenantMode() {
+      return state.multiTenant;
+    },
+  },
+}));
 vi.mock('../../lib/context', () => ({
   currentUser: () => state.actor,
   hasPermission: state.hasPermission,

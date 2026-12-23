@@ -301,11 +301,12 @@ export async function listTerminalSessionHistory(params: QueryOutputOf<typeof te
     page,
     pageSize,
     count: () => db.$count(terminalSessions, where),
-    rows: () => withPagination(db
-      .select()
-      .from(terminalSessions)
-      .where(where)
-      .orderBy(desc(terminalSessions.startedAt)).$dynamic(), page, pageSize),
+    rows: () =>
+      withPagination(
+        db.select().from(terminalSessions).where(where).orderBy(desc(terminalSessions.startedAt)).$dynamic(),
+        page,
+        pageSize,
+      ),
     map: (r) => ({
       sessionId: r.id,
       userId: r.userId,

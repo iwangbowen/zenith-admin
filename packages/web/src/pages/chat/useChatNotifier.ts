@@ -34,27 +34,30 @@ export function useChatNotifier(currentUserId: number | null) {
     if (conversations) mutedRef.current = new Set(conversations.filter((c) => c.isMuted).map((c) => c.id));
   }, [conversations]);
 
-  const handler = useCallback((wsMsg: WsMessage) => {
-    if (wsMsg.type !== 'chat:message') return;
-    const msg = wsMsg.payload;
-    if (!msg.senderId || msg.senderId === currentUserId) return;
-    // 仅在标签页失焦时提醒，避免打扰正在使用的用户
-    if (!document.hidden) return;
-    if (mutedRef.current.has(msg.conversationId)) return;
+  const handler = useCallback(
+    (wsMsg: WsMessage) => {
+      if (wsMsg.type !== 'chat:message') return;
+      const msg = wsMsg.payload;
+      if (!msg.senderId || msg.senderId === currentUserId) return;
+      // 仅在标签页失焦时提醒，避免打扰正在使用的用户
+      if (!document.hidden) return;
+      if (mutedRef.current.has(msg.conversationId)) return;
 
-    const prefs = getChatNotifyPrefs();
-    if (prefs.sound) playNotificationSound(soundStyle);
+      const prefs = getChatNotifyPrefs();
+      if (prefs.sound) playNotificationSound(soundStyle);
 
-    if (prefs.desktop) {
-      showDesktopNotification({
-        title: msg.senderName ?? '新消息',
-        body: getMessageSummary(msg),
-        tag: `chat-${msg.conversationId}`,
-        icon: isAbsoluteUrl(msg.senderAvatar) ? msg.senderAvatar : undefined,
-        onClick: () => void navigate({ href: `/chat?conv=${msg.conversationId}` }),
-      });
-    }
-  }, [currentUserId, navigate, soundStyle]);
+      if (prefs.desktop) {
+        showDesktopNotification({
+          title: msg.senderName ?? '新消息',
+          body: getMessageSummary(msg),
+          tag: `chat-${msg.conversationId}`,
+          icon: isAbsoluteUrl(msg.senderAvatar) ? msg.senderAvatar : undefined,
+          onClick: () => void navigate({ href: `/chat?conv=${msg.conversationId}` }),
+        });
+      }
+    },
+    [currentUserId, navigate, soundStyle],
+  );
 
   useWebSocket(handler);
 }

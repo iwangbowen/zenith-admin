@@ -5,7 +5,12 @@ import dayjs from 'dayjs';
 import { HTTPException } from 'hono/http-exception';
 import { and, asc, desc, eq, gt, inArray, isNull, lt, max, or } from 'drizzle-orm';
 import { reportMaterializationContract, reportMaterializationSnapshotSchema } from '@zenith/shared/report';
-import type { ReportDataResult, ReportMaterializationSnapshot, ReportMaterializationStrategy, ReportResultField } from '@zenith/shared/report';
+import type {
+  ReportDataResult,
+  ReportMaterializationSnapshot,
+  ReportMaterializationStrategy,
+  ReportResultField,
+} from '@zenith/shared/report';
 import type { QueryOutputOf } from '@zenith/shared/core';
 import { config } from '../../config';
 import { db } from '../../db';
@@ -14,11 +19,7 @@ import { currentUserId } from '../../lib/context';
 import { formatFileTimestamp, parseDateTimeInput } from '../../lib/datetime';
 import logger from '../../lib/logger';
 import redis from '../../lib/redis';
-import {
-  deleteGeneratedManagedFile,
-  readGeneratedManagedFile,
-  saveGeneratedManagedFile,
-} from '../files/files.service';
+import { deleteGeneratedManagedFile, readGeneratedManagedFile, saveGeneratedManagedFile } from '../files/files.service';
 import { reportScopedWhere } from './report-access';
 import { ensureReportResourceAccess } from './report-resource-acl.service';
 import { pickEntity } from '../../lib/entity-map';
@@ -54,16 +55,24 @@ async function clearMaterializationHotCache(datasetId: number): Promise<void> {
 function parseSnapshotData(value: unknown): ReportDataResult {
   if (!value || typeof value !== 'object') throw new HTTPException(500, { message: '物化快照内容无效' });
   const record = value as Record<string, unknown>;
-  if (!Array.isArray(record.columns) || !record.columns.every((item) => typeof item === 'string') || !Array.isArray(record.rows)) {
+  if (
+    !Array.isArray(record.columns) ||
+    !record.columns.every((item) => typeof item === 'string') ||
+    !Array.isArray(record.rows)
+  ) {
     throw new HTTPException(500, { message: '物化快照结构无效' });
   }
-  const rows = record.rows.filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === 'object' && !Array.isArray(item));
+  const rows = record.rows.filter(
+    (item): item is Record<string, unknown> => Boolean(item) && typeof item === 'object' && !Array.isArray(item),
+  );
   if (rows.length !== record.rows.length) throw new HTTPException(500, { message: '物化快照行结构无效' });
   const fields: ReportResultField[] = record.columns.map((name) => {
     const raw = Array.isArray(record.fields)
-      ? record.fields.find((item) => Boolean(item) && typeof item === 'object' && (item as Record<string, unknown>).name === name)
+      ? record.fields.find(
+          (item) => Boolean(item) && typeof item === 'object' && (item as Record<string, unknown>).name === name,
+        )
       : undefined;
-    const item = raw && typeof raw === 'object' ? raw as Record<string, unknown> : null;
+    const item = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : null;
     const rawType = item?.type;
     const type = rawType === 'number' || rawType === 'date' || rawType === 'boolean' ? rawType : 'string';
     return {
@@ -109,10 +118,16 @@ export function mergeIncrementalSnapshot(
     .map(([, row]) => row);
   const columns = [...new Set([...(previous?.columns ?? []), ...delta.columns])];
   const previousFields = previous?.fields ?? [];
-  const fields = columns.map((name) =>
-    delta.fields.find((field) => field.name === name)
-    ?? previousFields.find((field) => field.name === name)
-    ?? { name, label: name, type: 'string' as const, source: 'inferred' as const });
+  const fields = columns.map(
+    (name) =>
+      delta.fields.find((field) => field.name === name) ??
+      previousFields.find((field) => field.name === name) ?? {
+        name,
+        label: name,
+        type: 'string' as const,
+        source: 'inferred' as const,
+      },
+  );
   return { columns, fields, rows, total: rows.length };
 }
 
@@ -125,9 +140,10 @@ export function filterIncrementalDelta(
   if (!watermark) return data;
   const watermarkDate = dayjs(watermark);
   const numericWatermark = Number(watermark);
-  const threshold = /^\d{4}-\d{2}-\d{2}(?:[ T]\d{2}:\d{2}(?::\d{2})?)?/.test(watermark) && watermarkDate.isValid()
-    ? watermarkDate.subtract(deltaWindowMinutes ?? 0, 'minute')
-    : null;
+  const threshold =
+    /^\d{4}-\d{2}-\d{2}(?:[ T]\d{2}:\d{2}(?::\d{2})?)?/.test(watermark) && watermarkDate.isValid()
+      ? watermarkDate.subtract(deltaWindowMinutes ?? 0, 'minute')
+      : null;
   const rows = data.rows.filter((row) => {
     const value = row[keyField];
     if (threshold) {
@@ -159,25 +175,31 @@ export async function beginMaterializationSnapshot(input: {
   expiresAt?: string | null;
 }): Promise<SnapshotRow> {
   return db.transaction(async (tx) => {
-    await tx.select({ id: reportDatasets.id }).from(reportDatasets)
+    await tx
+      .select({ id: reportDatasets.id })
+      .from(reportDatasets)
       .where(eq(reportDatasets.id, input.datasetId))
       .for('update');
-    const [latest] = await tx.select({ revision: max(reportMaterializationSnapshots.revision) })
+    const [latest] = await tx
+      .select({ revision: max(reportMaterializationSnapshots.revision) })
       .from(reportMaterializationSnapshots)
       .where(eq(reportMaterializationSnapshots.datasetId, input.datasetId));
-    const [row] = await tx.insert(reportMaterializationSnapshots).values({
-      tenantId: input.tenantId,
-      datasetId: input.datasetId,
-      strategy: input.strategy,
-      status: 'building',
-      revision: (latest?.revision ?? 0) + 1,
-      keyField: input.keyField ?? null,
-      deltaWindowMinutes: input.deltaWindowMinutes ?? null,
-      expiresAt: input.expiresAt ? parseDateTimeInput(input.expiresAt) : null,
-      startedAt: new Date(),
-      createdBy: currentUserId(),
-      updatedBy: currentUserId(),
-    }).returning();
+    const [row] = await tx
+      .insert(reportMaterializationSnapshots)
+      .values({
+        tenantId: input.tenantId,
+        datasetId: input.datasetId,
+        strategy: input.strategy,
+        status: 'building',
+        revision: (latest?.revision ?? 0) + 1,
+        keyField: input.keyField ?? null,
+        deltaWindowMinutes: input.deltaWindowMinutes ?? null,
+        expiresAt: input.expiresAt ? parseDateTimeInput(input.expiresAt) : null,
+        startedAt: new Date(),
+        createdBy: currentUserId(),
+        updatedBy: currentUserId(),
+      })
+      .returning();
     return row!;
   });
 }
@@ -191,13 +213,17 @@ export async function resumeMaterializationSnapshot(snapshotId: number, datasetI
   });
   const row = requireRow(rowOrUndefined, '物化任务断点不存在');
   if (row.status === 'ready') return row;
-  const [updated] = await db.update(reportMaterializationSnapshots).set({
-    status: 'building',
-    startedAt: new Date(),
-    completedAt: null,
-    errorMessage: null,
-    updatedBy: currentUserId(),
-  }).where(eq(reportMaterializationSnapshots.id, snapshotId)).returning();
+  const [updated] = await db
+    .update(reportMaterializationSnapshots)
+    .set({
+      status: 'building',
+      startedAt: new Date(),
+      completedAt: null,
+      errorMessage: null,
+      updatedBy: currentUserId(),
+    })
+    .where(eq(reportMaterializationSnapshots.id, snapshotId))
+    .returning();
   return updated!;
 }
 
@@ -230,28 +256,35 @@ export async function completeMaterializationSnapshot(
     fileId = file!.id;
   }
   const completedAt = new Date();
-  const [updated] = await db.update(reportMaterializationSnapshots).set({
-    status: 'ready',
-    inlineData,
-    fileId,
-    watermark,
-    rowCount: data.rows.length,
-    byteSize: buffer.byteLength,
-    checksum: createHash('sha256').update(buffer).digest('hex'),
-    completedAt,
-    errorMessage: null,
-    updatedBy: currentUserId(),
-  }).where(eq(reportMaterializationSnapshots.id, snapshotId)).returning();
+  const [updated] = await db
+    .update(reportMaterializationSnapshots)
+    .set({
+      status: 'ready',
+      inlineData,
+      fileId,
+      watermark,
+      rowCount: data.rows.length,
+      byteSize: buffer.byteLength,
+      checksum: createHash('sha256').update(buffer).digest('hex'),
+      completedAt,
+      errorMessage: null,
+      updatedBy: currentUserId(),
+    })
+    .where(eq(reportMaterializationSnapshots.id, snapshotId))
+    .returning();
   return updated!;
 }
 
 export async function failMaterializationSnapshot(snapshotId: number, error: unknown): Promise<void> {
-  await db.update(reportMaterializationSnapshots).set({
-    status: 'failed',
-    completedAt: new Date(),
-    errorMessage: (error instanceof Error ? error.message : String(error)).slice(0, 1000),
-    updatedBy: currentUserId(),
-  }).where(eq(reportMaterializationSnapshots.id, snapshotId));
+  await db
+    .update(reportMaterializationSnapshots)
+    .set({
+      status: 'failed',
+      completedAt: new Date(),
+      errorMessage: (error instanceof Error ? error.message : String(error)).slice(0, 1000),
+      updatedBy: currentUserId(),
+    })
+    .where(eq(reportMaterializationSnapshots.id, snapshotId));
 }
 
 export async function loadMaterializationSnapshotData(row: SnapshotRow): Promise<ReportDataResult> {
@@ -278,7 +311,10 @@ export async function loadCurrentMaterializationSnapshot(datasetId: number): Pro
   return row ? { snapshot: row, data: await loadMaterializationSnapshotData(row) } : null;
 }
 
-export async function listMaterializationSnapshots(datasetId: number, query: QueryOutputOf<typeof reportMaterializationContract.snapshots>) {
+export async function listMaterializationSnapshots(
+  datasetId: number,
+  query: QueryOutputOf<typeof reportMaterializationContract.snapshots>,
+) {
   const { page, pageSize } = query;
   await ensureReportResourceAccess('dataset', datasetId, 'viewer');
   const where = reportScopedWhere(
@@ -295,7 +331,9 @@ export async function listMaterializationSnapshots(datasetId: number, query: Que
   });
 }
 
-export async function getCurrentMaterializationSnapshot(datasetId: number): Promise<ReportMaterializationSnapshot | null> {
+export async function getCurrentMaterializationSnapshot(
+  datasetId: number,
+): Promise<ReportMaterializationSnapshot | null> {
   await ensureReportResourceAccess('dataset', datasetId, 'viewer');
   const current = await loadCurrentMaterializationSnapshot(datasetId);
   return current ? mapReportMaterializationSnapshot(current.snapshot) : null;
@@ -308,46 +346,65 @@ export async function purgeMaterializationSnapshot(id: number): Promise<void> {
   const row = requireRow(rowOrUndefined, '物化快照不存在');
   await ensureReportResourceAccess('dataset', row.datasetId, 'editor');
   if (row.fileId) await deleteGeneratedManagedFile(row.fileId, row.tenantId);
-  await db.update(reportMaterializationSnapshots).set({
-    status: 'deleted',
-    inlineData: null,
-    fileId: null,
-    updatedBy: currentUserId(),
-  }).where(eq(reportMaterializationSnapshots.id, id));
+  await db
+    .update(reportMaterializationSnapshots)
+    .set({
+      status: 'deleted',
+      inlineData: null,
+      fileId: null,
+      updatedBy: currentUserId(),
+    })
+    .where(eq(reportMaterializationSnapshots.id, id));
   await db.update(reportDatasets).set({ updatedAt: new Date() }).where(eq(reportDatasets.id, row.datasetId));
   await clearMaterializationHotCache(row.datasetId);
 }
 
 export async function purgeDatasetMaterializationSnapshots(datasetId: number): Promise<number> {
   await ensureReportResourceAccess('dataset', datasetId, 'editor');
-  const rows = await db.select().from(reportMaterializationSnapshots).where(and(
-    eq(reportMaterializationSnapshots.datasetId, datasetId),
-    inArray(reportMaterializationSnapshots.status, ['ready', 'failed', 'expired']),
-  )).orderBy(asc(reportMaterializationSnapshots.revision));
+  const rows = await db
+    .select()
+    .from(reportMaterializationSnapshots)
+    .where(
+      and(
+        eq(reportMaterializationSnapshots.datasetId, datasetId),
+        inArray(reportMaterializationSnapshots.status, ['ready', 'failed', 'expired']),
+      ),
+    )
+    .orderBy(asc(reportMaterializationSnapshots.revision));
   for (const row of rows) await purgeMaterializationSnapshot(row.id);
   return rows.length;
 }
 
 export async function cleanupStaleMaterializationSnapshots(now = new Date()): Promise<number> {
-  const rows = await db.select().from(reportMaterializationSnapshots).where(and(
-    inArray(reportMaterializationSnapshots.status, ['ready', 'failed', 'expired']),
-    or(
-      and(eq(reportMaterializationSnapshots.status, 'ready'), lt(reportMaterializationSnapshots.expiresAt, now)),
-      lt(reportMaterializationSnapshots.createdAt, dayjs(now).subtract(30, 'day').toDate()),
-    ),
-  ));
+  const rows = await db
+    .select()
+    .from(reportMaterializationSnapshots)
+    .where(
+      and(
+        inArray(reportMaterializationSnapshots.status, ['ready', 'failed', 'expired']),
+        or(
+          and(eq(reportMaterializationSnapshots.status, 'ready'), lt(reportMaterializationSnapshots.expiresAt, now)),
+          lt(reportMaterializationSnapshots.createdAt, dayjs(now).subtract(30, 'day').toDate()),
+        ),
+      ),
+    );
   const affectedDatasets = new Set<number>();
   for (const row of rows) {
     if (row.fileId) await deleteGeneratedManagedFile(row.fileId, row.tenantId);
-    await db.update(reportMaterializationSnapshots).set({
-      status: 'deleted',
-      inlineData: null,
-      fileId: null,
-    }).where(eq(reportMaterializationSnapshots.id, row.id));
+    await db
+      .update(reportMaterializationSnapshots)
+      .set({
+        status: 'deleted',
+        inlineData: null,
+        fileId: null,
+      })
+      .where(eq(reportMaterializationSnapshots.id, row.id));
     affectedDatasets.add(row.datasetId);
   }
   if (affectedDatasets.size) {
-    await db.update(reportDatasets).set({ updatedAt: now })
+    await db
+      .update(reportDatasets)
+      .set({ updatedAt: now })
       .where(inArray(reportDatasets.id, [...affectedDatasets]));
   }
   for (const datasetId of affectedDatasets) await clearMaterializationHotCache(datasetId);

@@ -20,10 +20,7 @@ export function DataGridQuickEntryRow({
   onStartEdit,
 }: DataGridQuickEntryRowProps) {
   return (
-    <div
-      className="dg-row dg-quick-entry"
-      style={{ transform: `translateY(${top}px)`, height: rowHeight }}
-    >
+    <div className="dg-row dg-quick-entry" style={{ transform: `translateY(${top}px)`, height: rowHeight }}>
       <div className="dg-rownum dg-quick-entry__rownum" style={{ width: ROW_NUMBER_WIDTH, height: rowHeight }}>
         <Plus size={13} />
       </div>

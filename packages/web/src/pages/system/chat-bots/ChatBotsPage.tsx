@@ -11,7 +11,13 @@ import { ListSearchToolbar, useCrudOperationColumn } from '@/components/list-pag
 import { AppModal } from '@/components/AppModal';
 import { useEditModal } from '@/hooks/useEditModal';
 import { usePermission } from '@/hooks/usePermission';
-import { copyableNoColumn, createdAtColumn, dateTimeColumn, EMPTY_PLACEHOLDER, renderEllipsis } from '@/utils/table-columns';
+import {
+  copyableNoColumn,
+  createdAtColumn,
+  dateTimeColumn,
+  EMPTY_PLACEHOLDER,
+  renderEllipsis,
+} from '@/utils/table-columns';
 import {
   type SaveChatBotValues,
   useChatBotGroupConversations,
@@ -150,7 +156,9 @@ export default function ChatBotsPage() {
         onClick: () => {
           confirmDanger({
             title: '重置后旧地址立即失效，确认重置？',
-            onOk: () => { void handleRegenerate(row); },
+            onOk: () => {
+              void handleRegenerate(row);
+            },
           });
         },
       },
@@ -167,7 +175,9 @@ export default function ChatBotsPage() {
       render: (_: unknown, row: ChatWebhook) => (
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
           <UserAvatar name={row.name} avatar={row.avatar} semiSize="extra-small" size={24} />
-          <span className="table-cell-ellipsis" title={row.name}>{row.name}</span>
+          <span className="table-cell-ellipsis" title={row.name}>
+            {row.name}
+          </span>
         </div>
       ),
     },
@@ -199,7 +209,7 @@ export default function ChatBotsPage() {
       dataIndex: 'enabled',
       width: 90,
       fixed: 'right',
-      render: (enabled: boolean) => enabled ? <Tag color="green">启用</Tag> : <Tag color="grey">停用</Tag>,
+      render: (enabled: boolean) => (enabled ? <Tag color="green">启用</Tag> : <Tag color="grey">停用</Tag>),
     },
     operationColumn,
   ];
@@ -213,17 +223,24 @@ export default function ChatBotsPage() {
         actionTitle="机器人操作"
       />
 
-      <ConfigurableTable<ChatWebhook>
-        columns={columns}
-        empty="暂无数据"
-        {...tableProps}
-      />
+      <ConfigurableTable<ChatWebhook> columns={columns} empty="暂无数据" {...tableProps} />
 
-      <EditFormModal modal={botModal} width={520} formProps={{ onValueChange: (values) => {
-        const avatar = (values as BotFormValues).avatar;
-        if (typeof avatar === 'string') setAvatarPreview(avatar);
-      } }}>
-        <Form.Input field="name" label="名称" placeholder="请输入机器人名称" rules={[{ required: true, message: '请输入机器人名称' }]} />
+      <EditFormModal
+        modal={botModal}
+        width={520}
+        formProps={{
+          onValueChange: (values) => {
+            const avatar = (values as BotFormValues).avatar;
+            if (typeof avatar === 'string') setAvatarPreview(avatar);
+          },
+        }}
+      >
+        <Form.Input
+          field="name"
+          label="名称"
+          placeholder="请输入机器人名称"
+          rules={[{ required: true, message: '请输入机器人名称' }]}
+        />
         <Form.Select
           field="conversationId"
           label="目标会话"
@@ -239,7 +256,12 @@ export default function ChatBotsPage() {
           <ImageUploadField value={avatarPreview} onChange={handleAvatarUploaded} label="头像" />
         </Form.Slot>
         <Form.Input field="avatar" label="头像 URL" placeholder="请输入头像 URL（可选），上传后自动回填" />
-        <Form.TextArea field="description" label="描述" placeholder="请输入描述（可选）" autosize={{ minRows: 3, maxRows: 5 }} />
+        <Form.TextArea
+          field="description"
+          label="描述"
+          placeholder="请输入描述（可选）"
+          autosize={{ minRows: 3, maxRows: 5 }}
+        />
         <Form.Switch field="enabled" label="状态" />
       </EditFormModal>
 
@@ -263,13 +285,32 @@ export default function ChatBotsPage() {
   );
 }
 
-function SecretLine({ label, value, code }: { readonly label: string; readonly value: string; readonly code?: boolean }) {
+function SecretLine({
+  label,
+  value,
+  code,
+}: {
+  readonly label: string;
+  readonly value: string;
+  readonly code?: boolean;
+}) {
   return (
     <div style={{ width: '100%' }}>
       <div style={{ color: 'var(--semi-color-text-2)', fontSize: 13, marginBottom: 6 }}>{label}</div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%' }}>
-        <Text code={code} ellipsis={{ showTooltip: true }} style={{ flex: 1 }}>{value}</Text>
-        <Button theme="borderless" size="small" icon={<Copy size={14} />} onClick={() => { if (value) void copyTextWithToast(value); }}>复制</Button>
+        <Text code={code} ellipsis={{ showTooltip: true }} style={{ flex: 1 }}>
+          {value}
+        </Text>
+        <Button
+          theme="borderless"
+          size="small"
+          icon={<Copy size={14} />}
+          onClick={() => {
+            if (value) void copyTextWithToast(value);
+          }}
+        >
+          复制
+        </Button>
       </div>
     </div>
   );

@@ -30,8 +30,8 @@ function isBearerApiRequest(c: Context): boolean {
 /** 来源检查与身份认证独立：豁免只进入后续门禁，不代表 Bearer 已验证。 */
 export function createCsrfMiddleware({ allowedOrigins }: { allowedOrigins: readonly string[] }) {
   const checkCsrf = csrf({
-    origin: (origin) => origin !== '' && origin !== 'null'
-      && (allowedOrigins.length === 0 || allowedOrigins.includes(origin)),
+    origin: (origin) =>
+      origin !== '' && origin !== 'null' && (allowedOrigins.length === 0 || allowedOrigins.includes(origin)),
   });
 
   return createMiddleware(async (c, next) => {

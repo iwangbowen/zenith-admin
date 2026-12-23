@@ -6,14 +6,23 @@ import { Link2, MousePointerClick, Target, Users } from 'lucide-react';
 import ConfigurableTable from '@/components/ConfigurableTable';
 import { RefreshButton } from '@/components/toolbar-controls';
 import {
-  AreaChart, BarChart, EmptyChart, StatCard, StatGrid,
-  chartOptions, isEmptyValues, makeAreaSpec, makeBarSpec, useChartPalette,
+  AreaChart,
+  BarChart,
+  EmptyChart,
+  StatCard,
+  StatGrid,
+  chartOptions,
+  isEmptyValues,
+  makeAreaSpec,
+  makeBarSpec,
+  useChartPalette,
 } from '@/components/charts';
 import { useAnalyticsEventMeta } from '@/hooks/queries/analytics';
 import { useChannelAnalysis } from '@/hooks/queries/short-links';
 import {
   CHANNEL_ANALYSIS_DIMENSION_OPTIONS,
-  type ChannelAnalysisDimension, type ChannelAnalysisRow,
+  type ChannelAnalysisDimension,
+  type ChannelAnalysisRow,
 } from '@zenith/shared/short-link';
 import { EMPTY_PLACEHOLDER } from '@/utils/table-columns';
 import { shortDate } from '@/utils/date';
@@ -37,41 +46,55 @@ export default function ChannelAnalysisPage() {
     label: m.displayName ? `${m.displayName}（${m.eventName}）` : m.eventName,
   }));
 
-  const trendSpec = useMemo(() => makeAreaSpec({
-    data: data?.trend ?? [],
-    xField: 'date',
-    series: [
-      { field: 'pv', name: '点击', color: palette.primary },
-      { field: 'uv', name: '访客', color: palette.active },
-    ],
-    palette,
-    fillOpacity: 0.16,
-    axis: { xLabel: shortDate },
-    tooltip: { title: (value) => `日期：${value}` },
-  }), [data?.trend, palette]);
+  const trendSpec = useMemo(
+    () =>
+      makeAreaSpec({
+        data: data?.trend ?? [],
+        xField: 'date',
+        series: [
+          { field: 'pv', name: '点击', color: palette.primary },
+          { field: 'uv', name: '访客', color: palette.active },
+        ],
+        palette,
+        fillOpacity: 0.16,
+        axis: { xLabel: shortDate },
+        tooltip: { title: (value) => `日期：${value}` },
+      }),
+    [data?.trend, palette],
+  );
 
-  const dimSpec = useMemo(() => makeBarSpec({
-    data: (data?.rows ?? []).slice(0, 10),
-    xField: 'name',
-    series: [{ field: 'clicks', name: '点击', color: palette.primary }],
-    palette,
-    horizontal: true,
-    barMinHeight: 3,
-    cornerRadius: 5,
-    showLabel: true,
-    categoryAxisWidth: 110,
-  }), [data?.rows, palette]);
+  const dimSpec = useMemo(
+    () =>
+      makeBarSpec({
+        data: (data?.rows ?? []).slice(0, 10),
+        xField: 'name',
+        series: [{ field: 'clicks', name: '点击', color: palette.primary }],
+        palette,
+        horizontal: true,
+        barMinHeight: 3,
+        cornerRadius: 5,
+        showLabel: true,
+        categoryAxisWidth: 110,
+      }),
+    [data?.rows, palette],
+  );
 
   const columns: ColumnProps<ChannelAnalysisRow>[] = [
     { title: '渠道值', dataIndex: 'name', width: 200 },
     { title: '点击（PV）', dataIndex: 'clicks', width: 120, align: 'right' },
     { title: '独立访客（UV）', dataIndex: 'uv', width: 130, align: 'right' },
     {
-      title: '转化数', dataIndex: 'conversions', width: 110, align: 'right',
+      title: '转化数',
+      dataIndex: 'conversions',
+      width: 110,
+      align: 'right',
       render: (v: number | null) => (v === null ? EMPTY_PLACEHOLDER : v),
     },
     {
-      title: '转化率', dataIndex: 'convRate', width: 110, align: 'right',
+      title: '转化率',
+      dataIndex: 'convRate',
+      width: 110,
+      align: 'right',
       render: (v: number | null) => (v === null ? EMPTY_PLACEHOLDER : `${(v * 100).toFixed(2)}%`),
     },
   ];
@@ -80,8 +103,16 @@ export default function ChannelAnalysisPage() {
     <div className="page-container zx-flat-panels">
       <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12, marginBottom: 12 }}>
         <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
-          <RadioGroup type="button" value={dimension} onChange={(e) => setDimension(e.target.value as ChannelAnalysisDimension)}>
-            {CHANNEL_ANALYSIS_DIMENSION_OPTIONS.map((o) => <Radio key={o.value} value={o.value}>{o.label}</Radio>)}
+          <RadioGroup
+            type="button"
+            value={dimension}
+            onChange={(e) => setDimension(e.target.value as ChannelAnalysisDimension)}
+          >
+            {CHANNEL_ANALYSIS_DIMENSION_OPTIONS.map((o) => (
+              <Radio key={o.value} value={o.value}>
+                {o.label}
+              </Radio>
+            ))}
           </RadioGroup>
           <RadioGroup type="button" value={days} onChange={(e) => setDays(e.target.value as number)}>
             <Radio value={7}>近 7 天</Radio>
@@ -102,7 +133,9 @@ export default function ChannelAnalysisPage() {
         <RefreshButton onClick={() => void analysisQuery.refetch()} loading={analysisQuery.isFetching} />
       </div>
 
-      {analysisQuery.isLoading ? <PageLoading inline /> : (
+      {analysisQuery.isLoading ? (
+        <PageLoading inline />
+      ) : (
         <>
           <StatGrid>
             <StatCard title="短链点击（PV）" value={data?.totals.clicks ?? 0} icon={<MousePointerClick size={16} />} />
@@ -118,12 +151,16 @@ export default function ChannelAnalysisPage() {
 
           <div className="chart-grid" style={{ marginTop: 16 }}>
             <Card title="点击趋势">
-              {isEmptyValues((data?.trend ?? []).map((p) => ({ value: p.pv + p.uv }))) ? <EmptyChart height={240} /> : (
+              {isEmptyValues((data?.trend ?? []).map((p) => ({ value: p.pv + p.uv }))) ? (
+                <EmptyChart height={240} />
+              ) : (
                 <AreaChart {...trendSpec} options={chartOptions} height={240} />
               )}
             </Card>
             <Card title="渠道点击 Top 10">
-              {(data?.rows.length ?? 0) === 0 ? <EmptyChart height={240} /> : (
+              {(data?.rows.length ?? 0) === 0 ? (
+                <EmptyChart height={240} />
+              ) : (
                 <BarChart {...dimSpec} options={chartOptions} height={240} />
               )}
             </Card>

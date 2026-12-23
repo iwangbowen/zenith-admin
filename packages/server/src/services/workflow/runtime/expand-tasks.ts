@@ -4,7 +4,12 @@ import type { workflowTasks } from '../../../db/schema';
 import { resolveRuntimeApproveMethod, type TaskAction } from '../../../lib/workflow-engine';
 import type { AssigneeRuntimeResult } from './assignee-policy';
 
-export type ExpandedTaskRow = Omit<typeof workflowTasks.$inferInsert, 'activationId' | 'taskKind'> & { taskKind?: typeof workflowTasks.$inferInsert['taskKind']; taskOrder?: number | null; approveMethod?: WorkflowResolvedApproveMethod | null; approveRatio?: number | null };
+export type ExpandedTaskRow = Omit<typeof workflowTasks.$inferInsert, 'activationId' | 'taskKind'> & {
+  taskKind?: (typeof workflowTasks.$inferInsert)['taskKind'];
+  taskOrder?: number | null;
+  approveMethod?: WorkflowResolvedApproveMethod | null;
+  approveRatio?: number | null;
+};
 
 export interface ExpandedTaskRows {
   rows: ExpandedTaskRow[];
@@ -16,7 +21,9 @@ export interface TaskExpansionPorts {
   resolve(config: WorkflowNodeConfig): Promise<number[]>;
   admin(): Promise<number | null>;
   applyPolicy(task: TaskAction, ids: number[]): Promise<AssigneeRuntimeResult>;
-  delegate(ids: number[]): Promise<Array<{ assigneeId: number; delegatedFromId: number | null; delegationMode: 'full' | 'suggest' | null }>>;
+  delegate(
+    ids: number[],
+  ): Promise<Array<{ assigneeId: number; delegatedFromId: number | null; delegationMode: 'full' | 'suggest' | null }>>;
   notifyException(nodeName: string, detail: string, userIds: number[]): Promise<void>;
   now(): Date;
   random(): number;
@@ -29,10 +36,10 @@ export interface TaskExpansionContext {
   ports: TaskExpansionPorts;
 }
 export function findRuntimeExceptionNode(flow: WorkflowFlowData, key: string): WorkflowNodeConfig | null {
-  const source = flow.nodes.find(node => node.data.key === key);
+  const source = flow.nodes.find((node) => node.data.key === key);
   for (const edge of flow.edges) {
     if (edge.source !== source?.id) continue;
-    const target = flow.nodes.find(node => node.id === edge.target);
+    const target = flow.nodes.find((node) => node.id === edge.target);
     if (target && (edge.isException || target.data.type === 'catchNode')) return target.data;
   }
   return null;
@@ -167,7 +174,7 @@ export async function expandRuntimeTasks(tasks: TaskAction[], ctx: TaskExpansion
         nodeName: t.nodeName,
         nodeType: t.nodeType,
         assigneeId: t.assigneeId,
-        status: (t.nodeType as string) === 'ccNode' ? 'skipped' as const : 'approved' as const,
+        status: (t.nodeType as string) === 'ccNode' ? ('skipped' as const) : ('approved' as const),
         actionAt: (t.nodeType as string) === 'ccNode' ? null : ctx.ports.now(),
       });
       continue;
@@ -192,31 +199,43 @@ export async function expandRuntimeTasks(tasks: TaskAction[], ctx: TaskExpansion
 
     const userIds = await ctx.ports.applyPolicy(t, resolvedUserIds);
     if (userIds.outcome === 'policySkipped') {
-      const reason = userIds.emptiedBy === 'sameInitiator'
-        ? '审批人与发起人为同一人，已按规则自动跳过'
-        : '审批人与前序节点重复，已按去重规则自动跳过';
+      const reason =
+        userIds.emptiedBy === 'sameInitiator'
+          ? '审批人与发起人为同一人，已按规则自动跳过'
+          : '审批人与前序节点重复，已按去重规则自动跳过';
       pushAutoRow(t, 'approved', reason);
       continue;
     }
     if (userIds.ids.length === 0) {
       // 解析/替换后确实无人：进入节点异常、异常边或空审批人策略
-      const emptyReason = userIds.emptiedBy === 'sameInitiator'
-        ? '审批人与发起人为同一人，且未找到可替换的上级/负责人'
-        : '审批人解析为空';
+      const emptyReason =
+        userIds.emptiedBy === 'sameInitiator'
+          ? '审批人与发起人为同一人，且未找到可替换的上级/负责人'
+          : '审批人解析为空';
       // T3-2 节点级异常处理：审批人解析为空时，优先按本节点 catchAction 兜底
       const nodeCatch = t.nodeConfig.catchAction;
       if (nodeCatch) {
         if (nodeCatch === 'terminate') {
           pushAutoRow(t, 'rejected', `${emptyReason}，按异常策略终止流程`);
         } else if (nodeCatch === 'toAdmin') {
-          if (!await pushAdminFallbackOrReject({ rows, task: t, ctx, comment: `${emptyReason}（节点异常策略：转交管理员）`, rejectReason: `${emptyReason}，且无可用管理员接管，自动拒绝` })) autoRejectedNodeKey = t.nodeKey;
+          if (
+            !(await pushAdminFallbackOrReject({
+              rows,
+              task: t,
+              ctx,
+              comment: `${emptyReason}（节点异常策略：转交管理员）`,
+              rejectReason: `${emptyReason}，且无可用管理员接管，自动拒绝`,
+            }))
+          )
+            autoRejectedNodeKey = t.nodeKey;
         } else {
           // notify：自动通过本节点并继续 + 通知相关人
           pushAutoRow(t, 'approved', `${emptyReason}，按异常策略自动通过`);
           const adminId = await ctx.ports.admin();
-          const recipients = t.nodeConfig.catchNotifyUserIds && t.nodeConfig.catchNotifyUserIds.length > 0
-            ? t.nodeConfig.catchNotifyUserIds
-            : [ctx.initiatorId, adminId].filter((v): v is number => typeof v === 'number');
+          const recipients =
+            t.nodeConfig.catchNotifyUserIds && t.nodeConfig.catchNotifyUserIds.length > 0
+              ? t.nodeConfig.catchNotifyUserIds
+              : [ctx.initiatorId, adminId].filter((v): v is number => typeof v === 'number');
           await ctx.ports.notifyException(t.nodeName, '审批人解析为空，已按异常处理自动通过', recipients);
         }
         continue;
@@ -256,10 +275,15 @@ export async function expandRuntimeTasks(tasks: TaskAction[], ctx: TaskExpansion
           });
           autoApprovedNodeKeys.push(catchCfg.key);
           const adminId = await ctx.ports.admin();
-          const recipients = catchCfg.catchNotifyUserIds && catchCfg.catchNotifyUserIds.length > 0
-            ? catchCfg.catchNotifyUserIds
-            : [ctx.initiatorId, adminId].filter((v): v is number => typeof v === 'number');
-          await ctx.ports.notifyException(t.nodeName, `审批人解析为空，已触发异常处理（${catchCfg.label}）`, recipients);
+          const recipients =
+            catchCfg.catchNotifyUserIds && catchCfg.catchNotifyUserIds.length > 0
+              ? catchCfg.catchNotifyUserIds
+              : [ctx.initiatorId, adminId].filter((v): v is number => typeof v === 'number');
+          await ctx.ports.notifyException(
+            t.nodeName,
+            `审批人解析为空，已触发异常处理（${catchCfg.label}）`,
+            recipients,
+          );
         }
         continue;
       }
@@ -280,11 +304,24 @@ export async function expandRuntimeTasks(tasks: TaskAction[], ctx: TaskExpansion
           });
         });
       } else if (emptyStrategy === 'assignToAdmin') {
-        if (!await pushAdminFallbackOrReject({ rows, task: t, ctx, comment: `${emptyReason}（空审批人策略：转交管理员）`, rejectReason: `${emptyReason}，且无可用管理员接管，自动拒绝` })) autoRejectedNodeKey = t.nodeKey;
+        if (
+          !(await pushAdminFallbackOrReject({
+            rows,
+            task: t,
+            ctx,
+            comment: `${emptyReason}（空审批人策略：转交管理员）`,
+            rejectReason: `${emptyReason}，且无可用管理员接管，自动拒绝`,
+          }))
+        )
+          autoRejectedNodeKey = t.nodeKey;
       } else if (emptyStrategy === 'reject') {
         pushAutoRow(t, 'rejected', `${emptyReason}，按空审批人策略自动拒绝`);
       } else {
-        pushAutoRow(t, 'approved', userIds.emptiedBy ? `${emptyReason}，节点自动通过` : `${emptyReason}，按空审批人策略自动通过`);
+        pushAutoRow(
+          t,
+          'approved',
+          userIds.emptiedBy ? `${emptyReason}，节点自动通过` : `${emptyReason}，按空审批人策略自动通过`,
+        );
       }
       continue;
     }
@@ -305,16 +342,15 @@ export async function expandRuntimeTasks(tasks: TaskAction[], ctx: TaskExpansion
         status: 'skipped' as const,
         taskKind: 'excluded' as const,
         actionAt: ctx.ports.now(),
-        comment: ex.reason === 'sameInitiator'
-          ? '与发起人为同一人，已按规则自动跳过'
-          : '与前序审批人重复，已按去重规则自动跳过',
+        comment:
+          ex.reason === 'sameInitiator'
+            ? '与发起人为同一人，已按规则自动跳过'
+            : '与前序审批人重复，已按去重规则自动跳过',
       });
     }
     // 设计态(含 random/auto) → 运行态 4 值的唯一权威转换点
     const method: WorkflowResolvedApproveMethod = resolveRuntimeApproveMethod(rawMethod, userIds.ids.length);
-    const ratioPct = method === 'ratio'
-      ? Math.min(100, Math.max(1, t.nodeConfig.approveRatio ?? 51))
-      : null;
+    const ratioPct = method === 'ratio' ? Math.min(100, Math.max(1, t.nodeConfig.approveRatio ?? 51)) : null;
     const assignList = await ctx.ports.delegate(effectiveUserIds);
     assignList.forEach(({ assigneeId, delegatedFromId, delegationMode }, idx) => {
       rows.push({
@@ -326,7 +362,7 @@ export async function expandRuntimeTasks(tasks: TaskAction[], ctx: TaskExpansion
         delegatedFromId,
         delegationMode,
         // 顺序会签：只有第一人 pending，其余 waiting
-        status: method === 'sequential' && idx > 0 ? 'waiting' as const : 'pending' as const,
+        status: method === 'sequential' && idx > 0 ? ('waiting' as const) : ('pending' as const),
         taskOrder: method === 'sequential' ? idx : null,
         approveMethod: method,
         approveRatio: ratioPct,

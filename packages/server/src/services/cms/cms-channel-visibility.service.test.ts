@@ -14,9 +14,11 @@ describe('CMS effective channel visibility', () => {
   });
 
   it('fails closed on parent cycles', () => {
-    expect(resolveEffectivelyEnabledChannelIds([
-      { id: 1, parentId: 2, status: 'enabled' },
-      { id: 2, parentId: 1, status: 'enabled' },
-    ])).toEqual(new Set());
+    expect(
+      resolveEffectivelyEnabledChannelIds([
+        { id: 1, parentId: 2, status: 'enabled' },
+        { id: 2, parentId: 1, status: 'enabled' },
+      ]),
+    ).toEqual(new Set());
   });
 });

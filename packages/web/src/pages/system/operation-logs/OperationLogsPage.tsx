@@ -40,30 +40,53 @@ interface SearchParams {
   maxDurationMs?: number;
 }
 
-const defaultParams: SearchParams = { username: '', module: '', description: '', method: undefined, path: '', ip: '', status: undefined, content: '', impersonated: undefined, timeRange: null, minDurationMs: undefined, maxDurationMs: undefined };
+const defaultParams: SearchParams = {
+  username: '',
+  module: '',
+  description: '',
+  method: undefined,
+  path: '',
+  ip: '',
+  status: undefined,
+  content: '',
+  impersonated: undefined,
+  timeRange: null,
+  minDurationMs: undefined,
+  maxDurationMs: undefined,
+};
 
 export default function OperationLogsPage() {
   const { hasPermission } = usePermission();
   const [activeTab, setActiveTab] = useUrlTabState(['list', 'stats'] as const, 'list');
   const {
-    page, pageSize, setPage, buildPagination,
-    bind, bindKeyword, submittedParams,
-    handleSearch, handleReset,
+    page,
+    pageSize,
+    setPage,
+    buildPagination,
+    bind,
+    bindKeyword,
+    submittedParams,
+    handleSearch,
+    handleReset,
     applySearch,
   } = useListSearch<SearchParams>({ defaults: defaultParams, listKey: operationLogKeys.all });
   // 首页操作分布饼图下钻（?module=&startTime=&endTime=，图表口径是今日）与其它入口的操作描述深链
   // （?description=）走同一套一次性消费；带模块的深链在同一次导航里切回列表页签，
   // 否则停在上次离开的「统计分析」看不到结果
-  useListDeepLink(['description', 'module', 'startTime', 'endTime'], (params) => {
-    const startTime = parseDateTimeParam(params.startTime);
-    const endTime = parseDateTimeParam(params.endTime);
-    applySearch({
-      ...defaultParams,
-      description: params.description ?? '',
-      module: params.module ?? '',
-      timeRange: startTime && endTime ? [startTime, endTime] : null,
-    });
-  }, { getNextParams: (params) => (params.module ? { tab: 'list' } : undefined) });
+  useListDeepLink(
+    ['description', 'module', 'startTime', 'endTime'],
+    (params) => {
+      const startTime = parseDateTimeParam(params.startTime);
+      const endTime = parseDateTimeParam(params.endTime);
+      applySearch({
+        ...defaultParams,
+        description: params.description ?? '',
+        module: params.module ?? '',
+        timeRange: startTime && endTime ? [startTime, endTime] : null,
+      });
+    },
+    { getNextParams: (params) => (params.module ? { tab: 'list' } : undefined) },
+  );
   // 已提交筛选 → 契约查询参数：列表与导出共用同一份映射
   const filterQuery = useFilterQuery({
     username: submittedParams.username,
@@ -74,12 +97,15 @@ export default function OperationLogsPage() {
     path: submittedParams.path,
     status: enumValueOf(OPERATION_LOG_RESULTS, submittedParams.status),
     content: submittedParams.content,
-    impersonated: submittedParams.impersonated === 'true' ? true : submittedParams.impersonated === 'false' ? false : undefined,
+    impersonated:
+      submittedParams.impersonated === 'true' ? true : submittedParams.impersonated === 'false' ? false : undefined,
     ...formatDateTimeRangeForApi(submittedParams.timeRange),
     minDurationMs: submittedParams.minDurationMs,
     maxDurationMs: submittedParams.maxDurationMs,
   });
-  const { sort, sortColumn, changeSort } = useServerTableSort(operationLogSortFields, { defaultSort: { sortBy: 'createdAt', sortOrder: 'desc' } });
+  const { sort, sortColumn, changeSort } = useServerTableSort(operationLogSortFields, {
+    defaultSort: { sortBy: 'createdAt', sortOrder: 'desc' },
+  });
   const listQuery = useOperationLogList({ page, pageSize, ...filterQuery, ...sort });
   const data = listQuery.data?.list ?? [];
   const total = listQuery.data?.total ?? 0;
@@ -103,23 +129,15 @@ export default function OperationLogsPage() {
         <TabPane tab="日志列表" itemKey="list">
           <ListSearchToolbar
             keyword={<KeywordInput placeholder="操作人用户名 / 昵称" {...bindKeyword('username')} width={160} />}
-            filters={(
+            filters={
               <>
                 <KeywordInput placeholder="请输入功能模块" {...bindKeyword('module')} width={160} />
                 <KeywordInput placeholder="请输入操作描述" {...bindKeyword('description')} width={160} />
-                <FilterSelect
-                  placeholder="全部请求方法"
-                  items={METHOD_OPTIONS}
-                  {...bind('method')}
-                  width={140}
-                />
+                <FilterSelect placeholder="全部请求方法" items={METHOD_OPTIONS} {...bind('method')} width={140} />
                 <KeywordInput placeholder="请输入请求路径" {...bindKeyword('path')} width={180} />
                 <KeywordInput placeholder="请输入 IP 地址" {...bindKeyword('ip')} width={160} />
                 <KeywordInput placeholder="请求/变更内容包含…" {...bindKeyword('content')} width={180} />
-                <StatusSelect
-                  items={OPERATION_LOG_RESULT_OPTIONS}
-                  {...bind('status')}
-                />
+                <StatusSelect items={OPERATION_LOG_RESULT_OPTIONS} {...bind('status')} />
                 <FilterSelect
                   placeholder="全部操作来源"
                   items={IMPERSONATED_OPTIONS}
@@ -130,15 +148,17 @@ export default function OperationLogsPage() {
                 <NumberFilter placeholder="耗时 ≥ (ms)" min={0} {...bind('minDurationMs')} />
                 <NumberFilter placeholder="耗时 ≤ (ms)" min={0} {...bind('maxDurationMs')} />
               </>
-            )}
+            }
             onSearch={handleSearch}
             onReset={handleReset}
-            actions={(
+            actions={
               <>
                 <ExportButton entity="system.operation-logs" query={filterQuery} />
-                {hasPermission('system:log:operation:clean') && <ClearLogsButtons allowClearAll loading={clearLogsLoading} onClear={clearLogs.openClearModal} />}
+                {hasPermission('system:log:operation:clean') && (
+                  <ClearLogsButtons allowClearAll loading={clearLogsLoading} onClear={clearLogs.openClearModal} />
+                )}
               </>
-            )}
+            }
             filterTitle="操作日志筛选"
             actionTitle="日志操作"
           />

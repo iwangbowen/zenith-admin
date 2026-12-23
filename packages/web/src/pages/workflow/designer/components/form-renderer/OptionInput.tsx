@@ -15,16 +15,31 @@ interface OptionInputProps {
   placeholder?: string;
 }
 
-function OptionInput({ value, onChange, disabled, mode, options, allowOther, placeholder }: Readonly<OptionInputProps>) {
+function OptionInput({
+  value,
+  onChange,
+  disabled,
+  mode,
+  options,
+  allowOther,
+  placeholder,
+}: Readonly<OptionInputProps>) {
   const known = new Set(options.map((o) => o.value));
   const valueIsOther = allowOther && value != null && value !== '' && !known.has(value);
   const [otherMode, setOtherMode] = useState(!!valueIsOther);
-  useEffect(() => { if (valueIsOther) setOtherMode(true); }, [valueIsOther]);
+  useEffect(() => {
+    if (valueIsOther) setOtherMode(true);
+  }, [valueIsOther]);
   const showOther = !!allowOther && (otherMode || !!valueIsOther);
   const controlValue = showOther ? OTHER_VALUE : value;
   const pick = (v: string) => {
-    if (v === OTHER_VALUE) { setOtherMode(true); onChange?.(''); }
-    else { setOtherMode(false); onChange?.(v); }
+    if (v === OTHER_VALUE) {
+      setOtherMode(true);
+      onChange?.('');
+    } else {
+      setOtherMode(false);
+      onChange?.(v);
+    }
   };
   const otherInput = showOther ? (
     <Input
@@ -62,7 +77,9 @@ function OptionInput({ value, onChange, disabled, mode, options, allowOther, pla
         onChange={(v) => pick(String(v))}
       >
         {options.map((o) => (
-          <Select.Option key={o.value} value={o.value} disabled={o.disabled}>{optionLabelNode(o)}</Select.Option>
+          <Select.Option key={o.value} value={o.value} disabled={o.disabled}>
+            {optionLabelNode(o)}
+          </Select.Option>
         ))}
         {allowOther && <Select.Option value={OTHER_VALUE}>其他…</Select.Option>}
       </Select>

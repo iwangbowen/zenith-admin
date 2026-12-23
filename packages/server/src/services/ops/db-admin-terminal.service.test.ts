@@ -1,9 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { APP_TIME_ZONE } from '../../lib/datetime';
-import {
-  buildPsqlLaunch,
-  parseDbTerminalShellType,
-} from './db-admin-terminal.service';
+import { buildPsqlLaunch, parseDbTerminalShellType } from './db-admin-terminal.service';
 
 describe('parseDbTerminalShellType', () => {
   it('识别只读与读写标识', () => {
@@ -21,8 +18,12 @@ describe('parseDbTerminalShellType', () => {
 
 describe('buildPsqlLaunch', () => {
   const params = {
-    host: 'localhost', port: '5432', user: 'postgres', password: 'pw',
-    database: 'zenith_admin', sslMode: null,
+    host: 'localhost',
+    port: '5432',
+    user: 'postgres',
+    password: 'pw',
+    database: 'zenith_admin',
+    sslMode: null,
   };
 
   it('凭据只进环境变量，不进程序参数', () => {
@@ -35,9 +36,12 @@ describe('buildPsqlLaunch', () => {
 
   it('会话时区固定为业务时区；只读模式注入 default_transaction_read_only，角色可用时同时切换到只读角色', () => {
     const timeZoneOption = `-c TimeZone=${APP_TIME_ZONE}`;
-    expect(buildPsqlLaunch('ro', 'psql', params).env.PGOPTIONS).toBe(`${timeZoneOption} -c default_transaction_read_only=on`);
-    expect(buildPsqlLaunch('ro', 'psql', params, { readonlyRole: true }).env.PGOPTIONS)
-      .toBe(`${timeZoneOption} -c default_transaction_read_only=on -c role=zenith_readonly`);
+    expect(buildPsqlLaunch('ro', 'psql', params).env.PGOPTIONS).toBe(
+      `${timeZoneOption} -c default_transaction_read_only=on`,
+    );
+    expect(buildPsqlLaunch('ro', 'psql', params, { readonlyRole: true }).env.PGOPTIONS).toBe(
+      `${timeZoneOption} -c default_transaction_read_only=on -c role=zenith_readonly`,
+    );
     expect(buildPsqlLaunch('rw', 'psql', params).env.PGOPTIONS).toBe(timeZoneOption);
     expect(buildPsqlLaunch('rw', 'psql', params, { readonlyRole: true }).env.PGOPTIONS).toBe(timeZoneOption);
   });

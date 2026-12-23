@@ -75,8 +75,7 @@ export const httpLoggerMiddleware = createMiddleware(async (c, next) => {
   // GET 不携带请求体，查询参数就是它的「请求数据」，只记 path 会让这类请求在日志里
   // 看起来没有任何入参（与异常采集的 `c.req.url` 口径对齐）。
   const searchIndex = c.req.url.indexOf('?');
-  const requestTarget = (searchIndex === -1 ? path : `${path}${c.req.url.slice(searchIndex)}`)
-    .slice(0, MAX_URL_LENGTH);
+  const requestTarget = (searchIndex === -1 ? path : `${path}${c.req.url.slice(searchIndex)}`).slice(0, MAX_URL_LENGTH);
 
   const method = c.req.method.toUpperCase();
   const startedAt = Date.now();
@@ -116,12 +115,11 @@ export const httpLoggerMiddleware = createMiddleware(async (c, next) => {
     phase: 'request',
     method,
     url: requestTarget,
-    requestHeaders: (level === 'headers' || level === 'full')
-      ? redactHeaders(rawRequestHeaders)
-      : undefined,
-    requestBody: (level === 'body' || level === 'full') && rawRequestBody !== undefined
-      ? truncateBody(safeRedactBody(rawRequestBody), inCfg.maxBodyBytes)
-      : undefined,
+    requestHeaders: level === 'headers' || level === 'full' ? redactHeaders(rawRequestHeaders) : undefined,
+    requestBody:
+      (level === 'body' || level === 'full') && rawRequestBody !== undefined
+        ? truncateBody(safeRedactBody(rawRequestBody), inCfg.maxBodyBytes)
+        : undefined,
     timestamp: requestTimestamp,
   };
 

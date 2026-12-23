@@ -47,7 +47,9 @@ const deleteRoute_ = defineContractRoute(iotDeviceGroupContract.remove, {
   },
 });
 
-mountCrud(iotGroupsRouter, iotDeviceGroupContract,
+mountCrud(
+  iotGroupsRouter,
+  iotDeviceGroupContract,
   { list: listIotDeviceGroups, get: getIotDeviceGroup },
   { exclude: ['create', 'update', 'remove'], responses: { detail: notFound } },
   [allRoute, createRoute_, updateRoute_, deleteRoute_],

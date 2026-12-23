@@ -9,10 +9,21 @@ import { db } from '../../db';
 import { cmsSites, cmsSiteGenerations } from '../../db/schema';
 import { eq } from 'drizzle-orm';
 
-import { searchCmsContents, segmentForQuery, reloadCmsSearchDict, clearHotKeywords } from '../../services/cms/cms-search.service';
 import {
-  listCmsSearchWords, createCmsSearchWord, updateCmsSearchWord, deleteCmsSearchWord,
-  ensureCmsSearchWordExists, mapCmsSearchWord, batchDeleteCmsSearchWords, batchUpdateCmsSearchWords,
+  searchCmsContents,
+  segmentForQuery,
+  reloadCmsSearchDict,
+  clearHotKeywords,
+} from '../../services/cms/cms-search.service';
+import {
+  listCmsSearchWords,
+  createCmsSearchWord,
+  updateCmsSearchWord,
+  deleteCmsSearchWord,
+  ensureCmsSearchWordExists,
+  mapCmsSearchWord,
+  batchDeleteCmsSearchWords,
+  batchUpdateCmsSearchWords,
 } from '../../services/cms/cms-search-words.service';
 
 import { isCmsPlatformAdmin } from '../../services/cms/cms-access';
@@ -22,7 +33,16 @@ const { captureCmsConfiguration } = lazyService(() => import('../../services/cms
 const { assertSiteAccess, ensureCmsSiteExists } = lazyService(() => import('../../services/cms/cms-sites.service'));
 const { assertAllCmsSiteChannelsAccess } = lazyService(() => import('../../services/cms/cms-channels.service'));
 const { withCmsPublicGeneration } = lazyService(() => import('../../services/cms/cms-generation-storage.service'));
-const { createCmsHotword, createCmsHotwordGroup, deleteCmsHotword, deleteCmsHotwordGroup, listCmsHotwordGroups, listCmsHotwords, updateCmsHotword, updateCmsHotwordGroup } = lazyService(() => import('../../services/cms/cms-hotwords.service'));
+const {
+  createCmsHotword,
+  createCmsHotwordGroup,
+  deleteCmsHotword,
+  deleteCmsHotwordGroup,
+  listCmsHotwordGroups,
+  listCmsHotwords,
+  updateCmsHotword,
+  updateCmsHotwordGroup,
+} = lazyService(() => import('../../services/cms/cms-hotwords.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 
@@ -60,10 +80,19 @@ const reindexRoute = defineContractRoute(cmsSearchContract.reindex, {
       const captures: Record<string, CmsCapturedConfiguration> = {};
       for (const site of sites) {
         const frozen = await captureCmsConfiguration(tx, site.id, { configurationTables: ['cms_search_words'] });
-        const [generation] = await tx.select().from(cmsSiteGenerations).where(eq(cmsSiteGenerations.siteId, site.id)).limit(1);
+        const [generation] = await tx
+          .select()
+          .from(cmsSiteGenerations)
+          .where(eq(cmsSiteGenerations.siteId, site.id))
+          .limit(1);
         captures[String(site.id)] = { ...frozen, baseGenerationId: generation?.activeGenerationId ?? null };
       }
-      return persistAsyncTask(tx, { taskType: 'cms-search-reindex', title, tenantId: null, payload: { siteId: siteId ?? null, configurationCaptures: captures } });
+      return persistAsyncTask(tx, {
+        taskType: 'cms-search-reindex',
+        title,
+        tenantId: null,
+        payload: { siteId: siteId ?? null, configurationCaptures: captures },
+      });
     });
     await enqueueAsyncTask(row.id).catch(() => undefined);
     return c.json(okBody(mapAsyncTask(row), '任务已提交，可在任务中心查看进度'), 200);
@@ -131,7 +160,8 @@ const createHotwordGroupRoute = defineContractRoute(cmsSearchContract.hotwordGro
 });
 
 const updateHotwordGroupRoute = defineContractRoute(cmsSearchContract.hotwordGroupUpdate, {
-  handler: async (c) => c.json(okBody(await updateCmsHotwordGroup(c.req.valid('param').id, c.req.valid('json')), '更新成功'), 200),
+  handler: async (c) =>
+    c.json(okBody(await updateCmsHotwordGroup(c.req.valid('param').id, c.req.valid('json')), '更新成功'), 200),
 });
 
 const deleteHotwordGroupRoute = defineContractRoute(cmsSearchContract.hotwordGroupRemove, {
@@ -164,10 +194,24 @@ const deleteHotwordRoute = defineContractRoute(cmsSearchContract.hotwordRemove, 
 
 // /words/batch 与 /hot-keywords/clear 是静态路径，必须早于同前缀的 /{id}
 router.openapiRoutes([
-  testRoute, segmentRoute, reindexRoute,
-  listWordsRoute, createWordRoute, batchUpdateWordsRoute, batchDeleteWordsRoute, updateWordRoute, deleteWordRoute,
-  hotKeywordsRoute, createHotwordRoute, updateHotwordRoute, deleteHotwordRoute, clearHotRoute,
-  hotwordGroupsRoute, createHotwordGroupRoute, updateHotwordGroupRoute, deleteHotwordGroupRoute,
+  testRoute,
+  segmentRoute,
+  reindexRoute,
+  listWordsRoute,
+  createWordRoute,
+  batchUpdateWordsRoute,
+  batchDeleteWordsRoute,
+  updateWordRoute,
+  deleteWordRoute,
+  hotKeywordsRoute,
+  createHotwordRoute,
+  updateHotwordRoute,
+  deleteHotwordRoute,
+  clearHotRoute,
+  hotwordGroupsRoute,
+  createHotwordGroupRoute,
+  updateHotwordGroupRoute,
+  deleteHotwordGroupRoute,
 ] as const);
 
 export default router;

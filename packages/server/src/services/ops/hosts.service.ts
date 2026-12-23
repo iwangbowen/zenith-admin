@@ -43,10 +43,7 @@ function mapHost(row: OpsHostRow): OpsHost {
 }
 
 async function ensureHostExists(id: number): Promise<OpsHostRow> {
-  return requireFirstRow(
-    db.select().from(opsHosts).where(eq(opsHosts.id, id)).limit(1),
-    '主机不存在',
-  );
+  return requireFirstRow(db.select().from(opsHosts).where(eq(opsHosts.id, id)).limit(1), '主机不存在');
 }
 
 export async function listOpsHosts(): Promise<OpsHost[]> {
@@ -70,18 +67,21 @@ function assertCredentialsComplete(input: CreateOpsHostInput): void {
 export async function createOpsHost(input: CreateOpsHostInput): Promise<OpsHost> {
   assertCredentialsComplete(input);
   try {
-    const [row] = await db.insert(opsHosts).values({
-      name: input.name,
-      host: input.host,
-      port: input.port,
-      username: input.username,
-      authType: input.authType,
-      passwordEncrypted: input.password ? encryptSecret(input.password) : null,
-      keyContentEncrypted: input.keyContent ? encryptSecret(input.keyContent) : null,
-      keyPassphraseEncrypted: input.keyPassphrase ? encryptSecret(input.keyPassphrase) : null,
-      enabled: input.enabled,
-      remark: input.remark ?? null,
-    }).returning();
+    const [row] = await db
+      .insert(opsHosts)
+      .values({
+        name: input.name,
+        host: input.host,
+        port: input.port,
+        username: input.username,
+        authType: input.authType,
+        passwordEncrypted: input.password ? encryptSecret(input.password) : null,
+        keyContentEncrypted: input.keyContent ? encryptSecret(input.keyContent) : null,
+        keyPassphraseEncrypted: input.keyPassphrase ? encryptSecret(input.keyPassphrase) : null,
+        enabled: input.enabled,
+        remark: input.remark ?? null,
+      })
+      .returning();
     return mapHost(row);
   } catch (err) {
     rethrowPgUniqueViolation(err, '主机名称已存在');
@@ -139,8 +139,8 @@ export async function updateOpsHost(id: number, input: UpdateOpsHostInput): Prom
   if (input.host !== undefined) patch.host = input.host;
   if (input.port !== undefined) patch.port = input.port;
   if (
-    (input.host !== undefined && input.host !== existing.host)
-    || (input.port !== undefined && input.port !== existing.port)
+    (input.host !== undefined && input.host !== existing.host) ||
+    (input.port !== undefined && input.port !== existing.port)
   ) {
     // 连接端点已变更：旧指纹属于另一端点，必须重新走 TOFU；旧快照也不能继续展示。
     patch.hostKeyFingerprint = null;
@@ -164,16 +164,19 @@ export async function updateOpsHost(id: number, input: UpdateOpsHostInput): Prom
   if (input.remark !== undefined) patch.remark = input.remark || null;
   // 凭据字段:undefined = 不修改;空串 = 清除;非空 = 加密更新
   if (input.password !== undefined) patch.passwordEncrypted = input.password ? encryptSecret(input.password) : null;
-  if (input.keyContent !== undefined) patch.keyContentEncrypted = input.keyContent ? encryptSecret(input.keyContent) : null;
-  if (input.keyPassphrase !== undefined) patch.keyPassphraseEncrypted = input.keyPassphrase ? encryptSecret(input.keyPassphrase) : null;
-  const connectionChanged = input.host !== undefined
-    || input.port !== undefined
-    || input.username !== undefined
-    || input.authType !== undefined
-    || input.password !== undefined
-    || input.keyContent !== undefined
-    || input.keyPassphrase !== undefined
-    || input.enabled === false;
+  if (input.keyContent !== undefined)
+    patch.keyContentEncrypted = input.keyContent ? encryptSecret(input.keyContent) : null;
+  if (input.keyPassphrase !== undefined)
+    patch.keyPassphraseEncrypted = input.keyPassphrase ? encryptSecret(input.keyPassphrase) : null;
+  const connectionChanged =
+    input.host !== undefined ||
+    input.port !== undefined ||
+    input.username !== undefined ||
+    input.authType !== undefined ||
+    input.password !== undefined ||
+    input.keyContent !== undefined ||
+    input.keyPassphrase !== undefined ||
+    input.enabled === false;
   if (connectionChanged) patch.connectionVersion = existing.connectionVersion + 1;
   // 连接地址 / 凭据变更后旧连接必须失效
   try {
@@ -201,14 +204,17 @@ export async function resetOpsHostKey(id: number): Promise<void> {
   const existing = await ensureHostExists(id);
   evictHostConnection(id);
   endSessionsByTarget(`host:${id}`, 'terminated_by_admin');
-  await db.update(opsHosts).set({
-    hostKeyFingerprint: null,
-    connectionVersion: existing.connectionVersion + 1,
-    status: 'unknown',
-    snapshot: null,
-    probedAt: null,
-    probeError: null,
-  }).where(eq(opsHosts.id, id));
+  await db
+    .update(opsHosts)
+    .set({
+      hostKeyFingerprint: null,
+      connectionVersion: existing.connectionVersion + 1,
+      status: 'unknown',
+      snapshot: null,
+      probedAt: null,
+      probeError: null,
+    })
+    .where(eq(opsHosts.id, id));
 }
 
 // ─── 探测 ─────────────────────────────────────────────────────────────────────
@@ -292,20 +298,28 @@ export async function probeOpsHost(id: number): Promise<OpsHost> {
     const executor = await getRemoteExecutor(id);
     const { stdout } = await executor.exec('sh', ['-c', SNAPSHOT_SCRIPT], { timeoutMs: 15_000 });
     const snapshot = parseSnapshotOutput(stdout);
-    const [updated] = await db.update(opsHosts).set({
-      status: 'online',
-      snapshot,
-      probedAt: new Date(),
-      probeError: null,
-    }).where(eq(opsHosts.id, id)).returning();
+    const [updated] = await db
+      .update(opsHosts)
+      .set({
+        status: 'online',
+        snapshot,
+        probedAt: new Date(),
+        probeError: null,
+      })
+      .where(eq(opsHosts.id, id))
+      .returning();
     return mapHost(updated);
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
-    const [updated] = await db.update(opsHosts).set({
-      status: 'offline',
-      probedAt: new Date(),
-      probeError: message.slice(0, 500),
-    }).where(eq(opsHosts.id, id)).returning();
+    const [updated] = await db
+      .update(opsHosts)
+      .set({
+        status: 'offline',
+        probedAt: new Date(),
+        probeError: message.slice(0, 500),
+      })
+      .where(eq(opsHosts.id, id))
+      .returning();
     return mapHost(updated);
   }
 }
@@ -320,7 +334,8 @@ export async function probeAllOpsHosts(): Promise<{ total: number; online: numbe
     for (let item = queue.shift(); item; item = queue.shift()) {
       try {
         const result = await probeOpsHost(item.id);
-        if (result.status === 'online') online += 1; else offline += 1;
+        if (result.status === 'online') online += 1;
+        else offline += 1;
       } catch (err) {
         offline += 1;
         logger.warn({ err, hostId: item.id }, '[ops-hosts] 主机探测异常');

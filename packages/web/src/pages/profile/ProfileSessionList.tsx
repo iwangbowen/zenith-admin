@@ -42,34 +42,42 @@ export function SessionList({
           key={session.tokenId}
           align="center"
           className="session-list-item"
-          main={(
+          main={
             <div className="session-list-main">
               <SessionClientIcon client={session.client} size={16} className="session-list-client" />
               <Text strong>{session.browser}</Text>
-              <Text type="tertiary" size="small">{SESSION_CLIENT_KIND_LABELS[session.client] ?? session.client}</Text>
-              {session.isCurrent && <Tag color="blue" size="small">当前设备</Tag>}
+              <Text type="tertiary" size="small">
+                {SESSION_CLIENT_KIND_LABELS[session.client] ?? session.client}
+              </Text>
+              {session.isCurrent && (
+                <Tag color="blue" size="small">
+                  当前设备
+                </Tag>
+              )}
               <Text type="tertiary" size="small" className="session-list-meta">
                 {session.os} · {session.location ? `${session.location}（${session.ip}）` : `IP: ${session.ip}`}
                 {' · '}登录 <DateTimeText value={session.loginAt} />
                 {' · '}活跃 <DateTimeText value={session.lastActiveAt} />
               </Text>
             </div>
-          )}
-          extra={!session.isCurrent && (
-            <Button
-              theme="borderless"
-              type="danger"
-              size="small"
-              onClick={() => {
-                confirmDanger({
-                  title: '确定要退出该设备吗？',
-                  onOk: () => onKick(session.tokenId),
-                });
-              }}
-            >
-              退出
-            </Button>
-          )}
+          }
+          extra={
+            !session.isCurrent && (
+              <Button
+                theme="borderless"
+                type="danger"
+                size="small"
+                onClick={() => {
+                  confirmDanger({
+                    title: '确定要退出该设备吗？',
+                    onOk: () => onKick(session.tokenId),
+                  });
+                }}
+              >
+                退出
+              </Button>
+            )
+          }
         />
       )}
     />

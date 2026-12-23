@@ -25,9 +25,20 @@ interface SearchParams {
 }
 
 export default function HandledPage() {
-  const { sort, sortColumn, changeSort } = useServerTableSort(['myActionAt'] as const, { defaultSort: { sortBy: 'myActionAt', sortOrder: 'desc' } });
-  const { page, pageSize, resetPage, buildPagination, bindKeyword, submittedParams, handleSearch, handleReset, applySearch } =
-    useListSearch<SearchParams>({ defaults: { keyword: '' }, listKey: workflowInstanceKeys.handledLists });
+  const { sort, sortColumn, changeSort } = useServerTableSort(['myActionAt'] as const, {
+    defaultSort: { sortBy: 'myActionAt', sortOrder: 'desc' },
+  });
+  const {
+    page,
+    pageSize,
+    resetPage,
+    buildPagination,
+    bindKeyword,
+    submittedParams,
+    handleSearch,
+    handleReset,
+    applySearch,
+  } = useListSearch<SearchParams>({ defaults: { keyword: '' }, listKey: workflowInstanceKeys.handledLists });
   const [detailVisible, setDetailVisible] = useState(false);
   const [selectedId, setSelectedId] = useState<number | null>(null);
 
@@ -47,16 +58,23 @@ export default function HandledPage() {
     workflowDefinitionNameColumn<WorkflowHandledInstanceItem>(),
     workflowInitiatorColumn<WorkflowHandledInstanceItem>(),
     {
-      title: '处理节点', dataIndex: 'handledTask', width: 180,
+      title: '处理节点',
+      dataIndex: 'handledTask',
+      width: 180,
       render: (_value, record) => renderEllipsis(record.handledTask.nodeName),
     },
     {
-      title: '审批轮次', dataIndex: 'handledTask', key: 'handledRound', width: 90,
+      title: '审批轮次',
+      dataIndex: 'handledTask',
+      key: 'handledRound',
+      width: 90,
       render: (_value, record) => `第 ${record.handledTask.round} 轮`,
     },
     {
       title: '我的处理',
-      dataIndex: 'handledTask', key: 'handledDecision', width: 170,
+      dataIndex: 'handledTask',
+      key: 'handledDecision',
+      width: 170,
       render: (_value, record) => <WorkflowHandledTaskTag task={record.handledTask} />,
     },
     { ...dateTimeColumn('处理时间', 'myActionAt'), ...sortColumn('myActionAt') },
@@ -64,9 +82,7 @@ export default function HandledPage() {
     createOperationColumn<WorkflowHandledInstanceItem>({
       width: 100,
       desktopInlineKeys: ['detail'],
-      actions: (record) => [
-        { key: 'detail', label: '详情', onClick: () => openDetail(record.id) },
-      ],
+      actions: (record) => [{ key: 'detail', label: '详情', onClick: () => openDetail(record.id) }],
     }),
   ];
 
@@ -79,7 +95,9 @@ export default function HandledPage() {
       />
       <ListSearchToolbar
         className="workflow-approval-search"
-        keyword={<KeywordInput placeholder="搜索申请标题 / 业务编号 / 流程名称" {...bindKeyword('keyword')} width={360} />}
+        keyword={
+          <KeywordInput placeholder="搜索申请标题 / 业务编号 / 流程名称" {...bindKeyword('keyword')} width={360} />
+        }
         onSearch={handleSearch}
         onReset={handleReset}
       />

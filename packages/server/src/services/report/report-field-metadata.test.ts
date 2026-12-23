@@ -1,8 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  buildReportFieldMetadataMap,
-  isNumericReportField,
-} from './report-field-metadata';
+import { buildReportFieldMetadataMap, isNumericReportField } from './report-field-metadata';
 
 describe('report field metadata', () => {
   it('combines base and computed fields by name', () => {

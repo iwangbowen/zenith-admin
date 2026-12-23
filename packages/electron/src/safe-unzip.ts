@@ -96,10 +96,11 @@ export async function safeExtractZip(zipPath: string, targetDir: string): Promis
           let written = 0;
           stream.on('data', (chunk: Buffer) => {
             written += chunk.length;
-            if (written > entry.uncompressedSize) stream.emit('error', new Error(`热更包条目实际大小与声明不符：${entry.fileName}`));
+            if (written > entry.uncompressedSize)
+              stream.emit('error', new Error(`热更包条目实际大小与声明不符：${entry.fileName}`));
           });
           // 只保留常规文件权限位，去掉 setuid / setgid / sticky
-          const mode = (entryMode(entry) & 0o777) || 0o644;
+          const mode = entryMode(entry) & 0o777 || 0o644;
           await pipeline(stream, createWriteStream(dest, { mode, flags: 'wx' }));
           zip.readEntry();
         })().catch((err) => {

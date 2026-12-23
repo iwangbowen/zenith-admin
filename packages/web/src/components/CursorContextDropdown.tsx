@@ -32,12 +32,7 @@ function getPopupContainer(): HTMLElement {
 }
 
 /** Semi Dropdown adapter for menus that must open at the pointer coordinates. */
-export function CursorContextDropdown({
-  point,
-  contextKey,
-  render,
-  onClose,
-}: Readonly<CursorContextDropdownProps>) {
+export function CursorContextDropdown({ point, contextKey, render, onClose }: Readonly<CursorContextDropdownProps>) {
   const rePosKey = `${contextKey}:${point.x}:${point.y}`;
   const closedKeyRef = useRef<string | null>(null);
 
@@ -59,7 +54,9 @@ export function CursorContextDropdown({
       clickToHide
       closeOnEsc
       onClickOutSide={closeOnce}
-      onVisibleChange={(visible) => { if (!visible) closeOnce(); }}
+      onVisibleChange={(visible) => {
+        if (!visible) closeOnce();
+      }}
     >
       <span
         aria-hidden="true"

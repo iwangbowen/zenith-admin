@@ -15,15 +15,33 @@ export type ReverseSubjectAnchorResolver = (
   key: string,
   access: RelationAccessContext,
 ) => Promise<VisibleEntityAnchor>;
-export type ReverseSubjectBatchResolver = (refs: readonly VisibleEntityAnchor['ref'][], access: RelationAccessContext) => Promise<Map<string, VisibleEntityAnchor>>;
+export type ReverseSubjectBatchResolver = (
+  refs: readonly VisibleEntityAnchor['ref'][],
+  access: RelationAccessContext,
+) => Promise<Map<string, VisibleEntityAnchor>>;
 
 const SUBJECT_SCAN_LIMIT = 512;
 const SUBJECT_BATCH_SIZE = 32;
 const capabilities = { view: true, open: true };
 const sources = [
-  { type: 'notification.outbox', table: notificationOutboxSubjects, parentId: notificationOutboxSubjects.outboxId, permission: 'system:notify-policy:list' },
-  { type: 'tasks.async', table: asyncTaskSubjects, parentId: asyncTaskSubjects.taskId, permission: 'system:async-task:list' },
-  { type: 'platform.operation-log', table: operationLogSubjects, parentId: operationLogSubjects.operationLogId, permission: 'system:log:operation' },
+  {
+    type: 'notification.outbox',
+    table: notificationOutboxSubjects,
+    parentId: notificationOutboxSubjects.outboxId,
+    permission: 'system:notify-policy:list',
+  },
+  {
+    type: 'tasks.async',
+    table: asyncTaskSubjects,
+    parentId: asyncTaskSubjects.taskId,
+    permission: 'system:async-task:list',
+  },
+  {
+    type: 'platform.operation-log',
+    table: operationLogSubjects,
+    parentId: operationLogSubjects.operationLogId,
+    permission: 'system:log:operation',
+  },
 ] as const;
 
 /** The registry signs and binds this tuple to source, section, tenant and effective principal. */
@@ -52,13 +70,24 @@ export function reverseSubjectProviders(
       sourceType: source.type,
       key: relationKey,
       permissions: [source.permission],
-      descriptor: { key: relationKey, labelKey: 'relation.common.subjects', targetTypes: [...supported],
-        kind: 'direct', cardinality: 'many', capabilities, filters: { keyword: true } },
+      descriptor: {
+        key: relationKey,
+        labelKey: 'relation.common.subjects',
+        targetTypes: [...supported],
+        kind: 'direct',
+        cardinality: 'many',
+        capabilities,
+        filters: { keyword: true },
+      },
       async list(anchor, { cursor, limit, access, filters }) {
         assertRelationBudget(access);
         if (anchor.ref.type !== source.type) throw new HTTPException(404, { message: '来源记录不存在或无权查看' });
         const authorized = await resolveAnchor(source.type, anchor.ref.key, access);
-        if (authorized.tenantId !== anchor.tenantId || authorized.ref.type !== source.type || authorized.ref.key !== anchor.ref.key) {
+        if (
+          authorized.tenantId !== anchor.tenantId ||
+          authorized.ref.type !== source.type ||
+          authorized.ref.key !== anchor.ref.key
+        ) {
           throw new HTTPException(404, { message: '来源记录不存在或无权查看' });
         }
         const parentId = Number(authorized.ref.key);
@@ -74,12 +103,27 @@ export function reverseSubjectProviders(
         const keyColumn = sql<string>`${source.table.entityKey} collate "C"`;
         while (visible.length <= limit) {
           assertRelationBudget(access);
-          if (scanned >= SUBJECT_SCAN_LIMIT || (scanned > 0 && access.deadlineAt && access.deadlineAt - performance.now() < 150)) break;
+          if (
+            scanned >= SUBJECT_SCAN_LIMIT ||
+            (scanned > 0 && access.deadlineAt && access.deadlineAt - performance.now() < 150)
+          )
+            break;
           const batchSize = Math.min(Math.max(SUBJECT_BATCH_SIZE, limit + 1), SUBJECT_SCAN_LIMIT - scanned);
-          const rows = await access.db.selectDistinct({ type: typeColumn, key: keyColumn }).from(source.table).where(buildWhere(
-            eq(source.parentId, parentId), exactTenantCondition(source.table.tenantId, authorized.tenantId), tenantCondition(source.table, access.user),
-            after ? or(gt(typeColumn, after[0]), and(eq(typeColumn, after[0]), gt(keyColumn, after[1]))) : undefined,
-          )).orderBy(asc(typeColumn), asc(keyColumn)).limit(batchSize);
+          const rows = await access.db
+            .selectDistinct({ type: typeColumn, key: keyColumn })
+            .from(source.table)
+            .where(
+              buildWhere(
+                eq(source.parentId, parentId),
+                exactTenantCondition(source.table.tenantId, authorized.tenantId),
+                tenantCondition(source.table, access.user),
+                after
+                  ? or(gt(typeColumn, after[0]), and(eq(typeColumn, after[0]), gt(keyColumn, after[1])))
+                  : undefined,
+              ),
+            )
+            .orderBy(asc(typeColumn), asc(keyColumn))
+            .limit(batchSize);
           const candidates = rows.flatMap((row) => {
             const parsed = canonicalEntityRefSchema.safeParse(row);
             return parsed.success && supported.has(parsed.data.type) ? [parsed.data] : [];
@@ -95,16 +139,25 @@ export function reverseSubjectProviders(
             if (!target) continue;
             if (target.tenantId !== authorized.tenantId) continue;
             if (!matchesRelationKeyword(filters?.keyword, target.title, target.ref.key)) continue;
-            visible.push({ cursor: after, item: { ref: target.ref, title: target.title.slice(0, 160), relationKey, capabilities } });
+            visible.push({
+              cursor: after,
+              item: { ref: target.ref, title: target.title.slice(0, 160), relationKey, capabilities },
+            });
             if (visible.length > limit) break;
           }
-          if (rows.length < batchSize && visible.length <= limit) { exhausted = true; break; }
+          if (rows.length < batchSize && visible.length <= limit) {
+            exhausted = true;
+            break;
+          }
         }
         assertRelationBudget(access);
         const shown = visible.slice(0, limit);
         const hasMore = visible.length > limit || !exhausted;
-        return { items: shown.map(({ item }) => item), hasMore,
-          nextCursor: hasMore ? JSON.stringify(visible.length > limit ? shown[shown.length - 1].cursor : after) : null };
+        return {
+          items: shown.map(({ item }) => item),
+          hasMore,
+          nextCursor: hasMore ? JSON.stringify(visible.length > limit ? shown[shown.length - 1].cursor : after) : null,
+        };
       },
     };
   });

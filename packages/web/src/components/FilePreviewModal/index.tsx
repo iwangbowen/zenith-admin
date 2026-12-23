@@ -6,7 +6,26 @@ import { X } from 'lucide-react';
 import { fileContract } from '@zenith/shared/platform';
 import { contractKey } from '@/lib/contract-query';
 import { useThemeController } from '@/providers/theme-controller';
-import { fetchManagedFileBlob, resolveFileMimeType, isSpreadsheetFile, isWordFile, isPresentationFile, isOfdFile, isEmailFile, isMindMapFile, isDrawingFile, isDataAssetFile, isGeoFile, isMarkdownFile, isPlainTextFile, isArchiveFile, isJsonFile, isSvgFile, isCodeFile, getFileTypeIcon } from '@/utils/file-utils';
+import {
+  fetchManagedFileBlob,
+  resolveFileMimeType,
+  isSpreadsheetFile,
+  isWordFile,
+  isPresentationFile,
+  isOfdFile,
+  isEmailFile,
+  isMindMapFile,
+  isDrawingFile,
+  isDataAssetFile,
+  isGeoFile,
+  isMarkdownFile,
+  isPlainTextFile,
+  isArchiveFile,
+  isJsonFile,
+  isSvgFile,
+  isCodeFile,
+  getFileTypeIcon,
+} from '@/utils/file-utils';
 import AppModal from '@/components/AppModal';
 import type { CSSProperties, ReactNode } from 'react';
 import './filePreview.css';
@@ -39,10 +58,41 @@ interface FilePreviewModalProps {
   style?: CSSProperties;
 }
 
-type PreviewKind = 'spreadsheet' | 'word' | 'presentation' | 'ofd' | 'email' | 'mindmap' | 'drawing' | 'dataAsset' | 'geo' | 'archive' | 'markdown' | 'plainText' | 'json' | 'svg' | 'code' | 'pdf' | 'audio' | 'video';
+type PreviewKind =
+  | 'spreadsheet'
+  | 'word'
+  | 'presentation'
+  | 'ofd'
+  | 'email'
+  | 'mindmap'
+  | 'drawing'
+  | 'dataAsset'
+  | 'geo'
+  | 'archive'
+  | 'markdown'
+  | 'plainText'
+  | 'json'
+  | 'svg'
+  | 'code'
+  | 'pdf'
+  | 'audio'
+  | 'video';
 
 type PreviewData =
-  | { kind: 'spreadsheet' | 'word' | 'presentation' | 'ofd' | 'email' | 'mindmap' | 'drawing' | 'dataAsset' | 'geo' | 'archive'; file: File }
+  | {
+      kind:
+        | 'spreadsheet'
+        | 'word'
+        | 'presentation'
+        | 'ofd'
+        | 'email'
+        | 'mindmap'
+        | 'drawing'
+        | 'dataAsset'
+        | 'geo'
+        | 'archive';
+      file: File;
+    }
   | { kind: 'markdown'; text: string }
   | { kind: 'plainText'; text: string }
   | { kind: 'json'; text: string }
@@ -59,7 +109,16 @@ function revokePreviewUrl(data: PreviewData | undefined) {
 }
 
 /** 懒加载预览面板的统一弹窗外壳：AppModal + Suspense 加载兜底（各分支仅宽高不同） */
-function PreviewModalShell({ title, onCancel, fullscreen, onToggleFullscreen, presentation = 'modal', width, viewportHeight, children }: Readonly<{
+function PreviewModalShell({
+  title,
+  onCancel,
+  fullscreen,
+  onToggleFullscreen,
+  presentation = 'modal',
+  width,
+  viewportHeight,
+  children,
+}: Readonly<{
   title: ReactNode;
   onCancel: () => void;
   fullscreen: boolean;
@@ -81,7 +140,13 @@ function PreviewModalShell({ title, onCancel, fullscreen, onToggleFullscreen, pr
       onToggleFullscreen={onToggleFullscreen}
       width={width}
       centered
-      bodyStyle={{ padding: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden', height: presentation === 'fullscreen' || fullscreen ? 'calc(100vh - 40px)' : `calc(${viewportHeight} - 40px)` }}
+      bodyStyle={{
+        padding: 0,
+        display: 'flex',
+        flexDirection: 'column',
+        overflow: 'hidden',
+        height: presentation === 'fullscreen' || fullscreen ? 'calc(100vh - 40px)' : `calc(${viewportHeight} - 40px)`,
+      }}
       keepDOM={false}
     >
       <Suspense
@@ -98,7 +163,12 @@ function PreviewModalShell({ title, onCancel, fullscreen, onToggleFullscreen, pr
 }
 
 /** 侧边栏预览外壳：标题栏与页面并列，不遮挡主内容（非 PDF 预览使用；PDF 自带标题栏） */
-function PreviewSidebarShell({ title, onClose, hideHeader = false, children }: Readonly<{
+function PreviewSidebarShell({
+  title,
+  onClose,
+  hideHeader = false,
+  children,
+}: Readonly<{
   title: ReactNode;
   onClose: () => void;
   hideHeader?: boolean;
@@ -146,13 +216,10 @@ export default function FilePreviewModal({
 }: Readonly<FilePreviewModalProps>) {
   const [fullscreen, setFullscreen] = useState(false);
   const toggleFullscreen = useCallback(() => {
-    setFullscreen(f => !f);
+    setFullscreen((f) => !f);
   }, []);
   const { isDark } = useThemeController();
-  const resolvedMimeType = useMemo(
-    () => resolveFileMimeType(mimeType, fileName),
-    [fileName, mimeType],
-  );
+  const resolvedMimeType = useMemo(() => resolveFileMimeType(mimeType, fileName), [fileName, mimeType]);
 
   const previewKind = useMemo<PreviewKind | 'unsupported' | 'image' | null>(() => {
     if (!resolvedMimeType) return null;
@@ -184,10 +251,29 @@ export default function FilePreviewModal({
 
   // 非契约 blob 通道（任意文件地址经 fetchManagedFileBlob 取二进制并按类型加工），保留手写 useQuery，key 取文件内容契约 key 追加预览段
   const previewQuery = useQuery({
-    queryKey: [...contractKey(fileContract.content), 'preview', visible, fileUrl, fileName, resolvedMimeType, previewKind],
+    queryKey: [
+      ...contractKey(fileContract.content),
+      'preview',
+      visible,
+      fileUrl,
+      fileName,
+      resolvedMimeType,
+      previewKind,
+    ],
     queryFn: async (): Promise<PreviewData> => {
       const blob = await fetchManagedFileBlob(fileUrl);
-      if (previewKind === 'spreadsheet' || previewKind === 'word' || previewKind === 'presentation' || previewKind === 'ofd' || previewKind === 'email' || previewKind === 'mindmap' || previewKind === 'drawing' || previewKind === 'dataAsset' || previewKind === 'geo' || previewKind === 'archive') {
+      if (
+        previewKind === 'spreadsheet' ||
+        previewKind === 'word' ||
+        previewKind === 'presentation' ||
+        previewKind === 'ofd' ||
+        previewKind === 'email' ||
+        previewKind === 'mindmap' ||
+        previewKind === 'drawing' ||
+        previewKind === 'dataAsset' ||
+        previewKind === 'geo' ||
+        previewKind === 'archive'
+      ) {
         return {
           kind: previewKind,
           file: new File([blob], fileName, { type: resolvedMimeType || blob.type }),
@@ -252,10 +338,7 @@ export default function FilePreviewModal({
   const previewTitle: ReactNode = (
     <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
       {getFileTypeIcon(mimeType, 15, fileName)}
-      <Typography.Text
-        ellipsis={{ showTooltip: true }}
-        style={{ fontSize: 13, fontWeight: 500, minWidth: 0 }}
-      >
+      <Typography.Text ellipsis={{ showTooltip: true }} style={{ fontSize: 13, fontWeight: 500, minWidth: 0 }}>
         {fileName}
       </Typography.Text>
     </div>
@@ -304,7 +387,13 @@ export default function FilePreviewModal({
         fullscreenable={false}
         centered
         keepDOM={false}
-        bodyStyle={{ display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 40, height: presentation === 'fullscreen' ? '100vh' : undefined }}
+        bodyStyle={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          padding: 40,
+          height: presentation === 'fullscreen' ? '100vh' : undefined,
+        }}
       >
         <Spin size="large" tip="加载中..." />
       </AppModal>
@@ -339,7 +428,12 @@ export default function FilePreviewModal({
         fullScreen={presentation === 'fullscreen' || fullscreen}
         width={presentation === 'fullscreen' ? '100vw' : 'min(1100px, 92vw)'}
         centered
-        bodyStyle={{ padding: 0, display: 'flex', overflow: 'hidden', height: presentation === 'fullscreen' || fullscreen ? '100vh' : '88vh' }}
+        bodyStyle={{
+          padding: 0,
+          display: 'flex',
+          overflow: 'hidden',
+          height: presentation === 'fullscreen' || fullscreen ? '100vh' : '88vh',
+        }}
         closable={false}
         keepDOM={false}
       >
@@ -362,9 +456,28 @@ export default function FilePreviewModal({
     );
   }
 
-  if (previewData?.kind === 'spreadsheet' || previewData?.kind === 'word' || previewData?.kind === 'presentation' || previewData?.kind === 'ofd' || previewData?.kind === 'email' || previewData?.kind === 'mindmap' || previewData?.kind === 'drawing' || previewData?.kind === 'dataAsset' || previewData?.kind === 'geo' || previewData?.kind === 'archive') {
+  if (
+    previewData?.kind === 'spreadsheet' ||
+    previewData?.kind === 'word' ||
+    previewData?.kind === 'presentation' ||
+    previewData?.kind === 'ofd' ||
+    previewData?.kind === 'email' ||
+    previewData?.kind === 'mindmap' ||
+    previewData?.kind === 'drawing' ||
+    previewData?.kind === 'dataAsset' ||
+    previewData?.kind === 'geo' ||
+    previewData?.kind === 'archive'
+  ) {
     const isPresentation = previewData.kind === 'presentation';
-    const isWide = previewData.kind === 'spreadsheet' || previewData.kind === 'archive' || previewData.kind === 'email' || previewData.kind === 'mindmap' || previewData.kind === 'drawing' || previewData.kind === 'dataAsset' || previewData.kind === 'geo' || isPresentation;
+    const isWide =
+      previewData.kind === 'spreadsheet' ||
+      previewData.kind === 'archive' ||
+      previewData.kind === 'email' ||
+      previewData.kind === 'mindmap' ||
+      previewData.kind === 'drawing' ||
+      previewData.kind === 'dataAsset' ||
+      previewData.kind === 'geo' ||
+      isPresentation;
     return renderPreviewShell(
       <FileViewerPreviewPanel file={previewData.file} style={{ flex: 1 }} />,
       isWide ? 'min(1200px, 94vw)' : 'min(960px, 92vw)',
@@ -376,11 +489,7 @@ export default function FilePreviewModal({
     const isRawText = previewData.text.startsWith('\u0000PLAINTEXT\u0000');
     const displayContent = isRawText ? previewData.text.slice('\u0000PLAINTEXT\u0000'.length) : previewData.text;
     return renderPreviewShell(
-      <MarkdownPreviewPanel
-        content={displayContent}
-        rawText={isRawText}
-        style={{ flex: 1, minHeight: 0 }}
-      />,
+      <MarkdownPreviewPanel content={displayContent} rawText={isRawText} style={{ flex: 1, minHeight: 0 }} />,
       'min(900px, 92vw)',
       '90vh',
     );
@@ -396,11 +505,7 @@ export default function FilePreviewModal({
 
   if (previewData?.kind === 'code' || previewData?.kind === 'plainText') {
     return renderPreviewShell(
-      <MonacoPreviewPanel
-        content={previewData.text}
-        fileName={fileName}
-        style={{ flex: 1, minHeight: 0 }}
-      />,
+      <MonacoPreviewPanel content={previewData.text} fileName={fileName} style={{ flex: 1, minHeight: 0 }} />,
       'min(1100px, 92vw)',
       '90vh',
     );
@@ -408,7 +513,17 @@ export default function FilePreviewModal({
 
   if (previewData?.kind === 'svg') {
     const svgContent = (
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16, flex: 1, minHeight: 0, overflow: 'auto' }}>
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          padding: 16,
+          flex: 1,
+          minHeight: 0,
+          overflow: 'auto',
+        }}
+      >
         <img
           src={previewData.url}
           alt={fileName}
@@ -461,12 +576,7 @@ export default function FilePreviewModal({
               style={{ width: '100%' }}
             />
           </div>
-          <button
-            type="button"
-            className="zenith-audio-dock__close"
-            onClick={handleClose}
-            aria-label="关闭音频播放器"
-          >
+          <button type="button" className="zenith-audio-dock__close" onClick={handleClose} aria-label="关闭音频播放器">
             <X size={18} />
           </button>
         </div>

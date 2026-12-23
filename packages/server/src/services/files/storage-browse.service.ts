@@ -6,7 +6,14 @@ import path from 'node:path';
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import type { z } from 'zod';
-import { FILE_OBJECT_ACL_SUPPORT, fileContract, registerStorageObjectSchema, registerStorageObjectsSchema, removeStorageObjectSchema, removeStorageObjectsSchema } from '@zenith/shared/platform';
+import {
+  FILE_OBJECT_ACL_SUPPORT,
+  fileContract,
+  registerStorageObjectSchema,
+  registerStorageObjectsSchema,
+  removeStorageObjectSchema,
+  removeStorageObjectsSchema,
+} from '@zenith/shared/platform';
 import type { QueryOutputOf } from '@zenith/shared/core';
 import { db } from '../../db';
 import { fileStorageConfigs, managedFiles, type FileStorageConfigRow } from '../../db/schema';
@@ -85,7 +92,8 @@ function decodeCursor(value?: string): StorageListCursor | undefined {
     const cursor: StorageListCursor = {};
     if (typeof parsed.marker === 'string') cursor.marker = parsed.marker;
     if (typeof parsed.token === 'string') cursor.token = parsed.token;
-    if (typeof parsed.offset === 'number' && Number.isInteger(parsed.offset) && parsed.offset >= 0) cursor.offset = parsed.offset;
+    if (typeof parsed.offset === 'number' && Number.isInteger(parsed.offset) && parsed.offset >= 0)
+      cursor.offset = parsed.offset;
     return cursor;
   } catch {
     throw new HTTPException(400, { message: '浏览游标无效，请刷新后重试' });
@@ -97,12 +105,28 @@ function normalizePart(value?: string | null): string {
 }
 
 const MIME_BY_EXTENSION: Record<string, string> = {
-  png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp',
-  bmp: 'image/bmp', ico: 'image/x-icon', avif: 'image/avif', svg: 'image/svg+xml',
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  gif: 'image/gif',
+  webp: 'image/webp',
+  bmp: 'image/bmp',
+  ico: 'image/x-icon',
+  avif: 'image/avif',
+  svg: 'image/svg+xml',
   pdf: 'application/pdf',
-  txt: 'text/plain', md: 'text/markdown', csv: 'text/csv', json: 'application/json', xml: 'application/xml',
-  mp4: 'video/mp4', webm: 'video/webm', ogv: 'video/ogg',
-  mp3: 'audio/mpeg', wav: 'audio/wav', ogg: 'audio/ogg', m4a: 'audio/mp4',
+  txt: 'text/plain',
+  md: 'text/markdown',
+  csv: 'text/csv',
+  json: 'application/json',
+  xml: 'application/xml',
+  mp4: 'video/mp4',
+  webm: 'video/webm',
+  ogv: 'video/ogg',
+  mp3: 'audio/mpeg',
+  wav: 'audio/wav',
+  ogg: 'audio/ogg',
+  m4a: 'audio/mp4',
   doc: 'application/msword',
   docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   xls: 'application/vnd.ms-excel',
@@ -125,9 +149,7 @@ function resolveBrowsePath(config: FileStorageConfigRow, inputPath?: string) {
   if (currentPath.split('/').some((segment) => segment === '..' || segment === '.')) {
     throw new HTTPException(400, { message: '浏览路径不合法' });
   }
-  const prefix = currentPath
-    ? `${basePath ? `${basePath}/` : ''}${currentPath}/`
-    : basePath ? `${basePath}/` : '';
+  const prefix = currentPath ? `${basePath ? `${basePath}/` : ''}${currentPath}/` : basePath ? `${basePath}/` : '';
   return { basePath, currentPath, prefix };
 }
 
@@ -149,7 +171,9 @@ async function getConfig(id: number) {
 }
 
 async function findManagedFile(configId: number, key: string) {
-  const [row] = await db.select().from(managedFiles)
+  const [row] = await db
+    .select()
+    .from(managedFiles)
     .where(and(eq(managedFiles.storageConfigId, configId), eq(managedFiles.objectKey, key)))
     .limit(1);
   return row ?? null;
@@ -170,7 +194,7 @@ function toBrowseFile(
     key: entry.key,
     name: entry.key.split('/').pop() ?? entry.key,
     size: entry.size ?? file?.size ?? null,
-    lastModified: entry.lastModified ? formatDateTime(entry.lastModified) : file?.createdAt ?? null,
+    lastModified: entry.lastModified ? formatDateTime(entry.lastModified) : (file?.createdAt ?? null),
     etag: entry.etag ?? null,
     registered: file !== null,
     canDelete: row?.origin === 'storage-register',
@@ -181,11 +205,16 @@ function toBrowseFile(
 async function annotateObjects(config: FileStorageConfigRow, keys: string[]) {
   const map = new Map<string, typeof managedFiles.$inferSelect>();
   if (keys.length === 0) return map;
-  const rows = await db.select().from(managedFiles).where(and(
-    eq(managedFiles.storageConfigId, config.id),
-    inArray(managedFiles.objectKey, keys),
-    tenantCondition(managedFiles, currentUser()),
-  ));
+  const rows = await db
+    .select()
+    .from(managedFiles)
+    .where(
+      and(
+        eq(managedFiles.storageConfigId, config.id),
+        inArray(managedFiles.objectKey, keys),
+        tenantCondition(managedFiles, currentUser()),
+      ),
+    );
   for (const row of rows) {
     if (!map.has(row.objectKey)) map.set(row.objectKey, row);
   }
@@ -209,9 +238,13 @@ async function browseRegistered(
     tenantCondition(managedFiles, currentUser()),
   );
   const [folderRows, rows] = await Promise.all([
-    db.selectDistinct({ name: folderName }).from(managedFiles)
+    db
+      .selectDistinct({ name: folderName })
+      .from(managedFiles)
       .where(and(where, sql`strpos(${relativeKey}, '/') > 0`, sql`${folderName} <> ''`)),
-    db.select().from(managedFiles)
+    db
+      .select()
+      .from(managedFiles)
       .where(and(where, sql`strpos(${relativeKey}, '/') = 0`))
       .orderBy(asc(managedFiles.objectKey))
       .limit(limit + 1)
@@ -220,7 +253,9 @@ async function browseRegistered(
   const pageRows = rows.slice(0, limit);
   return {
     mode: 'registered',
-    folders: folderRows.map((row) => ({ name: row.name, path: currentPath ? `${currentPath}/${row.name}` : row.name })).sort((a, b) => a.name.localeCompare(b.name)),
+    folders: folderRows
+      .map((row) => ({ name: row.name, path: currentPath ? `${currentPath}/${row.name}` : row.name }))
+      .sort((a, b) => a.name.localeCompare(b.name)),
     files: pageRows.map((row) => {
       const file = mapManagedFile(row, config);
       return {
@@ -252,7 +287,10 @@ export async function browseStorageObjects(query: BrowseQuery): Promise<StorageB
 
   if (query.mode === 'all') {
     const page = await listStorageObjects(config, { prefix, cursor: decodeCursor(query.cursor), limit });
-    const annotations = await annotateObjects(config, page.objects.map((entry) => entry.key));
+    const annotations = await annotateObjects(
+      config,
+      page.objects.map((entry) => entry.key),
+    );
     return {
       mode: 'all',
       folders: page.prefixes.map((item) => folderOf(item, currentPath)).sort((a, b) => a.name.localeCompare(b.name)),
@@ -276,7 +314,10 @@ export async function browseStorageObjects(query: BrowseQuery): Promise<StorageB
       const folder = folderOf(item, currentPath);
       folders.set(folder.path, folder);
     }
-    const annotations = await annotateObjects(config, page.objects.map((entry) => entry.key));
+    const annotations = await annotateObjects(
+      config,
+      page.objects.map((entry) => entry.key),
+    );
     for (const entry of page.objects) {
       if (annotations.has(entry.key)) continue;
       files.push(toBrowseFile(entry, null, config));
@@ -312,7 +353,12 @@ export async function getStorageObjectAccessUrl(query: AccessQuery) {
     };
   }
   const expiresAt = new Date(Date.now() + STORAGE_OBJECT_TOKEN_TTL_MS);
-  const token = storageObjectToken.encode({ configId: config.id, key, exp: expiresAt.getTime(), download: query.purpose === 'download' });
+  const token = storageObjectToken.encode({
+    configId: config.id,
+    key,
+    exp: expiresAt.getTime(),
+    download: query.purpose === 'download',
+  });
   return {
     url: `/api/files/browse-storage/content?token=${encodeURIComponent(token)}`,
     strategy: 'proxy' as const,
@@ -323,7 +369,8 @@ export async function getStorageObjectAccessUrl(query: AccessQuery) {
 export async function readStorageObject(token: string) {
   const payload = storageObjectToken.decode(token);
   if (!payload) throw new HTTPException(400, { message: '对象访问令牌无效' });
-  if (!Number.isFinite(payload.exp) || payload.exp < Date.now()) throw new HTTPException(410, { message: '对象访问令牌已过期' });
+  if (!Number.isFinite(payload.exp) || payload.exp < Date.now())
+    throw new HTTPException(410, { message: '对象访问令牌已过期' });
   const config = await getConfig(payload.configId);
   const key = assertKeyInScope(config, payload.key);
   const head = await headStoredObject(config, key);
@@ -356,27 +403,30 @@ async function registerOne(input: RegisterInput) {
   }
   const contentHash = input.computeHash ? await sha256OfStorageObject(config, key) : null;
   const objectAcl = input.visibility === 'restricted' ? 'private' : resolveObjectAcl(config);
-  const [row] = await db.insert(managedFiles).values({
-    storageConfigId: config.id,
-    storageName: config.name,
-    provider: config.provider,
-    originalName: input.name?.trim() || path.basename(key),
-    objectKey: key,
-    bucketName: extractBucketName(config),
-    size: head.size,
-    mimeType,
-    extension: path.extname(key).replace('.', '').toLowerCase() || null,
-    objectAcl,
-    publicAccess: input.visibility === 'restricted' ? false : resolvePublicAccess(config, resolveObjectAcl(config)),
-    accessStrategy: input.visibility === 'restricted' ? 'proxy' : config.accessStrategy,
-    visibility: input.visibility,
-    origin: 'storage-register',
-    contentHash,
-    refCount: input.visibility === 'restricted' ? 1 : 0,
-    gcState: 'live',
-    orphanedAt: null,
-    tenantId: getCreateTenantId(currentUser()),
-  }).returning();
+  const [row] = await db
+    .insert(managedFiles)
+    .values({
+      storageConfigId: config.id,
+      storageName: config.name,
+      provider: config.provider,
+      originalName: input.name?.trim() || path.basename(key),
+      objectKey: key,
+      bucketName: extractBucketName(config),
+      size: head.size,
+      mimeType,
+      extension: path.extname(key).replace('.', '').toLowerCase() || null,
+      objectAcl,
+      publicAccess: input.visibility === 'restricted' ? false : resolvePublicAccess(config, resolveObjectAcl(config)),
+      accessStrategy: input.visibility === 'restricted' ? 'proxy' : config.accessStrategy,
+      visibility: input.visibility,
+      origin: 'storage-register',
+      contentHash,
+      refCount: input.visibility === 'restricted' ? 1 : 0,
+      gcState: 'live',
+      orphanedAt: null,
+      tenantId: getCreateTenantId(currentUser()),
+    })
+    .returning();
   return mapManagedFile(requireRow(row, '收录文件失败'), config);
 }
 

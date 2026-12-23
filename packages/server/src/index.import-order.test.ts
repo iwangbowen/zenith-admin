@@ -11,8 +11,9 @@ import { describe, expect, it } from 'vitest';
 describe('src/index.ts 启动入口 import 顺序', () => {
   it('前两条 import 依次为 lib/fatal-handlers 与 @hono/zod-openapi', async () => {
     const source = await readFile(new URL('./index.ts', import.meta.url), 'utf8');
-    const imports = [...source.matchAll(/^import\b[^;]*?from\s+'([^']+)';|^import\s+'([^']+)';/gm)]
-      .map((m) => m[1] ?? m[2]);
+    const imports = [...source.matchAll(/^import\b[^;]*?from\s+'([^']+)';|^import\s+'([^']+)';/gm)].map(
+      (m) => m[1] ?? m[2],
+    );
     expect(imports.slice(0, 2)).toEqual(['./lib/fatal-handlers', '@hono/zod-openapi']);
   });
 });

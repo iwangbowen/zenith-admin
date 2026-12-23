@@ -23,7 +23,9 @@ const batchDelete = defineContractRoute(apiScopeContract.removeBatch, {
   },
 });
 
-mountCrud(router, apiScopeContract,
+mountCrud(
+  router,
+  apiScopeContract,
   {
     list: listApiScopes,
     get: apiScopeService.get,

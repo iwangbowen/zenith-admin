@@ -13,7 +13,8 @@ export type NotificationDispatchListParams = NonNullable<QueryOf<typeof notifica
 export const notificationPolicyKeys = {
   events: contractKey(notificationPolicyContract.events),
   dispatches: contractKey(notificationPolicyContract.dispatches),
-  dispatchList: (params: NotificationDispatchListParams) => contractKey(notificationPolicyContract.dispatches, { query: params }),
+  dispatchList: (params: NotificationDispatchListParams) =>
+    contractKey(notificationPolicyContract.dispatches, { query: params }),
 };
 
 export function useNotificationPolicyEvents() {
@@ -39,17 +40,25 @@ export function useNotificationDispatches(params: NotificationDispatchListParams
 }
 
 export function useNotificationDispatchContent(id: number) {
-  return useApiQuery(notificationPolicyContract.dispatchContent, { params: { id } }, {
-    gcTime: 0,
-    staleTime: 0,
-  });
+  return useApiQuery(
+    notificationPolicyContract.dispatchContent,
+    { params: { id } },
+    {
+      gcTime: 0,
+      staleTime: 0,
+    },
+  );
 }
 
 export function useNotificationOutboxDetail(id: number | undefined, enabled = true) {
-  return useApiQuery(notificationPolicyContract.outboxDetail, { params: { id: id ?? 0 } }, {
-    ...ENTITY_RELATION_REFRESH_OPTIONS,
-    enabled: enabled && id !== undefined,
-  });
+  return useApiQuery(
+    notificationPolicyContract.outboxDetail,
+    { params: { id: id ?? 0 } },
+    {
+      ...ENTITY_RELATION_REFRESH_OPTIONS,
+      enabled: enabled && id !== undefined,
+    },
+  );
 }
 
 /** 测试触发：真实派发一次事件给当前管理员 → 失效投递日志 */

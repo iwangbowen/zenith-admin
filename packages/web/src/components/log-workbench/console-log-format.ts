@@ -1,7 +1,18 @@
 /** 与后端 pino-pretty 的本地时间、单行元数据和 ignore: pid,hostname 保持一致。 */
 const LEVEL_NAMES: Record<string, string> = {
-  10: 'TRACE', 20: 'DEBUG', 30: 'INFO', 40: 'WARN', 50: 'ERROR', 60: 'FATAL',
-  trace: 'TRACE', debug: 'DEBUG', info: 'INFO', warn: 'WARN', warning: 'WARN', error: 'ERROR', fatal: 'FATAL',
+  10: 'TRACE',
+  20: 'DEBUG',
+  30: 'INFO',
+  40: 'WARN',
+  50: 'ERROR',
+  60: 'FATAL',
+  trace: 'TRACE',
+  debug: 'DEBUG',
+  info: 'INFO',
+  warn: 'WARN',
+  warning: 'WARN',
+  error: 'ERROR',
+  fatal: 'FATAL',
 };
 
 function localTimestamp(value: unknown): string | undefined {
@@ -19,7 +30,9 @@ export function formatConsoleLogLine(raw: string): string {
     const parsed: unknown = JSON.parse(raw);
     if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return raw;
     entry = parsed as Record<string, unknown>;
-  } catch { return raw; }
+  } catch {
+    return raw;
+  }
   const levelKey = String(entry.level).toLowerCase();
   const level = Object.hasOwn(LEVEL_NAMES, levelKey) ? LEVEL_NAMES[levelKey] : undefined;
   // 非应用日志的 JSON / 文本原样保留，避免把 console 的任意输出误当 pino 记录。
@@ -39,6 +52,16 @@ export function formatConsoleLogLine(raw: string): string {
     } else fields.push([key, value]);
   }
   const metadata = fields.length > 0 ? ` ${JSON.stringify(Object.fromEntries(fields))}` : '';
-  const stackText = stacks.length > 0 ? `\n${stacks.map((stack) => stack.split('\n').map((line) => `    ${line}`).join('\n')).join('\n')}` : '';
+  const stackText =
+    stacks.length > 0
+      ? `\n${stacks
+          .map((stack) =>
+            stack
+              .split('\n')
+              .map((line) => `    ${line}`)
+              .join('\n'),
+          )
+          .join('\n')}`
+      : '';
   return `${time ? `[${time}] ` : ''}${level}:${message ? ` ${message}` : ''}${metadata}${stackText}`;
 }

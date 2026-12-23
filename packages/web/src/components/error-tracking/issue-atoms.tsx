@@ -4,7 +4,20 @@
  */
 import type { ReactNode } from 'react';
 import { Tag, Typography } from '@douyinfe/semi-ui';
-import { AlertCircle, AlertTriangle, Bug, Clock, FileCode, ListChecks, MessageSquare, Radio, ScrollText, ServerCrash, Skull, Zap } from 'lucide-react';
+import {
+  AlertCircle,
+  AlertTriangle,
+  Bug,
+  Clock,
+  FileCode,
+  ListChecks,
+  MessageSquare,
+  Radio,
+  ScrollText,
+  ServerCrash,
+  Skull,
+  Zap,
+} from 'lucide-react';
 import type { ErrorLevel, ErrorStatus, ErrorType } from '@zenith/shared/analytics';
 import { ERROR_LEVEL_LABELS, ERROR_STATUS_LABELS, ERROR_TYPE_LABELS } from '@zenith/shared/analytics';
 import { TextBlock } from '@/components/TextBlock';
@@ -27,18 +40,30 @@ export function ErrorStatusTag({ status }: Readonly<{ status: ErrorStatus }>) {
 export function ErrorTypeIcon({ type }: Readonly<{ type: ErrorType }>) {
   const common = { size: 15, style: { verticalAlign: 'middle' } };
   switch (type) {
-    case 'white_screen': return <AlertTriangle {...common} />;
-    case 'http_error': return <Zap {...common} />;
-    case 'resource_error': return <FileCode {...common} />;
-    case 'console_error': return <MessageSquare {...common} />;
-    case 'crash': return <AlertCircle {...common} />;
-    case 'server_exception': return <ServerCrash {...common} />;
-    case 'job_failure': return <ListChecks {...common} />;
-    case 'cron_failure': return <Clock {...common} />;
-    case 'event_failure': return <Radio {...common} />;
-    case 'process_crash': return <Skull {...common} />;
-    case 'logged_error': return <ScrollText {...common} />;
-    default: return <Bug {...common} />;
+    case 'white_screen':
+      return <AlertTriangle {...common} />;
+    case 'http_error':
+      return <Zap {...common} />;
+    case 'resource_error':
+      return <FileCode {...common} />;
+    case 'console_error':
+      return <MessageSquare {...common} />;
+    case 'crash':
+      return <AlertCircle {...common} />;
+    case 'server_exception':
+      return <ServerCrash {...common} />;
+    case 'job_failure':
+      return <ListChecks {...common} />;
+    case 'cron_failure':
+      return <Clock {...common} />;
+    case 'event_failure':
+      return <Radio {...common} />;
+    case 'process_crash':
+      return <Skull {...common} />;
+    case 'logged_error':
+      return <ScrollText {...common} />;
+    default:
+      return <Bug {...common} />;
   }
 }
 
@@ -53,16 +78,29 @@ const SPARK_H = 26;
 /** 表格内嵌迷你趋势曲线（近 7 日发生次数） */
 export function TrendSparkline({ data }: Readonly<{ data?: readonly number[] }>) {
   if (!data || data.length < 2 || data.every((v) => v === 0)) {
-    return <Text type="tertiary" size="small">–</Text>;
+    return (
+      <Text type="tertiary" size="small">
+        –
+      </Text>
+    );
   }
   const max = Math.max(...data, 1);
   const stepX = SPARK_W / (data.length - 1);
-  const points = data.map((v, i) => `${(i * stepX).toFixed(1)},${(SPARK_H - 3 - (v / max) * (SPARK_H - 6)).toFixed(1)}`).join(' ');
+  const points = data
+    .map((v, i) => `${(i * stepX).toFixed(1)},${(SPARK_H - 3 - (v / max) * (SPARK_H - 6)).toFixed(1)}`)
+    .join(' ');
   const rising = data[data.length - 1] > data[0];
   const color = rising ? 'var(--semi-color-danger)' : 'var(--semi-color-success)';
   return (
     <svg width={SPARK_W} height={SPARK_H} aria-label="近 7 日趋势">
-      <polyline points={points} fill="none" stroke={color} strokeWidth={1.5} strokeLinejoin="round" strokeLinecap="round" />
+      <polyline
+        points={points}
+        fill="none"
+        stroke={color}
+        strokeWidth={1.5}
+        strokeLinejoin="round"
+        strokeLinecap="round"
+      />
     </svg>
   );
 }

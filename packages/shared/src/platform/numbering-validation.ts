@@ -24,24 +24,32 @@ export const numberingConfigSchema = numberingConfigBaseSchema.superRefine((conf
 });
 
 export const createNumberingRuleSchema = z.object({
-  code: z.string().min(1).max(64).regex(/^[a-z][a-z0-9_.-]*$/, '规则编码须由小写字母、数字、点、横线或下划线组成'),
+  code: z
+    .string()
+    .min(1)
+    .max(64)
+    .regex(/^[a-z][a-z0-9_.-]*$/, '规则编码须由小写字母、数字、点、横线或下划线组成'),
   name: z.string().min(1).max(100),
   scene: z.enum(NUMBERING_SCENE_CODES),
   description: z.string().max(500).nullish(),
   status: entityStatusSchema.default('enabled'),
   draft: numberingConfigSchema,
 });
-export const updateNumberingRuleSchema = partialForUpdate(createNumberingRuleSchema.omit({ code: true, scene: true })).extend({
+export const updateNumberingRuleSchema = partialForUpdate(
+  createNumberingRuleSchema.omit({ code: true, scene: true }),
+).extend({
   expectedRevision: z.int().positive(),
 });
 export const publishNumberingRuleSchema = z.object({ expectedRevision: z.int().positive() });
 export const updateNumberingDefaultSchema = z.strictObject({
-  ruleId: z.int().positive(), versionId: z.int().positive(),
+  ruleId: z.int().positive(),
+  versionId: z.int().positive(),
   expectedVersionId: z.int().positive().nullable(),
 });
 export const resetNumberingDefaultSchema = z.strictObject({ expectedVersionId: z.int().positive().nullable() });
 export const numberingPreviewSchema = z.object({
-  scene: z.enum(NUMBERING_SCENE_CODES), config: numberingConfigSchema,
+  scene: z.enum(NUMBERING_SCENE_CODES),
+  config: numberingConfigSchema,
   at: z.iso.datetime({ offset: true }).optional(),
   context: z.record(z.string().max(256), z.string().max(256)).optional(),
   count: z.int().min(1).max(10).default(3),

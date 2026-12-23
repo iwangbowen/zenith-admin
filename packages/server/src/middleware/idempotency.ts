@@ -137,22 +137,21 @@ function resolveActor(c: Context): string {
  * middleware: [authMiddleware, idempotencyGuard({ ttlSeconds: 60, autoFingerprint: false })] as const
  */
 export function idempotencyGuard(options: IdempotencyOptions = {}) {
-  const {
-    ttlSeconds = 10,
-    message = '请勿重复提交',
-    autoFingerprint = true,
-  } = options;
+  const { ttlSeconds = 10, message = '请勿重复提交', autoFingerprint = true } = options;
 
   return createMiddleware(async (c, next) => {
     const clientKey = c.req.header('x-idempotency-key');
     if (!clientKey && !autoFingerprint) return next();
     const url = new URL(c.req.url);
-    const fingerprint = crypto.createHash('sha256')
+    const fingerprint = crypto
+      .createHash('sha256')
       .update(`${c.req.method}|${url.pathname}${url.search}|${await hashBody(c)}`)
       .digest('hex');
-    const idempotencyKey = crypto.createHash('sha256')
+    const idempotencyKey = crypto
+      .createHash('sha256')
       .update(`${resolveActor(c)}|${clientKey ? clientKey.slice(0, 128) : fingerprint}`)
-      .digest('hex').slice(0, 32);
+      .digest('hex')
+      .slice(0, 32);
     const redisKey = `${IDEMPOTENCY_PREFIX}${idempotencyKey}`;
     const processing = JSON.stringify({ state: 'processing', fingerprint, owner: crypto.randomUUID() });
     try {
@@ -175,7 +174,7 @@ export function idempotencyGuard(options: IdempotencyOptions = {}) {
         }
         return c.json(errBody(message, 429), 429);
       }
-      if (await redis.set(redisKey, processing, 'EX', ttlSeconds, 'NX') === null) {
+      if ((await redis.set(redisKey, processing, 'EX', ttlSeconds, 'NX')) === null) {
         return c.json(errBody(message, 429), 429);
       }
     } catch (err) {
@@ -190,9 +189,16 @@ export function idempotencyGuard(options: IdempotencyOptions = {}) {
       try {
         const res = c.res;
         const contentType = res.headers.get('Content-Type');
-        const cached = res.status >= 200 && res.status < 300 && contentType?.includes('application/json')
-          ? JSON.stringify({ fingerprint, status: res.status, contentType, requestId: res.headers.get('X-Request-Id'), body: await res.clone().text() } satisfies CachedResponse)
-          : '';
+        const cached =
+          res.status >= 200 && res.status < 300 && contentType?.includes('application/json')
+            ? JSON.stringify({
+                fingerprint,
+                status: res.status,
+                contentType,
+                requestId: res.headers.get('X-Request-Id'),
+                body: await res.clone().text(),
+              } satisfies CachedResponse)
+            : '';
         await redis.eval(SETTLE_KEY, 1, redisKey, processing, cached, String(ttlSeconds));
       } catch (err) {
         logger.error(`[Idempotency] Redis 结算失败: ${(err as Error).message}`);

@@ -29,7 +29,13 @@ import {
 import ConfigurableTable from '@/components/ConfigurableTable';
 import { ListSearchToolbar } from '@/components/list-page';
 import { StatusSelect } from '@/components/search-filters';
-import { EMPTY_PLACEHOLDER, createdAtColumn, dateTimeColumn, renderEllipsis, useServerTableSort } from '@/utils/table-columns';
+import {
+  EMPTY_PLACEHOLDER,
+  createdAtColumn,
+  dateTimeColumn,
+  renderEllipsis,
+  useServerTableSort,
+} from '@/utils/table-columns';
 import { pushSendLogSortFields } from '@zenith/shared/messaging';
 import { shortDate } from '@/utils/date';
 import { usePushSendLogList, usePushSendLogStats } from '@/hooks/queries/push';
@@ -56,30 +62,48 @@ function PushStatsSection() {
   const statsQuery = usePushSendLogStats(days);
   const stats = statsQuery.data ?? null;
 
-  const trendSpec = useMemo(() => makeLineSpec({
-    data: stats?.trend ?? [],
-    xField: 'date',
-    series: [
-      { field: 'success', name: '成功', color: '#52C41A' },
-      { field: 'failed', name: '失败', color: '#F5222D' },
-      { field: 'delivered', name: '送达', color: '#4A90E2' },
-      { field: 'clicked', name: '点击', color: '#722ED1' },
-    ],
-    palette,
-    axis: { xLabel: shortDate },
-  }), [stats, palette]);
+  const trendSpec = useMemo(
+    () =>
+      makeLineSpec({
+        data: stats?.trend ?? [],
+        xField: 'date',
+        series: [
+          { field: 'success', name: '成功', color: '#52C41A' },
+          { field: 'failed', name: '失败', color: '#F5222D' },
+          { field: 'delivered', name: '送达', color: '#4A90E2' },
+          { field: 'clicked', name: '点击', color: '#722ED1' },
+        ],
+        palette,
+        axis: { xLabel: shortDate },
+      }),
+    [stats, palette],
+  );
 
   const statItems = [
     { key: 'total', label: '总发送', icon: <Send size={19} />, color: '#4A90E2', value: stats?.totals.total },
     { key: 'success', label: '成功', icon: <CheckCircle2 size={19} />, color: '#52C41A', value: stats?.totals.success },
     { key: 'failed', label: '失败', icon: <XCircle size={19} />, color: '#F5222D', value: stats?.totals.failed },
-    { key: 'delivered', label: '已送达', icon: <CheckCircle2 size={19} />, color: '#13C2C2', value: stats?.totals.delivered },
-    { key: 'clicked', label: '已点击', icon: <MousePointerClick size={19} />, color: '#722ED1', value: stats?.totals.clicked },
+    {
+      key: 'delivered',
+      label: '已送达',
+      icon: <CheckCircle2 size={19} />,
+      color: '#13C2C2',
+      value: stats?.totals.delivered,
+    },
+    {
+      key: 'clicked',
+      label: '已点击',
+      icon: <MousePointerClick size={19} />,
+      color: '#722ED1',
+      value: stats?.totals.clicked,
+    },
   ];
 
   return (
     <>
-      {statsQuery.isLoading ? <StatGridSkeleton count={5} minItemWidth={150} /> : (
+      {statsQuery.isLoading ? (
+        <StatGridSkeleton count={5} minItemWidth={150} />
+      ) : (
         <StatGrid minItemWidth={150}>
           {statItems.map((item) => (
             <StatCard
@@ -93,15 +117,30 @@ function PushStatsSection() {
         </StatGrid>
       )}
       <Card
-        title={<Text strong style={{ fontSize: 14 }}>推送趋势</Text>}
-        headerExtraContent={(
-          <Select value={days} onChange={(v) => setDays(v as number)} optionList={STATS_DAYS_OPTIONS} size="small" style={{ width: 110 }} />
-        )}
+        title={
+          <Text strong style={{ fontSize: 14 }}>
+            推送趋势
+          </Text>
+        }
+        headerExtraContent={
+          <Select
+            value={days}
+            onChange={(v) => setDays(v as number)}
+            optionList={STATS_DAYS_OPTIONS}
+            size="small"
+            style={{ width: 110 }}
+          />
+        }
         bodyStyle={{ padding: '12px 16px 8px' }}
         style={{ margin: '12px 0' }}
       >
         {statsQuery.isLoading ? (
-          <Skeleton active loading placeholder={<Skeleton.Image style={{ height: 200, width: '100%' }} />} style={{ width: '100%' }} />
+          <Skeleton
+            active
+            loading
+            placeholder={<Skeleton.Image style={{ height: 200, width: '100%' }} />}
+            style={{ width: '100%' }}
+          />
         ) : (
           <LineChart {...trendSpec} options={chartOptions} height={200} />
         )}
@@ -124,34 +163,48 @@ export default function PushSendLogsPage() {
     { title: '标题', dataIndex: 'title', width: 200, render: renderEllipsis },
     { title: '内容', dataIndex: 'content', minWidth: 260, render: renderEllipsis },
     {
-      title: '事件', dataIndex: 'eventKey', width: 180,
+      title: '事件',
+      dataIndex: 'eventKey',
+      width: 180,
       render: (v: string | null) => (v ? <Text code>{v}</Text> : EMPTY_PLACEHOLDER),
     },
     {
-      title: '收件人', dataIndex: 'subjectName', width: 120,
-      render: (_: unknown, record: PushSendLog) => record.subjectName
-        ?? (record.subjectType ? `${record.subjectType}#${record.subjectId}` : EMPTY_PLACEHOLDER),
+      title: '收件人',
+      dataIndex: 'subjectName',
+      width: 120,
+      render: (_: unknown, record: PushSendLog) =>
+        record.subjectName ?? (record.subjectType ? `${record.subjectType}#${record.subjectId}` : EMPTY_PLACEHOLDER),
     },
     { title: '设备数', dataIndex: 'deviceCount', width: 80 },
     {
-      title: '供应商', dataIndex: 'provider', width: 100,
+      title: '供应商',
+      dataIndex: 'provider',
+      width: 100,
       render: (v: PushProvider) => PUSH_PROVIDER_LABELS[v],
     },
     {
-      title: '来源', dataIndex: 'source', width: 80,
+      title: '来源',
+      dataIndex: 'source',
+      width: 80,
       render: (v: SendSource) => SEND_SOURCE_LABELS[v],
     },
     {
-      title: '送达状态', dataIndex: 'deliveryStatus', width: 100,
+      title: '送达状态',
+      dataIndex: 'deliveryStatus',
+      width: 100,
       render: (v: PushDeliveryStatus | null, record: PushSendLog) => {
         if (!v) return EMPTY_PLACEHOLDER;
         const detail = [
           record.deliveredAt ? `送达 ${record.deliveredAt}` : null,
           record.clickedAt ? `点击 ${record.clickedAt}` : null,
-        ].filter(Boolean).join(' / ');
+        ]
+          .filter(Boolean)
+          .join(' / ');
         return (
           <Tooltip content={detail || undefined}>
-            <Tag color={DELIVERY_COLORS[v]} size="small">{PUSH_DELIVERY_STATUS_LABELS[v]}</Tag>
+            <Tag color={DELIVERY_COLORS[v]} size="small">
+              {PUSH_DELIVERY_STATUS_LABELS[v]}
+            </Tag>
           </Tooltip>
         );
       },
@@ -160,7 +213,10 @@ export default function PushSendLogsPage() {
     { ...dateTimeColumn('发送时间', 'sentAt'), ...sortColumn('sentAt') },
     { ...createdAtColumn, ...sortColumn('createdAt') },
     {
-      title: '状态', dataIndex: 'status', width: 80, fixed: 'right',
+      title: '状态',
+      dataIndex: 'status',
+      width: 80,
+      fixed: 'right',
       render: (v: SendStatus) => <SendStatusTag value={v} />,
     },
   ];
@@ -172,12 +228,7 @@ export default function PushSendLogsPage() {
         page={page}
         filters={['keyword', 'status', ['startTime', 'endTime']]}
         overrides={{
-          status: (p) => (
-            <StatusSelect
-              items={SEND_LOG_STATUS_OPTIONS}
-              {...p.bind('status')}
-            />
-          ),
+          status: (p) => <StatusSelect items={SEND_LOG_STATUS_OPTIONS} {...p.bind('status')} />,
         }}
         filterTitle="筛选条件"
       />

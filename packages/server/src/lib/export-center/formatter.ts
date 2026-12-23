@@ -10,7 +10,8 @@ export function formatExportValue<TRow extends Record<string, unknown>>(
   const value = column.transform ? column.transform(raw, row) : raw;
   if (value == null) return '';
   if (column.enumMap) return column.enumMap[String(value)] ?? value;
-  if ((column.type === 'date' || column.type === 'datetime') && typeof value === 'string' && value.trim() === '') return '';
+  if ((column.type === 'date' || column.type === 'datetime') && typeof value === 'string' && value.trim() === '')
+    return '';
   if (column.type === 'datetime') return formatDateTime(value as Date | string | number);
   if (column.type === 'date') return formatDate(value as Date | string | number);
   if (column.type === 'boolean') return value ? '是' : '否';
@@ -55,9 +56,15 @@ export function formatExportCell<TRow extends Record<string, unknown>>(
   return applyMask(text, maskType, maskType === 'custom' ? { prefixKeep: 1, suffixKeep: 1 } : null);
 }
 
-export function excelExportCell<TRow extends Record<string, unknown>>(column: ExportColumn<TRow>, row: TRow, ctx: ExportRuntimeContext): unknown {
+export function excelExportCell<TRow extends Record<string, unknown>>(
+  column: ExportColumn<TRow>,
+  row: TRow,
+  ctx: ExportRuntimeContext,
+): unknown {
   const value = formatExportCell(column, row, ctx);
   // ExcelJS interprets object values as formulas or hyperlinks; source data stays literal.
   if (value !== null && typeof value === 'object' && !(value instanceof Date)) return JSON.stringify(value);
-  return column.type === 'money' && !column.sensitive && typeof value === 'string' && /^-?\d+\.\d{2}$/u.test(value) ? Number(value) : value;
+  return column.type === 'money' && !column.sensitive && typeof value === 'string' && /^-?\d+\.\d{2}$/u.test(value)
+    ? Number(value)
+    : value;
 }

@@ -5,7 +5,18 @@ import { okBody, validationHook } from '../../lib/openapi-schemas';
 
 import { mountCrud } from '../_crud';
 import { lazyService } from '../../lib/lazy-service';
-const { listEvalDatasets, createEvalDataset, updateEvalDataset, deleteEvalDataset, listEvalItems, addEvalItems, deleteEvalItem, runEvalExperiment, listEvalExperiments, getEvalExperimentResults } = lazyService(() => import('../../services/ai/ai-eval.service'));
+const {
+  listEvalDatasets,
+  createEvalDataset,
+  updateEvalDataset,
+  deleteEvalDataset,
+  listEvalItems,
+  addEvalItems,
+  deleteEvalItem,
+  runEvalExperiment,
+  listEvalExperiments,
+  getEvalExperimentResults,
+} = lazyService(() => import('../../services/ai/ai-eval.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 
@@ -67,7 +78,9 @@ const experimentResults = defineContractRoute(aiEvalContract.experimentDetail, {
   },
 });
 
-mountCrud(router, aiEvalContract,
+mountCrud(
+  router,
+  aiEvalContract,
   { create: createEvalDataset, list: listEvalDatasets },
   { exclude: ['update', 'remove'] },
   [update, remove, items, addItems, removeItem, runExperiment, experiments, experimentResults],

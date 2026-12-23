@@ -35,7 +35,9 @@ const rollbackRoute = defineContractRoute(ruleScorecardContract.rollback, {
 const updateRoute = defineContractRoute(ruleScorecardContract.update, {
   handler: async (c) => {
     const { id } = c.req.valid('param');
-    const before = await ensureRuleScorecard(id).then((r) => mapRuleScorecard(r)).catch(() => null);
+    const before = await ensureRuleScorecard(id)
+      .then((r) => mapRuleScorecard(r))
+      .catch(() => null);
     if (before) setAuditBeforeData(c, before);
     return c.json(okBody(await updateRuleScorecard(id, c.req.valid('json')), '更新成功'), 200);
   },
@@ -45,11 +47,13 @@ const publishRoute = defineContractRoute(ruleScorecardContract.publish, {
 });
 
 const toggleRoute = defineContractRoute(ruleScorecardContract.toggle, {
-  handler: async (c) => c.json(okBody(await toggleRuleScorecard(c.req.valid('param').id, c.req.valid('json').enabled)), 200),
+  handler: async (c) =>
+    c.json(okBody(await toggleRuleScorecard(c.req.valid('param').id, c.req.valid('json').enabled)), 200),
 });
 
 const evaluateRoute = defineContractRoute(ruleScorecardContract.evaluate, {
-  handler: async (c) => c.json(okBody(await testEvaluateRuleScorecard(c.req.valid('param').id, c.req.valid('json').input)), 200),
+  handler: async (c) =>
+    c.json(okBody(await testEvaluateRuleScorecard(c.req.valid('param').id, c.req.valid('json').input)), 200),
 });
 
 const evaluateByKeyRoute = defineContractRoute(ruleScorecardContract.evaluateByKey, {
@@ -59,18 +63,12 @@ const evaluateByKeyRoute = defineContractRoute(ruleScorecardContract.evaluateByK
   },
 });
 
-mountCrud(router, ruleScorecardContract,
+mountCrud(
+  router,
+  ruleScorecardContract,
   { list: listRuleScorecards, get: getRuleScorecard, create: createRuleScorecard, remove: deleteRuleScorecard },
   { exclude: ['update'] },
-  [
-    evaluateByKeyRoute,
-    versionsRoute,
-    rollbackRoute,
-    updateRoute,
-    publishRoute,
-    toggleRoute,
-    evaluateRoute,
-  ],
+  [evaluateByKeyRoute, versionsRoute, rollbackRoute, updateRoute, publishRoute, toggleRoute, evaluateRoute],
 );
 
 export default router;

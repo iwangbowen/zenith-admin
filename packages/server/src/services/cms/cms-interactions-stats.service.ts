@@ -1,15 +1,24 @@
 import { percentOf as sharedPercentOf } from '@zenith/shared/core';
 import type { QueryOutputOf } from '@zenith/shared/core';
 import { requireRow } from '../../lib/db-assert';
-import {
-  and,
-  eq,
-  inArray,
-  sql,
-} from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
-import { CMS_INTERACTION_MATRIX_SEPARATOR, CMS_INTERACTION_NPS_MAX, CMS_INTERACTION_OTHER_PREFIX, CMS_INTERACTION_OTHER_VALUE, cmsInteractionContract } from '@zenith/shared/cms';
-import type { CmsInteractionCrossStats, CmsInteractionQuestionType, CmsInteractionPublicStats, CmsInteractionQuestionStats, CmsInteractionStats, CmsInteractionTextAnswer, CmsInteractionTrendStats } from '@zenith/shared/cms';
+import {
+  CMS_INTERACTION_MATRIX_SEPARATOR,
+  CMS_INTERACTION_NPS_MAX,
+  CMS_INTERACTION_OTHER_PREFIX,
+  CMS_INTERACTION_OTHER_VALUE,
+  cmsInteractionContract,
+} from '@zenith/shared/cms';
+import type {
+  CmsInteractionCrossStats,
+  CmsInteractionQuestionType,
+  CmsInteractionPublicStats,
+  CmsInteractionQuestionStats,
+  CmsInteractionStats,
+  CmsInteractionTextAnswer,
+  CmsInteractionTrendStats,
+} from '@zenith/shared/cms';
 import { db } from '../../db';
 import {
   cmsInteractionAnswers,
@@ -24,7 +33,7 @@ import { keywordCondition } from '../../lib/where-helpers';
 import { buildListResult } from '../../lib/list-query';
 import { assertSiteAccess } from './cms-sites.service';
 import { ensureCmsInteractionExists, isOtherAnswer } from './cms-interactions-shared';
-import { localDate, localDayStart } from "../../lib/datetime-sql";
+import { localDate, localDayStart } from '../../lib/datetime-sql';
 
 /** 可做交叉分析的题型：需要离散且有限的选项集合 */
 const CROSS_ANALYZABLE_TYPES = new Set<CmsInteractionQuestionType>(['single', 'multiple']);
@@ -159,17 +168,19 @@ async function loadStatsAggregates(id: number): Promise<StatsAggregates> {
   const texts = new Map<number, string[]>();
   for (const row of textRows) {
     const list = texts.get(row.question_id) ?? [];
-    list.push(row.val.startsWith(CMS_INTERACTION_OTHER_PREFIX)
-      ? row.val.slice(CMS_INTERACTION_OTHER_PREFIX.length)
-      : row.val);
+    list.push(
+      row.val.startsWith(CMS_INTERACTION_OTHER_PREFIX) ? row.val.slice(CMS_INTERACTION_OTHER_PREFIX.length) : row.val,
+    );
     texts.set(row.question_id, list);
   }
   return {
     histogram,
     answered: new Map(answeredRows.map((row) => [row.question_id, Number(row.answered)])),
-    numericAverage: new Map(numericRows
-      .filter((row) => row.avg !== null)
-      .map((row) => [row.question_id, Math.round(Number(row.avg) * 100) / 100])),
+    numericAverage: new Map(
+      numericRows
+        .filter((row) => row.avg !== null)
+        .map((row) => [row.question_id, Math.round(Number(row.avg) * 100) / 100]),
+    ),
     texts,
   };
 }
@@ -184,79 +195,85 @@ export async function getCmsInteractionStatsInternal(id: number): Promise<CmsInt
   return {
     interactionId: id,
     responseCount: row.responseCount,
-    questions: [...row.questions].sort((a, b) => a.sort - b.sort || a.id - b.id).map((question) => {
-      const buckets = aggregates.histogram.get(question.id) ?? new Map<string, number>();
-      const answered = aggregates.answered.get(question.id) ?? 0;
-      const base: CmsInteractionQuestionStats = {
-        id: question.id,
-        label: question.label,
-        type: question.type,
-        options: [],
-        texts: aggregates.texts.get(question.id) ?? [],
-        answered,
-        average: null,
-        npsScore: null,
-        matrixRows: [],
-      };
-
-      if (question.type === 'text' || question.type === 'date') return base;
-
-      if (question.type === 'number') {
-        return { ...base, average: aggregates.numericAverage.get(question.id) ?? null };
-      }
-
-      if (question.type === 'rating' || question.type === 'nps') {
-        const { average, scores } = scaleStatsFromHistogram(buckets);
-        const max = question.type === 'nps' ? CMS_INTERACTION_NPS_MAX : question.ratingMax;
-        const min = question.type === 'nps' ? 0 : 1;
-        const scale = Array.from({ length: max - min + 1 }, (_, index) => String(min + index));
-        return {
-          ...base,
-          options: distributionOf(scale.map((value) => ({ id: value, label: `${value} 分`, value })), buckets, answered),
-          average,
-          npsScore: question.type === 'nps' ? npsScoreOf(scores) : null,
+    questions: [...row.questions]
+      .sort((a, b) => a.sort - b.sort || a.id - b.id)
+      .map((question) => {
+        const buckets = aggregates.histogram.get(question.id) ?? new Map<string, number>();
+        const answered = aggregates.answered.get(question.id) ?? 0;
+        const base: CmsInteractionQuestionStats = {
+          id: question.id,
+          label: question.label,
+          type: question.type,
+          options: [],
+          texts: aggregates.texts.get(question.id) ?? [],
+          answered,
+          average: null,
+          npsScore: null,
+          matrixRows: [],
         };
-      }
 
-      if (question.type === 'matrix') {
-        return {
-          ...base,
-          matrixRows: (question.matrixRows ?? []).map((row) => {
-            const prefix = `${row.id}${CMS_INTERACTION_MATRIX_SEPARATOR}`;
-            const rowCounts = new Map<string, number>();
-            let rowTotal = 0;
-            buckets.forEach((count, value) => {
-              if (!value.startsWith(prefix)) return;
-              rowCounts.set(value.slice(prefix.length), count);
-              rowTotal += count;
-            });
-            return {
-              id: row.id,
-              label: row.label,
-              options: distributionOf(question.options ?? [], rowCounts, rowTotal),
-            };
-          }),
-        };
-      }
+        if (question.type === 'text' || question.type === 'date') return base;
 
-      // 单选 / 多选：「其他」不论自由文本内容如何，统一归入同一个桶
-      const counts = new Map<string, number>();
-      let otherCount = 0;
-      buckets.forEach((count, value) => {
-        if (isOtherAnswer(value)) otherCount += count;
-        else counts.set(value, count);
-      });
-      const options = [...(question.options ?? [])];
-      if (question.allowOther) {
-        options.push({
-          id: CMS_INTERACTION_OTHER_VALUE,
-          label: question.otherLabel?.trim() || '其他',
-          value: CMS_INTERACTION_OTHER_VALUE,
+        if (question.type === 'number') {
+          return { ...base, average: aggregates.numericAverage.get(question.id) ?? null };
+        }
+
+        if (question.type === 'rating' || question.type === 'nps') {
+          const { average, scores } = scaleStatsFromHistogram(buckets);
+          const max = question.type === 'nps' ? CMS_INTERACTION_NPS_MAX : question.ratingMax;
+          const min = question.type === 'nps' ? 0 : 1;
+          const scale = Array.from({ length: max - min + 1 }, (_, index) => String(min + index));
+          return {
+            ...base,
+            options: distributionOf(
+              scale.map((value) => ({ id: value, label: `${value} 分`, value })),
+              buckets,
+              answered,
+            ),
+            average,
+            npsScore: question.type === 'nps' ? npsScoreOf(scores) : null,
+          };
+        }
+
+        if (question.type === 'matrix') {
+          return {
+            ...base,
+            matrixRows: (question.matrixRows ?? []).map((row) => {
+              const prefix = `${row.id}${CMS_INTERACTION_MATRIX_SEPARATOR}`;
+              const rowCounts = new Map<string, number>();
+              let rowTotal = 0;
+              buckets.forEach((count, value) => {
+                if (!value.startsWith(prefix)) return;
+                rowCounts.set(value.slice(prefix.length), count);
+                rowTotal += count;
+              });
+              return {
+                id: row.id,
+                label: row.label,
+                options: distributionOf(question.options ?? [], rowCounts, rowTotal),
+              };
+            }),
+          };
+        }
+
+        // 单选 / 多选：「其他」不论自由文本内容如何，统一归入同一个桶
+        const counts = new Map<string, number>();
+        let otherCount = 0;
+        buckets.forEach((count, value) => {
+          if (isOtherAnswer(value)) otherCount += count;
+          else counts.set(value, count);
         });
-        counts.set(CMS_INTERACTION_OTHER_VALUE, otherCount);
-      }
-      return { ...base, options: distributionOf(options, counts, answered) };
-    }),
+        const options = [...(question.options ?? [])];
+        if (question.allowOther) {
+          options.push({
+            id: CMS_INTERACTION_OTHER_VALUE,
+            label: question.otherLabel?.trim() || '其他',
+            value: CMS_INTERACTION_OTHER_VALUE,
+          });
+          counts.set(CMS_INTERACTION_OTHER_VALUE, otherCount);
+        }
+        return { ...base, options: distributionOf(options, counts, answered) };
+      }),
   };
 }
 
@@ -266,34 +283,37 @@ export type CmsInteractionTextsQuery = QueryOutputOf<typeof cmsInteractionContra
 export async function listCmsInteractionTexts(q: CmsInteractionTextsQuery) {
   const current = await ensureCmsInteractionExists(q.interactionId);
   await assertSiteAccess(current.siteId);
-  const [question] = await db.select().from(cmsInteractionQuestions)
-    .where(and(
-      eq(cmsInteractionQuestions.id, q.questionId),
-      eq(cmsInteractionQuestions.interactionId, q.interactionId),
-    ))
+  const [question] = await db
+    .select()
+    .from(cmsInteractionQuestions)
+    .where(
+      and(eq(cmsInteractionQuestions.id, q.questionId), eq(cmsInteractionQuestions.interactionId, q.interactionId)),
+    )
     .limit(1);
   requireRow(question, '题目不存在');
   const isFreeText = question.type === 'text' || question.type === 'date' || question.type === 'number';
   if (!isFreeText && !question.allowOther) {
     throw new HTTPException(400, { message: '该题型没有文本答案' });
   }
-  const valueFilter = isFreeText
-    ? sql`TRUE`
-    : sql`starts_with(v.val, ${CMS_INTERACTION_OTHER_PREFIX})`;
+  const valueFilter = isFreeText ? sql`TRUE` : sql`starts_with(v.val, ${CMS_INTERACTION_OTHER_PREFIX})`;
   const keywordMatch = keywordCondition(q.keyword, [sql`v.val`], 'ilike');
   const keywordFilter = keywordMatch ? sql`AND ${keywordMatch}` : sql``;
   return buildListResult({
     page: q.page,
     pageSize: q.pageSize,
-    count: () => (db.execute(sql`
+    count: () =>
+      (
+        db.execute(sql`
       SELECT COUNT(*)::int AS total
       FROM ${cmsInteractionAnswers} a
       JOIN ${cmsInteractionResponses} r ON r.id = a.response_id
       ${ANSWER_VALUE_LATERAL}
       WHERE r.interaction_id = ${q.interactionId} AND a.question_id = ${q.questionId}
         AND ${valueFilter} ${keywordFilter}
-    `) as unknown as Promise<{ total: number }[]>).then((r) => r[0]?.total ?? 0),
-    rows: () => db.execute(sql`
+    `) as unknown as Promise<{ total: number }[]>
+      ).then((r) => r[0]?.total ?? 0),
+    rows: () =>
+      db.execute(sql`
       SELECT a.response_id AS response_id, v.val AS val, r.created_at AS created_at
       FROM ${cmsInteractionAnswers} a
       JOIN ${cmsInteractionResponses} r ON r.id = a.response_id
@@ -324,18 +344,22 @@ export async function getCmsInteractionCrossStats(
   if (xQuestionId === yQuestionId) {
     throw new HTTPException(400, { message: '交叉分析需要选择两道不同的题目' });
   }
-  const questions = await db.select().from(cmsInteractionQuestions)
-    .where(and(
-      eq(cmsInteractionQuestions.interactionId, interactionId),
-      inArray(cmsInteractionQuestions.id, [xQuestionId, yQuestionId]),
-    ));
+  const questions = await db
+    .select()
+    .from(cmsInteractionQuestions)
+    .where(
+      and(
+        eq(cmsInteractionQuestions.interactionId, interactionId),
+        inArray(cmsInteractionQuestions.id, [xQuestionId, yQuestionId]),
+      ),
+    );
   const x = questions.find((question) => question.id === xQuestionId);
   const y = questions.find((question) => question.id === yQuestionId);
   if (!x || !y) throw new HTTPException(404, { message: '题目不存在' });
   if (!CROSS_ANALYZABLE_TYPES.has(x.type) || !CROSS_ANALYZABLE_TYPES.has(y.type)) {
     throw new HTTPException(400, { message: '交叉分析仅支持单选或多选题' });
   }
-  const rows = await db.execute(sql`
+  const rows = (await db.execute(sql`
     SELECT xv.val AS x_val, yv.val AS y_val, COUNT(DISTINCT ax.response_id)::int AS cnt
     FROM ${cmsInteractionAnswers} ax
     JOIN ${cmsInteractionAnswers} ay ON ay.response_id = ax.response_id AND ay.question_id = ${yQuestionId}
@@ -352,7 +376,7 @@ export async function getCmsInteractionCrossStats(
     ) yv
     WHERE r.interaction_id = ${interactionId} AND ax.question_id = ${xQuestionId}
     GROUP BY xv.val, yv.val
-  `) as unknown as { x_val: string; y_val: string; cnt: number }[];
+  `)) as unknown as { x_val: string; y_val: string; cnt: number }[];
 
   const optionsOf = (question: CmsInteractionQuestionRow) => {
     const list = (question.options ?? []).map((option) => ({ value: option.value, label: option.label }));
@@ -389,14 +413,11 @@ export async function getCmsInteractionCrossStats(
 }
 
 /** 答卷提交趋势：按天补齐空缺日期，便于前台直接画折线 */
-export async function getCmsInteractionTrend(
-  interactionId: number,
-  days: number,
-): Promise<CmsInteractionTrendStats> {
+export async function getCmsInteractionTrend(interactionId: number, days: number): Promise<CmsInteractionTrendStats> {
   const current = await ensureCmsInteractionExists(interactionId);
   await assertSiteAccess(current.siteId);
   const span = Math.min(Math.max(days, 1), 180);
-  const rows = await db.execute(sql`
+  const rows = (await db.execute(sql`
     SELECT ${localDate(cmsInteractionResponses.createdAt)} AS day,
            COUNT(*)::int AS cnt
     FROM ${cmsInteractionResponses}
@@ -404,7 +425,7 @@ export async function getCmsInteractionTrend(
       AND ${cmsInteractionResponses.createdAt} >= ${localDayStart(span - 1)}
     GROUP BY 1
     ORDER BY 1
-  `) as unknown as { day: string; cnt: number }[];
+  `)) as unknown as { day: string; cnt: number }[];
   const byDay = new Map(rows.map((row) => [row.day, Number(row.cnt)]));
   const points = Array.from({ length: span }, (_, index) => {
     const date = new Date();

@@ -64,11 +64,18 @@ export function useQuickPhrases(): {
   const renderPhraseBar = (onPick: (text: string) => void) => (
     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 8, alignItems: 'center' }}>
       {quickPhrases.map((p) => (
-        <Tag key={p.id} color="white" style={{ cursor: 'pointer', border: '1px solid var(--semi-color-border)' }} onClick={() => onPick(p.content)}>
+        <Tag
+          key={p.id}
+          color="white"
+          style={{ cursor: 'pointer', border: '1px solid var(--semi-color-border)' }}
+          onClick={() => onPick(p.content)}
+        >
           {p.content}
         </Tag>
       ))}
-      <Button theme="borderless" size="small" onClick={() => setPhraseManageVisible(true)}>管理常用语</Button>
+      <Button theme="borderless" size="small" onClick={() => setPhraseManageVisible(true)}>
+        管理常用语
+      </Button>
     </div>
   );
 
@@ -76,7 +83,10 @@ export function useQuickPhrases(): {
     <AppModal
       title="管理审批常用语"
       visible={phraseManageVisible}
-      onCancel={() => { setPhraseManageVisible(false); cancelEditPhrase(); }}
+      onCancel={() => {
+        setPhraseManageVisible(false);
+        cancelEditPhrase();
+      }}
       footer={null}
       style={{ width: 480 }}
     >
@@ -92,9 +102,22 @@ export function useQuickPhrases(): {
         <CreateButton onClick={() => void handleAddPhrase()} />
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 320, overflow: 'auto' }}>
-        {quickPhrases.length === 0 && <Typography.Text type="tertiary">暂无常用语，添加后可在审批时一键填入。</Typography.Text>}
+        {quickPhrases.length === 0 && (
+          <Typography.Text type="tertiary">暂无常用语，添加后可在审批时一键填入。</Typography.Text>
+        )}
         {quickPhrases.map((p) => (
-          <div key={p.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '6px 10px', border: '1px solid var(--semi-color-border)', borderRadius: 'var(--semi-border-radius-medium)' }}>
+          <div
+            key={p.id}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 8,
+              padding: '6px 10px',
+              border: '1px solid var(--semi-color-border)',
+              borderRadius: 'var(--semi-border-radius-medium)',
+            }}
+          >
             {editingPhraseId === p.id ? (
               <>
                 <Input
@@ -106,23 +129,35 @@ export function useQuickPhrases(): {
                   style={{ flex: 1, minWidth: 0 }}
                 />
                 <Space spacing={4}>
-                  <Button theme="borderless" type="primary" size="small" onClick={() => void handleUpdatePhrase(p.id)}>保存</Button>
-                  <Button theme="borderless" size="small" onClick={cancelEditPhrase}>取消</Button>
+                  <Button theme="borderless" type="primary" size="small" onClick={() => void handleUpdatePhrase(p.id)}>
+                    保存
+                  </Button>
+                  <Button theme="borderless" size="small" onClick={cancelEditPhrase}>
+                    取消
+                  </Button>
                 </Space>
               </>
             ) : (
               <>
-                <Typography.Text ellipsis={{ showTooltip: true }} style={{ flex: 1, minWidth: 0 }}>{p.content}</Typography.Text>
-                {p.userId === null
-                  ? <Tag size="small" color="grey">系统预置</Tag>
-                  : (
-                    <Space spacing={4}>
-                      <Button theme="borderless" size="small" onClick={() => startEditPhrase(p)}>编辑</Button>
-                      <Popconfirm title="删除该常用语？" onConfirm={() => void handleDeletePhrase(p.id)}>
-                        <Button theme="borderless" type="danger" size="small">删除</Button>
-                      </Popconfirm>
-                    </Space>
-                  )}
+                <Typography.Text ellipsis={{ showTooltip: true }} style={{ flex: 1, minWidth: 0 }}>
+                  {p.content}
+                </Typography.Text>
+                {p.userId === null ? (
+                  <Tag size="small" color="grey">
+                    系统预置
+                  </Tag>
+                ) : (
+                  <Space spacing={4}>
+                    <Button theme="borderless" size="small" onClick={() => startEditPhrase(p)}>
+                      编辑
+                    </Button>
+                    <Popconfirm title="删除该常用语？" onConfirm={() => void handleDeletePhrase(p.id)}>
+                      <Button theme="borderless" type="danger" size="small">
+                        删除
+                      </Button>
+                    </Popconfirm>
+                  </Space>
+                )}
               </>
             )}
           </div>

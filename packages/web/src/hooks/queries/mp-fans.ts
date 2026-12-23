@@ -6,11 +6,7 @@ import { createResourceQueries, useApiMutation } from '@/lib/contract-query';
 export type MpFanListParams = QueryOf<typeof mpFanContract.list>;
 
 /** 粉丝只有列表与本地备注 / 标签更新走标准资源形态（无新增 / 删除） */
-export const {
-  keys: mpFanKeys,
-  useList: useMpFanList,
-  useSave: useSaveMpFan,
-} = createResourceQueries(mpFanContract);
+export const { keys: mpFanKeys, useList: useMpFanList, useSave: useSaveMpFan } = createResourceQueries(mpFanContract);
 
 /** 以下操作都会改变粉丝列表行（关注状态 / 黑名单 / 会员绑定），统一失效列表 */
 const invalidateLists = (qc: QueryClient) => {

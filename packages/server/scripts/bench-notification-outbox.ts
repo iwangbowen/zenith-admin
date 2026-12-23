@@ -76,7 +76,10 @@ async function cleanup(ids: number[]): Promise<void> {
 }
 
 async function pendingCount(ids: number[]): Promise<number> {
-  const rows = await db.select({ status: notificationOutbox.status }).from(notificationOutbox).where(inArray(notificationOutbox.id, ids));
+  const rows = await db
+    .select({ status: notificationOutbox.status })
+    .from(notificationOutbox)
+    .where(inArray(notificationOutbox.id, ids));
   return rows.filter((r) => r.status === 'pending').length;
 }
 
@@ -91,7 +94,7 @@ async function main(): Promise<void> {
       const t = performance.now();
       const processed = await dispatchPendingNotifications();
       calls.push({ rows: processed, ms: Math.round(performance.now() - t) });
-      if (await pendingCount(ids) === 0) break;
+      if ((await pendingCount(ids)) === 0) break;
       if (processed === 0) break;
     }
   } finally {

@@ -7,12 +7,37 @@
  */
 import type { ReactNode } from 'react';
 import type {
-  CmsBaseContext, CmsContentItem, CmsListContext, CmsDetailContext,
-  CmsPageContext, CmsSearchContext, CmsTagPageContext, CmsNotFoundContext,
-  CmsCustomPageContext, CmsInteractionPageContext,
-  CmsTheme, CmsNavItem as CmsNavItemType,
+  CmsBaseContext,
+  CmsContentItem,
+  CmsListContext,
+  CmsDetailContext,
+  CmsPageContext,
+  CmsSearchContext,
+  CmsTagPageContext,
+  CmsNotFoundContext,
+  CmsCustomPageContext,
+  CmsInteractionPageContext,
+  CmsTheme,
+  CmsNavItem as CmsNavItemType,
 } from '../types';
-import { SeoHead, Breadcrumbs, Pagination, ModelFieldTable, MediaBlock, ArticleNav, RelatedArticles, AttachmentList, FrontForm, TagLinks, ThemeFooterLinks, PublishedDate, SinglePageArticle, externalLinkProps, loadHomeBlocks, SearchResultList } from '../_shared';
+import {
+  SeoHead,
+  Breadcrumbs,
+  Pagination,
+  ModelFieldTable,
+  MediaBlock,
+  ArticleNav,
+  RelatedArticles,
+  AttachmentList,
+  FrontForm,
+  TagLinks,
+  ThemeFooterLinks,
+  PublishedDate,
+  SinglePageArticle,
+  externalLinkProps,
+  loadHomeBlocks,
+  SearchResultList,
+} from '../_shared';
 import { BodyPagination, CommentsBlock, InteractionBar } from '../_shared/content-engagement';
 import { defineHomeTemplate } from '../sdk';
 import { renderCmsWidgetHtml } from '../widgets';
@@ -33,11 +58,15 @@ function NavItem({ item, currentUrl }: { item: CmsNavItemType; currentUrl?: stri
         <div className="nav-sub">
           {item.children!.map((child) => (
             <div className="nav-sub-group" key={child.id}>
-              <a href={child.url} target={child.target}>{child.name}</a>
+              <a href={child.url} target={child.target}>
+                {child.name}
+              </a>
               {child.children?.length ? (
                 <div className="nav-l3">
                   {child.children.map((grand) => (
-                    <a key={grand.id} href={grand.url} target={grand.target}>{grand.name}</a>
+                    <a key={grand.id} href={grand.url} target={grand.target}>
+                      {grand.name}
+                    </a>
                   ))}
                 </div>
               ) : null}
@@ -77,9 +106,13 @@ function GovLayout({ ctx, currentUrl, children }: { ctx: CmsBaseContext; current
         <nav className="main-nav">
           <div className="w1200">
             <div className="nav-item">
-              <a href={`${baseUrl}/`} className={currentUrl === `${baseUrl}/` ? 'active' : undefined}>首页</a>
+              <a href={`${baseUrl}/`} className={currentUrl === `${baseUrl}/` ? 'active' : undefined}>
+                首页
+              </a>
             </div>
-            {nav.map((item) => <NavItem key={item.id} item={item} currentUrl={currentUrl} />)}
+            {nav.map((item) => (
+              <NavItem key={item.id} item={item} currentUrl={currentUrl} />
+            ))}
           </div>
         </nav>
         <main>
@@ -124,7 +157,11 @@ function GovBox({ title, moreUrl, children }: { title: string; moreUrl?: string 
     <section className="gov-box">
       <div className="gov-box-hd">
         <h2>{title}</h2>
-        {moreUrl ? <a className="more" href={moreUrl}>更多 +</a> : null}
+        {moreUrl ? (
+          <a className="more" href={moreUrl}>
+            更多 +
+          </a>
+        ) : null}
       </div>
       <div className="gov-box-bd">{children}</div>
     </section>
@@ -134,7 +171,8 @@ function GovBox({ title, moreUrl, children }: { title: string; moreUrl?: string 
 /** 主题参数「办事入口」解析：每行 名称|URL */
 function parseServiceLinks(raw: unknown): { name: string; url: string }[] {
   if (typeof raw !== 'string') return [];
-  return raw.split('\n')
+  return raw
+    .split('\n')
     .map((line) => {
       const [name, url] = line.split('|', 2).map((part) => part?.trim() ?? '');
       return { name, url };
@@ -175,7 +213,9 @@ const HomeTemplate = defineHomeTemplate({
             )}
           </div>
           <aside>
-            {ctx.homeSidebar ? <div dangerouslySetInnerHTML={{ __html: renderCmsWidgetHtml(ctx.homeSidebar) }} /> : null}
+            {ctx.homeSidebar ? (
+              <div dangerouslySetInnerHTML={{ __html: renderCmsWidgetHtml(ctx.homeSidebar) }} />
+            ) : null}
             {rest.map((block) => (
               <GovBox key={block.channel.code} title={block.channel.name} moreUrl={block.channel.url}>
                 <GovList items={block.list.slice(0, 6)} />
@@ -217,10 +257,18 @@ function DetailTemplate(ctx: CmsDetailContext) {
       <Breadcrumbs items={ctx.breadcrumbs} />
       <div className="article-tools" data-island="article-tools">
         <span>字号：</span>
-        <button type="button" data-fs="fs-small">小</button>
-        <button type="button" data-fs="" className="on">中</button>
-        <button type="button" data-fs="fs-large">大</button>
-        <button type="button" data-print="1">打印</button>
+        <button type="button" data-fs="fs-small">
+          小
+        </button>
+        <button type="button" data-fs="" className="on">
+          中
+        </button>
+        <button type="button" data-fs="fs-large">
+          大
+        </button>
+        <button type="button" data-print="1">
+          打印
+        </button>
       </div>
       <article className="article">
         <h1>{content.title}</h1>
@@ -285,7 +333,11 @@ function NotFoundTemplate(ctx: CmsNotFoundContext) {
       <div className="empty">
         <h1 className="page-title">404 页面不存在</h1>
         <p>您访问的页面不存在或已被移除：{ctx.path}</p>
-        <p><a href={`${ctx.baseUrl}/`} style={{ color: 'var(--primary)' }}>返回首页</a></p>
+        <p>
+          <a href={`${ctx.baseUrl}/`} style={{ color: 'var(--primary)' }}>
+            返回首页
+          </a>
+        </p>
       </div>
     </GovLayout>
   );
@@ -310,7 +362,14 @@ function InteractionTemplate(ctx: CmsInteractionPageContext) {
         <h1>{interaction.title}</h1>
         {interaction.description ? <p className="survey-desc">{interaction.description}</p> : null}
         {interaction.participantScope === 'member' ? <p className="survey-hint">本互动仅限登录会员参与</p> : null}
-        <div className="cms-interaction" data-island="survey" data-site={ctx.site.code} data-site-id={ctx.site.id} data-code={interaction.code} data-member-submit-api={ctx.submit.memberSubmitApi}>
+        <div
+          className="cms-interaction"
+          data-island="survey"
+          data-site={ctx.site.code}
+          data-site-id={ctx.site.id}
+          data-code={interaction.code}
+          data-member-submit-api={ctx.submit.memberSubmitApi}
+        >
           <noscript>请启用 JavaScript 后参与互动。</noscript>
         </div>
       </article>
@@ -341,15 +400,44 @@ export const govPortalTheme: CmsTheme = {
     'detail-policy': { label: '政策文件（文件信息表头）', component: DetailTemplate },
   },
   settingsSchema: [
-    { name: 'mastheadSubtitle', label: '页头副标题', fieldType: 'text', group: '页头', placeholder: '如拼音或英文站名', description: '站名下方的小字，留空不显示' },
-    { name: 'homeChannels', label: '首页栏目区块', fieldType: 'text', group: '首页', placeholder: '如 yaowen,tzgg,zcwj', description: '逗号分隔栏目标识（最多 6 个）：第 1 个为主栏要闻区块，其余进右侧栏；留空回落全站最新发布' },
-    { name: 'serviceLinks', label: '办事入口', fieldType: 'textarea', group: '首页', placeholder: '每行一个：名称|链接\n如 政务服务大厅|https://zwfw.example.gov.cn', description: '首页顶部图标导航（最多 8 个），留空不显示' },
-    { name: 'footerText', label: '页脚附加文案', fieldType: 'textarea', group: '页脚', placeholder: '主办单位、承办单位、联系电话等，支持多行' },
+    {
+      name: 'mastheadSubtitle',
+      label: '页头副标题',
+      fieldType: 'text',
+      group: '页头',
+      placeholder: '如拼音或英文站名',
+      description: '站名下方的小字，留空不显示',
+    },
+    {
+      name: 'homeChannels',
+      label: '首页栏目区块',
+      fieldType: 'text',
+      group: '首页',
+      placeholder: '如 yaowen,tzgg,zcwj',
+      description: '逗号分隔栏目标识（最多 6 个）：第 1 个为主栏要闻区块，其余进右侧栏；留空回落全站最新发布',
+    },
+    {
+      name: 'serviceLinks',
+      label: '办事入口',
+      fieldType: 'textarea',
+      group: '首页',
+      placeholder: '每行一个：名称|链接\n如 政务服务大厅|https://zwfw.example.gov.cn',
+      description: '首页顶部图标导航（最多 8 个），留空不显示',
+    },
+    {
+      name: 'footerText',
+      label: '页脚附加文案',
+      fieldType: 'textarea',
+      group: '页脚',
+      placeholder: '主办单位、承办单位、联系电话等，支持多行',
+    },
   ],
-  widgetSlots: [{
-    key: 'home.sidebar',
-    label: '首页侧栏',
-    allowedTypes: ['manual-list'],
-    rendererKeys: [...CMS_WIDGET_RENDERER_KEYS],
-  }],
+  widgetSlots: [
+    {
+      key: 'home.sidebar',
+      label: '首页侧栏',
+      allowedTypes: ['manual-list'],
+      rendererKeys: [...CMS_WIDGET_RENDERER_KEYS],
+    },
+  ],
 };

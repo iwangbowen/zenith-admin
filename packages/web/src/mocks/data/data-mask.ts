@@ -1,6 +1,12 @@
 import { SEED_DATA_MASK_POLICIES } from '@zenith/shared/seed';
 import type { DataMaskPolicy } from '@zenith/shared/platform';
-import { contractOperations, collectSensitiveFields, sensitiveKeyOf, type AnyContract, type SensitiveFieldRef } from '@zenith/shared/core';
+import {
+  contractOperations,
+  collectSensitiveFields,
+  sensitiveKeyOf,
+  type AnyContract,
+  type SensitiveFieldRef,
+} from '@zenith/shared/core';
 import * as identity from '@zenith/shared/identity';
 import * as member from '@zenith/shared/member';
 import * as messaging from '@zenith/shared/messaging';
@@ -34,7 +40,8 @@ export const mockSensitiveFieldEntries: MockSensitiveFieldEntry[] = (() => {
         if (op.kind !== 'json' || op.unmasked) continue;
         for (const ref of collectSensitiveFields(op.response)) {
           const key = sensitiveKeyOf(ref);
-          if (!merged.has(key)) merged.set(key, { key, entity: ref.entity, field: ref.field, kind: ref.kind, label: ref.label });
+          if (!merged.has(key))
+            merged.set(key, { key, entity: ref.entity, field: ref.field, kind: ref.kind, label: ref.label });
         }
       }
     }

@@ -1,7 +1,31 @@
-import type { IAreaChartSpec, IBarChartSpec, ICommonChartSpec, ILineChartSpec, IScatterChartSpec } from '@visactor/react-vchart';
+import type {
+  IAreaChartSpec,
+  IBarChartSpec,
+  ICommonChartSpec,
+  ILineChartSpec,
+  IScatterChartSpec,
+} from '@visactor/react-vchart';
 import type { ChartPalette } from '../palette';
-import { compactCount, datumNumber, datumText, makeCommonCartesianSpec, makeCommonTooltip, seriesColors, wideToLong, type ChartDatum, type SeriesField } from '../helpers';
-import { type AxisFormatters, type TooltipConfig, bandAxis, linearAxis, firstDatum, legendSpec, cartesianTooltipSpec } from './shared';
+import {
+  compactCount,
+  datumNumber,
+  datumText,
+  makeCommonCartesianSpec,
+  makeCommonTooltip,
+  seriesColors,
+  wideToLong,
+  type ChartDatum,
+  type SeriesField,
+} from '../helpers';
+import {
+  type AxisFormatters,
+  type TooltipConfig,
+  bandAxis,
+  linearAxis,
+  firstDatum,
+  legendSpec,
+  cartesianTooltipSpec,
+} from './shared';
 
 // ────────────────────────── 折线图 / 面积图 ──────────────────────────
 
@@ -39,7 +63,9 @@ function buildCartesianSeries(o: LineAreaOptions, area: boolean) {
 
   const xField2 = multi ? '__x' : xField;
   const yField = multi ? '__value' : singleField;
-  const values = multi ? wideToLong(data as readonly Record<string, unknown>[], xField, series) : [...(data as readonly Record<string, unknown>[])];
+  const values = multi
+    ? wideToLong(data as readonly Record<string, unknown>[], xField, series)
+    : [...(data as readonly Record<string, unknown>[])];
 
   const valueFmt = o.tooltip?.value ?? ((v: number) => compactCount(v));
   const titleFmt = o.tooltip?.title;
@@ -53,10 +79,7 @@ function buildCartesianSeries(o: LineAreaOptions, area: boolean) {
     ...(multi ? { seriesField: '__type', stack: o.stack ?? false } : {}),
     line: { style: { lineWidth: 2, curveType } },
     point: { visible: o.point ?? false, style: { size: o.pointSize ?? 5 } },
-    axes: [
-      bandAxis('bottom', palette, o.axis?.xLabel),
-      linearAxis('left', palette, o.axis?.yLabel),
-    ],
+    axes: [bandAxis('bottom', palette, o.axis?.xLabel), linearAxis('left', palette, o.axis?.yLabel)],
     ...(showLegend ? { legends: legendSpec(palette) } : {}),
     tooltip: cartesianTooltipSpec({ palette, multi, xField, singleName, singleField, valueFmt, titleFmt }),
   };
@@ -116,15 +139,15 @@ export function makeBarSpec(o: BarOptions): Partial<IBarChartSpec> {
   const catField = multi ? '__x' : xField;
   const valField = multi ? '__value' : (series[0]?.field ?? '__value');
   const singleName = series[0]?.name ?? '';
-  const values = multi ? wideToLong(data as readonly Record<string, unknown>[], xField, series) : [...(data as readonly Record<string, unknown>[])];
+  const values = multi
+    ? wideToLong(data as readonly Record<string, unknown>[], xField, series)
+    : [...(data as readonly Record<string, unknown>[])];
 
   const valueFmt = o.tooltip?.value ?? ((v: number) => compactCount(v));
   const titleFmt = o.tooltip?.title;
 
   const radius = o.cornerRadius ?? 4;
-  const corner: [number, number, number, number] = horizontal
-    ? [0, radius, radius, 0]
-    : [radius, radius, 0, 0];
+  const corner: [number, number, number, number] = horizontal ? [0, radius, radius, 0] : [radius, radius, 0, 0];
 
   const categoryAxis = bandAxis(horizontal ? 'left' : 'bottom', palette, o.axis?.xLabel);
   const valueAxis = linearAxis(horizontal ? 'bottom' : 'left', palette, o.axis?.yLabel);
@@ -244,46 +267,59 @@ export function makeMixedBarLineSpec(o: MixedBarLineOptions): Partial<ICommonCha
   // 堆叠：与 makeBarSpec 同一套做法——长表 + seriesField，由单个柱系列承载全部堆叠段，
   // 而不是多个柱系列各自 stack（common 图表下多系列 stack 不会参与轴域计算，柱高为 0）
   const barSeries = stacked
-    ? [{
-        type: 'bar' as const,
-        id: stackedBarId,
-        dataId: `${dataId}-bars`,
-        xField: '__x',
-        yField: '__value',
-        seriesField: '__type',
-        stack: true,
-        bar: {
-          style: {
-            fill: (datum: ChartDatum) => {
-              const index = bars.findIndex((b) => b.name === datumText(datum, '__type'));
-              return barColorOf(bars[Math.max(index, 0)], Math.max(index, 0));
+    ? [
+        {
+          type: 'bar' as const,
+          id: stackedBarId,
+          dataId: `${dataId}-bars`,
+          xField: '__x',
+          yField: '__value',
+          seriesField: '__type',
+          stack: true,
+          bar: {
+            style: {
+              fill: (datum: ChartDatum) => {
+                const index = bars.findIndex((b) => b.name === datumText(datum, '__type'));
+                return barColorOf(bars[Math.max(index, 0)], Math.max(index, 0));
+              },
+              fillOpacity: o.bar.fillOpacity ?? 0.92,
             },
-            fillOpacity: o.bar.fillOpacity ?? 0.92,
           },
         },
-      }]
-    : [{
-        type: 'bar' as const,
-        id: idOf(o.bar),
-        dataId,
-        xField: o.xField,
-        yField: o.bar.field,
-        name: o.bar.name,
-        bar: {
-          style: {
-            fill: barColorOf(o.bar, 0),
-            cornerRadius: o.bar.cornerRadius ?? [4, 4, 0, 0],
-            fillOpacity: o.bar.fillOpacity ?? 0.92,
+      ]
+    : [
+        {
+          type: 'bar' as const,
+          id: idOf(o.bar),
+          dataId,
+          xField: o.xField,
+          yField: o.bar.field,
+          name: o.bar.name,
+          bar: {
+            style: {
+              fill: barColorOf(o.bar, 0),
+              cornerRadius: o.bar.cornerRadius ?? [4, 4, 0, 0],
+              fillOpacity: o.bar.fillOpacity ?? 0.92,
+            },
           },
         },
-      }];
+      ];
 
   return {
     ...makeCommonCartesianSpec(palette),
     data: [
       { id: dataId, values: wideData },
       ...(stacked
-        ? [{ id: `${dataId}-bars`, values: wideToLong(wideData, o.xField, bars.map((b) => ({ field: b.field, name: b.name }))) }]
+        ? [
+            {
+              id: `${dataId}-bars`,
+              values: wideToLong(
+                wideData,
+                o.xField,
+                bars.map((b) => ({ field: b.field, name: b.name })),
+              ),
+            },
+          ]
         : []),
     ],
     series: [
@@ -301,7 +337,7 @@ export function makeMixedBarLineSpec(o: MixedBarLineOptions): Partial<ICommonCha
             style: {
               stroke: color,
               lineWidth: line.lineWidth ?? 2,
-              curveType: line.smooth ?? true ? ('monotone' as const) : ('linear' as const),
+              curveType: (line.smooth ?? true) ? ('monotone' as const) : ('linear' as const),
             },
           },
           point: {
@@ -311,11 +347,7 @@ export function makeMixedBarLineSpec(o: MixedBarLineOptions): Partial<ICommonCha
         };
       }),
     ],
-    axes: [
-      bandAxis('bottom', palette, o.axis?.xLabel),
-      leftAxis,
-      rightAxis,
-    ],
+    axes: [bandAxis('bottom', palette, o.axis?.xLabel), leftAxis, rightAxis],
     ...(o.legend === false ? {} : { legends: legendSpec(palette) }),
     tooltip: {
       ...makeCommonTooltip(palette),
@@ -381,18 +413,19 @@ export interface ScatterOptions {
   readonly yField: string;
   readonly palette: ChartPalette;
   readonly dataId?: string;
-  readonly padding?: { readonly top?: number; readonly right?: number; readonly bottom?: number; readonly left?: number };
+  readonly padding?: {
+    readonly top?: number;
+    readonly right?: number;
+    readonly bottom?: number;
+    readonly left?: number;
+  };
   readonly xAxis?: ScatterAxisOptions;
   readonly yAxis?: ScatterAxisOptions;
   readonly point?: ScatterPointOptions;
   readonly tooltip?: ScatterTooltipOptions;
 }
 
-function scatterLinearAxis(
-  orient: 'bottom' | 'left',
-  palette: ChartPalette,
-  options?: ScatterAxisOptions,
-) {
+function scatterLinearAxis(orient: 'bottom' | 'left', palette: ChartPalette, options?: ScatterAxisOptions) {
   return {
     ...linearAxis(orient, palette, options?.label),
     ...(options?.min == null ? {} : { min: options.min }),
@@ -419,10 +452,7 @@ export function makeScatterSpec(o: ScatterOptions): Partial<IScatterChartSpec> {
         ...(point.lineWidth == null ? {} : { lineWidth: point.lineWidth }),
       },
     },
-    axes: [
-      scatterLinearAxis('bottom', o.palette, o.xAxis),
-      scatterLinearAxis('left', o.palette, o.yAxis),
-    ],
+    axes: [scatterLinearAxis('bottom', o.palette, o.xAxis), scatterLinearAxis('left', o.palette, o.yAxis)],
     tooltip: {
       ...makeCommonTooltip(o.palette),
       mark: {

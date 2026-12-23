@@ -18,11 +18,17 @@ import { cmsChannels, cmsContents } from '../../db/schema';
 import type { CmsSiteRow } from '../../db/schema';
 import { runWithCmsOpenApiAccess, runWithCurrentUser } from '../../lib/context';
 import {
-  createCmsContent, getCmsContent, publishCmsContent, recycleCmsContents,
-  submitCmsContent, updateCmsContent,
+  createCmsContent,
+  getCmsContent,
+  publishCmsContent,
+  recycleCmsContents,
+  submitCmsContent,
+  updateCmsContent,
 } from './cms-contents.service';
 import {
-  assertCmsOpenChannelAllowed, assertCmsOpenPublishAllowed, assertCmsOpenWriteAccess,
+  assertCmsOpenChannelAllowed,
+  assertCmsOpenPublishAllowed,
+  assertCmsOpenWriteAccess,
   type CmsOpenWriteAccess,
 } from './cms-open-grants.service';
 import { getEffectivelyEnabledCmsChannelIds } from './cms-channel-visibility.service';
@@ -47,22 +53,30 @@ function withOpenApiActor<T>(
   permissions: readonly string[],
   fn: () => Promise<T>,
 ): Promise<T> {
-  return runWithCmsOpenApiAccess({
-    clientId: access.clientId,
-    siteId: access.siteId,
-    channelIds: access.channelIds,
-    permissions,
-  }, () => runWithCurrentUser({
-    ...OPEN_API_ACTOR,
-    roles: [],
-  }, fn));
+  return runWithCmsOpenApiAccess(
+    {
+      clientId: access.clientId,
+      siteId: access.siteId,
+      channelIds: access.channelIds,
+      permissions,
+    },
+    () =>
+      runWithCurrentUser(
+        {
+          ...OPEN_API_ACTOR,
+          roles: [],
+        },
+        fn,
+      ),
+  );
 }
 
 async function resolveWritableChannel(site: CmsSiteRow, access: CmsOpenWriteAccess, channelCode: string) {
-  const [channel] = await db.select().from(cmsChannels).where(and(
-    eq(cmsChannels.siteId, site.id),
-    eq(cmsChannels.code, channelCode),
-  )).limit(1);
+  const [channel] = await db
+    .select()
+    .from(cmsChannels)
+    .where(and(eq(cmsChannels.siteId, site.id), eq(cmsChannels.code, channelCode)))
+    .limit(1);
   requireRow(channel, `栏目标识「${channelCode}」不存在`);
   if (channel.type !== 'list') throw new HTTPException(400, { message: '仅列表型栏目可写入内容' });
   if (channel.status !== 'enabled' || !(await getEffectivelyEnabledCmsChannelIds(site.id)).has(channel.id)) {
@@ -74,10 +88,11 @@ async function resolveWritableChannel(site: CmsSiteRow, access: CmsOpenWriteAcce
 
 /** 取应用有权访问的内容行；跨站或越权栏目一律 404，不泄露存在性 */
 async function ensureWritableContent(site: CmsSiteRow, access: CmsOpenWriteAccess, id: number) {
-  const [row] = await db.select().from(cmsContents).where(and(
-    eq(cmsContents.id, id),
-    eq(cmsContents.siteId, site.id),
-  )).limit(1);
+  const [row] = await db
+    .select()
+    .from(cmsContents)
+    .where(and(eq(cmsContents.id, id), eq(cmsContents.siteId, site.id)))
+    .limit(1);
   requireRow(row, '内容不存在');
   assertCmsOpenChannelAllowed(access, row.channelId);
   return row;
@@ -116,25 +131,26 @@ export async function createOpenCmsContent(
   if (input.publish) await assertCmsOpenPublishAllowed(access, hasPublishScope);
 
   const { channel: _channel, publish, ...rest } = input;
-  return withOpenApiActor(access, [
-    'cms:content:create', 'cms:content:update', 'cms:content:submit',
-    ...(publish ? ['cms:content:publish'] : []),
-  ], async () => {
-    const created = await createCmsContent({
-      ...rest,
-      siteId: site.id,
-      channelId: channel.id,
-      source: rest.source ?? `开放应用: ${clientId}`,
-      extend: rest.extend ?? {},
-    } as Parameters<typeof createCmsContent>[0]);
-    if (!created) throw new HTTPException(500, { message: '内容创建失败' });
-    if (publish) {
-      await publishCmsContent(created.id, { expectedVersion: created.version, skipAccessCheck: true });
-    } else {
-      await submitCmsContent(created.id, { expectedVersion: created.version, skipAccessCheck: true });
-    }
-    return getCmsContent(created.id);
-  });
+  return withOpenApiActor(
+    access,
+    ['cms:content:create', 'cms:content:update', 'cms:content:submit', ...(publish ? ['cms:content:publish'] : [])],
+    async () => {
+      const created = await createCmsContent({
+        ...rest,
+        siteId: site.id,
+        channelId: channel.id,
+        source: rest.source ?? `开放应用: ${clientId}`,
+        extend: rest.extend ?? {},
+      } as Parameters<typeof createCmsContent>[0]);
+      if (!created) throw new HTTPException(500, { message: '内容创建失败' });
+      if (publish) {
+        await publishCmsContent(created.id, { expectedVersion: created.version, skipAccessCheck: true });
+      } else {
+        await submitCmsContent(created.id, { expectedVersion: created.version, skipAccessCheck: true });
+      }
+      return getCmsContent(created.id);
+    },
+  );
 }
 
 export interface OpenUpdateContentInput extends Partial<Omit<OpenCreateContentInput, 'channel' | 'publish'>> {

@@ -1,7 +1,25 @@
 import { relations } from 'drizzle-orm';
 import { departments, tenants, users } from '../core';
 import { managedFiles } from '../files';
-import { driveActivities, driveFileVersions, driveNodeComments, driveNodePermissions, driveNodeProfiles, driveNodeRenditions, driveNodes, driveNodeStars, driveNodeSubscriptions, driveNodeTags, driveNodeTexts, driveRecentAccess, driveShareAccessLogs, driveShareLinks, driveSpaceMembers, driveSpaces, driveTags } from '../drive';
+import {
+  driveActivities,
+  driveFileVersions,
+  driveNodeComments,
+  driveNodePermissions,
+  driveNodeProfiles,
+  driveNodeRenditions,
+  driveNodes,
+  driveNodeStars,
+  driveNodeSubscriptions,
+  driveNodeTags,
+  driveNodeTexts,
+  driveRecentAccess,
+  driveShareAccessLogs,
+  driveShareLinks,
+  driveSpaceMembers,
+  driveSpaces,
+  driveTags,
+} from '../drive';
 
 export const driveSpacesRelations = relations(driveSpaces, ({ one, many }) => ({
   owner: one(users, { fields: [driveSpaces.ownerId], references: [users.id] }),
@@ -18,13 +36,37 @@ export const driveSpaceMembersRelations = relations(driveSpaceMembers, ({ one })
 
 export const driveNodesRelations = relations(driveNodes, ({ one, many }) => ({
   space: one(driveSpaces, { fields: [driveNodes.spaceId], references: [driveSpaces.id] }),
-  parent: one(driveNodes, { fields: [driveNodes.parentId], references: [driveNodes.id], relationName: 'driveNodeParent' }),
+  parent: one(driveNodes, {
+    fields: [driveNodes.parentId],
+    references: [driveNodes.id],
+    relationName: 'driveNodeParent',
+  }),
   children: many(driveNodes, { relationName: 'driveNodeParent' }),
-  file: one(managedFiles, { fields: [driveNodes.fileId], references: [managedFiles.id], relationName: 'driveNodeFile' }),
-  lockedByUser: one(users, { fields: [driveNodes.lockedBy], references: [users.id], relationName: 'driveNodeLockedBy' }),
-  deletedByUser: one(users, { fields: [driveNodes.deletedBy], references: [users.id], relationName: 'driveNodeDeletedBy' }),
-  createdByUser: one(users, { fields: [driveNodes.createdBy], references: [users.id], relationName: 'driveNodeCreatedBy' }),
-  updatedByUser: one(users, { fields: [driveNodes.updatedBy], references: [users.id], relationName: 'driveNodeUpdatedBy' }),
+  file: one(managedFiles, {
+    fields: [driveNodes.fileId],
+    references: [managedFiles.id],
+    relationName: 'driveNodeFile',
+  }),
+  lockedByUser: one(users, {
+    fields: [driveNodes.lockedBy],
+    references: [users.id],
+    relationName: 'driveNodeLockedBy',
+  }),
+  deletedByUser: one(users, {
+    fields: [driveNodes.deletedBy],
+    references: [users.id],
+    relationName: 'driveNodeDeletedBy',
+  }),
+  createdByUser: one(users, {
+    fields: [driveNodes.createdBy],
+    references: [users.id],
+    relationName: 'driveNodeCreatedBy',
+  }),
+  updatedByUser: one(users, {
+    fields: [driveNodes.updatedBy],
+    references: [users.id],
+    relationName: 'driveNodeUpdatedBy',
+  }),
   permissions: many(driveNodePermissions),
   versions: many(driveFileVersions),
   shareLinks: many(driveShareLinks),
@@ -98,7 +140,11 @@ export const driveNodeTagsRelations = relations(driveNodeTags, ({ one }) => ({
 export const driveNodeCommentsRelations = relations(driveNodeComments, ({ one, many }) => ({
   node: one(driveNodes, { fields: [driveNodeComments.nodeId], references: [driveNodes.id] }),
   author: one(users, { fields: [driveNodeComments.authorId], references: [users.id] }),
-  parent: one(driveNodeComments, { fields: [driveNodeComments.parentId], references: [driveNodeComments.id], relationName: 'driveCommentParent' }),
+  parent: one(driveNodeComments, {
+    fields: [driveNodeComments.parentId],
+    references: [driveNodeComments.id],
+    relationName: 'driveCommentParent',
+  }),
   replies: many(driveNodeComments, { relationName: 'driveCommentParent' }),
 }));
 

@@ -25,7 +25,9 @@ export function useFsPreview(filteredEntries: FsEntry[]) {
   const previewSessionRef = useRef(0);
 
   const cleanupPreviewBlobs = () => {
-    previewBlobUrlsRef.current.forEach((u) => { if (u) URL.revokeObjectURL(u); });
+    previewBlobUrlsRef.current.forEach((u) => {
+      if (u) URL.revokeObjectURL(u);
+    });
     previewBlobUrlsRef.current = [];
   };
 
@@ -46,48 +48,64 @@ export function useFsPreview(filteredEntries: FsEntry[]) {
         return;
       }
       previewBlobUrlsRef.current[idx] = url;
-      setPreviewSrcList((prev) => { const u = [...prev]; u[idx] = url; return u; });
+      setPreviewSrcList((prev) => {
+        const u = [...prev];
+        u[idx] = url;
+        return u;
+      });
     } catch {
       if (previewSessionRef.current === session) previewBlobUrlsRef.current[idx] = '';
     }
   }, []);
 
   /** 加载当前及相邻 ±2 张（翻页时按需补载） */
-  const loadAroundPreview = useCallback((idx: number) => {
-    const session = previewSessionRef.current;
-    for (const i of [idx, idx + 1, idx - 1, idx + 2, idx - 2]) void loadPreviewImage(i, session);
-  }, [loadPreviewImage]);
+  const loadAroundPreview = useCallback(
+    (idx: number) => {
+      const session = previewSessionRef.current;
+      for (const i of [idx, idx + 1, idx - 1, idx + 2, idx - 2]) void loadPreviewImage(i, session);
+    },
+    [loadPreviewImage],
+  );
 
-  const handlePreview = useCallback(async (entry: FsEntry) => {
-    if (entry.type === 'dir') return;
-    const ext = (entry.name.split('.').pop() ?? '').toLowerCase();
-    if (NON_SVG_IMAGE_EXTS.has(ext)) {
-      const imageEntries = filteredEntries.filter(
-        (e) => e.type !== 'dir' && NON_SVG_IMAGE_EXTS.has((e.name.split('.').pop() ?? '').toLowerCase()),
-      );
-      const clickedIndex = Math.max(0, imageEntries.findIndex((e) => e.path === entry.path));
-      previewSessionRef.current += 1;
-      const mySession = previewSessionRef.current;
-      cleanupPreviewBlobs();
-      previewEntriesRef.current = imageEntries;
-      previewBlobUrlsRef.current = imageEntries.map(() => '');
-      setPreviewSrcList(imageEntries.map(() => ''));
-      // 优先等点击项加载完成再打开，避免空白闪烁
-      await loadPreviewImage(clickedIndex, mySession);
-      if (previewSessionRef.current !== mySession) return;
-      if (!previewBlobUrlsRef.current[clickedIndex]) { Toast.error('图片加载失败'); return; }
-      setPreviewCurrentIndex(clickedIndex);
-      setPreviewVisible(true);
-      loadAroundPreview(clickedIndex);
-    } else {
-      const mimeType = getFileMimeType(entry.name);
-      if (mimeType) {
-        setPreview({ url: terminalFileDownloadUrl(entry.path), name: entry.name, mimeType });
+  const handlePreview = useCallback(
+    async (entry: FsEntry) => {
+      if (entry.type === 'dir') return;
+      const ext = (entry.name.split('.').pop() ?? '').toLowerCase();
+      if (NON_SVG_IMAGE_EXTS.has(ext)) {
+        const imageEntries = filteredEntries.filter(
+          (e) => e.type !== 'dir' && NON_SVG_IMAGE_EXTS.has((e.name.split('.').pop() ?? '').toLowerCase()),
+        );
+        const clickedIndex = Math.max(
+          0,
+          imageEntries.findIndex((e) => e.path === entry.path),
+        );
+        previewSessionRef.current += 1;
+        const mySession = previewSessionRef.current;
+        cleanupPreviewBlobs();
+        previewEntriesRef.current = imageEntries;
+        previewBlobUrlsRef.current = imageEntries.map(() => '');
+        setPreviewSrcList(imageEntries.map(() => ''));
+        // 优先等点击项加载完成再打开，避免空白闪烁
+        await loadPreviewImage(clickedIndex, mySession);
+        if (previewSessionRef.current !== mySession) return;
+        if (!previewBlobUrlsRef.current[clickedIndex]) {
+          Toast.error('图片加载失败');
+          return;
+        }
+        setPreviewCurrentIndex(clickedIndex);
+        setPreviewVisible(true);
+        loadAroundPreview(clickedIndex);
       } else {
-        Toast.warning('该文件不支持预览，请下载后查看');
+        const mimeType = getFileMimeType(entry.name);
+        if (mimeType) {
+          setPreview({ url: terminalFileDownloadUrl(entry.path), name: entry.name, mimeType });
+        } else {
+          Toast.warning('该文件不支持预览，请下载后查看');
+        }
       }
-    }
-  }, [filteredEntries, loadPreviewImage, loadAroundPreview]);
+    },
+    [filteredEntries, loadPreviewImage, loadAroundPreview],
+  );
 
   /** 画廊翻页：更新索引并预载相邻图片 */
   const handleGalleryChange = (i: number) => {

@@ -4,7 +4,11 @@ import { PgDialect } from 'drizzle-orm/pg-core';
 // 首次模块图转换在测试装配阶段完成；各用例再重载以选择业务时区。
 import './workflow-analytics.service';
 
-const { select, readSnapshot, state } = vi.hoisted(() => ({ select: vi.fn(), readSnapshot: vi.fn(), state: { user: { userId: 1, roles: ['super_admin'], tenantId: null as number | null } } }));
+const { select, readSnapshot, state } = vi.hoisted(() => ({
+  select: vi.fn(),
+  readSnapshot: vi.fn(),
+  state: { user: { userId: 1, roles: ['super_admin'], tenantId: null as number | null } },
+}));
 vi.mock('../../db', () => ({ db: { select }, readSnapshot }));
 vi.mock('../../lib/context', () => ({ currentUser: () => state.user }));
 vi.mock('../../lib/data-scope', () => ({ getDataScopeCondition: vi.fn(async () => undefined) }));
@@ -15,7 +19,10 @@ beforeEach(() => {
   vi.resetModules();
   vi.clearAllMocks();
   state.user = { userId: 1, roles: ['super_admin'], tenantId: null };
-  readSnapshot.mockImplementation((fn: (tx: { select: typeof select; execute: () => Promise<unknown[]> }) => Promise<unknown>) => fn({ select, execute: async () => [] }));
+  readSnapshot.mockImplementation(
+    (fn: (tx: { select: typeof select; execute: () => Promise<unknown[]> }) => Promise<unknown>) =>
+      fn({ select, execute: async () => [] }),
+  );
   vi.stubEnv('TZ', 'UTC');
   vi.stubEnv('APP_TIME_ZONE', 'Asia/Shanghai');
   vi.useFakeTimers({ toFake: ['Date'] });
@@ -54,7 +61,10 @@ function mockAnalyticsQueries(created: string[], completed: string[], timeZone: 
     };
     const query = {
       from: () => query,
-      where: (where?: SQL) => { condition = where; return query; },
+      where: (where?: SQL) => {
+        condition = where;
+        return query;
+      },
       innerJoin: () => query,
       leftJoin: () => query,
       groupBy: () => query,
@@ -75,9 +85,19 @@ describe('workflow analytics business-day trend', () => {
     const tables: string[] = [];
     select.mockImplementation(() => {
       const query = {
-        from: (table: Parameters<typeof getTableName>[0]) => { tables.push(getTableName(table)); return query; },
-        where: (where: SQL) => { renderedConditions.push(dialect.sqlToQuery(where)); return query; },
-        innerJoin: () => query, leftJoin: () => query, groupBy: () => query, orderBy: () => query, limit: () => query,
+        from: (table: Parameters<typeof getTableName>[0]) => {
+          tables.push(getTableName(table));
+          return query;
+        },
+        where: (where: SQL) => {
+          renderedConditions.push(dialect.sqlToQuery(where));
+          return query;
+        },
+        innerJoin: () => query,
+        leftJoin: () => query,
+        groupBy: () => query,
+        orderBy: () => query,
+        limit: () => query,
         then: (resolve: (rows: object[]) => unknown) => Promise.resolve([]).then(resolve),
       };
       return query;
@@ -86,7 +106,7 @@ describe('workflow analytics business-day trend', () => {
     const result = await getWorkflowAnalytics({ definitionId: 42 });
     expect(readSnapshot).toHaveBeenCalledTimes(1);
     expect(tables).toHaveLength(18);
-    expect(tables.filter(table => table === 'workflow_jobs')).toHaveLength(2);
+    expect(tables.filter((table) => table === 'workflow_jobs')).toHaveLength(2);
     expect(renderedConditions).toHaveLength(18);
     for (const condition of renderedConditions) {
       expect(condition.sql).toContain('tenant_id');
@@ -100,7 +120,8 @@ describe('workflow analytics business-day trend', () => {
   it('includes the complete first and current business days while preserving the rolling seven-day KPI', async () => {
     const windows = mockAnalyticsQueries(
       ['2026-09-17T15:59:59Z', '2026-09-17T16:00:00Z', '2026-09-30T16:10:00Z'],
-      ['2026-09-30T16:20:00Z'], 'Asia/Shanghai',
+      ['2026-09-30T16:20:00Z'],
+      'Asia/Shanghai',
     );
     const { getWorkflowAnalytics } = await import('./workflow-analytics.service');
     const result = await getWorkflowAnalytics();
@@ -118,7 +139,11 @@ describe('workflow analytics business-day trend', () => {
   it('retains a current day bucket after the New York autumn clock change', async () => {
     vi.stubEnv('APP_TIME_ZONE', 'America/New_York');
     vi.setSystemTime(new Date('2026-11-02T05:30:00Z'));
-    const windows = mockAnalyticsQueries(['2026-10-20T04:00:00Z', '2026-11-02T05:10:00Z'], ['2026-11-02T05:20:00Z'], 'America/New_York');
+    const windows = mockAnalyticsQueries(
+      ['2026-10-20T04:00:00Z', '2026-11-02T05:10:00Z'],
+      ['2026-11-02T05:20:00Z'],
+      'America/New_York',
+    );
     const { getWorkflowAnalytics } = await import('./workflow-analytics.service');
     const result = await getWorkflowAnalytics();
     expect(windows.get(7)).toBe('2026-10-20T04:00:00.000Z');

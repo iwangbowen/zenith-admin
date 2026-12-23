@@ -26,10 +26,13 @@ const CAPTCHA_TTL_SECONDS = 5 * 60;
 /** 验证码复杂度：low（干扰少、易识别）/ medium（默认）/ high（干扰强、防机器识别） */
 export type CaptchaComplexity = 'low' | 'medium' | 'high';
 
-const COMPLEXITY_PRESETS: Record<CaptchaComplexity, { mathMin: number; mathMax: number; mathOperator: string; noise: number }> = {
-  low:    { mathMin: 1, mathMax: 9,  mathOperator: '+',  noise: 1 },
+const COMPLEXITY_PRESETS: Record<
+  CaptchaComplexity,
+  { mathMin: number; mathMax: number; mathOperator: string; noise: number }
+> = {
+  low: { mathMin: 1, mathMax: 9, mathOperator: '+', noise: 1 },
   medium: { mathMin: 1, mathMax: 20, mathOperator: '+-', noise: 3 },
-  high:   { mathMin: 1, mathMax: 30, mathOperator: '+-', noise: 7 },
+  high: { mathMin: 1, mathMax: 30, mathOperator: '+-', noise: 7 },
 };
 
 /** Normalize an arbitrary config value into a valid complexity level (fallback: medium) */
@@ -38,7 +41,9 @@ export function resolveCaptchaComplexity(value?: string): CaptchaComplexity {
 }
 
 /** Generate a math captcha, store its answer in Redis and return id + SVG */
-export async function generateCaptcha(complexity: CaptchaComplexity = 'medium'): Promise<{ captchaId: string; captchaImage: string }> {
+export async function generateCaptcha(
+  complexity: CaptchaComplexity = 'medium',
+): Promise<{ captchaId: string; captchaImage: string }> {
   const preset = COMPLEXITY_PRESETS[complexity];
   const captcha = loadSvgCaptcha().createMathExpr({
     ...preset,
@@ -61,4 +66,3 @@ export async function verifyCaptcha(captchaId: string, code: string): Promise<bo
   if (!expected) return false;
   return expected.toLowerCase() === code.trim().toLowerCase();
 }
-

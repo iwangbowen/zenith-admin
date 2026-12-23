@@ -89,15 +89,17 @@ export async function createCashierSession(input: {
         errorMessage: '收银台会话已过期',
         version: sql`${paymentCashierSessions.version} + 1`,
       })
-      .where(and(
-        eq(paymentCashierSessions.linkId, link.id),
-        eq(paymentCashierSessions.useSlotStatus, 'reserved'),
-        // Do not release a slot for an in-flight/unknown provider call. The
-        // payment may still settle after the session expiry and must retain
-        // its reserved usage until the authoritative event arrives.
-        inArray(paymentCashierSessions.status, ['ready', 'creating', 'awaiting']),
-        lte(paymentCashierSessions.expiresAt, new Date()),
-      ))
+      .where(
+        and(
+          eq(paymentCashierSessions.linkId, link.id),
+          eq(paymentCashierSessions.useSlotStatus, 'reserved'),
+          // Do not release a slot for an in-flight/unknown provider call. The
+          // payment may still settle after the session expiry and must retain
+          // its reserved usage until the authoritative event arrives.
+          inArray(paymentCashierSessions.status, ['ready', 'creating', 'awaiting']),
+          lte(paymentCashierSessions.expiresAt, new Date()),
+        ),
+      )
       .returning({ id: paymentCashierSessions.id });
     const reservedCount = Math.max(0, link.reservedCount - released.length);
     if (released.length > 0) {
@@ -106,7 +108,8 @@ export async function createCashierSession(input: {
 
     if (link.status !== 'active') throw new HTTPException(400, { message: '该支付链接已停用' });
     if (link.expiredAt && link.expiredAt <= new Date()) throw new HTTPException(400, { message: '该支付链接已过期' });
-    if (link.payMethod && link.payMethod !== input.payMethod) throw new HTTPException(400, { message: '支付方式与链接固定方式不一致' });
+    if (link.payMethod && link.payMethod !== input.payMethod)
+      throw new HTTPException(400, { message: '支付方式与链接固定方式不一致' });
     const consumesUseSlot = link.maxUses != null;
     if (link.maxUses != null && link.usedCount + reservedCount >= link.maxUses) {
       throw new HTTPException(409, { message: '该支付链接使用名额已满' });
@@ -117,18 +120,21 @@ export async function createCashierSession(input: {
         .set({ reservedCount: reservedCount + 1 })
         .where(eq(paymentLinks.id, link.id));
     }
-    const [row] = await tx.insert(paymentCashierSessions).values({
-      sessionToken,
-      linkId: link.id,
-      appId: link.appId,
-      payMethod: input.payMethod,
-      amount: input.amount,
-      status: 'creating',
-      useSlotStatus: consumesUseSlot ? 'reserved' : 'none',
-      returnUrl: cashierReturnUrl(input.linkToken, sessionToken),
-      expiresAt: input.expiresAt,
-      tenantId: link.tenantId,
-    }).returning();
+    const [row] = await tx
+      .insert(paymentCashierSessions)
+      .values({
+        sessionToken,
+        linkId: link.id,
+        appId: link.appId,
+        payMethod: input.payMethod,
+        amount: input.amount,
+        status: 'creating',
+        useSlotStatus: consumesUseSlot ? 'reserved' : 'none',
+        returnUrl: cashierReturnUrl(input.linkToken, sessionToken),
+        expiresAt: input.expiresAt,
+        tenantId: link.tenantId,
+      })
+      .returning();
     return row;
   });
 }
@@ -143,18 +149,28 @@ async function setTerminalSessionState(input: {
   return db.transaction((tx) => setTerminalSessionStateWithin(tx, input));
 }
 
-async function setTerminalSessionStateWithin(tx: DbTransaction, input: {
-  id: number;
-  status: 'failed' | 'expired';
-  errorMessage: string;
-  expectedVersion?: number;
-  allowedStatuses?: PaymentCashierSessionStatus[];
-  tenantId?: number | null;
-}): Promise<PaymentCashierSessionRow> {
+async function setTerminalSessionStateWithin(
+  tx: DbTransaction,
+  input: {
+    id: number;
+    status: 'failed' | 'expired';
+    errorMessage: string;
+    expectedVersion?: number;
+    allowedStatuses?: PaymentCashierSessionStatus[];
+    tenantId?: number | null;
+  },
+): Promise<PaymentCashierSessionRow> {
   const [candidate] = await tx
     .select({ linkId: paymentCashierSessions.linkId })
     .from(paymentCashierSessions)
-    .where(buildWhere(eq(paymentCashierSessions.id, input.id), input.tenantId === undefined ? undefined : exactTenantCondition(paymentCashierSessions.tenantId, input.tenantId)))
+    .where(
+      buildWhere(
+        eq(paymentCashierSessions.id, input.id),
+        input.tenantId === undefined
+          ? undefined
+          : exactTenantCondition(paymentCashierSessions.tenantId, input.tenantId),
+      ),
+    )
     .limit(1);
   requireRow(candidate, '收银台会话不存在');
 
@@ -170,12 +186,22 @@ async function setTerminalSessionStateWithin(tx: DbTransaction, input: {
   const [session] = await tx
     .select()
     .from(paymentCashierSessions)
-    .where(buildWhere(eq(paymentCashierSessions.id, input.id), input.tenantId === undefined ? undefined : exactTenantCondition(paymentCashierSessions.tenantId, input.tenantId)))
+    .where(
+      buildWhere(
+        eq(paymentCashierSessions.id, input.id),
+        input.tenantId === undefined
+          ? undefined
+          : exactTenantCondition(paymentCashierSessions.tenantId, input.tenantId),
+      ),
+    )
     .for('update')
     .limit(1);
   requireRow(session, '收银台会话不存在');
-  if ((input.expectedVersion !== undefined && session.version !== input.expectedVersion)
-    || (input.allowedStatuses && !input.allowedStatuses.includes(session.status))) return session;
+  if (
+    (input.expectedVersion !== undefined && session.version !== input.expectedVersion) ||
+    (input.allowedStatuses && !input.allowedStatuses.includes(session.status))
+  )
+    return session;
   if (session.useSlotStatus === 'reserved') {
     await tx
       .update(paymentLinks)
@@ -198,30 +224,35 @@ async function setTerminalSessionStateWithin(tx: DbTransaction, input: {
 /** 回收指定链接已过期但仍占用的名额；可由公开查询和后台任务调用。 */
 export async function releaseExpiredCashierUseSlots(linkId: number): Promise<number> {
   return db.transaction(async (tx) => {
-    const [link] = await tx.select({ id: paymentLinks.id, reservedCount: paymentLinks.reservedCount })
+    const [link] = await tx
+      .select({ id: paymentLinks.id, reservedCount: paymentLinks.reservedCount })
       .from(paymentLinks)
       .where(eq(paymentLinks.id, linkId))
       .for('update')
       .limit(1);
     if (!link) return 0;
-    const released = await tx.update(paymentCashierSessions)
+    const released = await tx
+      .update(paymentCashierSessions)
       .set({
         status: 'expired',
         useSlotStatus: 'released',
         errorMessage: '收银台会话已过期',
         version: sql`${paymentCashierSessions.version} + 1`,
       })
-      .where(and(
-        eq(paymentCashierSessions.linkId, linkId),
-        eq(paymentCashierSessions.useSlotStatus, 'reserved'),
-        // In-flight/unknown provider calls retain their reserved slot until an
-        // authoritative success/failure event arrives.
-        inArray(paymentCashierSessions.status, ['ready', 'creating', 'awaiting']),
-        lte(paymentCashierSessions.expiresAt, new Date()),
-      ))
+      .where(
+        and(
+          eq(paymentCashierSessions.linkId, linkId),
+          eq(paymentCashierSessions.useSlotStatus, 'reserved'),
+          // In-flight/unknown provider calls retain their reserved slot until an
+          // authoritative success/failure event arrives.
+          inArray(paymentCashierSessions.status, ['ready', 'creating', 'awaiting']),
+          lte(paymentCashierSessions.expiresAt, new Date()),
+        ),
+      )
       .returning({ id: paymentCashierSessions.id });
     if (released.length > 0) {
-      await tx.update(paymentLinks)
+      await tx
+        .update(paymentLinks)
         .set({ reservedCount: Math.max(0, link.reservedCount - released.length) })
         .where(eq(paymentLinks.id, linkId));
     }
@@ -244,26 +275,37 @@ export async function bindCashierSession(input: {
       errorMessage: input.order.errorMessage,
       version: sql`${paymentCashierSessions.version} + 1`,
     })
-    .where(and(
-      eq(paymentCashierSessions.id, input.session.id),
-      eq(paymentCashierSessions.version, input.session.version),
-      inArray(paymentCashierSessions.status, ['ready', 'creating', 'awaiting', 'processing', 'unknown']),
-    ))
+    .where(
+      and(
+        eq(paymentCashierSessions.id, input.session.id),
+        eq(paymentCashierSessions.version, input.session.version),
+        inArray(paymentCashierSessions.status, ['ready', 'creating', 'awaiting', 'processing', 'unknown']),
+      ),
+    )
     .returning();
   if (updated) return mapCashierSession(updated);
-  const [maybeLatest] = await db.select().from(paymentCashierSessions).where(eq(paymentCashierSessions.id, input.session.id)).limit(1);
+  const [maybeLatest] = await db
+    .select()
+    .from(paymentCashierSessions)
+    .where(eq(paymentCashierSessions.id, input.session.id))
+    .limit(1);
   const latest = requireRow(maybeLatest, '收银台会话已失效', 409);
   return mapCashierSession(latest);
 }
 
-export async function failCashierSession(session: PaymentCashierSessionRow, error: unknown): Promise<PaymentCashierSession> {
-  return mapCashierSession(await setTerminalSessionState({
-    id: session.id,
-    status: 'failed',
-    errorMessage: error instanceof Error ? error.message : '创建支付失败',
-    expectedVersion: session.version,
-    allowedStatuses: ['ready', 'creating'],
-  }));
+export async function failCashierSession(
+  session: PaymentCashierSessionRow,
+  error: unknown,
+): Promise<PaymentCashierSession> {
+  return mapCashierSession(
+    await setTerminalSessionState({
+      id: session.id,
+      status: 'failed',
+      errorMessage: error instanceof Error ? error.message : '创建支付失败',
+      expectedVersion: session.version,
+      allowedStatuses: ['ready', 'creating'],
+    }),
+  );
 }
 
 export async function bindCashierSessionAfterCreateFailure(input: {
@@ -274,38 +316,53 @@ export async function bindCashierSessionAfterCreateFailure(input: {
   const derived = sessionStatusFromOrder(input.order);
   const status: PaymentCashierSessionStatus = derived === 'unknown' || derived === 'succeeded' ? derived : 'failed';
   if (status === 'failed') {
-    return mapCashierSession(await setTerminalSessionState({
-      id: input.session.id,
-      status: 'failed',
-      errorMessage: input.error instanceof Error ? input.error.message : input.order.errorMessage ?? '创建支付失败',
-      expectedVersion: input.session.version,
-      allowedStatuses: ['ready', 'creating'],
-    }));
+    return mapCashierSession(
+      await setTerminalSessionState({
+        id: input.session.id,
+        status: 'failed',
+        errorMessage: input.error instanceof Error ? input.error.message : (input.order.errorMessage ?? '创建支付失败'),
+        expectedVersion: input.session.version,
+        allowedStatuses: ['ready', 'creating'],
+      }),
+    );
   }
   const [updated] = await db
     .update(paymentCashierSessions)
     .set({
       orderNo: input.order.orderNo,
       status,
-      errorMessage: (input.error instanceof Error ? input.error.message : input.order.errorMessage ?? '创建支付失败').slice(0, 500),
+      errorMessage: (input.error instanceof Error
+        ? input.error.message
+        : (input.order.errorMessage ?? '创建支付失败')
+      ).slice(0, 500),
       version: sql`${paymentCashierSessions.version} + 1`,
     })
-    .where(and(
-      eq(paymentCashierSessions.id, input.session.id),
-      eq(paymentCashierSessions.version, input.session.version),
-      inArray(paymentCashierSessions.status, ['ready', 'creating']),
-    ))
+    .where(
+      and(
+        eq(paymentCashierSessions.id, input.session.id),
+        eq(paymentCashierSessions.version, input.session.version),
+        inArray(paymentCashierSessions.status, ['ready', 'creating']),
+      ),
+    )
     .returning();
   if (updated) return mapCashierSession(updated);
-  const [latest] = await db.select().from(paymentCashierSessions).where(eq(paymentCashierSessions.id, input.session.id)).limit(1);
+  const [latest] = await db
+    .select()
+    .from(paymentCashierSessions)
+    .where(eq(paymentCashierSessions.id, input.session.id))
+    .limit(1);
   return mapCashierSession(latest ?? input.session);
 }
 
-async function updateSessionFromOrder(session: PaymentCashierSessionRow, order: PaymentOrderRow): Promise<PaymentCashierSessionRow> {
+async function updateSessionFromOrder(
+  session: PaymentCashierSessionRow,
+  order: PaymentOrderRow,
+): Promise<PaymentCashierSessionRow> {
   let status = sessionStatusFromOrder(order);
-  const providerOutcomeUncertain = status === 'processing' || status === 'unknown'
-    || session.status === 'processing' || session.status === 'unknown';
-  if (!['succeeded', 'failed'].includes(status) && !providerOutcomeUncertain && session.expiresAt <= new Date()) status = 'expired';
+  const providerOutcomeUncertain =
+    status === 'processing' || status === 'unknown' || session.status === 'processing' || session.status === 'unknown';
+  if (!['succeeded', 'failed'].includes(status) && !providerOutcomeUncertain && session.expiresAt <= new Date())
+    status = 'expired';
   if (status === 'failed' || status === 'expired') {
     return setTerminalSessionState({
       id: session.id,
@@ -343,11 +400,11 @@ export async function getPublicCashierSession(linkToken: string, sessionToken: s
     // when the session already looks terminal to the public client.
     if (session.orderNo) {
       const tenantScope = exactTenantCondition(paymentOrders.tenantId, session.tenantId);
-      const [order] = await db.select().from(paymentOrders).where(and(
-        eq(paymentOrders.orderNo, session.orderNo),
-        eq(paymentOrders.appId, session.appId),
-        tenantScope,
-      )).limit(1);
+      const [order] = await db
+        .select()
+        .from(paymentOrders)
+        .where(and(eq(paymentOrders.orderNo, session.orderNo), eq(paymentOrders.appId, session.appId), tenantScope))
+        .limit(1);
       if (order && ['success', 'refunding', 'refunded'].includes(order.status)) {
         const { recordPaymentLinkRedemption } = await import('./payment-link.service');
         await recordPaymentLinkRedemption({
@@ -357,7 +414,11 @@ export async function getPublicCashierSession(linkToken: string, sessionToken: s
           appId: order.appId,
           tenantId: order.tenantId,
         });
-        const [latest] = await db.select().from(paymentCashierSessions).where(eq(paymentCashierSessions.id, session.id)).limit(1);
+        const [latest] = await db
+          .select()
+          .from(paymentCashierSessions)
+          .where(eq(paymentCashierSessions.id, session.id))
+          .limit(1);
         if (latest) session = latest;
       }
     }
@@ -365,18 +426,20 @@ export async function getPublicCashierSession(linkToken: string, sessionToken: s
   }
   if (session.status === 'failed') {
     if (session.useSlotStatus !== 'reserved') return mapCashierSession(session);
-    return mapCashierSession(await setTerminalSessionState({ id: session.id, status: 'failed', errorMessage: session.errorMessage ?? '支付未完成' }));
+    return mapCashierSession(
+      await setTerminalSessionState({
+        id: session.id,
+        status: 'failed',
+        errorMessage: session.errorMessage ?? '支付未完成',
+      }),
+    );
   }
   if (session.orderNo) {
     const tenantScope = exactTenantCondition(paymentOrders.tenantId, session.tenantId);
     const [order] = await db
       .select()
       .from(paymentOrders)
-      .where(and(
-        eq(paymentOrders.orderNo, session.orderNo),
-        eq(paymentOrders.appId, session.appId),
-        tenantScope,
-      ))
+      .where(and(eq(paymentOrders.orderNo, session.orderNo), eq(paymentOrders.appId, session.appId), tenantScope))
       .limit(1);
     if (order) {
       let synchronized = order;
@@ -390,7 +453,12 @@ export async function getPublicCashierSession(linkToken: string, sessionToken: s
       session = await updateSessionFromOrder(session, synchronized);
     }
   } else if (session.expiresAt <= new Date() && !['succeeded', 'failed', 'expired'].includes(session.status)) {
-    session = await setTerminalSessionState({ id: session.id, status: 'expired', errorMessage: '收银台会话已过期', expectedVersion: session.version });
+    session = await setTerminalSessionState({
+      id: session.id,
+      status: 'expired',
+      errorMessage: '收银台会话已过期',
+      expectedVersion: session.version,
+    });
   }
   return mapCashierSession(session);
 }
@@ -402,26 +470,47 @@ export async function updateCashierSessionFromPaymentEventWithin(
 ): Promise<void> {
   if (event.appId == null) return;
   const tenantScope = exactTenantCondition(paymentCashierSessions.tenantId, event.tenantId ?? null);
-  const [candidate] = await tx.select({ linkId: paymentCashierSessions.linkId }).from(paymentCashierSessions).where(and(
-    eq(paymentCashierSessions.orderNo, event.orderNo), eq(paymentCashierSessions.appId, event.appId), tenantScope,
-  )).limit(1);
+  const [candidate] = await tx
+    .select({ linkId: paymentCashierSessions.linkId })
+    .from(paymentCashierSessions)
+    .where(
+      and(
+        eq(paymentCashierSessions.orderNo, event.orderNo),
+        eq(paymentCashierSessions.appId, event.appId),
+        tenantScope,
+      ),
+    )
+    .limit(1);
   if (!candidate) return;
-  await tx.select({ id: paymentLinks.id }).from(paymentLinks).where(and(
-    eq(paymentLinks.id, candidate.linkId), exactTenantCondition(paymentLinks.tenantId, event.tenantId ?? null),
-  )).for('update').limit(1);
+  await tx
+    .select({ id: paymentLinks.id })
+    .from(paymentLinks)
+    .where(
+      and(eq(paymentLinks.id, candidate.linkId), exactTenantCondition(paymentLinks.tenantId, event.tenantId ?? null)),
+    )
+    .for('update')
+    .limit(1);
   const [session] = await tx
     .select()
     .from(paymentCashierSessions)
-    .where(and(
-      eq(paymentCashierSessions.orderNo, event.orderNo),
-      eq(paymentCashierSessions.appId, event.appId),
-      tenantScope,
-    ))
-    .for('update').limit(1);
+    .where(
+      and(
+        eq(paymentCashierSessions.orderNo, event.orderNo),
+        eq(paymentCashierSessions.appId, event.appId),
+        tenantScope,
+      ),
+    )
+    .for('update')
+    .limit(1);
   if (!session) return;
   if (status === 'failed') {
     if (!['ready', 'creating', 'awaiting', 'processing', 'unknown'].includes(session.status)) return;
-    await setTerminalSessionStateWithin(tx, { id: session.id, status: 'failed', errorMessage: '支付未完成', tenantId: event.tenantId });
+    await setTerminalSessionStateWithin(tx, {
+      id: session.id,
+      status: 'failed',
+      errorMessage: '支付未完成',
+      tenantId: event.tenantId,
+    });
     return;
   }
   if (session.status === 'succeeded') {

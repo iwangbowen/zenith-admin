@@ -5,7 +5,9 @@ import { okBody, validationHook } from '../../lib/openapi-schemas';
 
 import { mountCrud } from '../_crud';
 import { lazyService } from '../../lib/lazy-service';
-const { getUserAiConfigs, createUserAiConfig, updateUserAiConfig, deleteUserAiConfig } = lazyService(() => import('../../services/ai/user-ai-config.service'));
+const { getUserAiConfigs, createUserAiConfig, updateUserAiConfig, deleteUserAiConfig } = lazyService(
+  () => import('../../services/ai/user-ai-config.service'),
+);
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 
@@ -24,7 +26,9 @@ const deleteConfig = defineContractRoute(userAiConfigContract.remove, {
   },
 });
 
-mountCrud(router, userAiConfigContract,
+mountCrud(
+  router,
+  userAiConfigContract,
   { create: createUserAiConfig, list: getUserAiConfigs },
   { exclude: ['update', 'remove'] },
   [updateConfig, deleteConfig],

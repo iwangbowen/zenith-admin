@@ -241,7 +241,7 @@
   white-space: nowrap;
 }
 
-.interaction-stats__matrix th[scope="row"] {
+.interaction-stats__matrix th[scope='row'] {
   text-align: left;
   font-weight: 400;
 }
@@ -394,7 +394,7 @@
   text-align: center;
 }
 
-.interaction-preview__matrix th[scope="row"] {
+.interaction-preview__matrix th[scope='row'] {
   text-align: left;
   font-weight: 400;
 }

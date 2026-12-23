@@ -33,7 +33,10 @@ export function VotePollModal({
 
   const resetForm = useCallback(() => {
     setQuestion('');
-    setOptions([{ id: generateId(), label: '' }, { id: generateId(), label: '' }]);
+    setOptions([
+      { id: generateId(), label: '' },
+      { id: generateId(), label: '' },
+    ]);
     setIsMultiple(false);
     setIsAnonymous(false);
     setExpireAt(null);
@@ -54,7 +57,10 @@ export function VotePollModal({
 
   const handleRemoveOption = useCallback((id: string) => {
     setOptions((prev) => {
-      if (prev.length <= 2) { Toast.warning('至少需要 2 个选项'); return prev; }
+      if (prev.length <= 2) {
+        Toast.warning('至少需要 2 个选项');
+        return prev;
+      }
       return prev.filter((o) => o.id !== id);
     });
   }, []);
@@ -65,10 +71,16 @@ export function VotePollModal({
 
   const handleConfirm = useCallback(async () => {
     const trimmedQuestion = question.trim();
-    if (!trimmedQuestion) { Toast.error('请输入投票问题'); return; }
+    if (!trimmedQuestion) {
+      Toast.error('请输入投票问题');
+      return;
+    }
 
     const validOptions = options.filter((o) => o.label.trim());
-    if (validOptions.length < 2) { Toast.error('至少需要 2 个有效选项'); return; }
+    if (validOptions.length < 2) {
+      Toast.error('至少需要 2 个有效选项');
+      return;
+    }
 
     const voteData: ChatVoteData = {
       question: trimmedQuestion,
@@ -100,14 +112,10 @@ export function VotePollModal({
       <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
         {/* 问题 */}
         <div>
-          <Text strong style={{ display: 'block', marginBottom: 6 }}>投票问题 <span style={{ color: 'var(--semi-color-danger)' }}>*</span></Text>
-          <Input
-            placeholder="请输入投票问题…"
-            value={question}
-            onChange={setQuestion}
-            maxLength={200}
-            showClear
-          />
+          <Text strong style={{ display: 'block', marginBottom: 6 }}>
+            投票问题 <span style={{ color: 'var(--semi-color-danger)' }}>*</span>
+          </Text>
+          <Input placeholder="请输入投票问题…" value={question} onChange={setQuestion} maxLength={200} showClear />
         </div>
 
         {/* 选项 */}
@@ -118,7 +126,9 @@ export function VotePollModal({
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             {options.map((opt, idx) => (
               <div key={opt.id} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <Text type="tertiary" style={{ fontSize: 12, width: 20, flexShrink: 0 }}>{idx + 1}.</Text>
+                <Text type="tertiary" style={{ fontSize: 12, width: 20, flexShrink: 0 }}>
+                  {idx + 1}.
+                </Text>
                 <Input
                   placeholder={`选项 ${idx + 1}`}
                   value={opt.label}

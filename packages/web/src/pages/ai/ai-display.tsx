@@ -12,9 +12,13 @@ export function AiUserCell({ username, nickname }: AiUserCellProps) {
   return username ? (
     <div>
       <Text style={{ fontSize: 13 }}>{nickname || username}</Text>
-      <Text type="tertiary" size="small" style={{ display: 'block' }}>{username}</Text>
+      <Text type="tertiary" size="small" style={{ display: 'block' }}>
+        {username}
+      </Text>
     </div>
-  ) : EMPTY_PLACEHOLDER;
+  ) : (
+    EMPTY_PLACEHOLDER
+  );
 }
 
 interface AiMessageSnippetProps {
@@ -28,5 +32,7 @@ export function AiMessageSnippet({ text, maxWidth = 600, empty = EMPTY_PLACEHOLD
     <Text ellipsis={{ showTooltip: { opts: { style: { maxWidth } } } }} style={{ fontSize: 13 }}>
       {text}
     </Text>
-  ) : empty;
+  ) : (
+    empty
+  );
 }

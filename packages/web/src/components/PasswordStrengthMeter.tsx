@@ -12,11 +12,11 @@ interface PasswordStrengthMeterProps {
 type Level = 0 | 1 | 2 | 3 | 4;
 
 const LEVEL_CONFIG: Record<Level, { label: string; color: string }> = {
-  0: { label: '',    color: 'transparent' },
-  1: { label: '弱',  color: 'var(--semi-color-danger)' },
+  0: { label: '', color: 'transparent' },
+  1: { label: '弱', color: 'var(--semi-color-danger)' },
   2: { label: '一般', color: 'var(--semi-color-warning)' },
   3: { label: '良好', color: 'var(--semi-color-info)' },
-  4: { label: '强',  color: 'var(--semi-color-success)' },
+  4: { label: '强', color: 'var(--semi-color-success)' },
 };
 
 function calcStrength(pwd: string): Level {
@@ -51,12 +51,8 @@ export function PasswordStrengthMeter({ password, policy }: PasswordStrengthMete
 
   const policyChecks = policy
     ? [
-        ...(policy.requireUppercase
-          ? [{ label: '含大写字母', ok: /[A-Z]/.test(password) }]
-          : []),
-        ...(policy.requireSpecialChar
-          ? [{ label: '含特殊字符', ok: /[^a-zA-Z0-9]/.test(password) }]
-          : []),
+        ...(policy.requireUppercase ? [{ label: '含大写字母', ok: /[A-Z]/.test(password) }] : []),
+        ...(policy.requireSpecialChar ? [{ label: '含特殊字符', ok: /[^a-zA-Z0-9]/.test(password) }] : []),
       ]
     : null;
 
@@ -82,19 +78,21 @@ export function PasswordStrengthMeter({ password, policy }: PasswordStrengthMete
             />
           ))}
         </div>
-        <span style={{ fontSize: 12, fontWeight: 600, color, minWidth: 28, textAlign: 'right' }}>
-          {label}
-        </span>
+        <span style={{ fontSize: 12, fontWeight: 600, color, minWidth: 28, textAlign: 'right' }}>{label}</span>
         {minLengthLabel !== null && (
           <div style={{ display: 'flex', alignItems: 'center', gap: 3, flexShrink: 0 }}>
-            {minLengthOk
-              ? <CheckCircle size={11} style={{ flexShrink: 0, color: 'var(--semi-color-success)' }} />
-              : <Circle size={11} style={{ flexShrink: 0, color: 'var(--semi-color-text-3)' }} />}
-            <span style={{
-              fontSize: 12,
-              color: minLengthOk ? 'var(--semi-color-success)' : 'var(--semi-color-text-3)',
-              transition: 'color 0.2s',
-            }}>
+            {minLengthOk ? (
+              <CheckCircle size={11} style={{ flexShrink: 0, color: 'var(--semi-color-success)' }} />
+            ) : (
+              <Circle size={11} style={{ flexShrink: 0, color: 'var(--semi-color-text-3)' }} />
+            )}
+            <span
+              style={{
+                fontSize: 12,
+                color: minLengthOk ? 'var(--semi-color-success)' : 'var(--semi-color-text-3)',
+                transition: 'color 0.2s',
+              }}
+            >
               {minLengthLabel}
             </span>
           </div>
@@ -116,9 +114,11 @@ export function PasswordStrengthMeter({ password, policy }: PasswordStrengthMete
                 transition: 'color 0.2s',
               }}
             >
-              {ok
-                ? <CheckCircle size={11} style={{ flexShrink: 0 }} />
-                : <Circle size={11} style={{ flexShrink: 0 }} />}
+              {ok ? (
+                <CheckCircle size={11} style={{ flexShrink: 0 }} />
+              ) : (
+                <Circle size={11} style={{ flexShrink: 0 }} />
+              )}
               <span>{l}</span>
             </div>
           ))}

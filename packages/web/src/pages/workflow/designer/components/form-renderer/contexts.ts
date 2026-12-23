@@ -9,7 +9,9 @@ export function createFormValuesStore(initial: FormValues) {
     getSnapshot: () => values,
     subscribe: (listener: () => void) => {
       listeners.add(listener);
-      return () => { listeners.delete(listener); };
+      return () => {
+        listeners.delete(listener);
+      };
     },
     update: (next: FormValues) => {
       if (next === values) return;
@@ -38,8 +40,8 @@ export function useFormValues(keys?: readonly string[]): FormValues {
       const next = store.getSnapshot();
       if (source === next) return selected;
       source = next;
-      if (keys.some(key => !Object.is(selected[key], next[key]))) {
-        selected = Object.fromEntries(keys.map(key => [key, next[key]]));
+      if (keys.some((key) => !Object.is(selected[key], next[key]))) {
+        selected = Object.fromEntries(keys.map((key) => [key, next[key]]));
       }
       return selected;
     };

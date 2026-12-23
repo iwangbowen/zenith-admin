@@ -21,7 +21,10 @@ export function normalizeErrorMessage(message: string): string {
 
 /** 文件路径去掉盘符 / 绝对前缀：应用代码留 `src/` 或 `dist/` 之后，依赖留 `node_modules/` 之后的包内路径；其余取末两段 */
 function relativeFile(file: string): string {
-  const clean = file.replace(/^file:\/\/\/?/, '').replace(/\\/g, '/').replace(/^[A-Za-z]:/, '');
+  const clean = file
+    .replace(/^file:\/\/\/?/, '')
+    .replace(/\\/g, '/')
+    .replace(/^[A-Za-z]:/, '');
   const dep = clean.lastIndexOf('/node_modules/');
   if (dep >= 0) return clean.slice(dep + '/node_modules/'.length);
   const marker = clean.search(/\/(src|dist)\//);
@@ -46,10 +49,19 @@ export function extractInAppFrames(stack: string | null | undefined, limit = 3):
   if (!stack) return [];
   // 只看第一段（cause 链之前）：cause 在 message 里已体现，其帧属于另一段代码路径
   const firstSection = stack.split(/\n(?:Caused by:|\[errors\[)/)[0];
-  const lines = firstSection.split('\n').map((l) => l.trim()).filter((l) => l.startsWith('at '));
-  const inApp = lines.filter((l) => !NON_APP_FRAME_RE.test(l)).map(frameKey).filter((k): k is string => !!k);
+  const lines = firstSection
+    .split('\n')
+    .map((l) => l.trim())
+    .filter((l) => l.startsWith('at '));
+  const inApp = lines
+    .filter((l) => !NON_APP_FRAME_RE.test(l))
+    .map(frameKey)
+    .filter((k): k is string => !!k);
   if (inApp.length > 0) return inApp.slice(0, limit);
-  return lines.slice(0, 2).map(frameKey).filter((k): k is string => !!k);
+  return lines
+    .slice(0, 2)
+    .map(frameKey)
+    .filter((k): k is string => !!k);
 }
 
 export interface ServerFingerprintInput {
@@ -69,8 +81,15 @@ export interface ServerFingerprintInput {
  * 帧去行列号，部署改动不影响分组。
  */
 export function computeServerFingerprint(input: ServerFingerprintInput): string {
-  const raw = input.override && input.override.length > 0
-    ? ['override', input.environment, ...input.override].join('|')
-    : [input.environment, input.errorType, input.errorName, normalizeErrorMessage(input.message), ...extractInAppFrames(input.stack)].join('|');
+  const raw =
+    input.override && input.override.length > 0
+      ? ['override', input.environment, ...input.override].join('|')
+      : [
+          input.environment,
+          input.errorType,
+          input.errorName,
+          normalizeErrorMessage(input.message),
+          ...extractInAppFrames(input.stack),
+        ].join('|');
   return createHash('md5').update(raw).digest('hex').slice(0, 32);
 }

@@ -3,10 +3,13 @@ import { buildSheetXml } from './xlsx-write';
 
 describe('buildSheetXml', () => {
   it('表头 + 数字/字符串/布尔/NULL 单元格', () => {
-    const xml = buildSheetXml(['id', 'name', 'ok'], [
-      [1, 'Alice', true],
-      [2, null, false],
-    ]);
+    const xml = buildSheetXml(
+      ['id', 'name', 'ok'],
+      [
+        [1, 'Alice', true],
+        [2, null, false],
+      ],
+    );
     expect(xml).toContain('<row r="1">');
     expect(xml).toContain('<c r="A1" t="inlineStr"><is><t xml:space="preserve">id</t></is></c>');
     expect(xml).toContain('<c r="A2"><v>1</v></c>');

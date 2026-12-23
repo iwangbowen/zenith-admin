@@ -96,7 +96,10 @@ if (!(LICENSE_EDITIONS as readonly string[]).includes(edition)) {
 let features: string[];
 const featuresArg = stringArg('features');
 if (typeof featuresArg === 'string' && featuresArg !== 'preset') {
-  const requested = featuresArg.split(',').map((f) => f.trim()).filter(Boolean);
+  const requested = featuresArg
+    .split(',')
+    .map((f) => f.trim())
+    .filter(Boolean);
   const invalid = requested.filter((f) => !(LICENSE_FEATURES as readonly string[]).includes(f));
   if (invalid.length > 0) fail(`无效的功能标识：${invalid.join(', ')}（可用：${LICENSE_FEATURES.join(', ')}）`);
   features = requested;
@@ -131,7 +134,9 @@ try {
   });
 } catch (error) {
   if (error instanceof z.ZodError) {
-    fail(`签发参数无效：${error.issues.map((issue) => `${issue.path.join('.') || '参数'}：${issue.message}`).join('；')}`);
+    fail(
+      `签发参数无效：${error.issues.map((issue) => `${issue.path.join('.') || '参数'}：${issue.message}`).join('；')}`,
+    );
   }
   fail('无法构造 License 载荷，请检查签发参数');
 }

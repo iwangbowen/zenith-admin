@@ -3,8 +3,18 @@ import type { WorkflowConditionGroup, WorkflowEdge, WorkflowFlowData, WorkflowNo
 type GraphNode = WorkflowFlowData['nodes'][number];
 
 /** An editing projection. It is never persisted alongside the authoritative graph. */
-export type WorkflowDesignerNodeType = 'initiator' | 'approver' | 'handler' | 'cc' | 'delay' | 'trigger' | 'subProcess'
-  | 'conditionBranch' | 'parallelBranch' | 'inclusiveBranch' | 'routeBranch';
+export type WorkflowDesignerNodeType =
+  | 'initiator'
+  | 'approver'
+  | 'handler'
+  | 'cc'
+  | 'delay'
+  | 'trigger'
+  | 'subProcess'
+  | 'conditionBranch'
+  | 'parallelBranch'
+  | 'inclusiveBranch'
+  | 'routeBranch';
 
 export interface WorkflowDesignerBranch {
   id: string;
@@ -52,18 +62,40 @@ export type WorkflowGraphProjection =
   | { kind: 'graph'; reason: string };
 
 const GRAPH_TO_EDITOR: Partial<Record<WorkflowNodeConfig['type'], WorkflowDesignerNodeType>> = {
-  start: 'initiator', approve: 'approver', handler: 'handler', ccNode: 'cc', delay: 'delay', trigger: 'trigger', subProcess: 'subProcess',
-  exclusiveGateway: 'conditionBranch', parallelGateway: 'parallelBranch', inclusiveGateway: 'inclusiveBranch', routeGateway: 'routeBranch',
+  start: 'initiator',
+  approve: 'approver',
+  handler: 'handler',
+  ccNode: 'cc',
+  delay: 'delay',
+  trigger: 'trigger',
+  subProcess: 'subProcess',
+  exclusiveGateway: 'conditionBranch',
+  parallelGateway: 'parallelBranch',
+  inclusiveGateway: 'inclusiveBranch',
+  routeGateway: 'routeBranch',
 };
 const EDITOR_TO_GRAPH: Record<WorkflowDesignerNodeType, WorkflowNodeConfig['type']> = {
-  initiator: 'start', approver: 'approve', handler: 'handler', cc: 'ccNode', delay: 'delay', trigger: 'trigger', subProcess: 'subProcess',
-  conditionBranch: 'exclusiveGateway', parallelBranch: 'parallelGateway', inclusiveBranch: 'inclusiveGateway', routeBranch: 'routeGateway',
+  initiator: 'start',
+  approver: 'approve',
+  handler: 'handler',
+  cc: 'ccNode',
+  delay: 'delay',
+  trigger: 'trigger',
+  subProcess: 'subProcess',
+  conditionBranch: 'exclusiveGateway',
+  parallelBranch: 'parallelGateway',
+  inclusiveBranch: 'inclusiveGateway',
+  routeBranch: 'routeGateway',
 };
 const GATEWAYS = new Set(['exclusiveGateway', 'parallelGateway', 'inclusiveGateway', 'routeGateway']);
 
 class ProjectionUnavailable extends Error {}
 
-function markSharedReferences(node: WorkflowDesignerNode | undefined, sharedIds: ReadonlySet<string>, seen: Set<string>): void {
+function markSharedReferences(
+  node: WorkflowDesignerNode | undefined,
+  sharedIds: ReadonlySet<string>,
+  seen: Set<string>,
+): void {
   if (!node) return;
   if (sharedIds.has(node.id)) {
     node.sharedReference = seen.has(node.id);
@@ -98,7 +130,8 @@ export function projectWorkflowGraph(graph: WorkflowFlowData): WorkflowGraphProj
     }
     const starts = graph.nodes.filter((node) => node.data.type === 'start');
     const ends = graph.nodes.filter((node) => node.data.type === 'end');
-    if (starts.length !== 1 || ends.length !== 1) throw new ProjectionUnavailable('树投影需要一个开始节点和一个结束节点');
+    if (starts.length !== 1 || ends.length !== 1)
+      throw new ProjectionUnavailable('树投影需要一个开始节点和一个结束节点');
     const start = starts[0];
     const end = ends[0];
     const outgoing = new Map<string, WorkflowEdge[]>();
@@ -136,7 +169,9 @@ export function projectWorkflowGraph(graph: WorkflowFlowData): WorkflowGraphProj
         continue;
       }
       const first = postdominators.get(successors[0])!;
-      const common = [...first].filter((candidate) => successors.every((next) => postdominators.get(next)?.has(candidate)));
+      const common = [...first].filter((candidate) =>
+        successors.every((next) => postdominators.get(next)?.has(candidate)),
+      );
       postdominators.set(id, new Set([id, ...common]));
     }
     const orderIndex = new Map(order.map((id, index) => [id, index]));
@@ -159,21 +194,31 @@ export function projectWorkflowGraph(graph: WorkflowFlowData): WorkflowGraphProj
         if (tail) tail.children = projected;
         tail = projected;
         if (edges.length > 1) {
-          if (!GATEWAYS.has(source.data.type)) throw new ProjectionUnavailable('非网关节点具有多个出口，请使用图模式编辑');
+          if (!GATEWAYS.has(source.data.type))
+            throw new ProjectionUnavailable('非网关节点具有多个出口，请使用图模式编辑');
           const candidates = [...(postdominators.get(id) ?? [])].filter((candidate) => candidate !== id);
           candidates.sort((a, b) => orderIndex.get(a)! - orderIndex.get(b)!);
           const joinId = candidates[0];
-          if (!joinId || !postdominators.get(id)?.has(stopId)) throw new ProjectionUnavailable('分支无法在同一边界汇聚');
+          if (!joinId || !postdominators.get(id)?.has(stopId))
+            throw new ProjectionUnavailable('分支无法在同一边界汇聚');
           let routeField: string | undefined;
           if (source.data.type === 'routeGateway') {
             for (const edge of edges) {
               if (edge.isDefault) continue;
-              const groups = edge.conditions ?? (edge.condition ? [{ type: 'and' as const, rules: [edge.condition] }] : []);
+              const groups =
+                edge.conditions ?? (edge.condition ? [{ type: 'and' as const, rules: [edge.condition] }] : []);
               const rule = groups[0]?.rules[0];
-              if (groups.length !== 1 || groups[0].rules.length !== 1 || rule?.operator !== 'eq' || rule.source === 'starter' || rule.aggregate) {
+              if (
+                groups.length !== 1 ||
+                groups[0].rules.length !== 1 ||
+                rule?.operator !== 'eq' ||
+                rule.source === 'starter' ||
+                rule.aggregate
+              ) {
                 throw new ProjectionUnavailable('路由网关包含复杂条件，请使用流程图或 JSON 编辑');
               }
-              if (routeField && routeField !== rule.field) throw new ProjectionUnavailable('路由网关使用多个判定字段，请使用图模式编辑');
+              if (routeField && routeField !== rule.field)
+                throw new ProjectionUnavailable('路由网关使用多个判定字段，请使用图模式编辑');
               routeField = rule.field;
             }
             if (routeField) projected.props.routeFieldKey = routeField;
@@ -182,17 +227,24 @@ export function projectWorkflowGraph(graph: WorkflowFlowData): WorkflowGraphProj
             id: edge.id,
             name: edge.label ?? `分支 ${index + 1}`,
             graphDisplayName: edge.label ?? `分支 ${index + 1}`,
-            ...(routeField && !edge.isDefault ? { caseValue: String((edge.conditions?.[0]?.rules[0] ?? edge.condition)?.value) } : {}),
+            ...(routeField && !edge.isDefault
+              ? { caseValue: String((edge.conditions?.[0]?.rules[0] ?? edge.condition)?.value) }
+              : {}),
             priority: index + 1,
             isDefault: edge.isDefault ?? false,
-            conditions: edge.conditions ? structuredClone(edge.conditions) : edge.condition ? [{ type: 'and', rules: [structuredClone(edge.condition)] }] : undefined,
+            conditions: edge.conditions
+              ? structuredClone(edge.conditions)
+              : edge.condition
+                ? [{ type: 'and', rules: [structuredClone(edge.condition)] }]
+                : undefined,
             children: parseChain(edge.target, joinId),
             graphEdge: structuredClone(edge),
           }));
           const join = nodes.get(joinId)!;
           const joinOuts = outgoing.get(joinId) ?? [];
           if (join.data.type === source.data.type && joinOuts.length === 1) {
-            if (!joinOuts[0] || joinOuts[0].target === end.id && joinId === end.id) throw new ProjectionUnavailable('汇聚节点结构需要图模式编辑');
+            if (!joinOuts[0] || (joinOuts[0].target === end.id && joinId === end.id))
+              throw new ProjectionUnavailable('汇聚节点结构需要图模式编辑');
             const joinShared = consumed.has(joinId);
             if (joinShared) sharedIds.add(joinId);
             consumed.add(joinId);
@@ -232,17 +284,37 @@ export function projectWorkflowGraph(graph: WorkflowFlowData): WorkflowGraphProj
 function parseObject(value: unknown, label: string): unknown {
   if (typeof value !== 'string') return value;
   if (!value.trim()) return undefined;
-  try { return JSON.parse(value); } catch { throw new Error(`${label}必须是有效的 JSON`); }
+  try {
+    return JSON.parse(value);
+  } catch {
+    throw new Error(`${label}必须是有效的 JSON`);
+  }
 }
 
 /** Convert editor-only controls into canonical node properties. */
 function compileProps(node: WorkflowDesignerNode): Record<string, unknown> {
   const props = structuredClone(node.props);
   if (node.type === 'trigger' && 'triggerType' in props) {
-    const fields = ['triggerType', 'connectorId', 'webhookUrl', 'httpMethod', 'headers', 'bodyTemplate', 'fieldKeys', 'fieldValues', 'onFailure', 'maxRetries', 'timeoutMs', 'callbackSignMode', 'callbackSecret'];
+    const fields = [
+      'triggerType',
+      'connectorId',
+      'webhookUrl',
+      'httpMethod',
+      'headers',
+      'bodyTemplate',
+      'fieldKeys',
+      'fieldValues',
+      'onFailure',
+      'maxRetries',
+      'timeoutMs',
+      'callbackSignMode',
+      'callbackSecret',
+    ];
     const trigger: Record<string, unknown> = { ...(props.triggerConfig as Record<string, unknown> | undefined) };
     for (const field of fields) {
-      if (props[field] !== undefined) trigger[field] = field === 'headers' || field === 'fieldValues' ? parseObject(props[field], field) : props[field];
+      if (props[field] !== undefined)
+        trigger[field] =
+          field === 'headers' || field === 'fieldValues' ? parseObject(props[field], field) : props[field];
       delete props[field];
     }
     props.triggerConfig = trigger;
@@ -251,13 +323,25 @@ function compileProps(node: WorkflowDesignerNode): Record<string, unknown> {
     if (field in props) props[field] = parseObject(props[field], field);
   }
   if (node.type === 'approver' && 'externalApprovalEnabled' in props) {
-    if (props.externalApprovalEnabled) props.externalApproval = {
-      enabled: true, url: props.externalApprovalUrl ?? '', secret: props.externalApprovalSecret ?? '',
-      signMode: props.externalApprovalSignMode ?? 'hmacSha256', timeoutMs: props.externalApprovalTimeoutMs ?? 10000,
-      fallbackStrategy: props.externalApprovalFallback ?? 'manual',
-    };
+    if (props.externalApprovalEnabled)
+      props.externalApproval = {
+        enabled: true,
+        url: props.externalApprovalUrl ?? '',
+        secret: props.externalApprovalSecret ?? '',
+        signMode: props.externalApprovalSignMode ?? 'hmacSha256',
+        timeoutMs: props.externalApprovalTimeoutMs ?? 10000,
+        fallbackStrategy: props.externalApprovalFallback ?? 'manual',
+      };
     else delete props.externalApproval;
-    for (const field of ['externalApprovalEnabled', 'externalApprovalUrl', 'externalApprovalSecret', 'externalApprovalSignMode', 'externalApprovalTimeoutMs', 'externalApprovalFallback']) delete props[field];
+    for (const field of [
+      'externalApprovalEnabled',
+      'externalApprovalUrl',
+      'externalApprovalSecret',
+      'externalApprovalSignMode',
+      'externalApprovalTimeoutMs',
+      'externalApprovalFallback',
+    ])
+      delete props[field];
   }
   delete props.routeFieldKey;
   return props;
@@ -272,7 +356,8 @@ export function compileWorkflowTree(process: WorkflowDesignerProcess): WorkflowF
   const sharedIds = new Set(process.sharedNodeIds ?? []);
   const sharedNodesById = new Map<string, GraphNode>();
   const originalEdges = process.graphEdges ?? [];
-  const idOf = (node: WorkflowDesignerNode) => node.graphNode?.id ?? (node.type === 'initiator' ? 'node-start' : `node-${node.id}`);
+  const idOf = (node: WorkflowDesignerNode) =>
+    node.graphNode?.id ?? (node.type === 'initiator' ? 'node-start' : `node-${node.id}`);
   const addNode = (node: WorkflowDesignerNode): string => {
     const id = idOf(node);
     if (sharedIds.has(id)) {
@@ -295,8 +380,15 @@ export function compileWorkflowTree(process: WorkflowDesignerProcess): WorkflowF
       usedNodes.add(id);
     }
     const emitted: GraphNode = {
-      id, type: node.graphNode?.type ?? 'workflowNode', position: structuredClone(node.graphNode?.position ?? { x: 0, y: 0 }),
-      data: { ...compileProps(node), key: node.key ?? node.id, type: EDITOR_TO_GRAPH[node.type], label: node.name } as WorkflowNodeConfig,
+      id,
+      type: node.graphNode?.type ?? 'workflowNode',
+      position: structuredClone(node.graphNode?.position ?? { x: 0, y: 0 }),
+      data: {
+        ...compileProps(node),
+        key: node.key ?? node.id,
+        type: EDITOR_TO_GRAPH[node.type],
+        label: node.name,
+      } as WorkflowNodeConfig,
     };
     if (prior) {
       const index = nodes.findIndex((existing) => existing.id === id);
@@ -312,14 +404,23 @@ export function compileWorkflowTree(process: WorkflowDesignerProcess): WorkflowF
     for (let suffix = 2; edges.some((edge) => edge.id === id); suffix++) id = `${base}-${suffix}`;
     return id;
   };
-  const connect = (source: string, target: string, branch?: WorkflowDesignerBranch, parent?: WorkflowDesignerNode): void => {
+  const connect = (
+    source: string,
+    target: string,
+    branch?: WorkflowDesignerBranch,
+    parent?: WorkflowDesignerNode,
+  ): void => {
     // 只有原始边（branch.graphEdge）才代表同一条逻辑边。新分支没有 graphEdge，不能按 (source,target)
     // 回退复用其它分支的边 id —— 空分支与默认分支的 source/target 相同，复用会让后写入的分支被去重丢弃，
     // 保存后重开就表现为「默认分支 / 某个分支消失」。
-    const previous = branch ? branch.graphEdge : originalEdges.find((edge) => edge.source === source && edge.target === target);
+    const previous = branch
+      ? branch.graphEdge
+      : originalEdges.find((edge) => edge.source === source && edge.target === target);
     // 共享节点会被两条路径再次收尾连接（如共享节点回归结束点）；同 id 边只发一次。
     if (previous && edges.some((edge) => edge.id === previous.id)) return;
-    const edge: WorkflowEdge = previous ? { ...structuredClone(previous), source, target } : { id: nextEdgeId(source, target, branch), source, target };
+    const edge: WorkflowEdge = previous
+      ? { ...structuredClone(previous), source, target }
+      : { id: nextEdgeId(source, target, branch), source, target };
     if (branch) {
       if (previous?.label !== undefined || branch.name !== branch.graphDisplayName) edge.label = branch.name;
       if (branch.isDefault || previous?.isDefault !== undefined) edge.isDefault = !!branch.isDefault;
@@ -328,7 +429,10 @@ export function compileWorkflowTree(process: WorkflowDesignerProcess): WorkflowF
         const field = parent.props.routeFieldKey;
         if (typeof field !== 'string' || !field) throw new Error('路由分支缺少路由字段');
         const originalRule = previous?.conditions?.[0]?.rules[0] ?? previous?.condition;
-        const value = originalRule?.field === field && String(originalRule.value) === branch.caseValue ? originalRule.value : branch.caseValue;
+        const value =
+          originalRule?.field === field && String(originalRule.value) === branch.caseValue
+            ? originalRule.value
+            : branch.caseValue;
         groups = [{ type: 'and', rules: [{ field, operator: 'eq', value }] }];
       }
       if (groups?.length) {
@@ -357,18 +461,36 @@ export function compileWorkflowTree(process: WorkflowDesignerProcess): WorkflowF
   };
   const startId = idOf(process.initiator);
   addNode(process.initiator);
-  const end = process.graphEnd ? structuredClone(process.graphEnd) : {
-    id: 'node-end', type: 'workflowNode', position: { x: 0, y: 0 }, data: { key: 'end', type: 'end' as const, label: '结束' },
-  };
-  const compileChain = (node: WorkflowDesignerNode | undefined, previous: string | null, terminalId: string, branch?: WorkflowDesignerBranch, parent?: WorkflowDesignerNode): string => {
+  const end = process.graphEnd
+    ? structuredClone(process.graphEnd)
+    : {
+        id: 'node-end',
+        type: 'workflowNode',
+        position: { x: 0, y: 0 },
+        data: { key: 'end', type: 'end' as const, label: '结束' },
+      };
+  const compileChain = (
+    node: WorkflowDesignerNode | undefined,
+    previous: string | null,
+    terminalId: string,
+    branch?: WorkflowDesignerBranch,
+    parent?: WorkflowDesignerNode,
+  ): string => {
     if (!node) return previous ?? terminalId;
     const id = addNode(node);
     if (previous !== null) connect(previous, id, branch, parent);
     if (node.branches?.length) {
-      const join = node.graphJoin === null ? null : node.graphJoin ? structuredClone(node.graphJoin) : {
-        id: `gw-join-${node.id}`, type: 'workflowNode', position: { x: 0, y: 0 },
-        data: { key: `join-${node.id}`, type: EDITOR_TO_GRAPH[node.type], label: `${node.name}（汇聚）` },
-      };
+      const join =
+        node.graphJoin === null
+          ? null
+          : node.graphJoin
+            ? structuredClone(node.graphJoin)
+            : {
+                id: `gw-join-${node.id}`,
+                type: 'workflowNode',
+                position: { x: 0, y: 0 },
+                data: { key: `join-${node.id}`, type: EDITOR_TO_GRAPH[node.type], label: `${node.name}（汇聚）` },
+              };
       const joinId = join?.id ?? (node.children ? idOf(node.children) : terminalId);
       if (join) addJoinNode(join);
       for (const childBranch of node.branches) {
@@ -388,6 +510,9 @@ export function compileWorkflowTree(process: WorkflowDesignerProcess): WorkflowF
   if (usedNodes.has(end.id)) throw new Error(`结束节点 ID「${end.id}」重复`);
   nodes.push(end);
   const originalOrder = new Map((process.graphNodeOrder ?? []).map((id, index) => [id, index]));
-  if (originalOrder.size) nodes.sort((a, b) => (originalOrder.get(a.id) ?? originalOrder.size) - (originalOrder.get(b.id) ?? originalOrder.size));
+  if (originalOrder.size)
+    nodes.sort(
+      (a, b) => (originalOrder.get(a.id) ?? originalOrder.size) - (originalOrder.get(b.id) ?? originalOrder.size),
+    );
   return { nodes, edges, ...(process.settings ? { settings: structuredClone(process.settings) } : {}) };
 }

@@ -55,7 +55,11 @@ function isWindows(): boolean {
   return os.platform() === 'win32';
 }
 
-async function execCommand(file: string, args: string[], executor: HostExecutor = localExecutor): Promise<string | null> {
+async function execCommand(
+  file: string,
+  args: string[],
+  executor: HostExecutor = localExecutor,
+): Promise<string | null> {
   try {
     const { stdout, stderr } = executor.isRemote
       ? await executor.exec(file, args, { timeoutMs: EXEC_OPTIONS.timeout, maxBuffer: EXEC_OPTIONS.maxBuffer })
@@ -66,14 +70,21 @@ async function execCommand(file: string, args: string[], executor: HostExecutor 
   }
 }
 
-async function detectVersion(file: string, args: string[], pattern: RegExp, executor: HostExecutor = localExecutor): Promise<string | null> {
+async function detectVersion(
+  file: string,
+  args: string[],
+  pattern: RegExp,
+  executor: HostExecutor = localExecutor,
+): Promise<string | null> {
   const output = await execCommand(file, args, executor);
   if (!output) return null;
   const match = pattern.exec(output);
   return match?.[1] ?? output.split(/\s+/).find(Boolean) ?? null;
 }
 
-async function detectFirewall(executor: HostExecutor = localExecutor): Promise<{ type: FirewallType; version: string | null }> {
+async function detectFirewall(
+  executor: HostExecutor = localExecutor,
+): Promise<{ type: FirewallType; version: string | null }> {
   if (!executor.isRemote && isWindows()) return { type: 'unknown', version: null };
 
   const ufwVersion = await detectVersion('ufw', ['version'], /ufw\s+([\w.-]+)/i, executor);
@@ -153,7 +164,9 @@ async function getUfwStatus(version: string | null, executor: HostExecutor = loc
   };
 }
 
-async function listUfwRules(executor: HostExecutor = localExecutor): Promise<{ type: FirewallType; rules: FirewallRule[] }> {
+async function listUfwRules(
+  executor: HostExecutor = localExecutor,
+): Promise<{ type: FirewallType; rules: FirewallRule[] }> {
   const output = await execCommand('ufw', ['status', 'numbered'], executor);
   if (!output) return { type: 'unknown', rules: [] };
   if (/status:\s+inactive/i.test(output)) return { type: 'ufw', rules: [] };
@@ -184,7 +197,10 @@ async function listUfwRules(executor: HostExecutor = localExecutor): Promise<{ t
   return { type: 'ufw', rules };
 }
 
-async function getFirewalldStatus(version: string | null, executor: HostExecutor = localExecutor): Promise<FirewallStatus> {
+async function getFirewalldStatus(
+  version: string | null,
+  executor: HostExecutor = localExecutor,
+): Promise<FirewallStatus> {
   const state = await execCommand('firewall-cmd', ['--state'], executor);
   if (!state) return UNKNOWN_STATUS;
 
@@ -220,7 +236,9 @@ function parseFirewalldRichRule(raw: string, index: number): FirewallRule {
   };
 }
 
-async function listFirewalldRules(executor: HostExecutor = localExecutor): Promise<{ type: FirewallType; rules: FirewallRule[] }> {
+async function listFirewalldRules(
+  executor: HostExecutor = localExecutor,
+): Promise<{ type: FirewallType; rules: FirewallRule[] }> {
   const status = await execCommand('firewall-cmd', ['--state'], executor);
   if (!status) return { type: 'unknown', rules: [] };
   if (!/running/i.test(status)) return { type: 'firewalld', rules: [] };
@@ -237,7 +255,11 @@ async function listFirewalldRules(executor: HostExecutor = localExecutor): Promi
     if (!line) continue;
 
     if (/^ports:\s*/i.test(line)) {
-      const ports = line.replace(/^ports:\s*/i, '').trim().split(/\s+/).filter(Boolean);
+      const ports = line
+        .replace(/^ports:\s*/i, '')
+        .trim()
+        .split(/\s+/)
+        .filter(Boolean);
       ports.forEach((entry) => {
         const [port, protocol] = entry.split('/');
         rules.push({
@@ -270,14 +292,17 @@ async function listFirewalldRules(executor: HostExecutor = localExecutor): Promi
   return { type: 'firewalld', rules };
 }
 
-function parseIptablesPolicies(output: string): Pick<FirewallStatus, 'defaultIncoming' | 'defaultOutgoing' | 'enabled'> {
+function parseIptablesPolicies(
+  output: string,
+): Pick<FirewallStatus, 'defaultIncoming' | 'defaultOutgoing' | 'enabled'> {
   const inputPolicy = /Chain\s+INPUT\s+\(policy\s+(\w+)\)/i.exec(output)?.[1] ?? null;
   const outputPolicy = /Chain\s+OUTPUT\s+\(policy\s+(\w+)\)/i.exec(output)?.[1] ?? null;
   const ruleCount = output.split(/\r?\n/).filter((line) => /^\s*\d+\s+/.test(line)).length;
 
-  const enabled = ruleCount > 0
-    || (inputPolicy !== null && inputPolicy.toUpperCase() !== 'ACCEPT')
-    || (outputPolicy !== null && outputPolicy.toUpperCase() !== 'ACCEPT');
+  const enabled =
+    ruleCount > 0 ||
+    (inputPolicy !== null && inputPolicy.toUpperCase() !== 'ACCEPT') ||
+    (outputPolicy !== null && outputPolicy.toUpperCase() !== 'ACCEPT');
 
   return {
     enabled,
@@ -286,7 +311,10 @@ function parseIptablesPolicies(output: string): Pick<FirewallStatus, 'defaultInc
   };
 }
 
-async function getIptablesStatus(version: string | null, executor: HostExecutor = localExecutor): Promise<FirewallStatus> {
+async function getIptablesStatus(
+  version: string | null,
+  executor: HostExecutor = localExecutor,
+): Promise<FirewallStatus> {
   const output = await execCommand('iptables', ['-L', '-n', '--line-numbers'], executor);
   if (!output) return UNKNOWN_STATUS;
 
@@ -300,7 +328,9 @@ async function getIptablesStatus(version: string | null, executor: HostExecutor 
   };
 }
 
-async function listIptablesRules(executor: HostExecutor = localExecutor): Promise<{ type: FirewallType; rules: FirewallRule[] }> {
+async function listIptablesRules(
+  executor: HostExecutor = localExecutor,
+): Promise<{ type: FirewallType; rules: FirewallRule[] }> {
   const output = await execCommand('iptables', ['-L', '-n', '--line-numbers'], executor);
   if (!output) return { type: 'unknown', rules: [] };
 
@@ -366,11 +396,12 @@ function buildFirewalldRichRule(input: AddFirewallRuleInput, protocol: Exclude<F
 }
 
 async function addFirewalldRule(input: AddFirewallRuleInput): Promise<void> {
-  const requiresRichRule = input.type !== 'allow'
-    || input.from !== 'any'
-    || input.to !== 'any'
-    || input.protocol === 'any'
-    || input.direction !== 'in';
+  const requiresRichRule =
+    input.type !== 'allow' ||
+    input.from !== 'any' ||
+    input.to !== 'any' ||
+    input.protocol === 'any' ||
+    input.direction !== 'in';
 
   if (!requiresRichRule && input.port !== 'any') {
     await execCommand('firewall-cmd', ['--permanent', `--add-port=${input.port}/${input.protocol}`]);
@@ -388,9 +419,8 @@ async function addFirewalldRule(input: AddFirewallRuleInput): Promise<void> {
 async function addIptablesRule(input: AddFirewallRuleInput): Promise<void> {
   const chain = input.direction === 'out' ? 'OUTPUT' : 'INPUT';
   const target = input.type === 'allow' ? 'ACCEPT' : input.type === 'deny' ? 'DROP' : 'REJECT';
-  const protocols: FirewallProtocol[] = input.protocol === 'any' && input.port !== 'any'
-    ? ['tcp', 'udp']
-    : [input.protocol];
+  const protocols: FirewallProtocol[] =
+    input.protocol === 'any' && input.port !== 'any' ? ['tcp', 'udp'] : [input.protocol];
 
   for (const protocol of protocols) {
     const args = ['-A', chain];
@@ -462,7 +492,9 @@ export async function getFirewallStatus(hostId?: number | null): Promise<Firewal
   }
 }
 
-export async function listFirewallRules(hostId?: number | null): Promise<{ type: FirewallStatus['type']; rules: FirewallRule[] }> {
+export async function listFirewallRules(
+  hostId?: number | null,
+): Promise<{ type: FirewallStatus['type']; rules: FirewallRule[] }> {
   const executor = await resolveExecutor(hostId);
   if (!executor.isRemote && isWindows()) return { type: 'unknown', rules: [] };
 

@@ -13,8 +13,12 @@ export const identitySecurityKeys = {
 };
 
 export function useLoginRiskEventList(params: LoginRiskEventListParams, enabled = true) {
-  return useApiQuery(identitySecurityContract.riskEvents, { query: params }, {
-    enabled,
-    placeholderData: keepPreviousData,
-  });
+  return useApiQuery(
+    identitySecurityContract.riskEvents,
+    { query: params },
+    {
+      enabled,
+      placeholderData: keepPreviousData,
+    },
+  );
 }

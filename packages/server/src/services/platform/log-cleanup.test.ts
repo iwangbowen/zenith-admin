@@ -19,7 +19,9 @@ describe('manual log deletion batches', () => {
     expect(execute).not.toHaveBeenCalled();
   });
   it('continues full batches, counts returned IDs and freezes the initial ID boundary', async () => {
-    execute.mockResolvedValueOnce(Array.from({ length: 5000 }, (_, id) => ({ id }))).mockResolvedValueOnce([{ id: 6001 }, { id: 6002 }]);
+    execute
+      .mockResolvedValueOnce(Array.from({ length: 5000 }, (_, id) => ({ id })))
+      .mockResolvedValueOnce([{ id: 6001 }, { id: 6002 }]);
     await expect(deleteLogRows(operationLogs, eq(operationLogs.tenantId, 42))).resolves.toBe(5002);
     expect(execute).toHaveBeenCalledTimes(2);
     for (const [query] of execute.mock.calls) {
@@ -30,11 +32,14 @@ describe('manual log deletion batches', () => {
       expect(compiled.params).toEqual([42, 9123, 5000]);
     }
   });
-  it.each([apiAccessLogs, loginLogs, cronJobLogs, systemSchedulerRuns])('supports each log table without loading all IDs', async table => {
-    execute.mockResolvedValueOnce([{ id: 1 }]);
-    await expect(deleteLogRows(table, undefined)).resolves.toBe(1);
-    const compiled = new PgDialect({ casing: 'snake_case' }).sqlToQuery(execute.mock.calls[0][0]);
-    expect(compiled.sql).toContain('where true and');
-    expect(compiled.params).toEqual([9123, 5000]);
-  });
+  it.each([apiAccessLogs, loginLogs, cronJobLogs, systemSchedulerRuns])(
+    'supports each log table without loading all IDs',
+    async (table) => {
+      execute.mockResolvedValueOnce([{ id: 1 }]);
+      await expect(deleteLogRows(table, undefined)).resolves.toBe(1);
+      const compiled = new PgDialect({ casing: 'snake_case' }).sqlToQuery(execute.mock.calls[0][0]);
+      expect(compiled.sql).toContain('where true and');
+      expect(compiled.params).toEqual([9123, 5000]);
+    },
+  );
 });

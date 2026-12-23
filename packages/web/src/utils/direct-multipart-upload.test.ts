@@ -5,7 +5,7 @@ import { scopedStorageKey } from '@/utils/storage';
 import { directMultipartUpload, listDirectUploadResumeCandidates } from './direct-multipart-upload';
 
 vi.mock('@/lib/contract-query', async (importOriginal) => ({
-  ...await importOriginal<typeof import('@/lib/contract-query')>(),
+  ...(await importOriginal<typeof import('@/lib/contract-query')>()),
   api: vi.fn(),
 }));
 
@@ -22,15 +22,23 @@ class SuccessfulXhr {
   url = '';
   headers: Record<string, string> = {};
 
-  open(_method: string, url: string) { this.url = url; }
-  setRequestHeader(name: string, value: string) { this.headers[name] = value; }
-  getResponseHeader(name: string) { return name.toLowerCase() === 'etag' ? 'part-etag' : null; }
+  open(_method: string, url: string) {
+    this.url = url;
+  }
+  setRequestHeader(name: string, value: string) {
+    this.headers[name] = value;
+  }
+  getResponseHeader(name: string) {
+    return name.toLowerCase() === 'etag' ? 'part-etag' : null;
+  }
   send(body: Blob) {
     sentHeaders.push(this.headers);
     this.upload.onprogress?.({ loaded: body.size } as ProgressEvent);
     this.onload?.();
   }
-  abort() { this.onabort?.(); }
+  abort() {
+    this.onabort?.();
+  }
 }
 
 function responseSession(uploadId: string, provider = 's3') {
@@ -64,7 +72,8 @@ beforeEach(() => {
       const partNumber = input?.params?.partNumber;
       return { partNumber, url: 'https://upload.test/' + partNumber, method: 'PUT', expiresAt: '2026-01-01 00:00:00' };
     }
-    if (op === fileContract.directUploadPartAck) return { index: Number(input?.params?.partNumber) - 1, receivedCount: 1 };
+    if (op === fileContract.directUploadPartAck)
+      return { index: Number(input?.params?.partNumber) - 1, receivedCount: 1 };
     if (op === fileContract.directUploadComplete) return { id: 'managed-file' };
     if (op === fileContract.directUploadAbort) return null;
     throw new Error('Unexpected API operation');
@@ -93,10 +102,13 @@ describe('directMultipartUpload', () => {
   it('resumes only parts the server has not acknowledged', async () => {
     const file = new File([new Uint8Array([1, 2, 3, 4, 5])], 'file.bin', { lastModified: 123 });
     const key = scopedStorageKey('direct-multipart-upload:file.bin:5:123:7');
-    localStorage.setItem(key, JSON.stringify({
-      uploadId: 'existing-upload',
-      fileHash: '74f81fe167d99b4cb41d6d0ccda82278caee9f3e2f25d5e5a3936ff3dcec60d0',
-    }));
+    localStorage.setItem(
+      key,
+      JSON.stringify({
+        uploadId: 'existing-upload',
+        fileHash: '74f81fe167d99b4cb41d6d0ccda82278caee9f3e2f25d5e5a3936ff3dcec60d0',
+      }),
+    );
 
     await directMultipartUpload({ file, storageConfigId: 7 });
 
@@ -116,9 +128,13 @@ describe('directMultipartUpload', () => {
 
     await directMultipartUpload({ file, storageConfigId: 7 });
 
-    expect(apiMock.mock.calls.some(([op, input]) =>
-      op === fileContract.directUploadAbort
-      && (input as { params: { uploadId: string } }).params.uploadId === 'other-content-upload')).toBe(true);
+    expect(
+      apiMock.mock.calls.some(
+        ([op, input]) =>
+          op === fileContract.directUploadAbort &&
+          (input as { params: { uploadId: string } }).params.uploadId === 'other-content-upload',
+      ),
+    ).toBe(true);
     expect(apiMock.mock.calls.some(([op]) => op === fileContract.directUploadInit)).toBe(true);
   });
 
@@ -129,19 +145,31 @@ describe('directMultipartUpload', () => {
         return { uploadId: input?.params?.uploadId, status: 'uploading', chunkSize: 2, totalChunks: 3, received: [] };
       }
       if (op === fileContract.directUploadPartUrl) {
-        return { partNumber: input?.params?.partNumber, url: 'https://upload.test/' + input?.params?.partNumber, method: 'PUT', expiresAt: '2026-01-01 00:00:00' };
+        return {
+          partNumber: input?.params?.partNumber,
+          url: 'https://upload.test/' + input?.params?.partNumber,
+          method: 'PUT',
+          expiresAt: '2026-01-01 00:00:00',
+        };
       }
-      if (op === fileContract.directUploadPartAck) return { index: Number(input?.params?.partNumber) - 1, receivedCount: 1 };
+      if (op === fileContract.directUploadPartAck)
+        return { index: Number(input?.params?.partNumber) - 1, receivedCount: 1 };
       if (op === fileContract.directUploadComplete) throw new Error('complete failed');
       if (op === fileContract.directUploadAbort) return null;
       throw new Error('Unexpected API operation');
     }) as typeof api);
 
     const file = new File([new Uint8Array([1, 2, 3, 4, 5])], 'file.bin', { lastModified: 123 });
-    await expect(directMultipartUpload({ file, storageConfigId: 7, contentHash: 'abc', abortOnFailure: true })).rejects.toThrow('complete failed');
-    expect(apiMock.mock.calls.some(([op, input]) =>
-      op === fileContract.directUploadAbort
-      && (input as { params: { uploadId: string } }).params.uploadId === 'fallback-upload')).toBe(true);
+    await expect(
+      directMultipartUpload({ file, storageConfigId: 7, contentHash: 'abc', abortOnFailure: true }),
+    ).rejects.toThrow('complete failed');
+    expect(
+      apiMock.mock.calls.some(
+        ([op, input]) =>
+          op === fileContract.directUploadAbort &&
+          (input as { params: { uploadId: string } }).params.uploadId === 'fallback-upload',
+      ),
+    ).toBe(true);
     expect(localStorage.getItem(scopedStorageKey('direct-multipart-upload:file.bin:5:123:7'))).toBeNull();
   });
 
@@ -151,13 +179,15 @@ describe('directMultipartUpload', () => {
 
     const candidates = await listDirectUploadResumeCandidates(7);
 
-    expect(candidates).toEqual([{
-      fileName: 'archive.zip',
-      fileSize: 104,
-      lastModified: 123,
-      receivedParts: 1,
-      totalParts: 3,
-    }]);
+    expect(candidates).toEqual([
+      {
+        fileName: 'archive.zip',
+        fileSize: 104,
+        lastModified: 123,
+        receivedParts: 1,
+        totalParts: 3,
+      },
+    ]);
     expect(apiMock.mock.calls.at(-1)?.[0]).toBe(fileContract.directUploadStatus);
   });
 

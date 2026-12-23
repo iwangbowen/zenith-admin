@@ -30,11 +30,13 @@ export const userKeys = {
   /** 全量用户下拉源（角色分配、岗位成员、用户组等场景全局共享缓存）；与 `contractKey(userContract.all)` 同值 */
   allUsers: resource.keys.lookup,
   alertRecipients: contractKey(userContract.alertRecipients),
-  dataPermission: (userId: number | undefined) => contractKey(userContract.dataPermission, { params: { id: userId ?? 0 } }),
+  dataPermission: (userId: number | undefined) =>
+    contractKey(userContract.dataPermission, { params: { id: userId ?? 0 } }),
   preferences: (userId: number | undefined) => contractKey(userContract.preferences, { params: { id: userId ?? 0 } }),
   /** 全部用户的有效权限视图（用户组角色变更等定位不到具体用户时用） */
   effectivePermissionsAll: contractKey(userContract.effectivePermissions),
-  effectivePermissions: (userId: number | undefined) => contractKey(userContract.effectivePermissions, { params: { id: userId ?? 0 } }),
+  effectivePermissions: (userId: number | undefined) =>
+    contractKey(userContract.effectivePermissions, { params: { id: userId ?? 0 } }),
 };
 
 /**
@@ -125,13 +127,18 @@ export function useKickUserSessions() {
 }
 
 export function useUserDataPermission(userId: number | undefined, enabled = true) {
-  return useApiQuery(userContract.dataPermission, { params: { id: userId ?? 0 } }, { enabled: enabled && userId !== undefined });
+  return useApiQuery(
+    userContract.dataPermission,
+    { params: { id: userId ?? 0 } },
+    { enabled: enabled && userId !== undefined },
+  );
 }
 
 /** 数据权限自成一份查询，不出现在列表与详情 */
 export function useSaveUserDataPermission() {
   return useApiMutation(userContract.updateDataPermission, {
-    invalidate: (qc, _output, { params }) => void qc.invalidateQueries({ queryKey: userKeys.dataPermission(params.id) }),
+    invalidate: (qc, _output, { params }) =>
+      void qc.invalidateQueries({ queryKey: userKeys.dataPermission(params.id) }),
   });
 }
 
@@ -146,7 +153,11 @@ export function useSaveUserMenus() {
 }
 
 export function useUserEffectivePermissions(userId: number | undefined, enabled = true) {
-  return useApiQuery(userContract.effectivePermissions, { params: { id: userId ?? 0 } }, { enabled: enabled && userId !== undefined });
+  return useApiQuery(
+    userContract.effectivePermissions,
+    { params: { id: userId ?? 0 } },
+    { enabled: enabled && userId !== undefined },
+  );
 }
 
 export function useUserPreferences(userId: number | undefined, enabled = true) {

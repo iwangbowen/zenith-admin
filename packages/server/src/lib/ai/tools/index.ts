@@ -55,10 +55,7 @@ const getSystemOverview: AiTool = {
   description: '查询本系统的基础运营概览（注册用户数、AI 对话总数），用于回答"系统有多少用户"之类的问题',
   parameters: { type: 'object', properties: {}, required: [] },
   execute: async () => {
-    const [userCount, convCount] = await Promise.all([
-      db.$count(users),
-      db.$count(aiConversations),
-    ]);
+    const [userCount, convCount] = await Promise.all([db.$count(users), db.$count(aiConversations)]);
     return JSON.stringify({ totalUsers: userCount, totalAiConversations: convCount });
   },
 };
@@ -144,11 +141,20 @@ const generateImage: AiTool = {
 };
 
 /** 工具选择器视图（内置 + HTTP 工具），智能体编辑器勾选用 */
-export async function listAvailableTools(): Promise<Array<{ name: string; description: string; source: 'builtin' | 'http' }>> {
+export async function listAvailableTools(): Promise<
+  Array<{ name: string; description: string; source: 'builtin' | 'http' }>
+> {
   const imageModel = (await getSettings('ai')).imageModel;
-  const builtins = [...REGISTRY, ...(imageModel ? [generateImage] : [])]
-    .map((t) => ({ name: t.name, description: t.description, source: 'builtin' as const }));
-  const httpTools = (await loadEnabledHttpTools()).map((t) => ({ name: t.name, description: t.description, source: 'http' as const }));
+  const builtins = [...REGISTRY, ...(imageModel ? [generateImage] : [])].map((t) => ({
+    name: t.name,
+    description: t.description,
+    source: 'builtin' as const,
+  }));
+  const httpTools = (await loadEnabledHttpTools()).map((t) => ({
+    name: t.name,
+    description: t.description,
+    source: 'http' as const,
+  }));
   return [...builtins, ...httpTools];
 }
 
@@ -161,8 +167,14 @@ export async function getOpenAiToolDefs(filter?: string[] | null): Promise<unkno
   const builtin = [...REGISTRY, ...(imageModel ? [generateImage] : [])];
   const httpTools = await loadEnabledHttpTools();
   const all = [
-    ...builtin.map((t) => ({ type: 'function', function: { name: t.name, description: t.description, parameters: t.parameters } })),
-    ...httpTools.map((t) => ({ type: 'function', function: { name: t.name, description: t.description, parameters: httpToolToJsonSchema(t) } })),
+    ...builtin.map((t) => ({
+      type: 'function',
+      function: { name: t.name, description: t.description, parameters: t.parameters },
+    })),
+    ...httpTools.map((t) => ({
+      type: 'function',
+      function: { name: t.name, description: t.description, parameters: httpToolToJsonSchema(t) },
+    })),
   ];
   if (!filter) return all;
   const allowed = new Set(filter);
@@ -203,10 +215,16 @@ export async function executeToolCall(call: ChatToolCall): Promise<string> {
 export async function getMastraTools(filter?: string[] | null): Promise<Record<string, unknown>> {
   const { createTool } = await loadMastraToolsModule();
   const imageModel = (await getSettings('ai')).imageModel;
-  const builtin = [...REGISTRY, ...(imageModel ? [generateImage] : [])]
-    .map((t) => ({ name: t.name, description: t.description, parameters: t.parameters }));
-  const httpTools = (await loadEnabledHttpTools())
-    .map((t) => ({ name: t.name, description: t.description, parameters: httpToolToJsonSchema(t) }));
+  const builtin = [...REGISTRY, ...(imageModel ? [generateImage] : [])].map((t) => ({
+    name: t.name,
+    description: t.description,
+    parameters: t.parameters,
+  }));
+  const httpTools = (await loadEnabledHttpTools()).map((t) => ({
+    name: t.name,
+    description: t.description,
+    parameters: httpToolToJsonSchema(t),
+  }));
 
   const allowed = filter ? new Set(filter) : null;
   const tools: Record<string, unknown> = {};
@@ -216,11 +234,12 @@ export async function getMastraTools(filter?: string[] | null): Promise<Record<s
       id: def.name,
       description: def.description,
       inputSchema: def.parameters as never,
-      execute: async (input: unknown) => executeToolCall({
-        id: '',
-        type: 'function',
-        function: { name: def.name, arguments: JSON.stringify(input ?? {}) },
-      }),
+      execute: async (input: unknown) =>
+        executeToolCall({
+          id: '',
+          type: 'function',
+          function: { name: def.name, arguments: JSON.stringify(input ?? {}) },
+        }),
     });
   }
   return tools;

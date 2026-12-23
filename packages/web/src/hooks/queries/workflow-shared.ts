@@ -1,7 +1,15 @@
 import { useCallback, useMemo, useState } from 'react';
 // oxlint-disable-next-line no-restricted-imports -- H5 保留：手写 useQuery / useMutation 的理由见本文件对应 hook 的注释；queryKey 仍由 contractKey 生成
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
-import { workflowDefinitionContract, workflowInstanceContract, workflowTaskContract, type WorkflowDefinition, type WorkflowInstance, type WorkflowSelectableDepartment, type WorkflowSelectableUser } from '@zenith/shared/workflow';
+import {
+  workflowDefinitionContract,
+  workflowInstanceContract,
+  workflowTaskContract,
+  type WorkflowDefinition,
+  type WorkflowInstance,
+  type WorkflowSelectableDepartment,
+  type WorkflowSelectableUser,
+} from '@zenith/shared/workflow';
 import { api, apiQueryOptions, contractKey, useApiQuery } from '@/lib/contract-query';
 import { workflowInstanceKeys } from './workflow-instances';
 
@@ -19,16 +27,18 @@ const nextApproversQuery = (
   pendingFormData: WorkflowPendingFormData | undefined,
 ) => ({
   ...(search ? { nodeKey: search.nodeKey, keyword: search.keyword } : {}),
-  ...(pendingFormData && Object.keys(pendingFormData).length > 0
-    ? { formData: JSON.stringify(pendingFormData) }
-    : {}),
+  ...(pendingFormData && Object.keys(pendingFormData).length > 0 ? { formData: JSON.stringify(pendingFormData) } : {}),
 });
 
 export const workflowSharedKeys = {
   approvalPreviews: contractKey(workflowDefinitionContract.preview),
   /** 预览是 POST 查询：请求体在取数时刻惰性求值，不进 key；主操作前缀 + 定义 id + reloadKey 区分段驱动重算 */
   approvalPreview: (definitionId: number | null | undefined, reloadKey: number | undefined) =>
-    [...contractKey(workflowDefinitionContract.preview), { params: { id: definitionId ?? 0 } }, reloadKey ?? 0] as const,
+    [
+      ...contractKey(workflowDefinitionContract.preview),
+      { params: { id: definitionId ?? 0 } },
+      reloadKey ?? 0,
+    ] as const,
   instanceDetails: workflowInstanceKeys.details,
   /** 「实例 + 定义」组合查询：挂在实例详情 key 之下，失效 detail(id) 时一并回源 */
   instanceDetail: (instanceId: number | null | undefined) =>
@@ -52,7 +62,11 @@ export async function fetchWorkflowInstanceWithDefinition(instanceId: number): P
 }> {
   const instance = await api(workflowInstanceContract.detail, { params: { id: instanceId } }, { silent: true });
   if (instance.definitionSnapshot) return { instance, definition: null };
-  const definition = await api(workflowDefinitionContract.detail, { params: { id: instance.definitionId } }, { silent: true });
+  const definition = await api(
+    workflowDefinitionContract.detail,
+    { params: { id: instance.definitionId } },
+    { silent: true },
+  );
   return { instance, definition };
 }
 

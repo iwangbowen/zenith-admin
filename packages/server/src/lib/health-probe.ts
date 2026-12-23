@@ -1,9 +1,4 @@
-import type {
-  HealthProbe,
-  HealthProbeCheckResult,
-  HealthProbeStatus,
-  ProcessRole,
-} from '@zenith/shared/platform';
+import type { HealthProbe, HealthProbeCheckResult, HealthProbeStatus, ProcessRole } from '@zenith/shared/platform';
 
 export type HealthProbeHttpStatus = 200 | 503;
 
@@ -37,11 +32,7 @@ export function buildHealthProbe(
     return result === 'error' || result === 'unavailable';
   });
   const hasIssue = Object.values(normalizedChecks).some((result) => result !== 'ok');
-  const status: HealthProbeStatus = requiredFailure
-    ? 'unavailable'
-    : hasIssue
-      ? 'degraded'
-      : 'ok';
+  const status: HealthProbeStatus = requiredFailure ? 'unavailable' : hasIssue ? 'degraded' : 'ok';
   const ready = requiredChecks.every((name) => normalizedChecks[name] === 'ok');
 
   return {

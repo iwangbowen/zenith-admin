@@ -9,7 +9,9 @@ import { metricsSampler } from '../../lib/metrics-sampler';
 import { getWsTrend } from '../../lib/ws-trend';
 import { currentUser, runWithCurrentUser } from '../../lib/context';
 import { lazyService } from '../../lib/lazy-service';
-const { getMonitorHistory, getWsTrendHistory } = lazyService(() => import('../../services/platform/monitor-history.service'));
+const { getMonitorHistory, getWsTrendHistory } = lazyService(
+  () => import('../../services/platform/monitor-history.service'),
+);
 
 const monitorRouter = new OpenAPIHono({ defaultHook: validationHook });
 
@@ -101,7 +103,9 @@ const streamRoute = defineContractRoute(monitorContract.stream, {
 
       // 首帧：完整 snapshot + 全量时序 + WS 指标
       try {
-        const [initial, ws] = await runWithCurrentUser(operator, () => Promise.all([getMonitorStatus(), getWsMetrics()]));
+        const [initial, ws] = await runWithCurrentUser(operator, () =>
+          Promise.all([getMonitorStatus(), getWsMetrics()]),
+        );
         lastSnapshot = initial;
         await stream.writeSSE({ data: JSON.stringify(initial), event: 'metrics' });
         await stream.writeSSE({ data: JSON.stringify(getMonitorTimeseries()), event: 'series' });
@@ -162,6 +166,14 @@ const streamRoute = defineContractRoute(monitorContract.stream, {
   },
 });
 
-monitorRouter.openapiRoutes([statusRoute, timeseriesRoute, historyRoute, wsRoute, wsTrendRoute, wsTrendHistoryRoute, streamRoute] as const);
+monitorRouter.openapiRoutes([
+  statusRoute,
+  timeseriesRoute,
+  historyRoute,
+  wsRoute,
+  wsTrendRoute,
+  wsTrendHistoryRoute,
+  streamRoute,
+] as const);
 
 export default monitorRouter;

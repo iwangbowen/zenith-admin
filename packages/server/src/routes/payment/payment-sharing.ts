@@ -12,7 +12,16 @@ import {
   querySharingReversal,
 } from '../../services/payment/payment-sharing-reversal.service';
 import { lazyService } from '../../lib/lazy-service';
-const { listReceivers, getReceiver, createReceiver, updateReceiver, deleteReceiver, listSharingOrders, getSharingOrder, dispatchSharing } = lazyService(() => import('../../services/payment/payment-sharing.service'));
+const {
+  listReceivers,
+  getReceiver,
+  createReceiver,
+  updateReceiver,
+  deleteReceiver,
+  listSharingOrders,
+  getSharingOrder,
+  dispatchSharing,
+} = lazyService(() => import('../../services/payment/payment-sharing.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 
@@ -68,11 +77,18 @@ const reversalDetailRoute = defineContractRoute(paymentSharingContract.reversalD
 
 const reversalCreateRoute = defineContractRoute(paymentSharingContract.reverse, {
   middleware: [idempotencyGuard({ ttlSeconds: 15, message: '分账冲正处理中，请勿重复提交' })],
-  handler: async (c) => c.json(okBody(await createSharingReversal({
-    sharingOrderId: c.req.valid('param').id,
-    idempotencyKey: c.req.valid('header')['x-idempotency-key'],
-    reason: c.req.valid('json').reason,
-  }), '冲正已受理'), 200),
+  handler: async (c) =>
+    c.json(
+      okBody(
+        await createSharingReversal({
+          sharingOrderId: c.req.valid('param').id,
+          idempotencyKey: c.req.valid('header')['x-idempotency-key'],
+          reason: c.req.valid('json').reason,
+        }),
+        '冲正已受理',
+      ),
+      200,
+    ),
 });
 
 const reversalQueryRoute = defineContractRoute(paymentSharingContract.queryReversal, {

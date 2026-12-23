@@ -14,7 +14,8 @@ export interface SnapshotSerializeContext {
 function toTextMatrix(ctx: SnapshotSerializeContext): string[][] {
   const kinds = ctx.columns.map(columnDisplayKind);
   return ctx.snapshot.matrix.map((line) =>
-    line.map((pos) => copyValue(ctx.rows[pos.row]?.[ctx.columns[pos.col]?.name ?? ''], kinds[pos.col])));
+    line.map((pos) => copyValue(ctx.rows[pos.row]?.[ctx.columns[pos.col]?.name ?? ''], kinds[pos.col])),
+  );
 }
 
 /** 快照涉及的列名（按矩阵首行的列顺序；rows/矩形模式即选区列） */

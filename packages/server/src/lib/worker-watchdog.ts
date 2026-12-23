@@ -29,7 +29,10 @@ async function check(evaluateMissingWorkers: () => Promise<void>): Promise<void>
       lastMissing = false;
       return;
     }
-    if (!lastMissing) logger.warn('[worker-watchdog] 近期没有任何 worker 进程心跳，投递的后台作业将排队等待；开始在本进程评估 worker 缺失告警规则');
+    if (!lastMissing)
+      logger.warn(
+        '[worker-watchdog] 近期没有任何 worker 进程心跳，投递的后台作业将排队等待；开始在本进程评估 worker 缺失告警规则',
+      );
     lastMissing = true;
     await evaluateMissingWorkers();
   } catch (err) {
@@ -43,7 +46,9 @@ async function check(evaluateMissingWorkers: () => Promise<void>): Promise<void>
 export function startWorkerWatchdog(evaluateMissingWorkers: () => Promise<void>): void {
   if (timer || config.roles.worker) return;
   // 首次检查延后一个周期：刚启动时 worker 可能同样在启动，心跳尚未写入
-  timer = setInterval(() => { void check(evaluateMissingWorkers); }, CHECK_INTERVAL_MS);
+  timer = setInterval(() => {
+    void check(evaluateMissingWorkers);
+  }, CHECK_INTERVAL_MS);
   timer.unref?.();
 }
 

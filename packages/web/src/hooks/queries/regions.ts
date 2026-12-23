@@ -25,7 +25,11 @@ export function useFlatRegions(options?: { enabled?: boolean }) {
 }
 
 export function useRegionLookupTree() {
-  return useApiQuery(regionContract.tree, { query: {} }, { staleTime: LOOKUP_STALE_TIME, requestOptions: { silent: true } });
+  return useApiQuery(
+    regionContract.tree,
+    { query: {} },
+    { staleTime: LOOKUP_STALE_TIME, requestOptions: { silent: true } },
+  );
 }
 
 export function useRegionDetail(id: number | undefined, enabled = true) {

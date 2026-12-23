@@ -20,11 +20,38 @@ import { setAuditBeforeData } from '../../middleware/guard';
 import { defineContractRoute } from '../../lib/contract-route';
 import { ErrorResponse, errBody, jsonContent, okBody, validationHook } from '../../lib/openapi-schemas';
 
-
 import { mountCrud } from '../_crud';
 import { lazyService } from '../../lib/lazy-service';
-const { abortArtifactUpload, addExternalArtifact, addFileArtifact, completeArtifactUpload, createAppRelease, createClientApp, deleteAppArtifact, deleteAppRelease, deleteClientApp, getAppArtifactBeforeAudit, getAppRelease, getAppReleaseBeforeAudit, getAppReleaseStats, getArtifactUploadStatus, getClientAppBeforeAudit, initArtifactUpload, listAllClientApps, listAppReleases, listClientApps, publishAppRelease, revokeAppRelease, setAppReleaseRollout, updateAppRelease, updateClientApp, uploadArtifactChunk } = lazyService(() => import('../../services/ops/app-releases.service'));
-const { adminUnbindDevicePush, deleteClientDevice, getClientDeviceBeforeAudit, listClientDevices } = lazyService(() => import('../../services/ops/client-devices.service'));
+const {
+  abortArtifactUpload,
+  addExternalArtifact,
+  addFileArtifact,
+  completeArtifactUpload,
+  createAppRelease,
+  createClientApp,
+  deleteAppArtifact,
+  deleteAppRelease,
+  deleteClientApp,
+  getAppArtifactBeforeAudit,
+  getAppRelease,
+  getAppReleaseBeforeAudit,
+  getAppReleaseStats,
+  getArtifactUploadStatus,
+  getClientAppBeforeAudit,
+  initArtifactUpload,
+  listAllClientApps,
+  listAppReleases,
+  listClientApps,
+  publishAppRelease,
+  revokeAppRelease,
+  setAppReleaseRollout,
+  updateAppRelease,
+  updateClientApp,
+  uploadArtifactChunk,
+} = lazyService(() => import('../../services/ops/app-releases.service'));
+const { adminUnbindDevicePush, deleteClientDevice, getClientDeviceBeforeAudit, listClientDevices } = lazyService(
+  () => import('../../services/ops/client-devices.service'),
+);
 
 const notFoundResponse = { 404: { content: jsonContent(ErrorResponse), description: '不存在' } } as const;
 
@@ -37,7 +64,9 @@ const allAppsRoute = defineContractRoute(clientAppContract.all, {
 });
 
 // 静态 /all 先于 /{id}
-mountCrud(clientAppsRouter, clientAppContract,
+mountCrud(
+  clientAppsRouter,
+  clientAppContract,
   {
     list: listClientApps,
     get: getClientAppBeforeAudit,
@@ -137,7 +166,11 @@ const artifactUploadChunkRoute = defineContractRoute(appReleaseContract.uploadCh
 
 const artifactUploadCompleteRoute = defineContractRoute(appReleaseContract.uploadComplete, {
   responses: { 400: { content: jsonContent(ErrorResponse), description: '分片不完整或校验失败' } },
-  handler: async (c) => c.json(okBody(await completeArtifactUpload(c.req.valid('param').id, c.req.valid('json').uploadId), '上传成功'), 200),
+  handler: async (c) =>
+    c.json(
+      okBody(await completeArtifactUpload(c.req.valid('param').id, c.req.valid('json').uploadId), '上传成功'),
+      200,
+    ),
 });
 
 const artifactUploadStatusRoute = defineContractRoute(appReleaseContract.uploadStatus, {
@@ -156,7 +189,9 @@ const artifactUploadAbortRoute = defineContractRoute(appReleaseContract.uploadAb
   },
 });
 
-mountCrud(appReleasesRouter, appReleaseContract,
+mountCrud(
+  appReleasesRouter,
+  appReleaseContract,
   {
     list: listAppReleases,
     get: getAppRelease,
@@ -185,7 +220,9 @@ mountCrud(appReleasesRouter, appReleaseContract,
 
 export const appArtifactsRouter = new OpenAPIHono({ defaultHook: validationHook });
 
-mountCrud(appArtifactsRouter, appArtifactContract,
+mountCrud(
+  appArtifactsRouter,
+  appArtifactContract,
   { get: getAppArtifactBeforeAudit, remove: deleteAppArtifact },
   { responses: { remove: notFoundResponse } },
 );
@@ -217,7 +254,9 @@ const unbindDeviceRoute = defineContractRoute(clientDeviceContract.unbind, {
   },
 });
 
-mountCrud(clientDevicesRouter, clientDeviceContract,
+mountCrud(
+  clientDevicesRouter,
+  clientDeviceContract,
   { list: listClientDevices, get: getClientDeviceBeforeAudit, remove: deleteClientDevice },
   { responses: { remove: notFoundResponse } },
   [unbindDeviceRoute],

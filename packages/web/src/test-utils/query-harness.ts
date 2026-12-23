@@ -60,9 +60,7 @@ export class ApiRecorder {
    */
   on(method: HttpMethod | '*', url: string | RegExp, responder: Responder | unknown): this {
     const match =
-      url instanceof RegExp
-        ? (u: string) => url.test(u)
-        : (u: string) => u === url || u.split('?')[0] === url;
+      url instanceof RegExp ? (u: string) => url.test(u) : (u: string) => u === url || u.split('?')[0] === url;
     const fn: Responder = typeof responder === 'function' ? (responder as Responder) : () => responder;
     this.stubs.unshift({ method, match, responder: fn });
     return this;
@@ -229,7 +227,8 @@ export function observeFetches(client: QueryClient): FetchObserver {
       return events.length;
     },
     keys: () => [...new Set(events.map((k) => JSON.stringify(k)))],
-    countOf: (prefix, options) => events.filter((k) => (options?.exact ? hashKey(k) === hashKey(prefix) : matchesPrefix(k, prefix))).length,
+    countOf: (prefix, options) =>
+      events.filter((k) => (options?.exact ? hashKey(k) === hashKey(prefix) : matchesPrefix(k, prefix))).length,
     reset: () => {
       events.length = 0;
     },

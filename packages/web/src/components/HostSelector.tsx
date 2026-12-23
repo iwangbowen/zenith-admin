@@ -46,7 +46,10 @@ export function HostSelector({ value, onChange, disabled, size, style }: HostSel
       aria-label="选择运维主机"
     >
       <Select.Option value="local">
-        <Space spacing={6}><Monitor size={14} />本机</Space>
+        <Space spacing={6}>
+          <Monitor size={14} />
+          本机
+        </Space>
       </Select.Option>
       {hosts.map((host) => (
         <Select.Option key={host.id} value={String(host.id)}>

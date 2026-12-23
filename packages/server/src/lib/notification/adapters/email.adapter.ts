@@ -20,14 +20,16 @@ async function lookupEmail(recipient: NotificationRecipient): Promise<string | n
     return recipient.channel === 'email' ? recipient.address : null;
   }
   if (recipient.type === 'user') {
-    const [row] = await db.select({ email: users.email, status: users.status })
-      .from(users).where(eq(users.id, recipient.id)).limit(1);
+    const [row] = await db
+      .select({ email: users.email, status: users.status })
+      .from(users)
+      .where(eq(users.id, recipient.id))
+      .limit(1);
     // 停用账号不再接收邮件：离职后仍持续收到系统邮件是很典型的越权投递
     if (!row || row.status !== 'enabled') return null;
     return row.email || null;
   }
-  const [row] = await db.select({ email: members.email })
-    .from(members).where(eq(members.id, recipient.id)).limit(1);
+  const [row] = await db.select({ email: members.email }).from(members).where(eq(members.id, recipient.id)).limit(1);
   return row?.email || null;
 }
 
@@ -57,8 +59,11 @@ export const emailAdapter: NotificationChannelAdapter = {
     // - channelLocked：管理员锁定时退订偏好不生效，「退订成功却继续收到」是合规事故。
     let headers: Record<string, string> | undefined;
     const recipient = ctx.target.recipient;
-    const unsubscribable = (recipient.type === 'user' || recipient.type === 'member')
-      && !ctx.event.mandatory && !ctx.event.hidden && !ctx.channelLocked;
+    const unsubscribable =
+      (recipient.type === 'user' || recipient.type === 'member') &&
+      !ctx.event.mandatory &&
+      !ctx.event.hidden &&
+      !ctx.channelLocked;
     if (unsubscribable && (recipient.type === 'user' || recipient.type === 'member')) {
       const url = buildUnsubscribeUrl({
         recipientType: recipient.type,
@@ -70,33 +75,39 @@ export const emailAdapter: NotificationChannelAdapter = {
         'List-Unsubscribe': `<${url}>`,
         'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
       };
-      html += `<hr style="border:none;border-top:1px solid #eee;margin:16px 0"/>`
-        + `<p style="color:#999;font-size:12px">不想再收到此类邮件？<a href="${escapeHtml(url)}">退订「${escapeHtml(ctx.event.label)}」的邮件通知</a></p>`;
+      html +=
+        `<hr style="border:none;border-top:1px solid #eee;margin:16px 0"/>` +
+        `<p style="color:#999;font-size:12px">不想再收到此类邮件？<a href="${escapeHtml(url)}">退订「${escapeHtml(ctx.event.label)}」的邮件通知</a></p>`;
     }
 
-    const [log] = await db.insert(emailSendLogs).values({
-      toEmail: ctx.target.address,
-      subject,
-      content: html,
-      status: 'pending',
-      source: 'system',
-      userId: ctx.target.recipient.type === 'user' ? ctx.target.subjectId : null,
-      tenantId: ctx.tenantId,
-    }).returning({ id: emailSendLogs.id });
+    const [log] = await db
+      .insert(emailSendLogs)
+      .values({
+        toEmail: ctx.target.address,
+        subject,
+        content: html,
+        status: 'pending',
+        source: 'system',
+        userId: ctx.target.recipient.type === 'user' ? ctx.target.subjectId : null,
+        tenantId: ctx.tenantId,
+      })
+      .returning({ id: emailSendLogs.id });
 
     try {
       await sendMail(ctx.target.address, subject, html, headers ? { headers } : undefined);
     } catch (err) {
-      await db.update(emailSendLogs).set({
-        status: 'failed',
-        errorMsg: (err instanceof Error ? err.message : String(err)).slice(0, 500),
-        sentAt: new Date(),
-      }).where(eq(emailSendLogs.id, log.id));
+      await db
+        .update(emailSendLogs)
+        .set({
+          status: 'failed',
+          errorMsg: (err instanceof Error ? err.message : String(err)).slice(0, 500),
+          sentAt: new Date(),
+        })
+        .where(eq(emailSendLogs.id, log.id));
       throw new NotificationDeliveryError(err, String(log.id));
     }
 
-    await db.update(emailSendLogs).set({ status: 'success', sentAt: new Date() })
-      .where(eq(emailSendLogs.id, log.id));
+    await db.update(emailSendLogs).set({ status: 'success', sentAt: new Date() }).where(eq(emailSendLogs.id, log.id));
     return { providerMsgId: String(log.id) };
   },
 };

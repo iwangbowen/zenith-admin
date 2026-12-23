@@ -17,7 +17,11 @@ export function useApiAccessLogList(params: ApiAccessLogListParams, enabled = tr
 }
 
 export function useApiAccessLogDetail(id: number | undefined, enabled = true) {
-  return useApiQuery(apiAccessLogContract.detail, { params: { id: id ?? 0 } }, { enabled: enabled && id !== undefined });
+  return useApiQuery(
+    apiAccessLogContract.detail,
+    { params: { id: id ?? 0 } },
+    { enabled: enabled && id !== undefined },
+  );
 }
 
 export function useCleanApiAccessLogs() {
@@ -30,4 +34,3 @@ export function useCleanApiAccessLogs() {
     },
   });
 }
-

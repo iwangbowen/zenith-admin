@@ -39,12 +39,14 @@ describe('computeTimeoutAt', () => {
   });
 
   it('缺省单位按 hours 处理', () => {
-    expect(computeTimeoutAt({ enabled: true, duration: 1, action: 'remind' }, FROM)).toEqual(new Date('2026-07-05T13:00:00'));
+    expect(computeTimeoutAt({ enabled: true, duration: 1, action: 'remind' }, FROM)).toEqual(
+      new Date('2026-07-05T13:00:00'),
+    );
   });
 
   it('duration 为数字字符串时可正常换算（表单入参兼容）', () => {
-    expect(computeTimeoutAt({ enabled: true, duration: '45' as unknown as number, unit: 'minutes', action: 'remind' }, FROM)).toEqual(
-      new Date('2026-07-05T12:45:00'),
-    );
+    expect(
+      computeTimeoutAt({ enabled: true, duration: '45' as unknown as number, unit: 'minutes', action: 'remind' }, FROM),
+    ).toEqual(new Date('2026-07-05T12:45:00'));
   });
 });

@@ -106,8 +106,10 @@
   padding: 8px 10px;
   border-top: 1px solid var(--semi-color-border);
   overflow-x: auto;
-  box-sizing: border-box;  display: flex;
-  justify-content: center;}
+  box-sizing: border-box;
+  display: flex;
+  justify-content: center;
+}
 
 /* rawBody 模式保留的 footer div */
 .nav-list-panel__footer {
@@ -232,7 +234,9 @@
   flex-shrink: 0;
   opacity: 0;
   visibility: hidden;
-  transition: opacity 0.15s, visibility 0.15s;
+  transition:
+    opacity 0.15s,
+    visibility 0.15s;
 }
 
 .nav-list-item--active .nav-list-item__extra,

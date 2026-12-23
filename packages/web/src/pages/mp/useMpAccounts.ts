@@ -35,7 +35,13 @@ export function useMpAccounts() {
     }
     if (currentId && accounts.some((a) => a.id === currentId)) return;
     // 默认号优先取启用的（种子默认号可以是停用占位号，避免新环境默认落到停用账号）
-    const pick = (accounts.find((a) => a.isDefault && a.status === 'enabled') ?? accounts.find((a) => a.status === 'enabled') ?? accounts.find((a) => a.isDefault) ?? accounts[0])?.id ?? null;
+    const pick =
+      (
+        accounts.find((a) => a.isDefault && a.status === 'enabled') ??
+        accounts.find((a) => a.status === 'enabled') ??
+        accounts.find((a) => a.isDefault) ??
+        accounts[0]
+      )?.id ?? null;
     if (currentId !== pick) setCurrentId(pick);
   }, [accounts, accountsQuery.isSuccess, currentId, setCurrentId]);
 

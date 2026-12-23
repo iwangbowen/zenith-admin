@@ -31,26 +31,35 @@ export interface CreateNotificationInput {
 }
 
 /** 发送站内通知；带 bizId 时按 (memberId, type, bizId) 幂等，返回是否实际写入 */
-export async function createMemberNotification(input: CreateNotificationInput, executor: DbExecutor = db): Promise<boolean> {
+export async function createMemberNotification(
+  input: CreateNotificationInput,
+  executor: DbExecutor = db,
+): Promise<boolean> {
   if (input.bizId) {
     const [exist] = await executor
       .select({ id: memberNotifications.id })
       .from(memberNotifications)
-      .where(and(
-        eq(memberNotifications.memberId, input.memberId),
-        eq(memberNotifications.type, input.type),
-        eq(memberNotifications.bizId, input.bizId),
-      ))
+      .where(
+        and(
+          eq(memberNotifications.memberId, input.memberId),
+          eq(memberNotifications.type, input.type),
+          eq(memberNotifications.bizId, input.bizId),
+        ),
+      )
       .limit(1);
     if (exist) return false;
   }
-  const inserted = await executor.insert(memberNotifications).values({
-    memberId: input.memberId,
-    type: input.type,
-    title: input.title,
-    content: input.content ?? null,
-    bizId: input.bizId ?? null,
-  }).onConflictDoNothing().returning({ id: memberNotifications.id });
+  const inserted = await executor
+    .insert(memberNotifications)
+    .values({
+      memberId: input.memberId,
+      type: input.type,
+      title: input.title,
+      content: input.content ?? null,
+      bizId: input.bizId ?? null,
+    })
+    .onConflictDoNothing()
+    .returning({ id: memberNotifications.id });
   return inserted.length > 0;
 }
 
@@ -73,29 +82,39 @@ export async function listMyNotifications(q: QueryOutputOf<typeof memberSelfCont
 
 export async function getMyUnreadCount(): Promise<number> {
   const memberId = currentMemberId();
-  return db.$count(memberNotifications, and(eq(memberNotifications.memberId, memberId), isNull(memberNotifications.readAt)));
+  return db.$count(
+    memberNotifications,
+    and(eq(memberNotifications.memberId, memberId), isNull(memberNotifications.readAt)),
+  );
 }
 
 export async function markMyNotificationRead(id: number): Promise<void> {
   const memberId = currentMemberId();
-  const updated = await db.update(memberNotifications)
+  const updated = await db
+    .update(memberNotifications)
     .set({ readAt: new Date() })
-    .where(and(
-      eq(memberNotifications.id, id),
-      eq(memberNotifications.memberId, memberId),
-      isNull(memberNotifications.readAt),
-    ))
+    .where(
+      and(
+        eq(memberNotifications.id, id),
+        eq(memberNotifications.memberId, memberId),
+        isNull(memberNotifications.readAt),
+      ),
+    )
     .returning({ id: memberNotifications.id });
   if (updated.length === 0) {
-    const [exist] = await db.select({ id: memberNotifications.id }).from(memberNotifications)
-      .where(and(eq(memberNotifications.id, id), eq(memberNotifications.memberId, memberId))).limit(1);
+    const [exist] = await db
+      .select({ id: memberNotifications.id })
+      .from(memberNotifications)
+      .where(and(eq(memberNotifications.id, id), eq(memberNotifications.memberId, memberId)))
+      .limit(1);
     requireRow(exist, '通知不存在');
   }
 }
 
 export async function markAllMyNotificationsRead(): Promise<number> {
   const memberId = currentMemberId();
-  const updated = await db.update(memberNotifications)
+  const updated = await db
+    .update(memberNotifications)
     .set({ readAt: new Date() })
     .where(and(eq(memberNotifications.memberId, memberId), isNull(memberNotifications.readAt)))
     .returning({ id: memberNotifications.id });

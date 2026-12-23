@@ -33,26 +33,37 @@ export function ChartCard({ title, extra, loading, placeholder, empty, height = 
   if (loading) {
     body = placeholder ?? (
       <div className="zx-chart-card__placeholder" style={{ height }}>
-        <Skeleton active loading placeholder={
-          <div style={{ width: '100%', height: height - 20, padding: '12px 0' }}>
-            <Skeleton.Paragraph rows={6} style={{ width: '100%' }} />
-          </div>
-        } />
+        <Skeleton
+          active
+          loading
+          placeholder={
+            <div style={{ width: '100%', height: height - 20, padding: '12px 0' }}>
+              <Skeleton.Paragraph rows={6} style={{ width: '100%' }} />
+            </div>
+          }
+        />
       </div>
     );
   } else if (empty) {
-    body = typeof empty === 'string'
-      ? <div className="zx-chart-card__placeholder" style={{ height }}><Empty description={empty} /></div>
-      : empty;
+    body =
+      typeof empty === 'string' ? (
+        <div className="zx-chart-card__placeholder" style={{ height }}>
+          <Empty description={empty} />
+        </div>
+      ) : (
+        empty
+      );
   }
   return (
     <Card
-      title={(
+      title={
         <div className="zx-chart-card__title">
-          <Text strong style={{ fontSize: 14 }}>{title}</Text>
+          <Text strong style={{ fontSize: 14 }}>
+            {title}
+          </Text>
           {extra}
         </div>
-      )}
+      }
       bodyStyle={{ padding: '12px 16px 8px' }}
     >
       {body}

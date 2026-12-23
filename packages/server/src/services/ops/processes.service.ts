@@ -22,8 +22,12 @@ async function fetchPortsByPid(): Promise<Map<number, string>> {
     if (PLATFORM === 'win32') {
       const { stdout } = await execFileAsync(
         'powershell',
-        ['-NoProfile', '-NonInteractive', '-Command',
-          'Get-NetTCPConnection -State Listen | Select-Object LocalPort,OwningProcess | ConvertTo-Json -Compress'],
+        [
+          '-NoProfile',
+          '-NonInteractive',
+          '-Command',
+          'Get-NetTCPConnection -State Listen | Select-Object LocalPort,OwningProcess | ConvertTo-Json -Compress',
+        ],
         { maxBuffer: 2 * 1024 * 1024, timeout: 8000 },
       );
       const raw = JSON.parse(stdout.trim() || '[]') as unknown;
@@ -67,7 +71,9 @@ async function fetchPortsByPid(): Promise<Map<number, string>> {
         }
       }
     }
-  } catch { /* best-effort */ }
+  } catch {
+    /* best-effort */
+  }
   return map;
 }
 
@@ -82,13 +88,20 @@ async function getPortsByPid(): Promise<Map<number, string>> {
 function mapUnixState(stat: string): string {
   if (!stat) return 'unknown';
   switch (stat.charAt(0).toUpperCase()) {
-    case 'R': return 'running';
-    case 'S': return 'sleeping';
-    case 'D': return 'disk-sleep';
-    case 'T': return 'stopped';
-    case 'Z': return 'zombie';
-    case 'I': return 'idle';
-    default: return 'unknown';
+    case 'R':
+      return 'running';
+    case 'S':
+      return 'sleeping';
+    case 'D':
+      return 'disk-sleep';
+    case 'T':
+      return 'stopped';
+    case 'Z':
+      return 'zombie';
+    case 'I':
+      return 'idle';
+    default:
+      return 'unknown';
   }
 }
 
@@ -206,7 +219,9 @@ async function fetchRemotePortsByPid(executor: HostExecutor): Promise<Map<number
         map.set(pid, existing ? `${existing}, ${port}` : port);
       }
     }
-  } catch { /* ss 不可用或无权限时不阻断进程列表 */ }
+  } catch {
+    /* ss 不可用或无权限时不阻断进程列表 */
+  }
   return map;
 }
 
@@ -214,10 +229,7 @@ export async function listProcesses(hostId?: number | null): Promise<ProcessList
   const timestamp = formatDateTime(new Date());
   if (hostId != null) {
     const executor = await resolveExecutor(hostId);
-    const [processes, portsMap] = await Promise.all([
-      listProcessesUnix(executor),
-      fetchRemotePortsByPid(executor),
-    ]);
+    const [processes, portsMap] = await Promise.all([listProcessesUnix(executor), fetchRemotePortsByPid(executor)]);
     for (const processItem of processes) {
       processItem.ports = portsMap.get(processItem.pid) ?? null;
     }
@@ -352,9 +364,15 @@ async function readProcEnvCwd(pid: number): Promise<{ env: Record<string, string
       const i = pair.indexOf('=');
       if (i > 0) env[pair.slice(0, i)] = pair.slice(i + 1);
     }
-  } catch { /* 无权限或进程已退出 */ }
+  } catch {
+    /* 无权限或进程已退出 */
+  }
   let cwd: string | null = null;
-  try { cwd = await fsp.readlink(`/proc/${pid}/cwd`); } catch { /* 无权限 */ }
+  try {
+    cwd = await fsp.readlink(`/proc/${pid}/cwd`);
+  } catch {
+    /* 无权限 */
+  }
   return { env: Object.keys(env).length > 0 ? env : null, cwd };
 }
 
@@ -376,11 +394,9 @@ $c = Get-CimInstance Win32_Process -Filter "ProcessId=${pid}"
 } | ConvertTo-Json -Compress
 `.trim();
   try {
-    const { stdout } = await execFileAsync(
-      'powershell',
-      ['-NoProfile', '-NonInteractive', '-Command', script],
-      { maxBuffer: 256 * 1024 },
-    );
+    const { stdout } = await execFileAsync('powershell', ['-NoProfile', '-NonInteractive', '-Command', script], {
+      maxBuffer: 256 * 1024,
+    });
     const p = JSON.parse(stdout.trim()) as Record<string, unknown>;
     const mem = Number(p.memory) || 0;
     const totalMem = os.totalmem();
@@ -418,8 +434,12 @@ async function getConnectionsByPid(pid: number): Promise<ProcessNetConn[] | null
     if (PLATFORM === 'win32') {
       const { stdout } = await execFileAsync(
         'powershell',
-        ['-NoProfile', '-NonInteractive', '-Command',
-          `Get-NetTCPConnection -OwningProcess ${pid} -ErrorAction SilentlyContinue | Select-Object LocalAddress,LocalPort,RemoteAddress,RemotePort,State | ConvertTo-Json -Compress`],
+        [
+          '-NoProfile',
+          '-NonInteractive',
+          '-Command',
+          `Get-NetTCPConnection -OwningProcess ${pid} -ErrorAction SilentlyContinue | Select-Object LocalAddress,LocalPort,RemoteAddress,RemotePort,State | ConvertTo-Json -Compress`,
+        ],
         { maxBuffer: 512 * 1024, timeout: 8000 },
       );
       const raw = JSON.parse(stdout.trim() || '[]') as unknown;
@@ -452,10 +472,10 @@ async function getConnectionsByPid(pid: number): Promise<ProcessNetConn[] | null
         };
       });
     } else if (PLATFORM === 'darwin') {
-      const { stdout } = await execFileAsync(
-        'lsof', ['-i', '-n', '-P', '-p', String(pid)],
-        { maxBuffer: 512 * 1024, timeout: 6000 },
-      );
+      const { stdout } = await execFileAsync('lsof', ['-i', '-n', '-P', '-p', String(pid)], {
+        maxBuffer: 512 * 1024,
+        timeout: 6000,
+      });
       const conns: ProcessNetConn[] = [];
       for (const line of stdout.split('\n').slice(1)) {
         const parts = line.trim().split(/\s+/);
@@ -472,10 +492,11 @@ async function getConnectionsByPid(pid: number): Promise<ProcessNetConn[] | null
       return conns;
     } else {
       // Linux: ss -ntp
-      const { stdout } = await execFileAsync(
-        'ss', ['-ntp', `"( pid = ${pid} )"`],
-        { maxBuffer: 512 * 1024, timeout: 6000, shell: true },
-      );
+      const { stdout } = await execFileAsync('ss', ['-ntp', `"( pid = ${pid} )"`], {
+        maxBuffer: 512 * 1024,
+        timeout: 6000,
+        shell: true,
+      });
       const conns: ProcessNetConn[] = [];
       for (const line of stdout.split('\n').slice(1)) {
         const parts = line.trim().split(/\s+/);
@@ -483,13 +504,15 @@ async function getConnectionsByPid(pid: number): Promise<ProcessNetConn[] | null
         const state = parts[0] ?? '';
         const local = parts[3] ?? '';
         const remote = parts[4] ?? '';
-        const localPort = Number((local).split(':').pop()) || 0;
-        const remotePort = Number((remote).split(':').pop()) || 0;
+        const localPort = Number(local.split(':').pop()) || 0;
+        const remotePort = Number(remote.split(':').pop()) || 0;
         conns.push({ localAddr: local, localPort, remoteAddr: remote, remotePort, state, protocol: 'tcp' });
       }
       return conns;
     }
-  } catch { return null; }
+  } catch {
+    return null;
+  }
 }
 
 export async function getProcessDetail(pid: number, hostId?: number | null): Promise<ProcessInfo> {
@@ -507,13 +530,17 @@ export async function killProcess(pid: number, signal: string, hostId?: number |
       await (await resolveExecutor(hostId)).exec('kill', [`-${signal}`, String(pid)]);
       return;
     } catch (err) {
-      throw new HTTPException(400, { message: `结束远端进程 ${pid} 失败: ${err instanceof Error ? err.message : String(err)}` });
+      throw new HTTPException(400, {
+        message: `结束远端进程 ${pid} 失败: ${err instanceof Error ? err.message : String(err)}`,
+      });
     }
   }
   if (PLATFORM === 'win32') {
     try {
       await execFileAsync('powershell', [
-        '-NoProfile', '-NonInteractive', '-Command',
+        '-NoProfile',
+        '-NonInteractive',
+        '-Command',
         `Stop-Process -Id ${pid} -Force -ErrorAction Stop`,
       ]);
     } catch {
@@ -527,11 +554,17 @@ export async function killProcess(pid: number, signal: string, hostId?: number |
     const code = (err as NodeJS.ErrnoException)?.code;
     if (code === 'ESRCH') throw new HTTPException(404, { message: `进程 ${pid} 不存在` });
     if (code === 'EPERM') throw new HTTPException(403, { message: `无权限结束进程 ${pid}` });
-    throw new HTTPException(500, { message: `结束进程 ${pid} 失败: ${err instanceof Error ? err.message : 'unknown error'}` });
+    throw new HTTPException(500, {
+      message: `结束进程 ${pid} 失败: ${err instanceof Error ? err.message : 'unknown error'}`,
+    });
   }
 }
 
-export async function setProcessPriority(pid: number, input: SetProcessPriorityInput, hostId?: number | null): Promise<void> {
+export async function setProcessPriority(
+  pid: number,
+  input: SetProcessPriorityInput,
+  hostId?: number | null,
+): Promise<void> {
   if (hostId != null) {
     if (input.nice === undefined) {
       throw new HTTPException(400, { message: '远端 Linux 主机需要提供 nice 参数（-20 到 19）' });
@@ -540,7 +573,9 @@ export async function setProcessPriority(pid: number, input: SetProcessPriorityI
       await (await resolveExecutor(hostId)).exec('renice', ['-n', String(input.nice), '-p', String(pid)]);
       return;
     } catch (err) {
-      throw new HTTPException(400, { message: `调整远端进程 ${pid} 优先级失败: ${err instanceof Error ? err.message : String(err)}` });
+      throw new HTTPException(400, {
+        message: `调整远端进程 ${pid} 优先级失败: ${err instanceof Error ? err.message : String(err)}`,
+      });
     }
   }
   if (PLATFORM === 'win32') {

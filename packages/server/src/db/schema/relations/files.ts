@@ -7,13 +7,19 @@ export const fileStorageConfigsRelations = relations(fileStorageConfigs, ({ many
 }));
 
 export const managedFilesRelations = relations(managedFiles, ({ one }) => ({
-  storageConfig: one(fileStorageConfigs, { fields: [managedFiles.storageConfigId], references: [fileStorageConfigs.id] }),
+  storageConfig: one(fileStorageConfigs, {
+    fields: [managedFiles.storageConfigId],
+    references: [fileStorageConfigs.id],
+  }),
   tenant: one(tenants, { fields: [managedFiles.tenantId], references: [tenants.id] }),
   createdByUser: one(users, { fields: [managedFiles.createdBy], references: [users.id] }),
 }));
 
 export const uploadSessionsRelations = relations(uploadSessions, ({ one, many }) => ({
-  storageConfig: one(fileStorageConfigs, { fields: [uploadSessions.storageConfigId], references: [fileStorageConfigs.id] }),
+  storageConfig: one(fileStorageConfigs, {
+    fields: [uploadSessions.storageConfigId],
+    references: [fileStorageConfigs.id],
+  }),
   tenant: one(tenants, { fields: [uploadSessions.tenantId], references: [tenants.id] }),
   createdByUser: one(users, { fields: [uploadSessions.createdBy], references: [users.id] }),
   chunks: many(uploadChunks),

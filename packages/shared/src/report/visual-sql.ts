@@ -9,7 +9,10 @@ function quoteIdent(name: string): string {
 }
 
 function quoteFieldRef(name: string): string {
-  const parts = name.split('.').map((part) => part.trim()).filter(Boolean);
+  const parts = name
+    .split('.')
+    .map((part) => part.trim())
+    .filter(Boolean);
   if (parts.length === 0 || parts.length > 2) throw new Error(`非法标识符：${name}`);
   return parts.map(quoteIdent).join('.');
 }
@@ -34,20 +37,28 @@ function filterExpr(f: ReportVisualFilter): string {
   const col = quoteFieldRef(f.field);
   const v = f.value ?? '';
   switch (f.op) {
-    case 'eq': return `${col}::text = ${quoteValue(v)}`;
-    case 'neq': return `${col}::text <> ${quoteValue(v)}`;
-    case 'gt': return `${col} > ${quoteValue(v)}`;
-    case 'gte': return `${col} >= ${quoteValue(v)}`;
-    case 'lt': return `${col} < ${quoteValue(v)}`;
-    case 'lte': return `${col} <= ${quoteValue(v)}`;
-    case 'like': return `${col}::text ILIKE ${quoteValue(`%${v}%`)}`;
-    default: throw new Error(`不支持的操作符：${String(f.op)}`);
+    case 'eq':
+      return `${col}::text = ${quoteValue(v)}`;
+    case 'neq':
+      return `${col}::text <> ${quoteValue(v)}`;
+    case 'gt':
+      return `${col} > ${quoteValue(v)}`;
+    case 'gte':
+      return `${col} >= ${quoteValue(v)}`;
+    case 'lt':
+      return `${col} < ${quoteValue(v)}`;
+    case 'lte':
+      return `${col} <= ${quoteValue(v)}`;
+    case 'like':
+      return `${col}::text ILIKE ${quoteValue(`%${v}%`)}`;
+    default:
+      throw new Error(`不支持的操作符：${String(f.op)}`);
   }
 }
 
 function joinExpr(baseTable: string, baseAlias: string | undefined, join: ReportVisualJoin): string {
   const joinType = join.type === 'inner' ? 'INNER JOIN' : 'LEFT JOIN';
-  const sourceAlias = (join.sourceAlias?.trim() || baseAlias?.trim() || baseTable.trim());
+  const sourceAlias = join.sourceAlias?.trim() || baseAlias?.trim() || baseTable.trim();
   const joinAlias = join.alias?.trim() || join.table.trim();
   const table = quoteIdent(join.table);
   const aliasClause = joinAlias !== join.table.trim() ? ` AS ${quoteIdent(joinAlias)}` : '';
@@ -62,19 +73,14 @@ function joinExpr(baseTable: string, baseAlias: string | undefined, join: Report
 export function buildVisualSql(model: ReportVisualModel): string {
   const table = quoteIdent(model.table);
   const baseAlias = model.alias?.trim();
-  const fromClause = baseAlias && baseAlias !== model.table.trim()
-    ? `${table} AS ${quoteIdent(baseAlias)}`
-    : table;
+  const fromClause = baseAlias && baseAlias !== model.table.trim() ? `${table} AS ${quoteIdent(baseAlias)}` : table;
   const dims = (model.dimensions ?? []).map((d) => d.trim()).filter(Boolean);
   const metrics = (model.metrics ?? []).filter((m) => m.field || m.aggregate === 'count');
-  const selectParts = [
-    ...dims.map(quoteFieldRef),
-    ...metrics.map(metricExpr),
-  ];
+  const selectParts = [...dims.map(quoteFieldRef), ...metrics.map(metricExpr)];
   const lines: string[] = [];
   lines.push(`SELECT ${selectParts.length ? selectParts.join(', ') : '*'}`);
   lines.push(`FROM ${fromClause}`);
-  for (const join of (model.joins ?? [])) lines.push(joinExpr(model.table, baseAlias, join));
+  for (const join of model.joins ?? []) lines.push(joinExpr(model.table, baseAlias, join));
   const filters = (model.filters ?? []).filter((f) => f.field && f.value !== '');
   if (filters.length) lines.push(`WHERE ${filters.map(filterExpr).join(' AND ')}`);
   if (dims.length) lines.push(`GROUP BY ${dims.map(quoteFieldRef).join(', ')}`);

@@ -16,12 +16,17 @@ function toContentQuery({ hostId, ...rest }: LogViewerContentParams): LogViewerC
 
 export const logViewerKeys = {
   all: ['log-viewer'] as const,
-  content: (params: LogViewerContentParams) => contractKey(logViewerContract.content, { query: toContentQuery(params) }),
+  content: (params: LogViewerContentParams) =>
+    contractKey(logViewerContract.content, { query: toContentQuery(params) }),
 };
 
 /** 日志内容随时在变，不复用 30s 内的缓存：每次挂载 / 切换都回源 */
 export function useLogViewerContent(params: LogViewerContentParams, enabled = true) {
-  return useApiQuery(logViewerContract.content, { query: toContentQuery(params) }, { enabled: enabled && !!params.path, staleTime: 0 });
+  return useApiQuery(
+    logViewerContract.content,
+    { query: toContentQuery(params) },
+    { enabled: enabled && !!params.path, staleTime: 0 },
+  );
 }
 
 /** SSE 实时跟踪地址（event: log；`request.fetchRaw` + `readSseStream` 消费） */

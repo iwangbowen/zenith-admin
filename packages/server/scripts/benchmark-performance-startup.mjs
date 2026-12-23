@@ -9,25 +9,28 @@ import { parseArgs } from 'node:util';
 import postgres from 'postgres';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
-const { values } = parseArgs({ options: {
-  prepare: { type: 'boolean' },
-  runs: { type: 'string', default: '3' },
-  output: { type: 'string' },
-  revision: { type: 'string' },
-  role: { type: 'string', multiple: true },
-  port: { type: 'string' },
-  'skip-warmup': { type: 'boolean' },
-} });
+const { values } = parseArgs({
+  options: {
+    prepare: { type: 'boolean' },
+    runs: { type: 'string', default: '3' },
+    output: { type: 'string' },
+    revision: { type: 'string' },
+    role: { type: 'string', multiple: true },
+    port: { type: 'string' },
+    'skip-warmup': { type: 'boolean' },
+  },
+});
 const runs = Number(values.runs);
 const roles = values.role ?? ['api', 'worker', 'all'];
 const databaseName = process.env.ZENITH_PERF_DATABASE ?? 'zenith_perf_20261218';
 if (!/^zenith_perf_[a-z0-9_]+$/.test(databaseName)) throw new Error('A disposable zenith_perf_* database is required');
-if (!Number.isSafeInteger(runs) || runs < 1 || roles.some(role => !['api', 'worker', 'all'].includes(role))) {
+if (!Number.isSafeInteger(runs) || runs < 1 || roles.some((role) => !['api', 'worker', 'all'].includes(role))) {
   throw new Error('Specify positive runs and valid roles');
 }
 process.loadEnvFile(join(root, '.env'));
 const databaseUrl = new URL(process.env.DATABASE_URL);
-if (!['127.0.0.1', 'localhost', '[::1]'].includes(databaseUrl.hostname)) throw new Error('Use a local PostgreSQL instance');
+if (!['127.0.0.1', 'localhost', '[::1]'].includes(databaseUrl.hostname))
+  throw new Error('Use a local PostgreSQL instance');
 
 /** 取一个本机空闲端口；Windows 上硬编码端口可能落在系统保留区间。 */
 function freePort() {
@@ -43,7 +46,8 @@ function freePort() {
 async function resolvePorts() {
   if (values.port !== undefined) {
     const apiPort = Number(values.port);
-    if (!Number.isSafeInteger(apiPort) || apiPort < 1 || apiPort > 65535) throw new Error('--port must be a valid TCP port');
+    if (!Number.isSafeInteger(apiPort) || apiPort < 1 || apiPort > 65535)
+      throw new Error('--port must be a valid TCP port');
     return { apiPort, workerPort: apiPort < 65535 ? apiPort + 1 : apiPort - 1 };
   }
   for (;;) {
@@ -58,17 +62,30 @@ databaseUrl.pathname = `/${databaseName}`;
 const artifactRoot = join(tmpdir(), databaseName);
 await mkdir(artifactRoot, { recursive: true });
 // 单机同目录运行 API / Worker 角色：显式声明共享存储，避免 Worker 启动自检拒绝本地存储
-const env = { ...process.env, DATABASE_URL: databaseUrl.toString(), NODE_ENV: 'development',
-  CMS_STATIC_ROOT: join(artifactRoot, 'cms'), REDIS_KEY_PREFIX: `${databaseName}:`, LOG_DIR: join(artifactRoot, 'logs'),
-  PORT: String(apiPort), WORKER_HEALTH_PORT: String(workerPort), STORAGE_SHARED: 'true' };
+const env = {
+  ...process.env,
+  DATABASE_URL: databaseUrl.toString(),
+  NODE_ENV: 'development',
+  CMS_STATIC_ROOT: join(artifactRoot, 'cms'),
+  REDIS_KEY_PREFIX: `${databaseName}:`,
+  LOG_DIR: join(artifactRoot, 'logs'),
+  PORT: String(apiPort),
+  WORKER_HEALTH_PORT: String(workerPort),
+  STORAGE_SHARED: 'true',
+};
 delete env.NODE_OPTIONS;
 delete env.VSCODE_INSPECTOR_OPTIONS;
 
 function runSource(source, extraEnv, stdio = 'inherit') {
-  const child = spawn(process.execPath, ['--import', 'tsx', source], { cwd: root, env: { ...env, ...extraEnv }, stdio, windowsHide: true });
+  const child = spawn(process.execPath, ['--import', 'tsx', source], {
+    cwd: root,
+    env: { ...env, ...extraEnv },
+    stdio,
+    windowsHide: true,
+  });
   const exit = new Promise((resolve, reject) => {
     child.once('error', reject);
-    child.once('exit', code => resolve(code));
+    child.once('exit', (code) => resolve(code));
   });
   return { child, exit };
 }
@@ -82,7 +99,7 @@ if (values.prepare) {
     await sql.end();
   }
   const { exit } = runSource('src/db/migrate.ts');
-  if (await exit !== 0) throw new Error('Benchmark database migration failed');
+  if ((await exit) !== 0) throw new Error('Benchmark database migration failed');
 }
 
 async function probe(url) {
@@ -103,16 +120,19 @@ async function sample(role) {
   let tail = '';
   for (const stream of [child.stdout, child.stderr]) {
     stream.setEncoding('utf8');
-    stream.on('data', chunk => { tail = (tail + chunk).slice(-8000); });
+    stream.on('data', (chunk) => {
+      tail = (tail + chunk).slice(-8000);
+    });
   }
   let liveMs;
   let applicationStarted = false;
   try {
     while (performance.now() - started < 300_000) {
       if (child.exitCode !== null) throw new Error(`Startup exited (${child.exitCode}) for ${role}`);
-      if (liveMs === undefined && await probe(`${base}/livez`)) liveMs = Math.round(performance.now() - started);
+      if (liveMs === undefined && (await probe(`${base}/livez`))) liveMs = Math.round(performance.now() - started);
       if (liveMs !== undefined && !applicationStarted) applicationStarted = await probe(`${base}/startupz`);
-      if (applicationStarted && await probe(`${base}/readyz`)) return { liveMs, readyMs: Math.round(performance.now() - started) };
+      if (applicationStarted && (await probe(`${base}/readyz`)))
+        return { liveMs, readyMs: Math.round(performance.now() - started) };
       await delay(40);
     }
     throw new Error(`Startup timed out for ${role} (liveMs=${liveMs ?? 'unavailable'})`);
@@ -135,6 +155,21 @@ for (const role of roles) {
   }
   results.push({ role, warmup, samples });
 }
-if (values.output) await writeFile(values.output, `${JSON.stringify({ measuredAt: new Date().toISOString(),
-  revision: values.revision, node: process.version, warmupsPerRole: values['skip-warmup'] ? 0 : 1, pollIntervalMs: 40,
-  ports: { api: apiPort, worker: workerPort }, results }, null, 2)}\n`, 'utf8');
+if (values.output)
+  await writeFile(
+    values.output,
+    `${JSON.stringify(
+      {
+        measuredAt: new Date().toISOString(),
+        revision: values.revision,
+        node: process.version,
+        warmupsPerRole: values['skip-warmup'] ? 0 : 1,
+        pollIntervalMs: 40,
+        ports: { api: apiPort, worker: workerPort },
+        results,
+      },
+      null,
+      2,
+    )}\n`,
+    'utf8',
+  );

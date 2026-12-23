@@ -1,18 +1,24 @@
 import { requireRow } from '../../lib/db-assert';
 import type { QueryOutputOf } from '@zenith/shared/core';
 import { listRows } from '../../lib/list-query';
-import {
-  and,
-  asc,
-  desc,
-  eq,
-  inArray,
-  sql,
-  type SQL,
-  } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, sql, type SQL } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
-import { createCmsInteractionSchema, CMS_INTERACTION_CHOICE_QUESTION_TYPES, CMS_INTERACTION_MATRIX_SEPARATOR, CMS_INTERACTION_NPS_MAX, CMS_INTERACTION_OTHER_PREFIX, CMS_INTERACTION_OTHER_VALUE, cmsInteractionContract, cmsInteractionSchema } from '@zenith/shared/cms';
-import type { CmsInteractionPublicStats, CreateCmsInteractionInput, SubmitCmsInteractionInput, UpdateCmsInteractionInput } from '@zenith/shared/cms';
+import {
+  createCmsInteractionSchema,
+  CMS_INTERACTION_CHOICE_QUESTION_TYPES,
+  CMS_INTERACTION_MATRIX_SEPARATOR,
+  CMS_INTERACTION_NPS_MAX,
+  CMS_INTERACTION_OTHER_PREFIX,
+  CMS_INTERACTION_OTHER_VALUE,
+  cmsInteractionContract,
+  cmsInteractionSchema,
+} from '@zenith/shared/cms';
+import type {
+  CmsInteractionPublicStats,
+  CreateCmsInteractionInput,
+  SubmitCmsInteractionInput,
+  UpdateCmsInteractionInput,
+} from '@zenith/shared/cms';
 import { db } from '../../db';
 import {
   cmsInteractionAnswers,
@@ -22,10 +28,7 @@ import {
   cmsSites,
   cmsSiteGenerations,
 } from '../../db/schema';
-import type {
-  CmsInteractionQuestionRow,
-  CmsInteractionRow,
-} from '../../db/schema';
+import type { CmsInteractionQuestionRow, CmsInteractionRow } from '../../db/schema';
 import type { DbExecutor } from '../../db/types';
 import { formatNullableDateTime, parseDateTimeInput } from '../../lib/datetime';
 import { rethrowPgUniqueViolation } from '../../lib/db-errors';
@@ -38,10 +41,7 @@ import { withCmsPublicGeneration } from './cms-generation-storage.service';
 import { acquireCmsSitePublishLock } from './cms-site-publish-lock.service';
 import { resolveCmsSlug } from './cms-slug';
 import { isCaptchaEnabled } from './cms-captcha.service';
-import {
-  type CmsResolvedCaptchaProvider,
-  verifyCmsCaptchaAdapter,
-} from './cms-captcha-adapter.service';
+import { type CmsResolvedCaptchaProvider, verifyCmsCaptchaAdapter } from './cms-captcha-adapter.service';
 import { hashCmsRequestKey, hashCmsVisitor, hashCmsIp } from './cms-visitor';
 import { ensureCmsInteractionExists, isOtherAnswer, repeatKeyFor } from './cms-interactions-shared';
 import { getCmsInteractionStatsInternal, toCmsInteractionPublicStats } from './cms-interactions-stats.service';
@@ -76,7 +76,9 @@ export function mapCmsInteractionQuestion(row: CmsInteractionQuestionRow) {
 export function mapCmsInteraction(row: CmsInteractionRow, questions?: CmsInteractionQuestionRow[]) {
   return pickEntity(cmsInteractionSchema, row, {
     turnstileSecretConfigured: !!row.turnstileSecret,
-    ...(questions ? { questions: [...questions].sort((a, b) => a.sort - b.sort || a.id - b.id).map(mapCmsInteractionQuestion) } : {}),
+    ...(questions
+      ? { questions: [...questions].sort((a, b) => a.sort - b.sort || a.id - b.id).map(mapCmsInteractionQuestion) }
+      : {}),
   });
 }
 
@@ -123,28 +125,28 @@ async function replaceInteractionQuestions(
   questions: CreateCmsInteractionInput['questions'],
 ): Promise<void> {
   await tx.delete(cmsInteractionQuestions).where(eq(cmsInteractionQuestions.interactionId, interactionId));
-  await tx.insert(cmsInteractionQuestions).values(questions.map((question, index) => {
-    const type = question.type ?? 'single';
-    const isChoice = (CMS_INTERACTION_CHOICE_QUESTION_TYPES as readonly string[]).includes(type);
-    return {
-      interactionId,
-      label: question.label,
-      type,
-      required: question.required ?? true,
-      options: isChoice ? (question.options ?? []) : [],
-      minChoices: type === 'multiple' ? (question.minChoices ?? 1) : (type === 'single' ? 1 : 0),
-      maxChoices: type === 'multiple' ? (question.maxChoices ?? 1) : 1,
-      sort: question.sort ?? index,
-      allowOther: (type === 'single' || type === 'multiple') && (question.allowOther ?? false),
-      otherLabel: question.otherLabel?.trim() || null,
-      ratingMax: type === 'nps' ? CMS_INTERACTION_NPS_MAX : (question.ratingMax ?? 5),
-      matrixRows: type === 'matrix' ? (question.matrixRows ?? []) : [],
-      pageNo: question.pageNo ?? 1,
-      visibleWhen: question.visibleWhen
-        ? { ...question.visibleWhen, op: question.visibleWhen.op ?? 'any' }
-        : null,
-    };
-  }));
+  await tx.insert(cmsInteractionQuestions).values(
+    questions.map((question, index) => {
+      const type = question.type ?? 'single';
+      const isChoice = (CMS_INTERACTION_CHOICE_QUESTION_TYPES as readonly string[]).includes(type);
+      return {
+        interactionId,
+        label: question.label,
+        type,
+        required: question.required ?? true,
+        options: isChoice ? (question.options ?? []) : [],
+        minChoices: type === 'multiple' ? (question.minChoices ?? 1) : type === 'single' ? 1 : 0,
+        maxChoices: type === 'multiple' ? (question.maxChoices ?? 1) : 1,
+        sort: question.sort ?? index,
+        allowOther: (type === 'single' || type === 'multiple') && (question.allowOther ?? false),
+        otherLabel: question.otherLabel?.trim() || null,
+        ratingMax: type === 'nps' ? CMS_INTERACTION_NPS_MAX : (question.ratingMax ?? 5),
+        matrixRows: type === 'matrix' ? (question.matrixRows ?? []) : [],
+        pageNo: question.pageNo ?? 1,
+        visibleWhen: question.visibleWhen ? { ...question.visibleWhen, op: question.visibleWhen.op ?? 'any' } : null,
+      };
+    }),
+  );
 }
 
 export async function createCmsInteraction(input: CreateCmsInteractionInput) {
@@ -158,32 +160,46 @@ export async function createCmsInteraction(input: CreateCmsInteractionInput) {
       // 访问标识：显式值逐字使用；留空按标题生成并在站内去重（显式冲突由唯一约束报错）
       let code = resolveCmsSlug(input.code, input.title, 'interaction').slice(0, 50);
       if (!input.code?.trim()) {
-        const taken = new Set((await tx.select({ code: cmsInteractions.code }).from(cmsInteractions).where(eq(cmsInteractions.siteId, input.siteId))).map((r) => r.code));
+        const taken = new Set(
+          (
+            await tx
+              .select({ code: cmsInteractions.code })
+              .from(cmsInteractions)
+              .where(eq(cmsInteractions.siteId, input.siteId))
+          ).map((r) => r.code),
+        );
         const base = code;
         for (let i = 2; taken.has(code); i++) code = `${base.slice(0, 44)}-${i}`;
       }
-      const [row] = await tx.insert(cmsInteractions).values({
-        siteId: input.siteId,
-        code,
-        kind: input.kind ?? 'survey',
-        title: input.title,
-        description: input.description ?? null,
-        status: input.status ?? 'draft',
-        participantScope: input.participantScope ?? 'anonymous',
-        repeatPolicy: input.repeatPolicy ?? 'once_per_ip',
-        resultVisibility: input.resultVisibility ?? 'after_submit',
-        captchaPolicy: input.captchaPolicy ?? 'inherit',
-        turnstileSiteKey: input.turnstileSiteKey ?? null,
-        turnstileSecret: input.turnstileSecret ?? null,
-        thankYouMessage: input.thankYouMessage ?? '感谢您的参与！',
-        startAt: parseDateTimeInput(startAt),
-        endAt: parseDateTimeInput(endAt),
-      }).returning({ id: cmsInteractions.id });
+      const [row] = await tx
+        .insert(cmsInteractions)
+        .values({
+          siteId: input.siteId,
+          code,
+          kind: input.kind ?? 'survey',
+          title: input.title,
+          description: input.description ?? null,
+          status: input.status ?? 'draft',
+          participantScope: input.participantScope ?? 'anonymous',
+          repeatPolicy: input.repeatPolicy ?? 'once_per_ip',
+          resultVisibility: input.resultVisibility ?? 'after_submit',
+          captchaPolicy: input.captchaPolicy ?? 'inherit',
+          turnstileSiteKey: input.turnstileSiteKey ?? null,
+          turnstileSecret: input.turnstileSecret ?? null,
+          thankYouMessage: input.thankYouMessage ?? '感谢您的参与！',
+          startAt: parseDateTimeInput(startAt),
+          endAt: parseDateTimeInput(endAt),
+        })
+        .returning({ id: cmsInteractions.id });
       await replaceInteractionQuestions(tx, row.id, questions);
       return row.id;
     });
     const created = await getCmsInteraction(id);
-    await refreshCmsPublicConfiguration(created.siteId, '互动问卷创建', `interaction:${created.id}:${created.updatedAt}`);
+    await refreshCmsPublicConfiguration(
+      created.siteId,
+      '互动问卷创建',
+      `interaction:${created.id}:${created.updatedAt}`,
+    );
     return created;
   } catch (error) {
     rethrowPgUniqueViolation(error, '同站点下互动标识已存在');
@@ -195,16 +211,19 @@ export async function updateCmsInteraction(id: number, input: UpdateCmsInteracti
   await assertSiteAccess(initial.siteId);
   await db.transaction(async (tx) => {
     await acquireCmsSitePublishLock(tx, initial.siteId);
-    const [current] = await tx.select().from(cmsInteractions)
-      .where(eq(cmsInteractions.id, id))
-      .for('update')
-      .limit(1);
+    const [current] = await tx.select().from(cmsInteractions).where(eq(cmsInteractions.id, id)).for('update').limit(1);
     requireRow(current, '互动问卷不存在');
     if (current.status !== 'draft' || current.responseCount > 0) {
-      if (input.questions || (input.kind !== undefined && input.kind !== current.kind)) throw new HTTPException(409, { message: '已发布或已有答卷的互动问卷不可替换题目；请用「复制」生成草稿副本后修改' });
-      if (input.status === 'draft') throw new HTTPException(409, { message: '已发布的互动问卷不能退回草稿，请关闭或复制问卷' });
+      if (input.questions || (input.kind !== undefined && input.kind !== current.kind))
+        throw new HTTPException(409, {
+          message: '已发布或已有答卷的互动问卷不可替换题目；请用「复制」生成草稿副本后修改',
+        });
+      if (input.status === 'draft')
+        throw new HTTPException(409, { message: '已发布的互动问卷不能退回草稿，请关闭或复制问卷' });
     }
-    const currentQuestions = await tx.select().from(cmsInteractionQuestions)
+    const currentQuestions = await tx
+      .select()
+      .from(cmsInteractionQuestions)
       .where(eq(cmsInteractionQuestions.interactionId, id))
       .orderBy(asc(cmsInteractionQuestions.sort), asc(cmsInteractionQuestions.id));
     const merged = {
@@ -223,21 +242,24 @@ export async function updateCmsInteraction(id: number, input: UpdateCmsInteracti
       thankYouMessage: input.thankYouMessage ?? current.thankYouMessage,
       startAt: input.startAt === undefined ? formatNullableDateTime(current.startAt) : input.startAt,
       endAt: input.endAt === undefined ? formatNullableDateTime(current.endAt) : input.endAt,
-      questions: input.questions ?? currentQuestions.map(question => {
-        const { interactionId: _interactionId, ...definition } = mapCmsInteractionQuestion(question);
-        return definition;
-      }),
+      questions:
+        input.questions ??
+        currentQuestions.map((question) => {
+          const { interactionId: _interactionId, ...definition } = mapCmsInteractionQuestion(question);
+          return definition;
+        }),
     } satisfies CreateCmsInteractionInput;
     assertInteractionDefinition(merged);
     const { questions, startAt, endAt, turnstileSecret, ...rest } = input;
-    await tx.update(cmsInteractions).set({
-      ...rest,
-      ...(turnstileSecret !== undefined
-        ? { turnstileSecret: turnstileSecret?.trim() || null }
-        : {}),
-      ...(startAt !== undefined ? { startAt: parseDateTimeInput(startAt) } : {}),
-      ...(endAt !== undefined ? { endAt: parseDateTimeInput(endAt) } : {}),
-    }).where(eq(cmsInteractions.id, id));
+    await tx
+      .update(cmsInteractions)
+      .set({
+        ...rest,
+        ...(turnstileSecret !== undefined ? { turnstileSecret: turnstileSecret?.trim() || null } : {}),
+        ...(startAt !== undefined ? { startAt: parseDateTimeInput(startAt) } : {}),
+        ...(endAt !== undefined ? { endAt: parseDateTimeInput(endAt) } : {}),
+      })
+      .where(eq(cmsInteractions.id, id));
     if (questions) await replaceInteractionQuestions(tx, id, questions);
   });
   const updated = await getCmsInteraction(id);
@@ -248,25 +270,34 @@ export async function updateCmsInteraction(id: number, input: UpdateCmsInteracti
 export async function setCmsInteractionStatus(id: number, status: 'draft' | 'published' | 'closed') {
   const current = await ensureCmsInteractionExists(id);
   await assertSiteAccess(current.siteId);
-  const row = await db.transaction(async tx => {
+  const row = await db.transaction(async (tx) => {
     await acquireCmsSitePublishLock(tx, current.siteId);
     const [locked] = await tx.select().from(cmsInteractions).where(eq(cmsInteractions.id, id)).for('update').limit(1);
     requireRow(locked, '互动问卷不存在');
-    if (status === 'draft' && (locked.status !== 'draft' || locked.responseCount > 0)) throw new HTTPException(409, { message: '已发布的互动问卷不能退回草稿，请关闭或复制问卷' });
+    if (status === 'draft' && (locked.status !== 'draft' || locked.responseCount > 0))
+      throw new HTTPException(409, { message: '已发布的互动问卷不能退回草稿，请关闭或复制问卷' });
     return (await tx.update(cmsInteractions).set({ status }).where(eq(cmsInteractions.id, id)).returning())[0];
   });
-  await refreshCmsPublicConfiguration(row.siteId, '互动问卷状态更新', `interaction:${row.id}:${row.updatedAt.getTime()}`);
+  await refreshCmsPublicConfiguration(
+    row.siteId,
+    '互动问卷状态更新',
+    `interaction:${row.id}:${row.updatedAt.getTime()}`,
+  );
   return mapCmsInteraction(row);
 }
 
 export async function deleteCmsInteraction(id: number): Promise<void> {
   const current = await ensureCmsInteractionExists(id);
   await assertSiteAccess(current.siteId);
-  await db.transaction(async tx => {
+  await db.transaction(async (tx) => {
     await acquireCmsSitePublishLock(tx, current.siteId);
     await tx.delete(cmsInteractions).where(eq(cmsInteractions.id, id));
   });
-  await refreshCmsPublicConfiguration(current.siteId, '互动问卷删除', `interaction:${current.id}:deleted:${Date.now()}`);
+  await refreshCmsPublicConfiguration(
+    current.siteId,
+    '互动问卷删除',
+    `interaction:${current.id}:deleted:${Date.now()}`,
+  );
 }
 
 /** 去掉已有的 `-copy` / `-copy-N` 后缀，避免复制副本时无限累加 */
@@ -288,12 +319,15 @@ export function nextInteractionCopyCode(baseCode: string, taken: ReadonlySet<str
 /** 在站点内找一个未被占用的副本标识 */
 async function nextAvailableInteractionCode(siteId: number, baseCode: string): Promise<string> {
   const stem = interactionCodeStem(baseCode);
-  const rows = await db.select({ code: cmsInteractions.code })
+  const rows = await db
+    .select({ code: cmsInteractions.code })
     .from(cmsInteractions)
-    .where(and(
-      eq(cmsInteractions.siteId, siteId),
-      keywordCondition(`${stem}-copy`, [cmsInteractions.code], 'ilike', 'prefix'),
-    ));
+    .where(
+      and(
+        eq(cmsInteractions.siteId, siteId),
+        keywordCondition(`${stem}-copy`, [cmsInteractions.code], 'ilike', 'prefix'),
+      ),
+    );
   return nextInteractionCopyCode(baseCode, new Set(rows.map((row) => row.code)));
 }
 
@@ -304,47 +338,54 @@ async function nextAvailableInteractionCode(siteId: number, baseCode: string): P
 export async function copyCmsInteraction(id: number) {
   const current = await ensureCmsInteractionExists(id);
   await assertSiteAccess(current.siteId);
-  const questions = await db.select().from(cmsInteractionQuestions)
+  const questions = await db
+    .select()
+    .from(cmsInteractionQuestions)
     .where(eq(cmsInteractionQuestions.interactionId, id))
     .orderBy(asc(cmsInteractionQuestions.sort), asc(cmsInteractionQuestions.id));
   const code = await nextAvailableInteractionCode(current.siteId, current.code);
   const title = `${current.title.slice(0, CMS_INTERACTION_TITLE_MAX - COPY_TITLE_SUFFIX.length)}${COPY_TITLE_SUFFIX}`;
   try {
     const newId = await db.transaction(async (tx) => {
-      const [row] = await tx.insert(cmsInteractions).values({
-        siteId: current.siteId,
-        code,
-        kind: current.kind,
-        title,
-        description: current.description,
-        status: 'draft',
-        participantScope: current.participantScope,
-        repeatPolicy: current.repeatPolicy,
-        resultVisibility: current.resultVisibility,
-        captchaPolicy: current.captchaPolicy,
-        turnstileSiteKey: current.turnstileSiteKey,
-        turnstileSecret: current.turnstileSecret,
-        thankYouMessage: current.thankYouMessage,
-        startAt: current.startAt,
-        endAt: current.endAt,
-      }).returning({ id: cmsInteractions.id });
+      const [row] = await tx
+        .insert(cmsInteractions)
+        .values({
+          siteId: current.siteId,
+          code,
+          kind: current.kind,
+          title,
+          description: current.description,
+          status: 'draft',
+          participantScope: current.participantScope,
+          repeatPolicy: current.repeatPolicy,
+          resultVisibility: current.resultVisibility,
+          captchaPolicy: current.captchaPolicy,
+          turnstileSiteKey: current.turnstileSiteKey,
+          turnstileSecret: current.turnstileSecret,
+          thankYouMessage: current.thankYouMessage,
+          startAt: current.startAt,
+          endAt: current.endAt,
+        })
+        .returning({ id: cmsInteractions.id });
       if (questions.length > 0) {
-        await tx.insert(cmsInteractionQuestions).values(questions.map((question) => ({
-          interactionId: row.id,
-          label: question.label,
-          type: question.type,
-          required: question.required,
-          options: question.options ?? [],
-          minChoices: question.minChoices,
-          maxChoices: question.maxChoices,
-          sort: question.sort,
-          allowOther: question.allowOther,
-          otherLabel: question.otherLabel,
-          ratingMax: question.ratingMax,
-          matrixRows: question.matrixRows ?? [],
-          pageNo: question.pageNo,
-          visibleWhen: question.visibleWhen,
-        })));
+        await tx.insert(cmsInteractionQuestions).values(
+          questions.map((question) => ({
+            interactionId: row.id,
+            label: question.label,
+            type: question.type,
+            required: question.required,
+            options: question.options ?? [],
+            minChoices: question.minChoices,
+            maxChoices: question.maxChoices,
+            sort: question.sort,
+            allowOther: question.allowOther,
+            otherLabel: question.otherLabel,
+            ratingMax: question.ratingMax,
+            matrixRows: question.matrixRows ?? [],
+            pageNo: question.pageNo,
+            visibleWhen: question.visibleWhen,
+          })),
+        );
       }
       return row.id;
     });
@@ -367,14 +408,27 @@ function isInteractionOpen(row: CmsInteractionRow, now = new Date()): boolean {
  */
 type CmsPublicInteraction = CmsInteractionRow & { questions: CmsInteractionQuestionRow[]; generationId: number | null };
 
-async function applyLiveInteractionGate(row: (CmsInteractionRow & { questions: CmsInteractionQuestionRow[] }) | undefined): Promise<CmsPublicInteraction | null> {
+async function applyLiveInteractionGate(
+  row: (CmsInteractionRow & { questions: CmsInteractionQuestionRow[] }) | undefined,
+): Promise<CmsPublicInteraction | null> {
   if (!row) return null;
   const generation = cmsGenerationContext();
   const result = { ...row, generationId: generation?.generationId ?? null };
   if (!generation || generation.candidate) return result;
-  const [live] = await db.execute<{ status: CmsInteractionRow['status']; responseCount: number; turnstileSecret: string | null }>(sql`SELECT status,response_count AS "responseCount",turnstile_secret AS "turnstileSecret" FROM public.cms_interactions WHERE id=${row.id} AND site_id=${row.siteId}`);
+  const [live] = await db.execute<{
+    status: CmsInteractionRow['status'];
+    responseCount: number;
+    turnstileSecret: string | null;
+  }>(
+    sql`SELECT status,response_count AS "responseCount",turnstile_secret AS "turnstileSecret" FROM public.cms_interactions WHERE id=${row.id} AND site_id=${row.siteId}`,
+  );
   if (!live || live.status === 'draft') return null;
-  return { ...result, status: live.status === 'closed' ? 'closed' : result.status, responseCount: live.responseCount, turnstileSecret: live.turnstileSecret };
+  return {
+    ...result,
+    status: live.status === 'closed' ? 'closed' : result.status,
+    responseCount: live.responseCount,
+    turnstileSecret: live.turnstileSecret,
+  };
 }
 
 export async function getPublicCmsInteractionByCode(siteId: number, code: string) {
@@ -390,7 +444,11 @@ async function findPublicCmsInteraction(siteId: number, condition: SQL) {
     const effective = await resolveEffectiveCmsSite(siteId).catch(() => null);
     if (!effective || !effective.chain.every((site) => site.status === 'enabled')) return null;
     const row = await db.query.cmsInteractions.findFirst({
-      where: and(condition, eq(cmsInteractions.siteId, siteId), inArray(cmsInteractions.status, ['published', 'closed'])),
+      where: and(
+        condition,
+        eq(cmsInteractions.siteId, siteId),
+        inArray(cmsInteractions.status, ['published', 'closed']),
+      ),
       with: { questions: true },
     });
     return applyLiveInteractionGate(row);
@@ -412,10 +470,7 @@ function isQuestionVisible(
   return rule.op === 'none' ? !hit : hit;
 }
 
-function assertChoiceAnswers(
-  question: CmsInteractionQuestionRow,
-  values: string[],
-): void {
+function assertChoiceAnswers(question: CmsInteractionQuestionRow, values: string[]): void {
   const allowed = new Set((question.options ?? []).map((option) => option.value));
   const invalid = values.filter((value) => !allowed.has(value) && !(question.allowOther && isOtherAnswer(value)));
   if (invalid.length > 0) {
@@ -614,9 +669,16 @@ export async function submitCmsInteraction(
   const requestKey = rawRequestKey ? hashCmsRequestKey(`${interaction.id}:${rawRequestKey}`) : null;
   const transactionResult = await db.transaction(async (tx) => {
     await acquireCmsSitePublishLock(tx, interaction.siteId);
-    const [pointer] = await tx.select({ id: cmsSiteGenerations.activeGenerationId }).from(cmsSiteGenerations).where(eq(cmsSiteGenerations.siteId, interaction.siteId)).limit(1);
-    if ((pointer?.id ?? null) !== interaction.generationId) throw new HTTPException(409, { message: '问卷公开版本已变化，请刷新页面后重新提交' });
-    const [locked] = await tx.select().from(cmsInteractions)
+    const [pointer] = await tx
+      .select({ id: cmsSiteGenerations.activeGenerationId })
+      .from(cmsSiteGenerations)
+      .where(eq(cmsSiteGenerations.siteId, interaction.siteId))
+      .limit(1);
+    if ((pointer?.id ?? null) !== interaction.generationId)
+      throw new HTTPException(409, { message: '问卷公开版本已变化，请刷新页面后重新提交' });
+    const [locked] = await tx
+      .select()
+      .from(cmsInteractions)
       .where(eq(cmsInteractions.id, interaction.id))
       .for('update')
       .limit(1);
@@ -630,49 +692,77 @@ export async function submitCmsInteraction(
     }
     const currentCaptcha = await resolveCmsInteractionCaptchaInternal(published, tx);
     if (
-      currentCaptcha.provider !== verifiedCaptcha.provider
-      || currentCaptcha.siteKey !== verifiedCaptcha.siteKey
-      || currentCaptcha.secret !== verifiedCaptcha.secret
+      currentCaptcha.provider !== verifiedCaptcha.provider ||
+      currentCaptcha.siteKey !== verifiedCaptcha.siteKey ||
+      currentCaptcha.secret !== verifiedCaptcha.secret
     ) {
       throw new HTTPException(409, { message: '验证码策略已更新，请刷新后重试' });
     }
-    const questions = interaction.generationId ? interaction.questions : await tx.select().from(cmsInteractionQuestions)
-      .where(eq(cmsInteractionQuestions.interactionId, locked.id))
-      .orderBy(asc(cmsInteractionQuestions.sort), asc(cmsInteractionQuestions.id));
+    const questions = interaction.generationId
+      ? interaction.questions
+      : await tx
+          .select()
+          .from(cmsInteractionQuestions)
+          .where(eq(cmsInteractionQuestions.interactionId, locked.id))
+          .orderBy(asc(cmsInteractionQuestions.sort), asc(cmsInteractionQuestions.id));
     const answers = validateInteractionAnswers(questions, input);
     const repeatKey = repeatKeyFor(published.repeatPolicy, meta.memberId, ipHash);
-    const rows = await tx.insert(cmsInteractionResponses).values({
-      interactionId: locked.id,
-      memberId: meta.memberId,
-      visitorHash,
-      ipHash,
-      repeatKey,
-      requestKey,
-    }).onConflictDoNothing().returning({ id: cmsInteractionResponses.id });
+    const rows = await tx
+      .insert(cmsInteractionResponses)
+      .values({
+        interactionId: locked.id,
+        memberId: meta.memberId,
+        visitorHash,
+        ipHash,
+        repeatKey,
+        requestKey,
+      })
+      .onConflictDoNothing()
+      .returning({ id: cmsInteractionResponses.id });
     const created = rows[0];
     if (created) {
-      await tx.insert(cmsInteractionAnswers).values(answers.map((answer) => ({
-        responseId: created.id,
-        questionId: answer.questionId,
-        value: answer.value,
-      })));
-      await tx.update(cmsInteractions)
+      await tx.insert(cmsInteractionAnswers).values(
+        answers.map((answer) => ({
+          responseId: created.id,
+          questionId: answer.questionId,
+          value: answer.value,
+        })),
+      );
+      await tx
+        .update(cmsInteractions)
         .set({ responseCount: sql`${cmsInteractions.responseCount} + 1` })
         .where(eq(cmsInteractions.id, locked.id));
-      await enqueueCmsTelemetryConversion(tx,locked.siteId,'vote',created.id,input.attribution,meta.memberId,`interaction:${locked.id}`,published.title);
+      await enqueueCmsTelemetryConversion(
+        tx,
+        locked.siteId,
+        'vote',
+        created.id,
+        input.attribution,
+        meta.memberId,
+        `interaction:${locked.id}`,
+        published.title,
+      );
     }
     return { responseId: created?.id ?? null, repeatKey, interaction: published };
   });
   let responseId = transactionResult.responseId;
   let duplicate = false;
   if (!responseId) {
-    if (!requestKey && !transactionResult.repeatKey) throw new HTTPException(409, { message: '请求已处理，请勿重复提交' });
-    const [existing] = await db.select({ id: cmsInteractionResponses.id }).from(cmsInteractionResponses)
-      .where(buildWhere(
-        eq(cmsInteractionResponses.interactionId, transactionResult.interaction.id),
-        requestKey ? eq(cmsInteractionResponses.requestKey, requestKey) : undefined,
-        !requestKey && transactionResult.repeatKey ? eq(cmsInteractionResponses.repeatKey, transactionResult.repeatKey) : undefined,
-      )).limit(1);
+    if (!requestKey && !transactionResult.repeatKey)
+      throw new HTTPException(409, { message: '请求已处理，请勿重复提交' });
+    const [existing] = await db
+      .select({ id: cmsInteractionResponses.id })
+      .from(cmsInteractionResponses)
+      .where(
+        buildWhere(
+          eq(cmsInteractionResponses.interactionId, transactionResult.interaction.id),
+          requestKey ? eq(cmsInteractionResponses.requestKey, requestKey) : undefined,
+          !requestKey && transactionResult.repeatKey
+            ? eq(cmsInteractionResponses.repeatKey, transactionResult.repeatKey)
+            : undefined,
+        ),
+      )
+      .limit(1);
     requireRow(existing, '您已参与过本次互动', 409);
     if (!requestKey) throw new HTTPException(409, { message: '您已参与过本次互动' });
     responseId = existing.id;
@@ -698,7 +788,10 @@ async function hasResponded(
   const where = repeatKey
     ? and(eq(cmsInteractionResponses.interactionId, interaction.id), eq(cmsInteractionResponses.repeatKey, repeatKey))
     : meta.memberId
-      ? and(eq(cmsInteractionResponses.interactionId, interaction.id), eq(cmsInteractionResponses.memberId, meta.memberId))
+      ? and(
+          eq(cmsInteractionResponses.interactionId, interaction.id),
+          eq(cmsInteractionResponses.memberId, meta.memberId),
+        )
       : and(eq(cmsInteractionResponses.interactionId, interaction.id), eq(cmsInteractionResponses.ipHash, ipHash));
   return (await db.$count(cmsInteractionResponses, where)) > 0;
 }
@@ -739,9 +832,7 @@ export async function getCmsInteractionPublicState(
     captchaRequired: captcha.provider !== 'none',
     captcha,
     resultsVisible,
-    results: resultsVisible
-      ? toCmsInteractionPublicStats(await getCmsInteractionStatsInternal(interaction.id))
-      : null,
+    results: resultsVisible ? toCmsInteractionPublicStats(await getCmsInteractionStatsInternal(interaction.id)) : null,
   };
 }
 import { enqueueCmsTelemetryConversion } from './cms-telemetry-business';

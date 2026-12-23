@@ -37,50 +37,60 @@ export type UpdateReportAssetTemplateInput = z.input<typeof updateReportAssetTem
 
 export type ApplyReportAssetTemplateInput = z.input<typeof applyReportAssetTemplateSchema>;
 
-export const createReportChatbiSessionSchema = z.object({
-  title: z.string().trim().min(1).max(128),
-  datasourceId: z.number().int().positive().nullable().optional(),
-  datasetId: z.number().int().positive().nullable().optional(),
-  allowedTables: z.array(reportIdentifierSchema('允许访问的表')).max(100).default([]),
-}).refine((value) => value.datasourceId != null || value.datasetId != null, {
-  path: ['datasetId'],
-  message: '必须选择数据源或数据集上下文',
-});
+export const createReportChatbiSessionSchema = z
+  .object({
+    title: z.string().trim().min(1).max(128),
+    datasourceId: z.number().int().positive().nullable().optional(),
+    datasetId: z.number().int().positive().nullable().optional(),
+    allowedTables: z.array(reportIdentifierSchema('允许访问的表')).max(100).default([]),
+  })
+  .refine((value) => value.datasourceId != null || value.datasetId != null, {
+    path: ['datasetId'],
+    message: '必须选择数据源或数据集上下文',
+  });
 
 export const updateReportChatbiSessionSchema = z.object({
   title: z.string().trim().min(1).max(128).optional(),
   status: reportChatbiSessionStatusSchema.optional(),
 });
 
-export const createReportChatbiMessageSchema = z.object({
-  content: z.string().trim().min(1, '请输入问题').max(4000),
-  requestChart: z.boolean().default(true),
-  maxRows: z.number().int().positive().max(1000).default(100),
-  configSource: z.enum(['system', 'user']).optional(),
-  configId: z.number().int().positive().optional(),
-}).superRefine((value, ctx) => {
-  if (value.configSource === 'user' && !value.configId) {
-    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['configId'], message: '使用个人 AI 配置时必须选择配置' });
-  }
-});
+export const createReportChatbiMessageSchema = z
+  .object({
+    content: z.string().trim().min(1, '请输入问题').max(4000),
+    requestChart: z.boolean().default(true),
+    maxRows: z.number().int().positive().max(1000).default(100),
+    configSource: z.enum(['system', 'user']).optional(),
+    configId: z.number().int().positive().optional(),
+  })
+  .superRefine((value, ctx) => {
+    if (value.configSource === 'user' && !value.configId) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['configId'], message: '使用个人 AI 配置时必须选择配置' });
+    }
+  });
 
-export const saveReportChatbiMessageAssetSchema = z.object({
-  resourceType: z.enum(['dataset', 'dashboard']),
-  name: z.string().trim().min(1).max(128).optional(),
-  folderId: z.number().int().positive().nullable().optional(),
-  targetDashboardId: z.number().int().positive().optional(),
-  expectedDashboardRevision: z.number().int().positive().optional(),
-}).superRefine((value, ctx) => {
-  if (!value.targetDashboardId && !value.name) {
-    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['name'], message: '新建资源时必须填写名称' });
-  }
-  if (value.targetDashboardId && value.resourceType !== 'dashboard') {
-    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['targetDashboardId'], message: '仅仪表盘保存支持目标仪表盘' });
-  }
-  if (value.targetDashboardId && !value.expectedDashboardRevision) {
-    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['expectedDashboardRevision'], message: '添加到现有仪表盘必须提供期望修订号' });
-  }
-});
+export const saveReportChatbiMessageAssetSchema = z
+  .object({
+    resourceType: z.enum(['dataset', 'dashboard']),
+    name: z.string().trim().min(1).max(128).optional(),
+    folderId: z.number().int().positive().nullable().optional(),
+    targetDashboardId: z.number().int().positive().optional(),
+    expectedDashboardRevision: z.number().int().positive().optional(),
+  })
+  .superRefine((value, ctx) => {
+    if (!value.targetDashboardId && !value.name) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['name'], message: '新建资源时必须填写名称' });
+    }
+    if (value.targetDashboardId && value.resourceType !== 'dashboard') {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['targetDashboardId'], message: '仅仪表盘保存支持目标仪表盘' });
+    }
+    if (value.targetDashboardId && !value.expectedDashboardRevision) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['expectedDashboardRevision'],
+        message: '添加到现有仪表盘必须提供期望修订号',
+      });
+    }
+  });
 
 export type CreateReportChatbiSessionInput = z.input<typeof createReportChatbiSessionSchema>;
 

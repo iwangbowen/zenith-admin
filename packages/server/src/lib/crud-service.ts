@@ -50,7 +50,12 @@ export type CrudTable = PgTable & { readonly id: PgColumn };
 
 type BodyOutputOf<Op> = Op extends { readonly body: infer B } ? (B extends z.ZodType ? z.output<B> : never) : never;
 type ResponseOutputOf<Op> = Op extends AnyOperation ? z.output<Op['response']> : never;
-type ListItemOf<Op> = ResponseOutputOf<Op> extends { list: (infer Item)[] } ? Item : ResponseOutputOf<Op> extends (infer Item)[] ? Item : never;
+type ListItemOf<Op> =
+  ResponseOutputOf<Op> extends { list: (infer Item)[] }
+    ? Item
+    : ResponseOutputOf<Op> extends (infer Item)[]
+      ? Item
+      : never;
 type ParamsOutputOf<Op> = Op extends { readonly params: infer P } ? (P extends z.ZodType ? z.output<P> : never) : never;
 
 /** 契约实体：依次取 `detail` 响应、`create` / `update` 响应、`list` 的行 */
@@ -66,12 +71,21 @@ export type CrudEntityOf<C extends CrudContractLike> = C['detail'] extends AnyOp
  * 如 `paginated(xxxSchema)` + `xxxDetailSchema`）。缺 `detail` 的契约 `get` 只服务于审计快照，返回值不约束。
  */
 export type CrudListResponseOf<C extends CrudContractLike> = ResponseOutputOf<C['list']>;
-export type CrudDetailOf<C extends CrudContractLike> = C['detail'] extends AnyOperation ? ResponseOutputOf<C['detail']> : unknown;
+export type CrudDetailOf<C extends CrudContractLike> = C['detail'] extends AnyOperation
+  ? ResponseOutputOf<C['detail']>
+  : unknown;
 export type CrudCreateResponseOf<C extends CrudContractLike> = ResponseOutputOf<C['create']>;
 export type CrudUpdateResponseOf<C extends CrudContractLike> = ResponseOutputOf<C['update']>;
 /** 主键类型：取 `detail` / `update` / `remove` 的 `params.id`（缺省 number；UUID 资源为 string） */
-export type CrudIdOf<C extends CrudContractLike> = ParamsOutputOf<C['detail'] extends AnyOperation ? C['detail'] : C['update'] extends AnyOperation ? C['update'] : C['remove']> extends { id: infer Id } ? Id : number;
-export type CrudListQueryOf<C extends CrudContractLike> = C['list'] extends AnyOperation ? QueryOutputOf<C['list']> : never;
+export type CrudIdOf<C extends CrudContractLike> =
+  ParamsOutputOf<
+    C['detail'] extends AnyOperation ? C['detail'] : C['update'] extends AnyOperation ? C['update'] : C['remove']
+  > extends { id: infer Id }
+    ? Id
+    : number;
+export type CrudListQueryOf<C extends CrudContractLike> = C['list'] extends AnyOperation
+  ? QueryOutputOf<C['list']>
+  : never;
 export type CrudCreateInputOf<C extends CrudContractLike> = BodyOutputOf<C['create']>;
 export type CrudUpdateInputOf<C extends CrudContractLike> = BodyOutputOf<C['update']>;
 
@@ -160,11 +174,14 @@ export function defineCrudService<C extends CrudContractLike, T extends CrudTabl
   const base = table as PgTable;
   const idColumn = table.id;
 
-  const scope = (): SQL | undefined => buildWhere(config.tenant ? tenantScope(table as unknown as { tenantId: PgColumn }) : undefined, config.scope?.());
+  const scope = (): SQL | undefined =>
+    buildWhere(config.tenant ? tenantScope(table as unknown as { tenantId: PgColumn }) : undefined, config.scope?.());
   const whereId = (id: number): SQL => buildWhere(eq(idColumn, id), scope())!;
-  const uniqueError = (err: unknown): unknown => (unique ? toPgUniqueViolationError(err, unique.message, unique.byConstraint) : err);
+  const uniqueError = (err: unknown): unknown =>
+    unique ? toPgUniqueViolationError(err, unique.message, unique.byConstraint) : err;
 
-  const ensure = (id: number) => requireFirstRow(db.select().from(base).where(whereId(id)).limit(1) as unknown as Promise<Row<T>[]>, notFound);
+  const ensure = (id: number) =>
+    requireFirstRow(db.select().from(base).where(whereId(id)).limit(1) as unknown as Promise<Row<T>[]>, notFound);
 
   const get = async (id: number) => map(await ensure(id));
 
@@ -174,9 +191,10 @@ export function defineCrudService<C extends CrudContractLike, T extends CrudTabl
     // 未声明排序或字段不是表列时保持规格默认序不变（存量资源零影响）。
     const { sortBy, sortOrder } = query as { sortBy?: unknown; sortOrder?: unknown };
     const sortColumn = typeof sortBy === 'string' ? (table as unknown as Record<string, unknown>)[sortBy] : undefined;
-    const orderBy = sortColumn instanceof PgColumn
-      ? [sql`${sortOrder === 'asc' ? asc(sortColumn) : desc(sortColumn)} nulls last`, ...spec.orderBy]
-      : spec.orderBy;
+    const orderBy =
+      sortColumn instanceof PgColumn
+        ? [sql`${sortOrder === 'asc' ? asc(sortColumn) : desc(sortColumn)} nulls last`, ...spec.orderBy]
+        : spec.orderBy;
     return listRows<T, CrudEntityOf<C>>({
       page: query.page,
       pageSize: query.pageSize,
@@ -189,7 +207,10 @@ export function defineCrudService<C extends CrudContractLike, T extends CrudTabl
 
   const insertRow = async (values: Insert<T>): Promise<Row<T>> => {
     try {
-      const [row] = await db.insert(base).values(values as never).returning() as unknown as Row<T>[];
+      const [row] = (await db
+        .insert(base)
+        .values(values as never)
+        .returning()) as unknown as Row<T>[];
       return row;
     } catch (err) {
       throw uniqueError(err);
@@ -198,7 +219,11 @@ export function defineCrudService<C extends CrudContractLike, T extends CrudTabl
 
   const updateRow = async (id: number, values: Partial<Insert<T>>): Promise<Row<T>> => {
     try {
-      const [row] = await db.update(base).set(values as never).where(whereId(id)).returning() as unknown as Row<T>[];
+      const [row] = (await db
+        .update(base)
+        .set(values as never)
+        .where(whereId(id))
+        .returning()) as unknown as Row<T>[];
       return requireRow(row, notFound);
     } catch (err) {
       throw uniqueError(err);
@@ -222,7 +247,8 @@ export function defineCrudService<C extends CrudContractLike, T extends CrudTabl
     const needExisting = Boolean(config.update?.before || config.update?.toRow);
     const existing = needExisting ? await ensure(id) : undefined;
     if (existing) await config.update?.before?.(input, existing);
-    const values = existing && config.update?.toRow ? await config.update.toRow(input, existing) : (input as Partial<Insert<T>>);
+    const values =
+      existing && config.update?.toRow ? await config.update.toRow(input, existing) : (input as Partial<Insert<T>>);
     const updated = await updateRow(id, values);
     const entity = await map(updated);
     await config.update?.after?.(entity, updated);
@@ -233,7 +259,7 @@ export function defineCrudService<C extends CrudContractLike, T extends CrudTabl
     const hooks = config.remove;
     const existing = hooks ? await ensure(id) : undefined;
     if (existing) await hooks?.before?.(existing);
-    const [row] = await db.delete(base).where(whereId(id)).returning() as unknown as Row<T>[];
+    const [row] = (await db.delete(base).where(whereId(id)).returning()) as unknown as Row<T>[];
     const removed = requireRow(row, notFound);
     await hooks?.after?.(existing ?? removed);
   };
@@ -243,9 +269,9 @@ export function defineCrudService<C extends CrudContractLike, T extends CrudTabl
     const where = buildWhere(inArray(idColumn, [...ids]), scope());
     const hooks = config.remove;
     if (hooks) {
-      const rows = await db.select().from(base).where(where) as unknown as Row<T>[];
+      const rows = (await db.select().from(base).where(where)) as unknown as Row<T>[];
       for (const row of rows) await hooks.before?.(row);
-      const deleted = await db.delete(base).where(where).returning() as unknown as Row<T>[];
+      const deleted = (await db.delete(base).where(where).returning()) as unknown as Row<T>[];
       for (const row of deleted) await hooks.after?.(row);
       return deleted.length;
     }
@@ -255,7 +281,10 @@ export function defineCrudService<C extends CrudContractLike, T extends CrudTabl
 
   const snapshot = async (ids: readonly number[]) => {
     if (ids.length === 0) return [];
-    const rows = await db.select().from(base).where(buildWhere(inArray(idColumn, [...ids]), scope())) as unknown as Row<T>[];
+    const rows = (await db
+      .select()
+      .from(base)
+      .where(buildWhere(inArray(idColumn, [...ids]), scope()))) as unknown as Row<T>[];
     return Promise.all(rows.map((row) => map(row)));
   };
 

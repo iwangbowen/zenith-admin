@@ -6,10 +6,7 @@ import {
   isPromotionTransitionAllowed,
   reportResourceSnapshotsEqual,
 } from './report-governance.service';
-import {
-  assertReportMetricReferenceStack,
-  assertReportMetricRevision,
-} from './report-metric.service';
+import { assertReportMetricReferenceStack, assertReportMetricRevision } from './report-metric.service';
 
 describe('metric optimistic revision and references', () => {
   it('returns conflict for stale revisions', () => {
@@ -51,10 +48,9 @@ describe('governance transitions', () => {
   });
 
   it('detects stale promotion snapshots independent of object key order', () => {
-    expect(reportResourceSnapshotsEqual(
-      { revision: 1, config: { b: 2, a: 1 } },
-      { config: { a: 1, b: 2 }, revision: 1 },
-    )).toBe(true);
+    expect(
+      reportResourceSnapshotsEqual({ revision: 1, config: { b: 2, a: 1 } }, { config: { a: 1, b: 2 }, revision: 1 }),
+    ).toBe(true);
     expect(reportResourceSnapshotsEqual({ revision: 1 }, { revision: 2 })).toBe(false);
   });
 });

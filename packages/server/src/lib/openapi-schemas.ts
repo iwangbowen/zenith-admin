@@ -62,8 +62,12 @@ function describeBound(issue: ZodIssueLike, kind: 'min' | 'max'): string {
   switch (issue.origin) {
     case 'string':
       return kind === 'min'
-        ? (incl ? `长度不能少于 ${bound} 个字符` : `长度必须多于 ${bound} 个字符`)
-        : (incl ? `长度不能超过 ${bound} 个字符` : `长度必须少于 ${bound} 个字符`);
+        ? incl
+          ? `长度不能少于 ${bound} 个字符`
+          : `长度必须多于 ${bound} 个字符`
+        : incl
+          ? `长度不能超过 ${bound} 个字符`
+          : `长度必须少于 ${bound} 个字符`;
     case 'array':
     case 'set':
     case 'map':
@@ -72,8 +76,12 @@ function describeBound(issue: ZodIssueLike, kind: 'min' | 'max'): string {
     case 'int':
     case 'bigint':
       return kind === 'min'
-        ? (incl ? `不能小于 ${bound}` : `必须大于 ${bound}`)
-        : (incl ? `不能大于 ${bound}` : `必须小于 ${bound}`);
+        ? incl
+          ? `不能小于 ${bound}`
+          : `必须大于 ${bound}`
+        : incl
+          ? `不能大于 ${bound}`
+          : `必须小于 ${bound}`;
     default:
       return generic;
   }
@@ -143,8 +151,14 @@ export const ErrorResponse = z.object({
   code: z.number(),
   message: z.string(),
   data: z.null().optional().nullable(),
-  correlationId: z.string().optional().meta({ description: '服务端内部错误（500）时回传的业务关联 ID，可凭它在异常日志 / 日志查看器中定位' }),
-  reason: z.string().optional().meta({ description: '会话已吊销（401）时的原因：concurrent-login / password-changed / force-logout / logout / rotated，登录页据此给出精确提示' }),
+  correlationId: z
+    .string()
+    .optional()
+    .meta({ description: '服务端内部错误（500）时回传的业务关联 ID，可凭它在异常日志 / 日志查看器中定位' }),
+  reason: z.string().optional().meta({
+    description:
+      '会话已吊销（401）时的原因：concurrent-login / password-changed / force-logout / logout / rotated，登录页据此给出精确提示',
+  }),
 });
 
 /** 构造 application/json content */
@@ -249,10 +263,11 @@ export const okBody = <T>(data: T, message = 'success') => ({ code: 0 as const, 
  * return c.json(errBody('密码不符合要求'), 400);
  * return c.json(errBody('用户不存在', 404), 404);
  */
-export const errBody = <const T extends number = 400>(
-  message: string,
-  code: T = 400 as T,
-) => ({ code, message, data: null });
+export const errBody = <const T extends number = 400>(message: string, code: T = 400 as T) => ({
+  code,
+  message,
+  data: null,
+});
 
 /** 服务端内部错误（500）响应体：附带业务关联 ID，用户可凭它报障，运维可在异常日志 / 日志查看器按 ID 定位 */
 export const internalErrorBody = (correlationId: string | undefined, message = '服务器内部错误') => ({

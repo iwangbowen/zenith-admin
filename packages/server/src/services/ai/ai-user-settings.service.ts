@@ -59,6 +59,7 @@ export async function buildPreferencePrompt(userId: number): Promise<string | nu
   if (!settings.instructions.enabled) return null;
   const parts: string[] = [];
   if (settings.instructions.aboutMe?.trim()) parts.push(`关于用户的背景信息：${settings.instructions.aboutMe.trim()}`);
-  if (settings.instructions.replyStyle?.trim()) parts.push(`用户对回答风格的要求：${settings.instructions.replyStyle.trim()}`);
+  if (settings.instructions.replyStyle?.trim())
+    parts.push(`用户对回答风格的要求：${settings.instructions.replyStyle.trim()}`);
   return parts.length > 0 ? parts.join('\n') : null;
 }

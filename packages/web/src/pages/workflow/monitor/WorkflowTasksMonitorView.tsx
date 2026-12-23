@@ -8,19 +8,33 @@ import { useState } from 'react';
 import { Modal, Toast, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { enumValueOf } from '@zenith/shared/core';
-import { WORKFLOW_TASK_MONITOR_NODE_TYPES, WORKFLOW_TASK_STATUSES, workflowTaskContract, type WorkflowTaskMonitorItem } from '@zenith/shared/workflow';
+import {
+  WORKFLOW_TASK_MONITOR_NODE_TYPES,
+  WORKFLOW_TASK_STATUSES,
+  workflowTaskContract,
+  type WorkflowTaskMonitorItem,
+} from '@zenith/shared/workflow';
 import { UserAvatar } from '@/components/UserAvatar';
 import ConfigurableTable from '@/components/ConfigurableTable';
 import { StatCard, StatGrid, StatGridSkeleton } from '@/components/charts/StatCard';
 import { createOperationColumn } from '@/components/ResponsiveTableActions';
 import {
   WORKFLOW_TASK_NODE_TYPE_OPTIONS,
-  taskAssigneeColumn, taskCommentColumn, taskIdColumn, taskNodeColumn, taskStatusColumn, taskStayDurationColumn,
+  taskAssigneeColumn,
+  taskCommentColumn,
+  taskIdColumn,
+  taskNodeColumn,
+  taskStatusColumn,
+  taskStayDurationColumn,
 } from '@/components/workflow/workflow-task-columns';
 import WorkflowInstanceCell from '@/components/workflow/WorkflowInstanceCell';
 import { useListSearch } from '@/hooks/useListSearch';
 import { usePermission } from '@/hooks/usePermission';
-import { useWorkflowTaskMonitorList, workflowMonitorKeys, type WorkflowTaskMonitorParams } from '@/hooks/queries/workflow-monitor';
+import {
+  useWorkflowTaskMonitorList,
+  workflowMonitorKeys,
+  type WorkflowTaskMonitorParams,
+} from '@/hooks/queries/workflow-monitor';
 import { useApiMutation } from '@/lib/contract-query';
 import { formatDateTimeRangeForApi } from '@/utils/date';
 import { EMPTY_PLACEHOLDER, dateTimeColumn, renderEllipsis } from '@/utils/table-columns';
@@ -44,7 +58,12 @@ interface SearchParams {
 }
 
 const defaultSearchParams: SearchParams = {
-  keyword: '', assigneeKeyword: '', status: undefined, nodeType: undefined, stuckMinutes: undefined, createdRange: null,
+  keyword: '',
+  assigneeKeyword: '',
+  status: undefined,
+  nodeType: undefined,
+  stuckMinutes: undefined,
+  createdRange: null,
 };
 
 interface Props {
@@ -56,9 +75,16 @@ export default function WorkflowTasksMonitorView({ onOpenInstance }: Props) {
   const queryClient = useQueryClient();
   const { hasPermission } = usePermission();
   const {
-    page, pageSize, buildPagination,
-    draftParams, bind, bindKeyword, submittedParams,
-    handleSearch, applySearch, handleReset,
+    page,
+    pageSize,
+    buildPagination,
+    draftParams,
+    bind,
+    bindKeyword,
+    submittedParams,
+    handleSearch,
+    applySearch,
+    handleReset,
   } = useListSearch<SearchParams>({ defaults: defaultSearchParams, listKey: workflowMonitorKeys.taskMonitorLists });
 
   // 已提交筛选 → 契约查询参数：只映射一次
@@ -104,20 +130,33 @@ export default function WorkflowTasksMonitorView({ onOpenInstance }: Props) {
       title: '流程',
       dataIndex: 'definitionName',
       minWidth: 200,
-      render: (v: string | null, r) => renderEllipsis(`${r.serialNo ?? `#${r.instanceId}`} · ${v ?? EMPTY_PLACEHOLDER}`),
+      render: (v: string | null, r) =>
+        renderEllipsis(`${r.serialNo ?? `#${r.instanceId}`} · ${v ?? EMPTY_PLACEHOLDER}`),
     },
     {
       title: '发起人',
       dataIndex: 'initiatorName',
       width: 170,
-      render: (v: string | null, r) => (v
-        ? (
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, maxWidth: '100%', overflow: 'hidden', whiteSpace: 'nowrap' }}>
+      render: (v: string | null, r) =>
+        v ? (
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 6,
+              maxWidth: '100%',
+              overflow: 'hidden',
+              whiteSpace: 'nowrap',
+            }}
+          >
             <UserAvatar name={v} avatar={r.initiatorAvatar} semiSize="extra-extra-small" size={20} />
-            <Typography.Text ellipsis={{ showTooltip: true }} style={{ minWidth: 0, flex: 1 }}>{v}</Typography.Text>
+            <Typography.Text ellipsis={{ showTooltip: true }} style={{ minWidth: 0, flex: 1 }}>
+              {v}
+            </Typography.Text>
           </div>
-        )
-        : <span style={{ color: 'var(--semi-color-text-2)' }}>{EMPTY_PLACEHOLDER}</span>),
+        ) : (
+          <span style={{ color: 'var(--semi-color-text-2)' }}>{EMPTY_PLACEHOLDER}</span>
+        ),
     },
     dateTimeColumn('发起时间', 'instanceCreatedAt'),
     taskNodeColumn<WorkflowTaskMonitorItem>({ title: '当前任务', width: 200, withTypeTag: true }),
@@ -150,24 +189,73 @@ export default function WorkflowTasksMonitorView({ onOpenInstance }: Props) {
 
   return (
     <>
-      <FilterSelect placeholder="任务视角" value={view} onChange={v => setView(v ?? 'all')} items={[{value:'actionable',label:'可办理人工待办'},{value:'waiting',label:'等待中任务'},{value:'suspended',label:'挂起任务'},{value:'all',label:'全部任务事实'}]} width={220} />
-      <Typography.Paragraph type="tertiary">状态汇总为全部可见任务；列表按任务视角与筛选显示。抄送和系统跳过均属于任务事实。</Typography.Paragraph>
+      <FilterSelect
+        placeholder="任务视角"
+        value={view}
+        onChange={(v) => setView(v ?? 'all')}
+        items={[
+          { value: 'actionable', label: '可办理人工待办' },
+          { value: 'waiting', label: '等待中任务' },
+          { value: 'suspended', label: '挂起任务' },
+          { value: 'all', label: '全部任务事实' },
+        ]}
+        width={220}
+      />
+      <Typography.Paragraph type="tertiary">
+        状态汇总为全部可见任务；列表按任务视角与筛选显示。抄送和系统跳过均属于任务事实。
+      </Typography.Paragraph>
       {listQuery.isLoading ? (
         <StatGridSkeleton count={6} minItemWidth={120} style={{ marginBottom: 16 }} />
       ) : (
         <StatGrid minItemWidth={120} style={{ marginBottom: 16 }}>
-          <StatCard title="全部" value={stats.total ?? 0} accent="var(--semi-color-text-0)" onClick={() => handleStatCardClick(undefined)} active={!draftParams.status} />
-          <StatCard title="待处理" value={stats.pending ?? 0} accent="var(--semi-color-primary)" onClick={() => handleStatCardClick('pending')} active={draftParams.status === 'pending'} />
-          <StatCard title="等待中" value={stats.waiting ?? 0} accent="var(--semi-color-warning)" onClick={() => handleStatCardClick('waiting')} active={draftParams.status === 'waiting'} />
-          <StatCard title="已通过" value={stats.approved ?? 0} accent="#0dc87c" onClick={() => handleStatCardClick('approved')} active={draftParams.status === 'approved'} />
-          <StatCard title="已驳回" value={stats.rejected ?? 0} accent="#ff4d4f" onClick={() => handleStatCardClick('rejected')} active={draftParams.status === 'rejected'} />
-          <StatCard title="已跳过" value={stats.skipped ?? 0} accent="#8b5cf6" onClick={() => handleStatCardClick('skipped')} active={draftParams.status === 'skipped'} />
+          <StatCard
+            title="全部"
+            value={stats.total ?? 0}
+            accent="var(--semi-color-text-0)"
+            onClick={() => handleStatCardClick(undefined)}
+            active={!draftParams.status}
+          />
+          <StatCard
+            title="待处理"
+            value={stats.pending ?? 0}
+            accent="var(--semi-color-primary)"
+            onClick={() => handleStatCardClick('pending')}
+            active={draftParams.status === 'pending'}
+          />
+          <StatCard
+            title="等待中"
+            value={stats.waiting ?? 0}
+            accent="var(--semi-color-warning)"
+            onClick={() => handleStatCardClick('waiting')}
+            active={draftParams.status === 'waiting'}
+          />
+          <StatCard
+            title="已通过"
+            value={stats.approved ?? 0}
+            accent="#0dc87c"
+            onClick={() => handleStatCardClick('approved')}
+            active={draftParams.status === 'approved'}
+          />
+          <StatCard
+            title="已驳回"
+            value={stats.rejected ?? 0}
+            accent="#ff4d4f"
+            onClick={() => handleStatCardClick('rejected')}
+            active={draftParams.status === 'rejected'}
+          />
+          <StatCard
+            title="已跳过"
+            value={stats.skipped ?? 0}
+            accent="#8b5cf6"
+            onClick={() => handleStatCardClick('skipped')}
+            active={draftParams.status === 'skipped'}
+          />
         </StatGrid>
       )}
 
       <ListSearchToolbar
         keyword={<KeywordInput placeholder="流程名称 / 申请标题" {...bindKeyword('keyword')} width={200} />}
-        filters={(
+        filters={
           <>
             <KeywordInput placeholder="审批人" {...bindKeyword('assigneeKeyword')} width={130} />
             <FilterSelect
@@ -176,24 +264,18 @@ export default function WorkflowTasksMonitorView({ onOpenInstance }: Props) {
               {...bind('nodeType')}
               width={140}
             />
-            <FilterSelect
-              placeholder="全部停留时长"
-              items={STUCK_OPTIONS}
-              {...bind('stuckMinutes')}
-              width={150}
-            />
-            <DateRangeFilter
-              placeholder={['创建时间起', '创建时间止']}
-              {...bind('createdRange')}
-            />
+            <FilterSelect placeholder="全部停留时长" items={STUCK_OPTIONS} {...bind('stuckMinutes')} width={150} />
+            <DateRangeFilter placeholder={['创建时间起', '创建时间止']} {...bind('createdRange')} />
           </>
-        )}
+        }
         onSearch={handleSearch}
         onReset={handleReset}
       />
 
       <ConfigurableTable<WorkflowTaskMonitorItem>
-        columns={columns.filter(column => !['instanceCreatedAt', 'createdAt', 'actionAt', 'nodeType'].includes(String(column.dataIndex)))}
+        columns={columns.filter(
+          (column) => !['instanceCreatedAt', 'createdAt', 'actionAt', 'nodeType'].includes(String(column.dataIndex)),
+        )}
         {...listTableProps(listQuery, { pagination: buildPagination })}
       />
     </>

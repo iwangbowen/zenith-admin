@@ -35,11 +35,13 @@ export const {
 export const mpKfSessionStatsKeys = {
   /** 全部概览统计查询的公共前缀 */
   all: contractKey(mpKfSessionContract.stats),
-  detail: (accountId: number | null | undefined) => contractKey(mpKfSessionContract.stats, { query: { accountId: accountId ?? 0 } }),
+  detail: (accountId: number | null | undefined) =>
+    contractKey(mpKfSessionContract.stats, { query: { accountId: accountId ?? 0 } }),
 };
 
 export const mpKfRoutingConfigKeys = {
-  detail: (accountId: number | null | undefined) => contractKey(mpKfSessionContract.config, { query: { accountId: accountId ?? 0 } }),
+  detail: (accountId: number | null | undefined) =>
+    contractKey(mpKfSessionContract.config, { query: { accountId: accountId ?? 0 } }),
 };
 
 export function useMpKfSessionStats(accountId: number | null | undefined) {
@@ -47,7 +49,11 @@ export function useMpKfSessionStats(accountId: number | null | undefined) {
 }
 
 export function useMpKfRoutingConfig(accountId: number | null | undefined, enabled = true) {
-  return useApiQuery(mpKfSessionContract.config, { query: { accountId: accountId ?? 0 } }, { enabled: enabled && !!accountId });
+  return useApiQuery(
+    mpKfSessionContract.config,
+    { query: { accountId: accountId ?? 0 } },
+    { enabled: enabled && !!accountId },
+  );
 }
 
 /** 会话状态流转同时改变工作台列表、概览计数与该会话详情 */
@@ -90,6 +96,7 @@ export function useRateMpKfSession() {
 /** 路由配置只影响后续分派，不改变已有会话 */
 export function useSaveMpKfRoutingConfig() {
   return useApiMutation(mpKfSessionContract.updateConfig, {
-    invalidate: (qc, _output, { query }) => void qc.invalidateQueries({ queryKey: mpKfRoutingConfigKeys.detail(query.accountId) }),
+    invalidate: (qc, _output, { query }) =>
+      void qc.invalidateQueries({ queryKey: mpKfRoutingConfigKeys.detail(query.accountId) }),
   });
 }

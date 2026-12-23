@@ -3,7 +3,10 @@ import { PgDialect } from 'drizzle-orm/pg-core';
 import type { JwtPayload } from '../../middleware/auth';
 
 const mocks = vi.hoisted(() => ({
-  remove: vi.fn(), select: vi.fn(), count: vi.fn(), getJob: vi.fn(),
+  remove: vi.fn(),
+  select: vi.fn(),
+  count: vi.fn(),
+  getJob: vi.fn(),
   user: { userId: 1, username: 'tenant-admin', roles: ['admin'], tenantId: 42 } as JwtPayload,
 }));
 vi.mock('../../db', () => ({ db: { select: mocks.select, $count: mocks.count } }));
@@ -25,10 +28,14 @@ beforeEach(() => {
   mocks.count.mockResolvedValue(7);
   mocks.select.mockReturnValue({ from: () => ({ where: () => ({ orderBy: () => ({ limit: async () => [] }) }) }) });
 });
-const compile = (condition: Parameters<PgDialect['sqlToQuery']>[0]) => new PgDialect({ casing: 'snake_case' }).sqlToQuery(condition);
+const compile = (condition: Parameters<PgDialect['sqlToQuery']>[0]) =>
+  new PgDialect({ casing: 'snake_case' }).sqlToQuery(condition);
 
 describe('manual log cleanup scope contracts', () => {
-  it.each([['operations', cleanOperationLogs, getCleanOperationLogsBeforeAudit], ['login', cleanLoginLogs, getCleanLoginLogsBeforeAudit]] as const)('%s all-clean retains tenant filtering and matches the audit scope', async (_name, clean, audit) => {
+  it.each([
+    ['operations', cleanOperationLogs, getCleanOperationLogsBeforeAudit],
+    ['login', cleanLoginLogs, getCleanLoginLogsBeforeAudit],
+  ] as const)('%s all-clean retains tenant filtering and matches the audit scope', async (_name, clean, audit) => {
     await expect(clean(0)).resolves.toBe(7);
     const where = mocks.remove.mock.calls[0][1];
     expect(compile(where).sql).toContain('tenant_id');
@@ -37,21 +44,27 @@ describe('manual log cleanup scope contracts', () => {
     expect(await audit(0)).toMatchObject({ days: 0, total: 7, sample: [] });
     expect(compile(mocks.count.mock.calls[0][1])).toEqual(compile(where));
   });
-  it.each([cleanOperationLogs, cleanLoginLogs])('positive retention cleanup keeps both date and tenant constraints', async clean => {
-    await clean(30);
-    const where = compile(mocks.remove.mock.calls[0][1]);
-    expect(where.sql).toContain('created_at');
-    expect(where.sql).toContain('tenant_id');
-    expect(where.params[1]).toBe(42);
-    expect(new Date(String(where.params[0])).getTime()).toBeCloseTo(Date.now() - 30 * 86_400_000, -3);
-  });
-  it.each([cleanOperationLogs, cleanLoginLogs])('a platform admin in a selected tenant still clears only that tenant', async clean => {
-    mocks.user.roles = ['super_admin'];
-    mocks.user.tenantId = null;
-    mocks.user.viewingTenantId = 53;
-    await clean(0);
-    expect(compile(mocks.remove.mock.calls[0][1]).params).toEqual([53]);
-  });
+  it.each([cleanOperationLogs, cleanLoginLogs])(
+    'positive retention cleanup keeps both date and tenant constraints',
+    async (clean) => {
+      await clean(30);
+      const where = compile(mocks.remove.mock.calls[0][1]);
+      expect(where.sql).toContain('created_at');
+      expect(where.sql).toContain('tenant_id');
+      expect(where.params[1]).toBe(42);
+      expect(new Date(String(where.params[0])).getTime()).toBeCloseTo(Date.now() - 30 * 86_400_000, -3);
+    },
+  );
+  it.each([cleanOperationLogs, cleanLoginLogs])(
+    'a platform admin in a selected tenant still clears only that tenant',
+    async (clean) => {
+      mocks.user.roles = ['super_admin'];
+      mocks.user.tenantId = null;
+      mocks.user.viewingTenantId = 53;
+      await clean(0);
+      expect(compile(mocks.remove.mock.calls[0][1]).params).toEqual([53]);
+    },
+  );
   it('per-task all-clean validates the task and deletes only its jobId', async () => {
     await expect(clearCronJobLogs(0, 9)).resolves.toBe(7);
     expect(mocks.getJob).toHaveBeenCalledWith(9);

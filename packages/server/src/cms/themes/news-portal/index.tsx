@@ -12,12 +12,37 @@
  */
 import type { ReactNode } from 'react';
 import type {
-  CmsBaseContext, CmsContentItem, CmsListContext, CmsDetailContext,
-  CmsPageContext, CmsSearchContext, CmsTagPageContext, CmsNotFoundContext,
-  CmsCustomPageContext, CmsInteractionPageContext,
+  CmsBaseContext,
+  CmsContentItem,
+  CmsListContext,
+  CmsDetailContext,
+  CmsPageContext,
+  CmsSearchContext,
+  CmsTagPageContext,
+  CmsNotFoundContext,
+  CmsCustomPageContext,
+  CmsInteractionPageContext,
   CmsTheme,
 } from '../types';
-import { SeoHead, Breadcrumbs, Pagination, ModelFieldTable, MediaBlock, ArticleNav, RelatedArticles, AttachmentList, FrontForm, ThemeFooterLinks, externalLinkProps, PublishedDate, SinglePageArticle, TagLinks, loadHomeBlocks, SearchResultLink, SearchResultList } from '../_shared';
+import {
+  SeoHead,
+  Breadcrumbs,
+  Pagination,
+  ModelFieldTable,
+  MediaBlock,
+  ArticleNav,
+  RelatedArticles,
+  AttachmentList,
+  FrontForm,
+  ThemeFooterLinks,
+  externalLinkProps,
+  PublishedDate,
+  SinglePageArticle,
+  TagLinks,
+  loadHomeBlocks,
+  SearchResultLink,
+  SearchResultList,
+} from '../_shared';
 import { BodyPagination, CommentsBlock, InteractionBar } from '../_shared/content-engagement';
 import { defineHomeTemplate } from '../sdk';
 import { renderCmsWidgetHtml } from '../widgets';
@@ -42,9 +67,18 @@ function NewsLayout({ ctx, currentUrl, children }: { ctx: CmsBaseContext; curren
         </header>
         <nav className="news-nav">
           <div className="w1200">
-            <a className={`nv${currentUrl === `${baseUrl}/` ? ' active' : ''}`} href={`${baseUrl}/`}>首页</a>
+            <a className={`nv${currentUrl === `${baseUrl}/` ? ' active' : ''}`} href={`${baseUrl}/`}>
+              首页
+            </a>
             {nav.map((item) => (
-              <a key={item.id} className={`nv${currentUrl === item.url ? ' active' : ''}`} href={item.url} target={item.target}>{item.name}</a>
+              <a
+                key={item.id}
+                className={`nv${currentUrl === item.url ? ' active' : ''}`}
+                href={item.url}
+                target={item.target}
+              >
+                {item.name}
+              </a>
             ))}
             <form className="nav-search" action={ctx.searchUrl} method="get">
               <input type="search" name="q" placeholder="搜索新闻" />
@@ -108,7 +142,11 @@ function NewsBox({ title, moreUrl, children }: { title: string; moreUrl?: string
     <section className="news-box">
       <div className="news-box-hd">
         <h2>{title}</h2>
-        {moreUrl ? <a className="more" href={moreUrl}>更多 »</a> : null}
+        {moreUrl ? (
+          <a className="more" href={moreUrl}>
+            更多 »
+          </a>
+        ) : null}
       </div>
       {children}
     </section>
@@ -130,11 +168,19 @@ const HomeTemplate = defineHomeTemplate({
       <NewsLayout ctx={ctx} currentUrl={`${ctx.baseUrl}/`}>
         {headline ? (
           <div className="headline">
-            <h2><a href={headline.url} {...externalProps(headline)}>{headline.title}</a></h2>
+            <h2>
+              <a href={headline.url} {...externalProps(headline)}>
+                {headline.title}
+              </a>
+            </h2>
             {headline.summary ? <p>{headline.summary}</p> : null}
             {headlineSubs.length > 0 ? (
               <div className="sub-links">
-                {headlineSubs.map((item) => <a key={item.id} href={item.url} {...externalProps(item)}>{item.title}</a>)}
+                {headlineSubs.map((item) => (
+                  <a key={item.id} href={item.url} {...externalProps(item)}>
+                    {item.title}
+                  </a>
+                ))}
               </div>
             ) : null}
           </div>
@@ -159,17 +205,27 @@ const HomeTemplate = defineHomeTemplate({
               <h2>热点排行</h2>
               <ul className="rank-list">
                 {hotItems.slice(0, 10).map((item) => (
-                  <li key={item.id}><a href={item.url} {...externalProps(item)}>{item.title}</a></li>
+                  <li key={item.id}>
+                    <a href={item.url} {...externalProps(item)}>
+                      {item.title}
+                    </a>
+                  </li>
                 ))}
               </ul>
             </div>
-            {ctx.homeSidebar ? <div dangerouslySetInnerHTML={{ __html: renderCmsWidgetHtml(ctx.homeSidebar) }} /> : null}
+            {ctx.homeSidebar ? (
+              <div dangerouslySetInnerHTML={{ __html: renderCmsWidgetHtml(ctx.homeSidebar) }} />
+            ) : null}
             {ctx.recommended.length > 0 ? (
               <div className="rank-box">
                 <h2>编辑推荐</h2>
                 <ul className="rank-list">
                   {ctx.recommended.slice(0, 8).map((item) => (
-                    <li key={item.id}><a href={item.url} {...externalProps(item)}>{item.title}</a></li>
+                    <li key={item.id}>
+                      <a href={item.url} {...externalProps(item)}>
+                        {item.title}
+                      </a>
+                    </li>
                   ))}
                 </ul>
               </div>
@@ -189,25 +245,31 @@ function ListTemplate(ctx: CmsListContext) {
       <Breadcrumbs items={ctx.breadcrumbs} />
       <h1 className="page-title">{ctx.channel.name}</h1>
       <div className="content-list">
-        {ctx.items.length === 0 ? <div className="empty">暂无内容</div> : ctx.items.map((item) => (
-          <div className="content-item" key={item.id}>
-            {(item.coverThumb || item.coverImage) ? <img className="thumb" src={item.coverThumb ?? item.coverImage ?? ''} alt="" loading="lazy" /> : null}
-            <div className="ci-body">
-              <h3>
-                <a href={item.url} {...externalProps(item)}>
-                  {item.isTop ? <span className="top-badge">置顶</span> : null}
-                  {item.title}
-                </a>
-              </h3>
-              {item.summary ? <div className="abs">{item.summary}</div> : null}
-              <div className="meta">
-                {item.source ? <span>{item.source}</span> : null}
-                {item.publishedAt ? <time>{item.publishedAt.slice(0, 16)}</time> : null}
-                <span>{item.viewCount} 阅读</span>
+        {ctx.items.length === 0 ? (
+          <div className="empty">暂无内容</div>
+        ) : (
+          ctx.items.map((item) => (
+            <div className="content-item" key={item.id}>
+              {item.coverThumb || item.coverImage ? (
+                <img className="thumb" src={item.coverThumb ?? item.coverImage ?? ''} alt="" loading="lazy" />
+              ) : null}
+              <div className="ci-body">
+                <h3>
+                  <a href={item.url} {...externalProps(item)}>
+                    {item.isTop ? <span className="top-badge">置顶</span> : null}
+                    {item.title}
+                  </a>
+                </h3>
+                {item.summary ? <div className="abs">{item.summary}</div> : null}
+                <div className="meta">
+                  {item.source ? <span>{item.source}</span> : null}
+                  {item.publishedAt ? <time>{item.publishedAt.slice(0, 16)}</time> : null}
+                  <span>{item.viewCount} 阅读</span>
+                </div>
               </div>
             </div>
-          </div>
-        ))}
+          ))
+        )}
       </div>
       <Pagination p={ctx.pagination} />
     </NewsLayout>
@@ -221,7 +283,9 @@ function ListHeadlineTemplate(ctx: CmsListContext) {
     <NewsLayout ctx={ctx} currentUrl={ctx.channel.url}>
       <Breadcrumbs items={ctx.breadcrumbs} />
       <h1 className="page-title">{ctx.channel.name}</h1>
-      {ctx.items.length === 0 ? <div className="empty">暂无内容</div> : (
+      {ctx.items.length === 0 ? (
+        <div className="empty">暂无内容</div>
+      ) : (
         <div className="headline-cols">
           <NewsList items={ctx.items} showTop />
         </div>
@@ -238,14 +302,20 @@ function ListPhotoTemplate(ctx: CmsListContext) {
     <NewsLayout ctx={ctx} currentUrl={ctx.channel.url}>
       <Breadcrumbs items={ctx.breadcrumbs} />
       <h1 className="page-title">{ctx.channel.name}</h1>
-      {ctx.items.length === 0 ? <div className="empty">暂无内容</div> : (
+      {ctx.items.length === 0 ? (
+        <div className="empty">暂无内容</div>
+      ) : (
         <div className="photo-grid">
           {ctx.items.map((item) => (
             <a className="photo-card" key={item.id} href={item.url} {...externalProps(item)}>
-              {(item.coverThumb || item.coverImage)
-                ? <img className="ph" src={item.coverThumb ?? item.coverImage ?? ''} alt={item.title} loading="lazy" />
-                : <span className="ph" />}
-              {item.contentType === 'album' && item.imageCount > 0 ? <span className="count-badge">{item.imageCount} 图</span> : null}
+              {item.coverThumb || item.coverImage ? (
+                <img className="ph" src={item.coverThumb ?? item.coverImage ?? ''} alt={item.title} loading="lazy" />
+              ) : (
+                <span className="ph" />
+              )}
+              {item.contentType === 'album' && item.imageCount > 0 ? (
+                <span className="count-badge">{item.imageCount} 图</span>
+              ) : null}
               {item.contentType === 'media' ? <span className="count-badge">▶ 视频</span> : null}
               <span className="cap">
                 <h3>{item.title}</h3>
@@ -341,8 +411,12 @@ function SearchTemplate(ctx: CmsSearchContext) {
         renderItem={(r) => (
           <div className="content-item" key={r.id}>
             <div className="ci-body">
-              <h3><SearchResultLink result={r} baseUrl={ctx.baseUrl} /></h3>
-              <div className="meta"><PublishedDate value={r.publishedAt} /></div>
+              <h3>
+                <SearchResultLink result={r} baseUrl={ctx.baseUrl} />
+              </h3>
+              <div className="meta">
+                <PublishedDate value={r.publishedAt} />
+              </div>
             </div>
           </div>
         )}
@@ -356,7 +430,9 @@ function TagTemplate(ctx: CmsTagPageContext) {
   return (
     <NewsLayout ctx={ctx}>
       <Breadcrumbs items={ctx.breadcrumbs} />
-      <h1 className="page-title">标签：{ctx.tag.name}（{ctx.tag.contentCount}）</h1>
+      <h1 className="page-title">
+        标签：{ctx.tag.name}（{ctx.tag.contentCount}）
+      </h1>
       <NewsList items={ctx.items} />
       <Pagination p={ctx.pagination} />
     </NewsLayout>
@@ -367,9 +443,15 @@ function NotFoundTemplate(ctx: CmsNotFoundContext) {
   return (
     <NewsLayout ctx={ctx}>
       <div className="empty">
-        <h1 className="page-title" style={{ display: 'inline-block' }}>404 页面不存在</h1>
+        <h1 className="page-title" style={{ display: 'inline-block' }}>
+          404 页面不存在
+        </h1>
         <p>您访问的页面不存在或已被移除：{ctx.path}</p>
-        <p><a href={`${ctx.baseUrl}/`} style={{ color: 'var(--primary)' }}>返回首页</a></p>
+        <p>
+          <a href={`${ctx.baseUrl}/`} style={{ color: 'var(--primary)' }}>
+            返回首页
+          </a>
+        </p>
       </div>
     </NewsLayout>
   );
@@ -394,7 +476,14 @@ function InteractionTemplate(ctx: CmsInteractionPageContext) {
         <h1>{interaction.title}</h1>
         {interaction.description ? <p className="survey-desc">{interaction.description}</p> : null}
         {interaction.participantScope === 'member' ? <p className="survey-hint">本互动仅限登录会员参与</p> : null}
-        <div className="cms-interaction" data-island="survey" data-site={ctx.site.code} data-site-id={ctx.site.id} data-code={interaction.code} data-member-submit-api={ctx.submit.memberSubmitApi}>
+        <div
+          className="cms-interaction"
+          data-island="survey"
+          data-site={ctx.site.code}
+          data-site-id={ctx.site.id}
+          data-code={interaction.code}
+          data-member-submit-api={ctx.submit.memberSubmitApi}
+        >
           <noscript>请启用 JavaScript 后参与互动。</noscript>
         </div>
       </article>
@@ -425,14 +514,36 @@ export const newsPortalTheme: CmsTheme = {
     'detail-wide': { label: '宽幅版式（视频/图集）', component: DetailWideTemplate },
   },
   settingsSchema: [
-    { name: 'slogan', label: '报头口号', fieldType: 'text', group: '页头', placeholder: '如 权威发布 · 深度报道', description: '报头下方的口号文字，留空不显示' },
-    { name: 'homeChannels', label: '首页栏目区块', fieldType: 'text', group: '首页', placeholder: '如 bsyw,mszh,cjjj', description: '逗号分隔栏目标识（最多 6 个）：第 1 个为头条+主栏区块，其余按两列区块排布；留空回落全站最新发布' },
-    { name: 'footerText', label: '页脚附加文案', fieldType: 'textarea', group: '页脚', placeholder: '报社地址、新闻热线等，支持多行' },
+    {
+      name: 'slogan',
+      label: '报头口号',
+      fieldType: 'text',
+      group: '页头',
+      placeholder: '如 权威发布 · 深度报道',
+      description: '报头下方的口号文字，留空不显示',
+    },
+    {
+      name: 'homeChannels',
+      label: '首页栏目区块',
+      fieldType: 'text',
+      group: '首页',
+      placeholder: '如 bsyw,mszh,cjjj',
+      description: '逗号分隔栏目标识（最多 6 个）：第 1 个为头条+主栏区块，其余按两列区块排布；留空回落全站最新发布',
+    },
+    {
+      name: 'footerText',
+      label: '页脚附加文案',
+      fieldType: 'textarea',
+      group: '页脚',
+      placeholder: '报社地址、新闻热线等，支持多行',
+    },
   ],
-  widgetSlots: [{
-    key: 'home.sidebar',
-    label: '首页侧栏',
-    allowedTypes: ['manual-list'],
-    rendererKeys: [...CMS_WIDGET_RENDERER_KEYS],
-  }],
+  widgetSlots: [
+    {
+      key: 'home.sidebar',
+      label: '首页侧栏',
+      allowedTypes: ['manual-list'],
+      rendererKeys: [...CMS_WIDGET_RENDERER_KEYS],
+    },
+  ],
 };

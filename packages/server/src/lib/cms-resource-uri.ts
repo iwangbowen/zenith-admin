@@ -40,11 +40,15 @@ export function parseCmsResourceUri(value: unknown): number | null {
 export function extractCmsResourceIds(value: unknown): number[] {
   const ids = new Set<number>();
   const pinned = (item: unknown): void => {
-    if (Array.isArray(item)) { item.forEach(pinned); return; }
+    if (Array.isArray(item)) {
+      item.forEach(pinned);
+      return;
+    }
     if (!item || typeof item !== 'object') return;
     for (const [key, child] of Object.entries(item)) {
       if (key === 'assetVersions' && child && typeof child === 'object' && !Array.isArray(child)) {
-        for (const id of Object.keys(child)) if (/^[1-9]\d*$/.test(id) && Number.isSafeInteger(Number(id))) ids.add(Number(id));
+        for (const id of Object.keys(child))
+          if (/^[1-9]\d*$/.test(id) && Number.isSafeInteger(Number(id))) ids.add(Number(id));
       } else pinned(child);
     }
   };
@@ -62,9 +66,7 @@ export function extractCmsResourceIds(value: unknown): number[] {
  * 字段级引用提取：返回 `{ field, resourceId }` 列表。
  * field 取顶层字段名（如 coverImage / body / extend），与反向索引的唯一键粒度一致。
  */
-export function extractCmsResourceRefFields(
-  fields: Record<string, unknown>,
-): { field: string; resourceId: number }[] {
+export function extractCmsResourceRefFields(fields: Record<string, unknown>): { field: string; resourceId: number }[] {
   const out: { field: string; resourceId: number }[] = [];
   for (const [field, value] of Object.entries(fields)) {
     for (const resourceId of extractCmsResourceIds(value)) out.push({ field, resourceId });

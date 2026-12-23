@@ -47,7 +47,14 @@ export type BorderRadiusPreference = (typeof BORDER_RADII)[number];
 export const THEME_MODES = ['light', 'dark', 'system'] as const;
 export type ThemeMode = (typeof THEME_MODES)[number];
 export const THEME_TRANSITION_ANIMATIONS = [
-  'circle', 'fade', 'horizontal-reveal', 'vertical-reveal', 'diagonal-reveal', 'slide-fade', 'zoom', 'none',
+  'circle',
+  'fade',
+  'horizontal-reveal',
+  'vertical-reveal',
+  'diagonal-reveal',
+  'slide-fade',
+  'zoom',
+  'none',
 ] as const;
 export type ThemeTransitionAnimation = (typeof THEME_TRANSITION_ANIMATIONS)[number];
 export const THEME_TRANSITION_ANIMATION_LABELS: Record<ThemeTransitionAnimation, string> = {
@@ -93,9 +100,22 @@ export function scheduleTimeToMinutes(value: string): number {
   return hours * 60 + minutes;
 }
 export const LOADING_STYLES = [
-  'grid', 'flip', 'dots', 'ring', 'bars', 'spinner', 'bounce', 'ripple', 'progress',
-  'orbit', 'travel', 'ellipsis',
-  'carousel', 'landing', 'pendulum', 'marquee',
+  'grid',
+  'flip',
+  'dots',
+  'ring',
+  'bars',
+  'spinner',
+  'bounce',
+  'ripple',
+  'progress',
+  'orbit',
+  'travel',
+  'ellipsis',
+  'carousel',
+  'landing',
+  'pendulum',
+  'marquee',
 ] as const;
 export type LoadingStyle = (typeof LOADING_STYLES)[number];
 export const LOADING_STYLE_OPTIONS = [
@@ -142,13 +162,29 @@ export const DARK_SURFACE_TONE_OPTIONS = [
 ] as const;
 export const DESKTOP_NOTIFICATION_CONTENTS = ['summary', 'type'] as const;
 export type DesktopNotificationContent = (typeof DESKTOP_NOTIFICATION_CONTENTS)[number];
-export const NOTIFICATION_SOUND_STYLES = ['chime', 'ding', 'pop', 'arpeggio', 'woodblock', 'windchime', 'lowtone'] as const;
+export const NOTIFICATION_SOUND_STYLES = [
+  'chime',
+  'ding',
+  'pop',
+  'arpeggio',
+  'woodblock',
+  'windchime',
+  'lowtone',
+] as const;
 export type NotificationSoundStyle = (typeof NOTIFICATION_SOUND_STYLES)[number];
 export const NOTIFICATION_SOUND_STYLE_LABELS: Record<NotificationSoundStyle, string> = {
-  chime: '清脆双音', ding: '单音提示', pop: '轻柔气泡',
-  arpeggio: '上扬三连音', woodblock: '木鱼敲击', windchime: '风铃余韵', lowtone: '低沉提示',
+  chime: '清脆双音',
+  ding: '单音提示',
+  pop: '轻柔气泡',
+  arpeggio: '上扬三连音',
+  woodblock: '木鱼敲击',
+  windchime: '风铃余韵',
+  lowtone: '低沉提示',
 };
-export const NOTIFICATION_SOUND_STYLE_OPTIONS = NOTIFICATION_SOUND_STYLES.map((value) => ({ value, label: NOTIFICATION_SOUND_STYLE_LABELS[value] }));
+export const NOTIFICATION_SOUND_STYLE_OPTIONS = NOTIFICATION_SOUND_STYLES.map((value) => ({
+  value,
+  label: NOTIFICATION_SOUND_STYLE_LABELS[value],
+}));
 export const DEFAULT_NOTIFICATION_SOUND_STYLE: NotificationSoundStyle = 'chime';
 export const DEFAULT_THEME_COLOR = 'blue';
 export const FILES_VIEW_MODES = ['list', 'grid'] as const;

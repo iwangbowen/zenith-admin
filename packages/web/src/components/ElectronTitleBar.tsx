@@ -42,19 +42,21 @@ export default function ElectronTitleBar() {
   return (
     <div
       className="electron-titlebar"
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        height: 32,
-        background: 'var(--color-layout-bg, #f5f5f5)',
-        borderBottom: '1px solid var(--semi-color-border)',
-        userSelect: 'none',
-        // oxlint-disable-next-line typescript/no-explicit-any
-        WebkitAppRegion: 'drag' as any,
-        flexShrink: 0,
-        zIndex: 100,
-      } as React.CSSProperties}
+      style={
+        {
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          height: 32,
+          background: 'var(--color-layout-bg, #f5f5f5)',
+          borderBottom: '1px solid var(--semi-color-border)',
+          userSelect: 'none',
+          // oxlint-disable-next-line typescript/no-explicit-any
+          WebkitAppRegion: 'drag' as any,
+          flexShrink: 0,
+          zIndex: 100,
+        } as React.CSSProperties
+      }
     >
       {/* 应用名称 */}
       <span style={{ paddingLeft: 12, fontSize: 12, color: 'var(--semi-color-text-1)', fontWeight: 500 }}>
@@ -70,9 +72,24 @@ export default function ElectronTitleBar() {
           type="button"
           title="最小化"
           onClick={() => api.minimize()}
-          style={{ width: 46, height: 32, border: 'none', background: 'transparent', color: 'var(--semi-color-text-1)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'background 0.15s' }}
-          onMouseEnter={(e) => { e.currentTarget.style.background = 'var(--semi-color-fill-1)'; }}
-          onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; }}
+          style={{
+            width: 46,
+            height: 32,
+            border: 'none',
+            background: 'transparent',
+            color: 'var(--semi-color-text-1)',
+            cursor: 'pointer',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            transition: 'background 0.15s',
+          }}
+          onMouseEnter={(e) => {
+            e.currentTarget.style.background = 'var(--semi-color-fill-1)';
+          }}
+          onMouseLeave={(e) => {
+            e.currentTarget.style.background = 'transparent';
+          }}
         >
           <Minus size={12} />
         </button>
@@ -80,9 +97,24 @@ export default function ElectronTitleBar() {
           type="button"
           title={isMaximized ? '还原' : '最大化'}
           onClick={() => api.maximize()}
-          style={{ width: 46, height: 32, border: 'none', background: 'transparent', color: 'var(--semi-color-text-1)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'background 0.15s' }}
-          onMouseEnter={(e) => { e.currentTarget.style.background = 'var(--semi-color-fill-1)'; }}
-          onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; }}
+          style={{
+            width: 46,
+            height: 32,
+            border: 'none',
+            background: 'transparent',
+            color: 'var(--semi-color-text-1)',
+            cursor: 'pointer',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            transition: 'background 0.15s',
+          }}
+          onMouseEnter={(e) => {
+            e.currentTarget.style.background = 'var(--semi-color-fill-1)';
+          }}
+          onMouseLeave={(e) => {
+            e.currentTarget.style.background = 'transparent';
+          }}
         >
           <Square size={isMaximized ? 10 : 12} />
         </button>
@@ -90,9 +122,26 @@ export default function ElectronTitleBar() {
           type="button"
           title="关闭"
           onClick={() => api.close()}
-          style={{ width: 46, height: 32, border: 'none', background: 'transparent', color: 'var(--semi-color-text-1)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'background 0.15s, color 0.15s' }}
-          onMouseEnter={(e) => { e.currentTarget.style.background = '#e81123'; e.currentTarget.style.color = '#fff'; }}
-          onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; e.currentTarget.style.color = 'var(--semi-color-text-1)'; }}
+          style={{
+            width: 46,
+            height: 32,
+            border: 'none',
+            background: 'transparent',
+            color: 'var(--semi-color-text-1)',
+            cursor: 'pointer',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            transition: 'background 0.15s, color 0.15s',
+          }}
+          onMouseEnter={(e) => {
+            e.currentTarget.style.background = '#e81123';
+            e.currentTarget.style.color = '#fff';
+          }}
+          onMouseLeave={(e) => {
+            e.currentTarget.style.background = 'transparent';
+            e.currentTarget.style.color = 'var(--semi-color-text-1)';
+          }}
         >
           <X size={12} />
         </button>

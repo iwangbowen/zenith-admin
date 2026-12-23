@@ -13,9 +13,8 @@ export interface CmsFormCaptchaRenderConfig {
 }
 
 export function resolveCmsFormCaptcha(form: CmsFormRow, site: CmsSiteRow): CmsFormCaptchaRenderConfig {
-  const provider: CmsResolvedCaptchaProvider = form.captchaProvider === 'inherit'
-    ? (isCaptchaEnabled(site) ? 'math' : 'none')
-    : form.captchaProvider;
+  const provider: CmsResolvedCaptchaProvider =
+    form.captchaProvider === 'inherit' ? (isCaptchaEnabled(site) ? 'math' : 'none') : form.captchaProvider;
   return {
     provider,
     siteKey: provider === 'turnstile' ? (form.turnstileSiteKey ?? null) : null,
@@ -33,9 +32,12 @@ export async function verifyCmsFormCaptcha(input: {
     provider: config.provider,
     captchaId: typeof input.raw.captchaId === 'string' ? input.raw.captchaId : undefined,
     captchaAnswer: typeof input.raw.captchaAnswer === 'string' ? input.raw.captchaAnswer : undefined,
-    turnstileToken: typeof input.raw['cf-turnstile-response'] === 'string'
-      ? input.raw['cf-turnstile-response']
-      : (typeof input.raw.turnstileToken === 'string' ? input.raw.turnstileToken : undefined),
+    turnstileToken:
+      typeof input.raw['cf-turnstile-response'] === 'string'
+        ? input.raw['cf-turnstile-response']
+        : typeof input.raw.turnstileToken === 'string'
+          ? input.raw.turnstileToken
+          : undefined,
     turnstileSecret: input.form.turnstileSecret,
     ip: input.ip,
   });

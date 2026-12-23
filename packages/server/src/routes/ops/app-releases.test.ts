@@ -81,7 +81,12 @@ const statsMock = vi.mocked(getAppReleaseStats);
 const detailMock = vi.mocked(getAppRelease);
 const allAppsMock = vi.mocked(listAllClientApps);
 
-const emptyStats = { totals: { checks: 0, downloads: 0, devices: 0, installSuccess: 0, installFail: 0 }, trend: [], platforms: [], versions: [] };
+const emptyStats = {
+  totals: { checks: 0, downloads: 0, devices: 0, installSuccess: 0, installFail: 0 },
+  trend: [],
+  platforms: [],
+  versions: [],
+};
 
 /** 与 routes/ops/index.ts 保持同一挂载顺序：静态子资源前缀先于 /api/app-releases 根 */
 function buildApp() {
@@ -138,8 +143,18 @@ describe('GET /api/app-releases/apps/all - 静态子路径', () => {
 describe('GET /api/app-releases/releases/{id} - 参数路由', () => {
   it('→ 200 返回版本详情', async () => {
     const release = {
-      id: 12, appId: 1, channel: 'stable', version: '1.2.3', notes: null, status: 'draft', mandatory: false,
-      minVersion: null, rolloutPercent: 100, publishedAt: null, createdAt: '2026-01-01 00:00:00', updatedAt: '2026-01-01 00:00:00',
+      id: 12,
+      appId: 1,
+      channel: 'stable',
+      version: '1.2.3',
+      notes: null,
+      status: 'draft',
+      mandatory: false,
+      minVersion: null,
+      rolloutPercent: 100,
+      publishedAt: null,
+      createdAt: '2026-01-01 00:00:00',
+      updatedAt: '2026-01-01 00:00:00',
     };
     detailMock.mockResolvedValue(release as never);
 

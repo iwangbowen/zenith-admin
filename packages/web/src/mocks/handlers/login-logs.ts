@@ -25,7 +25,7 @@ function buildLoginLogStats(days: number) {
     };
   };
 
-  const countBy = <T,>(arr: T[], keyFn: (x: T) => string | null | undefined) => {
+  const countBy = <T>(arr: T[], keyFn: (x: T) => string | null | undefined) => {
     const m = new Map<string, number>();
     for (const x of arr) {
       const k = keyFn(x);
@@ -60,20 +60,41 @@ function buildLoginLogStats(days: number) {
     summary: summarize(logs),
     prevSummary: summarize(prevLogs),
     dailyStats,
-    userStats: countBy(logs, (l) => l.username).slice(0, 10).map((x) => ({ username: x.key, count: x.count })),
-    ipStats: countBy(logs, (l) => l.ip).slice(0, 10).map((x) => ({ ip: x.key, count: x.count })),
-    ipFailStats: countBy(logs.filter((l) => l.status === 'fail'), (l) => l.ip).slice(0, 10).map((x) => ({ ip: x.key, count: x.count })),
+    userStats: countBy(logs, (l) => l.username)
+      .slice(0, 10)
+      .map((x) => ({ username: x.key, count: x.count })),
+    ipStats: countBy(logs, (l) => l.ip)
+      .slice(0, 10)
+      .map((x) => ({ ip: x.key, count: x.count })),
+    ipFailStats: countBy(
+      logs.filter((l) => l.status === 'fail'),
+      (l) => l.ip,
+    )
+      .slice(0, 10)
+      .map((x) => ({ ip: x.key, count: x.count })),
     browserStats: countBy(logs, (l) => l.browser).map((x) => ({ browser: x.key, count: x.count })),
     osStats: countBy(logs, (l) => l.os).map((x) => ({ os: x.key, count: x.count })),
     hourlyStats,
-    failReasonStats: countBy(logs.filter((l) => l.status === 'fail'), (l) => l.message).slice(0, 8).map((x) => ({ message: x.key, count: x.count })),
-    locationStats: countBy(logs, (l) => l.location).slice(0, 10).map((x) => ({ location: x.key, count: x.count })),
+    failReasonStats: countBy(
+      logs.filter((l) => l.status === 'fail'),
+      (l) => l.message,
+    )
+      .slice(0, 8)
+      .map((x) => ({ message: x.key, count: x.count })),
+    locationStats: countBy(logs, (l) => l.location)
+      .slice(0, 10)
+      .map((x) => ({ location: x.key, count: x.count })),
     dowHourStats: Array.from({ length: 7 }, (_, d) =>
       Array.from({ length: 24 }, (_, h) => ({ dow: d + 1, hour: h, count: dowHourMap.get(`${d + 1}-${h}`) ?? 0 })),
     ).flat(),
-    resolutionStats: countBy(logs, (l) => (l.screenWidth != null && l.screenHeight != null ? `${l.screenWidth}×${l.screenHeight}` : null))
-      .slice(0, 8).map((x) => ({ resolution: x.key, count: x.count })),
-    gpuStats: countBy(logs, (l) => l.gpu).slice(0, 8).map((x) => ({ gpu: x.key, count: x.count })),
+    resolutionStats: countBy(logs, (l) =>
+      l.screenWidth != null && l.screenHeight != null ? `${l.screenWidth}×${l.screenHeight}` : null,
+    )
+      .slice(0, 8)
+      .map((x) => ({ resolution: x.key, count: x.count })),
+    gpuStats: countBy(logs, (l) => l.gpu)
+      .slice(0, 8)
+      .map((x) => ({ gpu: x.key, count: x.count })),
   };
 }
 
@@ -102,10 +123,7 @@ export const loginLogsHandlers = [
   mock(loginLogContract.clean, ({ query, ok }) => {
     const days = query.days ?? 180;
     const cutoff = new Date(Date.now() - days * 24 * 3600 * 1000);
-    const deleted = removeWhere(
-      mockLoginLogs,
-      (log) => days === 0 || new Date(log.createdAt) < cutoff,
-    );
+    const deleted = removeWhere(mockLoginLogs, (log) => days === 0 || new Date(log.createdAt) < cutoff);
     return ok(null, `共删除 ${deleted} 条登录日志`);
   }),
 ];

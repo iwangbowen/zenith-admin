@@ -27,7 +27,8 @@ import { systemSchedulerRuns } from '../../db/schema';
 function chain(result: unknown[]): any {
   const c: Record<string, unknown> = {};
   for (const m of ['from', 'where', 'orderBy', 'groupBy', 'limit', 'as', 'crossJoinLateral']) c[m] = vi.fn(() => c);
-  c.then = (resolve: (v: unknown) => unknown, reject?: (e: unknown) => unknown) => Promise.resolve(result).then(resolve, reject);
+  c.then = (resolve: (v: unknown) => unknown, reject?: (e: unknown) => unknown) =>
+    Promise.resolve(result).then(resolve, reject);
   return c;
 }
 
@@ -50,7 +51,12 @@ describe('cleanupSystemSchedulerRuns', () => {
   it('limits age cleanup to the selected task and preserves running records', async () => {
     const clock = vi.spyOn(Date, 'now').mockReturnValue(new Date('2026-11-13T08:00:00Z').getTime());
     try {
-      await expect(cleanupSystemSchedulerRuns({ taskName: 'cleanup', days: 30 })).resolves.toMatchObject({ deletedByAge: 3, deletedByCount: 0, totalBefore: 8, totalAfter: 5 });
+      await expect(cleanupSystemSchedulerRuns({ taskName: 'cleanup', days: 30 })).resolves.toMatchObject({
+        deletedByAge: 3,
+        deletedByCount: 0,
+        totalBefore: 8,
+        totalAfter: 5,
+      });
       expect(deleteLogRows.mock.calls[0][0]).toBe(systemSchedulerRuns);
       const query = new PgDialect({ casing: 'snake_case' }).sqlToQuery(deleteLogRows.mock.calls[0][1]);
       expect(query.sql).toContain('"system_scheduler_runs"."task_name" =');
@@ -63,18 +69,26 @@ describe('cleanupSystemSchedulerRuns', () => {
     }
   });
 
-  it.each([undefined, 'cleanup'])('clears all finished runs without age or count pruning (task=%s)', async taskName => {
-    await cleanupSystemSchedulerRuns({ taskName, days: 0 });
-    const query = new PgDialect({ casing: 'snake_case' }).sqlToQuery(deleteLogRows.mock.calls[0][1]);
-    expect(query.sql).toContain('"system_scheduler_runs"."status" <>');
-    expect(query.sql).not.toContain('started_at');
-    expect(query.params).toEqual(taskName ? [taskName, 'running'] : ['running']);
-    expect(execute).not.toHaveBeenCalled();
-  });
+  it.each([undefined, 'cleanup'])(
+    'clears all finished runs without age or count pruning (task=%s)',
+    async (taskName) => {
+      await cleanupSystemSchedulerRuns({ taskName, days: 0 });
+      const query = new PgDialect({ casing: 'snake_case' }).sqlToQuery(deleteLogRows.mock.calls[0][1]);
+      expect(query.sql).toContain('"system_scheduler_runs"."status" <>');
+      expect(query.sql).not.toContain('started_at');
+      expect(query.params).toEqual(taskName ? [taskName, 'running'] : ['running']);
+      expect(execute).not.toHaveBeenCalled();
+    },
+  );
 
   it('keeps automatic retention policy cleanup when no days are provided', async () => {
     count.mockReset().mockResolvedValueOnce(8).mockResolvedValueOnce(5).mockResolvedValueOnce(4);
-    await expect(cleanupSystemSchedulerRuns()).resolves.toMatchObject({ deletedByAge: 3, deletedByCount: 1, totalBefore: 8, totalAfter: 4 });
+    await expect(cleanupSystemSchedulerRuns()).resolves.toMatchObject({
+      deletedByAge: 3,
+      deletedByCount: 1,
+      totalBefore: 8,
+      totalAfter: 4,
+    });
     expect(deleteLogRows).not.toHaveBeenCalled();
     expect(execute).toHaveBeenCalledTimes(2);
     for (const [statement] of execute.mock.calls) {
@@ -83,14 +97,26 @@ describe('cleanupSystemSchedulerRuns', () => {
   });
 
   it('rejects an unregistered task before counting or deleting', async () => {
-    await expect(cleanupSystemSchedulerRuns({ taskName: 'missing', days: 0 })).rejects.toThrow('系统调度任务不存在或尚未注册');
+    await expect(cleanupSystemSchedulerRuns({ taskName: 'missing', days: 0 })).rejects.toThrow(
+      '系统调度任务不存在或尚未注册',
+    );
     expect(count).not.toHaveBeenCalled();
     expect(deleteLogRows).not.toHaveBeenCalled();
   });
 });
 
-function queueSelects(results: { stats?: unknown[]; configs?: unknown[]; latest?: unknown[]; latestAlert?: unknown[] }) {
-  const byCall: Record<number, unknown[]> = { 1: results.stats ?? [], 2: results.configs ?? [], 5: results.latest ?? [], 8: results.latestAlert ?? [] };
+function queueSelects(results: {
+  stats?: unknown[];
+  configs?: unknown[];
+  latest?: unknown[];
+  latestAlert?: unknown[];
+}) {
+  const byCall: Record<number, unknown[]> = {
+    1: results.stats ?? [],
+    2: results.configs ?? [],
+    5: results.latest ?? [],
+    8: results.latestAlert ?? [],
+  };
   let call = 0;
   select.mockImplementation(() => chain(byCall[++call] ?? []));
 }
@@ -157,7 +183,9 @@ describe('listSystemSchedulerTasks', () => {
     queueSelects({
       stats: [{ taskName: 'task-3', totalRuns: 5, successCount: 4, failedCount: 1, alertCount: 1 }],
       latest: [runRow('task-3', { id: 9, status: 'failed', errorMessage: 'boom' }), runRow('task-7', { id: 8 })],
-      latestAlert: [runRow('task-3', { id: 5, alertedAt: new Date('2026-03-01T07:00:00Z'), alertMessage: '连续失败 1 次' })],
+      latestAlert: [
+        runRow('task-3', { id: 5, alertedAt: new Date('2026-03-01T07:00:00Z'), alertMessage: '连续失败 1 次' }),
+      ],
     });
 
     const tasks = await listSystemSchedulerTasks();

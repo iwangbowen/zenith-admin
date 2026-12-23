@@ -2,7 +2,11 @@ import { DEFAULT_UPLOAD_ALLOWED_TYPES } from '@zenith/shared/settings';
 import { guessMimeTypeFromName } from '@/utils/file-mime';
 
 function mimeTypes(extensions: string[]): string[] {
-  return [...new Set(extensions.map((ext) => guessMimeTypeFromName(`file.${ext}`)).filter((mime): mime is string => mime !== null))];
+  return [
+    ...new Set(
+      extensions.map((ext) => guessMimeTypeFromName(`file.${ext}`)).filter((mime): mime is string => mime !== null),
+    ),
+  ];
 }
 
 export const UPLOAD_MIME_PRESETS = [
@@ -12,7 +16,10 @@ export const UPLOAD_MIME_PRESETS = [
   { label: 'Office', types: mimeTypes(['doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx']) },
   { label: 'PDF', types: mimeTypes(['pdf']) },
   { label: '文本 / 数据', types: [...mimeTypes(['txt', 'csv', 'tsv', 'md', 'json', 'xml', 'yaml']), 'text/vtt'] },
-  { label: '压缩包', types: [...mimeTypes(['zip', 'zipx', 'rar', '7z', 'tar', 'gz', 'bz2', 'xz']), 'application/x-rar-compressed'] },
+  {
+    label: '压缩包',
+    types: [...mimeTypes(['zip', 'zipx', 'rar', '7z', 'tar', 'gz', 'bz2', 'xz']), 'application/x-rar-compressed'],
+  },
   { label: '常用类型', types: DEFAULT_UPLOAD_ALLOWED_TYPES },
 ] as const;
 

@@ -23,10 +23,7 @@ export function collectTreeKeys(nodes: readonly TreeExpansionNode[]): TreeRowKey
  * `allKeys` 为空时一律返回 false：否则数据清空（筛选无结果 / 尚未加载）后，
  * 残留的旧展开 key 会让空树显示「全部折叠」。
  */
-export function isAllKeysExpanded(
-  expandedKeys: readonly unknown[],
-  allKeys: readonly unknown[],
-): boolean {
+export function isAllKeysExpanded(expandedKeys: readonly unknown[], allKeys: readonly unknown[]): boolean {
   return allKeys.length > 0 && expandedKeys.length >= allKeys.length;
 }
 
@@ -83,18 +80,13 @@ export function useTreeExpansion<T>(
   data: readonly T[],
   options: UseTreeExpansionOptions<T> & { readonly collectKeys: (nodes: readonly T[]) => TreeRowKey[] },
 ): UseTreeExpansionReturn;
-export function useTreeExpansion<T>(
-  data: readonly T[],
-  options?: UseTreeExpansionOptions<T>,
-): UseTreeExpansionReturn {
+export function useTreeExpansion<T>(data: readonly T[], options?: UseTreeExpansionOptions<T>): UseTreeExpansionReturn {
   const collectKeys = options?.collectKeys;
   const getRowKey = options?.getRowKey;
   const [expandedRowKeys, setExpandedRowKeys] = useState<TreeRowKey[]>([]);
 
   const allRowKeys = useMemo(
-    () => (collectKeys
-      ? collectKeys(data)
-      : collectTreeKeys(data as readonly TreeExpansionNode[])),
+    () => (collectKeys ? collectKeys(data) : collectTreeKeys(data as readonly TreeExpansionNode[])),
     [data, collectKeys],
   );
 
@@ -106,12 +98,13 @@ export function useTreeExpansion<T>(
     setExpandedRowKeys(isAllExpanded ? [] : allRowKeys);
   }, [isAllExpanded, allRowKeys]);
 
-  const onExpandedRowsChange = useCallback((rows?: readonly unknown[]) => {
-    const extract = getRowKey ?? defaultRowKey;
-    setExpandedRowKeys(
-      (rows ?? []).map(extract).filter((key): key is TreeRowKey => key !== undefined),
-    );
-  }, [getRowKey]);
+  const onExpandedRowsChange = useCallback(
+    (rows?: readonly unknown[]) => {
+      const extract = getRowKey ?? defaultRowKey;
+      setExpandedRowKeys((rows ?? []).map(extract).filter((key): key is TreeRowKey => key !== undefined));
+    },
+    [getRowKey],
+  );
 
   return {
     expandedRowKeys,

@@ -34,19 +34,27 @@ export interface ReliableFrame {
   message: WsMessage;
 }
 
-export function wrapReliableMessage(id: number, kind: WsReliableKind, message: WsMessage, replay = false): ReliableFrame {
+export function wrapReliableMessage(
+  id: number,
+  kind: WsReliableKind,
+  message: WsMessage,
+  replay = false,
+): ReliableFrame {
   return { type: '__reliable', id, kind, ...(replay ? { replay: true } : {}), message };
 }
 
 /** 落库 + 即时推送（单用户，business 级）。fan-out 断线期未达行靠 hello 补投。 */
 export async function sendToUserReliable(userId: number, message: WsMessage): Promise<number> {
-  const [row] = await db.insert(wsDeliveryOutbox).values({
-    userId,
-    kind: 'business',
-    event: message.type,
-    payload: message as unknown as Record<string, unknown>,
-    expiresAt: new Date(Date.now() + WS_OUTBOX_TTL_MS),
-  }).returning({ id: wsDeliveryOutbox.id });
+  const [row] = await db
+    .insert(wsDeliveryOutbox)
+    .values({
+      userId,
+      kind: 'business',
+      event: message.type,
+      payload: message as unknown as Record<string, unknown>,
+      expiresAt: new Date(Date.now() + WS_OUTBOX_TTL_MS),
+    })
+    .returning({ id: wsDeliveryOutbox.id });
   const id = row!.id;
   sendToUser(userId, wrapReliableMessage(id, 'business', message) as unknown as WsMessage);
   return id;
@@ -67,17 +75,24 @@ export function scheduleSendToUsersReliable(members: { userId: number }[], messa
 async function scheduleSendToUsersReliableNow(members: { userId: number }[], message: WsMessage): Promise<void> {
   const targets = [...new Set(members.map((m) => m.userId))];
   const expiresAt = new Date(Date.now() + WS_OUTBOX_TTL_MS);
-  const rows = await db.insert(wsDeliveryOutbox).values(targets.map((userId) => ({
-    userId,
-    kind: 'business' as const,
-    event: message.type,
-    payload: message as unknown as Record<string, unknown>,
-    expiresAt,
-  }))).returning({ id: wsDeliveryOutbox.id, userId: wsDeliveryOutbox.userId });
-  scheduleSendPerUser(rows.map((row) => ({
-    userId: row.userId,
-    message: wrapReliableMessage(row.id, 'business', message) as unknown as WsMessage,
-  })));
+  const rows = await db
+    .insert(wsDeliveryOutbox)
+    .values(
+      targets.map((userId) => ({
+        userId,
+        kind: 'business' as const,
+        event: message.type,
+        payload: message as unknown as Record<string, unknown>,
+        expiresAt,
+      })),
+    )
+    .returning({ id: wsDeliveryOutbox.id, userId: wsDeliveryOutbox.userId });
+  scheduleSendPerUser(
+    rows.map((row) => ({
+      userId: row.userId,
+      message: wrapReliableMessage(row.id, 'business', message) as unknown as WsMessage,
+    })),
+  );
 }
 
 /** 每收件人一份专属载荷的可靠批量投递（站内信群发） */
@@ -86,13 +101,18 @@ export function scheduleSendPerUserReliable(entries: Array<{ userId: number; mes
   setImmediate(() => {
     void (async () => {
       const expiresAt = new Date(Date.now() + WS_OUTBOX_TTL_MS);
-      const rows = await db.insert(wsDeliveryOutbox).values(entries.map((e) => ({
-        userId: e.userId,
-        kind: 'business' as const,
-        event: e.message.type,
-        payload: e.message as unknown as Record<string, unknown>,
-        expiresAt,
-      }))).returning({ id: wsDeliveryOutbox.id, userId: wsDeliveryOutbox.userId });
+      const rows = await db
+        .insert(wsDeliveryOutbox)
+        .values(
+          entries.map((e) => ({
+            userId: e.userId,
+            kind: 'business' as const,
+            event: e.message.type,
+            payload: e.message as unknown as Record<string, unknown>,
+            expiresAt,
+          })),
+        )
+        .returning({ id: wsDeliveryOutbox.id, userId: wsDeliveryOutbox.userId });
       // RETURNING 的行序不由 SQL 标准保证：按 userId 回查原载荷，避免把甲的消息 id 套到乙的载荷上。
       // 调用方（站内信群发）已按 userId 去重；同用户多行时按 returning 序依次配对。
       const pending = new Map<number, WsMessage[]>();
@@ -105,7 +125,10 @@ export function scheduleSendPerUserReliable(entries: Array<{ userId: number; mes
       for (const row of rows) {
         const message = pending.get(row.userId)?.shift();
         if (message) {
-          pushed.push({ userId: row.userId, message: wrapReliableMessage(row.id, 'business', message) as unknown as WsMessage });
+          pushed.push({
+            userId: row.userId,
+            message: wrapReliableMessage(row.id, 'business', message) as unknown as WsMessage,
+          });
         }
       }
       scheduleSendPerUser(pushed);
@@ -123,9 +146,16 @@ export async function ackWsDelivery(userId: number, id: number): Promise<void> {
 
 /** hello 补投：把 id > lastAckedId 且未过期的行按序重放给当前连接 */
 export async function replayWsDeliveries(ws: WSContext, userId: number, lastAckedId: number): Promise<number> {
-  const rows = await db.select()
+  const rows = await db
+    .select()
     .from(wsDeliveryOutbox)
-    .where(and(eq(wsDeliveryOutbox.userId, userId), gt(wsDeliveryOutbox.id, lastAckedId), gt(wsDeliveryOutbox.expiresAt, new Date())))
+    .where(
+      and(
+        eq(wsDeliveryOutbox.userId, userId),
+        gt(wsDeliveryOutbox.id, lastAckedId),
+        gt(wsDeliveryOutbox.expiresAt, new Date()),
+      ),
+    )
     .orderBy(asc(wsDeliveryOutbox.id))
     .limit(WS_REPLAY_LIMIT);
   for (const row of rows) {
@@ -138,6 +168,9 @@ export async function replayWsDeliveries(ws: WSContext, userId: number, lastAcke
 
 /** 清理过期未 ack 行（周期任务调用） */
 export async function cleanupExpiredWsDeliveries(now: Date = new Date()): Promise<number> {
-  const deleted = await db.delete(wsDeliveryOutbox).where(lt(wsDeliveryOutbox.expiresAt, now)).returning({ id: wsDeliveryOutbox.id });
+  const deleted = await db
+    .delete(wsDeliveryOutbox)
+    .where(lt(wsDeliveryOutbox.expiresAt, now))
+    .returning({ id: wsDeliveryOutbox.id });
   return deleted.length;
 }

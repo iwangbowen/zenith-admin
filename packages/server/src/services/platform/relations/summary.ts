@@ -12,7 +12,10 @@ function failureResult(error: unknown): 'timeout' | 'error' | 'budget' {
 }
 
 async function executeBatch(prepared: readonly PreparedSummary[], access: RelationAccessContext) {
-  const query = sql.join(prepared.map(({ provider, expression }) => sql`select ${provider.key}::text as key, ${expression} as state`), sql` union all `);
+  const query = sql.join(
+    prepared.map(({ provider, expression }) => sql`select ${provider.key}::text as key, ${expression} as state`),
+    sql` union all `,
+  );
   const rows = await access.db.execute(query);
   const states = new Map(rows.map((row) => [String(row.key), entityRelationSummaryStateSchema.parse(row.state)]));
   if (prepared.some(({ provider }) => !states.has(provider.key))) throw new Error('Missing relation summary');
@@ -20,7 +23,11 @@ async function executeBatch(prepared: readonly PreparedSummary[], access: Relati
 }
 
 /** Authorized groups only; operations sharing a connection are deliberately sequential. */
-export async function summarizeRelationProviders(providers: readonly RelationProvider[], anchor: VisibleEntityAnchor, access: RelationAccessContext) {
+export async function summarizeRelationProviders(
+  providers: readonly RelationProvider[],
+  anchor: VisibleEntityAnchor,
+  access: RelationAccessContext,
+) {
   const states = new Map<string, EntityRelationSummaryState>();
   const prepared: PreparedSummary[] = [];
   const fallback: RelationProvider[] = [];
@@ -32,7 +39,9 @@ export async function summarizeRelationProviders(providers: readonly RelationPro
         continue;
       }
       if (provider.prepareSummaryQuery) {
-        const expression = await withRelationSummaryRead(access, (isolated) => provider.prepareSummaryQuery!(anchor, { access: isolated }));
+        const expression = await withRelationSummaryRead(access, (isolated) =>
+          provider.prepareSummaryQuery!(anchor, { access: isolated }),
+        );
         prepared.push({ provider, expression });
         continue;
       }
@@ -63,7 +72,12 @@ export async function summarizeRelationProviders(providers: readonly RelationPro
           recordRelationSummaryMetric(entry.provider.sourceType, entry.provider.key, 'success', retryStarted);
         } catch (singleError) {
           states.set(entry.provider.key, 'unavailable');
-          recordRelationSummaryMetric(entry.provider.sourceType, entry.provider.key, failureResult(singleError), retryStarted);
+          recordRelationSummaryMetric(
+            entry.provider.sourceType,
+            entry.provider.key,
+            failureResult(singleError),
+            retryStarted,
+          );
         }
       }
     }
@@ -72,15 +86,28 @@ export async function summarizeRelationProviders(providers: readonly RelationPro
     const started = performance.now();
     try {
       const state = await withRelationSummaryRead(access, async (isolated) => {
-        if (provider.summarize) return entityRelationSummaryStateSchema.parse(await provider.summarize(anchor, { access: isolated }));
-        if (provider.exists) return await provider.exists(anchor, { access: isolated }) ? 'has-data' : 'empty';
+        if (provider.summarize)
+          return entityRelationSummaryStateSchema.parse(await provider.summarize(anchor, { access: isolated }));
+        if (provider.exists) return (await provider.exists(anchor, { access: isolated })) ? 'has-data' : 'empty';
         // Polymorphic links still need per-target authorization; inspect a bounded page.
         const page = await provider.list(anchor, { limit: 1, access: isolated });
-        return page.degraded ? 'unavailable' : page.items.some((item) => item.capabilities.view && item.attention) ? 'attention'
-          : page.items.some((item) => item.capabilities.view) ? 'has-data' : page.hasMore ? 'unavailable' : 'empty';
+        return page.degraded
+          ? 'unavailable'
+          : page.items.some((item) => item.capabilities.view && item.attention)
+            ? 'attention'
+            : page.items.some((item) => item.capabilities.view)
+              ? 'has-data'
+              : page.hasMore
+                ? 'unavailable'
+                : 'empty';
       });
       states.set(provider.key, state);
-      recordRelationSummaryMetric(provider.sourceType, provider.key, state === 'unavailable' ? 'error' : 'success', started);
+      recordRelationSummaryMetric(
+        provider.sourceType,
+        provider.key,
+        state === 'unavailable' ? 'error' : 'success',
+        started,
+      );
     } catch (error) {
       states.set(provider.key, 'unavailable');
       recordRelationSummaryMetric(provider.sourceType, provider.key, failureResult(error), started);

@@ -6,7 +6,9 @@ import { claimWebhookDeliveryBatch, dispatchClaimedDelivery, deliveryLimiter } f
 import { RETRY_CONCURRENCY } from './shared';
 
 export function claimAppWebhookWork(available: number): Promise<AppWebhookDeliveryRow[]> {
-  return claimWebhookDeliveryBatch(Math.min(available, Math.max(0, RETRY_CONCURRENCY - deliveryLimiter.active - deliveryLimiter.pending)));
+  return claimWebhookDeliveryBatch(
+    Math.min(available, Math.max(0, RETRY_CONCURRENCY - deliveryLimiter.active - deliveryLimiter.pending)),
+  );
 }
 
 export function runAppWebhookWork(row: AppWebhookDeliveryRow): Promise<boolean> {
@@ -22,10 +24,16 @@ export async function retryAppWebhookDeliveries(): Promise<{ retried: number }> 
     if (available <= 0) break;
     const rows = await claimWebhookDeliveryBatch(available);
     if (!rows.length) break;
-    const results = await mapWithConcurrency(rows, available, (row) => deliveryLimiter.run(async () => {
-      try { return await dispatchClaimedDelivery(row); }
-      catch (err) { logger.error('[app-webhook] batch dispatch failed; lease recovery will retry', { deliveryId: row.id, err }); return false; }
-    }));
+    const results = await mapWithConcurrency(rows, available, (row) =>
+      deliveryLimiter.run(async () => {
+        try {
+          return await dispatchClaimedDelivery(row);
+        } catch (err) {
+          logger.error('[app-webhook] batch dispatch failed; lease recovery will retry', { deliveryId: row.id, err });
+          return false;
+        }
+      }),
+    );
     retried += results.filter(Boolean).length;
   }
   return { retried };

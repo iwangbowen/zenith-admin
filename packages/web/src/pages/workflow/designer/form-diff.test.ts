@@ -7,10 +7,7 @@ const f = (partial: Partial<WorkflowFormField> & { key: string; type: WorkflowFo
 
 describe('diffFormFields（F14 变更摘要）', () => {
   it('识别新增 / 删除 / 修改', () => {
-    const baseline = [
-      f({ key: 'a', type: 'text', label: '甲' }),
-      f({ key: 'b', type: 'number', label: '乙', min: 1 }),
-    ];
+    const baseline = [f({ key: 'a', type: 'text', label: '甲' }), f({ key: 'b', type: 'number', label: '乙', min: 1 })];
     const current = [
       f({ key: 'a', type: 'text', label: '甲', required: true }),
       f({ key: 'c', type: 'date', label: '丙' }),

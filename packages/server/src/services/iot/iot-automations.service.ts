@@ -19,8 +19,15 @@ import { IOT_COMPARE_OP_LABELS, IOT_AUTOMATION_TRIGGER_LABELS } from '@zenith/sh
 import { compareNumber } from '@zenith/shared/core';
 import { db } from '../../db';
 import {
-  iotAutomationRuns, iotAutomations, iotDeviceGroupMembers, iotDevices, iotProducts,
-  type IotAutomationActionDef, type IotAutomationRow, type IotAutomationRunRow, type IotDeviceRow,
+  iotAutomationRuns,
+  iotAutomations,
+  iotDeviceGroupMembers,
+  iotDevices,
+  iotProducts,
+  type IotAutomationActionDef,
+  type IotAutomationRow,
+  type IotAutomationRunRow,
+  type IotDeviceRow,
 } from '../../db/schema';
 import { requireFirstRow, requireRow } from '../../lib/db-assert';
 import { buildListResult } from '../../lib/list-query';
@@ -81,7 +88,8 @@ export async function listIotAutomations(q: QueryOutputOf<typeof iotAutomationCo
     count: () => db.$count(iotAutomations, where),
     rows: async () => {
       const rows = await withPagination(
-        db.select({ automation: iotAutomations, productName: iotProducts.name, deviceName: iotDevices.name })
+        db
+          .select({ automation: iotAutomations, productName: iotProducts.name, deviceName: iotDevices.name })
           .from(iotAutomations)
           .leftJoin(iotProducts, eq(iotAutomations.productId, iotProducts.id))
           .leftJoin(iotDevices, eq(iotAutomations.deviceId, iotDevices.id))
@@ -93,56 +101,75 @@ export async function listIotAutomations(q: QueryOutputOf<typeof iotAutomationCo
       );
       const ids = rows.map((r) => r.automation.id);
       const since = new Date(Date.now() - 24 * 3600_000);
-      const runCounts = ids.length > 0
-        ? await db.select({ automationId: iotAutomationRuns.automationId, cnt: count() })
-          .from(iotAutomationRuns)
-          .where(and(inArray(iotAutomationRuns.automationId, ids), gte(iotAutomationRuns.createdAt, since)))
-          .groupBy(iotAutomationRuns.automationId)
-        : [];
+      const runCounts =
+        ids.length > 0
+          ? await db
+              .select({ automationId: iotAutomationRuns.automationId, cnt: count() })
+              .from(iotAutomationRuns)
+              .where(and(inArray(iotAutomationRuns.automationId, ids), gte(iotAutomationRuns.createdAt, since)))
+              .groupBy(iotAutomationRuns.automationId)
+          : [];
       const countMap = new Map(runCounts.map((r) => [r.automationId, Number(r.cnt)]));
-      return rows.map((r) => mapIotAutomation(r.automation, {
-        productName: r.productName,
-        deviceName: r.deviceName,
-        recentRunCount: countMap.get(r.automation.id) ?? 0,
-      }));
+      return rows.map((r) =>
+        mapIotAutomation(r.automation, {
+          productName: r.productName,
+          deviceName: r.deviceName,
+          recentRunCount: countMap.get(r.automation.id) ?? 0,
+        }),
+      );
     },
   });
 }
 
 export async function ensureIotAutomationExists(id: number): Promise<IotAutomationRow> {
-  return requireFirstRow(db.select().from(iotAutomations).where(buildAutomationWhere({ id })).limit(1), '联动规则不存在');
+  return requireFirstRow(
+    db.select().from(iotAutomations).where(buildAutomationWhere({ id })).limit(1),
+    '联动规则不存在',
+  );
 }
 
 /** 触发引用校验：属性/事件需在物模型中声明，限定设备需属于该产品 */
 async function ensureAutomationReferencesValid(
   productId: number,
-  data: { triggerType: string; propertyIdentifier?: string | null; eventIdentifier?: string | null; deviceId?: number | null },
+  data: {
+    triggerType: string;
+    propertyIdentifier?: string | null;
+    eventIdentifier?: string | null;
+    deviceId?: number | null;
+  },
 ): Promise<void> {
-  await ensureIotRuleReferencesValid(productId, {
-    refKind: data.triggerType === 'property' ? 'property' : data.triggerType === 'event' ? 'event' : null,
-    propertyIdentifier: data.propertyIdentifier,
-    eventIdentifier: data.eventIdentifier,
-    deviceId: data.deviceId,
-  }, { numericOnly: '属性触发仅支持数值型属性' });
+  await ensureIotRuleReferencesValid(
+    productId,
+    {
+      refKind: data.triggerType === 'property' ? 'property' : data.triggerType === 'event' ? 'event' : null,
+      propertyIdentifier: data.propertyIdentifier,
+      eventIdentifier: data.eventIdentifier,
+      deviceId: data.deviceId,
+    },
+    { numericOnly: '属性触发仅支持数值型属性' },
+  );
 }
 
 export async function createIotAutomation(data: CreateIotAutomationInput) {
   await ensureAutomationReferencesValid(data.productId, data);
-  const [row] = await db.insert(iotAutomations).values({
-    name: data.name,
-    productId: data.productId,
-    deviceId: data.deviceId ?? null,
-    triggerType: data.triggerType,
-    propertyIdentifier: data.triggerType === 'property' ? data.propertyIdentifier : null,
-    operator: data.triggerType === 'property' ? data.operator : null,
-    threshold: data.triggerType === 'property' ? data.threshold : null,
-    eventIdentifier: data.triggerType === 'event' ? data.eventIdentifier : null,
-    decisionRuleKey: data.decisionRuleKey ?? null,
-    cooldownSeconds: data.cooldownSeconds,
-    actions: data.actions,
-    status: data.status,
-    tenantId: getCreateTenantId(currentUser()),
-  }).returning();
+  const [row] = await db
+    .insert(iotAutomations)
+    .values({
+      name: data.name,
+      productId: data.productId,
+      deviceId: data.deviceId ?? null,
+      triggerType: data.triggerType,
+      propertyIdentifier: data.triggerType === 'property' ? data.propertyIdentifier : null,
+      operator: data.triggerType === 'property' ? data.operator : null,
+      threshold: data.triggerType === 'property' ? data.threshold : null,
+      eventIdentifier: data.triggerType === 'event' ? data.eventIdentifier : null,
+      decisionRuleKey: data.decisionRuleKey ?? null,
+      cooldownSeconds: data.cooldownSeconds,
+      actions: data.actions,
+      status: data.status,
+      tenantId: getCreateTenantId(currentUser()),
+    })
+    .returning();
   invalidateAutomationCache();
   return mapIotAutomation(row);
 }
@@ -155,18 +182,22 @@ export async function updateIotAutomation(id: number, data: UpdateIotAutomationI
     eventIdentifier: data.eventIdentifier !== undefined ? data.eventIdentifier : before.eventIdentifier,
     deviceId: data.deviceId !== undefined ? data.deviceId : before.deviceId,
   });
-  const [row] = await db.update(iotAutomations).set({
-    ...(data.name !== undefined ? { name: data.name } : {}),
-    ...(data.deviceId !== undefined ? { deviceId: data.deviceId } : {}),
-    ...(data.propertyIdentifier !== undefined ? { propertyIdentifier: data.propertyIdentifier } : {}),
-    ...(data.operator !== undefined ? { operator: data.operator } : {}),
-    ...(data.threshold !== undefined ? { threshold: data.threshold } : {}),
-    ...(data.eventIdentifier !== undefined ? { eventIdentifier: data.eventIdentifier } : {}),
-    ...(data.decisionRuleKey !== undefined ? { decisionRuleKey: data.decisionRuleKey } : {}),
-    ...(data.cooldownSeconds !== undefined ? { cooldownSeconds: data.cooldownSeconds } : {}),
-    ...(data.actions !== undefined ? { actions: data.actions } : {}),
-    ...(data.status !== undefined ? { status: data.status } : {}),
-  }).where(buildAutomationWhere({ id })).returning();
+  const [row] = await db
+    .update(iotAutomations)
+    .set({
+      ...(data.name !== undefined ? { name: data.name } : {}),
+      ...(data.deviceId !== undefined ? { deviceId: data.deviceId } : {}),
+      ...(data.propertyIdentifier !== undefined ? { propertyIdentifier: data.propertyIdentifier } : {}),
+      ...(data.operator !== undefined ? { operator: data.operator } : {}),
+      ...(data.threshold !== undefined ? { threshold: data.threshold } : {}),
+      ...(data.eventIdentifier !== undefined ? { eventIdentifier: data.eventIdentifier } : {}),
+      ...(data.decisionRuleKey !== undefined ? { decisionRuleKey: data.decisionRuleKey } : {}),
+      ...(data.cooldownSeconds !== undefined ? { cooldownSeconds: data.cooldownSeconds } : {}),
+      ...(data.actions !== undefined ? { actions: data.actions } : {}),
+      ...(data.status !== undefined ? { status: data.status } : {}),
+    })
+    .where(buildAutomationWhere({ id }))
+    .returning();
   const updated = requireRow(row, '联动规则不存在');
   invalidateAutomationCache();
   return mapIotAutomation(updated);
@@ -189,16 +220,18 @@ export async function listIotAutomationRuns(q: QueryOutputOf<typeof iotAutomatio
     page,
     pageSize,
     count: () => db.$count(iotAutomationRuns, where),
-    rows: () => withPagination(
-      db.select({ run: iotAutomationRuns, deviceName: iotDevices.name, deviceSn: iotDevices.sn })
-        .from(iotAutomationRuns)
-        .innerJoin(iotDevices, eq(iotAutomationRuns.deviceId, iotDevices.id))
-        .where(where)
-        .orderBy(desc(iotAutomationRuns.id))
-        .$dynamic(),
-      page,
-      pageSize,
-    ),
+    rows: () =>
+      withPagination(
+        db
+          .select({ run: iotAutomationRuns, deviceName: iotDevices.name, deviceSn: iotDevices.sn })
+          .from(iotAutomationRuns)
+          .innerJoin(iotDevices, eq(iotAutomationRuns.deviceId, iotDevices.id))
+          .where(where)
+          .orderBy(desc(iotAutomationRuns.id))
+          .$dynamic(),
+        page,
+        pageSize,
+      ),
     map: (r) => mapIotAutomationRun(r.run, { deviceName: r.deviceName, deviceSn: r.deviceSn }),
   });
 }
@@ -214,14 +247,22 @@ function invalidateAutomationCache(): void {
 }
 
 function loadActiveAutomations(productId: number): Promise<IotAutomationRow[]> {
-  return automationCache.get(productId, () => db.select().from(iotAutomations)
-    .where(and(eq(iotAutomations.productId, productId), eq(iotAutomations.status, 'enabled'))));
+  return automationCache.get(productId, () =>
+    db
+      .select()
+      .from(iotAutomations)
+      .where(and(eq(iotAutomations.productId, productId), eq(iotAutomations.status, 'enabled'))),
+  );
 }
 
 /** 遥测 ingest 属性触发（逐点） */
-export async function evaluateIotAutomationsOnTelemetry(device: IotDeviceRow, metrics: Record<string, IotMetricValue>): Promise<void> {
-  const rows = (await loadActiveAutomations(device.productId))
-    .filter((a) => a.triggerType === 'property' && (a.deviceId == null || a.deviceId === device.id));
+export async function evaluateIotAutomationsOnTelemetry(
+  device: IotDeviceRow,
+  metrics: Record<string, IotMetricValue>,
+): Promise<void> {
+  const rows = (await loadActiveAutomations(device.productId)).filter(
+    (a) => a.triggerType === 'property' && (a.deviceId == null || a.deviceId === device.id),
+  );
   for (const automation of rows) {
     const raw = automation.propertyIdentifier ? metrics[automation.propertyIdentifier] : undefined;
     if (typeof raw !== 'number' || automation.operator == null || automation.threshold == null) continue;
@@ -242,9 +283,12 @@ export async function evaluateIotAutomationsOnEvent(
   eventIdentifier: string,
   payload: Record<string, unknown> | null,
 ): Promise<void> {
-  const rows = (await loadActiveAutomations(device.productId))
-    .filter((a) => a.triggerType === 'event' && a.eventIdentifier === eventIdentifier
-      && (a.deviceId == null || a.deviceId === device.id));
+  const rows = (await loadActiveAutomations(device.productId)).filter(
+    (a) =>
+      a.triggerType === 'event' &&
+      a.eventIdentifier === eventIdentifier &&
+      (a.deviceId == null || a.deviceId === device.id),
+  );
   for (const automation of rows) {
     await triggerAutomation(automation, device, { trigger: 'event', event: eventIdentifier, payload });
   }
@@ -254,8 +298,9 @@ export async function evaluateIotAutomationsOnEvent(
 export async function evaluateIotAutomationsOnLifecycle(deviceId: number, kind: 'online' | 'offline'): Promise<void> {
   const [device] = await db.select().from(iotDevices).where(eq(iotDevices.id, deviceId)).limit(1);
   if (!device) return;
-  const rows = (await loadActiveAutomations(device.productId))
-    .filter((a) => a.triggerType === kind && (a.deviceId == null || a.deviceId === device.id));
+  const rows = (await loadActiveAutomations(device.productId)).filter(
+    (a) => a.triggerType === kind && (a.deviceId == null || a.deviceId === device.id),
+  );
   for (const automation of rows) {
     await triggerAutomation(automation, device, { trigger: kind });
   }
@@ -269,7 +314,11 @@ async function acquireCooldown(automation: IotAutomationRow, deviceId: number): 
   if (automation.cooldownSeconds <= 0) return true;
   try {
     const result = await redis.set(
-      `${COOLDOWN_PREFIX}${automation.id}:${deviceId}`, '1', 'EX', automation.cooldownSeconds, 'NX',
+      `${COOLDOWN_PREFIX}${automation.id}:${deviceId}`,
+      '1',
+      'EX',
+      automation.cooldownSeconds,
+      'NX',
     );
     return result === 'OK';
   } catch {
@@ -292,12 +341,21 @@ async function triggerAutomation(
       const decision = await decide(
         { kind: 'table', key: automation.decisionRuleKey },
         { ...triggerContext, deviceId: device.id, sn: device.sn, deviceName: device.name },
-        { mode: 'optional', caller: `iot.automation.${automation.id}`, tenantId: automation.tenantId ?? null, bizRef: `iot:automation:${automation.id}` },
+        {
+          mode: 'optional',
+          caller: `iot.automation.${automation.id}`,
+          tenantId: automation.tenantId ?? null,
+          bizRef: `iot:automation:${automation.id}`,
+        },
       );
       if (!decision.matched) {
-        await insertRun(automation, device, triggerContext, [
-          { type: 'decision', success: false, message: `决策表 ${automation.decisionRuleKey} 未命中，动作未执行` },
-        ], true);
+        await insertRun(
+          automation,
+          device,
+          triggerContext,
+          [{ type: 'decision', success: false, message: `决策表 ${automation.decisionRuleKey} 未命中，动作未执行` }],
+          true,
+        );
         return;
       }
     }
@@ -306,9 +364,17 @@ async function triggerAutomation(
     for (const action of automation.actions ?? []) {
       results.push(await executeAction(automation, device, action, triggerContext));
     }
-    await insertRun(automation, device, triggerContext, results, results.every((r) => r.success));
+    await insertRun(
+      automation,
+      device,
+      triggerContext,
+      results,
+      results.every((r) => r.success),
+    );
   } catch (err) {
-    logger.warn(`[iot-automation] 联动执行异常 automationId=${automation.id} deviceId=${device.id}: ${(err as Error).message}`);
+    logger.warn(
+      `[iot-automation] 联动执行异常 automationId=${automation.id} deviceId=${device.id}: ${(err as Error).message}`,
+    );
   }
 }
 
@@ -338,10 +404,20 @@ async function resolveTargetDevices(device: IotDeviceRow, action: IotAutomationA
     return rows;
   }
   if (target === 'group' && action.targetGroupId) {
-    const members = await db.select({ deviceId: iotDeviceGroupMembers.deviceId })
-      .from(iotDeviceGroupMembers).where(eq(iotDeviceGroupMembers.groupId, action.targetGroupId));
+    const members = await db
+      .select({ deviceId: iotDeviceGroupMembers.deviceId })
+      .from(iotDeviceGroupMembers)
+      .where(eq(iotDeviceGroupMembers.groupId, action.targetGroupId));
     if (members.length === 0) return [];
-    return db.select().from(iotDevices).where(inArray(iotDevices.id, members.map((m) => m.deviceId)));
+    return db
+      .select()
+      .from(iotDevices)
+      .where(
+        inArray(
+          iotDevices.id,
+          members.map((m) => m.deviceId),
+        ),
+      );
   }
   return [];
 }
@@ -410,13 +486,19 @@ async function executeAction(
         const { createInstance } = await import('../workflow/instances/lifecycle');
         const creatorId = automation.createdBy ?? 1;
         const { users } = await import('../../db/schema');
-        const [creator] = await db.select({ username: users.username }).from(users)
-          .where(eq(users.id, creatorId)).limit(1);
+        const [creator] = await db
+          .select({ username: users.username })
+          .from(users)
+          .where(eq(users.id, creatorId))
+          .limit(1);
         const instance = await createInstance(
           {
             definitionId: action.workflowDefinitionId!,
             title: `IoT 联动 · ${automation.name}（${device.name}）`,
-            formData: { ...(action.formData ?? {}), iotTrigger: { ...triggerContext, deviceId: device.id, sn: device.sn } },
+            formData: {
+              ...(action.formData ?? {}),
+              iotTrigger: { ...triggerContext, deviceId: device.id, sn: device.sn },
+            },
             bizType: 'iot:automation',
             bizId: `${automation.id}:${device.id}:${Date.now()}`,
           },

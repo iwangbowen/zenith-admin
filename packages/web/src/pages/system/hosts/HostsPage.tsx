@@ -1,7 +1,20 @@
 import { textSorter } from '@/utils/table-sorters';
 import { FormPasswordInput } from '@/components/PasswordInput';
 import { useState } from 'react';
-import { Button, Col, Descriptions, Dropdown, Form, Row, SideSheet, Space, Spin, Tag, Toast, Typography } from '@douyinfe/semi-ui';
+import {
+  Button,
+  Col,
+  Descriptions,
+  Dropdown,
+  Form,
+  Row,
+  SideSheet,
+  Space,
+  Spin,
+  Tag,
+  Toast,
+  Typography,
+} from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { KeyRound, Radar, RotateCcw } from 'lucide-react';
 import type { CreateOpsHostInput, OpsHost, OpsHostAuthType } from '@zenith/shared/ops';
@@ -54,11 +67,15 @@ const STATUS_META = {
 function snapshotSummary(host: OpsHost): string {
   const s = host.snapshot;
   if (!s) return EMPTY_PLACEHOLDER;
-  return [
-    s.cpuCores != null ? `${s.cpuCores} 核` : null,
-    s.memUsagePercent != null ? `内存 ${s.memUsagePercent}%` : null,
-    s.diskUsagePercent != null ? `磁盘 ${s.diskUsagePercent}%` : null,
-  ].filter(Boolean).join(' · ') || EMPTY_PLACEHOLDER;
+  return (
+    [
+      s.cpuCores != null ? `${s.cpuCores} 核` : null,
+      s.memUsagePercent != null ? `内存 ${s.memUsagePercent}%` : null,
+      s.diskUsagePercent != null ? `磁盘 ${s.diskUsagePercent}%` : null,
+    ]
+      .filter(Boolean)
+      .join(' · ') || EMPTY_PLACEHOLDER
+  );
 }
 
 export default function HostsPage() {
@@ -103,9 +120,7 @@ export default function HostsPage() {
     }),
     beforeSave: (values, { isEdit, editing }) => {
       const secretPresent = values.authType === 'password' ? values.password : values.keyContent;
-      const alreadyConfigured = values.authType === 'password'
-        ? editing?.hasPassword
-        : editing?.hasKeyContent;
+      const alreadyConfigured = values.authType === 'password' ? editing?.hasPassword : editing?.hasKeyContent;
       if (!secretPresent && (!isEdit || !alreadyConfigured || editing?.authType !== values.authType)) {
         Toast.warning(values.authType === 'password' ? '请填写 SSH 密码' : '请粘贴 SSH 私钥内容');
         abortSubmit();
@@ -135,9 +150,9 @@ export default function HostsPage() {
 
   const operationColumn = useCrudOperationColumn<OpsHost>({
     edit: (record) => {
-              setFormAuthType(record.authType);
-              modal.openEdit(record);
-            },
+      setFormAuthType(record.authType);
+      modal.openEdit(record);
+    },
     remove: deleteMutation,
     allow: { edit: canManage, remove: canManage },
     title: (record) => `确认删除主机「${record.name}」？`,
@@ -148,14 +163,18 @@ export default function HostsPage() {
         key: 'probe',
         label: '探测',
         loading: probeMutation.isPending && probeMutation.variables?.params.id === record.id,
-        onClick: () => { void handleProbe(record.id); },
+        onClick: () => {
+          void handleProbe(record.id);
+        },
       },
       {
         key: 'test',
         label: '测试连接',
         hidden: !canManage,
         loading: testMutation.isPending && testMutation.variables?.params.id === record.id,
-        onClick: () => { void handleTest(record.id); },
+        onClick: () => {
+          void handleTest(record.id);
+        },
       },
     ],
     extraBetween: (record) => [
@@ -181,7 +200,13 @@ export default function HostsPage() {
   });
 
   const columns: ColumnProps<OpsHost>[] = [
-    { title: '名称', dataIndex: 'name', sorter: textSorter((row: OpsHost) => row.name), minWidth: 160, render: renderEllipsis },
+    {
+      title: '名称',
+      dataIndex: 'name',
+      sorter: textSorter((row: OpsHost) => row.name),
+      minWidth: 160,
+      render: renderEllipsis,
+    },
     copyableNoColumn('连接地址', 'host', {
       width: 230,
       displayText: (_v, record) => `${record.username}@${record.host}:${record.port}`,
@@ -201,7 +226,9 @@ export default function HostsPage() {
       width: 100,
       fixed: 'right',
       render: (value: OpsHost['status']) => (
-        <Tag color={STATUS_META[value].color} size="small">{STATUS_META[value].label}</Tag>
+        <Tag color={STATUS_META[value].color} size="small">
+          {STATUS_META[value].label}
+        </Tag>
       ),
     },
     operationColumn,
@@ -212,7 +239,7 @@ export default function HostsPage() {
   return (
     <div className="page-container">
       <SearchToolbar
-        primary={(
+        primary={
           <>
             <RefreshButton onClick={() => void hostsQuery.refetch()} loading={hostsQuery.isFetching} />
             <Button
@@ -228,43 +255,46 @@ export default function HostsPage() {
             </Button>
             {canManage && (
               <>
-                {canReadSshProfiles && <Dropdown
-                  trigger="click"
-                  render={(
-                    <Dropdown.Menu>
-                      {(sshProfilesQuery.data ?? []).length === 0 ? (
-                        <Dropdown.Item disabled>暂无 SSH 配置</Dropdown.Item>
-                      ) : (sshProfilesQuery.data ?? []).map((profile) => (
-                        <Dropdown.Item
-                          key={profile.id}
-                          onClick={async () => {
-                            await importMutation.mutateAsync({ params: { profileId: profile.id } });
-                            Toast.success('SSH 配置已导入');
-                          }}
-                        >
-                          {profile.name} ({profile.username}@{profile.host})
-                        </Dropdown.Item>
-                      ))}
-                    </Dropdown.Menu>
-                  )}
+                {canReadSshProfiles && (
+                  <Dropdown
+                    trigger="click"
+                    render={
+                      <Dropdown.Menu>
+                        {(sshProfilesQuery.data ?? []).length === 0 ? (
+                          <Dropdown.Item disabled>暂无 SSH 配置</Dropdown.Item>
+                        ) : (
+                          (sshProfilesQuery.data ?? []).map((profile) => (
+                            <Dropdown.Item
+                              key={profile.id}
+                              onClick={async () => {
+                                await importMutation.mutateAsync({ params: { profileId: profile.id } });
+                                Toast.success('SSH 配置已导入');
+                              }}
+                            >
+                              {profile.name} ({profile.username}@{profile.host})
+                            </Dropdown.Item>
+                          ))
+                        )}
+                      </Dropdown.Menu>
+                    }
+                  >
+                    <Button loading={importMutation.isPending}>从 SSH 配置导入</Button>
+                  </Dropdown>
+                )}
+                <CreateButton
+                  onClick={() => {
+                    setFormAuthType('password');
+                    modal.openCreate();
+                  }}
                 >
-                  <Button loading={importMutation.isPending}>从 SSH 配置导入</Button>
-                </Dropdown>}
-                <CreateButton onClick={() => {
-                  setFormAuthType('password');
-                  modal.openCreate();
-                }}>
                   新增主机
                 </CreateButton>
               </>
             )}
           </>
-        )}
+        }
       />
-      <ConfigurableTable
-        columns={columns}
-        {...listTableProps(hostsQuery)}
-      />
+      <ConfigurableTable columns={columns} {...listTableProps(hostsQuery)} />
 
       <EditFormModal modal={modal} width={760}>
         <Row gutter={16}>
@@ -337,9 +367,11 @@ export default function HostsPage() {
                   { key: '认证方式', value: detail.authType === 'password' ? '密码' : '私钥内容' },
                   {
                     key: 'Host Key 指纹',
-                    value: detail.hostKeyFingerprint
-                      ? <Text copyable>{detail.hostKeyFingerprint}</Text>
-                      : '尚未建立信任',
+                    value: detail.hostKeyFingerprint ? (
+                      <Text copyable>{detail.hostKeyFingerprint}</Text>
+                    ) : (
+                      '尚未建立信任'
+                    ),
                   },
                   { key: '探测状态', value: STATUS_META[detail.status].label },
                   { key: '最近探测', value: detail.probedAt ?? '从未探测' },
@@ -349,14 +381,19 @@ export default function HostsPage() {
               />
               {detail.snapshot && (
                 <>
-                  <Typography.Title heading={6} style={{ marginTop: 24 }}>资源快照</Typography.Title>
+                  <Typography.Title heading={6} style={{ marginTop: 24 }}>
+                    资源快照
+                  </Typography.Title>
                   <Descriptions
                     align="plain"
                     column={1}
                     data={[
                       { key: '操作系统', value: detail.snapshot.osName ?? EMPTY_PLACEHOLDER },
                       { key: '内核', value: detail.snapshot.kernel ?? EMPTY_PLACEHOLDER },
-                      { key: 'CPU / 负载', value: `${detail.snapshot.cpuCores ?? EMPTY_PLACEHOLDER} 核 / ${detail.snapshot.load1 ?? EMPTY_PLACEHOLDER}` },
+                      {
+                        key: 'CPU / 负载',
+                        value: `${detail.snapshot.cpuCores ?? EMPTY_PLACEHOLDER} 核 / ${detail.snapshot.load1 ?? EMPTY_PLACEHOLDER}`,
+                      },
                       {
                         key: '内存',
                         value: detail.snapshot.memTotalBytes
@@ -395,7 +432,9 @@ export default function HostsPage() {
               )}
               <Space style={{ marginTop: 20 }}>
                 <KeyRound size={14} />
-                <Text type="tertiary" size="small">凭据经服务端 AES-256-GCM 加密存储，接口永不回传明文。</Text>
+                <Text type="tertiary" size="small">
+                  凭据经服务端 AES-256-GCM 加密存储，接口永不回传明文。
+                </Text>
               </Space>
             </>
           )}

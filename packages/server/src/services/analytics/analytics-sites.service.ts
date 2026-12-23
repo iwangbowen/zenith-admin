@@ -1,4 +1,3 @@
-
 import { randomBytes } from 'node:crypto';
 import { requireFirstRow } from '../../lib/db-assert';
 import { buildListResult } from '../../lib/list-query';
@@ -31,7 +30,10 @@ export interface ResolvedAnalyticsSite {
 
 type SiteWithTenant = AnalyticsSiteRow & { tenant?: { name: string | null } | null };
 
-interface SiteCacheEntry { fetchedAt: number; value: ResolvedAnalyticsSite | null }
+interface SiteCacheEntry {
+  fetchedAt: number;
+  value: ResolvedAnalyticsSite | null;
+}
 const siteCache = new Map<string, SiteCacheEntry>();
 const loadingByKey = new Map<string, Promise<ResolvedAnalyticsSite | null>>();
 
@@ -62,7 +64,10 @@ function normalizeOriginForCompare(origin: string): string {
   return origin.trim().replace(/\/+$/, '').toLowerCase();
 }
 
-export function isSiteOriginAllowed(origin: string | null | undefined, allowedOrigins: string[] | null | undefined): boolean {
+export function isSiteOriginAllowed(
+  origin: string | null | undefined,
+  allowedOrigins: string[] | null | undefined,
+): boolean {
   const whitelist = allowedOrigins?.map(normalizeOriginForCompare).filter(Boolean) ?? [];
   if (whitelist.length === 0) return true;
   if (!origin) return false;
@@ -101,32 +106,78 @@ export async function listSites(q: QueryOutputOf<typeof analyticsSiteContract.si
     pageSize,
     count: () => db.$count(analyticsSites, where),
     rows: async () => {
-      const list = await db.query.analyticsSites.findMany({ where, with: { tenant: true }, orderBy: [desc(analyticsSites.id)], limit: pageSize, offset: pageOffset(page, pageSize) });
+      const list = await db.query.analyticsSites.findMany({
+        where,
+        with: { tenant: true },
+        orderBy: [desc(analyticsSites.id)],
+        limit: pageSize,
+        offset: pageOffset(page, pageSize),
+      });
       // 有站点归属的事件按站点统计，登录 SDK 的默认应用只归给该租户的默认站点。
-      const appIds = [...new Set(list.map(site => site.appId).filter(app => app === 'admin' || app === 'member'))];
+      const appIds = [...new Set(list.map((site) => site.appId).filter((app) => app === 'admin' || app === 'member'))];
       const todayStart = startOfToday();
       if (!list.length) return [];
-      const projection = { tenantId: userEvents.tenantId, appId: userEvents.appId, siteId: userEvents.siteId, n: sql<number>`COUNT(*)::int` };
+      const projection = {
+        tenantId: userEvents.tenantId,
+        appId: userEvents.appId,
+        siteId: userEvents.siteId,
+        n: sql<number>`COUNT(*)::int`,
+      };
       const [scoped, defaults, defaultSites] = await Promise.all([
-        db.select(projection).from(userEvents).where(buildWhere(
-          inArray(userEvents.siteId, list.map(site => site.id)), gte(userEvents.receivedAt, todayStart), tenantScope(userEvents),
-        )).groupBy(userEvents.tenantId, userEvents.appId, userEvents.siteId),
-        appIds.length ? db.select(projection).from(userEvents).where(buildWhere(
-          inArray(userEvents.appId, appIds), isNull(userEvents.siteId), gte(userEvents.receivedAt, todayStart), tenantScope(userEvents),
-        )).groupBy(userEvents.tenantId, userEvents.appId, userEvents.siteId) : [],
-        appIds.length ? db.select({ id: sql<number>`min(${analyticsSites.id})::int`, tenantId: analyticsSites.tenantId, appId: analyticsSites.appId })
-          .from(analyticsSites).where(buildWhere(inArray(analyticsSites.appId, appIds), tenantScope(analyticsSites)))
-          .groupBy(analyticsSites.tenantId, analyticsSites.appId) : [],
+        db
+          .select(projection)
+          .from(userEvents)
+          .where(
+            buildWhere(
+              inArray(
+                userEvents.siteId,
+                list.map((site) => site.id),
+              ),
+              gte(userEvents.receivedAt, todayStart),
+              tenantScope(userEvents),
+            ),
+          )
+          .groupBy(userEvents.tenantId, userEvents.appId, userEvents.siteId),
+        appIds.length
+          ? db
+              .select(projection)
+              .from(userEvents)
+              .where(
+                buildWhere(
+                  inArray(userEvents.appId, appIds),
+                  isNull(userEvents.siteId),
+                  gte(userEvents.receivedAt, todayStart),
+                  tenantScope(userEvents),
+                ),
+              )
+              .groupBy(userEvents.tenantId, userEvents.appId, userEvents.siteId)
+          : [],
+        appIds.length
+          ? db
+              .select({
+                id: sql<number>`min(${analyticsSites.id})::int`,
+                tenantId: analyticsSites.tenantId,
+                appId: analyticsSites.appId,
+              })
+              .from(analyticsSites)
+              .where(buildWhere(inArray(analyticsSites.appId, appIds), tenantScope(analyticsSites)))
+              .groupBy(analyticsSites.tenantId, analyticsSites.appId)
+          : [],
       ]);
       const byId = new Map<number, number>();
-      for (const item of scoped) if (item.siteId !== null) byId.set(item.siteId, (byId.get(item.siteId) ?? 0) + Number(item.n));
+      for (const item of scoped)
+        if (item.siteId !== null) byId.set(item.siteId, (byId.get(item.siteId) ?? 0) + Number(item.n));
       const scopeKey = (tenantId: number | null, appId: string) => `${tenantId ?? 0}:${appId}`;
-      const byDefaultScope = new Map(defaultSites.map(site => [scopeKey(site.tenantId, site.appId), site.id]));
+      const byDefaultScope = new Map(defaultSites.map((site) => [scopeKey(site.tenantId, site.appId), site.id]));
       for (const item of defaults) {
         const id = byDefaultScope.get(scopeKey(item.tenantId, item.appId));
         if (id !== undefined) byId.set(id, (byId.get(id) ?? 0) + Number(item.n));
       }
-      return list.map(site => ({ ...mapSite(site), siteKey: canSeeFullKey ? site.siteKey : maskSiteKey(site.siteKey), todayUsage: byId.get(site.id) ?? 0 }));
+      return list.map((site) => ({
+        ...mapSite(site),
+        siteKey: canSeeFullKey ? site.siteKey : maskSiteKey(site.siteKey),
+        todayUsage: byId.get(site.id) ?? 0,
+      }));
     },
   });
 }
@@ -138,16 +189,19 @@ async function ensureSiteExists(id: number): Promise<AnalyticsSiteRow> {
 
 export async function createSite(input: CreateAnalyticsSiteInput) {
   try {
-    const [row] = await db.insert(analyticsSites).values({
-      tenantId: currentCreateTenantId(),
-      siteKey: generateSiteKey(),
-      name: input.name,
-      appId: input.appId,
-      allowedOrigins: normalizeOrigins(input.allowedOrigins),
-      dailyEventQuota: input.dailyEventQuota ?? null,
-      status: input.status ?? 'enabled',
-      remark: input.remark ?? null,
-    }).returning();
+    const [row] = await db
+      .insert(analyticsSites)
+      .values({
+        tenantId: currentCreateTenantId(),
+        siteKey: generateSiteKey(),
+        name: input.name,
+        appId: input.appId,
+        allowedOrigins: normalizeOrigins(input.allowedOrigins),
+        dailyEventQuota: input.dailyEventQuota ?? null,
+        status: input.status ?? 'enabled',
+        remark: input.remark ?? null,
+      })
+      .returning();
     invalidateSiteCache();
     return mapSite(row);
   } catch (err) {
@@ -159,14 +213,18 @@ export async function createSite(input: CreateAnalyticsSiteInput) {
 export async function updateSite(id: number, input: UpdateAnalyticsSiteInput) {
   const current = await ensureSiteExists(id);
   try {
-    const [row] = await db.update(analyticsSites).set({
-      ...(input.name !== undefined ? { name: input.name } : {}),
-      ...(input.appId !== undefined ? { appId: input.appId } : {}),
-      ...(input.allowedOrigins !== undefined ? { allowedOrigins: normalizeOrigins(input.allowedOrigins) } : {}),
-      ...(input.dailyEventQuota !== undefined ? { dailyEventQuota: input.dailyEventQuota } : {}),
-      ...(input.status !== undefined ? { status: input.status } : {}),
-      ...(input.remark !== undefined ? { remark: input.remark } : {}),
-    }).where(eq(analyticsSites.id, id)).returning();
+    const [row] = await db
+      .update(analyticsSites)
+      .set({
+        ...(input.name !== undefined ? { name: input.name } : {}),
+        ...(input.appId !== undefined ? { appId: input.appId } : {}),
+        ...(input.allowedOrigins !== undefined ? { allowedOrigins: normalizeOrigins(input.allowedOrigins) } : {}),
+        ...(input.dailyEventQuota !== undefined ? { dailyEventQuota: input.dailyEventQuota } : {}),
+        ...(input.status !== undefined ? { status: input.status } : {}),
+        ...(input.remark !== undefined ? { remark: input.remark } : {}),
+      })
+      .where(eq(analyticsSites.id, id))
+      .returning();
     invalidateSiteCache(current.siteKey);
     return mapSite(row);
   } catch (err) {
@@ -184,7 +242,11 @@ export async function deleteSite(id: number): Promise<void> {
 export async function regenerateSiteKey(id: number) {
   const current = await ensureSiteExists(id);
   try {
-    const [row] = await db.update(analyticsSites).set({ siteKey: generateSiteKey() }).where(eq(analyticsSites.id, id)).returning();
+    const [row] = await db
+      .update(analyticsSites)
+      .set({ siteKey: generateSiteKey() })
+      .where(eq(analyticsSites.id, id))
+      .returning();
     invalidateSiteCache(current.siteKey);
     invalidateSiteCache(row.siteKey);
     return mapSite(row);
@@ -195,14 +257,18 @@ export async function regenerateSiteKey(id: number) {
 }
 
 async function resolveSiteByKeyUncached(siteKey: string): Promise<ResolvedAnalyticsSite | null> {
-  const [row] = await db.select({
-    id: analyticsSites.id,
-    tenantId: analyticsSites.tenantId,
-    appId: analyticsSites.appId,
-    status: analyticsSites.status,
-    allowedOrigins: analyticsSites.allowedOrigins,
-    dailyEventQuota: analyticsSites.dailyEventQuota,
-  }).from(analyticsSites).where(and(eq(analyticsSites.siteKey, siteKey), eq(analyticsSites.status, 'enabled'))).limit(1);
+  const [row] = await db
+    .select({
+      id: analyticsSites.id,
+      tenantId: analyticsSites.tenantId,
+      appId: analyticsSites.appId,
+      status: analyticsSites.status,
+      allowedOrigins: analyticsSites.allowedOrigins,
+      dailyEventQuota: analyticsSites.dailyEventQuota,
+    })
+    .from(analyticsSites)
+    .where(and(eq(analyticsSites.siteKey, siteKey), eq(analyticsSites.status, 'enabled')))
+    .limit(1);
   if (!row) return null;
   return { ...row, allowedOrigins: row.allowedOrigins ?? null };
 }
@@ -227,7 +293,9 @@ export async function resolveSiteByKey(siteKey: string | null | undefined): Prom
         siteCache.set(key, { fetchedAt: Date.now(), value });
         return value;
       })
-      .finally(() => { loadingByKey.delete(key); });
+      .finally(() => {
+        loadingByKey.delete(key);
+      });
     loadingByKey.set(key, loading);
   }
   return loading;

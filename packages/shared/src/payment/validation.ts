@@ -1,6 +1,12 @@
 import * as z from 'zod';
 import { partialForUpdate } from '../core/validation';
-import { PAYMENT_FUND_RESERVATION_STATUSES, PAYMENT_LEDGER_ACCOUNT_CODES, PAYMENT_LINK_PAY_METHODS, PAYMENT_METHOD_CHANNEL, type PaymentLedgerAccountCode } from './constants';
+import {
+  PAYMENT_FUND_RESERVATION_STATUSES,
+  PAYMENT_LEDGER_ACCOUNT_CODES,
+  PAYMENT_LINK_PAY_METHODS,
+  PAYMENT_METHOD_CHANNEL,
+  type PaymentLedgerAccountCode,
+} from './constants';
 import { entityStatusSchema } from '../core/api-schemas';
 
 // ─── 支付中心 ────────────────────────────────────────────────────────
@@ -10,7 +16,11 @@ export const createPaymentChannelConfigSchema = z.object({
   status: entityStatusSchema.default('enabled'),
   isDefault: z.boolean().default(false),
   sandbox: z.boolean().default(false),
-  notifyUrl: z.string().max(512).refine((v) => v === '' || /^https?:\/\/.+/.test(v), { message: '回调地址须为 http(s) 绝对地址' }).optional(),
+  notifyUrl: z
+    .string()
+    .max(512)
+    .refine((v) => v === '' || /^https?:\/\/.+/.test(v), { message: '回调地址须为 http(s) 绝对地址' })
+    .optional(),
   // 微信（明文入参，service 层加密后入库）
   wechatAppId: z.string().max(64).optional(),
   wechatMchId: z.string().max(64).optional(),
@@ -18,7 +28,15 @@ export const createPaymentChannelConfigSchema = z.object({
   wechatPrivateKey: z.string().optional(),
   wechatSerialNo: z.string().max(128).optional(),
   wechatPlatformCert: z.string().optional(),
-  wechatPublicKeyId: z.union([z.literal(''), z.string().regex(/^PUB_KEY_ID_[A-Za-z0-9_]+$/).max(128)]).optional(),
+  wechatPublicKeyId: z
+    .union([
+      z.literal(''),
+      z
+        .string()
+        .regex(/^PUB_KEY_ID_[A-Za-z0-9_]+$/)
+        .max(128),
+    ])
+    .optional(),
   wechatPublicKey: z.string().max(8192).optional(),
   wechatComplaintsEnabled: z.boolean().optional(),
   alipayAppId: z.string().max(64).optional(),
@@ -46,7 +64,15 @@ export const createPaymentSchema = z.object({
   body: z.string().max(512).optional(),
   amount: z.number().int().positive('金额必须大于 0'), // 分
   currency: z.literal('CNY').default('CNY'),
-  payMethod: z.enum(['wechat_native', 'wechat_jsapi', 'wechat_h5', 'alipay_page', 'alipay_wap', 'alipay_app', 'unionpay_qr']),
+  payMethod: z.enum([
+    'wechat_native',
+    'wechat_jsapi',
+    'wechat_h5',
+    'alipay_page',
+    'alipay_wap',
+    'alipay_app',
+    'unionpay_qr',
+  ]),
   /** 支付业务必须显式绑定应用；开放 API 在进入此契约前由已验签 principal 注入。 */
   applicationId: z.number().int().positive(),
   openId: z.string().max(128).optional(),
@@ -75,7 +101,12 @@ export const rejectRefundSchema = z.object({
  * 服务端按键去重，网络重试不会重复出款。
  */
 export const idempotencyKeyHeaders = z.object({
-  'x-idempotency-key': z.string().trim().min(8).max(128).meta({ description: '业务幂等键（8-128 位，建议 UUID）', example: 'refund-01JABCDEF1234567890' }),
+  'x-idempotency-key': z
+    .string()
+    .trim()
+    .min(8)
+    .max(128)
+    .meta({ description: '业务幂等键（8-128 位，建议 UUID）', example: 'refund-01JABCDEF1234567890' }),
 });
 
 /** 公开收银台等可选幂等头：老客户端不传时保持兼容，新客户端传入即可防双击。 */
@@ -112,7 +143,10 @@ export const autoPaymentReconSchema = z.object({
   applicationId: z.number().int().positive(),
   channel: z.enum(['wechat', 'alipay', 'unionpay']),
   channelConfigId: z.number().int().positive(),
-  currency: z.string().regex(/^[A-Z]{3}$/).default('CNY'),
+  currency: z
+    .string()
+    .regex(/^[A-Z]{3}$/)
+    .default('CNY'),
   billDate: paymentBillDate,
 });
 
@@ -129,14 +163,16 @@ export const createPaymentSettlementSchema = z.object({
   remark: z.string().max(256).optional(),
 });
 
-export const transitionPaymentSettlementSchema = z.object({
-  status: z.enum(['settling', 'failed']),
-  failureReason: z.string().trim().min(1).max(512).optional(),
-}).superRefine((value, ctx) => {
-  if (value.status === 'failed' && !value.failureReason) {
-    ctx.addIssue({ code: 'custom', path: ['failureReason'], message: '标记结算失败时必须填写失败原因' });
-  }
-});
+export const transitionPaymentSettlementSchema = z
+  .object({
+    status: z.enum(['settling', 'failed']),
+    failureReason: z.string().trim().min(1).max(512).optional(),
+  })
+  .superRefine((value, ctx) => {
+    if (value.status === 'failed' && !value.failureReason) {
+      ctx.addIssue({ code: 'custom', path: ['failureReason'], message: '标记结算失败时必须填写失败原因' });
+    }
+  });
 
 export const confirmPaymentSettlementPayoutSchema = z.object({ entryId: z.int().positive() });
 
@@ -147,25 +183,35 @@ export type TransitionPaymentSettlementInput = z.infer<typeof transitionPaymentS
 // ─── 支付中心扩展 · B 档（费率 / 分账 / 支付链接 / 风控 / 支付方式）──────────────
 const paymentChannelZ = z.enum(['wechat', 'alipay', 'unionpay']);
 
-const paymentMethodZ = z.enum(['wechat_native', 'wechat_jsapi', 'wechat_h5', 'alipay_page', 'alipay_wap', 'alipay_app', 'unionpay_qr']);
+const paymentMethodZ = z.enum([
+  'wechat_native',
+  'wechat_jsapi',
+  'wechat_h5',
+  'alipay_page',
+  'alipay_wap',
+  'alipay_app',
+  'unionpay_qr',
+]);
 
 /** 手续费/费率规则 */
-export const createPaymentFeeRuleSchema = z.object({
-  name: z.string().min(1).max(64),
-  channel: paymentChannelZ,
-  payMethod: paymentMethodZ.optional(),
-  rateBps: z.number().int().min(0).max(100000).default(0), // 万分比
-  fixedFee: z.number().int().min(0).default(0), // 分
-  minFee: z.number().int().min(0).optional(),
-  maxFee: z.number().int().min(0).optional(),
-  status: entityStatusSchema.default('enabled'),
-  priority: z.number().int().min(0).max(9999).default(0),
-  remark: z.string().max(256).optional(),
-}).superRefine((value, ctx) => {
-  if (value.payMethod && PAYMENT_METHOD_CHANNEL[value.payMethod] !== value.channel) {
-    ctx.addIssue({ code: 'custom', path: ['payMethod'], message: '支付方式与支付渠道不匹配' });
-  }
-});
+export const createPaymentFeeRuleSchema = z
+  .object({
+    name: z.string().min(1).max(64),
+    channel: paymentChannelZ,
+    payMethod: paymentMethodZ.optional(),
+    rateBps: z.number().int().min(0).max(100000).default(0), // 万分比
+    fixedFee: z.number().int().min(0).default(0), // 分
+    minFee: z.number().int().min(0).optional(),
+    maxFee: z.number().int().min(0).optional(),
+    status: entityStatusSchema.default('enabled'),
+    priority: z.number().int().min(0).max(9999).default(0),
+    remark: z.string().max(256).optional(),
+  })
+  .superRefine((value, ctx) => {
+    if (value.payMethod && PAYMENT_METHOD_CHANNEL[value.payMethod] !== value.channel) {
+      ctx.addIssue({ code: 'custom', path: ['payMethod'], message: '支付方式与支付渠道不匹配' });
+    }
+  });
 
 export const updatePaymentFeeRuleSchema = partialForUpdate(createPaymentFeeRuleSchema);
 
@@ -321,18 +367,20 @@ export const updatePaymentMethodConfigSchema = z.object({
 });
 
 // ─── 签约代扣（周期扣款/订阅）─────────────────────────────────────────────────
-export const createPaymentDeductPlanSchema = z.object({
-  name: z.string().min(1, '计划名称不能为空').max(64),
-  period: z.enum(['daily', 'weekly', 'monthly', 'custom']).default('monthly'),
-  customDays: z.number().int().min(1).max(3650).nullable().optional(),
-  amount: z.number().int().positive('每期扣款金额必须大于 0'), // 分
-  maxRetries: z.number().int().min(0).max(10).default(3),
-  status: entityStatusSchema.default('enabled'),
-  remark: z.string().max(256).optional(),
-}).refine((v) => v.period !== 'custom' || (v.customDays != null && v.customDays >= 1), {
-  message: '自定义周期必须填写天数',
-  path: ['customDays'],
-});
+export const createPaymentDeductPlanSchema = z
+  .object({
+    name: z.string().min(1, '计划名称不能为空').max(64),
+    period: z.enum(['daily', 'weekly', 'monthly', 'custom']).default('monthly'),
+    customDays: z.number().int().min(1).max(3650).nullable().optional(),
+    amount: z.number().int().positive('每期扣款金额必须大于 0'), // 分
+    maxRetries: z.number().int().min(0).max(10).default(3),
+    status: entityStatusSchema.default('enabled'),
+    remark: z.string().max(256).optional(),
+  })
+  .refine((v) => v.period !== 'custom' || (v.customDays != null && v.customDays >= 1), {
+    message: '自定义周期必须填写天数',
+    path: ['customDays'],
+  });
 
 export const updatePaymentDeductPlanSchema = z.object({
   name: z.string().min(1).max(64).optional(),
@@ -394,18 +442,21 @@ export type SimulatePaymentDisputeInput = z.infer<typeof simulatePaymentDisputeS
 // ─── 最终资金内核：双分录与资金预占 ──────────────────────────────────
 const PAYMENT_BIGINT_MAX = 9_223_372_036_854_775_807n;
 
-export const paymentAmountStringSchema = z.string()
+export const paymentAmountStringSchema = z
+  .string()
   .regex(/^[1-9]\d*$/, '金额必须是正整数十进制字符串')
   .max(19, '金额超出支持范围')
   .refine((value) => BigInt(value) <= PAYMENT_BIGINT_MAX, '金额超出 bigint 支持范围');
 
-const paymentZeroAmountStringSchema = z.string()
+const paymentZeroAmountStringSchema = z
+  .string()
   .regex(/^(0|[1-9]\d*)$/, '金额必须是规范的非负整数十进制字符串')
   .max(19, '金额超出支持范围')
   .refine((value) => BigInt(value) <= PAYMENT_BIGINT_MAX, '金额超出 bigint 支持范围');
 
 const paymentCurrencySchema = z.string().regex(/^[A-Z]{3}$/, '币种必须是三位大写 ISO 4217 代码');
-const manualMoneySourceTypeSchema = z.string()
+const manualMoneySourceTypeSchema = z
+  .string()
   .trim()
   .min(1)
   .max(64)
@@ -426,18 +477,25 @@ export const postPaymentJournalSchema = z.object({
   appId: z.number().int().positive(),
   channelConfigId: z.number().int().positive(),
   currency: paymentCurrencySchema,
-  lines: z.array(z.object({
-    accountId: z.number().int().positive(),
-    debitAmount: paymentZeroAmountStringSchema.default('0'),
-    creditAmount: paymentZeroAmountStringSchema.default('0'),
-    memo: z.string().trim().max(256).optional(),
-  }).superRefine((line, ctx) => {
-    const debit = BigInt(line.debitAmount);
-    const credit = BigInt(line.creditAmount);
-    if ((debit > 0n) === (credit > 0n)) {
-      ctx.addIssue({ code: 'custom', message: '每条分录必须且只能填写借方或贷方金额' });
-    }
-  })).min(2).max(100),
+  lines: z
+    .array(
+      z
+        .object({
+          accountId: z.number().int().positive(),
+          debitAmount: paymentZeroAmountStringSchema.default('0'),
+          creditAmount: paymentZeroAmountStringSchema.default('0'),
+          memo: z.string().trim().max(256).optional(),
+        })
+        .superRefine((line, ctx) => {
+          const debit = BigInt(line.debitAmount);
+          const credit = BigInt(line.creditAmount);
+          if (debit > 0n === credit > 0n) {
+            ctx.addIssue({ code: 'custom', message: '每条分录必须且只能填写借方或贷方金额' });
+          }
+        }),
+    )
+    .min(2)
+    .max(100),
 });
 
 export const reversePaymentJournalSchema = z.object({
@@ -450,7 +508,10 @@ export const createPaymentFundReservationSchema = z.object({
   sourceId: z.string().trim().min(1).max(128),
   amount: paymentAmountStringSchema,
   reason: z.string().trim().min(1, '预占原因不能为空').max(256),
-  expiresAt: z.string().regex(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/, '时间格式应为 YYYY-MM-DD HH:mm:ss').optional(),
+  expiresAt: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/, '时间格式应为 YYYY-MM-DD HH:mm:ss')
+    .optional(),
 });
 
 export const transitionPaymentFundReservationSchema = z.object({

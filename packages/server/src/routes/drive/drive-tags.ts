@@ -5,7 +5,9 @@ import { okBody, validationHook } from '../../lib/openapi-schemas';
 
 import { mountCrud } from '../_crud';
 import { lazyService } from '../../lib/lazy-service';
-const { createDriveTag, deleteDriveTag, listDriveTags, mergeDriveTags, updateDriveTag } = lazyService(() => import('../../services/drive/drive-extras.service'));
+const { createDriveTag, deleteDriveTag, listDriveTags, mergeDriveTags, updateDriveTag } = lazyService(
+  () => import('../../services/drive/drive-extras.service'),
+);
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 
@@ -33,10 +35,11 @@ const mergeRoute = defineContractRoute(driveTagContract.merge, {
   },
 });
 
-mountCrud(router, driveTagContract,
-  { create: createDriveTag },
-  { exclude: ['list', 'update', 'remove'] },
-  [listRoute, updateRoute, deleteRoute, mergeRoute],
-);
+mountCrud(router, driveTagContract, { create: createDriveTag }, { exclude: ['list', 'update', 'remove'] }, [
+  listRoute,
+  updateRoute,
+  deleteRoute,
+  mergeRoute,
+]);
 
 export default router;

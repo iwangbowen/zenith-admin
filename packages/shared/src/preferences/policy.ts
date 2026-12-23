@@ -11,19 +11,30 @@ import {
   type UserPreferences,
   type UserPreferencesDocument,
 } from './validation';
-import type { PersonalPreferencePath, PreferenceCondition, PreferenceDefinition, PreferencePath, PreferenceValueAtPath } from './types';
+import type {
+  PersonalPreferencePath,
+  PreferenceCondition,
+  PreferenceDefinition,
+  PreferencePath,
+  PreferenceValueAtPath,
+} from './types';
 
 const knownPaths = new Set<string>([...preferencePaths, 'terminal.favorites']);
 function checkPath(path: string): void {
   if (!knownPaths.has(path)) throw new Error(`未知偏好字段：${path}`);
 }
 
-export function getPreferenceValue<T extends object, P extends PersonalPreferencePath>(values: T, path: P): PreferenceValueAtPath<T, P> {
+export function getPreferenceValue<T extends object, P extends PersonalPreferencePath>(
+  values: T,
+  path: P,
+): PreferenceValueAtPath<T, P> {
   checkPath(path);
   const source = values as Record<string, unknown>;
-  return (path.startsWith('terminal.')
-    ? (source.terminal as Record<string, unknown> | undefined)?.[path.slice(9)]
-    : source[path]) as PreferenceValueAtPath<T, P>;
+  return (
+    path.startsWith('terminal.')
+      ? (source.terminal as Record<string, unknown> | undefined)?.[path.slice(9)]
+      : source[path]
+  ) as PreferenceValueAtPath<T, P>;
 }
 
 /** 不可变更新；terminal 只替换目标叶子，避免覆盖其他终端设置。 */
@@ -36,7 +47,10 @@ export function setPreferenceValue<T extends object>(values: T, path: PersonalPr
   return { ...values, [path]: value };
 }
 
-export function removePreferenceOverride(overrides: PreferenceOverrides, path: PersonalPreferencePath): PreferenceOverrides {
+export function removePreferenceOverride(
+  overrides: PreferenceOverrides,
+  path: PersonalPreferencePath,
+): PreferenceOverrides {
   checkPath(path);
   const next = { ...overrides };
   if (path.startsWith('terminal.')) {
@@ -58,7 +72,10 @@ export function canOverridePreference(path: PreferencePath, policy: PreferencePo
 export function resolvePreferences(policy: PreferencePolicy, overrides: PreferenceOverrides): UserPreferences {
   let values: UserPreferences = {
     ...policy.defaults,
-    terminal: { ...policy.defaults.terminal, favorites: structuredClone(overrides.terminal?.favorites ?? defaultPreferences.terminal.favorites) },
+    terminal: {
+      ...policy.defaults.terminal,
+      favorites: structuredClone(overrides.terminal?.favorites ?? defaultPreferences.terminal.favorites),
+    },
   };
   for (const path of preferencePaths) {
     const value = getPreferenceValue(overrides, path);
@@ -67,7 +84,8 @@ export function resolvePreferences(policy: PreferencePolicy, overrides: Preferen
   // 互斥与适用条件是两回事：强制开启者优先，否则显式个人选择优先于默认值。
   if (values.grayscale && values.colorBlind) {
     if (!policy.allowUserOverride.grayscale) values.colorBlind = false;
-    else if (!policy.allowUserOverride.colorBlind || (overrides.colorBlind === true && overrides.grayscale !== true)) values.grayscale = false;
+    else if (!policy.allowUserOverride.colorBlind || (overrides.colorBlind === true && overrides.grayscale !== true))
+      values.grayscale = false;
     else values.colorBlind = false;
   }
   if (values.reduceMotion) {
@@ -85,7 +103,9 @@ function conditionFields(condition: PreferenceCondition): PreferencePath[] {
 }
 
 /** 用于测试与目录扩展校验；拒绝引用未知字段、自依赖及间接循环。 */
-export function validatePreferenceDefinitions(definitions: readonly PreferenceDefinition[] = preferenceDefinitions): void {
+export function validatePreferenceDefinitions(
+  definitions: readonly PreferenceDefinition[] = preferenceDefinitions,
+): void {
   const map = new Map(definitions.map((definition) => [definition.path, definition]));
   if (map.size !== definitions.length) throw new Error('偏好字段目录中存在重复路径');
   const done = new Set<PreferencePath>();
@@ -129,9 +149,12 @@ export function describePreferenceCondition(condition: PreferenceCondition): str
   if ('all' in condition) return condition.all.map(describePreferenceCondition).join('，并且');
   if ('any' in condition) return `（${condition.any.map(describePreferenceCondition).join('，或者')}）`;
   const definition = preferenceDefinitionMap[condition.field];
-  const format = (value: string | number | boolean) => typeof value === 'boolean'
-    ? value ? '开启' : '关闭'
-    : definition.options?.find((option) => option.value === value)?.label ?? String(value);
+  const format = (value: string | number | boolean) =>
+    typeof value === 'boolean'
+      ? value
+        ? '开启'
+        : '关闭'
+      : (definition.options?.find((option) => option.value === value)?.label ?? String(value));
   return `${definition.label}为${'equals' in condition ? format(condition.equals) : condition.in.map(format).join(' / ')}`;
 }
 

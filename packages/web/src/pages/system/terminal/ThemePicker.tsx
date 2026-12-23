@@ -16,25 +16,10 @@ function Line({ w, color, op = 0.85 }: { w: number; color: string; op?: number }
   );
 }
 
-function ThemeCard({
-  theme,
-  selected,
-  onClick,
-}: {
-  theme: TerminalThemeDef;
-  selected: boolean;
-  onClick: () => void;
-}) {
+function ThemeCard({ theme, selected, onClick }: { theme: TerminalThemeDef; selected: boolean; onClick: () => void }) {
   const [hovered, setHovered] = useState(false);
 
-  const ansiColors = [
-    theme.red,
-    theme.yellow,
-    theme.green,
-    theme.cyan,
-    theme.blue,
-    theme.magenta,
-  ];
+  const ansiColors = [theme.red, theme.yellow, theme.green, theme.cyan, theme.blue, theme.magenta];
 
   const borderColor = selected
     ? 'var(--semi-color-primary)'
@@ -70,8 +55,24 @@ function ThemeCard({
           <div style={{ width: 6, height: 6, borderRadius: '50%', background: '#ffbd2e' }} />
           <div style={{ width: 6, height: 6, borderRadius: '50%', background: '#27c93f' }} />
           <div style={{ flex: 1 }} />
-          <div style={{ width: 20, height: 4, borderRadius: 'var(--semi-border-radius-small)', background: theme.blue, opacity: 0.7 }} />
-          <div style={{ width: 28, height: 4, borderRadius: 'var(--semi-border-radius-small)', background: theme.green, opacity: 0.7 }} />
+          <div
+            style={{
+              width: 20,
+              height: 4,
+              borderRadius: 'var(--semi-border-radius-small)',
+              background: theme.blue,
+              opacity: 0.7,
+            }}
+          />
+          <div
+            style={{
+              width: 28,
+              height: 4,
+              borderRadius: 'var(--semi-border-radius-small)',
+              background: theme.green,
+              opacity: 0.7,
+            }}
+          />
         </div>
 
         {/* Fake syntax lines */}
@@ -183,14 +184,16 @@ export default function ThemePicker({ themes, value, onChange }: ThemePickerProp
         marginRight: -2,
       }}
     >
-      <div className="auto-grid" style={{ ['--auto-grid-min' as string]: '140px', ['--auto-grid-cols' as string]: 2, ['--auto-grid-gap' as string]: '8px' }}>
+      <div
+        className="auto-grid"
+        style={{
+          ['--auto-grid-min' as string]: '140px',
+          ['--auto-grid-cols' as string]: 2,
+          ['--auto-grid-gap' as string]: '8px',
+        }}
+      >
         {themes.map((theme) => (
-          <ThemeCard
-            key={theme.id}
-            theme={theme}
-            selected={theme.id === value}
-            onClick={() => onChange(theme.id)}
-          />
+          <ThemeCard key={theme.id} theme={theme} selected={theme.id === value} onClick={() => onChange(theme.id)} />
         ))}
       </div>
     </div>

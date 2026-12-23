@@ -74,9 +74,7 @@ export function stagePendingCell(
   const key = pkKeyOf(pk, pkColumns);
   const next = new Map(pending);
   const entry = next.get(key);
-  const original = entry?.originals.has(columnName)
-    ? entry.originals.get(columnName)
-    : row[columnName];
+  const original = entry?.originals.has(columnName) ? entry.originals.get(columnName) : row[columnName];
 
   if (valuesEqual(newValue, original)) {
     if (!entry) return pending;
@@ -127,12 +125,10 @@ export interface EditorMutations {
 
 /** 纯函数：完整状态导出为事务变更集（已删除行的 update 暂存自动剔除） */
 export function editorMutations(state: EditorState, pkColumns: string[]): EditorMutations {
-  const updates = pendingToUpdates(state.pending).filter(
-    (u) => !state.deletedRows.has(pkKeyOf(u.pk, pkColumns)),
+  const updates = pendingToUpdates(state.pending).filter((u) => !state.deletedRows.has(pkKeyOf(u.pk, pkColumns)));
+  const deletes = Array.from(state.deletedRows.values(), (draft) =>
+    draft.version !== undefined ? { pk: draft.pk, version: draft.version } : { pk: draft.pk },
   );
-  const deletes = Array.from(state.deletedRows.values(), (draft) => (
-    draft.version !== undefined ? { pk: draft.pk, version: draft.version } : { pk: draft.pk }
-  ));
   // 新增行即使全部走 DB 默认值（{}）也要进入 inserts；undefined 表示未设置（走默认），显式 null 保留
   const inserts = state.newRows.map((d) =>
     Object.fromEntries(Object.entries(d.values).filter(([, v]) => v !== undefined)),
@@ -151,7 +147,11 @@ export function editorCounts(state: EditorState): { modified: number; added: num
 // ─── 状态迁移纯函数（全部返回新 state；无变化返回原引用） ──────────────────────
 
 export function stateStageCell(
-  state: EditorState, row: Row, pkColumns: string[], columnName: string, newValue: unknown,
+  state: EditorState,
+  row: Row,
+  pkColumns: string[],
+  columnName: string,
+  newValue: unknown,
 ): EditorState {
   const pending = stagePendingCell(state.pending, row, pkColumns, columnName, newValue);
   if (pending === state.pending) return state;
@@ -159,7 +159,10 @@ export function stateStageCell(
 }
 
 export function stateToggleDeleteRows(
-  state: EditorState, rows: Row[], pkColumns: string[], deleted: boolean,
+  state: EditorState,
+  rows: Row[],
+  pkColumns: string[],
+  deleted: boolean,
 ): EditorState {
   if (pkColumns.length === 0 || rows.length === 0) return state;
   const next = new Map(state.deletedRows);
@@ -172,7 +175,10 @@ export function stateToggleDeleteRows(
       const version = rowVersionOf(row);
       next.set(key, version !== undefined ? { pk, version } : { pk });
       changed = true;
-    } else if (!deleted && next.has(key)) { next.delete(key); changed = true; }
+    } else if (!deleted && next.has(key)) {
+      next.delete(key);
+      changed = true;
+    }
   }
   if (!changed) return state;
   return { ...state, deletedRows: next };
@@ -184,16 +190,17 @@ export function stateAddNewRow(state: EditorState, clientId: number, initial: Ro
 }
 
 export function stateUpdateNewRowCell(
-  state: EditorState, clientId: number, columnName: string, value: unknown,
+  state: EditorState,
+  clientId: number,
+  columnName: string,
+  value: unknown,
 ): EditorState {
   const idx = state.newRows.findIndex((d) => d.clientId === clientId);
   if (idx === -1) return state;
   const draft = state.newRows[idx];
   const prev = draft.values[columnName];
   // 新增行中「未设置（undefined / 缺键，走 DB 默认）」与显式 SQL NULL（null）不等价
-  const equal = prev === undefined || value === undefined
-    ? prev === value
-    : valuesEqual(prev, value);
+  const equal = prev === undefined || value === undefined ? prev === value : valuesEqual(prev, value);
   if (equal) return state;
   const values = { ...draft.values };
   if (value === undefined) delete values[columnName];
@@ -211,7 +218,11 @@ export function stateRemoveNewRows(state: EditorState, clientIds: number[]): Edi
   return { ...state, newRows };
 }
 
-export function stateDiscardMutation(state: EditorState, target: DataGridDiscardTarget, pkColumns: string[]): EditorState {
+export function stateDiscardMutation(
+  state: EditorState,
+  target: DataGridDiscardTarget,
+  pkColumns: string[],
+): EditorState {
   if (target.kind === 'insert') {
     const row = state.newRows[target.index];
     return row ? stateRemoveNewRows(state, [row.clientId]) : state;
@@ -231,7 +242,12 @@ export function stateDiscardMutation(state: EditorState, target: DataGridDiscard
 }
 
 export function stateResolveDraftCell(
-  state: EditorState, pkColumns: string[], pk: Row, column: string, current: unknown, keepDraft: boolean,
+  state: EditorState,
+  pkColumns: string[],
+  pk: Row,
+  column: string,
+  current: unknown,
+  keepDraft: boolean,
 ): EditorState {
   const key = pkKeyOf(pk, pkColumns);
   const entry = state.pending.get(key);
@@ -259,9 +275,10 @@ export function stateStageCellsBatch(
 ): EditorState {
   let next = state;
   for (const item of items) {
-    next = item.kind === 'existing'
-      ? stateStageCell(next, item.row, pkColumns, item.columnName, item.value)
-      : stateUpdateNewRowCell(next, item.clientId, item.columnName, item.value);
+    next =
+      item.kind === 'existing'
+        ? stateStageCell(next, item.row, pkColumns, item.columnName, item.value)
+        : stateUpdateNewRowCell(next, item.clientId, item.columnName, item.value);
   }
   return next;
 }
@@ -305,44 +322,71 @@ export function useGridEditor(options: UseGridEditorOptions) {
     notifyRef.current?.(editorCounts(next));
   }, []);
 
-  const stageCell = useCallback((row: Row, columnName: string, newValue: unknown) => {
-    commit(stateStageCell(stateRef.current, row, pkColumnsRef.current, columnName, newValue));
-  }, [commit]);
+  const stageCell = useCallback(
+    (row: Row, columnName: string, newValue: unknown) => {
+      commit(stateStageCell(stateRef.current, row, pkColumnsRef.current, columnName, newValue));
+    },
+    [commit],
+  );
 
   /** 批量暂存（粘贴 / 表单行暂存等场景）：多格变更合并为一个 undo 快照 */
-  const stageCellsBatch = useCallback((items: StageCellsBatchItem[]) => {
-    commit(stateStageCellsBatch(stateRef.current, items, pkColumnsRef.current));
-  }, [commit]);
+  const stageCellsBatch = useCallback(
+    (items: StageCellsBatchItem[]) => {
+      commit(stateStageCellsBatch(stateRef.current, items, pkColumnsRef.current));
+    },
+    [commit],
+  );
 
-  const stageDeleteRows = useCallback((rows: Row[]) => {
-    commit(stateToggleDeleteRows(stateRef.current, rows, pkColumnsRef.current, true));
-  }, [commit]);
+  const stageDeleteRows = useCallback(
+    (rows: Row[]) => {
+      commit(stateToggleDeleteRows(stateRef.current, rows, pkColumnsRef.current, true));
+    },
+    [commit],
+  );
 
-  const unstageDeleteRows = useCallback((rows: Row[]) => {
-    commit(stateToggleDeleteRows(stateRef.current, rows, pkColumnsRef.current, false));
-  }, [commit]);
+  const unstageDeleteRows = useCallback(
+    (rows: Row[]) => {
+      commit(stateToggleDeleteRows(stateRef.current, rows, pkColumnsRef.current, false));
+    },
+    [commit],
+  );
 
-  const addNewRow = useCallback((initial: Row = {}): number => {
-    const clientId = clientIdSeqRef.current++;
-    commit(stateAddNewRow(stateRef.current, clientId, initial));
-    return clientId;
-  }, [commit]);
+  const addNewRow = useCallback(
+    (initial: Row = {}): number => {
+      const clientId = clientIdSeqRef.current++;
+      commit(stateAddNewRow(stateRef.current, clientId, initial));
+      return clientId;
+    },
+    [commit],
+  );
 
-  const updateNewRowCell = useCallback((clientId: number, columnName: string, value: unknown) => {
-    commit(stateUpdateNewRowCell(stateRef.current, clientId, columnName, value));
-  }, [commit]);
+  const updateNewRowCell = useCallback(
+    (clientId: number, columnName: string, value: unknown) => {
+      commit(stateUpdateNewRowCell(stateRef.current, clientId, columnName, value));
+    },
+    [commit],
+  );
 
-  const removeNewRows = useCallback((clientIds: number[]) => {
-    commit(stateRemoveNewRows(stateRef.current, clientIds));
-  }, [commit]);
+  const removeNewRows = useCallback(
+    (clientIds: number[]) => {
+      commit(stateRemoveNewRows(stateRef.current, clientIds));
+    },
+    [commit],
+  );
 
-  const discardMutation = useCallback((target: DataGridDiscardTarget) => {
-    commit(stateDiscardMutation(stateRef.current, target, pkColumnsRef.current));
-  }, [commit]);
+  const discardMutation = useCallback(
+    (target: DataGridDiscardTarget) => {
+      commit(stateDiscardMutation(stateRef.current, target, pkColumnsRef.current));
+    },
+    [commit],
+  );
 
-  const resolveDraftCell = useCallback((pk: Row, column: string, current: unknown, keepDraft: boolean) => {
-    commit(stateResolveDraftCell(stateRef.current, pkColumnsRef.current, pk, column, current, keepDraft));
-  }, [commit]);
+  const resolveDraftCell = useCallback(
+    (pk: Row, column: string, current: unknown, keepDraft: boolean) => {
+      commit(stateResolveDraftCell(stateRef.current, pkColumnsRef.current, pk, column, current, keepDraft));
+    },
+    [commit],
+  );
 
   const undo = useCallback((): boolean => {
     const prev = undoStackRef.current.pop();
@@ -382,20 +426,26 @@ export function useGridEditor(options: UseGridEditorOptions) {
   }, []);
 
   /** 应用暂存后的有效行（干净行保持引用不变，天然兼容行级 memo） */
-  const effectiveRows = useCallback((rows: Row[]): Row[] => {
-    if (stateRef.current.pending.size === 0) return rows;
-    return rows.map((row) => {
-      const entry = entryForRow(row);
-      if (!entry || entry.changes.size === 0) return row;
-      return { ...row, ...Object.fromEntries(entry.changes) };
-    });
-  }, [entryForRow]);
+  const effectiveRows = useCallback(
+    (rows: Row[]): Row[] => {
+      if (stateRef.current.pending.size === 0) return rows;
+      return rows.map((row) => {
+        const entry = entryForRow(row);
+        if (!entry || entry.changes.size === 0) return row;
+        return { ...row, ...Object.fromEntries(entry.changes) };
+      });
+    },
+    [entryForRow],
+  );
 
-  const dirtyColumnsOfRow = useCallback((row: Row): Set<string> | undefined => {
-    const entry = entryForRow(row);
-    if (!entry || entry.changes.size === 0) return undefined;
-    return new Set(entry.changes.keys());
-  }, [entryForRow]);
+  const dirtyColumnsOfRow = useCallback(
+    (row: Row): Set<string> | undefined => {
+      const entry = entryForRow(row);
+      if (!entry || entry.changes.size === 0) return undefined;
+      return new Set(entry.changes.keys());
+    },
+    [entryForRow],
+  );
 
   const isRowDeleted = useCallback((row: Row): boolean => {
     if (stateRef.current.deletedRows.size === 0 || pkColumnsRef.current.length === 0) return false;
@@ -427,9 +477,6 @@ export function useGridEditor(options: UseGridEditorOptions) {
     effectiveRows,
     dirtyColumnsOfRow,
     isRowDeleted,
-    getMutations: useCallback(
-      () => editorMutations(stateRef.current, pkColumnsRef.current),
-      [],
-    ),
+    getMutations: useCallback(() => editorMutations(stateRef.current, pkColumnsRef.current), []),
   };
 }

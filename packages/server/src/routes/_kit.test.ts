@@ -43,7 +43,9 @@ describe('路由域 License 分类防漏', () => {
     { licensing: { feature: 'not-registered' } },
     { licensing: { feature: 'iot', core: '不能同时属于核心与授权功能' } },
   ])('拒绝未分类或分类无效的新模块：%j', (config) => {
-    expect(() => defineRouteDomain({ name: 'new-module', mounts: () => [], ...config } as RouteDomain)).toThrow(/License/);
+    expect(() => defineRouteDomain({ name: 'new-module', mounts: () => [], ...config } as RouteDomain)).toThrow(
+      /License/,
+    );
   });
 
   it.each([

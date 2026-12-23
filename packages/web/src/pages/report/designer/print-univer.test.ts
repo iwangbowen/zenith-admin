@@ -4,12 +4,14 @@ import { printContentToUniver, univerToPrintContent } from './print-univer';
 describe('print-univer', () => {
   it('支持多 sheet 与样式/公式/图片 roundtrip', () => {
     const content = {
-      datasetBindings: [{
-        key: 'details',
-        datasetId: 9,
-        rowLimit: 100,
-        paramBindings: { tenant: 'tenantCode' },
-      }],
+      datasetBindings: [
+        {
+          key: 'details',
+          datasetId: 9,
+          rowLimit: 100,
+          paramBindings: { tenant: 'tenantCode' },
+        },
+      ],
       sheets: [
         {
           id: 'sheet-01',
@@ -78,10 +80,14 @@ describe('print-univer', () => {
     expect(roundtrip.sheets?.[0]?.repeatBlocks).toEqual(content.sheets[0]?.repeatBlocks);
     expect(roundtrip.sheets?.[0]?.grid.colWidths?.[1]).toBe(180);
     expect(roundtrip.sheets?.[0]?.grid.rowHeights?.[1]).toBe(40);
-    expect(roundtrip.sheets?.[0]?.grid.cells.find((cell) => cell.row === 1 && cell.col === 0)?.formula).toBe('=SUM(1,2)');
+    expect(roundtrip.sheets?.[0]?.grid.cells.find((cell) => cell.row === 1 && cell.col === 0)?.formula).toBe(
+      '=SUM(1,2)',
+    );
     expect(roundtrip.sheets?.[0]?.grid.cells.find((cell) => cell.row === 1 && cell.col === 0)?.numFmt).toBe('#,##0.00');
     expect(roundtrip.sheets?.[0]?.grid.cells.find((cell) => cell.row === 1 && cell.col === 1)?.kind).toBe('qrcode');
-    expect(roundtrip.sheets?.[0]?.grid.cells.find((cell) => cell.row === 1 && cell.col === 1)?.datasetKey).toBe('details');
+    expect(roundtrip.sheets?.[0]?.grid.cells.find((cell) => cell.row === 1 && cell.col === 1)?.datasetKey).toBe(
+      'details',
+    );
     expect(roundtrip.sheets?.[0]?.grid.cells.find((cell) => cell.row === 1 && cell.col === 1)?.subreport).toEqual({
       templateId: 12,
       datasetKey: 'details',

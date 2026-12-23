@@ -11,17 +11,27 @@ import { EmptyHint, fmtNumber, registeredMapNames, toNumber } from './widget-hel
 
 /** 报表组件子视图：钻取面包屑、翻牌器、滚动榜单、地图、迷你趋势与透视表（原 WidgetRenderer.tsx 内嵌）。 */
 /** 钻取面包屑：全部 > 值1 > 值2，点击回退到对应层级 */
-export function DrillBreadcrumb({ path, onJump }: { readonly path: { field: string; value: string }[]; readonly onJump: (level: number) => void }) {
+export function DrillBreadcrumb({
+  path,
+  onJump,
+}: {
+  readonly path: { field: string; value: string }[];
+  readonly onJump: (level: number) => void;
+}) {
   return (
     <div className="report-drill-crumb">
-      <button type="button" className="report-drill-crumb__item" onClick={() => onJump(0)}>全部</button>
+      <button type="button" className="report-drill-crumb__item" onClick={() => onJump(0)}>
+        全部
+      </button>
       {path.map((p, i) => (
         <span key={`${p.field}-${p.value}`} className="report-drill-crumb__seg">
           <span className="report-drill-crumb__sep">/</span>
           {i === path.length - 1 ? (
             <span className="report-drill-crumb__current">{p.value}</span>
           ) : (
-            <button type="button" className="report-drill-crumb__item" onClick={() => onJump(i + 1)}>{p.value}</button>
+            <button type="button" className="report-drill-crumb__item" onClick={() => onJump(i + 1)}>
+              {p.value}
+            </button>
           )}
         </span>
       ))}
@@ -88,12 +98,24 @@ function FlipperDigit({ digit }: { readonly digit: string }) {
   );
 }
 
-export function Flipper({ value, digits, decimals, prefix, unit }: { readonly value: number; readonly digits?: number; readonly decimals?: number; readonly prefix?: string; readonly unit?: string }) {
+export function Flipper({
+  value,
+  digits,
+  decimals,
+  prefix,
+  unit,
+}: {
+  readonly value: number;
+  readonly digits?: number;
+  readonly decimals?: number;
+  readonly prefix?: string;
+  readonly unit?: string;
+}) {
   const chars = `${prefix ?? ''}${formatFlipperNumber(value, digits, decimals)}${unit ?? ''}`.split('');
   return (
     <div style={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 8 }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4, flexWrap: 'wrap' }}>
-        {chars.map((ch, i) => (
+        {chars.map((ch, i) =>
           /\d/.test(ch) ? (
             <FlipperDigit key={i} digit={ch} />
           ) : (
@@ -109,14 +131,28 @@ export function Flipper({ value, digits, decimals, prefix, unit }: { readonly va
             >
               {ch}
             </span>
-          )
-        ))}
+          ),
+        )}
       </div>
     </div>
   );
 }
 
-export function ScrollList({ rows, cat, val, speed, showRank, onClick }: { readonly rows: Record<string, unknown>[]; readonly cat: string; readonly val: string; readonly speed?: number; readonly showRank?: boolean; readonly onClick?: (v: string) => void }) {
+export function ScrollList({
+  rows,
+  cat,
+  val,
+  speed,
+  showRank,
+  onClick,
+}: {
+  readonly rows: Record<string, unknown>[];
+  readonly cat: string;
+  readonly val: string;
+  readonly speed?: number;
+  readonly showRank?: boolean;
+  readonly onClick?: (v: string) => void;
+}) {
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const trackRef = useRef<HTMLDivElement | null>(null);
   const listRef = useRef<HTMLDivElement | null>(null);
@@ -205,8 +241,22 @@ export function ScrollList({ rows, cat, val, speed, showRank, onClick }: { reado
                   {i + 1}
                 </span>
               ) : null}
-              <span style={{ flex: 1, minWidth: 0, color: 'var(--semi-color-text-0)', fontSize: 13, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{name}</span>
-              <span style={{ color: 'var(--semi-color-text-1)', fontSize: 13, fontVariantNumeric: 'tabular-nums' }}>{fmtNumber(value)}</span>
+              <span
+                style={{
+                  flex: 1,
+                  minWidth: 0,
+                  color: 'var(--semi-color-text-0)',
+                  fontSize: 13,
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {name}
+              </span>
+              <span style={{ color: 'var(--semi-color-text-1)', fontSize: 13, fontVariantNumeric: 'tabular-nums' }}>
+                {fmtNumber(value)}
+              </span>
             </div>
             <DataBar
               value={pct}
@@ -237,9 +287,27 @@ export function ScrollList({ rows, cat, val, speed, showRank, onClick }: { reado
   );
 }
 
-export function MapChart({ geojsonUrl, mapName, areaField, valueField, rows, height, palette }: { readonly geojsonUrl: string; readonly mapName?: string; readonly areaField: string; readonly valueField: string; readonly rows: Record<string, unknown>[]; readonly height: number; readonly palette: ChartPalette }) {
+export function MapChart({
+  geojsonUrl,
+  mapName,
+  areaField,
+  valueField,
+  rows,
+  height,
+  palette,
+}: {
+  readonly geojsonUrl: string;
+  readonly mapName?: string;
+  readonly areaField: string;
+  readonly valueField: string;
+  readonly rows: Record<string, unknown>[];
+  readonly height: number;
+  readonly palette: ChartPalette;
+}) {
   const name = mapName?.trim() || geojsonUrl;
-  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>(registeredMapNames.has(name) ? 'ready' : 'loading');
+  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>(
+    registeredMapNames.has(name) ? 'ready' : 'loading',
+  );
   const [message, setMessage] = useState('');
 
   useEffect(() => {
@@ -271,42 +339,51 @@ export function MapChart({ geojsonUrl, mapName, areaField, valueField, rows, hei
     };
   }, [geojsonUrl, name]);
 
-  const values = useMemo(() => rows.map((r) => ({ name: String(r[areaField] ?? ''), value: toNumber(r[valueField]) })), [areaField, rows, valueField]);
+  const values = useMemo(
+    () => rows.map((r) => ({ name: String(r[areaField] ?? ''), value: toNumber(r[valueField]) })),
+    [areaField, rows, valueField],
+  );
   const max = Math.max(...values.map((v) => v.value), 0) || 1;
-  const spec = useMemo(() => ({
-    type: 'map',
-    map: name,
-    data: [{ id: 'd', values }],
-    region: [{ roam: false }],
-    color: {
-      type: 'linear',
-      field: 'value',
-      domain: [0, max],
-      range: [palette.dataColors[1] ?? '#9bdcff', palette.dataColors[0] ?? palette.primary],
-      clamp: true,
-    },
-    series: [{
-      type: 'map',
-      map: name,
-      nameField: 'name',
-      valueField: 'value',
-      dataKey: 'name',
-      defaultFillColor: palette.fill1,
-      area: {
-        style: {
-          fill: { field: 'value', scale: 'color' },
-          stroke: palette.border,
-          lineWidth: 1,
+  const spec = useMemo(
+    () =>
+      ({
+        type: 'map',
+        map: name,
+        data: [{ id: 'd', values }],
+        region: [{ roam: false }],
+        color: {
+          type: 'linear',
+          field: 'value',
+          domain: [0, max],
+          range: [palette.dataColors[1] ?? '#9bdcff', palette.dataColors[0] ?? palette.primary],
+          clamp: true,
         },
-      },
-      label: {
-        visible: true,
-        style: { fill: palette.text1, fontSize: 10 },
-      },
-    }],
-    legends: { visible: true },
-    tooltip: { visible: true },
-  }) as ISpec & { map: string }, [max, name, palette.border, palette.dataColors, palette.fill1, palette.primary, palette.text1, values]);
+        series: [
+          {
+            type: 'map',
+            map: name,
+            nameField: 'name',
+            valueField: 'value',
+            dataKey: 'name',
+            defaultFillColor: palette.fill1,
+            area: {
+              style: {
+                fill: { field: 'value', scale: 'color' },
+                stroke: palette.border,
+                lineWidth: 1,
+              },
+            },
+            label: {
+              visible: true,
+              style: { fill: palette.text1, fontSize: 10 },
+            },
+          },
+        ],
+        legends: { visible: true },
+        tooltip: { visible: true },
+      }) as ISpec & { map: string },
+    [max, name, palette.border, palette.dataColors, palette.fill1, palette.primary, palette.text1, values],
+  );
 
   if (status === 'loading') return <PageLoading inline />;
   if (status === 'error') return <EmptyHint text={`地图加载失败：${message}`} />;
@@ -314,8 +391,10 @@ export function MapChart({ geojsonUrl, mapName, areaField, valueField, rows, hei
 }
 
 export function Sparkline({ values }: { readonly values: number[] }) {
-  const w = 120, h = 28;
-  const max = Math.max(...values), min = Math.min(...values);
+  const w = 120,
+    h = 28;
+  const max = Math.max(...values),
+    min = Math.min(...values);
   const span = max - min || 1;
   const pts = values.map((v, i) => `${(i / (values.length - 1)) * w},${h - ((v - min) / span) * h}`).join(' ');
   return (
@@ -348,11 +427,23 @@ export function PivotView({ rows, o }: { readonly rows: Record<string, unknown>[
   });
   const columns = [
     { title: rowDims.join(' / '), dataIndex: '__row', fixed: 'left' as const, width: 160 },
-    ...colValues.map((cv) => ({ title: cv, dataIndex: cv, render: (v: unknown) => fmtNumber(toNumber(v), o.decimals) })),
+    ...colValues.map((cv) => ({
+      title: cv,
+      dataIndex: cv,
+      render: (v: unknown) => fmtNumber(toNumber(v), o.decimals),
+    })),
   ];
   return (
     <div style={{ height: '100%', overflow: 'auto' }}>
-      <Table size="small" bordered columns={columns} dataSource={dataSource} rowKey="__rk" pagination={false} scroll={{ x: Math.max(400, colValues.length * 120 + 160) }} />
+      <Table
+        size="small"
+        bordered
+        columns={columns}
+        dataSource={dataSource}
+        rowKey="__rk"
+        pagination={false}
+        scroll={{ x: Math.max(400, colValues.length * 120 + 160) }}
+      />
     </div>
   );
 }

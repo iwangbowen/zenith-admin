@@ -12,10 +12,13 @@ const state = vi.hoisted(() => ({
 
 vi.mock('../../db', async () => {
   const { drizzle } = await import('drizzle-orm/pg-proxy');
-  const db = drizzle(async (query, params) => {
-    state.queries.push({ sql: query, params });
-    return { rows: query.startsWith('select count(*)') ? state.healthRows : state.listRows };
-  }, { casing: 'snake_case' });
+  const db = drizzle(
+    async (query, params) => {
+      state.queries.push({ sql: query, params });
+      return { rows: query.startsWith('select count(*)') ? state.healthRows : state.listRows };
+    },
+    { casing: 'snake_case' },
+  );
   return { db };
 });
 vi.mock('../messaging/email-send-logs.service', () => ({ sendEmail: vi.fn() }));
@@ -60,8 +63,15 @@ describe('report delivery job monitor queries', () => {
     expect(state.queries).toHaveLength(1);
 
     const query = state.queries[0];
-    const terminalFilters = [...query.sql.matchAll(/count\(\*\) filter \(where (?:"report_delivery_runs"\.)?"status" = '(failed|success|partial)' and (?:"report_delivery_runs"\.)?"completed_at" >= \$(\d+)\)::int/g)];
-    expect(terminalFilters.map(match => [match[1], query.params[Number(match[2]) - 1]]), query.sql).toEqual([
+    const terminalFilters = [
+      ...query.sql.matchAll(
+        /count\(\*\) filter \(where (?:"report_delivery_runs"\.)?"status" = '(failed|success|partial)' and (?:"report_delivery_runs"\.)?"completed_at" >= \$(\d+)\)::int/g,
+      ),
+    ];
+    expect(
+      terminalFilters.map((match) => [match[1], query.params[Number(match[2]) - 1]]),
+      query.sql,
+    ).toEqual([
       ['failed', timestampAtAge(86_400_000)],
       ['success', timestampAtAge(86_400_000)],
       ['partial', timestampAtAge(86_400_000)],
@@ -69,7 +79,7 @@ describe('report delivery job monitor queries', () => {
     ]);
     expect(query.sql).not.toContain('"created_at" >=');
     expect(query.sql).not.toContain('"tenant_id"');
-    expect(query.params.some(value => value instanceof Date)).toBe(false);
+    expect(query.params.some((value) => value instanceof Date)).toBe(false);
   });
 
   it('reports no partial warning for zero counts or an empty aggregate response', async () => {
@@ -85,19 +95,47 @@ describe('report delivery job monitor queries', () => {
 
   it('projects lightweight stuck items, applies the limit and retains the business drilldown', async () => {
     state.listRows = [
-      [17, '每日经营报表', 'subscription', 'running', timestampAtAge(3_600_000), timestampWithoutZoneAtAge(7_200_000), timestampWithoutZoneAtAge(300_000), '邮件通道执行超时'],
-      [18, null, 'alert', 'pending', null, timestampWithoutZoneAtAge(600_000), timestampWithoutZoneAtAge(180_000), null],
+      [
+        17,
+        '每日经营报表',
+        'subscription',
+        'running',
+        timestampAtAge(3_600_000),
+        timestampWithoutZoneAtAge(7_200_000),
+        timestampWithoutZoneAtAge(300_000),
+        '邮件通道执行超时',
+      ],
+      [
+        18,
+        null,
+        'alert',
+        'pending',
+        null,
+        timestampWithoutZoneAtAge(600_000),
+        timestampWithoutZoneAtAge(180_000),
+        null,
+      ],
     ];
     const items = await listStuckReportDeliveryRuns(11);
 
     expect(items).toHaveLength(2);
     expect(items[0]).toMatchObject({
-      source: 'report-delivery', refId: '17', title: '每日经营报表', status: 'running', ageSec: 3600,
-      nodeId: null, detail: '邮件通道执行超时',
+      source: 'report-delivery',
+      refId: '17',
+      title: '每日经营报表',
+      status: 'running',
+      ageSec: 3600,
+      nodeId: null,
+      detail: '邮件通道执行超时',
       drillDown: { path: '/report/subscriptions?tab=runs&status=running', label: '查看投递记录' },
     });
     expect(items[1]).toMatchObject({
-      source: 'report-delivery', refId: '18', title: 'alert #18', status: 'pending', startedAt: null, ageSec: 600,
+      source: 'report-delivery',
+      refId: '18',
+      title: 'alert #18',
+      status: 'pending',
+      startedAt: null,
+      ageSec: 600,
       detail: '关联任务已失联或运行超过 30 分钟',
       drillDown: { path: '/report/subscriptions?tab=runs&status=pending', label: '查看投递记录' },
     });
@@ -116,7 +154,7 @@ describe('report delivery job monitor queries', () => {
     expect(query.sql).toContain('order by "report_delivery_runs"."created_at", "report_delivery_runs"."id"');
     expect(query.sql).toMatch(/limit \$\d+$/);
     expect(query.params.at(-1)).toBe(11);
-    expect(query.params.some(value => value instanceof Date)).toBe(false);
+    expect(query.params.some((value) => value instanceof Date)).toBe(false);
   });
 });
 
@@ -133,15 +171,25 @@ type TaskFixture = { id: number; status: string; heartbeat_at: string | null; up
 
 function runFixture(id: number, overrides: Partial<ReportRunFixture> = {}): ReportRunFixture {
   return {
-    id, status: 'pending', task_id: 999, trigger_type: 'manual', payload_summary: {},
-    started_at: null, created_at: timestampAtAge(600_000), ...overrides,
+    id,
+    status: 'pending',
+    task_id: 999,
+    trigger_type: 'manual',
+    payload_summary: {},
+    started_at: null,
+    created_at: timestampAtAge(600_000),
+    ...overrides,
   };
 }
 
 async function evaluateRuns(runs: ReportRunFixture[], tasks: TaskFixture[] = []) {
-  const client = createPgClient(process.env.DATABASE_URL || 'postgresql://postgres:postgres@localhost:5432/zenith_admin', {
-    max: 1, onnotice: () => undefined,
-  });
+  const client = createPgClient(
+    process.env.DATABASE_URL || 'postgresql://postgres:postgres@localhost:5432/zenith_admin',
+    {
+      max: 1,
+      onnotice: () => undefined,
+    },
+  );
   try {
     const executor = drizzle(client, { casing: 'snake_case' });
     return await executor.execute<{ id: number; managed: boolean; stuck: boolean }>(sql`
@@ -160,62 +208,115 @@ async function evaluateRuns(runs: ReportRunFixture[], tasks: TaskFixture[] = [])
   }
 }
 
-describe.skipIf(process.env.RUN_JOB_MONITOR_DB_TESTS !== '1')('report delivery condition on PostgreSQL fixtures', () => {
-  it('protects the two minute orphan grace and pending executor tasks', async () => {
-    const tasks = [{ id: 1, status: 'pending', heartbeat_at: null, updated_at: timestampAtAge(86_400_000) }];
-    const rows = await evaluateRuns([
-      runFixture(1, { created_at: timestampAtAge(120_001) }),
-      runFixture(2, { created_at: timestampAtAge(120_000) }),
-      runFixture(3, { created_at: timestampAtAge(119_999) }),
-      runFixture(4, { task_id: 1, created_at: timestampAtAge(86_400_000) }),
-      runFixture(5, { status: 'running', started_at: timestampAtAge(119_999) }),
-      runFixture(6, { status: 'running', started_at: timestampAtAge(120_001) }),
-      runFixture(7, { status: 'success' }),
-      runFixture(8, { status: 'partial' }),
-      runFixture(9, { status: 'failed' }),
-      runFixture(10, { status: 'cancelled' }),
-    ], tasks);
+describe.skipIf(process.env.RUN_JOB_MONITOR_DB_TESTS !== '1')(
+  'report delivery condition on PostgreSQL fixtures',
+  () => {
+    it('protects the two minute orphan grace and pending executor tasks', async () => {
+      const tasks = [{ id: 1, status: 'pending', heartbeat_at: null, updated_at: timestampAtAge(86_400_000) }];
+      const rows = await evaluateRuns(
+        [
+          runFixture(1, { created_at: timestampAtAge(120_001) }),
+          runFixture(2, { created_at: timestampAtAge(120_000) }),
+          runFixture(3, { created_at: timestampAtAge(119_999) }),
+          runFixture(4, { task_id: 1, created_at: timestampAtAge(86_400_000) }),
+          runFixture(5, { status: 'running', started_at: timestampAtAge(119_999) }),
+          runFixture(6, { status: 'running', started_at: timestampAtAge(120_001) }),
+          runFixture(7, { status: 'success' }),
+          runFixture(8, { status: 'partial' }),
+          runFixture(9, { status: 'failed' }),
+          runFixture(10, { status: 'cancelled' }),
+        ],
+        tasks,
+      );
 
-    expect(rows.filter(row => row.stuck).map(row => row.id)).toEqual([1, 6]);
-  });
+      expect(rows.filter((row) => row.stuck).map((row) => row.id)).toEqual([1, 6]);
+    });
 
-  it('uses the ninety second heartbeat cutoff, falling back to updatedAt only for a missing heartbeat', async () => {
-    const tasks: TaskFixture[] = [
-      { id: 1, status: 'running', heartbeat_at: timestampAtAge(89_999), updated_at: timestampAtAge(600_000) },
-      { id: 2, status: 'running', heartbeat_at: timestampAtAge(90_000), updated_at: timestampAtAge(600_000) },
-      { id: 3, status: 'running', heartbeat_at: timestampAtAge(90_001), updated_at: timestampAtAge(10_000) },
-      { id: 4, status: 'running', heartbeat_at: null, updated_at: timestampAtAge(90_000) },
-      { id: 5, status: 'running', heartbeat_at: null, updated_at: timestampAtAge(90_001) },
-      { id: 6, status: 'success', heartbeat_at: timestampAtAge(10_000), updated_at: timestampAtAge(10_000) },
-    ];
-    const rows = await evaluateRuns(tasks.map(task => runFixture(task.id, {
-      task_id: task.id, status: 'running', started_at: timestampAtAge(600_000),
-    })), tasks);
+    it('uses the ninety second heartbeat cutoff, falling back to updatedAt only for a missing heartbeat', async () => {
+      const tasks: TaskFixture[] = [
+        { id: 1, status: 'running', heartbeat_at: timestampAtAge(89_999), updated_at: timestampAtAge(600_000) },
+        { id: 2, status: 'running', heartbeat_at: timestampAtAge(90_000), updated_at: timestampAtAge(600_000) },
+        { id: 3, status: 'running', heartbeat_at: timestampAtAge(90_001), updated_at: timestampAtAge(10_000) },
+        { id: 4, status: 'running', heartbeat_at: null, updated_at: timestampAtAge(90_000) },
+        { id: 5, status: 'running', heartbeat_at: null, updated_at: timestampAtAge(90_001) },
+        { id: 6, status: 'success', heartbeat_at: timestampAtAge(10_000), updated_at: timestampAtAge(10_000) },
+      ];
+      const rows = await evaluateRuns(
+        tasks.map((task) =>
+          runFixture(task.id, {
+            task_id: task.id,
+            status: 'running',
+            started_at: timestampAtAge(600_000),
+          }),
+        ),
+        tasks,
+      );
 
-    expect(rows.filter(row => row.stuck).map(row => row.id)).toEqual([3, 5, 6]);
-  });
+      expect(rows.filter((row) => row.stuck).map((row) => row.id)).toEqual([3, 5, 6]);
+    });
 
-  it('preserves synchronous schedules and retries, detects FK-null manual runs and applies every running timeout', async () => {
-    const tasks = [{ id: 1, status: 'running', heartbeat_at: timestampAtAge(10_000), updated_at: timestampAtAge(10_000) }];
-    const rows = await evaluateRuns([
-      runFixture(1, { task_id: null, trigger_type: 'scheduled' }),
-      runFixture(2, { task_id: null, trigger_type: 'retry' }),
-      runFixture(3, { task_id: null, trigger_type: 'scheduled', status: 'running', started_at: timestampAtAge(600_000) }),
-      runFixture(4, { task_id: null, trigger_type: 'retry', status: 'running', started_at: timestampAtAge(600_000) }),
-      runFixture(5, { task_id: null }),
-      runFixture(6, { task_id: null, trigger_type: 'trigger', payload_summary: { source: 'manual' } }),
-      runFixture(7, { task_id: null, trigger_type: 'recover', payload_summary: { source: 'manual' } }),
-      runFixture(8, { task_id: null, trigger_type: 'retry', payload_summary: { source: 'manual' } }),
-      runFixture(9, { task_id: null, trigger_type: 'manual', created_at: timestampAtAge(119_999) }),
-      runFixture(10, { task_id: null, trigger_type: 'scheduled', status: 'running', started_at: timestampAtAge(1_800_001) }),
-      runFixture(11, { task_id: null, trigger_type: 'retry', status: 'running', started_at: timestampAtAge(1_800_001) }),
-      runFixture(12, { task_id: 1, trigger_type: 'manual', status: 'running', started_at: timestampAtAge(1_800_001) }),
-      runFixture(13, { task_id: 1, trigger_type: 'scheduled', status: 'running', started_at: timestampAtAge(1_800_000) }),
-      runFixture(14, { task_id: null, trigger_type: 'scheduled', status: 'running', started_at: timestampAtAge(1_800_000) }),
-      runFixture(15, { task_id: 999, trigger_type: 'scheduled' }),
-    ], tasks);
+    it('preserves synchronous schedules and retries, detects FK-null manual runs and applies every running timeout', async () => {
+      const tasks = [
+        { id: 1, status: 'running', heartbeat_at: timestampAtAge(10_000), updated_at: timestampAtAge(10_000) },
+      ];
+      const rows = await evaluateRuns(
+        [
+          runFixture(1, { task_id: null, trigger_type: 'scheduled' }),
+          runFixture(2, { task_id: null, trigger_type: 'retry' }),
+          runFixture(3, {
+            task_id: null,
+            trigger_type: 'scheduled',
+            status: 'running',
+            started_at: timestampAtAge(600_000),
+          }),
+          runFixture(4, {
+            task_id: null,
+            trigger_type: 'retry',
+            status: 'running',
+            started_at: timestampAtAge(600_000),
+          }),
+          runFixture(5, { task_id: null }),
+          runFixture(6, { task_id: null, trigger_type: 'trigger', payload_summary: { source: 'manual' } }),
+          runFixture(7, { task_id: null, trigger_type: 'recover', payload_summary: { source: 'manual' } }),
+          runFixture(8, { task_id: null, trigger_type: 'retry', payload_summary: { source: 'manual' } }),
+          runFixture(9, { task_id: null, trigger_type: 'manual', created_at: timestampAtAge(119_999) }),
+          runFixture(10, {
+            task_id: null,
+            trigger_type: 'scheduled',
+            status: 'running',
+            started_at: timestampAtAge(1_800_001),
+          }),
+          runFixture(11, {
+            task_id: null,
+            trigger_type: 'retry',
+            status: 'running',
+            started_at: timestampAtAge(1_800_001),
+          }),
+          runFixture(12, {
+            task_id: 1,
+            trigger_type: 'manual',
+            status: 'running',
+            started_at: timestampAtAge(1_800_001),
+          }),
+          runFixture(13, {
+            task_id: 1,
+            trigger_type: 'scheduled',
+            status: 'running',
+            started_at: timestampAtAge(1_800_000),
+          }),
+          runFixture(14, {
+            task_id: null,
+            trigger_type: 'scheduled',
+            status: 'running',
+            started_at: timestampAtAge(1_800_000),
+          }),
+          runFixture(15, { task_id: 999, trigger_type: 'scheduled' }),
+        ],
+        tasks,
+      );
 
-    expect(rows.filter(row => row.managed).map(row => row.id)).toEqual([5, 6, 7, 8, 9, 12, 13, 15]);
-    expect(rows.filter(row => row.stuck).map(row => row.id)).toEqual([5, 6, 7, 8, 10, 11, 12, 15]);
-  });
-});
+      expect(rows.filter((row) => row.managed).map((row) => row.id)).toEqual([5, 6, 7, 8, 9, 12, 13, 15]);
+      expect(rows.filter((row) => row.stuck).map((row) => row.id)).toEqual([5, 6, 7, 8, 10, 11, 12, 15]);
+    });
+  },
+);

@@ -24,8 +24,10 @@ export function useEnterpriseProviders(tenantCode: string) {
   return useQuery({
     queryKey: authPublicKeys.enterpriseProviders(tenantCode),
     queryFn: () =>
-      api(enterpriseAuthContract.providers, { query: { tenantCode: tenantCode || undefined } }, silent)
-        .catch(() => ({ tenantCode, providers: [] })),
+      api(enterpriseAuthContract.providers, { query: { tenantCode: tenantCode || undefined } }, silent).catch(() => ({
+        tenantCode,
+        providers: [],
+      })),
     placeholderData: keepPreviousData,
   });
 }
@@ -39,9 +41,7 @@ export function useEnterpriseProviders(tenantCode: string) {
 export function useOAuthProviders(enabled = true) {
   return useQuery({
     queryKey: authPublicKeys.oauthProviders,
-    queryFn: () =>
-      api(oauthContract.providers, silent)
-        .catch((): OAuthProviderType[] => []),
+    queryFn: () => api(oauthContract.providers, silent).catch((): OAuthProviderType[] => []),
     enabled,
   });
 }

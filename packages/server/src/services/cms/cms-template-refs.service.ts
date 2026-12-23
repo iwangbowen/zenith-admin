@@ -13,7 +13,12 @@ import { db } from '../../db';
 import type { DbExecutor } from '../../db/types';
 import { cmsChannels, cmsContents } from '../../db/schema';
 import type { CmsChannelRow } from '../../db/schema';
-import { isTemplateRegistered, isThemeRegistered, listThemeTemplates, getThemeSettingsSchema } from '../../cms/themes/registry';
+import {
+  isTemplateRegistered,
+  isThemeRegistered,
+  listThemeTemplates,
+  getThemeSettingsSchema,
+} from '../../cms/themes/registry';
 import { isDirectCmsHref, isValidCmsAssetUrl } from '@zenith/shared/cms';
 import type { CmsSiteTemplateDefaults, CmsTemplateHealth, CmsInvalidTemplateRef } from '@zenith/shared/cms';
 import { resolveEffectiveCmsSiteRow } from './cms-site-inheritance.service';
@@ -36,7 +41,8 @@ export function assertTemplateName(
   if (!name) return; // 空 = 跟随默认，合法
   if (isTemplateRegistered(themeCode, kind, name)) return;
   const options = listThemeTemplates(themeCode)[kind].map((t) => t.name);
-  const available = options.length > 0 ? `可用：${options.join('、')}，或留空跟随默认` : '该主题无扩展模板，请留空跟随默认';
+  const available =
+    options.length > 0 ? `可用：${options.join('、')}，或留空跟随默认` : '该主题无扩展模板，请留空跟随默认';
   throw new HTTPException(400, {
     message: `${location}「${name}」在主题「${themeCode}」中不存在（${available}）`,
   });
@@ -49,9 +55,12 @@ function parseTemplateDefaults(value: unknown): CmsSiteTemplateDefaults {
   return {
     list: typeof cfg.list === 'string' ? cfg.list : null,
     detail: typeof cfg.detail === 'string' ? cfg.detail : null,
-    detailByModel: (cfg.detailByModel && typeof cfg.detailByModel === 'object')
-      ? Object.fromEntries(Object.entries(cfg.detailByModel as Record<string, unknown>).filter(([, v]) => typeof v === 'string')) as Record<string, string>
-      : {},
+    detailByModel:
+      cfg.detailByModel && typeof cfg.detailByModel === 'object'
+        ? (Object.fromEntries(
+            Object.entries(cfg.detailByModel as Record<string, unknown>).filter(([, v]) => typeof v === 'string'),
+          ) as Record<string, string>)
+        : {},
   };
 }
 
@@ -64,7 +73,8 @@ function assertTemplateNameInSet(
 ): void {
   if (!name || names.has(name)) return;
   const options = [...names];
-  const available = options.length > 0 ? `可用：${options.join('、')}，或留空跟随默认` : '该主题无扩展模板，请留空跟随默认';
+  const available =
+    options.length > 0 ? `可用：${options.join('、')}，或留空跟随默认` : '该主题无扩展模板，请留空跟随默认';
   throw new HTTPException(400, { message: `${location}「${name}」在主题「${themeCode}」中不存在（${available}）` });
 }
 
@@ -173,16 +183,21 @@ export function assertSiteThemeConfig(themeCode: string, settings: Record<string
   const config = raw as Record<string, unknown>;
   for (const field of getThemeSettingsSchema(themeCode)) {
     const rawValue = config[field.name];
-    const isLinkField = field.fieldType === 'image' || field.name === 'serviceLinks' || /(?:url|link|logo|favicon|poster|image)$/i.test(field.name);
+    const isLinkField =
+      field.fieldType === 'image' ||
+      field.name === 'serviceLinks' ||
+      /(?:url|link|logo|favicon|poster|image)$/i.test(field.name);
     if (rawValue !== undefined && rawValue !== null && rawValue !== '' && isLinkField) {
-      if (typeof rawValue !== 'string') throw new HTTPException(400, { message: `主题参数「${field.label}」必须是文本` });
+      if (typeof rawValue !== 'string')
+        throw new HTTPException(400, { message: `主题参数「${field.label}」必须是文本` });
       if (field.fieldType === 'image' && !isValidCmsAssetUrl(rawValue)) {
         throw new HTTPException(400, { message: `主题参数「${field.label}」图片地址格式无效` });
       }
       if (field.name === 'serviceLinks') {
         for (const line of rawValue.split(/\r?\n/).filter(Boolean)) {
           const [, url] = line.split('|', 2);
-          if (!url || !isDirectCmsHref(url.trim())) throw new HTTPException(400, { message: `主题参数「${field.label}」包含无效链接` });
+          if (!url || !isDirectCmsHref(url.trim()))
+            throw new HTTPException(400, { message: `主题参数「${field.label}」包含无效链接` });
         }
       } else if (field.fieldType !== 'image' && !isDirectCmsHref(rawValue)) {
         throw new HTTPException(400, { message: `主题参数「${field.label}」链接格式无效` });
@@ -211,13 +226,15 @@ export async function assertChannelTemplatesBySite(
 }
 
 /** 内容保存校验：detailTemplate 须存在于站点主题 */
-export async function assertContentTemplateBySite(siteId: number, detailTemplate: string | null | undefined): Promise<void> {
+export async function assertContentTemplateBySite(
+  siteId: number,
+  detailTemplate: string | null | undefined,
+): Promise<void> {
   if (!detailTemplate) return;
   const theme = await getSiteTheme(siteId);
   const sets = await availableTemplateSets(theme, siteId);
   assertTemplateNameInSet(sets.detail, theme, detailTemplate, '详情模板');
 }
-
 
 // ─── 存量扫描（主题健康检查）───────────────────────────────────────────────────
 function scanChannelRefs(
@@ -226,8 +243,10 @@ function scanChannelRefs(
   out: CmsInvalidTemplateRef[],
 ): void {
   const base = { source: 'channel' as const, channelId: channel.id, channelName: channel.name };
-  if (channel.listTemplate && !available.list.has(channel.listTemplate)) out.push({ ...base, kind: 'list', template: channel.listTemplate, location: '列表模板' });
-  if (channel.detailTemplate && !available.detail.has(channel.detailTemplate)) out.push({ ...base, kind: 'detail', template: channel.detailTemplate, location: '详情模板' });
+  if (channel.listTemplate && !available.list.has(channel.listTemplate))
+    out.push({ ...base, kind: 'list', template: channel.listTemplate, location: '列表模板' });
+  if (channel.detailTemplate && !available.detail.has(channel.detailTemplate))
+    out.push({ ...base, kind: 'detail', template: channel.detailTemplate, location: '详情模板' });
 }
 
 /**
@@ -244,24 +263,37 @@ export async function getSiteTemplateHealth(
   const theme = themeOverride?.trim() || site.theme;
   const invalidRefs: CmsInvalidTemplateRef[] = [];
   const available = override
-    ? { themeAvailable: override.themeAvailable ?? true, list: new Set(override.list), detail: new Set(override.detail) }
+    ? {
+        themeAvailable: override.themeAvailable ?? true,
+        list: new Set(override.list),
+        detail: new Set(override.detail),
+      }
     : await availableTemplateSets(theme, siteId);
 
   // 站点级：settings.defaultTemplates
   const defaults = (site.settings as Record<string, unknown> | null)?.defaultTemplates;
   if (defaults && typeof defaults === 'object') {
     const cfg = parseTemplateDefaults(defaults);
-    if (cfg.list && !available.list.has(cfg.list)) invalidRefs.push({ source: 'site', kind: 'list', template: cfg.list, location: '站点默认列表模板' });
-    if (cfg.detail && !available.detail.has(cfg.detail)) invalidRefs.push({ source: 'site', kind: 'detail', template: cfg.detail, location: '站点默认详情模板' });
+    if (cfg.list && !available.list.has(cfg.list))
+      invalidRefs.push({ source: 'site', kind: 'list', template: cfg.list, location: '站点默认列表模板' });
+    if (cfg.detail && !available.detail.has(cfg.detail))
+      invalidRefs.push({ source: 'site', kind: 'detail', template: cfg.detail, location: '站点默认详情模板' });
     for (const [modelCode, name] of Object.entries(cfg.detailByModel ?? {})) {
-      if (name && !available.detail.has(name)) invalidRefs.push({ source: 'site', kind: 'detail', template: name, location: `站点默认 ${modelCode} 详情模板` });
+      if (name && !available.detail.has(name))
+        invalidRefs.push({
+          source: 'site',
+          kind: 'detail',
+          template: name,
+          location: `站点默认 ${modelCode} 详情模板`,
+        });
     }
   }
 
   // 栏目级 + 内容级（内容按模板名聚合计数，避免大站点逐条返回）
   const [channels, contentRefs] = await Promise.all([
     db.select().from(cmsChannels).where(eq(cmsChannels.siteId, siteId)),
-    db.select({ template: cmsContents.detailTemplate, count: sql<number>`count(*)::int` })
+    db
+      .select({ template: cmsContents.detailTemplate, count: sql<number>`count(*)::int` })
       .from(cmsContents)
       .where(and(eq(cmsContents.siteId, siteId), isNotNull(cmsContents.detailTemplate)))
       .groupBy(cmsContents.detailTemplate),
@@ -269,7 +301,13 @@ export async function getSiteTemplateHealth(
   for (const channel of channels) scanChannelRefs(channel, available, invalidRefs);
   for (const row of contentRefs) {
     if (!row.template || available.detail.has(row.template)) continue;
-    invalidRefs.push({ source: 'content', kind: 'detail', template: row.template, location: '内容详情模板', count: row.count });
+    invalidRefs.push({
+      source: 'content',
+      kind: 'detail',
+      template: row.template,
+      location: '内容详情模板',
+      count: row.count,
+    });
   }
 
   return {

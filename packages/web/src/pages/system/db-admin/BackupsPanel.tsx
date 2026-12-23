@@ -23,7 +23,13 @@ import { CreateButton } from '@/components/toolbar-controls';
 import { useEditModal } from '@/hooks/useEditModal';
 import { useListSearch, useManualSearchLoading } from '@/hooks/useListSearch';
 import { useListDeepLink } from '@/hooks/useListDeepLink';
-import { dbAdminKeys, useCreateDbBackup, useDbBackups, useDeleteDbBackup, useMarkDbBackupFailed } from '@/hooks/queries/db-admin';
+import {
+  dbAdminKeys,
+  useCreateDbBackup,
+  useDbBackups,
+  useDeleteDbBackup,
+  useMarkDbBackupFailed,
+} from '@/hooks/queries/db-admin';
 import { urlOf } from '@/lib/contract-query';
 import { formatDurationMs } from '@/utils/format';
 import { request } from '@/utils/request';
@@ -56,16 +62,33 @@ const STATUS_TAG_COLORS: Record<DbBackupStatus, 'grey' | 'blue' | 'green' | 'red
 export function BackupsPanel({ canMaintain, active }: Readonly<{ canMaintain: boolean; active: boolean }>) {
   // 与其它面板一致：首次切到本 Tab 才开始取数，之后保持挂载以保留筛选与分页
   const [activated, setActivated] = useState(false);
-  useEffect(() => { if (active) setActivated(true); }, [active]);
+  useEffect(() => {
+    if (active) setActivated(true);
+  }, [active]);
 
   const {
-    page, pageSize, setPage, resetPage, buildPagination,
-    bind, submittedParams, searchVersion,
-    handleSearch, handleReset, applySearch,
+    page,
+    pageSize,
+    setPage,
+    resetPage,
+    buildPagination,
+    bind,
+    submittedParams,
+    searchVersion,
+    handleSearch,
+    handleReset,
+    applySearch,
   } = useListSearch<SearchParams>({ defaults: defaultSearchParams, listKey: dbAdminKeys.backupLists });
-  useListDeepLink(['status'], params => applySearch({ ...defaultSearchParams, status: enumValueOf(DB_BACKUP_STATUSES, params.status) }));
-  const { sort, sortColumn, changeSort } = useServerTableSort(dbBackupSortFields, { defaultSort: { sortBy: 'createdAt', sortOrder: 'desc' } });
-  const listQuery = useDbBackups({ page, pageSize, status: submittedParams.status, type: submittedParams.type, ...sort }, active);
+  useListDeepLink(['status'], (params) =>
+    applySearch({ ...defaultSearchParams, status: enumValueOf(DB_BACKUP_STATUSES, params.status) }),
+  );
+  const { sort, sortColumn, changeSort } = useServerTableSort(dbBackupSortFields, {
+    defaultSort: { sortBy: 'createdAt', sortOrder: 'desc' },
+  });
+  const listQuery = useDbBackups(
+    { page, pageSize, status: submittedParams.status, type: submittedParams.type, ...sort },
+    active,
+  );
   const manualLoading = useManualSearchLoading(searchVersion, listQuery.isFetching);
   const createMutation = useCreateDbBackup();
   const deleteMutation = useDeleteDbBackup();
@@ -87,7 +110,10 @@ export function BackupsPanel({ canMaintain, active }: Readonly<{ canMaintain: bo
     }
     // 备份产物是 restricted 托管文件，通用 /files/{id}/content 对它返回 404，
     // 只能走带 system:db-admin:view 的专用下载路由
-    await request.download(urlOf(dbAdminContract.downloadBackup, { params: { id: record.id } }), record.name || `backup-${record.id}`);
+    await request.download(
+      urlOf(dbAdminContract.downloadBackup, { params: { id: record.id } }),
+      record.name || `backup-${record.id}`,
+    );
   };
 
   const handleMarkFailed = (record: DbBackup) => {
@@ -135,10 +161,18 @@ export function BackupsPanel({ canMaintain, active }: Readonly<{ canMaintain: bo
       width: 90,
       fixed: 'right' as const,
       render: (v: DbBackupStatus, record: DbBackup) => {
-        const tag = <Tag color={STATUS_TAG_COLORS[v]} size="small">{DB_BACKUP_STATUS_LABELS[v]}</Tag>;
-        return record.errorMessage
-          ? <Tooltip content={<Text style={{ maxWidth: 400, wordBreak: 'break-all' }}>{record.errorMessage}</Text>}>{tag}</Tooltip>
-          : tag;
+        const tag = (
+          <Tag color={STATUS_TAG_COLORS[v]} size="small">
+            {DB_BACKUP_STATUS_LABELS[v]}
+          </Tag>
+        );
+        return record.errorMessage ? (
+          <Tooltip content={<Text style={{ maxWidth: 400, wordBreak: 'break-all' }}>{record.errorMessage}</Text>}>
+            {tag}
+          </Tooltip>
+        ) : (
+          tag
+        );
       },
     },
     createOperationColumn<DbBackup>({
@@ -159,7 +193,9 @@ export function BackupsPanel({ canMaintain, active }: Readonly<{ canMaintain: bo
           successMessage: '已删除',
         }),
         {
-          key: 'mark-failed', label: '标记为失败', danger: true,
+          key: 'mark-failed',
+          label: '标记为失败',
+          danger: true,
           hidden: !canMaintain || !isDbBackupStuck(record),
           loading: markFailedMutation.isPending && markFailedMutation.variables?.params.id === record.id,
           onClick: () => handleMarkFailed(record),
@@ -173,7 +209,7 @@ export function BackupsPanel({ canMaintain, active }: Readonly<{ canMaintain: bo
   return (
     <div style={{ height: '100%', overflow: 'auto', padding: 4 }}>
       <ListSearchToolbar
-        filters={(
+        filters={
           <>
             <FilterSelect<DbBackupType>
               placeholder="全部备份类型"
@@ -181,12 +217,9 @@ export function BackupsPanel({ canMaintain, active }: Readonly<{ canMaintain: bo
               {...bind('type')}
               width={150}
             />
-            <StatusSelect<DbBackupStatus>
-              items={DB_BACKUP_STATUS_OPTIONS}
-              {...bind('status')}
-            />
+            <StatusSelect<DbBackupStatus> items={DB_BACKUP_STATUS_OPTIONS} {...bind('status')} />
           </>
-        )}
+        }
         onSearch={handleSearch}
         onReset={handleReset}
         create={canMaintain && <CreateButton onClick={createModal.openCreate}>新增备份</CreateButton>}

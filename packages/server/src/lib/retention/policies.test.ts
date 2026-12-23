@@ -38,7 +38,8 @@ const EXEMPT: Record<string, string> = {
   cms_publish_logs: '发布日志（任务子项明细），随发布任务级联回收',
   cms_distribution_runs: '分发运行记录，随分发规则级联回收',
   cms_interaction_responses: '互动应答数据，属于业务数据',
-  cms_feedback_history: '审稿批注哈希链账本（previousHash/hash 链式校验），迁移在数据库层拒绝 UPDATE/DELETE，保留框架无法清理且删除会破坏链式完整性校验',
+  cms_feedback_history:
+    '审稿批注哈希链账本（previousHash/hash 链式校验），迁移在数据库层拒绝 UPDATE/DELETE，保留框架无法清理且删除会破坏链式完整性校验',
   cms_form_submissions: '表单提交，属于业务数据',
   open_quota_alerts: '配额阈值事实（周期内去重键），由开放平台聚合任务按创建时间回收',
   analytics_daily_rollup: '按日聚合结果，体积远小于原始事件，是原始数据裁剪后的留存载体',
@@ -110,9 +111,9 @@ describe('数据保留策略声明', () => {
   it('声明的表与时间列在 schema 中真实存在', () => {
     const tables = collectTables();
     const tableNames = new Set(tables.map((item) => item.table));
-    const missing = RETENTION_POLICIES
-      .filter((policy) => !tableNames.has(policy.tableName))
-      .map((policy) => policy.tableName);
+    const missing = RETENTION_POLICIES.filter((policy) => !tableNames.has(policy.tableName)).map(
+      (policy) => policy.tableName,
+    );
     expect(missing, `以下策略引用了不存在的表：${missing.join(', ')}`).toEqual([]);
 
     const schemaText = listSchemaFiles()
@@ -120,10 +121,11 @@ describe('数据保留策略声明', () => {
       .join('\n');
     // 列名由 casing: 'snake_case' 从驼峰 key 派生：schema 源码中既可能出现显式蛇形列名
     // （派生不一致的边界情形），也可能只出现驼峰属性 key，两者任一命中即视为存在
-    const badColumns = RETENTION_POLICIES
-      .filter((policy) => !schemaText.includes(`'${policy.timeColumn}'`)
-        && !new RegExp(`\\b${toCamelCase(policy.timeColumn)}:`).test(schemaText))
-      .map((policy) => `${policy.key}.${policy.timeColumn}`);
+    const badColumns = RETENTION_POLICIES.filter(
+      (policy) =>
+        !schemaText.includes(`'${policy.timeColumn}'`) &&
+        !new RegExp(`\\b${toCamelCase(policy.timeColumn)}:`).test(schemaText),
+    ).map((policy) => `${policy.key}.${policy.timeColumn}`);
     expect(badColumns, `以下策略的时间列在 schema 中不存在：${badColumns.join(', ')}`).toEqual([]);
   });
 
@@ -135,8 +137,8 @@ describe('数据保留策略声明', () => {
       .map((item) => `${item.table} (${item.file})`);
     expect(
       uncovered,
-      `以下 append-only 表未登记保留策略：\n${uncovered.join('\n')}\n`
-      + '请在 lib/retention/policies.ts 中登记，或在本测试的 EXEMPT 中写明豁免理由。',
+      `以下 append-only 表未登记保留策略：\n${uncovered.join('\n')}\n` +
+        '请在 lib/retention/policies.ts 中登记，或在本测试的 EXEMPT 中写明豁免理由。',
     ).toEqual([]);
   });
 

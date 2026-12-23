@@ -24,7 +24,9 @@ export function registerDeviceConnection(sn: string, ws: WSContext): void {
   if (existing && existing !== ws) {
     try {
       existing.close(4000, 'Replaced by new connection');
-    } catch { /* 旧连接可能已断 */ }
+    } catch {
+      /* 旧连接可能已断 */
+    }
   }
   connections.set(sn, ws);
 }
@@ -74,7 +76,11 @@ export function pushDesiredToDevice(sn: string, payload: IotDesiredPayload): boo
 }
 
 /** 向设备推送 OTA 升级帧；返回本地是否送达（离线设备靠心跳捎带，跨节点送达按 ack 回写 notified） */
-export function pushOtaToDevice(sn: string, payload: IotOtaPayload, ack?: { taskId: number; deviceId: number }): boolean {
+export function pushOtaToDevice(
+  sn: string,
+  payload: IotOtaPayload,
+  ack?: { taskId: number; deviceId: number },
+): boolean {
   const frame = JSON.stringify({ type: IOT_WS_FRAME_TYPES.otaUpgrade, payload });
   if (deliverFrameLocal(sn, frame, 'OTA')) return true;
   publishWsFanout({ kind: 'device', target: sn, frame, ack: ack ? { kind: 'ota', ...ack } : undefined });

@@ -2,7 +2,13 @@
 import logger from '../../../lib/logger';
 import { config } from '../../../config';
 import { db } from '../../../db';
-import { appWebhookSubscriptions, appWebhookDeliveries, appWebhookAttempts, oauth2Clients, users } from '../../../db/schema';
+import {
+  appWebhookSubscriptions,
+  appWebhookDeliveries,
+  appWebhookAttempts,
+  oauth2Clients,
+  users,
+} from '../../../db/schema';
 import type { AppWebhookSubscriptionRow, AppWebhookDeliveryRow } from '../../../db/schema';
 import type { DbTransaction, DbExecutor } from '../../../db/types';
 import { createConcurrencyLimiter } from '../../../lib/concurrency';
@@ -17,7 +23,22 @@ import { buildWhere } from '../../../lib/where-helpers';
 import { notify } from '../../messaging/notification-outbox.service';
 import type { OpenPlatformEvent as DurableOpenPlatformEvent } from '../open-events.service';
 import { findMatchingSubscriptions } from './matching';
-import { TIMEOUT_MS, MAX_RESPONSE_BODY_BYTES, PENDING_RECOVERY_AFTER_MS, RETRY_CONCURRENCY, WEBHOOK_OVERDUE_GRACE_MS, currentTenantId, isSensitiveWebhookEvent, assertSubscriptionPolicy, clientTenantScope, externalDeliveryScope, sign, mapDelivery, loadExternalSubscriptionRow, loadExternalDeliveryRow } from './shared';
+import {
+  TIMEOUT_MS,
+  MAX_RESPONSE_BODY_BYTES,
+  PENDING_RECOVERY_AFTER_MS,
+  RETRY_CONCURRENCY,
+  WEBHOOK_OVERDUE_GRACE_MS,
+  currentTenantId,
+  isSensitiveWebhookEvent,
+  assertSubscriptionPolicy,
+  clientTenantScope,
+  externalDeliveryScope,
+  sign,
+  mapDelivery,
+  loadExternalSubscriptionRow,
+  loadExternalDeliveryRow,
+} from './shared';
 import type { AppWebhookDomain } from './shared';
 import { OPEN_WEBHOOK_SIGNATURE_HEADER, OPEN_WEBHOOK_RETRY_STAGES_MINUTES } from '@zenith/shared/open-platform';
 import { eq, and, or, desc, gt, gte, inArray, isNull, lt, lte, sql } from 'drizzle-orm';
@@ -32,8 +53,11 @@ export function stuckWebhookDeliveryCondition(asOf = new Date()) {
   const recoveryCutoff = new Date(retryCutoff.getTime() - PENDING_RECOVERY_AFTER_MS);
   return or(
     and(eq(appWebhookDeliveries.status, 'retrying'), lt(appWebhookDeliveries.nextRetryAt, retryCutoff)),
-    and(eq(appWebhookDeliveries.status, 'pending'), lt(appWebhookDeliveries.createdAt, recoveryCutoff),
-      or(isNull(appWebhookDeliveries.startedAt), lt(appWebhookDeliveries.startedAt, recoveryCutoff))),
+    and(
+      eq(appWebhookDeliveries.status, 'pending'),
+      lt(appWebhookDeliveries.createdAt, recoveryCutoff),
+      or(isNull(appWebhookDeliveries.startedAt), lt(appWebhookDeliveries.startedAt, recoveryCutoff)),
+    ),
   );
 }
 
@@ -44,34 +68,59 @@ export async function getWebhookDeliveryHealth(): Promise<JobSourceRawSummary> {
   const recoveryCutoff = new Date(now.getTime() - PENDING_RECOVERY_AFTER_MS);
   const due = or(
     and(eq(appWebhookDeliveries.status, 'retrying'), lte(appWebhookDeliveries.nextRetryAt, now)),
-    and(eq(appWebhookDeliveries.status, 'pending'), or(isNull(appWebhookDeliveries.startedAt), lte(appWebhookDeliveries.startedAt, recoveryCutoff))),
+    and(
+      eq(appWebhookDeliveries.status, 'pending'),
+      or(isNull(appWebhookDeliveries.startedAt), lte(appWebhookDeliveries.startedAt, recoveryCutoff)),
+    ),
   );
-  const [row] = await db.select({
-    pending: sql<number>`count(*) filter (where ${due})::int`,
-    running: sql<number>`count(*) filter (where ${appWebhookDeliveries.status} = 'pending' and ${gt(appWebhookDeliveries.startedAt, recoveryCutoff)})::int`,
-    stuck: sql<number>`count(*) filter (where ${stuckWebhookDeliveryCondition(now)})::int`,
-    dead: sql<number>`count(*) filter (where ${appWebhookDeliveries.status} = 'failed')::int`,
-    failed24h: sql<number>`count(*) filter (where ${appWebhookDeliveries.status} = 'failed' and ${appWebhookDeliveries.finishedAt} >= ${sql.param(since, appWebhookDeliveries.finishedAt)})::int`,
-    succeeded24h: sql<number>`count(*) filter (where ${appWebhookDeliveries.status} = 'success' and ${appWebhookDeliveries.finishedAt} >= ${sql.param(since, appWebhookDeliveries.finishedAt)})::int`,
-    failed1h: sql<number>`count(*) filter (where ${appWebhookDeliveries.status} = 'failed' and ${appWebhookDeliveries.finishedAt} >= ${sql.param(hour, appWebhookDeliveries.finishedAt)})::int`,
-    oldestPendingAgeSec: sql<number | null>`floor(extract(epoch from (${sql.param(now, appWebhookDeliveries.nextRetryAt)}::timestamptz - min(case when ${appWebhookDeliveries.status} = 'retrying' then ${appWebhookDeliveries.nextRetryAt} else coalesce(${appWebhookDeliveries.startedAt}, ${appWebhookDeliveries.createdAt}) end) filter (where ${due}))))::int`,
-  }).from(appWebhookDeliveries).where(or(inArray(appWebhookDeliveries.status, ['pending', 'retrying', 'failed']), and(eq(appWebhookDeliveries.status, 'success'), gte(appWebhookDeliveries.finishedAt, since))));
+  const [row] = await db
+    .select({
+      pending: sql<number>`count(*) filter (where ${due})::int`,
+      running: sql<number>`count(*) filter (where ${appWebhookDeliveries.status} = 'pending' and ${gt(appWebhookDeliveries.startedAt, recoveryCutoff)})::int`,
+      stuck: sql<number>`count(*) filter (where ${stuckWebhookDeliveryCondition(now)})::int`,
+      dead: sql<number>`count(*) filter (where ${appWebhookDeliveries.status} = 'failed')::int`,
+      failed24h: sql<number>`count(*) filter (where ${appWebhookDeliveries.status} = 'failed' and ${appWebhookDeliveries.finishedAt} >= ${sql.param(since, appWebhookDeliveries.finishedAt)})::int`,
+      succeeded24h: sql<number>`count(*) filter (where ${appWebhookDeliveries.status} = 'success' and ${appWebhookDeliveries.finishedAt} >= ${sql.param(since, appWebhookDeliveries.finishedAt)})::int`,
+      failed1h: sql<number>`count(*) filter (where ${appWebhookDeliveries.status} = 'failed' and ${appWebhookDeliveries.finishedAt} >= ${sql.param(hour, appWebhookDeliveries.finishedAt)})::int`,
+      oldestPendingAgeSec: sql<
+        number | null
+      >`floor(extract(epoch from (${sql.param(now, appWebhookDeliveries.nextRetryAt)}::timestamptz - min(case when ${appWebhookDeliveries.status} = 'retrying' then ${appWebhookDeliveries.nextRetryAt} else coalesce(${appWebhookDeliveries.startedAt}, ${appWebhookDeliveries.createdAt}) end) filter (where ${due}))))::int`,
+    })
+    .from(appWebhookDeliveries)
+    .where(
+      or(
+        inArray(appWebhookDeliveries.status, ['pending', 'retrying', 'failed']),
+        and(eq(appWebhookDeliveries.status, 'success'), gte(appWebhookDeliveries.finishedAt, since)),
+      ),
+    );
   return {
-    counts: { pending: row?.pending ?? 0, running: row?.running ?? 0, stuck: row?.stuck ?? 0, dead: row?.dead ?? 0, failed24h: row?.failed24h ?? 0, succeeded24h: row?.succeeded24h ?? 0 },
-    oldestPendingAgeSec: row?.oldestPendingAgeSec ?? null, failed1h: row?.failed1h ?? 0, issues: [],
+    counts: {
+      pending: row?.pending ?? 0,
+      running: row?.running ?? 0,
+      stuck: row?.stuck ?? 0,
+      dead: row?.dead ?? 0,
+      failed24h: row?.failed24h ?? 0,
+      succeeded24h: row?.succeeded24h ?? 0,
+    },
+    oldestPendingAgeSec: row?.oldestPendingAgeSec ?? null,
+    failed1h: row?.failed1h ?? 0,
+    issues: [],
   };
 }
 
 // ─── 投递日志 ─────────────────────────────────────────────────────────────────
 
-export async function listDeliveries(opts: {
-  page: number;
-  pageSize: number;
-  subscriptionId?: number;
-  clientId?: string;
-  status?: 'pending' | 'success' | 'failed' | 'retrying';
-  eventType?: string;
-}, domain: AppWebhookDomain = 'all') {
+export async function listDeliveries(
+  opts: {
+    page: number;
+    pageSize: number;
+    subscriptionId?: number;
+    clientId?: string;
+    status?: 'pending' | 'success' | 'failed' | 'retrying';
+    eventType?: string;
+  },
+  domain: AppWebhookDomain = 'all',
+) {
   const { page, pageSize, subscriptionId, clientId, status, eventType } = opts;
   const tenantId = currentTenantId();
   const where = buildWhere(
@@ -87,7 +136,7 @@ export async function listDeliveries(opts: {
     table: appWebhookDeliveries,
     where,
     orderBy: [desc(appWebhookDeliveries.createdAt)],
-        map: mapDelivery,
+    map: mapDelivery,
   });
 }
 
@@ -100,16 +149,28 @@ export async function testSubscription(id: number, domain: AppWebhookDomain = 'a
   const sub = await loadExternalSubscriptionRow(id, currentTenantId(), domain);
   if (!sub.clientId) throw new HTTPException(409, { message: 'Webhook 订阅缺少所属应用' });
   const eventId = randomUUID();
-  const delivery = requireRow(await insertDelivery({
-    subscriptionId: sub.id,
-    clientId: sub.clientId,
-    tenantId: sub.tenantId ?? null,
-    eventType: 'app.test',
-    eventId,
-    payload: { type: 'app.test', eventId, clientId: sub.clientId, occurredAt: formatDateTime(new Date()), data: { message: '这是一条 Webhook 测试投递' } },
-  }), '测试事件已存在，请重试', 409);
+  const delivery = requireRow(
+    await insertDelivery({
+      subscriptionId: sub.id,
+      clientId: sub.clientId,
+      tenantId: sub.tenantId ?? null,
+      eventType: 'app.test',
+      eventId,
+      payload: {
+        type: 'app.test',
+        eventId,
+        clientId: sub.clientId,
+        occurredAt: formatDateTime(new Date()),
+        data: { message: '这是一条 Webhook 测试投递' },
+      },
+    }),
+    '测试事件已存在，请重试',
+    409,
+  );
   queueMicrotask(() => {
-    dispatchDelivery(delivery.id, sub.tenantId ?? null).catch((err) => logger.error('[app-webhook] test dispatch failed', { deliveryId: delivery.id, err }));
+    dispatchDelivery(delivery.id, sub.tenantId ?? null).catch((err) =>
+      logger.error('[app-webhook] test dispatch failed', { deliveryId: delivery.id, err }),
+    );
   });
   return { deliveryId: delivery.id };
 }
@@ -143,17 +204,20 @@ export async function scheduleBatchRetryDeliveries(ids: number[], domain: AppWeb
   if (uniqueIds.length > 100) throw new HTTPException(400, { message: '单次最多重试 100 条投递记录' });
   const tenantId = currentTenantId();
   const scheduledIds = await db.transaction(async (tx) => {
-    const rows = await tx.update(appWebhookDeliveries)
+    const rows = await tx
+      .update(appWebhookDeliveries)
       .set({
         ...manualRetryReset,
         status: 'retrying',
         nextRetryAt: new Date(),
       })
-      .where(and(
-        inArray(appWebhookDeliveries.id, uniqueIds),
-        eq(appWebhookDeliveries.status, 'failed'),
-        externalDeliveryScope(tenantId, domain),
-      ))
+      .where(
+        and(
+          inArray(appWebhookDeliveries.id, uniqueIds),
+          eq(appWebhookDeliveries.status, 'failed'),
+          externalDeliveryScope(tenantId, domain),
+        ),
+      )
       .returning({ id: appWebhookDeliveries.id });
     const scheduled = rows.map((row) => row.id);
     if (scheduled.length > 0) {
@@ -175,18 +239,25 @@ export interface InsertDeliveryInput {
   payload: unknown;
 }
 
-export async function insertDelivery(input: InsertDeliveryInput, executor: DbExecutor = db): Promise<AppWebhookDeliveryRow | null> {
-  const [row] = await executor.insert(appWebhookDeliveries).values({
-    subscriptionId: input.subscriptionId,
-    clientId: input.clientId,
-    tenantId: input.tenantId,
-    eventType: input.eventType,
-    eventId: input.eventId,
-    payload: input.payload,
-    status: 'pending',
-  }).onConflictDoNothing({
-    target: [appWebhookDeliveries.subscriptionId, appWebhookDeliveries.eventId],
-  }).returning();
+export async function insertDelivery(
+  input: InsertDeliveryInput,
+  executor: DbExecutor = db,
+): Promise<AppWebhookDeliveryRow | null> {
+  const [row] = await executor
+    .insert(appWebhookDeliveries)
+    .values({
+      subscriptionId: input.subscriptionId,
+      clientId: input.clientId,
+      tenantId: input.tenantId,
+      eventType: input.eventType,
+      eventId: input.eventId,
+      payload: input.payload,
+      status: 'pending',
+    })
+    .onConflictDoNothing({
+      target: [appWebhookDeliveries.subscriptionId, appWebhookDeliveries.eventId],
+    })
+    .returning();
   return row ?? null;
 }
 
@@ -206,13 +277,29 @@ export async function updateDeliveryAfterAttempt(
   );
   return db.transaction(async (tx) => {
     const terminal = patch.status !== undefined;
-    const rows = await tx.update(appWebhookDeliveries).set({ ...patch, ...(terminal ? { leaseToken: null, leaseUntil: null } : {}) }).where(where).returning({ id: appWebhookDeliveries.id });
-    if (rows.length && expectedLeaseToken) await tx.update(appWebhookAttempts).set({
-      ...(patch.requestUrl !== undefined ? { requestUrl: patch.requestUrl } : {}),
-      ...(patch.responseStatus !== undefined ? { responseStatus: patch.responseStatus } : {}),
-      ...(patch.errorMessage !== undefined ? { errorMessage: patch.errorMessage } : {}),
-      ...(terminal ? { status: patch.status === 'success' ? 'succeeded' : 'failed', finishedAt: sql`clock_timestamp()` } : {}),
-    }).where(and(eq(appWebhookAttempts.deliveryId, id), eq(appWebhookAttempts.leaseToken, expectedLeaseToken), eq(appWebhookAttempts.status, 'running')));
+    const rows = await tx
+      .update(appWebhookDeliveries)
+      .set({ ...patch, ...(terminal ? { leaseToken: null, leaseUntil: null } : {}) })
+      .where(where)
+      .returning({ id: appWebhookDeliveries.id });
+    if (rows.length && expectedLeaseToken)
+      await tx
+        .update(appWebhookAttempts)
+        .set({
+          ...(patch.requestUrl !== undefined ? { requestUrl: patch.requestUrl } : {}),
+          ...(patch.responseStatus !== undefined ? { responseStatus: patch.responseStatus } : {}),
+          ...(patch.errorMessage !== undefined ? { errorMessage: patch.errorMessage } : {}),
+          ...(terminal
+            ? { status: patch.status === 'success' ? 'succeeded' : 'failed', finishedAt: sql`clock_timestamp()` }
+            : {}),
+        })
+        .where(
+          and(
+            eq(appWebhookAttempts.deliveryId, id),
+            eq(appWebhookAttempts.leaseToken, expectedLeaseToken),
+            eq(appWebhookAttempts.status, 'running'),
+          ),
+        );
     return rows.length > 0;
   });
 }
@@ -269,12 +356,15 @@ export async function noteSubscriptionAttemptFailure(
 ): Promise<{ consecutiveFailures: number; autoDisabled: boolean } | null> {
   if (delivery.eventType === 'app.test') return null;
 
-  const [updated] = await db.update(appWebhookSubscriptions)
+  const [updated] = await db
+    .update(appWebhookSubscriptions)
     .set({ consecutiveFailures: sql`${appWebhookSubscriptions.consecutiveFailures} + 1` })
-    .where(and(
-      eq(appWebhookSubscriptions.id, sub.id),
-      exactTenantCondition(appWebhookSubscriptions.tenantId, delivery.tenantId ?? null),
-    ))
+    .where(
+      and(
+        eq(appWebhookSubscriptions.id, sub.id),
+        exactTenantCondition(appWebhookSubscriptions.tenantId, delivery.tenantId ?? null),
+      ),
+    )
     .returning({
       consecutiveFailures: appWebhookSubscriptions.consecutiveFailures,
       status: appWebhookSubscriptions.status,
@@ -284,12 +374,15 @@ export async function noteSubscriptionAttemptFailure(
   const threshold = config.openPlatform.webhookAutoDisableFailures;
   const autoDisabled = updated.status === 'enabled' && updated.consecutiveFailures >= threshold;
   if (autoDisabled) {
-    await db.update(appWebhookSubscriptions)
+    await db
+      .update(appWebhookSubscriptions)
       .set({ status: 'disabled', autoDisabledAt: new Date() })
-      .where(and(
-        eq(appWebhookSubscriptions.id, sub.id),
-        exactTenantCondition(appWebhookSubscriptions.tenantId, delivery.tenantId ?? null),
-      ));
+      .where(
+        and(
+          eq(appWebhookSubscriptions.id, sub.id),
+          exactTenantCondition(appWebhookSubscriptions.tenantId, delivery.tenantId ?? null),
+        ),
+      );
   }
   return { consecutiveFailures: updated.consecutiveFailures, autoDisabled };
 }
@@ -303,16 +396,19 @@ export async function handleTerminalFailure(
   if (delivery.eventType === 'app.test' || !sub.clientId) return;
   const autoDisabled = failureInfo?.autoDisabled ?? false;
   const consecutiveFailures = failureInfo?.consecutiveFailures ?? 0;
-  const [owner] = await db.select({
-    userId: oauth2Clients.ownerId,
-    tenantId: users.tenantId,
-  })
+  const [owner] = await db
+    .select({
+      userId: oauth2Clients.ownerId,
+      tenantId: users.tenantId,
+    })
     .from(oauth2Clients)
     .leftJoin(users, eq(oauth2Clients.ownerId, users.id))
-    .where(and(
-      eq(oauth2Clients.clientId, sub.clientId),
-      exactTenantCondition(oauth2Clients.tenantId, delivery.tenantId ?? null),
-    ))
+    .where(
+      and(
+        eq(oauth2Clients.clientId, sub.clientId),
+        exactTenantCondition(oauth2Clients.tenantId, delivery.tenantId ?? null),
+      ),
+    )
     .limit(1);
   if (!owner?.userId) return;
 
@@ -324,11 +420,13 @@ export async function handleTerminalFailure(
     vars: { subscriptionName: sub.name, detail },
     tenantId: sub.tenantId ?? owner.tenantId ?? null,
     link: '/open-platform/my-apps',
-  }).catch((err) => logger.error('[app-webhook] failure alert failed', {
-    subscriptionId: sub.id,
-    deliveryId: delivery.id,
-    err,
-  }));
+  }).catch((err) =>
+    logger.error('[app-webhook] failure alert failed', {
+      subscriptionId: sub.id,
+      deliveryId: delivery.id,
+      err,
+    }),
+  );
 }
 
 /** attempt 为已完成的尝试次数（1-indexed）；超出重试阶梯返回 null */
@@ -369,15 +467,33 @@ export function isPermanentResponseStatus(status: number): boolean {
 }
 
 export function deliveryClaimValues() {
-  return { attempt: sql`${appWebhookDeliveries.attempt} + 1`, status: 'pending' as const,
-    startedAt: sql`clock_timestamp()`, leaseToken: randomUUID(),
-    leaseUntil: sql`clock_timestamp() + interval '2 minutes'`, nextRetryAt: null, finishedAt: null };
+  return {
+    attempt: sql`${appWebhookDeliveries.attempt} + 1`,
+    status: 'pending' as const,
+    startedAt: sql`clock_timestamp()`,
+    leaseToken: randomUUID(),
+    leaseUntil: sql`clock_timestamp() + interval '2 minutes'`,
+    nextRetryAt: null,
+    finishedAt: null,
+  };
 }
 export async function recordClaimedAttempts(tx: DbTransaction, rows: AppWebhookDeliveryRow[]): Promise<void> {
   if (!rows.length) return;
-  await tx.update(appWebhookAttempts).set({ status: 'failed', finishedAt: sql`clock_timestamp()`, errorMessage: '投递租约过期，已由下一次尝试接管' })
-    .where(and(inArray(appWebhookAttempts.deliveryId, rows.map((row) => row.id)), eq(appWebhookAttempts.status, 'running')));
-  await tx.insert(appWebhookAttempts).values(rows.map((row) => ({ deliveryId: row.id, attempt: row.attempt, leaseToken: row.leaseToken! })));
+  await tx
+    .update(appWebhookAttempts)
+    .set({ status: 'failed', finishedAt: sql`clock_timestamp()`, errorMessage: '投递租约过期，已由下一次尝试接管' })
+    .where(
+      and(
+        inArray(
+          appWebhookAttempts.deliveryId,
+          rows.map((row) => row.id),
+        ),
+        eq(appWebhookAttempts.status, 'running'),
+      ),
+    );
+  await tx
+    .insert(appWebhookAttempts)
+    .values(rows.map((row) => ({ deliveryId: row.id, attempt: row.attempt, leaseToken: row.leaseToken! })));
 }
 export async function claimDelivery(
   deliveryId: number,
@@ -387,30 +503,56 @@ export async function claimDelivery(
   return db.transaction(async (tx) => {
     // 手动重试的阶梯重置与认领同事务：先认领成功再清旧尝试，认领未命中时不触碰历史记录
     const claimValues = options.resetAttempt
-      ? { ...deliveryClaimValues(), attempt: 1, responseStatus: null, responseBody: null, durationMs: null, errorMessage: null }
+      ? {
+          ...deliveryClaimValues(),
+          attempt: 1,
+          responseStatus: null,
+          responseBody: null,
+          durationMs: null,
+          errorMessage: null,
+        }
       : deliveryClaimValues();
-    const rows = await tx.update(appWebhookDeliveries).set(claimValues).where(and(
-      eq(appWebhookDeliveries.id, deliveryId), exactTenantCondition(appWebhookDeliveries.tenantId, expectedTenantId),
-      or(isNull(appWebhookDeliveries.leaseUntil), lte(appWebhookDeliveries.leaseUntil, sql`clock_timestamp()`)),
-      or(eq(appWebhookDeliveries.status, 'failed'), eq(appWebhookDeliveries.status, 'pending'),
-        and(eq(appWebhookDeliveries.status, 'retrying'), lte(appWebhookDeliveries.nextRetryAt, sql`clock_timestamp()`))),
-    )).returning();
+    const rows = await tx
+      .update(appWebhookDeliveries)
+      .set(claimValues)
+      .where(
+        and(
+          eq(appWebhookDeliveries.id, deliveryId),
+          exactTenantCondition(appWebhookDeliveries.tenantId, expectedTenantId),
+          or(isNull(appWebhookDeliveries.leaseUntil), lte(appWebhookDeliveries.leaseUntil, sql`clock_timestamp()`)),
+          or(
+            eq(appWebhookDeliveries.status, 'failed'),
+            eq(appWebhookDeliveries.status, 'pending'),
+            and(
+              eq(appWebhookDeliveries.status, 'retrying'),
+              lte(appWebhookDeliveries.nextRetryAt, sql`clock_timestamp()`),
+            ),
+          ),
+        ),
+      )
+      .returning();
     if (rows.length > 0 && options.resetAttempt) {
       await tx.delete(appWebhookAttempts).where(eq(appWebhookAttempts.deliveryId, deliveryId));
     }
-    await recordClaimedAttempts(tx, rows); return rows[0] ?? null;
+    await recordClaimedAttempts(tx, rows);
+    return rows[0] ?? null;
   });
 }
 export async function claimWebhookDeliveryBatch(limit: number): Promise<AppWebhookDeliveryRow[]> {
   if (limit <= 0) return [];
   return db.transaction(async (tx) => {
-    const rows = await tx.update(appWebhookDeliveries).set(deliveryClaimValues()).where(sql`id in (
+    const rows = await tx
+      .update(appWebhookDeliveries)
+      .set(deliveryClaimValues())
+      .where(sql`id in (
       select id from app_webhook_deliveries where
       (lease_until is null or lease_until <= clock_timestamp()) and
       (status = 'pending' or (status = 'retrying' and next_retry_at <= clock_timestamp()))
       order by coalesce(next_retry_at,created_at),id limit ${Math.min(limit, RETRY_CONCURRENCY)} for update skip locked
-    )`).returning();
-    await recordClaimedAttempts(tx, rows); return rows;
+    )`)
+      .returning();
+    await recordClaimedAttempts(tx, rows);
+    return rows;
   });
 }
 
@@ -430,10 +572,12 @@ export async function dispatchClaimedDelivery(delivery: AppWebhookDeliveryRow): 
   const [sub] = await db
     .select()
     .from(appWebhookSubscriptions)
-    .where(and(
-      eq(appWebhookSubscriptions.id, delivery.subscriptionId),
-      exactTenantCondition(appWebhookSubscriptions.tenantId, tenantId),
-    ))
+    .where(
+      and(
+        eq(appWebhookSubscriptions.id, delivery.subscriptionId),
+        exactTenantCondition(appWebhookSubscriptions.tenantId, tenantId),
+      ),
+    )
     .limit(1);
   if (!sub || sub.status !== 'enabled') {
     await updateDeliveryAfterAttempt(
@@ -441,15 +585,24 @@ export async function dispatchClaimedDelivery(delivery: AppWebhookDeliveryRow): 
       { status: 'failed', errorMessage: '订阅已被删除或禁用', finishedAt: new Date() },
       delivery.attempt,
       tenantId,
-    delivery.leaseToken);
+      delivery.leaseToken,
+    );
     return true;
   }
 
   if (!sub.internal) {
     if (!sub.clientId || sub.clientId !== delivery.clientId) {
-      await updateDeliveryAfterAttempt(deliveryId, {
-        status: 'failed', errorMessage: '订阅与投递的应用身份不一致', finishedAt: new Date(),
-      }, delivery.attempt, tenantId, delivery.leaseToken);
+      await updateDeliveryAfterAttempt(
+        deliveryId,
+        {
+          status: 'failed',
+          errorMessage: '订阅与投递的应用身份不一致',
+          finishedAt: new Date(),
+        },
+        delivery.attempt,
+        tenantId,
+        delivery.leaseToken,
+      );
       return true;
     }
     const [client] = await db
@@ -458,9 +611,17 @@ export async function dispatchClaimedDelivery(delivery: AppWebhookDeliveryRow): 
       .where(and(eq(oauth2Clients.clientId, sub.clientId), clientTenantScope(tenantId)))
       .limit(1);
     if (!client) {
-      await updateDeliveryAfterAttempt(deliveryId, {
-        status: 'failed', errorMessage: '订阅所属应用不存在或租户不一致', finishedAt: new Date(),
-      }, delivery.attempt, tenantId, delivery.leaseToken);
+      await updateDeliveryAfterAttempt(
+        deliveryId,
+        {
+          status: 'failed',
+          errorMessage: '订阅所属应用不存在或租户不一致',
+          finishedAt: new Date(),
+        },
+        delivery.attempt,
+        tenantId,
+        delivery.leaseToken,
+      );
       return true;
     }
   }
@@ -478,11 +639,17 @@ export async function dispatchClaimedDelivery(delivery: AppWebhookDeliveryRow): 
       throw new HTTPException(400, { message: '支付与退款事件必须显式订阅' });
     }
   } catch (err) {
-    await updateDeliveryAfterAttempt(deliveryId, {
-      status: 'failed',
-      errorMessage: (err instanceof Error ? err.message : 'Webhook 安全策略校验失败').slice(0, 1024),
-      finishedAt: new Date(),
-    }, delivery.attempt, tenantId, delivery.leaseToken);
+    await updateDeliveryAfterAttempt(
+      deliveryId,
+      {
+        status: 'failed',
+        errorMessage: (err instanceof Error ? err.message : 'Webhook 安全策略校验失败').slice(0, 1024),
+        finishedAt: new Date(),
+      },
+      delivery.attempt,
+      tenantId,
+      delivery.leaseToken,
+    );
     return true;
   }
 
@@ -491,7 +658,13 @@ export async function dispatchClaimedDelivery(delivery: AppWebhookDeliveryRow): 
     const event = { ...(delivery.payload as DurableOpenPlatformEvent), tenantId: delivery.tenantId ?? null };
     const authorized = (await findMatchingSubscriptions(event)).some((candidate) => candidate.id === sub.id);
     if (!authorized) {
-      await updateDeliveryAfterAttempt(deliveryId, { status: 'failed', errorMessage: '事件订阅或对象授权已撤销', finishedAt: new Date() }, attempt, tenantId, delivery.leaseToken);
+      await updateDeliveryAfterAttempt(
+        deliveryId,
+        { status: 'failed', errorMessage: '事件订阅或对象授权已撤销', finishedAt: new Date() },
+        attempt,
+        tenantId,
+        delivery.leaseToken,
+      );
       return true;
     }
   }
@@ -506,10 +679,12 @@ export async function dispatchClaimedDelivery(delivery: AppWebhookDeliveryRow): 
     'X-Zenith-Attempt': String(attempt),
   };
   if (sub.signMode === 'hmacSha256') {
-    if (decryptedSecret) headers[OPEN_WEBHOOK_SIGNATURE_HEADER] = `t=${timestamp},v1=${sign(decryptedSecret, timestamp, bodyStr)}`;
+    if (decryptedSecret)
+      headers[OPEN_WEBHOOK_SIGNATURE_HEADER] = `t=${timestamp},v1=${sign(decryptedSecret, timestamp, bodyStr)}`;
   }
 
-  if (!await updateDeliveryAfterAttempt(deliveryId, { requestUrl: sub.url }, attempt, tenantId, delivery.leaseToken)) return false;
+  if (!(await updateDeliveryAfterAttempt(deliveryId, { requestUrl: sub.url }, attempt, tenantId, delivery.leaseToken)))
+    return false;
 
   const t0 = Date.now();
   try {
@@ -523,37 +698,54 @@ export async function dispatchClaimedDelivery(delivery: AppWebhookDeliveryRow): 
     const durationMs = Date.now() - t0;
     const respText = await readResponseTextWithTimeout(resp);
     if (resp.ok) {
-      const updated = await updateDeliveryAfterAttempt(deliveryId, {
-        status: 'success',
-        responseStatus: resp.status,
-        responseBody: respText.slice(0, 4096),
-        durationMs,
-        finishedAt: new Date(),
-        errorMessage: null,
-        nextRetryAt: null,
-      }, attempt, tenantId, delivery.leaseToken);
+      const updated = await updateDeliveryAfterAttempt(
+        deliveryId,
+        {
+          status: 'success',
+          responseStatus: resp.status,
+          responseBody: respText.slice(0, 4096),
+          durationMs,
+          finishedAt: new Date(),
+          errorMessage: null,
+          nextRetryAt: null,
+        },
+        attempt,
+        tenantId,
+        delivery.leaseToken,
+      );
       if (!updated) return false;
-      await db.update(appWebhookSubscriptions)
+      await db
+        .update(appWebhookSubscriptions)
         .set({ consecutiveFailures: 0, lastDeliveryAt: new Date() })
-        .where(and(eq(appWebhookSubscriptions.id, sub.id), exactTenantCondition(appWebhookSubscriptions.tenantId, tenantId)));
+        .where(
+          and(eq(appWebhookSubscriptions.id, sub.id), exactTenantCondition(appWebhookSubscriptions.tenantId, tenantId)),
+        );
       return true;
     }
     const permanent = isPermanentResponseStatus(resp.status);
     const nextRetryAt = permanent ? null : computeNextRetryAt(attempt);
-    const updated = await updateDeliveryAfterAttempt(deliveryId, {
-      status: nextRetryAt ? 'retrying' : 'failed',
-      responseStatus: resp.status,
-      responseBody: respText.slice(0, 4096),
-      durationMs,
-      errorMessage: permanent ? `HTTP ${resp.status}（对端拒绝，不再重试）` : `HTTP ${resp.status}`,
-      nextRetryAt,
-      finishedAt: nextRetryAt ? null : new Date(),
-    }, attempt, tenantId, delivery.leaseToken);
+    const updated = await updateDeliveryAfterAttempt(
+      deliveryId,
+      {
+        status: nextRetryAt ? 'retrying' : 'failed',
+        responseStatus: resp.status,
+        responseBody: respText.slice(0, 4096),
+        durationMs,
+        errorMessage: permanent ? `HTTP ${resp.status}（对端拒绝，不再重试）` : `HTTP ${resp.status}`,
+        nextRetryAt,
+        finishedAt: nextRetryAt ? null : new Date(),
+      },
+      attempt,
+      tenantId,
+      delivery.leaseToken,
+    );
     if (!updated) return false;
-    await db.update(appWebhookSubscriptions).set({ lastDeliveryAt: new Date() }).where(and(
-      eq(appWebhookSubscriptions.id, sub.id),
-      exactTenantCondition(appWebhookSubscriptions.tenantId, tenantId),
-    ));
+    await db
+      .update(appWebhookSubscriptions)
+      .set({ lastDeliveryAt: new Date() })
+      .where(
+        and(eq(appWebhookSubscriptions.id, sub.id), exactTenantCondition(appWebhookSubscriptions.tenantId, tenantId)),
+      );
     const failureInfo = await noteSubscriptionAttemptFailure(sub, delivery);
     if (!nextRetryAt) await handleTerminalFailure(sub, delivery, `HTTP ${resp.status}`, failureInfo);
   } catch (err) {
@@ -562,13 +754,19 @@ export async function dispatchClaimedDelivery(delivery: AppWebhookDeliveryRow): 
     const permanent = isPermanentDeliveryFailure(msg);
     const nextRetryAt = permanent ? null : computeNextRetryAt(attempt);
     const errorMessage = permanent ? `${msg}（配置错误，不再重试）` : msg;
-    const updated = await updateDeliveryAfterAttempt(deliveryId, {
-      status: nextRetryAt ? 'retrying' : 'failed',
-      errorMessage: errorMessage.slice(0, 1024),
-      durationMs,
-      nextRetryAt,
-      finishedAt: nextRetryAt ? null : new Date(),
-    }, attempt, tenantId, delivery.leaseToken);
+    const updated = await updateDeliveryAfterAttempt(
+      deliveryId,
+      {
+        status: nextRetryAt ? 'retrying' : 'failed',
+        errorMessage: errorMessage.slice(0, 1024),
+        durationMs,
+        nextRetryAt,
+        finishedAt: nextRetryAt ? null : new Date(),
+      },
+      attempt,
+      tenantId,
+      delivery.leaseToken,
+    );
     if (!updated) return false;
     const failureInfo = await noteSubscriptionAttemptFailure(sub, delivery);
     if (!nextRetryAt) await handleTerminalFailure(sub, delivery, errorMessage.slice(0, 1024), failureInfo);

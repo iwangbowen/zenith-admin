@@ -54,7 +54,8 @@ async function loadRows(query: Record<string, unknown>): Promise<GovernanceExpor
       typeof query.endTime === 'string' ? query.endTime : undefined,
     ),
   );
-  const rows = await db.select({ task: asyncTasks, item: asyncTaskItems })
+  const rows = await db
+    .select({ task: asyncTasks, item: asyncTaskItems })
     .from(asyncTaskItems)
     .innerJoin(asyncTasks, eq(asyncTaskItems.taskId, asyncTasks.id))
     .where(where)

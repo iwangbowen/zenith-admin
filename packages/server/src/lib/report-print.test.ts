@@ -38,13 +38,13 @@ describe('单 sheet 填充 - 标量/明细带/聚合', () => {
   it('明细带按数据行纵向扩展，标量取首行，聚合求和', () => {
     const out = fillGrid(tpl, rows);
     expect(out.rows).toBe(4); // 1 表头 + 2 明细 + 1 合计
-    expect(cellAt(out, 0, 0)).toBe('订单');         // #{title} 标量
+    expect(cellAt(out, 0, 0)).toBe('订单'); // #{title} 标量
     expect(cellAt(out, 1, 0)).toBe('A');
-    expect(cellAt(out, 1, 1)).toBe(2);              // 单一 ${qty} 保留数值类型
+    expect(cellAt(out, 1, 1)).toBe(2); // 单一 ${qty} 保留数值类型
     expect(cellAt(out, 2, 0)).toBe('B');
     expect(cellAt(out, 2, 1)).toBe(3);
     expect(cellAt(out, 3, 0)).toBe('合计');
-    expect(cellAt(out, 3, 1)).toBe(5);              // SUM(qty)
+    expect(cellAt(out, 3, 1)).toBe(5); // SUM(qty)
   });
 
   it('混合文本逐行替换', () => {
@@ -56,18 +56,19 @@ describe('单 sheet 填充 - 标量/明细带/聚合', () => {
   it('空数据集保留单行空带，聚合为 0', () => {
     const out = fillGrid(tpl, []);
     expect(out.rows).toBe(3); // 表头 + 1 空带 + 合计
-    expect(cellAt(out, 0, 0)).toBe('');   // 无首行
-    expect(cellAt(out, 1, 0)).toBe('');   // 空带
-    expect(cellAt(out, 2, 1)).toBe(0);    // SUM 空集
+    expect(cellAt(out, 0, 0)).toBe(''); // 无首行
+    expect(cellAt(out, 1, 0)).toBe(''); // 空带
+    expect(cellAt(out, 2, 1)).toBe(0); // SUM 空集
   });
 });
 
 describe('单 sheet 填充 - 合并单元格', () => {
   it('非带区纵向合并随上方带扩展整体下移', () => {
     const tpl: ReportPrintGrid = {
-      rows: 3, cols: 1,
+      rows: 3,
+      cols: 1,
       cells: [
-        { row: 0, col: 0, v: '${name}' },     // 明细带
+        { row: 0, col: 0, v: '${name}' }, // 明细带
         { row: 1, col: 0, v: '合计' },
         { row: 2, col: 0, v: '签字' },
       ],
@@ -80,14 +81,18 @@ describe('单 sheet 填充 - 合并单元格', () => {
 
   it('带内纵向合并随每条数据克隆', () => {
     const tpl: ReportPrintGrid = {
-      rows: 2, cols: 2,
+      rows: 2,
+      cols: 2,
       cells: [
         { row: 0, col: 0, v: '${name}' },
         { row: 1, col: 1, v: '${val}' },
       ],
       merges: [{ row: 0, col: 0, rowSpan: 2, colSpan: 1 }], // 跨整带竖向合并
     };
-    const out = fillGrid(tpl, [{ name: 'A', val: 1 }, { name: 'B', val: 2 }]);
+    const out = fillGrid(tpl, [
+      { name: 'A', val: 1 },
+      { name: 'B', val: 2 },
+    ]);
     expect(out.merges).toHaveLength(2); // 每条数据各克隆一份
     expect(out.merges?.map((m) => m.row).sort((a, b) => a - b)).toEqual([0, 2]);
   });
@@ -95,8 +100,13 @@ describe('单 sheet 填充 - 合并单元格', () => {
 
 describe('resolvePrintBandText', () => {
   it('解析 ${param} 与 {page}/{pages}/{date}', () => {
-    expect(resolvePrintBandText('${company} 第{page}/{pages} 页 {date}', { company: 'ACME' }, { page: 1, pages: 3, date: '2026-01-01' }))
-      .toBe('ACME 第1/3 页 2026-01-01');
+    expect(
+      resolvePrintBandText(
+        '${company} 第{page}/{pages} 页 {date}',
+        { company: 'ACME' },
+        { page: 1, pages: 3, date: '2026-01-01' },
+      ),
+    ).toBe('ACME 第1/3 页 2026-01-01');
   });
   it('空文本返回空串', () => {
     expect(resolvePrintBandText(undefined, {})).toBe('');
@@ -125,7 +135,11 @@ describe('renderPrintContent - 多 sheet / 真分页 / 分组', () => {
     const result = renderPrintContent(
       '分页报表',
       content,
-      [{ name: 'A', qty: 1 }, { name: 'B', qty: 2 }, { name: 'C', qty: 3 }],
+      [
+        { name: 'A', qty: 1 },
+        { name: 'B', qty: 2 },
+        { name: 'C', qty: 3 },
+      ],
       {},
       {
         repeatHeaderRows: { start: 0, end: 0 },
@@ -255,7 +269,10 @@ describe('renderPrintContent - 多 sheet / 真分页 / 分组', () => {
           },
         ],
       },
-      [{ name: 'A', qty: 1 }, { name: 'B', qty: 2 }],
+      [
+        { name: 'A', qty: 1 },
+        { name: 'B', qty: 2 },
+      ],
     );
     expect(result.sheets).toHaveLength(2);
     expect(result.sheets[0]?.grid.cols).toBe(5);
@@ -267,22 +284,24 @@ describe('renderPrintContent - 多 sheet / 真分页 / 分组', () => {
 
 describe('renderPrintContent - 交叉表', () => {
   const content = (crosstab: ReportPrintCrosstabConfig): ReportPrintContent => ({
-    sheets: [{
-      id: 'pivot',
-      name: '交叉表',
-      grid: {
-        rows: 3,
-        cols: 3,
-        colWidths: [120, 90, 90],
-        rowHeights: [28, 24, 26],
-        cells: [
-          { row: 0, col: 0, v: '表头', s: { bold: true, background: '#eeeeee' } },
-          { row: 1, col: 0, v: '数据' },
-          { row: 2, col: 0, v: '总计', s: { bold: true } },
-        ],
+    sheets: [
+      {
+        id: 'pivot',
+        name: '交叉表',
+        grid: {
+          rows: 3,
+          cols: 3,
+          colWidths: [120, 90, 90],
+          rowHeights: [28, 24, 26],
+          cells: [
+            { row: 0, col: 0, v: '表头', s: { bold: true, background: '#eeeeee' } },
+            { row: 1, col: 0, v: '数据' },
+            { row: 2, col: 0, v: '总计', s: { bold: true } },
+          ],
+        },
+        pageConfig: { detailDirection: 'crosstab', crosstab },
       },
-      pageConfig: { detailDirection: 'crosstab', crosstab },
-    }],
+    ],
   });
 
   it('空数据与单维度数据均可渲染，并处理空维度和总计', () => {
@@ -316,27 +335,31 @@ describe('renderPrintContent - 交叉表', () => {
   });
 
   it('多维度、多指标支持 SUM/COUNT/AVG/MAX/MIN 且维度顺序确定', () => {
-    const result = renderPrintContent('多指标交叉表', content({
-      rowFields: ['region', 'city'],
-      columnFields: ['year', 'quarter'],
-      valueFields: [
-        { field: 'amount', aggregate: 'sum', label: 'SUM' },
-        { field: 'amount', aggregate: 'count', label: 'COUNT' },
-        { field: 'amount', aggregate: 'avg', label: 'AVG' },
-        { field: 'amount', aggregate: 'max', label: 'MAX' },
-        { field: 'amount', aggregate: 'min', label: 'MIN' },
+    const result = renderPrintContent(
+      '多指标交叉表',
+      content({
+        rowFields: ['region', 'city'],
+        columnFields: ['year', 'quarter'],
+        valueFields: [
+          { field: 'amount', aggregate: 'sum', label: 'SUM' },
+          { field: 'amount', aggregate: 'count', label: 'COUNT' },
+          { field: 'amount', aggregate: 'avg', label: 'AVG' },
+          { field: 'amount', aggregate: 'max', label: 'MAX' },
+          { field: 'amount', aggregate: 'min', label: 'MIN' },
+        ],
+        showRowTotals: true,
+        showColumnTotals: true,
+        headerRow: 0,
+        dataRow: 1,
+        totalRow: 2,
+      }),
+      [
+        { region: 'B', city: 'B2', year: 2026, quarter: 'Q1', amount: 4 },
+        { region: 'A', city: 'A1', year: 2026, quarter: 'Q1', amount: 2 },
+        { region: 'A', city: 'A1', year: 2026, quarter: 'Q1', amount: 6 },
+        { region: 'A', city: 'A1', year: 2026, quarter: 'Q2', amount: 8 },
       ],
-      showRowTotals: true,
-      showColumnTotals: true,
-      headerRow: 0,
-      dataRow: 1,
-      totalRow: 2,
-    }), [
-      { region: 'B', city: 'B2', year: 2026, quarter: 'Q1', amount: 4 },
-      { region: 'A', city: 'A1', year: 2026, quarter: 'Q1', amount: 2 },
-      { region: 'A', city: 'A1', year: 2026, quarter: 'Q1', amount: 6 },
-      { region: 'A', city: 'A1', year: 2026, quarter: 'Q2', amount: 8 },
-    ]);
+    );
     expect(cellAt(result.grid, 3, 0)).toBe('A');
     expect(cellAt(result.grid, 3, 2)).toBe(8);
     expect(cellAt(result.grid, 3, 3)).toBe(2);
@@ -348,30 +371,36 @@ describe('renderPrintContent - 交叉表', () => {
   });
 
   it('高基数在分配网格前被明确拒绝', () => {
-    expect(() => renderPrintContent(
-      '超限交叉表',
-      content({
-        rowFields: ['region'],
-        columnFields: ['quarter'],
-        valueFields: [{ field: 'amount', aggregate: 'sum' }],
-      }),
-      Array.from({ length: 10 }, (_, index) => ({ region: 'R', quarter: `Q${index}`, amount: index })),
-      {},
-      {},
-      { crosstabBudget: { maxDynamicColumns: 4, maxCells: 100, maxBytes: 100_000 } },
-    )).toThrow(/动态列数 5 超过上限 4/);
+    expect(() =>
+      renderPrintContent(
+        '超限交叉表',
+        content({
+          rowFields: ['region'],
+          columnFields: ['quarter'],
+          valueFields: [{ field: 'amount', aggregate: 'sum' }],
+        }),
+        Array.from({ length: 10 }, (_, index) => ({ region: 'R', quarter: `Q${index}`, amount: index })),
+        {},
+        {},
+        { crosstabBudget: { maxDynamicColumns: 4, maxCells: 100, maxBytes: 100_000 } },
+      ),
+    ).toThrow(/动态列数 5 超过上限 4/);
   });
 
   it('自动扩展 CJK 换行行高并保持旧模板默认行为', () => {
-    const wrapped = renderPrintContent('换行', {
-      grid: {
-        rows: 1,
-        cols: 1,
-        colWidths: [40],
-        rowHeights: [24],
-        cells: [{ row: 0, col: 0, v: '中文自动换行高度测试', s: { wrap: true, fontSize: 12 } }],
+    const wrapped = renderPrintContent(
+      '换行',
+      {
+        grid: {
+          rows: 1,
+          cols: 1,
+          colWidths: [40],
+          rowHeights: [24],
+          cells: [{ row: 0, col: 0, v: '中文自动换行高度测试', s: { wrap: true, fontSize: 12 } }],
+        },
       },
-    }, []);
+      [],
+    );
     expect(wrapped.grid.rowHeights?.[0]).toBeGreaterThan(24);
 
     const legacy = fillGrid({ rows: 1, cols: 1, rowHeights: [24], cells: [{ row: 0, col: 0, v: '旧模板' }] }, []);
@@ -435,34 +464,40 @@ describe('renderPrintContent - 多数据集、重复块与子报表', () => {
   });
 
   it('把已治理渲染的子报表网格嵌入锚点并移动后续行', () => {
-    const child = renderPrintContent('子报表', {
-      grid: {
-        rows: 2,
-        cols: 2,
-        cells: [
-          { row: 0, col: 0, v: '子标题' },
-          { row: 0, col: 1, v: '值' },
-          { row: 1, col: 0, v: '子数据' },
-          { row: 1, col: 1, v: 10 },
-        ],
+    const child = renderPrintContent(
+      '子报表',
+      {
+        grid: {
+          rows: 2,
+          cols: 2,
+          cells: [
+            { row: 0, col: 0, v: '子标题' },
+            { row: 0, col: 1, v: '值' },
+            { row: 1, col: 0, v: '子数据' },
+            { row: 1, col: 1, v: 10 },
+          ],
+        },
       },
-    }, []);
+      [],
+    );
     const parent = renderPrintContent(
       '主报表',
       {
-        sheets: [{
-          id: 'parent',
-          name: '主表',
-          grid: {
-            rows: 2,
-            cols: 2,
-            cells: [
-              { row: 0, col: 0, kind: 'subreport', subreport: { templateId: 2 } },
-              { row: 1, col: 0, v: '签字' },
-            ],
-            merges: [{ row: 0, col: 0, rowSpan: 1, colSpan: 2 }],
+        sheets: [
+          {
+            id: 'parent',
+            name: '主表',
+            grid: {
+              rows: 2,
+              cols: 2,
+              cells: [
+                { row: 0, col: 0, kind: 'subreport', subreport: { templateId: 2 } },
+                { row: 1, col: 0, v: '签字' },
+              ],
+              merges: [{ row: 0, col: 0, rowSpan: 1, colSpan: 2 }],
+            },
           },
-        }],
+        ],
       },
       [],
       {},
@@ -478,35 +513,41 @@ describe('renderPrintContent - 多数据集、重复块与子报表', () => {
   });
 
   it('子报表插行后同步移动下方重复块', () => {
-    const child = renderPrintContent('子报表', {
-      grid: {
-        rows: 3,
-        cols: 1,
-        cells: [
-          { row: 0, col: 0, v: '子行1' },
-          { row: 1, col: 0, v: '子行2' },
-          { row: 2, col: 0, v: '子行3' },
-        ],
+    const child = renderPrintContent(
+      '子报表',
+      {
+        grid: {
+          rows: 3,
+          cols: 1,
+          cells: [
+            { row: 0, col: 0, v: '子行1' },
+            { row: 1, col: 0, v: '子行2' },
+            { row: 2, col: 0, v: '子行3' },
+          ],
+        },
       },
-    }, []);
+      [],
+    );
     const parent = renderPrintContent(
       '主报表',
       {
         datasetBindings: [{ key: 'details', datasetId: 2 }],
-        sheets: [{
-          id: 'parent',
-          name: '主表',
-          grid: {
-            rows: 3,
-            cols: 1,
-            cells: [
-              { row: 0, col: 0, v: '标题' },
-              { row: 1, col: 0, kind: 'subreport', subreport: { templateId: 2 } },
-              { row: 2, col: 0, v: '${item}', datasetKey: 'details' },
-            ],
+        sheets: [
+          {
+            id: 'parent',
+            name: '主表',
+            grid: {
+              rows: 3,
+              cols: 1,
+              cells: [
+                { row: 0, col: 0, v: '标题' },
+                { row: 1, col: 0, kind: 'subreport', subreport: { templateId: 2 } },
+                { row: 2, col: 0, v: '${item}', datasetKey: 'details' },
+              ],
+            },
+            repeatBlocks: [{ id: 'details', datasetKey: 'details', range: { start: 2, end: 2 } }],
           },
-          repeatBlocks: [{ id: 'details', datasetKey: 'details', range: { start: 2, end: 2 } }],
-        }],
+        ],
       },
       [],
       {},

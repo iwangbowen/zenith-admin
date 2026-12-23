@@ -15,7 +15,9 @@ import { requireOpenScope } from '../../middleware/open-gateway';
 
 import type { IotDeviceRow } from '../../db/schema';
 import { lazyService } from '../../lib/lazy-service';
-const { findOpenIotDeviceBySn, getOpenIotDeviceDetail, listOpenIotDevices } = lazyService(() => import('../../services/iot/iot-open.service'));
+const { findOpenIotDeviceBySn, getOpenIotDeviceDetail, listOpenIotDevices } = lazyService(
+  () => import('../../services/iot/iot-open.service'),
+);
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 
@@ -58,9 +60,18 @@ const sendCommandRoute = defineContractRoute(openIotContract.sendCommand, {
     const device = await requireDevice(c.req.valid('param').sn);
     const { sendIotCommandToDevice } = await import('../../services/iot/iot-telemetry.service');
     const cmd = await sendIotCommandToDevice(device, c.req.valid('json'));
-    return c.json(okBody({
-      commandId: cmd.id, service: cmd.service, status: cmd.status, expireAt: cmd.expireAt,
-    }, '指令已受理'), 200);
+    return c.json(
+      okBody(
+        {
+          commandId: cmd.id,
+          service: cmd.service,
+          status: cmd.status,
+          expireAt: cmd.expireAt,
+        },
+        '指令已受理',
+      ),
+      200,
+    );
   },
 });
 
@@ -71,25 +82,35 @@ const setDesiredRoute = defineContractRoute(openIotContract.setDesired, {
     const device = await requireDevice(c.req.valid('param').sn);
     const { setIotDesiredForDevice } = await import('../../services/iot/iot-shadow.service');
     const shadow = await setIotDesiredForDevice(device, c.req.valid('json'));
-    return c.json(okBody({
-      reported: shadow.reported, desired: shadow.desired, desiredVersion: shadow.desiredVersion,
-      reportedAt: shadow.reportedAt, desiredAt: shadow.desiredAt,
-    }, '期望属性已写入'), 200);
+    return c.json(
+      okBody(
+        {
+          reported: shadow.reported,
+          desired: shadow.desired,
+          desiredVersion: shadow.desiredVersion,
+          reportedAt: shadow.reportedAt,
+          desiredAt: shadow.desiredAt,
+        },
+        '期望属性已写入',
+      ),
+      200,
+    );
   },
 });
 
-router.openapiRoutes([
-  listDevicesRoute,
-  getDeviceRoute,
-  sendCommandRoute,
-  setDesiredRoute,
-] as const);
+router.openapiRoutes([listDevicesRoute, getDeviceRoute, sendCommandRoute, setDesiredRoute] as const);
 
 export default router;
 
 /** IoT 开放端点目录：由契约与 scope 表派生，供 API 调试台列出可调端点 */
-export const OPEN_IOT_ENDPOINTS: Array<{ method: string; path: string; summary: string; scope: string | null }> =
-  (Object.keys(OPEN_IOT_SCOPES) as Array<keyof typeof OPEN_IOT_SCOPES>).map((name) => {
-    const operation = openIotContract[name];
-    return { method: operation.method.toUpperCase(), path: operation.fullPath, summary: operation.summary, scope: OPEN_IOT_SCOPES[name] };
-  });
+export const OPEN_IOT_ENDPOINTS: Array<{ method: string; path: string; summary: string; scope: string | null }> = (
+  Object.keys(OPEN_IOT_SCOPES) as Array<keyof typeof OPEN_IOT_SCOPES>
+).map((name) => {
+  const operation = openIotContract[name];
+  return {
+    method: operation.method.toUpperCase(),
+    path: operation.fullPath,
+    summary: operation.summary,
+    scope: OPEN_IOT_SCOPES[name],
+  };
+});

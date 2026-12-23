@@ -41,7 +41,11 @@ const ignorePatternCache = new Map<number, { at: number; regexps: RegExp[] }>();
 function compileIgnorePatterns(patterns: string[]): RegExp[] {
   const out: RegExp[] = [];
   for (const pattern of patterns) {
-    try { out.push(new RegExp(pattern, 'i')); } catch { /* 非法正则跳过，不拖垮整组规则 */ }
+    try {
+      out.push(new RegExp(pattern, 'i'));
+    } catch {
+      /* 非法正则跳过，不拖垮整组规则 */
+    }
   }
   return out;
 }
@@ -92,7 +96,11 @@ export async function getPublicConfig(siteKey?: string | null): Promise<Analytic
 
 /** 设置更新由系统设置路由负责；保留广播兼容运行时订阅方。 */
 export function broadcastAnalyticsSettingsUpdated(tenantId: number | null) {
-  try { broadcast({ type: 'analytics:config-updated', payload: { tenantId } }); } catch { /* ignore */ }
+  try {
+    broadcast({ type: 'analytics:config-updated', payload: { tenantId } });
+  } catch {
+    /* ignore */
+  }
 }
 
 export { DEFAULT_PUBLIC_CONFIG };

@@ -32,7 +32,11 @@ export type PermissionLabels = Readonly<Record<string, string>>;
 /** 方法标签：等宽大写，颜色按语义（读绿 / 写蓝 / 改橙 / 删红） */
 export function MethodTag({ method }: Readonly<{ method: CatalogRow['method'] }>) {
   return (
-    <Tag size="small" color={METHOD_TAG_COLORS[method]} style={{ fontFamily: 'var(--semi-font-family-mono, monospace)', minWidth: 58, justifyContent: 'center' }}>
+    <Tag
+      size="small"
+      color={METHOD_TAG_COLORS[method]}
+      style={{ fontFamily: 'var(--semi-font-family-mono, monospace)', minWidth: 58, justifyContent: 'center' }}
+    >
       {method.toUpperCase()}
     </Tag>
   );
@@ -51,7 +55,12 @@ export function PermissionTags({ codes, labels }: Readonly<{ codes: readonly str
           <Tooltip content={labels[code] ?? code}>
             <Typography.Text
               ellipsis
-              style={{ fontSize: 'inherit', color: 'inherit', fontFamily: 'var(--semi-font-family-mono, monospace)', maxWidth: 200 }}
+              style={{
+                fontSize: 'inherit',
+                color: 'inherit',
+                fontFamily: 'var(--semi-font-family-mono, monospace)',
+                maxWidth: 200,
+              }}
             >
               {code}
             </Typography.Text>
@@ -75,11 +84,19 @@ function renderAccess(row: CatalogRow, labels: PermissionLabels): ReactNode {
     return (
       <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, maxWidth: '100%' }}>
         <PermissionTags codes={row.permissions} labels={labels} />
-        {row.platformOnly && <Tag size="small" color="violet">{row.platformOnly === 'multi-tenant' ? '多租户仅平台' : '仅平台'}</Tag>}
+        {row.platformOnly && (
+          <Tag size="small" color="violet">
+            {row.platformOnly === 'multi-tenant' ? '多租户仅平台' : '仅平台'}
+          </Tag>
+        )}
       </span>
     );
   }
-  return <Tag size="small" color={row.accessKind === 'platform' ? 'violet' : 'grey'}>{describeAccess(row)}</Tag>;
+  return (
+    <Tag size="small" color={row.accessKind === 'platform' ? 'violet' : 'grey'}>
+      {describeAccess(row)}
+    </Tag>
+  );
 }
 
 export interface ApiCatalogSearchBarProps {
@@ -101,8 +118,10 @@ export function ApiCatalogSearchBar({ rows, permissionLabels, search, extraFilte
   const { bind, bindKeyword, handleSearch, handleReset } = search;
   return (
     <ListSearchToolbar
-      keyword={<KeywordInput placeholder="搜索名称 / 路径 / 权限码（支持拼音）" {...bindKeyword('keyword')} width={280} />}
-      filters={(
+      keyword={
+        <KeywordInput placeholder="搜索名称 / 路径 / 权限码（支持拼音）" {...bindKeyword('keyword')} width={280} />
+      }
+      filters={
         <>
           <FilterSelect placeholder="全部模块" items={domains} {...bind('domain')} width={130} filter />
           <FilterSelect placeholder="全部方法" items={METHOD_OPTIONS} {...bind('method')} width={110} />
@@ -110,10 +129,12 @@ export function ApiCatalogSearchBar({ rows, permissionLabels, search, extraFilte
           <FilterSelect placeholder="全部访问要求" items={ACCESS_KIND_OPTIONS} {...bind('accessKind')} width={130} />
           <FilterSelect placeholder="全部权限码" items={permissions} {...bind('permission')} width={260} filter />
           <FilterSelect placeholder="全部审计" items={AUDIT_OPTIONS} {...bind('audit')} width={110} />
-          {features.length > 0 && <FilterSelect placeholder="全部功能门控" items={features} {...bind('feature')} width={140} filter />}
+          {features.length > 0 && (
+            <FilterSelect placeholder="全部功能门控" items={features} {...bind('feature')} width={140} filter />
+          )}
           {extraFilters}
         </>
-      )}
+      }
       onSearch={handleSearch}
       onReset={handleReset}
       actions={extra}
@@ -124,7 +145,9 @@ export function ApiCatalogSearchBar({ rows, permissionLabels, search, extraFilte
 export interface ApiCatalogTableProps {
   /** 当前页的行（调用方按 page / pageSize 切片） */
   readonly rows: readonly CatalogRow[];
-  readonly sortColumn: (field: (typeof apiCatalogSortFields)[number]) => Pick<ColumnProps<CatalogRow>, 'sorter' | 'sortOrder'>;
+  readonly sortColumn: (
+    field: (typeof apiCatalogSortFields)[number],
+  ) => Pick<ColumnProps<CatalogRow>, 'sorter' | 'sortOrder'>;
   readonly onChange: NonNullable<TableProps<CatalogRow>['onChange']>;
   readonly permissionLabels: PermissionLabels;
   readonly pagination: PaginationProps;
@@ -140,42 +163,95 @@ export interface ApiCatalogTableProps {
  * 目录表格。memo：页面因输入草稿 / 开关详情抽屉重渲染时不跟着重渲染——
  * 调用方须传稳定引用（`pageRows` / `pagination` / `verdictOf` 均已 memo，`onOpen` 为 setState）
  */
-export const ApiCatalogTable = memo(function ApiCatalogTable({ rows, sortColumn, onChange, permissionLabels, pagination, loading, onRefresh, refreshLoading, onOpen, verdictOf }: ApiCatalogTableProps) {
-  const onRow = useCallback((row?: CatalogRow) => ({ onClick: () => { if (row) onOpen(row); }, style: { cursor: 'pointer' } }), [onOpen]);
-  const columns = useMemo<ColumnProps<CatalogRow>[]>(() => [
-    { title: '模块', dataIndex: 'domainLabel', width: 110, ...sortColumn('domainLabel') },
-    { title: '方法', dataIndex: 'method', width: 100, ...sortColumn('method'), render: (method: CatalogRow['method']) => <MethodTag method={method} /> },
-    { ...copyableNoColumn<CatalogRow>('路径', 'fullPath', { flex: true }), ...sortColumn('fullPath') },
-    {
-      title: '名称',
-      dataIndex: 'summary',
-      ...sortColumn('summary'),
-      width: 220,
-      render: (summary: string, row: CatalogRow) => (
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, maxWidth: '100%' }}>
-          {renderEllipsis(summary)}
-          {row.deprecated && <Tag size="small" color="grey">已废弃</Tag>}
-        </span>
-      ),
-    },
-    { title: '认证', dataIndex: 'security', width: 100, render: (security: CatalogRow['security']) => SECURITY_SCHEME_LABELS[security] },
-    { title: '访问要求', dataIndex: 'permissions', width: 300, render: (_: unknown, row: CatalogRow) => renderAccess(row, permissionLabels) },
-    { title: '审计', dataIndex: 'audit', width: 150, render: renderEllipsis },
-    { title: '功能门控', dataIndex: 'feature', width: 110, render: renderEllipsis },
-    ...(verdictOf
-      ? [{
-        title: '可调用',
-        dataIndex: 'key',
-        width: 110,
-        fixed: 'right' as const,
-        render: (_: unknown, row: CatalogRow) => {
-          const verdict = verdictOf(row);
-          if (verdict === null) return <Tag size="small" color="grey">不适用</Tag>;
-          return <Tag size="small" color={VERDICT_TAG_COLORS[verdict]}>{VERDICT_LABELS[verdict]}</Tag>;
-        },
-      }]
-      : []),
-  ], [verdictOf, permissionLabels, sortColumn]);
+export const ApiCatalogTable = memo(function ApiCatalogTable({
+  rows,
+  sortColumn,
+  onChange,
+  permissionLabels,
+  pagination,
+  loading,
+  onRefresh,
+  refreshLoading,
+  onOpen,
+  verdictOf,
+}: ApiCatalogTableProps) {
+  const onRow = useCallback(
+    (row?: CatalogRow) => ({
+      onClick: () => {
+        if (row) onOpen(row);
+      },
+      style: { cursor: 'pointer' },
+    }),
+    [onOpen],
+  );
+  const columns = useMemo<ColumnProps<CatalogRow>[]>(
+    () => [
+      { title: '模块', dataIndex: 'domainLabel', width: 110, ...sortColumn('domainLabel') },
+      {
+        title: '方法',
+        dataIndex: 'method',
+        width: 100,
+        ...sortColumn('method'),
+        render: (method: CatalogRow['method']) => <MethodTag method={method} />,
+      },
+      { ...copyableNoColumn<CatalogRow>('路径', 'fullPath', { flex: true }), ...sortColumn('fullPath') },
+      {
+        title: '名称',
+        dataIndex: 'summary',
+        ...sortColumn('summary'),
+        width: 220,
+        render: (summary: string, row: CatalogRow) => (
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, maxWidth: '100%' }}>
+            {renderEllipsis(summary)}
+            {row.deprecated && (
+              <Tag size="small" color="grey">
+                已废弃
+              </Tag>
+            )}
+          </span>
+        ),
+      },
+      {
+        title: '认证',
+        dataIndex: 'security',
+        width: 100,
+        render: (security: CatalogRow['security']) => SECURITY_SCHEME_LABELS[security],
+      },
+      {
+        title: '访问要求',
+        dataIndex: 'permissions',
+        width: 300,
+        render: (_: unknown, row: CatalogRow) => renderAccess(row, permissionLabels),
+      },
+      { title: '审计', dataIndex: 'audit', width: 150, render: renderEllipsis },
+      { title: '功能门控', dataIndex: 'feature', width: 110, render: renderEllipsis },
+      ...(verdictOf
+        ? [
+            {
+              title: '可调用',
+              dataIndex: 'key',
+              width: 110,
+              fixed: 'right' as const,
+              render: (_: unknown, row: CatalogRow) => {
+                const verdict = verdictOf(row);
+                if (verdict === null)
+                  return (
+                    <Tag size="small" color="grey">
+                      不适用
+                    </Tag>
+                  );
+                return (
+                  <Tag size="small" color={VERDICT_TAG_COLORS[verdict]}>
+                    {VERDICT_LABELS[verdict]}
+                  </Tag>
+                );
+              },
+            },
+          ]
+        : []),
+    ],
+    [verdictOf, permissionLabels, sortColumn],
+  );
 
   return (
     <ConfigurableTable<CatalogRow>

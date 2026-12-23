@@ -16,11 +16,19 @@ export type CmsWebhookEventRef = Pick<OutboxEventRow, 'id' | 'eventId'>;
 
 /** Persist an immutable content event with the actual business change. */
 export async function insertCmsWebhookOutbox(
-  executor: DbTransaction, event: CmsOpenWebhookEvent, siteId: number,
-  data: Record<string, unknown>, eventKey: string,
+  executor: DbTransaction,
+  event: CmsOpenWebhookEvent,
+  siteId: number,
+  data: Record<string, unknown>,
+  eventKey: string,
 ): Promise<CmsWebhookEventRef> {
-  return publishOpenEventInTx(executor, { type: event, tenantId: null, scope: { siteId }, data,
-    businessKey: eventKey, orderingKey: `cms-site:${siteId}`,
+  return publishOpenEventInTx(executor, {
+    type: event,
+    tenantId: null,
+    scope: { siteId },
+    data,
+    businessKey: eventKey,
+    orderingKey: `cms-site:${siteId}`,
     subjects: [{ type: 'cms.site', key: String(siteId), role: 'primary' }],
   });
 }
@@ -30,19 +38,26 @@ export const wakeCmsWebhookEvents = wakeEventConsumers;
 
 /** 内容事件的标准 payload */
 export async function buildCmsContentEventData(contentId: number): Promise<Record<string, unknown> | null> {
-  const [content] = await db.select({
-    id: cmsContents.id,
-    siteId: cmsContents.siteId,
-    channelId: cmsContents.channelId,
-    title: cmsContents.title,
-    slug: cmsContents.slug,
-    status: cmsContents.status,
-    version: cmsContents.version,
-    publishedAt: cmsContents.publishedAt,
-  }).from(cmsContents).where(eq(cmsContents.id, contentId)).limit(1);
+  const [content] = await db
+    .select({
+      id: cmsContents.id,
+      siteId: cmsContents.siteId,
+      channelId: cmsContents.channelId,
+      title: cmsContents.title,
+      slug: cmsContents.slug,
+      status: cmsContents.status,
+      version: cmsContents.version,
+      publishedAt: cmsContents.publishedAt,
+    })
+    .from(cmsContents)
+    .where(eq(cmsContents.id, contentId))
+    .limit(1);
   if (!content) return null;
-  const [site] = await db.select({ code: cmsSites.code, name: cmsSites.name })
-    .from(cmsSites).where(eq(cmsSites.id, content.siteId)).limit(1);
+  const [site] = await db
+    .select({ code: cmsSites.code, name: cmsSites.name })
+    .from(cmsSites)
+    .where(eq(cmsSites.id, content.siteId))
+    .limit(1);
   return {
     site: { id: content.siteId, code: site?.code ?? null, name: site?.name ?? null },
     content: {
@@ -67,8 +82,11 @@ export async function insertCmsContentWebhookOutbox(
   event: CmsOpenWebhookEvent,
   content: Pick<CmsContentRow, 'id' | 'siteId' | 'version'> & Partial<CmsContentRow>,
 ): Promise<CmsWebhookEventRef> {
-  const [site] = await executor.select({ code: cmsSites.code, name: cmsSites.name })
-    .from(cmsSites).where(eq(cmsSites.id, content.siteId)).limit(1);
+  const [site] = await executor
+    .select({ code: cmsSites.code, name: cmsSites.name })
+    .from(cmsSites)
+    .where(eq(cmsSites.id, content.siteId))
+    .limit(1);
   return insertCmsWebhookOutbox(
     executor,
     event,
@@ -76,8 +94,12 @@ export async function insertCmsContentWebhookOutbox(
     {
       site: { id: content.siteId, code: site?.code ?? null, name: site?.name ?? null },
       content: {
-        id: content.id, channelId: content.channelId ?? null, title: content.title ?? null,
-        slug: content.slug ?? null, status: content.status ?? null, version: content.version,
+        id: content.id,
+        channelId: content.channelId ?? null,
+        title: content.title ?? null,
+        slug: content.slug ?? null,
+        status: content.status ?? null,
+        version: content.version,
         publishedAt: content.publishedAt ? formatDateTime(content.publishedAt) : null,
       },
     },
@@ -98,7 +120,9 @@ export async function syncCmsSiteWebhookSubscription(siteId: number): Promise<vo
   const settings = (site?.settings ?? {}) as Record<string, unknown>;
   const url = typeof settings.webhookUrl === 'string' ? settings.webhookUrl.trim() : '';
   const secret = typeof settings.webhookSecret === 'string' ? settings.webhookSecret : '';
-  const [existing] = await db.select().from(appWebhookSubscriptions)
+  const [existing] = await db
+    .select()
+    .from(appWebhookSubscriptions)
     .where(and(eq(appWebhookSubscriptions.cmsSiteId, siteId), eq(appWebhookSubscriptions.internal, true)))
     .limit(1);
 

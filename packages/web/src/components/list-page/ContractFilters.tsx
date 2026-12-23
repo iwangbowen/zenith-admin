@@ -2,7 +2,14 @@
 import { Fragment, type ReactNode } from 'react';
 import * as z from 'zod';
 import { filterMetaOf, type FilterMeta } from '@zenith/shared/core';
-import { DateRangeFilter, FilterSelect, KeywordInput, NumberFilter, StatusSelect, type FilterOption } from '@/components/search-filters';
+import {
+  DateRangeFilter,
+  FilterSelect,
+  KeywordInput,
+  NumberFilter,
+  StatusSelect,
+  type FilterOption,
+} from '@/components/search-filters';
 import { useDictItems } from '@/hooks/useDictItems';
 import type { UseListSearchReturn } from '@/hooks/useListSearch';
 import type { RangeKeys } from '@/hooks/useListPage';
@@ -23,12 +30,18 @@ export type FilterSpec<TSearch> = (keyof TSearch & string) | RangeKeys<TSearch>;
 /** 派生控件所需的列表页能力子集（`useListPage` 的返回满足） */
 export interface FilterPageLike<TSearch> extends Pick<UseListSearchReturn<TSearch>, 'bind' | 'bindKeyword'> {
   readonly filterSchema: z.ZodObject<z.ZodRawShape> | undefined;
-  readonly bindRange: (keys: RangeKeys<TSearch>) => { readonly value: [Date, Date] | null; readonly onChange: (range: [Date, Date] | null) => void };
+  readonly bindRange: (keys: RangeKeys<TSearch>) => {
+    readonly value: [Date, Date] | null;
+    readonly onChange: (range: [Date, Date] | null) => void;
+  };
 }
 
-export type FilterOverrides<TSearch> = Partial<Record<keyof TSearch & string, (page: FilterPageLike<TSearch>) => ReactNode>>;
+export type FilterOverrides<TSearch> = Partial<
+  Record<keyof TSearch & string, (page: FilterPageLike<TSearch>) => ReactNode>
+>;
 
-const specKey = <TSearch,>(spec: FilterSpec<TSearch>): string => (typeof spec === 'string' ? spec : `${spec[0]}~${spec[1]}`);
+const specKey = <TSearch,>(spec: FilterSpec<TSearch>): string =>
+  typeof spec === 'string' ? spec : `${spec[0]}~${spec[1]}`;
 
 /** `description` 里「；空 = 全部」之前的主体即字段名：「状态；空 = 全部」→「状态」 */
 function labelOf(schema: z.ZodType | undefined, fallback: string): string {
@@ -37,7 +50,10 @@ function labelOf(schema: z.ZodType | undefined, fallback: string): string {
   return description.split(/[；;（(]/)[0].trim() || fallback;
 }
 
-const BOOL_ITEMS: readonly FilterOption[] = [{ value: 'true', label: '是' }, { value: 'false', label: '否' }];
+const BOOL_ITEMS: readonly FilterOption[] = [
+  { value: 'true', label: '是' },
+  { value: 'false', label: '否' },
+];
 
 /**
  * 枚举下拉的宽度：占位是「全部 + 字段名」，中文字段名较长时固定 120px 会把占位截断成「全部登录...」。
@@ -55,58 +71,107 @@ function controlWidth(placeholder: string, labels: readonly ReactNode[]): number
 }
 
 type AnyBinding = { readonly value: unknown; readonly onChange: (value: unknown) => void };
-type KeywordBinding = { readonly value: string | undefined; readonly onChange: (value: string) => void; readonly onSearch: () => void };
+type KeywordBinding = {
+  readonly value: string | undefined;
+  readonly onChange: (value: string) => void;
+  readonly onSearch: () => void;
+};
 
-function DictSelect<TSearch>({ page, name, dict, placeholder }: { page: FilterPageLike<TSearch>; name: keyof TSearch & string; dict: string; placeholder: string }) {
+function DictSelect<TSearch>({
+  page,
+  name,
+  dict,
+  placeholder,
+}: {
+  page: FilterPageLike<TSearch>;
+  name: keyof TSearch & string;
+  dict: string;
+  placeholder: string;
+}) {
   const { options } = useDictItems(dict);
   const binding = page.bind(name) as unknown as AnyBinding;
   const props = {
     items: options,
     value: binding.value as string | undefined,
     onChange: binding.onChange,
-    width: controlWidth(placeholder, options.map((o) => o.label)),
+    width: controlWidth(
+      placeholder,
+      options.map((o) => o.label),
+    ),
   };
   return dict === 'common_status' ? <StatusSelect {...props} /> : <FilterSelect placeholder={placeholder} {...props} />;
 }
 
-function renderControl<TSearch>(page: FilterPageLike<TSearch>, name: keyof TSearch & string, field: z.ZodType | undefined, meta: FilterMeta | undefined): ReactNode {
+function renderControl<TSearch>(
+  page: FilterPageLike<TSearch>,
+  name: keyof TSearch & string,
+  field: z.ZodType | undefined,
+  meta: FilterMeta | undefined,
+): ReactNode {
   // 契约 query 的键值类型在这里已被 x-filter 语义确定，控件按语义收窄
   const binding = page.bind(name) as unknown as AnyBinding;
   switch (meta?.kind) {
     case 'keyword':
-      return <KeywordInput key={name} placeholder={meta.fields ? `搜索${meta.fields}` : '搜索关键字'} {...(page.bindKeyword(name) as unknown as KeywordBinding)} />;
+      return (
+        <KeywordInput
+          key={name}
+          placeholder={meta.fields ? `搜索${meta.fields}` : '搜索关键字'}
+          {...(page.bindKeyword(name) as unknown as KeywordBinding)}
+        />
+      );
     case 'enum': {
       const label = labelOf(field, '');
       const placeholder = label ? `全部${label}` : '全部';
-      if (meta.dict) return <DictSelect key={name} page={page} name={name} dict={meta.dict} placeholder={placeholder} />;
-      const items: FilterOption[] = meta.options ? meta.options.map((o) => ({ value: o.value, label: o.label })) : meta.values.map((v) => ({ value: v, label: v }));
+      if (meta.dict)
+        return <DictSelect key={name} page={page} name={name} dict={meta.dict} placeholder={placeholder} />;
+      const items: FilterOption[] = meta.options
+        ? meta.options.map((o) => ({ value: o.value, label: o.label }))
+        : meta.values.map((v) => ({ value: v, label: v }));
       return (
         <FilterSelect
           key={name}
           placeholder={placeholder}
           items={items}
-          width={controlWidth(placeholder, items.map((item) => item.label))}
+          width={controlWidth(
+            placeholder,
+            items.map((item) => item.label),
+          )}
           value={binding.value as string | undefined}
           onChange={binding.onChange}
         />
       );
     }
     case 'bool': {
-      const items: readonly FilterOption[] = meta.labels ? [{ value: 'true', label: meta.labels[0] }, { value: 'false', label: meta.labels[1] }] : BOOL_ITEMS;
+      const items: readonly FilterOption[] = meta.labels
+        ? [
+            { value: 'true', label: meta.labels[0] },
+            { value: 'false', label: meta.labels[1] },
+          ]
+        : BOOL_ITEMS;
       const placeholder = labelOf(field, name);
       return (
         <FilterSelect
           key={name}
           placeholder={placeholder}
           items={items}
-          width={controlWidth(placeholder, items.map((item) => item.label))}
+          width={controlWidth(
+            placeholder,
+            items.map((item) => item.label),
+          )}
           value={binding.value === undefined ? undefined : String(binding.value)}
           onChange={(v) => binding.onChange(v === 'true' ? true : v === 'false' ? false : undefined)}
         />
       );
     }
     case 'id':
-      return <NumberFilter key={name} placeholder={labelOf(field, name)} value={binding.value as number | undefined} onChange={binding.onChange} />;
+      return (
+        <NumberFilter
+          key={name}
+          placeholder={labelOf(field, name)}
+          value={binding.value as number | undefined}
+          onChange={binding.onChange}
+        />
+      );
     case 'date-bound':
       throw new Error(`筛选键「${name}」是时间范围端点，请成对声明：['${name}', '<止端键>']`);
     default:
@@ -124,14 +189,23 @@ export interface ContractFiltersInput<TSearch> {
  * 把声明的筛选键渲染成控件，并按工具栏槽位拆分：关键字类进 `keyword`（桌面 / 移动主区），其余进 `filters`（移动端进抽屉）。
  * 纯函数：控件本身（`DictSelect`）内部才调用 hooks。
  */
-export function deriveFilterControls<TSearch>({ page, specs, overrides }: ContractFiltersInput<TSearch>): { keyword: ReactNode[]; filters: ReactNode[] } {
+export function deriveFilterControls<TSearch>({ page, specs, overrides }: ContractFiltersInput<TSearch>): {
+  keyword: ReactNode[];
+  filters: ReactNode[];
+} {
   const shape = page.filterSchema?.shape ?? {};
   const keyword: ReactNode[] = [];
   const filters: ReactNode[] = [];
   for (const spec of specs) {
     if (typeof spec !== 'string') {
       const override = overrides?.[spec[0]];
-      filters.push(override ? <Fragment key={specKey(spec)}>{override(page)}</Fragment> : <DateRangeFilter key={specKey(spec)} {...page.bindRange(spec)} />);
+      filters.push(
+        override ? (
+          <Fragment key={specKey(spec)}>{override(page)}</Fragment>
+        ) : (
+          <DateRangeFilter key={specKey(spec)} {...page.bindRange(spec)} />
+        ),
+      );
       continue;
     }
     const field = shape[spec] as z.ZodType | undefined;

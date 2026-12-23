@@ -17,7 +17,7 @@ const METHOD_LEVELS = {
 type ConsoleMethod = keyof typeof METHOD_LEVELS;
 type ConsoleTarget = Pick<Console, ConsoleMethod>;
 type ConsoleFields = { source: 'console'; consoleMethod: ConsoleMethod; err?: Error };
-type ConsoleLogger = Record<typeof METHOD_LEVELS[ConsoleMethod], (fields: ConsoleFields, message: string) => void>;
+type ConsoleLogger = Record<(typeof METHOD_LEVELS)[ConsoleMethod], (fields: ConsoleFields, message: string) => void>;
 
 const installations = new WeakMap<ConsoleTarget, () => void>();
 

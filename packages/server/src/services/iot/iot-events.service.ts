@@ -37,20 +37,45 @@ export async function recordIotLifecycleEvent(
   let deviceRow: { id: number; sn: string; name: string; productId: number; tenantId: number | null } | undefined;
   try {
     deviceRow = await db.transaction(async (tx) => {
-      await tx.insert(iotDeviceEvents).values({ deviceId, kind: 'lifecycle', identifier, name: IOT_LIFECYCLE_EVENTS[identifier], level: identifier === 'offline' ? 'warn' : 'info', payload: payload ?? null });
-      const [row] = await tx.select({ id: iotDevices.id, sn: iotDevices.sn, name: iotDevices.name, productId: iotDevices.productId, tenantId: iotDevices.tenantId }).from(iotDevices).where(eq(iotDevices.id, deviceId)).limit(1);
-      if (row && (identifier === 'online' || identifier === 'offline')) await publishOpenEventInTx(tx, {
-        type: `iot.device.${identifier}`, tenantId: row.tenantId ?? null, businessKey: `iot-device:${deviceId}:${identifier}:${randomUUID()}`,
-        orderingKey: `iot-device:${deviceId}`, subjects: [{ type: 'iot.device', key: String(deviceId), role: 'primary' }],
-        data: { deviceId, sn: row.sn, name: row.name, event: identifier, label: IOT_LIFECYCLE_EVENTS[identifier] },
+      await tx.insert(iotDeviceEvents).values({
+        deviceId,
+        kind: 'lifecycle',
+        identifier,
+        name: IOT_LIFECYCLE_EVENTS[identifier],
+        level: identifier === 'offline' ? 'warn' : 'info',
+        payload: payload ?? null,
       });
+      const [row] = await tx
+        .select({
+          id: iotDevices.id,
+          sn: iotDevices.sn,
+          name: iotDevices.name,
+          productId: iotDevices.productId,
+          tenantId: iotDevices.tenantId,
+        })
+        .from(iotDevices)
+        .where(eq(iotDevices.id, deviceId))
+        .limit(1);
+      if (row && (identifier === 'online' || identifier === 'offline'))
+        await publishOpenEventInTx(tx, {
+          type: `iot.device.${identifier}`,
+          tenantId: row.tenantId ?? null,
+          businessKey: `iot-device:${deviceId}:${identifier}:${randomUUID()}`,
+          orderingKey: `iot-device:${deviceId}`,
+          subjects: [{ type: 'iot.device', key: String(deviceId), role: 'primary' }],
+          data: { deviceId, sn: row.sn, name: row.name, event: identifier, label: IOT_LIFECYCLE_EVENTS[identifier] },
+        });
       return row;
     });
     pushIotRealtime({
       type: 'iot:device-event',
       payload: {
-        deviceId, kind: 'lifecycle', identifier, name: IOT_LIFECYCLE_EVENTS[identifier],
-        level: identifier === 'offline' ? 'warn' : 'info', reportedAt: formatDateTime(new Date()),
+        deviceId,
+        kind: 'lifecycle',
+        identifier,
+        name: IOT_LIFECYCLE_EVENTS[identifier],
+        level: identifier === 'offline' ? 'warn' : 'info',
+        reportedAt: formatDateTime(new Date()),
       },
     });
   } catch (err) {
@@ -59,8 +84,12 @@ export async function recordIotLifecycleEvent(
   // 数据流转：生命周期源（fire-and-forget，取设备行做过滤匹配）
   if (deviceRow) {
     dispatchIotForward('lifecycle', deviceRow, {
-      deviceId, sn: deviceRow.sn, name: deviceRow.name, event: identifier,
-      label: IOT_LIFECYCLE_EVENTS[identifier], reportedAt: formatDateTime(new Date()),
+      deviceId,
+      sn: deviceRow.sn,
+      name: deviceRow.name,
+      event: identifier,
+      label: IOT_LIFECYCLE_EVENTS[identifier],
+      reportedAt: formatDateTime(new Date()),
     });
   }
   // 上线/离线：场景联动 + 开放平台 Webhook（失败不阻断打点方）
@@ -92,14 +121,24 @@ export async function ingestIotDeviceEvents(device: IotDeviceRow, input: IotEven
     pushIotRealtime({
       type: 'iot:device-event',
       payload: {
-        deviceId: device.id, kind: 'model', identifier: row.identifier, name: row.name,
-        level: row.level, reportedAt: formatDateTime(row.reportedAt),
+        deviceId: device.id,
+        kind: 'model',
+        identifier: row.identifier,
+        name: row.name,
+        level: row.level,
+        reportedAt: formatDateTime(row.reportedAt),
       },
     });
     // 数据流转（fire-and-forget）
     dispatchIotForward('event', device, {
-      deviceId: device.id, sn: device.sn, kind: 'model', identifier: row.identifier,
-      name: row.name, level: row.level, payload: row.payload, reportedAt: formatDateTime(row.reportedAt),
+      deviceId: device.id,
+      sn: device.sn,
+      kind: 'model',
+      identifier: row.identifier,
+      name: row.name,
+      level: row.level,
+      payload: row.payload,
+      reportedAt: formatDateTime(row.reportedAt),
     });
   }
   // 事件类告警与场景联动：仅对模型内已声明的事件判定
@@ -134,7 +173,9 @@ export async function listIotDeviceEvents(deviceId: number, q: QueryOutputOf<typ
 
 /** 保留最近事件的辅助查询（设备详情时间线首屏） */
 export async function listRecentIotDeviceEvents(deviceId: number, limit = 20) {
-  const rows = await db.select().from(iotDeviceEvents)
+  const rows = await db
+    .select()
+    .from(iotDeviceEvents)
     .where(and(eq(iotDeviceEvents.deviceId, deviceId)))
     .orderBy(desc(iotDeviceEvents.reportedAt), desc(iotDeviceEvents.id))
     .limit(limit);

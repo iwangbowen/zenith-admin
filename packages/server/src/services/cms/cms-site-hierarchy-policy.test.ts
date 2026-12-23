@@ -39,7 +39,7 @@ describe('CMS site hierarchy policy', () => {
 
   it('requires enabled ancestors and disabled descendants in status transitions', () => {
     expect(() => validateCmsSiteEnablement(rows, 1, 'disabled')).toThrow(/子站点/);
-    const disabledParent = rows.map((row) => row.id === 1 ? { ...row, status: 'disabled' as const } : row);
+    const disabledParent = rows.map((row) => (row.id === 1 ? { ...row, status: 'disabled' as const } : row));
     expect(() => validateCmsSiteEnablement(disabledParent, 2, 'enabled')).toThrow(/父站点已停用/);
   });
 });

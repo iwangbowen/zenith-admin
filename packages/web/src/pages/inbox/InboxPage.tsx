@@ -3,7 +3,18 @@ import { useRouter } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { AppModal } from '@/components/AppModal';
 import {
-  Button, Tag, Space, Tabs, TabPane, Toast, Empty, Badge, Spin, Typography, List, Checkbox,
+  Button,
+  Tag,
+  Space,
+  Tabs,
+  TabPane,
+  Toast,
+  Empty,
+  Badge,
+  Spin,
+  Typography,
+  List,
+  Checkbox,
 } from '@douyinfe/semi-ui';
 import { usePagination } from '@/hooks/usePagination';
 import { CheckCheck, ChevronLeft, ChevronRight, ArrowUpRight } from 'lucide-react';
@@ -141,14 +152,15 @@ export default function InboxPage() {
             标记已读 ({selectedIds.length})
           </Button>
         )}
-        {selectedIds.length > 0 && <BatchDeleteButton count={selectedIds.length} onClick={handleBatchDelete} loading={batchDeleteMutation.isPending} />}
+        {selectedIds.length > 0 && (
+          <BatchDeleteButton
+            count={selectedIds.length}
+            onClick={handleBatchDelete}
+            loading={batchDeleteMutation.isPending}
+          />
+        )}
         {tab !== 'read' && (
-          <Button
-            type="primary"
-            icon={<CheckCheck size={14} />}
-            loading={markAllLoading}
-            onClick={handleMarkAllRead}
-          >
+          <Button type="primary" icon={<CheckCheck size={14} />} loading={markAllLoading} onClick={handleMarkAllRead}>
             全部标记为已读
           </Button>
         )}
@@ -187,7 +199,11 @@ export default function InboxPage() {
                 onClick={() => void openMessage(item, index)}
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: 12, width: '100%', minWidth: 0 }}>
-                  <span role="none" style={{ display: 'inline-flex', flexShrink: 0 }} onClick={(e) => e.stopPropagation()}>
+                  <span
+                    role="none"
+                    style={{ display: 'inline-flex', flexShrink: 0 }}
+                    onClick={(e) => e.stopPropagation()}
+                  >
                     <Checkbox
                       checked={selectedIds.includes(item.id)}
                       onChange={(e) => toggleSelect(item.id, Boolean(e.target.checked))}
@@ -196,19 +212,42 @@ export default function InboxPage() {
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
                       {!item.isRead && <Badge dot style={{ flexShrink: 0 }} />}
-                      <Text strong={!item.isRead} style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      <Text
+                        strong={!item.isRead}
+                        style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}
+                      >
                         {item.title}
                       </Text>
                       <SemanticStatus status={item.type} />
                       {item.link && (
-                        <span title="该站内信关联业务页面，可在详情中跳转" style={{ display: 'inline-flex', flexShrink: 0, color: 'var(--semi-color-primary)' }}>
+                        <span
+                          title="该站内信关联业务页面，可在详情中跳转"
+                          style={{ display: 'inline-flex', flexShrink: 0, color: 'var(--semi-color-primary)' }}
+                        >
                           <ArrowUpRight size={13} />
                         </span>
                       )}
                     </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 12, fontSize: 12, marginTop: 2, minWidth: 0 }}>
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 12,
+                        fontSize: 12,
+                        marginTop: 2,
+                        minWidth: 0,
+                      }}
+                    >
                       {item.content && (
-                        <span style={{ color: 'var(--semi-color-text-2)', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        <span
+                          style={{
+                            color: 'var(--semi-color-text-2)',
+                            minWidth: 0,
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            whiteSpace: 'nowrap',
+                          }}
+                        >
                           {item.content}
                         </span>
                       )}
@@ -262,7 +301,9 @@ export default function InboxPage() {
             <Space spacing={4}>
               <span>未读</span>
               {unreadCount > 0 && (
-                <Tag color="red" size="small">{unreadCount}</Tag>
+                <Tag color="red" size="small">
+                  {unreadCount}
+                </Tag>
               )}
             </Space>
           }
@@ -282,20 +323,22 @@ export default function InboxPage() {
         footer={
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <Space>
-              <Button
-                icon={<ChevronLeft size={14} />}
-                disabled={selectedIndex <= 0}
-                onClick={handlePrev}
-              >上一条</Button>
+              <Button icon={<ChevronLeft size={14} />} disabled={selectedIndex <= 0} onClick={handlePrev}>
+                上一条
+              </Button>
               <Button
                 icon={<ChevronRight size={14} />}
                 iconPosition="right"
                 disabled={selectedIndex < 0 || selectedIndex >= list.length - 1}
                 onClick={handleNext}
-              >下一条</Button>
+              >
+                下一条
+              </Button>
             </Space>
             <Space>
-              {selectedIndex >= 0 && <Text type="tertiary" size="small">{`${selectedIndex + 1} / ${list.length}`}</Text>}
+              {selectedIndex >= 0 && (
+                <Text type="tertiary" size="small">{`${selectedIndex + 1} / ${list.length}`}</Text>
+              )}
               {selectedLink && (
                 <Button
                   type="primary"
@@ -308,7 +351,9 @@ export default function InboxPage() {
                     }
                     void router.navigate({ href: target }).catch(() => {});
                   }}
-                >前往处理</Button>
+                >
+                  前往处理
+                </Button>
               )}
               <Button onClick={() => setSelected(null)}>关闭</Button>
             </Space>
@@ -321,12 +366,10 @@ export default function InboxPage() {
           {selectedMessage && (
             <div>
               <div style={{ marginBottom: 12, color: 'var(--semi-color-text-3)', fontSize: 12 }}>
-                <SemanticStatus status={selectedMessage.type} />{' '}
-                {selectedMessage.senderName ?? '系统'} · <DateTimeText value={selectedMessage.createdAt} />
+                <SemanticStatus status={selectedMessage.type} /> {selectedMessage.senderName ?? '系统'} ·{' '}
+                <DateTimeText value={selectedMessage.createdAt} />
               </div>
-              <div style={{ lineHeight: 1.7, whiteSpace: 'pre-wrap' }}>
-                {selectedMessage.content}
-              </div>
+              <div style={{ lineHeight: 1.7, whiteSpace: 'pre-wrap' }}>{selectedMessage.content}</div>
             </div>
           )}
         </Spin>

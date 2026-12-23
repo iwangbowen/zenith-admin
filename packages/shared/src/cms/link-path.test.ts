@@ -7,7 +7,10 @@ describe('site-relative preview links', () => {
     expect(cmsSiteRelativePath('/__cms/culture?x=1', 'culture')).toBe('/?x=1');
     expect(cmsSiteRelativePath('/news/', 'culture')).toBe('/news/');
   });
-  it.each(['/__cms/other/news/', '/__cms/culture/__cms/culture/news/', '//evil.test', '/__cms/culture/%2e%2e/secret'])('rejects cross-site or unsafe paths: %s', (path) => {
-    expect(cmsSiteRelativePath(path, 'culture')).toBeNull();
-  });
+  it.each(['/__cms/other/news/', '/__cms/culture/__cms/culture/news/', '//evil.test', '/__cms/culture/%2e%2e/secret'])(
+    'rejects cross-site or unsafe paths: %s',
+    (path) => {
+      expect(cmsSiteRelativePath(path, 'culture')).toBeNull();
+    },
+  );
 });

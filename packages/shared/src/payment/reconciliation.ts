@@ -1,5 +1,10 @@
 import type * as z from 'zod';
-import type { PaymentReconCaseAction, PaymentReconCaseStatus, PaymentReconCaseType, PaymentReconDirection } from './constants';
+import type {
+  PaymentReconCaseAction,
+  PaymentReconCaseStatus,
+  PaymentReconCaseType,
+  PaymentReconDirection,
+} from './constants';
 import { paymentStatementImportEntrySchema } from './reconciliation-validation';
 
 /** 规则版本进入每次运行记录；已发布结果始终可以定位核对算法。 */
@@ -19,8 +24,12 @@ export function isUnresolvedReconciliationCase(status: PaymentReconCaseStatus): 
 }
 
 /** 案件操作不能承担调账过账；资金变更经独立调整单审批。 */
-export function nextReconciliationCaseStatus(status: PaymentReconCaseStatus, action: PaymentReconCaseAction): PaymentReconCaseStatus | null {
-  if (action === 'reopen') return status === 'resolved' || status === 'ignored' || status === 'suspended' ? 'open' : null;
+export function nextReconciliationCaseStatus(
+  status: PaymentReconCaseStatus,
+  action: PaymentReconCaseAction,
+): PaymentReconCaseStatus | null {
+  if (action === 'reopen')
+    return status === 'resolved' || status === 'ignored' || status === 'suspended' ? 'open' : null;
   if (!isUnresolvedReconciliationCase(status)) return null;
   if (action === 'investigate') return 'investigating';
   if (action === 'suspend') return 'suspended';
@@ -59,7 +68,9 @@ export interface ReconciliationDifference {
 function identityKeys(entry: ReconciliationEntry): string[] {
   const keys: string[] = [];
   const prefix = entry.type;
-  const add = (kind: string, value?: string | null) => { if (value) keys.push(`${prefix}:${kind}:${value}`); };
+  const add = (kind: string, value?: string | null) => {
+    if (value) keys.push(`${prefix}:${kind}:${value}`);
+  };
   if (entry.type === 'payment') {
     add('merchant', entry.merchantOrderNo);
     add('provider', entry.providerTransactionId);
@@ -89,18 +100,25 @@ export function assertUniqueReconciliationEntries(entries: readonly Reconciliati
 
 function normalizedStatus(entry: ReconciliationEntry): string {
   const status = entry.status.toLowerCase();
-  if (entry.type === 'payment' && ['success', 'paid', 'refunding', 'refunded', 'trade_success', 'trade_finished'].includes(status)) return 'success';
+  if (
+    entry.type === 'payment' &&
+    ['success', 'paid', 'refunding', 'refunded', 'trade_success', 'trade_finished'].includes(status)
+  )
+    return 'success';
   if (entry.type === 'refund' && ['success', 'refunded', 'refund_success'].includes(status)) return 'success';
   return status;
 }
 
 function conflictingIdentity(local: ReconciliationEntry, provider: ReconciliationEntry): boolean {
-  if (local.type !== provider.type || local.currency !== provider.currency || local.direction !== provider.direction) return true;
+  if (local.type !== provider.type || local.currency !== provider.currency || local.direction !== provider.direction)
+    return true;
   if (local.accountId != null && provider.accountId != null && local.accountId !== provider.accountId) return true;
-  if (local.applicationId != null && provider.applicationId != null && local.applicationId !== provider.applicationId) return true;
-  const fields = local.type === 'refund'
-    ? ['merchantOrderNo', 'merchantRefundNo', 'providerTransactionId', 'providerRefundId'] as const
-    : ['merchantOrderNo', 'providerTransactionId', 'reference'] as const;
+  if (local.applicationId != null && provider.applicationId != null && local.applicationId !== provider.applicationId)
+    return true;
+  const fields =
+    local.type === 'refund'
+      ? (['merchantOrderNo', 'merchantRefundNo', 'providerTransactionId', 'providerRefundId'] as const)
+      : (['merchantOrderNo', 'providerTransactionId', 'reference'] as const);
   return fields.some((field) => local[field] && provider[field] && local[field] !== provider[field]);
 }
 
@@ -116,7 +134,12 @@ export function reconcileEntries(local: readonly ReconciliationEntry[], provider
   const consumed = new Set<ReconciliationEntry>();
   const differences: ReconciliationDifference[] = [];
   let matchedCount = 0;
-  const addDifference = (type: PaymentReconCaseType, localEntry: ReconciliationEntry | null, providerEntry: ReconciliationEntry | null, additional: Record<string, unknown> = {}) => {
+  const addDifference = (
+    type: PaymentReconCaseType,
+    localEntry: ReconciliationEntry | null,
+    providerEntry: ReconciliationEntry | null,
+    additional: Record<string, unknown> = {},
+  ) => {
     const primary = localEntry ?? providerEntry!;
     const canonicalKey = identityKeys(primary)[0]!;
     differences.push({
@@ -125,17 +148,26 @@ export function reconcileEntries(local: readonly ReconciliationEntry[], provider
       type,
       currency: primary.currency,
       localAmount: localEntry ? signedReconciliationAmount(localEntry.amount, localEntry.direction).toString() : null,
-      channelAmount: providerEntry ? signedReconciliationAmount(providerEntry.amount, providerEntry.direction).toString() : null,
+      channelAmount: providerEntry
+        ? signedReconciliationAmount(providerEntry.amount, providerEntry.direction).toString()
+        : null,
       local: localEntry,
       provider: providerEntry,
       evidence: { local: localEntry, provider: providerEntry, ...additional },
     });
   };
   for (const providerEntry of provider) {
-    const candidates = new Set(identityKeys(providerEntry).map((key) => localByIdentity.get(key)).filter((entry): entry is ReconciliationEntry => Boolean(entry)));
+    const candidates = new Set(
+      identityKeys(providerEntry)
+        .map((key) => localByIdentity.get(key))
+        .filter((entry): entry is ReconciliationEntry => Boolean(entry)),
+    );
     if (candidates.size > 1) {
       for (const candidate of candidates) consumed.add(candidate);
-      addDifference('identity_diff', null, providerEntry, { candidates: [...candidates], reason: '多个业务标识指向不同本地记录' });
+      addDifference('identity_diff', null, providerEntry, {
+        candidates: [...candidates],
+        reason: '多个业务标识指向不同本地记录',
+      });
       continue;
     }
     const localEntry = [...candidates][0];
@@ -146,10 +178,18 @@ export function reconcileEntries(local: readonly ReconciliationEntry[], provider
     if (consumed.has(localEntry)) throw new Error(`渠道账单多笔记录指向同一本地事实：${localEntry.entryKey}`);
     consumed.add(localEntry);
     if (conflictingIdentity(localEntry, providerEntry)) addDifference('identity_diff', localEntry, providerEntry);
-    else if (BigInt(localEntry.amount) !== BigInt(providerEntry.amount)
-      || (localEntry.feeAmount != null && providerEntry.feeAmount != null && BigInt(localEntry.feeAmount) !== BigInt(providerEntry.feeAmount))
-      || (localEntry.netAmount != null && providerEntry.netAmount != null && BigInt(localEntry.netAmount) !== BigInt(providerEntry.netAmount))) addDifference('amount_diff', localEntry, providerEntry);
-    else if (normalizedStatus(localEntry) !== normalizedStatus(providerEntry)) addDifference('status_diff', localEntry, providerEntry);
+    else if (
+      BigInt(localEntry.amount) !== BigInt(providerEntry.amount) ||
+      (localEntry.feeAmount != null &&
+        providerEntry.feeAmount != null &&
+        BigInt(localEntry.feeAmount) !== BigInt(providerEntry.feeAmount)) ||
+      (localEntry.netAmount != null &&
+        providerEntry.netAmount != null &&
+        BigInt(localEntry.netAmount) !== BigInt(providerEntry.netAmount))
+    )
+      addDifference('amount_diff', localEntry, providerEntry);
+    else if (normalizedStatus(localEntry) !== normalizedStatus(providerEntry))
+      addDifference('status_diff', localEntry, providerEntry);
     else matchedCount += 1;
   }
   for (const localEntry of local) if (!consumed.has(localEntry)) addDifference('local_only', localEntry, null);
@@ -158,8 +198,22 @@ export function reconcileEntries(local: readonly ReconciliationEntry[], provider
 
 /** 标准 CSV 使用字符串整数金额和带偏移量的 ISO 时间；可直接用作财务导入模板。 */
 export const RECONCILIATION_CSV_COLUMNS = [
-  'entryKey', 'type', 'merchantOrderNo', 'merchantRefundNo', 'providerTransactionId', 'providerRefundId',
-  'reference', 'currency', 'amount', 'direction', 'status', 'occurredAt', 'applicationId', 'feeAmount', 'netAmount', 'balance',
+  'entryKey',
+  'type',
+  'merchantOrderNo',
+  'merchantRefundNo',
+  'providerTransactionId',
+  'providerRefundId',
+  'reference',
+  'currency',
+  'amount',
+  'direction',
+  'status',
+  'occurredAt',
+  'applicationId',
+  'feeAmount',
+  'netAmount',
+  'balance',
 ] as const;
 
 /** RFC 4180：支持引号、转义引号、CRLF 与引号内换行，不静默吞掉损坏行。 */
@@ -170,18 +224,34 @@ function readCsvRows(text: string): string[][] {
   let quoted = false;
   let afterQuote = false;
   const source = text.replace(/^\uFEFF/, '');
-  const appendCell = () => { row.push(cell); cell = ''; afterQuote = false; };
-  const appendRow = () => { appendCell(); if (row.some((value) => value.length > 0)) rows.push(row); row = []; };
+  const appendCell = () => {
+    row.push(cell);
+    cell = '';
+    afterQuote = false;
+  };
+  const appendRow = () => {
+    appendCell();
+    if (row.some((value) => value.length > 0)) rows.push(row);
+    row = [];
+  };
   for (let i = 0; i < source.length; i += 1) {
     const char = source[i]!;
     if (quoted) {
       if (char === '"') {
-        if (source[i + 1] === '"') { cell += '"'; i += 1; }
-        else { quoted = false; afterQuote = true; }
+        if (source[i + 1] === '"') {
+          cell += '"';
+          i += 1;
+        } else {
+          quoted = false;
+          afterQuote = true;
+        }
       } else cell += char;
       continue;
     }
-    if (char === ',') { appendCell(); continue; }
+    if (char === ',') {
+      appendCell();
+      continue;
+    }
     if (char === '\r' || char === '\n') {
       if (char === '\r' && source[i + 1] === '\n') i += 1;
       appendRow();
@@ -204,18 +274,24 @@ export function parseReconciliationCsv(text: string): ReconciliationEntry[] {
   if (new Set(header).size !== header.length) throw new Error('账单表头存在重复列');
   const required = ['entryKey', 'type', 'currency', 'amount', 'direction', 'status', 'occurredAt'];
   for (const key of required) if (!header.includes(key)) throw new Error(`账单缺少必填列：${key}`);
-  for (const key of header) if (!(RECONCILIATION_CSV_COLUMNS as readonly string[]).includes(key)) throw new Error(`账单包含未知列：${key}`);
+  for (const key of header)
+    if (!(RECONCILIATION_CSV_COLUMNS as readonly string[]).includes(key)) throw new Error(`账单包含未知列：${key}`);
   if (rows.length > 100_000) throw new Error('账单明细不能超过 100000 行');
   const entries = rows.map((values, index) => {
     if (values.length !== header.length) throw new Error(`账单第 ${index + 2} 行列数与表头不一致`);
     const raw = Object.fromEntries(header.map((key, column) => [key, values[column]!]));
-    const fields: Record<string, unknown> = Object.fromEntries(Object.entries(raw).map(([key, value]) => [key, value === '' && !required.includes(key) ? null : value]));
+    const fields: Record<string, unknown> = Object.fromEntries(
+      Object.entries(raw).map(([key, value]) => [key, value === '' && !required.includes(key) ? null : value]),
+    );
     if (fields.applicationId != null) {
       if (!/^\d+$/.test(String(fields.applicationId))) throw new Error(`账单第 ${index + 2} 行应用 ID 无效`);
       fields.applicationId = Number(fields.applicationId);
     }
     const parsed = paymentStatementImportEntrySchema.safeParse({ ...fields, raw: { ...raw, lineNo: index + 2 } });
-    if (!parsed.success) throw new Error(`账单第 ${index + 2} 行格式错误：${parsed.error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`).join('；')}`);
+    if (!parsed.success)
+      throw new Error(
+        `账单第 ${index + 2} 行格式错误：${parsed.error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`).join('；')}`,
+      );
     return parsed.data;
   });
   assertUniqueReconciliationEntries(entries);

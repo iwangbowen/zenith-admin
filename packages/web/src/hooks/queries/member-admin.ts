@@ -1,8 +1,28 @@
 import { keepPreviousData, useInfiniteQuery, type QueryClient } from '@tanstack/react-query';
 import type { BodyOf, QueryOf } from '@zenith/shared/core';
 import { resourceKeyOf } from '@zenith/shared/core';
-import { checkinMilestoneContract, checkinRuleContract, checkinSettingsContract, couponContract, memberCheckinContract, memberContract, memberLevelContract, memberPointContract, memberRechargeContract, memberStatsContract, memberTagContract, memberWalletContract } from '@zenith/shared/member';
-import { api, useSaveMutation, contractKey, createResourceQueries, useApiMutation, useApiQuery } from '@/lib/contract-query';
+import {
+  checkinMilestoneContract,
+  checkinRuleContract,
+  checkinSettingsContract,
+  couponContract,
+  memberCheckinContract,
+  memberContract,
+  memberLevelContract,
+  memberPointContract,
+  memberRechargeContract,
+  memberStatsContract,
+  memberTagContract,
+  memberWalletContract,
+} from '@zenith/shared/member';
+import {
+  api,
+  useSaveMutation,
+  contractKey,
+  createResourceQueries,
+  useApiMutation,
+  useApiQuery,
+} from '@/lib/contract-query';
 import { memberLookupKeys } from './members-lookup';
 import { invalidateEntityRelations } from '@/lib/entity-relation-cache';
 
@@ -19,7 +39,8 @@ export type CheckinLogListParams = NonNullable<QueryOf<typeof memberCheckinContr
  * 会员表单载荷：编辑走 update（手机号 / 邮箱 / 头像允许置 null 清空），
  * 新增走 create（额外可填用户名与初始密码），同一表单服务两种场景。
  */
-export type MemberFormValues = Partial<BodyOf<typeof memberContract.update>> & Pick<Partial<BodyOf<typeof memberContract.create>>, 'username' | 'password'>;
+export type MemberFormValues = Partial<BodyOf<typeof memberContract.update>> &
+  Pick<Partial<BodyOf<typeof memberContract.create>>, 'username' | 'password'>;
 export type MemberTagFormValues = Partial<BodyOf<typeof memberTagContract.create>>;
 export type MemberLevelFormValues = Partial<BodyOf<typeof memberLevelContract.create>>;
 export type CheckinRuleFormValues = Partial<BodyOf<typeof checkinRuleContract.create>>;
@@ -52,10 +73,12 @@ export const memberAdminKeys = {
   memberTags: contractKey(memberTagContract.list),
   points: [resourceKeyOf(memberPointContract.basePath)] as const,
   pointLists: contractKey(memberPointContract.transactions),
-  pointList: (params: MemberPointTransactionListParams) => contractKey(memberPointContract.transactions, { query: params }),
+  pointList: (params: MemberPointTransactionListParams) =>
+    contractKey(memberPointContract.transactions, { query: params }),
   wallets: [resourceKeyOf(memberWalletContract.basePath)] as const,
   walletLists: contractKey(memberWalletContract.transactions),
-  walletList: (params: MemberWalletTransactionListParams) => contractKey(memberWalletContract.transactions, { query: params }),
+  walletList: (params: MemberWalletTransactionListParams) =>
+    contractKey(memberWalletContract.transactions, { query: params }),
   rechargeLists: contractKey(memberRechargeContract.list),
   rechargeList: (params: MemberRechargeListParams) => contractKey(memberRechargeContract.list, { query: params }),
   loginLogLists: contractKey(memberContract.loginLogs),
@@ -92,7 +115,12 @@ function invalidateMembers(qc: QueryClient) {
 
 /** 签到规则 / 设置 / 里程碑 / 记录 / 日历互相影响（规则决定奖励、记录决定日历），整体回源 */
 function invalidateCheckins(qc: QueryClient) {
-  invalidate(qc, [memberAdminKeys.checkinRules, memberAdminKeys.checkinSettings, memberAdminKeys.checkinMilestones, memberAdminKeys.checkinLogs]);
+  invalidate(qc, [
+    memberAdminKeys.checkinRules,
+    memberAdminKeys.checkinSettings,
+    memberAdminKeys.checkinMilestones,
+    memberAdminKeys.checkinLogs,
+  ]);
 }
 
 export const useMemberList = memberResource.useList;
@@ -298,7 +326,12 @@ export function useIssueCoupon() {
   return useApiMutation(couponContract.issue, {
     invalidate: (qc, _output, { params }) => {
       void qc.invalidateQueries({ queryKey: couponResource.keys.detail(params.id) });
-      invalidate(qc, [memberAdminKeys.couponLists, memberAdminKeys.couponRecords, memberAdminKeys.memberOverviews, memberAdminKeys.stats]);
+      invalidate(qc, [
+        memberAdminKeys.couponLists,
+        memberAdminKeys.couponRecords,
+        memberAdminKeys.memberOverviews,
+        memberAdminKeys.stats,
+      ]);
     },
   });
 }
@@ -309,12 +342,17 @@ export function useCouponRecordList(params: CouponRecordListParams) {
 
 export function useRevokeCouponRecord() {
   return useApiMutation(couponContract.revokeRecord, {
-    invalidate: (qc) => invalidate(qc, [memberAdminKeys.couponRecords, memberAdminKeys.memberOverviews, memberAdminKeys.stats]),
+    invalidate: (qc) =>
+      invalidate(qc, [memberAdminKeys.couponRecords, memberAdminKeys.memberOverviews, memberAdminKeys.stats]),
   });
 }
 
 export function useCouponByCode(code: string, enabled: boolean) {
-  return useApiQuery(couponContract.byCode, { params: { code } }, { enabled: enabled && code.length >= 4, retry: false });
+  return useApiQuery(
+    couponContract.byCode,
+    { params: { code } },
+    { enabled: enabled && code.length >= 4, retry: false },
+  );
 }
 
 export function useRedeemCoupon() {
@@ -360,7 +398,11 @@ export function useCheckinLogList(params: CheckinLogListParams) {
 }
 
 export function useCheckinCalendar(month: string, enabled = true) {
-  return useApiQuery(memberCheckinContract.calendar, { query: { month } }, { placeholderData: keepPreviousData, enabled });
+  return useApiQuery(
+    memberCheckinContract.calendar,
+    { query: { month } },
+    { placeholderData: keepPreviousData, enabled },
+  );
 }
 
 /** 日历悬浮层分页大小 */
@@ -371,10 +413,12 @@ export function useCheckinDayMembersInfinite(date: string, enabled = true) {
   return useInfiniteQuery({
     queryKey: memberAdminKeys.checkinDayMembers(date),
     queryFn: ({ pageParam }) =>
-      api(memberCheckinContract.list, { query: { page: pageParam, pageSize: CHECKIN_DAY_PAGE_SIZE, dateStart: date, dateEnd: date } }),
+      api(memberCheckinContract.list, {
+        query: { page: pageParam, pageSize: CHECKIN_DAY_PAGE_SIZE, dateStart: date, dateEnd: date },
+      }),
     initialPageParam: 1,
     getNextPageParam: (lastPage) =>
-      (lastPage.page * lastPage.pageSize < lastPage.total ? lastPage.page + 1 : undefined),
+      lastPage.page * lastPage.pageSize < lastPage.total ? lastPage.page + 1 : undefined,
     enabled,
   });
 }

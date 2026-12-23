@@ -43,17 +43,21 @@ export class FeishuProvider implements OAuthProvider {
   }
 
   async getToken(code: string): Promise<OAuthTokenResult> {
-    const resp = await httpPost(`${OPEN_API}/open-apis/authen/v2/oauth/token`, JSON.stringify({
-      grant_type: 'authorization_code',
-      client_id: this.cfg.clientId,
-      client_secret: this.cfg.clientSecret,
-      code,
-      redirect_uri: this.redirectUri(),
-    }), {
-      headers: { 'content-type': 'application/json' },
-      timeout: 10_000,
-      retries: 1,
-    });
+    const resp = await httpPost(
+      `${OPEN_API}/open-apis/authen/v2/oauth/token`,
+      JSON.stringify({
+        grant_type: 'authorization_code',
+        client_id: this.cfg.clientId,
+        client_secret: this.cfg.clientSecret,
+        code,
+        redirect_uri: this.redirectUri(),
+      }),
+      {
+        headers: { 'content-type': 'application/json' },
+        timeout: 10_000,
+        retries: 1,
+      },
+    );
     if (!resp.ok) throw new HttpClientError('Feishu token request failed', { status: resp.status, url: resp.url });
     const data = await resp.json<FeishuTokenResponse>();
     if (data.code !== 0 || !data.access_token) {

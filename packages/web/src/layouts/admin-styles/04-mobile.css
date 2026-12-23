@@ -110,7 +110,9 @@
   font: inherit;
   text-align: left;
   cursor: pointer;
-  transition: background 0.15s, border-color 0.15s;
+  transition:
+    background 0.15s,
+    border-color 0.15s;
 }
 
 .admin-mobile-nav-sheet__search:active {
@@ -157,7 +159,12 @@
 }
 
 .admin-mobile-nav .semi-navigation-sub .semi-navigation-sub .semi-navigation-sub > .semi-navigation-item-normal,
-.admin-mobile-nav .semi-navigation-sub .semi-navigation-sub .semi-navigation-sub > .admin-nav-link-wrapper > .semi-navigation-item {
+.admin-mobile-nav
+  .semi-navigation-sub
+  .semi-navigation-sub
+  .semi-navigation-sub
+  > .admin-nav-link-wrapper
+  > .semi-navigation-item {
   padding-left: 60px !important;
 }
 
@@ -298,4 +305,3 @@
   scrollbar-gutter: stable;
   position: relative;
 }
-

@@ -24,19 +24,27 @@ export function useReportChatbiSessionList(params: ReportChatbiSessionListParams
 }
 
 export function useReportChatbiSessionDetail(id: number | undefined, enabled = true) {
-  return useApiQuery(reportChatbiContract.sessionDetail, { params: { id: id ?? 0 } }, {
-    enabled: enabled && id !== undefined,
-    requestOptions: silent,
-  });
+  return useApiQuery(
+    reportChatbiContract.sessionDetail,
+    { params: { id: id ?? 0 } },
+    {
+      enabled: enabled && id !== undefined,
+      requestOptions: silent,
+    },
+  );
 }
 
 /** 消息列表是会话详情的投影：与详情共用同一缓存条目（同一请求），只在 select 里取 messages */
 export function useReportChatbiMessages(id: number | undefined, enabled = true) {
-  return useApiQuery(reportChatbiContract.sessionDetail, { params: { id: id ?? 0 } }, {
-    select: (detail) => detail.messages,
-    enabled: enabled && id !== undefined,
-    requestOptions: silent,
-  });
+  return useApiQuery(
+    reportChatbiContract.sessionDetail,
+    { params: { id: id ?? 0 } },
+    {
+      select: (detail) => detail.messages,
+      enabled: enabled && id !== undefined,
+      requestOptions: silent,
+    },
+  );
 }
 
 export function useReportChatbiQuota(enabled = true) {
@@ -62,9 +70,8 @@ export function useUpdateReportChatbiSession() {
     requestOptions: silent,
     invalidate: (qc, session) => {
       void qc.invalidateQueries({ queryKey: reportChatbiKeys.lists });
-      qc.setQueryData<ReportChatbiSessionDetail>(
-        reportChatbiKeys.detail(session.id),
-        (current) => current ? { ...current, session } : current,
+      qc.setQueryData<ReportChatbiSessionDetail>(reportChatbiKeys.detail(session.id), (current) =>
+        current ? { ...current, session } : current,
       );
     },
   });
@@ -97,7 +104,11 @@ export function useDeleteReportChatbiSession() {
 export function useAskReportChatbi() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ sessionId, values, signal }: {
+    mutationFn: ({
+      sessionId,
+      values,
+      signal,
+    }: {
       sessionId: number;
       values: BodyOf<typeof reportChatbiContract.ask>;
       signal?: AbortSignal;
@@ -115,19 +126,19 @@ export function useAskReportChatbi() {
  * 路径里只有消息 id，会话 id 由调用方随变量带入（只交给 invalidate，不参与请求）。
  */
 export function useSaveReportChatbiMessageAsset() {
-  return useApiMutation<typeof reportChatbiContract.saveMessage, InputOf<typeof reportChatbiContract.saveMessage> & { sessionId: number }>(
-    reportChatbiContract.saveMessage,
-    {
-      requestOptions: silent,
-      invalidate: (qc, resource, { sessionId }) => {
-        void qc.invalidateQueries({ queryKey: reportChatbiKeys.detail(sessionId) });
-        if (resource.resourceType === 'dataset') {
-          void qc.invalidateQueries({ queryKey: reportDatasetKeys.lists });
-          void qc.invalidateQueries({ queryKey: reportDatasetKeys.lookup });
-        } else {
-          void qc.invalidateQueries({ queryKey: reportDashboardKeys.lists });
-        }
-      },
+  return useApiMutation<
+    typeof reportChatbiContract.saveMessage,
+    InputOf<typeof reportChatbiContract.saveMessage> & { sessionId: number }
+  >(reportChatbiContract.saveMessage, {
+    requestOptions: silent,
+    invalidate: (qc, resource, { sessionId }) => {
+      void qc.invalidateQueries({ queryKey: reportChatbiKeys.detail(sessionId) });
+      if (resource.resourceType === 'dataset') {
+        void qc.invalidateQueries({ queryKey: reportDatasetKeys.lists });
+        void qc.invalidateQueries({ queryKey: reportDatasetKeys.lookup });
+      } else {
+        void qc.invalidateQueries({ queryKey: reportDashboardKeys.lists });
+      }
     },
-  );
+  });
 }

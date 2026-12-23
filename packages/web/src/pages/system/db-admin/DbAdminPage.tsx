@@ -70,7 +70,16 @@ import {
   useDeleteDbQueryHistory,
 } from '@/hooks/queries/db-admin';
 import { isCmsGenerationSchema, isDbAdminProtectedSchema, type DbAdminSqlExportMode } from '@zenith/shared/ops';
-import { DB_ADMIN_TABS, EMPTY_TABLES, ErDiagram, ForeignKeyInfo, HistoryItem, isWritableTable, TableItem, TableStructure } from './db-admin-helpers';
+import {
+  DB_ADMIN_TABS,
+  EMPTY_TABLES,
+  ErDiagram,
+  ForeignKeyInfo,
+  HistoryItem,
+  isWritableTable,
+  TableItem,
+  TableStructure,
+} from './db-admin-helpers';
 import { TableWorkspacePanes } from './TableWorkspacePanes';
 import type { PaneMeta } from './TableWorkspacePane';
 import './db-admin.css';
@@ -94,9 +103,11 @@ import {
 } from './table-workspace';
 
 // SqlConsole 为 forwardRef 组件，懒加载类型需保留在本地定义（helpers 导出会触发 TS4023 未命名 props 类型）
-const SqlConsole = lazy(() => import('./SqlConsole').then((module) => ({
-  default: module.SqlConsole,
-})));
+const SqlConsole = lazy(() =>
+  import('./SqlConsole').then((module) => ({
+    default: module.SqlConsole,
+  })),
+);
 
 const { Text } = Typography;
 
@@ -132,7 +143,9 @@ export default function DbAdminPage() {
   const queryClient = useQueryClient();
   const isMobile = useIsMobile();
   const { hasPermission } = usePermission();
-  const { preferences: { syncPageStateToUrl } } = usePreferences();
+  const {
+    preferences: { syncPageStateToUrl },
+  } = usePreferences();
   const canQuery = hasPermission('system:db-admin:query');
   const canExport = hasPermission('system:db-admin:export');
   const canWrite = hasPermission('system:db-admin:write');
@@ -184,7 +197,7 @@ export default function DbAdminPage() {
   const tablesLoading = tablesQuery.isFetching;
   const [showInternalSchemas, setShowInternalSchemas] = useState(false);
   const discoverableTables = useMemo(
-    () => showInternalSchemas ? tables : tables.filter((table) => !isCmsGenerationSchema(table.schema)),
+    () => (showInternalSchemas ? tables : tables.filter((table) => !isCmsGenerationSchema(table.schema))),
     [showInternalSchemas, tables],
   );
 
@@ -198,10 +211,7 @@ export default function DbAdminPage() {
   const [paneMeta, setPaneMeta] = useState<Record<string, PaneMeta>>({});
   const refreshMapRef = useRef<Map<string, () => void>>(new Map());
   const defaultInnerTabRef = useRef<TableInnerTab>(readInitialInnerTab());
-  const activeTableTab = useMemo(
-    () => tabs.find((tab) => tab.key === activeKey) ?? null,
-    [tabs, activeKey],
-  );
+  const activeTableTab = useMemo(() => tabs.find((tab) => tab.key === activeKey) ?? null, [tabs, activeKey]);
   const selected = activeTableTab?.item ?? null;
 
   const [pinnedTableKeys, setPinnedTableKeys] = useState<string[]>(() => {
@@ -255,11 +265,12 @@ export default function DbAdminPage() {
     setPaneMeta((prev) => {
       const current = prev[key];
       if (
-        current
-        && current.pendingCount === meta.pendingCount
-        && current.pendingSaving === meta.pendingSaving
-        && current.reviewOpen === meta.reviewOpen
-      ) return prev;
+        current &&
+        current.pendingCount === meta.pendingCount &&
+        current.pendingSaving === meta.pendingSaving &&
+        current.reviewOpen === meta.reviewOpen
+      )
+        return prev;
       return { ...prev, [key]: meta };
     });
   }, []);
@@ -400,9 +411,10 @@ export default function DbAdminPage() {
     if (dirtyCount > 0) {
       confirmDanger({
         title: '关闭表标签将放弃暂存修改',
-        content: result.removed.length > 1
-          ? `所选 ${result.removed.length} 个标签中有 ${dirtyCount} 处暂存修改，关闭标签将全部放弃，确定继续？`
-          : `当前表有 ${dirtyCount} 处暂存修改，关闭标签将全部放弃，确定继续？`,
+        content:
+          result.removed.length > 1
+            ? `所选 ${result.removed.length} 个标签中有 ${dirtyCount} 处暂存修改，关闭标签将全部放弃，确定继续？`
+            : `当前表有 ${dirtyCount} 处暂存修改，关闭标签将全部放弃，确定继续？`,
         okText: '放弃并关闭',
         onOk: doClose,
       });
@@ -429,16 +441,10 @@ export default function DbAdminPage() {
     setDetailOpen(false);
   }, [activeKey, paneMeta]);
 
-  const handleFkJump = useEventCallback((
-    sourceKey: string,
-    fk: ForeignKeyInfo,
-    row: Record<string, unknown>,
-  ) => {
+  const handleFkJump = useEventCallback((sourceKey: string, fk: ForeignKeyInfo, row: Record<string, unknown>) => {
     const targetInfo = foreignKeyTarget(fk, row);
     if (!targetInfo) return;
-    const target = tables.find(
-      (item) => item.schema === targetInfo.schema && item.name === targetInfo.table,
-    );
+    const target = tables.find((item) => item.schema === targetInfo.schema && item.name === targetInfo.table);
     if (!target) {
       Toast.warning(`未找到引用表 ${targetInfo.schema}.${targetInfo.table}`);
       return;
@@ -511,7 +517,7 @@ export default function DbAdminPage() {
   const setPageSearch = pageSearch.set;
   useEffect(() => {
     if (initialTableParamRef.current) return;
-    const nextTab = syncPageStateToUrl && activeTab !== 'overview' ? activeTab as DbAdminTab : undefined;
+    const nextTab = syncPageStateToUrl && activeTab !== 'overview' ? (activeTab as DbAdminTab) : undefined;
     const nextTable = syncPageStateToUrl && selected ? `${selected.schema}.${selected.name}` : undefined;
     if (redirectParam === undefined && tabParam === nextTab && tableParam === nextTable) return;
     setPageSearch({ redirect: undefined, tab: nextTab, table: nextTable }, { replace: true });
@@ -534,11 +540,14 @@ export default function DbAdminPage() {
   const truncateTableMutation = useDbAdminTruncateTable();
   const refreshMatviewMutation = useDbAdminRefreshMatview();
 
-  const refreshTableDirectory = useEventCallback(() => { void tablesQuery.refetch(); });
+  const refreshTableDirectory = useEventCallback(() => {
+    void tablesQuery.refetch();
+  });
 
   const handleCopyName = useEventCallback((t: TableItem) => copyToClipboard(fullName(t), `已复制 ${fullName(t)}`));
   const handleCopySelect = useEventCallback((t: TableItem) =>
-    copyToClipboard(`SELECT * FROM ${fullName(t)} LIMIT 50;`, '已复制 SELECT 语句'));
+    copyToClipboard(`SELECT * FROM ${fullName(t)} LIMIT 50;`, '已复制 SELECT 语句'),
+  );
   const handleOpenInConsole = useEventCallback((t: TableItem) => {
     openSqlInConsole(`SELECT * FROM ${fullName(t)} LIMIT 50;`);
   });
@@ -591,8 +600,9 @@ export default function DbAdminPage() {
       await truncateTableMutation.mutateAsync({ params: { schema: t.schema, name: t.name } });
       Toast.success(`已截断 ${fullName(t)}`);
       refreshMapRef.current.get(tableKey(t.schema, t.name))?.();
+    } catch (err) {
+      Toast.error(err instanceof Error ? err.message : '截断失败');
     }
-    catch (err) { Toast.error(err instanceof Error ? err.message : '截断失败'); }
   });
 
   const handleRefreshMatview = useEventCallback(async (t: TableItem) => {
@@ -600,84 +610,108 @@ export default function DbAdminPage() {
       await refreshMatviewMutation.mutateAsync({ params: { schema: t.schema, name: t.name } });
       Toast.success(`已刷新 ${fullName(t)}`);
       refreshMapRef.current.get(tableKey(t.schema, t.name))?.();
+    } catch (err) {
+      Toast.error(err instanceof Error ? err.message : '刷新失败');
     }
-    catch (err) { Toast.error(err instanceof Error ? err.message : '刷新失败'); }
   });
 
-  const renderTableContextMenu = useCallback((t: TableItem) => {
-    const isPinned = pinnedKeySet.has(tableKey(t.schema, t.name));
-    return (
-      <Dropdown.Menu>
-        <Dropdown.Item onClick={() => { handleSelectTable(t, 'structure'); }}>
-          查看结构
-        </Dropdown.Item>
-        <Dropdown.Item onClick={() => { handleSelectTable(t, 'data'); }}>
-          查看数据
-        </Dropdown.Item>
-        <Dropdown.Item icon={isPinned ? <PinOff size={14} /> : <Pin size={14} />} onClick={() => togglePinnedTable(t)}>
-          {isPinned ? '取消固定表' : '固定到常用表'}
-        </Dropdown.Item>
-        <Dropdown.Divider />
-        <Dropdown.Item onClick={() => handleOpenInConsole(t)}>
-          在控制台查询
-        </Dropdown.Item>
-        {t.kind === 'matview' && canMaintain && !isDbAdminProtectedSchema(t.schema) && (
-          <Dropdown.Item icon={<RefreshCw size={14} />} onClick={() => void handleRefreshMatview(t)}>
-            刷新物化视图
+  const renderTableContextMenu = useCallback(
+    (t: TableItem) => {
+      const isPinned = pinnedKeySet.has(tableKey(t.schema, t.name));
+      return (
+        <Dropdown.Menu>
+          <Dropdown.Item
+            onClick={() => {
+              handleSelectTable(t, 'structure');
+            }}
+          >
+            查看结构
           </Dropdown.Item>
-        )}
-        {canExport && (
-          <>
-            <Dropdown.Divider />
-            <Dropdown.Item icon={<Download size={14} />} onClick={() => void handleExportTableCsv(t)}>
-              导出数据 CSV（Excel 安全）
+          <Dropdown.Item
+            onClick={() => {
+              handleSelectTable(t, 'data');
+            }}
+          >
+            查看数据
+          </Dropdown.Item>
+          <Dropdown.Item
+            icon={isPinned ? <PinOff size={14} /> : <Pin size={14} />}
+            onClick={() => togglePinnedTable(t)}
+          >
+            {isPinned ? '取消固定表' : '固定到常用表'}
+          </Dropdown.Item>
+          <Dropdown.Divider />
+          <Dropdown.Item onClick={() => handleOpenInConsole(t)}>在控制台查询</Dropdown.Item>
+          {t.kind === 'matview' && canMaintain && !isDbAdminProtectedSchema(t.schema) && (
+            <Dropdown.Item icon={<RefreshCw size={14} />} onClick={() => void handleRefreshMatview(t)}>
+              刷新物化视图
             </Dropdown.Item>
-            <Dropdown.Item icon={<Download size={14} />} onClick={() => void handleExportTableSql(t, 'ddl')}>
-              导出表结构 SQL
-            </Dropdown.Item>
-            <Dropdown.Item icon={<Download size={14} />} onClick={() => void handleExportTableSql(t, 'data')}>
-              导出数据 SQL (INSERT)
-            </Dropdown.Item>
-            <Dropdown.Item icon={<Download size={14} />} onClick={() => void handleExportTableSql(t, 'full')}>
-              导出完整 SQL (结构 + 数据)
-            </Dropdown.Item>
-          </>
-        )}
-        <Dropdown.Divider />
-        <Dropdown.Item onClick={() => void handleCopyName(t)}>复制表名</Dropdown.Item>
-        <Dropdown.Item onClick={() => void handleCopySelect(t)}>复制 SELECT *</Dropdown.Item>
-        <Dropdown.Item
-          onClick={() => void copyToClipboard(`SELECT COUNT(*) FROM ${fullName(t)};`, '已复制 COUNT 语句')}
-        >
-          复制 COUNT 语句
-        </Dropdown.Item>
-        <Dropdown.Item onClick={() => void handleCopyDdl(t)}>
-          复制 CREATE TABLE DDL
-        </Dropdown.Item>
-        {canWrite && isWritableTable(t) && (
-          <>
-            <Dropdown.Divider />
-            <Dropdown.Item
-              type="danger"
-              onClick={() => {
-                confirmDanger({
-                  title: `确定截断 ${fullName(t)} 吗？`,
-                  content: '此操作将清空表内所有数据，且不可恢复！',
-                  onOk: async () => { await handleTruncateTable(t); },
-                });
-              }}
-            >
-              截断表 (TRUNCATE)
-            </Dropdown.Item>
-          </>
-        )}
-      </Dropdown.Menu>
-    );
-  }, [
-    canExport, canMaintain, canWrite, pinnedKeySet, handleSelectTable, togglePinnedTable,
-    handleOpenInConsole, handleRefreshMatview, handleExportTableCsv, handleExportTableSql,
-    handleCopyName, handleCopySelect, handleCopyDdl, handleTruncateTable,
-  ]);
+          )}
+          {canExport && (
+            <>
+              <Dropdown.Divider />
+              <Dropdown.Item icon={<Download size={14} />} onClick={() => void handleExportTableCsv(t)}>
+                导出数据 CSV（Excel 安全）
+              </Dropdown.Item>
+              <Dropdown.Item icon={<Download size={14} />} onClick={() => void handleExportTableSql(t, 'ddl')}>
+                导出表结构 SQL
+              </Dropdown.Item>
+              <Dropdown.Item icon={<Download size={14} />} onClick={() => void handleExportTableSql(t, 'data')}>
+                导出数据 SQL (INSERT)
+              </Dropdown.Item>
+              <Dropdown.Item icon={<Download size={14} />} onClick={() => void handleExportTableSql(t, 'full')}>
+                导出完整 SQL (结构 + 数据)
+              </Dropdown.Item>
+            </>
+          )}
+          <Dropdown.Divider />
+          <Dropdown.Item onClick={() => void handleCopyName(t)}>复制表名</Dropdown.Item>
+          <Dropdown.Item onClick={() => void handleCopySelect(t)}>复制 SELECT *</Dropdown.Item>
+          <Dropdown.Item
+            onClick={() => void copyToClipboard(`SELECT COUNT(*) FROM ${fullName(t)};`, '已复制 COUNT 语句')}
+          >
+            复制 COUNT 语句
+          </Dropdown.Item>
+          <Dropdown.Item onClick={() => void handleCopyDdl(t)}>复制 CREATE TABLE DDL</Dropdown.Item>
+          {canWrite && isWritableTable(t) && (
+            <>
+              <Dropdown.Divider />
+              <Dropdown.Item
+                type="danger"
+                onClick={() => {
+                  confirmDanger({
+                    title: `确定截断 ${fullName(t)} 吗？`,
+                    content: '此操作将清空表内所有数据，且不可恢复！',
+                    onOk: async () => {
+                      await handleTruncateTable(t);
+                    },
+                  });
+                }}
+              >
+                截断表 (TRUNCATE)
+              </Dropdown.Item>
+            </>
+          )}
+        </Dropdown.Menu>
+      );
+    },
+    [
+      canExport,
+      canMaintain,
+      canWrite,
+      pinnedKeySet,
+      handleSelectTable,
+      togglePinnedTable,
+      handleOpenInConsole,
+      handleRefreshMatview,
+      handleExportTableCsv,
+      handleExportTableSql,
+      handleCopyName,
+      handleCopySelect,
+      handleCopyDdl,
+      handleTruncateTable,
+    ],
+  );
 
   // ─── 查询历史 ────────────────────────────────────────────────────────────────
   const applyHistorySql = (text: string) => {
@@ -692,18 +726,36 @@ export default function DbAdminPage() {
 
   const historyColumns: ColumnProps<HistoryItem>[] = [
     dateTimeColumn('时间', 'executedAt'),
-    { title: '状态', dataIndex: 'success', width: 80, render: (v: boolean) =>
-      v ? <Badge type="success" dot /> : <Badge type="danger" dot />,
+    {
+      title: '状态',
+      dataIndex: 'success',
+      width: 80,
+      render: (v: boolean) => (v ? <Badge type="success" dot /> : <Badge type="danger" dot />),
     },
-    { title: 'SQL', dataIndex: 'sqlText', ellipsis: { showTitle: false }, render: (v: string) => (
-      <Tooltip content={<div style={{ maxWidth: 500, whiteSpace: 'pre-wrap' }}>{v}</div>}>
-        <Text code>{v.length > 100 ? v.slice(0, 100) + '…' : v}</Text>
-      </Tooltip>
-    )},
+    {
+      title: 'SQL',
+      dataIndex: 'sqlText',
+      ellipsis: { showTitle: false },
+      render: (v: string) => (
+        <Tooltip content={<div style={{ maxWidth: 500, whiteSpace: 'pre-wrap' }}>{v}</div>}>
+          <Text code>{v.length > 100 ? v.slice(0, 100) + '…' : v}</Text>
+        </Tooltip>
+      ),
+    },
     { title: '耗时', dataIndex: 'durationMs', width: 100, align: 'right', render: (v: number) => `${v}ms` },
     { title: '行数', dataIndex: 'rowCount', width: 80, align: 'right' },
-    { title: '错误', dataIndex: 'errorMessage', ellipsis: { showTitle: false }, render: (v: string | null) =>
-      v ? <Tooltip content={<div style={{ maxWidth: 400 }}>{v}</div>}><Text type="danger">{v.slice(0, 60)}</Text></Tooltip> : EMPTY_PLACEHOLDER,
+    {
+      title: '错误',
+      dataIndex: 'errorMessage',
+      ellipsis: { showTitle: false },
+      render: (v: string | null) =>
+        v ? (
+          <Tooltip content={<div style={{ maxWidth: 400 }}>{v}</div>}>
+            <Text type="danger">{v.slice(0, 60)}</Text>
+          </Tooltip>
+        ) : (
+          EMPTY_PLACEHOLDER
+        ),
     },
     createOperationColumn<HistoryItem>({
       width: 150,
@@ -726,202 +778,290 @@ export default function DbAdminPage() {
   return (
     <HotkeysProvider scope="db-admin">
       <DbAdminHotkeys onQuickOpen={() => setQuickOpenVisible(true)} />
-    <div className="page-container page-tabs-page page-container--stretch">
-      <Tabs
-        collapsible="auto"
-        activeKey={activeTab}
-        onChange={setActiveTab}
-        type="line"
-        lazyRender={false}
-        className="tabs-fill-height"
-        style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}
-        contentStyle={{ flex: 1, minHeight: 0, overflow: 'hidden' }}
-      >
-        <TabPane tab={<span><Gauge size={14} style={{ verticalAlign: -2, marginRight: 4 }} />总览</span>} itemKey="overview" style={{ height: '100%' }}>
-          <OverviewPanel
-            onSelectTable={(s, n) => {
-              const t = tables.find((x) => x.schema === s && x.name === n);
-              if (t) { setActiveTab('browse'); handleSelectTable(t, 'data'); }
-            }}
-          />
-        </TabPane>
-
-        <TabPane tab={<span><TableIcon size={14} style={{ verticalAlign: -2, marginRight: 4 }} />表浏览</span>} itemKey="browse" style={{ height: '100%' }}>
-          <div style={{ height: '100%' }}>
-            <MasterDetailLayout
-              defaultSize={320}
-              minSize={240}
-              maxSize={520}
-              persistKey="db-admin-browse"
-              showDetail={detailOpen && selected !== null}
-              onBack={handleBackToList}
-              master={(
-                <TableDirectory
-                  tables={discoverableTables}
-                  loading={tablesLoading}
-                  showInternalSchemas={showInternalSchemas}
-                  onShowInternalSchemasChange={setShowInternalSchemas}
-                  activeKey={activeKey}
-                  pinnedKeys={pinnedTableKeys}
-                  recentKeys={recentTableKeys}
-                  onRefresh={refreshTableDirectory}
-                  onSelect={handleSelectTable}
-                  renderMenu={renderTableContextMenu}
-                />
-              )}
-              detail={(
-                tabs.length > 0 ? (
-                  <div className="db-admin-workspace">
-                    <TabBar
-                      variant="card"
-                      ariaLabel="已打开的表"
-                      activeKey={activeKey}
-                      items={tabs.map((tab) => {
-                        const meta = paneMeta[tab.key];
-                        const label = `${tab.item.schema}.${tab.item.name}`;
-                        const pendingCount = meta?.pendingCount ?? 0;
-                        return {
-                          key: tab.key,
-                          label,
-                          pin: pinnedKeySet.has(tab.key) ? <Pin size={11} /> : undefined,
-                          dirty: pendingCount > 0,
-                          dirtyTitle: pendingCount > 0 ? `${pendingCount} 处暂存修改` : undefined,
-                          busy: meta?.pendingSaving,
-                        };
-                      })}
-                      onActivate={handleActivateTab}
-                      onClose={handleCloseTab}
-                      onContextMenuAction={handleCloseTabAction}
-                    />
-                    <TableWorkspacePanes
-                      tabs={tabs}
-                      paneKey={detailOpen ? activeKey : null}
-                      canQuery={canQuery}
-                      canWrite={canWrite}
-                      canExport={canExport}
-                      isMobile={isMobile}
-                      monacoTheme={monacoTheme}
-                      openSqlInConsole={openSqlInConsole}
-                      onMetaChange={handleTableMetaChange}
-                      registerRefresh={registerRefresh}
-                      onRequestInnerTab={handleRequestInnerTab}
-                      onPatchTab={patchTab}
-                      onPatchBrowse={patchBrowse}
-                      onFkJump={handleFkJump}
-                      onReturnToSource={handleReturnToSource}
-                      onCopyName={handleCopyName}
-                      onCopySelect={handleCopySelect}
-                      onOpenInConsole={handleOpenInConsole}
-                      onStructureLoaded={handleStructureLoaded}
-                    />
-                  </div>
-                ) : (
-                  <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                    <Empty image={<Database size={48} />} title="请选择一张表" />
-                  </div>
-                )
-              )}
-            />
-          </div>
-        </TabPane>
-
-        <TabPane tab={<span><Boxes size={14} style={{ verticalAlign: -2, marginRight: 4 }} />对象</span>} itemKey="objects" style={{ height: '100%' }}>
-          <ObjectsPanel active={activeTab === 'objects'} />
-        </TabPane>
-
-        <TabPane tab={<span><Play size={14} style={{ verticalAlign: -2, marginRight: 4 }} />SQL 控制台</span>} itemKey="console" style={{ height: '100%' }}>
-          <div style={{ height: '100%', padding: 4 }}>
-            {(activeTab === 'console' || visitedTabs.has('console')) && (
-              <Suspense fallback={<PageLoading inline />}>
-                <SqlConsole
-                  ref={handleSqlConsoleRef}
-                  tables={tables}
-                  structureColumnsCache={structureColumnsCacheRef}
-                  canQuery={canQuery}
-                  canExport={canExport}
-                  canTerminal={canTerminal}
-                  canWrite={canWrite}
-                  monacoTheme={monacoTheme}
-                />
-              </Suspense>
-            )}
-          </div>
-        </TabPane>
-
-        <TabPane tab={<span><Server size={14} style={{ verticalAlign: -2, marginRight: 4 }} />运维</span>} itemKey="ops" style={{ height: '100%' }}>
-          <OpsPanel canMaintain={canMaintain} active={activeTab === 'ops'} onOpenTable={(schema, name) => {
-            const table = tables.find((item) => item.schema === schema && item.name === name);
-            if (table) {
-              setActiveTab('browse');
-              handleSelectTable(table, 'structure');
+      <div className="page-container page-tabs-page page-container--stretch">
+        <Tabs
+          collapsible="auto"
+          activeKey={activeTab}
+          onChange={setActiveTab}
+          type="line"
+          lazyRender={false}
+          className="tabs-fill-height"
+          style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}
+          contentStyle={{ flex: 1, minHeight: 0, overflow: 'hidden' }}
+        >
+          <TabPane
+            tab={
+              <span>
+                <Gauge size={14} style={{ verticalAlign: -2, marginRight: 4 }} />
+                总览
+              </span>
             }
-          }} />
-        </TabPane>
-
-        <TabPane tab={<span><DatabaseBackup size={14} style={{ verticalAlign: -2, marginRight: 4 }} />备份</span>} itemKey="backups" style={{ height: '100%' }}>
-          <BackupsPanel canMaintain={canMaintain} active={activeTab === 'backups'} />
-        </TabPane>
-
-        <TabPane tab={<span><History size={14} style={{ verticalAlign: -2, marginRight: 4 }} />查询历史</span>} itemKey="history" style={{ height: '100%', overflow: 'auto' }}>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <Space>
-              <Button icon={<RefreshCw size={14} />} onClick={() => void historyQuery.refetch()} loading={historyLoading}>刷新</Button>
-              <Popconfirm title="确定清空所有历史？" onConfirm={clearHistory}>
-                <Button type="danger" icon={<Trash2 size={14} />}>清空</Button>
-              </Popconfirm>
-            </Space>
-            <ConfigurableTable<HistoryItem>
-              columns={historyColumns}
-              {...listTableProps(historyQuery, { pagination: buildHistoryPagination })}
+            itemKey="overview"
+            style={{ height: '100%' }}
+          >
+            <OverviewPanel
+              onSelectTable={(s, n) => {
+                const t = tables.find((x) => x.schema === s && x.name === n);
+                if (t) {
+                  setActiveTab('browse');
+                  handleSelectTable(t, 'data');
+                }
+              }}
             />
-          </div>
-        </TabPane>
+          </TabPane>
 
-        <TabPane tab={<span><Network size={14} style={{ verticalAlign: -2, marginRight: 4 }} />ER 图</span>} itemKey="er">
-          <Space vertical align="start" style={{ width: '100%' }}>
-            <Space>
-              <Button icon={<RefreshCw size={14} />} onClick={() => void erQuery.refetch()} loading={erLoading}>刷新</Button>
-              <Text type="tertiary" size="small">
-                {erSchema ? `共 ${erSchema.tables.length} 张表，${erSchema.foreignKeys.length} 条外键关系` : ''}
-              </Text>
-            </Space>
-            {(() => {
-              if (erLoading && !erSchema) return <PageLoading inline />;
-              if (!erSchema) return <Empty title="暂无数据" />;
-              if (erSchema.tables.length === 0) return <Empty title="数据库内没有用户表" />;
-              return (activeTab === 'er' || visitedTabs.has('er')) ? (
+          <TabPane
+            tab={
+              <span>
+                <TableIcon size={14} style={{ verticalAlign: -2, marginRight: 4 }} />
+                表浏览
+              </span>
+            }
+            itemKey="browse"
+            style={{ height: '100%' }}
+          >
+            <div style={{ height: '100%' }}>
+              <MasterDetailLayout
+                defaultSize={320}
+                minSize={240}
+                maxSize={520}
+                persistKey="db-admin-browse"
+                showDetail={detailOpen && selected !== null}
+                onBack={handleBackToList}
+                master={
+                  <TableDirectory
+                    tables={discoverableTables}
+                    loading={tablesLoading}
+                    showInternalSchemas={showInternalSchemas}
+                    onShowInternalSchemasChange={setShowInternalSchemas}
+                    activeKey={activeKey}
+                    pinnedKeys={pinnedTableKeys}
+                    recentKeys={recentTableKeys}
+                    onRefresh={refreshTableDirectory}
+                    onSelect={handleSelectTable}
+                    renderMenu={renderTableContextMenu}
+                  />
+                }
+                detail={
+                  tabs.length > 0 ? (
+                    <div className="db-admin-workspace">
+                      <TabBar
+                        variant="card"
+                        ariaLabel="已打开的表"
+                        activeKey={activeKey}
+                        items={tabs.map((tab) => {
+                          const meta = paneMeta[tab.key];
+                          const label = `${tab.item.schema}.${tab.item.name}`;
+                          const pendingCount = meta?.pendingCount ?? 0;
+                          return {
+                            key: tab.key,
+                            label,
+                            pin: pinnedKeySet.has(tab.key) ? <Pin size={11} /> : undefined,
+                            dirty: pendingCount > 0,
+                            dirtyTitle: pendingCount > 0 ? `${pendingCount} 处暂存修改` : undefined,
+                            busy: meta?.pendingSaving,
+                          };
+                        })}
+                        onActivate={handleActivateTab}
+                        onClose={handleCloseTab}
+                        onContextMenuAction={handleCloseTabAction}
+                      />
+                      <TableWorkspacePanes
+                        tabs={tabs}
+                        paneKey={detailOpen ? activeKey : null}
+                        canQuery={canQuery}
+                        canWrite={canWrite}
+                        canExport={canExport}
+                        isMobile={isMobile}
+                        monacoTheme={monacoTheme}
+                        openSqlInConsole={openSqlInConsole}
+                        onMetaChange={handleTableMetaChange}
+                        registerRefresh={registerRefresh}
+                        onRequestInnerTab={handleRequestInnerTab}
+                        onPatchTab={patchTab}
+                        onPatchBrowse={patchBrowse}
+                        onFkJump={handleFkJump}
+                        onReturnToSource={handleReturnToSource}
+                        onCopyName={handleCopyName}
+                        onCopySelect={handleCopySelect}
+                        onOpenInConsole={handleOpenInConsole}
+                        onStructureLoaded={handleStructureLoaded}
+                      />
+                    </div>
+                  ) : (
+                    <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                      <Empty image={<Database size={48} />} title="请选择一张表" />
+                    </div>
+                  )
+                }
+              />
+            </div>
+          </TabPane>
+
+          <TabPane
+            tab={
+              <span>
+                <Boxes size={14} style={{ verticalAlign: -2, marginRight: 4 }} />
+                对象
+              </span>
+            }
+            itemKey="objects"
+            style={{ height: '100%' }}
+          >
+            <ObjectsPanel active={activeTab === 'objects'} />
+          </TabPane>
+
+          <TabPane
+            tab={
+              <span>
+                <Play size={14} style={{ verticalAlign: -2, marginRight: 4 }} />
+                SQL 控制台
+              </span>
+            }
+            itemKey="console"
+            style={{ height: '100%' }}
+          >
+            <div style={{ height: '100%', padding: 4 }}>
+              {(activeTab === 'console' || visitedTabs.has('console')) && (
                 <Suspense fallback={<PageLoading inline />}>
-                  <ErDiagram
-                    schema={erSchema}
-                    onNodeDoubleClick={(full) => {
-                      const [s, n] = full.split('.');
-                      const t = tables.find((x) => x.schema === s && x.name === n);
-                      if (t) {
-                        setActiveTab('browse');
-                        handleSelectTable(t, 'data');
-                      }
-                    }}
+                  <SqlConsole
+                    ref={handleSqlConsoleRef}
+                    tables={tables}
+                    structureColumnsCache={structureColumnsCacheRef}
+                    canQuery={canQuery}
+                    canExport={canExport}
+                    canTerminal={canTerminal}
+                    canWrite={canWrite}
+                    monacoTheme={monacoTheme}
                   />
                 </Suspense>
-              ) : null;
-            })()}
-          </Space>
-        </TabPane>
-      </Tabs>
+              )}
+            </div>
+          </TabPane>
 
-      <QuickOpenDialog
-        visible={quickOpenVisible}
-        tables={discoverableTables}
-        onClose={() => setQuickOpenVisible(false)}
-        onSelect={(t) => {
-          const target = discoverableTables.find((x) => x.schema === t.schema && x.name === t.name);
-          if (target) {
-            setActiveTab('browse');
-            handleSelectTable(target, 'data');
-          }
-        }}
-      />
-    </div>
+          <TabPane
+            tab={
+              <span>
+                <Server size={14} style={{ verticalAlign: -2, marginRight: 4 }} />
+                运维
+              </span>
+            }
+            itemKey="ops"
+            style={{ height: '100%' }}
+          >
+            <OpsPanel
+              canMaintain={canMaintain}
+              active={activeTab === 'ops'}
+              onOpenTable={(schema, name) => {
+                const table = tables.find((item) => item.schema === schema && item.name === name);
+                if (table) {
+                  setActiveTab('browse');
+                  handleSelectTable(table, 'structure');
+                }
+              }}
+            />
+          </TabPane>
+
+          <TabPane
+            tab={
+              <span>
+                <DatabaseBackup size={14} style={{ verticalAlign: -2, marginRight: 4 }} />
+                备份
+              </span>
+            }
+            itemKey="backups"
+            style={{ height: '100%' }}
+          >
+            <BackupsPanel canMaintain={canMaintain} active={activeTab === 'backups'} />
+          </TabPane>
+
+          <TabPane
+            tab={
+              <span>
+                <History size={14} style={{ verticalAlign: -2, marginRight: 4 }} />
+                查询历史
+              </span>
+            }
+            itemKey="history"
+            style={{ height: '100%', overflow: 'auto' }}
+          >
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <Space>
+                <Button
+                  icon={<RefreshCw size={14} />}
+                  onClick={() => void historyQuery.refetch()}
+                  loading={historyLoading}
+                >
+                  刷新
+                </Button>
+                <Popconfirm title="确定清空所有历史？" onConfirm={clearHistory}>
+                  <Button type="danger" icon={<Trash2 size={14} />}>
+                    清空
+                  </Button>
+                </Popconfirm>
+              </Space>
+              <ConfigurableTable<HistoryItem>
+                columns={historyColumns}
+                {...listTableProps(historyQuery, { pagination: buildHistoryPagination })}
+              />
+            </div>
+          </TabPane>
+
+          <TabPane
+            tab={
+              <span>
+                <Network size={14} style={{ verticalAlign: -2, marginRight: 4 }} />
+                ER 图
+              </span>
+            }
+            itemKey="er"
+          >
+            <Space vertical align="start" style={{ width: '100%' }}>
+              <Space>
+                <Button icon={<RefreshCw size={14} />} onClick={() => void erQuery.refetch()} loading={erLoading}>
+                  刷新
+                </Button>
+                <Text type="tertiary" size="small">
+                  {erSchema ? `共 ${erSchema.tables.length} 张表，${erSchema.foreignKeys.length} 条外键关系` : ''}
+                </Text>
+              </Space>
+              {(() => {
+                if (erLoading && !erSchema) return <PageLoading inline />;
+                if (!erSchema) return <Empty title="暂无数据" />;
+                if (erSchema.tables.length === 0) return <Empty title="数据库内没有用户表" />;
+                return activeTab === 'er' || visitedTabs.has('er') ? (
+                  <Suspense fallback={<PageLoading inline />}>
+                    <ErDiagram
+                      schema={erSchema}
+                      onNodeDoubleClick={(full) => {
+                        const [s, n] = full.split('.');
+                        const t = tables.find((x) => x.schema === s && x.name === n);
+                        if (t) {
+                          setActiveTab('browse');
+                          handleSelectTable(t, 'data');
+                        }
+                      }}
+                    />
+                  </Suspense>
+                ) : null;
+              })()}
+            </Space>
+          </TabPane>
+        </Tabs>
+
+        <QuickOpenDialog
+          visible={quickOpenVisible}
+          tables={discoverableTables}
+          onClose={() => setQuickOpenVisible(false)}
+          onSelect={(t) => {
+            const target = discoverableTables.find((x) => x.schema === t.schema && x.name === t.name);
+            if (target) {
+              setActiveTab('browse');
+              handleSelectTable(target, 'data');
+            }
+          }}
+        />
+      </div>
     </HotkeysProvider>
   );
 }

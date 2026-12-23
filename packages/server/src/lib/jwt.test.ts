@@ -56,7 +56,11 @@ describe('signToken', () => {
   });
 
   it("正则兜底：'15m' / '10s' / '1d' 均正确换算", async () => {
-    for (const [expiry, seconds] of [['15m', 900], ['10s', 10], ['1d', 86400]] as const) {
+    for (const [expiry, seconds] of [
+      ['15m', 900],
+      ['10s', 10],
+      ['1d', 86400],
+    ] as const) {
       const token = await signToken({ userId: 1 }, expiry as Expiry);
       const { iat, exp } = decodePayload(token) as { iat: number; exp: number };
       expect(exp - iat).toBe(seconds);

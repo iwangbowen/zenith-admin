@@ -10,8 +10,28 @@ import { formatDateTime } from '../../lib/datetime';
 import { requireRow } from '../../lib/db-assert';
 import { buildListResult, emptyListResult } from '../../lib/list-query';
 import { HTTPException } from 'hono/http-exception';
-import { chatContract, type ForwardMessagesInput, type ChatMessage, type ChatMessageExtra, type ChatMessageSearchResult, type ChatMessageContext, type ChatMessageType, type ChatForwardedItem, type SendChatMessageInput } from '@zenith/shared/chat';
-import { notHiddenFor, rowSender, mapChatMessage, fetchUserBrief, listConversationMemberIds, ensureConversationMember, ensureMessageAccessible, touchConversation, requireGroupMember } from './chat-shared';
+import {
+  chatContract,
+  type ForwardMessagesInput,
+  type ChatMessage,
+  type ChatMessageExtra,
+  type ChatMessageSearchResult,
+  type ChatMessageContext,
+  type ChatMessageType,
+  type ChatForwardedItem,
+  type SendChatMessageInput,
+} from '@zenith/shared/chat';
+import {
+  notHiddenFor,
+  rowSender,
+  mapChatMessage,
+  fetchUserBrief,
+  listConversationMemberIds,
+  ensureConversationMember,
+  ensureMessageAccessible,
+  touchConversation,
+  requireGroupMember,
+} from './chat-shared';
 import { aggregateReactions } from './chat-reactions.service';
 import { buildWhere, dateRangeConditions, keywordCondition, withPagination } from '../../lib/where-helpers';
 import { mapWithConcurrency } from '../../lib/concurrency';
@@ -31,10 +51,7 @@ async function fetchReplySnapshotMap(
     .select({ msg: chatMessages, nickname: users.nickname })
     .from(chatMessages)
     .leftJoin(users, eq(chatMessages.senderId, users.id))
-    .where(and(
-      inArray(chatMessages.id, replyIds),
-      notHiddenFor(me.userId),
-    ));
+    .where(and(inArray(chatMessages.id, replyIds), notHiddenFor(me.userId)));
 
   const map = new Map<number, ChatMessage['replyToMessage']>();
   for (const r of replyRows) {
@@ -59,10 +76,7 @@ async function favoritedIdSet(userId: number, messageIds: number[]): Promise<Set
   const rows = await db
     .select({ messageId: chatMessageFavorites.messageId })
     .from(chatMessageFavorites)
-    .where(and(
-      eq(chatMessageFavorites.userId, userId),
-      inArray(chatMessageFavorites.messageId, messageIds),
-    ));
+    .where(and(eq(chatMessageFavorites.userId, userId), inArray(chatMessageFavorites.messageId, messageIds)));
   return new Set(rows.map((r) => r.messageId));
 }
 
@@ -102,10 +116,7 @@ function markFavorited(rows: MessageSenderRow[]): ChatMessage[] {
 
 function mapSearchRows(rows: MessageSenderRow[]) {
   return rows.map((r) => {
-    const message = mapChatMessage(
-      r.msg,
-      rowSender(r),
-    );
+    const message = mapChatMessage(r.msg, rowSender(r));
     return {
       message,
       snippet: buildMessageSearchSnippet(message),
@@ -118,18 +129,18 @@ export async function appendSystemMessage(
   content: string,
   extra: ChatMessageExtra | null = null,
 ): Promise<ChatMessage> {
-  const [row] = await db.insert(chatMessages).values({
-    conversationId,
-    senderId: null,
-    type: 'system',
-    content,
-    extra,
-  }).returning();
+  const [row] = await db
+    .insert(chatMessages)
+    .values({
+      conversationId,
+      senderId: null,
+      type: 'system',
+      content,
+      extra,
+    })
+    .returning();
 
-  const [, members] = await Promise.all([
-    touchConversation(conversationId),
-    listConversationMemberIds(conversationId),
-  ]);
+  const [, members] = await Promise.all([touchConversation(conversationId), listConversationMemberIds(conversationId)]);
 
   const msg = mapChatMessage(row, null);
 
@@ -192,19 +203,24 @@ export async function listPinnedMessages(conversationId: number): Promise<ChatMe
     .select({ msg: chatMessages, nickname: users.nickname, avatar: users.avatar })
     .from(chatMessages)
     .leftJoin(users, eq(chatMessages.senderId, users.id))
-    .where(and(
-      eq(chatMessages.conversationId, conversationId),
-      sql`COALESCE((${chatMessages.extra} ->> 'isPinned')::boolean, false) = true`,
-      notHiddenFor(me.userId),
-    ))
+    .where(
+      and(
+        eq(chatMessages.conversationId, conversationId),
+        sql`COALESCE((${chatMessages.extra} ->> 'isPinned')::boolean, false) = true`,
+        notHiddenFor(me.userId),
+      ),
+    )
     .orderBy(desc(chatMessages.updatedAt), desc(chatMessages.id))
     .limit(5);
 
-  const favIds = await favoritedIdSet(me.userId, rows.map((r) => r.msg.id));
-  return attachViewerFavorites(rows.map((r) => mapChatMessage(
-    r.msg,
-    rowSender(r),
-  )), favIds);
+  const favIds = await favoritedIdSet(
+    me.userId,
+    rows.map((r) => r.msg.id),
+  );
+  return attachViewerFavorites(
+    rows.map((r) => mapChatMessage(r.msg, rowSender(r))),
+    favIds,
+  );
 }
 
 /**
@@ -213,30 +229,45 @@ export async function listPinnedMessages(conversationId: number): Promise<ChatMe
  */
 function favoriteMessagesList(where: SQL | undefined, page: number, pageSize: number, opts: { joinMembers: boolean }) {
   // 选择列为显式投影（partial 模式），追加 inner join 不改变结果行类型，故可安全断言回 T；成员表只用于成员身份过滤
-  const withMembers = <T extends PgSelect>(qb: T): T => (opts.joinMembers
-    ? qb.innerJoin(chatConversationMembers, eq(chatConversationMembers.conversationId, chatMessages.conversationId)) as unknown as T
-    : qb);
+  const withMembers = <T extends PgSelect>(qb: T): T =>
+    opts.joinMembers
+      ? (qb.innerJoin(
+          chatConversationMembers,
+          eq(chatConversationMembers.conversationId, chatMessages.conversationId),
+        ) as unknown as T)
+      : qb;
 
   return buildListResult({
     page,
     pageSize,
     count: async () => {
-      const [row] = await withMembers(db
-        .select({ count: sql<number>`count(*)` })
-        .from(chatMessages)
-        .innerJoin(chatMessageFavorites, eq(chatMessageFavorites.messageId, chatMessages.id))
-        .$dynamic())
-        .where(where);
+      const [row] = await withMembers(
+        db
+          .select({ count: sql<number>`count(*)` })
+          .from(chatMessages)
+          .innerJoin(chatMessageFavorites, eq(chatMessageFavorites.messageId, chatMessages.id))
+          .$dynamic(),
+      ).where(where);
       return Number(row?.count ?? 0);
     },
-    rows: async () => markFavorited(await withPagination(withMembers(db
-      .select({ msg: chatMessages, nickname: users.nickname, avatar: users.avatar })
-      .from(chatMessages)
-      .innerJoin(chatMessageFavorites, eq(chatMessageFavorites.messageId, chatMessages.id))
-      .$dynamic())
-      .leftJoin(users, eq(chatMessages.senderId, users.id))
-      .where(where)
-      .orderBy(desc(chatMessageFavorites.createdAt), desc(chatMessages.id)).$dynamic(), page, pageSize)),
+    rows: async () =>
+      markFavorited(
+        await withPagination(
+          withMembers(
+            db
+              .select({ msg: chatMessages, nickname: users.nickname, avatar: users.avatar })
+              .from(chatMessages)
+              .innerJoin(chatMessageFavorites, eq(chatMessageFavorites.messageId, chatMessages.id))
+              .$dynamic(),
+          )
+            .leftJoin(users, eq(chatMessages.senderId, users.id))
+            .where(where)
+            .orderBy(desc(chatMessageFavorites.createdAt), desc(chatMessages.id))
+            .$dynamic(),
+          page,
+          pageSize,
+        ),
+      ),
   });
 }
 
@@ -244,22 +275,32 @@ export async function listFavoriteMessages(conversationId: number, page: number,
   const me = currentUser();
   await ensureConversationMember(conversationId);
 
-  return favoriteMessagesList(and(
-    eq(chatMessages.conversationId, conversationId),
-    eq(chatMessageFavorites.userId, me.userId),
-    notHiddenFor(me.userId),
-  ), page, pageSize, { joinMembers: false });
+  return favoriteMessagesList(
+    and(
+      eq(chatMessages.conversationId, conversationId),
+      eq(chatMessageFavorites.userId, me.userId),
+      notHiddenFor(me.userId),
+    ),
+    page,
+    pageSize,
+    { joinMembers: false },
+  );
 }
 
 export async function listGlobalFavoriteMessages(page: number, pageSize: number) {
   const me = currentUser();
 
   // 仍要求当前是会话成员：退群/被移出后无权访问会话内容，收藏随之不可见
-  return favoriteMessagesList(and(
-    eq(chatConversationMembers.userId, me.userId),
-    eq(chatMessageFavorites.userId, me.userId),
-    notHiddenFor(me.userId),
-  ), page, pageSize, { joinMembers: true });
+  return favoriteMessagesList(
+    and(
+      eq(chatConversationMembers.userId, me.userId),
+      eq(chatMessageFavorites.userId, me.userId),
+      notHiddenFor(me.userId),
+    ),
+    page,
+    pageSize,
+    { joinMembers: true },
+  );
 }
 
 export async function toggleMessageFavorite(messageId: number, favorite: boolean): Promise<ChatMessage> {
@@ -267,19 +308,14 @@ export async function toggleMessageFavorite(messageId: number, favorite: boolean
   const msg = await ensureMessageAccessible(messageId);
 
   if (favorite) {
-    await db.insert(chatMessageFavorites)
-      .values({ messageId, userId: me.userId })
-      .onConflictDoNothing();
+    await db.insert(chatMessageFavorites).values({ messageId, userId: me.userId }).onConflictDoNothing();
   } else {
-    await db.delete(chatMessageFavorites).where(and(
-      eq(chatMessageFavorites.messageId, messageId),
-      eq(chatMessageFavorites.userId, me.userId),
-    ));
+    await db
+      .delete(chatMessageFavorites)
+      .where(and(eq(chatMessageFavorites.messageId, messageId), eq(chatMessageFavorites.userId, me.userId)));
   }
 
-  const sender = msg.senderId
-    ? await fetchUserBrief(msg.senderId)
-    : null;
+  const sender = msg.senderId ? await fetchUserBrief(msg.senderId) : null;
   const mapped = mapChatMessage(msg, sender ?? null);
   if (favorite) mapped.extra = { ...(mapped.extra ?? {}), isFavorited: true };
   return mapped;
@@ -304,7 +340,8 @@ export async function toggleMessagePin(messageId: number, pin: boolean): Promise
   }
 
   const nextExtra: ChatMessageExtra = { ...normalizeMessageExtra(msg.extra), isPinned: pin };
-  const [updated] = await db.update(chatMessages)
+  const [updated] = await db
+    .update(chatMessages)
     .set({ extra: nextExtra })
     .where(eq(chatMessages.id, messageId))
     .returning();
@@ -322,22 +359,22 @@ export async function listAnnouncementHistory(conversationId: number): Promise<C
     .select({ msg: chatMessages, nickname: users.nickname, avatar: users.avatar })
     .from(chatMessages)
     .leftJoin(users, eq(chatMessages.senderId, users.id))
-    .where(and(
-      eq(chatMessages.conversationId, conversationId),
-      eq(chatMessages.type, 'system'),
-      sql`${chatMessages.extra} ? 'announcementHistory'`,
-    ))
+    .where(
+      and(
+        eq(chatMessages.conversationId, conversationId),
+        eq(chatMessages.type, 'system'),
+        sql`${chatMessages.extra} ? 'announcementHistory'`,
+      ),
+    )
     .orderBy(desc(chatMessages.createdAt), desc(chatMessages.id));
 
-  return rows.map((r) => mapChatMessage(
-    r.msg,
-    rowSender(r),
-  ));
+  return rows.map((r) => mapChatMessage(r.msg, rowSender(r)));
 }
 
 export async function deleteAnnouncementHistory(conversationId: number, messageId: number): Promise<void> {
   await requireGroupMember(conversationId, ['owner', 'admin'], {
-    notGroup: '只有群聊才有公告历史', forbidden: '只有群主或管理员才能删除公告历史',
+    notGroup: '只有群聊才有公告历史',
+    forbidden: '只有群主或管理员才能删除公告历史',
   });
 
   const msg = await db.query.chatMessages.findFirst({ where: eq(chatMessages.id, messageId) });
@@ -370,12 +407,16 @@ export async function searchConversationMessages(
     params.senderId ? eq(chatMessages.senderId, params.senderId) : undefined,
     types.length > 0 ? inArray(chatMessages.type, types) : undefined,
     ...dateRangeConditions(chatMessages.createdAt, params.startAt, params.endAt),
-    keywordCondition(keyword, [
-      chatMessages.content,
-      sql`COALESCE(${users.nickname}, '')`,
-      sql`COALESCE(${users.username}, '')`,
-      sql`COALESCE(${chatMessages.extra} -> 'asset' ->> 'name', '')`,
-    ], 'ilike'),
+    keywordCondition(
+      keyword,
+      [
+        chatMessages.content,
+        sql`COALESCE(${users.nickname}, '')`,
+        sql`COALESCE(${users.username}, '')`,
+        sql`COALESCE(${chatMessages.extra} -> 'asset' ->> 'name', '')`,
+      ],
+      'ilike',
+    ),
   );
 
   return buildListResult({
@@ -389,12 +430,20 @@ export async function searchConversationMessages(
         .where(where);
       return Number(row?.count ?? 0);
     },
-    rows: async () => mapSearchRows(await withPagination(db
-      .select({ msg: chatMessages, nickname: users.nickname, avatar: users.avatar })
-      .from(chatMessages)
-      .leftJoin(users, eq(chatMessages.senderId, users.id))
-      .where(where)
-      .orderBy(desc(chatMessages.createdAt), desc(chatMessages.id)).$dynamic(), params.page, params.pageSize)),
+    rows: async () =>
+      mapSearchRows(
+        await withPagination(
+          db
+            .select({ msg: chatMessages, nickname: users.nickname, avatar: users.avatar })
+            .from(chatMessages)
+            .leftJoin(users, eq(chatMessages.senderId, users.id))
+            .where(where)
+            .orderBy(desc(chatMessages.createdAt), desc(chatMessages.id))
+            .$dynamic(),
+          params.page,
+          params.pageSize,
+        ),
+      ),
   });
 }
 
@@ -413,11 +462,9 @@ export async function getMessageContext(
     .select({ msg: chatMessages, nickname: users.nickname, avatar: users.avatar })
     .from(chatMessages)
     .leftJoin(users, eq(chatMessages.senderId, users.id))
-    .where(and(
-      eq(chatMessages.conversationId, conversationId),
-      eq(chatMessages.id, messageId),
-      notHiddenFor(me.userId),
-    ))
+    .where(
+      and(eq(chatMessages.conversationId, conversationId), eq(chatMessages.id, messageId), notHiddenFor(me.userId)),
+    )
     .limit(1);
 
   const targetRow = requireRow(target[0], '消息不存在');
@@ -427,32 +474,24 @@ export async function getMessageContext(
       .select({ msg: chatMessages, nickname: users.nickname, avatar: users.avatar })
       .from(chatMessages)
       .leftJoin(users, eq(chatMessages.senderId, users.id))
-      .where(and(
-        eq(chatMessages.conversationId, conversationId),
-        lt(chatMessages.id, messageId),
-        notHiddenFor(me.userId),
-      ))
+      .where(
+        and(eq(chatMessages.conversationId, conversationId), lt(chatMessages.id, messageId), notHiddenFor(me.userId)),
+      )
       .orderBy(desc(chatMessages.id))
       .limit(before),
     db
       .select({ msg: chatMessages, nickname: users.nickname, avatar: users.avatar })
       .from(chatMessages)
       .leftJoin(users, eq(chatMessages.senderId, users.id))
-      .where(and(
-        eq(chatMessages.conversationId, conversationId),
-        gt(chatMessages.id, messageId),
-        notHiddenFor(me.userId),
-      ))
+      .where(
+        and(eq(chatMessages.conversationId, conversationId), gt(chatMessages.id, messageId), notHiddenFor(me.userId)),
+      )
       .orderBy(asc(chatMessages.id))
       .limit(after),
   ]);
 
   const reversedBefore = [...beforeRows].reverse();
-  const allRows = [
-    ...reversedBefore,
-    targetRow,
-    ...afterRows,
-  ];
+  const allRows = [...reversedBefore, targetRow, ...afterRows];
   const msgIds = allRows.map((r) => r.msg.id);
   const [reactionMap, replySnapshotMap, favIds] = await Promise.all([
     aggregateReactions(msgIds),
@@ -460,24 +499,27 @@ export async function getMessageContext(
     favoritedIdSet(me.userId, msgIds),
   ]);
 
-  const list = attachViewerFavorites(allRows.map((r) => mapChatMessage(
-    r.msg,
-    rowSender(r),
-    reactionMap.get(r.msg.id) ?? [],
-    r.msg.replyToId ? (replySnapshotMap.get(r.msg.replyToId) ?? null) : null,
-  )), favIds);
+  const list = attachViewerFavorites(
+    allRows.map((r) =>
+      mapChatMessage(
+        r.msg,
+        rowSender(r),
+        reactionMap.get(r.msg.id) ?? [],
+        r.msg.replyToId ? (replySnapshotMap.get(r.msg.replyToId) ?? null) : null,
+      ),
+    ),
+    favIds,
+  );
 
   const [beforeCount, afterCount] = await Promise.all([
-    db.$count(chatMessages, and(
-      eq(chatMessages.conversationId, conversationId),
-      lt(chatMessages.id, messageId),
-      notHiddenFor(me.userId),
-    )),
-    db.$count(chatMessages, and(
-      eq(chatMessages.conversationId, conversationId),
-      gt(chatMessages.id, messageId),
-      notHiddenFor(me.userId),
-    )),
+    db.$count(
+      chatMessages,
+      and(eq(chatMessages.conversationId, conversationId), lt(chatMessages.id, messageId), notHiddenFor(me.userId)),
+    ),
+    db.$count(
+      chatMessages,
+      and(eq(chatMessages.conversationId, conversationId), gt(chatMessages.id, messageId), notHiddenFor(me.userId)),
+    ),
   ]);
 
   return {
@@ -540,12 +582,17 @@ function toMessageRow(conversationId: number, senderId: number, input: InternalS
  * 替代逐条 sendMessage 的 ≈4 轮 DB 往返 × N。插入顺序即数组顺序（id 递增），会话内保序。
  * WS 仍逐条推送 chat:message，客户端协议不变。
  */
-async function sendMessagesBulk(conversationId: number, inputs: InternalSendChatMessageInput[], sender?: SenderBrief | null): Promise<ChatMessage[]> {
+async function sendMessagesBulk(
+  conversationId: number,
+  inputs: InternalSendChatMessageInput[],
+  sender?: SenderBrief | null,
+): Promise<ChatMessage[]> {
   if (inputs.length === 0) return [];
   const me = currentUser();
   const ctx = await loadSendContext(conversationId, me.userId, sender);
 
-  const rows = await db.insert(chatMessages)
+  const rows = await db
+    .insert(chatMessages)
     .values(inputs.map((input) => toMessageRow(conversationId, me.userId, input)))
     .returning();
   await touchConversation(conversationId);
@@ -560,7 +607,10 @@ export async function sendMessage(conversationId: number, input: InternalSendCha
   const me = currentUser();
   const { sender } = await loadSendContext(conversationId, me.userId);
 
-  const [row] = await db.insert(chatMessages).values(toMessageRow(conversationId, me.userId, input)).returning();
+  const [row] = await db
+    .insert(chatMessages)
+    .values(toMessageRow(conversationId, me.userId, input))
+    .returning();
 
   await touchConversation(conversationId);
 
@@ -591,10 +641,12 @@ export async function forwardMessages(input: ForwardMessagesInput): Promise<void
   const myMemberships = await db
     .select({ conversationId: chatConversationMembers.conversationId })
     .from(chatConversationMembers)
-    .where(and(
-      inArray(chatConversationMembers.conversationId, input.targetConversationIds),
-      eq(chatConversationMembers.userId, me.userId),
-    ));
+    .where(
+      and(
+        inArray(chatConversationMembers.conversationId, input.targetConversationIds),
+        eq(chatConversationMembers.userId, me.userId),
+      ),
+    );
   const accessibleIds = new Set(myMemberships.map((r) => r.conversationId));
   const forbidden = input.targetConversationIds.find((id) => !accessibleIds.has(id));
   if (forbidden) throw new HTTPException(403, { message: `无权向会话 ${forbidden} 发送消息` });
@@ -613,24 +665,28 @@ export async function forwardMessages(input: ForwardMessagesInput): Promise<void
   const sourceMemberships = await db
     .select({ conversationId: chatConversationMembers.conversationId })
     .from(chatConversationMembers)
-    .where(and(
-      inArray(chatConversationMembers.conversationId, sourceConversationIds),
-      eq(chatConversationMembers.userId, me.userId),
-    ));
+    .where(
+      and(
+        inArray(chatConversationMembers.conversationId, sourceConversationIds),
+        eq(chatConversationMembers.userId, me.userId),
+      ),
+    );
   if (sourceMemberships.length !== sourceConversationIds.length) {
     throw new HTTPException(403, { message: '无权转发所选消息' });
   }
 
   // 按时间升序排列
-  const ordered = [...sourceMsgs].sort(
-    (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime(),
-  );
+  const ordered = [...sourceMsgs].sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
 
   // 查询发送者信息（批量）
   const senderIds = Array.from(new Set(ordered.map((m) => m.senderId).filter((id): id is number => id !== null)));
-  const senderRows = senderIds.length > 0
-    ? await db.query.users.findMany({ where: inArray(users.id, senderIds), columns: { id: true, nickname: true, avatar: true } })
-    : [];
+  const senderRows =
+    senderIds.length > 0
+      ? await db.query.users.findMany({
+          where: inArray(users.id, senderIds),
+          columns: { id: true, nickname: true, avatar: true },
+        })
+      : [];
   const senderMap = new Map(senderRows.map((u) => [u.id, u]));
 
   // 查询来源会话名称（用第一条消息的会话）
@@ -647,8 +703,9 @@ export async function forwardMessages(input: ForwardMessagesInput): Promise<void
         sourceConvName = sourceConv.name;
       } else {
         // 私聊：找对方昵称
-        const other = (sourceConv.members as Array<{ userId: number; user: { id: number; nickname: string } }>)
-          .find((m) => m.userId !== me.userId);
+        const other = (sourceConv.members as Array<{ userId: number; user: { id: number; nickname: string } }>).find(
+          (m) => m.userId !== me.userId,
+        );
         sourceConvName = other?.user.nickname ?? null;
       }
     }
@@ -667,7 +724,8 @@ export async function forwardMessages(input: ForwardMessagesInput): Promise<void
         asset: (m.extra as ChatMessageExtra | null)?.asset ?? null,
       }));
 
-    const previewText = forwardedItems.slice(0, 3)
+    const previewText = forwardedItems
+      .slice(0, 3)
       .map((item) => {
         const name = item.senderName ?? '未知';
         if (item.type === 'image') return `${name}：[图片]`;
@@ -677,11 +735,13 @@ export async function forwardMessages(input: ForwardMessagesInput): Promise<void
       })
       .join('\n');
 
-    items = [{
-      content: previewText,
-      type: 'forward',
-      extra: { forwardedMessages: forwardedItems, forwardSourceConvName: sourceConvName },
-    }];
+    items = [
+      {
+        content: previewText,
+        type: 'forward',
+        extra: { forwardedMessages: forwardedItems, forwardSourceConvName: sourceConvName },
+      },
+    ];
   } else {
     items = ordered
       .filter((m) => !m.isRecalled && m.type !== 'system' && m.type !== 'forward' && m.type !== 'card')
@@ -696,14 +756,18 @@ export async function forwardMessages(input: ForwardMessagesInput): Promise<void
 
   // 契约上限 100 条 × 20 会话：会话内一次批量写入保序，会话间有界并行；发送者展示信息只查一次
   const sender = await fetchUserBrief(me.userId);
-  const outcomes = await mapWithConcurrency(input.targetConversationIds, FORWARD_CONVERSATION_CONCURRENCY, async (targetConvId) => {
-    try {
-      await sendMessagesBulk(targetConvId, items, sender ?? null);
-      return null;
-    } catch (err) {
-      return err;
-    }
-  });
+  const outcomes = await mapWithConcurrency(
+    input.targetConversationIds,
+    FORWARD_CONVERSATION_CONCURRENCY,
+    async (targetConvId) => {
+      try {
+        await sendMessagesBulk(targetConvId, items, sender ?? null);
+        return null;
+      } catch (err) {
+        return err;
+      }
+    },
+  );
   const failure = outcomes.find((err) => err !== null);
   if (failure) throw failure;
 }
@@ -721,12 +785,12 @@ export async function deleteMessagesForUser(messageIds: number[]): Promise<void>
 
   // 校验当前用户是这些消息所在会话的成员（单查询批量校验）
   const convIds = [...new Set(msgs.map((m) => m.conversationId))];
-  const memberships = await db.select({ conversationId: chatConversationMembers.conversationId })
+  const memberships = await db
+    .select({ conversationId: chatConversationMembers.conversationId })
     .from(chatConversationMembers)
-    .where(and(
-      inArray(chatConversationMembers.conversationId, convIds),
-      eq(chatConversationMembers.userId, me.userId),
-    ));
+    .where(
+      and(inArray(chatConversationMembers.conversationId, convIds), eq(chatConversationMembers.userId, me.userId)),
+    );
   const memberConvIds = new Set(memberships.map((m) => m.conversationId));
   if (convIds.some((convId) => !memberConvIds.has(convId))) {
     throw new HTTPException(403, { message: '无权操作该会话的消息' });
@@ -736,7 +800,8 @@ export async function deleteMessagesForUser(messageIds: number[]): Promise<void>
   await db.transaction(async (tx) => {
     // 单条原子 UPDATE 批量追加 extra.hiddenFor（写入形状与读取侧 notHiddenFor 一致）：
     // 逐条读改写不仅是 N 次往返，整体覆写 extra 还会与并发写（表情回应、他人删除）互相丢失更新
-    await tx.update(chatMessages)
+    await tx
+      .update(chatMessages)
       .set({
         extra: sql`jsonb_set(
           COALESCE(${chatMessages.extra}, '{}'::jsonb),
@@ -744,14 +809,24 @@ export async function deleteMessagesForUser(messageIds: number[]): Promise<void>
           COALESCE(${chatMessages.extra}->'hiddenFor', '[]'::jsonb) || to_jsonb(CAST(${me.userId} AS integer))
         )`,
       })
-      .where(and(
-        inArray(chatMessages.id, msgs.map((m) => m.id)),
-        notHiddenFor(me.userId),
-      ));
-    await tx.delete(chatMessageFavorites).where(and(
-      inArray(chatMessageFavorites.messageId, msgs.map((m) => m.id)),
-      eq(chatMessageFavorites.userId, me.userId),
-    ));
+      .where(
+        and(
+          inArray(
+            chatMessages.id,
+            msgs.map((m) => m.id),
+          ),
+          notHiddenFor(me.userId),
+        ),
+      );
+    await tx.delete(chatMessageFavorites).where(
+      and(
+        inArray(
+          chatMessageFavorites.messageId,
+          msgs.map((m) => m.id),
+        ),
+        eq(chatMessageFavorites.userId, me.userId),
+      ),
+    );
   });
 }
 
@@ -760,9 +835,12 @@ export async function deleteMessagesForUser(messageIds: number[]): Promise<void>
 export async function recallMessage(messageId: number): Promise<void> {
   const me = currentUser();
 
-  const msg = requireRow(await db.query.chatMessages.findFirst({
-    where: eq(chatMessages.id, messageId),
-  }), '消息不存在');
+  const msg = requireRow(
+    await db.query.chatMessages.findFirst({
+      where: eq(chatMessages.id, messageId),
+    }),
+    '消息不存在',
+  );
   if (msg.senderId !== me.userId) throw new HTTPException(403, { message: '只能撤回自己的消息' });
 
   // 2 分钟内可撤回
@@ -771,9 +849,7 @@ export async function recallMessage(messageId: number): Promise<void> {
     throw new HTTPException(400, { message: '消息发送超过2分钟，无法撤回' });
   }
 
-  await db.update(chatMessages)
-    .set({ isRecalled: true, content: '消息已撤回' })
-    .where(eq(chatMessages.id, messageId));
+  await db.update(chatMessages).set({ isRecalled: true, content: '消息已撤回' }).where(eq(chatMessages.id, messageId));
 
   // 推送撤回通知
   const members = await listConversationMemberIds(msg.conversationId);
@@ -786,9 +862,12 @@ export async function recallMessage(messageId: number): Promise<void> {
 export async function editMessage(messageId: number, content: string): Promise<ChatMessage> {
   const me = currentUser();
 
-  const msg = requireRow(await db.query.chatMessages.findFirst({
-    where: eq(chatMessages.id, messageId),
-  }), '消息不存在');
+  const msg = requireRow(
+    await db.query.chatMessages.findFirst({
+      where: eq(chatMessages.id, messageId),
+    }),
+    '消息不存在',
+  );
   if (msg.senderId !== me.userId) throw new HTTPException(403, { message: '只能编辑自己的消息' });
   if (msg.isRecalled) throw new HTTPException(400, { message: '消息已撤回，无法编辑' });
   if (msg.type !== 'text') throw new HTTPException(400, { message: '只能编辑文本消息' });
@@ -799,7 +878,8 @@ export async function editMessage(messageId: number, content: string): Promise<C
     throw new HTTPException(400, { message: '消息发送超过24小时，无法编辑' });
   }
 
-  const [updated] = await db.update(chatMessages)
+  const [updated] = await db
+    .update(chatMessages)
     .set({ content, isEdited: true })
     .where(eq(chatMessages.id, messageId))
     .returning();
@@ -833,7 +913,11 @@ export async function searchGlobalMessages(
     eq(chatConversationMembers.userId, me.userId),
     notHiddenFor(me.userId),
     types.length > 0 ? inArray(chatMessages.type, types) : undefined,
-    keywordCondition(keyword, [chatMessages.content, sql`COALESCE(${chatMessages.extra} -> 'asset' ->> 'name', '')`], 'ilike'),
+    keywordCondition(
+      keyword,
+      [chatMessages.content, sql`COALESCE(${chatMessages.extra} -> 'asset' ->> 'name', '')`],
+      'ilike',
+    ),
   );
 
   const [countRows, rows] = await Promise.all([
@@ -842,13 +926,18 @@ export async function searchGlobalMessages(
       .from(chatMessages)
       .innerJoin(chatConversationMembers, eq(chatConversationMembers.conversationId, chatMessages.conversationId))
       .where(where),
-    withPagination(db
-      .select({ msg: chatMessages, nickname: users.nickname, avatar: users.avatar })
-      .from(chatMessages)
-      .innerJoin(chatConversationMembers, eq(chatConversationMembers.conversationId, chatMessages.conversationId))
-      .leftJoin(users, eq(chatMessages.senderId, users.id))
-      .where(where)
-      .orderBy(desc(chatMessages.createdAt), desc(chatMessages.id)).$dynamic(), params.page, params.pageSize),
+    withPagination(
+      db
+        .select({ msg: chatMessages, nickname: users.nickname, avatar: users.avatar })
+        .from(chatMessages)
+        .innerJoin(chatConversationMembers, eq(chatConversationMembers.conversationId, chatMessages.conversationId))
+        .leftJoin(users, eq(chatMessages.senderId, users.id))
+        .where(where)
+        .orderBy(desc(chatMessages.createdAt), desc(chatMessages.id))
+        .$dynamic(),
+      params.page,
+      params.pageSize,
+    ),
   ]);
 
   // 批量拉取会话名称（direct 会话取对方昵称，group 取 name）
@@ -862,22 +951,24 @@ export async function searchGlobalMessages(
       .where(inArray(chatConversations.id, convIds));
 
     const directConvIds = convRows.filter((c) => c.type === 'direct').map((c) => c.id);
-    const directTargetRows = directConvIds.length > 0
-      ? await db
-        .select({ conversationId: chatConversationMembers.conversationId, nickname: users.nickname })
-        .from(chatConversationMembers)
-        .innerJoin(users, eq(chatConversationMembers.userId, users.id))
-        .where(and(
-          inArray(chatConversationMembers.conversationId, directConvIds),
-          ne(chatConversationMembers.userId, me.userId),
-        ))
-      : [];
+    const directTargetRows =
+      directConvIds.length > 0
+        ? await db
+            .select({ conversationId: chatConversationMembers.conversationId, nickname: users.nickname })
+            .from(chatConversationMembers)
+            .innerJoin(users, eq(chatConversationMembers.userId, users.id))
+            .where(
+              and(
+                inArray(chatConversationMembers.conversationId, directConvIds),
+                ne(chatConversationMembers.userId, me.userId),
+              ),
+            )
+        : [];
     const directTargetMap = new Map(directTargetRows.map((r) => [r.conversationId, r.nickname]));
 
     for (const conv of convRows) {
-      conversationNames[conv.id] = conv.type === 'group'
-        ? (conv.name ?? '群聊')
-        : (directTargetMap.get(conv.id) ?? '私聊');
+      conversationNames[conv.id] =
+        conv.type === 'group' ? (conv.name ?? '群聊') : (directTargetMap.get(conv.id) ?? '私聊');
     }
   }
 

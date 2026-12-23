@@ -1,6 +1,10 @@
 import { keepPreviousData, type QueryClient } from '@tanstack/react-query';
 import type { QueryOf } from '@zenith/shared/core';
-import { workflowDefinitionContract, workflowInstanceContract, workflowTemplateContract } from '@zenith/shared/workflow';
+import {
+  workflowDefinitionContract,
+  workflowInstanceContract,
+  workflowTemplateContract,
+} from '@zenith/shared/workflow';
 import { numberingRuleContract } from '@zenith/shared/platform';
 import { contractKey, createResourceQueries, useApiMutation, useApiQuery } from '@/lib/contract-query';
 
@@ -19,7 +23,8 @@ export const workflowDefinitionKeys = {
   ...resource.keys,
   /** 详情统一为契约 key：监控页、设计器、批量恢复弹窗与本域共用同一份缓存 */
   details: contractKey(workflowDefinitionContract.detail),
-  detail: (id: number | null | undefined) => contractKey(workflowDefinitionContract.detail, { params: { id: id ?? 0 } }),
+  detail: (id: number | null | undefined) =>
+    contractKey(workflowDefinitionContract.detail, { params: { id: id ?? 0 } }),
   published: contractKey(workflowDefinitionContract.published),
   /** 某定义全部版本页的公共前缀：key 的对象段按部分匹配，只给 params 即命中任意分页 */
   versions: (definitionId: number | null | undefined) =>
@@ -27,7 +32,10 @@ export const workflowDefinitionKeys = {
   versionList: (definitionId: number | null | undefined, params: { page: number; pageSize: number }) =>
     contractKey(workflowDefinitionContract.versions, { params: { id: definitionId ?? 0 }, query: params }),
   diff: (params: WorkflowVersionDiffParams) =>
-    contractKey(workflowDefinitionContract.diff, { params: { id: params.definitionId ?? 0 }, query: { left: params.left, right: params.right } }),
+    contractKey(workflowDefinitionContract.diff, {
+      params: { id: params.definitionId ?? 0 },
+      query: { left: params.left, right: params.right },
+    }),
 };
 
 export const useWorkflowDefinitionList = resource.useList;
@@ -92,7 +100,9 @@ export function invalidateWorkflowDefinitionState(qc: QueryClient, id?: number):
   void qc.invalidateQueries({ queryKey: workflowDefinitionKeys.lists });
   invalidateWorkflowDefinitionOptions(qc);
   void qc.invalidateQueries({ queryKey: workflowDefinitionKeys.published });
-  void qc.invalidateQueries({ queryKey: id === undefined ? workflowDefinitionKeys.details : workflowDefinitionKeys.detail(id) });
+  void qc.invalidateQueries({
+    queryKey: id === undefined ? workflowDefinitionKeys.details : workflowDefinitionKeys.detail(id),
+  });
   void qc.invalidateQueries({ queryKey: contractKey(numberingRuleContract.usages) });
 }
 

@@ -86,7 +86,10 @@ export const dictsHandlers = [
   }),
 
   mock(dictContract.updateItem, ({ params, body, ok }) => {
-    const item = updateItem(mockDictItems, params.itemId, body, { notFoundMessage: '字典条目不存在', now: mockDateTime });
+    const item = updateItem(mockDictItems, params.itemId, body, {
+      notFoundMessage: '字典条目不存在',
+      now: mockDateTime,
+    });
     return ok(item, '更新成功');
   }),
 

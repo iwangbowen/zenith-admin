@@ -23,10 +23,10 @@ export const POWERSHELL_CWD_PROMPT = [
 export const WSL_BASH_CWD_BOOTSTRAP = [
   'tmp="${TMPDIR:-/tmp}/zenith-terminal-rc-$$.bashrc"',
   'export ZENITH_TERMINAL_RC="$tmp"',
-  "cat > \"$tmp\" <<'__ZENITH_RC__'",
+  'cat > "$tmp" <<\'__ZENITH_RC__\'',
   'if [ -f /etc/bash.bashrc ]; then . /etc/bash.bashrc; fi',
   'if [ -f ~/.bashrc ]; then . ~/.bashrc; fi',
-  "__zenith_emit_cwd() { printf '\\033]7;file://wsl%s\\007' \"$PWD\"; }",
+  '__zenith_emit_cwd() { printf \'\\033]7;file://wsl%s\\007\' "$PWD"; }',
   'case ";${PROMPT_COMMAND:-};" in',
   '  *";__zenith_emit_cwd;"*) ;;',
   '  *) PROMPT_COMMAND="__zenith_emit_cwd${PROMPT_COMMAND:+;$PROMPT_COMMAND}" ;;',

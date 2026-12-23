@@ -94,9 +94,15 @@ export function SwatchColorPicker({
             style={isCustomized ? { backgroundColor: value, color: value } : {}}
             title={customTitle}
           >
-            {isCustomized
-              ? <span className="swatch-color-swatch__check"><Check size={14} strokeWidth={2.5} /></span>
-              : <span className="swatch-color-swatch__icon"><Palette size={14} /></span>}
+            {isCustomized ? (
+              <span className="swatch-color-swatch__check">
+                <Check size={14} strokeWidth={2.5} />
+              </span>
+            ) : (
+              <span className="swatch-color-swatch__icon">
+                <Palette size={14} />
+              </span>
+            )}
           </button>
         </ColorPicker>
       )}

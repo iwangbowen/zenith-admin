@@ -25,10 +25,17 @@ export async function getEmailConfig() {
 export async function updateEmailConfig(data: Partial<typeof emailConfigs.$inferInsert>) {
   const [config] = await db.select().from(emailConfigs).limit(1);
   if (!config) {
-    const [created] = await db.insert(emailConfigs).values({ ...data }).returning();
+    const [created] = await db
+      .insert(emailConfigs)
+      .values({ ...data })
+      .returning();
     return mapEmailConfig(created);
   }
-  const [updated] = await db.update(emailConfigs).set({ ...data }).where(eq(emailConfigs.id, config.id)).returning();
+  const [updated] = await db
+    .update(emailConfigs)
+    .set({ ...data })
+    .where(eq(emailConfigs.id, config.id))
+    .returning();
   return mapEmailConfig(updated);
 }
 

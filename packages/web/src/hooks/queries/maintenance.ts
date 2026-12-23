@@ -37,14 +37,30 @@ export function useMaintenanceStatus(enabled = true) {
   return useApiQuery(maintenanceContract.detail, { enabled });
 }
 export function useMaintenanceAccess(enabled = true) {
-  return useApiQuery(maintenanceContract.access, { enabled, refetchInterval: enabled ? 30_000 : false, requestOptions: { silent: true } });
+  return useApiQuery(maintenanceContract.access, {
+    enabled,
+    refetchInterval: enabled ? 30_000 : false,
+    requestOptions: { silent: true },
+  });
 }
-export function useMaintenancePlan() { return useApiMutation(maintenanceContract.plan, { invalidate: invalidateMaintenanceAfterToggle }); }
-export function useMaintenanceRecipients(enabled: boolean) { return useApiQuery(maintenanceContract.recipients, { enabled }); }
-export function useMaintenanceStart() { return useApiMutation(maintenanceContract.start, { invalidate: invalidateMaintenanceAfterToggle }); }
-export function useMaintenanceCancel() { return useApiMutation(maintenanceContract.cancel, { invalidate: invalidateMaintenanceAfterToggle }); }
-export function useMaintenanceDiagnosis() { return useApiMutation(maintenanceContract.diagnose); }
-export function useMaintenanceLog(id: number, enabled = true) { return useApiQuery(maintenanceContract.log, { params: { id } }, { enabled }); }
+export function useMaintenancePlan() {
+  return useApiMutation(maintenanceContract.plan, { invalidate: invalidateMaintenanceAfterToggle });
+}
+export function useMaintenanceRecipients(enabled: boolean) {
+  return useApiQuery(maintenanceContract.recipients, { enabled });
+}
+export function useMaintenanceStart() {
+  return useApiMutation(maintenanceContract.start, { invalidate: invalidateMaintenanceAfterToggle });
+}
+export function useMaintenanceCancel() {
+  return useApiMutation(maintenanceContract.cancel, { invalidate: invalidateMaintenanceAfterToggle });
+}
+export function useMaintenanceDiagnosis() {
+  return useApiMutation(maintenanceContract.diagnose);
+}
+export function useMaintenanceLog(id: number, enabled = true) {
+  return useApiQuery(maintenanceContract.log, { params: { id } }, { enabled });
+}
 
 export function useMaintenanceLogs(params: MaintenanceLogListParams) {
   return useApiQuery(maintenanceContract.logs, { query: params }, { placeholderData: keepPreviousData });

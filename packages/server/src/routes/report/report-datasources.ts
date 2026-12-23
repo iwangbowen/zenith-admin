@@ -3,10 +3,19 @@ import { reportDatasourceContract } from '@zenith/shared/report';
 import { defineContractRoute } from '../../lib/contract-route';
 import { ErrorResponse, jsonContent, okBody, validationHook } from '../../lib/openapi-schemas';
 
-
 import { mountCrud } from '../_crud';
 import { lazyService } from '../../lib/lazy-service';
-const { listDatasources, getDatasource, createDatasource, updateDatasource, deleteDatasource, testDatasource, batchSetDatasourceStatus, cloneDatasource, listDatasourceLookup } = lazyService(() => import('../../services/report/report-datasource.service'));
+const {
+  listDatasources,
+  getDatasource,
+  createDatasource,
+  updateDatasource,
+  deleteDatasource,
+  testDatasource,
+  batchSetDatasourceStatus,
+  cloneDatasource,
+  listDatasourceLookup,
+} = lazyService(() => import('../../services/report/report-datasource.service'));
 const { submitDatasourceHealthCheckTask } = lazyService(() => import('../../services/report/report-datasource-tasks'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
@@ -32,14 +41,21 @@ const testOneRoute = defineContractRoute(reportDatasourceContract.testOne, {
 });
 
 const cloneRoute = defineContractRoute(reportDatasourceContract.clone, {
-  handler: async (c) => c.json(okBody(await cloneDatasource(c.req.valid('param').id, c.req.valid('json')), '复制成功'), 200),
+  handler: async (c) =>
+    c.json(okBody(await cloneDatasource(c.req.valid('param').id, c.req.valid('json')), '复制成功'), 200),
 });
 
 const healthCheckRoute = defineContractRoute(reportDatasourceContract.healthCheck, {
-  handler: async (c) => c.json(okBody(await submitDatasourceHealthCheckTask(c.req.valid('json').ids), '任务已提交，可在任务中心查看进度'), 200),
+  handler: async (c) =>
+    c.json(
+      okBody(await submitDatasourceHealthCheckTask(c.req.valid('json').ids), '任务已提交，可在任务中心查看进度'),
+      200,
+    ),
 });
 
-mountCrud(router, reportDatasourceContract,
+mountCrud(
+  router,
+  reportDatasourceContract,
   {
     list: listDatasources,
     get: getDatasource,

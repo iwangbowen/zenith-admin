@@ -28,7 +28,11 @@ function childrenText(node: ReactNode): string {
 
 function anchoredHeading(Level: 'h1' | 'h2' | 'h3') {
   return function AnchoredHeading({ node: _node, children, ...rest }: { node?: unknown; children?: ReactNode }) {
-    return <Level id={slugifyHeading(childrenText(children))} {...rest}>{children}</Level>;
+    return (
+      <Level id={slugifyHeading(childrenText(children))} {...rest}>
+        {children}
+      </Level>
+    );
   };
 }
 

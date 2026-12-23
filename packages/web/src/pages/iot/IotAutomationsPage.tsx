@@ -1,6 +1,18 @@
 import { JsonBlock } from '@/components/JsonBlock';
 import { useMemo, useState } from 'react';
-import { ArrayField, Button, Form, SideSheet, TabPane, Tabs, Tag, Toast, Typography, useFormState, withField } from '@douyinfe/semi-ui';
+import {
+  ArrayField,
+  Button,
+  Form,
+  SideSheet,
+  TabPane,
+  Tabs,
+  Tag,
+  Toast,
+  Typography,
+  useFormState,
+  withField,
+} from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { Plus } from 'lucide-react';
 import ConfigurableTable from '@/components/ConfigurableTable';
@@ -9,7 +21,13 @@ import { SearchToolbar } from '@/components/SearchToolbar';
 import { FilterSelect, KeywordInput, StatusSelect } from '@/components/search-filters';
 import { CreateButton } from '@/components/toolbar-controls';
 import UserSelect from '@/components/UserSelect';
-import { EMPTY_PLACEHOLDER, createdAtColumn, dateTimeColumn, renderEllipsis, enabledStatusColumn } from '@/utils/table-columns';
+import {
+  EMPTY_PLACEHOLDER,
+  createdAtColumn,
+  dateTimeColumn,
+  renderEllipsis,
+  enabledStatusColumn,
+} from '@/utils/table-columns';
 import { useEditModal } from '@/hooks/useEditModal';
 import { usePermission } from '@/hooks/usePermission';
 import { useListSearch } from '@/hooks/useListSearch';
@@ -20,20 +38,42 @@ import { deleteAction, ListSearchToolbar, listTableProps } from '@/components/li
 import { FormStatusRadioGroup } from '@/components/FormStatusRadioGroup';
 import { USER_STATUSES, enumValueOf, getByPath } from '@zenith/shared/core';
 import {
-  IOT_AUTOMATION_ACTION_TYPE_LABELS, IOT_AUTOMATION_ACTION_TYPE_OPTIONS,
-  IOT_AUTOMATION_DEFAULT_COOLDOWN_SECONDS, IOT_AUTOMATION_ACTION_MAX,
-  IOT_AUTOMATION_TARGET_OPTIONS, IOT_AUTOMATION_TRIGGERS, IOT_AUTOMATION_TRIGGER_LABELS, IOT_AUTOMATION_TRIGGER_OPTIONS,
+  IOT_AUTOMATION_ACTION_TYPE_LABELS,
+  IOT_AUTOMATION_ACTION_TYPE_OPTIONS,
+  IOT_AUTOMATION_DEFAULT_COOLDOWN_SECONDS,
+  IOT_AUTOMATION_ACTION_MAX,
+  IOT_AUTOMATION_TARGET_OPTIONS,
+  IOT_AUTOMATION_TRIGGERS,
+  IOT_AUTOMATION_TRIGGER_LABELS,
+  IOT_AUTOMATION_TRIGGER_OPTIONS,
   IOT_COMPARE_OP_LABELS,
 } from '@zenith/shared/iot';
-import type { CreateIotAutomationInput, IotAutomation, IotAutomationAction, IotAutomationRun } from '@zenith/shared/iot';
-import { IotDeviceSelectField, IotProductSelectField, useIotDeviceOptions, useIotGroupOptions } from './components/IotSelectors';
+import type {
+  CreateIotAutomationInput,
+  IotAutomation,
+  IotAutomationAction,
+  IotAutomationRun,
+} from '@zenith/shared/iot';
+import {
+  IotDeviceSelectField,
+  IotProductSelectField,
+  useIotDeviceOptions,
+  useIotGroupOptions,
+} from './components/IotSelectors';
 import { IotSuccessTag } from './components/IotStatus';
-import { IotEventSelectField, IotPropertyConditionFields, useIotThingModelSelects } from './components/ThingModelFields';
+import {
+  IotEventSelectField,
+  IotPropertyConditionFields,
+  useIotThingModelSelects,
+} from './components/ThingModelFields';
 import { jsonObjectToText, parseJsonObjectInput } from './iot-form-utils';
 import { usePublishedWorkflowDefinitions } from '@/hooks/queries/workflow-definitions';
 import {
-  iotAutomationKeys, useDeleteIotAutomations, useIotAutomationList,
-  useIotAutomationRunList, useSaveIotAutomation,
+  iotAutomationKeys,
+  useDeleteIotAutomations,
+  useIotAutomationList,
+  useIotAutomationRunList,
+  useSaveIotAutomation,
 } from '@/hooks/queries/iot-automations';
 import { useFilterQuery } from '@/hooks/useFilterQuery';
 import { EditFormSheet } from '@/components/EditFormModal';
@@ -104,10 +144,23 @@ function fromActionRow(row: ActionFormRow): IotAutomationAction {
   }
   if (row.type === 'command') {
     base.service = row.service ?? null;
-    base.params = (parseJsonObjectInput({ text: row.paramsText, label: '服务参数', empty: 'undefined', toast: false, errorMessage: '服务参数 需为 JSON 对象，如 {"power":"on"}' }) as Record<string, string | number | boolean> | undefined) ?? null;
+    base.params =
+      (parseJsonObjectInput({
+        text: row.paramsText,
+        label: '服务参数',
+        empty: 'undefined',
+        toast: false,
+        errorMessage: '服务参数 需为 JSON 对象，如 {"power":"on"}',
+      }) as Record<string, string | number | boolean> | undefined) ?? null;
   }
   if (row.type === 'desired') {
-    const desired = parseJsonObjectInput({ text: row.desiredText, label: '期望属性', empty: 'undefined', toast: false, errorMessage: '期望属性 需为 JSON 对象，如 {"power":"on"}' }) as Record<string, string | number | boolean> | undefined;
+    const desired = parseJsonObjectInput({
+      text: row.desiredText,
+      label: '期望属性',
+      empty: 'undefined',
+      toast: false,
+      errorMessage: '期望属性 需为 JSON 对象，如 {"power":"on"}',
+    }) as Record<string, string | number | boolean> | undefined;
     if (!desired || Object.keys(desired).length === 0) throw new Error('期望属性不能为空');
     base.desired = desired;
   }
@@ -129,11 +182,8 @@ interface AutomationFormValues extends Partial<Omit<CreateIotAutomationInput, 'a
 
 function AutomationRulesTab({ onShowRuns }: Readonly<{ onShowRuns: (automation: IotAutomation) => void }>) {
   const { hasPermission } = usePermission();
-  const {
-    page, pageSize, buildPagination,
-    bind, bindKeyword, submittedParams,
-    handleSearch, handleReset,
-  } = useListSearch<AutomationSearchParams>({ defaults: defaultSearch, listKey: iotAutomationKeys.lists });
+  const { page, pageSize, buildPagination, bind, bindKeyword, submittedParams, handleSearch, handleReset } =
+    useListSearch<AutomationSearchParams>({ defaults: defaultSearch, listKey: iotAutomationKeys.lists });
 
   // 已提交筛选 → 契约查询参数：只映射一次
   const filterQuery = useFilterQuery({
@@ -183,10 +233,12 @@ function AutomationRulesTab({ onShowRuns }: Readonly<{ onShowRuns: (automation: 
       }
       return {
         name: values.name,
-        ...(isEdit ? {} : {
-          productId: values.productId,
-          triggerType: values.triggerType,
-        }),
+        ...(isEdit
+          ? {}
+          : {
+              productId: values.productId,
+              triggerType: values.triggerType,
+            }),
         deviceId: values.deviceId ?? null,
         propertyIdentifier: values.propertyIdentifier ?? null,
         operator: values.operator ?? null,
@@ -205,38 +257,59 @@ function AutomationRulesTab({ onShowRuns }: Readonly<{ onShowRuns: (automation: 
 
   const columns: ColumnProps<IotAutomation>[] = [
     {
-      title: '联动名称', dataIndex: 'name', minWidth: 170,
+      title: '联动名称',
+      dataIndex: 'name',
+      minWidth: 170,
       render: (v: string) => renderEllipsis(v),
     },
     {
-      title: '触发器', dataIndex: 'triggerType', width: 90,
+      title: '触发器',
+      dataIndex: 'triggerType',
+      width: 90,
       render: (v: IotAutomation['triggerType']) => IOT_AUTOMATION_TRIGGER_LABELS[v],
     },
     {
-      title: '触发条件', width: 190,
+      title: '触发条件',
+      width: 190,
       render: (_: unknown, r: IotAutomation) => renderEllipsis(describeTrigger(r)),
     },
     {
-      title: '动作', width: 230,
+      title: '动作',
+      width: 230,
       render: (_: unknown, r: IotAutomation) => renderEllipsis(r.actions.map(describeAction).join('；')),
     },
     {
-      title: '所属产品', dataIndex: 'productName', width: 150,
+      title: '所属产品',
+      dataIndex: 'productName',
+      width: 150,
       render: (v: string | null) => renderEllipsis(v),
     },
     {
-      title: '生效范围', dataIndex: 'deviceName', width: 130,
-      render: (v: string | null) => v ? renderEllipsis(`仅 ${v}`) : '全部设备',
+      title: '生效范围',
+      dataIndex: 'deviceName',
+      width: 130,
+      render: (v: string | null) => (v ? renderEllipsis(`仅 ${v}`) : '全部设备'),
     },
     {
-      title: '冷却', dataIndex: 'cooldownSeconds', width: 80, align: 'right',
+      title: '冷却',
+      dataIndex: 'cooldownSeconds',
+      width: 80,
+      align: 'right',
       render: (v: number) => `${v}s`,
     },
     {
-      title: '近 24h', dataIndex: 'recentRunCount', width: 90, align: 'right',
-      render: (v: number, r: IotAutomation) => v > 0
-        ? <Button theme="borderless" size="small" onClick={() => onShowRuns(r)}>{v} 次</Button>
-        : EMPTY_PLACEHOLDER,
+      title: '近 24h',
+      dataIndex: 'recentRunCount',
+      width: 90,
+      align: 'right',
+      render: (v: number, r: IotAutomation) =>
+        v > 0 ? (
+          <Button theme="borderless" size="small" onClick={() => onShowRuns(r)}>
+            {v} 次
+          </Button>
+        ) : (
+          EMPTY_PLACEHOLDER
+        ),
     },
     createdAtColumn,
     enabledStatusColumn(),
@@ -244,9 +317,15 @@ function AutomationRulesTab({ onShowRuns }: Readonly<{ onShowRuns: (automation: 
       width: 240,
       actions: (record) => [
         { key: 'runs', label: '执行记录', onClick: () => onShowRuns(record) },
-        ...(hasPermission('iot:automation:update') ? [{
-          key: 'edit', label: '编辑', onClick: () => modal.openEdit(record),
-        }] : []),
+        ...(hasPermission('iot:automation:update')
+          ? [
+              {
+                key: 'edit',
+                label: '编辑',
+                onClick: () => modal.openEdit(record),
+              },
+            ]
+          : []),
         deleteAction({
           hidden: !hasPermission('iot:automation:delete'),
           title: `确定要删除联动「${record.name}」吗？`,
@@ -260,40 +339,38 @@ function AutomationRulesTab({ onShowRuns }: Readonly<{ onShowRuns: (automation: 
   return (
     <>
       <ListSearchToolbar
-        keyword={(
-          <KeywordInput
-            placeholder="搜索联动名称..."
-            {...bindKeyword('keyword')}
-          />
-        )}
-        filters={<>
-          <FilterSelect
-            placeholder="全部触发器"
-            items={IOT_AUTOMATION_TRIGGER_OPTIONS}
-            {...bind('triggerType')}
-            width={140}
-          />
-          <StatusSelect
-            items={statusItems}
-            {...bind('status')}
-          />
-        </>}
+        keyword={<KeywordInput placeholder="搜索联动名称..." {...bindKeyword('keyword')} />}
+        filters={
+          <>
+            <FilterSelect
+              placeholder="全部触发器"
+              items={IOT_AUTOMATION_TRIGGER_OPTIONS}
+              {...bind('triggerType')}
+              width={140}
+            />
+            <StatusSelect items={statusItems} {...bind('status')} />
+          </>
+        }
         onSearch={handleSearch}
         onReset={handleReset}
-        create={<CreateButton permission="iot:automation:create" onClick={modal.openCreate}>新增联动</CreateButton>}
+        create={
+          <CreateButton permission="iot:automation:create" onClick={modal.openCreate}>
+            新增联动
+          </CreateButton>
+        }
         filterTitle="筛选条件"
       />
       <ConfigurableTable<IotAutomation>
         columns={columns}
-        {...listTableProps(listQuery, { pagination: buildPagination, empty: '暂无场景联动，点击「新增联动」创建第一条' })}
+        {...listTableProps(listQuery, {
+          pagination: buildPagination,
+          empty: '暂无场景联动，点击「新增联动」创建第一条',
+        })}
       />
 
       <EditFormSheet modal={modal} width={720} okText="确定">
         {({ formState }) => (
-          <AutomationFormBody
-            isEdit={modal.isEdit}
-            values={formState.values as Record<string, unknown>}
-          />
+          <AutomationFormBody isEdit={modal.isEdit} values={formState.values as Record<string, unknown>} />
         )}
       </EditFormSheet>
     </>
@@ -309,30 +386,50 @@ function AutomationFormBody({ isEdit, values }: Readonly<{ isEdit: boolean; valu
 
   return (
     <>
-      <Form.Input field="name" label="联动名称" placeholder="如：高温自动开启风扇"
-        rules={[{ required: true, message: '联动名称不能为空' }]} />
+      <Form.Input
+        field="name"
+        label="联动名称"
+        placeholder="如：高温自动开启风扇"
+        rules={[{ required: true, message: '联动名称不能为空' }]}
+      />
       <IotProductSelectField isEdit={isEdit} />
       <IotDeviceSelectField productId={productId} />
-      <Form.RadioGroup field="triggerType" label="触发器" disabled={isEdit}
-        extraText={isEdit ? '触发器类型不可变更' : undefined}>
+      <Form.RadioGroup
+        field="triggerType"
+        label="触发器"
+        disabled={isEdit}
+        extraText={isEdit ? '触发器类型不可变更' : undefined}
+      >
         {IOT_AUTOMATION_TRIGGER_OPTIONS.map((o) => (
-          <Form.Radio key={o.value} value={o.value}>{o.label}</Form.Radio>
+          <Form.Radio key={o.value} value={o.value}>
+            {o.label}
+          </Form.Radio>
         ))}
       </Form.RadioGroup>
 
-      {triggerType === 'property' && (
-        <IotPropertyConditionFields productId={productId} />
-      )}
-      {triggerType === 'event' && (
-        <IotEventSelectField productId={productId} />
-      )}
+      {triggerType === 'property' && <IotPropertyConditionFields productId={productId} />}
+      {triggerType === 'event' && <IotEventSelectField productId={productId} />}
 
-      <ActionsArrayField devices={devices} services={services.map((s) => ({ identifier: s.identifier, name: s.name }))} />
+      <ActionsArrayField
+        devices={devices}
+        services={services.map((s) => ({ identifier: s.identifier, name: s.name }))}
+      />
 
-      <Form.InputNumber field="cooldownSeconds" label="冷却期（秒）" min={0} max={86400} style={{ width: 160 }}
-        extraText="同一设备触发后在窗口内不重复执行" />
-      <Form.Input field="decisionRuleKey" label="决策表 Key" placeholder="规则中心决策表 key（可选）" style={{ width: 220 }}
-        extraText="填写后触发时先经决策表判定，命中才执行动作" />
+      <Form.InputNumber
+        field="cooldownSeconds"
+        label="冷却期（秒）"
+        min={0}
+        max={86400}
+        style={{ width: 160 }}
+        extraText="同一设备触发后在窗口内不重复执行"
+      />
+      <Form.Input
+        field="decisionRuleKey"
+        label="决策表 Key"
+        placeholder="规则中心决策表 key（可选）"
+        style={{ width: 220 }}
+        extraText="填写后触发时先经决策表判定，命中才执行动作"
+      />
       <FormStatusRadioGroup />
     </>
   );
@@ -345,7 +442,10 @@ interface ArrayFieldRowApi {
 }
 
 /** 动作编排：每行按动作类型条件渲染参数字段 */
-function ActionsArrayField({ devices, services }: Readonly<{
+function ActionsArrayField({
+  devices,
+  services,
+}: Readonly<{
   devices: Array<{ id: number; name: string; sn: string }>;
   services: Array<{ identifier: string; name: string }>;
 }>) {
@@ -371,7 +471,9 @@ function ActionsArrayField({ devices, services }: Readonly<{
             ))}
             {arrayFields.length < IOT_AUTOMATION_ACTION_MAX && (
               <div>
-                <Button icon={<Plus size={14} />} theme="light" size="small" onClick={add}>添加动作</Button>
+                <Button icon={<Plus size={14} />} theme="light" size="small" onClick={add}>
+                  添加动作
+                </Button>
               </div>
             )}
           </div>
@@ -381,7 +483,14 @@ function ActionsArrayField({ devices, services }: Readonly<{
   );
 }
 
-function ActionRow({ field, onRemove, devices, services, groups, workflows }: Readonly<{
+function ActionRow({
+  field,
+  onRemove,
+  devices,
+  services,
+  groups,
+  workflows,
+}: Readonly<{
   field: string;
   onRemove: () => void;
   devices: Array<{ id: number; name: string; sn: string }>;
@@ -390,20 +499,40 @@ function ActionRow({ field, onRemove, devices, services, groups, workflows }: Re
   workflows: Array<{ id: number; name: string }>;
 }>) {
   return (
-    <div style={{
-      display: 'flex', gap: 8, alignItems: 'flex-start', flexWrap: 'wrap',
-      padding: '8px 12px', border: '1px solid var(--semi-color-border)', borderRadius: 'var(--semi-border-radius-medium)',
-    }}>
-      <Form.Select field={`${field}[type]`} noLabel style={{ width: 130 }} initValue="notify"
-        optionList={IOT_AUTOMATION_ACTION_TYPE_OPTIONS.map((o) => ({ value: o.value, label: o.label }))} />
+    <div
+      style={{
+        display: 'flex',
+        gap: 8,
+        alignItems: 'flex-start',
+        flexWrap: 'wrap',
+        padding: '8px 12px',
+        border: '1px solid var(--semi-color-border)',
+        borderRadius: 'var(--semi-border-radius-medium)',
+      }}
+    >
+      <Form.Select
+        field={`${field}[type]`}
+        noLabel
+        style={{ width: 130 }}
+        initValue="notify"
+        optionList={IOT_AUTOMATION_ACTION_TYPE_OPTIONS.map((o) => ({ value: o.value, label: o.label }))}
+      />
       <ActionRowFields field={field} devices={devices} services={services} groups={groups} workflows={workflows} />
-      <Button type="danger" theme="borderless" size="small" onClick={onRemove}>删除</Button>
+      <Button type="danger" theme="borderless" size="small" onClick={onRemove}>
+        删除
+      </Button>
     </div>
   );
 }
 
 /** 通过 useFormState 读当前行类型渲染差异字段（Semi ArrayField 内没有行级 values 注入；`field` 形如 actions[0]） */
-function ActionRowFields({ field, devices, services, groups, workflows }: Readonly<{
+function ActionRowFields({
+  field,
+  devices,
+  services,
+  groups,
+  workflows,
+}: Readonly<{
   field: string;
   devices: Array<{ id: number; name: string; sn: string }>;
   services: Array<{ identifier: string; name: string }>;
@@ -419,32 +548,62 @@ function ActionRowFields({ field, devices, services, groups, workflows }: Readon
     <>
       {(type === 'command' || type === 'desired') && (
         <>
-          <Form.Select field={`${field}[target]`} noLabel style={{ width: 110 }} initValue="self"
-            optionList={IOT_AUTOMATION_TARGET_OPTIONS.map((o) => ({ value: o.value, label: o.label }))} />
+          <Form.Select
+            field={`${field}[target]`}
+            noLabel
+            style={{ width: 110 }}
+            initValue="self"
+            optionList={IOT_AUTOMATION_TARGET_OPTIONS.map((o) => ({ value: o.value, label: o.label }))}
+          />
           {target === 'device' && (
-            <Form.Select field={`${field}[targetDeviceId]`} noLabel placeholder="选择设备" style={{ width: 180 }}
+            <Form.Select
+              field={`${field}[targetDeviceId]`}
+              noLabel
+              placeholder="选择设备"
+              style={{ width: 180 }}
               optionList={devices.map((d) => ({ value: d.id, label: `${d.name}（${d.sn}）` }))}
-              rules={[{ required: true, message: '必选' }]} />
+              rules={[{ required: true, message: '必选' }]}
+            />
           )}
           {target === 'group' && (
-            <Form.Select field={`${field}[targetGroupId]`} noLabel placeholder="选择分组" style={{ width: 150 }}
+            <Form.Select
+              field={`${field}[targetGroupId]`}
+              noLabel
+              placeholder="选择分组"
+              style={{ width: 150 }}
               optionList={groups.map((g) => ({ value: g.id, label: g.name }))}
-              rules={[{ required: true, message: '必选' }]} />
+              rules={[{ required: true, message: '必选' }]}
+            />
           )}
         </>
       )}
       {type === 'command' && (
         <>
-          <Form.Select field={`${field}[service]`} noLabel placeholder="服务" style={{ width: 150 }}
+          <Form.Select
+            field={`${field}[service]`}
+            noLabel
+            placeholder="服务"
+            style={{ width: 150 }}
             optionList={services.map((s) => ({ value: s.identifier, label: `${s.name}（${s.identifier}）` }))}
             rules={[{ required: true, message: '必选' }]}
-            emptyContent="该产品物模型没有服务" />
-          <Form.Input field={`${field}[paramsText]`} noLabel placeholder='参数 JSON（可空），如 {"speed":2}' style={{ width: 220 }} />
+            emptyContent="该产品物模型没有服务"
+          />
+          <Form.Input
+            field={`${field}[paramsText]`}
+            noLabel
+            placeholder='参数 JSON（可空），如 {"speed":2}'
+            style={{ width: 220 }}
+          />
         </>
       )}
       {type === 'desired' && (
-        <Form.Input field={`${field}[desiredText]`} noLabel placeholder='期望属性 JSON，如 {"power":"on"}' style={{ width: 340 }}
-          rules={[{ required: true, message: '必填' }]} />
+        <Form.Input
+          field={`${field}[desiredText]`}
+          noLabel
+          placeholder='期望属性 JSON，如 {"power":"on"}'
+          style={{ width: 340 }}
+          rules={[{ required: true, message: '必填' }]}
+        />
       )}
       {type === 'notify' && (
         <div style={{ minWidth: 260, flex: 1 }}>
@@ -452,17 +611,25 @@ function ActionRowFields({ field, devices, services, groups, workflows }: Readon
         </div>
       )}
       {type === 'workflow' && (
-        <Form.Select field={`${field}[workflowDefinitionId]`} noLabel placeholder="选择流程定义" style={{ width: 240 }}
+        <Form.Select
+          field={`${field}[workflowDefinitionId]`}
+          noLabel
+          placeholder="选择流程定义"
+          style={{ width: 240 }}
           optionList={workflows.map((w) => ({ value: w.id, label: w.name }))}
           rules={[{ required: true, message: '必选' }]}
-          emptyContent="暂无已发布的流程定义" />
+          emptyContent="暂无已发布的流程定义"
+        />
       )}
     </>
   );
 }
 
 // ─── 执行记录 Tab ─────────────────────────────────────────────────────────────
-function AutomationRunsTab({ filterAutomation, onClearFilter }: Readonly<{
+function AutomationRunsTab({
+  filterAutomation,
+  onClearFilter,
+}: Readonly<{
   filterAutomation: IotAutomation | null;
   onClearFilter: () => void;
 }>) {
@@ -479,53 +646,73 @@ function AutomationRunsTab({ filterAutomation, onClearFilter }: Readonly<{
   const columns: ColumnProps<IotAutomationRun>[] = [
     dateTimeColumn<IotAutomationRun>('执行时间', 'createdAt'),
     {
-      title: '联动', dataIndex: 'automationName', minWidth: 170,
+      title: '联动',
+      dataIndex: 'automationName',
+      minWidth: 170,
       render: (v: string) => renderEllipsis(v),
     },
     {
-      title: '触发设备', dataIndex: 'deviceName', width: 150,
+      title: '触发设备',
+      dataIndex: 'deviceName',
+      width: 150,
       render: (v: string | null) => renderEllipsis(v),
     },
     {
-      title: 'SN', dataIndex: 'deviceSn', width: 170,
-      render: (v: string | null) => v
-        ? <Text type="tertiary" size="small" style={{ whiteSpace: 'nowrap' }}>{v}</Text>
-        : EMPTY_PLACEHOLDER,
+      title: 'SN',
+      dataIndex: 'deviceSn',
+      width: 170,
+      render: (v: string | null) =>
+        v ? (
+          <Text type="tertiary" size="small" style={{ whiteSpace: 'nowrap' }}>
+            {v}
+          </Text>
+        ) : (
+          EMPTY_PLACEHOLDER
+        ),
     },
     {
-      title: '动作结果', width: 260,
-      render: (_: unknown, r: IotAutomationRun) => renderEllipsis(
-        r.results.map((x) => `${x.type}${x.success ? ' ✓' : ' ✗'}`).join('；') || EMPTY_PLACEHOLDER,
-      ),
+      title: '动作结果',
+      width: 260,
+      render: (_: unknown, r: IotAutomationRun) =>
+        renderEllipsis(r.results.map((x) => `${x.type}${x.success ? ' ✓' : ' ✗'}`).join('；') || EMPTY_PLACEHOLDER),
     },
     {
-      title: '结果', dataIndex: 'success', width: 80, fixed: 'right',
+      title: '结果',
+      dataIndex: 'success',
+      width: 80,
+      fixed: 'right',
       render: (v: boolean) => <IotSuccessTag success={v} />,
     },
     createOperationColumn<IotAutomationRun>({
       width: 100,
-      actions: (record) => [
-        { key: 'detail', label: '详情', onClick: () => setDetailRun(record) },
-      ],
+      actions: (record) => [{ key: 'detail', label: '详情', onClick: () => setDetailRun(record) }],
     }),
   ];
 
   return (
     <>
       <SearchToolbar
-        primary={<>
-          {filterAutomation && (
-            <Tag closable onClose={onClearFilter} color="blue">
-              联动：{filterAutomation.name}
-            </Tag>
-          )}
-          <FilterSelect
-            placeholder="全部结果"
-            items={[{ value: 'true', label: '成功' }, { value: 'false', label: '失败' }]}
-            value={successFilter}
-            onChange={(v) => { setSuccessFilter(v); setPage(1); }}
-          />
-        </>}
+        primary={
+          <>
+            {filterAutomation && (
+              <Tag closable onClose={onClearFilter} color="blue">
+                联动：{filterAutomation.name}
+              </Tag>
+            )}
+            <FilterSelect
+              placeholder="全部结果"
+              items={[
+                { value: 'true', label: '成功' },
+                { value: 'false', label: '失败' },
+              ]}
+              value={successFilter}
+              onChange={(v) => {
+                setSuccessFilter(v);
+                setPage(1);
+              }}
+            />
+          </>
+        }
       />
       <ConfigurableTable<IotAutomationRun>
         columns={columns}
@@ -535,33 +722,49 @@ function AutomationRunsTab({ filterAutomation, onClearFilter }: Readonly<{
         })}
       />
 
-      <SideSheet
-        title="执行详情"
-        visible={detailRun !== null}
-        onCancel={() => setDetailRun(null)}
-        width={520}
-      >
+      <SideSheet title="执行详情" visible={detailRun !== null} onCancel={() => setDetailRun(null)} width={520}>
         {detailRun && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
             <div>
-              <Text type="secondary" size="small">触发上下文</Text>
+              <Text type="secondary" size="small">
+                触发上下文
+              </Text>
               <JsonBlock value={detailRun.triggerContext} style={{ marginTop: 4 }} />
             </div>
             <div>
-              <Text type="secondary" size="small">动作结果</Text>
+              <Text type="secondary" size="small">
+                动作结果
+              </Text>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 4 }}>
                 {detailRun.results.map((r, i) => (
-                  <div key={`${r.type}-${i}`} style={{
-                    padding: '8px 12px', borderRadius: 'var(--semi-border-radius-medium)',
-                    background: 'var(--semi-color-fill-0)',
-                    display: 'flex', gap: 8, alignItems: 'baseline',
-                  }}>
+                  <div
+                    key={`${r.type}-${i}`}
+                    style={{
+                      padding: '8px 12px',
+                      borderRadius: 'var(--semi-border-radius-medium)',
+                      background: 'var(--semi-color-fill-0)',
+                      display: 'flex',
+                      gap: 8,
+                      alignItems: 'baseline',
+                    }}
+                  >
                     <IotSuccessTag success={r.success} />
-                    <Text size="small" strong>{r.type}{r.target ? ` → ${r.target}` : ''}</Text>
-                    {r.message && <Text size="small" type="tertiary">{r.message}</Text>}
+                    <Text size="small" strong>
+                      {r.type}
+                      {r.target ? ` → ${r.target}` : ''}
+                    </Text>
+                    {r.message && (
+                      <Text size="small" type="tertiary">
+                        {r.message}
+                      </Text>
+                    )}
                   </div>
                 ))}
-                {detailRun.results.length === 0 && <Text size="small" type="tertiary">无动作结果</Text>}
+                {detailRun.results.length === 0 && (
+                  <Text size="small" type="tertiary">
+                    无动作结果
+                  </Text>
+                )}
               </div>
             </div>
           </div>
@@ -578,14 +781,22 @@ export default function IotAutomationsPage() {
   const [activeTab, setActiveTab] = useUrlTabState(AUTOMATION_TABS, 'rules');
   const [runsFilter, setRunsFilter] = useState<IotAutomation | null>(null);
 
-  const showRuns = useMemo(() => (automation: IotAutomation) => {
-    setRunsFilter(automation);
-    setActiveTab('runs');
-  }, [setActiveTab]);
+  const showRuns = useMemo(
+    () => (automation: IotAutomation) => {
+      setRunsFilter(automation);
+      setActiveTab('runs');
+    },
+    [setActiveTab],
+  );
 
   return (
     <div className="page-container page-tabs-page">
-      <Tabs type="line" collapsible="auto" activeKey={activeTab} onChange={(k) => setActiveTab(k as typeof AUTOMATION_TABS[number])}>
+      <Tabs
+        type="line"
+        collapsible="auto"
+        activeKey={activeTab}
+        onChange={(k) => setActiveTab(k as (typeof AUTOMATION_TABS)[number])}
+      >
         <TabPane tab="联动规则" itemKey="rules">
           <AutomationRulesTab onShowRuns={showRuns} />
         </TabPane>

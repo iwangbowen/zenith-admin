@@ -14,7 +14,12 @@ import { useDictItems } from '@/hooks/useDictItems';
 import { usePermission } from '@/hooks/usePermission';
 import AppModal from '@/components/AppModal';
 import { dateTimeColumn, EMPTY_PLACEHOLDER, renderEllipsis } from '@/utils/table-columns';
-import { aiFeedbackKeys, useAiFeedbackContext, useAiFeedbackList, useHandleAiFeedback } from '@/hooks/queries/ai-feedback';
+import {
+  aiFeedbackKeys,
+  useAiFeedbackContext,
+  useAiFeedbackList,
+  useHandleAiFeedback,
+} from '@/hooks/queries/ai-feedback';
 import { DateRangeFilter, FilterSelect } from '@/components/search-filters';
 import { abortSubmit } from '@/lib/abort-submit';
 import AiConversationContextModal from '../components/AiConversationContextModal';
@@ -30,10 +35,13 @@ const FEEDBACK_OPTIONS = [
 /** 反馈类型查询值（与 FEEDBACK_OPTIONS 的 value 一致） */
 const FEEDBACK_FILTER_VALUES = ['1', '-1'] as const;
 
-
 function renderReason(reason: AiMessage['feedbackReason'], getLabel: (value: string) => string) {
   if (!reason) return EMPTY_PLACEHOLDER;
-  return <Tag color="grey" size="small">{getLabel(reason)}</Tag>;
+  return (
+    <Tag color="grey" size="small">
+      {getLabel(reason)}
+    </Tag>
+  );
 }
 
 const STATUS_TAGS = {
@@ -50,7 +58,11 @@ interface FeedbackHandleFormValues {
 function renderStatus(status: AiMessage['feedbackStatus']) {
   if (!status) return EMPTY_PLACEHOLDER;
   const config = STATUS_TAGS[status];
-  return <Tag color={config.color} size="small">{config.label}</Tag>;
+  return (
+    <Tag color={config.color} size="small">
+      {config.label}
+    </Tag>
+  );
 }
 
 function normalizeRemark(value: unknown) {
@@ -58,7 +70,12 @@ function normalizeRemark(value: unknown) {
   return text ? text : null;
 }
 
-interface SearchParams { feedback?: string; status?: string; model?: string; timeRange: [Date, Date] | null }
+interface SearchParams {
+  feedback?: string;
+  status?: string;
+  model?: string;
+  timeRange: [Date, Date] | null;
+}
 const defaultSearchParams: SearchParams = { feedback: undefined, status: undefined, model: undefined, timeRange: null };
 
 export default function AiFeedbackPage() {
@@ -66,21 +83,20 @@ export default function AiFeedbackPage() {
   const { getLabel: getReasonLabel } = useDictItems('ai_dislike_reason');
   // useEditModal 例外：反馈处理动作表单（标记处理结果 / 备注），非实体新增 / 编辑
   const formApi = useRef<FormApi | null>(null);
-  const {
-    bind,
-    handleSearch,
-    handleReset,
-    tableProps,
-    filterQuery,
-    listQuery,
-  } = useListPage({
+  const { bind, handleSearch, handleReset, tableProps, filterQuery, listQuery } = useListPage({
     pageSizeOpts: [10, 20, 50],
     defaults: defaultSearchParams,
     listKey: aiFeedbackKeys.lists,
     useList: useAiFeedbackList,
     toQuery: (s) => {
       const [startDate, endDate] = formatDateRangeValuesForApi(s.timeRange);
-      return { feedback: enumValueOf(FEEDBACK_FILTER_VALUES, s.feedback), status: enumValueOf(AI_FEEDBACK_STATUSES, s.status), model: s.model, startDate, endDate };
+      return {
+        feedback: enumValueOf(FEEDBACK_FILTER_VALUES, s.feedback),
+        status: enumValueOf(AI_FEEDBACK_STATUSES, s.status),
+        model: s.model,
+        startDate,
+        endDate,
+      };
     },
   });
   const [modalVisible, setModalVisible] = useState(false);
@@ -91,10 +107,9 @@ export default function AiFeedbackPage() {
   const contextQuery = useAiFeedbackContext(contextMsgId);
 
   // 模型筛选选项：从当前页数据聚合（含历史模型）
-  const modelOptions = Array.from(new Set((data?.list ?? []).map((m) => m.model).filter((m): m is string => !!m)))
-    .map((m) => ({ value: m, label: m }));
-
-
+  const modelOptions = Array.from(new Set((data?.list ?? []).map((m) => m.model).filter((m): m is string => !!m))).map(
+    (m) => ({ value: m, label: m }),
+  );
 
   function openHandleModal(record: AiFeedbackItem) {
     setHandlingMessage(record);
@@ -138,9 +153,18 @@ export default function AiFeedbackPage() {
       width: 80,
       align: 'center',
       fixed: 'left',
-      render: (v: number) => v === 1
-        ? <Tag color="green" size="small"><ThumbsUp size={11} style={{ verticalAlign: -2, marginRight: 3 }} />点赞</Tag>
-        : <Tag color="red" size="small"><ThumbsDown size={11} style={{ verticalAlign: -2, marginRight: 3 }} />点踩</Tag>,
+      render: (v: number) =>
+        v === 1 ? (
+          <Tag color="green" size="small">
+            <ThumbsUp size={11} style={{ verticalAlign: -2, marginRight: 3 }} />
+            点赞
+          </Tag>
+        ) : (
+          <Tag color="red" size="small">
+            <ThumbsDown size={11} style={{ verticalAlign: -2, marginRight: 3 }} />
+            点踩
+          </Tag>
+        ),
     },
     {
       title: '用户',
@@ -218,7 +242,7 @@ export default function AiFeedbackPage() {
   return (
     <div className="page-container">
       <ListSearchToolbar
-        filters={(
+        filters={
           <>
             <FilterSelect
               placeholder="全部反馈类型"
@@ -232,25 +256,16 @@ export default function AiFeedbackPage() {
               {...bind('status', (v) => String(v))}
               width={140}
             />
-            <FilterSelect
-              placeholder="全部模型"
-              items={modelOptions}
-              {...bind('model')}
-              width={160}
-              filter
-            />
+            <FilterSelect placeholder="全部模型" items={modelOptions} {...bind('model')} width={160} filter />
             <DateRangeFilter type="dateRange" {...bind('timeRange')} />
           </>
-        )}
+        }
         onSearch={handleSearch}
         onReset={handleReset}
         actions={renderExportButton()}
         filterTitle="反馈筛选"
       />
-      <ConfigurableTable<AiFeedbackItem>
-        columns={columns}
-        {...tableProps}
-      />
+      <ConfigurableTable<AiFeedbackItem> columns={columns} {...tableProps} />
       <AppModal
         title="处理反馈"
         visible={modalVisible}

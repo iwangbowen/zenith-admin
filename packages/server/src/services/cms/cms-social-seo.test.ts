@@ -19,7 +19,10 @@ const site = {
 describe('CMS social SEO rendering behavior', () => {
   it('uses readable fallback metadata for empty or whitespace overrides', () => {
     expect(mergeSeo(site, { title: ' ', description: '', ogTitle: '', twitterTitle: '  ' })).toMatchObject({
-      title: 'Zenith CMS', description: 'CMS 平台', ogTitle: 'Zenith CMS', twitterTitle: 'Zenith CMS',
+      title: 'Zenith CMS',
+      description: 'CMS 平台',
+      ogTitle: 'Zenith CMS',
+      twitterTitle: 'Zenith CMS',
     });
   });
 });

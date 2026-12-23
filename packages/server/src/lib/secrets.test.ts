@@ -84,31 +84,64 @@ describe('resolveRuntimeSecrets / collectRuntimeSecretErrors', () => {
 
   it('development：缺省项回落内置开发密钥并记录，显式配置的照用', () => {
     const r = resolveRuntimeSecrets({ nodeEnv: 'development', jwtSecret: undefined, fieldEncryptionKey: '' });
-    expect(r).toEqual({ jwtSecret: DEV_JWT_SECRET, fieldEncryptionKey: DEV_FIELD_ENCRYPTION_KEY, devDefaults: ['JWT_SECRET', 'FIELD_ENCRYPTION_KEY'] });
+    expect(r).toEqual({
+      jwtSecret: DEV_JWT_SECRET,
+      fieldEncryptionKey: DEV_FIELD_ENCRYPTION_KEY,
+      devDefaults: ['JWT_SECRET', 'FIELD_ENCRYPTION_KEY'],
+    });
 
-    const partial = resolveRuntimeSecrets({ nodeEnv: 'development', jwtSecret: ` ${jwt} `, fieldEncryptionKey: undefined });
-    expect(partial).toEqual({ jwtSecret: jwt, fieldEncryptionKey: DEV_FIELD_ENCRYPTION_KEY, devDefaults: ['FIELD_ENCRYPTION_KEY'] });
-    expect(collectRuntimeSecretErrors({ nodeEnv: 'development', jwtSecret: undefined, fieldEncryptionKey: undefined })).toEqual([]);
+    const partial = resolveRuntimeSecrets({
+      nodeEnv: 'development',
+      jwtSecret: ` ${jwt} `,
+      fieldEncryptionKey: undefined,
+    });
+    expect(partial).toEqual({
+      jwtSecret: jwt,
+      fieldEncryptionKey: DEV_FIELD_ENCRYPTION_KEY,
+      devDefaults: ['FIELD_ENCRYPTION_KEY'],
+    });
+    expect(
+      collectRuntimeSecretErrors({ nodeEnv: 'development', jwtSecret: undefined, fieldEncryptionKey: undefined }),
+    ).toEqual([]);
   });
 
-  it.each(['production', 'test', 'staging', undefined, ''])('非 development（NODE_ENV=%j）：不回落，缺失即报错', (nodeEnv) => {
-    const r = resolveRuntimeSecrets({ nodeEnv, jwtSecret: undefined, fieldEncryptionKey: undefined });
-    expect(r).toEqual({ jwtSecret: '', fieldEncryptionKey: '', devDefaults: [] });
-    const errors = collectRuntimeSecretErrors({ nodeEnv, jwtSecret: undefined, fieldEncryptionKey: undefined });
-    expect(errors).toHaveLength(2);
-    expect(errors[0]).toMatch(/JWT_SECRET/);
-    expect(errors[1]).toMatch(/FIELD_ENCRYPTION_KEY/);
-  });
+  it.each(['production', 'test', 'staging', undefined, ''])(
+    '非 development（NODE_ENV=%j）：不回落，缺失即报错',
+    (nodeEnv) => {
+      const r = resolveRuntimeSecrets({ nodeEnv, jwtSecret: undefined, fieldEncryptionKey: undefined });
+      expect(r).toEqual({ jwtSecret: '', fieldEncryptionKey: '', devDefaults: [] });
+      const errors = collectRuntimeSecretErrors({ nodeEnv, jwtSecret: undefined, fieldEncryptionKey: undefined });
+      expect(errors).toHaveLength(2);
+      expect(errors[0]).toMatch(/JWT_SECRET/);
+      expect(errors[1]).toMatch(/FIELD_ENCRYPTION_KEY/);
+    },
+  );
 
   it('production：把内置开发密钥 / 历史默认值当真实密钥 → 报错', () => {
-    expect(collectRuntimeSecretErrors({ nodeEnv: 'production', jwtSecret: DEV_JWT_SECRET, fieldEncryptionKey: DEV_FIELD_ENCRYPTION_KEY })).toHaveLength(2);
-    expect(collectRuntimeSecretErrors({ nodeEnv: 'production', jwtSecret: 'zenith-admin-secret', fieldEncryptionKey: field })).toEqual([
-      expect.stringMatching(/JWT_SECRET/),
-    ]);
+    expect(
+      collectRuntimeSecretErrors({
+        nodeEnv: 'production',
+        jwtSecret: DEV_JWT_SECRET,
+        fieldEncryptionKey: DEV_FIELD_ENCRYPTION_KEY,
+      }),
+    ).toHaveLength(2);
+    expect(
+      collectRuntimeSecretErrors({
+        nodeEnv: 'production',
+        jwtSecret: 'zenith-admin-secret',
+        fieldEncryptionKey: field,
+      }),
+    ).toEqual([expect.stringMatching(/JWT_SECRET/)]);
   });
 
   it('production：合规值通过', () => {
-    expect(collectRuntimeSecretErrors({ nodeEnv: 'production', jwtSecret: jwt, fieldEncryptionKey: field })).toEqual([]);
-    expect(resolveRuntimeSecrets({ nodeEnv: 'production', jwtSecret: jwt, fieldEncryptionKey: field })).toEqual({ jwtSecret: jwt, fieldEncryptionKey: field, devDefaults: [] });
+    expect(collectRuntimeSecretErrors({ nodeEnv: 'production', jwtSecret: jwt, fieldEncryptionKey: field })).toEqual(
+      [],
+    );
+    expect(resolveRuntimeSecrets({ nodeEnv: 'production', jwtSecret: jwt, fieldEncryptionKey: field })).toEqual({
+      jwtSecret: jwt,
+      fieldEncryptionKey: field,
+      devDefaults: [],
+    });
   });
 });

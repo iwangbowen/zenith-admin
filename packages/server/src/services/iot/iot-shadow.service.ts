@@ -8,7 +8,13 @@
 import { HTTPException } from 'hono/http-exception';
 import { requireRow } from '../../lib/db-assert';
 import { eq, sql } from 'drizzle-orm';
-import { iotDeviceShadowSchema, type IotDesiredPayload, type IotDeviceShadow, type IotMetricValue, type SetIotDesiredInput } from '@zenith/shared/iot';
+import {
+  iotDeviceShadowSchema,
+  type IotDesiredPayload,
+  type IotDeviceShadow,
+  type IotMetricValue,
+  type SetIotDesiredInput,
+} from '@zenith/shared/iot';
 import { pickEntity } from '../../lib/entity-map';
 import { db } from '../../db';
 import { iotDeviceState, type IotDeviceRow, type IotDeviceStateRow, type IotProductPropertyRow } from '../../db/schema';
@@ -24,8 +30,7 @@ export function mapIotShadow(row: IotDeviceStateRow): IotDeviceShadow {
 async function loadStateRow(deviceId: number): Promise<IotDeviceStateRow> {
   const [row] = await db.select().from(iotDeviceState).where(eq(iotDeviceState.deviceId, deviceId)).limit(1);
   if (row) return row;
-  const [created] = await db.insert(iotDeviceState).values({ deviceId })
-    .onConflictDoNothing().returning();
+  const [created] = await db.insert(iotDeviceState).values({ deviceId }).onConflictDoNothing().returning();
   if (created) return created;
   const [again] = await db.select().from(iotDeviceState).where(eq(iotDeviceState.deviceId, deviceId)).limit(1);
   return again;
@@ -41,8 +46,10 @@ function validateDesiredValue(prop: IotProductPropertyRow, value: IotMetricValue
   switch (prop.dataType) {
     case 'number': {
       if (typeof value !== 'number') return `属性 ${prop.identifier} 需要数值`;
-      if (prop.minValue != null && value < prop.minValue) return `属性 ${prop.identifier} 低于量程下限 ${prop.minValue}`;
-      if (prop.maxValue != null && value > prop.maxValue) return `属性 ${prop.identifier} 超出量程上限 ${prop.maxValue}`;
+      if (prop.minValue != null && value < prop.minValue)
+        return `属性 ${prop.identifier} 低于量程下限 ${prop.minValue}`;
+      if (prop.maxValue != null && value > prop.maxValue)
+        return `属性 ${prop.identifier} 超出量程上限 ${prop.maxValue}`;
       return null;
     }
     case 'boolean':
@@ -79,16 +86,25 @@ export async function setIotDesiredForDevice(device: IotDeviceRow, input: SetIot
   }
 
   await loadStateRow(device.id);
-  const [row] = await db.update(iotDeviceState).set({
-    desired: sql`${iotDeviceState.desired} || ${JSON.stringify(input.desired)}::jsonb`,
-    desiredVersion: sql`${iotDeviceState.desiredVersion} + 1`,
-    desiredAt: new Date(),
-  }).where(eq(iotDeviceState.deviceId, device.id)).returning();
+  const [row] = await db
+    .update(iotDeviceState)
+    .set({
+      desired: sql`${iotDeviceState.desired} || ${JSON.stringify(input.desired)}::jsonb`,
+      desiredVersion: sql`${iotDeviceState.desiredVersion} + 1`,
+      desiredAt: new Date(),
+    })
+    .where(eq(iotDeviceState.deviceId, device.id))
+    .returning();
 
   pushDesiredToDevice(device.sn, { version: row.desiredVersion, desired: row.desired ?? {} });
   pushIotRealtime({
     type: 'iot:shadow',
-    payload: { deviceId: device.id, reported: row.reported ?? {}, desired: row.desired ?? {}, desiredVersion: row.desiredVersion },
+    payload: {
+      deviceId: device.id,
+      reported: row.reported ?? {},
+      desired: row.desired ?? {},
+      desiredVersion: row.desiredVersion,
+    },
   });
   return mapIotShadow(row);
 }
@@ -97,11 +113,15 @@ export async function setIotDesiredForDevice(device: IotDeviceRow, input: SetIot
 export async function clearIotDesired(deviceId: number) {
   const device = await ensureIotDeviceExists(deviceId);
   await loadStateRow(deviceId);
-  const [row] = await db.update(iotDeviceState).set({
-    desired: {},
-    desiredVersion: sql`${iotDeviceState.desiredVersion} + 1`,
-    desiredAt: new Date(),
-  }).where(eq(iotDeviceState.deviceId, deviceId)).returning();
+  const [row] = await db
+    .update(iotDeviceState)
+    .set({
+      desired: {},
+      desiredVersion: sql`${iotDeviceState.desiredVersion} + 1`,
+      desiredAt: new Date(),
+    })
+    .where(eq(iotDeviceState.deviceId, deviceId))
+    .returning();
   pushDesiredToDevice(device.sn, { version: row.desiredVersion, desired: {} });
   return mapIotShadow(row);
 }
@@ -130,7 +150,9 @@ export async function mergeIotReportedBatch(patches: IotReportedPatch[]): Promis
   if (entries.length === 0) return results;
   // ISO 时刻直接写入 timestamptz 列
   const values = sql.join(
-    entries.map((p) => sql`(${p.deviceId}, ${JSON.stringify(p.metrics)}::jsonb, ${p.reportedAt.toISOString()}::timestamptz)`),
+    entries.map(
+      (p) => sql`(${p.deviceId}, ${JSON.stringify(p.metrics)}::jsonb, ${p.reportedAt.toISOString()}::timestamptz)`,
+    ),
     sql`, `,
   );
   const merged = sql`CASE
@@ -150,7 +172,12 @@ export async function mergeIotReportedBatch(patches: IotReportedPatch[]): Promis
       updated_at = now()
     RETURNING device_id, reported, desired, desired_version
   `);
-  type Row = { device_id: number; reported: Record<string, IotMetricValue> | null; desired: Record<string, IotMetricValue> | null; desired_version: number };
+  type Row = {
+    device_id: number;
+    reported: Record<string, IotMetricValue> | null;
+    desired: Record<string, IotMetricValue> | null;
+    desired_version: number;
+  };
   for (const row of rows as unknown as Row[]) {
     const deviceId = Number(row.device_id);
     const result: IotReportedMergeResult = {
@@ -176,8 +203,11 @@ export async function mergeIotReported(
 
 /** 设备侧待同步期望值（WS 上线补推 / 心跳响应捎带）；为空返回 null */
 export async function getIotDesiredPayload(device: IotDeviceRow): Promise<IotDesiredPayload | null> {
-  const [row] = await db.select({ desired: iotDeviceState.desired, version: iotDeviceState.desiredVersion })
-    .from(iotDeviceState).where(eq(iotDeviceState.deviceId, device.id)).limit(1);
+  const [row] = await db
+    .select({ desired: iotDeviceState.desired, version: iotDeviceState.desiredVersion })
+    .from(iotDeviceState)
+    .where(eq(iotDeviceState.deviceId, device.id))
+    .limit(1);
   if (!row || !row.desired || Object.keys(row.desired).length === 0) return null;
   return { version: row.version, desired: row.desired };
 }

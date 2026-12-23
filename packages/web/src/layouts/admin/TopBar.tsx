@@ -43,7 +43,14 @@ export function TopBar({
         <button
           type="button"
           className="admin-topbar__brand"
-          style={{ cursor: 'pointer', background: 'transparent', border: 0, padding: 0, font: 'inherit', color: 'inherit' }}
+          style={{
+            cursor: 'pointer',
+            background: 'transparent',
+            border: 0,
+            padding: 0,
+            font: 'inherit',
+            color: 'inherit',
+          }}
           onClick={navigateHome}
           onKeyDown={handleNavigateHomeKey}
         >

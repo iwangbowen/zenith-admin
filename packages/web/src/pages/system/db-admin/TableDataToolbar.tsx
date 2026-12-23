@@ -1,30 +1,10 @@
-import {
-  Button,
-  Input,
-  Space,
-  Tag,
-  Toast,
-  Typography,
-} from '@douyinfe/semi-ui';
-import {
-  ChevronDown,
-  ChevronUp,
-  Code,
-  Plus,
-  Search,
-  SlidersHorizontal,
-  Upload,
-} from 'lucide-react';
+import { Button, Input, Space, Tag, Toast, Typography } from '@douyinfe/semi-ui';
+import { ChevronDown, ChevronUp, Code, Plus, Search, SlidersHorizontal, Upload } from 'lucide-react';
 import type { DbAdminBrowseCriteria } from '@zenith/shared/ops';
 import type { DataGridColumn, DataGridHandle } from '@/components/data-grid';
 import { TableExportMenu } from './TableExportMenu';
 import { TableStructure } from './db-admin-helpers';
-import {
-  browseRuleLabel,
-  browseSortLabel,
-  type TableBrowseState,
-  type WorkspaceTableTab,
-} from './table-workspace';
+import { browseRuleLabel, browseSortLabel, type TableBrowseState, type WorkspaceTableTab } from './table-workspace';
 
 const { Text } = Typography;
 
@@ -169,8 +149,15 @@ export function TableDataToolbar({
             onClear={clearSearch}
             className="db-admin-data-toolbar__search"
           />
-          <Button size="small" onClick={() => handleRunSearch(tab.searchInput)}>搜索</Button>
-          <Button size="small" icon={<SlidersHorizontal size={14} />} disabled={!structure} onClick={() => setFilterSheetOpen(true)}>
+          <Button size="small" onClick={() => handleRunSearch(tab.searchInput)}>
+            搜索
+          </Button>
+          <Button
+            size="small"
+            icon={<SlidersHorizontal size={14} />}
+            disabled={!structure}
+            onClick={() => setFilterSheetOpen(true)}
+          >
             {activeFilterCount ? `筛选（${activeFilterCount}）` : '筛选'}
           </Button>
           {(browse.sort.length > 0 || activeFilterCount > 0 || browse.search) && (
@@ -180,7 +167,9 @@ export function TableDataToolbar({
               aria-label="清除搜索、筛选和排序"
               title="清除搜索、筛选和排序"
               onClick={handleRowsResetAll}
-            >重置</Button>
+            >
+              重置
+            </Button>
           )}
         </Space>
         <Space wrap spacing={6} className="db-admin-data-toolbar__actions">
@@ -190,7 +179,9 @@ export function TableDataToolbar({
             loading={sqlLoading}
             disabled={!canQuery}
             onClick={() => void handleOpenBrowseSql()}
-          >查看 SQL</Button>
+          >
+            查看 SQL
+          </Button>
           {canExport && (
             <TableExportMenu
               schema={schema}
@@ -198,7 +189,9 @@ export function TableDataToolbar({
               criteria={criteria}
               rows={rowsData.rows}
               visibleColumns={gridRef.current?.getVisibleColumns() ?? gridColumns}
-              getSelection={() => gridRef.current?.getSelectionSnapshot() ?? { mode: 'none', rowIndexes: [], matrix: [], cellCount: 0 }}
+              getSelection={() =>
+                gridRef.current?.getSelectionSnapshot() ?? { mode: 'none', rowIndexes: [], matrix: [], cellCount: 0 }
+              }
               getSelectionRows={() => gridRef.current?.getSourceRows() ?? rowsData.rows}
               hasMore={rowsData.hasMore || rowsData.limitReached}
               hasDrafts={pendingCount > 0}
@@ -206,12 +199,9 @@ export function TableDataToolbar({
             />
           )}
           {canWrite && isWritableTable && (
-            <Button
-              size="small"
-              icon={<Upload size={14} />}
-              onClick={() => setImportOpen(true)}
-              disabled={!structure}
-            >导入</Button>
+            <Button size="small" icon={<Upload size={14} />} onClick={() => setImportOpen(true)} disabled={!structure}>
+              导入
+            </Button>
           )}
           {canInsertRows && (
             <Button
@@ -229,7 +219,9 @@ export function TableDataToolbar({
                 else openCreateRow();
               }}
               disabled={!structure || pendingSaving || reviewOpen}
-            >新增行</Button>
+            >
+              新增行
+            </Button>
           )}
         </Space>
       </div>
@@ -237,17 +229,19 @@ export function TableDataToolbar({
         <div className="db-admin-active-filters" aria-label="生效条件">
           {browse.search && (
             <Tag closable onClose={clearSearch}>
-              <span className="db-admin-filter-tag" title={browse.search}>搜索 · {browse.search}</span>
+              <span className="db-admin-filter-tag" title={browse.search}>
+                搜索 · {browse.search}
+              </span>
             </Tag>
           )}
-          {browse.rules.length > 1 && (
-            <Tag>{browse.join === 'and' ? '满足全部条件' : '满足任一条件'}</Tag>
-          )}
+          {browse.rules.length > 1 && <Tag>{browse.join === 'and' ? '满足全部条件' : '满足任一条件'}</Tag>}
           {browse.rules.map((rule, index) => {
             const label = browseRuleLabel(rule);
             return (
               <Tag key={`rule-${rule.column}-${rule.op}-${index}`} closable onClose={() => handleRemoveRule(index)}>
-                <span className="db-admin-filter-tag" title={label}>{label}</span>
+                <span className="db-admin-filter-tag" title={label}>
+                  {label}
+                </span>
               </Tag>
             );
           })}
@@ -255,13 +249,17 @@ export function TableDataToolbar({
             const label = `排序 · ${browseSortLabel(sort)}`;
             return (
               <Tag key={`sort-${sort.column}-${sort.dir}-${index}`} closable onClose={() => handleRemoveSort(index)}>
-                <span className="db-admin-filter-tag" title={label}>{label}</span>
+                <span className="db-admin-filter-tag" title={label}>
+                  {label}
+                </span>
               </Tag>
             );
           })}
           {activeWhere && (
             <Tag closable onClose={() => onPatchBrowse(tabKey, { where: '' })}>
-              <span className="db-admin-filter-tag" title={activeWhere}>SQL · {activeWhere}</span>
+              <span className="db-admin-filter-tag" title={activeWhere}>
+                SQL · {activeWhere}
+              </span>
             </Tag>
           )}
         </div>

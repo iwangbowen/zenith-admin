@@ -7,11 +7,7 @@ import { enqueueCmsPublishOutboxes, insertCmsPublishOutbox } from './cms-publish
 import { acquireCmsSitePublishLock, cmsSiteFencePayload } from './cms-site-publish-lock.service';
 
 /** Public configuration is embedded in every rendered page; refresh site-wide. */
-export async function refreshCmsPublicConfiguration(
-  siteId: number,
-  reason: string,
-  eventKey: string,
-): Promise<void> {
+export async function refreshCmsPublicConfiguration(siteId: number, reason: string, eventKey: string): Promise<void> {
   // The caller's key is descriptive (usually an updatedAt timestamp), not a
   // durable idempotency token.  A mutation can legitimately happen twice in
   // one millisecond, so every committed mutation gets its own event nonce.
@@ -26,12 +22,16 @@ export async function refreshCmsPublicConfiguration(
         await acquireCmsSitePublishLock(tx, siteId);
         const [site] = await tx.select().from(cmsSites).where(eq(cmsSites.id, siteId)).for('update').limit(1);
         if (!site) throw new Error(`CMS site #${siteId} does not exist`);
-        return insertCmsPublishOutbox(tx, {
-          siteId,
-          targetType: 'site',
-          ...await cmsSiteFencePayload(tx, site),
-          reason,
-        }, `public-config:${siteId}:${mutationEventKey}`);
+        return insertCmsPublishOutbox(
+          tx,
+          {
+            siteId,
+            targetType: 'site',
+            ...(await cmsSiteFencePayload(tx, site)),
+            reason,
+          },
+          `public-config:${siteId}:${mutationEventKey}`,
+        );
       });
     } catch (error) {
       lastError = error;

@@ -1,7 +1,11 @@
 import { CMS_CONTENT_STATUS_LABELS, cmsContentListQuery } from '@zenith/shared/cms';
 import { db } from '../../../db/index';
 import { cmsContents } from '../../../db/schema';
-import { buildCmsContentListWhere, loadCmsContentListRows, type CmsContentListFilter } from '../cms-contents-query.service';
+import {
+  buildCmsContentListWhere,
+  loadCmsContentListRows,
+  type CmsContentListFilter,
+} from '../cms-contents-query.service';
 import { defineExport } from '../../../lib/export-center/registry';
 import { RETENTION_7_DAYS } from '../../../lib/export-center/presets';
 import { DEFAULT_EXPORT_EXECUTION, type ExportColumn } from '../../../lib/export-center/types';
@@ -36,9 +40,13 @@ const filterSchema = cmsContentListQuery.omit({ page: true, pageSize: true });
 
 /** JSON 导出参数按 HTTP 查询的标量形式解析；筛选集合直接派生自列表契约，避免逐字段漏传。 */
 function normalizeQuery(query: Record<string, unknown>): CmsContentListFilter {
-  return filterSchema.parse(Object.fromEntries(Object.entries(query)
-    .filter(([, value]) => value != null && value !== '')
-    .map(([key, value]) => [key, typeof value === 'boolean' ? String(value) : value])));
+  return filterSchema.parse(
+    Object.fromEntries(
+      Object.entries(query)
+        .filter(([, value]) => value != null && value !== '')
+        .map(([key, value]) => [key, typeof value === 'boolean' ? String(value) : value]),
+    ),
+  );
 }
 
 async function loadRows(query: Record<string, unknown>): Promise<CmsContentExportRow[]> {
@@ -51,7 +59,9 @@ async function loadRows(query: Record<string, unknown>): Promise<CmsContentExpor
     author: content.author ?? '',
     source: content.source ?? '',
     statusText: CMS_CONTENT_STATUS_LABELS[content.status] ?? content.status,
-    flags: [content.isTop ? '置顶' : '', content.isRecommend ? '推荐' : '', content.isHot ? '热门' : ''].filter(Boolean).join('/'),
+    flags: [content.isTop ? '置顶' : '', content.isRecommend ? '推荐' : '', content.isHot ? '热门' : '']
+      .filter(Boolean)
+      .join('/'),
     viewCount: content.viewCount,
     publishedAt: content.publishedAt,
     createdAt: content.createdAt,

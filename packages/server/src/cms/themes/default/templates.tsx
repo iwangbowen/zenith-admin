@@ -1,20 +1,44 @@
 import { CmsFollowButton, Layout } from './Layout';
 import type { CSSProperties } from 'react';
 import type { CmsContentAttachment, CmsTitleStyle } from '@zenith/shared/cms';
-import { CMS_HOME_SECTION_SOURCE_LABELS, cmsHomeSectionsSchema, cmsModelDisplayFor, validateCmsModelDisplay, type CmsHomeSection } from '@zenith/shared/cms';
+import {
+  CMS_HOME_SECTION_SOURCE_LABELS,
+  cmsHomeSectionsSchema,
+  cmsModelDisplayFor,
+  validateCmsModelDisplay,
+  type CmsHomeSection,
+} from '@zenith/shared/cms';
 import { ModelDisplayCard } from './ModelDisplayCard';
 import type {
-  CmsBaseContext, CmsContentItem, CmsHomeContext, CmsListContext,
-  CmsDetailContext, CmsPageContext, CmsSearchContext, CmsNotFoundContext,
-  CmsTagPageContext, CmsCustomPageContext,
+  CmsBaseContext,
+  CmsContentItem,
+  CmsHomeContext,
+  CmsListContext,
+  CmsDetailContext,
+  CmsPageContext,
+  CmsSearchContext,
+  CmsNotFoundContext,
+  CmsTagPageContext,
+  CmsCustomPageContext,
   CmsInteractionPageContext,
 } from '../types';
-import {
-  resolveCmsRenderedPagePath,
-  signCmsAdRenderProof,
-} from '../../../services/cms/cms-ad-render-proof';
+import { resolveCmsRenderedPagePath, signCmsAdRenderProof } from '../../../services/cms/cms-ad-render-proof';
 import { renderCmsWidgetHtml } from '../widgets';
-import { ArticleNav, Breadcrumbs, FrontForm, MediaBlock, ModelFieldTable, Pagination, RelatedArticles, PublishedDate, SinglePageArticle, TagLinks, externalLinkProps, SearchResultLink, SearchResultList } from '../_shared';
+import {
+  ArticleNav,
+  Breadcrumbs,
+  FrontForm,
+  MediaBlock,
+  ModelFieldTable,
+  Pagination,
+  RelatedArticles,
+  PublishedDate,
+  SinglePageArticle,
+  TagLinks,
+  externalLinkProps,
+  SearchResultLink,
+  SearchResultList,
+} from '../_shared';
 import { BodyPagination, CommentsBlock, InteractionBar } from '../_shared/content-engagement';
 import { defineHomeTemplate } from '../sdk';
 import type { CmsThemeContentCollection } from '../types';
@@ -64,34 +88,44 @@ function ContentItemRow({ item, homeVariant }: { item: CmsContentItem; homeVaria
   const badge = typeBadgeText(item);
   return (
     <div className={homeVariant ? `content-item home-content-${homeVariant}` : 'content-item'}>
-      {cover && homeVariant !== 'compact' ? <img className="thumb" src={cover} srcSet={item.coverSrcSet} sizes="(max-width: 640px) 90vw, 360px" style={item.coverPosition ? { objectPosition: item.coverPosition } : undefined} alt={item.title} loading="lazy" /> : null}
+      {cover && homeVariant !== 'compact' ? (
+        <img
+          className="thumb"
+          src={cover}
+          srcSet={item.coverSrcSet}
+          sizes="(max-width: 640px) 90vw, 360px"
+          style={item.coverPosition ? { objectPosition: item.coverPosition } : undefined}
+          alt={item.title}
+          loading="lazy"
+        />
+      ) : null}
       <div className={homeVariant ? 'home-content-text' : undefined}>
         <h3>
           {item.isTop ? <span className="badge">置顶</span> : null}
           {item.isHot ? <span className="badge hot">热门</span> : null}
           {badge ? <span className="badge type">{badge}</span> : null}
-          <a
-            href={item.url}
-            style={titleStyleOf(item.titleStyle)}
-            {...externalLinkProps(item.isExternal)}
-          >
-            {item.title}{item.isExternal ? ' ↗' : ''}
+          <a href={item.url} style={titleStyleOf(item.titleStyle)} {...externalLinkProps(item.isExternal)}>
+            {item.title}
+            {item.isExternal ? ' ↗' : ''}
           </a>
         </h3>
         {item.summary && homeVariant !== 'compact' ? <div className="summary">{item.summary}</div> : null}
         <div className="meta">
-          {homeVariant ? <PublishedDate value={item.publishedAt} /> : <>
-            {item.author ? <span>{item.author}</span> : null}
-            {item.source ? <span>来源：{item.source}</span> : null}
-            {item.publishedAt ? <time>{item.publishedAt}</time> : null}
-            <span>{item.viewCount} 阅读</span>
-          </>}
+          {homeVariant ? (
+            <PublishedDate value={item.publishedAt} />
+          ) : (
+            <>
+              {item.author ? <span>{item.author}</span> : null}
+              {item.source ? <span>来源：{item.source}</span> : null}
+              {item.publishedAt ? <time>{item.publishedAt}</time> : null}
+              <span>{item.viewCount} 阅读</span>
+            </>
+          )}
         </div>
       </div>
     </div>
   );
 }
-
 
 /** 广告位：图片广告渲染图片，无图广告渲染文字条；点击经由计数中转 302 跳转 */
 function AdSlot({ ctx, code }: { ctx: CmsBaseContext; code: string }) {
@@ -139,15 +173,30 @@ export const HomeTemplate = defineHomeTemplate({
   load: async ({ cms, site }) => {
     const parsed = cmsHomeSectionsSchema.safeParse(site.themeConfig.homeSections ?? []);
     const sections = parsed.success ? parsed.data : [];
-    const channelBlocks = await Promise.all(sections.map(async (section) => ({
-      ...await cms.contents.list({ channelId: section.channelId ?? undefined, collectionId: section.source === 'collection' ? section.collectionId ?? undefined : undefined, limit: section.count, recommend: section.source === 'recommended', hot: section.source === 'hot' }), section,
-    })));
+    const channelBlocks = await Promise.all(
+      sections.map(async (section) => ({
+        ...(await cms.contents.list({
+          channelId: section.channelId ?? undefined,
+          collectionId: section.source === 'collection' ? (section.collectionId ?? undefined) : undefined,
+          limit: section.count,
+          recommend: section.source === 'recommended',
+          hot: section.source === 'hot',
+        })),
+        section,
+      })),
+    );
     return { channelBlocks };
   },
   Component: ({ data, ...ctx }) => <IndexBody ctx={ctx} channelBlocks={data.channelBlocks} />,
 });
 
-function IndexBody({ ctx, channelBlocks }: { ctx: CmsHomeContext; channelBlocks: (CmsThemeContentCollection & { section?: CmsHomeSection })[] }) {
+function IndexBody({
+  ctx,
+  channelBlocks,
+}: {
+  ctx: CmsHomeContext;
+  channelBlocks: (CmsThemeContentCollection & { section?: CmsHomeSection })[];
+}) {
   const bannerImage = typeof ctx.site.themeConfig.bannerImage === 'string' ? ctx.site.themeConfig.bannerImage : null;
   const bannerLink = typeof ctx.site.themeConfig.bannerLink === 'string' ? ctx.site.themeConfig.bannerLink : null;
   const showHot = ctx.site.themeConfig.showHotSection !== false;
@@ -156,9 +205,13 @@ function IndexBody({ ctx, channelBlocks }: { ctx: CmsHomeContext; channelBlocks:
     <Layout ctx={ctx} currentUrl={`${ctx.baseUrl}/`}>
       {bannerImage ? (
         <div className="home-banner">
-          {bannerLink
-            ? <a href={bannerLink} target="_blank" rel="noopener noreferrer"><img src={bannerImage} alt={`${ctx.site.name}首页横幅`} /></a>
-            : <img src={bannerImage} alt={`${ctx.site.name}首页横幅`} />}
+          {bannerLink ? (
+            <a href={bannerLink} target="_blank" rel="noopener noreferrer">
+              <img src={bannerImage} alt={`${ctx.site.name}首页横幅`} />
+            </a>
+          ) : (
+            <img src={bannerImage} alt={`${ctx.site.name}首页横幅`} />
+          )}
         </div>
       ) : (
         <div className="home-hero">
@@ -167,58 +220,122 @@ function IndexBody({ ctx, channelBlocks }: { ctx: CmsHomeContext; channelBlocks:
         </div>
       )}
       <AdSlot ctx={ctx} code="home-ad" />
-      <div className={`home-grid${channelBlocks.length ? ' home-grid-channels' : ''}${hasSidebar ? '' : ' home-grid-full'}`}>
+      <div
+        className={`home-grid${channelBlocks.length ? ' home-grid-channels' : ''}${hasSidebar ? '' : ' home-grid-full'}`}
+      >
         <div className="home-main">
-          {ctx.themeSlots?.['home.main'] ? <div className="home-main-widget" dangerouslySetInnerHTML={{ __html: renderCmsWidgetHtml(ctx.themeSlots['home.main']) }} /> : null}
+          {ctx.themeSlots?.['home.main'] ? (
+            <div
+              className="home-main-widget"
+              dangerouslySetInnerHTML={{ __html: renderCmsWidgetHtml(ctx.themeSlots['home.main']) }}
+            />
+          ) : null}
           {channelBlocks.length > 0 ? (
-            <div className="home-channel-grid">{channelBlocks.map((block, blockIndex) => (
-              <section data-cms-placement="home.main" data-cms-block-id={block.section?.id ?? `channel-${block.channel?.id ?? blockIndex}`} data-cms-component-name={block.section?.title || block.channel?.name} className="home-channel-block" key={block.section?.id ?? `${block.channel?.code}-${blockIndex}`} data-style={block.section?.style ?? 'feature-list'} aria-labelledby={`home-channel-${block.channel?.id ?? 'all'}-${blockIndex}`}
-                style={{ '--home-image-ratio': block.section?.imageRatio === 'square' ? '1 / 1' : block.section?.imageRatio === 'portrait' ? '3 / 4' : '16 / 9', '--home-image-position': `${block.section?.focusX ?? 50}% ${block.section?.focusY ?? 50}%` } as CSSProperties}>
-                <div className="home-channel-heading">
-                  <h2 className="section-title" id={`home-channel-${block.channel?.id ?? 'all'}-${blockIndex}`}>
-                    <a href={block.channel?.url ?? ctx.searchUrl}>{block.section?.title || block.channel?.name || CMS_HOME_SECTION_SOURCE_LABELS[block.section?.source ?? 'latest']}</a>
-                  </h2>
-                  <a className="home-channel-more" href={block.channel?.url ?? ctx.searchUrl} aria-label={`查看更多${block.section?.title || block.channel?.name || '内容'}`}>查看更多 <span aria-hidden="true">→</span></a>
-                </div>
-                <div className="content-list">
-                  {block.list.length === 0
-                    ? <div className="empty">暂无内容</div>
-                    : block.list.map((item, index) => <ContentItemRow key={item.id} item={item} homeVariant={block.section?.style === 'compact' ? 'compact' : block.section?.style === 'cards' || index === 0 ? 'featured' : 'compact'} />)}
-                </div>
-              </section>
-            ))}</div>
+            <div className="home-channel-grid">
+              {channelBlocks.map((block, blockIndex) => (
+                <section
+                  data-cms-placement="home.main"
+                  data-cms-block-id={block.section?.id ?? `channel-${block.channel?.id ?? blockIndex}`}
+                  data-cms-component-name={block.section?.title || block.channel?.name}
+                  className="home-channel-block"
+                  key={block.section?.id ?? `${block.channel?.code}-${blockIndex}`}
+                  data-style={block.section?.style ?? 'feature-list'}
+                  aria-labelledby={`home-channel-${block.channel?.id ?? 'all'}-${blockIndex}`}
+                  style={
+                    {
+                      '--home-image-ratio':
+                        block.section?.imageRatio === 'square'
+                          ? '1 / 1'
+                          : block.section?.imageRatio === 'portrait'
+                            ? '3 / 4'
+                            : '16 / 9',
+                      '--home-image-position': `${block.section?.focusX ?? 50}% ${block.section?.focusY ?? 50}%`,
+                    } as CSSProperties
+                  }
+                >
+                  <div className="home-channel-heading">
+                    <h2 className="section-title" id={`home-channel-${block.channel?.id ?? 'all'}-${blockIndex}`}>
+                      <a href={block.channel?.url ?? ctx.searchUrl}>
+                        {block.section?.title ||
+                          block.channel?.name ||
+                          CMS_HOME_SECTION_SOURCE_LABELS[block.section?.source ?? 'latest']}
+                      </a>
+                    </h2>
+                    <a
+                      className="home-channel-more"
+                      href={block.channel?.url ?? ctx.searchUrl}
+                      aria-label={`查看更多${block.section?.title || block.channel?.name || '内容'}`}
+                    >
+                      查看更多 <span aria-hidden="true">→</span>
+                    </a>
+                  </div>
+                  <div className="content-list">
+                    {block.list.length === 0 ? (
+                      <div className="empty">暂无内容</div>
+                    ) : (
+                      block.list.map((item, index) => (
+                        <ContentItemRow
+                          key={item.id}
+                          item={item}
+                          homeVariant={
+                            block.section?.style === 'compact'
+                              ? 'compact'
+                              : block.section?.style === 'cards' || index === 0
+                                ? 'featured'
+                                : 'compact'
+                          }
+                        />
+                      ))
+                    )}
+                  </div>
+                </section>
+              ))}
+            </div>
           ) : (
             <>
               <h2 className="section-title">最新发布</h2>
               <div className="content-list">
-                {ctx.latest.length === 0 ? <div className="empty">暂无内容</div> : ctx.latest.map((item) => <ContentItemRow key={item.id} item={item} />)}
+                {ctx.latest.length === 0 ? (
+                  <div className="empty">暂无内容</div>
+                ) : (
+                  ctx.latest.map((item) => <ContentItemRow key={item.id} item={item} />)
+                )}
               </div>
             </>
           )}
         </div>
-        {hasSidebar ? <aside className="home-sidebar" aria-label="延伸阅读">
-          {ctx.homeSidebar ? <div dangerouslySetInnerHTML={{ __html: renderCmsWidgetHtml(ctx.homeSidebar) }} /> : null}
-          {ctx.recommended.length > 0 ? (
-            <div className="side-card">
-              <h2 className="section-title">推荐阅读</h2>
-              <ul className="side-list">
-                {ctx.recommended.map((item) => (
-                  <li key={item.id}><a href={item.url}>{item.title}</a></li>
-                ))}
-              </ul>
-            </div>
-          ) : null}
-          {showHot && ctx.hot.length > 0 ? (
-            <div className="side-card">
-              <h2 className="section-title">热门排行</h2>
-              <ul className="side-list ranked">
-                {ctx.hot.map((item) => (
-                  <li key={item.id}><a href={item.url}>{item.title}</a><time>{item.viewCount} 阅读</time></li>
-                ))}
-              </ul>
-            </div>
-          ) : null}
-        </aside> : null}
+        {hasSidebar ? (
+          <aside className="home-sidebar" aria-label="延伸阅读">
+            {ctx.homeSidebar ? (
+              <div dangerouslySetInnerHTML={{ __html: renderCmsWidgetHtml(ctx.homeSidebar) }} />
+            ) : null}
+            {ctx.recommended.length > 0 ? (
+              <div className="side-card">
+                <h2 className="section-title">推荐阅读</h2>
+                <ul className="side-list">
+                  {ctx.recommended.map((item) => (
+                    <li key={item.id}>
+                      <a href={item.url}>{item.title}</a>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+            {showHot && ctx.hot.length > 0 ? (
+              <div className="side-card">
+                <h2 className="section-title">热门排行</h2>
+                <ul className="side-list ranked">
+                  {ctx.hot.map((item) => (
+                    <li key={item.id}>
+                      <a href={item.url}>{item.title}</a>
+                      <time>{item.viewCount} 阅读</time>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+          </aside>
+        ) : null}
       </div>
     </Layout>
   );
@@ -230,14 +347,13 @@ export function ListTemplate(ctx: CmsListContext) {
     <Layout ctx={ctx} currentUrl={ctx.channel.url}>
       <Breadcrumbs items={ctx.breadcrumbs} />
       <h1 className="page-title">{ctx.channel.name}</h1>
-      <CmsFollowButton
-        siteId={ctx.site.id}
-        subjectType="channel"
-        subjectId={ctx.channel.id}
-        label={ctx.channel.name}
-      />
+      <CmsFollowButton siteId={ctx.site.id} subjectType="channel" subjectId={ctx.channel.id} label={ctx.channel.name} />
       <div className="content-list">
-        {ctx.items.length === 0 ? <div className="empty">该栏目暂无内容</div> : ctx.items.map((item) => <ContentItemRow key={item.id} item={item} />)}
+        {ctx.items.length === 0 ? (
+          <div className="empty">该栏目暂无内容</div>
+        ) : (
+          ctx.items.map((item) => <ContentItemRow key={item.id} item={item} />)
+        )}
       </div>
       <Pagination p={ctx.pagination} />
     </Layout>
@@ -250,7 +366,10 @@ export function ListTemplate(ctx: CmsListContext) {
 function ArticleBody({ ctx }: { ctx: CmsDetailContext }) {
   const { content } = ctx;
   const display = cmsModelDisplayFor(ctx.site.themeConfig, content.modelId);
-  const mapped = display && !validateCmsModelDisplay(display, { id: display.modelId, fields: content.modelFields }).length ? new Set(Object.values(display.fields)) : new Set<string>();
+  const mapped =
+    display && !validateCmsModelDisplay(display, { id: display.modelId, fields: content.modelFields }).length
+      ? new Set(Object.values(display.fields))
+      : new Set<string>();
   const additionalFields = content.modelFields.filter((field) => !mapped.has(field.name));
   return (
     <>
@@ -258,7 +377,12 @@ function ArticleBody({ ctx }: { ctx: CmsDetailContext }) {
       <div className="meta">
         {content.author ? <span>作者：{content.author}</span> : null}
         {content.author ? (
-          <CmsFollowButton siteId={ctx.site.id} subjectType="author" subjectKey={content.author} label={content.author} />
+          <CmsFollowButton
+            siteId={ctx.site.id}
+            subjectType="author"
+            subjectKey={content.author}
+            label={content.author}
+          />
         ) : null}
         {content.source ? <span>来源：{content.source}</span> : null}
         {content.publishedAt ? <time>{content.publishedAt}</time> : null}
@@ -290,7 +414,9 @@ export function DetailTemplate(ctx: CmsDetailContext) {
       </article>
       <ArticleNav prev={content.prev} next={content.next} />
       <RelatedArticles items={ctx.related} heading="h2" />
-      {ctx.themeSlots?.['detail.related'] ? <div dangerouslySetInnerHTML={{ __html: renderCmsWidgetHtml(ctx.themeSlots['detail.related']) }} /> : null}
+      {ctx.themeSlots?.['detail.related'] ? (
+        <div dangerouslySetInnerHTML={{ __html: renderCmsWidgetHtml(ctx.themeSlots['detail.related']) }} />
+      ) : null}
       <CommentsBlock comments={ctx.comments} form={ctx.commentForm} />
     </Layout>
   );
@@ -317,7 +443,9 @@ export function SearchTemplate(ctx: CmsSearchContext) {
         renderItem={(r) => (
           <div className="content-item" key={r.id}>
             <div>
-              <h3><SearchResultLink result={r} baseUrl={ctx.baseUrl} /></h3>
+              <h3>
+                <SearchResultLink result={r} baseUrl={ctx.baseUrl} />
+              </h3>
               <div className="summary" dangerouslySetInnerHTML={{ __html: r.snippet }} />
               <div className="meta">
                 {r.channelName ? <span>{r.channelName}</span> : null}
@@ -337,9 +465,15 @@ export function TagTemplate(ctx: CmsTagPageContext) {
   return (
     <Layout ctx={ctx}>
       <Breadcrumbs items={ctx.breadcrumbs} />
-      <h1 className="page-title">标签：{ctx.tag.name}（{ctx.tag.contentCount}）</h1>
+      <h1 className="page-title">
+        标签：{ctx.tag.name}（{ctx.tag.contentCount}）
+      </h1>
       <div className="content-list">
-        {ctx.items.length === 0 ? <div className="empty">该标签下暂无内容</div> : ctx.items.map((item) => <ContentItemRow key={item.id} item={item} />)}
+        {ctx.items.length === 0 ? (
+          <div className="empty">该标签下暂无内容</div>
+        ) : (
+          ctx.items.map((item) => <ContentItemRow key={item.id} item={item} />)
+        )}
       </div>
       <Pagination p={ctx.pagination} />
     </Layout>
@@ -353,7 +487,9 @@ export function NotFoundTemplate(ctx: CmsNotFoundContext) {
       <div className="empty">
         <h1 className="page-title">404 页面不存在</h1>
         <p>您访问的页面不存在或已下线。</p>
-        <p><a href={`${ctx.baseUrl}/`}>返回首页</a></p>
+        <p>
+          <a href={`${ctx.baseUrl}/`}>返回首页</a>
+        </p>
       </div>
     </Layout>
   );
@@ -389,11 +525,23 @@ export function ListCardTemplate(ctx: CmsListContext) {
       `}</style>
       <Breadcrumbs items={ctx.breadcrumbs} />
       <h1 className="page-title">{ctx.channel.name}</h1>
-      {ctx.items.length === 0 ? <div className="empty">该栏目暂无内容</div> : (
+      {ctx.items.length === 0 ? (
+        <div className="empty">该栏目暂无内容</div>
+      ) : (
         <div className="card-grid">
           {ctx.items.map((item) => (
             <a className="card" key={item.id} href={item.url}>
-              {item.coverImage ? <img className="cover" src={item.coverImage} srcSet={item.coverSrcSet} sizes="(max-width: 640px) 90vw, 33vw" style={item.coverPosition ? { objectPosition: item.coverPosition } : undefined} alt={item.title} loading="lazy" /> : null}
+              {item.coverImage ? (
+                <img
+                  className="cover"
+                  src={item.coverImage}
+                  srcSet={item.coverSrcSet}
+                  sizes="(max-width: 640px) 90vw, 33vw"
+                  style={item.coverPosition ? { objectPosition: item.coverPosition } : undefined}
+                  alt={item.title}
+                  loading="lazy"
+                />
+              ) : null}
               <div className="card-body">
                 <h3 style={titleStyleOf(item.titleStyle)}>
                   {item.isTop ? <span className="badge">置顶</span> : null}
@@ -402,9 +550,13 @@ export function ListCardTemplate(ctx: CmsListContext) {
                 {item.summary ? <div className="summary">{item.summary}</div> : null}
                 {item.modelFields.some((f) => f.displayValue) ? (
                   <div className="card-fields">
-                    {item.modelFields.filter((f) => f.displayValue).map((f) => (
-                      <span key={f.name} title={f.label}>{f.displayValue}</span>
-                    ))}
+                    {item.modelFields
+                      .filter((f) => f.displayValue)
+                      .map((f) => (
+                        <span key={f.name} title={f.label}>
+                          {f.displayValue}
+                        </span>
+                      ))}
                   </div>
                 ) : null}
                 <div className="meta">
@@ -433,7 +585,9 @@ export function ListCompactTemplate(ctx: CmsListContext) {
       `}</style>
       <Breadcrumbs items={ctx.breadcrumbs} />
       <h1 className="page-title">{ctx.channel.name}</h1>
-      {ctx.items.length === 0 ? <div className="empty">该栏目暂无内容</div> : (
+      {ctx.items.length === 0 ? (
+        <div className="empty">该栏目暂无内容</div>
+      ) : (
         <ul className="compact-list">
           {ctx.items.map((item) => (
             <li key={item.id}>
@@ -466,7 +620,9 @@ export function DetailPlainTemplate(ctx: CmsDetailContext) {
         <ArticleBody ctx={ctx} />
       </article>
       <ArticleNav prev={content.prev} next={content.next} />
-      {ctx.themeSlots?.['detail.related'] ? <div dangerouslySetInnerHTML={{ __html: renderCmsWidgetHtml(ctx.themeSlots['detail.related']) }} /> : null}
+      {ctx.themeSlots?.['detail.related'] ? (
+        <div dangerouslySetInnerHTML={{ __html: renderCmsWidgetHtml(ctx.themeSlots['detail.related']) }} />
+      ) : null}
     </Layout>
   );
 }
@@ -481,7 +637,14 @@ export function InteractionTemplate(ctx: CmsInteractionPageContext) {
         <h1>{interaction.title}</h1>
         {interaction.description ? <p className="survey-desc">{interaction.description}</p> : null}
         {interaction.participantScope === 'member' ? <p className="survey-hint">本互动仅限登录会员参与</p> : null}
-        <div className="cms-interaction" data-island="survey" data-site={ctx.site.code} data-site-id={ctx.site.id} data-code={interaction.code} data-member-submit-api={ctx.submit.memberSubmitApi}>
+        <div
+          className="cms-interaction"
+          data-island="survey"
+          data-site={ctx.site.code}
+          data-site-id={ctx.site.id}
+          data-code={interaction.code}
+          data-member-submit-api={ctx.submit.memberSubmitApi}
+        >
           <noscript>请启用 JavaScript 后参与互动。</noscript>
         </div>
       </article>

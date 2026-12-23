@@ -10,7 +10,9 @@ describe('async task status groups', () => {
   it('终态 + 进行中 恰好覆盖全部状态且互不重叠', () => {
     const union = [...ASYNC_TASK_ACTIVE_STATUSES, ...ASYNC_TASK_TERMINAL_STATUSES].sort();
     expect(union).toEqual([...ASYNC_TASK_STATUSES].sort());
-    expect(ASYNC_TASK_ACTIVE_STATUSES.some((s) => (ASYNC_TASK_TERMINAL_STATUSES as readonly string[]).includes(s))).toBe(false);
+    expect(
+      ASYNC_TASK_ACTIVE_STATUSES.some((s) => (ASYNC_TASK_TERMINAL_STATUSES as readonly string[]).includes(s)),
+    ).toBe(false);
   });
 
   it('isAsyncTaskTerminal 只对终态返回 true，空值与未知值返回 false', () => {

@@ -55,5 +55,6 @@ export const opsOverviewHandlers = [
         },
       ]),
       generatedAt: mockDateTime(),
-    })),
+    }),
+  ),
 ];

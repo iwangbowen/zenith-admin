@@ -35,11 +35,19 @@ export function ColumnFilterButton({ column, value, onChange }: ColumnFilterButt
     <div className="db-admin-column-filter">
       <Space vertical align="start" style={{ width: '100%' }}>
         <ColumnFilterFields column={column} filter={draft} onChange={setDraft} onEnter={apply} />
-        {error && draft.value && <Typography.Text type="danger" size="small">{error}</Typography.Text>}
+        {error && draft.value && (
+          <Typography.Text type="danger" size="small">
+            {error}
+          </Typography.Text>
+        )}
       </Space>
       <div style={{ marginTop: 8, display: 'flex', justifyContent: 'space-between' }}>
-        <Button size="small" theme="borderless" onClick={reset}>重置</Button>
-        <Button size="small" theme="solid" type="primary" disabled={Boolean(error)} onClick={apply}>筛选</Button>
+        <Button size="small" theme="borderless" onClick={reset}>
+          重置
+        </Button>
+        <Button size="small" theme="solid" type="primary" disabled={Boolean(error)} onClick={apply}>
+          筛选
+        </Button>
       </div>
     </div>
   );
@@ -58,7 +66,11 @@ export function ColumnFilterButton({ column, value, onChange }: ColumnFilterButt
         type="button"
         className="dg-cell-action"
         aria-label={`筛选 ${column.name}`}
-        style={active ? { color: 'var(--semi-color-primary)', background: 'var(--semi-color-primary-light-default)' } : undefined}
+        style={
+          active
+            ? { color: 'var(--semi-color-primary)', background: 'var(--semi-color-primary-light-default)' }
+            : undefined
+        }
         onClick={(e) => {
           e.stopPropagation();
           if (!visible) setDraft(active ? parseDbAdminColumnFilter(value) : defaultColumnFilter(column));

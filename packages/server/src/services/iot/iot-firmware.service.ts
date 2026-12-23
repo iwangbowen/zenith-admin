@@ -56,7 +56,8 @@ export async function listIotFirmwares(q: QueryOutputOf<typeof iotFirmwareContra
     count: () => db.$count(iotFirmwares, where),
     rows: async () => {
       const rows = await withPagination(
-        db.select({ firmware: iotFirmwares, productName: iotProducts.name })
+        db
+          .select({ firmware: iotFirmwares, productName: iotProducts.name })
           .from(iotFirmwares)
           .leftJoin(iotProducts, eq(iotFirmwares.productId, iotProducts.id))
           .where(where)
@@ -66,15 +67,21 @@ export async function listIotFirmwares(q: QueryOutputOf<typeof iotFirmwareContra
         pageSize,
       );
       const ids = rows.map((r) => r.firmware.id);
-      const taskCounts = ids.length > 0
-        ? await db.select({ firmwareId: iotOtaTasks.firmwareId, cnt: count() })
-          .from(iotOtaTasks).where(inArray(iotOtaTasks.firmwareId, ids)).groupBy(iotOtaTasks.firmwareId)
-        : [];
+      const taskCounts =
+        ids.length > 0
+          ? await db
+              .select({ firmwareId: iotOtaTasks.firmwareId, cnt: count() })
+              .from(iotOtaTasks)
+              .where(inArray(iotOtaTasks.firmwareId, ids))
+              .groupBy(iotOtaTasks.firmwareId)
+          : [];
       const countMap = new Map(taskCounts.map((r) => [r.firmwareId, Number(r.cnt)]));
-      return rows.map((r) => mapIotFirmware(r.firmware, {
-        productName: r.productName,
-        taskCount: countMap.get(r.firmware.id) ?? 0,
-      }));
+      return rows.map((r) =>
+        mapIotFirmware(r.firmware, {
+          productName: r.productName,
+          taskCount: countMap.get(r.firmware.id) ?? 0,
+        }),
+      );
     },
   });
 }
@@ -106,16 +113,19 @@ export async function createIotFirmware(meta: CreateFirmwareMeta, file: File) {
     createdBy: currentUser().userId,
   });
   try {
-    const [row] = await db.insert(iotFirmwares).values({
-      productId: meta.productId,
-      version: meta.version,
-      fileId: uploaded.id,
-      fileName: file.name,
-      size: file.size,
-      sha256,
-      releaseNotes: meta.releaseNotes,
-      tenantId: getCreateTenantId(currentUser()),
-    }).returning();
+    const [row] = await db
+      .insert(iotFirmwares)
+      .values({
+        productId: meta.productId,
+        version: meta.version,
+        fileId: uploaded.id,
+        fileName: file.name,
+        size: file.size,
+        sha256,
+        releaseNotes: meta.releaseNotes,
+        tenantId: getCreateTenantId(currentUser()),
+      })
+      .returning();
     return mapIotFirmware(row);
   } catch (err) {
     // 固件行写入失败时回收刚上传的文件，避免存储残留
@@ -144,11 +154,19 @@ export async function initIotFirmwareUpload(input: InitIotFirmwareUploadInput) {
   await ensureIotProductExists(input.productId);
   if (input.fileSize <= 0) throw new HTTPException(400, { message: '固件文件为空' });
   // 版本唯一在 complete 时才会撞约束，先查一次让用户在传完之前就得到提示
-  const duplicated = await db.$count(iotFirmwares, and(eq(iotFirmwares.productId, input.productId), eq(iotFirmwares.version, input.version)));
+  const duplicated = await db.$count(
+    iotFirmwares,
+    and(eq(iotFirmwares.productId, input.productId), eq(iotFirmwares.version, input.version)),
+  );
   if (duplicated > 0) throw new HTTPException(400, { message: `产品下已存在版本 ${input.version}` });
   return initBusinessUpload({
     module: FIRMWARE_UPLOAD_MODULE,
-    payload: { productId: input.productId, version: input.version, releaseNotes: input.releaseNotes ?? null, fileName: input.fileName },
+    payload: {
+      productId: input.productId,
+      version: input.version,
+      releaseNotes: input.releaseNotes ?? null,
+      fileName: input.fileName,
+    },
     visibility: 'public',
     fileName: input.fileName,
     fileSize: input.fileSize,
@@ -186,16 +204,19 @@ export async function completeIotFirmwareUpload(uploadId: string) {
       const sha256 = file.contentHash;
       if (!sha256) throw new HTTPException(500, { message: '固件摘要计算失败，请重新上传' });
       try {
-        const [row] = await db.insert(iotFirmwares).values({
-          productId: meta.productId,
-          version: meta.version,
-          fileId: file.id,
-          fileName: meta.fileName,
-          size: file.size,
-          sha256,
-          releaseNotes: meta.releaseNotes,
-          tenantId: getCreateTenantId(currentUser()),
-        }).returning();
+        const [row] = await db
+          .insert(iotFirmwares)
+          .values({
+            productId: meta.productId,
+            version: meta.version,
+            fileId: file.id,
+            fileName: meta.fileName,
+            size: file.size,
+            sha256,
+            releaseNotes: meta.releaseNotes,
+            tenantId: getCreateTenantId(currentUser()),
+          })
+          .returning();
         return mapIotFirmware(row);
       } catch (err) {
         rethrowPgUniqueViolation(err, `产品下已存在版本 ${meta.version}`);
@@ -207,10 +228,14 @@ export async function completeIotFirmwareUpload(uploadId: string) {
 
 export async function updateIotFirmware(id: number, data: UpdateIotFirmwareInput) {
   await ensureIotFirmwareExists(id);
-  const [row] = await db.update(iotFirmwares).set({
-    ...(data.releaseNotes !== undefined ? { releaseNotes: data.releaseNotes } : {}),
-    ...(data.status !== undefined ? { status: data.status } : {}),
-  }).where(buildFirmwareWhere({ id })).returning();
+  const [row] = await db
+    .update(iotFirmwares)
+    .set({
+      ...(data.releaseNotes !== undefined ? { releaseNotes: data.releaseNotes } : {}),
+      ...(data.status !== undefined ? { status: data.status } : {}),
+    })
+    .where(buildFirmwareWhere({ id }))
+    .returning();
   return mapIotFirmware(row);
 }
 
@@ -231,7 +256,14 @@ export async function deleteIotFirmware(id: number): Promise<void> {
 /** Detail is independent of the current list page. */
 export async function getIotFirmware(id: number) {
   const row = await ensureIotFirmwareExists(id);
-  const [product] = await db.select({ name: iotProducts.name }).from(iotProducts).where(buildWhere(eq(iotProducts.id, row.productId), tenantCondition(iotProducts, currentUser()))).limit(1);
-  const taskCount = await db.$count(iotOtaTasks, buildWhere(eq(iotOtaTasks.firmwareId, id), tenantCondition(iotOtaTasks, currentUser())));
+  const [product] = await db
+    .select({ name: iotProducts.name })
+    .from(iotProducts)
+    .where(buildWhere(eq(iotProducts.id, row.productId), tenantCondition(iotProducts, currentUser())))
+    .limit(1);
+  const taskCount = await db.$count(
+    iotOtaTasks,
+    buildWhere(eq(iotOtaTasks.firmwareId, id), tenantCondition(iotOtaTasks, currentUser())),
+  );
   return mapIotFirmware(row, { productName: product?.name ?? null, taskCount });
 }

@@ -11,18 +11,42 @@ const execFileAsync = promisify(execFile);
 
 // ─── 磁盘信息（多挂载点，异步、非阻塞） ──────────────────────────────
 const DISK_FS_BLACKLIST = new Set([
-  'tmpfs', 'devtmpfs', 'devpts', 'sysfs', 'proc', 'cgroup', 'cgroup2',
-  'pstore', 'bpf', 'mqueue', 'debugfs', 'tracefs', 'configfs',
-  'fusectl', 'hugetlbfs', 'rpc_pipefs', 'autofs', 'binfmt_misc',
-  'overlay', 'squashfs', 'fuse.snapfuse', 'fuse.lxcfs',
+  'tmpfs',
+  'devtmpfs',
+  'devpts',
+  'sysfs',
+  'proc',
+  'cgroup',
+  'cgroup2',
+  'pstore',
+  'bpf',
+  'mqueue',
+  'debugfs',
+  'tracefs',
+  'configfs',
+  'fusectl',
+  'hugetlbfs',
+  'rpc_pipefs',
+  'autofs',
+  'binfmt_misc',
+  'overlay',
+  'squashfs',
+  'fuse.snapfuse',
+  'fuse.lxcfs',
 ]);
 
 function shouldSkipMount(mount: string, fsType: string): boolean {
   if (DISK_FS_BLACKLIST.has(fsType)) return true;
-  if (mount.startsWith('/snap/') || mount.startsWith('/var/lib/docker/')
-    || mount.startsWith('/run/') || mount.startsWith('/sys/')
-    || mount.startsWith('/proc/') || mount.startsWith('/dev/')
-    || mount.startsWith('/boot/efi')) return true;
+  if (
+    mount.startsWith('/snap/') ||
+    mount.startsWith('/var/lib/docker/') ||
+    mount.startsWith('/run/') ||
+    mount.startsWith('/sys/') ||
+    mount.startsWith('/proc/') ||
+    mount.startsWith('/dev/') ||
+    mount.startsWith('/boot/efi')
+  )
+    return true;
   return false;
 }
 
@@ -62,12 +86,16 @@ async function getWindowsDisks(): Promise<DiskInfo[]> {
       if (disk) disks.push(disk);
     }
     if (disks.length > 0) return disks;
-  } catch { /* wmic 已弃用或不可用，回退 PowerShell */ }
+  } catch {
+    /* wmic 已弃用或不可用，回退 PowerShell */
+  }
 
   const { stdout } = await execFileAsync(
     'powershell.exe',
     [
-      '-NoProfile', '-NonInteractive', '-Command',
+      '-NoProfile',
+      '-NonInteractive',
+      '-Command',
       'Get-CimInstance Win32_LogicalDisk -Filter "DriveType=3" | Select-Object DeviceID,Size,FreeSpace | ConvertTo-Json -Compress',
     ],
     { timeout: 15_000, windowsHide: true },
@@ -179,15 +207,21 @@ export async function getTopProcesses(limit = 5): Promise<TopProcesses | null> {
   if (cached !== undefined) return cached;
   try {
     const { processes } = await listProcesses();
-    const map = (p: typeof processes[number]): TopProcessItem => ({
+    const map = (p: (typeof processes)[number]): TopProcessItem => ({
       pid: p.pid,
       name: p.name,
       cpu: Math.round((p.cpu ?? 0) * 10) / 10,
       memPercent: Math.round((p.memoryPercent ?? 0) * 10) / 10,
       memBytes: Math.round(p.memory ?? 0),
     });
-    const byCpu = [...processes].sort((a, b) => (b.cpu ?? 0) - (a.cpu ?? 0)).slice(0, limit).map(map);
-    const byMemory = [...processes].sort((a, b) => (b.memory ?? 0) - (a.memory ?? 0)).slice(0, limit).map(map);
+    const byCpu = [...processes]
+      .sort((a, b) => (b.cpu ?? 0) - (a.cpu ?? 0))
+      .slice(0, limit)
+      .map(map);
+    const byMemory = [...processes]
+      .sort((a, b) => (b.memory ?? 0) - (a.memory ?? 0))
+      .slice(0, limit)
+      .map(map);
     const result: TopProcesses = { byCpu, byMemory };
     cache.topProcs = { at: Date.now(), value: result };
     return result;

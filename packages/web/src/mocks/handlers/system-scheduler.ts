@@ -55,7 +55,7 @@ function baseTask(extra: Partial<SystemSchedulerTask>): SystemSchedulerTask {
 }
 
 const tasks: SystemSchedulerTask[] = [
-  ...Object.values(MONITOR_SYSTEM_TASKS).map(task => baseTask({ ...task, nextRunAt: mockDateTimeOffset(60_000) })),
+  ...Object.values(MONITOR_SYSTEM_TASKS).map((task) => baseTask({ ...task, nextRunAt: mockDateTimeOffset(60_000) })),
   baseTask({
     name: 'export-file-cleanup',
     title: '导出文件自动清理',
@@ -325,7 +325,11 @@ export const systemSchedulerHandlers = [
         if (va == null && vb == null) return b.id - a.id;
         if (va == null) return 1;
         if (vb == null) return -1;
-        return direction * (typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb))) || b.id - a.id;
+        return (
+          direction *
+            (typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb))) ||
+          b.id - a.id
+        );
       });
     } else {
       filtered.sort((a, b) => b.startedAt.localeCompare(a.startedAt) || b.id - a.id);
@@ -358,29 +362,34 @@ export const systemSchedulerHandlers = [
 
     const startedAt = mockDateTime();
     const runId = nextRunId++;
-    runs.unshift(baseRun({
-      id: runId,
-      taskName: task.name,
-      taskTitle: task.title,
-      taskType: task.taskType,
-      module: task.module,
-      triggerType: 'manual',
-      status: 'running',
-      jobId: `mock-manual-${runId}`,
-      triggeredBy: 1,
-      startedAt,
-      endedAt: null,
-      durationMs: null,
-      resultMessage: '手动执行已投递，等待后台 worker 处理',
-      createdAt: startedAt,
-    }));
+    runs.unshift(
+      baseRun({
+        id: runId,
+        taskName: task.name,
+        taskTitle: task.title,
+        taskType: task.taskType,
+        module: task.module,
+        triggerType: 'manual',
+        status: 'running',
+        jobId: `mock-manual-${runId}`,
+        triggeredBy: 1,
+        startedAt,
+        endedAt: null,
+        durationMs: null,
+        resultMessage: '手动执行已投递，等待后台 worker 处理',
+        createdAt: startedAt,
+      }),
+    );
     task.running = true;
     task.lastRunAt = startedAt;
     task.lastRunStatus = 'running';
     task.lastRunMessage = '手动执行已投递，等待后台 worker 处理';
     task.lastDurationMs = null;
     task.totalRuns += 1;
-    return ok({ message: `任务已投递后台执行，运行日志 #${runId} 可跟踪结果`, runId, jobId: `mock-manual-${runId}` }, '执行完成');
+    return ok(
+      { message: `任务已投递后台执行，运行日志 #${runId} 可跟踪结果`, runId, jobId: `mock-manual-${runId}` },
+      '执行完成',
+    );
   }),
 
   // body 即 UpdateSystemSchedulerTaskConfigInput（已校验、已补默认值）
@@ -418,42 +427,49 @@ export const systemSchedulerHandlers = [
   }),
 
   mock(systemSchedulerContract.cleanupRuns, ({ query, ok }) => {
-    if (query.taskName && !tasks.some(task => task.name === query.taskName)) return notFound('系统调度任务不存在或尚未注册');
+    if (query.taskName && !tasks.some((task) => task.name === query.taskName))
+      return notFound('系统调度任务不存在或尚未注册');
     const inScope = (run: SystemSchedulerRun) => matchesFilter(run.taskName, query.taskName);
     const before = runs.filter(inScope).length;
     const now = Date.now();
-    removeWhere(runs, run => {
+    removeWhere(runs, (run) => {
       if (!inScope(run) || run.status === 'running') return false;
       if (query.days === 0) return true;
-      const days = query.days ?? tasks.find(task => task.name === run.taskName)?.logRetentionDays;
+      const days = query.days ?? tasks.find((task) => task.name === run.taskName)?.logRetentionDays;
       return days !== undefined && run.startedAt < mockDateTime(now - days * 86_400_000);
     });
     const afterAge = runs.filter(inScope).length;
     if (query.days === undefined) {
       const ranks = new Map<string, number>();
-      const expired = new Set(runs.filter(run => inScope(run) && run.status !== 'running')
-        .sort((a, b) => b.startedAt.localeCompare(a.startedAt) || b.id - a.id)
-        .filter(run => {
-          const rank = (ranks.get(run.taskName) ?? 0) + 1;
-          ranks.set(run.taskName, rank);
-          return rank > (tasks.find(task => task.name === run.taskName)?.logRetentionRuns ?? 1000);
-        }));
-      removeWhere(runs, run => expired.has(run));
+      const expired = new Set(
+        runs
+          .filter((run) => inScope(run) && run.status !== 'running')
+          .sort((a, b) => b.startedAt.localeCompare(a.startedAt) || b.id - a.id)
+          .filter((run) => {
+            const rank = (ranks.get(run.taskName) ?? 0) + 1;
+            ranks.set(run.taskName, rank);
+            return rank > (tasks.find((task) => task.name === run.taskName)?.logRetentionRuns ?? 1000);
+          }),
+      );
+      removeWhere(runs, (run) => expired.has(run));
     }
     const after = runs.filter(inScope).length;
-    for (const task of tasks.filter(task => matchesFilter(task.name, query.taskName))) {
-      const taskRuns = runs.filter(run => run.taskName === task.name);
+    for (const task of tasks.filter((task) => matchesFilter(task.name, query.taskName))) {
+      const taskRuns = runs.filter((run) => run.taskName === task.name);
       task.totalRuns = taskRuns.length;
-      task.successCount = taskRuns.filter(run => run.status === 'success').length;
-      task.failedCount = taskRuns.filter(run => run.status === 'failed').length;
-      task.alertCount = taskRuns.filter(run => run.alertMessage).length;
+      task.successCount = taskRuns.filter((run) => run.status === 'success').length;
+      task.failedCount = taskRuns.filter((run) => run.status === 'failed').length;
+      task.alertCount = taskRuns.filter((run) => run.alertMessage).length;
     }
-    return ok({
-      message: `清理完成：删除 ${before - after} 条运行日志（保留运行中记录）`,
-      deletedByAge: before - afterAge,
-      deletedByCount: afterAge - after,
-      totalBefore: before,
-      totalAfter: after,
-    }, '清理完成');
+    return ok(
+      {
+        message: `清理完成：删除 ${before - after} 条运行日志（保留运行中记录）`,
+        deletedByAge: before - afterAge,
+        deletedByCount: afterAge - after,
+        totalBefore: before,
+        totalAfter: after,
+      },
+      '清理完成',
+    );
   }),
 ];

@@ -7,7 +7,14 @@ import { mapAsyncTask, submitAsyncTask } from '../../lib/task-center';
 import { currentUser } from '../../lib/context';
 import { mountCrud } from '../_crud';
 import { lazyService } from '../../lib/lazy-service';
-const { listCollectRules, createCollectRule, updateCollectRule, deleteCollectRule, ensureCollectRuleRunnable, listCollectItems } = lazyService(() => import('../../services/cms/cms-collect.service'));
+const {
+  listCollectRules,
+  createCollectRule,
+  updateCollectRule,
+  deleteCollectRule,
+  ensureCollectRuleRunnable,
+  listCollectItems,
+} = lazyService(() => import('../../services/cms/cms-collect.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 
@@ -46,7 +53,9 @@ const itemsRoute = defineContractRoute(cmsCollectContract.items, {
   },
 });
 
-mountCrud(router, cmsCollectContract,
+mountCrud(
+  router,
+  cmsCollectContract,
   { list: listCollectRules, create: createCollectRule },
   { exclude: ['update', 'remove'] },
   [updateRouteDef, deleteRouteDef, runRoute, itemsRoute],

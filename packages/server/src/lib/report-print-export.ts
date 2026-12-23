@@ -28,7 +28,15 @@ import logger from './logger';
 import { PDF_FONT_SOURCE_TEXT, resolvePdfFont } from './pdf-font';
 import type { ResolvedPdfFont } from './pdf-font';
 import { findPrintMerge, isPrintCellCoveredByMerge } from '@zenith/shared/report';
-import type { ReportPrintBorder, ReportPrintCell, ReportPrintCellStyle, ReportPrintGrid, ReportPrintPageConfig, ReportPrintRenderPage, ReportPrintRenderResult } from '@zenith/shared/report';
+import type {
+  ReportPrintBorder,
+  ReportPrintCell,
+  ReportPrintCellStyle,
+  ReportPrintGrid,
+  ReportPrintPageConfig,
+  ReportPrintRenderPage,
+  ReportPrintRenderResult,
+} from '@zenith/shared/report';
 
 // 惰性加载：exceljs / pdfkit 模块图大（实测约 2.4s / 0.7s），仅在导出打印文件时加载；fontkit 是 pdfkit 的字体解析器，同批加载
 const require = createRequire(import.meta.url);
@@ -37,7 +45,12 @@ const loadPdfDocument = () => require('pdfkit') as typeof import('pdfkit');
 const loadFontkit = () => require('fontkit') as typeof import('fontkit');
 
 const PAPER_SIZE: Record<NonNullable<ReportPrintPageConfig['paper']>, number> = { A4: 9, A3: 8, A5: 11, Letter: 1 };
-const PDF_PAPER_SIZE: Record<NonNullable<ReportPrintPageConfig['paper']>, string> = { A4: 'A4', A3: 'A3', A5: 'A5', Letter: 'LETTER' };
+const PDF_PAPER_SIZE: Record<NonNullable<ReportPrintPageConfig['paper']>, string> = {
+  A4: 'A4',
+  A3: 'A3',
+  A5: 'A5',
+  Letter: 'LETTER',
+};
 const MM_TO_PX = 96 / 25.4;
 const DOCX_PAPER_PX: Record<NonNullable<ReportPrintPageConfig['paper']>, { width: number; height: number }> = {
   A3: { width: 297 * MM_TO_PX, height: 420 * MM_TO_PX },
@@ -54,7 +67,11 @@ type RenderedGraphic = { buffer: Buffer; extension: 'png' | 'jpeg' };
 function toArgb(color?: string): string | undefined {
   if (!color) return undefined;
   let normalized = color.trim().replace(/^#/, '');
-  if (normalized.length === 3) normalized = normalized.split('').map((item) => item + item).join('');
+  if (normalized.length === 3)
+    normalized = normalized
+      .split('')
+      .map((item) => item + item)
+      .join('');
   if (normalized.length === 6) return `FF${normalized}`.toUpperCase();
   if (normalized.length === 8) return normalized.toUpperCase();
   return undefined;
@@ -108,7 +125,8 @@ function applyStyle(cell: ExcelJS.Cell, style?: ReportPrintCellStyle, numFmt?: s
   if (bg) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bg } };
   const border = normalizeBorder(style?.border);
   if (border) {
-    const side = (value: { color?: string } | undefined) => value ? { style: 'thin' as const, color: { argb: toArgb(value.color) ?? 'FF111827' } } : undefined;
+    const side = (value: { color?: string } | undefined) =>
+      value ? { style: 'thin' as const, color: { argb: toArgb(value.color) ?? 'FF111827' } } : undefined;
     cell.border = {
       top: side(border.top),
       right: side(border.right),
@@ -122,7 +140,7 @@ function applyStyle(cell: ExcelJS.Cell, style?: ReportPrintCellStyle, numFmt?: s
 function parseDataUrl(dataUrl: string): { buffer: Buffer; extension: 'png' | 'jpeg' } | null {
   const match = /^data:image\/(png|jpeg|jpg);base64,(.+)$/i.exec(dataUrl);
   if (!match) return null;
-  if (match[2].length > Math.ceil(MAX_EMBEDDED_IMAGE_BYTES * 4 / 3)) {
+  if (match[2].length > Math.ceil((MAX_EMBEDDED_IMAGE_BYTES * 4) / 3)) {
     throw new Error('打印图片解码后不能超过 2MB');
   }
   const buffer = Buffer.from(match[2], 'base64');
@@ -133,12 +151,16 @@ function parseDataUrl(dataUrl: string): { buffer: Buffer; extension: 'png' | 'jp
   };
 }
 
-async function renderGraphic(cell: ReportPrintCell, cache: Map<string, RenderedGraphic>): Promise<RenderedGraphic | null> {
+async function renderGraphic(
+  cell: ReportPrintCell,
+  cache: Map<string, RenderedGraphic>,
+): Promise<RenderedGraphic | null> {
   if (cell.kind === 'qrcode') {
     const text = String(cell.v ?? '').trim();
     if (!text) return null;
     const key = `qrcode:${text}`;
-    if (!cache.has(key)) cache.set(key, { buffer: await QRCode.toBuffer(text, { margin: 0, width: 256 }), extension: 'png' });
+    if (!cache.has(key))
+      cache.set(key, { buffer: await QRCode.toBuffer(text, { margin: 0, width: 256 }), extension: 'png' });
     return cache.get(key) ?? null;
   }
   if (cell.kind === 'barcode') {
@@ -182,7 +204,9 @@ function sheetPageSetup(config: ReportPrintPageConfig): Partial<ExcelJS.PageSetu
           footer: 0.3,
         }
       : undefined,
-    printTitlesRow: config.repeatHeaderRows ? `${config.repeatHeaderRows.start + 1}:${config.repeatHeaderRows.end + 1}` : undefined,
+    printTitlesRow: config.repeatHeaderRows
+      ? `${config.repeatHeaderRows.start + 1}:${config.repeatHeaderRows.end + 1}`
+      : undefined,
   };
 }
 
@@ -199,19 +223,23 @@ function addExcelPageBreaks(sheet: ExcelJS.Worksheet, grid: ReportPrintGrid, con
   }
 }
 
-export async function renderPrintResultToWorkbook(workbook: ExcelJS.Workbook, result: ReportPrintRenderResult): Promise<number> {
+export async function renderPrintResultToWorkbook(
+  workbook: ExcelJS.Workbook,
+  result: ReportPrintRenderResult,
+): Promise<number> {
   const imageCache = new Map<string, RenderedGraphic>();
   let totalRows = 0;
   for (const sheetResult of result.sheets) {
     totalRows += sheetResult.grid.rows;
     const worksheet = workbook.addWorksheet(sheetResult.name.slice(0, 28) || '打印报表', {
       pageSetup: sheetPageSetup(sheetResult.pageConfig),
-      headerFooter: (sheetResult.pageConfig.header || sheetResult.pageConfig.footer)
-        ? {
-            oddHeader: sheetResult.pageConfig.header ? `&C${sheetResult.pageConfig.header}` : undefined,
-            oddFooter: sheetResult.pageConfig.footer ? `&C${sheetResult.pageConfig.footer}` : undefined,
-          }
-        : undefined,
+      headerFooter:
+        sheetResult.pageConfig.header || sheetResult.pageConfig.footer
+          ? {
+              oddHeader: sheetResult.pageConfig.header ? `&C${sheetResult.pageConfig.header}` : undefined,
+              oddFooter: sheetResult.pageConfig.footer ? `&C${sheetResult.pageConfig.footer}` : undefined,
+            }
+          : undefined,
     });
     if (sheetResult.grid.colWidths?.length) {
       sheetResult.grid.colWidths.forEach((width, index) => {
@@ -272,19 +300,24 @@ export async function renderPrintResultToWorkbook(workbook: ExcelJS.Workbook, re
 
 function toDocxColor(color?: string) {
   let normalized = color?.trim().replace(/^#/, '');
-  if (normalized?.length === 3) normalized = normalized.split('').map((item) => item + item).join('');
+  if (normalized?.length === 3)
+    normalized = normalized
+      .split('')
+      .map((item) => item + item)
+      .join('');
   return normalized && /^[\da-f]{6}$/i.test(normalized) ? normalized.toUpperCase() : undefined;
 }
 
 function toDocxBorderSide(side?: { style?: string; color?: string }): IBorderOptions | undefined {
   if (!side) return undefined;
-  const style = side.style === 'dashed'
-    ? BorderStyle.DASHED
-    : side.style === 'dotted'
-      ? BorderStyle.DOTTED
-      : side.style === 'double'
-        ? BorderStyle.DOUBLE
-        : BorderStyle.SINGLE;
+  const style =
+    side.style === 'dashed'
+      ? BorderStyle.DASHED
+      : side.style === 'dotted'
+        ? BorderStyle.DOTTED
+        : side.style === 'double'
+          ? BorderStyle.DOUBLE
+          : BorderStyle.SINGLE;
   return {
     style,
     size: side.style === 'medium' ? 12 : 6,
@@ -316,15 +349,18 @@ function toDocxVerticalAlignment(alignment?: ReportPrintCellStyle['valign']) {
 }
 
 function toDocxTextRuns(value: string, style?: ReportPrintCellStyle) {
-  return value.split(/\r?\n/).map((text, index) => new TextRun({
-    text,
-    break: index === 0 ? undefined : 1,
-    bold: style?.bold,
-    italics: style?.italic,
-    color: toDocxColor(style?.color),
-    font: style?.fontFamily || 'Microsoft YaHei',
-    size: Math.max(12, Math.round((style?.fontSize ?? 10) * 2)),
-  }));
+  return value.split(/\r?\n/).map(
+    (text, index) =>
+      new TextRun({
+        text,
+        break: index === 0 ? undefined : 1,
+        bold: style?.bold,
+        italics: style?.italic,
+        color: toDocxColor(style?.color),
+        font: style?.fontFamily || 'Microsoft YaHei',
+        size: Math.max(12, Math.round((style?.fontSize ?? 10) * 2)),
+      }),
+  );
 }
 
 function docxParagraph(value: string, style?: ReportPrintCellStyle, image?: ImageRun) {
@@ -350,7 +386,10 @@ function getDocxColumnWidths(page: ReportPrintRenderPage) {
   const margin = page.pageConfig.margin ?? { top: 12, right: 12, bottom: 12, left: 12 };
   const pageWidth = page.pageConfig.orientation === 'landscape' ? dimensions.height : dimensions.width;
   const printableWidth = Math.max(720, pageWidth - Math.round((margin.left + margin.right) * MM_TO_PX * 15));
-  const source = Array.from({ length: Math.max(page.grid.cols, 1) }, (_, col) => Math.max(1, page.grid.colWidths?.[col] ?? 96) * 15);
+  const source = Array.from(
+    { length: Math.max(page.grid.cols, 1) },
+    (_, col) => Math.max(1, page.grid.colWidths?.[col] ?? 96) * 15,
+  );
   const total = source.reduce((sum, width) => sum + width, 0) || printableWidth;
   const scale = Math.min(1, printableWidth / total);
   return source.map((width) => Math.max(60, Math.round(width * scale)));
@@ -361,17 +400,19 @@ function graphicKey(cell: ReportPrintCell) {
 }
 
 function assertGridMergeBounds(grid: ReportPrintGrid) {
-  const invalid = (grid.merges ?? []).find((merge) =>
-    merge.row < 0
-    || merge.col < 0
-    || merge.row + merge.rowSpan > grid.rows
-    || merge.col + merge.colSpan > grid.cols);
+  const invalid = (grid.merges ?? []).find(
+    (merge) =>
+      merge.row < 0 || merge.col < 0 || merge.row + merge.rowSpan > grid.rows || merge.col + merge.colSpan > grid.cols,
+  );
   if (invalid) {
     throw new Error(`合并区域 R${invalid.row + 1}C${invalid.col + 1} 超出打印网格范围`);
   }
 }
 
-async function buildDocxTable(page: ReportPrintRenderPage, budget: { imageBytes: number; cells: number; estimatedBytes: number }) {
+async function buildDocxTable(
+  page: ReportPrintRenderPage,
+  budget: { imageBytes: number; cells: number; estimatedBytes: number },
+) {
   assertGridMergeBounds(page.grid);
   const imageCache = new Map<string, RenderedGraphic>();
   const cellMap = new Map(page.grid.cells.map((cell) => [graphicKey(cell), cell]));
@@ -403,9 +444,10 @@ async function buildDocxTable(page: ReportPrintRenderPage, budget: { imageBytes:
       if (budget.estimatedBytes > MAX_DOCX_DOCUMENT_BYTES) {
         throw new Error(`Word 文档预计大小超过 ${MAX_DOCX_DOCUMENT_BYTES} 字节上限`);
       }
-      const graphicSource = cell && (cell.kind === 'qrcode' || cell.kind === 'barcode' || cell.kind === 'image')
-        ? String(cell.image?.src || cell.v || '').trim()
-        : '';
+      const graphicSource =
+        cell && (cell.kind === 'qrcode' || cell.kind === 'barcode' || cell.kind === 'image')
+          ? String(cell.image?.src || cell.v || '').trim()
+          : '';
       if (graphicSource && !graphic) {
         throw new Error(`单元格 R${row + 1}C${col + 1} 的图片格式不受 Word 导出支持`);
       }
@@ -424,14 +466,25 @@ async function buildDocxTable(page: ReportPrintRenderPage, budget: { imageBytes:
           columnWidths.slice(col, col + (merge?.colSpan ?? 1)).reduce((sum, item) => sum + item, 0) / 15,
         );
         const availableHeight = Math.round(
-          Array.from({ length: merge?.rowSpan ?? 1 }, (_, offset) => page.grid.rowHeights?.[row + offset] ?? 24)
-            .reduce((sum, item) => sum + item, 0),
+          Array.from({ length: merge?.rowSpan ?? 1 }, (_, offset) => page.grid.rowHeights?.[row + offset] ?? 24).reduce(
+            (sum, item) => sum + item,
+            0,
+          ),
         );
-        const targetWidth = Math.max(1, Math.min(1024, Math.round(cell?.image?.width ?? availableWidth), availableWidth));
-        const targetHeight = Math.max(1, Math.min(1024, Math.round(cell?.image?.height ?? availableHeight), availableHeight));
-        const source = graphic.extension === 'png' && graphic.buffer.length >= 24
-          ? { width: graphic.buffer.readUInt32BE(16), height: graphic.buffer.readUInt32BE(20) } : null;
-        const scale = source?.width && source.height ? Math.min(targetWidth / source.width, targetHeight / source.height) : null;
+        const targetWidth = Math.max(
+          1,
+          Math.min(1024, Math.round(cell?.image?.width ?? availableWidth), availableWidth),
+        );
+        const targetHeight = Math.max(
+          1,
+          Math.min(1024, Math.round(cell?.image?.height ?? availableHeight), availableHeight),
+        );
+        const source =
+          graphic.extension === 'png' && graphic.buffer.length >= 24
+            ? { width: graphic.buffer.readUInt32BE(16), height: graphic.buffer.readUInt32BE(20) }
+            : null;
+        const scale =
+          source?.width && source.height ? Math.min(targetWidth / source.width, targetHeight / source.height) : null;
         const width = scale && source ? Math.max(1, Math.round(source.width * scale)) : targetWidth;
         const height = scale && source ? Math.max(1, Math.round(source.height * scale)) : targetHeight;
         image = new ImageRun({
@@ -441,39 +494,45 @@ async function buildDocxTable(page: ReportPrintRenderPage, budget: { imageBytes:
         });
       }
 
-      cells.push(new TableCell({
-        children: [docxParagraph(value, cell?.s, image)],
-        columnSpan: merge?.colSpan,
-        rowSpan: merge?.rowSpan,
-        width: {
-          size: columnWidths.slice(col, col + (merge?.colSpan ?? 1)).reduce((sum, item) => sum + item, 0),
-          type: WidthType.DXA,
-        },
-        verticalAlign: toDocxVerticalAlignment(cell?.s?.valign),
-        shading: cell?.s?.background ? {
-          type: ShadingType.CLEAR,
-          fill: toDocxColor(cell.s.background),
-          color: 'auto',
-        } : undefined,
-        borders: toDocxBorders(cell?.s),
-        margins: {
-          marginUnitType: WidthType.DXA,
-          top: 60,
-          right: 60,
-          bottom: 60,
-          left: 60,
-        },
-      }));
+      cells.push(
+        new TableCell({
+          children: [docxParagraph(value, cell?.s, image)],
+          columnSpan: merge?.colSpan,
+          rowSpan: merge?.rowSpan,
+          width: {
+            size: columnWidths.slice(col, col + (merge?.colSpan ?? 1)).reduce((sum, item) => sum + item, 0),
+            type: WidthType.DXA,
+          },
+          verticalAlign: toDocxVerticalAlignment(cell?.s?.valign),
+          shading: cell?.s?.background
+            ? {
+                type: ShadingType.CLEAR,
+                fill: toDocxColor(cell.s.background),
+                color: 'auto',
+              }
+            : undefined,
+          borders: toDocxBorders(cell?.s),
+          margins: {
+            marginUnitType: WidthType.DXA,
+            top: 60,
+            right: 60,
+            bottom: 60,
+            left: 60,
+          },
+        }),
+      );
     }
-    rows.push(new TableRow({
-      children: cells,
-      cantSplit: true,
-      tableHeader: row < repeatHeaderRows,
-      height: {
-        value: Math.max(60, Math.round((page.grid.rowHeights?.[row] ?? 24) * 15)),
-        rule: HeightRule.ATLEAST,
-      },
-    }));
+    rows.push(
+      new TableRow({
+        children: cells,
+        cantSplit: true,
+        tableHeader: row < repeatHeaderRows,
+        height: {
+          value: Math.max(60, Math.round((page.grid.rowHeights?.[row] ?? 24) * 15)),
+          rule: HeightRule.ATLEAST,
+        },
+      }),
+    );
   }
 
   return new Table({
@@ -520,17 +579,17 @@ export async function renderPrintResultToDocx(result: ReportPrintRenderResult): 
       },
       headers: { default: new Header({ children: [buildDocxBand(page.headerText)] }) },
       footers: { default: new Footer({ children: [buildDocxBand(page.footerText)] }) },
-      children: page.grid.rows > 0 && page.grid.cols > 0
-        ? [await buildDocxTable(page, budget)]
-        : [new Paragraph('')],
+      children: page.grid.rows > 0 && page.grid.cols > 0 ? [await buildDocxTable(page, budget)] : [new Paragraph('')],
     });
   }
 
-  const buffer = await Packer.toBuffer(new Document({
-    creator: 'Zenith Admin',
-    title: '报表打印',
-    sections,
-  }));
+  const buffer = await Packer.toBuffer(
+    new Document({
+      creator: 'Zenith Admin',
+      title: '报表打印',
+      sections,
+    }),
+  );
   if (buffer.length > MAX_DOCX_DOCUMENT_BYTES) {
     throw new Error(`Word 文档大小超过 ${MAX_DOCX_DOCUMENT_BYTES} 字节上限`);
   }
@@ -539,10 +598,9 @@ export async function renderPrintResultToDocx(result: ReportPrintRenderResult): 
 
 function resultContainsCjk(result: ReportPrintRenderResult): boolean {
   const hasCjk = (value: unknown) => /[\u3400-\u9fff\uf900-\ufaff]/u.test(String(value ?? ''));
-  return result.pages.some((page) =>
-    hasCjk(page.headerText)
-    || hasCjk(page.footerText)
-    || page.grid.cells.some((cell) => hasCjk(cell.v)));
+  return result.pages.some(
+    (page) => hasCjk(page.headerText) || hasCjk(page.footerText) || page.grid.cells.some((cell) => hasCjk(cell.v)),
+  );
 }
 
 /** 本次 PDF 会以文本绘制的全部内容：单元格值（二维码 / 条码 / 图片单元格除外）、页眉页脚、水印 */
@@ -566,7 +624,11 @@ function collectPdfTexts(parts: PdfDocumentPart[]): string[] {
  * 找出字体没有字形的字符（去重，最多 `limit` 个）。控制字符与空白跳过：它们本就不绘制字形。
  * 字体缺字形时 pdfkit 会画成空白 / 豆腐块且不报错，调用方据此记日志提示切换全量字体。
  */
-export function findUncoveredChars(hasGlyph: (codePoint: number) => boolean, texts: Iterable<string>, limit = 20): string[] {
+export function findUncoveredChars(
+  hasGlyph: (codePoint: number) => boolean,
+  texts: Iterable<string>,
+  limit = 20,
+): string[] {
   const missing = new Set<string>();
   const checked = new Set<number>();
   for (const text of texts) {
@@ -590,7 +652,7 @@ function parseGlyphFont(fontPath: string): FontkitFont | null {
   try {
     const opened = loadFontkit().create(require('node:fs').readFileSync(fontPath));
     // .ttc 字体集合取首个字体（与 pdfkit 未指定 family 时的取法一致）
-    return 'fonts' in opened ? opened.fonts[0] ?? null : opened;
+    return 'fonts' in opened ? (opened.fonts[0] ?? null) : opened;
   } catch {
     return null;
   }
@@ -607,9 +669,10 @@ function warnUncoveredGlyphs(font: ResolvedPdfFont, parts: PdfDocumentPart[]): v
   if (!glyphFont) return;
   const missing = findUncoveredChars((codePoint) => glyphFont.hasGlyphForCodePoint(codePoint), collectPdfTexts(parts));
   if (missing.length === 0) return;
-  const hint = font.source === 'bundled-subset'
-    ? '请改用全量字体（docker build --build-arg PDF_FONT=full / pnpm run package:server --pdf-font=full，或把 NotoSansSC-Regular.otf 放进 assets/fonts）'
-    : '请改用覆盖更全的字体（REPORT_PDF_FONT_PATH）';
+  const hint =
+    font.source === 'bundled-subset'
+      ? '请改用全量字体（docker build --build-arg PDF_FONT=full / pnpm run package:server --pdf-font=full，或把 NotoSansSC-Regular.otf 放进 assets/fonts）'
+      : '请改用覆盖更全的字体（REPORT_PDF_FONT_PATH）';
   logger.warn(
     `[pdf-font] ${PDF_FONT_SOURCE_TEXT[font.source]}缺少以下字符的字形，PDF 中将显示为空白：${missing.join(' ')}；${hint}`,
   );
@@ -630,19 +693,41 @@ function textColor(color?: string) {
   return color && /^#?[0-9a-f]{6}$/i.test(color) ? (color.startsWith('#') ? color : `#${color}`) : '#111827';
 }
 
-function drawPdfBorder(doc: PDFKit.PDFDocument, border: ReportPrintBorder | null, x: number, y: number, width: number, height: number) {
+function drawPdfBorder(
+  doc: PDFKit.PDFDocument,
+  border: ReportPrintBorder | null,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+) {
   if (!border) return;
-  const line = (x1: number, y1: number, x2: number, y2: number, side?: ReportPrintBorder['top'], doubleX = 0, doubleY = 0) => {
+  const line = (
+    x1: number,
+    y1: number,
+    x2: number,
+    y2: number,
+    side?: ReportPrintBorder['top'],
+    doubleX = 0,
+    doubleY = 0,
+  ) => {
     if (!side) return;
-    const drawing = doc.save()
+    const drawing = doc
+      .save()
       .lineWidth(side.style === 'medium' ? 1.25 : 0.5)
       .strokeColor(textColor(side.color));
     if (side.style === 'dashed') drawing.dash(3, { space: 2 });
     if (side.style === 'dotted') drawing.dash(0.75, { space: 1.5 });
     drawing.moveTo(x1, y1).lineTo(x2, y2).stroke().restore();
     if (side.style === 'double') {
-      doc.save().lineWidth(0.5).strokeColor(textColor(side.color))
-        .moveTo(x1 + doubleX, y1 + doubleY).lineTo(x2 + doubleX, y2 + doubleY).stroke().restore();
+      doc
+        .save()
+        .lineWidth(0.5)
+        .strokeColor(textColor(side.color))
+        .moveTo(x1 + doubleX, y1 + doubleY)
+        .lineTo(x2 + doubleX, y2 + doubleY)
+        .stroke()
+        .restore();
     }
   };
   if (border.top) line(x, y, x + width, y, border.top, 0, 2);
@@ -651,7 +736,12 @@ function drawPdfBorder(doc: PDFKit.PDFDocument, border: ReportPrintBorder | null
   if (border.left) line(x, y, x, y + height, border.left, 2, 0);
 }
 
-async function drawPdfGrid(doc: PDFKit.PDFDocument, pageResult: ReportPrintRenderPage, fontName: string, cache: Map<string, RenderedGraphic>) {
+async function drawPdfGrid(
+  doc: PDFKit.PDFDocument,
+  pageResult: ReportPrintRenderPage,
+  fontName: string,
+  cache: Map<string, RenderedGraphic>,
+) {
   const grid = pageResult.grid;
   assertGridMergeBounds(grid);
   const cellMap = new Map(grid.cells.map((cell) => [`${cell.row}:${cell.col}`, cell]));
@@ -667,22 +757,30 @@ async function drawPdfGrid(doc: PDFKit.PDFDocument, pageResult: ReportPrintRende
   }
 
   if (pageResult.headerText) {
-    doc.font(fontName).fontSize(10).fillColor('#374151').text(pageResult.headerText, rect.x, rect.y - 4, {
-      width: rect.width,
-      height: 16,
-      align: 'center',
-      lineBreak: false,
-      ellipsis: true,
-    });
+    doc
+      .font(fontName)
+      .fontSize(10)
+      .fillColor('#374151')
+      .text(pageResult.headerText, rect.x, rect.y - 4, {
+        width: rect.width,
+        height: 16,
+        align: 'center',
+        lineBreak: false,
+        ellipsis: true,
+      });
   }
   if (pageResult.footerText) {
-    doc.font(fontName).fontSize(10).fillColor('#374151').text(pageResult.footerText, rect.x, doc.page.height - rect.marginBottom + 2, {
-      width: rect.width,
-      height: 16,
-      align: 'center',
-      lineBreak: false,
-      ellipsis: true,
-    });
+    doc
+      .font(fontName)
+      .fontSize(10)
+      .fillColor('#374151')
+      .text(pageResult.footerText, rect.x, doc.page.height - rect.marginBottom + 2, {
+        width: rect.width,
+        height: 16,
+        align: 'center',
+        lineBreak: false,
+        ellipsis: true,
+      });
   }
 
   const sourceWidths = Array.from({ length: Math.max(grid.cols, 1) }, (_, col) => pxToPt(grid.colWidths?.[col] ?? 96));
@@ -718,7 +816,10 @@ async function drawPdfGrid(doc: PDFKit.PDFDocument, pageResult: ReportPrintRende
 
       const graphic = cell ? await renderGraphic(cell, cache) : null;
       if (graphic) {
-        doc.save().rect(x + 1, y + 1, Math.max(1, width - 2), Math.max(1, height - 2)).clip();
+        doc
+          .save()
+          .rect(x + 1, y + 1, Math.max(1, width - 2), Math.max(1, height - 2))
+          .clip();
         const imageSize: [number, number] = [Math.max(8, width - 4), Math.max(8, height - 4)];
         try {
           if (cell?.image?.fit === 'cover') {
@@ -744,7 +845,10 @@ async function drawPdfGrid(doc: PDFKit.PDFDocument, pageResult: ReportPrintRende
       let textY = y + 4;
       if (cell?.s?.valign === 'middle') textY = y + Math.max(2, (height - textHeight) / 2);
       if (cell?.s?.valign === 'bottom') textY = y + Math.max(2, height - textHeight - 4);
-      doc.save().rect(x + 1, y + 1, Math.max(1, width - 2), Math.max(1, height - 2)).clip();
+      doc
+        .save()
+        .rect(x + 1, y + 1, Math.max(1, width - 2), Math.max(1, height - 2))
+        .clip();
       // 只嵌入一个字重：加粗用细描边叠加填充模拟（标签 / 标题），避免再随包一份 Bold 字体
       const bold = cell?.s?.bold === true;
       if (bold) doc.strokeColor(color).lineWidth(Math.max(0.2, fontSize * 0.028));
@@ -788,7 +892,9 @@ function drawPdfWatermark(doc: PDFKit.PDFDocument, text: string, fontName: strin
       doc.save().rotate(-30, { origin: [cx, cy] });
       lines.forEach((line, index) => {
         const lineWidth = doc.widthOfString(line);
-        doc.text(line, cx - lineWidth / 2, cy - (lines.length * fontSize) / 2 + index * fontSize * 1.2, { lineBreak: false });
+        doc.text(line, cx - lineWidth / 2, cy - (lines.length * fontSize) / 2 + index * fontSize * 1.2, {
+          lineBreak: false,
+        });
       });
       doc.restore();
     }
@@ -796,7 +902,10 @@ function drawPdfWatermark(doc: PDFKit.PDFDocument, text: string, fontName: strin
   doc.restore();
 }
 
-export async function renderPrintResultToPdf(result: ReportPrintRenderResult, options: PdfRenderOptions = {}): Promise<Buffer> {
+export async function renderPrintResultToPdf(
+  result: ReportPrintRenderResult,
+  options: PdfRenderOptions = {},
+): Promise<Buffer> {
   return renderPrintDocumentsToPdf([{ result, options }]);
 }
 
@@ -806,7 +915,9 @@ export async function renderPrintDocumentsToPdf(parts: PdfDocumentPart[]): Promi
   const chunks: Uint8Array[] = [];
   const imageCache = new Map<string, RenderedGraphic>();
   const font = resolvePdfFont();
-  const needsCjk = parts.some((part) => resultContainsCjk(part.result) || /[\u3400-\u9fff]/u.test(part.options?.watermark ?? ''));
+  const needsCjk = parts.some(
+    (part) => resultContainsCjk(part.result) || /[\u3400-\u9fff]/u.test(part.options?.watermark ?? ''),
+  );
   if (!font && needsCjk) {
     throw new Error('PDF 导出包含中文，但未找到 CJK 字体（内置 assets/fonts 缺失且未配置 REPORT_PDF_FONT_PATH）');
   }
@@ -841,7 +952,10 @@ export function reportPrintWorkUnits(result: ReportPrintRenderResult): number {
   }, 0);
 }
 
-export async function renderPrintExportFile(result: ReportPrintRenderResult, format: 'xlsx' | 'pdf' | 'docx'): Promise<{ buffer: Buffer; mimeType: string; rowCount: number }> {
+export async function renderPrintExportFile(
+  result: ReportPrintRenderResult,
+  format: 'xlsx' | 'pdf' | 'docx',
+): Promise<{ buffer: Buffer; mimeType: string; rowCount: number }> {
   const rowCount = reportPrintWorkUnits(result);
   if (format === 'pdf') {
     return { buffer: await renderPrintResultToPdf(result), mimeType: 'application/pdf', rowCount };

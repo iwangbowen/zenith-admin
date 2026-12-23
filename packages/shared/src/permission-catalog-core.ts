@@ -12,7 +12,13 @@ export type AccessKind = 'permission' | 'authenticated' | 'platform';
 export const ACCESS_KINDS = ['permission', 'authenticated', 'platform'] as const satisfies readonly AccessKind[];
 
 /** 全部凭证类型（与 SecurityScheme 一一对应，供 zod 枚举与筛选选项） */
-export const SECURITY_SCHEMES = ['bearer', 'none', 'member-bearer', 'device-signature', 'open-gateway'] as const satisfies readonly SecurityScheme[];
+export const SECURITY_SCHEMES = [
+  'bearer',
+  'none',
+  'member-bearer',
+  'device-signature',
+  'open-gateway',
+] as const satisfies readonly SecurityScheme[];
 
 /** 认证方式展示名 */
 export const SECURITY_SCHEME_LABELS: Record<SecurityScheme, string> = {

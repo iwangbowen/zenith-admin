@@ -58,7 +58,10 @@ describe('table-workspace browse criteria', () => {
         { column: 'created_at', op: 'between', values: ['2026-01-01', '2026-01-31'] },
       ],
       join: 'or',
-      sort: [{ column: 'id', dir: 'desc' }, { column: 'name', dir: 'asc' }],
+      sort: [
+        { column: 'id', dir: 'desc' },
+        { column: 'name', dir: 'asc' },
+      ],
       search: '  hello ',
       where: ' deleted_at IS NULL ',
     });
@@ -68,7 +71,10 @@ describe('table-workspace browse criteria', () => {
         { column: 'created_at', op: 'between', values: ['2026-01-01', '2026-01-31'] },
       ],
       join: 'or',
-      sort: [{ column: 'id', dir: 'desc' }, { column: 'name', dir: 'asc' }],
+      sort: [
+        { column: 'id', dir: 'desc' },
+        { column: 'name', dir: 'asc' },
+      ],
       search: 'hello',
       where: 'deleted_at IS NULL',
       page: 2,
@@ -95,12 +101,17 @@ describe('table-workspace browse criteria', () => {
   });
 
   it('creates check criteria from filter sheet draft while preserving current search', () => {
-    expect(createCriteriaFromDraft({
-      filters: [{ column: 'age', op: 'gte', values: ['18'] }],
-      join: 'or',
-      sort: [{ column: 'age', dir: 'asc' }],
-      where: 'active',
-    }, 'alice')).toEqual({
+    expect(
+      createCriteriaFromDraft(
+        {
+          filters: [{ column: 'age', op: 'gte', values: ['18'] }],
+          join: 'or',
+          sort: [{ column: 'age', dir: 'asc' }],
+          where: 'active',
+        },
+        'alice',
+      ),
+    ).toEqual({
       filters: [{ column: 'age', op: 'gte', values: ['18'] }],
       join: 'or',
       sort: [{ column: 'age', dir: 'asc' }],
@@ -164,9 +175,7 @@ describe('table-workspace legacy column filters to rules', () => {
       { column: 'status', op: 'in', values: ['x', 'y'] },
       { column: 'name', op: 'eq', values: ['b'] },
     ]);
-    expect(replaceColumnRules(existing, 'name', null)).toEqual([
-      { column: 'status', op: 'in', values: ['x', 'y'] },
-    ]);
+    expect(replaceColumnRules(existing, 'name', null)).toEqual([{ column: 'status', op: 'in', values: ['x', 'y'] }]);
   });
 
   it('renders header value only for single legacy-compatible rule and shows multi rule summary', () => {
@@ -176,9 +185,9 @@ describe('table-workspace legacy column filters to rules', () => {
     ];
     expect(encodedFromRules(rules, 'name')).toBe('ilike|ali');
     expect(encodedFromRules(rules, 'id')).toBe('');
-    expect(encodedFromRules([
-      { column: 'created_at', op: 'between', values: ['2026-01-01', '2026-01-02'] },
-    ], 'created_at')).toBe('between|["2026-01-01","2026-01-02"]');
+    expect(
+      encodedFromRules([{ column: 'created_at', op: 'between', values: ['2026-01-01', '2026-01-02'] }], 'created_at'),
+    ).toBe('between|["2026-01-01","2026-01-02"]');
     expect(rulesFromLegacyFilters({ id: 'eq|1', name: 'ilike|x' })).toHaveLength(2);
     expect(browseRuleLabel(rules[1])).toContain('(1, 2)');
     expect(browseSortLabel({ column: 'id', dir: 'desc' })).toBe('id 降序');
@@ -235,9 +244,7 @@ describe('table-workspace composite foreign keys', () => {
       referencedColumns: ['id'],
       referencedTable: 'users',
     });
-    expect(foreignKeyTarget(fk, { owner_id: 0 })?.rules).toEqual([
-      { column: 'id', op: 'eq', values: ['0'] },
-    ]);
+    expect(foreignKeyTarget(fk, { owner_id: 0 })?.rules).toEqual([{ column: 'id', op: 'eq', values: ['0'] }]);
   });
 });
 
@@ -277,15 +284,11 @@ describe('table-workspace tabs and navigation context', () => {
   it('FK jump opens target with exact composite match and preserves source tab context for return', () => {
     const sourceItem = table('orders');
     const targetItem = table('customers');
-    const sourceTabs = patchWorkspaceBrowse(
-      openWorkspaceTab([], sourceItem, 'data').tabs,
-      'public.orders',
-      {
-        rules: [{ column: 'status', op: 'eq', values: ['open'] }],
-        search: 'abc',
-        where: 'total > 0',
-      },
-    );
+    const sourceTabs = patchWorkspaceBrowse(openWorkspaceTab([], sourceItem, 'data').tabs, 'public.orders', {
+      rules: [{ column: 'status', op: 'eq', values: ['open'] }],
+      search: 'abc',
+      where: 'total > 0',
+    });
     const target = foreignKeyTarget(foreignKey(), { tenant_id: 7, customer_id: 'c-9' });
     expect(target).not.toBeNull();
     const jumped = applyForeignKeyNavigation(sourceTabs, 'public.orders', targetItem, target!.rules);

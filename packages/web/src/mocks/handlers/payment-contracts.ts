@@ -3,15 +3,31 @@
 import { memberRenewalContract } from '@zenith/shared/member';
 import { mock } from '@/mocks/utils/contract';
 import { removeByIds, requireItem } from '@/mocks/utils/crud';
-import { mockDeductPlans, mockPaymentContracts, mockVipRenewals, getNextContractId, getNextPlanId } from '@/mocks/data/payment-contracts';
+import {
+  mockDeductPlans,
+  mockPaymentContracts,
+  mockVipRenewals,
+  getNextContractId,
+  getNextPlanId,
+} from '@/mocks/data/payment-contracts';
 import { mockDateTime } from '@/mocks/utils/date';
 import { notFound, badRequest } from '@/mocks/utils/handlers';
 import { PAYMENT_METHOD_CHANNEL, paymentDeductPlanContract, paymentSigningContract } from '@zenith/shared/payment';
 import type { MemberVipRenewal } from '@zenith/shared/member';
-import type { PaymentContract, PaymentContractDeductOutcome, PaymentDeductMethod, PaymentDeductPeriod, PaymentDeductPlan } from '@zenith/shared/payment';
+import type {
+  PaymentContract,
+  PaymentContractDeductOutcome,
+  PaymentDeductMethod,
+  PaymentDeductPeriod,
+  PaymentDeductPlan,
+} from '@zenith/shared/payment';
 import dayjs from 'dayjs';
 import { filterByKeyword, includesKeyword, matchesFilter } from '@/mocks/utils/filter';
-import { allocateMockBusinessNumber, attachMockBusinessNumber, withMockNumberingTransaction } from '@/mocks/utils/numbering';
+import {
+  allocateMockBusinessNumber,
+  attachMockBusinessNumber,
+  withMockNumberingTransaction,
+} from '@/mocks/utils/numbering';
 import { createNumberedMockPaymentOrder, mockChannelReference } from '@/mocks/utils/payment-numbering';
 import { mockPaymentOrders } from '@/mocks/data/payment';
 import { recordMockPaymentSucceeded } from './payment-ext';
@@ -20,7 +36,14 @@ const DEMO_MEMBER_BIZ = { bizType: 'member_renewal', bizId: '1' };
 
 function advance(period: PaymentDeductPeriod, customDays: number | null | undefined, base = new Date()): string {
   const d = dayjs(base);
-  const next = period === 'daily' ? d.add(1, 'day') : period === 'weekly' ? d.add(1, 'week') : period === 'monthly' ? d.add(1, 'month') : d.add(Math.max(1, customDays ?? 1), 'day');
+  const next =
+    period === 'daily'
+      ? d.add(1, 'day')
+      : period === 'weekly'
+        ? d.add(1, 'week')
+        : period === 'monthly'
+          ? d.add(1, 'month')
+          : d.add(Math.max(1, customDays ?? 1), 'day');
   return next.format('YYYY-MM-DD HH:mm:ss');
 }
 
@@ -29,23 +52,51 @@ function planOf(contract: PaymentContract): PaymentDeductPlan | undefined {
 }
 
 function contractScope(applicationId: number, payMethod: PaymentDeductMethod) {
-  if ((applicationId === 1 || applicationId === 2) && payMethod === 'wechat_papay') return { appId: applicationId, channelConfigId: 1 };
+  if ((applicationId === 1 || applicationId === 2) && payMethod === 'wechat_papay')
+    return { appId: applicationId, channelConfigId: 1 };
   if (applicationId === 3 && payMethod === 'alipay_cycle') return { appId: applicationId, channelConfigId: 2 };
   return null;
 }
 
 /** 模拟执行一期扣款（沙箱永远成功）：推进排期 + 追加会员续费记录 */
-function simulateDeduct(contract: PaymentContract): PaymentContractDeductOutcome & { orderNo: string; deductStatus: 'success' } {
+function simulateDeduct(
+  contract: PaymentContract,
+): PaymentContractDeductOutcome & { orderNo: string; deductStatus: 'success' } {
   const plan = planOf(contract);
   if (!plan || plan.status !== 'enabled') throw new Error('扣款计划不存在或已停用');
   const now = mockDateTime();
   const result = withMockNumberingTransaction(() => {
-    const order = createNumberedMockPaymentOrder({ scene: 'payment.deduction', allocationKey: `contract:${contract.id}:period:${contract.totalDeductCount + 1}`, values: {
-      appId: contract.appId, channel: contract.channel, channelConfigId: contract.channelConfigId, channelAccountId: contract.channelConfigId, credentialVersion: 1,
-      currency: contract.currency, amount: plan.amount, paidAmount: plan.amount, feeAmount: null, netAmount: null, paidAt: now, expiredAt: null,
-      status: 'success', payMethod: contract.channel === 'wechat' ? 'wechat_papay' : 'alipay_cycle', channelTradeNo: mockChannelReference('CHANNELDED'),
-      bizType: contract.bizType, bizId: contract.bizId, subject: plan.name, body: null, userId: null, openId: null, clientIp: null, departmentId: null, errorMessage: null, version: 0,
-    } });
+    const order = createNumberedMockPaymentOrder({
+      scene: 'payment.deduction',
+      allocationKey: `contract:${contract.id}:period:${contract.totalDeductCount + 1}`,
+      values: {
+        appId: contract.appId,
+        channel: contract.channel,
+        channelConfigId: contract.channelConfigId,
+        channelAccountId: contract.channelConfigId,
+        credentialVersion: 1,
+        currency: contract.currency,
+        amount: plan.amount,
+        paidAmount: plan.amount,
+        feeAmount: null,
+        netAmount: null,
+        paidAt: now,
+        expiredAt: null,
+        status: 'success',
+        payMethod: contract.channel === 'wechat' ? 'wechat_papay' : 'alipay_cycle',
+        channelTradeNo: mockChannelReference('CHANNELDED'),
+        bizType: contract.bizType,
+        bizId: contract.bizId,
+        subject: plan.name,
+        body: null,
+        userId: null,
+        openId: null,
+        clientIp: null,
+        departmentId: null,
+        errorMessage: null,
+        version: 0,
+      },
+    });
     const orderNo = order.orderNo;
     contract.lastOrderNo = orderNo;
     contract.lastDeductAt = now;
@@ -124,12 +175,14 @@ const planHandlers = [
 
 const contractHandlers = [
   mock(paymentSigningContract.contracts, ({ query, ok, paginate }) => {
-    const filtered = mockPaymentContracts.filter((c) => c.appId === query.applicationId &&
-      includesKeyword(query.keyword, c.contractNo, c.signerAccount, c.bizId) &&
-      matchesFilter(c.status, query.status) &&
-      matchesFilter(c.channel, query.channel) &&
-      matchesFilter(c.planId, query.planId) &&
-      matchesFilter(c.bizType, query.bizType),
+    const filtered = mockPaymentContracts.filter(
+      (c) =>
+        c.appId === query.applicationId &&
+        includesKeyword(query.keyword, c.contractNo, c.signerAccount, c.bizId) &&
+        matchesFilter(c.status, query.status) &&
+        matchesFilter(c.channel, query.channel) &&
+        matchesFilter(c.planId, query.planId) &&
+        matchesFilter(c.bizType, query.bizType),
     );
     const list = [...filtered];
     if (query.sortBy) {
@@ -140,7 +193,11 @@ const contractHandlers = [
         if (va == null && vb == null) return b.id - a.id;
         if (va == null) return 1;
         if (vb == null) return -1;
-        return direction * (typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb))) || b.id - a.id;
+        return (
+          direction *
+            (typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb))) ||
+          b.id - a.id
+        );
       });
     } else {
       list.sort((a, b) => b.id - a.id);
@@ -158,7 +215,11 @@ const contractHandlers = [
     if (!scope) return badRequest('支付应用未绑定所选代扣方式对应的商户配置');
     const now = mockDateTime();
     const result = withMockNumberingTransaction(() => {
-      const contractNo = allocateMockBusinessNumber({ scene: 'payment.contract', tenantId: null, allocationKey: crypto.randomUUID() });
+      const contractNo = allocateMockBusinessNumber({
+        scene: 'payment.contract',
+        tenantId: null,
+        allocationKey: crypto.randomUUID(),
+      });
       const contract: PaymentContract = {
         id: getNextContractId(),
         contractNo,
@@ -191,7 +252,12 @@ const contractHandlers = [
         updatedAt: now,
       };
       mockPaymentContracts.push(contract);
-      attachMockBusinessNumber({ scene: 'payment.contract', tenantId: null, number: contractNo, businessKey: String(contract.id) });
+      attachMockBusinessNumber({
+        scene: 'payment.contract',
+        tenantId: null,
+        number: contractNo,
+        businessKey: String(contract.id),
+      });
       const firstDeduct = body.firstDeductNow ? simulateDeduct(contract) : null;
       return { contract, firstDeduct };
     }, [mockPaymentContracts, mockPaymentOrders, mockVipRenewals]);
@@ -277,9 +343,26 @@ const memberRenewalHandlers = [
   }),
   mock(memberRenewalContract.purchase, () => badRequest('演示环境未配置单次购买', { status: 400 })),
   mock(memberRenewalContract.plans, ({ ok }) =>
-    ok(mockDeductPlans.filter((p) => p.status === 'enabled').map((p) => ({ id: p.id, name: p.name, period: p.period, customDays: p.customDays ?? null, amount: p.amount, remark: p.remark ?? null })))),
+    ok(
+      mockDeductPlans
+        .filter((p) => p.status === 'enabled')
+        .map((p) => ({
+          id: p.id,
+          name: p.name,
+          period: p.period,
+          customDays: p.customDays ?? null,
+          amount: p.amount,
+          remark: p.remark ?? null,
+        })),
+    ),
+  ),
   mock(memberRenewalContract.info, ({ ok }) =>
-    ok({ vipExpireAt: memberVipExpireAt(), contract: findMemberContract() ?? null, renewals: mockVipRenewals.slice(0, 20) })),
+    ok({
+      vipExpireAt: memberVipExpireAt(),
+      contract: findMemberContract() ?? null,
+      renewals: mockVipRenewals.slice(0, 20),
+    }),
+  ),
   mock(memberRenewalContract.sign, ({ body, ok }) => {
     if (findMemberContract()) return badRequest('该业务已存在生效中的签约协议');
     const plan = requireItem(mockDeductPlans, body.planId, '扣款计划不存在');
@@ -287,7 +370,11 @@ const memberRenewalHandlers = [
     const payMethod = body.payMethod;
     const now = mockDateTime();
     const result = withMockNumberingTransaction(() => {
-      const contractNo = allocateMockBusinessNumber({ scene: 'payment.contract', tenantId: null, allocationKey: crypto.randomUUID() });
+      const contractNo = allocateMockBusinessNumber({
+        scene: 'payment.contract',
+        tenantId: null,
+        allocationKey: crypto.randomUUID(),
+      });
       const contract: PaymentContract = {
         id: getNextContractId(),
         contractNo,
@@ -320,7 +407,12 @@ const memberRenewalHandlers = [
         updatedAt: now,
       };
       mockPaymentContracts.push(contract);
-      attachMockBusinessNumber({ scene: 'payment.contract', tenantId: null, number: contractNo, businessKey: String(contract.id) });
+      attachMockBusinessNumber({
+        scene: 'payment.contract',
+        tenantId: null,
+        number: contractNo,
+        businessKey: String(contract.id),
+      });
       const firstDeduct = simulateDeduct(contract);
       return { contract, firstDeduct };
     }, [mockPaymentContracts, mockPaymentOrders, mockVipRenewals]);

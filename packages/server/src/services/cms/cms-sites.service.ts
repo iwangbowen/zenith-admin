@@ -23,18 +23,29 @@ import { rethrowPgUniqueViolation } from '../../lib/db-errors';
 import logger from '../../lib/logger';
 import { currentCmsOpenApiAccess, currentUser, hasPermission } from '../../lib/context';
 import { CMS_SITE_INHERITABLE_FIELDS, CMS_SITE_MAX_DEPTH, cmsSiteContract } from '@zenith/shared/cms';
-import type { CmsSiteInheritableField, CmsSiteInheritanceFlags, CreateCmsSiteInput, UpdateCmsSiteInput } from '@zenith/shared/cms';
+import type {
+  CmsSiteInheritableField,
+  CmsSiteInheritanceFlags,
+  CreateCmsSiteInput,
+  UpdateCmsSiteInput,
+} from '@zenith/shared/cms';
 import type { AsyncTask } from '@zenith/shared/tasks';
-import { assertSiteTemplateSettings, assertSiteThemeConfig, pruneStaleTemplateDefaults } from './cms-template-refs.service';
-import { isCmsPlatformAdmin } from './cms-access';
 import {
-  mergeCmsSiteSettings, normalizeNewCmsSiteSettings, redactCmsSiteSettings,
-} from './cms-site-settings';
+  assertSiteTemplateSettings,
+  assertSiteThemeConfig,
+  pruneStaleTemplateDefaults,
+} from './cms-template-refs.service';
+import { isCmsPlatformAdmin } from './cms-access';
+import { mergeCmsSiteSettings, normalizeNewCmsSiteSettings, redactCmsSiteSettings } from './cms-site-settings';
 import { cmsCdnPurgeHostAllowlist, validateCdnPurgeEndpoint } from './cms-cdn-policy';
 import { isThemeRegistered } from '../../cms/themes/registry';
 import { acquireCmsSitePublishLock, lockCmsSiteForMutation } from './cms-site-publish-lock.service';
 import { enqueueCmsPublishOutboxes, insertCmsSiteRefsRebuildOutbox } from './cms-publish-outbox.service';
-import { canonicalizeCmsResourceFields, resolveCmsResourcePayload, syncCmsResourceRefs } from './cms-resource-refs.service';
+import {
+  canonicalizeCmsResourceFields,
+  resolveCmsResourcePayload,
+  syncCmsResourceRefs,
+} from './cms-resource-refs.service';
 import { syncCmsSiteWebhookSubscription } from './cms-webhook.service';
 import { invalidateCmsSiteCaches } from './cms-cache.service';
 import { isCmsGenerationRead } from './cms-generation-context';
@@ -62,7 +73,12 @@ function assertCdnPurgeSetting(settings: Record<string, unknown>): void {
 }
 
 // ─── 站点配置内存缓存（前台按 Host 高频查找；写操作后失效）──────────────────────
-let siteCache: { byHost: Map<string, CmsSiteRow>; byCode: Map<string, CmsSiteRow>; defaultSite: CmsSiteRow | null; loadedAt: number } | null = null;
+let siteCache: {
+  byHost: Map<string, CmsSiteRow>;
+  byCode: Map<string, CmsSiteRow>;
+  defaultSite: CmsSiteRow | null;
+  loadedAt: number;
+} | null = null;
 const SITE_CACHE_TTL_MS = 30_000;
 
 export function invalidateSiteCache(): void {
@@ -125,7 +141,9 @@ export async function getAccessibleSiteIds(): Promise<number[] | null> {
   if (openAccess) return [openAccess.siteId];
   const user = currentUser();
   if (isCmsPlatformAdmin(user)) return null;
-  const rows = await db.select({ siteId: cmsSiteUsers.siteId }).from(cmsSiteUsers)
+  const rows = await db
+    .select({ siteId: cmsSiteUsers.siteId })
+    .from(cmsSiteUsers)
     .where(eq(cmsSiteUsers.userId, user.userId));
   return rows.map((r) => r.siteId);
 }
@@ -195,14 +213,14 @@ export async function setCmsSiteUsers(siteId: number, userIds: number[]) {
     if (valid.length !== unique.length) throw new HTTPException(400, { message: '存在无效用户' });
   }
   await db.transaction(async (tx) => {
-    await tx.delete(cmsSiteUsers).where(and(
-      eq(cmsSiteUsers.siteId, siteId),
-    ));
+    await tx.delete(cmsSiteUsers).where(and(eq(cmsSiteUsers.siteId, siteId)));
     if (unique.length > 0) {
-      await tx.insert(cmsSiteUsers).values(unique.map((userId) => ({
-        siteId,
-        userId,
-      })));
+      await tx.insert(cmsSiteUsers).values(
+        unique.map((userId) => ({
+          siteId,
+          userId,
+        })),
+      );
     }
   });
   return loadCmsSiteUsers(site);
@@ -223,7 +241,7 @@ interface CmsSiteMapMeta {
 export function mapCmsSite(row: CmsSiteRow, meta: CmsSiteMapMeta = {}) {
   return {
     id: row.id,
-    parentId: meta.parentId === undefined ? row.parentId ?? null : meta.parentId,
+    parentId: meta.parentId === undefined ? (row.parentId ?? null) : meta.parentId,
     parentName: meta.parentName,
     depth: meta.depth,
     hasChildren: meta.hasChildren,
@@ -261,7 +279,9 @@ export function mapCmsSite(row: CmsSiteRow, meta: CmsSiteMapMeta = {}) {
 
 function inheritanceFlags(row: CmsSiteInheritanceRow | undefined): CmsSiteInheritanceFlags {
   if (!row) return { ...DEFAULT_CMS_SITE_INHERITANCE };
-  return Object.fromEntries(CMS_SITE_INHERITABLE_FIELDS.map((field) => [field, row[field]])) as unknown as CmsSiteInheritanceFlags;
+  return Object.fromEntries(
+    CMS_SITE_INHERITABLE_FIELDS.map((field) => [field, row[field]]),
+  ) as unknown as CmsSiteInheritanceFlags;
 }
 
 function mapCmsSiteRows(
@@ -282,7 +302,7 @@ function mapCmsSiteRows(
     const effective = resolveCmsSiteSnapshot(allRows, inheritanceRows, row.id).site;
     return mapCmsSite(row, {
       parentId: parentVisible ? row.parentId : null,
-      parentName: parentVisible && row.parentId != null ? allById.get(row.parentId)?.name ?? null : null,
+      parentName: parentVisible && row.parentId != null ? (allById.get(row.parentId)?.name ?? null) : null,
       depth: buildCmsSiteChain(allRows, row.id).length,
       hasChildren: (childCounts.get(row.id) ?? 0) > 0,
       inheritance: inheritanceFlags(flagsById.get(row.id)),
@@ -309,8 +329,11 @@ export async function getCmsSite(id: number) {
   );
   const site = requireRow(mapped, '站点不存在');
   if (!site.modelId) return resolveCmsResourcePayload(site, site.id);
-  const [model] = await db.select({ name: cmsModels.name }).from(cmsModels)
-    .where(eq(cmsModels.id, site.modelId)).limit(1);
+  const [model] = await db
+    .select({ name: cmsModels.name })
+    .from(cmsModels)
+    .where(eq(cmsModels.id, site.modelId))
+    .limit(1);
   return resolveCmsResourcePayload({ ...site, modelName: model?.name ?? null }, site.id);
 }
 
@@ -350,9 +373,7 @@ export async function listAllCmsSites() {
     eq(cmsSites.status, 'enabled'),
     accessible !== null ? inArray(cmsSites.id, accessible) : undefined,
   );
-  const rows = await db.select().from(cmsSites)
-    .where(where)
-    .orderBy(asc(cmsSites.sort), asc(cmsSites.id));
+  const rows = await db.select().from(cmsSites).where(where).orderBy(asc(cmsSites.sort), asc(cmsSites.id));
   const [allRows, inheritanceRows] = await Promise.all([
     db.select().from(cmsSites),
     db.select().from(cmsSiteInheritances),
@@ -371,8 +392,7 @@ export async function listCmsSiteTree(query: QueryOutputOf<typeof cmsSiteContrac
     query.status ? eq(cmsSites.status, query.status) : undefined,
   );
   const [rows, allRows, inheritanceRows] = await Promise.all([
-    db.select().from(cmsSites).where(where)
-      .orderBy(asc(cmsSites.sort), asc(cmsSites.id)),
+    db.select().from(cmsSites).where(where).orderBy(asc(cmsSites.sort), asc(cmsSites.id)),
     db.select().from(cmsSites),
     db.select().from(cmsSiteInheritances),
   ]);
@@ -423,9 +443,25 @@ function changedInheritanceFields(data: UpdateCmsSiteInput): CmsSiteInheritableF
 
 /** Fields whose values are embedded in public HTML, metadata or route lookup. */
 const CMS_PUBLIC_SITE_UPDATE_FIELDS = new Set([
-  'name', 'code', 'domain', 'aliasDomains', 'isDefault',
-  'title', 'keywords', 'description', 'logo', 'favicon', 'icp', 'copyright',
-  'staticMode', 'theme', 'robots', 'modelId', 'extend', 'settings', 'status',
+  'name',
+  'code',
+  'domain',
+  'aliasDomains',
+  'isDefault',
+  'title',
+  'keywords',
+  'description',
+  'logo',
+  'favicon',
+  'icp',
+  'copyright',
+  'staticMode',
+  'theme',
+  'robots',
+  'modelId',
+  'extend',
+  'settings',
+  'status',
 ]);
 
 function changesCmsPublicSiteConfiguration(data: UpdateCmsSiteInput): boolean {
@@ -451,16 +487,22 @@ async function insertEffectiveConfigRebuildTasks(
   const tasks: AsyncTask[] = [];
   for (const siteId of affectedIds) {
     await acquireCmsSitePublishLock(tx, siteId);
-    const [site] = await tx.update(cmsSites).set({
-      templateRefsRevision: sql`${cmsSites.templateRefsRevision} + 1`,
-    }).where(eq(cmsSites.id, siteId)).returning();
+    const [site] = await tx
+      .update(cmsSites)
+      .set({
+        templateRefsRevision: sql`${cmsSites.templateRefsRevision} + 1`,
+      })
+      .where(eq(cmsSites.id, siteId))
+      .returning();
     if (!site) continue;
-    tasks.push(await insertCmsSiteRefsRebuildOutbox(
-      tx,
-      site,
-      reason,
-      `site:${siteId}:effective-config:${site.templateRefsRevision}`,
-    ));
+    tasks.push(
+      await insertCmsSiteRefsRebuildOutbox(
+        tx,
+        site,
+        reason,
+        `site:${siteId}:effective-config:${site.templateRefsRevision}`,
+      ),
+    );
   }
   return tasks;
 }
@@ -474,13 +516,13 @@ async function assertCmsRebuildTargetsAccess(siteIds: readonly number[]): Promis
 }
 
 async function assertNoEnabledDistributionRules(executor: DbExecutor, siteId: number): Promise<void> {
-  const count = await executor.$count(cmsDistributionRules, and(
-    eq(cmsDistributionRules.status, 'enabled'),
-    or(
-      eq(cmsDistributionRules.sourceSiteId, siteId),
-      eq(cmsDistributionRules.targetSiteId, siteId),
+  const count = await executor.$count(
+    cmsDistributionRules,
+    and(
+      eq(cmsDistributionRules.status, 'enabled'),
+      or(eq(cmsDistributionRules.sourceSiteId, siteId), eq(cmsDistributionRules.targetSiteId, siteId)),
     ),
-  ));
+  );
   if (count > 0) {
     throw new HTTPException(400, { message: `该站点被 ${count} 条启用中的分发规则引用，请先停用规则` });
   }
@@ -490,28 +532,22 @@ async function assertNoEnabledDistributionRules(executor: DbExecutor, siteId: nu
 export async function createCmsSite(data: CreateCmsSiteInput) {
   const user = currentUser();
   const platformAdmin = isCmsPlatformAdmin(user);
-  const {
-    parentId = null,
-    inheritance: requestedInheritance = DEFAULT_CMS_SITE_INHERITANCE,
-    ...siteData
-  } = data;
+  const { parentId = null, inheritance: requestedInheritance = DEFAULT_CMS_SITE_INHERITANCE, ...siteData } = data;
   if (parentId != null) {
     if (!(await hasPermission('cms:site:hierarchy'))) {
       throw new HTTPException(403, { message: '创建子站点需要 cms:site:hierarchy 权限' });
     }
     await assertSiteAccess(parentId);
   }
-  const hierarchyRows = await db.select({
-    id: cmsSites.id,
-    parentId: cmsSites.parentId,
-    status: cmsSites.status,
-  }).from(cmsSites);
+  const hierarchyRows = await db
+    .select({
+      id: cmsSites.id,
+      parentId: cmsSites.parentId,
+      status: cmsSites.status,
+    })
+    .from(cmsSites);
   try {
-    planCmsSiteMove(
-      [...hierarchyRows, { id: -1, parentId: null, status: siteData.status ?? 'enabled' }],
-      -1,
-      parentId,
-    );
+    planCmsSiteMove([...hierarchyRows, { id: -1, parentId: null, status: siteData.status ?? 'enabled' }], -1, parentId);
     if ((siteData.status ?? 'enabled') === 'enabled' && parentId != null) {
       const parent = hierarchyRows.find((row) => row.id === parentId);
       if (parent?.status !== 'enabled') throw new Error('父站点已停用，不能创建启用的子站点');
@@ -519,9 +555,10 @@ export async function createCmsSite(data: CreateCmsSiteInput) {
   } catch (error) {
     throw new HTTPException(400, { message: error instanceof Error ? error.message : '站点层级无效' });
   }
-  const inheritance: CmsSiteInheritanceFlags = parentId == null
-    ? { ...DEFAULT_CMS_SITE_INHERITANCE }
-    : { ...DEFAULT_CMS_SITE_INHERITANCE, ...requestedInheritance };
+  const inheritance: CmsSiteInheritanceFlags =
+    parentId == null
+      ? { ...DEFAULT_CMS_SITE_INHERITANCE }
+      : { ...DEFAULT_CMS_SITE_INHERITANCE, ...requestedInheritance };
   const settings = normalizeNewCmsSiteSettings(data.settings as Record<string, unknown> | undefined);
   await ensureSiteModelValid(siteData.modelId);
   if (!isThemeRegistered(siteData.theme ?? 'default')) {
@@ -533,11 +570,15 @@ export async function createCmsSite(data: CreateCmsSiteInput) {
   try {
     const row = await db.transaction(async (tx) => {
       await tx.execute(sql`select pg_advisory_xact_lock(hashtext('cms-site-hierarchy'))`);
-      const lockedHierarchy = await tx.select({
-        id: cmsSites.id,
-        parentId: cmsSites.parentId,
-        status: cmsSites.status,
-      }).from(cmsSites).orderBy(asc(cmsSites.id)).for('update');
+      const lockedHierarchy = await tx
+        .select({
+          id: cmsSites.id,
+          parentId: cmsSites.parentId,
+          status: cmsSites.status,
+        })
+        .from(cmsSites)
+        .orderBy(asc(cmsSites.id))
+        .for('update');
       try {
         planCmsSiteMove(
           [...lockedHierarchy, { id: -1, parentId: null, status: siteData.status ?? 'enabled' }],
@@ -552,13 +593,16 @@ export async function createCmsSite(data: CreateCmsSiteInput) {
         throw new HTTPException(400, { message: error instanceof Error ? error.message : '站点层级无效' });
       }
       if (siteData.isDefault) await clearDefaultFlag(tx, cmsSites, eq(cmsSites.isDefault, true));
-      const [created] = await tx.insert(cmsSites).values({
-        ...siteData,
-        parentId,
-        settings,
-        domain: siteData.domain?.trim() ? siteData.domain.trim().toLowerCase() : null,
-        aliasDomains: (siteData.aliasDomains ?? []).map((d) => d.trim().toLowerCase()).filter(Boolean),
-      }).returning();
+      const [created] = await tx
+        .insert(cmsSites)
+        .values({
+          ...siteData,
+          parentId,
+          settings,
+          domain: siteData.domain?.trim() ? siteData.domain.trim().toLowerCase() : null,
+          aliasDomains: (siteData.aliasDomains ?? []).map((d) => d.trim().toLowerCase()).filter(Boolean),
+        })
+        .returning();
       await syncCmsResourceRefs(tx, 'site', created.id, created.id, created);
       await tx.insert(cmsSiteInheritances).values({ siteId: created.id, ...inheritance });
       const state = await loadCmsInheritanceState(tx);
@@ -583,8 +627,7 @@ export async function createCmsSite(data: CreateCmsSiteInput) {
 /** 校验站点扩展模型有效性（与栏目 ensureModelValid 同口径） */
 async function ensureSiteModelValid(modelId: number | null | undefined) {
   if (!modelId) return;
-  const [row] = await db.select({ id: cmsModels.id }).from(cmsModels)
-    .where(eq(cmsModels.id, modelId)).limit(1);
+  const [row] = await db.select({ id: cmsModels.id }).from(cmsModels).where(eq(cmsModels.id, modelId)).limit(1);
   requireRow(row, `指定的内容模型（id=${modelId}）不存在`, 400);
 }
 
@@ -605,18 +648,20 @@ function pruneStaleCmsTemplateDefaults(
 
 export async function updateCmsSite(id: number, data: UpdateCmsSiteInput) {
   await assertSiteAccess(id);
- const current = await ensureCmsSiteExists(id);
+  const current = await ensureCmsSiteExists(id);
   const previousCode = current.code;
   await ensureSiteModelValid(data.modelId);
   if (data.status === 'disabled' && current.status !== 'disabled') {
     await assertNoEnabledDistributionRules(db, id);
   }
   if (data.status && data.status !== current.status) {
-    const rows = await db.select({
-      id: cmsSites.id,
-      parentId: cmsSites.parentId,
-      status: cmsSites.status,
-    }).from(cmsSites);
+    const rows = await db
+      .select({
+        id: cmsSites.id,
+        parentId: cmsSites.parentId,
+        status: cmsSites.status,
+      })
+      .from(cmsSites);
     try {
       validateCmsSiteEnablement(rows, id, data.status);
     } catch (error) {
@@ -636,14 +681,18 @@ export async function updateCmsSite(id: number, data: UpdateCmsSiteInput) {
       .map((site) => site.id);
     await assertCmsRebuildTargetsAccess(affectedIds);
   }
-  const settings = data.settings === undefined
-    ? current.settings
-    : pruneStaleCmsTemplateDefaults(current, mergeCmsSiteSettings(current.settings, data.settings as Record<string, unknown>));
+  const settings =
+    data.settings === undefined
+      ? current.settings
+      : pruneStaleCmsTemplateDefaults(
+          current,
+          mergeCmsSiteSettings(current.settings, data.settings as Record<string, unknown>),
+        );
   // 模板引用/主题参数校验：普通站点更新始终按当前生效主题校验，theme 只允许生命周期接口修改。
   if (data.settings !== undefined) {
     const state = await loadCmsInheritanceState();
     const effective = resolveCmsSiteSnapshot(
-      state.sites.map((site) => site.id === id ? { ...site, settings } : site),
+      state.sites.map((site) => (site.id === id ? { ...site, settings } : site)),
       state.inheritances,
       id,
     ).site;
@@ -667,11 +716,15 @@ export async function updateCmsSite(id: number, data: UpdateCmsSiteInput) {
         await assertCmsRebuildTargetsAccess(affectedIds);
       }
       if (data.status && data.status !== current.status) {
-        const hierarchy = await tx.select({
-          id: cmsSites.id,
-          parentId: cmsSites.parentId,
-          status: cmsSites.status,
-        }).from(cmsSites).orderBy(asc(cmsSites.id)).for('update');
+        const hierarchy = await tx
+          .select({
+            id: cmsSites.id,
+            parentId: cmsSites.parentId,
+            status: cmsSites.status,
+          })
+          .from(cmsSites)
+          .orderBy(asc(cmsSites.id))
+          .for('update');
         try {
           validateCmsSiteEnablement(hierarchy, id, data.status);
         } catch (error) {
@@ -680,13 +733,17 @@ export async function updateCmsSite(id: number, data: UpdateCmsSiteInput) {
         if (data.status === 'disabled') await assertNoEnabledDistributionRules(tx, id);
       }
       const locked = await lockCmsSiteForMutation(tx, id);
-      const lockedSettings = data.settings === undefined
-        ? locked.settings
-        : pruneStaleCmsTemplateDefaults(locked, mergeCmsSiteSettings(locked.settings, data.settings as Record<string, unknown>));
+      const lockedSettings =
+        data.settings === undefined
+          ? locked.settings
+          : pruneStaleCmsTemplateDefaults(
+              locked,
+              mergeCmsSiteSettings(locked.settings, data.settings as Record<string, unknown>),
+            );
       if (data.settings !== undefined) {
         const state = await loadCmsInheritanceState(tx);
         const effective = resolveCmsSiteSnapshot(
-          state.sites.map((site) => site.id === id ? { ...site, settings: lockedSettings } : site),
+          state.sites.map((site) => (site.id === id ? { ...site, settings: lockedSettings } : site)),
           state.inheritances,
           id,
         ).site;
@@ -728,37 +785,40 @@ export async function updateCmsSite(id: number, data: UpdateCmsSiteInput) {
         patch.settings = lockedSettings;
       }
       if (data.domain !== undefined) patch.domain = data.domain?.trim() ? data.domain.trim().toLowerCase() : null;
-      if (data.aliasDomains !== undefined) patch.aliasDomains = (data.aliasDomains ?? []).map((d) => d.trim().toLowerCase()).filter(Boolean);
-      const [updated] = await tx.update(cmsSites)
+      if (data.aliasDomains !== undefined)
+        patch.aliasDomains = (data.aliasDomains ?? []).map((d) => d.trim().toLowerCase()).filter(Boolean);
+      const [updated] = await tx
+        .update(cmsSites)
         .set(await canonicalizeCmsResourceFields(tx, id, patch, 'site'))
-        .where(and(
-          eq(cmsSites.id, id),
-        )).returning();
+        .where(and(eq(cmsSites.id, id)))
+        .returning();
       requireRow(updated, '站点不存在');
-      if (data.settings !== undefined || data.status !== undefined) await syncCmsCollectionState(tx, id, 'configuration');
+      if (data.settings !== undefined || data.status !== undefined)
+        await syncCmsCollectionState(tx, id, 'configuration');
       await syncCmsResourceRefs(tx, 'site', updated.id, updated.id, updated);
-      const tasks = await insertEffectiveConfigRebuildTasks(
-        tx,
-        id,
-        changedFields,
-        '站点有效配置更新',
-      );
+      const tasks = await insertEffectiveConfigRebuildTasks(tx, id, changedFields, '站点有效配置更新');
       // Inheritance changes already create one task per affected site. For
       // branding, host, robots, status and other site-local public fields,
       // enqueue a full site rebuild as part of the same transaction. This is
       // also required when the site is disabled (its old files must be
       // removed before a later re-enable).
-      const taskSiteIds = new Set(tasks.map((task) => {
-        const value = task.payload?.siteId;
-        return typeof value === 'number' ? value : null;
-      }).filter((value): value is number => value != null));
+      const taskSiteIds = new Set(
+        tasks
+          .map((task) => {
+            const value = task.payload?.siteId;
+            return typeof value === 'number' ? value : null;
+          })
+          .filter((value): value is number => value != null),
+      );
       if (publicConfigChanged && !taskSiteIds.has(id)) {
-        tasks.push(await insertCmsSiteRefsRebuildOutbox(
-          tx,
-          updated,
-          '站点公开配置更新',
-          `site:${id}:public-config:${updated.updatedAt.getTime()}`,
-        ));
+        tasks.push(
+          await insertCmsSiteRefsRebuildOutbox(
+            tx,
+            updated,
+            '站点公开配置更新',
+            `site:${id}:public-config:${updated.updatedAt.getTime()}`,
+          ),
+        );
       }
       if (updated.code !== previousCode) {
         const { clearSiteStatic } = await import('./cms-static.service');
@@ -766,9 +826,9 @@ export async function updateCmsSite(id: number, data: UpdateCmsSiteInput) {
       }
       return { updated, tasks };
     });
-   invalidateSiteCache();
+    invalidateSiteCache();
     await invalidateCmsSiteCaches(id);
-   if (row.tasks.length) await enqueueCmsPublishOutboxes(row.tasks, `站点 #${id} 配置更新`);
+    if (row.tasks.length) await enqueueCmsPublishOutboxes(row.tasks, `站点 #${id} 配置更新`);
     // Webhook 配置托管为一条 internal 订阅，站点级回调因此也有重试与投递日志
     await syncCmsSiteWebhookSubscription(id).catch((error) => {
       logger.warn(`[cms-webhook] 站点 #${id} Webhook 订阅同步失败`, error);
@@ -782,11 +842,13 @@ export async function updateCmsSite(id: number, data: UpdateCmsSiteInput) {
 export async function moveCmsSite(id: number, parentId: number | null) {
   await assertSiteAccess(id);
   if (parentId != null) await assertSiteAccess(parentId);
-  const initialRows = await db.select({
-    id: cmsSites.id,
-    parentId: cmsSites.parentId,
-    status: cmsSites.status,
-  }).from(cmsSites);
+  const initialRows = await db
+    .select({
+      id: cmsSites.id,
+      parentId: cmsSites.parentId,
+      status: cmsSites.status,
+    })
+    .from(cmsSites);
   let initialPlan;
   try {
     initialPlan = planCmsSiteMove(initialRows, id, parentId);
@@ -797,11 +859,15 @@ export async function moveCmsSite(id: number, parentId: number | null) {
   await assertCmsRebuildTargetsAccess(initialPlan.subtreeIds);
   const result = await db.transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext('cms-site-hierarchy'))`);
-    const rows = await tx.select({
-      id: cmsSites.id,
-      parentId: cmsSites.parentId,
-      status: cmsSites.status,
-    }).from(cmsSites).orderBy(asc(cmsSites.id)).for('update');
+    const rows = await tx
+      .select({
+        id: cmsSites.id,
+        parentId: cmsSites.parentId,
+        status: cmsSites.status,
+      })
+      .from(cmsSites)
+      .orderBy(asc(cmsSites.id))
+      .for('update');
     const current = rows.find((row) => row.id === id);
     const currentSite = requireRow(current, '站点不存在');
     if (currentSite.parentId === parentId) throw new HTTPException(409, { message: '站点已经位于所选父级下' });
@@ -827,17 +893,23 @@ export async function moveCmsSite(id: number, parentId: number | null) {
     const tasks: AsyncTask[] = [];
     for (const siteId of plan.subtreeIds.sort((a, b) => a - b)) {
       await acquireCmsSitePublishLock(tx, siteId);
-      const [site] = await tx.update(cmsSites).set({
-        themeRevision: sql`${cmsSites.themeRevision} + 1`,
-        templateRefsRevision: sql`${cmsSites.templateRefsRevision} + 1`,
-      }).where(eq(cmsSites.id, siteId)).returning();
+      const [site] = await tx
+        .update(cmsSites)
+        .set({
+          themeRevision: sql`${cmsSites.themeRevision} + 1`,
+          templateRefsRevision: sql`${cmsSites.templateRefsRevision} + 1`,
+        })
+        .where(eq(cmsSites.id, siteId))
+        .returning();
       if (!site || site.status !== 'enabled') continue;
-      tasks.push(await insertCmsSiteRefsRebuildOutbox(
-        tx,
-        site,
-        '站点子树移动后有效配置重建',
-        `site:${siteId}:hierarchy:${site.themeRevision}:${site.templateRefsRevision}`,
-      ));
+      tasks.push(
+        await insertCmsSiteRefsRebuildOutbox(
+          tx,
+          site,
+          '站点子树移动后有效配置重建',
+          `site:${siteId}:hierarchy:${site.themeRevision}:${site.templateRefsRevision}`,
+        ),
+      );
     }
     return { plan, tasks };
   });
@@ -850,10 +922,7 @@ export async function moveCmsSite(id: number, parentId: number | null) {
   };
 }
 
-export async function updateCmsSiteInheritance(
-  siteId: number,
-  patch: Partial<CmsSiteInheritanceFlags>,
-) {
+export async function updateCmsSiteInheritance(siteId: number, patch: Partial<CmsSiteInheritanceFlags>) {
   await assertSiteAccess(siteId);
   const initialState = await loadCmsInheritanceState();
   const site = initialState.sites.find((row) => row.id === siteId);
@@ -868,20 +937,27 @@ export async function updateCmsSiteInheritance(
     const hierarchyState = await loadCmsInheritanceState(tx);
     const affectedSiteIds = listCmsSubtreeIds(hierarchyState.sites, siteId);
     await assertCmsRebuildTargetsAccess(affectedSiteIds);
-    const [current] = await tx.select().from(cmsSiteInheritances)
-      .where(eq(cmsSiteInheritances.siteId, siteId)).for('update').limit(1);
+    const [current] = await tx
+      .select()
+      .from(cmsSiteInheritances)
+      .where(eq(cmsSiteInheritances.siteId, siteId))
+      .for('update')
+      .limit(1);
     const next = { ...DEFAULT_CMS_SITE_INHERITANCE, ...inheritanceFlags(current), ...patch };
-    await tx.insert(cmsSiteInheritances).values({
-      siteId,
-      ...next,
-      revision: (current?.revision ?? 0) + 1,
-    }).onConflictDoUpdate({
-      target: cmsSiteInheritances.siteId,
-      set: {
+    await tx
+      .insert(cmsSiteInheritances)
+      .values({
+        siteId,
         ...next,
-        revision: sql`${cmsSiteInheritances.revision} + 1`,
-      },
-    });
+        revision: (current?.revision ?? 0) + 1,
+      })
+      .onConflictDoUpdate({
+        target: cmsSiteInheritances.siteId,
+        set: {
+          ...next,
+          revision: sql`${cmsSiteInheritances.revision} + 1`,
+        },
+      });
     const state = await loadCmsInheritanceState(tx);
     const effective = resolveCmsSiteSnapshot(state.sites, state.inheritances, siteId).site;
     assertCdnPurgeSetting(effective.settings);
@@ -890,17 +966,23 @@ export async function updateCmsSiteInheritance(
     const tasks: AsyncTask[] = [];
     for (const affectedId of affectedSiteIds.sort((a, b) => a - b)) {
       await acquireCmsSitePublishLock(tx, affectedId);
-      const [affected] = await tx.update(cmsSites).set({
-        themeRevision: sql`${cmsSites.themeRevision} + 1`,
-        templateRefsRevision: sql`${cmsSites.templateRefsRevision} + 1`,
-      }).where(eq(cmsSites.id, affectedId)).returning();
+      const [affected] = await tx
+        .update(cmsSites)
+        .set({
+          themeRevision: sql`${cmsSites.themeRevision} + 1`,
+          templateRefsRevision: sql`${cmsSites.templateRefsRevision} + 1`,
+        })
+        .where(eq(cmsSites.id, affectedId))
+        .returning();
       if (!affected || affected.status !== 'enabled') continue;
-      tasks.push(await insertCmsSiteRefsRebuildOutbox(
-        tx,
-        affected,
-        '站点继承策略更新',
-        `site:${affected.id}:inheritance:${affected.themeRevision}:${affected.templateRefsRevision}`,
-      ));
+      tasks.push(
+        await insertCmsSiteRefsRebuildOutbox(
+          tx,
+          affected,
+          '站点继承策略更新',
+          `site:${affected.id}:inheritance:${affected.themeRevision}:${affected.templateRefsRevision}`,
+        ),
+      );
     }
     return { inheritance: next, tasks, affectedSiteIds };
   });
@@ -915,29 +997,32 @@ export async function updateCmsSiteInheritance(
 
 // ─── 删除 ─────────────────────────────────────────────────────────────────────
 export async function deleteCmsSite(id: number) {
- await assertSiteAccess(id);
- await db.transaction(async (tx) => {
-   await tx.execute(sql`select pg_advisory_xact_lock(hashtext('cms-site-hierarchy'))`);
+  await assertSiteAccess(id);
+  await db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext('cms-site-hierarchy'))`);
     await acquireCmsSitePublishLock(tx, id);
-   const [site] = await tx.select().from(cmsSites).where(eq(cmsSites.id, id)).for('update').limit(1);
+    const [site] = await tx.select().from(cmsSites).where(eq(cmsSites.id, id)).for('update').limit(1);
     requireRow(site, '站点不存在');
     const [childCount, channelCount, distributionCount] = await Promise.all([
       tx.$count(cmsSites, eq(cmsSites.parentId, id)),
       tx.$count(cmsChannels, eq(cmsChannels.siteId, id)),
-      tx.$count(cmsDistributionRules, or(
-        eq(cmsDistributionRules.sourceSiteId, id),
-        eq(cmsDistributionRules.targetSiteId, id),
-      )),
+      tx.$count(
+        cmsDistributionRules,
+        or(eq(cmsDistributionRules.sourceSiteId, id), eq(cmsDistributionRules.targetSiteId, id)),
+      ),
     ]);
-    if (childCount > 0) throw new HTTPException(400, { message: `该站点下存在 ${childCount} 个子站点，请先移动或删除子站点` });
-    if (distributionCount > 0) throw new HTTPException(400, { message: `该站点被 ${distributionCount} 条分发规则引用，请先删除规则` });
-    if (channelCount > 0) throw new HTTPException(400, { message: `该站点下存在 ${channelCount} 个栏目，请先删除栏目` });
-   const [row] = await tx.delete(cmsSites).where(eq(cmsSites.id, id)).returning();
-   requireRow(row, '站点不存在');
+    if (childCount > 0)
+      throw new HTTPException(400, { message: `该站点下存在 ${childCount} 个子站点，请先移动或删除子站点` });
+    if (distributionCount > 0)
+      throw new HTTPException(400, { message: `该站点被 ${distributionCount} 条分发规则引用，请先删除规则` });
+    if (channelCount > 0)
+      throw new HTTPException(400, { message: `该站点下存在 ${channelCount} 个栏目，请先删除栏目` });
+    const [row] = await tx.delete(cmsSites).where(eq(cmsSites.id, id)).returning();
+    requireRow(row, '站点不存在');
     const { clearSiteStatic } = await import('./cms-static.service');
     await clearSiteStatic(row.code);
- });
- invalidateSiteCache();
+  });
+  invalidateSiteCache();
   await invalidateCmsSiteCaches(id);
 }
 
@@ -964,9 +1049,11 @@ export async function enableSiteAnalytics(siteId: number) {
   });
   const result = await db.transaction(async (tx) => {
     const locked = await lockCmsSiteForMutation(tx, siteId);
-    const [updated] = await tx.update(cmsSites)
+    const [updated] = await tx
+      .update(cmsSites)
       .set({ settings: { ...(locked.settings ?? {}), analyticsSiteKey: analyticsSite.siteKey } })
-      .where(eq(cmsSites.id, siteId)).returning();
+      .where(eq(cmsSites.id, siteId))
+      .returning();
     requireRow(updated, '站点不存在');
     const task = await insertCmsSiteRefsRebuildOutbox(
       tx,

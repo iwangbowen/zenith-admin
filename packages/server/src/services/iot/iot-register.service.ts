@@ -16,7 +16,10 @@ import type { CreateIotWhitelistInput, IotRegisterDeviceInput } from '@zenith/sh
 import { IOT_REGISTER_MAX_SKEW_SECONDS } from '@zenith/shared/iot';
 import { db } from '../../db';
 import {
-  iotDevices, iotDeviceState, iotDeviceWhitelist, iotProducts,
+  iotDevices,
+  iotDeviceState,
+  iotDeviceWhitelist,
+  iotProducts,
   type IotDeviceWhitelistRow,
 } from '../../db/schema';
 import { requireRow } from '../../lib/db-assert';
@@ -33,7 +36,8 @@ import { pickEntity } from '../../lib/entity-map';
 /** 开启/重置动态注册密钥（明文仅本次返回，列表仅展示是否开启） */
 export async function resetIotRegistrationSecret(productId: number): Promise<{ registrationSecret: string }> {
   const secret = generateDeviceSecret();
-  const [row] = await db.update(iotProducts)
+  const [row] = await db
+    .update(iotProducts)
     .set({ registrationSecret: secret })
     .where(eq(iotProducts.id, productId))
     .returning({ id: iotProducts.id });
@@ -43,7 +47,8 @@ export async function resetIotRegistrationSecret(productId: number): Promise<{ r
 
 /** 关闭动态注册（清空密钥；已注册设备不受影响） */
 export async function disableIotRegistration(productId: number): Promise<void> {
-  const [row] = await db.update(iotProducts)
+  const [row] = await db
+    .update(iotProducts)
     .set({ registrationSecret: null })
     .where(eq(iotProducts.id, productId))
     .returning({ id: iotProducts.id });
@@ -80,34 +85,42 @@ export async function listIotWhitelist(q: QueryOutputOf<typeof iotWhitelistContr
     page,
     pageSize,
     count: () => db.$count(iotDeviceWhitelist, where),
-    rows: () => withPagination(
-      db.select({ entry: iotDeviceWhitelist, productName: iotProducts.name, deviceName: iotDevices.name })
-        .from(iotDeviceWhitelist)
-        .leftJoin(iotProducts, eq(iotDeviceWhitelist.productId, iotProducts.id))
-        .leftJoin(iotDevices, eq(iotDeviceWhitelist.deviceId, iotDevices.id))
-        .where(where)
-        .orderBy(desc(iotDeviceWhitelist.id))
-        .$dynamic(),
-      page,
-      pageSize,
-    ),
+    rows: () =>
+      withPagination(
+        db
+          .select({ entry: iotDeviceWhitelist, productName: iotProducts.name, deviceName: iotDevices.name })
+          .from(iotDeviceWhitelist)
+          .leftJoin(iotProducts, eq(iotDeviceWhitelist.productId, iotProducts.id))
+          .leftJoin(iotDevices, eq(iotDeviceWhitelist.deviceId, iotDevices.id))
+          .where(where)
+          .orderBy(desc(iotDeviceWhitelist.id))
+          .$dynamic(),
+        page,
+        pageSize,
+      ),
     map: (r) => mapIotWhitelistEntry(r.entry, { productName: r.productName, deviceName: r.deviceName }),
   });
 }
 
 /** 批量导入白名单（重复 SN 跳过并计数） */
 export async function createIotWhitelistEntries(data: CreateIotWhitelistInput) {
-  const [product] = await db.select({ id: iotProducts.id }).from(iotProducts)
-    .where(eq(iotProducts.id, data.productId)).limit(1);
+  const [product] = await db
+    .select({ id: iotProducts.id })
+    .from(iotProducts)
+    .where(eq(iotProducts.id, data.productId))
+    .limit(1);
   requireRow(product, '产品不存在', 400);
   const unique = [...new Set(data.sns)];
-  const inserted = await db.insert(iotDeviceWhitelist)
-    .values(unique.map((sn) => ({
-      productId: data.productId,
-      sn,
-      remark: data.remark ?? null,
-      tenantId: getCreateTenantId(currentUser()),
-    })))
+  const inserted = await db
+    .insert(iotDeviceWhitelist)
+    .values(
+      unique.map((sn) => ({
+        productId: data.productId,
+        sn,
+        remark: data.remark ?? null,
+        tenantId: getCreateTenantId(currentUser()),
+      })),
+    )
     .onConflictDoNothing({ target: iotDeviceWhitelist.sn })
     .returning({ id: iotDeviceWhitelist.id });
   return { total: unique.length, inserted: inserted.length, skipped: unique.length - inserted.length };
@@ -152,48 +165,63 @@ export async function registerIotDevice(
     throw new HTTPException(401, { message: '注册签名校验失败' });
   }
 
-  const [existing] = await db.select({ id: iotDevices.id }).from(iotDevices)
-    .where(eq(iotDevices.sn, input.sn)).limit(1);
+  const [existing] = await db
+    .select({ id: iotDevices.id })
+    .from(iotDevices)
+    .where(eq(iotDevices.sn, input.sn))
+    .limit(1);
   if (existing) throw new HTTPException(409, { message: 'SN 已注册，请使用设备密钥接入（密钥丢失需管理端重置）' });
 
   // 原子核销白名单（未使用 → 已使用），未命中即拒绝
-  const [entry] = await db.update(iotDeviceWhitelist)
+  const [entry] = await db
+    .update(iotDeviceWhitelist)
     .set({ used: true, usedAt: new Date() })
-    .where(and(
-      eq(iotDeviceWhitelist.sn, input.sn),
-      eq(iotDeviceWhitelist.productId, input.productId),
-      eq(iotDeviceWhitelist.used, false),
-    ))
+    .where(
+      and(
+        eq(iotDeviceWhitelist.sn, input.sn),
+        eq(iotDeviceWhitelist.productId, input.productId),
+        eq(iotDeviceWhitelist.used, false),
+      ),
+    )
     .returning();
   const whitelistEntry = requireRow(entry, 'SN 不在该产品的可注册白名单中', 403);
 
   const secret = generateDeviceSecret();
   const device = await db.transaction(async (tx) => {
-    const [created] = await tx.insert(iotDevices).values({
-      sn: input.sn,
-      secret,
-      productId: input.productId,
-      name: input.name?.trim() || input.sn,
-      firmwareVersion: input.firmwareVersion ?? null,
-      remark: '动态注册',
-      tenantId: whitelistEntry.tenantId,
-    }).returning();
+    const [created] = await tx
+      .insert(iotDevices)
+      .values({
+        sn: input.sn,
+        secret,
+        productId: input.productId,
+        name: input.name?.trim() || input.sn,
+        firmwareVersion: input.firmwareVersion ?? null,
+        remark: '动态注册',
+        tenantId: whitelistEntry.tenantId,
+      })
+      .returning();
     await tx.insert(iotDeviceState).values({ deviceId: created.id });
-    await tx.update(iotDeviceWhitelist).set({ deviceId: created.id }).where(eq(iotDeviceWhitelist.id, whitelistEntry.id));
+    await tx
+      .update(iotDeviceWhitelist)
+      .set({ deviceId: created.id })
+      .where(eq(iotDeviceWhitelist.id, whitelistEntry.id));
     return created;
   });
-  await recordIotLifecycleEvent(device.id, 'activated', { via: 'dynamic-registration' }).catch(() => { /* 打点失败不阻断注册 */ });
+  await recordIotLifecycleEvent(device.id, 'activated', { via: 'dynamic-registration' }).catch(() => {
+    /* 打点失败不阻断注册 */
+  });
   logger.info(`[iot-register] 设备 ${input.sn} 动态注册成功（产品 #${input.productId}）`);
   return { deviceId: device.id, sn: device.sn, secret };
 }
 
 /** 白名单统计（产品维度：总数/已用，注册页顶部卡片） */
 export async function getIotWhitelistStats(productId?: number) {
-  const baseWhere = (extra?: SQL) => buildWhere(
-    productId ? eq(iotDeviceWhitelist.productId, productId) : undefined,
-    extra,
-    tenantCondition(iotDeviceWhitelist, currentUser()),
-  );
+  const baseWhere = (extra?: SQL) =>
+    buildWhere(
+      productId ? eq(iotDeviceWhitelist.productId, productId) : undefined,
+      extra,
+      tenantCondition(iotDeviceWhitelist, currentUser()),
+    );
   const total = await db.$count(iotDeviceWhitelist, baseWhere());
   const used = await db.$count(iotDeviceWhitelist, baseWhere(eq(iotDeviceWhitelist.used, true)));
   return { total, used };

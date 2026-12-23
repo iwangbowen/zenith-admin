@@ -14,7 +14,14 @@ interface FmSidebarProps {
   readonly onRemoveBookmark: (path: string) => void;
 }
 
-export default function FmSidebar({ rootInfo, currentPath, sidebarDirs, bookmarks, onNavigate, onRemoveBookmark }: Readonly<FmSidebarProps>) {
+export default function FmSidebar({
+  rootInfo,
+  currentPath,
+  sidebarDirs,
+  bookmarks,
+  onNavigate,
+  onRemoveBookmark,
+}: Readonly<FmSidebarProps>) {
   return (
     <>
       {rootInfo?.isWindows && rootInfo.drives.length > 1 && (
@@ -40,7 +47,10 @@ export default function FmSidebar({ rootInfo, currentPath, sidebarDirs, bookmark
         <div className="fm-sidebar__bookmarks">
           <div className="fm-sidebar__section-title">收藏</div>
           {bookmarks.map((b) => (
-            <div key={b.path} className={`fm-sidebar__bookmark-row${b.path === currentPath ? ' fm-sidebar__bookmark-row--active' : ''}`}>
+            <div
+              key={b.path}
+              className={`fm-sidebar__bookmark-row${b.path === currentPath ? ' fm-sidebar__bookmark-row--active' : ''}`}
+            >
               <button
                 type="button"
                 className="fm-sidebar__bookmark-link"

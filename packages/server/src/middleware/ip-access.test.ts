@@ -44,7 +44,11 @@ function buildApp() {
 
 function mockConfig(opts: Partial<IpAccessSettings>) {
   const cfg: IpAccessSettings = {
-    whitelistEnabled: false, whitelist: [], blacklistEnabled: false, blacklist: [], ...opts,
+    whitelistEnabled: false,
+    whitelist: [],
+    blacklistEnabled: false,
+    blacklist: [],
+    ...opts,
   };
   settingsMock.mockResolvedValue({ policy: cfg, version: 3 });
 }
@@ -56,7 +60,14 @@ beforeEach(() => {
 });
 
 describe('ipAccessMiddleware - API entry coverage', () => {
-  it.each(['/api/auth/login', '/api/auth/captcha', '/api/auth/refresh', '/api/oauth/github/callback', '/api/public/payment/link/secret', '/api/ws'])('enforces policy on %s', async (path) => {
+  it.each([
+    '/api/auth/login',
+    '/api/auth/captcha',
+    '/api/auth/refresh',
+    '/api/oauth/github/callback',
+    '/api/public/payment/link/secret',
+    '/api/ws',
+  ])('enforces policy on %s', async (path) => {
     mockConfig({ blacklistEnabled: true, blacklist: ['203.0.113.10'] });
     expect((await buildApp().request(path)).status).toBe(403);
   });
@@ -124,7 +135,12 @@ describe('ipAccessMiddleware - 白名单', () => {
   });
 
   it('黑名单优先于白名单（同时命中先拒于黑名单）', async () => {
-    mockConfig({ whitelistEnabled: true, whitelist: ['203.0.113.10'], blacklistEnabled: true, blacklist: ['203.0.113.10'] });
+    mockConfig({
+      whitelistEnabled: true,
+      whitelist: ['203.0.113.10'],
+      blacklistEnabled: true,
+      blacklist: ['203.0.113.10'],
+    });
     const res = await buildApp().request('/api/users');
     const body = await res.json();
 

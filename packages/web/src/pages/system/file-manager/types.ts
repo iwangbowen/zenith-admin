@@ -12,7 +12,10 @@ export type ClipOp = 'copy' | 'cut';
 
 /** 列表排序状态（null = 默认：文件夹优先 + 名称升序） */
 export type SortField = 'name' | 'size' | 'mtime';
-export interface SortState { field: SortField; order: 'ascend' | 'descend' }
+export interface SortState {
+  field: SortField;
+  order: 'ascend' | 'descend';
+}
 
 /** 同名冲突处理方式 */
 export type ConflictResolution = 'overwrite' | 'skip' | 'keep-both';

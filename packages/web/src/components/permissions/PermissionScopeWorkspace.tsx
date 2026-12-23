@@ -23,7 +23,7 @@ type Props = Readonly<{
 }>;
 
 function flatten(nodes: Menu[]): Menu[] {
-  return nodes.flatMap(node => [node, ...flatten(node.children ?? [])]);
+  return nodes.flatMap((node) => [node, ...flatten(node.children ?? [])]);
 }
 
 /** 已授权但该页面有操作权限、却一项都没选的页面数量。 */
@@ -39,10 +39,13 @@ function unconfiguredPageCount(data: PermissionScopeData, pageIds: number[], per
       selectedOperationsByPage.set(item.pageId, (selectedOperationsByPage.get(item.pageId) ?? 0) + 1);
     }
   }
-  return flatten(data.pages).filter(page => page.type === 'menu'
-    && selectedPages.has(page.id)
-    && (operationsByPage.get(page.id) ?? 0) > 0
-    && (selectedOperationsByPage.get(page.id) ?? 0) === 0).length;
+  return flatten(data.pages).filter(
+    (page) =>
+      page.type === 'menu' &&
+      selectedPages.has(page.id) &&
+      (operationsByPage.get(page.id) ?? 0) > 0 &&
+      (selectedOperationsByPage.get(page.id) ?? 0) === 0,
+  ).length;
 }
 
 function ScopeSummary({
@@ -58,10 +61,22 @@ function ScopeSummary({
   return (
     <Space wrap spacing={6} style={{ marginBottom: 8 }}>
       <Typography.Text strong>已选授权</Typography.Text>
-      <Tag size="small" color="blue">页面 {value.pageIds.length}</Tag>
-      <Tag size="small" color="green">独立权限 {value.permissionCodes.length}</Tag>
-      {unconfigured > 0 && <Tag size="small" color="orange">{unconfigured} 个页面未配置操作</Tag>}
-      {coveredPermissionCodes.length > 0 && <Typography.Text type="tertiary" size="small">角色覆盖 {coveredPermissionCodes.length} 项</Typography.Text>}
+      <Tag size="small" color="blue">
+        页面 {value.pageIds.length}
+      </Tag>
+      <Tag size="small" color="green">
+        独立权限 {value.permissionCodes.length}
+      </Tag>
+      {unconfigured > 0 && (
+        <Tag size="small" color="orange">
+          {unconfigured} 个页面未配置操作
+        </Tag>
+      )}
+      {coveredPermissionCodes.length > 0 && (
+        <Typography.Text type="tertiary" size="small">
+          角色覆盖 {coveredPermissionCodes.length} 项
+        </Typography.Text>
+      )}
     </Space>
   );
 }
@@ -89,17 +104,21 @@ export function PermissionScopeWorkspace({
   pageSuffix,
 }: Props) {
   const [activeTab, setActiveTab] = useState('pages');
-  const apiOnlyItems = useMemo(
-    () => data.permissions.filter(item => item.pageId === null),
+  const apiOnlyItems = useMemo(() => data.permissions.filter((item) => item.pageId === null), [data.permissions]);
+  const selectable = useMemo(() => new Set(data.selectablePageIds), [data.selectablePageIds]);
+  const selectableCodes = useMemo(
+    () => new Set(data.permissions.filter((item) => item.requestable).map((item) => item.code)),
     [data.permissions],
   );
-  const selectable = useMemo(() => new Set(data.selectablePageIds), [data.selectablePageIds]);
-  const selectableCodes = useMemo(() => new Set(data.permissions.filter(item => item.requestable).map(item => item.code)), [data.permissions]);
   const availableValue = {
-    pageIds: data.selectablePageIds ? value.pageIds.filter(id => selectable.has(id)) : value.pageIds,
-    permissionCodes: value.permissionCodes.filter(code => selectableCodes.has(code)),
+    pageIds: data.selectablePageIds ? value.pageIds.filter((id) => selectable.has(id)) : value.pageIds,
+    permissionCodes: value.permissionCodes.filter((code) => selectableCodes.has(code)),
   };
-  const unavailable = value.pageIds.length + value.permissionCodes.length - availableValue.pageIds.length - availableValue.permissionCodes.length;
+  const unavailable =
+    value.pageIds.length +
+    value.permissionCodes.length -
+    availableValue.pageIds.length -
+    availableValue.permissionCodes.length;
   const pageTree = (
     <PermissionScopePageTree
       data={data}
@@ -115,7 +134,12 @@ export function PermissionScopeWorkspace({
   );
 
   if (error) return <Banner type="danger" closeIcon={null} description={error} />;
-  if (loading) return <div style={{ padding: 40, textAlign: 'center' }}><Spin /></div>;
+  if (loading)
+    return (
+      <div style={{ padding: 40, textAlign: 'center' }}>
+        <Spin />
+      </div>
+    );
 
   return (
     <div>
@@ -130,13 +154,26 @@ export function PermissionScopeWorkspace({
       )}
       {showSummary && <ScopeSummary data={data} value={value} coveredPermissionCodes={coveredPermissionCodes} />}
       {!readonly && unavailable > 0 && (
-        <Banner type="warning" closeIcon={null} description={
-          <Space wrap>当前选择含 {unavailable} 项不可用授权。<Button size="small" onClick={() => onChange(availableValue)}>移除不可用项</Button></Space>
-        } />
+        <Banner
+          type="warning"
+          closeIcon={null}
+          description={
+            <Space wrap>
+              当前选择含 {unavailable} 项不可用授权。
+              <Button size="small" onClick={() => onChange(availableValue)}>
+                移除不可用项
+              </Button>
+            </Space>
+          }
+        />
       )}
-      {apiOnlyItems.length === 0 ? pageTree : (
+      {apiOnlyItems.length === 0 ? (
+        pageTree
+      ) : (
         <Tabs activeKey={activeTab} onChange={setActiveTab} collapsible="auto">
-          <TabPane tab="页面与操作" itemKey="pages">{pageTree}</TabPane>
+          <TabPane tab="页面与操作" itemKey="pages">
+            {pageTree}
+          </TabPane>
           <TabPane tab={`仅接口权限 ${apiOnlyItems.length}`} itemKey="api-only">
             <PermissionScopePermissionList
               items={apiOnlyItems}

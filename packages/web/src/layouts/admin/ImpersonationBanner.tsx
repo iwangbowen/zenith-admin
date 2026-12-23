@@ -56,20 +56,26 @@ export function ImpersonationBanner({
       icon={<VenetianMask size={15} />}
       style={{ borderRadius: 0 }}
       closeIcon={null}
-      description={(
+      description={
         <span className="impersonation-banner__content">
           <span className="impersonation-banner__text">
-            正在以 <strong>{impersonation.targetNickname}（{impersonation.targetUsername}）</strong> 的身份操作
+            正在以{' '}
+            <strong>
+              {impersonation.targetNickname}（{impersonation.targetUsername}）
+            </strong>{' '}
+            的身份操作
             <Tag size="small" color={impersonation.readOnly ? 'orange' : 'red'} className="impersonation-banner__mode">
               {impersonation.readOnly ? '只读' : '可操作'}
             </Tag>
-            <span className="impersonation-banner__meta">剩余 {formatClock(remaining)} · 操作人 {impersonation.operatorUsername}</span>
+            <span className="impersonation-banner__meta">
+              剩余 {formatClock(remaining)} · 操作人 {impersonation.operatorUsername}
+            </span>
           </span>
           <Button size="small" theme="solid" type="warning" loading={ending} onClick={onEnd}>
             结束模拟
           </Button>
         </span>
-      )}
+      }
     />
   );
 }

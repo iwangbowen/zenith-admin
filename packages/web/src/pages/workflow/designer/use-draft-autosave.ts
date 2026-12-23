@@ -49,25 +49,30 @@ interface AutosaveOptions {
 
 const AUTOSAVE_DEBOUNCE_MS = 3000;
 
-export function useFormDraftAutosave({ formId, name, fields, settings, revision, enabled }: AutosaveOptions): { clearDraftNow: () => void } {
+export function useFormDraftAutosave({ formId, name, fields, settings, revision, enabled }: AutosaveOptions): {
+  clearDraftNow: () => void;
+} {
   // 每个存储 key 跳过首次快照（刚加载/刚保存的内容不算用户编辑）
   const primedForRef = useRef<string | null>(null);
   const key = draftKey(formId);
 
-  const draftDebouncer = useDebouncer(() => {
-    const payload: FormDraftPayload = {
-      name,
-      fields,
-      settings,
-      savedAt: new Date().toISOString(),
-      revision,
-    };
-    try {
-      localStorage.setItem(key, JSON.stringify(payload));
-    } catch {
-      /* 配额满等场景静默失败 */
-    }
-  }, { wait: AUTOSAVE_DEBOUNCE_MS });
+  const draftDebouncer = useDebouncer(
+    () => {
+      const payload: FormDraftPayload = {
+        name,
+        fields,
+        settings,
+        savedAt: new Date().toISOString(),
+        revision,
+      };
+      try {
+        localStorage.setItem(key, JSON.stringify(payload));
+      } catch {
+        /* 配额满等场景静默失败 */
+      }
+    },
+    { wait: AUTOSAVE_DEBOUNCE_MS },
+  );
 
   useEffect(() => {
     if (!enabled) {

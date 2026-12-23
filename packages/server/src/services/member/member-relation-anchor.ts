@@ -10,10 +10,28 @@ import type { RelationAccessContext, VisibleEntityAnchor } from '../platform/rel
 async function resolveMembers(ids: number[], access: RelationAccessContext): Promise<VisibleEntityAnchor[]> {
   return runWithCurrentUser(access.user, async () => {
     if (!(await hasPermission('member:member:list'))) return [];
-    const scope = await getDataScopeCondition({ currentUserId: access.user.userId, executor: access.db, ownerColumn: members.createdBy });
-    const rows = await access.db.select({ id: members.id, nickname: members.nickname, tenantId: members.tenantId })
-      .from(members).where(buildWhere(anchorIdsWhere(members.id, ids), isNull(members.deletedAt), tenantCondition(members, access.user), scope)).limit(ids.length);
-    return rows.map((row): VisibleEntityAnchor => ({ ref: { type: 'member.member', key: String(row.id) }, title: row.nickname || `会员 #${row.id}`, tenantId: row.tenantId }));
+    const scope = await getDataScopeCondition({
+      currentUserId: access.user.userId,
+      executor: access.db,
+      ownerColumn: members.createdBy,
+    });
+    const rows = await access.db
+      .select({ id: members.id, nickname: members.nickname, tenantId: members.tenantId })
+      .from(members)
+      .where(
+        buildWhere(
+          anchorIdsWhere(members.id, ids),
+          isNull(members.deletedAt),
+          tenantCondition(members, access.user),
+          scope,
+        ),
+      )
+      .limit(ids.length);
+    return rows.map((row): VisibleEntityAnchor => ({
+      ref: { type: 'member.member', key: String(row.id) },
+      title: row.nickname || `会员 #${row.id}`,
+      tenantId: row.tenantId,
+    }));
   });
 }
 

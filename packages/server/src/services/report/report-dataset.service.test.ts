@@ -5,7 +5,12 @@
  */
 import { describe, it, expect, beforeEach } from 'vitest';
 import { HTTPException } from 'hono/http-exception';
-import { resolveDatasetParams, buildExternalParamSql, applyRowRulesToSql, buildSystemParams } from './report-dataset.service';
+import {
+  resolveDatasetParams,
+  buildExternalParamSql,
+  applyRowRulesToSql,
+  buildSystemParams,
+} from './report-dataset.service';
 import { coercePostgresNumericRows } from './report-dataset-execution.service';
 import { runWithCurrentUser } from '../../lib/context';
 import { config } from '../../config';
@@ -47,10 +52,15 @@ describe('resolveDatasetParams', () => {
 
 describe('coercePostgresNumericRows', () => {
   it('restores PostgreSQL numeric columns while preserving text identifiers', () => {
-    expect(coercePostgresNumericRows(
-      [{ amount: '20000.00', orderNo: '00123' }],
-      [{ name: 'amount', type: 1700 }, { name: 'orderNo', type: 25 }],
-    )).toEqual([{ amount: 20000, orderNo: '00123' }]);
+    expect(
+      coercePostgresNumericRows(
+        [{ amount: '20000.00', orderNo: '00123' }],
+        [
+          { name: 'amount', type: 1700 },
+          { name: 'orderNo', type: 25 },
+        ],
+      ),
+    ).toEqual([{ amount: 20000, orderNo: '00123' }]);
   });
 });
 
@@ -124,7 +134,9 @@ describe('buildSystemParams - __tenantId 系统变量安全（行为中心阶段
   it('普通租户用户：__tenantId 取自身 tenantId', async () => {
     const user: JwtPayload = { userId: 2, username: 'u', roles: ['user'], tenantId: 5 };
     await runWithCurrentUser(user, async () => {
-      const params = await buildSystemParams('SELECT * FROM t WHERE (${__tenantId}::int IS NULL OR tenant_id=${__tenantId})');
+      const params = await buildSystemParams(
+        'SELECT * FROM t WHERE (${__tenantId}::int IS NULL OR tenant_id=${__tenantId})',
+      );
       expect(params.__tenantId).toBe(5);
     });
   });

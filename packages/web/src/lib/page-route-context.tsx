@@ -49,9 +49,7 @@ export function usePageLocation(): Location {
 }
 
 /** 读取动态菜单路由参数；保活缓存页读取快照参数，其余读取原生 Router 参数。 */
-export function usePageParams<
-  T extends Record<string, string | undefined> = Record<string, string | undefined>,
->(): T {
+export function usePageParams<T extends Record<string, string | undefined> = Record<string, string | undefined>>(): T {
   const snapshot = usePageRouteSnapshot();
   const params = useTanstackParams({ strict: false });
   if (snapshot) return snapshot.params as T;

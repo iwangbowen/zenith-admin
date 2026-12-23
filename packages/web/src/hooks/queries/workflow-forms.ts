@@ -51,16 +51,16 @@ export type WorkflowFormSaveValues = BodyOf<typeof workflowFormContract.create> 
 
 /** 无 id 走创建、有 id 走更新；409 乐观锁冲突由调用方按 ApiError.code 处理 */
 export function useSaveWorkflowForm() {
-  return useSaveMutation<typeof workflowFormContract.create, typeof workflowFormContract.update, WorkflowFormSaveValues>(
-    workflowFormContract.create,
-    workflowFormContract.update,
-    {
-      requestOptions: silent,
-      invalidate: (qc, saved) => {
-        // 详情带 revision / schema，保存后必须回源（编辑器按详情重置基线）
-        void qc.invalidateQueries({ queryKey: workflowFormKeys.detail(saved.id) });
-        invalidateFormLists(qc);
-      },
+  return useSaveMutation<
+    typeof workflowFormContract.create,
+    typeof workflowFormContract.update,
+    WorkflowFormSaveValues
+  >(workflowFormContract.create, workflowFormContract.update, {
+    requestOptions: silent,
+    invalidate: (qc, saved) => {
+      // 详情带 revision / schema，保存后必须回源（编辑器按详情重置基线）
+      void qc.invalidateQueries({ queryKey: workflowFormKeys.detail(saved.id) });
+      invalidateFormLists(qc);
     },
-  );
+  });
 }

@@ -13,7 +13,13 @@ import ExportButton from '@/components/ExportButton';
 import { AppModal } from '@/components/AppModal';
 import { MemberSelect } from '@/components/MemberSelect';
 import { formatDateForApi, formatDateRangeValuesForApi } from '@/utils/date';
-import { memberAdminKeys, useCheckinCalendar, useCheckinDayMembersInfinite, useCheckinLogList, useMakeupCheckin } from '@/hooks/queries/member-admin';
+import {
+  memberAdminKeys,
+  useCheckinCalendar,
+  useCheckinDayMembersInfinite,
+  useCheckinLogList,
+  useMakeupCheckin,
+} from '@/hooks/queries/member-admin';
 import { useListDeepLink } from '@/hooks/useListDeepLink';
 import { DateRangeFilter, KeywordInput } from '@/components/search-filters';
 import { dateColumn, dateTimeColumn, renderEllipsis, useServerTableSort } from '@/utils/table-columns';
@@ -51,12 +57,16 @@ function CheckinDayPopoverContent({ day }: Readonly<{ day: MemberCheckinCalendar
       onKeyDown={(e) => e.stopPropagation()}
       role="presentation"
     >
-      <div style={{ fontWeight: 600, marginBottom: 4 }}>{day.date} · 签到 {day.count} 人</div>
+      <div style={{ fontWeight: 600, marginBottom: 4 }}>
+        {day.date} · 签到 {day.count} 人
+      </div>
       <div style={{ fontSize: 12, color: 'var(--semi-color-text-2)', marginBottom: 8 }}>
         正常 {normalCount} · 补签 {day.makeupCount} · 点击日期查看全部明细
       </div>
       {membersQuery.isPending ? (
-        <div style={{ textAlign: 'center', padding: 16 }}><Spin /></div>
+        <div style={{ textAlign: 'center', padding: 16 }}>
+          <Spin />
+        </div>
       ) : (
         <List
           size="small"
@@ -64,30 +74,40 @@ function CheckinDayPopoverContent({ day }: Readonly<{ day: MemberCheckinCalendar
           style={{ maxHeight: 240, overflowY: 'auto' }}
           renderItem={(item) => (
             <List.Item
-              main={(
+              main={
                 <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13 }}>
-                  <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  <span
+                    style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+                  >
                     {renderMemberName({ nickname: item.memberNickname, memberId: item.memberId })}
                   </span>
-                  <Typography.Text type="tertiary" size="small">{item.createdAt.slice(11, 16)}</Typography.Text>
-                  {item.isMakeup && <Tag color="orange" size="small">补签</Tag>}
+                  <Typography.Text type="tertiary" size="small">
+                    {item.createdAt.slice(11, 16)}
+                  </Typography.Text>
+                  {item.isMakeup && (
+                    <Tag color="orange" size="small">
+                      补签
+                    </Tag>
+                  )}
                 </span>
-              )}
+              }
               style={{ padding: '6px 4px' }}
             />
           )}
-          loadMore={membersQuery.hasNextPage ? (
-            <div style={{ textAlign: 'center', padding: '6px 0 2px' }}>
-              <Button
-                size="small"
-                theme="borderless"
-                loading={membersQuery.isFetchingNextPage}
-                onClick={() => void membersQuery.fetchNextPage()}
-              >
-                加载更多（还有 {day.count - items.length} 人）
-              </Button>
-            </div>
-          ) : null}
+          loadMore={
+            membersQuery.hasNextPage ? (
+              <div style={{ textAlign: 'center', padding: '6px 0 2px' }}>
+                <Button
+                  size="small"
+                  theme="borderless"
+                  loading={membersQuery.isFetchingNextPage}
+                  onClick={() => void membersQuery.fetchNextPage()}
+                >
+                  加载更多（还有 {day.count - items.length} 人）
+                </Button>
+              </div>
+            ) : null
+          }
         />
       )}
     </div>
@@ -96,17 +116,10 @@ function CheckinDayPopoverContent({ day }: Readonly<{ day: MemberCheckinCalendar
 
 export default function CheckinLogsPage() {
   const { hasPermission } = usePermission();
-  const { sort, sortColumn, changeSort } = useServerTableSort(memberCheckinSortFields, { defaultSort: { sortBy: 'createdAt', sortOrder: 'desc' } });
-  const {
-    bind,
-    bindKeyword,
-    handleSearch,
-    handleReset,
-    applySearch,
-    setPage,
-    tableProps,
-    filterQuery,
-  } = useListPage({
+  const { sort, sortColumn, changeSort } = useServerTableSort(memberCheckinSortFields, {
+    defaultSort: { sortBy: 'createdAt', sortOrder: 'desc' },
+  });
+  const { bind, bindKeyword, handleSearch, handleReset, applySearch, setPage, tableProps, filterQuery } = useListPage({
     defaults: defaultSearch,
     listKey: memberAdminKeys.checkinLogLists,
     useList: useCheckinLogList,
@@ -126,10 +139,7 @@ export default function CheckinLogsPage() {
   const [view, setView] = useState<'list' | 'calendar'>('list');
   const [calendarMonth, setCalendarMonth] = useState<Date>(() => new Date());
   const calendarQuery = useCheckinCalendar(formatMonth(calendarMonth), view === 'calendar');
-  const calendarMap = useMemo(
-    () => new Map((calendarQuery.data ?? []).map((d) => [d.date, d])),
-    [calendarQuery.data],
-  );
+  const calendarMap = useMemo(() => new Map((calendarQuery.data ?? []).map((d) => [d.date, d])), [calendarQuery.data]);
   const makeupMutation = useMakeupCheckin();
 
   const handleMakeup = async () => {
@@ -140,14 +150,22 @@ export default function CheckinLogsPage() {
       abortSubmit('validation');
     }
     if (!values?.memberId || !values?.date || !values?.reason) throw new Error('请完整填写补签信息');
-    await makeupMutation.mutateAsync({ params: { id: values.memberId }, body: { date: formatDateForApi(values.date), reason: values.reason } });
+    await makeupMutation.mutateAsync({
+      params: { id: values.memberId },
+      body: { date: formatDateForApi(values.date), reason: values.reason },
+    });
     Toast.success('补签成功');
     setMakeupVisible(false);
   };
 
   const columns: ColumnProps<MemberCheckin>[] = [
     { title: 'ID', dataIndex: 'id', width: 90 },
-    memberCellColumn<MemberCheckin>({ title: '会员昵称', width: 140, nameField: 'memberNickname', idField: 'memberId' }),
+    memberCellColumn<MemberCheckin>({
+      title: '会员昵称',
+      width: 140,
+      nameField: 'memberNickname',
+      idField: 'memberId',
+    }),
     { ...dateColumn('签到日期', 'checkinDate'), ...sortColumn('checkinDate') },
     { title: '连续天数', dataIndex: 'consecutiveDays', ...sortColumn('consecutiveDays'), width: 116, align: 'right' },
     { title: '积分奖励', dataIndex: 'pointsAwarded', ...sortColumn('pointsAwarded'), width: 116, align: 'right' },
@@ -157,7 +175,9 @@ export default function CheckinLogsPage() {
       dataIndex: 'isMakeup',
       width: 90,
       render: (value?: boolean) => (
-        <Tag color={value ? 'orange' : 'green'} size="small">{value ? '补签' : '正常'}</Tag>
+        <Tag color={value ? 'orange' : 'green'} size="small">
+          {value ? '补签' : '正常'}
+        </Tag>
       ),
     },
     { title: '备注', dataIndex: 'remark', width: 180, render: renderEllipsis },
@@ -178,8 +198,14 @@ export default function CheckinLogsPage() {
       <div style={{ position: 'absolute', right: 6, bottom: 4 }}>
         <Popover position="top" showArrow content={<CheckinDayPopoverContent day={day} />}>
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 2 }}>
-            <Tag color="green" size="small">{day.count} 人签到</Tag>
-            {day.makeupCount > 0 && <Tag color="orange" size="small">补签 {day.makeupCount}</Tag>}
+            <Tag color="green" size="small">
+              {day.count} 人签到
+            </Tag>
+            {day.makeupCount > 0 && (
+              <Tag color="orange" size="small">
+                补签 {day.makeupCount}
+              </Tag>
+            )}
           </div>
         </Popover>
       </div>
@@ -201,17 +227,23 @@ export default function CheckinLogsPage() {
   return (
     <div className="page-container">
       <ListSearchToolbar
-        keyword={(
+        keyword={
           <>
             {viewSwitch}
-            {view === 'list' ? <KeywordInput placeholder="会员ID/昵称" {...bindKeyword('memberKeyword')} width={180} /> : null}
+            {view === 'list' ? (
+              <KeywordInput placeholder="会员ID/昵称" {...bindKeyword('memberKeyword')} width={180} />
+            ) : null}
           </>
-        )}
+        }
         filters={view === 'list' ? <DateRangeFilter type="dateRange" {...bind('dateRange')} /> : undefined}
         onSearch={handleSearch}
         onReset={handleReset}
         create={makeupButton}
-        actions={view === 'list' ? <ExportButton entity="member.checkins" query={filterQuery} permission="member:checkin:log:list" /> : undefined}
+        actions={
+          view === 'list' ? (
+            <ExportButton entity="member.checkins" query={filterQuery} permission="member:checkin:log:list" />
+          ) : undefined
+        }
         filterTitle="签到记录筛选"
       />
 
@@ -244,14 +276,31 @@ export default function CheckinLogsPage() {
       >
         <Form
           key={makeupVisible ? 'makeup-open' : 'makeup-closed'}
-          getFormApi={(api) => { makeupFormApi.current = api; }}
+          getFormApi={(api) => {
+            makeupFormApi.current = api;
+          }}
           labelPosition="left"
           labelWidth={90}
         >
           <MemberSelect field="memberId" label="会员" required />
-          <Form.DatePicker field="date" label="补签日期" type="date" style={{ width: '100%' }} rules={[{ required: true, message: '请选择补签日期' }]} />
-          <Form.TextArea field="reason" label="补签原因" placeholder="必填，将记入签到备注与操作审计" maxCount={256} rows={2}
-            rules={[{ required: true, message: '请填写补签原因' }, { min: 2, message: '至少 2 个字符' }]} />
+          <Form.DatePicker
+            field="date"
+            label="补签日期"
+            type="date"
+            style={{ width: '100%' }}
+            rules={[{ required: true, message: '请选择补签日期' }]}
+          />
+          <Form.TextArea
+            field="reason"
+            label="补签原因"
+            placeholder="必填，将记入签到备注与操作审计"
+            maxCount={256}
+            rows={2}
+            rules={[
+              { required: true, message: '请填写补签原因' },
+              { min: 2, message: '至少 2 个字符' },
+            ]}
+          />
         </Form>
       </AppModal>
     </div>

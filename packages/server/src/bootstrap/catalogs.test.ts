@@ -30,6 +30,8 @@ describe('role-independent application catalogs', () => {
     expect(() => registerExport(getExportDefinition('system.users'))).toThrow('冻结');
     expect(() => registerImport(getImportDefinition('identity.users'))).toThrow('冻结');
     expect(() => registerJobSource(getJobSource('async-task')!)).toThrow('冻结');
-    expect(() => registerMonitorMetricSource({ scope: 'global', metrics: ['cpu'], read: () => ({ cpu: 0 }) })).toThrow('冻结');
+    expect(() => registerMonitorMetricSource({ scope: 'global', metrics: ['cpu'], read: () => ({ cpu: 0 }) })).toThrow(
+      '冻结',
+    );
   });
 });

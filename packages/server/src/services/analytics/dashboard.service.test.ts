@@ -5,7 +5,7 @@ import { getDashboardCharts, getDashboardStats } from './dashboard.service';
 
 const state = vi.hoisted(() => ({ user: vi.fn(), count: vi.fn(), select: vi.fn(), online: vi.fn() }));
 
-vi.mock('../../config', async importOriginal => {
+vi.mock('../../config', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../config')>();
   return { ...actual, config: { ...actual.config, multiTenantMode: true } };
 });

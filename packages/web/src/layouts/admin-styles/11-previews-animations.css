@@ -27,36 +27,86 @@
 }
 
 @keyframes preview-loop-fade {
-  0%   { opacity: 0; transform: translateY(-4px); }
-  15%  { opacity: 1; transform: translateY(0); }
-  65%  { opacity: 1; transform: translateY(0); }
-  80%  { opacity: 0; transform: translateY(-4px); }
-  100% { opacity: 0; transform: translateY(-4px); }
+  0% {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  15% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  65% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  80% {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
 }
 
 @keyframes preview-loop-slide {
-  0%   { opacity: 0; transform: translateX(-24px); }
-  15%  { opacity: 1; transform: translateX(0); }
-  65%  { opacity: 1; transform: translateX(0); }
-  80%  { opacity: 0; transform: translateX(-24px); }
-  100% { opacity: 0; transform: translateX(-24px); }
+  0% {
+    opacity: 0;
+    transform: translateX(-24px);
+  }
+  15% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  65% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  80% {
+    opacity: 0;
+    transform: translateX(-24px);
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(-24px);
+  }
 }
 
 @keyframes preview-loop-scale {
-  0%   { opacity: 0; transform: scaleX(0.3) scaleY(0.8); transform-origin: left center; }
-  20%  { opacity: 1; transform: scaleX(1)   scaleY(1);   transform-origin: left center; }
-  65%  { opacity: 1; transform: scaleX(1)   scaleY(1);   transform-origin: left center; }
-  80%  { opacity: 0; transform: scaleX(0.3) scaleY(0.8); transform-origin: left center; }
-  100% { opacity: 0; transform: scaleX(0.3) scaleY(0.8); transform-origin: left center; }
+  0% {
+    opacity: 0;
+    transform: scaleX(0.3) scaleY(0.8);
+    transform-origin: left center;
+  }
+  20% {
+    opacity: 1;
+    transform: scaleX(1) scaleY(1);
+    transform-origin: left center;
+  }
+  65% {
+    opacity: 1;
+    transform: scaleX(1) scaleY(1);
+    transform-origin: left center;
+  }
+  80% {
+    opacity: 0;
+    transform: scaleX(0.3) scaleY(0.8);
+    transform-origin: left center;
+  }
+  100% {
+    opacity: 0;
+    transform: scaleX(0.3) scaleY(0.8);
+    transform-origin: left center;
+  }
 }
 
-.tab-anim-preview[data-anim="fade"] .tab-anim-preview__demo {
+.tab-anim-preview[data-anim='fade'] .tab-anim-preview__demo {
   animation: preview-loop-fade 2.5s ease infinite;
 }
-.tab-anim-preview[data-anim="slide"] .tab-anim-preview__demo {
+.tab-anim-preview[data-anim='slide'] .tab-anim-preview__demo {
   animation: preview-loop-slide 2.5s cubic-bezier(0.22, 1, 0.36, 1) infinite;
 }
-.tab-anim-preview[data-anim="scale"] .tab-anim-preview__demo {
+.tab-anim-preview[data-anim='scale'] .tab-anim-preview__demo {
   animation: preview-loop-scale 2.5s cubic-bezier(0.34, 1.56, 0.64, 1) infinite;
   transform-origin: left center;
 }
@@ -95,95 +145,174 @@
 }
 
 @keyframes preview-loop-route-fade {
-  0%   { opacity: 0; }
-  15%  { opacity: 1; }
-  65%  { opacity: 1; }
-  80%  { opacity: 0; }
-  100% { opacity: 0; }
+  0% {
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  65% {
+    opacity: 1;
+  }
+  80% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 0;
+  }
 }
 
 @keyframes preview-loop-route-slide-up {
-  0%   { opacity: 0; transform: translateY(12px); }
-  15%  { opacity: 1; transform: translateY(0); }
-  65%  { opacity: 1; transform: translateY(0); }
-  80%  { opacity: 0; transform: translateY(12px); }
-  100% { opacity: 0; transform: translateY(12px); }
+  0% {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  15% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  65% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  80% {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(12px);
+  }
 }
 
 @keyframes preview-loop-route-slide-left {
-  0%   { opacity: 0; transform: translateX(16px); }
-  15%  { opacity: 1; transform: translateX(0); }
-  65%  { opacity: 1; transform: translateX(0); }
-  80%  { opacity: 0; transform: translateX(16px); }
-  100% { opacity: 0; transform: translateX(16px); }
+  0% {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+  15% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  65% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  80% {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(16px);
+  }
 }
 
-.route-anim-preview[data-anim="fade"] .route-anim-preview__page {
+.route-anim-preview[data-anim='fade'] .route-anim-preview__page {
   animation: preview-loop-route-fade 2.5s ease infinite;
 }
-.route-anim-preview[data-anim="slide-up"] .route-anim-preview__page {
+.route-anim-preview[data-anim='slide-up'] .route-anim-preview__page {
   animation: preview-loop-route-slide-up 2.5s cubic-bezier(0.22, 1, 0.36, 1) infinite;
 }
-.route-anim-preview[data-anim="slide-left"] .route-anim-preview__page {
+.route-anim-preview[data-anim='slide-left'] .route-anim-preview__page {
   animation: preview-loop-route-slide-left 2.5s cubic-bezier(0.22, 1, 0.36, 1) infinite;
 }
 
 /* ===== 标签页动画 keyframes ===== */
 @keyframes tab-fade-in {
-  from { opacity: 0; transform: translateY(-4px); }
-  to   { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 @keyframes tab-fade-out {
-  from { opacity: 1; transform: translateY(0); }
-  to   { opacity: 0; transform: translateY(-4px); }
+  from {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
 }
 
 @keyframes tab-slide-in {
-  from { transform: translateX(-24px); opacity: 0; }
-  to   { transform: translateX(0);     opacity: 1; }
+  from {
+    transform: translateX(-24px);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
 }
 
 @keyframes tab-slide-out {
-  from { transform: translateX(0);     opacity: 1; }
-  to   { transform: translateX(-24px); opacity: 0; }
+  from {
+    transform: translateX(0);
+    opacity: 1;
+  }
+  to {
+    transform: translateX(-24px);
+    opacity: 0;
+  }
 }
 
 @keyframes tab-scale-in {
-  from { transform: scaleX(0.3) scaleY(0.8); opacity: 0; transform-origin: left center; }
-  to   { transform: scaleX(1)   scaleY(1);   opacity: 1; transform-origin: left center; }
+  from {
+    transform: scaleX(0.3) scaleY(0.8);
+    opacity: 0;
+    transform-origin: left center;
+  }
+  to {
+    transform: scaleX(1) scaleY(1);
+    opacity: 1;
+    transform-origin: left center;
+  }
 }
 
 @keyframes tab-scale-out {
-  from { transform: scaleX(1)   scaleY(1);   opacity: 1; transform-origin: left center; }
-  to   { transform: scaleX(0.3) scaleY(0.8); opacity: 0; transform-origin: left center; }
+  from {
+    transform: scaleX(1) scaleY(1);
+    opacity: 1;
+    transform-origin: left center;
+  }
+  to {
+    transform: scaleX(0.3) scaleY(0.8);
+    opacity: 0;
+    transform-origin: left center;
+  }
 }
 
 /* ── 淡入淡出 ── */
-.admin-tabs-bar[data-tab-animation="fade"] .admin-tab-item--entering {
+.admin-tabs-bar[data-tab-animation='fade'] .admin-tab-item--entering {
   animation: tab-fade-in 0.35s ease both;
 }
-.admin-tabs-bar[data-tab-animation="fade"] .admin-tab-item--exiting {
+.admin-tabs-bar[data-tab-animation='fade'] .admin-tab-item--exiting {
   animation: tab-fade-out 0.25s ease forwards;
   pointer-events: none;
 }
 
 /* ── 滑入滑出 ── */
-.admin-tabs-bar[data-tab-animation="slide"] .admin-tab-item--entering {
+.admin-tabs-bar[data-tab-animation='slide'] .admin-tab-item--entering {
   animation: tab-slide-in 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
-.admin-tabs-bar[data-tab-animation="slide"] .admin-tab-item--exiting {
+.admin-tabs-bar[data-tab-animation='slide'] .admin-tab-item--exiting {
   animation: tab-slide-out 0.25s ease forwards;
   pointer-events: none;
 }
 
 /* ── 缩放弹出 ── */
-.admin-tabs-bar[data-tab-animation="scale"] .admin-tab-item--entering {
+.admin-tabs-bar[data-tab-animation='scale'] .admin-tab-item--entering {
   animation: tab-scale-in 0.38s cubic-bezier(0.34, 1.56, 0.64, 1) both;
 }
-.admin-tabs-bar[data-tab-animation="scale"] .admin-tab-item--exiting {
+.admin-tabs-bar[data-tab-animation='scale'] .admin-tab-item--exiting {
   animation: tab-scale-out 0.25s ease forwards;
   pointer-events: none;
   overflow: hidden;
 }
-

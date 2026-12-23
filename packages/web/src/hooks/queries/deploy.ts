@@ -1,10 +1,6 @@
 import { keepPreviousData, type QueryClient } from '@tanstack/react-query';
 import type { InputOf, QueryOf } from '@zenith/shared/core';
-import {
-  deployReleaseContract,
-  deployRunContract,
-  deployTargetContract,
-} from '@zenith/shared/ops';
+import { deployReleaseContract, deployRunContract, deployTargetContract } from '@zenith/shared/ops';
 import { contractKey, useApiMutation, useApiQuery, useSaveMutation } from '@/lib/contract-query';
 
 export type DeployTargetListParams = NonNullable<QueryOf<typeof deployTargetContract.list>>;
@@ -17,7 +13,8 @@ export const deployKeys = {
   target: (id: number | undefined) => contractKey(deployTargetContract.detail, { params: { id: id ?? 0 } }),
   runs: contractKey(deployRunContract.list),
   run: (id: number | undefined) => contractKey(deployRunContract.detail, { params: { id: id ?? 0 } }),
-  logs: (id: number | undefined, query: DeployRunLogParams) => contractKey(deployRunContract.logs, { params: { id: id ?? 0 }, query }),
+  logs: (id: number | undefined, query: DeployRunLogParams) =>
+    contractKey(deployRunContract.logs, { params: { id: id ?? 0 }, query }),
   releases: contractKey(deployReleaseContract.list),
 };
 
@@ -26,7 +23,11 @@ export function useDeployTargetList(params: DeployTargetListParams = {}, enabled
 }
 
 export function useDeployTargetDetail(id: number | undefined, enabled = true) {
-  return useApiQuery(deployTargetContract.detail, { params: { id: id ?? 0 } }, { enabled: enabled && id !== undefined });
+  return useApiQuery(
+    deployTargetContract.detail,
+    { params: { id: id ?? 0 } },
+    { enabled: enabled && id !== undefined },
+  );
 }
 
 export function useSaveDeployTarget() {
@@ -65,7 +66,15 @@ export function useDeployRunDetail(id: number | undefined, enabled = true) {
 }
 
 export function useDeployRunLogs(id: number | undefined, query: DeployRunLogParams, enabled = true) {
-  return useApiQuery(deployRunContract.logs, { params: { id: id ?? 0 }, query }, { placeholderData: keepPreviousData, enabled: enabled && id !== undefined, refetchInterval: enabled && id !== undefined ? 1500 : false });
+  return useApiQuery(
+    deployRunContract.logs,
+    { params: { id: id ?? 0 }, query },
+    {
+      placeholderData: keepPreviousData,
+      enabled: enabled && id !== undefined,
+      refetchInterval: enabled && id !== undefined ? 1500 : false,
+    },
+  );
 }
 
 export function useCreateDeployRun() {

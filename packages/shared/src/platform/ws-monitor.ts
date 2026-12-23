@@ -4,12 +4,7 @@
  */
 import { percentOf } from '../core/math';
 import { WS_CONTROL_MESSAGE_TYPES } from './constants';
-import type {
-  MonitorWsConnection,
-  MonitorWsDisconnect,
-  MonitorWsMessage,
-  MonitorWsMetrics,
-} from './contracts/monitor';
+import type { MonitorWsConnection, MonitorWsDisconnect, MonitorWsMessage, MonitorWsMetrics } from './contracts/monitor';
 
 /** 最近活动超过该阈值视为“空闲”（与既有页面行为一致） */
 export const WS_ACTIVE_THRESHOLD_MS = 120_000;
@@ -30,9 +25,7 @@ export function groupWsDisconnectReasons(disconnects: MonitorWsDisconnect[]): Ws
     const reason = d.reason || 'unknown';
     counts.set(reason, (counts.get(reason) ?? 0) + 1);
   }
-  return [...counts.entries()]
-    .map(([reason, count]) => ({ reason, count }))
-    .sort((a, b) => b.count - a.count);
+  return [...counts.entries()].map(([reason, count]) => ({ reason, count })).sort((a, b) => b.count - a.count);
 }
 
 export interface WsTopicDirectionStat {
@@ -56,7 +49,7 @@ export function statWsTopicDirections(messages: MonitorWsMessage[]): WsTopicDire
     cur.bytes += m.bytes;
     stats.set(topic, cur);
   }
-  return [...stats.values()].sort((a, b) => (b.inbound + b.outbound) - (a.inbound + a.outbound));
+  return [...stats.values()].sort((a, b) => b.inbound + b.outbound - (a.inbound + a.outbound));
 }
 
 export interface WsHealthSummary {
@@ -85,9 +78,7 @@ export function summarizeWsHealth(
     successRate: percentOf(succeeded, business.length),
     idleCount,
     idleRatio: percentOf(idleCount, connections.length),
-    avgConnsPerUser: currentUsers > 0
-      ? Math.round((connections.length / currentUsers) * 10) / 10
-      : null,
+    avgConnsPerUser: currentUsers > 0 ? Math.round((connections.length / currentUsers) * 10) / 10 : null,
     avgDurationSec: connections.length > 0 ? Math.round(totalDurationSec / connections.length) : null,
   };
 }
@@ -110,17 +101,27 @@ export function selectWsMessageSamples(
 ): MonitorWsMessage[] {
   let candidates: MonitorWsMessage[];
   switch (scope) {
-    case 'all': candidates = [...sources.messages, ...sources.controlMessages, ...sources.exceptionMessages]; break;
-    case 'business': candidates = sources.messages.filter((message) => !isWsControlMessage(message)); break;
-    case 'control': candidates = sources.controlMessages; break;
-    case 'exceptions': candidates = sources.exceptionMessages; break;
+    case 'all':
+      candidates = [...sources.messages, ...sources.controlMessages, ...sources.exceptionMessages];
+      break;
+    case 'business':
+      candidates = sources.messages.filter((message) => !isWsControlMessage(message));
+      break;
+    case 'control':
+      candidates = sources.controlMessages;
+      break;
+    case 'exceptions':
+      candidates = sources.exceptionMessages;
+      break;
   }
   const byId = new Map<string, MonitorWsMessage>();
   for (const message of candidates) {
     // nodeId 一并参与，旧节点镜像中相同的进程内序号也不会互相覆盖。
     byId.set(`${message.nodeId}:${message.id}`, message);
   }
-  return [...byId.values()].sort((a, b) => b.at - a.at || a.nodeId.localeCompare(b.nodeId) || b.id.localeCompare(a.id, undefined, { numeric: true }));
+  return [...byId.values()].sort(
+    (a, b) => b.at - a.at || a.nodeId.localeCompare(b.nodeId) || b.id.localeCompare(a.id, undefined, { numeric: true }),
+  );
 }
 
 export type WsClientKind = 'desktop' | 'mobile' | 'web' | 'unknown';
@@ -231,9 +232,18 @@ export interface WsTopology {
 
 function topoNodeBase(id: string, kind: WsTopoNodeKind, label: string, sub: string): WsTopoNode {
   return {
-    id, kind, label, sub,
-    connections: 0, users: 0, sent: 0, recv: 0,
-    kinds: [], idle: false, reconnected: false, dimmed: false,
+    id,
+    kind,
+    label,
+    sub,
+    connections: 0,
+    users: 0,
+    sent: 0,
+    recv: 0,
+    kinds: [],
+    idle: false,
+    reconnected: false,
+    dimmed: false,
   };
 }
 
@@ -245,7 +255,9 @@ function topoNodeBase(id: string, kind: WsTopoNodeKind, label: string, sub: stri
  *   `/api/ws` 协议没有订阅原语，服务端不记录订阅。
  */
 export function buildWsTopology(metrics: MonitorWsMetrics, now: number = Date.now()): WsTopology {
-  const reconnectedUsers = new Set(inferWsReconnects(metrics.connections, metrics.recentDisconnects).map((r) => r.userId));
+  const reconnectedUsers = new Set(
+    inferWsReconnects(metrics.connections, metrics.recentDisconnects).map((r) => r.userId),
+  );
   const nodes: WsTopoNode[] = [];
   const edges: WsTopoEdge[] = [];
 
@@ -265,7 +277,13 @@ export function buildWsTopology(metrics: MonitorWsMetrics, now: number = Date.no
       sent: n.sent,
       recv: n.recv,
     });
-    edges.push({ id: `fanout:${n.nodeId}`, source: 'bus', target: `node:${n.nodeId}`, label: 'wsStats / 推送', kind: 'fanout' });
+    edges.push({
+      id: `fanout:${n.nodeId}`,
+      source: 'bus',
+      target: `node:${n.nodeId}`,
+      label: 'wsStats / 推送',
+      kind: 'fanout',
+    });
   }
 
   const byUser = new Map<number, MonitorWsConnection[]>();
@@ -305,7 +323,13 @@ export function buildWsTopology(metrics: MonitorWsMetrics, now: number = Date.no
     for (const c of list) byNode.set(c.nodeId, (byNode.get(c.nodeId) ?? 0) + 1);
     for (const [nodeId, count] of byNode) {
       if (!gatewayIds.has(nodeId)) continue;
-      edges.push({ id: `attach:${nodeId}:${userId}`, source: `node:${nodeId}`, target: `user:${userId}`, label: `${count} 连接`, kind: 'attach' });
+      edges.push({
+        id: `attach:${nodeId}:${userId}`,
+        source: `node:${nodeId}`,
+        target: `user:${userId}`,
+        label: `${count} 连接`,
+        kind: 'attach',
+      });
     }
   }
 
@@ -336,7 +360,13 @@ export function buildWsTopology(metrics: MonitorWsMetrics, now: number = Date.no
     });
     for (const [userId, count] of perUser) {
       if (!shownUserIds.has(userId)) continue;
-      edges.push({ id: `deliver:${topic}:${userId}`, source: `topic:${topic}`, target: `user:${userId}`, label: `${count} 条`, kind: 'deliver' });
+      edges.push({
+        id: `deliver:${topic}:${userId}`,
+        source: `topic:${topic}`,
+        target: `user:${userId}`,
+        label: `${count} 条`,
+        kind: 'deliver',
+      });
     }
   }
 
@@ -430,10 +460,11 @@ export function statWsClients(connections: MonitorWsConnection[]): WsClientStats
     browsers.set(info.browser, (browsers.get(info.browser) ?? 0) + 1);
     oss.set(info.os, (oss.get(info.os) ?? 0) + 1);
   }
-  const top = (m: Map<string, number>) => [...m.entries()]
-    .map(([name, count]) => ({ name, connections: count }))
-    .sort((a, b) => b.connections - a.connections)
-    .slice(0, 5);
+  const top = (m: Map<string, number>) =>
+    [...m.entries()]
+      .map(([name, count]) => ({ name, connections: count }))
+      .sort((a, b) => b.connections - a.connections)
+      .slice(0, 5);
   return {
     byKind: [...kinds.entries()]
       .map(([kind, v]) => ({ kind, connections: v.connections, users: v.users.size }))

@@ -22,7 +22,13 @@ export interface ChannelContentValue {
 }
 
 export const EMPTY_CHANNEL_CONTENT: ChannelContentValue = {
-  title: '', content: '', imageUrl: '', cover: '', summary: '', linkUrl: '', bodyHtml: '',
+  title: '',
+  content: '',
+  imageUrl: '',
+  cover: '',
+  summary: '',
+  linkUrl: '',
+  bodyHtml: '',
 };
 
 /**

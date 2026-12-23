@@ -14,14 +14,15 @@ const mocks = vi.hoisted(() => ({ select: vi.fn(), count: vi.fn(), head: vi.fn()
 
 vi.mock('../../db', () => ({ db: { select: mocks.select, $count: mocks.count } }));
 vi.mock('../../lib/context', async (importOriginal) => ({
-  ...await importOriginal<typeof import('../../lib/context')>(),
+  ...(await importOriginal<typeof import('../../lib/context')>()),
   currentUser: () => ({ userId: 1, tenantId: null }),
 }));
 vi.mock('../../lib/settings', async (importOriginal) => ({
-  ...await importOriginal<typeof import('../../lib/settings')>(), getSettings: mocks.settings,
+  ...(await importOriginal<typeof import('../../lib/settings')>()),
+  getSettings: mocks.settings,
 }));
 vi.mock('../../lib/file-storage', async (importOriginal) => ({
-  ...await importOriginal<typeof import('../../lib/file-storage')>(),
+  ...(await importOriginal<typeof import('../../lib/file-storage')>()),
   headStoredObject: mocks.head,
   sha256OfStorageObject: mocks.hash,
 }));
@@ -33,7 +34,13 @@ import { findReusableFileByHash, getStoredFileForRead, listManagedFiles } from '
 type Chain = Record<string, any>;
 
 const STORAGE = { id: 1, name: '本地磁盘', provider: 'local', basePath: 'storage/uploads' };
-const fileRow = (visibility: string) => ({ id: 'file-1', storageConfigId: 1, objectKey: 'uploads/x.bin', size: 10, visibility });
+const fileRow = (visibility: string) => ({
+  id: 'file-1',
+  storageConfigId: 1,
+  objectKey: 'uploads/x.bin',
+  size: 10,
+  visibility,
+});
 
 /** 按 `.from(表)` 决定返回哪些行的查询替身（两次查询同源：managed_files → file_storage_configs） */
 function stubSelect(files: unknown[], storages: unknown[]) {

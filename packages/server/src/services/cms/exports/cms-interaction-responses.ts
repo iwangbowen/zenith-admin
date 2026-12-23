@@ -36,10 +36,11 @@ async function resolveInteractionColumns(query: Record<string, unknown>): Promis
   if (!Number.isInteger(interactionId) || interactionId <= 0) {
     return [...BASE_COLUMNS, JSON_COLUMN, ...TRACE_COLUMNS];
   }
-  const questions = await db.select({
-    id: cmsInteractionQuestions.id,
-    label: cmsInteractionQuestions.label,
-  })
+  const questions = await db
+    .select({
+      id: cmsInteractionQuestions.id,
+      label: cmsInteractionQuestions.label,
+    })
     .from(cmsInteractionQuestions)
     .where(eq(cmsInteractionQuestions.interactionId, interactionId))
     .orderBy(asc(cmsInteractionQuestions.sort), asc(cmsInteractionQuestions.id));
@@ -52,9 +53,7 @@ async function resolveInteractionColumns(query: Record<string, unknown>): Promis
   return [...BASE_COLUMNS, ...questionColumns, ...TRACE_COLUMNS];
 }
 
-async function* exportRows(
-  query: CmsInteractionResponseListFilter,
-): AsyncGenerator<Record<string, unknown>> {
+async function* exportRows(query: CmsInteractionResponseListFilter): AsyncGenerator<Record<string, unknown>> {
   for await (const row of streamCmsInteractionResponses(query)) {
     const flat: Record<string, unknown> = {
       id: row.id,
@@ -93,7 +92,13 @@ export const cmsInteractionResponsesExportDefinition = defineExport<Record<strin
   permissions: {
     export: 'cms:interaction:export',
   },
-  execution: { mode: 'auto', syncMaxRows: 3000, forceAsyncWhenSensitive: true, forceAsyncWhenRaw: true, syncModeOverridesAsyncPolicies: false },
+  execution: {
+    mode: 'auto',
+    syncMaxRows: 3000,
+    forceAsyncWhenSensitive: true,
+    forceAsyncWhenRaw: true,
+    syncModeOverridesAsyncPolicies: false,
+  },
   retention: { normalDays: 7, sensitiveDays: 3, rawDays: 1 },
   columns: [...BASE_COLUMNS, JSON_COLUMN, ...TRACE_COLUMNS],
   resolveColumns: (query) => resolveInteractionColumns(query),
@@ -101,7 +106,8 @@ export const cmsInteractionResponsesExportDefinition = defineExport<Record<strin
     const parsed = queryOf(query);
     await ensureCmsSiteExists(parsed.siteId);
     await assertSiteAccess(parsed.siteId);
-    const [row] = await db.select({ total: sql<number>`count(*)::int` })
+    const [row] = await db
+      .select({ total: sql<number>`count(*)::int` })
       .from(cmsInteractionResponses)
       .innerJoin(cmsInteractions, eq(cmsInteractionResponses.interactionId, cmsInteractions.id))
       .where(buildCmsInteractionResponseWhere(parsed));

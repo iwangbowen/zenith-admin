@@ -2,9 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { TERMINAL_DARK_THEMES, TERMINAL_LIGHT_THEMES, THEME_COLOR_OPTIONS } from '@zenith/shared/preferences';
 import { THEME_COLOR_PRESETS } from '@/lib/theme-color';
 import { DARK_THEMES, LIGHT_THEMES } from '@/pages/system/terminal/themes';
-import {
-  sanitizeImportedPreferences,
-} from './usePreferences';
+import { sanitizeImportedPreferences } from './usePreferences';
 
 describe('loading style preference', () => {
   it('accepts known loading styles when importing preferences', () => {
@@ -20,11 +18,13 @@ describe('loading style preference', () => {
 
 describe('dark surface tone preference', () => {
   it('accepts known tones for each region when importing preferences', () => {
-    expect(sanitizeImportedPreferences({
-      darkSidebarTone: 'bg-0',
-      darkHeaderTone: 'bg-1',
-      darkContentTone: 'bg-0',
-    })).toEqual({
+    expect(
+      sanitizeImportedPreferences({
+        darkSidebarTone: 'bg-0',
+        darkHeaderTone: 'bg-1',
+        darkContentTone: 'bg-0',
+      }),
+    ).toEqual({
       darkSidebarTone: 'bg-0',
       darkHeaderTone: 'bg-1',
       darkContentTone: 'bg-0',
@@ -48,7 +48,15 @@ describe('notification sound preference', () => {
 
 describe('display & behaviour preferences', () => {
   it('accepts known enum values and rejects unknown ones when importing preferences', () => {
-    expect(sanitizeImportedPreferences({ uiScale: 110, fontFamily: 'mono', timeDisplay: 'relative', weekStart: 'sunday', headerDropdownTrigger: 'hover' })).toEqual({
+    expect(
+      sanitizeImportedPreferences({
+        uiScale: 110,
+        fontFamily: 'mono',
+        timeDisplay: 'relative',
+        weekStart: 'sunday',
+        headerDropdownTrigger: 'hover',
+      }),
+    ).toEqual({
       uiScale: 110,
       fontFamily: 'mono',
       timeDisplay: 'relative',

@@ -1,12 +1,27 @@
 import { cmsGenerationNow } from './cms-generation-context';
 import { requireFirstRow, requireRow } from '../../lib/db-assert';
 import { buildListResult } from '../../lib/list-query';
-import {
-  and, desc, eq, gt, inArray, isNull, or, sql,
-} from 'drizzle-orm';
+import { and, desc, eq, gt, inArray, isNull, or, sql } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
-import { CMS_WIDGET_HIGH_FANOUT_THRESHOLD, CMS_WIDGET_RENDERER_KEYS, cmsWidgetDataSchema, cmsWidgetSchema } from '@zenith/shared/cms';
-import type { CmsPageBlock, CmsResolvedWidget, CmsResolvedWidgetItem, CmsWidgetData, CmsWidgetRefOwnerType, CmsWidgetRendererKey, CmsWidgetSlot, CmsWidgetSlotKey, CmsWidgetSourceType, CreateCmsWidgetInput, UpdateCmsWidgetInput } from '@zenith/shared/cms';
+import {
+  CMS_WIDGET_HIGH_FANOUT_THRESHOLD,
+  CMS_WIDGET_RENDERER_KEYS,
+  cmsWidgetDataSchema,
+  cmsWidgetSchema,
+} from '@zenith/shared/cms';
+import type {
+  CmsPageBlock,
+  CmsResolvedWidget,
+  CmsResolvedWidgetItem,
+  CmsWidgetData,
+  CmsWidgetRefOwnerType,
+  CmsWidgetRendererKey,
+  CmsWidgetSlot,
+  CmsWidgetSlotKey,
+  CmsWidgetSourceType,
+  CreateCmsWidgetInput,
+  UpdateCmsWidgetInput,
+} from '@zenith/shared/cms';
 import type { SaveCmsWidgetSlotInput } from '@zenith/shared/report';
 import { db } from '../../db';
 import {
@@ -41,7 +56,10 @@ import { buildCmsLinkResolver } from './cms-link.service';
 import { channelUrl, contentUrl } from './cms-urls';
 import { cmsContentListColumns, listSummaryOf } from './cms-content-columns';
 import { refreshCmsPublicConfiguration } from './cms-public-config-refresh.service';
-import { getEffectivelyEnabledCmsChannelIds, resolveEffectivelyEnabledChannelIds } from './cms-channel-visibility.service';
+import {
+  getEffectivelyEnabledCmsChannelIds,
+  resolveEffectivelyEnabledChannelIds,
+} from './cms-channel-visibility.service';
 import { pickEntity } from '../../lib/entity-map';
 
 const WIDGET_SCHEMA_VERSION = 1;
@@ -58,9 +76,7 @@ function normalizeWidgetData(value: unknown): CmsWidgetData {
 }
 
 function rendererKey(value: unknown, fallback: CmsWidgetRendererKey = 'list-sidebar'): CmsWidgetRendererKey {
-  return typeof value === 'string' && rendererKeys.has(value)
-    ? value as CmsWidgetRendererKey
-    : fallback;
+  return typeof value === 'string' && rendererKeys.has(value) ? (value as CmsWidgetRendererKey) : fallback;
 }
 
 interface CmsWidgetReferenceStats {
@@ -83,17 +99,24 @@ export function mapCmsWidget(
 
 async function referenceStats(widgetIds: number[]): Promise<Map<number, CmsWidgetReferenceStats>> {
   if (widgetIds.length === 0) return new Map();
-  const rows = await db.select({
-    widgetId: cmsWidgetRefs.widgetId,
-    referenceCount: sql<number>`count(*)::int`,
-    impactCount: sql<number>`count(distinct (${cmsWidgetRefs.ownerType}::text || ':' || ${cmsWidgetRefs.ownerId}::text))::int`,
-  }).from(cmsWidgetRefs)
+  const rows = await db
+    .select({
+      widgetId: cmsWidgetRefs.widgetId,
+      referenceCount: sql<number>`count(*)::int`,
+      impactCount: sql<number>`count(distinct (${cmsWidgetRefs.ownerType}::text || ':' || ${cmsWidgetRefs.ownerId}::text))::int`,
+    })
+    .from(cmsWidgetRefs)
     .where(inArray(cmsWidgetRefs.widgetId, widgetIds))
     .groupBy(cmsWidgetRefs.widgetId);
-  return new Map(rows.map((row) => [row.widgetId, {
-    referenceCount: row.referenceCount,
-    impactCount: row.impactCount,
-  }]));
+  return new Map(
+    rows.map((row) => [
+      row.widgetId,
+      {
+        referenceCount: row.referenceCount,
+        impactCount: row.impactCount,
+      },
+    ]),
+  );
 }
 
 export async function listCmsWidgets(params: {
@@ -132,12 +155,16 @@ export async function listCmsWidgets(params: {
 export async function listPublishedCmsWidgets(siteId: number) {
   await ensureCmsSiteExists(siteId);
   await assertSiteAccess(siteId);
-  const rows = await db.select().from(cmsWidgets).where(and(
-    eq(cmsWidgets.siteId, siteId),
-    eq(cmsWidgets.status, 'published'),
-  )).orderBy(cmsWidgets.name, cmsWidgets.id);
+  const rows = await db
+    .select()
+    .from(cmsWidgets)
+    .where(and(eq(cmsWidgets.siteId, siteId), eq(cmsWidgets.status, 'published')))
+    .orderBy(cmsWidgets.name, cmsWidgets.id);
   const stats = await referenceStats(rows.map((row) => row.id));
-  return resolveCmsResourcePayload(rows.map((row) => mapCmsWidget(row, stats.get(row.id))), siteId);
+  return resolveCmsResourcePayload(
+    rows.map((row) => mapCmsWidget(row, stats.get(row.id))),
+    siteId,
+  );
 }
 
 export async function listCmsWidgetRenderersForSite(siteId: number, type: CmsWidgetRow['type']) {
@@ -163,54 +190,81 @@ async function assertWidgetSources(
   data: CmsWidgetData,
   requirePublished: boolean,
 ): Promise<void> {
-  const contentIds = [...new Set(data.items
-    .filter((item) => item.sourceType === 'content')
-    .map((item) => item.sourceId!)
-    .filter(Boolean))];
-  const channelIds = [...new Set(data.items
-    .filter((item) => item.sourceType === 'channel')
-    .map((item) => item.sourceId!)
-    .filter(Boolean))];
+  const contentIds = [
+    ...new Set(
+      data.items
+        .filter((item) => item.sourceType === 'content')
+        .map((item) => item.sourceId!)
+        .filter(Boolean),
+    ),
+  ];
+  const channelIds = [
+    ...new Set(
+      data.items
+        .filter((item) => item.sourceType === 'channel')
+        .map((item) => item.sourceId!)
+        .filter(Boolean),
+    ),
+  ];
   const [contents, channels] = await Promise.all([
     contentIds.length
-      ? executor.select({
-          id: cmsContents.id,
-          siteId: cmsContents.siteId,
-          status: cmsContents.status,
-          deletedAt: cmsContents.deletedAt,
-          archivedAt: cmsContents.archivedAt,
-          expireAt: cmsContents.expireAt,
-        }).from(cmsContents).where(inArray(cmsContents.id, contentIds))
+      ? executor
+          .select({
+            id: cmsContents.id,
+            siteId: cmsContents.siteId,
+            status: cmsContents.status,
+            deletedAt: cmsContents.deletedAt,
+            archivedAt: cmsContents.archivedAt,
+            expireAt: cmsContents.expireAt,
+          })
+          .from(cmsContents)
+          .where(inArray(cmsContents.id, contentIds))
       : [],
     channelIds.length
-      ? executor.select({
-          id: cmsChannels.id,
-          siteId: cmsChannels.siteId,
-          status: cmsChannels.status,
-          parentId: cmsChannels.parentId,
-          type: cmsChannels.type,
-        }).from(cmsChannels).where(inArray(cmsChannels.id, channelIds))
+      ? executor
+          .select({
+            id: cmsChannels.id,
+            siteId: cmsChannels.siteId,
+            status: cmsChannels.status,
+            parentId: cmsChannels.parentId,
+            type: cmsChannels.type,
+          })
+          .from(cmsChannels)
+          .where(inArray(cmsChannels.id, channelIds))
       : [],
   ]);
   const contentById = new Map(contents.map((row) => [row.id, row]));
   const channelById = new Map(channels.map((row) => [row.id, row]));
-  const effectiveChannelIds = resolveEffectivelyEnabledChannelIds(await executor.select({
-    id: cmsChannels.id,
-    parentId: cmsChannels.parentId,
-    status: cmsChannels.status,
-  }).from(cmsChannels).where(eq(cmsChannels.siteId, siteId)));
+  const effectiveChannelIds = resolveEffectivelyEnabledChannelIds(
+    await executor
+      .select({
+        id: cmsChannels.id,
+        parentId: cmsChannels.parentId,
+        status: cmsChannels.status,
+      })
+      .from(cmsChannels)
+      .where(eq(cmsChannels.siteId, siteId)),
+  );
   for (const contentId of contentIds) {
     const content = contentById.get(contentId);
     const contentRow = requireRow(content, `引用内容 #${contentId} 不存在`, 400);
-    if (contentRow.siteId !== siteId) throw new HTTPException(400, { message: `引用内容 #${contentId} 不属于当前站点` });
-    if (requirePublished && (contentRow.status !== 'published' || contentRow.deletedAt || contentRow.archivedAt || (contentRow.expireAt && contentRow.expireAt <= cmsGenerationNow()))) {
+    if (contentRow.siteId !== siteId)
+      throw new HTTPException(400, { message: `引用内容 #${contentId} 不属于当前站点` });
+    if (
+      requirePublished &&
+      (contentRow.status !== 'published' ||
+        contentRow.deletedAt ||
+        contentRow.archivedAt ||
+        (contentRow.expireAt && contentRow.expireAt <= cmsGenerationNow()))
+    ) {
       throw new HTTPException(400, { message: `引用内容 #${contentId} 必须处于已发布状态` });
     }
   }
   for (const channelId of channelIds) {
     const channel = channelById.get(channelId);
     const channelRow = requireRow(channel, `引用栏目 #${channelId} 不存在`, 400);
-    if (channelRow.siteId !== siteId) throw new HTTPException(400, { message: `引用栏目 #${channelId} 不属于当前站点` });
+    if (channelRow.siteId !== siteId)
+      throw new HTTPException(400, { message: `引用栏目 #${channelId} 不属于当前站点` });
     if (channelRow.type !== 'list' || !effectiveChannelIds.has(channelRow.id)) {
       throw new HTTPException(400, { message: `引用栏目 #${channelId} 必须是有效的列表栏目` });
     }
@@ -228,14 +282,17 @@ async function syncPublishedSourceRefs(
   if (row.status !== 'published' || !row.publishedData) return;
   const values = row.publishedData.items.flatMap((item) =>
     item.sourceType === 'content' || item.sourceType === 'channel'
-      ? [{
-          siteId: row.siteId,
-          widgetId: row.id,
-          itemId: item.id,
-          sourceType: item.sourceType,
-          sourceId: item.sourceId!,
-        }]
-      : []);
+      ? [
+          {
+            siteId: row.siteId,
+            widgetId: row.id,
+            itemId: item.id,
+            sourceType: item.sourceType,
+            sourceId: item.sourceId!,
+          },
+        ]
+      : [],
+  );
   if (values.length > 0) await executor.insert(cmsWidgetSourceRefs).values(values);
 }
 
@@ -248,16 +305,19 @@ export async function createCmsWidget(input: CreateCmsWidgetInput) {
     const id = await db.transaction(async (tx) => {
       await lockCmsSiteForMutation(tx, input.siteId);
       const canonicalData = await canonicalizeCmsResourceContent(tx, input.siteId, draftData);
-      const [created] = await tx.insert(cmsWidgets).values({
-        siteId: input.siteId,
-        name: input.name,
-        code: input.code,
-        type: input.type ?? 'manual-list',
-        schemaVersion: WIDGET_SCHEMA_VERSION,
-        draftData: canonicalData,
-        defaultRendererKey: input.defaultRendererKey ?? 'list-sidebar',
-        remark: input.remark ?? null,
-      }).returning();
+      const [created] = await tx
+        .insert(cmsWidgets)
+        .values({
+          siteId: input.siteId,
+          name: input.name,
+          code: input.code,
+          type: input.type ?? 'manual-list',
+          schemaVersion: WIDGET_SCHEMA_VERSION,
+          draftData: canonicalData,
+          defaultRendererKey: input.defaultRendererKey ?? 'list-sidebar',
+          remark: input.remark ?? null,
+        })
+        .returning();
       await syncCmsResourceRefs(tx, 'widget', created.id, created.siteId, created);
       return created.id;
     });
@@ -280,13 +340,12 @@ export async function updateCmsWidget(id: number, input: UpdateCmsWidgetInput) {
       if (locked.draftRevision !== input.expectedRevision) {
         throw new HTTPException(409, { message: '页面部件草稿已被其他人更新，请刷新后再编辑' });
       }
-      const canonicalData = draftData
-        ? await canonicalizeCmsResourceContent(tx, locked.siteId, draftData)
-        : undefined;
-      const revisionChanged = canonicalData !== undefined
-        || (input.name !== undefined && input.name !== locked.name)
-        || (input.defaultRendererKey !== undefined && input.defaultRendererKey !== locked.defaultRendererKey)
-        || (input.remark !== undefined && (input.remark ?? null) !== (locked.remark ?? null));
+      const canonicalData = draftData ? await canonicalizeCmsResourceContent(tx, locked.siteId, draftData) : undefined;
+      const revisionChanged =
+        canonicalData !== undefined ||
+        (input.name !== undefined && input.name !== locked.name) ||
+        (input.defaultRendererKey !== undefined && input.defaultRendererKey !== locked.defaultRendererKey) ||
+        (input.remark !== undefined && (input.remark ?? null) !== (locked.remark ?? null));
       const changes = {
         ...(input.name !== undefined ? { name: input.name } : {}),
         ...(canonicalData !== undefined ? { draftData: canonicalData } : {}),
@@ -304,10 +363,7 @@ export async function updateCmsWidget(id: number, input: UpdateCmsWidgetInput) {
   }
 }
 
-export async function publishCmsWidget(
-  id: number,
-  options?: { skipAccessCheck?: boolean; suppressRefresh?: boolean },
-) {
+export async function publishCmsWidget(id: number, options?: { skipAccessCheck?: boolean; suppressRefresh?: boolean }) {
   const initial = await ensureCmsWidgetExists(id);
   if (!options?.skipAccessCheck) await assertSiteAccess(initial.siteId);
   const { updated, eventToken } = await db.transaction(async (tx) => {
@@ -316,18 +372,26 @@ export async function publishCmsWidget(
     requireRow(locked, '页面部件不存在');
     const data = normalizeWidgetData(locked.draftData);
     await assertWidgetSources(tx, locked.siteId, data, true);
-    const [updated] = await tx.update(cmsWidgets).set({
-      publishedData: data,
-      publishedName: locked.name,
-      publishedRevision: locked.draftRevision,
-      status: 'published',
-    }).where(eq(cmsWidgets.id, id)).returning();
+    const [updated] = await tx
+      .update(cmsWidgets)
+      .set({
+        publishedData: data,
+        publishedName: locked.name,
+        publishedRevision: locked.draftRevision,
+        status: 'published',
+      })
+      .where(eq(cmsWidgets.id, id))
+      .returning();
     await syncPublishedSourceRefs(tx, updated);
     await syncCmsResourceRefs(tx, 'widget', updated.id, updated.siteId, updated);
     return { updated, eventToken: locked.updatedAt.getTime() };
   });
   if (!options?.suppressRefresh) {
-    await refreshCmsPublicConfiguration(updated.siteId, '页面部件发布', `widget:${id}:publish:${updated.draftRevision}:${eventToken}`);
+    await refreshCmsPublicConfiguration(
+      updated.siteId,
+      '页面部件发布',
+      `widget:${id}:publish:${updated.draftRevision}:${eventToken}`,
+    );
   }
   return options?.skipAccessCheck ? mapCmsWidget(await ensureCmsWidgetExists(id)) : getCmsWidget(id);
 }
@@ -350,7 +414,9 @@ export async function offlineCmsWidget(
     if (!locked || locked.status !== 'published') {
       throw new HTTPException(409, { message: '页面部件状态已变化，请刷新后重试' });
     }
-    const [updated] = await tx.update(cmsWidgets).set({ status: 'offline' })
+    const [updated] = await tx
+      .update(cmsWidgets)
+      .set({ status: 'offline' })
       .where(and(eq(cmsWidgets.id, id), eq(cmsWidgets.status, 'published')))
       .returning();
     requireRow(updated, '页面部件状态已变化，请刷新后重试', 409);
@@ -358,7 +424,11 @@ export async function offlineCmsWidget(
     return { updated, eventToken: locked.updatedAt.getTime() };
   });
   if (!options?.suppressRefresh) {
-    await refreshCmsPublicConfiguration(updated.siteId, '页面部件下线', `widget:${id}:offline:${updated.draftRevision}:${eventToken}`);
+    await refreshCmsPublicConfiguration(
+      updated.siteId,
+      '页面部件下线',
+      `widget:${id}:offline:${updated.draftRevision}:${eventToken}`,
+    );
   }
   return options?.skipAccessCheck ? mapCmsWidget(await ensureCmsWidgetExists(id)) : getCmsWidget(id);
 }
@@ -368,8 +438,12 @@ export async function deleteCmsWidget(id: number, options?: { skipAccessCheck?: 
   if (!options?.skipAccessCheck) await assertSiteAccess(initial.siteId);
   await db.transaction(async (tx) => {
     await lockCmsSiteForMutation(tx, initial.siteId);
-    const [locked] = await tx.select({ id: cmsWidgets.id }).from(cmsWidgets)
-      .where(eq(cmsWidgets.id, id)).for('update').limit(1);
+    const [locked] = await tx
+      .select({ id: cmsWidgets.id })
+      .from(cmsWidgets)
+      .where(eq(cmsWidgets.id, id))
+      .for('update')
+      .limit(1);
     requireRow(locked, '页面部件不存在');
     const count = await tx.$count(cmsWidgetRefs, eq(cmsWidgetRefs.widgetId, id));
     if (count > 0) throw new HTTPException(409, { message: `该页面部件仍被 ${count} 个位置引用，请先解除引用` });
@@ -379,9 +453,7 @@ export async function deleteCmsWidget(id: number, options?: { skipAccessCheck?: 
 }
 
 function refStyleProps(value: unknown): Record<string, unknown> {
-  return value && typeof value === 'object' && !Array.isArray(value)
-    ? value as Record<string, unknown>
-    : {};
+  return value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
 }
 
 export function extractCmsWidgetRefsFromBlocks(blocks: readonly CmsPageBlock[]) {
@@ -391,12 +463,14 @@ export function extractCmsWidgetRefsFromBlocks(blocks: readonly CmsPageBlock[]) 
     if (!Number.isInteger(widgetId) || widgetId <= 0) {
       throw new HTTPException(400, { message: `区块「${block.id}」未选择有效页面部件` });
     }
-    return [{
-      widgetId,
-      field: block.id,
-      rendererKey: rendererKey(block.props.rendererKey),
-      styleProps: refStyleProps(block.props.styleProps),
-    }];
+    return [
+      {
+        widgetId,
+        field: block.id,
+        rendererKey: rendererKey(block.props.rendererKey),
+        styleProps: refStyleProps(block.props.styleProps),
+      },
+    ];
   });
 }
 
@@ -407,34 +481,36 @@ export async function syncCmsPageWidgetRefs(
   blocks: readonly CmsPageBlock[],
 ): Promise<void> {
   const refs = extractCmsWidgetRefsFromBlocks(blocks);
-  await executor.delete(cmsWidgetRefs).where(and(
-    eq(cmsWidgetRefs.ownerType, 'page'),
-    eq(cmsWidgetRefs.ownerId, pageId),
-  ));
+  await executor
+    .delete(cmsWidgetRefs)
+    .where(and(eq(cmsWidgetRefs.ownerType, 'page'), eq(cmsWidgetRefs.ownerId, pageId)));
   if (refs.length === 0) return;
   const widgetIds = [...new Set(refs.map((ref) => ref.widgetId))];
-  const widgets = await executor.select({ id: cmsWidgets.id, siteId: cmsWidgets.siteId })
-    .from(cmsWidgets).where(inArray(cmsWidgets.id, widgetIds));
+  const widgets = await executor
+    .select({ id: cmsWidgets.id, siteId: cmsWidgets.siteId })
+    .from(cmsWidgets)
+    .where(inArray(cmsWidgets.id, widgetIds));
   const valid = new Set(widgets.filter((widget) => widget.siteId === siteId).map((widget) => widget.id));
   const invalid = widgetIds.find((widgetId) => !valid.has(widgetId));
   if (invalid) throw new HTTPException(400, { message: `页面部件 #${invalid} 不存在或不属于当前站点` });
-  await executor.insert(cmsWidgetRefs).values(refs.map((ref) => ({
-    siteId,
-    widgetId: ref.widgetId,
-    ownerType: 'page' as const,
-    ownerId: pageId,
-    field: ref.field,
-    rendererKey: ref.rendererKey,
-    styleProps: ref.styleProps,
-  })));
+  await executor.insert(cmsWidgetRefs).values(
+    refs.map((ref) => ({
+      siteId,
+      widgetId: ref.widgetId,
+      ownerType: 'page' as const,
+      ownerId: pageId,
+      field: ref.field,
+      rendererKey: ref.rendererKey,
+      styleProps: ref.styleProps,
+    })),
+  );
 }
 
 export async function deleteCmsPageWidgetRefs(executor: DbExecutor, pageIds: number[]): Promise<void> {
   if (pageIds.length === 0) return;
-  await executor.delete(cmsWidgetRefs).where(and(
-    eq(cmsWidgetRefs.ownerType, 'page'),
-    inArray(cmsWidgetRefs.ownerId, pageIds),
-  ));
+  await executor
+    .delete(cmsWidgetRefs)
+    .where(and(eq(cmsWidgetRefs.ownerType, 'page'), inArray(cmsWidgetRefs.ownerId, pageIds)));
 }
 
 async function mapWidgetRefs(rows: CmsWidgetRefRow[]) {
@@ -469,7 +545,9 @@ async function mapWidgetRefs(rows: CmsWidgetRefRow[]) {
 export async function listCmsWidgetRefs(id: number) {
   const widget = await ensureCmsWidgetExists(id);
   await assertSiteAccess(widget.siteId);
-  const rows = await db.select().from(cmsWidgetRefs)
+  const rows = await db
+    .select()
+    .from(cmsWidgetRefs)
     .where(eq(cmsWidgetRefs.widgetId, id))
     .orderBy(cmsWidgetRefs.ownerType, cmsWidgetRefs.ownerId, cmsWidgetRefs.field);
   return mapWidgetRefs(rows);
@@ -479,11 +557,16 @@ export async function listCmsWidgetSlots(siteId: number): Promise<CmsWidgetSlot[
   await assertSiteAccess(siteId);
   const site = await resolveEffectiveCmsSiteRow(siteId);
   const definitions = getThemeWidgetSlots(site.theme);
-  const rows = await db.select().from(cmsWidgetRefs).where(and(
-    eq(cmsWidgetRefs.siteId, siteId),
-    eq(cmsWidgetRefs.ownerType, 'theme_slot'),
-    eq(cmsWidgetRefs.ownerId, siteId),
-  ));
+  const rows = await db
+    .select()
+    .from(cmsWidgetRefs)
+    .where(
+      and(
+        eq(cmsWidgetRefs.siteId, siteId),
+        eq(cmsWidgetRefs.ownerType, 'theme_slot'),
+        eq(cmsWidgetRefs.ownerId, siteId),
+      ),
+    );
   const bindings = new Map((await mapWidgetRefs(rows)).map((row) => [row.field, row]));
   return definitions.map((definition) => ({
     key: definition.key,
@@ -494,10 +577,7 @@ export async function listCmsWidgetSlots(siteId: number): Promise<CmsWidgetSlot[
   }));
 }
 
-export async function saveCmsWidgetSlot(
-  slotKey: CmsWidgetSlotKey,
-  input: SaveCmsWidgetSlotInput,
-) {
+export async function saveCmsWidgetSlot(slotKey: CmsWidgetSlotKey, input: SaveCmsWidgetSlotInput) {
   await assertSiteAccess(input.siteId);
   const site = await resolveEffectiveCmsSiteRow(input.siteId);
   const maybeDefinition = getThemeWidgetSlots(site.theme).find((slot) => slot.key === slotKey);
@@ -509,15 +589,20 @@ export async function saveCmsWidgetSlot(
     const widget = await ensureCmsWidgetExists(input.widgetId);
     if (widget.siteId !== input.siteId) throw new HTTPException(400, { message: '页面部件不属于当前站点' });
     if (widget.status !== 'published') throw new HTTPException(400, { message: '主题插槽只能绑定已发布的页面部件' });
-    if (!definition.allowedTypes.includes(widget.type)) throw new HTTPException(400, { message: '页面部件类型不适用于该主题插槽' });
+    if (!definition.allowedTypes.includes(widget.type))
+      throw new HTTPException(400, { message: '页面部件类型不适用于该主题插槽' });
   }
   await db.transaction(async (tx) => {
     await lockCmsSiteForMutation(tx, input.siteId);
-    await tx.delete(cmsWidgetRefs).where(and(
-      eq(cmsWidgetRefs.ownerType, 'theme_slot'),
-      eq(cmsWidgetRefs.ownerId, input.siteId),
-      eq(cmsWidgetRefs.field, slotKey),
-    ));
+    await tx
+      .delete(cmsWidgetRefs)
+      .where(
+        and(
+          eq(cmsWidgetRefs.ownerType, 'theme_slot'),
+          eq(cmsWidgetRefs.ownerId, input.siteId),
+          eq(cmsWidgetRefs.field, slotKey),
+        ),
+      );
     if (input.widgetId) {
       await tx.insert(cmsWidgetRefs).values({
         siteId: input.siteId,
@@ -540,17 +625,21 @@ export async function assertCmsWidgetSourcesMutable(
   executor: DbExecutor = db,
 ): Promise<void> {
   if (sourceIds.length === 0) return;
-  const refs = await executor.select({
-    widgetId: cmsWidgets.id,
-    widgetName: cmsWidgets.name,
-    sourceId: cmsWidgetSourceRefs.sourceId,
-  }).from(cmsWidgetSourceRefs)
+  const refs = await executor
+    .select({
+      widgetId: cmsWidgets.id,
+      widgetName: cmsWidgets.name,
+      sourceId: cmsWidgetSourceRefs.sourceId,
+    })
+    .from(cmsWidgetSourceRefs)
     .innerJoin(cmsWidgets, eq(cmsWidgetSourceRefs.widgetId, cmsWidgets.id))
-    .where(and(
-      eq(cmsWidgetSourceRefs.sourceType, sourceType),
-      inArray(cmsWidgetSourceRefs.sourceId, [...new Set(sourceIds)]),
-      eq(cmsWidgets.status, 'published'),
-    ));
+    .where(
+      and(
+        eq(cmsWidgetSourceRefs.sourceType, sourceType),
+        inArray(cmsWidgetSourceRefs.sourceId, [...new Set(sourceIds)]),
+        eq(cmsWidgets.status, 'published'),
+      ),
+    );
   if (refs.length === 0) return;
   const names = [...new Set(refs.map((ref) => `#${ref.widgetId}「${ref.widgetName}」`))].slice(0, 5);
   throw new HTTPException(409, {
@@ -562,54 +651,70 @@ export async function listCmsWidgetSourceReferences(
   sourceType: Exclude<CmsWidgetSourceType, 'manual'>,
   sourceId: number,
 ) {
-  const sourceRows = sourceType === 'content'
-    ? await db.select({
-        siteId: cmsContents.siteId,
-        channelId: cmsContents.channelId,
-      }).from(cmsContents)
-      .where(eq(cmsContents.id, sourceId)).limit(1)
-    : await db.select({
-        siteId: cmsChannels.siteId,
-        channelId: cmsChannels.id,
-      }).from(cmsChannels)
-      .where(eq(cmsChannels.id, sourceId)).limit(1);
+  const sourceRows =
+    sourceType === 'content'
+      ? await db
+          .select({
+            siteId: cmsContents.siteId,
+            channelId: cmsContents.channelId,
+          })
+          .from(cmsContents)
+          .where(eq(cmsContents.id, sourceId))
+          .limit(1)
+      : await db
+          .select({
+            siteId: cmsChannels.siteId,
+            channelId: cmsChannels.id,
+          })
+          .from(cmsChannels)
+          .where(eq(cmsChannels.id, sourceId))
+          .limit(1);
   const source = sourceRows[0];
   const sourceRow = requireRow(source, sourceType === 'content' ? '内容不存在' : '栏目不存在');
   const { assertChannelAccess } = await import('./cms-channels.service');
   await assertChannelAccess(sourceRow.channelId);
-  const directRows = await db.select({
-    widgetId: cmsWidgets.id,
-    widgetName: cmsWidgets.name,
-    widgetCode: cmsWidgets.code,
-    itemId: cmsWidgetSourceRefs.itemId,
-    sourceType: cmsWidgetSourceRefs.sourceType,
-    sourceId: cmsWidgetSourceRefs.sourceId,
-  }).from(cmsWidgetSourceRefs)
+  const directRows = await db
+    .select({
+      widgetId: cmsWidgets.id,
+      widgetName: cmsWidgets.name,
+      widgetCode: cmsWidgets.code,
+      itemId: cmsWidgetSourceRefs.itemId,
+      sourceType: cmsWidgetSourceRefs.sourceType,
+      sourceId: cmsWidgetSourceRefs.sourceId,
+    })
+    .from(cmsWidgetSourceRefs)
     .innerJoin(cmsWidgets, eq(cmsWidgetSourceRefs.widgetId, cmsWidgets.id))
-    .where(and(
-      eq(cmsWidgetSourceRefs.sourceType, sourceType),
-      eq(cmsWidgetSourceRefs.sourceId, sourceId),
-      eq(cmsWidgets.status, 'published'),
-    ))
+    .where(
+      and(
+        eq(cmsWidgetSourceRefs.sourceType, sourceType),
+        eq(cmsWidgetSourceRefs.sourceId, sourceId),
+        eq(cmsWidgets.status, 'published'),
+      ),
+    )
     .orderBy(cmsWidgets.name, cmsWidgetSourceRefs.itemId);
-  const contentRows = sourceType === 'channel'
-    ? await db.select({
-        widgetId: cmsWidgets.id,
-        widgetName: cmsWidgets.name,
-        widgetCode: cmsWidgets.code,
-        itemId: cmsWidgetSourceRefs.itemId,
-        sourceType: cmsWidgetSourceRefs.sourceType,
-        sourceId: cmsWidgetSourceRefs.sourceId,
-      }).from(cmsWidgetSourceRefs)
-        .innerJoin(cmsWidgets, eq(cmsWidgetSourceRefs.widgetId, cmsWidgets.id))
-        .innerJoin(cmsContents, eq(cmsWidgetSourceRefs.sourceId, cmsContents.id))
-        .where(and(
-          eq(cmsWidgetSourceRefs.sourceType, 'content'),
-          eq(cmsContents.channelId, sourceId),
-          eq(cmsWidgets.status, 'published'),
-        ))
-        .orderBy(cmsWidgets.name, cmsWidgetSourceRefs.itemId)
-    : [];
+  const contentRows =
+    sourceType === 'channel'
+      ? await db
+          .select({
+            widgetId: cmsWidgets.id,
+            widgetName: cmsWidgets.name,
+            widgetCode: cmsWidgets.code,
+            itemId: cmsWidgetSourceRefs.itemId,
+            sourceType: cmsWidgetSourceRefs.sourceType,
+            sourceId: cmsWidgetSourceRefs.sourceId,
+          })
+          .from(cmsWidgetSourceRefs)
+          .innerJoin(cmsWidgets, eq(cmsWidgetSourceRefs.widgetId, cmsWidgets.id))
+          .innerJoin(cmsContents, eq(cmsWidgetSourceRefs.sourceId, cmsContents.id))
+          .where(
+            and(
+              eq(cmsWidgetSourceRefs.sourceType, 'content'),
+              eq(cmsContents.channelId, sourceId),
+              eq(cmsWidgets.status, 'published'),
+            ),
+          )
+          .orderBy(cmsWidgets.name, cmsWidgetSourceRefs.itemId)
+      : [];
   const rows = [...directRows, ...contentRows];
   const stats = await referenceStats(rows.map((row) => row.widgetId));
   return rows.map((row) => {
@@ -629,17 +734,21 @@ export async function assertCmsWidgetChannelVisibilityMutable(
 ): Promise<void> {
   await assertCmsWidgetSourcesMutable('channel', channelIds, executor);
   if (channelIds.length === 0) return;
-  const refs = await executor.select({
-    widgetId: cmsWidgets.id,
-    widgetName: cmsWidgets.name,
-  }).from(cmsWidgetSourceRefs)
+  const refs = await executor
+    .select({
+      widgetId: cmsWidgets.id,
+      widgetName: cmsWidgets.name,
+    })
+    .from(cmsWidgetSourceRefs)
     .innerJoin(cmsWidgets, eq(cmsWidgetSourceRefs.widgetId, cmsWidgets.id))
     .innerJoin(cmsContents, eq(cmsWidgetSourceRefs.sourceId, cmsContents.id))
-    .where(and(
-      eq(cmsWidgetSourceRefs.sourceType, 'content'),
-      inArray(cmsContents.channelId, [...new Set(channelIds)]),
-      eq(cmsWidgets.status, 'published'),
-    ));
+    .where(
+      and(
+        eq(cmsWidgetSourceRefs.sourceType, 'content'),
+        inArray(cmsContents.channelId, [...new Set(channelIds)]),
+        eq(cmsWidgets.status, 'published'),
+      ),
+    );
   if (refs.length === 0) return;
   const names = [...new Set(refs.map((ref) => `#${ref.widgetId}「${ref.widgetName}」`))].slice(0, 5);
   throw new HTTPException(409, {
@@ -652,14 +761,17 @@ export async function findPublishedWidgetIdsBySource(
   sourceIds: number[],
 ): Promise<number[]> {
   if (sourceIds.length === 0) return [];
-  const rows = await db.select({ widgetId: cmsWidgetSourceRefs.widgetId })
+  const rows = await db
+    .select({ widgetId: cmsWidgetSourceRefs.widgetId })
     .from(cmsWidgetSourceRefs)
     .innerJoin(cmsWidgets, eq(cmsWidgetSourceRefs.widgetId, cmsWidgets.id))
-    .where(and(
-      eq(cmsWidgetSourceRefs.sourceType, sourceType),
-      inArray(cmsWidgetSourceRefs.sourceId, [...new Set(sourceIds)]),
-      eq(cmsWidgets.status, 'published'),
-    ));
+    .where(
+      and(
+        eq(cmsWidgetSourceRefs.sourceType, sourceType),
+        inArray(cmsWidgetSourceRefs.sourceId, [...new Set(sourceIds)]),
+        eq(cmsWidgets.status, 'published'),
+      ),
+    );
   return [...new Set(rows.map((row) => row.widgetId))];
 }
 
@@ -677,11 +789,16 @@ export async function resolveCmsWidgetPlacements(
 ): Promise<Map<string, CmsResolvedWidget>> {
   if (placements.length === 0) return new Map();
   const widgetIds = [...new Set(placements.map((placement) => placement.widgetId))];
-  const rows = await db.select().from(cmsWidgets).where(buildWhere(
-    inArray(cmsWidgets.id, widgetIds),
-    eq(cmsWidgets.siteId, siteId),
-    ...(options?.useDraft ? [] : [eq(cmsWidgets.status, 'published')]),
-  ));
+  const rows = await db
+    .select()
+    .from(cmsWidgets)
+    .where(
+      buildWhere(
+        inArray(cmsWidgets.id, widgetIds),
+        eq(cmsWidgets.siteId, siteId),
+        ...(options?.useDraft ? [] : [eq(cmsWidgets.status, 'published')]),
+      ),
+    );
   const rowById = new Map(rows.map((row) => [row.id, row]));
   const dataByWidget = new Map<number, CmsWidgetData>();
   const contentIds = new Set<number>();
@@ -697,37 +814,43 @@ export async function resolveCmsWidgetPlacements(
     }
   }
   const rawContents = contentIds.size
-    ? await db.select(cmsContentListColumns).from(cmsContents).where(and(
-        inArray(cmsContents.id, [...contentIds]),
-        eq(cmsContents.siteId, siteId),
-        eq(cmsContents.status, 'published'),
-        isNull(cmsContents.deletedAt),
-        isNull(cmsContents.archivedAt),
-        or(isNull(cmsContents.expireAt), gt(cmsContents.expireAt, cmsGenerationNow())),
-      ))
+    ? await db
+        .select(cmsContentListColumns)
+        .from(cmsContents)
+        .where(
+          and(
+            inArray(cmsContents.id, [...contentIds]),
+            eq(cmsContents.siteId, siteId),
+            eq(cmsContents.status, 'published'),
+            isNull(cmsContents.deletedAt),
+            isNull(cmsContents.archivedAt),
+            or(isNull(cmsContents.expireAt), gt(cmsContents.expireAt, cmsGenerationNow())),
+          ),
+        )
     : [];
   const contents = await resolveCmsContentRows(rawContents, siteId);
   const channelIds = new Set([...directChannelIds, ...contents.map((content) => content.channelId)]);
   const effectiveChannelIds = await getEffectivelyEnabledCmsChannelIds(siteId);
   const rawChannels = channelIds.size
-    ? await db.select().from(cmsChannels).where(and(
-        inArray(cmsChannels.id, [...channelIds]),
-        eq(cmsChannels.siteId, siteId),
-        eq(cmsChannels.status, 'enabled'),
-        effectiveChannelIds.size > 0 ? inArray(cmsChannels.id, [...effectiveChannelIds]) : sql`false`,
-      ))
+    ? await db
+        .select()
+        .from(cmsChannels)
+        .where(
+          and(
+            inArray(cmsChannels.id, [...channelIds]),
+            eq(cmsChannels.siteId, siteId),
+            eq(cmsChannels.status, 'enabled'),
+            effectiveChannelIds.size > 0 ? inArray(cmsChannels.id, [...effectiveChannelIds]) : sql`false`,
+          ),
+        )
     : [];
   const channels = await resolveCmsResourcePayload(rawChannels, siteId);
   const contentById = new Map(contents.map((content) => [content.id, content]));
   const channelById = new Map(channels.map((channel) => [channel.id, channel]));
-  const linkResolver = await buildCmsLinkResolver(
-    siteId,
-    baseUrl,
-    [
-      ...contents.map((content) => content.externalLink),
-      ...[...dataByWidget.values()].flatMap((data) => data.items.map((item) => item.url)),
-    ],
-  );
+  const linkResolver = await buildCmsLinkResolver(siteId, baseUrl, [
+    ...contents.map((content) => content.externalLink),
+    ...[...dataByWidget.values()].flatMap((data) => data.items.map((item) => item.url)),
+  ]);
 
   const out = new Map<string, CmsResolvedWidget>();
   for (const placement of placements) {
@@ -798,35 +921,63 @@ export async function resolveCmsWidgetSlotForRender(
   slotKey: CmsWidgetSlotKey,
   baseUrl: string,
 ): Promise<CmsResolvedWidget | null> {
-  const [binding] = await db.select().from(cmsWidgetRefs).where(and(
-    eq(cmsWidgetRefs.siteId, siteId),
-    eq(cmsWidgetRefs.ownerType, 'theme_slot'),
-    eq(cmsWidgetRefs.ownerId, siteId),
-    eq(cmsWidgetRefs.field, slotKey),
-  )).limit(1);
+  const [binding] = await db
+    .select()
+    .from(cmsWidgetRefs)
+    .where(
+      and(
+        eq(cmsWidgetRefs.siteId, siteId),
+        eq(cmsWidgetRefs.ownerType, 'theme_slot'),
+        eq(cmsWidgetRefs.ownerId, siteId),
+        eq(cmsWidgetRefs.field, slotKey),
+      ),
+    )
+    .limit(1);
   if (!binding) return null;
-  const resolved = await resolveCmsWidgetPlacements(siteId, baseUrl, [{
-    key: slotKey,
-    widgetId: binding.widgetId,
-    rendererKey: rendererKey(binding.rendererKey),
-  }]);
+  const resolved = await resolveCmsWidgetPlacements(siteId, baseUrl, [
+    {
+      key: slotKey,
+      widgetId: binding.widgetId,
+      rendererKey: rendererKey(binding.rendererKey),
+    },
+  ]);
   return resolved.get(slotKey) ?? null;
 }
 
 /** One bounded query for this theme's placements; stale or unsupported bindings are ignored. */
-export async function resolveCmsThemeSlotsForRender(siteId: number, themeCode: string, baseUrl: string): Promise<Partial<Record<CmsWidgetSlotKey, CmsResolvedWidget | null>>> {
+export async function resolveCmsThemeSlotsForRender(
+  siteId: number,
+  themeCode: string,
+  baseUrl: string,
+): Promise<Partial<Record<CmsWidgetSlotKey, CmsResolvedWidget | null>>> {
   const definitions = getThemeWidgetSlots(themeCode);
   if (!definitions.length) return {};
-  const bindings = await db.select().from(cmsWidgetRefs).where(and(eq(cmsWidgetRefs.siteId, siteId), eq(cmsWidgetRefs.ownerType, 'theme_slot'), eq(cmsWidgetRefs.ownerId, siteId)));
+  const bindings = await db
+    .select()
+    .from(cmsWidgetRefs)
+    .where(
+      and(
+        eq(cmsWidgetRefs.siteId, siteId),
+        eq(cmsWidgetRefs.ownerType, 'theme_slot'),
+        eq(cmsWidgetRefs.ownerId, siteId),
+      ),
+    );
   const placements = definitions.flatMap((definition) => {
-    const binding = bindings.find((row) => row.field === definition.key && definition.rendererKeys.includes(row.rendererKey as CmsWidgetRendererKey));
-    return binding ? [{ key: definition.key, widgetId: binding.widgetId, rendererKey: rendererKey(binding.rendererKey) }] : [];
+    const binding = bindings.find(
+      (row) =>
+        row.field === definition.key && definition.rendererKeys.includes(row.rendererKey as CmsWidgetRendererKey),
+    );
+    return binding
+      ? [{ key: definition.key, widgetId: binding.widgetId, rendererKey: rendererKey(binding.rendererKey) }]
+      : [];
   });
   const resolved = await resolveCmsWidgetPlacements(siteId, baseUrl, placements);
-  return Object.fromEntries(definitions.map((definition) => {
-    const widget = resolved.get(definition.key);
-    return [definition.key, widget && definition.allowedTypes.includes(widget.type) ? widget : null];
-  }));
+  return Object.fromEntries(
+    definitions.map((definition) => {
+      const widget = resolved.get(definition.key);
+      return [definition.key, widget && definition.allowedTypes.includes(widget.type) ? widget : null];
+    }),
+  );
 }
 
 export async function getCmsWidgetPreview(id: number, requestedRenderer?: CmsWidgetRendererKey) {
@@ -835,11 +986,18 @@ export async function getCmsWidgetPreview(id: number, requestedRenderer?: CmsWid
   await assertWidgetSources(db, row.siteId, normalizeWidgetData(row.draftData), false);
   const site = await resolveEffectiveCmsSiteRow(row.siteId);
   const key = requestedRenderer ?? rendererKey(row.defaultRendererKey);
-  const resolved = await resolveCmsWidgetPlacements(row.siteId, `/__cms/${site.code}`, [{
-    key: 'preview',
-    widgetId: id,
-    rendererKey: key,
-  }], { useDraft: true });
+  const resolved = await resolveCmsWidgetPlacements(
+    row.siteId,
+    `/__cms/${site.code}`,
+    [
+      {
+        key: 'preview',
+        widgetId: id,
+        rendererKey: key,
+      },
+    ],
+    { useDraft: true },
+  );
   const maybeWidget = resolved.get('preview');
   const widget = requireRow(maybeWidget, '页面部件预览数据不存在');
   const maybeRenderer = resolveThemeWidgetRenderer(site.theme, widget.type, widget.rendererKey);
@@ -856,20 +1014,20 @@ export async function getCmsWidgetPreview(id: number, requestedRenderer?: CmsWid
 
 export async function listCmsWidgetUsageTargets(widgetIds: number[]) {
   if (widgetIds.length === 0) return { refs: [], pages: [], sites: [] };
-  const refs = await db.select().from(cmsWidgetRefs)
+  const refs = await db
+    .select()
+    .from(cmsWidgetRefs)
     .where(inArray(cmsWidgetRefs.widgetId, [...new Set(widgetIds)]));
   const pageIds = [...new Set(refs.filter((ref) => ref.ownerType === 'page').map((ref) => ref.ownerId))];
-  const siteIds = [...new Set([
-    ...refs.map((ref) => ref.siteId),
-    ...refs.filter((ref) => ref.ownerType === 'theme_slot').map((ref) => ref.ownerId),
-  ])];
+  const siteIds = [
+    ...new Set([
+      ...refs.map((ref) => ref.siteId),
+      ...refs.filter((ref) => ref.ownerType === 'theme_slot').map((ref) => ref.ownerId),
+    ]),
+  ];
   const [pages, sites] = await Promise.all([
-    pageIds.length
-      ? db.select().from(cmsPages).where(inArray(cmsPages.id, pageIds))
-      : [],
-    siteIds.length
-      ? db.select().from(cmsSites).where(inArray(cmsSites.id, siteIds))
-      : [],
+    pageIds.length ? db.select().from(cmsPages).where(inArray(cmsPages.id, pageIds)) : [],
+    siteIds.length ? db.select().from(cmsSites).where(inArray(cmsSites.id, siteIds)) : [],
   ]);
   return { refs, pages, sites };
 }

@@ -6,55 +6,92 @@ import { Tag, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { formatBytes } from '@zenith/shared/core';
 import {
-  DRIVE_ROLE_LABELS, DRIVE_SPACE_TYPE_LABELS, isOrphanedDriveSpace,
-  type DriveRole, type DriveSpace, type DriveSpaceType,
+  DRIVE_ROLE_LABELS,
+  DRIVE_SPACE_TYPE_LABELS,
+  isOrphanedDriveSpace,
+  type DriveRole,
+  type DriveSpace,
+  type DriveSpaceType,
 } from '@zenith/shared/drive';
 import { renderEllipsis } from '@/utils/table-columns';
 import { usagePercent } from './drive-utils';
 
-const SPACE_TYPE_TAG_COLORS: Record<DriveSpaceType, 'grey' | 'green' | 'blue'> = { personal: 'grey', department: 'green', team: 'blue' };
+const SPACE_TYPE_TAG_COLORS: Record<DriveSpaceType, 'grey' | 'green' | 'blue'> = {
+  personal: 'grey',
+  department: 'green',
+  team: 'blue',
+};
 
 /** 名称列：点击进入该空间的网盘工作台 */
 export function driveSpaceNameColumn(navigate: (to: string) => void): ColumnProps<DriveSpace> {
   return {
-    title: '名称', dataIndex: 'name', minWidth: 200, ellipsis: { showTitle: false },
+    title: '名称',
+    dataIndex: 'name',
+    minWidth: 200,
+    ellipsis: { showTitle: false },
     render: (v: string, s: DriveSpace) => (
-      <Typography.Text link ellipsis={{ showTooltip: true }} onClick={() => navigate(`/drive?space=${s.id}`)}>{v}</Typography.Text>
+      <Typography.Text link ellipsis={{ showTooltip: true }} onClick={() => navigate(`/drive?space=${s.id}`)}>
+        {v}
+      </Typography.Text>
     ),
   };
 }
 
 export const driveSpaceTypeColumn: ColumnProps<DriveSpace> = {
-  title: '类型', dataIndex: 'type', width: 100,
-  render: (v: DriveSpaceType) => <Tag size="small" color={SPACE_TYPE_TAG_COLORS[v]}>{DRIVE_SPACE_TYPE_LABELS[v]}</Tag>,
+  title: '类型',
+  dataIndex: 'type',
+  width: 100,
+  render: (v: DriveSpaceType) => (
+    <Tag size="small" color={SPACE_TYPE_TAG_COLORS[v]}>
+      {DRIVE_SPACE_TYPE_LABELS[v]}
+    </Tag>
+  ),
 };
 
 /** 所有者 / 部门列；管理端传 `orphanTag` 把无人接管的空间标成「待接管」 */
 export function driveSpaceOwnerColumn({ orphanTag = false }: { orphanTag?: boolean } = {}): ColumnProps<DriveSpace> {
   return {
-    title: '所有者 / 部门', width: 130,
-    render: (_: unknown, s: DriveSpace) => (
-      orphanTag && isOrphanedDriveSpace(s) ? <Tag color="orange">待接管</Tag> : renderEllipsis(s.ownerName ?? s.departmentName)
-    ),
+    title: '所有者 / 部门',
+    width: 130,
+    render: (_: unknown, s: DriveSpace) =>
+      orphanTag && isOrphanedDriveSpace(s) ? (
+        <Tag color="orange">待接管</Tag>
+      ) : (
+        renderEllipsis(s.ownerName ?? s.departmentName)
+      ),
   };
 }
 
 export const driveSpaceDefaultRoleColumn: ColumnProps<DriveSpace> = {
-  title: '默认角色', dataIndex: 'defaultMemberRole', width: 90,
+  title: '默认角色',
+  dataIndex: 'defaultMemberRole',
+  width: 90,
   render: (v: DriveRole | null) => (v ? DRIVE_ROLE_LABELS[v] : '不开放'),
 };
 
 /** 用量列：已用 / 配额 + 百分比，单行不换行；管理端传 `customQuotaMark` 标出自定义配额的空间 */
-export function driveSpaceUsageColumn({ width, customQuotaMark = false }: { width: number; customQuotaMark?: boolean }): ColumnProps<DriveSpace> {
+export function driveSpaceUsageColumn({
+  width,
+  customQuotaMark = false,
+}: {
+  width: number;
+  customQuotaMark?: boolean;
+}): ColumnProps<DriveSpace> {
   return {
-    title: '用量', width,
+    title: '用量',
+    width,
     render: (_: unknown, s: DriveSpace) => {
       const pct = usagePercent(s);
       return (
         <span className="drive-nowrap" style={{ fontSize: 12 }}>
-          {formatBytes(s.usedBytes)}{s.quotaBytes ? ` / ${formatBytes(s.quotaBytes)}` : ' · 不限'}
+          {formatBytes(s.usedBytes)}
+          {s.quotaBytes ? ` / ${formatBytes(s.quotaBytes)}` : ' · 不限'}
           {pct !== null && ` · ${pct}%`}
-          {customQuotaMark && s.customQuotaBytes !== null && <Typography.Text type="tertiary" size="small">（自定义）</Typography.Text>}
+          {customQuotaMark && s.customQuotaBytes !== null && (
+            <Typography.Text type="tertiary" size="small">
+              （自定义）
+            </Typography.Text>
+          )}
         </span>
       );
     },

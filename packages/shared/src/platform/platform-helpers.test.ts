@@ -7,8 +7,23 @@ import type { Region } from './contracts/regions';
 import { matchesDataMaskFieldQuery } from './data-mask';
 import { buildRegionTree, filterRegionTree, matchesRegionFilter, validateRegionLevelHierarchy } from './regions';
 
-const region = (code: string, name: string, level: Region['level'], parentCode: string | null, sort = 0, status: Region['status'] = 'enabled'): Omit<Region, 'children'> => ({
-  id: Number(code), code, name, level, parentCode, sort, status, createdAt: '2026-01-01 00:00:00', updatedAt: '2026-01-01 00:00:00',
+const region = (
+  code: string,
+  name: string,
+  level: Region['level'],
+  parentCode: string | null,
+  sort = 0,
+  status: Region['status'] = 'enabled',
+): Omit<Region, 'children'> => ({
+  id: Number(code),
+  code,
+  name,
+  level,
+  parentCode,
+  sort,
+  status,
+  createdAt: '2026-01-01 00:00:00',
+  updatedAt: '2026-01-01 00:00:00',
 });
 
 const flat = [
@@ -55,7 +70,9 @@ describe('matchesRegionFilter', () => {
     const hit = flat.filter((r) => matchesRegionFilter(r, { keyword: '东城' })).map((r) => r.code);
     expect(hit).toEqual(['110101']);
     expect(flat.filter((r) => matchesRegionFilter(r, { status: 'disabled' })).map((r) => r.code)).toEqual(['110102']);
-    expect(flat.filter((r) => matchesRegionFilter(r, { level: 'province', keyword: '4' })).map((r) => r.code)).toEqual(['44']);
+    expect(flat.filter((r) => matchesRegionFilter(r, { level: 'province', keyword: '4' })).map((r) => r.code)).toEqual([
+      '44',
+    ]);
     expect(flat.filter((r) => matchesRegionFilter(r, {}))).toHaveLength(flat.length);
   });
 });
@@ -72,7 +89,15 @@ describe('validateRegionLevelHierarchy', () => {
 });
 
 describe('matchesDataMaskFieldQuery', () => {
-  const item = { entity: 'User', field: 'phone', label: '手机号', key: 'User.phone', maskType: 'phone' as const, enabled: true, overridden: false };
+  const item = {
+    entity: 'User',
+    field: 'phone',
+    label: '手机号',
+    key: 'User.phone',
+    maskType: 'phone' as const,
+    enabled: true,
+    overridden: false,
+  };
 
   it('关键词大小写无关地匹配实体 / 字段 / 标签 / 键', () => {
     expect(matchesDataMaskFieldQuery(item, { keyword: ' user ' })).toBe(true);

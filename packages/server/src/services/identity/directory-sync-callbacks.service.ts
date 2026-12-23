@@ -18,7 +18,9 @@ import logger from '../../lib/logger';
 /** 按回调 URL Key 加载启用的同步源（回调无登录上下文，不做租户过滤） */
 export async function getSourceByCallbackKey(key: string): Promise<DirectorySyncSourceRow | null> {
   if (!key || key.length > 64) return null;
-  const [row] = await db.select().from(directorySyncSources)
+  const [row] = await db
+    .select()
+    .from(directorySyncSources)
     .where(eq(directorySyncSources.callbackUrlKey, key))
     .limit(1);
   return row ?? null;
@@ -26,10 +28,13 @@ export async function getSourceByCallbackKey(key: string): Promise<DirectorySync
 
 /** 置位回调同步标记；tick 扫描到后触发一次同步并复位 */
 export async function markCallbackSyncPending(sourceId: number): Promise<void> {
-  await db.update(directorySyncSources).set({
-    pendingCallbackSync: true,
-    callbackLastEventAt: new Date(),
-  }).where(and(eq(directorySyncSources.id, sourceId), eq(directorySyncSources.status, 'enabled')));
+  await db
+    .update(directorySyncSources)
+    .set({
+      pendingCallbackSync: true,
+      callbackLastEventAt: new Date(),
+    })
+    .where(and(eq(directorySyncSources.id, sourceId), eq(directorySyncSources.status, 'enabled')));
 }
 
 export interface CallbackHandleResult {
@@ -41,13 +46,21 @@ export interface CallbackHandleResult {
 // ─── 钉钉 ─────────────────────────────────────────────────────────────────────
 /** 钉钉回调关注的通讯录事件（其余事件验签通过后直接确认，不触发同步） */
 const DINGTALK_CONTACT_EVENTS = new Set([
-  'user_add_org', 'user_modify_org', 'user_leave_org', 'user_active_org',
-  'org_dept_create', 'org_dept_modify', 'org_dept_remove',
+  'user_add_org',
+  'user_modify_org',
+  'user_leave_org',
+  'user_active_org',
+  'org_dept_create',
+  'org_dept_modify',
+  'org_dept_remove',
 ]);
 
 async function dingTalkReceiveId(): Promise<string> {
-  const [row] = await db.select({ clientId: oauthConfigs.clientId }).from(oauthConfigs)
-    .where(eq(oauthConfigs.provider, 'dingtalk')).limit(1);
+  const [row] = await db
+    .select({ clientId: oauthConfigs.clientId })
+    .from(oauthConfigs)
+    .where(eq(oauthConfigs.provider, 'dingtalk'))
+    .limit(1);
   return row?.clientId ?? '';
 }
 
@@ -97,8 +110,11 @@ export async function handleDingTalkCallback(
 
 // ─── 企业微信 ─────────────────────────────────────────────────────────────────
 async function weComReceiveId(): Promise<string> {
-  const [row] = await db.select({ corpId: oauthConfigs.corpId }).from(oauthConfigs)
-    .where(eq(oauthConfigs.provider, 'wechat_work')).limit(1);
+  const [row] = await db
+    .select({ corpId: oauthConfigs.corpId })
+    .from(oauthConfigs)
+    .where(eq(oauthConfigs.provider, 'wechat_work'))
+    .limit(1);
   return row?.corpId ?? '';
 }
 

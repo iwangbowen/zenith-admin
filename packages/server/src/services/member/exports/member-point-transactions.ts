@@ -40,18 +40,19 @@ export const memberPointTxExportDefinition = defineExport<Query & Record<string,
   streamRows: async (query) => {
     const where = buildPointTxWhere(query);
     return batchIterable(async (limit, offset) => {
-      const rows = await db.select({
-        id: memberPointTransactions.id,
-        memberId: memberPointTransactions.memberId,
-        memberName: members.nickname,
-        type: memberPointTransactions.type,
-        amount: memberPointTransactions.amount,
-        balanceAfter: memberPointTransactions.balanceAfter,
-        bizType: memberPointTransactions.bizType,
-        bizId: memberPointTransactions.bizId,
-        remark: memberPointTransactions.remark,
-        createdAt: memberPointTransactions.createdAt,
-      })
+      const rows = await db
+        .select({
+          id: memberPointTransactions.id,
+          memberId: memberPointTransactions.memberId,
+          memberName: members.nickname,
+          type: memberPointTransactions.type,
+          amount: memberPointTransactions.amount,
+          balanceAfter: memberPointTransactions.balanceAfter,
+          bizType: memberPointTransactions.bizType,
+          bizId: memberPointTransactions.bizId,
+          remark: memberPointTransactions.remark,
+          createdAt: memberPointTransactions.createdAt,
+        })
         .from(memberPointTransactions)
         .leftJoin(members, eq(members.id, memberPointTransactions.memberId))
         .where(where)

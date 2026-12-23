@@ -2,12 +2,19 @@ import { describe, expect, it } from 'vitest';
 import type { ReportDataResult } from '@zenith/shared/report';
 import { applyInMemoryQuery, governReportResult } from './report-result-processing';
 
-const resultOf = (rows: Record<string, unknown>[]): ReportDataResult => ({ columns: ['value'], fields: [], rows, total: rows.length });
+const resultOf = (rows: Record<string, unknown>[]): ReportDataResult => ({
+  columns: ['value'],
+  fields: [],
+  rows,
+  total: rows.length,
+});
 const limits = { datasetMaxRows: 5000, datasetMaxBytes: 2048 };
 
 describe('report result budgets', () => {
   it('counts JSON bytes exactly, including UTF-8, escapes, nested and omitted values', () => {
-    const input = resultOf([{ value: '中文😀\n"\\', nested: [null, { a: undefined, n: NaN }], at: new Date('2026-01-01T00:00:00Z') }]);
+    const input = resultOf([
+      { value: '中文😀\n"\\', nested: [null, { a: undefined, n: NaN }], at: new Date('2026-01-01T00:00:00Z') },
+    ]);
     const result = governReportResult(input, limits);
     expect(result.bytes).toBe(Buffer.byteLength(JSON.stringify(input.rows), 'utf8'));
     expect(result.rows).toBe(input.rows);
@@ -41,29 +48,45 @@ describe('report result budgets', () => {
   });
 
   it('does not serialize the unused tail after the budget is exceeded', () => {
-    const rows = [{ value: 'x'.repeat(3000) }, { get value() { throw new Error('unused tail'); } }];
+    const rows = [
+      { value: 'x'.repeat(3000) },
+      {
+        get value() {
+          throw new Error('unused tail');
+        },
+      },
+    ];
     expect(governReportResult(resultOf(rows), limits).rows).toEqual([]);
   });
 });
 
 describe('report in-memory queries', () => {
-  it.each(['asc', 'desc'] as const)('preserves Chinese numeric collation and null-last %s sorting without mutating the snapshot', (sortOrder) => {
-    const values = ['部门10', '部门2', '部门1', null, undefined, '北京', '上海'];
-    const rows = values.map((value) => ({ value }));
-    const expected = [...rows].sort((a, b) => {
-      if (a.value === b.value) return 0;
-      if (a.value == null) return 1;
-      if (b.value == null) return -1;
-      return String(a.value).localeCompare(String(b.value), 'zh-CN', { numeric: true }) * (sortOrder === 'asc' ? 1 : -1);
-    });
-    expect(applyInMemoryQuery(rows, ['value'], { sortField: 'value', sortOrder }).rows).toEqual(expected);
-    expect(rows.map((row) => row.value)).toEqual(values);
-  });
+  it.each(['asc', 'desc'] as const)(
+    'preserves Chinese numeric collation and null-last %s sorting without mutating the snapshot',
+    (sortOrder) => {
+      const values = ['部门10', '部门2', '部门1', null, undefined, '北京', '上海'];
+      const rows = values.map((value) => ({ value }));
+      const expected = [...rows].sort((a, b) => {
+        if (a.value === b.value) return 0;
+        if (a.value == null) return 1;
+        if (b.value == null) return -1;
+        return (
+          String(a.value).localeCompare(String(b.value), 'zh-CN', { numeric: true }) * (sortOrder === 'asc' ? 1 : -1)
+        );
+      });
+      expect(applyInMemoryQuery(rows, ['value'], { sortField: 'value', sortOrder }).rows).toEqual(expected);
+      expect(rows.map((row) => row.value)).toEqual(values);
+    },
+  );
 
   it('sorts numeric values numerically before slicing the requested page and preserves the total', () => {
     const rows = [10, null, -3, 2, 1].map((value) => ({ value }));
-    expect(applyInMemoryQuery(rows, ['value'], { sortField: 'value', sortOrder: 'asc', page: 2, pageSize: 2 }, 100)).toEqual({
-      columns: ['value'], rows: [{ value: 2 }, { value: 10 }], total: 100,
+    expect(
+      applyInMemoryQuery(rows, ['value'], { sortField: 'value', sortOrder: 'asc', page: 2, pageSize: 2 }, 100),
+    ).toEqual({
+      columns: ['value'],
+      rows: [{ value: 2 }, { value: 10 }],
+      total: 100,
     });
     expect(applyInMemoryQuery(rows, ['value'], { page: 4, pageSize: 2 }).rows).toEqual([]);
     expect(() => applyInMemoryQuery(rows, ['value'], { sortField: 'missing' })).toThrow('排序字段不存在');

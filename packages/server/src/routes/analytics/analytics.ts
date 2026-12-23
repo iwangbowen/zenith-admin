@@ -12,25 +12,65 @@ import { parseDateRangeStart, parseDateRangeEnd } from '../../lib/datetime';
 import { mapAsyncTask, submitAsyncTask } from '../../lib/task-center';
 import { getTenantScopeId } from '../../lib/tenant';
 import { currentUser } from '../../lib/context';
-import { ANALYTICS_ROLLUP_REBUILD_TASK_TYPE, ANALYTICS_SEGMENT_MATERIALIZE_TASK_TYPE } from '../../services/analytics/analytics-tasks';
+import {
+  ANALYTICS_ROLLUP_REBUILD_TASK_TYPE,
+  ANALYTICS_SEGMENT_MATERIALIZE_TASK_TYPE,
+} from '../../services/analytics/analytics-tasks';
 import { lazyService } from '../../lib/lazy-service';
 
-const { batchInsertEvents, getOverview, getTrends, getPageStats, getFeatureStats, getHeatmapData, getHeatmapPageList, getUserStats, listSessions, getPathAnalysis, getUserTimeline, getPerfStats, getRealtime, listAnalyticsEvents, getEventDetail, cleanAnalyticsEvents, getSessionTimeline, getScopeOptions } = lazyService(() => import('../../services/analytics/analytics.service'));
+const {
+  batchInsertEvents,
+  getOverview,
+  getTrends,
+  getPageStats,
+  getFeatureStats,
+  getHeatmapData,
+  getHeatmapPageList,
+  getUserStats,
+  listSessions,
+  getPathAnalysis,
+  getUserTimeline,
+  getPerfStats,
+  getRealtime,
+  listAnalyticsEvents,
+  getEventDetail,
+  cleanAnalyticsEvents,
+  getSessionTimeline,
+  getScopeOptions,
+} = lazyService(() => import('../../services/analytics/analytics.service'));
 const { runAnalyticsQuery } = lazyService(() => import('../../services/analytics/analytics-query-budget'));
 const { getFunnel, getRetention } = lazyService(() => import('../../services/analytics/analytics-conversion.service'));
 const { getAcquisitionReport } = lazyService(() => import('../../services/analytics/analytics-acquisition.service'));
 const { drillUsers } = lazyService(() => import('../../services/analytics/analytics-drill.service'));
 const { queryEvents } = lazyService(() => import('../../services/analytics/analytics-event-query.service'));
-const { listSegments, getSegmentDetail, ensureSegmentMaterializable, createSegment, updateSegment, deleteSegment, listSegmentMembers } = lazyService(() => import('../../services/analytics/analytics-segments.service'));
+const {
+  listSegments,
+  getSegmentDetail,
+  ensureSegmentMaterializable,
+  createSegment,
+  updateSegment,
+  deleteSegment,
+  listSegmentMembers,
+} = lazyService(() => import('../../services/analytics/analytics-segments.service'));
 const { createFrozenSegment } = lazyService(() => import('../../services/analytics/analytics-frozen-segments.service'));
 const { getPublicConfig } = lazyService(() => import('../../services/analytics/analytics-settings.service'));
-const { listEventMeta, createEventMeta, updateEventMeta, deleteEventMeta, getEventMetaReferences } = lazyService(() => import('../../services/analytics/analytics-event-meta.service'));
+const { listEventMeta, createEventMeta, updateEventMeta, deleteEventMeta, getEventMetaReferences } = lazyService(
+  () => import('../../services/analytics/analytics-event-meta.service'),
+);
 const { getRollupSummary } = lazyService(() => import('../../services/analytics/analytics-rollup.service'));
-const { listSavedReports, createSavedReport, updateSavedReport, deleteSavedReport } = lazyService(() => import('../../services/analytics/analytics-reports.service'));
+const { listSavedReports, createSavedReport, updateSavedReport, deleteSavedReport } = lazyService(
+  () => import('../../services/analytics/analytics-reports.service'),
+);
 const { queryMetric } = lazyService(() => import('../../services/analytics/analytics-metrics.service'));
-const { listEventOverrides, createEventOverride, updateEventOverride, deleteEventOverride } = lazyService(() => import('../../services/analytics/analytics-event-overrides.service'));
-const { queryQuality, listDebugEvents } = lazyService(() => import('../../services/analytics/analytics-quality.service'));
-const { getIngestDiagnostics, listIngestReceipts, getIngestEventLookup } = lazyService(() => import('../../services/analytics/analytics-ingest-diagnostics.service'));
+const { listEventOverrides, createEventOverride, updateEventOverride, deleteEventOverride } = lazyService(
+  () => import('../../services/analytics/analytics-event-overrides.service'),
+);
+const { queryQuality, listDebugEvents } = lazyService(
+  () => import('../../services/analytics/analytics-quality.service'),
+);
+const { getIngestDiagnostics, listIngestReceipts, getIngestEventLookup } = lazyService(
+  () => import('../../services/analytics/analytics-ingest-diagnostics.service'),
+);
 
 const r = new OpenAPIHono({ defaultHook: validationHook });
 
@@ -56,7 +96,11 @@ const ingestRoute = defineContractRoute(trackOp, {
 
 const configRoute = defineContractRoute(analyticsContract.config, {
   middleware: [optionalAuthMiddleware],
-  handler: async (c) => c.json(okBody(await getPublicConfig(c.req.header(ANALYTICS_SITE_KEY_HEADER) ?? c.req.valid('query').siteKey ?? null)), 200),
+  handler: async (c) =>
+    c.json(
+      okBody(await getPublicConfig(c.req.header(ANALYTICS_SITE_KEY_HEADER) ?? c.req.valid('query').siteKey ?? null)),
+      200,
+    ),
 });
 
 // ─── 概览 / 趋势 / 实时 ───────────────────────────────────────────────────────
@@ -147,7 +191,8 @@ const reportCreateRoute = defineContractRoute(analyticsContract.createReport, {
 });
 
 const reportUpdateRoute = defineContractRoute(analyticsContract.updateReport, {
-  handler: async (c) => c.json(okBody(await updateSavedReport(c.req.valid('param').id, c.req.valid('json')), '更新成功'), 200),
+  handler: async (c) =>
+    c.json(okBody(await updateSavedReport(c.req.valid('param').id, c.req.valid('json')), '更新成功'), 200),
 });
 
 const reportDeleteRoute = defineContractRoute(analyticsContract.removeReport, {
@@ -166,11 +211,16 @@ const metricQueryRoute = defineContractRoute(analyticsContract.queryMetric, {
 const eventListRoute = defineContractRoute(analyticsContract.events, {
   handler: async (c) => {
     const q = c.req.valid('query');
-    return c.json(okBody(await listAnalyticsEvents({
-      ...q,
-      startTime: parseDateRangeStart(q.startTime) ?? undefined,
-      endTime: parseDateRangeEnd(q.endTime) ?? undefined,
-    })), 200);
+    return c.json(
+      okBody(
+        await listAnalyticsEvents({
+          ...q,
+          startTime: parseDateRangeStart(q.startTime) ?? undefined,
+          endTime: parseDateRangeEnd(q.endTime) ?? undefined,
+        }),
+      ),
+      200,
+    );
   },
 });
 
@@ -198,7 +248,8 @@ const metaCreateRoute = defineContractRoute(analyticsContract.createEventMeta, {
 });
 
 const metaUpdateRoute = defineContractRoute(analyticsContract.updateEventMeta, {
-  handler: async (c) => c.json(okBody(await updateEventMeta(c.req.valid('param').id, c.req.valid('json')), '更新成功'), 200),
+  handler: async (c) =>
+    c.json(okBody(await updateEventMeta(c.req.valid('param').id, c.req.valid('json')), '更新成功'), 200),
 });
 
 const metaDeleteRoute = defineContractRoute(analyticsContract.removeEventMeta, {
@@ -222,7 +273,8 @@ const overrideCreateRoute = defineContractRoute(analyticsContract.createEventOve
 });
 
 const overrideUpdateRoute = defineContractRoute(analyticsContract.updateEventOverride, {
-  handler: async (c) => c.json(okBody(await updateEventOverride(c.req.valid('param').id, c.req.valid('json')), '更新成功'), 200),
+  handler: async (c) =>
+    c.json(okBody(await updateEventOverride(c.req.valid('param').id, c.req.valid('json')), '更新成功'), 200),
 });
 
 const overrideDeleteRoute = defineContractRoute(analyticsContract.removeEventOverride, {
@@ -268,7 +320,7 @@ const rollupRebuildRoute = defineContractRoute(analyticsContract.rebuildRollup, 
     const { days } = c.req.valid('query');
     const user = currentUser();
     const tenantId = getTenantScopeId(user);
-    const idempotencyKey = `${ANALYTICS_ROLLUP_REBUILD_TASK_TYPE}:${tenantId === undefined ? 'all' : tenantId ?? 0}:${user.userId}:${days}:${Math.floor(Date.now() / 60_000)}`;
+    const idempotencyKey = `${ANALYTICS_ROLLUP_REBUILD_TASK_TYPE}:${tenantId === undefined ? 'all' : (tenantId ?? 0)}:${user.userId}:${days}:${Math.floor(Date.now() / 60_000)}`;
     const row = await submitAsyncTask({
       taskType: ANALYTICS_ROLLUP_REBUILD_TASK_TYPE,
       title: `重建近 ${days} 天聚合`,
@@ -297,7 +349,8 @@ const segmentDetailRoute = defineContractRoute(analyticsContract.segmentDetail, 
 });
 
 const segmentUpdateRoute = defineContractRoute(analyticsContract.updateSegment, {
-  handler: async (c) => c.json(okBody(await updateSegment(c.req.valid('param').id, c.req.valid('json')), '更新成功'), 200),
+  handler: async (c) =>
+    c.json(okBody(await updateSegment(c.req.valid('param').id, c.req.valid('json')), '更新成功'), 200),
 });
 
 const segmentDeleteRoute = defineContractRoute(analyticsContract.removeSegment, {
@@ -329,28 +382,65 @@ const segmentMaterializeRoute = defineContractRoute(analyticsContract.materializ
 
 // 注册顺序即匹配顺序；同一路由器的多次 openapiRoutes() 按主题分批，避免单个元组过深导致类型实例化超限
 r.openapiRoutes([
-  ingestRoute, configRoute,
-  overviewRoute, trendsRoute, realtimeRoute,
-  pageStatsRoute, featureStatsRoute, heatmapRoute, heatmapPagesRoute, userStatsRoute,
-  sessionsRoute, funnelRoute, retentionRoute, acquisitionRoute, drillUsersRoute, eventQueryRoute, pathRoute, userTimelineRoute, sessionTimelineRoute, perfRoute,
+  ingestRoute,
+  configRoute,
+  overviewRoute,
+  trendsRoute,
+  realtimeRoute,
+  pageStatsRoute,
+  featureStatsRoute,
+  heatmapRoute,
+  heatmapPagesRoute,
+  userStatsRoute,
+  sessionsRoute,
+  funnelRoute,
+  retentionRoute,
+  acquisitionRoute,
+  drillUsersRoute,
+  eventQueryRoute,
+  pathRoute,
+  userTimelineRoute,
+  sessionTimelineRoute,
+  perfRoute,
 ] as const);
 
 r.openapiRoutes([
-  reportListRoute, reportCreateRoute, reportUpdateRoute, reportDeleteRoute,
+  reportListRoute,
+  reportCreateRoute,
+  reportUpdateRoute,
+  reportDeleteRoute,
   metricQueryRoute,
-  eventListRoute, eventDetailRoute, cleanRoute,
-  metaListRoute, metaCreateRoute, metaUpdateRoute, metaDeleteRoute, metaReferencesRoute,
-  overrideListRoute, overrideCreateRoute, overrideUpdateRoute, overrideDeleteRoute,
+  eventListRoute,
+  eventDetailRoute,
+  cleanRoute,
+  metaListRoute,
+  metaCreateRoute,
+  metaUpdateRoute,
+  metaDeleteRoute,
+  metaReferencesRoute,
+  overrideListRoute,
+  overrideCreateRoute,
+  overrideUpdateRoute,
+  overrideDeleteRoute,
 ] as const);
 
 r.openapiRoutes([
-  qualityRoute, debugEventsRoute,
-  ingestDiagnosticsRoute, ingestReceiptsRoute, ingestLookupRoute,
+  qualityRoute,
+  debugEventsRoute,
+  ingestDiagnosticsRoute,
+  ingestReceiptsRoute,
+  ingestLookupRoute,
   scopeOptionsRoute,
-  rollupGetRoute, rollupRebuildRoute,
-  segmentListRoute, segmentCreateRoute, segmentDetailRoute, segmentUpdateRoute, segmentDeleteRoute,
+  rollupGetRoute,
+  rollupRebuildRoute,
+  segmentListRoute,
+  segmentCreateRoute,
+  segmentDetailRoute,
+  segmentUpdateRoute,
+  segmentDeleteRoute,
   segmentFrozenCreateRoute,
-  segmentMembersRoute, segmentMaterializeRoute,
+  segmentMembersRoute,
+  segmentMaterializeRoute,
 ] as const);
 
 export default r;

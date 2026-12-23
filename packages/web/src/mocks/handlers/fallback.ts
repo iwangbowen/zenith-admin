@@ -11,8 +11,4 @@ import { fail } from '@/mocks/utils/handlers';
  * 使页面走「接口错误」分支优雅降级（与已部署 demo 站点 404→code:-1 的行为一致），
  * 从根本上杜绝「切到未 mock 的页面就跳登录」的问题。
  */
-export const fallbackHandlers = [
-  http.all('/api/*', () =>
-    fail(-1, '演示模式下该接口暂未提供模拟数据'),
-  ),
-];
+export const fallbackHandlers = [http.all('/api/*', () => fail(-1, '演示模式下该接口暂未提供模拟数据'))];

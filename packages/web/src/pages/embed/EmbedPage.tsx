@@ -17,7 +17,9 @@ export default function EmbedPage({ src, title }: Props) {
   return (
     <div style={{ position: 'relative', width: '100%', height: 'calc(100dvh - 128px)' }}>
       {!loaded && (
-        <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <div
+          style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+        >
           <PageLoading inline />
         </div>
       )}

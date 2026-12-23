@@ -7,6 +7,6 @@ import { createRequire } from 'node:module';
  */
 const require = createRequire(import.meta.url);
 
-type Sharp = typeof import('sharp')['default'];
+type Sharp = (typeof import('sharp'))['default'];
 
 export const sharp: Sharp = ((...args: Parameters<Sharp>) => (require('sharp') as unknown as Sharp)(...args)) as Sharp;

@@ -34,13 +34,19 @@ export async function exchangeWebAuthCode(
   appSecret: string,
   code: string,
 ): Promise<{ accessToken: string; openid: string; scope: string; unionid: string | null }> {
-  const url = `${OAUTH_API_BASE}/sns/oauth2/access_token?appid=${encodeURIComponent(appId)}`
-    + `&secret=${encodeURIComponent(appSecret)}&code=${encodeURIComponent(code)}&grant_type=authorization_code`;
+  const url =
+    `${OAUTH_API_BASE}/sns/oauth2/access_token?appid=${encodeURIComponent(appId)}` +
+    `&secret=${encodeURIComponent(appSecret)}&code=${encodeURIComponent(code)}&grant_type=authorization_code`;
   const resp = await httpGet(url, { timeout: 10_000, httpLog: { level: 'off' } });
   const data = await resp.json<OAuthTokenResponse>();
   if (data.errcode && data.errcode !== 0) throw new WechatApiError(data.errcode, data.errmsg ?? '换取网页授权失败');
   if (!data.access_token || !data.openid) throw new WechatApiError(-1, '换取网页授权失败：缺少 access_token/openid');
-  return { accessToken: data.access_token, openid: data.openid, scope: data.scope ?? '', unionid: data.unionid ?? null };
+  return {
+    accessToken: data.access_token,
+    openid: data.openid,
+    scope: data.scope ?? '',
+    unionid: data.unionid ?? null,
+  };
 }
 
 export interface WebAuthUserInfo {
@@ -59,6 +65,7 @@ export async function getWebAuthUserInfo(accessToken: string, openid: string): P
   const url = `${OAUTH_API_BASE}/sns/userinfo?access_token=${encodeURIComponent(accessToken)}&openid=${encodeURIComponent(openid)}&lang=zh_CN`;
   const resp = await httpGet(url, { timeout: 10_000, httpLog: { level: 'off' } });
   const data = await resp.json<WebAuthUserInfo & { errcode?: number; errmsg?: string }>();
-  if (data.errcode && data.errcode !== 0) throw new WechatApiError(data.errcode, data.errmsg ?? '获取网页授权用户信息失败');
+  if (data.errcode && data.errcode !== 0)
+    throw new WechatApiError(data.errcode, data.errmsg ?? '获取网页授权用户信息失败');
   return data;
 }

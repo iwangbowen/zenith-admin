@@ -9,12 +9,7 @@ import { HTTPException } from 'hono/http-exception';
 import { and, asc, desc, eq, inArray, or, sql } from 'drizzle-orm';
 import { db } from '../../db';
 import { config } from '../../config';
-import {
-  reportDashboardCategories,
-  reportDashboards,
-  reportDashboardFavorites,
-  reportMetrics,
-} from '../../db/schema';
+import { reportDashboardCategories, reportDashboards, reportDashboardFavorites, reportMetrics } from '../../db/schema';
 import { pageOffset } from '../../lib/pagination';
 import { buildListResult, emptyListResult } from '../../lib/list-query';
 import { buildWhere, keywordCondition } from '../../lib/where-helpers';
@@ -24,9 +19,7 @@ import { currentUserOrNull, hasPermission } from '../../lib/context';
 import { mapWithConcurrency } from '../../lib/concurrency';
 import { buildReportCopyName } from './report-copy-name';
 import { assertDatasetEvaluableGlobally, ensureDatasetExists, getDatasetDataExecution } from './report-dataset.service';
-import {
-  buildDashboardSnapshot,
-} from './report-dashboard-runtime';
+import { buildDashboardSnapshot } from './report-dashboard-runtime';
 import { draftSnapshotFromDashboardRow } from './report-dashboard-snapshot';
 import { ensureDashboardReferences } from './report-dashboard-references';
 
@@ -36,21 +29,32 @@ import {
   ensureReportMetricExists,
   evaluateReportMetric,
 } from './report-metric.service';
-import {
-  reportCreateTenantId,
-  reportScopedWhere,
-  reportTenantScope,
-} from './report-access';
+import { reportCreateTenantId, reportScopedWhere, reportTenantScope } from './report-access';
 import {
   ensureReportResourceAccess,
-  listAccessibleReportResourceIds, accessibleReportResourceCondition,
+  listAccessibleReportResourceIds,
+  accessibleReportResourceCondition,
 } from './report-resource-acl.service';
-import {
-  defaultReportOwnerId,
-  validateReportResourcePlacement,
-} from './report-resource.service';
+import { defaultReportOwnerId, validateReportResourcePlacement } from './report-resource.service';
 import type { ReportDashboardRow } from '../../db/schema';
-import { computeWidgetParams, resolveReportWidgetQuery, reportDashboardContract, type CreateReportDashboardInput, type ReportCanvasItem, type ReportDashboard, type ReportDashboardConfig, type ReportDashboardSnapshot, type ReportDatasetQueryOptions, type ReportFilter, type ReportGridItem, type ReportLookupOption, type ReportMetricEvaluation, type ReportWidget, type ReportWidgetDataResult, type UpdateReportDashboardInput } from '@zenith/shared/report';
+import {
+  computeWidgetParams,
+  resolveReportWidgetQuery,
+  reportDashboardContract,
+  type CreateReportDashboardInput,
+  type ReportCanvasItem,
+  type ReportDashboard,
+  type ReportDashboardConfig,
+  type ReportDashboardSnapshot,
+  type ReportDatasetQueryOptions,
+  type ReportFilter,
+  type ReportGridItem,
+  type ReportLookupOption,
+  type ReportMetricEvaluation,
+  type ReportWidget,
+  type ReportWidgetDataResult,
+  type UpdateReportDashboardInput,
+} from '@zenith/shared/report';
 
 type DashboardRowExt = ReportDashboardRow & {
   category?: { name: string } | null;
@@ -75,7 +79,7 @@ function snapshotOrRowValue<T>(
   fallback: T,
 ): T {
   if (!snapshot) return fallback;
-  return ((snapshot[key] as T | undefined) ?? fallback);
+  return (snapshot[key] as T | undefined) ?? fallback;
 }
 
 export function mapDashboard(
@@ -148,8 +152,9 @@ export async function resolveDashboardSnapshotForMode(
   }
 
   const published = (row.publishedSnapshot ?? null) as ReportDashboardSnapshot | null;
-  const publishedAccessible = published
-    && (row.lifecycleStatus === 'published' || (options?.allowOfflinePublished && row.lifecycleStatus === 'offline'));
+  const publishedAccessible =
+    published &&
+    (row.lifecycleStatus === 'published' || (options?.allowOfflinePublished && row.lifecycleStatus === 'offline'));
 
   if (mode === 'published') {
     if (!publishedAccessible) throw new HTTPException(404, { message: '仪表盘未发布或已下线' });
@@ -157,12 +162,14 @@ export async function resolveDashboardSnapshotForMode(
   }
 
   if (publishedAccessible) return published;
-  if (row.lifecycleStatus === 'draft' && await canPreviewDraft(row.id)) return draftSnapshotFromDashboardRow(row);
+  if (row.lifecycleStatus === 'draft' && (await canPreviewDraft(row.id))) return draftSnapshotFromDashboardRow(row);
   throw new HTTPException(404, { message: '仪表盘未发布' });
 }
 
 export async function ensureDashboardExists(id: number): Promise<ReportDashboardRow> {
-  const [rowOrUndefined] = await db.select().from(reportDashboards)
+  const [rowOrUndefined] = await db
+    .select()
+    .from(reportDashboards)
     .where(reportScopedWhere(reportDashboards, eq(reportDashboards.id, id)))
     .limit(1);
   const row = requireRow(rowOrUndefined, '仪表盘不存在');
@@ -188,10 +195,11 @@ export async function getDashboard(
   const uid = currentUserOrNull()?.userId;
   let favorited: boolean | undefined;
   if (uid) {
-    favorited = (await db.$count(
-      reportDashboardFavorites,
-      and(eq(reportDashboardFavorites.userId, uid), eq(reportDashboardFavorites.dashboardId, id)),
-    )) > 0;
+    favorited =
+      (await db.$count(
+        reportDashboardFavorites,
+        and(eq(reportDashboardFavorites.userId, uid), eq(reportDashboardFavorites.dashboardId, id)),
+      )) > 0;
   }
   const snapshot = await resolveDashboardSnapshotForMode(row, options?.mode ?? 'auto', {
     allowOfflinePublished: options?.allowOfflinePublished,
@@ -200,31 +208,23 @@ export async function getDashboard(
 }
 
 export async function listDashboards(query: QueryOutputOf<typeof reportDashboardContract.list>) {
-  const {
-    page,
-    pageSize,
-    keyword,
-    folderId,
-    ownerId,
-    status,
-    lifecycleStatus,
-    categoryId,
-    favorited,
-  } = query;
+  const { page, pageSize, keyword, folderId, ownerId, status, lifecycleStatus, categoryId, favorited } = query;
   const uid = currentUserOrNull()?.userId;
   const visible = await accessibleReportResourceCondition('dashboard', reportDashboards.id);
   if (visible === null) return emptyListResult(page, pageSize);
   // 停用仪表盘对非编辑者不可见：列表同样回传草稿/发布快照，不能只依赖详情与取数接口拦截
   const editableIds = await listAccessibleReportResourceIds('dashboard', 'editor');
-  const statusVisibility = editableIds === null
-    ? undefined
-    : editableIds.length === 0
-      ? eq(reportDashboards.status, 'enabled')
-      : or(eq(reportDashboards.status, 'enabled'), inArray(reportDashboards.id, editableIds));
+  const statusVisibility =
+    editableIds === null
+      ? undefined
+      : editableIds.length === 0
+        ? eq(reportDashboards.status, 'enabled')
+        : or(eq(reportDashboards.status, 'enabled'), inArray(reportDashboards.id, editableIds));
   // 「我的收藏」：先取收藏的仪表盘 id 集合，为空直接返回空页
   let favoriteIds: number[] | undefined;
   if (favorited && uid) {
-    const favRows = await db.select({ id: reportDashboardFavorites.dashboardId })
+    const favRows = await db
+      .select({ id: reportDashboardFavorites.dashboardId })
       .from(reportDashboardFavorites)
       .where(eq(reportDashboardFavorites.userId, uid));
     favoriteIds = favRows.map((row) => row.id);
@@ -256,18 +256,28 @@ export async function listDashboards(query: QueryOutputOf<typeof reportDashboard
           owner: { columns: { nickname: true, username: true } },
         },
         orderBy: query.sortBy
-          ? [sql`${query.sortOrder === 'asc' ? asc(reportDashboards[query.sortBy]) : desc(reportDashboards[query.sortBy])} nulls last`, desc(reportDashboards.id)]
+          ? [
+              sql`${query.sortOrder === 'asc' ? asc(reportDashboards[query.sortBy]) : desc(reportDashboards[query.sortBy])} nulls last`,
+              desc(reportDashboards.id),
+            ]
           : desc(reportDashboards.id),
         limit: pageSize,
         offset: pageOffset(page, pageSize),
       });
       let favSet = new Set<number>();
       if (uid && rows.length > 0) {
-        const favRows = await db.select({ id: reportDashboardFavorites.dashboardId }).from(reportDashboardFavorites)
-          .where(and(
-            eq(reportDashboardFavorites.userId, uid),
-            inArray(reportDashboardFavorites.dashboardId, rows.map((row) => row.id)),
-          ));
+        const favRows = await db
+          .select({ id: reportDashboardFavorites.dashboardId })
+          .from(reportDashboardFavorites)
+          .where(
+            and(
+              eq(reportDashboardFavorites.userId, uid),
+              inArray(
+                reportDashboardFavorites.dashboardId,
+                rows.map((row) => row.id),
+              ),
+            ),
+          );
         favSet = new Set(favRows.map((row) => row.id));
       }
       return rows.map((row) => mapDashboard(row, uid ? favSet.has(row.id) : undefined));
@@ -292,13 +302,15 @@ export async function listDashboardLookup(query: {
     status ? eq(reportDashboards.status, status) : undefined,
     excludeId ? sql`${reportDashboards.id} <> ${excludeId}` : undefined,
   );
-  const rows = await db.select({
-    id: reportDashboards.id,
-    name: reportDashboards.name,
-    status: reportDashboards.status,
-    categoryId: reportDashboards.categoryId,
-    categoryName: reportDashboardCategories.name,
-  }).from(reportDashboards)
+  const rows = await db
+    .select({
+      id: reportDashboards.id,
+      name: reportDashboards.name,
+      status: reportDashboards.status,
+      categoryId: reportDashboards.categoryId,
+      categoryName: reportDashboardCategories.name,
+    })
+    .from(reportDashboards)
     .leftJoin(reportDashboardCategories, eq(reportDashboardCategories.id, reportDashboards.categoryId))
     .where(where)
     .orderBy(desc(reportDashboards.id))
@@ -317,14 +329,21 @@ export async function batchSetDashboardStatus(ids: number[], status: 'enabled' |
   const accessible = await listAccessibleReportResourceIds('dashboard', 'editor');
   const allowedIds = accessible ? ids.filter((id) => accessible.includes(id)) : ids;
   if (allowedIds.length === 0) return 0;
-  const result = await db.update(reportDashboards).set({ status }).where(reportScopedWhere(reportDashboards, inArray(reportDashboards.id, allowedIds))).returning({ id: reportDashboards.id });
+  const result = await db
+    .update(reportDashboards)
+    .set({ status })
+    .where(reportScopedWhere(reportDashboards, inArray(reportDashboards.id, allowedIds)))
+    .returning({ id: reportDashboards.id });
   return result.length;
 }
 
 export async function cloneDashboard(id: number, input?: { name?: string | null }): Promise<ReportDashboard> {
   await ensureReportResourceAccess('dashboard', id, 'editor');
   const current = await ensureDashboardExists(id);
-  const rows = await db.select({ name: reportDashboards.name }).from(reportDashboards).where(reportTenantScope(reportDashboards));
+  const rows = await db
+    .select({ name: reportDashboards.name })
+    .from(reportDashboards)
+    .where(reportTenantScope(reportDashboards));
   const name = input?.name?.trim() || buildReportCopyName(current.name, new Set(rows.map((row) => row.name)));
   const snapshot = draftSnapshotFromDashboardRow(current);
   await ensureDashboardReferences(
@@ -341,26 +360,29 @@ export async function cloneDashboard(id: number, input?: { name?: string | null 
     tenantId: current.tenantId ?? reportCreateTenantId(),
   });
   try {
-    const [row] = await db.insert(reportDashboards).values({
-      tenantId: current.tenantId ?? reportCreateTenantId(),
-      ownerId,
-      folderId: current.folderId ?? null,
-      name,
-      layout: snapshot.layout,
-      canvasLayout: snapshot.canvasLayout ?? [],
-      widgets: snapshot.widgets,
-      filters: snapshot.filters,
-      config: snapshot.config,
-      categoryId: snapshot.categoryId ?? null,
-      status: current.status,
-      lifecycleStatus: 'draft',
-      lifecycleInitialized: true,
-      revision: 1,
-      publishedSnapshot: null,
-      publishedAt: null,
-      publishedBy: null,
-      remark: snapshot.remark ?? null,
-    }).returning();
+    const [row] = await db
+      .insert(reportDashboards)
+      .values({
+        tenantId: current.tenantId ?? reportCreateTenantId(),
+        ownerId,
+        folderId: current.folderId ?? null,
+        name,
+        layout: snapshot.layout,
+        canvasLayout: snapshot.canvasLayout ?? [],
+        widgets: snapshot.widgets,
+        filters: snapshot.filters,
+        config: snapshot.config,
+        categoryId: snapshot.categoryId ?? null,
+        status: current.status,
+        lifecycleStatus: 'draft',
+        lifecycleInitialized: true,
+        revision: 1,
+        publishedSnapshot: null,
+        publishedAt: null,
+        publishedBy: null,
+        remark: snapshot.remark ?? null,
+      })
+      .returning();
     return mapDashboard(row);
   } catch (err) {
     rethrowPgUniqueViolation(err, '复制后的仪表盘名称已存在，请修改后重试');
@@ -380,23 +402,26 @@ export async function createDashboard(input: CreateReportDashboardInput): Promis
   const ownerId = input.ownerId ?? defaultReportOwnerId();
   await validateReportResourcePlacement('dashboard', { ownerId, folderId: input.folderId, tenantId });
   try {
-    const [row] = await db.insert(reportDashboards).values({
-      tenantId,
-      ownerId,
-      folderId: input.folderId ?? null,
-      name: input.name,
-      layout: (input.layout ?? []) as ReportGridItem[],
-      canvasLayout: (input.canvasLayout ?? []) as ReportCanvasItem[],
-      widgets: (input.widgets ?? []) as ReportWidget[],
-      filters: (input.filters ?? []) as ReportFilter[],
-      config: (input.config ?? {}) as ReportDashboardConfig,
-      categoryId: input.categoryId ?? null,
-      status: input.status ?? 'enabled',
-      lifecycleStatus: 'draft',
-      lifecycleInitialized: true,
-      revision: 1,
-      remark: input.remark,
-    }).returning();
+    const [row] = await db
+      .insert(reportDashboards)
+      .values({
+        tenantId,
+        ownerId,
+        folderId: input.folderId ?? null,
+        name: input.name,
+        layout: (input.layout ?? []) as ReportGridItem[],
+        canvasLayout: (input.canvasLayout ?? []) as ReportCanvasItem[],
+        widgets: (input.widgets ?? []) as ReportWidget[],
+        filters: (input.filters ?? []) as ReportFilter[],
+        config: (input.config ?? {}) as ReportDashboardConfig,
+        categoryId: input.categoryId ?? null,
+        status: input.status ?? 'enabled',
+        lifecycleStatus: 'draft',
+        lifecycleInitialized: true,
+        revision: 1,
+        remark: input.remark,
+      })
+      .returning();
     return mapDashboard(row);
   } catch (err) {
     rethrowPgUniqueViolation(err, '仪表盘名称已存在');
@@ -425,8 +450,8 @@ export async function updateDashboardDraft(id: number, input: UpdateReportDashbo
     widgets: (input.widgets ?? current.widgets ?? []) as ReportWidget[],
     filters: (input.filters ?? current.filters ?? []) as ReportFilter[],
     config: (input.config ?? current.config ?? {}) as ReportDashboardConfig,
-    categoryId: input.categoryId === undefined ? current.categoryId ?? null : input.categoryId,
-    remark: input.remark === undefined ? current.remark ?? null : input.remark ?? null,
+    categoryId: input.categoryId === undefined ? (current.categoryId ?? null) : input.categoryId,
+    remark: input.remark === undefined ? (current.remark ?? null) : (input.remark ?? null),
   });
   await ensureDashboardReferences(
     nextSnapshot.widgets ?? [],
@@ -442,20 +467,24 @@ export async function updateDashboardDraft(id: number, input: UpdateReportDashbo
   });
 
   try {
-    const [row] = await db.update(reportDashboards).set({
-      ownerId: input.ownerId,
-      folderId: input.folderId,
-      name: nextSnapshot.name,
-      layout: nextSnapshot.layout as ReportGridItem[],
-      canvasLayout: nextSnapshot.canvasLayout as ReportCanvasItem[] | undefined,
-      widgets: nextSnapshot.widgets as ReportWidget[],
-      filters: nextSnapshot.filters as ReportFilter[],
-      config: nextSnapshot.config as ReportDashboardConfig,
-      categoryId: nextSnapshot.categoryId ?? null,
-      status: input.status ?? current.status,
-      remark: nextSnapshot.remark ?? null,
-      revision: current.revision + 1,
-    }).where(and(eq(reportDashboards.id, id), eq(reportDashboards.revision, input.expectedRevision))).returning();
+    const [row] = await db
+      .update(reportDashboards)
+      .set({
+        ownerId: input.ownerId,
+        folderId: input.folderId,
+        name: nextSnapshot.name,
+        layout: nextSnapshot.layout as ReportGridItem[],
+        canvasLayout: nextSnapshot.canvasLayout as ReportCanvasItem[] | undefined,
+        widgets: nextSnapshot.widgets as ReportWidget[],
+        filters: nextSnapshot.filters as ReportFilter[],
+        config: nextSnapshot.config as ReportDashboardConfig,
+        categoryId: nextSnapshot.categoryId ?? null,
+        status: input.status ?? current.status,
+        remark: nextSnapshot.remark ?? null,
+        revision: current.revision + 1,
+      })
+      .where(and(eq(reportDashboards.id, id), eq(reportDashboards.revision, input.expectedRevision)))
+      .returning();
     if (!row) {
       const latest = await ensureDashboardExists(id);
       throw new DashboardRevisionConflictError(
@@ -545,17 +574,23 @@ export async function getDashboardData(
   sourceRefId?: string | number | null,
 ): Promise<Record<string, ReportWidgetDataResult>> {
   const out: Record<string, ReportWidgetDataResult> = {};
-  const entryMap = new Map<string, {
-    datasetId: number;
-    params: Record<string, unknown>;
-    query: ReportDatasetQueryOptions;
-    widgetIds: string[];
-  }>();
-  const metricEntryMap = new Map<string, {
-    metricId: number;
-    params: Record<string, unknown>;
-    widgetIds: string[];
-  }>();
+  const entryMap = new Map<
+    string,
+    {
+      datasetId: number;
+      params: Record<string, unknown>;
+      query: ReportDatasetQueryOptions;
+      widgetIds: string[];
+    }
+  >();
+  const metricEntryMap = new Map<
+    string,
+    {
+      metricId: number;
+      params: Record<string, unknown>;
+      widgetIds: string[];
+    }
+  >();
   for (const widget of widgets ?? []) {
     if (widget.metricId) {
       if (!['kpi', 'gauge', 'flipper', 'liquid'].includes(widget.type)) {
@@ -584,26 +619,32 @@ export async function getDashboardData(
   }
   // 仪表盘作用域委托：仅当调用方已按数值仪表盘 id 完成 viewer 校验时构造（authenticated dataRoute），
   // 名单取本次 widgets 实际引用的数据集；执行层还会复验看板 viewer，直查数据集接口不携带该上下文。
-  const dashboardAccess = typeof sourceRefId === 'number' && currentUserOrNull()
-    ? {
-      dashboardId: sourceRefId,
-      datasetIds: new Set((widgets ?? []).map((widget) => widget.datasetId).filter((id): id is number => typeof id === 'number')),
-    }
-    : undefined;
+  const dashboardAccess =
+    typeof sourceRefId === 'number' && currentUserOrNull()
+      ? {
+          dashboardId: sourceRefId,
+          datasetIds: new Set(
+            (widgets ?? []).map((widget) => widget.datasetId).filter((id): id is number => typeof id === 'number'),
+          ),
+        }
+      : undefined;
   // 指标组件委托：在同一看板作用域内放行引用指标及其底层数据集（执行层复验看板 viewer）
-  const metricDashboardAccess = dashboardAccess && metricEntryMap.size
-    ? await (async () => {
-      const metricIds = [...new Set([...metricEntryMap.values()].map((entry) => entry.metricId))];
-      const metricRows = await db.select({ id: reportMetrics.id, datasetId: reportMetrics.datasetId }).from(reportMetrics)
-        .where(reportScopedWhere(reportMetrics, inArray(reportMetrics.id, metricIds)));
-      return {
-        dashboardId: dashboardAccess.dashboardId,
-        datasetIds: new Set([...dashboardAccess.datasetIds, ...metricRows.map((row) => row.datasetId)]),
-        metricIds: new Set(metricRows.map((row) => row.id)),
-      };
-    })()
-    : undefined;
-  const datasets = [...entryMap.values()].map(entry => async () => {
+  const metricDashboardAccess =
+    dashboardAccess && metricEntryMap.size
+      ? await (async () => {
+          const metricIds = [...new Set([...metricEntryMap.values()].map((entry) => entry.metricId))];
+          const metricRows = await db
+            .select({ id: reportMetrics.id, datasetId: reportMetrics.datasetId })
+            .from(reportMetrics)
+            .where(reportScopedWhere(reportMetrics, inArray(reportMetrics.id, metricIds)));
+          return {
+            dashboardId: dashboardAccess.dashboardId,
+            datasetIds: new Set([...dashboardAccess.datasetIds, ...metricRows.map((row) => row.datasetId)]),
+            metricIds: new Set(metricRows.map((row) => row.id)),
+          };
+        })()
+      : undefined;
+  const datasets = [...entryMap.values()].map((entry) => async () => {
     let result: ReportWidgetDataResult;
     const startedAt = Date.now();
     try {
@@ -628,7 +669,7 @@ export async function getDashboardData(
     }
     for (const widgetId of entry.widgetIds) out[widgetId] = result;
   });
-  const metrics = [...metricEntryMap.values()].map(entry => async () => {
+  const metrics = [...metricEntryMap.values()].map((entry) => async () => {
     let result: ReportWidgetDataResult;
     const startedAt = Date.now();
     try {
@@ -644,7 +685,7 @@ export async function getDashboardData(
     }
     for (const widgetId of entry.widgetIds) out[widgetId] = result;
   });
-  await mapWithConcurrency([...metrics, ...datasets], DASHBOARD_DATA_CONCURRENCY, execute => execute());
+  await mapWithConcurrency([...metrics, ...datasets], DASHBOARD_DATA_CONCURRENCY, (execute) => execute());
   return out;
 }
 
@@ -655,24 +696,39 @@ export async function getDashboardFilterOptionData(
 ): Promise<Record<string, ReportWidgetDataResult>> {
   const out: Record<string, ReportWidgetDataResult> = {};
   await mapWithConcurrency(
-    filters.filter((filter) => (filter.type === 'select' || filter.type === 'multiSelect')
-      && filter.optionSource?.kind === 'dataset'
-      && filter.optionSource.datasetId),
+    filters.filter(
+      (filter) =>
+        (filter.type === 'select' || filter.type === 'multiSelect') &&
+        filter.optionSource?.kind === 'dataset' &&
+        filter.optionSource.datasetId,
+    ),
     DASHBOARD_DATA_CONCURRENCY,
     async (filter) => {
       const source = filter.optionSource!;
       const startedAt = Date.now();
       try {
-        const execution = await getDatasetDataExecution(source.datasetId!, params ?? {}, { limit: 500 }, {
-          scene: 'dashboard',
-          sourceRefId,
-          dashboardAccess: typeof sourceRefId === 'number' && currentUserOrNull()
-            ? {
-              dashboardId: sourceRefId,
-              datasetIds: new Set(filters.flatMap((item) => item.optionSource?.kind === 'dataset' && item.optionSource.datasetId ? [item.optionSource.datasetId] : [])),
-            }
-            : undefined,
-        });
+        const execution = await getDatasetDataExecution(
+          source.datasetId!,
+          params ?? {},
+          { limit: 500 },
+          {
+            scene: 'dashboard',
+            sourceRefId,
+            dashboardAccess:
+              typeof sourceRefId === 'number' && currentUserOrNull()
+                ? {
+                    dashboardId: sourceRefId,
+                    datasetIds: new Set(
+                      filters.flatMap((item) =>
+                        item.optionSource?.kind === 'dataset' && item.optionSource.datasetId
+                          ? [item.optionSource.datasetId]
+                          : [],
+                      ),
+                    ),
+                  }
+                : undefined,
+          },
+        );
         out[filter.id] = {
           data: execution.data,
           error: null,

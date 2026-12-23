@@ -56,7 +56,9 @@ export default function ProfilePage() {
       return;
     }
     try {
-      const response = await deactivateMutation.mutateAsync({ body: needPassword ? { password: credential } : { smsCode: credential } });
+      const response = await deactivateMutation.mutateAsync({
+        body: needPassword ? { password: credential } : { smsCode: credential },
+      });
       setDeactivateVisible(false);
       setCredential('');
       if (response.status === 'closed') {
@@ -122,12 +124,7 @@ export default function ProfilePage() {
 
       <AnalyticsConsentSettings />
 
-      <Button
-        type="danger"
-        theme="light"
-        icon={<LogOut size={15} />}
-        onClick={handleLogout}
-      >
+      <Button type="danger" theme="light" icon={<LogOut size={15} />} onClick={handleLogout}>
         退出登录
       </Button>
 
@@ -141,7 +138,17 @@ export default function ProfilePage() {
           marginTop: 20,
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 15, fontWeight: 600, color: 'var(--m-danger, #fa5151)', marginBottom: 8 }}>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 8,
+            fontSize: 15,
+            fontWeight: 600,
+            color: 'var(--m-danger, #fa5151)',
+            marginBottom: 8,
+          }}
+        >
           <UserX size={16} />
           注销账户
         </div>
@@ -155,13 +162,30 @@ export default function ProfilePage() {
             {result.blockers.map((blocker) => (
               <li key={blocker}>
                 {BLOCKER_LABELS[blocker]}
-                {blocker === 'wallet_balance' && <> · <MemberLink to="/wallet">查看钱包</MemberLink></>}
-                {blocker === 'auto_renewal' && <> · <MemberLink to="/renewal">管理自动续费</MemberLink></>}
+                {blocker === 'wallet_balance' && (
+                  <>
+                    {' '}
+                    · <MemberLink to="/wallet">查看钱包</MemberLink>
+                  </>
+                )}
+                {blocker === 'auto_renewal' && (
+                  <>
+                    {' '}
+                    · <MemberLink to="/renewal">管理自动续费</MemberLink>
+                  </>
+                )}
               </li>
             ))}
           </ul>
         )}
-        <Button type="danger" theme="borderless" onClick={() => { setCredential(''); setDeactivateVisible(true); }}>
+        <Button
+          type="danger"
+          theme="borderless"
+          onClick={() => {
+            setCredential('');
+            setDeactivateVisible(true);
+          }}
+        >
           {deactivationPending ? '重新检查注销进度' : '申请注销'}
         </Button>
       </div>
@@ -170,7 +194,12 @@ export default function ProfilePage() {
         title={deactivationPending ? '检查注销进度' : '确认申请注销'}
         visible={deactivateVisible}
         okText={deactivationPending ? '检查进度' : '确认申请'}
-        okButtonProps={{ type: 'danger', theme: 'solid', loading: deactivateMutation.isPending, disabled: !needPassword && !phone }}
+        okButtonProps={{
+          type: 'danger',
+          theme: 'solid',
+          loading: deactivateMutation.isPending,
+          disabled: !needPassword && !phone,
+        }}
         onOk={() => void handleDeactivate()}
         onCancel={() => setDeactivateVisible(false)}
         closeOnEsc
@@ -179,11 +208,7 @@ export default function ProfilePage() {
           请输入{needPassword ? '登录密码' : '短信验证码'}确认身份。
         </p>
         {needPassword ? (
-          <PasswordInput
-            placeholder="登录密码"
-            value={credential}
-            onChange={setCredential}
-          />
+          <PasswordInput placeholder="登录密码" value={credential} onChange={setCredential} />
         ) : phone ? (
           <>
             <PinCode count={6} value={credential} onChange={setCredential} />
@@ -191,7 +216,9 @@ export default function ProfilePage() {
               {smsCountdown > 0 ? `${smsCountdown} 秒后重发` : '发送短信验证码'}
             </Button>
           </>
-        ) : <p>账户未绑定手机号，请联系客服处理注销。</p>}
+        ) : (
+          <p>账户未绑定手机号，请联系客服处理注销。</p>
+        )}
       </Modal>
     </MemberPage>
   );

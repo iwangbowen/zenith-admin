@@ -8,19 +8,25 @@ import type { RuleDecisionStatus, RuleListType, RuleScorecardBandOp } from './ty
 /** 可求值的规则资产类型：决策表 / 决策流 / 评分卡 / 名单 */
 export const RULE_REF_KINDS = ['table', 'flow', 'scorecard', 'list'] as const;
 
-export type RuleRefKind = typeof RULE_REF_KINDS[number];
+export type RuleRefKind = (typeof RULE_REF_KINDS)[number];
 
 export const RULE_REF_KIND_LABELS: Record<RuleRefKind, string> = {
-  table: '决策表', flow: '决策流', scorecard: '评分卡', list: '名单',
+  table: '决策表',
+  flow: '决策流',
+  scorecard: '评分卡',
+  list: '名单',
 };
 
 /** 执行留痕来源：runtime=业务运行时；manual=后台按 key 求值；test=测试求值；open=开放平台 */
 export const RULE_EXECUTION_SOURCES = ['runtime', 'manual', 'test', 'open'] as const;
 
-export type RuleExecutionSource = typeof RULE_EXECUTION_SOURCES[number];
+export type RuleExecutionSource = (typeof RULE_EXECUTION_SOURCES)[number];
 
 export const RULE_EXECUTION_SOURCE_LABELS: Record<RuleExecutionSource, string> = {
-  runtime: '运行时', manual: '手动', test: '测试', open: '开放平台',
+  runtime: '运行时',
+  manual: '手动',
+  test: '测试',
+  open: '开放平台',
 };
 
 /** 内置调用方标识 → 展示名；open.{clientId} 由服务端解析为 open.{应用名} */
@@ -50,8 +56,10 @@ export const RULE_DECISION_STATUS_LABELS: Record<RuleDecisionStatus, string> = {
   disabled: '已停用',
 };
 
-export const RULE_DECISION_STATUS_OPTIONS: Array<{ value: RuleDecisionStatus; label: string }> =
-  createLabelOptions(RULE_DECISION_STATUSES, RULE_DECISION_STATUS_LABELS);
+export const RULE_DECISION_STATUS_OPTIONS: Array<{ value: RuleDecisionStatus; label: string }> = createLabelOptions(
+  RULE_DECISION_STATUSES,
+  RULE_DECISION_STATUS_LABELS,
+);
 
 export const RULE_FIELD_TYPES = ['string', 'number', 'boolean', 'date'] as const;
 
@@ -95,8 +103,10 @@ export const RULE_SCORECARD_BAND_OP_LABELS: Record<RuleScorecardBandOp, string> 
   default: '兜底',
 };
 
-export const RULE_SCORECARD_BAND_OP_OPTIONS: Array<{ value: RuleScorecardBandOp; label: string }> =
-  createLabelOptions(RULE_SCORECARD_BAND_OPS, RULE_SCORECARD_BAND_OP_LABELS);
+export const RULE_SCORECARD_BAND_OP_OPTIONS: Array<{ value: RuleScorecardBandOp; label: string }> = createLabelOptions(
+  RULE_SCORECARD_BAND_OPS,
+  RULE_SCORECARD_BAND_OP_LABELS,
+);
 
 export const RULE_SCORECARD_VARIABLE_TYPES = ['number', 'string', 'boolean'] as const;
 
@@ -121,8 +131,10 @@ export const RULE_LIST_TYPE_LABELS: Record<RuleListType, string> = {
   grey: '灰名单',
 };
 
-export const RULE_LIST_TYPE_OPTIONS: Array<{ value: RuleListType; label: string }> =
-  createLabelOptions(RULE_LIST_TYPES, RULE_LIST_TYPE_LABELS);
+export const RULE_LIST_TYPE_OPTIONS: Array<{ value: RuleListType; label: string }> = createLabelOptions(
+  RULE_LIST_TYPES,
+  RULE_LIST_TYPE_LABELS,
+);
 
 /** 条目匹配模式：exact=精确；prefix=前缀；regex=正则 */
 export const RULE_LIST_MATCH_MODES = ['exact', 'prefix', 'regex'] as const;

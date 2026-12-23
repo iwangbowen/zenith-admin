@@ -90,10 +90,12 @@ describe('listTenants', () => {
     const rows = [tenantRow(10), tenantRow(20), tenantRow(30)];
     dbMock.$count.mockResolvedValueOnce(3);
     (dbMock.query.tenants.findMany as unknown as ReturnType<typeof vi.fn>).mockResolvedValueOnce(rows);
-    dbMock.select.mockReturnValueOnce(createChain([
-      { tenantId: 10, n: 7 },
-      { tenantId: 30, n: 1 },
-    ]));
+    dbMock.select.mockReturnValueOnce(
+      createChain([
+        { tenantId: 10, n: 7 },
+        { tenantId: 30, n: 1 },
+      ]),
+    );
 
     const res = await listTenants({ page: 1, pageSize: 20 });
 
@@ -123,7 +125,10 @@ describe('updateTenant 会话吊销', () => {
   function arrangeUpdate(updatedRow: ReturnType<typeof tenantRow>, tenantUserIds: number[]) {
     dbMock.update.mockReturnValueOnce(createChain([updatedRow]));
     dbMock.select.mockReturnValueOnce(createChain(tenantUserIds.map((id) => ({ id }))));
-    (dbMock.query.tenants.findFirst as unknown as ReturnType<typeof vi.fn>).mockResolvedValueOnce({ ...updatedRow, package: null });
+    (dbMock.query.tenants.findFirst as unknown as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
+      ...updatedRow,
+      package: null,
+    });
   }
 
   it('status 改为 disabled → 吊销该租户全部用户的会话', async () => {
@@ -147,7 +152,11 @@ describe('updateTenant 会话吊销', () => {
 
   it('仅改名称等无关字段（租户仍可用）→ 不扫描会话', async () => {
     dbMock.update.mockReturnValueOnce(createChain([{ ...tenantRow(9), name: '新名' }]));
-    (dbMock.query.tenants.findFirst as unknown as ReturnType<typeof vi.fn>).mockResolvedValueOnce({ ...tenantRow(9), name: '新名', package: null });
+    (dbMock.query.tenants.findFirst as unknown as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
+      ...tenantRow(9),
+      name: '新名',
+      package: null,
+    });
 
     await updateTenant(9, { name: '新名' });
 
@@ -158,7 +167,12 @@ describe('updateTenant 会话吊销', () => {
 
   it('已停用租户改名（status 未传）→ 不重复吊销', async () => {
     dbMock.update.mockReturnValueOnce(createChain([{ ...tenantRow(9), status: 'disabled', name: '新名' }]));
-    (dbMock.query.tenants.findFirst as unknown as ReturnType<typeof vi.fn>).mockResolvedValueOnce({ ...tenantRow(9), status: 'disabled', name: '新名', package: null });
+    (dbMock.query.tenants.findFirst as unknown as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
+      ...tenantRow(9),
+      status: 'disabled',
+      name: '新名',
+      package: null,
+    });
 
     await updateTenant(9, { name: '新名' });
 

@@ -2,7 +2,14 @@ import { eq } from 'drizzle-orm';
 import { formatBytes } from '@zenith/shared/core';
 import { DRIVE_NODE_TYPE_LABELS, DRIVE_ROLE_LABELS, type DriveRole, type DriveSubjectType } from '@zenith/shared/drive';
 import { db } from '../../db';
-import { driveSpaceMembers, users, type DriveAccessRequestRow, type DriveNodeRow, type DriveShareLinkRow, type DriveSpaceRow } from '../../db/schema';
+import {
+  driveSpaceMembers,
+  users,
+  type DriveAccessRequestRow,
+  type DriveNodeRow,
+  type DriveShareLinkRow,
+  type DriveSpaceRow,
+} from '../../db/schema';
 import { currentUserOrNull } from '../../lib/context';
 import { formatDateTime } from '../../lib/datetime';
 import logger from '../../lib/logger';
@@ -17,7 +24,11 @@ import { effectiveQuotaBytes, getDriveSettings } from './drive-settings.service'
 async function currentActorName(): Promise<string> {
   const user = currentUserOrNull();
   if (!user) return '系统';
-  const [row] = await db.select({ nickname: users.nickname, username: users.username }).from(users).where(eq(users.id, user.userId)).limit(1);
+  const [row] = await db
+    .select({ nickname: users.nickname, username: users.username })
+    .from(users)
+    .where(eq(users.id, user.userId))
+    .limit(1);
   return row?.nickname || row?.username || user.username;
 }
 
@@ -44,7 +55,10 @@ export async function notifyNodeShared(
           grantorName,
         },
         tenantId: node.tenantId ?? null,
-        link: node.type === 'folder' ? `/drive?space=${node.spaceId}&folder=${node.id}` : `/drive?space=${node.spaceId}&node=${node.id}`,
+        link:
+          node.type === 'folder'
+            ? `/drive?space=${node.spaceId}&folder=${node.id}`
+            : `/drive?space=${node.spaceId}&node=${node.id}`,
       });
     }
   } catch (err) {
@@ -91,7 +105,13 @@ export async function maybeNotifyQuotaWarning(space: DriveSpaceRow): Promise<voi
     const today = formatDateTime(new Date()).slice(0, 10);
     await notify('drive.space.quota_warning', {
       recipients: [...managerIds].map((id) => ({ type: 'user' as const, id })),
-      vars: { spaceId: space.id, spaceName: space.name, usedText: formatBytes(space.usedBytes), quotaText: formatBytes(quota), percent },
+      vars: {
+        spaceId: space.id,
+        spaceName: space.name,
+        usedText: formatBytes(space.usedBytes),
+        quotaText: formatBytes(quota),
+        percent,
+      },
       tenantId: space.tenantId ?? null,
       link: `/drive?space=${space.id}`,
       dedupeKey: `drive-quota:${space.id}:${today}`,
@@ -101,7 +121,14 @@ export async function maybeNotifyQuotaWarning(space: DriveSpaceRow): Promise<voi
   }
 }
 
-export async function notifyBatchDownloadReady(userId: number, tenantId: number | null, fileCount: number, bytes: number, downloadUrl: string, dedupeKey: string): Promise<void> {
+export async function notifyBatchDownloadReady(
+  userId: number,
+  tenantId: number | null,
+  fileCount: number,
+  bytes: number,
+  downloadUrl: string,
+  dedupeKey: string,
+): Promise<void> {
   try {
     await notify('drive.batch_download.ready', {
       recipients: [{ type: 'user', id: userId }],
@@ -146,8 +173,12 @@ export async function notifyAccessRequested(
     await notify('drive.access.requested', {
       recipients: managerIds.map((id) => ({ type: 'user' as const, id })),
       vars: {
-        requestId: request.id, nodeId: node.id, nodeName: node.name, requesterName,
-        roleLabel: DRIVE_ROLE_LABELS[request.role], reason: request.reason ? `（理由：${request.reason}）` : '',
+        requestId: request.id,
+        nodeId: node.id,
+        nodeName: node.name,
+        requesterName,
+        roleLabel: DRIVE_ROLE_LABELS[request.role],
+        reason: request.reason ? `（理由：${request.reason}）` : '',
       },
       tenantId: request.tenantId ?? null,
       link: `/drive?space=${node.spaceId}&node=${node.id}&requests=inbox`,
@@ -167,18 +198,29 @@ export async function notifyAccessDecided(
     await notify('drive.access.decided', {
       recipients: [{ type: 'user', id: request.requesterId }],
       vars: {
-        requestId: request.id, nodeId: node.id, nodeName: node.name, deciderName,
-        resultText: approved ? '已通过' : '被拒绝', note: request.decisionNote ? `（${request.decisionNote}）` : '',
+        requestId: request.id,
+        nodeId: node.id,
+        nodeName: node.name,
+        deciderName,
+        resultText: approved ? '已通过' : '被拒绝',
+        note: request.decisionNote ? `（${request.decisionNote}）` : '',
       },
       tenantId: request.tenantId ?? null,
-      link: approved ? (node.type === 'folder' ? `/drive?space=${node.spaceId}&folder=${node.id}` : `/drive?space=${node.spaceId}&node=${node.id}`) : '/drive?requests=outbox',
+      link: approved
+        ? node.type === 'folder'
+          ? `/drive?space=${node.spaceId}&folder=${node.id}`
+          : `/drive?space=${node.spaceId}&node=${node.id}`
+        : '/drive?requests=outbox',
     });
   } catch (err) {
     logger.warn({ err, requestId: request.id }, 'drive: 访问申请结果通知失败');
   }
 }
 
-export async function notifyShareExpiring(share: Pick<DriveShareLinkRow, 'id' | 'createdBy' | 'tenantId' | 'expireAt'>, node: Pick<DriveNodeRow, 'id' | 'name' | 'spaceId'>): Promise<void> {
+export async function notifyShareExpiring(
+  share: Pick<DriveShareLinkRow, 'id' | 'createdBy' | 'tenantId' | 'expireAt'>,
+  node: Pick<DriveNodeRow, 'id' | 'name' | 'spaceId'>,
+): Promise<void> {
   if (!share.createdBy || !share.expireAt) return;
   await notify('drive.share.expiring', {
     recipients: [{ type: 'user', id: share.createdBy }],
@@ -195,9 +237,17 @@ export async function notifyGrantExpiring(
 ): Promise<void> {
   await notify('drive.grant.expiring', {
     recipients: [{ type: 'user', id: grant.subjectId }],
-    vars: { nodeId: node.id, nodeName: node.name, roleLabel: DRIVE_ROLE_LABELS[grant.role], expireAt: formatDateTime(grant.expireAt) },
+    vars: {
+      nodeId: node.id,
+      nodeName: node.name,
+      roleLabel: DRIVE_ROLE_LABELS[grant.role],
+      expireAt: formatDateTime(grant.expireAt),
+    },
     tenantId: grant.tenantId,
-    link: node.type === 'folder' ? `/drive?space=${node.spaceId}&folder=${node.id}` : `/drive?space=${node.spaceId}&node=${node.id}`,
+    link:
+      node.type === 'folder'
+        ? `/drive?space=${node.spaceId}&folder=${node.id}`
+        : `/drive?space=${node.spaceId}&node=${node.id}`,
     dedupeKey: `drive-grant-expiring:${grant.id}:${grant.expireAt.getTime()}`,
   });
 }

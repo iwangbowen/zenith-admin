@@ -1,4 +1,9 @@
-import { signatureInputSchema, type SignatureInput, type SignaturePolicy, type SignatureSnapshot } from '@zenith/shared/core';
+import {
+  signatureInputSchema,
+  type SignatureInput,
+  type SignaturePolicy,
+  type SignatureSnapshot,
+} from '@zenith/shared/core';
 import type { MySignature } from '@zenith/shared/identity';
 import { currentMockSession } from './auth';
 import { MockHttpError } from './contract';
@@ -12,7 +17,7 @@ function owner(request: Request) {
   const session = currentMockSession(request);
   if (!session) throw new MockHttpError(unauthorized('请先登录', { status: 401 }));
   if (session.impersonation) throw new MockHttpError(forbidden('模拟登录期间不能使用或管理个人签名', { status: 403 }));
-  const tenantId = session.viewingTenantId !== undefined ? session.viewingTenantId : session.user.tenantId ?? null;
+  const tenantId = session.viewingTenantId !== undefined ? session.viewingTenantId : (session.user.tenantId ?? null);
   return { key: `${session.user.id}:${tenantId ?? 'platform'}`, user: session.user };
 }
 
@@ -24,7 +29,12 @@ export function getMockMySignature(request: Request): MySignature | null {
 export function saveMockMySignature(request: Request, dataUrl: string): MySignature {
   const { key } = owner(request);
   const previous = signatures.get(key);
-  const saved = { id: previous?.id ?? nextSignatureId++, version: (previous?.version ?? 0) + 1, dataUrl, updatedAt: mockDateTime() };
+  const saved = {
+    id: previous?.id ?? nextSignatureId++,
+    version: (previous?.version ?? 0) + 1,
+    dataUrl,
+    updatedAt: mockDateTime(),
+  };
   signatures.set(key, saved);
   return { ...saved };
 }
@@ -34,7 +44,11 @@ export function deleteMockMySignature(request: Request): void {
 }
 
 /** Demo 与真实服务使用同一输入协议及本人/租户/版本策略，元信息由 handler 生成。 */
-export function resolveMockUserSignature(request: Request, input: SignatureInput, policy: SignaturePolicy): SignatureSnapshot {
+export function resolveMockUserSignature(
+  request: Request,
+  input: SignatureInput,
+  policy: SignaturePolicy,
+): SignatureSnapshot {
   const { user } = owner(request);
   const parsed = signatureInputSchema.safeParse(input);
   if (!parsed.success) throw new MockHttpError(badRequest('签名输入无效', { status: 400 }));
@@ -51,5 +65,13 @@ export function resolveMockUserSignature(request: Request, input: SignatureInput
     signatureId = saved.id;
     signatureVersion = saved.version;
   } else dataUrl = parsed.data.dataUrl;
-  return { dataUrl, source: parsed.data.source, signerId: user.id, signerName: user.nickname || user.username, signedAt: mockDateTime(), signatureId, signatureVersion };
+  return {
+    dataUrl,
+    source: parsed.data.source,
+    signerId: user.id,
+    signerName: user.nickname || user.username,
+    signedAt: mockDateTime(),
+    signatureId,
+    signatureVersion,
+  };
 }

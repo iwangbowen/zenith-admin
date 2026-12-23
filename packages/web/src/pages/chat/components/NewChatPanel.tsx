@@ -9,7 +9,8 @@ import { useCreateChatGroup } from '@/hooks/queries/chat';
 const { Text } = Typography;
 
 export function NewChatPanel({
-  onSelectUser, onGroupCreated,
+  onSelectUser,
+  onGroupCreated,
 }: Readonly<{
   onSelectUser: (user: ChatUser) => void;
   onGroupCreated: (conv: ChatConversation) => void;
@@ -19,7 +20,10 @@ export function NewChatPanel({
   const createGroupMutation = useCreateChatGroup();
 
   const handleCreateGroup = async () => {
-    if (!groupName.trim()) { Toast.warning('请输入群聊名称'); return; }
+    if (!groupName.trim()) {
+      Toast.warning('请输入群聊名称');
+      return;
+    }
     let conv: ChatConversation;
     try {
       conv = await createGroupMutation.mutateAsync({
@@ -47,24 +51,21 @@ export function NewChatPanel({
       </TabPane>
       <TabPane tab="创建群聊" itemKey="group">
         <div style={{ paddingTop: 8, display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <Input
-            placeholder="群聊名称（最多 64 字符）"
-            value={groupName}
-            onChange={setGroupName}
-            maxLength={64}
-          />
+          <Input placeholder="群聊名称（最多 64 字符）" value={groupName} onChange={setGroupName} maxLength={64} />
           <div>
             <Text type="tertiary" style={{ fontSize: 12, display: 'block', marginBottom: 4 }}>
               选择初始成员（可选，勾选部门可全选）
             </Text>
-            <OrgTreePicker
-              multiple
-              height={260}
-              value={groupMembers.map((u) => u.id)}
-              onChange={setGroupMembers}
-            />
+            <OrgTreePicker multiple height={260} value={groupMembers.map((u) => u.id)} onChange={setGroupMembers} />
           </div>
-          <Button type="primary" loading={createGroupMutation.isPending} onClick={() => { void handleCreateGroup(); }} block>
+          <Button
+            type="primary"
+            loading={createGroupMutation.isPending}
+            onClick={() => {
+              void handleCreateGroup();
+            }}
+            block
+          >
             创建群聊{groupMembers.length > 0 ? `（已选 ${groupMembers.length} 人）` : ''}
           </Button>
         </div>

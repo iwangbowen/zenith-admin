@@ -65,23 +65,34 @@ export async function listMyMfaFactors() {
 
 export async function beginTotpSetup() {
   const user = currentUser();
-  const [profileRow] = await db.select({ username: users.username, email: users.email }).from(users).where(eq(users.id, user.userId)).limit(1);
+  const [profileRow] = await db
+    .select({ username: users.username, email: users.email })
+    .from(users)
+    .where(eq(users.id, user.userId))
+    .limit(1);
   const profile = requireRow(profileRow, '用户不存在');
   const secret = generateTotpSecret();
   const row = await db.transaction(async (tx) => {
     // 重新发起绑定时清理遗留的待验证因子，避免挂起记录堆积
-    await tx.delete(userMfaFactors).where(and(
-      eq(userMfaFactors.userId, user.userId),
-      eq(userMfaFactors.type, 'totp'),
-      eq(userMfaFactors.status, 'pending'),
-    ));
-    const [created] = await tx.insert(userMfaFactors).values({
-      userId: user.userId,
-      type: 'totp',
-      name: '身份验证器',
-      secretEncrypted: encryptSecret(secret),
-      status: 'pending',
-    }).returning();
+    await tx
+      .delete(userMfaFactors)
+      .where(
+        and(
+          eq(userMfaFactors.userId, user.userId),
+          eq(userMfaFactors.type, 'totp'),
+          eq(userMfaFactors.status, 'pending'),
+        ),
+      );
+    const [created] = await tx
+      .insert(userMfaFactors)
+      .values({
+        userId: user.userId,
+        type: 'totp',
+        name: '身份验证器',
+        secretEncrypted: encryptSecret(secret),
+        status: 'pending',
+      })
+      .returning();
     return created;
   });
   const accountName = profile.email || profile.username;
@@ -92,7 +103,8 @@ export async function beginTotpSetup() {
   };
 }
 
-const MFA_SECRET_UNREADABLE_MESSAGE = '多因素认证密钥无法读取（服务端加密密钥已变更），请联系管理员重置后重新绑定身份验证器';
+const MFA_SECRET_UNREADABLE_MESSAGE =
+  '多因素认证密钥无法读取（服务端加密密钥已变更），请联系管理员重置后重新绑定身份验证器';
 
 /** 解密 TOTP 密钥；密钥不一致时给出可操作的 400 而非 500 */
 function decryptTotpSecret(encrypted: string): string {
@@ -121,7 +133,10 @@ export async function verifyTotpSetup(factorId: number, code: string) {
 export async function disableMyMfaFactor(factorId: number) {
   const userId = currentUser().userId;
   await ensureOwnTotpFactor(userId, factorId);
-  await db.update(userMfaFactors).set({ status: 'disabled' }).where(and(eq(userMfaFactors.id, factorId), eq(userMfaFactors.userId, userId)));
+  await db
+    .update(userMfaFactors)
+    .set({ status: 'disabled' })
+    .where(and(eq(userMfaFactors.id, factorId), eq(userMfaFactors.userId, userId)));
 }
 
 export async function deleteMyMfaFactor(factorId: number) {
@@ -148,8 +163,9 @@ export async function shouldRequireMfa(input: {
   /** 调用方（登录链路）已解析的策略，避免重复读取 */
   policy?: IdentitySecuritySettings;
 }) {
-  const policy = input.policy ?? await getIdentitySecurityPolicy(input.user.tenantId);
-  if (!policy.mfa.enabled || policy.mfa.mode === 'off') return { required: false, methods: [] as MfaMethod[], reason: null };
+  const policy = input.policy ?? (await getIdentitySecurityPolicy(input.user.tenantId));
+  if (!policy.mfa.enabled || policy.mfa.mode === 'off')
+    return { required: false, methods: [] as MfaMethod[], reason: null };
 
   const hasFactor = await hasEnabledMfa(input.user.id);
   const requiredByPolicy = policy.mfa.mode === 'required' && hasFactor;
@@ -188,7 +204,12 @@ export async function createMfaChallenge(payload: Omit<MfaChallengePayload, 'cre
     expiresAt: now + MFA_CHALLENGE_TTL_SECONDS * 1000,
   };
   const { default: redis } = await import('../../lib/redis');
-  await redis.set(`${MFA_CHALLENGE_PREFIX}${challengeId}`, JSON.stringify(fullPayload), 'EX', MFA_CHALLENGE_TTL_SECONDS);
+  await redis.set(
+    `${MFA_CHALLENGE_PREFIX}${challengeId}`,
+    JSON.stringify(fullPayload),
+    'EX',
+    MFA_CHALLENGE_TTL_SECONDS,
+  );
   return { challengeId, expiresAt: fullPayload.expiresAt };
 }
 
@@ -211,7 +232,9 @@ export async function verifyUserTotp(userId: number, code: string): Promise<numb
   const rows = await db
     .select()
     .from(userMfaFactors)
-    .where(and(eq(userMfaFactors.userId, userId), eq(userMfaFactors.type, 'totp'), eq(userMfaFactors.status, 'enabled')));
+    .where(
+      and(eq(userMfaFactors.userId, userId), eq(userMfaFactors.type, 'totp'), eq(userMfaFactors.status, 'enabled')),
+    );
   if (!rows.length) throw new HTTPException(400, { message: '请先在个人中心绑定认证器，再进行 MFA 验证' });
   let unreadable = 0;
   for (const factor of rows) {
@@ -240,7 +263,13 @@ export async function verifyLoginTotp(challenge: MfaChallengePayload, code: stri
   await verifyUserTotp(challenge.userId, code);
   if (challenge.rememberDevice && challenge.deviceId) {
     const policy = await getIdentitySecurityPolicy(challenge.tenantId);
-    await trustDevice({ userId: challenge.userId, deviceId: challenge.deviceId, ip: challenge.ip, ua: challenge.ua, days: policy.mfa.rememberDeviceDays });
+    await trustDevice({
+      userId: challenge.userId,
+      deviceId: challenge.deviceId,
+      ip: challenge.ip,
+      ua: challenge.ua,
+      days: policy.mfa.rememberDeviceDays,
+    });
   }
 }
 
@@ -282,20 +311,29 @@ export async function listLoginRiskEvents(query: QueryOutputOf<typeof identitySe
     page,
     pageSize,
     count: () => db.$count(loginRiskEvents, where),
-    rows: () => withPagination(db.select({
-      id: loginRiskEvents.id,
-      userId: loginRiskEvents.userId,
-      username: loginRiskEvents.username,
-      tenantId: loginRiskEvents.tenantId,
-      riskLevel: loginRiskEvents.riskLevel,
-      reason: loginRiskEvents.reason,
-      action: loginRiskEvents.action,
-      ip: loginRiskEvents.ip,
-      location: loginRiskEvents.location,
-      userAgent: loginRiskEvents.userAgent,
-      createdAt: loginRiskEvents.createdAt,
-    }).from(loginRiskEvents).where(where)
-      .orderBy(desc(loginRiskEvents.createdAt), desc(loginRiskEvents.id)).$dynamic(), page, pageSize),
+    rows: () =>
+      withPagination(
+        db
+          .select({
+            id: loginRiskEvents.id,
+            userId: loginRiskEvents.userId,
+            username: loginRiskEvents.username,
+            tenantId: loginRiskEvents.tenantId,
+            riskLevel: loginRiskEvents.riskLevel,
+            reason: loginRiskEvents.reason,
+            action: loginRiskEvents.action,
+            ip: loginRiskEvents.ip,
+            location: loginRiskEvents.location,
+            userAgent: loginRiskEvents.userAgent,
+            createdAt: loginRiskEvents.createdAt,
+          })
+          .from(loginRiskEvents)
+          .where(where)
+          .orderBy(desc(loginRiskEvents.createdAt), desc(loginRiskEvents.id))
+          .$dynamic(),
+        page,
+        pageSize,
+      ),
     map: (row) => ({ ...row, createdAt: formatDateTime(row.createdAt) }),
   });
 }
@@ -352,11 +390,13 @@ async function isTrustedDevice(userId: number, deviceId: string) {
   const [row] = await db
     .select({ id: userTrustedDevices.id })
     .from(userTrustedDevices)
-    .where(and(
-      eq(userTrustedDevices.userId, userId),
-      eq(userTrustedDevices.deviceIdHash, hashDeviceId(deviceId)),
-      gt(userTrustedDevices.trustedUntil, new Date()),
-    ))
+    .where(
+      and(
+        eq(userTrustedDevices.userId, userId),
+        eq(userTrustedDevices.deviceIdHash, hashDeviceId(deviceId)),
+        gt(userTrustedDevices.trustedUntil, new Date()),
+      ),
+    )
     .limit(1);
   return !!row;
 }

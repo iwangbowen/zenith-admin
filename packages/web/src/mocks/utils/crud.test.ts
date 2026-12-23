@@ -11,13 +11,17 @@ describe('mock crud helpers', () => {
       throw new Error('should throw');
     } catch (error) {
       expect(error).toBeInstanceOf(MockHttpError);
-      expect(await ((error as MockHttpError).response.json())).toEqual({ code: 404, message: '不存在', data: null });
+      expect(await (error as MockHttpError).response.json()).toEqual({ code: 404, message: '不存在', data: null });
     }
   });
 
   it('updates in place and refreshes updatedAt when requested', () => {
     const list = [{ id: 1, name: 'a', updatedAt: 'old' }];
-    expect(updateItem(list, 1, { name: 'b' }, { notFoundMessage: '不存在', now: () => 'now' })).toEqual({ id: 1, name: 'b', updatedAt: 'now' });
+    expect(updateItem(list, 1, { name: 'b' }, { notFoundMessage: '不存在', now: () => 'now' })).toEqual({
+      id: 1,
+      name: 'b',
+      updatedAt: 'now',
+    });
   });
 
   it('removes selected ids and keeps the array reference', () => {

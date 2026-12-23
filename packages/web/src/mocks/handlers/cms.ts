@@ -3,7 +3,18 @@ import { slugifyName } from '@/utils/slug';
 import { cmsBodyDocumentSchema, diffCmsDocumentBlocks } from '@zenith/shared/cms';
 import { mockCmsFeedback, mockCmsNoResultKeywords, syncMockCmsFeedbackSubmissions } from '../data/cms-operations';
 import { mockCmsPagePresetVersions } from '../data/cms-page-presets';
-import { getMockCmsWorkingContent, getMockCmsPublishedContent, getMockCmsRevision, getMockCmsRevisionContent, getMockCmsReviewContent, bindMockCmsReview, assertMockCmsCas, freezeMockCmsRevision, saveMockCmsWorkingContent, restoreMockCmsRevision } from '@/mocks/utils/cms-revisions';
+import {
+  getMockCmsWorkingContent,
+  getMockCmsPublishedContent,
+  getMockCmsRevision,
+  getMockCmsRevisionContent,
+  getMockCmsReviewContent,
+  bindMockCmsReview,
+  assertMockCmsCas,
+  freezeMockCmsRevision,
+  saveMockCmsWorkingContent,
+  restoreMockCmsRevision,
+} from '@/mocks/utils/cms-revisions';
 import { HttpResponse } from 'msw';
 import type * as z from 'zod';
 import { badRequest, notFound, conflict, locked } from '@/mocks/utils/handlers';
@@ -111,14 +122,26 @@ import { createProgressingMockTask } from './async-tasks';
 import { mockCmsResourceWithMedia, mockCmsResourceVersions } from './cms-media';
 import { submitMockCmsWidgetSourceRefresh } from './cms-widgets';
 import { assertMockCmsSiteComposition } from '../utils/cms-site-composition';
-import { getMockCmsPublishedModelFields, getMockCmsUnresolvedNoteContentIds, publishMockCmsModelVersion } from './cms-editorial';
+import {
+  getMockCmsPublishedModelFields,
+  getMockCmsUnresolvedNoteContentIds,
+  publishMockCmsModelVersion,
+} from './cms-editorial';
 import { compileMockCmsFields } from '../utils/cms-model-compiler';
 import { validateMockCmsTaxonomySelection, validateMockCmsTermPlacement } from '../utils/cms-taxonomy';
 import { CMS_SITE_COMPOSITION_SETTING_FIELDS } from '@zenith/shared/cms';
 import { mockDateTime, mockDate } from '../utils/date';
 import { filterByKeyword, matchesFilter } from '@/mocks/utils/filter';
 import { mockResource } from '@/mocks/utils/resource';
-import { assertMockCmsManualAudit, getMockBusinessContext, getMockCmsCurrentInstanceId, previewMockBusinessWorkflow, requireMockBusinessInstance, resolveMockCmsAuditDefinition, startMockCmsWorkflow } from '@/mocks/utils/workflow-business';
+import {
+  assertMockCmsManualAudit,
+  getMockBusinessContext,
+  getMockCmsCurrentInstanceId,
+  previewMockBusinessWorkflow,
+  requireMockBusinessInstance,
+  resolveMockCmsAuditDefinition,
+  startMockCmsWorkflow,
+} from '@/mocks/utils/workflow-business';
 
 type MockContent = CmsContent & { tagIds: number[]; deleted?: boolean };
 
@@ -139,10 +162,13 @@ function syncMockPageWidgetRefs(page: (typeof mockCmsPages)[number]) {
       ownerType: 'page',
       ownerId: page.id,
       field: block.id,
-      rendererKey: String(block.props.rendererKey ?? 'list-sidebar') as import('@zenith/shared/cms').CmsWidgetRendererKey,
-      styleProps: block.props.styleProps && typeof block.props.styleProps === 'object'
-        ? block.props.styleProps as Record<string, unknown>
-        : {},
+      rendererKey: String(
+        block.props.rendererKey ?? 'list-sidebar',
+      ) as import('@zenith/shared/cms').CmsWidgetRendererKey,
+      styleProps:
+        block.props.styleProps && typeof block.props.styleProps === 'object'
+          ? (block.props.styleProps as Record<string, unknown>)
+          : {},
       ownerName: page.name,
       createdAt: mockDateTime(),
       updatedAt: mockDateTime(),
@@ -151,15 +177,17 @@ function syncMockPageWidgetRefs(page: (typeof mockCmsPages)[number]) {
 }
 
 function publishedWidgetUsing(sourceType: 'content' | 'channel', sourceId: number) {
-  return mockCmsWidgets.find((widget) =>
-    widget.status === 'published'
-    && widget.publishedData?.items.some((item) => (
-      item.sourceType === sourceType && item.sourceId === sourceId
-    ) || (
-      sourceType === 'channel'
-      && item.sourceType === 'content'
-      && mockCmsContents.some((content) => content.id === item.sourceId && content.channelId === sourceId)
-    )));
+  return mockCmsWidgets.find(
+    (widget) =>
+      widget.status === 'published' &&
+      widget.publishedData?.items.some(
+        (item) =>
+          (item.sourceType === sourceType && item.sourceId === sourceId) ||
+          (sourceType === 'channel' &&
+            item.sourceType === 'content' &&
+            mockCmsContents.some((content) => content.id === item.sourceId && content.channelId === sourceId)),
+      ),
+  );
 }
 
 function channelPath(channelId: number): string {
@@ -174,15 +202,18 @@ function setDeleted(content: CmsContent, deleted: boolean) {
   (content as MockContent).deleted = deleted;
 }
 
-const sensitiveCmsSettingKey = /(?:secret|token|password|private[_-]?key|api[_-]?key|access[_-]?key|indexnow[_-]?key|credential)/i;
+const sensitiveCmsSettingKey =
+  /(?:secret|token|password|private[_-]?key|api[_-]?key|access[_-]?key|indexnow[_-]?key|credential)/i;
 
 function redactMockSettingValue(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(redactMockSettingValue);
   if (!value || typeof value !== 'object') return value;
-  return Object.fromEntries(Object.entries(value as Record<string, unknown>).map(([key, nested]) => [
-    key,
-    sensitiveCmsSettingKey.test(key) ? CMS_SECRET_MASK : redactMockSettingValue(nested),
-  ]));
+  return Object.fromEntries(
+    Object.entries(value as Record<string, unknown>).map(([key, nested]) => [
+      key,
+      sensitiveCmsSettingKey.test(key) ? CMS_SECRET_MASK : redactMockSettingValue(nested),
+    ]),
+  );
 }
 
 function redactMockSite(site: CmsSite): CmsSite {
@@ -199,13 +230,11 @@ function mergeMockSiteSettings(
     if (sensitiveCmsSettingKey.test(key) && (value === '' || value === CMS_SECRET_MASK)) continue;
     if (sensitiveCmsSettingKey.test(key) && value === null) delete out[key];
     else if (value && typeof value === 'object' && !Array.isArray(value)) {
-      const existing = out[key] && typeof out[key] === 'object' && !Array.isArray(out[key])
-        ? out[key] as Record<string, unknown>
-        : {};
-      out[key] = mergeMockSiteSettings(
-        existing,
-        value as Record<string, unknown>,
-      );
+      const existing =
+        out[key] && typeof out[key] === 'object' && !Array.isArray(out[key])
+          ? (out[key] as Record<string, unknown>)
+          : {};
+      out[key] = mergeMockSiteSettings(existing, value as Record<string, unknown>);
     } else out[key] = value;
   }
 
@@ -242,54 +271,102 @@ function collectMockResourceRefs(res: { id: number; siteId: number; url: string 
   }
   for (const version of mockCmsPagePresetVersions) {
     if (version.siteId !== res.siteId) continue;
-    if (hit(JSON.stringify(version.blocks))) refs.push({ kind: 'page_preset_version', id: version.id,
-      title: `${version.name} · v${version.version}`, field: 'blocks', href: `/cms/pages?site=${version.siteId}` });
+    if (hit(JSON.stringify(version.blocks)))
+      refs.push({
+        kind: 'page_preset_version',
+        id: version.id,
+        title: `${version.name} · v${version.version}`,
+        field: 'blocks',
+        href: `/cms/pages?site=${version.siteId}`,
+      });
   }
   return refs;
 }
 
 type ModelFieldInput = z.output<typeof cmsModelFieldSchema>;
 
-function buildMockModelFields(modelId: number, fields: ModelFieldInput[], now: string, previous: CmsModelField[] = []): CmsModelField[] {
-  return normalizeCmsFieldDefinitions(fields.map((f, i) => ({
-    id: f.id ?? previous.find(field => field.name === f.name)?.id ?? getNextCmsModelFieldId(),
-    modelId,
-    name: f.name,
-    label: f.label,
-    fieldType: f.fieldType,
-    configuration: f.configuration ?? null,
-    required: f.required,
-    searchable: f.searchable,
-    showInList: f.showInList,
-    showInDetail: f.showInDetail,
-    detailGroup: f.detailGroup || null,
-    detailSort: i,
-    placeholder: f.placeholder ?? null,
-    defaultValue: f.defaultValue ?? null,
-    optionSource: f.optionSource,
-    dictCode: f.dictCode ?? null,
-    options: f.options ?? null,
-    sort: i,
-    createdAt: now,
-    updatedAt: now,
-  })), previous);
+function buildMockModelFields(
+  modelId: number,
+  fields: ModelFieldInput[],
+  now: string,
+  previous: CmsModelField[] = [],
+): CmsModelField[] {
+  return normalizeCmsFieldDefinitions(
+    fields.map((f, i) => ({
+      id: f.id ?? previous.find((field) => field.name === f.name)?.id ?? getNextCmsModelFieldId(),
+      modelId,
+      name: f.name,
+      label: f.label,
+      fieldType: f.fieldType,
+      configuration: f.configuration ?? null,
+      required: f.required,
+      searchable: f.searchable,
+      showInList: f.showInList,
+      showInDetail: f.showInDetail,
+      detailGroup: f.detailGroup || null,
+      detailSort: i,
+      placeholder: f.placeholder ?? null,
+      defaultValue: f.defaultValue ?? null,
+      optionSource: f.optionSource,
+      dictCode: f.dictCode ?? null,
+      options: f.options ?? null,
+      sort: i,
+      createdAt: now,
+      updatedAt: now,
+    })),
+    previous,
+  );
 }
 
 function authorizedEditorUsers() {
-  return { userIds: [2], users: [{ id: 2, username: SEED_CMS_EDITOR_USER.username, nickname: SEED_CMS_EDITOR_USER.nickname }] };
+  return {
+    userIds: [2],
+    users: [{ id: 2, username: SEED_CMS_EDITOR_USER.username, nickname: SEED_CMS_EDITOR_USER.nickname }],
+  };
 }
 
 export const cmsHandlers = [
   // ═══ 站点 ═══════════════════════════════════════════════════════════════
   // 主题参数声明（与 packages/server/src/cms/themes/default 的 settingsSchema 保持一致）
-  mock(cmsSiteContract.themeSettingsSchema, ({ params, ok }) => ok(params.code === 'default' ? [
-    { name: 'contactPhone', label: '页头联系电话', fieldType: 'text', group: '页头', placeholder: '如 400-800-8888', description: '显示在页头搜索框左侧，留空不显示' },
-    { name: 'bannerImage', label: '首页横幅图', fieldType: 'image', group: '首页', description: '显示在首页顶部，留空不显示' },
-    { name: 'bannerLink', label: '横幅跳转链接', fieldType: 'text', group: '首页', placeholder: 'https://... 留空不跳转' },
-    ...CMS_SITE_COMPOSITION_SETTING_FIELDS,
-    { name: 'showHotSection', label: '显示热门排行', fieldType: 'switch', defaultValue: true, group: '首页' },
-    { name: 'footerText', label: '页脚附加文案', fieldType: 'textarea', group: '页脚', placeholder: '如联系地址、邮箱等，支持多行' },
-  ] : [])),
+  mock(cmsSiteContract.themeSettingsSchema, ({ params, ok }) =>
+    ok(
+      params.code === 'default'
+        ? [
+            {
+              name: 'contactPhone',
+              label: '页头联系电话',
+              fieldType: 'text',
+              group: '页头',
+              placeholder: '如 400-800-8888',
+              description: '显示在页头搜索框左侧，留空不显示',
+            },
+            {
+              name: 'bannerImage',
+              label: '首页横幅图',
+              fieldType: 'image',
+              group: '首页',
+              description: '显示在首页顶部，留空不显示',
+            },
+            {
+              name: 'bannerLink',
+              label: '横幅跳转链接',
+              fieldType: 'text',
+              group: '首页',
+              placeholder: 'https://... 留空不跳转',
+            },
+            ...CMS_SITE_COMPOSITION_SETTING_FIELDS,
+            { name: 'showHotSection', label: '显示热门排行', fieldType: 'switch', defaultValue: true, group: '首页' },
+            {
+              name: 'footerText',
+              label: '页脚附加文案',
+              fieldType: 'textarea',
+              group: '页脚',
+              placeholder: '如联系地址、邮箱等，支持多行',
+            },
+          ]
+        : [],
+    ),
+  ),
   mock(cmsSiteContract.detail, ({ params, ok }) => {
     const site = mockCmsSites.find((s) => s.id === params.id);
     return site ? ok(redactMockSite(site)) : notFound('站点不存在', { status: 404 });
@@ -302,7 +379,10 @@ export const cmsHandlers = [
       return badRequest(`主题「${body.theme}」不存在，仅支持内置主题`, { status: 400 });
     }
     const now = mockDateTime();
-    if (body.isDefault) mockCmsSites.forEach((s) => { s.isDefault = false; });
+    if (body.isDefault)
+      mockCmsSites.forEach((s) => {
+        s.isDefault = false;
+      });
     const site: CmsSite = {
       id: getNextCmsSiteId(),
       parentId: body.parentId,
@@ -345,9 +425,13 @@ export const cmsHandlers = [
       if (mockCmsSites.some((site) => site.parentId === mockCmsSites[idx].id && site.status === 'enabled')) {
         return badRequest('存在启用中的子站点，请先逐级停用子站点', { status: 400 });
       }
-      if (mockCmsDistributionRules.some((rule) =>
-        rule.status === 'enabled'
-        && (rule.sourceSiteId === mockCmsSites[idx].id || rule.targetSiteId === mockCmsSites[idx].id))) {
+      if (
+        mockCmsDistributionRules.some(
+          (rule) =>
+            rule.status === 'enabled' &&
+            (rule.sourceSiteId === mockCmsSites[idx].id || rule.targetSiteId === mockCmsSites[idx].id),
+        )
+      ) {
         return badRequest('该站点被启用中的分发规则引用，请先停用规则', { status: 400 });
       }
     }
@@ -356,13 +440,17 @@ export const cmsHandlers = [
       return badRequest('站点标识或域名已存在', { status: 400 });
     }
     const { theme: _ignoredTheme, settings, ...patch } = body;
-    const mergedSettings = settings
-      ? mergeMockSiteSettings(mockCmsSites[idx].settings, settings)
-      : undefined;
+    const mergedSettings = settings ? mergeMockSiteSettings(mockCmsSites[idx].settings, settings) : undefined;
     assertMockCmsSiteComposition(params.id, mockCmsSites[idx].theme, mergedSettings ?? mockCmsSites[idx].settings);
     if (mergedSettings) mockCmsSites[idx].templateRefsRevision += 1;
-    if (body.isDefault) mockCmsSites.forEach((s) => { s.isDefault = false; });
-    Object.assign(mockCmsSites[idx], patch, mergedSettings ? { settings: mergedSettings } : {}, { code, updatedAt: mockDateTime() });
+    if (body.isDefault)
+      mockCmsSites.forEach((s) => {
+        s.isDefault = false;
+      });
+    Object.assign(mockCmsSites[idx], patch, mergedSettings ? { settings: mergedSettings } : {}, {
+      code,
+      updatedAt: mockDateTime(),
+    });
     stageMockCmsConfigurationDraft(params.id);
     return ok(redactMockSite(mockCmsSites[idx]), '更新成功');
   }),
@@ -383,10 +471,24 @@ export const cmsHandlers = [
   }),
 
   // ═══ 模型 ═══════════════════════════════════════════════════════════════
-  mock(cmsModelContract.all, ({ query, ok }) => ok(mockCmsModels.filter((m) => m.status === 'enabled' && (query.siteId === undefined || m.ownerSiteId == null || m.ownerSiteId === query.siteId)).map((model) => ({ ...model, fields: getMockCmsPublishedModelFields(model.id) })))),
+  mock(cmsModelContract.all, ({ query, ok }) =>
+    ok(
+      mockCmsModels
+        .filter(
+          (m) =>
+            m.status === 'enabled' &&
+            (query.siteId === undefined || m.ownerSiteId == null || m.ownerSiteId === query.siteId),
+        )
+        .map((model) => ({ ...model, fields: getMockCmsPublishedModelFields(model.id) })),
+    ),
+  ),
   mock(cmsModelContract.list, ({ query, ok, paginate }) => {
     const { keyword } = query;
-    let list = mockCmsModels.filter(model => (query.siteId === undefined || model.ownerSiteId === null || model.ownerSiteId === query.siteId) && matchesFilter(model.status, query.status));
+    let list = mockCmsModels.filter(
+      (model) =>
+        (query.siteId === undefined || model.ownerSiteId === null || model.ownerSiteId === query.siteId) &&
+        matchesFilter(model.status, query.status),
+    );
     list = filterByKeyword(list, keyword, [(m) => m.name, (m) => m.code]);
     return ok(paginate(list));
   }),
@@ -419,7 +521,9 @@ export const cmsHandlers = [
     const item = requireItem(mockCmsModels, params.id, '内容模型不存在', { status: 404 });
     const now = mockDateTime();
     const { fields, ...rest } = body;
-    const nextFields = fields ? (await compileMockCmsFields(buildMockModelFields(item.id, fields, now, item.fields), item.ownerSiteId)).fields : undefined;
+    const nextFields = fields
+      ? (await compileMockCmsFields(buildMockModelFields(item.id, fields, now, item.fields), item.ownerSiteId)).fields
+      : undefined;
     Object.assign(item, rest, { updatedAt: now });
     if (nextFields) item.fields = nextFields;
     item.hasUnpublishedChanges = true;
@@ -517,7 +621,9 @@ export const cmsHandlers = [
   mock(cmsContentContract.list, ({ query, ok, paginate }) => {
     if (mockCmsContents.length) getMockCmsWorkingContent(mockCmsContents[0].id);
     const { siteId, channelId, status, contentType, keyword, deleted, archived } = query;
-    let list = mockCmsContents.filter((c) => c.siteId === siteId && (deleted ? c.status === 'offline' && isDeleted(c) : !isDeleted(c)));
+    let list = mockCmsContents.filter(
+      (c) => c.siteId === siteId && (deleted ? c.status === 'offline' && isDeleted(c) : !isDeleted(c)),
+    );
     if (!deleted) list = list.filter((c) => (archived ? !!c.archivedAt : !c.archivedAt));
     if (channelId) list = list.filter((c) => c.channelId === channelId);
     if (status) list = list.filter((c) => c.status === status);
@@ -526,7 +632,8 @@ export const cmsHandlers = [
     if (query.ownerId) list = list.filter((content) => content.ownerId === query.ownerId);
     if (query.modelId) list = list.filter((content) => content.modelId === query.modelId);
     if (query.locale) list = list.filter((content) => content.locale === query.locale);
-    if (query.hasUnpublishedChanges !== undefined) list = list.filter((content) => content.hasUnpublishedChanges === query.hasUnpublishedChanges);
+    if (query.hasUnpublishedChanges !== undefined)
+      list = list.filter((content) => content.hasUnpublishedChanges === query.hasUnpublishedChanges);
     if (query.isTop !== undefined) list = list.filter((content) => content.isTop === query.isTop);
     if (query.isRecommend !== undefined) list = list.filter((content) => content.isRecommend === query.isRecommend);
     if (query.isHot !== undefined) list = list.filter((content) => content.isHot === query.isHot);
@@ -549,13 +656,34 @@ export const cmsHandlers = [
         return true;
       });
     }
-    if (query.tags) list = list.filter((content) => query.tags!.split(',').map(Number).every((tag) => content.tagIds.includes(tag)));
+    if (query.tags)
+      list = list.filter((content) =>
+        query
+          .tags!.split(',')
+          .map(Number)
+          .every((tag) => content.tagIds.includes(tag)),
+      );
     if (query.startTime) list = list.filter((content) => content.createdAt >= query.startTime!);
     if (query.endTime) list = list.filter((content) => content.createdAt <= query.endTime!);
-    if (query.calendarFrom || query.calendarTo) list = list.filter((content) => [content.scheduledAt, content.expireAt, content.dueAt].some((date) => date && (!query.calendarFrom || date >= query.calendarFrom) && (!query.calendarTo || date <= query.calendarTo)));
+    if (query.calendarFrom || query.calendarTo)
+      list = list.filter((content) =>
+        [content.scheduledAt, content.expireAt, content.dueAt].some(
+          (date) =>
+            date &&
+            (!query.calendarFrom || date >= query.calendarFrom) &&
+            (!query.calendarTo || date <= query.calendarTo),
+        ),
+      );
     list = filterByKeyword(list, keyword, [(c) => c.title, (c) => c.author]);
     const sortBy = query.sortBy;
-    if (sortBy === 'publishedAt' || sortBy === 'updatedAt' || sortBy === 'dueAt' || sortBy === 'viewCount' || sortBy === 'likeCount' || sortBy === 'favoriteCount') {
+    if (
+      sortBy === 'publishedAt' ||
+      sortBy === 'updatedAt' ||
+      sortBy === 'dueAt' ||
+      sortBy === 'viewCount' ||
+      sortBy === 'likeCount' ||
+      sortBy === 'favoriteCount'
+    ) {
       const direction = query.sortOrder === 'asc' ? 1 : -1;
       list = [...list].sort((a, b) => {
         const va = a[sortBy];
@@ -563,12 +691,30 @@ export const cmsHandlers = [
         if (va == null && vb == null) return b.id - a.id;
         if (va == null) return 1;
         if (vb == null) return -1;
-        return direction * (typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb))) || b.id - a.id;
+        return (
+          direction *
+            (typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb))) ||
+          b.id - a.id
+        );
       });
     } else {
-      list = [...list].sort((a, b) => Number(b.isTop) - Number(a.isTop) || (b.topWeight ?? 0) - (a.topWeight ?? 0) || b.id - a.id);
+      list = [...list].sort(
+        (a, b) => Number(b.isTop) - Number(a.isTop) || (b.topWeight ?? 0) - (a.topWeight ?? 0) || b.id - a.id,
+      );
     }
-    return ok(paginate(list.map((c) => ({ ...c, listFields: Object.fromEntries((c.modelFields ?? []).filter((field) => field.showInList).map((field) => [field.name, c.extend[field.name]])), channelName: mockCmsChannels.find((ch) => ch.id === c.channelId)?.name ?? null }))));
+    return ok(
+      paginate(
+        list.map((c) => ({
+          ...c,
+          listFields: Object.fromEntries(
+            (c.modelFields ?? [])
+              .filter((field) => field.showInList)
+              .map((field) => [field.name, c.extend[field.name]]),
+          ),
+          channelName: mockCmsChannels.find((ch) => ch.id === c.channelId)?.name ?? null,
+        })),
+      ),
+    );
   }),
   // 日历按月聚合：实际发布（publishedAt）+ 三类日程（scheduledAt / dueAt / expireAt）
   mock(cmsContentContract.calendar, ({ query, ok }) => {
@@ -588,7 +734,8 @@ export const cmsHandlers = [
         const day = days.get(date) ?? { date, counts: { published: 0, scheduled: 0, due: 0, expire: 0 }, items: [] };
         days.set(date, day);
         day.counts[kind] += 1;
-        if (day.items.length < CMS_CONTENT_CALENDAR_DAY_ITEM_LIMIT) day.items.push({ contentId: content.id, title: content.title, kind });
+        if (day.items.length < CMS_CONTENT_CALENDAR_DAY_ITEM_LIMIT)
+          day.items.push({ contentId: content.id, title: content.title, kind });
       }
     }
     return ok([...days.values()].sort((a, b) => a.date.localeCompare(b.date)));
@@ -607,8 +754,10 @@ export const cmsHandlers = [
     const link = query.link.trim();
     const ref = parseCmsLink(link);
     if (!ref) return ok({ kind: 'invalid', label: link, targetId: null, targetCode: null, exists: false });
-    if (ref.kind === 'external') return ok({ kind: 'external', label: ref.url, targetId: null, targetCode: null, exists: true });
-    if (ref.kind === 'internal') return ok({ kind: 'internal', label: ref.path, targetId: null, targetCode: null, exists: true });
+    if (ref.kind === 'external')
+      return ok({ kind: 'external', label: ref.url, targetId: null, targetCode: null, exists: true });
+    if (ref.kind === 'internal')
+      return ok({ kind: 'internal', label: ref.path, targetId: null, targetCode: null, exists: true });
     if (ref.code !== null) {
       const channel = mockCmsChannels.find((ch) => ch.code === ref.code && ch.siteId === siteId);
       return ok({
@@ -645,7 +794,10 @@ export const cmsHandlers = [
   }),
   mock(cmsContentContract.workflowContext, ({ params, query, ok }) => {
     const content = requireItem(mockCmsContents, params.id, '内容不存在', { status: 404 });
-    const currentId = content.editorialStatus === 'draft' || content.editorialStatus === 'rejected' ? null : getMockCmsCurrentInstanceId(content);
+    const currentId =
+      content.editorialStatus === 'draft' || content.editorialStatus === 'rejected'
+        ? null
+        : getMockCmsCurrentInstanceId(content);
     return ok(getMockBusinessContext('cms_content', content.id, currentId, query.instanceId));
   }),
   mock(cmsContentContract.approvalDetail, ({ params, query, ok }) => {
@@ -654,8 +806,15 @@ export const cmsHandlers = [
   }),
   mock(cmsContentContract.detail, ({ params, ok }) => ok(getMockCmsWorkingContent(params.id))),
   mock(cmsContentContract.recycle, ({ body, ok }) => {
-    for (const id of body.ids) { const item = assertMockCmsCas(id, body.expectedVersions[String(id)]); if (item.lockedAt) return locked('内容已被持久锁定', { status: 423 }); }
-    for (const id of body.ids) { const item = getMockCmsWorkingContent(id); item.version += 1; item.hasUnpublishedChanges = true; }
+    for (const id of body.ids) {
+      const item = assertMockCmsCas(id, body.expectedVersions[String(id)]);
+      if (item.lockedAt) return locked('内容已被持久锁定', { status: 423 });
+    }
+    for (const id of body.ids) {
+      const item = getMockCmsWorkingContent(id);
+      item.version += 1;
+      item.hasUnpublishedChanges = true;
+    }
     const { ids } = body;
     const widget = ids.map((id) => publishedWidgetUsing('content', id)).find(Boolean);
     if (widget) return conflict(`已发布页面部件「${widget.name}」引用了所选内容`, { status: 409 });
@@ -668,8 +827,15 @@ export const cmsHandlers = [
     return ok(null, `已移入回收站 ${ids.length} 条`);
   }),
   mock(cmsContentContract.restore, ({ body, ok }) => {
-    for (const id of body.ids) { const item = assertMockCmsCas(id, body.expectedVersions[String(id)]); if (item.lockedAt) return locked('内容已被持久锁定', { status: 423 }); }
-    for (const id of body.ids) { const item = getMockCmsWorkingContent(id); item.version += 1; item.hasUnpublishedChanges = true; }
+    for (const id of body.ids) {
+      const item = assertMockCmsCas(id, body.expectedVersions[String(id)]);
+      if (item.lockedAt) return locked('内容已被持久锁定', { status: 423 });
+    }
+    for (const id of body.ids) {
+      const item = getMockCmsWorkingContent(id);
+      item.version += 1;
+      item.hasUnpublishedChanges = true;
+    }
     const { ids } = body;
     for (const c of mockCmsContents) {
       if (ids.includes(c.id)) {
@@ -680,8 +846,15 @@ export const cmsHandlers = [
     return ok(null, `已恢复 ${ids.length} 条`);
   }),
   mock(cmsContentContract.purge, ({ body, ok }) => {
-    for (const id of body.ids) { const item = assertMockCmsCas(id, body.expectedVersions[String(id)]); if (item.lockedAt) return locked('内容已被持久锁定', { status: 423 }); }
-    for (const id of body.ids) { const item = getMockCmsWorkingContent(id); item.version += 1; item.hasUnpublishedChanges = true; }
+    for (const id of body.ids) {
+      const item = assertMockCmsCas(id, body.expectedVersions[String(id)]);
+      if (item.lockedAt) return locked('内容已被持久锁定', { status: 423 });
+    }
+    for (const id of body.ids) {
+      const item = getMockCmsWorkingContent(id);
+      item.version += 1;
+      item.hasUnpublishedChanges = true;
+    }
     const { ids } = body;
     const widget = ids.map((id) => publishedWidgetUsing('content', id)).find(Boolean);
     if (widget) return conflict(`已发布页面部件「${widget.name}」引用了所选内容`, { status: 409 });
@@ -690,8 +863,15 @@ export const cmsHandlers = [
   }),
   // ─── 归档 ────────────────────────────────────────────────────────────────
   mock(cmsContentContract.archive, ({ body, ok }) => {
-    for (const id of body.ids) { const item = assertMockCmsCas(id, body.expectedVersions[String(id)]); if (item.lockedAt) return locked('内容已被持久锁定', { status: 423 }); }
-    for (const id of body.ids) { const item = getMockCmsWorkingContent(id); item.version += 1; item.hasUnpublishedChanges = true; }
+    for (const id of body.ids) {
+      const item = assertMockCmsCas(id, body.expectedVersions[String(id)]);
+      if (item.lockedAt) return locked('内容已被持久锁定', { status: 423 });
+    }
+    for (const id of body.ids) {
+      const item = getMockCmsWorkingContent(id);
+      item.version += 1;
+      item.hasUnpublishedChanges = true;
+    }
     let count = 0;
     for (const c of mockCmsContents) {
       if (body.ids.includes(c.id) && (c.status === 'published' || c.status === 'offline') && !c.archivedAt) {
@@ -702,8 +882,15 @@ export const cmsHandlers = [
     return ok(null, `已归档 ${count} 条（仅已发布/已下线内容可归档）`);
   }),
   mock(cmsContentContract.unarchive, ({ body, ok }) => {
-    for (const id of body.ids) { const item = assertMockCmsCas(id, body.expectedVersions[String(id)]); if (item.lockedAt) return locked('内容已被持久锁定', { status: 423 }); }
-    for (const id of body.ids) { const item = getMockCmsWorkingContent(id); item.version += 1; item.hasUnpublishedChanges = true; }
+    for (const id of body.ids) {
+      const item = assertMockCmsCas(id, body.expectedVersions[String(id)]);
+      if (item.lockedAt) return locked('内容已被持久锁定', { status: 423 });
+    }
+    for (const id of body.ids) {
+      const item = getMockCmsWorkingContent(id);
+      item.version += 1;
+      item.hasUnpublishedChanges = true;
+    }
     for (const c of mockCmsContents) {
       if (body.ids.includes(c.id)) c.archivedAt = null;
     }
@@ -723,34 +910,48 @@ export const cmsHandlers = [
       .filter((h) => h.count > 0);
     return ok({ sensitive, errorProne });
   }),
-  ...(['submit', 'reject', 'offline'] as const).map((action) => mock(cmsContentContract[action], ({ params, body, ok }) => {
-    const content = assertMockCmsCas(params.id, body.expectedVersion);
-    if (content.lockedAt) return locked('内容已被持久锁定', { status: 423 });
-    if (action === 'submit') {
-      if (content.editorialStatus === 'pending') return badRequest('该工作稿已在审核中', { status: 400 });
-      validateMockCmsTaxonomySelection(content, true);
-      startMockCmsWorkflow(content);
-      content.version += 1;
-      const revision = freezeMockCmsRevision(content.id, 'submission');
-      content.submittedRevisionId = revision.id;
-      content.editorialStatus = 'pending';
-      bindMockCmsReview(getMockCmsCurrentInstanceId(content), revision.id);
-    } else if (action === 'reject') {
-      assertMockCmsManualAudit(content);
-      if (content.editorialStatus !== 'pending') return badRequest('仅待审核稿件可以驳回', { status: 400 });
-      content.editorialStatus = 'rejected';
-      content.rejectReason = 'reason' in body ? body.reason : '驳回';
-      content.version += 1;
-    } else {
-      submitMockCmsWithdrawal(content.id);
-      content.version += 1;
-    }
-    content.updatedAt = mockDateTime();
-    mockCmsContentOpLogs.push({ id: getNextCmsContentOpLogId(), contentId: content.id, action, actionLabel: action === 'submit' ? '提交审核' : action === 'reject' ? '驳回' : '下线', detail: null, operatorId: 1, operatorName: 'admin', createdAt: mockDateTime() });
-    return ok(content, '操作已提交');
-  })),
+  ...(['submit', 'reject', 'offline'] as const).map((action) =>
+    mock(cmsContentContract[action], ({ params, body, ok }) => {
+      const content = assertMockCmsCas(params.id, body.expectedVersion);
+      if (content.lockedAt) return locked('内容已被持久锁定', { status: 423 });
+      if (action === 'submit') {
+        if (content.editorialStatus === 'pending') return badRequest('该工作稿已在审核中', { status: 400 });
+        validateMockCmsTaxonomySelection(content, true);
+        startMockCmsWorkflow(content);
+        content.version += 1;
+        const revision = freezeMockCmsRevision(content.id, 'submission');
+        content.submittedRevisionId = revision.id;
+        content.editorialStatus = 'pending';
+        bindMockCmsReview(getMockCmsCurrentInstanceId(content), revision.id);
+      } else if (action === 'reject') {
+        assertMockCmsManualAudit(content);
+        if (content.editorialStatus !== 'pending') return badRequest('仅待审核稿件可以驳回', { status: 400 });
+        content.editorialStatus = 'rejected';
+        content.rejectReason = 'reason' in body ? body.reason : '驳回';
+        content.version += 1;
+      } else {
+        submitMockCmsWithdrawal(content.id);
+        content.version += 1;
+      }
+      content.updatedAt = mockDateTime();
+      mockCmsContentOpLogs.push({
+        id: getNextCmsContentOpLogId(),
+        contentId: content.id,
+        action,
+        actionLabel: action === 'submit' ? '提交审核' : action === 'reject' ? '驳回' : '下线',
+        detail: null,
+        operatorId: 1,
+        operatorName: 'admin',
+        createdAt: mockDateTime(),
+      });
+      return ok(content, '操作已提交');
+    }),
+  ),
   mock(cmsContentContract.create, ({ body, ok }) => {
-    validateMockCmsTaxonomySelection({ siteId: body.siteId, modelId: body.modelId ?? null, tagIds: body.tagIds }, false);
+    validateMockCmsTaxonomySelection(
+      { siteId: body.siteId, modelId: body.modelId ?? null, tagIds: body.tagIds },
+      false,
+    );
     const now = mockDateTime();
     const content: MockContent = {
       id: getNextCmsContentId(),
@@ -785,9 +986,18 @@ export const cmsHandlers = [
       isRecommend: body.isRecommend,
       isHot: body.isHot,
       status: 'draft',
-      editorialStatus: 'draft', publishedRevisionId: null, submittedRevisionId: null, approvedRevisionId: null, hasUnpublishedChanges: true,
-      ownerId: body.ownerId ?? null, locale: body.locale, dueAt: body.dueAt ?? null, translationOfId: null, sourceRevisionId: null,
-      extraChannelIds: body.extraChannelIds, relatedIds: body.relatedIds,
+      editorialStatus: 'draft',
+      publishedRevisionId: null,
+      submittedRevisionId: null,
+      approvedRevisionId: null,
+      hasUnpublishedChanges: true,
+      ownerId: body.ownerId ?? null,
+      locale: body.locale,
+      dueAt: body.dueAt ?? null,
+      translationOfId: null,
+      sourceRevisionId: null,
+      extraChannelIds: body.extraChannelIds,
+      relatedIds: body.relatedIds,
       rejectReason: null,
       publishedAt: null,
       scheduledAt: body.scheduledAt ?? null,
@@ -816,20 +1026,35 @@ export const cmsHandlers = [
     };
     mockCmsContents.push(content);
     mockCmsContentOpLogs.push({
-      id: getNextCmsContentOpLogId(), contentId: content.id, action: 'created', actionLabel: '创建',
-      detail: null, operatorId: 1, operatorName: 'admin', createdAt: now,
+      id: getNextCmsContentOpLogId(),
+      contentId: content.id,
+      action: 'created',
+      actionLabel: '创建',
+      detail: null,
+      operatorId: 1,
+      operatorName: 'admin',
+      createdAt: now,
     });
     return ok(content, '创建成功');
   }),
-  mock(cmsContentContract.update, ({ params, body, ok }) => ok(saveMockCmsWorkingContent(params.id, body, body.expectedVersion, body.saveMode), '工作稿已保存')),
+  mock(cmsContentContract.update, ({ params, body, ok }) =>
+    ok(saveMockCmsWorkingContent(params.id, body, body.expectedVersion, body.saveMode), '工作稿已保存'),
+  ),
   mock(cmsContentContract.preparePublication, ({ params, body, ok }) => {
     const content = assertMockCmsCas(params.id, body.expectedVersion);
     assertMockCmsManualAudit(content);
     if (content.lockedAt || content.archivedAt) return conflict('内容已锁定或归档', { status: 409 });
-    const revisionId = content.editorialStatus === 'pending' ? content.submittedRevisionId : content.editorialStatus === 'approved' ? content.approvedRevisionId : null;
+    const revisionId =
+      content.editorialStatus === 'pending'
+        ? content.submittedRevisionId
+        : content.editorialStatus === 'approved'
+          ? content.approvedRevisionId
+          : null;
     validateMockCmsTaxonomySelection(revisionId ? getMockCmsRevisionContent(revisionId) : content, true);
     content.approvedRevisionId = revisionId ?? freezeMockCmsRevision(params.id, 'publication').id;
-    content.editorialStatus = 'approved'; content.version += 1; content.hasUnpublishedChanges = true;
+    content.editorialStatus = 'approved';
+    content.version += 1;
+    content.hasUnpublishedChanges = true;
     return ok(content, '已批准，待加入发布单');
   }),
   mock(cmsContentContract.lock, ({ params, body, ok }) => {
@@ -843,8 +1068,14 @@ export const cmsHandlers = [
     content.scheduledAt = null;
     content.version += 1;
     mockCmsContentOpLogs.push({
-      id: getNextCmsContentOpLogId(), contentId: content.id, action: 'locked', actionLabel: '持久锁定',
-      detail: content.lockReason, operatorId: 1, operatorName: 'admin', createdAt: mockDateTime(),
+      id: getNextCmsContentOpLogId(),
+      contentId: content.id,
+      action: 'locked',
+      actionLabel: '持久锁定',
+      detail: content.lockReason,
+      operatorId: 1,
+      operatorName: 'admin',
+      createdAt: mockDateTime(),
     });
     return ok({ lockedAt, lockedBy: content.lockedBy, lockReason: content.lockReason }, '锁定成功');
   }),
@@ -856,8 +1087,14 @@ export const cmsHandlers = [
     content.lockReason = null;
     content.version += 1;
     mockCmsContentOpLogs.push({
-      id: getNextCmsContentOpLogId(), contentId: content.id, action: 'unlocked', actionLabel: '解除锁定',
-      detail: null, operatorId: 1, operatorName: 'admin', createdAt: mockDateTime(),
+      id: getNextCmsContentOpLogId(),
+      contentId: content.id,
+      action: 'unlocked',
+      actionLabel: '解除锁定',
+      detail: null,
+      operatorId: 1,
+      operatorName: 'admin',
+      createdAt: mockDateTime(),
     });
     return ok(null, '解锁成功');
   }),
@@ -867,18 +1104,32 @@ export const cmsHandlers = [
   mock(cmsContentContract.previewLink, ({ params, ok }) => {
     const revision = freezeMockCmsRevision(params.id, 'preview');
     const grantId = crypto.randomUUID();
-    return ok({ url: `/__cms/main/preview/${params.id}?revision=${revision.id}&grant=${grantId}`, expiresAt: new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString(), revisionId: revision.id, grantId }, '固定版本预览已创建');
+    return ok(
+      {
+        url: `/__cms/main/preview/${params.id}?revision=${revision.id}&grant=${grantId}`,
+        expiresAt: new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString(),
+        revisionId: revision.id,
+        grantId,
+      },
+      '固定版本预览已创建',
+    );
   }),
-  mock(cmsContentContract.revokePreview, ({ params, ok }) => { getMockCmsWorkingContent(params.id); return ok(null, '预览链接已撤销'); }),
+  mock(cmsContentContract.revokePreview, ({ params, ok }) => {
+    getMockCmsWorkingContent(params.id);
+    return ok(null, '预览链接已撤销');
+  }),
   // ─── 操作日志时间线 ──────────────────────────────────────────────────────
   mock(cmsContentContract.opLogs, ({ params, ok }) =>
-    ok(mockCmsContentOpLogs.filter((l) => l.contentId === params.id).sort((a, b) => b.id - a.id))),
+    ok(mockCmsContentOpLogs.filter((l) => l.contentId === params.id).sort((a, b) => b.id - a.id)),
+  ),
 
   // ═══ 标签 ═══════════════════════════════════════════════════════════════
   mock(cmsTagContract.all, ({ query, ok }) => ok(mockCmsTags.filter((t) => t.siteId === query.siteId))),
   mock(cmsTagContract.list, ({ query, ok, paginate }) => {
     const { siteId, keyword, groupName, vocabularyId } = query;
-    let list = mockCmsTags.filter((t) => t.siteId === siteId && (vocabularyId === undefined || t.vocabularyId === vocabularyId));
+    let list = mockCmsTags.filter(
+      (t) => t.siteId === siteId && (vocabularyId === undefined || t.vocabularyId === vocabularyId),
+    );
     list = filterByKeyword(list, keyword, [(t) => t.name, (t) => t.slug]);
     list = filterByKeyword(list, groupName, [(t) => t.groupName]);
     return ok(paginate(list));
@@ -891,25 +1142,53 @@ export const cmsHandlers = [
   mock(cmsTagContract.create, async ({ body, ok }) => {
     await validateMockCmsTermPlacement(body.siteId, body);
     const slug = body.slug?.trim() || slugifyName(body.name, 100);
-    if (mockCmsTags.some(row => row.siteId === body.siteId && (row.name === body.name || row.slug === slug))) return conflict('同站点下名称或标识已存在', { status: 409 });
+    if (mockCmsTags.some((row) => row.siteId === body.siteId && (row.name === body.name || row.slug === slug)))
+      return conflict('同站点下名称或标识已存在', { status: 409 });
     const now = mockDateTime();
-    const row = { ...body, slug, id: getNextCmsTagId(), groupName: body.groupName ?? null, vocabularyId: body.vocabularyId ?? null, parentId: body.parentId ?? null, contentCount: 0, createdAt: now, updatedAt: now };
+    const row = {
+      ...body,
+      slug,
+      id: getNextCmsTagId(),
+      groupName: body.groupName ?? null,
+      vocabularyId: body.vocabularyId ?? null,
+      parentId: body.parentId ?? null,
+      contentCount: 0,
+      createdAt: now,
+      updatedAt: now,
+    };
     mockCmsTags.push(row);
     stageMockCmsConfigurationDraft(row.siteId);
     return ok(row, '创建成功');
   }),
   mock(cmsTagContract.update, async ({ params, body, ok }) => {
     const row = requireItem(mockCmsTags, params.id, '标签不存在', { status: 404 });
-    const candidateSlug = body.slug === undefined ? row.slug : body.slug.trim() || slugifyName(body.name ?? row.name, 100);
+    const candidateSlug =
+      body.slug === undefined ? row.slug : body.slug.trim() || slugifyName(body.name ?? row.name, 100);
     const candidate = { ...row, ...body, slug: candidateSlug };
     await validateMockCmsTermPlacement(row.siteId, candidate, row.id);
-    if (mockCmsTags.some(item => item.id !== row.id && item.siteId === row.siteId && (item.name === candidate.name || item.slug === candidate.slug))) return conflict('同站点下名称或标识已存在', { status: 409 });
-    Object.assign(row, body, { slug: candidateSlug }, { updatedAt: mockDateTime() }); stageMockCmsConfigurationDraft(row.siteId); return ok(row);
+    if (
+      mockCmsTags.some(
+        (item) =>
+          item.id !== row.id &&
+          item.siteId === row.siteId &&
+          (item.name === candidate.name || item.slug === candidate.slug),
+      )
+    )
+      return conflict('同站点下名称或标识已存在', { status: 409 });
+    Object.assign(row, body, { slug: candidateSlug }, { updatedAt: mockDateTime() });
+    stageMockCmsConfigurationDraft(row.siteId);
+    return ok(row);
   }),
   mock(cmsTagContract.remove, ({ params, ok }) => {
     const current = requireItem(mockCmsTags, params.id, '标签不存在', { status: 404 });
-    if (mockCmsTags.some(term => term.parentId === current.id)) return conflict('请先处理子词条', { status: 409 });
-    if (mockCmsContents.some(content => content.tagIds.includes(current.id) || getMockCmsPublishedContent(content.id)?.tagIds?.includes(current.id))) return conflict('标签或词条仍被内容使用，请先调整内容分类', { status: 409 });
+    if (mockCmsTags.some((term) => term.parentId === current.id)) return conflict('请先处理子词条', { status: 409 });
+    if (
+      mockCmsContents.some(
+        (content) =>
+          content.tagIds.includes(current.id) || getMockCmsPublishedContent(content.id)?.tagIds?.includes(current.id),
+      )
+    )
+      return conflict('标签或词条仍被内容使用，请先调整内容分类', { status: 409 });
     const tag = removeItem(mockCmsTags, params.id, '标签不存在', { status: 404 });
     stageMockCmsConfigurationDraft(tag.siteId);
     return ok(null, '删除成功');
@@ -920,11 +1199,15 @@ export const cmsHandlers = [
     const { siteId, keyword } = query;
     let list = mockCmsFriendLinkGroups.filter((g) => g.siteId === siteId);
     list = filterByKeyword(list, keyword, [(g) => g.name, (g) => g.code]);
-    const withCount = list.map((g) => ({ ...g, linkCount: mockCmsFriendLinks.filter((l) => l.groupId === g.id).length }));
+    const withCount = list.map((g) => ({
+      ...g,
+      linkCount: mockCmsFriendLinks.filter((l) => l.groupId === g.id).length,
+    }));
     return ok(paginate(withCount));
   }),
   mock(cmsFriendLinkContract.groupAll, ({ query, ok }) =>
-    ok(mockCmsFriendLinkGroups.filter((g) => g.siteId === query.siteId && g.status === 'enabled'))),
+    ok(mockCmsFriendLinkGroups.filter((g) => g.siteId === query.siteId && g.status === 'enabled')),
+  ),
   mock(cmsFriendLinkContract.groupCreate, ({ body, ok }) => {
     const now = mockDateTime();
     const group = {
@@ -956,7 +1239,10 @@ export const cmsHandlers = [
     const group = requireItem(mockCmsFriendLinkGroups, id, '友链分组不存在', { status: 404 });
     removeByIds(mockCmsFriendLinkGroups, [id]);
     for (const link of mockCmsFriendLinks) {
-      if (link.groupId === id) { link.groupId = null; link.groupName = null; }
+      if (link.groupId === id) {
+        link.groupId = null;
+        link.groupName = null;
+      }
     }
     stageMockCmsConfigurationDraft(group.siteId);
     return ok(null, '删除成功');
@@ -1020,15 +1306,17 @@ export const cmsHandlers = [
       totalItems: 3 + mockCmsChannels.filter((c) => c.siteId === siteId).length + contentCount,
       itemDelayMs: 400,
     });
-    mockCmsPublishingTasks.unshift(Object.assign(task, {
-      siteId,
-      siteName: site.name,
-      siteIds: [siteId],
-      siteNames: [site.name],
-      targetType: 'site' as const,
-      artifactCount: 0,
-      failedArtifactCount: 0,
-    }));
+    mockCmsPublishingTasks.unshift(
+      Object.assign(task, {
+        siteId,
+        siteName: site.name,
+        siteIds: [siteId],
+        siteNames: [site.name],
+        targetType: 'site' as const,
+        artifactCount: 0,
+        failedArtifactCount: 0,
+      }),
+    );
     return ok(task, '任务已提交，可在任务中心查看进度');
   }),
   mock(cmsSearchContract.reindex, ({ body, ok }) => {
@@ -1054,7 +1342,10 @@ export const cmsHandlers = [
       const d = new Date();
       d.setDate(d.getDate() - (13 - i));
       const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-      return { date: key, count: key === today ? contents.filter((c) => c.status === 'published').length : (i % 5 === 0 ? 1 : 0) };
+      return {
+        date: key,
+        count: key === today ? contents.filter((c) => c.status === 'published').length : i % 5 === 0 ? 1 : 0,
+      };
     });
     const channelCounts = new Map<number, number>();
     for (const c of contents) channelCounts.set(c.channelId, (channelCounts.get(c.channelId) ?? 0) + 1);
@@ -1088,7 +1379,11 @@ export const cmsHandlers = [
           commentCount: mockCmsComments.filter((m) => m.contentId === c.id).length,
         })),
       channelDistribution: [...channelCounts.entries()]
-        .map(([channelId, count]) => ({ channelId, channelName: mockCmsChannels.find((ch) => ch.id === channelId)?.name ?? `栏目 ${channelId}`, count }))
+        .map(([channelId, count]) => ({
+          channelId,
+          channelName: mockCmsChannels.find((ch) => ch.id === channelId)?.name ?? `栏目 ${channelId}`,
+          count,
+        }))
         .sort((a, b) => b.count - a.count)
         .slice(0, 10),
       contentTypeDistribution: [...typeCounts.entries()].map(([contentType, count]) => ({ contentType, count })),
@@ -1099,8 +1394,12 @@ export const cmsHandlers = [
   mock(cmsSearchContract.test, ({ query, ok, paginate }) => {
     const { siteId, keyword: kw } = query;
     const hits = mockCmsContents
-      .filter((c) => c.siteId === siteId && c.status === 'published'
-        && (c.title.includes(kw) || (c.summary ?? '').includes(kw) || (c.body ?? '').includes(kw)))
+      .filter(
+        (c) =>
+          c.siteId === siteId &&
+          c.status === 'published' &&
+          (c.title.includes(kw) || (c.summary ?? '').includes(kw) || (c.body ?? '').includes(kw)),
+      )
       .map((c, i) => ({
         id: c.id,
         siteId: c.siteId,
@@ -1134,23 +1433,48 @@ export const cmsP2Handlers = [
   // ─── 内容版本 ───────────────────────────────────────────────────────────────
   mock(cmsContentContract.versions, ({ params, paginate, ok }) => {
     getMockCmsWorkingContent(params.id);
-    return ok(paginate(mockCmsContentVersions.filter((version) => version.contentId === params.id).map(({ snapshot: _snapshot, ...summary }) => summary)));
+    return ok(
+      paginate(
+        mockCmsContentVersions
+          .filter((version) => version.contentId === params.id)
+          .map(({ snapshot: _snapshot, ...summary }) => summary),
+      ),
+    );
   }),
   mock(cmsContentContract.version, ({ params, ok }) => {
     const revision = getMockCmsRevision(params.versionId);
     if (!revision || revision.contentId !== params.id) return notFound('版本不存在', { status: 404 });
     return ok(revision);
   }),
-  mock(cmsContentContract.restoreVersion, ({ params, body, ok }) => ok(restoreMockCmsRevision(params.id, params.versionId, body.expectedVersion), '已恢复为工作稿')),
+  mock(cmsContentContract.restoreVersion, ({ params, body, ok }) =>
+    ok(restoreMockCmsRevision(params.id, params.versionId, body.expectedVersion), '已恢复为工作稿'),
+  ),
   mock(cmsContentContract.versionDiff, ({ params, ok }) => {
     const content = getMockCmsWorkingContent(params.id);
     const revision = getMockCmsRevision(params.versionId);
     if (!revision || revision.contentId !== params.id) return notFound('版本不存在', { status: 404 });
     const current = content as unknown as Record<string, unknown>;
     const previousDocument = cmsBodyDocumentSchema.safeParse(revision.snapshot.bodyDocument);
-    return ok(Object.entries(revision.snapshot).filter(([field, value]) => field !== 'bodyDocument' && JSON.stringify(value) !== JSON.stringify(current[field])).map(([field, value]) => ({ field, label: field, before: value ?? null, after: current[field] ?? null,
-      ...(field === 'body' ? { bodyChanges: diffCmsDocumentBlocks(previousDocument.success ? previousDocument.data : null, content.bodyDocument) } : {}),
-    })));
+    return ok(
+      Object.entries(revision.snapshot)
+        .filter(
+          ([field, value]) => field !== 'bodyDocument' && JSON.stringify(value) !== JSON.stringify(current[field]),
+        )
+        .map(([field, value]) => ({
+          field,
+          label: field,
+          before: value ?? null,
+          after: current[field] ?? null,
+          ...(field === 'body'
+            ? {
+                bodyChanges: diffCmsDocumentBlocks(
+                  previousDocument.success ? previousDocument.data : null,
+                  content.bodyDocument,
+                ),
+              }
+            : {}),
+        })),
+    );
   }),
 
   // ─── SEO：重定向 ────────────────────────────────────────────────────────────
@@ -1177,7 +1501,11 @@ export const cmsP2Handlers = [
     return ok(row, '创建成功');
   }),
   mock(cmsSeoContract.redirectUpdate, ({ params, body, ok }) => {
-    const item = updateItem(mockCmsRedirects, params.id, body, { notFoundMessage: '重定向规则不存在', now: mockDateTime, init: { status: 404 } });
+    const item = updateItem(mockCmsRedirects, params.id, body, {
+      notFoundMessage: '重定向规则不存在',
+      now: mockDateTime,
+      init: { status: 404 },
+    });
     return ok(item, '更新成功');
   }),
   mock(cmsSeoContract.redirectRemove, ({ params, ok }) => {
@@ -1210,7 +1538,11 @@ export const cmsP2Handlers = [
     return ok(row, '创建成功');
   }),
   mock(cmsSeoContract.linkWordUpdate, ({ params, body, ok }) => {
-    const item = updateItem(mockCmsLinkWords, params.id, body, { notFoundMessage: '内链词不存在', now: mockDateTime, init: { status: 404 } });
+    const item = updateItem(mockCmsLinkWords, params.id, body, {
+      notFoundMessage: '内链词不存在',
+      now: mockDateTime,
+      init: { status: 404 },
+    });
     stageMockCmsConfigurationDraft(item.siteId);
     return ok(item, '更新成功');
   }),
@@ -1234,16 +1566,22 @@ export const cmsP2Handlers = [
       response: '{"success":' + body.urls.length + ',"remain":99}',
       createdAt: now,
     });
-    return ok([
-      { engine: 'baidu', submitted: true },
-      { engine: 'indexnow', submitted: false, reason: 'Demo 模式未配置 IndexNow Key' },
-    ], '推送完成');
+    return ok(
+      [
+        { engine: 'baidu', submitted: true },
+        { engine: 'indexnow', submitted: false, reason: 'Demo 模式未配置 IndexNow Key' },
+      ],
+      '推送完成',
+    );
   }),
-  mock(cmsSeoContract.pushLogs, ({ query, ok, paginate }) => ok(paginate(mockCmsPushLogs.filter((l) => l.siteId === query.siteId)))),
+  mock(cmsSeoContract.pushLogs, ({ query, ok, paginate }) =>
+    ok(paginate(mockCmsPushLogs.filter((l) => l.siteId === query.siteId))),
+  ),
 
   // ─── 评论 ───────────────────────────────────────────────────────────────────
   mock(cmsCommentContract.pendingCount, ({ query, ok }) =>
-    ok({ count: mockCmsComments.filter((c) => c.siteId === query.siteId && c.status === 'pending').length })),
+    ok({ count: mockCmsComments.filter((c) => c.siteId === query.siteId && c.status === 'pending').length }),
+  ),
   mock(cmsCommentContract.list, ({ query, ok, paginate }) => {
     const { siteId, status, source } = query;
     let list = mockCmsComments.filter((c) => c.siteId === siteId);
@@ -1253,14 +1591,18 @@ export const cmsP2Handlers = [
     const sortBy = query.sortBy;
     const sorted = sortBy
       ? [...list].sort((a, b) => {
-        const direction = query.sortOrder === 'asc' ? 1 : -1;
-        const va = a[sortBy];
-        const vb = b[sortBy];
-        if (va == null && vb == null) return b.id - a.id;
-        if (va == null) return 1;
-        if (vb == null) return -1;
-        return direction * (typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb))) || b.id - a.id;
-      })
+          const direction = query.sortOrder === 'asc' ? 1 : -1;
+          const va = a[sortBy];
+          const vb = b[sortBy];
+          if (va == null && vb == null) return b.id - a.id;
+          if (va == null) return 1;
+          if (vb == null) return -1;
+          return (
+            direction *
+              (typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb))) ||
+            b.id - a.id
+          );
+        })
       : [...list].sort((a, b) => b.id - a.id);
     return ok(paginate(sorted));
   }),
@@ -1283,10 +1625,12 @@ export const cmsP2Handlers = [
 
   // ─── 素材中心 ─────────────────────────────────────────────────────────────
   mock(cmsResourceContract.folders, ({ query, ok }) => {
-    const rows = mockCmsResourceFolders.filter((folder) => folder.siteId === query.siteId).map((folder) => ({
-      ...folder,
-      resourceCount: mockCmsResources.filter((resource) => resource.folderId === folder.id).length,
-    }));
+    const rows = mockCmsResourceFolders
+      .filter((folder) => folder.siteId === query.siteId)
+      .map((folder) => ({
+        ...folder,
+        resourceCount: mockCmsResources.filter((resource) => resource.folderId === folder.id).length,
+      }));
     return ok(rows);
   }),
   mock(cmsResourceContract.folderCreate, ({ body, ok }) => {
@@ -1304,35 +1648,50 @@ export const cmsP2Handlers = [
     return ok(folder, '创建成功');
   }),
   mock(cmsResourceContract.folderUpdate, ({ params, body, ok }) => {
-    const folder = updateItem(mockCmsResourceFolders, params.id, body, { notFoundMessage: '素材文件夹不存在', now: mockDateTime, init: { status: 404 } });
+    const folder = updateItem(mockCmsResourceFolders, params.id, body, {
+      notFoundMessage: '素材文件夹不存在',
+      now: mockDateTime,
+      init: { status: 404 },
+    });
     return ok(folder, '更新成功');
   }),
   mock(cmsResourceContract.folderRemove, ({ params, ok }) => {
     const { id } = params;
-    if (mockCmsResourceFolders.some((folder) => folder.parentId === id) || mockCmsResources.some((resource) => resource.folderId === id)) {
+    if (
+      mockCmsResourceFolders.some((folder) => folder.parentId === id) ||
+      mockCmsResources.some((resource) => resource.folderId === id)
+    ) {
       return badRequest('文件夹非空，请先移动其中的子文件夹和素材', { status: 400 });
     }
     removeItem(mockCmsResourceFolders, id, '素材文件夹不存在', { status: 404 });
     return ok(null, '删除成功');
   }),
-  mock(cmsResourceContract.governance, ({ body, ok }) => ok(createProgressingMockTask({
-    taskType: 'cms-resource-governance',
-    title: body.operation === 'scan' ? 'CMS 孤立素材扫描' : 'CMS 孤立素材清理',
-    payload: body,
-    totalItems: mockCmsResources.filter((resource) => resource.siteId === body.siteId).length || 1,
-    itemDelayMs: 250,
-  }), '任务已提交')),
+  mock(cmsResourceContract.governance, ({ body, ok }) =>
+    ok(
+      createProgressingMockTask({
+        taskType: 'cms-resource-governance',
+        title: body.operation === 'scan' ? 'CMS 孤立素材扫描' : 'CMS 孤立素材清理',
+        payload: body,
+        totalItems: mockCmsResources.filter((resource) => resource.siteId === body.siteId).length || 1,
+        itemDelayMs: 250,
+      }),
+      '任务已提交',
+    ),
+  ),
   mock(cmsResourceContract.move, ({ body, ok }) => {
     for (const resource of mockCmsResources) {
       if (body.ids.includes(resource.id) && resource.siteId === body.siteId) resource.folderId = body.folderId;
     }
-    return ok(createProgressingMockTask({
-      taskType: 'cms-resource-governance',
-      title: 'CMS 素材批量移动',
-      payload: { ...body, operation: 'move' },
-      totalItems: body.ids.length || 1,
-      itemDelayMs: 150,
-    }), '移动任务已提交');
+    return ok(
+      createProgressingMockTask({
+        taskType: 'cms-resource-governance',
+        title: 'CMS 素材批量移动',
+        payload: { ...body, operation: 'move' },
+        totalItems: body.ids.length || 1,
+        itemDelayMs: 150,
+      }),
+      '移动任务已提交',
+    );
   }),
   mock(cmsResourceContract.references, ({ params, ok }) => {
     const res = requireItem(mockCmsResources, params.id, '素材不存在', { status: 404 });
@@ -1348,24 +1707,33 @@ export const cmsP2Handlers = [
     const sortBy = query.sortBy;
     const sortedRows = sortBy
       ? [...list].sort((a, b) => {
-        const direction = query.sortOrder === 'asc' ? 1 : -1;
-        const va = a[sortBy];
-        const vb = b[sortBy];
-        if (va == null && vb == null) return b.id - a.id;
-        if (va == null) return 1;
-        if (vb == null) return -1;
-        return direction * (typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb))) || b.id - a.id;
-      })
+          const direction = query.sortOrder === 'asc' ? 1 : -1;
+          const va = a[sortBy];
+          const vb = b[sortBy];
+          if (va == null && vb == null) return b.id - a.id;
+          if (va == null) return 1;
+          if (vb == null) return -1;
+          return (
+            direction *
+              (typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb))) ||
+            b.id - a.id
+          );
+        })
       : [...list].sort((a, b) => b.id - a.id);
-    const sorted = sortedRows
-      .map((r) => ({ ...mockCmsResourceWithMedia(r), refCount: collectMockResourceRefs(r).length }));
+    const sorted = sortedRows.map((r) => ({
+      ...mockCmsResourceWithMedia(r),
+      refCount: collectMockResourceRefs(r).length,
+    }));
     return ok(paginate(sorted));
   }),
   mock(cmsResourceContract.selection, ({ query, ok }) => {
     const match = /^cms-res:\/\/([1-9]\d*)$/.exec(query.value);
-    const selected = mockCmsResources.find((resource) => resource.siteId === query.siteId
-      && matchesFilter(resource.type, query.type)
-      && (match ? resource.id === Number(match[1]) : resource.url === query.value));
+    const selected = mockCmsResources.find(
+      (resource) =>
+        resource.siteId === query.siteId &&
+        matchesFilter(resource.type, query.type) &&
+        (match ? resource.id === Number(match[1]) : resource.url === query.value),
+    );
     return ok(selected ? mockCmsResourceWithMedia(selected) : null);
   }),
   mock(cmsResourceContract.upload, ({ query, body, ok }) => {
@@ -1386,7 +1754,10 @@ export const cmsP2Handlers = [
       folderId,
       type,
       name: file.name,
-      url: type === 'image' ? `${import.meta.env.BASE_URL}avatars/avatar-${String(idx).padStart(2, '0')}.svg` : `/files/${file.name}`,
+      url:
+        type === 'image'
+          ? `${import.meta.env.BASE_URL}avatars/avatar-${String(idx).padStart(2, '0')}.svg`
+          : `/files/${file.name}`,
       thumbUrl: null,
       fileId: null,
       size: file.size,
@@ -1435,19 +1806,27 @@ export const cmsP2Handlers = [
     // 句柄化后素材 id 是稳定引用，换文件只改素材行本身，站内引用无需改动
     const idx = Math.floor(Math.random() * 12) + 1;
     res.name = file.name;
-    res.url = res.type === 'image' ? `${import.meta.env.BASE_URL}avatars/avatar-${String(idx).padStart(2, '0')}.svg` : `/files/${file.name}`;
+    res.url =
+      res.type === 'image'
+        ? `${import.meta.env.BASE_URL}avatars/avatar-${String(idx).padStart(2, '0')}.svg`
+        : `/files/${file.name}`;
     res.size = file.size;
     res.mimeType = file.type || res.mimeType;
     res.updatedAt = mockDateTime();
     return ok(res, '替换成功，引用该素材的位置将自动指向新文件');
   }),
-  mock(cmsResourceContract.rebuildRefs, ({ body, ok }) => ok(createProgressingMockTask({
-    taskType: 'cms-resource-ref-rebuild',
-    title: 'CMS 素材引用索引重建',
-    payload: body,
-    totalItems: 9,
-    itemDelayMs: 150,
-  }), '任务已提交')),
+  mock(cmsResourceContract.rebuildRefs, ({ body, ok }) =>
+    ok(
+      createProgressingMockTask({
+        taskType: 'cms-resource-ref-rebuild',
+        title: 'CMS 素材引用索引重建',
+        payload: body,
+        totalItems: 9,
+        itemDelayMs: 150,
+      }),
+      '任务已提交',
+    ),
+  ),
   mock(cmsResourceContract.batchDelete, ({ body, ok }) => {
     const { ids } = body;
     for (const id of ids) {
@@ -1463,10 +1842,16 @@ export const cmsP2Handlers = [
   }),
 
   // ─── 广告 ───────────────────────────────────────────────────────────────────
-  mock(cmsAdContract.slots, ({ query, ok }) => ok(mockCmsAdSlots.filter((s) => s.siteId === query.siteId).map((s) => ({
-    ...s,
-    adCount: mockCmsAds.filter((a) => a.slotId === s.id).length,
-  })))),
+  mock(cmsAdContract.slots, ({ query, ok }) =>
+    ok(
+      mockCmsAdSlots
+        .filter((s) => s.siteId === query.siteId)
+        .map((s) => ({
+          ...s,
+          adCount: mockCmsAds.filter((a) => a.slotId === s.id).length,
+        })),
+    ),
+  ),
   mock(cmsAdContract.slotCreate, ({ body, ok }) => {
     const now = mockDateTime();
     const row = {
@@ -1484,7 +1869,11 @@ export const cmsP2Handlers = [
     return ok(row, '创建成功');
   }),
   mock(cmsAdContract.slotUpdate, ({ params, body, ok }) => {
-    const item = updateItem(mockCmsAdSlots, params.id, body, { notFoundMessage: '广告位不存在', now: mockDateTime, init: { status: 404 } });
+    const item = updateItem(mockCmsAdSlots, params.id, body, {
+      notFoundMessage: '广告位不存在',
+      now: mockDateTime,
+      init: { status: 404 },
+    });
     stageMockCmsConfigurationDraft(item.siteId);
     return ok(item, '更新成功');
   }),
@@ -1554,7 +1943,8 @@ export const cmsP2Handlers = [
   }),
   mock(cmsFormContract.deleteSubmissions, ({ params, body, ok }) => {
     syncMockCmsFeedbackSubmissions();
-    if (mockCmsFeedback.some((row) => row.formId === params.id && body.ids.includes(row.submissionId))) return conflict('来信已经进入办理台账，不能删除办理证据', { status: 409 });
+    if (mockCmsFeedback.some((row) => row.formId === params.id && body.ids.includes(row.submissionId)))
+      return conflict('来信已经进入办理台账，不能删除办理证据', { status: 409 });
     for (const id of body.ids) {
       const idx = mockCmsFormSubmissions.findIndex((s) => s.formId === params.id && s.id === id);
       if (idx >= 0) mockCmsFormSubmissions.splice(idx, 1);
@@ -1565,7 +1955,13 @@ export const cmsP2Handlers = [
     const { siteId, keyword } = query;
     let list = mockCmsForms.filter((f) => f.siteId === siteId);
     list = filterByKeyword(list, keyword, [(f) => f.name]);
-    return ok(paginate(list.map((f) => redactMockForm({ ...f, submissionCount: mockCmsFormSubmissions.filter((s) => s.formId === f.id).length }))));
+    return ok(
+      paginate(
+        list.map((f) =>
+          redactMockForm({ ...f, submissionCount: mockCmsFormSubmissions.filter((s) => s.formId === f.id).length }),
+        ),
+      ),
+    );
   }),
   mock(cmsFormContract.create, ({ body, ok }) => {
     const now = mockDateTime();
@@ -1604,9 +2000,10 @@ export const cmsP2Handlers = [
   mock(cmsFormContract.update, ({ params, body, ok }) => {
     const item = requireItem(mockCmsForms, params.id, '表单不存在', { status: 404 });
     const { turnstileSecret, ...patch } = body;
-    const secretPatch = turnstileSecret === '' || turnstileSecret === CMS_SECRET_MASK || turnstileSecret === undefined
-      ? {}
-      : { turnstileSecret };
+    const secretPatch =
+      turnstileSecret === '' || turnstileSecret === CMS_SECRET_MASK || turnstileSecret === undefined
+        ? {}
+        : { turnstileSecret };
     Object.assign(item, patch, secretPatch, { updatedAt: mockDateTime() });
     stageMockCmsConfigurationDraft(item.siteId);
     return ok(redactMockForm(item), '更新成功');
@@ -1614,7 +2011,8 @@ export const cmsP2Handlers = [
   mock(cmsFormContract.remove, ({ params, ok }) => {
     const form = requireItem(mockCmsForms, params.id, '表单不存在', { status: 404 });
     syncMockCmsFeedbackSubmissions();
-    if (mockCmsFeedback.some((row) => row.formId === form.id)) return conflict('表单存在办理记录，不能删除办理证据', { status: 409 });
+    if (mockCmsFeedback.some((row) => row.formId === form.id))
+      return conflict('表单存在办理记录，不能删除办理证据', { status: 409 });
     removeByIds(mockCmsForms, [params.id]);
     stageMockCmsConfigurationDraft(form.siteId);
     return ok(null, '删除成功');
@@ -1630,7 +2028,14 @@ export const cmsP2Handlers = [
   ...mockResource(cmsSensitiveWordContract, {
     store: mockCmsSensitiveWords,
     notFound: '敏感词不存在',
-    create: (body, id, now) => ({ id, word: body.word, replaceWith: body.replaceWith ?? null, status: body.status, createdAt: now, updatedAt: now }),
+    create: (body, id, now) => ({
+      id,
+      word: body.word,
+      replaceWith: body.replaceWith ?? null,
+      status: body.status,
+      createdAt: now,
+      updatedAt: now,
+    }),
     exclude: ['list'],
   }),
 
@@ -1646,7 +2051,15 @@ export const cmsP2Handlers = [
     store: mockCmsErrorProneWords,
     notFound: '易错词不存在',
     unique: { field: 'word', message: '该易错词已存在' },
-    create: (body, id, now) => ({ id, word: body.word, correction: body.correction, status: body.status, remark: body.remark ?? null, createdAt: now, updatedAt: now }),
+    create: (body, id, now) => ({
+      id,
+      word: body.word,
+      correction: body.correction,
+      status: body.status,
+      remark: body.remark ?? null,
+      createdAt: now,
+      updatedAt: now,
+    }),
     exclude: ['list'],
   }),
 
@@ -1731,9 +2144,15 @@ export const cmsP2Handlers = [
       yesterday: { pv: yesterday.pv, uv: yesterday.uv, ips: Math.round(yesterday.uv * 0.9) },
       totalPv: trend.reduce((s, t) => s + t.pv, 0),
       trend,
-      topContents: mockCmsContents.filter((c) => c.status === 'published').slice(0, 10).map((c, i) => ({
-        contentId: c.id, title: c.title, pv: 320 - i * 40, uv: 210 - i * 26,
-      })),
+      topContents: mockCmsContents
+        .filter((c) => c.status === 'published')
+        .slice(0, 10)
+        .map((c, i) => ({
+          contentId: c.id,
+          title: c.title,
+          pv: 320 - i * 40,
+          uv: 210 - i * 26,
+        })),
       devices: [
         { deviceType: 'pc', pv: 1450 },
         { deviceType: 'mobile', pv: 980 },
@@ -1808,8 +2227,20 @@ export const cmsP2Handlers = [
       site: { name: site?.name ?? '演示站点', code: site?.code ?? 'demo' },
       resourceFolders: [],
       resources: [],
-      channels: [], tags: [], vocabularies: [], collections: [], contents: [], contentTags: [], contentChannels: [], contentRelations: [],
-      friendLinks: [], redirects: [], linkWords: [], adSlots: [], ads: [], forms: [],
+      channels: [],
+      tags: [],
+      vocabularies: [],
+      collections: [],
+      contents: [],
+      contentTags: [],
+      contentChannels: [],
+      contentRelations: [],
+      friendLinks: [],
+      redirects: [],
+      linkWords: [],
+      adSlots: [],
+      ads: [],
+      forms: [],
       pages: mockCmsPages.filter((page) => page.siteId === params.id),
       widgets: mockCmsWidgets.filter((widget) => widget.siteId === params.id),
       widgetSlots: mockCmsWidgetRefs.filter((ref) => ref.siteId === params.id && ref.ownerType === 'theme_slot'),
@@ -1822,24 +2253,52 @@ export const cmsP2Handlers = [
     });
   }),
   mock(cmsSiteContract.import, ({ body, ok }) => {
-    const pkg = body as { site?: { name?: string; code?: string }; widgets?: unknown[]; widgetSlots?: unknown[]; vocabularies?: unknown[]; collections?: unknown[] };
+    const pkg = body as {
+      site?: { name?: string; code?: string };
+      widgets?: unknown[];
+      widgetSlots?: unknown[];
+      vocabularies?: unknown[];
+      collections?: unknown[];
+    };
     const widgetCount = pkg.widgets?.length ?? 0;
     const skippedWidgetSlots = pkg.widgetSlots?.length ?? 0;
-    return ok({
-      siteId: 999,
-      siteName: pkg.site?.name ?? '导入站点',
-      siteCode: `${pkg.site?.code ?? 'imported'}-2`,
-      counts: {
-        channels: 0, tags: 0, vocabularies: pkg.vocabularies?.length ?? 0, collections: pkg.collections?.length ?? 0, contents: 0, friendLinks: 0, redirects: 0, linkWords: 0, adSlots: 0, ads: 0, forms: 0,
-        interactions: 0, interactionQuestions: 0, resourceFolders: 0, resources: 0, models: 0, modelFields: 0, friendLinkGroups: 0,
-        widgets: widgetCount, pages: 0,
+    return ok(
+      {
+        siteId: 999,
+        siteName: pkg.site?.name ?? '导入站点',
+        siteCode: `${pkg.site?.code ?? 'imported'}-2`,
+        counts: {
+          channels: 0,
+          tags: 0,
+          vocabularies: pkg.vocabularies?.length ?? 0,
+          collections: pkg.collections?.length ?? 0,
+          contents: 0,
+          friendLinks: 0,
+          redirects: 0,
+          linkWords: 0,
+          adSlots: 0,
+          ads: 0,
+          forms: 0,
+          interactions: 0,
+          interactionQuestions: 0,
+          resourceFolders: 0,
+          resources: 0,
+          models: 0,
+          modelFields: 0,
+          friendLinkGroups: 0,
+          widgets: widgetCount,
+          pages: 0,
+        },
+        skipped: { widgetSlots: skippedWidgetSlots },
+        warnings: [
+          ...(widgetCount > 0 ? [`已导入 ${widgetCount} 个页面部件并统一降级为草稿，请审核后重新发布`] : []),
+          ...(skippedWidgetSlots > 0
+            ? [`已跳过 ${skippedWidgetSlots} 个主题页面部件插槽绑定，请在部件发布后重新绑定`]
+            : []),
+        ],
       },
-      skipped: { widgetSlots: skippedWidgetSlots },
-      warnings: [
-        ...(widgetCount > 0 ? [`已导入 ${widgetCount} 个页面部件并统一降级为草稿，请审核后重新发布`] : []),
-        ...(skippedWidgetSlots > 0 ? [`已跳过 ${skippedWidgetSlots} 个主题页面部件插槽绑定，请在部件发布后重新绑定`] : []),
-      ],
-    }, '站点导入成功，内容已统一转为草稿');
+      '站点导入成功，内容已统一转为草稿',
+    );
   }),
 ];
 
@@ -1889,7 +2348,11 @@ export const cmsP3Handlers = [
     return ok(null, `已删除 ${ids.length} 个词条`);
   }),
   mock(cmsSearchContract.wordUpdate, ({ params, body, ok }) => {
-    const item = updateItem(mockCmsSearchWords, params.id, body, { notFoundMessage: '词条不存在', now: mockDateTime, init: { status: 404 } });
+    const item = updateItem(mockCmsSearchWords, params.id, body, {
+      notFoundMessage: '词条不存在',
+      now: mockDateTime,
+      init: { status: 404 },
+    });
     return ok(item, '更新成功');
   }),
   mock(cmsSearchContract.wordRemove, ({ params, ok }) => {
@@ -1898,14 +2361,28 @@ export const cmsP3Handlers = [
     return ok(null, '删除成功（当前站点词典已重建）');
   }),
 
-  mock(cmsSearchContract.hotwordGroups, ({ query, ok }) => ok(mockCmsHotwordGroups.filter((group) => group.siteId === query.siteId))),
+  mock(cmsSearchContract.hotwordGroups, ({ query, ok }) =>
+    ok(mockCmsHotwordGroups.filter((group) => group.siteId === query.siteId)),
+  ),
   mock(cmsSearchContract.hotwordGroupCreate, ({ body, ok }) => {
-    const row = { id: getNextCmsHotwordGroupId(), siteId: body.siteId, name: body.name, sort: body.sort, status: body.status, createdAt: mockDateTime(), updatedAt: mockDateTime() };
+    const row = {
+      id: getNextCmsHotwordGroupId(),
+      siteId: body.siteId,
+      name: body.name,
+      sort: body.sort,
+      status: body.status,
+      createdAt: mockDateTime(),
+      updatedAt: mockDateTime(),
+    };
     mockCmsHotwordGroups.push(row);
     return ok(row, '创建成功');
   }),
   mock(cmsSearchContract.hotwordGroupUpdate, ({ params, body, ok }) => {
-    const row = updateItem(mockCmsHotwordGroups, params.id, body, { notFoundMessage: '热词分组不存在', now: mockDateTime, init: { status: 404 } });
+    const row = updateItem(mockCmsHotwordGroups, params.id, body, {
+      notFoundMessage: '热词分组不存在',
+      now: mockDateTime,
+      init: { status: 404 },
+    });
     return ok(row, '更新成功');
   }),
   mock(cmsSearchContract.hotwordGroupRemove, ({ params, ok }) => {
@@ -1924,9 +2401,13 @@ export const cmsP3Handlers = [
   mock(cmsSearchContract.hotwordCreate, ({ body, ok }) => {
     const groupId = body.groupId ?? null;
     mockCmsHotKeywords.push({
-      id: getNextCmsHotwordId(), siteId: body.siteId, groupId,
+      id: getNextCmsHotwordId(),
+      siteId: body.siteId,
+      groupId,
       groupName: mockCmsHotwordGroups.find((group) => group.id === groupId)?.name ?? null,
-      keyword: body.keyword, count: 0, sort: body.sort,
+      keyword: body.keyword,
+      count: 0,
+      sort: body.sort,
       status: body.status,
     });
     return ok(null, '创建成功');
@@ -1951,8 +2432,15 @@ export const cmsP3Handlers = [
 
   // 内容批量操作
   mock(cmsContentContract.batchMove, ({ body, ok }) => {
-    for (const id of body.ids) { const item = assertMockCmsCas(id, body.expectedVersions[String(id)]); if (item.lockedAt) return locked('内容已被持久锁定', { status: 423 }); }
-    for (const id of body.ids) { const item = getMockCmsWorkingContent(id); item.version += 1; item.hasUnpublishedChanges = true; }
+    for (const id of body.ids) {
+      const item = assertMockCmsCas(id, body.expectedVersions[String(id)]);
+      if (item.lockedAt) return locked('内容已被持久锁定', { status: 423 });
+    }
+    for (const id of body.ids) {
+      const item = getMockCmsWorkingContent(id);
+      item.version += 1;
+      item.hasUnpublishedChanges = true;
+    }
     const { ids, channelId } = body;
     for (const c of mockCmsContents) {
       if (ids.includes(c.id)) c.channelId = channelId;
@@ -1961,8 +2449,15 @@ export const cmsP3Handlers = [
     return ok(null, `已移动 ${ids.length} 条内容`);
   }),
   mock(cmsContentContract.batchFlags, ({ body, ok }) => {
-    for (const id of body.ids) { const item = assertMockCmsCas(id, body.expectedVersions[String(id)]); if (item.lockedAt) return locked('内容已被持久锁定', { status: 423 }); }
-    for (const id of body.ids) { const item = getMockCmsWorkingContent(id); item.version += 1; item.hasUnpublishedChanges = true; }
+    for (const id of body.ids) {
+      const item = assertMockCmsCas(id, body.expectedVersions[String(id)]);
+      if (item.lockedAt) return locked('内容已被持久锁定', { status: 423 });
+    }
+    for (const id of body.ids) {
+      const item = getMockCmsWorkingContent(id);
+      item.version += 1;
+      item.hasUnpublishedChanges = true;
+    }
     const { ids } = body;
     for (const c of mockCmsContents) {
       if (!ids.includes(c.id)) continue;
@@ -1974,11 +2469,23 @@ export const cmsP3Handlers = [
     return ok(null, `已更新 ${ids.length} 条内容`);
   }),
   mock(cmsContentContract.batchTag, ({ body, ok }) => {
-    for (const id of body.ids) { const item = assertMockCmsCas(id, body.expectedVersions[String(id)]); if (item.lockedAt) return locked('内容已被持久锁定', { status: 423 }); }
+    for (const id of body.ids) {
+      const item = assertMockCmsCas(id, body.expectedVersions[String(id)]);
+      if (item.lockedAt) return locked('内容已被持久锁定', { status: 423 });
+    }
     const { ids, tagIds } = body;
-    const candidates = ids.map(id => { const content = getMockCmsWorkingContent(id); return { content, tagIds: [...new Set([...(content.tagIds ?? []), ...tagIds])] }; });
-    for (const candidate of candidates) validateMockCmsTaxonomySelection({ ...candidate.content, tagIds: candidate.tagIds }, false);
-    for (const candidate of candidates) saveMockCmsWorkingContent(candidate.content.id, { tagIds: candidate.tagIds }, body.expectedVersions[String(candidate.content.id)]);
+    const candidates = ids.map((id) => {
+      const content = getMockCmsWorkingContent(id);
+      return { content, tagIds: [...new Set([...(content.tagIds ?? []), ...tagIds])] };
+    });
+    for (const candidate of candidates)
+      validateMockCmsTaxonomySelection({ ...candidate.content, tagIds: candidate.tagIds }, false);
+    for (const candidate of candidates)
+      saveMockCmsWorkingContent(
+        candidate.content.id,
+        { tagIds: candidate.tagIds },
+        body.expectedVersions[String(candidate.content.id)],
+      );
     return ok(null, `已打标 ${ids.length} 条内容`);
   }),
   mock(cmsContentContract.batchStatus, async ({ body, ok }) => {
@@ -1992,14 +2499,24 @@ export const cmsP3Handlers = [
         failed.push({ id, reason: '内容不存在' });
         continue;
       }
-      if (content.version !== body.expectedVersions[String(id)]) { failed.push({ id, reason: '工作稿版本冲突' }); continue; }
-      if (content.lockedAt) { failed.push({ id, reason: '内容已被持久锁定' }); continue; }
+      if (content.version !== body.expectedVersions[String(id)]) {
+        failed.push({ id, reason: '工作稿版本冲突' });
+        continue;
+      }
+      if (content.lockedAt) {
+        failed.push({ id, reason: '内容已被持久锁定' });
+        continue;
+      }
       if (action === 'submit') {
         if (content.editorialStatus !== 'pending') {
-          try { validateMockCmsTaxonomySelection(content, true); startMockCmsWorkflow(content); } catch (error) {
-            const message = error instanceof MockHttpError
-              ? String((await error.response.clone().json() as { message: string }).message)
-              : '工作流发起失败';
+          try {
+            validateMockCmsTaxonomySelection(content, true);
+            startMockCmsWorkflow(content);
+          } catch (error) {
+            const message =
+              error instanceof MockHttpError
+                ? String(((await error.response.clone().json()) as { message: string }).message)
+                : '工作流发起失败';
             failed.push({ id, reason: message });
             continue;
           }
@@ -2012,10 +2529,24 @@ export const cmsP3Handlers = [
           failed.push({ id, reason: `当前状态（${content.status}）不允许提交审核` });
         }
       } else if (action === 'publish') {
-        try { assertMockCmsManualAudit(content); } catch { failed.push({ id, reason: '内容正在工作流审核中，请在流程中处理' }); continue; }
-        try { validateMockCmsTaxonomySelection(content.submittedRevisionId ? getMockCmsRevisionContent(content.submittedRevisionId) : content, true); } catch (error) {
-          const message = error instanceof MockHttpError ? String((await error.response.clone().json() as { message: string }).message) : '分类校验失败';
-          failed.push({ id, reason: message }); continue;
+        try {
+          assertMockCmsManualAudit(content);
+        } catch {
+          failed.push({ id, reason: '内容正在工作流审核中，请在流程中处理' });
+          continue;
+        }
+        try {
+          validateMockCmsTaxonomySelection(
+            content.submittedRevisionId ? getMockCmsRevisionContent(content.submittedRevisionId) : content,
+            true,
+          );
+        } catch (error) {
+          const message =
+            error instanceof MockHttpError
+              ? String(((await error.response.clone().json()) as { message: string }).message)
+              : '分类校验失败';
+          failed.push({ id, reason: message });
+          continue;
         }
         if (!content.archivedAt) {
           content.approvedRevisionId = content.submittedRevisionId ?? freezeMockCmsRevision(id, 'publication').id;
@@ -2025,7 +2556,12 @@ export const cmsP3Handlers = [
           failed.push({ id, reason: '内容已发布或不可发布' });
         }
       } else if (action === 'reject') {
-        try { assertMockCmsManualAudit(content); } catch { failed.push({ id, reason: '内容正在工作流审核中，请在流程中处理' }); continue; }
+        try {
+          assertMockCmsManualAudit(content);
+        } catch {
+          failed.push({ id, reason: '内容正在工作流审核中，请在流程中处理' });
+          continue;
+        }
         if (content.editorialStatus === 'pending') {
           content.version += 1;
           content.editorialStatus = 'rejected';
@@ -2042,16 +2578,18 @@ export const cmsP3Handlers = [
         failed.push({ id, reason: '仅已发布内容可下线' });
       }
     }
-    const message = failed.length === 0
-      ? `已处理 ${okIds.length} 条内容`
-      : `成功 ${okIds.length} 条，失败 ${failed.length} 条`;
+    const message =
+      failed.length === 0 ? `已处理 ${okIds.length} 条内容` : `成功 ${okIds.length} 条，失败 ${failed.length} 条`;
     const releases = action === 'publish' && okIds.length ? submitMockCmsContentBatch(okIds) : [];
     return ok({ okIds, failed, approvedIds: action === 'publish' ? [...okIds] : [], releases }, message);
   }),
   mock(cmsContentContract.distribute, ({ body, ok }) => {
     const { ids } = body;
     const now = mockDateTime();
-    const sources = ids.flatMap((id) => { const content = getMockCmsPublishedContent(id); return content ? [content] : []; });
+    const sources = ids.flatMap((id) => {
+      const content = getMockCmsPublishedContent(id);
+      return content ? [content] : [];
+    });
     if (sources.length !== ids.length) return badRequest('只能分发已发布内容', { status: 400 });
     const disallowed = sources.find((content) => content.status !== 'published' || content.archivedAt);
     if (disallowed) return badRequest(`内容 #${disallowed.id} 不是可分发的已发布内容`, { status: 400 });
@@ -2062,7 +2600,11 @@ export const cmsP3Handlers = [
         siteId: body.targetSiteId,
         channelId: body.targetChannelId,
         status: 'draft',
-        editorialStatus: 'draft', publishedRevisionId: null, submittedRevisionId: null, approvedRevisionId: null, hasUnpublishedChanges: true,
+        editorialStatus: 'draft',
+        publishedRevisionId: null,
+        submittedRevisionId: null,
+        approvedRevisionId: null,
+        hasUnpublishedChanges: true,
         publishedAt: null,
         viewCount: 0,
         likeCount: 0,
@@ -2093,7 +2635,12 @@ export const cmsP3Handlers = [
       title: `${src.title}（副本）`,
       slug: null,
       status: 'draft' as const,
-      editorialStatus: 'draft' as const, publishedRevisionId: null, submittedRevisionId: null, approvedRevisionId: null, hasUnpublishedChanges: true, version: 1,
+      editorialStatus: 'draft' as const,
+      publishedRevisionId: null,
+      submittedRevisionId: null,
+      approvedRevisionId: null,
+      hasUnpublishedChanges: true,
+      version: 1,
       publishedAt: null,
       viewCount: 0,
       tagIds: [...src.tagIds],
@@ -2119,29 +2666,46 @@ export const cmsP3Handlers = [
   }),
 
   // 图片上传（水印/缩略图管道）
-  mock(cmsUploadContract.uploadImage, ({ ok }) => ok({
-    url: 'https://picsum.photos/seed/cms-upload/800/450',
-    thumbUrl: 'https://picsum.photos/seed/cms-upload/400/225',
-    fileId: 'mock-file-id',
-    width: 800,
-    height: 450,
-    watermarked: false,
-  }, '上传成功')),
+  mock(cmsUploadContract.uploadImage, ({ ok }) =>
+    ok(
+      {
+        url: 'https://picsum.photos/seed/cms-upload/800/450',
+        thumbUrl: 'https://picsum.photos/seed/cms-upload/400/225',
+        fileId: 'mock-file-id',
+        width: 800,
+        height: 450,
+        watermarked: false,
+      },
+      '上传成功',
+    ),
+  ),
 
   // 死链检测（复用任务中心 mock 进度模拟）
-  mock(cmsSeoContract.deadlinkCheck, ({ ok }) => ok(createProgressingMockTask({
-    taskType: 'cms-deadlink-check',
-    title: 'CMS 死链检测',
-    totalItems: 30,
-  }), '任务已提交')),
+  mock(cmsSeoContract.deadlinkCheck, ({ ok }) =>
+    ok(
+      createProgressingMockTask({
+        taskType: 'cms-deadlink-check',
+        title: 'CMS 死链检测',
+        totalItems: 30,
+      }),
+      '任务已提交',
+    ),
+  ),
 
   // ─── 采集中心 ───────────────────────────────────────────────────────────────
-  mock(cmsCollectContract.items, ({ params, ok, paginate }) => ok(paginate(mockCmsCollectItems.filter((x) => x.ruleId === params.id)))),
-  mock(cmsCollectContract.run, ({ ok }) => ok(createProgressingMockTask({
-    taskType: 'cms-collect-run',
-    title: 'CMS 采集执行',
-    totalItems: 20,
-  }), '任务已提交')),
+  mock(cmsCollectContract.items, ({ params, ok, paginate }) =>
+    ok(paginate(mockCmsCollectItems.filter((x) => x.ruleId === params.id))),
+  ),
+  mock(cmsCollectContract.run, ({ ok }) =>
+    ok(
+      createProgressingMockTask({
+        taskType: 'cms-collect-run',
+        title: 'CMS 采集执行',
+        totalItems: 20,
+      }),
+      '任务已提交',
+    ),
+  ),
   mock(cmsCollectContract.list, ({ query, ok, paginate }) => {
     const { siteId, keyword } = query;
     let list = mockCmsCollectRules.filter((r) => r.siteId === siteId);
@@ -2151,7 +2715,30 @@ export const cmsP3Handlers = [
   ...mockResource(cmsCollectContract, {
     store: mockCmsCollectRules,
     notFound: '采集规则不存在',
-    create: (body, id, now) => ({ id, siteId: body.siteId, channelId: body.channelId, channelName: mockCmsChannels.find((c) => c.id === body.channelId)?.name ?? null, name: body.name, listUrl: body.listUrl, pageStart: body.pageStart, pageEnd: body.pageEnd, listSelector: body.listSelector, titleSelector: body.titleSelector, bodySelector: body.bodySelector, summarySelector: body.summarySelector || null, coverSelector: body.coverSelector || null, removeSelectors: body.removeSelectors, autoPublish: body.autoPublish, localizeImages: body.localizeImages, maxItems: body.maxItems, status: body.status, lastRunAt: null, remark: body.remark || null, createdAt: now, updatedAt: now }),
+    create: (body, id, now) => ({
+      id,
+      siteId: body.siteId,
+      channelId: body.channelId,
+      channelName: mockCmsChannels.find((c) => c.id === body.channelId)?.name ?? null,
+      name: body.name,
+      listUrl: body.listUrl,
+      pageStart: body.pageStart,
+      pageEnd: body.pageEnd,
+      listSelector: body.listSelector,
+      titleSelector: body.titleSelector,
+      bodySelector: body.bodySelector,
+      summarySelector: body.summarySelector || null,
+      coverSelector: body.coverSelector || null,
+      removeSelectors: body.removeSelectors,
+      autoPublish: body.autoPublish,
+      localizeImages: body.localizeImages,
+      maxItems: body.maxItems,
+      status: body.status,
+      lastRunAt: null,
+      remark: body.remark || null,
+      createdAt: now,
+      updatedAt: now,
+    }),
     exclude: ['list'],
   }),
 ];
@@ -2169,8 +2756,11 @@ export const cmsP6Handlers = [
     return ok(paginate(list));
   }),
   mock(cmsPageContract.create, ({ body, ok }) => {
-    try { validateCmsPagePresetSources(body.blocks, mockCmsPagePresetVersions, body.siteId); }
-    catch (error) { return badRequest(error instanceof Error ? error.message : '组合来源无效', { status: 400 }); }
+    try {
+      validateCmsPagePresetSources(body.blocks, mockCmsPagePresetVersions, body.siteId);
+    } catch (error) {
+      return badRequest(error instanceof Error ? error.message : '组合来源无效', { status: 400 });
+    }
     const now = mockDateTime();
     const row = {
       id: getNextCmsPageId(),
@@ -2180,8 +2770,12 @@ export const cmsP6Handlers = [
       path: body.path?.trim() || null,
       isHome: body.isHome,
       blocks: body.blocks,
-      requiresDynamic: body.blocks.some((block) => (block.displayCondition?.audience ?? 'always') !== 'always'
-        || !!block.displayCondition?.startAt || !!block.displayCondition?.endAt),
+      requiresDynamic: body.blocks.some(
+        (block) =>
+          (block.displayCondition?.audience ?? 'always') !== 'always' ||
+          !!block.displayCondition?.startAt ||
+          !!block.displayCondition?.endAt,
+      ),
       seoTitle: body.seoTitle || null,
       seoKeywords: body.seoKeywords || null,
       seoDescription: body.seoDescription || null,

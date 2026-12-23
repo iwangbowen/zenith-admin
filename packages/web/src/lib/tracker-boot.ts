@@ -33,7 +33,9 @@ export function scheduleTrackerInit(runtimeOptions?: TrackerOptions): void {
 }
 
 export function trackerIdentify(userId: number | string, username?: string): void {
-  void loadTracker().then((t) => t.identify(userId, username)).catch(() => {});
+  void loadTracker()
+    .then((t) => t.identify(userId, username))
+    .catch(() => {});
 }
 
 export function trackerResetIdentity(): void {

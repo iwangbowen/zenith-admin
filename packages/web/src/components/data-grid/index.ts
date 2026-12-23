@@ -27,18 +27,7 @@ export {
   snapshotToTsv,
 } from './clipboard-format';
 export type { SnapshotSerializeContext } from './clipboard-format';
-export {
-  coerceCellInput,
-  editorTextForValue,
-  normalizeSmartQuotes,
-  valuesEqual,
-} from './cell-coercion';
+export { coerceCellInput, editorTextForValue, normalizeSmartQuotes, valuesEqual } from './cell-coercion';
 export type { CoerceOptions, CoercionResult } from './cell-coercion';
-export {
-  pendingCellCount,
-  pendingToUpdates,
-  pkKeyOf,
-  pkOfRow,
-  stagePendingCell,
-} from './useGridEditor';
+export { pendingCellCount, pendingToUpdates, pkKeyOf, pkOfRow, stagePendingCell } from './useGridEditor';
 export type { PendingMap, PendingRowChange, PendingUpdateItem } from './useGridEditor';

@@ -24,8 +24,16 @@ it('keeps remote directories ahead while reversing the file size order', () => {
     { name: 'small', path: '/small', type: 'file', size: 100, mtime: '' },
   ];
   const sorter = directoriesFirst(numberSorter((entry: SftpFileEntry) => entry.size));
-  expect(entries.toSorted((a, b) => sorter(a, b, 'ascend')).map((entry) => entry.name)).toEqual(['dir', 'small', 'large']);
-  expect(entries.toSorted((a, b) => -sorter(a, b, 'descend')).map((entry) => entry.name)).toEqual(['dir', 'large', 'small']);
+  expect(entries.toSorted((a, b) => sorter(a, b, 'ascend')).map((entry) => entry.name)).toEqual([
+    'dir',
+    'small',
+    'large',
+  ]);
+  expect(entries.toSorted((a, b) => -sorter(a, b, 'descend')).map((entry) => entry.name)).toEqual([
+    'dir',
+    'large',
+    'small',
+  ]);
 });
 
 describe('joinPath', () => {
@@ -134,7 +142,9 @@ describe('file classification', () => {
   it('maps extensions to mime types with null fallback', () => {
     expect(getFileMimeType('doc.PDF')).toBe('application/pdf');
     expect(getFileMimeType('slides.PPT')).toBe('application/vnd.ms-powerpoint');
-    expect(getFileMimeType('slides.pptx')).toBe('application/vnd.openxmlformats-officedocument.presentationml.presentation');
+    expect(getFileMimeType('slides.pptx')).toBe(
+      'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+    );
     expect(getFileMimeType('slides.ppsm')).toBe('application/vnd.ms-powerpoint.slideshow.macroenabled.12');
     expect(getFileMimeType('report.xlsb')).toBe('application/vnd.ms-excel.sheet.binary.macroenabled.12');
     expect(getFileMimeType('document.odt')).toBe('application/vnd.oasis.opendocument.text');
@@ -153,7 +163,10 @@ describe('file classification', () => {
 
 describe('misc helpers', () => {
   it('updates only the targeted upload progress entry', () => {
-    const prev = [{ name: 'a', progress: 0 }, { name: 'b', progress: 10 }];
+    const prev = [
+      { name: 'a', progress: 0 },
+      { name: 'b', progress: 10 },
+    ];
     const next = updateUploadPct(prev, 1, 50);
     expect(next[0]).toEqual({ name: 'a', progress: 0 });
     expect(next[1]).toEqual({ name: 'b', progress: 50 });

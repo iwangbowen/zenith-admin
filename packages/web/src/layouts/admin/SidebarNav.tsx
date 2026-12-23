@@ -50,12 +50,7 @@ export const SidebarNav = memo(function SidebarNav({
     [items, effectiveCollapsed],
   );
   return (
-    <aside
-      ref={sidebarRef}
-      className={sidebarClassName}
-      onMouseEnter={onMouseEnter}
-      onMouseLeave={onMouseLeave}
-    >
+    <aside ref={sidebarRef} className={sidebarClassName} onMouseEnter={onMouseEnter} onMouseLeave={onMouseLeave}>
       <ConfigProvider getPopupContainer={getPopupContainer}>
         <Nav
           className="admin-sidebar__nav"

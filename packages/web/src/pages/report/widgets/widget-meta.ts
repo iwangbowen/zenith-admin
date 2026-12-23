@@ -1,4 +1,27 @@
-import { Hash, Table as TableIcon, Grid3x3, Type, BarChart3, LineChart as LineChartIcon, TrendingUp, Columns3, PieChart as PieChartIcon, CircleDot, Radar as RadarIcon, Filter, Gauge as GaugeIcon, LayoutGrid, ListOrdered, Map, Workflow, Grid2x2, Cloud, Droplet, Image as ImageIcon, Globe } from 'lucide-react';
+import {
+  Hash,
+  Table as TableIcon,
+  Grid3x3,
+  Type,
+  BarChart3,
+  LineChart as LineChartIcon,
+  TrendingUp,
+  Columns3,
+  PieChart as PieChartIcon,
+  CircleDot,
+  Radar as RadarIcon,
+  Filter,
+  Gauge as GaugeIcon,
+  LayoutGrid,
+  ListOrdered,
+  Map,
+  Workflow,
+  Grid2x2,
+  Cloud,
+  Droplet,
+  Image as ImageIcon,
+  Globe,
+} from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import type { ReportWidgetType } from '@zenith/shared/report';
 

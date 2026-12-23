@@ -26,7 +26,8 @@ let loading: Promise<void> | null = null;
 
 function writeDefault() {
   if (!target) return;
-  if (!target.defaultProps) throw new Error('Semi DatePicker 不再暴露 defaultProps，一周起始日偏好需要改用其他接入方式');
+  if (!target.defaultProps)
+    throw new Error('Semi DatePicker 不再暴露 defaultProps，一周起始日偏好需要改用其他接入方式');
   target.defaultProps.weekStartsOn = desiredDay;
 }
 
@@ -37,12 +38,15 @@ export function applyWeekStart(pref: unknown): Promise<void> {
     writeDefault();
     return Promise.resolve();
   }
-  loading ??= import('@douyinfe/semi-ui/lib/es/datePicker/datePicker').then((m) => {
-    target = m.default as unknown as WithDefaultProps;
-    writeDefault();
-  }, () => {
-    // chunk 加载失败（网络中断）：放开重试，下次偏好变化再尝试
-    loading = null;
-  });
+  loading ??= import('@douyinfe/semi-ui/lib/es/datePicker/datePicker').then(
+    (m) => {
+      target = m.default as unknown as WithDefaultProps;
+      writeDefault();
+    },
+    () => {
+      // chunk 加载失败（网络中断）：放开重试，下次偏好变化再尝试
+      loading = null;
+    },
+  );
   return loading;
 }

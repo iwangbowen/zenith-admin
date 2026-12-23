@@ -6,7 +6,9 @@ import { checkAdminJwtSubject } from '../middleware/auth';
 export async function maintenanceRealtimeAllowed(user: JwtPayload): Promise<boolean> {
   try {
     if (!(await getMaintenanceStatus()).enabled) return true;
-    if (!(await checkAdminJwtSubject(user)).ok || (user.jti && await getTokenRevocation(user.jti))) return false;
+    if (!(await checkAdminJwtSubject(user)).ok || (user.jti && (await getTokenRevocation(user.jti)))) return false;
     return (await maintenanceAccess(user)).canBypass;
-  } catch { return false; }
+  } catch {
+    return false;
+  }
 }

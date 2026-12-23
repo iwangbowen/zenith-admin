@@ -20,7 +20,9 @@ describe('停机清理超时', () => {
 
   it('清理失败时取消计时器并保留原异常', async () => {
     vi.useFakeTimers();
-    await expect(withTimeout('subscriber', Promise.reject(new Error('cleanup failed')), 1000)).rejects.toThrow('cleanup failed');
+    await expect(withTimeout('subscriber', Promise.reject(new Error('cleanup failed')), 1000)).rejects.toThrow(
+      'cleanup failed',
+    );
     expect(vi.getTimerCount()).toBe(0);
     expect(logger.warn).not.toHaveBeenCalled();
   });
@@ -30,7 +32,9 @@ describe('停机清理超时', () => {
     const stopped = withTimeout('subscriber', new Promise(() => {}), 1000);
     await vi.advanceTimersByTimeAsync(1000);
     await expect(stopped).resolves.toBeUndefined();
-    expect(logger.warn).toHaveBeenCalledExactlyOnceWith('Shutdown step "subscriber" timed out after 1000ms, continuing');
+    expect(logger.warn).toHaveBeenCalledExactlyOnceWith(
+      'Shutdown step "subscriber" timed out after 1000ms, continuing',
+    );
     expect(vi.getTimerCount()).toBe(0);
   });
 });

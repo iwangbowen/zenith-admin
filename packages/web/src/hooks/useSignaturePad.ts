@@ -28,18 +28,22 @@ export function useSignaturePad({ value, onChange, disabled, echoValue }: UseSig
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     if (value) {
       const img = new Image();
-      img.onload = () => { if (imageEpoch.current === epoch) ctx.drawImage(img, 0, 0, canvas.width, canvas.height); };
+      img.onload = () => {
+        if (imageEpoch.current === epoch) ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      };
       img.src = value;
     }
     lastExported.current = value;
-    return () => { imageEpoch.current += 1; };
+    return () => {
+      imageEpoch.current += 1;
+    };
   }, [value, echoValue]);
 
   const pos = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const rect = canvasRef.current!.getBoundingClientRect();
     return {
-      x: (e.clientX - rect.left) * canvasRef.current!.width / rect.width,
-      y: (e.clientY - rect.top) * canvasRef.current!.height / rect.height,
+      x: ((e.clientX - rect.left) * canvasRef.current!.width) / rect.width,
+      y: ((e.clientY - rect.top) * canvasRef.current!.height) / rect.height,
     };
   };
 

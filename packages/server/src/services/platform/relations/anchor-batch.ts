@@ -17,7 +17,11 @@ export function defineAnchorResolver<K extends string | number>(
     const ids = [...new Set(keys.map(parse).filter((id): id is K => id !== undefined))];
     return ids.length ? load(ids, access) : [];
   };
-  return { type, resolveMany, resolve: async (ref, access) => ref.type === type ? (await resolveMany([ref.key], access))[0] ?? null : null };
+  return {
+    type,
+    resolveMany,
+    resolve: async (ref, access) => (ref.type === type ? ((await resolveMany([ref.key], access))[0] ?? null) : null),
+  };
 }
 
 export function numericAnchorResolver(

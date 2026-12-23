@@ -10,7 +10,9 @@
   border-radius: var(--semi-border-radius-medium);
   background: transparent;
   cursor: pointer;
-  transition: border-color 0.15s, background 0.15s;
+  transition:
+    border-color 0.15s,
+    background 0.15s;
 }
 
 .layout-picker__option:hover {
@@ -52,7 +54,9 @@
   height: 4px;
   border-radius: var(--semi-border-radius-small);
   background: var(--semi-color-primary);
-  box-shadow: 0 6px 0 var(--semi-color-fill-2), 0 12px 0 var(--semi-color-fill-2);
+  box-shadow:
+    0 6px 0 var(--semi-color-fill-2),
+    0 12px 0 var(--semi-color-fill-2);
 }
 
 /* Horizontal: top bar + content */
@@ -74,7 +78,9 @@
   height: 4px;
   border-radius: var(--semi-border-radius-small);
   background: var(--semi-color-primary);
-  box-shadow: 18px 0 0 var(--semi-color-fill-2), 32px 0 0 var(--semi-color-fill-2);
+  box-shadow:
+    18px 0 0 var(--semi-color-fill-2),
+    32px 0 0 var(--semi-color-fill-2);
 }
 
 /* Mixed: 顶部条（一级分类导航条目）+ 左侧栏（所选模块的子菜单条目）+ 内容区，
@@ -118,7 +124,8 @@
   width: 32px;
   background:
     /* 次列子菜单条目 */
-    repeating-linear-gradient(to bottom, var(--semi-color-fill-2) 0 3px, transparent 3px 9px) no-repeat 11px 8px / 18px calc(100% - 16px),
+    repeating-linear-gradient(to bottom, var(--semi-color-fill-2) 0 3px, transparent 3px 9px) no-repeat 11px 8px / 18px
+      calc(100% - 16px),
     /* 首列图标轨 */
     linear-gradient(var(--semi-color-fill-2), var(--semi-color-fill-2)) no-repeat 0 0 / 8px 100%;
   background-color: var(--semi-color-fill-1);
@@ -132,7 +139,9 @@
   height: 3px;
   border-radius: var(--semi-border-radius-small);
   background: var(--semi-color-primary);
-  box-shadow: 0 7px 0 var(--semi-color-fill-0), 0 14px 0 var(--semi-color-fill-0);
+  box-shadow:
+    0 7px 0 var(--semi-color-fill-0),
+    0 14px 0 var(--semi-color-fill-0);
 }
 
 .layout-picker__option--active .layout-picker__preview {
@@ -177,11 +186,10 @@
 }
 
 /* 滚动期间跳过子项命中测试与悬浮过渡，并暂停加载动画预览，避免 120Hz 掉帧与 Tooltip 误触发 */
-.preferences-sidesheet__body[data-scrolling="true"] {
+.preferences-sidesheet__body[data-scrolling='true'] {
   pointer-events: none;
 }
 
-.preferences-sidesheet__body[data-scrolling="true"] .loading-style-picker * {
+.preferences-sidesheet__body[data-scrolling='true'] .loading-style-picker * {
   animation-play-state: paused !important;
 }
-

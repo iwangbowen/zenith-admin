@@ -36,18 +36,25 @@ type AnnouncementWithRead = Announcement & { isRead: boolean };
 
 const chartPlaceholder = (
   <div className="dashboard-charts-row">
-    {[{ title: '7 天登录趋势', meta: '近 7 天' }, { title: '操作分布', meta: '今日' }].map(({ title, meta }) => (
+    {[
+      { title: '7 天登录趋势', meta: '近 7 天' },
+      { title: '操作分布', meta: '今日' },
+    ].map(({ title, meta }) => (
       <section key={title} className="dashboard-chart-section">
         <header className="dashboard-section-header">
           <Text strong>{title}</Text>
           <span className="dashboard-section-meta">{meta}</span>
         </header>
         <div className="dashboard-chart-placeholder">
-          <Skeleton active loading placeholder={
-            <div style={{ width: '100%', height: 200, padding: '12px 0' }}>
-              <Skeleton.Paragraph rows={6} style={{ width: '100%' }} />
-            </div>
-          } />
+          <Skeleton
+            active
+            loading
+            placeholder={
+              <div style={{ width: '100%', height: 200, padding: '12px 0' }}>
+                <Skeleton.Paragraph rows={6} style={{ width: '100%' }} />
+              </div>
+            }
+          />
         </div>
       </section>
     ))}
@@ -62,10 +69,10 @@ const STAT_ITEMS: Array<{
   label: string;
   icon: React.ReactNode;
 }> = [
-  { key: 'totalUsers',      label: '系统用户总数', icon: <Users size={16} /> },
-  { key: 'onlineUsers',     label: '当前在线',     icon: <Wifi size={16} /> },
-  { key: 'todayLogins',     label: '今日登录',     icon: <LogIn size={16} /> },
-  { key: 'todayOperations', label: '今日操作',     icon: <Activity size={16} /> },
+  { key: 'totalUsers', label: '系统用户总数', icon: <Users size={16} /> },
+  { key: 'onlineUsers', label: '当前在线', icon: <Wifi size={16} /> },
+  { key: 'todayLogins', label: '今日登录', icon: <LogIn size={16} /> },
+  { key: 'todayOperations', label: '今日操作', icon: <Activity size={16} /> },
 ];
 
 /** 告警指标：点击直达告警事件页对应筛选，避免「看到数字却不知道去哪查」 */
@@ -78,34 +85,41 @@ const ALERT_METRICS: Array<{
   pick: (overview: MonitorAlertOverview) => number;
 }> = [
   {
-    key: 'firing', label: '告警中', accent: 'var(--semi-color-danger)',
-    filters: { status: 'firing' }, pick: (o) => o.firingTotal,
+    key: 'firing',
+    label: '告警中',
+    accent: 'var(--semi-color-danger)',
+    filters: { status: 'firing' },
+    pick: (o) => o.firingTotal,
   },
   {
-    key: 'critical', label: '严重告警', accent: 'var(--semi-color-danger)',
+    key: 'critical',
+    label: '严重告警',
+    accent: 'var(--semi-color-danger)',
     filters: { status: 'firing', level: 'critical' },
     pick: (o) => o.firingByLevel.find((item) => item.level === 'critical')?.count ?? 0,
   },
   {
-    key: 'pending', label: '待处理', accent: 'var(--semi-color-warning)',
-    filters: { status: 'firing', handleStatus: 'pending' }, pick: (o) => o.pendingTotal,
+    key: 'pending',
+    label: '待处理',
+    accent: 'var(--semi-color-warning)',
+    filters: { status: 'firing', handleStatus: 'pending' },
+    pick: (o) => o.pendingTotal,
   },
   {
-    key: 'notifyFailed', label: '通知失败', accent: 'var(--semi-color-danger)',
-    filters: { notifyStatus: 'failed' }, inRange: true, pick: (o) => o.notifyFailedInRange,
+    key: 'notifyFailed',
+    label: '通知失败',
+    accent: 'var(--semi-color-danger)',
+    filters: { notifyStatus: 'failed' },
+    inRange: true,
+    pick: (o) => o.notifyFailedInRange,
   },
 ];
 
 export default function DashboardPage() {
   const navigate = useNavigate();
-  const {
-    getLabel: getAnnouncementTypeLabel,
-    getColor: getAnnouncementTypeColor,
-  } = useDictItems('announcement_type');
-  const {
-    getLabel: getAnnouncementPriorityLabel,
-    getColor: getAnnouncementPriorityColor,
-  } = useDictItems('announcement_priority');
+  const { getLabel: getAnnouncementTypeLabel, getColor: getAnnouncementTypeColor } = useDictItems('announcement_type');
+  const { getLabel: getAnnouncementPriorityLabel, getColor: getAnnouncementPriorityColor } =
+    useDictItems('announcement_priority');
   const { permissions, hasPermission } = usePermission();
   const { user } = useAuth();
   const isAdmin = permissions.includes('*');
@@ -121,8 +135,8 @@ export default function DashboardPage() {
   useEffect(() => {
     const target = chartSection.current;
     if (!isAdmin || !target || chartsVisible) return;
-    const observer = new IntersectionObserver(entries => {
-      if (entries.some(entry => entry.isIntersecting)) {
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) {
         setChartsVisible(true);
         observer.disconnect();
       }
@@ -136,7 +150,11 @@ export default function DashboardPage() {
   const notices = noticesQuery.data ?? [];
   const stats: DashboardStats | null = statsQuery.data ?? null;
   const charts: DashboardCharts | null = chartsQuery.data ?? null;
-  const selectedNoticeDetail = selectedNotice ? (detailQuery.data ? { ...detailQuery.data, isRead: true } : selectedNotice) : null;
+  const selectedNoticeDetail = selectedNotice
+    ? detailQuery.data
+      ? { ...detailQuery.data, isRead: true }
+      : selectedNotice
+    : null;
   const loading = noticesQuery.isLoading;
   const statsLoading = statsQuery.isLoading;
   const chartsLoading = chartsQuery.isLoading;
@@ -154,24 +172,41 @@ export default function DashboardPage() {
   }
 
   function renderNotices() {
-    if (loading) return (
-      <div className="dashboard-notice-skeleton">
-        <Skeleton active loading placeholder={
-          <>
-            {[1, 2, 3, 4].map((k) => (
-              <div key={k} style={{ display: 'flex', alignItems: 'flex-start', gap: 10, padding: '12px 0', borderBottom: '1px solid var(--color-border)' }}>
-                <Skeleton.Avatar size="small" style={{ width: 8, height: 8, borderRadius: '50%', marginTop: 6, flexShrink: 0 }} />
-                <div style={{ flex: 1 }}>
-                  <Skeleton.Title style={{ width: '60%', height: 14, marginBottom: 8 }} />
-                  <Skeleton.Paragraph rows={1} style={{ width: '90%' }} />
-                  <Skeleton.Title style={{ width: 120, height: 10, marginTop: 8 }} />
-                </div>
-              </div>
-            ))}
-          </>
-        } />
-      </div>
-    );
+    if (loading)
+      return (
+        <div className="dashboard-notice-skeleton">
+          <Skeleton
+            active
+            loading
+            placeholder={
+              <>
+                {[1, 2, 3, 4].map((k) => (
+                  <div
+                    key={k}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'flex-start',
+                      gap: 10,
+                      padding: '12px 0',
+                      borderBottom: '1px solid var(--color-border)',
+                    }}
+                  >
+                    <Skeleton.Avatar
+                      size="small"
+                      style={{ width: 8, height: 8, borderRadius: '50%', marginTop: 6, flexShrink: 0 }}
+                    />
+                    <div style={{ flex: 1 }}>
+                      <Skeleton.Title style={{ width: '60%', height: 14, marginBottom: 8 }} />
+                      <Skeleton.Paragraph rows={1} style={{ width: '90%' }} />
+                      <Skeleton.Title style={{ width: 120, height: 10, marginTop: 8 }} />
+                    </div>
+                  </div>
+                ))}
+              </>
+            }
+          />
+        </div>
+      );
     if (notices.length === 0) return <Empty description="暂无公告" className="dashboard-empty" />;
     return (
       <List
@@ -191,16 +226,22 @@ export default function DashboardPage() {
             <List.Item
               className="notice-item"
               header={n.isRead ? <div className="notice-read-placeholder" /> : <div className="unread-dot" />}
-              main={(
+              main={
                 <button
                   type="button"
                   className="notice-content notice-content--button"
                   onClick={() => void openNotice(n)}
                 >
                   <span className="notice-item-header">
-                    <Text strong style={{ fontSize: 13 }} className="notice-title">{n.title}</Text>
-                    <Tag color={typeInfo.color} size="small">{typeInfo.label}</Tag>
-                    <Tag color={priInfo.color} size="small">{priInfo.label}</Tag>
+                    <Text strong style={{ fontSize: 13 }} className="notice-title">
+                      {n.title}
+                    </Text>
+                    <Tag color={typeInfo.color} size="small">
+                      {typeInfo.label}
+                    </Tag>
+                    <Tag color={priInfo.color} size="small">
+                      {priInfo.label}
+                    </Tag>
                   </span>
                   <span className="notice-summary">{stripHtml(n.content || '', 200)}</span>
                   <span className="notice-item-footer">
@@ -209,7 +250,7 @@ export default function DashboardPage() {
                     </Text>
                   </span>
                 </button>
-              )}
+              }
             />
           );
         }}
@@ -220,15 +261,19 @@ export default function DashboardPage() {
   return (
     <div className="page-container dashboard-page">
       <section className="dashboard-welcome-section" aria-label="欢迎信息">
-        <Skeleton active loading={!user} placeholder={
-          <div className="dashboard-welcome-skeleton">
-            <Skeleton.Avatar style={{ width: 48, height: 48, borderRadius: '50%', flexShrink: 0 }} />
-            <div style={{ flex: 1 }}>
-              <Skeleton.Title style={{ width: 180, height: 18, marginBottom: 8 }} />
-              <Skeleton.Paragraph rows={1} style={{ width: 260 }} />
+        <Skeleton
+          active
+          loading={!user}
+          placeholder={
+            <div className="dashboard-welcome-skeleton">
+              <Skeleton.Avatar style={{ width: 48, height: 48, borderRadius: '50%', flexShrink: 0 }} />
+              <div style={{ flex: 1 }}>
+                <Skeleton.Title style={{ width: 180, height: 18, marginBottom: 8 }} />
+                <Skeleton.Paragraph rows={1} style={{ width: 260 }} />
+              </div>
             </div>
-          </div>
-        }>
+          }
+        >
           <div className="dashboard-welcome">
             <div className="dashboard-welcome__left">
               <UserAvatar
@@ -263,7 +308,9 @@ export default function DashboardPage() {
                       {user.lastLoginIp && (
                         <span className="dashboard-welcome__meta-item">
                           <MapPin size={12} />
-                          {user.lastLoginLocation ? `${user.lastLoginLocation}（${user.lastLoginIp}）` : `IP：${user.lastLoginIp}`}
+                          {user.lastLoginLocation
+                            ? `${user.lastLoginLocation}（${user.lastLoginIp}）`
+                            : `IP：${user.lastLoginIp}`}
                         </span>
                       )}
                     </>
@@ -281,36 +328,37 @@ export default function DashboardPage() {
         <section className="dashboard-stats-row" aria-label="系统概览">
           {statsLoading
             ? STAT_ITEMS.map((item) => (
-              <div key={item.key} className="dashboard-stat-item">
-                <Skeleton active loading placeholder={
-                  <div className="dashboard-stat-skeleton">
-                    <Skeleton.Avatar style={{ width: 16, height: 16, borderRadius: '50%' }} />
-                    <div style={{ flex: 1 }}>
-                      <Skeleton.Title style={{ width: 60, height: 22, marginBottom: 6 }} />
-                      <Skeleton.Paragraph rows={1} style={{ width: 80 }} />
-                    </div>
-                  </div>
-                } />
-              </div>
-            ))
+                <div key={item.key} className="dashboard-stat-item">
+                  <Skeleton
+                    active
+                    loading
+                    placeholder={
+                      <div className="dashboard-stat-skeleton">
+                        <Skeleton.Avatar style={{ width: 16, height: 16, borderRadius: '50%' }} />
+                        <div style={{ flex: 1 }}>
+                          <Skeleton.Title style={{ width: 60, height: 22, marginBottom: 6 }} />
+                          <Skeleton.Paragraph rows={1} style={{ width: 80 }} />
+                        </div>
+                      </div>
+                    }
+                  />
+                </div>
+              ))
             : STAT_ITEMS.map((item) => (
-              // 统计行仅超管可见（isAdmin 即权限 ['*']），四个目标页都有权限，无需再按权限门控
-              <button
-                key={item.key}
-                type="button"
-                className="dashboard-stat-item dashboard-stat-item--link"
-                onClick={() => void navigate({ href: dashboardStatDrillUrl(item.key) })}
-              >
-                <div className="dashboard-stat-item__value">
-                  {stats?.[item.key] ?? EMPTY_PLACEHOLDER}
-                </div>
-                <div className="dashboard-stat-item__label">
-                  <span className="dashboard-stat-item__icon">{item.icon}</span>
-                  {item.label}
-                </div>
-              </button>
-            ))
-          }
+                // 统计行仅超管可见（isAdmin 即权限 ['*']），四个目标页都有权限，无需再按权限门控
+                <button
+                  key={item.key}
+                  type="button"
+                  className="dashboard-stat-item dashboard-stat-item--link"
+                  onClick={() => void navigate({ href: dashboardStatDrillUrl(item.key) })}
+                >
+                  <div className="dashboard-stat-item__value">{stats?.[item.key] ?? EMPTY_PLACEHOLDER}</div>
+                  <div className="dashboard-stat-item__label">
+                    <span className="dashboard-stat-item__icon">{item.icon}</span>
+                    {item.label}
+                  </div>
+                </button>
+              ))}
         </section>
       )}
 
@@ -320,9 +368,18 @@ export default function DashboardPage() {
             <div className="dashboard-section-heading">
               <Siren size={15} />
               <Text strong>告警中心</Text>
-              <Text type="tertiary" size="small">当前状态 · 通知失败近 24 小时</Text>
+              <Text type="tertiary" size="small">
+                当前状态 · 通知失败近 24 小时
+              </Text>
             </div>
-            <Button theme="borderless" size="small" type="tertiary" onClick={() => void navigate({ href: '/alerts/overview' })}>查看全部</Button>
+            <Button
+              theme="borderless"
+              size="small"
+              type="tertiary"
+              onClick={() => void navigate({ href: '/alerts/overview' })}
+            >
+              查看全部
+            </Button>
           </header>
           {alertOverviewQuery.isLoading ? (
             <Skeleton active loading placeholder={<Skeleton.Paragraph rows={1} style={{ width: '70%' }} />} />
@@ -335,7 +392,9 @@ export default function DashboardPage() {
                     type="button"
                     key={metric.key}
                     className="dashboard-alerts__metric"
-                    onClick={() => void navigate({ href: alertEventsDrillUrl(metric.filters, metric.inRange ? '24h' : undefined) })}
+                    onClick={() =>
+                      void navigate({ href: alertEventsDrillUrl(metric.filters, metric.inRange ? '24h' : undefined) })
+                    }
                   >
                     <span
                       className="dashboard-alerts__value"
@@ -359,7 +418,9 @@ export default function DashboardPage() {
             <Suspense fallback={chartPlaceholder}>
               <DashboardChartsRow charts={charts} chartsLoading={chartsLoading} />
             </Suspense>
-          ) : chartPlaceholder}
+          ) : (
+            chartPlaceholder
+          )}
         </div>
       )}
 
@@ -370,18 +431,29 @@ export default function DashboardPage() {
             <Megaphone size={15} />
             <Text strong>公告</Text>
           </div>
-          <Button theme="borderless" size="small" type="tertiary" onClick={() => void navigate({ href: '/announcements' })}>查看全部</Button>
+          <Button
+            theme="borderless"
+            size="small"
+            type="tertiary"
+            onClick={() => void navigate({ href: '/announcements' })}
+          >
+            查看全部
+          </Button>
         </header>
         {renderNotices()}
       </section>
 
       {/* ===== 公告详情 Modal ===== */}
-      {selectedNotice !== null && <Suspense fallback={null}><AnnouncementDetailModal
-        visible
-        announcement={selectedNoticeDetail}
-        loading={noticeDetailLoading}
-        onClose={() => setSelectedNotice(null)}
-      /></Suspense>}
+      {selectedNotice !== null && (
+        <Suspense fallback={null}>
+          <AnnouncementDetailModal
+            visible
+            announcement={selectedNoticeDetail}
+            loading={noticeDetailLoading}
+            onClose={() => setSelectedNotice(null)}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

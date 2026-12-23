@@ -4,11 +4,29 @@ import { useMemo, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { optionalStringField, usePageSearch } from '@/lib/page-search';
 import {
-  Banner, Button, Card, Collapse, Empty, Input, Select, SideSheet, Tabs, TabPane, Tag, Timeline, Typography,
+  Banner,
+  Button,
+  Card,
+  Collapse,
+  Empty,
+  Input,
+  Select,
+  SideSheet,
+  Tabs,
+  TabPane,
+  Tag,
+  Timeline,
+  Typography,
 } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { Search } from 'lucide-react';
-import type { TraceFailureEntry, TraceListEntry, TraceNodeKind, TraceNodeStatus, TraceTimelineNode } from '@zenith/shared/platform';
+import type {
+  TraceFailureEntry,
+  TraceListEntry,
+  TraceNodeKind,
+  TraceNodeStatus,
+  TraceTimelineNode,
+} from '@zenith/shared/platform';
 import { TRACE_NODE_KIND_LABELS, TRACE_NODE_KINDS, TRACE_NODE_STATUS_LABELS } from '@zenith/shared/platform';
 import { ConfigurableTable } from '@/components/ConfigurableTable';
 import { createOperationColumn } from '@/components/ResponsiveTableActions';
@@ -67,82 +85,108 @@ function TraceLogsPanel({ correlationId }: { correlationId: string }) {
 
   const status = locatorQuery.data?.status;
   const hasSourceError = locatorQuery.data?.sources.some((source) => source.status === 'error') ?? false;
-  const statusText = status === 'source_unavailable'
-    ? '当前实例不可见可检索的应用日志源'
-    : status === 'source_error' || hasSourceError
-      ? '部分日志源读取失败，结果可能不完整'
-      : status === 'not_found'
-        ? '已扫描可见日志文件，但未找到该业务关联 ID'
-        : null;
+  const statusText =
+    status === 'source_unavailable'
+      ? '当前实例不可见可检索的应用日志源'
+      : status === 'source_error' || hasSourceError
+        ? '部分日志源读取失败，结果可能不完整'
+        : status === 'not_found'
+          ? '已扫描可见日志文件，但未找到该业务关联 ID'
+          : null;
   const sourceStatusLabel = { scanned: '已扫描', unavailable: '不可用', error: '读取失败' } as const;
   const sourceStatusColor = { scanned: 'green', unavailable: 'grey', error: 'red' } as const;
 
-  return (
-    locatorQuery.isLoading ? <PageLoading inline /> : locatorQuery.isError ? (
-      <Banner type="danger" closeIcon={null} description={`日志定位失败：${locatorQuery.error.message}`} />
-    ) : (
-      <>
-          {statusText && <Banner type={status === 'source_error' || hasSourceError ? 'warning' : 'info'} closeIcon={null} description={statusText} />}
-          {locatorQuery.data?.truncated && (
-            <Banner type="warning" closeIcon={null} description={`扫描达到保护上限（${locatorQuery.data.scannedFiles} 个文件 / ${locatorQuery.data.scannedBytes} 字节），结果可能不完整。`} />
+  return locatorQuery.isLoading ? (
+    <PageLoading inline />
+  ) : locatorQuery.isError ? (
+    <Banner type="danger" closeIcon={null} description={`日志定位失败：${locatorQuery.error.message}`} />
+  ) : (
+    <>
+      {statusText && (
+        <Banner
+          type={status === 'source_error' || hasSourceError ? 'warning' : 'info'}
+          closeIcon={null}
+          description={statusText}
+        />
+      )}
+      {locatorQuery.data?.truncated && (
+        <Banner
+          type="warning"
+          closeIcon={null}
+          description={`扫描达到保护上限（${locatorQuery.data.scannedFiles} 个文件 / ${locatorQuery.data.scannedBytes} 字节），结果可能不完整。`}
+        />
+      )}
+      {matches.length > 0 && (
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 8, flexWrap: 'wrap' }}>
+          {matches.length > 1 && (
+            <Select
+              size="small"
+              value={selectedIndex}
+              onChange={(v) => setSelectedIndex(v as number)}
+              optionList={matches.map((match, index) => ({
+                value: index,
+                label: `${match.role} · ${match.filename} · ${match.matchCount} 次`,
+              }))}
+              style={{ width: 360 }}
+            />
           )}
-          {matches.length > 0 && (
-            <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 8, flexWrap: 'wrap' }}>
-              {matches.length > 1 && (
-                <Select
-                  size="small"
-                  value={selectedIndex}
-                  onChange={(v) => setSelectedIndex(v as number)}
-                  optionList={matches.map((match, index) => ({ value: index, label: `${match.role} · ${match.filename} · ${match.matchCount} 次` }))}
-                  style={{ width: 360 }}
-                />
-              )}
-              <Text type="tertiary" size="small">
-                {selected?.hostname}{selected?.pid ? `:${selected.pid}` : ''} · 顶层 {selected?.matchedField} 精确命中
-              </Text>
-              <Button size="small" onClick={handleViewInLogFiles}>在日志文件中查看</Button>
+          <Text type="tertiary" size="small">
+            {selected?.hostname}
+            {selected?.pid ? `:${selected.pid}` : ''} · 顶层 {selected?.matchedField} 精确命中
+          </Text>
+          <Button size="small" onClick={handleViewInLogFiles}>
+            在日志文件中查看
+          </Button>
+        </div>
+      )}
+      {locatorQuery.data && locatorQuery.data.sources.length > 0 && (
+        <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap', marginBottom: 8 }}>
+          <Text type="tertiary" size="small">
+            日志源：
+          </Text>
+          {locatorQuery.data.sources.map((source) => (
+            <Tag key={source.role} size="small" color={sourceStatusColor[source.status]}>
+              {source.role} · {sourceStatusLabel[source.status]}
+              {source.hostname ? ` · ${source.hostname}` : ''}
+              {source.scannedFiles > 0 ? ` · ${source.scannedFiles} 个文件` : ''}
+              {source.error ? ` · ${source.error}` : ''}
+            </Tag>
+          ))}
+        </div>
+      )}
+      {lines.length === 0 ? (
+        <Empty description={statusText ?? '未找到该业务关联 ID 的日志记录'} style={{ padding: '16px 0' }} />
+      ) : (
+        <div
+          className="log-content-view"
+          data-palette={palette}
+          style={{
+            ...LOG_PALETTE_STYLES.get(palette),
+            fontFamily: 'var(--zx-font-mono, monospace)',
+            fontSize: 12,
+            lineHeight: '20px',
+            maxHeight: 360,
+            overflow: 'auto',
+            background: 'var(--log-background)',
+            borderRadius: 'var(--semi-border-radius-medium)',
+            padding: '8px 12px',
+            wordBreak: 'break-all',
+          }}
+        >
+          {lines.map((line, i) => (
+            <div key={i} className="log-content-row" data-level={levels[i] ?? undefined}>
+              <LogLineText raw={line} activeStart={null} />
             </div>
-          )}
-          {locatorQuery.data && locatorQuery.data.sources.length > 0 && (
-            <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap', marginBottom: 8 }}>
-              <Text type="tertiary" size="small">日志源：</Text>
-              {locatorQuery.data.sources.map((source) => (
-                <Tag key={source.role} size="small" color={sourceStatusColor[source.status]}>
-                  {source.role} · {sourceStatusLabel[source.status]}
-                  {source.hostname ? ` · ${source.hostname}` : ''}
-                  {source.scannedFiles > 0 ? ` · ${source.scannedFiles} 个文件` : ''}
-                  {source.error ? ` · ${source.error}` : ''}
-                </Tag>
-              ))}
-            </div>
-          )}
-          {lines.length === 0 ? (
-            <Empty description={statusText ?? '未找到该业务关联 ID 的日志记录'} style={{ padding: '16px 0' }} />
-          ) : (
-            <div
-              className="log-content-view"
-              data-palette={palette}
-              style={{
-                ...LOG_PALETTE_STYLES.get(palette),
-                fontFamily: 'var(--zx-font-mono, monospace)', fontSize: 12, lineHeight: '20px',
-                maxHeight: 360, overflow: 'auto', background: 'var(--log-background)',
-                borderRadius: 'var(--semi-border-radius-medium)', padding: '8px 12px', wordBreak: 'break-all',
-              }}
-            >
-              {lines.map((line, i) => (
-                <div key={i} className="log-content-row" data-level={levels[i] ?? undefined}>
-                  <LogLineText raw={line} activeStart={null} />
-                </div>
-              ))}
-            </div>
-          )}
-          {locatorQuery.data && (
-            <Text type="tertiary" size="small" style={{ display: 'block', marginTop: 6 }}>
-              已扫描 {locatorQuery.data.scannedFiles} 个文件、{locatorQuery.data.scannedBytes} 字节；命中 {matches.length} 个文件
-            </Text>
-          )}
-      </>
-    )
+          ))}
+        </div>
+      )}
+      {locatorQuery.data && (
+        <Text type="tertiary" size="small" style={{ display: 'block', marginTop: 6 }}>
+          已扫描 {locatorQuery.data.scannedFiles} 个文件、{locatorQuery.data.scannedBytes} 字节；命中 {matches.length}{' '}
+          个文件
+        </Text>
+      )}
+    </>
   );
 }
 
@@ -152,7 +196,8 @@ function buildTraceTreeRows(nodes: TraceTimelineNode[]): Array<{ node: TraceTime
   const children = new Map<string, TraceTimelineNode[]>();
   const roots: TraceTimelineNode[] = [];
   for (const node of nodes) {
-    const parent = node.parentRef && node.parentRef !== nodeKey(node) && keySet.has(node.parentRef) ? node.parentRef : null;
+    const parent =
+      node.parentRef && node.parentRef !== nodeKey(node) && keySet.has(node.parentRef) ? node.parentRef : null;
     if (parent) {
       const list = children.get(parent) ?? [];
       list.push(node);
@@ -194,48 +239,70 @@ function TraceTimelineView({
     return <Banner type="danger" closeIcon={null} description={`链路加载失败：${message}`} />;
   }
   if (timelineQuery.isFetched && nodes.length === 0) {
-    return <Empty title="未找到该链路的留痕" description="业务关联 ID 可能有误，或相关数据已按保留策略清理" style={{ padding: '48px 0' }} />;
+    return (
+      <Empty
+        title="未找到该链路的留痕"
+        description="业务关联 ID 可能有误，或相关数据已按保留策略清理"
+        style={{ padding: '48px 0' }}
+      />
+    );
   }
 
   return (
-      <>
-        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 16, alignItems: 'center' }}>
-          <Text type="tertiary" size="small">共 {nodes.length} 个节点：</Text>
-          <ObservabilityLink correlationId={correlationId} compact />
-          {[...kindCounts.entries()].map(([kind, count]) => (
-            <Tag key={kind} size="small" color={KIND_COLORS[kind as TraceTimelineNode['kind']] }>
-              {TRACE_NODE_KIND_LABELS[kind as TraceTimelineNode['kind']]} × {count}
-            </Tag>
-          ))}
-        </div>
+    <>
+      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 16, alignItems: 'center' }}>
+        <Text type="tertiary" size="small">
+          共 {nodes.length} 个节点：
+        </Text>
+        <ObservabilityLink correlationId={correlationId} compact />
+        {[...kindCounts.entries()].map(([kind, count]) => (
+          <Tag key={kind} size="small" color={KIND_COLORS[kind as TraceTimelineNode['kind']]}>
+            {TRACE_NODE_KIND_LABELS[kind as TraceTimelineNode['kind']]} × {count}
+          </Tag>
+        ))}
+      </div>
 
-        <Timeline mode="left">
-          {treeRows.map(({ node, depth }, index) => (
-            <Timeline.Item
-              key={`${node.kind}-${node.refId}-${index}`}
-              time={node.ts}
-              type={STATUS_META[node.status].timeline}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginLeft: depth * 24 }}>
-                {depth > 0 && <Text type="tertiary" size="small">↳</Text>}
-                <Tag size="small" color={KIND_COLORS[node.kind]}>{TRACE_NODE_KIND_LABELS[node.kind]}</Tag>
-                <Text strong>{node.title}</Text>
-                <Tag size="small" color={STATUS_META[node.status].color}>{TRACE_NODE_STATUS_LABELS[node.status]}</Tag>
-                {node.durationMs !== null && <Text type="tertiary" size="small">{node.durationMs}ms</Text>}
-                <Button size="small" theme="borderless" type="primary" onClick={() => onDetailNode(node)}>详情</Button>
-              </div>
-            </Timeline.Item>
-          ))}
-        </Timeline>
+      <Timeline mode="left">
+        {treeRows.map(({ node, depth }, index) => (
+          <Timeline.Item
+            key={`${node.kind}-${node.refId}-${index}`}
+            time={node.ts}
+            type={STATUS_META[node.status].timeline}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginLeft: depth * 24 }}>
+              {depth > 0 && (
+                <Text type="tertiary" size="small">
+                  ↳
+                </Text>
+              )}
+              <Tag size="small" color={KIND_COLORS[node.kind]}>
+                {TRACE_NODE_KIND_LABELS[node.kind]}
+              </Tag>
+              <Text strong>{node.title}</Text>
+              <Tag size="small" color={STATUS_META[node.status].color}>
+                {TRACE_NODE_STATUS_LABELS[node.status]}
+              </Tag>
+              {node.durationMs !== null && (
+                <Text type="tertiary" size="small">
+                  {node.durationMs}ms
+                </Text>
+              )}
+              <Button size="small" theme="borderless" type="primary" onClick={() => onDetailNode(node)}>
+                详情
+              </Button>
+            </div>
+          </Timeline.Item>
+        ))}
+      </Timeline>
 
-        {!timelineQuery.isPending && !timelineQuery.isError && canViewLogs && (
-          <Collapse style={{ marginTop: 16 }} defaultActiveKey={['logs']}>
-            <Collapse.Panel header="应用日志（按业务关联 ID 过滤）" itemKey="logs">
-              <TraceLogsPanel key={correlationId} correlationId={correlationId} />
-            </Collapse.Panel>
-          </Collapse>
-        )}
-      </>
+      {!timelineQuery.isPending && !timelineQuery.isError && canViewLogs && (
+        <Collapse style={{ marginTop: 16 }} defaultActiveKey={['logs']}>
+          <Collapse.Panel header="应用日志（按业务关联 ID 过滤）" itemKey="logs">
+            <TraceLogsPanel key={correlationId} correlationId={correlationId} />
+          </Collapse.Panel>
+        </Collapse>
+      )}
+    </>
   );
 }
 
@@ -246,15 +313,45 @@ function RecentTracesPanel({ onView }: { onView: (correlationId: string) => void
   const columns: ColumnProps<TraceListEntry>[] = [
     { ...dateTimeColumn<TraceListEntry>('最近活动', 'ts'), sorter: dateTimeSorter<TraceListEntry>((row) => row.ts) },
     { title: '入口摘要', dataIndex: 'title', minWidth: 220, render: (v: string) => renderEllipsis(v) },
-    { title: '业务关联 ID', dataIndex: 'correlationId', width: 390, render: (v: string) => <ObservabilityLink correlationId={v} compact expand /> },
     {
-      title: '状态', dataIndex: 'status', width: 90,
-      render: (v: TraceNodeStatus) => <Tag size="small" color={STATUS_META[v].color}>{TRACE_NODE_STATUS_LABELS[v]}</Tag>,
+      title: '业务关联 ID',
+      dataIndex: 'correlationId',
+      width: 390,
+      render: (v: string) => <ObservabilityLink correlationId={v} compact expand />,
     },
-    { title: '节点', dataIndex: 'nodeCount', width: 84, align: 'right', sorter: numberSorter<TraceListEntry>((row) => row.nodeCount) },
     {
-      title: '失败', dataIndex: 'failedCount', width: 84, align: 'right', sorter: numberSorter<TraceListEntry>((row) => row.failedCount),
-      render: (v: number) => (v > 0 ? <Text type="danger" size="small">{v}</Text> : <Text type="tertiary" size="small">0</Text>),
+      title: '状态',
+      dataIndex: 'status',
+      width: 90,
+      render: (v: TraceNodeStatus) => (
+        <Tag size="small" color={STATUS_META[v].color}>
+          {TRACE_NODE_STATUS_LABELS[v]}
+        </Tag>
+      ),
+    },
+    {
+      title: '节点',
+      dataIndex: 'nodeCount',
+      width: 84,
+      align: 'right',
+      sorter: numberSorter<TraceListEntry>((row) => row.nodeCount),
+    },
+    {
+      title: '失败',
+      dataIndex: 'failedCount',
+      width: 84,
+      align: 'right',
+      sorter: numberSorter<TraceListEntry>((row) => row.failedCount),
+      render: (v: number) =>
+        v > 0 ? (
+          <Text type="danger" size="small">
+            {v}
+          </Text>
+        ) : (
+          <Text type="tertiary" size="small">
+            0
+          </Text>
+        ),
     },
     createOperationColumn<TraceListEntry>({
       width: 120,
@@ -268,7 +365,12 @@ function RecentTracesPanel({ onView }: { onView: (correlationId: string) => void
         <Select
           value={days}
           onChange={(v) => setDays(v as number)}
-          optionList={[{ value: 1, label: '近 1 天' }, { value: 3, label: '近 3 天' }, { value: 7, label: '近 7 天' }, { value: 30, label: '近 30 天' }]}
+          optionList={[
+            { value: 1, label: '近 1 天' },
+            { value: 3, label: '近 3 天' },
+            { value: 7, label: '近 7 天' },
+            { value: 30, label: '近 30 天' },
+          ]}
           style={{ width: 120 }}
         />
       </div>
@@ -295,8 +397,14 @@ function RecentFailuresPanel({ onView }: { onView: (correlationId: string) => vo
   const failuresQuery = useRecentTraceFailures(days, kind);
   const columns: ColumnProps<TraceFailureEntry>[] = [
     {
-      title: '类型', dataIndex: 'kind', width: 110,
-      render: (v: TraceNodeKind) => <Tag size="small" color={KIND_COLORS[v]}>{TRACE_NODE_KIND_LABELS[v]}</Tag>,
+      title: '类型',
+      dataIndex: 'kind',
+      width: 110,
+      render: (v: TraceNodeKind) => (
+        <Tag size="small" color={KIND_COLORS[v]}>
+          {TRACE_NODE_KIND_LABELS[v]}
+        </Tag>
+      ),
     },
     { title: '标题', dataIndex: 'title', width: 240, render: (v: string) => renderEllipsis(v) },
     { title: '失败原因', dataIndex: 'error', minWidth: 320, render: (v: string) => renderEllipsis(v) },
@@ -313,12 +421,20 @@ function RecentFailuresPanel({ onView }: { onView: (correlationId: string) => vo
         <Select
           value={days}
           onChange={(v) => setDays(v as number)}
-          optionList={[{ value: 1, label: '近 1 天' }, { value: 3, label: '近 3 天' }, { value: 7, label: '近 7 天' }, { value: 30, label: '近 30 天' }]}
+          optionList={[
+            { value: 1, label: '近 1 天' },
+            { value: 3, label: '近 3 天' },
+            { value: 7, label: '近 7 天' },
+            { value: 30, label: '近 30 天' },
+          ]}
           style={{ width: 120 }}
         />
         <FilterSelect
           placeholder="全部类型"
-          items={TRACE_NODE_KINDS.filter((k) => k !== 'event').map((k) => ({ value: k, label: TRACE_NODE_KIND_LABELS[k] }))}
+          items={TRACE_NODE_KINDS.filter((k) => k !== 'event').map((k) => ({
+            value: k,
+            label: TRACE_NODE_KIND_LABELS[k],
+          }))}
           value={kind}
           onChange={(v) => setKind(v as TraceNodeKind | undefined)}
           width={140}
@@ -385,15 +501,22 @@ export default function TracePage() {
     setTraceSheetCorrelationId(id);
   }
 
-
   return (
     <div className="page-container zx-flat-panels">
       <Banner
-        fullMode={false} type="info" closeIcon={null} style={{ marginBottom: 12 }}
+        fullMode={false}
+        type="info"
+        closeIcon={null}
+        style={{ marginBottom: 12 }}
         description="输入业务关联 ID（接口响应头 X-Request-Id / 报错提示中的业务关联 ID / 操作日志详情），查看一次操作触发的请求、作业、事件、通知与任务的完整时间线。数据受各锚点保留策略约束，超出保留窗口的节点不再展示。"
       />
 
-      <Tabs type="line" collapsible="auto" activeKey={activeTab} onChange={(k) => setActiveTab(k as 'query' | 'failures')}>
+      <Tabs
+        type="line"
+        collapsible="auto"
+        activeKey={activeTab}
+        onChange={(k) => setActiveTab(k as 'query' | 'failures')}
+      >
         <TabPane tab="按 ID 查询" itemKey="query">
           <div style={{ display: 'flex', gap: 8, margin: '12px 0 16px', maxWidth: 680 }}>
             <Input
@@ -457,7 +580,12 @@ export default function TracePage() {
             <Card title="节点信息">
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                 <Text>时间：{detailNode.ts}</Text>
-                <Text>状态：<Tag size="small" color={STATUS_META[detailNode.status].color}>{TRACE_NODE_STATUS_LABELS[detailNode.status]}</Tag></Text>
+                <Text>
+                  状态：
+                  <Tag size="small" color={STATUS_META[detailNode.status].color}>
+                    {TRACE_NODE_STATUS_LABELS[detailNode.status]}
+                  </Tag>
+                </Text>
                 {detailNode.durationMs !== null && <Text>耗时：{detailNode.durationMs}ms</Text>}
                 <Text>单据 ID：{detailNode.refId}</Text>
               </div>

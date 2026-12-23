@@ -55,11 +55,7 @@ function validatePreviewUrl(rawUrl: string): URL {
   }
 
   const host = parsed.hostname.toLowerCase();
-  if (
-    host === 'localhost'
-    || host.endsWith('.local')
-    || isPrivateHost(host)
-  ) {
+  if (host === 'localhost' || host.endsWith('.local') || isPrivateHost(host)) {
     throw new HTTPException(400, { message: '不支持内网地址预览' });
   }
 
@@ -81,7 +77,10 @@ function decodeHtmlEntities(input: string): string {
 }
 
 function stripTags(input: string): string {
-  return input.replaceAll(/<[^>]*>/g, '').replaceAll(/\s+/g, ' ').trim();
+  return input
+    .replaceAll(/<[^>]*>/g, '')
+    .replaceAll(/\s+/g, ' ')
+    .trim();
 }
 
 /** 转义字符串中的正则元字符，防止将外部值拼入 RegExp 时产生注入或 ReDoS */
@@ -105,14 +104,14 @@ function pickTitle(html: string): string | null {
 }
 
 function pickFavicon(html: string): string | null {
-  const hit = /<link[^>]*rel=["'][^"']*icon[^"']*["'][^>]*href=["']([^"']+)["'][^>]*>/i.exec(html)
-    ?? /<link[^>]*href=["']([^"']+)["'][^>]*rel=["'][^"']*icon[^"']*["'][^>]*>/i.exec(html);
+  const hit =
+    /<link[^>]*rel=["'][^"']*icon[^"']*["'][^>]*href=["']([^"']+)["'][^>]*>/i.exec(html) ??
+    /<link[^>]*href=["']([^"']+)["'][^>]*rel=["'][^"']*icon[^"']*["'][^>]*>/i.exec(html);
   return hit?.[1] ? decodeHtmlEntities(hit[1].trim()) : null;
 }
 
 function pickFirstImage(html: string): string | null {
-  const hit = /<img[^>]*src=["']([^"']+)["'][^>]*>/i.exec(html)
-    ?? /<img[^>]*src=([^\s>]+)[^>]*>/i.exec(html);
+  const hit = /<img[^>]*src=["']([^"']+)["'][^>]*>/i.exec(html) ?? /<img[^>]*src=([^\s>]+)[^>]*>/i.exec(html);
   return hit?.[1] ? decodeHtmlEntities(hit[1].trim()) : null;
 }
 
@@ -163,15 +162,19 @@ export async function getLinkPreview(rawUrl: string): Promise<ChatLinkPreview> {
     const htmlRaw = await resp.text();
     const html = htmlRaw.slice(0, 300_000);
 
-    const siteName = pickMeta(html, [
-      { key: 'property', value: 'og:site_name' },
-      { key: 'name', value: 'application-name' },
-    ]) ?? parsed.hostname;
+    const siteName =
+      pickMeta(html, [
+        { key: 'property', value: 'og:site_name' },
+        { key: 'name', value: 'application-name' },
+      ]) ?? parsed.hostname;
 
-    const title = pickMeta(html, [
-      { key: 'property', value: 'og:title' },
-      { key: 'name', value: 'twitter:title' },
-    ]) ?? pickTitle(html) ?? parsed.hostname;
+    const title =
+      pickMeta(html, [
+        { key: 'property', value: 'og:title' },
+        { key: 'name', value: 'twitter:title' },
+      ]) ??
+      pickTitle(html) ??
+      parsed.hostname;
 
     const description = pickMeta(html, [
       { key: 'property', value: 'og:description' },
@@ -179,17 +182,20 @@ export async function getLinkPreview(rawUrl: string): Promise<ChatLinkPreview> {
       { key: 'name', value: 'twitter:description' },
     ]);
 
-    const image = toAbsUrl(
-      pickMeta(html, [
-        { key: 'property', value: 'og:image' },
-        { key: 'property', value: 'og:image:url' },
-        { key: 'property', value: 'og:image:secure_url' },
-        { key: 'name', value: 'twitter:image' },
-        { key: 'name', value: 'twitter:image:src' },
-        { key: 'name', value: 'image' },
-      ]),
-      parsed,
-    ) ?? toAbsUrl(pickFirstImage(html), parsed) ?? directImage;
+    const image =
+      toAbsUrl(
+        pickMeta(html, [
+          { key: 'property', value: 'og:image' },
+          { key: 'property', value: 'og:image:url' },
+          { key: 'property', value: 'og:image:secure_url' },
+          { key: 'name', value: 'twitter:image' },
+          { key: 'name', value: 'twitter:image:src' },
+          { key: 'name', value: 'image' },
+        ]),
+        parsed,
+      ) ??
+      toAbsUrl(pickFirstImage(html), parsed) ??
+      directImage;
 
     const favicon = toAbsUrl(pickFavicon(html), parsed);
 
@@ -221,13 +227,16 @@ export async function postBotMessage(
   senderId: number | null,
   input: { type: ChatMessageType; content: string; extra?: ChatMessageExtra | null },
 ): Promise<ChatMessage> {
-  const [row] = await db.insert(chatMessages).values({
-    conversationId,
-    senderId,
-    type: input.type,
-    content: input.content,
-    extra: input.extra ?? null,
-  }).returning();
+  const [row] = await db
+    .insert(chatMessages)
+    .values({
+      conversationId,
+      senderId,
+      type: input.type,
+      content: input.content,
+      extra: input.extra ?? null,
+    })
+    .returning();
 
   let sender: { id: number; nickname: string; avatar: string | null } | null = null;
   if (senderId) {
@@ -235,10 +244,7 @@ export async function postBotMessage(
     if (u) sender = { id: u.id, nickname: u.nickname, avatar: u.avatar ?? null };
   }
 
-  const [, members] = await Promise.all([
-    touchConversation(conversationId),
-    listConversationMemberIds(conversationId),
-  ]);
+  const [, members] = await Promise.all([touchConversation(conversationId), listConversationMemberIds(conversationId)]);
 
   const msg = mapChatMessage(row, sender);
   scheduleSendToUsersReliable(members, { type: 'chat:message', payload: msg });
@@ -253,7 +259,11 @@ export async function markCardMessageDone(messageId: number, semanticStatus: Sem
   if (!extra.card || extra.card.status === 'done') return;
 
   const newExtra: ChatMessageExtra = { ...extra, card: { ...extra.card, status: 'done', semanticStatus } };
-  const [updated] = await db.update(chatMessages).set({ extra: newExtra }).where(eq(chatMessages.id, messageId)).returning();
+  const [updated] = await db
+    .update(chatMessages)
+    .set({ extra: newExtra })
+    .where(eq(chatMessages.id, messageId))
+    .returning();
 
   let sender: { id: number; nickname: string; avatar: string | null } | null = null;
   if (updated.senderId) {
@@ -276,10 +286,7 @@ export async function markTaskCardsDone(taskId: number, semanticStatus: Semantic
   const rows = await db
     .select({ id: chatMessages.id })
     .from(chatMessages)
-    .where(and(
-      eq(chatMessages.type, 'card'),
-      sql`${chatMessages.extra} @> ${match}::jsonb`,
-    ));
+    .where(and(eq(chatMessages.type, 'card'), sql`${chatMessages.extra} @> ${match}::jsonb`));
   for (const r of rows) {
     await markCardMessageDone(r.id, semanticStatus);
   }

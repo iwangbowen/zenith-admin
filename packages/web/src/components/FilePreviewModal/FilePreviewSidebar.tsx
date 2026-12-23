@@ -32,9 +32,8 @@ export function FilePreviewSidebar({
   onReorder,
   watermark,
 }: FilePreviewSidebarProps) {
-  const currentKey = activeKey && targets.some((target) => target.id === activeKey)
-    ? activeKey
-    : targets[0]?.id ?? null;
+  const currentKey =
+    activeKey && targets.some((target) => target.id === activeKey) ? activeKey : (targets[0]?.id ?? null);
 
   return (
     <div className="file-preview-pane">
@@ -55,19 +54,21 @@ export function FilePreviewSidebar({
             onClose={onCloseTab}
             onReorder={onReorder}
             onContextMenuAction={onTabAction}
-            trailing={onCloseAll ? (
-              <Tooltip content="关闭全部预览">
-                <Button
-                  className="file-preview-tabs__close-all"
-                  theme="borderless"
-                  type="tertiary"
-                  size="small"
-                  icon={<X size={14} />}
-                  aria-label="关闭全部预览"
-                  onClick={onCloseAll}
-                />
-              </Tooltip>
-            ) : undefined}
+            trailing={
+              onCloseAll ? (
+                <Tooltip content="关闭全部预览">
+                  <Button
+                    className="file-preview-tabs__close-all"
+                    theme="borderless"
+                    type="tertiary"
+                    size="small"
+                    icon={<X size={14} />}
+                    aria-label="关闭全部预览"
+                    onClick={onCloseAll}
+                  />
+                </Tooltip>
+              ) : undefined
+            }
           />
           <div className="file-preview-tabs__panes">
             {targets.map((target) => {

@@ -26,9 +26,7 @@ export default function LandingPage() {
             <Crown size={52} color="#ffd75e" />
           </div>
           <h1 className="mc-hero-title">会员中心</h1>
-          <p className="mc-hero-sub">
-            管理会员账户、积分和卡券，查看会员活动。
-          </p>
+          <p className="mc-hero-sub">管理会员账户、积分和卡券，查看会员活动。</p>
           <div className="mc-hero-actions">
             {member ? (
               <Button
@@ -37,18 +35,30 @@ export default function LandingPage() {
                 icon={<ChevronRight size={16} />}
                 iconPosition="right"
                 onClick={() => navigate('/home')}
-                style={{ background: 'rgba(255,255,255,0.15)', border: '1px solid rgba(255,255,255,0.5)', color: '#fff' }}
+                style={{
+                  background: 'rgba(255,255,255,0.15)',
+                  border: '1px solid rgba(255,255,255,0.5)',
+                  color: '#fff',
+                }}
               >
                 进入会员中心
               </Button>
             ) : (
               <>
-                <Button size="large" theme="solid" onClick={openRegister}
-                  style={{ background: '#fff', color: 'var(--m-primary)', fontWeight: 600 }}>
+                <Button
+                  size="large"
+                  theme="solid"
+                  onClick={openRegister}
+                  style={{ background: '#fff', color: 'var(--m-primary)', fontWeight: 600 }}
+                >
                   注册会员
                 </Button>
-                <Button size="large" theme="borderless" onClick={openLogin}
-                  style={{ color: '#fff', border: '1px solid rgba(255,255,255,0.5)' }}>
+                <Button
+                  size="large"
+                  theme="borderless"
+                  onClick={openLogin}
+                  style={{ color: '#fff', border: '1px solid rgba(255,255,255,0.5)' }}
+                >
                   已有账户？登录
                 </Button>
               </>
@@ -77,11 +87,11 @@ export default function LandingPage() {
               );
             })}
           </div>
-          <div className="mc-campaign-entry"><MemberLink to="/promotions">查看优惠活动</MemberLink></div>
+          <div className="mc-campaign-entry">
+            <MemberLink to="/promotions">查看优惠活动</MemberLink>
+          </div>
         </div>
       </section>
-
     </>
   );
 }
-

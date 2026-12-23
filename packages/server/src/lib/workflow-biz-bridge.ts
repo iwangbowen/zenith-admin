@@ -69,19 +69,23 @@ export async function resolveBizDefinitionId(params: {
   const rows = await db
     .select({ id: workflowDefinitions.id })
     .from(workflowDefinitions)
-    .where(and(
-      eq(workflowDefinitions.name, params.name),
-      eq(workflowDefinitions.status, 'published'),
-      eq(workflowDefinitions.formType, formType),
-      exactTenantCondition(workflowDefinitions.tenantId, params.tenantId),
-    ))
+    .where(
+      and(
+        eq(workflowDefinitions.name, params.name),
+        eq(workflowDefinitions.status, 'published'),
+        eq(workflowDefinitions.formType, formType),
+        exactTenantCondition(workflowDefinitions.tenantId, params.tenantId),
+      ),
+    )
     .orderBy(desc(workflowDefinitions.id))
     .limit(2);
   if (rows.length === 0) {
     throw new HTTPException(400, { message: `未找到已发布的「${params.name}」流程定义，请先在流程定义中发布` });
   }
   if (rows.length > 1) {
-    logger.warn(`[workflow-biz-bridge] 存在多个同名已发布定义「${params.name}」（formType=${formType}），已选用最新发布 #${rows[0].id}；请停用旧版本避免歧义`);
+    logger.warn(
+      `[workflow-biz-bridge] 存在多个同名已发布定义「${params.name}」（formType=${formType}），已选用最新发布 #${rows[0].id}；请停用旧版本避免歧义`,
+    );
   }
   return rows[0].id;
 }
@@ -95,13 +99,25 @@ export interface WorkflowResultHandlers {
 }
 /** Business result consumers commit their writeback and independent receipt together. */
 export function onWorkflowResult(bizType: string, handlers: WorkflowResultHandlers): void {
-  registerWorkflowEventConsumer(`workflow.business.${bizType}`, ['instance.created', 'instance.approved', 'instance.rejected', 'instance.withdrawn'],
+  registerWorkflowEventConsumer(
+    `workflow.business.${bizType}`,
+    ['instance.created', 'instance.approved', 'instance.rejected', 'instance.withdrawn'],
     async (tx, event) => {
       if (!event.instance.bizId) return { outcome: 'skipped', reason: 'business subject missing' };
-      const handle = event.type === 'instance.created' ? handlers.onCreated : event.type === 'instance.approved' ? handlers.onApproved
-        : event.type === 'instance.rejected' ? handlers.onRejected : handlers.onWithdrawn;
-      return handle ? await handle(tx, event.instance) : { outcome: 'skipped', reason: 'business result not applicable' };
-    }, { bizType });
+      const handle =
+        event.type === 'instance.created'
+          ? handlers.onCreated
+          : event.type === 'instance.approved'
+            ? handlers.onApproved
+            : event.type === 'instance.rejected'
+              ? handlers.onRejected
+              : handlers.onWithdrawn;
+      return handle
+        ? await handle(tx, event.instance)
+        : { outcome: 'skipped', reason: 'business result not applicable' };
+    },
+    { bizType },
+  );
 }
 
 export interface WorkflowStatusForBiz {

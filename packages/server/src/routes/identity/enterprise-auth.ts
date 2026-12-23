@@ -5,7 +5,14 @@ import { okBody, validationHook, commonErrorResponses } from '../../lib/openapi-
 
 import { getClientInfo } from '../../lib/request-helpers';
 import { lazyService } from '../../lib/lazy-service';
-const { discoverEnterpriseIdentityProviders, exchangeEnterpriseSamlTicket, generateEnterpriseAuthUrl, handleEnterpriseLdapLogin, handleEnterpriseOidcCallback, handleEnterpriseSamlAcs } = lazyService(() => import('../../services/identity/identity-providers.service'));
+const {
+  discoverEnterpriseIdentityProviders,
+  exchangeEnterpriseSamlTicket,
+  generateEnterpriseAuthUrl,
+  handleEnterpriseLdapLogin,
+  handleEnterpriseOidcCallback,
+  handleEnterpriseSamlAcs,
+} = lazyService(() => import('../../services/identity/identity-providers.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 
@@ -69,6 +76,13 @@ const samlExchangeRoute = defineContractRoute(enterpriseAuthContract.samlExchang
   handler: async (c) => c.json(okBody(await exchangeEnterpriseSamlTicket(c.req.valid('json').ticket)), 200),
 });
 
-router.openapiRoutes([discoverRoute, authUrlRoute, callbackRoute, ldapLoginRoute, samlAcsRoute, samlExchangeRoute] as const);
+router.openapiRoutes([
+  discoverRoute,
+  authUrlRoute,
+  callbackRoute,
+  ldapLoginRoute,
+  samlAcsRoute,
+  samlExchangeRoute,
+] as const);
 
 export default router;

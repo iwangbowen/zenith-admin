@@ -38,7 +38,10 @@ export interface StoredFileRange {
 }
 
 /** 读取对象所需的最小文件快照：managed_files 行满足，分片会话行（尚未落库为托管文件）也能构造 */
-export type StoredObjectSource = Pick<ManagedFileRow, 'objectKey' | 'bucketName' | 'provider' | 'mimeType' | 'originalName'>;
+export type StoredObjectSource = Pick<
+  ManagedFileRow,
+  'objectKey' | 'bucketName' | 'provider' | 'mimeType' | 'originalName'
+>;
 
 export async function readStoredFile(file: StoredObjectSource, config: FileStorageConfigRow, range?: StoredFileRange) {
   const effectiveConfig = withFileBucket(file, config);
@@ -48,12 +51,16 @@ export async function readStoredFile(file: StoredObjectSource, config: FileStora
   if (effectiveConfig.provider === 'local') {
     const filePath = path.join(resolveLocalRoot(effectiveConfig), ...file.objectKey.split('/'));
     let handle;
-    try { handle = await fs.open(filePath, 'r'); }
-    catch (error) {
-      if ((error as NodeJS.ErrnoException).code === 'ENOENT') throw new HTTPException(410, { message: '文件内容已不存在，请重新生成或上传' });
+    try {
+      handle = await fs.open(filePath, 'r');
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT')
+        throw new HTTPException(410, { message: '文件内容已不存在，请重新生成或上传' });
       throw error;
     }
-    const stream = Readable.toWeb(handle.createReadStream(range ? { start: range.start, end: range.end } : undefined)) as ReadableStream<Uint8Array>;
+    const stream = Readable.toWeb(
+      handle.createReadStream(range ? { start: range.start, end: range.end } : undefined),
+    ) as ReadableStream<Uint8Array>;
     return { stream, contentType, fileName };
   }
 
@@ -68,11 +75,13 @@ export async function readStoredFile(file: StoredObjectSource, config: FileStora
   if (effectiveConfig.provider === 's3') {
     const client = createS3Client(effectiveConfig);
     const { GetObjectCommand } = loadS3();
-    const response = await client.send(new GetObjectCommand({
-      Bucket: effectiveConfig.s3Bucket!,
-      Key: file.objectKey,
-      ...(range ? { Range: `bytes=${range.start}-${range.end}` } : {}),
-    }));
+    const response = await client.send(
+      new GetObjectCommand({
+        Bucket: effectiveConfig.s3Bucket!,
+        Key: file.objectKey,
+        ...(range ? { Range: `bytes=${range.start}-${range.end}` } : {}),
+      }),
+    );
     // AWS SDK v3 Body.transformToWebStream() 直接返回 Web ReadableStream
     const stream = response.Body!.transformToWebStream() as ReadableStream<Uint8Array>;
     return { stream, contentType, fileName };
@@ -140,11 +149,14 @@ export async function readStoredFile(file: StoredObjectSource, config: FileStora
   }
 
   if (effectiveConfig.provider === 'sftp') {
-    const remotePath = [effectiveConfig.sftpRootPath?.replace(/\/+$/, ''), ...file.objectKey.split('/')].filter(Boolean).join('/');
+    const remotePath = [effectiveConfig.sftpRootPath?.replace(/\/+$/, ''), ...file.objectKey.split('/')]
+      .filter(Boolean)
+      .join('/');
     const client = await connectSftp(effectiveConfig);
     const passThrough = new PassThrough();
     // 不 await get：远端流持续 pipe 到 passThrough，消费端并发读取，读完/出错后再关闭连接
-    void client.get(remotePath, passThrough)
+    void client
+      .get(remotePath, passThrough)
       .then(() => client.end())
       .catch((err: unknown) => {
         passThrough.destroy(err instanceof Error ? err : new Error(String(err)));
@@ -157,7 +169,11 @@ export async function readStoredFile(file: StoredObjectSource, config: FileStora
   throw new Error(`不支持的存储类型: ${effectiveConfig.provider}`);
 }
 
-export async function deleteObjectByConfig(config: FileStorageConfigRow, objectKey: string, bucketName?: string | null) {
+export async function deleteObjectByConfig(
+  config: FileStorageConfigRow,
+  objectKey: string,
+  bucketName?: string | null,
+) {
   const effectiveConfig = withFileBucket({ bucketName, provider: config.provider }, config);
   if (effectiveConfig.provider === 'local') {
     const filePath = path.join(resolveLocalRoot(effectiveConfig), ...objectKey.split('/'));
@@ -178,24 +194,29 @@ export async function deleteObjectByConfig(config: FileStorageConfigRow, objectK
   if (effectiveConfig.provider === 's3') {
     const client = createS3Client(effectiveConfig);
     const { DeleteObjectCommand } = loadS3();
-    await client.send(new DeleteObjectCommand({
-      Bucket: effectiveConfig.s3Bucket!,
-      Key: objectKey,
-    }));
+    await client.send(
+      new DeleteObjectCommand({
+        Bucket: effectiveConfig.s3Bucket!,
+        Key: objectKey,
+      }),
+    );
     return;
   }
 
   if (effectiveConfig.provider === 'cos') {
     const cos = createCosClient(effectiveConfig);
     await new Promise<void>((resolve, reject) => {
-      cos.deleteObject({
-        Bucket: effectiveConfig.cosBucket!,
-        Region: effectiveConfig.cosRegion!,
-        Key: objectKey,
-      }, (err) => {
-        if (err) reject(new Error(String(err.message ?? err)));
-        else resolve();
-      });
+      cos.deleteObject(
+        {
+          Bucket: effectiveConfig.cosBucket!,
+          Region: effectiveConfig.cosRegion!,
+          Key: objectKey,
+        },
+        (err) => {
+          if (err) reject(new Error(String(err.message ?? err)));
+          else resolve();
+        },
+      );
     });
     return;
   }
@@ -237,7 +258,9 @@ export async function deleteObjectByConfig(config: FileStorageConfigRow, objectK
 
   if (effectiveConfig.provider === 'sftp') {
     await sftpOperation(effectiveConfig, async (client) => {
-      const remotePath = [effectiveConfig.sftpRootPath?.replace(/\/+$/, ''), ...objectKey.split('/')].filter(Boolean).join('/');
+      const remotePath = [effectiveConfig.sftpRootPath?.replace(/\/+$/, ''), ...objectKey.split('/')]
+        .filter(Boolean)
+        .join('/');
       await client.delete(remotePath, true);
     });
     return;
@@ -315,7 +338,7 @@ async function listLocalObjects(config: FileStorageConfigRow, input: StorageList
 async function listSftpObjects(config: FileStorageConfigRow, input: StorageListInput): Promise<StorageListPage> {
   const root = config.sftpRootPath?.replace(/\/+$/, '') ?? '';
   const remoteDirectory = [root, ...input.prefix.split('/').filter(Boolean)].filter(Boolean).join('/') || '.';
-  const entries = await sftpOperation(config, (client) => client.list(remoteDirectory)) as unknown as Array<{
+  const entries = (await sftpOperation(config, (client) => client.list(remoteDirectory))) as unknown as Array<{
     name: string;
     type?: string;
     size?: number;
@@ -346,7 +369,10 @@ async function listSftpObjects(config: FileStorageConfigRow, input: StorageListI
 }
 
 /** 列出当前目录层级的真实对象；目录分隔符统一为 / */
-export async function listStorageObjects(config: FileStorageConfigRow, input: StorageListInput): Promise<StorageListPage> {
+export async function listStorageObjects(
+  config: FileStorageConfigRow,
+  input: StorageListInput,
+): Promise<StorageListPage> {
   switch (config.provider) {
     case 'local':
       return listLocalObjects(config, input);
@@ -355,13 +381,15 @@ export async function listStorageObjects(config: FileStorageConfigRow, input: St
     case 's3': {
       const client = createS3Client(config);
       const { ListObjectsV2Command } = loadS3();
-      const result = await client.send(new ListObjectsV2Command({
-        Bucket: config.s3Bucket!,
-        Prefix: input.prefix,
-        Delimiter: '/',
-        MaxKeys: input.limit,
-        ...(input.cursor?.token ? { ContinuationToken: input.cursor.token } : {}),
-      }));
+      const result = await client.send(
+        new ListObjectsV2Command({
+          Bucket: config.s3Bucket!,
+          Prefix: input.prefix,
+          Delimiter: '/',
+          MaxKeys: input.limit,
+          ...(input.cursor?.token ? { ContinuationToken: input.cursor.token } : {}),
+        }),
+      );
       return {
         prefixes: (result.CommonPrefixes ?? []).map((item) => item.Prefix).filter(Boolean) as string[],
         objects: (result.Contents ?? []).map((item) => ({
@@ -381,12 +409,12 @@ export async function listStorageObjects(config: FileStorageConfigRow, input: St
           nextMarker?: string;
         }>;
       };
-      const result = await client.list({
+      const result = (await client.list({
         prefix: input.prefix,
         delimiter: '/',
         'max-keys': input.limit,
         ...(input.cursor?.marker ? { marker: input.cursor.marker } : {}),
-      }) as unknown as {
+      })) as unknown as {
         objects?: Array<{ name: string; size: number; lastModified: string | Date; etag?: string }>;
         prefixes?: string[];
         nextMarker?: string;
@@ -404,14 +432,14 @@ export async function listStorageObjects(config: FileStorageConfigRow, input: St
     }
     case 'cos': {
       const cos = createCosClient(config);
-      const result = await cos.getBucket({
+      const result = (await cos.getBucket({
         Bucket: config.cosBucket!,
         Region: config.cosRegion!,
         Prefix: input.prefix,
         Delimiter: '/',
         MaxKeys: input.limit,
         ...(input.cursor?.marker ? { Marker: input.cursor.marker } : {}),
-      }) as unknown as {
+      })) as unknown as {
         Contents?: Array<{ Key: string; Size: string | number; LastModified: string; ETag?: string }>;
         CommonPrefixes?: Array<{ Prefix: string }>;
         IsTruncated?: boolean | string;
@@ -425,21 +453,28 @@ export async function listStorageObjects(config: FileStorageConfigRow, input: St
           lastModified: dateOrNull(item.LastModified),
           etag: item.ETag ?? null,
         })),
-        nextCursor: (result.IsTruncated === true || result.IsTruncated === 'true') && result.NextMarker
-          ? { marker: result.NextMarker }
-          : null,
+        nextCursor:
+          (result.IsTruncated === true || result.IsTruncated === 'true') && result.NextMarker
+            ? { marker: result.NextMarker }
+            : null,
       };
     }
     case 'obs': {
       const obs = createObsClient(config) as ObsClientType & {
-        listObjects(params: Record<string, unknown>, cb: (err: unknown, result: {
-          InterfaceResult?: {
-            Contents?: Array<{ Key: string; Size: number; LastModified: string; ETag?: string }>;
-            CommonPrefixes?: Array<{ Prefix: string }>;
-            IsTruncated?: boolean;
-            NextMarker?: string;
-          };
-        }) => void): void;
+        listObjects(
+          params: Record<string, unknown>,
+          cb: (
+            err: unknown,
+            result: {
+              InterfaceResult?: {
+                Contents?: Array<{ Key: string; Size: number; LastModified: string; ETag?: string }>;
+                CommonPrefixes?: Array<{ Prefix: string }>;
+                IsTruncated?: boolean;
+                NextMarker?: string;
+              };
+            },
+          ) => void,
+        ): void;
       };
       const result = await new Promise<{
         Contents?: Array<{ Key: string; Size: number; LastModified: string; ETag?: string }>;
@@ -447,16 +482,19 @@ export async function listStorageObjects(config: FileStorageConfigRow, input: St
         IsTruncated?: boolean;
         NextMarker?: string;
       }>((resolve, reject) => {
-        obs.listObjects({
-          Bucket: config.obsBucket!,
-          Prefix: input.prefix,
-          Delimiter: '/',
-          MaxKeys: input.limit,
-          ...(input.cursor?.marker ? { Marker: input.cursor.marker } : {}),
-        }, (err, data) => {
-          if (err) reject(err instanceof Error ? err : new Error(String(err)));
-          else resolve(data.InterfaceResult ?? {});
-        });
+        obs.listObjects(
+          {
+            Bucket: config.obsBucket!,
+            Prefix: input.prefix,
+            Delimiter: '/',
+            MaxKeys: input.limit,
+            ...(input.cursor?.marker ? { Marker: input.cursor.marker } : {}),
+          },
+          (err, data) => {
+            if (err) reject(err instanceof Error ? err : new Error(String(err)));
+            else resolve(data.InterfaceResult ?? {});
+          },
+        );
       });
       return {
         prefixes: (result.CommonPrefixes ?? []).map((item) => item.Prefix),
@@ -492,7 +530,10 @@ export async function listStorageObjects(config: FileStorageConfigRow, input: St
     }
     case 'bos': {
       const client = createBosClient(config) as unknown as {
-        listObjects(bucket: string, options: Record<string, unknown>): Promise<{
+        listObjects(
+          bucket: string,
+          options: Record<string, unknown>,
+        ): Promise<{
           body?: {
             contents?: Array<{ key: string; size: number; lastModified: string; eTag?: string }>;
             commonPrefixes?: Array<{ prefix: string }>;
@@ -575,7 +616,9 @@ export async function resolveStorageObjectDirectUrl(
       const url = await presignObjectUrl(config, objectKey, expirySeconds, contentDisposition);
       if (url) return { url, strategy: 'presigned', expiresAt: new Date(Date.now() + expirySeconds * 1000) };
     } catch (error) {
-      logger.warn(`[storage-browse] 对象签名失败 config=${config.id} key=${objectKey}: ${error instanceof Error ? error.message : String(error)}`);
+      logger.warn(
+        `[storage-browse] 对象签名失败 config=${config.id} key=${objectKey}: ${error instanceof Error ? error.message : String(error)}`,
+      );
     }
   }
   return null;
@@ -583,14 +626,18 @@ export async function resolveStorageObjectDirectUrl(
 
 /** 流式计算存储对象 SHA-256；登记时的可选步骤 */
 export async function sha256OfStorageObject(config: FileStorageConfigRow, objectKey: string): Promise<string> {
-  const { stream } = await readStoredFile({
-    objectKey,
-    bucketName: extractBucketName(config),
-    provider: config.provider,
-    mimeType: null,
-    originalName: path.basename(objectKey),
-  }, config);
+  const { stream } = await readStoredFile(
+    {
+      objectKey,
+      bucketName: extractBucketName(config),
+      provider: config.provider,
+      mimeType: null,
+      originalName: path.basename(objectKey),
+    },
+    config,
+  );
   const hash = createHash('sha256');
-  for await (const part of Readable.fromWeb(stream as Parameters<typeof Readable.fromWeb>[0])) hash.update(part as Buffer);
+  for await (const part of Readable.fromWeb(stream as Parameters<typeof Readable.fromWeb>[0]))
+    hash.update(part as Buffer);
   return hash.digest('hex');
 }

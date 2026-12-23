@@ -23,15 +23,21 @@ integration('targeted channel message idempotency', () => {
     schema = await import('../../db/schema');
     ({ publishTargeted } = await import('./channel.service'));
     const suffix = randomUUID().slice(0, 8);
-    const [user] = await database.db.insert(schema.users).values({
-      username: `channel-idem-${suffix}`,
-      nickname: 'Channel idempotency test',
-      password: 'test-only-not-a-login-hash',
-    }).returning({ id: schema.users.id });
-    const [channel] = await database.db.insert(schema.channels).values({
-      code: `channel-idem-${suffix}`,
-      name: 'Channel idempotency test',
-    }).returning({ id: schema.channels.id });
+    const [user] = await database.db
+      .insert(schema.users)
+      .values({
+        username: `channel-idem-${suffix}`,
+        nickname: 'Channel idempotency test',
+        password: 'test-only-not-a-login-hash',
+      })
+      .returning({ id: schema.users.id });
+    const [channel] = await database.db
+      .insert(schema.channels)
+      .values({
+        code: `channel-idem-${suffix}`,
+        name: 'Channel idempotency test',
+      })
+      .returning({ id: schema.channels.id });
     userId = user.id;
     channelId = channel.id;
   }, 120_000);
@@ -51,9 +57,11 @@ integration('targeted channel message idempotency', () => {
     const replay = await publishTargeted(channelId, [userId], { type: 'card', content: 'Approval', dedupeKey });
     expect(replay?.id).toBe(first?.id);
     expect(await database.db.$count(schema.channelMessages, eq(schema.channelMessages.dedupeKey, dedupeKey))).toBe(1);
-    expect(await database.db.$count(schema.channelMessageTargets, and(
-      eq(schema.channelMessageTargets.messageId, first!.id),
-      eq(schema.channelMessageTargets.userId, userId),
-    ))).toBe(1);
+    expect(
+      await database.db.$count(
+        schema.channelMessageTargets,
+        and(eq(schema.channelMessageTargets.messageId, first!.id), eq(schema.channelMessageTargets.userId, userId)),
+      ),
+    ).toBe(1);
   });
 });

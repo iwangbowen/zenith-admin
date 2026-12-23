@@ -4,7 +4,6 @@ import { setAuditAfterData, setAuditBeforeData } from '../../middleware/guard';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
 
-
 import { assertRemoteHostAccess } from '../../lib/host-access';
 import { lazyService } from '../../lib/lazy-service';
 const { getListeningPorts } = lazyService(() => import('../../services/ops/ports.service'));
@@ -26,10 +25,7 @@ const killRoute = defineContractRoute(portContract.kill, {
     const { pid } = c.req.valid('param');
     const { hostId } = c.req.valid('query');
     await assertRemoteHostAccess(c, hostId);
-    const [ports, process] = await Promise.all([
-      getListeningPorts(hostId),
-      getProcessDetail(pid, hostId),
-    ]);
+    const [ports, process] = await Promise.all([getListeningPorts(hostId), getProcessDetail(pid, hostId)]);
     setAuditBeforeData(c, {
       process,
       ports: ports.filter((item) => item.pid === pid),

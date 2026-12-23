@@ -18,7 +18,13 @@
 import { createHash } from 'node:crypto';
 import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
-import { DEPLOY_RELEASE_NAME_RE, type DeployLogLevel, type DeployRunKind, type DeployRunSnapshot, type DeployStep } from '@zenith/shared/ops';
+import {
+  DEPLOY_RELEASE_NAME_RE,
+  type DeployLogLevel,
+  type DeployRunKind,
+  type DeployRunSnapshot,
+  type DeployStep,
+} from '@zenith/shared/ops';
 import { HostExecError, type ExecResult, type RemoteHostExecutor } from '../../lib/host-exec';
 
 // ─── 输入 / 输出 ─────────────────────────────────────────────────────────────
@@ -75,7 +81,12 @@ export class DeployCancelledError extends Error {
 
 /** 某步骤失败；`rolledBack` 表示已自动回滚成功 */
 export class DeployStepError extends Error {
-  constructor(readonly step: DeployStep, message: string, readonly rolledBack = false, readonly previousReleaseName: string | null = null) {
+  constructor(
+    readonly step: DeployStep,
+    message: string,
+    readonly rolledBack = false,
+    readonly previousReleaseName: string | null = null,
+  ) {
     super(message);
     this.name = 'DeployStepError';
   }
@@ -148,11 +159,20 @@ export function layoutOf(deployPath: string): HostLayout {
 }
 
 /** 只在这些步骤入口响应取消：switch 之后（重启 / 健康检查 / 清理）是不可打断的整体，避免主机停在「已切换未重启」或把已生效的部署记成取消 */
-const CANCEL_SAFE_STEPS: ReadonlySet<DeployStep> = new Set<DeployStep>(['preflight', 'upload', 'unpack', 'before_switch', 'switch']);
+const CANCEL_SAFE_STEPS: ReadonlySet<DeployStep> = new Set<DeployStep>([
+  'preflight',
+  'upload',
+  'unpack',
+  'before_switch',
+  'switch',
+]);
 
 /** 一次流水线执行中所有远端调用的封装：统一超时 / 日志 / 取消检查 */
 class HostSession {
-  constructor(readonly input: HostPipelineInput, readonly layout: HostLayout) {}
+  constructor(
+    readonly input: HostPipelineInput,
+    readonly layout: HostLayout,
+  ) {}
 
   get exec() {
     return this.input.executor;
@@ -224,21 +244,31 @@ class HostSession {
         handle?.kill();
         reject(new Error(`脚本执行超时（${Math.round(timeoutMs / 1000)}s）`));
       }, timeoutMs);
-      this.exec.execStream('bash', args, {
-        onData: (chunk) => { buffered += chunk; flush(); },
-        onExit: (code) => {
-          if (settled) return;
-          settled = true;
-          clearTimeout(timer);
-          flush(true);
-          resolve(code);
-        },
-      }).then((h) => { handle = h; }, (err) => {
-        if (settled) return;
-        settled = true;
-        clearTimeout(timer);
-        reject(err);
-      });
+      this.exec
+        .execStream('bash', args, {
+          onData: (chunk) => {
+            buffered += chunk;
+            flush();
+          },
+          onExit: (code) => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(timer);
+            flush(true);
+            resolve(code);
+          },
+        })
+        .then(
+          (h) => {
+            handle = h;
+          },
+          (err) => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(timer);
+            reject(err);
+          },
+        );
     });
     if (exitCode !== 0) throw new Error(`脚本退出码 ${exitCode ?? 'unknown'}`);
   }
@@ -256,7 +286,10 @@ class HostSession {
   async listReleases(): Promise<string[]> {
     const res = await this.tryRun('ls', ['-1', this.layout.releases]);
     if (!res) return [];
-    return res.stdout.split('\n').map((s) => s.trim()).filter((s) => DEPLOY_RELEASE_NAME_RE.test(s));
+    return res.stdout
+      .split('\n')
+      .map((s) => s.trim())
+      .filter((s) => DEPLOY_RELEASE_NAME_RE.test(s));
   }
 
   /**
@@ -286,7 +319,13 @@ class HostSession {
     }
     const script = snapshot.scripts.restart!;
     await this.log('info', step, `$ ${script.split('\n')[0]}${script.includes('\n') ? ' …' : ''}`);
-    await this.runScript(step, this.layout.current, script, this.envPairs(releaseName, previousReleaseName), STEP_TIMEOUT_MS.restart);
+    await this.runScript(
+      step,
+      this.layout.current,
+      script,
+      this.envPairs(releaseName, previousReleaseName),
+      STEP_TIMEOUT_MS.restart,
+    );
   }
 
   async healthCheck(step: DeployStep, releaseName: string | null, previousReleaseName: string | null): Promise<void> {
@@ -300,13 +339,34 @@ class HostSession {
     for (let i = 1; i <= attempts; i++) {
       try {
         if (hc.type === 'http') {
-          const res = await this.run('curl', ['-fsS', '-o', '/dev/null', '-w', '%{http_code}', '-m', String(hc.timeoutSeconds), hc.url!], (hc.timeoutSeconds + 5) * 1000);
+          const res = await this.run(
+            'curl',
+            ['-fsS', '-o', '/dev/null', '-w', '%{http_code}', '-m', String(hc.timeoutSeconds), hc.url!],
+            (hc.timeoutSeconds + 5) * 1000,
+          );
           await this.log('info', step, `GET ${hc.url} → ${res.stdout.trim()}（第 ${i} 次）`);
         } else if (hc.type === 'tcp') {
-          await this.run('timeout', [String(hc.timeoutSeconds), 'bash', '-c', 'exec 3<>"/dev/tcp/127.0.0.1/$1"', 'zenith-deploy', String(hc.port)], (hc.timeoutSeconds + 5) * 1000);
+          await this.run(
+            'timeout',
+            [
+              String(hc.timeoutSeconds),
+              'bash',
+              '-c',
+              'exec 3<>"/dev/tcp/127.0.0.1/$1"',
+              'zenith-deploy',
+              String(hc.port),
+            ],
+            (hc.timeoutSeconds + 5) * 1000,
+          );
           await this.log('info', step, `TCP 127.0.0.1:${hc.port} 可连接（第 ${i} 次）`);
         } else {
-          await this.runScript(step, this.layout.current, hc.command!, this.envPairs(releaseName, previousReleaseName), hc.timeoutSeconds * 1000);
+          await this.runScript(
+            step,
+            this.layout.current,
+            hc.command!,
+            this.envPairs(releaseName, previousReleaseName),
+            hc.timeoutSeconds * 1000,
+          );
           await this.log('info', step, `健康检查命令退出码 0（第 ${i} 次）`);
         }
         return;
@@ -330,7 +390,11 @@ async function preflight(s: HostSession): Promise<{ previousReleaseName: string 
   await s.run('mkdir', ['-p', layout.releases, layout.shared, layout.tmp]);
   await s.log('info', 'preflight', `布局就位：${layout.root}/{releases,shared,tmp}（${Date.now() - started}ms）`);
   const previousReleaseName = await s.readCurrent();
-  await s.log('info', 'preflight', previousReleaseName ? `当前版本：${previousReleaseName}` : '当前无运行版本（首次部署）');
+  await s.log(
+    'info',
+    'preflight',
+    previousReleaseName ? `当前版本：${previousReleaseName}` : '当前无运行版本（首次部署）',
+  );
 
   if (input.kind === 'deploy') {
     const artifact = input.artifact!;
@@ -347,14 +411,21 @@ async function preflight(s: HostSession): Promise<{ previousReleaseName: string 
     const availKb = df ? Number(df.stdout.trim().split('\n').at(-1)?.split(/\s+/)[3]) : NaN;
     if (Number.isFinite(availKb)) {
       const needBytes = artifact.size * 2.5;
-      await s.log('info', 'preflight', `磁盘可用 ${(availKb / 1024 / 1024).toFixed(1)} GB，制品 ${(artifact.size / 1024 / 1024).toFixed(1)} MB`);
-      if (availKb * 1024 < needBytes) throw new Error(`磁盘空间不足：需要约 ${(needBytes / 1024 / 1024).toFixed(0)} MB`);
+      await s.log(
+        'info',
+        'preflight',
+        `磁盘可用 ${(availKb / 1024 / 1024).toFixed(1)} GB，制品 ${(artifact.size / 1024 / 1024).toFixed(1)} MB`,
+      );
+      if (availKb * 1024 < needBytes)
+        throw new Error(`磁盘空间不足：需要约 ${(needBytes / 1024 / 1024).toFixed(0)} MB`);
     }
   }
   if (input.kind === 'rollback') {
     const releases = await s.listReleases();
-    if (!input.releaseName || !releases.includes(input.releaseName)) throw new Error(`主机上不存在 release ${input.releaseName}`);
-    if (previousReleaseName === input.releaseName) await s.log('warn', 'preflight', '目标 release 已是 current，将只执行重启与健康检查');
+    if (!input.releaseName || !releases.includes(input.releaseName))
+      throw new Error(`主机上不存在 release ${input.releaseName}`);
+    if (previousReleaseName === input.releaseName)
+      await s.log('warn', 'preflight', '目标 release 已是 current，将只执行重启与健康检查');
   }
   return { previousReleaseName };
 }
@@ -371,14 +442,18 @@ async function upload(s: HostSession, remoteFile: string): Promise<{ skipped: bo
       return { skipped: true };
     }
   }
-  await s.log('info', 'upload', `上传 ${artifact.fileName}（${(artifact.size / 1024 / 1024).toFixed(1)} MB）→ ${remoteFile}`);
+  await s.log(
+    'info',
+    'upload',
+    `上传 ${artifact.fileName}（${(artifact.size / 1024 / 1024).toFixed(1)} MB）→ ${remoteFile}`,
+  );
   const { sftp, release } = await s.exec.acquireSftp();
   const hash = createHash('sha256');
   let sent = 0;
   let nextMark = 0.25;
   const started = Date.now();
   try {
-    const source = Readable.fromWeb(await artifact.open() as import('node:stream/web').ReadableStream<Uint8Array>);
+    const source = Readable.fromWeb((await artifact.open()) as import('node:stream/web').ReadableStream<Uint8Array>);
     const counter = new Transform({
       transform: (chunk: Buffer, _enc, cb) => {
         hash.update(chunk);
@@ -398,8 +473,13 @@ async function upload(s: HostSession, remoteFile: string): Promise<{ skipped: bo
   if (expected && localSha !== expected) throw new Error('制品内容与登记的 sha256 不一致，存储侧文件可能已损坏');
   const remote = await s.run('sha256sum', [remoteFile], STEP_TIMEOUT_MS.unpack);
   const remoteSha = remote.stdout.trim().split(/\s+/)[0];
-  if (remoteSha !== localSha) throw new Error(`上传后 sha256 不一致（远端 ${remoteSha.slice(0, 12)}… ≠ ${localSha.slice(0, 12)}…）`);
-  await s.log('info', 'upload', `sha256 校验一致（${((Date.now() - started) / 1000).toFixed(1)}s，${(sent / 1024 / 1024 / Math.max(0.001, (Date.now() - started) / 1000)).toFixed(1)} MB/s）`);
+  if (remoteSha !== localSha)
+    throw new Error(`上传后 sha256 不一致（远端 ${remoteSha.slice(0, 12)}… ≠ ${localSha.slice(0, 12)}…）`);
+  await s.log(
+    'info',
+    'upload',
+    `sha256 校验一致（${((Date.now() - started) / 1000).toFixed(1)}s，${(sent / 1024 / 1024 / Math.max(0.001, (Date.now() - started) / 1000)).toFixed(1)} MB/s）`,
+  );
   return { skipped: false };
 }
 
@@ -421,7 +501,11 @@ async function unpack(s: HostSession, remoteFile: string, releaseName: string): 
   for (const rel of input.snapshot.sharedPaths) {
     const sharedTarget = `${layout.shared}/${rel}`;
     const inRelease = `${releaseDir}/${rel}`;
-    await s.run('mkdir', ['-p', sharedTarget.slice(0, sharedTarget.lastIndexOf('/')), inRelease.slice(0, inRelease.lastIndexOf('/'))]);
+    await s.run('mkdir', [
+      '-p',
+      sharedTarget.slice(0, sharedTarget.lastIndexOf('/')),
+      inRelease.slice(0, inRelease.lastIndexOf('/')),
+    ]);
     // 首次：shared/ 里还没有，而制品自带了默认内容 → 先把默认内容搬到 shared/ 作为种子
     const sharedExists = await s.tryRun('test', ['-e', sharedTarget]);
     const releaseHas = await s.tryRun('test', ['-e', inRelease]);
@@ -440,7 +524,11 @@ async function unpack(s: HostSession, remoteFile: string, releaseName: string): 
   await s.tryRun('rm', ['-f', remoteFile]);
 }
 
-async function prune(s: HostSession, keepName: string, previousReleaseName: string | null): Promise<{ pruned: string[]; sizeBytes: number | null }> {
+async function prune(
+  s: HostSession,
+  keepName: string,
+  previousReleaseName: string | null,
+): Promise<{ pruned: string[]; sizeBytes: number | null }> {
   await s.step('prune');
   const { layout, input } = s;
   const du = await s.tryRun('du', ['-sk', layout.release(keepName)], STEP_TIMEOUT_MS.prune);
@@ -449,7 +537,10 @@ async function prune(s: HostSession, keepName: string, previousReleaseName: stri
   const current = await s.readCurrent();
   // 上一版永远保留（它就是回滚目标），并计入保留数；其余按名字（14 位时间戳前缀）倒序 = 从新到旧
   const all = await s.listReleases();
-  const protectedPrevious = previousReleaseName && previousReleaseName !== keepName && all.includes(previousReleaseName) ? previousReleaseName : null;
+  const protectedPrevious =
+    previousReleaseName && previousReleaseName !== keepName && all.includes(previousReleaseName)
+      ? previousReleaseName
+      : null;
   const candidates = all
     .filter((name) => name !== keepName && name !== current && name !== protectedPrevious)
     .sort((a, b) => b.localeCompare(a));
@@ -471,11 +562,19 @@ async function prune(s: HostSession, keepName: string, previousReleaseName: stri
 export async function runHostPipeline(input: HostPipelineInput): Promise<HostPipelineResult> {
   const layout = layoutOf(input.snapshot.deployPath);
   const s = new HostSession(input, layout);
-  const result: HostPipelineResult = { previousReleaseName: null, rolledBack: false, sizeBytes: null, prunedReleaseNames: [], uploadSkipped: false };
+  const result: HostPipelineResult = {
+    previousReleaseName: null,
+    rolledBack: false,
+    sizeBytes: null,
+    prunedReleaseNames: [],
+    uploadSkipped: false,
+  };
   let step: DeployStep = 'preflight';
   let switched = false;
 
-  const fail = (message: string): never => { throw new DeployStepError(step, message, false, result.previousReleaseName); };
+  const fail = (message: string): never => {
+    throw new DeployStepError(step, message, false, result.previousReleaseName);
+  };
 
   try {
     if (input.kind !== 'restart') {
@@ -500,7 +599,13 @@ export async function runHostPipeline(input: HostPipelineInput): Promise<HostPip
       if (input.snapshot.scripts.beforeSwitch?.trim()) {
         await s.step('before_switch');
         await s.log('info', 'before_switch', `$ ${input.snapshot.scripts.beforeSwitch.split('\n')[0]}`);
-        await s.runScript('before_switch', layout.release(releaseName!), input.snapshot.scripts.beforeSwitch, s.envPairs(releaseName, result.previousReleaseName), STEP_TIMEOUT_MS.hook);
+        await s.runScript(
+          'before_switch',
+          layout.release(releaseName!),
+          input.snapshot.scripts.beforeSwitch,
+          s.envPairs(releaseName, result.previousReleaseName),
+          STEP_TIMEOUT_MS.hook,
+        );
       }
     }
 
@@ -552,15 +657,33 @@ export async function runHostPipeline(input: HostPipelineInput): Promise<HostPip
 }
 
 /** 对账：读取主机上的 current 与 releases 目录（供登记表校正） */
-export async function inspectHostReleases(executor: RemoteHostExecutor, deployPath: string): Promise<{ current: string | null; releases: string[] }> {
+export async function inspectHostReleases(
+  executor: RemoteHostExecutor,
+  deployPath: string,
+): Promise<{ current: string | null; releases: string[] }> {
   const layout = layoutOf(deployPath);
-  const s = new HostSession({ kind: 'restart', executor, snapshot: { deployPath } as DeployRunSnapshot, releaseName: null, version: null, appKey: '', log: () => {} }, layout);
+  const s = new HostSession(
+    {
+      kind: 'restart',
+      executor,
+      snapshot: { deployPath } as DeployRunSnapshot,
+      releaseName: null,
+      version: null,
+      appKey: '',
+      log: () => {},
+    },
+    layout,
+  );
   const [current, releases] = await Promise.all([s.readCurrent(), s.listReleases()]);
   return { current, releases };
 }
 
 /** 删除主机上的一个 release 目录（调用方已保证它不是 current） */
-export async function removeHostRelease(executor: RemoteHostExecutor, deployPath: string, releaseName: string): Promise<void> {
+export async function removeHostRelease(
+  executor: RemoteHostExecutor,
+  deployPath: string,
+  releaseName: string,
+): Promise<void> {
   const layout = layoutOf(deployPath);
   await executor.exec('rm', ['-rf', layout.release(releaseName)], { timeoutMs: STEP_TIMEOUT_MS.prune });
 }

@@ -14,12 +14,21 @@ import type { QueryOutputOf } from '@zenith/shared/core';
  */
 import { HTTPException } from 'hono/http-exception';
 import { and, desc, eq, gte, inArray, lt } from 'drizzle-orm';
-import type { IotCommandAckInput, IotMetricValue, IotTelemetryIngestInput, SendIotCommandInput } from '@zenith/shared/iot';
+import type {
+  IotCommandAckInput,
+  IotMetricValue,
+  IotTelemetryIngestInput,
+  SendIotCommandInput,
+} from '@zenith/shared/iot';
 import { IOT_COMMAND_DEFAULT_TTL_SECONDS } from '@zenith/shared/iot';
 import { db } from '../../db';
 import {
-  iotCommands, iotTelemetry,
-  type IotCommandRow, type IotDeviceRow, type IotParamDef, type IotProductPropertyRow,
+  iotCommands,
+  iotTelemetry,
+  type IotCommandRow,
+  type IotDeviceRow,
+  type IotParamDef,
+  type IotProductPropertyRow,
 } from '../../db/schema';
 import { formatDateTime, parseDateTimeInput } from '../../lib/datetime';
 import { clampDays, clampLimit } from '../../lib/analytics-helpers';
@@ -152,7 +161,9 @@ export async function listIotTelemetry(deviceId: number, q: QueryOutputOf<typeof
   const days = clampDays(q.days, 1, 90);
   const limit = clampLimit(q.limit, 500, 2000);
   const since = new Date(Date.now() - days * 86_400_000);
-  const rows = await db.select().from(iotTelemetry)
+  const rows = await db
+    .select()
+    .from(iotTelemetry)
     .where(and(eq(iotTelemetry.deviceId, deviceId), gte(iotTelemetry.reportedAt, since)))
     .orderBy(desc(iotTelemetry.reportedAt))
     .limit(limit);
@@ -169,13 +180,16 @@ export function mapIotCommand(row: IotCommandRow) {
 
 /** 惰性超时收敛：把越过期限仍未回执的指令刷成 expired */
 async function expireStaleCommands(deviceId: number): Promise<void> {
-  await db.update(iotCommands)
+  await db
+    .update(iotCommands)
     .set({ status: 'expired' })
-    .where(and(
-      eq(iotCommands.deviceId, deviceId),
-      inArray(iotCommands.status, ['pending', 'delivered']),
-      lt(iotCommands.expireAt, new Date()),
-    ));
+    .where(
+      and(
+        eq(iotCommands.deviceId, deviceId),
+        inArray(iotCommands.status, ['pending', 'delivered']),
+        lt(iotCommands.expireAt, new Date()),
+      ),
+    );
 }
 
 /** 指令参数按服务定义校验（未声明参数拒绝，必填缺失拒绝，类型/量程/枚举不符拒绝） */
@@ -193,9 +207,12 @@ export function validateServiceParams(defs: IotParamDef[], params: Record<string
     }
     switch (def.dataType) {
       case 'number': {
-        if (typeof value !== 'number' || !Number.isFinite(value)) throw new HTTPException(400, { message: `参数 ${def.identifier} 需要数值` });
-        if (def.minValue != null && value < def.minValue) throw new HTTPException(400, { message: `参数 ${def.identifier} 低于下限 ${def.minValue}` });
-        if (def.maxValue != null && value > def.maxValue) throw new HTTPException(400, { message: `参数 ${def.identifier} 超出上限 ${def.maxValue}` });
+        if (typeof value !== 'number' || !Number.isFinite(value))
+          throw new HTTPException(400, { message: `参数 ${def.identifier} 需要数值` });
+        if (def.minValue != null && value < def.minValue)
+          throw new HTTPException(400, { message: `参数 ${def.identifier} 低于下限 ${def.minValue}` });
+        if (def.maxValue != null && value > def.maxValue)
+          throw new HTTPException(400, { message: `参数 ${def.identifier} 超出上限 ${def.maxValue}` });
         break;
       }
       case 'boolean':
@@ -204,7 +221,9 @@ export function validateServiceParams(defs: IotParamDef[], params: Record<string
       case 'enum': {
         const options = def.enumOptions ?? {};
         if (typeof value !== 'string' || !(value in options)) {
-          throw new HTTPException(400, { message: `参数 ${def.identifier} 取值需为 ${Object.keys(options).join(' / ')}` });
+          throw new HTTPException(400, {
+            message: `参数 ${def.identifier} 取值需为 ${Object.keys(options).join(' / ')}`,
+          });
         }
         break;
       }
@@ -232,12 +251,15 @@ export async function sendIotCommandToDevice(device: IotDeviceRow, input: SendIo
   validateServiceParams(serviceDef.params ?? [], input.params);
 
   const ttl = input.ttlSeconds ?? IOT_COMMAND_DEFAULT_TTL_SECONDS;
-  const [row] = await db.insert(iotCommands).values({
-    deviceId: device.id,
-    service: input.service,
-    params: input.params ?? null,
-    expireAt: new Date(Date.now() + ttl * 1000),
-  }).returning();
+  const [row] = await db
+    .insert(iotCommands)
+    .values({
+      deviceId: device.id,
+      service: input.service,
+      params: input.params ?? null,
+      expireAt: new Date(Date.now() + ttl * 1000),
+    })
+    .returning();
 
   const delivered = await pushCommandToDevice(device.sn, {
     commandId: row.id,
@@ -246,7 +268,8 @@ export async function sendIotCommandToDevice(device: IotDeviceRow, input: SendIo
     expireAt: formatDateTime(row.expireAt),
   });
   if (delivered) {
-    const [updated] = await db.update(iotCommands)
+    const [updated] = await db
+      .update(iotCommands)
       .set({ status: 'delivered', sentAt: new Date() })
       .where(eq(iotCommands.id, row.id))
       .returning();
@@ -274,7 +297,8 @@ export async function listIotCommands(deviceId: number, q: QueryOutputOf<typeof 
 /** 设备拉取待执行指令（无 WS 的设备轮询兜底），拉取即 delivered */
 export async function pullPendingCommands(device: IotDeviceRow) {
   await expireStaleCommands(device.id);
-  const rows = await db.update(iotCommands)
+  const rows = await db
+    .update(iotCommands)
     .set({ status: 'delivered', sentAt: new Date() })
     .where(and(eq(iotCommands.deviceId, device.id), eq(iotCommands.status, 'pending')))
     .returning();
@@ -288,18 +312,21 @@ export async function pullPendingCommands(device: IotDeviceRow) {
 
 /** 设备回执：仅允许回写本设备的未终态指令 */
 export async function ackIotCommand(device: IotDeviceRow, commandId: number, input: IotCommandAckInput): Promise<void> {
-  const [row] = await db.update(iotCommands)
+  const [row] = await db
+    .update(iotCommands)
     .set({
       status: input.success ? 'acked' : 'failed',
       ackedAt: new Date(),
       response: input.response ?? null,
       errorMsg: input.success ? null : (input.errorMsg ?? '设备执行失败'),
     })
-    .where(and(
-      eq(iotCommands.id, commandId),
-      eq(iotCommands.deviceId, device.id),
-      inArray(iotCommands.status, ['pending', 'delivered']),
-    ))
+    .where(
+      and(
+        eq(iotCommands.id, commandId),
+        eq(iotCommands.deviceId, device.id),
+        inArray(iotCommands.status, ['pending', 'delivered']),
+      ),
+    )
     .returning({ id: iotCommands.id });
   requireRow(row, '指令不存在或已结束');
 }
@@ -307,7 +334,9 @@ export async function ackIotCommand(device: IotDeviceRow, commandId: number, inp
 /** 设备 WS 上线时补推全部 pending 指令 */
 export async function getPendingCommandPayloads(deviceId: number) {
   await expireStaleCommands(deviceId);
-  const rows = await db.select().from(iotCommands)
+  const rows = await db
+    .select()
+    .from(iotCommands)
     .where(and(eq(iotCommands.deviceId, deviceId), eq(iotCommands.status, 'pending')));
   return rows.map((row) => ({
     commandId: row.id,
@@ -319,7 +348,8 @@ export async function getPendingCommandPayloads(deviceId: number) {
 
 export async function markCommandsDelivered(commandIds: number[]): Promise<void> {
   if (commandIds.length === 0) return;
-  await db.update(iotCommands)
+  await db
+    .update(iotCommands)
     .set({ status: 'delivered', sentAt: new Date() })
     .where(and(inArray(iotCommands.id, commandIds), eq(iotCommands.status, 'pending')));
 }

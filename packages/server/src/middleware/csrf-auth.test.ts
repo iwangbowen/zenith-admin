@@ -76,7 +76,8 @@ const now = () => Math.floor(Date.now() / 1000);
 function createChain(result: unknown[]) {
   const chain: Record<string, unknown> = {};
   for (const method of ['from', 'leftJoin', 'where', 'limit']) chain[method] = vi.fn(() => chain);
-  chain.then = (resolve: (value: unknown) => unknown, reject?: (error: unknown) => unknown) => Promise.resolve(result).then(resolve, reject);
+  chain.then = (resolve: (value: unknown) => unknown, reject?: (error: unknown) => unknown) =>
+    Promise.resolve(result).then(resolve, reject);
   return chain;
 }
 
@@ -107,28 +108,36 @@ function activeTokenRow(overrides: Record<string, unknown> = {}) {
 }
 
 function makeAdminToken(overrides: Record<string, unknown> = {}) {
-  return sign({
-    userId: 1,
-    username: 'wiki-editor',
-    roles: ['editor'],
-    tenantId: 7,
-    jti: 'admin-csrf-jti',
-    iat: now(),
-    exp: now() + 3600,
-    ...overrides,
-  }, TEST_JWT_SECRET, 'HS256');
+  return sign(
+    {
+      userId: 1,
+      username: 'wiki-editor',
+      roles: ['editor'],
+      tenantId: 7,
+      jti: 'admin-csrf-jti',
+      iat: now(),
+      exp: now() + 3600,
+      ...overrides,
+    },
+    TEST_JWT_SECRET,
+    'HS256',
+  );
 }
 
 function makeMemberToken() {
-  return sign({
-    memberId: 1,
-    identifier: 'alice',
-    type: 'member',
-    tenantId: 7,
-    jti: 'member-csrf-jti',
-    iat: now(),
-    exp: now() + 3600,
-  }, TEST_JWT_SECRET, 'HS256');
+  return sign(
+    {
+      memberId: 1,
+      identifier: 'alice',
+      type: 'member',
+      tenantId: 7,
+      jti: 'member-csrf-jti',
+      iat: now(),
+      exp: now() + 3600,
+    },
+    TEST_JWT_SECRET,
+    'HS256',
+  );
 }
 
 function buildApp() {
@@ -180,7 +189,14 @@ const requestCases: Array<{ name: string; init: () => RequestInit }> = [
       return { method: 'POST', body };
     },
   },
-  { name: 'JSON POST', init: () => ({ method: 'POST', body: JSON.stringify({ title: '测试' }), headers: { 'Content-Type': 'application/json' } }) },
+  {
+    name: 'JSON POST',
+    init: () => ({
+      method: 'POST',
+      body: JSON.stringify({ title: '测试' }),
+      headers: { 'Content-Type': 'application/json' },
+    }),
+  },
 ];
 
 describe('CSRF 与实际管理员认证链', () => {
@@ -210,7 +226,10 @@ describe('CSRF 与实际管理员认证链', () => {
     it('有效令牌缺少权限仍然返回 403 权限不足', async () => {
       mocks.permissions.mockResolvedValue([]);
       const token = authType === 'jwt' ? await makeAdminToken() : PAT;
-      const response = await buildApp().request(ADMIN_PATH, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
+      const response = await buildApp().request(ADMIN_PATH, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` },
+      });
       expect(response.status).toBe(403);
       expect(await response.json()).toEqual(errBody('权限不足', 403));
       expect(mocks.handled).not.toHaveBeenCalled();
@@ -221,7 +240,10 @@ describe('CSRF 与实际管理员认证链', () => {
     { name: 'JWT 格式错误', token: () => Promise.resolve('invalid.jwt.token') },
     { name: 'JWT 已过期', token: () => makeAdminToken({ iat: now() - 60, exp: now() - 1 }) },
   ])('$name 返回 401 而不是 CSRF 403', async ({ token }) => {
-    const response = await buildApp().request(ADMIN_PATH, { method: 'DELETE', headers: { Authorization: `Bearer ${await token()}` } });
+    const response = await buildApp().request(ADMIN_PATH, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${await token()}` },
+    });
     expect(response.status).toBe(401);
     expect(await response.json()).toEqual(errBody('登录已过期', 401));
     expect(mocks.permissions).not.toHaveBeenCalled();
@@ -233,7 +255,10 @@ describe('CSRF 与实际管理员认证链', () => {
     { name: 'PAT 已过期', row: () => activeTokenRow({ expiresAt: new Date(Date.now() - 1000) }) },
   ])('$name 返回 401', async ({ row }) => {
     mocks.tokenLookup.mockResolvedValue(row());
-    const response = await buildApp().request(ADMIN_PATH, { method: 'DELETE', headers: { Authorization: `Bearer ${PAT}` } });
+    const response = await buildApp().request(ADMIN_PATH, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${PAT}` },
+    });
     expect(response.status).toBe(401);
     expect(await response.json()).toEqual(errBody('API Token 无效或已过期', 401));
     expect(mocks.permissions).not.toHaveBeenCalled();
@@ -246,7 +271,10 @@ describe('CSRF 与实际管理员认证链', () => {
     { name: '租户过期', row: { tenantExpireAt: new Date(Date.now() - 1000) }, message: '租户已被禁用或过期' },
   ])('JWT 的$name校验仍返回 403', async ({ row, message }) => {
     mocks.select.mockReturnValue(createChain([activeUserRow(row)]));
-    const response = await buildApp().request(ADMIN_PATH, { method: 'DELETE', headers: { Authorization: `Bearer ${await makeAdminToken()}` } });
+    const response = await buildApp().request(ADMIN_PATH, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${await makeAdminToken()}` },
+    });
     expect(response.status).toBe(403);
     expect(await response.json()).toEqual(errBody(message, 403));
     expect(mocks.permissions).not.toHaveBeenCalled();
@@ -258,7 +286,10 @@ describe('CSRF 与实际管理员认证链', () => {
     { name: '租户禁用', row: { tenantStatus: 'disabled' } },
   ])('PAT 的$name校验仍拒绝访问', async ({ row }) => {
     mocks.select.mockReturnValue(createChain([activeUserRow(row)]));
-    const response = await buildApp().request(ADMIN_PATH, { method: 'DELETE', headers: { Authorization: `Bearer ${PAT}` } });
+    const response = await buildApp().request(ADMIN_PATH, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${PAT}` },
+    });
     // PAT 既有认证语义将主体不可用统一折叠为无效凭据。
     expect(response.status).toBe(401);
     expect(await response.json()).toEqual(errBody('API Token 无效或已过期', 401));
@@ -267,14 +298,20 @@ describe('CSRF 与实际管理员认证链', () => {
   });
 
   it('租户声明不匹配的 JWT 仍返回 401', async () => {
-    const response = await buildApp().request(ADMIN_PATH, { method: 'DELETE', headers: { Authorization: `Bearer ${await makeAdminToken({ tenantId: 8 })}` } });
+    const response = await buildApp().request(ADMIN_PATH, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${await makeAdminToken({ tenantId: 8 })}` },
+    });
     expect(response.status).toBe(401);
     expect(await response.json()).toEqual(errBody('登录状态已失效，请重新登录', 401));
     expect(mocks.handled).not.toHaveBeenCalled();
   });
 
   it('会员令牌不能访问管理端', async () => {
-    const response = await buildApp().request(ADMIN_PATH, { method: 'DELETE', headers: { Authorization: `Bearer ${await makeMemberToken()}` } });
+    const response = await buildApp().request(ADMIN_PATH, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${await makeMemberToken()}` },
+    });
     expect(response.status).toBe(401);
     expect(await response.json()).toEqual(errBody('无效的访问令牌', 401));
     expect(mocks.select).not.toHaveBeenCalled();
@@ -286,7 +323,10 @@ describe('CSRF 与实际管理员认证链', () => {
 describe('CSRF 与实际会员认证链', () => {
   it('有效会员 Bearer 无 Origin 的 DELETE 成功并保留会员会话检查', async () => {
     mocks.select.mockReturnValue(createChain([activeUserRow({ status: 'active', phone: null })]));
-    const response = await buildApp().request(MEMBER_PATH, { method: 'DELETE', headers: { Authorization: `Bearer ${await makeMemberToken()}` } });
+    const response = await buildApp().request(MEMBER_PATH, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${await makeMemberToken()}` },
+    });
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual(okBody({ memberId: 1 }));
     expect(mocks.memberTokenRevocation).toHaveBeenCalledWith('member-csrf-jti');
@@ -294,7 +334,10 @@ describe('CSRF 与实际会员认证链', () => {
   });
 
   it('管理员令牌不能访问会员端', async () => {
-    const response = await buildApp().request(MEMBER_PATH, { method: 'DELETE', headers: { Authorization: `Bearer ${await makeAdminToken()}` } });
+    const response = await buildApp().request(MEMBER_PATH, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${await makeAdminToken()}` },
+    });
     expect(response.status).toBe(401);
     expect(await response.json()).toEqual(errBody('无效的会员令牌', 401));
     expect(mocks.select).not.toHaveBeenCalled();

@@ -1,15 +1,20 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getPreciseOs } from './client-os';
 
-const WIN11_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
-const MAC_UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
+const WIN11_UA =
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
+const MAC_UA =
+  'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
 
 function stubNavigator(userAgent: string, platformVersion?: string) {
   vi.stubGlobal('navigator', {
     userAgent,
-    userAgentData: platformVersion === undefined ? undefined : {
-      getHighEntropyValues: vi.fn(async () => ({ platformVersion })),
-    },
+    userAgentData:
+      platformVersion === undefined
+        ? undefined
+        : {
+            getHighEntropyValues: vi.fn(async () => ({ platformVersion })),
+          },
   });
 }
 
@@ -43,7 +48,11 @@ describe('getPreciseOs', () => {
   it('hints 异常或超时 → undefined，不阻塞', async () => {
     vi.stubGlobal('navigator', {
       userAgent: WIN11_UA,
-      userAgentData: { getHighEntropyValues: vi.fn(async () => { throw new Error('denied'); }) },
+      userAgentData: {
+        getHighEntropyValues: vi.fn(async () => {
+          throw new Error('denied');
+        }),
+      },
     });
     await expect(getPreciseOs()).resolves.toBeUndefined();
   });

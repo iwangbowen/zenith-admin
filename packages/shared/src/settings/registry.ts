@@ -91,14 +91,26 @@ export function settingsModuleBySlug(slug: string): SettingsModuleKey | null {
 }
 
 /** 字段名不得命中的敏感词：审计日志的 before / after 快照不脱敏，设置文档里不能出现凭证 */
-const SENSITIVE_FIELD_TOKENS = ['password', 'secret', 'token', 'apikey', 'api_key', 'privatekey', 'private_key', 'credential'];
+const SENSITIVE_FIELD_TOKENS = [
+  'password',
+  'secret',
+  'token',
+  'apikey',
+  'api_key',
+  'privatekey',
+  'private_key',
+  'credential',
+];
 
 /** 剥掉 default / prefault / optional / nullable 包装，取最内层 schema */
 function unwrap(field: z.ZodType): z.ZodType {
   let current = field;
   for (;;) {
     const def = current.def as { type?: string; innerType?: z.ZodType };
-    if ((def.type === 'default' || def.type === 'prefault' || def.type === 'optional' || def.type === 'nullable') && def.innerType) {
+    if (
+      (def.type === 'default' || def.type === 'prefault' || def.type === 'optional' || def.type === 'nullable') &&
+      def.innerType
+    ) {
       current = def.innerType;
       continue;
     }
@@ -140,11 +152,14 @@ export function validateSettingsRegistry(): string[] {
     if (!/^\/[a-z][a-z0-9-]*$/.test(path)) errors.push(`[${key}] 路径片段必须为 kebab-case：${path}`);
     if (seenPaths.has(path)) errors.push(`[${key}] 路径片段重复：${path}`);
     seenPaths.add(path);
-    if ((SETTINGS_RESERVED_MODULE_NAMES as readonly string[]).includes(path.slice(1))) errors.push(`[${key}] 路径片段是保留字：${path}`);
+    if ((SETTINGS_RESERVED_MODULE_NAMES as readonly string[]).includes(path.slice(1)))
+      errors.push(`[${key}] 路径片段是保留字：${path}`);
 
     const first = def.schema.safeParse({});
     if (!first.success) {
-      errors.push(`[${key}] 空文档解析失败（缺默认值或嵌套对象缺 .prefault({})）：${first.error.issues.map((i) => i.path.join('.')).join(', ')}`);
+      errors.push(
+        `[${key}] 空文档解析失败（缺默认值或嵌套对象缺 .prefault({})）：${first.error.issues.map((i) => i.path.join('.')).join(', ')}`,
+      );
     } else {
       const second = def.schema.safeParse(first.data);
       if (!second.success || JSON.stringify(second.data) !== JSON.stringify(first.data)) {

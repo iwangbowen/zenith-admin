@@ -1,11 +1,7 @@
 import { createMiddleware } from 'hono/factory';
 import { jwt } from 'hono/jwt';
 import { config } from '../config';
-import {
-  getMemberSession,
-  isMemberTokenBlacklisted,
-  touchMemberSession,
-} from '../lib/member-session-manager';
+import { getMemberSession, isMemberTokenBlacklisted, touchMemberSession } from '../lib/member-session-manager';
 import { checkMemberJwtSubject, type MemberJwtPayload } from './member-auth';
 import type { AuthEnv } from './auth';
 

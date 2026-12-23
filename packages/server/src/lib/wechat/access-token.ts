@@ -37,9 +37,10 @@ function tokenKey(accountId: number): string {
 /** 强制向微信服务器拉取新的 access_token 并写入 Redis 缓存。 */
 export async function refreshMpAccessToken(account: MpCredential): Promise<string> {
   if (isSandboxAccount(account)) return 'sandbox-access-token';
-  const url = `${WECHAT_API_BASE}/cgi-bin/token?grant_type=client_credential`
-    + `&appid=${encodeURIComponent(account.appId)}`
-    + `&secret=${encodeURIComponent(account.appSecret)}`;
+  const url =
+    `${WECHAT_API_BASE}/cgi-bin/token?grant_type=client_credential` +
+    `&appid=${encodeURIComponent(account.appId)}` +
+    `&secret=${encodeURIComponent(account.appSecret)}`;
   // httpLog 关闭：URL 含 appSecret，避免写入出站日志
   const resp = await httpGet(url, { timeout: 10_000, httpLog: { level: 'off' } });
   const data = await resp.json<WechatTokenResponse>();

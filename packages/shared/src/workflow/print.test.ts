@@ -32,24 +32,39 @@ const field = (partial: Partial<WorkflowFormField> & Pick<WorkflowFormField, 'ke
 const FIELDS: WorkflowFormField[] = [
   field({ key: 'reason', type: 'textarea', label: '申请事由' }),
   field({
-    key: 'layout_row', type: 'row', label: '',
+    key: 'layout_row',
+    type: 'row',
+    label: '',
     columns: [
-      { span: 12, fields: [field({ key: 'type', type: 'select', label: '请假类型', optionItems: [{ value: 'annual', label: '年假' }] })] },
-      { span: 12, fields: [
-        field({ key: 'days', type: 'number', label: '天数', unit: '天' }),
-        field({ key: 'range', type: 'dateRange', label: '请假区间' }),
-      ] },
+      {
+        span: 12,
+        fields: [
+          field({ key: 'type', type: 'select', label: '请假类型', optionItems: [{ value: 'annual', label: '年假' }] }),
+        ],
+      },
+      {
+        span: 12,
+        fields: [
+          field({ key: 'days', type: 'number', label: '天数', unit: '天' }),
+          field({ key: 'range', type: 'dateRange', label: '请假区间' }),
+        ],
+      },
     ],
   }),
   field({
-    key: 'grp', type: 'group', title: '费用', label: '费用',
+    key: 'grp',
+    type: 'group',
+    title: '费用',
+    label: '费用',
     children: [
       field({ key: 'amount', type: 'amount', label: '金额', precision: 2, unit: '元', columnSpan: 12 }),
       field({ key: 'agent', type: 'userSelect', label: '代理人', columnSpan: 12 }),
     ],
   }),
   field({
-    key: 'items', type: 'detail', label: '费用明细',
+    key: 'items',
+    type: 'detail',
+    label: '费用明细',
     children: [
       field({ key: 'name', type: 'text', label: '项目' }),
       field({ key: 'qty', type: 'number', label: '数量', detailSummary: true }),
@@ -82,27 +97,166 @@ const INSTANCE: WorkflowInstance = {
       { name: '空数量', qty: '', price: 0 },
     ],
     secret: 'p@ss',
-    sign: { dataUrl: 'data:image/png;base64,iVBORw0KGgo=', source: 'drawn', signerId: 1, signerName: '张三', signedAt: '2026-09-11 09:00:00', signatureId: null, signatureVersion: null },
+    sign: {
+      dataUrl: 'data:image/png;base64,iVBORw0KGgo=',
+      source: 'drawn',
+      signerId: 1,
+      signerName: '张三',
+      signedAt: '2026-09-11 09:00:00',
+      signatureId: null,
+      signatureVersion: null,
+    },
   },
-  formSnapshot: { formType: 'designer', formId: 1, formName: '请假单', fields: FIELDS, settings: null, customForm: null },
+  formSnapshot: {
+    formType: 'designer',
+    formId: 1,
+    formName: '请假单',
+    fields: FIELDS,
+    settings: null,
+    customForm: null,
+  },
   status: 'approved',
   currentNodeKey: null,
   initiatorId: 1,
   initiatorName: '张三',
   tenantId: null,
   tasks: [
-    { id: 1, instanceId: 7, nodeKey: 'n1', nodeName: '直属领导', nodeType: 'approve', activationId: 'n1-round', slotId: 1, taskKind: 'approval', waitReason: null, activatedAt: '2026-09-11 09:00:00', signPosition: null, assigneeId: 2, assigneeName: '李四', status: 'approved', comment: '同意', signature: 'data:image/png;base64,AAAA', actionAt: '2026-09-11 10:00:00', createdAt: '2026-09-11 09:00:00' },
-    { id: 2, instanceId: 7, nodeKey: 'cc1', nodeName: '抄送 HR', nodeType: 'ccNode', activationId: 'cc-round', slotId: null, taskKind: 'cc', waitReason: null, activatedAt: null, signPosition: null, assigneeId: 3, assigneeName: '王五', status: 'approved', comment: null, actionAt: null, createdAt: '2026-09-11 10:00:01' },
-    { id: 3, instanceId: 7, nodeKey: 'n2', nodeName: '被排除', nodeType: 'approve', activationId: 'n2-round', slotId: null, taskKind: 'excluded', waitReason: null, activatedAt: null, signPosition: null, assigneeId: 4, assigneeName: '赵六', status: 'skipped', comment: null, actionAt: null, createdAt: '2026-09-11 10:00:02' },
+    {
+      id: 1,
+      instanceId: 7,
+      nodeKey: 'n1',
+      nodeName: '直属领导',
+      nodeType: 'approve',
+      activationId: 'n1-round',
+      slotId: 1,
+      taskKind: 'approval',
+      waitReason: null,
+      activatedAt: '2026-09-11 09:00:00',
+      signPosition: null,
+      assigneeId: 2,
+      assigneeName: '李四',
+      status: 'approved',
+      comment: '同意',
+      signature: 'data:image/png;base64,AAAA',
+      actionAt: '2026-09-11 10:00:00',
+      createdAt: '2026-09-11 09:00:00',
+    },
+    {
+      id: 2,
+      instanceId: 7,
+      nodeKey: 'cc1',
+      nodeName: '抄送 HR',
+      nodeType: 'ccNode',
+      activationId: 'cc-round',
+      slotId: null,
+      taskKind: 'cc',
+      waitReason: null,
+      activatedAt: null,
+      signPosition: null,
+      assigneeId: 3,
+      assigneeName: '王五',
+      status: 'approved',
+      comment: null,
+      actionAt: null,
+      createdAt: '2026-09-11 10:00:01',
+    },
+    {
+      id: 3,
+      instanceId: 7,
+      nodeKey: 'n2',
+      nodeName: '被排除',
+      nodeType: 'approve',
+      activationId: 'n2-round',
+      slotId: null,
+      taskKind: 'excluded',
+      waitReason: null,
+      activatedAt: null,
+      signPosition: null,
+      assigneeId: 4,
+      assigneeName: '赵六',
+      status: 'skipped',
+      comment: null,
+      actionAt: null,
+      createdAt: '2026-09-11 10:00:02',
+    },
   ],
-  approvalActivations: [{ id: 'n1-round', nodeKey: 'n1', nodeName: '直属领导', tokenId: 1, kind: 'approval', settlementReason: null, status: 'approved', approveMethod: 'or', approveRatio: null,
-    baseTotal: 1, baseRequired: 1, baseApproved: 1, baseRejected: 0, baseSatisfied: true, signGroups: [],
-    slots: [{ id: 1, activationId: 'n1-round', origin: 'base', groupId: null, originalAssigneeId: 2, currentAssigneeId: 2, assigneeName: '李四', status: 'approved', order: null, mandatory: false, currentTaskId: 1 }],
-  }],
-  comments: [{ id: 1, instanceId: 7, userId: 1, userName: '张三', content: '补充说明', mentions: [], attachments: [], createdAt: '2026-09-11 09:30:00' }],
+  approvalActivations: [
+    {
+      id: 'n1-round',
+      nodeKey: 'n1',
+      nodeName: '直属领导',
+      tokenId: 1,
+      kind: 'approval',
+      settlementReason: null,
+      status: 'approved',
+      approveMethod: 'or',
+      approveRatio: null,
+      baseTotal: 1,
+      baseRequired: 1,
+      baseApproved: 1,
+      baseRejected: 0,
+      baseSatisfied: true,
+      signGroups: [],
+      slots: [
+        {
+          id: 1,
+          activationId: 'n1-round',
+          origin: 'base',
+          groupId: null,
+          originalAssigneeId: 2,
+          currentAssigneeId: 2,
+          assigneeName: '李四',
+          status: 'approved',
+          order: null,
+          mandatory: false,
+          currentTaskId: 1,
+        },
+      ],
+    },
+  ],
+  comments: [
+    {
+      id: 1,
+      instanceId: 7,
+      userId: 1,
+      userName: '张三',
+      content: '补充说明',
+      mentions: [],
+      attachments: [],
+      createdAt: '2026-09-11 09:30:00',
+    },
+  ],
   consults: [
-    { id: 7, taskId: 1, instanceId: 7, nodeName: '直属领导', inviterId: 2, inviterName: '李四', consulteeId: 5, consulteeName: '王五', question: '请核对预算', opinion: '预算充足', status: 'replied', repliedAt: '2026-09-11 09:40:00', createdAt: '2026-09-11 09:35:00' },
-    { id: 8, taskId: 1, instanceId: 7, nodeName: '直属领导', inviterId: 2, inviterName: '李四', consulteeId: 6, consulteeName: '赵六', question: '请确认资质', opinion: null, status: 'pending', repliedAt: null, createdAt: '2026-09-11 09:36:00' },
+    {
+      id: 7,
+      taskId: 1,
+      instanceId: 7,
+      nodeName: '直属领导',
+      inviterId: 2,
+      inviterName: '李四',
+      consulteeId: 5,
+      consulteeName: '王五',
+      question: '请核对预算',
+      opinion: '预算充足',
+      status: 'replied',
+      repliedAt: '2026-09-11 09:40:00',
+      createdAt: '2026-09-11 09:35:00',
+    },
+    {
+      id: 8,
+      taskId: 1,
+      instanceId: 7,
+      nodeName: '直属领导',
+      inviterId: 2,
+      inviterName: '李四',
+      consulteeId: 6,
+      consulteeName: '赵六',
+      question: '请确认资质',
+      opinion: null,
+      status: 'pending',
+      repliedAt: null,
+      createdAt: '2026-09-11 09:36:00',
+    },
   ],
   createdAt: '2026-09-11 09:00:00',
   updatedAt: '2026-09-11 10:00:00',
@@ -114,17 +268,48 @@ describe('formatWorkflowPrintValue', () => {
   lookups.dictLabels.set('city', new Map([['sh', '上海']]));
 
   it('按字段类型格式化：选项标签、金额千分位、单位、人员名称、字典标签', () => {
-    expect(formatWorkflowPrintValue(field({ key: 'a', type: 'select', optionItems: [{ value: 'x', label: '甲选项' }] }), 'x', lookups)).toBe('甲选项');
-    expect(formatWorkflowPrintValue(field({ key: 'a', type: 'amount', unit: '元' }), 1234567.891, lookups)).toBe('1,234,567.89 元');
+    expect(
+      formatWorkflowPrintValue(
+        field({ key: 'a', type: 'select', optionItems: [{ value: 'x', label: '甲选项' }] }),
+        'x',
+        lookups,
+      ),
+    ).toBe('甲选项');
+    expect(formatWorkflowPrintValue(field({ key: 'a', type: 'amount', unit: '元' }), 1234567.891, lookups)).toBe(
+      '1,234,567.89 元',
+    );
     expect(formatWorkflowPrintValue(field({ key: 'a', type: 'number', unit: '天' }), 2, lookups)).toBe('2 天');
     expect(formatWorkflowPrintValue(field({ key: 'a', type: 'userSelect' }), [11, 99], lookups)).toBe('甲、用户#99');
-    expect(formatWorkflowPrintValue(field({ key: 'a', type: 'dictSelect', dictCode: 'city' }), ['sh', 'bj'], lookups)).toBe('上海、bj');
+    expect(
+      formatWorkflowPrintValue(field({ key: 'a', type: 'dictSelect', dictCode: 'city' }), ['sh', 'bj'], lookups),
+    ).toBe('上海、bj');
     expect(formatWorkflowPrintValue(field({ key: 'a', type: 'switch' }), true, lookups)).toBe('是');
-    expect(formatWorkflowPrintValue(field({ key: 'a', type: 'dateRange' }), ['2026-01-01', '2026-01-03'], lookups)).toBe('2026-01-01 ~ 2026-01-03');
-    expect(formatWorkflowPrintValue(field({ key: 'a', type: 'attachment' }), [{ name: 'a.pdf', url: '/x' }, { name: 'b.png', url: '/y' }], lookups)).toBe('a.pdf、b.png');
-    expect(formatWorkflowPrintValue(field({ key: 'a', type: 'richtext' }), '<p>第一段</p><p>第二段&amp;</p>', lookups)).toBe('第一段\n第二段&');
-    expect(formatWorkflowPrintValue(field({ key: 'a', type: 'location' }), { address: '上海市', lng: 121, lat: 31 }, lookups)).toBe('上海市');
-    expect(formatWorkflowPrintValue(field({ key: 'a', type: 'matrix' }), { 服务: '满意', 速度: '一般' }, lookups)).toBe('服务：满意；速度：一般');
+    expect(
+      formatWorkflowPrintValue(field({ key: 'a', type: 'dateRange' }), ['2026-01-01', '2026-01-03'], lookups),
+    ).toBe('2026-01-01 ~ 2026-01-03');
+    expect(
+      formatWorkflowPrintValue(
+        field({ key: 'a', type: 'attachment' }),
+        [
+          { name: 'a.pdf', url: '/x' },
+          { name: 'b.png', url: '/y' },
+        ],
+        lookups,
+      ),
+    ).toBe('a.pdf、b.png');
+    expect(
+      formatWorkflowPrintValue(field({ key: 'a', type: 'richtext' }), '<p>第一段</p><p>第二段&amp;</p>', lookups),
+    ).toBe('第一段\n第二段&');
+    expect(
+      formatWorkflowPrintValue(
+        field({ key: 'a', type: 'location' }),
+        { address: '上海市', lng: 121, lat: 31 },
+        lookups,
+      ),
+    ).toBe('上海市');
+    expect(formatWorkflowPrintValue(field({ key: 'a', type: 'matrix' }), { 服务: '满意', 速度: '一般' }, lookups)).toBe(
+      '服务：满意；速度：一般',
+    );
     expect(formatWorkflowPrintValue(field({ key: 'a', type: 'text' }), null, lookups)).toBe('');
   });
 
@@ -141,7 +326,14 @@ describe('collectWorkflowPrintLookupIds', () => {
       ...FIELDS,
       field({ key: 'dept', type: 'deptSelect' }),
       field({ key: 'rel', type: 'relation' }),
-      field({ key: 'd2', type: 'detail', children: [field({ key: 'owner', type: 'userSelect' }), field({ key: 'city', type: 'dictSelect', dictCode: 'city' })] }),
+      field({
+        key: 'd2',
+        type: 'detail',
+        children: [
+          field({ key: 'owner', type: 'userSelect' }),
+          field({ key: 'city', type: 'dictSelect', dictCode: 'city' }),
+        ],
+      }),
     ];
     const ids = collectWorkflowPrintLookupIds(fields, {
       ...INSTANCE.formData,
@@ -158,19 +350,33 @@ describe('collectWorkflowPrintLookupIds', () => {
 
 describe('buildWorkflowPrintDatasets', () => {
   it('uses instance metadata for serial controls in form datasets and detail rows, ignoring client values', () => {
-    const fields: WorkflowFormField[] = [field({ key: 'sn', type: 'serialNumber' }),
-      field({ key: 'lines', type: 'detail', children: [field({ key: 'sn', type: 'serialNumber' })] })];
+    const fields: WorkflowFormField[] = [
+      field({ key: 'sn', type: 'serialNumber' }),
+      field({ key: 'lines', type: 'detail', children: [field({ key: 'sn', type: 'serialNumber' })] }),
+    ];
     const values = { sn: 'FORGED', lines: [{ sn: 'FORGED-ROW' }] };
     const instance = { ...INSTANCE, formData: values };
-    const datasets = buildWorkflowPrintDatasets({ instance, fields, printerName: '管理员', printedAt: '2026-10-11 11:00:00' });
+    const datasets = buildWorkflowPrintDatasets({
+      instance,
+      fields,
+      printerName: '管理员',
+      printedAt: '2026-10-11 11:00:00',
+    });
     expect(datasets.form[0].sn).toBe(INSTANCE.serialNo);
-    expect(datasets.form_fields.find(row => row.key === 'sn')?.value).toBe(INSTANCE.serialNo);
+    expect(datasets.form_fields.find((row) => row.key === 'sn')?.value).toBe(INSTANCE.serialNo);
     expect(datasets[workflowPrintDetailDatasetKey('lines')][0].sn).toBe(INSTANCE.serialNo);
     expect(values.sn).toBe('FORGED');
   });
   const lookups = emptyWorkflowPrintLookups();
   lookups.userNames.set(11, '甲').set(12, '乙');
-  const datasets = buildWorkflowPrintDatasets({ instance: INSTANCE, fields: FIELDS, lookups, initiatorDeptName: '研发部', printerName: '管理员', printedAt: '2026-09-11 11:00:00' });
+  const datasets = buildWorkflowPrintDatasets({
+    instance: INSTANCE,
+    fields: FIELDS,
+    lookups,
+    initiatorDeptName: '研发部',
+    printerName: '管理员',
+    printedAt: '2026-09-11 11:00:00',
+  });
 
   it('instance 单行：打印标题、状态文案、抄送人、完成时间、附件数', () => {
     const row = datasets.instance[0];
@@ -209,15 +415,37 @@ describe('buildWorkflowPrintDatasets', () => {
 
   it('tasks 只含真实审批环节：排除抄送与 excluded 留痕；cc 单独成集', () => {
     expect(datasets.tasks.map((t) => t.nodeName)).toEqual(['直属领导']);
-    expect(datasets.tasks[0]).toMatchObject({ statusText: '已通过', approveMethodText: '或签', signature: 'data:image/png;base64,AAAA' });
+    expect(datasets.tasks[0]).toMatchObject({
+      statusText: '已通过',
+      approveMethodText: '或签',
+      signature: 'data:image/png;base64,AAAA',
+    });
     expect(datasets.cc).toEqual([{ nodeName: '抄送 HR', assigneeName: '王五', createdAt: '2026-09-11 10:00:01' }]);
     expect(datasets.comments).toHaveLength(1);
   });
 
   it('consults 落库邀请人与协办意见：内容优先取意见，状态转中文', () => {
     expect(datasets.consults).toEqual([
-      { nodeName: '直属领导', inviterName: '李四', consulteeName: '王五', statusText: '已回复', question: '请核对预算', opinion: '预算充足', content: '预算充足', repliedAt: '2026-09-11 09:40:00' },
-      { nodeName: '直属领导', inviterName: '李四', consulteeName: '赵六', statusText: '待回复', question: '请确认资质', opinion: '', content: '请确认资质', repliedAt: '' },
+      {
+        nodeName: '直属领导',
+        inviterName: '李四',
+        consulteeName: '王五',
+        statusText: '已回复',
+        question: '请核对预算',
+        opinion: '预算充足',
+        content: '预算充足',
+        repliedAt: '2026-09-11 09:40:00',
+      },
+      {
+        nodeName: '直属领导',
+        inviterName: '李四',
+        consulteeName: '赵六',
+        statusText: '待回复',
+        question: '请确认资质',
+        opinion: '',
+        content: '请确认资质',
+        repliedAt: '',
+      },
     ]);
   });
 });
@@ -255,7 +483,11 @@ describe('generateWorkflowPrintContent', () => {
   });
 
   it('验真二维码位于标题区右上角（4 栏 × 3 行），标题对称居中，不再有独占一行的二维码页脚', () => {
-    const withQr = generateWorkflowPrintContent(FIELDS, { includeVerifyQr: true, includeCc: true, includeComments: true });
+    const withQr = generateWorkflowPrintContent(FIELDS, {
+      includeVerifyQr: true,
+      includeCc: true,
+      includeComments: true,
+    });
     const grid = withQr.sheets![0].grid;
     expectNoOverlap(grid);
     expect(reportPrintContentSchema.safeParse(withQr).success).toBe(true);
@@ -306,8 +538,21 @@ describe('generateWorkflowPrintContent', () => {
   it('端到端渲染：数据集注入后标题 / 表单值 / 审批记录逐行展开 / 合计求和', () => {
     const lookups = emptyWorkflowPrintLookups();
     lookups.userNames.set(11, '甲').set(12, '乙');
-    const datasets = buildWorkflowPrintDatasets({ instance: INSTANCE, fields: FIELDS, lookups, printerName: '管理员', printedAt: '2026-09-11 11:00:00' });
-    const result = renderPrintContent('审批单', content, datasets.instance, workflowPrintRenderParams({ printerName: '管理员', printedAt: '2026-09-11 11:00:00' }), workflowPrintPageConfig(), { datasets, renderedAt: '2026-09-11 11:00:00' });
+    const datasets = buildWorkflowPrintDatasets({
+      instance: INSTANCE,
+      fields: FIELDS,
+      lookups,
+      printerName: '管理员',
+      printedAt: '2026-09-11 11:00:00',
+    });
+    const result = renderPrintContent(
+      '审批单',
+      content,
+      datasets.instance,
+      workflowPrintRenderParams({ printerName: '管理员', printedAt: '2026-09-11 11:00:00' }),
+      workflowPrintPageConfig(),
+      { datasets, renderedAt: '2026-09-11 11:00:00' },
+    );
     expect(result.pages.length).toBeGreaterThan(0);
     const values = result.grid.cells.map((c) => c.v);
     expect(values).toContain('请假申请审批单');
@@ -322,7 +567,9 @@ describe('generateWorkflowPrintContent', () => {
     expect(values).toContain('100.00'); // 明细单价格式化列
     expect(values).toContain('交通');
     expect(values).toContain('住宿');
-    const signatureCell = result.grid.cells.find((c) => c.kind === 'image' && c.image?.src === 'data:image/png;base64,AAAA');
+    const signatureCell = result.grid.cells.find(
+      (c) => c.kind === 'image' && c.image?.src === 'data:image/png;base64,AAAA',
+    );
     expect(signatureCell).toBeDefined();
     expect(result.pages[0].footerText).toBe('打印人：管理员    打印时间：2026-09-11 11:00:00    第 1 / 1 页');
     // 多行文本自动抬高行高
@@ -347,11 +594,29 @@ describe('generateWorkflowPrintContent', () => {
     expect(texts).toContain('协办意见');
     expect(withConsults.sheets![0].repeatBlocks!.map((b) => b.id)).toContain('consults');
     const consultCells = grid.cells.filter((c) => c.datasetKey === 'consults');
-    expect(consultCells.map((c) => c.v)).toEqual(expect.arrayContaining(['${nodeName}', '${inviterName}', '${consulteeName}', '${statusText}', '${content}', '${repliedAt}']));
+    expect(consultCells.map((c) => c.v)).toEqual(
+      expect.arrayContaining([
+        '${nodeName}',
+        '${inviterName}',
+        '${consulteeName}',
+        '${statusText}',
+        '${content}',
+        '${repliedAt}',
+      ]),
+    );
     // 列宽之和占满 24 栏
     const headRow = grid.cells.find((c) => c.v === '节点' && c.row !== undefined)!.row;
-    const headUnits = grid.cells.filter((c) => c.row === headRow && ['节点', '邀请人', '协办人', '状态', '问题 / 意见', '回复时间'].includes(String(c.v ?? '')));
-    expect(headUnits.reduce((sum, c) => sum + (grid.merges!.find((m) => m.row === c.row && m.col === c.col)?.colSpan ?? 1), 0)).toBe(24);
+    const headUnits = grid.cells.filter(
+      (c) =>
+        c.row === headRow &&
+        ['节点', '邀请人', '协办人', '状态', '问题 / 意见', '回复时间'].includes(String(c.v ?? '')),
+    );
+    expect(
+      headUnits.reduce(
+        (sum, c) => sum + (grid.merges!.find((m) => m.row === c.row && m.col === c.col)?.colSpan ?? 1),
+        0,
+      ),
+    ).toBe(24);
 
     const withoutConsults = generateWorkflowPrintContent(FIELDS, { includeComments: true, includeCc: true });
     const plainTexts = withoutConsults.sheets![0].grid.cells.map((c) => String(c.v ?? ''));
@@ -361,9 +626,22 @@ describe('generateWorkflowPrintContent', () => {
 
   it('端到端渲染：协办意见随重复块展开', () => {
     const lookups = emptyWorkflowPrintLookups();
-    const datasets = buildWorkflowPrintDatasets({ instance: INSTANCE, fields: FIELDS, lookups, printerName: '管理员', printedAt: '2026-09-11 11:00:00' });
+    const datasets = buildWorkflowPrintDatasets({
+      instance: INSTANCE,
+      fields: FIELDS,
+      lookups,
+      printerName: '管理员',
+      printedAt: '2026-09-11 11:00:00',
+    });
     const layout = generateWorkflowPrintContent(FIELDS, { includeConsults: true });
-    const result = renderPrintContent('审批单', layout, datasets.instance, workflowPrintRenderParams({ printerName: '管理员', printedAt: '2026-09-11 11:00:00' }), workflowPrintPageConfig(), { datasets, renderedAt: '2026-09-11 11:00:00' });
+    const result = renderPrintContent(
+      '审批单',
+      layout,
+      datasets.instance,
+      workflowPrintRenderParams({ printerName: '管理员', printedAt: '2026-09-11 11:00:00' }),
+      workflowPrintPageConfig(),
+      { datasets, renderedAt: '2026-09-11 11:00:00' },
+    );
     const values = result.grid.cells.map((c) => c.v);
     expect(values).toContain('协办意见');
     expect(values).toContain('预算充足');
@@ -374,8 +652,15 @@ describe('generateWorkflowPrintContent', () => {
 });
 
 describe('resolveWorkflowPrintFields', () => {
-  const customSnapshot = (customForm: NonNullable<WorkflowInstanceFormSnapshot['customForm']>): WorkflowInstanceFormSnapshot => ({
-    formType: 'custom', formId: null, formName: null, fields: [], settings: null, customForm,
+  const customSnapshot = (
+    customForm: NonNullable<WorkflowInstanceFormSnapshot['customForm']>,
+  ): WorkflowInstanceFormSnapshot => ({
+    formType: 'custom',
+    formId: null,
+    formName: null,
+    fields: [],
+    settings: null,
+    customForm,
   });
 
   it('designer 表单使用发起时冻结的字段', () => {
@@ -386,7 +671,9 @@ describe('resolveWorkflowPrintFields', () => {
   it('custom 表单优先使用 printFields，缺少声明时按变量推断', () => {
     const printField = field({ key: 'printOnly', type: 'text' });
     const variables = [{ key: 'mfaRequired', label: '审批需 MFA', type: 'boolean' as const }];
-    expect(resolveWorkflowPrintFields(customSnapshot({ createComponent: 'x', variables, printFields: [printField] }))).toEqual([printField]);
+    expect(
+      resolveWorkflowPrintFields(customSnapshot({ createComponent: 'x', variables, printFields: [printField] })),
+    ).toEqual([printField]);
 
     expect(resolveWorkflowPrintFields(customSnapshot({ createComponent: 'x', variables }))).toEqual([
       { key: 'mfaRequired', label: '审批需 MFA', type: 'switch' },
@@ -394,10 +681,12 @@ describe('resolveWorkflowPrintFields', () => {
   });
 
   it('变量声明带选项时映射为 select，以便打印标签而不是原始值', () => {
-    expect(workflowCustomFormPrintFields([
-      { key: 'kind', label: '类型', type: 'string', optionItems: [{ value: 'a', label: '甲' }] },
-      { key: 'owner', label: '负责人', type: 'user' },
-    ])).toEqual([
+    expect(
+      workflowCustomFormPrintFields([
+        { key: 'kind', label: '类型', type: 'string', optionItems: [{ value: 'a', label: '甲' }] },
+        { key: 'owner', label: '负责人', type: 'user' },
+      ]),
+    ).toEqual([
       { key: 'kind', label: '类型', type: 'select', options: ['a'], optionItems: [{ value: 'a', label: '甲' }] },
       { key: 'owner', label: '负责人', type: 'userSelect' },
     ]);
@@ -407,7 +696,17 @@ describe('resolveWorkflowPrintFields', () => {
 describe('describeWorkflowPrintDatasets', () => {
   it('字段目录包含固定数据集与明细子表，签名列标记为图片', () => {
     const sets = describeWorkflowPrintDatasets(FIELDS);
-    expect(sets.map((s) => s.key)).toEqual(['instance', 'form', 'form_fields', workflowPrintDetailDatasetKey('items'), 'tasks', 'cc', 'comments', 'consults', 'attachments']);
+    expect(sets.map((s) => s.key)).toEqual([
+      'instance',
+      'form',
+      'form_fields',
+      workflowPrintDetailDatasetKey('items'),
+      'tasks',
+      'cc',
+      'comments',
+      'consults',
+      'attachments',
+    ]);
     const form = sets.find((s) => s.key === 'form')!;
     expect(form.columns.find((c) => c.key === 'sign')?.kind).toBe('image');
     expect(form.columns.map((c) => c.key)).not.toContain('secret');

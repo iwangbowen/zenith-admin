@@ -16,11 +16,7 @@ export function ExclusiveHotkeyScope({ enabled = true, allow, children }: Readon
   const id = useId();
   const scope = `overlay:${id}`;
   return (
-    <HotkeysProvider
-      scope={scope}
-      enabled={enabled}
-      exclusive={allow ? { allow } : true}
-    >
+    <HotkeysProvider scope={scope} enabled={enabled} exclusive={allow ? { allow } : true}>
       {children}
     </HotkeysProvider>
   );

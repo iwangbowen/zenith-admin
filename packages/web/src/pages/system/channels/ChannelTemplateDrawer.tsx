@@ -20,11 +20,7 @@ import ConfigurableTable from '@/components/ConfigurableTable';
 import { deleteAction, listTableProps } from '@/components/list-page';
 import { ImageUploadField } from '@/components/ImageUploadField';
 import { createOperationColumn } from '@/components/ResponsiveTableActions';
-import {
-  useChannelTemplates,
-  useDeleteChannelTemplate,
-  useSaveChannelTemplate,
-} from '@/hooks/queries/channels';
+import { useChannelTemplates, useDeleteChannelTemplate, useSaveChannelTemplate } from '@/hooks/queries/channels';
 import { CreateButton } from '@/components/toolbar-controls';
 import { dateTimeColumn, renderEllipsis } from '@/utils/table-columns';
 import { CHANNEL_MESSAGE_TYPE_COLOR } from './channel-tag-colors';
@@ -88,10 +84,22 @@ export function ChannelTemplateDrawer({ visible, onClose, onChanged }: Readonly<
     const title = (formValues.title ?? '').trim();
     const content = (formValues.content ?? '').trim();
 
-    if (!name) { Toast.error('请填写模板名称'); return; }
-    if (type === 'text' && !content) { Toast.error('请填写文本内容'); return; }
-    if (type === 'image' && !imageUrl) { Toast.error('请上传图片'); return; }
-    if (type === 'news' && !title) { Toast.error('图文模板请填写标题'); return; }
+    if (!name) {
+      Toast.error('请填写模板名称');
+      return;
+    }
+    if (type === 'text' && !content) {
+      Toast.error('请填写文本内容');
+      return;
+    }
+    if (type === 'image' && !imageUrl) {
+      Toast.error('请上传图片');
+      return;
+    }
+    if (type === 'news' && !title) {
+      Toast.error('图文模板请填写标题');
+      return;
+    }
 
     let extra: ChatMessageExtra | null = null;
     let payloadContent = content;
@@ -119,12 +127,17 @@ export function ChannelTemplateDrawer({ visible, onClose, onChanged }: Readonly<
     onChanged?.();
   };
 
-
   const columns: ColumnProps<ChannelMessageTemplate>[] = [
     { title: '名称', dataIndex: 'name', render: renderEllipsis },
     {
-      title: '类型', dataIndex: 'type', width: 90,
-      render: (v: ChannelMessageType) => <Tag color={CHANNEL_MESSAGE_TYPE_COLOR[v] ?? 'grey'} size="small">{TYPE_LABELS[v] ?? v}</Tag>,
+      title: '类型',
+      dataIndex: 'type',
+      width: 90,
+      render: (v: ChannelMessageType) => (
+        <Tag color={CHANNEL_MESSAGE_TYPE_COLOR[v] ?? 'grey'} size="small">
+          {TYPE_LABELS[v] ?? v}
+        </Tag>
+      ),
     },
     dateTimeColumn('更新时间', 'updatedAt'),
     createOperationColumn<ChannelMessageTemplate>({
@@ -151,13 +164,12 @@ export function ChannelTemplateDrawer({ visible, onClose, onChanged }: Readonly<
   return (
     <SideSheet title="消息模板库" visible={visible} onCancel={onClose} width={680} placement="right" closeOnEsc>
       <div style={{ marginBottom: 12, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <Typography.Text type="tertiary" size="small">模板仅保存消息内容，可在群发弹窗中一键载入</Typography.Text>
+        <Typography.Text type="tertiary" size="small">
+          模板仅保存消息内容，可在群发弹窗中一键载入
+        </Typography.Text>
         <CreateButton onClick={openCreate}>新增模板</CreateButton>
       </div>
-      <ConfigurableTable<ChannelMessageTemplate>
-        columns={columns}
-        {...listTableProps(listQuery)}
-      />
+      <ConfigurableTable<ChannelMessageTemplate> columns={columns} {...listTableProps(listQuery)} />
 
       <AppModal
         title={editing ? '编辑模板' : '新增模板'}
@@ -175,7 +187,12 @@ export function ChannelTemplateDrawer({ visible, onClose, onChanged }: Readonly<
           initValues={formValues}
           onValueChange={(v) => setFormValues(v as TemplateFormValues)}
         >
-          <Form.Input field="name" label="模板名称" rules={[{ required: true, message: '请填写模板名称' }]} maxLength={50} />
+          <Form.Input
+            field="name"
+            label="模板名称"
+            rules={[{ required: true, message: '请填写模板名称' }]}
+            maxLength={50}
+          />
           <Form.RadioGroup field="type" label="消息类型" type="button">
             <Form.Radio value="text">文本</Form.Radio>
             <Form.Radio value="image">图片</Form.Radio>
@@ -185,7 +202,12 @@ export function ChannelTemplateDrawer({ visible, onClose, onChanged }: Readonly<
           {editType === 'text' && (
             <>
               <Form.Input field="title" label="标题" placeholder="可选" />
-              <Form.TextArea field="content" label="内容" placeholder="请输入文本内容" autosize={{ minRows: 3, maxRows: 8 }} />
+              <Form.TextArea
+                field="content"
+                label="内容"
+                placeholder="请输入文本内容"
+                autosize={{ minRows: 3, maxRows: 8 }}
+              />
             </>
           )}
 
@@ -206,8 +228,18 @@ export function ChannelTemplateDrawer({ visible, onClose, onChanged }: Readonly<
                   previewStyle={{ width: 120, height: 80 }}
                 />
               </Form.Slot>
-              <Form.TextArea field="summary" label="摘要" placeholder="可选，列表摘要" autosize={{ minRows: 2, maxRows: 3 }} />
-              <Form.TextArea field="content" label="正文" placeholder="图文正文内容" autosize={{ minRows: 4, maxRows: 10 }} />
+              <Form.TextArea
+                field="summary"
+                label="摘要"
+                placeholder="可选，列表摘要"
+                autosize={{ minRows: 2, maxRows: 3 }}
+              />
+              <Form.TextArea
+                field="content"
+                label="正文"
+                placeholder="图文正文内容"
+                autosize={{ minRows: 4, maxRows: 10 }}
+              />
               <Form.Input field="linkUrl" label="跳转链接" placeholder="可选，点击图文跳转的 URL" />
             </>
           )}

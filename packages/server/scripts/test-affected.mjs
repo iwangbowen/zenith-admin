@@ -20,13 +20,22 @@ let plan;
 if (options.plan) plan = JSON.parse(readFileSync(resolve(workspaceRoot, options.plan), 'utf8'));
 else {
   const diff = collectChangedFiles({ base: options.base });
-  plan = { base: diff.base, ...resolveAffectedDomains(diff.files, buildFileGraph(), { forceFull: options.full, uncertainDiff: diff.uncertainDiff }) };
+  plan = {
+    base: diff.base,
+    ...resolveAffectedDomains(diff.files, buildFileGraph(), {
+      forceFull: options.full,
+      uncertainDiff: diff.uncertainDiff,
+    }),
+  };
   if (diff.error) plan.reasons.push(diff.error);
 }
-if (options['plan-out']) writeFileSync(resolve(workspaceRoot, options['plan-out']), `${JSON.stringify(plan, null, 2)}\n`);
+if (options['plan-out'])
+  writeFileSync(resolve(workspaceRoot, options['plan-out']), `${JSON.stringify(plan, null, 2)}\n`);
 if (options.json) console.log(JSON.stringify(plan, null, 2));
 else {
-  console.log(`Server test plan: ${plan.mode}; ${plan.tests.length} files; domains: ${plan.affectedDomains.join(', ') || '(none)'}`);
+  console.log(
+    `Server test plan: ${plan.mode}; ${plan.tests.length} files; domains: ${plan.affectedDomains.join(', ') || '(none)'}`,
+  );
   for (const reason of plan.reasons ?? []) console.log(`- ${reason}`);
 }
 if (!options['dry-run']) process.exitCode = runTestPlan(plan);

@@ -61,21 +61,24 @@ export const pushAdapter: NotificationChannelAdapter = {
         continue;
       }
 
-      const [log] = await db.insert(pushSendLogs).values({
-        configId: config.id,
-        appId,
-        provider: config.provider,
-        subjectType: ctx.target.recipient.type === 'external' ? null : ctx.target.recipient.type,
-        subjectId: ctx.target.subjectId,
-        deviceCount: registrationIds.length,
-        title,
-        content: ctx.content,
-        link: ctx.link,
-        eventKey: ctx.eventKey,
-        status: 'pending',
-        source: 'system',
-        tenantId: ctx.tenantId,
-      }).returning({ id: pushSendLogs.id });
+      const [log] = await db
+        .insert(pushSendLogs)
+        .values({
+          configId: config.id,
+          appId,
+          provider: config.provider,
+          subjectType: ctx.target.recipient.type === 'external' ? null : ctx.target.recipient.type,
+          subjectId: ctx.target.subjectId,
+          deviceCount: registrationIds.length,
+          title,
+          content: ctx.content,
+          link: ctx.link,
+          eventKey: ctx.eventKey,
+          status: 'pending',
+          source: 'system',
+          tenantId: ctx.tenantId,
+        })
+        .returning({ id: pushSendLogs.id });
 
       const result = await sendPushByProvider({
         config,
@@ -86,12 +89,15 @@ export const pushAdapter: NotificationChannelAdapter = {
         extras: pushOptions?.extras,
       });
 
-      await db.update(pushSendLogs).set({
-        status: result.success ? 'success' : 'failed',
-        providerMsgId: result.msgId,
-        errorMsg: result.errorMsg,
-        sentAt: new Date(),
-      }).where(eq(pushSendLogs.id, log.id));
+      await db
+        .update(pushSendLogs)
+        .set({
+          status: result.success ? 'success' : 'failed',
+          providerMsgId: result.msgId,
+          errorMsg: result.errorMsg,
+          sentAt: new Date(),
+        })
+        .where(eq(pushSendLogs.id, log.id));
 
       if (result.success) {
         if (!firstMsgId) firstMsgId = result.msgId ?? String(log.id);

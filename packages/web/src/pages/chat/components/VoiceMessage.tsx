@@ -25,10 +25,13 @@ export function VoiceMessage({ msg, isSelf }: Readonly<{ msg: ChatMessage; isSel
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const objectUrlRef = useRef<string | null>(null);
 
-  useEffect(() => () => {
-    audioRef.current?.pause();
-    if (objectUrlRef.current) URL.revokeObjectURL(objectUrlRef.current);
-  }, []);
+  useEffect(
+    () => () => {
+      audioRef.current?.pause();
+      if (objectUrlRef.current) URL.revokeObjectURL(objectUrlRef.current);
+    },
+    [],
+  );
 
   const ensureAudio = async (): Promise<HTMLAudioElement | null> => {
     if (audioRef.current) return audioRef.current;
@@ -69,7 +72,9 @@ export function VoiceMessage({ msg, isSelf }: Readonly<{ msg: ChatMessage; isSel
   return (
     <button
       type="button"
-      onClick={() => { void toggle(); }}
+      onClick={() => {
+        void toggle();
+      }}
       style={{
         background: isSelf ? 'var(--semi-color-primary)' : 'var(--semi-color-fill-1)',
         color: fg,
@@ -93,12 +98,20 @@ export function VoiceMessage({ msg, isSelf }: Readonly<{ msg: ChatMessage; isSel
           return (
             <span
               key={bar.id}
-              style={{ width: 2, height: h, borderRadius: 'var(--semi-border-radius-small)', background: barColor, opacity: playing ? 0.9 : 0.55 }}
+              style={{
+                width: 2,
+                height: h,
+                borderRadius: 'var(--semi-border-radius-small)',
+                background: barColor,
+                opacity: playing ? 0.9 : 0.55,
+              }}
             />
           );
         })}
       </span>
-      <span style={{ fontSize: 12, flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}>{formatDuration(duration)}</span>
+      <span style={{ fontSize: 12, flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}>
+        {formatDuration(duration)}
+      </span>
     </button>
   );
 }

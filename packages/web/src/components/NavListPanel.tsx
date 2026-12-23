@@ -85,10 +85,10 @@ export function NavListPanel<T = unknown>({
     <div className="nav-list-panel" style={style}>
       {(title !== undefined || headerExtra !== undefined) && (
         <div className="nav-list-panel__header">
-          {title !== undefined && (
-            <span className="nav-list-panel__title">{title}</span>
-          )}
-          <div className={`nav-list-panel__header-extra${title === undefined ? ' nav-list-panel__header-extra--full' : ''}`}>
+          {title !== undefined && <span className="nav-list-panel__title">{title}</span>}
+          <div
+            className={`nav-list-panel__header-extra${title === undefined ? ' nav-list-panel__header-extra--full' : ''}`}
+          >
             {headerExtra}
             <span className="nav-list-panel__side-toggle">
               <MasterDetailLayout.SideToggle />
@@ -100,10 +100,11 @@ export function NavListPanel<T = unknown>({
       {rawBody ? (
         /* rawBody 模式（如 DbAdmin Collapse 分组）：保留 div 布局结构 */
         <>
-          {searchInput !== null && (
-            <div className="nav-list-panel__search">{searchInput}</div>
-          )}
-          <div ref={bodyRef} className={`nav-list-panel__body${bodyNoPadding ? ' nav-list-panel__body--no-padding' : ''}`}>
+          {searchInput !== null && <div className="nav-list-panel__search">{searchInput}</div>}
+          <div
+            ref={bodyRef}
+            className={`nav-list-panel__body${bodyNoPadding ? ' nav-list-panel__body--no-padding' : ''}`}
+          >
             {loading && (
               <div style={{ display: 'flex', justifyContent: 'center', padding: 24 }}>
                 <Spin />
@@ -111,9 +112,7 @@ export function NavListPanel<T = unknown>({
             )}
             {!loading && children}
           </div>
-          {footer != null && (
-            <div className="nav-list-panel__footer">{footer}</div>
-          )}
+          {footer != null && <div className="nav-list-panel__footer">{footer}</div>}
         </>
       ) : (
         /* 标准模式（Semi 带筛选器最佳实践）：
@@ -197,19 +196,13 @@ export function NavListItem({
           </>
         )}
       </div>
-      {meta !== undefined && (
-        <div className="nav-list-item__meta">{meta}</div>
-      )}
+      {meta !== undefined && <div className="nav-list-item__meta">{meta}</div>}
     </div>
   );
 
   return (
     <List.Item
-      className={[
-        'nav-list-item',
-        active ? 'nav-list-item--active' : '',
-        className ?? '',
-      ].filter(Boolean).join(' ')}
+      className={['nav-list-item', active ? 'nav-list-item--active' : '', className ?? ''].filter(Boolean).join(' ')}
       onClick={onClick}
       style={style}
     >
@@ -228,7 +221,9 @@ export function NavListItem({
         <Tooltip content={tooltip} position="right" showArrow className="nav-list-item__tooltip">
           {body}
         </Tooltip>
-      ) : body}
+      ) : (
+        body
+      )}
 
       {extra !== undefined && (
         <div className={`nav-list-item__extra${extraAlwaysVisible ? ' nav-list-item__extra--visible' : ''}`}>
@@ -274,7 +269,7 @@ export function NavListItemActions({ items }: Readonly<{ items: readonly NavList
       trigger="click"
       position="bottomRight"
       clickToHide
-      render={(
+      render={
         <Dropdown.Menu>
           {visible.map((item, index) => (
             <Fragment key={item.key}>
@@ -282,18 +277,27 @@ export function NavListItemActions({ items }: Readonly<{ items: readonly NavList
               <Dropdown.Item
                 type={item.danger ? 'danger' : undefined}
                 disabled={item.disabled}
-                onClick={(e) => { e.stopPropagation(); item.onClick(); }}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  item.onClick();
+                }}
               >
                 <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                  {item.icon}{item.label}
+                  {item.icon}
+                  {item.label}
                 </span>
               </Dropdown.Item>
             </Fragment>
           ))}
         </Dropdown.Menu>
-      )}
+      }
     >
-      <Button theme="borderless" size="small" icon={<MoreHorizontal size={14} />} onClick={(e) => e.stopPropagation()} />
+      <Button
+        theme="borderless"
+        size="small"
+        icon={<MoreHorizontal size={14} />}
+        onClick={(e) => e.stopPropagation()}
+      />
     </Dropdown>
   );
 }

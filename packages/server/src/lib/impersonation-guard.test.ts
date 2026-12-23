@@ -17,7 +17,9 @@ describe('impersonationWriteDenial', () => {
 
   it('只读模式拒绝普通写请求，但放行结束模拟与退出登录', () => {
     expect(impersonationWriteDenial('POST', '/api/drive/nodes/folder', readOnly)).toBe(IMPERSONATION_READ_ONLY_MESSAGE);
-    expect(impersonationWriteDenial('DELETE', '/api/in-app-messages/1', readOnly)).toBe(IMPERSONATION_READ_ONLY_MESSAGE);
+    expect(impersonationWriteDenial('DELETE', '/api/in-app-messages/1', readOnly)).toBe(
+      IMPERSONATION_READ_ONLY_MESSAGE,
+    );
     expect(impersonationWriteDenial('POST', '/api/impersonation/end', readOnly)).toBeNull();
     expect(impersonationWriteDenial('POST', '/api/auth/logout', readOnly)).toBeNull();
   });
@@ -32,7 +34,9 @@ describe('impersonationWriteDenial', () => {
       expect(impersonationWriteDenial('PUT', '/api/auth/password', claim)).toBe(IMPERSONATION_SENSITIVE_MESSAGE);
       expect(impersonationWriteDenial('PUT', '/api/auth/profile', claim)).toBe(IMPERSONATION_SENSITIVE_MESSAGE);
       expect(impersonationWriteDenial('POST', '/api/auth/mfa/totp/setup', claim)).toBe(IMPERSONATION_SENSITIVE_MESSAGE);
-      expect(impersonationWriteDenial('DELETE', '/api/auth/trusted-devices/3', claim)).toBe(IMPERSONATION_SENSITIVE_MESSAGE);
+      expect(impersonationWriteDenial('DELETE', '/api/auth/trusted-devices/3', claim)).toBe(
+        IMPERSONATION_SENSITIVE_MESSAGE,
+      );
       expect(impersonationWriteDenial('POST', '/api/auth/switch-tenant', claim)).toBe(IMPERSONATION_SENSITIVE_MESSAGE);
       expect(impersonationWriteDenial('POST', '/api/api-tokens', claim)).toBe(IMPERSONATION_SENSITIVE_MESSAGE);
       expect(impersonationWriteDenial('POST', '/api/impersonation/start', claim)).toBe(IMPERSONATION_SENSITIVE_MESSAGE);
@@ -46,8 +50,12 @@ describe('impersonationWriteDenial', () => {
   });
 
   it('被模拟用户的偏好与收藏菜单不可覆盖', () => {
-    expect(impersonationWriteDenial('PUT', '/api/auth/preferences', writable)).toBe(IMPERSONATION_PERSONAL_STATE_MESSAGE);
-    expect(impersonationWriteDenial('PUT', '/api/auth/favorite-menus', writable)).toBe(IMPERSONATION_PERSONAL_STATE_MESSAGE);
+    expect(impersonationWriteDenial('PUT', '/api/auth/preferences', writable)).toBe(
+      IMPERSONATION_PERSONAL_STATE_MESSAGE,
+    );
+    expect(impersonationWriteDenial('PUT', '/api/auth/favorite-menus', writable)).toBe(
+      IMPERSONATION_PERSONAL_STATE_MESSAGE,
+    );
     expect(impersonationWriteDenial('GET', '/api/auth/preferences', readOnly)).toBeNull();
   });
 });

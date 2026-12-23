@@ -6,7 +6,11 @@ import { useIsMobile } from '@/hooks/useMediaQuery';
 import { useDispatchNow } from './job-dispatch-clock-context';
 import { buildDispatchFlowLayout } from './job-dispatch-flow';
 import type {
-  DispatchFlow, DispatchMotion, DispatchNodeId, DispatchRoute, DispatchSampleFlow,
+  DispatchFlow,
+  DispatchMotion,
+  DispatchNodeId,
+  DispatchRoute,
+  DispatchSampleFlow,
 } from './job-dispatch-model';
 import type { DispatchColumn, DispatchStation, DispatchTrigger } from './job-dispatch-types';
 import { formatAge } from './job-monitor-shared';
@@ -50,9 +54,10 @@ function useRollingHistory(asOfMs: number, running: number, waiting: number, eve
     });
   }, [asOfMs, running, waiting, events]);
   const current = useMemo<HistoryTuple>(() => [running, waiting, events], [running, waiting, events]);
-  return useMemo(() => (history.key === asOfMs
-    ? history.samples
-    : [...history.samples.slice(-(HISTORY_LIMIT - 1)), current]), [history, asOfMs, current]);
+  return useMemo(
+    () => (history.key === asOfMs ? history.samples : [...history.samples.slice(-(HISTORY_LIMIT - 1)), current]),
+    [history, asOfMs, current],
+  );
 }
 
 function MiniSparkline({ values }: Readonly<{ values: readonly number[] }>) {
@@ -67,8 +72,15 @@ function MiniSparkline({ values }: Readonly<{ values: readonly number[] }>) {
 }
 
 export default function JobDispatchCanvas({
-  columns, routes, motions, flows = EMPTY_FLOWS, samples = EMPTY_SAMPLES, paused,
-  selectedId = null, onSelect, asOfMs,
+  columns,
+  routes,
+  motions,
+  flows = EMPTY_FLOWS,
+  samples = EMPTY_SAMPLES,
+  paused,
+  selectedId = null,
+  onSelect,
+  asOfMs,
 }: JobDispatchCanvasProps) {
   const vertical = useIsMobile();
   const field = useElementSize<HTMLDivElement>();
@@ -78,10 +90,19 @@ export default function JobDispatchCanvas({
   const [sourceFilterId, setSourceFilterId] = useState<string | null>(null);
   const now = useDispatchNow();
 
-  const layout = useMemo(() => buildDispatchFlowLayout({
-    columns, routes, flows, samples, width: field.width, height: field.height,
-    orientation: vertical ? 'vertical' : 'horizontal',
-  }), [columns, routes, flows, samples, field.width, field.height, vertical]);
+  const layout = useMemo(
+    () =>
+      buildDispatchFlowLayout({
+        columns,
+        routes,
+        flows,
+        samples,
+        width: field.width,
+        height: field.height,
+        orientation: vertical ? 'vertical' : 'horizontal',
+      }),
+    [columns, routes, flows, samples, field.width, field.height, vertical],
+  );
 
   const stationsById = useMemo(() => {
     const map = new Map<string, DispatchStation>();
@@ -105,18 +126,28 @@ export default function JobDispatchCanvas({
     return { total, failures };
   }, [motions]);
   const history = useRollingHistory(asOfMs, runningTotal, waitingTotal, eventStats.total);
-  const sparks = useMemo(() => ({
-    running: history.map((sample) => sample[0]),
-    waiting: history.map((sample) => sample[1]),
-    events: history.map((sample) => sample[2]),
-  }), [history]);
+  const sparks = useMemo(
+    () => ({
+      running: history.map((sample) => sample[0]),
+      waiting: history.map((sample) => sample[1]),
+      events: history.map((sample) => sample[2]),
+    }),
+    [history],
+  );
 
   const sourceFocus = chipHoverId ?? sourceFilterId;
   const activeSource = sourceFocus && sourceStations.some((station) => station.id === sourceFocus) ? sourceFocus : null;
-  const focus = useMemo<FlowFocusState>(() => ({ selectedId, hoveredId, sourceId: activeSource }),
-    [selectedId, hoveredId, activeSource]);
+  const focus = useMemo<FlowFocusState>(
+    () => ({ selectedId, hoveredId, sourceId: activeSource }),
+    [selectedId, hoveredId, activeSource],
+  );
   const { reducedMotion } = useFlowFieldScene({
-    canvasRef, fieldRef: field.ref, layout, focus, motions, paused,
+    canvasRef,
+    fieldRef: field.ref,
+    layout,
+    focus,
+    motions,
+    paused,
   });
 
   const dimmedStations = useMemo(() => {
@@ -154,8 +185,13 @@ export default function JobDispatchCanvas({
   const narrow = field.width > 0 && field.width < 680;
 
   return (
-    <div className="job-dispatch-graph" data-vertical={vertical} data-paused={paused}
-      data-reduced-motion={reducedMotion || undefined} data-narrow={narrow ? 'true' : undefined}>
+    <div
+      className="job-dispatch-graph"
+      data-vertical={vertical}
+      data-paused={paused}
+      data-reduced-motion={reducedMotion || undefined}
+      data-narrow={narrow ? 'true' : undefined}
+    >
       <div className="job-dispatch-hero">
         <div className="job-dispatch-hero__main">
           <span className="job-dispatch-hero__number">{runningTotal + waitingTotal}</span>
@@ -170,12 +206,21 @@ export default function JobDispatchCanvas({
           <span>结果侧带宽 = 近期运行样本</span>
         </div>
       </div>
-      <div ref={field.ref} className="job-dispatch-field"
-        onClick={() => { if (selectedId !== null) onSelect?.(null); }}>
+      <div
+        ref={field.ref}
+        className="job-dispatch-field"
+        onClick={() => {
+          if (selectedId !== null) onSelect?.(null);
+        }}
+      >
         <canvas ref={canvasRef} className="job-dispatch-field__canvas" aria-hidden="true" />
         {layout.labels.map((label) => (
-          <span key={label.columnIndex} className="job-dispatch-stage-label" aria-hidden="true"
-            style={{ left: label.box.x, top: label.box.y, width: label.box.width, textAlign: label.align }}>
+          <span
+            key={label.columnIndex}
+            className="job-dispatch-stage-label"
+            aria-hidden="true"
+            style={{ left: label.box.x, top: label.box.y, width: label.box.width, textAlign: label.align }}
+          >
             {label.title}
           </span>
         ))}
@@ -183,17 +228,30 @@ export default function JobDispatchCanvas({
           const station = stationsById.get(geometry.id);
           if (!station) return null;
           const titleText = geometry.showTitle
-            ? (geometry.useShortTitle ? station.shortTitle ?? station.title : station.title)
+            ? geometry.useShortTitle
+              ? (station.shortTitle ?? station.title)
+              : station.title
             : undefined;
           const selected = selectedId === geometry.id;
           const accessibleTitle = `${station.title}：${station.summary}${station.secondary ? `，${station.secondary}` : ''}`;
           return (
-            <button key={geometry.id} type="button" className="job-dispatch-pill"
-              data-tone={station.tone} data-status={station.state}
-              data-selected={selected || undefined} data-dimmed={dimmedStations.has(geometry.id) || undefined}
+            <button
+              key={geometry.id}
+              type="button"
+              className="job-dispatch-pill"
+              data-tone={station.tone}
+              data-status={station.state}
+              data-selected={selected || undefined}
+              data-dimmed={dimmedStations.has(geometry.id) || undefined}
               data-compact={geometry.compact || undefined}
-              aria-label={accessibleTitle} aria-current={selected ? 'true' : undefined}
-              style={{ left: geometry.box.x, top: geometry.box.y, width: geometry.box.width, height: geometry.box.height }}
+              aria-label={accessibleTitle}
+              aria-current={selected ? 'true' : undefined}
+              style={{
+                left: geometry.box.x,
+                top: geometry.box.y,
+                width: geometry.box.width,
+                height: geometry.box.height,
+              }}
               onClick={(event) => {
                 event.stopPropagation();
                 onSelect?.(geometry.id as DispatchNodeId);
@@ -201,7 +259,8 @@ export default function JobDispatchCanvas({
               onMouseEnter={() => setHoveredId(geometry.id)}
               onMouseLeave={() => setHoveredId((current) => (current === geometry.id ? null : current))}
               onFocus={() => setHoveredId(geometry.id)}
-              onBlur={() => setHoveredId((current) => (current === geometry.id ? null : current))}>
+              onBlur={() => setHoveredId((current) => (current === geometry.id ? null : current))}
+            >
               <i className="job-dispatch-pill__dot" aria-hidden="true" />
               {titleText && <span className="job-dispatch-pill__title">{titleText}</span>}
               {station.badge !== undefined && <span className="job-dispatch-pill__badge">{station.badge}</span>}
@@ -209,16 +268,23 @@ export default function JobDispatchCanvas({
           );
         })}
         <p className="job-dispatch-sr">
-          当前在途 {runningTotal + waitingTotal} 个作业（执行中 {runningTotal}，待领取 {waitingTotal}），近 6 秒 {eventStats.total} 个调度事件。
+          当前在途 {runningTotal + waitingTotal} 个作业（执行中 {runningTotal}，待领取 {waitingTotal}），近 6 秒{' '}
+          {eventStats.total} 个调度事件。
           {sourceStations.map((station) => `${station.title}：${station.summary}`).join('；')}
         </p>
         {hoveredStation && hoveredId !== selectedId && popoverStyle && (
           <div className="job-dispatch-popover" role="tooltip" style={popoverStyle}>
             <strong>{hoveredStation.title}</strong>
             <span className="job-dispatch-popover__line">{hoveredStation.summary}</span>
-            {hoveredStation.secondary && <span className="job-dispatch-popover__line" data-muted="true">{hoveredStation.secondary}</span>}
+            {hoveredStation.secondary && (
+              <span className="job-dispatch-popover__line" data-muted="true">
+                {hoveredStation.secondary}
+              </span>
+            )}
             {hoveredStation.nextTrigger && (
-              <span className="job-dispatch-popover__line" data-muted="true">{triggerLabel(hoveredStation.nextTrigger, now)}</span>
+              <span className="job-dispatch-popover__line" data-muted="true">
+                {triggerLabel(hoveredStation.nextTrigger, now)}
+              </span>
             )}
             <span className="job-dispatch-popover__hint">点击查看明细</span>
           </div>
@@ -227,7 +293,10 @@ export default function JobDispatchCanvas({
       {sourceStations.length > 0 && (
         <div className="job-dispatch-legend">
           {sourceStations.map((source) => (
-            <button key={source.id} type="button" className="job-dispatch-chip"
+            <button
+              key={source.id}
+              type="button"
+              className="job-dispatch-chip"
               data-tone={source.tone}
               data-active={sourceFilterId === source.id || undefined}
               data-hovered={chipHoverId === source.id || undefined}
@@ -236,7 +305,8 @@ export default function JobDispatchCanvas({
               onMouseEnter={() => setChipHoverId(source.id)}
               onMouseLeave={() => setChipHoverId((current) => (current === source.id ? null : current))}
               onFocus={() => setChipHoverId(source.id)}
-              onBlur={() => setChipHoverId((current) => (current === source.id ? null : current))}>
+              onBlur={() => setChipHoverId((current) => (current === source.id ? null : current))}
+            >
               <i className="job-dispatch-chip__dot" aria-hidden="true" />
               <span>{source.title}</span>
             </button>
@@ -247,18 +317,25 @@ export default function JobDispatchCanvas({
       <div className="job-dispatch-stats" title="趋势为前端近 60 秒滚动采样（每 2 秒刷新）">
         <div className="job-dispatch-stat">
           <span className="job-dispatch-stat__label">执行中</span>
-          <span className="job-dispatch-stat__value">{runningTotal}<small>个</small></span>
+          <span className="job-dispatch-stat__value">
+            {runningTotal}
+            <small>个</small>
+          </span>
           <MiniSparkline values={sparks.running} />
         </div>
         <div className="job-dispatch-stat">
           <span className="job-dispatch-stat__label">待领取 / 排队</span>
-          <span className="job-dispatch-stat__value">{waitingTotal}<small>个</small></span>
+          <span className="job-dispatch-stat__value">
+            {waitingTotal}
+            <small>个</small>
+          </span>
           <MiniSparkline values={sparks.waiting} />
         </div>
         <div className="job-dispatch-stat">
           <span className="job-dispatch-stat__label">近 6 秒事件</span>
           <span className="job-dispatch-stat__value">
-            {eventStats.total}<small>次</small>
+            {eventStats.total}
+            <small>次</small>
             {eventStats.failures > 0 && <span className="job-dispatch-stat__alert">含异常 {eventStats.failures}</span>}
           </span>
           <MiniSparkline values={sparks.events} />

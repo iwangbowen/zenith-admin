@@ -8,7 +8,12 @@
  *
  * 本文件不依赖数据库，纯解析 + 校验，便于单测。
  */
-import { CMS_OPEN_CONTENT_FIELDS, CMS_OPEN_INCLUDES, CMS_OPEN_PAGE_SIZE_MAX, CMS_OPEN_SORT_FIELDS } from '@zenith/shared/cms';
+import {
+  CMS_OPEN_CONTENT_FIELDS,
+  CMS_OPEN_INCLUDES,
+  CMS_OPEN_PAGE_SIZE_MAX,
+  CMS_OPEN_SORT_FIELDS,
+} from '@zenith/shared/cms';
 import type { CmsOpenInclude, CmsOpenSortField } from '@zenith/shared/cms';
 
 export class OpenQueryError extends Error {}
@@ -66,14 +71,15 @@ function assertDateInput(value: string | undefined, label: string): void {
   const [year, month, day, hour = 0, minute = 0, second = 0] = parts;
   const date = new Date(Date.UTC(year, month - 1, day, hour, minute, second));
   if (
-    !Number.isFinite(date.getTime())
-    || date.getUTCFullYear() !== year
-    || date.getUTCMonth() !== month - 1
-    || date.getUTCDate() !== day
-    || date.getUTCHours() !== hour
-    || date.getUTCMinutes() !== minute
-    || date.getUTCSeconds() !== second
-  ) throw new OpenQueryError(`${label} 不是有效日期`);
+    !Number.isFinite(date.getTime()) ||
+    date.getUTCFullYear() !== year ||
+    date.getUTCMonth() !== month - 1 ||
+    date.getUTCDate() !== day ||
+    date.getUTCHours() !== hour ||
+    date.getUTCMinutes() !== minute ||
+    date.getUTCSeconds() !== second
+  )
+    throw new OpenQueryError(`${label} 不是有效日期`);
 }
 
 export function parsePositiveInteger(value: string | undefined, fallback: number, label: string, max?: number): number {
@@ -87,7 +93,14 @@ export function parsePositiveInteger(value: string | undefined, fallback: number
 
 function splitList(value: string | undefined | null): string[] {
   if (!value) return [];
-  return [...new Set(value.split(',').map((item) => item.trim()).filter(Boolean))];
+  return [
+    ...new Set(
+      value
+        .split(',')
+        .map((item) => item.trim())
+        .filter(Boolean),
+    ),
+  ];
 }
 
 function parseBool(value: string | undefined | null, label: string): boolean | undefined {
@@ -142,7 +155,9 @@ export function parseCmsOpenIncludes(raw: string | undefined | null): Set<CmsOpe
 /** 游标编解码：base64url(`{value}:{id}`)，value 为空用 `-` 占位 */
 export function encodeCmsOpenCursor(cursor: CmsOpenCursor): string {
   const value = cursor.value == null ? '-' : String(cursor.value);
-  return Buffer.from(`${cursor.generationId ? `g${cursor.generationId}:` : ''}${value}:${cursor.id}`, 'utf8').toString('base64url');
+  return Buffer.from(`${cursor.generationId ? `g${cursor.generationId}:` : ''}${value}:${cursor.id}`, 'utf8').toString(
+    'base64url',
+  );
 }
 
 export function decodeCmsOpenCursor(raw: string | undefined | null): CmsOpenCursor | null {
@@ -158,7 +173,8 @@ export function decodeCmsOpenCursor(raw: string | undefined | null): CmsOpenCurs
   if (!match) throw new OpenQueryError('cursor 格式不正确');
   const id = Number(match[3]);
   const generationId = match[1] ? Number(match[1]) : undefined;
-  if (generationId !== undefined && (!Number.isSafeInteger(generationId) || generationId <= 0)) throw new OpenQueryError('cursor 代次不正确');
+  if (generationId !== undefined && (!Number.isSafeInteger(generationId) || generationId <= 0))
+    throw new OpenQueryError('cursor 代次不正确');
   if (!Number.isSafeInteger(id) || id < 0) throw new OpenQueryError('cursor 格式不正确');
   if (match[2] === '-') return { value: null, id, ...(generationId ? { generationId } : {}) };
   const value = Number(match[2]);

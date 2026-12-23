@@ -6,7 +6,16 @@ import { okBody, validationHook } from '../../lib/openapi-schemas';
 
 import { mountCrud } from '../_crud';
 import { lazyService } from '../../lib/lazy-service';
-const { deleteDriveShareLink, ensureDriveShareShortLink, getShareLinkBeforeAudit, listCollectSubmissions, listMyShareLinks, listShareAccessLogs, revokeDriveShareLink, updateDriveShareLink } = lazyService(() => import('../../services/drive/drive-share.service'));
+const {
+  deleteDriveShareLink,
+  ensureDriveShareShortLink,
+  getShareLinkBeforeAudit,
+  listCollectSubmissions,
+  listMyShareLinks,
+  listShareAccessLogs,
+  revokeDriveShareLink,
+  updateDriveShareLink,
+} = lazyService(() => import('../../services/drive/drive-share.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 
@@ -55,10 +64,13 @@ const shortLinkRoute = defineContractRoute(driveShareLinkContract.shortLink, {
   handler: async (c) => c.json(okBody(await ensureDriveShareShortLink(c.req.valid('param').id), '短链已生成'), 200),
 });
 
-mountCrud(router, driveShareLinkContract,
-  { list: listMyShareLinks },
-  { exclude: ['update', 'remove'] },
-  [updateRoute, revokeRoute, deleteRoute, accessLogsRoute, submissionsRoute, shortLinkRoute],
-);
+mountCrud(router, driveShareLinkContract, { list: listMyShareLinks }, { exclude: ['update', 'remove'] }, [
+  updateRoute,
+  revokeRoute,
+  deleteRoute,
+  accessLogsRoute,
+  submissionsRoute,
+  shortLinkRoute,
+]);
 
 export default router;

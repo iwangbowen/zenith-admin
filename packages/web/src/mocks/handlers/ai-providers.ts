@@ -55,7 +55,9 @@ export const aiProvidersHandlers = [
   }),
 
   // 从供应商 API 自动发现模型（Demo：返回目录样例）
-  mock(aiProviderContract.fetchModels, ({ body, ok }) => ok(CATALOG_MODELS[body.providerId] ?? ['demo-model-a', 'demo-model-b'])),
+  mock(aiProviderContract.fetchModels, ({ body, ok }) =>
+    ok(CATALOG_MODELS[body.providerId] ?? ['demo-model-a', 'demo-model-b']),
+  ),
 
   // 聊天可用模型（轻量列表：仅启用配置的非敏感字段）
   mock(aiChatModelContract.list, ({ ok }) => {
@@ -64,7 +66,12 @@ export const aiProvidersHandlers = [
       .flatMap((p) => {
         const rest = p.models.filter((m) => m !== p.defaultModel);
         return [p.defaultModel, ...rest].map((model, idx) => ({
-          id: p.id, name: p.name, model, providerId: p.providerId, isDefault: p.isDefault && idx === 0, capabilities: p.capabilities ?? null,
+          id: p.id,
+          name: p.name,
+          model,
+          providerId: p.providerId,
+          isDefault: p.isDefault && idx === 0,
+          capabilities: p.capabilities ?? null,
         }));
       });
     return ok(models);
@@ -102,7 +109,9 @@ export const aiProvidersHandlers = [
       updatedAt: now,
     };
     if (newItem.isDefault) {
-      store.forEach((p) => { p.isDefault = false; });
+      store.forEach((p) => {
+        p.isDefault = false;
+      });
     }
     store.push(newItem);
     return ok(newItem, '创建成功');
@@ -113,7 +122,9 @@ export const aiProvidersHandlers = [
     const idx = store.findIndex((p) => p.id === params.id);
     if (idx === -1) return notFound('服务商不存在', { status: 404 });
     if (body.isDefault) {
-      store.forEach((p) => { p.isDefault = false; });
+      store.forEach((p) => {
+        p.isDefault = false;
+      });
     }
     const { apiKey, ...rest } = body;
     store[idx] = {
@@ -128,7 +139,9 @@ export const aiProvidersHandlers = [
 
   mock(aiProviderContract.setDefault, ({ params, ok }) => {
     const item = requireItem(store, params.id, '服务商不存在', { status: 404 });
-    store.forEach((p) => { p.isDefault = p.id === params.id; });
+    store.forEach((p) => {
+      p.isDefault = p.id === params.id;
+    });
     return ok(item, '已设为默认');
   }),
 ];

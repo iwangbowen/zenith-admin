@@ -84,7 +84,12 @@ export const aiExtrasHandlers = [
   mock(aiConversationContract.shareInfo, ({ params, ok }) => ok(shares.get(params.id) ?? null)),
   mock(aiConversationContract.share, ({ params, ok }) => {
     const token = `demo-share-${params.id}-${Date.now().toString(36)}`;
-    const share: AiConversationShare = { token, url: `/public/ai-chat/${token}`, expiresAt: null, createdAt: mockDateTime() };
+    const share: AiConversationShare = {
+      token,
+      url: `/public/ai-chat/${token}`,
+      expiresAt: null,
+      createdAt: mockDateTime(),
+    };
     shares.set(params.id, share);
     return ok(share, '已生成分享链接');
   }),
@@ -97,13 +102,30 @@ export const aiExtrasHandlers = [
       title: 'Demo 分享对话',
       sharedAt: mockDateTime(),
       messages: [
-        { id: 1, role: 'user', content: '这是分享页的演示提问', reasoning: null, model: null, createdAt: mockDateTime() },
-        { id: 2, role: 'assistant', content: '这是 **Demo 模式** 下的分享页演示回复。', reasoning: null, model: 'qwen (demo)', createdAt: mockDateTime() },
+        {
+          id: 1,
+          role: 'user',
+          content: '这是分享页的演示提问',
+          reasoning: null,
+          model: null,
+          createdAt: mockDateTime(),
+        },
+        {
+          id: 2,
+          role: 'assistant',
+          content: '这是 **Demo 模式** 下的分享页演示回复。',
+          reasoning: null,
+          model: 'qwen (demo)',
+          createdAt: mockDateTime(),
+        },
       ],
-    })),
+    }),
+  ),
 
   // ── 对话挂载知识库 ──
-  mock(aiConversationContract.setKnowledgeBase, ({ body, ok }) => ok(null, body.kbId ? '已挂载知识库' : '已清除知识库')),
+  mock(aiConversationContract.setKnowledgeBase, ({ body, ok }) =>
+    ok(null, body.kbId ? '已挂载知识库' : '已清除知识库'),
+  ),
 
   // ── 知识库（静态 /available 早于动态 /:id）──
   mock(aiKnowledgeBaseContract.all, ({ ok }) => ok(kbStore)),
@@ -177,12 +199,14 @@ export const aiExtrasHandlers = [
     return ok(doc, '网页已入库');
   }),
   mock(aiKnowledgeBaseContract.chunks, ({ params, ok }) => {
-    const doc = requireItem((docStore[params.id] ?? []), params.docId, '文档不存在', { status: 404 });
-    return ok(Array.from({ length: doc.chunkCount }, (_, i) => ({
-      id: doc.id * 100 + i + 1,
-      content: `【Demo 分块 ${i + 1}】${doc.name} 的第 ${i + 1} 段正文内容。`,
-      tokenCount: 120,
-    })));
+    const doc = requireItem(docStore[params.id] ?? [], params.docId, '文档不存在', { status: 404 });
+    return ok(
+      Array.from({ length: doc.chunkCount }, (_, i) => ({
+        id: doc.id * 100 + i + 1,
+        content: `【Demo 分块 ${i + 1}】${doc.name} 的第 ${i + 1} 段正文内容。`,
+        tokenCount: 120,
+      })),
+    );
   }),
   mock(aiKnowledgeBaseContract.removeDocument, ({ params, ok }) => {
     const docs = docStore[params.id] ?? [];
@@ -218,7 +242,26 @@ export const aiExtrasHandlers = [
   // ── 提示词模板版本 ──
   mock(aiPromptTemplateContract.versions, ({ params, ok }) =>
     ok([
-      { id: 2, templateId: params.id, version: 2, name: '示例模板', content: '你是一位资深的{{领域}}专家（v2 演示版本），请回答用户问题。', createdBy: 1, creatorName: '管理员', createdAt: mockDateTime() },
-      { id: 1, templateId: params.id, version: 1, name: '示例模板', content: '你是{{领域}}助手（v1 演示版本）。', createdBy: 1, creatorName: '管理员', createdAt: '2025-01-01 00:00:00' },
-    ])),
+      {
+        id: 2,
+        templateId: params.id,
+        version: 2,
+        name: '示例模板',
+        content: '你是一位资深的{{领域}}专家（v2 演示版本），请回答用户问题。',
+        createdBy: 1,
+        creatorName: '管理员',
+        createdAt: mockDateTime(),
+      },
+      {
+        id: 1,
+        templateId: params.id,
+        version: 1,
+        name: '示例模板',
+        content: '你是{{领域}}助手（v1 演示版本）。',
+        createdBy: 1,
+        creatorName: '管理员',
+        createdAt: '2025-01-01 00:00:00',
+      },
+    ]),
+  ),
 ];

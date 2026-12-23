@@ -80,8 +80,16 @@ describe('analytics-event-overrides.service — CRUD', () => {
 
   it('maps a unique-constraint violation on (tenantId, eventName) to a 400 business error', async () => {
     const pgError = Object.assign(new Error('duplicate key'), { code: '23505' });
-    insert.mockReturnValue({ values: () => ({ returning: async () => { throw pgError; } }) });
-    await expect(createEventOverride({ eventName: 'checkout', status: 'disabled' })).rejects.toMatchObject({ status: 400 });
+    insert.mockReturnValue({
+      values: () => ({
+        returning: async () => {
+          throw pgError;
+        },
+      }),
+    });
+    await expect(createEventOverride({ eventName: 'checkout', status: 'disabled' })).rejects.toMatchObject({
+      status: 400,
+    });
   });
 
   it('lists overrides scoped to the current viewing tenant only', async () => {
@@ -105,7 +113,9 @@ describe('analytics-event-overrides.service — CRUD', () => {
 
   it('updates and invalidates governance cache', async () => {
     select.mockReturnValue({ from: () => ({ where: () => ({ limit: async () => [overrideRow] }) }) });
-    update.mockReturnValue({ set: () => ({ where: () => ({ returning: async () => [{ ...overrideRow, status: 'enabled' }] }) }) });
+    update.mockReturnValue({
+      set: () => ({ where: () => ({ returning: async () => [{ ...overrideRow, status: 'enabled' }] }) }),
+    });
     const result = await updateEventOverride(1, { status: 'enabled' });
     expect(result.status).toBe('enabled');
     expect(invalidateGovernanceCache).toHaveBeenCalledTimes(1);

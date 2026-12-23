@@ -73,18 +73,25 @@ export function useDriveUploader() {
     setItems((prev) => prev.map((it) => (it.id === id ? { ...it, ...changes } : it)));
   }, []);
 
-  const finish = useCallback((item: UploadItem) => {
-    invalidateDir(qc, item.spaceId, item.parentId);
-    void qc.invalidateQueries({ queryKey: driveKeys.mySpaces });
-    void qc.invalidateQueries({ queryKey: driveKeys.spaceDetail(item.spaceId) });
-    void qc.invalidateQueries({ queryKey: driveKeys.viewOf('recent') });
-  }, [qc]);
+  const finish = useCallback(
+    (item: UploadItem) => {
+      invalidateDir(qc, item.spaceId, item.parentId);
+      void qc.invalidateQueries({ queryKey: driveKeys.mySpaces });
+      void qc.invalidateQueries({ queryKey: driveKeys.spaceDetail(item.spaceId) });
+      void qc.invalidateQueries({ queryKey: driveKeys.viewOf('recent') });
+    },
+    [qc],
+  );
 
   const showConflict = useCallback(function showNext(): void {
     if (currentConflictRef.current) return;
     const next = conflictsRef.current.shift();
     if (!next) return;
-    if (next.signal.aborted) { next.finish(null); showNext(); return; }
+    if (next.signal.aborted) {
+      next.finish(null);
+      showNext();
+      return;
+    }
     if (batchPolicyRef.current !== undefined) {
       next.finish(batchPolicyRef.current === null ? null : { policy: batchPolicyRef.current, applyAll: true });
       showNext();
@@ -94,25 +101,38 @@ export function useDriveUploader() {
     setConflict({ fileName: next.fileName, resolve: next.resolve });
   }, []);
 
-  const askConflict = useCallback((fileName: string, signal: AbortSignal) =>
-    new Promise<{ policy: DriveUploadConflictPolicy; applyAll: boolean } | null>((resolve) => {
-      const abort = () => item.resolve(null);
-      const item: ConflictRequest = {
-        fileName, signal,
-        finish: (answer) => { signal.removeEventListener('abort', abort); resolve(answer); },
-        resolve: (answer) => {
-          if (answer?.applyAll) batchPolicyRef.current = answer.policy;
-          conflictsRef.current = conflictsRef.current.filter((entry) => entry !== item);
-          if (currentConflictRef.current === item) { currentConflictRef.current = null; setConflict(null); }
-          item.finish(answer);
-          showConflict();
-        },
-      };
-      if (signal.aborted) { resolve(null); return; }
-      signal.addEventListener('abort', abort, { once: true });
-      conflictsRef.current.push(item);
-      showConflict();
-    }), [showConflict]);
+  const askConflict = useCallback(
+    (fileName: string, signal: AbortSignal) =>
+      new Promise<{ policy: DriveUploadConflictPolicy; applyAll: boolean } | null>((resolve) => {
+        const abort = () => item.resolve(null);
+        const item: ConflictRequest = {
+          fileName,
+          signal,
+          finish: (answer) => {
+            signal.removeEventListener('abort', abort);
+            resolve(answer);
+          },
+          resolve: (answer) => {
+            if (answer?.applyAll) batchPolicyRef.current = answer.policy;
+            conflictsRef.current = conflictsRef.current.filter((entry) => entry !== item);
+            if (currentConflictRef.current === item) {
+              currentConflictRef.current = null;
+              setConflict(null);
+            }
+            item.finish(answer);
+            showConflict();
+          },
+        };
+        if (signal.aborted) {
+          resolve(null);
+          return;
+        }
+        signal.addEventListener('abort', abort, { once: true });
+        conflictsRef.current.push(item);
+        showConflict();
+      }),
+    [showConflict],
+  );
 
   useEffect(() => {
     const controllers = controllersRef.current;
@@ -122,80 +142,99 @@ export function useDriveUploader() {
     };
   }, []);
 
-  const processOne = useCallback(async (item: UploadItem) => {
-    const controller = new AbortController();
-    controllersRef.current.set(item.id, controller);
-    try {
-      patch(item.id, { status: 'hashing', percent: 0 });
-      const contentHash = await hashDriveFile(item.file, controller.signal, (percent) => patch(item.id, { percent }));
-      if (controller.signal.aborted) throw new Error('已取消');
-      const precheckBody = { spaceId: item.spaceId, parentId: item.parentId, fileName: item.file.name, fileSize: item.file.size, contentHash };
-      // 冲突时先不落地；无冲突的可见内容可在预检阶段直接秒传。
-      const precheck = await api(driveNodeContract.precheck, { body: { ...precheckBody, conflictPolicy: 'fail' } }, { signal: controller.signal, silent: true });
-      if (precheck.node) {
-        patch(item.id, { status: 'done', percent: 100, instant: true, node: precheck.node });
-        finish(item);
-        return;
-      }
-      if (!precheck.quotaOk) throw new Error('空间配额不足');
-      let policy: DriveUploadConflictPolicy = 'rename';
-      if (precheck.conflict) {
-        if (batchPolicyRef.current === undefined) {
-          const answer = await askConflict(item.relativePath, controller.signal);
-          if (answer?.applyAll) batchPolicyRef.current = answer.policy;
-          if (!answer) {
-            if (controller.signal.aborted) throw new Error('已取消');
-            patch(item.id, { status: 'skipped' });
-            return;
-          }
-          policy = answer.policy;
-        } else if (batchPolicyRef.current === null) {
-          patch(item.id, { status: 'skipped' });
-          return;
-        } else {
-          policy = batchPolicyRef.current;
-        }
-      }
-      if (precheck.instant && contentHash) {
-        const instant = await api(driveNodeContract.precheck, { body: { ...precheckBody, conflictPolicy: policy } }, { signal: controller.signal, silent: true });
-        if (instant.node) {
-          patch(item.id, { status: 'done', percent: 100, instant: true, node: instant.node });
+  const processOne = useCallback(
+    async (item: UploadItem) => {
+      const controller = new AbortController();
+      controllersRef.current.set(item.id, controller);
+      try {
+        patch(item.id, { status: 'hashing', percent: 0 });
+        const contentHash = await hashDriveFile(item.file, controller.signal, (percent) => patch(item.id, { percent }));
+        if (controller.signal.aborted) throw new Error('已取消');
+        const precheckBody = {
+          spaceId: item.spaceId,
+          parentId: item.parentId,
+          fileName: item.file.name,
+          fileSize: item.file.size,
+          contentHash,
+        };
+        // 冲突时先不落地；无冲突的可见内容可在预检阶段直接秒传。
+        const precheck = await api(
+          driveNodeContract.precheck,
+          { body: { ...precheckBody, conflictPolicy: 'fail' } },
+          { signal: controller.signal, silent: true },
+        );
+        if (precheck.node) {
+          patch(item.id, { status: 'done', percent: 100, instant: true, node: precheck.node });
           finish(item);
           return;
         }
+        if (!precheck.quotaOk) throw new Error('空间配额不足');
+        let policy: DriveUploadConflictPolicy = 'rename';
+        if (precheck.conflict) {
+          if (batchPolicyRef.current === undefined) {
+            const answer = await askConflict(item.relativePath, controller.signal);
+            if (answer?.applyAll) batchPolicyRef.current = answer.policy;
+            if (!answer) {
+              if (controller.signal.aborted) throw new Error('已取消');
+              patch(item.id, { status: 'skipped' });
+              return;
+            }
+            policy = answer.policy;
+          } else if (batchPolicyRef.current === null) {
+            patch(item.id, { status: 'skipped' });
+            return;
+          } else {
+            policy = batchPolicyRef.current;
+          }
+        }
+        if (precheck.instant && contentHash) {
+          const instant = await api(
+            driveNodeContract.precheck,
+            { body: { ...precheckBody, conflictPolicy: policy } },
+            { signal: controller.signal, silent: true },
+          );
+          if (instant.node) {
+            patch(item.id, { status: 'done', percent: 100, instant: true, node: instant.node });
+            finish(item);
+            return;
+          }
+        }
+        patch(item.id, { status: 'uploading', percent: 0 });
+        let node: DriveNode;
+        if (item.file.size <= chunkThresholdRef.current) {
+          const fd = new FormData();
+          fd.append('file', item.file);
+          fd.append('spaceId', String(item.spaceId));
+          if (item.parentId) fd.append('parentId', String(item.parentId));
+          fd.append('conflictPolicy', policy);
+          node = await request
+            .postForm<DriveNode>(urlOf(driveNodeContract.upload), fd, {
+              silent: true,
+              signal: controller.signal,
+              onProgress: (p) => patch(item.id, { percent: Math.min(99, p) }),
+            })
+            .then(unwrap);
+        } else {
+          node = await uploadBusinessFile<DriveNode>({
+            file: item.file,
+            endpoints: DRIVE_UPLOAD_ENDPOINTS,
+            initExtra: { spaceId: item.spaceId, parentId: item.parentId, conflictPolicy: policy, contentHash },
+            resumeScope: `drive:${item.spaceId}:${item.parentId ?? 0}`,
+            signal: controller.signal,
+            onProgress: (p) => patch(item.id, { percent: p }),
+          });
+        }
+        patch(item.id, { status: 'done', percent: 100, node });
+        finish(item);
+      } catch (err) {
+        const message = err instanceof Error ? err.message : '上传失败';
+        patch(item.id, { status: controller.signal.aborted ? 'cancelled' : 'error', error: message });
+      } finally {
+        controllersRef.current.delete(item.id);
       }
-      patch(item.id, { status: 'uploading', percent: 0 });
-      let node: DriveNode;
-      if (item.file.size <= chunkThresholdRef.current) {
-        const fd = new FormData();
-        fd.append('file', item.file);
-        fd.append('spaceId', String(item.spaceId));
-        if (item.parentId) fd.append('parentId', String(item.parentId));
-        fd.append('conflictPolicy', policy);
-        node = await request.postForm<DriveNode>(urlOf(driveNodeContract.upload), fd, {
-          silent: true,
-          signal: controller.signal,
-          onProgress: (p) => patch(item.id, { percent: Math.min(99, p) }),
-        }).then(unwrap);
-      } else {
-        node = await uploadBusinessFile<DriveNode>({
-          file: item.file,
-          endpoints: DRIVE_UPLOAD_ENDPOINTS,
-          initExtra: { spaceId: item.spaceId, parentId: item.parentId, conflictPolicy: policy, contentHash },
-          resumeScope: `drive:${item.spaceId}:${item.parentId ?? 0}`,
-          signal: controller.signal,
-          onProgress: (p) => patch(item.id, { percent: p }),
-        });
-      }
-      patch(item.id, { status: 'done', percent: 100, node });
-      finish(item);
-    } catch (err) {
-      const message = err instanceof Error ? err.message : '上传失败';
-      patch(item.id, { status: controller.signal.aborted ? 'cancelled' : 'error', error: message });
-    } finally {
-      controllersRef.current.delete(item.id);
-    }
-  }, [askConflict, finish, patch]);
+    },
+    [askConflict, finish, patch],
+  );
 
   const pump = useCallback(async () => {
     if (runningRef.current) return;
@@ -209,7 +248,12 @@ export function useDriveUploader() {
           const [next] = queueRef.current.splice(index, 1);
           if (cancelledRef.current.has(next.id)) continue;
           const key = `${next.spaceId}:${next.parentId}`;
-          active.set(key, processOne(next).finally(() => { active.delete(key); }));
+          active.set(
+            key,
+            processOne(next).finally(() => {
+              active.delete(key);
+            }),
+          );
         }
         if (active.size) await Promise.race(active.values());
       }
@@ -219,53 +263,66 @@ export function useDriveUploader() {
     }
   }, [processOne]);
 
-  const enqueue = useCallback(async (files: Array<File | DirectoryUploadFile>, target: UploaderTarget, emptyDirectories: string[] = []) => {
-    if (files.length === 0 && emptyDirectories.length === 0) return;
-    const sources = files.map((source) => source instanceof File
-      ? { file: source, relativePath: source.webkitRelativePath || source.name } : source);
-    const created: UploadItem[] = sources.map((source) => ({
-      id: crypto.randomUUID(),
-      ...source,
-      spaceId: target.spaceId,
-      parentId: target.parentId,
-      status: 'pending',
-      percent: 0,
-    }));
-    setItems((prev) => [...created, ...prev.filter((item) => ACTIVE_STATUSES.includes(item.status)).concat(prev.filter((item) => !ACTIVE_STATUSES.includes(item.status)).slice(0, 200))]);
-    try {
-      for (const item of created) item.relativePath = driveRelativePathSchema.parse(item.relativePath);
-      const paths = [...new Set([
-        ...collectDriveUploadDirectories(created.map((item) => item.relativePath)),
-        ...emptyDirectories.map((path) => driveRelativePathSchema.parse(path)),
-      ])];
-      const directoryIds = new Map<string, number | null>([['', target.parentId]]);
-      for (let offset = 0; offset < paths.length; offset += 200) {
-        const directories = await api(driveNodeContract.ensureDirectories, {
-          body: { ...target, paths: paths.slice(offset, offset + 200) },
-        });
-        directories.forEach((directory) => directoryIds.set(directory.path, directory.nodeId));
+  const enqueue = useCallback(
+    async (files: Array<File | DirectoryUploadFile>, target: UploaderTarget, emptyDirectories: string[] = []) => {
+      if (files.length === 0 && emptyDirectories.length === 0) return;
+      const sources = files.map((source) =>
+        source instanceof File ? { file: source, relativePath: source.webkitRelativePath || source.name } : source,
+      );
+      const created: UploadItem[] = sources.map((source) => ({
+        id: crypto.randomUUID(),
+        ...source,
+        spaceId: target.spaceId,
+        parentId: target.parentId,
+        status: 'pending',
+        percent: 0,
+      }));
+      setItems((prev) => [
+        ...created,
+        ...prev
+          .filter((item) => ACTIVE_STATUSES.includes(item.status))
+          .concat(prev.filter((item) => !ACTIVE_STATUSES.includes(item.status)).slice(0, 200)),
+      ]);
+      try {
+        for (const item of created) item.relativePath = driveRelativePathSchema.parse(item.relativePath);
+        const paths = [
+          ...new Set([
+            ...collectDriveUploadDirectories(created.map((item) => item.relativePath)),
+            ...emptyDirectories.map((path) => driveRelativePathSchema.parse(path)),
+          ]),
+        ];
+        const directoryIds = new Map<string, number | null>([['', target.parentId]]);
+        for (let offset = 0; offset < paths.length; offset += 200) {
+          const directories = await api(driveNodeContract.ensureDirectories, {
+            body: { ...target, paths: paths.slice(offset, offset + 200) },
+          });
+          directories.forEach((directory) => directoryIds.set(directory.path, directory.nodeId));
+        }
+        for (const item of created) {
+          const parent = directoryIds.get(driveUploadParentPath(item.relativePath));
+          if (parent === undefined) throw new Error(`无法定位上传目录：${item.relativePath}`);
+          item.parentId = parent;
+        }
+        invalidateDir(qc, target.spaceId, target.parentId);
+        queueRef.current.push(...created.filter((item) => !cancelledRef.current.has(item.id)));
+        void pump().catch((error) => Toast.error(error instanceof Error ? error.message : '上传队列失败'));
+      } catch (error) {
+        const message = error instanceof Error ? error.message : '上传目录准备失败';
+        created.forEach((item) => patch(item.id, { status: 'error', error: message }));
+        Toast.error(message);
       }
-      for (const item of created) {
-        const parent = directoryIds.get(driveUploadParentPath(item.relativePath));
-        if (parent === undefined) throw new Error(`无法定位上传目录：${item.relativePath}`);
-        item.parentId = parent;
-      }
-      invalidateDir(qc, target.spaceId, target.parentId);
-      queueRef.current.push(...created.filter((item) => !cancelledRef.current.has(item.id)));
-      void pump().catch((error) => Toast.error(error instanceof Error ? error.message : '上传队列失败'));
-    } catch (error) {
-      const message = error instanceof Error ? error.message : '上传目录准备失败';
-      created.forEach((item) => patch(item.id, { status: 'error', error: message }));
-      Toast.error(message);
-    }
-  }, [patch, pump, qc]);
+    },
+    [patch, pump, qc],
+  );
 
   const cancel = useCallback((id: string) => {
     cancelledRef.current.add(id);
     // 用户显式取消：带原因中止，chunkedUpload 据此释放服务端会话；卸载时的无原因 abort 则保留会话可续传
     controllersRef.current.get(id)?.abort(CHUNKED_UPLOAD_CANCELLED);
     queueRef.current = queueRef.current.filter((it) => it.id !== id);
-    setItems((prev) => prev.map((it) => (it.id === id && ACTIVE_STATUSES.includes(it.status) ? { ...it, status: 'cancelled' } : it)));
+    setItems((prev) =>
+      prev.map((it) => (it.id === id && ACTIVE_STATUSES.includes(it.status) ? { ...it, status: 'cancelled' } : it)),
+    );
   }, []);
 
   const clearFinished = useCallback(() => {

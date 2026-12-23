@@ -69,7 +69,10 @@ export async function getMethodConfig(id: number): Promise<PaymentMethodConfig> 
   return mapMethodConfig(await ensureMethodConfig(id));
 }
 
-export async function updateMethodConfig(id: number, input: UpdatePaymentMethodConfigInput): Promise<PaymentMethodConfig> {
+export async function updateMethodConfig(
+  id: number,
+  input: UpdatePaymentMethodConfigInput,
+): Promise<PaymentMethodConfig> {
   await ensureMethodConfig(id);
   const set: Partial<PaymentMethodConfigRow> = {};
   if (input.label !== undefined) set.label = input.label;

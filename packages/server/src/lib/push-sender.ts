@@ -58,23 +58,27 @@ async function sendByJPush(input: PushSendInput): Promise<PushSendResult> {
   let firstMsgId: string | undefined;
   for (let i = 0; i < input.registrationIds.length; i += JPUSH_BATCH_LIMIT) {
     const batch = input.registrationIds.slice(i, i + JPUSH_BATCH_LIMIT);
-    const res = await httpPost('https://api.jpush.cn/v3/push', {
-      platform: 'all',
-      audience: { registration_id: batch },
-      notification: {
-        alert: content,
-        android: { title, alert: content, extras },
-        ios: { alert: { title, body: content }, sound: 'default', extras },
+    const res = await httpPost(
+      'https://api.jpush.cn/v3/push',
+      {
+        platform: 'all',
+        audience: { registration_id: batch },
+        notification: {
+          alert: content,
+          android: { title, alert: content, extras },
+          ios: { alert: { title, body: content }, sound: 'default', extras },
+        },
+        options: { apns_production: config.apnsProduction, time_to_live: 86400 },
       },
-      options: { apns_production: config.apnsProduction, time_to_live: 86400 },
-    }, {
-      headers: { Authorization: `Basic ${auth}` },
-      timeout: 10_000,
-      // 凭证经 Basic 头传输,不落请求日志
-      httpLog: { level: 'off' },
-    });
+      {
+        headers: { Authorization: `Basic ${auth}` },
+        timeout: 10_000,
+        // 凭证经 Basic 头传输,不落请求日志
+        httpLog: { level: 'off' },
+      },
+    );
 
-    const body = await res.json<JPushResponse>().catch(() => ({} as JPushResponse));
+    const body = await res.json<JPushResponse>().catch(() => ({}) as JPushResponse);
     if (!res.ok || body.error) {
       const detail = body.error ? `[${body.error.code}] ${body.error.message}` : `HTTP ${res.status}`;
       return {

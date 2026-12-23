@@ -7,7 +7,13 @@ import { randomUUID } from 'node:crypto';
 import dayjs from 'dayjs';
 import { HTTPException } from 'hono/http-exception';
 import { and, desc, eq, gte, isNull, lte, or, sql } from 'drizzle-orm';
-import type { CreateReportQueryQuotaInput, ReportQueryCostLog, ReportQueryQuota, ReportQueryQuotaUsage, UpdateReportQueryQuotaInput } from '@zenith/shared/report';
+import type {
+  CreateReportQueryQuotaInput,
+  ReportQueryCostLog,
+  ReportQueryQuota,
+  ReportQueryQuotaUsage,
+  UpdateReportQueryQuotaInput,
+} from '@zenith/shared/report';
 import { config } from '../../config';
 import { db } from '../../db';
 import { reportQueryCostLogs, reportQueryQuotas, users } from '../../db/schema';
@@ -214,16 +220,21 @@ function quotaCounterKey(quotaId: number, day: string): string {
 }
 
 async function loadApplicableQuotaRows(identity: QuotaIdentity): Promise<QuotaRow[]> {
-  return db.select().from(reportQueryQuotas).where(and(
-    exactTenantCondition(reportQueryQuotas.tenantId, identity.tenantId),
-    eq(reportQueryQuotas.enabled, true),
-    or(
-      and(eq(reportQueryQuotas.scope, 'tenant'), isNull(reportQueryQuotas.userId)),
-      identity.userId
-        ? and(eq(reportQueryQuotas.scope, 'user'), eq(reportQueryQuotas.userId, identity.userId))
-        : sql`false`,
-    ),
-  ));
+  return db
+    .select()
+    .from(reportQueryQuotas)
+    .where(
+      and(
+        exactTenantCondition(reportQueryQuotas.tenantId, identity.tenantId),
+        eq(reportQueryQuotas.enabled, true),
+        or(
+          and(eq(reportQueryQuotas.scope, 'tenant'), isNull(reportQueryQuotas.userId)),
+          identity.userId
+            ? and(eq(reportQueryQuotas.scope, 'user'), eq(reportQueryQuotas.userId, identity.userId))
+            : sql`false`,
+        ),
+      ),
+    );
 }
 
 function quotaLimitMessage(code: number, counters: QuotaCounter[]): string {
@@ -256,7 +267,9 @@ export async function reserveReportQueryQuota(identity: QuotaIdentity): Promise<
     quota.dailyCostLimit,
     ttlSeconds,
   ]);
-  const result = Number(await redis.eval(RESERVE_QUOTA_LUA, counters.length, ...counters.map((item) => item.key), ...args));
+  const result = Number(
+    await redis.eval(RESERVE_QUOTA_LUA, counters.length, ...counters.map((item) => item.key), ...args),
+  );
   if (result !== 0) throw new HTTPException(429, { message: quotaLimitMessage(result, counters) });
   return { counters, settled: false };
 }
@@ -308,22 +321,25 @@ export async function persistReportQueryCost(input: {
   success: boolean;
   errorCode?: string | null;
 }): Promise<void> {
-  await db.insert(reportQueryCostLogs).values({
-    tenantId: input.identity.tenantId,
-    userId: input.identity.userId,
-    datasetId: input.datasetId,
-    datasourceId: input.datasourceId,
-    scene: input.scene.slice(0, 64),
-    requestId: input.requestId,
-    queuedMs: Math.max(0, Math.round(input.queuedMs)),
-    durationMs: Math.max(0, Math.round(input.durationMs)),
-    rowCount: Math.max(0, Math.trunc(input.rowCount)),
-    byteSize: Math.max(0, Math.trunc(input.byteSize)),
-    costUnits: Math.max(0, input.costUnits),
-    cacheHit: input.cacheHit,
-    success: input.success,
-    errorCode: input.errorCode?.slice(0, 64) ?? null,
-  }).onConflictDoNothing({ target: reportQueryCostLogs.requestId });
+  await db
+    .insert(reportQueryCostLogs)
+    .values({
+      tenantId: input.identity.tenantId,
+      userId: input.identity.userId,
+      datasetId: input.datasetId,
+      datasourceId: input.datasourceId,
+      scene: input.scene.slice(0, 64),
+      requestId: input.requestId,
+      queuedMs: Math.max(0, Math.round(input.queuedMs)),
+      durationMs: Math.max(0, Math.round(input.durationMs)),
+      rowCount: Math.max(0, Math.trunc(input.rowCount)),
+      byteSize: Math.max(0, Math.trunc(input.byteSize)),
+      costUnits: Math.max(0, input.costUnits),
+      cacheHit: input.cacheHit,
+      success: input.success,
+      errorCode: input.errorCode?.slice(0, 64) ?? null,
+    })
+    .onConflictDoNothing({ target: reportQueryCostLogs.requestId });
 }
 
 export function mapReportQueryQuota(row: QuotaRow): ReportQueryQuota {
@@ -346,7 +362,11 @@ async function validateQuotaUser(scope: 'tenant' | 'user', userId: number | null
   if (scope !== 'user' || !userId) return;
   const tenantId = reportCreateTenantId();
   const tenantWhere = exactTenantCondition(users.tenantId, tenantId);
-  const [userOrUndefined] = await db.select({ id: users.id }).from(users).where(and(eq(users.id, userId), tenantWhere)).limit(1);
+  const [userOrUndefined] = await db
+    .select({ id: users.id })
+    .from(users)
+    .where(and(eq(users.id, userId), tenantWhere))
+    .limit(1);
   requireRow(userOrUndefined, '配额用户不存在或不属于当前租户', 400);
 }
 
@@ -370,37 +390,47 @@ export async function getReportQueryQuota(id: number): Promise<ReportQueryQuota>
 export async function createReportQueryQuota(input: CreateReportQueryQuotaInput): Promise<ReportQueryQuota> {
   await validateQuotaUser(input.scope, input.userId);
   try {
-    const [row] = await db.insert(reportQueryQuotas).values({
-      tenantId: reportCreateTenantId(),
-      scope: input.scope,
-      userId: input.scope === 'user' ? input.userId : null,
-      maxConcurrent: input.maxConcurrent,
-      dailyQueryLimit: input.dailyQueryLimit,
-      dailyRowLimit: input.dailyRowLimit,
-      dailyByteLimit: input.dailyByteLimit,
-      dailyCostLimit: input.dailyCostLimit,
-      resetTimezone: input.resetTimezone,
-      enabled: input.enabled,
-      createdBy: currentUserId(),
-      updatedBy: currentUserId(),
-    }).returning();
+    const [row] = await db
+      .insert(reportQueryQuotas)
+      .values({
+        tenantId: reportCreateTenantId(),
+        scope: input.scope,
+        userId: input.scope === 'user' ? input.userId : null,
+        maxConcurrent: input.maxConcurrent,
+        dailyQueryLimit: input.dailyQueryLimit,
+        dailyRowLimit: input.dailyRowLimit,
+        dailyByteLimit: input.dailyByteLimit,
+        dailyCostLimit: input.dailyCostLimit,
+        resetTimezone: input.resetTimezone,
+        enabled: input.enabled,
+        createdBy: currentUserId(),
+        updatedBy: currentUserId(),
+      })
+      .returning();
     return mapReportQueryQuota(row!);
   } catch (error) {
     rethrowPgUniqueViolation(error, '同一范围的查询配额已存在');
   }
 }
 
-export async function updateReportQueryQuota(id: number, input: UpdateReportQueryQuotaInput): Promise<ReportQueryQuota> {
+export async function updateReportQueryQuota(
+  id: number,
+  input: UpdateReportQueryQuotaInput,
+): Promise<ReportQueryQuota> {
   const existing = await ensureQuota(id);
   const scope = input.scope ?? existing.scope;
   const userId = input.userId === undefined ? existing.userId : input.userId;
   await validateQuotaUser(scope, userId);
   try {
-    const [row] = await db.update(reportQueryQuotas).set({
-      ...input,
-      userId: scope === 'user' ? userId : null,
-      updatedBy: currentUserId(),
-    }).where(eq(reportQueryQuotas.id, id)).returning();
+    const [row] = await db
+      .update(reportQueryQuotas)
+      .set({
+        ...input,
+        userId: scope === 'user' ? userId : null,
+        updatedBy: currentUserId(),
+      })
+      .where(eq(reportQueryQuotas.id, id))
+      .returning();
     return mapReportQueryQuota(row!);
   } catch (error) {
     rethrowPgUniqueViolation(error, '同一范围的查询配额已存在');
@@ -500,14 +530,17 @@ export async function getReportQueryCostStats(query: {
   start?: string;
   end?: string;
 }) {
-  const [row] = await db.select({
-    queries: sql<number>`count(*)::int`,
-    rows: sql<number>`coalesce(sum(${reportQueryCostLogs.rowCount}), 0)::bigint`,
-    bytes: sql<number>`coalesce(sum(${reportQueryCostLogs.byteSize}), 0)::bigint`,
-    costUnits: sql<number>`coalesce(sum(${reportQueryCostLogs.costUnits}), 0)::double precision`,
-    avgDurationMs: sql<number>`coalesce(round(avg(${reportQueryCostLogs.durationMs})), 0)::int`,
-    failures: sql<number>`sum(case when not ${reportQueryCostLogs.success} then 1 else 0 end)::int`,
-  }).from(reportQueryCostLogs).where(costLogScopeWhere(query));
+  const [row] = await db
+    .select({
+      queries: sql<number>`count(*)::int`,
+      rows: sql<number>`coalesce(sum(${reportQueryCostLogs.rowCount}), 0)::bigint`,
+      bytes: sql<number>`coalesce(sum(${reportQueryCostLogs.byteSize}), 0)::bigint`,
+      costUnits: sql<number>`coalesce(sum(${reportQueryCostLogs.costUnits}), 0)::double precision`,
+      avgDurationMs: sql<number>`coalesce(round(avg(${reportQueryCostLogs.durationMs})), 0)::int`,
+      failures: sql<number>`sum(case when not ${reportQueryCostLogs.success} then 1 else 0 end)::int`,
+    })
+    .from(reportQueryCostLogs)
+    .where(costLogScopeWhere(query));
   return {
     queries: Number(row?.queries ?? 0),
     rows: Number(row?.rows ?? 0),
@@ -528,16 +561,20 @@ export async function getReportQueryCostTrend(query: {
 }) {
   const bucket = query.bucket ?? 'day';
   const bucketSql = reportTimeBucketExpression(bucket, reportQueryCostLogs.occurredAt);
-  const rows = await db.select({
-    bucket: bucketSql,
-    queries: sql<number>`count(*)::int`,
-    rows: sql<number>`coalesce(sum(${reportQueryCostLogs.rowCount}), 0)::bigint`,
-    bytes: sql<number>`coalesce(sum(${reportQueryCostLogs.byteSize}), 0)::bigint`,
-    costUnits: sql<number>`coalesce(sum(${reportQueryCostLogs.costUnits}), 0)::double precision`,
-    avgDurationMs: sql<number>`coalesce(round(avg(${reportQueryCostLogs.durationMs})), 0)::int`,
-    queueMs: sql<number>`coalesce(round(avg(${reportQueryCostLogs.queuedMs})), 0)::int`,
-  }).from(reportQueryCostLogs).where(costLogScopeWhere(query))
-    .groupBy(bucketSql).orderBy(bucketSql);
+  const rows = await db
+    .select({
+      bucket: bucketSql,
+      queries: sql<number>`count(*)::int`,
+      rows: sql<number>`coalesce(sum(${reportQueryCostLogs.rowCount}), 0)::bigint`,
+      bytes: sql<number>`coalesce(sum(${reportQueryCostLogs.byteSize}), 0)::bigint`,
+      costUnits: sql<number>`coalesce(sum(${reportQueryCostLogs.costUnits}), 0)::double precision`,
+      avgDurationMs: sql<number>`coalesce(round(avg(${reportQueryCostLogs.durationMs})), 0)::int`,
+      queueMs: sql<number>`coalesce(round(avg(${reportQueryCostLogs.queuedMs})), 0)::int`,
+    })
+    .from(reportQueryCostLogs)
+    .where(costLogScopeWhere(query))
+    .groupBy(bucketSql)
+    .orderBy(bucketSql);
   return rows.map((row) => ({
     bucket: formatDateTime(row.bucket),
     queries: Number(row.queries),
@@ -556,6 +593,6 @@ export function resolveReportQueryIdentity(
   const user = currentUserOrNull();
   return {
     tenantId: runtime?.effectiveTenantId === undefined ? tenantId : runtime.effectiveTenantId,
-    userId: runtime?.effectiveUserId === undefined ? user?.userId ?? null : runtime.effectiveUserId,
+    userId: runtime?.effectiveUserId === undefined ? (user?.userId ?? null) : runtime.effectiveUserId,
   };
 }

@@ -5,7 +5,18 @@ import { okBody, validationHook } from '../../lib/openapi-schemas';
 
 import { mountCrud } from '../_crud';
 import { lazyService } from '../../lib/lazy-service';
-const { listAiProviderConfigs, getAiProviderConfig, createAiProviderConfig, updateAiProviderConfig, deleteAiProviderConfig, setDefaultAiProviderConfig, testAiProviderConnection, fetchProviderModels, getProviderCatalog, getCatalogProviderModels } = lazyService(() => import('../../services/ai/ai-providers.service'));
+const {
+  listAiProviderConfigs,
+  getAiProviderConfig,
+  createAiProviderConfig,
+  updateAiProviderConfig,
+  deleteAiProviderConfig,
+  setDefaultAiProviderConfig,
+  testAiProviderConnection,
+  fetchProviderModels,
+  getProviderCatalog,
+  getCatalogProviderModels,
+} = lazyService(() => import('../../services/ai/ai-providers.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 
@@ -37,7 +48,9 @@ const fetchModels = defineContractRoute(aiProviderContract.fetchModels, {
   handler: async (c) => c.json(okBody(await fetchProviderModels(c.req.valid('json'))), 200),
 });
 
-mountCrud(router, aiProviderContract,
+mountCrud(
+  router,
+  aiProviderContract,
   {
     get: getAiProviderConfig,
     create: createAiProviderConfig,

@@ -1,13 +1,30 @@
 import { relations } from 'drizzle-orm';
 import { tenants, users } from '../core';
 import { paymentApps } from '../payment';
-import { appWebhookDeliveries, appWebhookSubscriptions, oauth2AuthorizationCodes, oauth2Clients, oauth2TokenFamilies, oauth2Tokens, oauth2UserGrants, ratePlans } from '../open-platform';
+import {
+  appWebhookDeliveries,
+  appWebhookSubscriptions,
+  oauth2AuthorizationCodes,
+  oauth2Clients,
+  oauth2TokenFamilies,
+  oauth2Tokens,
+  oauth2UserGrants,
+  ratePlans,
+} from '../open-platform';
 
 export const oauth2ClientsRelations = relations(oauth2Clients, ({ one, many }) => ({
   tenant: one(tenants, { fields: [oauth2Clients.tenantId], references: [tenants.id] }),
-  paymentApp: one(paymentApps, { fields: [oauth2Clients.id], references: [paymentApps.openClientId], relationName: 'paymentAppOpenClient' }),
+  paymentApp: one(paymentApps, {
+    fields: [oauth2Clients.id],
+    references: [paymentApps.openClientId],
+    relationName: 'paymentAppOpenClient',
+  }),
   owner: one(users, { fields: [oauth2Clients.ownerId], references: [users.id], relationName: 'oauth2ClientOwner' }),
-  reviewer: one(users, { fields: [oauth2Clients.reviewedBy], references: [users.id], relationName: 'oauth2ClientReviewer' }),
+  reviewer: one(users, {
+    fields: [oauth2Clients.reviewedBy],
+    references: [users.id],
+    relationName: 'oauth2ClientReviewer',
+  }),
   ratePlan: one(ratePlans, { fields: [oauth2Clients.ratePlanId], references: [ratePlans.id] }),
   webhookSubscriptions: many(appWebhookSubscriptions),
 }));
@@ -41,6 +58,9 @@ export const appWebhookSubscriptionsRelations = relations(appWebhookSubscription
 }));
 
 export const appWebhookDeliveriesRelations = relations(appWebhookDeliveries, ({ one }) => ({
-  subscription: one(appWebhookSubscriptions, { fields: [appWebhookDeliveries.subscriptionId], references: [appWebhookSubscriptions.id] }),
+  subscription: one(appWebhookSubscriptions, {
+    fields: [appWebhookDeliveries.subscriptionId],
+    references: [appWebhookSubscriptions.id],
+  }),
   tenant: one(tenants, { fields: [appWebhookDeliveries.tenantId], references: [tenants.id] }),
 }));

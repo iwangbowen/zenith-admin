@@ -113,7 +113,9 @@ export interface CatalogOperation {
 /** 全部契约操作（含所属域与契约组），按域 → 契约组 → 声明顺序 */
 export function listAllOperations(): CatalogOperation[] {
   const result: CatalogOperation[] = [];
-  for (const [domain, contracts] of Object.entries(CONTRACTS_BY_DOMAIN) as Array<[ContractDomain, readonly AnyContract[]]>) {
+  for (const [domain, contracts] of Object.entries(CONTRACTS_BY_DOMAIN) as Array<
+    [ContractDomain, readonly AnyContract[]]
+  >) {
     for (const contract of contracts) {
       for (const op of contractOperations(contract)) result.push({ domain, contract, op });
     }

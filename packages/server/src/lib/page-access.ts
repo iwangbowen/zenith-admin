@@ -5,23 +5,42 @@ import { config } from '../config';
 import { menus } from '../db/schema';
 import type { DbExecutor } from '../db/types';
 
-type PageRow = Pick<typeof menus.$inferSelect, 'id' | 'parentId' | 'title' | 'type' | 'status' | 'featureKey' | 'path' | 'permission'>;
+type PageRow = Pick<
+  typeof menus.$inferSelect,
+  'id' | 'parentId' | 'title' | 'type' | 'status' | 'featureKey' | 'path' | 'permission'
+>;
 
-const platformPaths = new Set(['/system/maintenance', '/system/channels', '/system/channel-cs', '/system/channel-dashboard', ...Object.values(SETTINGS_MODULES)
-  .flatMap(setting => setting.platformOnly && setting.page ? [setting.page] : [])]);
+const platformPaths = new Set([
+  '/system/maintenance',
+  '/system/channels',
+  '/system/channel-cs',
+  '/system/channel-dashboard',
+  ...Object.values(SETTINGS_MODULES).flatMap((setting) => (setting.platformOnly && setting.page ? [setting.page] : [])),
+]);
 
 export function isPermissionAvailable(code: string, features: ReadonlySet<string> | null): boolean {
   if (!Object.hasOwn(ALL_PERMISSIONS, code)) return false;
   const keys = permissionFeatureKeys(code);
-  return features === null || keys.size === 0 || [...keys].some(key => key === null || features.has(key));
+  return features === null || keys.size === 0 || [...keys].some((key) => key === null || features.has(key));
 }
 
 /** Pages and their ancestors must be enabled and available in the same tenant. */
-export function availableNavigation<T extends PageRow>(rows: readonly T[], features: ReadonlySet<string> | null, platform: boolean): T[] {
-  const allowed = new Map(rows.filter(row => row.status === 'enabled'
-    && (!features || !row.featureKey || features.has(row.featureKey))
-    && (!config.multiTenantMode || platform || !row.path || !platformPaths.has(row.path))).map(row => [row.id, row]));
-  return [...allowed.values()].filter(row => {
+export function availableNavigation<T extends PageRow>(
+  rows: readonly T[],
+  features: ReadonlySet<string> | null,
+  platform: boolean,
+): T[] {
+  const allowed = new Map(
+    rows
+      .filter(
+        (row) =>
+          row.status === 'enabled' &&
+          (!features || !row.featureKey || features.has(row.featureKey)) &&
+          (!config.multiTenantMode || platform || !row.path || !platformPaths.has(row.path)),
+      )
+      .map((row) => [row.id, row]),
+  );
+  return [...allowed.values()].filter((row) => {
     const seen = new Set([row.id]);
     let parentId = row.parentId;
     while (parentId !== 0) {
@@ -35,10 +54,18 @@ export function availableNavigation<T extends PageRow>(rows: readonly T[], featu
 }
 
 export function readPageAccessRows(executor: DbExecutor): PromiseLike<PageRow[]> {
-  return executor.select({
-    id: menus.id, parentId: menus.parentId, title: menus.title, type: menus.type, status: menus.status,
-    featureKey: menus.featureKey, path: menus.path, permission: menus.permission,
-  }).from(menus);
+  return executor
+    .select({
+      id: menus.id,
+      parentId: menus.parentId,
+      title: menus.title,
+      type: menus.type,
+      status: menus.status,
+      featureKey: menus.featureKey,
+      path: menus.path,
+      permission: menus.permission,
+    })
+    .from(menus);
 }
 
 export function getPageReadCode(page: Pick<PageRow, 'type' | 'permission'>): string | null {

@@ -1,4 +1,3 @@
-
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { HTTPException } from 'hono/http-exception';
 
@@ -39,7 +38,13 @@ const row = {
   updatedAt: new Date('2026-01-01T00:00:00Z'),
 };
 
-import { __resetAnalyticsSiteCacheForTest, createSite, generateSiteKey, listSites, resolveSiteByKey } from './analytics-sites.service';
+import {
+  __resetAnalyticsSiteCacheForTest,
+  createSite,
+  generateSiteKey,
+  listSites,
+  resolveSiteByKey,
+} from './analytics-sites.service';
 
 describe('analytics sites service', () => {
   beforeEach(() => {
@@ -61,16 +66,26 @@ describe('analytics sites service', () => {
 
   it('maps unique conflicts to HTTP 400', async () => {
     const err = Object.assign(new Error('duplicate'), { code: '23505' });
-    insert.mockReturnValue({ values: () => ({ returning: async () => { throw err; } }) });
+    insert.mockReturnValue({
+      values: () => ({
+        returning: async () => {
+          throw err;
+        },
+      }),
+    });
     await expect(createSite({ name: '重复', appId: 'admin', status: 'enabled' })).rejects.toBeInstanceOf(HTTPException);
-    await expect(createSite({ name: '重复', appId: 'admin', status: 'enabled' })).rejects.toMatchObject({ status: 400 });
+    await expect(createSite({ name: '重复', appId: 'admin', status: 'enabled' })).rejects.toMatchObject({
+      status: 400,
+    });
   });
 
   it('caches resolveSiteByKey results and filters disabled rows in SQL', async () => {
     select.mockReturnValue({
       from: () => ({
         where: () => ({
-          limit: async () => [{ id: 2, tenantId: 22, appId: 'member', status: 'enabled', allowedOrigins: [], dailyEventQuota: 1000 }],
+          limit: async () => [
+            { id: 2, tenantId: 22, appId: 'member', status: 'enabled', allowedOrigins: [], dailyEventQuota: 1000 },
+          ],
         }),
       }),
     });
@@ -89,10 +104,19 @@ describe('analytics sites service', () => {
     count.mockResolvedValue(1);
     // 今日用量实时统计：SELECT app_id, COUNT(*) FROM user_events ... GROUP BY app_id
     const grouped = (rows: unknown[]) => ({ from: () => ({ where: () => ({ groupBy: async () => rows }) }) });
-    select.mockReturnValueOnce(grouped([{ siteId: row.id, tenantId: row.tenantId, appId: 'admin', n: 7 }]))
-      .mockReturnValueOnce(grouped([{ siteId: null, tenantId: row.tenantId, appId: 'admin', n: 5 }, { siteId: null, tenantId: 999, appId: 'admin', n: 900 }]))
+    select
+      .mockReturnValueOnce(grouped([{ siteId: row.id, tenantId: row.tenantId, appId: 'admin', n: 7 }]))
+      .mockReturnValueOnce(
+        grouped([
+          { siteId: null, tenantId: row.tenantId, appId: 'admin', n: 5 },
+          { siteId: null, tenantId: 999, appId: 'admin', n: 900 },
+        ]),
+      )
       .mockReturnValueOnce(grouped([{ id: row.id, tenantId: row.tenantId, appId: 'admin' }]));
-    await expect(listSites({ page: 1, pageSize: 20, name: '站点' })).resolves.toMatchObject({ total: 1, list: [{ tenantName: '租户A', todayUsage: 12 }] });
+    await expect(listSites({ page: 1, pageSize: 20, name: '站点' })).resolves.toMatchObject({
+      total: 1,
+      list: [{ tenantName: '租户A', todayUsage: 12 }],
+    });
     expect(findMany).toHaveBeenCalledTimes(1);
     expect(count).toHaveBeenCalledTimes(1);
     expect(select).toHaveBeenCalledTimes(3);

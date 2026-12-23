@@ -47,10 +47,12 @@ export async function getDataScopeCondition(options: DataScopeOptions): Promise<
   const permissionCodes = options.permissions ?? currentOperationPermissions();
 
   const access = await getUserEffectiveAccess(currentUserId, executor);
-  const sources = access.sources.filter(source => permissionCodes.length
-    ? source.permissionCodes.some(code => permissionCodes.includes(code))
-    : source.kind === 'role' || source.kind === 'group');
-  const scopeSet = new Set(sources.map(source => source.dataScope));
+  const sources = access.sources.filter((source) =>
+    permissionCodes.length
+      ? source.permissionCodes.some((code) => permissionCodes.includes(code))
+      : source.kind === 'role' || source.kind === 'group',
+  );
+  const scopeSet = new Set(sources.map((source) => source.dataScope));
   if (access.userDataScope) scopeSet.add(access.userDataScope);
 
   if (access.superAdmin || scopeSet.has('all')) {
@@ -66,10 +68,12 @@ export async function getDataScopeCondition(options: DataScopeOptions): Promise<
     } else includeSelf = true;
   }
   if (scopeSet.has('custom')) {
-    const ids = [...new Set([
-      ...sources.filter(source => source.dataScope === 'custom').flatMap(source => source.deptScopeIds),
-      ...(access.userDataScope === 'custom' ? access.userDeptScopeIds : []),
-    ])];
+    const ids = [
+      ...new Set([
+        ...sources.filter((source) => source.dataScope === 'custom').flatMap((source) => source.deptScopeIds),
+        ...(access.userDataScope === 'custom' ? access.userDeptScopeIds : []),
+      ]),
+    ];
     if (deptColumn && ids.length) conditions.push(inArray(deptColumn, ids));
     else includeSelf = true;
   }
@@ -86,10 +90,7 @@ export async function getDataScopeCondition(options: DataScopeOptions): Promise<
 /**
  * 从部门平铺列表中，收集指定部门及其所有后代部门的 ID。
  */
-function collectDescendants(
-  allDepts: { id: number; parentId: number }[],
-  rootId: number,
-): number[] {
+function collectDescendants(allDepts: { id: number; parentId: number }[], rootId: number): number[] {
   const result: number[] = [rootId];
   const queue: number[] = [rootId];
   while (queue.length > 0) {

@@ -1,39 +1,90 @@
-import { MEMBER_RENEWAL_BIZ_TYPE, MEMBER_VIP_PURCHASE_BIZ_TYPE, MEMBER_WALLET_RECHARGE_BIZ_TYPE, type MemberDeactivationResult } from '@zenith/shared/member';
+import {
+  MEMBER_RENEWAL_BIZ_TYPE,
+  MEMBER_VIP_PURCHASE_BIZ_TYPE,
+  MEMBER_WALLET_RECHARGE_BIZ_TYPE,
+  type MemberDeactivationResult,
+} from '@zenith/shared/member';
 import { and, eq, exists, inArray, isNotNull, isNull, ne, notInArray, or, sql } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import { db } from '../../db';
-import { eventConsumerDeliveries, members, memberWallets, paymentContracts, paymentOrders, paymentRefunds, type MemberRow } from '../../db/schema';
+import {
+  eventConsumerDeliveries,
+  members,
+  memberWallets,
+  paymentContracts,
+  paymentOrders,
+  paymentRefunds,
+  type MemberRow,
+} from '../../db/schema';
 import type { DbTransaction } from '../../db/types';
 import logger from '../../lib/logger';
 import { forceLogoutAllByMember } from '../../lib/member-session-manager';
 import { exactTenantCondition } from '../../lib/tenant';
 import { lockMemberForActivityWithin, lockMemberPaymentGateWithin } from './member-activity';
 
-async function getDeactivationBlockersWithin(tx: DbTransaction, member: MemberRow): Promise<MemberDeactivationResult['blockers']> {
+async function getDeactivationBlockersWithin(
+  tx: DbTransaction,
+  member: MemberRow,
+): Promise<MemberDeactivationResult['blockers']> {
   const bizId = String(member.id);
-  const [wallet] = await tx.select({ id: memberWallets.id }).from(memberWallets).where(and(
-    eq(memberWallets.memberId, member.id), or(ne(memberWallets.balance, 0), ne(memberWallets.frozen, 0)),
-  )).limit(1);
-  const [order] = await tx.select({ id: paymentOrders.id }).from(paymentOrders).where(and(
-    eq(paymentOrders.bizId, bizId), inArray(paymentOrders.bizType, [MEMBER_WALLET_RECHARGE_BIZ_TYPE, MEMBER_RENEWAL_BIZ_TYPE, MEMBER_VIP_PURCHASE_BIZ_TYPE]),
-    exactTenantCondition(paymentOrders.tenantId, member.tenantId),
-    or(
-      inArray(paymentOrders.status, ['pending', 'paying', 'unknown', 'refunding']),
-      exists(tx.select({ id: paymentRefunds.id }).from(paymentRefunds).where(and(
-        eq(paymentRefunds.orderId, paymentOrders.id), inArray(paymentRefunds.status, ['pending', 'processing', 'unknown']),
-      ))),
-      exists(tx.select({ id: eventConsumerDeliveries.id }).from(eventConsumerDeliveries).where(and(
-        eq(eventConsumerDeliveries.orderingKey, sql`'payment:' || ${paymentOrders.orderNo}`),
-        eq(eventConsumerDeliveries.consumerKey, 'payment.local-settlement'),
-        notInArray(eventConsumerDeliveries.status, ['succeeded', 'skipped']),
-      ))),
-    ),
-  )).limit(1);
-  const [contract] = await tx.select({ id: paymentContracts.id }).from(paymentContracts).where(and(
-    eq(paymentContracts.bizId, bizId), eq(paymentContracts.bizType, MEMBER_RENEWAL_BIZ_TYPE),
-    exactTenantCondition(paymentContracts.tenantId, member.tenantId),
-    inArray(paymentContracts.status, ['pending', 'unknown', 'signed', 'paused']),
-  )).limit(1);
+  const [wallet] = await tx
+    .select({ id: memberWallets.id })
+    .from(memberWallets)
+    .where(and(eq(memberWallets.memberId, member.id), or(ne(memberWallets.balance, 0), ne(memberWallets.frozen, 0))))
+    .limit(1);
+  const [order] = await tx
+    .select({ id: paymentOrders.id })
+    .from(paymentOrders)
+    .where(
+      and(
+        eq(paymentOrders.bizId, bizId),
+        inArray(paymentOrders.bizType, [
+          MEMBER_WALLET_RECHARGE_BIZ_TYPE,
+          MEMBER_RENEWAL_BIZ_TYPE,
+          MEMBER_VIP_PURCHASE_BIZ_TYPE,
+        ]),
+        exactTenantCondition(paymentOrders.tenantId, member.tenantId),
+        or(
+          inArray(paymentOrders.status, ['pending', 'paying', 'unknown', 'refunding']),
+          exists(
+            tx
+              .select({ id: paymentRefunds.id })
+              .from(paymentRefunds)
+              .where(
+                and(
+                  eq(paymentRefunds.orderId, paymentOrders.id),
+                  inArray(paymentRefunds.status, ['pending', 'processing', 'unknown']),
+                ),
+              ),
+          ),
+          exists(
+            tx
+              .select({ id: eventConsumerDeliveries.id })
+              .from(eventConsumerDeliveries)
+              .where(
+                and(
+                  eq(eventConsumerDeliveries.orderingKey, sql`'payment:' || ${paymentOrders.orderNo}`),
+                  eq(eventConsumerDeliveries.consumerKey, 'payment.local-settlement'),
+                  notInArray(eventConsumerDeliveries.status, ['succeeded', 'skipped']),
+                ),
+              ),
+          ),
+        ),
+      ),
+    )
+    .limit(1);
+  const [contract] = await tx
+    .select({ id: paymentContracts.id })
+    .from(paymentContracts)
+    .where(
+      and(
+        eq(paymentContracts.bizId, bizId),
+        eq(paymentContracts.bizType, MEMBER_RENEWAL_BIZ_TYPE),
+        exactTenantCondition(paymentContracts.tenantId, member.tenantId),
+        inArray(paymentContracts.status, ['pending', 'unknown', 'signed', 'paused']),
+      ),
+    )
+    .limit(1);
 
   const blockers: MemberDeactivationResult['blockers'] = [];
   if (wallet) blockers.push('wallet_balance');
@@ -78,24 +129,35 @@ export async function closeMemberAccountFromAdmin(memberId: number) {
     await lockMemberPaymentGateWithin(tx, memberId);
     const member = await lockMemberForActivityWithin(tx, memberId, { allowClosing: true });
     const result = await completeDeactivationWithin(tx, member);
-    if (result.status === 'pending') throw new HTTPException(409, { message: '会员仍有钱包余额、在途支付或自动续费，请结清后再注销' });
+    if (result.status === 'pending')
+      throw new HTTPException(409, { message: '会员仍有钱包余额、在途支付或自动续费，请结清后再注销' });
   });
   await revokeClosedMemberSessions(memberId);
 }
 
 export async function closeSettledMemberAccounts() {
-  const pending = await db.select({ id: members.id, tenantId: members.tenantId }).from(members).where(and(
-    isNotNull(members.deactivationRequestedAt), isNull(members.deletedAt),
-  ));
+  const pending = await db
+    .select({ id: members.id, tenantId: members.tenantId })
+    .from(members)
+    .where(and(isNotNull(members.deactivationRequestedAt), isNull(members.deletedAt)));
   let closed = 0;
   for (const { id, tenantId } of pending) {
     try {
       const result = await db.transaction(async (tx) => {
         await lockMemberPaymentGateWithin(tx, id);
-        const [member] = await tx.select().from(members).where(and(
-          eq(members.id, id), isNull(members.deletedAt), exactTenantCondition(members.tenantId, tenantId),
-          isNotNull(members.deactivationRequestedAt),
-        )).for('update').limit(1);
+        const [member] = await tx
+          .select()
+          .from(members)
+          .where(
+            and(
+              eq(members.id, id),
+              isNull(members.deletedAt),
+              exactTenantCondition(members.tenantId, tenantId),
+              isNotNull(members.deactivationRequestedAt),
+            ),
+          )
+          .for('update')
+          .limit(1);
         return member && completeDeactivationWithin(tx, member);
       });
       if (result?.status === 'closed') {

@@ -8,13 +8,24 @@ import { mockResource } from '@/mocks/utils/resource';
 
 export const mpDraftsHandlers = [
   mock(mpDraftContract.list, ({ query, ok, paginate }) => {
-    const filtered = filterByKeyword(mockMpDrafts, query.keyword, [(d) => d.title]).filter((d) => d.accountId === query.accountId);
+    const filtered = filterByKeyword(mockMpDrafts, query.keyword, [(d) => d.title]).filter(
+      (d) => d.accountId === query.accountId,
+    );
     return ok(paginate([...filtered].sort((a, b) => b.id - a.id)));
   }),
   ...mockResource(mpDraftContract, {
     store: mockMpDrafts,
     notFound: '图文草稿不存在',
-    create: (body, id, now): MpDraft => ({ id, accountId: body.accountId, title: body.articles[0]?.title ?? '未命名图文', articles: body.articles, wechatMediaId: null, status: 'draft', createdAt: now, updatedAt: now }),
+    create: (body, id, now): MpDraft => ({
+      id,
+      accountId: body.accountId,
+      title: body.articles[0]?.title ?? '未命名图文',
+      articles: body.articles,
+      wechatMediaId: null,
+      status: 'draft',
+      createdAt: now,
+      updatedAt: now,
+    }),
     exclude: ['list', 'update'],
   }),
 

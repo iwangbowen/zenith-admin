@@ -1,4 +1,9 @@
-import type { MonitorAlertHandleStatus, MonitorAlertLevel, MonitorAlertNotifyStatus, MonitorMetric } from '@zenith/shared/platform';
+import type {
+  MonitorAlertHandleStatus,
+  MonitorAlertLevel,
+  MonitorAlertNotifyStatus,
+  MonitorMetric,
+} from '@zenith/shared/platform';
 import {
   MONITOR_ALERT_HANDLE_STATUS_LABELS,
   MONITOR_ALERT_LEVEL_LABELS,
@@ -24,10 +29,8 @@ export const MONITOR_BYTES_METRICS = new Set<MonitorMetric>(
   (Object.keys(MONITOR_METRIC_META) as MonitorMetric[]).filter((m) => MONITOR_METRIC_META[m].unit === 'bps'),
 );
 
-export const MONITOR_ALERT_LEVEL_CONFIG: Record<
-  MonitorAlertLevel,
-  { label: string; color: 'blue' | 'amber' | 'red' }
-> & Record<string, { label: string; color: 'blue' | 'amber' | 'red' }> = {
+export const MONITOR_ALERT_LEVEL_CONFIG: Record<MonitorAlertLevel, { label: string; color: 'blue' | 'amber' | 'red' }> &
+  Record<string, { label: string; color: 'blue' | 'amber' | 'red' }> = {
   info: { label: MONITOR_ALERT_LEVEL_LABELS.info, color: 'blue' },
   warning: { label: MONITOR_ALERT_LEVEL_LABELS.warning, color: 'amber' },
   critical: { label: MONITOR_ALERT_LEVEL_LABELS.critical, color: 'red' },

@@ -18,22 +18,26 @@ export async function settleInstanceInTx(
   },
 ): Promise<{ row: InstanceRow; skippedTasks: TaskRow[] }> {
   // 每条拒绝终止路径都必须清场，不让调用方分别选择任务 / token 清理而遗漏并行分支。
-  const skippedTasks = opts.outcome === 'rejected'
-    ? await tx.update(workflowTasks)
-      .set({ status: 'skipped', actionAt: new Date(), comment: '[流程驳回] 流程已被驳回终止，本待办作废' })
-      .where(and(eq(workflowTasks.instanceId, instanceId), inArray(workflowTasks.status, ['pending', 'waiting'])))
-      .returning()
-    : [];
+  const skippedTasks =
+    opts.outcome === 'rejected'
+      ? await tx
+          .update(workflowTasks)
+          .set({ status: 'skipped', actionAt: new Date(), comment: '[流程驳回] 流程已被驳回终止，本待办作废' })
+          .where(and(eq(workflowTasks.instanceId, instanceId), inArray(workflowTasks.status, ['pending', 'waiting'])))
+          .returning()
+      : [];
   if (opts.outcome === 'rejected') await killInstanceTokens(tx, instanceId);
   // 终态清场：取消仍在途的推进类作业（延时唤醒/超时/触发器/外部派发/子流程），避免作业苏醒后推进已终结实例
   await cancelJobs({ instanceId, jobTypes: WORKFLOW_ADVANCING_JOB_TYPES }, tx);
-  const [row] = await tx.update(workflowInstances)
-    .set({ status: opts.outcome, currentNodeKey: null, outcomeReason: opts.outcomeReason ?? (opts.outcome === 'approved' ? 'business_approved' : 'business_rejected') })
+  const [row] = await tx
+    .update(workflowInstances)
+    .set({
+      status: opts.outcome,
+      currentNodeKey: null,
+      outcomeReason: opts.outcomeReason ?? (opts.outcome === 'approved' ? 'business_approved' : 'business_rejected'),
+    })
     .where(eq(workflowInstances.id, instanceId))
     .returning();
   await enqueueSubprocessJoin(row, tx);
   return { row, skippedTasks };
 }
-
-
-

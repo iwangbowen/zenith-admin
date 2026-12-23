@@ -46,42 +46,42 @@ export default function ForgotPasswordPage() {
     <MemberAuthCard
       title="重置密码"
       subtitle="通过手机验证码重置登录密码"
-      footer={(
+      footer={
         <>
           想起密码了？
           <button type="button" className="mc-auth-link" onClick={() => navigate(loginRoute)}>
             返回登录
           </button>
         </>
-      )}
+      }
     >
-        <SmsCodeField
-          phone={phone}
-          smsCode={smsCode}
-          onPhoneChange={setPhone}
-          onSmsCodeChange={setSmsCode}
-          counting={counting}
-          onSend={() => send(phone)}
-        />
-        <PasswordInput
-          size="large"
-          placeholder="新密码（至少 6 位）"
-          value={newPassword}
-          onChange={setNewPassword}
-          onEnterPress={handleReset}
-          style={{ marginBottom: 20 }}
-        />
+      <SmsCodeField
+        phone={phone}
+        smsCode={smsCode}
+        onPhoneChange={setPhone}
+        onSmsCodeChange={setSmsCode}
+        counting={counting}
+        onSend={() => send(phone)}
+      />
+      <PasswordInput
+        size="large"
+        placeholder="新密码（至少 6 位）"
+        value={newPassword}
+        onChange={setNewPassword}
+        onEnterPress={handleReset}
+        style={{ marginBottom: 20 }}
+      />
 
-        <Button
-          size="large"
-          theme="solid"
-          block
-          loading={resetPasswordMutation.isPending}
-          onClick={handleReset}
-          style={{ background: 'var(--m-primary)' }}
-        >
-          重置密码
-        </Button>
+      <Button
+        size="large"
+        theme="solid"
+        block
+        loading={resetPasswordMutation.isPending}
+        onClick={handleReset}
+        style={{ background: 'var(--m-primary)' }}
+      >
+        重置密码
+      </Button>
     </MemberAuthCard>
   );
 }

@@ -44,15 +44,17 @@ export default function WorkflowInstanceCell({
   action?: ReactNode;
 }>) {
   if (instanceId == null && !title) {
-    return <Typography.Text size={size} type="tertiary">{emptyText}</Typography.Text>;
+    return (
+      <Typography.Text size={size} type="tertiary">
+        {emptyText}
+      </Typography.Text>
+    );
   }
 
   const main = title || `#${instanceId}`;
-  const subParts = [
-    serialNo ?? (title && instanceId != null ? `#${instanceId}` : null),
-    definitionName,
-    extra,
-  ].filter(Boolean);
+  const subParts = [serialNo ?? (title && instanceId != null ? `#${instanceId}` : null), definitionName, extra].filter(
+    Boolean,
+  );
   const clickable = onOpen != null && instanceId != null;
 
   const mainNode = clickable ? (
@@ -72,25 +74,28 @@ export default function WorkflowInstanceCell({
     </Typography.Text>
   );
 
-  const subNode = showSub && subParts.length > 0 ? (
-    <Typography.Text
-      type="tertiary"
-      size="small"
-      ellipsis={{ showTooltip: true }}
-      // 同行时标签整体不收缩（主行先省略）；另起副行时占满一行
-      style={subLayout === 'inline' ? { flexShrink: 0, maxWidth: '100%' } : { display: 'block', maxWidth: '100%' }}
-    >
-      {subParts.join(' · ')}
-    </Typography.Text>
-  ) : null;
+  const subNode =
+    showSub && subParts.length > 0 ? (
+      <Typography.Text
+        type="tertiary"
+        size="small"
+        ellipsis={{ showTooltip: true }}
+        // 同行时标签整体不收缩（主行先省略）；另起副行时占满一行
+        style={subLayout === 'inline' ? { flexShrink: 0, maxWidth: '100%' } : { display: 'block', maxWidth: '100%' }}
+      >
+        {subParts.join(' · ')}
+      </Typography.Text>
+    ) : null;
 
   return (
     <div style={{ minWidth: 0, display: 'flex', alignItems: 'center', gap: 6 }}>
-      <div style={{
-        minWidth: 0,
-        flex: 1,
-        ...(subLayout === 'inline' ? { display: 'flex', alignItems: 'center', gap: 6 } : null),
-      }}>
+      <div
+        style={{
+          minWidth: 0,
+          flex: 1,
+          ...(subLayout === 'inline' ? { display: 'flex', alignItems: 'center', gap: 6 } : null),
+        }}
+      >
         {mainNode}
         {subNode}
       </div>

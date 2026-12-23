@@ -20,7 +20,9 @@ export function publishWorkflowJobPickup(): Promise<boolean> {
     } catch (err) {
       logger.warn('[workflow-jobs] wakeup failed; ledger polling will retry', { err });
       return false;
-    } finally { pendingPublication = null; }
+    } finally {
+      pendingPublication = null;
+    }
   });
   return pendingPublication;
 }

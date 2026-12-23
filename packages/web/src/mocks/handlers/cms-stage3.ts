@@ -4,10 +4,7 @@ import { requireItem } from '@/mocks/utils/crud';
 import { cmsPublishingContract } from '@zenith/shared/cms';
 import type { CmsPublishTargetType } from '@zenith/shared/cms';
 import { isAsyncTaskTerminal, type AsyncTask } from '@zenith/shared/tasks';
-import {
-  mockCmsPublishArtifacts,
-  mockCmsPublishingTasks,
-} from '../data/cms-stage3';
+import { mockCmsPublishArtifacts, mockCmsPublishingTasks } from '../data/cms-stage3';
 import { mockCmsSites } from '../data/cms';
 import { mockDateTime } from '../utils/date';
 import { createProgressingMockTask } from './async-tasks';
@@ -22,7 +19,9 @@ function toPublishingTask(task: AsyncTask, targetType: CmsPublishTargetType, sit
     siteNames: siteName ? [siteName] : [],
     targetType,
     artifactCount: mockCmsPublishArtifacts.filter((artifact) => artifact.taskId === task.id).length,
-    failedArtifactCount: mockCmsPublishArtifacts.filter((artifact) => artifact.taskId === task.id && artifact.status === 'failed').length,
+    failedArtifactCount: mockCmsPublishArtifacts.filter(
+      (artifact) => artifact.taskId === task.id && artifact.status === 'failed',
+    ).length,
   });
 }
 
@@ -60,10 +59,13 @@ export const cmsStage3Handlers = [
       else if (body.action !== 'cancel' && isAsyncTaskTerminal(task.status)) {
         task.status = 'pending';
         if (body.action === 'restart' || body.action === 'rebuild') {
-          mockCmsPublishArtifacts.splice(0, mockCmsPublishArtifacts.length, ...mockCmsPublishArtifacts.filter((item) => item.taskId !== id));
+          mockCmsPublishArtifacts.splice(
+            0,
+            mockCmsPublishArtifacts.length,
+            ...mockCmsPublishArtifacts.filter((item) => item.taskId !== id),
+          );
         }
-      }
-      else continue;
+      } else continue;
       affected++;
     }
     return ok({ affected, errors: [] }, 'success');
@@ -72,22 +74,25 @@ export const cmsStage3Handlers = [
   mock(cmsPublishingContract.detail, ({ params, ok }) => {
     const task = requireItem(mockCmsPublishingTasks, params.id, 'CMS 发布任务不存在', { status: 404 });
     const artifacts = mockCmsPublishArtifacts.filter((item) => item.taskId === task.id);
-    return ok({
-      task,
-      items: artifacts.map((item, index) => ({
-        id: index + 1,
-        taskId: task.id,
-        itemKey: item.path,
-        label: item.path,
-        status: item.status === 'failed' ? 'failed' as const : 'success' as const,
-        message: item.error,
-        data: { path: item.path },
-        attempt: task.attempts || 1,
-        createdAt: item.createdAt,
-        updatedAt: item.updatedAt,
-      })),
-      artifacts,
-    }, 'success');
+    return ok(
+      {
+        task,
+        items: artifacts.map((item, index) => ({
+          id: index + 1,
+          taskId: task.id,
+          itemKey: item.path,
+          label: item.path,
+          status: item.status === 'failed' ? ('failed' as const) : ('success' as const),
+          message: item.error,
+          data: { path: item.path },
+          attempt: task.attempts || 1,
+          createdAt: item.createdAt,
+          updatedAt: item.updatedAt,
+        })),
+        artifacts,
+      },
+      'success',
+    );
   }),
 
   mock(cmsPublishingContract.action, ({ params, ok }) => {
@@ -97,7 +102,11 @@ export const cmsStage3Handlers = [
     else if (action === 'resume' && ['failed', 'cancelled'].includes(task.status)) task.status = 'pending';
     else if ((action === 'restart' || action === 'rebuild') && isAsyncTaskTerminal(task.status)) {
       task.status = 'pending';
-      mockCmsPublishArtifacts.splice(0, mockCmsPublishArtifacts.length, ...mockCmsPublishArtifacts.filter((item) => item.taskId !== task.id));
+      mockCmsPublishArtifacts.splice(
+        0,
+        mockCmsPublishArtifacts.length,
+        ...mockCmsPublishArtifacts.filter((item) => item.taskId !== task.id),
+      );
     } else return badRequest('当前任务状态不支持该操作', { status: 400 });
     task.updatedAt = mockDateTime();
     return ok(task, 'success');
@@ -119,7 +128,9 @@ export const cmsStage3Handlers = [
     if (endTime) rows = rows.filter((item) => item.createdAt <= endTime);
     rows.forEach((task) => {
       task.artifactCount = mockCmsPublishArtifacts.filter((item) => item.taskId === task.id).length;
-      task.failedArtifactCount = mockCmsPublishArtifacts.filter((item) => item.taskId === task.id && item.status === 'failed').length;
+      task.failedArtifactCount = mockCmsPublishArtifacts.filter(
+        (item) => item.taskId === task.id && item.status === 'failed',
+      ).length;
     });
     return ok(paginate(rows), 'success');
   }),

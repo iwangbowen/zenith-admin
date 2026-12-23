@@ -1,16 +1,29 @@
-
 import { createHash } from 'node:crypto';
 import { buildListResult } from '../../lib/list-query';
 import { requireFirstRow, requireRow } from '../../lib/db-assert';
 import { and, desc, eq, gte, inArray, isNull, lte, or, sql, type SQL } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import type { QueryOutputOf } from '@zenith/shared/core';
-import type { AnalyticsExperimentAssignment, AnalyticsExperimentReport, AnalyticsExperimentReportVariant, AnalyticsExperimentVariant, CreateAnalyticsExperimentInput, TrackEventInput, UpdateAnalyticsExperimentInput } from '@zenith/shared/analytics';
+import type {
+  AnalyticsExperimentAssignment,
+  AnalyticsExperimentReport,
+  AnalyticsExperimentReportVariant,
+  AnalyticsExperimentVariant,
+  CreateAnalyticsExperimentInput,
+  TrackEventInput,
+  UpdateAnalyticsExperimentInput,
+} from '@zenith/shared/analytics';
 import { ANALYTICS_EXPERIMENT_EXPOSURE_EVENT, analyticsExperimentContract } from '@zenith/shared/analytics';
 import { db } from '../../db';
 import { analyticsExperiments, userEvents } from '../../db/schema';
 import type { AnalyticsExperimentRow } from '../../db/schema';
-import { formatNullableDateTime, formatTimestamps, parseDateRangeEnd, parseDateRangeStart, parseDateTimeInput } from '../../lib/datetime';
+import {
+  formatNullableDateTime,
+  formatTimestamps,
+  parseDateRangeEnd,
+  parseDateRangeStart,
+  parseDateTimeInput,
+} from '../../lib/datetime';
 import { rethrowPgUniqueViolation } from '../../lib/db-errors';
 import { pageOffset } from '../../lib/pagination';
 import { currentCreateTenantId, tenantScope, exactTenantCondition } from '../../lib/tenant';
@@ -27,16 +40,24 @@ const roundP = (value: number): number => Math.round(value * 10_000) / 10_000;
 const ASSIGNMENT_CACHE_TTL_MS = 60_000;
 type ExperimentStatus = AnalyticsExperimentRow['status'];
 type ExperimentForAssignment = Pick<AnalyticsExperimentRow, 'id' | 'expKey' | 'trafficAllocation' | 'variants'>;
-interface ExperimentCacheEntry { fetchedAt: number; rows: ExperimentForAssignment[] }
+interface ExperimentCacheEntry {
+  fetchedAt: number;
+  rows: ExperimentForAssignment[];
+}
 const assignmentCache = new Map<string, ExperimentCacheEntry>();
 
-export interface ExperimentReportQuery { startDate?: string; endDate?: string }
+export interface ExperimentReportQuery {
+  startDate?: string;
+  endDate?: string;
+}
 
 type ExperimentWithTenant = AnalyticsExperimentRow & { tenant?: { name: string | null } | null };
 
 export function bucketFor(expKey: string, distinctId: string, lane: 'traffic' | 'variant' = 'traffic'): number {
-  const hash = createHash('sha256').update(JSON.stringify([expKey, distinctId, lane])).digest();
-  return hash.readUInt32BE() / 0x1_0000_0000 * 100;
+  const hash = createHash('sha256')
+    .update(JSON.stringify([expKey, distinctId, lane]))
+    .digest();
+  return (hash.readUInt32BE() / 0x1_0000_0000) * 100;
 }
 
 export function pickVariant(variants: AnalyticsExperimentVariant[], bucket: number): string | null {
@@ -50,7 +71,8 @@ export function pickVariant(variants: AnalyticsExperimentVariant[], bucket: numb
 }
 
 function validateVariants(variants: AnalyticsExperimentVariant[]): void {
-  if (variants.length < 2 || variants.length > 6) throw new HTTPException(400, { message: '实验变体数量必须为 2-6 个' });
+  if (variants.length < 2 || variants.length > 6)
+    throw new HTTPException(400, { message: '实验变体数量必须为 2-6 个' });
   const keys = new Set<string>();
   const total = variants.reduce((sum, variant) => {
     if (!/^[a-z][a-z0-9_-]*$/.test(variant.key)) throw new HTTPException(400, { message: '变体 key 格式不正确' });
@@ -106,14 +128,23 @@ export async function listExperiments(q: QueryOutputOf<typeof analyticsExperimen
     page: page,
     pageSize: pageSize,
     count: () => db.$count(analyticsExperiments, where),
-    rows: () => db.query.analyticsExperiments.findMany({ where, with: { tenant: true }, orderBy: [desc(analyticsExperiments.id)], limit: pageSize, offset: pageOffset(page, pageSize) }),
+    rows: () =>
+      db.query.analyticsExperiments.findMany({
+        where,
+        with: { tenant: true },
+        orderBy: [desc(analyticsExperiments.id)],
+        limit: pageSize,
+        offset: pageOffset(page, pageSize),
+      }),
     map: mapExperiment,
   });
 }
 
 export async function ensureExperimentExists(id: number): Promise<AnalyticsExperimentRow> {
   return requireFirstRow(
-    db.select().from(analyticsExperiments)
+    db
+      .select()
+      .from(analyticsExperiments)
       .where(buildWhere(eq(analyticsExperiments.id, id), tenantScope(analyticsExperiments)))
       .limit(1),
     '实验不存在',
@@ -121,7 +152,10 @@ export async function ensureExperimentExists(id: number): Promise<AnalyticsExper
 }
 
 export async function getExperiment(id: number) {
-  const row = await db.query.analyticsExperiments.findFirst({ where: buildWhere(eq(analyticsExperiments.id, id), tenantScope(analyticsExperiments)), with: { tenant: true } });
+  const row = await db.query.analyticsExperiments.findFirst({
+    where: buildWhere(eq(analyticsExperiments.id, id), tenantScope(analyticsExperiments)),
+    with: { tenant: true },
+  });
   return mapExperiment(requireRow(row, '实验不存在'));
 }
 
@@ -132,18 +166,21 @@ export async function createExperiment(input: CreateAnalyticsExperimentInput) {
   const endAt = parseNullableDateTime(input.endAt) ?? null;
   if (startAt && endAt && endAt <= startAt) throw new HTTPException(400, { message: '结束时间必须晚于开始时间' });
   try {
-    const [row] = await db.insert(analyticsExperiments).values({
-      tenantId: currentCreateTenantId(),
-      expKey: input.expKey,
-      name: input.name,
-      description: input.description ?? null,
-      status: 'draft',
-      trafficAllocation: input.trafficAllocation ?? 100,
-      variants: input.variants,
-      metricEventName: input.metricEventName,
-      startAt,
-      endAt,
-    }).returning();
+    const [row] = await db
+      .insert(analyticsExperiments)
+      .values({
+        tenantId: currentCreateTenantId(),
+        expKey: input.expKey,
+        name: input.name,
+        description: input.description ?? null,
+        status: 'draft',
+        trafficAllocation: input.trafficAllocation ?? 100,
+        variants: input.variants,
+        metricEventName: input.metricEventName,
+        startAt,
+        endAt,
+      })
+      .returning();
     invalidateAssignmentCache(row.tenantId);
     return mapExperiment(row);
   } catch (err) {
@@ -165,7 +202,8 @@ export async function updateExperiment(id: number, input: UpdateAnalyticsExperim
   const current = await ensureExperimentExists(id);
   if (current.status !== 'draft') {
     const forbidden = ['expKey', 'trafficAllocation', 'variants', 'metricEventName', 'startAt'] as const;
-    if (forbidden.some((key) => input[key] !== undefined)) throw new HTTPException(400, { message: '已启动实验的分流、变体、指标和开始时间已冻结' });
+    if (forbidden.some((key) => input[key] !== undefined))
+      throw new HTTPException(400, { message: '已启动实验的分流、变体、指标和开始时间已冻结' });
   }
   if (input.variants) validateVariants(input.variants);
   if (input.status && input.status !== current.status) throw new HTTPException(400, { message: '请使用实验状态操作' });
@@ -175,17 +213,21 @@ export async function updateExperiment(id: number, input: UpdateAnalyticsExperim
   const end = endAt === undefined ? current.endAt : endAt;
   if (start && end && end <= start) throw new HTTPException(400, { message: '结束时间必须晚于开始时间' });
   try {
-    const [row] = await db.update(analyticsExperiments).set({
-      ...(input.expKey !== undefined ? { expKey: input.expKey } : {}),
-      ...(input.name !== undefined ? { name: input.name } : {}),
-      ...(input.description !== undefined ? { description: input.description ?? null } : {}),
-      ...(input.status !== undefined ? { status: input.status } : {}),
-      ...(input.trafficAllocation !== undefined ? { trafficAllocation: input.trafficAllocation } : {}),
-      ...(input.variants !== undefined ? { variants: input.variants } : {}),
-      ...(input.metricEventName !== undefined ? { metricEventName: input.metricEventName } : {}),
-      ...(startAt !== undefined ? { startAt } : {}),
-      ...(endAt !== undefined ? { endAt } : {}),
-    }).where(and(eq(analyticsExperiments.id, id), eq(analyticsExperiments.status, current.status))).returning();
+    const [row] = await db
+      .update(analyticsExperiments)
+      .set({
+        ...(input.expKey !== undefined ? { expKey: input.expKey } : {}),
+        ...(input.name !== undefined ? { name: input.name } : {}),
+        ...(input.description !== undefined ? { description: input.description ?? null } : {}),
+        ...(input.status !== undefined ? { status: input.status } : {}),
+        ...(input.trafficAllocation !== undefined ? { trafficAllocation: input.trafficAllocation } : {}),
+        ...(input.variants !== undefined ? { variants: input.variants } : {}),
+        ...(input.metricEventName !== undefined ? { metricEventName: input.metricEventName } : {}),
+        ...(startAt !== undefined ? { startAt } : {}),
+        ...(endAt !== undefined ? { endAt } : {}),
+      })
+      .where(and(eq(analyticsExperiments.id, id), eq(analyticsExperiments.status, current.status)))
+      .returning();
     if (!row) throw new HTTPException(409, { message: '实验已更新，请刷新后重试' });
     invalidateAssignmentCache(row.tenantId);
     return mapExperiment(row);
@@ -198,7 +240,9 @@ export async function updateExperiment(id: number, input: UpdateAnalyticsExperim
 export async function deleteExperiment(id: number): Promise<void> {
   const row = await ensureExperimentExists(id);
   if (row.status === 'running') throw new HTTPException(400, { message: '运行中的实验不可删除' });
-  const deleted = await db.delete(analyticsExperiments).where(and(eq(analyticsExperiments.id, id), eq(analyticsExperiments.status, row.status)))
+  const deleted = await db
+    .delete(analyticsExperiments)
+    .where(and(eq(analyticsExperiments.id, id), eq(analyticsExperiments.status, row.status)))
     .returning({ id: analyticsExperiments.id });
   if (!deleted.length) throw new HTTPException(409, { message: '实验已更新，请刷新后重试' });
   invalidateAssignmentCache(row.tenantId);
@@ -208,34 +252,50 @@ async function setExperimentStatus(id: number, next: ExperimentStatus) {
   const row = await ensureExperimentExists(id);
   validateStatusTransition(row.status, next);
   if (next === 'running') validateVariants(row.variants);
-  if (next === 'running' && row.endAt && row.endAt <= new Date()) throw new HTTPException(400, { message: '实验结束时间已过' });
-  const [updated] = await db.update(analyticsExperiments).set({
-    status: next,
-    ...(next === 'running' && !row.activatedAt ? { activatedAt: new Date() } : {}),
-    ...(next === 'completed' && !row.completedAt ? { completedAt: new Date() } : {}),
-  }).where(and(eq(analyticsExperiments.id, id), eq(analyticsExperiments.status, row.status))).returning();
+  if (next === 'running' && row.endAt && row.endAt <= new Date())
+    throw new HTTPException(400, { message: '实验结束时间已过' });
+  const [updated] = await db
+    .update(analyticsExperiments)
+    .set({
+      status: next,
+      ...(next === 'running' && !row.activatedAt ? { activatedAt: new Date() } : {}),
+      ...(next === 'completed' && !row.completedAt ? { completedAt: new Date() } : {}),
+    })
+    .where(and(eq(analyticsExperiments.id, id), eq(analyticsExperiments.status, row.status)))
+    .returning();
   if (!updated) throw new HTTPException(409, { message: '实验已更新，请刷新后重试' });
   invalidateAssignmentCache(updated.tenantId);
   return mapExperiment(updated);
 }
 
-export function startExperiment(id: number) { return setExperimentStatus(id, 'running'); }
-export function pauseExperiment(id: number) { return setExperimentStatus(id, 'paused'); }
-export function completeExperiment(id: number) { return setExperimentStatus(id, 'completed'); }
+export function startExperiment(id: number) {
+  return setExperimentStatus(id, 'running');
+}
+export function pauseExperiment(id: number) {
+  return setExperimentStatus(id, 'paused');
+}
+export function completeExperiment(id: number) {
+  return setExperimentStatus(id, 'completed');
+}
 
 function selectRunningExperiments(tenantId: number | null, keys?: string[]) {
-  return db.select({
-    id: analyticsExperiments.id,
-    expKey: analyticsExperiments.expKey,
-    trafficAllocation: analyticsExperiments.trafficAllocation,
-    variants: analyticsExperiments.variants,
-  }).from(analyticsExperiments).where(buildWhere(
-    eq(analyticsExperiments.status, 'running'),
-    or(isNull(analyticsExperiments.startAt), lte(analyticsExperiments.startAt, new Date())),
-    or(isNull(analyticsExperiments.endAt), gte(analyticsExperiments.endAt, new Date())),
-    exactTenantCondition(analyticsExperiments.tenantId, tenantId),
-    keys?.length ? inArray(analyticsExperiments.expKey, keys) : undefined,
-  ));
+  return db
+    .select({
+      id: analyticsExperiments.id,
+      expKey: analyticsExperiments.expKey,
+      trafficAllocation: analyticsExperiments.trafficAllocation,
+      variants: analyticsExperiments.variants,
+    })
+    .from(analyticsExperiments)
+    .where(
+      buildWhere(
+        eq(analyticsExperiments.status, 'running'),
+        or(isNull(analyticsExperiments.startAt), lte(analyticsExperiments.startAt, new Date())),
+        or(isNull(analyticsExperiments.endAt), gte(analyticsExperiments.endAt, new Date())),
+        exactTenantCondition(analyticsExperiments.tenantId, tenantId),
+        keys?.length ? inArray(analyticsExperiments.expKey, keys) : undefined,
+      ),
+    );
 }
 
 async function loadAssignmentExperiments(tenantId: number | null): Promise<ExperimentForAssignment[]> {
@@ -253,9 +313,15 @@ function assignedVariant(experiment: ExperimentForAssignment, distinctId: string
   return pickVariant(experiment.variants, bucketFor(experiment.expKey, distinctId, 'variant'));
 }
 
-export async function getAssignments(distinctId: string, tenantId: number | null, expKeys?: string[]): Promise<AnalyticsExperimentAssignment[]> {
+export async function getAssignments(
+  distinctId: string,
+  tenantId: number | null,
+  expKeys?: string[],
+): Promise<AnalyticsExperimentAssignment[]> {
   const keySet = expKeys && expKeys.length > 0 ? new Set(expKeys) : null;
-  const experiments = (await loadAssignmentExperiments(tenantId)).filter((experiment) => !keySet || keySet.has(experiment.expKey));
+  const experiments = (await loadAssignmentExperiments(tenantId)).filter(
+    (experiment) => !keySet || keySet.has(experiment.expKey),
+  );
   const result: AnalyticsExperimentAssignment[] = [];
   for (const experiment of experiments) {
     const variantKey = assignedVariant(experiment, distinctId);
@@ -270,16 +336,24 @@ export async function invalidExperimentExposures(
   tenantId: number | null,
   distinctIdOf: (event: TrackEventInput) => string,
 ) {
-  const exposures = events.filter(event => event.eventName === ANALYTICS_EXPERIMENT_EXPOSURE_EVENT);
+  const exposures = events.filter((event) => event.eventName === ANALYTICS_EXPERIMENT_EXPOSURE_EVENT);
   if (!exposures.length) return [];
-  const keys = [...new Set(exposures.flatMap(event => typeof event.properties?.expKey === 'string' ? [event.properties.expKey] : []))];
+  const keys = [
+    ...new Set(
+      exposures.flatMap((event) => (typeof event.properties?.expKey === 'string' ? [event.properties.expKey] : [])),
+    ),
+  ];
   const running = keys.length > 0 ? await selectRunningExperiments(tenantId, keys) : [];
-  const byKey = new Map(running.map(experiment => [experiment.expKey, experiment]));
-  return exposures.filter(event => {
+  const byKey = new Map(running.map((experiment) => [experiment.expKey, experiment]));
+  return exposures.filter((event) => {
     const { experimentId, expKey, variantKey } = event.properties ?? {};
     const experiment = typeof expKey === 'string' ? byKey.get(expKey) : undefined;
-    return !experiment || experiment.id !== experimentId || typeof variantKey !== 'string'
-      || assignedVariant(experiment, distinctIdOf(event)) !== variantKey;
+    return (
+      !experiment ||
+      experiment.id !== experimentId ||
+      typeof variantKey !== 'string' ||
+      assignedVariant(experiment, distinctIdOf(event)) !== variantKey
+    );
   });
 }
 
@@ -288,12 +362,19 @@ export async function getExperimentReport(id: number, q: ExperimentReportQuery):
   const start = parseDateRangeStart(q.startDate ?? undefined);
   const queryEnd = parseDateRangeEnd(q.endDate ?? undefined);
   if (start && queryEnd && queryEnd < start) throw new HTTPException(400, { message: '实验报告日期区间无效' });
-  const end = new Date(Math.min(Date.now(), queryEnd?.getTime() ?? Infinity, experiment.endAt?.getTime() ?? Infinity, experiment.completedAt?.getTime() ?? Infinity));
+  const end = new Date(
+    Math.min(
+      Date.now(),
+      queryEnd?.getTime() ?? Infinity,
+      experiment.endAt?.getTime() ?? Infinity,
+      experiment.completedAt?.getTime() ?? Infinity,
+    ),
+  );
   // 事件按"实验自身租户"过滤而非查看者 tenantScope：expKey 允许跨租户重名（唯一索引含
   // COALESCE(tenant_id,0)），平台超管查看某租户实验时若用查看者作用域（undefined=全部租户）
   // 会把其他租户同名 expKey 的曝光/同名指标事件混入报告
   const experimentTenantFilter = exactTenantCondition(userEvents.tenantId, experiment.tenantId);
-  const allowedVariants = experiment.variants.map(variant => variant.key);
+  const allowedVariants = experiment.variants.map((variant) => variant.key);
   const exposureVariant = sql<string>`${userEvents.properties}->>'variantKey'`;
   const activation = Math.max(experiment.activatedAt?.getTime() ?? Infinity, experiment.startAt?.getTime() ?? 0);
   const exposureWhere = buildWhere(
@@ -346,7 +427,12 @@ export async function getExperimentReport(id: number, q: ExperimentReportQuery):
   // 对照组固定取变体列表首项：与创建实验时「第一个变体是对照组」的约定一致
   const counts = experiment.variants.map((variant) => {
     const row = byVariant.get(variant.key);
-    return { key: variant.key, weight: variant.weight, exposures: Number(row?.exposures ?? 0), conversions: Number(row?.conversions ?? 0) };
+    return {
+      key: variant.key,
+      weight: variant.weight,
+      exposures: Number(row?.exposures ?? 0),
+      conversions: Number(row?.conversions ?? 0),
+    };
   });
   const control = counts[0];
   const controlRate = control && control.exposures > 0 ? control.conversions / control.exposures : 0;
@@ -361,11 +447,29 @@ export async function getExperimentReport(id: number, q: ExperimentReportQuery):
       isControl: index === 0,
     };
     if (index === 0 || !control) {
-      return { ...base, absoluteUplift: null, relativeUplift: null, pValue: null, confidenceLow: null, confidenceHigh: null, significant: false, normalApproxValid: false };
+      return {
+        ...base,
+        absoluteUplift: null,
+        relativeUplift: null,
+        pValue: null,
+        confidenceLow: null,
+        confidenceHigh: null,
+        significant: false,
+        normalApproxValid: false,
+      };
     }
     const test = twoProportionZTest(control.conversions, control.exposures, item.conversions, item.exposures);
     if (!test) {
-      return { ...base, absoluteUplift: null, relativeUplift: null, pValue: null, confidenceLow: null, confidenceHigh: null, significant: false, normalApproxValid: false };
+      return {
+        ...base,
+        absoluteUplift: null,
+        relativeUplift: null,
+        pValue: null,
+        confidenceLow: null,
+        confidenceHigh: null,
+        significant: false,
+        normalApproxValid: false,
+      };
     }
     const variantRate = item.exposures > 0 ? item.conversions / item.exposures : 0;
     return {
@@ -380,7 +484,10 @@ export async function getExperimentReport(id: number, q: ExperimentReportQuery):
     };
   });
 
-  const srm = srmTest(counts.map((c) => c.exposures), counts.map((c) => c.weight));
+  const srm = srmTest(
+    counts.map((c) => c.exposures),
+    counts.map((c) => c.weight),
+  );
   return {
     experimentId: experiment.id,
     expKey: experiment.expKey,
@@ -392,4 +499,6 @@ export async function getExperimentReport(id: number, q: ExperimentReportQuery):
   };
 }
 
-export function __resetAnalyticsExperimentCacheForTest(): void { invalidateAssignmentCache(); }
+export function __resetAnalyticsExperimentCacheForTest(): void {
+  invalidateAssignmentCache();
+}

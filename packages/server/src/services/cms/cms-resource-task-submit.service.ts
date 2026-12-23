@@ -43,10 +43,7 @@ export function buildCmsResourceTaskIdempotencyKey(
   nowMs = Date.now(),
 ): string {
   const normalized = normalizeCmsResourceTaskPayload(payload);
-  const digest = createHash('sha256')
-    .update(canonicalJson(normalized))
-    .digest('hex')
-    .slice(0, 32);
+  const digest = createHash('sha256').update(canonicalJson(normalized)).digest('hex').slice(0, 32);
   const bucket = Math.floor(nowMs / CMS_RESOURCE_IDEMPOTENCY_WINDOW_MS);
   return `cms-resource:${userId}:${bucket}:${digest}`;
 }

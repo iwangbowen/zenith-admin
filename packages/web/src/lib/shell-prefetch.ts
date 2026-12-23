@@ -21,13 +21,16 @@ export function readPageRegistry() {
 }
 
 export function loadPageRegistry() {
-  pageRegistryRequest ??= import('@/utils/page-registry').then(registry => {
-    pageRegistry = registry;
-    return registry;
-  }, error => {
-    pageRegistryRequest = undefined;
-    throw error;
-  });
+  pageRegistryRequest ??= import('@/utils/page-registry').then(
+    (registry) => {
+      pageRegistry = registry;
+      return registry;
+    },
+    (error) => {
+      pageRegistryRequest = undefined;
+      throw error;
+    },
+  );
   return pageRegistryRequest;
 }
 
@@ -48,13 +51,16 @@ function createPreloadedRoute<Props extends object>(load: () => Promise<{ defaul
   let component: ComponentType<Props> | undefined;
   let pending: ReturnType<typeof load> | undefined;
   const preload = () => {
-    pending ??= load().then(module => {
-      component = module.default;
-      return module;
-    }, error => {
-      pending = undefined;
-      throw error;
-    });
+    pending ??= load().then(
+      (module) => {
+        component = module.default;
+        return module;
+      },
+      (error) => {
+        pending = undefined;
+        throw error;
+      },
+    );
     return pending;
   };
   const Lazy = lazy(preload);
@@ -81,7 +87,8 @@ export function preloadAdminApp(): Promise<unknown> {
 function findMenuComponent(menus: readonly Menu[], pathname: string): string | undefined {
   for (const menu of menus) {
     const pattern = menuRoutePattern(menu);
-    if (!menu.isExternal && pattern && menu.component && matchPath({ path: pattern, end: true }, pathname)) return menu.component;
+    if (!menu.isExternal && pattern && menu.component && matchPath({ path: pattern, end: true }, pathname))
+      return menu.component;
     const child = menu.children && findMenuComponent(menu.children, pathname);
     if (child) return child;
   }
@@ -101,18 +108,24 @@ function prefetchShellResources(
     void adminShellRoutes.dashboard.preload().catch(() => {});
     void queryClient.prefetchQuery(userMenuTreeQueryOptions());
     if (path === '/' && !hasPostLoginHome() && session) {
-      void session.then((result) => {
-        if (result?.permissions.includes('*')) return queryClient.prefetchQuery(dashboardStatsQueryOptions());
-      }).catch(() => {});
+      void session
+        .then((result) => {
+          if (result?.permissions.includes('*')) return queryClient.prefetchQuery(dashboardStatsQueryOptions());
+        })
+        .catch(() => {});
     }
   } else {
-    void Promise.all([loadPageRegistry(), queryClient.fetchQuery(userMenuTreeQueryOptions())]).then(([{ resolvePageLoader }, menus]) => {
-      const loader = resolvePageLoader(findMenuComponent(menus, path));
-      return loader?.();
-    }).catch(() => {});
+    void Promise.all([loadPageRegistry(), queryClient.fetchQuery(userMenuTreeQueryOptions())])
+      .then(([{ resolvePageLoader }, menus]) => {
+        const loader = resolvePageLoader(findMenuComponent(menus, path));
+        return loader?.();
+      })
+      .catch(() => {});
   }
   void queryClient.prefetchQuery(preferencesQueryOptions());
-  void queryClient.prefetchQuery(apiQueryOptions(settingsContract.me, { staleTime: LOOKUP_STALE_TIME, requestOptions: { silent: true } }));
+  void queryClient.prefetchQuery(
+    apiQueryOptions(settingsContract.me, { staleTime: LOOKUP_STALE_TIME, requestOptions: { silent: true } }),
+  );
 }
 
 /**
@@ -127,9 +140,10 @@ function prefetchShellResources(
 export function prefetchAdminShell(queryClient: QueryClient): void {
   if (typeof localStorage === 'undefined' || !localStorage.getItem(TOKEN_KEY)) return;
   const base = import.meta.env.BASE_URL.replace(/\/$/, '');
-  const path = import.meta.env.VITE_ELECTRON === 'true'
-    ? window.location.hash.slice(1).split('?', 1)[0] || '/'
-    : window.location.pathname.slice(base.length) || '/';
+  const path =
+    import.meta.env.VITE_ELECTRON === 'true'
+      ? window.location.hash.slice(1).split('?', 1)[0] || '/'
+      : window.location.pathname.slice(base.length) || '/';
   if (/^\/(public|oauth|oauth2|enterprise)(\/|$)/.test(path)) return;
   const session = queryClient.fetchQuery(authSessionQueryOptions());
   void session.catch(() => {});

@@ -3,8 +3,18 @@ import { useNavigate } from '@tanstack/react-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Button, Col, Form, Row, Select, SideSheet, Spin, Toast, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
-import { wikiSpaceContract, type CreateWikiSpaceInput, type WikiSpace, type WikiSpaceMemberRole } from '@zenith/shared/wiki';
-import { WIKI_SPACE_MEMBER_ROLE_LABELS, WIKI_SPACE_MEMBER_ROLE_OPTIONS, WIKI_SPACE_VISIBILITY_LABELS, WIKI_SPACE_VISIBILITY_OPTIONS } from '@zenith/shared/wiki';
+import {
+  wikiSpaceContract,
+  type CreateWikiSpaceInput,
+  type WikiSpace,
+  type WikiSpaceMemberRole,
+} from '@zenith/shared/wiki';
+import {
+  WIKI_SPACE_MEMBER_ROLE_LABELS,
+  WIKI_SPACE_MEMBER_ROLE_OPTIONS,
+  WIKI_SPACE_VISIBILITY_LABELS,
+  WIKI_SPACE_VISIBILITY_OPTIONS,
+} from '@zenith/shared/wiki';
 import ConfigurableTable from '@/components/ConfigurableTable';
 import { createOperationColumn } from '@/components/ResponsiveTableActions';
 import { deleteAction, ListSearchToolbar, useStatusToggle } from '@/components/list-page';
@@ -65,7 +75,8 @@ export default function WikiSpacesPage() {
   const toggleStatusMutation = useSaveWikiSpace();
   const deleteMutation = useDeleteWikiSpaces();
   const status = useStatusToggle<WikiSpace>({
-    toggle: (record, enabled) => toggleStatusMutation.mutateAsync({ id: record.id, values: { status: enabled ? 'enabled' : 'disabled' } }),
+    toggle: (record, enabled) =>
+      toggleStatusMutation.mutateAsync({ id: record.id, values: { status: enabled ? 'enabled' : 'disabled' } }),
     confirmDisable: (record) => ({
       title: '确认停用',
       content: `停用后「${record.name}」将不在文档中心展示，确认停用？`,
@@ -93,7 +104,7 @@ export default function WikiSpacesPage() {
   function handleMemberIdsChange(ids: number[]) {
     setMemberDraft((prev) => {
       const prevMap = new Map(prev.map((m) => [m.userId, m.role]));
-      return ids.map((userId) => ({ userId, role: prevMap.get(userId) ?? 'viewer' as WikiSpaceMemberRole }));
+      return ids.map((userId) => ({ userId, role: prevMap.get(userId) ?? ('viewer' as WikiSpaceMemberRole) }));
     });
   }
 
@@ -105,13 +116,21 @@ export default function WikiSpacesPage() {
     }
     saveMembersMutation.mutate(
       { params: { id: memberSpace.id }, body: { members: memberDraft } },
-      { onSuccess: () => { Toast.success('成员保存成功'); setMemberSpace(null); } },
+      {
+        onSuccess: () => {
+          Toast.success('成员保存成功');
+          setMemberSpace(null);
+        },
+      },
     );
   }
 
   const columns: ColumnProps<WikiSpace>[] = [
     {
-      title: '空间名称', dataIndex: 'name', ...sortColumn('name'), width: 180,
+      title: '空间名称',
+      dataIndex: 'name',
+      ...sortColumn('name'),
+      width: 180,
       render: (v: string, record: WikiSpace) => (
         <Text
           link
@@ -124,13 +143,17 @@ export default function WikiSpacesPage() {
     },
     { title: '描述', dataIndex: 'description', minWidth: 220, render: renderEllipsis },
     {
-      title: '可见性', dataIndex: 'visibility', width: 100,
+      title: '可见性',
+      dataIndex: 'visibility',
+      width: 100,
       render: (v: WikiSpace['visibility']) => WIKI_SPACE_VISIBILITY_LABELS[v],
     },
     { title: '成员数', dataIndex: 'memberCount', width: 90, align: 'right' },
     { title: '文档数', dataIndex: 'docCount', width: 90, align: 'right' },
     {
-      title: 'AI 同步', dataIndex: 'aiSyncEnabled', width: 90,
+      title: 'AI 同步',
+      dataIndex: 'aiSyncEnabled',
+      width: 90,
       render: (v: boolean) => (v ? '开启' : '关闭'),
     },
     { ...createdAtColumn, ...sortColumn('createdAt') },
@@ -140,12 +163,24 @@ export default function WikiSpacesPage() {
       desktopInlineKeys: ['members', 'edit'],
       actions: (record) => [
         // 成员名单/保存要求空间管理员及以上（后端同口径），viewer/editor 行不展示入口
-        ...(hasPermission('wiki:space:grant') && (record.myRole === 'admin' || record.myRole === 'owner') ? [{
-          key: 'members', label: '成员', onClick: () => setMemberSpace(record),
-        }] : []),
-        ...(hasPermission('wiki:space:edit') ? [{
-          key: 'edit', label: '编辑', onClick: () => modal.openEdit(record),
-        }] : []),
+        ...(hasPermission('wiki:space:grant') && (record.myRole === 'admin' || record.myRole === 'owner')
+          ? [
+              {
+                key: 'members',
+                label: '成员',
+                onClick: () => setMemberSpace(record),
+              },
+            ]
+          : []),
+        ...(hasPermission('wiki:space:edit')
+          ? [
+              {
+                key: 'edit',
+                label: '编辑',
+                onClick: () => modal.openEdit(record),
+              },
+            ]
+          : []),
         deleteAction({
           hidden: !hasPermission('wiki:space:delete'),
           title: `确定要删除空间「${record.name}」吗？`,
@@ -175,13 +210,21 @@ export default function WikiSpacesPage() {
       <EditFormModal modal={modal} width={660}>
         <Row gutter={16}>
           <Col span={12}>
-            <Form.Input field="name" label="空间名称" placeholder="请输入空间名称"
-              rules={[{ required: true, message: '空间名称不能为空' }]} />
+            <Form.Input
+              field="name"
+              label="空间名称"
+              placeholder="请输入空间名称"
+              rules={[{ required: true, message: '空间名称不能为空' }]}
+            />
           </Col>
           <Col span={12}>
-            <Form.Select field="visibility" label="可见性" style={{ width: '100%' }}
+            <Form.Select
+              field="visibility"
+              label="可见性"
+              style={{ width: '100%' }}
               optionList={WIKI_SPACE_VISIBILITY_OPTIONS}
-              rules={[{ required: true, message: '请选择可见性' }]} />
+              rules={[{ required: true, message: '请选择可见性' }]}
+            />
           </Col>
         </Row>
         <Form.Input field="description" label="描述" placeholder="空间用途简介（选填）" />
@@ -190,9 +233,13 @@ export default function WikiSpacesPage() {
             <Form.InputNumber field="sort" label="排序" style={{ width: '100%' }} />
           </Col>
           <Col span={12}>
-            <Form.Select field="status" label="状态" style={{ width: '100%' }}
+            <Form.Select
+              field="status"
+              label="状态"
+              style={{ width: '100%' }}
               optionList={statusOptions}
-              rules={[{ required: true, message: '请选择状态' }]} />
+              rules={[{ required: true, message: '请选择状态' }]}
+            />
           </Col>
         </Row>
         <Row gutter={16}>
@@ -209,55 +256,78 @@ export default function WikiSpacesPage() {
         onCancel={() => setMemberSpace(null)}
         closeOnEsc
         width={720}
-        footer={<ModalFooter onCancel={() => setMemberSpace(null)} onOk={handleSaveMembers} okText="保存" loading={saveMembersMutation.isPending} disabled={membersQuery.isPending || membersQuery.isError} />}
+        footer={
+          <ModalFooter
+            onCancel={() => setMemberSpace(null)}
+            onOk={handleSaveMembers}
+            okText="保存"
+            loading={saveMembersMutation.isPending}
+            disabled={membersQuery.isPending || membersQuery.isError}
+          />
+        }
       >
         {memberSpace ? (
-        <div key={memberSpace.id}>
-        {membersQuery.isError ? (
-          <div style={{ marginBottom: 12 }}>
-            <Text type="danger">成员名单加载失败（可能无空间管理员权限），保存已禁用。</Text>
-            <Button size="small" style={{ marginLeft: 8 }} onClick={() => void membersQuery.refetch()}>重试</Button>
-          </div>
-        ) : null}
-        {!canListUsers ? (
-          <div style={{ marginBottom: 12 }}>
-            <Text type="tertiary">当前账号没有用户列表权限（system:user:list），无法新增成员；已有成员可调整角色。</Text>
-          </div>
-        ) : null}
-        <Spin spinning={membersQuery.isFetching || usersQuery.isPending}>
-          <UserTransferSelect
-            dataSource={allUsers}
-            value={memberDraft.map((m) => m.userId)}
-            onChange={handleMemberIdsChange}
-          />
-          {memberDraft.length > 0 ? (
-            <div style={{ marginTop: 16 }}>
-              <Text strong>成员角色（{memberDraft.length}）</Text>
-              <div style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 8 }}>
-                {memberDraft.map((m) => (
-                  <div key={m.userId} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-                    <Text ellipsis={{ showTooltip: true }} style={{ flex: 1, minWidth: 0 }}>
-                      {userMap.get(m.userId)?.nickname ?? userMap.get(m.userId)?.username ?? `用户 #${m.userId}`}
-                    </Text>
-                    <Select
-                      style={{ width: 130 }}
-                      value={m.role}
-                      onChange={(v) => setMemberDraft((prev) => prev.map((x) => (x.userId === m.userId ? { ...x, role: v as WikiSpaceMemberRole } : x)))}
-                      optionList={WIKI_SPACE_MEMBER_ROLE_OPTIONS}
-                    />
-                  </div>
-                ))}
+          <div key={memberSpace.id}>
+            {membersQuery.isError ? (
+              <div style={{ marginBottom: 12 }}>
+                <Text type="danger">成员名单加载失败（可能无空间管理员权限），保存已禁用。</Text>
+                <Button size="small" style={{ marginLeft: 8 }} onClick={() => void membersQuery.refetch()}>
+                  重试
+                </Button>
               </div>
-              <div style={{ marginTop: 8 }}>
-                <Text type="tertiary" size="small">
-                  角色说明：{WIKI_SPACE_MEMBER_ROLE_OPTIONS.map((o) => `${o.label}${o.value === 'owner' ? '(管理+删除空间)' : o.value === 'admin' ? '(管理文档与成员)' : o.value === 'editor' ? '(创建编辑文档)' : '(只读)'}`).join(' / ')}
-                  ；空间至少保留一名{WIKI_SPACE_MEMBER_ROLE_LABELS.owner}
+            ) : null}
+            {!canListUsers ? (
+              <div style={{ marginBottom: 12 }}>
+                <Text type="tertiary">
+                  当前账号没有用户列表权限（system:user:list），无法新增成员；已有成员可调整角色。
                 </Text>
               </div>
-            </div>
-          ) : null}
-        </Spin>
-        </div>
+            ) : null}
+            <Spin spinning={membersQuery.isFetching || usersQuery.isPending}>
+              <UserTransferSelect
+                dataSource={allUsers}
+                value={memberDraft.map((m) => m.userId)}
+                onChange={handleMemberIdsChange}
+              />
+              {memberDraft.length > 0 ? (
+                <div style={{ marginTop: 16 }}>
+                  <Text strong>成员角色（{memberDraft.length}）</Text>
+                  <div style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    {memberDraft.map((m) => (
+                      <div
+                        key={m.userId}
+                        style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}
+                      >
+                        <Text ellipsis={{ showTooltip: true }} style={{ flex: 1, minWidth: 0 }}>
+                          {userMap.get(m.userId)?.nickname ?? userMap.get(m.userId)?.username ?? `用户 #${m.userId}`}
+                        </Text>
+                        <Select
+                          style={{ width: 130 }}
+                          value={m.role}
+                          onChange={(v) =>
+                            setMemberDraft((prev) =>
+                              prev.map((x) => (x.userId === m.userId ? { ...x, role: v as WikiSpaceMemberRole } : x)),
+                            )
+                          }
+                          optionList={WIKI_SPACE_MEMBER_ROLE_OPTIONS}
+                        />
+                      </div>
+                    ))}
+                  </div>
+                  <div style={{ marginTop: 8 }}>
+                    <Text type="tertiary" size="small">
+                      角色说明：
+                      {WIKI_SPACE_MEMBER_ROLE_OPTIONS.map(
+                        (o) =>
+                          `${o.label}${o.value === 'owner' ? '(管理+删除空间)' : o.value === 'admin' ? '(管理文档与成员)' : o.value === 'editor' ? '(创建编辑文档)' : '(只读)'}`,
+                      ).join(' / ')}
+                      ；空间至少保留一名{WIKI_SPACE_MEMBER_ROLE_LABELS.owner}
+                    </Text>
+                  </div>
+                </div>
+              ) : null}
+            </Spin>
+          </div>
         ) : null}
       </SideSheet>
     </div>

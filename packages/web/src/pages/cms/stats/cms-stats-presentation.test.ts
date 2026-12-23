@@ -4,7 +4,13 @@ import { formatDateForApi } from '@/utils/date';
 
 describe('statistics output', () => {
   it('exports reader keywords safely with quoted multiline cells and escaped formulas', () => {
-    expect(cmsStatsCsv([['关键词', '计数'], ['=IMPORTXML("url")', 2], ['a,"b"\nc', 3]])).toBe('\uFEFF"关键词","计数"\r\n"\'=IMPORTXML(""url"")","2"\r\n"a,""b""\nc","3"');
+    expect(
+      cmsStatsCsv([
+        ['关键词', '计数'],
+        ['=IMPORTXML("url")', 2],
+        ['a,"b"\nc', 3],
+      ]),
+    ).toBe('\uFEFF"关键词","计数"\r\n"\'=IMPORTXML(""url"")","2"\r\n"a,""b""\nc","3"');
   });
   it('preserves percentage and time units without multiplying percent rates twice', () => {
     expect(formatCmsMetric('engagementRate', 25)).toBe('25.0%');

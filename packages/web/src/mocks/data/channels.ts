@@ -1,4 +1,11 @@
-import type { Channel, ChannelMessage, ChannelMenu, ChannelAutoReply, ChannelQuickReply, ChannelMessageTemplate } from '@zenith/shared/messaging';
+import type {
+  Channel,
+  ChannelMessage,
+  ChannelMenu,
+  ChannelAutoReply,
+  ChannelQuickReply,
+  ChannelMessageTemplate,
+} from '@zenith/shared/messaging';
 import { SEED_CHANNELS, SEED_CHANNEL_QUICK_REPLIES } from '@zenith/shared/seed';
 import { mockDateTime } from '@/mocks/utils/date';
 
@@ -48,7 +55,14 @@ export const mockChannelMessages: MockChannelMessage[] = [
         fields: [{ label: '审批节点', value: '部门负责人审批' }],
         actions: [
           { key: 'approve', label: '同意', theme: 'primary', action: 'workflow:approve', taskId: 9001 },
-          { key: 'reject', label: '驳回', theme: 'danger', action: 'workflow:reject', taskId: 9001, requireComment: true },
+          {
+            key: 'reject',
+            label: '驳回',
+            theme: 'danger',
+            action: 'workflow:reject',
+            taskId: 9001,
+            requireComment: true,
+          },
         ],
         source: '工作流',
         status: 'pending',
@@ -68,48 +82,132 @@ export const mockChannelMessages: MockChannelMessage[] = [
   // ── 运营号「智能客服」(channel 3) 双向会话 ─────────────────────────────────
   // 当前登录用户（id=1）自己的会话
   {
-    id: 3, channelId: 3, audienceType: 'targeted', type: 'text', title: null,
-    content: '你好，请问你们怎么收费？', extra: null, publishedById: null,
-    direction: 'in', senderUserId: 1, senderUserName: '超级管理员', isRead: true,
-    createdAt: mockDateTime(), status: 'sent', scheduledAt: null, convUserId: 1,
+    id: 3,
+    channelId: 3,
+    audienceType: 'targeted',
+    type: 'text',
+    title: null,
+    content: '你好，请问你们怎么收费？',
+    extra: null,
+    publishedById: null,
+    direction: 'in',
+    senderUserId: 1,
+    senderUserName: '超级管理员',
+    isRead: true,
+    createdAt: mockDateTime(),
+    status: 'sent',
+    scheduledAt: null,
+    convUserId: 1,
   },
   {
-    id: 4, channelId: 3, audienceType: 'targeted', type: 'text', title: null,
-    content: '我们提供免费版与企业版，详情见官网定价页。', extra: null, publishedById: null,
-    direction: 'out', senderUserId: null, senderUserName: null, isRead: true,
-    createdAt: mockDateTime(), status: 'sent', scheduledAt: null, convUserId: 1,
+    id: 4,
+    channelId: 3,
+    audienceType: 'targeted',
+    type: 'text',
+    title: null,
+    content: '我们提供免费版与企业版，详情见官网定价页。',
+    extra: null,
+    publishedById: null,
+    direction: 'out',
+    senderUserId: null,
+    senderUserName: null,
+    isRead: true,
+    createdAt: mockDateTime(),
+    status: 'sent',
+    scheduledAt: null,
+    convUserId: 1,
   },
   // 用户「李四」(id=2) 的会话
   {
-    id: 5, channelId: 3, audienceType: 'targeted', type: 'text', title: null,
-    content: '价格', extra: null, publishedById: null,
-    direction: 'in', senderUserId: 2, senderUserName: '李四', isRead: true,
-    createdAt: mockDateTime(), status: 'sent', scheduledAt: null, convUserId: 2,
+    id: 5,
+    channelId: 3,
+    audienceType: 'targeted',
+    type: 'text',
+    title: null,
+    content: '价格',
+    extra: null,
+    publishedById: null,
+    direction: 'in',
+    senderUserId: 2,
+    senderUserName: '李四',
+    isRead: true,
+    createdAt: mockDateTime(),
+    status: 'sent',
+    scheduledAt: null,
+    convUserId: 2,
   },
   {
-    id: 6, channelId: 3, audienceType: 'targeted', type: 'text', title: null,
-    content: '我们提供免费版与企业版，详情见官网定价页。', extra: null, publishedById: null,
-    direction: 'out', senderUserId: null, senderUserName: null, isRead: true,
-    createdAt: mockDateTime(), status: 'sent', scheduledAt: null, convUserId: 2,
+    id: 6,
+    channelId: 3,
+    audienceType: 'targeted',
+    type: 'text',
+    title: null,
+    content: '我们提供免费版与企业版，详情见官网定价页。',
+    extra: null,
+    publishedById: null,
+    direction: 'out',
+    senderUserId: null,
+    senderUserName: null,
+    isRead: true,
+    createdAt: mockDateTime(),
+    status: 'sent',
+    scheduledAt: null,
+    convUserId: 2,
   },
   {
-    id: 7, channelId: 3, audienceType: 'targeted', type: 'text', title: null,
-    content: '您好，我是客服小王，企业版可享受专属对接，需要我详细介绍吗？', extra: null, publishedById: 1,
-    direction: 'out', senderUserId: 1, senderUserName: '超级管理员', isRead: true,
-    createdAt: mockDateTime(), status: 'sent', scheduledAt: null, convUserId: 2,
+    id: 7,
+    channelId: 3,
+    audienceType: 'targeted',
+    type: 'text',
+    title: null,
+    content: '您好，我是客服小王，企业版可享受专属对接，需要我详细介绍吗？',
+    extra: null,
+    publishedById: 1,
+    direction: 'out',
+    senderUserId: 1,
+    senderUserName: '超级管理员',
+    isRead: true,
+    createdAt: mockDateTime(),
+    status: 'sent',
+    scheduledAt: null,
+    convUserId: 2,
   },
   // 用户「王五」(id=3) 的会话（待回复）
   {
-    id: 8, channelId: 3, audienceType: 'targeted', type: 'text', title: null,
-    content: '人工', extra: null, publishedById: null,
-    direction: 'in', senderUserId: 3, senderUserName: '王五', isRead: true,
-    createdAt: mockDateTime(), status: 'sent', scheduledAt: null, convUserId: 3,
+    id: 8,
+    channelId: 3,
+    audienceType: 'targeted',
+    type: 'text',
+    title: null,
+    content: '人工',
+    extra: null,
+    publishedById: null,
+    direction: 'in',
+    senderUserId: 3,
+    senderUserName: '王五',
+    isRead: true,
+    createdAt: mockDateTime(),
+    status: 'sent',
+    scheduledAt: null,
+    convUserId: 3,
   },
   {
-    id: 9, channelId: 3, audienceType: 'targeted', type: 'text', title: null,
-    content: '正在为您转接人工客服，请稍候…', extra: null, publishedById: null,
-    direction: 'out', senderUserId: null, senderUserName: null, isRead: true,
-    createdAt: mockDateTime(), status: 'sent', scheduledAt: null, convUserId: 3,
+    id: 9,
+    channelId: 3,
+    audienceType: 'targeted',
+    type: 'text',
+    title: null,
+    content: '正在为您转接人工客服，请稍候…',
+    extra: null,
+    publishedById: null,
+    direction: 'out',
+    senderUserId: null,
+    senderUserName: null,
+    isRead: true,
+    createdAt: mockDateTime(),
+    status: 'sent',
+    scheduledAt: null,
+    convUserId: 3,
   },
   // ── 运营号图文（news）群发示例（channel 3 广播，所有订阅用户可见） ──────────
   {
@@ -142,14 +240,22 @@ export const mockChannelMessages: MockChannelMessage[] = [
 ];
 
 let nextMessageId = 100;
-export function getNextChannelMessageId() { return nextMessageId++; }
+export function getNextChannelMessageId() {
+  return nextMessageId++;
+}
 
 /** 运营号底部菜单（channel 3） */
 export const mockChannelMenus: ChannelMenu[] = [
   { id: 1, channelId: 3, parentId: null, name: '产品介绍', type: 'click', value: '产品介绍', sort: 0 },
   { id: 2, channelId: 3, parentId: null, name: '帮助中心', type: 'view', value: 'https://example.com/help', sort: 1 },
   {
-    id: 3, channelId: 3, parentId: null, name: '更多', type: 'click', value: null, sort: 2,
+    id: 3,
+    channelId: 3,
+    parentId: null,
+    name: '更多',
+    type: 'click',
+    value: null,
+    sort: 2,
     children: [
       { id: 4, channelId: 3, parentId: 3, name: '联系人工', type: 'click', value: '人工', sort: 0 },
       { id: 5, channelId: 3, parentId: 3, name: '访问官网', type: 'view', value: 'https://example.com', sort: 1 },
@@ -159,14 +265,72 @@ export const mockChannelMenus: ChannelMenu[] = [
 
 /** 运营号自动回复规则（channel 3） */
 export const mockChannelAutoReplies: ChannelAutoReply[] = [
-  { id: 1, channelId: 3, matchType: 'subscribe', keyword: null, keywordMode: 'contains', replyType: 'text', replyContent: '欢迎关注智能客服！发送「价格」「人工」试试。', replyExtra: null, hitCount: 12, status: 'enabled', sort: 0, createdAt: mockDateTime(), updatedAt: mockDateTime() },
-  { id: 2, channelId: 3, matchType: 'keyword', keyword: '价格', keywordMode: 'contains', replyType: 'text', replyContent: '我们提供免费版与企业版，详情见官网定价页。', replyExtra: null, hitCount: 34, status: 'enabled', sort: 1, createdAt: mockDateTime(), updatedAt: mockDateTime() },
-  { id: 3, channelId: 3, matchType: 'keyword', keyword: '人工', keywordMode: 'exact', replyType: 'text', replyContent: '正在为您转接人工客服，请稍候…', replyExtra: null, hitCount: 21, status: 'enabled', sort: 2, createdAt: mockDateTime(), updatedAt: mockDateTime() },
-  { id: 4, channelId: 3, matchType: 'default', keyword: null, keywordMode: 'contains', replyType: 'text', replyContent: '已收到您的消息，客服会尽快回复。', replyExtra: null, hitCount: 8, status: 'enabled', sort: 3, createdAt: mockDateTime(), updatedAt: mockDateTime() },
+  {
+    id: 1,
+    channelId: 3,
+    matchType: 'subscribe',
+    keyword: null,
+    keywordMode: 'contains',
+    replyType: 'text',
+    replyContent: '欢迎关注智能客服！发送「价格」「人工」试试。',
+    replyExtra: null,
+    hitCount: 12,
+    status: 'enabled',
+    sort: 0,
+    createdAt: mockDateTime(),
+    updatedAt: mockDateTime(),
+  },
+  {
+    id: 2,
+    channelId: 3,
+    matchType: 'keyword',
+    keyword: '价格',
+    keywordMode: 'contains',
+    replyType: 'text',
+    replyContent: '我们提供免费版与企业版，详情见官网定价页。',
+    replyExtra: null,
+    hitCount: 34,
+    status: 'enabled',
+    sort: 1,
+    createdAt: mockDateTime(),
+    updatedAt: mockDateTime(),
+  },
+  {
+    id: 3,
+    channelId: 3,
+    matchType: 'keyword',
+    keyword: '人工',
+    keywordMode: 'exact',
+    replyType: 'text',
+    replyContent: '正在为您转接人工客服，请稍候…',
+    replyExtra: null,
+    hitCount: 21,
+    status: 'enabled',
+    sort: 2,
+    createdAt: mockDateTime(),
+    updatedAt: mockDateTime(),
+  },
+  {
+    id: 4,
+    channelId: 3,
+    matchType: 'default',
+    keyword: null,
+    keywordMode: 'contains',
+    replyType: 'text',
+    replyContent: '已收到您的消息，客服会尽快回复。',
+    replyExtra: null,
+    hitCount: 8,
+    status: 'enabled',
+    sort: 3,
+    createdAt: mockDateTime(),
+    updatedAt: mockDateTime(),
+  },
 ];
 
 let nextAutoReplyId = 100;
-export function getNextAutoReplyId() { return nextAutoReplyId++; }
+export function getNextAutoReplyId() {
+  return nextAutoReplyId++;
+}
 
 /** 客服快捷回复（channelId 为 null = 全局，所有运营号通用） */
 export const mockChannelQuickReplies: ChannelQuickReply[] = SEED_CHANNEL_QUICK_REPLIES.map((q, i) => ({
@@ -181,7 +345,9 @@ export const mockChannelQuickReplies: ChannelQuickReply[] = SEED_CHANNEL_QUICK_R
 }));
 
 let nextQuickReplyId = 100;
-export function getNextQuickReplyId() { return nextQuickReplyId++; }
+export function getNextQuickReplyId() {
+  return nextQuickReplyId++;
+}
 
 function buildChannel(seed: (typeof SEED_CHANNELS)[number]): Channel {
   const msgs = mockChannelMessages.filter((m) => m.channelId === seed.id);
@@ -234,7 +400,9 @@ export const mockChannels: Channel[] = [
     builtin: false,
     status: 'enabled',
     unreadCount: 0,
-    lastMessage: mockChannelMessages.filter((m) => m.channelId === 3 && m.convUserId === MOCK_CURRENT_USER_ID).slice(-1)[0] ?? null,
+    lastMessage:
+      mockChannelMessages.filter((m) => m.channelId === 3 && m.convUserId === MOCK_CURRENT_USER_ID).slice(-1)[0] ??
+      null,
     isMuted: false,
     isSubscribed: true,
     tenantId: null,
@@ -256,16 +424,36 @@ export const MOCK_SUBSCRIBER_USERS: { userId: number; name: string; avatar: stri
 /** 群发消息模板（mock，内存可增删改） */
 export const mockChannelTemplates: ChannelMessageTemplate[] = [
   {
-    id: 1, name: '节日问候（文本）', type: 'text', title: null,
-    content: '亲爱的用户，节日快乐！感谢您一直以来的支持与陪伴。', extra: null,
-    createdAt: mockDateTime(), updatedAt: mockDateTime(),
+    id: 1,
+    name: '节日问候（文本）',
+    type: 'text',
+    title: null,
+    content: '亲爱的用户，节日快乐！感谢您一直以来的支持与陪伴。',
+    extra: null,
+    createdAt: mockDateTime(),
+    updatedAt: mockDateTime(),
   },
   {
-    id: 2, name: '版本更新公告（图文）', type: 'news', title: '产品版本更新',
+    id: 2,
+    name: '版本更新公告（图文）',
+    type: 'news',
+    title: '产品版本更新',
     content: '',
-    extra: { card: { title: '产品 v2.0 重磅上线', text: '全新界面与多项体验优化，点击查看详情。', cover: null, actions: [{ key: 'open', label: '查看详情', action: 'link', url: 'https://example.com/changelog' }], source: '图文', status: null } },
-    createdAt: mockDateTime(), updatedAt: mockDateTime(),
+    extra: {
+      card: {
+        title: '产品 v2.0 重磅上线',
+        text: '全新界面与多项体验优化，点击查看详情。',
+        cover: null,
+        actions: [{ key: 'open', label: '查看详情', action: 'link', url: 'https://example.com/changelog' }],
+        source: '图文',
+        status: null,
+      },
+    },
+    createdAt: mockDateTime(),
+    updatedAt: mockDateTime(),
   },
 ];
 let nextTemplateId = 3;
-export function getNextTemplateId() { return nextTemplateId++; }
+export function getNextTemplateId() {
+  return nextTemplateId++;
+}

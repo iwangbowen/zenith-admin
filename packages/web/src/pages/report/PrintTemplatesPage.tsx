@@ -23,14 +23,26 @@ import {
 } from '@/hooks/queries/report-print';
 import PrintPreviewModal from './PrintPreviewModal';
 import { REPORT_PRINT_ENTITY_KIND_LABELS, reportPrintContract } from '@zenith/shared/report';
-import type { CreateReportPrintTemplateInput, ReportPrintRenderResult, ReportPrintSourceType, ReportPrintTemplate, UpdateReportPrintTemplateInput } from '@zenith/shared/report';
+import type {
+  CreateReportPrintTemplateInput,
+  ReportPrintRenderResult,
+  ReportPrintSourceType,
+  ReportPrintTemplate,
+  UpdateReportPrintTemplateInput,
+} from '@zenith/shared/report';
 import type { ExportJobFormat } from '@zenith/shared/tasks';
 import { useDictItems } from '@/hooks/useDictItems';
 import { ReportFolderFilter, ReportOwnerFilter } from './report-filters';
 import { ReportOwnerFolderFields } from './report-form-fields';
 import { useReportOwnerFolderOptions } from './report-lookups';
 import { BatchStatusButtons, CreateButton } from '@/components/toolbar-controls';
-import { batchStatusHandler, deleteAction, ListSearchToolbar, useStatusToggle, useRowSelection } from '@/components/list-page';
+import {
+  batchStatusHandler,
+  deleteAction,
+  ListSearchToolbar,
+  useStatusToggle,
+  useRowSelection,
+} from '@/components/list-page';
 import { useListPage } from '@/hooks/useListPage';
 import { EditFormModal } from '@/components/EditFormModal';
 
@@ -55,7 +67,11 @@ export default function PrintTemplatesPage() {
   const [previewResult, setPreviewResult] = useState<ReportPrintRenderResult | null>(null);
   const [previewParams, setPreviewParams] = useState<Record<string, unknown>>({});
   const [paramDialogVisible, setParamDialogVisible] = useState(false);
-  const [paramDialogContext, setParamDialogContext] = useState<{ record: ReportPrintTemplate; mode: 'preview' | 'export'; format?: ExportJobFormat } | null>(null);
+  const [paramDialogContext, setParamDialogContext] = useState<{
+    record: ReportPrintTemplate;
+    mode: 'preview' | 'export';
+    format?: ExportJobFormat;
+  } | null>(null);
 
   const { userOptions, folderOptions } = useReportOwnerFolderOptions('print_template');
   const datasetsQuery = useReportDesignerDatasets();
@@ -68,12 +84,20 @@ export default function PrintTemplatesPage() {
   const renderMutation = useRenderReportPrintTemplate();
   const exportRunner = useExportJobRunner();
   const statusToggle = useStatusToggle<ReportPrintTemplate>({
-    toggle: (record, checked) => toggleStatusMutation.mutateAsync({ id: record.id, values: { status: checked ? 'enabled' : 'disabled' } }),
-    confirmDisable: (record) => ({ title: '确认停用', content: `停用后「${record.name}」将不可用于打印报表，确认停用？` }),
+    toggle: (record, checked) =>
+      toggleStatusMutation.mutateAsync({ id: record.id, values: { status: checked ? 'enabled' : 'disabled' } }),
+    confirmDisable: (record) => ({
+      title: '确认停用',
+      content: `停用后「${record.name}」将不可用于打印报表，确认停用？`,
+    }),
     disabled: !hasPermission('report:print:update'),
   });
 
-  const printModal = useEditModal<ReportPrintTemplate, Record<string, unknown>, CreateReportPrintTemplateInput | UpdateReportPrintTemplateInput>({
+  const printModal = useEditModal<
+    ReportPrintTemplate,
+    Record<string, unknown>,
+    CreateReportPrintTemplateInput | UpdateReportPrintTemplateInput
+  >({
     entityName: '打印模板',
     save: saveMutation,
     defaults: { status: 'enabled', sourceType: 'dataset' },
@@ -102,7 +126,11 @@ export default function PrintTemplatesPage() {
       };
     },
     onSaved: (saved, { isEdit }) => {
-      if (!isEdit) void navigate({ href: `/report/print/${saved.id}/design`, state: toHistoryState({ tabTitle: `设计·${saved.name}` }) });
+      if (!isEdit)
+        void navigate({
+          href: `/report/print/${saved.id}/design`,
+          state: toHistoryState({ tabTitle: `设计·${saved.name}` }),
+        });
     },
   });
 
@@ -112,16 +140,21 @@ export default function PrintTemplatesPage() {
   }
 
   const handleBatchStatus = batchStatusHandler({
-    selectedRowKeys, clearSelection,
+    selectedRowKeys,
+    clearSelection,
     run: (ids, status) => batchStatusMutation.mutateAsync({ body: { ids, status } }),
-    confirm: 'always', entity: '个打印模板',
+    confirm: 'always',
+    entity: '个打印模板',
   });
 
   async function runPreview(record: ReportPrintTemplate, values: Record<string, unknown>) {
     setPreviewVisible(true);
     setPreviewResult(null);
     setPreviewParams(values);
-    const result = await renderMutation.mutateAsync({ params: { id: record.id }, body: { params: values, limit: 300 } });
+    const result = await renderMutation.mutateAsync({
+      params: { id: record.id },
+      body: { params: values, limit: 300 },
+    });
     setPreviewResult(result);
   }
 
@@ -186,16 +219,32 @@ export default function PrintTemplatesPage() {
 
   const columns: ColumnProps<ReportPrintTemplate>[] = [
     {
-      title: '名称', dataIndex: 'name', minWidth: 200, ...sortColumn('name'),
-      render: (v: string, record: ReportPrintTemplate) => hasPermission('report:print:list') && record.sourceType !== 'entity' ? (
-        <Typography.Text link ellipsis={{ showTooltip: true }} onClick={() => void openPreview(record)}>{v}</Typography.Text>
-      ) : renderEllipsis(v),
+      title: '名称',
+      dataIndex: 'name',
+      minWidth: 200,
+      ...sortColumn('name'),
+      render: (v: string, record: ReportPrintTemplate) =>
+        hasPermission('report:print:list') && record.sourceType !== 'entity' ? (
+          <Typography.Text link ellipsis={{ showTooltip: true }} onClick={() => void openPreview(record)}>
+            {v}
+          </Typography.Text>
+        ) : (
+          renderEllipsis(v)
+        ),
     },
     {
-      title: '数据来源', dataIndex: 'datasetName', width: 160,
-      render: (v: string | null, record: ReportPrintTemplate) => record.sourceType === 'entity'
-        ? <Typography.Text>{REPORT_PRINT_ENTITY_KIND_LABELS[record.entityKind ?? 'workflow_instance']}{record.entityRefId ? '' : '（通用）'}</Typography.Text>
-        : renderEllipsis(v ?? ''),
+      title: '数据来源',
+      dataIndex: 'datasetName',
+      width: 160,
+      render: (v: string | null, record: ReportPrintTemplate) =>
+        record.sourceType === 'entity' ? (
+          <Typography.Text>
+            {REPORT_PRINT_ENTITY_KIND_LABELS[record.entityKind ?? 'workflow_instance']}
+            {record.entityRefId ? '' : '（通用）'}
+          </Typography.Text>
+        ) : (
+          renderEllipsis(v ?? '')
+        ),
     },
     { title: '负责人', dataIndex: 'ownerName', width: 180, render: (v: string | null) => renderEllipsis(v) },
     { title: '目录', dataIndex: 'folderName', width: 140, render: (v: string | null) => v || EMPTY_PLACEHOLDER },
@@ -206,17 +255,67 @@ export default function PrintTemplatesPage() {
       width: 240,
       desktopInlineKeys: ['design', 'preview', 'edit'],
       actions: (record) => [
-        ...(hasPermission('report:print:update') ? [{ key: 'design', label: '设计', onClick: () => void navigate({ href: `/report/print/${record.id}/design`, state: toHistoryState({ tabTitle: `设计·${record.name}` }) }) }] : []),
+        ...(hasPermission('report:print:update')
+          ? [
+              {
+                key: 'design',
+                label: '设计',
+                onClick: () =>
+                  void navigate({
+                    href: `/report/print/${record.id}/design`,
+                    state: toHistoryState({ tabTitle: `设计·${record.name}` }),
+                  }),
+              },
+            ]
+          : []),
         // 实体模板没有数据集可取数：预览 / 导出在审批实例详情或设计器的样例预览中进行
-        ...(hasPermission('report:print:list') && record.sourceType !== 'entity' ? [{ key: 'preview', label: '预览', onClick: () => void openPreview(record) }] : []),
-        ...(hasPermission('report:print:update') ? [{ key: 'edit', label: '编辑', onClick: () => { setDialogSourceType(record.sourceType); printModal.openEdit(record); } }] : []),
-        { key: 'governance', label: '权限与转移', onClick: () => void navigate({ href: `/report/governance?resourceType=print_template&resourceId=${record.id}` }) },
-        ...(hasPermission('report:print:create') ? [{ key: 'clone', label: '复制', onClick: () => void handleClone(record) }] : []),
-        ...(hasPermission('report:print:list') && record.sourceType !== 'entity' ? [
-          { key: 'exportXlsx', label: '导出 XLSX', dividerBefore: true, loading: exportRunner.isPending, onClick: () => handleExport(record, 'xlsx') },
-          { key: 'exportPdf', label: '导出 PDF', loading: exportRunner.isPending, onClick: () => handleExport(record, 'pdf') },
-          { key: 'exportDocx', label: '导出 Word', loading: exportRunner.isPending, onClick: () => handleExport(record, 'docx') },
-        ] : []),
+        ...(hasPermission('report:print:list') && record.sourceType !== 'entity'
+          ? [{ key: 'preview', label: '预览', onClick: () => void openPreview(record) }]
+          : []),
+        ...(hasPermission('report:print:update')
+          ? [
+              {
+                key: 'edit',
+                label: '编辑',
+                onClick: () => {
+                  setDialogSourceType(record.sourceType);
+                  printModal.openEdit(record);
+                },
+              },
+            ]
+          : []),
+        {
+          key: 'governance',
+          label: '权限与转移',
+          onClick: () =>
+            void navigate({ href: `/report/governance?resourceType=print_template&resourceId=${record.id}` }),
+        },
+        ...(hasPermission('report:print:create')
+          ? [{ key: 'clone', label: '复制', onClick: () => void handleClone(record) }]
+          : []),
+        ...(hasPermission('report:print:list') && record.sourceType !== 'entity'
+          ? [
+              {
+                key: 'exportXlsx',
+                label: '导出 XLSX',
+                dividerBefore: true,
+                loading: exportRunner.isPending,
+                onClick: () => handleExport(record, 'xlsx'),
+              },
+              {
+                key: 'exportPdf',
+                label: '导出 PDF',
+                loading: exportRunner.isPending,
+                onClick: () => handleExport(record, 'pdf'),
+              },
+              {
+                key: 'exportDocx',
+                label: '导出 Word',
+                loading: exportRunner.isPending,
+                onClick: () => handleExport(record, 'docx'),
+              },
+            ]
+          : []),
         {
           ...deleteAction({
             hidden: !hasPermission('report:print:delete'),
@@ -230,9 +329,10 @@ export default function PrintTemplatesPage() {
     }),
   ];
 
-  const batchStatusButtons = selectedRowKeys.length > 0 && hasPermission('report:print:update') ? (
-    <BatchStatusButtons count={selectedRowKeys.length} onChange={handleBatchStatus} />
-  ) : null;
+  const batchStatusButtons =
+    selectedRowKeys.length > 0 && hasPermission('report:print:update') ? (
+      <BatchStatusButtons count={selectedRowKeys.length} onChange={handleBatchStatus} />
+    ) : null;
 
   return (
     <div className="page-container">
@@ -243,7 +343,15 @@ export default function PrintTemplatesPage() {
           ownerId: (p) => <ReportOwnerFilter items={userOptions} {...p.bind('ownerId')} />,
           folderId: (p) => <ReportFolderFilter items={folderOptions} {...p.bind('folderId')} />,
         }}
-        create={<CreateButton permission="report:print:create" onClick={() => { setDialogSourceType('dataset'); printModal.openCreate(); }} />}
+        create={
+          <CreateButton
+            permission="report:print:create"
+            onClick={() => {
+              setDialogSourceType('dataset');
+              printModal.openCreate();
+            }}
+          />
+        }
         actions={batchStatusButtons}
         filterTitle="打印模板筛选"
       />
@@ -254,8 +362,22 @@ export default function PrintTemplatesPage() {
         {...tableProps}
       />
 
-      <EditFormModal modal={printModal} width={560} formProps={{ onValueChange: (values: Record<string, unknown>) => setDialogSourceType(values.sourceType === 'entity' ? 'entity' : 'dataset') }}>
-        <Form.Input field="name" label="名称" rules={[{ required: true, message: '请输入名称' }]} maxLength={64} showClear placeholder="如：销售出库单" />
+      <EditFormModal
+        modal={printModal}
+        width={560}
+        formProps={{
+          onValueChange: (values: Record<string, unknown>) =>
+            setDialogSourceType(values.sourceType === 'entity' ? 'entity' : 'dataset'),
+        }}
+      >
+        <Form.Input
+          field="name"
+          label="名称"
+          rules={[{ required: true, message: '请输入名称' }]}
+          maxLength={64}
+          showClear
+          placeholder="如：销售出库单"
+        />
         <ReportOwnerFolderFields userOptions={userOptions} folderOptions={folderOptions} />
         <Form.RadioGroup
           field="sourceType"
@@ -277,8 +399,7 @@ export default function PrintTemplatesPage() {
             showClear
           />
         </div>
-        <Form.Select field="status" label="状态" style={{ width: '100%' }}
-          optionList={statusOptions} />
+        <Form.Select field="status" label="状态" style={{ width: '100%' }} optionList={statusOptions} />
         <Form.TextArea field="remark" label="备注" maxLength={256} autosize={{ minRows: 1, maxRows: 3 }} />
       </EditFormModal>
 

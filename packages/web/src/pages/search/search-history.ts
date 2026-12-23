@@ -16,7 +16,7 @@ export function searchHistoryLabel(q: string, type?: GlobalSearchType): string {
 }
 
 function normalizeType(type: unknown): GlobalSearchType | undefined {
-  return typeof type === 'string' && SEARCH_TYPE_SET.has(type) ? type as GlobalSearchType : undefined;
+  return typeof type === 'string' && SEARCH_TYPE_SET.has(type) ? (type as GlobalSearchType) : undefined;
 }
 
 /** 把 localStorage / 调用方传入的任意值收敛为合法的历史条目；label 始终按当前类型文案重建。 */
@@ -34,10 +34,13 @@ export function searchHistoryEntryKey(entry: SearchHistoryEntry): string {
 }
 
 function sameSearchHistory(a: readonly SearchHistoryEntry[], b: readonly SearchHistoryEntry[]): boolean {
-  return a.length === b.length && a.every((entry, index) => {
-    const other = b[index];
-    return other != null && entry.q === other.q && entry.type === other.type;
-  });
+  return (
+    a.length === b.length &&
+    a.every((entry, index) => {
+      const other = b[index];
+      return other != null && entry.q === other.q && entry.type === other.type;
+    })
+  );
 }
 
 /**
@@ -54,10 +57,7 @@ function isTypingPrefix(candidate: string, wanted: string): boolean {
  * - 丢被后续更长查询覆盖的输入中间态；
  * - 最多保留 limit 条，顺序保持传入时的新→旧。
  */
-export function sanitizeSearchHistory(
-  values: readonly unknown[],
-  limit = SEARCH_HISTORY_LIMIT,
-): SearchHistoryEntry[] {
+export function sanitizeSearchHistory(values: readonly unknown[], limit = SEARCH_HISTORY_LIMIT): SearchHistoryEntry[] {
   const entries: SearchHistoryEntry[] = [];
   const seen = new Set<string>();
   for (const value of values) {
@@ -82,5 +82,5 @@ export function pushSearchHistory(
   const entry = normalizeSearchHistoryEntry(input);
   if (!entry) return values as SearchHistoryEntry[];
   const next = sanitizeSearchHistory([entry, ...values], limit);
-  return sameSearchHistory(values, next) ? values as SearchHistoryEntry[] : next;
+  return sameSearchHistory(values, next) ? (values as SearchHistoryEntry[]) : next;
 }

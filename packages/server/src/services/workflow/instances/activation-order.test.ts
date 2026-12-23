@@ -26,6 +26,6 @@ describe('laterActivationsWhere', () => {
     vi.mocked(tenantScope).mockReturnValue(eq(workflowNodeActivations.tenantId, 17));
     const { sql, params } = dialect.sqlToQuery(laterActivationsWhere(304, 'activation'));
     expect(sql.match(/"tenant_id"/g)).toHaveLength(2);
-    expect(params.filter(value => value === 17)).toHaveLength(2);
+    expect(params.filter((value) => value === 17)).toHaveLength(2);
   });
 });

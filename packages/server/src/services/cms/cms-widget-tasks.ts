@@ -10,21 +10,14 @@ import { cmsWidgetRefs, cmsWidgets } from '../../db/schema';
 import logger from '../../lib/logger';
 import { currentUserOrNull, runWithCurrentUser } from '../../lib/context';
 import { hasPermission } from '../../lib/context';
-import {
-  mapAsyncTask,
-  registerTaskHandler,
-  submitAsyncTask,
-} from '../../lib/task-center';
+import { mapAsyncTask, registerTaskHandler, submitAsyncTask } from '../../lib/task-center';
 import { customPagePath } from './cms-urls';
-import {
-  refreshCustomPageStatic,
-  refreshHomeStatic,
-} from './cms-static.service';
+import { refreshCustomPageStatic, refreshHomeStatic } from './cms-static.service';
 import { triggerCdnPurge } from './cms-cdn.service';
 import {
- deleteCmsWidget,
+  deleteCmsWidget,
   findPublishedWidgetIdsBySource,
- listCmsWidgetUsageTargets,
+  listCmsWidgetUsageTargets,
   offlineCmsWidget,
   publishCmsWidget,
 } from './cms-widgets.service';
@@ -77,7 +70,7 @@ export async function refreshCmsWidgetTargets(
   }
 
   for (const siteId of targetHomeSiteIds) {
-    const site = siteById.get(siteId) ?? await resolveEffectiveCmsSiteRow(siteId).catch(() => null);
+    const site = siteById.get(siteId) ?? (await resolveEffectiveCmsSiteRow(siteId).catch(() => null));
     if (!site) continue;
     if (site.staticMode !== 'dynamic') await refreshHomeStatic(site);
     await invalidateCmsSiteCaches(siteId, ['', 'index.html']);
@@ -100,10 +93,10 @@ async function submitRefreshTask(
   if (widgetIds.length === 0 && homeSiteIds.length === 0) return null;
   let idempotencyKey = options?.eventKey ? `cms-widget-refresh:${options.eventKey}` : null;
   if (options?.debounceBySite) {
-    const widgetSites = widgetIds.length > 0
-      ? await db.select({ siteId: cmsWidgets.siteId }).from(cmsWidgets)
-        .where(inArray(cmsWidgets.id, widgetIds))
-      : [];
+    const widgetSites =
+      widgetIds.length > 0
+        ? await db.select({ siteId: cmsWidgets.siteId }).from(cmsWidgets).where(inArray(cmsWidgets.id, widgetIds))
+        : [];
     const siteIds = [...new Set([...homeSiteIds, ...widgetSites.map((row) => row.siteId)])].sort((a, b) => a - b);
     if (siteIds.length === 0) return null;
     const bucket = Math.floor(Date.now() / 5_000);
@@ -115,7 +108,10 @@ async function submitRefreshTask(
       taskType: 'cms-widget-refresh',
       title: 'CMS 页面部件引用刷新',
       payload: {
-        widgetIds: [], homeSiteIds, siteIds, notBefore,
+        widgetIds: [],
+        homeSiteIds,
+        siteIds,
+        notBefore,
       },
       idempotencyKey,
     });
@@ -137,11 +133,12 @@ export function submitCmsWidgetRefreshSideEffect(input: {
   debounceBySite?: boolean;
 }): void {
   const actor = currentUserOrNull() ?? SYSTEM_USER;
-  void runWithCurrentUser(actor, () => submitRefreshTask(input, {
-    eventKey: input.eventKey,
-    debounceBySite: input.debounceBySite,
-  }))
-    .catch((error) => logger.error('[CMS] 页面部件引用刷新任务提交失败', error));
+  void runWithCurrentUser(actor, () =>
+    submitRefreshTask(input, {
+      eventKey: input.eventKey,
+      debounceBySite: input.debounceBySite,
+    }),
+  ).catch((error) => logger.error('[CMS] 页面部件引用刷新任务提交失败', error));
 }
 
 export function submitCmsWidgetSourceRefreshSideEffect(
@@ -159,16 +156,13 @@ export function submitCmsWidgetSourceRefreshSideEffect(
 export function submitCmsWidgetChannelRefreshSideEffect(channelIds: number[]): void {
   const actor = currentUserOrNull() ?? SYSTEM_USER;
   void runWithCurrentUser(actor, async () => {
-   if (channelIds.length === 0) return;
+    if (channelIds.length === 0) return;
     const widgetIds = await findPublishedWidgetIdsBySource('channel', channelIds);
     await submitRefreshTask({ widgetIds }, { debounceBySite: true });
   }).catch((error) => logger.error('[CMS] 页面部件栏目来源刷新任务提交失败', error));
 }
 
-export async function submitCmsWidgetBatchTask(input: {
-  ids: number[];
-  action: 'publish' | 'offline' | 'delete';
-}) {
+export async function submitCmsWidgetBatchTask(input: { ids: number[]; action: 'publish' | 'offline' | 'delete' }) {
   const permission: Permission = `cms:widget:${input.action}`;
   if (!(await hasPermission(permission))) {
     throw new HTTPException(403, { message: `缺少 ${permission} 权限` });
@@ -213,23 +207,16 @@ export function registerCmsWidgetTaskHandlers(): void {
         if (await ctx.isCancelRequested()) return { pages: 0, homes: 0 };
       }
       const siteWidgetRows = payload.siteIds?.length
-        ? await db.select({ id: cmsWidgets.id }).from(cmsWidgets).where(and(
-            inArray(cmsWidgets.siteId, payload.siteIds),
-            eq(cmsWidgets.status, 'published'),
-          ))
+        ? await db
+            .select({ id: cmsWidgets.id })
+            .from(cmsWidgets)
+            .where(and(inArray(cmsWidgets.siteId, payload.siteIds), eq(cmsWidgets.status, 'published')))
         : [];
-      const widgetIds = [...new Set([
-        ...(payload.widgetIds ?? []),
-        ...siteWidgetRows.map((row) => row.id),
-      ])];
-      return refreshCmsWidgetTargets(
-        widgetIds,
-        payload.homeSiteIds ?? [],
-        async (processed, total, note) => {
-          const state = await ctx.progress({ processed, total, note, checkpoint: { processed } });
-          return state.cancelRequested;
-        },
-      );
+      const widgetIds = [...new Set([...(payload.widgetIds ?? []), ...siteWidgetRows.map((row) => row.id)])];
+      return refreshCmsWidgetTargets(widgetIds, payload.homeSiteIds ?? [], async (processed, total, note) => {
+        const state = await ctx.progress({ processed, total, note, checkpoint: { processed } });
+        return state.cancelRequested;
+      });
     },
   });
 
@@ -245,8 +232,9 @@ export function registerCmsWidgetTaskHandlers(): void {
       const action = payload.action;
       if (!action || ids.length === 0) throw new Error('缺少页面部件批量操作参数');
       const permission: Permission = `cms:widget:${action}`;
-      if (!(await hasPermission(permission))) throw new HTTPException(403, { message: `任务创建者缺少 ${permission} 权限` });
-     let processed = Number(ctx.checkpoint?.processed ?? 0);
+      if (!(await hasPermission(permission)))
+        throw new HTTPException(403, { message: `任务创建者缺少 ${permission} 权限` });
+      let processed = Number(ctx.checkpoint?.processed ?? 0);
       let succeeded = Number(ctx.checkpoint?.succeeded ?? 0);
       let failed = Number(ctx.checkpoint?.failed ?? 0);
       let skipped = Number(ctx.checkpoint?.skipped ?? 0);
@@ -271,12 +259,14 @@ export function registerCmsWidgetTaskHandlers(): void {
           const isBusinessBlock = error instanceof HTTPException && error.status === 409;
           if (isBusinessBlock) skipped += 1;
           else failed += 1;
-          await ctx.reportItems([{
-            key: `widget-${id}`,
-            label: `页面部件 #${id}`,
-            status: isBusinessBlock ? 'skipped' : 'failed',
-            message: error instanceof Error ? error.message.slice(0, 200) : '操作失败',
-          }]);
+          await ctx.reportItems([
+            {
+              key: `widget-${id}`,
+              label: `页面部件 #${id}`,
+              status: isBusinessBlock ? 'skipped' : 'failed',
+              message: error instanceof Error ? error.message.slice(0, 200) : '操作失败',
+            },
+          ]);
         }
         processed = index + 1;
         const state = await ctx.progress({
@@ -289,13 +279,19 @@ export function registerCmsWidgetTaskHandlers(): void {
         if (state.cancelRequested) {
           if (refreshIds.length > 0) await refreshCmsWidgetTargets(refreshIds);
           return {
-            processed, succeeded, failed, skipped,
+            processed,
+            succeeded,
+            failed,
+            skipped,
           };
         }
       }
       if (refreshIds.length > 0) await refreshCmsWidgetTargets(refreshIds);
       return {
-        processed, succeeded, failed, skipped,
+        processed,
+        succeeded,
+        failed,
+        skipped,
       };
     },
   });
@@ -303,8 +299,7 @@ export function registerCmsWidgetTaskHandlers(): void {
 
 export async function removeStaleCmsPageWidgetRefs(pageIds: number[]): Promise<void> {
   if (pageIds.length === 0) return;
-  await db.delete(cmsWidgetRefs).where(and(
-    eq(cmsWidgetRefs.ownerType, 'page'),
-    inArray(cmsWidgetRefs.ownerId, pageIds),
-  ));
+  await db
+    .delete(cmsWidgetRefs)
+    .where(and(eq(cmsWidgetRefs.ownerType, 'page'), inArray(cmsWidgetRefs.ownerId, pageIds)));
 }

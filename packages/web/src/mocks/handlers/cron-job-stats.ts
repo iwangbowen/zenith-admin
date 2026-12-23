@@ -85,72 +85,92 @@ export function buildMockCronJobStats(days: number): CronJobStats {
   const periodLogs = logs.filter(inRange(periodStart, Number.POSITIVE_INFINITY));
   const prevLogs = logs.filter(inRange(prevStart, periodStart));
 
-  const perJob: CronJobStatsPerJob[] = mockCronJobs.map((job) => {
-    const all = logs.filter((l) => l.jobId === job.id);
-    const period = all.filter((l) => l.ts >= periodStart);
-    const prev = all.filter(inRange(prevStart, periodStart));
-    const todayLogs = all.filter((l) => l.ts >= startOfToday);
-    const recent = all.slice(0, RECENT_LIMIT).reverse();
-    const periodDurations = period.map((l) => l.durationMs).filter((d): d is number => d != null);
-    const prevDurations = prev.map((l) => l.durationMs).filter((d): d is number => d != null);
-    const lastFail = all.find((l) => l.status === 'fail' || l.status === 'timeout') ?? null;
-    const lastSuccess = all.find((l) => l.status === 'success') ?? null;
-    const latest = all[0] ?? null;
-    const successCount = period.filter((l) => l.status === 'success').length;
-    const prevSuccessCount = prev.filter((l) => l.status === 'success').length;
-    const enabled = job.status === 'enabled';
-    const [next] = enabled ? nextRuns(job.cronExpression, new Date(now), 1, Number.POSITIVE_INFINITY) : [];
-    return {
-      jobId: job.id,
-      jobName: job.name,
-      handler: job.handler,
-      enabled,
-      cronExpression: job.cronExpression,
-      monitorTimeout: job.monitorTimeout,
-      nextRunAt: next ? mockDateTime(next) : null,
-      lastRunAt: latest?.startedAt ?? null,
-      lastRunStatus: latest?.status ?? null,
-      lastSuccessAt: lastSuccess?.startedAt ?? null,
-      lastFailAt: lastFail?.startedAt ?? null,
-      lastError: lastFail?.errorMessage ?? null,
-      totalRuns: all.length,
-      runs: period.length,
-      successCount,
-      failCount: period.filter((l) => l.status === 'fail').length,
-      timeoutCount: period.filter((l) => l.status === 'timeout').length,
-      retryCount: period.filter((l) => l.trigger === 'retry').length,
-      successRate: cronSuccessRatePercent(successCount, period.length),
-      prevSuccessRate: cronSuccessRatePercent(prevSuccessCount, prev.length),
-      todayRuns: todayLogs.length,
-      todayFailCount: todayLogs.filter((l) => l.status === 'fail').length,
-      avgDurationMs: average(periodDurations),
-      prevAvgDurationMs: average(prevDurations),
-      p95DurationMs: percentile(periodDurations, 0.95),
-      maxDurationMs: periodDurations.length ? Math.max(...periodDurations) : null,
-      avgLatencyMs: average(period.map((l) => l.latencyMs).filter((d): d is number => d != null && d >= 0)),
-      recentResults: recent.map((l) => l.status),
-      recentDurations: recent.map((l) => l.durationMs),
-      consecutiveFails: countConsecutiveFails(recent.map((l) => l.status)),
-    };
-  }).sort((a, b) => b.runs - a.runs || a.jobName.localeCompare(b.jobName));
+  const perJob: CronJobStatsPerJob[] = mockCronJobs
+    .map((job) => {
+      const all = logs.filter((l) => l.jobId === job.id);
+      const period = all.filter((l) => l.ts >= periodStart);
+      const prev = all.filter(inRange(prevStart, periodStart));
+      const todayLogs = all.filter((l) => l.ts >= startOfToday);
+      const recent = all.slice(0, RECENT_LIMIT).reverse();
+      const periodDurations = period.map((l) => l.durationMs).filter((d): d is number => d != null);
+      const prevDurations = prev.map((l) => l.durationMs).filter((d): d is number => d != null);
+      const lastFail = all.find((l) => l.status === 'fail' || l.status === 'timeout') ?? null;
+      const lastSuccess = all.find((l) => l.status === 'success') ?? null;
+      const latest = all[0] ?? null;
+      const successCount = period.filter((l) => l.status === 'success').length;
+      const prevSuccessCount = prev.filter((l) => l.status === 'success').length;
+      const enabled = job.status === 'enabled';
+      const [next] = enabled ? nextRuns(job.cronExpression, new Date(now), 1, Number.POSITIVE_INFINITY) : [];
+      return {
+        jobId: job.id,
+        jobName: job.name,
+        handler: job.handler,
+        enabled,
+        cronExpression: job.cronExpression,
+        monitorTimeout: job.monitorTimeout,
+        nextRunAt: next ? mockDateTime(next) : null,
+        lastRunAt: latest?.startedAt ?? null,
+        lastRunStatus: latest?.status ?? null,
+        lastSuccessAt: lastSuccess?.startedAt ?? null,
+        lastFailAt: lastFail?.startedAt ?? null,
+        lastError: lastFail?.errorMessage ?? null,
+        totalRuns: all.length,
+        runs: period.length,
+        successCount,
+        failCount: period.filter((l) => l.status === 'fail').length,
+        timeoutCount: period.filter((l) => l.status === 'timeout').length,
+        retryCount: period.filter((l) => l.trigger === 'retry').length,
+        successRate: cronSuccessRatePercent(successCount, period.length),
+        prevSuccessRate: cronSuccessRatePercent(prevSuccessCount, prev.length),
+        todayRuns: todayLogs.length,
+        todayFailCount: todayLogs.filter((l) => l.status === 'fail').length,
+        avgDurationMs: average(periodDurations),
+        prevAvgDurationMs: average(prevDurations),
+        p95DurationMs: percentile(periodDurations, 0.95),
+        maxDurationMs: periodDurations.length ? Math.max(...periodDurations) : null,
+        avgLatencyMs: average(period.map((l) => l.latencyMs).filter((d): d is number => d != null && d >= 0)),
+        recentResults: recent.map((l) => l.status),
+        recentDurations: recent.map((l) => l.durationMs),
+        consecutiveFails: countConsecutiveFails(recent.map((l) => l.status)),
+      };
+    })
+    .sort((a, b) => b.runs - a.runs || a.jobName.localeCompare(b.jobName));
 
   const alerts: CronJobAlert[] = [];
   for (const stat of perJob) {
     const job = mockCronJobs.find((j) => j.id === stat.jobId);
     if (!job) continue;
-    const push = (type: CronJobAlert['type'], level: CronJobAlert['level'], message: string, detail: string | null = null) => {
+    const push = (
+      type: CronJobAlert['type'],
+      level: CronJobAlert['level'],
+      message: string,
+      detail: string | null = null,
+    ) => {
       alerts.push({ type, level, jobId: stat.jobId, jobName: stat.jobName, message, detail });
     };
     if (stat.consecutiveFails >= CRON_HEALTH_RULES.consecutiveFailThreshold) {
       push('consecutive_fail', 'danger', `连续失败 ${stat.consecutiveFails} 次`, stat.lastError);
     } else if (isCronLowSuccessRate(stat.successRate, stat.runs)) {
-      push('low_success_rate', 'warning', `成功率仅 ${stat.successRate}%（失败 ${stat.failCount} · 超时 ${stat.timeoutCount} / ${stat.runs} 次）`, stat.lastError);
+      push(
+        'low_success_rate',
+        'warning',
+        `成功率仅 ${stat.successRate}%（失败 ${stat.failCount} · 超时 ${stat.timeoutCount} / ${stat.runs} 次）`,
+        stat.lastError,
+      );
     }
     if (isCronNearTimeout(stat.avgDurationMs, job.monitorTimeout)) {
-      push('near_timeout', 'warning', `平均耗时 ${describeMs(stat.avgDurationMs)}，接近监控超时 ${job.monitorTimeout} 秒，有超时风险`);
+      push(
+        'near_timeout',
+        'warning',
+        `平均耗时 ${describeMs(stat.avgDurationMs)}，接近监控超时 ${job.monitorTimeout} 秒，有超时风险`,
+      );
     }
     if (stat.runs >= CRON_HEALTH_RULES.successRateMinRuns && isCronSlowTail(stat.avgDurationMs, stat.p95DurationMs)) {
-      push('slow_tail', 'info', `最慢 5% 的执行耗时约 ${describeMs(stat.p95DurationMs)}，是平均值 ${describeMs(stat.avgDurationMs)} 的 ${((stat.p95DurationMs ?? 0) / Math.max(stat.avgDurationMs ?? 1, 1)).toFixed(1)} 倍`);
+      push(
+        'slow_tail',
+        'info',
+        `最慢 5% 的执行耗时约 ${describeMs(stat.p95DurationMs)}，是平均值 ${describeMs(stat.avgDurationMs)} 的 ${((stat.p95DurationMs ?? 0) / Math.max(stat.avgDurationMs ?? 1, 1)).toFixed(1)} 倍`,
+      );
     }
     if (stat.enabled && stat.totalRuns === 0) {
       push('never_run', 'info', CRON_ALERT_TYPE_LABELS.never_run, stat.nextRunAt ? `下次执行 ${stat.nextRunAt}` : null);
@@ -164,10 +184,20 @@ export function buildMockCronJobStats(days: number): CronJobStats {
     const key = l.startedAt.slice(0, 10);
     dailyMap.set(key, [...(dailyMap.get(key) ?? []), l]);
   }
-  const dailyStats = [...dailyMap.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([date, list]) => {
-    const s = summarize(list);
-    return { date, total: s.total, successCount: s.successCount, failCount: s.failCount, timeoutCount: s.timeoutCount, avgDurationMs: s.avgDurationMs, p95DurationMs: s.p95DurationMs };
-  });
+  const dailyStats = [...dailyMap.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([date, list]) => {
+      const s = summarize(list);
+      return {
+        date,
+        total: s.total,
+        successCount: s.successCount,
+        failCount: s.failCount,
+        timeoutCount: s.timeoutCount,
+        avgDurationMs: s.avgDurationMs,
+        p95DurationMs: s.p95DurationMs,
+      };
+    });
 
   const dowHourMap = new Map<string, { dow: number; hour: number; total: number; failCount: number }>();
   for (const l of periodLogs) {
@@ -203,7 +233,15 @@ export function buildMockCronJobStats(days: number): CronJobStats {
       const [first, second] = nextRuns(j.cronExpression, new Date(now), 2, Number.POSITIVE_INFINITY);
       if (!first || first.getTime() > deadline) return [];
       const gapMs = second ? second.getTime() - first.getTime() : 0;
-      return [{ jobId: j.id, jobName: j.name, cronExpression: j.cronExpression, at: first, runsPerDay: gapMs > 0 ? Math.max(1, Math.round(DAY_MS / gapMs)) : null }];
+      return [
+        {
+          jobId: j.id,
+          jobName: j.name,
+          cronExpression: j.cronExpression,
+          at: first,
+          runsPerDay: gapMs > 0 ? Math.max(1, Math.round(DAY_MS / gapMs)) : null,
+        },
+      ];
     })
     .sort((a, b) => a.at.getTime() - b.at.getTime())
     .map(({ at, ...rest }) => ({ ...rest, runAt: mockDateTime(at) }));
@@ -227,8 +265,18 @@ export function buildMockCronJobStats(days: number): CronJobStats {
       lastHeartbeatAt: mockDateTimeOffset(-12_000),
       wipCount: logs.filter((l) => l.status === 'running').length,
       warnings: [
-        { type: 'queue_backlog', message: 'Queue cron-jobs has 1,240 queued jobs and 1 active worker', nodeId: 'demo-node:4321', at: mockDateTimeOffset(-6 * 60_000) },
-        { type: 'index_bloat', message: 'Index pgboss.job_i11 has 3.1 live entries per page (threshold 5); a REINDEX is scheduled', nodeId: 'demo-node:4321', at: mockDateTimeOffset(-42 * 60_000) },
+        {
+          type: 'queue_backlog',
+          message: 'Queue cron-jobs has 1,240 queued jobs and 1 active worker',
+          nodeId: 'demo-node:4321',
+          at: mockDateTimeOffset(-6 * 60_000),
+        },
+        {
+          type: 'index_bloat',
+          message: 'Index pgboss.job_i11 has 3.1 live entries per page (threshold 5); a REINDEX is scheduled',
+          nodeId: 'demo-node:4321',
+          at: mockDateTimeOffset(-42 * 60_000),
+        },
       ],
       schemaVersion: 40,
       schemaDriftOk: true,
@@ -273,29 +321,60 @@ export function buildMockCronJobDetailStats(jobId: number, days: number): CronJo
     { label: '>30s', max: Number.POSITIVE_INFINITY },
   ];
   const jobRow = mockCronJobs.find((j) => j.id === jobId);
-  const nextRuns = jobRow && jobRow.status === 'enabled'
-    ? nextRuns10(jobRow.cronExpression, new Date(now))
-    : [];
+  const nextRuns = jobRow && jobRow.status === 'enabled' ? nextRuns10(jobRow.cronExpression, new Date(now)) : [];
 
   return {
     days,
     job,
     period: summarize(period),
     prevPeriod: summarize(prev),
-    dailyStats: [...dailyMap.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([date, list]) => {
-      const s = summarize(list);
-      return { date, total: s.total, successCount: s.successCount, failCount: s.failCount, timeoutCount: s.timeoutCount, avgDurationMs: s.avgDurationMs, p95DurationMs: s.p95DurationMs };
-    }),
-    runs: period.slice(0, 200).reverse().map((l) => ({
-      logId: l.id, startedAt: l.startedAt, status: l.status, trigger: l.trigger, durationMs: l.durationMs, latencyMs: l.latencyMs,
-    })),
+    dailyStats: [...dailyMap.entries()]
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([date, list]) => {
+        const s = summarize(list);
+        return {
+          date,
+          total: s.total,
+          successCount: s.successCount,
+          failCount: s.failCount,
+          timeoutCount: s.timeoutCount,
+          avgDurationMs: s.avgDurationMs,
+          p95DurationMs: s.p95DurationMs,
+        };
+      }),
+    runs: period
+      .slice(0, 200)
+      .reverse()
+      .map((l) => ({
+        logId: l.id,
+        startedAt: l.startedAt,
+        status: l.status,
+        trigger: l.trigger,
+        durationMs: l.durationMs,
+        latencyMs: l.latencyMs,
+      })),
     latencyBuckets: buckets.map((b, i) => ({
       bucket: b.label,
-      count: period.filter((l) => l.latencyMs != null && l.latencyMs >= 0 && l.latencyMs < b.max && (i === 0 || l.latencyMs >= buckets[i - 1].max)).length,
+      count: period.filter(
+        (l) =>
+          l.latencyMs != null &&
+          l.latencyMs >= 0 &&
+          l.latencyMs < b.max &&
+          (i === 0 || l.latencyMs >= buckets[i - 1].max),
+      ).length,
     })),
-    recentErrors: period.filter((l) => l.status === 'fail' || l.status === 'timeout').slice(0, 10).map((l) => ({
-      logId: l.id, startedAt: l.startedAt, status: l.status, trigger: l.trigger, attempt: l.attempt, durationMs: l.durationMs, message: l.errorMessage ?? '',
-    })),
+    recentErrors: period
+      .filter((l) => l.status === 'fail' || l.status === 'timeout')
+      .slice(0, 10)
+      .map((l) => ({
+        logId: l.id,
+        startedAt: l.startedAt,
+        status: l.status,
+        trigger: l.trigger,
+        attempt: l.attempt,
+        durationMs: l.durationMs,
+        message: l.errorMessage ?? '',
+      })),
     nextRuns,
   };
 }

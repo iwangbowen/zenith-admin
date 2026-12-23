@@ -3,7 +3,14 @@ import { HTTPException } from 'hono/http-exception';
 import { createHash } from 'node:crypto';
 import { allocateBusinessNumber, attachBusinessNumber } from '../platform/numbering-runtime';
 import { db } from '../../db';
-import { paymentOrders, paymentRefunds, paymentSharingOrders, type PaymentChannelConfigRow, type PaymentOrderRow, type PaymentRefundRow } from '../../db/schema';
+import {
+  paymentOrders,
+  paymentRefunds,
+  paymentSharingOrders,
+  type PaymentChannelConfigRow,
+  type PaymentOrderRow,
+  type PaymentRefundRow,
+} from '../../db/schema';
 import { requireRow } from '../../lib/db-assert';
 import { currentUser, currentUserOrNull, setAuditSubjects } from '../../lib/context';
 import { tenantCondition, exactTenantCondition } from '../../lib/tenant';
@@ -17,7 +24,20 @@ import { buildPaymentEventPayload } from './payment-events';
 import { lockPaymentMemberForActivityWithin } from '../member/member-activity';
 import { assertPaymentEngineConfig } from './payment-channel-config-resolver';
 import type { DbTransaction } from '../../db/types';
-import { errMessage, assertNotifyUrl, buildAdapterContext, assertPaymentOperation, loadOrderConfig, getOrderRowByNo, recomputeOrderRefundState, markRefundFailed, mapRefund, isMemberPaymentBusiness, settleRefundSuccess, calcLockedRefundAmount } from './context';
+import {
+  errMessage,
+  assertNotifyUrl,
+  buildAdapterContext,
+  assertPaymentOperation,
+  loadOrderConfig,
+  getOrderRowByNo,
+  recomputeOrderRefundState,
+  markRefundFailed,
+  mapRefund,
+  isMemberPaymentBusiness,
+  settleRefundSuccess,
+  calcLockedRefundAmount,
+} from './context';
 
 /** 执行渠道退款并落库（审批通过或免审批后调用）。失败时回滚订单状态并抛出。 */
 export async function executeChannelRefund(
@@ -33,9 +53,16 @@ export async function executeChannelRefund(
       await approveWechatComplaintBeforeRefund(refundRow.refundNo, refundRow.tenantId);
     } catch (err) {
       const message = `微信投诉退款审批待同步：${errMessage(err)}`.slice(0, 500);
-      await db.update(paymentRefunds).set({ errorMessage: message }).where(and(
-        eq(paymentRefunds.id, refundRow.id), eq(paymentRefunds.status, 'processing'), isNull(paymentRefunds.channelSubmittedAt),
-      ));
+      await db
+        .update(paymentRefunds)
+        .set({ errorMessage: message })
+        .where(
+          and(
+            eq(paymentRefunds.id, refundRow.id),
+            eq(paymentRefunds.status, 'processing'),
+            isNull(paymentRefunds.channelSubmittedAt),
+          ),
+        );
       return { refundNo: refundRow.refundNo, status: 'processing' };
     }
   }
@@ -50,10 +77,20 @@ export async function executeChannelRefund(
         submitAttempts: sql`${paymentRefunds.submitAttempts} + 1`,
         unknownSince: null,
       })
-      .where(and(eq(paymentRefunds.id, refundRow.id), eq(paymentRefunds.status, 'processing'), isNull(paymentRefunds.channelSubmittedAt)))
+      .where(
+        and(
+          eq(paymentRefunds.id, refundRow.id),
+          eq(paymentRefunds.status, 'processing'),
+          isNull(paymentRefunds.channelSubmittedAt),
+        ),
+      )
       .returning({ id: paymentRefunds.id });
     if (!claimed) {
-      const [current] = await db.select({ status: paymentRefunds.status }).from(paymentRefunds).where(eq(paymentRefunds.id, refundRow.id)).limit(1);
+      const [current] = await db
+        .select({ status: paymentRefunds.status })
+        .from(paymentRefunds)
+        .where(eq(paymentRefunds.id, refundRow.id))
+        .limit(1);
       return { refundNo: refundRow.refundNo, status: current?.status ?? 'unknown' };
     }
     const res = await getAdapter(order.channel).refund(ctx, order, refundRow);
@@ -62,12 +99,20 @@ export async function executeChannelRefund(
       // 单事务收口：退款单置 success + 订单状态流转 + refund.succeeded 事件原子持久化
       await settleRefundSuccess(order, refundRow, { channelRefundNo: res.channelRefundNo ?? null });
     } else if (res.status === 'failed') {
-      await db.update(paymentRefunds).set({ channelRefundNo: res.channelRefundNo ?? null }).where(eq(paymentRefunds.id, refundRow.id));
+      await db
+        .update(paymentRefunds)
+        .set({ channelRefundNo: res.channelRefundNo ?? null })
+        .where(eq(paymentRefunds.id, refundRow.id));
       await markRefundFailed(order, refundRow, '渠道退款失败');
     } else {
       await db
         .update(paymentRefunds)
-        .set({ status: res.status, channelRefundNo: res.channelRefundNo ?? null, refundedAt: null, version: sql`${paymentRefunds.version} + 1` })
+        .set({
+          status: res.status,
+          channelRefundNo: res.channelRefundNo ?? null,
+          refundedAt: null,
+          version: sql`${paymentRefunds.version} + 1`,
+        })
         .where(and(eq(paymentRefunds.id, refundRow.id), inArray(paymentRefunds.status, ['pending', 'processing'])));
     }
     return { refundNo: refundRow.refundNo, status: res.status };
@@ -80,11 +125,13 @@ export async function executeChannelRefund(
         errorMessage: `渠道结果待确认：${errMessage(err)}`.slice(0, 500),
         version: sql`${paymentRefunds.version} + 1`,
       })
-      .where(and(
-        eq(paymentRefunds.id, refundRow.id),
-        eq(paymentRefunds.version, refundRow.version),
-        inArray(paymentRefunds.status, ['pending', 'processing']),
-      ))
+      .where(
+        and(
+          eq(paymentRefunds.id, refundRow.id),
+          eq(paymentRefunds.version, refundRow.version),
+          inArray(paymentRefunds.status, ['pending', 'processing']),
+        ),
+      )
       .returning({ status: paymentRefunds.status });
     if (unknownRefund) return { refundNo: refundRow.refundNo, status: unknownRefund.status };
     const [latest] = await db
@@ -103,11 +150,15 @@ async function refundApprovalThreshold(tenantId: number | null): Promise<number>
 }
 
 function hashRefundRequest(input: CreateRefundInput): string {
-  return createHash('sha256').update(JSON.stringify({
-    orderNo: input.orderNo,
-    refundAmount: input.refundAmount,
-    reason: input.reason?.trim() || null,
-  })).digest('hex');
+  return createHash('sha256')
+    .update(
+      JSON.stringify({
+        orderNo: input.orderNo,
+        refundAmount: input.refundAmount,
+        reason: input.reason?.trim() || null,
+      }),
+    )
+    .digest('hex');
 }
 
 async function findIdempotentRefund(order: PaymentOrderRow, idempotencyKey: string): Promise<PaymentRefundRow | null> {
@@ -115,21 +166,19 @@ async function findIdempotentRefund(order: PaymentOrderRow, idempotencyKey: stri
   const [row] = await db
     .select()
     .from(paymentRefunds)
-    .where(and(
-      eq(paymentRefunds.orderId, order.id),
-      eq(paymentRefunds.idempotencyKey, idempotencyKey),
-      exactTenant,
-    ))
+    .where(and(eq(paymentRefunds.orderId, order.id), eq(paymentRefunds.idempotencyKey, idempotencyKey), exactTenant))
     .limit(1);
   return row ?? null;
 }
 
-export async function refund(input: CreateRefundInput & {
-  idempotencyKey: string;
-  operatorId?: number;
-  /** Internal domain linkage, committed with the refund before calling the payment provider. */
-  onPersisted?: (tx: DbTransaction, row: PaymentRefundRow) => Promise<void>;
-}): Promise<{ refundNo: string; status: string }> {
+export async function refund(
+  input: CreateRefundInput & {
+    idempotencyKey: string;
+    operatorId?: number;
+    /** Internal domain linkage, committed with the refund before calling the payment provider. */
+    onPersisted?: (tx: DbTransaction, row: PaymentRefundRow) => Promise<void>;
+  },
+): Promise<{ refundNo: string; status: string }> {
   const order = await getOrderRowByNo(input.orderNo);
   setAuditSubjects([{ type: 'payment.order', key: String(order.id), role: 'primary' }], order.tenantId);
   const idempotencyKey = input.idempotencyKey.trim();
@@ -183,11 +232,7 @@ export async function refund(input: CreateRefundInput & {
     const [raced] = await tx
       .select()
       .from(paymentRefunds)
-      .where(and(
-        eq(paymentRefunds.orderId, order.id),
-        eq(paymentRefunds.idempotencyKey, idempotencyKey),
-        exactTenant,
-      ))
+      .where(and(eq(paymentRefunds.orderId, order.id), eq(paymentRefunds.idempotencyKey, idempotencyKey), exactTenant))
       .limit(1);
     if (raced) {
       if (raced.requestHash !== requestHash) {
@@ -205,8 +250,10 @@ export async function refund(input: CreateRefundInput & {
       throw new HTTPException(400, { message: `退款金额超过可退余额（剩余 ${order.amount - lockedTotal} 分）` });
     }
     const refundNo = await allocateBusinessNumber(tx, {
-      scene: 'payment.refund', tenantId: order.tenantId,
-      allocationKey: `order:${order.id}:request:${idempotencyKey}`, context: { requestHash },
+      scene: 'payment.refund',
+      tenantId: order.tenantId,
+      allocationKey: `order:${order.id}:request:${idempotencyKey}`,
+      context: { requestHash },
     });
     const [row] = await tx
       .insert(paymentRefunds)
@@ -230,7 +277,12 @@ export async function refund(input: CreateRefundInput & {
         tenantId: order.tenantId,
       })
       .returning();
-    await attachBusinessNumber(tx, { scene: 'payment.refund', tenantId: order.tenantId, number: refundNo, businessKey: String(row.id) });
+    await attachBusinessNumber(tx, {
+      scene: 'payment.refund',
+      tenantId: order.tenantId,
+      number: refundNo,
+      businessKey: String(row.id),
+    });
     // 退款申请一经落库即占用可退额度，订单状态统一由全部退款操作重算。
     await recomputeOrderRefundState(tx, order.id);
     await input.onPersisted?.(tx, row);
@@ -246,17 +298,23 @@ export async function refund(input: CreateRefundInput & {
 }
 
 function auditRefundSubjects(row: Pick<PaymentRefundRow, 'id' | 'orderId' | 'tenantId'>): void {
-  setAuditSubjects([
-    { type: 'payment.refund', key: String(row.id), role: 'primary' },
-    { type: 'payment.order', key: String(row.orderId), role: 'related' },
-  ], row.tenantId);
+  setAuditSubjects(
+    [
+      { type: 'payment.refund', key: String(row.id), role: 'primary' },
+      { type: 'payment.order', key: String(row.orderId), role: 'related' },
+    ],
+    row.tenantId,
+  );
 }
 
 /** 审批 / 驳回共用的前置：租户可见的待审批退款单 + 原订单 */
 async function loadPendingRefundForApproval(id: number) {
   const user = currentUser();
-  const [refundRow] = await db.select().from(paymentRefunds)
-    .where(buildWhere(eq(paymentRefunds.id, id), tenantCondition(paymentRefunds, user))).limit(1);
+  const [refundRow] = await db
+    .select()
+    .from(paymentRefunds)
+    .where(buildWhere(eq(paymentRefunds.id, id), tenantCondition(paymentRefunds, user)))
+    .limit(1);
   requireRow(refundRow, '退款记录不存在');
   auditRefundSubjects(refundRow);
   if (refundRow.approvalStatus !== 'pending') throw new HTTPException(400, { message: '该退款单无需审批或已处理' });
@@ -285,7 +343,13 @@ export async function approveRefund(id: number, remark?: string): Promise<{ refu
       approvalRemark: remark ?? null,
       version: sql`${paymentRefunds.version} + 1`,
     })
-    .where(and(eq(paymentRefunds.id, id), eq(paymentRefunds.version, refundRow.version), eq(paymentRefunds.approvalStatus, 'pending')))
+    .where(
+      and(
+        eq(paymentRefunds.id, id),
+        eq(paymentRefunds.version, refundRow.version),
+        eq(paymentRefunds.approvalStatus, 'pending'),
+      ),
+    )
     .returning();
   const approved = requireRow(maybeApproved, '退款审批状态已变化，请刷新后重试', 409);
   await db
@@ -302,8 +366,22 @@ export async function rejectRefund(id: number, remark: string): Promise<void> {
     await tx.execute(sql`SELECT id FROM payment_orders WHERE id = ${order.id} FOR UPDATE`);
     const updated = await tx
       .update(paymentRefunds)
-      .set({ approvalStatus: 'rejected', approverId: user.userId, approvedAt: new Date(), approvalRemark: remark, status: 'failed', errorMessage: '退款审批被驳回', version: sql`${paymentRefunds.version} + 1` })
-      .where(and(eq(paymentRefunds.id, id), eq(paymentRefunds.version, refundRow.version), eq(paymentRefunds.approvalStatus, 'pending')))
+      .set({
+        approvalStatus: 'rejected',
+        approverId: user.userId,
+        approvedAt: new Date(),
+        approvalRemark: remark,
+        status: 'failed',
+        errorMessage: '退款审批被驳回',
+        version: sql`${paymentRefunds.version} + 1`,
+      })
+      .where(
+        and(
+          eq(paymentRefunds.id, id),
+          eq(paymentRefunds.version, refundRow.version),
+          eq(paymentRefunds.approvalStatus, 'pending'),
+        ),
+      )
       .returning({ id: paymentRefunds.id });
     if (updated.length === 0) return null;
     await recomputeOrderRefundState(tx, order.id);
@@ -312,7 +390,11 @@ export async function rejectRefund(id: number, remark: string): Promise<void> {
       type: 'refund.failed',
       orderNo: order.orderNo,
       tenantId: order.tenantId,
-      payload: buildPaymentEventPayload('refund.failed', order, { refundId: refundRow.id, refundNo: refundRow.refundNo, refundAmount: refundRow.refundAmount }),
+      payload: buildPaymentEventPayload('refund.failed', order, {
+        refundId: refundRow.id,
+        refundNo: refundRow.refundNo,
+        refundAmount: refundRow.refundAmount,
+      }),
     });
   });
 }
@@ -323,7 +405,8 @@ export async function syncRefundStatus(
   order: PaymentOrderRow,
   config: PaymentChannelConfigRow,
 ): Promise<PaymentRefundRow> {
-  if (refundRow.status === 'success' || refundRow.status === 'failed' || !refundRow.channelSubmittedAt) return refundRow;
+  if (refundRow.status === 'success' || refundRow.status === 'failed' || !refundRow.channelSubmittedAt)
+    return refundRow;
   assertPaymentEngineConfig(config, { recovery: true });
   await assertPaymentOperation(config, 'refund.query', order.payMethod, order.currency, { recovery: true });
   await db.update(paymentRefunds).set({ lastQueryAt: new Date() }).where(eq(paymentRefunds.id, refundRow.id));
@@ -331,7 +414,10 @@ export async function syncRefundStatus(
 
   if (res.status === 'success') {
     // 单事务收口：退款单置 success + 订单状态流转 + refund.succeeded 事件原子持久化
-    await settleRefundSuccess(order, refundRow, { channelRefundNo: res.channelRefundNo ?? refundRow.channelRefundNo, refundedAt: res.refundedAt ?? new Date() });
+    await settleRefundSuccess(order, refundRow, {
+      channelRefundNo: res.channelRefundNo ?? refundRow.channelRefundNo,
+      refundedAt: res.refundedAt ?? new Date(),
+    });
   } else if (res.status === 'failed') {
     await markRefundFailed(order, refundRow, '渠道退款查单失败');
   } else {
@@ -343,11 +429,13 @@ export async function syncRefundStatus(
         errorMessage: null,
         version: sql`${paymentRefunds.version} + 1`,
       })
-      .where(and(
-        eq(paymentRefunds.id, refundRow.id),
-        eq(paymentRefunds.version, refundRow.version),
-        inArray(paymentRefunds.status, ['pending', 'processing', 'unknown']),
-      ));
+      .where(
+        and(
+          eq(paymentRefunds.id, refundRow.id),
+          eq(paymentRefunds.version, refundRow.version),
+          inArray(paymentRefunds.status, ['pending', 'processing', 'unknown']),
+        ),
+      );
   }
 
   const [latest] = await db.select().from(paymentRefunds).where(eq(paymentRefunds.id, refundRow.id)).limit(1);
@@ -365,12 +453,14 @@ export async function retryUnsubmittedRefunds(): Promise<{ scanned: number; subm
   const rows = await db
     .select()
     .from(paymentRefunds)
-    .where(and(
-      eq(paymentRefunds.status, 'processing'),
-      isNull(paymentRefunds.channelSubmittedAt),
-      inArray(paymentRefunds.approvalStatus, ['none', 'approved']),
-      lt(paymentRefunds.createdAt, cutoff),
-    ))
+    .where(
+      and(
+        eq(paymentRefunds.status, 'processing'),
+        isNull(paymentRefunds.channelSubmittedAt),
+        inArray(paymentRefunds.approvalStatus, ['none', 'approved']),
+        lt(paymentRefunds.createdAt, cutoff),
+      ),
+    )
     .orderBy(paymentRefunds.id)
     .limit(100);
   let submitted = 0;
@@ -392,7 +482,11 @@ export async function retryUnsubmittedRefunds(): Promise<{ scanned: number; subm
 /** 主动向渠道查询退款状态并同步本地（供后台「退款查单」）。 */
 export async function refreshRefundById(id: number): Promise<PaymentRefund> {
   const tc = tenantCondition(paymentRefunds, currentUser());
-  const [refundRow] = await db.select().from(paymentRefunds).where(and(eq(paymentRefunds.id, id), tc)).limit(1);
+  const [refundRow] = await db
+    .select()
+    .from(paymentRefunds)
+    .where(and(eq(paymentRefunds.id, id), tc))
+    .limit(1);
   requireRow(refundRow, '退款记录不存在');
   auditRefundSubjects(refundRow);
   if (refundRow.status === 'success' || refundRow.status === 'failed') return mapRefund(refundRow);

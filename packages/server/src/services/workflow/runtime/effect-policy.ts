@@ -2,12 +2,18 @@ import type { WorkflowNodeConfig, WorkflowTimeoutConfig, WorkflowNodeFailurePoli
 
 export function runtimeTimeoutAction(config: WorkflowTimeoutConfig, remindCount: number) {
   if (config.action === 'autoApprove' || config.action === 'autoReject') return config.action;
-  return remindCount + 1 < (config.remindCount ?? 3) ? 'remind' : config.escalateAction ?? 'none';
+  return remindCount + 1 < (config.remindCount ?? 3) ? 'remind' : (config.escalateAction ?? 'none');
 }
 
-export function runtimeSubprocessOutcome(config: WorkflowNodeConfig | null | undefined, outcomes: string[], total: number) {
-  const rejected = outcomes.some(status => status !== 'approved' && status !== 'finished')
-    && (config?.subProcessOnChildReject ?? 'abort') === 'abort' && config?.subProcessIgnoreReject !== true;
+export function runtimeSubprocessOutcome(
+  config: WorkflowNodeConfig | null | undefined,
+  outcomes: string[],
+  total: number,
+) {
+  const rejected =
+    outcomes.some((status) => status !== 'approved' && status !== 'finished') &&
+    (config?.subProcessOnChildReject ?? 'abort') === 'abort' &&
+    config?.subProcessIgnoreReject !== true;
   return rejected ? 'reject' : outcomes.length >= total ? 'approve' : 'wait';
 }
 

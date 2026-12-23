@@ -33,7 +33,12 @@ import { OPEN_SIGNATURE_HEADERS as H, OPEN_SIGNATURE_TIMESTAMP_WINDOW } from '@z
 import { signRequest, timingSafeEqualHex } from '../lib/open-signature';
 import { getRawBody } from '../lib/raw-body-cache';
 import { HTTPException } from 'hono/http-exception';
-import { emitOpenAppEvent, getOpenApiApp, recordOpenApiCall, type OpenApiAppContext } from '../services/open-platform/open-gateway.service';
+import {
+  emitOpenAppEvent,
+  getOpenApiApp,
+  recordOpenApiCall,
+  type OpenApiAppContext,
+} from '../services/open-platform/open-gateway.service';
 import { resolveAccessToken } from '../services/open-platform/oauth2-auth.service';
 import { getRatePlanRowById, getDefaultRatePlanRow } from '../services/open-platform/rate-plans.service';
 import { maybeSendQuotaWarning } from '../services/open-platform/open-quota-alerts.service';
@@ -67,12 +72,15 @@ const NONCE_PREFIX = `${config.redis.keyPrefix}opennonce:`;
 // ─── 1. 双通道鉴权 ────────────────────────────────────────────────────────────
 
 /** 应用可用性检查：状态、审核、IP 白名单。返回错误响应体或 null */
-function checkAppUsable(c: Parameters<MiddlewareHandler>[0], app: OpenApiAppContext): { message: string; status: 401 | 403 } | null {
+function checkAppUsable(
+  c: Parameters<MiddlewareHandler>[0],
+  app: OpenApiAppContext,
+): { message: string; status: 401 | 403 } | null {
   if (app.status !== 'enabled') return { message: '应用已禁用', status: 403 };
   if (
-    config.openPlatform.gatewayRequireApproval
-    && app.environment === 'production'
-    && app.reviewStatus !== 'approved'
+    config.openPlatform.gatewayRequireApproval &&
+    app.environment === 'production' &&
+    app.reviewStatus !== 'approved'
   ) {
     return { message: '应用尚未审核通过', status: 403 };
   }
@@ -134,24 +142,34 @@ async function verifySignature(
 export const openGatewayAuth: MiddlewareHandler = async (c, next) => {
   const authStartedAt = Date.now();
   // 鉴权失败补记计量：计量中间件位于鉴权之后，401/403 早退不会经过它，攻击流量须同样留痕
-  const recordAuthFailure = (clientId: string, channel: string | null, statusCode: number, message: string, environment: string = 'production') => {
-    void Promise.resolve().then(() => recordOpenApiCall({
-      clientId: clientId.slice(0, 64),
-      appName: null,
-      method: c.req.method,
-      path: new URL(c.req.url).pathname,
-      statusCode,
-      success: false,
-      durationMs: Date.now() - authStartedAt,
-      ip: getClientIp(c),
-      userAgent: (c.req.header('user-agent') ?? '').slice(0, 256) || null,
-      scope: null,
-      authChannel: channel,
-      userId: null,
-      errorMessage: message.slice(0, 512),
-      correlationId: null,
-      environment: environment as 'production' | 'sandbox',
-    })).catch(() => undefined);
+  const recordAuthFailure = (
+    clientId: string,
+    channel: string | null,
+    statusCode: number,
+    message: string,
+    environment: string = 'production',
+  ) => {
+    void Promise.resolve()
+      .then(() =>
+        recordOpenApiCall({
+          clientId: clientId.slice(0, 64),
+          appName: null,
+          method: c.req.method,
+          path: new URL(c.req.url).pathname,
+          statusCode,
+          success: false,
+          durationMs: Date.now() - authStartedAt,
+          ip: getClientIp(c),
+          userAgent: (c.req.header('user-agent') ?? '').slice(0, 256) || null,
+          scope: null,
+          authChannel: channel,
+          userId: null,
+          errorMessage: message.slice(0, 512),
+          correlationId: null,
+          environment: environment as 'production' | 'sandbox',
+        }),
+      )
+      .catch(() => undefined);
   };
   const authorization = c.req.header('Authorization');
   // RFC 6750：认证方案不区分大小写
@@ -193,7 +211,13 @@ export const openGatewayAuth: MiddlewareHandler = async (c, next) => {
       return c.json(errBody(usable.message, usable.status), usable.status);
     }
     if (!app.signEnabled) {
-      recordAuthFailure(app.clientId, 'signature', 401, '该应用未开启签名通道，请改用 OAuth2 Bearer 令牌调用', app.environment);
+      recordAuthFailure(
+        app.clientId,
+        'signature',
+        401,
+        '该应用未开启签名通道，请改用 OAuth2 Bearer 令牌调用',
+        app.environment,
+      );
       return c.json(errBody('该应用未开启签名通道，请改用 OAuth2 Bearer 令牌调用', 401), 401);
     }
     const sigErr = await verifySignature(c, app);
@@ -260,9 +284,9 @@ function currentMinute(): string {
  * 冷却窗口内只发一次。gate 获取失败时直接跳过，绝不阻塞主请求。
  */
 const QUOTA_EXCEEDED_GATE_TTL: Record<'qps' | 'daily' | 'monthly', number> = {
-  qps: 60,                  // QPS 超限：每分钟最多一条
-  daily: 60 * 60,           // 日配额超限：每小时最多一条
-  monthly: 6 * 60 * 60,     // 月配额超限：每 6 小时最多一条
+  qps: 60, // QPS 超限：每分钟最多一条
+  daily: 60 * 60, // 日配额超限：每小时最多一条
+  monthly: 6 * 60 * 60, // 月配额超限：每 6 小时最多一条
 };
 
 async function emitQuotaExceeded(
@@ -294,7 +318,10 @@ export const openRateLimit: MiddlewareHandler = async (c, next) => {
     try {
       const gateKey = `${config.redis.keyPrefix}opengw-noplan:${currentMinute()}`;
       if (await redis.set(gateKey, '1', 'EX', 60, 'NX')) {
-        logger.warn('[open-gateway] no usable rate plan, request allowed without quota', { clientId: app.clientId, planId: app.ratePlanId });
+        logger.warn('[open-gateway] no usable rate plan, request allowed without quota', {
+          clientId: app.clientId,
+          planId: app.ratePlanId,
+        });
       }
     } catch {
       // 告警闸门失败不影响请求放行
@@ -398,9 +425,7 @@ export const openApiMetering: MiddlewareHandler = async (c, next) => {
   const principal = c.get('openPrincipal');
   const app = principal?.app;
   const url = new URL(c.req.url);
-  const statusCode = thrown
-    ? (thrown instanceof HTTPException ? thrown.status : 500)
-    : c.res.status;
+  const statusCode = thrown ? (thrown instanceof HTTPException ? thrown.status : 500) : c.res.status;
   // 错误信息落库：异常取 message；正常响应取业务信封 message（仅 JSON 响应）
   let errorMessage: string | null = null;
   if (thrown) {
@@ -410,9 +435,14 @@ export const openApiMetering: MiddlewareHandler = async (c, next) => {
       const text = await readResponsePrefix(c.res, ERROR_BODY_READ_LIMIT_BYTES);
       if (text) {
         const parsed = JSON.parse(text) as { message?: unknown; error_description?: unknown; error?: unknown };
-        const msg = typeof parsed.message === 'string' ? parsed.message
-          : typeof parsed.error_description === 'string' ? parsed.error_description
-            : typeof parsed.error === 'string' ? parsed.error : text;
+        const msg =
+          typeof parsed.message === 'string'
+            ? parsed.message
+            : typeof parsed.error_description === 'string'
+              ? parsed.error_description
+              : typeof parsed.error === 'string'
+                ? parsed.error
+                : text;
         errorMessage = msg.slice(0, 512) || null;
       }
     } catch {
@@ -441,7 +471,11 @@ export const openApiMetering: MiddlewareHandler = async (c, next) => {
   // 触发开放平台事件（持久化），供 Webhook 订阅投递
   if (app) {
     if (statusCode === 403) {
-      emitOpenAppEvent(app, 'app.scope.denied', { method: c.req.method, path: url.pathname, scope: c.get('openScope') ?? null });
+      emitOpenAppEvent(app, 'app.scope.denied', {
+        method: c.req.method,
+        path: url.pathname,
+        scope: c.get('openScope') ?? null,
+      });
     } else if (statusCode >= 400 && statusCode !== 429) {
       emitOpenAppEvent(app, 'app.call.failed', { method: c.req.method, path: url.pathname, statusCode });
     }

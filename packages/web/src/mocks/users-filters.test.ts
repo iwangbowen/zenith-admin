@@ -8,7 +8,9 @@ import { mockOnlineSessions } from './data/system';
 
 const sessions = [...mockOnlineSessions];
 
-afterEach(() => { mockOnlineSessions.splice(0, mockOnlineSessions.length, ...sessions); });
+afterEach(() => {
+  mockOnlineSessions.splice(0, mockOnlineSessions.length, ...sessions);
+});
 
 async function list(query = '') {
   const request = new Request(`${MOCK_ORIGIN}${userContract.list.fullPath}${query}`);

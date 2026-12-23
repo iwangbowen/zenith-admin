@@ -2,7 +2,12 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button, Card, Empty, Modal, Popover, Radio, RadioGroup, Spin, Tag, Toast, Tooltip } from '@douyinfe/semi-ui';
 import { AlertTriangle, RefreshCw } from 'lucide-react';
 import type { CronJobStats, CronJobStatsPerJob, CronJobTopError, CronJobUpcomingRun } from '@zenith/shared/platform';
-import { CRON_HEALTH_RULES, SCHEDULER_WARNING_SEVERE_TYPES, cronSuccessRatePercent, schedulerWarningLabel } from '@zenith/shared/platform';
+import {
+  CRON_HEALTH_RULES,
+  SCHEDULER_WARNING_SEVERE_TYPES,
+  cronSuccessRatePercent,
+  schedulerWarningLabel,
+} from '@zenith/shared/platform';
 import dayjs from 'dayjs';
 import {
   CommonChart,
@@ -15,7 +20,12 @@ import {
 } from '@/components/charts';
 import { LogStatsSkeleton, WEEKDAY_LABELS, calcSuccessRateDelta, deltaOf } from '@/components/logs/LogStatsScaffold';
 import { usePermission } from '@/hooks/usePermission';
-import { CRON_STATS_REFETCH_INTERVAL_MS, useCronJobStats, useRunCronJob, useUpdateCronJobStatus } from '@/hooks/queries/cron-jobs';
+import {
+  CRON_STATS_REFETCH_INTERVAL_MS,
+  useCronJobStats,
+  useRunCronJob,
+  useUpdateCronJobStatus,
+} from '@/hooks/queries/cron-jobs';
 import { formatDurationMs } from '@/utils/format';
 import { formatRelativeTime } from '@/utils/date';
 import { EMPTY_PLACEHOLDER } from '@/utils/table-columns';
@@ -50,20 +60,27 @@ interface Props {
   readonly onViewLogs: (jobId: number, jobName: string) => void;
 }
 
-function SchedulerWarnings({ warnings, now }: Readonly<{ warnings: CronJobStats['scheduler']['warnings']; now: Date }>) {
+function SchedulerWarnings({
+  warnings,
+  now,
+}: Readonly<{ warnings: CronJobStats['scheduler']['warnings']; now: Date }>) {
   if (warnings.length === 0) return null;
   const severe = warnings.some((w) => (SCHEDULER_WARNING_SEVERE_TYPES as readonly string[]).includes(w.type));
   return (
     <Popover
       position="bottomLeft"
       showArrow
-      content={(
+      content={
         <div className="cron-warnings">
           <div className="cron-warnings__title">pg-boss 运维警告（在线节点最近上报）</div>
           {warnings.map((w) => (
             <div key={`${w.nodeId}-${w.type}-${w.message}`} className="cron-warning">
               <div className="cron-warning__head">
-                <Tag size="small" color={(SCHEDULER_WARNING_SEVERE_TYPES as readonly string[]).includes(w.type) ? 'orange' : 'grey'} type="light">
+                <Tag
+                  size="small"
+                  color={(SCHEDULER_WARNING_SEVERE_TYPES as readonly string[]).includes(w.type) ? 'orange' : 'grey'}
+                  type="light"
+                >
                   {schedulerWarningLabel(w.type)}
                 </Tag>
                 <span className="cron-warning__meta cron-mono">{w.nodeId}</span>
@@ -73,7 +90,7 @@ function SchedulerWarnings({ warnings, now }: Readonly<{ warnings: CronJobStats[
             </div>
           ))}
         </div>
-      )}
+      }
     >
       <span className={`cron-chip cron-chip--clickable ${severe ? 'cron-chip--warn' : 'cron-chip--neutral'}`}>
         <AlertTriangle size={12} />
@@ -83,7 +100,11 @@ function SchedulerWarnings({ warnings, now }: Readonly<{ warnings: CronJobStats[
   );
 }
 
-function HealthChip({ tone, tooltip, children }: Readonly<{ tone: 'ok' | 'warn' | 'danger' | 'neutral'; tooltip: React.ReactNode; children: React.ReactNode }>) {
+function HealthChip({
+  tone,
+  tooltip,
+  children,
+}: Readonly<{ tone: 'ok' | 'warn' | 'danger' | 'neutral'; tooltip: React.ReactNode; children: React.ReactNode }>) {
   return (
     <Tooltip content={tooltip} position="bottom">
       <span className={`cron-chip cron-chip--${tone}`}>{children}</span>
@@ -95,39 +116,62 @@ function SchedulerHealth({ scheduler }: Readonly<{ scheduler: CronJobStats['sche
   const inconsistent = scheduler.scheduleMissing.length + scheduler.scheduleOrphans.length;
   return (
     <>
-      {scheduler.schemaVersion != null && (
-        scheduler.schemaDriftOk === false ? (
-          <HealthChip tone="danger" tooltip={`pg-boss schema v${scheduler.schemaVersion}：detectSchemaDrift() 发现 ${scheduler.schemaDriftIssues} 项结构不一致（缺失 / 无效 / 不匹配的表、索引、函数、列、约束或枚举），请检查 pg-boss 迁移是否完整执行`}>
+      {scheduler.schemaVersion != null &&
+        (scheduler.schemaDriftOk === false ? (
+          <HealthChip
+            tone="danger"
+            tooltip={`pg-boss schema v${scheduler.schemaVersion}：detectSchemaDrift() 发现 ${scheduler.schemaDriftIssues} 项结构不一致（缺失 / 无效 / 不匹配的表、索引、函数、列、约束或枚举），请检查 pg-boss 迁移是否完整执行`}
+          >
             <AlertTriangle size={12} />
             schema v{scheduler.schemaVersion} 漂移 {scheduler.schemaDriftIssues}
           </HealthChip>
         ) : (
-          <HealthChip tone={scheduler.schemaDriftOk ? 'ok' : 'neutral'} tooltip={scheduler.schemaDriftOk ? `pg-boss schema v${scheduler.schemaVersion}，结构校验通过（每 10 分钟复检）` : `pg-boss schema v${scheduler.schemaVersion}，尚未完成结构校验`}>
+          <HealthChip
+            tone={scheduler.schemaDriftOk ? 'ok' : 'neutral'}
+            tooltip={
+              scheduler.schemaDriftOk
+                ? `pg-boss schema v${scheduler.schemaVersion}，结构校验通过（每 10 分钟复检）`
+                : `pg-boss schema v${scheduler.schemaVersion}，尚未完成结构校验`
+            }
+          >
             schema v{scheduler.schemaVersion}
           </HealthChip>
-        )
-      )}
+        ))}
       {inconsistent > 0 ? (
         <Popover
           position="bottomLeft"
           showArrow
-          content={(
+          content={
             <div className="cron-warnings">
-              <div className="cron-warnings__title">任务与 pg-boss 调度计划不一致（启动时会自动对账，持续存在请检查日志）</div>
+              <div className="cron-warnings__title">
+                任务与 pg-boss 调度计划不一致（启动时会自动对账，持续存在请检查日志）
+              </div>
               {scheduler.scheduleMissing.length > 0 && (
                 <div className="cron-warning">
-                  <div className="cron-warning__head"><Tag size="small" color="red" type="light">启用中但未注册计划</Tag></div>
-                  <div className="cron-warning__message cron-mono">{scheduler.scheduleMissing.map((id) => `#${id}`).join('、')}</div>
+                  <div className="cron-warning__head">
+                    <Tag size="small" color="red" type="light">
+                      启用中但未注册计划
+                    </Tag>
+                  </div>
+                  <div className="cron-warning__message cron-mono">
+                    {scheduler.scheduleMissing.map((id) => `#${id}`).join('、')}
+                  </div>
                 </div>
               )}
               {scheduler.scheduleOrphans.length > 0 && (
                 <div className="cron-warning">
-                  <div className="cron-warning__head"><Tag size="small" color="orange" type="light">计划已注册但任务不存在或已停用</Tag></div>
-                  <div className="cron-warning__message cron-mono">{scheduler.scheduleOrphans.map((key) => `key ${key}`).join('、')}</div>
+                  <div className="cron-warning__head">
+                    <Tag size="small" color="orange" type="light">
+                      计划已注册但任务不存在或已停用
+                    </Tag>
+                  </div>
+                  <div className="cron-warning__message cron-mono">
+                    {scheduler.scheduleOrphans.map((key) => `key ${key}`).join('、')}
+                  </div>
                 </div>
               )}
             </div>
-          )}
+          }
         >
           <span className="cron-chip cron-chip--danger cron-chip--clickable">
             <AlertTriangle size={12} />
@@ -135,18 +179,31 @@ function SchedulerHealth({ scheduler }: Readonly<{ scheduler: CronJobStats['sche
           </span>
         </Popover>
       ) : (
-        <HealthChip tone="ok" tooltip="启用中的每个任务在 pg-boss 中都有且仅有一条对应的调度计划">计划一致</HealthChip>
+        <HealthChip tone="ok" tooltip="启用中的每个任务在 pg-boss 中都有且仅有一条对应的调度计划">
+          计划一致
+        </HealthChip>
       )}
       {scheduler.maintaining && (
-        <HealthChip tone="neutral" tooltip="本节点正在执行 pg-boss 维护（归档、清理、索引整理），期间取用新作业可能略有延迟">维护中</HealthChip>
+        <HealthChip
+          tone="neutral"
+          tooltip="本节点正在执行 pg-boss 维护（归档、清理、索引整理），期间取用新作业可能略有延迟"
+        >
+          维护中
+        </HealthChip>
       )}
       {scheduler.bamFailed > 0 ? (
-        <HealthChip tone="danger" tooltip={`pg-boss 后台异步迁移（如大索引重建）有 ${scheduler.bamFailed} 条失败，请查看运维警告与服务端日志`}>
+        <HealthChip
+          tone="danger"
+          tooltip={`pg-boss 后台异步迁移（如大索引重建）有 ${scheduler.bamFailed} 条失败，请查看运维警告与服务端日志`}
+        >
           <AlertTriangle size={12} />
           异步迁移失败 {scheduler.bamFailed}
         </HealthChip>
       ) : scheduler.bamPending > 0 ? (
-        <HealthChip tone="warn" tooltip={`pg-boss 有 ${scheduler.bamPending} 条后台异步迁移待执行或进行中，完成前部分索引可能尚未生效`}>
+        <HealthChip
+          tone="warn"
+          tooltip={`pg-boss 有 ${scheduler.bamPending} 条后台异步迁移待执行或进行中，完成前部分索引可能尚未生效`}
+        >
           异步迁移中 {scheduler.bamPending}
         </HealthChip>
       ) : null}
@@ -162,10 +219,17 @@ function SchedulerBar({ scheduler, now }: Readonly<{ scheduler: CronJobStats['sc
         <span className={`cron-scheduler__dot${online ? '' : ' cron-scheduler__dot--offline'}`} />
         {online ? `调度器在线 · ${scheduler.activeNodes} 个节点` : '调度器离线'}
       </span>
-      <Tooltip content={scheduler.online ? '当前接口进程已初始化调度器' : '当前接口进程未运行调度器（由其它节点承担）'} position="bottom">
-        <span className="cron-scheduler__meta cron-mono">{scheduler.hostname}:{scheduler.pid}</span>
+      <Tooltip
+        content={scheduler.online ? '当前接口进程已初始化调度器' : '当前接口进程未运行调度器（由其它节点承担）'}
+        position="bottom"
+      >
+        <span className="cron-scheduler__meta cron-mono">
+          {scheduler.hostname}:{scheduler.pid}
+        </span>
       </Tooltip>
-      <Tooltip content="当前接口进程内正在执行的任务数；多实例部署时用于判断由哪台机器承担" position="bottom"><span className="cron-scheduler__meta">本节点执行中 {scheduler.wipCount}</span></Tooltip>
+      <Tooltip content="当前接口进程内正在执行的任务数；多实例部署时用于判断由哪台机器承担" position="bottom">
+        <span className="cron-scheduler__meta">本节点执行中 {scheduler.wipCount}</span>
+      </Tooltip>
       <span className="cron-scheduler__meta">
         心跳 {scheduler.lastHeartbeatAt ? formatRelativeTime(scheduler.lastHeartbeatAt, now) : '无记录'}
       </span>
@@ -177,7 +241,11 @@ function SchedulerBar({ scheduler, now }: Readonly<{ scheduler: CronJobStats['sc
 
 function UpcomingList({ items, now }: Readonly<{ items: readonly CronJobUpcomingRun[]; now: Date }>) {
   if (items.length === 0) {
-    return <div className="cron-empty" style={{ height: SIDE_PANEL_HEIGHT }}><Empty description="未来 24 小时无计划执行" /></div>;
+    return (
+      <div className="cron-empty" style={{ height: SIDE_PANEL_HEIGHT }}>
+        <Empty description="未来 24 小时无计划执行" />
+      </div>
+    );
   }
   const today = dayjs(now).format('YYYY-MM-DD');
   const groups: Array<{ label: string; items: CronJobUpcomingRun[] }> = [];
@@ -197,9 +265,15 @@ function UpcomingList({ items, now }: Readonly<{ items: readonly CronJobUpcoming
             return (
               <div key={item.jobId} className={`cron-upcoming${soon ? ' cron-upcoming--soon' : ''}`}>
                 <span className="cron-upcoming__time cron-mono">{item.runAt.slice(11)}</span>
-                <span className="cron-upcoming__name" title={item.jobName}>{item.jobName}</span>
-                <span className="cron-upcoming__meta cron-mono" title={item.cronExpression}>{item.cronExpression}</span>
-                <span className="cron-upcoming__meta cron-upcoming__cadence">{item.runsPerDay != null ? `约 ${item.runsPerDay} 次/天` : '单次'}</span>
+                <span className="cron-upcoming__name" title={item.jobName}>
+                  {item.jobName}
+                </span>
+                <span className="cron-upcoming__meta cron-mono" title={item.cronExpression}>
+                  {item.cronExpression}
+                </span>
+                <span className="cron-upcoming__meta cron-upcoming__cadence">
+                  {item.runsPerDay != null ? `约 ${item.runsPerDay} 次/天` : '单次'}
+                </span>
                 <span className="cron-upcoming__meta cron-upcoming__eta">{formatRelativeTime(item.runAt, now)}</span>
               </div>
             );
@@ -210,9 +284,17 @@ function UpcomingList({ items, now }: Readonly<{ items: readonly CronJobUpcoming
   );
 }
 
-function TopErrorList({ items, now, onSelect }: Readonly<{ items: readonly CronJobTopError[]; now: Date; onSelect: (item: CronJobTopError) => void }>) {
+function TopErrorList({
+  items,
+  now,
+  onSelect,
+}: Readonly<{ items: readonly CronJobTopError[]; now: Date; onSelect: (item: CronJobTopError) => void }>) {
   if (items.length === 0) {
-    return <div className="cron-empty" style={{ height: SIDE_PANEL_HEIGHT }}><Empty description="周期内没有失败记录" /></div>;
+    return (
+      <div className="cron-empty" style={{ height: SIDE_PANEL_HEIGHT }}>
+        <Empty description="周期内没有失败记录" />
+      </div>
+    );
   }
   return (
     <div className="cron-list" style={{ height: SIDE_PANEL_HEIGHT }}>
@@ -329,16 +411,24 @@ export default function CronJobDashboard({ onViewLogs }: Readonly<Props>) {
   const filteredJobs = useMemo(() => {
     const rows = stats?.perJob ?? [];
     switch (jobFilter) {
-      case 'alerting': return rows.filter((r) => alertingJobIds.has(r.jobId));
-      case 'running': return rows.filter((r) => r.lastRunStatus === 'running');
-      case 'disabled': return rows.filter((r) => !r.enabled);
-      case 'never': return rows.filter((r) => r.totalRuns === 0);
-      default: return rows;
+      case 'alerting':
+        return rows.filter((r) => alertingJobIds.has(r.jobId));
+      case 'running':
+        return rows.filter((r) => r.lastRunStatus === 'running');
+      case 'disabled':
+        return rows.filter((r) => !r.enabled);
+      case 'never':
+        return rows.filter((r) => r.totalRuns === 0);
+      default:
+        return rows;
     }
   }, [stats, jobFilter, alertingJobIds]);
 
   const jobOptions = useMemo(
-    () => (stats?.perJob ?? []).map((p) => ({ value: p.jobId, label: p.jobName })).sort((a, b) => a.label.localeCompare(b.label)),
+    () =>
+      (stats?.perJob ?? [])
+        .map((p) => ({ value: p.jobId, label: p.jobName }))
+        .sort((a, b) => a.label.localeCompare(b.label)),
     [stats],
   );
 
@@ -360,7 +450,10 @@ export default function CronJobDashboard({ onViewLogs }: Readonly<Props>) {
     });
   }, [stats, days, now]);
 
-  const trendSpec = useMemo(() => ({ ...buildCronTrendSpec(filledDaily, palette), animation: chartAnimation }), [filledDaily, palette, chartAnimation]);
+  const trendSpec = useMemo(
+    () => ({ ...buildCronTrendSpec(filledDaily, palette), animation: chartAnimation }),
+    [filledDaily, palette, chartAnimation],
+  );
 
   const heatmapData = useMemo(() => {
     const map = new Map((stats?.dowHourStats ?? []).map((d) => [`${d.dow}-${d.hour}`, d]));
@@ -380,23 +473,35 @@ export default function CronJobDashboard({ onViewLogs }: Readonly<Props>) {
     return cells;
   }, [stats]);
 
-  const heatmapSpec = useMemo(() => ({ ...makeHeatmapSpec({
-    data: heatmapData,
-    xField: 'hour',
-    yField: 'weekday',
-    valueField: 'count',
-    palette,
-    axis: { xLabel: (v) => `${v}时` },
-    tooltip: {
-      title: (d) => `${(d as { weekday?: string })?.weekday ?? ''} ${(d as { hour?: string })?.hour ?? ''}:00`,
-      valueName: '执行',
-      value: (v, d) => `${v} 次 · 失败 ${(d as { failCount?: number })?.failCount ?? 0}`,
-    },
-  }), animation: chartAnimation }), [heatmapData, palette, chartAnimation]);
+  const heatmapSpec = useMemo(
+    () => ({
+      ...makeHeatmapSpec({
+        data: heatmapData,
+        xField: 'hour',
+        yField: 'weekday',
+        valueField: 'count',
+        palette,
+        axis: { xLabel: (v) => `${v}时` },
+        tooltip: {
+          title: (d) => `${(d as { weekday?: string })?.weekday ?? ''} ${(d as { hour?: string })?.hour ?? ''}:00`,
+          valueName: '执行',
+          value: (v, d) => `${v} 次 · 失败 ${(d as { failCount?: number })?.failCount ?? 0}`,
+        },
+      }),
+      animation: chartAnimation,
+    }),
+    [heatmapData, palette, chartAnimation],
+  );
 
   const handleSelectError = (item: CronJobTopError) => {
     // 归一化错误同时来自失败与超时记录，不限定状态，只按关键字定位
-    recentLogsSearch.applySearch({ keyword: keywordFromNormalizedError(item.message), status: undefined, trigger: undefined, jobId: undefined, range: null });
+    recentLogsSearch.applySearch({
+      keyword: keywordFromNormalizedError(item.message),
+      status: undefined,
+      trigger: undefined,
+      jobId: undefined,
+      range: null,
+    });
     logsPanelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
@@ -404,7 +509,9 @@ export default function CronJobDashboard({ onViewLogs }: Readonly<Props>) {
   if (!stats) {
     return (
       <Empty description={statsQuery.isError ? '定时任务统计加载失败' : '暂无定时任务统计'} style={{ padding: 40 }}>
-        <Button size="small" onClick={() => void statsQuery.refetch()}>重新加载</Button>
+        <Button size="small" onClick={() => void statsQuery.refetch()}>
+          重新加载
+        </Button>
       </Empty>
     );
   }
@@ -425,19 +532,33 @@ export default function CronJobDashboard({ onViewLogs }: Readonly<Props>) {
       <div className="cron-dashboard__toolbar">
         <SchedulerBar scheduler={scheduler} now={now} />
         <div className="cron-panel-extra">
-          <Tooltip content={`每 ${CRON_STATS_REFETCH_INTERVAL_MS / 1000} 秒自动刷新（页面后台时暂停）`} position="bottom">
-            <span className="cron-scheduler__meta">{statsQuery.isFetching ? '刷新中…' : updatedAgo ? `更新于 ${updatedAgo}` : ''}</span>
+          <Tooltip
+            content={`每 ${CRON_STATS_REFETCH_INTERVAL_MS / 1000} 秒自动刷新（页面后台时暂停）`}
+            position="bottom"
+          >
+            <span className="cron-scheduler__meta">
+              {statsQuery.isFetching ? '刷新中…' : updatedAgo ? `更新于 ${updatedAgo}` : ''}
+            </span>
           </Tooltip>
           <Button
-            type="tertiary" theme="borderless" size="small"
+            type="tertiary"
+            theme="borderless"
+            size="small"
             icon={<RefreshCw size={14} />}
             loading={statsQuery.isFetching}
-            aria-label="立即刷新" title="立即刷新"
+            aria-label="立即刷新"
+            title="立即刷新"
             disabled={statsQuery.isFetching}
-            onClick={() => { void statsQuery.refetch(); }}
+            onClick={() => {
+              void statsQuery.refetch();
+            }}
           />
           <RadioGroup type="button" value={days} onChange={(e) => setDays(e.target.value as CronStatsDays)}>
-            {CRON_STATS_DAYS_OPTIONS.map((d) => <Radio key={d} value={d}>近 {d} 天</Radio>)}
+            {CRON_STATS_DAYS_OPTIONS.map((d) => (
+              <Radio key={d} value={d}>
+                近 {d} 天
+              </Radio>
+            ))}
           </RadioGroup>
         </div>
       </div>
@@ -445,45 +566,64 @@ export default function CronJobDashboard({ onViewLogs }: Readonly<Props>) {
       <Spin spinning={switchingPeriod}>
         <StatGrid minItemWidth={150} gap={16} style={{ marginBottom: 16 }}>
           <StatCard
-            title="任务总数" value={stats.totalJobs}
+            title="任务总数"
+            value={stats.totalJobs}
             sub={`启用 ${stats.enabledJobs} · 停用 ${disabledJobs}`}
-            onClick={() => setJobFilter('all')} active={jobFilter === 'all'}
+            onClick={() => setJobFilter('all')}
+            active={jobFilter === 'all'}
           />
           <StatCard
-            title="运行中" value={stats.runningJobs}
+            title="运行中"
+            value={stats.runningJobs}
             sub={`本节点执行中 ${scheduler.wipCount}`}
             accent={stats.runningJobs > 0 ? 'var(--semi-color-primary)' : undefined}
-            onClick={() => setJobFilter('running')} active={jobFilter === 'running'}
+            onClick={() => setJobFilter('running')}
+            active={jobFilter === 'running'}
           />
           <StatCard
-            title="今日执行" value={today.total}
+            title="今日执行"
+            value={today.total}
             sub={`成功 ${today.successCount} · 失败 ${today.failCount}`}
-            delta={deltaOf(today.total, yesterdaySameTime.total)} deltaLabel="较昨日同时段"
+            delta={deltaOf(today.total, yesterdaySameTime.total)}
+            deltaLabel="较昨日同时段"
           />
           <StatCard
-            title="今日成功率" value={todayRate == null ? EMPTY_PLACEHOLDER : `${todayRate}%`}
+            title="今日成功率"
+            value={todayRate == null ? EMPTY_PLACEHOLDER : `${todayRate}%`}
             sub={`昨日全天 ${cronSuccessRatePercent(yesterday.successCount, yesterday.total) ?? EMPTY_PLACEHOLDER}%`}
             accent={rateAccent(todayRate)}
-            delta={calcSuccessRateDelta(today, yesterdaySameTime)} deltaLabel="较昨日同时段" deltaFormat="ratio"
+            delta={calcSuccessRateDelta(today, yesterdaySameTime)}
+            deltaLabel="较昨日同时段"
+            deltaFormat="ratio"
           />
           <StatCard
-            title={`近 ${days} 天成功率`} value={periodRate == null ? EMPTY_PLACEHOLDER : `${periodRate}%`}
+            title={`近 ${days} 天成功率`}
+            value={periodRate == null ? EMPTY_PLACEHOLDER : `${periodRate}%`}
             sub={`${period.total} 次执行`}
             accent={rateAccent(periodRate)}
-            delta={calcSuccessRateDelta(period, prevPeriod)} deltaLabel="较上期" deltaFormat="ratio"
+            delta={calcSuccessRateDelta(period, prevPeriod)}
+            deltaLabel="较上期"
+            deltaFormat="ratio"
           />
           <StatCard
-            title="平均耗时" value={formatDurationMs(period.avgDurationMs)}
-            sub={(
+            title="平均耗时"
+            value={formatDurationMs(period.avgDurationMs)}
+            sub={
               <>
                 P95 {formatDurationMs(period.p95DurationMs)} · 上期 {formatDurationMs(prevPeriod.avgDurationMs)}{' '}
-                <TrendMark current={period.avgDurationMs} previous={prevPeriod.avgDurationMs} invert format={(d) => formatDurationMs(d)} />
+                <TrendMark
+                  current={period.avgDurationMs}
+                  previous={prevPeriod.avgDurationMs}
+                  invert
+                  format={(d) => formatDurationMs(d)}
+                />
               </>
-            )}
+            }
           />
           <StatCard
-            title="失败 / 超时" value={`${period.failCount} / ${period.timeoutCount}`}
-            sub={(
+            title="失败 / 超时"
+            value={`${period.failCount} / ${period.timeoutCount}`}
+            sub={
               <>
                 上期 {prevPeriod.failCount} / {prevPeriod.timeoutCount}{' '}
                 <TrendMark
@@ -493,24 +633,34 @@ export default function CronJobDashboard({ onViewLogs }: Readonly<Props>) {
                   format={(d) => `${d}`}
                 />
               </>
-            )}
+            }
             accent={period.failCount + period.timeoutCount > 0 ? 'var(--semi-color-danger)' : undefined}
           />
           <StatCard
-            title="平均调度延迟" value={formatDurationMs(period.avgLatencyMs)}
-            sub={(
+            title="平均调度延迟"
+            value={formatDurationMs(period.avgLatencyMs)}
+            sub={
               <>
                 重试 {period.retryCount} · 手动 {period.manualCount}{' '}
-                <TrendMark current={period.avgLatencyMs} previous={prevPeriod.avgLatencyMs} invert format={(d) => formatDurationMs(d)} />
+                <TrendMark
+                  current={period.avgLatencyMs}
+                  previous={prevPeriod.avgLatencyMs}
+                  invert
+                  format={(d) => formatDurationMs(d)}
+                />
               </>
-            )}
-            accent={period.avgLatencyMs != null && period.avgLatencyMs >= 10_000 ? 'var(--semi-color-warning)' : undefined}
+            }
+            accent={
+              period.avgLatencyMs != null && period.avgLatencyMs >= 10_000 ? 'var(--semi-color-warning)' : undefined
+            }
           />
           <StatCard
-            title="异常任务" value={alertingJobs}
+            title="异常任务"
+            value={alertingJobs}
             sub={`提醒 ${alerts.length} 条 · 从未执行 ${neverRun}`}
             accent={alertingJobs > 0 ? 'var(--semi-color-danger)' : 'var(--semi-color-success)'}
-            onClick={() => setJobFilter('alerting')} active={jobFilter === 'alerting'}
+            onClick={() => setJobFilter('alerting')}
+            active={jobFilter === 'alerting'}
           />
         </StatGrid>
 
@@ -520,7 +670,10 @@ export default function CronJobDashboard({ onViewLogs }: Readonly<Props>) {
           </Card>
         )}
 
-        <div className="chart-grid chart-grid--aside" style={{ ['--chart-aside-main' as string]: '1.4fr', ['--chart-aside-side' as string]: '1fr', marginTop: 20 }}>
+        <div
+          className="chart-grid chart-grid--aside"
+          style={{ ['--chart-aside-main' as string]: '1.4fr', ['--chart-aside-side' as string]: '1fr', marginTop: 20 }}
+        >
           <Card title={`近 ${days} 天执行趋势`}>
             <CommonChart {...trendSpec} options={chartOptions} height={260} />
           </Card>
@@ -531,17 +684,23 @@ export default function CronJobDashboard({ onViewLogs }: Readonly<Props>) {
 
         <Card
           title={`任务健康 · ${filteredJobs.length}/${stats.perJob.length}`}
-          headerExtraContent={(
+          headerExtraContent={
             <RadioGroup type="button" value={jobFilter} onChange={(e) => setJobFilter(e.target.value as JobFilter)}>
-              {(Object.keys(JOB_FILTER_LABELS) as JobFilter[]).map((k) => <Radio key={k} value={k}>{JOB_FILTER_LABELS[k]}</Radio>)}
+              {(Object.keys(JOB_FILTER_LABELS) as JobFilter[]).map((k) => (
+                <Radio key={k} value={k}>
+                  {JOB_FILTER_LABELS[k]}
+                </Radio>
+              ))}
             </RadioGroup>
-          )}
+          }
         >
           <CronJobHealthTable
             rows={filteredJobs}
             loading={switchingPeriod}
             now={now}
-            onRefresh={() => { void statsQuery.refetch(); }}
+            onRefresh={() => {
+              void statsQuery.refetch();
+            }}
             canExecute={canExecute}
             canUpdate={canUpdate}
             onViewLogs={onViewLogs}

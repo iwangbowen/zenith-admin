@@ -34,7 +34,12 @@ import {
   Trash2,
   UserRound,
 } from 'lucide-react';
-import type { ReportChatbiMessage, ReportChatbiSavedResource, ReportChatbiSession, ReportWidgetType } from '@zenith/shared/report';
+import type {
+  ReportChatbiMessage,
+  ReportChatbiSavedResource,
+  ReportChatbiSession,
+  ReportWidgetType,
+} from '@zenith/shared/report';
 import { REPORT_CHATBI_SESSION_STATUS_LABELS } from '@zenith/shared/report';
 import { MasterDetailLayout } from '@/components/MasterDetailLayout';
 import { NavListItem, NavListPanel } from '@/components/NavListPanel';
@@ -59,10 +64,7 @@ import {
   useUpdateReportChatbiSession,
 } from '@/hooks/queries/report-chatbi';
 import { useEnabledReportDatasets, useEnabledReportDatasources } from '@/hooks/queries/report-datasets';
-import {
-  useReportDashboardDetail,
-  useReportDashboardLookup,
-} from '@/hooks/queries/report-dashboards';
+import { useReportDashboardDetail, useReportDashboardLookup } from '@/hooks/queries/report-dashboards';
 import { ApiError } from '@/lib/query';
 import { confirmDelete } from '@/utils/confirm';
 import { abortSubmit } from '@/lib/abort-submit';
@@ -90,23 +92,22 @@ function StructuredAnswer({
   onOpenSaved: (message: ReportChatbiMessage) => void;
 }>) {
   const chartTypes = supportedChatbiChartTypes(message);
-  const [chartType, setChartType] = useState<ReportWidgetType>(() => (
+  const [chartType, setChartType] = useState<ReportWidgetType>(() =>
     chartTypes.includes(message.chartSuggestion?.type ?? 'table')
-      ? message.chartSuggestion?.type ?? 'table'
-      : 'table'
-  ));
-  const result = useMemo(() => buildChatbiDataResult(message), [message]);
-  const widget = useMemo(
-    () => buildSafeChatbiWidget(message, chartType, datasetId),
-    [chartType, datasetId, message],
+      ? (message.chartSuggestion?.type ?? 'table')
+      : 'table',
   );
+  const result = useMemo(() => buildChatbiDataResult(message), [message]);
+  const widget = useMemo(() => buildSafeChatbiWidget(message, chartType, datasetId), [chartType, datasetId, message]);
   const savedAction = getChatbiSavedResourceAction(message);
 
   return (
     <div className="chatbi-answer">
-      {message.errorMessage
-        ? <Banner type="danger" closeIcon={null} description={message.errorMessage} />
-        : <MarkdownPreviewPanel content={message.content} style={{ height: 'auto', overflow: 'visible' }} />}
+      {message.errorMessage ? (
+        <Banner type="danger" closeIcon={null} description={message.errorMessage} />
+      ) : (
+        <MarkdownPreviewPanel content={message.content} style={{ height: 'auto', overflow: 'visible' }} />
+      )}
       {message.generatedSql && (
         <Collapse>
           <Collapse.Panel itemKey="sql" header="查看生成的只读 SQL">
@@ -158,10 +159,9 @@ function StructuredAnswer({
 export default function ChatBiPage() {
   const navigate = useNavigate();
   const { hasPermission } = usePermission();
-  const {
-    page, pageSize, setPage,
-    draftParams, setField, submittedParams, handleSearch,
-  } = useListSearch<{ keyword: string }>({ defaults: { keyword: '' }, listKey: reportChatbiKeys.lists, pageSize: 20 });
+  const { page, pageSize, setPage, draftParams, setField, submittedParams, handleSearch } = useListSearch<{
+    keyword: string;
+  }>({ defaults: { keyword: '' }, listKey: reportChatbiKeys.lists, pageSize: 20 });
   const [status, setStatus] = useState<'active' | 'archived'>('active');
   // 已提交筛选 → 契约查询参数：只映射一次
   const filterQuery = useFilterQuery({
@@ -192,11 +192,13 @@ export default function ChatBiPage() {
       isPending: createMutation.isPending,
       mutateAsync: ({ values }) => {
         const selectedId = Number(values.contextId);
-        return createMutation.mutateAsync({ body: {
-          title: String(values.title),
-          ...(contextType === 'dataset' ? { datasetId: selectedId } : { datasourceId: selectedId }),
-          allowedTables: [],
-        } });
+        return createMutation.mutateAsync({
+          body: {
+            title: String(values.title),
+            ...(contextType === 'dataset' ? { datasetId: selectedId } : { datasourceId: selectedId }),
+            allowedTables: [],
+          },
+        });
       },
     },
     labelWidth: 90,
@@ -214,11 +216,12 @@ export default function ChatBiPage() {
   });
   const datasourceQuery = useEnabledReportDatasources(undefined, createModal.visible && contextType === 'datasource');
   const datasetQuery = useEnabledReportDatasets(undefined, createModal.visible && contextType === 'dataset');
-  const dashboardLookupQuery = useReportDashboardLookup(
-    { status: 'enabled', limit: 100 },
-    Boolean(saveTarget),
+  const dashboardLookupQuery = useReportDashboardLookup({ status: 'enabled', limit: 100 }, Boolean(saveTarget));
+  const dashboardDetailQuery = useReportDashboardDetail(
+    targetDashboardId,
+    Boolean(saveTarget && targetDashboardId),
+    'draft',
   );
-  const dashboardDetailQuery = useReportDashboardDetail(targetDashboardId, Boolean(saveTarget && targetDashboardId), 'draft');
   const archiveMutation = useArchiveReportChatbiSession();
   const deleteMutation = useDeleteReportChatbiSession();
   const askMutation = useAskReportChatbi();
@@ -259,11 +262,10 @@ export default function ChatBiPage() {
 
   async function handleSaveResource() {
     if (!saveTarget || !activeSessionId) return;
-    const values = await saveFormApi.current?.validate() as Record<string, unknown>;
+    const values = (await saveFormApi.current?.validate()) as Record<string, unknown>;
     const resourceType = values.resourceType as 'dataset' | 'dashboard';
-    const existingDashboardId = resourceType === 'dashboard' && values.saveMode === 'existing'
-      ? Number(values.targetDashboardId)
-      : undefined;
+    const existingDashboardId =
+      resourceType === 'dashboard' && values.saveMode === 'existing' ? Number(values.targetDashboardId) : undefined;
     if (existingDashboardId && !dashboardDetailQuery.data) {
       Toast.error('目标仪表盘尚未加载，请稍后重试');
       abortSubmit();
@@ -308,15 +310,17 @@ export default function ChatBiPage() {
     <div className="chatbi-master">
       <NavListPanel
         title="智能问数"
-        headerExtra={hasPermission('report:chatbi:create') ? (
-          <Button
-            theme="borderless"
-            size="small"
-            icon={<Plus size={15} />}
-            onClick={createModal.openCreate}
-            aria-label="新建会话"
-          />
-        ) : undefined}
+        headerExtra={
+          hasPermission('report:chatbi:create') ? (
+            <Button
+              theme="borderless"
+              size="small"
+              icon={<Plus size={15} />}
+              onClick={createModal.openCreate}
+              aria-label="新建会话"
+            />
+          ) : undefined
+        }
         search={{
           value: draftParams.keyword,
           onChange: setField('keyword'),
@@ -335,18 +339,23 @@ export default function ChatBiPage() {
             primary={session.title}
             secondary={REPORT_CHATBI_SESSION_STATUS_LABELS[session.status]}
             meta={<DateTimeText value={session.lastMessageAt ?? session.createdAt} />}
-            extra={(
+            extra={
               <Dropdown
                 trigger="click"
                 clickToHide
                 position="bottomRight"
-                render={(
+                render={
                   <Dropdown.Menu>
                     {hasPermission('report:chatbi:update') && (
-                      <Dropdown.Item icon={<Pencil size={14} />} onClick={() => renameModal.openEdit(session)}>重命名</Dropdown.Item>
+                      <Dropdown.Item icon={<Pencil size={14} />} onClick={() => renameModal.openEdit(session)}>
+                        重命名
+                      </Dropdown.Item>
                     )}
                     {hasPermission('report:chatbi:update') && session.status === 'active' && (
-                      <Dropdown.Item icon={<Archive size={14} />} onClick={() => void archiveMutation.mutateAsync({ params: { id: session.id } })}>
+                      <Dropdown.Item
+                        icon={<Archive size={14} />}
+                        onClick={() => void archiveMutation.mutateAsync({ params: { id: session.id } })}
+                      >
                         归档
                       </Dropdown.Item>
                     )}
@@ -354,37 +363,46 @@ export default function ChatBiPage() {
                       <Dropdown.Item
                         type="danger"
                         icon={<Trash2 size={14} />}
-                        onClick={() => confirmDelete({
-                          title: '删除会话？',
-                          content: '会话及历史消息将永久删除。',
-                          onOk: async () => {
-                            await deleteMutation.mutateAsync({ params: { id: session.id } });
-                            if (activeSessionId === session.id) setActiveSessionId(undefined);
-                          },
-                        })}
+                        onClick={() =>
+                          confirmDelete({
+                            title: '删除会话？',
+                            content: '会话及历史消息将永久删除。',
+                            onOk: async () => {
+                              await deleteMutation.mutateAsync({ params: { id: session.id } });
+                              if (activeSessionId === session.id) setActiveSessionId(undefined);
+                            },
+                          })
+                        }
                       >
                         删除
                       </Dropdown.Item>
                     )}
                   </Dropdown.Menu>
-                )}
+                }
               >
-                <Button theme="borderless" size="small" icon={<MoreHorizontal size={14} />} onClick={(event) => event.stopPropagation()} />
+                <Button
+                  theme="borderless"
+                  size="small"
+                  icon={<MoreHorizontal size={14} />}
+                  onClick={(event) => event.stopPropagation()}
+                />
               </Dropdown>
-            )}
+            }
           />
         )}
-        footer={listQuery.data && listQuery.data.total > pageSize ? (
-          <Pagination
-            size="small"
-            hoverShowPageSelect
-            currentPage={page}
-            pageSize={pageSize}
-            total={listQuery.data.total}
-            showSizeChanger={false}
-            onPageChange={setPage}
-          />
-        ) : undefined}
+        footer={
+          listQuery.data && listQuery.data.total > pageSize ? (
+            <Pagination
+              size="small"
+              hoverShowPageSelect
+              currentPage={page}
+              pageSize={pageSize}
+              total={listQuery.data.total}
+              showSizeChanger={false}
+              onPageChange={setPage}
+            />
+          ) : undefined
+        }
       />
       <div className="chatbi-master__status">
         <RadioGroup
@@ -408,16 +426,21 @@ export default function ChatBiPage() {
   } else if (detailQuery.isLoading) {
     detailContent = <PageLoading inline />;
   } else if (detailQuery.isError) {
-    detailContent = <Banner type="danger" closeIcon={null} description={chatbiRequestErrorMessage(detailQuery.error)} />;
+    detailContent = (
+      <Banner type="danger" closeIcon={null} description={chatbiRequestErrorMessage(detailQuery.error)} />
+    );
   } else {
     detailContent = (
       <>
         <MasterDetailLayout.Header
-          extra={quota ? (
-            <Tag color="blue">
-              今日 {quota.aiRequestsToday} 次 / {quota.queryRowsToday} 行 / {quota.queryCostUnitsToday.toFixed(2)} 成本
-            </Tag>
-          ) : null}
+          extra={
+            quota ? (
+              <Tag color="blue">
+                今日 {quota.aiRequestsToday} 次 / {quota.queryRowsToday} 行 / {quota.queryCostUnitsToday.toFixed(2)}{' '}
+                成本
+              </Tag>
+            ) : null
+          }
         >
           <Bot size={18} />
           <div>
@@ -453,19 +476,29 @@ export default function ChatBiPage() {
                 ) : (
                   <div className="chatbi-message__plain">{message.content}</div>
                 )}
-                <div className="chatbi-message__time"><DateTimeText value={message.createdAt} /></div>
+                <div className="chatbi-message__time">
+                  <DateTimeText value={message.createdAt} />
+                </div>
               </div>
             </div>
           ))}
           {pendingQuestion && (
             <>
               <div className="chatbi-message chatbi-message--user">
-                <div className="chatbi-message__avatar"><UserRound size={16} /></div>
-                <div className="chatbi-message__body"><div className="chatbi-message__plain">{pendingQuestion}</div></div>
+                <div className="chatbi-message__avatar">
+                  <UserRound size={16} />
+                </div>
+                <div className="chatbi-message__body">
+                  <div className="chatbi-message__plain">{pendingQuestion}</div>
+                </div>
               </div>
               <div className="chatbi-message chatbi-message--assistant">
-                <div className="chatbi-message__avatar"><Bot size={16} /></div>
-                <div className="chatbi-message__body"><Spin tip="正在生成受治理查询并执行…" /></div>
+                <div className="chatbi-message__avatar">
+                  <Bot size={16} />
+                </div>
+                <div className="chatbi-message__body">
+                  <Spin tip="正在生成受治理查询并执行…" />
+                </div>
               </div>
             </>
           )}
@@ -473,12 +506,23 @@ export default function ChatBiPage() {
             <Banner
               type={askError.includes('取消') ? 'warning' : 'danger'}
               closeIcon={null}
-              description={(
+              description={
                 <Space>
                   <span>{askError}</span>
-                  {failedQuestion && <Button size="small" theme="borderless" onClick={() => { setQuestion(failedQuestion); setAskError(null); }}>重试</Button>}
+                  {failedQuestion && (
+                    <Button
+                      size="small"
+                      theme="borderless"
+                      onClick={() => {
+                        setQuestion(failedQuestion);
+                        setAskError(null);
+                      }}
+                    >
+                      重试
+                    </Button>
+                  )}
                 </Space>
-              )}
+              }
             />
           )}
           {lastSaved && (
@@ -487,9 +531,14 @@ export default function ChatBiPage() {
               <div className="chatbi-saved-action">
                 <Button
                   theme="borderless"
-                  onClick={() => void navigate({ href: lastSaved.resourceType === 'dashboard'
-                    ? `/report/dashboards/${lastSaved.resourceId}/view`
-                    : `/report/datasets?resourceId=${lastSaved.resourceId}` })}
+                  onClick={() =>
+                    void navigate({
+                      href:
+                        lastSaved.resourceType === 'dashboard'
+                          ? `/report/dashboards/${lastSaved.resourceId}/view`
+                          : `/report/datasets?resourceId=${lastSaved.resourceId}`,
+                    })
+                  }
                 >
                   打开资源
                 </Button>
@@ -548,33 +597,49 @@ export default function ChatBiPage() {
       />
 
       <EditFormModal modal={createModal} title="新建智能问数会话" width={560}>
-       <Form.Input field="title" label="会话名称" rules={[{ required: true, message: '请输入会话名称' }]} maxLength={128} />
-       <Form.Slot label="上下文类型">
-         <RadioGroup type="button" value={contextType} onChange={(event) => setContextType(event.target.value as typeof contextType)}>
-           <Radio value="dataset">治理数据集</Radio>
-           <Radio value="datasource">数据源</Radio>
-         </RadioGroup>
-       </Form.Slot>
-       <Form.Select
-         field="contextId"
-         label={contextType === 'dataset' ? '数据集' : '数据源'}
-         style={{ width: '100%' }}
-         rules={[{ required: true, message: '请选择数据上下文' }]}
-         filter
-         optionList={(contextType === 'dataset' ? datasetQuery.data : datasourceQuery.data)?.map((item) => ({
-           value: item.id,
-           label: item.name,
-         })) ?? []}
-       />
-       <Banner
-         type="info"
-         closeIcon={null}
-         description="创建后会冻结可访问的表结构与权限边界；对话不会暴露模型密钥或内部安全规则。"
-       />
+        <Form.Input
+          field="title"
+          label="会话名称"
+          rules={[{ required: true, message: '请输入会话名称' }]}
+          maxLength={128}
+        />
+        <Form.Slot label="上下文类型">
+          <RadioGroup
+            type="button"
+            value={contextType}
+            onChange={(event) => setContextType(event.target.value as typeof contextType)}
+          >
+            <Radio value="dataset">治理数据集</Radio>
+            <Radio value="datasource">数据源</Radio>
+          </RadioGroup>
+        </Form.Slot>
+        <Form.Select
+          field="contextId"
+          label={contextType === 'dataset' ? '数据集' : '数据源'}
+          style={{ width: '100%' }}
+          rules={[{ required: true, message: '请选择数据上下文' }]}
+          filter
+          optionList={
+            (contextType === 'dataset' ? datasetQuery.data : datasourceQuery.data)?.map((item) => ({
+              value: item.id,
+              label: item.name,
+            })) ?? []
+          }
+        />
+        <Banner
+          type="info"
+          closeIcon={null}
+          description="创建后会冻结可访问的表结构与权限边界；对话不会暴露模型密钥或内部安全规则。"
+        />
       </EditFormModal>
 
       <EditFormModal modal={renameModal} title="重命名会话" width={480}>
-       <Form.Input field="title" label="名称" rules={[{ required: true, message: '请输入会话名称' }]} maxLength={128} />
+        <Form.Input
+          field="title"
+          label="名称"
+          rules={[{ required: true, message: '请输入会话名称' }]}
+          maxLength={128}
+        />
       </EditFormModal>
 
       <AppModal
@@ -595,7 +660,9 @@ export default function ChatBiPage() {
           labelPosition="left"
           labelWidth={100}
           initValues={{ resourceType: 'dataset', saveMode: 'new', targetDashboardId: undefined }}
-          getFormApi={(api) => { saveFormApi.current = api; }}
+          getFormApi={(api) => {
+            saveFormApi.current = api;
+          }}
           onValueChange={(values) => {
             const id = values.targetDashboardId ? Number(values.targetDashboardId) : undefined;
             setTargetDashboardId(id);

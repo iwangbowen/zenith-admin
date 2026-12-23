@@ -8,7 +8,14 @@ import type { QueryOutputOf } from '@zenith/shared/core';
 import { randomBytes } from 'node:crypto';
 import { HTTPException } from 'hono/http-exception';
 import { and, desc, eq, inArray } from 'drizzle-orm';
-import { SHORT_LINK_CODE_ALPHABET, SHORT_LINK_CODE_LENGTH, SHORT_LINK_RESERVED_CODES, type ShortLinkBizType, shortLinkContract, shortLinkSchema } from '@zenith/shared/short-link';
+import {
+  SHORT_LINK_CODE_ALPHABET,
+  SHORT_LINK_CODE_LENGTH,
+  SHORT_LINK_RESERVED_CODES,
+  type ShortLinkBizType,
+  shortLinkContract,
+  shortLinkSchema,
+} from '@zenith/shared/short-link';
 import type { CreateShortLinkInput } from '@zenith/shared/short-link';
 import { db } from '../../db';
 import { shortLinks, type ShortLinkRow } from '../../db/schema';
@@ -55,7 +62,8 @@ export function ensureSafeTargetUrl(targetUrl: string): void {
   }
   const host = parsed.hostname;
   // 本系统自身的公开页（网盘外链、收款页等）是合法目标：开发环境 publicBaseUrl 常为 localhost，不能被内网规则拦掉
-  const firstParty = targetUrl.startsWith(`${config.publicBaseUrl}/`) && new URL(config.publicBaseUrl).hostname === host;
+  const firstParty =
+    targetUrl.startsWith(`${config.publicBaseUrl}/`) && new URL(config.publicBaseUrl).hostname === host;
   if (!firstParty && (PRIVATE_HOST_PATTERN.test(host) || /^172\.(1[6-9]|2\d|3[01])\./.test(host))) {
     throw new HTTPException(400, { message: '目标地址不允许指向内网或本机' });
   }
@@ -200,7 +208,10 @@ async function insertShortLinkRow(baseValues: Omit<typeof shortLinks.$inferInser
   if (customCode) {
     ensureCodeNotReserved(customCode);
     try {
-      const [row] = await db.insert(shortLinks).values({ ...baseValues, code: customCode }).returning();
+      const [row] = await db
+        .insert(shortLinks)
+        .values({ ...baseValues, code: customCode })
+        .returning();
       return mapShortLink(row);
     } catch (err) {
       rethrowPgUniqueViolation(err, `短码 "${customCode}" 已被占用，请更换`);
@@ -211,7 +222,10 @@ async function insertShortLinkRow(baseValues: Omit<typeof shortLinks.$inferInser
   for (let attempt = 0; attempt < 5; attempt++) {
     const code = generateShortCode(SHORT_LINK_CODE_LENGTH + (attempt >= 3 ? 1 : 0));
     try {
-      const [row] = await db.insert(shortLinks).values({ ...baseValues, code }).returning();
+      const [row] = await db
+        .insert(shortLinks)
+        .values({ ...baseValues, code })
+        .returning();
       return mapShortLink(row);
     } catch (err) {
       if (isPgUniqueViolation(err)) continue;
@@ -238,7 +252,11 @@ export interface CreateOpenShortLinkOptions {
 }
 
 /** 开放平台创建短链：平台级归属（tenantId=null），creatorClientId 记录所属应用供统计归属隔离 */
-export async function createOpenShortLink(options: CreateOpenShortLinkOptions, appLabel: string, creatorClientId?: string) {
+export async function createOpenShortLink(
+  options: CreateOpenShortLinkOptions,
+  appLabel: string,
+  creatorClientId?: string,
+) {
   ensureSafeTargetUrl(options.targetUrl);
   const expiresAt = parseExpiresAt(options.expiresAt) ?? null;
   const baseValues = {
@@ -282,9 +300,7 @@ export async function ensureShortLink(options: EnsureShortLinkOptions) {
   ensureSafeTargetUrl(options.targetUrl);
   // 未显式指定租户时：请求上下文内按当前用户归属，后台任务/钩子场景落平台级
   const user = currentUserOrNull();
-  const tenantId = options.tenantId !== undefined
-    ? options.tenantId
-    : (user ? getCreateTenantId(user) : null);
+  const tenantId = options.tenantId !== undefined ? options.tenantId : user ? getCreateTenantId(user) : null;
   const [existing] = await db
     .select()
     .from(shortLinks)
@@ -294,13 +310,10 @@ export async function ensureShortLink(options: EnsureShortLinkOptions) {
   if (existing) {
     const patch: Partial<typeof existing> = {};
     if (existing.targetUrl !== options.targetUrl) patch.targetUrl = options.targetUrl;
-    if (options.title !== undefined && options.title !== null && existing.title !== options.title) patch.title = options.title;
+    if (options.title !== undefined && options.title !== null && existing.title !== options.title)
+      patch.title = options.title;
     if (Object.keys(patch).length > 0) {
-      const [row] = await db
-        .update(shortLinks)
-        .set(patch)
-        .where(eq(shortLinks.id, existing.id))
-        .returning();
+      const [row] = await db.update(shortLinks).set(patch).where(eq(shortLinks.id, existing.id)).returning();
       await invalidateShortLinkCache(existing.code);
       return mapShortLink(row);
     }

@@ -43,18 +43,15 @@ export function useRouterLeaveGuard({
   const router = useRouter();
   const stateRef = useRef({ pathname, shouldBlock, confirmBlock, shouldWarnBeforeUnload });
   stateRef.current = { pathname, shouldBlock, confirmBlock, shouldWarnBeforeUnload };
-  const shouldBlockFn = useCallback(async ({
-    current,
-    next,
-  }: {
-    current: LeaveGuardLocation;
-    next: LeaveGuardLocation;
-  }) => {
-    const state = stateRef.current;
-    if (router.state.location.pathname !== state.pathname) return false;
-    if (!state.shouldBlock(current, next)) return false;
-    return state.confirmBlock();
-  }, [router]);
+  const shouldBlockFn = useCallback(
+    async ({ current, next }: { current: LeaveGuardLocation; next: LeaveGuardLocation }) => {
+      const state = stateRef.current;
+      if (router.state.location.pathname !== state.pathname) return false;
+      if (!state.shouldBlock(current, next)) return false;
+      return state.confirmBlock();
+    },
+    [router],
+  );
   const enableBeforeUnload = useCallback(() => {
     const state = stateRef.current;
     return router.state.location.pathname === state.pathname && state.shouldWarnBeforeUnload();

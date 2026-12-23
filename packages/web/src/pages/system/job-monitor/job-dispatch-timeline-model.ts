@@ -13,7 +13,11 @@ type PlanEvent = { id: string; lane: string; start: number; end: number; plan: J
 export type DispatchTimelineEvent = RunEvent | PlanEvent;
 
 export function buildDispatchTimeline({
-  schedules, runs, asOfMs, futureMinutes, grouped,
+  schedules,
+  runs,
+  asOfMs,
+  futureMinutes,
+  grouped,
 }: Readonly<{
   schedules: readonly JobDispatchSchedule[];
   runs: readonly JobDispatchRun[];
@@ -28,7 +32,9 @@ export function buildDispatchTimeline({
   for (const group of groupDispatchSchedules(schedules, new Map())) {
     for (const schedule of group.schedules) {
       const id = dispatchScheduleId(schedule.source, schedule.key);
-      const lane = grouped ? { id: group.key, title: dispatchFrequencyLabel(group.frequency) } : { id, title: schedule.title };
+      const lane = grouped
+        ? { id: group.key, title: dispatchFrequencyLabel(group.frequency) }
+        : { id, title: schedule.title };
       scheduleLanes.set(id, lane);
       lanes.set(lane.id, lane);
     }
@@ -40,7 +46,8 @@ export function buildDispatchTimeline({
     const end = running ? asOfMs : run.observedAtMs;
     const start = (running || completed) && run.startedAtMs !== null ? Math.min(run.startedAtMs, end) : end;
     if (end < from || start > to) continue;
-    const scheduleLane = run.scheduleKey === null ? undefined : scheduleLanes.get(dispatchScheduleId(run.source, run.scheduleKey));
+    const scheduleLane =
+      run.scheduleKey === null ? undefined : scheduleLanes.get(dispatchScheduleId(run.source, run.scheduleKey));
     const lane = scheduleLane ?? { id: `source:${run.source}`, title: JOB_DISPATCH_SOURCE_LABELS[run.source] };
     lanes.set(lane.id, lane);
     events.push({ id: `run:${run.key}`, lane: lane.id, start: Math.max(start, from), end: Math.min(end, to), run });
@@ -59,10 +66,12 @@ export function buildDispatchTimeline({
       events.push({ id: `plan:${id}`, lane: lane.id, start: plan.nextAtMs, end: plan.nextAtMs, plan });
     }
   }
-  const activeLanes = new Set(events.map(event => event.lane));
+  const activeLanes = new Set(events.map((event) => event.lane));
   return {
-    from, to, outsidePlans,
-    lanes: [...lanes.values()].filter(lane => activeLanes.has(lane.id)),
+    from,
+    to,
+    outsidePlans,
+    lanes: [...lanes.values()].filter((lane) => activeLanes.has(lane.id)),
     events: events.sort((a, b) => a.start - b.start || a.id.localeCompare(b.id)),
   };
 }

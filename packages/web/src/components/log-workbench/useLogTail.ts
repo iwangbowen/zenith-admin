@@ -40,14 +40,17 @@ export function useLogTail(url: string | null) {
     resetPause();
   }, [resetPause]);
 
-  useEffect(() => () => {
-    abortRef.current?.abort();
-  }, [url]);
+  useEffect(
+    () => () => {
+      abortRef.current?.abort();
+    },
+    [url],
+  );
 
   const appendLines = useCallback((batch: string[]) => {
-    setLines((prev) => (prev.length + batch.length > MAX_TAIL_LINES
-      ? [...prev, ...batch].slice(-MAX_TAIL_LINES)
-      : [...prev, ...batch]));
+    setLines((prev) =>
+      prev.length + batch.length > MAX_TAIL_LINES ? [...prev, ...batch].slice(-MAX_TAIL_LINES) : [...prev, ...batch],
+    );
   }, []);
 
   const pause = useCallback(() => {

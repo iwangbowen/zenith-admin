@@ -316,7 +316,9 @@
   border-radius: var(--semi-border-radius-medium);
   background: transparent;
   border: 1px solid var(--semi-color-border);
-  transition: border-color 0.2s, box-shadow 0.2s;
+  transition:
+    border-color 0.2s,
+    box-shadow 0.2s;
 }
 
 .login-card .semi-input-wrapper-large {
@@ -365,7 +367,9 @@
   font-size: 15px;
   font-weight: 500;
   letter-spacing: 0.12em;
-  transition: box-shadow 0.2s, filter 0.2s;
+  transition:
+    box-shadow 0.2s,
+    filter 0.2s;
 }
 
 .login-card .semi-button.semi-button-primary:hover {
@@ -390,7 +394,10 @@
   border: 1px solid var(--semi-color-border);
   color: var(--semi-color-text-1);
   font-size: 13.5px;
-  transition: border-color 0.2s, color 0.2s, background 0.2s;
+  transition:
+    border-color 0.2s,
+    color 0.2s,
+    background 0.2s;
 }
 
 .login-enterprise-list .semi-button:hover {
@@ -431,7 +438,12 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: border-color 0.2s, color 0.2s, background 0.2s, transform 0.2s, box-shadow 0.2s;
+  transition:
+    border-color 0.2s,
+    color 0.2s,
+    background 0.2s,
+    transform 0.2s,
+    box-shadow 0.2s;
 }
 
 .oauth-btn:hover {

@@ -16,32 +16,42 @@ export const memberSearchAdapter: GlobalSearchAdapter = {
     const user = currentUser();
     const pattern = likePattern(q);
     const scope = await getDataScopeCondition({ currentUserId: user.userId, ownerColumn: members.createdBy });
-    const rows = await db.select({
-      id: members.id,
-      nickname: members.nickname,
-      username: members.username,
-      levelName: memberLevels.name,
-      status: members.status,
-    })
+    const rows = await db
+      .select({
+        id: members.id,
+        nickname: members.nickname,
+        username: members.username,
+        levelName: memberLevels.name,
+        status: members.status,
+      })
       .from(members)
       .leftJoin(memberLevels, eq(members.levelId, memberLevels.id))
-      .where(buildWhere(
-        isNull(members.deletedAt),
-        or(ilike(members.nickname, pattern), ilike(members.username, pattern), ilike(members.phone, pattern), ilike(members.email, pattern))!,
-        scope,
-        tenantCondition(members, user),
-      ))
+      .where(
+        buildWhere(
+          isNull(members.deletedAt),
+          or(
+            ilike(members.nickname, pattern),
+            ilike(members.username, pattern),
+            ilike(members.phone, pattern),
+            ilike(members.email, pattern),
+          )!,
+          scope,
+          tenantCondition(members, user),
+        ),
+      )
       .orderBy(members.id)
       .limit(limit);
-    return rows.map((row) => result({
-      type: 'member',
-      id: String(row.id),
-      title: row.nickname,
-      subtitle: [row.username, row.levelName].filter(Boolean).join(' · '),
-      description: row.status === 'active' ? '正常' : row.status === 'banned' ? '已封禁' : '停用',
-      icon: 'UserRound',
-      route: `/member/members?keyword=${encodeURIComponent(row.nickname)}`,
-      highlights: [{ field: 'title', text: row.nickname }],
-    }));
+    return rows.map((row) =>
+      result({
+        type: 'member',
+        id: String(row.id),
+        title: row.nickname,
+        subtitle: [row.username, row.levelName].filter(Boolean).join(' · '),
+        description: row.status === 'active' ? '正常' : row.status === 'banned' ? '已封禁' : '停用',
+        icon: 'UserRound',
+        route: `/member/members?keyword=${encodeURIComponent(row.nickname)}`,
+        highlights: [{ field: 'title', text: row.nickname }],
+      }),
+    );
   },
 };

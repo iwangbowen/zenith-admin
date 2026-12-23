@@ -26,9 +26,17 @@ function statsOrderCondition(q: PaymentStatsFilter) {
     q.applicationId ? eq(paymentOrders.appId, q.applicationId) : undefined,
     q.accountId ? eq(paymentOrders.channelAccountId, q.accountId) : undefined,
     q.payMethod ? eq(paymentOrders.payMethod, q.payMethod) : undefined,
-    exists(db.select({ id: paymentIntents.id }).from(paymentIntents).where(and(
-      eq(paymentIntents.id, paymentOrders.intentId), eq(paymentIntents.environment, q.environment ?? 'production'),
-    ))),
+    exists(
+      db
+        .select({ id: paymentIntents.id })
+        .from(paymentIntents)
+        .where(
+          and(
+            eq(paymentIntents.id, paymentOrders.intentId),
+            eq(paymentIntents.environment, q.environment ?? 'production'),
+          ),
+        ),
+    ),
   );
 }
 
@@ -39,61 +47,68 @@ export async function getPaymentStats(q: PaymentStatsFilter): Promise<PaymentSta
   const todayStart = startOfToday();
 
   const paidAmountExpr = sql<number>`coalesce(sum(case when ${paymentOrders.status} in ('success','refunding','refunded') then ${paymentOrders.amount} else 0 end),0)`;
-  const [totals, todayRow, byStatusRows, byChannelRows, byPayMethodRows, byBizTypeRows, refundTotal] = await readSnapshot(async tx => [
-    await tx
-      .select({
-        totalAmount: sql<number>`coalesce(sum(case when ${paymentOrders.status} in ('success','refunding','refunded') then ${paymentOrders.amount} else 0 end),0)`,
-        orderCount: sql<number>`count(*)`,
-        successCount: sql<number>`count(*) filter (where ${paymentOrders.status} in ('success','refunding','refunded'))`,
-      })
-      .from(paymentOrders)
-      .where(tc),
-    await tx
-      .select({
-        amount: sql<number>`coalesce(sum(${paymentOrders.amount}),0)`,
-        count: sql<number>`count(*)`,
-      })
-      .from(paymentOrders)
-      .where(buildWhere(and(inArray(paymentOrders.status, [...PAID_STATUSES]), gte(paymentOrders.paidAt, todayStart)), tc)),
-    await tx.select({ status: paymentOrders.status, count: sql<number>`count(*)` }).from(paymentOrders).where(tc).groupBy(paymentOrders.status),
-    await tx
-      .select({
-        channel: paymentOrders.channel,
-        count: sql<number>`count(*)`,
-        amount: paidAmountExpr,
-      })
-      .from(paymentOrders)
-      .where(tc)
-      .groupBy(paymentOrders.channel),
-    await tx
-      .select({
-        payMethod: paymentOrders.payMethod,
-        count: sql<number>`count(*)`,
-        amount: paidAmountExpr,
-      })
-      .from(paymentOrders)
-      .where(tc)
-      .groupBy(paymentOrders.payMethod),
-    await tx
-      .select({
-        bizType: paymentOrders.bizType,
-        count: sql<number>`count(*) filter (where ${paymentOrders.status} in ('success','refunding','refunded'))`,
-        amount: paidAmountExpr,
-      })
-      .from(paymentOrders)
-      .where(tc)
-      .groupBy(paymentOrders.bizType)
-      .orderBy(sql`3 desc`)
-      .limit(10),
-    await tx
-      .select({
-        amount: sql<number>`coalesce(sum(${paymentRefunds.refundAmount}),0)`,
-        count: sql<number>`count(*)`,
-      })
-      .from(paymentRefunds)
-      .innerJoin(paymentOrders, eq(paymentRefunds.orderId, paymentOrders.id))
-      .where(buildWhere(eq(paymentRefunds.status, 'success'), rtc, tc)),
-  ]);
+  const [totals, todayRow, byStatusRows, byChannelRows, byPayMethodRows, byBizTypeRows, refundTotal] =
+    await readSnapshot(async (tx) => [
+      await tx
+        .select({
+          totalAmount: sql<number>`coalesce(sum(case when ${paymentOrders.status} in ('success','refunding','refunded') then ${paymentOrders.amount} else 0 end),0)`,
+          orderCount: sql<number>`count(*)`,
+          successCount: sql<number>`count(*) filter (where ${paymentOrders.status} in ('success','refunding','refunded'))`,
+        })
+        .from(paymentOrders)
+        .where(tc),
+      await tx
+        .select({
+          amount: sql<number>`coalesce(sum(${paymentOrders.amount}),0)`,
+          count: sql<number>`count(*)`,
+        })
+        .from(paymentOrders)
+        .where(
+          buildWhere(and(inArray(paymentOrders.status, [...PAID_STATUSES]), gte(paymentOrders.paidAt, todayStart)), tc),
+        ),
+      await tx
+        .select({ status: paymentOrders.status, count: sql<number>`count(*)` })
+        .from(paymentOrders)
+        .where(tc)
+        .groupBy(paymentOrders.status),
+      await tx
+        .select({
+          channel: paymentOrders.channel,
+          count: sql<number>`count(*)`,
+          amount: paidAmountExpr,
+        })
+        .from(paymentOrders)
+        .where(tc)
+        .groupBy(paymentOrders.channel),
+      await tx
+        .select({
+          payMethod: paymentOrders.payMethod,
+          count: sql<number>`count(*)`,
+          amount: paidAmountExpr,
+        })
+        .from(paymentOrders)
+        .where(tc)
+        .groupBy(paymentOrders.payMethod),
+      await tx
+        .select({
+          bizType: paymentOrders.bizType,
+          count: sql<number>`count(*) filter (where ${paymentOrders.status} in ('success','refunding','refunded'))`,
+          amount: paidAmountExpr,
+        })
+        .from(paymentOrders)
+        .where(tc)
+        .groupBy(paymentOrders.bizType)
+        .orderBy(sql`3 desc`)
+        .limit(10),
+      await tx
+        .select({
+          amount: sql<number>`coalesce(sum(${paymentRefunds.refundAmount}),0)`,
+          count: sql<number>`count(*)`,
+        })
+        .from(paymentRefunds)
+        .innerJoin(paymentOrders, eq(paymentRefunds.orderId, paymentOrders.id))
+        .where(buildWhere(eq(paymentRefunds.status, 'success'), rtc, tc)),
+    ]);
 
   const totalAmount = Number(totals[0]?.totalAmount ?? 0);
   const orderCount = Number(totals[0]?.orderCount ?? 0);
@@ -113,13 +128,19 @@ export async function getPaymentStats(q: PaymentStatsFilter): Promise<PaymentSta
     avgAmount: successCount > 0 ? Math.round(totalAmount / successCount) : 0,
     byChannel: byChannelRows.map((r) => ({ channel: r.channel, count: Number(r.count), amount: Number(r.amount) })),
     byStatus: byStatusRows.map((r) => ({ status: r.status, count: Number(r.count) })),
-    byPayMethod: byPayMethodRows.map((r) => ({ payMethod: r.payMethod, count: Number(r.count), amount: Number(r.amount) })),
+    byPayMethod: byPayMethodRows.map((r) => ({
+      payMethod: r.payMethod,
+      count: Number(r.count),
+      amount: Number(r.amount),
+    })),
     byBizType: byBizTypeRows.map((r) => ({ bizType: r.bizType, count: Number(r.count), amount: Number(r.amount) })),
   };
 }
 
 /** 收款趋势（近 N 天，按天聚合成功金额/笔数/退款金额，缺口补 0） */
-export async function getPaymentTrend(q: QueryOutputOf<typeof paymentStatsContract.trend>): Promise<PaymentTrendPoint[]> {
+export async function getPaymentTrend(
+  q: QueryOutputOf<typeof paymentStatsContract.trend>,
+): Promise<PaymentTrendPoint[]> {
   const user = currentUser();
   const tc = statsOrderCondition(q);
   const rtc = tenantCondition(paymentRefunds, user);
@@ -131,9 +152,13 @@ export async function getPaymentTrend(q: QueryOutputOf<typeof paymentStatsContra
   const orderDay = sql<string>`to_char(timezone(${APP_TIME_ZONE}, ${paymentOrders.paidAt}), 'YYYY-MM-DD')`;
   const refundDay = sql<string>`to_char(timezone(${APP_TIME_ZONE}, ${paymentRefunds.refundedAt}), 'YYYY-MM-DD')`;
 
-  const [orderRows, refundRows] = await readSnapshot(async tx => [
+  const [orderRows, refundRows] = await readSnapshot(async (tx) => [
     await tx
-      .select({ date: orderDay, amount: sql<number>`coalesce(sum(${paymentOrders.amount}),0)`, count: sql<number>`count(*)` })
+      .select({
+        date: orderDay,
+        amount: sql<number>`coalesce(sum(${paymentOrders.amount}),0)`,
+        count: sql<number>`count(*)`,
+      })
       .from(paymentOrders)
       .where(buildWhere(and(inArray(paymentOrders.status, [...PAID_STATUSES]), gte(paymentOrders.paidAt, start)), tc))
       .groupBy(sql`1`),

@@ -18,10 +18,7 @@ const mpKfAccountCrud = defineCrudService(mpKfAccountContract, {
   unique: '该客服账号已存在',
   tenant: true,
   list: (q) => ({
-    where: [
-      eq(mpKfAccounts.accountId, q.accountId),
-      keywordCondition(q.keyword, [mpKfAccounts.nickname], 'ilike'),
-    ],
+    where: [eq(mpKfAccounts.accountId, q.accountId), keywordCondition(q.keyword, [mpKfAccounts.nickname], 'ilike')],
     orderBy: [mpKfAccounts.id],
   }),
   create: {
@@ -86,7 +83,9 @@ export const {
 export const getMpKfAccountBeforeAudit = mpKfAccountCrud.get;
 
 /** 从微信同步客服账号（按 kf_account upsert）。 */
-export async function syncMpKfAccounts(accountId: number): Promise<{ success: boolean; created: number; updated: number; total: number }> {
+export async function syncMpKfAccounts(
+  accountId: number,
+): Promise<{ success: boolean; created: number; updated: number; total: number }> {
   const account = await ensureMpAccountExists(accountId);
   let kfList;
   try {
@@ -99,9 +98,18 @@ export async function syncMpKfAccounts(accountId: number): Promise<{ success: bo
   let updated = 0;
   await db.transaction(async (tx) => {
     for (const kf of kfList) {
-      const [existing] = await tx.select({ id: mpKfAccounts.id }).from(mpKfAccounts)
-        .where(and(eq(mpKfAccounts.accountId, accountId), eq(mpKfAccounts.kfAccount, kf.kf_account))).limit(1);
-      const patch = { nickname: kf.kf_nick, avatar: kf.kf_headimgurl ?? null, kfId: kf.kf_id ?? null, inviteStatus: kf.invite_status ?? 'none', inviteWx: kf.invite_wx ?? null };
+      const [existing] = await tx
+        .select({ id: mpKfAccounts.id })
+        .from(mpKfAccounts)
+        .where(and(eq(mpKfAccounts.accountId, accountId), eq(mpKfAccounts.kfAccount, kf.kf_account)))
+        .limit(1);
+      const patch = {
+        nickname: kf.kf_nick,
+        avatar: kf.kf_headimgurl ?? null,
+        kfId: kf.kf_id ?? null,
+        inviteStatus: kf.invite_status ?? 'none',
+        inviteWx: kf.invite_wx ?? null,
+      };
       if (existing) {
         await tx.update(mpKfAccounts).set(patch).where(eq(mpKfAccounts.id, existing.id));
         updated += 1;

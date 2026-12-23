@@ -17,7 +17,14 @@ const PATH_LINK_LIMIT_DEFAULT = 30;
  * 代价是跳转图天然带环（`/ ⇄ /profile` 互跳），而桑基布局无法表达回边，
  * 因此这里用 DFS 挑出一组反馈弧标记 `cyclic`：图只渲染非回边，明细表仍是完整数据。
  */
-export async function getPathAnalysis(input: { days?: number; limit?: number; startPage?: string; siteId?: number; appId?: string; environment?: AnalyticsEnvironment }) {
+export async function getPathAnalysis(input: {
+  days?: number;
+  limit?: number;
+  startPage?: string;
+  siteId?: number;
+  appId?: string;
+  environment?: AnalyticsEnvironment;
+}) {
   const days = clampDays(input.days, 30);
   const limit = clampLimit(input.limit, PATH_LINK_LIMIT_DEFAULT, 100);
   const start = startOfDaysAgo(days);
@@ -49,7 +56,9 @@ export async function getPathAnalysis(input: { days?: number; limit?: number; st
   const allLinks = rows.map((r) => ({ source: r.source, target: r.target, value: Number(r.value) }));
   const scoped = input.startPage ? reachableFrom(allLinks, input.startPage) : allLinks;
   // The page filter defines the visible subgraph; keep the summary card on the same scope.
-  const totalTransitions = requiresFullGraph ? scoped.reduce((sum, l) => sum + l.value, 0) : Number(rows[0]?.total ?? 0);
+  const totalTransitions = requiresFullGraph
+    ? scoped.reduce((sum, l) => sum + l.value, 0)
+    : Number(rows[0]?.total ?? 0);
   const kept = scoped.slice(0, limit);
   const cyclicSet = findFeedbackArcs(kept);
 
@@ -81,7 +90,11 @@ export async function getPathAnalysis(input: { days?: number; limit?: number; st
   };
 }
 
-interface RawPathLink { source: string; target: string; value: number }
+interface RawPathLink {
+  source: string;
+  target: string;
+  value: number;
+}
 
 function linkKey(l: RawPathLink): string {
   return `${l.source}\u0000${l.target}`;

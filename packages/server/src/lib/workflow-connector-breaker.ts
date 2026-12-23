@@ -14,10 +14,10 @@ import logger from './logger';
 import type { WorkflowConnectorBreakerState } from '@zenith/shared/workflow';
 
 const PREFIX = `${config.redis.keyPrefix}wfconn:`;
-const openKey = (id: number) => `${PREFIX}open:${id}`;       // 存在=熔断打开，TTL=cooldownSec
-const failKey = (id: number) => `${PREFIX}fail:${id}`;       // 连续失败计数，滚动窗口
+const openKey = (id: number) => `${PREFIX}open:${id}`; // 存在=熔断打开，TTL=cooldownSec
+const failKey = (id: number) => `${PREFIX}fail:${id}`; // 连续失败计数，滚动窗口
 const wasOpenKey = (id: number) => `${PREFIX}wasopen:${id}`; // 半开探测标记（打开后保留，闭合时清除）
-const halfKey = (id: number) => `${PREFIX}half:${id}`;       // 半开单次试探锁
+const halfKey = (id: number) => `${PREFIX}half:${id}`; // 半开单次试探锁
 
 export interface BreakerConfig {
   enabled: boolean;
@@ -26,7 +26,10 @@ export interface BreakerConfig {
 }
 
 /** 调用前判定：是否放行 + 当前熔断态。熔断打开时快速失败。 */
-export async function breakerAllow(id: number, cfg: BreakerConfig): Promise<{ allowed: boolean; state: WorkflowConnectorBreakerState }> {
+export async function breakerAllow(
+  id: number,
+  cfg: BreakerConfig,
+): Promise<{ allowed: boolean; state: WorkflowConnectorBreakerState }> {
   if (!cfg.enabled) return { allowed: true, state: 'closed' };
   try {
     if (await redis.exists(openKey(id))) return { allowed: false, state: 'open' };
@@ -46,7 +49,9 @@ export async function breakerAllow(id: number, cfg: BreakerConfig): Promise<{ al
 export async function breakerSuccess(id: number): Promise<void> {
   try {
     await redis.del(failKey(id), wasOpenKey(id), halfKey(id));
-  } catch { /* fail-open */ }
+  } catch {
+    /* fail-open */
+  }
 }
 
 /** 调用失败：累计连续失败，达到阈值则打开熔断。 */
@@ -71,7 +76,9 @@ export async function breakerState(id: number, enabled: boolean): Promise<Workfl
   try {
     if (await redis.exists(openKey(id))) return 'open';
     if (await redis.exists(wasOpenKey(id))) return 'halfOpen';
-  } catch { /* fail-open */ }
+  } catch {
+    /* fail-open */
+  }
   return 'closed';
 }
 
@@ -79,5 +86,7 @@ export async function breakerState(id: number, enabled: boolean): Promise<Workfl
 export async function breakerReset(id: number): Promise<void> {
   try {
     await redis.del(openKey(id), failKey(id), wasOpenKey(id), halfKey(id));
-  } catch { /* ignore */ }
+  } catch {
+    /* ignore */
+  }
 }

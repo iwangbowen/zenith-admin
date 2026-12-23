@@ -19,7 +19,12 @@ import {
 import { parseTemplateVariables } from '../send-log-constants';
 import { KeywordInput } from '@/components/search-filters';
 import { SendLogStatusSourceFilters } from '../send-log-ui';
-import { sendLogErrorColumn, sendLogOperatorColumn, sendLogSourceColumn, sendLogStatusColumn } from '../send-log-columns';
+import {
+  sendLogErrorColumn,
+  sendLogOperatorColumn,
+  sendLogSourceColumn,
+  sendLogStatusColumn,
+} from '../send-log-columns';
 import { useListPage } from '@/hooks/useListPage';
 import { EditFormModal } from '@/components/EditFormModal';
 
@@ -36,17 +41,19 @@ export default function EmailSendLogsPage() {
   const { sort, sortColumn, changeSort } = useServerTableSort(emailSendLogSortFields);
   const { hasPermission: can } = usePermission();
 
-  interface SearchParams { keyword: string; toEmail: string; filterStatus?: SendStatus; filterSource?: SendSource }
-  const defaultSearchParams: SearchParams = { keyword: '', toEmail: '', filterStatus: undefined, filterSource: undefined };
-  const {
-    bind,
-    bindKeyword,
-    handleSearch,
-    handleReset,
-    setPage,
-    tableProps,
-    filterQuery,
-  } = useListPage({
+  interface SearchParams {
+    keyword: string;
+    toEmail: string;
+    filterStatus?: SendStatus;
+    filterSource?: SendSource;
+  }
+  const defaultSearchParams: SearchParams = {
+    keyword: '',
+    toEmail: '',
+    filterStatus: undefined,
+    filterSource: undefined,
+  };
+  const { bind, bindKeyword, handleSearch, handleReset, setPage, tableProps, filterQuery } = useListPage({
     defaults: defaultSearchParams,
     listKey: emailSendLogKeys.lists,
     useList: useEmailSendLogList,
@@ -70,7 +77,6 @@ export default function EmailSendLogsPage() {
   const templatesQuery = useEmailTemplateList({ page: 1, pageSize: 100, status: 'enabled' }, testModal.visible);
   const templates = templatesQuery.data?.list ?? [];
   const deleteMutation = useDeleteEmailSendLog();
-
 
   const columns = [
     { title: '收件人', dataIndex: 'toEmail', width: 200 },
@@ -98,20 +104,24 @@ export default function EmailSendLogsPage() {
     <div className="page-container">
       <ListSearchToolbar
         keyword={<KeywordInput placeholder="主题/内容关键词" {...bindKeyword('keyword')} width={200} />}
-        filters={(
+        filters={
           <>
             <KeywordInput placeholder="收件人邮箱" {...bindKeyword('toEmail')} width={200} />
             <SendLogStatusSourceFilters status={bind('filterStatus')} source={bind('filterSource')} />
           </>
-        )}
+        }
         onSearch={handleSearch}
         onReset={handleReset}
-        create={can('system:email-config:update') && (
-          <Button type="primary" icon={<Plus size={14} />} onClick={testModal.openCreate}>测试发送</Button>
-        )}
-        actions={(
+        create={
+          can('system:email-config:update') && (
+            <Button type="primary" icon={<Plus size={14} />} onClick={testModal.openCreate}>
+              测试发送
+            </Button>
+          )
+        }
+        actions={
           <ExportButton entity="system.email-send-logs" query={filterQuery} permission="system:email-send-log:export" />
-        )}
+        }
         filterTitle="邮件发送日志筛选"
         actionTitle="邮件日志操作"
       />
@@ -123,11 +133,21 @@ export default function EmailSendLogsPage() {
       />
 
       <EditFormModal modal={testModal} title="测试发送邮件" width={560}>
-        <Form.Select field="templateId" label="模板" style={{ width: '100%' }} showClear
-          optionList={templates.map((t) => ({ label: `${t.name} (${t.code})`, value: t.id }))} />
+        <Form.Select
+          field="templateId"
+          label="模板"
+          style={{ width: '100%' }}
+          showClear
+          optionList={templates.map((t) => ({ label: `${t.name} (${t.code})`, value: t.id }))}
+        />
         <Form.Input field="toEmail" label="收件人" rules={[{ required: true, message: '请输入收件人邮箱' }]} />
         <Form.Input field="subject" label="邮件主题" rules={[{ required: true, message: '请输入邮件主题' }]} />
-        <Form.TextArea field="content" label="邮件内容" rows={5} rules={[{ required: true, message: '请输入邮件内容' }]} />
+        <Form.TextArea
+          field="content"
+          label="邮件内容"
+          rows={5}
+          rules={[{ required: true, message: '请输入邮件内容' }]}
+        />
         <Form.Input field="variables" label="变量" placeholder='如：{"username":"张三"}' />
       </EditFormModal>
     </div>

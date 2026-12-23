@@ -13,13 +13,26 @@ import { calcDiscount } from '../payment/payment-coupon.service';
 export async function quoteMemberRecharge(amount: number) {
   const { memberId } = currentMember();
   const now = new Date();
-  const rows = await db.select({ id: memberCoupons.id, terms: memberCoupons.terms, validFrom: memberCoupons.validFrom })
-    .from(memberCoupons).where(and(eq(memberCoupons.memberId, memberId), eq(memberCoupons.status, 'unused'),
-      or(isNull(memberCoupons.expireAt), gt(memberCoupons.expireAt, now))));
+  const rows = await db
+    .select({ id: memberCoupons.id, terms: memberCoupons.terms, validFrom: memberCoupons.validFrom })
+    .from(memberCoupons)
+    .where(
+      and(
+        eq(memberCoupons.memberId, memberId),
+        eq(memberCoupons.status, 'unused'),
+        or(isNull(memberCoupons.expireAt), gt(memberCoupons.expireAt, now)),
+      ),
+    );
   return rows.map(({ id, terms, validFrom }) => {
     const discount = calcDiscount(terms, amount);
-    const reason = validFrom && validFrom > now ? '优惠券尚未生效'
-      : amount < terms.threshold ? `充值需满 ${(terms.threshold / 100).toFixed(2)} 元` : discount <= 0 ? '当前金额无优惠' : null;
+    const reason =
+      validFrom && validFrom > now
+        ? '优惠券尚未生效'
+        : amount < terms.threshold
+          ? `充值需满 ${(terms.threshold / 100).toFixed(2)} 元`
+          : discount <= 0
+            ? '当前金额无优惠'
+            : null;
     return { id, name: terms.name, discount: reason ? 0 : discount, reason };
   });
 }

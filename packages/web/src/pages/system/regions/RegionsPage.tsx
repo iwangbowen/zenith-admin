@@ -9,7 +9,14 @@ import { createdAtColumn, EMPTY_PLACEHOLDER } from '@/utils/table-columns';
 import { usePermission } from '@/hooks/usePermission';
 import ExportButton from '@/components/ExportButton';
 import ConfigurableTable from '@/components/ConfigurableTable';
-import { regionKeys, useDeleteRegion, useFlatRegions, useRegionDetail, useRegionTree, useSaveRegion } from '@/hooks/queries/regions';
+import {
+  regionKeys,
+  useDeleteRegion,
+  useFlatRegions,
+  useRegionDetail,
+  useRegionTree,
+  useSaveRegion,
+} from '@/hooks/queries/regions';
 import { useEditModal } from '@/hooks/useEditModal';
 import { useElementSize } from '@/hooks/useElementSize';
 import { useListSearch } from '@/hooks/useListSearch';
@@ -24,7 +31,10 @@ import { EditFormModal } from '@/components/EditFormModal';
 
 const LEVEL_LABELS: Record<string, string> = REGION_LEVEL_LABELS;
 
-const LEVEL_OPTIONS = (Object.keys(REGION_LEVEL_LABELS) as Array<keyof typeof REGION_LEVEL_LABELS>).map((value) => ({ value, label: REGION_LEVEL_LABELS[value] }));
+const LEVEL_OPTIONS = (Object.keys(REGION_LEVEL_LABELS) as Array<keyof typeof REGION_LEVEL_LABELS>).map((value) => ({
+  value,
+  label: REGION_LEVEL_LABELS[value],
+}));
 
 interface SearchParams {
   keyword: string;
@@ -37,10 +47,10 @@ const defaultSearchParams: SearchParams = { keyword: '', status: undefined, leve
 export default function RegionsPage() {
   const { hasPermission } = usePermission();
 
-  const {
-    bind, bindKeyword, submittedParams,
-    handleSearch, handleReset,
-  } = useListSearch<SearchParams>({ defaults: defaultSearchParams, listKey: regionKeys.trees });
+  const { bind, bindKeyword, submittedParams, handleSearch, handleReset } = useListSearch<SearchParams>({
+    defaults: defaultSearchParams,
+    listKey: regionKeys.trees,
+  });
   const [editingLevel, setEditingLevel] = useState<string>('province');
   const { ref: tableWrapperRef, height: tableHeight } = useElementSize<HTMLDivElement>({ height: 500 });
 
@@ -80,7 +90,8 @@ export default function RegionsPage() {
   const toggleStatusMutation = useSaveRegion();
   const deleteMutation = useDeleteRegion();
   const status = useStatusToggle<Region>({
-    toggle: (region, enabled) => toggleStatusMutation.mutateAsync({ id: region.id, values: { status: enabled ? 'enabled' : 'disabled' } }),
+    toggle: (region, enabled) =>
+      toggleStatusMutation.mutateAsync({ id: region.id, values: { status: enabled ? 'enabled' : 'disabled' } }),
     confirmDisable: (region) => ({ danger: true, title: `确认禁用「${region.name}」？`, okText: '确认禁用' }),
     disabled: !hasPermission('system:region:update'),
   });
@@ -134,7 +145,9 @@ export default function RegionsPage() {
 
   const operationColumn = useCrudOperationColumn<Region>({
     permission: 'system:region',
-    edit: (record) => { void openEdit(record); },
+    edit: (record) => {
+      void openEdit(record);
+    },
     remove: (record) => deleteMutation.mutateAsync({ params: { id: record.id } }),
     title: '确定要删除该地区吗？',
     content: '若有子地区，需先删除子地区',
@@ -190,28 +203,21 @@ export default function RegionsPage() {
     <div className="page-container regions-page" style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
       <ListSearchToolbar
         keyword={<KeywordInput placeholder="搜索名称或代码..." {...bindKeyword('keyword')} />}
-        filters={(
+        filters={
           <>
-            <FilterSelect
-              placeholder="全部级别"
-              items={LEVEL_OPTIONS}
-              {...bind('level')}
-            />
-            <StatusSelect
-              items={statusItems}
-              {...bind('status')}
-            />
+            <FilterSelect placeholder="全部级别" items={LEVEL_OPTIONS} {...bind('level')} />
+            <StatusSelect items={statusItems} {...bind('status')} />
           </>
-        )}
+        }
         onSearch={handleSearch}
         onReset={handleReset}
         create={<CreateButton permission="system:region:create" onClick={openCreate} />}
-        actions={(
+        actions={
           <>
             {renderExpandButton()}
             {<ExportButton entity="system.regions" query={filterQuery} permission="system:region:export" />}
           </>
-        )}
+        }
         filterTitle="地区筛选"
         actionTitle="地区操作"
       />
@@ -264,13 +270,7 @@ export default function RegionsPage() {
           placeholder="请输入地区名称"
           rules={[{ required: true, message: '名称不能为空' }]}
         />
-        <Form.InputNumber
-          field="sort"
-          label="排序"
-          placeholder="排序值"
-          min={0}
-          style={{ width: '100%' }}
-        />
+        <Form.InputNumber field="sort" label="排序" placeholder="排序值" min={0} style={{ width: '100%' }} />
         <Form.Select
           field="status"
           label="状态"

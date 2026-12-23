@@ -21,7 +21,15 @@ interface UseMessageTreeOptions {
  * 消息分支树的本地镜像：全量 API 消息 + 激活叶子 → 展示路径；
  * 切入会话时初始化叶子与滚底，生成中冻结同步以免打断流式气泡；分支切换即时生效。
  */
-export function useMessageTree({ activeConvId, apiMessages, generating, conversations, dialogueRef, setMessages, setConversations }: UseMessageTreeOptions) {
+export function useMessageTree({
+  activeConvId,
+  apiMessages,
+  generating,
+  conversations,
+  dialogueRef,
+  setMessages,
+  setConversations,
+}: UseMessageTreeOptions) {
   /** 已完成叶子/滚动初始化的会话(同一会话的后续数据刷新不再重置) */
   const syncedConvRef = useRef<number | null>(null);
   /** 分支树：全量 API 消息与激活叶子（本地镜像，切换分支即时生效） */
@@ -65,14 +73,21 @@ export function useMessageTree({ activeConvId, apiMessages, generating, conversa
   }, [allApiMessages, activeLeafId]);
 
   /** 分支切换：以目标兄弟消息为起点下探最新叶子并激活 */
-  const handleSwitchBranch = useCallback(async (siblingDbId: number) => {
-    if (!activeConvId || generating) return;
-    try {
-      const res = await switchConversationBranch(activeConvId, siblingDbId);
-      setActiveLeafId(res.activeLeafMsgId);
-      setConversations((prev) => prev.map((c) => (c.id === activeConvId ? { ...c, activeLeafMsgId: res.activeLeafMsgId } : c)));
-    } catch { /* 请求层已提示 */ }
-  }, [activeConvId, generating, setConversations]);
+  const handleSwitchBranch = useCallback(
+    async (siblingDbId: number) => {
+      if (!activeConvId || generating) return;
+      try {
+        const res = await switchConversationBranch(activeConvId, siblingDbId);
+        setActiveLeafId(res.activeLeafMsgId);
+        setConversations((prev) =>
+          prev.map((c) => (c.id === activeConvId ? { ...c, activeLeafMsgId: res.activeLeafMsgId } : c)),
+        );
+      } catch {
+        /* 请求层已提示 */
+      }
+    },
+    [activeConvId, generating, setConversations],
+  );
 
   return { allApiMessages, setAllApiMessages, activeLeafId, setActiveLeafId, branchInfo, handleSwitchBranch };
 }

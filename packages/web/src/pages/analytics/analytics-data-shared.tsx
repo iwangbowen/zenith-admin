@@ -3,10 +3,15 @@ import { Tag } from '@douyinfe/semi-ui';
 import type { TagColor } from '@douyinfe/semi-ui/lib/es/tag';
 import { enumValueOf } from '@zenith/shared/core';
 import {
-  ANALYTICS_DEVICE_TYPE_OPTIONS, ANALYTICS_EVENT_META_STATUS_LABELS,
-  ANALYTICS_EVENT_META_STATUS_OPTIONS, ANALYTICS_EVENT_PROPERTY_TYPES,
-  USER_BEHAVIOR_EVENT_TYPE_LABELS, userBehaviorEventTypeEnum,
-  type AnalyticsEventMeta, type AnalyticsEventMetaReferences, type UserBehaviorEventType,
+  ANALYTICS_DEVICE_TYPE_OPTIONS,
+  ANALYTICS_EVENT_META_STATUS_LABELS,
+  ANALYTICS_EVENT_META_STATUS_OPTIONS,
+  ANALYTICS_EVENT_PROPERTY_TYPES,
+  USER_BEHAVIOR_EVENT_TYPE_LABELS,
+  userBehaviorEventTypeEnum,
+  type AnalyticsEventMeta,
+  type AnalyticsEventMetaReferences,
+  type UserBehaviorEventType,
 } from '@zenith/shared/analytics';
 import type { AnalyticsSettings } from '@zenith/shared/settings';
 
@@ -15,7 +20,10 @@ export const PAGE_SIZE = 20;
 
 function referencePart(label: string, items: Array<{ name: string }>) {
   if (items.length === 0) return null;
-  const names = items.slice(0, 3).map((item) => `「${item.name}」`).join('、');
+  const names = items
+    .slice(0, 3)
+    .map((item) => `「${item.name}」`)
+    .join('、');
   return `${items.length} 个${label}（${names}${items.length > 3 ? ' 等' : ''}）`;
 }
 
@@ -25,7 +33,9 @@ export function referencesSummaryText(refs: AnalyticsEventMetaReferences) {
     referencePart('漏斗报表', refs.savedReports),
     referencePart('用户分群', refs.segments),
     referencePart('A/B 实验', refs.experiments),
-  ].filter(Boolean).join('、');
+  ]
+    .filter(Boolean)
+    .join('、');
 }
 
 const EVENT_TYPE_COLOR: Record<UserBehaviorEventType, TagColor> = {
@@ -108,7 +118,8 @@ export function parsePropertySchema(text: string | undefined): AnalyticsEventMet
     if (typeof record.key !== 'string' || typeof record.type !== 'string') {
       throw new Error('属性 Schema 每项必须包含 key 和 type');
     }
-    if (seenKeys.has(record.key)) throw new Error(`属性 key「${record.key}」重复，同一事件的属性 schema 中 key 必须唯一`);
+    if (seenKeys.has(record.key))
+      throw new Error(`属性 key「${record.key}」重复，同一事件的属性 schema 中 key 必须唯一`);
     seenKeys.add(record.key);
     if (!ANALYTICS_EVENT_PROPERTY_TYPES.includes(record.type as (typeof ANALYTICS_EVENT_PROPERTY_TYPES)[number])) {
       throw new Error(`属性类型必须是以下之一：${ANALYTICS_EVENT_PROPERTY_TYPES.join(' / ')}`);
@@ -140,11 +151,29 @@ export function EventTypeTag({ value }: Readonly<{ value: string }>) {
   const eventType = enumValueOf(userBehaviorEventTypeEnum.options, value);
   const label = eventType ? USER_BEHAVIOR_EVENT_TYPE_LABELS[eventType] : value;
   const color = eventType ? EVENT_TYPE_COLOR[eventType] : 'grey';
-  return <Tag color={color} size="small">{label}</Tag>;
+  return (
+    <Tag color={color} size="small">
+      {label}
+    </Tag>
+  );
 }
 
 export function MetaStatusTag({ value }: Readonly<{ value: AnalyticsEventMeta['status'] }>) {
-  return <Tag color={META_STATUS_COLORS[value] ?? 'grey'} size="small">{ANALYTICS_EVENT_META_STATUS_LABELS[value] ?? value}</Tag>;
+  return (
+    <Tag color={META_STATUS_COLORS[value] ?? 'grey'} size="small">
+      {ANALYTICS_EVENT_META_STATUS_LABELS[value] ?? value}
+    </Tag>
+  );
 }
 
-export const DATA_TABS = ['events', 'meta', 'quality', 'debug', 'ingest', 'segments', 'sites', 'rollup', 'settings'] as const;
+export const DATA_TABS = [
+  'events',
+  'meta',
+  'quality',
+  'debug',
+  'ingest',
+  'segments',
+  'sites',
+  'rollup',
+  'settings',
+] as const;

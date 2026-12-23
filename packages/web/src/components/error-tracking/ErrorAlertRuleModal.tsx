@@ -4,7 +4,13 @@
  */
 import { useEffect, useState } from 'react';
 import { Col, Form, Input, InputNumber, Row, Select, Switch, TagInput, Toast } from '@douyinfe/semi-ui';
-import type { ErrorAlertChannel, ErrorAlertCondition, ErrorAlertRule, ErrorLevel, ErrorType } from '@zenith/shared/analytics';
+import type {
+  ErrorAlertChannel,
+  ErrorAlertCondition,
+  ErrorAlertRule,
+  ErrorLevel,
+  ErrorType,
+} from '@zenith/shared/analytics';
 import { ERROR_ALERT_CONDITION_OPTIONS, ERROR_LEVEL_OPTIONS } from '@zenith/shared/analytics';
 import { NOTIFY_CHANNEL_OPTIONS } from '@zenith/shared/messaging';
 import AppModal from '@/components/AppModal';
@@ -76,7 +82,14 @@ export interface ErrorAlertRuleModalProps {
   readonly onSubmit: (values: ErrorAlertRuleValues) => Promise<void>;
 }
 
-export function ErrorAlertRuleModal({ visible, rule, typeOptions, saving, onCancel, onSubmit }: ErrorAlertRuleModalProps) {
+export function ErrorAlertRuleModal({
+  visible,
+  rule,
+  typeOptions,
+  saving,
+  onCancel,
+  onSubmit,
+}: ErrorAlertRuleModalProps) {
   const [form, setForm] = useState<AlertFormState>(() => formFromRule(rule));
 
   // 每次打开按当前规则重置（新增 → 默认值；编辑 → 规则值），关闭期间的残留不带入下一次
@@ -117,12 +130,20 @@ export function ErrorAlertRuleModal({ visible, rule, typeOptions, saving, onCanc
         <Row gutter={16}>
           <Col span={12}>
             <Form.Slot label="名称">
-              <Input value={form.name} placeholder="请输入规则名称" maxLength={128} onChange={(value) => setForm((prev) => ({ ...prev, name: value }))} />
+              <Input
+                value={form.name}
+                placeholder="请输入规则名称"
+                maxLength={128}
+                onChange={(value) => setForm((prev) => ({ ...prev, name: value }))}
+              />
             </Form.Slot>
           </Col>
           <Col span={12}>
             <Form.Slot label="启用">
-              <Switch checked={form.enabled} onChange={(checked) => setForm((prev) => ({ ...prev, enabled: checked }))} />
+              <Switch
+                checked={form.enabled}
+                onChange={(checked) => setForm((prev) => ({ ...prev, enabled: checked }))}
+              />
             </Form.Slot>
           </Col>
         </Row>
@@ -135,7 +156,9 @@ export function ErrorAlertRuleModal({ visible, rule, typeOptions, saving, onCanc
                 value={form.errorType ?? undefined}
                 optionList={[...typeOptions]}
                 style={{ width: '100%' }}
-                onChange={(value) => setForm((prev) => ({ ...prev, errorType: (value as ErrorType | undefined) ?? null }))}
+                onChange={(value) =>
+                  setForm((prev) => ({ ...prev, errorType: (value as ErrorType | undefined) ?? null }))
+                }
               />
             </Form.Slot>
           </Col>
@@ -167,7 +190,13 @@ export function ErrorAlertRuleModal({ visible, rule, typeOptions, saving, onCanc
           {form.condition !== 'new_error' && (
             <Col span={12}>
               <Form.Slot label="阈值">
-                <InputNumber min={1} max={100000} value={form.thresholdCount} onChange={(value) => setForm((prev) => ({ ...prev, thresholdCount: Number(value) || 1 }))} style={{ width: '100%' }} />
+                <InputNumber
+                  min={1}
+                  max={100000}
+                  value={form.thresholdCount}
+                  onChange={(value) => setForm((prev) => ({ ...prev, thresholdCount: Number(value) || 1 }))}
+                  style={{ width: '100%' }}
+                />
               </Form.Slot>
             </Col>
           )}
@@ -175,7 +204,14 @@ export function ErrorAlertRuleModal({ visible, rule, typeOptions, saving, onCanc
         <Row gutter={16}>
           <Col span={12}>
             <Form.Slot label="窗口">
-              <InputNumber min={1} max={10080} value={form.windowMinutes} suffix="分钟" onChange={(value) => setForm((prev) => ({ ...prev, windowMinutes: Number(value) || 1 }))} style={{ width: '100%' }} />
+              <InputNumber
+                min={1}
+                max={10080}
+                value={form.windowMinutes}
+                suffix="分钟"
+                onChange={(value) => setForm((prev) => ({ ...prev, windowMinutes: Number(value) || 1 }))}
+                style={{ width: '100%' }}
+              />
             </Form.Slot>
           </Col>
           <Col span={12}>
@@ -199,7 +235,11 @@ export function ErrorAlertRuleModal({ visible, rule, typeOptions, saving, onCanc
         */}
         {form.channels.includes('webhook') && (
           <Form.Slot label="Webhook">
-            <Input value={form.webhookUrl} placeholder="https://example.com/webhook" onChange={(value) => setForm((prev) => ({ ...prev, webhookUrl: value }))} />
+            <Input
+              value={form.webhookUrl}
+              placeholder="https://example.com/webhook"
+              onChange={(value) => setForm((prev) => ({ ...prev, webhookUrl: value }))}
+            />
           </Form.Slot>
         )}
         {(form.channels.includes('email') || form.channels.includes('inapp')) && (

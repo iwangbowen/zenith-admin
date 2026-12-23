@@ -13,12 +13,7 @@ import { useMemo, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { Typography, Button, Skeleton, Empty, Tooltip } from '@douyinfe/semi-ui';
 import { ChevronLeft, ChevronRight, Info } from 'lucide-react';
-import {
-  LineChart,
-  chartOptions,
-  makeLineSpec,
-  useChartPalette,
-} from '@/components/charts';
+import { LineChart, chartOptions, makeLineSpec, useChartPalette } from '@/components/charts';
 import { ModuleOperationPie } from '@/components/logs/ModuleOperationPie';
 import type { DashboardCharts } from '@zenith/shared/analytics';
 import { shortDate } from '@/utils/date';
@@ -29,11 +24,15 @@ const { Text } = Typography;
 
 const chartSkeleton = (
   <div className="dashboard-chart-placeholder">
-    <Skeleton active loading placeholder={
-      <div style={{ width: '100%', height: 200, padding: '12px 0' }}>
-        <Skeleton.Paragraph rows={6} style={{ width: '100%' }} />
-      </div>
-    } />
+    <Skeleton
+      active
+      loading
+      placeholder={
+        <div style={{ width: '100%', height: 200, padding: '12px 0' }}>
+          <Skeleton.Paragraph rows={6} style={{ width: '100%' }} />
+        </div>
+      }
+    />
   </div>
 );
 
@@ -68,22 +67,25 @@ export default function DashboardChartsRow({ charts, chartsLoading }: DashboardC
 
   /** 七天数据一次取回，切日期只在本地切片，不再请求也不闪加载态 */
   const selectedDistribution = useMemo(
-    () => (operationRows ?? [])
-      .filter((row) => row.date === selectedDate)
-      .map(({ module, count }) => ({ module, count })),
+    () =>
+      (operationRows ?? []).filter((row) => row.date === selectedDate).map(({ module, count }) => ({ module, count })),
     [operationRows, selectedDate],
   );
   const selectedTotal = countsByDate.get(selectedDate) ?? 0;
 
-  const loginTrendSpec = useMemo(() => makeLineSpec({
-    data: charts?.loginTrend ?? [],
-    xField: 'date',
-    series: LOGIN_TREND_SERIES.map(({ field, name, color }) => ({ field, name, color })),
-    palette,
-    point: true,
-    axis: { xLabel: shortDate },
-    tooltip: { title: (x) => `日期：${x}` },
-  }), [charts?.loginTrend, palette]);
+  const loginTrendSpec = useMemo(
+    () =>
+      makeLineSpec({
+        data: charts?.loginTrend ?? [],
+        xField: 'date',
+        series: LOGIN_TREND_SERIES.map(({ field, name, color }) => ({ field, name, color })),
+        palette,
+        point: true,
+        axis: { xLabel: shortDate },
+        tooltip: { title: (x) => `日期：${x}` },
+      }),
+    [charts?.loginTrend, palette],
+  );
 
   /** 点空白 / 轴标签 / 图例时拿不到 date，这时不跳转 */
   function drillLoginTrend(point: LoginTrendPoint | undefined) {
@@ -98,23 +100,44 @@ export default function DashboardChartsRow({ charts, chartsLoading }: DashboardC
   const selectedDayLabel = `${monthDayLabel(selectedDate)} ${selectedDay?.weekday ?? ''}`.trim();
 
   function renderOperationPie() {
-    if (chartsLoading) return (
-      <div className="dashboard-chart-placeholder">
-        <Skeleton active loading placeholder={
-          <div style={{ width: '100%', height: 200, display: 'flex', alignItems: 'flex-end', gap: 12, padding: '0 8px' }}>
-            {[60, 80, 45, 90, 55, 70].map((h) => (
-              <Skeleton.Button key={h} style={{ flex: 1, height: `${h}%`, borderRadius: 'var(--semi-border-radius-small)' }} />
-            ))}
-          </div>
-        } />
-      </div>
-    );
+    if (chartsLoading)
+      return (
+        <div className="dashboard-chart-placeholder">
+          <Skeleton
+            active
+            loading
+            placeholder={
+              <div
+                style={{
+                  width: '100%',
+                  height: 200,
+                  display: 'flex',
+                  alignItems: 'flex-end',
+                  gap: 12,
+                  padding: '0 8px',
+                }}
+              >
+                {[60, 80, 45, 90, 55, 70].map((h) => (
+                  <Skeleton.Button
+                    key={h}
+                    style={{ flex: 1, height: `${h}%`, borderRadius: 'var(--semi-border-radius-small)' }}
+                  />
+                ))}
+              </div>
+            }
+          />
+        </div>
+      );
     return (
       <ModuleOperationPie
         data={selectedDistribution}
         height={200}
         onSliceClick={(module) => void navigate({ href: operationLogsDrillUrl(module, selectedDate) })}
-        empty={<div className="dashboard-chart-placeholder"><Empty description="暂无操作记录" /></div>}
+        empty={
+          <div className="dashboard-chart-placeholder">
+            <Empty description="暂无操作记录" />
+          </div>
+        }
       />
     );
   }
@@ -126,17 +149,16 @@ export default function DashboardChartsRow({ charts, chartsLoading }: DashboardC
           <Text strong>7 天登录趋势</Text>
           <span className="dashboard-section-meta">成功 / 失败 · 点击数据点看日志</span>
         </header>
-        {chartsLoading
-          ? chartSkeleton
-          : (
-            <LineChart
-              {...loginTrendSpec}
-              options={chartOptions}
-              height={200}
-              onClick={(e) => drillLoginTrend(e?.datum as LoginTrendPoint | undefined)}
-            />
-          )
-        }
+        {chartsLoading ? (
+          chartSkeleton
+        ) : (
+          <LineChart
+            {...loginTrendSpec}
+            options={chartOptions}
+            height={200}
+            onClick={(e) => drillLoginTrend(e?.datum as LoginTrendPoint | undefined)}
+          />
+        )}
       </section>
 
       <section className="dashboard-chart-section">
@@ -159,7 +181,9 @@ export default function DashboardChartsRow({ charts, chartsLoading }: DashboardC
               disabled={!previousDay}
               onClick={() => previousDay && setSelectedDate(previousDay.date)}
             />
-            <span className="dashboard-op-nav__label" aria-live="polite">{selectedDayLabel}</span>
+            <span className="dashboard-op-nav__label" aria-live="polite">
+              {selectedDayLabel}
+            </span>
             <Button
               theme="borderless"
               size="small"

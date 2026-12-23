@@ -8,7 +8,15 @@ import { setAuditBeforeData } from '../../middleware/guard';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
 import { lazyService } from '../../lib/lazy-service';
-const { approveRiskReview, findRiskReviewById, listRiskHits, getRiskHit, listRiskReviews, getRiskReview, rejectRiskReview } = lazyService(() => import('../../services/payment/payment-risk.service'));
+const {
+  approveRiskReview,
+  findRiskReviewById,
+  listRiskHits,
+  getRiskHit,
+  listRiskReviews,
+  getRiskReview,
+  rejectRiskReview,
+} = lazyService(() => import('../../services/payment/payment-risk.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 

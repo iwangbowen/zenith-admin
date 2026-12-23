@@ -8,8 +8,17 @@ type MetricAggregate = 'sum' | 'avg' | 'max' | 'min' | 'count' | 'distinct_count
 const AGGREGATES = new Set<MetricAggregate>(['sum', 'avg', 'max', 'min', 'count', 'distinct_count']);
 const OPERATORS = new Set(['+', '-', '*', '/', '%']);
 const CORE_EXPRESSION_TYPES = new Set([
-  'ArrayExpression', 'BinaryExpression', 'CallExpression', 'Compound', 'SequenceExpression',
-  'ConditionalExpression', 'Identifier', 'Literal', 'MemberExpression', 'ThisExpression', 'UnaryExpression',
+  'ArrayExpression',
+  'BinaryExpression',
+  'CallExpression',
+  'Compound',
+  'SequenceExpression',
+  'ConditionalExpression',
+  'Identifier',
+  'Literal',
+  'MemberExpression',
+  'ThisExpression',
+  'UnaryExpression',
 ]);
 
 function toCoreExpression(node: jsep.Expression): MetricFormulaNode {
@@ -24,7 +33,9 @@ function parseMetricFormula(formula: string): MetricFormulaNode {
   try {
     node = toCoreExpression(jsep(formula));
   } catch (error) {
-    throw new HTTPException(400, { message: `指标公式语法错误：${error instanceof Error ? error.message : String(error)}` });
+    throw new HTTPException(400, {
+      message: `指标公式语法错误：${error instanceof Error ? error.message : String(error)}`,
+    });
   }
   assertSupported(node);
   return node;
@@ -147,9 +158,15 @@ export async function evaluateMetricFormula(
         ]);
         let result: number;
         switch (node.operator) {
-          case '+': result = left + right; break;
-          case '-': result = left - right; break;
-          case '*': result = left * right; break;
+          case '+':
+            result = left + right;
+            break;
+          case '-':
+            result = left - right;
+            break;
+          case '*':
+            result = left * right;
+            break;
           case '/':
             if (right === 0) throw new HTTPException(400, { message: '指标公式除数不能为 0' });
             result = left / right;

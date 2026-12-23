@@ -6,7 +6,10 @@ import type { GroupAvatarMap, Setter } from '../types';
 
 /** 群聊九宫格头像成员缓存补齐 */
 export function useGroupAvatars({
-  conversations, groupAvatarMap, setGroupAvatarMap, refreshGroupAvatarMembers,
+  conversations,
+  groupAvatarMap,
+  setGroupAvatarMap,
+  refreshGroupAvatarMembers,
 }: {
   conversations: ChatConversation[];
   groupAvatarMap: GroupAvatarMap;

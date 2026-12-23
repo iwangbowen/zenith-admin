@@ -24,7 +24,10 @@ const columns: ExportColumn[] = [
   { key: 'createdAt', header: '创建时间', width: 20, type: 'datetime' },
 ];
 
-export const paymentOrdersExportDefinition = defineExport<PaymentOrderListFilter & Record<string, unknown>, Record<string, unknown>>({
+export const paymentOrdersExportDefinition = defineExport<
+  PaymentOrderListFilter & Record<string, unknown>,
+  Record<string, unknown>
+>({
   entity: 'payment.orders',
   moduleName: '支付订单',
   filenamePrefix: '支付订单',
@@ -36,5 +39,10 @@ export const paymentOrdersExportDefinition = defineExport<PaymentOrderListFilter
   columns,
   countRows: async (query) => await db.$count(paymentOrders, await buildOrdersWhere(query)),
   streamRows: async (query) =>
-    db.select().from(paymentOrders).where(await buildOrdersWhere(query)).orderBy(desc(paymentOrders.id)).limit(EXPORT_LIMIT + 1),
+    db
+      .select()
+      .from(paymentOrders)
+      .where(await buildOrdersWhere(query))
+      .orderBy(desc(paymentOrders.id))
+      .limit(EXPORT_LIMIT + 1),
 });

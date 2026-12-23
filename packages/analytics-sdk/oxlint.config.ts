@@ -8,10 +8,7 @@ export default defineConfig({
   rules: {
     'typescript/no-explicit-any': 'warn',
     'no-unused-private-class-members': 'off',
-    'no-unused-vars': [
-      'error',
-      { argsIgnorePattern: '^_', varsIgnorePattern: '^_', caughtErrorsIgnorePattern: '^_' },
-    ],
+    'no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_', caughtErrorsIgnorePattern: '^_' }],
     // promise 默认规则对 DOM/React 常用变量名 next / done 误报较多，其余规则保留；这里只关闭该条。
     'promise/no-callback-in-promise': 'off',
     'promise/no-multiple-resolved': 'error',

@@ -1,4 +1,9 @@
-import { globalSearchRoutePrefixes, globalSearchTypes, type GlobalSearchResult, type GlobalSearchType } from '@zenith/shared/platform';
+import {
+  globalSearchRoutePrefixes,
+  globalSearchTypes,
+  type GlobalSearchResult,
+  type GlobalSearchType,
+} from '@zenith/shared/platform';
 import { supportsEntityRelations } from '@zenith/shared/platform/entity-catalog';
 
 export const GLOBAL_SEARCH_TYPE_LABELS: Record<GlobalSearchType, string> = {
@@ -37,8 +42,12 @@ export function isSafeInternalSearchRoute(route: string): boolean {
     const params = new URLSearchParams(route.slice('/search?'.length));
     return supportsEntityRelations(params.get('entityType') ?? '') && Boolean(params.get('entityKey'));
   }
-  return route.startsWith('/') && !route.startsWith('//') && globalSearchRoutePrefixes.some((prefix) => {
-    const root = prefix.endsWith('/') ? prefix.slice(0, -1) : prefix;
-    return route === root || route.startsWith(`${root}?`) || route.startsWith(prefix);
-  });
+  return (
+    route.startsWith('/') &&
+    !route.startsWith('//') &&
+    globalSearchRoutePrefixes.some((prefix) => {
+      const root = prefix.endsWith('/') ? prefix.slice(0, -1) : prefix;
+      return route === root || route.startsWith(`${root}?`) || route.startsWith(prefix);
+    })
+  );
 }

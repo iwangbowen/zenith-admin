@@ -4,7 +4,13 @@ import { setAuditBeforeData } from '../../middleware/guard';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
 import { lazyService } from '../../lib/lazy-service';
-const { getDriveNodeProfile, getDriveSubscription, listDriveSpaceActivities, saveDriveNodeProfile, setDriveSubscription } = lazyService(() => import('../../services/drive/drive-collaboration.service'));
+const {
+  getDriveNodeProfile,
+  getDriveSubscription,
+  listDriveSpaceActivities,
+  saveDriveNodeProfile,
+  setDriveSubscription,
+} = lazyService(() => import('../../services/drive/drive-collaboration.service'));
 const { updateDriveNodeComment } = lazyService(() => import('../../services/drive/drive-extras.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
@@ -24,7 +30,8 @@ router.openapiRoutes([
     handler: async (c) => c.json(okBody(await getDriveSubscription(c.req.valid('param').id)), 200),
   }),
   defineContractRoute(driveCollaborationContract.subscribe, {
-    handler: async (c) => c.json(okBody(await setDriveSubscription(c.req.valid('param').id, c.req.valid('json').subscribed)), 200),
+    handler: async (c) =>
+      c.json(okBody(await setDriveSubscription(c.req.valid('param').id, c.req.valid('json').subscribed)), 200),
   }),
   defineContractRoute(driveCollaborationContract.editComment, {
     handler: async (c) => {
@@ -33,7 +40,8 @@ router.openapiRoutes([
     },
   }),
   defineContractRoute(driveCollaborationContract.spaceActivities, {
-    handler: async (c) => c.json(okBody(await listDriveSpaceActivities(c.req.valid('param').id, c.req.valid('query'))), 200),
+    handler: async (c) =>
+      c.json(okBody(await listDriveSpaceActivities(c.req.valid('param').id, c.req.valid('query'))), 200),
   }),
 ] as const);
 

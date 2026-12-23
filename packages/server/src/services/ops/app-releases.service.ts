@@ -13,8 +13,33 @@ import { createHash } from 'node:crypto';
 import { HTTPException } from 'hono/http-exception';
 import { and, asc, desc, eq, gte, inArray, sql } from 'drizzle-orm';
 import type { QueryOutputOf } from '@zenith/shared/core';
-import { clientAppSchema, appArtifactSchema, appReleaseSchema, type AppArch, type AppArtifactKind, type AppPlatform, type AppPublicReleaseInfo, type AppReleaseChannel, type AppReleaseStats, type AppUpdateCheckResult, type CheckAppUpdateQuery, type CreateAppReleaseInput, type CreateClientAppInput, type CreateExternalArtifactInput, type InitAppArtifactUploadInput, type ReportAppReleaseEventInput, type UpdateAppReleaseInput, type UpdateClientAppInput } from '@zenith/shared/ops';
-import { appReleaseContract, clientAppContract, APP_ARCHES, APP_FILE_ARTIFACT_KINDS, APP_PLATFORMS } from '@zenith/shared/ops';
+import {
+  clientAppSchema,
+  appArtifactSchema,
+  appReleaseSchema,
+  type AppArch,
+  type AppArtifactKind,
+  type AppPlatform,
+  type AppPublicReleaseInfo,
+  type AppReleaseChannel,
+  type AppReleaseStats,
+  type AppUpdateCheckResult,
+  type CheckAppUpdateQuery,
+  type CreateAppReleaseInput,
+  type CreateClientAppInput,
+  type CreateExternalArtifactInput,
+  type InitAppArtifactUploadInput,
+  type ReportAppReleaseEventInput,
+  type UpdateAppReleaseInput,
+  type UpdateClientAppInput,
+} from '@zenith/shared/ops';
+import {
+  appReleaseContract,
+  clientAppContract,
+  APP_ARCHES,
+  APP_FILE_ARTIFACT_KINDS,
+  APP_PLATFORMS,
+} from '@zenith/shared/ops';
 import * as z from 'zod';
 import { db } from '../../db';
 import {
@@ -42,7 +67,7 @@ import { initBusinessUpload, completeBusinessUpload } from '../files/business-up
 import { releaseManagedFiles, retainManagedFiles } from '../files/file-gc.service';
 import { countActiveDevices, getDeviceVersionDistribution, upsertDeviceHeartbeat } from './client-devices.service';
 import { pickEntity } from '../../lib/entity-map';
-import { localDate } from "../../lib/datetime-sql";
+import { localDate } from '../../lib/datetime-sql';
 
 /** 灰度命中：同一设备对同一版本的结论恒定（sha256(releaseId:deviceId) 落桶） */
 export function rolloutHit(deviceId: string, releaseId: number, percent: number): boolean {
@@ -94,23 +119,27 @@ export async function listClientApps(q: QueryOutputOf<typeof clientAppContract.l
     pageSize,
     count: () => db.$count(clientApps, where),
     rows: async () => {
-      const rows = await withPagination(db.select().from(clientApps).where(where).orderBy(asc(clientApps.id)).$dynamic(), page, pageSize);
+      const rows = await withPagination(
+        db.select().from(clientApps).where(where).orderBy(asc(clientApps.id)).$dynamic(),
+        page,
+        pageSize,
+      );
 
       // 列表冗余：版本总数 + 最新已发布版本号
       const ids = rows.map((r) => r.id);
       const [countRows, publishedRows] = ids.length
         ? await Promise.all([
-          db
-            .select({ appId: appReleases.appId, cnt: sql<number>`count(*)::int` })
-            .from(appReleases)
-            .where(inArray(appReleases.appId, ids))
-            .groupBy(appReleases.appId),
-          db
-            .select({ appId: appReleases.appId, version: appReleases.version, publishedAt: appReleases.publishedAt })
-            .from(appReleases)
-            .where(and(inArray(appReleases.appId, ids), eq(appReleases.status, 'published')))
-            .orderBy(desc(appReleases.publishedAt)),
-        ])
+            db
+              .select({ appId: appReleases.appId, cnt: sql<number>`count(*)::int` })
+              .from(appReleases)
+              .where(inArray(appReleases.appId, ids))
+              .groupBy(appReleases.appId),
+            db
+              .select({ appId: appReleases.appId, version: appReleases.version, publishedAt: appReleases.publishedAt })
+              .from(appReleases)
+              .where(and(inArray(appReleases.appId, ids), eq(appReleases.status, 'published')))
+              .orderBy(desc(appReleases.publishedAt)),
+          ])
         : [[], []];
       const countMap = new Map(countRows.map((r) => [r.appId, r.cnt]));
       const latestMap = new Map<number, string>();
@@ -138,10 +167,7 @@ export async function listAllClientApps() {
 }
 
 export async function ensureClientAppExists(id: number): Promise<ClientAppRow> {
-  return requireFirstRow(
-    db.select().from(clientApps).where(eq(clientApps.id, id)).limit(1),
-    '应用不存在',
-  );
+  return requireFirstRow(db.select().from(clientApps).where(eq(clientApps.id, id)).limit(1), '应用不存在');
 }
 
 export async function getClientAppBeforeAudit(id: number) {
@@ -190,8 +216,10 @@ export async function listAppReleases(q: QueryOutputOf<typeof appReleaseContract
   const where = buildAppReleaseWhere(q);
   if (q.sortBy === 'version') {
     // 先按版本号为全部命中记录排序，只读取当页的应用与制品。
-    const candidates = await db.select({ id: appReleases.id, version: appReleases.version })
-      .from(appReleases).where(where);
+    const candidates = await db
+      .select({ id: appReleases.id, version: appReleases.version })
+      .from(appReleases)
+      .where(where);
     const direction = q.sortOrder === 'asc' ? 1 : -1;
     candidates.sort((a, b) => direction * compareSemver(a.version, b.version) || b.id - a.id);
     const offset = pageOffset(page, pageSize);
@@ -224,35 +252,39 @@ export async function listAppReleases(q: QueryOutputOf<typeof appReleaseContract
     page,
     pageSize,
     count: () => db.$count(appReleases, where),
-    rows: () => db.query.appReleases.findMany({
-      where,
-      with: {
-        app: { columns: { appKey: true, name: true } },
-        artifacts: true,
-      },
-      orderBy: [q.sortBy === 'createdAt' && q.sortOrder === 'asc' ? asc(appReleases.createdAt) : desc(appReleases.createdAt), desc(appReleases.id)],
-      limit: pageSize,
-      offset: pageOffset(page, pageSize),
-    }),
+    rows: () =>
+      db.query.appReleases.findMany({
+        where,
+        with: {
+          app: { columns: { appKey: true, name: true } },
+          artifacts: true,
+        },
+        orderBy: [
+          q.sortBy === 'createdAt' && q.sortOrder === 'asc' ? asc(appReleases.createdAt) : desc(appReleases.createdAt),
+          desc(appReleases.id),
+        ],
+        limit: pageSize,
+        offset: pageOffset(page, pageSize),
+      }),
     map: mapAppRelease,
   });
 }
 
 export async function ensureAppReleaseExists(id: number): Promise<AppReleaseRow> {
-  return requireFirstRow(
-    db.select().from(appReleases).where(eq(appReleases.id, id)).limit(1),
-    '版本不存在',
-  );
+  return requireFirstRow(db.select().from(appReleases).where(eq(appReleases.id, id)).limit(1), '版本不存在');
 }
 
 export async function getAppRelease(id: number) {
-  const row = requireRow(await db.query.appReleases.findFirst({
-    where: eq(appReleases.id, id),
-    with: {
-      app: { columns: { appKey: true, name: true } },
-      artifacts: true,
-    },
-  }), '版本不存在');
+  const row = requireRow(
+    await db.query.appReleases.findFirst({
+      where: eq(appReleases.id, id),
+      with: {
+        app: { columns: { appKey: true, name: true } },
+        artifacts: true,
+      },
+    }),
+    '版本不存在',
+  );
   return mapAppRelease(row);
 }
 
@@ -321,7 +353,10 @@ export async function deleteAppRelease(id: number) {
   // 制品行随外键级联删除；托管文件按引用计数释放，由孤儿 GC 回收对象
   await db.transaction(async (tx) => {
     await tx.delete(appReleases).where(eq(appReleases.id, id));
-    await releaseManagedFiles(tx, artifacts.map((artifact) => artifact.fileId));
+    await releaseManagedFiles(
+      tx,
+      artifacts.map((artifact) => artifact.fileId),
+    );
   });
 }
 
@@ -346,7 +381,9 @@ export async function addFileArtifact(releaseId: number, meta: AddFileArtifactMe
     mimeType: file.type || 'application/octet-stream',
     tenantId: null,
     createdBy: currentUser().userId,
-    visibility: 'restricted', sourceModule: 'app-release', sourceRef: String(releaseId),
+    visibility: 'restricted',
+    sourceModule: 'app-release',
+    sourceRef: String(releaseId),
   });
   try {
     return await db.transaction(async (tx) => {
@@ -398,7 +435,10 @@ async function requireArtifactUpload(releaseId: number, uploadId: string) {
 export async function initArtifactUpload(releaseId: number, input: InitAppArtifactUploadInput) {
   await ensureAppReleaseExists(releaseId);
   // 同名制品在 complete 时才会撞唯一约束，先查一次让用户在传完几百 MB 之前就得到提示
-  const duplicated = await db.$count(appArtifacts, and(eq(appArtifacts.releaseId, releaseId), eq(appArtifacts.fileName, input.fileName)));
+  const duplicated = await db.$count(
+    appArtifacts,
+    and(eq(appArtifacts.releaseId, releaseId), eq(appArtifacts.fileName, input.fileName)),
+  );
   if (duplicated > 0) throw new HTTPException(400, { message: '该版本下已存在同名制品文件' });
   return initBusinessUpload({
     module: ARTIFACT_UPLOAD_MODULE,
@@ -486,10 +526,7 @@ export async function addExternalArtifact(releaseId: number, input: CreateExtern
 }
 
 export async function ensureAppArtifactExists(id: number): Promise<AppArtifactRow> {
-  return requireFirstRow(
-    db.select().from(appArtifacts).where(eq(appArtifacts.id, id)).limit(1),
-    '制品不存在',
-  );
+  return requireFirstRow(db.select().from(appArtifacts).where(eq(appArtifacts.id, id)).limit(1), '制品不存在');
 }
 
 export async function getAppArtifactBeforeAudit(id: number) {
@@ -526,7 +563,12 @@ async function safeInsertEvent(values: NewAppReleaseEvent) {
   }
 }
 
-export function buildPublicDownloadUrl(appKey: string, channel: AppReleaseChannel, platform: AppPlatform, fileName: string) {
+export function buildPublicDownloadUrl(
+  appKey: string,
+  channel: AppReleaseChannel,
+  platform: AppPlatform,
+  fileName: string,
+) {
   return `/api/public/app-releases/${appKey}/${channel}/${platform}/${encodeURIComponent(fileName)}`;
 }
 
@@ -547,11 +589,7 @@ function pickCheckArtifact(artifacts: AppArtifactRow[], platform: AppPlatform, a
 export async function checkAppUpdate(q: CheckAppUpdateQuery): Promise<AppUpdateCheckResult> {
   const app = await findEnabledAppByKey(q.app);
   const rows = await db.query.appReleases.findMany({
-    where: and(
-      eq(appReleases.appId, app.id),
-      eq(appReleases.channel, q.channel),
-      eq(appReleases.status, 'published'),
-    ),
+    where: and(eq(appReleases.appId, app.id), eq(appReleases.channel, q.channel), eq(appReleases.status, 'published')),
     with: { artifacts: true },
     orderBy: [desc(appReleases.publishedAt), desc(appReleases.id)],
     limit: 50,
@@ -594,7 +632,8 @@ export async function checkAppUpdate(q: CheckAppUpdateQuery): Promise<AppUpdateC
   if (!matched) return { hasUpdate: false };
 
   const { release, artifact } = matched;
-  const mandatory = release.mandatory || (release.minVersion ? compareSemver(q.version, release.minVersion) < 0 : false);
+  const mandatory =
+    release.mandatory || (release.minVersion ? compareSemver(q.version, release.minVersion) < 0 : false);
   return {
     hasUpdate: true,
     mandatory,
@@ -606,9 +645,10 @@ export async function checkAppUpdate(q: CheckAppUpdateQuery): Promise<AppUpdateC
       fileName: artifact.fileName,
       size: artifact.size,
       sha256: artifact.sha256 ?? null,
-      downloadUrl: artifact.kind === 'external' && artifact.externalUrl
-        ? artifact.externalUrl
-        : buildPublicDownloadUrl(app.appKey, q.channel, q.platform, artifact.fileName),
+      downloadUrl:
+        artifact.kind === 'external' && artifact.externalUrl
+          ? artifact.externalUrl
+          : buildPublicDownloadUrl(app.appKey, q.channel, q.platform, artifact.fileName),
     },
   };
 }
@@ -708,9 +748,10 @@ export async function getLatestPublicRelease(
         fileName: a.fileName,
         size: a.size,
         sha256: a.sha256 ?? null,
-        downloadUrl: a.kind === 'external' && a.externalUrl
-          ? a.externalUrl
-          : buildPublicDownloadUrl(app.appKey, channel, a.platform, a.fileName),
+        downloadUrl:
+          a.kind === 'external' && a.externalUrl
+            ? a.externalUrl
+            : buildPublicDownloadUrl(app.appKey, channel, a.platform, a.fileName),
       })),
   };
 }
@@ -773,7 +814,10 @@ export async function getAppReleaseStats(appId: number, days: number): Promise<A
   const totalsMap = new Map(typeTotals.map((r) => [r.eventType, r.cnt]));
 
   // 趋势补零：图表需要连续日期轴
-  const trendMap = new Map<string, { checks: number; downloads: number; installSuccess: number; installFail: number }>();
+  const trendMap = new Map<
+    string,
+    { checks: number; downloads: number; installSuccess: number; installFail: number }
+  >();
   for (const key of buildDateAxis(since, days)) {
     trendMap.set(key, { checks: 0, downloads: 0, installSuccess: 0, installFail: 0 });
   }

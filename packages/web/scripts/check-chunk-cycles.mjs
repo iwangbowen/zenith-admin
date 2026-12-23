@@ -58,7 +58,9 @@ function closure(roots) {
 
 function entryScripts(html) {
   const src = readFileSync(join(dist, html), 'utf8');
-  return [...src.matchAll(/<script type="module"[^>]*src="([^"]+\.js)"/g)].map((m) => m[1].split('/').slice(-2).join('/'));
+  return [...src.matchAll(/<script type="module"[^>]*src="([^"]+\.js)"/g)].map((m) =>
+    m[1].split('/').slice(-2).join('/'),
+  );
 }
 
 /** Tarjan SCC（迭代版，避免大图递归爆栈） */
@@ -136,7 +138,9 @@ for (const [name, meta] of Object.entries(entriesManifest)) {
   const graph = closure(roots);
   const cycles = stronglyConnected(graph, (n) => chunks.get(n).static).filter((c) => c.length > 1);
   for (const cycle of cycles) {
-    failures.push(`${name}(${html}) 检出跨 chunk 环（${cycle.length} 个 chunk，TDZ 风险）：${cycle.sort().join(' -> ')}`);
+    failures.push(
+      `${name}(${html}) 检出跨 chunk 环（${cycle.length} 个 chunk，TDZ 风险）：${cycle.sort().join(' -> ')}`,
+    );
   }
 }
 

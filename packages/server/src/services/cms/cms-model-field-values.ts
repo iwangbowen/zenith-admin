@@ -11,10 +11,20 @@ import { requireRow } from '../../lib/db-assert';
 type CmsModelFieldRow = typeof cmsModelFields.$inferSelect;
 async function renderModelFields(modelId: number, modelVersionId?: number | null): Promise<CmsModelFieldRow[]> {
   if (!modelVersionId) return listCmsModelFields(modelId);
-  const [version] = await db.select().from(cmsModelVersions).where(and(eq(cmsModelVersions.id, modelVersionId), eq(cmsModelVersions.modelId, modelId))).limit(1);
+  const [version] = await db
+    .select()
+    .from(cmsModelVersions)
+    .where(and(eq(cmsModelVersions.id, modelVersionId), eq(cmsModelVersions.modelId, modelId)))
+    .limit(1);
   requireRow(version, '内容使用的模型版本不存在');
-  return version.fields.map((field) => ({ ...field, configuration: field.configuration ?? null, createdBy: null, updatedBy: null,
-    createdAt: parseDateTimeInput(field.createdAt) ?? version.createdAt, updatedAt: parseDateTimeInput(field.updatedAt) ?? version.createdAt }));
+  return version.fields.map((field) => ({
+    ...field,
+    configuration: field.configuration ?? null,
+    createdBy: null,
+    updatedBy: null,
+    createdAt: parseDateTimeInput(field.createdAt) ?? version.createdAt,
+    updatedAt: parseDateTimeInput(field.updatedAt) ?? version.createdAt,
+  }));
 }
 
 /**
@@ -29,7 +39,9 @@ export async function buildCmsModelFieldValues(
   additionalNames: readonly string[] = [],
 ): Promise<CmsModelFieldValue[]> {
   if (!modelId) return [];
-  const fields = (await renderModelFields(modelId, modelVersionId)).filter((f) => f.showInDetail || additionalNames.includes(f.name));
+  const fields = (await renderModelFields(modelId, modelVersionId)).filter(
+    (f) => f.showInDetail || additionalNames.includes(f.name),
+  );
   if (fields.length === 0) return [];
   const resolved = await resolveCmsModelFieldOptions(fields);
   const values = extend ?? {};
@@ -65,7 +77,8 @@ export async function loadCmsListModelFieldDefs(
   const distinct = new Map<number, { modelId: number; modelVersionId?: number | null }>();
   for (const value of modelIds) {
     const entry = typeof value === 'number' ? { modelId: value, modelVersionId: null } : value;
-    if (entry?.modelId) distinct.set(entry.modelVersionId ? -entry.modelVersionId : entry.modelId, { ...entry, modelId: entry.modelId });
+    if (entry?.modelId)
+      distinct.set(entry.modelVersionId ? -entry.modelVersionId : entry.modelId, { ...entry, modelId: entry.modelId });
   }
   const defs = new Map<number, CmsListModelFieldDefs>();
   for (const [key, { modelId, modelVersionId }] of distinct) {
@@ -107,11 +120,7 @@ function optionLabel(options: { label: string; value: string }[], value: unknown
   return options.find((o) => o.value === raw)?.label ?? raw;
 }
 
-function formatDisplayValue(
-  fieldType: string,
-  value: unknown,
-  options: { label: string; value: string }[],
-): string {
+function formatDisplayValue(fieldType: string, value: unknown, options: { label: string; value: string }[]): string {
   if (value === undefined || value === null || value === '') return '';
   switch (fieldType) {
     case 'date': {
@@ -133,7 +142,9 @@ function formatDisplayValue(
       return value === true || value === 'true' ? '是' : '否';
     case 'richtext':
       // 富文本字段不适合键值表；输出纯文本摘要，完整渲染由主题自行处理 rawValue
-      return String(value).replace(/<[^>]+>/g, '').slice(0, 200);
+      return String(value)
+        .replace(/<[^>]+>/g, '')
+        .slice(0, 200);
     default:
       return String(value);
   }

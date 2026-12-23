@@ -19,13 +19,20 @@ const columns: ExportColumn[] = [
   { key: 'createdAt', header: '创建时间', width: 22, type: 'datetime' },
 ];
 
-export const tenantsExportDefinition = defineExport<TenantListFilter & Record<string, unknown>, Record<string, unknown>>({
+export const tenantsExportDefinition = defineExport<
+  TenantListFilter & Record<string, unknown>,
+  Record<string, unknown>
+>({
   entity: 'system.tenants',
   moduleName: '租户管理',
   filenamePrefix: '租户列表',
   sourcePath: '/system/tenants',
   sheetName: '租户列表',
-  permissions: { export: 'system:tenant:list', exportRaw: 'system:tenant:export-raw', requireExportRawPermission: true },
+  permissions: {
+    export: 'system:tenant:list',
+    exportRaw: 'system:tenant:export-raw',
+    requireExportRawPermission: true,
+  },
   execution: { mode: 'sync', syncModeOverridesAsyncPolicies: true },
   retention: RETENTION_7_DAYS,
   columns,

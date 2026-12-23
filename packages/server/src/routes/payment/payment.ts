@@ -1,6 +1,10 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
 import { HTTPException } from 'hono/http-exception';
-import { MEMBER_RENEWAL_BIZ_TYPE, MEMBER_VIP_PURCHASE_BIZ_TYPE, MEMBER_WALLET_RECHARGE_BIZ_TYPE } from '@zenith/shared/member';
+import {
+  MEMBER_RENEWAL_BIZ_TYPE,
+  MEMBER_VIP_PURCHASE_BIZ_TYPE,
+  MEMBER_WALLET_RECHARGE_BIZ_TYPE,
+} from '@zenith/shared/member';
 import {
   paymentChannelContract,
   paymentNotifyLogContract,
@@ -16,8 +20,37 @@ import { getClientIp } from '../../lib/request-helpers';
 
 import { lazyService } from '../../lib/lazy-service';
 
-const { listOrders, getOrderDetail, getOrderAttempts, getOrderWebhookDeliveries, getOrderDetailByNo, createPayment, refreshOrderById, closeOrderById, listOrderRefunds, refund, listRefunds, getRefundDetail, refreshRefundById, approveRefund, rejectRefund, listNotifyLogs, getNotifyLog, testChannelConnectivity } = lazyService(() => import('../../services/payment/payment.service'));
-const { listAllChannelConfigs, listChannelConfigLookup, listChannelConfigs, getChannelConfig, getChannelDiagnostics, createChannelConfig, updateChannelConfig, deleteChannelConfig, setChannelAsDefault } = lazyService(() => import('../../services/payment/payment-channels.service'));
+const {
+  listOrders,
+  getOrderDetail,
+  getOrderAttempts,
+  getOrderWebhookDeliveries,
+  getOrderDetailByNo,
+  createPayment,
+  refreshOrderById,
+  closeOrderById,
+  listOrderRefunds,
+  refund,
+  listRefunds,
+  getRefundDetail,
+  refreshRefundById,
+  approveRefund,
+  rejectRefund,
+  listNotifyLogs,
+  getNotifyLog,
+  testChannelConnectivity,
+} = lazyService(() => import('../../services/payment/payment.service'));
+const {
+  listAllChannelConfigs,
+  listChannelConfigLookup,
+  listChannelConfigs,
+  getChannelConfig,
+  getChannelDiagnostics,
+  createChannelConfig,
+  updateChannelConfig,
+  deleteChannelConfig,
+  setChannelAsDefault,
+} = lazyService(() => import('../../services/payment/payment-channels.service'));
 const { getPaymentStats, getPaymentTrend } = lazyService(() => import('../../services/payment/payment-stats.service'));
 
 const paymentRouter = new OpenAPIHono({ defaultHook: validationHook });
@@ -98,7 +131,9 @@ const orderCreateRoute = defineContractRoute(paymentOrderContract.createOrder, {
   middleware: [idempotencyGuard({ ttlSeconds: 15, message: '下单处理中，请勿重复提交' })],
   handler: async (c) => {
     const body = c.req.valid('json');
-    if ([MEMBER_WALLET_RECHARGE_BIZ_TYPE, MEMBER_RENEWAL_BIZ_TYPE, MEMBER_VIP_PURCHASE_BIZ_TYPE].includes(body.bizType)) {
+    if (
+      [MEMBER_WALLET_RECHARGE_BIZ_TYPE, MEMBER_RENEWAL_BIZ_TYPE, MEMBER_VIP_PURCHASE_BIZ_TYPE].includes(body.bizType)
+    ) {
       throw new HTTPException(400, { message: '请从会员业务入口发起该类型支付' });
     }
     const result = await createPayment({

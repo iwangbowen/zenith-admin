@@ -23,17 +23,22 @@ export interface ReplaceRouterSearchOptions {
  */
 export function useReplaceRouterSearch(): (next: RouterSearchInput, options?: ReplaceRouterSearchOptions) => void {
   const router = useRouter();
-  return useCallback((next, options) => {
-    const current = router.state.location;
-    const prev = searchParamsFromLocation(current.searchStr);
-    const search = resolveRouterSearchUpdate(prev, next);
-    if (search === null) return;
-    const rawState = options?.state !== undefined ? options.state : stripRouterInternalState(current.state);
-    const state = rawState && typeof rawState === 'object' ? toHistoryState(rawState) : undefined;
-    void router.navigate({
-      href: buildLocationHref(current, search),
-      replace: options?.replace ?? true,
-      state,
-    }).catch(() => {});
-  }, [router]);
+  return useCallback(
+    (next, options) => {
+      const current = router.state.location;
+      const prev = searchParamsFromLocation(current.searchStr);
+      const search = resolveRouterSearchUpdate(prev, next);
+      if (search === null) return;
+      const rawState = options?.state !== undefined ? options.state : stripRouterInternalState(current.state);
+      const state = rawState && typeof rawState === 'object' ? toHistoryState(rawState) : undefined;
+      void router
+        .navigate({
+          href: buildLocationHref(current, search),
+          replace: options?.replace ?? true,
+          state,
+        })
+        .catch(() => {});
+    },
+    [router],
+  );
 }

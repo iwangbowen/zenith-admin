@@ -80,9 +80,13 @@ export function CellEditorOverlay(props: CellEditorOverlayProps) {
 
   // ── 枚举 / 布尔：下拉选择 ──
   if ((column.enumValues && column.enumValues.length > 0) || kind === 'bool') {
-    const options = column.enumValues && column.enumValues.length > 0
-      ? column.enumValues.map((v) => ({ label: v, value: v }))
-      : [{ label: 'true', value: 'true' }, { label: 'false', value: 'false' }];
+    const options =
+      column.enumValues && column.enumValues.length > 0
+        ? column.enumValues.map((v) => ({ label: v, value: v }))
+        : [
+            { label: 'true', value: 'true' },
+            { label: 'false', value: 'false' },
+          ];
     if (nullable) options.unshift({ label: '(NULL)', value: NULL_SENTINEL });
     let current: string;
     if (value === null || value === undefined) current = NULL_SENTINEL;
@@ -99,7 +103,16 @@ export function CellEditorOverlay(props: CellEditorOverlayProps) {
       }
     };
     return (
-      <div style={baseStyle} {...stop} onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); cancelOnce(); } }}>
+      <div
+        style={baseStyle}
+        {...stop}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') {
+            e.stopPropagation();
+            cancelOnce();
+          }
+        }}
+      >
         <Select
           size="small"
           autoFocus
@@ -108,7 +121,9 @@ export function CellEditorOverlay(props: CellEditorOverlayProps) {
           optionList={options}
           style={{ width: '100%' }}
           onChange={handleSelect}
-          onBlur={() => { if (!committedRef.current) cancelOnce(); }}
+          onBlur={() => {
+            if (!committedRef.current) cancelOnce();
+          }}
         />
       </div>
     );
@@ -132,7 +147,16 @@ export function CellEditorOverlay(props: CellEditorOverlayProps) {
 
   if (kind === 'time') {
     return (
-      <div style={baseStyle} {...stop} onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); cancelOnce(); } }}>
+      <div
+        style={baseStyle}
+        {...stop}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') {
+            e.stopPropagation();
+            cancelOnce();
+          }
+        }}
+      >
         <TimePicker
           size="small"
           autoFocus
@@ -141,7 +165,9 @@ export function CellEditorOverlay(props: CellEditorOverlayProps) {
           defaultValue={typeof value === 'string' ? value : undefined}
           motion={false}
           style={{ width: '100%' }}
-          onChange={(_t, ts) => { if (typeof ts === 'string' && ts) commitOnce(ts, 'none'); }}
+          onChange={(_t, ts) => {
+            if (typeof ts === 'string' && ts) commitOnce(ts, 'none');
+          }}
         />
       </div>
     );
@@ -208,16 +234,32 @@ function TemporalEditor(props: InnerEditorProps) {
   const commitPicked = (v: Date | string | undefined) => {
     // 未修改时直接保留初始值，避免 DatePicker/formatDateTime 截断毫秒以下精度
     if (!changed) {
-      if (value === null || value === undefined) { onCancel(); return; }
+      if (value === null || value === undefined) {
+        onCancel();
+        return;
+      }
       onCommit(value, 'none');
       return;
     }
-    if (v === undefined) { onCancel(); return; }
+    if (v === undefined) {
+      onCancel();
+      return;
+    }
     onCommit(isDateTime ? formatDateTimeForApi(v) : formatDateForApi(v), 'none');
   };
 
   return (
-    <div style={style} className="dg-editor-panel" {...stop} onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); onCancel(); } }}>
+    <div
+      style={style}
+      className="dg-editor-panel"
+      {...stop}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') {
+          e.stopPropagation();
+          onCancel();
+        }
+      }}
+    >
       <DatePicker
         size="small"
         autoFocus
@@ -239,14 +281,26 @@ function TemporalEditor(props: InnerEditorProps) {
           setChanged(true);
           if (!isDateTime) onCommit(formatDateForApi(dateVal), 'none');
         }}
-        onClear={() => { if (nullable) onCommit(null, 'none'); }}
+        onClear={() => {
+          if (nullable) onCommit(null, 'none');
+        }}
       />
       <div style={{ marginTop: 6, display: 'flex', justifyContent: 'space-between' }}>
-        <Button size="small" theme="borderless" onClick={() => onCommit(isDateTime ? formatDateTimeForApi(new Date()) : formatDateForApi(new Date()), 'none')}>此刻</Button>
+        <Button
+          size="small"
+          theme="borderless"
+          onClick={() => onCommit(isDateTime ? formatDateTimeForApi(new Date()) : formatDateForApi(new Date()), 'none')}
+        >
+          此刻
+        </Button>
         <Space>
-          <Button size="small" onClick={onCancel}>取消</Button>
+          <Button size="small" onClick={onCancel}>
+            取消
+          </Button>
           {isDateTime && (
-            <Button size="small" theme="solid" type="primary" onClick={() => commitPicked(picked)}>确认</Button>
+            <Button size="small" theme="solid" type="primary" onClick={() => commitPicked(picked)}>
+              确认
+            </Button>
           )}
         </Space>
       </div>
@@ -301,17 +355,29 @@ function SingleLineEditor(props: InnerEditorProps) {
         autoCapitalize="off"
         autoCorrect="off"
         inputMode={numeric ? 'decimal' : undefined}
-        onChange={(e) => { setText(e.target.value); setError(null); }}
+        onChange={(e) => {
+          setText(e.target.value);
+          setError(null);
+        }}
         onKeyDown={(e: React.KeyboardEvent) => {
-          if (e.key === 'Enter') { e.preventDefault(); tryCommit('down'); }
-          else if (e.key === 'Tab') { e.preventDefault(); tryCommit('right'); }
-          else if (e.key === 'Escape') { e.stopPropagation(); onCancel(); }
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            tryCommit('down');
+          } else if (e.key === 'Tab') {
+            e.preventDefault();
+            tryCommit('right');
+          } else if (e.key === 'Escape') {
+            e.stopPropagation();
+            onCancel();
+          }
         }}
         onBlur={() => tryCommit('none')}
       />
       {error && (
         <div className="dg-editor-error">
-          <Text type="danger" size="small">{error}</Text>
+          <Text type="danger" size="small">
+            {error}
+          </Text>
         </div>
       )}
     </div>
@@ -330,7 +396,13 @@ function MultilineEditor(props: InnerEditorProps) {
 
   const jsonError = useMemo<string | null>(() => {
     if (kind !== 'json') return null;
-    const result = coerceCellInput(text, { kind, original: value, nullable, dataType: column.dataType, nullKeywordAsNull });
+    const result = coerceCellInput(text, {
+      kind,
+      original: value,
+      nullable,
+      dataType: column.dataType,
+      nullKeywordAsNull,
+    });
     return result.ok ? null : result.error;
   }, [column.dataType, kind, nullKeywordAsNull, nullable, text, value]);
 
@@ -355,8 +427,13 @@ function MultilineEditor(props: InnerEditorProps) {
         autosize={{ minRows: 3, maxRows: 12 }}
         placeholder={kind === 'json' ? '{ "key": "value" }（输入 NULL 置空）' : '输入 NULL 置空'}
         onKeyDown={(e: React.KeyboardEvent) => {
-          if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); tryCommit(); }
-          else if (e.key === 'Escape') { e.stopPropagation(); onCancel(); }
+          if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+            e.preventDefault();
+            tryCommit();
+          } else if (e.key === 'Escape') {
+            e.stopPropagation();
+            onCancel();
+          }
         }}
       />
       {jsonError && (
@@ -365,10 +442,16 @@ function MultilineEditor(props: InnerEditorProps) {
         </Text>
       )}
       <div style={{ marginTop: 6, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <Text type="tertiary" size="small">Ctrl+Enter 确认</Text>
+        <Text type="tertiary" size="small">
+          Ctrl+Enter 确认
+        </Text>
         <Space>
-          <Button size="small" onClick={onCancel}>取消</Button>
-          <Button size="small" theme="solid" type="primary" disabled={Boolean(jsonError)} onClick={tryCommit}>确认</Button>
+          <Button size="small" onClick={onCancel}>
+            取消
+          </Button>
+          <Button size="small" theme="solid" type="primary" disabled={Boolean(jsonError)} onClick={tryCommit}>
+            确认
+          </Button>
         </Space>
       </div>
     </div>

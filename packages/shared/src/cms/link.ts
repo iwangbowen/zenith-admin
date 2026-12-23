@@ -50,15 +50,16 @@ function hasUnsafeControlOrBidi(value: string): boolean {
   for (const character of value) {
     const codePoint = character.codePointAt(0) ?? 0;
     if (
-      codePoint <= 0x1f
-      || codePoint === 0x7f
-      || codePoint === 0x2028
-      || codePoint === 0x2029
-      || codePoint === 0x200e
-      || codePoint === 0x200f
-      || (codePoint >= 0x202a && codePoint <= 0x202e)
-      || (codePoint >= 0x2066 && codePoint <= 0x2069)
-    ) return true;
+      codePoint <= 0x1f ||
+      codePoint === 0x7f ||
+      codePoint === 0x2028 ||
+      codePoint === 0x2029 ||
+      codePoint === 0x200e ||
+      codePoint === 0x200f ||
+      (codePoint >= 0x202a && codePoint <= 0x202e) ||
+      (codePoint >= 0x2066 && codePoint <= 0x2069)
+    )
+      return true;
   }
   return false;
 }
@@ -72,13 +73,24 @@ function hasUnsafeControlOrBidi(value: string): boolean {
 function isSafeInternalPath(path: string): boolean {
   if (!path.startsWith('/') || path.startsWith('//')) return false;
   if (hasUnsafeControlOrBidi(path) || BACKSLASH_RE.test(path)) return false;
-  if (PERCENT_ENCODED_DOT_RE.test(path) || PERCENT_ENCODED_SEPARATOR_RE.test(path) || ENCODED_CONTROL_RE.test(path) || PATH_TRAVERSAL_RE.test(path)) return false;
-  return !path.split('?')[0].split('#')[0].split('/').some((segment) => segment === '.' || segment === '..');
+  if (
+    PERCENT_ENCODED_DOT_RE.test(path) ||
+    PERCENT_ENCODED_SEPARATOR_RE.test(path) ||
+    ENCODED_CONTROL_RE.test(path) ||
+    PATH_TRAVERSAL_RE.test(path)
+  )
+    return false;
+  return !path
+    .split('?')[0]
+    .split('#')[0]
+    .split('/')
+    .some((segment) => segment === '.' || segment === '..');
 }
 
 /** 严格校验可输出到 href 的站外地址，但保留调用方传入的文本以避免无意改写展示值。 */
 function isSafeExternalUrl(raw: string): boolean {
-  if (!raw || hasUnsafeControlOrBidi(raw) || ENCODED_CONTROL_RE.test(raw) || BACKSLASH_RE.test(raw) || /\s/.test(raw)) return false;
+  if (!raw || hasUnsafeControlOrBidi(raw) || ENCODED_CONTROL_RE.test(raw) || BACKSLASH_RE.test(raw) || /\s/.test(raw))
+    return false;
   if (raw.startsWith('//') || !EXTERNAL_PROTOCOL_RE.test(raw)) return false;
   let parsed: URL;
   try {

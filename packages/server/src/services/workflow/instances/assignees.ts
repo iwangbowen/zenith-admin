@@ -7,15 +7,35 @@ import { applyRuntimeAssigneePolicy } from '../runtime/assignee-policy';
 import { resolveAssigneeIds } from '../workflow-assignee-resolver.service';
 import type { DbExecutor } from '../../../db/types';
 
-export { type AssigneeRuntimeResult, type AssigneeEmptiedReason, type AssigneeRuntimeOutcome } from '../runtime/assignee-policy';
+export {
+  type AssigneeRuntimeResult,
+  type AssigneeEmptiedReason,
+  type AssigneeRuntimeOutcome,
+} from '../runtime/assignee-policy';
 
 export async function applyAssigneeRuntimeStrategies(
-  task: TaskAction, userIds: number[],
-  ctx: { instanceId: number; initiatorId: number; tenantId: number | null; executor: DbExecutor; formData?: Record<string, unknown>; settings?: WorkflowFlowData['settings'] },
+  task: TaskAction,
+  userIds: number[],
+  ctx: {
+    instanceId: number;
+    initiatorId: number;
+    tenantId: number | null;
+    executor: DbExecutor;
+    formData?: Record<string, unknown>;
+    settings?: WorkflowFlowData['settings'];
+  },
 ) {
   return applyRuntimeAssigneePolicy(task, userIds, {
-    initiatorId: ctx.initiatorId, settings: ctx.settings,
-    resolve: config => resolveAssigneeIds(config, { initiatorId: ctx.initiatorId, tenantId: ctx.tenantId, executor: ctx.executor, formData: ctx.formData, instanceId: ctx.instanceId }),
+    initiatorId: ctx.initiatorId,
+    settings: ctx.settings,
+    resolve: (config) =>
+      resolveAssigneeIds(config, {
+        initiatorId: ctx.initiatorId,
+        tenantId: ctx.tenantId,
+        executor: ctx.executor,
+        formData: ctx.formData,
+        instanceId: ctx.instanceId,
+      }),
     collectDedup: (mode, nodeKey) => collectDedupApprovers(ctx.executor, ctx.instanceId, mode, nodeKey),
   });
 }
@@ -45,26 +65,32 @@ async function collectDedupApprovers(
   const supersededNode = ne(workflowTasks.nodeKey, currentNodeKey);
   if (mode === 'all') {
     // 去重当前轮次内所有已审批人（含抄送，保持既有行为）
-    const rows = await exec.select({ assigneeId: workflowTasks.assigneeId }).from(workflowTasks)
-      .where(and(
-        eq(workflowTasks.instanceId, instanceId),
-        eq(workflowTasks.status, 'approved'),
-        supersededNode,
-        sql`${workflowTasks.actionAt} > ${currentRoundStartExpr(instanceId)}`,
-      ));
+    const rows = await exec
+      .select({ assigneeId: workflowTasks.assigneeId })
+      .from(workflowTasks)
+      .where(
+        and(
+          eq(workflowTasks.instanceId, instanceId),
+          eq(workflowTasks.status, 'approved'),
+          supersededNode,
+          sql`${workflowTasks.actionAt} > ${currentRoundStartExpr(instanceId)}`,
+        ),
+      );
     return new Set(rows.map((row) => row.assigneeId).filter((id): id is number => typeof id === 'number'));
   }
   // consecutive：仅取「紧邻的前一个审批节点」（排除抄送）的处理人
   const rows = await exec
     .select({ nodeKey: workflowTasks.nodeKey, assigneeId: workflowTasks.assigneeId })
     .from(workflowTasks)
-    .where(and(
-      eq(workflowTasks.instanceId, instanceId),
-      eq(workflowTasks.status, 'approved'),
-      ne(workflowTasks.nodeType, 'ccNode'),
-      supersededNode,
-      sql`${workflowTasks.actionAt} > ${currentRoundStartExpr(instanceId)}`,
-    ))
+    .where(
+      and(
+        eq(workflowTasks.instanceId, instanceId),
+        eq(workflowTasks.status, 'approved'),
+        ne(workflowTasks.nodeType, 'ccNode'),
+        supersededNode,
+        sql`${workflowTasks.actionAt} > ${currentRoundStartExpr(instanceId)}`,
+      ),
+    )
     .orderBy(desc(workflowTasks.id));
   const lastNodeKey = rows[0]?.nodeKey;
   if (!lastNodeKey) return new Set();

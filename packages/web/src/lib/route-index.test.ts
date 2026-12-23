@@ -30,7 +30,10 @@ describe('createRouteIndex', () => {
   });
 
   it('is case insensitive for static buckets and handles root/trailing slash', () => {
-    const routes = [{ path: '/Users/', id: 'users' }, { path: '/', id: 'root' }];
+    const routes = [
+      { path: '/Users/', id: 'users' },
+      { path: '/', id: 'root' },
+    ];
     const index = createRouteIndex(routes);
     expect(index.match('/users')).toEqual([{ route: routes[0], params: {} }]);
     expect(index.match('/')).toEqual([{ route: routes[1], params: {} }]);

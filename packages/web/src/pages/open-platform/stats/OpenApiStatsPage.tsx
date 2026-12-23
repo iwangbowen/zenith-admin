@@ -9,7 +9,21 @@ import { OpenApiStatsBreakdown } from './OpenApiStatsBreakdown';
 import { SearchToolbar } from '@/components/SearchToolbar';
 import ConfigurableTable from '@/components/ConfigurableTable';
 import { ExportButton } from '@/components/ExportButton';
-import { AreaChart, BarChart, LineChart, chartOptions, makeAreaSpec, makeBarSpec, makeLineSpec, useChartPalette, ChartCard, EmptyChart, StatCard, StatGrid, StatGridSkeleton } from '@/components/charts';
+import {
+  AreaChart,
+  BarChart,
+  LineChart,
+  chartOptions,
+  makeAreaSpec,
+  makeBarSpec,
+  makeLineSpec,
+  useChartPalette,
+  ChartCard,
+  EmptyChart,
+  StatCard,
+  StatGrid,
+  StatGridSkeleton,
+} from '@/components/charts';
 import {
   openApiStatsKeys,
   useOpenApiCallLogs,
@@ -76,21 +90,24 @@ export default function OpenApiStatsPage() {
   const bindRange = () => bind('range', (range: [Date, Date] | null) => range ?? createDefaultParams().range);
 
   // 日期级区间 → 契约标准端点（YYYY-MM-DD）：服务端把纯日期起点解析为 00:00:00、终点补到当天末尾，且日对齐区间可直接命中日汇总表
-  const rangeParams = useMemo(() => ({
-    ...formatDateRangeForApi(submittedParams.range),
-    clientId: submittedParams.clientId,
-    environment: submittedParams.environment,
-  }), [submittedParams]);
+  const rangeParams = useMemo(
+    () => ({
+      ...formatDateRangeForApi(submittedParams.range),
+      clientId: submittedParams.clientId,
+      environment: submittedParams.environment,
+    }),
+    [submittedParams],
+  );
   const overviewQuery = useOpenApiStatsOverview(rangeParams);
   const trendQuery = useOpenApiStatsTrend({ ...rangeParams, granularity: submittedParams.granularity });
   const byAppQuery = useOpenApiStatsByApp(rangeParams);
   const byEndpointQuery = useOpenApiStatsByEndpoint(rangeParams);
   // 明细筛选只作用于日志表，KPI/图表走预聚合表，口径差异需向用户显式说明
   const hasDetailFilters = Boolean(
-    submittedParams.keyword
-    || submittedParams.method
-    || submittedParams.success !== undefined
-    || submittedParams.statusCode !== undefined,
+    submittedParams.keyword ||
+    submittedParams.method ||
+    submittedParams.success !== undefined ||
+    submittedParams.statusCode !== undefined,
   );
   // 统计查询失败时 KPI 会以 0 兜底呈现假数据，必须显式报错并可重试（silent 查询不走全局 Toast）
   const statsError = overviewQuery.error ?? trendQuery.error ?? byAppQuery.error ?? byEndpointQuery.error;
@@ -104,51 +121,68 @@ export default function OpenApiStatsPage() {
   const trend = useMemo(() => trendQuery.data ?? [], [trendQuery.data]);
   const byApp = useMemo(() => byAppQuery.data ?? [], [byAppQuery.data]);
   const byEndpoint = useMemo(() => byEndpointQuery.data ?? [], [byEndpointQuery.data]);
-  const trendSpec = useMemo(() => makeAreaSpec({
-    data: trend,
-    xField: 'time',
-    series: [
-      { field: 'success', name: '成功', color: palette.success },
-      { field: 'failed', name: '失败', color: palette.danger },
-    ],
-    point: trend.length === 1,
-    palette,
-  }), [trend, palette]);
+  const trendSpec = useMemo(
+    () =>
+      makeAreaSpec({
+        data: trend,
+        xField: 'time',
+        series: [
+          { field: 'success', name: '成功', color: palette.success },
+          { field: 'failed', name: '失败', color: palette.danger },
+        ],
+        point: trend.length === 1,
+        palette,
+      }),
+    [trend, palette],
+  );
 
-  const latencySpec = useMemo(() => makeLineSpec({
-    data: trend,
-    xField: 'time',
-    series: [
-      { field: 'avgDurationMs', name: '平均耗时', color: palette.primary },
-      { field: 'maxDurationMs', name: '最长耗时', color: palette.warning },
-    ],
-    point: trend.length === 1,
-    smooth: false,
-    axis: { yLabel: (value) => formatMilliseconds(Number(value)) },
-    tooltip: { value: formatMilliseconds },
-    palette,
-  }), [trend, palette]);
-  const trendEmpty = !trendQuery.data && trendQuery.isError ? '趋势加载失败' : trend.length ? undefined : '暂无调用数据';
+  const latencySpec = useMemo(
+    () =>
+      makeLineSpec({
+        data: trend,
+        xField: 'time',
+        series: [
+          { field: 'avgDurationMs', name: '平均耗时', color: palette.primary },
+          { field: 'maxDurationMs', name: '最长耗时', color: palette.warning },
+        ],
+        point: trend.length === 1,
+        smooth: false,
+        axis: { yLabel: (value) => formatMilliseconds(Number(value)) },
+        tooltip: { value: formatMilliseconds },
+        palette,
+      }),
+    [trend, palette],
+  );
+  const trendEmpty =
+    !trendQuery.data && trendQuery.isError ? '趋势加载失败' : trend.length ? undefined : '暂无调用数据';
 
-  const appSpec = useMemo(() => makeBarSpec({
-    data: byApp,
-    xField: 'label',
-    series: [{ field: 'total', name: '调用次数', color: '#3b82f6' }],
-    palette,
-    horizontal: true,
-    showLabel: true,
-    categoryAxisWidth: 110,
-  }), [byApp, palette]);
+  const appSpec = useMemo(
+    () =>
+      makeBarSpec({
+        data: byApp,
+        xField: 'label',
+        series: [{ field: 'total', name: '调用次数', color: '#3b82f6' }],
+        palette,
+        horizontal: true,
+        showLabel: true,
+        categoryAxisWidth: 110,
+      }),
+    [byApp, palette],
+  );
 
-  const endpointSpec = useMemo(() => makeBarSpec({
-    data: byEndpoint,
-    xField: 'label',
-    series: [{ field: 'total', name: '调用次数', color: '#8b5cf6' }],
-    palette,
-    horizontal: true,
-    showLabel: true,
-    categoryAxisWidth: 160,
-  }), [byEndpoint, palette]);
+  const endpointSpec = useMemo(
+    () =>
+      makeBarSpec({
+        data: byEndpoint,
+        xField: 'label',
+        series: [{ field: 'total', name: '调用次数', color: '#8b5cf6' }],
+        palette,
+        horizontal: true,
+        showLabel: true,
+        categoryAxisWidth: 160,
+      }),
+    [byEndpoint, palette],
+  );
 
   const logColumns: ColumnProps<OpenApiCallLog>[] = [
     dateTimeColumn('时间', 'createdAt'),
@@ -158,7 +192,9 @@ export default function OpenApiStatsPage() {
       width: 180,
       render: (v: string | null, r: OpenApiCallLog) => (
         <Tooltip content={`Client ID: ${r.clientId ?? EMPTY_PLACEHOLDER}`}>
-          <Text ellipsis style={{ maxWidth: 165 }}>{v || '未知'}</Text>
+          <Text ellipsis style={{ maxWidth: 165 }}>
+            {v || '未知'}
+          </Text>
         </Tooltip>
       ),
     },
@@ -167,21 +203,44 @@ export default function OpenApiStatsPage() {
       dataIndex: 'path',
       render: (v: string, r: OpenApiCallLog) => (
         <Space spacing={6}>
-          <Tag size="small" color="grey">{r.method}</Tag>
-          <Text ellipsis={{ showTooltip: true }} style={{ maxWidth: 280 }}>{v}</Text>
+          <Tag size="small" color="grey">
+            {r.method}
+          </Tag>
+          <Text ellipsis={{ showTooltip: true }} style={{ maxWidth: 280 }}>
+            {v}
+          </Text>
         </Space>
       ),
     },
-    { title: 'Scope', dataIndex: 'scope', width: 120, render: (v: string | null) => v ? <Tag size="small" color="blue">{v}</Tag> : <Text type="tertiary">—</Text> },
+    {
+      title: 'Scope',
+      dataIndex: 'scope',
+      width: 120,
+      render: (v: string | null) =>
+        v ? (
+          <Tag size="small" color="blue">
+            {v}
+          </Tag>
+        ) : (
+          <Text type="tertiary">—</Text>
+        ),
+    },
     {
       title: '鉴权通道',
       dataIndex: 'authChannel',
       width: 110,
-      render: (v: OpenApiCallLog['authChannel']) => (
-        v === 'bearer' ? <Tag size="small" color="green">Bearer</Tag>
-          : v === 'signature' ? <Tag size="small" color="purple">HMAC 签名</Tag>
-            : <Text type="tertiary">—</Text>
-      ),
+      render: (v: OpenApiCallLog['authChannel']) =>
+        v === 'bearer' ? (
+          <Tag size="small" color="green">
+            Bearer
+          </Tag>
+        ) : v === 'signature' ? (
+          <Tag size="small" color="purple">
+            HMAC 签名
+          </Tag>
+        ) : (
+          <Text type="tertiary">—</Text>
+        ),
     },
     { title: '耗时', dataIndex: 'durationMs', width: 90, align: 'right', render: (v: number) => `${v} ms` },
     { title: 'IP', dataIndex: 'ip', width: 130, render: renderEllipsis },
@@ -192,7 +251,9 @@ export default function OpenApiStatsPage() {
       width: 90,
       fixed: 'right' as const,
       render: (v: number) => (
-        <Tag size="small" color={v >= 200 && v < 300 ? 'green' : v === 429 ? 'orange' : v >= 400 ? 'red' : 'blue'}>{v}</Tag>
+        <Tag size="small" color={v >= 200 && v < 300 ? 'green' : v === 429 ? 'orange' : v >= 400 ? 'red' : 'blue'}>
+          {v}
+        </Tag>
       ),
     },
   ];
@@ -201,19 +262,22 @@ export default function OpenApiStatsPage() {
     <div className="page-container zx-flat-panels">
       {/* 统计页：主区是必选区间 + 粒度（视图控制），明细筛选进抽屉——结构与标准列表页不同，保留结构化 SearchToolbar */}
       <SearchToolbar
-        primary={(
+        primary={
           <>
             <DateRangeFilter type="dateRange" {...bindRange()} density="compact" />
             <Select
               {...bind('granularity', (v) => v as 'hour' | 'day')}
-              optionList={[{ value: 'day', label: '按天' }, { value: 'hour', label: '按小时' }]}
+              optionList={[
+                { value: 'day', label: '按天' },
+                { value: 'hour', label: '按小时' },
+              ]}
               style={{ width: 110 }}
             />
             <SearchButton onClick={handleApply} />
             <ResetButton onClick={handleReset} />
           </>
-        )}
-        filters={(
+        }
+        filters={
           <>
             <KeywordInput placeholder="路径 / 应用名称" {...bindKeyword('keyword')} width={190} />
             <FilterSelect
@@ -223,11 +287,7 @@ export default function OpenApiStatsPage() {
               width={170}
               filter
             />
-            <FilterSelect
-              placeholder="全部环境"
-              items={OPEN_APP_ENVIRONMENT_OPTIONS}
-              {...bind('environment')}
-            />
+            <FilterSelect placeholder="全部环境" items={OPEN_APP_ENVIRONMENT_OPTIONS} {...bind('environment')} />
             <FilterSelect
               placeholder="全部请求方法"
               items={['GET', 'POST', 'PUT', 'PATCH', 'DELETE'].map((value) => ({ value, label: value }))}
@@ -236,26 +296,32 @@ export default function OpenApiStatsPage() {
             />
             <FilterSelect<'true' | 'false'>
               placeholder="全部调用结果"
-              items={[{ value: 'true', label: '成功' }, { value: 'false', label: '失败' }]}
+              items={[
+                { value: 'true', label: '成功' },
+                { value: 'false', label: '失败' },
+              ]}
               {...bind('success')}
               width={140}
             />
             <NumberFilter placeholder="状态码" min={100} max={599} width={110} {...bind('statusCode')} />
           </>
-        )}
+        }
         actions={<ExportButton entity="open-platform.call-logs" query={filterQuery} executionMode="auto" />}
-        mobilePrimary={(
+        mobilePrimary={
           <>
             <KeywordInput placeholder="搜索调用日志" {...bindKeyword('keyword')} width={190} />
             <SearchButton onClick={handleApply} />
           </>
-        )}
-        mobileFilters={(
+        }
+        mobileFilters={
           <>
             <DateRangeFilter type="dateRange" {...bindRange()} width="100%" />
             <Select
               {...bind('granularity', (v) => v as 'hour' | 'day')}
-              optionList={[{ value: 'day', label: '按天' }, { value: 'hour', label: '按小时' }]}
+              optionList={[
+                { value: 'day', label: '按天' },
+                { value: 'hour', label: '按小时' },
+              ]}
               style={{ width: '100%' }}
             />
             <FilterSelect
@@ -279,13 +345,16 @@ export default function OpenApiStatsPage() {
             />
             <FilterSelect<'true' | 'false'>
               placeholder="全部调用结果"
-              items={[{ value: 'true', label: '成功' }, { value: 'false', label: '失败' }]}
+              items={[
+                { value: 'true', label: '成功' },
+                { value: 'false', label: '失败' },
+              ]}
               {...bind('success')}
               width="100%"
             />
             <NumberFilter placeholder="状态码" min={100} max={599} width="100%" {...bind('statusCode')} />
           </>
-        )}
+        }
         actionTitle="统计操作"
       />
 
@@ -298,12 +367,17 @@ export default function OpenApiStatsPage() {
         <Banner
           type="danger"
           closeIcon={null}
-          description={(
+          description={
             <Space>
-              <span>统计数据加载失败（{statsError instanceof Error ? statsError.message : '未知错误'}），下方数值为兜底显示，请重试。</span>
-              <Button size="small" theme="solid" type="danger" onClick={refetchStats}>重试</Button>
+              <span>
+                统计数据加载失败（{statsError instanceof Error ? statsError.message : '未知错误'}
+                ），下方数值为兜底显示，请重试。
+              </span>
+              <Button size="small" theme="solid" type="danger" onClick={refetchStats}>
+                重试
+              </Button>
             </Space>
-          )}
+          }
           style={{ marginBottom: 16 }}
         />
       )}
@@ -317,25 +391,44 @@ export default function OpenApiStatsPage() {
         />
       )}
 
-      {overviewQuery.isLoading ? <StatGridSkeleton count={7} minItemWidth={150} style={{ marginBottom: 16 }} /> : (
-      <StatGrid minItemWidth={150} style={{ marginBottom: 16 }}>
-        {/* 从未成功加载时显示占位而非 0，避免把失败兜底当真实数据（已有缓存时保留上次真实值） */}
-        <StatCard title="调用总数" value={overview ? overview.totalCalls.toLocaleString() : '—'} sub={`今日 ${overview?.todayCalls ?? '—'}`} />
-        <StatCard title="成功率" value={overview ? `${overview.successRate}%` : '—'} accent="#16a34a" sub={`成功 ${overview?.successCalls ?? '—'}`} />
-        <StatCard title="失败数" value={overview ? overview.failedCalls.toLocaleString() : '—'} accent="#dc2626" />
-        <StatCard title="平均耗时" value={overview ? `${overview.avgDurationMs} ms` : '—'} />
-        <StatCard
-          title="P95 耗时"
-          value={overview ? `${overview.p95DurationMs} ms` : '—'}
-          sub={overview?.percentilesPartial ? `仅基于近 ${overview.percentileRetentionDays} 天原始日志` : '95% 请求低于该值'}
-        />
-        <StatCard
-          title="P99 耗时"
-          value={overview ? `${overview.p99DurationMs} ms` : '—'}
-          sub={overview?.percentilesPartial ? `仅基于近 ${overview.percentileRetentionDays} 天原始日志` : '99% 请求低于该值'}
-        />
-        <StatCard title="活跃应用" value={overview?.activeApps ?? '—'} />
-      </StatGrid>
+      {overviewQuery.isLoading ? (
+        <StatGridSkeleton count={7} minItemWidth={150} style={{ marginBottom: 16 }} />
+      ) : (
+        <StatGrid minItemWidth={150} style={{ marginBottom: 16 }}>
+          {/* 从未成功加载时显示占位而非 0，避免把失败兜底当真实数据（已有缓存时保留上次真实值） */}
+          <StatCard
+            title="调用总数"
+            value={overview ? overview.totalCalls.toLocaleString() : '—'}
+            sub={`今日 ${overview?.todayCalls ?? '—'}`}
+          />
+          <StatCard
+            title="成功率"
+            value={overview ? `${overview.successRate}%` : '—'}
+            accent="#16a34a"
+            sub={`成功 ${overview?.successCalls ?? '—'}`}
+          />
+          <StatCard title="失败数" value={overview ? overview.failedCalls.toLocaleString() : '—'} accent="#dc2626" />
+          <StatCard title="平均耗时" value={overview ? `${overview.avgDurationMs} ms` : '—'} />
+          <StatCard
+            title="P95 耗时"
+            value={overview ? `${overview.p95DurationMs} ms` : '—'}
+            sub={
+              overview?.percentilesPartial
+                ? `仅基于近 ${overview.percentileRetentionDays} 天原始日志`
+                : '95% 请求低于该值'
+            }
+          />
+          <StatCard
+            title="P99 耗时"
+            value={overview ? `${overview.p99DurationMs} ms` : '—'}
+            sub={
+              overview?.percentilesPartial
+                ? `仅基于近 ${overview.percentileRetentionDays} 天原始日志`
+                : '99% 请求低于该值'
+            }
+          />
+          <StatCard title="活跃应用" value={overview?.activeApps ?? '—'} />
+        </StatGrid>
       )}
 
       <div className="chart-grid" style={{ marginBottom: 16 }}>
@@ -348,29 +441,52 @@ export default function OpenApiStatsPage() {
       </div>
 
       <div className="chart-grid" style={{ marginBottom: 16 }}>
-        <Card title={<Title heading={6} style={{ margin: 0 }}>应用调用 Top</Title>} loading={byAppQuery.isLoading}>
+        <Card
+          title={
+            <Title heading={6} style={{ margin: 0 }}>
+              应用调用 Top
+            </Title>
+          }
+          loading={byAppQuery.isLoading}
+        >
           {byApp.length ? <BarChart {...appSpec} options={chartOptions} height={300} /> : <EmptyChart height={300} />}
         </Card>
-        <Card title={<Title heading={6} style={{ margin: 0 }}>端点调用 Top</Title>} loading={byEndpointQuery.isLoading}>
-          {byEndpoint.length ? <BarChart {...endpointSpec} options={chartOptions} height={300} /> : <EmptyChart height={300} />}
+        <Card
+          title={
+            <Title heading={6} style={{ margin: 0 }}>
+              端点调用 Top
+            </Title>
+          }
+          loading={byEndpointQuery.isLoading}
+        >
+          {byEndpoint.length ? (
+            <BarChart {...endpointSpec} options={chartOptions} height={300} />
+          ) : (
+            <EmptyChart height={300} />
+          )}
         </Card>
       </div>
 
-      <OpenApiStatsBreakdown overview={overviewQuery.data} loading={overviewQuery.isLoading} error={!overviewQuery.data && overviewQuery.isError} palette={palette} />
+      <OpenApiStatsBreakdown
+        overview={overviewQuery.data}
+        loading={overviewQuery.isLoading}
+        error={!overviewQuery.data && overviewQuery.isError}
+        palette={palette}
+      />
 
-      <Card title={<Title heading={6} style={{ margin: 0 }}>调用日志</Title>}>
+      <Card
+        title={
+          <Title heading={6} style={{ margin: 0 }}>
+            调用日志
+          </Title>
+        }
+      >
         <ConfigurableTable
-
           columns={logColumns}
 
-
-
-
-
-
           empty="暂无调用记录"
-        {...tableProps}
-      />
+          {...tableProps}
+        />
       </Card>
     </div>
   );

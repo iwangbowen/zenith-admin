@@ -31,13 +31,7 @@ export default function DictSelect({
   const { options, loading } = useDictItems(dictCode ?? '');
 
   if (!dictCode) {
-    return (
-      <Select
-        disabled
-        placeholder="未配置数据字典"
-        style={{ width: '100%', ...style }}
-      />
-    );
+    return <Select disabled placeholder="未配置数据字典" style={{ width: '100%', ...style }} />;
   }
 
   return (

@@ -17,7 +17,9 @@ export interface TemplateDefaultsState {
 
 export const EMPTY_TEMPLATE_DEFAULTS: TemplateDefaultsState = { list: null, detail: null, detailByModel: {} };
 
-export function templateDefaultsFromSettings(settings: Record<string, unknown> | null | undefined): TemplateDefaultsState {
+export function templateDefaultsFromSettings(
+  settings: Record<string, unknown> | null | undefined,
+): TemplateDefaultsState {
   const cfg = (settings?.defaultTemplates ?? {}) as CmsSiteTemplateDefaults;
   return {
     list: cfg.list ?? null,
@@ -65,7 +67,9 @@ export function parseLangLinks(text: string): { language: string; siteCode: stri
 }
 
 /** settings 中的内容策略 → 表单初值（缺项回落 CMS_SITE_OPS_DEFAULTS，与服务端解析规则一致） */
-export function resolveSiteOpsFormValues(settings: Record<string, unknown> | null | undefined): Record<string, unknown> {
+export function resolveSiteOpsFormValues(
+  settings: Record<string, unknown> | null | undefined,
+): Record<string, unknown> {
   const s = settings ?? {};
   const bool = (v: unknown, d: boolean) => (typeof v === 'boolean' ? v : d);
   const int = (v: unknown, d: number) => (Number.isFinite(Number(v)) ? Number(v) : d);
@@ -87,9 +91,22 @@ export function cleanThemeConfig(config: Record<string, unknown>): Record<string
 
 /** 新建站点时的表单默认值 */
 export const SITE_FORM_CREATE_DEFAULTS: Record<string, unknown> = {
-  parentId: null, logo: '', favicon: '', theme: 'default', staticMode: 'hybrid', status: 'enabled', isDefault: false, aliasDomains: [],
-  themeDark: 'light', imageMaxWidth: 1600, watermarkEnabled: false, watermarkPosition: 'southeast',
-  watermarkOpacity: 45, thumbEnabled: false, thumbWidth: 400, auditMode: 'simple',
+  parentId: null,
+  logo: '',
+  favicon: '',
+  theme: 'default',
+  staticMode: 'hybrid',
+  status: 'enabled',
+  isDefault: false,
+  aliasDomains: [],
+  themeDark: 'light',
+  imageMaxWidth: 1600,
+  watermarkEnabled: false,
+  watermarkPosition: 'southeast',
+  watermarkOpacity: 45,
+  thumbEnabled: false,
+  thumbWidth: 400,
+  auditMode: 'simple',
   ...CMS_SITE_OPS_DEFAULTS,
 };
 
@@ -174,17 +191,48 @@ export interface SiteSavePayloadResult {
  * theme 新建/编辑都写入 payload；编辑态切换主题时通过 themeChanged
  * 告知调用方提示重新生成静态页。
  */
-export function buildSiteSavePayload({ values, editingRecord, templateDefaults, themeConfig }: BuildSavePayloadArgs): SiteSavePayloadResult {
+export function buildSiteSavePayload({
+  values,
+  editingRecord,
+  templateDefaults,
+  themeConfig,
+}: BuildSavePayloadArgs): SiteSavePayloadResult {
   const merged = { ...values };
   if (!merged.domain) merged.domain = null;
   const {
-    baiduPushToken, indexNowKey, clearIndexNowKey, twitterSite, twitterCard, socialImageAlt, themePrimary, themeDark,
-    imageMaxWidth, watermarkEnabled, watermarkText, watermarkPosition, watermarkOpacity, thumbEnabled, thumbWidth,
-    auditMode, auditWorkflowDefinitionId,
-    webhookUrl, webhookSecret, clearWebhookSecret, captchaEnabled,
-    cdnPurgeUrl, cdnPurgeToken, clearCdnPurgeToken, clearBaiduPushToken, language, langLinksText,
-    publishedContentEditable, recycleKeepDays, maxPageOnContentPublish,
-    autoReplaceSensitiveWords, autoReplaceErrorProneWords, autoCoverFromBody,
+    baiduPushToken,
+    indexNowKey,
+    clearIndexNowKey,
+    twitterSite,
+    twitterCard,
+    socialImageAlt,
+    themePrimary,
+    themeDark,
+    imageMaxWidth,
+    watermarkEnabled,
+    watermarkText,
+    watermarkPosition,
+    watermarkOpacity,
+    thumbEnabled,
+    thumbWidth,
+    auditMode,
+    auditWorkflowDefinitionId,
+    webhookUrl,
+    webhookSecret,
+    clearWebhookSecret,
+    captchaEnabled,
+    cdnPurgeUrl,
+    cdnPurgeToken,
+    clearCdnPurgeToken,
+    clearBaiduPushToken,
+    language,
+    langLinksText,
+    publishedContentEditable,
+    recycleKeepDays,
+    maxPageOnContentPublish,
+    autoReplaceSensitiveWords,
+    autoReplaceErrorProneWords,
+    autoCoverFromBody,
     openApiPublishEnabled,
     theme: requestedTheme,
     ...rest
@@ -197,7 +245,11 @@ export function buildSiteSavePayload({ values, editingRecord, templateDefaults, 
   // so JSON serialization cannot silently preserve the previous binding.
   rest.modelId = values.modelId == null || values.modelId === '' ? null : Number(values.modelId);
   const themeChanged = editingRecord !== null && rest.theme !== editingRecord.theme;
-  const { h5Enabled: _legacyH5Enabled, h5Domain: _legacyH5Domain, ...prevSettings } = (editingRecord?.settings ?? {}) as Record<string, unknown>;
+  const {
+    h5Enabled: _legacyH5Enabled,
+    h5Domain: _legacyH5Domain,
+    ...prevSettings
+  } = (editingRecord?.settings ?? {}) as Record<string, unknown>;
   rest.settings = {
     ...prevSettings,
     baiduPushToken: cmsCredentialWriteValue(baiduPushToken, clearBaiduPushToken),
@@ -236,6 +288,7 @@ export function buildSiteSavePayload({ values, editingRecord, templateDefaults, 
   };
   // 主题参数变更 + 非纯动态站点 → 保存后提示重新生成静态页
   const prevThemeConfig = JSON.stringify(cleanThemeConfig((prevSettings.themeConfig as Record<string, unknown>) ?? {}));
-  const themeConfigChanged = editingRecord !== null && prevThemeConfig !== JSON.stringify(cleanThemeConfig(themeConfig));
+  const themeConfigChanged =
+    editingRecord !== null && prevThemeConfig !== JSON.stringify(cleanThemeConfig(themeConfig));
   return { payload: rest as Partial<CreateCmsSiteInput>, themeConfigChanged, themeChanged };
 }

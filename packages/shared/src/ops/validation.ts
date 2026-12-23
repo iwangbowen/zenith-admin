@@ -72,7 +72,11 @@ export type AddFirewallRuleInput = z.infer<typeof addFirewallRuleSchema>;
 
 // ─── Nginx 站点 ──────────────────────────────────────────────────────────────
 export const createNginxSiteSchema = z.object({
-  name: z.string().min(1).max(100).regex(/^[a-zA-Z0-9._-]+$/, '站点名只能包含字母、数字、点、横线和下划线'),
+  name: z
+    .string()
+    .min(1)
+    .max(100)
+    .regex(/^[a-zA-Z0-9._-]+$/, '站点名只能包含字母、数字、点、横线和下划线'),
   serverName: z.string().min(1).max(200),
   listenPort: z.number().int().min(1).max(65535).default(80),
   root: z.string().max(500).optional(),
@@ -388,11 +392,13 @@ export const bindPushDeviceSchema = z.object({
 
 export type BindPushDeviceInput = z.infer<typeof bindPushDeviceSchema>;
 
-
 // ─── 运维主机（多主机管理）──────────────────────────────────────────────────────
 export const createOpsHostSchema = z.object({
   name: z.string().min(1, '名称不能为空').max(64),
-  host: z.string().min(1, '主机地址不能为空').max(255)
+  host: z
+    .string()
+    .min(1, '主机地址不能为空')
+    .max(255)
     .regex(/^[a-zA-Z0-9._:-]+$/, '主机地址只允许字母、数字、点、冒号、下划线和连字符'),
   port: z.number().int().min(1).max(65535).default(22),
   username: z.string().min(1, '用户名不能为空').max(64),
@@ -425,22 +431,25 @@ export const deployPathSchema = z
     '部署目录不能位于系统目录内',
   );
 
-export const deployHealthCheckSchema = z.object({
-  type: z.enum(DEPLOY_HEALTH_CHECK_TYPES).default('none'),
-  /** http：在目标主机上 curl 的地址（可用 127.0.0.1） */
-  url: httpUrl('必须是合法的 http(s) URL').max(500).nullable().optional(),
-  /** tcp：本机端口 */
-  port: z.number().int().min(1).max(65535).nullable().optional(),
-  /** command：在 current/ 下执行，退出码 0 = 健康 */
-  command: z.string().max(1000).nullable().optional(),
-  timeoutSeconds: z.number().int().min(1).max(300).default(10),
-  retries: z.number().int().min(0).max(60).default(10),
-  intervalSeconds: z.number().int().min(1).max(60).default(3),
-}).superRefine((v, ctx) => {
-  if (v.type === 'http' && !v.url) ctx.addIssue({ code: 'custom', path: ['url'], message: 'HTTP 探活需要填写地址' });
-  if (v.type === 'tcp' && !v.port) ctx.addIssue({ code: 'custom', path: ['port'], message: 'TCP 探活需要填写端口' });
-  if (v.type === 'command' && !v.command?.trim()) ctx.addIssue({ code: 'custom', path: ['command'], message: '自定义命令不能为空' });
-});
+export const deployHealthCheckSchema = z
+  .object({
+    type: z.enum(DEPLOY_HEALTH_CHECK_TYPES).default('none'),
+    /** http：在目标主机上 curl 的地址（可用 127.0.0.1） */
+    url: httpUrl('必须是合法的 http(s) URL').max(500).nullable().optional(),
+    /** tcp：本机端口 */
+    port: z.number().int().min(1).max(65535).nullable().optional(),
+    /** command：在 current/ 下执行，退出码 0 = 健康 */
+    command: z.string().max(1000).nullable().optional(),
+    timeoutSeconds: z.number().int().min(1).max(300).default(10),
+    retries: z.number().int().min(0).max(60).default(10),
+    intervalSeconds: z.number().int().min(1).max(60).default(3),
+  })
+  .superRefine((v, ctx) => {
+    if (v.type === 'http' && !v.url) ctx.addIssue({ code: 'custom', path: ['url'], message: 'HTTP 探活需要填写地址' });
+    if (v.type === 'tcp' && !v.port) ctx.addIssue({ code: 'custom', path: ['port'], message: 'TCP 探活需要填写端口' });
+    if (v.type === 'command' && !v.command?.trim())
+      ctx.addIssue({ code: 'custom', path: ['command'], message: '自定义命令不能为空' });
+  });
 
 export type DeployHealthCheckInput = z.infer<typeof deployHealthCheckSchema>;
 
@@ -460,13 +469,21 @@ const deployTargetBaseSchema = z.object({
   appId: z.number().int().positive(),
   name: z.string().min(1, '名称不能为空').max(64),
   description: z.string().max(500).optional(),
-  hostIds: z.array(z.number().int().positive()).min(1, '至少选择一台主机').max(50)
+  hostIds: z
+    .array(z.number().int().positive())
+    .min(1, '至少选择一台主机')
+    .max(50)
     .refine((ids) => new Set(ids).size === ids.length, '主机不能重复'),
   deployPath: deployPathSchema,
   sharedPaths: z.array(z.string().regex(DEPLOY_SHARED_PATH_RE, '共享路径须为相对路径且不含 ..')).max(20).default([]),
   keepReleases: z.number().int().min(1).max(50).default(5),
   restartMode: z.enum(DEPLOY_RESTART_MODES).default('systemd'),
-  serviceName: z.string().max(128).regex(/^[A-Za-z0-9@._:-]+$/, 'systemd 单元名不合法').nullable().optional(),
+  serviceName: z
+    .string()
+    .max(128)
+    .regex(/^[A-Za-z0-9@._:-]+$/, 'systemd 单元名不合法')
+    .nullable()
+    .optional(),
   scripts: deployScriptsSchema.default({}),
   healthCheck: deployHealthCheckSchema.default({ type: 'none', timeoutSeconds: 10, retries: 10, intervalSeconds: 3 }),
   env: deployEnvSchema.default({}),
@@ -479,7 +496,11 @@ const deployTargetBaseSchema = z.object({
 });
 
 /** 重启方式与其配套字段的联动校验；更新接口是局部提交，由服务端合并后用同一函数校验 */
-export function validateDeployRestartConfig(v: { restartMode: DeployRestartMode; serviceName?: string | null; scripts: { restart?: string | null } }): string | null {
+export function validateDeployRestartConfig(v: {
+  restartMode: DeployRestartMode;
+  serviceName?: string | null;
+  scripts: { restart?: string | null };
+}): string | null {
   if (v.restartMode === 'systemd' && !v.serviceName) return '请填写 systemd 单元名';
   if (v.restartMode === 'script' && !v.scripts.restart?.trim()) return '请填写重启脚本';
   return null;
@@ -487,7 +508,8 @@ export function validateDeployRestartConfig(v: { restartMode: DeployRestartMode;
 
 export const createDeployTargetSchema = deployTargetBaseSchema.superRefine((v, ctx) => {
   const error = validateDeployRestartConfig(v);
-  if (error) ctx.addIssue({ code: 'custom', path: [v.restartMode === 'systemd' ? 'serviceName' : 'scripts'], message: error });
+  if (error)
+    ctx.addIssue({ code: 'custom', path: [v.restartMode === 'systemd' ? 'serviceName' : 'scripts'], message: error });
 });
 
 /** 所属应用创建后不可更换 */
@@ -496,7 +518,10 @@ export const updateDeployTargetSchema = partialForUpdate(deployTargetBaseSchema)
 export type CreateDeployTargetInput = z.infer<typeof createDeployTargetSchema>;
 export type UpdateDeployTargetInput = z.infer<typeof updateDeployTargetSchema>;
 
-const deployHostIdsSchema = z.array(z.number().int().positive()).min(1).max(50)
+const deployHostIdsSchema = z
+  .array(z.number().int().positive())
+  .min(1)
+  .max(50)
   .refine((ids) => new Set(ids).size === ids.length, '主机不能重复')
   .optional()
   .describe('只对目标中的部分主机执行；缺省为目标的全部启用主机');

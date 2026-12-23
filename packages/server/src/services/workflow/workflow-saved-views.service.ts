@@ -8,7 +8,12 @@ import { buildWhere } from '../../lib/where-helpers';
 import { formatTimestamps } from '../../lib/datetime';
 import { clearDefaultFlag } from '../../lib/default-flag';
 import type { QueryOutputOf } from '@zenith/shared/core';
-import { workflowSavedViewContract, type WorkflowSavedView, type CreateWorkflowSavedViewInput, type UpdateWorkflowSavedViewInput } from '@zenith/shared/workflow';
+import {
+  workflowSavedViewContract,
+  type WorkflowSavedView,
+  type CreateWorkflowSavedViewInput,
+  type UpdateWorkflowSavedViewInput,
+} from '@zenith/shared/workflow';
 
 type Row = typeof workflowSavedViews.$inferSelect;
 
@@ -32,15 +37,22 @@ function mapView(row: Row): WorkflowSavedView {
 
 async function ensureOwn(id: number): Promise<Row> {
   const user = currentUser();
-  const [row] = await db.select().from(workflowSavedViews)
-    .where(buildWhere(eq(workflowSavedViews.id, id), tenantCondition(workflowSavedViews, user))).limit(1);
+  const [row] = await db
+    .select()
+    .from(workflowSavedViews)
+    .where(buildWhere(eq(workflowSavedViews.id, id), tenantCondition(workflowSavedViews, user)))
+    .limit(1);
   if (!row || row.userId !== user.userId) throw new HTTPException(404, { message: '视图不存在' });
   return row;
 }
 
-export async function listSavedViews({ pageKey }: QueryOutputOf<typeof workflowSavedViewContract.list>): Promise<WorkflowSavedView[]> {
+export async function listSavedViews({
+  pageKey,
+}: QueryOutputOf<typeof workflowSavedViewContract.list>): Promise<WorkflowSavedView[]> {
   const user = currentUser();
-  const rows = await db.select().from(workflowSavedViews)
+  const rows = await db
+    .select()
+    .from(workflowSavedViews)
     .where(and(eq(workflowSavedViews.userId, user.userId), eq(workflowSavedViews.pageKey, pageKey)))
     .orderBy(asc(workflowSavedViews.sort), desc(workflowSavedViews.id));
   return rows.map(mapView);
@@ -55,15 +67,18 @@ export async function createSavedView(input: CreateWorkflowSavedViewInput): Prom
   const user = currentUser();
   const row = await db.transaction(async (tx) => {
     if (input.isDefault) await clearDefaultFlag(tx, workflowSavedViews, viewDefaultScope(user.userId, input.pageKey));
-    const [r] = await tx.insert(workflowSavedViews).values({
-      userId: user.userId,
-      pageKey: input.pageKey,
-      name: input.name,
-      filters: input.filters ?? {},
-      isDefault: input.isDefault ?? false,
-      sort: input.sort ?? 0,
-      tenantId: getCreateTenantId(user),
-    }).returning();
+    const [r] = await tx
+      .insert(workflowSavedViews)
+      .values({
+        userId: user.userId,
+        pageKey: input.pageKey,
+        name: input.name,
+        filters: input.filters ?? {},
+        isDefault: input.isDefault ?? false,
+        sort: input.sort ?? 0,
+        tenantId: getCreateTenantId(user),
+      })
+      .returning();
     return r;
   });
   return mapView(row);
@@ -72,7 +87,8 @@ export async function createSavedView(input: CreateWorkflowSavedViewInput): Prom
 export async function updateSavedView(id: number, input: UpdateWorkflowSavedViewInput): Promise<WorkflowSavedView> {
   const existing = await ensureOwn(id);
   const row = await db.transaction(async (tx) => {
-    if (input.isDefault) await clearDefaultFlag(tx, workflowSavedViews, viewDefaultScope(existing.userId, existing.pageKey));
+    if (input.isDefault)
+      await clearDefaultFlag(tx, workflowSavedViews, viewDefaultScope(existing.userId, existing.pageKey));
     const patch: Partial<typeof workflowSavedViews.$inferInsert> = {};
     if (input.name !== undefined) patch.name = input.name;
     if (input.filters !== undefined) patch.filters = input.filters;

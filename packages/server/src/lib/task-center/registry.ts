@@ -5,7 +5,9 @@ import { RETRY_BACKOFF_MAX_MS, type TaskHandlerRegistration, type TaskTypeRuntim
 const handlers = new Map<string, TaskHandlerRegistration>();
 let sealed = false;
 
-export function sealTaskHandlerRegistry(): void { sealed = true; }
+export function sealTaskHandlerRegistry(): void {
+  sealed = true;
+}
 
 /** 注册任务处理器（各业务模块在启动时调用；重复注册以最后一次为准） */
 export function registerTaskHandler(registration: TaskHandlerRegistration): void {

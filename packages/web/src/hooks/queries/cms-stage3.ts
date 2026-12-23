@@ -15,7 +15,8 @@ export const cmsPublishingKeys = {
   details: contractKey(cmsPublishingContract.detail),
   detail: (id: number | undefined) => contractKey(cmsPublishingContract.detail, { params: { id: id ?? 0 } }),
   artifacts: contractKey(cmsPublishingContract.artifacts),
-  artifactList: (params: CmsPublishArtifactListParams) => contractKey(cmsPublishingContract.artifacts, { query: params }),
+  artifactList: (params: CmsPublishArtifactListParams) =>
+    contractKey(cmsPublishingContract.artifacts, { query: params }),
 };
 
 /**
@@ -47,25 +48,39 @@ export function invalidateAfterCmsPublishingChange(qc: QueryClient) {
 const ACTIVE_TASK_STATUSES = ['pending', 'running'];
 
 export function useCmsPublishingList(params: CmsPublishingListParams, enabled = true) {
-  return useApiQuery(cmsPublishingContract.list, { query: params }, {
-    enabled,
-    placeholderData: keepPreviousData,
-    refetchInterval: (query) => query.state.data?.list.some((item) => ACTIVE_TASK_STATUSES.includes(item.status)) ? 4000 : false,
-  });
+  return useApiQuery(
+    cmsPublishingContract.list,
+    { query: params },
+    {
+      enabled,
+      placeholderData: keepPreviousData,
+      refetchInterval: (query) =>
+        query.state.data?.list.some((item) => ACTIVE_TASK_STATUSES.includes(item.status)) ? 4000 : false,
+    },
+  );
 }
 
 export function useCmsPublishingDetail(id: number | undefined, enabled = true) {
-  return useApiQuery(cmsPublishingContract.detail, { params: { id: id ?? 0 } }, {
-    enabled: enabled && id !== undefined,
-    refetchInterval: (query) => query.state.data && ACTIVE_TASK_STATUSES.includes(query.state.data.task.status) ? 3000 : false,
-  });
+  return useApiQuery(
+    cmsPublishingContract.detail,
+    { params: { id: id ?? 0 } },
+    {
+      enabled: enabled && id !== undefined,
+      refetchInterval: (query) =>
+        query.state.data && ACTIVE_TASK_STATUSES.includes(query.state.data.task.status) ? 3000 : false,
+    },
+  );
 }
 
 export function useCmsPublishArtifactList(params: CmsPublishArtifactListParams, enabled = true) {
-  return useApiQuery(cmsPublishingContract.artifacts, { query: params }, {
-    enabled,
-    placeholderData: keepPreviousData,
-  });
+  return useApiQuery(
+    cmsPublishingContract.artifacts,
+    { query: params },
+    {
+      enabled,
+      placeholderData: keepPreviousData,
+    },
+  );
 }
 
 export function useSubmitCmsPublish() {

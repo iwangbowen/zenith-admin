@@ -50,22 +50,40 @@ function insertChain() {
 function makeRow(overrides: Partial<PaymentDisputeRow> = {}): PaymentDisputeRow {
   const createdAt = new Date('2026-01-01T00:00:00Z');
   return {
-    id: 11, disputeNo: 'DSP1', channelDisputeNo: null, channel: 'wechat',
-    orderNo: 'PAY1', complainant: 'oUSER1', complainantPhone: null,
-    type: 'refund_request', content: '申请退款', amount: 5000, status: 'pending',
-    route: null, priority: null, slaHours: null,
+    id: 11,
+    disputeNo: 'DSP1',
+    channelDisputeNo: null,
+    channel: 'wechat',
+    orderNo: 'PAY1',
+    complainant: 'oUSER1',
+    complainantPhone: null,
+    type: 'refund_request',
+    content: '申请退款',
+    amount: 5000,
+    status: 'pending',
+    route: null,
+    priority: null,
+    slaHours: null,
     deadline: new Date(createdAt.getTime() + 24 * 3600 * 1000),
-    refundNo: null, resolvedAt: null, tenantId: null,
-    createdAt, updatedAt: createdAt,
+    refundNo: null,
+    resolvedAt: null,
+    tenantId: null,
+    createdAt,
+    updatedAt: createdAt,
     ...overrides,
   } as PaymentDisputeRow;
 }
 
 const hit = (outputs: Record<string, unknown>) => ({
-  matched: true, outputs, ref: { kind: 'table' as const, key: 'dispute_triage', version: 3 },
+  matched: true,
+  outputs,
+  ref: { kind: 'table' as const, key: 'dispute_triage', version: 3 },
 });
 const miss = () => ({
-  matched: false, outputs: {}, ref: { kind: 'table' as const, key: 'dispute_triage', version: null }, reason: 'not_found' as const,
+  matched: false,
+  outputs: {},
+  ref: { kind: 'table' as const, key: 'dispute_triage', version: null },
+  reason: 'not_found' as const,
 });
 
 beforeEach(() => {

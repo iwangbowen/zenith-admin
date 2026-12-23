@@ -1,11 +1,31 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type SubmitEvent } from 'react';
 import { getRouteApi, useNavigate, useRouterState } from '@tanstack/react-router';
 import { Button, Checkbox, Divider, PinCode, Spin, Toast, Typography } from '@douyinfe/semi-ui';
-import { User, Lock, Mail, AtSign, Building2, ShieldCheck, ShieldAlert, BriefcaseBusiness, Check, ChevronRight } from 'lucide-react';
+import {
+  User,
+  Lock,
+  Mail,
+  AtSign,
+  Building2,
+  ShieldCheck,
+  ShieldAlert,
+  BriefcaseBusiness,
+  Check,
+  ChevronRight,
+} from 'lucide-react';
 import dayjs from 'dayjs';
 import { MAX_STORED_ACCOUNTS, REFRESH_TOKEN_KEY, TOKEN_KEY } from '@zenith/shared/core';
 import { OAUTH_PROVIDER_LABELS, enterpriseAuthContract, oauthContract } from '@zenith/shared/identity';
-import type { RegisterInput, OAuthProviderType, LoginResult, LoginResponse, MfaLoginChallenge, SessionConflict, LoginCaptchaChallenge, TenantIdentityProviderSummary } from '@zenith/shared/identity';
+import type {
+  RegisterInput,
+  OAuthProviderType,
+  LoginResult,
+  LoginResponse,
+  MfaLoginChallenge,
+  SessionConflict,
+  LoginCaptchaChallenge,
+  TenantIdentityProviderSummary,
+} from '@zenith/shared/identity';
 import { api } from '@/lib/contract-query';
 import { ApiError } from '@/lib/query';
 import { takeAuthInvalidatedReason, type AuthInvalidatedReason } from '@/utils/http-client';
@@ -35,9 +55,24 @@ const SessionConflictModal = lazy(() => import('./SessionConflictModal'));
 const { Title, Text } = Typography;
 
 interface LoginPageProps {
-  onLogin: (username: string, password: string, captchaId?: string, captchaCode?: string, tenantCode?: string, options?: LoginOptions) => Promise<{ code: number; message: string; retryAfterSeconds?: number; data: LoginResult }>;
-  onVerifyMfa: (challengeId: string, code: string, rememberDevice: boolean, options?: LoginOptions) => Promise<{ code: number; message: string; retryAfterSeconds?: number; data: LoginResponse }>;
-  onRegister: (data: { username: string; nickname: string; email: string; password: string }, options?: LoginOptions) => Promise<{ code: number; message: string; retryAfterSeconds?: number }>;
+  onLogin: (
+    username: string,
+    password: string,
+    captchaId?: string,
+    captchaCode?: string,
+    tenantCode?: string,
+    options?: LoginOptions,
+  ) => Promise<{ code: number; message: string; retryAfterSeconds?: number; data: LoginResult }>;
+  onVerifyMfa: (
+    challengeId: string,
+    code: string,
+    rememberDevice: boolean,
+    options?: LoginOptions,
+  ) => Promise<{ code: number; message: string; retryAfterSeconds?: number; data: LoginResponse }>;
+  onRegister: (
+    data: { username: string; nickname: string; email: string; password: string },
+    options?: LoginOptions,
+  ) => Promise<{ code: number; message: string; retryAfterSeconds?: number }>;
 }
 
 interface LoginFormValues extends Record<string, string> {
@@ -131,14 +166,19 @@ export default function LoginPage({ onLogin, onVerifyMfa, onRegister }: Readonly
   // 会话并发拒绝模式：凭据已通过但名额已满 → 弹层确认后凭票据兑换；弹层组件按需加载
   const [sessionConflict, setSessionConflict] = useState<SessionConflict | null>(mfaHandoff?.sessionConflict ?? null);
   const [conflictResolving, setConflictResolving] = useState(false);
-  const [directoryProvider, setDirectoryProvider] = useState<{ provider: TenantIdentityProviderSummary; tenantCode?: string } | null>(null);
+  const [directoryProvider, setDirectoryProvider] = useState<{
+    provider: TenantIdentityProviderSummary;
+    tenantCode?: string;
+  } | null>(null);
   const [directoryMounted, setDirectoryMounted] = useState(false);
   const [directoryLoginLoading, setDirectoryLoginLoading] = useState(false);
 
   const captchaEnabled = captchaQuery.data?.enabled ?? false;
   const captchaId = captchaQuery.data?.captchaId ?? '';
   const captchaSvg = captchaQuery.data?.svg ?? '';
-  const fetchCaptcha = () => { void captchaQuery.refetch(); };
+  const fetchCaptcha = () => {
+    void captchaQuery.refetch();
+  };
 
   // 失败防护命中时服务端随响应下发验证码挑战（全局开关关闭也能用；账号永不被锁定）
   const [captchaChallenge, setCaptchaChallenge] = useState<LoginCaptchaChallenge | null>(null);
@@ -146,11 +186,14 @@ export default function LoginPage({ onLogin, onVerifyMfa, onRegister }: Readonly
   const effectiveCaptchaId = captchaChallenge?.captchaId ?? captchaId;
   const effectiveCaptchaSvg = captchaChallenge?.svg ?? captchaSvg;
 
-  const loginRules = useMemo<FieldRules<LoginFormValues>>(() => ({
-    username: [{ required: true, message: '请输入用户名/手机号' }],
-    password: [{ required: true, message: '请输入密码' }],
-    captchaCode: captchaRequired ? [{ required: true, message: '请输入验证码' }] : [],
-  }), [captchaRequired]);
+  const loginRules = useMemo<FieldRules<LoginFormValues>>(
+    () => ({
+      username: [{ required: true, message: '请输入用户名/手机号' }],
+      password: [{ required: true, message: '请输入密码' }],
+      captchaCode: captchaRequired ? [{ required: true, message: '请输入验证码' }] : [],
+    }),
+    [captchaRequired],
+  );
   const loginInitial = useMemo<LoginFormValues>(
     () => ({ tenantCode: '', username: prefillUsername, password: '', captchaCode: '' }),
     [prefillUsername],
@@ -183,7 +226,8 @@ export default function LoginPage({ onLogin, onVerifyMfa, onRegister }: Readonly
   const oauthProvidersQuery = useOAuthProviders();
   const allowRegistration = publicSettingsQuery.data?.auth.allowRegistration ?? false;
   const forgotPasswordEnabled = publicSettingsQuery.data?.auth.forgotPasswordEnabled ?? false;
-  const enterpriseProviders = debouncedTenantCode === loginForm.values.tenantCode ? (enterpriseProvidersQuery.data?.providers ?? []) : [];
+  const enterpriseProviders =
+    debouncedTenantCode === loginForm.values.tenantCode ? (enterpriseProvidersQuery.data?.providers ?? []) : [];
   // 加载中 / 后端不可达 / 未启用任何提供方 → 空数组 → 不渲染「其他方式登录」
   const oauthProviders = oauthProvidersQuery.data ?? [];
 
@@ -378,11 +422,20 @@ export default function LoginPage({ onLogin, onVerifyMfa, onRegister }: Readonly
             />
           </div>
           {captchaEnabled ? (
-            <button type="button" style={{ ...CAPTCHA_BOX_STYLE, cursor: 'pointer' }} title="点击刷新验证码" onClick={fetchCaptcha}>
+            <button
+              type="button"
+              style={{ ...CAPTCHA_BOX_STYLE, cursor: 'pointer' }}
+              title="点击刷新验证码"
+              onClick={fetchCaptcha}
+            >
               <div dangerouslySetInnerHTML={{ __html: effectiveCaptchaSvg }} />
             </button>
           ) : (
-            <div style={CAPTCHA_BOX_STYLE} title="验证码错误时重新提交会换新图" dangerouslySetInnerHTML={{ __html: effectiveCaptchaSvg }} />
+            <div
+              style={CAPTCHA_BOX_STYLE}
+              title="验证码错误时重新提交会换新图"
+              dangerouslySetInnerHTML={{ __html: effectiveCaptchaSvg }}
+            />
           )}
         </div>
       )}
@@ -464,16 +517,18 @@ export default function LoginPage({ onLogin, onVerifyMfa, onRegister }: Readonly
   const renderMfaForm = () => (
     <form className="login-form" onSubmit={handleMfaSubmit} noValidate>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 16 }}>
-        <div style={{
-          width: 36,
-          height: 36,
-          borderRadius: 'var(--semi-border-radius-medium)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          color: 'var(--semi-color-primary)',
-          background: 'var(--semi-color-primary-light-default)',
-        }}>
+        <div
+          style={{
+            width: 36,
+            height: 36,
+            borderRadius: 'var(--semi-border-radius-medium)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            color: 'var(--semi-color-primary)',
+            background: 'var(--semi-color-primary-light-default)',
+          }}
+        >
           <ShieldCheck size={18} />
         </div>
         <div>
@@ -495,7 +550,11 @@ export default function LoginPage({ onLogin, onVerifyMfa, onRegister }: Readonly
               if (mfaError) setMfaError(undefined);
             }}
           />
-          {mfaError ? <div className="login-field-error" role="alert">{mfaError}</div> : null}
+          {mfaError ? (
+            <div className="login-field-error" role="alert">
+              {mfaError}
+            </div>
+          ) : null}
         </div>
       </div>
       <div className="login-field">
@@ -541,9 +600,14 @@ export default function LoginPage({ onLogin, onVerifyMfa, onRegister }: Readonly
       return;
     }
     try {
-      const { authUrl } = await api(enterpriseAuthContract.authUrl, {
-        params: { id: provider.id }, query: { redirect: redirectTo, tenantCode },
-      }, { silent: true });
+      const { authUrl } = await api(
+        enterpriseAuthContract.authUrl,
+        {
+          params: { id: provider.id },
+          query: { redirect: redirectTo, tenantCode },
+        },
+        { silent: true },
+      );
       globalThis.location.href = authUrl;
     } catch (err) {
       Toast.warning((err instanceof ApiError && err.message) || '该企业登录方式暂不可用，请联系管理员配置');
@@ -555,15 +619,19 @@ export default function LoginPage({ onLogin, onVerifyMfa, onRegister }: Readonly
     if (!directoryProvider) return null;
     setDirectoryLoginLoading(true);
     try {
-      const { loginResult, redirectTo: nextRedirect } = await api(enterpriseAuthContract.ldapLogin, {
-        body: {
-          providerId: directoryProvider.provider.id,
-          tenantCode: directoryProvider.tenantCode,
-          username: values.username,
-          password: values.password,
-          redirectTo,
+      const { loginResult, redirectTo: nextRedirect } = await api(
+        enterpriseAuthContract.ldapLogin,
+        {
+          body: {
+            providerId: directoryProvider.provider.id,
+            tenantCode: directoryProvider.tenantCode,
+            username: values.username,
+            password: values.password,
+            redirectTo,
+          },
         },
-      }, { silent: true });
+        { silent: true },
+      );
       // 企业 SSO 与密码登录共用 MFA 策略与会话并发判定：命中挑战 / 冲突时切到同一套验证表单 / 确认弹层
       if (isMfaChallenge(loginResult) || isSessionConflict(loginResult)) {
         handleLoginResult(loginResult);
@@ -607,7 +675,12 @@ export default function LoginPage({ onLogin, onVerifyMfa, onRegister }: Readonly
     return (
       <div style={{ marginBottom: 20 }}>
         <div className="login-tabs" role="tablist" aria-label="登录或注册">
-          {([['login', '登录'], ['register', '注册']] as const).map(([key, label]) => (
+          {(
+            [
+              ['login', '登录'],
+              ['register', '注册'],
+            ] as const
+          ).map(([key, label]) => (
             <button
               key={key}
               type="button"
@@ -647,9 +720,7 @@ export default function LoginPage({ onLogin, onVerifyMfa, onRegister }: Readonly
             <br />
             <span className="login-headline-highlight">赋能业务增长</span>
           </h1>
-          <p className="login-desc">
-            企业级后台管理系统，为团队提供高效、稳定、安全的一站式管理解决方案。
-          </p>
+          <p className="login-desc">企业级后台管理系统，为团队提供高效、稳定、安全的一站式管理解决方案。</p>
           <div className="login-feature-list">
             {['精细化权限管理', '安全审计机制', '稳定可靠运行', '多租户支持'].map((feature) => (
               <div key={feature} className="login-feature-item">
@@ -681,7 +752,12 @@ export default function LoginPage({ onLogin, onVerifyMfa, onRegister }: Readonly
                   disabled={resumingId !== null}
                   onClick={() => void handleResumeAccount(account.userId)}
                 >
-                  <UserAvatar name={account.nickname || account.username} avatar={account.avatar} semiSize="default" size={36} />
+                  <UserAvatar
+                    name={account.nickname || account.username}
+                    avatar={account.avatar}
+                    semiSize="default"
+                    size={36}
+                  />
                   <span className="login-account-meta">
                     <span className="login-account-name">{account.nickname || account.username}</span>
                     <span className="login-account-sub">
@@ -689,7 +765,11 @@ export default function LoginPage({ onLogin, onVerifyMfa, onRegister }: Readonly
                       {account.tenantName ? ` · ${account.tenantName}` : ''}
                     </span>
                   </span>
-                  {resumingId === account.userId ? <Spin size="small" /> : <ChevronRight size={16} className="login-account-arrow" />}
+                  {resumingId === account.userId ? (
+                    <Spin size="small" />
+                  ) : (
+                    <ChevronRight size={16} className="login-account-arrow" />
+                  )}
                 </button>
               ))}
               <Divider align="center">
@@ -699,23 +779,41 @@ export default function LoginPage({ onLogin, onVerifyMfa, onRegister }: Readonly
           )}
           {/* 被挤下线 / 改密 / 强退：常驻横幅说明原因，如非本人操作可直接找回密码 */}
           {invalidated && !mfaChallenge && (
-            <div className={`login-alert${invalidated.reason === 'concurrent-login' ? ' login-alert-danger' : ''}`} role="alert">
+            <div
+              className={`login-alert${invalidated.reason === 'concurrent-login' ? ' login-alert-danger' : ''}`}
+              role="alert"
+            >
               <ShieldAlert size={18} className="login-alert-icon" aria-hidden />
               <div className="login-alert-body">
-                <div className="login-alert-title">
-                  {invalidatedTitle}
-                </div>
+                <div className="login-alert-title">{invalidatedTitle}</div>
                 <div className="login-alert-text">{invalidated.message}</div>
                 {invalidated.reason === 'concurrent-login' && forgotPasswordEnabled && (
-                  <button type="button" className="login-alert-link" onClick={openForgotPassword}>不是我本人操作，找回密码</button>
+                  <button type="button" className="login-alert-link" onClick={openForgotPassword}>
+                    不是我本人操作，找回密码
+                  </button>
                 )}
               </div>
-              <button type="button" className="login-alert-close" aria-label="关闭提示" onClick={() => setInvalidated(null)}>×</button>
+              <button
+                type="button"
+                className="login-alert-close"
+                aria-label="关闭提示"
+                onClick={() => setInvalidated(null)}
+              >
+                ×
+              </button>
             </div>
           )}
           {renderCardBody()}
           {addAccountMode && authStatus === 'authenticated' && !mfaChallenge && (
-            <Button theme="borderless" type="tertiary" block style={{ marginTop: -8, marginBottom: 12 }} onClick={() => { void navigate({ href: '/', replace: true }).catch(() => {}); }}>
+            <Button
+              theme="borderless"
+              type="tertiary"
+              block
+              style={{ marginTop: -8, marginBottom: 12 }}
+              onClick={() => {
+                void navigate({ href: '/', replace: true }).catch(() => {});
+              }}
+            >
               取消添加，返回工作台
             </Button>
           )}
@@ -776,10 +874,7 @@ export default function LoginPage({ onLogin, onVerifyMfa, onRegister }: Readonly
       </footer>
       {forgotPasswordMounted && (
         <Suspense fallback={null}>
-          <ForgotPasswordModal
-            visible={forgotPasswordVisible}
-            onClose={() => setForgotPasswordVisible(false)}
-          />
+          <ForgotPasswordModal visible={forgotPasswordVisible} onClose={() => setForgotPasswordVisible(false)} />
         </Suspense>
       )}
       {directoryMounted && (

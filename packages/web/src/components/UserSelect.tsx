@@ -43,10 +43,11 @@ export function UserSelectBase({
   style,
 }: Readonly<UserSelectBaseProps>) {
   const optionList = useMemo(
-    () => (users ?? []).map((u) => ({
-      value: u.id,
-      label: u.departmentName ? `${u.nickname}（${u.departmentName}）` : u.nickname,
-    })),
+    () =>
+      (users ?? []).map((u) => ({
+        value: u.id,
+        label: u.departmentName ? `${u.nickname}（${u.departmentName}）` : u.nickname,
+      })),
     [users],
   );
   // 拼音词典就绪后重渲染，补上已输入关键字的拼音命中

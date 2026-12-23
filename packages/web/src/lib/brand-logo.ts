@@ -23,15 +23,37 @@ export interface LogoFace {
 
 /** 三块折面：顶杠（远，偏浅）/ 斜带（主色）/ 底杠（近，偏深） */
 export const LOGO_FACES: readonly LogoFace[] = [
-  { key: 'top', d: 'M14 7 L56 7 L33.9 19 L14 19Z', axis: 'horizontal', stops: [[52, '#fff'], [70, '#fff']] },
-  { key: 'band', d: 'M56 7 L33.9 19 L6.84 57 L32.62 43Z', axis: 'vertical', stops: [[92, '#000'], [88, '#fff']] },
-  { key: 'base', d: 'M32.62 43 L58 43 L58 57 L6.84 57Z', axis: 'horizontal', stops: [[80, '#000'], [66, '#000']] },
+  {
+    key: 'top',
+    d: 'M14 7 L56 7 L33.9 19 L14 19Z',
+    axis: 'horizontal',
+    stops: [
+      [52, '#fff'],
+      [70, '#fff'],
+    ],
+  },
+  {
+    key: 'band',
+    d: 'M56 7 L33.9 19 L6.84 57 L32.62 43Z',
+    axis: 'vertical',
+    stops: [
+      [92, '#000'],
+      [88, '#fff'],
+    ],
+  },
+  {
+    key: 'base',
+    d: 'M32.62 43 L58 43 L58 57 L6.84 57Z',
+    axis: 'horizontal',
+    stops: [
+      [80, '#000'],
+      [66, '#000'],
+    ],
+  },
 ];
 
 export function logoGradientAxis(axis: LogoFace['axis']): { x1: string; y1: string; x2: string; y2: string } {
-  return axis === 'vertical'
-    ? { x1: '0', y1: '0', x2: '0', y2: '1' }
-    : { x1: '0', y1: '0', x2: '1', y2: '0' };
+  return axis === 'vertical' ? { x1: '0', y1: '0', x2: '0', y2: '1' } : { x1: '0', y1: '0', x2: '1', y2: '0' };
 }
 
 /** 页面内用：交给 CSS 按当前 --semi-color-primary 混色 */
@@ -50,7 +72,13 @@ function parseHex(hex: string): [number, number, number] | null {
 function mixHex(primary: [number, number, number], [percent, mixWith]: LogoMixStop): string {
   const other = mixWith === '#fff' ? 255 : 0;
   const k = percent / 100;
-  return `#${primary.map((c) => Math.round(c * k + other * (1 - k)).toString(16).padStart(2, '0')).join('')}`;
+  return `#${primary
+    .map((c) =>
+      Math.round(c * k + other * (1 - k))
+        .toString(16)
+        .padStart(2, '0'),
+    )
+    .join('')}`;
 }
 
 /** 生成独立 SVG 文档（不依赖页面 CSS）；主色不是合法 hex 时返回 null */
@@ -59,14 +87,17 @@ export function buildLogoSvg(primaryHex: string): string | null {
   if (!rgb) return null;
   const defs = LOGO_FACES.map((face) => {
     const { x1, y1, x2, y2 } = logoGradientAxis(face.axis);
-    return `<linearGradient id="${face.key}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}">`
-      + `<stop offset="0" stop-color="${mixHex(rgb, face.stops[0])}"/>`
-      + `<stop offset="1" stop-color="${mixHex(rgb, face.stops[1])}"/>`
-      + '</linearGradient>';
+    return (
+      `<linearGradient id="${face.key}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}">` +
+      `<stop offset="0" stop-color="${mixHex(rgb, face.stops[0])}"/>` +
+      `<stop offset="1" stop-color="${mixHex(rgb, face.stops[1])}"/>` +
+      '</linearGradient>'
+    );
   }).join('');
-  const paths = LOGO_FACES.map((face) => (
-    `<path d="${face.d}" fill="url(#${face.key})" stroke="url(#${face.key})" stroke-width="${LOGO_STROKE_WIDTH}" stroke-linejoin="round"/>`
-  )).join('');
+  const paths = LOGO_FACES.map(
+    (face) =>
+      `<path d="${face.d}" fill="url(#${face.key})" stroke="url(#${face.key})" stroke-width="${LOGO_STROKE_WIDTH}" stroke-linejoin="round"/>`,
+  ).join('');
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${LOGO_VIEW_BOX}" fill="none"><defs>${defs}</defs>${paths}</svg>`;
 }
 

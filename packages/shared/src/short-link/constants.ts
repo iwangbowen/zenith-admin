@@ -10,10 +10,22 @@ export const SHORT_LINK_REDIRECT_TYPE_LABELS: Record<ShortLinkRedirectType, stri
   '301': '301 永久跳转',
 };
 
-export const SHORT_LINK_REDIRECT_TYPE_OPTIONS = createLabelOptions(SHORT_LINK_REDIRECT_TYPES, SHORT_LINK_REDIRECT_TYPE_LABELS);
+export const SHORT_LINK_REDIRECT_TYPE_OPTIONS = createLabelOptions(
+  SHORT_LINK_REDIRECT_TYPES,
+  SHORT_LINK_REDIRECT_TYPE_LABELS,
+);
 
 // ─── 来源业务类型 ─────────────────────────────────────────────────────────────
-export const SHORT_LINK_BIZ_TYPES = ['custom', 'sms', 'broadcast', 'payment_link', 'cms_content', 'campaign', 'marketing', 'drive_share'] as const;
+export const SHORT_LINK_BIZ_TYPES = [
+  'custom',
+  'sms',
+  'broadcast',
+  'payment_link',
+  'cms_content',
+  'campaign',
+  'marketing',
+  'drive_share',
+] as const;
 
 export type ShortLinkBizType = (typeof SHORT_LINK_BIZ_TYPES)[number];
 
@@ -31,7 +43,15 @@ export const SHORT_LINK_BIZ_TYPE_LABELS: Record<ShortLinkBizType, string> = {
 export const SHORT_LINK_BIZ_TYPE_OPTIONS = createLabelOptions(SHORT_LINK_BIZ_TYPES, SHORT_LINK_BIZ_TYPE_LABELS);
 
 /** 业务对象幂等短链（ensure）允许的来源类型：排除手工 custom */
-export const SHORT_LINK_ENSURE_BIZ_TYPES = ['sms', 'broadcast', 'payment_link', 'cms_content', 'campaign', 'marketing', 'drive_share'] as const;
+export const SHORT_LINK_ENSURE_BIZ_TYPES = [
+  'sms',
+  'broadcast',
+  'payment_link',
+  'cms_content',
+  'campaign',
+  'marketing',
+  'drive_share',
+] as const;
 
 // ─── 短码规则 ─────────────────────────────────────────────────────────────────
 /** 自动生成短码使用的字符表：base62 剔除易混字符 0/O/1/l/I */
@@ -49,8 +69,23 @@ export const SHORT_LINK_CODE_PATTERN = /^[0-9A-Za-z_-]+$/;
 
 /** 保留短码（避免与系统路径、常见入口冲突，自定义短码禁止使用） */
 export const SHORT_LINK_RESERVED_CODES = [
-  'api', 'admin', 's', 'static', 'assets', 'docs', 'metrics', 'login', 'logout',
-  'oauth', 'oauth2', 'pay', 'app', 'ws', 'files', 'public', 'health',
+  'api',
+  'admin',
+  's',
+  'static',
+  'assets',
+  'docs',
+  'metrics',
+  'login',
+  'logout',
+  'oauth',
+  'oauth2',
+  'pay',
+  'app',
+  'ws',
+  'files',
+  'public',
+  'health',
 ] as const;
 
 // ─── 统计 ─────────────────────────────────────────────────────────────────────
@@ -73,7 +108,10 @@ export const CHANNEL_ANALYSIS_DIMENSION_LABELS: Record<ChannelAnalysisDimension,
   campaign: '活动（utm_campaign）',
 };
 
-export const CHANNEL_ANALYSIS_DIMENSION_OPTIONS = createLabelOptions(CHANNEL_ANALYSIS_DIMENSIONS, CHANNEL_ANALYSIS_DIMENSION_LABELS);
+export const CHANNEL_ANALYSIS_DIMENSION_OPTIONS = createLabelOptions(
+  CHANNEL_ANALYSIS_DIMENSIONS,
+  CHANNEL_ANALYSIS_DIMENSION_LABELS,
+);
 
 /** 维度值为空时的归组名 */
 export const CHANNEL_ANALYSIS_UNSET = '未设置';

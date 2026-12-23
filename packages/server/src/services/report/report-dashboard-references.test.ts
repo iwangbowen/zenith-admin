@@ -37,13 +37,18 @@ import { currentUserOrNull } from '../../lib/context';
 import { filterReportResourceRowsByAccess } from './report-resource-acl.service';
 import { ensureDashboardReferences } from './report-dashboard.service';
 
-const datasetWidget = (i: string, datasetId: number): ReportWidget => ({ i, type: 'bar', title: i, datasetId } as ReportWidget);
-const metricWidget = (i: string, metricId: number): ReportWidget => ({ i, type: 'kpi', title: i, metricId } as ReportWidget);
+const datasetWidget = (i: string, datasetId: number): ReportWidget =>
+  ({ i, type: 'bar', title: i, datasetId }) as ReportWidget;
+const metricWidget = (i: string, metricId: number): ReportWidget =>
+  ({ i, type: 'kpi', title: i, metricId }) as ReportWidget;
 const drilldownWidget = (i: string, datasetId: number, targetDashboardId: number): ReportWidget =>
-  ({ i, type: 'table', title: i, datasetId, drilldown: { targetDashboardId } } as unknown as ReportWidget);
+  ({ i, type: 'table', title: i, datasetId, drilldown: { targetDashboardId } }) as unknown as ReportWidget;
 
 function stub(table: unknown, ids: number[], tenantId: number | null = null) {
-  runtime.rows.set(table, ids.map((id) => ({ id, tenantId })));
+  runtime.rows.set(
+    table,
+    ids.map((id) => ({ id, tenantId })),
+  );
 }
 
 beforeEach(() => {
@@ -72,7 +77,11 @@ describe('ensureDashboardReferences 批量校验', () => {
     expect(new Set(runtime.selectedTables)).toEqual(new Set([reportDatasets, reportMetrics, reportDashboards]));
     expect(filterReportResourceRowsByAccess).toHaveBeenCalledTimes(3);
     expect(vi.mocked(filterReportResourceRowsByAccess).mock.calls.map(([type, rows]) => [type, rows.length])).toEqual(
-      expect.arrayContaining([['dataset', 5], ['metric', 3], ['dashboard', 2]]),
+      expect.arrayContaining([
+        ['dataset', 5],
+        ['metric', 3],
+        ['dashboard', 2],
+      ]),
     );
   });
 
@@ -88,8 +97,9 @@ describe('ensureDashboardReferences 批量校验', () => {
   it('rejects with 404 when any referenced dataset is missing in scope', async () => {
     stub(reportDatasets, [1]);
 
-    await expect(ensureDashboardReferences([datasetWidget('d1', 1), datasetWidget('d2', 2)], [], null))
-      .rejects.toMatchObject({ status: 404, message: '数据集不存在' });
+    await expect(
+      ensureDashboardReferences([datasetWidget('d1', 1), datasetWidget('d2', 2)], [], null),
+    ).rejects.toMatchObject({ status: 404, message: '数据集不存在' });
     expect(filterReportResourceRowsByAccess).not.toHaveBeenCalled();
   });
 
@@ -97,15 +107,18 @@ describe('ensureDashboardReferences 批量校验', () => {
     stub(reportMetrics, [11, 12]);
     vi.mocked(filterReportResourceRowsByAccess).mockImplementationOnce(async (_type, rows) => rows.slice(0, 1));
 
-    await expect(ensureDashboardReferences([metricWidget('m11', 11), metricWidget('m12', 12)], [], null))
-      .rejects.toMatchObject({ status: 403, message: '无权访问该报表资源' });
+    await expect(
+      ensureDashboardReferences([metricWidget('m11', 11), metricWidget('m12', 12)], [], null),
+    ).rejects.toMatchObject({ status: 403, message: '无权访问该报表资源' });
   });
 
   it('still refuses cross-tenant references after the batched lookup', async () => {
     stub(reportDatasets, [1], 2);
 
-    await expect(ensureDashboardReferences([datasetWidget('d1', 1)], [], null, undefined, 1))
-      .rejects.toMatchObject({ status: 400, message: '仪表盘引用了其他租户的报表资源' });
+    await expect(ensureDashboardReferences([datasetWidget('d1', 1)], [], null, undefined, 1)).rejects.toMatchObject({
+      status: 400,
+      message: '仪表盘引用了其他租户的报表资源',
+    });
   });
 
   it('skips the access check when there is no user context (cron / global evaluation)', async () => {

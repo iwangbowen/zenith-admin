@@ -26,12 +26,17 @@ import { directorySyncSourceContract, type DirectorySyncSource } from '@zenith/s
 import { type BodyOf } from '@zenith/shared/core';
 import {
   SUPER_ADMIN_CODE,
-  DIRECTORY_SYNC_SOURCE_TYPES, DIRECTORY_SYNC_SOURCE_TYPE_LABELS,
-  DIRECTORY_SYNC_MATCH_KEYS, DIRECTORY_SYNC_MATCH_KEY_LABELS,
-  DIRECTORY_SYNC_CONFLICT_POLICIES, DIRECTORY_SYNC_CONFLICT_POLICY_LABELS,
+  DIRECTORY_SYNC_SOURCE_TYPES,
+  DIRECTORY_SYNC_SOURCE_TYPE_LABELS,
+  DIRECTORY_SYNC_MATCH_KEYS,
+  DIRECTORY_SYNC_MATCH_KEY_LABELS,
+  DIRECTORY_SYNC_CONFLICT_POLICIES,
+  DIRECTORY_SYNC_CONFLICT_POLICY_LABELS,
   DIRECTORY_SYNC_RUN_STATUS_LABELS,
-  DIRECTORY_SYNC_CALLBACK_TYPES, DIRECTORY_SYNC_MAPPABLE_SOURCE_FIELDS,
-  DIRECTORY_SYNC_SOURCE_FIELD_LABELS, DIRECTORY_SYNC_FIELD_IGNORE,
+  DIRECTORY_SYNC_CALLBACK_TYPES,
+  DIRECTORY_SYNC_MAPPABLE_SOURCE_FIELDS,
+  DIRECTORY_SYNC_SOURCE_FIELD_LABELS,
+  DIRECTORY_SYNC_FIELD_IGNORE,
 } from '@zenith/shared/identity';
 import { DIRECTORY_SYNC_RUN_STATUS_TAG_COLOR } from './directory-sync-tag-colors';
 import { useListPage } from '@/hooks/useListPage';
@@ -122,7 +127,7 @@ export default function DirectorySyncSourcesPage() {
         contactSecret: v.type === 'wechat_work' && v.contactSecret?.trim() ? v.contactSecret.trim() : undefined,
         callbackToken: v.callbackToken?.trim() ? v.callbackToken.trim() : undefined,
         callbackAesKey: v.callbackAesKey?.trim() ? v.callbackAesKey.trim() : undefined,
-        cronExpression: v.type === 'scim' ? null : (v.cronExpression?.trim() ? v.cronExpression.trim() : null),
+        cronExpression: v.type === 'scim' ? null : v.cronExpression?.trim() ? v.cronExpression.trim() : null,
       };
     },
     labelWidth: 110,
@@ -136,7 +141,8 @@ export default function DirectorySyncSourcesPage() {
   const [testingId, setTestingId] = useState<number | null>(null);
 
   const status = useStatusToggle<DirectorySyncSource>({
-    toggle: (record, enabled) => toggleStatusMutation.mutateAsync({ id: record.id, values: { status: enabled ? 'enabled' : 'disabled' } }),
+    toggle: (record, enabled) =>
+      toggleStatusMutation.mutateAsync({ id: record.id, values: { status: enabled ? 'enabled' : 'disabled' } }),
     confirmDisable: (record) => ({ title: '确认停用', content: `停用后「${record.name}」将不再自动同步，确认停用？` }),
     disabled: !hasPermission('system:dirsync-source:edit'),
     messages: { enabled: '已启用，将按 cron 表达式自动同步' },
@@ -144,48 +150,64 @@ export default function DirectorySyncSourcesPage() {
 
   function handleTest(record: DirectorySyncSource) {
     setTestingId(record.id);
-    testMutation.mutate({ params: { id: record.id } }, {
-      onSuccess: (result) => {
-        if (result.ok) {
-          const sample = result.sampleUsers.map((u) => u.nickname || u.username).join('、');
-          Modal.info({
-            title: '连接成功',
-            content: sample ? `${result.message}：${sample}` : result.message,
-            closeOnEsc: true,
-          });
-        } else {
-          Modal.error({ title: '连接失败', content: result.message, closeOnEsc: true });
-        }
+    testMutation.mutate(
+      { params: { id: record.id } },
+      {
+        onSuccess: (result) => {
+          if (result.ok) {
+            const sample = result.sampleUsers.map((u) => u.nickname || u.username).join('、');
+            Modal.info({
+              title: '连接成功',
+              content: sample ? `${result.message}：${sample}` : result.message,
+              closeOnEsc: true,
+            });
+          } else {
+            Modal.error({ title: '连接失败', content: result.message, closeOnEsc: true });
+          }
+        },
+        onSettled: () => setTestingId(null),
       },
-      onSettled: () => setTestingId(null),
-    });
+    );
   }
 
   function handleRun(record: DirectorySyncSource, dryRun: boolean) {
     const doRun = () => {
       const submit = dryRun ? previewMutation : runMutation;
-      submit.mutate({ params: { id: record.id } }, {
-        onSuccess: () => Toast.success(
-          dryRun ? '预览任务已提交，请稍后在「同步记录」查看差异（预览不落库）' : '同步任务已提交，可在「同步记录」跟踪进度',
-        ),
-      });
+      submit.mutate(
+        { params: { id: record.id } },
+        {
+          onSuccess: () =>
+            Toast.success(
+              dryRun
+                ? '预览任务已提交，请稍后在「同步记录」查看差异（预览不落库）'
+                : '同步任务已提交，可在「同步记录」跟踪进度',
+            ),
+        },
+      );
     };
     if (dryRun) doRun();
-    else Modal.confirm({
-      title: '确认立即同步',
-      content: `将从「${record.name}」拉取组织与人员并应用变更，确认执行？建议先预览差异。`,
-      onOk: doRun,
-    });
+    else
+      Modal.confirm({
+        title: '确认立即同步',
+        content: `将从「${record.name}」拉取组织与人员并应用变更，确认执行？建议先预览差异。`,
+        onOk: doRun,
+      });
   }
 
   const columns: ColumnProps<DirectorySyncSource>[] = [
     { title: '名称', dataIndex: 'name', minWidth: 180, render: renderEllipsis },
     {
-      title: '类型', dataIndex: 'type', width: 110,
-      render: (_: unknown, r: DirectorySyncSource) => <Tag color={r.type === 'ldap' ? 'purple' : 'blue'}>{DIRECTORY_SYNC_SOURCE_TYPE_LABELS[r.type]}</Tag>,
+      title: '类型',
+      dataIndex: 'type',
+      width: 110,
+      render: (_: unknown, r: DirectorySyncSource) => (
+        <Tag color={r.type === 'ldap' ? 'purple' : 'blue'}>{DIRECTORY_SYNC_SOURCE_TYPE_LABELS[r.type]}</Tag>
+      ),
     },
     {
-      title: '凭证来源', dataIndex: 'identityProviderName', width: 180,
+      title: '凭证来源',
+      dataIndex: 'identityProviderName',
+      width: 180,
       render: (_: unknown, r: DirectorySyncSource) => {
         if (r.type === 'ldap') return r.identityProviderName ? `身份源：${r.identityProviderName}` : EMPTY_PLACEHOLDER;
         if (r.type === 'scim') return 'IdP 推送（Bearer Token）';
@@ -193,17 +215,26 @@ export default function DirectorySyncSourcesPage() {
       },
     },
     {
-      title: '调度', dataIndex: 'cronExpression', width: 130,
+      title: '调度',
+      dataIndex: 'cronExpression',
+      width: 130,
       render: (v: string | null, r: DirectorySyncSource) => {
         if (r.type === 'scim') return 'IdP 推送';
         return v ? <code>{v}</code> : '仅手动';
       },
     },
     {
-      title: '上次同步', dataIndex: 'lastRunStatus', width: 110,
-      render: (_: unknown, r: DirectorySyncSource) => r.lastRunStatus
-        ? <Tag color={DIRECTORY_SYNC_RUN_STATUS_TAG_COLOR[r.lastRunStatus] ?? 'grey'}>{DIRECTORY_SYNC_RUN_STATUS_LABELS[r.lastRunStatus]}</Tag>
-        : EMPTY_PLACEHOLDER,
+      title: '上次同步',
+      dataIndex: 'lastRunStatus',
+      width: 110,
+      render: (_: unknown, r: DirectorySyncSource) =>
+        r.lastRunStatus ? (
+          <Tag color={DIRECTORY_SYNC_RUN_STATUS_TAG_COLOR[r.lastRunStatus] ?? 'grey'}>
+            {DIRECTORY_SYNC_RUN_STATUS_LABELS[r.lastRunStatus]}
+          </Tag>
+        ) : (
+          EMPTY_PLACEHOLDER
+        ),
     },
     dateTimeColumn('上次同步时间', 'lastRunAt'),
     dateTimeColumn('下次运行', 'nextRunAt'),
@@ -212,18 +243,42 @@ export default function DirectorySyncSourcesPage() {
       width: 210,
       desktopInlineKeys: ['run', 'edit'],
       actions: (record) => [
-        ...(record.type !== 'scim' && hasPermission('system:dirsync-source:run') ? [{
-          key: 'run', label: '立即同步', onClick: () => handleRun(record, false),
-        }] : []),
-        ...(record.type !== 'scim' && hasPermission('system:dirsync-source:preview') ? [{
-          key: 'preview', label: '预览差异', onClick: () => handleRun(record, true),
-        }] : []),
-        ...(hasPermission('system:dirsync-source:edit') ? [{
-          key: 'edit', label: '编辑', onClick: () => modal.openEdit(record),
-        }] : []),
-        ...(record.type !== 'scim' && hasPermission('system:dirsync-source:test') ? [{
-          key: 'test', label: testingId === record.id ? '测试中…' : '测试连接', onClick: () => handleTest(record),
-        }] : []),
+        ...(record.type !== 'scim' && hasPermission('system:dirsync-source:run')
+          ? [
+              {
+                key: 'run',
+                label: '立即同步',
+                onClick: () => handleRun(record, false),
+              },
+            ]
+          : []),
+        ...(record.type !== 'scim' && hasPermission('system:dirsync-source:preview')
+          ? [
+              {
+                key: 'preview',
+                label: '预览差异',
+                onClick: () => handleRun(record, true),
+              },
+            ]
+          : []),
+        ...(hasPermission('system:dirsync-source:edit')
+          ? [
+              {
+                key: 'edit',
+                label: '编辑',
+                onClick: () => modal.openEdit(record),
+              },
+            ]
+          : []),
+        ...(record.type !== 'scim' && hasPermission('system:dirsync-source:test')
+          ? [
+              {
+                key: 'test',
+                label: testingId === record.id ? '测试中…' : '测试连接',
+                onClick: () => handleTest(record),
+              },
+            ]
+          : []),
         deleteAction({
           hidden: !hasPermission('system:dirsync-source:delete'),
           title: `确定要删除同步源「${record.name}」吗？`,
@@ -243,7 +298,10 @@ export default function DirectorySyncSourcesPage() {
           type: (p) => (
             <FilterSelect
               placeholder="全部类型"
-              items={DIRECTORY_SYNC_SOURCE_TYPES.map((t) => ({ value: t, label: DIRECTORY_SYNC_SOURCE_TYPE_LABELS[t] }))}
+              items={DIRECTORY_SYNC_SOURCE_TYPES.map((t) => ({
+                value: t,
+                label: DIRECTORY_SYNC_SOURCE_TYPE_LABELS[t],
+              }))}
               {...p.bind('type')}
             />
           ),
@@ -252,10 +310,7 @@ export default function DirectorySyncSourcesPage() {
         filterTitle="筛选条件"
       />
 
-      <ConfigurableTable<DirectorySyncSource>
-        columns={columns}
-        {...tableProps}
-      />
+      <ConfigurableTable<DirectorySyncSource> columns={columns} {...tableProps} />
 
       <EditFormSheet modal={modal} width={660}>
         {({ formState }) => {
@@ -264,23 +319,38 @@ export default function DirectorySyncSourcesPage() {
             <>
               <Row gutter={16}>
                 <Col span={12}>
-                  <Form.Input field="name" label="名称" placeholder="如：总部 AD 域"
-                    rules={[{ required: true, message: '名称不能为空' }]} />
+                  <Form.Input
+                    field="name"
+                    label="名称"
+                    placeholder="如：总部 AD 域"
+                    rules={[{ required: true, message: '名称不能为空' }]}
+                  />
                 </Col>
                 <Col span={12}>
-                  <Form.Select field="type" label="源类型" style={{ width: '100%' }}
+                  <Form.Select
+                    field="type"
+                    label="源类型"
+                    style={{ width: '100%' }}
                     disabled={modal.isEdit}
-                    optionList={DIRECTORY_SYNC_SOURCE_TYPES.map((t) => ({ value: t, label: DIRECTORY_SYNC_SOURCE_TYPE_LABELS[t] }))}
-                    rules={[{ required: true, message: '请选择源类型' }]} />
+                    optionList={DIRECTORY_SYNC_SOURCE_TYPES.map((t) => ({
+                      value: t,
+                      label: DIRECTORY_SYNC_SOURCE_TYPE_LABELS[t],
+                    }))}
+                    rules={[{ required: true, message: '请选择源类型' }]}
+                  />
                 </Col>
               </Row>
               {type === 'ldap' && (
-                <Form.Select field="identityProviderId" label="企业身份源" style={{ width: '100%' }}
+                <Form.Select
+                  field="identityProviderId"
+                  label="企业身份源"
+                  style={{ width: '100%' }}
                   placeholder="选择 LDAP/AD 身份源（连接与凭证复用该配置）"
                   optionList={ldapProviders.map((p) => ({ value: p.id, label: p.name }))}
                   loading={providersQuery.isFetching}
                   rules={[{ required: true, message: 'LDAP 源必须绑定企业身份源' }]}
-                  helpText="连接地址、Bind 凭证与属性映射在「企业身份源」页维护，此处仅引用" />
+                  helpText="连接地址、Bind 凭证与属性映射在「企业身份源」页维护，此处仅引用"
+                />
               )}
               {type === 'dingtalk' && (
                 <Form.Slot label="凭证来源">
@@ -298,9 +368,20 @@ export default function DirectorySyncSourcesPage() {
                       Corp ID 复用「OAuth 配置」页；通讯录同步使用独立的通讯录 Secret（≠ 应用 Secret），在下方填写
                     </div>
                   </Form.Slot>
-                  <FormPasswordInput field="contactSecret" label="通讯录 Secret"
-                    placeholder={modal.isEdit && modal.editing?.contactSecretSet ? '已配置；留空保持不变' : '企业微信管理后台 → 通讯录同步 → Secret'}
-                    rules={modal.isEdit && modal.editing?.contactSecretSet ? [] : [{ required: true, message: '企业微信源必须填写通讯录 Secret' }]} />
+                  <FormPasswordInput
+                    field="contactSecret"
+                    label="通讯录 Secret"
+                    placeholder={
+                      modal.isEdit && modal.editing?.contactSecretSet
+                        ? '已配置；留空保持不变'
+                        : '企业微信管理后台 → 通讯录同步 → Secret'
+                    }
+                    rules={
+                      modal.isEdit && modal.editing?.contactSecretSet
+                        ? []
+                        : [{ required: true, message: '企业微信源必须填写通讯录 Secret' }]
+                    }
+                  />
                 </>
               )}
               {type === 'feishu' && (
@@ -319,25 +400,52 @@ export default function DirectorySyncSourcesPage() {
                         {`${window.location.origin}/api/directory-sync/scim/${modal.editing.callbackUrlKey}/v2`}
                       </Typography.Text>
                     ) : (
-                      <Typography.Text type="tertiary">保存后自动生成，配置到 Azure AD / Okta 的租户 URL</Typography.Text>
+                      <Typography.Text type="tertiary">
+                        保存后自动生成，配置到 Azure AD / Okta 的租户 URL
+                      </Typography.Text>
                     )}
                   </Form.Slot>
-                  <FormPasswordInput field="callbackToken" label="Bearer Token"
-                    placeholder={modal.isEdit && modal.editing?.callbackTokenSet ? '已配置；留空保持不变' : 'IdP 侧 Secret Token，建议 32 位以上随机串'}
-                    rules={modal.isEdit && modal.editing?.callbackTokenSet ? [] : [{ required: true, message: 'SCIM 源必须设置 Bearer Token' }]}
-                    helpText="IdP 以 Authorization: Bearer <token> 调用本端 SCIM 接口" />
+                  <FormPasswordInput
+                    field="callbackToken"
+                    label="Bearer Token"
+                    placeholder={
+                      modal.isEdit && modal.editing?.callbackTokenSet
+                        ? '已配置；留空保持不变'
+                        : 'IdP 侧 Secret Token，建议 32 位以上随机串'
+                    }
+                    rules={
+                      modal.isEdit && modal.editing?.callbackTokenSet
+                        ? []
+                        : [{ required: true, message: 'SCIM 源必须设置 Bearer Token' }]
+                    }
+                    helpText="IdP 以 Authorization: Bearer <token> 调用本端 SCIM 接口"
+                  />
                 </>
               )}
               {type !== 'scim' && (
                 <Row gutter={16}>
                   <Col span={12}>
-                    <Form.Select field="matchKey" label="匹配键" style={{ width: '100%' }}
-                      optionList={DIRECTORY_SYNC_MATCH_KEYS.map((k) => ({ value: k, label: DIRECTORY_SYNC_MATCH_KEY_LABELS[k] }))}
-                      helpText="未绑定的外部用户按此字段匹配本地账号" />
+                    <Form.Select
+                      field="matchKey"
+                      label="匹配键"
+                      style={{ width: '100%' }}
+                      optionList={DIRECTORY_SYNC_MATCH_KEYS.map((k) => ({
+                        value: k,
+                        label: DIRECTORY_SYNC_MATCH_KEY_LABELS[k],
+                      }))}
+                      helpText="未绑定的外部用户按此字段匹配本地账号"
+                    />
                   </Col>
                   <Col span={12}>
-                    <Form.Select field="conflictPolicy" label="冲突策略" style={{ width: '100%' }}
-                      optionList={DIRECTORY_SYNC_CONFLICT_POLICIES.map((p) => ({ value: p, label: DIRECTORY_SYNC_CONFLICT_POLICY_LABELS[p] }))} />
+                    <Form.Select
+                      field="conflictPolicy"
+                      label="冲突策略"
+                      style={{ width: '100%' }}
+                      optionList={DIRECTORY_SYNC_CONFLICT_POLICIES.map((p) => ({
+                        value: p,
+                        label: DIRECTORY_SYNC_CONFLICT_POLICY_LABELS[p],
+                      }))}
+                    />
                   </Col>
                 </Row>
               )}
@@ -347,9 +455,14 @@ export default function DirectorySyncSourcesPage() {
                     <Form.Switch field="syncDepartments" label="同步部门树" />
                   </Col>
                   <Col span={12}>
-                    <Form.InputNumber field="circuitBreakerPercent" label="熔断阈值 (%)" style={{ width: '100%' }}
-                      min={0} max={100}
-                      helpText="单次计划禁用人数占已绑定人数比例超过该值时中止同步" />
+                    <Form.InputNumber
+                      field="circuitBreakerPercent"
+                      label="熔断阈值 (%)"
+                      style={{ width: '100%' }}
+                      min={0}
+                      max={100}
+                      helpText="单次计划禁用人数占已绑定人数比例超过该值时中止同步"
+                    />
                   </Col>
                 </Row>
               )}
@@ -361,26 +474,42 @@ export default function DirectorySyncSourcesPage() {
                   <Form.Switch field="lifecycle.kickSessions" label="禁用时强制下线" />
                 </Col>
               </Row>
-              <Form.Select field="lifecycle.defaultRoleIds" label="默认角色" multiple style={{ width: '100%' }}
+              <Form.Select
+                field="lifecycle.defaultRoleIds"
+                label="默认角色"
+                multiple
+                style={{ width: '100%' }}
                 placeholder="新建账号自动授予的角色（可空）"
-                maxTagCount={3} showRestTagsPopover
+                maxTagCount={3}
+                showRestTagsPopover
                 extraText="只能选择本租户的普通角色；平台保留角色需由平台管理员手动分配"
-                optionList={roleOptions} loading={rolesQuery.isFetching} />
+                optionList={roleOptions}
+                loading={rolesQuery.isFetching}
+              />
               {type !== 'scim' && (
                 <>
-                  <Form.Input field="cronExpression" label="定时表达式"
+                  <Form.Input
+                    field="cronExpression"
+                    label="定时表达式"
                     placeholder="如 0 2 * * *（每天 2 点），留空则仅手动同步"
                     helpText="由系统调度每分钟扫描到期源"
-                    addonAfter={(
+                    addonAfter={
                       <CronBuilderPopover
                         value={(formState.values as { cronExpression?: string }).cronExpression ?? ''}
                         onApply={(expr) => modal.formApi.current?.setValue('cronExpression', expr)}
                       />
-                    )} />
-                  <Form.TagInput field="scopeConfig.deptExternalIds" label="部门范围"
-                    placeholder="外部部门 ID，回车添加；留空同步全部" />
-                  <Form.TagInput field="scopeConfig.excludeUserExternalIds" label="排除人员"
-                    placeholder="外部用户 ID，回车添加" />
+                    }
+                  />
+                  <Form.TagInput
+                    field="scopeConfig.deptExternalIds"
+                    label="部门范围"
+                    placeholder="外部部门 ID，回车添加；留空同步全部"
+                  />
+                  <Form.TagInput
+                    field="scopeConfig.excludeUserExternalIds"
+                    label="排除人员"
+                    placeholder="外部用户 ID，回车添加"
+                  />
                 </>
               )}
               {CALLBACK_TYPE_SET.has(type) && (
@@ -395,29 +524,67 @@ export default function DirectorySyncSourcesPage() {
                       <Typography.Text type="tertiary">保存后自动生成，配置到平台的事件订阅地址</Typography.Text>
                     )}
                   </Form.Slot>
-                  <FormPasswordInput field="callbackToken" label="回调 Token"
-                    placeholder={modal.isEdit && modal.editing?.callbackTokenSet ? '已配置；留空保持不变' : type === 'feishu' ? 'Verification Token（可空）' : '与平台回调配置一致的 Token'}
-                    helpText="收到事件后置位标记，由系统调度在一分钟内触发一次幂等同步" />
-                  <FormPasswordInput field="callbackAesKey" label="回调 AES Key"
-                    placeholder={modal.isEdit && modal.editing?.callbackAesKeySet ? '已配置；留空保持不变' : type === 'feishu' ? 'Encrypt Key（明文模式可空）' : '43 位 EncodingAESKey'} />
+                  <FormPasswordInput
+                    field="callbackToken"
+                    label="回调 Token"
+                    placeholder={
+                      modal.isEdit && modal.editing?.callbackTokenSet
+                        ? '已配置；留空保持不变'
+                        : type === 'feishu'
+                          ? 'Verification Token（可空）'
+                          : '与平台回调配置一致的 Token'
+                    }
+                    helpText="收到事件后置位标记，由系统调度在一分钟内触发一次幂等同步"
+                  />
+                  <FormPasswordInput
+                    field="callbackAesKey"
+                    label="回调 AES Key"
+                    placeholder={
+                      modal.isEdit && modal.editing?.callbackAesKeySet
+                        ? '已配置；留空保持不变'
+                        : type === 'feishu'
+                          ? 'Encrypt Key（明文模式可空）'
+                          : '43 位 EncodingAESKey'
+                    }
+                  />
                 </>
               )}
               {type !== 'scim' && (
                 <>
                   <Divider align="left">字段映射</Divider>
-                  <Form.Select field="fieldMapping.username" label="登录名来源" style={{ width: '100%' }}
-                    placeholder="默认：登录名（username）" showClear
+                  <Form.Select
+                    field="fieldMapping.username"
+                    label="登录名来源"
+                    style={{ width: '100%' }}
+                    placeholder="默认：登录名（username）"
+                    showClear
                     optionList={MAPPING_SOURCE_OPTIONS}
-                    helpText="仅建号时使用" />
-                  <Form.Select field="fieldMapping.nickname" label="姓名来源" style={{ width: '100%' }}
-                    placeholder="默认：姓名（nickname）" showClear
-                    optionList={[...MAPPING_SOURCE_OPTIONS, { value: DIRECTORY_SYNC_FIELD_IGNORE, label: '不同步' }]} />
-                  <Form.Select field="fieldMapping.email" label="邮箱来源" style={{ width: '100%' }}
-                    placeholder="默认：邮箱（email）" showClear
-                    optionList={[...MAPPING_SOURCE_OPTIONS, { value: DIRECTORY_SYNC_FIELD_IGNORE, label: '不同步' }]} />
-                  <Form.Select field="fieldMapping.phone" label="手机号来源" style={{ width: '100%' }}
-                    placeholder="默认：手机号（phone）" showClear
-                    optionList={[...MAPPING_SOURCE_OPTIONS, { value: DIRECTORY_SYNC_FIELD_IGNORE, label: '不同步' }]} />
+                    helpText="仅建号时使用"
+                  />
+                  <Form.Select
+                    field="fieldMapping.nickname"
+                    label="姓名来源"
+                    style={{ width: '100%' }}
+                    placeholder="默认：姓名（nickname）"
+                    showClear
+                    optionList={[...MAPPING_SOURCE_OPTIONS, { value: DIRECTORY_SYNC_FIELD_IGNORE, label: '不同步' }]}
+                  />
+                  <Form.Select
+                    field="fieldMapping.email"
+                    label="邮箱来源"
+                    style={{ width: '100%' }}
+                    placeholder="默认：邮箱（email）"
+                    showClear
+                    optionList={[...MAPPING_SOURCE_OPTIONS, { value: DIRECTORY_SYNC_FIELD_IGNORE, label: '不同步' }]}
+                  />
+                  <Form.Select
+                    field="fieldMapping.phone"
+                    label="手机号来源"
+                    style={{ width: '100%' }}
+                    placeholder="默认：手机号（phone）"
+                    showClear
+                    optionList={[...MAPPING_SOURCE_OPTIONS, { value: DIRECTORY_SYNC_FIELD_IGNORE, label: '不同步' }]}
+                  />
                 </>
               )}
               <Form.TextArea field="remark" label="备注" placeholder="选填" rows={2} />

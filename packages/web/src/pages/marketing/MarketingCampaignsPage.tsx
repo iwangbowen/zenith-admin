@@ -105,51 +105,104 @@ export default function MarketingCampaignsPage() {
   const columns: ColumnProps<MarketingCampaign>[] = [
     { title: '活动名称', dataIndex: 'name', minWidth: 200 },
     {
-      title: '活动时间', width: 320,
+      title: '活动时间',
+      width: 320,
       render: (_: unknown, r: MarketingCampaign) => (
-        <span style={{ whiteSpace: 'nowrap' }}>{r.startAt} <Text type="tertiary" size="small">至 {r.endAt}</Text></span>
+        <span style={{ whiteSpace: 'nowrap' }}>
+          {r.startAt}{' '}
+          <Text type="tertiary" size="small">
+            至 {r.endAt}
+          </Text>
+        </span>
       ),
     },
     {
-      title: '每人次数', width: 140, align: 'right',
+      title: '每人次数',
+      width: 140,
+      align: 'right',
       render: (_: unknown, r: MarketingCampaign) => (
-        <span style={{ whiteSpace: 'nowrap' }}>{r.perMemberLimit} 次{r.dailyPerMemberLimit ? ` / 日限 ${r.dailyPerMemberLimit}` : ''}</span>
+        <span style={{ whiteSpace: 'nowrap' }}>
+          {r.perMemberLimit} 次{r.dailyPerMemberLimit ? ` / 日限 ${r.dailyPerMemberLimit}` : ''}
+        </span>
       ),
     },
     { title: '参与', dataIndex: 'participationCount', width: 80, align: 'right' },
     { title: '中奖', dataIndex: 'awardCount', width: 80, align: 'right' },
     {
-      title: '分享短链', width: 150,
-      render: (_: unknown, r: MarketingCampaign) => r.shortUrl
-        ? <Text copyable={{ content: r.shortUrl }} style={{ whiteSpace: 'nowrap' }}>{r.shortUrl.replace(/^https?:\/\//, '')}</Text>
-        : (r.landingUrl ? <Text type="tertiary">发布后生成</Text> : EMPTY_PLACEHOLDER),
+      title: '分享短链',
+      width: 150,
+      render: (_: unknown, r: MarketingCampaign) =>
+        r.shortUrl ? (
+          <Text copyable={{ content: r.shortUrl }} style={{ whiteSpace: 'nowrap' }}>
+            {r.shortUrl.replace(/^https?:\/\//, '')}
+          </Text>
+        ) : r.landingUrl ? (
+          <Text type="tertiary">发布后生成</Text>
+        ) : (
+          EMPTY_PLACEHOLDER
+        ),
     },
     createdAtColumn,
     {
-      title: '状态', dataIndex: 'status', width: 90, fixed: 'right',
+      title: '状态',
+      dataIndex: 'status',
+      width: 90,
+      fixed: 'right',
       render: (v: MarketingCampaign['status']) => (
-        <Tag color={STATUS_COLORS[v]} size="small">{MARKETING_CAMPAIGN_STATUS_LABELS[v]}</Tag>
+        <Tag color={STATUS_COLORS[v]} size="small">
+          {MARKETING_CAMPAIGN_STATUS_LABELS[v]}
+        </Tag>
       ),
     },
     createOperationColumn<MarketingCampaign>({
       width: 240,
       desktopInlineKeys: ['prizes', 'records', 'publish', 'end'],
       actions: (record) => [
-        ...(hasPermission('marketing:campaign:list') ? [{
-          key: 'prizes', label: '奖品', onClick: () => setPrizesCampaign(record),
-        }] : []),
-        ...(hasPermission('marketing:record:list') ? [{
-          key: 'records', label: '记录', onClick: () => setRecordsCampaign(record),
-        }] : []),
-        ...(hasPermission('marketing:campaign:publish') && record.status === 'draft' ? [{
-          key: 'publish', label: '发布', onClick: () => handlePublish(record),
-        }] : []),
-        ...(hasPermission('marketing:campaign:publish') && record.status === 'published' ? [{
-          key: 'end', label: '结束', onClick: () => handleEnd(record),
-        }] : []),
-        ...(hasPermission('marketing:campaign:update') && record.status !== 'ended' ? [{
-          key: 'edit', label: '编辑', onClick: () => modal.openEdit(record),
-        }] : []),
+        ...(hasPermission('marketing:campaign:list')
+          ? [
+              {
+                key: 'prizes',
+                label: '奖品',
+                onClick: () => setPrizesCampaign(record),
+              },
+            ]
+          : []),
+        ...(hasPermission('marketing:record:list')
+          ? [
+              {
+                key: 'records',
+                label: '记录',
+                onClick: () => setRecordsCampaign(record),
+              },
+            ]
+          : []),
+        ...(hasPermission('marketing:campaign:publish') && record.status === 'draft'
+          ? [
+              {
+                key: 'publish',
+                label: '发布',
+                onClick: () => handlePublish(record),
+              },
+            ]
+          : []),
+        ...(hasPermission('marketing:campaign:publish') && record.status === 'published'
+          ? [
+              {
+                key: 'end',
+                label: '结束',
+                onClick: () => handleEnd(record),
+              },
+            ]
+          : []),
+        ...(hasPermission('marketing:campaign:update') && record.status !== 'ended'
+          ? [
+              {
+                key: 'edit',
+                label: '编辑',
+                onClick: () => modal.openEdit(record),
+              },
+            ]
+          : []),
         deleteAction({
           hidden: !hasPermission('marketing:campaign:delete'),
           disabledReason: record.status === 'published' ? '进行中不可删' : undefined,
@@ -170,41 +223,70 @@ export default function MarketingCampaignsPage() {
         filterTitle="筛选条件"
       />
 
-      <ConfigurableTable<MarketingCampaign>
-        columns={columns}
-        empty="暂无营销活动"
-        {...tableProps}
-      />
+      <ConfigurableTable<MarketingCampaign> columns={columns} empty="暂无营销活动" {...tableProps} />
 
       <EditFormModal modal={modal} width={660}>
-        <Form.Input field="name" label="活动名称" placeholder="如：新春抽奖 · 天天有礼"
-          rules={[{ required: true, message: '活动名称不能为空' }]} />
+        <Form.Input
+          field="name"
+          label="活动名称"
+          placeholder="如：新春抽奖 · 天天有礼"
+          rules={[{ required: true, message: '活动名称不能为空' }]}
+        />
         <Row gutter={16}>
           <Col span={12}>
-            <Form.DatePicker field="startAt" label="开始时间" type="dateTime" style={{ width: '100%' }}
-              rules={[{ required: true, message: '请选择开始时间' }]} />
+            <Form.DatePicker
+              field="startAt"
+              label="开始时间"
+              type="dateTime"
+              style={{ width: '100%' }}
+              rules={[{ required: true, message: '请选择开始时间' }]}
+            />
           </Col>
           <Col span={12}>
-            <Form.DatePicker field="endAt" label="结束时间" type="dateTime" style={{ width: '100%' }}
-              rules={[{ required: true, message: '请选择结束时间' }]} />
+            <Form.DatePicker
+              field="endAt"
+              label="结束时间"
+              type="dateTime"
+              style={{ width: '100%' }}
+              rules={[{ required: true, message: '请选择结束时间' }]}
+            />
           </Col>
         </Row>
         <Row gutter={16}>
           <Col span={12}>
-            <Form.InputNumber field="perMemberLimit" label="每人总次数" style={{ width: '100%' }} min={1}
-              rules={[{ required: true, message: '请填写每人参与次数上限' }]} />
+            <Form.InputNumber
+              field="perMemberLimit"
+              label="每人总次数"
+              style={{ width: '100%' }}
+              min={1}
+              rules={[{ required: true, message: '请填写每人参与次数上限' }]}
+            />
           </Col>
           <Col span={12}>
-            <Form.InputNumber field="dailyPerMemberLimit" label="每人每日次数" style={{ width: '100%' }}
-              min={1} placeholder="留空不限" showClear />
+            <Form.InputNumber
+              field="dailyPerMemberLimit"
+              label="每人每日次数"
+              style={{ width: '100%' }}
+              min={1}
+              placeholder="留空不限"
+              showClear
+            />
           </Col>
         </Row>
         <Form.Input
-          field="landingUrl" label="活动落地页" placeholder="https://example.com/activity（选填）"
+          field="landingUrl"
+          label="活动落地页"
+          placeholder="https://example.com/activity（选填）"
           extraText="发布时自动生成分享短链，便于短信/海报分发与点击统计"
           rules={[{ validator: (_r, v: string) => !v || /^https?:\/\//.test(v), message: '仅支持 http/https 地址' }]}
         />
-        <Form.TextArea field="description" label="活动说明" rows={3} placeholder="活动规则说明（选填）" maxCount={2000} />
+        <Form.TextArea
+          field="description"
+          label="活动说明"
+          rows={3}
+          placeholder="活动规则说明（选填）"
+          maxCount={2000}
+        />
       </EditFormModal>
 
       <MarketingPrizesDrawer campaign={prizesCampaign} onClose={() => setPrizesCampaign(null)} />

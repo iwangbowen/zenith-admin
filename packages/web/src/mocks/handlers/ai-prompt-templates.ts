@@ -25,7 +25,12 @@ export const aiPromptTemplatesHandlers = [
     let list = sortTemplates(store);
     if (query.scope) list = list.filter((item) => item.scope === query.scope);
     if (keyword) {
-      list = filterByKeyword(list, keyword, [(item) => item.name, (item) => item.content, (item) => item.description, (item) => item.category], { caseInsensitive: true });
+      list = filterByKeyword(
+        list,
+        keyword,
+        [(item) => item.name, (item) => item.content, (item) => item.description, (item) => item.category],
+        { caseInsensitive: true },
+      );
     }
     return ok(paginate(sortMockRows(list, query)), 'success');
   }),

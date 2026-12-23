@@ -1,8 +1,15 @@
 /** 仿真结果/健康/阻塞元信息、图例与时长格式化（原 WorkflowSimulationDrawer.tsx 内嵌）。 */
 import { AlertTriangle, CheckCircle2, CircleDashed, Clock, Send, XCircle } from 'lucide-react';
-import type { WorkflowSimulationCase, WorkflowSimulationHealthIssue, WorkflowSimulationResult } from '@zenith/shared/workflow';
+import type {
+  WorkflowSimulationCase,
+  WorkflowSimulationHealthIssue,
+  WorkflowSimulationResult,
+} from '@zenith/shared/workflow';
 
-export const RESULT_META: Record<WorkflowSimulationResult['result'], { label: string; color: 'green' | 'red' | 'orange' | 'grey' | 'blue' }> = {
+export const RESULT_META: Record<
+  WorkflowSimulationResult['result'],
+  { label: string; color: 'green' | 'red' | 'orange' | 'grey' | 'blue' }
+> = {
   finished: { label: '已完成', color: 'green' },
   rejected: { label: '已拒绝', color: 'red' },
   returned: { label: '已退回发起人', color: 'orange' },
@@ -12,7 +19,10 @@ export const RESULT_META: Record<WorkflowSimulationResult['result'], { label: st
   stepLimit: { label: '超过步数', color: 'orange' },
 };
 
-export const STATUS_META: Record<WorkflowSimulationResult['timeline'][number]['status'], { label: string; color: string; icon: typeof CheckCircle2 }> = {
+export const STATUS_META: Record<
+  WorkflowSimulationResult['timeline'][number]['status'],
+  { label: string; color: string; icon: typeof CheckCircle2 }
+> = {
   entered: { label: '进入', color: 'var(--semi-color-primary)', icon: Send },
   waiting: { label: '等待', color: 'var(--semi-color-warning)', icon: Clock },
   approved: { label: '通过', color: 'var(--semi-color-success)', icon: CheckCircle2 },
@@ -22,13 +32,19 @@ export const STATUS_META: Record<WorkflowSimulationResult['timeline'][number]['s
   blocked: { label: '阻塞', color: 'var(--semi-color-warning)', icon: AlertTriangle },
 };
 
-export const HEALTH_META: Record<WorkflowSimulationHealthIssue['level'], { label: string; color: 'red' | 'orange' | 'blue' }> = {
+export const HEALTH_META: Record<
+  WorkflowSimulationHealthIssue['level'],
+  { label: string; color: 'red' | 'orange' | 'blue' }
+> = {
   error: { label: '错误', color: 'red' },
   warning: { label: '风险', color: 'orange' },
   info: { label: '提示', color: 'blue' },
 };
 
-export const BLOCK_META: Record<'humanTask' | 'delay' | 'external' | 'subProcess' | 'blocked', { label: string; color: 'blue' | 'cyan' | 'orange' | 'violet' | 'red' }> = {
+export const BLOCK_META: Record<
+  'humanTask' | 'delay' | 'external' | 'subProcess' | 'blocked',
+  { label: string; color: 'blue' | 'cyan' | 'orange' | 'violet' | 'red' }
+> = {
   humanTask: { label: '人工', color: 'blue' },
   delay: { label: '延时', color: 'cyan' },
   external: { label: '外部', color: 'orange' },

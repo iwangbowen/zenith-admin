@@ -34,7 +34,8 @@ export function recordSchedulerWarning(warning: Warning): void {
   const existing = recentSchedulerWarnings.findIndex((w) => w.type === type && w.message === warning.message);
   if (existing >= 0) recentSchedulerWarnings.splice(existing, 1);
   recentSchedulerWarnings.unshift(record);
-  if (recentSchedulerWarnings.length > SCHEDULER_WARNINGS_LIMIT) recentSchedulerWarnings.length = SCHEDULER_WARNINGS_LIMIT;
+  if (recentSchedulerWarnings.length > SCHEDULER_WARNINGS_LIMIT)
+    recentSchedulerWarnings.length = SCHEDULER_WARNINGS_LIMIT;
   const severe = (SCHEDULER_WARNING_SEVERE_TYPES as readonly string[]).includes(type);
   const log = severe ? logger.warn.bind(logger) : logger.info.bind(logger);
   log({ pgBossWarning: warning.data }, `pg-boss[${schedulerWarningLabel(type)}]: ${warning.message}`);
@@ -200,7 +201,9 @@ export function stringifyRunResult(result: unknown): string {
 
 function normalizeAlertChannels(value: unknown): SystemSchedulerAlertChannel[] {
   const raw = Array.isArray(value) ? value : DEFAULT_SYSTEM_TASK_POLICY.alertChannels;
-  const channels = raw.filter((item): item is SystemSchedulerAlertChannel => item === 'inapp' || item === 'email' || item === 'webhook');
+  const channels = raw.filter(
+    (item): item is SystemSchedulerAlertChannel => item === 'inapp' || item === 'email' || item === 'webhook',
+  );
   return channels.length > 0 ? Array.from(new Set(channels)) : ['inapp'];
 }
 
@@ -262,7 +265,12 @@ export interface SchedulerHealthSnapshot {
   checkedAt: string | null;
 }
 
-export let schedulerHealth: SchedulerHealthSnapshot = { schemaVersion: null, schemaDriftOk: null, schemaDriftIssues: 0, checkedAt: null };
+export let schedulerHealth: SchedulerHealthSnapshot = {
+  schemaVersion: null,
+  schemaDriftOk: null,
+  schemaDriftIssues: 0,
+  checkedAt: null,
+};
 
 /** 读取 schema 版本并做一次 catalog 级漂移检查（无锁、无表扫描）；结果缓存供状态接口读取 */
 export async function refreshSchedulerHealth(): Promise<void> {
@@ -270,22 +278,41 @@ export async function refreshSchedulerHealth(): Promise<void> {
   schedulerHealthCheckedAtMs = Date.now();
   const schemaVersion = await b.schemaVersion();
   const drift = await b.detectSchemaDrift();
-  const issues = drift.missingTables.length + drift.missing.length + drift.invalid.length + drift.mismatched.length
-    + drift.missingFunctions.length + drift.mismatchedFunctions.length + drift.columnDrift.length + drift.constraintDrift.length
-    + (drift.enumDrift ? 1 : 0);
-  schedulerHealth = { schemaVersion, schemaDriftOk: drift.ok, schemaDriftIssues: issues, checkedAt: formatDateTime(new Date()) };
+  const issues =
+    drift.missingTables.length +
+    drift.missing.length +
+    drift.invalid.length +
+    drift.mismatched.length +
+    drift.missingFunctions.length +
+    drift.mismatchedFunctions.length +
+    drift.columnDrift.length +
+    drift.constraintDrift.length +
+    (drift.enumDrift ? 1 : 0);
+  schedulerHealth = {
+    schemaVersion,
+    schemaDriftOk: drift.ok,
+    schemaDriftIssues: issues,
+    checkedAt: formatDateTime(new Date()),
+  };
   if (!drift.ok) {
     const summary = [
       drift.missingTables.length ? `缺表 ${drift.missingTables.join('、')}` : '',
       drift.missing.length ? `缺索引 ${drift.missing.map((i) => i.name).join('、')}` : '',
       drift.invalid.length ? `无效索引 ${drift.invalid.map((i) => i.name).join('、')}` : '',
       drift.mismatched.length ? `索引定义不一致 ${drift.mismatched.map((i) => i.name).join('、')}` : '',
-      drift.missingFunctions.length || drift.mismatchedFunctions.length ? `函数漂移 ${drift.missingFunctions.length + drift.mismatchedFunctions.length} 个` : '',
+      drift.missingFunctions.length || drift.mismatchedFunctions.length
+        ? `函数漂移 ${drift.missingFunctions.length + drift.mismatchedFunctions.length} 个`
+        : '',
       drift.columnDrift.length ? `列漂移 ${drift.columnDrift.map((c) => c.table).join('、')}` : '',
       drift.constraintDrift.length ? `约束漂移 ${drift.constraintDrift.map((c) => c.table).join('、')}` : '',
       drift.enumDrift ? 'job_state 枚举漂移' : '',
-    ].filter(Boolean).join('；');
-    recordSchedulerWarning({ message: `pg-boss schema v${schemaVersion} 存在漂移：${summary}（运行 pnpm exec pg-boss doctor 查看修复语句）`, data: { type: 'schema_drift', issues } });
+    ]
+      .filter(Boolean)
+      .join('；');
+    recordSchedulerWarning({
+      message: `pg-boss schema v${schemaVersion} 存在漂移：${summary}（运行 pnpm exec pg-boss doctor 查看修复语句）`,
+      data: { type: 'schema_drift', issues },
+    });
   } else {
     logger.info(`pg-boss: schema v${schemaVersion}，漂移检查通过`);
   }

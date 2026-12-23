@@ -2,7 +2,10 @@ import { Button, Select, Typography } from '@douyinfe/semi-ui';
 import { Plus, Trash2 } from 'lucide-react';
 import { asMappingPairs } from './node-config-helpers';
 
-export interface MappingOption { key: string; label: string }
+export interface MappingOption {
+  key: string;
+  label: string;
+}
 
 /**
  * 子流程字段映射编辑器（结构化键值对）。
@@ -42,11 +45,14 @@ export function MappingEditor({
   };
   const removeAt = (idx: number) => emit(pairs.filter((_, i) => i !== idx));
   const add = () => emit([...pairs, ['', '']]);
-  const toOptionList = (opts: MappingOption[]) => opts.map((o) => ({ value: o.key, label: o.label === o.key ? o.key : `${o.label} (${o.key})` }));
+  const toOptionList = (opts: MappingOption[]) =>
+    opts.map((o) => ({ value: o.key, label: o.label === o.key ? o.key : `${o.label} (${o.key})` }));
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
       {pairs.length === 0 && (
-        <Typography.Text type="tertiary" size="small">暂无映射，点击下方按钮添加</Typography.Text>
+        <Typography.Text type="tertiary" size="small">
+          暂无映射，点击下方按钮添加
+        </Typography.Text>
       )}
       {pairs.map(([k, val], idx) => (
         <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
@@ -71,10 +77,24 @@ export function MappingEditor({
             allowCreate
             size="small"
           />
-          <Button theme="borderless" type="danger" size="small" icon={<Trash2 size={14} />} onClick={() => removeAt(idx)} />
+          <Button
+            theme="borderless"
+            type="danger"
+            size="small"
+            icon={<Trash2 size={14} />}
+            onClick={() => removeAt(idx)}
+          />
         </div>
       ))}
-      <Button theme="borderless" size="small" icon={<Plus size={14} />} onClick={add} style={{ alignSelf: 'flex-start' }}>{addText}</Button>
+      <Button
+        theme="borderless"
+        size="small"
+        icon={<Plus size={14} />}
+        onClick={add}
+        style={{ alignSelf: 'flex-start' }}
+      >
+        {addText}
+      </Button>
     </div>
   );
 }

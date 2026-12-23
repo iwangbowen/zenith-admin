@@ -11,14 +11,35 @@ import { CreateButton } from '@/components/toolbar-controls';
 import ExportButton from '@/components/ExportButton';
 import ImportButton from '@/components/ImportButton';
 import AppModal from '@/components/AppModal';
-import { useServerTableSort, EMPTY_PLACEHOLDER, copyableNoColumn, dateTimeColumn, overflowTagColumn, renderEllipsis, enabledStatusColumn } from '@/utils/table-columns';
+import {
+  useServerTableSort,
+  EMPTY_PLACEHOLDER,
+  copyableNoColumn,
+  dateTimeColumn,
+  overflowTagColumn,
+  renderEllipsis,
+  enabledStatusColumn,
+} from '@/utils/table-columns';
 import OverflowTagList from '@/components/OverflowTagList';
 import { useEditModal } from '@/hooks/useEditModal';
 import { usePermission } from '@/hooks/usePermission';
-import { confirmAndDelete, deleteAction, ListSearchToolbar, listTableProps, useRowSelection } from '@/components/list-page';
+import {
+  confirmAndDelete,
+  deleteAction,
+  ListSearchToolbar,
+  listTableProps,
+  useRowSelection,
+} from '@/components/list-page';
 import { FormStatusRadioGroup } from '@/components/FormStatusRadioGroup';
 import { abortSubmit } from '@/lib/abort-submit';
-import { iotDeviceContract, type CreateIotDeviceGroupInput, type CreateIotDeviceInput, type IotDevice, type IotDeviceGroup, type IotMetricValue } from '@zenith/shared/iot';
+import {
+  iotDeviceContract,
+  type CreateIotDeviceGroupInput,
+  type CreateIotDeviceInput,
+  type IotDevice,
+  type IotDeviceGroup,
+  type IotMetricValue,
+} from '@zenith/shared/iot';
 import { IOT_NODE_TYPE_OPTIONS } from '@zenith/shared/iot';
 import { IotProductSelectField, useIotGroupOptions, useIotProductOptions } from './components/IotSelectors';
 import { parseIotDetailId, parseJsonObjectInput } from './iot-form-utils';
@@ -56,7 +77,7 @@ export default function IotDevicesPage() {
   const { hasPermission } = usePermission();
   const [detailDeviceId, setDetailDeviceId] = useState<number>();
   const detailQuery = useIotDeviceDetail(detailDeviceId);
-  const detailDevice = detailDeviceId === undefined ? null : detailQuery.data ?? null;
+  const detailDevice = detailDeviceId === undefined ? null : (detailQuery.data ?? null);
 
   useEffect(() => {
     if (detailDeviceId === undefined || !detailQuery.isError) return;
@@ -134,7 +155,7 @@ export default function IotDevicesPage() {
     if (!batchFormApi) abortSubmit();
     let values: Record<string, unknown>;
     try {
-      values = await batchFormApi.validate() as Record<string, unknown>;
+      values = (await batchFormApi.validate()) as Record<string, unknown>;
     } catch {
       abortSubmit();
     }
@@ -143,12 +164,24 @@ export default function IotDevicesPage() {
         body: {
           deviceIds: selectedRowKeys,
           service: values.service as string,
-          params: parseJsonObjectInput({ text: (values.paramsText as string) ?? '', label: '参数', empty: 'null', toast: 'error', abort: true }),
+          params: parseJsonObjectInput({
+            text: (values.paramsText as string) ?? '',
+            label: '参数',
+            empty: 'null',
+            toast: 'error',
+            abort: true,
+          }),
           ttlSeconds: (values.ttlSeconds as number) || undefined,
         },
       });
     } else {
-      const desired = parseJsonObjectInput({ text: (values.desiredText as string) ?? '', label: '期望属性', empty: 'null', toast: 'error', abort: true });
+      const desired = parseJsonObjectInput({
+        text: (values.desiredText as string) ?? '',
+        label: '期望属性',
+        empty: 'null',
+        toast: 'error',
+        abort: true,
+      });
       if (!desired || Object.keys(desired).length === 0) {
         Toast.error('期望属性不能为空');
         abortSubmit();
@@ -169,27 +202,44 @@ export default function IotDevicesPage() {
   const columns: ColumnProps<IotDevice>[] = [
     copyableNoColumn('SN', 'sn', { width: 190 }),
     {
-      title: '设备名称', dataIndex: 'name', ...sortColumn('name'), minWidth: 150,
+      title: '设备名称',
+      dataIndex: 'name',
+      ...sortColumn('name'),
+      minWidth: 150,
       render: (v: string) => renderEllipsis(v),
     },
     {
-      title: '所属产品', dataIndex: 'productName', width: 170,
+      title: '所属产品',
+      dataIndex: 'productName',
+      width: 170,
       render: (v: string | null) => renderEllipsis(v),
     },
     {
-      title: '形态', dataIndex: 'nodeType', width: 100,
+      title: '形态',
+      dataIndex: 'nodeType',
+      width: 100,
       render: (v: IotDevice['nodeType'], r: IotDevice) => {
         if (v === 'gateway') {
-          return <Tag size="small" color="indigo">网关{(r.subDeviceCount ?? 0) > 0 ? ` · ${r.subDeviceCount}` : ''}</Tag>;
+          return (
+            <Tag size="small" color="indigo">
+              网关{(r.subDeviceCount ?? 0) > 0 ? ` · ${r.subDeviceCount}` : ''}
+            </Tag>
+          );
         }
         if (v === 'sub') {
           return (
             <Tooltip content={r.gatewayName ? `所属网关：${r.gatewayName}` : undefined}>
-              <Tag size="small" color="light-blue">子设备</Tag>
+              <Tag size="small" color="light-blue">
+                子设备
+              </Tag>
             </Tooltip>
           );
         }
-        return <Text size="small" type="tertiary">直连</Text>;
+        return (
+          <Text size="small" type="tertiary">
+            直连
+          </Text>
+        );
       },
     },
     overflowTagColumn<IotDevice>({
@@ -202,16 +252,22 @@ export default function IotDevicesPage() {
       popoverWidth: 200,
     }),
     {
-      title: '在线', dataIndex: 'online', width: 80, align: 'center',
+      title: '在线',
+      dataIndex: 'online',
+      width: 80,
+      align: 'center',
       render: (v: boolean) => (
         <Badge dot type={v ? 'success' : 'tertiary'}>
-          <Text size="small" type={v ? 'success' : 'tertiary'}>{v ? '在线' : '离线'}</Text>
+          <Text size="small" type={v ? 'success' : 'tertiary'}>
+            {v ? '在线' : '离线'}
+          </Text>
         </Badge>
       ),
     },
     {
       // 上报属性按剩余宽度收纳，超出部分进 +N 气泡（悬浮可看全）；「待确认」标占用固定宽度需先扣除
-      title: '属性快照', width: 300,
+      title: '属性快照',
+      width: 300,
       render: (_: unknown, r: IotDevice) => {
         const entries = Object.entries(r.reported ?? {});
         const pendingDesired = Object.keys(r.desired ?? {}).length;
@@ -227,13 +283,19 @@ export default function IotDevicesPage() {
                 popoverWidth={260}
               />
             )}
-            {pendingDesired > 0 && <Tag size="small" color="orange" style={{ flexShrink: 0 }}>待确认 {pendingDesired}</Tag>}
+            {pendingDesired > 0 && (
+              <Tag size="small" color="orange" style={{ flexShrink: 0 }}>
+                待确认 {pendingDesired}
+              </Tag>
+            )}
           </div>
         );
       },
     },
     {
-      title: '固件', dataIndex: 'firmwareVersion', width: 90,
+      title: '固件',
+      dataIndex: 'firmwareVersion',
+      width: 90,
       render: (v: string | null) => v ?? EMPTY_PLACEHOLDER,
     },
     { ...dateTimeColumn<IotDevice>('最后在线', 'lastSeenAt'), ...sortColumn('lastSeenAt') },
@@ -243,11 +305,19 @@ export default function IotDevicesPage() {
       desktopInlineKeys: ['detail'],
       actions: (record) => [
         {
-          key: 'detail', label: '详情', onClick: () => setDetailDeviceId(record.id),
+          key: 'detail',
+          label: '详情',
+          onClick: () => setDetailDeviceId(record.id),
         },
-        ...(hasPermission('iot:device:update') ? [{
-          key: 'edit', label: '编辑', onClick: () => modal.openEdit(record),
-        }] : []),
+        ...(hasPermission('iot:device:update')
+          ? [
+              {
+                key: 'edit',
+                label: '编辑',
+                onClick: () => modal.openEdit(record),
+              },
+            ]
+          : []),
         deleteAction({
           hidden: !hasPermission('iot:device:delete'),
           title: `确定要删除设备「${record.name}」吗？`,
@@ -262,22 +332,33 @@ export default function IotDevicesPage() {
   const groupColumns: ColumnProps<IotDeviceGroup>[] = [
     { title: '分组名称', dataIndex: 'name', width: 160 },
     {
-      title: '描述', dataIndex: 'description',
+      title: '描述',
+      dataIndex: 'description',
       render: (v: string | null) => v ?? EMPTY_PLACEHOLDER,
     },
     { title: '设备数', dataIndex: 'deviceCount', width: 80, align: 'right' },
     {
-      title: '操作', width: 130,
+      title: '操作',
+      width: 130,
       render: (_: unknown, r: IotDeviceGroup) => (
         <div style={{ display: 'flex', gap: 8 }}>
-          <Button theme="borderless" size="small" onClick={() => groupModal.openEdit(r)}>编辑</Button>
-          <Button theme="borderless" size="small" type="danger" onClick={() => {
-            confirmAndDelete({
-              title: `确定要删除分组「${r.name}」吗？`,
-              content: '组内设备本身不受影响',
-              run: () => deleteGroupMutation.mutateAsync([r.id]),
-            });
-          }}>删除</Button>
+          <Button theme="borderless" size="small" onClick={() => groupModal.openEdit(r)}>
+            编辑
+          </Button>
+          <Button
+            theme="borderless"
+            size="small"
+            type="danger"
+            onClick={() => {
+              confirmAndDelete({
+                title: `确定要删除分组「${r.name}」吗？`,
+                content: '组内设备本身不受影响',
+                run: () => deleteGroupMutation.mutateAsync([r.id]),
+              });
+            }}
+          >
+            删除
+          </Button>
         </div>
       ),
     },
@@ -307,36 +388,38 @@ export default function IotDevicesPage() {
         filters={['keyword', 'productId', 'groupId', 'nodeType', 'status']}
         overrides={{
           productId: (p) => (
-            <FilterSelect<number>
-              placeholder="全部产品"
-              items={productOptions}
-              {...p.bind('productId')}
-            />
+            <FilterSelect<number> placeholder="全部产品" items={productOptions} {...p.bind('productId')} />
           ),
-          groupId: (p) => (
-            <FilterSelect<number>
-              placeholder="全部分组"
-              items={groupOptions}
-              {...p.bind('groupId')}
-            />
-          ),
+          groupId: (p) => <FilterSelect<number> placeholder="全部分组" items={groupOptions} {...p.bind('groupId')} />,
         }}
-        create={<CreateButton permission="iot:device:create" onClick={modal.openCreate}>注册设备</CreateButton>}
-        actions={<>
-          {canBatch && selectedRowKeys.length > 0 && (
-            <>
-              <Button theme="light" onClick={() => setBatchKind('command')}>批量指令（{selectedRowKeys.length}）</Button>
-              <Button theme="light" onClick={() => setBatchKind('desired')}>批量期望值（{selectedRowKeys.length}）</Button>
-            </>
-          )}
-          {hasPermission('iot:device:import') && (
-            <ImportButton entity="iot.devices" title="IoT 设备" onFinished={() => void listQuery.refetch()} />
-          )}
-          <ExportButton entity="iot.devices" query={filterQuery} />
-          {hasPermission('iot:group:manage') && (
-            <Button theme="light" onClick={() => setGroupsVisible(true)}>分组管理</Button>
-          )}
-        </>}
+        create={
+          <CreateButton permission="iot:device:create" onClick={modal.openCreate}>
+            注册设备
+          </CreateButton>
+        }
+        actions={
+          <>
+            {canBatch && selectedRowKeys.length > 0 && (
+              <>
+                <Button theme="light" onClick={() => setBatchKind('command')}>
+                  批量指令（{selectedRowKeys.length}）
+                </Button>
+                <Button theme="light" onClick={() => setBatchKind('desired')}>
+                  批量期望值（{selectedRowKeys.length}）
+                </Button>
+              </>
+            )}
+            {hasPermission('iot:device:import') && (
+              <ImportButton entity="iot.devices" title="IoT 设备" onFinished={() => void listQuery.refetch()} />
+            )}
+            <ExportButton entity="iot.devices" query={filterQuery} />
+            {hasPermission('iot:group:manage') && (
+              <Button theme="light" onClick={() => setGroupsVisible(true)}>
+                分组管理
+              </Button>
+            )}
+          </>
+        }
         filterTitle="筛选条件"
       />
 
@@ -353,46 +436,95 @@ export default function IotDevicesPage() {
           return (
             <>
               <IotProductSelectField />
-              <Form.Input field="name" label="设备名称" placeholder="如：机房 A-01 温湿度"
-                rules={[{ required: true, message: '设备名称不能为空' }]} />
+              <Form.Input
+                field="name"
+                label="设备名称"
+                placeholder="如：机房 A-01 温湿度"
+                rules={[{ required: true, message: '设备名称不能为空' }]}
+              />
               {!modal.editing && (
                 <Form.Input
-                  field="sn" label="设备 SN" placeholder="留空自动生成"
+                  field="sn"
+                  label="设备 SN"
+                  placeholder="留空自动生成"
                   extraText="仅字母、数字、连字符；一经接入不可变更"
-                  rules={[{ validator: (_r, v: string) => !v || /^[0-9A-Za-z-]{4,64}$/.test(v), message: 'SN 为 4-64 位字母、数字或连字符' }]}
+                  rules={[
+                    {
+                      validator: (_r, v: string) => !v || /^[0-9A-Za-z-]{4,64}$/.test(v),
+                      message: 'SN 为 4-64 位字母、数字或连字符',
+                    },
+                  ]}
                 />
               )}
-              <Form.RadioGroup field="nodeType" label="设备形态"
-                extraText={nodeType === 'gateway' ? '网关可代理子设备接入（gateway:batch 帧）' : nodeType === 'sub' ? '子设备经网关代理接入，无需自己的连接与密钥' : undefined}>
+              <Form.RadioGroup
+                field="nodeType"
+                label="设备形态"
+                extraText={
+                  nodeType === 'gateway'
+                    ? '网关可代理子设备接入（gateway:batch 帧）'
+                    : nodeType === 'sub'
+                      ? '子设备经网关代理接入，无需自己的连接与密钥'
+                      : undefined
+                }
+              >
                 {IOT_NODE_TYPE_OPTIONS.map((o) => (
-                  <Form.Radio key={o.value} value={o.value}>{o.label}</Form.Radio>
+                  <Form.Radio key={o.value} value={o.value}>
+                    {o.label}
+                  </Form.Radio>
                 ))}
               </Form.RadioGroup>
               {nodeType === 'sub' && (
                 <Form.Select
-                  field="gatewayId" label="所属网关" placeholder="选择网关设备" style={{ width: '100%' }}
+                  field="gatewayId"
+                  label="所属网关"
+                  placeholder="选择网关设备"
+                  style={{ width: '100%' }}
                   optionList={gatewayOptions}
                   rules={[{ required: true, message: '子设备必须指定所属网关' }]}
                   emptyContent="暂无网关设备（先注册形态为「网关」的设备）"
                 />
               )}
               <Form.Select
-                field="groupIds" label="所属分组" placeholder="选择分组（可多选）" multiple showClear style={{ width: '100%' }}
-                maxTagCount={2} showRestTagsPopover
+                field="groupIds"
+                label="所属分组"
+                placeholder="选择分组（可多选）"
+                multiple
+                showClear
+                style={{ width: '100%' }}
+                maxTagCount={2}
+                showRestTagsPopover
                 optionList={groupOptions}
               />
               <Row gutter={16}>
                 <Col span={12}>
-                  <Form.InputNumber field="latitude" label="纬度" hideButtons style={{ width: '100%' }}
-                    min={-90} max={90} placeholder="如 39.9087（选填）" />
+                  <Form.InputNumber
+                    field="latitude"
+                    label="纬度"
+                    hideButtons
+                    style={{ width: '100%' }}
+                    min={-90}
+                    max={90}
+                    placeholder="如 39.9087（选填）"
+                  />
                 </Col>
                 <Col span={12}>
-                  <Form.InputNumber field="longitude" label="经度" hideButtons style={{ width: '100%' }}
-                    min={-180} max={180} placeholder="如 116.3975（选填）" />
+                  <Form.InputNumber
+                    field="longitude"
+                    label="经度"
+                    hideButtons
+                    style={{ width: '100%' }}
+                    min={-180}
+                    max={180}
+                    placeholder="如 116.3975（选填）"
+                  />
                 </Col>
               </Row>
-              <Form.Input field="address" label="安装地址" placeholder="如：北京市东城区 A 栋机房（选填）"
-                extraText="填写经纬度后设备将出现在「设备地图」中" />
+              <Form.Input
+                field="address"
+                label="安装地址"
+                placeholder="如：北京市东城区 A 栋机房（选填）"
+                extraText="填写经纬度后设备将出现在「设备地图」中"
+              />
               <Row gutter={16}>
                 <Col span={12}>
                   <Form.Input field="firmwareVersion" label="固件版本" placeholder="如 1.0.0（选填）" />
@@ -430,14 +562,22 @@ export default function IotDevicesPage() {
       </AppModal>
 
       <EditFormModal modal={groupModal} width={480}>
-        <Form.Input field="name" label="分组名称" placeholder="如：机房 A 区"
-          rules={[{ required: true, message: '分组名称不能为空' }]} />
+        <Form.Input
+          field="name"
+          label="分组名称"
+          placeholder="如：机房 A 区"
+          rules={[{ required: true, message: '分组名称不能为空' }]}
+        />
         <Form.TextArea field="description" label="描述" rows={2} placeholder="选填" maxCount={256} />
       </EditFormModal>
 
       {/* 批量操作 */}
       <AppModal
-        title={batchKind === 'command' ? `批量下发指令（${selectedRowKeys.length} 台）` : `批量设置期望属性（${selectedRowKeys.length} 台）`}
+        title={
+          batchKind === 'command'
+            ? `批量下发指令（${selectedRowKeys.length} 台）`
+            : `批量设置期望属性（${selectedRowKeys.length} 台）`
+        }
         visible={batchKind !== null}
         onCancel={() => setBatchKind(null)}
         onOk={handleBatchSubmit}
@@ -453,26 +593,51 @@ export default function IotDevicesPage() {
         >
           {batchKind === 'command' ? (
             <>
-              <Form.Input field="service" label="服务标识符" placeholder="如 reboot"
+              <Form.Input
+                field="service"
+                label="服务标识符"
+                placeholder="如 reboot"
                 extraText="按各设备产品的物模型校验；未声明该服务的设备将失败并计入行级明细"
                 rules={[
                   { required: true, message: '服务标识符不能为空' },
                   { pattern: /^[a-zA-Z][a-zA-Z0-9_]*$/, message: '需以字母开头' },
-                ]} />
-              <FormJsonEditor field="paramsText" height={115} label="参数 JSON" extraText='如 {"offset": 1.5}（无参留空）' />
-              <Form.InputNumber field="ttlSeconds" label="超时秒数" min={10} max={86400} placeholder="默认 300" style={{ width: 160 }} />
+                ]}
+              />
+              <FormJsonEditor
+                field="paramsText"
+                height={115}
+                label="参数 JSON"
+                extraText='如 {"offset": 1.5}（无参留空）'
+              />
+              <Form.InputNumber
+                field="ttlSeconds"
+                label="超时秒数"
+                min={10}
+                max={86400}
+                placeholder="默认 300"
+                style={{ width: 160 }}
+              />
             </>
           ) : (
-            <FormJsonEditor field="desiredText" height={130} label="期望属性 JSON"
+            <FormJsonEditor
+              field="desiredText"
+              height={130}
+              label="期望属性 JSON"
               extraText="仅物模型中声明为「读写」的属性可下发，按各设备产品校验"
-              rules={[{ required: true, message: '期望属性不能为空' }]} />
+              rules={[{ required: true, message: '期望属性不能为空' }]}
+            />
           )}
         </Form>
       </AppModal>
 
       {/* 导入设备走通用 ImportButton（导入中心 definition iot.devices） */}
 
-      <IotDeviceDetailDrawer device={detailDevice} loading={detailQuery.isLoading} visible={detailDeviceId !== undefined} onClose={() => setDetailDeviceId(undefined)} />
+      <IotDeviceDetailDrawer
+        device={detailDevice}
+        loading={detailQuery.isLoading}
+        visible={detailDeviceId !== undefined}
+        onClose={() => setDetailDeviceId(undefined)}
+      />
     </div>
   );
 }

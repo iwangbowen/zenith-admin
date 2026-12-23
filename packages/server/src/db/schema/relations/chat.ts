@@ -1,6 +1,17 @@
 import { relations } from 'drizzle-orm';
 import { tenants, users } from '../core';
-import { chatConversationMembers, chatConversations, chatMessageReactions, chatMessages, chatWebhooks, chatQuickReplies, chatScheduledMessages, chatCustomEmojis, chatGroupInvites, chatGroupJoinRequests } from '../chat';
+import {
+  chatConversationMembers,
+  chatConversations,
+  chatMessageReactions,
+  chatMessages,
+  chatWebhooks,
+  chatQuickReplies,
+  chatScheduledMessages,
+  chatCustomEmojis,
+  chatGroupInvites,
+  chatGroupJoinRequests,
+} from '../chat';
 
 export const chatConversationsRelations = relations(chatConversations, ({ one, many }) => ({
   createdByUser: one(users, { fields: [chatConversations.createdBy], references: [users.id] }),
@@ -10,7 +21,10 @@ export const chatConversationsRelations = relations(chatConversations, ({ one, m
 }));
 
 export const chatConversationMembersRelations = relations(chatConversationMembers, ({ one }) => ({
-  conversation: one(chatConversations, { fields: [chatConversationMembers.conversationId], references: [chatConversations.id] }),
+  conversation: one(chatConversations, {
+    fields: [chatConversationMembers.conversationId],
+    references: [chatConversations.id],
+  }),
   user: one(users, { fields: [chatConversationMembers.userId], references: [users.id] }),
 }));
 
@@ -35,7 +49,10 @@ export const chatQuickRepliesRelations = relations(chatQuickReplies, ({ one }) =
 }));
 
 export const chatScheduledMessagesRelations = relations(chatScheduledMessages, ({ one }) => ({
-  conversation: one(chatConversations, { fields: [chatScheduledMessages.conversationId], references: [chatConversations.id] }),
+  conversation: one(chatConversations, {
+    fields: [chatScheduledMessages.conversationId],
+    references: [chatConversations.id],
+  }),
   sender: one(users, { fields: [chatScheduledMessages.senderId], references: [users.id] }),
 }));
 
@@ -44,12 +61,18 @@ export const chatCustomEmojisRelations = relations(chatCustomEmojis, ({ one }) =
 }));
 
 export const chatGroupInvitesRelations = relations(chatGroupInvites, ({ one }) => ({
-  conversation: one(chatConversations, { fields: [chatGroupInvites.conversationId], references: [chatConversations.id] }),
+  conversation: one(chatConversations, {
+    fields: [chatGroupInvites.conversationId],
+    references: [chatConversations.id],
+  }),
   creator: one(users, { fields: [chatGroupInvites.createdBy], references: [users.id] }),
 }));
 
 export const chatGroupJoinRequestsRelations = relations(chatGroupJoinRequests, ({ one }) => ({
-  conversation: one(chatConversations, { fields: [chatGroupJoinRequests.conversationId], references: [chatConversations.id] }),
+  conversation: one(chatConversations, {
+    fields: [chatGroupJoinRequests.conversationId],
+    references: [chatConversations.id],
+  }),
   user: one(users, { fields: [chatGroupJoinRequests.userId], references: [users.id] }),
   invite: one(chatGroupInvites, { fields: [chatGroupJoinRequests.inviteId], references: [chatGroupInvites.id] }),
 }));

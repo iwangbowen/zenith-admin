@@ -9,7 +9,9 @@ import { readCmsGenerationChain, type CmsGenerationChain } from './cms-generatio
 import type { CmsDeliverySnapshot } from './cms-generation-context';
 
 export class CmsGenerationReadUnavailable extends HTTPException {
-  constructor() { super(409, { message: '部署存储正在切换或已经回收，请刷新后重试' }); }
+  constructor() {
+    super(409, { message: '部署存储正在切换或已经回收，请刷新后重试' });
+  }
 }
 
 /** Paired with the exclusive generation lock used by the builder and storage reclaimer. */
@@ -21,7 +23,10 @@ export async function pinCmsGenerationRead(tx: DbTransaction, generationId: numb
   // 由调用方带新指针重试整个事务。
   const chain = await readCmsGenerationChain(tx, generationId);
   if (!chain.storageAvailable) throw new CmsGenerationReadUnavailable();
-  const projections = chain.schemas.map((schema, index) => sql`${sql.identifier(schema)}.${sql.identifier(index === 0 && chain.contentOnly ? 'cms_content_projection' : 'cms_site_projection')}`);
+  const projections = chain.schemas.map(
+    (schema, index) =>
+      sql`${sql.identifier(schema)}.${sql.identifier(index === 0 && chain.contentOnly ? 'cms_content_projection' : 'cms_site_projection')}`,
+  );
   try {
     await tx.execute(sql`lock table ${sql.join(projections, sql`, `)} in access share mode`);
   } catch (error) {
@@ -41,27 +46,44 @@ export async function readCmsGenerationSnapshot<T>(
 ): Promise<T> {
   for (let attempt = 0; ; attempt++) {
     try {
-      return await executor.transaction(async tx => {
-        const [snapshot] = await tx.select({
-          generationId: cmsSiteGenerations.activeGenerationId,
-          releaseId: cmsDeployments.releaseId,
-          capturedVisibilityEpoch: cmsDeployments.visibilityEpoch,
-          visibilityEpoch: cmsDeliveryStates.visibilityEpoch,
-        }).from(cmsSites)
-          .leftJoin(cmsSiteGenerations, eq(cmsSiteGenerations.siteId, cmsSites.id))
-          .leftJoin(cmsDeployments, and(eq(cmsDeployments.id, cmsSiteGenerations.activeGenerationId), eq(cmsDeployments.siteId, cmsSites.id)))
-          .leftJoin(cmsDeliveryStates, eq(cmsDeliveryStates.siteId, cmsSites.id))
-          .where(eq(cmsSites.id, siteId)).limit(1);
-        const generationId = snapshot?.generationId ?? null;
-        const visibilityEpoch = snapshot?.visibilityEpoch ?? 0;
-        if (generationId === null) return fn(tx, null, { generationId, releaseId: null, capturedVisibilityEpoch: null, visibilityEpoch });
+      return await executor.transaction(
+        async (tx) => {
+          const [snapshot] = await tx
+            .select({
+              generationId: cmsSiteGenerations.activeGenerationId,
+              releaseId: cmsDeployments.releaseId,
+              capturedVisibilityEpoch: cmsDeployments.visibilityEpoch,
+              visibilityEpoch: cmsDeliveryStates.visibilityEpoch,
+            })
+            .from(cmsSites)
+            .leftJoin(cmsSiteGenerations, eq(cmsSiteGenerations.siteId, cmsSites.id))
+            .leftJoin(
+              cmsDeployments,
+              and(eq(cmsDeployments.id, cmsSiteGenerations.activeGenerationId), eq(cmsDeployments.siteId, cmsSites.id)),
+            )
+            .leftJoin(cmsDeliveryStates, eq(cmsDeliveryStates.siteId, cmsSites.id))
+            .where(eq(cmsSites.id, siteId))
+            .limit(1);
+          const generationId = snapshot?.generationId ?? null;
+          const visibilityEpoch = snapshot?.visibilityEpoch ?? 0;
+          if (generationId === null)
+            return fn(tx, null, { generationId, releaseId: null, capturedVisibilityEpoch: null, visibilityEpoch });
 
-        const chain = await pinCmsGenerationRead(tx, generationId);
-        const deployment = requireRow(snapshot?.releaseId == null ? undefined : snapshot, '公开部署不存在');
-        return fn(tx, { id: generationId, chain }, {
-          generationId, releaseId: deployment.releaseId, capturedVisibilityEpoch: deployment.capturedVisibilityEpoch, visibilityEpoch,
-        });
-      }, { isolationLevel: 'repeatable read', accessMode: 'read only' });
+          const chain = await pinCmsGenerationRead(tx, generationId);
+          const deployment = requireRow(snapshot?.releaseId == null ? undefined : snapshot, '公开部署不存在');
+          return fn(
+            tx,
+            { id: generationId, chain },
+            {
+              generationId,
+              releaseId: deployment.releaseId,
+              capturedVisibilityEpoch: deployment.capturedVisibilityEpoch,
+              visibilityEpoch,
+            },
+          );
+        },
+        { isolationLevel: 'repeatable read', accessMode: 'read only' },
+      );
     } catch (error) {
       if (!(error instanceof CmsGenerationReadUnavailable) || attempt >= 2) throw error;
     }

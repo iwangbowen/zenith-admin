@@ -1,5 +1,9 @@
 import type { NotificationChannel, NotificationEventGroup } from './constants';
-import { defineNotificationEvents, type NotificationEventDef, type PersonalNotificationRecipientType } from './notification-event-types';
+import {
+  defineNotificationEvents,
+  type NotificationEventDef,
+  type PersonalNotificationRecipientType,
+} from './notification-event-types';
 import { driveNotificationEvents } from './notification-events-drive';
 import { knowledgeNotificationEvents } from './notification-events-knowledge';
 import { openPlatformNotificationEvents } from './notification-events-open';
@@ -27,7 +31,7 @@ export function getNotificationEvent(key: NotificationEventKey): NotificationEve
 
 /** 收件箱业务范围复用目录分组，不按消息标题、来源或链接猜测归属。 */
 export function notificationEventKeysInGroup(group: NotificationEventGroup): NotificationEventKey[] {
-  return NOTIFICATION_EVENT_KEYS.filter(key => NOTIFICATION_EVENTS[key].group === group);
+  return NOTIFICATION_EVENT_KEYS.filter((key) => NOTIFICATION_EVENTS[key].group === group);
 }
 
 export function isNotificationEventKey(key: string): key is NotificationEventKey {
@@ -42,6 +46,9 @@ export function eventAvailableChannels(def: NotificationEventDef): readonly Noti
   return def.availableChannels ?? def.defaultChannels;
 }
 
-export function supportsNotificationPreference(def: NotificationEventDef, recipientType: PersonalNotificationRecipientType): boolean {
+export function supportsNotificationPreference(
+  def: NotificationEventDef,
+  recipientType: PersonalNotificationRecipientType,
+): boolean {
   return !def.hidden && (def.preferenceRecipientTypes?.includes(recipientType) ?? true);
 }

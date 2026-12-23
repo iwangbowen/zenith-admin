@@ -29,7 +29,7 @@ import { safeExtractZip } from './safe-unzip';
 
 const APP_KEY = 'zenith-desktop';
 const CHECK_INTERVAL_MS = 4 * 60 * 60 * 1000; // 4 小时
-const INITIAL_DELAY_MS = 15 * 1000;           // 启动后延迟，避免抢占首屏
+const INITIAL_DELAY_MS = 15 * 1000; // 启动后延迟，避免抢占首屏
 
 type UpdateChannel = 'stable' | 'beta' | 'internal';
 
@@ -95,9 +95,13 @@ function getDeviceId(): string {
   try {
     const existing = readFileSync(deviceIdPath(), 'utf-8').trim();
     if (existing) return existing;
-  } catch { /* 首次运行 */ }
+  } catch {
+    /* 首次运行 */
+  }
   const id = randomUUID();
-  void fs.writeFile(deviceIdPath(), id, 'utf-8').catch(() => { /* 下次再生成 */ });
+  void fs.writeFile(deviceIdPath(), id, 'utf-8').catch(() => {
+    /* 下次再生成 */
+  });
   return id;
 }
 
@@ -134,9 +138,10 @@ function bundledUpdateServer(): string {
 
 function getConfig(): UpdateConfig {
   const fileConfig = readJsonSync<UpdateConfig>(configPath()) ?? {};
-  const serverUrl = sanitizeServerUrl(fileConfig.serverUrl)
-    || sanitizeServerUrl(bundledUpdateServer())
-    || (app.isPackaged ? '' : sanitizeServerUrl(process.env.ZENITH_UPDATE_SERVER));
+  const serverUrl =
+    sanitizeServerUrl(fileConfig.serverUrl) ||
+    sanitizeServerUrl(bundledUpdateServer()) ||
+    (app.isPackaged ? '' : sanitizeServerUrl(process.env.ZENITH_UPDATE_SERVER));
   const channel = fileConfig.channel && CHANNELS.has(fileConfig.channel) ? fileConfig.channel : 'stable';
   return { serverUrl, channel };
 }
@@ -212,7 +217,9 @@ export function resolveWebIndexPath(): string {
   }
   // 热更资源过期或缺失：清理状态与目录，回退内置
   void saveState({ webVersion: undefined });
-  void fs.rm(webUpdatesDir(), { recursive: true, force: true }).catch(() => { /* 忽略 */ });
+  void fs.rm(webUpdatesDir(), { recursive: true, force: true }).catch(() => {
+    /* 忽略 */
+  });
   return bundled;
 }
 
@@ -301,7 +308,13 @@ async function applyWebUpdate(win: BrowserWindow | null, info: CheckResult): Pro
 
     const detail = info.notes ? info.notes.slice(0, 600) : undefined;
     if (info.mandatory) {
-      await dialog.showMessageBox({ type: 'info', title: '更新已就绪', message: `新版本 v${version} 已就绪，需要重新加载`, detail, buttons: ['立即重载'] });
+      await dialog.showMessageBox({
+        type: 'info',
+        title: '更新已就绪',
+        message: `新版本 v${version} 已就绪，需要重新加载`,
+        detail,
+        buttons: ['立即重载'],
+      });
       win?.loadFile(path.join(targetDir, 'index.html')).catch(console.error);
       return;
     }
@@ -318,8 +331,12 @@ async function applyWebUpdate(win: BrowserWindow | null, info: CheckResult): Pro
     console.error('[updater] Web 热更新失败:', err);
     await reportEvent('install_fail', version);
   } finally {
-    await fs.rm(zipPath, { force: true }).catch(() => { /* 忽略 */ });
-    await fs.rm(tmpDir, { recursive: true, force: true }).catch(() => { /* 忽略 */ });
+    await fs.rm(zipPath, { force: true }).catch(() => {
+      /* 忽略 */
+    });
+    await fs.rm(tmpDir, { recursive: true, force: true }).catch(() => {
+      /* 忽略 */
+    });
   }
 }
 
@@ -405,7 +422,10 @@ let checking = false;
 async function checkForUpdates(win: BrowserWindow | null, trigger: 'auto' | 'manual'): Promise<void> {
   const { serverUrl, channel } = getConfig();
   if (!serverUrl) {
-    if (trigger === 'manual') console.warn('[updater] 未配置更新服务器地址（userData/update-config.json、打包时 ZENITH_UPDATE_SERVER 或开发环境变量），且必须为 https');
+    if (trigger === 'manual')
+      console.warn(
+        '[updater] 未配置更新服务器地址（userData/update-config.json、打包时 ZENITH_UPDATE_SERVER 或开发环境变量），且必须为 https',
+      );
     return;
   }
   if (checking) return;
@@ -427,7 +447,12 @@ async function checkForUpdates(win: BrowserWindow | null, trigger: 'auto' | 'man
 
     if (!info?.hasUpdate || !info.artifact) {
       if (trigger === 'manual') {
-        await dialog.showMessageBox({ type: 'info', title: '检查更新', message: `当前已是最新版本（v${effectiveVersion()}）`, buttons: ['好的'] });
+        await dialog.showMessageBox({
+          type: 'info',
+          title: '检查更新',
+          message: `当前已是最新版本（v${effectiveVersion()}）`,
+          buttons: ['好的'],
+        });
       }
       return;
     }

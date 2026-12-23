@@ -102,7 +102,14 @@ describe('validateFormula', () => {
 });
 
 describe('applyComputedFields', () => {
-  const base = { columns: ['price', 'qty'], rows: [{ price: 10, qty: 2 }, { price: 5, qty: 4 }], total: 2 };
+  const base = {
+    columns: ['price', 'qty'],
+    rows: [
+      { price: 10, qty: 2 },
+      { price: 5, qty: 4 },
+    ],
+    total: 2,
+  };
 
   it('追加计算列到 columns 末尾并逐行求值', () => {
     const out = applyComputedFields(base, [{ name: 'amount', expression: 'price * qty', type: 'number' }]);

@@ -25,7 +25,15 @@ describe('computeRegistryDigest', () => {
   it('版本/模块成败/任务类型任一变化都改变摘要', () => {
     const a = computeRegistryDigest(base);
     expect(computeRegistryDigest({ ...base, version: '3.79.0' })).not.toBe(a);
-    expect(computeRegistryDigest({ ...base, modules: [{ name: 'pg-boss-init', critical: true, ok: true }, { name: 'cms-tasks', critical: false, ok: false }] })).not.toBe(a);
+    expect(
+      computeRegistryDigest({
+        ...base,
+        modules: [
+          { name: 'pg-boss-init', critical: true, ok: true },
+          { name: 'cms-tasks', critical: false, ok: false },
+        ],
+      }),
+    ).not.toBe(a);
     expect(computeRegistryDigest({ ...base, taskTypes: [...base.taskTypes, 'extra'] })).not.toBe(a);
   });
 });

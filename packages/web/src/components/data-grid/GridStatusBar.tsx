@@ -32,33 +32,51 @@ interface GridStatusBarProps {
 /** 网格底部状态条：加载进度 · 选区统计 · 列设置 */
 export const GridStatusBar = memo(function GridStatusBar(props: GridStatusBarProps) {
   const {
-    loaded, total, hasMore, loadingMore, refreshing,
-    selectedRowCount, selectedCellCount,
-    columns, hiddenColumns, onToggleColumn, onResetColumns,
-    rowStatusFilter, onRowStatusFilterChange, pendingCounts, extra, hint, actions,
+    loaded,
+    total,
+    hasMore,
+    loadingMore,
+    refreshing,
+    selectedRowCount,
+    selectedCellCount,
+    columns,
+    hiddenColumns,
+    onToggleColumn,
+    onResetColumns,
+    rowStatusFilter,
+    onRowStatusFilterChange,
+    pendingCounts,
+    extra,
+    hint,
+    actions,
   } = props;
 
-  const columnPanel = useMemo(() => (
-    <div style={{ padding: 8, width: 240 }}>
-      <div style={{ maxHeight: 300, overflow: 'auto' }}>
-        {columns.map((c) => (
-          <div key={c.name} style={{ padding: '3px 4px' }}>
-            <Checkbox
-              checked={!hiddenColumns.has(c.name)}
-              onChange={(e) => onToggleColumn(c.name, Boolean(e.target.checked))}
-            >
-              <Text size="small" ellipsis={{ showTooltip: true }} style={{ maxWidth: 170 }}>
-                {c.name}
-              </Text>
-            </Checkbox>
-          </div>
-        ))}
+  const columnPanel = useMemo(
+    () => (
+      <div style={{ padding: 8, width: 240 }}>
+        <div style={{ maxHeight: 300, overflow: 'auto' }}>
+          {columns.map((c) => (
+            <div key={c.name} style={{ padding: '3px 4px' }}>
+              <Checkbox
+                checked={!hiddenColumns.has(c.name)}
+                onChange={(e) => onToggleColumn(c.name, Boolean(e.target.checked))}
+              >
+                <Text size="small" ellipsis={{ showTooltip: true }} style={{ maxWidth: 170 }}>
+                  {c.name}
+                </Text>
+              </Checkbox>
+            </div>
+          ))}
+        </div>
+        <div style={{ marginTop: 8, display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+          <Button size="small" theme="borderless" onClick={onResetColumns}>
+            重置列宽与显示
+          </Button>
+        </div>
       </div>
-      <div style={{ marginTop: 8, display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-        <Button size="small" theme="borderless" onClick={onResetColumns}>重置列宽与显示</Button>
-      </div>
-    </div>
-  ), [columns, hiddenColumns, onToggleColumn, onResetColumns]);
+    ),
+    [columns, hiddenColumns, onToggleColumn, onResetColumns],
+  );
 
   let loadedText: string;
   if (total !== undefined) {
@@ -67,9 +85,7 @@ export const GridStatusBar = memo(function GridStatusBar(props: GridStatusBarPro
     loadedText = `已加载 ${loaded.toLocaleString()} 行`;
   }
 
-  const showStatusFilter = Boolean(
-    onRowStatusFilterChange && rowStatusFilter && (pendingCounts?.total ?? 0) > 0,
-  );
+  const showStatusFilter = Boolean(onRowStatusFilterChange && rowStatusFilter && (pendingCounts?.total ?? 0) > 0);
 
   return (
     <div className="dg-statusbar">
@@ -82,28 +98,47 @@ export const GridStatusBar = memo(function GridStatusBar(props: GridStatusBarPro
           onChange={(e) => onRowStatusFilterChange?.(e.target.value as RowStatusFilterValue)}
         >
           <Radio value="all">全部</Radio>
-          <Radio value="modified" disabled={(pendingCounts?.modified ?? 0) === 0}>已修改</Radio>
-          <Radio value="new" disabled={(pendingCounts?.added ?? 0) === 0}>新增</Radio>
-          <Radio value="deleted" disabled={(pendingCounts?.deleted ?? 0) === 0}>删除</Radio>
+          <Radio value="modified" disabled={(pendingCounts?.modified ?? 0) === 0}>
+            已修改
+          </Radio>
+          <Radio value="new" disabled={(pendingCounts?.added ?? 0) === 0}>
+            新增
+          </Radio>
+          <Radio value="deleted" disabled={(pendingCounts?.deleted ?? 0) === 0}>
+            删除
+          </Radio>
         </RadioGroup>
       )}
       <span>
         {loadedText}
-        {hint && <><span aria-hidden="true"> · </span>{hint}</>}
+        {hint && (
+          <>
+            <span aria-hidden="true"> · </span>
+            {hint}
+          </>
+        )}
       </span>
       {(loadingMore || refreshing) && <Spin size="small" />}
       {!hasMore && total !== undefined && loaded < total && (rowStatusFilter ?? 'all') === 'all' && (
-        <Text type="warning" size="small">已达查询上限</Text>
+        <Text type="warning" size="small">
+          已达查询上限
+        </Text>
       )}
       {selectedRowCount > 0 && (
-        <Text type="primary" size="small">已选 {selectedRowCount} 行</Text>
+        <Text type="primary" size="small">
+          已选 {selectedRowCount} 行
+        </Text>
       )}
       {selectedRowCount === 0 && selectedCellCount > 1 && (
-        <Text type="primary" size="small">已选 {selectedCellCount} 格</Text>
+        <Text type="primary" size="small">
+          已选 {selectedCellCount} 格
+        </Text>
       )}
       <Space spacing={8} className="dg-statusbar__actions">
         {hiddenColumns.size > 0 && (
-          <Text type="tertiary" size="small">已隐藏 {hiddenColumns.size} 列</Text>
+          <Text type="tertiary" size="small">
+            已隐藏 {hiddenColumns.size} 列
+          </Text>
         )}
         {actions}
         <Tooltip content="列设置" position="top">

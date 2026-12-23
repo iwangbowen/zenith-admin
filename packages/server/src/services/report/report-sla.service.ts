@@ -4,7 +4,14 @@ import { requireRow } from '../../lib/db-assert';
 import { emptyListResult, listRows } from '../../lib/list-query';
 import dayjs from 'dayjs';
 import { and, desc, eq, gte, inArray, isNotNull, isNull, lte, or, sql } from 'drizzle-orm';
-import type { CreateReportSlaRuleInput, ReportSlaRule, ReportSlaType, ReportSlaViolation, UpdateReportSlaRuleInput, UpdateReportSlaViolationInput } from '@zenith/shared/report';
+import type {
+  CreateReportSlaRuleInput,
+  ReportSlaRule,
+  ReportSlaType,
+  ReportSlaViolation,
+  UpdateReportSlaRuleInput,
+  UpdateReportSlaViolationInput,
+} from '@zenith/shared/report';
 import { db } from '../../db';
 import {
   reportDatasetExecutionLogs,
@@ -43,11 +50,7 @@ export function isSlaThresholdViolated(type: ReportSlaType, observedValue: numbe
     : observedValue < targetValue;
 }
 
-export function shouldNotifySlaViolation(
-  lastNotifiedAt: Date | null,
-  silenceMins: number,
-  now = new Date(),
-): boolean {
+export function shouldNotifySlaViolation(lastNotifiedAt: Date | null, silenceMins: number, now = new Date()): boolean {
   return !lastNotifiedAt || silenceMins === 0 || dayjs(now).diff(lastNotifiedAt, 'minute', true) >= silenceMins;
 }
 
@@ -80,9 +83,8 @@ async function validateSlaInput(input: CreateReportSlaRuleInput | UpdateReportSl
   ensureValidReportSchedule(input.cron === undefined ? existing?.cron : input.cron, timezone);
   const channels = input.channels ?? existing?.channels ?? [];
   const recipients = input.recipients === undefined ? existing?.recipients : input.recipients;
-  const webhookUrl = input.webhookUrl === undefined || input.webhookUrl === '******'
-    ? existing?.webhookUrl
-    : input.webhookUrl;
+  const webhookUrl =
+    input.webhookUrl === undefined || input.webhookUrl === '******' ? existing?.webhookUrl : input.webhookUrl;
   validateNotifyChannels(channels, recipients, webhookUrl, existing?.createdBy ?? currentUserId());
   return dataset;
 }
@@ -90,7 +92,9 @@ async function validateSlaInput(input: CreateReportSlaRuleInput | UpdateReportSl
 export async function listReportSlaRules(query: QueryOutputOf<typeof reportSlaContract.rules>) {
   const { page, pageSize } = query;
   const scope = reportTenantScope(reportSlaRules);
-  const visible = await accessibleReportResourceCondition('dataset', reportSlaRules.datasetId, { pinnedId: query.datasetId });
+  const visible = await accessibleReportResourceCondition('dataset', reportSlaRules.datasetId, {
+    pinnedId: query.datasetId,
+  });
   if (visible === null) return emptyListResult(page, pageSize);
   const where = buildWhere(
     scope,
@@ -115,25 +119,28 @@ export async function getReportSlaRule(id: number): Promise<ReportSlaRule> {
 export async function createReportSlaRule(input: CreateReportSlaRuleInput): Promise<ReportSlaRule> {
   const dataset = await validateSlaInput(input);
   try {
-    const [row] = await db.insert(reportSlaRules).values({
-      tenantId: dataset.tenantId,
-      datasetId: input.datasetId,
-      name: input.name,
-      type: input.type,
-      targetValue: input.targetValue,
-      warningValue: input.warningValue ?? null,
-      windowMinutes: input.windowMinutes,
-      cron: input.cron ?? null,
-      timezone: input.timezone,
-      severity: input.severity,
-      channels: input.channels,
-      recipients: input.recipients ?? null,
-      webhookUrl: prepareReportSecret(input.webhookUrl, null),
-      silenceMins: input.silenceMins,
-      enabled: input.enabled,
-      createdBy: currentUserId(),
-      updatedBy: currentUserId(),
-    }).returning();
+    const [row] = await db
+      .insert(reportSlaRules)
+      .values({
+        tenantId: dataset.tenantId,
+        datasetId: input.datasetId,
+        name: input.name,
+        type: input.type,
+        targetValue: input.targetValue,
+        warningValue: input.warningValue ?? null,
+        windowMinutes: input.windowMinutes,
+        cron: input.cron ?? null,
+        timezone: input.timezone,
+        severity: input.severity,
+        channels: input.channels,
+        recipients: input.recipients ?? null,
+        webhookUrl: prepareReportSecret(input.webhookUrl, null),
+        silenceMins: input.silenceMins,
+        enabled: input.enabled,
+        createdBy: currentUserId(),
+        updatedBy: currentUserId(),
+      })
+      .returning();
     return mapReportSlaRule(row!);
   } catch (error) {
     rethrowPgUniqueViolation(error, '同一数据集下 SLA 规则名称不能重复');
@@ -144,13 +151,17 @@ export async function updateReportSlaRule(id: number, input: UpdateReportSlaRule
   const existing = await ensureSlaRule(id, 'editor');
   await validateSlaInput(input, existing);
   try {
-    const [row] = await db.update(reportSlaRules).set({
-      ...input,
-      cron: input.cron === undefined ? undefined : input.cron ?? null,
-      recipients: input.recipients === undefined ? undefined : input.recipients ?? null,
-      webhookUrl: prepareReportSecret(input.webhookUrl, existing.webhookUrl),
-      updatedBy: currentUserId(),
-    }).where(eq(reportSlaRules.id, id)).returning();
+    const [row] = await db
+      .update(reportSlaRules)
+      .set({
+        ...input,
+        cron: input.cron === undefined ? undefined : (input.cron ?? null),
+        recipients: input.recipients === undefined ? undefined : (input.recipients ?? null),
+        webhookUrl: prepareReportSecret(input.webhookUrl, existing.webhookUrl),
+        updatedBy: currentUserId(),
+      })
+      .where(eq(reportSlaRules.id, id))
+      .returning();
     return mapReportSlaRule(row!);
   } catch (error) {
     rethrowPgUniqueViolation(error, '同一数据集下 SLA 规则名称不能重复');
@@ -167,15 +178,22 @@ async function observeSla(rule: SlaRuleRow, now: Date): Promise<{ value: number;
   if (rule.type === 'freshness') {
     const [execution, snapshot] = await Promise.all([
       db.query.reportDatasetExecutionLogs.findFirst({
-        where: and(eq(reportDatasetExecutionLogs.datasetId, rule.datasetId), eq(reportDatasetExecutionLogs.success, true)),
+        where: and(
+          eq(reportDatasetExecutionLogs.datasetId, rule.datasetId),
+          eq(reportDatasetExecutionLogs.success, true),
+        ),
         orderBy: desc(reportDatasetExecutionLogs.executedAt),
       }),
       db.query.reportMaterializationSnapshots.findFirst({
-        where: and(eq(reportMaterializationSnapshots.datasetId, rule.datasetId), eq(reportMaterializationSnapshots.status, 'ready')),
+        where: and(
+          eq(reportMaterializationSnapshots.datasetId, rule.datasetId),
+          eq(reportMaterializationSnapshots.status, 'ready'),
+        ),
         orderBy: desc(reportMaterializationSnapshots.completedAt),
       }),
     ]);
-    const latest = [execution?.executedAt, snapshot?.completedAt].filter((value): value is Date => Boolean(value))
+    const latest = [execution?.executedAt, snapshot?.completedAt]
+      .filter((value): value is Date => Boolean(value))
       .sort((left, right) => right.getTime() - left.getTime())[0];
     const value = latest ? Math.max(0, dayjs(now).diff(latest, 'minute', true)) : 1_000_000_000;
     return { value, detail: latest ? `最近成功数据时间：${formatDateTime(latest)}` : '窗口内没有成功数据' };
@@ -185,30 +203,45 @@ async function observeSla(rule: SlaRuleRow, now: Date): Promise<{ value: number;
       where: eq(reportDqScores.datasetId, rule.datasetId),
       orderBy: desc(reportDqScores.measuredAt),
     });
-    return { value: score?.score ?? 0, detail: score ? `最近质量评分时间：${formatDateTime(score.measuredAt)}` : '尚无质量评分' };
+    return {
+      value: score?.score ?? 0,
+      detail: score ? `最近质量评分时间：${formatDateTime(score.measuredAt)}` : '尚无质量评分',
+    };
   }
   if (rule.type === 'query_latency_p95') {
-    const [result] = await db.select({
-      value: sql<number | null>`percentile_cont(0.95) within group (order by ${reportDatasetExecutionLogs.durationMs})`,
-    }).from(reportDatasetExecutionLogs).where(and(
-      eq(reportDatasetExecutionLogs.datasetId, rule.datasetId),
-      eq(reportDatasetExecutionLogs.success, true),
-      gte(reportDatasetExecutionLogs.executedAt, windowStart),
-      lte(reportDatasetExecutionLogs.executedAt, now),
-    ));
+    const [result] = await db
+      .select({
+        value: sql<
+          number | null
+        >`percentile_cont(0.95) within group (order by ${reportDatasetExecutionLogs.durationMs})`,
+      })
+      .from(reportDatasetExecutionLogs)
+      .where(
+        and(
+          eq(reportDatasetExecutionLogs.datasetId, rule.datasetId),
+          eq(reportDatasetExecutionLogs.success, true),
+          gte(reportDatasetExecutionLogs.executedAt, windowStart),
+          lte(reportDatasetExecutionLogs.executedAt, now),
+        ),
+      );
     return { value: Number(result?.value ?? 0), detail: `统计窗口 ${rule.windowMinutes} 分钟` };
   }
-  const [result] = await db.select({
-    total: sql<number>`count(*)::int`,
-    successful: sql<number>`sum(case when ${reportDatasetExecutionLogs.success} then 1 else 0 end)::int`,
-  }).from(reportDatasetExecutionLogs).where(and(
-    eq(reportDatasetExecutionLogs.datasetId, rule.datasetId),
-    gte(reportDatasetExecutionLogs.executedAt, windowStart),
-    lte(reportDatasetExecutionLogs.executedAt, now),
-  ));
+  const [result] = await db
+    .select({
+      total: sql<number>`count(*)::int`,
+      successful: sql<number>`sum(case when ${reportDatasetExecutionLogs.success} then 1 else 0 end)::int`,
+    })
+    .from(reportDatasetExecutionLogs)
+    .where(
+      and(
+        eq(reportDatasetExecutionLogs.datasetId, rule.datasetId),
+        gte(reportDatasetExecutionLogs.executedAt, windowStart),
+        lte(reportDatasetExecutionLogs.executedAt, now),
+      ),
+    );
   const total = Number(result?.total ?? 0);
   const successful = Number(result?.successful ?? 0);
-  return { value: total ? successful / total * 100 : 0, detail: `窗口内成功 ${successful} / 总计 ${total} 次` };
+  return { value: total ? (successful / total) * 100 : 0, detail: `窗口内成功 ${successful} / 总计 ${total} 次` };
 }
 
 async function notifySla(rule: SlaRuleRow, violation: SlaViolationRow, now: Date, taskId?: number): Promise<void> {
@@ -224,7 +257,11 @@ async function notifySla(rule: SlaRuleRow, violation: SlaViolationRow, now: Date
     datasetId: rule.datasetId,
     targetName: rule.name,
     requestedBy: rule.createdBy,
-    payloadSummary: { violationId: violation.id, observedValue: violation.observedValue, targetValue: violation.targetValue },
+    payloadSummary: {
+      violationId: violation.id,
+      observedValue: violation.observedValue,
+      targetValue: violation.targetValue,
+    },
   });
   if (delivery.status === 'success') return;
   const running = await startManualDeliveryRun({
@@ -259,7 +296,11 @@ async function notifySla(rule: SlaRuleRow, violation: SlaViolationRow, now: Date
   }
 }
 
-export async function evaluateReportSlaRule(id: number, now = new Date(), taskId?: number): Promise<{
+export async function evaluateReportSlaRule(
+  id: number,
+  now = new Date(),
+  taskId?: number,
+): Promise<{
   violated: boolean;
   observedValue: number;
   violation: ReportSlaViolation | null;
@@ -275,35 +316,46 @@ export async function evaluateReportSlaRule(id: number, now = new Date(), taskId
   let violation: SlaViolationRow | null = null;
   if (violated) {
     if (active) {
-      [violation] = await db.update(reportSlaViolations).set({
-        observedValue: observation.value,
-        targetValue: rule.targetValue,
-        windowStartedAt,
-        windowEndedAt: now,
-        detail: observation.detail,
-      }).where(eq(reportSlaViolations.id, active.id)).returning();
+      [violation] = await db
+        .update(reportSlaViolations)
+        .set({
+          observedValue: observation.value,
+          targetValue: rule.targetValue,
+          windowStartedAt,
+          windowEndedAt: now,
+          detail: observation.detail,
+        })
+        .where(eq(reportSlaViolations.id, active.id))
+        .returning();
     } else {
-      [violation] = await db.insert(reportSlaViolations).values({
-        tenantId: rule.tenantId,
-        ruleId: rule.id,
-        datasetId: rule.datasetId,
-        observedValue: observation.value,
-        targetValue: rule.targetValue,
-        windowStartedAt,
-        windowEndedAt: now,
-        detail: observation.detail,
-      }).returning();
+      [violation] = await db
+        .insert(reportSlaViolations)
+        .values({
+          tenantId: rule.tenantId,
+          ruleId: rule.id,
+          datasetId: rule.datasetId,
+          observedValue: observation.value,
+          targetValue: rule.targetValue,
+          windowStartedAt,
+          windowEndedAt: now,
+          detail: observation.detail,
+        })
+        .returning();
     }
     await notifySla(rule, violation!, now, taskId);
   } else if (active) {
-    [violation] = await db.update(reportSlaViolations).set({
-      status: 'resolved',
-      observedValue: observation.value,
-      windowEndedAt: now,
-      resolvedAt: now,
-      resolvedBy: null,
-      resolutionNote: '指标已恢复，系统自动解决',
-    }).where(eq(reportSlaViolations.id, active.id)).returning();
+    [violation] = await db
+      .update(reportSlaViolations)
+      .set({
+        status: 'resolved',
+        observedValue: observation.value,
+        windowEndedAt: now,
+        resolvedAt: now,
+        resolvedBy: null,
+        resolutionNote: '指标已恢复，系统自动解决',
+      })
+      .where(eq(reportSlaViolations.id, active.id))
+      .returning();
   }
   await db.update(reportSlaRules).set({ lastEvaluatedAt: now }).where(eq(reportSlaRules.id, rule.id));
   return { violated, observedValue: observation.value, violation: violation ? mapReportSlaViolation(violation) : null };
@@ -311,18 +363,22 @@ export async function evaluateReportSlaRule(id: number, now = new Date(), taskId
 
 export async function submitReportSlaEvaluation(id: number) {
   const rule = await ensureSlaRule(id);
-  return mapAsyncTask(await submitAsyncTask({
-    taskType: 'report-sla-rule-evaluate',
-    title: `SLA 评估 · ${rule.name}`,
-    payload: { ruleId: id, triggerType: 'manual' },
-    idempotencyKey: `report-sla-rule-evaluate:${id}:manual:${rule.updatedAt.getTime()}:${rule.lastEvaluatedAt?.getTime() ?? 0}`,
-  }));
+  return mapAsyncTask(
+    await submitAsyncTask({
+      taskType: 'report-sla-rule-evaluate',
+      title: `SLA 评估 · ${rule.name}`,
+      payload: { ruleId: id, triggerType: 'manual' },
+      idempotencyKey: `report-sla-rule-evaluate:${id}:manual:${rule.updatedAt.getTime()}:${rule.lastEvaluatedAt?.getTime() ?? 0}`,
+    }),
+  );
 }
 
 export async function listReportSlaViolations(query: QueryOutputOf<typeof reportSlaContract.violations>) {
   const { page, pageSize } = query;
   const scope = reportTenantScope(reportSlaViolations);
-  const visible = await accessibleReportResourceCondition('dataset', reportSlaViolations.datasetId, { pinnedId: query.datasetId });
+  const visible = await accessibleReportResourceCondition('dataset', reportSlaViolations.datasetId, {
+    pinnedId: query.datasetId,
+  });
   if (visible === null) return emptyListResult(page, pageSize);
   let ruleId: number | undefined;
   if (query.ruleId) {
@@ -355,37 +411,51 @@ export async function updateReportSlaViolation(
   const row = requireRow(rowOrUndefined, 'SLA 违规记录不存在');
   await ensureReportResourceAccess('dataset', row.datasetId, 'editor');
   const now = new Date();
-  const [updated] = await db.update(reportSlaViolations).set({
-    status: input.status,
-    acknowledgedAt: input.status === 'acknowledged' ? now : row.acknowledgedAt,
-    acknowledgedBy: input.status === 'acknowledged' ? currentUserId() : row.acknowledgedBy,
-    resolvedAt: input.status === 'resolved' ? now : null,
-    resolvedBy: input.status === 'resolved' ? currentUserId() : null,
-    resolutionNote: input.note ?? row.resolutionNote,
-  }).where(eq(reportSlaViolations.id, id)).returning();
+  const [updated] = await db
+    .update(reportSlaViolations)
+    .set({
+      status: input.status,
+      acknowledgedAt: input.status === 'acknowledged' ? now : row.acknowledgedAt,
+      acknowledgedBy: input.status === 'acknowledged' ? currentUserId() : row.acknowledgedBy,
+      resolvedAt: input.status === 'resolved' ? now : null,
+      resolvedBy: input.status === 'resolved' ? currentUserId() : null,
+      resolutionNote: input.note ?? row.resolutionNote,
+    })
+    .where(eq(reportSlaViolations.id, id))
+    .returning();
   return mapReportSlaViolation(updated!);
 }
 
 export async function dispatchDueReportSlaRules(now = new Date()): Promise<{ checked: number; submitted: number }> {
-  const rows = await db.select().from(reportSlaRules).where(and(
-    eq(reportSlaRules.enabled, true),
-    isNotNull(reportSlaRules.cron),
-    isNotNull(reportSlaRules.createdBy),
-    or(isNull(reportSlaRules.lastEvaluatedAt), lte(reportSlaRules.lastEvaluatedAt, now)),
-  ));
+  const rows = await db
+    .select()
+    .from(reportSlaRules)
+    .where(
+      and(
+        eq(reportSlaRules.enabled, true),
+        isNotNull(reportSlaRules.cron),
+        isNotNull(reportSlaRules.createdBy),
+        or(isNull(reportSlaRules.lastEvaluatedAt), lte(reportSlaRules.lastEvaluatedAt, now)),
+      ),
+    );
   let submitted = 0;
   for (const rule of rows) {
     if (!rule.cron || !rule.createdBy) continue;
-    const previous = dueCronFireTime({ cron: rule.cron, timezone: rule.timezone, lastRunAt: rule.lastEvaluatedAt }, now);
+    const previous = dueCronFireTime(
+      { cron: rule.cron, timezone: rule.timezone, lastRunAt: rule.lastEvaluatedAt },
+      now,
+    );
     if (!previous) continue;
     const creator = await loadScheduleActor(rule.createdBy);
     if (!creator) continue;
-    await runWithCurrentUser(creator, () => submitAsyncTask({
-      taskType: 'report-sla-rule-evaluate',
-      title: `定时 SLA 评估 · ${rule.name}`,
-      payload: { ruleId: rule.id, triggerType: 'scheduled' },
-      idempotencyKey: `report-sla-rule-evaluate:${rule.id}:scheduled:${previous.getTime()}`,
-    }));
+    await runWithCurrentUser(creator, () =>
+      submitAsyncTask({
+        taskType: 'report-sla-rule-evaluate',
+        title: `定时 SLA 评估 · ${rule.name}`,
+        payload: { ruleId: rule.id, triggerType: 'scheduled' },
+        idempotencyKey: `report-sla-rule-evaluate:${rule.id}:scheduled:${previous.getTime()}`,
+      }),
+    );
     submitted++;
   }
   return { checked: rows.length, submitted };

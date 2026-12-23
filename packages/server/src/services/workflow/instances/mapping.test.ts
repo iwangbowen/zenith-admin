@@ -26,7 +26,12 @@ function makeSnapshot(): WorkflowDefinitionSnapshot {
             key: 'ext1',
             label: '外部审批',
             type: 'approve',
-            externalApproval: { enabled: true, url: 'https://partner.example.com/approve', secret: 'top-secret-hmac', signMode: 'hmacSha256' },
+            externalApproval: {
+              enabled: true,
+              url: 'https://partner.example.com/approve',
+              secret: 'top-secret-hmac',
+              signMode: 'hmacSha256',
+            },
           },
         },
         {
@@ -43,7 +48,12 @@ function makeSnapshot(): WorkflowDefinitionSnapshot {
               callbackSecret: 'callback-secret',
             },
             nodeListeners: [
-              { type: 'webhook', url: 'https://ops.example.com/listen', headers: { 'X-Api-Key': 'listener-key' }, events: ['onApprove'] },
+              {
+                type: 'webhook',
+                url: 'https://ops.example.com/listen',
+                headers: { 'X-Api-Key': 'listener-key' },
+                events: ['onApprove'],
+              },
             ],
           },
         },
@@ -90,11 +100,14 @@ describe('mapInstance definitionSnapshot 脱敏', () => {
     const row = makeRow(snapshot);
     const dto = mapInstanceListItem({ ...row, flowData: snapshot.flowData! });
     expect(dto).toMatchObject({ currentNodeNames: ['外部审批'], currentNodeName: '外部审批', allowComment: true });
-    for (const key of ['formData', 'formSnapshot', 'definitionSnapshot', 'flowData', 'draftIntent']) expect(dto).not.toHaveProperty(key);
+    for (const key of ['formData', 'formSnapshot', 'definitionSnapshot', 'flowData', 'draftIntent'])
+      expect(dto).not.toHaveProperty(key);
   });
 
   it('剥离外部审批/触发器回调密钥与出站凭证请求头，保留非敏感配置', () => {
-    const dto = mapInstance(makeRow(makeSnapshot()), { includeDefinitionSnapshot: true }) as ReturnType<typeof mapInstance> & { definitionSnapshot: SnapshotDto };
+    const dto = mapInstance(makeRow(makeSnapshot()), { includeDefinitionSnapshot: true }) as ReturnType<
+      typeof mapInstance
+    > & { definitionSnapshot: SnapshotDto };
     const nodes = dto.definitionSnapshot.flowData.nodes;
 
     const ext = nodes[1].data.externalApproval as { enabled: boolean; url: string; secret: string };

@@ -1,7 +1,19 @@
 import dayjs from 'dayjs';
 import { percentOf, type QueryOf } from '@zenith/shared/core';
-import { EXPORT_JOB_FORMATS, exportJobContract, exportPresetContract, type ExportJobStats, type ExportPreset } from '@zenith/shared/tasks';
-import { CMS_STAT_METRIC_LABELS, CMS_STAT_REPORT_VERSION, cmsStatExportQuerySchema, isCmsStatMetricAvailable, type CmsStatReportRow } from '@zenith/shared/cms';
+import {
+  EXPORT_JOB_FORMATS,
+  exportJobContract,
+  exportPresetContract,
+  type ExportJobStats,
+  type ExportPreset,
+} from '@zenith/shared/tasks';
+import {
+  CMS_STAT_METRIC_LABELS,
+  CMS_STAT_REPORT_VERSION,
+  cmsStatExportQuerySchema,
+  isCmsStatMetricAvailable,
+  type CmsStatReportRow,
+} from '@zenith/shared/cms';
 import { getMockCmsStatsReportRows } from './cms-stats';
 import { mockTableFile } from '../utils/export-table';
 import type { ExportEntityMeta, ExportJob, ExportJobDownload } from '@zenith/shared/tasks';
@@ -14,10 +26,25 @@ import { mockResource } from '@/mocks/utils/resource';
 
 const entities: ExportEntityMeta[] = [
   {
-    entity: 'cms.statistics', moduleName: 'CMS访问统计', filenamePrefix: 'CMS访问统计', sourcePath: '/cms/stats',
-    formats: ['xlsx', 'csv'], renderMode: 'table', sensitive: false,
-    columns: [{ key: 'label', header: '分组名称' }, ...Object.entries(CMS_STAT_METRIC_LABELS).map(([key, header]) => ({ key, header, type: 'number' as const }))],
-    execution: { mode: 'async', syncMaxRows: 0, maxRows: 500000, forceAsyncWhenSensitive: false, forceAsyncWhenRaw: false, syncModeOverridesAsyncPolicies: false },
+    entity: 'cms.statistics',
+    moduleName: 'CMS访问统计',
+    filenamePrefix: 'CMS访问统计',
+    sourcePath: '/cms/stats',
+    formats: ['xlsx', 'csv'],
+    renderMode: 'table',
+    sensitive: false,
+    columns: [
+      { key: 'label', header: '分组名称' },
+      ...Object.entries(CMS_STAT_METRIC_LABELS).map(([key, header]) => ({ key, header, type: 'number' as const })),
+    ],
+    execution: {
+      mode: 'async',
+      syncMaxRows: 0,
+      maxRows: 500000,
+      forceAsyncWhenSensitive: false,
+      forceAsyncWhenRaw: false,
+      syncModeOverridesAsyncPolicies: false,
+    },
     permissions: { export: 'cms:stat:view' },
   },
   {
@@ -193,7 +220,9 @@ const jobs: ExportJob[] = [
     executionMode: 'async',
     query: { status: 'enabled' },
     columns: null,
-    rowCount: 128, processedRows: 128, totalRows: 128,
+    rowCount: 128,
+    processedRows: 128,
+    totalRows: 128,
     fileId: '018f6f8a-0005-7000-8000-000000000005',
     filename: '用户列表_20260626_090000_1.xlsx',
     fileSize: 76432,
@@ -224,7 +253,9 @@ const jobs: ExportJob[] = [
     executionMode: 'async',
     query: {},
     columns: null,
-    rowCount: 12000, processedRows: 3000, totalRows: 12000,
+    rowCount: 12000,
+    processedRows: 3000,
+    totalRows: 12000,
     fileId: null,
     filename: '用户列表_20260626_100000_2.csv',
     fileSize: null,
@@ -255,7 +286,9 @@ const jobs: ExportJob[] = [
     executionMode: 'async',
     query: {},
     columns: null,
-    rowCount: 8000, processedRows: 0, totalRows: null,
+    rowCount: 8000,
+    processedRows: 0,
+    totalRows: null,
     fileId: null,
     filename: '用户列表_20260626_103000_3.xlsx',
     fileSize: null,
@@ -334,9 +367,28 @@ function buildMockExportStats(): ExportJobStats {
       fileSize: rows.reduce((sum, job) => sum + (job.fileSize ?? 0), 0),
     };
   }).filter((row) => row.total > 0);
-  const entityMap = new Map<string, { entity: string; moduleName: string; total: number; success: number; failed: number; rowCount: number; fileSize: number }>();
+  const entityMap = new Map<
+    string,
+    {
+      entity: string;
+      moduleName: string;
+      total: number;
+      success: number;
+      failed: number;
+      rowCount: number;
+      fileSize: number;
+    }
+  >();
   for (const job of jobs) {
-    const row = entityMap.get(job.entity) ?? { entity: job.entity, moduleName: job.moduleName, total: 0, success: 0, failed: 0, rowCount: 0, fileSize: 0 };
+    const row = entityMap.get(job.entity) ?? {
+      entity: job.entity,
+      moduleName: job.moduleName,
+      total: 0,
+      success: 0,
+      failed: 0,
+      rowCount: 0,
+      fileSize: 0,
+    };
     row.total += 1;
     if (job.status === 'success' || job.status === 'expired') row.success += 1;
     if (job.status === 'failed') row.failed += 1;
@@ -347,7 +399,12 @@ function buildMockExportStats(): ExportJobStats {
   const submitterMap = new Map<string, { userId: number | null; username: string; count: number; failed: number }>();
   for (const job of jobs) {
     const key = String(job.createdBy ?? 'system');
-    const row = submitterMap.get(key) ?? { userId: job.createdBy, username: job.createdByName ?? '系统', count: 0, failed: 0 };
+    const row = submitterMap.get(key) ?? {
+      userId: job.createdBy,
+      username: job.createdByName ?? '系统',
+      count: 0,
+      failed: 0,
+    };
     row.count += 1;
     if (job.status === 'failed') row.failed += 1;
     submitterMap.set(key, row);
@@ -370,13 +427,19 @@ function buildMockExportStats(): ExportJobStats {
         date: mockDateOffset(-(13 - index)),
         submitted,
         failed: dailyFailed,
-        success: Math.max(submitted - dailyFailed - (index === 13 ? (counts.pending ?? 0) + (counts.running ?? 0) : 0), 0),
+        success: Math.max(
+          submitted - dailyFailed - (index === 13 ? (counts.pending ?? 0) + (counts.running ?? 0) : 0),
+          0,
+        ),
       };
     }),
     hourly: Array.from({ length: 24 }, (_, index) => {
       const submitted = [0, 0, 1, 0, 0, 0, 0, 2, 3, 5, 4, 2, 1, 2, 4, 3, 2, 1, 0, 1, 0, 0, 0, 0][index] ?? 0;
       return {
-        hour: dayjs().startOf('hour').subtract(23 - index, 'hour').format('YYYY-MM-DD HH:00'),
+        hour: dayjs()
+          .startOf('hour')
+          .subtract(23 - index, 'hour')
+          .format('YYYY-MM-DD HH:00'),
         submitted,
         failed: submitted > 3 ? 1 : 0,
       };
@@ -411,33 +474,55 @@ function advanceExportJobs() {
     job.startedAt ??= mockDateTime();
     job.processedRows = Math.floor((job.totalRows ?? 42) * Math.min(1, elapsed / 3000));
     if (job.status === 'success') {
-      job.rowCount = job.totalRows ?? 42; job.completedAt = mockDateTime();
-      job.fileId = '018f6f8a-0005-7000-8000-000000000005'; job.fileSize = 32768;
+      job.rowCount = job.totalRows ?? 42;
+      job.completedAt = mockDateTime();
+      job.fileId = '018f6f8a-0005-7000-8000-000000000005';
+      job.fileSize = 32768;
     }
   }
 }
 async function makeDownloadResponse(job: ExportJob) {
   if (job.entity !== 'cms.statistics' && (job.format === 'csv' || job.format === 'xlsx')) {
-    return mockTableFile([['ID', '用户名', '昵称'], [1, 'admin', '管理员']], job.format, job.filename ?? 'export.' + job.format);
+    return mockTableFile(
+      [
+        ['ID', '用户名', '昵称'],
+        [1, 'admin', '管理员'],
+      ],
+      job.format,
+      job.filename ?? 'export.' + job.format,
+    );
   }
   if (job.entity === 'cms.statistics') {
     const metricKeys = Object.keys(CMS_STAT_METRIC_LABELS) as (keyof typeof CMS_STAT_METRIC_LABELS)[];
-    const table = [['分组名称', ...metricKeys.map(key => CMS_STAT_METRIC_LABELS[key]), '统计时区', '口径版本'],
-      ...(statsSnapshots.get(job.id) ?? []).map(row => [row.label, ...metricKeys.map(key => isCmsStatMetricAvailable(row, key) ? row[key] : ''), String(job.query.timeZone), CMS_STAT_REPORT_VERSION])];
-    return mockTableFile(table, job.format === 'csv' ? 'csv' : 'xlsx', job.filename ?? `cms-statistics-${job.id}.${job.format}`);
+    const table = [
+      ['分组名称', ...metricKeys.map((key) => CMS_STAT_METRIC_LABELS[key]), '统计时区', '口径版本'],
+      ...(statsSnapshots.get(job.id) ?? []).map((row) => [
+        row.label,
+        ...metricKeys.map((key) => (isCmsStatMetricAvailable(row, key) ? row[key] : '')),
+        String(job.query.timeZone),
+        CMS_STAT_REPORT_VERSION,
+      ]),
+    ];
+    return mockTableFile(
+      table,
+      job.format === 'csv' ? 'csv' : 'xlsx',
+      job.filename ?? `cms-statistics-${job.id}.${job.format}`,
+    );
   }
-  const content = job.format === 'csv'
-    ? '\uFEFFID,用户名,昵称\n1,admin,管理员\n'
-    : job.format === 'pdf'
-      ? '%PDF-1.4\n% Demo PDF\n'
-    : 'Demo export file';
+  const content =
+    job.format === 'csv'
+      ? '\uFEFFID,用户名,昵称\n1,admin,管理员\n'
+      : job.format === 'pdf'
+        ? '%PDF-1.4\n% Demo PDF\n'
+        : 'Demo export file';
   return new Response(content, {
     headers: {
-      'Content-Type': job.format === 'csv'
-        ? 'text/csv; charset=utf-8'
-        : job.format === 'pdf'
-          ? 'application/pdf'
-          : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      'Content-Type':
+        job.format === 'csv'
+          ? 'text/csv; charset=utf-8'
+          : job.format === 'pdf'
+            ? 'application/pdf'
+            : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
       'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(job.filename ?? `export-${job.id}.${job.format}`)}`,
     },
   });
@@ -447,21 +532,47 @@ const presets: ExportPreset[] = [];
 export const exportJobsHandlers = [
   mock(exportPresetContract.listPresets, ({ ok }) => ok(presets)),
   mock(exportPresetContract.createPreset, ({ body, ok }) => {
-    const row: ExportPreset = { ...body, id: presets.length + 1, createdBy: 1, createdAt: mockDateTime(), nextRunAt: body.cron ? mockDateTimeOffset(86400000) : null, lastJobId: null, lastError: null, canManage: true };
+    const row: ExportPreset = {
+      ...body,
+      id: presets.length + 1,
+      createdBy: 1,
+      createdAt: mockDateTime(),
+      nextRunAt: body.cron ? mockDateTimeOffset(86400000) : null,
+      lastJobId: null,
+      lastError: null,
+      canManage: true,
+    };
     presets.push(row);
     return ok(row);
   }),
   mock(exportPresetContract.removePreset, ({ params, ok }) => {
-    const index = presets.findIndex(p => p.id === params.id);
+    const index = presets.findIndex((p) => p.id === params.id);
     if (index >= 0) presets.splice(index, 1);
     return ok(null);
   }),
   mock(exportJobContract.preview, ({ body, ok }) => {
-    const entity = entities.find(item => item.entity === body.entity);
+    const entity = entities.find((item) => item.entity === body.entity);
     if (!entity) return notFound('该实体尚未配置 Demo 导出', { status: 404 });
-    const flatten = (columns: ExportEntityMeta['columns']): ExportEntityMeta['columns'] => columns.flatMap(c => c.children?.length ? flatten(c.children) : [c]);
+    const flatten = (columns: ExportEntityMeta['columns']): ExportEntityMeta['columns'] =>
+      columns.flatMap((c) => (c.children?.length ? flatten(c.children) : [c]));
     const columns = flatten(entity.columns);
-    return ok({ entity: entity.entity, title: entity.filenamePrefix, formats: entity.formats, columns, sensitive: entity.sensitive, canExportRaw: false, maxRows: entity.execution.maxRows, syncMaxRows: entity.execution.syncMaxRows, estimatedRows: body.scope === 'filtered' ? 42 : new Set(body.rowIds?.map(String)).size, sample: [], retentionDays: 7, executionMode: entity.execution.mode === 'async' ? 'async' : 'sync', supportsRowScope: entity.renderMode === 'table' && columns.some(c => c.key === 'id'), supportsColumns: entity.renderMode === 'table', supportsPartition: entity.renderMode === 'table' && entity.entity !== 'cms.statistics' });
+    return ok({
+      entity: entity.entity,
+      title: entity.filenamePrefix,
+      formats: entity.formats,
+      columns,
+      sensitive: entity.sensitive,
+      canExportRaw: false,
+      maxRows: entity.execution.maxRows,
+      syncMaxRows: entity.execution.syncMaxRows,
+      estimatedRows: body.scope === 'filtered' ? 42 : new Set(body.rowIds?.map(String)).size,
+      sample: [],
+      retentionDays: 7,
+      executionMode: entity.execution.mode === 'async' ? 'async' : 'sync',
+      supportsRowScope: entity.renderMode === 'table' && columns.some((c) => c.key === 'id'),
+      supportsColumns: entity.renderMode === 'table',
+      supportsPartition: entity.renderMode === 'table' && entity.entity !== 'cms.statistics',
+    });
   }),
   mock(exportJobContract.entities, ({ ok }) => ok(entities)),
 
@@ -471,14 +582,20 @@ export const exportJobsHandlers = [
     advanceExportJobs();
     const rows = filterJobs(query);
     const direction = query.sortOrder === 'asc' ? 1 : -1;
-    if (query.sortBy === 'expiresAt') rows.sort((a, b) => direction * (a.expiresAt ?? '').localeCompare(b.expiresAt ?? '') || b.id - a.id);
-    else if (query.sortBy === 'fileSize') rows.sort((a, b) => direction * ((a.fileSize ?? 0) - (b.fileSize ?? 0)) || b.id - a.id);
-    else if (query.sortBy === 'createdAt') rows.sort((a, b) => direction * a.createdAt.localeCompare(b.createdAt) || b.id - a.id);
+    if (query.sortBy === 'expiresAt')
+      rows.sort((a, b) => direction * (a.expiresAt ?? '').localeCompare(b.expiresAt ?? '') || b.id - a.id);
+    else if (query.sortBy === 'fileSize')
+      rows.sort((a, b) => direction * ((a.fileSize ?? 0) - (b.fileSize ?? 0)) || b.id - a.id);
+    else if (query.sortBy === 'createdAt')
+      rows.sort((a, b) => direction * a.createdAt.localeCompare(b.createdAt) || b.id - a.id);
     else rows.sort((a, b) => b.id - a.id);
     return ok(paginate(rows));
   }),
 
-  mock(exportJobContract.detail, ({ params, ok }) => { advanceExportJobs(); return ok(requireItem(jobs, params.id, '导出任务不存在', { status: 404 })); }),
+  mock(exportJobContract.detail, ({ params, ok }) => {
+    advanceExportJobs();
+    return ok(requireItem(jobs, params.id, '导出任务不存在', { status: 404 }));
+  }),
 
   mock(exportJobContract.create, ({ body, ok }) => {
     const entity = entities.find((item) => item.entity === body.entity);
@@ -490,7 +607,9 @@ export const exportJobsHandlers = [
     const forceAsync = entity.entity === 'cms.statistics' || body.executionMode === 'async';
     const statsQuery = entity.entity === 'cms.statistics' ? cmsStatExportQuerySchema.safeParse(body.query) : null;
     if (statsQuery && !statsQuery.success) return badRequest('统计导出参数无效', { status: 400 });
-    const query = statsQuery?.success ? { ...statsQuery.data, watermark: statsQuery.data.watermark ?? new Date().toISOString() } : body.query;
+    const query = statsQuery?.success
+      ? { ...statsQuery.data, watermark: statsQuery.data.watermark ?? new Date().toISOString() }
+      : body.query;
     const rows = statsQuery?.success ? getMockCmsStatsReportRows(statsQuery.data) : null;
     const now = mockDateTime();
     const job: ExportJob = {
@@ -504,7 +623,9 @@ export const exportJobsHandlers = [
       columns: body.columns ?? null,
       scope: body.scope,
       rowIds: body.rowIds ?? null,
-      rowCount: forceAsync ? null : 42, processedRows: forceAsync ? 0 : 42, totalRows: rows?.length ?? 42,
+      rowCount: forceAsync ? null : 42,
+      processedRows: forceAsync ? 0 : 42,
+      totalRows: rows?.length ?? 42,
       fileId: forceAsync ? null : '018f6f8a-0005-7000-8000-000000000005',
       filename: `${entity.filenamePrefix}_${id}.${format}`,
       fileSize: forceAsync ? null : 32768,

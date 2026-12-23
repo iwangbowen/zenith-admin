@@ -1,8 +1,30 @@
-import type { ReportPrintCell, ReportPrintGrid, ReportPrintMerge, ReportPrintPageConfig, ReportPrintRowRange, ReportPrintSheet } from './contracts';
-import { ReportPrintValidationError, buildCellsByRow, getValue, hasDetailField, normalizeDatasetKey, normalizeRange, rangeContains, rowHeight, rowsForDataset, substituteCell } from './print-internal';
+import type {
+  ReportPrintCell,
+  ReportPrintGrid,
+  ReportPrintMerge,
+  ReportPrintPageConfig,
+  ReportPrintRowRange,
+  ReportPrintSheet,
+} from './contracts';
+import {
+  ReportPrintValidationError,
+  buildCellsByRow,
+  getValue,
+  hasDetailField,
+  normalizeDatasetKey,
+  normalizeRange,
+  rangeContains,
+  rowHeight,
+  rowsForDataset,
+  substituteCell,
+} from './print-internal';
 import type { DatasetContext, RenderedGridState, Row, TokenContext } from './print-internal';
 
-function findDetailRange(grid: ReportPrintGrid, cfg: ReportPrintPageConfig, paramNames: Set<string>): ReportPrintRowRange | null {
+function findDetailRange(
+  grid: ReportPrintGrid,
+  cfg: ReportPrintPageConfig,
+  paramNames: Set<string>,
+): ReportPrintRowRange | null {
   if (cfg.detailDirection === 'horizontal') return null;
   const cellsByRow = buildCellsByRow(grid);
   const specialRanges = [
@@ -71,7 +93,8 @@ function buildMerges(grid: ReportPrintGrid, templateRowToOutputRows: number[][])
     }
     const start = templateRowToOutputRows[merge.row]?.[0];
     const end = templateRowToOutputRows[endTemplateRow]?.[0];
-    if (start != null && end != null) merges.push({ row: start, col: merge.col, rowSpan: end - start + 1, colSpan: merge.colSpan });
+    if (start != null && end != null)
+      merges.push({ row: start, col: merge.col, rowSpan: end - start + 1, colSpan: merge.colSpan });
   }
   return merges;
 }
@@ -91,7 +114,10 @@ function renderRepeatBlockSheet(
     }
     const previous = blocks[index - 1];
     if (previous && block.range.start <= previous.range.end) {
-      throw new ReportPrintValidationError('PRINT_REPEAT_RANGE_OVERLAP', `重复块「${previous.id}」与「${block.id}」不能重叠`);
+      throw new ReportPrintValidationError(
+        'PRINT_REPEAT_RANGE_OVERLAP',
+        `重复块「${previous.id}」与「${block.id}」不能重叠`,
+      );
     }
   }
 
@@ -181,14 +207,20 @@ export function renderVerticalSheet(
 
   const baseCtx = { rows, params: params ?? {}, paramNames, datasetKey: normalizeDatasetKey(sheet.datasetKey) };
   const emitTemplateRow = (templateRow: number, ctx: TokenContext, detailRows: Row[] = []) => {
-    for (const cell of cellsByRow.get(templateRow) ?? []) outCells.push({ ...substituteCell(cell, ctx, datasetContext), row: outRow });
+    for (const cell of cellsByRow.get(templateRow) ?? [])
+      outCells.push({ ...substituteCell(cell, ctx, datasetContext), row: outRow });
     templateRowToOutputRows[templateRow].push(outRow);
     outRowHeights[outRow] = rowHeight(grid, templateRow);
     rowDetails[outRow] = detailRows;
     outRow++;
   };
 
-  const emitStaticRows = (start: number, end: number, excludes: Array<ReportPrintRowRange | null>, ctx: TokenContext) => {
+  const emitStaticRows = (
+    start: number,
+    end: number,
+    excludes: Array<ReportPrintRowRange | null>,
+    ctx: TokenContext,
+  ) => {
     for (let templateRow = start; templateRow <= end; templateRow++) {
       if (excludes.some((range) => rangeContains(range, templateRow))) continue;
       emitTemplateRow(templateRow, ctx);
@@ -207,20 +239,28 @@ export function renderVerticalSheet(
       emitTemplateRow(templateRow, emptyCtx);
     }
   } else {
-    emitStaticRows(0, detailRange.start - 1, [groupHeaderRows, groupFooterRows, pageSubtotalRows, totalRows], { ...baseCtx, row: rows[0] ?? null, groupRows: rows, pageRows: [] });
+    emitStaticRows(0, detailRange.start - 1, [groupHeaderRows, groupFooterRows, pageSubtotalRows, totalRows], {
+      ...baseCtx,
+      row: rows[0] ?? null,
+      groupRows: rows,
+      pageRows: [],
+    });
 
     if (cfg.groupByFields?.length && rows.length) {
       for (const group of groupRows(rows, cfg.groupByFields)) {
         const groupCtx: TokenContext = { ...baseCtx, row: group.rows[0] ?? null, groupRows: group.rows, pageRows: [] };
         if (groupHeaderRows) {
-          for (let templateRow = groupHeaderRows.start; templateRow <= groupHeaderRows.end; templateRow++) emitTemplateRow(templateRow, groupCtx);
+          for (let templateRow = groupHeaderRows.start; templateRow <= groupHeaderRows.end; templateRow++)
+            emitTemplateRow(templateRow, groupCtx);
         }
         for (const record of group.rows) {
           const detailCtx: TokenContext = { ...baseCtx, row: record, groupRows: group.rows, pageRows: [] };
-          for (let templateRow = detailRange.start; templateRow <= detailRange.end; templateRow++) emitTemplateRow(templateRow, detailCtx, [record]);
+          for (let templateRow = detailRange.start; templateRow <= detailRange.end; templateRow++)
+            emitTemplateRow(templateRow, detailCtx, [record]);
         }
         if (groupFooterRows) {
-          for (let templateRow = groupFooterRows.start; templateRow <= groupFooterRows.end; templateRow++) emitTemplateRow(templateRow, groupCtx);
+          for (let templateRow = groupFooterRows.start; templateRow <= groupFooterRows.end; templateRow++)
+            emitTemplateRow(templateRow, groupCtx);
         }
       }
     } else {
@@ -228,14 +268,21 @@ export function renderVerticalSheet(
       for (const record of records) {
         const detailRows = record ? [record] : [];
         const detailCtx: TokenContext = { ...baseCtx, row: record, groupRows: rows, pageRows: [] };
-        for (let templateRow = detailRange.start; templateRow <= detailRange.end; templateRow++) emitTemplateRow(templateRow, detailCtx, detailRows);
+        for (let templateRow = detailRange.start; templateRow <= detailRange.end; templateRow++)
+          emitTemplateRow(templateRow, detailCtx, detailRows);
       }
     }
 
-    emitStaticRows(detailRange.end + 1, grid.rows - 1, [groupHeaderRows, groupFooterRows, pageSubtotalRows, totalRows], { ...baseCtx, row: rows[0] ?? null, groupRows: rows, pageRows: [] });
+    emitStaticRows(
+      detailRange.end + 1,
+      grid.rows - 1,
+      [groupHeaderRows, groupFooterRows, pageSubtotalRows, totalRows],
+      { ...baseCtx, row: rows[0] ?? null, groupRows: rows, pageRows: [] },
+    );
     if (totalRows) {
       const totalCtx: TokenContext = { ...baseCtx, row: rows[0] ?? null, groupRows: rows, pageRows: [] };
-      for (let templateRow = totalRows.start; templateRow <= totalRows.end; templateRow++) emitTemplateRow(templateRow, totalCtx);
+      for (let templateRow = totalRows.start; templateRow <= totalRows.end; templateRow++)
+        emitTemplateRow(templateRow, totalCtx);
     }
   }
 
@@ -263,7 +310,15 @@ export function renderHorizontalSheet(
   const paramNames = new Set(Object.keys(params ?? {}));
   const detailCells = grid.cells.filter((cell) => hasDetailField(cell.v, paramNames));
   if (!detailCells.length) {
-    const ctx: TokenContext = { datasetKey: normalizeDatasetKey(sheet.datasetKey), row: rows[0] ?? null, rows, groupRows: rows, pageRows: [], params, paramNames };
+    const ctx: TokenContext = {
+      datasetKey: normalizeDatasetKey(sheet.datasetKey),
+      row: rows[0] ?? null,
+      rows,
+      groupRows: rows,
+      pageRows: [],
+      params,
+      paramNames,
+    };
     return {
       grid: {
         ...grid,
@@ -285,22 +340,37 @@ export function renderHorizontalSheet(
   for (const cell of grid.cells) {
     if (cell.col >= bandStart && cell.col <= bandEnd) {
       for (let index = 0; index < records.length; index++) {
-        const ctx: TokenContext = { datasetKey: normalizeDatasetKey(sheet.datasetKey), row: records[index], rows, groupRows: rows, pageRows: [], params, paramNames };
-        outCells.push({ ...substituteCell(cell, ctx, datasetContext), col: bandStart + index * bandWidth + (cell.col - bandStart) });
+        const ctx: TokenContext = {
+          datasetKey: normalizeDatasetKey(sheet.datasetKey),
+          row: records[index],
+          rows,
+          groupRows: rows,
+          pageRows: [],
+          params,
+          paramNames,
+        };
+        outCells.push({
+          ...substituteCell(cell, ctx, datasetContext),
+          col: bandStart + index * bandWidth + (cell.col - bandStart),
+        });
       }
       continue;
     }
     const shift = cell.col > bandEnd ? (records.length - 1) * bandWidth : 0;
     outCells.push({
-      ...substituteCell(cell, {
-        datasetKey: normalizeDatasetKey(sheet.datasetKey),
-        row: rows[0] ?? null,
-        rows,
-        groupRows: rows,
-        pageRows: [],
-        params,
-        paramNames,
-      }, datasetContext),
+      ...substituteCell(
+        cell,
+        {
+          datasetKey: normalizeDatasetKey(sheet.datasetKey),
+          row: rows[0] ?? null,
+          rows,
+          groupRows: rows,
+          pageRows: [],
+          params,
+          paramNames,
+        },
+        datasetContext,
+      ),
       col: cell.col + shift,
     });
   }
@@ -308,7 +378,8 @@ export function renderHorizontalSheet(
   grid.colWidths?.forEach((width, col) => {
     if (col < bandStart) outColWidths[col] = width;
     else if (col <= bandEnd) {
-      for (let index = 0; index < records.length; index++) outColWidths[bandStart + index * bandWidth + (col - bandStart)] = width;
+      for (let index = 0; index < records.length; index++)
+        outColWidths[bandStart + index * bandWidth + (col - bandStart)] = width;
     } else {
       outColWidths[col + (records.length - 1) * bandWidth] = width;
     }
@@ -317,7 +388,8 @@ export function renderHorizontalSheet(
   const merges: ReportPrintMerge[] = [];
   for (const merge of grid.merges ?? []) {
     if (merge.col >= bandStart && merge.col + merge.colSpan - 1 <= bandEnd) {
-      for (let index = 0; index < records.length; index++) merges.push({ ...merge, col: bandStart + index * bandWidth + (merge.col - bandStart) });
+      for (let index = 0; index < records.length; index++)
+        merges.push({ ...merge, col: bandStart + index * bandWidth + (merge.col - bandStart) });
       continue;
     }
     const shift = merge.col > bandEnd ? (records.length - 1) * bandWidth : 0;

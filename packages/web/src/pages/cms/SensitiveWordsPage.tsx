@@ -38,26 +38,39 @@ export default function SensitiveWordsPage() {
       title: '处理方式',
       dataIndex: 'replaceWith',
       width: 200,
-      render: (v: string | null) => (v
-        ? <Tag size="small" color="orange">替换为「{v}」</Tag>
-        : <Tag size="small" color="red">拦截提交</Tag>),
+      render: (v: string | null) =>
+        v ? (
+          <Tag size="small" color="orange">
+            替换为「{v}」
+          </Tag>
+        ) : (
+          <Tag size="small" color="red">
+            拦截提交
+          </Tag>
+        ),
     },
     createdAtColumn,
     {
-      title: '状态', dataIndex: 'status', width: 80, fixed: 'right',
+      title: '状态',
+      dataIndex: 'status',
+      width: 80,
+      fixed: 'right',
       render: renderEnabledStatusTag,
     },
     createOperationColumn<CmsSensitiveWord>({
       width: 150,
       desktopInlineKeys: ['edit', 'delete'],
-      actions: (record) => canManage ? [
-        { key: 'edit', label: '编辑', onClick: () => modal.openEdit(record) },
-        // oxlint-disable-next-line eslint-js/no-restricted-syntax -- 按权限条件拼装的动作数组，保留 createOperationColumn
-        deleteAction({
-          title: '确定要删除该敏感词吗？',
-          run: () => deleteMutation.mutateAsync([record.id]),
-        }),
-      ] : [],
+      actions: (record) =>
+        canManage
+          ? [
+              { key: 'edit', label: '编辑', onClick: () => modal.openEdit(record) },
+              // oxlint-disable-next-line eslint-js/no-restricted-syntax -- 按权限条件拼装的动作数组，保留 createOperationColumn
+              deleteAction({
+                title: '确定要删除该敏感词吗？',
+                run: () => deleteMutation.mutateAsync([record.id]),
+              }),
+            ]
+          : [],
     }),
   ];
 
@@ -69,10 +82,7 @@ export default function SensitiveWordsPage() {
         create={canManage ? <CreateButton onClick={modal.openCreate} /> : null}
       />
 
-      <ConfigurableTable<CmsSensitiveWord>
-        columns={columns}
-        {...tableProps}
-      />
+      <ConfigurableTable<CmsSensitiveWord> columns={columns} {...tableProps} />
 
       <EditFormModal modal={modal} width={480}>
         <Form.Input field="word" label="敏感词" rules={[{ required: true, message: '请输入敏感词' }]} />

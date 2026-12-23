@@ -26,25 +26,37 @@ export function useReplayStorageStats() {
 
 /** 有点击热力数据的页面清单 */
 export function useHeatmapPages(days: number, enabled = true) {
-  return useApiQuery(sessionReplayContract.heatmapPages, { query: { days } }, {
-    enabled,
-    staleTime: 60_000,
-  });
+  return useApiQuery(
+    sessionReplayContract.heatmapPages,
+    { query: { days } },
+    {
+      enabled,
+      staleTime: 60_000,
+    },
+  );
 }
 
 /** 页面点击热力聚合 */
 export function useClickHeatmap(pagePath: string, days: number, enabled = true) {
-  return useApiQuery(sessionReplayContract.heatmap, { query: { pagePath, days } }, {
-    enabled: enabled && pagePath !== '',
-  });
+  return useApiQuery(
+    sessionReplayContract.heatmap,
+    { query: { pagePath, days } },
+    {
+      enabled: enabled && pagePath !== '',
+    },
+  );
 }
 
 /** 回放访问审计（manage 权限） */
 export function useReplayAccessLogs(params: ReplayAccessLogParams, enabled = true) {
-  return useApiQuery(sessionReplayContract.accessLogs, { query: params }, {
-    placeholderData: keepPreviousData,
-    enabled,
-  });
+  return useApiQuery(
+    sessionReplayContract.accessLogs,
+    { query: params },
+    {
+      placeholderData: keepPreviousData,
+      enabled,
+    },
+  );
 }
 
 export function useReplayList(params: ReplayListParams) {
@@ -52,11 +64,15 @@ export function useReplayList(params: ReplayListParams) {
 }
 
 export function useReplayDetail(id: string | null, enabled = true) {
-  return useApiQuery(sessionReplayContract.detail, { params: { id: id ?? '' } }, {
-    enabled: enabled && id !== null,
-    // recording 会话自动追流：3s 轮询拿新分片清单，终态停止
-    refetchInterval: (query) => (query.state.data?.status === 'recording' ? 3000 : false),
-  });
+  return useApiQuery(
+    sessionReplayContract.detail,
+    { params: { id: id ?? '' } },
+    {
+      enabled: enabled && id !== null,
+      // recording 会话自动追流：3s 轮询拿新分片清单，终态停止
+      refetchInterval: (query) => (query.state.data?.status === 'recording' ? 3000 : false),
+    },
+  );
 }
 
 export function useBatchDeleteReplays() {

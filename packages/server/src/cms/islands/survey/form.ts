@@ -76,7 +76,9 @@ export function refresh(form: HTMLFormElement, state: FormState): void {
     fieldset.hidden = condHidden || pageOf(fieldset) !== current;
     fieldset.disabled = condHidden;
   }
-  for (const el of form.querySelectorAll<HTMLInputElement>('.survey-option-other input[type=radio],.survey-option-other input[type=checkbox]')) {
+  for (const el of form.querySelectorAll<HTMLInputElement>(
+    '.survey-option-other input[type=radio],.survey-option-other input[type=checkbox]',
+  )) {
     const text = el.closest('.survey-options')?.querySelector<HTMLInputElement>('.survey-other-text');
     if (!text) continue;
     text.disabled = !el.checked;
@@ -110,12 +112,16 @@ export function collect(form: HTMLFormElement, state: FormState): Record<string,
     const name = questionName(q);
     const key = String(q.id);
     if (q.type === 'matrix') {
-      const picks = [...fieldset.querySelectorAll<HTMLInputElement>('input[type=radio]')].filter((el) => el.checked).map((el) => el.value);
+      const picks = [...fieldset.querySelectorAll<HTMLInputElement>('input[type=radio]')]
+        .filter((el) => el.checked)
+        .map((el) => el.value);
       if (picks.length) answers[key] = picks;
       continue;
     }
     if (q.type === 'multiple') {
-      const values = [...fieldset.querySelectorAll<HTMLInputElement>(`input[name="${name}"]`)].filter((el) => el.checked).map((el) => otherValue(fieldset, name, el.value));
+      const values = [...fieldset.querySelectorAll<HTMLInputElement>(`input[name="${name}"]`)]
+        .filter((el) => el.checked)
+        .map((el) => otherValue(fieldset, name, el.value));
       if (values.length) answers[key] = values;
       continue;
     }
@@ -155,16 +161,21 @@ export function questionError(q: SurveyQuestion, fieldset: HTMLFieldSetElement):
   const name = questionName(q);
   if (q.type === 'matrix') {
     const rows = q.matrixRows.length;
-    const picked = [...fieldset.querySelectorAll<HTMLInputElement>('input[type=radio]')].filter((el) => el.checked).length;
+    const picked = [...fieldset.querySelectorAll<HTMLInputElement>('input[type=radio]')].filter(
+      (el) => el.checked,
+    ).length;
     if (picked === 0) return q.required ? '该题为必答题' : null;
     if (q.required && picked < rows) return '请为每一行作答';
     return null;
   }
   if (q.type === 'multiple') {
-    const values = [...fieldset.querySelectorAll<HTMLInputElement>(`input[name="${name}"]`)].filter((el) => el.checked).map((el) => el.value);
+    const values = [...fieldset.querySelectorAll<HTMLInputElement>(`input[name="${name}"]`)]
+      .filter((el) => el.checked)
+      .map((el) => el.value);
     if (values.length === 0) return q.required ? '该题为必答题' : null;
     const min = q.required ? Math.max(1, q.minChoices) : q.minChoices;
-    if (values.length < min || values.length > q.maxChoices) return `需选择 ${min}-${q.maxChoices} 项，当前 ${values.length} 项`;
+    if (values.length < min || values.length > q.maxChoices)
+      return `需选择 ${min}-${q.maxChoices} 项，当前 ${values.length} 项`;
     if (values.includes(OTHER) && otherTextMissing(fieldset, name)) return '请填写「其他」的内容';
     return null;
   }

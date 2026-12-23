@@ -3,12 +3,7 @@
  *
  * 四条真实接口形状一致，故 mock 也共用一份实现，避免四处各写一遍后口径漂移。
  */
-import {
-  departmentContract,
-  positionContract,
-  roleContract,
-  userGroupContract,
-} from '@zenith/shared/identity';
+import { departmentContract, positionContract, roleContract, userGroupContract } from '@zenith/shared/identity';
 import { mock } from '@/mocks/utils/contract';
 import { mockUsers, type MockUser } from '@/mocks/data/users';
 import { mockUserGroups } from '@/mocks/data/user-groups';
@@ -34,8 +29,7 @@ export const scopeMembersHandlers = [
   memberPreviewHandler(departmentContract.memberPreview, (u, id) => u.departmentId === id),
   memberPreviewHandler(roleContract.memberPreview, (u, id) => u.roles.some((r) => r.id === id)),
   memberPreviewHandler(positionContract.memberPreview, (u, id) => (u.positionIds ?? []).includes(id)),
-  memberPreviewHandler(
-    userGroupContract.memberPreview,
-    (u, id) => (mockUserGroups.find((g) => g.id === id)?.memberIds ?? []).includes(u.id),
+  memberPreviewHandler(userGroupContract.memberPreview, (u, id) =>
+    (mockUserGroups.find((g) => g.id === id)?.memberIds ?? []).includes(u.id),
   ),
 ];

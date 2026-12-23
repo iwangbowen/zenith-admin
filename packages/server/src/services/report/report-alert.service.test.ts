@@ -38,12 +38,18 @@ describe('aggregate', () => {
 
 describe('compare', () => {
   const cases: Array<[number, ReportAlertOp, number, boolean]> = [
-    [5, 'gt', 3, true], [3, 'gt', 3, false],
-    [3, 'gte', 3, true], [2, 'gte', 3, false],
-    [2, 'lt', 3, true], [3, 'lt', 3, false],
-    [3, 'lte', 3, true], [4, 'lte', 3, false],
-    [3, 'eq', 3, true], [3, 'eq', 4, false],
-    [3, 'neq', 4, true], [3, 'neq', 3, false],
+    [5, 'gt', 3, true],
+    [3, 'gt', 3, false],
+    [3, 'gte', 3, true],
+    [2, 'gte', 3, false],
+    [2, 'lt', 3, true],
+    [3, 'lt', 3, false],
+    [3, 'lte', 3, true],
+    [4, 'lte', 3, false],
+    [3, 'eq', 3, true],
+    [3, 'eq', 4, false],
+    [3, 'neq', 4, true],
+    [3, 'neq', 3, false],
   ];
   it.each(cases)('compare(%i, %s, %i) === %s', (value, op, threshold, expected) => {
     expect(compare(value, op, threshold)).toBe(expected);
@@ -79,8 +85,10 @@ describe('shouldNotifyTrigger（静默窗口）', () => {
 
 describe('evaluateGroups（分组维度评估）', () => {
   const rows = [
-    { dept: '技术部', v: 30 }, { dept: '技术部', v: 40 },
-    { dept: '销售部', v: 10 }, { dept: '销售部', v: 20 },
+    { dept: '技术部', v: 30 },
+    { dept: '技术部', v: 40 },
+    { dept: '销售部', v: 10 },
+    { dept: '销售部', v: 20 },
     { dept: '行政部', v: 5 },
   ];
 

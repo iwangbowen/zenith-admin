@@ -6,15 +6,49 @@ import { pipeline } from 'node:stream/promises';
 import path from 'node:path';
 import { and, asc, eq, gte, inArray, lt, notExists, or } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
-import { countUploadChunks, expectedUploadChunkSize, resolveUploadChunkSize, UPLOAD_CHUNK_MAX_BYTES, UPLOAD_MAX_CHUNKS, type FileVisibility, type InitChunkUploadInput } from '@zenith/shared/platform';
+import {
+  countUploadChunks,
+  expectedUploadChunkSize,
+  resolveUploadChunkSize,
+  UPLOAD_CHUNK_MAX_BYTES,
+  UPLOAD_MAX_CHUNKS,
+  type FileVisibility,
+  type InitChunkUploadInput,
+} from '@zenith/shared/platform';
 import { db } from '../../db';
-import { uploadSessions, uploadChunks, managedFiles, fileStorageConfigs, type FileStorageConfigRow, type UploadSessionRow } from '../../db/schema';
-import { buildUploadObjectKey, uploadObjectByConfig, extractBucketName, getDirectMultipartDriver, getMultipartDriver, headStoredObject, mapObjectAclError, resolveObjectAcl, resolvePublicAccess, readStoredFile, deleteObjectByConfig, withFileBucket } from '../../lib/file-storage';
+import {
+  uploadSessions,
+  uploadChunks,
+  managedFiles,
+  fileStorageConfigs,
+  type FileStorageConfigRow,
+  type UploadSessionRow,
+} from '../../db/schema';
+import {
+  buildUploadObjectKey,
+  uploadObjectByConfig,
+  extractBucketName,
+  getDirectMultipartDriver,
+  getMultipartDriver,
+  headStoredObject,
+  mapObjectAclError,
+  resolveObjectAcl,
+  resolvePublicAccess,
+  readStoredFile,
+  deleteObjectByConfig,
+  withFileBucket,
+} from '../../lib/file-storage';
 import { tenantCondition, getCreateTenantId } from '../../lib/tenant';
 import { currentUser } from '../../lib/context';
 import { config } from '../../config';
 import { getSettings } from '../../lib/settings';
-import { assertRestrictedStorageSafe, assertUploadSizeAllowed, assertUploadTypeAllowed, mapManagedFile, type ManagedFileUploadOptions } from './files.service';
+import {
+  assertRestrictedStorageSafe,
+  assertUploadSizeAllowed,
+  assertUploadTypeAllowed,
+  mapManagedFile,
+  type ManagedFileUploadOptions,
+} from './files.service';
 import { blobUploadTypeSource, isCompoundFile } from './upload-type';
 import { buildWhere } from '../../lib/where-helpers';
 
@@ -91,7 +125,11 @@ async function dirSize(dir: string): Promise<number> {
     const files = await fs.readdir(dir);
     let total = 0;
     for (const f of files) {
-      try { total += (await fs.stat(path.join(dir, f))).size; } catch { /* 忽略单个文件 stat 失败 */ }
+      try {
+        total += (await fs.stat(path.join(dir, f))).size;
+      } catch {
+        /* 忽略单个文件 stat 失败 */
+      }
     }
     return total;
   } catch {
@@ -100,7 +138,11 @@ async function dirSize(dir: string): Promise<number> {
 }
 
 async function getSessionConfig(storageConfigId: number) {
-  const [maybeConfig] = await db.select().from(fileStorageConfigs).where(eq(fileStorageConfigs.id, storageConfigId)).limit(1);
+  const [maybeConfig] = await db
+    .select()
+    .from(fileStorageConfigs)
+    .where(eq(fileStorageConfigs.id, storageConfigId))
+    .limit(1);
   const config = requireRow(maybeConfig, '存储配置不存在', 400);
   return config;
 }
@@ -109,13 +151,22 @@ async function abortCloudMultipart(
   session: Pick<UploadSessionRow, 'provider' | 'multipartUploadId' | 'objectKey' | 'uploadMode' | 'bucketName'>,
   config: FileStorageConfigRow | null | undefined,
 ) {
-  const driver = session.uploadMode === 'browser-direct' ? getDirectMultipartDriver(session.provider) : getMultipartDriver(session.provider);
+  const driver =
+    session.uploadMode === 'browser-direct'
+      ? getDirectMultipartDriver(session.provider)
+      : getMultipartDriver(session.provider);
   if (!driver || !session.multipartUploadId || !config) return;
-  await driver.abort(withFileBucket(session, config), session.objectKey, session.multipartUploadId).catch(() => { /* 忽略云端中止失败 */ });
+  await driver.abort(withFileBucket(session, config), session.objectKey, session.multipartUploadId).catch(() => {
+    /* 忽略云端中止失败 */
+  });
 }
 
 /** 中止会话：中止云端 multipart（尚未合并时）、删除本地临时分片、状态置 aborted */
-async function abortSession(session: UploadSessionRow, config: FileStorageConfigRow | null | undefined, opts: { multipartCompleted?: boolean } = {}) {
+async function abortSession(
+  session: UploadSessionRow,
+  config: FileStorageConfigRow | null | undefined,
+  opts: { multipartCompleted?: boolean } = {},
+) {
   if (!opts.multipartCompleted) await abortCloudMultipart(session, config);
   await db.update(uploadSessions).set({ status: 'aborted' }).where(eq(uploadSessions.id, session.id));
   await cleanupSession(session.uploadId);
@@ -132,7 +183,12 @@ function isSessionAbortedError(err: unknown): boolean {
 }
 
 /** 会话遇到不可恢复的校验失败：先中止再抛 400，避免客户端拿着「已完整」的分片反复 complete */
-async function failSession(session: UploadSessionRow, config: FileStorageConfigRow, message: string, opts: { multipartCompleted?: boolean } = {}): Promise<never> {
+async function failSession(
+  session: UploadSessionRow,
+  config: FileStorageConfigRow,
+  message: string,
+  opts: { multipartCompleted?: boolean } = {},
+): Promise<never> {
   await abortSession(session, config, opts);
   throw markSessionAborted(new HTTPException(400, { message }));
 }
@@ -152,15 +208,19 @@ async function sha256OfChunkFiles(uploadId: string, totalChunks: number) {
 
 /** 分片已直传云端，服务端没有完整内容：合并后读回一遍计算哈希 */
 async function sha256OfStoredObject(session: UploadSessionRow, config: FileStorageConfigRow) {
-  const { stream } = await readStoredFile({
-    objectKey: session.objectKey,
-    bucketName: session.bucketName,
-    provider: session.provider,
-    mimeType: session.mimeType,
-    originalName: session.fileName,
-  }, config);
+  const { stream } = await readStoredFile(
+    {
+      objectKey: session.objectKey,
+      bucketName: session.bucketName,
+      provider: session.provider,
+      mimeType: session.mimeType,
+      originalName: session.fileName,
+    },
+    config,
+  );
   const hash = createHash('sha256');
-  for await (const part of Readable.fromWeb(stream as Parameters<typeof Readable.fromWeb>[0])) hash.update(part as Buffer);
+  for await (const part of Readable.fromWeb(stream as Parameters<typeof Readable.fromWeb>[0]))
+    hash.update(part as Buffer);
   return hash.digest('hex');
 }
 
@@ -168,10 +228,16 @@ async function sha256OfStoredObject(session: UploadSessionRow, config: FileStora
 async function assertStoredObjectTypeAllowed(session: UploadSessionRow, config: FileStorageConfigRow) {
   const settings = await getSettings('files');
   if (!settings.uploadValidateType) return;
-  const { stream } = await readStoredFile({
-    objectKey: session.objectKey, bucketName: session.bucketName, provider: session.provider,
-    mimeType: session.mimeType, originalName: session.fileName,
-  }, config);
+  const { stream } = await readStoredFile(
+    {
+      objectKey: session.objectKey,
+      bucketName: session.bucketName,
+      provider: session.provider,
+      mimeType: session.mimeType,
+      originalName: session.fileName,
+    },
+    config,
+  );
   const reader = stream.getReader();
   let temporaryDirectory: string | undefined;
   try {
@@ -181,7 +247,10 @@ async function assertStoredObjectTypeAllowed(session: UploadSessionRow, config: 
     while (!done && total < 4100) {
       const result = await reader.read();
       done = result.done;
-      if (result.value) { parts.push(result.value); total += result.value.length; }
+      if (result.value) {
+        parts.push(result.value);
+        total += result.value.length;
+      }
     }
     const head = Buffer.concat(parts);
     if (!isCompoundFile(head)) {
@@ -201,9 +270,15 @@ async function assertStoredObjectTypeAllowed(session: UploadSessionRow, config: 
       }
     }
     await pipeline(Readable.from(contents()), createWriteStream(temporaryFile));
-    await assertUploadTypeAllowed(blobUploadTypeSource(await openAsBlob(temporaryFile)), session.mimeType ?? '', settings);
+    await assertUploadTypeAllowed(
+      blobUploadTypeSource(await openAsBlob(temporaryFile)),
+      session.mimeType ?? '',
+      settings,
+    );
   } finally {
-    await reader.cancel().catch(() => { /* 保留原始读取 / 校验错误 */ });
+    await reader.cancel().catch(() => {
+      /* 保留原始读取 / 校验错误 */
+    });
     reader.releaseLock();
     if (temporaryDirectory) await fs.rm(temporaryDirectory, { recursive: true, force: true });
   }
@@ -218,9 +293,14 @@ export async function initChunkUpload(input: InitChunkUploadInput, options?: Chu
 
   // 分片大小由服务端最终裁定（客户端按 init 响应中的 chunkSize 切片）：
   // 以运行时设置为基线，且保证不低于 provider 下限、总片数不超上限
-  const chunkSize = resolveUploadChunkSize(input.fileSize, Math.max(input.chunkSize, settings.chunkSizeMb * 1024 * 1024));
+  const chunkSize = resolveUploadChunkSize(
+    input.fileSize,
+    Math.max(input.chunkSize, settings.chunkSizeMb * 1024 * 1024),
+  );
   if (chunkSize === null) {
-    throw new HTTPException(400, { message: `文件过大：超过分片上传上限（${UPLOAD_MAX_CHUNKS} 片 × ${UPLOAD_CHUNK_MAX_BYTES / 1024 / 1024}MB）` });
+    throw new HTTPException(400, {
+      message: `文件过大：超过分片上传上限（${UPLOAD_MAX_CHUNKS} 片 × ${UPLOAD_CHUNK_MAX_BYTES / 1024 / 1024}MB）`,
+    });
   }
   const totalChunks = countUploadChunks(input.fileSize, chunkSize);
 
@@ -229,13 +309,18 @@ export async function initChunkUpload(input: InitChunkUploadInput, options?: Chu
     .from(fileStorageConfigs)
     .where(and(eq(fileStorageConfigs.isDefault, true), eq(fileStorageConfigs.status, 'enabled')))
     .limit(1);
-  const defaultConfig = requireRow(maybeDefaultConfig, '当前没有可用的默认文件服务，请先在文件配置中启用并设置默认服务', 400);
+  const defaultConfig = requireRow(
+    maybeDefaultConfig,
+    '当前没有可用的默认文件服务，请先在文件配置中启用并设置默认服务',
+    400,
+  );
 
   // restricted 会话必须落到私有对象：强制 private ACL + proxy 访问策略，禁止继承配置里的公共读
   if (options?.visibility === 'restricted') assertRestrictedStorageSafe(defaultConfig);
-  const uploadConfig = options?.visibility === 'restricted'
-    ? { ...defaultConfig, objectAcl: 'private' as const, accessStrategy: 'proxy' as const }
-    : defaultConfig;
+  const uploadConfig =
+    options?.visibility === 'restricted'
+      ? { ...defaultConfig, objectAcl: 'private' as const, accessStrategy: 'proxy' as const }
+      : defaultConfig;
 
   const { objectKey } = buildUploadObjectKey(input.fileName, defaultConfig.basePath);
   const uploadId = randomUUID();
@@ -243,8 +328,11 @@ export async function initChunkUpload(input: InitChunkUploadInput, options?: Chu
   // 云原生 multipart：先在云端初始化拿到 multipartUploadId；否则走本地暂存
   const driver = getMultipartDriver(uploadConfig.provider);
   const multipartUploadId = driver
-    ? await driver.init(uploadConfig, objectKey, { mimeType: input.mimeType ?? undefined, originalName: input.fileName })
-        .catch((err) => { throw mapObjectAclError(err); })
+    ? await driver
+        .init(uploadConfig, objectKey, { mimeType: input.mimeType ?? undefined, originalName: input.fileName })
+        .catch((err) => {
+          throw mapObjectAclError(err);
+        })
     : null;
 
   await db.insert(uploadSessions).values({
@@ -274,11 +362,18 @@ export async function initChunkUpload(input: InitChunkUploadInput, options?: Chu
   return { uploadId, mode: 'server-proxy' as const, chunkSize, totalChunks, received: [] as number[] };
 }
 
-export async function uploadChunk(uploadId: string, index: number, chunk: File, options: Pick<ManagedFileUploadOptions, 'skipTypeCheck'> = {}) {
+export async function uploadChunk(
+  uploadId: string,
+  index: number,
+  chunk: File,
+  options: Pick<ManagedFileUploadOptions, 'skipTypeCheck'> = {},
+) {
   const session = await ensureSession(uploadId);
   if (session.uploadMode === 'browser-direct') throw new HTTPException(404, { message: '上传会话不存在或已过期' });
   if (session.status !== 'uploading') {
-    throw new HTTPException(400, { message: session.status === 'completing' ? '上传正在合并中，不能再上传分片' : '上传会话已结束' });
+    throw new HTTPException(400, {
+      message: session.status === 'completing' ? '上传正在合并中，不能再上传分片' : '上传会话已结束',
+    });
   }
   if (!Number.isInteger(index) || index < 0 || index >= session.totalChunks) {
     throw new HTTPException(400, { message: '分片序号越界' });
@@ -286,7 +381,9 @@ export async function uploadChunk(uploadId: string, index: number, chunk: File, 
   // 声明的 fileSize 是大小上限与配额检查的依据，每一片都必须与之吻合，否则实际落地字节数可任意超出声明
   const expectedSize = expectedUploadChunkSize(session.fileSize, session.chunkSize, index);
   if (chunk.size !== expectedSize) {
-    throw new HTTPException(400, { message: `分片 ${index} 大小不匹配：期望 ${expectedSize} 字节，实际 ${chunk.size} 字节` });
+    throw new HTTPException(400, {
+      message: `分片 ${index} 大小不匹配：期望 ${expectedSize} 字节，实际 ${chunk.size} 字节`,
+    });
   }
 
   const driver = getMultipartDriver(session.provider);
@@ -302,7 +399,10 @@ export async function uploadChunk(uploadId: string, index: number, chunk: File, 
     await db
       .insert(uploadChunks)
       .values({ uploadSessionId: session.id, index, size: body.length, etag })
-      .onConflictDoUpdate({ target: [uploadChunks.uploadSessionId, uploadChunks.index], set: { size: body.length, etag } });
+      .onConflictDoUpdate({
+        target: [uploadChunks.uploadSessionId, uploadChunks.index],
+        set: { size: body.length, etag },
+      });
     return { index, receivedCount: await countReceivedChunks(session.id) };
   }
 
@@ -335,10 +435,12 @@ const COMPLETING_LEASE_MS = 30 * 60 * 1000;
 export async function completeChunkUpload(uploadId: string, options: ChunkUploadCompleteOptions = {}) {
   const user = currentUser();
   const session = await ensureSession(uploadId);
-  if (session.uploadMode === 'browser-direct' && !options.allowBrowserDirect) throw new HTTPException(404, { message: '上传会话不存在或已过期' });
+  if (session.uploadMode === 'browser-direct' && !options.allowBrowserDirect)
+    throw new HTTPException(404, { message: '上传会话不存在或已过期' });
   const leaseCutoff = new Date(Date.now() - COMPLETING_LEASE_MS);
   if (session.status === 'completed') throw new HTTPException(400, { message: '上传已完成' });
-  if (session.status === 'completing' && session.updatedAt >= leaseCutoff) throw new HTTPException(409, { message: COMPLETING_MESSAGE });
+  if (session.status === 'completing' && session.updatedAt >= leaseCutoff)
+    throw new HTTPException(409, { message: COMPLETING_MESSAGE });
   if (session.status === 'aborted') throw new HTTPException(400, { message: '上传会话已中止，请重新上传' });
 
   const chunkRows = await db
@@ -354,10 +456,15 @@ export async function completeChunkUpload(uploadId: string, options: ChunkUpload
   const [claimed] = await db
     .update(uploadSessions)
     .set({ status: 'completing' })
-    .where(and(
-      eq(uploadSessions.id, session.id),
-      or(eq(uploadSessions.status, 'uploading'), and(eq(uploadSessions.status, 'completing'), lt(uploadSessions.updatedAt, leaseCutoff))),
-    ))
+    .where(
+      and(
+        eq(uploadSessions.id, session.id),
+        or(
+          eq(uploadSessions.status, 'uploading'),
+          and(eq(uploadSessions.status, 'completing'), lt(uploadSessions.updatedAt, leaseCutoff)),
+        ),
+      ),
+    )
     .returning({ id: uploadSessions.id });
   if (!claimed) throw new HTTPException(409, { message: COMPLETING_MESSAGE });
 
@@ -387,27 +494,36 @@ async function mergeAndRegister(
   // 逐片校验之外再核对总量：声明大小写入 managed_files.size 并用于配额与上限检查，不允许与实际字节数不一致
   const receivedBytes = chunkRows.reduce((sum, row) => sum + row.size, 0);
   if (receivedBytes !== session.fileSize) {
-    await failSession(session, config, `分片总大小（${receivedBytes} 字节）与声明的文件大小（${session.fileSize} 字节）不一致`);
+    await failSession(
+      session,
+      config,
+      `分片总大小（${receivedBytes} 字节）与声明的文件大小（${session.fileSize} 字节）不一致`,
+    );
   }
   const settings = await getSettings('files');
   const expectedHash = (session.expectedHash ?? options.expectedHash)?.toLowerCase() ?? null;
   const verifyLimitBytes = settings.directUploadHashVerifyMaxMb * 1024 * 1024;
-  const skipDirectHashVerify = session.uploadMode === 'browser-direct'
-    && expectedHash !== null
-    && verifyLimitBytes > 0
-    && session.fileSize > verifyLimitBytes;
+  const skipDirectHashVerify =
+    session.uploadMode === 'browser-direct' &&
+    expectedHash !== null &&
+    verifyLimitBytes > 0 &&
+    session.fileSize > verifyLimitBytes;
   const effectiveExpectedHash = skipDirectHashVerify ? null : expectedHash;
   const needHash = effectiveExpectedHash !== null || session.computeHash || options.computeHash === true;
   const skipTypeCheck = session.skipTypeCheck || options.skipTypeCheck === true;
   let contentHash: string | null = null;
-  const driver = session.uploadMode === 'browser-direct' ? getDirectMultipartDriver(session.provider) : getMultipartDriver(session.provider);
+  const driver =
+    session.uploadMode === 'browser-direct'
+      ? getDirectMultipartDriver(session.provider)
+      : getMultipartDriver(session.provider);
 
   if (driver && session.multipartUploadId) {
     // 云原生 multipart：合并后校验完整内容，CFB 的目录可能位于首片之后。
     const parts = chunkRows.map((r) => ({ partNumber: r.index + 1, etag: r.etag ?? '' }));
     try {
       await driver.complete(config, session.objectKey, session.multipartUploadId, parts, {
-        mimeType: session.mimeType ?? undefined, originalName: session.fileName,
+        mimeType: session.mimeType ?? undefined,
+        originalName: session.fileName,
       });
     } catch (error) {
       if (session.uploadMode !== 'browser-direct') throw error;
@@ -418,18 +534,31 @@ async function mergeAndRegister(
       const head = await headStoredObject(config, session.objectKey);
       if (head.size !== session.fileSize) {
         await deleteObjectByConfig(config, session.objectKey, session.bucketName).catch(() => {});
-        await failSession(session, config, `云端对象大小校验失败（期望 ${session.fileSize} 字节，实际 ${head.size} 字节）`, { multipartCompleted: true });
+        await failSession(
+          session,
+          config,
+          `云端对象大小校验失败（期望 ${session.fileSize} 字节，实际 ${head.size} 字节）`,
+          { multipartCompleted: true },
+        );
       }
-      if (session.mimeType && head.mimeType && !head.mimeType.toLowerCase().startsWith(session.mimeType.toLowerCase())) {
+      if (
+        session.mimeType &&
+        head.mimeType &&
+        !head.mimeType.toLowerCase().startsWith(session.mimeType.toLowerCase())
+      ) {
         await deleteObjectByConfig(config, session.objectKey, session.bucketName).catch(() => {});
-        await failSession(session, config, `云端对象类型校验失败（期望 ${session.mimeType}，实际 ${head.mimeType}）`, { multipartCompleted: true });
+        await failSession(session, config, `云端对象类型校验失败（期望 ${session.mimeType}，实际 ${head.mimeType}）`, {
+          multipartCompleted: true,
+        });
       }
     }
     if (!skipTypeCheck) {
       try {
         await assertStoredObjectTypeAllowed(session, config);
       } catch (err) {
-        await deleteObjectByConfig(config, session.objectKey, session.bucketName).catch(() => { /* 清理失败不掩盖类型错误 */ });
+        await deleteObjectByConfig(config, session.objectKey, session.bucketName).catch(() => {
+          /* 清理失败不掩盖类型错误 */
+        });
         await abortSession(session, config, { multipartCompleted: true });
         throw markSessionAborted(err);
       }
@@ -437,7 +566,9 @@ async function mergeAndRegister(
     if (needHash) {
       contentHash = await sha256OfStoredObject(session, config);
       if (effectiveExpectedHash && contentHash !== effectiveExpectedHash) {
-        await deleteObjectByConfig(config, session.objectKey, session.bucketName).catch(() => { /* 对象清理失败不掩盖校验错误 */ });
+        await deleteObjectByConfig(config, session.objectKey, session.bucketName).catch(() => {
+          /* 对象清理失败不掩盖校验错误 */
+        });
         await failSession(session, config, HASH_MISMATCH_MESSAGE, { multipartCompleted: true });
       }
     }
@@ -445,31 +576,34 @@ async function mergeAndRegister(
     // 本地暂存：首片真实类型校验 + 内容哈希校验 + 按序流式合并上传
     if (!skipTypeCheck) {
       try {
-        await assertUploadTypeAllowed({
-          size: session.fileSize,
-          read: async (offset, length) => {
-            const result: Buffer[] = [];
-            let cursor = offset;
-            let remaining = length;
-            while (remaining > 0) {
-              const index = Math.floor(cursor / session.chunkSize);
-              const within = cursor % session.chunkSize;
-              const handle = await fs.open(chunkPath(uploadId, index), 'r');
-              try {
-                const take = Math.min(remaining, session.chunkSize - within);
-                const bytes = Buffer.alloc(take);
-                const { bytesRead } = await handle.read(bytes, 0, take, within);
-                if (bytesRead <= 0) throw new Error('分片内容不足');
-                result.push(bytes.subarray(0, bytesRead));
-                cursor += bytesRead;
-                remaining -= bytesRead;
-              } finally {
-                await handle.close();
+        await assertUploadTypeAllowed(
+          {
+            size: session.fileSize,
+            read: async (offset, length) => {
+              const result: Buffer[] = [];
+              let cursor = offset;
+              let remaining = length;
+              while (remaining > 0) {
+                const index = Math.floor(cursor / session.chunkSize);
+                const within = cursor % session.chunkSize;
+                const handle = await fs.open(chunkPath(uploadId, index), 'r');
+                try {
+                  const take = Math.min(remaining, session.chunkSize - within);
+                  const bytes = Buffer.alloc(take);
+                  const { bytesRead } = await handle.read(bytes, 0, take, within);
+                  if (bytesRead <= 0) throw new Error('分片内容不足');
+                  result.push(bytes.subarray(0, bytesRead));
+                  cursor += bytesRead;
+                  remaining -= bytesRead;
+                } finally {
+                  await handle.close();
+                }
               }
-            }
-            return Buffer.concat(result);
+              return Buffer.concat(result);
+            },
           },
-        }, session.mimeType ?? '');
+          session.mimeType ?? '',
+        );
       } catch (err) {
         // 类型不允许是确定性失败，继续保留会话只会让客户端反复 complete
         await abortSession(session, config);
@@ -478,7 +612,8 @@ async function mergeAndRegister(
     }
     if (needHash) {
       contentHash = await sha256OfChunkFiles(uploadId, session.totalChunks);
-      if (effectiveExpectedHash && contentHash !== effectiveExpectedHash) await failSession(session, config, HASH_MISMATCH_MESSAGE);
+      if (effectiveExpectedHash && contentHash !== effectiveExpectedHash)
+        await failSession(session, config, HASH_MISMATCH_MESSAGE);
     }
     const mergedStream = Readable.from(mergedChunkStream(uploadId, session.totalChunks));
     await uploadObjectByConfig(config, {
@@ -494,36 +629,37 @@ async function mergeAndRegister(
   // 业务会话以 init 时写入的可见性为准；通用文件中心保留调用点覆盖能力
   const visibility = session.module ? session.visibility : (options.visibility ?? session.visibility);
   const fileValues = {
-      storageConfigId: config.id,
-      storageName: config.name,
-      provider: config.provider,
-      originalName: session.fileName,
-      objectKey: session.objectKey,
-      bucketName: session.bucketName,
-      size: session.fileSize,
-      mimeType: session.mimeType,
-      extension,
-      objectAcl: session.objectAcl,
-      publicAccess: session.publicAccess,
-      accessStrategy: session.accessStrategy,
-      visibility,
-      gcState: visibility === 'restricted' ? 'orphan' : 'live',
-      orphanedAt: visibility === 'restricted' ? new Date() : null,
-      contentHash,
-      sourceModule: session.module ?? null,
-      tenantId: getCreateTenantId(user),
+    storageConfigId: config.id,
+    storageName: config.name,
+    provider: config.provider,
+    originalName: session.fileName,
+    objectKey: session.objectKey,
+    bucketName: session.bucketName,
+    size: session.fileSize,
+    mimeType: session.mimeType,
+    extension,
+    objectAcl: session.objectAcl,
+    publicAccess: session.publicAccess,
+    accessStrategy: session.accessStrategy,
+    visibility,
+    gcState: visibility === 'restricted' ? 'orphan' : 'live',
+    orphanedAt: visibility === 'restricted' ? new Date() : null,
+    contentHash,
+    sourceModule: session.module ?? null,
+    tenantId: getCreateTenantId(user),
   } satisfies typeof managedFiles.$inferInsert;
-  const created = session.uploadMode === 'browser-direct'
-    ? await db.transaction(async (tx) => {
-      const [row] = await tx.insert(managedFiles).values([fileValues]).returning();
-      await tx.update(uploadSessions).set({ status: 'completed' }).where(eq(uploadSessions.id, session.id));
-      return row;
-    })
-    : await (async () => {
-      const [row] = await db.insert(managedFiles).values([fileValues]).returning();
-      await db.update(uploadSessions).set({ status: 'completed' }).where(eq(uploadSessions.id, session.id));
-      return row;
-    })();
+  const created =
+    session.uploadMode === 'browser-direct'
+      ? await db.transaction(async (tx) => {
+          const [row] = await tx.insert(managedFiles).values([fileValues]).returning();
+          await tx.update(uploadSessions).set({ status: 'completed' }).where(eq(uploadSessions.id, session.id));
+          return row;
+        })
+      : await (async () => {
+          const [row] = await db.insert(managedFiles).values([fileValues]).returning();
+          await db.update(uploadSessions).set({ status: 'completed' }).where(eq(uploadSessions.id, session.id));
+          return row;
+        })();
   await cleanupSession(uploadId);
 
   return mapManagedFile(created, config);
@@ -531,12 +667,17 @@ async function mergeAndRegister(
 
 export async function abortChunkUpload(uploadId: string, options: { allowBrowserDirect?: boolean } = {}) {
   const session = await ensureSession(uploadId);
-  if (session.uploadMode === 'browser-direct' && !options.allowBrowserDirect) throw new HTTPException(404, { message: '上传会话不存在或已过期' });
+  if (session.uploadMode === 'browser-direct' && !options.allowBrowserDirect)
+    throw new HTTPException(404, { message: '上传会话不存在或已过期' });
   if (session.status === 'completed') throw new HTTPException(400, { message: '上传已完成，无法中止' });
   if (session.status === 'completing' && session.updatedAt >= new Date(Date.now() - COMPLETING_LEASE_MS)) {
     throw new HTTPException(409, { message: '上传正在合并中，无法中止' });
   }
-  const [config] = await db.select().from(fileStorageConfigs).where(eq(fileStorageConfigs.id, session.storageConfigId)).limit(1);
+  const [config] = await db
+    .select()
+    .from(fileStorageConfigs)
+    .where(eq(fileStorageConfigs.id, session.storageConfigId))
+    .limit(1);
   await abortSession(session, config);
 }
 
@@ -547,7 +688,9 @@ export async function abortChunkUpload(uploadId: string, options: { allowBrowser
  *    级联删除 upload_chunks 并移除临时目录——进行中的大文件只要还在持续上传就不会被误清；
  * 2. 扫描临时根目录，删除无活跃会话对应、且修改时间超过 TTL 的孤儿目录（mtime 校验避免误删进行中上传）。
  */
-export async function cleanupStaleUploadSessions(ttlHours = 24): Promise<{ staleSessions: number; orphanDirs: number; freedBytes: number }> {
+export async function cleanupStaleUploadSessions(
+  ttlHours = 24,
+): Promise<{ staleSessions: number; orphanDirs: number; freedBytes: number }> {
   const cutoff = new Date(Date.now() - ttlHours * 3600 * 1000);
   let freedBytes = 0;
 
@@ -570,15 +713,27 @@ export async function cleanupStaleUploadSessions(ttlHours = 24): Promise<{ stale
     .from(uploadSessions)
     .where(and(lt(uploadSessions.createdAt, cutoff), notExists(recentChunkExists)));
   for (const s of stale) {
-    if ((s.uploadMode === 'browser-direct' ? getDirectMultipartDriver(s.provider) : getMultipartDriver(s.provider)) && s.multipartUploadId) {
-      const [config] = await db.select().from(fileStorageConfigs).where(eq(fileStorageConfigs.id, s.storageConfigId)).limit(1);
+    if (
+      (s.uploadMode === 'browser-direct' ? getDirectMultipartDriver(s.provider) : getMultipartDriver(s.provider)) &&
+      s.multipartUploadId
+    ) {
+      const [config] = await db
+        .select()
+        .from(fileStorageConfigs)
+        .where(eq(fileStorageConfigs.id, s.storageConfigId))
+        .limit(1);
       await abortCloudMultipart(s, config);
     }
     freedBytes += await dirSize(sessionTempDir(s.uploadId));
     await cleanupSession(s.uploadId);
   }
   if (stale.length > 0) {
-    await db.delete(uploadSessions).where(inArray(uploadSessions.id, stale.map((s) => s.id)));
+    await db.delete(uploadSessions).where(
+      inArray(
+        uploadSessions.id,
+        stale.map((s) => s.id),
+      ),
+    );
   }
 
   // 2. 孤儿临时目录：磁盘上存在但无对应会话、且修改时间已超过 TTL

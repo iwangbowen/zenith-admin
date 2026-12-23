@@ -34,7 +34,21 @@ export const workflowDataSourcesHandlers = [
   ...mockResource(workflowDataSourceContract, {
     store: mockWorkflowDataSources,
     notFound: '数据源不存在',
-    create: (body, id, now): WorkflowDataSource => ({ id, name: body.name, method: body.method, url: body.url, headers: body.headers ?? null, itemsPath: body.itemsPath ?? null, valueField: body.valueField, labelField: body.labelField, keywordParam: body.keywordParam ?? null, status: body.status, remark: body.remark ?? null, createdAt: now, updatedAt: now }),
+    create: (body, id, now): WorkflowDataSource => ({
+      id,
+      name: body.name,
+      method: body.method,
+      url: body.url,
+      headers: body.headers ?? null,
+      itemsPath: body.itemsPath ?? null,
+      valueField: body.valueField,
+      labelField: body.labelField,
+      keywordParam: body.keywordParam ?? null,
+      status: body.status,
+      remark: body.remark ?? null,
+      createdAt: now,
+      updatedAt: now,
+    }),
     exclude: ['list', 'update'],
   }),
 

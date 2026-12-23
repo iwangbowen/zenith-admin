@@ -10,16 +10,18 @@ export const operationLogSearchAdapter: GlobalSearchAdapter = {
   async search({ q, limit }) {
     if (!(await hasPermission('system:log:operation'))) return [];
     const page = await listOperationLogs({ page: 1, pageSize: limit, description: q });
-    return page.list.map((log) => result({
-      type: 'operation-log',
-      id: String(log.id),
-      title: log.description,
-      subtitle: [log.module, log.method, log.path].filter(Boolean).join(' · '),
-      description: `${log.responseCode} · ${log.createdAt}`,
-      icon: 'ScrollText',
-      route: `/system/operation-logs?description=${encodeURIComponent(q)}`,
-      highlights: [{ field: 'title', text: log.description }],
-    }));
+    return page.list.map((log) =>
+      result({
+        type: 'operation-log',
+        id: String(log.id),
+        title: log.description,
+        subtitle: [log.module, log.method, log.path].filter(Boolean).join(' · '),
+        description: `${log.responseCode} · ${log.createdAt}`,
+        icon: 'ScrollText',
+        route: `/system/operation-logs?description=${encodeURIComponent(q)}`,
+        highlights: [{ field: 'title', text: log.description }],
+      }),
+    );
   },
 };
 
@@ -29,15 +31,17 @@ export const exceptionLogSearchAdapter: GlobalSearchAdapter = {
   async search({ q, limit }) {
     if (!(await hasPermission('system:exception-log:list'))) return [];
     const page = await listExceptionGroups({ page: 1, pageSize: limit, keyword: q });
-    return page.list.map((group) => result({
-      type: 'exception-log',
-      id: String(group.id),
-      title: group.message,
-      subtitle: [group.errorType, group.level].filter(Boolean).join(' · '),
-      description: group.status,
-      icon: 'TriangleAlert',
-      route: `/system/exception-logs?issue=${group.id}`,
-      highlights: [{ field: 'title', text: group.message }],
-    }));
+    return page.list.map((group) =>
+      result({
+        type: 'exception-log',
+        id: String(group.id),
+        title: group.message,
+        subtitle: [group.errorType, group.level].filter(Boolean).join(' · '),
+        description: group.status,
+        icon: 'TriangleAlert',
+        route: `/system/exception-logs?issue=${group.id}`,
+        highlights: [{ field: 'title', text: group.message }],
+      }),
+    );
   },
 };

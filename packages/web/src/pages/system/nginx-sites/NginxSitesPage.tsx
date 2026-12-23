@@ -110,7 +110,9 @@ export default function NginxSitesPage() {
   const filteredSites = useMemo(() => {
     const kw = submittedParams.keyword.trim().toLowerCase();
     if (!kw) return sites;
-    return sites.filter((site) => [site.name, site.serverName ?? '', site.configPath].some((value) => value.toLowerCase().includes(kw)));
+    return sites.filter((site) =>
+      [site.name, site.serverName ?? '', site.configPath].some((value) => value.toLowerCase().includes(kw)),
+    );
   }, [submittedParams.keyword, sites]);
 
   const openEditor = (name: string) => {
@@ -166,7 +168,11 @@ export default function NginxSitesPage() {
       title: 'SSL',
       dataIndex: 'sslEnabled',
       width: 90,
-      render: (value: boolean) => <Tag color={value ? 'green' : 'grey'} size="small">{value ? '已开启' : '未开启'}</Tag>,
+      render: (value: boolean) => (
+        <Tag color={value ? 'green' : 'grey'} size="small">
+          {value ? '已开启' : '未开启'}
+        </Tag>
+      ),
     },
     createdAtColumn as ColumnProps<NginxSite>,
     {
@@ -174,7 +180,11 @@ export default function NginxSitesPage() {
       dataIndex: 'enabled',
       width: 100,
       fixed: 'right',
-      render: (value: boolean) => <Tag color={value ? 'green' : 'grey'} size="small">{value ? '启用' : '禁用'}</Tag>,
+      render: (value: boolean) => (
+        <Tag color={value ? 'green' : 'grey'} size="small">
+          {value ? '启用' : '禁用'}
+        </Tag>
+      ),
     },
     createOperationColumn<NginxSite>({
       width: 210,
@@ -183,19 +193,23 @@ export default function NginxSitesPage() {
         {
           key: 'edit',
           label: '查看/编辑',
-          onClick: () => { openEditor(record.name); },
+          onClick: () => {
+            openEditor(record.name);
+          },
         },
         {
           key: 'accessLog',
           label: '访问日志',
           hidden: !record.accessLog,
-          onClick: () => void navigate({ href: `/system/log-viewer?path=${encodeURIComponent(record.accessLog as string)}` }),
+          onClick: () =>
+            void navigate({ href: `/system/log-viewer?path=${encodeURIComponent(record.accessLog as string)}` }),
         },
         {
           key: 'errorLog',
           label: '错误日志',
           hidden: !record.errorLog,
-          onClick: () => void navigate({ href: `/system/log-viewer?path=${encodeURIComponent(record.errorLog as string)}` }),
+          onClick: () =>
+            void navigate({ href: `/system/log-viewer?path=${encodeURIComponent(record.errorLog as string)}` }),
         },
         {
           key: 'ssl',
@@ -208,7 +222,9 @@ export default function NginxSitesPage() {
           label: record.enabled ? '禁用' : '启用',
           loading: actionMutation.isPending && actionMutation.variables?.name === record.name,
           hidden: !canManage,
-          onClick: () => { void handleAction(record.name, record.enabled ? 'disable' : 'enable'); },
+          onClick: () => {
+            void handleAction(record.name, record.enabled ? 'disable' : 'enable');
+          },
         },
         {
           ...deleteAction({
@@ -237,27 +253,43 @@ export default function NginxSitesPage() {
       )}
 
       <div style={{ marginBottom: 16 }}>
-        {overviewQuery.isLoading ? <StatGridSkeleton count={6} minItemWidth={210} /> : (
-        <StatGrid minItemWidth={210}>
-          <StatCard
-            title="安装状态"
-            value={info?.installed ? '已安装' : '未安装'}
-            accent={info?.installed ? 'var(--semi-color-success)' : 'var(--semi-color-text-2)'}
-          />
-          <StatCard
-            title="运行状态"
-            value={runningTag.text}
-            accent={runningTag.color === 'green'
-              ? 'var(--semi-color-success)'
-              : runningTag.color === 'red'
-                ? 'var(--semi-color-danger)'
-                : 'var(--semi-color-text-2)'}
-          />
-          <StatCard title="版本" value={info?.version ?? EMPTY_PLACEHOLDER} />
-          <StatCard title="主配置" value={info?.configPath ? '已发现' : EMPTY_PLACEHOLDER} sub={info?.configPath ?? undefined} />
-          <StatCard title="站点配置目录" value={info?.sitesAvailable ? '已发现' : EMPTY_PLACEHOLDER} sub={info?.sitesAvailable ?? undefined} />
-          <StatCard title="启用目录" value={info?.sitesEnabled ? '已发现' : EMPTY_PLACEHOLDER} sub={info?.sitesEnabled ?? undefined} />
-        </StatGrid>
+        {overviewQuery.isLoading ? (
+          <StatGridSkeleton count={6} minItemWidth={210} />
+        ) : (
+          <StatGrid minItemWidth={210}>
+            <StatCard
+              title="安装状态"
+              value={info?.installed ? '已安装' : '未安装'}
+              accent={info?.installed ? 'var(--semi-color-success)' : 'var(--semi-color-text-2)'}
+            />
+            <StatCard
+              title="运行状态"
+              value={runningTag.text}
+              accent={
+                runningTag.color === 'green'
+                  ? 'var(--semi-color-success)'
+                  : runningTag.color === 'red'
+                    ? 'var(--semi-color-danger)'
+                    : 'var(--semi-color-text-2)'
+              }
+            />
+            <StatCard title="版本" value={info?.version ?? EMPTY_PLACEHOLDER} />
+            <StatCard
+              title="主配置"
+              value={info?.configPath ? '已发现' : EMPTY_PLACEHOLDER}
+              sub={info?.configPath ?? undefined}
+            />
+            <StatCard
+              title="站点配置目录"
+              value={info?.sitesAvailable ? '已发现' : EMPTY_PLACEHOLDER}
+              sub={info?.sitesAvailable ?? undefined}
+            />
+            <StatCard
+              title="启用目录"
+              value={info?.sitesEnabled ? '已发现' : EMPTY_PLACEHOLDER}
+              sub={info?.sitesEnabled ?? undefined}
+            />
+          </StatGrid>
         )}
       </div>
 
@@ -266,12 +298,32 @@ export default function NginxSitesPage() {
         onSearch={handleSearch}
         onReset={handleReset}
         create={canManage && <CreateButton onClick={createModal.openCreate}>新增站点</CreateButton>}
-        actions={(
+        actions={
           <>
-            {canManage && <Button type="primary" theme="light" icon={<CheckCircle size={14} />} loading={testMutation.isPending} onClick={() => void handleTest()}>测试配置</Button>}
-            {canReload && <Button type="primary" theme="light" icon={<RefreshCw size={14} />} loading={reloadMutation.isPending} onClick={() => void handleReload()}>重载 Nginx</Button>}
+            {canManage && (
+              <Button
+                type="primary"
+                theme="light"
+                icon={<CheckCircle size={14} />}
+                loading={testMutation.isPending}
+                onClick={() => void handleTest()}
+              >
+                测试配置
+              </Button>
+            )}
+            {canReload && (
+              <Button
+                type="primary"
+                theme="light"
+                icon={<RefreshCw size={14} />}
+                loading={reloadMutation.isPending}
+                onClick={() => void handleReload()}
+              >
+                重载 Nginx
+              </Button>
+            )}
           </>
-        )}
+        }
         actionTitle="Nginx 操作"
       />
 
@@ -292,10 +344,20 @@ export default function NginxSitesPage() {
           <>
             <Row gutter={16}>
               <Col span={12}>
-                <Form.Input field="name" label="站点名" placeholder="如 example.com" rules={[{ required: true, message: '请输入站点名' }]} />
+                <Form.Input
+                  field="name"
+                  label="站点名"
+                  placeholder="如 example.com"
+                  rules={[{ required: true, message: '请输入站点名' }]}
+                />
               </Col>
               <Col span={12}>
-                <Form.Input field="serverName" label="域名" placeholder="如 example.com www.example.com" rules={[{ required: true, message: '请输入域名' }]} />
+                <Form.Input
+                  field="serverName"
+                  label="域名"
+                  placeholder="如 example.com www.example.com"
+                  rules={[{ required: true, message: '请输入域名' }]}
+                />
               </Col>
             </Row>
             <Row gutter={16}>
@@ -313,9 +375,21 @@ export default function NginxSitesPage() {
               <Radio value="static">静态文件</Radio>
               <Radio value="proxy">反向代理</Radio>
             </Form.RadioGroup>
-            {values.type === 'proxy'
-              ? <Form.Input field="proxyPass" label="代理地址" placeholder="如 http://127.0.0.1:3000" rules={[{ required: true, message: '请输入反向代理地址' }]} />
-              : <Form.Input field="root" label="根目录" placeholder="如 /var/www/example.com" rules={[{ required: true, message: '请输入站点根目录' }]} />}
+            {values.type === 'proxy' ? (
+              <Form.Input
+                field="proxyPass"
+                label="代理地址"
+                placeholder="如 http://127.0.0.1:3000"
+                rules={[{ required: true, message: '请输入反向代理地址' }]}
+              />
+            ) : (
+              <Form.Input
+                field="root"
+                label="根目录"
+                placeholder="如 /var/www/example.com"
+                rules={[{ required: true, message: '请输入站点根目录' }]}
+              />
+            )}
           </>
         )}
       </EditFormModal>
@@ -325,7 +399,10 @@ export default function NginxSitesPage() {
         visible={editorVisible}
         onCancel={() => setEditorVisible(false)}
         onOk={() => void handleSaveEditor()}
-        okButtonProps={{ loading: updateMutation.isPending, disabled: detailQuery.isFetching || !editorSite || !canManage }}
+        okButtonProps={{
+          loading: updateMutation.isPending,
+          disabled: detailQuery.isFetching || !editorSite || !canManage,
+        }}
         footer={canManage && editorSite ? undefined : null}
         width={860}
       >
@@ -334,7 +411,9 @@ export default function NginxSitesPage() {
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
               <Tag color={editorSite.enabled ? 'green' : 'grey'}>{editorSite.enabled ? '启用中' : '已禁用'}</Tag>
-              <Tag color={editorSite.sslEnabled ? 'green' : 'grey'}>{editorSite.sslEnabled ? 'SSL 已开启' : 'SSL 未开启'}</Tag>
+              <Tag color={editorSite.sslEnabled ? 'green' : 'grey'}>
+                {editorSite.sslEnabled ? 'SSL 已开启' : 'SSL 未开启'}
+              </Tag>
               <Text type="secondary">{editorSite.configPath}</Text>
             </div>
             <TextArea
@@ -348,7 +427,13 @@ export default function NginxSitesPage() {
         )}
       </AppModal>
 
-      <AppModal title="配置测试结果" visible={testResult !== null} onCancel={() => setTestResult(null)} footer={null} width={760}>
+      <AppModal
+        title="配置测试结果"
+        visible={testResult !== null}
+        onCancel={() => setTestResult(null)}
+        footer={null}
+        width={760}
+      >
         {testResult && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             <Tag color={testResult.success ? 'green' : 'red'}>{testResult.success ? '测试通过' : '测试失败'}</Tag>

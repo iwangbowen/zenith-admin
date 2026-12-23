@@ -45,12 +45,16 @@ export const licenses = pgTable('licenses', {
 export type LicenseRow = typeof licenses.$inferSelect;
 
 // ─── License 事件（追加型审计日志）────────────────────────────────────────────
-export const licenseEvents = pgTable('license_events', {
-  id: idColumn(),
-  licenseId: integer(),
-  type: varchar({ length: 40 }).notNull(),
-  detail: text(),
-  createdAt: timestamptz().defaultNow().notNull(),
-}, (t) => [index('license_events_created_idx').on(t.createdAt)]);
+export const licenseEvents = pgTable(
+  'license_events',
+  {
+    id: idColumn(),
+    licenseId: integer(),
+    type: varchar({ length: 40 }).notNull(),
+    detail: text(),
+    createdAt: timestamptz().defaultNow().notNull(),
+  },
+  (t) => [index('license_events_created_idx').on(t.createdAt)],
+);
 
 export type LicenseEventRow = typeof licenseEvents.$inferSelect;

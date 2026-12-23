@@ -29,7 +29,17 @@ function CodeBlock({ code }: { code: string }) {
       >
         复制
       </Button>
-      <pre style={{ background: 'var(--semi-color-fill-0)', padding: 14, borderRadius: 'var(--semi-border-radius-medium)', overflow: 'auto', fontSize: 12, lineHeight: 1.6, margin: 0 }}>
+      <pre
+        style={{
+          background: 'var(--semi-color-fill-0)',
+          padding: 14,
+          borderRadius: 'var(--semi-border-radius-medium)',
+          overflow: 'auto',
+          fontSize: 12,
+          lineHeight: 1.6,
+          margin: 0,
+        }}
+      >
         <code>{code}</code>
       </pre>
     </div>
@@ -59,7 +69,11 @@ export default function SdkExamplesPage() {
         />
         <Space wrap align="end">
           <div>
-            <div style={{ marginBottom: 4 }}><Text type="tertiary" size="small">选择应用（自动填入 AppKey）</Text></div>
+            <div style={{ marginBottom: 4 }}>
+              <Text type="tertiary" size="small">
+                选择应用（自动填入 AppKey）
+              </Text>
+            </div>
             <Select
               placeholder="选择应用"
               style={{ width: 240 }}
@@ -69,17 +83,29 @@ export default function SdkExamplesPage() {
             />
           </div>
           <div>
-            <div style={{ marginBottom: 4 }}><Text type="tertiary" size="small">AppKey</Text></div>
+            <div style={{ marginBottom: 4 }}>
+              <Text type="tertiary" size="small">
+                AppKey
+              </Text>
+            </div>
             <Input value={appKey} onChange={setAppKey} style={{ width: 300 }} />
           </div>
           <div>
-            <div style={{ marginBottom: 4 }}><Text type="tertiary" size="small">AppSecret</Text></div>
+            <div style={{ marginBottom: 4 }}>
+              <Text type="tertiary" size="small">
+                AppSecret
+              </Text>
+            </div>
             <PasswordInput value={secret} onChange={setSecret} style={{ width: 300 }} />
           </div>
         </Space>
         <div style={{ marginTop: 12 }}>
-          <Text type="tertiary" size="small">网关地址：</Text>
-          <Text code copyable={{ content: base }}>{base}</Text>
+          <Text type="tertiary" size="small">
+            网关地址：
+          </Text>
+          <Text code copyable={{ content: base }}>
+            {base}
+          </Text>
         </div>
       </Card>
 
@@ -87,9 +113,13 @@ export default function SdkExamplesPage() {
         <Tabs collapsible="auto" type="line">
           {(['cURL', 'Node.js', 'Python', 'Java', 'Go'] as const).map((lang) => (
             <TabPane tab={lang} itemKey={lang} key={lang}>
-              <Title heading={6} style={{ margin: '8px 0' }}>① 签名并调用开放 API</Title>
+              <Title heading={6} style={{ margin: '8px 0' }}>
+                ① 签名并调用开放 API
+              </Title>
               <CodeBlock code={snippets[lang].call} />
-              <Title heading={6} style={{ margin: '8px 0' }}>② 校验 Webhook 签名</Title>
+              <Title heading={6} style={{ margin: '8px 0' }}>
+                ② 校验 Webhook 签名
+              </Title>
               <CodeBlock code={snippets[lang].verify} />
             </TabPane>
           ))}
@@ -101,18 +131,42 @@ export default function SdkExamplesPage() {
 
 /** 各目标语言字符串字面量转义：凭据含引号/反斜杠/换行时仍生成可运行代码 */
 function escDoubleQuotedShell(value: string): string {
-  return value.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\$/g, '\\$').replace(/`/g, '\\`').replace(/\n/g, '\\n').replace(/\r/g, '\\r');
+  return value
+    .replace(/\\/g, '\\\\')
+    .replace(/"/g, '\\"')
+    .replace(/\$/g, '\\$')
+    .replace(/`/g, '\\`')
+    .replace(/\n/g, '\\n')
+    .replace(/\r/g, '\\r');
 }
 function escSingleQuoted(value: string): string {
-  return value.replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\n/g, '\\n').replace(/\r/g, '\\r').replace(/\t/g, '\\t');
+  return value
+    .replace(/\\/g, '\\\\')
+    .replace(/'/g, "\\'")
+    .replace(/\n/g, '\\n')
+    .replace(/\r/g, '\\r')
+    .replace(/\t/g, '\\t');
 }
 function escDoubleQuotedCStyle(value: string): string {
-  return value.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\n/g, '\\n').replace(/\r/g, '\\r').replace(/\t/g, '\\t');
+  return value
+    .replace(/\\/g, '\\\\')
+    .replace(/"/g, '\\"')
+    .replace(/\n/g, '\\n')
+    .replace(/\r/g, '\\r')
+    .replace(/\t/g, '\\t');
 }
 function buildSnippets(appKey: string, secret: string, base: string, pingPath: string) {
-  const shKey = escDoubleQuotedShell(appKey), shSecret = escDoubleQuotedShell(secret), shBase = escDoubleQuotedShell(base);
-  const sqKey = escSingleQuoted(appKey), sqSecret = escSingleQuoted(secret), sqBase = escSingleQuoted(base), sqPing = escSingleQuoted(pingPath);
-  const dqKey = escDoubleQuotedCStyle(appKey), dqSecret = escDoubleQuotedCStyle(secret), dqBase = escDoubleQuotedCStyle(base), dqPing = escDoubleQuotedCStyle(pingPath);
+  const shKey = escDoubleQuotedShell(appKey),
+    shSecret = escDoubleQuotedShell(secret),
+    shBase = escDoubleQuotedShell(base);
+  const sqKey = escSingleQuoted(appKey),
+    sqSecret = escSingleQuoted(secret),
+    sqBase = escSingleQuoted(base),
+    sqPing = escSingleQuoted(pingPath);
+  const dqKey = escDoubleQuotedCStyle(appKey),
+    dqSecret = escDoubleQuotedCStyle(secret),
+    dqBase = escDoubleQuotedCStyle(base),
+    dqPing = escDoubleQuotedCStyle(pingPath);
   const curl = `#!/usr/bin/env bash
 APP_KEY="${shKey}"
 APP_SECRET="${shSecret}"
@@ -264,10 +318,10 @@ func verifyWebhook(rawBody, sigHeader, secret string) bool {
 }`;
 
   return {
-    'cURL': { call: curl, verify: curlVerify },
+    cURL: { call: curl, verify: curlVerify },
     'Node.js': { call: node, verify: nodeVerify },
-    'Python': { call: python, verify: pythonVerify },
-    'Java': { call: java, verify: javaVerify },
-    'Go': { call: go, verify: goVerify },
+    Python: { call: python, verify: pythonVerify },
+    Java: { call: java, verify: javaVerify },
+    Go: { call: go, verify: goVerify },
   };
 }

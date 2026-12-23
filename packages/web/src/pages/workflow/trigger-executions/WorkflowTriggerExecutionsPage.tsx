@@ -6,7 +6,13 @@ import { useState } from 'react';
 import { InputNumber, SideSheet, Tag, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import DateTimeText from '@/components/DateTimeText';
-import { EMPTY_PLACEHOLDER, createdAtColumn, renderCodeEllipsis, renderEllipsis, useServerTableSort } from '@/utils/table-columns';
+import {
+  EMPTY_PLACEHOLDER,
+  createdAtColumn,
+  renderCodeEllipsis,
+  renderEllipsis,
+  useServerTableSort,
+} from '@/utils/table-columns';
 import { ConfigurableTable } from '@/components/ConfigurableTable';
 import { createOperationColumn } from '@/components/ResponsiveTableActions';
 import WorkflowInstanceCell from '@/components/workflow/WorkflowInstanceCell';
@@ -41,24 +47,20 @@ const STATUS_COLORS: Record<WorkflowTriggerExecutionStatus, 'grey' | 'blue' | 'g
 };
 
 export default function WorkflowTriggerExecutionsPage() {
-
-  interface SearchParams { status?: WorkflowTriggerExecutionStatus; instanceId: number | undefined; nodeKey: string }
+  interface SearchParams {
+    status?: WorkflowTriggerExecutionStatus;
+    instanceId: number | undefined;
+    nodeKey: string;
+  }
   const defaultSearchParams: SearchParams = { status: undefined, instanceId: undefined, nodeKey: '' };
   const { sort, sortColumn, changeSort } = useServerTableSort(workflowTriggerExecutionSortFields);
-  const {
-    bind,
-    handleSearch,
-    handleReset,
-    resetPage,
-    tableProps,
-  } = useListPage({
+  const { bind, handleSearch, handleReset, resetPage, tableProps } = useListPage({
     defaults: defaultSearchParams,
     listKey: workflowTriggerExecutionKeys.lists,
     useList: useWorkflowTriggerExecutionList,
     toQuery: (s) => ({ status: s.status, instanceId: s.instanceId, nodeKey: s.nodeKey }),
     extraQuery: sort,
   });
-
 
   const [detailId, setDetailId] = useState<number | null>(null);
   const detailQuery = useWorkflowTriggerExecutionDetail(detailId, detailId !== null);
@@ -71,7 +73,20 @@ export default function WorkflowTriggerExecutionsPage() {
 
   const columns: ColumnProps<WorkflowTriggerExecution>[] = [
     { title: 'ID', dataIndex: 'id', width: 70 },
-    { title: '实例', dataIndex: 'instanceId', width: 200, render: (v: number, r) => <WorkflowInstanceCell size="small" instanceId={v} title={r.instanceTitle} showSub={false} onOpen={(id) => setDetailInstanceId(id)} /> },
+    {
+      title: '实例',
+      dataIndex: 'instanceId',
+      width: 200,
+      render: (v: number, r) => (
+        <WorkflowInstanceCell
+          size="small"
+          instanceId={v}
+          title={r.instanceTitle}
+          showSub={false}
+          onOpen={(id) => setDetailInstanceId(id)}
+        />
+      ),
+    },
     {
       title: '节点',
       dataIndex: 'nodeName',
@@ -111,7 +126,13 @@ export default function WorkflowTriggerExecutionsPage() {
       dataIndex: 'errorMessage',
       ellipsis: { showTitle: true },
       render: (v: string | null) =>
-        v ? <Typography.Text type="danger" ellipsis={{ rows: 1, showTooltip: true }}>{v}</Typography.Text> : EMPTY_PLACEHOLDER,
+        v ? (
+          <Typography.Text type="danger" ellipsis={{ rows: 1, showTooltip: true }}>
+            {v}
+          </Typography.Text>
+        ) : (
+          EMPTY_PLACEHOLDER
+        ),
     },
     { ...createdAtColumn, ...sortColumn('createdAt') },
     // 固定列必须连续贴在两端：状态若夹在中间，会被抽到右侧固定层，原位留下空洞，表头表体错位
@@ -121,15 +142,17 @@ export default function WorkflowTriggerExecutionsPage() {
       width: 100,
       fixed: 'right',
       render: (v: WorkflowTriggerExecutionStatus) => {
-        return <Tag color={STATUS_COLORS[v] ?? 'grey'} size="small">{WORKFLOW_TRIGGER_EXECUTION_STATUS_LABELS[v] ?? v}</Tag>;
+        return (
+          <Tag color={STATUS_COLORS[v] ?? 'grey'} size="small">
+            {WORKFLOW_TRIGGER_EXECUTION_STATUS_LABELS[v] ?? v}
+          </Tag>
+        );
       },
     },
     createOperationColumn<WorkflowTriggerExecution>({
       width: 100,
       desktopInlineKeys: ['detail'],
-      actions: (record) => [
-        { key: 'detail', label: '详情', onClick: () => openDetail(record) },
-      ],
+      actions: (record) => [{ key: 'detail', label: '详情', onClick: () => openDetail(record) }],
     }),
   ];
 
@@ -137,20 +160,17 @@ export default function WorkflowTriggerExecutionsPage() {
     <div className="page-container">
       <ListSearchToolbar
         keyword={<KeywordInput placeholder="节点 key" {...bind('nodeKey')} width={180} />}
-        filters={(
+        filters={
           <>
-            <StatusSelect
-              items={WORKFLOW_TRIGGER_EXECUTION_STATUS_OPTIONS}
-              {...bind('status')}
-            />
+            <StatusSelect items={WORKFLOW_TRIGGER_EXECUTION_STATUS_OPTIONS} {...bind('status')} />
             <InputNumber
-              {...bind('instanceId', (v) => typeof v === 'number' ? v : undefined)}
+              {...bind('instanceId', (v) => (typeof v === 'number' ? v : undefined))}
               placeholder="实例 ID"
               min={1}
               style={{ width: 140 }}
             />
           </>
-        )}
+        }
         onSearch={handleSearch}
         onReset={handleReset}
         filterTitle="执行记录筛选"
@@ -170,9 +190,13 @@ export default function WorkflowTriggerExecutionsPage() {
       >
         {detail && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <Row label="实例">{detail.instanceTitle ? `#${detail.instanceId} · ${detail.instanceTitle}` : `#${detail.instanceId}`}</Row>
+            <Row label="实例">
+              {detail.instanceTitle ? `#${detail.instanceId} · ${detail.instanceTitle}` : `#${detail.instanceId}`}
+            </Row>
             <Row label="任务 ID">{detail.taskId ?? EMPTY_PLACEHOLDER}</Row>
-            <Row label="节点">{detail.nodeName}（{detail.nodeKey}）</Row>
+            <Row label="节点">
+              {detail.nodeName}（{detail.nodeKey}）
+            </Row>
             <Row label="触发类型">{WORKFLOW_TRIGGER_TYPE_LABELS[detail.triggerType] ?? detail.triggerType}</Row>
             <Row label="状态">
               <Tag color={STATUS_COLORS[detail.status] ?? 'grey'} size="small">
@@ -184,15 +208,17 @@ export default function WorkflowTriggerExecutionsPage() {
             <Row label="请求方法">{detail.requestMethod ?? EMPTY_PLACEHOLDER}</Row>
             <Row label="响应码">{detail.responseStatus ?? EMPTY_PLACEHOLDER}</Row>
             <Row label="耗时">{detail.durationMs == null ? EMPTY_PLACEHOLDER : `${detail.durationMs} ms`}</Row>
-            <Row label="创建时间"><DateTimeText value={detail.createdAt} mode="absolute" /></Row>
+            <Row label="创建时间">
+              <DateTimeText value={detail.createdAt} mode="absolute" />
+            </Row>
             <CodeBlock label="请求体" content={detail.requestBody} />
             <CodeBlock label="响应体" content={detail.responseBody} />
             {detail.errorMessage && (
               <div>
-                <Typography.Text type="tertiary" size="small">错误信息</Typography.Text>
-                <TextBlock style={{ marginTop: 4, color: 'var(--semi-color-danger)' }}>
-                  {detail.errorMessage}
-                </TextBlock>
+                <Typography.Text type="tertiary" size="small">
+                  错误信息
+                </Typography.Text>
+                <TextBlock style={{ marginTop: 4, color: 'var(--semi-color-danger)' }}>{detail.errorMessage}</TextBlock>
               </div>
             )}
           </div>
@@ -211,7 +237,9 @@ export default function WorkflowTriggerExecutionsPage() {
 function Row({ label, children }: Readonly<{ label: string; children: React.ReactNode }>) {
   return (
     <div style={{ display: 'flex', gap: 12 }}>
-      <Typography.Text type="tertiary" size="small" style={{ width: 80, flexShrink: 0 }}>{label}</Typography.Text>
+      <Typography.Text type="tertiary" size="small" style={{ width: 80, flexShrink: 0 }}>
+        {label}
+      </Typography.Text>
       <Typography.Text>{children}</Typography.Text>
     </div>
   );
@@ -220,10 +248,16 @@ function Row({ label, children }: Readonly<{ label: string; children: React.Reac
 function CodeBlock({ label, content }: Readonly<{ label: string; content: string | null }>) {
   if (!content) return null;
   let pretty = content;
-  try { pretty = JSON.stringify(JSON.parse(content), null, 2); } catch { /* keep raw */ }
+  try {
+    pretty = JSON.stringify(JSON.parse(content), null, 2);
+  } catch {
+    /* keep raw */
+  }
   return (
     <div>
-      <Typography.Text type="tertiary" size="small">{label}</Typography.Text>
+      <Typography.Text type="tertiary" size="small">
+        {label}
+      </Typography.Text>
       <JsonBlock value={pretty} maxHeight={320} style={{ marginTop: 4 }} />
     </div>
   );

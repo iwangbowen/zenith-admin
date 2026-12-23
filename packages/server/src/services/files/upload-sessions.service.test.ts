@@ -36,7 +36,13 @@ vi.mock('../../db', () => {
 vi.mock('../../lib/context', () => ({ currentUser: () => ({ userId: 1, tenantId: null }) }));
 vi.mock('../../lib/tenant', () => ({ tenantCondition: () => undefined, getCreateTenantId: () => null }));
 vi.mock('../../lib/settings', () => ({
-  getSettings: vi.fn(async () => ({ uploadValidateType: true, uploadAllowedTypes: ['*'], uploadMaxSizeMb: 0, chunkThresholdMb: 5, chunkSizeMb: 5 })),
+  getSettings: vi.fn(async () => ({
+    uploadValidateType: true,
+    uploadAllowedTypes: ['*'],
+    uploadMaxSizeMb: 0,
+    chunkThresholdMb: 5,
+    chunkSizeMb: 5,
+  })),
 }));
 vi.mock('./files.service', () => ({
   assertRestrictedStorageSafe: vi.fn(),
@@ -60,11 +66,31 @@ vi.mock('../../lib/file-storage', () => ({
 }));
 
 import { db } from '../../db';
-import { deleteObjectByConfig, getDirectMultipartDriver, getMultipartDriver, headStoredObject, readStoredFile, uploadObjectByConfig } from '../../lib/file-storage';
-import { abortChunkUpload, completeChunkUpload, getUploadStatus, initChunkUpload, uploadChunk } from './upload-sessions.service';
+import {
+  deleteObjectByConfig,
+  getDirectMultipartDriver,
+  getMultipartDriver,
+  headStoredObject,
+  readStoredFile,
+  uploadObjectByConfig,
+} from '../../lib/file-storage';
+import {
+  abortChunkUpload,
+  completeChunkUpload,
+  getUploadStatus,
+  initChunkUpload,
+  uploadChunk,
+} from './upload-sessions.service';
 
 const dbMock = vi.mocked(db);
-const storage = { getMultipartDriver: vi.mocked(getMultipartDriver), getDirectMultipartDriver: vi.mocked(getDirectMultipartDriver), headStoredObject: vi.mocked(headStoredObject), uploadObjectByConfig: vi.mocked(uploadObjectByConfig), readStoredFile: vi.mocked(readStoredFile), deleteObjectByConfig: vi.mocked(deleteObjectByConfig) };
+const storage = {
+  getMultipartDriver: vi.mocked(getMultipartDriver),
+  getDirectMultipartDriver: vi.mocked(getDirectMultipartDriver),
+  headStoredObject: vi.mocked(headStoredObject),
+  uploadObjectByConfig: vi.mocked(uploadObjectByConfig),
+  readStoredFile: vi.mocked(readStoredFile),
+  deleteObjectByConfig: vi.mocked(deleteObjectByConfig),
+};
 
 // oxlint-disable-next-line typescript/no-explicit-any
 type Chain = any;
@@ -75,7 +101,8 @@ function createChain(result: unknown): Chain {
   for (const m of ['from', 'where', 'limit', 'orderBy', 'set', 'values', 'returning', 'onConflictDoUpdate']) {
     chain[m] = vi.fn(() => chain);
   }
-  chain.then = (resolve: (v: unknown) => unknown, reject?: (e: unknown) => unknown) => Promise.resolve(result).then(resolve, reject);
+  chain.then = (resolve: (v: unknown) => unknown, reject?: (e: unknown) => unknown) =>
+    Promise.resolve(result).then(resolve, reject);
   return chain;
 }
 
@@ -126,7 +153,10 @@ async function writeChunks(uploadId: string, parts: Buffer[]) {
 }
 
 async function expectHttp(promise: Promise<unknown>, status: number, messagePart?: string) {
-  const err = await promise.then(() => null, (e: unknown) => e);
+  const err = await promise.then(
+    () => null,
+    (e: unknown) => e,
+  );
   expect(err).toBeInstanceOf(HTTPException);
   expect((err as HTTPException).status).toBe(status);
   if (messagePart) expect((err as HTTPException).message).toContain(messagePart);
@@ -159,7 +189,11 @@ describe('initChunkUpload', () => {
 
   it('上调后仍超过单片上限时拒绝', async () => {
     const fileSize = UPLOAD_MAX_CHUNKS * UPLOAD_CHUNK_MAX_BYTES + 1;
-    await expectHttp(initChunkUpload({ fileName: 'too-big.bin', fileSize, chunkSize: UPLOAD_CHUNK_MIN_BYTES }), 400, '文件过大');
+    await expectHttp(
+      initChunkUpload({ fileName: 'too-big.bin', fileSize, chunkSize: UPLOAD_CHUNK_MIN_BYTES }),
+      400,
+      '文件过大',
+    );
     expect(dbMock.insert).not.toHaveBeenCalled();
   });
 });
@@ -202,7 +236,10 @@ describe('completeChunkUpload', () => {
     expect(dbMock.update).not.toHaveBeenCalled();
   });
 
-  const rows = [{ index: 0, size: UPLOAD_CHUNK_MIN_BYTES, etag: null }, { index: 1, size: 10, etag: null }];
+  const rows = [
+    { index: 0, size: UPLOAD_CHUNK_MIN_BYTES, etag: null },
+    { index: 1, size: 10, etag: null },
+  ];
 
   it('分片不完整时 400，且不抢占合并权', async () => {
     dbMock.select.mockReturnValueOnce(createChain([session()])).mockReturnValueOnce(createChain(rows.slice(0, 1)));
@@ -232,11 +269,19 @@ describe('completeChunkUpload', () => {
     const insert = createChain([{ id: 'file-1', contentHash: hash }]);
     dbMock.insert.mockReturnValueOnce(insert);
 
-    const file = await completeChunkUpload('u-3', { expectedHash: hash.toUpperCase(), skipTypeCheck: true, visibility: 'restricted' });
+    const file = await completeChunkUpload('u-3', {
+      expectedHash: hash.toUpperCase(),
+      skipTypeCheck: true,
+      visibility: 'restricted',
+    });
 
     expect(file).toMatchObject({ id: 'file-1' });
     expect(storage.uploadObjectByConfig).toHaveBeenCalledTimes(1);
-    expect(insert.values.mock.calls[0][0][0]).toMatchObject({ contentHash: hash, size: stale.fileSize, visibility: 'restricted' });
+    expect(insert.values.mock.calls[0][0][0]).toMatchObject({
+      contentHash: hash,
+      size: stale.fileSize,
+      visibility: 'restricted',
+    });
     const statuses = claim.set.mock.calls.map((c: unknown[]) => (c[0] as { status: string }).status);
     expect(statuses).toEqual(['completing', 'completed']);
     await expect(fs.stat(path.join(TEMP_ROOT, 'u-3'))).rejects.toThrow();
@@ -310,11 +355,23 @@ describe('completeChunkUpload', () => {
   });
 
   it('云端路径：合并后读回哈希不符 → 删除对象、置 aborted，但不再对已完成的 multipart 调 abort', async () => {
-    const driver = { init: vi.fn(), uploadPart: vi.fn(), complete: vi.fn(async () => undefined), abort: vi.fn(async () => undefined) };
+    const driver = {
+      init: vi.fn(),
+      uploadPart: vi.fn(),
+      complete: vi.fn(async () => undefined),
+      abort: vi.fn(async () => undefined),
+    };
     storage.getMultipartDriver.mockReturnValue(driver);
-    storage.readStoredFile.mockResolvedValue({ stream: new Blob([new Uint8Array([1, 2, 3])]).stream(), contentType: 'application/octet-stream', fileName: 'demo.bin' });
+    storage.readStoredFile.mockResolvedValue({
+      stream: new Blob([new Uint8Array([1, 2, 3])]).stream(),
+      contentType: 'application/octet-stream',
+      fileName: 'demo.bin',
+    });
     const cloud = session({ uploadId: 'u-7', provider: 's3', multipartUploadId: 'mp-1', bucketName: 'bkt' });
-    const cloudRows = [{ index: 0, size: UPLOAD_CHUNK_MIN_BYTES, etag: '"a"' }, { index: 1, size: 10, etag: '"b"' }];
+    const cloudRows = [
+      { index: 0, size: UPLOAD_CHUNK_MIN_BYTES, etag: '"a"' },
+      { index: 1, size: 10, etag: '"b"' },
+    ];
     dbMock.select
       .mockReturnValueOnce(createChain([cloud]))
       .mockReturnValueOnce(createChain(cloudRows))
@@ -324,20 +381,45 @@ describe('completeChunkUpload', () => {
 
     await expectHttp(completeChunkUpload('u-7', { expectedHash: 'e'.repeat(64), skipTypeCheck: true }), 400, 'SHA-256');
 
-    expect(driver.complete).toHaveBeenCalledWith(expect.anything(), 'uploads/demo.bin', 'mp-1', [
-      { partNumber: 1, etag: '"a"' }, { partNumber: 2, etag: '"b"' },
-    ], { mimeType: 'application/octet-stream', originalName: 'demo.bin' });
+    expect(driver.complete).toHaveBeenCalledWith(
+      expect.anything(),
+      'uploads/demo.bin',
+      'mp-1',
+      [
+        { partNumber: 1, etag: '"a"' },
+        { partNumber: 2, etag: '"b"' },
+      ],
+      { mimeType: 'application/octet-stream', originalName: 'demo.bin' },
+    );
     expect(storage.deleteObjectByConfig).toHaveBeenCalledWith(expect.anything(), 'uploads/demo.bin', 'bkt');
     expect(driver.abort).not.toHaveBeenCalled();
     expect(update.set.mock.calls.at(-1)?.[0]).toEqual({ status: 'aborted' });
   });
 
   it('浏览器直传合并后使用云端 HEAD 校验真实大小后才落库', async () => {
-    const driver = { init: vi.fn(), uploadPart: vi.fn(), complete: vi.fn(async () => undefined), abort: vi.fn(async () => undefined) };
+    const driver = {
+      init: vi.fn(),
+      uploadPart: vi.fn(),
+      complete: vi.fn(async () => undefined),
+      abort: vi.fn(async () => undefined),
+    };
     storage.getDirectMultipartDriver.mockReturnValue(driver);
-    storage.headStoredObject.mockResolvedValue({ size: UPLOAD_CHUNK_MIN_BYTES + 10, mimeType: 'application/octet-stream', etag: 'final' });
-    const browser = session({ uploadId: 'u-direct', provider: 's3', uploadMode: 'browser-direct', multipartUploadId: 'mp-direct', bucketName: 'bkt' });
-    const browserRows = [{ index: 0, size: UPLOAD_CHUNK_MIN_BYTES, etag: 'part-1' }, { index: 1, size: 10, etag: 'part-2' }];
+    storage.headStoredObject.mockResolvedValue({
+      size: UPLOAD_CHUNK_MIN_BYTES + 10,
+      mimeType: 'application/octet-stream',
+      etag: 'final',
+    });
+    const browser = session({
+      uploadId: 'u-direct',
+      provider: 's3',
+      uploadMode: 'browser-direct',
+      multipartUploadId: 'mp-direct',
+      bucketName: 'bkt',
+    });
+    const browserRows = [
+      { index: 0, size: UPLOAD_CHUNK_MIN_BYTES, etag: 'part-1' },
+      { index: 1, size: 10, etag: 'part-2' },
+    ];
     dbMock.select
       .mockReturnValueOnce(createChain([browser]))
       .mockReturnValueOnce(createChain(browserRows))
@@ -347,7 +429,9 @@ describe('completeChunkUpload', () => {
     const file = { id: 90, objectKey: 'uploads/demo.bin' };
     dbMock.insert.mockReturnValue(createChain([file]));
 
-    await expect(completeChunkUpload('u-direct', { skipTypeCheck: true, allowBrowserDirect: true })).resolves.toBe(file);
+    await expect(completeChunkUpload('u-direct', { skipTypeCheck: true, allowBrowserDirect: true })).resolves.toBe(
+      file,
+    );
 
     expect(driver.complete).toHaveBeenCalledOnce();
     expect(storage.headStoredObject).toHaveBeenCalledOnce();
@@ -356,11 +440,29 @@ describe('completeChunkUpload', () => {
   });
 
   it('浏览器直传实际对象大小不一致时删除对象且不登记文件', async () => {
-    const driver = { init: vi.fn(), uploadPart: vi.fn(), complete: vi.fn(async () => undefined), abort: vi.fn(async () => undefined) };
+    const driver = {
+      init: vi.fn(),
+      uploadPart: vi.fn(),
+      complete: vi.fn(async () => undefined),
+      abort: vi.fn(async () => undefined),
+    };
     storage.getDirectMultipartDriver.mockReturnValue(driver);
-    storage.headStoredObject.mockResolvedValue({ size: UPLOAD_CHUNK_MIN_BYTES, mimeType: 'application/octet-stream', etag: 'final' });
-    const browser = session({ uploadId: 'u-direct-bad-size', provider: 's3', uploadMode: 'browser-direct', multipartUploadId: 'mp-direct', bucketName: 'bkt' });
-    const browserRows = [{ index: 0, size: UPLOAD_CHUNK_MIN_BYTES, etag: 'part-1' }, { index: 1, size: 10, etag: 'part-2' }];
+    storage.headStoredObject.mockResolvedValue({
+      size: UPLOAD_CHUNK_MIN_BYTES,
+      mimeType: 'application/octet-stream',
+      etag: 'final',
+    });
+    const browser = session({
+      uploadId: 'u-direct-bad-size',
+      provider: 's3',
+      uploadMode: 'browser-direct',
+      multipartUploadId: 'mp-direct',
+      bucketName: 'bkt',
+    });
+    const browserRows = [
+      { index: 0, size: UPLOAD_CHUNK_MIN_BYTES, etag: 'part-1' },
+      { index: 1, size: 10, etag: 'part-2' },
+    ];
     dbMock.select
       .mockReturnValueOnce(createChain([browser]))
       .mockReturnValueOnce(createChain(browserRows))
@@ -368,7 +470,11 @@ describe('completeChunkUpload', () => {
     const update = createChain([{ id: 11 }]);
     dbMock.update.mockReturnValue(update);
 
-    await expectHttp(completeChunkUpload('u-direct-bad-size', { skipTypeCheck: true, allowBrowserDirect: true }), 400, '云端对象大小校验失败');
+    await expectHttp(
+      completeChunkUpload('u-direct-bad-size', { skipTypeCheck: true, allowBrowserDirect: true }),
+      400,
+      '云端对象大小校验失败',
+    );
 
     expect(storage.deleteObjectByConfig).toHaveBeenCalledWith(expect.anything(), 'uploads/demo.bin', 'bkt');
     expect(dbMock.insert).not.toHaveBeenCalled();

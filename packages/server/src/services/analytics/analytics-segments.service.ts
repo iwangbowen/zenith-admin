@@ -12,11 +12,28 @@ import { listRows } from '../../lib/list-query';
 import { requireFirstRow } from '../../lib/db-assert';
 import { HTTPException } from 'hono/http-exception';
 import { db } from '../../db';
-import { analyticsUserSegments, analyticsSegmentMembers, analyticsUserProfiles, memberCoupons, memberPointAccounts, memberPointBatches, members, memberTagBindings, userEvents } from '../../db/schema';
+import {
+  analyticsUserSegments,
+  analyticsSegmentMembers,
+  analyticsUserProfiles,
+  memberCoupons,
+  memberPointAccounts,
+  memberPointBatches,
+  members,
+  memberTagBindings,
+  userEvents,
+} from '../../db/schema';
 import type { AnalyticsUserSegmentRow } from '../../db/schema';
 import type { DbExecutor } from '../../db/types';
 import { analyticsContract, analyticsSegmentMemberConditionSchema } from '@zenith/shared/analytics';
-import type { AnalyticsSegmentRule, AnalyticsSegmentEventCondition, AnalyticsSegmentAttributeCondition, AnalyticsSegmentMemberCondition, CreateAnalyticsUserSegmentInput, UpdateAnalyticsUserSegmentInput } from '@zenith/shared/analytics';
+import type {
+  AnalyticsSegmentRule,
+  AnalyticsSegmentEventCondition,
+  AnalyticsSegmentAttributeCondition,
+  AnalyticsSegmentMemberCondition,
+  CreateAnalyticsUserSegmentInput,
+  UpdateAnalyticsUserSegmentInput,
+} from '@zenith/shared/analytics';
 import { formatDateTime, formatNullableDateTime, formatTimestamps } from '../../lib/datetime';
 import { buildWhere, keywordCondition } from '../../lib/where-helpers';
 import { rethrowPgUniqueViolation } from '../../lib/db-errors';
@@ -120,14 +137,18 @@ export async function ensureSegmentAccessible(id: number): Promise<AnalyticsUser
 
 /** 分群成员 distinctId 子查询（用于 IN 过滤），调用方需先 ensureSegmentAccessible 校验归属。 */
 export function segmentMemberDistinctIdSubquery(segmentId: number) {
-  return db.select({ distinctId: analyticsSegmentMembers.distinctId }).from(analyticsSegmentMembers)
+  return db
+    .select({ distinctId: analyticsSegmentMembers.distinctId })
+    .from(analyticsSegmentMembers)
     .innerJoin(analyticsUserSegments, eq(analyticsUserSegments.id, analyticsSegmentMembers.segmentId))
-    .where(and(
-      eq(analyticsSegmentMembers.segmentId, segmentId),
-      eq(analyticsUserSegments.status, 'enabled'),
-      eq(analyticsUserSegments.snapshotRuleVersion, analyticsUserSegments.ruleVersion),
-      sql`${analyticsSegmentMembers.tenantId} IS NOT DISTINCT FROM ${userEvents.tenantId}`,
-    ));
+    .where(
+      and(
+        eq(analyticsSegmentMembers.segmentId, segmentId),
+        eq(analyticsUserSegments.status, 'enabled'),
+        eq(analyticsUserSegments.snapshotRuleVersion, analyticsUserSegments.ruleVersion),
+        sql`${analyticsSegmentMembers.tenantId} IS NOT DISTINCT FROM ${userEvents.tenantId}`,
+      ),
+    );
 }
 
 export async function getSegmentDetail(id: number) {
@@ -138,13 +159,16 @@ export async function getSegmentDetail(id: number) {
 export async function createSegment(input: CreateAnalyticsUserSegmentInput) {
   validateRules(input.rules);
   try {
-    const [row] = await db.insert(analyticsUserSegments).values({
-      tenantId: currentCreateTenantId(),
-      name: input.name,
-      description: input.description ?? null,
-      rules: input.rules,
-      status: input.status ?? 'enabled',
-    }).returning();
+    const [row] = await db
+      .insert(analyticsUserSegments)
+      .values({
+        tenantId: currentCreateTenantId(),
+        name: input.name,
+        description: input.description ?? null,
+        rules: input.rules,
+        status: input.status ?? 'enabled',
+      })
+      .returning();
     return mapSegment(row);
   } catch (err) {
     rethrowPgUniqueViolation(err, '分群名称已存在');
@@ -154,20 +178,27 @@ export async function createSegment(input: CreateAnalyticsUserSegmentInput) {
 
 export async function updateSegment(id: number, input: UpdateAnalyticsUserSegmentInput) {
   const segment = await ensureSegmentExists(id);
-  if (segment.frozenAt && input.rules) throw new HTTPException(409, { message: '冻结分群的规则不可修改，请新建规则分群' });
+  if (segment.frozenAt && input.rules)
+    throw new HTTPException(409, { message: '冻结分群的规则不可修改，请新建规则分群' });
   if (input.rules) validateRules(input.rules);
   try {
-    const [row] = await db.update(analyticsUserSegments).set({
-      ...(input.name !== undefined ? { name: input.name } : {}),
-      ...(input.description !== undefined ? { description: input.description } : {}),
-      ...(input.rules !== undefined ? { rules: input.rules } : {}),
-      ...(input.rules !== undefined ? {
-        ruleVersion: sql`${analyticsUserSegments.ruleVersion} + 1`,
-        snapshotAt: null,
-        estimatedSize: 0,
-      } : {}),
-      ...(input.status !== undefined ? { status: input.status } : {}),
-    }).where(eq(analyticsUserSegments.id, id)).returning();
+    const [row] = await db
+      .update(analyticsUserSegments)
+      .set({
+        ...(input.name !== undefined ? { name: input.name } : {}),
+        ...(input.description !== undefined ? { description: input.description } : {}),
+        ...(input.rules !== undefined ? { rules: input.rules } : {}),
+        ...(input.rules !== undefined
+          ? {
+              ruleVersion: sql`${analyticsUserSegments.ruleVersion} + 1`,
+              snapshotAt: null,
+              estimatedSize: 0,
+            }
+          : {}),
+        ...(input.status !== undefined ? { status: input.status } : {}),
+      })
+      .where(eq(analyticsUserSegments.id, id))
+      .returning();
     return mapSegment(row);
   } catch (err) {
     rethrowPgUniqueViolation(err, '分群名称已存在');
@@ -236,7 +267,11 @@ function attributeFieldCondition(condition: AnalyticsSegmentAttributeCondition):
   }
   const match = ATTRIBUTE_PROPERTY_FIELD_RE.exec(condition.field);
   if (!match) throw new HTTPException(400, { message: `不支持的属性字段：${condition.field}` });
-  return buildJsonPropertyCondition(analyticsUserProfiles.properties, { key: match[1], op: condition.op, value: condition.value });
+  return buildJsonPropertyCondition(analyticsUserProfiles.properties, {
+    key: match[1],
+    op: condition.op,
+    value: condition.value,
+  });
 }
 
 function buildAttributeConditionSelect(condition: AnalyticsSegmentAttributeCondition, tenantId: number | null): SQL {
@@ -249,14 +284,19 @@ function buildAttributeConditionSelect(condition: AnalyticsSegmentAttributeCondi
 
 const DAY_MS = 86_400_000;
 
-function buildMemberConditionSelect(condition: AnalyticsSegmentMemberCondition, tenantId: number | null, now: Date): SQL {
+function buildMemberConditionSelect(
+  condition: AnalyticsSegmentMemberCondition,
+  tenantId: number | null,
+  now: Date,
+): SQL {
   const activeMember = buildWhere(
     exactTenantCondition(members.tenantId, tenantId),
     eq(members.status, 'active'),
     isNull(members.deletedAt),
   );
   const identity = sql`'m:' || ${members.id}::text`;
-  const memberSelect = (predicate: SQL | undefined) => sql`(SELECT ${identity} AS distinct_id FROM ${members} WHERE ${activeMember} AND ${predicate})`;
+  const memberSelect = (predicate: SQL | undefined) =>
+    sql`(SELECT ${identity} AS distinct_id FROM ${members} WHERE ${activeMember} AND ${predicate})`;
   switch (condition.field) {
     case 'levelId':
       return memberSelect(eq(members.levelId, condition.value));
@@ -270,21 +310,27 @@ function buildMemberConditionSelect(condition: AnalyticsSegmentMemberCondition, 
         AND ${compare(memberPointAccounts.balance, condition.value)})`;
     }
     case 'registeredWithinDays':
-      return memberSelect(and(gte(members.createdAt, new Date(now.getTime() - condition.value * DAY_MS)), lte(members.createdAt, now)));
+      return memberSelect(
+        and(gte(members.createdAt, new Date(now.getTime() - condition.value * DAY_MS)), lte(members.createdAt, now)),
+      );
     case 'pointsExpiringWithinDays': {
       const deadline = new Date(now.getTime() + condition.value * DAY_MS);
       const matchingBatch = sql`(SELECT 1 FROM ${memberPointBatches} WHERE ${and(
-        eq(memberPointBatches.memberId, members.id), gt(memberPointBatches.remaining, 0),
-        gt(memberPointBatches.expiresAt, now), lte(memberPointBatches.expiresAt, deadline),
+        eq(memberPointBatches.memberId, members.id),
+        gt(memberPointBatches.remaining, 0),
+        gt(memberPointBatches.expiresAt, now),
+        lte(memberPointBatches.expiresAt, deadline),
       )})`;
       return memberSelect(exists(matchingBatch));
     }
     case 'couponExpiringWithinDays': {
       const deadline = new Date(now.getTime() + condition.value * DAY_MS);
       const matchingCoupon = sql`(SELECT 1 FROM ${memberCoupons} WHERE ${and(
-        eq(memberCoupons.memberId, members.id), eq(memberCoupons.status, 'unused'),
+        eq(memberCoupons.memberId, members.id),
+        eq(memberCoupons.status, 'unused'),
         or(isNull(memberCoupons.validFrom), lte(memberCoupons.validFrom, now)),
-        gt(memberCoupons.expireAt, now), lte(memberCoupons.expireAt, deadline),
+        gt(memberCoupons.expireAt, now),
+        lte(memberCoupons.expireAt, deadline),
       )})`;
       return memberSelect(exists(matchingCoupon));
     }
@@ -299,9 +345,12 @@ function buildMemberConditionSelect(condition: AnalyticsSegmentMemberCondition, 
 export function buildSegmentDistinctIdSql(rules: AnalyticsSegmentRule, tenantId: number | null, now = new Date()): SQL {
   const selects = rules.conditions.map((condition) => {
     switch (condition.type) {
-      case 'event': return buildEventConditionSelect(condition, tenantId);
-      case 'attribute': return buildAttributeConditionSelect(condition, tenantId);
-      case 'member': return buildMemberConditionSelect(condition, tenantId, now);
+      case 'event':
+        return buildEventConditionSelect(condition, tenantId);
+      case 'attribute':
+        return buildAttributeConditionSelect(condition, tenantId);
+      case 'member':
+        return buildMemberConditionSelect(condition, tenantId, now);
     }
   });
   if (selects.length === 1) return selects[0];
@@ -325,14 +374,21 @@ export async function materializeSegment(segmentId: number, executor?: DbExecuto
  * 定时刷新是平台级作业（无登录用户上下文），无法走 `ensureSegmentExists` 的 tenantScope，
  * 因此拆出本函数供 cron 逐个租户的分群复用。
  */
-async function materializeSegmentRow(segment: AnalyticsUserSegmentRow, executor?: DbExecutor): Promise<{ estimatedSize: number }> {
+async function materializeSegmentRow(
+  segment: AnalyticsUserSegmentRow,
+  executor?: DbExecutor,
+): Promise<{ estimatedSize: number }> {
   if (segment.frozenAt) throw new HTTPException(409, { message: '冻结分群使用快照成员，不支持重算' });
   const segmentId = segment.id;
 
   const run = async (tx: DbExecutor) => {
-    const [current] = await tx.select({ version: analyticsUserSegments.ruleVersion })
-      .from(analyticsUserSegments).where(eq(analyticsUserSegments.id, segmentId)).for('update');
-    if (!current || current.version !== segment.ruleVersion) throw new HTTPException(409, { message: '分群规则已变更，请重新计算' });
+    const [current] = await tx
+      .select({ version: analyticsUserSegments.ruleVersion })
+      .from(analyticsUserSegments)
+      .where(eq(analyticsUserSegments.id, segmentId))
+      .for('update');
+    if (!current || current.version !== segment.ruleVersion)
+      throw new HTTPException(409, { message: '分群规则已变更，请重新计算' });
     const snapshotAt = new Date();
     const distinctIdSql = buildSegmentDistinctIdSql(segment.rules, segment.tenantId, snapshotAt);
     await tx.delete(analyticsSegmentMembers).where(eq(analyticsSegmentMembers.segmentId, segmentId));
@@ -352,12 +408,15 @@ async function materializeSegmentRow(segment: AnalyticsUserSegmentRow, executor?
       .select({ count: sql<number>`COUNT(*)::int` })
       .from(analyticsSegmentMembers)
       .where(eq(analyticsSegmentMembers.segmentId, segmentId));
-    await tx.update(analyticsUserSegments).set({
-      estimatedSize: count,
-      snapshotAt,
-      snapshotRuleVersion: segment.ruleVersion,
-      snapshotVersion: sql`${analyticsUserSegments.snapshotVersion} + 1`,
-    }).where(eq(analyticsUserSegments.id, segmentId));
+    await tx
+      .update(analyticsUserSegments)
+      .set({
+        estimatedSize: count,
+        snapshotAt,
+        snapshotRuleVersion: segment.ruleVersion,
+        snapshotVersion: sql`${analyticsUserSegments.snapshotVersion} + 1`,
+      })
+      .where(eq(analyticsUserSegments.id, segmentId));
     return { estimatedSize: count };
   };
 

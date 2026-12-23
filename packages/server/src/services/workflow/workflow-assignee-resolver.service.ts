@@ -72,24 +72,36 @@ interface DeptNode {
 
 /** 单点查部门负责人（单跳路径专用；多跳请走 DeptTree） */
 async function fetchDeptLeader(exec: DbExecutor, deptId: number, tenantId: number | null): Promise<number | null> {
-  const [row] = await exec.select({ leaderId: departments.leaderId })
-    .from(departments).where(and(eq(departments.id, deptId), exactTenantCondition(departments.tenantId, tenantId))).limit(1);
+  const [row] = await exec
+    .select({ leaderId: departments.leaderId })
+    .from(departments)
+    .where(and(eq(departments.id, deptId), exactTenantCondition(departments.tenantId, tenantId)))
+    .limit(1);
   return row?.leaderId ?? null;
 }
 
 /** 批量查多个部门的负责人（一次 IN 查询替代逐部门查询） */
-async function fetchDeptLeaders(exec: DbExecutor, deptIds: readonly number[], tenantId: number | null): Promise<number[]> {
+async function fetchDeptLeaders(
+  exec: DbExecutor,
+  deptIds: readonly number[],
+  tenantId: number | null,
+): Promise<number[]> {
   const uniq = uniquePositiveIds(deptIds);
   if (uniq.length === 0) return [];
-  const rows = await exec.select({ leaderId: departments.leaderId })
-    .from(departments).where(and(inArray(departments.id, uniq), exactTenantCondition(departments.tenantId, tenantId)));
+  const rows = await exec
+    .select({ leaderId: departments.leaderId })
+    .from(departments)
+    .where(and(inArray(departments.id, uniq), exactTenantCondition(departments.tenantId, tenantId)));
   return rows.map((r) => r.leaderId).filter((id): id is number => id !== null);
 }
 
 /** 单点查上级部门 ID；已到顶层（parentId 为 0/null）或部门不存在时返回 null */
 async function fetchDeptParent(exec: DbExecutor, deptId: number, tenantId: number | null): Promise<number | null> {
-  const [row] = await exec.select({ parentId: departments.parentId })
-    .from(departments).where(and(eq(departments.id, deptId), exactTenantCondition(departments.tenantId, tenantId))).limit(1);
+  const [row] = await exec
+    .select({ parentId: departments.parentId })
+    .from(departments)
+    .where(and(eq(departments.id, deptId), exactTenantCondition(departments.tenantId, tenantId)))
+    .limit(1);
   const parentId = row?.parentId ?? null;
   return parentId === 0 ? null : parentId;
 }
@@ -109,7 +121,8 @@ export function createDeptTree(exec: DbExecutor, tenantId: number | null) {
     nodesPromise ??= (async () => {
       const rows = await exec
         .select({ id: departments.id, parentId: departments.parentId, leaderId: departments.leaderId })
-        .from(departments).where(exactTenantCondition(departments.tenantId, tenantId));
+        .from(departments)
+        .where(exactTenantCondition(departments.tenantId, tenantId));
       const map = new Map<number, DeptNode>();
       for (const r of rows) map.set(r.id, { parentId: r.parentId, leaderId: r.leaderId });
       return map;
@@ -197,10 +210,18 @@ export type DeptTree = ReturnType<typeof createDeptTree>;
 
 /** 仅通过业务租户内的账号与部门关系解析发起人部门。 */
 async function getUserDept(exec: DbExecutor, userId: number, tenantId: number | null): Promise<number | null> {
-  const [row] = await exec.select({ deptId: users.departmentId })
-    .from(users).innerJoin(departments, eq(departments.id, users.departmentId))
-    .where(and(eq(users.id, userId), exactTenantCondition(users.tenantId, tenantId),
-      exactTenantCondition(departments.tenantId, tenantId))).limit(1);
+  const [row] = await exec
+    .select({ deptId: users.departmentId })
+    .from(users)
+    .innerJoin(departments, eq(departments.id, users.departmentId))
+    .where(
+      and(
+        eq(users.id, userId),
+        exactTenantCondition(users.tenantId, tenantId),
+        exactTenantCondition(departments.tenantId, tenantId),
+      ),
+    )
+    .limit(1);
   return row?.deptId ?? null;
 }
 
@@ -214,7 +235,9 @@ async function enabledUserIds(exec: DbExecutor, ids: readonly number[], tenantId
   const rows = await exec
     .select({ id: users.id })
     .from(users)
-    .where(and(inArray(users.id, uniq), eq(users.status, 'enabled'), optionalExactTenantCondition(users.tenantId, tenantId)));
+    .where(
+      and(inArray(users.id, uniq), eq(users.status, 'enabled'), optionalExactTenantCondition(users.tenantId, tenantId)),
+    );
   return rows.map((row) => row.id);
 }
 
@@ -276,8 +299,10 @@ async function selectableApproverWhere(
 }
 
 const selectableUserColumns = { id: users.id, nickname: users.nickname, username: users.username };
-const toSelectableUser = (row: { id: number; nickname: string | null; username: string }): WorkflowSelectableUser =>
-  ({ id: row.id, name: row.nickname ?? row.username });
+const toSelectableUser = (row: { id: number; nickname: string | null; username: string }): WorkflowSelectableUser => ({
+  id: row.id,
+  name: row.nickname ?? row.username,
+});
 
 export async function listSelectableApprovers(
   node: WorkflowNodeConfig,
@@ -308,7 +333,12 @@ export async function searchSelectableApprovers(
   const exec = executor ?? db;
   const where = await selectableApproverWhere(node, exec, search.keyword);
   if (where === null) return { items: [], truncated: false };
-  const rows = await exec.select(selectableUserColumns).from(users).where(where).orderBy(users.id).limit(search.limit + 1);
+  const rows = await exec
+    .select(selectableUserColumns)
+    .from(users)
+    .where(where)
+    .orderBy(users.id)
+    .limit(search.limit + 1);
   return { items: rows.slice(0, search.limit).map(toSelectableUser), truncated: rows.length > search.limit };
 }
 
@@ -340,12 +370,30 @@ export async function buildStarterContext(
   // 祖先链与角色/岗位三路并行；发起人无部门时完全不触碰部门表
   const [deptIds, roleRows, postRows] = await Promise.all([
     deptId ? deptTree.ancestors(deptId) : Promise.resolve<number[]>([]),
-    exec.select({ roleId: userRoles.roleId }).from(userRoles)
-      .innerJoin(roles, eq(roles.id, userRoles.roleId)).innerJoin(users, eq(users.id, userRoles.userId))
-      .where(and(eq(userRoles.userId, initiatorId), exactTenantCondition(roles.tenantId, tenantId), exactTenantCondition(users.tenantId, tenantId))),
-    exec.select({ positionId: userPositions.positionId }).from(userPositions)
-      .innerJoin(positions, eq(positions.id, userPositions.positionId)).innerJoin(users, eq(users.id, userPositions.userId))
-      .where(and(eq(userPositions.userId, initiatorId), exactTenantCondition(positions.tenantId, tenantId), exactTenantCondition(users.tenantId, tenantId))),
+    exec
+      .select({ roleId: userRoles.roleId })
+      .from(userRoles)
+      .innerJoin(roles, eq(roles.id, userRoles.roleId))
+      .innerJoin(users, eq(users.id, userRoles.userId))
+      .where(
+        and(
+          eq(userRoles.userId, initiatorId),
+          exactTenantCondition(roles.tenantId, tenantId),
+          exactTenantCondition(users.tenantId, tenantId),
+        ),
+      ),
+    exec
+      .select({ positionId: userPositions.positionId })
+      .from(userPositions)
+      .innerJoin(positions, eq(positions.id, userPositions.positionId))
+      .innerJoin(users, eq(users.id, userPositions.userId))
+      .where(
+        and(
+          eq(userPositions.userId, initiatorId),
+          exactTenantCondition(positions.tenantId, tenantId),
+          exactTenantCondition(users.tenantId, tenantId),
+        ),
+      ),
   ]);
   return {
     userId: initiatorId,
@@ -356,20 +404,39 @@ export async function buildStarterContext(
 }
 
 async function timeoutAdministratorIds(executor: DbExecutor, tenantId: number | null): Promise<number[]> {
-  const roleScope = and(eq(roles.code, tenantId === null ? SUPER_ADMIN_CODE : TENANT_ADMIN_CODE),
-    eq(roles.status, 'enabled'), exactTenantCondition(roles.tenantId, tenantId));
+  const roleScope = and(
+    eq(roles.code, tenantId === null ? SUPER_ADMIN_CODE : TENANT_ADMIN_CODE),
+    eq(roles.status, 'enabled'),
+    exactTenantCondition(roles.tenantId, tenantId),
+  );
   const userScope = and(eq(users.status, 'enabled'), exactTenantCondition(users.tenantId, tenantId));
   const [direct, grouped] = await Promise.all([
-    executor.select({ id: users.id }).from(users).innerJoin(userRoles, eq(userRoles.userId, users.id))
-      .innerJoin(roles, eq(roles.id, userRoles.roleId)).where(and(roleScope, userScope)).orderBy(asc(users.id)),
-    tenantId === null ? [] : executor.select({ id: users.id }).from(users)
-      .innerJoin(userGroupMembers, eq(userGroupMembers.userId, users.id))
-      .innerJoin(userGroups, eq(userGroups.id, userGroupMembers.groupId))
-      .innerJoin(userGroupRoles, eq(userGroupRoles.groupId, userGroups.id))
-      .innerJoin(roles, eq(roles.id, userGroupRoles.roleId))
-      .where(and(roleScope, userScope, eq(userGroups.status, 'enabled'), exactTenantCondition(userGroups.tenantId, tenantId))),
+    executor
+      .select({ id: users.id })
+      .from(users)
+      .innerJoin(userRoles, eq(userRoles.userId, users.id))
+      .innerJoin(roles, eq(roles.id, userRoles.roleId))
+      .where(and(roleScope, userScope))
+      .orderBy(asc(users.id)),
+    tenantId === null
+      ? []
+      : executor
+          .select({ id: users.id })
+          .from(users)
+          .innerJoin(userGroupMembers, eq(userGroupMembers.userId, users.id))
+          .innerJoin(userGroups, eq(userGroups.id, userGroupMembers.groupId))
+          .innerJoin(userGroupRoles, eq(userGroupRoles.groupId, userGroups.id))
+          .innerJoin(roles, eq(roles.id, userGroupRoles.roleId))
+          .where(
+            and(
+              roleScope,
+              userScope,
+              eq(userGroups.status, 'enabled'),
+              exactTenantCondition(userGroups.tenantId, tenantId),
+            ),
+          ),
   ]);
-  return [...new Set([...direct, ...grouped].map(row => row.id))].sort((a, b) => a - b);
+  return [...new Set([...direct, ...grouped].map((row) => row.id))].sort((a, b) => a - b);
 }
 
 /** 超时转交只从实例所属租户内的组织关系和可办理用户中选择。 */
@@ -385,15 +452,26 @@ export async function resolveTimeoutTransferTarget(
   async function eligible(userId: number | null, reason: string) {
     if (userId === null || examined.has(userId)) return null;
     examined.add(userId);
-    if (!await findEnabledUserInTenant(executor, userId, tenantId, executor !== db)) return null;
+    if (!(await findEnabledUserInTenant(executor, userId, tenantId, executor !== db))) return null;
     const access = await runWithFreshUserPermissions(userId, () => getUserEffectiveAccess(userId), executor);
     return access.superAdmin || access.permissions.includes('workflow:task:handle') ? { userId, reason } : null;
   }
 
-  const [department] = assigneeId === null ? [] : await executor.select({ id: departments.id, leaderId: departments.leaderId })
-    .from(users).innerJoin(departments, eq(users.departmentId, departments.id))
-    .where(and(eq(users.id, assigneeId), exactTenantCondition(users.tenantId, tenantId),
-      exactTenantCondition(departments.tenantId, tenantId))).limit(1);
+  const [department] =
+    assigneeId === null
+      ? []
+      : await executor
+          .select({ id: departments.id, leaderId: departments.leaderId })
+          .from(users)
+          .innerJoin(departments, eq(users.departmentId, departments.id))
+          .where(
+            and(
+              eq(users.id, assigneeId),
+              exactTenantCondition(users.tenantId, tenantId),
+              exactTenantCondition(departments.tenantId, tenantId),
+            ),
+          )
+          .limit(1);
   if (department) {
     const headId = department.leaderId;
     const deptTree = createDeptTree(executor, tenantId);
@@ -414,13 +492,13 @@ export async function resolveTimeoutTransferTarget(
 export async function resolveAdminUserId(tenantId: number | null, executor?: DbExecutor): Promise<number | null> {
   const exec = executor ?? db;
   const scope = and(eq(users.status, 'enabled'), exactTenantCondition(users.tenantId, tenantId));
-  const [admin] = await exec.select({ id: users.id }).from(users)
+  const [admin] = await exec
+    .select({ id: users.id })
+    .from(users)
     .where(and(eq(users.username, 'admin'), scope))
     .limit(1);
   if (admin) return admin.id;
-  const [firstEnabled] = await exec.select({ id: users.id }).from(users)
-    .where(scope)
-    .limit(1);
+  const [firstEnabled] = await exec.select({ id: users.id }).from(users).where(scope).limit(1);
   return firstEnabled?.id ?? null;
 }
 
@@ -434,7 +512,7 @@ export const ASSIGNEE_EXPR_ROOTS = ['form', 'starter'] as const;
  */
 function evalAssigneeExpression(
   expr: string,
-  ctx: { form: Record<string, unknown>; starter: { id: number }; },
+  ctx: { form: Record<string, unknown>; starter: { id: number } },
 ): number[] {
   try {
     const v = evaluateExpression(expr, { form: ctx.form, starter: ctx.starter });
@@ -454,10 +532,7 @@ function evalAssigneeExpression(
 }
 
 /** 将节点配置解析为去重后的用户 ID 数组 */
-export async function resolveAssigneeIds(
-  node: WorkflowNodeConfig,
-  ctx: ResolveAssigneeContext,
-): Promise<number[]> {
+export async function resolveAssigneeIds(node: WorkflowNodeConfig, ctx: ResolveAssigneeContext): Promise<number[]> {
   const exec = ctx.executor ?? db;
   const type = node.assigneeType;
   if (!type) return [];
@@ -507,8 +582,10 @@ export async function resolveAssigneeIds(
         if (hasScoped) {
           const userIds = [...new Set(memberRows.map((r) => r.userId))];
           if (userIds.length > 0) {
-            const rows = await exec.select({ id: users.id, deptId: users.departmentId })
-              .from(users).where(inArray(users.id, userIds));
+            const rows = await exec
+              .select({ id: users.id, deptId: users.departmentId })
+              .from(users)
+              .where(inArray(users.id, userIds));
             rows.forEach((r) => userDeptMap.set(r.id, r.deptId));
           }
         }
@@ -589,11 +666,7 @@ export async function resolveAssigneeIds(
         const rows = await exec
           .select({ id: users.id })
           .from(users)
-          .where(and(
-            eq(users.departmentId, deptId),
-            eq(users.status, 'enabled'),
-            isNotNull(users.id),
-          ));
+          .where(and(eq(users.departmentId, deptId), eq(users.status, 'enabled'), isNotNull(users.id)));
         rows.forEach((r) => result.add(r.id));
       }
       break;
@@ -618,7 +691,9 @@ export async function resolveAssigneeIds(
         if (leader) {
           result.add(leader);
           if (endType === 'role' && endRoleId) {
-            const [hit] = await exec.select({ id: userRoles.userId }).from(userRoles)
+            const [hit] = await exec
+              .select({ id: userRoles.userId })
+              .from(userRoles)
               .where(and(eq(userRoles.userId, leader), eq(userRoles.roleId, endRoleId)))
               .limit(1);
             if (hit) break;
@@ -663,13 +738,19 @@ export async function resolveAssigneeIds(
     case 'nodeApprover': {
       const nodeKey = node.nodeApproverNodeId;
       if (!nodeKey || !ctx.instanceId) break;
-      const rows = await exec.select({ userId: workflowTasks.assigneeId }).from(workflowTasks)
-        .where(and(
-          eq(workflowTasks.instanceId, ctx.instanceId),
-          eq(workflowTasks.nodeKey, nodeKey),
-          eq(workflowTasks.status, 'approved'),
-        ));
-      rows.forEach((r) => { if (r.userId) result.add(r.userId); });
+      const rows = await exec
+        .select({ userId: workflowTasks.assigneeId })
+        .from(workflowTasks)
+        .where(
+          and(
+            eq(workflowTasks.instanceId, ctx.instanceId),
+            eq(workflowTasks.nodeKey, nodeKey),
+            eq(workflowTasks.status, 'approved'),
+          ),
+        );
+      rows.forEach((r) => {
+        if (r.userId) result.add(r.userId);
+      });
       break;
     }
     case 'post': {
@@ -679,26 +760,18 @@ export async function resolveAssigneeIds(
         .select({ userId: userPositions.userId })
         .from(userPositions)
         .innerJoin(users, eq(users.id, userPositions.userId))
-        .where(and(
-          inArray(userPositions.positionId, postIds),
-          eq(users.status, 'enabled'),
-        ));
+        .where(and(inArray(userPositions.positionId, postIds), eq(users.status, 'enabled')));
       rows.forEach((r) => result.add(r.userId));
       break;
     }
     case 'deptMember': {
       const seedIds = node.deptMemberDeptIds ?? [];
       if (seedIds.length === 0) break;
-      const deptIds = node.deptMemberIncludeChildren
-        ? await deptTree.withChildren(seedIds)
-        : seedIds;
+      const deptIds = node.deptMemberIncludeChildren ? await deptTree.withChildren(seedIds) : seedIds;
       const rows = await exec
         .select({ id: users.id })
         .from(users)
-        .where(and(
-          inArray(users.departmentId, deptIds),
-          eq(users.status, 'enabled'),
-        ));
+        .where(and(inArray(users.departmentId, deptIds), eq(users.status, 'enabled')));
       rows.forEach((r) => result.add(r.id));
       break;
     }
@@ -728,13 +801,27 @@ export async function resolveAssigneeIds(
       const { outputs: out } = await decide(
         { kind: 'table', key: node.decisionRuleKey },
         { form: ctx.formData ?? {}, starter: { id: ctx.initiatorId } },
-        { caller: 'workflow.assignee', record: ctx.recordRuleExecution, bizRef: ctx.instanceId ? `workflow:${ctx.instanceId}` : null },
+        {
+          caller: 'workflow.assignee',
+          record: ctx.recordRuleExecution,
+          bizRef: ctx.instanceId ? `workflow:${ctx.instanceId}` : null,
+        },
       );
       const srcType = String(out.type ?? out.assigneeType ?? 'user') as WorkflowAssigneeType;
       const raw = out.ids ?? out.id ?? '';
-      const ids = (Array.isArray(raw) ? raw : String(raw).split(',')).map((x) => Number(x)).filter((n) => Number.isFinite(n));
+      const ids = (Array.isArray(raw) ? raw : String(raw).split(','))
+        .map((x) => Number(x))
+        .filter((n) => Number.isFinite(n));
       if (ids.length === 0) break;
-      const sub: WorkflowNodeConfig = { ...node, assigneeType: srcType, userIds: srcType === 'user' ? ids : undefined, roleIds: srcType === 'role' ? ids : undefined, deptIds: srcType === 'department' ? ids : undefined, postIds: srcType === 'post' ? ids : undefined, decisionRuleKey: undefined };
+      const sub: WorkflowNodeConfig = {
+        ...node,
+        assigneeType: srcType,
+        userIds: srcType === 'user' ? ids : undefined,
+        roleIds: srcType === 'role' ? ids : undefined,
+        deptIds: srcType === 'department' ? ids : undefined,
+        postIds: srcType === 'post' ? ids : undefined,
+        decisionRuleKey: undefined,
+      };
       (await resolveAssigneeIds(sub, ctx)).forEach((id) => result.add(id));
       break;
     }

@@ -39,7 +39,7 @@ export function useFsNavigation(options: { onNavigate?: () => void } = {}) {
   useEffect(() => {
     if (!rootInfo || currentPath) return;
     const { home, isWindows, drives } = rootInfo;
-    const rootPath = isWindows ? ((/^([A-Za-z]:)/.exec(home)?.[1] ?? drives[0] ?? 'C:') + '\\') : '/';
+    const rootPath = isWindows ? (/^([A-Za-z]:)/.exec(home)?.[1] ?? drives[0] ?? 'C:') + '\\' : '/';
     void navigateTo(rootPath);
   }, [rootInfo, currentPath, navigateTo]);
 

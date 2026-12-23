@@ -45,13 +45,23 @@ export async function buildZipStream(
   archive.pipe(passThrough);
 
   /** 等待 archive 处理完当前条目（'entry' 事件）或报错 */
-  const waitForEntry = () => new Promise<void>((resolve, reject) => {
-    const cleanup = () => { archive.off('entry', onEntryDone); archive.off('error', onEntryFail); };
-    const onEntryDone = () => { cleanup(); resolve(); };
-    const onEntryFail = (err: Error) => { cleanup(); reject(err); };
-    archive.once('entry', onEntryDone);
-    archive.once('error', onEntryFail);
-  });
+  const waitForEntry = () =>
+    new Promise<void>((resolve, reject) => {
+      const cleanup = () => {
+        archive.off('entry', onEntryDone);
+        archive.off('error', onEntryFail);
+      };
+      const onEntryDone = () => {
+        cleanup();
+        resolve();
+      };
+      const onEntryFail = (err: Error) => {
+        cleanup();
+        reject(err);
+      };
+      archive.once('entry', onEntryDone);
+      archive.once('error', onEntryFail);
+    });
 
   void (async () => {
     let written = 0;

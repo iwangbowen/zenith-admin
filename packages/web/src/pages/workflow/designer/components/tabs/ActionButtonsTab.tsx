@@ -7,7 +7,13 @@
 import { useState } from 'react';
 import { Switch, Popover, Input, Button, Select, Empty } from '@douyinfe/semi-ui';
 import { Pencil } from 'lucide-react';
-import type { ActionButtonKey, ActionButtonConfig, ActionButtonsConfig, ActionUploadMode, FlowNodeType } from '../../types';
+import type {
+  ActionButtonKey,
+  ActionButtonConfig,
+  ActionButtonsConfig,
+  ActionUploadMode,
+  FlowNodeType,
+} from '../../types';
 import { WORKFLOW_ACTION_UPLOAD_MODE_OPTIONS } from '@zenith/shared/workflow';
 import { ACTION_BUTTON_META, getActionButtonConfig, normalizeActionButtons } from '../../action-buttons';
 
@@ -67,8 +73,12 @@ function EditableTextCell({
             onEnterPress={handleConfirm}
           />
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 6 }}>
-            <Button size="small" onClick={() => setOpen(false)}>取消</Button>
-            <Button size="small" type="primary" onClick={handleConfirm}>确定</Button>
+            <Button size="small" onClick={() => setOpen(false)}>
+              取消
+            </Button>
+            <Button size="small" type="primary" onClick={handleConfirm}>
+              确定
+            </Button>
           </div>
         </div>
       }
@@ -89,30 +99,29 @@ function EditableTextCell({
           maxWidth: '100%',
         }}
       >
-        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{value || placeholder}</span>
+        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+          {value || placeholder}
+        </span>
         {!disabled && <Pencil size={12} style={{ color: 'var(--semi-color-text-2)' }} />}
       </button>
     </Popover>
   );
 }
 
-export default function ActionButtonsTab({
-  value,
-  onChange,
-  jumpTargetNodes = [],
-}: Readonly<ActionButtonsTabProps>) {
-
+export default function ActionButtonsTab({ value, onChange, jumpTargetNodes = [] }: Readonly<ActionButtonsTabProps>) {
   const updateButton = (key: ActionButtonKey, patch: Partial<ActionButtonConfig>) => {
-    const meta = ACTION_BUTTON_META.find(m => m.key === key);
+    const meta = ACTION_BUTTON_META.find((m) => m.key === key);
     if (!meta) return;
     const current = getActionButtonConfig(value, meta);
-    onChange(normalizeActionButtons({
-      ...(value ?? {}),
-      [key]: { ...current, ...patch },
-    }));
+    onChange(
+      normalizeActionButtons({
+        ...(value ?? {}),
+        [key]: { ...current, ...patch },
+      }),
+    );
   };
 
-  const jumpOptions = jumpTargetNodes.map(n => ({
+  const jumpOptions = jumpTargetNodes.map((n) => ({
     value: n.key ?? n.id,
     label: n.name || n.key || n.id,
   }));
@@ -133,7 +142,7 @@ export default function ActionButtonsTab({
             </tr>
           </thead>
           <tbody>
-            {ACTION_BUTTON_META.map(meta => {
+            {ACTION_BUTTON_META.map((meta) => {
               const cfg = getActionButtonConfig(value, meta);
               const disabled = !cfg.enabled;
               // approve / reject 不允许整体关闭（流程必须可决策）

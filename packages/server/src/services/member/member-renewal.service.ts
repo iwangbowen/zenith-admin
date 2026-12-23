@@ -9,7 +9,14 @@ import { HTTPException } from 'hono/http-exception';
 import { db } from '../../db';
 import type { DbTransaction } from '../../db/types';
 import { exactTenantCondition } from '../../lib/tenant';
-import { members, memberVipRenewals, paymentApps, paymentContracts, paymentOrders, type MemberVipRenewalRow } from '../../db/schema';
+import {
+  members,
+  memberVipRenewals,
+  paymentApps,
+  paymentContracts,
+  paymentOrders,
+  type MemberVipRenewalRow,
+} from '../../db/schema';
 import { formatDateTime, formatNullableDateTime } from '../../lib/datetime';
 import { requireRow } from '../../lib/db-assert';
 import {
@@ -30,15 +37,23 @@ import { allDeductPlans } from '../payment/payment-contract.service';
 const vipPaymentTypes = new Set<string>([MEMBER_RENEWAL_BIZ_TYPE, MEMBER_VIP_PURCHASE_BIZ_TYPE]);
 
 async function ensureMemberPaymentApplication(applicationId: number, tenantId: number | null) {
-  const [maybeApp] = await db.select({ id: paymentApps.id }).from(paymentApps).where(and(
-    eq(paymentApps.id, applicationId),
-    eq(paymentApps.status, 'enabled'),
-    exactTenantCondition(paymentApps.tenantId, tenantId),
-  )).limit(1);
+  const [maybeApp] = await db
+    .select({ id: paymentApps.id })
+    .from(paymentApps)
+    .where(
+      and(
+        eq(paymentApps.id, applicationId),
+        eq(paymentApps.status, 'enabled'),
+        exactTenantCondition(paymentApps.tenantId, tenantId),
+      ),
+    )
+    .limit(1);
   requireRow(maybeApp, '支付应用不存在、未启用或不属于当前会员租户', 400);
 }
 
-function mapRenewal(row: Pick<MemberVipRenewalRow, 'id' | 'orderNo' | 'contractNo' | 'amount' | 'vipExpireAfter' | 'createdAt'>): MemberVipRenewal {
+function mapRenewal(
+  row: Pick<MemberVipRenewalRow, 'id' | 'orderNo' | 'contractNo' | 'amount' | 'vipExpireAfter' | 'createdAt'>,
+): MemberVipRenewal {
   return {
     id: row.id,
     orderNo: row.orderNo,
@@ -82,13 +97,15 @@ export async function getMyRenewal(memberId: number, applicationId: number): Pro
     })
     .from(memberVipRenewals)
     .innerJoin(paymentOrders, eq(paymentOrders.orderNo, memberVipRenewals.orderNo))
-    .where(and(
-      eq(memberVipRenewals.memberId, memberId),
-      isNull(memberVipRenewals.revokedAt),
-      eq(paymentOrders.appId, applicationId),
-      eq(paymentOrders.currency, 'CNY'),
-      exactTenantCondition(paymentOrders.tenantId, member.tenantId),
-    ))
+    .where(
+      and(
+        eq(memberVipRenewals.memberId, memberId),
+        isNull(memberVipRenewals.revokedAt),
+        eq(paymentOrders.appId, applicationId),
+        eq(paymentOrders.currency, 'CNY'),
+        exactTenantCondition(paymentOrders.tenantId, member.tenantId),
+      ),
+    )
     .orderBy(desc(memberVipRenewals.id))
     .limit(20);
   return {
@@ -102,13 +119,19 @@ export async function getMyRenewal(memberId: number, applicationId: number): Pro
 export async function signRenewal(memberId: number, input: MemberSignRenewalInput): Promise<SignContractResult> {
   const member = await ensureMemberExists(memberId);
   const tenantScope = exactTenantCondition(paymentContracts.tenantId, member.tenantId);
-  const [existing] = await db.select({ id: paymentContracts.id, appId: paymentContracts.appId }).from(paymentContracts).where(and(
-    eq(paymentContracts.bizType, MEMBER_RENEWAL_BIZ_TYPE),
-    eq(paymentContracts.bizId, String(memberId)),
-    eq(paymentContracts.currency, 'CNY'),
-    tenantScope,
-    sql`${paymentContracts.status} in ('pending', 'unknown', 'signed', 'paused')`,
-  )).limit(1);
+  const [existing] = await db
+    .select({ id: paymentContracts.id, appId: paymentContracts.appId })
+    .from(paymentContracts)
+    .where(
+      and(
+        eq(paymentContracts.bizType, MEMBER_RENEWAL_BIZ_TYPE),
+        eq(paymentContracts.bizId, String(memberId)),
+        eq(paymentContracts.currency, 'CNY'),
+        tenantScope,
+        sql`${paymentContracts.status} in ('pending', 'unknown', 'signed', 'paused')`,
+      ),
+    )
+    .limit(1);
   if (existing) throw new HTTPException(409, { message: '该会员已存在生效中的自动续费协议，请先关闭原协议' });
   return signContract({
     applicationId: input.applicationId,
@@ -128,21 +151,35 @@ export async function signRenewal(memberId: number, input: MemberSignRenewalInpu
 /** 解约自动续费（仅本人协议） */
 export async function terminateMyRenewal(memberId: number, applicationId: number): Promise<void> {
   const member = await ensureMemberExists(memberId);
-  const contract = await findActiveContractByBiz({ bizType: MEMBER_RENEWAL_BIZ_TYPE, bizId: String(memberId), tenantId: member.tenantId ?? null, applicationId, currency: 'CNY' });
+  const contract = await findActiveContractByBiz({
+    bizType: MEMBER_RENEWAL_BIZ_TYPE,
+    bizId: String(memberId),
+    tenantId: member.tenantId ?? null,
+    applicationId,
+    currency: 'CNY',
+  });
   await terminateContract(requireRow(contract, '未开通自动续费'));
 }
 
 /** 会员端手动补扣一期（演示用：到期前手动续费） */
 export async function deductMyRenewalNow(memberId: number, applicationId: number) {
   const member = await ensureMemberExists(memberId);
-  const contract = await findActiveContractByBiz({ bizType: MEMBER_RENEWAL_BIZ_TYPE, bizId: String(memberId), tenantId: member.tenantId ?? null, applicationId, currency: 'CNY' });
+  const contract = await findActiveContractByBiz({
+    bizType: MEMBER_RENEWAL_BIZ_TYPE,
+    bizId: String(memberId),
+    tenantId: member.tenantId ?? null,
+    applicationId,
+    currency: 'CNY',
+  });
   const activeContract = requireRow(contract, '未开通自动续费');
   if (activeContract.status !== 'signed') throw new HTTPException(400, { message: '协议未生效，无法扣款' });
   return executeDeduction(activeContract);
 }
 
 async function refreshVipExpiryWithin(tx: DbTransaction, memberId: number, tenantId: number | null) {
-  const grants = await tx.select().from(memberVipRenewals)
+  const grants = await tx
+    .select()
+    .from(memberVipRenewals)
     .where(and(eq(memberVipRenewals.memberId, memberId), isNull(memberVipRenewals.revokedAt)))
     .orderBy(asc(memberVipRenewals.paidAt), asc(memberVipRenewals.id));
   let expiry: Date | null = null;
@@ -153,44 +190,88 @@ async function refreshVipExpiryWithin(tx: DbTransaction, memberId: number, tenan
       await tx.update(memberVipRenewals).set({ vipExpireAfter: expiry }).where(eq(memberVipRenewals.id, grant.id));
     }
   }
-  await tx.update(members).set({ vipExpireAt: expiry }).where(and(eq(members.id, memberId), exactTenantCondition(members.tenantId, tenantId)));
+  await tx
+    .update(members)
+    .set({ vipExpireAt: expiry })
+    .where(and(eq(members.id, memberId), exactTenantCondition(members.tenantId, tenantId)));
 }
 
-async function lockVipOrder(tx: DbTransaction, event: { bizId: string; orderNo: string; amount: number; appId?: number | null; tenantId?: number | null }) {
+async function lockVipOrder(
+  tx: DbTransaction,
+  event: { bizId: string; orderNo: string; amount: number; appId?: number | null; tenantId?: number | null },
+) {
   const memberId = Number(event.bizId);
   if (!Number.isSafeInteger(memberId) || memberId <= 0 || event.appId == null || event.tenantId === undefined) {
     throw new Error('VIP fulfillment requires a member, application and explicit tenant');
   }
-  const [order] = await tx.select().from(paymentOrders).where(and(
-    eq(paymentOrders.orderNo, event.orderNo), eq(paymentOrders.appId, event.appId), exactTenantCondition(paymentOrders.tenantId, event.tenantId),
-  )).for('update').limit(1);
-  if (!order?.paidAt || !order.memberVipTerms || !vipPaymentTypes.has(order.bizType)
-    || !['success', 'refunding', 'refunded'].includes(order.status)
-    || order.bizId !== event.bizId || (order.paidAmount ?? order.amount) !== event.amount) {
+  const [order] = await tx
+    .select()
+    .from(paymentOrders)
+    .where(
+      and(
+        eq(paymentOrders.orderNo, event.orderNo),
+        eq(paymentOrders.appId, event.appId),
+        exactTenantCondition(paymentOrders.tenantId, event.tenantId),
+      ),
+    )
+    .for('update')
+    .limit(1);
+  if (
+    !order?.paidAt ||
+    !order.memberVipTerms ||
+    !vipPaymentTypes.has(order.bizType) ||
+    !['success', 'refunding', 'refunded'].includes(order.status) ||
+    order.bizId !== event.bizId ||
+    (order.paidAmount ?? order.amount) !== event.amount
+  ) {
     throw new Error('VIP fulfillment does not match its paid order and terms');
   }
-  const member = await tx.select({ id: members.id }).from(members).where(and(
-    eq(members.id, memberId), exactTenantCondition(members.tenantId, event.tenantId), isNull(members.deletedAt),
-  )).for('update').limit(1);
+  const member = await tx
+    .select({ id: members.id })
+    .from(members)
+    .where(
+      and(eq(members.id, memberId), exactTenantCondition(members.tenantId, event.tenantId), isNull(members.deletedAt)),
+    )
+    .for('update')
+    .limit(1);
   if (!member.length) throw new Error('VIP fulfillment member is missing or outside the payment scope');
   return { order, memberId, paidAt: order.paidAt, terms: order.memberVipTerms };
 }
 
-export async function extendVipOnRenewalWithin(tx: DbTransaction, event: Parameters<typeof lockVipOrder>[1]): Promise<void> {
+export async function extendVipOnRenewalWithin(
+  tx: DbTransaction,
+  event: Parameters<typeof lockVipOrder>[1],
+): Promise<void> {
   const { order, memberId, paidAt, terms } = await lockVipOrder(tx, event);
-  const [created] = await tx.insert(memberVipRenewals).values({
-    memberId, orderNo: order.orderNo, contractNo: terms.contractNo, amount: event.amount,
-    paidAt, period: terms.period, customDays: terms.customDays, vipExpireAfter: advanceVipExpiry(paidAt, terms),
-    revokedAt: order.status === 'refunded' ? new Date() : null,
-  }).onConflictDoNothing({ target: memberVipRenewals.orderNo }).returning({ id: memberVipRenewals.id });
+  const [created] = await tx
+    .insert(memberVipRenewals)
+    .values({
+      memberId,
+      orderNo: order.orderNo,
+      contractNo: terms.contractNo,
+      amount: event.amount,
+      paidAt,
+      period: terms.period,
+      customDays: terms.customDays,
+      vipExpireAfter: advanceVipExpiry(paidAt, terms),
+      revokedAt: order.status === 'refunded' ? new Date() : null,
+    })
+    .onConflictDoNothing({ target: memberVipRenewals.orderNo })
+    .returning({ id: memberVipRenewals.id });
   if (created) await refreshVipExpiryWithin(tx, memberId, order.tenantId);
 }
 
-export async function revokeVipOnRefundWithin(tx: DbTransaction, event: Parameters<typeof lockVipOrder>[1]): Promise<void> {
+export async function revokeVipOnRefundWithin(
+  tx: DbTransaction,
+  event: Parameters<typeof lockVipOrder>[1],
+): Promise<void> {
   const { order, memberId } = await lockVipOrder(tx, event);
   // A partial monetary refund keeps the purchased term. The grant is withdrawn on a full refund.
   if (order.status !== 'refunded') return;
-  const [revoked] = await tx.update(memberVipRenewals).set({ revokedAt: new Date() })
-    .where(and(eq(memberVipRenewals.orderNo, order.orderNo), isNull(memberVipRenewals.revokedAt))).returning({ id: memberVipRenewals.id });
+  const [revoked] = await tx
+    .update(memberVipRenewals)
+    .set({ revokedAt: new Date() })
+    .where(and(eq(memberVipRenewals.orderNo, order.orderNo), isNull(memberVipRenewals.revokedAt)))
+    .returning({ id: memberVipRenewals.id });
   if (revoked) await refreshVipExpiryWithin(tx, memberId, order.tenantId);
 }

@@ -8,7 +8,10 @@ import { cmsInteractions } from '../../db/schema';
 import type { CmsInteractionRow } from '../../db/schema';
 
 export async function ensureCmsInteractionExists(id: number): Promise<CmsInteractionRow> {
-  return requireFirstRow(db.select().from(cmsInteractions).where(eq(cmsInteractions.id, id)).limit(1), '互动问卷不存在');
+  return requireFirstRow(
+    db.select().from(cmsInteractions).where(eq(cmsInteractions.id, id)).limit(1),
+    '互动问卷不存在',
+  );
 }
 
 export function repeatKeyFor(

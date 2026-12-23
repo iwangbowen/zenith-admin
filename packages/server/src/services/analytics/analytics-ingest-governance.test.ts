@@ -30,12 +30,19 @@ vi.mock('../../lib/tenant', async () => {
     tenantScope: () => undefined,
     getEffectiveTenantId: () => 11,
     isPlatformAdmin: () => false,
-    exactTenantCondition: (column: Parameters<typeof eq>[0], tenantId: number | null) => (tenantId == null ? isNull(column) : eq(column, tenantId)),
+    exactTenantCondition: (column: Parameters<typeof eq>[0], tenantId: number | null) =>
+      tenantId == null ? isNull(column) : eq(column, tenantId),
   };
 });
 
 vi.mock('../../lib/analytics-helpers', () => ({
-  parseClientEnv: () => ({ browser: 'Chrome', browserVersion: '1', os: 'Windows', osVersion: '1', deviceType: 'desktop' }),
+  parseClientEnv: () => ({
+    browser: 'Chrome',
+    browserVersion: '1',
+    os: 'Windows',
+    osVersion: '1',
+    deviceType: 'desktop',
+  }),
   lookupIpGeo: () => ({ country: '中国', region: '北京', city: '北京' }),
   anonymizeIpAddr: (ip: string) => ip,
   clampDays: (_value: unknown, fallback: number) => fallback,
@@ -45,7 +52,13 @@ vi.mock('../../lib/analytics-helpers', () => ({
     input: { source?: string; appId?: string; environment?: string },
     identity: { hasAdmin: boolean; hasMember: boolean },
   ) => ({
-    source: identity.hasMember ? 'web_member' : identity.hasAdmin ? 'web_admin' : (input.source === 'web_member' ? 'web_member' : 'web_admin'),
+    source: identity.hasMember
+      ? 'web_member'
+      : identity.hasAdmin
+        ? 'web_admin'
+        : input.source === 'web_member'
+          ? 'web_member'
+          : 'web_admin',
     appId: input.appId ?? (identity.hasMember ? 'member' : 'admin'),
     environment: input.environment ?? 'production',
   }),
@@ -53,7 +66,19 @@ vi.mock('../../lib/analytics-helpers', () => ({
 
 vi.mock('./analytics-event-meta.service', () => ({ touchEventMeta }));
 vi.mock('./analytics-governance.service', () => ({ evaluateEvents, recordSchemaIssues }));
-vi.mock('./analytics-settings.service', () => ({ getIngestPolicy: async () => ({ enabled: true, respectDnt: false, trackPageviews: true, trackClicks: true, trackPerformance: true, trackApi: true, trackErrors: true, blacklistPaths: [], anonymizeIp: false }) }));
+vi.mock('./analytics-settings.service', () => ({
+  getIngestPolicy: async () => ({
+    enabled: true,
+    respectDnt: false,
+    trackPageviews: true,
+    trackClicks: true,
+    trackPerformance: true,
+    trackApi: true,
+    trackErrors: true,
+    blacklistPaths: [],
+    anonymizeIp: false,
+  }),
+}));
 vi.mock('../../lib/ws-manager', () => ({ broadcast: vi.fn() }));
 
 import { batchInsertEvents } from './analytics.service';
@@ -61,27 +86,60 @@ import { batchInsertEvents } from './analytics.service';
 describe('batchInsertEvents — governance integration', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    transaction.mockImplementation(async (callback: (tx: { insert: typeof txInsert; update: typeof txUpdate }) => Promise<unknown>) =>
-      callback({ insert: txInsert, update: txUpdate }));
+    transaction.mockImplementation(
+      async (callback: (tx: { insert: typeof txInsert; update: typeof txUpdate }) => Promise<unknown>) =>
+        callback({ insert: txInsert, update: txUpdate }),
+    );
   });
 
   it('never opens a DB transaction when governance rejects every event', async () => {
     evaluateEvents.mockResolvedValue({ accepted: [], pendingSchemaIssues: [] });
-    await batchInsertEvents([{
-      eventId: 'evt-blocked', sessionId: 'session-1', eventType: 'custom', pagePath: '/', eventName: 'bad_event',
-    }], { ip: '127.0.0.1', ua: 'test' });
+    await batchInsertEvents(
+      [
+        {
+          eventId: 'evt-blocked',
+          sessionId: 'session-1',
+          eventType: 'custom',
+          pagePath: '/',
+          eventName: 'bad_event',
+        },
+      ],
+      { ip: '127.0.0.1', ua: 'test' },
+    );
     expect(transaction).not.toHaveBeenCalled();
     expect(touchEventMeta).not.toHaveBeenCalled();
   });
 
   it('records schema-issue quality counts only for events that are freshly inserted (fresh-gated, avoids double counting replays)', async () => {
-    const freshEvent: TrackEventInput = { eventId: 'evt-fresh', sessionId: 's1', eventType: 'custom', pagePath: '/', eventName: 'order_submit', properties: {} };
-    const dupEvent: TrackEventInput = { eventId: 'evt-dup', sessionId: 's2', eventType: 'custom', pagePath: '/', eventName: 'order_submit', properties: {} };
+    const freshEvent: TrackEventInput = {
+      eventId: 'evt-fresh',
+      sessionId: 's1',
+      eventType: 'custom',
+      pagePath: '/',
+      eventName: 'order_submit',
+      properties: {},
+    };
+    const dupEvent: TrackEventInput = {
+      eventId: 'evt-dup',
+      sessionId: 's2',
+      eventType: 'custom',
+      pagePath: '/',
+      eventName: 'order_submit',
+      properties: {},
+    };
     evaluateEvents.mockResolvedValue({
       accepted: [freshEvent, dupEvent],
       pendingSchemaIssues: [
-        { event: freshEvent, tenantId: 11, issues: [{ key: 'amount', issueType: 'missing_required', expected: 'number', actualType: 'undefined' }] },
-        { event: dupEvent, tenantId: 11, issues: [{ key: 'amount', issueType: 'missing_required', expected: 'number', actualType: 'undefined' }] },
+        {
+          event: freshEvent,
+          tenantId: 11,
+          issues: [{ key: 'amount', issueType: 'missing_required', expected: 'number', actualType: 'undefined' }],
+        },
+        {
+          event: dupEvent,
+          tenantId: 11,
+          issues: [{ key: 'amount', issueType: 'missing_required', expected: 'number', actualType: 'undefined' }],
+        },
       ],
     });
     txInsert
@@ -100,15 +158,29 @@ describe('batchInsertEvents — governance integration', () => {
     await batchInsertEvents([freshEvent, dupEvent], { ip: '127.0.0.1', ua: 'test' });
 
     expect(recordSchemaIssues).toHaveBeenCalledTimes(1);
-    expect(recordSchemaIssues).toHaveBeenCalledWith(11, 'order_submit', expect.arrayContaining([expect.objectContaining({ key: 'amount' })]));
+    expect(recordSchemaIssues).toHaveBeenCalledWith(
+      11,
+      'order_submit',
+      expect.arrayContaining([expect.objectContaining({ key: 'amount' })]),
+    );
     expect(touchEventMeta).toHaveBeenCalledTimes(1);
   });
 
   it('fails before writing unclassified properties when governance is unavailable', async () => {
     evaluateEvents.mockRejectedValue(new Error('governance cache down'));
-    await expect(batchInsertEvents([{
-      eventId: 'evt-x', sessionId: 's1', eventType: 'custom', pagePath: '/',
-    }], { ip: '127.0.0.1', ua: 'test' })).rejects.toThrow('governance cache down');
+    await expect(
+      batchInsertEvents(
+        [
+          {
+            eventId: 'evt-x',
+            sessionId: 's1',
+            eventType: 'custom',
+            pagePath: '/',
+          },
+        ],
+        { ip: '127.0.0.1', ua: 'test' },
+      ),
+    ).rejects.toThrow('governance cache down');
     expect(transaction).not.toHaveBeenCalled();
   });
 });

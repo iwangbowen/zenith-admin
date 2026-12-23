@@ -70,7 +70,13 @@ export type AdvanceTrigger =
   /** 直接进入某节点（强制跳转 / 退回 / 异常捕获 / 续接）：处理该节点本身 */
   | { type: 'enter'; nodeKey: string; branchPath?: BranchPath; parentTokenId?: number | null }
   /** 决策网关已完成求值并持久化：回到网关按出边条件继续 */
-  | { type: 'resumeDecision'; decisionId: string; nodeKey: string; branchPath: BranchPath; parentTokenId?: number | null };
+  | {
+      type: 'resumeDecision';
+      decisionId: string;
+      nodeKey: string;
+      branchPath: BranchPath;
+      parentTokenId?: number | null;
+    };
 
 /** 到达决策网关但尚未求值：由调用方求值、持久化后再 resume。 */
 export interface PendingDecision {
@@ -140,7 +146,12 @@ function groupKey(path: BranchPath): string | null {
 /**
  * 推进 token。纯函数：不触库，返回待落库的任务与 token 操作。
  */
-function decisionIdFor(instanceId: number | undefined, nodeKey: string, path: BranchPath, parentTokenId: number | null): string {
+function decisionIdFor(
+  instanceId: number | undefined,
+  nodeKey: string,
+  path: BranchPath,
+  parentTokenId: number | null,
+): string {
   return createHash('sha256')
     .update(`${instanceId ?? 'sim'}:${nodeKey}:${pathKey(path)}:${parentTokenId ?? 0}`)
     .digest('hex')
@@ -149,7 +160,7 @@ function decisionIdFor(instanceId: number | undefined, nodeKey: string, path: Br
 
 export function compileTokenGraph(flowData: WorkflowFlowData) {
   const graph = buildAdjacency(flowData);
-  return { ...graph, nodeByKey: new Map([...graph.nodeMap.values()].map(node => [node.data.key, node])) };
+  return { ...graph, nodeByKey: new Map([...graph.nodeMap.values()].map((node) => [node.data.key, node])) };
 }
 
 export function advanceTokens(input: AdvanceTokensInput): AdvanceTokensResult {
@@ -168,7 +179,12 @@ export function advanceTokens(input: AdvanceTokensInput): AdvanceTokensResult {
   let rejected = false;
 
   const result = (): AdvanceTokensResult => ({
-    tasksToCreate, ops: { consume, create }, finished, rejected, activeNodeKeys, pendingDecisions,
+    tasksToCreate,
+    ops: { consume, create },
+    finished,
+    rejected,
+    activeNodeKeys,
+    pendingDecisions,
   });
 
   let tempSeq = 0;
@@ -216,7 +232,12 @@ export function advanceTokens(input: AdvanceTokensInput): AdvanceTokensResult {
   } else if (trigger.type === 'resumeDecision') {
     const node = nodeByKey.get(trigger.nodeKey);
     if (!node) return result();
-    queue.push({ nodeId: node.id, branchPath: trigger.branchPath, parentTokenId: trigger.parentTokenId ?? null, resolved: true });
+    queue.push({
+      nodeId: node.id,
+      branchPath: trigger.branchPath,
+      parentTokenId: trigger.parentTokenId ?? null,
+      resolved: true,
+    });
   } else {
     // enter：处理目标节点本身
     const node = nodeByKey.get(trigger.nodeKey);
@@ -280,7 +301,10 @@ export function advanceTokens(input: AdvanceTokensInput): AdvanceTokensResult {
         const tgt = nodeMap.get(target);
         if (!tgt) continue;
         if (edgeHasCondition(edge)) {
-          if (edgeMatchesCondition(edge, formData, starter, input.now)) { chosen = target; break; }
+          if (edgeMatchesCondition(edge, formData, starter, input.now)) {
+            chosen = target;
+            break;
+          }
         } else if (isDefaultEdge(edge, tgt) && !fallback) {
           fallback = target;
         }
@@ -358,7 +382,12 @@ export function advanceTokens(input: AdvanceTokensInput): AdvanceTokensResult {
         }
       } else {
         // 等待其他分支：新建的 parked 落库为 active token（join 节点不计入 activeNodeKeys，无任务行）
-        create.push({ tempId: newTempId, nodeKey: node.data.key, branchPath: arrival.branchPath, parentTokenId: arrival.parentTokenId });
+        create.push({
+          tempId: newTempId,
+          nodeKey: node.data.key,
+          branchPath: arrival.branchPath,
+          parentTokenId: arrival.parentTokenId,
+        });
       }
       continue;
     }

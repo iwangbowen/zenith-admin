@@ -44,9 +44,10 @@ export const TASK_STATUS_MAP: Record<string, { text: string; color: InstanceStat
  * 抄送任务送达即完成，引擎统一以 skipped 落库（「无需处理」）；直接显示「已跳过」会被
  * 读作任务作废，因此按节点语义显示「已抄送」——与 ApprovalTimeline 的既有口径一致。
  */
-export function taskStatusDisplay(
-  task: { status?: string | null; nodeType?: string | null },
-): { text: string; color: InstanceStatusTagColor } {
+export function taskStatusDisplay(task: { status?: string | null; nodeType?: string | null }): {
+  text: string;
+  color: InstanceStatusTagColor;
+} {
   const status = task.status ?? '';
   if (task.nodeType === 'ccNode' && (status === 'skipped' || status === 'approved')) {
     return { text: '已抄送', color: 'green' };
@@ -58,13 +59,11 @@ export function taskStatusDisplay(
  * 线性化流程中的审批相关节点（approve / handler / cc），按流转顺序返回（含尚未到达的后续节点）。
  * 用于审批时间线展示完整链路，而非只展示已创建任务对应的节点。
  */
-export function linearizeApprovalNodes(
-  flowData: WorkflowFlowData | null | undefined,
-): FlowNodeBrief[] {
+export function linearizeApprovalNodes(flowData: WorkflowFlowData | null | undefined): FlowNodeBrief[] {
   if (!flowData) return [];
-  const byId = new Map(flowData.nodes.map(node => [node.id, node]));
+  const byId = new Map(flowData.nodes.map((node) => [node.id, node]));
   const visited = new Set<string>();
-  const queue = flowData.nodes.filter(node => node.data.type === 'start').map(node => node.id);
+  const queue = flowData.nodes.filter((node) => node.data.type === 'start').map((node) => node.id);
   const out: FlowNodeBrief[] = [];
   for (let index = 0; index < queue.length; index++) {
     const id = queue[index];
@@ -72,7 +71,8 @@ export function linearizeApprovalNodes(
     visited.add(id);
     const node = byId.get(id);
     if (!node) continue;
-    if (APPROVAL_NODE_TYPES.has(node.data.type)) out.push({ key: node.data.key, name: node.data.label, type: node.data.type });
+    if (APPROVAL_NODE_TYPES.has(node.data.type))
+      out.push({ key: node.data.key, name: node.data.label, type: node.data.type });
     for (const edge of flowData.edges) if (edge.source === id && !edge.isException) queue.push(edge.target);
   }
   return out;
@@ -96,23 +96,27 @@ export function buildNodeRuntimeMap(
   const map = new Map<string, NodeRuntimeInfo>();
   for (const [nodeKey, group] of byNode) {
     const sorted = [...group].sort((a, b) => a.id - b.id);
-    const approvers = sorted.map(t => ({
-      name: t.assigneeName ?? (t.assigneeId == null && (t.status === 'approved' || t.status === 'rejected' || t.status === 'skipped') ? '系统自动' : '未指定'),
+    const approvers = sorted.map((t) => ({
+      name:
+        t.assigneeName ??
+        (t.assigneeId == null && (t.status === 'approved' || t.status === 'rejected' || t.status === 'skipped')
+          ? '系统自动'
+          : '未指定'),
       avatar: t.assigneeAvatar,
       status: t.status,
       actionAt: t.actionAt,
       comment: t.comment,
     }));
     let status: NodeRuntimeInfo['status'] = 'skipped';
-    if (sorted.some(t => t.status === 'rejected')) status = 'rejected';
-    else if (sorted.some(t => t.status === 'pending')) status = 'pending';
-    else if (sorted.some(t => t.status === 'waiting')) status = 'waiting';
-    else if (sorted.some(t => t.status === 'approved')) status = 'approved';
+    if (sorted.some((t) => t.status === 'rejected')) status = 'rejected';
+    else if (sorted.some((t) => t.status === 'pending')) status = 'pending';
+    else if (sorted.some((t) => t.status === 'waiting')) status = 'waiting';
+    else if (sorted.some((t) => t.status === 'approved')) status = 'approved';
     map.set(nodeKey, { status, approvers });
   }
 
   if (consults.length > 0) {
-    const nodeKeyByTaskId = new Map(tasks.map(t => [t.id, t.nodeKey]));
+    const nodeKeyByTaskId = new Map(tasks.map((t) => [t.id, t.nodeKey]));
     for (const consult of [...consults].sort((a, b) => a.id - b.id)) {
       const nodeKey = nodeKeyByTaskId.get(consult.taskId);
       const info = nodeKey ? map.get(nodeKey) : undefined;
@@ -164,7 +168,10 @@ export function approverActionLabel(status: NodeRuntimeInfo['status'], isCc = fa
 }
 
 /** 节点/任务状态展示（抄送节点送达即完成：skipped 显示「已抄送」而非「已跳过」） */
-export function nodeStatusDisplay(status: NodeRuntimeInfo['status'], isCc = false): { label: string; color: 'green' | 'red' | 'blue' | 'grey' } {
+export function nodeStatusDisplay(
+  status: NodeRuntimeInfo['status'],
+  isCc = false,
+): { label: string; color: 'green' | 'red' | 'blue' | 'grey' } {
   if (isCc && status === 'skipped') return { label: '已抄送', color: 'green' };
   return { label: NODE_RT_STATUS_LABEL[status], color: NODE_RT_STATUS_COLOR[status] };
 }

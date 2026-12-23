@@ -50,7 +50,11 @@ export const ruleDecisionRowSchema = z.object({
 });
 
 export const createDecisionTableSchema = z.object({
-  key: z.string().min(1).max(64).regex(/^[a-zA-Z][a-zA-Z0-9_-]*$/, 'key 仅限字母开头的字母数字下划线'),
+  key: z
+    .string()
+    .min(1)
+    .max(64)
+    .regex(/^[a-zA-Z][a-zA-Z0-9_-]*$/, 'key 仅限字母开头的字母数字下划线'),
   name: z.string().min(1).max(64),
   description: z.string().max(500).nullable().optional(),
   categoryId: z.number().int().nullable().optional(),
@@ -128,11 +132,20 @@ export const ruleFlowStepSchema = z.object({
   tableKey: z.string().min(1).max(64),
   label: z.string().max(64).optional(),
   condition: z.string().max(500).optional(),
-  outputNamespace: z.string().max(32).regex(/^[a-zA-Z_$][\w$]*$/, '命名空间需为合法标识符').optional().or(z.literal('')),
+  outputNamespace: z
+    .string()
+    .max(32)
+    .regex(/^[a-zA-Z_$][\w$]*$/, '命名空间需为合法标识符')
+    .optional()
+    .or(z.literal('')),
 });
 
 export const createDecisionFlowSchema = z.object({
-  key: z.string().min(1).max(64).regex(/^[a-zA-Z][a-zA-Z0-9_-]*$/, 'key 仅限字母开头的字母数字下划线'),
+  key: z
+    .string()
+    .min(1)
+    .max(64)
+    .regex(/^[a-zA-Z][a-zA-Z0-9_-]*$/, 'key 仅限字母开头的字母数字下划线'),
   name: z.string().min(1).max(64),
   description: z.string().max(500).nullable().optional(),
   steps: z.array(ruleFlowStepSchema).default([]),
@@ -148,7 +161,11 @@ export type UpdateDecisionFlowInput = z.input<typeof updateDecisionFlowSchema>;
 
 // ─── 规则中心：名单库 Schema ─────────────────────────────────────────────────────
 export const createRuleListSchema = z.object({
-  key: z.string().min(1).max(64).regex(/^[a-zA-Z][a-zA-Z0-9_-]*$/, 'key 仅限字母开头的字母数字下划线'),
+  key: z
+    .string()
+    .min(1)
+    .max(64)
+    .regex(/^[a-zA-Z][a-zA-Z0-9_-]*$/, 'key 仅限字母开头的字母数字下划线'),
   name: z.string().min(1).max(64),
   type: z.enum(RULE_LIST_TYPES).default('black'),
   description: z.string().max(500).nullable().optional(),
@@ -205,7 +222,11 @@ export const ruleScorecardBandSchema = z.object({
 });
 
 export const ruleScorecardVariableSchema = z.object({
-  key: z.string().min(1).max(64).regex(/^[a-zA-Z_][a-zA-Z0-9_]*$/, '变量 key 需为合法标识符'),
+  key: z
+    .string()
+    .min(1)
+    .max(64)
+    .regex(/^[a-zA-Z_][a-zA-Z0-9_]*$/, '变量 key 需为合法标识符'),
   label: z.string().min(1).max(64),
   expr: z.string().min(1).max(500),
   type: z.enum(RULE_SCORECARD_VARIABLE_TYPES),
@@ -221,7 +242,11 @@ export const ruleScorecardGradeSchema = z.object({
 });
 
 export const createRuleScorecardSchema = z.object({
-  key: z.string().min(1).max(64).regex(/^[a-zA-Z][a-zA-Z0-9_-]*$/, 'key 仅限字母开头的字母数字下划线'),
+  key: z
+    .string()
+    .min(1)
+    .max(64)
+    .regex(/^[a-zA-Z][a-zA-Z0-9_-]*$/, 'key 仅限字母开头的字母数字下划线'),
   name: z.string().min(1).max(64),
   description: z.string().max(500).nullable().optional(),
   baseScore: z.number().default(0),

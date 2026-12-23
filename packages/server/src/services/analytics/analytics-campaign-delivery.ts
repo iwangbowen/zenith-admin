@@ -10,7 +10,15 @@ import type { AnalyticsCampaignDelivery } from '@zenith/shared/analytics';
 import type { NotificationChannelOptions, NotificationRecipient } from '@zenith/shared/messaging';
 import { isAsyncTaskTerminal } from '@zenith/shared/tasks';
 import { db } from '../../db';
-import { analyticsCampaignDeliveries as deliveries, analyticsSegmentCampaigns as campaigns, emailTemplates, inAppTemplates, notificationDispatches, notificationOutbox, smsTemplates } from '../../db/schema';
+import {
+  analyticsCampaignDeliveries as deliveries,
+  analyticsSegmentCampaigns as campaigns,
+  emailTemplates,
+  inAppTemplates,
+  notificationDispatches,
+  notificationOutbox,
+  smsTemplates,
+} from '../../db/schema';
 import type { AnalyticsCampaignDeliveryRow, AnalyticsSegmentCampaignRow, AsyncTaskRow } from '../../db/schema';
 import type { DbExecutor } from '../../db/types';
 import { exactTenantCondition } from '../../lib/tenant';
@@ -45,14 +53,20 @@ export function campaignDeliveryReason() {
 
 export async function reconcileCampaignDeliveries(executor: DbExecutor, campaignId: number) {
   const outcome = campaignDeliveryOutcome();
-  await executor.update(deliveries).set({
-    status: sql`(${outcome})::analytics_campaign_delivery_status`,
-    reason: campaignDeliveryReason(),
-    sentAt: sql`CASE WHEN (${outcome}) = 'sent' THEN COALESCE(${deliveries.sentAt}, now()) ELSE ${deliveries.sentAt} END`,
-  }).where(and(eq(deliveries.campaignId, campaignId), eq(deliveries.status, 'queued'), sql`(${outcome}) <> 'queued'`));
+  await executor
+    .update(deliveries)
+    .set({
+      status: sql`(${outcome})::analytics_campaign_delivery_status`,
+      reason: campaignDeliveryReason(),
+      sentAt: sql`CASE WHEN (${outcome}) = 'sent' THEN COALESCE(${deliveries.sentAt}, now()) ELSE ${deliveries.sentAt} END`,
+    })
+    .where(and(eq(deliveries.campaignId, campaignId), eq(deliveries.status, 'queued'), sql`(${outcome}) <> 'queued'`));
 }
 
-type CampaignMessageConfig = Pick<AnalyticsSegmentCampaignRow, 'channel' | 'tenantId' | 'templateId' | 'landingUrl' | 'webhookUrl'>;
+type CampaignMessageConfig = Pick<
+  AnalyticsSegmentCampaignRow,
+  'channel' | 'tenantId' | 'templateId' | 'landingUrl' | 'webhookUrl'
+>;
 
 function requireEnabledTemplate<T extends { status: string }>(row: T | undefined, notFound: string): T {
   const template = requireRow(row, notFound);
@@ -68,17 +82,31 @@ async function loadMessage(campaign: CampaignMessageConfig, executor: DbExecutor
   }
   if (!templateId) throw new HTTPException(400, { message: '邮件/站内信/短信渠道必须选择模板' });
   if (channel === 'email') {
-    const [template] = await executor.select({ subject: emailTemplates.subject, content: emailTemplates.content, status: emailTemplates.status }).from(emailTemplates)
-      .where(and(eq(emailTemplates.id, templateId), exactTenantCondition(emailTemplates.tenantId, tenantId))).limit(1);
+    const [template] = await executor
+      .select({ subject: emailTemplates.subject, content: emailTemplates.content, status: emailTemplates.status })
+      .from(emailTemplates)
+      .where(and(eq(emailTemplates.id, templateId), exactTenantCondition(emailTemplates.tenantId, tenantId)))
+      .limit(1);
     return { kind: 'email' as const, ...requireEnabledTemplate(template, '邮件模板不存在') };
   }
   if (channel === 'in_app') {
-    const [template] = await executor.select({ title: inAppTemplates.title, content: inAppTemplates.content, type: inAppTemplates.type, status: inAppTemplates.status }).from(inAppTemplates)
-      .where(and(eq(inAppTemplates.id, templateId), exactTenantCondition(inAppTemplates.tenantId, tenantId))).limit(1);
+    const [template] = await executor
+      .select({
+        title: inAppTemplates.title,
+        content: inAppTemplates.content,
+        type: inAppTemplates.type,
+        status: inAppTemplates.status,
+      })
+      .from(inAppTemplates)
+      .where(and(eq(inAppTemplates.id, templateId), exactTenantCondition(inAppTemplates.tenantId, tenantId)))
+      .limit(1);
     return { kind: 'inapp' as const, ...requireEnabledTemplate(template, '站内信模板不存在') };
   }
-  const [template] = await executor.select({ templateId: smsTemplates.id, content: smsTemplates.content, status: smsTemplates.status }).from(smsTemplates)
-    .where(and(eq(smsTemplates.id, templateId), exactTenantCondition(smsTemplates.tenantId, tenantId))).limit(1);
+  const [template] = await executor
+    .select({ templateId: smsTemplates.id, content: smsTemplates.content, status: smsTemplates.status })
+    .from(smsTemplates)
+    .where(and(eq(smsTemplates.id, templateId), exactTenantCondition(smsTemplates.tenantId, tenantId)))
+    .limit(1);
   return { kind: 'sms' as const, ...requireEnabledTemplate(template, '短信模板不存在') };
 }
 
@@ -95,12 +123,15 @@ export async function loadCampaignMessage(campaign: CampaignMessageConfig, execu
   return { message, templateVariables };
 }
 
-export function resolveCampaignTemplateValues(required: string[], values: Record<string, string> = {}): Record<string, string> {
+export function resolveCampaignTemplateValues(
+  required: string[],
+  values: Record<string, string> = {},
+): Record<string, string> {
   const missing = getMissingAnalyticsCampaignTemplateVariables(required, values);
   if (missing.length > 0) {
     throw new HTTPException(400, { message: '请填写模板变量 ' + missing.join('、') });
   }
-  return Object.fromEntries(required.map(name => [name, values[name]]));
+  return Object.fromEntries(required.map((name) => [name, values[name]]));
 }
 
 async function queueDelivery(
@@ -114,63 +145,124 @@ async function queueDelivery(
   const scope = and(eq(deliveries.id, delivery.id), eq(deliveries.campaignId, campaign.id));
   const requiresAccount = message.kind !== 'webhook' || delivery.identityType === 'member';
   const account = requiresAccount ? await loadCampaignRecipient(tx, campaign, delivery) : undefined;
-  if ((requiresAccount && !account) || (message.kind === 'email' && !account?.email) || (message.kind === 'sms' && !account?.phone)) {
+  if (
+    (requiresAccount && !account) ||
+    (message.kind === 'email' && !account?.email) ||
+    (message.kind === 'sms' && !account?.phone)
+  ) {
     await tx.update(deliveries).set({ status: 'skipped', reason: '收件人已不满足渠道条件' }).where(scope);
     return null;
   }
   const key = `analytics-campaign:${campaign.id}:${delivery.id}:${delivery.attempts + 1}`;
-  const recipient: NotificationRecipient = message.kind === 'webhook'
-    ? { type: 'external', channel: 'webhook', address: message.url }
-    : account!.recipient;
+  const recipient: NotificationRecipient =
+    message.kind === 'webhook' ? { type: 'external', channel: 'webhook', address: message.url } : account!.recipient;
   const vars = { title: campaign.name, content: '', name: account?.name ?? '', shortUrl };
   const textVars = { ...templateValues, name: vars.name, shortUrl: shortUrl ?? '' };
   let options: NotificationChannelOptions;
   if (message.kind === 'webhook') {
-    options = { webhook: { url: message.url, body: {
-      campaignId: campaign.id, segmentId: campaign.segmentId, batchIndex: delivery.id,
-      deliveryKey: `analytics-campaign:${campaign.id}:${delivery.id}`,
-      members: [{ distinctId: delivery.distinctId, identityType: delivery.identityType, userId: delivery.userId, memberId: delivery.memberId }],
-    } } };
+    options = {
+      webhook: {
+        url: message.url,
+        body: {
+          campaignId: campaign.id,
+          segmentId: campaign.segmentId,
+          batchIndex: delivery.id,
+          deliveryKey: `analytics-campaign:${campaign.id}:${delivery.id}`,
+          members: [
+            {
+              distinctId: delivery.distinctId,
+              identityType: delivery.identityType,
+              userId: delivery.userId,
+              memberId: delivery.memberId,
+            },
+          ],
+        },
+      },
+    };
   } else if (message.kind === 'email') {
     const htmlVars = Object.fromEntries(Object.entries(textVars).map(([name, value]) => [name, escapeHtml(value)]));
-    options = { email: { html: renderTemplate(message.content, htmlVars), subject: renderTemplate(message.subject, textVars) } };
+    options = {
+      email: { html: renderTemplate(message.content, htmlVars), subject: renderTemplate(message.subject, textVars) },
+    };
   } else if (message.kind === 'inapp') {
     vars.title = renderTemplate(message.title, textVars);
     vars.content = renderTemplate(message.content, textVars);
     options = { inapp: { type: message.type } };
   } else {
-    options = { sms: { templateId: message.templateId, variables: { ...textVars, title: vars.title }, requireTemplateVariables: true } };
+    options = {
+      sms: {
+        templateId: message.templateId,
+        variables: { ...textVars, title: vars.title },
+        requireTemplateVariables: true,
+      },
+    };
   }
   const outboxId = await notifyWithin(tx, 'analytics.segment.campaign', {
-    recipients: [recipient], vars, tenantId: campaign.tenantId, dedupeKey: key,
-    channelPolicy: { only: [message.kind] }, channelOptions: options,
+    recipients: [recipient],
+    vars,
+    tenantId: campaign.tenantId,
+    dedupeKey: key,
+    channelPolicy: { only: [message.kind] },
+    channelOptions: options,
   });
   if (!outboxId) throw new Error('触达通知未登记');
-  await tx.update(deliveries).set({ status: 'queued', outboxId, attempts: delivery.attempts + 1, reason: null }).where(scope);
+  await tx
+    .update(deliveries)
+    .set({ status: 'queued', outboxId, attempts: delivery.attempts + 1, reason: null })
+    .where(scope);
   return outboxId;
 }
 
 export async function runCampaignDeliveries(ctx: TaskRunContext) {
   const campaignId = Number(ctx.payload.campaignId);
-  const [campaign] = await db.select().from(campaigns).where(and(
-    eq(campaigns.id, campaignId), eq(campaigns.activeTaskId, ctx.taskId), exactTenantCondition(campaigns.tenantId, ctx.tenantId),
-  ));
+  const [campaign] = await db
+    .select()
+    .from(campaigns)
+    .where(
+      and(
+        eq(campaigns.id, campaignId),
+        eq(campaigns.activeTaskId, ctx.taskId),
+        exactTenantCondition(campaigns.tenantId, ctx.tenantId),
+      ),
+    );
   if (!campaign) throw new Error('触达活动与任务已解绑');
   if (!(await hasPermission('analytics:manage'))) throw new Error('触达权限已撤回');
   const { message, templateVariables } = await loadCampaignMessage(campaign, db);
-  const templateValues = resolveCampaignTemplateValues(templateVariables, analyticsCampaignTemplateValuesSchema.optional().parse(ctx.payload.templateVariables));
-  const shortUrl = campaign.landingUrl && message.kind !== 'webhook'
-    ? (await ensureShortLink({ targetUrl: campaign.landingUrl, bizType: 'campaign', bizRef: String(campaign.id), title: campaign.name, tenantId: campaign.tenantId })).shortUrl
-    : undefined;
+  const templateValues = resolveCampaignTemplateValues(
+    templateVariables,
+    analyticsCampaignTemplateValuesSchema.optional().parse(ctx.payload.templateVariables),
+  );
+  const shortUrl =
+    campaign.landingUrl && message.kind !== 'webhook'
+      ? (
+          await ensureShortLink({
+            targetUrl: campaign.landingUrl,
+            bizType: 'campaign',
+            bizRef: String(campaign.id),
+            title: campaign.name,
+            tenantId: campaign.tenantId,
+          })
+        ).shortUrl
+      : undefined;
 
   let processed = 0;
   let lastId = Number(ctx.checkpoint?.lastId ?? 0);
   await ctx.progress({ total: campaign.totalCount, note: '按确认后的名单提交投递' });
   for (;;) {
     const batch = await ctx.transaction(async (tx) => {
-      const rows = await tx.select().from(deliveries).where(and(
-        eq(deliveries.campaignId, campaign.id), gt(deliveries.id, lastId), inArray(deliveries.status, ['pending', 'failed']),
-      )).orderBy(deliveries.id).limit(50).for('update');
+      const rows = await tx
+        .select()
+        .from(deliveries)
+        .where(
+          and(
+            eq(deliveries.campaignId, campaign.id),
+            gt(deliveries.id, lastId),
+            inArray(deliveries.status, ['pending', 'failed']),
+          ),
+        )
+        .orderBy(deliveries.id)
+        .limit(50)
+        .for('update');
       const outboxIds: number[] = [];
       for (const row of rows) {
         const id = await queueDelivery(tx, campaign, row, message, templateValues, shortUrl);
@@ -182,7 +274,17 @@ export async function runCampaignDeliveries(ctx: TaskRunContext) {
     await mapWithConcurrency(batch.outboxIds, 5, processNotificationOutbox);
     processed += batch.rows.length;
     lastId = batch.rows.at(-1)!.id;
-    if ((await ctx.progress({ processed, total: campaign.totalCount, checkpoint: { lastId }, note: '投递已登记，结果可在活动中查看' })).cancelRequested) break;
+    if (
+      (
+        await ctx.progress({
+          processed,
+          total: campaign.totalCount,
+          checkpoint: { lastId },
+          note: '投递已登记，结果可在活动中查看',
+        })
+      ).cancelRequested
+    )
+      break;
   }
   return { campaignId, processed };
 }
@@ -191,20 +293,41 @@ export async function settleCampaignDeliveries(tx: DbExecutor, task: AsyncTaskRo
   if (!isAsyncTaskTerminal(task.status)) return;
   const campaignId = Number(task.payload.campaignId);
   if (!Number.isInteger(campaignId) || campaignId < 1) return;
-  const [campaign] = await tx.select({ id: campaigns.id }).from(campaigns).where(and(
-    eq(campaigns.id, campaignId), eq(campaigns.activeTaskId, task.id), exactTenantCondition(campaigns.tenantId, task.tenantId),
-  ));
+  const [campaign] = await tx
+    .select({ id: campaigns.id })
+    .from(campaigns)
+    .where(
+      and(
+        eq(campaigns.id, campaignId),
+        eq(campaigns.activeTaskId, task.id),
+        exactTenantCondition(campaigns.tenantId, task.tenantId),
+      ),
+    );
   if (!campaign) return;
   await reconcileCampaignDeliveries(tx, campaignId);
-  const [counts] = await tx.select({
-    sent: sql<number>`count(*) filter (where ${deliveries.status} = 'sent')::int`,
-    failed: sql<number>`count(*) filter (where ${deliveries.status} = 'failed')::int`,
-    outstanding: sql<number>`count(*) filter (where ${deliveries.status} = 'pending')::int`,
-  }).from(deliveries).where(eq(deliveries.campaignId, campaignId));
-  await tx.update(campaigns).set({
-    status: task.status === 'success' && counts.failed === 0 && counts.outstanding === 0 ? 'completed' : 'failed',
-    sentCount: counts.sent, failedCount: counts.failed,
-    lastError: task.errorMessage?.slice(0, 500) ?? (counts.failed ? `${counts.failed} 名收件人投递失败` : null),
-    activeTaskId: null, lastRunAt: new Date(),
-  }).where(and(eq(campaigns.id, campaignId), eq(campaigns.activeTaskId, task.id), exactTenantCondition(campaigns.tenantId, task.tenantId)));
+  const [counts] = await tx
+    .select({
+      sent: sql<number>`count(*) filter (where ${deliveries.status} = 'sent')::int`,
+      failed: sql<number>`count(*) filter (where ${deliveries.status} = 'failed')::int`,
+      outstanding: sql<number>`count(*) filter (where ${deliveries.status} = 'pending')::int`,
+    })
+    .from(deliveries)
+    .where(eq(deliveries.campaignId, campaignId));
+  await tx
+    .update(campaigns)
+    .set({
+      status: task.status === 'success' && counts.failed === 0 && counts.outstanding === 0 ? 'completed' : 'failed',
+      sentCount: counts.sent,
+      failedCount: counts.failed,
+      lastError: task.errorMessage?.slice(0, 500) ?? (counts.failed ? `${counts.failed} 名收件人投递失败` : null),
+      activeTaskId: null,
+      lastRunAt: new Date(),
+    })
+    .where(
+      and(
+        eq(campaigns.id, campaignId),
+        eq(campaigns.activeTaskId, task.id),
+        exactTenantCondition(campaigns.tenantId, task.tenantId),
+      ),
+    );
 }

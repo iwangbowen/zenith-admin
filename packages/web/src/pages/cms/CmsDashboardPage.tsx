@@ -15,11 +15,22 @@ import { CmsSiteSelect } from './CmsSiteSelect';
 import CmsTodoStrip from './CmsTodoStrip';
 import { cmsContentsViewUrl } from './cms-contents-view';
 
-const CmsPublishVisitTrendChart = lazy(() => import('./CmsDashboardCharts').then((charts) => ({ default: charts.CmsPublishVisitTrendChart })));
-const CmsChannelDistributionChart = lazy(() => import('./CmsDashboardCharts').then((charts) => ({ default: charts.CmsChannelDistributionChart })));
-const CmsContentTypeDonut = lazy(() => import('./CmsDashboardCharts').then((charts) => ({ default: charts.CmsContentTypeDonut })));
+const CmsPublishVisitTrendChart = lazy(() =>
+  import('./CmsDashboardCharts').then((charts) => ({ default: charts.CmsPublishVisitTrendChart })),
+);
+const CmsChannelDistributionChart = lazy(() =>
+  import('./CmsDashboardCharts').then((charts) => ({ default: charts.CmsChannelDistributionChart })),
+);
+const CmsContentTypeDonut = lazy(() =>
+  import('./CmsDashboardCharts').then((charts) => ({ default: charts.CmsContentTypeDonut })),
+);
 
-const STAT_CARDS: { key: 'published' | 'draft' | 'pending' | 'offline' | 'rejected' | 'recycled'; label: string; color: string; tab?: 'published' | 'pending' | 'recycle' }[] = [
+const STAT_CARDS: {
+  key: 'published' | 'draft' | 'pending' | 'offline' | 'rejected' | 'recycled';
+  label: string;
+  color: string;
+  tab?: 'published' | 'pending' | 'recycle';
+}[] = [
   { key: 'published', label: '已发布', color: 'var(--semi-color-success)', tab: 'published' },
   { key: 'draft', label: '草稿', color: 'var(--semi-color-text-2)' },
   { key: 'pending', label: '待审核', color: 'var(--semi-color-warning)', tab: 'pending' },
@@ -57,11 +68,26 @@ export default function CmsDashboardPage() {
         </Typography.Text>
       ),
     },
-    { title: '栏目', dataIndex: 'channelName', width: 140, render: (value: string | null) => value || EMPTY_PLACEHOLDER },
+    {
+      title: '栏目',
+      dataIndex: 'channelName',
+      width: 140,
+      render: (value: string | null) => value || EMPTY_PLACEHOLDER,
+    },
     { title: '浏览量', dataIndex: 'viewCount', width: 100, align: 'right' },
-    { title: '赞 / 藏', width: 100, align: 'right', render: (_: unknown, record) => `${record.likeCount} / ${record.favoriteCount}` },
+    {
+      title: '赞 / 藏',
+      width: 100,
+      align: 'right',
+      render: (_: unknown, record) => `${record.likeCount} / ${record.favoriteCount}`,
+    },
     { title: '评论数', dataIndex: 'commentCount', width: 90, align: 'right' },
-    { title: '发布时间', dataIndex: 'publishedAt', width: 180, render: (value: string | null) => value || EMPTY_PLACEHOLDER },
+    {
+      title: '发布时间',
+      dataIndex: 'publishedAt',
+      width: 180,
+      render: (value: string | null) => value || EMPTY_PLACEHOLDER,
+    },
   ];
 
   return (
@@ -72,7 +98,9 @@ export default function CmsDashboardPage() {
             <CmsSiteSelect value={siteId} onChange={setSiteId} width={200} />
           </SearchToolbar>
 
-          {loading ? <PageLoading inline /> : (
+          {loading ? (
+            <PageLoading inline />
+          ) : (
             <>
               <StatGrid minItemWidth={160}>
                 {STAT_CARDS.map((card) => (
@@ -81,7 +109,11 @@ export default function CmsDashboardPage() {
                     title={card.label}
                     value={stats?.totals[card.key] ?? 0}
                     accent={card.color}
-                    onClick={card.tab && siteId !== undefined ? () => void navigate({ href: cmsContentsViewUrl(siteId, { tab: card.tab }) }) : undefined}
+                    onClick={
+                      card.tab && siteId !== undefined
+                        ? () => void navigate({ href: cmsContentsViewUrl(siteId, { tab: card.tab }) })
+                        : undefined
+                    }
                   />
                 ))}
               </StatGrid>
@@ -99,7 +131,13 @@ export default function CmsDashboardPage() {
 
               <CmsTodoStrip siteId={siteId} />
 
-              <Suspense fallback={<ChartCard title="发布与访问趋势（近 14 天）" loading>{null}</ChartCard>}>
+              <Suspense
+                fallback={
+                  <ChartCard title="发布与访问趋势（近 14 天）" loading>
+                    {null}
+                  </ChartCard>
+                }
+              >
                 <div style={{ marginTop: 12 }}>
                   <CmsPublishVisitTrendChart
                     publishTrend={stats?.publishTrend}
@@ -109,20 +147,40 @@ export default function CmsDashboardPage() {
                 </div>
               </Suspense>
 
-              <div className="chart-grid chart-grid--aside" style={{ ['--chart-aside-main' as string]: '1.4fr', ['--chart-aside-side' as string]: '1fr', marginTop: 12 }}>
-                <Suspense fallback={<ChartCard title="栏目内容分布 TOP10" loading>{null}</ChartCard>}>
+              <div
+                className="chart-grid chart-grid--aside"
+                style={{
+                  ['--chart-aside-main' as string]: '1.4fr',
+                  ['--chart-aside-side' as string]: '1fr',
+                  marginTop: 12,
+                }}
+              >
+                <Suspense
+                  fallback={
+                    <ChartCard title="栏目内容分布 TOP10" loading>
+                      {null}
+                    </ChartCard>
+                  }
+                >
                   <CmsChannelDistributionChart
                     data={stats?.channelDistribution}
                     loading={loading}
-                    onSelectChannel={siteId === undefined ? undefined : (channelId) => void navigate({ href: cmsContentsViewUrl(siteId, { channelId }) })}
+                    onSelectChannel={
+                      siteId === undefined
+                        ? undefined
+                        : (channelId) => void navigate({ href: cmsContentsViewUrl(siteId, { channelId }) })
+                    }
                   />
                 </Suspense>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0 }}>
-                  <Suspense fallback={<ChartCard title="内容形态分布" loading>{null}</ChartCard>}>
-                    <CmsContentTypeDonut
-                      data={stats?.contentTypeDistribution}
-                      loading={loading}
-                    />
+                  <Suspense
+                    fallback={
+                      <ChartCard title="内容形态分布" loading>
+                        {null}
+                      </ChartCard>
+                    }
+                  >
+                    <CmsContentTypeDonut data={stats?.contentTypeDistribution} loading={loading} />
                   </Suspense>
                 </div>
               </div>

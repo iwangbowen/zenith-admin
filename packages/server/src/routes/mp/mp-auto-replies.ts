@@ -30,10 +30,6 @@ const unmatchedDeleteRoute = defineContractRoute(mpAutoReplyContract.removeUnmat
   },
 });
 
-mountCrud(mpAutoRepliesRouter, mpAutoReplyContract,
-  mpAutoReplyService,
-  {},
-  [unmatchedListRoute, unmatchedDeleteRoute],
-);
+mountCrud(mpAutoRepliesRouter, mpAutoReplyContract, mpAutoReplyService, {}, [unmatchedListRoute, unmatchedDeleteRoute]);
 
 export default mpAutoRepliesRouter;

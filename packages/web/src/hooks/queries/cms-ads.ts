@@ -35,9 +35,13 @@ export const cmsAdEventKeys = {
 };
 
 export function useCmsAdSlots(siteId: number | undefined) {
-  return useApiQuery(cmsAdContract.slots, { query: { siteId: siteId ?? 0 } }, {
-    enabled: siteId !== undefined,
-  });
+  return useApiQuery(
+    cmsAdContract.slots,
+    { query: { siteId: siteId ?? 0 } },
+    {
+      enabled: siteId !== undefined,
+    },
+  );
 }
 
 export type CmsAdSlotSaveValues = Partial<BodyOf<typeof cmsAdContract.slotCreate>>;
@@ -52,7 +56,9 @@ function invalidateAfterCmsAdSlotChange(qc: QueryClient) {
 }
 
 export function useSaveCmsAdSlot() {
-  return useSaveMutation(cmsAdContract.slotCreate, cmsAdContract.slotUpdate, { invalidate: invalidateAfterCmsAdSlotChange });
+  return useSaveMutation(cmsAdContract.slotCreate, cmsAdContract.slotUpdate, {
+    invalidate: invalidateAfterCmsAdSlotChange,
+  });
 }
 
 export function useDeleteCmsAdSlot() {
@@ -64,16 +70,24 @@ export const useSaveCmsAd = resource.useSave;
 export const useDeleteCmsAds = resource.useDelete;
 
 export function useCmsAdEventList(params: CmsAdEventListParams, enabled = true) {
-  return useApiQuery(cmsAdContract.events, { query: params }, {
-    placeholderData: keepPreviousData,
-    enabled,
-  });
+  return useApiQuery(
+    cmsAdContract.events,
+    { query: params },
+    {
+      placeholderData: keepPreviousData,
+      enabled,
+    },
+  );
 }
 
 export function useCmsAdEventStats(params: CmsAdEventStatsParams, enabled = true) {
-  return useApiQuery(cmsAdContract.eventStats, { query: params }, {
-    enabled,
-  });
+  return useApiQuery(
+    cmsAdContract.eventStats,
+    { query: params },
+    {
+      enabled,
+    },
+  );
 }
 
 export function useCleanupCmsAdEvents() {

@@ -1,7 +1,18 @@
 import { eq, and, inArray, isNull, isNotNull, lt, lte, or, sql } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import { db } from '../../db';
-import { cmsSites, cmsContents, cmsContentTags, cmsContentTombstones, cmsTags, cmsCollectItems, cmsContentWorkingCopies, cmsContentRevisions, cmsContentRevisionApprovals, cmsContentReviewRevisions } from '../../db/schema';
+import {
+  cmsSites,
+  cmsContents,
+  cmsContentTags,
+  cmsContentTombstones,
+  cmsTags,
+  cmsCollectItems,
+  cmsContentWorkingCopies,
+  cmsContentRevisions,
+  cmsContentRevisionApprovals,
+  cmsContentReviewRevisions,
+} from '../../db/schema';
 import type { CmsContentRow, CmsSiteRow } from '../../db/schema';
 import type { DbTransaction } from '../../db/types';
 import { assertChannelAccess } from './cms-channels.service';
@@ -26,7 +37,12 @@ import { publishCmsContentBatch } from './cms-content-batch-publish.service';
 import type { CmsContentBatchStatusResult } from '@zenith/shared/cms';
 import { buildWhere } from '../../lib/where-helpers';
 import { requireCmsContentAccess, requireCmsContentsAccess } from './cms-content-access.service';
-import { assertCmsContentVersion, requireCmsWorkingCopy, snapshotCmsContentProjection, writeCmsSystemWorkingCopy } from './cms-content-revisions.service';
+import {
+  assertCmsContentVersion,
+  requireCmsWorkingCopy,
+  snapshotCmsContentProjection,
+  writeCmsSystemWorkingCopy,
+} from './cms-content-revisions.service';
 import type { CmsContentRevisionSnapshot } from '@zenith/shared/cms';
 
 // ─── 回收站 ───────────────────────────────────────────────────────────────────
@@ -41,23 +57,38 @@ async function consumeBatchVersions(tx: DbTransaction, ids: number[], expectedVe
   for (const id of [...new Set(ids)].sort((a, b) => a - b)) {
     const working = await requireCmsWorkingCopy(tx, id, true);
     assertCmsContentVersion(working, expectedVersions?.[String(id)]);
-    await tx.update(cmsContentWorkingCopies).set({ version: sql`${cmsContentWorkingCopies.version} + 1` }).where(eq(cmsContentWorkingCopies.contentId, id));
+    await tx
+      .update(cmsContentWorkingCopies)
+      .set({ version: sql`${cmsContentWorkingCopies.version} + 1` })
+      .where(eq(cmsContentWorkingCopies.contentId, id));
   }
 }
 
 async function currentBatchVersions(ids: number[]): Promise<ExpectedVersions> {
   if (!ids.length) return {};
-  const rows = await db.select({ id: cmsContentWorkingCopies.contentId, version: cmsContentWorkingCopies.version }).from(cmsContentWorkingCopies).where(inArray(cmsContentWorkingCopies.contentId, ids));
+  const rows = await db
+    .select({ id: cmsContentWorkingCopies.contentId, version: cmsContentWorkingCopies.version })
+    .from(cmsContentWorkingCopies)
+    .where(inArray(cmsContentWorkingCopies.contentId, ids));
   return Object.fromEntries(rows.map((row) => [String(row.id), row.version]));
 }
 
-async function mutateWorkingCopies(ids: number[], expectedVersions: ExpectedVersions | undefined, change: (snapshot: CmsContentRevisionSnapshot, identity: CmsContentRow, tx: DbTransaction) => Promise<CmsContentRevisionSnapshot>) {
+async function mutateWorkingCopies(
+  ids: number[],
+  expectedVersions: ExpectedVersions | undefined,
+  change: (
+    snapshot: CmsContentRevisionSnapshot,
+    identity: CmsContentRow,
+    tx: DbTransaction,
+  ) => Promise<CmsContentRevisionSnapshot>,
+) {
   const identities = await requireCmsContentsAccess(ids);
   await assertCmsContentsUnlocked(ids);
   return db.transaction(async (tx) => {
     await lockCmsSitesForRows(tx, identities);
     for (const identity of [...identities].sort((a, b) => a.id - b.id)) {
-      if (identity.deletedAt || identity.archivedAt) throw new HTTPException(409, { message: '所选内容含已回收或归档内容' });
+      if (identity.deletedAt || identity.archivedAt)
+        throw new HTTPException(409, { message: '所选内容含已回收或归档内容' });
       const working = await requireCmsWorkingCopy(tx, identity.id, true);
       assertCmsContentVersion(working, expectedVersions?.[String(identity.id)]);
       const snapshot = await change(working.snapshot, identity, tx);
@@ -94,36 +125,60 @@ export async function recycleCmsContents(ids: number[], expectedVersions?: Expec
   await assertBatchSiteAccess(ids);
   await assertCmsWidgetSourcesMutable('content', ids);
   await assertNoLockedCmsMappedCopies(ids);
-  const initial = await db.select({ id: cmsContents.id, siteId: cmsContents.siteId }).from(cmsContents)
+  const initial = await db
+    .select({ id: cmsContents.id, siteId: cmsContents.siteId })
+    .from(cmsContents)
     .where(and(inArray(cmsContents.id, ids), isNull(cmsContents.deletedAt)));
   const mutation = await db.transaction(async (tx) => {
     const sites = await lockCmsSitesForRows(tx, initial);
     await consumeBatchVersions(tx, ids, expectedVersions);
-    const locked = await tx.select().from(cmsContents)
+    const locked = await tx
+      .select()
+      .from(cmsContents)
       .where(and(inArray(cmsContents.id, ids), isNull(cmsContents.deletedAt), isNull(cmsContents.lockedAt)))
       .for('update');
-    await assertCmsWidgetSourcesMutable('content', locked.map((row) => row.id), tx);
+    await assertCmsWidgetSourcesMutable(
+      'content',
+      locked.map((row) => row.id),
+      tx,
+    );
     const oldSnapshots = new Map<number, Awaited<ReturnType<typeof captureCmsContentPublishSnapshot>>>();
     for (const row of locked) {
       oldSnapshots.set(row.id, await captureCmsContentPublishSnapshot(tx, row, { includeExistingArtifacts: true }));
     }
-    const rows = await tx.update(cmsContents)
+    const rows = await tx
+      .update(cmsContents)
       .set({ deletedAt: new Date(), status: 'offline', version: sql`${cmsContents.version} + 1` })
-      .where(and(inArray(cmsContents.id, locked.map((row) => row.id)), isNull(cmsContents.deletedAt), isNull(cmsContents.lockedAt)))
+      .where(
+        and(
+          inArray(
+            cmsContents.id,
+            locked.map((row) => row.id),
+          ),
+          isNull(cmsContents.deletedAt),
+          isNull(cmsContents.lockedAt),
+        ),
+      )
       .returning();
     const refsTasks = await enqueueTemplateRefsRebuild(tx, sites, rows, '回收内容模板引用移除');
-    await logContentOps(tx, rows.map((row) => ({ id: row.id })), 'recycled');
+    await logContentOps(
+      tx,
+      rows.map((row) => ({ id: row.id })),
+      'recycled',
+    );
     const tasks: AsyncTask[] = [];
     const webhookTasks: CmsWebhookEventRef[] = [];
     for (const row of rows) {
-      tasks.push(await insertContentPublishOutbox(
-        tx,
-        sites.get(row.siteId)!,
-        row,
-        'recycle',
-        oldSnapshots.get(row.id)?.deletePaths ?? [],
-        { build: false },
-      ));
+      tasks.push(
+        await insertContentPublishOutbox(
+          tx,
+          sites.get(row.siteId)!,
+          row,
+          'recycle',
+          oldSnapshots.get(row.id)?.deletePaths ?? [],
+          { build: false },
+        ),
+      );
       webhookTasks.push(await insertCmsContentWebhookOutbox(tx, 'cms.content.recycled', row));
     }
     return { rows, tasks: [...tasks, ...refsTasks], webhookTasks };
@@ -145,12 +200,17 @@ export async function restoreCmsContents(ids: number[], expectedVersions?: Expec
   const mutation = await db.transaction(async (tx) => {
     const sites = await lockCmsSitesForRows(tx, initial);
     await consumeBatchVersions(tx, ids, expectedVersions);
-    const rows = await tx.update(cmsContents)
+    const rows = await tx
+      .update(cmsContents)
       .set({ deletedAt: null, status: 'draft' })
       .where(and(inArray(cmsContents.id, ids), isNotNull(cmsContents.deletedAt), isNull(cmsContents.lockedAt)))
       .returning();
     const tasks = await enqueueTemplateRefsRebuild(tx, sites, rows, '恢复内容模板引用');
-    await logContentOps(tx, rows.map((row) => ({ id: row.id })), 'restored');
+    await logContentOps(
+      tx,
+      rows.map((row) => ({ id: row.id })),
+      'restored',
+    );
     return { count: rows.length, tasks };
   });
   await enqueueCmsPublishOutboxes(mutation.tasks, '内容恢复');
@@ -158,30 +218,46 @@ export async function restoreCmsContents(ids: number[], expectedVersions?: Expec
 }
 
 /** 彻底删除（仅限回收站中的内容）；被映射引用的正文先物化到映射行，避免映射内容失源 */
-export async function purgeCmsContents(ids: number[], options?: { skipAccessCheck?: boolean; expectedVersions?: ExpectedVersions }) {
+export async function purgeCmsContents(
+  ids: number[],
+  options?: { skipAccessCheck?: boolean; expectedVersions?: ExpectedVersions },
+) {
   if (ids.length === 0) return 0;
   if (options?.skipAccessCheck) await assertCmsContentsUnlocked(ids);
   else await assertBatchSiteAccess(ids);
   await assertCmsWidgetSourcesMutable('content', ids);
-  const targets = await db.select().from(cmsContents)
+  const targets = await db
+    .select()
+    .from(cmsContents)
     .where(and(inArray(cmsContents.id, ids), isNotNull(cmsContents.deletedAt), isNull(cmsContents.lockedAt)));
   if (targets.length === 0) return 0;
   const targetIds = targets.map((t) => t.id);
-  const [approved] = await db.select({ id: cmsContentRevisionApprovals.id }).from(cmsContentRevisionApprovals)
+  const [approved] = await db
+    .select({ id: cmsContentRevisionApprovals.id })
+    .from(cmsContentRevisionApprovals)
     .innerJoin(cmsContentRevisions, eq(cmsContentRevisions.id, cmsContentRevisionApprovals.revisionId))
-    .where(inArray(cmsContentRevisions.contentId, targetIds)).limit(1);
-  const [reviewed] = await db.select({ id: cmsContentReviewRevisions.id }).from(cmsContentReviewRevisions)
-    .where(inArray(cmsContentReviewRevisions.contentId, targetIds)).limit(1);
-  if (approved || reviewed) throw new HTTPException(409, { message: '内容包含已批准或已审阅修订，须按修订保留策略归档，不能彻底删除' });
+    .where(inArray(cmsContentRevisions.contentId, targetIds))
+    .limit(1);
+  const [reviewed] = await db
+    .select({ id: cmsContentReviewRevisions.id })
+    .from(cmsContentReviewRevisions)
+    .where(inArray(cmsContentReviewRevisions.contentId, targetIds))
+    .limit(1);
+  if (approved || reviewed)
+    throw new HTTPException(409, { message: '内容包含已批准或已审阅修订，须按修订保留策略归档，不能彻底删除' });
   const mutation = await db.transaction(async (tx) => {
     const sites = await lockCmsSitesForRows(tx, targets);
     await consumeBatchVersions(tx, ids, options?.expectedVersions);
-    const lockedTargets = await tx.select().from(cmsContents).where(and(
-      inArray(cmsContents.id, targetIds),
-      isNotNull(cmsContents.deletedAt),
-      isNull(cmsContents.lockedAt),
-    )).for('update');
-    await assertCmsWidgetSourcesMutable('content', lockedTargets.map((row) => row.id), tx);
+    const lockedTargets = await tx
+      .select()
+      .from(cmsContents)
+      .where(and(inArray(cmsContents.id, targetIds), isNotNull(cmsContents.deletedAt), isNull(cmsContents.lockedAt)))
+      .for('update');
+    await assertCmsWidgetSourcesMutable(
+      'content',
+      lockedTargets.map((row) => row.id),
+      tx,
+    );
     const captured = new Map<number, Awaited<ReturnType<typeof captureCmsContentPublishSnapshot>>>();
     for (const row of lockedTargets) {
       captured.set(row.id, await captureCmsContentPublishSnapshot(tx, row, { includeExistingArtifacts: true }));
@@ -190,28 +266,49 @@ export async function purgeCmsContents(ids: number[], options?: { skipAccessChec
     if (lockedIds.length === 0) return { count: 0, tasks: [] as AsyncTask[], webhookTasks: [] as CmsWebhookEventRef[] };
     // Mapping targets already contain a local snapshot; source purge only
     // detaches the governance relation and never reads cross-site payloads.
-    const mappedRows = await tx.select({ id: cmsContents.id, siteId: cmsContents.siteId, mappingSourceId: cmsContents.mappingSourceId, lockedAt: cmsContents.lockedAt, lockReason: cmsContents.lockReason })
-     .from(cmsContents).where(inArray(cmsContents.mappingSourceId, lockedIds));
+    const mappedRows = await tx
+      .select({
+        id: cmsContents.id,
+        siteId: cmsContents.siteId,
+        mappingSourceId: cmsContents.mappingSourceId,
+        lockedAt: cmsContents.lockedAt,
+        lockReason: cmsContents.lockReason,
+      })
+      .from(cmsContents)
+      .where(inArray(cmsContents.mappingSourceId, lockedIds));
     const lockedMapped = mappedRows.find((row) => row.lockedAt);
-    if (lockedMapped) throw new HTTPException(423, { message: `映射内容 #${lockedMapped.id} 已被持久锁定${lockedMapped.lockReason ? `：${lockedMapped.lockReason}` : ''}` });
+    if (lockedMapped)
+      throw new HTTPException(423, {
+        message: `映射内容 #${lockedMapped.id} 已被持久锁定${lockedMapped.lockReason ? `：${lockedMapped.lockReason}` : ''}`,
+      });
     await lockCmsSitesForRows(tx, mappedRows, sites);
     const lockedMappingRows = mappedRows.filter((row) => !row.lockedAt);
     if (lockedMappingRows.length > 0) {
-      await tx.update(cmsContents).set({
-        mappingSourceId: null,
-        distributionRuleId: null,
-        distributionSourceId: null,
-        distributionSourceVersion: null,
-        version: sql`${cmsContents.version} + 1`,
-      }).where(inArray(cmsContents.id, lockedMappingRows.map((row) => row.id)));
+      await tx
+        .update(cmsContents)
+        .set({
+          mappingSourceId: null,
+          distributionRuleId: null,
+          distributionSourceId: null,
+          distributionSourceVersion: null,
+          version: sql`${cmsContents.version} + 1`,
+        })
+        .where(
+          inArray(
+            cmsContents.id,
+            lockedMappingRows.map((row) => row.id),
+          ),
+        );
     }
-    await tx.update(cmsCollectItems)
-      .set({ contentId: null })
-      .where(inArray(cmsCollectItems.contentId, lockedIds));
-    const tagRows = await tx.select({ tagId: cmsContentTags.tagId }).from(cmsContentTags)
+    await tx.update(cmsCollectItems).set({ contentId: null }).where(inArray(cmsCollectItems.contentId, lockedIds));
+    const tagRows = await tx
+      .select({ tagId: cmsContentTags.tagId })
+      .from(cmsContentTags)
       .where(inArray(cmsContentTags.contentId, lockedIds));
     // 版本行随内容级联删除，但引用索引不是外键关系，需显式清理，否则素材永远判不出孤立
-    const versionIds = await tx.select({ id: cmsContentRevisions.id, contentId: cmsContentRevisions.contentId }).from(cmsContentRevisions)
+    const versionIds = await tx
+      .select({ id: cmsContentRevisions.id, contentId: cmsContentRevisions.contentId })
+      .from(cmsContentRevisions)
       .where(inArray(cmsContentRevisions.contentId, lockedIds));
     // Content ids can span multiple sites in a batch; keep ref cleanup scoped
     // per site so an identical owner id from another site is never touched.
@@ -225,24 +322,27 @@ export async function purgeCmsContents(ids: number[], options?: { skipAccessChec
     }
     // 墓碑：硬删除后行本身消失，Headless 增量同步只能靠它输出 op=delete，
     // 否则客户端按 updated_at 游标永远拉不到这条变更，本地缓存会残留已删内容
-    await tx.insert(cmsContentTombstones)
+    await tx
+      .insert(cmsContentTombstones)
       .values(lockedTargets.map((row) => ({ siteId: row.siteId, contentId: row.id })))
       .onConflictDoNothing();
     await tx.delete(cmsContents).where(inArray(cmsContents.id, lockedIds));
-    await recalcTagContentCounts(tx, tagRows.map((t) => t.tagId));
+    await recalcTagContentCounts(
+      tx,
+      tagRows.map((t) => t.tagId),
+    );
     const refsTasks = await enqueueTemplateRefsRebuild(tx, sites, lockedTargets, '彻底删除内容模板引用');
     const tasks: AsyncTask[] = [];
     const webhookTasks: CmsWebhookEventRef[] = [];
     for (const row of lockedTargets) {
       const old = captured.get(row.id)!;
-      tasks.push(await insertContentPublishOutbox(
-        tx,
-        sites.get(row.siteId)!,
-        row,
-        'purge',
-        old.deletePaths,
-        { build: false, purged: true, snapshot: old.snapshot },
-      ));
+      tasks.push(
+        await insertContentPublishOutbox(tx, sites.get(row.siteId)!, row, 'purge', old.deletePaths, {
+          build: false,
+          purged: true,
+          snapshot: old.snapshot,
+        }),
+      );
       webhookTasks.push(await insertCmsContentWebhookOutbox(tx, 'cms.content.deleted', row));
     }
     return { count: lockedIds.length, tasks: [...tasks, ...refsTasks], webhookTasks };
@@ -253,7 +353,11 @@ export async function purgeCmsContents(ids: number[], options?: { skipAccessChec
 }
 
 // ─── 归档（前台详情保留，不参与列表聚合；仅已发布/已下线内容可归档）──────────────
-async function setCmsContentsArchived(ids: number[], archived: boolean, expectedVersions?: ExpectedVersions): Promise<number> {
+async function setCmsContentsArchived(
+  ids: number[],
+  archived: boolean,
+  expectedVersions?: ExpectedVersions,
+): Promise<number> {
   if (ids.length === 0) return 0;
   await assertBatchSiteAccess(ids);
   if (archived) {
@@ -264,33 +368,51 @@ async function setCmsContentsArchived(ids: number[], archived: boolean, expected
     const sites = await lockCmsSitesForRows(tx, initial);
     await consumeBatchVersions(tx, ids, expectedVersions);
     const archivedCondition = archived ? isNull(cmsContents.archivedAt) : isNotNull(cmsContents.archivedAt);
-    const locked = await tx.select().from(cmsContents).where(buildWhere(
-      inArray(cmsContents.id, ids),
-      isNull(cmsContents.deletedAt),
-      archivedCondition,
-      isNull(cmsContents.lockedAt),
-      ...(archived ? [inArray(cmsContents.status, ['published', 'offline'])] : []),
-    )).for('update');
+    const locked = await tx
+      .select()
+      .from(cmsContents)
+      .where(
+        buildWhere(
+          inArray(cmsContents.id, ids),
+          isNull(cmsContents.deletedAt),
+          archivedCondition,
+          isNull(cmsContents.lockedAt),
+          ...(archived ? [inArray(cmsContents.status, ['published', 'offline'])] : []),
+        ),
+      )
+      .for('update');
     if (!locked.length) return { rows: [] as CmsContentRow[], tasks: [] as AsyncTask[] };
     const oldSnapshots = new Map<number, Awaited<ReturnType<typeof captureCmsContentPublishSnapshot>>>();
     for (const row of locked.filter((item) => item.status === 'published')) {
       oldSnapshots.set(row.id, await captureCmsContentPublishSnapshot(tx, row, { includeExistingArtifacts: true }));
     }
-    const rows = await tx.update(cmsContents)
+    const rows = await tx
+      .update(cmsContents)
       .set({ archivedAt: archived ? new Date() : null, version: sql`${cmsContents.version} + 1` })
-      .where(inArray(cmsContents.id, locked.map((row) => row.id)))
+      .where(
+        inArray(
+          cmsContents.id,
+          locked.map((row) => row.id),
+        ),
+      )
       .returning();
-    await logContentOps(tx, rows.map((row) => ({ id: row.id })), archived ? 'archived' : 'unarchived');
+    await logContentOps(
+      tx,
+      rows.map((row) => ({ id: row.id })),
+      archived ? 'archived' : 'unarchived',
+    );
     const tasks: AsyncTask[] = [];
     for (const row of rows.filter((item) => oldSnapshots.has(item.id))) {
-      tasks.push(await insertContentPublishOutbox(
-        tx,
-        sites.get(row.siteId)!,
-        row,
-        archived ? 'archive' : 'unarchive',
-        oldSnapshots.get(row.id)!.deletePaths,
-        { build: true },
-      ));
+      tasks.push(
+        await insertContentPublishOutbox(
+          tx,
+          sites.get(row.siteId)!,
+          row,
+          archived ? 'archive' : 'unarchive',
+          oldSnapshots.get(row.id)!.deletePaths,
+          { build: true },
+        ),
+      );
     }
     return { rows, tasks };
   });
@@ -315,27 +437,38 @@ export function canAutoOfflineCmsContent(
   row: Pick<CmsContentRow, 'status' | 'expireAt' | 'deletedAt' | 'lockedAt'>,
   now: Date,
 ): boolean {
-  return row.status === 'published'
-    && row.expireAt !== null
-    && row.expireAt.getTime() <= now.getTime()
-    && row.deletedAt === null
-    && row.lockedAt === null;
+  return (
+    row.status === 'published' &&
+    row.expireAt !== null &&
+    row.expireAt.getTime() <= now.getTime() &&
+    row.deletedAt === null &&
+    row.lockedAt === null
+  );
 }
 
 /** 过期下线：被已发布页面部件引用的内容保持线上，并显式返回阻塞清单供调度日志告警。 */
 export async function offlineExpiredCmsContents(now = new Date()): Promise<{ offlined: number[]; blocked: number[] }> {
-  const rows = await db.select({ id: cmsContents.id }).from(cmsContents).where(and(
-      isNotNull(cmsContents.expireAt),
-      lte(cmsContents.expireAt, now),
-      eq(cmsContents.status, 'published'),
-      isNull(cmsContents.deletedAt),
-      isNull(cmsContents.lockedAt),
-    ));
+  const rows = await db
+    .select({ id: cmsContents.id })
+    .from(cmsContents)
+    .where(
+      and(
+        isNotNull(cmsContents.expireAt),
+        lte(cmsContents.expireAt, now),
+        eq(cmsContents.status, 'published'),
+        isNull(cmsContents.deletedAt),
+        isNull(cmsContents.lockedAt),
+      ),
+    );
   const completed: number[] = [];
   const blocked: number[] = [];
   for (const row of rows) {
     try {
-      await offlineCmsContent(row.id, { skipAccessCheck: true, expireAtBefore: now, expectedVersion: (await requireCmsWorkingCopy(db, row.id)).version });
+      await offlineCmsContent(row.id, {
+        skipAccessCheck: true,
+        expireAtBefore: now,
+        expectedVersion: (await requireCmsWorkingCopy(db, row.id)).version,
+      });
       completed.push(row.id);
     } catch (error) {
       if (!(error instanceof HTTPException) || error.status !== 409) throw error;
@@ -348,44 +481,71 @@ export async function offlineExpiredCmsContents(now = new Date()): Promise<{ off
 
 /** 置顶到期自动取消：topExpireAt 到期的置顶内容取消置顶；返回受影响内容 id（供静态刷新） */
 export async function cancelExpiredTopContents(now = new Date()): Promise<number[]> {
-  const initial = await db.select().from(cmsContents).where(and(
-      eq(cmsContents.isTop, true),
-      isNotNull(cmsContents.topExpireAt),
-      lte(cmsContents.topExpireAt, now),
-      isNull(cmsContents.deletedAt),
-      isNull(cmsContents.lockedAt),
-    ));
+  const initial = await db
+    .select()
+    .from(cmsContents)
+    .where(
+      and(
+        eq(cmsContents.isTop, true),
+        isNotNull(cmsContents.topExpireAt),
+        lte(cmsContents.topExpireAt, now),
+        isNull(cmsContents.deletedAt),
+        isNull(cmsContents.lockedAt),
+      ),
+    );
   if (!initial.length) return [];
   const mutation = await db.transaction(async (tx) => {
     const sites = await lockCmsSitesForRows(tx, initial);
-    const locked = await tx.select().from(cmsContents).where(and(
-      inArray(cmsContents.id, initial.map((row) => row.id)),
-      eq(cmsContents.isTop, true),
-      isNotNull(cmsContents.topExpireAt),
-      lte(cmsContents.topExpireAt, now),
-      isNull(cmsContents.deletedAt),
-      isNull(cmsContents.lockedAt),
-    )).for('update');
+    const locked = await tx
+      .select()
+      .from(cmsContents)
+      .where(
+        and(
+          inArray(
+            cmsContents.id,
+            initial.map((row) => row.id),
+          ),
+          eq(cmsContents.isTop, true),
+          isNotNull(cmsContents.topExpireAt),
+          lte(cmsContents.topExpireAt, now),
+          isNull(cmsContents.deletedAt),
+          isNull(cmsContents.lockedAt),
+        ),
+      )
+      .for('update');
     if (!locked.length) return { rows: [] as CmsContentRow[], tasks: [] as AsyncTask[] };
     const oldSnapshots = new Map<number, Awaited<ReturnType<typeof captureCmsContentPublishSnapshot>>>();
     for (const row of locked.filter((item) => item.status === 'published')) {
       oldSnapshots.set(row.id, await captureCmsContentPublishSnapshot(tx, row, { includeExistingArtifacts: true }));
     }
-    const rows = await tx.update(cmsContents)
+    const rows = await tx
+      .update(cmsContents)
       .set({ isTop: false, topWeight: 0, topExpireAt: null, version: sql`${cmsContents.version} + 1` })
-      .where(inArray(cmsContents.id, locked.map((row) => row.id)))
+      .where(
+        inArray(
+          cmsContents.id,
+          locked.map((row) => row.id),
+        ),
+      )
       .returning();
-    await logContentOps(tx, rows.map((row) => ({ id: row.id })), 'updated', '置顶到期自动取消');
+    await logContentOps(
+      tx,
+      rows.map((row) => ({ id: row.id })),
+      'updated',
+      '置顶到期自动取消',
+    );
     const tasks: AsyncTask[] = [];
     for (const row of rows.filter((item) => oldSnapshots.has(item.id))) {
-      tasks.push(await insertContentPublishOutbox(
-        tx,
-        sites.get(row.siteId)!,
-        row,
-        'top-expired',
-        oldSnapshots.get(row.id)!.deletePaths,
-        { build: true },
-      ));
+      tasks.push(
+        await insertContentPublishOutbox(
+          tx,
+          sites.get(row.siteId)!,
+          row,
+          'top-expired',
+          oldSnapshots.get(row.id)!.deletePaths,
+          { build: true },
+        ),
+      );
     }
     return { rows, tasks };
   });
@@ -396,7 +556,11 @@ export async function cancelExpiredTopContents(now = new Date()): Promise<number
 // ═══ P3 Batch1 ════════════════════════════════════════════════════════════════
 
 /** Moving changes the draft placement, never its content type or current publication. */
-export async function batchMoveCmsContents(ids: number[], channelId: number, expectedVersions?: ExpectedVersions): Promise<number> {
+export async function batchMoveCmsContents(
+  ids: number[],
+  channelId: number,
+  expectedVersions?: ExpectedVersions,
+): Promise<number> {
   await assertChannelAccess(channelId);
   return mutateWorkingCopies(ids, expectedVersions, async (snapshot, identity) => {
     await ensureChannelForContent(identity.siteId, channelId);
@@ -404,7 +568,11 @@ export async function batchMoveCmsContents(ids: number[], channelId: number, exp
   });
 }
 
-export async function batchSetCmsContentFlags(ids: number[], flags: { isTop?: boolean; isRecommend?: boolean; isHot?: boolean; isOriginal?: boolean }, expectedVersions?: ExpectedVersions): Promise<number> {
+export async function batchSetCmsContentFlags(
+  ids: number[],
+  flags: { isTop?: boolean; isRecommend?: boolean; isHot?: boolean; isOriginal?: boolean },
+  expectedVersions?: ExpectedVersions,
+): Promise<number> {
   return mutateWorkingCopies(ids, expectedVersions, async (snapshot) => ({ ...snapshot, ...flags }));
 }
 
@@ -437,7 +605,8 @@ export async function batchTransitionCmsContents(
   for (const id of unique) {
     try {
       if (action === 'submit') await submitCmsContent(id, { expectedVersion: expectedVersions?.[String(id)] });
-      else if (action === 'reject') await rejectCmsContent(id, reason?.trim() || '批量驳回', { expectedVersion: expectedVersions?.[String(id)] });
+      else if (action === 'reject')
+        await rejectCmsContent(id, reason?.trim() || '批量驳回', { expectedVersion: expectedVersions?.[String(id)] });
       else await offlineCmsContent(id, { expectedVersion: expectedVersions?.[String(id)] });
       okIds.push(id);
     } catch (err) {
@@ -449,10 +618,21 @@ export async function batchTransitionCmsContents(
   return { okIds, failed, approvedIds: [], releases: [] };
 }
 
-export async function batchAddCmsContentTags(ids: number[], tagIds: number[], expectedVersions?: ExpectedVersions): Promise<number> {
+export async function batchAddCmsContentTags(
+  ids: number[],
+  tagIds: number[],
+  expectedVersions?: ExpectedVersions,
+): Promise<number> {
   return mutateWorkingCopies(ids, expectedVersions, async (snapshot, identity, tx) => {
-    const tags = await tx.select({ id: cmsTags.id }).from(cmsTags).where(and(inArray(cmsTags.id, tagIds), eq(cmsTags.siteId, identity.siteId)));
-    assertCompleteCmsBatch(tagIds, tags.map((row) => row.id), '标签');
+    const tags = await tx
+      .select({ id: cmsTags.id })
+      .from(cmsTags)
+      .where(and(inArray(cmsTags.id, tagIds), eq(cmsTags.siteId, identity.siteId)));
+    assertCompleteCmsBatch(
+      tagIds,
+      tags.map((row) => row.id),
+      '标签',
+    );
     return { ...snapshot, tagIds: [...new Set([...snapshot.tagIds, ...tagIds])] };
   });
 }
@@ -461,12 +641,22 @@ export async function duplicateCmsContent(id: number, targetChannelId?: number) 
   const current = await requireCmsContentAccess(id);
   const working = await requireCmsWorkingCopy(db, id);
   const snapshot = working.snapshot;
-  return createCmsContent({ ...snapshot, siteId: current.siteId, channelId: targetChannelId ?? snapshot.channelId,
-    title: `${snapshot.title}（副本）`.slice(0, 255), slug: null, staticPath: null, scheduledAt: null,
+  return createCmsContent({
+    ...snapshot,
+    siteId: current.siteId,
+    channelId: targetChannelId ?? snapshot.channelId,
+    title: `${snapshot.title}（副本）`.slice(0, 255),
+    slug: null,
+    staticPath: null,
+    scheduledAt: null,
   });
 }
 
-export async function distributeCmsContents(ids: number[], targetSiteId: number, targetChannelId: number): Promise<number> {
+export async function distributeCmsContents(
+  ids: number[],
+  targetSiteId: number,
+  targetChannelId: number,
+): Promise<number> {
   const sources = await requireCmsContentsAccess(ids);
   await assertSiteAccess(targetSiteId);
   await assertChannelAccess(targetChannelId);
@@ -474,11 +664,23 @@ export async function distributeCmsContents(ids: number[], targetSiteId: number,
   let count = 0;
   for (const row of sources) {
     if (row.siteId === targetSiteId) continue;
-    if (row.status !== 'published' || row.deletedAt || row.archivedAt) throw new HTTPException(409, { message: '仅可分发已发布内容' });
+    if (row.status !== 'published' || row.deletedAt || row.archivedAt)
+      throw new HTTPException(409, { message: '仅可分发已发布内容' });
     const snapshot = await snapshotCmsContentProjection(db, row);
     const adopted = await adoptCmsResourcesIntoSite(db, targetSiteId, snapshot);
-    await createCmsContent({ ...snapshot, ...adopted, modelId: channel.modelId, siteId: targetSiteId, channelId: targetChannelId,
-      tagIds: [], extraChannelIds: [], relatedIds: [], slug: null, staticPath: null, scheduledAt: null });
+    await createCmsContent({
+      ...snapshot,
+      ...adopted,
+      modelId: channel.modelId,
+      siteId: targetSiteId,
+      channelId: targetChannelId,
+      tagIds: [],
+      extraChannelIds: [],
+      relatedIds: [],
+      slug: null,
+      staticPath: null,
+      scheduledAt: null,
+    });
     count++;
   }
   return count;
@@ -499,15 +701,16 @@ export async function cleanupCmsRecycleBin(): Promise<number> {
     else siteIdsByKeepDays.set(keepDays, [site.id]);
   }
   if (siteIdsByKeepDays.size === 0) return 0;
-  const expiredInGroup = [...siteIdsByKeepDays].map(([keepDays, siteIds]) => and(
-    inArray(cmsContents.siteId, siteIds),
-    lt(cmsContents.deletedAt, new Date(now - keepDays * 24 * 60 * 60 * 1000)),
-  ));
-  const rows = await db.select({ id: cmsContents.id }).from(cmsContents).where(and(
-    isNotNull(cmsContents.deletedAt),
-    isNull(cmsContents.lockedAt),
-    or(...expiredInGroup),
-  ));
+  const expiredInGroup = [...siteIdsByKeepDays].map(([keepDays, siteIds]) =>
+    and(
+      inArray(cmsContents.siteId, siteIds),
+      lt(cmsContents.deletedAt, new Date(now - keepDays * 24 * 60 * 60 * 1000)),
+    ),
+  );
+  const rows = await db
+    .select({ id: cmsContents.id })
+    .from(cmsContents)
+    .where(and(isNotNull(cmsContents.deletedAt), isNull(cmsContents.lockedAt), or(...expiredInGroup)));
   if (rows.length === 0) return 0;
   const ids = rows.map((r) => r.id);
   return purgeCmsContents(ids, { skipAccessCheck: true, expectedVersions: await currentBatchVersions(ids) });

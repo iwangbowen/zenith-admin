@@ -17,9 +17,8 @@ export class ApiError extends Error {
 /** 解包统一响应：成功返回 data，失败抛 ApiError（供 queryFn / mutationFn 使用） */
 export function unwrap<T>(res: ApiResponse<T>): T {
   if (res.code !== 0) {
-    const retryAfterSeconds = 'retryAfterSeconds' in res && typeof res.retryAfterSeconds === 'number'
-      ? res.retryAfterSeconds
-      : undefined;
+    const retryAfterSeconds =
+      'retryAfterSeconds' in res && typeof res.retryAfterSeconds === 'number' ? res.retryAfterSeconds : undefined;
     throw new ApiError(res.code, res.message, retryAfterSeconds);
   }
   return res.data;

@@ -25,9 +25,10 @@ function describeReceivedValue(value: unknown): string {
 function coerceParam(value: unknown, def: ReportDatasetParam): unknown {
   const label = def.label || def.name;
   const type = def.type ?? 'string';
-  const mismatch = () => new HTTPException(400, {
-    message: `参数「${label}」期望 ${type} 类型，收到 ${describeReceivedValue(value)}`,
-  });
+  const mismatch = () =>
+    new HTTPException(400, {
+      message: `参数「${label}」期望 ${type} 类型，收到 ${describeReceivedValue(value)}`,
+    });
   if (type === 'number') {
     if (typeof value === 'number' && Number.isFinite(value)) return value;
     if (typeof value === 'string') {
@@ -53,10 +54,11 @@ function coerceParam(value: unknown, def: ReportDatasetParam): unknown {
 }
 
 /** 解析有效参数：数据集默认值 + 运行时传入，required 校验。`__` 前缀为系统变量保留命名空间，剥离客户端伪造值 */
-export function resolveDatasetParams(defs: ReportDatasetParam[] | undefined, provided?: Record<string, unknown>): Record<string, unknown> {
-  const safeProvided = Object.fromEntries(
-    Object.entries(provided ?? {}).filter(([k]) => !k.startsWith('__')),
-  );
+export function resolveDatasetParams(
+  defs: ReportDatasetParam[] | undefined,
+  provided?: Record<string, unknown>,
+): Record<string, unknown> {
+  const safeProvided = Object.fromEntries(Object.entries(provided ?? {}).filter(([k]) => !k.startsWith('__')));
   const defsList = defs ?? [];
   const allowed = new Set(defsList.map((item) => item.name));
   const extraKeys = Object.keys(safeProvided).filter((key) => !allowed.has(key));
@@ -67,16 +69,17 @@ export function resolveDatasetParams(defs: ReportDatasetParam[] | undefined, pro
   for (const d of defsList) {
     if (d.name.startsWith('__')) continue;
     const raw = safeProvided[d.name];
-    const effective = (raw === undefined || raw === null || raw === '') ? (d.defaultValue ?? null) : raw;
+    const effective = raw === undefined || raw === null || raw === '' ? (d.defaultValue ?? null) : raw;
     // 数据集默认值为空串时，string/date 参数保留空串作为「未筛选」哨兵（如种子 SQL 的 `${mstatus} = ''`）；
     // 其余情况下的空串归一为 null
-    const val = effective === null || effective === undefined
-      ? null
-      : effective === '' && (d.type === 'string' || d.type === 'date' || d.type === undefined)
-        ? ''
-        : effective === ''
-          ? null
-          : coerceParam(effective, d);
+    const val =
+      effective === null || effective === undefined
+        ? null
+        : effective === '' && (d.type === 'string' || d.type === 'date' || d.type === undefined)
+          ? ''
+          : effective === ''
+            ? null
+            : coerceParam(effective, d);
     out[d.name] = val;
     if (d.required && (val === null || val === undefined)) {
       throw new HTTPException(400, { message: `缺少必填参数：${d.label || d.name}` });
@@ -105,7 +108,11 @@ export async function buildSystemParams(sqlText: string): Promise<Record<string,
   if (referenced.has('__tenantId')) out.__tenantId = user ? getEffectiveTenantId(user) : null;
   if (referenced.has('__deptId')) {
     if (user) {
-      const [row] = await db.select({ deptId: users.departmentId }).from(users).where(eq(users.id, user.userId)).limit(1);
+      const [row] = await db
+        .select({ deptId: users.departmentId })
+        .from(users)
+        .where(eq(users.id, user.userId))
+        .limit(1);
       out.__deptId = row?.deptId ?? null;
     } else {
       out.__deptId = null;
@@ -139,7 +146,10 @@ export function buildExternalParamSql(
   let out = '';
   const values: unknown[] = [];
   for (let i = 0; i < segments.length; i++) {
-    if (i % 2 === 0) { out += segments[i]; continue; }
+    if (i % 2 === 0) {
+      out += segments[i];
+      continue;
+    }
     const v = params[segments[i]];
     values.push(v === undefined ? null : v);
     if (dialect === 'postgresql') out += `$${values.length}`;
@@ -158,8 +168,9 @@ export function buildExternalParamSql(
  * - 超级管理员不受限；规则未配置 roles = 对所有登录用户生效。
  */
 export function resolveEffectiveRowRules(rules: ReportRowRule[] | null | undefined): ReportRowRule[] {
-  const list = (rules ?? []).filter((r) =>
-    (r.enabled ?? true) && typeof r.where === 'string' && r.where.trim() && !r.where.includes(';'));
+  const list = (rules ?? []).filter(
+    (r) => (r.enabled ?? true) && typeof r.where === 'string' && r.where.trim() && !r.where.includes(';'),
+  );
   if (!list.length) return [];
   const user = currentUserOrNull();
   if (!user) {

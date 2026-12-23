@@ -33,18 +33,23 @@ export function lazyRecursive<T extends z.ZodType>(build: () => T) {
   return z.lazy(() => (cached ??= build()));
 }
 
-
 /**
  * 剥离 `.default()` / `.prefault()` 后的字段类型。
  * 穿透 optional / nullable / readonly / pipe 包装并原样保留，只移除默认值层。
  */
 type StripDefault<T> =
-  T extends z.ZodDefault<infer Inner> ? StripDefault<Inner>
-    : T extends z.ZodPrefault<infer Inner> ? StripDefault<Inner>
-      : T extends z.ZodOptional<infer Inner> ? z.ZodOptional<StripDefault<Inner>>
-        : T extends z.ZodNullable<infer Inner> ? z.ZodNullable<StripDefault<Inner>>
-          : T extends z.ZodReadonly<infer Inner> ? z.ZodReadonly<StripDefault<Inner>>
-            : T extends z.ZodPipe<infer In, infer Out> ? z.ZodPipe<StripDefault<In>, Out>
+  T extends z.ZodDefault<infer Inner>
+    ? StripDefault<Inner>
+    : T extends z.ZodPrefault<infer Inner>
+      ? StripDefault<Inner>
+      : T extends z.ZodOptional<infer Inner>
+        ? z.ZodOptional<StripDefault<Inner>>
+        : T extends z.ZodNullable<infer Inner>
+          ? z.ZodNullable<StripDefault<Inner>>
+          : T extends z.ZodReadonly<infer Inner>
+            ? z.ZodReadonly<StripDefault<Inner>>
+            : T extends z.ZodPipe<infer In, infer Out>
+              ? z.ZodPipe<StripDefault<In>, Out>
               : T;
 
 /** 递归移除字段上任意层级的默认值包装，其余包装（optional / nullable / readonly / pipe）原样重建 */
@@ -126,13 +131,11 @@ export function partialForUpdate<T extends z.ZodObject<z.ZodRawShape>>(
   const base = options?.strict ? z.strictObject(stripped) : z.object(stripped);
   // oxlint-disable-next-line eslint-js/no-restricted-syntax -- 唯一合法的 .partial() 调用点：输入已剥离全部默认值
   return base.partial() as unknown as z.ZodObject<{
-    [K in keyof T['shape']]: z.ZodOptional<StripDefault<T['shape'][K]>>
+    [K in keyof T['shape']]: z.ZodOptional<StripDefault<T['shape'][K]>>;
   }>;
 }
 
-
 export const dateTimeStringSchema = z.string().regex(DATE_TIME_PATTERN, '日期时间格式必须为 YYYY-MM-DD HH:mm:ss');
-
 
 // ─── 埋点事件上报 ─────────────────────────────────────────────────────────────
 export function boundedJsonRecord(label: string, maxKeys: number, maxBytes: number, maxDepth = 6) {
@@ -148,7 +151,6 @@ export function boundedJsonRecord(label: string, maxKeys: number, maxBytes: numb
     }
   });
 }
-
 
 // ─── 告警规则 ─────────────────────────────────────────────────────────────────
 export const webhookUrlSchema = httpUrl('Webhook URL 仅支持 HTTP/HTTPS').max(512);
@@ -176,13 +178,10 @@ function validateAlertChannels(value: AlertChannelsValue, ctx: z.RefinementCtx):
 }
 
 /** 告警投递校验：收件人为单一 `recipients` 列表（邮箱 / 用户标识混排，前端错误监控告警规则） */
-export function validateAlertDelivery(
-  value: AlertChannelsValue & { recipients?: string[] },
-  ctx: z.RefinementCtx,
-) {
+export function validateAlertDelivery(value: AlertChannelsValue & { recipients?: string[] }, ctx: z.RefinementCtx) {
   const channels = validateAlertChannels(value, ctx);
   if (!channels) return;
-  if ((channels.includes('email') || channels.includes('inapp')) && !(value.recipients?.length)) {
+  if ((channels.includes('email') || channels.includes('inapp')) && !value.recipients?.length) {
     ctx.addIssue({ code: 'custom', path: ['recipients'], message: '邮件或站内通知渠道必须配置接收人' });
   }
 }
@@ -194,14 +193,10 @@ export function validateTypedAlertDelivery(
 ) {
   const channels = validateAlertChannels(value, ctx);
   if (!channels) return;
-  if (channels.includes('inapp') && !(value.recipientUserIds?.length)) {
+  if (channels.includes('inapp') && !value.recipientUserIds?.length) {
     ctx.addIssue({ code: 'custom', path: ['recipientUserIds'], message: '站内信渠道必须选择接收用户' });
   }
-  if (
-    channels.includes('email')
-    && !(value.recipientUserIds?.length)
-    && !(value.recipientEmails?.length)
-  ) {
+  if (channels.includes('email') && !value.recipientUserIds?.length && !value.recipientEmails?.length) {
     ctx.addIssue({ code: 'custom', path: ['recipientEmails'], message: '邮件渠道必须选择接收用户或填写额外邮箱' });
   }
 }

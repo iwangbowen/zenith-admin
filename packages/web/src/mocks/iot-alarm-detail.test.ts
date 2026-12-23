@@ -7,7 +7,9 @@ import { mockIotAlarms } from './data/iot';
 
 async function call(path: string, method = 'GET', body?: unknown) {
   const request = new Request(`${MOCK_ORIGIN}${path}`, {
-    method, headers: { 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body),
+    method,
+    headers: { 'Content-Type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
   });
   for (const handler of iotHandlers) {
     const result = await handler.run({ request, requestId: 'iot-alarm-detail' });
@@ -31,7 +33,9 @@ describe('IoT exact alarm details in Demo', () => {
       expect(resolved.status).toBe('resolved');
       expect(resolved.resolveNote).toBe('现场处理完成');
       expect(resolved.deviceName).toBe(original.deviceName);
-    } finally { Object.assign(fixture, original); }
+    } finally {
+      Object.assign(fixture, original);
+    }
   });
 
   it('does not substitute another record when an ID is missing or malformed', async () => {

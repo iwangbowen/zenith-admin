@@ -1,7 +1,9 @@
 import type { JobMonitorOverview, JobSourceSummary } from './contracts/job-monitor';
 
 /** Shared by the platform collector and Demo so mirror rows cannot inflate execution totals. */
-export function sumJobMonitorCounts(sources: (Pick<JobSourceSummary, 'health' | 'counts'> & { stuckOnly?: boolean })[]): JobMonitorOverview['totals'] {
+export function sumJobMonitorCounts(
+  sources: (Pick<JobSourceSummary, 'health' | 'counts'> & { stuckOnly?: boolean })[],
+): JobMonitorOverview['totals'] {
   const totals = { backlog: 0, running: 0, stuck: 0, dead: 0, failed24h: 0 };
   for (const source of sources) {
     if (source.health === 'unavailable') continue;

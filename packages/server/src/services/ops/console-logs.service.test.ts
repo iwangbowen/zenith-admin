@@ -6,7 +6,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const settings = vi.hoisted(() => ({ log: { dir: '' }, roles: { label: 'api' } }));
 vi.mock('../../config', () => ({ config: settings }));
-vi.mock('./log-reader', async (original) => ({ ...await original<typeof import('./log-reader')>(), TAIL_POLL_INTERVAL_MS: 10 }));
+vi.mock('./log-reader', async (original) => ({
+  ...(await original<typeof import('./log-reader')>()),
+  TAIL_POLL_INTERVAL_MS: 10,
+}));
 
 const { getConsoleLogSources, readConsoleLogLines, tailConsoleLogLines } = await import('./console-logs.service');
 const fileA = 'app-api.2026-10-22.1.log';
@@ -25,8 +28,12 @@ afterEach(async () => {
   await fsp.rm(tmpRoot, { recursive: true, force: true });
 });
 
-function write(name: string, value: string | Buffer): Promise<void> { return fsp.writeFile(path.join(settings.log.dir, name), value); }
-function append(name: string, value: string | Buffer): Promise<void> { return fsp.appendFile(path.join(settings.log.dir, name), value); }
+function write(name: string, value: string | Buffer): Promise<void> {
+  return fsp.writeFile(path.join(settings.log.dir, name), value);
+}
+function append(name: string, value: string | Buffer): Promise<void> {
+  return fsp.appendFile(path.join(settings.log.dir, name), value);
+}
 async function receivedCount(records: unknown[], count: number) {
   await vi.waitFor(() => expect(records).toHaveLength(count), { timeout: 2000, interval: 5 });
 }
@@ -34,8 +41,22 @@ async function receivedCount(records: unknown[], count: number) {
 function follow(cursor?: string, role?: 'api' | 'all' | 'worker') {
   const controller = new AbortController();
   const records: Array<{ line: string; id: string }> = [];
-  const done = tailConsoleLogLines({ role }, controller.signal, async (record) => { records.push(record); }, cursor);
-  return { records, done, stop: async () => { controller.abort(); await done; } };
+  const done = tailConsoleLogLines(
+    { role },
+    controller.signal,
+    async (record) => {
+      records.push(record);
+    },
+    cursor,
+  );
+  return {
+    records,
+    done,
+    stop: async () => {
+      controller.abort();
+      await done;
+    },
+  };
 }
 
 /** 观测真实文件 I/O；旧文件一旦被不必要地打开即失败。 */
@@ -50,11 +71,12 @@ function observeRecentReads() {
     return new Proxy(handle, {
       get(target, key) {
         const member = Reflect.get(target, key);
-        if (key === 'read') return async (...readArgs: unknown[]) => {
-          const result = await Reflect.apply(target.read, target, readArgs) as { bytesRead: number };
-          metrics.bytesRead += result.bytesRead;
-          return result;
-        };
+        if (key === 'read')
+          return async (...readArgs: unknown[]) => {
+            const result = (await Reflect.apply(target.read, target, readArgs)) as { bytesRead: number };
+            metrics.bytesRead += result.bytesRead;
+            return result;
+          };
         return typeof member === 'function' ? member.bind(target) : member;
       },
     });
@@ -71,8 +93,15 @@ describe('应用日志来源和历史窗口', () => {
     await write('app-api.2026-10-23.1.log.secret', 'secret\n');
     await write('secret.log', 'secret\n');
     await fsp.mkdir(path.join(settings.log.dir, fileA));
-    expect(await getConsoleLogSources()).toMatchObject({ currentRole: 'api', pid: process.pid,
-      sources: [{ role: 'all', available: true }, { role: 'api', available: false }, { role: 'worker', available: true }] });
+    expect(await getConsoleLogSources()).toMatchObject({
+      currentRole: 'api',
+      pid: process.pid,
+      sources: [
+        { role: 'all', available: true },
+        { role: 'api', available: false },
+        { role: 'worker', available: true },
+      ],
+    });
     await expect(readConsoleLogLines({})).resolves.toEqual([]);
     await expect(readConsoleLogLines({ role: 'worker' })).resolves.toEqual(['worker']);
     await expect(readConsoleLogLines({ role: 'all' })).resolves.toEqual(['all']);
@@ -93,8 +122,16 @@ describe('应用日志来源和历史窗口', () => {
     await write('app-api.2026-10-22.10.log', 'after\n');
     await write(fileB, 'latest\npartial');
     await expect(readConsoleLogLines({ lines: 3 })).resolves.toEqual([original, 'after', 'latest']);
-    await expect(readConsoleLogLines({ lines: 5, keyword: 'ERROR', context: 1 })).resolves.toEqual(['old', original, 'after']);
-    await expect(readConsoleLogLines({ lines: 3, locateCorrelationId: 'request-one' })).resolves.toEqual(['old', original, 'after']);
+    await expect(readConsoleLogLines({ lines: 5, keyword: 'ERROR', context: 1 })).resolves.toEqual([
+      'old',
+      original,
+      'after',
+    ]);
+    await expect(readConsoleLogLines({ lines: 3, locateCorrelationId: 'request-one' })).resolves.toEqual([
+      'old',
+      original,
+      'after',
+    ]);
     await expect(readConsoleLogLines({ lines: 5, correlationId: 'request-one' })).resolves.toEqual([original]);
   });
 
@@ -127,7 +164,9 @@ describe('应用日志实时追踪', () => {
       expect(watcher.records.map((record) => record.line)).toEqual(recent);
       expect(metrics.opened).not.toContain(fileA);
       expect(metrics.bytesRead).toBeLessThan(100 * 1024);
-    } finally { await watcher.stop(); }
+    } finally {
+      await watcher.stop();
+    }
   });
 
   it('最新文件不足 N 行时按需向前补足，空白行与最后半行不占窗口', async () => {
@@ -142,7 +181,9 @@ describe('应用日志实时追踪', () => {
       await append(fileB, '完成\n');
       await receivedCount(watcher.records, 101);
       expect(watcher.records[100].line).toBe('半行完成');
-    } finally { await watcher.stop(); }
+    } finally {
+      await watcher.stop();
+    }
   });
 
   it('回放最后 100 行，回放回调期间追加的内容从同一快照继续，无重复或缺行', async () => {
@@ -157,7 +198,10 @@ describe('应用日志实时追踪', () => {
     try {
       await receivedCount(records, 101);
       expect(records).toEqual([...Array.from({ length: 100 }, (_, i) => `line-${i + 10}`), 'during-replay']);
-    } finally { controller.abort(); await done; }
+    } finally {
+      controller.abort();
+      await done;
+    }
   });
 
   it('启动时没有日志文件也保持等待，创建文件后正常推送，abort 及时结束', async () => {
@@ -170,7 +214,9 @@ describe('应用日志实时追踪', () => {
       await write(fileA, 'first\n');
       await receivedCount(watcher.records, 1);
       expect(watcher.records[0].line).toBe('first');
-    } finally { await watcher.stop(); }
+    } finally {
+      await watcher.stop();
+    }
   });
 
   it('中文 UTF-8 和半行跨轮询、跨 64 KiB 块后仍只推送完整行', async () => {
@@ -187,7 +233,9 @@ describe('应用日志实时追踪', () => {
       await append(fileA, '\r\nsecond\n\n');
       await receivedCount(watcher.records, 2);
       expect(watcher.records.map((record) => record.line)).toEqual([`${prefix}中文日志`, 'second']);
-    } finally { await watcher.stop(); }
+    } finally {
+      await watcher.stop();
+    }
   });
 
   it('同文件截短后重读，即使截短后新内容已超过原 offset 也能识别', async () => {
@@ -198,7 +246,9 @@ describe('应用日志实时追踪', () => {
       await write(fileA, 'after truncation is longer\nnext\n');
       await receivedCount(watcher.records, 3);
       expect(watcher.records.map((record) => record.line)).toEqual(['before', 'after truncation is longer', 'next']);
-    } finally { await watcher.stop(); }
+    } finally {
+      await watcher.stop();
+    }
   });
 
   it('同名文件被替换时从新文件开头继续，轮转前的剩余完整记录先于新文件', async () => {
@@ -213,7 +263,9 @@ describe('应用日志实时追踪', () => {
       await write(fileB, 'rotated\n');
       await receivedCount(watcher.records, 4);
       expect(watcher.records.map((record) => record.line)).toEqual(['old', 'replacement', 'late-old', 'rotated']);
-    } finally { await watcher.stop(); }
+    } finally {
+      await watcher.stop();
+    }
   });
 
   it('Last-Event-ID 从准确行后续传，补齐同文件及跨轮转的记录', async () => {
@@ -228,7 +280,9 @@ describe('应用日志实时追踪', () => {
       await receivedCount(resumed.records, 4);
       expect(resumed.records.map((record) => record.line)).toEqual(['three', 'four', 'five', 'six']);
       expect(new Set(resumed.records.map((record) => record.id)).size).toBe(4);
-    } finally { await resumed.stop(); }
+    } finally {
+      await resumed.stop();
+    }
   });
 
   it('cursor 的 offset 在多块 UTF-8 与 CRLF 后仍可准确续传', async () => {
@@ -241,7 +295,9 @@ describe('应用日志实时追踪', () => {
     try {
       await receivedCount(resumed.records, 2);
       expect(resumed.records.map((record) => record.line)).toEqual(['second', 'third']);
-    } finally { await resumed.stop(); }
+    } finally {
+      await resumed.stop();
+    }
   });
 
   it('cursor 非法、角色不匹配、路径越界或文件已清理时安全回放近期日志', async () => {
@@ -257,20 +313,26 @@ describe('应用日志实时追踪', () => {
       try {
         await receivedCount(watcher.records, 1);
         expect(watcher.records[0].line).toBe('api');
-      } finally { await watcher.stop(); }
+      } finally {
+        await watcher.stop();
+      }
     }
     const worker = follow(first.records[0].id, 'worker');
     try {
       await receivedCount(worker.records, 1);
       expect(worker.records[0].line).toBe('worker');
-    } finally { await worker.stop(); }
+    } finally {
+      await worker.stop();
+    }
     await fsp.unlink(path.join(settings.log.dir, fileA));
     await write(fileB, 'fresh\n');
     const cleaned = follow(first.records[0].id);
     try {
       await receivedCount(cleaned.records, 1);
       expect(cleaned.records[0].line).toBe('fresh');
-    } finally { await cleaned.stop(); }
+    } finally {
+      await cleaned.stop();
+    }
   });
 
   it('回调提供背压且错误向上传播，文件句柄在失败后关闭', async () => {
@@ -280,13 +342,15 @@ describe('应用日志实时追踪', () => {
     let inFlight = 0;
     let maximum = 0;
     let seen = 0;
-    await expect(tailConsoleLogLines({}, controller.signal, async () => {
-      inFlight += 1;
-      maximum = Math.max(maximum, inFlight);
-      await delay(1);
-      inFlight -= 1;
-      if (++seen === 3) throw failure;
-    })).rejects.toBe(failure);
+    await expect(
+      tailConsoleLogLines({}, controller.signal, async () => {
+        inFlight += 1;
+        maximum = Math.max(maximum, inFlight);
+        await delay(1);
+        inFlight -= 1;
+        if (++seen === 3) throw failure;
+      }),
+    ).rejects.toBe(failure);
     expect(maximum).toBe(1);
     await fsp.rename(path.join(settings.log.dir, fileA), path.join(tmpRoot, 'closed.log'));
     controller.abort();
@@ -308,6 +372,9 @@ describe('应用日志实时追踪', () => {
       controller.abort();
       await expect(done).resolves.toBeUndefined();
       await fsp.rename(path.join(settings.log.dir, fileA), path.join(tmpRoot, 'aborted.log'));
-    } finally { controller.abort(); await done; }
+    } finally {
+      controller.abort();
+      await done;
+    }
   });
 });

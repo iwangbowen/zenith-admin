@@ -4,7 +4,13 @@ const mocks = vi.hoisted(() => ({ workers: vi.fn(), evaluate: vi.fn(), rolesWork
 
 vi.mock('./logger', () => ({ default: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() } }));
 vi.mock('./pg-boss-scheduler', () => ({ countActiveWorkerNodes: mocks.workers }));
-vi.mock('../config', () => ({ config: { get roles() { return { api: true, worker: mocks.rolesWorker, list: [], label: 'api', explicit: true }; } } }));
+vi.mock('../config', () => ({
+  config: {
+    get roles() {
+      return { api: true, worker: mocks.rolesWorker, list: [], label: 'api', explicit: true };
+    },
+  },
+}));
 
 import { runWorkerWatchdogCheckForTest, startWorkerWatchdog, stopWorkerWatchdog } from './worker-watchdog';
 
@@ -36,7 +42,11 @@ describe('worker watchdog（api 侧）', () => {
     await expect(runWorkerWatchdogCheckForTest(mocks.evaluate)).resolves.toBeUndefined();
 
     let release!: () => void;
-    mocks.workers.mockReturnValueOnce(new Promise<number>((resolve) => { release = () => resolve(0); }));
+    mocks.workers.mockReturnValueOnce(
+      new Promise<number>((resolve) => {
+        release = () => resolve(0);
+      }),
+    );
     const first = runWorkerWatchdogCheckForTest(mocks.evaluate);
     await runWorkerWatchdogCheckForTest(mocks.evaluate); // 并发进入直接返回
     release();

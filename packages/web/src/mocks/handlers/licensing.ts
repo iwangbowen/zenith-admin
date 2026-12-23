@@ -1,4 +1,9 @@
-import { LICENSE_FEATURES, licensingContract, type LicenseEventItem, type LicensingStatus } from '@zenith/shared/licensing';
+import {
+  LICENSE_FEATURES,
+  licensingContract,
+  type LicenseEventItem,
+  type LicensingStatus,
+} from '@zenith/shared/licensing';
 import { mock } from '@/mocks/utils/contract';
 import { badRequest } from '@/mocks/utils/handlers';
 import { mockDateTime } from '@/mocks/utils/date';
@@ -26,7 +31,14 @@ const mockStatus: LicensingStatus = {
 };
 
 const mockEvents: LicenseEventItem[] = [
-  { id: 1, licenseId: null, type: 'verified', typeLabel: '校验通过', detail: 'Demo 演示事件', createdAt: mockDateTime() },
+  {
+    id: 1,
+    licenseId: null,
+    type: 'verified',
+    typeLabel: '校验通过',
+    detail: 'Demo 演示事件',
+    createdAt: mockDateTime(),
+  },
 ];
 
 export const licensingHandlers = [

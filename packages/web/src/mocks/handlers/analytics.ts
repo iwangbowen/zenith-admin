@@ -62,14 +62,24 @@ import { mockEmailTemplates } from '../data/email-templates';
 import { mockInAppTemplates } from '../data/in-app-templates';
 import { mockSmsTemplates } from '../data/sms-templates';
 
-function mockCampaignTemplateVariables({ channel, templateId, landingUrl }: Pick<AnalyticsSegmentCampaign, 'channel' | 'templateId' | 'landingUrl'>) {
+function mockCampaignTemplateVariables({
+  channel,
+  templateId,
+  landingUrl,
+}: Pick<AnalyticsSegmentCampaign, 'channel' | 'templateId' | 'landingUrl'>) {
   if (channel === 'webhook') return [];
   if (!templateId) throw new MockHttpError(badRequest('请选择消息模板', { status: 400 }));
-  const templates = channel === 'email' ? mockEmailTemplates : channel === 'sms' ? mockSmsTemplates : mockInAppTemplates;
+  const templates =
+    channel === 'email' ? mockEmailTemplates : channel === 'sms' ? mockSmsTemplates : mockInAppTemplates;
   const template = requireItem<(typeof templates)[number]>(templates, templateId, '触达模板不存在', { status: 404 });
   if (template.status !== 'enabled') throw new MockHttpError(badRequest('模板已禁用', { status: 400 }));
-  const { templateVariables, missingLandingUrl } = getAnalyticsCampaignTemplateRequirements({ ...template, channel, landingUrl });
-  if (missingLandingUrl) throw new MockHttpError(badRequest('模板使用了 shortUrl，请填写触达活动的落地页地址', { status: 400 }));
+  const { templateVariables, missingLandingUrl } = getAnalyticsCampaignTemplateRequirements({
+    ...template,
+    channel,
+    landingUrl,
+  });
+  if (missingLandingUrl)
+    throw new MockHttpError(badRequest('模板使用了 shortUrl，请填写触达活动的落地页地址', { status: 400 }));
   return templateVariables;
 }
 
@@ -78,7 +88,9 @@ function daysAxis(days: number): string[] {
   for (let i = days - 1; i >= 0; i--) arr.push(mockDateOffset(-i));
   return arr;
 }
-function rand(min: number, max: number): number { return Math.floor(min + Math.random() * (max - min)); }
+function rand(min: number, max: number): number {
+  return Math.floor(min + Math.random() * (max - min));
+}
 
 /** 日期字符串按天偏移（YYYY-MM-DD） */
 function shiftDate(dateStr: string, deltaDays: number): string {
@@ -89,7 +101,25 @@ function shiftDate(dateStr: string, deltaDays: number): string {
 }
 
 let mockSavedReports: AnalyticsSavedReport[] = [
-  { id: 1, name: '注册转化漏斗', description: null, reportType: 'funnel', visibility: 'team', config: { days: 30, steps: [{ label: '进入首页', pagePath: '/' }, { label: '进入用户管理', pagePath: '/users' }, { label: '新增用户', eventName: '$autocapture' }] }, createdBy: 1, createdByName: 'admin', createdAt: mockDateTimeOffset(-5 * 86400000), updatedAt: mockDateTimeOffset(-5 * 86400000) },
+  {
+    id: 1,
+    name: '注册转化漏斗',
+    description: null,
+    reportType: 'funnel',
+    visibility: 'team',
+    config: {
+      days: 30,
+      steps: [
+        { label: '进入首页', pagePath: '/' },
+        { label: '进入用户管理', pagePath: '/users' },
+        { label: '新增用户', eventName: '$autocapture' },
+      ],
+    },
+    createdBy: 1,
+    createdByName: 'admin',
+    createdAt: mockDateTimeOffset(-5 * 86400000),
+    updatedAt: mockDateTimeOffset(-5 * 86400000),
+  },
 ];
 let nextReportId = 2;
 
@@ -97,7 +127,14 @@ let nextReportId = 2;
 const MOCK_PAGE_ITEMS: PageStats['list'] = [
   { pagePath: '/users', pageTitle: '用户管理', visits: 532, avgMs: 68400, medianMs: 45200, p90Ms: 142000 },
   { pagePath: '/roles', pageTitle: '角色管理', visits: 384, avgMs: 52100, medianMs: 38700, p90Ms: 118000 },
-  { pagePath: '/workflow/definitions', pageTitle: '流程定义', visits: 298, avgMs: 124500, medianMs: 89300, p90Ms: 286000 },
+  {
+    pagePath: '/workflow/definitions',
+    pageTitle: '流程定义',
+    visits: 298,
+    avgMs: 124500,
+    medianMs: 89300,
+    p90Ms: 286000,
+  },
   { pagePath: '/system/dicts', pageTitle: '字典管理', visits: 245, avgMs: 31200, medianMs: 22400, p90Ms: 72000 },
   { pagePath: '/departments', pageTitle: '部门管理', visits: 213, avgMs: 44700, medianMs: 33100, p90Ms: 98000 },
   { pagePath: '/', pageTitle: '首页', visits: 189, avgMs: 28900, medianMs: 19800, p90Ms: 65000 },
@@ -112,7 +149,13 @@ const MOCK_FEATURE_ITEMS: FeatureStats['list'] = [
   { pagePath: '/roles', elementKey: 'search-btn', elementLabel: '查询', componentArea: 'search-toolbar', count: 498 },
   { pagePath: '/users', elementKey: 'edit-btn', elementLabel: '编辑', componentArea: 'table-actions', count: 423 },
   { pagePath: '/users', elementKey: 'reset-btn', elementLabel: '重置', componentArea: 'search-toolbar', count: 387 },
-  { pagePath: '/workflow/definitions', elementKey: 'create-btn', elementLabel: '新建流程', componentArea: 'search-toolbar', count: 312 },
+  {
+    pagePath: '/workflow/definitions',
+    elementKey: 'create-btn',
+    elementLabel: '新建流程',
+    componentArea: 'search-toolbar',
+    count: 312,
+  },
   { pagePath: '/roles', elementKey: 'create-btn', elementLabel: '新增', componentArea: 'search-toolbar', count: 287 },
 ];
 
@@ -183,10 +226,78 @@ const USERNAMES = ['admin', 'zhangsan', 'lisi', 'wangwu', 'zhaoliu'];
 // 前 4 条为前端 SDK 内置自动采集事件；其余派生自 @zenith/shared SEED_ANALYTICS_EVENT_META
 // （服务端权威事件：支付 / 工作流 / 会员），与 DB 种子/服务端订阅产出的 eventName 保持一致。
 let mockEventMeta: AnalyticsEventMeta[] = [
-  { id: 1, eventName: '$pageview', displayName: '页面浏览', category: 'page_view', description: '页面进入自动采集', propertySchema: null, status: 'active', version: 1, ownerId: null, ownerName: null, strictMode: false, eventCount: 18420, firstSeenAt: mockDateTimeOffset(-30 * 86400000), lastSeenAt: mockDateTime(), createdAt: mockDateTimeOffset(-30 * 86400000), updatedAt: mockDateTime() },
-  { id: 2, eventName: '$autocapture', displayName: '自动点击', category: 'feature_use', description: '元素点击自动采集', propertySchema: null, status: 'active', version: 1, ownerId: null, ownerName: null, strictMode: false, eventCount: 9234, firstSeenAt: mockDateTimeOffset(-30 * 86400000), lastSeenAt: mockDateTime(), createdAt: mockDateTimeOffset(-30 * 86400000), updatedAt: mockDateTime() },
-  { id: 3, eventName: '$web_vitals', displayName: 'Web Vitals', category: 'perf', description: '性能指标', propertySchema: null, status: 'active', version: 1, ownerId: null, ownerName: null, strictMode: false, eventCount: 5120, firstSeenAt: mockDateTimeOffset(-30 * 86400000), lastSeenAt: mockDateTime(), createdAt: mockDateTimeOffset(-30 * 86400000), updatedAt: mockDateTime() },
-  { id: 4, eventName: 'order_submit', displayName: '提交订单', category: 'custom', description: '业务自定义事件', propertySchema: [{ key: 'amount', type: 'number', description: '金额' }], status: 'active', version: 1, ownerId: null, ownerName: null, strictMode: false, eventCount: 842, firstSeenAt: mockDateTimeOffset(-20 * 86400000), lastSeenAt: mockDateTime(), createdAt: mockDateTimeOffset(-20 * 86400000), updatedAt: mockDateTime() },
+  {
+    id: 1,
+    eventName: '$pageview',
+    displayName: '页面浏览',
+    category: 'page_view',
+    description: '页面进入自动采集',
+    propertySchema: null,
+    status: 'active',
+    version: 1,
+    ownerId: null,
+    ownerName: null,
+    strictMode: false,
+    eventCount: 18420,
+    firstSeenAt: mockDateTimeOffset(-30 * 86400000),
+    lastSeenAt: mockDateTime(),
+    createdAt: mockDateTimeOffset(-30 * 86400000),
+    updatedAt: mockDateTime(),
+  },
+  {
+    id: 2,
+    eventName: '$autocapture',
+    displayName: '自动点击',
+    category: 'feature_use',
+    description: '元素点击自动采集',
+    propertySchema: null,
+    status: 'active',
+    version: 1,
+    ownerId: null,
+    ownerName: null,
+    strictMode: false,
+    eventCount: 9234,
+    firstSeenAt: mockDateTimeOffset(-30 * 86400000),
+    lastSeenAt: mockDateTime(),
+    createdAt: mockDateTimeOffset(-30 * 86400000),
+    updatedAt: mockDateTime(),
+  },
+  {
+    id: 3,
+    eventName: '$web_vitals',
+    displayName: 'Web Vitals',
+    category: 'perf',
+    description: '性能指标',
+    propertySchema: null,
+    status: 'active',
+    version: 1,
+    ownerId: null,
+    ownerName: null,
+    strictMode: false,
+    eventCount: 5120,
+    firstSeenAt: mockDateTimeOffset(-30 * 86400000),
+    lastSeenAt: mockDateTime(),
+    createdAt: mockDateTimeOffset(-30 * 86400000),
+    updatedAt: mockDateTime(),
+  },
+  {
+    id: 4,
+    eventName: 'order_submit',
+    displayName: '提交订单',
+    category: 'custom',
+    description: '业务自定义事件',
+    propertySchema: [{ key: 'amount', type: 'number', description: '金额' }],
+    status: 'active',
+    version: 1,
+    ownerId: null,
+    ownerName: null,
+    strictMode: false,
+    eventCount: 842,
+    firstSeenAt: mockDateTimeOffset(-20 * 86400000),
+    lastSeenAt: mockDateTime(),
+    createdAt: mockDateTimeOffset(-20 * 86400000),
+    updatedAt: mockDateTime(),
+  },
   ...SEED_ANALYTICS_EVENT_META.map((meta): AnalyticsEventMeta => ({
     id: meta.id,
     eventName: meta.eventName,
@@ -209,14 +320,34 @@ let mockEventMeta: AnalyticsEventMeta[] = [
 let nextMetaId = 5;
 
 const PUBLIC_CONFIG: AnalyticsPublicConfig = {
-  enabled: true, sampleRate: 1, trackPageviews: true, trackClicks: true, trackPerformance: true,
-  trackErrors: true, trackApi: true, maskInputs: true, respectDnt: false, blacklistPaths: ['/login'],
+  enabled: true,
+  sampleRate: 1,
+  trackPageviews: true,
+  trackClicks: true,
+  trackPerformance: true,
+  trackErrors: true,
+  trackApi: true,
+  maskInputs: true,
+  respectDnt: false,
+  blacklistPaths: ['/login'],
   sessionTimeoutMinutes: 30,
-  trackReplay: false, replaySessionSampleRate: 0, replayOnError: true, replayMaskAllText: false, replayBlockSelector: '',
+  trackReplay: false,
+  replaySessionSampleRate: 0,
+  replayOnError: true,
+  replayMaskAllText: false,
+  replayBlockSelector: '',
 };
 
 function buildEvents(count: number): EventListItem[] {
-  const types: UserBehaviorEventType[] = ['page_view', 'feature_use', 'page_leave', 'area_click', 'custom', 'perf', 'api_request'];
+  const types: UserBehaviorEventType[] = [
+    'page_view',
+    'feature_use',
+    'page_leave',
+    'area_click',
+    'custom',
+    'perf',
+    'api_request',
+  ];
   return Array.from({ length: count }, (_, i) => {
     const eventType = types[i % types.length];
     const isApi = eventType === 'api_request';
@@ -225,7 +356,9 @@ function buildEvents(count: number): EventListItem[] {
       userId: rand(1, 6),
       username: USERNAMES[i % USERNAMES.length],
       eventType,
-      eventName: ['$pageview', '$autocapture', '$pageleave', '$areaclick', 'order_submit', '$web_vitals', '$api'][i % 7],
+      eventName: ['$pageview', '$autocapture', '$pageleave', '$areaclick', 'order_submit', '$web_vitals', '$api'][
+        i % 7
+      ],
       pagePath: MOCK_PAGE_ITEMS[i % MOCK_PAGE_ITEMS.length].pagePath,
       pageTitle: MOCK_PAGE_ITEMS[i % MOCK_PAGE_ITEMS.length].pageTitle,
       elementKey: i % 3 === 0 ? 'search-btn' : null,
@@ -259,7 +392,9 @@ let mockSites: AnalyticsSite[] = SEED_ANALYTICS_SITES.map((site, index) => ({
   updatedAt: mockDateTime(),
 }));
 let nextSiteId = nextIdFrom(mockSites);
-function mockSiteKey(): string { return `zk_${Math.random().toString(16).slice(2).padEnd(32, '0').slice(0, 32)}`; }
+function mockSiteKey(): string {
+  return `zk_${Math.random().toString(16).slice(2).padEnd(32, '0').slice(0, 32)}`;
+}
 
 // ─── A/B 实验（内存）─────────────────────────────────────────────────────────
 let mockExperiments: AnalyticsExperiment[] = [
@@ -272,7 +407,10 @@ let mockExperiments: AnalyticsExperiment[] = [
     description: '对比不同 Banner 文案对提交订单的影响',
     status: 'running',
     trafficAllocation: 100,
-    variants: [{ key: 'control', name: '对照组', weight: 50 }, { key: 'new_copy', name: '新文案', weight: 50 }],
+    variants: [
+      { key: 'control', name: '对照组', weight: 50 },
+      { key: 'new_copy', name: '新文案', weight: 50 },
+    ],
     metricEventName: 'order_submit',
     startAt: mockDateTimeOffset(-7 * 86400000),
     endAt: null,
@@ -290,7 +428,10 @@ let mockExperiments: AnalyticsExperiment[] = [
     description: '对比结算流程入口调整',
     status: 'draft',
     trafficAllocation: 60,
-    variants: [{ key: 'control', name: '原流程', weight: 50 }, { key: 'short', name: '精简流程', weight: 50 }],
+    variants: [
+      { key: 'control', name: '原流程', weight: 50 },
+      { key: 'short', name: '精简流程', weight: 50 },
+    ],
     metricEventName: 'payment.succeeded',
     startAt: null,
     endAt: null,
@@ -366,7 +507,9 @@ function matchesMemberCondition(member: MockMember, condition: AnalyticsSegmentM
     return expiring(mockNextMemberPointExpiry(member.id)?.expiresAt);
   }
   if (condition.field === 'couponExpiringWithinDays') {
-    return mockMemberCoupons.some((coupon) => coupon.memberId === member.id && coupon.status === 'unused' && expiring(coupon.expireAt));
+    return mockMemberCoupons.some(
+      (coupon) => coupon.memberId === member.id && coupon.status === 'unused' && expiring(coupon.expireAt),
+    );
   }
   if (condition.field === 'vipExpiringWithinDays') {
     const newestGrant = mockVipRenewals.find((grant) => grant.memberId === member.id);
@@ -375,41 +518,52 @@ function matchesMemberCondition(member: MockMember, condition: AnalyticsSegmentM
   const balance = member.pointBalance;
   if (balance == null) return false;
   switch (condition.op) {
-    case 'eq': return balance === condition.value;
-    case 'neq': return balance !== condition.value;
-    case 'gt': return balance > condition.value;
-    case 'gte': return balance >= condition.value;
-    case 'lt': return balance < condition.value;
-    case 'lte': return balance <= condition.value;
+    case 'eq':
+      return balance === condition.value;
+    case 'neq':
+      return balance !== condition.value;
+    case 'gt':
+      return balance > condition.value;
+    case 'gte':
+      return balance >= condition.value;
+    case 'lt':
+      return balance < condition.value;
+    case 'lte':
+      return balance <= condition.value;
   }
 }
 
 function materializeMockSegment(segment: AnalyticsUserSegment): AnalyticsSegmentMember[] {
   const { conditions, operator } = segment.rules;
-  if (!conditions.some((condition) => condition.type === 'member')) return buildSegmentMembers(segment.id, rand(20, 200));
+  if (!conditions.some((condition) => condition.type === 'member'))
+    return buildSegmentMembers(segment.id, rand(20, 200));
   const now = Date.now();
   const candidates = mockMembers.filter((member) => member.status === 'active');
-  const result = candidates.filter((member) => {
-    const matches = (condition: AnalyticsSegmentCondition) => {
-      if (condition.type === 'member') return matchesMemberCondition(member, condition, now);
-      // Demo 埋点样本都是后台用户，会员样本没有事件或画像。
-      return false;
-    };
-    return operator === 'AND' ? conditions.every(matches) : conditions.some(matches);
-  }).map(({ id }, index): AnalyticsSegmentMember => ({
-    id: segment.id * 1000 + index + 1,
-    segmentId: segment.id,
-    tenantId: null,
-    distinctId: `m:${id}`,
-    identityType: 'member',
-    userId: null,
-    memberId: id,
-    snapshotAt: mockDateTime(),
-  }));
+  const result = candidates
+    .filter((member) => {
+      const matches = (condition: AnalyticsSegmentCondition) => {
+        if (condition.type === 'member') return matchesMemberCondition(member, condition, now);
+        // Demo 埋点样本都是后台用户，会员样本没有事件或画像。
+        return false;
+      };
+      return operator === 'AND' ? conditions.every(matches) : conditions.some(matches);
+    })
+    .map(({ id }, index): AnalyticsSegmentMember => ({
+      id: segment.id * 1000 + index + 1,
+      segmentId: segment.id,
+      tenantId: null,
+      distinctId: `m:${id}`,
+      identityType: 'member',
+      userId: null,
+      memberId: id,
+      snapshotAt: mockDateTime(),
+    }));
   // 行为条件沿用模拟人群，会员业务条件始终读取 Demo 中的会员档案。
   if (operator === 'OR' && conditions.some((condition) => condition.type !== 'member')) {
-    return [...result, ...buildSegmentMembers(segment.id, rand(20, 200)).filter((row) => row.identityType !== 'member')]
-      .map((row, index) => ({ ...row, id: segment.id * 1000 + index + 1 }));
+    return [
+      ...result,
+      ...buildSegmentMembers(segment.id, rand(20, 200)).filter((row) => row.identityType !== 'member'),
+    ].map((row, index) => ({ ...row, id: segment.id * 1000 + index + 1 }));
   }
   return result;
 }
@@ -452,7 +606,15 @@ let nextCampaignId = 2;
 const MOCK_OVERRIDE_TENANT_ID = 1;
 
 let mockEventOverrides: AnalyticsEventOverride[] = [
-  { id: 1, tenantId: MOCK_OVERRIDE_TENANT_ID, eventName: 'order_submit', status: 'disabled', reason: '联调期间临时下线', createdAt: mockDateTimeOffset(-2 * 86400000), updatedAt: mockDateTime() },
+  {
+    id: 1,
+    tenantId: MOCK_OVERRIDE_TENANT_ID,
+    eventName: 'order_submit',
+    status: 'disabled',
+    reason: '联调期间临时下线',
+    createdAt: mockDateTimeOffset(-2 * 86400000),
+    updatedAt: mockDateTime(),
+  },
 ];
 let nextOverrideId = 2;
 
@@ -496,7 +658,12 @@ export const analyticsHandlers = [
   // ─── A/B 实验 ──────────────────────────────────────────────────────────────
   mock(analyticsExperimentContract.assignments, ({ query, ok }) => {
     const distinctId = query.distinctId || 'u:1';
-    const keys = new Set((query.keys || '').split(',').map((v) => v.trim()).filter(Boolean));
+    const keys = new Set(
+      (query.keys || '')
+        .split(',')
+        .map((v) => v.trim())
+        .filter(Boolean),
+    );
     const data: AnalyticsExperimentAssignment[] = mockExperiments
       .filter((exp) => exp.status === 'running' && (keys.size === 0 || keys.has(exp.expKey)))
       .flatMap((exp) => {
@@ -507,7 +674,9 @@ export const analyticsHandlers = [
   }),
 
   mock(analyticsExperimentContract.experiments, ({ query, ok, paginate }) => {
-    const list = mockExperiments.filter((exp) => includesKeyword(query.name, exp.name) && matchesFilter(exp.status, query.status));
+    const list = mockExperiments.filter(
+      (exp) => includesKeyword(query.name, exp.name) && matchesFilter(exp.status, query.status),
+    );
     return ok(paginate(list));
   }),
 
@@ -518,18 +687,33 @@ export const analyticsHandlers = [
 
   mock(analyticsExperimentContract.createExperiment, ({ body, ok }) => {
     const exp: AnalyticsExperiment = {
-      id: nextExperimentId++, tenantId: null, tenantName: null, expKey: body.expKey,
-      name: body.name, description: body.description ?? null, status: body.status,
-      trafficAllocation: body.trafficAllocation, variants: body.variants,
-      metricEventName: body.metricEventName, startAt: body.startAt ?? null, endAt: body.endAt ?? null,
-      createdBy: 1, updatedBy: 1, createdAt: mockDateTime(), updatedAt: mockDateTime(),
+      id: nextExperimentId++,
+      tenantId: null,
+      tenantName: null,
+      expKey: body.expKey,
+      name: body.name,
+      description: body.description ?? null,
+      status: body.status,
+      trafficAllocation: body.trafficAllocation,
+      variants: body.variants,
+      metricEventName: body.metricEventName,
+      startAt: body.startAt ?? null,
+      endAt: body.endAt ?? null,
+      createdBy: 1,
+      updatedBy: 1,
+      createdAt: mockDateTime(),
+      updatedAt: mockDateTime(),
     };
     mockExperiments.unshift(exp);
     return ok(exp, '创建成功');
   }),
 
   mock(analyticsExperimentContract.updateExperiment, ({ params, body, ok }) => {
-    const updated = updateItem(mockExperiments, params.id, body, { notFoundMessage: '实验不存在', now: mockDateTime, init: { status: 404 } });
+    const updated = updateItem(mockExperiments, params.id, body, {
+      notFoundMessage: '实验不存在',
+      now: mockDateTime,
+      init: { status: 404 },
+    });
     return ok(updated, '更新成功');
   }),
 
@@ -573,14 +757,26 @@ export const analyticsHandlers = [
         const conversionRate = Math.round(row.rate * 1000) / 10;
         if (index === 0) {
           return {
-            variantKey: row.variantKey, exposures: row.exposures, conversions: row.conversions, conversionRate,
-            isControl: true, absoluteUplift: null, relativeUplift: null, pValue: null,
-            confidenceLow: null, confidenceHigh: null, significant: false, normalApproxValid: false,
+            variantKey: row.variantKey,
+            exposures: row.exposures,
+            conversions: row.conversions,
+            conversionRate,
+            isControl: true,
+            absoluteUplift: null,
+            relativeUplift: null,
+            pValue: null,
+            confidenceLow: null,
+            confidenceHigh: null,
+            significant: false,
+            normalApproxValid: false,
           };
         }
         const absoluteUplift = Math.round((row.rate - control.rate) * 10_000) / 100;
         return {
-          variantKey: row.variantKey, exposures: row.exposures, conversions: row.conversions, conversionRate,
+          variantKey: row.variantKey,
+          exposures: row.exposures,
+          conversions: row.conversions,
+          conversionRate,
           isControl: false,
           absoluteUplift,
           relativeUplift: Math.round(((row.rate - control.rate) / control.rate) * 1000) / 10,
@@ -601,31 +797,49 @@ export const analyticsHandlers = [
     const site = key ? mockSites.find((s) => s.siteKey === key && s.status === 'enabled') : undefined;
     return ok(site ? { ...PUBLIC_CONFIG, siteId: site.id, appId: site.appId } : PUBLIC_CONFIG);
   }),
-  mock(analyticsContract.track, ({ body, ok }) => ok({
-    results: body.events.map(event => ({ eventId: event.eventId, status: 'accepted' })),
-  })),
+  mock(analyticsContract.track, ({ body, ok }) =>
+    ok({
+      results: body.events.map((event) => ({ eventId: event.eventId, status: 'accepted' })),
+    }),
+  ),
 
   // ─── 概览 / 趋势 / 实时 ────────────────────────────────────────────────────
-  mock(analyticsContract.overview, ({ ok }) => ok({
-    pv: 18420, uv: 3240, sessions: 5870, events: 42100, newUsers: 412, avgSessionMs: 184000,
-    bounceRate: 34.2, avgPagesPerSession: 4.7, pvDelta: 12.4, uvDelta: 8.1, sessionsDelta: -3.2,
-    bounceRateDelta: -1.8, activeNow: rand(8, 42),
-  })),
+  mock(analyticsContract.overview, ({ ok }) =>
+    ok({
+      pv: 18420,
+      uv: 3240,
+      sessions: 5870,
+      events: 42100,
+      newUsers: 412,
+      avgSessionMs: 184000,
+      bounceRate: 34.2,
+      avgPagesPerSession: 4.7,
+      pvDelta: 12.4,
+      uvDelta: 8.1,
+      sessionsDelta: -3.2,
+      bounceRateDelta: -1.8,
+      activeNow: rand(8, 42),
+    }),
+  ),
 
   mock(analyticsContract.trends, ({ query, ok }) => {
     const { startDate, endDate } = query;
     const compare = query.compare ?? false;
-    const days = startDate && endDate
-      ? Math.min(Math.max(Math.round((new Date(endDate).getTime() - new Date(startDate).getTime()) / 86400000) + 1, 1), 365)
-      : query.days ?? 30;
+    const days =
+      startDate && endDate
+        ? Math.min(
+            Math.max(Math.round((new Date(endDate).getTime() - new Date(startDate).getTime()) / 86400000) + 1, 1),
+            365,
+          )
+        : (query.days ?? 30);
     const dates = daysAxis(days);
     const gen = (base: number, jitter: number) => dates.map(() => rand(base - jitter, base + jitter));
-    const buildSeries = () => ([
+    const buildSeries = () => [
       { key: 'pv', name: '浏览量(PV)', data: gen(620, 180) },
       { key: 'uv', name: '访客数(UV)', data: gen(120, 40) },
       { key: 'sessions', name: '会话数', data: gen(200, 60) },
       { key: 'events', name: '事件数', data: gen(1400, 400) },
-    ]);
+    ];
     return ok({
       dates,
       series: buildSeries(),
@@ -636,12 +850,27 @@ export const analyticsHandlers = [
   mock(analyticsContract.realtime, ({ ok }) => {
     const perMinute = Array.from({ length: 30 }, (_, i) => {
       const d = new Date(Date.now() - (29 - i) * 60_000);
-      return { minute: `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`, events: rand(2, 40) };
+      return {
+        minute: `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`,
+        events: rand(2, 40),
+      };
     });
     return ok({
-      activeUsers: rand(8, 40), pageViewsLast30Min: rand(120, 480), eventsLastMinute: rand(2, 30),
-      topPages: MOCK_PAGE_ITEMS.slice(0, 6).map((p) => ({ pagePath: p.pagePath, pageTitle: p.pageTitle, active: rand(1, 20) })),
-      recentEvents: MOCK_EVENTS.slice(0, 20).map((e) => ({ eventType: e.eventType, eventName: e.eventName, pagePath: e.pagePath, username: e.username, createdAt: e.createdAt })),
+      activeUsers: rand(8, 40),
+      pageViewsLast30Min: rand(120, 480),
+      eventsLastMinute: rand(2, 30),
+      topPages: MOCK_PAGE_ITEMS.slice(0, 6).map((p) => ({
+        pagePath: p.pagePath,
+        pageTitle: p.pageTitle,
+        active: rand(1, 20),
+      })),
+      recentEvents: MOCK_EVENTS.slice(0, 20).map((e) => ({
+        eventType: e.eventType,
+        eventName: e.eventName,
+        pagePath: e.pagePath,
+        username: e.username,
+        createdAt: e.createdAt,
+      })),
       perMinute,
     });
   }),
@@ -649,28 +878,48 @@ export const analyticsHandlers = [
   // ─── 页面 / 功能 / 热力图 / 用户 ───────────────────────────────────────────
   mock(analyticsContract.pageStats, ({ query, ok, paginate }) => {
     const sortBy = query.sortBy;
-    const items = sortBy ? [...MOCK_PAGE_ITEMS].sort((a, b) => {
-      const direction = query.sortOrder === 'asc' ? 1 : -1;
-      const va = a[sortBy];
-      const vb = b[sortBy];
-      if (va == null && vb == null) return a.pagePath.localeCompare(b.pagePath);
-      if (va == null) return 1;
-      if (vb == null) return -1;
-      return direction * (va - vb) || a.pagePath.localeCompare(b.pagePath);
-    }) : MOCK_PAGE_ITEMS;
+    const items = sortBy
+      ? [...MOCK_PAGE_ITEMS].sort((a, b) => {
+          const direction = query.sortOrder === 'asc' ? 1 : -1;
+          const va = a[sortBy];
+          const vb = b[sortBy];
+          if (va == null && vb == null) return a.pagePath.localeCompare(b.pagePath);
+          if (va == null) return 1;
+          if (vb == null) return -1;
+          return direction * (va - vb) || a.pagePath.localeCompare(b.pagePath);
+        })
+      : MOCK_PAGE_ITEMS;
     return ok({ ...paginate(items), totalVisits: 2847, avgDwellMs: 58400 });
   }),
   mock(analyticsContract.featureStats, ({ query, ok, paginate }) => {
-    const items = query.sortBy === 'count'
-      ? [...MOCK_FEATURE_ITEMS].sort((a, b) => (query.sortOrder === 'asc' ? 1 : -1) * (a.count - b.count) || a.pagePath.localeCompare(b.pagePath))
-      : MOCK_FEATURE_ITEMS;
+    const items =
+      query.sortBy === 'count'
+        ? [...MOCK_FEATURE_ITEMS].sort(
+            (a, b) =>
+              (query.sortOrder === 'asc' ? 1 : -1) * (a.count - b.count) || a.pagePath.localeCompare(b.pagePath),
+          )
+        : MOCK_FEATURE_ITEMS;
     return ok({ ...paginate(items), totalEvents: 8924 });
   }),
   mock(analyticsContract.heatmapPages, ({ ok }) => ok({ pages: MOCK_HEATMAP_PAGES })),
-  mock(analyticsContract.heatmap, ({ query, ok }) => ok(buildMockHeatmapData(query.pagePath, query.componentArea ?? 'table'))),
+  mock(analyticsContract.heatmap, ({ query, ok }) =>
+    ok(buildMockHeatmapData(query.pagePath, query.componentArea ?? 'table')),
+  ),
 
   mock(analyticsContract.userStats, ({ query, ok, paginate }) => {
-    const all = USERNAMES.map((name, i) => ({ tenantId: null, distinctId: `u:${i + 1}`, memberId: null, userId: i + 1, username: name, totalEvents: rand(200, 2000), pageViews: rand(80, 600), uniquePages: rand(5, 30), featureUses: rand(40, 400), totalDwellMs: rand(600000, 6000000), lastActiveAt: mockDateTime() }));
+    const all = USERNAMES.map((name, i) => ({
+      tenantId: null,
+      distinctId: `u:${i + 1}`,
+      memberId: null,
+      userId: i + 1,
+      username: name,
+      totalEvents: rand(200, 2000),
+      pageViews: rand(80, 600),
+      uniquePages: rand(5, 30),
+      featureUses: rand(40, 400),
+      totalDwellMs: rand(600000, 6000000),
+      lastActiveAt: mockDateTime(),
+    }));
     const sortBy = query.sortBy;
     if (sortBy) {
       const direction = query.sortOrder === 'asc' ? 1 : -1;
@@ -680,7 +929,11 @@ export const analyticsHandlers = [
         if (va == null && vb == null) return a.distinctId.localeCompare(b.distinctId);
         if (va == null) return 1;
         if (vb == null) return -1;
-        return direction * (typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb))) || a.distinctId.localeCompare(b.distinctId);
+        return (
+          direction *
+            (typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb))) ||
+          a.distinctId.localeCompare(b.distinctId)
+        );
       });
     }
     return ok(paginate(all));
@@ -689,12 +942,27 @@ export const analyticsHandlers = [
   // ─── 会话 / 漏斗 / 留存 / 下钻 / 获客 / 路径 / 时间线 ─────────────────────
   mock(analyticsContract.sessions, ({ query, ok, paginate }) => {
     const all: SessionListItem[] = Array.from({ length: 86 }, (_, i) => ({
-      id: 5000 - i, sessionId: `sess-${1000 + i}`, userId: rand(1, 6), username: USERNAMES[i % USERNAMES.length],
-      startedAt: mockDateTime(), endedAt: mockDateTime(), durationMs: rand(20000, 900000), pageCount: rand(1, 18), eventCount: rand(2, 90),
-      entryPage: MOCK_PAGE_ITEMS[i % MOCK_PAGE_ITEMS.length].pagePath, exitPage: MOCK_PAGE_ITEMS[(i + 2) % MOCK_PAGE_ITEMS.length].pagePath,
-      referrer: i % 3 === 0 ? 'https://www.google.com' : null, browser: BROWSERS[i % BROWSERS.length], os: OSES[i % OSES.length],
-      deviceType: DEVICES[i % DEVICES.length], region: ['广东 深圳', '北京', '上海'][i % 3], isBounce: i % 4 === 0,
-      memberId: null, source: 'web_admin', appId: 'admin', environment: 'production',
+      id: 5000 - i,
+      sessionId: `sess-${1000 + i}`,
+      userId: rand(1, 6),
+      username: USERNAMES[i % USERNAMES.length],
+      startedAt: mockDateTime(),
+      endedAt: mockDateTime(),
+      durationMs: rand(20000, 900000),
+      pageCount: rand(1, 18),
+      eventCount: rand(2, 90),
+      entryPage: MOCK_PAGE_ITEMS[i % MOCK_PAGE_ITEMS.length].pagePath,
+      exitPage: MOCK_PAGE_ITEMS[(i + 2) % MOCK_PAGE_ITEMS.length].pagePath,
+      referrer: i % 3 === 0 ? 'https://www.google.com' : null,
+      browser: BROWSERS[i % BROWSERS.length],
+      os: OSES[i % OSES.length],
+      deviceType: DEVICES[i % DEVICES.length],
+      region: ['广东 深圳', '北京', '上海'][i % 3],
+      isBounce: i % 4 === 0,
+      memberId: null,
+      source: 'web_admin',
+      appId: 'admin',
+      environment: 'production',
     }));
     const sortBy = query.sortBy;
     if (sortBy) {
@@ -705,7 +973,11 @@ export const analyticsHandlers = [
         if (va == null && vb == null) return b.id - a.id;
         if (va == null) return 1;
         if (vb == null) return -1;
-        return direction * (typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb))) || b.id - a.id;
+        return (
+          direction *
+            (typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb))) ||
+          b.id - a.id
+        );
       });
     }
     return ok(paginate(all));
@@ -714,11 +986,15 @@ export const analyticsHandlers = [
   mock(analyticsContract.funnel, ({ body, ok }) => {
     const { steps, comparison } = body;
     // Demo 模式按对比轴造出对应数量的序列，前端多序列渲染路径才有数据可验
-    const seriesMeta = comparison.type === 'dimension'
-      ? ['Chrome', 'Safari', 'Edge'].map((v) => ({ key: v, label: v }))
-      : comparison.type === 'segments'
-        ? comparison.segmentIds.map((id) => ({ key: `segment:${id}`, label: mockSegments.find((s) => s.id === id)?.name ?? `分群 ${id}` }))
-        : [{ key: ANALYTICS_SERIES_OVERALL_KEY, label: '全部用户' }];
+    const seriesMeta =
+      comparison.type === 'dimension'
+        ? ['Chrome', 'Safari', 'Edge'].map((v) => ({ key: v, label: v }))
+        : comparison.type === 'segments'
+          ? comparison.segmentIds.map((id) => ({
+              key: `segment:${id}`,
+              label: mockSegments.find((s) => s.id === id)?.name ?? `分群 ${id}`,
+            }))
+          : [{ key: ANALYTICS_SERIES_OVERALL_KEY, label: '全部用户' }];
 
     const series = seriesMeta.map((meta, seriesIndex) => {
       const total = 1000 - seriesIndex * 120;
@@ -756,17 +1032,23 @@ export const analyticsHandlers = [
     const axis = daysAxis(days).filter((_, i) => i % step === 0);
     const periods = Array.from({ length: Math.min(maxPeriods, axis.length) }, (_, i) => i);
 
-    const seriesMeta = comparison.type === 'dimension'
-      ? ['desktop', 'mobile'].map((v) => ({ key: v, label: v }))
-      : comparison.type === 'segments'
-        ? comparison.segmentIds.map((id) => ({ key: `segment:${id}`, label: mockSegments.find((s) => s.id === id)?.name ?? `分群 ${id}` }))
-        : [{ key: ANALYTICS_SERIES_OVERALL_KEY, label: '全部用户' }];
+    const seriesMeta =
+      comparison.type === 'dimension'
+        ? ['desktop', 'mobile'].map((v) => ({ key: v, label: v }))
+        : comparison.type === 'segments'
+          ? comparison.segmentIds.map((id) => ({
+              key: `segment:${id}`,
+              label: mockSegments.find((s) => s.id === id)?.name ?? `分群 ${id}`,
+            }))
+          : [{ key: ANALYTICS_SERIES_OVERALL_KEY, label: '全部用户' }];
 
     const series = seriesMeta.map((meta, seriesIndex) => {
       const cohorts = axis.map((cohortDate, ci) => ({
         cohortDate,
         cohortSize: rand(20, 120),
-        values: periods.map((p) => (ci + p >= axis.length ? null : Math.round((100 * Math.exp(-p / (4 + seriesIndex))) * 10) / 10)),
+        values: periods.map((p) =>
+          ci + p >= axis.length ? null : Math.round(100 * Math.exp(-p / (4 + seriesIndex)) * 10) / 10,
+        ),
       }));
       const averages = periods.map((_, p) => {
         const vals = cohorts.map((c) => c.values[p]).filter((v): v is number => v != null);
@@ -775,24 +1057,36 @@ export const analyticsHandlers = [
       return { ...meta, cohorts, averages, totalUsers: cohorts.reduce((sum, c) => sum + c.cohortSize, 0) };
     });
 
-    return ok({ series, periods, mode, periodType, startEvent: body.startEvent ?? null, returnEvent: body.returnEvent ?? null, days, comparison });
+    return ok({
+      series,
+      periods,
+      mode,
+      periodType,
+      startEvent: body.startEvent ?? null,
+      returnEvent: body.returnEvent ?? null,
+      days,
+      comparison,
+    });
   }),
 
   mock(analyticsContract.drillUsers, ({ body, ok }) => {
     const { page, pageSize } = body;
     const matched = rand(12, 260);
-    const list: AnalyticsDrillUser[] = Array.from({ length: Math.min(pageSize, Math.max(0, matched - (page - 1) * pageSize)) }, (_, i) => {
-      const seq = (page - 1) * pageSize + i + 1;
-      return {
-        distinctId: seq % 3 === 0 ? `anon-${seq}` : `u:${seq}`,
-        identityType: seq % 3 === 0 ? 'anonymous' : 'admin',
-        userId: seq % 3 === 0 ? null : seq,
-        memberId: null,
-        displayName: seq % 3 === 0 ? null : `用户 ${seq}`,
-        firstSeenAt: mockDateTime(),
-        lastSeenAt: mockDateTime(),
-      };
-    });
+    const list: AnalyticsDrillUser[] = Array.from(
+      { length: Math.min(pageSize, Math.max(0, matched - (page - 1) * pageSize)) },
+      (_, i) => {
+        const seq = (page - 1) * pageSize + i + 1;
+        return {
+          distinctId: seq % 3 === 0 ? `anon-${seq}` : `u:${seq}`,
+          identityType: seq % 3 === 0 ? 'anonymous' : 'admin',
+          userId: seq % 3 === 0 ? null : seq,
+          memberId: null,
+          displayName: seq % 3 === 0 ? null : `用户 ${seq}`,
+          firstSeenAt: mockDateTime(),
+          lastSeenAt: mockDateTime(),
+        };
+      },
+    );
     return ok({ list, total: matched, page, pageSize, matchedUsers: matched });
   }),
 
@@ -800,17 +1094,19 @@ export const analyticsHandlers = [
     const dimension = query.dimension ?? 'channel';
     const model = query.model ?? 'last_touch';
     const conversionEvent = query.conversionEvent ?? null;
-    const keys = dimension === 'channel'
-      ? ANALYTICS_ACQUISITION_CHANNELS.slice(0, 5)
-      : ['baidu', 'google', 'weibo', 'newsletter', ''];
+    const keys =
+      dimension === 'channel'
+        ? ANALYTICS_ACQUISITION_CHANNELS.slice(0, 5)
+        : ['baidu', 'google', 'weibo', 'newsletter', ''];
     const rows = keys.map((key, i) => {
       const users = 900 - i * 140;
       const conversions = conversionEvent ? Math.floor(users * (0.08 + i * 0.02)) : 0;
       return {
         key,
-        label: dimension === 'channel'
-          ? ANALYTICS_ACQUISITION_CHANNEL_LABELS[key as keyof typeof ANALYTICS_ACQUISITION_CHANNEL_LABELS] ?? key
-          : (key || '直接访问'),
+        label:
+          dimension === 'channel'
+            ? (ANALYTICS_ACQUISITION_CHANNEL_LABELS[key as keyof typeof ANALYTICS_ACQUISITION_CHANNEL_LABELS] ?? key)
+            : key || '直接访问',
         users,
         newUsers: Math.floor(users * 0.4),
         sessions: Math.floor(users * 1.7),
@@ -878,26 +1174,59 @@ export const analyticsHandlers = [
   mock(analyticsContract.userTimeline, ({ query, ok }) => {
     const userId = Number(query.distinctId.slice(2)) || 1;
     return ok({
-      userId, distinctId: query.distinctId, memberId: null, username: USERNAMES[(userId - 1) % USERNAMES.length], totalEvents: rand(200, 1200), firstSeenAt: mockDateTimeOffset(-30 * 86400000), lastSeenAt: mockDateTime(),
-      items: MOCK_EVENTS.slice(0, 60).map((e) => ({ id: e.id, eventType: e.eventType, eventName: e.eventName, pagePath: e.pagePath, pageTitle: e.pageTitle, elementLabel: e.elementLabel, componentArea: e.componentArea, durationMs: e.durationMs, sessionId: e.sessionId, properties: null, createdAt: e.createdAt })),
+      userId,
+      distinctId: query.distinctId,
+      memberId: null,
+      username: USERNAMES[(userId - 1) % USERNAMES.length],
+      totalEvents: rand(200, 1200),
+      firstSeenAt: mockDateTimeOffset(-30 * 86400000),
+      lastSeenAt: mockDateTime(),
+      items: MOCK_EVENTS.slice(0, 60).map((e) => ({
+        id: e.id,
+        eventType: e.eventType,
+        eventName: e.eventName,
+        pagePath: e.pagePath,
+        pageTitle: e.pageTitle,
+        elementLabel: e.elementLabel,
+        componentArea: e.componentArea,
+        durationMs: e.durationMs,
+        sessionId: e.sessionId,
+        properties: null,
+        createdAt: e.createdAt,
+      })),
     });
   }),
 
-  mock(analyticsContract.sessionTimeline, ({ query, ok }) => ok({
-    sessionId: `sess-${6000 - query.id}`,
-    username: USERNAMES[0],
-    userId: 1,
-    startedAt: mockDateTimeOffset(-1800000),
-    durationMs: rand(60000, 1800000),
-    entryPage: '/dashboard',
-    deviceType: 'desktop',
-    browser: 'Chrome',
-    os: 'Windows',
-    items: MOCK_EVENTS.slice(0, 40).map((e, i) => ({ id: e.id, eventType: e.eventType, eventName: e.eventName, pagePath: e.pagePath, pageTitle: e.pageTitle, elementLabel: e.elementLabel, componentArea: e.componentArea, durationMs: e.durationMs, properties: null, createdAt: mockDateTimeOffset(-1800000 + i * 42000) })),
-  })),
+  mock(analyticsContract.sessionTimeline, ({ query, ok }) =>
+    ok({
+      sessionId: `sess-${6000 - query.id}`,
+      username: USERNAMES[0],
+      userId: 1,
+      startedAt: mockDateTimeOffset(-1800000),
+      durationMs: rand(60000, 1800000),
+      entryPage: '/dashboard',
+      deviceType: 'desktop',
+      browser: 'Chrome',
+      os: 'Windows',
+      items: MOCK_EVENTS.slice(0, 40).map((e, i) => ({
+        id: e.id,
+        eventType: e.eventType,
+        eventName: e.eventName,
+        pagePath: e.pagePath,
+        pageTitle: e.pageTitle,
+        elementLabel: e.elementLabel,
+        componentArea: e.componentArea,
+        durationMs: e.durationMs,
+        properties: null,
+        createdAt: mockDateTimeOffset(-1800000 + i * 42000),
+      })),
+    }),
+  ),
 
   // ─── 保存的报表 ────────────────────────────────────────────────────────────
-  mock(analyticsContract.reports, ({ query, ok }) => ok({ list: mockSavedReports.filter((report) => report.reportType === query.type) })),
+  mock(analyticsContract.reports, ({ query, ok }) =>
+    ok({ list: mockSavedReports.filter((report) => report.reportType === query.type) }),
+  ),
   mock(analyticsContract.createReport, ({ body, ok }) => {
     const item: AnalyticsSavedReport = {
       id: nextReportId++,
@@ -918,7 +1247,7 @@ export const analyticsHandlers = [
     const current = mockSavedReports.find((report) => report.id === params.id);
     if (!current) return notFound('报表不存在');
     const item = { ...current, ...body, updatedAt: mockDateTime() };
-    mockSavedReports = mockSavedReports.map((report) => report.id === params.id ? item : report);
+    mockSavedReports = mockSavedReports.map((report) => (report.id === params.id ? item : report));
     return ok(item, '更新成功');
   }),
   mock(analyticsContract.removeReport, ({ params, ok }) => {
@@ -930,7 +1259,10 @@ export const analyticsHandlers = [
     const seed = definition.metricType === 'ratio' ? 0.42 : definition.metricType === 'avg' ? 128.6 : 2860;
     const series = Array.from({ length: 14 }, (_, i) => ({
       date: mockDateTimeOffset(-i * 86400000).slice(0, 10),
-      value: definition.metricType === 'ratio' ? Number((seed + (i % 4) * 0.02).toFixed(4)) : Math.round(seed + (i % 5) * 32),
+      value:
+        definition.metricType === 'ratio'
+          ? Number((seed + (i % 4) * 0.02).toFixed(4))
+          : Math.round(seed + (i % 5) * 32),
       sampleCount: rand(120, 860),
     })).reverse();
     return ok({
@@ -947,15 +1279,16 @@ export const analyticsHandlers = [
   mock(analyticsContract.perfStats, ({ query, ok }) => {
     const metric = query.metric;
     const groupBy = query.groupBy;
-    const labels = groupBy === 'route'
-      ? ['/dashboard', '/analytics', '/members', '/settings']
-      : groupBy === 'device'
-        ? ['桌面端', '移动端', '平板']
-        : groupBy === 'app'
-          ? ['admin', 'member']
-          : groupBy === 'environment'
-            ? ['生产环境', '预发环境']
-            : ['v3.49.0', 'v3.48.2'];
+    const labels =
+      groupBy === 'route'
+        ? ['/dashboard', '/analytics', '/members', '/settings']
+        : groupBy === 'device'
+          ? ['桌面端', '移动端', '平板']
+          : groupBy === 'app'
+            ? ['admin', 'member']
+            : groupBy === 'environment'
+              ? ['生产环境', '预发环境']
+              : ['v3.49.0', 'v3.48.2'];
     const groups = labels.map((label, index) => {
       const count = 1_600 - index * 350;
       const p75 = metric === 'CLS' ? 0.05 + index * 0.02 : 1_200 + index * 480;
@@ -967,7 +1300,10 @@ export const analyticsHandlers = [
         p75,
         p90: metric === 'CLS' ? p75 * 1.4 : Math.round(p75 * 1.3),
         p99: metric === 'CLS' ? p75 * 2.2 : Math.round(p75 * 1.9),
-        rating: (index === 0 ? 'good' : index === 1 ? 'needs-improvement' : 'poor') as 'good' | 'needs-improvement' | 'poor',
+        rating: (index === 0 ? 'good' : index === 1 ? 'needs-improvement' : 'poor') as
+          | 'good'
+          | 'needs-improvement'
+          | 'poor',
       };
     });
     const field = query.sortBy ?? 'count';
@@ -1095,56 +1431,101 @@ export const analyticsHandlers = [
 
   // ─── 事件数据管理 ──────────────────────────────────────────────────────────
   mock(analyticsContract.eventDetail, ({ params, ok }) => {
-    const { apiUrl: _apiUrl, apiStatus: _apiStatus, ...base } = MOCK_EVENTS.find((e) => e.id === params.id) ?? MOCK_EVENTS[0];
+    const {
+      apiUrl: _apiUrl,
+      apiStatus: _apiStatus,
+      ...base
+    } = MOCK_EVENTS.find((e) => e.id === params.id) ?? MOCK_EVENTS[0];
     const detail: EventDetail = {
-      ...base, distinctId: `u:${base.userId}`, anonymousId: 'anon-abc123', scrollDepth: rand(0, 100),
-      properties: { foo: 'bar', amount: 42 }, referrer: 'https://www.google.com', utmSource: 'google', utmMedium: 'cpc', utmCampaign: 'spring',
-      browserVersion: '120', osVersion: '11', screenW: 1920, screenH: 1080, language: 'zh-CN', userAgent: 'Mozilla/5.0 ...',
-      ip: '113.88.x.x', country: '中国', city: '深圳', metricName: null, metricValue: null, sdkVersion: '1.0.0',
+      ...base,
+      distinctId: `u:${base.userId}`,
+      anonymousId: 'anon-abc123',
+      scrollDepth: rand(0, 100),
+      properties: { foo: 'bar', amount: 42 },
+      referrer: 'https://www.google.com',
+      utmSource: 'google',
+      utmMedium: 'cpc',
+      utmCampaign: 'spring',
+      browserVersion: '120',
+      osVersion: '11',
+      screenW: 1920,
+      screenH: 1080,
+      language: 'zh-CN',
+      userAgent: 'Mozilla/5.0 ...',
+      ip: '113.88.x.x',
+      country: '中国',
+      city: '深圳',
+      metricName: null,
+      metricValue: null,
+      sdkVersion: '1.0.0',
     };
     return ok(detail);
   }),
   mock(analyticsContract.events, ({ query, ok, paginate }) => {
     const sortBy = query.sortBy;
-    const items = sortBy ? [...MOCK_EVENTS].sort((a, b) => {
-      const direction = query.sortOrder === 'asc' ? 1 : -1;
-      const va = a[sortBy];
-      const vb = b[sortBy];
-      if (va == null && vb == null) return b.id - a.id;
-      if (va == null) return 1;
-      if (vb == null) return -1;
-      return direction * (typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb))) || b.id - a.id;
-    }) : MOCK_EVENTS;
+    const items = sortBy
+      ? [...MOCK_EVENTS].sort((a, b) => {
+          const direction = query.sortOrder === 'asc' ? 1 : -1;
+          const va = a[sortBy];
+          const vb = b[sortBy];
+          if (va == null && vb == null) return b.id - a.id;
+          if (va == null) return 1;
+          if (vb == null) return -1;
+          return (
+            direction *
+              (typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb))) ||
+            b.id - a.id
+          );
+        })
+      : MOCK_EVENTS;
     return ok(paginate(items));
   }),
   mock(analyticsContract.clean, ({ ok }) => ok(null, '共删除 1024 条事件数据')),
 
   // ─── 站点管理 ──────────────────────────────────────────────────────────────
-  mock(analyticsContract.scopeOptions, ({ ok }) => ok({
-    sites: mockSites.map((site) => ({ id: site.id, name: site.name, appId: site.appId })),
-    appIds: [...new Set(mockSites.map((site) => site.appId))].sort(),
-  })),
+  mock(analyticsContract.scopeOptions, ({ ok }) =>
+    ok({
+      sites: mockSites.map((site) => ({ id: site.id, name: site.name, appId: site.appId })),
+      appIds: [...new Set(mockSites.map((site) => site.appId))].sort(),
+    }),
+  ),
   mock(analyticsSiteContract.sites, ({ query, ok, paginate }) => {
-    const list = mockSites.filter((site) =>
-      includesKeyword(query.name, site.name)
-      && matchesFilter(site.appId, query.appId)
-      && matchesFilter(site.status, query.status));
+    const list = mockSites.filter(
+      (site) =>
+        includesKeyword(query.name, site.name) &&
+        matchesFilter(site.appId, query.appId) &&
+        matchesFilter(site.status, query.status),
+    );
     return ok(paginate(list));
   }),
   mock(analyticsSiteContract.createSite, ({ body, ok }) => {
     const siteKey = mockSiteKey();
     if (mockSites.some((site) => site.siteKey === siteKey)) return badRequest('站点 Key 已存在', { status: 400 });
     const item: AnalyticsSite = {
-      id: nextSiteId++, tenantId: null, tenantName: null, siteKey,
-      name: body.name, appId: body.appId, allowedOrigins: body.allowedOrigins?.length ? body.allowedOrigins : null,
-      dailyEventQuota: body.dailyEventQuota ?? null, todayUsage: 0, status: body.status, remark: body.remark ?? null,
-      createdAt: mockDateTime(), updatedAt: mockDateTime(),
+      id: nextSiteId++,
+      tenantId: null,
+      tenantName: null,
+      siteKey,
+      name: body.name,
+      appId: body.appId,
+      allowedOrigins: body.allowedOrigins?.length ? body.allowedOrigins : null,
+      dailyEventQuota: body.dailyEventQuota ?? null,
+      todayUsage: 0,
+      status: body.status,
+      remark: body.remark ?? null,
+      createdAt: mockDateTime(),
+      updatedAt: mockDateTime(),
     };
     mockSites.unshift(item);
     return ok(item, '创建成功');
   }),
   mock(analyticsSiteContract.updateSite, ({ params, body, ok }) => {
-    const site = updateItem(mockSites, params.id, { ...body, allowedOrigins: body.allowedOrigins?.length ? body.allowedOrigins : null }, { notFoundMessage: '站点不存在', now: mockDateTime, init: { status: 404 } });
+    const site = updateItem(
+      mockSites,
+      params.id,
+      { ...body, allowedOrigins: body.allowedOrigins?.length ? body.allowedOrigins : null },
+      { notFoundMessage: '站点不存在', now: mockDateTime, init: { status: 404 } },
+    );
     return ok(site, '更新成功');
   }),
   mock(analyticsSiteContract.removeSite, ({ params, ok }) => {
@@ -1152,7 +1533,12 @@ export const analyticsHandlers = [
     return ok(null, '删除成功');
   }),
   mock(analyticsSiteContract.regenerateSiteKey, ({ params, ok }) => {
-    const site = updateItem(mockSites, params.id, { siteKey: mockSiteKey() }, { notFoundMessage: '站点不存在', now: mockDateTime, init: { status: 404 } });
+    const site = updateItem(
+      mockSites,
+      params.id,
+      { siteKey: mockSiteKey() },
+      { notFoundMessage: '站点不存在', now: mockDateTime, init: { status: 404 } },
+    );
     return ok(site, '重新生成成功');
   }),
 
@@ -1162,12 +1548,33 @@ export const analyticsHandlers = [
     return ok(paginate(list));
   }),
   mock(analyticsContract.createEventMeta, ({ body, ok }) => {
-    const item: AnalyticsEventMeta = { id: nextMetaId++, eventName: body.eventName, displayName: body.displayName ?? null, category: body.category ?? null, description: body.description ?? null, propertySchema: body.propertySchema ?? null, status: body.status, version: 1, ownerId: body.ownerId ?? null, ownerName: body.ownerName ?? null, strictMode: body.strictMode, eventCount: 0, firstSeenAt: null, lastSeenAt: null, createdAt: mockDateTime(), updatedAt: mockDateTime() };
+    const item: AnalyticsEventMeta = {
+      id: nextMetaId++,
+      eventName: body.eventName,
+      displayName: body.displayName ?? null,
+      category: body.category ?? null,
+      description: body.description ?? null,
+      propertySchema: body.propertySchema ?? null,
+      status: body.status,
+      version: 1,
+      ownerId: body.ownerId ?? null,
+      ownerName: body.ownerName ?? null,
+      strictMode: body.strictMode,
+      eventCount: 0,
+      firstSeenAt: null,
+      lastSeenAt: null,
+      createdAt: mockDateTime(),
+      updatedAt: mockDateTime(),
+    };
     mockEventMeta.unshift(item);
     return ok(item, '创建成功');
   }),
   mock(analyticsContract.updateEventMeta, ({ params, body, ok }) => {
-    const meta = updateItem(mockEventMeta, params.id, body, { notFoundMessage: '不存在', now: mockDateTime, init: { status: 404 } });
+    const meta = updateItem(mockEventMeta, params.id, body, {
+      notFoundMessage: '不存在',
+      now: mockDateTime,
+      init: { status: 404 },
+    });
     return ok(meta, '更新成功');
   }),
   mock(analyticsContract.removeEventMeta, ({ params, ok }) => {
@@ -1178,8 +1585,11 @@ export const analyticsHandlers = [
   mock(analyticsContract.eventMetaReferences, ({ query, ok }) => {
     const { eventName } = query;
     const savedReports = mockSavedReports
-      .filter((r) => Array.isArray((r.config as { steps?: Array<{ eventName?: string }> }).steps)
-        && ((r.config as { steps: Array<{ eventName?: string }> }).steps).some((s) => s.eventName === eventName))
+      .filter(
+        (r) =>
+          Array.isArray((r.config as { steps?: Array<{ eventName?: string }> }).steps) &&
+          (r.config as { steps: Array<{ eventName?: string }> }).steps.some((s) => s.eventName === eventName),
+      )
       .map((r) => ({ id: r.id, name: r.name }));
     const segments = mockSegments
       .filter((s) => s.rules.conditions.some((cond) => 'eventName' in cond && cond.eventName === eventName))
@@ -1188,15 +1598,18 @@ export const analyticsHandlers = [
       .filter((e) => e.metricEventName === eventName)
       .map((e) => ({ id: e.id, name: e.name }));
     return ok({
-      savedReports, segments, experiments,
+      savedReports,
+      segments,
+      experiments,
       total: savedReports.length + segments.length + experiments.length,
     });
   }),
 
   // ─── 租户覆盖（Tracking Plan 租户级启停）──────────────────────────────────
   mock(analyticsContract.eventOverrides, ({ query, ok, paginate }) => {
-    const list = mockEventOverrides.filter((o) =>
-      includesKeyword(query.eventName, o.eventName) && matchesFilter(o.status, query.status));
+    const list = mockEventOverrides.filter(
+      (o) => includesKeyword(query.eventName, o.eventName) && matchesFilter(o.status, query.status),
+    );
     return ok(paginate(list));
   }),
   mock(analyticsContract.createEventOverride, ({ body, ok }) => {
@@ -1204,14 +1617,23 @@ export const analyticsHandlers = [
       return badRequest('该事件已存在租户覆盖配置', { status: 400 });
     }
     const item: AnalyticsEventOverride = {
-      id: nextOverrideId++, tenantId: MOCK_OVERRIDE_TENANT_ID, eventName: body.eventName,
-      status: body.status, reason: body.reason ?? null, createdAt: mockDateTime(), updatedAt: mockDateTime(),
+      id: nextOverrideId++,
+      tenantId: MOCK_OVERRIDE_TENANT_ID,
+      eventName: body.eventName,
+      status: body.status,
+      reason: body.reason ?? null,
+      createdAt: mockDateTime(),
+      updatedAt: mockDateTime(),
     };
     mockEventOverrides.unshift(item);
     return ok(item, '创建成功');
   }),
   mock(analyticsContract.updateEventOverride, ({ params, body, ok }) => {
-    const override = updateItem(mockEventOverrides, params.id, body, { notFoundMessage: '不存在', now: mockDateTime, init: { status: 404 } });
+    const override = updateItem(mockEventOverrides, params.id, body, {
+      notFoundMessage: '不存在',
+      now: mockDateTime,
+      init: { status: 404 },
+    });
     return ok(override, '更新成功');
   }),
   mock(analyticsContract.removeEventOverride, ({ params, ok }) => {
@@ -1223,10 +1645,12 @@ export const analyticsHandlers = [
   mock(analyticsContract.quality, ({ query, ok, paginate }) => {
     const days = query.days ?? 7;
     const since = mockDateOffset(-(Math.max(1, days) - 1));
-    const filtered = mockQualityDaily.filter((row) =>
-      row.statDate >= since
-      && includesKeyword(query.eventName, row.eventName)
-      && matchesFilter(row.issueType, query.issueType));
+    const filtered = mockQualityDaily.filter(
+      (row) =>
+        row.statDate >= since &&
+        includesKeyword(query.eventName, row.eventName) &&
+        matchesFilter(row.issueType, query.issueType),
+    );
     const totalsMap = new Map<AnalyticsQualityIssueType, number>();
     filtered.forEach((row) => totalsMap.set(row.issueType, (totalsMap.get(row.issueType) ?? 0) + row.count));
     const totals = Array.from(totalsMap.entries()).map(([type, count]) => ({ issueType: type, count }));
@@ -1250,26 +1674,43 @@ export const analyticsHandlers = [
       memberId: e.memberId,
       userId: e.userId,
       pagePath: e.pagePath,
-      properties: e.elementKey ? { elementKey: e.elementKey, elementLabel: e.elementLabel, componentArea: e.componentArea } : null,
+      properties: e.elementKey
+        ? { elementKey: e.elementKey, elementLabel: e.elementLabel, componentArea: e.componentArea }
+        : null,
       createdAt: e.createdAt,
-      issueTypes: Array.from(new Set(mockQualityDaily.filter((q) => q.eventName === e.eventName).map((q) => q.issueType))),
+      issueTypes: Array.from(
+        new Set(mockQualityDaily.filter((q) => q.eventName === e.eventName).map((q) => q.issueType)),
+      ),
     }));
     return ok({ ...paged, list });
   }),
 
   // ─── 聚合 ──────────────────────────────────────────────────────────────────
   mock(analyticsContract.rollup, ({ query, ok }) => {
-    const items: AnalyticsRollupItem[] = daysAxis(query.days ?? 30).reverse().map((statDate) => ({ statDate, pv: rand(400, 900), uv: rand(80, 200), sessions: rand(150, 300), events: rand(1000, 2000), bounceSessions: rand(30, 90), totalDwellMs: rand(20_000_000, 80_000_000) }));
+    const items: AnalyticsRollupItem[] = daysAxis(query.days ?? 30)
+      .reverse()
+      .map((statDate) => ({
+        statDate,
+        pv: rand(400, 900),
+        uv: rand(80, 200),
+        sessions: rand(150, 300),
+        events: rand(1000, 2000),
+        bounceSessions: rand(30, 90),
+        totalDwellMs: rand(20_000_000, 80_000_000),
+      }));
     return ok({ items, scope: 'platform', updatedAt: null, missingDates: [] });
   }),
   mock(analyticsContract.rebuildRollup, ({ query, ok }) => {
     const days = query.days ?? 30;
-    return ok(createProgressingMockTask({
-      taskType: 'analytics-rollup-rebuild',
-      title: `重建近 ${days} 天聚合`,
-      payload: { days },
-      totalItems: Math.min(30, Math.max(1, days)),
-    }), '任务已提交，可在任务中心查看进度');
+    return ok(
+      createProgressingMockTask({
+        taskType: 'analytics-rollup-rebuild',
+        title: `重建近 ${days} 天聚合`,
+        payload: { days },
+        totalItems: Math.min(30, Math.max(1, days)),
+      }),
+      '任务已提交，可在任务中心查看进度',
+    );
   }),
 
   // ─── 通用事件分析工作台 ────────────────────────────────────────────────────
@@ -1291,24 +1732,37 @@ export const analyticsHandlers = [
 
     function dimValue(e: EventListItem, dim: AnalyticsEventQueryGroupByField, idx: number): string {
       switch (dim) {
-        case 'date': return shiftDate(endDate, -(idx % days));
-        case 'eventName': return e.eventName ?? '未知事件';
-        case 'pagePath': return e.pagePath ?? '未知页面';
-        case 'source': return e.source;
-        case 'appId': return e.appId;
-        case 'environment': return e.environment;
-        case 'browser': return e.browser ?? '未知';
-        case 'os': return e.os ?? '未知';
-        case 'deviceType': return e.deviceType ?? '未知';
-        case 'region': return e.region ?? '未知';
-        default: return '未知';
+        case 'date':
+          return shiftDate(endDate, -(idx % days));
+        case 'eventName':
+          return e.eventName ?? '未知事件';
+        case 'pagePath':
+          return e.pagePath ?? '未知页面';
+        case 'source':
+          return e.source;
+        case 'appId':
+          return e.appId;
+        case 'environment':
+          return e.environment;
+        case 'browser':
+          return e.browser ?? '未知';
+        case 'os':
+          return e.os ?? '未知';
+        case 'deviceType':
+          return e.deviceType ?? '未知';
+        case 'region':
+          return e.region ?? '未知';
+        default:
+          return '未知';
       }
     }
 
     const bucket = new Map<string, { dimensions: Record<string, string>; count: number; users: Set<number> }>();
     filtered.forEach((e, idx) => {
       const dims: Record<string, string> = {};
-      groupBy.forEach((dim) => { dims[dim] = dimValue(e, dim, idx); });
+      groupBy.forEach((dim) => {
+        dims[dim] = dimValue(e, dim, idx);
+      });
       const key = groupBy.map((dim) => dims[dim]).join('|');
       const entry = bucket.get(key) ?? { dimensions: dims, count: 0, users: new Set<number>() };
       entry.count += 1;
@@ -1320,16 +1774,26 @@ export const analyticsHandlers = [
     // 保证前端多指标渲染路径可验；口径差异不影响 Mock 的用途
     const valueOf = (entry: { count: number; users: Set<number> }): number => {
       switch (metric) {
-        case 'uv': return entry.users.size;
-        case 'eventsPerUser': return entry.users.size ? Math.round((entry.count / entry.users.size) * 100) / 100 : 0;
-        case 'sum': return entry.count * 128;
-        case 'avg': return 128;
-        case 'min': return 12;
-        case 'max': return 980;
-        case 'p50': return 110;
-        case 'p90': return 420;
-        case 'p95': return 660;
-        default: return entry.count;
+        case 'uv':
+          return entry.users.size;
+        case 'eventsPerUser':
+          return entry.users.size ? Math.round((entry.count / entry.users.size) * 100) / 100 : 0;
+        case 'sum':
+          return entry.count * 128;
+        case 'avg':
+          return 128;
+        case 'min':
+          return 12;
+        case 'max':
+          return 980;
+        case 'p50':
+          return 110;
+        case 'p90':
+          return 420;
+        case 'p95':
+          return 660;
+        default:
+          return entry.count;
       }
     };
 
@@ -1345,9 +1809,9 @@ export const analyticsHandlers = [
 
   // ─── 用户分群 CRUD + 成员物化 ──────────────────────────────────────────────
   mock(analyticsContract.segments, ({ query, ok, paginate }) => {
-    const list = mockSegments.filter((s) =>
-      includesKeyword(query.keyword, s.name, s.description)
-      && matchesFilter(s.status, query.status));
+    const list = mockSegments.filter(
+      (s) => includesKeyword(query.keyword, s.name, s.description) && matchesFilter(s.status, query.status),
+    );
     return ok(paginate(list));
   }),
   mock(analyticsContract.createSegment, ({ body, ok }) => {
@@ -1379,7 +1843,10 @@ export const analyticsHandlers = [
       tenantId: null,
       name: body.name,
       description: body.description ?? null,
-      rules: { operator: 'AND', conditions: [{ type: 'attribute', field: 'identityType', op: 'neq', value: '__frozen__' }] },
+      rules: {
+        operator: 'AND',
+        conditions: [{ type: 'attribute', field: 'identityType', op: 'neq', value: '__frozen__' }],
+      },
       sourceType: body.sourceType,
       sourceConfig: body.context as unknown as Record<string, unknown>,
       frozenAt: mockDateTime(),
@@ -1410,7 +1877,9 @@ export const analyticsHandlers = [
     delete mockSegmentMembers[params.id];
     return ok(null, '删除成功');
   }),
-  mock(analyticsContract.segmentMembers, ({ params, ok, paginate }) => ok(paginate(mockSegmentMembers[params.id] ?? []))),
+  mock(analyticsContract.segmentMembers, ({ params, ok, paginate }) =>
+    ok(paginate(mockSegmentMembers[params.id] ?? [])),
+  ),
   mock(analyticsContract.materializeSegment, ({ params, ok }) => {
     const { id } = params;
     const segment = requireItem(mockSegments, id, '分群不存在', { status: 404 });
@@ -1430,12 +1899,18 @@ export const analyticsHandlers = [
 
   // ─── 分群触达（站内信 + Webhook）─────────────────────────────────────────
   mock(analyticsCampaignContract.campaigns, ({ query, ok, paginate }) => {
-    const list = mockCampaigns.filter((c) => matchesFilter(c.segmentId, query.segmentId) && matchesFilter(c.status, query.status));
+    const list = mockCampaigns.filter(
+      (c) => matchesFilter(c.segmentId, query.segmentId) && matchesFilter(c.status, query.status),
+    );
     return ok(paginate(list));
   }),
   mock(analyticsCampaignContract.createCampaign, ({ body, ok }) => {
     const segment = requireItem(mockSegments, body.segmentId, '分群不存在', { status: 404 });
-    mockCampaignTemplateVariables({ channel: body.channel, templateId: body.templateId ?? null, landingUrl: body.landingUrl ?? null });
+    mockCampaignTemplateVariables({
+      channel: body.channel,
+      templateId: body.templateId ?? null,
+      landingUrl: body.landingUrl ?? null,
+    });
     const item: AnalyticsSegmentCampaign = {
       id: nextCampaignId++,
       tenantId: null,
@@ -1443,9 +1918,9 @@ export const analyticsHandlers = [
       segmentName: segment.name,
       name: body.name,
       channel: body.channel,
-      templateId: body.channel === 'webhook' ? null : body.templateId ?? null,
-      webhookUrl: body.channel === 'webhook' ? body.webhookUrl ?? null : null,
-      landingUrl: body.channel === 'webhook' ? null : body.landingUrl ?? null,
+      templateId: body.channel === 'webhook' ? null : (body.templateId ?? null),
+      webhookUrl: body.channel === 'webhook' ? (body.webhookUrl ?? null) : null,
+      landingUrl: body.channel === 'webhook' ? null : (body.landingUrl ?? null),
       shortUrl: null,
       clickCount: null,
       conversionEvent: body.conversionEvent ?? null,
@@ -1481,14 +1956,27 @@ export const analyticsHandlers = [
     const campaign = requireItem(mockCampaigns, params.id, '触达活动不存在', { status: 404 });
     const templateVariables = mockCampaignTemplateVariables(campaign);
     const total = mockSegmentMembers[campaign.segmentId]?.length ?? 0;
-    return ok({ total, eligible: campaign.status === 'draft' ? total : campaign.failedCount, skipped: 0, ruleVersion: 1, snapshotVersion: 1, snapshotAt: mockDateTime(), templateVariables });
+    return ok({
+      total,
+      eligible: campaign.status === 'draft' ? total : campaign.failedCount,
+      skipped: 0,
+      ruleVersion: 1,
+      snapshotVersion: 1,
+      snapshotAt: mockDateTime(),
+      templateVariables,
+    });
   }),
   mock(analyticsCampaignContract.campaignDeliveries, ({ params, paginate, ok }) => {
     const campaign = requireItem(mockCampaigns, params.id, '触达活动不存在', { status: 404 });
     const rows = (mockSegmentMembers[campaign.segmentId] ?? []).map((row, i) => ({
-      id: i + 1, distinctId: row.distinctId,
-      status: (i < campaign.sentCount ? 'sent' : campaign.status === 'running' ? 'queued' : 'failed') as 'sent' | 'queued' | 'failed',
-      attempts: 1, reason: null,
+      id: i + 1,
+      distinctId: row.distinctId,
+      status: (i < campaign.sentCount ? 'sent' : campaign.status === 'running' ? 'queued' : 'failed') as
+        | 'sent'
+        | 'queued'
+        | 'failed',
+      attempts: 1,
+      reason: null,
     }));
     return ok(paginate(rows));
   }),
@@ -1499,7 +1987,14 @@ export const analyticsHandlers = [
     const missingVariables = getMissingAnalyticsCampaignTemplateVariables(templateVariables, body.templateVariables);
     if (missingVariables.length) return badRequest(`请填写模板变量 ${missingVariables.join('、')}`, { status: 400 });
     const total = mockSegmentMembers[campaign.segmentId]?.length ?? rand(20, 120);
-    Object.assign(campaign, { status: 'running', totalCount: total, sentCount: 0, failedCount: 0, lastError: null, updatedAt: mockDateTime() });
+    Object.assign(campaign, {
+      status: 'running',
+      totalCount: total,
+      sentCount: 0,
+      failedCount: 0,
+      lastError: null,
+      updatedAt: mockDateTime(),
+    });
     setTimeout(() => {
       const current = mockCampaigns.findIndex((c) => c.id === id);
       if (current >= 0) {
@@ -1519,7 +2014,12 @@ export const analyticsHandlers = [
         };
       }
     }, 2000);
-    const task = createProgressingMockTask({ taskType: 'analytics-campaign-execute', title: `执行分群触达 #${id}`, payload: { campaignId: id }, totalItems: Math.max(1, Math.ceil(total / 50)) });
+    const task = createProgressingMockTask({
+      taskType: 'analytics-campaign-execute',
+      title: `执行分群触达 #${id}`,
+      payload: { campaignId: id },
+      totalItems: Math.max(1, Math.ceil(total / 50)),
+    });
     return ok(task, '任务已提交，可在任务中心查看进度');
   }),
 ];

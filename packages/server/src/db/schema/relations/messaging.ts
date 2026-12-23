@@ -1,6 +1,19 @@
 import { relations } from 'drizzle-orm';
 import { tenants, users } from '../core';
-import { broadcastCampaigns, emailSendLogs, emailTemplates, inAppMessages, inAppTemplates, notificationOutbox, notificationOutboxSubjects, pushConfigs, pushSendLogs, smsConfigs, smsSendLogs, smsTemplates } from '../messaging';
+import {
+  broadcastCampaigns,
+  emailSendLogs,
+  emailTemplates,
+  inAppMessages,
+  inAppTemplates,
+  notificationOutbox,
+  notificationOutboxSubjects,
+  pushConfigs,
+  pushSendLogs,
+  smsConfigs,
+  smsSendLogs,
+  smsTemplates,
+} from '../messaging';
 import { clientApps } from '../app-releases';
 
 export const notificationOutboxRelations = relations(notificationOutbox, ({ many }) => ({
@@ -8,7 +21,10 @@ export const notificationOutboxRelations = relations(notificationOutbox, ({ many
 }));
 
 export const notificationOutboxSubjectsRelations = relations(notificationOutboxSubjects, ({ one }) => ({
-  outbox: one(notificationOutbox, { fields: [notificationOutboxSubjects.outboxId], references: [notificationOutbox.id] }),
+  outbox: one(notificationOutbox, {
+    fields: [notificationOutboxSubjects.outboxId],
+    references: [notificationOutbox.id],
+  }),
 }));
 
 export const emailTemplatesRelations = relations(emailTemplates, ({ one, many }) => ({

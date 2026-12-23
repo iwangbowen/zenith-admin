@@ -2,7 +2,7 @@ import { createLabelOptions, createLabelOptionsFromMap } from '../core/enum-opti
 // OAuth2 服务端常量
 export const OAUTH2_GRANT_TYPES = ['authorization_code', 'client_credentials', 'refresh_token'] as const;
 
-export type OAuth2GrantType = typeof OAUTH2_GRANT_TYPES[number];
+export type OAuth2GrantType = (typeof OAUTH2_GRANT_TYPES)[number];
 
 export const OAUTH2_GRANT_TYPE_LABELS: Record<OAuth2GrantType, string> = {
   authorization_code: '授权码',
@@ -12,7 +12,7 @@ export const OAUTH2_GRANT_TYPE_LABELS: Record<OAuth2GrantType, string> = {
 
 export const OAUTH2_SCOPES = ['openid', 'profile', 'email', 'offline_access'] as const;
 
-export type OAuth2Scope = typeof OAUTH2_SCOPES[number];
+export type OAuth2Scope = (typeof OAUTH2_SCOPES)[number];
 
 export const OAUTH2_SCOPE_LABELS: Record<OAuth2Scope, string> = {
   openid: 'OpenID（确认身份）',
@@ -21,8 +21,10 @@ export const OAUTH2_SCOPE_LABELS: Record<OAuth2Scope, string> = {
   offline_access: 'Offline Access（离线访问）',
 };
 
-export const OAUTH2_SCOPE_OPTIONS: Array<{ value: OAuth2Scope; label: string }> =
-  createLabelOptions(OAUTH2_SCOPES, OAUTH2_SCOPE_LABELS);
+export const OAUTH2_SCOPE_OPTIONS: Array<{ value: OAuth2Scope; label: string }> = createLabelOptions(
+  OAUTH2_SCOPES,
+  OAUTH2_SCOPE_LABELS,
+);
 
 export const OAUTH2_SCOPE_DESCRIPTIONS: Record<string, string> = {
   openid: '确认您的身份（用户 ID）',
@@ -33,20 +35,20 @@ export const OAUTH2_SCOPE_DESCRIPTIONS: Record<string, string> = {
 
 export const OAUTH2_CODE_CHALLENGE_METHODS = ['S256'] as const;
 
-export type OAuth2CodeChallengeMethod = typeof OAUTH2_CODE_CHALLENGE_METHODS[number];
+export type OAuth2CodeChallengeMethod = (typeof OAUTH2_CODE_CHALLENGE_METHODS)[number];
 
 export const OAUTH2_TOKEN_TYPES = ['access', 'refresh'] as const;
 
-export type OAuth2TokenType = typeof OAUTH2_TOKEN_TYPES[number];
+export type OAuth2TokenType = (typeof OAUTH2_TOKEN_TYPES)[number];
 
 /** 管理端审核开发者应用的动作 */
 export const OAUTH2_REVIEW_ACTIONS = ['approve', 'reject'] as const;
 
-export type OAuth2ReviewAction = typeof OAUTH2_REVIEW_ACTIONS[number];
+export type OAuth2ReviewAction = (typeof OAUTH2_REVIEW_ACTIONS)[number];
 
 export const OPEN_APP_ENVIRONMENTS = ['production', 'sandbox'] as const;
 
-export type OpenAppEnvironment = typeof OPEN_APP_ENVIRONMENTS[number];
+export type OpenAppEnvironment = (typeof OPEN_APP_ENVIRONMENTS)[number];
 
 export const OPEN_APP_ENVIRONMENT_LABELS: Record<OpenAppEnvironment, string> = {
   production: '生产环境',
@@ -57,7 +59,7 @@ export const OPEN_APP_ENVIRONMENT_OPTIONS = createLabelOptions(OPEN_APP_ENVIRONM
 
 export const OPEN_APP_REVIEW_STATUSES = ['draft', 'pending', 'approved', 'rejected'] as const;
 
-export type OpenAppReviewStatus = typeof OPEN_APP_REVIEW_STATUSES[number];
+export type OpenAppReviewStatus = (typeof OPEN_APP_REVIEW_STATUSES)[number];
 
 export const OPEN_APP_REVIEW_STATUS_LABELS: Record<OpenAppReviewStatus, string> = {
   draft: '草稿',
@@ -66,7 +68,10 @@ export const OPEN_APP_REVIEW_STATUS_LABELS: Record<OpenAppReviewStatus, string> 
   rejected: '已驳回',
 };
 
-export const OPEN_APP_REVIEW_STATUS_OPTIONS = createLabelOptions(OPEN_APP_REVIEW_STATUSES, OPEN_APP_REVIEW_STATUS_LABELS);
+export const OPEN_APP_REVIEW_STATUS_OPTIONS = createLabelOptions(
+  OPEN_APP_REVIEW_STATUSES,
+  OPEN_APP_REVIEW_STATUS_LABELS,
+);
 
 export const OAUTH2_TOKEN_EXPIRY = {
   accessToken: 2 * 60 * 60, // 2 小时（秒）
@@ -91,7 +96,8 @@ export const OPEN_SIGNATURE_ALGORITHM = 'HMAC-SHA256';
 export const OPEN_SIGNATURE_TIMESTAMP_WINDOW = 300;
 
 /** 待签名串格式（人可读说明，供验签工具页展示） */
-export const OPEN_SIGNATURE_STRING_TO_SIGN_FORMAT = 'METHOD\\nPATH\\nCANONICAL_QUERY\\nTIMESTAMP\\nNONCE\\nSHA256_HEX(BODY)';
+export const OPEN_SIGNATURE_STRING_TO_SIGN_FORMAT =
+  'METHOD\\nPATH\\nCANONICAL_QUERY\\nTIMESTAMP\\nNONCE\\nSHA256_HEX(BODY)';
 
 /** 签名步骤说明（服务端 `/algorithm` 端点与 Demo Mock 共用同一份文案） */
 export const OPEN_SIGNATURE_STEPS: string[] = [
@@ -156,8 +162,10 @@ export const OPEN_WEBHOOK_SIGN_MODE_LABELS: Record<OpenWebhookSignMode, string> 
   none: '不签名（仅非支付事件）',
 };
 
-export const OPEN_WEBHOOK_SIGN_MODE_OPTIONS: Array<{ value: OpenWebhookSignMode; label: string }> =
-  createLabelOptions(OPEN_WEBHOOK_SIGN_MODES, OPEN_WEBHOOK_SIGN_MODE_LABELS);
+export const OPEN_WEBHOOK_SIGN_MODE_OPTIONS: Array<{ value: OpenWebhookSignMode; label: string }> = createLabelOptions(
+  OPEN_WEBHOOK_SIGN_MODES,
+  OPEN_WEBHOOK_SIGN_MODE_LABELS,
+);
 
 export const OPEN_WEBHOOK_DELIVERY_STATUSES = ['pending', 'success', 'failed', 'retrying'] as const;
 
@@ -174,18 +182,37 @@ export const OPEN_WEBHOOK_DELIVERY_STATUS_OPTIONS = createLabelOptionsFromMap(OP
 
 /** 支付域可订阅事件；支付中心 Webhook 视图只允许这些显式事件。 */
 export const PAYMENT_WEBHOOK_EVENTS = [
-  'payment.succeeded', 'payment.closed', 'payment.failed', 'refund.succeeded', 'refund.failed',
+  'payment.succeeded',
+  'payment.closed',
+  'payment.failed',
+  'refund.succeeded',
+  'refund.failed',
 ] as const;
 
 export type PaymentWebhookEvent = (typeof PAYMENT_WEBHOOK_EVENTS)[number];
 
 /** 可订阅的开放平台事件类型 */
 export const OPEN_WEBHOOK_EVENTS = [
-  'app.test', 'app.call.failed', 'app.quota.warning', 'app.quota.exceeded', 'app.scope.denied',
+  'app.test',
+  'app.call.failed',
+  'app.quota.warning',
+  'app.quota.exceeded',
+  'app.scope.denied',
   ...PAYMENT_WEBHOOK_EVENTS,
-  'iot.device.online', 'iot.device.offline', 'iot.alarm.triggered', 'iot.alarm.resolved', 'iot.ota.task_completed',
-  'drive.node.created', 'drive.node.version_created', 'drive.node.updated', 'drive.node.deleted', 'drive.node.restored', 'drive.node.purged',
-  'drive.share.created', 'drive.share.revoked', 'drive.collect.received',
+  'iot.device.online',
+  'iot.device.offline',
+  'iot.alarm.triggered',
+  'iot.alarm.resolved',
+  'iot.ota.task_completed',
+  'drive.node.created',
+  'drive.node.version_created',
+  'drive.node.updated',
+  'drive.node.deleted',
+  'drive.node.restored',
+  'drive.node.purged',
+  'drive.share.created',
+  'drive.share.revoked',
+  'drive.collect.received',
 ] as const;
 
 export type OpenWebhookEvent = (typeof OPEN_WEBHOOK_EVENTS)[number];

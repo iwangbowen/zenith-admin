@@ -4,7 +4,25 @@ import type { SQL } from 'drizzle-orm';
 import type { WsTrendSample } from '../../lib/ws-trend';
 
 const state = vi.hoisted(() => ({
-  snapshot: { sampledAt: 1, currentConnections: 2, currentUsers: 1, totalConnects: 2, totalDisconnects: 0, totalSent: 0, totalRecv: 0, totalSentBytes: 0, totalRecvBytes: 0, totalWriteFailures: 0, totalParseFailures: 0, totalHeartbeatFailures: 0, connections: [], messages: [], controlMessages: [], exceptionMessages: [], heartbeats: [] },
+  snapshot: {
+    sampledAt: 1,
+    currentConnections: 2,
+    currentUsers: 1,
+    totalConnects: 2,
+    totalDisconnects: 0,
+    totalSent: 0,
+    totalRecv: 0,
+    totalSentBytes: 0,
+    totalRecvBytes: 0,
+    totalWriteFailures: 0,
+    totalParseFailures: 0,
+    totalHeartbeatFailures: 0,
+    connections: [],
+    messages: [],
+    controlMessages: [],
+    exceptionMessages: [],
+    heartbeats: [],
+  },
   stored: [] as WsTrendSample[],
   failNextWrite: false,
   transaction: vi.fn(),
@@ -14,7 +32,9 @@ const state = vi.hoisted(() => ({
 vi.mock('../../db', () => ({ db: { transaction: state.transaction } }));
 vi.mock('../../config', () => ({ config: { roles: { api: true }, licenseMode: 'off', log: { level: 'silent' } } }));
 vi.mock('../../lib/ws-manager', () => ({ getWsClusterSnapshot: () => state.snapshot }));
-vi.mock('../../lib/metrics-sampler', () => ({ metricsSampler: { getLatest: () => null, subscribe: vi.fn(), http: { windowStats: vi.fn() } } }));
+vi.mock('../../lib/metrics-sampler', () => ({
+  metricsSampler: { getLatest: () => null, subscribe: vi.fn(), http: { windowStats: vi.fn() } },
+}));
 vi.mock('../../lib/settings', () => ({ getSettings: async () => ({ enabled: false }) }));
 vi.mock('../../lib/logger', () => ({ default: { debug: vi.fn(), warn: vi.fn() } }));
 vi.mock('./monitor.service', () => ({ getDisks: vi.fn(), getLinuxMemInfo: vi.fn() }));
@@ -31,26 +51,37 @@ beforeEach(() => {
   state.transaction.mockImplementation(async (run: (tx: unknown) => Promise<unknown>) => {
     const previous = tail;
     let unlock!: () => void;
-    tail = new Promise<void>((resolve) => { unlock = resolve; });
+    tail = new Promise<void>((resolve) => {
+      unlock = resolve;
+    });
     await previous;
     let pending: WsTrendSample | null = null;
     const tx = {
-      execute: async (query: SQL) => { state.events.push('lock'); state.lockQueries.push(query); },
+      execute: async (query: SQL) => {
+        state.events.push('lock');
+        state.lockQueries.push(query);
+      },
       select: () => ({
-        from: () => ({ orderBy: () => ({ limit: async () => {
-          state.events.push('read');
-          const latest = state.stored.at(-1);
-          return latest ? [{ sampledAt: latest.sampledAt }] : [];
-        } }) }),
+        from: () => ({
+          orderBy: () => ({
+            limit: async () => {
+              state.events.push('read');
+              const latest = state.stored.at(-1);
+              return latest ? [{ sampledAt: latest.sampledAt }] : [];
+            },
+          }),
+        }),
       }),
-      insert: () => ({ values: async (sample: WsTrendSample) => {
-        state.events.push('insert');
-        if (state.failNextWrite) {
-          state.failNextWrite = false;
-          throw new Error('database write failed');
-        }
-        pending = sample;
-      } }),
+      insert: () => ({
+        values: async (sample: WsTrendSample) => {
+          state.events.push('insert');
+          if (state.failNextWrite) {
+            state.failNextWrite = false;
+            throw new Error('database write failed');
+          }
+          pending = sample;
+        },
+      }),
     };
     try {
       const result = await run(tx);
@@ -75,32 +106,55 @@ async function worker(points: Array<[number, number]>) {
 
 describe('WebSocket 历史持久化全局边界', () => {
   it('两个 worker 轮换只保存数据库边界后的增量，不重放各自的旧窗口', async () => {
-    const first = await worker([[1000, 0], [11_000, 10], [21_000, 20]]);
-    const second = await worker([[1000, 0], [11_000, 10], [21_000, 20], [31_000, 30], [41_000, 40]]);
+    const first = await worker([
+      [1000, 0],
+      [11_000, 10],
+      [21_000, 20],
+    ]);
+    const second = await worker([
+      [1000, 0],
+      [11_000, 10],
+      [21_000, 20],
+      [31_000, 30],
+      [41_000, 40],
+    ]);
     expect((await first.persistMetricSample()).wsTrendStored).toBe(true);
     expect((await second.persistMetricSample()).wsTrendStored).toBe(true);
     expect(state.stored.map((row) => ({ t: row.sampledAt.getTime(), sent: row.sent }))).toEqual([
-      { t: 21_000, sent: 20 }, { t: 41_000, sent: 20 },
+      { t: 21_000, sent: 20 },
+      { t: 41_000, sent: 20 },
     ]);
     expect((await first.persistMetricSample()).wsTrendStored).toBe(false);
     expect(state.stored).toHaveLength(2);
     expect(state.events).toEqual(['lock', 'read', 'insert', 'lock', 'read', 'insert', 'lock', 'read']);
     const dialect = new PgDialect();
-    expect(state.lockQueries.map((query) => dialect.sqlToQuery(query).sql)).toEqual(Array(3).fill(
-      "SELECT pg_advisory_xact_lock(hashtextextended('zenith:ws-metric-samples', 0))",
-    ));
+    expect(state.lockQueries.map((query) => dialect.sqlToQuery(query).sql)).toEqual(
+      Array(3).fill("SELECT pg_advisory_xact_lock(hashtextextended('zenith:ws-metric-samples', 0))"),
+    );
   }, 60_000);
 
   it('manual 与 Cron 并发读取同一窗口时仅提交一次', async () => {
-    const first = await worker([[1000, 0], [11_000, 10], [21_000, 20]]);
-    const second = await worker([[1000, 0], [11_000, 10], [21_000, 20]]);
+    const first = await worker([
+      [1000, 0],
+      [11_000, 10],
+      [21_000, 20],
+    ]);
+    const second = await worker([
+      [1000, 0],
+      [11_000, 10],
+      [21_000, 20],
+    ]);
     const results = await Promise.all([first.persistMetricSample(), second.persistMetricSample()]);
     expect(results.filter((result) => result.wsTrendStored)).toHaveLength(1);
     expect(state.stored).toHaveLength(1);
   }, 60_000);
 
   it('写库失败不消费本地窗口，重试保留完整增量', async () => {
-    const { persistMetricSample, trend } = await worker([[1000, 0], [11_000, 10], [21_000, 20]]);
+    const { persistMetricSample, trend } = await worker([
+      [1000, 0],
+      [11_000, 10],
+      [21_000, 20],
+    ]);
     state.failNextWrite = true;
     await expect(persistMetricSample()).rejects.toThrow('database write failed');
     expect(state.stored).toEqual([]);
@@ -111,7 +165,10 @@ describe('WebSocket 历史持久化全局边界', () => {
   });
 
   it('没有足够的新采样点时不写虚假空行', async () => {
-    const { persistMetricSample } = await worker([[1000, 0], [11_000, 10]]);
+    const { persistMetricSample } = await worker([
+      [1000, 0],
+      [11_000, 10],
+    ]);
     expect((await persistMetricSample()).wsTrendStored).toBe(false);
     expect(state.stored).toEqual([]);
   });

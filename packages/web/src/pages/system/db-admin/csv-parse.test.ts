@@ -92,16 +92,14 @@ describe('csv-parse JSON 无损解析', () => {
     expect(id).toBeInstanceOf(RawJsonNumber);
     expect((id as RawJsonNumber).raw).toBe('900719925474099312345');
 
-    const payloadRows = buildImportRows(
-      parsed.rows,
-      { id: 'id', amount: 'amount', payload: 'payload' },
-      columns,
-    );
-    expect(payloadRows).toEqual([{
-      id: '900719925474099312345',
-      amount: '123.4500',
-      payload: '{"n":12345678901234567890,"arr":[0.10,1e+30],"ok":true,"none":null}',
-    }]);
+    const payloadRows = buildImportRows(parsed.rows, { id: 'id', amount: 'amount', payload: 'payload' }, columns);
+    expect(payloadRows).toEqual([
+      {
+        id: '900719925474099312345',
+        amount: '123.4500',
+        payload: '{"n":12345678901234567890,"arr":[0.10,1e+30],"ok":true,"none":null}',
+      },
+    ]);
   });
 
   it('接受 { list: [...] } 并汇总所有出现过的表头', () => {
@@ -166,7 +164,9 @@ describe('csv-parse 值转换与导入计划', () => {
   it('只有预检完整通过且总数一致时允许严格提交', () => {
     const passed: ImportPreviewResult = { total: 3, valid: 3, errors: [], truncated: false };
     expect(isImportPreviewPassed(passed, 3)).toBe(true);
-    expect(isImportPreviewPassed({ ...passed, valid: 2, errors: [{ row: 2, column: 'id', message: 'bad' }] }, 3)).toBe(false);
+    expect(isImportPreviewPassed({ ...passed, valid: 2, errors: [{ row: 2, column: 'id', message: 'bad' }] }, 3)).toBe(
+      false,
+    );
     expect(isImportPreviewPassed({ ...passed, truncated: true }, 3)).toBe(false);
     expect(isImportPreviewPassed(passed, 4)).toBe(false);
     expect(isImportPreviewPassed(null, 3)).toBe(false);
@@ -183,8 +183,12 @@ describe('csv-parse 值转换与导入计划', () => {
     expect(isDuplicateImportError(duplicate)).toBe(true);
     expect(isDuplicateImportError(duplicateWithin)).toBe(true);
     expect(isDuplicateImportError(invalidType)).toBe(false);
-    expect(summarizeImportPreview({ ...passed, errors: [duplicate, duplicateWithin, invalidType], valid: 0 }))
-      .toEqual({ strictPassed: false, duplicateRowCount: 2, blockingRowCount: 1, truncated: false });
+    expect(summarizeImportPreview({ ...passed, errors: [duplicate, duplicateWithin, invalidType], valid: 0 })).toEqual({
+      strictPassed: false,
+      duplicateRowCount: 2,
+      blockingRowCount: 1,
+      truncated: false,
+    });
 
     expect(canSubmitImportPreview(passed, 3, 'error')).toBe(true);
     expect(canSubmitImportPreview(withDuplicate, 3, 'skip')).toBe(true);

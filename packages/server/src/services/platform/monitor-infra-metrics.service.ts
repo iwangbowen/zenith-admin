@@ -5,8 +5,20 @@ import { getDisks, getLinuxMemInfo } from './monitor.service';
 
 /** 宿主机与进程级指标，读取本地采样器及系统状态。 */
 export const INFRA_MONITOR_METRICS = [
-  'cpu', 'memory', 'disk', 'swap', 'load1', 'procCpu', 'heap', 'loopLag',
-  'qps', 'errorRate', 'netRxBps', 'netTxBps', 'diskReadBps', 'diskWriteBps',
+  'cpu',
+  'memory',
+  'disk',
+  'swap',
+  'load1',
+  'procCpu',
+  'heap',
+  'loopLag',
+  'qps',
+  'errorRate',
+  'netRxBps',
+  'netTxBps',
+  'diskReadBps',
+  'diskWriteBps',
 ] as const satisfies readonly MonitorMetric[];
 type InfraMetric = (typeof INFRA_MONITOR_METRICS)[number];
 type InfraMetricSnapshot = Record<InfraMetric, number | null>;

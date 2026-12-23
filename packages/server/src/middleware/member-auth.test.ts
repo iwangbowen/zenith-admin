@@ -52,7 +52,8 @@ const dbMock = vi.mocked(db);
 function createChain(result: unknown[]): any {
   const chain: Record<string, unknown> = {};
   for (const method of ['from', 'leftJoin', 'where', 'limit']) chain[method] = vi.fn(() => chain);
-  chain.then = (resolve: (value: unknown) => unknown, reject?: (error: unknown) => unknown) => Promise.resolve(result).then(resolve, reject);
+  chain.then = (resolve: (value: unknown) => unknown, reject?: (error: unknown) => unknown) =>
+    Promise.resolve(result).then(resolve, reject);
   return chain;
 }
 
@@ -75,7 +76,16 @@ const now = () => Math.floor(Date.now() / 1000);
 
 async function makeMemberToken(overrides: Record<string, unknown> = {}) {
   return sign(
-    { memberId: 1, identifier: '13800138000', type: 'member', tenantId: null, jti: 'test-jti', iat: now(), exp: now() + 3600, ...overrides },
+    {
+      memberId: 1,
+      identifier: '13800138000',
+      type: 'member',
+      tenantId: null,
+      jti: 'test-jti',
+      iat: now(),
+      exp: now() + 3600,
+      ...overrides,
+    },
     TEST_JWT_SECRET,
     'HS256',
   );
@@ -145,11 +155,15 @@ describe('memberAuthMiddleware - token 隔离（安全关键）', () => {
   });
 
   it('会员租户已过期 → 403，旧 access token 立即失效', async () => {
-    dbMock.select.mockReturnValueOnce(createChain([activeMemberRow({
-      tenantId: 7,
-      tenantStatus: 'enabled',
-      tenantExpireAt: new Date(Date.now() - 1000),
-    })]));
+    dbMock.select.mockReturnValueOnce(
+      createChain([
+        activeMemberRow({
+          tenantId: 7,
+          tenantStatus: 'enabled',
+          tenantExpireAt: new Date(Date.now() - 1000),
+        }),
+      ]),
+    );
     const token = await makeMemberToken({ tenantId: 7 });
     const res = await buildApp().request('/protected', { headers: { Authorization: `Bearer ${token}` } });
     expect(res.status).toBe(403);
@@ -249,11 +263,15 @@ describe('memberAuthMiddleware - 主体权威行进程内副本', () => {
 
   it('缓存的是原始行：租户 expireAt 到点后即使命中缓存也拒绝', async () => {
     const token = await makeMemberToken({ tenantId: 7 });
-    dbMock.select.mockReturnValueOnce(createChain([activeMemberRow({
-      tenantId: 7,
-      tenantStatus: 'enabled',
-      tenantExpireAt: new Date(Date.now() + 200),
-    })]));
+    dbMock.select.mockReturnValueOnce(
+      createChain([
+        activeMemberRow({
+          tenantId: 7,
+          tenantStatus: 'enabled',
+          tenantExpireAt: new Date(Date.now() + 200),
+        }),
+      ]),
+    );
     expect((await probe(token)).status).toBe(200);
 
     await new Promise((resolve) => setTimeout(resolve, 250));

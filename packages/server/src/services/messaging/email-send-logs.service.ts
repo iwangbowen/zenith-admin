@@ -32,23 +32,30 @@ export async function listEmailSendLogs(q: QueryOutputOf<typeof emailSendLogCont
     page: q.page,
     pageSize: q.pageSize,
     count: () => db.$count(emailSendLogs, where),
-    rows: () => withPagination(
-      db.select({
-        log: emailSendLogs,
-        templateName: emailTemplates.name,
-        username: users.username,
-      })
-        .from(emailSendLogs)
-        .leftJoin(emailTemplates, eq(emailSendLogs.templateId, emailTemplates.id))
-        .leftJoin(users, eq(emailSendLogs.userId, users.id))
-        .where(where)
-        .orderBy(...(q.sortBy
-          ? [q.sortOrder === 'asc' ? asc(emailSendLogs[q.sortBy]) : desc(emailSendLogs[q.sortBy]), desc(emailSendLogs.id)]
-          : [desc(emailSendLogs.id)]))
-        .$dynamic(),
-      q.page,
-      q.pageSize,
-    ),
+    rows: () =>
+      withPagination(
+        db
+          .select({
+            log: emailSendLogs,
+            templateName: emailTemplates.name,
+            username: users.username,
+          })
+          .from(emailSendLogs)
+          .leftJoin(emailTemplates, eq(emailSendLogs.templateId, emailTemplates.id))
+          .leftJoin(users, eq(emailSendLogs.userId, users.id))
+          .where(where)
+          .orderBy(
+            ...(q.sortBy
+              ? [
+                  q.sortOrder === 'asc' ? asc(emailSendLogs[q.sortBy]) : desc(emailSendLogs[q.sortBy]),
+                  desc(emailSendLogs.id),
+                ]
+              : [desc(emailSendLogs.id)]),
+          )
+          .$dynamic(),
+        q.page,
+        q.pageSize,
+      ),
     map: (r) => ({
       id: r.log.id,
       templateId: r.log.templateId,
@@ -70,7 +77,11 @@ export async function listEmailSendLogs(q: QueryOutputOf<typeof emailSendLogCont
 
 export async function getEmailSendLog(id: number) {
   return requireFirstRow(
-    db.select().from(emailSendLogs).where(and(eq(emailSendLogs.id, id), tenantScope(emailSendLogs))).limit(1),
+    db
+      .select()
+      .from(emailSendLogs)
+      .where(and(eq(emailSendLogs.id, id), tenantScope(emailSendLogs)))
+      .limit(1),
     '发送记录不存在',
   );
 }
@@ -102,17 +113,20 @@ export async function sendEmail(input: SendEmailInput, source: SendSource = 'man
   const me = currentUser();
   const tenantId = currentCreateTenantId();
 
-  const [pending] = await db.insert(emailSendLogs).values({
-    templateId,
-    toEmail: input.toEmail,
-    subject,
-    content,
-    status: 'pending',
-    source,
-    userId: me.userId,
-    ip: ip ?? null,
-    tenantId,
-  }).returning();
+  const [pending] = await db
+    .insert(emailSendLogs)
+    .values({
+      templateId,
+      toEmail: input.toEmail,
+      subject,
+      content,
+      status: 'pending',
+      source,
+      userId: me.userId,
+      ip: ip ?? null,
+      tenantId,
+    })
+    .returning();
 
   let success = false;
   let errorMsg: string | null = null;
@@ -123,11 +137,15 @@ export async function sendEmail(input: SendEmailInput, source: SendSource = 'man
     errorMsg = err instanceof Error ? err.message : String(err);
   }
 
-  const [updated] = await db.update(emailSendLogs).set({
-    status: success ? 'success' : 'failed',
-    errorMsg,
-    sentAt: new Date(),
-  }).where(eq(emailSendLogs.id, pending.id)).returning();
+  const [updated] = await db
+    .update(emailSendLogs)
+    .set({
+      status: success ? 'success' : 'failed',
+      errorMsg,
+      sentAt: new Date(),
+    })
+    .where(eq(emailSendLogs.id, pending.id))
+    .returning();
 
   return {
     logId: updated.id,

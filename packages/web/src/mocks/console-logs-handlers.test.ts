@@ -7,22 +7,31 @@ import { consoleLogsHandlers } from './handlers/console-logs';
 async function call(path: string, init?: RequestInit) {
   const request = new Request(`${MOCK_ORIGIN}${consoleLogContract.basePath}${path}`, init);
   for (const handler of consoleLogsHandlers) {
-    const result = await (handler as unknown as { run(args: unknown): Promise<{ response?: Response } | null> }).run({ request, requestId: `console-${Math.random()}` });
+    const result = await (handler as unknown as { run(args: unknown): Promise<{ response?: Response } | null> }).run({
+      request,
+      requestId: `console-${Math.random()}`,
+    });
     if (result?.response) return result.response;
   }
   throw new Error(`No handler matched ${path}`);
 }
 
-afterEach(() => { vi.useRealTimers(); });
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 describe('控制台日志 Demo', () => {
   it('角色、近期日志与精确链路定位由同一契约提供', async () => {
-    const sources = await (await call('')).json() as { data: OutputOf<typeof consoleLogContract.sources> };
+    const sources = (await (await call('')).json()) as { data: OutputOf<typeof consoleLogContract.sources> };
     expect(sources.data.sources.map((item) => item.role)).toEqual(['all', 'api', 'worker']);
-    const content = await (await call('/content?role=worker&correlationId=demo-console-4')).json() as { data: { lines: string[] } };
+    const content = (await (await call('/content?role=worker&correlationId=demo-console-4')).json()) as {
+      data: { lines: string[] };
+    };
     expect(content.data.lines).toHaveLength(1);
     expect(JSON.parse(content.data.lines[0])).toMatchObject({ role: 'worker', correlationId: 'demo-console-4' });
-    const located = await (await call('/content?role=worker&locateCorrelationId=demo-console-4&lines=5')).json() as { data: { lines: string[] } };
+    const located = (await (await call('/content?role=worker&locateCorrelationId=demo-console-4&lines=5')).json()) as {
+      data: { lines: string[] };
+    };
     expect(located.data.lines).toHaveLength(5);
     expect(located.data.lines.some((line) => JSON.parse(line).correlationId === 'demo-console-4')).toBe(true);
   });

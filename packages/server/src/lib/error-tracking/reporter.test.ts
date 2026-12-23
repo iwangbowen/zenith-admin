@@ -6,9 +6,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HTTPException } from 'hono/http-exception';
 
 const mocks = vi.hoisted(() => ({
-  recordErrorEventBatch: vi.fn(async (inputs: unknown[]) => inputs.map((_, index) => ({ groupId: index + 1, isNewGroup: true, count: 1 }))),
+  recordErrorEventBatch: vi.fn(async (inputs: unknown[]) =>
+    inputs.map((_, index) => ({ groupId: index + 1, isNewGroup: true, count: 1 })),
+  ),
   bumpErrorGroupCounts: vi.fn(async (_bumps: readonly ErrorGroupBump[]) => undefined),
-  getSettings: vi.fn(async () => { throw new Error('settings unavailable'); }),
+  getSettings: vi.fn(async () => {
+    throw new Error('settings unavailable');
+  }),
   currentUser: undefined as { userId: number; username: string; tenantId: number | null } | undefined,
   correlationId: 'req-1' as string | undefined,
   fatalShutdown: false,
@@ -77,7 +81,13 @@ describe('captureException', () => {
     mocks.currentUser = { userId: 7, username: 'alice', tenantId: 3 };
     const err = Object.assign(new Error('relation "x" does not exist'), { name: 'PostgresError', code: '42P01' });
     captureException(err, {
-      request: { method: 'GET', url: 'http://localhost/api/users/7?x=1', route: '/api/users/{id}', status: 500, headers: {} },
+      request: {
+        method: 'GET',
+        url: 'http://localhost/api/users/7?x=1',
+        route: '/api/users/{id}',
+        status: 500,
+        headers: {},
+      },
       extra: { hint: 'seed' },
     });
     expect(isCaptured(err)).toBe(true);
@@ -115,8 +125,14 @@ describe('captureException', () => {
   });
 
   it('作业失败：非终态为 warning，终态为 error；jobType / jobId 进事件列', async () => {
-    captureException(new Error('timeout'), { kind: 'job_failure', job: { type: 'export', id: 99, attempt: 1, maxAttempts: 3, final: false } });
-    captureException(new Error('timeout'), { kind: 'job_failure', job: { type: 'export', id: 99, attempt: 3, maxAttempts: 3, final: true } });
+    captureException(new Error('timeout'), {
+      kind: 'job_failure',
+      job: { type: 'export', id: 99, attempt: 1, maxAttempts: 3, final: false },
+    });
+    captureException(new Error('timeout'), {
+      kind: 'job_failure',
+      job: { type: 'export', id: 99, attempt: 3, maxAttempts: 3, final: true },
+    });
     await flushErrorReporter();
     const [retryable, final] = storedInputs();
     expect(retryable.level).toBe('warning');
@@ -192,7 +208,12 @@ describe('captureException', () => {
     __resetErrorReporterForTests({ perIssuePerMinute: 10_000, globalPerMinute: 100_000 });
     // 每条不同消息 → 不同指纹，绕开限流；达到 50 条会触发一次 flush，这里让 flush 挂起以填满缓冲
     let release: () => void = () => undefined;
-    mocks.recordErrorEventBatch.mockImplementationOnce(() => new Promise((resolve) => { release = () => resolve([]); }));
+    mocks.recordErrorEventBatch.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          release = () => resolve([]);
+        }),
+    );
     for (let i = 0; i < 700; i += 1) captureException(new Error(`distinct ${i} ${'x'.repeat(i % 7)}`));
     expect(errorReporterStats().dropped).toBeGreaterThan(0);
     expect(errorReporterStats().pending).toBeLessThanOrEqual(500);
@@ -214,7 +235,9 @@ describe('captureException', () => {
     expect(mocks.recordErrorEventBatch).toHaveBeenCalledTimes(3);
 
     vi.advanceTimersByTime(30_001);
-    mocks.recordErrorEventBatch.mockImplementation(async (inputs: unknown[]) => inputs.map(() => ({ groupId: 1, isNewGroup: false, count: 2 })));
+    mocks.recordErrorEventBatch.mockImplementation(async (inputs: unknown[]) =>
+      inputs.map(() => ({ groupId: 1, isNewGroup: false, count: 2 })),
+    );
     captureException(new Error('after resume'));
     await flushErrorReporter();
     expect(storedInputs().at(-1)?.message).toBe('after resume');
@@ -223,7 +246,9 @@ describe('captureException', () => {
 
   it('落库监听器收到每条事件与写入结果（告警评估由上层注册）', async () => {
     const seen: Array<[string, boolean]> = [];
-    const off = onErrorRecorded((input, recorded) => { seen.push([input.message, recorded.isNewGroup]); });
+    const off = onErrorRecorded((input, recorded) => {
+      seen.push([input.message, recorded.isNewGroup]);
+    });
     captureException(new Error('listen me'));
     await flushErrorReporter();
     expect(seen).toEqual([['listen me', true]]);
@@ -232,8 +257,12 @@ describe('captureException', () => {
 
   it('设置刷新：读到设置后按新开关生效；读失败沿用上一份', async () => {
     mocks.getSettings.mockResolvedValueOnce({
-      enabled: false, captureLoggedErrors: true, perIssuePerMinute: 60, globalPerMinute: 600,
-      request: { captureBody: true, bodyMaxBytes: 4096, redactKeys: [] }, ignorePatterns: [],
+      enabled: false,
+      captureLoggedErrors: true,
+      perIssuePerMinute: 60,
+      globalPerMinute: 600,
+      request: { captureBody: true, bodyMaxBytes: 4096, redactKeys: [] },
+      ignorePatterns: [],
     } as never);
     await flushErrorReporter();
     await vi.advanceTimersByTimeAsync(0);

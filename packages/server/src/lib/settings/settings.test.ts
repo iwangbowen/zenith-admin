@@ -39,10 +39,21 @@ vi.mock('../../db', () => {
       where: () => p,
       for: () => p,
       limit: () => p,
-      set: (v: Record<string, unknown>) => { dbState.updates.push(v); return p; },
-      values: (v: Record<string, unknown>) => { dbState.inserts.push(v); return p; },
+      set: (v: Record<string, unknown>) => {
+        dbState.updates.push(v);
+        return p;
+      },
+      values: (v: Record<string, unknown>) => {
+        dbState.inserts.push(v);
+        return p;
+      },
       then: (resolve: (v: unknown) => unknown, reject: (e: unknown) => unknown) => {
-        const result = kind === 'select' ? (dbState.selectResults.shift() ?? []) : kind === 'insert' ? (dbState.insertResults.shift() ?? []) : [];
+        const result =
+          kind === 'select'
+            ? (dbState.selectResults.shift() ?? [])
+            : kind === 'insert'
+              ? (dbState.insertResults.shift() ?? [])
+              : [];
         return Promise.resolve(result).then(resolve, reject);
       },
     };
@@ -60,26 +71,42 @@ vi.mock('../../db', () => {
 
 vi.mock('../../config', () => ({
   config: {
-    get multiTenantMode() { return configState.multiTenantMode; },
+    get multiTenantMode() {
+      return configState.multiTenantMode;
+    },
     settings: { cacheTtlMs: 60_000 },
     licenseMode: 'off',
   },
 }));
 
-vi.mock('../context', () => ({ currentUserOrNull: () => ctx.user ?? undefined, setAuditBefore: vi.fn(), setAuditAfter: vi.fn() }));
+vi.mock('../context', () => ({
+  currentUserOrNull: () => ctx.user ?? undefined,
+  setAuditBefore: vi.fn(),
+  setAuditAfter: vi.fn(),
+}));
 vi.mock('../member-context', () => ({ currentMemberOrNull: () => undefined }));
 vi.mock('../licensing', () => ({ isFeatureEnabled: vi.fn(async () => true) }));
 vi.mock('../tenant-package', () => ({ getTenantPackageFeatureSet: vi.fn(async () => null) }));
 vi.mock('../permissions', () => ({
   getUserPermissions: vi.fn(async () => ['system:setting:view']),
-  isSuperAdmin: (user: { roles: string[]; tenantId?: number | null }) => user.roles.includes('super_admin') && (user.tenantId ?? null) === null,
+  isSuperAdmin: (user: { roles: string[]; tenantId?: number | null }) =>
+    user.roles.includes('super_admin') && (user.tenantId ?? null) === null,
 }));
 vi.mock('../logger', () => ({ default: logger }));
 vi.mock('../ws-manager', () => ({ scheduleBroadcast: vi.fn(), onBroadcastMessage: vi.fn() }));
 
 import { db } from '../../db';
 import { dispatchInvalidation, resetInvalidationBusForTest } from '../invalidation-bus';
-import { getPublicSettings, getSettings, getSettingsEnvelope, invalidateSettings, resetSettingsCache, saveSettings, restoreSettings, settingsReadScope } from './index';
+import {
+  getPublicSettings,
+  getSettings,
+  getSettingsEnvelope,
+  invalidateSettings,
+  resetSettingsCache,
+  saveSettings,
+  restoreSettings,
+  settingsReadScope,
+} from './index';
 import { scheduleBroadcast, onBroadcastMessage } from '../ws-manager';
 
 const handleBroadcast = vi.mocked(onBroadcastMessage).mock.calls[0][0];
@@ -90,7 +117,18 @@ const platformAdmin: JwtPayload = { userId: 1, username: 'admin', roles: ['super
 const tenantAdmin: JwtPayload = { userId: 7, username: 't-admin', roles: ['tenant_admin'], tenantId: 3 };
 
 function row(module: string, tenantId: number | null, data: Record<string, unknown>, version = 1) {
-  return { id: tenantId ?? 100, module, tenantId, data, version, currentRevisionId: (tenantId ?? 100) + version * 1000, updatedAt: new Date('2026-09-05T10:00:00Z'), createdAt: new Date(), createdBy: null, updatedBy: null };
+  return {
+    id: tenantId ?? 100,
+    module,
+    tenantId,
+    data,
+    version,
+    currentRevisionId: (tenantId ?? 100) + version * 1000,
+    updatedAt: new Date('2026-09-05T10:00:00Z'),
+    createdAt: new Date(),
+    createdBy: null,
+    updatedBy: null,
+  };
 }
 
 beforeEach(() => {
@@ -107,7 +145,9 @@ beforeEach(() => {
 describe('getSettings', () => {
   it('失效前的在途加载完成后不会重新污染新副本', async () => {
     let finishOld!: (rows: unknown[]) => void;
-    const delayed = new Promise<unknown[]>((resolve) => { finishOld = resolve; });
+    const delayed = new Promise<unknown[]>((resolve) => {
+      finishOld = resolve;
+    });
     dbState.selectResults.push(delayed);
     const oldRead = getSettings('auth');
     await vi.waitFor(() => expect(selectMock).toHaveBeenCalledTimes(1));
@@ -122,7 +162,12 @@ describe('getSettings', () => {
   it('无任何行时返回 schema 默认文档，并缓存（第二次不查库）', async () => {
     dbState.selectResults.push([]);
     const first = await getSettings('auth');
-    expect(first).toEqual({ captchaEnabled: false, captchaComplexity: 'medium', allowRegistration: false, forgotPasswordEnabled: false });
+    expect(first).toEqual({
+      captchaEnabled: false,
+      captchaComplexity: 'medium',
+      allowRegistration: false,
+      forgotPasswordEnabled: false,
+    });
     expect(selectMock).toHaveBeenCalledTimes(1);
 
     const second = await getSettings('auth');
@@ -180,7 +225,10 @@ describe('getSettings', () => {
     const files = await getSettings('files');
     expect(files.uploadMaxSizeMb).toBe(0);
     expect(files.uploadValidateType).toBe(false);
-    expect(logger.error).toHaveBeenCalledWith(expect.stringContaining('degraded'), expect.objectContaining({ module: 'files', droppedPaths: ['uploadMaxSizeMb'] }));
+    expect(logger.error).toHaveBeenCalledWith(
+      expect.stringContaining('degraded'),
+      expect.objectContaining({ module: 'files', droppedPaths: ['uploadMaxSizeMb'] }),
+    );
   });
 });
 
@@ -213,17 +261,22 @@ describe('saveSettings', () => {
     const before = await getSettingsEnvelope('ipAccess');
     dbState.selectResults.push([current], [{ id: 100 }]);
     if (operation === 'restore') dbState.selectResults.push([{ overrides: { blacklistEnabled: true } }]);
-    const attempt = operation === 'save'
-      ? saveSettings('ipAccess', platformAdmin, { baseToken: before.baseToken, overrides: { blacklistEnabled: true } })
-      : restoreSettings('ipAccess', platformAdmin, 1, { baseToken: before.baseToken, note: '恢复测试' });
+    const attempt =
+      operation === 'save'
+        ? saveSettings('ipAccess', platformAdmin, {
+            baseToken: before.baseToken,
+            overrides: { blacklistEnabled: true },
+          })
+        : restoreSettings('ipAccess', platformAdmin, 1, { baseToken: before.baseToken, note: '恢复测试' });
     await expect(attempt).rejects.toMatchObject({ status: 400 });
     expect(dbState.inserts).toEqual([]);
     expect(dbState.updates).toEqual([]);
   });
   it('本层或继承来源的指纹不一致 → 409，不写库', async () => {
     dbState.selectResults.push([]);
-    await expect(saveSettings('ui', platformAdmin, { baseToken: 'stale', overrides: {} }))
-      .rejects.toMatchObject({ status: 409 });
+    await expect(saveSettings('ui', platformAdmin, { baseToken: 'stale', overrides: {} })).rejects.toMatchObject({
+      status: 409,
+    });
     expect(dbState.inserts).toEqual([]);
     expect(dbState.updates).toEqual([]);
     expect(scheduleBroadcast).not.toHaveBeenCalled();
@@ -237,7 +290,13 @@ describe('saveSettings', () => {
     dbState.insertResults.push([{ id: 100 }], [{ id: 1100 }]);
     const saved = await saveSettings('ui', platformAdmin, { baseToken: before.baseToken, overrides, note: '明确关闭' });
     expect(dbState.inserts[0]).toEqual({ module: 'ui', tenantId: null });
-    expect(dbState.inserts[1]).toMatchObject({ settingsId: 100, version: 1, overrides, action: 'save', note: '明确关闭' });
+    expect(dbState.inserts[1]).toMatchObject({
+      settingsId: 100,
+      version: 1,
+      overrides,
+      action: 'save',
+      note: '明确关闭',
+    });
     expect(dbState.updates).toEqual([{ currentRevisionId: 1100 }]);
     expect(saved.overrides).toEqual(overrides);
     expect(saved.baseToken).not.toBe(before.baseToken);
@@ -278,14 +337,17 @@ describe('saveSettings', () => {
     dbState.selectResults.push([row('identitySecurity', null, {}, 1), tenant]);
     const before = await getSettingsEnvelope('identitySecurity');
     dbState.selectResults.push([row('identitySecurity', null, { mfa: { enabled: true } }, 2), tenant]);
-    await expect(saveSettings('identitySecurity', tenantAdmin, { baseToken: before.baseToken, overrides: {} })).rejects.toMatchObject({ status: 409 });
+    await expect(
+      saveSettings('identitySecurity', tenantAdmin, { baseToken: before.baseToken, overrides: {} }),
+    ).rejects.toMatchObject({ status: 409 });
     expect(dbState.inserts).toEqual([]);
   });
 
   it('多租户下租户管理员写平台级模块 → 403', async () => {
     configState.multiTenantMode = true;
-    await expect(saveSettings('ui', tenantAdmin, { baseToken: 'unused', overrides: {} }))
-      .rejects.toBeInstanceOf(HTTPException);
+    await expect(saveSettings('ui', tenantAdmin, { baseToken: 'unused', overrides: {} })).rejects.toBeInstanceOf(
+      HTTPException,
+    );
     expect(selectMock).not.toHaveBeenCalled();
   });
 });

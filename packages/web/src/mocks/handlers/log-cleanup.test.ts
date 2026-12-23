@@ -10,7 +10,11 @@ import { mockLoginLogs, mockOperationLogs } from '@/mocks/data/logs';
 import { mockCronJobLogs } from '@/mocks/data/cron-job-logs';
 
 const server = setupServer(...cronJobsHandlers, ...operationLogsHandlers, ...loginLogsHandlers);
-const initial = { login: structuredClone(mockLoginLogs), operation: structuredClone(mockOperationLogs), cron: structuredClone(mockCronJobLogs) };
+const initial = {
+  login: structuredClone(mockLoginLogs),
+  operation: structuredClone(mockOperationLogs),
+  cron: structuredClone(mockCronJobLogs),
+};
 const url = (path: string) => new URL(path, MOCK_ORIGIN).href;
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }));
 beforeEach(() => {
@@ -22,7 +26,10 @@ afterEach(() => server.resetHandlers());
 afterAll(() => server.close());
 
 describe('Demo log clear-all keeps lists and derived statistics consistent', () => {
-  it.each([['login', loginLogContract.clean, mockLoginLogs], ['operation', operationLogContract.clean, mockOperationLogs]] as const)('clears recent and old %s records when days is explicitly zero', async (_name, clean, store) => {
+  it.each([
+    ['login', loginLogContract.clean, mockLoginLogs],
+    ['operation', operationLogContract.clean, mockOperationLogs],
+  ] as const)('clears recent and old %s records when days is explicitly zero', async (_name, clean, store) => {
     expect(store.length).toBeGreaterThan(0);
     const response = await fetch(url(`${clean.fullPath}?days=0`), { method: 'DELETE' });
     expect(response.status).toBe(200);
@@ -30,7 +37,7 @@ describe('Demo log clear-all keeps lists and derived statistics consistent', () 
   });
   it('keeps another task intact when clearing all logs of a single job', async () => {
     const jobId = mockCronJobLogs[0].jobId;
-    const others = mockCronJobLogs.filter(log => log.jobId !== jobId);
+    const others = mockCronJobLogs.filter((log) => log.jobId !== jobId);
     const path = cronJobContract.clearJobLogs.fullPath.replace('{id}', String(jobId));
     const response = await fetch(url(`${path}?days=0`), { method: 'DELETE' });
     expect(response.status).toBe(200);

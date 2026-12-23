@@ -19,9 +19,7 @@ function samePos(a: CellPos | null, b: CellPos | null): boolean {
 }
 
 /** 区域选区归一化矩形 */
-export function selectionRect(
-  state: SelectionState,
-): { r1: number; r2: number; c1: number; c2: number } | null {
+export function selectionRect(state: SelectionState): { r1: number; r2: number; c1: number; c2: number } | null {
   if (!state.anchor || !state.focus) return null;
   return {
     r1: Math.min(state.anchor.row, state.focus.row),
@@ -173,8 +171,7 @@ export function buildSelectionSnapshot(state: SelectionState, colCount: number):
       byRow.set(r, arr);
     }
     const rowIndexes = Array.from(byRow.keys()).sort((a, b) => a - b);
-    const matrix = rowIndexes.map((row) =>
-      (byRow.get(row) ?? []).sort((a, b) => a - b).map((col) => ({ row, col })));
+    const matrix = rowIndexes.map((row) => (byRow.get(row) ?? []).sort((a, b) => a - b).map((col) => ({ row, col })));
     return { mode: 'cells', rowIndexes, matrix, cellCount: state.discrete.size };
   }
   const rect = selectionRect(state);
@@ -202,15 +199,9 @@ export function useGridSelection() {
   const [state, dispatch] = useReducer(selectionReducer, EMPTY_SELECTION, () => ({ ...EMPTY_SELECTION }));
 
   const activeCell = state.anchor;
-  const hasSelection = useMemo(
-    () => state.rows.size > 0 || state.discrete.size > 0 || state.anchor !== null,
-    [state],
-  );
+  const hasSelection = useMemo(() => state.rows.size > 0 || state.discrete.size > 0 || state.anchor !== null, [state]);
 
-  const snapshot = useCallback(
-    (colCount: number) => buildSelectionSnapshot(state, colCount),
-    [state],
-  );
+  const snapshot = useCallback((colCount: number) => buildSelectionSnapshot(state, colCount), [state]);
 
   return { state, dispatch, activeCell, hasSelection, snapshot };
 }

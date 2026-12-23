@@ -7,7 +7,11 @@ type Attrs = Record<string, string | number | boolean | null | undefined>;
  * 文本子节点走 textContent 语义（自动转义），属性走 setAttribute；布尔 true 输出空属性、false / null 跳过。
  * 不拼 HTML 字符串，从根上消除注入面。
  */
-export function h<K extends keyof HTMLElementTagNameMap>(tag: K, attrs?: Attrs | null, ...children: Child[]): HTMLElementTagNameMap[K] {
+export function h<K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  attrs?: Attrs | null,
+  ...children: Child[]
+): HTMLElementTagNameMap[K] {
   const el = document.createElement(tag);
   if (attrs) {
     for (const [key, value] of Object.entries(attrs)) {

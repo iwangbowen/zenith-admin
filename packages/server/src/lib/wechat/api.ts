@@ -46,7 +46,10 @@ export async function wechatApiGet<T extends WechatErrorFields>(
   return callWithToken(account, async (token) => {
     const qs = new URLSearchParams({ access_token: token });
     for (const [k, v] of Object.entries(params)) qs.set(k, String(v));
-    const resp = await httpGet(`${WECHAT_API_BASE}${path}?${qs.toString()}`, { timeout: 10_000, httpLog: { level: 'off' } });
+    const resp = await httpGet(`${WECHAT_API_BASE}${path}?${qs.toString()}`, {
+      timeout: 10_000,
+      httpLog: { level: 'off' },
+    });
     return resp.json<T>();
   });
 }
@@ -59,7 +62,10 @@ export async function wechatApiPost<T extends WechatErrorFields>(
 ): Promise<T> {
   if (isSandboxAccount(account)) return sandboxCall<T>(path, body);
   return callWithToken(account, async (token) => {
-    const resp = await httpPost(`${WECHAT_API_BASE}${path}?access_token=${encodeURIComponent(token)}`, body, { timeout: 10_000, httpLog: { level: 'off' } });
+    const resp = await httpPost(`${WECHAT_API_BASE}${path}?access_token=${encodeURIComponent(token)}`, body, {
+      timeout: 10_000,
+      httpLog: { level: 'off' },
+    });
     return resp.json<T>();
   });
 }

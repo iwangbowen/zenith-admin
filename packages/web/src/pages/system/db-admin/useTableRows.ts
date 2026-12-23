@@ -50,8 +50,13 @@ function normalizeTruncatedCells(raw: unknown): TruncatedCell[] {
     for (const item of raw) {
       if (!item || typeof item !== 'object') continue;
       const { row, column } = item as { row?: unknown; column?: unknown };
-      if (typeof row === 'number' && Number.isInteger(row) && row >= 0
-        && typeof column === 'string' && column.length > 0) {
+      if (
+        typeof row === 'number' &&
+        Number.isInteger(row) &&
+        row >= 0 &&
+        typeof column === 'string' &&
+        column.length > 0
+      ) {
         result.push({ row, column });
       }
     }
@@ -85,22 +90,23 @@ export function normalizeTableBrowseResult(
   const fields = raw as Partial<DbAdminBrowseRows>;
   const list = Array.isArray(raw.list) ? raw.list : [];
   const page = typeof raw.page === 'number' && Number.isInteger(raw.page) && raw.page > 0 ? raw.page : fallbackPage;
-  const pageSize = typeof raw.pageSize === 'number' && Number.isInteger(raw.pageSize) && raw.pageSize > 0
-    ? raw.pageSize
-    : fallbackPageSize;
+  const pageSize =
+    typeof raw.pageSize === 'number' && Number.isInteger(raw.pageSize) && raw.pageSize > 0
+      ? raw.pageSize
+      : fallbackPageSize;
   const total = typeof raw.total === 'number' && Number.isFinite(raw.total) ? raw.total : null;
-  const rowVersions = (Array.isArray(raw.rowVersions) ? raw.rowVersions : [])
-    .map((version) => (typeof version === 'string' ? version : null));
+  const rowVersions = (Array.isArray(raw.rowVersions) ? raw.rowVersions : []).map((version) =>
+    typeof version === 'string' ? version : null,
+  );
   const truncatedCells = normalizeTruncatedCells(fields.truncatedCells);
-  const nextCursor = typeof fields.nextCursor === 'string' && fields.nextCursor.length > 0
-    ? fields.nextCursor
-    : null;
+  const nextCursor = typeof fields.nextCursor === 'string' && fields.nextCursor.length > 0 ? fields.nextCursor : null;
   const loaded = loadedBefore ?? Math.max(0, (page - 1) * pageSize);
-  const hasMore = typeof fields.hasMore === 'boolean'
-    ? fields.hasMore
-    : total !== null
-      ? loaded + list.length < total
-      : list.length >= pageSize;
+  const hasMore =
+    typeof fields.hasMore === 'boolean'
+      ? fields.hasMore
+      : total !== null
+        ? loaded + list.length < total
+        : list.length >= pageSize;
   return {
     list,
     rowVersions,
@@ -139,9 +145,7 @@ export function prepareTableBrowseResult(
   fallbackPageSize: number,
   loadedBefore?: number,
 ): DbAdminBrowseRows {
-  return attachRowVersions(
-    normalizeTableBrowseResult(raw, fallbackPage, fallbackPageSize, loadedBefore),
-  );
+  return attachRowVersions(normalizeTableBrowseResult(raw, fallbackPage, fallbackPageSize, loadedBefore));
 }
 
 export function truncatedColumnsOf(row: Record<string, unknown> | null | undefined): string[] {
@@ -150,10 +154,7 @@ export function truncatedColumnsOf(row: Record<string, unknown> | null | undefin
   return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [];
 }
 
-export function isCellTruncated(
-  row: Record<string, unknown> | null | undefined,
-  column: string,
-): boolean {
+export function isCellTruncated(row: Record<string, unknown> | null | undefined, column: string): boolean {
   return truncatedColumnsOf(row).includes(column);
 }
 
@@ -444,25 +445,25 @@ export function useTableRows({ schema, table, enabled, view, criteria }: Params)
     }
   }, [refetchCount]);
 
-  const fetchScrollBatch = useCallback(async (
-    request: ScrollRequest,
-    signal: AbortSignal,
-  ): Promise<DbAdminBrowseRows> => {
-    const input = {
-      params,
-      body: buildTableBrowseBody(criteria, request.page, SCROLL_BATCH_SIZE, {
-        mode: 'scroll',
-        cursor: request.cursor,
-      }),
-    };
-    if (request.page === 1 && !request.cursor && checkedPage.current) {
-      const checked = checkedPage.current;
-      checkedPage.current = null;
-      if (checked.key === hashKey(contractKey(tableBrowse, input))) return checked.data;
-    }
-    const raw = await api(tableBrowse, input, { signal });
-    return prepareTableBrowseResult(raw, request.page, SCROLL_BATCH_SIZE);
-  }, [params, criteria]);
+  const fetchScrollBatch = useCallback(
+    async (request: ScrollRequest, signal: AbortSignal): Promise<DbAdminBrowseRows> => {
+      const input = {
+        params,
+        body: buildTableBrowseBody(criteria, request.page, SCROLL_BATCH_SIZE, {
+          mode: 'scroll',
+          cursor: request.cursor,
+        }),
+      };
+      if (request.page === 1 && !request.cursor && checkedPage.current) {
+        const checked = checkedPage.current;
+        checkedPage.current = null;
+        if (checked.key === hashKey(contractKey(tableBrowse, input))) return checked.data;
+      }
+      const raw = await api(tableBrowse, input, { signal });
+      return prepareTableBrowseResult(raw, request.page, SCROLL_BATCH_SIZE);
+    },
+    [params, criteria],
+  );
 
   const scroll = useBrowseScroll({
     enabled: enabled && !paginated,
@@ -472,19 +473,24 @@ export function useTableRows({ schema, table, enabled, view, criteria }: Params)
     maxRows: SCROLL_ROW_LIMIT,
   });
 
-  const pageInput = useMemo(() => ({
-    params,
-    body: buildTableBrowseBody(criteria, page, pageSize, { mode: 'page' }),
-  }), [params, criteria, page, pageSize]);
+  const pageInput = useMemo(
+    () => ({
+      params,
+      body: buildTableBrowseBody(criteria, page, pageSize, { mode: 'page' }),
+    }),
+    [params, criteria, page, pageSize],
+  );
   const pageQuery = useApiQuery(tableBrowse, pageInput, {
     enabled: enabled && paginated,
     // 翻页时保留同一筛选条件的页面数据（含已知进度），待目标页返回再展示其行数据。
     placeholderData: (data, previous) => {
       if (!previous) return undefined;
-      const previousInput = previous.queryKey[2] as {
-        params?: { schema: string; name: string };
-        body?: DbAdminBrowseCriteria;
-      } | undefined;
+      const previousInput = previous.queryKey[2] as
+        | {
+            params?: { schema: string; name: string };
+            body?: DbAdminBrowseCriteria;
+          }
+        | undefined;
       if (!previousInput?.body) return undefined;
       if (previousInput.params?.schema !== params.schema || previousInput.params?.name !== params.name) {
         return undefined;
@@ -498,31 +504,32 @@ export function useTableRows({ schema, table, enabled, view, criteria }: Params)
     [pageResult, page, pageSize],
   );
   const pageTotal = pageData?.total ?? null;
-  const total: number | null = paginated
-    ? (pageTotal ?? countedTotal)
-    : (scroll.total ?? countedTotal);
+  const total: number | null = paginated ? (pageTotal ?? countedTotal) : (scroll.total ?? countedTotal);
   // 无论 total 是否已知都刷新 usePagination 的 lastTotalRef：
   // 未知（null → 0）时不得拿旧 total 把用户跳到的页码钳回旧最大页。
   const pagination = buildPagination(total ?? 0);
 
-  const checkFilters = useCallback(async (draft: TableFilterDraft, signal: AbortSignal) => {
-    const nextCriteria = createCriteriaFromDraft(draft, criteria.search ?? '');
-    const body = paginated
-      ? buildTableBrowseBody(nextCriteria, 1, pageSize, { mode: 'page' })
-      : buildTableBrowseBody(nextCriteria, 1, SCROLL_BATCH_SIZE, { mode: 'scroll' });
-    const input = { params, body };
-    const result = await api(tableBrowse, input, { silent: true, signal });
-    if (signal.aborted) return;
-    const key = contractKey(tableBrowse, input);
-    if (paginated) {
-      queryClient.setQueryData(key, result);
-    } else {
-      checkedPage.current = {
-        key: hashKey(key),
-        data: prepareTableBrowseResult(result, 1, SCROLL_BATCH_SIZE),
-      };
-    }
-  }, [criteria.search, paginated, pageSize, params, queryClient]);
+  const checkFilters = useCallback(
+    async (draft: TableFilterDraft, signal: AbortSignal) => {
+      const nextCriteria = createCriteriaFromDraft(draft, criteria.search ?? '');
+      const body = paginated
+        ? buildTableBrowseBody(nextCriteria, 1, pageSize, { mode: 'page' })
+        : buildTableBrowseBody(nextCriteria, 1, SCROLL_BATCH_SIZE, { mode: 'scroll' });
+      const input = { params, body };
+      const result = await api(tableBrowse, input, { silent: true, signal });
+      if (signal.aborted) return;
+      const key = contractKey(tableBrowse, input);
+      if (paginated) {
+        queryClient.setQueryData(key, result);
+      } else {
+        checkedPage.current = {
+          key: hashKey(key),
+          data: prepareTableBrowseResult(result, 1, SCROLL_BATCH_SIZE),
+        };
+      }
+    },
+    [criteria.search, paginated, pageSize, params, queryClient],
+  );
 
   const refreshScroll = scroll.refresh;
   const refresh = useCallback(async () => {
@@ -575,7 +582,7 @@ export function useTableRows({ schema, table, enabled, view, criteria }: Params)
     };
   }
   return {
-    rows: isPlaceholderData ? EMPTY_ROWS : pageData?.list ?? EMPTY_ROWS,
+    rows: isPlaceholderData ? EMPTY_ROWS : (pageData?.list ?? EMPTY_ROWS),
     total,
     loading: pageQuery.isPending || isPlaceholderData,
     refreshing: pageQuery.isFetching,

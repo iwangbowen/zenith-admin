@@ -1,5 +1,17 @@
 import { useState } from 'react';
-import { Button, Checkbox, DatePicker, InputNumber, Modal, Select, Switch, Tabs, Tag, Toast, Typography } from '@douyinfe/semi-ui';
+import {
+  Button,
+  Checkbox,
+  DatePicker,
+  InputNumber,
+  Modal,
+  Select,
+  Switch,
+  Tabs,
+  Tag,
+  Toast,
+  Typography,
+} from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { Archive, ArchiveRestore, BellRing, UserRoundCog } from 'lucide-react';
 import type { WikiDocStatus, WikiGovernanceDoc, WikiGovernanceKind, WikiNoResultKeyword } from '@zenith/shared/wiki';
@@ -15,8 +27,12 @@ import { formatDateTimeForApi } from '@/utils/date';
 import { toUserOptions, useAllUsers } from '@/hooks/queries/users';
 import { useUrlTabState } from '@/hooks/useUrlTabState';
 import {
-  useArchiveGovernanceDocs, useRemindGovernanceOwners, useSetGovernanceOwner,
-  useSetGovernanceReview, useWikiGovernanceDocs, useWikiNoResultKeywords,
+  useArchiveGovernanceDocs,
+  useRemindGovernanceOwners,
+  useSetGovernanceOwner,
+  useSetGovernanceReview,
+  useWikiGovernanceDocs,
+  useWikiNoResultKeywords,
 } from '@/hooks/queries/wiki-governance';
 import { WIKI_DOC_STATUS_TAG_COLOR } from '../wiki-tag-colors';
 
@@ -58,8 +74,12 @@ function GovernancePane({ kind }: { kind: WikiGovernanceKind }) {
 
   function confirmArchive(archived: boolean) {
     Modal.confirm({
-      title: archived ? `归档所选 ${selectedRowKeys.length} 篇文档？` : `取消归档所选 ${selectedRowKeys.length} 篇文档？`,
-      content: archived ? '归档后文档将从目录树、列表与搜索中隐藏，须取消归档后才能编辑或删除。' : '取消归档后文档恢复到目录树与列表中。',
+      title: archived
+        ? `归档所选 ${selectedRowKeys.length} 篇文档？`
+        : `取消归档所选 ${selectedRowKeys.length} 篇文档？`,
+      content: archived
+        ? '归档后文档将从目录树、列表与搜索中隐藏，须取消归档后才能编辑或删除。'
+        : '取消归档后文档恢复到目录树与列表中。',
       okText: archived ? '归档' : '取消归档',
       onOk: () => archiveMutation.mutateAsync({ ids: selectedRowKeys, archived }).then((msg) => afterBatch(msg)),
     });
@@ -77,7 +97,9 @@ function GovernancePane({ kind }: { kind: WikiGovernanceKind }) {
     { title: '标题', dataIndex: 'title', width: 240, render: renderEllipsis },
     { title: '所属空间', dataIndex: 'spaceName', width: 130, render: renderEllipsis },
     {
-      title: '状态', dataIndex: 'status', width: 90,
+      title: '状态',
+      dataIndex: 'status',
+      width: 90,
       render: (v: WikiDocStatus) => <Tag color={WIKI_DOC_STATUS_TAG_COLOR[v]}>{WIKI_DOC_STATUS_LABELS[v]}</Tag>,
     },
     { title: '负责人', dataIndex: 'ownerName', width: 110, render: (v: string | null) => v ?? EMPTY_PLACEHOLDER },
@@ -91,7 +113,7 @@ function GovernancePane({ kind }: { kind: WikiGovernanceKind }) {
   return (
     <>
       <SearchToolbar
-        primary={(
+        primary={
           <>
             {hasSelection && hasPermission('wiki:governance:remind') ? (
               <Button
@@ -131,7 +153,7 @@ function GovernancePane({ kind }: { kind: WikiGovernanceKind }) {
             ) : null}
             {!hasSelection ? <Text type="tertiary">勾选文档后可批量指定负责人、设置复审/有效期或归档</Text> : null}
           </>
-        )}
+        }
       />
 
       <ConfigurableTable<WikiGovernanceDoc>
@@ -157,7 +179,12 @@ function GovernancePane({ kind }: { kind: WikiGovernanceKind }) {
           }
           ownerMutation.mutate(
             { ids: selectedRowKeys, ownerId: clearOwner ? null : ownerId! },
-            { onSuccess: (msg) => { afterBatch(msg); setOwnerModalVisible(false); } },
+            {
+              onSuccess: (msg) => {
+                afterBatch(msg);
+                setOwnerModalVisible(false);
+              },
+            },
           );
         }}
         okButtonProps={{ loading: ownerMutation.isPending }}
@@ -173,7 +200,9 @@ function GovernancePane({ kind }: { kind: WikiGovernanceKind }) {
             optionList={toUserOptions(usersQuery.data ?? [])}
           />
           {!canListUsers ? (
-            <Text type="tertiary" size="small">当前账号没有用户列表权限（system:user:list），无法指定负责人；如需清空可勾选下方选项。</Text>
+            <Text type="tertiary" size="small">
+              当前账号没有用户列表权限（system:user:list），无法指定负责人；如需清空可勾选下方选项。
+            </Text>
           ) : null}
           <Checkbox checked={clearOwner} onChange={(e) => setClearOwner(!!e.target.checked)}>
             清空所选文档的负责人（回到无负责人清单）
@@ -195,7 +224,12 @@ function GovernancePane({ kind }: { kind: WikiGovernanceKind }) {
               reviewCycleDays: reviewEnabled ? reviewCycleDays : null,
               expireAt: clearExpireAt ? null : expireAt ? formatDateTimeForApi(expireAt) : undefined,
             },
-            { onSuccess: (msg) => { afterBatch(msg); setReviewModalVisible(false); } },
+            {
+              onSuccess: (msg) => {
+                afterBatch(msg);
+                setReviewModalVisible(false);
+              },
+            },
           );
         }}
         okButtonProps={{ loading: reviewMutation.isPending }}
@@ -204,7 +238,11 @@ function GovernancePane({ kind }: { kind: WikiGovernanceKind }) {
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16 }}>
             <div>
               <Text>定期复审</Text>
-              <div><Text type="tertiary" size="small">关闭后清除所选文档的复审周期与下次复审时间</Text></div>
+              <div>
+                <Text type="tertiary" size="small">
+                  关闭后清除所选文档的复审周期与下次复审时间
+                </Text>
+              </div>
             </div>
             <Switch checked={reviewEnabled} onChange={setReviewEnabled} />
           </div>
@@ -271,7 +309,10 @@ function NoResultPane() {
 }
 
 export default function WikiGovernancePage() {
-  const [activeTab, setActiveTab] = useUrlTabState([...WIKI_GOVERNANCE_KINDS, 'no-result'] as const, WIKI_GOVERNANCE_KINDS[0]);
+  const [activeTab, setActiveTab] = useUrlTabState(
+    [...WIKI_GOVERNANCE_KINDS, 'no-result'] as const,
+    WIKI_GOVERNANCE_KINDS[0],
+  );
   return (
     <div className="page-container page-tabs-page">
       <Tabs type="line" collapsible="auto" activeKey={activeTab} onChange={(k) => setActiveTab(k as typeof activeTab)}>

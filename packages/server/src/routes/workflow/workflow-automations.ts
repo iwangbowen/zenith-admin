@@ -6,7 +6,17 @@ import { okBody, validationHook } from '../../lib/openapi-schemas';
 
 import { mountCrud } from '../_crud';
 import { lazyService } from '../../lib/lazy-service';
-const { listWorkflowAutomations, listWorkflowAutomationRuns, retryWorkflowAutomationRun, getWorkflowAutomation, createWorkflowAutomation, updateWorkflowAutomation, deleteWorkflowAutomation, batchDeleteWorkflowAutomations, getWorkflowAutomationsBeforeAudit } = lazyService(() => import('../../services/workflow/workflow-automations.service'));
+const {
+  listWorkflowAutomations,
+  listWorkflowAutomationRuns,
+  retryWorkflowAutomationRun,
+  getWorkflowAutomation,
+  createWorkflowAutomation,
+  updateWorkflowAutomation,
+  deleteWorkflowAutomation,
+  batchDeleteWorkflowAutomations,
+  getWorkflowAutomationsBeforeAudit,
+} = lazyService(() => import('../../services/workflow/workflow-automations.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 
@@ -14,7 +24,8 @@ const listRunsRoute = defineContractRoute(workflowAutomationContract.runs, {
   handler: async (c) => c.json(okBody(await listWorkflowAutomationRuns(c.req.valid('query'))), 200),
 });
 const retryRunRoute = defineContractRoute(workflowAutomationContract.retryRun, {
-  handler: async (c) => c.json(okBody(await retryWorkflowAutomationRun(c.req.valid('param').id), '已提交动作重试'), 200),
+  handler: async (c) =>
+    c.json(okBody(await retryWorkflowAutomationRun(c.req.valid('param').id), '已提交动作重试'), 200),
 });
 const batchDeleteRoute = defineContractRoute(workflowAutomationContract.batchDelete, {
   handler: async (c) => {
@@ -26,7 +37,9 @@ const batchDeleteRoute = defineContractRoute(workflowAutomationContract.batchDel
   },
 });
 
-mountCrud(router, workflowAutomationContract,
+mountCrud(
+  router,
+  workflowAutomationContract,
   {
     list: listWorkflowAutomations,
     get: getWorkflowAutomation,

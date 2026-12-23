@@ -20,9 +20,21 @@ const state = vi.hoisted(() => ({
 }));
 
 vi.mock('../logger', () => ({ default: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() } }));
-vi.mock('../../config', () => ({ config: { otel: { get serviceVersion() { return state.selfVersion; } } } }));
+vi.mock('../../config', () => ({
+  config: {
+    otel: {
+      get serviceVersion() {
+        return state.selfVersion;
+      },
+    },
+  },
+}));
 vi.mock('../registry-digest', () => ({ getRegistryDigest: () => ({ hash: state.ownHash, modules: null }) }));
-vi.mock('./state', () => ({ get schedulerNodeId() { return state.selfId; } }));
+vi.mock('./state', () => ({
+  get schedulerNodeId() {
+    return state.selfId;
+  },
+}));
 vi.mock('../../db', () => ({
   db: {
     select: () => ({

@@ -5,7 +5,13 @@
  */
 import { renderToStaticMarkup } from './render-server';
 import type { CSSProperties } from 'react';
-import { cmsPageHtmlHasContent, cmsPageImagePresentation, isValidCmsAssetUrl, isDirectCmsHref, type CmsPageBlock } from '@zenith/shared/cms';
+import {
+  cmsPageHtmlHasContent,
+  cmsPageImagePresentation,
+  isValidCmsAssetUrl,
+  isDirectCmsHref,
+  type CmsPageBlock,
+} from '@zenith/shared/cms';
 import type { CmsContentItem } from './types';
 import { sanitizeCmsHtml } from '../../services/cms/cms-html-sanitizer';
 import type { CmsResolvedWidget } from '@zenith/shared/cms';
@@ -58,26 +64,46 @@ function BlockPicture({ props, type }: { props: Record<string, unknown>; type: '
   if (!source || !isValidCmsAssetUrl(source)) return null;
   const image = cmsPageImagePresentation(props, type);
   const mobile = image.mobileImage && isValidCmsAssetUrl(image.mobileImage) ? image.mobileImage : undefined;
-  const style = { '--pb-desktop-ratio': image.desktopAspectRatio, '--pb-mobile-ratio': image.mobileAspectRatio, '--pb-desktop-position': image.desktopObjectPosition, '--pb-mobile-position': image.mobileObjectPosition } as CSSProperties;
-  return <picture className={`pb-picture${image.desktopRatio !== 'auto' ? ' pb-crop-desktop' : ''}${image.mobileRatio !== 'auto' ? ' pb-crop-mobile' : ''}`} style={style} aria-hidden={image.imageDecorative ? true : undefined}>
-    {mobile ? <source media="(max-width: 768px)" srcSet={mobile} /> : null}
-    <img src={source} alt={image.imageDecorative ? '' : image.imageAlt} loading={type === 'hero' ? 'eager' : 'lazy'} />
-  </picture>;
+  const style = {
+    '--pb-desktop-ratio': image.desktopAspectRatio,
+    '--pb-mobile-ratio': image.mobileAspectRatio,
+    '--pb-desktop-position': image.desktopObjectPosition,
+    '--pb-mobile-position': image.mobileObjectPosition,
+  } as CSSProperties;
+  return (
+    <picture
+      className={`pb-picture${image.desktopRatio !== 'auto' ? ' pb-crop-desktop' : ''}${image.mobileRatio !== 'auto' ? ' pb-crop-mobile' : ''}`}
+      style={style}
+      aria-hidden={image.imageDecorative ? true : undefined}
+    >
+      {mobile ? <source media="(max-width: 768px)" srcSet={mobile} /> : null}
+      <img
+        src={source}
+        alt={image.imageDecorative ? '' : image.imageAlt}
+        loading={type === 'hero' ? 'eager' : 'lazy'}
+      />
+    </picture>
+  );
 }
 
 function HeroBlock({ props }: { props: Record<string, unknown> }) {
   const image = str(props.image) && isValidCmsAssetUrl(str(props.image));
   return (
-    <section
-      className={`pb-hero${image ? ' pb-hero-image' : ''}`}
-    >
-      {image ? <><BlockPicture props={props} type="hero" /><span className="pb-hero-shade" aria-hidden="true" /></> : null}
-      <div className="pb-hero-content">
-      <h1>{str(props.title)}</h1>
-      {str(props.subtitle) ? <p>{str(props.subtitle)}</p> : null}
-      {str(props.buttonText) && isDirectCmsHref(str(props.buttonUrl)) ? (
-        <a className="pb-btn" href={str(props.buttonUrl)}>{str(props.buttonText)}</a>
+    <section className={`pb-hero${image ? ' pb-hero-image' : ''}`}>
+      {image ? (
+        <>
+          <BlockPicture props={props} type="hero" />
+          <span className="pb-hero-shade" aria-hidden="true" />
+        </>
       ) : null}
+      <div className="pb-hero-content">
+        <h1>{str(props.title)}</h1>
+        {str(props.subtitle) ? <p>{str(props.subtitle)}</p> : null}
+        {str(props.buttonText) && isDirectCmsHref(str(props.buttonUrl)) ? (
+          <a className="pb-btn" href={str(props.buttonUrl)}>
+            {str(props.buttonText)}
+          </a>
+        ) : null}
       </div>
     </section>
   );
@@ -94,7 +120,13 @@ function ImageBlock({ props }: { props: Record<string, unknown> }) {
   const img = <BlockPicture props={props} type="image" />;
   return (
     <section className="pb-image">
-      {str(props.linkUrl) && isDirectCmsHref(str(props.linkUrl)) ? <a href={str(props.linkUrl)} aria-label={image.imageDecorative ? image.linkLabel : undefined}>{img}</a> : img}
+      {str(props.linkUrl) && isDirectCmsHref(str(props.linkUrl)) ? (
+        <a href={str(props.linkUrl)} aria-label={image.imageDecorative ? image.linkLabel : undefined}>
+          {img}
+        </a>
+      ) : (
+        img
+      )}
     </section>
   );
 }
@@ -103,18 +135,22 @@ function ContentListBlock({ props, items }: { props: Record<string, unknown>; it
   return (
     <section className="pb-content-list">
       {str(props.title) ? <h2 className="pb-section-title">{str(props.title)}</h2> : null}
-      {items.length === 0 ? <div style={{ color: 'var(--text-2)', fontSize: 14 }}>暂无内容</div> : items.map((item) => (
-        <div className="pb-item" key={item.id}>
-          <a href={item.url}>{item.title}</a>
-          <PublishedDate value={item.publishedAt} />
-        </div>
-      ))}
+      {items.length === 0 ? (
+        <div style={{ color: 'var(--text-2)', fontSize: 14 }}>暂无内容</div>
+      ) : (
+        items.map((item) => (
+          <div className="pb-item" key={item.id}>
+            <a href={item.url}>{item.title}</a>
+            <PublishedDate value={item.publishedAt} />
+          </div>
+        ))
+      )}
     </section>
   );
 }
 
 function ColumnsBlock({ props }: { props: Record<string, unknown> }) {
-  const items = Array.isArray(props.items) ? props.items as { title?: string; description?: string }[] : [];
+  const items = Array.isArray(props.items) ? (props.items as { title?: string; description?: string }[]) : [];
   return (
     <section className="pb-columns">
       {items.map((col, i) => (
@@ -138,37 +174,46 @@ export interface BlockRenderInput {
 
 /** 渲染全部区块为 HTML 字符串（含区块样式 <style>） */
 export function renderBlocksHtml({ blocks, contentListData, widgetData, themeCode }: BlockRenderInput): string {
-  const rendered = blocks.map((block) => {
-    let html: string;
-    switch (block.type) {
-      case 'hero':
-        html = renderToStaticMarkup(<HeroBlock props={block.props} />);
-        break;
-      case 'richtext':
-        html = renderToStaticMarkup(<RichtextBlock props={block.props} />);
-        break;
-      case 'image':
-        html = renderToStaticMarkup(<ImageBlock props={block.props} />);
-        break;
-      case 'content-list':
-        html = renderToStaticMarkup(<ContentListBlock props={block.props} items={contentListData.get(block.id) ?? []} />);
-        break;
-      case 'columns':
-        html = renderToStaticMarkup(<ColumnsBlock props={block.props} />);
-        break;
-      case 'widget-ref': {
-        const widget = widgetData.get(block.id);
-        const renderer = widget
-          ? resolveThemeWidgetRenderer(themeCode, widget.type, widget.rendererKey)
-          : null;
-        html = widget && renderer ? renderCmsWidgetHtml(widget, renderer, { includeStyles: false }) : '';
-        break;
+  const rendered = blocks
+    .map((block) => {
+      let html: string;
+      switch (block.type) {
+        case 'hero':
+          html = renderToStaticMarkup(<HeroBlock props={block.props} />);
+          break;
+        case 'richtext':
+          html = renderToStaticMarkup(<RichtextBlock props={block.props} />);
+          break;
+        case 'image':
+          html = renderToStaticMarkup(<ImageBlock props={block.props} />);
+          break;
+        case 'content-list':
+          html = renderToStaticMarkup(
+            <ContentListBlock props={block.props} items={contentListData.get(block.id) ?? []} />,
+          );
+          break;
+        case 'columns':
+          html = renderToStaticMarkup(<ColumnsBlock props={block.props} />);
+          break;
+        case 'widget-ref': {
+          const widget = widgetData.get(block.id);
+          const renderer = widget ? resolveThemeWidgetRenderer(themeCode, widget.type, widget.rendererKey) : null;
+          html = widget && renderer ? renderCmsWidgetHtml(widget, renderer, { includeStyles: false }) : '';
+          break;
+        }
+        default:
+          html = '';
       }
-      default:
-        html = '';
-    }
-    return renderToStaticMarkup(<div data-cms-page-block="true" data-cms-block-id={block.id} style={{ display: 'contents' }} dangerouslySetInnerHTML={{ __html: html }} />);
-  }).join('\n');
+      return renderToStaticMarkup(
+        <div
+          data-cms-page-block="true"
+          data-cms-block-id={block.id}
+          style={{ display: 'contents' }}
+          dangerouslySetInnerHTML={{ __html: html }}
+        />,
+      );
+    })
+    .join('\n');
   const widgetStyles = widgetData.size > 0 ? CMS_WIDGET_STYLES : '';
   return `<style>${BLOCK_STYLES}${widgetStyles}</style>\n${rendered}`;
 }

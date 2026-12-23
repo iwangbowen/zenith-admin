@@ -78,7 +78,12 @@ export function buildSearchIndex(
 /** NDJSON 行（应用日志）：pino 的数字级别固定是行首第一个键（10=trace … 60=fatal） */
 const NDJSON_LEVEL_RE = /^\{"level":(10|20|30|40|50|60)\b/;
 const NDJSON_LEVEL_MAP: Record<string, LogLevel> = {
-  10: 'debug', 20: 'debug', 30: 'info', 40: 'warn', 50: 'error', 60: 'error',
+  10: 'debug',
+  20: 'debug',
+  30: 'info',
+  40: 'warn',
+  50: 'error',
+  60: 'error',
 };
 const BRACKET_LEVEL_RE = /\[(error|fatal|warn|warning|info|debug|trace)\]/i;
 const WORD_LEVEL_RE = /\b(ERROR|FATAL|WARN|WARNING|INFO|DEBUG|TRACE)\b/;

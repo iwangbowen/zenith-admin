@@ -124,7 +124,5 @@ export default defineRouteDomain({
     [publicCmsContract.basePath, createCmsFrontPublicRoutes(), { licenseExempt: '已发布站点的公开内容入口保持可达' }],
   ],
   // 在全部域的 mounts 之后兜底注册
-  fallback: () => [
-    ['/', createCmsFrontendRoutes(), { licenseExempt: '已发布站点的前台渲染保持可达' }],
-  ],
+  fallback: () => [['/', createCmsFrontendRoutes(), { licenseExempt: '已发布站点的前台渲染保持可达' }]],
 });

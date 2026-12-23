@@ -25,10 +25,17 @@ let execFlushTimer: ReturnType<typeof setTimeout> | null = null;
 
 /** 落盘队列中的执行流水（查询前调用，保证刚发生的求值可见） */
 export async function flushRuleExecutionQueue(): Promise<void> {
-  if (execFlushTimer) { clearTimeout(execFlushTimer); execFlushTimer = null; }
+  if (execFlushTimer) {
+    clearTimeout(execFlushTimer);
+    execFlushTimer = null;
+  }
   if (execWriteQueue.length === 0) return;
   const batch = execWriteQueue.splice(0, execWriteQueue.length);
-  try { await db.insert(ruleExecutions).values(batch); } catch { /* 执行流水尽力而为，不阻断业务 */ }
+  try {
+    await db.insert(ruleExecutions).values(batch);
+  } catch {
+    /* 执行流水尽力而为，不阻断业务 */
+  }
 }
 
 /** 写一条执行流水（异步批写） */
@@ -39,7 +46,9 @@ export function recordRuleExecution(row: NewExecRow): void {
     return;
   }
   if (!execFlushTimer) {
-    execFlushTimer = setTimeout(() => { void flushRuleExecutionQueue(); }, EXEC_FLUSH_INTERVAL_MS);
+    execFlushTimer = setTimeout(() => {
+      void flushRuleExecutionQueue();
+    }, EXEC_FLUSH_INTERVAL_MS);
     execFlushTimer.unref?.();
   }
 }
@@ -49,7 +58,11 @@ export function snapshotRuleScope(scope: Record<string, unknown>): Record<string
   try {
     return structuredClone(scope);
   } catch {
-    try { return JSON.parse(JSON.stringify(scope)) as Record<string, unknown>; } catch { return { ...scope }; }
+    try {
+      return JSON.parse(JSON.stringify(scope)) as Record<string, unknown>;
+    } catch {
+      return { ...scope };
+    }
   }
 }
 
@@ -60,13 +73,20 @@ const OPEN_CALLER_PREFIX = 'open.';
  * 一次 IN 查询 OAuth2 应用名（应用已删除时兜底截断 clientId）。留痕本身不落展示名，防应用改名后口径漂移。
  */
 async function resolveCallerNames(callers: Array<string | null>): Promise<(caller: string | null) => string | null> {
-  const openClientIds = [...new Set(
-    callers.filter((c): c is string => !!c?.startsWith(OPEN_CALLER_PREFIX)).map((c) => c.slice(OPEN_CALLER_PREFIX.length)),
-  )];
-  const apps = openClientIds.length > 0
-    ? await db.select({ clientId: oauth2Clients.clientId, name: oauth2Clients.name })
-      .from(oauth2Clients).where(inArray(oauth2Clients.clientId, openClientIds))
-    : [];
+  const openClientIds = [
+    ...new Set(
+      callers
+        .filter((c): c is string => !!c?.startsWith(OPEN_CALLER_PREFIX))
+        .map((c) => c.slice(OPEN_CALLER_PREFIX.length)),
+    ),
+  ];
+  const apps =
+    openClientIds.length > 0
+      ? await db
+          .select({ clientId: oauth2Clients.clientId, name: oauth2Clients.name })
+          .from(oauth2Clients)
+          .where(inArray(oauth2Clients.clientId, openClientIds))
+      : [];
   const nameByClientId = new Map(apps.map((a) => [a.clientId, a.name]));
   return (caller) => {
     if (!caller) return null;
@@ -98,9 +118,22 @@ export async function listRuleExecutions(q: QueryOutputOf<typeof ruleExecutionCo
     pageSize,
     count: () => db.$count(ruleExecutions, where),
     rows: async () => {
-      const rows = await withPagination(db.select().from(ruleExecutions).where(where)
-        .orderBy(q.sortBy ? (q.sortOrder === 'asc' ? asc(ruleExecutions.createdAt) : desc(ruleExecutions.createdAt)) : desc(ruleExecutions.id))
-        .$dynamic(), page, pageSize);
+      const rows = await withPagination(
+        db
+          .select()
+          .from(ruleExecutions)
+          .where(where)
+          .orderBy(
+            q.sortBy
+              ? q.sortOrder === 'asc'
+                ? asc(ruleExecutions.createdAt)
+                : desc(ruleExecutions.createdAt)
+              : desc(ruleExecutions.id),
+          )
+          .$dynamic(),
+        page,
+        pageSize,
+      );
       const callerNameOf = await resolveCallerNames(rows.map((r) => r.caller));
       return rows.map((r): RuleExecution => ({
         id: r.id,

@@ -1,7 +1,13 @@
 import { sql } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import type { QueryOutputOf } from '@zenith/shared/core';
-import type { SqlMonitorHistoryPoint, SqlMonitorLock, SqlMonitorOverview, SqlMonitorQuery, SqlMonitorSession } from '@zenith/shared/platform';
+import type {
+  SqlMonitorHistoryPoint,
+  SqlMonitorLock,
+  SqlMonitorOverview,
+  SqlMonitorQuery,
+  SqlMonitorSession,
+} from '@zenith/shared/platform';
 import { SQL_MONITOR_SESSION_ACTIONS, type SqlMonitorQuerySort, sqlMonitorContract } from '@zenith/shared/platform';
 import { db } from '../../db';
 import { sqlQuerySamples } from '../../db/schema';
@@ -41,13 +47,19 @@ function unavailable(reason = '当前数据库未启用 pg_stat_statements'): Qu
 
 function sortSql(sort: SqlMonitorQuerySort | undefined) {
   switch (sort) {
-    case 'meanMs': return sql`mean_exec_time`;
-    case 'calls': return sql`calls`;
-    case 'rows': return sql`rows`;
-    case 'sharedBlksRead': return sql`shared_blks_read`;
-    case 'tempBlksRead': return sql`temp_blks_read`;
+    case 'meanMs':
+      return sql`mean_exec_time`;
+    case 'calls':
+      return sql`calls`;
+    case 'rows':
+      return sql`rows`;
+    case 'sharedBlksRead':
+      return sql`shared_blks_read`;
+    case 'tempBlksRead':
+      return sql`temp_blks_read`;
     case 'totalMs':
-    default: return sql`total_exec_time`;
+    default:
+      return sql`total_exec_time`;
   }
 }
 
@@ -76,9 +88,7 @@ async function listLiveQueries(query: SqlQueryListQuery): Promise<QueryStatsResu
   const sort = query.sort ?? 'totalMs';
   const direction = query.sortOrder === 'asc' ? sql`ASC` : sql`DESC`;
   const keyword = query.keyword?.trim();
-  const keywordFilter = keyword
-    ? keywordCondition(keyword, [sql`query`, sql`queryid::text`], 'ilike')
-    : undefined;
+  const keywordFilter = keyword ? keywordCondition(keyword, [sql`query`, sql`queryid::text`], 'ilike') : undefined;
   try {
     const rows = (await db.execute(sql`
       SELECT current_database() AS database_name,
@@ -208,7 +218,11 @@ export async function getSqlMonitorOverview(): Promise<SqlMonitorOverview> {
     listSessions(settings.queryTextMaxChars),
     getDatabaseCounters(),
     getPolicyRetentionDays('sql_query_samples'),
-    db.select({ sampledAt: sqlQuerySamples.sampledAt }).from(sqlQuerySamples).orderBy(sql`${sqlQuerySamples.sampledAt} DESC`).limit(1),
+    db
+      .select({ sampledAt: sqlQuerySamples.sampledAt })
+      .from(sqlQuerySamples)
+      .orderBy(sql`${sqlQuerySamples.sampledAt} DESC`)
+      .limit(1),
   ]);
   const activeSessions = sessions.filter((session) => session.state === 'active').length;
   const waitingSessions = sessions.filter((session) => session.waitEvent != null).length;
@@ -250,9 +264,19 @@ export async function listSqlMonitorLocks() {
 }
 
 export async function getSqlMonitorHistory(query: SqlHistoryQuery) {
-  const windows: Record<string, number> = { '1h': 3600, '6h': 6 * 3600, '24h': 24 * 3600, '7d': 7 * 24 * 3600, '30d': 30 * 24 * 3600 };
+  const windows: Record<string, number> = {
+    '1h': 3600,
+    '6h': 6 * 3600,
+    '24h': 24 * 3600,
+    '7d': 7 * 24 * 3600,
+    '30d': 30 * 24 * 3600,
+  };
   const since = new Date(Date.now() - (windows[query.range ?? '1h'] ?? 3600) * 1000);
-  const rows = await db.select().from(sqlQuerySamples).where(sql`${sqlQuerySamples.sampledAt} >= ${since.toISOString()}`).orderBy(sql`${sqlQuerySamples.sampledAt} ASC`);
+  const rows = await db
+    .select()
+    .from(sqlQuerySamples)
+    .where(sql`${sqlQuerySamples.sampledAt} >= ${since.toISOString()}`)
+    .orderBy(sql`${sqlQuerySamples.sampledAt} ASC`);
   const previous = new Map<string, { calls: number; totalMs: number }>();
   const points = new Map<string, SqlMonitorHistoryPoint>();
   for (const row of rows) {
@@ -274,12 +298,19 @@ export async function getSqlMonitorHistory(query: SqlHistoryQuery) {
 }
 
 async function assertSessionToken(pid: number, backendStartToken: string): Promise<void> {
-  const rows = await db.execute(sql`SELECT EXTRACT(EPOCH FROM backend_start)::text AS token FROM pg_stat_activity WHERE pid = ${pid}`);
+  const rows = await db.execute(
+    sql`SELECT EXTRACT(EPOCH FROM backend_start)::text AS token FROM pg_stat_activity WHERE pid = ${pid}`,
+  );
   const token = (rows as unknown as Array<{ token: string | null }>)[0]?.token;
-  if (!token || token !== backendStartToken) throw new HTTPException(409, { message: '数据库会话已变化，请刷新后重试' });
+  if (!token || token !== backendStartToken)
+    throw new HTTPException(409, { message: '数据库会话已变化，请刷新后重试' });
 }
 
-export async function actOnSqlMonitorSession(input: { pid: number; backendStartToken: string; action: (typeof SQL_MONITOR_SESSION_ACTIONS)[number] }) {
+export async function actOnSqlMonitorSession(input: {
+  pid: number;
+  backendStartToken: string;
+  action: (typeof SQL_MONITOR_SESSION_ACTIONS)[number];
+}) {
   await assertSessionToken(input.pid, input.backendStartToken);
   const ok = input.action === 'cancel' ? await cancelBackend(input.pid) : await terminateBackend(input.pid);
   return { ok, message: ok ? (input.action === 'cancel' ? '已请求取消查询' : '已请求终止会话') : '数据库未接受该操作' };
@@ -287,7 +318,9 @@ export async function actOnSqlMonitorSession(input: { pid: number; backendStartT
 
 export async function resetSqlMonitorStats() {
   try {
-    await db.execute(sql`SELECT pg_stat_statements_reset(0, (SELECT oid FROM pg_database WHERE datname = current_database()), 0)`);
+    await db.execute(
+      sql`SELECT pg_stat_statements_reset(0, (SELECT oid FROM pg_database WHERE datname = current_database()), 0)`,
+    );
     await db.delete(sqlQuerySamples);
     return { ok: true, message: 'SQL 统计已重置，历史采样已清空' };
   } catch {

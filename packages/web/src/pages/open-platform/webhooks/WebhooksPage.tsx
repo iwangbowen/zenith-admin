@@ -6,9 +6,20 @@ import { ListSearchToolbar, listTableProps, useRowSelection, useCrudOperationCol
 import { Button, Tag, Modal, Form, Toast, Typography, Banner, SideSheet, Descriptions } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { USER_STATUSES, enumValueOf } from '@zenith/shared/core';
-import { OPEN_WEBHOOK_DELIVERY_STATUS_LABELS, OPEN_WEBHOOK_EVENT_LABELS, OPEN_WEBHOOK_SIGN_MODE_OPTIONS, PAYMENT_WEBHOOK_EVENTS, OPEN_WEBHOOK_DELIVERY_STATUS_OPTIONS } from '@zenith/shared/open-platform';
+import {
+  OPEN_WEBHOOK_DELIVERY_STATUS_LABELS,
+  OPEN_WEBHOOK_EVENT_LABELS,
+  OPEN_WEBHOOK_SIGN_MODE_OPTIONS,
+  PAYMENT_WEBHOOK_EVENTS,
+  OPEN_WEBHOOK_DELIVERY_STATUS_OPTIONS,
+} from '@zenith/shared/open-platform';
 import { DRIVE_OPEN_EVENTS } from '@zenith/shared/drive';
-import type { AppWebhookSubscription, AppWebhookDelivery, OpenWebhookEvent, OpenWebhookSignMode } from '@zenith/shared/open-platform';
+import type {
+  AppWebhookSubscription,
+  AppWebhookDelivery,
+  OpenWebhookEvent,
+  OpenWebhookSignMode,
+} from '@zenith/shared/open-platform';
 import ConfigurableTable from '@/components/ConfigurableTable';
 import { createOperationColumn } from '@/components/ResponsiveTableActions';
 import { usePermission } from '@/hooks/usePermission';
@@ -35,7 +46,14 @@ import { confirmDanger } from '@/utils/confirm';
 import { useEditModal } from '@/hooks/useEditModal';
 import { abortSubmit } from '@/lib/abort-submit';
 import { compactParams } from '@/lib/query';
-import { useServerTableSort, dateTimeColumn, EMPTY_PLACEHOLDER, overflowTagColumn, renderEllipsis, enabledStatusColumn } from '@/utils/table-columns';
+import {
+  useServerTableSort,
+  dateTimeColumn,
+  EMPTY_PLACEHOLDER,
+  overflowTagColumn,
+  renderEllipsis,
+  enabledStatusColumn,
+} from '@/utils/table-columns';
 import { useFilterQuery } from '@/hooks/useFilterQuery';
 import { EditFormModal } from '@/components/EditFormModal';
 
@@ -44,7 +62,12 @@ const { Text, Paragraph } = Typography;
 /** 敏感事件（支付/退款 + 网盘）必须显式订阅且 HMAC 签名，与服务端投递匹配口径一致 */
 const SENSITIVE_EVENTS = new Set<string>([...PAYMENT_WEBHOOK_EVENTS, ...DRIVE_OPEN_EVENTS]);
 
-const DELIVERY_STATUS_COLOR: Record<string, 'blue' | 'green' | 'red' | 'orange'> = { pending: 'blue', success: 'green', failed: 'red', retrying: 'orange' };
+const DELIVERY_STATUS_COLOR: Record<string, 'blue' | 'green' | 'red' | 'orange'> = {
+  pending: 'blue',
+  success: 'green',
+  failed: 'red',
+  retrying: 'orange',
+};
 
 type FormValues = {
   clientId: string;
@@ -73,17 +96,18 @@ export default function WebhooksPage({ scope = 'open' }: Readonly<WebhooksPagePr
   const { hasPermission } = usePermission();
   const canManage = hasPermission(paymentScope ? 'payment:webhook:manage' : 'open:webhook:manage');
 
-  interface SearchParams { keyword: string; clientId?: string; status?: string }
+  interface SearchParams {
+    keyword: string;
+    clientId?: string;
+    status?: string;
+  }
   const defaultSearchParams: SearchParams = { keyword: '', clientId: undefined, status: undefined };
   const { sort, sortColumn, changeSort } = useServerTableSort(appWebhookSortFields);
-  const {
-    page, pageSize, buildPagination, resetPage,
-    bind, bindKeyword, submittedParams,
-    handleSearch, handleReset,
-  } = useListSearch<SearchParams>({
-    defaults: defaultSearchParams,
-    listKey: webhookKeys(scope).lists,
-  });
+  const { page, pageSize, buildPagination, resetPage, bind, bindKeyword, submittedParams, handleSearch, handleReset } =
+    useListSearch<SearchParams>({
+      defaults: defaultSearchParams,
+      listKey: webhookKeys(scope).lists,
+    });
 
   const appOptionsQuery = useOpenAppOptions();
   const eventOptionsQuery = useWebhookEvents(scope);
@@ -96,7 +120,11 @@ export default function WebhooksPage({ scope = 'open' }: Readonly<WebhooksPagePr
 
   // 投递日志抽屉：状态 / 事件类型选中即查询；换订阅（resetKey）回到第 1 页并清空条件
   const [drawerSub, setDrawerSub] = useState<AppWebhookSubscription | null>(null);
-  const { selectedRowKeys: selectedDeliveryIds, clear: clearDeliverySelection, rowSelection: deliveryRowSelection } = useRowSelection<number, AppWebhookDelivery>({
+  const {
+    selectedRowKeys: selectedDeliveryIds,
+    clear: clearDeliverySelection,
+    rowSelection: deliveryRowSelection,
+  } = useRowSelection<number, AppWebhookDelivery>({
     extra: { getCheckboxProps: (record: AppWebhookDelivery) => ({ disabled: record.status !== 'failed' }) },
   });
   const deliveries = useListSearch<DeliverySearchParams>({
@@ -114,18 +142,25 @@ export default function WebhooksPage({ scope = 'open' }: Readonly<WebhooksPagePr
     clientId: submittedParams.clientId,
     status: enumValueOf(USER_STATUSES, submittedParams.status),
   });
-  const listQuery = useWebhookList({
-    page,
-    pageSize,
-    ...filterQuery,
-    ...sort,
-  }, scope);
-  const deliveryQuery = useWebhookDeliveries({
-    subscriptionId: drawerSub?.id,
-    page: deliveries.page,
-    pageSize: deliveries.pageSize,
-    ...compactParams({ status: deliveries.submittedParams.status, eventType: deliveries.submittedParams.eventType }),
-  }, !!drawerSub, scope);
+  const listQuery = useWebhookList(
+    {
+      page,
+      pageSize,
+      ...filterQuery,
+      ...sort,
+    },
+    scope,
+  );
+  const deliveryQuery = useWebhookDeliveries(
+    {
+      subscriptionId: drawerSub?.id,
+      page: deliveries.page,
+      pageSize: deliveries.pageSize,
+      ...compactParams({ status: deliveries.submittedParams.status, eventType: deliveries.submittedParams.eventType }),
+    },
+    !!drawerSub,
+    scope,
+  );
   const saveMutation = useSaveWebhook(scope);
   const deleteMutation = useDeleteWebhook(scope);
   const regenerateMutation = useRegenerateWebhookSecret(scope);
@@ -152,8 +187,12 @@ export default function WebhooksPage({ scope = 'open' }: Readonly<WebhooksPagePr
       if (values.headersText && values.headersText.trim()) {
         try {
           const parsed = JSON.parse(values.headersText) as unknown;
-          if (!parsed || Array.isArray(parsed) || typeof parsed !== 'object'
-            || Object.values(parsed).some((value) => typeof value !== 'string')) {
+          if (
+            !parsed ||
+            Array.isArray(parsed) ||
+            typeof parsed !== 'object' ||
+            Object.values(parsed).some((value) => typeof value !== 'string')
+          ) {
             throw new Error('invalid headers');
           }
           headers = parsed as Record<string, string>;
@@ -183,7 +222,15 @@ export default function WebhooksPage({ scope = 'open' }: Readonly<WebhooksPagePr
         Toast.error('请先关闭弹窗并使用“重置密钥”生成 HMAC 密钥');
         abortSubmit();
       }
-      const payload = { clientId: values.clientId, name: values.name, url: values.url, events: values.events, signMode: values.signMode, headers, status: values.status };
+      const payload = {
+        clientId: values.clientId,
+        name: values.name,
+        url: values.url,
+        events: values.events,
+        signMode: values.signMode,
+        headers,
+        status: values.status,
+      };
       if (!isEdit) return payload;
       const { clientId: _clientId, ...rest } = payload;
       return rest;
@@ -191,7 +238,10 @@ export default function WebhooksPage({ scope = 'open' }: Readonly<WebhooksPagePr
     onSaved: (created, { isEdit }) => {
       if (isEdit) return;
       const secret = 'secret' in created && typeof created.secret === 'string' ? created.secret : '';
-      if (secret) { setOneTimeSecret(secret); setSecretModal(true); }
+      if (secret) {
+        setOneTimeSecret(secret);
+        setSecretModal(true);
+      }
     },
     labelWidth: 100,
   });
@@ -208,7 +258,10 @@ export default function WebhooksPage({ scope = 'open' }: Readonly<WebhooksPagePr
 
   async function handleRegenerate(id: number) {
     const res = await regenerateMutation.mutateAsync({ params: { id } });
-    if (res.secret) { setOneTimeSecret(res.secret); setSecretModal(true); }
+    if (res.secret) {
+      setOneTimeSecret(res.secret);
+      setSecretModal(true);
+    }
   }
   async function handleTest(id: number) {
     await testMutation.mutateAsync({ params: { id } });
@@ -236,13 +289,13 @@ export default function WebhooksPage({ scope = 'open' }: Readonly<WebhooksPagePr
     allow: { edit: canManage, remove: canManage },
     title: '确定删除此 Webhook 订阅？',
     content: '关联投递日志将一并删除',
-    extra: (record) => [
-      { key: 'deliveries', label: '投递日志', onClick: () => openDeliveries(record) },
-    ],
+    extra: (record) => [{ key: 'deliveries', label: '投递日志', onClick: () => openDeliveries(record) }],
     extraBetween: (record) => [
       { key: 'test', label: '测试', hidden: !canManage, onClick: () => void handleTest(record.id) },
       {
-        key: 'regenerate', label: '重置密钥', hidden: !canManage,
+        key: 'regenerate',
+        label: '重置密钥',
+        hidden: !canManage,
         onClick: () => {
           confirmDanger({ title: '重置签名密钥？旧密钥将立即失效', onOk: () => handleRegenerate(record.id) });
         },
@@ -255,62 +308,132 @@ export default function WebhooksPage({ scope = 'open' }: Readonly<WebhooksPagePr
   const columns: ColumnProps<AppWebhookSubscription>[] = [
     { title: 'ID', dataIndex: 'id', width: 60 },
     { title: '名称', dataIndex: 'name', width: 200, ...sortColumn('name'), render: renderEllipsis },
-    { title: '所属应用', dataIndex: 'clientId', width: 200, render: (v: string | null) => <Text size="small" ellipsis={{ showTooltip: true }} style={{ maxWidth: 190 }}>{v ? (appOptions.find((a) => a.clientId === v)?.name ?? v) : '系统内部'}</Text> },
-    { title: '回调地址', dataIndex: 'url', minWidth: 240, render: (v: string) => <Text ellipsis={{ showTooltip: true }} style={{ maxWidth: 230 }}>{v}</Text> },
+    {
+      title: '所属应用',
+      dataIndex: 'clientId',
+      width: 200,
+      render: (v: string | null) => (
+        <Text size="small" ellipsis={{ showTooltip: true }} style={{ maxWidth: 190 }}>
+          {v ? (appOptions.find((a) => a.clientId === v)?.name ?? v) : '系统内部'}
+        </Text>
+      ),
+    },
+    {
+      title: '回调地址',
+      dataIndex: 'url',
+      minWidth: 240,
+      render: (v: string) => (
+        <Text ellipsis={{ showTooltip: true }} style={{ maxWidth: 230 }}>
+          {v}
+        </Text>
+      ),
+    },
     overflowTagColumn<AppWebhookSubscription>({
       title: '订阅事件',
       dataIndex: 'events',
       width: 200,
       contentWidth: 168,
       maxTagCount: 2,
-      getItems: (v) => ((v as string[] | undefined) ?? []).map((e) => ({
-        key: e,
-        label: OPEN_WEBHOOK_EVENT_LABELS[e] ?? e,
-      })),
+      getItems: (v) =>
+        ((v as string[] | undefined) ?? []).map((e) => ({
+          key: e,
+          label: OPEN_WEBHOOK_EVENT_LABELS[e] ?? e,
+        })),
       tagColor: 'blue',
       tagSize: 'small',
       popoverWidth: 200,
-      empty: <Tag size="small" color="grey">{paymentScope ? '未配置' : '全部非支付事件'}</Tag>,
+      empty: (
+        <Tag size="small" color="grey">
+          {paymentScope ? '未配置' : '全部非支付事件'}
+        </Tag>
+      ),
     }),
-    { title: '签名', dataIndex: 'signMode', width: 90, render: (v: string) => v === 'hmacSha256' ? <Tag size="small" color="orange">HMAC</Tag> : <Text type="tertiary">无</Text> },
+    {
+      title: '签名',
+      dataIndex: 'signMode',
+      width: 90,
+      render: (v: string) =>
+        v === 'hmacSha256' ? (
+          <Tag size="small" color="orange">
+            HMAC
+          </Tag>
+        ) : (
+          <Text type="tertiary">无</Text>
+        ),
+    },
     { ...dateTimeColumn('最近投递', 'lastDeliveryAt'), ...sortColumn('lastDeliveryAt') },
     enabledStatusColumn(),
     operationColumn,
   ];
 
   const deliveryColumns: ColumnProps<AppWebhookDelivery>[] = [
-    { title: '事件', dataIndex: 'eventType', minWidth: 150, ellipsis: true, render: (v: string) => OPEN_WEBHOOK_EVENT_LABELS[v] ?? v },
+    {
+      title: '事件',
+      dataIndex: 'eventType',
+      minWidth: 150,
+      ellipsis: true,
+      render: (v: string) => OPEN_WEBHOOK_EVENT_LABELS[v] ?? v,
+    },
     dateTimeColumn('时间', 'createdAt'),
     { title: '尝试', dataIndex: 'attempt', width: 60 },
     { title: '响应码', dataIndex: 'responseStatus', width: 80, render: (v: number | null) => v ?? EMPTY_PLACEHOLDER },
-    { title: '耗时', dataIndex: 'durationMs', width: 80, align: 'right', render: (v: number | null) => v != null ? `${v}ms` : EMPTY_PLACEHOLDER },
     {
-      title: '状态', dataIndex: 'status', width: 90, fixed: 'right' as const,
-      render: (v: string) => <Tag size="small" color={DELIVERY_STATUS_COLOR[v] ?? 'grey'}>{OPEN_WEBHOOK_DELIVERY_STATUS_LABELS[v as keyof typeof OPEN_WEBHOOK_DELIVERY_STATUS_LABELS] ?? v}</Tag>,
+      title: '耗时',
+      dataIndex: 'durationMs',
+      width: 80,
+      align: 'right',
+      render: (v: number | null) => (v != null ? `${v}ms` : EMPTY_PLACEHOLDER),
+    },
+    {
+      title: '状态',
+      dataIndex: 'status',
+      width: 90,
+      fixed: 'right' as const,
+      render: (v: string) => (
+        <Tag size="small" color={DELIVERY_STATUS_COLOR[v] ?? 'grey'}>
+          {OPEN_WEBHOOK_DELIVERY_STATUS_LABELS[v as keyof typeof OPEN_WEBHOOK_DELIVERY_STATUS_LABELS] ?? v}
+        </Tag>
+      ),
     },
     createOperationColumn<AppWebhookDelivery>({
       width: 100,
       actions: (record) => [
-        { key: 'retry', label: '重试', hidden: !canManage || record.status !== 'failed', onClick: () => void retryDelivery(record.id) },
+        {
+          key: 'retry',
+          label: '重试',
+          hidden: !canManage || record.status !== 'failed',
+          onClick: () => void retryDelivery(record.id),
+        },
       ],
     }),
   ];
 
   /** 行内展开：补充行上没有的事件 ID / 重试计划 / 错误与响应 */
-  const renderDeliveryExpanded = (record?: AppWebhookDelivery) => (record ? (
-    <Descriptions
-      align="plain"
-      layout="horizontal"
-      column={2}
-      style={{ width: '100%', padding: '4px 0' }}
-      data={[
-        { key: '事件 ID', value: record.eventId },
-        { key: '下次重试', value: record.nextRetryAt ?? EMPTY_PLACEHOLDER },
-        { key: '错误信息', value: record.errorMessage ?? EMPTY_PLACEHOLDER, span: 2 },
-        { key: '响应内容', span: 2, value: <Paragraph style={{ maxHeight: 200, overflow: 'auto', whiteSpace: 'pre-wrap', wordBreak: 'break-all', margin: 0 }}>{record.responseBody || EMPTY_PLACEHOLDER}</Paragraph> },
-      ]}
-    />
-  ) : null);
+  const renderDeliveryExpanded = (record?: AppWebhookDelivery) =>
+    record ? (
+      <Descriptions
+        align="plain"
+        layout="horizontal"
+        column={2}
+        style={{ width: '100%', padding: '4px 0' }}
+        data={[
+          { key: '事件 ID', value: record.eventId },
+          { key: '下次重试', value: record.nextRetryAt ?? EMPTY_PLACEHOLDER },
+          { key: '错误信息', value: record.errorMessage ?? EMPTY_PLACEHOLDER, span: 2 },
+          {
+            key: '响应内容',
+            span: 2,
+            value: (
+              <Paragraph
+                style={{ maxHeight: 200, overflow: 'auto', whiteSpace: 'pre-wrap', wordBreak: 'break-all', margin: 0 }}
+              >
+                {record.responseBody || EMPTY_PLACEHOLDER}
+              </Paragraph>
+            ),
+          },
+        ]}
+      />
+    ) : null;
 
   return (
     <div className="page-container">
@@ -323,8 +446,8 @@ export default function WebhooksPage({ scope = 'open' }: Readonly<WebhooksPagePr
         />
       )}
       <ListSearchToolbar
-        keyword={(<KeywordInput placeholder="搜索名称 / URL" {...bindKeyword('keyword')} width={200} />)}
-        filters={(
+        keyword={<KeywordInput placeholder="搜索名称 / URL" {...bindKeyword('keyword')} width={200} />}
+        filters={
           <>
             <FilterSelect
               placeholder="全部所属应用"
@@ -333,21 +456,17 @@ export default function WebhooksPage({ scope = 'open' }: Readonly<WebhooksPagePr
               width={180}
               filter
             />
-            <StatusSelect
-              items={statusOptions}
-              {...bind('status')}
-            />
+            <StatusSelect items={statusOptions} {...bind('status')} />
           </>
-        )}
+        }
         onSearch={handleSearch}
         onReset={handleReset}
         create={canManage && <CreateButton onClick={openCreate} />}
-        mobileActions={(<ResetButton onClick={handleReset} />)}
+        mobileActions={<ResetButton onClick={handleReset} />}
         actionTitle="Webhook 操作"
       />
 
       <ConfigurableTable
-
         columns={columns}
 
         empty={paymentScope ? '暂无支付 Webhook 订阅' : '暂无 Webhook 订阅'}
@@ -356,9 +475,30 @@ export default function WebhooksPage({ scope = 'open' }: Readonly<WebhooksPagePr
       />
 
       <EditFormModal modal={modal} title={modal.isEdit ? '编辑 Webhook 订阅' : '新增 Webhook 订阅'} width={600}>
-        <Form.Select field="clientId" label="所属应用" disabled={modal.isEdit} style={{ width: '100%' }} filter optionList={appOptions.map((a) => ({ value: a.clientId, label: a.name }))} rules={modal.isEdit ? undefined : [{ required: true, message: '请选择所属应用' }]} />
-        <Form.Input field="name" label="名称" placeholder="如 订单回调" rules={[{ required: true, message: '名称不能为空' }]} />
-        <Form.Input field="url" label="回调地址" placeholder="https://your-app.com/webhook" rules={[{ required: true, message: '请输入回调地址' }, { pattern: '^https?://', message: '回调地址必须以 http:// 或 https:// 开头' }]} />
+        <Form.Select
+          field="clientId"
+          label="所属应用"
+          disabled={modal.isEdit}
+          style={{ width: '100%' }}
+          filter
+          optionList={appOptions.map((a) => ({ value: a.clientId, label: a.name }))}
+          rules={modal.isEdit ? undefined : [{ required: true, message: '请选择所属应用' }]}
+        />
+        <Form.Input
+          field="name"
+          label="名称"
+          placeholder="如 订单回调"
+          rules={[{ required: true, message: '名称不能为空' }]}
+        />
+        <Form.Input
+          field="url"
+          label="回调地址"
+          placeholder="https://your-app.com/webhook"
+          rules={[
+            { required: true, message: '请输入回调地址' },
+            { pattern: '^https?://', message: '回调地址必须以 http:// 或 https:// 开头' },
+          ]}
+        />
         <Form.Select
           field="events"
           label="订阅事件"
@@ -377,21 +517,67 @@ export default function WebhooksPage({ scope = 'open' }: Readonly<WebhooksPagePr
           }}
           rules={paymentScope ? [{ required: true, message: '请至少选择一个支付或退款事件' }] : undefined}
         />
-        <Form.Select field="signMode" label="签名方式" style={{ width: '100%' }} optionList={OPEN_WEBHOOK_SIGN_MODE_OPTIONS}
+        <Form.Select
+          field="signMode"
+          label="签名方式"
+          style={{ width: '100%' }}
+          optionList={OPEN_WEBHOOK_SIGN_MODE_OPTIONS}
           disabled={formEvents.some((event) => SENSITIVE_EVENTS.has(event))}
-          rules={[{ required: true, message: '请选择签名方式' }]} />
-        <FormJsonEditor field="headersText" height={110} label="自定义请求头" extraText='JSON 格式，如 {"X-Custom":"abc"}（可选）' />
-        <Form.Select field="status" label="状态" style={{ width: '100%' }} optionList={statusOptions} rules={[{ required: true, message: '请选择状态' }]} />
+          rules={[{ required: true, message: '请选择签名方式' }]}
+        />
+        <FormJsonEditor
+          field="headersText"
+          height={110}
+          label="自定义请求头"
+          extraText='JSON 格式，如 {"X-Custom":"abc"}（可选）'
+        />
+        <Form.Select
+          field="status"
+          label="状态"
+          style={{ width: '100%' }}
+          optionList={statusOptions}
+          rules={[{ required: true, message: '请选择状态' }]}
+        />
       </EditFormModal>
 
       {/* 一次性 secret */}
-      <Modal title="请复制保存 Webhook 签名密钥" visible={secretModal} onCancel={() => setSecretModal(false)} footer={<Button type="primary" onClick={() => setSecretModal(false)}>我已复制，关闭</Button>} closeOnEsc={false} maskClosable={false}>
-        <Banner type="warning" description="该签名密钥仅显示一次，用于校验 Webhook 请求的 X-Zenith-Signature。请立即复制保存。" style={{ marginBottom: 16 }} />
-        <Paragraph copyable style={{ wordBreak: 'break-all', background: 'var(--semi-color-fill-0)', padding: 8, borderRadius: 'var(--semi-border-radius-small)' }}>{oneTimeSecret}</Paragraph>
+      <Modal
+        title="请复制保存 Webhook 签名密钥"
+        visible={secretModal}
+        onCancel={() => setSecretModal(false)}
+        footer={
+          <Button type="primary" onClick={() => setSecretModal(false)}>
+            我已复制，关闭
+          </Button>
+        }
+        closeOnEsc={false}
+        maskClosable={false}
+      >
+        <Banner
+          type="warning"
+          description="该签名密钥仅显示一次，用于校验 Webhook 请求的 X-Zenith-Signature。请立即复制保存。"
+          style={{ marginBottom: 16 }}
+        />
+        <Paragraph
+          copyable
+          style={{
+            wordBreak: 'break-all',
+            background: 'var(--semi-color-fill-0)',
+            padding: 8,
+            borderRadius: 'var(--semi-border-radius-small)',
+          }}
+        >
+          {oneTimeSecret}
+        </Paragraph>
       </Modal>
 
       {/* 投递日志抽屉 */}
-      <SideSheet title={`投递日志 - ${drawerSub?.name ?? ''}`} visible={!!drawerSub} onCancel={() => setDrawerSub(null)} width={720}>
+      <SideSheet
+        title={`投递日志 - ${drawerSub?.name ?? ''}`}
+        visible={!!drawerSub}
+        onCancel={() => setDrawerSub(null)}
+        width={720}
+      >
         <SearchToolbar>
           <FilterSelect
             placeholder="全部投递状态"
@@ -409,11 +595,7 @@ export default function WebhooksPage({ scope = 'open' }: Readonly<WebhooksPagePr
             filter
           />
           {selectedDeliveryIds.length > 0 && canManage && (
-            <Button
-              type="primary"
-              loading={batchRetryMutation.isPending}
-              onClick={() => void batchRetryDeliveries()}
-            >
+            <Button type="primary" loading={batchRetryMutation.isPending} onClick={() => void batchRetryDeliveries()}>
               批量重试（{selectedDeliveryIds.length}）
             </Button>
           )}

@@ -12,7 +12,12 @@ interface CaptchaChallengeFieldProps {
  * 登录失败防护命中后的验证码输入（会员端登录表单共用）。
  * 图片由服务端随挑战下发，一次性使用；答错重新提交即可拿到新图（不会锁定账号）。
  */
-export function CaptchaChallengeField({ challenge, value, onChange, onEnterPress }: Readonly<CaptchaChallengeFieldProps>) {
+export function CaptchaChallengeField({
+  challenge,
+  value,
+  onChange,
+  onEnterPress,
+}: Readonly<CaptchaChallengeFieldProps>) {
   return (
     <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 12 }}>
       <Input

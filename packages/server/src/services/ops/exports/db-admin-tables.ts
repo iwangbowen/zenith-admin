@@ -11,8 +11,10 @@ async function authorize(query: Record<string, unknown>, user: JwtPayload) {
   const parsed = querySchema.parse(query);
   if (!isSuperAdmin(user)) {
     const permissions = await getUserPermissions(user.userId);
-    if (!permissions.includes('system:db-admin:view')
-      || (parsed.criteria.where?.trim() && !permissions.includes('system:db-admin:query'))) {
+    if (
+      !permissions.includes('system:db-admin:view') ||
+      (parsed.criteria.where?.trim() && !permissions.includes('system:db-admin:query'))
+    ) {
       throw new HTTPException(403, { message: '当前账号无权读取该表查询范围' });
     }
   }
@@ -30,7 +32,9 @@ export const dbAdminTableExport = defineExport<Record<string, unknown>, Record<s
   execution: { mode: 'async' },
   columns: [],
   prepareQuery: authorize,
-  authorizeDownload: async (query, user) => { await authorize(query, user); },
+  authorizeDownload: async (query, user) => {
+    await authorize(query, user);
+  },
   resolveColumns: async (query, user) => {
     const { schema, name, criteria } = await authorize(query, user);
     const plan = await compileTableBrowse(schema, name, criteria);

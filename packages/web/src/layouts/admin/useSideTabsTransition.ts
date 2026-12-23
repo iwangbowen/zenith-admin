@@ -101,13 +101,10 @@ export function useSideTabsTransition(
       content.style.boxShadow = `-1px 0 0 ${borderColor}`;
       content.style.willChange = 'transform';
 
-      anim = content.animate(
-        [
-          { transform: `translate3d(${dx}px, 0, 0)` },
-          { transform: 'translate3d(0, 0, 0)' },
-        ],
-        { duration: SIDE_TABS_TRANSITION_MS, easing: SIDE_TABS_TRANSITION_EASING },
-      );
+      anim = content.animate([{ transform: `translate3d(${dx}px, 0, 0)` }, { transform: 'translate3d(0, 0, 0)' }], {
+        duration: SIDE_TABS_TRANSITION_MS,
+        easing: SIDE_TABS_TRANSITION_EASING,
+      });
       cleanupImpl = () => {
         tabsBar.style.width = '';
         tabsBar.style.marginRight = '';
@@ -171,7 +168,10 @@ export function useSideTabsTransition(
     window.addEventListener('resize', handleResize, { passive: true });
   }, [tabsBarRef, contentRef, position, collapsed, active, reduceMotion]);
 
-  useLayoutEffect(() => () => {
-    activeRef.current?.cleanup();
-  }, []);
+  useLayoutEffect(
+    () => () => {
+      activeRef.current?.cleanup();
+    },
+    [],
+  );
 }

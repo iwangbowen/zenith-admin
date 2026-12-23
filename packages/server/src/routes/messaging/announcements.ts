@@ -6,7 +6,21 @@ import { okBody, validationHook } from '../../lib/openapi-schemas';
 
 import { mountCrud } from '../_crud';
 import { lazyService } from '../../lib/lazy-service';
-const { listPublishedForUser, markAnnouncementRead, markAllAnnouncementsRead, getInbox, listAnnouncements, batchDeleteAnnouncements, getAnnouncementReadStats, getAnnouncementDetail, createAnnouncement, updateAnnouncement, deleteAnnouncement, getAnnouncementsBeforeAudit, getUnreadAnnouncementCount } = lazyService(() => import('../../services/messaging/announcements.service'));
+const {
+  listPublishedForUser,
+  markAnnouncementRead,
+  markAllAnnouncementsRead,
+  getInbox,
+  listAnnouncements,
+  batchDeleteAnnouncements,
+  getAnnouncementReadStats,
+  getAnnouncementDetail,
+  createAnnouncement,
+  updateAnnouncement,
+  deleteAnnouncement,
+  getAnnouncementsBeforeAudit,
+  getUnreadAnnouncementCount,
+} = lazyService(() => import('../../services/messaging/announcements.service'));
 
 const announcementsRouter = new OpenAPIHono({ defaultHook: validationHook });
 
@@ -54,7 +68,9 @@ const readStatsRoute = defineContractRoute(announcementContract.readStats, {
   },
 });
 
-mountCrud(announcementsRouter, announcementContract,
+mountCrud(
+  announcementsRouter,
+  announcementContract,
   {
     list: listAnnouncements,
     get: getAnnouncementDetail,
@@ -63,15 +79,7 @@ mountCrud(announcementsRouter, announcementContract,
     remove: deleteAnnouncement,
   },
   { exclude: ['removeBatch'] },
-  [
-    publishedRoute,
-    unreadCountRoute,
-    readRoute,
-    readAllRoute,
-    inboxRoute,
-    batchDeleteRoute,
-    readStatsRoute,
-  ],
+  [publishedRoute, unreadCountRoute, readRoute, readAllRoute, inboxRoute, batchDeleteRoute, readStatsRoute],
 );
 
 export default announcementsRouter;

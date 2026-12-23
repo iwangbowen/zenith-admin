@@ -28,10 +28,17 @@ export async function listSavedReports(reportType: string) {
   const where = buildWhere(
     eq(analyticsSavedReports.reportType, reportType),
     // 团队报表所有人可见；私有报表仅创建者可见（平台管理员保留排查能力）
-    isPlatformAdmin(user) ? undefined : or(eq(analyticsSavedReports.visibility, 'team'), eq(analyticsSavedReports.createdBy, user.userId)),
+    isPlatformAdmin(user)
+      ? undefined
+      : or(eq(analyticsSavedReports.visibility, 'team'), eq(analyticsSavedReports.createdBy, user.userId)),
     tenantScope(analyticsSavedReports),
   );
-  const rows = await db.select().from(analyticsSavedReports).where(where).orderBy(desc(analyticsSavedReports.id)).limit(100);
+  const rows = await db
+    .select()
+    .from(analyticsSavedReports)
+    .where(where)
+    .orderBy(desc(analyticsSavedReports.id))
+    .limit(100);
   return rows.map(mapSavedReport);
 }
 
@@ -74,13 +81,16 @@ export async function createSavedReport(input: {
   return mapSavedReport(row);
 }
 
-export async function updateSavedReport(id: number, input: {
-  name?: string;
-  description?: string | null;
-  reportType?: string;
-  visibility?: 'team' | 'private';
-  config?: Record<string, unknown>;
-}) {
+export async function updateSavedReport(
+  id: number,
+  input: {
+    name?: string;
+    description?: string | null;
+    reportType?: string;
+    visibility?: 'team' | 'private';
+    config?: Record<string, unknown>;
+  },
+) {
   await requireEditableReport(id);
   const [row] = await db
     .update(analyticsSavedReports)
@@ -98,5 +108,7 @@ export async function updateSavedReport(id: number, input: {
 
 export async function deleteSavedReport(id: number) {
   await requireEditableReport(id);
-  await db.delete(analyticsSavedReports).where(and(eq(analyticsSavedReports.id, id), tenantScope(analyticsSavedReports)));
+  await db
+    .delete(analyticsSavedReports)
+    .where(and(eq(analyticsSavedReports.id, id), tenantScope(analyticsSavedReports)));
 }

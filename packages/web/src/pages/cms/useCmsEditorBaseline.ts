@@ -1,9 +1,19 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
 
-interface VersionedRecord { id: number; version: number }
+interface VersionedRecord {
+  id: number;
+  version: number;
+}
 
 /** 显示稿与 CAS 基线一起采用；回源永远不能只提升版本号而留下旧表单。 */
-export function useCmsEditorBaseline<T extends VersionedRecord>({ record, dirty, saving, saveState, onAdopt, onConflict }: Readonly<{
+export function useCmsEditorBaseline<T extends VersionedRecord>({
+  record,
+  dirty,
+  saving,
+  saveState,
+  onAdopt,
+  onConflict,
+}: Readonly<{
   record?: T;
   dirty: RefObject<boolean>;
   saving: RefObject<unknown>;
@@ -43,6 +53,9 @@ export function useCmsEditorBaseline<T extends VersionedRecord>({ record, dirty,
       reportedConflict.current = null;
       if (adopt) callbacks.current.onAdopt(saved);
     },
-    adoptLatest: () => { force.current = true; setResetEpoch((value) => value + 1); },
+    adoptLatest: () => {
+      force.current = true;
+      setResetEpoch((value) => value + 1);
+    },
   };
 }

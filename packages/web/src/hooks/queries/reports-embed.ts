@@ -15,11 +15,19 @@ export const reportEmbedKeys = {
 };
 
 export function useReportEmbedDashboard(dashboardId: number | undefined, embedToken?: string) {
-  const batchQuery = useReportDashboardBatch(dashboardId ? [dashboardId] : [], !embedToken && !!dashboardId, 'published');
-  const tokenQuery = useApiQuery(reportPublicContract.embed, { params: { token: embedToken ?? '' } }, {
-    enabled: !!embedToken,
-    requestOptions: embedRequest,
-  });
+  const batchQuery = useReportDashboardBatch(
+    dashboardId ? [dashboardId] : [],
+    !embedToken && !!dashboardId,
+    'published',
+  );
+  const tokenQuery = useApiQuery(
+    reportPublicContract.embed,
+    { params: { token: embedToken ?? '' } },
+    {
+      enabled: !!embedToken,
+      requestOptions: embedRequest,
+    },
+  );
 
   if (embedToken) {
     return {
@@ -31,21 +39,23 @@ export function useReportEmbedDashboard(dashboardId: number | undefined, embedTo
       isLoading: tokenQuery.isLoading,
       isPending: tokenQuery.isPending,
       refetch: tokenQuery.refetch,
-      data: tokenQuery.data ? ({
-        id: 0,
-        name: tokenQuery.data.name,
-        layout: tokenQuery.data.layout,
-        canvasLayout: tokenQuery.data.canvasLayout,
-        widgets: tokenQuery.data.widgets,
-        filters: tokenQuery.data.filters,
-        filterOptions: tokenQuery.data.filterOptions,
-        config: tokenQuery.data.config,
-        status: 'enabled',
-        lifecycleStatus: 'published',
-        revision: 1,
-        createdAt: '',
-        updatedAt: '',
-      }) : null,
+      data: tokenQuery.data
+        ? {
+            id: 0,
+            name: tokenQuery.data.name,
+            layout: tokenQuery.data.layout,
+            canvasLayout: tokenQuery.data.canvasLayout,
+            widgets: tokenQuery.data.widgets,
+            filters: tokenQuery.data.filters,
+            filterOptions: tokenQuery.data.filterOptions,
+            config: tokenQuery.data.config,
+            status: 'enabled',
+            lifecycleStatus: 'published',
+            revision: 1,
+            createdAt: '',
+            updatedAt: '',
+          }
+        : null,
     };
   }
 
@@ -69,8 +79,12 @@ export function useReportEmbedData(
   enabled = true,
 ) {
   const body: EmbedDataBody = { filters, widgetQueries };
-  return useApiQuery(reportPublicContract.embedData, { params: { token: embedToken ?? '' }, body }, {
-    enabled: enabled && !!embedToken,
-    requestOptions: embedRequest,
-  });
+  return useApiQuery(
+    reportPublicContract.embedData,
+    { params: { token: embedToken ?? '' }, body },
+    {
+      enabled: enabled && !!embedToken,
+      requestOptions: embedRequest,
+    },
+  );
 }

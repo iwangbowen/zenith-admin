@@ -29,5 +29,10 @@ export const announcementsExportDefinition = defineExport({
   columns,
   prepareQuery: async (query) => announcementListQuery.omit({ page: true, pageSize: true }).parse(query),
   countRows: async (query) => db.$count(announcements, buildAnnouncementsWhere(query)),
-  streamRows: async (query) => db.select().from(announcements).where(buildAnnouncementsWhere(query)).orderBy(desc(announcements.createdAt), desc(announcements.id)),
+  streamRows: async (query) =>
+    db
+      .select()
+      .from(announcements)
+      .where(buildAnnouncementsWhere(query))
+      .orderBy(desc(announcements.createdAt), desc(announcements.id)),
 });

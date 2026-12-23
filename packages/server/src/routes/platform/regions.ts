@@ -6,7 +6,8 @@ import { okBody, validationHook } from '../../lib/openapi-schemas';
 
 import { mountCrud } from '../_crud';
 import { lazyService } from '../../lib/lazy-service';
-const { listRegionTree, listRegionsFlat, createRegion, updateRegion, deleteRegion, getRegionBeforeAudit, getRegion } = lazyService(() => import('../../services/platform/regions.service'));
+const { listRegionTree, listRegionsFlat, createRegion, updateRegion, deleteRegion, getRegionBeforeAudit, getRegion } =
+  lazyService(() => import('../../services/platform/regions.service'));
 
 const regionsRouter = new OpenAPIHono({ defaultHook: validationHook });
 
@@ -40,10 +41,12 @@ const deleteRoute = defineContractRoute(regionContract.remove, {
   },
 });
 
-mountCrud(regionsRouter, regionContract,
-  { get: getRegion },
-  { exclude: ['create', 'update', 'remove'] },
-  [listRoute, flatRoute, createRegionRoute, updateRegionRoute, deleteRoute],
-);
+mountCrud(regionsRouter, regionContract, { get: getRegion }, { exclude: ['create', 'update', 'remove'] }, [
+  listRoute,
+  flatRoute,
+  createRegionRoute,
+  updateRegionRoute,
+  deleteRoute,
+]);
 
 export default regionsRouter;

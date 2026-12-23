@@ -15,10 +15,38 @@ import { currentMemberId } from '../../lib/member-context';
 import { getClientIp } from '../../lib/request-helpers';
 import { lazyService } from '../../lib/lazy-service';
 
-const { getPublicCmsInteractionById, submitCmsInteraction } = lazyService(() => import('../../services/cms/cms-interactions.service'));
-const { listContributableChannels, listMyContributions, getMyContribution, createContribution, updateMyContribution, deleteMyContribution } = lazyService(() => import('../../services/cms/cms-contribution.service'));
-const { likeContent, unlikeContent, favoriteContent, unfavoriteContent, getInteractionState, recordMemberView, listMyFavorites, listMyViewHistory, clearMyViewHistory, submitMemberComment, listMyComments, deleteMyComment } = lazyService(() => import('../../services/cms/cms-member-interaction.service'));
-const { cancelMyCmsSubscription, getMyCmsSubscriptionStatus, listMyCmsSubscriptions, subscribeCmsSubject, updateMyCmsSubscription } = lazyService(() => import('../../services/cms/cms-subscriptions.service'));
+const { getPublicCmsInteractionById, submitCmsInteraction } = lazyService(
+  () => import('../../services/cms/cms-interactions.service'),
+);
+const {
+  listContributableChannels,
+  listMyContributions,
+  getMyContribution,
+  createContribution,
+  updateMyContribution,
+  deleteMyContribution,
+} = lazyService(() => import('../../services/cms/cms-contribution.service'));
+const {
+  likeContent,
+  unlikeContent,
+  favoriteContent,
+  unfavoriteContent,
+  getInteractionState,
+  recordMemberView,
+  listMyFavorites,
+  listMyViewHistory,
+  clearMyViewHistory,
+  submitMemberComment,
+  listMyComments,
+  deleteMyComment,
+} = lazyService(() => import('../../services/cms/cms-member-interaction.service'));
+const {
+  cancelMyCmsSubscription,
+  getMyCmsSubscriptionStatus,
+  listMyCmsSubscriptions,
+  subscribeCmsSubject,
+  updateMyCmsSubscription,
+} = lazyService(() => import('../../services/cms/cms-subscriptions.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 
@@ -136,18 +164,19 @@ const subscribeRoute = defineContractRoute(memberCmsContract.subscribe, {
 
 const updateSubscriptionRoute = defineContractRoute(memberCmsContract.updateSubscription, {
   middleware: member,
-  handler: async (c) => c.json(okBody(await updateMyCmsSubscription(
-    c.req.valid('param').id,
-    c.req.valid('json').notificationEnabled,
-  ), '订阅已更新'), 200),
+  handler: async (c) =>
+    c.json(
+      okBody(
+        await updateMyCmsSubscription(c.req.valid('param').id, c.req.valid('json').notificationEnabled),
+        '订阅已更新',
+      ),
+      200,
+    ),
 });
 
 const cancelSubscriptionRoute = defineContractRoute(memberCmsContract.cancelSubscription, {
   middleware: member,
-  handler: async (c) => c.json(okBody(
-    await cancelMyCmsSubscription(c.req.valid('param').id),
-    '已取消订阅',
-  ), 200),
+  handler: async (c) => c.json(okBody(await cancelMyCmsSubscription(c.req.valid('param').id), '已取消订阅'), 200),
 });
 
 // ─── 评论会员化：会员提交评论 / 我的评论 ──────────────────────────────────────
@@ -156,7 +185,8 @@ const commentSubmitRoute = defineContractRoute(memberCmsContract.submitComment, 
   handler: async (c) => {
     const ip = getClientIp(c);
     await submitMemberComment(c.req.valid('param').id, c.req.valid('json'), {
-      ip, userAgent: c.req.header('user-agent')?.slice(0, 255) ?? null,
+      ip,
+      userAgent: c.req.header('user-agent')?.slice(0, 255) ?? null,
     });
     return c.json(okBody(null, '评论已提交，审核通过后显示'), 200);
   },
@@ -183,7 +213,10 @@ const deleteMyCommentRoute = defineContractRoute(memberCmsContract.removeComment
 const interactionSubmitRoute = defineContractRoute(memberCmsContract.submitInteraction, {
   middleware: [memberAuthMiddleware, idempotencyGuard({ ttlSeconds: 10 })],
   handler: async (c) => {
-    const interaction = requireRow(await getPublicCmsInteractionById(c.req.valid('param').id, c.req.valid('query').siteId), '互动问卷不存在');
+    const interaction = requireRow(
+      await getPublicCmsInteractionById(c.req.valid('param').id, c.req.valid('query').siteId),
+      '互动问卷不存在',
+    );
     const result = await submitCmsInteraction(interaction, c.req.valid('json'), {
       memberId: currentMemberId(),
       ip: getClientIp(c),
@@ -195,11 +228,30 @@ const interactionSubmitRoute = defineContractRoute(memberCmsContract.submitInter
 });
 
 router.openapiRoutes([
-  channelsRoute, listRoute, detailRoute, createRouteDef, updateRouteDef, deleteRouteDef,
-  interactionStateRoute, likeRoute, unlikeRoute, favoriteRoute, unfavoriteRoute, viewRoute,
-  favoritesListRoute, historyListRoute, clearHistoryRoute,
-  subscriptionsRoute, subscriptionStatusRoute, subscribeRoute, updateSubscriptionRoute, cancelSubscriptionRoute,
-  commentSubmitRoute, myCommentsRoute, deleteMyCommentRoute, interactionSubmitRoute,
+  channelsRoute,
+  listRoute,
+  detailRoute,
+  createRouteDef,
+  updateRouteDef,
+  deleteRouteDef,
+  interactionStateRoute,
+  likeRoute,
+  unlikeRoute,
+  favoriteRoute,
+  unfavoriteRoute,
+  viewRoute,
+  favoritesListRoute,
+  historyListRoute,
+  clearHistoryRoute,
+  subscriptionsRoute,
+  subscriptionStatusRoute,
+  subscribeRoute,
+  updateSubscriptionRoute,
+  cancelSubscriptionRoute,
+  commentSubmitRoute,
+  myCommentsRoute,
+  deleteMyCommentRoute,
+  interactionSubmitRoute,
 ] as const);
 
 export default router;

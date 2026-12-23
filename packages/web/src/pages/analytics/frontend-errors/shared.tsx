@@ -39,9 +39,15 @@ export function BreadcrumbTimeline({ breadcrumbs }: { readonly breadcrumbs: Erro
   return (
     <Timeline style={{ paddingLeft: 4 }}>
       {breadcrumbs.map((item, index) => (
-        <Timeline.Item key={`${item.timestamp}-${index}`} time={formatDateTime(item.timestamp)} type={item.level === 'error' || item.level === 'fatal' ? 'error' : 'default'}>
+        <Timeline.Item
+          key={`${item.timestamp}-${index}`}
+          time={formatDateTime(item.timestamp)}
+          type={item.level === 'error' || item.level === 'fatal' ? 'error' : 'default'}
+        >
           <Space spacing={6} wrap>
-            <Tag color="blue" size="small">{item.type}</Tag>
+            <Tag color="blue" size="small">
+              {item.type}
+            </Tag>
             <Text>{item.message}</Text>
           </Space>
           {item.data && <JsonBlock maxHeight={140} value={item.data} />}
@@ -65,12 +71,26 @@ export function TraceJumpButton({ event }: Readonly<{ event: Pick<ErrorEvent, 'c
   return (
     <>
       {hasPermission('system:trace:view') && (
-        <Button size="small" theme="borderless" type="primary" onClick={() => void navigate({ href: `/system/trace?correlationId=${encodeURIComponent(correlationId)}` })}>
+        <Button
+          size="small"
+          theme="borderless"
+          type="primary"
+          onClick={() => void navigate({ href: `/system/trace?correlationId=${encodeURIComponent(correlationId)}` })}
+        >
           查看服务端链路
         </Button>
       )}
       {hasPermission('system:exception-log:list') && (
-        <Button size="small" theme="borderless" type="primary" onClick={() => void navigate({ href: `/system/exception-logs?tab=events&correlationId=${encodeURIComponent(correlationId)}` })}>
+        <Button
+          size="small"
+          theme="borderless"
+          type="primary"
+          onClick={() =>
+            void navigate({
+              href: `/system/exception-logs?tab=events&correlationId=${encodeURIComponent(correlationId)}`,
+            })
+          }
+        >
           查看服务端异常
         </Button>
       )}

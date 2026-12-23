@@ -4,7 +4,11 @@
  */
 import type { ReportPrintContent, ReportPrintEntityKind, ReportPrintSheet } from '@zenith/shared/report';
 import type { WorkflowFormField, WorkflowPrintDatasetDescriptor } from '@zenith/shared/workflow';
-import { describeWorkflowPrintDatasets, generateWorkflowPrintContent, workflowPrintPageConfig } from '@zenith/shared/workflow';
+import {
+  describeWorkflowPrintDatasets,
+  generateWorkflowPrintContent,
+  workflowPrintPageConfig,
+} from '@zenith/shared/workflow';
 
 export interface EntityPrintCatalog {
   kind: ReportPrintEntityKind;
@@ -28,11 +32,22 @@ export function entityMainDatasetKey(catalog: EntityPrintCatalog): string {
 }
 
 /** 「从流程表单生成模板」：自动版式 + 页面配置，直接作为设计器工作簿种子 */
-export function buildEntityTemplateDraft(kind: ReportPrintEntityKind, fields: WorkflowFormField[]): { content: ReportPrintContent; sheets: ReportPrintSheet[] } {
+export function buildEntityTemplateDraft(
+  kind: ReportPrintEntityKind,
+  fields: WorkflowFormField[],
+): { content: ReportPrintContent; sheets: ReportPrintSheet[] } {
   void kind;
-  const content = generateWorkflowPrintContent(fields, { includeCc: true, includeComments: true, includeConsults: true, includeVerifyQr: true });
+  const content = generateWorkflowPrintContent(fields, {
+    includeCc: true,
+    includeComments: true,
+    includeConsults: true,
+    includeVerifyQr: true,
+  });
   const pageConfig = workflowPrintPageConfig();
-  const sheets = (content.sheets ?? []).map((sheet) => ({ ...sheet, pageConfig: { ...pageConfig, ...(sheet.pageConfig ?? {}) } }));
+  const sheets = (content.sheets ?? []).map((sheet) => ({
+    ...sheet,
+    pageConfig: { ...pageConfig, ...(sheet.pageConfig ?? {}) },
+  }));
   return { content: { ...content, sheets }, sheets };
 }
 
@@ -42,9 +57,11 @@ export function buildEntityTemplateDraft(kind: ReportPrintEntityKind, fields: Wo
 export function findInvalidEntityDatasetRef(content: ReportPrintContent, allowedKeys: Iterable<string>): string | null {
   const allowed = new Set(['main', ...[...allowedKeys].map((key) => key.toLowerCase())]);
   for (const sheet of content.sheets ?? []) {
-    if (sheet.datasetKey && !allowed.has(sheet.datasetKey.toLowerCase())) return `页签「${sheet.name}」引用了不存在的数据集 ${sheet.datasetKey}`;
+    if (sheet.datasetKey && !allowed.has(sheet.datasetKey.toLowerCase()))
+      return `页签「${sheet.name}」引用了不存在的数据集 ${sheet.datasetKey}`;
     for (const block of sheet.repeatBlocks ?? []) {
-      if (!allowed.has(block.datasetKey.toLowerCase())) return `重复块「${block.id}」引用了不存在的数据集 ${block.datasetKey}`;
+      if (!allowed.has(block.datasetKey.toLowerCase()))
+        return `重复块「${block.id}」引用了不存在的数据集 ${block.datasetKey}`;
     }
     for (const cell of sheet.grid.cells) {
       for (const key of [cell.datasetKey, cell.subreport?.datasetKey]) {

@@ -9,7 +9,8 @@ import * as z from 'zod';
  */
 
 /** EntityType 使用小写域名，并以点或短横线分隔层级，例如 `payment.order`。 */
-export const entityTypeSchema = z.string()
+export const entityTypeSchema = z
+  .string()
   .min(1)
   .max(96)
   .regex(/^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*$/)
@@ -18,7 +19,8 @@ export const entityTypeSchema = z.string()
 export type EntityType = z.infer<typeof entityTypeSchema>;
 
 /** 对象主键是不透明字符串，可表达数字 ID、UUID 或复合业务键。 */
-export const entityKeySchema = z.string()
+export const entityKeySchema = z
+  .string()
   .min(1)
   .max(128)
   .regex(/^[A-Za-z0-9][A-Za-z0-9._~-]*$/)
@@ -27,7 +29,8 @@ export const entityKeySchema = z.string()
 export type EntityKey = z.infer<typeof entityKeySchema>;
 
 /** 关系分组键使用命名空间，避免不同来源的分组发生碰撞。 */
-export const relationKeySchema = z.string()
+export const relationKeySchema = z
+  .string()
   .min(1)
   .max(128)
   .regex(/^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*$/)
@@ -36,10 +39,12 @@ export const relationKeySchema = z.string()
 export type RelationKey = z.infer<typeof relationKeySchema>;
 
 /** 跨域关联的稳定引用；不携带 tenant，租户始终由服务端上下文决定。 */
-export const entityRefSchema = z.object({
-  type: entityTypeSchema,
-  key: entityKeySchema,
-}).meta({ id: 'EntityRef' });
+export const entityRefSchema = z
+  .object({
+    type: entityTypeSchema,
+    key: entityKeySchema,
+  })
+  .meta({ id: 'EntityRef' });
 
 export type EntityRef = z.infer<typeof entityRefSchema>;
 
@@ -48,9 +53,11 @@ export const subjectRefRoleSchema = z.enum(SUBJECT_REF_ROLES).meta({ id: 'Subjec
 export type SubjectRefRole = z.infer<typeof subjectRefRoleSchema>;
 
 /** 审计 / 事件中对象的角色化引用。 */
-export const subjectRefSchema = entityRefSchema.extend({
-  role: subjectRefRoleSchema.default('related'),
-}).meta({ id: 'SubjectRef' });
+export const subjectRefSchema = entityRefSchema
+  .extend({
+    role: subjectRefRoleSchema.default('related'),
+  })
+  .meta({ id: 'SubjectRef' });
 
 export type SubjectRef = z.infer<typeof subjectRefSchema>;
 

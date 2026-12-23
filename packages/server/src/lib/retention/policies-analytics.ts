@@ -1,6 +1,12 @@
 import type { RetentionPolicyDefinition } from './types';
 import { db } from '../../db';
-import { analyticsEventRetention, analyticsErrorRetention, analyticsEventExpiry, purgeAnalyticsEvents, analyticsReplayRetention } from './policies-shared';
+import {
+  analyticsEventRetention,
+  analyticsErrorRetention,
+  analyticsEventExpiry,
+  purgeAnalyticsEvents,
+  analyticsReplayRetention,
+} from './policies-shared';
 import { sql } from 'drizzle-orm';
 
 export const ANALYTICS_POLICIES: readonly RetentionPolicyDefinition[] = [
@@ -13,8 +19,15 @@ export const ANALYTICS_POLICIES: readonly RetentionPolicyDefinition[] = [
     timeColumn: 'created_at',
     defaultDays: 180,
     perTenant: analyticsEventRetention,
-    mode: 'custom', run: purgeAnalyticsEvents,
-    previewPending: async days => { const where = await analyticsEventExpiry(days); const [row] = await db.execute<{ count: number }>(sql`select count(*)::int as count from user_events where ${where}`); return row?.count ?? 0; },
+    mode: 'custom',
+    run: purgeAnalyticsEvents,
+    previewPending: async (days) => {
+      const where = await analyticsEventExpiry(days);
+      const [row] = await db.execute<{ count: number }>(
+        sql`select count(*)::int as count from user_events where ${where}`,
+      );
+      return row?.count ?? 0;
+    },
     description: '原始埋点事件，增长最快的表之一；各租户可在数据分析设置中单独指定保留天数。',
   },
   {
@@ -39,7 +52,8 @@ export const ANALYTICS_POLICIES: readonly RetentionPolicyDefinition[] = [
       const { purgeOrphanErrorGroups } = await import('../../services/analytics/analytics-rollup.service');
       await purgeOrphanErrorGroups();
     },
-    description: '前端错误上报与服务端异常（异常日志）的事件明细，含堆栈与请求快照；各租户可单独指定前端错误保留天数，服务端异常归平台按全局天数清理。清理后同步回收无引用的错误分组。',
+    description:
+      '前端错误上报与服务端异常（异常日志）的事件明细，含堆栈与请求快照；各租户可单独指定前端错误保留天数，服务端异常归平台按全局天数清理。清理后同步回收无引用的错误分组。',
   },
   {
     key: 'replay_sessions',
@@ -88,5 +102,4 @@ export const ANALYTICS_POLICIES: readonly RetentionPolicyDefinition[] = [
     defaultDays: 90,
     description: '前端错误告警规则的触发记录。',
   },
-
 ];

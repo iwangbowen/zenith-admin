@@ -21,14 +21,29 @@ const snapshotPath = path.resolve(webSrc, '../../server/src/__snapshots__/app.co
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 const METHOD_MAP: Record<string, Method> = {
-  get: 'GET', post: 'POST', put: 'PUT', patch: 'PATCH', delete: 'DELETE', postForm: 'POST', download: 'GET', getBlob: 'GET',
+  get: 'GET',
+  post: 'POST',
+  put: 'PUT',
+  patch: 'PATCH',
+  delete: 'DELETE',
+  postForm: 'POST',
+  download: 'GET',
+  getBlob: 'GET',
 };
 
-const HOOK_CALL = /\b(?:request|memberRequest|approvalRequest)\.(get|post|put|delete|patch|postForm|download|getBlob)\s*(?:<[^()]*?>)?\(\s*/g;
+const HOOK_CALL =
+  /\b(?:request|memberRequest|approvalRequest)\.(get|post|put|delete|patch|postForm|download|getBlob)\s*(?:<[^()]*?>)?\(\s*/g;
 const MOCK_CALL = /\bhttp\.(get|post|put|delete|patch)\(\s*/g;
 
-interface ServerRoute { method: Method; segments: string[] }
-interface CallSite { method: Method; path: string; file: string }
+interface ServerRoute {
+  method: Method;
+  segments: string[];
+}
+interface CallSite {
+  method: Method;
+  path: string;
+  file: string;
+}
 
 function loadServerRoutes(): ServerRoute[] {
   const snap = fs.readFileSync(snapshotPath, 'utf8');
@@ -54,9 +69,23 @@ function readLiteral(src: string, index: number): string | null {
   let depth = 0;
   for (let i = index + 1; i < src.length; i++) {
     const ch = src[i];
-    if (quote === '`' && ch === '$' && src[i + 1] === '{') { depth++; out += '${'; i++; continue; }
-    if (depth > 0) { if (ch === '{') depth++; else if (ch === '}') depth--; out += ch; continue; }
-    if (ch === '\\') { out += src[i + 1]; i++; continue; }
+    if (quote === '`' && ch === '$' && src[i + 1] === '{') {
+      depth++;
+      out += '${';
+      i++;
+      continue;
+    }
+    if (depth > 0) {
+      if (ch === '{') depth++;
+      else if (ch === '}') depth--;
+      out += ch;
+      continue;
+    }
+    if (ch === '\\') {
+      out += src[i + 1];
+      i++;
+      continue;
+    }
     if (ch === quote) return out;
     out += ch;
   }
@@ -72,7 +101,10 @@ function maskHoles(raw: string): string {
       let j = i + 1;
       for (; j < raw.length; j++) {
         if (raw[j] === '{') depth++;
-        else if (raw[j] === '}') { depth--; if (depth === 0) break; }
+        else if (raw[j] === '}') {
+          depth--;
+          if (depth === 0) break;
+        }
       }
       out += '${}';
       i = j;
@@ -107,10 +139,15 @@ export function normalizePath(raw: string): string {
 
 function matches(routes: ServerRoute[], method: Method, webPath: string): boolean {
   const segments = webPath.split('/').slice(1);
-  return routes.some((route) =>
-    route.method === method
-    && route.segments.length === segments.length
-    && route.segments.every((serverSeg, i) => serverSeg.startsWith(':') || serverSeg === '*' || segments[i] === ':p' || serverSeg === segments[i]));
+  return routes.some(
+    (route) =>
+      route.method === method &&
+      route.segments.length === segments.length &&
+      route.segments.every(
+        (serverSeg, i) =>
+          serverSeg.startsWith(':') || serverSeg === '*' || segments[i] === ':p' || serverSeg === segments[i],
+      ),
+  );
 }
 
 function scan(dir: string, callPattern: RegExp, skip?: (file: string) => boolean): CallSite[] {
@@ -119,7 +156,11 @@ function scan(dir: string, callPattern: RegExp, skip?: (file: string) => boolean
     const rel = path.relative(webSrc, file).replaceAll('\\', '/');
     if (skip?.(rel)) continue;
     // 去掉注释行（JSDoc 示例里的 request.get(...) 不是真实调用）
-    const src = fs.readFileSync(file, 'utf8').split('\n').filter((line) => !/^\s*(\/\/|\*|\/\*)/.test(line)).join('\n');
+    const src = fs
+      .readFileSync(file, 'utf8')
+      .split('\n')
+      .filter((line) => !/^\s*(\/\/|\*|\/\*)/.test(line))
+      .join('\n');
     for (const m of src.matchAll(callPattern)) {
       const literal = readLiteral(src, m.index + m[0].length);
       if (literal === null || !literal.startsWith('/api')) continue;
@@ -168,6 +209,8 @@ describe('normalizePath', () => {
     expect(normalizePath('/api/a/${id}/items${toQueryString({ page })}')).toBe('/api/a/:p/items');
     expect(normalizePath('/api/workflows/engine/jobs/batch-${action}')).toBe('/api/workflows/engine/jobs/:p');
     expect(normalizePath('/api/roles/:id/menus')).toBe('/api/roles/:p/menus');
-    expect(normalizePath("/api/log-files/${encodeURIComponent(filename ?? '')}/content${toQueryString(params)}")).toBe('/api/log-files/:p/content');
+    expect(normalizePath("/api/log-files/${encodeURIComponent(filename ?? '')}/content${toQueryString(params)}")).toBe(
+      '/api/log-files/:p/content',
+    );
   });
 });

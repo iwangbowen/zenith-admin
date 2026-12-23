@@ -25,7 +25,9 @@ const listLogsRoute = defineContractRoute(iotForwardRuleContract.logs, {
   handler: async (c) => c.json(okBody(await listIotForwardLogs(c.req.valid('query'))), 200),
 });
 
-mountCrud(iotForwardRulesRouter, iotForwardRuleContract,
+mountCrud(
+  iotForwardRulesRouter,
+  iotForwardRuleContract,
   {
     list: listIotForwardRules,
     get: async (id: number) => mapIotForwardRule(await ensureIotForwardRuleExists(id)),

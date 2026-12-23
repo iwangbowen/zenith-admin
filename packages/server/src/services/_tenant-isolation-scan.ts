@@ -26,7 +26,8 @@ export interface TenantIsolationFinding {
 const SRC = join(import.meta.dirname, '..');
 const SCHEMA_DIR = join(SRC, 'db/schema');
 const FUNCTION_NODE_TYPES = new Set(['FunctionDeclaration', 'FunctionExpression', 'ArrowFunctionExpression']);
-const isFunctionLike = (node: AstNode | null | undefined): node is AstNode => !!node && FUNCTION_NODE_TYPES.has(node.type);
+const isFunctionLike = (node: AstNode | null | undefined): node is AstNode =>
+  !!node && FUNCTION_NODE_TYPES.has(node.type);
 
 function listFiles(dir: string): string[] {
   const out: string[] = [];
@@ -61,11 +62,19 @@ const text = (n: AstNode, src: string) => nodeText(src, n);
 
 /** where(...) 所在链式调用的根表：db.select().from(T) / db.update(T) / db.delete(T) */
 function rootTable(whereCall: AstNode): string | null {
-  let node: AstNode | null = whereCall.callee?.type === 'MemberExpression' && !whereCall.callee.computed && whereCall.callee.property?.type === 'Identifier'
-    ? whereCall.callee.object
-    : null;
+  let node: AstNode | null =
+    whereCall.callee?.type === 'MemberExpression' &&
+    !whereCall.callee.computed &&
+    whereCall.callee.property?.type === 'Identifier'
+      ? whereCall.callee.object
+      : null;
   while (node) {
-    if (node.type === 'CallExpression' && node.callee?.type === 'MemberExpression' && !node.callee.computed && node.callee.property?.type === 'Identifier') {
+    if (
+      node.type === 'CallExpression' &&
+      node.callee?.type === 'MemberExpression' &&
+      !node.callee.computed &&
+      node.callee.property?.type === 'Identifier'
+    ) {
       const name = node.callee.property.name;
       if (name === 'from' || name === 'update' || name === 'delete') {
         const arg = node.arguments?.[0];
@@ -120,9 +129,11 @@ function paramInfo(fn: AstNode | null, src: string): Map<string, string> {
   return map;
 }
 
-const INPUT_TYPE_RE = /Input\b|Query\b|Body\b|Payload\b|Params\b|QueryOutputOf|BodyOutputOf|z\.(infer|output)|Dto\b|Options\b/;
+const INPUT_TYPE_RE =
+  /Input\b|Query\b|Body\b|Payload\b|Params\b|QueryOutputOf|BodyOutputOf|z\.(infer|output)|Dto\b|Options\b/;
 const INPUT_NAME_RE = /^(input|data|q|query|body|payload|params|dto|patch|opts|options|filters?)$/;
-const ROW_TYPE_RE = /Row\b|\$inferSelect|Entity\b|Session\b|Node\b|Share\b|Job\b|Rule\b|Snapshot\b|Context\b|Record<|Map<|Set</;
+const ROW_TYPE_RE =
+  /Row\b|\$inferSelect|Entity\b|Session\b|Node\b|Share\b|Job\b|Rule\b|Snapshot\b|Context\b|Record<|Map<|Set</;
 
 /** 是否为「请求侧 id」：原始类型入参（id / xxxId / ids），或入参对象（input / query / body …）的属性 */
 function isRequestSideValue(expr: AstNode, params: Map<string, string>): boolean {
@@ -139,7 +150,12 @@ function isRequestSideValue(expr: AstNode, params: Map<string, string>): boolean
     if (t === undefined) return false;
     return INPUT_NAME_RE.test(n.name) || INPUT_TYPE_RE.test(t);
   }
-  if (expr.type === 'CallExpression' && expr.callee?.type === 'Identifier' && expr.callee.name === 'Number' && expr.arguments?.[0]) {
+  if (
+    expr.type === 'CallExpression' &&
+    expr.callee?.type === 'Identifier' &&
+    expr.callee.name === 'Number' &&
+    expr.arguments?.[0]
+  ) {
     return isRequestSideValue(expr.arguments[0], params);
   }
   return false;
@@ -149,9 +165,22 @@ function isRequestSideValue(expr: AstNode, params: Map<string, string>): boolean
 function idFilters(exprNode: AstNode, table: string): AstNode[] {
   const out: AstNode[] = [];
   const visit = (n: AstNode) => {
-    if (n.type === 'CallExpression' && n.callee?.type === 'Identifier' && (n.callee.name === 'eq' || n.callee.name === 'inArray') && n.arguments?.length === 2) {
+    if (
+      n.type === 'CallExpression' &&
+      n.callee?.type === 'Identifier' &&
+      (n.callee.name === 'eq' || n.callee.name === 'inArray') &&
+      n.arguments?.length === 2
+    ) {
       const a = n.arguments[0];
-      if (a?.type === 'MemberExpression' && !a.computed && a.object?.type === 'Identifier' && a.object.name === table && a.property?.type === 'Identifier' && a.property.name === 'id') out.push(n.arguments[1]);
+      if (
+        a?.type === 'MemberExpression' &&
+        !a.computed &&
+        a.object?.type === 'Identifier' &&
+        a.object.name === table &&
+        a.property?.type === 'Identifier' &&
+        a.property.name === 'id'
+      )
+        out.push(n.arguments[1]);
     }
     forEachAstChild(n, visit);
   };
@@ -164,11 +193,23 @@ const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 function bodyHasGuard(fnText: string, table: string, idText: string): boolean {
   const t = escapeRe(table);
   if (table === 'asyncTasks' && /\basyncTaskScopedWhere\(/.test(fnText)) return true;
-  if (new RegExp(`tenantScope\\(\\s*${t}\\s*\\)|tenantCondition\\(\\s*${t}\\s*,|\\b${t}\\.tenantId\\b|ScopedWhere\\(\\s*${t}\\b|scopedWhere\\(\\s*${t}\\b`).test(fnText)) return true;
-  if (/\.(whereId|ensure|scope)\(/.test(fnText) || /Service\.(get|update|remove|removeMany)\(/.test(fnText)) return true;
-  if (new RegExp(`\\b${t}\\.(userId|ownerId|createdBy|consulteeId|principalId|memberId)\\b`).test(fnText) || /\.(userId|ownerId|createdBy|consulteeId|principalId) !==? /.test(fnText)) return true;
+  if (
+    new RegExp(
+      `tenantScope\\(\\s*${t}\\s*\\)|tenantCondition\\(\\s*${t}\\s*,|\\b${t}\\.tenantId\\b|ScopedWhere\\(\\s*${t}\\b|scopedWhere\\(\\s*${t}\\b`,
+    ).test(fnText)
+  )
+    return true;
+  if (/\.(whereId|ensure|scope)\(/.test(fnText) || /Service\.(get|update|remove|removeMany)\(/.test(fnText))
+    return true;
+  if (
+    new RegExp(`\\b${t}\\.(userId|ownerId|createdBy|consulteeId|principalId|memberId)\\b`).test(fnText) ||
+    /\.(userId|ownerId|createdBy|consulteeId|principalId) !==? /.test(fnText)
+  )
+    return true;
   const idEsc = escapeRe(idText);
-  return new RegExp(`\\b(ensure|assert|require|check|load|verify|authorize|resolve|getOwn|get[A-Za-z0-9_]*Or404|get[A-Za-z0-9_]*ForUpdate)[A-Za-z0-9_]*\\(\\s*(?:[^()]*,\\s*)?${idEsc}\\s*[,)]`).test(fnText);
+  return new RegExp(
+    `\\b(ensure|assert|require|check|load|verify|authorize|resolve|getOwn|get[A-Za-z0-9_]*Or404|get[A-Za-z0-9_]*ForUpdate)[A-Za-z0-9_]*\\(\\s*(?:[^()]*,\\s*)?${idEsc}\\s*[,)]`,
+  ).test(fnText);
 }
 
 function localInit(name: string, fn: AstNode | null): AstNode | null {
@@ -198,7 +239,11 @@ export function scanTenantIsolation(): TenantIsolationFinding[] {
 
     const topFns = new Map<string, AstNode>();
     for (const statement of program.body) {
-      const st = (statement.type === 'ExportNamedDeclaration' || statement.type === 'ExportDefaultDeclaration') && statement.declaration ? statement.declaration : statement;
+      const st =
+        (statement.type === 'ExportNamedDeclaration' || statement.type === 'ExportDefaultDeclaration') &&
+        statement.declaration
+          ? statement.declaration
+          : statement;
       if (st.type === 'FunctionDeclaration' && st.id?.type === 'Identifier') topFns.set(st.id.name, st);
       if (st.type === 'VariableDeclaration') {
         for (const d of st.declarations ?? []) {
@@ -212,7 +257,12 @@ export function scanTenantIsolation(): TenantIsolationFinding[] {
       if (isFunctionLike(node)) fnParents.set(node, parent);
       let table: string | null = null;
       let whereArg: AstNode | null = null;
-      if (node.type === 'CallExpression' && node.callee?.type === 'MemberExpression' && !node.callee.computed && node.callee.property?.type === 'Identifier') {
+      if (
+        node.type === 'CallExpression' &&
+        node.callee?.type === 'MemberExpression' &&
+        !node.callee.computed &&
+        node.callee.property?.type === 'Identifier'
+      ) {
         const callee = node.callee;
         if (callee.property.name === 'where' && node.arguments?.length === 1) {
           table = rootTable(node);
@@ -220,13 +270,26 @@ export function scanTenantIsolation(): TenantIsolationFinding[] {
         } else if (callee.property.name === 'findFirst' || callee.property.name === 'findMany') {
           // 关系查询 API：db.query.<table>.findFirst({ where })
           const queryTable = callee.object;
-          if (queryTable?.type === 'MemberExpression' && !queryTable.computed && queryTable.property?.type === 'Identifier'
-            && queryTable.object?.type === 'MemberExpression' && !queryTable.object.computed
-            && queryTable.object.property?.type === 'Identifier' && queryTable.object.property.name === 'query') {
+          if (
+            queryTable?.type === 'MemberExpression' &&
+            !queryTable.computed &&
+            queryTable.property?.type === 'Identifier' &&
+            queryTable.object?.type === 'MemberExpression' &&
+            !queryTable.object.computed &&
+            queryTable.object.property?.type === 'Identifier' &&
+            queryTable.object.property.name === 'query'
+          ) {
             table = queryTable.property.name;
             const arg = node.arguments?.[0];
             if (arg?.type === 'ObjectExpression') {
-              const whereProp = arg.properties.find((p: AstNode) => p.type === 'Property' && !p.shorthand && !p.method && p.key?.type === 'Identifier' && p.key.name === 'where');
+              const whereProp = arg.properties.find(
+                (p: AstNode) =>
+                  p.type === 'Property' &&
+                  !p.shorthand &&
+                  !p.method &&
+                  p.key?.type === 'Identifier' &&
+                  p.key.name === 'where',
+              );
               whereArg = whereProp?.value ?? null;
             }
           }
@@ -262,4 +325,5 @@ export function scanTenantIsolation(): TenantIsolationFinding[] {
   return findings;
 }
 
-export const findingKey = (f: Pick<TenantIsolationFinding, 'file' | 'fn' | 'table'>) => `${f.file} :: ${f.fn} :: ${f.table}`;
+export const findingKey = (f: Pick<TenantIsolationFinding, 'file' | 'fn' | 'table'>) =>
+  `${f.file} :: ${f.fn} :: ${f.table}`;

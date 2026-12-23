@@ -83,7 +83,7 @@ export default function WorkflowLaunchpadPage() {
       categoryColor: cid === UNCATEGORIZED ? null : (categoryColor.get(cid) ?? null),
       defs,
     }));
-  // oxlint-disable-next-line react/exhaustive-deps
+    // oxlint-disable-next-line react/exhaustive-deps
   }, [definitions, activeKeyword, categoryName, categoryColor, pinyinReady]);
 
   const openApply = (def: WorkflowDefinition) => {
@@ -106,13 +106,22 @@ export default function WorkflowLaunchpadPage() {
     const launchSnapshot = launchFormRef.current?.getSnapshot();
     if (!launchSnapshot) return;
     const icon = selectedDef.customForm?.icon ?? selectedDef.categoryIcon ?? 'Send';
-    leaveGuard.allowNavigation(() => void navigate({ href: `/workflow/launch/${selectedDef.id}`, state: toHistoryState({ tabTitle: `发起：${selectedDef.name}`, tabIcon: icon, launchSnapshot }) }));
+    leaveGuard.allowNavigation(
+      () =>
+        void navigate({
+          href: `/workflow/launch/${selectedDef.id}`,
+          state: toHistoryState({ tabTitle: `发起：${selectedDef.name}`, tabIcon: icon, launchSnapshot }),
+        }),
+    );
     closeApply();
   };
 
   const handleSubmit = async (asDraft: boolean) => {
     if (!selectedDef) return;
-    const result = await launchFormRef.current?.collectFormData({ requireInitiatorApprovers: !asDraft, validateForm: !asDraft });
+    const result = await launchFormRef.current?.collectFormData({
+      requireInitiatorApprovers: !asDraft,
+      validateForm: !asDraft,
+    });
     if (!result) return;
     const { values, formData } = result;
     const mutation = asDraft ? draftMutation : launchMutation;
@@ -142,17 +151,28 @@ export default function WorkflowLaunchpadPage() {
       type="button"
       onClick={() => openApply(def)}
       style={{
-        display: 'block', width: '100%', padding: 0, border: 'none',
-        background: 'transparent', textAlign: 'left', cursor: 'pointer',
-        font: 'inherit', color: 'inherit',
+        display: 'block',
+        width: '100%',
+        padding: 0,
+        border: 'none',
+        background: 'transparent',
+        textAlign: 'left',
+        cursor: 'pointer',
+        font: 'inherit',
+        color: 'inherit',
       }}
     >
       <Card shadows="hover" bodyStyle={{ padding: 16 }}>
         <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12, width: '100%' }}>
           <div
             style={{
-              width: 40, height: 40, borderRadius: 'var(--semi-border-radius-medium)', flexShrink: 0,
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
+              width: 40,
+              height: 40,
+              borderRadius: 'var(--semi-border-radius-medium)',
+              flexShrink: 0,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
               background: def.categoryColor ?? 'var(--semi-color-primary)',
               color: '#fff',
             }}
@@ -160,7 +180,9 @@ export default function WorkflowLaunchpadPage() {
             <Send size={20} />
           </div>
           <div style={{ minWidth: 0, flex: 1 }}>
-            <Typography.Text strong ellipsis={{ showTooltip: true }} style={{ display: 'block' }}>{def.name}</Typography.Text>
+            <Typography.Text strong ellipsis={{ showTooltip: true }} style={{ display: 'block' }}>
+              {def.name}
+            </Typography.Text>
             <Typography.Paragraph
               type="tertiary"
               size="small"
@@ -180,11 +202,21 @@ export default function WorkflowLaunchpadPage() {
       return <PageLoading inline />;
     }
     if (definitionsQuery.isError) {
-      return <Empty title="流程加载失败" description="请重试获取可发起的流程" style={{ padding: 60 }}><Button loading={loading} onClick={() => void definitionsQuery.refetch()}>重试</Button></Empty>;
+      return (
+        <Empty title="流程加载失败" description="请重试获取可发起的流程" style={{ padding: 60 }}>
+          <Button loading={loading} onClick={() => void definitionsQuery.refetch()}>
+            重试
+          </Button>
+        </Empty>
+      );
     }
     if (grouped.length === 0) {
       if (activeKeyword.trim() && definitions.length > 0) {
-        return <Empty title="没有匹配的流程" description="请调整关键词，或清空搜索查看全部流程" style={{ padding: 60 }}><Button onClick={handleReset}>清空搜索</Button></Empty>;
+        return (
+          <Empty title="没有匹配的流程" description="请调整关键词，或清空搜索查看全部流程" style={{ padding: 60 }}>
+            <Button onClick={handleReset}>清空搜索</Button>
+          </Empty>
+        );
       }
       // 有流程管理权限的用户直接引导去发布，普通成员提示联系管理员
       const canManage = hasPermission('workflow:definition:create') || hasPermission('workflow:definition:publish');
@@ -210,18 +242,20 @@ export default function WorkflowLaunchpadPage() {
           <div key={group.categoryId} style={{ marginBottom: 24 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               {group.categoryColor && (
-                <span style={{ width: 8, height: 8, borderRadius: '50%', background: group.categoryColor, flexShrink: 0 }} />
+                <span
+                  style={{ width: 8, height: 8, borderRadius: '50%', background: group.categoryColor, flexShrink: 0 }}
+                />
               )}
-              <Typography.Title heading={6} style={{ margin: '8px 0 12px' }}>{group.categoryName}</Typography.Title>
+              <Typography.Title heading={6} style={{ margin: '8px 0 12px' }}>
+                {group.categoryName}
+              </Typography.Title>
             </div>
             <List
               grid={{ gutter: 12, xs: 24, sm: 12, md: 8, lg: 6, xl: 6, xxl: 4 }}
               dataSource={group.defs}
               split={false}
               renderItem={(def) => (
-                <List.Item style={{ padding: '0 0 12px', display: 'block' }}>
-                  {renderDefinitionCard(def)}
-                </List.Item>
+                <List.Item style={{ padding: '0 0 12px', display: 'block' }}>{renderDefinitionCard(def)}</List.Item>
               )}
             />
           </div>
@@ -247,19 +281,19 @@ export default function WorkflowLaunchpadPage() {
         onCancel={requestCloseApply}
         variant="split"
         footerLeft={
-          <Button
-            theme="borderless"
-            icon={<ExternalLink size={14} />}
-            onClick={openFullPage}
-          >
+          <Button theme="borderless" icon={<ExternalLink size={14} />} onClick={openFullPage}>
             在新页签打开
           </Button>
         }
         footerRight={
           <Space>
             <Button onClick={requestCloseApply}>取消</Button>
-            <Button loading={savingDraft} disabled={submitting} onClick={() => void handleSubmit(true)}>保存草稿</Button>
-            <Button type="primary" loading={submitting} disabled={savingDraft} onClick={() => void handleSubmit(false)}>提交</Button>
+            <Button loading={savingDraft} disabled={submitting} onClick={() => void handleSubmit(true)}>
+              保存草稿
+            </Button>
+            <Button type="primary" loading={submitting} disabled={savingDraft} onClick={() => void handleSubmit(false)}>
+              提交
+            </Button>
           </Space>
         }
       >

@@ -19,7 +19,8 @@ export const aiProviderKeys = {
   /** 聊天可用模型（aiChatModelContract.list）由启用中的供应商配置派生 */
   chatModels: contractKey(aiChatModelContract.list),
   catalog: contractKey(aiProviderContract.catalog),
-  catalogModels: (providerId: string | undefined) => contractKey(aiProviderContract.catalogModels, { params: { providerId: providerId ?? '' } }),
+  catalogModels: (providerId: string | undefined) =>
+    contractKey(aiProviderContract.catalogModels, { params: { providerId: providerId ?? '' } }),
 };
 
 /** 配置列表不分页，关键词筛选由页面在本地完成 */
@@ -40,9 +41,13 @@ export function useAiChatModels() {
 }
 
 export function useAiProviderDetail(id: number | undefined, enabled = true) {
-  return useApiQuery(aiProviderContract.detail, { params: { id: id ?? 0 } }, {
-    enabled: enabled && id !== undefined,
-  });
+  return useApiQuery(
+    aiProviderContract.detail,
+    { params: { id: id ?? 0 } },
+    {
+      enabled: enabled && id !== undefined,
+    },
+  );
 }
 
 /** 无 id 走创建，有 id 走更新；聊天可用模型由启用中的供应商配置派生，改动后必须回源 */
@@ -96,8 +101,12 @@ export function useAiProviderCatalog(options?: { enabled?: boolean }) {
 
 /** 目录内某服务商的模型清单（custom 服务商无目录，不发请求） */
 export function useAiCatalogModels(providerId: string | undefined, options?: { enabled?: boolean }) {
-  return useApiQuery(aiProviderContract.catalogModels, { params: { providerId: providerId ?? '' } }, {
-    staleTime: LOOKUP_STALE_TIME,
-    enabled: (options?.enabled ?? true) && !!providerId && providerId !== 'custom',
-  });
+  return useApiQuery(
+    aiProviderContract.catalogModels,
+    { params: { providerId: providerId ?? '' } },
+    {
+      staleTime: LOOKUP_STALE_TIME,
+      enabled: (options?.enabled ?? true) && !!providerId && providerId !== 'custom',
+    },
+  );
 }

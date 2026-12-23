@@ -24,7 +24,11 @@ export default function WorkflowInstancePage() {
 
   useTabMeta({
     title: data?.title ?? '流程详情',
-    icon: data?.definitionSnapshot?.customForm?.icon ?? definition?.customForm?.icon ?? definition?.categoryIcon ?? 'FileText',
+    icon:
+      data?.definitionSnapshot?.customForm?.icon ??
+      definition?.customForm?.icon ??
+      definition?.categoryIcon ??
+      'FileText',
   });
 
   if (loading && !data) {

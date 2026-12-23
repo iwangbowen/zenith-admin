@@ -5,7 +5,17 @@ import { ErrorResponse, jsonContent, okBody, validationHook } from '../../lib/op
 
 import { mountCrud } from '../_crud';
 import { lazyService } from '../../lib/lazy-service';
-const { listPrintTemplates, getPrintTemplate, createPrintTemplate, updatePrintTemplate, deletePrintTemplate, renderPrintTemplate, batchSetPrintTemplateStatus, clonePrintTemplate, listPrintTemplateLookup } = lazyService(() => import('../../services/report/report-print.service'));
+const {
+  listPrintTemplates,
+  getPrintTemplate,
+  createPrintTemplate,
+  updatePrintTemplate,
+  deletePrintTemplate,
+  renderPrintTemplate,
+  batchSetPrintTemplateStatus,
+  clonePrintTemplate,
+  listPrintTemplateLookup,
+} = lazyService(() => import('../../services/report/report-print.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 
@@ -27,10 +37,13 @@ const renderRoute = defineContractRoute(reportPrintContract.render, {
 });
 
 const cloneRoute = defineContractRoute(reportPrintContract.clone, {
-  handler: async (c) => c.json(okBody(await clonePrintTemplate(c.req.valid('param').id, c.req.valid('json')), '复制成功'), 200),
+  handler: async (c) =>
+    c.json(okBody(await clonePrintTemplate(c.req.valid('param').id, c.req.valid('json')), '复制成功'), 200),
 });
 
-mountCrud(router, reportPrintContract,
+mountCrud(
+  router,
+  reportPrintContract,
   {
     list: listPrintTemplates,
     get: getPrintTemplate,

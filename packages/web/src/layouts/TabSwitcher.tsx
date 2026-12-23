@@ -42,19 +42,36 @@ function TabIconTile({ title, iconName }: Readonly<{ title: string; iconName?: s
   return (
     <span
       style={{
-        width: 28, height: 28, borderRadius: 'var(--semi-border-radius-medium)', flexShrink: 0,
-        display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-        background: 'var(--semi-color-fill-0)', color: 'var(--semi-color-text-1)',
+        width: 28,
+        height: 28,
+        borderRadius: 'var(--semi-border-radius-medium)',
+        flexShrink: 0,
+        display: 'inline-flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        background: 'var(--semi-color-fill-0)',
+        color: 'var(--semi-color-text-1)',
       }}
     >
-      {iconName
-        ? renderLucideIcon(iconName, 14)
-        : <span style={{ fontSize: 13, fontWeight: 600 }}>{title.slice(0, 1)}</span>}
+      {iconName ? (
+        renderLucideIcon(iconName, 14)
+      ) : (
+        <span style={{ fontSize: 13, fontWeight: 600 }}>{title.slice(0, 1)}</span>
+      )}
     </span>
   );
 }
 
-export function TabSwitcher({ tabs, activeKey, onNavigate, onClose, resolveIcon, recentlyClosed = [], onReopen, vertical = false }: TabSwitcherProps) {
+export function TabSwitcher({
+  tabs,
+  activeKey,
+  onNavigate,
+  onClose,
+  resolveIcon,
+  recentlyClosed = [],
+  onReopen,
+  vertical = false,
+}: TabSwitcherProps) {
   useLucideIconVersion();
   const [visible, setVisible] = useState(false);
   const [search, setSearch] = useState('');
@@ -95,7 +112,7 @@ export function TabSwitcher({ tabs, activeKey, onNavigate, onClose, resolveIcon,
       setFocusedIdx(Math.max(0, idx));
       setTimeout(() => inputRef.current?.focus(), 50);
     }
-  // oxlint-disable-next-line react/exhaustive-deps
+    // oxlint-disable-next-line react/exhaustive-deps
   }, [visible]);
 
   // search 变化时重置 focus
@@ -103,20 +120,26 @@ export function TabSwitcher({ tabs, activeKey, onNavigate, onClose, resolveIcon,
     setFocusedIdx(0);
   }, [search]);
 
-  const handleKeyDown = useCallback((e: React.KeyboardEvent) => {
-    if (e.key === 'ArrowDown') {
-      e.preventDefault();
-      setFocusedIdx((i) => Math.min(i + 1, filtered.length - 1));
-    } else if (e.key === 'ArrowUp') {
-      e.preventDefault();
-      setFocusedIdx((i) => Math.max(i - 1, 0));
-    } else if (e.key === 'Enter') {
-      const tab = filtered[focusedIdx];
-      if (tab) { onNavigate(tab.key); setVisible(false); }
-    } else if (e.key === 'Escape') {
-      setVisible(false);
-    }
-  }, [filtered, focusedIdx, onNavigate]);
+  const handleKeyDown = useCallback(
+    (e: React.KeyboardEvent) => {
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        setFocusedIdx((i) => Math.min(i + 1, filtered.length - 1));
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        setFocusedIdx((i) => Math.max(i - 1, 0));
+      } else if (e.key === 'Enter') {
+        const tab = filtered[focusedIdx];
+        if (tab) {
+          onNavigate(tab.key);
+          setVisible(false);
+        }
+      } else if (e.key === 'Escape') {
+        setVisible(false);
+      }
+    },
+    [filtered, focusedIdx, onNavigate],
+  );
 
   // 滚动高亮项进入视野
   useEffect(() => {
@@ -146,8 +169,11 @@ export function TabSwitcher({ tabs, activeKey, onNavigate, onClose, resolveIcon,
           transition: 'background 0.1s',
         }}
         onMouseEnter={() => setFocusedIdx(idx)}
-        onClick={() => { onNavigate(tab.key); setVisible(false); }}
-        main={(
+        onClick={() => {
+          onNavigate(tab.key);
+          setVisible(false);
+        }}
+        main={
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, flex: 1, minWidth: 0 }}>
             <TabIconTile title={tab.title} iconName={iconName} />
             <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 1 }}>
@@ -163,7 +189,7 @@ export function TabSwitcher({ tabs, activeKey, onNavigate, onClose, resolveIcon,
               </Typography.Text>
             </span>
           </span>
-        )}
+        }
         extra={
           tab.closable ? (
             <Button
@@ -202,7 +228,7 @@ export function TabSwitcher({ tabs, activeKey, onNavigate, onClose, resolveIcon,
           gap: 8,
         }}
         onClick={() => onReopen?.(tab.key)}
-        main={(
+        main={
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, flex: 1, minWidth: 0 }}>
             <TabIconTile title={tab.title} iconName={iconName} />
             <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 1 }}>
@@ -214,7 +240,7 @@ export function TabSwitcher({ tabs, activeKey, onNavigate, onClose, resolveIcon,
               </Typography.Text>
             </span>
           </span>
-        )}
+        }
       />
     );
   };
@@ -227,7 +253,11 @@ export function TabSwitcher({ tabs, activeKey, onNavigate, onClose, resolveIcon,
           ref={inputRef}
           size="small"
           prefix={<Search size={13} />}
-          suffix={<kbd style={{ fontSize: 11, color: 'var(--semi-color-text-2)', fontFamily: 'inherit' }}>{switcherBinding ? formatForDisplay(switcherBinding) : ''}</kbd>}
+          suffix={
+            <kbd style={{ fontSize: 11, color: 'var(--semi-color-text-2)', fontFamily: 'inherit' }}>
+              {switcherBinding ? formatForDisplay(switcherBinding) : ''}
+            </kbd>
+          }
           placeholder="搜索标签页"
           value={search}
           onChange={setSearch}
@@ -238,20 +268,19 @@ export function TabSwitcher({ tabs, activeKey, onNavigate, onClose, resolveIcon,
 
       {/* 打开的标签页 */}
       <div style={{ padding: '6px 12px 2px' }}>
-        <Typography.Text type="tertiary" style={{ fontSize: 12 }}>打开的标签页</Typography.Text>
+        <Typography.Text type="tertiary" style={{ fontSize: 12 }}>
+          打开的标签页
+        </Typography.Text>
       </div>
       <div ref={listRef} style={{ maxHeight: 300, overflowY: 'auto' }}>
         {filtered.length === 0 ? (
           <div style={{ padding: '12px 16px', textAlign: 'center' }}>
-            <Typography.Text type="tertiary" size="small">没有匹配的标签页</Typography.Text>
+            <Typography.Text type="tertiary" size="small">
+              没有匹配的标签页
+            </Typography.Text>
           </div>
         ) : (
-          <List
-            split={false}
-            size="small"
-            dataSource={filtered}
-            renderItem={renderOpenRow}
-          />
+          <List split={false} size="small" dataSource={filtered} renderItem={renderOpenRow} />
         )}
       </div>
 
@@ -262,21 +291,31 @@ export function TabSwitcher({ tabs, activeKey, onNavigate, onClose, resolveIcon,
             type="button"
             onClick={() => setClosedExpanded((v) => !v)}
             style={{
-              display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-              width: '100%', padding: '8px 12px 4px', border: 0, background: 'transparent', cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              width: '100%',
+              padding: '8px 12px 4px',
+              border: 0,
+              background: 'transparent',
+              cursor: 'pointer',
             }}
           >
-            <Typography.Text type="tertiary" style={{ fontSize: 12 }}>最近关闭的标签页</Typography.Text>
-            <ChevronDown size={13} style={{ color: 'var(--semi-color-text-2)', transition: 'transform 0.2s', transform: closedExpanded ? 'rotate(180deg)' : 'none' }} />
+            <Typography.Text type="tertiary" style={{ fontSize: 12 }}>
+              最近关闭的标签页
+            </Typography.Text>
+            <ChevronDown
+              size={13}
+              style={{
+                color: 'var(--semi-color-text-2)',
+                transition: 'transform 0.2s',
+                transform: closedExpanded ? 'rotate(180deg)' : 'none',
+              }}
+            />
           </button>
           {closedExpanded && (
             <div style={{ maxHeight: 200, overflowY: 'auto', paddingBottom: 4 }}>
-              <List
-                split={false}
-                size="small"
-                dataSource={closedFiltered}
-                renderItem={renderClosedRow}
-              />
+              <List split={false} size="small" dataSource={closedFiltered} renderItem={renderClosedRow} />
             </div>
           )}
         </div>
@@ -324,7 +363,10 @@ export function TabSwitcher({ tabs, activeKey, onNavigate, onClose, resolveIcon,
             padding: 0,
           }}
         >
-          <ChevronDown size={14} style={{ transition: 'transform 0.2s', transform: visible ? 'rotate(180deg)' : 'none' }} />
+          <ChevronDown
+            size={14}
+            style={{ transition: 'transform 0.2s', transform: visible ? 'rotate(180deg)' : 'none' }}
+          />
         </button>
       </Popover>
     </div>

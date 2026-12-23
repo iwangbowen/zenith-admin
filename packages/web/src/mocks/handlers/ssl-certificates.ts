@@ -14,7 +14,7 @@ const mockCerts: SslCertificate[] = [
     type: 'uploaded',
     certPath: '/etc/ssl/zenith/1/cert.pem',
     keyPath: '/etc/ssl/zenith/1/key.pem',
-    issuer: 'CN=Let\'s Encrypt Authority X3',
+    issuer: "CN=Let's Encrypt Authority X3",
     subject: 'CN=example.com',
     validFrom: '2024-01-01 00:00:00',
     validTo: '2027-01-01 00:00:00',
@@ -77,7 +77,8 @@ export const sslCertificatesHandlers = [
     const direction = query.sortOrder === 'asc' ? 1 : -1;
     filtered.sort((a, b) => {
       if (query.sortBy !== 'validTo') return b.createdAt.localeCompare(a.createdAt) || b.id - a.id;
-      if (a.validTo == null || b.validTo == null) return Number(a.validTo == null) - Number(b.validTo == null) || b.id - a.id;
+      if (a.validTo == null || b.validTo == null)
+        return Number(a.validTo == null) - Number(b.validTo == null) || b.id - a.id;
       return direction * a.validTo.localeCompare(b.validTo) || b.id - a.id;
     });
     return ok(paginate(filtered));
@@ -89,9 +90,10 @@ export const sslCertificatesHandlers = [
   mock(sslCertificateContract.download, ({ params, query }) => {
     const cert = requireItem(mockCerts, params.id, '证书不存在', { status: 404 });
     const kind = query.kind === 'key' ? 'key' : 'cert';
-    const content = kind === 'cert'
-      ? `-----BEGIN CERTIFICATE-----\nMOCK-${cert.domain}\n-----END CERTIFICATE-----\n`
-      : `-----BEGIN PRIVATE KEY-----\nMOCK-${cert.domain}\n-----END PRIVATE KEY-----\n`;
+    const content =
+      kind === 'cert'
+        ? `-----BEGIN CERTIFICATE-----\nMOCK-${cert.domain}\n-----END CERTIFICATE-----\n`
+        : `-----BEGIN PRIVATE KEY-----\nMOCK-${cert.domain}\n-----END PRIVATE KEY-----\n`;
     return HttpResponse.text(content, {
       headers: {
         'Content-Type': kind === 'cert' ? 'application/x-x509-ca-cert' : 'application/x-pem-file',

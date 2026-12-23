@@ -5,7 +5,13 @@
  * 因此本模块只收口与求值环境无关的部分：行匹配、未命中回退、各 hit-policy 的结果装配与 collect 聚合。
  */
 import { matchRuleCell } from './cell';
-import type { RuleDecisionInput, RuleDecisionOutput, RuleDecisionRow, RuleDecisionTableSettings, RuleEvaluateResult } from './contracts';
+import type {
+  RuleDecisionInput,
+  RuleDecisionOutput,
+  RuleDecisionRow,
+  RuleDecisionTableSettings,
+  RuleEvaluateResult,
+} from './contracts';
 import type { RuleCollectAggregate, RuleHitPolicy } from './types';
 
 export interface DecisionTableLike {
@@ -47,7 +53,7 @@ export function aggregateCollectedOutputs(
       case 'min':
       case 'max': {
         const nums = values.map(Number).filter((n) => Number.isFinite(n));
-        out[o.key] = nums.length === 0 ? null : (mode === 'min' ? Math.min(...nums) : Math.max(...nums));
+        out[o.key] = nums.length === 0 ? null : mode === 'min' ? Math.min(...nums) : Math.max(...nums);
         break;
       }
       case 'count':
@@ -97,7 +103,13 @@ export function resolveDecisionHits(
     case 'collect': {
       const collected = matched.map(buildOutputs);
       const mode = table.settings?.collectAggregate ?? 'list';
-      return { matched: true, outputs: aggregateCollectedOutputs(collected, table.outputs, mode), matchedRowIds: matched.map((r) => r.id), hitPolicy: 'collect', collected };
+      return {
+        matched: true,
+        outputs: aggregateCollectedOutputs(collected, table.outputs, mode),
+        matchedRowIds: matched.map((r) => r.id),
+        hitPolicy: 'collect',
+        collected,
+      };
     }
     case 'any': {
       // DMN ANY 语义：允许多命中，但所有命中行输出必须一致，否则视为冲突
@@ -110,6 +122,11 @@ export function resolveDecisionHits(
     }
     case 'first':
     default:
-      return { matched: true, outputs: buildOutputs(matched[0]), matchedRowIds: [matched[0].id], hitPolicy: table.hitPolicy };
+      return {
+        matched: true,
+        outputs: buildOutputs(matched[0]),
+        matchedRowIds: [matched[0].id],
+        hitPolicy: table.hitPolicy,
+      };
   }
 }

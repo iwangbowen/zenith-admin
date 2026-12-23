@@ -2,7 +2,14 @@
 import type { ReactNode } from 'react';
 import { InputNumber, Space, Typography } from '@douyinfe/semi-ui';
 import type { createUniver, IWorkbookData } from '@univerjs/presets';
-import { REPORT_FIELD_TYPE_OPTIONS, type ReportDataset, type ReportDatasetParam, type ReportPrintDatasetBinding, type ReportPrintPageConfig, type ReportPrintSheet } from '@zenith/shared/report';
+import {
+  REPORT_FIELD_TYPE_OPTIONS,
+  type ReportDataset,
+  type ReportDatasetParam,
+  type ReportPrintDatasetBinding,
+  type ReportPrintPageConfig,
+  type ReportPrintSheet,
+} from '@zenith/shared/report';
 
 /** 打印设计器的类型、页面配置常量与参数归一化助手（原 PrintDesignerPage.tsx 内嵌）。 */
 export type UniverBundle = ReturnType<typeof createUniver>;
@@ -93,7 +100,9 @@ export function RangeInputs({
           value={range?.start}
           placeholder="模板行"
           style={{ width: 150 }}
-          onChange={(value) => onChange(value == null ? null : { start: Number(value), end: range?.end ?? Number(value) })}
+          onChange={(value) =>
+            onChange(value == null ? null : { start: Number(value), end: range?.end ?? Number(value) })
+          }
         />
         <InputNumber
           prefix="止"
@@ -101,10 +110,14 @@ export function RangeInputs({
           value={range?.end}
           placeholder="模板行"
           style={{ width: 150 }}
-          onChange={(value) => onChange(value == null ? null : { start: range?.start ?? Number(value), end: Number(value) })}
+          onChange={(value) =>
+            onChange(value == null ? null : { start: range?.start ?? Number(value), end: Number(value) })
+          }
         />
       </Space>
-      <Typography.Text type="tertiary" size="small">模板行号按 0 开始。</Typography.Text>
+      <Typography.Text type="tertiary" size="small">
+        模板行号按 0 开始。
+      </Typography.Text>
     </Field>
   );
 }

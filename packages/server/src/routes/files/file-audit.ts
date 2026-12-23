@@ -10,7 +10,8 @@ import { parseRangeHeader, rangeContentHeaders, rangeNotSatisfiable, supportsRan
 import { readStoredFile } from '../../lib/file-storage';
 import { lazyService } from '../../lib/lazy-service';
 import type { FileAuditRequestMeta } from '../../services/files/file-audit.service';
-const { batchDownloadAuditFilesAsZip, getAuditFileDetail, getAuditFileForRead, listAuditFiles, logFileAuditAccess } = lazyService(() => import('../../services/files/file-audit.service'));
+const { batchDownloadAuditFilesAsZip, getAuditFileDetail, getAuditFileForRead, listAuditFiles, logFileAuditAccess } =
+  lazyService(() => import('../../services/files/file-audit.service'));
 
 const fileAuditRouter = new OpenAPIHono({ defaultHook: validationHook });
 
@@ -50,7 +51,11 @@ const contentRoute = defineContractRoute(fileAuditContract.content, {
       status: range ? 206 : 200,
       headers: {
         'Content-Type': storedFile.contentType,
-        'Content-Disposition': inlineOrAttachmentDisposition(storedFile.contentType, storedFile.fileName, download === true),
+        'Content-Disposition': inlineOrAttachmentDisposition(
+          storedFile.contentType,
+          storedFile.fileName,
+          download === true,
+        ),
         'X-Content-Type-Options': 'nosniff',
         ...rangeContentHeaders(range, file.size),
         ...cacheHeaders,

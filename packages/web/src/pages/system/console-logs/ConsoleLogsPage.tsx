@@ -17,20 +17,25 @@ function parseLevel(value: string | null): LogLevel | undefined {
 export default function ConsoleLogsPage() {
   const roleLabelId = useId();
   const sourcesQuery = useConsoleLogSources();
-  const [selection, setSelection] = useUrlSelectionParams(['role', 'level', 'keyword', 'correlationId'], { replaceOnNavigate: true });
+  const [selection, setSelection] = useUrlSelectionParams(['role', 'level', 'keyword', 'correlationId'], {
+    replaceOnNavigate: true,
+  });
   const data = sourcesQuery.data;
   const roles = data?.sources ?? [];
   // 无选择时直接派生当前角色，不把异步默认值写入 URL。
   const role = roles.find((item) => item.role === selection.role)?.role ?? data?.currentRole;
   const source: LogSource | undefined = role ? { kind: 'console', role } : undefined;
-  const initialCorrelationId = selection.correlationId && /^[\w-]{8,64}$/.test(selection.correlationId) ? selection.correlationId : undefined;
+  const initialCorrelationId =
+    selection.correlationId && /^[\w-]{8,64}$/.test(selection.correlationId) ? selection.correlationId : undefined;
   const initialKeyword = selection.keyword?.trim().slice(0, 200) || undefined;
 
   return (
     <div className="console-logs-page">
       <div className="console-logs-page__header">
         <Terminal size={18} />
-        <Typography.Title heading={5} style={{ margin: 0 }}>控制台日志</Typography.Title>
+        <Typography.Title heading={5} style={{ margin: 0 }}>
+          控制台日志
+        </Typography.Title>
         {data && (
           <>
             <Typography.Text id={roleLabelId}>日志来源</Typography.Text>
@@ -39,7 +44,9 @@ export default function ConsoleLogsPage() {
               size="small"
               value={role}
               optionList={CONSOLE_LOG_ROLE_OPTIONS.filter((option) => roles.some((item) => item.role === option.value))}
-              onChange={(value) => setSelection({ role: value as ConsoleLogRole, level: null, keyword: null, correlationId: null })}
+              onChange={(value) =>
+                setSelection({ role: value as ConsoleLogRole, level: null, keyword: null, correlationId: null })
+              }
               style={{ width: 170 }}
             />
             <Typography.Text type="tertiary" className="console-logs-page__instance">
@@ -53,11 +60,21 @@ export default function ConsoleLogsPage() {
       </Typography.Text>
       <div className="console-logs-page__workbench">
         {sourcesQuery.isPending ? (
-          <div className="console-logs-page__placeholder"><PageLoading inline /></div>
+          <div className="console-logs-page__placeholder">
+            <PageLoading inline />
+          </div>
         ) : sourcesQuery.isError ? (
           <div className="console-logs-page__placeholder">
             <Typography.Text type="tertiary">日志来源加载失败</Typography.Text>
-            <Button size="small" theme="light" icon={<RefreshCw size={14} />} loading={sourcesQuery.isFetching} onClick={() => void sourcesQuery.refetch()}>重试</Button>
+            <Button
+              size="small"
+              theme="light"
+              icon={<RefreshCw size={14} />}
+              loading={sourcesQuery.isFetching}
+              onClick={() => void sourcesQuery.refetch()}
+            >
+              重试
+            </Button>
           </div>
         ) : source ? (
           <LogWorkbench
@@ -69,10 +86,14 @@ export default function ConsoleLogsPage() {
             initialLevel={parseLevel(selection.level)}
             initialKeyword={initialKeyword}
             initialCorrelationId={initialCorrelationId}
-            onCorrelationIdChange={(correlationId) => setSelection((prev) => ({ ...prev, correlationId: correlationId ?? null }))}
+            onCorrelationIdChange={(correlationId) =>
+              setSelection((prev) => ({ ...prev, correlationId: correlationId ?? null }))
+            }
           />
         ) : (
-          <div className="console-logs-page__placeholder"><Typography.Text type="tertiary">暂无可用的后端日志来源</Typography.Text></div>
+          <div className="console-logs-page__placeholder">
+            <Typography.Text type="tertiary">暂无可用的后端日志来源</Typography.Text>
+          </div>
         )}
       </div>
     </div>

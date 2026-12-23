@@ -54,7 +54,9 @@ const groupDeleteRoute = defineContractRoute(cmsFriendLinkContract.groupRemove, 
   },
 });
 
-mountCrud(router, cmsFriendLinkContract,
+mountCrud(
+  router,
+  cmsFriendLinkContract,
   {
     list: listCmsFriendLinks,
     get: async (id: number) => mapCmsFriendLink(await ensureCmsFriendLinkExists(id)),

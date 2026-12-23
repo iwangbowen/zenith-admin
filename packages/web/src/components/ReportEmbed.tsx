@@ -1,12 +1,4 @@
-import {
-  forwardRef,
-  useCallback,
-  useEffect,
-  useImperativeHandle,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { Empty, Spin } from '@douyinfe/semi-ui';
 import { useDebouncedValue } from '@tanstack/react-pacer';
 import '@/pages/report/report-grid.css';
@@ -27,13 +19,18 @@ import {
 } from '@/pages/report/widgets/dashboard-runtime';
 import { DashboardCanvasView } from '@/pages/report/widgets/DashboardCanvasView';
 import { useIsMobile } from '@/hooks/useMediaQuery';
-import type { ReportEmbedDrilldownPayload, ReportEmbedFilterChangePayload, ReportEmbedFilterValue, ReportEmbedFilterValues, ReportEmbedState, ReportEmbedWidgetClickPayload, ReportWidget } from '@zenith/shared/report';
+import type {
+  ReportEmbedDrilldownPayload,
+  ReportEmbedFilterChangePayload,
+  ReportEmbedFilterValue,
+  ReportEmbedFilterValues,
+  ReportEmbedState,
+  ReportEmbedWidgetClickPayload,
+  ReportWidget,
+} from '@zenith/shared/report';
 import { useReportDashboardWidgetData } from '@/hooks/queries/report-dashboards';
 import { useReportEmbedDashboard, useReportEmbedData } from '@/hooks/queries/reports-embed';
-import {
-  sanitizeReportEmbedFilterValues,
-  useReportEmbedBridge,
-} from './report-embed-bridge';
+import { sanitizeReportEmbedFilterValues, useReportEmbedBridge } from './report-embed-bridge';
 
 export interface ReportEmbedHandle {
   refresh: () => Promise<void>;
@@ -80,23 +77,26 @@ export interface ReportEmbedProps {
  * @example
  * <ReportEmbed dashboardId={5} filterValues={{ f_dept: deptId }} height={420} />
  */
-export const ReportEmbed = forwardRef<ReportEmbedHandle, Readonly<ReportEmbedProps>>(function ReportEmbed({
-  dashboardId,
-  embedToken,
-  filterValues: external,
-  showFilters,
-  readOnly,
-  interceptDrilldown = false,
-  allowedOrigins: allowedOriginsProp,
-  onLoad,
-  onError,
-  onFilterChange,
-  onWidgetClick,
-  onDrilldown,
-  height,
-  className,
-  style,
-}, ref) {
+export const ReportEmbed = forwardRef<ReportEmbedHandle, Readonly<ReportEmbedProps>>(function ReportEmbed(
+  {
+    dashboardId,
+    embedToken,
+    filterValues: external,
+    showFilters,
+    readOnly,
+    interceptDrilldown = false,
+    allowedOrigins: allowedOriginsProp,
+    onLoad,
+    onError,
+    onFilterChange,
+    onWidgetClick,
+    onDrilldown,
+    height,
+    className,
+    style,
+  },
+  ref,
+) {
   const isMobile = useIsMobile();
   const rootRef = useRef<HTMLDivElement | null>(null);
   const [innerValues, setInnerValues] = useState<Record<string, unknown>>({});
@@ -111,19 +111,21 @@ export const ReportEmbed = forwardRef<ReportEmbedHandle, Readonly<ReportEmbedPro
   const effectiveReadOnly = readOnly ?? dashboard?.config?.embed?.readOnly ?? false;
   const configuredOrigins = allowedOriginsProp ?? dashboard?.config?.embed?.allowedOrigins;
   const effectiveValues = useMemo(
-    () => controlled ? { ...defaults, ...external } : innerValues,
+    () => (controlled ? { ...defaults, ...external } : innerValues),
     [controlled, defaults, external, innerValues],
   );
   const effectiveValuesRef = useRef<Record<string, unknown>>(effectiveValues);
   effectiveValuesRef.current = effectiveValues;
   const [debouncedValues] = useDebouncedValue(effectiveValues, { wait: 250 });
 
-  const { get: getData, refresh: refreshWidgetData, error: widgetDataError } = useReportDashboardWidgetData(
-    embedToken ? undefined : dashboardId,
-    widgets,
-    debouncedValues,
-    { widgetQueries, mode: 'published' },
-  );
+  const {
+    get: getData,
+    refresh: refreshWidgetData,
+    error: widgetDataError,
+  } = useReportDashboardWidgetData(embedToken ? undefined : dashboardId, widgets, debouncedValues, {
+    widgetQueries,
+    mode: 'published',
+  });
   const embedDataQuery = useReportEmbedData(embedToken, debouncedValues, widgetQueries, !!embedToken && !!dashboard);
 
   const initializedDashboardRef = useRef<string | null>(null);
@@ -144,26 +146,32 @@ export const ReportEmbed = forwardRef<ReportEmbedHandle, Readonly<ReportEmbedPro
     resetWidgetQueries();
   }, [effectiveValues, resetWidgetQueries]);
 
-  const setProgrammaticFilter = useCallback((filterId: string, value: ReportEmbedFilterValue): boolean => {
-    if (effectiveReadOnly || controlled || !filters.some((filter) => filter.id === filterId)) return false;
-    const next = { ...effectiveValuesRef.current, [filterId]: value };
-    effectiveValuesRef.current = next;
-    setInnerValues(next);
-    resetWidgetQueries();
-    return true;
-  }, [controlled, effectiveReadOnly, filters, resetWidgetQueries]);
+  const setProgrammaticFilter = useCallback(
+    (filterId: string, value: ReportEmbedFilterValue): boolean => {
+      if (effectiveReadOnly || controlled || !filters.some((filter) => filter.id === filterId)) return false;
+      const next = { ...effectiveValuesRef.current, [filterId]: value };
+      effectiveValuesRef.current = next;
+      setInnerValues(next);
+      resetWidgetQueries();
+      return true;
+    },
+    [controlled, effectiveReadOnly, filters, resetWidgetQueries],
+  );
 
-  const setProgrammaticFilters = useCallback((values: ReportEmbedFilterValues) => {
-    if (effectiveReadOnly || controlled) return;
-    const allowedIds = new Set(filters.map((filter) => filter.id));
-    const next = {
-      ...effectiveValuesRef.current,
-      ...sanitizeReportEmbedFilterValues(values, allowedIds),
-    };
-    effectiveValuesRef.current = next;
-    setInnerValues(next);
-    resetWidgetQueries();
-  }, [controlled, effectiveReadOnly, filters, resetWidgetQueries]);
+  const setProgrammaticFilters = useCallback(
+    (values: ReportEmbedFilterValues) => {
+      if (effectiveReadOnly || controlled) return;
+      const allowedIds = new Set(filters.map((filter) => filter.id));
+      const next = {
+        ...effectiveValuesRef.current,
+        ...sanitizeReportEmbedFilterValues(values, allowedIds),
+      };
+      effectiveValuesRef.current = next;
+      setInnerValues(next);
+      resetWidgetQueries();
+    },
+    [controlled, effectiveReadOnly, filters, resetWidgetQueries],
+  );
 
   const resetProgrammaticFilters = useCallback((): boolean => {
     if (effectiveReadOnly || controlled) return false;
@@ -181,18 +189,29 @@ export const ReportEmbed = forwardRef<ReportEmbedHandle, Readonly<ReportEmbedPro
 
   const exportPng = useCallback(() => exportDashboardPng(rootRef.current), []);
 
-  const getState = useCallback((): ReportEmbedState => ({
-    ...(dashboardId ? { dashboardId } : {}),
-    ...(dashboard?.name ? { dashboardName: dashboard.name } : {}),
-    loaded: !!dashboard,
-    loading: dashboardQuery.isLoading || dashboardQuery.isFetching,
-    error: dashboardQuery.error instanceof Error ? dashboardQuery.error.message : null,
-    readOnly: effectiveReadOnly,
-    filterValues: sanitizeReportEmbedFilterValues(
-      effectiveValuesRef.current,
-      new Set(filters.map((filter) => filter.id)),
-    ),
-  }), [dashboard, dashboardId, dashboardQuery.error, dashboardQuery.isFetching, dashboardQuery.isLoading, effectiveReadOnly, filters]);
+  const getState = useCallback(
+    (): ReportEmbedState => ({
+      ...(dashboardId ? { dashboardId } : {}),
+      ...(dashboard?.name ? { dashboardName: dashboard.name } : {}),
+      loaded: !!dashboard,
+      loading: dashboardQuery.isLoading || dashboardQuery.isFetching,
+      error: dashboardQuery.error instanceof Error ? dashboardQuery.error.message : null,
+      readOnly: effectiveReadOnly,
+      filterValues: sanitizeReportEmbedFilterValues(
+        effectiveValuesRef.current,
+        new Set(filters.map((filter) => filter.id)),
+      ),
+    }),
+    [
+      dashboard,
+      dashboardId,
+      dashboardQuery.error,
+      dashboardQuery.isFetching,
+      dashboardQuery.isLoading,
+      effectiveReadOnly,
+      filters,
+    ],
+  );
 
   const bridge = useReportEmbedBridge({
     allowedOrigins: configuredOrigins,
@@ -206,13 +225,17 @@ export const ReportEmbed = forwardRef<ReportEmbedHandle, Readonly<ReportEmbedPro
     exportPng,
   });
 
-  useImperativeHandle(ref, () => ({
-    refresh,
-    setFilter: setProgrammaticFilter,
-    resetFilters: resetProgrammaticFilters,
-    getState,
-    exportPng,
-  }), [exportPng, getState, refresh, resetProgrammaticFilters, setProgrammaticFilter]);
+  useImperativeHandle(
+    ref,
+    () => ({
+      refresh,
+      setFilter: setProgrammaticFilter,
+      resetFilters: resetProgrammaticFilters,
+      getState,
+      exportPng,
+    }),
+    [exportPng, getState, refresh, resetProgrammaticFilters, setProgrammaticFilter],
+  );
 
   const loadedKeyRef = useRef<string | null>(null);
   useEffect(() => {
@@ -239,59 +262,65 @@ export const ReportEmbed = forwardRef<ReportEmbedHandle, Readonly<ReportEmbedPro
     bridge.emit('error', { message: error.message });
   }, [bridge, onError, queryError]);
 
-  const applyUserFilters = useCallback((next: Record<string, unknown>, filterId?: string) => {
-    if (effectiveReadOnly) return;
-    if (!controlled) {
-      effectiveValuesRef.current = next;
-      setInnerValues(next);
-    }
-    resetWidgetQueries();
-    const allowedIds = new Set(filters.map((filter) => filter.id));
-    const payload: ReportEmbedFilterChangePayload = {
-      ...(filterId ? { filterId, value: safeFilterValue(next[filterId]) } : {}),
-      filterValues: sanitizeReportEmbedFilterValues(next, allowedIds),
-    };
-    onFilterChange?.(payload);
-    bridge.emit('filterChanged', payload);
-  }, [bridge, controlled, effectiveReadOnly, filters, onFilterChange, resetWidgetQueries]);
+  const applyUserFilters = useCallback(
+    (next: Record<string, unknown>, filterId?: string) => {
+      if (effectiveReadOnly) return;
+      if (!controlled) {
+        effectiveValuesRef.current = next;
+        setInnerValues(next);
+      }
+      resetWidgetQueries();
+      const allowedIds = new Set(filters.map((filter) => filter.id));
+      const payload: ReportEmbedFilterChangePayload = {
+        ...(filterId ? { filterId, value: safeFilterValue(next[filterId]) } : {}),
+        filterValues: sanitizeReportEmbedFilterValues(next, allowedIds),
+      };
+      onFilterChange?.(payload);
+      bridge.emit('filterChanged', payload);
+    },
+    [bridge, controlled, effectiveReadOnly, filters, onFilterChange, resetWidgetQueries],
+  );
 
-  const handleUserFilter = useCallback((filterId: string, value: unknown) => {
-    applyUserFilters({ ...effectiveValuesRef.current, [filterId]: value }, filterId);
-  }, [applyUserFilters]);
-
-  const handleWidgetClick = useCallback((widget: ReportWidget) => {
-    const payload = widgetClickPayload(widget);
-    onWidgetClick?.(payload);
-    bridge.emit('widgetClicked', payload);
-  }, [bridge, onWidgetClick]);
-
-  const handleCategoryClick = useCallback((widget: ReportWidget, value: string) => {
-    const selected = {
-      field: widget.options?.categoryField,
-      value: safeFilterValue(value),
-    };
-    if (widget.interaction?.enabled && widget.interaction.setFilterId && !effectiveReadOnly) {
-      const filterId = widget.interaction.setFilterId;
+  const handleUserFilter = useCallback(
+    (filterId: string, value: unknown) => {
       applyUserFilters({ ...effectiveValuesRef.current, [filterId]: value }, filterId);
-    }
-    const payload = drilldownPayload(widget, selected);
-    if (!payload) return;
-    onDrilldown?.(payload);
-    bridge.emit('drilldown', payload);
-    if (interceptDrilldown) return;
-    if (payload.drilldownType === 'url') {
-      openDrilldownUrl(widget, value);
-    } else if (payload.drilldownType === 'dashboard' && payload.targetDashboardId) {
-      const query = payload.paramName
-        ? `?${encodeURIComponent(payload.paramName)}=${encodeURIComponent(value)}`
-        : '';
-      window.open(
-        `/report/dashboards/${payload.targetDashboardId}/view${query}`,
-        '_blank',
-        'noopener,noreferrer',
-      );
-    }
-  }, [applyUserFilters, bridge, effectiveReadOnly, interceptDrilldown, onDrilldown]);
+    },
+    [applyUserFilters],
+  );
+
+  const handleWidgetClick = useCallback(
+    (widget: ReportWidget) => {
+      const payload = widgetClickPayload(widget);
+      onWidgetClick?.(payload);
+      bridge.emit('widgetClicked', payload);
+    },
+    [bridge, onWidgetClick],
+  );
+
+  const handleCategoryClick = useCallback(
+    (widget: ReportWidget, value: string) => {
+      const selected = {
+        field: widget.options?.categoryField,
+        value: safeFilterValue(value),
+      };
+      if (widget.interaction?.enabled && widget.interaction.setFilterId && !effectiveReadOnly) {
+        const filterId = widget.interaction.setFilterId;
+        applyUserFilters({ ...effectiveValuesRef.current, [filterId]: value }, filterId);
+      }
+      const payload = drilldownPayload(widget, selected);
+      if (!payload) return;
+      onDrilldown?.(payload);
+      bridge.emit('drilldown', payload);
+      if (interceptDrilldown) return;
+      if (payload.drilldownType === 'url') {
+        openDrilldownUrl(widget, value);
+      } else if (payload.drilldownType === 'dashboard' && payload.targetDashboardId) {
+        const query = payload.paramName ? `?${encodeURIComponent(payload.paramName)}=${encodeURIComponent(value)}` : '';
+        window.open(`/report/dashboards/${payload.targetDashboardId}/view${query}`, '_blank', 'noopener,noreferrer');
+      }
+    },
+    [applyUserFilters, bridge, effectiveReadOnly, interceptDrilldown, onDrilldown],
+  );
 
   async function downloadPng() {
     try {
@@ -302,7 +331,11 @@ export const ReportEmbed = forwardRef<ReportEmbedHandle, Readonly<ReportEmbedPro
   }
 
   if (dashboardQuery.isLoading) {
-    return <div style={{ display: 'flex', justifyContent: 'center', padding: 40, ...style }} className={className}><Spin /></div>;
+    return (
+      <div style={{ display: 'flex', justifyContent: 'center', padding: 40, ...style }} className={className}>
+        <Spin />
+      </div>
+    );
   }
   if (!dashboard) {
     return <Empty description="仪表盘不存在或无权访问" style={{ padding: 40, ...style }} />;
@@ -334,9 +367,14 @@ export const ReportEmbed = forwardRef<ReportEmbedHandle, Readonly<ReportEmbedPro
           title={dashboard.name}
           dark={dashboard.config?.theme === 'dark'}
           filter={filterControl}
-          actions={dashboardMobileActions(() => void refresh(), () => void downloadPng())}
+          actions={dashboardMobileActions(
+            () => void refresh(),
+            () => void downloadPng(),
+          )}
         />
-      ) : filterControl}
+      ) : (
+        filterControl
+      )}
       <DashboardCanvasView
         dashboard={dashboard}
         isMobile={isMobile}

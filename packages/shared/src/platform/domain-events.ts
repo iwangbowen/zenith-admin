@@ -9,12 +9,23 @@ const paymentSummary = z.object({
   amount: z.number().int().nonnegative(),
   currency: z.string().max(8),
 });
-const refundSummary = paymentSummary.extend({ refundNo: z.string().max(64), refundAmount: z.number().int().nonnegative() });
+const refundSummary = paymentSummary.extend({
+  refundNo: z.string().max(64),
+  refundAmount: z.number().int().nonnegative(),
+});
 const riskReviewSummary = z.object({ reviewNo: z.string().max(64), status: z.enum(PAYMENT_RISK_REVIEW_STATUSES) });
 const disputeSummary = z.object({ disputeNo: z.string().max(64), status: z.enum(PAYMENT_DISPUTE_STATUSES) });
 const workflowInstanceSummary = z.object({ instanceId: z.number().int().positive(), status: z.string().max(32) });
-const workflowReadPermissions = ['workflow:instance:list', 'workflow:task:handle', 'workflow:instance:monitor'] as const;
-const taskTerminalSummary = z.object({ taskType: z.string().max(96), status: z.enum(ASYNC_TASK_TERMINAL_STATUSES), attempt: z.number().int().nonnegative() });
+const workflowReadPermissions = [
+  'workflow:instance:list',
+  'workflow:task:handle',
+  'workflow:instance:monitor',
+] as const;
+const taskTerminalSummary = z.object({
+  taskType: z.string().max(96),
+  status: z.enum(ASYNC_TASK_TERMINAL_STATUSES),
+  attempt: z.number().int().nonnegative(),
+});
 const notificationResultSummary = z.object({
   eventKey: z.string().max(128),
   status: z.enum(['done', 'failed']),
@@ -23,7 +34,11 @@ const notificationResultSummary = z.object({
   deferred: z.number().int().nonnegative(),
   suppressed: z.number().int().nonnegative(),
 });
-const iotAlarmSummary = z.object({ status: z.enum(IOT_ALARM_STATUSES), level: z.enum(IOT_ALARM_LEVELS), ruleName: z.string().max(128) });
+const iotAlarmSummary = z.object({
+  status: z.enum(IOT_ALARM_STATUSES),
+  level: z.enum(IOT_ALARM_LEVELS),
+  ruleName: z.string().max(128),
+});
 
 /** Safe timeline summaries only: provider payloads, addresses and form/comment bodies never enter this catalog. */
 export const DOMAIN_EVENT_CATALOG = {
@@ -31,8 +46,10 @@ export const DOMAIN_EVENT_CATALOG = {
     permission: 'member:member:list',
     summarySchema: z.object({
       reason: z.enum(['checkin', 'makeup', 'admin']),
-      growthBefore: z.int().nonnegative(), growthAfter: z.int().nonnegative(),
-      levelBefore: z.int().positive().nullable(), levelAfter: z.int().positive().nullable(),
+      growthBefore: z.int().nonnegative(),
+      growthAfter: z.int().nonnegative(),
+      levelBefore: z.int().positive().nullable(),
+      levelAfter: z.int().positive().nullable(),
     }),
   },
   'payment.succeeded': { permission: 'payment:order:list', summarySchema: paymentSummary },
@@ -40,7 +57,10 @@ export const DOMAIN_EVENT_CATALOG = {
   'payment.failed': { permission: 'payment:order:list', summarySchema: paymentSummary },
   'refund.succeeded': { permission: 'payment:refund:list', summarySchema: refundSummary },
   'refund.failed': { permission: 'payment:refund:list', summarySchema: refundSummary },
-  'payment.risk.hit': { permission: 'payment:risk:list', summarySchema: z.object({ action: z.enum(PAYMENT_RISK_ACTIONS) }) },
+  'payment.risk.hit': {
+    permission: 'payment:risk:list',
+    summarySchema: z.object({ action: z.enum(PAYMENT_RISK_ACTIONS) }),
+  },
   'payment.risk.review.created': { permission: 'payment:risk:review', summarySchema: riskReviewSummary },
   'payment.risk.review.decided': { permission: 'payment:risk:review', summarySchema: riskReviewSummary },
   'payment.dispute.replied': { permission: 'payment:dispute:list', summarySchema: disputeSummary },
@@ -68,12 +88,21 @@ export const DOMAIN_EVENT_CATALOG = {
   'tasks.async-task.succeeded': { permission: 'system:async-task:list', summarySchema: taskTerminalSummary },
   'tasks.async-task.failed': { permission: 'system:async-task:list', summarySchema: taskTerminalSummary },
   'tasks.async-task.cancelled': { permission: 'system:async-task:list', summarySchema: taskTerminalSummary },
-  'messaging.notification.dispatched': { permission: 'system:notify-policy:list', summarySchema: notificationResultSummary },
-  'messaging.notification.failed': { permission: 'system:notify-policy:list', summarySchema: notificationResultSummary },
+  'messaging.notification.dispatched': {
+    permission: 'system:notify-policy:list',
+    summarySchema: notificationResultSummary,
+  },
+  'messaging.notification.failed': {
+    permission: 'system:notify-policy:list',
+    summarySchema: notificationResultSummary,
+  },
   'iot.alarm.triggered': { permission: 'iot:alarm:list', summarySchema: iotAlarmSummary },
   'iot.alarm.acknowledged': { permission: 'iot:alarm:list', summarySchema: iotAlarmSummary },
   'iot.alarm.resolved': { permission: 'iot:alarm:list', summarySchema: iotAlarmSummary },
-} as const satisfies Record<string, { permission: Permission | readonly Permission[]; summarySchema: z.ZodType<Record<string, unknown>> }>;
+} as const satisfies Record<
+  string,
+  { permission: Permission | readonly Permission[]; summarySchema: z.ZodType<Record<string, unknown>> }
+>;
 
 export type DomainEventType = keyof typeof DOMAIN_EVENT_CATALOG;
 export type DomainEventPayload<K extends DomainEventType> = z.input<(typeof DOMAIN_EVENT_CATALOG)[K]['summarySchema']>;

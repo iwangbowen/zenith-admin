@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { matchesProcessFilter } from './processes';
 
-const proc = (pid: number, name: string, user: string, status: string, command = name) => ({ pid, name, user, status, command });
+const proc = (pid: number, name: string, user: string, status: string, command = name) => ({
+  pid,
+  name,
+  user,
+  status,
+  command,
+});
 
 describe('matchesProcessFilter', () => {
   const list = [
@@ -19,7 +25,9 @@ describe('matchesProcessFilter', () => {
 
   it('状态精确匹配，可与关键字叠加；空条件全部命中', () => {
     expect(list.filter((p) => matchesProcessFilter(p, { status: 'sleeping' })).map((p) => p.pid)).toEqual([1, 4321]);
-    expect(list.filter((p) => matchesProcessFilter(p, { status: 'sleeping', keyword: 'postgres' })).map((p) => p.pid)).toEqual([4321]);
+    expect(
+      list.filter((p) => matchesProcessFilter(p, { status: 'sleeping', keyword: 'postgres' })).map((p) => p.pid),
+    ).toEqual([4321]);
     expect(list.filter((p) => matchesProcessFilter(p, {}))).toHaveLength(3);
     expect(list.filter((p) => matchesProcessFilter(p, { keyword: '', status: undefined }))).toHaveLength(3);
   });

@@ -66,7 +66,11 @@ function ComponentStatus({ path }: Readonly<{ path: string }>) {
   );
 }
 
-export default function CustomFormConfigPanel({ value, onChange, formType = 'custom' }: Readonly<CustomFormConfigPanelProps>) {
+export default function CustomFormConfigPanel({
+  value,
+  onChange,
+  formType = 'custom',
+}: Readonly<CustomFormConfigPanelProps>) {
   const config = value ?? EMPTY_CONFIG;
   const variables = config.variables ?? [];
   const isExternal = formType === 'external';
@@ -78,7 +82,8 @@ export default function CustomFormConfigPanel({ value, onChange, formType = 'cus
     const next = variables.map((v) => (variableKey(v) === key ? { ...v, ...p } : v));
     patch({ variables: next });
   };
-  const addVariable = () => patch({ variables: [...variables, { id: crypto.randomUUID(), key: '', label: '', type: 'string' }] });
+  const addVariable = () =>
+    patch({ variables: [...variables, { id: crypto.randomUUID(), key: '', label: '', type: 'string' }] });
   const removeVariable = (key: string) => patch({ variables: variables.filter((v) => variableKey(v) !== key) });
 
   /** 单个变量 key 的内联校验：格式 + 与其它变量重复 */
@@ -86,7 +91,8 @@ export default function CustomFormConfigPanel({ value, onChange, formType = 'cus
     const k = (v.key ?? '').trim();
     if (!k) return null;
     if (!CUSTOM_FORM_VARIABLE_KEY_PATTERN.test(k)) return '需以字母/下划线开头，仅含字母数字下划线';
-    if (variables.some((o) => variableKey(o) !== variableKey(v) && (o.key ?? '').trim() === k)) return 'key 与其它变量重复';
+    if (variables.some((o) => variableKey(o) !== variableKey(v) && (o.key ?? '').trim() === k))
+      return 'key 与其它变量重复';
     return null;
   };
 
@@ -98,9 +104,11 @@ export default function CustomFormConfigPanel({ value, onChange, formType = 'cus
         type="info"
         bordered
         closeIcon={null}
-        description={isExternal
-          ? '业务系统主导：流程由业务模块（自有表/列表页）调用 startWorkflowForBiz 发起并关联（businessKey）。此处通常只需配置「查看页组件」用于审批时按 bizId 渲染业务数据，创建页留空即可。'
-          : '自定义业务表单使用你在 src/pages 下自行实现的 React 页面承载发起填写与查看。页面通过 props.mode（create/view/approve）区分渲染，提交的数据将作为流程实例的 formData 存储。'}
+        description={
+          isExternal
+            ? '业务系统主导：流程由业务模块（自有表/列表页）调用 startWorkflowForBiz 发起并关联（businessKey）。此处通常只需配置「查看页组件」用于审批时按 bizId 渲染业务数据，创建页留空即可。'
+            : '自定义业务表单使用你在 src/pages 下自行实现的 React 页面承载发起填写与查看。页面通过 props.mode（create/view/approve）区分渲染，提交的数据将作为流程实例的 formData 存储。'
+        }
         style={{ marginBottom: 16 }}
       />
 
@@ -115,7 +123,9 @@ export default function CustomFormConfigPanel({ value, onChange, formType = 'cus
             placeholder="相对 src/pages 的路径，如 biz/leave/LeaveForm"
             showClear
           />
-          <div style={{ marginTop: 4 }}><ComponentStatus path={config.createComponent} /></div>
+          <div style={{ marginTop: 4 }}>
+            <ComponentStatus path={config.createComponent} />
+          </div>
         </div>
       )}
 
@@ -127,7 +137,11 @@ export default function CustomFormConfigPanel({ value, onChange, formType = 'cus
         <Input
           value={config.viewComponent ?? ''}
           onChange={(v) => patch({ viewComponent: v || null })}
-          placeholder={isExternal ? '审批/查看时按 bizId 渲染业务数据，如 biz/leave/LeaveApprovalView' : '留空则复用创建页组件并以只读模式渲染'}
+          placeholder={
+            isExternal
+              ? '审批/查看时按 bizId 渲染业务数据，如 biz/leave/LeaveApprovalView'
+              : '留空则复用创建页组件并以只读模式渲染'
+          }
           showClear
         />
         <div style={{ marginTop: 4 }}>
@@ -136,15 +150,34 @@ export default function CustomFormConfigPanel({ value, onChange, formType = 'cus
       </div>
 
       <div style={{ marginBottom: 16 }}>
-        <Typography.Text strong style={labelStyle}>审批动作补充表单（可选）</Typography.Text>
-        <Input value={config.actionComponent ?? ''} onChange={path => patch({ actionComponent: path || null })} placeholder="仅收集本次审批动作的临时输入，留空时无补充表单" showClear />
-        {config.actionComponent && <div style={{ marginTop: 4 }}><ComponentStatus path={config.actionComponent} /></div>}
-        <Typography.Text type="tertiary" size="small">在审批确认窗口中渲染，校验后的数据由业务适配器处理，不写入流程业务资料。</Typography.Text>
+        <Typography.Text strong style={labelStyle}>
+          审批动作补充表单（可选）
+        </Typography.Text>
+        <Input
+          value={config.actionComponent ?? ''}
+          onChange={(path) => patch({ actionComponent: path || null })}
+          placeholder="仅收集本次审批动作的临时输入，留空时无补充表单"
+          showClear
+        />
+        {config.actionComponent && (
+          <div style={{ marginTop: 4 }}>
+            <ComponentStatus path={config.actionComponent} />
+          </div>
+        )}
+        <Typography.Text type="tertiary" size="small">
+          在审批确认窗口中渲染，校验后的数据由业务适配器处理，不写入流程业务资料。
+        </Typography.Text>
       </div>
 
       <div style={{ marginBottom: 20 }}>
-        <Typography.Text strong style={labelStyle}>页签图标</Typography.Text>
-        <IconPicker value={config.icon ?? ''} onChange={(icon) => patch({ icon: icon || null })} style={{ maxWidth: 260 }} />
+        <Typography.Text strong style={labelStyle}>
+          页签图标
+        </Typography.Text>
+        <IconPicker
+          value={config.icon ?? ''}
+          onChange={(icon) => patch({ icon: icon || null })}
+          style={{ maxWidth: 260 }}
+        />
         <Typography.Text type="tertiary" size="small" style={{ display: 'block', marginTop: 4 }}>
           作为独立页签打开时显示的图标（预留）。
         </Typography.Text>
@@ -153,13 +186,18 @@ export default function CustomFormConfigPanel({ value, onChange, formType = 'cus
       <div>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
           <Typography.Text strong>暴露给流程的变量</Typography.Text>
-          <Button size="small" theme="borderless" icon={<Plus size={14} />} onClick={addVariable}>添加变量</Button>
+          <Button size="small" theme="borderless" icon={<Plus size={14} />} onClick={addVariable}>
+            添加变量
+          </Button>
         </div>
         <Typography.Text type="tertiary" size="small" style={{ display: 'block', marginBottom: 8 }}>
-          声明业务页提交时写入 formData 的字段，供「条件分支」「按表单字段指定审批人」引用。业务页需保证提交数据包含这些 key。
+          声明业务页提交时写入 formData 的字段，供「条件分支」「按表单字段指定审批人」引用。业务页需保证提交数据包含这些
+          key。
         </Typography.Text>
         {variables.length === 0 ? (
-          <Typography.Text type="tertiary" size="small">暂无变量，点击「添加变量」声明。</Typography.Text>
+          <Typography.Text type="tertiary" size="small">
+            暂无变量，点击「添加变量」声明。
+          </Typography.Text>
         ) : (
           <Space vertical align="start" style={{ width: '100%' }} spacing={8}>
             {variables.map((v) => {
@@ -196,7 +234,9 @@ export default function CustomFormConfigPanel({ value, onChange, formType = 'cus
                     />
                   </Space>
                   {keyError && (
-                    <Typography.Text type="danger" size="small" style={{ display: 'block', marginTop: 2 }}>{keyError}</Typography.Text>
+                    <Typography.Text type="danger" size="small" style={{ display: 'block', marginTop: 2 }}>
+                      {keyError}
+                    </Typography.Text>
                   )}
                 </div>
               );

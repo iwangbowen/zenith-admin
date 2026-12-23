@@ -59,18 +59,19 @@ export function makeHeatmapSpec(o: HeatmapOptions): Partial<IHeatmapChartSpec> {
       bandAxis('bottom', o.palette, o.axis?.xLabel),
       { ...bandAxis('left', o.palette, o.axis?.yLabel), bandPadding: 0 },
     ],
-    legends: o.colorLegend === false
-      ? undefined
-      : {
-          visible: true,
-          type: 'color',
-          field: o.valueField,
-          orient: 'bottom',
-          position: 'start',
-          railHeight: 8,
-          railWidth: 160,
-          handlerText: { style: { fill: o.palette.text2, fontSize: 11 } },
-        },
+    legends:
+      o.colorLegend === false
+        ? undefined
+        : {
+            visible: true,
+            type: 'color',
+            field: o.valueField,
+            orient: 'bottom',
+            position: 'start',
+            railHeight: 8,
+            railWidth: 160,
+            handlerText: { style: { fill: o.palette.text2, fontSize: 11 } },
+          },
     tooltip: {
       ...makeCommonTooltip(o.palette),
       mark: {

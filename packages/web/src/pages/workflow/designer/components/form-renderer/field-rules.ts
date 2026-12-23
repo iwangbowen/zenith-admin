@@ -3,7 +3,12 @@
  * 规则对象直接交给 Semi Form 字段的 `rules`，validator 闭包捕获调用时的表单值快照。
  */
 import type { WorkflowFormField } from '@zenith/shared/workflow';
-import { evalWorkflowCompareRule, evalWorkflowFieldRuleGroup as evalRuleGroup, isWorkflowFieldVisible as isFieldVisible, WORKFLOW_COMPARE_OP_TEXT } from '@zenith/shared/workflow';
+import {
+  evalWorkflowCompareRule,
+  evalWorkflowFieldRuleGroup as evalRuleGroup,
+  isWorkflowFieldVisible as isFieldVisible,
+  WORKFLOW_COMPARE_OP_TEXT,
+} from '@zenith/shared/workflow';
 import { evalFormula } from '../../form-formula';
 
 export type FieldRule = Record<string, unknown>;
@@ -26,16 +31,21 @@ export function requiredRules(field: WorkflowFormField, dynamicRequired: boolean
 
 export function buildFieldRules(field: WorkflowFormField, values: Record<string, unknown>): FieldRuleSet {
   // 条件必填 / 条件只读：满足规则时动态生效（叠加静态 required/readOnly）
-  const dynamicRequired = field.required || (!!field.requiredRules?.rules?.length && evalRuleGroup(field.requiredRules, values));
+  const dynamicRequired =
+    field.required || (!!field.requiredRules?.rules?.length && evalRuleGroup(field.requiredRules, values));
   const dynamicReadOnly = !!field.readOnlyRules?.rules?.length && evalRuleGroup(field.readOnlyRules, values);
   const baseRules: FieldRule[] = [];
   if (dynamicRequired) baseRules.push({ required: true, message: `请填写${field.label}` });
-  if (field.minLength !== undefined) baseRules.push({ type: 'string', minLength: field.minLength, message: `最少${field.minLength}个字符` });
-  if (field.maxLength !== undefined) baseRules.push({ type: 'string', maxLength: field.maxLength, message: `最多${field.maxLength}个字符` });
+  if (field.minLength !== undefined)
+    baseRules.push({ type: 'string', minLength: field.minLength, message: `最少${field.minLength}个字符` });
+  if (field.maxLength !== undefined)
+    baseRules.push({ type: 'string', maxLength: field.maxLength, message: `最多${field.maxLength}个字符` });
   if (field.pattern) {
     try {
       baseRules.push({ pattern: new RegExp(field.pattern), message: field.patternMessage ?? '格式不正确' });
-    } catch { /* invalid regex */ }
+    } catch {
+      /* invalid regex */
+    }
   }
   const numberRules: FieldRule[] = [];
   if (dynamicRequired) numberRules.push({ required: true, message: `请填写${field.label}` });
@@ -76,21 +86,31 @@ export function buildFieldRules(field: WorkflowFormField, values: Record<string,
 }
 
 /** 明细 / 子表规则：至少一行、行内必填子项、行内校验公式、列值唯一 */
-export function buildDetailRules(field: WorkflowFormField, children: WorkflowFormField[], dynamicRequired: boolean): FieldRule[] | undefined {
-  const requiredChildren = children.filter(c => c.required);
+export function buildDetailRules(
+  field: WorkflowFormField,
+  children: WorkflowFormField[],
+  dynamicRequired: boolean,
+): FieldRule[] | undefined {
+  const requiredChildren = children.filter((c) => c.required);
   const detailRules: FieldRule[] = [];
   if (dynamicRequired) {
-    detailRules.push({ validator: (_r: unknown, v: unknown) => Array.isArray(v) && v.length > 0, message: `请至少添加一行${field.label}` });
+    detailRules.push({
+      validator: (_r: unknown, v: unknown) => Array.isArray(v) && v.length > 0,
+      message: `请至少添加一行${field.label}`,
+    });
   }
   if (requiredChildren.length > 0) {
     detailRules.push({
       validator: (_r: unknown, v: unknown) =>
-        Array.isArray(v) && v.every((row) => requiredChildren.every((c) => {
-          // 行内被显隐规则隐藏的列不参与必填
-          if (!isFieldVisible(c, row as Record<string, unknown>)) return true;
-          const cell = (row as Record<string, unknown>)[c.key];
-          return cell !== undefined && cell !== null && cell !== '';
-        })),
+        Array.isArray(v) &&
+        v.every((row) =>
+          requiredChildren.every((c) => {
+            // 行内被显隐规则隐藏的列不参与必填
+            if (!isFieldVisible(c, row as Record<string, unknown>)) return true;
+            const cell = (row as Record<string, unknown>)[c.key];
+            return cell !== undefined && cell !== null && cell !== '';
+          }),
+        ),
       message: `${field.label}存在必填子项未填写`,
     });
   }
@@ -100,7 +120,8 @@ export function buildDetailRules(field: WorkflowFormField, children: WorkflowFor
     const vf = vc.validationFormula ?? '';
     detailRules.push({
       validator: (_r: unknown, v: unknown) =>
-        !Array.isArray(v) || v.every((row) => {
+        !Array.isArray(v) ||
+        v.every((row) => {
           const ctx = row as Record<string, unknown>;
           if (!isFieldVisible(vc, ctx)) return true;
           const res = evalFormula(vf, ctx, 6);
@@ -110,7 +131,7 @@ export function buildDetailRules(field: WorkflowFormField, children: WorkflowFor
       message: vc.validationMessage || `${field.label}「${vc.label}」列存在不满足校验条件的行`,
     });
   }
-  const uniqueChildren = children.filter(c => c.unique);
+  const uniqueChildren = children.filter((c) => c.unique);
   for (const uc of uniqueChildren) {
     detailRules.push({
       validator: (_r: unknown, v: unknown) => {

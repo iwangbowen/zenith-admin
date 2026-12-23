@@ -10,13 +10,13 @@ vi.mock('../../config', () => ({
   config: { log: { dir: logDir } },
 }));
 
-const {
-  batchDeleteLogFiles, getLogFilesBeforeAudit, safeFilename,
-} = await import('./log-files.service');
+const { batchDeleteLogFiles, getLogFilesBeforeAudit, safeFilename } = await import('./log-files.service');
 
 const write = (name: string, body = 'x') => fs.writeFileSync(path.join(logDir, name), body);
 
-beforeAll(() => { fs.mkdirSync(logDir, { recursive: true }); });
+beforeAll(() => {
+  fs.mkdirSync(logDir, { recursive: true });
+});
 afterAll(() => fs.rmSync(tmpRoot, { recursive: true, force: true }));
 
 describe('safeFilename', () => {

@@ -84,9 +84,14 @@ export const rolesHandlers = [
     const list = mockUsers
       .filter((u) => u.roles.some((r) => r.id === roleId))
       .map((u) => ({
-        id: u.id, username: u.username, nickname: u.nickname, email: u.email,
-        avatar: u.avatar ?? null, status: u.status,
-        createdAt: u.createdAt, updatedAt: u.updatedAt,
+        id: u.id,
+        username: u.username,
+        nickname: u.nickname,
+        email: u.email,
+        avatar: u.avatar ?? null,
+        status: u.status,
+        createdAt: u.createdAt,
+        updatedAt: u.updatedAt,
       }));
     return ok(list);
   }),
@@ -96,7 +101,17 @@ export const rolesHandlers = [
     const roleId = params.id;
     const role = requireItem(mockRoles, roleId, '角色不存在', { status: 404 });
     const nextIds = new Set(body.userIds);
-    if (role.code === 'super_admin' && role.tenantId == null && mockUsers.some(user => user.tenantId == null && user.username.trim().toLowerCase() === 'admin' && user.roles.some(item => item.id === roleId) && !nextIds.has(user.id))) {
+    if (
+      role.code === 'super_admin' &&
+      role.tenantId == null &&
+      mockUsers.some(
+        (user) =>
+          user.tenantId == null &&
+          user.username.trim().toLowerCase() === 'admin' &&
+          user.roles.some((item) => item.id === roleId) &&
+          !nextIds.has(user.id),
+      )
+    ) {
       return conflict('不能移除 admin 管理员用户的超级管理员角色');
     }
     mockUsers.forEach((u) => {

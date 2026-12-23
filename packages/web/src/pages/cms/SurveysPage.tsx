@@ -2,8 +2,21 @@ import { useState, useMemo } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { Button, Modal, SideSheet, TabPane, Tabs, Tag, Toast, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
-import { CMS_INTERACTION_KIND_LABELS, CMS_INTERACTION_PARTICIPANT_SCOPE_LABELS, CMS_INTERACTION_QUESTION_TYPE_LABELS, CMS_INTERACTION_REPEAT_POLICY_LABELS, CMS_INTERACTION_STATUS_LABELS, CMS_INTERACTION_KIND_OPTIONS, CMS_INTERACTION_STATUS_OPTIONS } from '@zenith/shared/cms';
-import type { CmsInteraction, CmsInteractionKind, CmsInteractionResponse, CmsInteractionStatus } from '@zenith/shared/cms';
+import {
+  CMS_INTERACTION_KIND_LABELS,
+  CMS_INTERACTION_PARTICIPANT_SCOPE_LABELS,
+  CMS_INTERACTION_QUESTION_TYPE_LABELS,
+  CMS_INTERACTION_REPEAT_POLICY_LABELS,
+  CMS_INTERACTION_STATUS_LABELS,
+  CMS_INTERACTION_KIND_OPTIONS,
+  CMS_INTERACTION_STATUS_OPTIONS,
+} from '@zenith/shared/cms';
+import type {
+  CmsInteraction,
+  CmsInteractionKind,
+  CmsInteractionResponse,
+  CmsInteractionStatus,
+} from '@zenith/shared/cms';
 import ConfigurableTable from '@/components/ConfigurableTable';
 import ExportButton from '@/components/ExportButton';
 import { createOperationColumn } from '@/components/ResponsiveTableActions';
@@ -58,14 +71,24 @@ export default function SurveysPage() {
   const [resultsTarget, setResultsTarget] = useState<CmsInteraction | null>(null);
   const [responseDetail, setResponseDetail] = useState<CmsInteractionResponse | null>(null);
   const {
-    page, pageSize, setPage, buildPagination,
-    bind, bindKeyword, submittedParams: submitted,
-    handleSearch, handleReset,
+    page,
+    pageSize,
+    setPage,
+    buildPagination,
+    bind,
+    bindKeyword,
+    submittedParams: submitted,
+    handleSearch,
+    handleReset,
   } = useListSearch<ListSearch>({
     defaults: initialSearch,
     listKey: cmsInteractionKeys.lists,
-    onSearch: () => { setSelectedIds([]); },
-    onReset: () => { setSelectedIds([]); },
+    onSearch: () => {
+      setSelectedIds([]);
+    },
+    onReset: () => {
+      setSelectedIds([]);
+    },
   });
   const responseSearch = useListSearch<ResponseSearch>({
     defaults: initialResponseSearch,
@@ -73,19 +96,25 @@ export default function SurveysPage() {
   });
 
   // 已提交筛选 → 契约查询参数：列表与导出共用同一份映射
-  const filterQuery = useMemo(() => ({
-    siteId: siteId ?? 0,
-    ...compactParams({
-      keyword: submitted.keyword,
-      kind: submitted.kind,
-      status: submitted.status,
+  const filterQuery = useMemo(
+    () => ({
+      siteId: siteId ?? 0,
+      ...compactParams({
+        keyword: submitted.keyword,
+        kind: submitted.kind,
+        status: submitted.status,
+      }),
     }),
-  }), [submitted, siteId]);
-  const listQuery = useCmsInteractionList({
-    page,
-    pageSize,
-    ...filterQuery,
-  }, !!siteId);
+    [submitted, siteId],
+  );
+  const listQuery = useCmsInteractionList(
+    {
+      page,
+      pageSize,
+      ...filterQuery,
+    },
+    !!siteId,
+  );
   const sitesQuery = useAllCmsSites();
   const currentSite = sitesQuery.data?.find((site) => site.id === siteId);
   const deleteMutation = useDeleteCmsInteraction();
@@ -93,19 +122,25 @@ export default function SurveysPage() {
   const statusMutation = useSetCmsInteractionStatus();
   const batchMutation = useBatchCmsInteractionStatus();
   const interactionOptionsQuery = useCmsInteractionOptions(siteId);
-  const responseFilterQuery = useMemo(() => ({
-    siteId: siteId ?? 0,
-    ...compactParams({
-      interactionId: responseSearch.submittedParams.interactionId,
-      kind: responseSearch.submittedParams.kind,
-      ...formatDateTimeRangeForApi(responseSearch.submittedParams.timeRange),
+  const responseFilterQuery = useMemo(
+    () => ({
+      siteId: siteId ?? 0,
+      ...compactParams({
+        interactionId: responseSearch.submittedParams.interactionId,
+        kind: responseSearch.submittedParams.kind,
+        ...formatDateTimeRangeForApi(responseSearch.submittedParams.timeRange),
+      }),
     }),
-  }), [responseSearch.submittedParams, siteId]);
-  const responseQuery = useCmsInteractionResponseList({
-    page: responseSearch.page,
-    pageSize: responseSearch.pageSize,
-    ...responseFilterQuery,
-  }, !!siteId);
+    [responseSearch.submittedParams, siteId],
+  );
+  const responseQuery = useCmsInteractionResponseList(
+    {
+      page: responseSearch.page,
+      pageSize: responseSearch.pageSize,
+      ...responseFilterQuery,
+    },
+    !!siteId,
+  );
 
   const canManage = hasPermission('cms:interaction:manage');
   const canBatch = hasPermission('cms:interaction:batch');
@@ -120,7 +155,13 @@ export default function SurveysPage() {
 
   const changeStatus = async (record: CmsInteraction, status: CmsInteractionStatus) => {
     await statusMutation.mutateAsync({ params: { id: record.id }, body: { status } });
-    Toast.success(status === 'published' ? '已批准发布，待发布中心激活后前台生效' : status === 'closed' ? '已关闭（即时生效）' : '已转为草稿');
+    Toast.success(
+      status === 'published'
+        ? '已批准发布，待发布中心激活后前台生效'
+        : status === 'closed'
+          ? '已关闭（即时生效）'
+          : '已转为草稿',
+    );
   };
 
   const submitBatch = (status: 'published' | 'closed') => {
@@ -153,19 +194,27 @@ export default function SurveysPage() {
         },
       },
       {
-        key: 'publish', label: '发布',
+        key: 'publish',
+        label: '发布',
         hidden: !canManage || record.status === 'published',
-        onClick: () => { void changeStatus(record, 'published'); },
+        onClick: () => {
+          void changeStatus(record, 'published');
+        },
       },
       {
-        key: 'close', label: '关闭',
+        key: 'close',
+        label: '关闭',
         hidden: !canManage || record.status !== 'published',
-        onClick: () => { void changeStatus(record, 'closed'); },
+        onClick: () => {
+          void changeStatus(record, 'closed');
+        },
       },
     ],
     extraBetween: (record) => [
       {
-        key: 'copy', label: '复制', hidden: !canManage,
+        key: 'copy',
+        label: '复制',
+        hidden: !canManage,
         onClick: () => {
           Modal.confirm({
             title: `复制「${record.title}」？`,
@@ -186,17 +235,36 @@ export default function SurveysPage() {
   const listColumns: ColumnProps<CmsInteraction>[] = [
     { title: '标题', dataIndex: 'title', minWidth: 240, render: renderEllipsis },
     {
-      title: '类型', dataIndex: 'kind', width: 90,
+      title: '类型',
+      dataIndex: 'kind',
+      width: 90,
       render: (value: CmsInteractionKind) => <Tag size="small">{CMS_INTERACTION_KIND_LABELS[value]}</Tag>,
     },
     { title: '标识', dataIndex: 'code', width: 180, render: renderEllipsis },
-    { title: '参与范围', dataIndex: 'participantScope', width: 120, render: (value: CmsInteraction['participantScope']) => CMS_INTERACTION_PARTICIPANT_SCOPE_LABELS[value] },
-    { title: '重复策略', dataIndex: 'repeatPolicy', width: 140, render: (value: CmsInteraction['repeatPolicy']) => CMS_INTERACTION_REPEAT_POLICY_LABELS[value] },
+    {
+      title: '参与范围',
+      dataIndex: 'participantScope',
+      width: 120,
+      render: (value: CmsInteraction['participantScope']) => CMS_INTERACTION_PARTICIPANT_SCOPE_LABELS[value],
+    },
+    {
+      title: '重复策略',
+      dataIndex: 'repeatPolicy',
+      width: 140,
+      render: (value: CmsInteraction['repeatPolicy']) => CMS_INTERACTION_REPEAT_POLICY_LABELS[value],
+    },
     { title: '答卷数', dataIndex: 'responseCount', width: 90, align: 'right' },
     dateTimeColumn('创建时间', 'createdAt'),
     {
-      title: '状态', dataIndex: 'status', width: 90, fixed: 'right',
-      render: (value: CmsInteractionStatus) => <Tag size="small" color={STATUS_COLORS[value]}>{CMS_INTERACTION_STATUS_LABELS[value]}</Tag>,
+      title: '状态',
+      dataIndex: 'status',
+      width: 90,
+      fixed: 'right',
+      render: (value: CmsInteractionStatus) => (
+        <Tag size="small" color={STATUS_COLORS[value]}>
+          {CMS_INTERACTION_STATUS_LABELS[value]}
+        </Tag>
+      ),
     },
     operationColumn,
   ];
@@ -204,12 +272,17 @@ export default function SurveysPage() {
   const responseColumns: ColumnProps<CmsInteractionResponse>[] = [
     { title: '互动问卷', dataIndex: 'interactionTitle', width: 240, render: renderEllipsis },
     {
-      title: '类型', dataIndex: 'kind', width: 90,
-      render: (value: CmsInteractionKind | undefined) => value ? CMS_INTERACTION_KIND_LABELS[value] : EMPTY_PLACEHOLDER,
+      title: '类型',
+      dataIndex: 'kind',
+      width: 90,
+      render: (value: CmsInteractionKind | undefined) =>
+        value ? CMS_INTERACTION_KIND_LABELS[value] : EMPTY_PLACEHOLDER,
     },
     { title: '参与者', dataIndex: 'memberDisplay', width: 140 },
     {
-      title: '作答摘要', dataIndex: 'answerDetails', minWidth: 320,
+      title: '作答摘要',
+      dataIndex: 'answerDetails',
+      minWidth: 320,
       render: (details: CmsInteractionResponse['answerDetails']) =>
         renderEllipsis(details.map((detail) => `${detail.label}：${detail.display}`).join('；')),
     },
@@ -223,30 +296,44 @@ export default function SurveysPage() {
 
   const interactionKeyword = (
     <>
-      <CmsSiteSelect value={siteId} onChange={(value) => { setSiteId(value); setPage(1); responseSearch.handleReset(); setSelectedIds([]); }} />
+      <CmsSiteSelect
+        value={siteId}
+        onChange={(value) => {
+          setSiteId(value);
+          setPage(1);
+          responseSearch.handleReset();
+          setSelectedIds([]);
+        }}
+      />
       <KeywordInput placeholder="标题/标识" {...bindKeyword('keyword')} width={200} />
     </>
   );
   const interactionFilters = (
     <>
-      <FilterSelect
-        placeholder="全部类型"
-        items={CMS_INTERACTION_KIND_OPTIONS}
-        {...bind('kind')}
-      />
+      <FilterSelect placeholder="全部类型" items={CMS_INTERACTION_KIND_OPTIONS} {...bind('kind')} />
       <StatusSelect items={CMS_INTERACTION_STATUS_OPTIONS} {...bind('status')} />
     </>
   );
-  const interactionBatchActions = selectedIds.length > 0 && canBatch ? (
-    <>
-      <Button onClick={() => submitBatch('published')}>批量发布（{selectedIds.length}）</Button>
-      <Button type="warning" onClick={() => submitBatch('closed')}>批量关闭</Button>
-    </>
-  ) : null;
+  const interactionBatchActions =
+    selectedIds.length > 0 && canBatch ? (
+      <>
+        <Button onClick={() => submitBatch('published')}>批量发布（{selectedIds.length}）</Button>
+        <Button type="warning" onClick={() => submitBatch('closed')}>
+          批量关闭
+        </Button>
+      </>
+    ) : null;
 
   return (
     <div className="page-container page-tabs-page">
-      <Tabs collapsible="auto" type="line" lazyRender keepDOM={false} activeKey={activeTab} onChange={(k) => setActiveTab(k as typeof activeTab)}>
+      <Tabs
+        collapsible="auto"
+        type="line"
+        lazyRender
+        keepDOM={false}
+        activeKey={activeTab}
+        onChange={(k) => setActiveTab(k as typeof activeTab)}
+      >
         <TabPane tab="互动管理" itemKey="interactions">
           <ListSearchToolbar
             keyword={interactionKeyword}
@@ -262,19 +349,35 @@ export default function SurveysPage() {
             {...listTableProps(listQuery, {
               rowKey: (record) => String(record?.id ?? ''),
               empty: siteId ? '暂无互动问卷' : '请先选择站点',
-              rowSelection: { selectedRowKeys: selectedIds.map(String), onChange: (keys) => setSelectedIds((keys ?? []).map(Number)) },
+              rowSelection: {
+                selectedRowKeys: selectedIds.map(String),
+                onChange: (keys) => setSelectedIds((keys ?? []).map(Number)),
+              },
               pagination: (total) => buildPagination(total, () => setSelectedIds([])),
             })}
           />
         </TabPane>
         <TabPane tab="答卷明细" itemKey="responses">
           <ListSearchToolbar
-            keyword={<CmsSiteSelect value={siteId} onChange={(value) => { setSiteId(value); setPage(1); responseSearch.handleReset(); setSelectedIds([]); }} />}
-            filters={(
+            keyword={
+              <CmsSiteSelect
+                value={siteId}
+                onChange={(value) => {
+                  setSiteId(value);
+                  setPage(1);
+                  responseSearch.handleReset();
+                  setSelectedIds([]);
+                }}
+              />
+            }
+            filters={
               <>
                 <FilterSelect<number>
                   placeholder="全部互动问卷"
-                  items={(interactionOptionsQuery.data?.list ?? []).map((item) => ({ value: item.id, label: item.title }))}
+                  items={(interactionOptionsQuery.data?.list ?? []).map((item) => ({
+                    value: item.id,
+                    label: item.title,
+                  }))}
                   {...responseSearch.bind('interactionId')}
                   width={200}
                   filter
@@ -288,10 +391,18 @@ export default function SurveysPage() {
                 />
                 <DateRangeFilter placeholder={['提交开始时间', '提交结束时间']} {...responseSearch.bind('timeRange')} />
               </>
-            )}
+            }
             onSearch={responseSearch.handleSearch}
             onReset={responseSearch.handleReset}
-            actions={siteId ? <ExportButton entity="cms.interaction-responses" permission="cms:interaction:export" query={responseFilterQuery} /> : null}
+            actions={
+              siteId ? (
+                <ExportButton
+                  entity="cms.interaction-responses"
+                  permission="cms:interaction:export"
+                  query={responseFilterQuery}
+                />
+              ) : null
+            }
           />
           <ConfigurableTable<CmsInteractionResponse>
             columns={responseColumns}
@@ -303,36 +414,45 @@ export default function SurveysPage() {
           />
         </TabPane>
       </Tabs>
-
-      <InteractionResultsSheet interaction={resultsTarget} onClose={() => setResultsTarget(null)} />      <SideSheet title="答卷详情" visible={!!responseDetail} onCancel={() => setResponseDetail(null)} width={520}>
+      <InteractionResultsSheet interaction={resultsTarget} onClose={() => setResultsTarget(null)} />{' '}
+      <SideSheet title="答卷详情" visible={!!responseDetail} onCancel={() => setResponseDetail(null)} width={520}>
         {responseDetail ? (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
             <dl style={{ display: 'grid', gridTemplateColumns: '80px 1fr', gap: 10, margin: 0 }}>
-              <dt>互动问卷</dt><dd style={{ margin: 0 }}>{responseDetail.interactionTitle}</dd>
-              <dt>参与者</dt><dd style={{ margin: 0 }}>{responseDetail.memberDisplay}</dd>
-              <dt>提交时间</dt><dd style={{ margin: 0 }}>{responseDetail.createdAt}</dd>
+              <dt>互动问卷</dt>
+              <dd style={{ margin: 0 }}>{responseDetail.interactionTitle}</dd>
+              <dt>参与者</dt>
+              <dd style={{ margin: 0 }}>{responseDetail.memberDisplay}</dd>
+              <dt>提交时间</dt>
+              <dd style={{ margin: 0 }}>{responseDetail.createdAt}</dd>
             </dl>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
               <Typography.Title heading={6}>作答内容</Typography.Title>
               {responseDetail.answerDetails.length === 0 ? (
                 <Typography.Text type="tertiary">该答卷没有作答记录（题目可能已被删除）</Typography.Text>
-              ) : responseDetail.answerDetails.map((detail, index) => (
-                <section key={detail.questionId}>
-                  <Typography.Text strong>
-                    {index + 1}. {detail.label}
-                    <Tag size="small" style={{ marginLeft: 8 }}>{CMS_INTERACTION_QUESTION_TYPE_LABELS[detail.type]}</Tag>
-                  </Typography.Text>
-                  <div style={{
-                    marginTop: 6,
-                    padding: '8px 10px',
-                    background: 'var(--semi-color-fill-0)',
-                    borderRadius: 'var(--semi-border-radius-medium)',
-                    whiteSpace: 'pre-wrap',
-                  }}>
-                    {detail.display || <Typography.Text type="tertiary">未作答</Typography.Text>}
-                  </div>
-                </section>
-              ))}
+              ) : (
+                responseDetail.answerDetails.map((detail, index) => (
+                  <section key={detail.questionId}>
+                    <Typography.Text strong>
+                      {index + 1}. {detail.label}
+                      <Tag size="small" style={{ marginLeft: 8 }}>
+                        {CMS_INTERACTION_QUESTION_TYPE_LABELS[detail.type]}
+                      </Tag>
+                    </Typography.Text>
+                    <div
+                      style={{
+                        marginTop: 6,
+                        padding: '8px 10px',
+                        background: 'var(--semi-color-fill-0)',
+                        borderRadius: 'var(--semi-border-radius-medium)',
+                        whiteSpace: 'pre-wrap',
+                      }}
+                    >
+                      {detail.display || <Typography.Text type="tertiary">未作答</Typography.Text>}
+                    </div>
+                  </section>
+                ))
+              )}
             </div>
           </div>
         ) : null}

@@ -17,4 +17,6 @@ export const mockMpConditionalMenus: MpConditionalMenu[] = SEED_MP_CONDITIONAL_M
 }));
 
 let nextId = nextIdFrom(mockMpConditionalMenus);
-export function getNextMpConditionalMenuId() { return nextId++; }
+export function getNextMpConditionalMenuId() {
+  return nextId++;
+}

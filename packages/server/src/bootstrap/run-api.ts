@@ -31,10 +31,7 @@ export interface ApiRoleHandle {
 }
 
 export async function startApiRole(): Promise<ApiRoleHandle> {
-  const [{ app }] = await Promise.all([
-    Promise.resolve().then(createApp),
-    bootstrapRateLimitRules(),
-  ]);
+  const [{ app }] = await Promise.all([Promise.resolve().then(createApp), bootstrapRateLimitRules()]);
 
   logger.info(`Server starting on port ${config.port}...`);
   // WebSocket 由 @hono/node-server 内建支持：serve() 接管 upgrade 事件，
@@ -70,7 +67,10 @@ export async function startApiRole(): Promise<ApiRoleHandle> {
   startWsTrendSampling();
   // 会话主体索引补挂（一次 SCAN）：索引之前登录的会话 / 恢复的 Redis 数据也能参与并发限制与按用户强退；失败只告警
   void Promise.all([rebuildUserSessionIndex(), rebuildMemberSessionIndex()])
-    .then(([users, members]) => { if (users + members > 0) logger.info(`[session] owner index rebuilt: ${users} admin / ${members} member sessions`); })
+    .then(([users, members]) => {
+      if (users + members > 0)
+        logger.info(`[session] owner index rebuilt: ${users} admin / ${members} member sessions`);
+    })
     .catch((err) => logger.warn('[session] owner index rebuild failed', err));
   // 纯 api 进程每分钟自查 worker 心跳：worker 全部下线时评估器已停，只有这里还能发出「worker 缺失」告警
   startWorkerWatchdog(async () => {
@@ -99,7 +99,11 @@ export async function startApiRole(): Promise<ApiRoleHandle> {
       // 不关就要烧满下面 10s 超时；1001 = Going Away，客户端按既有重连退避回到其他副本
       stopPresenceSync();
       for (const client of wss.clients) {
-        try { client.close(1001, 'server_shutdown'); } catch { /* 已断开 */ }
+        try {
+          client.close(1001, 'server_shutdown');
+        } catch {
+          /* 已断开 */
+        }
       }
       // 10s 超时保护：防止 keep-alive 连接导致 server.close() 永久阻塞
       const closeServer = new Promise<void>((resolve) => server.close(() => resolve()));

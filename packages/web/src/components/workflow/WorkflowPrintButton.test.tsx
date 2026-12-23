@@ -16,7 +16,6 @@ function pdfResponse(filename: string, source?: 'archive' | 'live') {
 
 beforeEach(() => {
   mocks.fetchRaw.mockReset();
-
 });
 
 describe('fetchWorkflowInstancePrintPdf', () => {
@@ -39,7 +38,12 @@ describe('fetchWorkflowInstancePrintPdf', () => {
   });
 
   it('非 2xx 时透出服务端信封 message；网络失败给通用文案', async () => {
-    mocks.fetchRaw.mockResolvedValue(new Response(JSON.stringify({ code: 403, message: '无权查看' }), { status: 403, headers: { 'Content-Type': 'application/json' } }));
+    mocks.fetchRaw.mockResolvedValue(
+      new Response(JSON.stringify({ code: 403, message: '无权查看' }), {
+        status: 403,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    );
     await expect(fetchWorkflowInstancePrintPdf(7)).rejects.toThrow('无权查看');
     mocks.fetchRaw.mockResolvedValue(null);
     await expect(fetchWorkflowInstancePrintPdf(7)).rejects.toThrow('审批单生成失败');

@@ -16,7 +16,14 @@ import type { CreatePaymentResult } from '@zenith/shared/payment';
 import { rsaSign, rsaVerify, ensurePem } from './signing';
 import { trySandboxNotify } from './sandbox-notify';
 import { UNIONPAY_PROVIDER_MANIFEST } from './capabilities';
-import { billArtifact, decodeUnionpayFile, MAX_BILL_BYTES, providerBillRequest, readBillBytes, withBillEvidence } from './bill-io';
+import {
+  billArtifact,
+  decodeUnionpayFile,
+  MAX_BILL_BYTES,
+  providerBillRequest,
+  readBillBytes,
+  withBillEvidence,
+} from './bill-io';
 import { parseProviderBill } from './bill-parsers';
 import { ProviderBillError } from './bill-types';
 import {
@@ -98,20 +105,28 @@ function encodeForm(params: Record<string, string>): string {
     .join('&');
 }
 
-async function unionpayRequest(ctx: AdapterContext, gateway: string, params: Record<string, string>): Promise<Record<string, string>> {
+async function unionpayRequest(
+  ctx: AdapterContext,
+  gateway: string,
+  params: Record<string, string>,
+): Promise<Record<string, string>> {
   requireField(ctx.config.unionpayPublicKey, '验签公钥');
   params.signature = signUnionpay(ctx, params);
-  const configuredUrl = gateway === BILL_GATEWAY ? BILL_GATEWAY : ctx.config.unionpayGateway
-    ? ctx.config.unionpayGateway.replace(/backTransReq\.do$/, gateway.split('/').pop() ?? '')
-    : gateway;
+  const configuredUrl =
+    gateway === BILL_GATEWAY
+      ? BILL_GATEWAY
+      : ctx.config.unionpayGateway
+        ? ctx.config.unionpayGateway.replace(/backTransReq\.do$/, gateway.split('/').pop() ?? '')
+        : gateway;
   const url = assertApprovedProviderGateway(configuredUrl, 'unionpay');
   const resp = await httpPost(url, encodeForm(params), {
     ...providerHttpOptions(),
     headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=utf-8' },
   });
-  const text = gateway === BILL_GATEWAY
-    ? (await readBillBytes(resp, MAX_BILL_BYTES * 2)).toString('utf8')
-    : await readProviderResponseText(resp, '云闪付');
+  const text =
+    gateway === BILL_GATEWAY
+      ? (await readBillBytes(resp, MAX_BILL_BYTES * 2)).toString('utf8')
+      : await readProviderResponseText(resp, '云闪付');
   if (!resp.ok) {
     logger.warn('[unionpay] api error', { status: resp.status, body: text.slice(0, 500) });
     throw new HTTPException(providerHttpExceptionStatus(resp.status), { message: `云闪付接口错误(${resp.status})` });
@@ -133,9 +148,13 @@ async function unionpayRequest(ctx: AdapterContext, gateway: string, params: Rec
     throw new HTTPException(502, { message: '云闪付同步响应商户号不匹配' });
   }
   if (gateway === BILL_GATEWAY && res.respCode !== '00') {
-    if (res.respCode === '98') throw new ProviderBillError('no_bill', '银联未提供该账期文件，需确认出账状态，不代表零交易');
+    if (res.respCode === '98')
+      throw new ProviderBillError('no_bill', '银联未提供该账期文件，需确认出账状态，不代表零交易');
     if (res.respCode === '03') throw new ProviderBillError('waiting', '银联账单文件正在处理');
-    throw new ProviderBillError(['01', '02', '05'].includes(res.respCode) ? 'temporary' : 'permanent', `银联账单申请失败(${res.respCode})`);
+    throw new ProviderBillError(
+      ['01', '02', '05'].includes(res.respCode) ? 'temporary' : 'permanent',
+      `银联账单申请失败(${res.respCode})`,
+    );
   }
   if (res.respCode && res.respCode !== '00' && res.respCode !== '03') {
     throw new HTTPException(400, { message: `云闪付错误(${res.respCode})：${res.respMsg ?? '未知错误'}` });
@@ -147,7 +166,10 @@ function unionpayCurrency(currencyCode: string | undefined): string | undefined 
   return currencyCode === '156' ? 'CNY' : undefined;
 }
 
-function mapUnionpayStatus(respCode: string | undefined, origRespCode: string | undefined): PaymentQueryResult['status'] {
+function mapUnionpayStatus(
+  respCode: string | undefined,
+  origRespCode: string | undefined,
+): PaymentQueryResult['status'] {
   if (respCode !== '00' || !origRespCode) return 'unknown';
   if (origRespCode === '00') return 'success';
   if (origRespCode === '03' || origRespCode === '04' || origRespCode === '05') return 'pending'; // 处理中
@@ -164,18 +186,38 @@ export const unionpayAdapter: PaymentChannelAdapter = {
       if (kind !== 'trade') throw new ProviderBillError('permanent', '银联全渠道文件接口不提供独立资金余额账单');
       const merchantId = requireField(ctx.config.unionpayMerId, '商户号');
       const response = await unionpayRequest(ctx, BILL_GATEWAY, {
-        ...baseParams(ctx), txnType: '76', txnSubType: '01', bizType: '000000',
-        settleDate: billDate.replaceAll('-', '').slice(4), txnTime: txnTime(), fileType: '00',
+        ...baseParams(ctx),
+        txnType: '76',
+        txnSubType: '01',
+        bizType: '000000',
+        settleDate: billDate.replaceAll('-', '').slice(4),
+        txnTime: txnTime(),
+        fileType: '00',
       });
-      if (response.settleDate !== billDate.replaceAll('-', '').slice(4) || response.txnType !== '76' || response.txnSubType !== '01') {
+      if (
+        response.settleDate !== billDate.replaceAll('-', '').slice(4) ||
+        response.txnType !== '76' ||
+        response.txnSubType !== '01'
+      ) {
         throw new ProviderBillError('integrity', '银联文件响应账期或交易类型不匹配');
       }
       if (!response.fileContent) throw new ProviderBillError('integrity', '银联文件响应缺少账单内容');
       // Archive the signed response as evidence even when its compressed payload cannot be decoded.
-      const envelope = billArtifact(Buffer.from(encodeForm(response)), `unionpay_${merchantId}_${billDate}_signed-response.txt`, 'text/plain');
+      const envelope = billArtifact(
+        Buffer.from(encodeForm(response)),
+        `unionpay_${merchantId}_${billDate}_signed-response.txt`,
+        'text/plain',
+      );
       return withBillEvidence([envelope], () => {
         const bytes = decodeUnionpayFile(response.fileContent);
-        const result = parseProviderBill('unionpay', kind, bytes, response.fileName || `unionpay_${merchantId}_${billDate}.zip`, merchantId, billDate);
+        const result = parseProviderBill(
+          'unionpay',
+          kind,
+          bytes,
+          response.fileName || `unionpay_${merchantId}_${billDate}.zip`,
+          merchantId,
+          billDate,
+        );
         result.artifacts.unshift(envelope);
         return result;
       });
@@ -272,7 +314,11 @@ export const unionpayAdapter: PaymentChannelAdapter = {
     const res = await unionpayRequest(ctx, PROD_GATEWAY, params);
     // respCode 00=成功受理，03=处理中；只有明确的失败码才落 failed，
     // 否则会释放可退额度但渠道随后退款成功，形成重复退款风险。
-    return { channelRefundNo: res.queryId, status: res.respCode === '00' || res.respCode === '03' ? 'processing' : 'failed', raw: res };
+    return {
+      channelRefundNo: res.queryId,
+      status: res.respCode === '00' || res.respCode === '03' ? 'processing' : 'failed',
+      raw: res,
+    };
   },
 
   async queryRefund(ctx, refund): Promise<RefundQueryResult> {
@@ -290,12 +336,20 @@ export const unionpayAdapter: PaymentChannelAdapter = {
     };
     const res = await unionpayRequest(ctx, QUERY_GATEWAY, params);
     const status = mapUnionpayStatus(res.respCode, res.origRespCode);
-    return { status: status === 'success' ? 'success' : status === 'pending' ? 'processing' : 'failed', channelRefundNo: res.queryId, raw: res };
+    return {
+      status: status === 'success' ? 'success' : status === 'pending' ? 'processing' : 'failed',
+      channelRefundNo: res.queryId,
+      raw: res,
+    };
   },
 
   async verifyNotify(ctx, rawBody, headers): Promise<NotifyResult> {
     // 沙箱配置 + 协议头：走统一沙箱回调协议（明文 JSON），生产配置不受影响
-    const sandboxResult = trySandboxNotify(ctx, rawBody, headers, { body: 'ok', contentType: 'text/plain', status: 200 });
+    const sandboxResult = trySandboxNotify(ctx, rawBody, headers, {
+      body: 'ok',
+      contentType: 'text/plain',
+      status: 200,
+    });
     if (sandboxResult) return sandboxResult;
     const params = parseForm(rawBody);
     const valid = verifyUnionpay(ctx, params);
@@ -305,14 +359,32 @@ export const unionpayAdapter: PaymentChannelAdapter = {
     const isRefund = params.txnType === '04';
     const merchantId = params.merId;
     if (!merchantId || merchantId !== ctx.config.unionpayMerId) {
-      return { valid: false, scene: isRefund ? 'refund' : 'payment', tradeStatus: 'unknown', ack: { ...ack, body: 'failure', status: 401 }, message: '云闪付回调商户号不匹配' };
+      return {
+        valid: false,
+        scene: isRefund ? 'refund' : 'payment',
+        tradeStatus: 'unknown',
+        ack: { ...ack, body: 'failure', status: 401 },
+        message: '云闪付回调商户号不匹配',
+      };
     }
     const currency = unionpayCurrency(params.currencyCode);
     if (!currency) {
-      return { valid: false, scene: isRefund ? 'refund' : 'payment', tradeStatus: 'unknown', ack: { ...ack, body: 'failure', status: 400 }, message: '云闪付回调币种缺失或不支持' };
+      return {
+        valid: false,
+        scene: isRefund ? 'refund' : 'payment',
+        tradeStatus: 'unknown',
+        ack: { ...ack, body: 'failure', status: 400 },
+        message: '云闪付回调币种缺失或不支持',
+      };
     }
     if (!params.queryId) {
-      return { valid: false, scene: isRefund ? 'refund' : 'payment', tradeStatus: 'unknown', ack: { ...ack, body: 'failure', status: 400 }, message: '云闪付回调缺少渠道流水号' };
+      return {
+        valid: false,
+        scene: isRefund ? 'refund' : 'payment',
+        tradeStatus: 'unknown',
+        ack: { ...ack, body: 'failure', status: 400 },
+        message: '云闪付回调缺少渠道流水号',
+      };
     }
     if (isRefund) {
       return {

@@ -36,7 +36,10 @@ vi.mock('./redis', () => ({
       return next;
     }),
     expire: vi.fn(async () => 1),
-    del: vi.fn(async (...keys: string[]) => { deleteKeys(keys); return keys.length; }),
+    del: vi.fn(async (...keys: string[]) => {
+      deleteKeys(keys);
+      return keys.length;
+    }),
     set: vi.fn(async (key: string, value: string, _ex: string, _ttl: number, nx?: string) => {
       if (nx === 'NX' && state.flags.has(key)) return null;
       state.flags.set(key, value);
@@ -76,7 +79,10 @@ vi.mock('./redis', () => ({
     pipeline: vi.fn(() => {
       const keys: string[] = [];
       const chain: Record<string, unknown> = {};
-      chain.exists = (key: string) => { keys.push(key); return chain; };
+      chain.exists = (key: string) => {
+        keys.push(key);
+        return chain;
+      };
       chain.exec = async () => keys.map((key) => [null, state.sets.has(key) ? 1 : 0]);
       return chain;
     }),
@@ -213,7 +219,10 @@ describe('突增告警', () => {
   });
 
   it('两种原因可以同时触发', async () => {
-    const policy: LoginChallengePolicy = { ...ALERT_POLICY, alert: { enabled: true, sourceThreshold: 2, failureThreshold: 2 } };
+    const policy: LoginChallengePolicy = {
+      ...ALERT_POLICY,
+      alert: { enabled: true, sourceThreshold: 2, failureThreshold: 2 },
+    };
     await guard.recordFailure('alice', '1.1.1.1', policy);
     const hit = await guard.recordFailure('alice', '2.2.2.2', policy);
 

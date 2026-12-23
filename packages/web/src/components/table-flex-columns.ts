@@ -15,7 +15,8 @@ export const FLEX_COLUMN_DEFAULT_MIN_WIDTH = 120;
 const SELECTION_COLUMN_WIDTH = 48;
 const EXPAND_COLUMN_WIDTH = 48;
 
-const TEXT_LIKE_KEY_PATTERN = /name|title|subject|desc|remark|content|summary|message|reason|note|comment|body|text|label|url|path|address|keyword/i;
+const TEXT_LIKE_KEY_PATTERN =
+  /name|title|subject|desc|remark|content|summary|message|reason|note|comment|body|text|label|url|path|address|keyword/i;
 const NON_TEXT_KEY_PATTERN = /(At|Time|Date|Count|Num|Amount|Id|No)$/;
 
 export type FlexColumnProps<RecordType extends Data = Data> = ColumnProps<RecordType> & {
@@ -83,7 +84,9 @@ function columnLabel<RecordType extends Data>(column: ColumnProps<RecordType>): 
 }
 
 /** 所有列都设了固定宽度时，挑最像「长文本主列」的一列作为弹性列 */
-function pickFallbackAbsorber<RecordType extends Data>(leaves: FlexColumnProps<RecordType>[]): FlexColumnProps<RecordType> | null {
+function pickFallbackAbsorber<RecordType extends Data>(
+  leaves: FlexColumnProps<RecordType>[],
+): FlexColumnProps<RecordType> | null {
   let best: FlexColumnProps<RecordType> | null = null;
   let bestScore = Number.NEGATIVE_INFINITY;
   let bestWidth = 0;
@@ -126,7 +129,9 @@ function rebuild<RecordType extends Data>(
 }
 
 /** 仅剥离 `minWidth` 等 Semi 不认识的扩展属性，不改动布局（resizable 表格等不介入场景使用） */
-export function stripFlexColumnProps<RecordType extends Data>(columns: FlexColumnProps<RecordType>[]): ColumnProps<RecordType>[] {
+export function stripFlexColumnProps<RecordType extends Data>(
+  columns: FlexColumnProps<RecordType>[],
+): ColumnProps<RecordType>[] {
   return rebuild(columns, new Map());
 }
 
@@ -140,13 +145,22 @@ export function resolveFlexColumns<RecordType extends Data = Data>(
 ): ResolvedFlexColumns<RecordType> {
   const { scroll, rowSelection, expandedRowRender, hideExpandedColumn = true, sticky, fill } = options;
   const leaves = flattenLeaves(columns);
-  const passthrough = (): ResolvedFlexColumns<RecordType> => ({ columns: stripFlexColumnProps(columns), scroll, fallbackColumnLabel: null, columnsTotalWidth: 0, ignoredScrollX: false });
+  const passthrough = (): ResolvedFlexColumns<RecordType> => ({
+    columns: stripFlexColumnProps(columns),
+    scroll,
+    fallbackColumnLabel: null,
+    columnsTotalWidth: 0,
+    ignoredScrollX: false,
+  });
 
   // 与 Semi getTableLayout / useFixedHeader 判定一致：只有 table-layout: fixed 才会出现按比例拉伸
-  const fixedLayout = leaves.some((column) => Boolean(column.fixed) || Boolean(column.ellipsis)) || scroll?.y != null || Boolean(sticky);
+  const fixedLayout =
+    leaves.some((column) => Boolean(column.fixed) || Boolean(column.ellipsis)) || scroll?.y != null || Boolean(sticky);
   if (!fixedLayout || leaves.length < 2) return passthrough();
 
-  const hasPercentWidth = leaves.some((column) => typeof column.width === 'string' && numericWidth(column.width) === undefined);
+  const hasPercentWidth = leaves.some(
+    (column) => typeof column.width === 'string' && numericWidth(column.width) === undefined,
+  );
   if (hasPercentWidth) return passthrough();
 
   const declaredFlex = leaves.filter((column) => column.width === undefined);
@@ -160,10 +174,12 @@ export function resolveFlexColumns<RecordType extends Data = Data>(
   }
 
   // 兜底列没有 minWidth 时沿用其原 width 作为最小宽度，保证窄屏表现与改造前一致
-  const flexMinWidths = new Map(flexLeaves.map((column) => [
-    column,
-    column.minWidth ?? numericWidth(column.width) ?? FLEX_COLUMN_DEFAULT_MIN_WIDTH,
-  ]));
+  const flexMinWidths = new Map(
+    flexLeaves.map((column) => [
+      column,
+      column.minWidth ?? numericWidth(column.width) ?? FLEX_COLUMN_DEFAULT_MIN_WIDTH,
+    ]),
+  );
   let fixedTotal = 0;
   for (const column of leaves) {
     if (!flexMinWidths.has(column)) fixedTotal += numericWidth(column.width) ?? 0;

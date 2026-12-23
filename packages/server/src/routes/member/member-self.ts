@@ -9,23 +9,23 @@ import { getClientInfo } from '../../lib/request-helpers';
 import { getMyPointAccount, listMyPointTransactions } from '../../services/member/member-points.service';
 import { getMyWallet, listMyWalletTransactions, rechargeWallet } from '../../services/member/member-wallet.service';
 
-
-
-
-
-
-
-
 import { listMyMemberPaymentOrders } from '../../services/member/member-payment-orders.service';
 import { lazyService } from '../../lib/lazy-service';
 const { getEnabledLevels } = lazyService(() => import('../../services/member/member-levels.service'));
-const { listMyCoupons, getAvailableCoupons, receiveCoupon, getExchangeableCoupons, exchangePointsForCoupon } = lazyService(() => import('../../services/member/coupons.service'));
-const { doCheckin, getMemberCheckinStatus, getMyCheckinHistory, doMyMakeupCheckin, getMyMilestones } = lazyService(() => import('../../services/member/member-checkin.service'));
+const { listMyCoupons, getAvailableCoupons, receiveCoupon, getExchangeableCoupons, exchangePointsForCoupon } =
+  lazyService(() => import('../../services/member/coupons.service'));
+const { doCheckin, getMemberCheckinStatus, getMyCheckinHistory, doMyMakeupCheckin, getMyMilestones } = lazyService(
+  () => import('../../services/member/member-checkin.service'),
+);
 const { getMyBenefits } = lazyService(() => import('../../services/member/member-benefits.service'));
-const { listMyNotifications, getMyUnreadCount, markMyNotificationRead, markAllMyNotificationsRead } = lazyService(() => import('../../services/member/member-notifications.service'));
+const { listMyNotifications, getMyUnreadCount, markMyNotificationRead, markAllMyNotificationsRead } = lazyService(
+  () => import('../../services/member/member-notifications.service'),
+);
 const { getMyInviteSummary } = lazyService(() => import('../../services/member/member-invite.service'));
 const { listMyLoginLogs } = lazyService(() => import('../../services/member/member-auth.service'));
-const { listMemberPaymentOptions, quoteMemberRecharge } = lazyService(() => import('../../services/member/member-payment-options.service'));
+const { listMemberPaymentOptions, quoteMemberRecharge } = lazyService(
+  () => import('../../services/member/member-payment-options.service'),
+);
 
 const memberSelf = new OpenAPIHono({ defaultHook: validationHook });
 

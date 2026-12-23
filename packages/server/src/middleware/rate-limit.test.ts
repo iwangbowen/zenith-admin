@@ -31,7 +31,10 @@ import { runIdentityRateLimits } from '../lib/rate-limit-stage';
 import { createHash } from 'node:crypto';
 
 // ─── 带状态的 Redis 假实现 ─────────────────────────────────────────────────────
-interface CounterState { count: number; expiresAt: number }
+interface CounterState {
+  count: number;
+  expiresAt: number;
+}
 const counters = new Map<string, CounterState>();
 const zsets = new Map<string, string[]>();
 const bans = new Map<string, number>(); // key → expiresAt
@@ -67,21 +70,38 @@ const redisMock = {
   eval: vi.fn((_script: string, numKeys: number, ...args: string[]) => {
     if (evalFails) return Promise.reject(new Error('redis down'));
     const keys = args.slice(0, numKeys);
-    const now = Number(args[numKeys]); const n = Number(args[numKeys + 1]); const sliding = args[numKeys + 2] === 'sliding_window';
-    const ttl = banTtl(keys[0]); if (ttl > 0) return Promise.resolve([-1, ttl, 0, 0]);
-    let over = 0; let retry = 1; let remaining = 1_000_000; let worst = 0;
+    const now = Number(args[numKeys]);
+    const n = Number(args[numKeys + 1]);
+    const sliding = args[numKeys + 2] === 'sliding_window';
+    const ttl = banTtl(keys[0]);
+    if (ttl > 0) return Promise.resolve([-1, ttl, 0, 0]);
+    let over = 0;
+    let retry = 1;
+    let remaining = 1_000_000;
+    let worst = 0;
     for (let i = 0; i < n; i++) {
-      const windowMs = Number(args[numKeys + 3 + i * 2]); const limit = Number(args[numKeys + 4 + i * 2]);
-      const base = keys[i + 1]; let count; let wait: number;
+      const windowMs = Number(args[numKeys + 3 + i * 2]);
+      const limit = Number(args[numKeys + 4 + i * 2]);
+      const base = keys[i + 1];
+      let count;
+      let wait: number;
       if (sliding) {
-        const bucket = Math.floor(now / windowMs); const elapsed = now - bucket * windowMs;
+        const bucket = Math.floor(now / windowMs);
+        const elapsed = now - bucket * windowMs;
         const current = incrCounter(base + ':' + bucket, windowMs * 2);
         const previous = counters.get(base + ':' + (bucket - 1));
         count = current + (previous && previous.expiresAt > now ? previous.count : 0) * (1 - elapsed / windowMs);
         wait = windowMs - elapsed + Math.max(0, (1 - (limit - 1) / current) * windowMs);
-      } else { count = incrCounter(base, windowMs); wait = (counters.get(base)?.expiresAt ?? now) - now; }
-      if (count > limit) { over = 1; retry = Math.max(retry, wait); }
-      remaining = Math.min(remaining, Math.max(0, Math.floor(limit - count))); worst = Math.max(worst, count);
+      } else {
+        count = incrCounter(base, windowMs);
+        wait = (counters.get(base)?.expiresAt ?? now) - now;
+      }
+      if (count > limit) {
+        over = 1;
+        retry = Math.max(retry, wait);
+      }
+      remaining = Math.min(remaining, Math.max(0, Math.floor(limit - count)));
+      worst = Math.max(worst, count);
     }
     return Promise.resolve([over, retry, remaining, worst]);
   }),
@@ -139,7 +159,9 @@ const redisMock = {
     };
     return chain;
   }),
-  get: vi.fn((key: string) => Promise.resolve(bans.has(key) ? JSON.stringify({reason:'test',createdBy:null}) : null)),
+  get: vi.fn((key: string) =>
+    Promise.resolve(bans.has(key) ? JSON.stringify({ reason: 'test', createdBy: null }) : null),
+  ),
   set: vi.fn((key: string, _value: string, _px: string, ms: number) => {
     bans.set(key, Date.now() + ms);
     return Promise.resolve('OK');
@@ -161,7 +183,10 @@ const redisMock = {
   zrange: vi.fn((key: string) => Promise.resolve(zsets.get(key) ?? [])),
   zrem: vi.fn((key: string, ...members: string[]) => {
     const list = zsets.get(key) ?? [];
-    zsets.set(key, list.filter((m) => !members.includes(m)));
+    zsets.set(
+      key,
+      list.filter((m) => !members.includes(m)),
+    );
     return Promise.resolve(members.length);
   }),
 };
@@ -245,7 +270,7 @@ describe('固定窗口限流', () => {
     expect(r3.status).toBe(429);
     expect(r3.headers.get('Retry-After')).toMatch(/^\d+$/);
     expect(Number(r3.headers.get('RateLimit-Reset'))).toBeGreaterThan(0);
-    const body = await r3.json() as { message: string };
+    const body = (await r3.json()) as { message: string };
     expect(body.message).toBe('慢一点');
   });
 
@@ -269,11 +294,17 @@ describe('固定窗口限流', () => {
 });
 
 describe('monitor observation', () => {
- it('records observed decisions without counting them as actual denials',async()=>{
-  await loadRules(ruleRow({name:'t_mon',limit:1,mode:'monitor'}));const app=new Hono();app.get('/api/t',namedRateLimit('t_mon'),c=>c.json({ok:true}));
-  for(let i=0;i<3;i++)expect((await app.request('/api/t')).status).toBe(200);
-  expect(eventRecorder.record.mock.calls.map(call=>call[0].decision)).toEqual(['allowed','monitored','monitored']);
- });
+  it('records observed decisions without counting them as actual denials', async () => {
+    await loadRules(ruleRow({ name: 't_mon', limit: 1, mode: 'monitor' }));
+    const app = new Hono();
+    app.get('/api/t', namedRateLimit('t_mon'), (c) => c.json({ ok: true }));
+    for (let i = 0; i < 3; i++) expect((await app.request('/api/t')).status).toBe(200);
+    expect(eventRecorder.record.mock.calls.map((call) => call[0].decision)).toEqual([
+      'allowed',
+      'monitored',
+      'monitored',
+    ]);
+  });
 });
 
 describe('同请求规则去重', () => {
@@ -351,12 +382,12 @@ describe('解封', () => {
     expect((await app.request('/api/t')).status).toBe(429);
     await flushAsync();
 
-    expect([...counters.keys()].some(key => key.startsWith('test:rl:t_unblock|127.0.0.1|'))).toBe(true);
+    expect([...counters.keys()].some((key) => key.startsWith('test:rl:t_unblock|127.0.0.1|'))).toBe(true);
     expect(eventRecorder.record.mock.calls.at(-1)?.[0].decision).toBe('blocked');
 
     const ok = await unblockRateLimitKey('t_unblock', '127.0.0.1');
     expect(ok).toBe(true);
-    expect([...counters.keys()].some(key => key.startsWith('test:rl:t_unblock|127.0.0.1|'))).toBe(false);
+    expect([...counters.keys()].some((key) => key.startsWith('test:rl:t_unblock|127.0.0.1|'))).toBe(false);
     expect((zsets.get('test:rlstats:t_unblock:recent') ?? []).length).toBe(0);
 
     // 解封后立即恢复访问
@@ -376,7 +407,10 @@ describe('滑动窗口', () => {
       // 固定到窗口正中：elapsed=500ms → 上一桶权重 0.5
       vi.setSystemTime(1_000_000_000_500);
       const bucket = Math.floor(Date.now() / windowMs);
-      const spec = createHash('sha256').update(JSON.stringify(['sliding_window', windowMs, 'ip', [], [], []])).digest('hex').slice(0, 12);
+      const spec = createHash('sha256')
+        .update(JSON.stringify(['sliding_window', windowMs, 'ip', [], [], []]))
+        .digest('hex')
+        .slice(0, 12);
       await loadRules(ruleRow({ name: 't_slide', limit: 2, windowMs, algorithm: 'sliding_window' }));
       // 预置上一桶计数 2（等效于上一窗口末尾的突发）
       counters.set(`test:rl:t_slide|127.0.0.1|${spec}:${bucket - 1}`, { count: 2, expiresAt: Date.now() + windowMs });
@@ -415,11 +449,13 @@ describe('白名单豁免', () => {
   });
 
   it('u:{userId} 命中白名单（登录用户豁免）', async () => {
-
     try {
       await loadRules(ruleRow({ name: 't_user_allow', limit: 1, keyType: 'user', allowlist: ['u:7'] }));
       const app = new Hono();
-      app.use('*', async (c, next) => { c.set('user', { userId: 7, tenantId: null, username: 'review', roles: [] }); await next(); });
+      app.use('*', async (c, next) => {
+        c.set('user', { userId: 7, tenantId: null, username: 'review', roles: [] });
+        await next();
+      });
       app.get('/api/t', namedRateLimit('t_user_allow'), (c) => c.json({ ok: true }));
       expect((await app.request('/api/t')).status).toBe(200);
       expect((await app.request('/api/t')).status).toBe(200);
@@ -474,7 +510,11 @@ describe('规则目录一致性', () => {
     await loadRules();
     const byName = new Map(listRuleConfigs().map((rule) => [rule.name, rule]));
     expect(byName.get('payment_public_link_pay')).toMatchObject({ limit: 30, windowMs: 60_000, keyType: 'ip_path' });
-    expect(byName.get('payment_public_link_session')).toMatchObject({ limit: 300, windowMs: 60_000, keyType: 'ip_path' });
+    expect(byName.get('payment_public_link_session')).toMatchObject({
+      limit: 300,
+      windowMs: 60_000,
+      keyType: 'ip_path',
+    });
     expect(byName.has('payment_public_link')).toBe(false);
   });
 
@@ -495,7 +535,6 @@ describe('规则目录一致性', () => {
   });
 });
 
-
 describe('identity stages and policy safety', () => {
   it('defers user rules until verified identity and isolates tenants and principals', async () => {
     await loadRules(ruleRow({ name: 't_identity', keyType: 'user', limit: 1, pathPatterns: ['/api/identity'] }));
@@ -505,17 +544,19 @@ describe('identity stages and policy safety', () => {
       c.set('user', { userId: Number(c.req.header('x-test-user')), tenantId: 3, username: 'test', roles: [] });
       return runIdentityRateLimits(c, next);
     });
-    app.get('/api/identity', c => c.json({ ok: true }));
+    app.get('/api/identity', (c) => c.json({ ok: true }));
     expect((await app.request('/api/identity', { headers: { 'x-test-user': '7' } })).status).toBe(200);
     expect((await app.request('/api/identity', { headers: { 'x-test-user': '8' } })).status).toBe(200);
     expect((await app.request('/api/identity', { headers: { 'x-test-user': '7' } })).status).toBe(429);
-    expect([...counters.keys()].some(key => key.includes('u:3:7'))).toBe(true);
+    expect([...counters.keys()].some((key) => key.includes('u:3:7'))).toBe(true);
   });
   it('records safe templates and opaque resource identity instead of public tokens', async () => {
     await loadRules(ruleRow({ name: 't_secret', keyType: 'ip_path', limit: 1 }));
     const app = new Hono();
-    app.get('/api/public/:token', namedRateLimit('t_secret'), c => c.json({ ok: true }));
-    await app.request('/api/public/secret-token'); await app.request('/api/public/secret-token'); await flushAsync();
+    app.get('/api/public/:token', namedRateLimit('t_secret'), (c) => c.json({ ok: true }));
+    await app.request('/api/public/secret-token');
+    await app.request('/api/public/secret-token');
+    await flushAsync();
     const record = JSON.stringify(eventRecorder.record.mock.calls.at(-1)?.[0]);
     expect(record).toContain('/api/public/{token}');
     expect(record).not.toContain('secret-token');
@@ -523,7 +564,8 @@ describe('identity stages and policy safety', () => {
   });
   it('manual bans override ordinary exemptions, disabled rules remain disabled', async () => {
     await loadRules(ruleRow({ name: 't_explicit_ban', allowlist: ['127.0.0.1'] }));
-    const app = new Hono(); app.get('/api/t', namedRateLimit('t_explicit_ban'), c => c.json({ ok: true }));
+    const app = new Hono();
+    app.get('/api/t', namedRateLimit('t_explicit_ban'), (c) => c.json({ ok: true }));
     await banRateLimitKey('t_explicit_ban', '127.0.0.1', 60);
     expect((await app.request('/api/t')).status).toBe(429);
     await loadRules(ruleRow({ name: 't_explicit_ban', enabled: false }));
@@ -531,24 +573,33 @@ describe('identity stages and policy safety', () => {
   });
 });
 
-
 describe('methods and multiple constraints', () => {
- it('dynamic templates apply only to configured methods',async()=>{
-  await loadRules(ruleRow({name:'t_method',limit:1,pathPatterns:['/api/users/{id}'],options:{methods:['POST']}}));
-  const app=new Hono();app.use('*',pathBoundRateLimit);app.all('/api/users/:id',c=>c.json({ok:true}));
-  expect((await app.request('/api/users/4')).status).toBe(200);
-  expect((await app.request('/api/users/4',{method:'POST'})).status).toBe(200);
-  expect((await app.request('/api/users/4',{method:'POST'})).status).toBe(429);
- });
- it('checks all constraints in one Lua call',async()=>{
-  await loadRules(ruleRow({name:'t_multi',limit:10,options:{extraWindows:[{windowMs:1000,limit:1}]}}));
-  const app=new Hono();app.get('/api/t',namedRateLimit('t_multi'),c=>c.json({ok:true}));
-  expect((await app.request('/api/t')).status).toBe(200);expect((await app.request('/api/t')).status).toBe(429);
-  expect(redisMock.eval.mock.calls[0][1]).toBe(3);
- });
- it('fail closed returns a distinct unavailable response',async()=>{
-  await loadRules(ruleRow({name:'t_closed',options:{failMode:'closed'}}));evalFails=true;
-  const app=new Hono();app.get('/api/t',namedRateLimit('t_closed'),c=>c.json({ok:true}));
-  const response=await app.request('/api/t');expect(response.status).toBe(503);expect(response.headers.get('X-Zenith-Error')).toBe('rate-limit-unavailable');
- });
+  it('dynamic templates apply only to configured methods', async () => {
+    await loadRules(
+      ruleRow({ name: 't_method', limit: 1, pathPatterns: ['/api/users/{id}'], options: { methods: ['POST'] } }),
+    );
+    const app = new Hono();
+    app.use('*', pathBoundRateLimit);
+    app.all('/api/users/:id', (c) => c.json({ ok: true }));
+    expect((await app.request('/api/users/4')).status).toBe(200);
+    expect((await app.request('/api/users/4', { method: 'POST' })).status).toBe(200);
+    expect((await app.request('/api/users/4', { method: 'POST' })).status).toBe(429);
+  });
+  it('checks all constraints in one Lua call', async () => {
+    await loadRules(ruleRow({ name: 't_multi', limit: 10, options: { extraWindows: [{ windowMs: 1000, limit: 1 }] } }));
+    const app = new Hono();
+    app.get('/api/t', namedRateLimit('t_multi'), (c) => c.json({ ok: true }));
+    expect((await app.request('/api/t')).status).toBe(200);
+    expect((await app.request('/api/t')).status).toBe(429);
+    expect(redisMock.eval.mock.calls[0][1]).toBe(3);
+  });
+  it('fail closed returns a distinct unavailable response', async () => {
+    await loadRules(ruleRow({ name: 't_closed', options: { failMode: 'closed' } }));
+    evalFails = true;
+    const app = new Hono();
+    app.get('/api/t', namedRateLimit('t_closed'), (c) => c.json({ ok: true }));
+    const response = await app.request('/api/t');
+    expect(response.status).toBe(503);
+    expect(response.headers.get('X-Zenith-Error')).toBe('rate-limit-unavailable');
+  });
 });

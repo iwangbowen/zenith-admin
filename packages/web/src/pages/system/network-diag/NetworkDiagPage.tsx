@@ -35,8 +35,12 @@ const NO_HOST_TOOLS = new Set<ToolType>(['interfaces']);
 // ─── Traceroute 解析 + 可视化 ────────────────────────────────────────────────
 
 interface HopInfo {
-  hop: number; host: string; ip: string | null;
-  rtts: number[]; timeout: boolean; avgRtt: number | null;
+  hop: number;
+  host: string;
+  ip: string | null;
+  rtts: number[];
+  timeout: boolean;
+  avgRtt: number | null;
 }
 
 function parseTraceroute(text: string): HopInfo[] {
@@ -47,8 +51,11 @@ function parseTraceroute(text: string): HopInfo[] {
     if (lm) {
       const rtts = [...lm[4].matchAll(/(\d+(?:\.\d+)?)\s+ms/g)].map((m) => Number.parseFloat(m[1]));
       hops.push({
-        hop: Number.parseInt(lm[1], 10), host: lm[2].trim(), ip: lm[3],
-        rtts, timeout: rtts.length === 0,
+        hop: Number.parseInt(lm[1], 10),
+        host: lm[2].trim(),
+        ip: lm[3],
+        rtts,
+        timeout: rtts.length === 0,
         avgRtt: rtts.length > 0 ? rtts.reduce((a, b) => a + b, 0) / rtts.length : null,
       });
       continue;
@@ -63,11 +70,17 @@ function parseTraceroute(text: string): HopInfo[] {
     const wm = line.match(/^\s*(\d+)\s+.+$/);
     if (wm) {
       const winRtts = [...line.matchAll(/(\d+)\s+ms/g)].map((m) => Number.parseInt(m[1], 10));
-      const winHost = line.replace(/^\s*\d+\s+([\d\s]+ms\s*){0,3}/, '').replace(/[\r\n]/g, '').trim();
+      const winHost = line
+        .replace(/^\s*\d+\s+([\d\s]+ms\s*){0,3}/, '')
+        .replace(/[\r\n]/g, '')
+        .trim();
       const isTimeout = line.includes('*') || winRtts.length === 0;
       hops.push({
-        hop: Number.parseInt(wm[1], 10), host: winHost || '*', ip: null,
-        rtts: winRtts, timeout: isTimeout,
+        hop: Number.parseInt(wm[1], 10),
+        host: winHost || '*',
+        ip: null,
+        rtts: winRtts,
+        timeout: isTimeout,
         avgRtt: winRtts.length > 0 ? winRtts.reduce((a, b) => a + b, 0) / winRtts.length : null,
       });
     }
@@ -89,7 +102,18 @@ function TracerouteViz({ hops }: { hops: HopInfo[] }) {
         <thead>
           <tr style={{ borderBottom: '1px solid var(--semi-color-border)' }}>
             {['跳', '主机', 'IP', 'RTT 均值', '延迟可视化'].map((h) => (
-              <th key={h} style={{ padding: '4px 8px', textAlign: 'left', fontWeight: 600, whiteSpace: 'nowrap', color: 'var(--semi-color-text-1)' }}>{h}</th>
+              <th
+                key={h}
+                style={{
+                  padding: '4px 8px',
+                  textAlign: 'left',
+                  fontWeight: 600,
+                  whiteSpace: 'nowrap',
+                  color: 'var(--semi-color-text-1)',
+                }}
+              >
+                {h}
+              </th>
             ))}
           </tr>
         </thead>
@@ -97,25 +121,45 @@ function TracerouteViz({ hops }: { hops: HopInfo[] }) {
           {hops.map((hop) => (
             <tr key={hop.hop} style={{ borderBottom: '1px solid var(--semi-color-fill-1)' }}>
               <td style={{ padding: '4px 8px', width: 40, color: 'var(--semi-color-text-2)' }}>{hop.hop}</td>
-              <td style={{ padding: '4px 8px', maxWidth: 200, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                {hop.timeout ? <span style={{ color: 'var(--semi-color-text-3)' }}>超时</span> : (hop.host !== hop.ip ? hop.host : EMPTY_PLACEHOLDER)}
+              <td
+                style={{
+                  padding: '4px 8px',
+                  maxWidth: 200,
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {hop.timeout ? (
+                  <span style={{ color: 'var(--semi-color-text-3)' }}>超时</span>
+                ) : hop.host !== hop.ip ? (
+                  hop.host
+                ) : (
+                  EMPTY_PLACEHOLDER
+                )}
               </td>
               <td style={{ padding: '4px 8px', maxWidth: 200 }}>{renderEllipsis(hop.ip ?? hop.host)}</td>
               <td style={{ padding: '4px 8px', whiteSpace: 'nowrap' }}>
-                {hop.avgRtt !== null
-                  ? <Tag size="small" color={hop.avgRtt < 20 ? 'green' : hop.avgRtt < 80 ? 'orange' : 'red'}>{hop.avgRtt.toFixed(1)} ms</Tag>
-                  : <span style={{ color: 'var(--semi-color-text-3)' }}>—</span>
-                }
+                {hop.avgRtt !== null ? (
+                  <Tag size="small" color={hop.avgRtt < 20 ? 'green' : hop.avgRtt < 80 ? 'orange' : 'red'}>
+                    {hop.avgRtt.toFixed(1)} ms
+                  </Tag>
+                ) : (
+                  <span style={{ color: 'var(--semi-color-text-3)' }}>—</span>
+                )}
               </td>
               <td style={{ padding: '4px 8px', minWidth: 150 }}>
                 {hop.avgRtt !== null && (
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                    <div style={{
-                      height: 12, borderRadius: 'var(--semi-border-radius-small)',
-                      width: `${Math.max((hop.avgRtt / maxRtt) * 140, 4)}px`,
-                      background: rttColor(hop.avgRtt),
-                      transition: 'width 0.4s ease',
-                    }} />
+                    <div
+                      style={{
+                        height: 12,
+                        borderRadius: 'var(--semi-border-radius-small)',
+                        width: `${Math.max((hop.avgRtt / maxRtt) * 140, 4)}px`,
+                        background: rttColor(hop.avgRtt),
+                        transition: 'width 0.4s ease',
+                      }}
+                    />
                     {hop.rtts.length > 1 && (
                       <span style={{ color: 'var(--semi-color-text-3)', fontSize: 11 }}>
                         {hop.rtts.map((r) => `${r.toFixed(1)}`).join(' / ')} ms
@@ -187,14 +231,18 @@ export default function NetworkDiagPage() {
     } else if (tool === 'dns') {
       const res = await dnsLookupMutation.mutateAsync({ query: { host: host.trim(), type: dnsType } });
       const { records } = res;
-      setOutput(records.length
-        ? `${dnsType} 记录（${host.trim()}）:\n\n${records.map((r) => `  ${r}`).join('\n')}`
-        : `未找到 ${dnsType} 记录`);
+      setOutput(
+        records.length
+          ? `${dnsType} 记录（${host.trim()}）:\n\n${records.map((r) => `  ${r}`).join('\n')}`
+          : `未找到 ${dnsType} 记录`,
+      );
     } else if (tool === 'reverse') {
       const res = await reverseLookupMutation.mutateAsync({ query: { ip: host.trim() } });
-      setOutput(res.hostnames.length
-        ? `${host.trim()} 反查结果:\n\n${res.hostnames.map((h) => `  ${h}`).join('\n')}`
-        : '未找到 PTR 记录');
+      setOutput(
+        res.hostnames.length
+          ? `${host.trim()} 反查结果:\n\n${res.hostnames.map((h) => `  ${h}`).join('\n')}`
+          : '未找到 PTR 记录',
+      );
     } else if (tool === 'http') {
       const d = await httpProbeMutation.mutateAsync({ body: { url: host.trim() } });
       if (d.error) {
@@ -220,13 +268,25 @@ export default function NetworkDiagPage() {
       setOutput(`本机网卡（${res.length} 条）:\n\n${rows.join('\n')}`);
     } else if (tool === 'port-check') {
       const { open, latencyMs } = await portCheckMutation.mutateAsync({ body: { host: host.trim(), port } });
-      setOutput(open
-        ? `✅ ${host.trim()}:${port} 端口开放（延迟 ${latencyMs} ms）`
-        : `❌ ${host.trim()}:${port} 端口不可达（超时 ${latencyMs} ms）`,
+      setOutput(
+        open
+          ? `✅ ${host.trim()}:${port} 端口开放（延迟 ${latencyMs} ms）`
+          : `❌ ${host.trim()}:${port} 端口不可达（超时 ${latencyMs} ms）`,
       );
     }
     setRunning(false);
-  }, [tool, host, port, dnsType, nslookupMutation, dnsLookupMutation, reverseLookupMutation, httpProbeMutation, interfacesMutation, portCheckMutation]);
+  }, [
+    tool,
+    host,
+    port,
+    dnsType,
+    nslookupMutation,
+    dnsLookupMutation,
+    reverseLookupMutation,
+    httpProbeMutation,
+    interfacesMutation,
+    portCheckMutation,
+  ]);
 
   const handleStop = useCallback(() => {
     abortRef.current?.abort();
@@ -242,7 +302,9 @@ export default function NetworkDiagPage() {
       {/* 标题 */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
         <Wifi size={18} style={{ color: 'var(--semi-color-primary)' }} />
-        <Typography.Title heading={6} style={{ margin: 0 }}>网络诊断</Typography.Title>
+        <Typography.Title heading={6} style={{ margin: 0 }}>
+          网络诊断
+        </Typography.Title>
       </div>
 
       {/* 工具栏 */}
@@ -260,10 +322,24 @@ export default function NetworkDiagPage() {
         </div>
         <div style={{ flex: 1, minWidth: 200 }}>
           <Typography.Text size="small" type="secondary" style={{ display: 'block', marginBottom: 4 }}>
-            {tool === 'http' ? 'URL' : tool === 'reverse' ? 'IP 地址' : tool === 'interfaces' ? '（无需输入）' : '主机名 / IP'}
+            {tool === 'http'
+              ? 'URL'
+              : tool === 'reverse'
+                ? 'IP 地址'
+                : tool === 'interfaces'
+                  ? '（无需输入）'
+                  : '主机名 / IP'}
           </Typography.Text>
           <Input
-            placeholder={tool === 'http' ? 'https://example.com' : tool === 'reverse' ? '如 8.8.8.8' : tool === 'interfaces' ? '点击运行查看本机网卡' : '如 google.com 或 8.8.8.8'}
+            placeholder={
+              tool === 'http'
+                ? 'https://example.com'
+                : tool === 'reverse'
+                  ? '如 8.8.8.8'
+                  : tool === 'interfaces'
+                    ? '点击运行查看本机网卡'
+                    : '如 google.com 或 8.8.8.8'
+            }
             value={host}
             onChange={setHost}
             prefix={<Search size={13} />}
@@ -274,9 +350,15 @@ export default function NetworkDiagPage() {
         </div>
         {tool === 'dns' && (
           <div>
-            <Typography.Text size="small" type="secondary" style={{ display: 'block', marginBottom: 4 }}>记录类型</Typography.Text>
-            <Select value={dnsType} onChange={(v) => setDnsType(enumValueOf(DNS_RECORD_TYPES, v) ?? 'A')} style={{ width: 100 }}
-              optionList={['A', 'AAAA', 'MX', 'TXT', 'NS', 'CNAME', 'SOA'].map((t) => ({ value: t, label: t }))} />
+            <Typography.Text size="small" type="secondary" style={{ display: 'block', marginBottom: 4 }}>
+              记录类型
+            </Typography.Text>
+            <Select
+              value={dnsType}
+              onChange={(v) => setDnsType(enumValueOf(DNS_RECORD_TYPES, v) ?? 'A')}
+              style={{ width: 100 }}
+              optionList={['A', 'AAAA', 'MX', 'TXT', 'NS', 'CNAME', 'SOA'].map((t) => ({ value: t, label: t }))}
+            />
           </div>
         )}
         {tool === 'port-check' && (
@@ -297,49 +379,71 @@ export default function NetworkDiagPage() {
             运行
           </Button>
         ) : (
-          <Button type="danger" icon={<Square size={14} />} onClick={handleStop}>停止</Button>
+          <Button type="danger" icon={<Square size={14} />} onClick={handleStop}>
+            停止
+          </Button>
         )}
       </div>
 
       {/* 工具说明 */}
       <div>
-        <Tag color="blue" size="small">{selectedTool.label}</Tag>
-        <Typography.Text type="tertiary" size="small" style={{ marginLeft: 8 }}>{selectedTool.desc}</Typography.Text>
+        <Tag color="blue" size="small">
+          {selectedTool.label}
+        </Tag>
+        <Typography.Text type="tertiary" size="small" style={{ marginLeft: 8 }}>
+          {selectedTool.desc}
+        </Typography.Text>
       </div>
 
       {/* 输出区 */}
-      {tool === 'traceroute'
-        ? (
-          <CommandOutputPanel output={output} emptyText="等待运行...">
-            <Tabs collapsible="auto" type="line" style={{ height: '100%', display: 'flex', flexDirection: 'column' }}
-              tabBarExtraContent={running ? <Tag color="green" size="small" style={{ marginRight: 8 }}>● 运行中</Tag> : undefined}>
-              <TabPane tab="可视化" itemKey="viz" style={{ flex: 1, minHeight: 0, overflow: 'auto', padding: 0 }}>
-                <div style={{ padding: 12, height: '100%', overflow: 'auto', background: 'var(--surface-card)' }}>
-                  <TracerouteViz hops={hops} />
-                </div>
-              </TabPane>
-              <TabPane tab="原始输出" itemKey="raw" style={{ flex: 1, minHeight: 0 }}>
-                <pre ref={preRef} style={{
-                  margin: 0, padding: 12, fontFamily: 'monospace', fontSize: 12, lineHeight: 1.6,
-                  whiteSpace: 'pre-wrap', wordBreak: 'break-all', background: 'var(--surface-card)',
-                  height: '100%', overflow: 'auto', color: 'var(--semi-color-text-0)',
-                }}>
-                  {output || <Typography.Text type="tertiary" style={{ fontStyle: 'italic' }}>等待运行...</Typography.Text>}
-                </pre>
-              </TabPane>
-            </Tabs>
-          </CommandOutputPanel>
-        )
-        : (
-          <CommandOutputPanel
-            output={output}
-            running={running}
-            emptyText="等待运行..."
-            preRef={preRef}
-            header="输出"
-          />
-        )
-      }
+      {tool === 'traceroute' ? (
+        <CommandOutputPanel output={output} emptyText="等待运行...">
+          <Tabs
+            collapsible="auto"
+            type="line"
+            style={{ height: '100%', display: 'flex', flexDirection: 'column' }}
+            tabBarExtraContent={
+              running ? (
+                <Tag color="green" size="small" style={{ marginRight: 8 }}>
+                  ● 运行中
+                </Tag>
+              ) : undefined
+            }
+          >
+            <TabPane tab="可视化" itemKey="viz" style={{ flex: 1, minHeight: 0, overflow: 'auto', padding: 0 }}>
+              <div style={{ padding: 12, height: '100%', overflow: 'auto', background: 'var(--surface-card)' }}>
+                <TracerouteViz hops={hops} />
+              </div>
+            </TabPane>
+            <TabPane tab="原始输出" itemKey="raw" style={{ flex: 1, minHeight: 0 }}>
+              <pre
+                ref={preRef}
+                style={{
+                  margin: 0,
+                  padding: 12,
+                  fontFamily: 'monospace',
+                  fontSize: 12,
+                  lineHeight: 1.6,
+                  whiteSpace: 'pre-wrap',
+                  wordBreak: 'break-all',
+                  background: 'var(--surface-card)',
+                  height: '100%',
+                  overflow: 'auto',
+                  color: 'var(--semi-color-text-0)',
+                }}
+              >
+                {output || (
+                  <Typography.Text type="tertiary" style={{ fontStyle: 'italic' }}>
+                    等待运行...
+                  </Typography.Text>
+                )}
+              </pre>
+            </TabPane>
+          </Tabs>
+        </CommandOutputPanel>
+      ) : (
+        <CommandOutputPanel output={output} running={running} emptyText="等待运行..." preRef={preRef} header="输出" />
+      )}
     </div>
   );
 }

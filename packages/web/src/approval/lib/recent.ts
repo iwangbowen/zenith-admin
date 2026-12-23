@@ -7,7 +7,7 @@ const recentKey = () => `${RECENT_KEY}:${approvalSessionIdentity()}`;
 export function getRecentDefinitionIds(): number[] {
   try {
     const raw = localStorage.getItem(recentKey());
-    const arr = raw ? JSON.parse(raw) as unknown : [];
+    const arr = raw ? (JSON.parse(raw) as unknown) : [];
     return Array.isArray(arr) ? arr.filter((v): v is number => typeof v === 'number') : [];
   } catch {
     return [];

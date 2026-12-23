@@ -101,7 +101,14 @@ function createSelectChain(result: unknown[]) {
 const rows: MenuRow[] = [
   menuRow({ id: 1000, parentId: 0, title: '系统管理', type: 'directory', status: 'disabled' }),
   menuRow({ id: 1010, parentId: 1000, title: '用户管理', path: '/system/users' }),
-  menuRow({ id: 1011, parentId: 1010, title: '用户详情', type: 'menu', path: '/users/detail', permission: 'user:list' }),
+  menuRow({
+    id: 1011,
+    parentId: 1010,
+    title: '用户详情',
+    type: 'menu',
+    path: '/users/detail',
+    permission: 'user:list',
+  }),
   menuRow({ id: 1020, parentId: 1000, title: '角色管理', path: '/system/roles', status: 'disabled' }),
   menuRow({ id: 2000, parentId: 0, title: '系统设置', type: 'directory' }),
   menuRow({ id: 2010, parentId: 2000, title: '字典管理', path: '/settings/dicts' }),
@@ -128,10 +135,7 @@ describe('excludeDisabledSubtrees', () => {
   });
 
   it('terminates on cyclic parent references instead of looping forever', () => {
-    const cyclic = [
-      menuRow({ id: 1, parentId: 2, title: 'A' }),
-      menuRow({ id: 2, parentId: 1, title: 'B' }),
-    ];
+    const cyclic = [menuRow({ id: 1, parentId: 2, title: 'A' }), menuRow({ id: 2, parentId: 1, title: 'B' })];
 
     expect(excludeDisabledSubtrees(cyclic)).toHaveLength(2);
   });
@@ -142,14 +146,18 @@ describe('listUserMenuTree', () => {
     deployment.multiTenantMode = true;
     permissionMocks.isSuperAdmin.mockReturnValue(false);
     permissionMocks.getUserMenuIds.mockResolvedValue([2410]);
-    dbMocks.select.mockReturnValueOnce(createSelectChain([menuRow({ id: 2410, parentId: 0, title: '系统维护', path: '/system/maintenance' })]));
+    dbMocks.select.mockReturnValueOnce(
+      createSelectChain([menuRow({ id: 2410, parentId: 0, title: '系统维护', path: '/system/maintenance' })]),
+    );
     expect(await listUserMenuTree()).toEqual([]);
   });
   it('omits platform-only IP settings for tenant principals even if assigned', async () => {
     deployment.multiTenantMode = true;
     permissionMocks.isSuperAdmin.mockReturnValue(false);
     permissionMocks.getUserMenuIds.mockResolvedValue([2170]);
-    dbMocks.select.mockReturnValueOnce(createSelectChain([menuRow({ id: 2170, parentId: 0, title: 'IP', path: '/system/ip-access' })]));
+    dbMocks.select.mockReturnValueOnce(
+      createSelectChain([menuRow({ id: 2170, parentId: 0, title: 'IP', path: '/system/ip-access' })]),
+    );
     expect(await listUserMenuTree()).toEqual([]);
   });
   it('preserves ordinary directories when a platform setting has no dedicated page', async () => {
@@ -188,13 +196,15 @@ describe('listUserMenuTree', () => {
     permissionMocks.isSuperAdmin.mockReturnValue(false);
     permissionMocks.getUserMenuIds.mockResolvedValue([2440, 2450, 2000, 2010]);
     packageMocks.getTenantPackageFeatureSet.mockResolvedValue(new Set(['workflow']));
-    dbMocks.select.mockReturnValueOnce(createSelectChain([
-      menuRow({ id: 2000, parentId: 0, title: '系统设置', type: 'directory', featureKey: null }),
-      menuRow({ id: 2010, parentId: 2000, title: '系统设置', path: '/system/settings', featureKey: null }),
-      menuRow({ id: 2440, parentId: 2000, title: '系统运维', type: 'directory', featureKey: 'ops' }),
-      menuRow({ id: 2450, parentId: 2440, title: 'Web 终端', path: '/system/terminal', featureKey: 'ops' }),
-      menuRow({ id: 4000, parentId: 0, title: '工作流', type: 'directory', featureKey: 'workflow' }),
-    ]));
+    dbMocks.select.mockReturnValueOnce(
+      createSelectChain([
+        menuRow({ id: 2000, parentId: 0, title: '系统设置', type: 'directory', featureKey: null }),
+        menuRow({ id: 2010, parentId: 2000, title: '系统设置', path: '/system/settings', featureKey: null }),
+        menuRow({ id: 2440, parentId: 2000, title: '系统运维', type: 'directory', featureKey: 'ops' }),
+        menuRow({ id: 2450, parentId: 2440, title: 'Web 终端', path: '/system/terminal', featureKey: 'ops' }),
+        menuRow({ id: 4000, parentId: 0, title: '工作流', type: 'directory', featureKey: 'workflow' }),
+      ]),
+    );
 
     const tree = await listUserMenuTree();
 
@@ -205,17 +215,19 @@ describe('listUserMenuTree', () => {
 
   it('adds a directory as navigation without picking up a hidden sibling', async () => {
     permissionMocks.getUserMenuIds.mockResolvedValue([2]);
-    dbMocks.select.mockReturnValueOnce(createSelectChain([
-      menuRow({ id: 1, parentId: 0, title: '模块', type: 'directory' }),
-      menuRow({ id: 2, parentId: 1, title: '已授权' }),
-      menuRow({ id: 3, parentId: 1, title: '隐藏页', visible: false }),
-    ]));
+    dbMocks.select.mockReturnValueOnce(
+      createSelectChain([
+        menuRow({ id: 1, parentId: 0, title: '模块', type: 'directory' }),
+        menuRow({ id: 2, parentId: 1, title: '已授权' }),
+        menuRow({ id: 3, parentId: 1, title: '隐藏页', visible: false }),
+      ]),
+    );
     const tree = await listUserMenuTree();
-    expect(tree[0].children?.map(row => row.id)).toEqual([2]);
+    expect(tree[0].children?.map((row) => row.id)).toEqual([2]);
   });
 
   it('omits pages under disabled ancestors from the route catalog', async () => {
-    dbMocks.select.mockReturnValueOnce(createSelectChain(rows.map(row => ({ ...row, component: 'Page' }))));
+    dbMocks.select.mockReturnValueOnce(createSelectChain(rows.map((row) => ({ ...row, component: 'Page' }))));
     const paths = await listMenuPaths();
     expect(paths).toContain('/settings/dicts');
     expect(paths).not.toContain('/system/users');

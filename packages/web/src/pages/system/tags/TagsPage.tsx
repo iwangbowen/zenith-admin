@@ -8,7 +8,13 @@ import { useEditModal } from '@/hooks/useEditModal';
 import ConfigurableTable from '@/components/ConfigurableTable';
 import { SwatchColorPicker } from '@/components/SwatchColorPicker';
 import { THEME_COLOR_PRESETS } from '@/lib/theme-color';
-import { confirmAndDelete, ListSearchToolbar, useStatusToggle, useRowSelection, useCrudOperationColumn } from '@/components/list-page';
+import {
+  confirmAndDelete,
+  ListSearchToolbar,
+  useStatusToggle,
+  useRowSelection,
+  useCrudOperationColumn,
+} from '@/components/list-page';
 import { createdAtColumn, renderEllipsis } from '../../../utils/table-columns';
 import {
   useDeleteTags,
@@ -85,7 +91,8 @@ export default function TagsPage() {
   const deleteMutation = useDeleteTags();
   const toggleStatusMutation = useUpdateTagStatus();
   const status = useStatusToggle<Tag>({
-    toggle: (tag, enabled) => toggleStatusMutation.mutateAsync({ params: { id: tag.id }, body: { status: enabled ? 'enabled' : 'disabled' } }),
+    toggle: (tag, enabled) =>
+      toggleStatusMutation.mutateAsync({ params: { id: tag.id }, body: { status: enabled ? 'enabled' : 'disabled' } }),
     confirmDisable: (tag) => ({ danger: true, title: `确认禁用标签「${tag.name}」？`, okText: '确认禁用' }),
     disabled: !can('system:tag:update'),
     messages: { disabled: '已禁用' },
@@ -139,8 +146,7 @@ export default function TagsPage() {
     {
       title: '所属分组',
       dataIndex: 'groupName',
-      render: (v: string | null) =>
-        v ? <Text>{v}</Text> : <Text type="quaternary">—</Text>,
+      render: (v: string | null) => (v ? <Text>{v}</Text> : <Text type="quaternary">—</Text>),
     },
     {
       title: '描述',
@@ -166,26 +172,27 @@ export default function TagsPage() {
         filters={['keyword', 'groupName', 'status']}
         overrides={{
           groupName: (p) => (
-            <FilterSelect
-              placeholder="全部所属分组"
-              items={groupOptions}
-              {...p.bind('groupName')}
-              width={160}
-            />
+            <FilterSelect placeholder="全部所属分组" items={groupOptions} {...p.bind('groupName')} width={160} />
           ),
         }}
         create={<CreateButton permission="system:tag:create" onClick={openCreate} />}
-        actions={can('system:tag:delete') && selectedRowKeys.length > 0 && <BatchDeleteButton count={selectedRowKeys.length} onClick={handleBatchDelete} />}
+        actions={
+          can('system:tag:delete') &&
+          selectedRowKeys.length > 0 && <BatchDeleteButton count={selectedRowKeys.length} onClick={handleBatchDelete} />
+        }
         filterTitle="标签筛选"
         actionTitle="标签操作"
       />
 
-      <ConfigurableTable<Tag>
-        columns={columns}
-        {...tableProps}
-      />
+      <ConfigurableTable<Tag> columns={columns} {...tableProps} />
 
-      <EditFormModal modal={tagModal} afterClose={() => { setColorValue(''); }} width={640}>
+      <EditFormModal
+        modal={tagModal}
+        afterClose={() => {
+          setColorValue('');
+        }}
+        width={640}
+      >
         <Form.Input
           field="name"
           label="标签名称"
@@ -201,17 +208,8 @@ export default function TagsPage() {
             clearTitle="无颜色（留空则无颜色）"
           />
         </Form.Slot>
-        <Form.Input
-          field="groupName"
-          label="所属分组"
-          placeholder="请输入分组名称（选填）"
-        />
-        <Form.TextArea
-          field="description"
-          label="描述"
-          placeholder="请输入标签描述（选填）"
-          rows={3}
-        />
+        <Form.Input field="groupName" label="所属分组" placeholder="请输入分组名称（选填）" />
+        <Form.TextArea field="description" label="描述" placeholder="请输入标签描述（选填）" rows={3} />
         <Form.Select
           field="status"
           label="状态"
@@ -219,14 +217,7 @@ export default function TagsPage() {
           style={{ width: '100%' }}
           optionList={statusOptions}
         />
-        <Form.InputNumber
-          field="sortOrder"
-          label="排序"
-          min={0}
-          max={9999}
-          innerButtons
-          style={{ width: '100%' }}
-        />
+        <Form.InputNumber field="sortOrder" label="排序" min={0} max={9999} innerButtons style={{ width: '100%' }} />
       </EditFormModal>
     </div>
   );

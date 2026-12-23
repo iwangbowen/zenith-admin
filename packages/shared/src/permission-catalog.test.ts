@@ -2,7 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { ALL_PERMISSIONS } from './permissions';
 import { CONTRACT_DOMAIN_LABELS, CONTRACTS_BY_DOMAIN } from './contracts';
 import { apiCatalogSchema } from './identity/contracts/api-catalog';
-import { buildApiCatalog, judgeOperation, listApiCatalog, listPermissionCatalog, operationsByPermission, SECURITY_SCHEME_LABELS } from './permission-catalog';
+import {
+  buildApiCatalog,
+  judgeOperation,
+  listApiCatalog,
+  listPermissionCatalog,
+  operationsByPermission,
+  SECURITY_SCHEME_LABELS,
+} from './permission-catalog';
 
 describe('接口目录（契约派生）', () => {
   const api = listApiCatalog();
@@ -41,7 +48,11 @@ describe('接口目录（契约派生）', () => {
       if (item.security !== 'bearer') continue;
       const original = originals.get(`${item.method} ${item.fullPath}`)!;
       expect(original).toBeDefined();
-      expect(item).toMatchObject({ accessKind: original.accessKind, permissions: original.permissions, platformOnly: original.platformOnly });
+      expect(item).toMatchObject({
+        accessKind: original.accessKind,
+        permissions: original.permissions,
+        platformOnly: original.platformOnly,
+      });
       const input = { accessKind: item.accessKind!, permissions: item.permissions, platformOnly: item.platformOnly };
       const subjects = [
         { permissions: [], superAdmin: false },
@@ -51,8 +62,9 @@ describe('接口目录（契约派生）', () => {
       ];
       for (const multiTenant of [false, true]) {
         for (const subject of subjects) {
-          expect(judgeOperation(input, subject, { multiTenant }), `${item.method} ${item.fullPath}`)
-            .toBe(judgeOperation(original, subject, { multiTenant }));
+          expect(judgeOperation(input, subject, { multiTenant }), `${item.method} ${item.fullPath}`).toBe(
+            judgeOperation(original, subject, { multiTenant }),
+          );
         }
       }
     }
@@ -66,8 +78,14 @@ describe('接口权限目录（契约 access 派生）', () => {
     expect(catalog.length).toBeGreaterThan(2000);
     expect(catalog.every((entry) => ['permission', 'authenticated', 'platform'].includes(entry.accessKind))).toBe(true);
     expect(catalog.some((entry) => entry.fullPath.startsWith('/api/member/'))).toBe(false);
-    const impersonation = catalog.find((entry) => entry.fullPath === '/api/impersonation/records' && entry.method === 'get');
-    expect(impersonation).toMatchObject({ domain: 'identity', accessKind: 'permission', permissions: ['system:impersonation:list'] });
+    const impersonation = catalog.find(
+      (entry) => entry.fullPath === '/api/impersonation/records' && entry.method === 'get',
+    );
+    expect(impersonation).toMatchObject({
+      domain: 'identity',
+      accessKind: 'permission',
+      permissions: ['system:impersonation:list'],
+    });
   });
 
   it('权限码 → 接口的反向索引只含注册表里的码，且非 uiOnly 的码都至少被一个接口引用', () => {
@@ -81,25 +99,49 @@ describe('接口权限目录（契约 access 派生）', () => {
   });
 
   it('判定口径与服务端门禁链一致', () => {
-    const byPermission = { accessKind: 'permission' as const, permissions: ['a:x', 'a:y'], platformOnly: false as const };
-    expect(judgeOperation(byPermission, { permissions: ['a:y'], superAdmin: false }, { multiTenant: false })).toBe('allowed');
-    expect(judgeOperation(byPermission, { permissions: new Set(['b:z']), superAdmin: false }, { multiTenant: false })).toBe('denied');
-    expect(judgeOperation(byPermission, { permissions: ['*'], superAdmin: false }, { multiTenant: false })).toBe('allowed');
+    const byPermission = {
+      accessKind: 'permission' as const,
+      permissions: ['a:x', 'a:y'],
+      platformOnly: false as const,
+    };
+    expect(judgeOperation(byPermission, { permissions: ['a:y'], superAdmin: false }, { multiTenant: false })).toBe(
+      'allowed',
+    );
+    expect(
+      judgeOperation(byPermission, { permissions: new Set(['b:z']), superAdmin: false }, { multiTenant: false }),
+    ).toBe('denied');
+    expect(judgeOperation(byPermission, { permissions: ['*'], superAdmin: false }, { multiTenant: false })).toBe(
+      'allowed',
+    );
     expect(judgeOperation(byPermission, { permissions: [], superAdmin: true }, { multiTenant: true })).toBe('allowed');
 
     const authenticated = { accessKind: 'authenticated' as const, permissions: [], platformOnly: false as const };
-    expect(judgeOperation(authenticated, { permissions: [], superAdmin: false }, { multiTenant: true })).toBe('allowed');
+    expect(judgeOperation(authenticated, { permissions: [], superAdmin: false }, { multiTenant: true })).toBe(
+      'allowed',
+    );
 
     const platform = { accessKind: 'platform' as const, permissions: [], platformOnly: true as const };
-    expect(judgeOperation(platform, { permissions: ['*'], superAdmin: false }, { multiTenant: false })).toBe('platform-only');
+    expect(judgeOperation(platform, { permissions: ['*'], superAdmin: false }, { multiTenant: false })).toBe(
+      'platform-only',
+    );
     expect(judgeOperation(platform, { permissions: [], superAdmin: true }, { multiTenant: false })).toBe('allowed');
 
-    const multiTenantOnly = { accessKind: 'permission' as const, permissions: ['a:x'], platformOnly: 'multi-tenant' as const };
-    expect(judgeOperation(multiTenantOnly, { permissions: ['a:x'], superAdmin: false }, { multiTenant: true })).toBe('platform-only');
-    expect(judgeOperation(multiTenantOnly, { permissions: ['a:x'], superAdmin: false }, { multiTenant: false })).toBe('allowed');
+    const multiTenantOnly = {
+      accessKind: 'permission' as const,
+      permissions: ['a:x'],
+      platformOnly: 'multi-tenant' as const,
+    };
+    expect(judgeOperation(multiTenantOnly, { permissions: ['a:x'], superAdmin: false }, { multiTenant: true })).toBe(
+      'platform-only',
+    );
+    expect(judgeOperation(multiTenantOnly, { permissions: ['a:x'], superAdmin: false }, { multiTenant: false })).toBe(
+      'allowed',
+    );
 
     // 目录条目本身即判定输入
     const fromCatalog = catalog.find((entry) => entry.accessKind === 'permission' && entry.platformOnly === false)!;
-    expect(judgeOperation(fromCatalog, { permissions: fromCatalog.permissions, superAdmin: false }, { multiTenant: true })).toBe('allowed');
+    expect(
+      judgeOperation(fromCatalog, { permissions: fromCatalog.permissions, superAdmin: false }, { multiTenant: true }),
+    ).toBe('allowed');
   });
 });

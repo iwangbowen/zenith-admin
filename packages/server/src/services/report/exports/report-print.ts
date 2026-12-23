@@ -13,7 +13,8 @@ async function authorizePrintDependencies(id: number, path: number[] = []) {
   if (template.datasetId) await ensureDatasetExists(template.datasetId);
   for (const binding of template.content.datasetBindings ?? []) await ensureDatasetExists(binding.datasetId);
   for (const sheet of template.content.sheets ?? (template.content.grid ? [{ grid: template.content.grid }] : [])) {
-    for (const cell of sheet.grid.cells) if (cell.subreport) await authorizePrintDependencies(cell.subreport.templateId, [...path, id]);
+    for (const cell of sheet.grid.cells)
+      if (cell.subreport) await authorizePrintDependencies(cell.subreport.templateId, [...path, id]);
   }
 }
 
@@ -26,9 +27,10 @@ interface ReportPrintExportQuery extends Record<string, unknown> {
 function pickQuery(query: Record<string, unknown>): ReportPrintExportQuery {
   const templateId = Number(query.templateId);
   if (!Number.isInteger(templateId) || templateId <= 0) throw new Error('缺少有效的打印报表 ID');
-  const params = query.params && typeof query.params === 'object' && !Array.isArray(query.params)
-    ? (query.params as Record<string, unknown>)
-    : undefined;
+  const params =
+    query.params && typeof query.params === 'object' && !Array.isArray(query.params)
+      ? (query.params as Record<string, unknown>)
+      : undefined;
   return { templateId, params, limit: Number(query.limit) || undefined };
 }
 
@@ -41,7 +43,9 @@ export const reportPrintExportDefinition = defineExport<ReportPrintExportQuery, 
   permissions: { export: 'report:print:list' },
   execution: { mode: 'auto', syncMaxRows: 800, syncModeOverridesAsyncPolicies: false },
   columns: [],
-  authorizeDownload: async query => { await authorizePrintDependencies(pickQuery(query).templateId); },
+  authorizeDownload: async (query) => {
+    await authorizePrintDependencies(pickQuery(query).templateId);
+  },
   countRows: async (query) => {
     const { templateId, params, limit } = pickQuery(query);
     const [result, { reportPrintWorkUnits }] = await Promise.all([

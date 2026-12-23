@@ -6,13 +6,25 @@ import { db } from '../../db';
 import { cmsContentWorkingCopies } from '../../db/schema/cms-revisions';
 import type { DbExecutor } from '../../db/types';
 import {
-  cmsAds, cmsAdSlots, cmsChannels, cmsContents, cmsContentRevisions, cmsForms,
-  cmsFriendLinks, cmsPages, cmsPagePresetVersions, cmsResources, cmsSites,
+  cmsAds,
+  cmsAdSlots,
+  cmsChannels,
+  cmsContents,
+  cmsContentRevisions,
+  cmsForms,
+  cmsFriendLinks,
+  cmsPages,
+  cmsPagePresetVersions,
+  cmsResources,
+  cmsSites,
   cmsReleases,
 } from '../../db/schema';
 import { registerTaskHandler } from '../../lib/task-center';
 import {
-  deleteCmsOrphanResource, listCmsResourcesAfter, listCmsSiteOrphanResourceIds, moveCmsResources,
+  deleteCmsOrphanResource,
+  listCmsResourcesAfter,
+  listCmsSiteOrphanResourceIds,
+  moveCmsResources,
 } from './cms-resources.service';
 import { CMS_RESOURCE_OWNER_FIELDS, rebuildCmsResourceRefsForOwners } from './cms-resource-refs.service';
 import { assertSiteAccess } from './cms-sites.service';
@@ -39,9 +51,25 @@ export function registerCmsResourceTaskHandler(): void {
           const id = ids[index];
           try {
             await moveCmsResources([id], payload.folderId);
-            await ctx.reportItems([{ key: `resource-${id}`, label: `素材 #${id}`, status: 'success', message: '移动成功', data: { siteId: payload.siteId, resourceId: id, operation: 'move' } }]);
+            await ctx.reportItems([
+              {
+                key: `resource-${id}`,
+                label: `素材 #${id}`,
+                status: 'success',
+                message: '移动成功',
+                data: { siteId: payload.siteId, resourceId: id, operation: 'move' },
+              },
+            ]);
           } catch (err) {
-            await ctx.reportItems([{ key: `resource-${id}`, label: `素材 #${id}`, status: 'failed', message: err instanceof Error ? err.message : '移动失败', data: { siteId: payload.siteId, resourceId: id, operation: 'move' } }]);
+            await ctx.reportItems([
+              {
+                key: `resource-${id}`,
+                label: `素材 #${id}`,
+                status: 'failed',
+                message: err instanceof Error ? err.message : '移动失败',
+                data: { siteId: payload.siteId, resourceId: id, operation: 'move' },
+              },
+            ]);
           }
           processed = index + 1;
           const { cancelRequested } = await ctx.progress({
@@ -73,22 +101,26 @@ export function registerCmsResourceTaskHandler(): void {
             await deleteCmsOrphanResource(row);
             deletedCount += 1;
           }
-          await ctx.reportItems([{
-            key: `resource-${row.id}`,
-            label: row.name,
-            status: orphan ? 'success' : 'skipped',
-            message: orphan
-              ? (payload.operation === 'cleanup' && !payload.dryRun ? '孤立素材已清理' : '孤立素材')
-              : '存在站内引用',
-            data: {
-              siteId: payload.siteId,
-              resourceId: row.id,
-              url: row.url,
-              orphan,
-              operation: payload.operation,
-              dryRun: payload.dryRun,
+          await ctx.reportItems([
+            {
+              key: `resource-${row.id}`,
+              label: row.name,
+              status: orphan ? 'success' : 'skipped',
+              message: orphan
+                ? payload.operation === 'cleanup' && !payload.dryRun
+                  ? '孤立素材已清理'
+                  : '孤立素材'
+                : '存在站内引用',
+              data: {
+                siteId: payload.siteId,
+                resourceId: row.id,
+                url: row.url,
+                orphan,
+                operation: payload.operation,
+                dryRun: payload.dryRun,
+              },
             },
-          }]);
+          ]);
           processed += 1;
           lastId = row.id;
           const checkpoint = { lastId, processed, orphanCount, deletedCount };
@@ -98,7 +130,15 @@ export function registerCmsResourceTaskHandler(): void {
             note: `已扫描 ${processed}/${total}，孤立 ${orphanCount}，清理 ${deletedCount}`,
             checkpoint,
           });
-          if (cancelRequested) return { operation: payload.operation, processed, total, orphanCount, deletedCount, dryRun: payload.dryRun };
+          if (cancelRequested)
+            return {
+              operation: payload.operation,
+              processed,
+              total,
+              orphanCount,
+              deletedCount,
+              dryRun: payload.dryRun,
+            };
         }
       }
       return { operation: payload.operation, processed, total, orphanCount, deletedCount, dryRun: payload.dryRun };
@@ -127,9 +167,14 @@ export function registerCmsResourceTaskHandler(): void {
           const rows = await stage.fetchAfter(cursor, REF_REBUILD_CHUNK_SIZE);
           if (rows.length === 0) break;
           // 每片一个短事务：分片内的 owner 原子替换引用行，片与片之间不持锁，也不把整站正文装进内存
-          await db.transaction((tx) => rebuildCmsResourceRefsForOwners(
-            tx, stage.ownerType, siteId, rows.map((row) => ({ ownerId: row.id, row })),
-          ));
+          await db.transaction((tx) =>
+            rebuildCmsResourceRefsForOwners(
+              tx,
+              stage.ownerType,
+              siteId,
+              rows.map((row) => ({ ownerId: row.id, row })),
+            ),
+          );
           cursor = rows[rows.length - 1].id;
           stageCount += rows.length;
           const { cancelRequested } = await ctx.progress({
@@ -141,13 +186,15 @@ export function registerCmsResourceTaskHandler(): void {
           if (cancelRequested) return { siteId, processed: index, total, cancelled: true };
           if (rows.length < REF_REBUILD_CHUNK_SIZE) break;
         }
-        await ctx.reportItems([{
-          key: `stage-${stage.key}`,
-          label: stage.label,
-          status: 'success',
-          message: `已重建 ${stageCount} 个对象的引用`,
-          data: { siteId, ownerType: stage.key, count: stageCount },
-        }]);
+        await ctx.reportItems([
+          {
+            key: `stage-${stage.key}`,
+            label: stage.label,
+            status: 'success',
+            message: `已重建 ${stageCount} 个对象的引用`,
+            data: { siteId, ownerType: stage.key, count: stageCount },
+          },
+        ]);
         processed = index + 1;
         cursor = 0;
         stageCount = 0;
@@ -183,11 +230,13 @@ interface RefRebuildStage {
  */
 function ownerColumns(table: PgTable, ownerType: CmsResourceOwnerType): Record<string, PgColumn> {
   const columns = table as unknown as Record<string, PgColumn | undefined>;
-  return Object.fromEntries(['id', ...CMS_RESOURCE_OWNER_FIELDS[ownerType]].map((name) => {
-    const column = columns[name];
-    if (!column) throw new Error(`CMS_RESOURCE_OWNER_FIELDS.${ownerType} 引用了不存在的列 ${name}`);
-    return [name, column];
-  }));
+  return Object.fromEntries(
+    ['id', ...CMS_RESOURCE_OWNER_FIELDS[ownerType]].map((name) => {
+      const column = columns[name];
+      if (!column) throw new Error(`CMS_RESOURCE_OWNER_FIELDS.${ownerType} 引用了不存在的列 ${name}`);
+      return [name, column];
+    }),
+  );
 }
 
 /**
@@ -199,15 +248,21 @@ function ownerColumns(table: PgTable, ownerType: CmsResourceOwnerType): Record<s
  */
 export function buildRefRebuildStages(siteId: number, executor: DbExecutor = db): RefRebuildStage[] {
   const bySite = <T extends PgTable & { id: PgColumn; siteId: PgColumn }>(
-    key: string, label: string, ownerType: CmsResourceOwnerType, table: T,
+    key: string,
+    label: string,
+    ownerType: CmsResourceOwnerType,
+    table: T,
   ): RefRebuildStage => ({
     key,
     label,
     ownerType,
-    fetchAfter: (afterId, limit) => executor.select(ownerColumns(table, ownerType)).from(table as PgTable)
-      .where(and(eq(table.siteId, siteId), gt(table.id, afterId)))
-      .orderBy(asc(table.id))
-      .limit(limit) as unknown as Promise<OwnerRow[]>,
+    fetchAfter: (afterId, limit) =>
+      executor
+        .select(ownerColumns(table, ownerType))
+        .from(table as PgTable)
+        .where(and(eq(table.siteId, siteId), gt(table.id, afterId)))
+        .orderBy(asc(table.id))
+        .limit(limit) as unknown as Promise<OwnerRow[]>,
   });
 
   return [
@@ -215,17 +270,26 @@ export function buildRefRebuildStages(siteId: number, executor: DbExecutor = db)
       key: 'site',
       label: '站点配置',
       ownerType: 'site',
-      fetchAfter: (afterId, limit) => executor.select(ownerColumns(cmsSites, 'site')).from(cmsSites)
-        .where(and(eq(cmsSites.id, siteId), gt(cmsSites.id, afterId)))
-        .limit(limit) as unknown as Promise<OwnerRow[]>,
+      fetchAfter: (afterId, limit) =>
+        executor
+          .select(ownerColumns(cmsSites, 'site'))
+          .from(cmsSites)
+          .where(and(eq(cmsSites.id, siteId), gt(cmsSites.id, afterId)))
+          .limit(limit) as unknown as Promise<OwnerRow[]>,
     },
     bySite('channel', '栏目', 'channel', cmsChannels),
     {
-      key: 'content', label: '内容工作稿', ownerType: 'content',
+      key: 'content',
+      label: '内容工作稿',
+      ownerType: 'content',
       fetchAfter: async (afterId, limit) => {
-        const rows = await executor.select({ id: cmsContentWorkingCopies.contentId, snapshot: cmsContentWorkingCopies.snapshot }).from(cmsContentWorkingCopies)
+        const rows = await executor
+          .select({ id: cmsContentWorkingCopies.contentId, snapshot: cmsContentWorkingCopies.snapshot })
+          .from(cmsContentWorkingCopies)
           .innerJoin(cmsContents, eq(cmsContentWorkingCopies.contentId, cmsContents.id))
-          .where(and(eq(cmsContents.siteId, siteId), gt(cmsContents.id, afterId))).orderBy(asc(cmsContents.id)).limit(limit);
+          .where(and(eq(cmsContents.siteId, siteId), gt(cmsContents.id, afterId)))
+          .orderBy(asc(cmsContents.id))
+          .limit(limit);
         return rows.map((row) => ({ id: row.id, ...row.snapshot }));
       },
     },
@@ -233,22 +297,28 @@ export function buildRefRebuildStages(siteId: number, executor: DbExecutor = db)
       key: 'contentVersion',
       label: '内容版本快照',
       ownerType: 'contentVersion',
-      fetchAfter: (afterId, limit) => executor.select(ownerColumns(cmsContentRevisions, 'contentVersion')).from(cmsContentRevisions)
-        .innerJoin(cmsContents, eq(cmsContentRevisions.contentId, cmsContents.id))
-        .where(and(eq(cmsContents.siteId, siteId), gt(cmsContentRevisions.id, afterId)))
-        .orderBy(asc(cmsContentRevisions.id))
-        .limit(limit) as unknown as Promise<OwnerRow[]>,
+      fetchAfter: (afterId, limit) =>
+        executor
+          .select(ownerColumns(cmsContentRevisions, 'contentVersion'))
+          .from(cmsContentRevisions)
+          .innerJoin(cmsContents, eq(cmsContentRevisions.contentId, cmsContents.id))
+          .where(and(eq(cmsContents.siteId, siteId), gt(cmsContentRevisions.id, afterId)))
+          .orderBy(asc(cmsContentRevisions.id))
+          .limit(limit) as unknown as Promise<OwnerRow[]>,
     },
     bySite('friendLink', '友情链接', 'friendLink', cmsFriendLinks),
     {
       key: 'ad',
       label: '广告',
       ownerType: 'ad',
-      fetchAfter: (afterId, limit) => executor.select(ownerColumns(cmsAds, 'ad')).from(cmsAds)
-        .innerJoin(cmsAdSlots, eq(cmsAds.slotId, cmsAdSlots.id))
-        .where(and(eq(cmsAdSlots.siteId, siteId), gt(cmsAds.id, afterId)))
-        .orderBy(asc(cmsAds.id))
-        .limit(limit) as unknown as Promise<OwnerRow[]>,
+      fetchAfter: (afterId, limit) =>
+        executor
+          .select(ownerColumns(cmsAds, 'ad'))
+          .from(cmsAds)
+          .innerJoin(cmsAdSlots, eq(cmsAds.slotId, cmsAdSlots.id))
+          .where(and(eq(cmsAdSlots.siteId, siteId), gt(cmsAds.id, afterId)))
+          .orderBy(asc(cmsAds.id))
+          .limit(limit) as unknown as Promise<OwnerRow[]>,
     },
     bySite('page', '搭建页面', 'page', cmsPages),
     bySite('form', '表单', 'form', cmsForms),

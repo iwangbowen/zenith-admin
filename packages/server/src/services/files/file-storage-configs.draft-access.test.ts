@@ -56,39 +56,49 @@ describe('draft Bucket access', () => {
     const result = await probeDraftFileStorageConfigBucketAccess(ossDraft);
 
     expect(result).toMatchObject({ bucketAcl: 'public-read', blockPublicAccess: false, effectivePublic: true });
-    expect(vi.mocked(getBucketAccessInfo)).toHaveBeenCalledWith(expect.objectContaining({
-      provider: 'oss',
-      ossBucket: 'demo-bucket',
-      ossAccessKeyId: 'ak',
-      ossAccessKeySecret: 'sk',
-    }));
+    expect(vi.mocked(getBucketAccessInfo)).toHaveBeenCalledWith(
+      expect.objectContaining({
+        provider: 'oss',
+        ossBucket: 'demo-bucket',
+        ossAccessKeyId: 'ak',
+        ossAccessKeySecret: 'sk',
+      }),
+    );
   });
 
   it('changes Bucket ACL/PAB using draft credentials without persisting a config', async () => {
     await updateDraftFileStorageConfigBucketAccess(ossDraft, { blockPublicAccess: false });
 
-    expect(vi.mocked(setBucketAccessInfo)).toHaveBeenCalledWith(expect.objectContaining({
-      provider: 'oss',
-      ossBucket: 'demo-bucket',
-      ossAccessKeySecret: 'sk',
-    }), { blockPublicAccess: false });
+    expect(vi.mocked(setBucketAccessInfo)).toHaveBeenCalledWith(
+      expect.objectContaining({
+        provider: 'oss',
+        ossBucket: 'demo-bucket',
+        ossAccessKeySecret: 'sk',
+      }),
+      { blockPublicAccess: false },
+    );
   });
 
   it('allows public read-write on OSS and rejects it on Kodo before the provider call', async () => {
     await updateDraftFileStorageConfigBucketAccess(ossDraft, { acl: 'public-read-write' });
-    expect(setBucketAccessInfo).toHaveBeenCalledWith(expect.objectContaining({ provider: 'oss' }), { acl: 'public-read-write' });
+    expect(setBucketAccessInfo).toHaveBeenCalledWith(expect.objectContaining({ provider: 'oss' }), {
+      acl: 'public-read-write',
+    });
 
-    await expect(updateDraftFileStorageConfigBucketAccess({ ...ossDraft, provider: 'kodo' }, { acl: 'public-read-write' }))
-      .rejects.toThrow('不支持所选的 Bucket 读写权限');
+    await expect(
+      updateDraftFileStorageConfigBucketAccess({ ...ossDraft, provider: 'kodo' }, { acl: 'public-read-write' }),
+    ).rejects.toThrow('不支持所选的 Bucket 读写权限');
     expect(setBucketAccessInfo).toHaveBeenCalledTimes(1);
   });
 
   it('rejects providers without live Bucket access controls', async () => {
-    await expect(probeDraftFileStorageConfigBucketAccess({
-      ...ossDraft,
-      provider: 'local',
-      localRootPath: 'storage/local',
-    })).rejects.toThrow('不支持 Bucket 权限探测');
+    await expect(
+      probeDraftFileStorageConfigBucketAccess({
+        ...ossDraft,
+        provider: 'local',
+        localRootPath: 'storage/local',
+      }),
+    ).rejects.toThrow('不支持 Bucket 权限探测');
     expect(FILE_BUCKET_ACCESS_SUPPORT.local).toBeUndefined();
   });
 });

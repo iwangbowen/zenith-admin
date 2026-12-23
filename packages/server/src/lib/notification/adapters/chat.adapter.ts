@@ -23,8 +23,11 @@ export const chatAdapter: NotificationChannelAdapter = {
 
   async resolveAddress(recipient: NotificationRecipient): Promise<string | null> {
     if (recipient.type !== 'user') return null;
-    const [row] = await db.select({ id: users.id, status: users.status })
-      .from(users).where(eq(users.id, recipient.id)).limit(1);
+    const [row] = await db
+      .select({ id: users.id, status: users.status })
+      .from(users)
+      .where(eq(users.id, recipient.id))
+      .limit(1);
     if (!row || row.status !== 'enabled') return null;
     return String(row.id);
   },
@@ -37,7 +40,8 @@ export const chatAdapter: NotificationChannelAdapter = {
       title: ctx.title,
       text: ctx.content,
       source: GROUP_SOURCE_LABELS[ctx.event.group] ?? '系统通知',
-      semanticStatus: ctx.options?.inapp?.type ?? ctx.event.inAppType ?? (ctx.event.severity === 'critical' ? 'error' : 'info'),
+      semanticStatus:
+        ctx.options?.inapp?.type ?? ctx.event.inAppType ?? (ctx.event.severity === 'critical' ? 'error' : 'info'),
       actions: ctx.link ? [{ key: 'open', label: '查看详情', action: 'link', url: ctx.link }] : null,
     };
     await notifyUserWithCard(userId, card);

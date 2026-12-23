@@ -25,7 +25,8 @@ function HomeEntry() {
     if (ready) clearPostLoginHome();
   }, [ready]);
   const homePath = (preferences.homePath ?? '/').trim();
-  const safeTarget = homePath.startsWith('/') && !homePath.startsWith('//') && homePath !== '/' && !homePath.startsWith('/login');
+  const safeTarget =
+    homePath.startsWith('/') && !homePath.startsWith('//') && homePath !== '/' && !homePath.startsWith('/login');
   const redirectTarget = postLogin && safeTarget ? homePath : null;
   useEffect(() => {
     if (!redirectTarget) return;

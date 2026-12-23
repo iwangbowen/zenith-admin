@@ -11,7 +11,9 @@ import { okBody, validationHook } from '../../lib/openapi-schemas';
 
 import { mountCrud } from '../_crud';
 import { lazyService } from '../../lib/lazy-service';
-const { capturePreauth, createPreauth, ensurePreauth, listPreauths, recoverPreauth, releasePreauth } = lazyService(() => import('../../services/payment/payment-preauth.service'));
+const { capturePreauth, createPreauth, ensurePreauth, listPreauths, recoverPreauth, releasePreauth } = lazyService(
+  () => import('../../services/payment/payment-preauth.service'),
+);
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 const createPreauthRoute = defineContractRoute(paymentPreauthContract.create, {
@@ -40,13 +42,15 @@ const releaseRoute = defineContractRoute(paymentPreauthContract.release, {
 });
 
 const recoverRoute = defineContractRoute(paymentPreauthContract.recover, {
-  handler: async (c) => c.json(okBody(await recoverPreauth(c.req.valid('param').id, c.req.valid('query').applicationId), '查询完成'), 200),
+  handler: async (c) =>
+    c.json(okBody(await recoverPreauth(c.req.valid('param').id, c.req.valid('query').applicationId), '查询完成'), 200),
 });
 
-mountCrud(router, paymentPreauthContract,
-  { list: listPreauths },
-  { exclude: ['create'] },
-  [createPreauthRoute, captureRoute, releaseRoute, recoverRoute],
-);
+mountCrud(router, paymentPreauthContract, { list: listPreauths }, { exclude: ['create'] }, [
+  createPreauthRoute,
+  captureRoute,
+  releaseRoute,
+  recoverRoute,
+]);
 
 export default router;

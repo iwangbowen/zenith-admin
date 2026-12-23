@@ -2,8 +2,22 @@ import { useMemo } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { Banner, Button, Card, Empty, List, Space, Tag, Typography } from '@douyinfe/semi-ui';
 import {
-  Activity, Container, Cpu, FileText, Flame, Globe, HardDrive as DiskIcon,
-  Lock, MemoryStick, Monitor, Network, Server, Settings, Shield, TerminalSquare, Wifi,
+  Activity,
+  Container,
+  Cpu,
+  FileText,
+  Flame,
+  Globe,
+  HardDrive as DiskIcon,
+  Lock,
+  MemoryStick,
+  Monitor,
+  Network,
+  Server,
+  Settings,
+  Shield,
+  TerminalSquare,
+  Wifi,
 } from 'lucide-react';
 import { StatCard, StatGrid } from '@/components/charts/StatCard';
 import { RefreshButton } from '@/components/toolbar-controls';
@@ -101,8 +115,14 @@ function buildCapabilityRows(data: OpsOverview): CapabilityRow[] {
         return (
           <Space>
             <Tag color={d.running ? 'green' : 'red'}>{d.running ? '运行中' : '已停止'}</Tag>
-            <Tag color="grey">站点 {d.enabledCount}/{d.siteCount}</Tag>
-            {d.version && <Text type="tertiary" size="small">v{d.version}</Text>}
+            <Tag color="grey">
+              站点 {d.enabledCount}/{d.siteCount}
+            </Tag>
+            {d.version && (
+              <Text type="tertiary" size="small">
+                v{d.version}
+              </Text>
+            )}
           </Space>
         );
       },
@@ -136,7 +156,8 @@ function buildCapabilityRows(data: OpsOverview): CapabilityRow[] {
         return (
           <Space>
             <Tag color={d.databaseOk ? 'green' : 'red'}>
-              PG {d.databaseOk ? '正常' : '异常'}{d.databaseConnections != null ? ` · ${d.databaseConnections} 连接` : ''}
+              PG {d.databaseOk ? '正常' : '异常'}
+              {d.databaseConnections != null ? ` · ${d.databaseConnections} 连接` : ''}
             </Tag>
             <Tag color={d.redisOk ? 'green' : 'red'}>Redis {d.redisOk ? '正常' : '异常'}</Tag>
           </Space>
@@ -191,7 +212,9 @@ export default function OpsOverviewPage() {
     <div className="page-container zx-flat-panels" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
         <Space>
-          <Typography.Title heading={5} style={{ margin: 0 }}>运维概览</Typography.Title>
+          <Typography.Title heading={5} style={{ margin: 0 }}>
+            运维概览
+          </Typography.Title>
           {host && (
             <Text type="tertiary" size="small">
               {host.hostname} · {host.platform} · 已运行 {fmtUptime(host.uptimeSeconds)}
@@ -199,7 +222,9 @@ export default function OpsOverviewPage() {
           )}
         </Space>
         <Space>
-          <Text type="tertiary" size="small">生成于 {data.generatedAt}</Text>
+          <Text type="tertiary" size="small">
+            生成于 {data.generatedAt}
+          </Text>
           <RefreshButton onClick={() => void overviewQuery.refetch()} loading={overviewQuery.isFetching} />
         </Space>
       </div>
@@ -228,7 +253,9 @@ export default function OpsOverviewPage() {
         <StatCard
           title="主磁盘"
           value={host?.diskUsagePercent != null ? `${host.diskUsagePercent}%` : EMPTY_PLACEHOLDER}
-          sub={host?.diskTotal != null ? `${formatBytes(host.diskUsed ?? 0)} / ${formatBytes(host.diskTotal)}` : undefined}
+          sub={
+            host?.diskTotal != null ? `${formatBytes(host.diskUsed ?? 0)} / ${formatBytes(host.diskTotal)}` : undefined
+          }
           icon={<DiskIcon size={19} />}
           accent={usageAccent(host?.diskUsagePercent)}
           onClick={() => void navigate({ href: '/system/monitor' })}
@@ -267,35 +294,50 @@ export default function OpsOverviewPage() {
           dataSource={capabilityRows}
           renderItem={(row) => (
             <List.Item
-              main={(
+              main={
                 <div
                   role="button"
                   tabIndex={0}
                   onClick={() => void navigate({ href: row.path })}
-                  onKeyDown={(e) => { if (e.key === 'Enter') void navigate({ href: row.path }); }}
-                  style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', cursor: 'pointer', gap: 12 }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') void navigate({ href: row.path });
+                  }}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    width: '100%',
+                    cursor: 'pointer',
+                    gap: 12,
+                  }}
                 >
                   <Space>
                     {row.icon}
                     <Text strong>{row.label}</Text>
                   </Space>
-                  {row.section.available
-                    ? row.render()
-                    : <Text type="tertiary" size="small">{row.section.reason ?? '不可用'}</Text>}
+                  {row.section.available ? (
+                    row.render()
+                  ) : (
+                    <Text type="tertiary" size="small">
+                      {row.section.reason ?? '不可用'}
+                    </Text>
+                  )}
                 </div>
-              )}
+              }
             />
           )}
         />
       </Card>
 
       <Card
-        title={(
+        title={
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <span>远程主机健康矩阵</span>
-            <Button theme="borderless" onClick={() => void navigate({ href: '/system/hosts' })}>主机管理</Button>
+            <Button theme="borderless" onClick={() => void navigate({ href: '/system/hosts' })}>
+              主机管理
+            </Button>
           </div>
-        )}
+        }
         bodyStyle={{ padding: '4px 0 12px' }}
       >
         <ConfigurableTable
@@ -303,55 +345,60 @@ export default function OpsOverviewPage() {
           rowKey="id"
           pagination={false}
           dataSource={remoteHosts}
-          columns={[
-            { title: '主机', dataIndex: 'name', minWidth: 150, ellipsis: true },
-            { title: '连接地址', dataIndex: 'address', width: 220, render: renderEllipsis },
-            {
-              title: '状态',
-              dataIndex: 'status',
-              width: 100,
-              render: (value: string) => (
-                <Tag color={value === 'online' ? 'green' : value === 'offline' ? 'red' : 'grey'}>
-                  {value === 'online' ? '在线' : value === 'offline' ? '离线' : '未探测'}
-                </Tag>
-              ),
-            },
-            {
-              key: 'title:CPU / 负载',
-              title: 'CPU / 负载',
-              dataIndex: 'snapshot.load1',
-              sorter: loadSorter,
-              width: 150,
-              render: (_value: unknown, record: HostMatrixItem) =>
-                record.snapshot ? `${record.snapshot.cpuCores ?? EMPTY_PLACEHOLDER} 核 / ${record.snapshot.load1 ?? EMPTY_PLACEHOLDER}` : EMPTY_PLACEHOLDER,
-            },
-            {
-              key: 'title:内存',
-              title: '内存',
-              dataIndex: 'snapshot.memUsagePercent',
-              sorter: memorySorter,
-              width: 100,
-              render: (_value: unknown, record: HostMatrixItem) =>
-                record.snapshot?.memUsagePercent == null ? EMPTY_PLACEHOLDER : `${record.snapshot.memUsagePercent}%`,
-            },
-            {
-              key: 'title:磁盘',
-              title: '磁盘',
-              dataIndex: 'snapshot.diskUsagePercent',
-              sorter: diskSorter,
-              width: 100,
-              render: (_value: unknown, record: HostMatrixItem) =>
-                record.snapshot?.diskUsagePercent == null ? EMPTY_PLACEHOLDER : `${record.snapshot.diskUsagePercent}%`,
-            },
-            {
-              title: '最近采集',
-              dataIndex: 'probedAt',
-              sorter: probedAtSorter,
-              width: 180,
-              render: (value: string | null, record: HostMatrixItem) =>
-                value ?? record.probeError ?? '从未探测',
-            },
-          ] satisfies ColumnProps<HostMatrixItem>[]}
+          columns={
+            [
+              { title: '主机', dataIndex: 'name', minWidth: 150, ellipsis: true },
+              { title: '连接地址', dataIndex: 'address', width: 220, render: renderEllipsis },
+              {
+                title: '状态',
+                dataIndex: 'status',
+                width: 100,
+                render: (value: string) => (
+                  <Tag color={value === 'online' ? 'green' : value === 'offline' ? 'red' : 'grey'}>
+                    {value === 'online' ? '在线' : value === 'offline' ? '离线' : '未探测'}
+                  </Tag>
+                ),
+              },
+              {
+                key: 'title:CPU / 负载',
+                title: 'CPU / 负载',
+                dataIndex: 'snapshot.load1',
+                sorter: loadSorter,
+                width: 150,
+                render: (_value: unknown, record: HostMatrixItem) =>
+                  record.snapshot
+                    ? `${record.snapshot.cpuCores ?? EMPTY_PLACEHOLDER} 核 / ${record.snapshot.load1 ?? EMPTY_PLACEHOLDER}`
+                    : EMPTY_PLACEHOLDER,
+              },
+              {
+                key: 'title:内存',
+                title: '内存',
+                dataIndex: 'snapshot.memUsagePercent',
+                sorter: memorySorter,
+                width: 100,
+                render: (_value: unknown, record: HostMatrixItem) =>
+                  record.snapshot?.memUsagePercent == null ? EMPTY_PLACEHOLDER : `${record.snapshot.memUsagePercent}%`,
+              },
+              {
+                key: 'title:磁盘',
+                title: '磁盘',
+                dataIndex: 'snapshot.diskUsagePercent',
+                sorter: diskSorter,
+                width: 100,
+                render: (_value: unknown, record: HostMatrixItem) =>
+                  record.snapshot?.diskUsagePercent == null
+                    ? EMPTY_PLACEHOLDER
+                    : `${record.snapshot.diskUsagePercent}%`,
+              },
+              {
+                title: '最近采集',
+                dataIndex: 'probedAt',
+                sorter: probedAtSorter,
+                width: 180,
+                render: (value: string | null, record: HostMatrixItem) => value ?? record.probeError ?? '从未探测',
+              },
+            ] satisfies ColumnProps<HostMatrixItem>[]
+          }
           onRefresh={() => void overviewQuery.refetch()}
           refreshLoading={overviewQuery.isFetching}
           empty={data.hosts.available ? '尚未配置远程主机' : (data.hosts.reason ?? '主机矩阵不可用')}
@@ -367,7 +414,10 @@ export default function OpsOverviewPage() {
               style={{ cursor: 'pointer' }}
               onClick={() => void navigate({ href: entry.path })}
             >
-              <Space spacing={4}>{entry.icon}{entry.label}</Space>
+              <Space spacing={4}>
+                {entry.icon}
+                {entry.label}
+              </Space>
             </Tag>
           ))}
         </Space>

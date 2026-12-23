@@ -10,9 +10,15 @@ export const tenantIdentityProvidersRelations = relations(tenantIdentityProvider
 
 export const userIdentityAccountsRelations = relations(userIdentityAccounts, ({ one }) => ({
   user: one(users, { fields: [userIdentityAccounts.userId], references: [users.id] }),
-  provider: one(tenantIdentityProviders, { fields: [userIdentityAccounts.providerId], references: [tenantIdentityProviders.id] }),
+  provider: one(tenantIdentityProviders, {
+    fields: [userIdentityAccounts.providerId],
+    references: [tenantIdentityProviders.id],
+  }),
 }));
 
 export const identityProviderSyncLogsRelations = relations(identityProviderSyncLogs, ({ one }) => ({
-  provider: one(tenantIdentityProviders, { fields: [identityProviderSyncLogs.providerId], references: [tenantIdentityProviders.id] }),
+  provider: one(tenantIdentityProviders, {
+    fields: [identityProviderSyncLogs.providerId],
+    references: [tenantIdentityProviders.id],
+  }),
 }));

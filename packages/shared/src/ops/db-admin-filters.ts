@@ -16,9 +16,7 @@ export function isCmsGenerationSchema(schema: string): boolean {
 }
 
 export function isDbAdminProtectedSchema(schema: string): boolean {
-  return DB_ADMIN_PROTECTED_SCHEMAS.has(schema)
-    || /^pg_(?:toast_)?temp_/.test(schema)
-    || isCmsGenerationSchema(schema);
+  return DB_ADMIN_PROTECTED_SCHEMAS.has(schema) || /^pg_(?:toast_)?temp_/.test(schema) || isCmsGenerationSchema(schema);
 }
 
 export const DB_ADMIN_FILTER_OPERATOR_LABELS = {

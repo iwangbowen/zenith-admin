@@ -7,7 +7,15 @@ import { parseRangeHeader, rangeNotSatisfiable, supportsRange } from '../../lib/
 
 import { binaryResponses, streamStoredContent } from './drive-nodes';
 import { lazyService } from '../../lib/lazy-service';
-const { createDriveShareSession, getDrivePublicShareMeta, listDrivePublicChildren, prepareDrivePublicContent, openDrivePublicContent, saveFromDriveShare, uploadToDriveCollect } = lazyService(() => import('../../services/drive/drive-share.service'));
+const {
+  createDriveShareSession,
+  getDrivePublicShareMeta,
+  listDrivePublicChildren,
+  prepareDrivePublicContent,
+  openDrivePublicContent,
+  saveFromDriveShare,
+  uploadToDriveCollect,
+} = lazyService(() => import('../../services/drive/drive-share.service'));
 
 /**
  * 外链匿名访问：契约上为 public，不挂认证中间件；
@@ -27,7 +35,9 @@ const accessRoute = defineContractRoute(drivePublicShareContract.access, {
   handler: async (c) => {
     const { token } = c.req.valid('param');
     const body = c.req.valid('json');
-    return c.json(okBody(await createDriveShareSession(token, body.password)), 200, { 'Cache-Control': 'private, no-store' });
+    return c.json(okBody(await createDriveShareSession(token, body.password)), 200, {
+      'Cache-Control': 'private, no-store',
+    });
   },
 });
 
@@ -46,7 +56,9 @@ const childrenRoute = defineContractRoute(drivePublicShareContract.children, {
     const { token } = c.req.valid('param');
     const { parentId, session: querySession } = c.req.valid('query');
     const session = readSession(c.req.header('session'), querySession);
-    return c.json(okBody(await listDrivePublicChildren(token, session, parentId)), 200, { 'Cache-Control': 'private, no-store' });
+    return c.json(okBody(await listDrivePublicChildren(token, session, parentId)), 200, {
+      'Cache-Control': 'private, no-store',
+    });
   },
 });
 
@@ -58,14 +70,22 @@ const contentRoute = defineContractRoute(drivePublicShareContract.content, {
     const { download, session: querySession } = c.req.valid('query');
     const session = readSession(c.req.header('session'), querySession);
     const prepared = await prepareDrivePublicContent(token, session, nodeId, !!download);
-    const range = supportsRange(prepared.file.provider) ? parseRangeHeader(c.req.header('range'), prepared.file.size) : null;
+    const range = supportsRange(prepared.file.provider)
+      ? parseRangeHeader(c.req.header('range'), prepared.file.size)
+      : null;
     if (range === 'invalid') {
       return rangeNotSatisfiable(prepared.file.size, { 'Cache-Control': 'private, no-store' });
     }
     const first = await openDrivePublicContent(prepared, range);
     return streamStoredContent({
-      stream: first.stored.stream, contentType: first.stored.contentType, fileName: first.node.name, size: first.file.size,
-      provider: first.file.provider, range, download: !!download, etag: `"s${first.file.id}-${first.file.size}"`,
+      stream: first.stored.stream,
+      contentType: first.stored.contentType,
+      fileName: first.node.name,
+      size: first.file.size,
+      provider: first.file.provider,
+      range,
+      download: !!download,
+      etag: `"s${first.file.id}-${first.file.size}"`,
     });
   },
 });

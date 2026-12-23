@@ -20,5 +20,9 @@ const PRIORITY_META: Record<WorkflowInstancePriority, { text: string; color: 're
 export default function WorkflowPriorityTag({ priority }: Readonly<{ priority?: WorkflowInstancePriority | null }>) {
   const meta = priority ? PRIORITY_META[priority] : null;
   if (!meta) return <span style={{ color: 'var(--semi-color-text-2)' }}>—</span>;
-  return <Tag color={meta.color} size="small">{meta.text}</Tag>;
+  return (
+    <Tag color={meta.color} size="small">
+      {meta.text}
+    </Tag>
+  );
 }

@@ -20,10 +20,14 @@ export const useSaveCmsForm = resource.useSave;
 export const useDeleteCmsForms = resource.useDelete;
 
 export function useCmsFormSubmissions(formId: number | undefined, page: number, pageSize: number) {
-  return useApiQuery(cmsFormContract.submissions, { params: { id: formId ?? 0 }, query: { page, pageSize } }, {
-    placeholderData: keepPreviousData,
-    enabled: formId !== undefined,
-  });
+  return useApiQuery(
+    cmsFormContract.submissions,
+    { params: { id: formId ?? 0 }, query: { page, pageSize } },
+    {
+      placeholderData: keepPreviousData,
+      enabled: formId !== undefined,
+    },
+  );
 }
 
 /** 删除提交数据改变该表单的提交列表与表单列表的 submissionCount 列；其它表单的提交数据不受影响 */

@@ -1,8 +1,17 @@
 import { isOk } from '../shared/api';
 import { readMemberToken } from '../shared/member';
 import {
-  fetchState, idempotencyKey, loadMathCaptcha, loadTurnstile, readContainer, resetCaptcha, submitAnswers, submitUrl,
-  type SubmitPayload, type SurveyContainer, type SurveyState,
+  fetchState,
+  idempotencyKey,
+  loadMathCaptcha,
+  loadTurnstile,
+  readContainer,
+  resetCaptcha,
+  submitAnswers,
+  submitUrl,
+  type SubmitPayload,
+  type SurveyContainer,
+  type SurveyState,
 } from './api';
 import { replace } from './dom';
 import { clearDraft, restoreDraft, saveDraft } from './draft';
@@ -80,7 +89,10 @@ function renderForm(el: HTMLElement, box: SurveyContainer, token: string | null,
 
   form.addEventListener('submit', (event) => {
     event.preventDefault();
-    if (!validate(form, state, false)) { trackCmsFormError(el.ownerDocument, interaction.id, 'validation', interaction.title); return; }
+    if (!validate(form, state, false)) {
+      trackCmsFormError(el.ownerDocument, interaction.id, 'validation', interaction.title);
+      return;
+    }
     const captchaAnswer = form.querySelector<HTMLInputElement>('[name=captchaAnswer]');
     if (captchaAnswer && !captchaAnswer.value.trim()) {
       setFormError(form, '请填写验证码');
@@ -89,11 +101,19 @@ function renderForm(el: HTMLElement, box: SurveyContainer, token: string | null,
     }
     const submitButton = form.querySelector<HTMLButtonElement>('.survey-submit')!;
     submitButton.disabled = true;
-    submitAnswers(submitUrl(box, interaction.id, token), token, { ...buildPayload(form, state), attribution: getCmsAttributionContext(el.ownerDocument) })
+    submitAnswers(submitUrl(box, interaction.id, token), token, {
+      ...buildPayload(form, state),
+      attribution: getCmsAttributionContext(el.ownerDocument),
+    })
       .then((result) => {
         submitButton.disabled = false;
         if (!isOk(result)) {
-          trackCmsFormError(el.ownerDocument, interaction.id, `business_${result?.code ?? 'unknown'}`, interaction.title);
+          trackCmsFormError(
+            el.ownerDocument,
+            interaction.id,
+            `business_${result?.code ?? 'unknown'}`,
+            interaction.title,
+          );
           setFormError(form, result?.message || '提交失败');
           resetCaptcha(form, server.captcha);
           return;

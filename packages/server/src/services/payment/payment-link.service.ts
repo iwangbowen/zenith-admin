@@ -12,21 +12,48 @@ import { allocateBusinessNumber, attachBusinessNumber } from '../platform/number
 import { db } from '../../db';
 import type { DbTransaction } from '../../db/types';
 import { listRows } from '../../lib/list-query';
-import { paymentCashierSessions, paymentLinkRedemptions, paymentLinks, paymentOrders, type PaymentLinkRow } from '../../db/schema';
+import {
+  paymentCashierSessions,
+  paymentLinkRedemptions,
+  paymentLinks,
+  paymentOrders,
+  type PaymentLinkRow,
+} from '../../db/schema';
 import { requireRow } from '../../lib/db-assert';
 import { currentUser } from '../../lib/context';
 import { requireTenantScopeId, tenantCondition, exactTenantCondition } from '../../lib/tenant';
 import { buildWhere, keywordCondition } from '../../lib/where-helpers';
 import { parseDateTimeInput } from '../../lib/datetime';
 import { createPayment } from './payment.service';
-import { bindCashierSession, bindCashierSessionAfterCreateFailure, buildCashierSessionExpiry, createCashierSession, failCashierSession, getPublicCashierSession, releaseExpiredCashierUseSlots } from './payment-cashier-session.service';
+import {
+  bindCashierSession,
+  bindCashierSessionAfterCreateFailure,
+  buildCashierSessionExpiry,
+  createCashierSession,
+  failCashierSession,
+  getPublicCashierSession,
+  releaseExpiredCashierUseSlots,
+} from './payment-cashier-session.service';
 import type { CreatePaymentLinkInput, UpdatePaymentLinkInput } from '@zenith/shared/payment';
-import type { PaymentCashierSession, PaymentLink, PaymentLinkPublic, PaymentLinkStatus, PaymentMethod, PaymentCashierMethod } from '@zenith/shared/payment';
+import type {
+  PaymentCashierSession,
+  PaymentLink,
+  PaymentLinkPublic,
+  PaymentLinkStatus,
+  PaymentMethod,
+  PaymentCashierMethod,
+} from '@zenith/shared/payment';
 import { assertEffectiveCashierMethod, listEffectiveCashierMethods } from './payment-cashier-capability.service';
 import logger from '../../lib/logger';
 import { pickEntity } from '../../lib/entity-map';
 
-const PUBLIC_LINK_PAY_METHOD_LIST = ['wechat_native', 'wechat_h5', 'alipay_page', 'alipay_wap', 'unionpay_qr'] as const satisfies readonly PaymentCashierMethod[];
+const PUBLIC_LINK_PAY_METHOD_LIST = [
+  'wechat_native',
+  'wechat_h5',
+  'alipay_page',
+  'alipay_wap',
+  'unionpay_qr',
+] as const satisfies readonly PaymentCashierMethod[];
 const PUBLIC_LINK_PAY_METHODS = new Set<PaymentCashierMethod>(PUBLIC_LINK_PAY_METHOD_LIST);
 
 function isPublicLinkPayMethod(method: PaymentMethod): method is PaymentCashierMethod {
@@ -58,7 +85,10 @@ export function mapLink(row: PaymentLinkRow): PaymentLink {
   });
 }
 
-export function mapLinkPublic(row: PaymentLinkRow, availableMethods: PaymentLinkPublic['availableMethods']): PaymentLinkPublic {
+export function mapLinkPublic(
+  row: PaymentLinkRow,
+  availableMethods: PaymentLinkPublic['availableMethods'],
+): PaymentLinkPublic {
   return pickEntity(paymentLinkPublicSchema, row, {
     status: computeLinkStatus(row),
     unavailableReason: computeLinkUnavailableReason(row),
@@ -74,7 +104,10 @@ function linkStatusCondition(status: ListLinksQuery['status']) {
     return and(
       eq(paymentLinks.status, 'active'),
       or(isNull(paymentLinks.expiredAt), gt(paymentLinks.expiredAt, new Date())),
-      or(isNull(paymentLinks.maxUses), sql`${paymentLinks.usedCount} + ${paymentLinks.reservedCount} < ${paymentLinks.maxUses}`),
+      or(
+        isNull(paymentLinks.maxUses),
+        sql`${paymentLinks.usedCount} + ${paymentLinks.reservedCount} < ${paymentLinks.maxUses}`,
+      ),
     );
   }
   if (status === 'expired') {
@@ -84,7 +117,10 @@ function linkStatusCondition(status: ListLinksQuery['status']) {
         eq(paymentLinks.status, 'active'),
         or(
           and(sql`${paymentLinks.expiredAt} is not null`, sql`${paymentLinks.expiredAt} <= now()`),
-          and(sql`${paymentLinks.maxUses} is not null`, sql`${paymentLinks.usedCount} + ${paymentLinks.reservedCount} >= ${paymentLinks.maxUses}`),
+          and(
+            sql`${paymentLinks.maxUses} is not null`,
+            sql`${paymentLinks.usedCount} + ${paymentLinks.reservedCount} >= ${paymentLinks.maxUses}`,
+          ),
         ),
       ),
     );
@@ -105,7 +141,10 @@ export async function listLinks(q: ListLinksQuery) {
     table: paymentLinks,
     where,
     orderBy: q.sortBy
-      ? [sql`${q.sortOrder === 'asc' ? asc(paymentLinks[q.sortBy]) : desc(paymentLinks[q.sortBy])} nulls last`, desc(paymentLinks.id)]
+      ? [
+          sql`${q.sortOrder === 'asc' ? asc(paymentLinks[q.sortBy]) : desc(paymentLinks[q.sortBy])} nulls last`,
+          desc(paymentLinks.id),
+        ]
       : [desc(paymentLinks.id)],
     map: mapLink,
   });
@@ -113,7 +152,11 @@ export async function listLinks(q: ListLinksQuery) {
 
 async function ensureLink(id: number): Promise<PaymentLinkRow> {
   const tc = tenantCondition(paymentLinks, currentUser());
-  const [row] = await db.select().from(paymentLinks).where(and(eq(paymentLinks.id, id), tc)).limit(1);
+  const [row] = await db
+    .select()
+    .from(paymentLinks)
+    .where(and(eq(paymentLinks.id, id), tc))
+    .limit(1);
   requireRow(row, '支付链接不存在');
   return row;
 }
@@ -170,23 +213,28 @@ export async function createLink(input: CreatePaymentLinkInput): Promise<Payment
   const row = await db.transaction(async (tx) => {
     const linkNo = await allocateBusinessNumber(tx, { scene: 'payment.link', tenantId, allocationKey });
     const [created] = await tx
-    .insert(paymentLinks)
-    .values({
-      linkNo,
-      token: genToken(),
-      appId: input.applicationId,
-      subject: input.subject,
-      amount: input.amount ?? null,
-      payMethod: input.payMethod ?? null,
-      bizType: input.bizType,
-      maxUses: input.maxUses ?? null,
-      expiredAt: parseExpiredAt(input.expiredAt),
-      status: input.status ?? 'active',
-      remark: input.remark ?? null,
+      .insert(paymentLinks)
+      .values({
+        linkNo,
+        token: genToken(),
+        appId: input.applicationId,
+        subject: input.subject,
+        amount: input.amount ?? null,
+        payMethod: input.payMethod ?? null,
+        bizType: input.bizType,
+        maxUses: input.maxUses ?? null,
+        expiredAt: parseExpiredAt(input.expiredAt),
+        status: input.status ?? 'active',
+        remark: input.remark ?? null,
+        tenantId,
+      })
+      .returning();
+    await attachBusinessNumber(tx, {
+      scene: 'payment.link',
       tenantId,
-    })
-    .returning();
-    await attachBusinessNumber(tx, { scene: 'payment.link', tenantId, number: linkNo, businessKey: String(created.id) });
+      number: linkNo,
+      businessKey: String(created.id),
+    });
     return created;
   });
   return mapLink(row);
@@ -196,7 +244,11 @@ export async function updateLink(id: number, input: UpdatePaymentLinkInput): Pro
   requireTenantScopeId(currentUser());
   const existing = await ensureLink(id);
   const nextMethod = input.payMethod !== undefined ? input.payMethod : existing.payMethod;
-  await assertLinkConfigurationAvailable({ applicationId: existing.appId, tenantId: existing.tenantId ?? null, payMethod: nextMethod });
+  await assertLinkConfigurationAvailable({
+    applicationId: existing.appId,
+    tenantId: existing.tenantId ?? null,
+    payMethod: nextMethod,
+  });
   const set: Partial<PaymentLinkRow> = {};
   if (input.subject !== undefined) set.subject = input.subject;
   if (input.amount !== undefined) set.amount = input.amount ?? null;
@@ -208,20 +260,29 @@ export async function updateLink(id: number, input: UpdatePaymentLinkInput): Pro
   if (input.remark !== undefined) set.remark = input.remark ?? null;
   return db.transaction(async (tx) => {
     const tc = tenantCondition(paymentLinks, currentUser());
-    const [locked] = await tx.select().from(paymentLinks).where(and(eq(paymentLinks.id, id), tc)).for('update').limit(1);
+    const [locked] = await tx
+      .select()
+      .from(paymentLinks)
+      .where(and(eq(paymentLinks.id, id), tc))
+      .for('update')
+      .limit(1);
     requireRow(locked, '支付链接不存在');
-    const identityChanged = (input.bizType !== undefined && input.bizType !== locked.bizType)
-      || (input.amount !== undefined && (input.amount ?? null) !== (locked.amount ?? null))
-      || (input.payMethod !== undefined && (input.payMethod ?? null) !== (locked.payMethod ?? null));
+    const identityChanged =
+      (input.bizType !== undefined && input.bizType !== locked.bizType) ||
+      (input.amount !== undefined && (input.amount ?? null) !== (locked.amount ?? null)) ||
+      (input.payMethod !== undefined && (input.payMethod ?? null) !== (locked.payMethod ?? null));
     if (identityChanged) {
       const sessionCount = await tx.$count(paymentCashierSessions, eq(paymentCashierSessions.linkId, id));
       const orderTenant = exactTenantCondition(paymentOrders.tenantId, locked.tenantId);
-      const orderCount = await tx.$count(paymentOrders, and(
-        eq(paymentOrders.appId, locked.appId),
-        eq(paymentOrders.bizType, locked.bizType),
-        like(paymentOrders.bizId, `link:${locked.id}:session:%`),
-        orderTenant,
-      ));
+      const orderCount = await tx.$count(
+        paymentOrders,
+        and(
+          eq(paymentOrders.appId, locked.appId),
+          eq(paymentOrders.bizType, locked.bizType),
+          like(paymentOrders.bizId, `link:${locked.id}:session:%`),
+          orderTenant,
+        ),
+      );
       if (sessionCount > 0 || orderCount > 0) {
         throw new HTTPException(409, { message: '链接已有收银台会话或支付订单，业务类型、金额和支付方式不可再修改' });
       }
@@ -264,16 +325,25 @@ export async function deleteLink(id: number): Promise<void> {
 export async function rotateLinkToken(id: number): Promise<PaymentLink> {
   requireTenantScopeId(currentUser());
   await ensureLink(id);
-  const activeSessionCount = await db.$count(paymentCashierSessions, and(
-    eq(paymentCashierSessions.linkId, id),
-    inArray(paymentCashierSessions.status, ['ready', 'creating', 'awaiting', 'processing', 'unknown']),
-    gt(paymentCashierSessions.expiresAt, new Date()),
-  ));
+  const activeSessionCount = await db.$count(
+    paymentCashierSessions,
+    and(
+      eq(paymentCashierSessions.linkId, id),
+      inArray(paymentCashierSessions.status, ['ready', 'creating', 'awaiting', 'processing', 'unknown']),
+      gt(paymentCashierSessions.expiresAt, new Date()),
+    ),
+  );
   if (activeSessionCount > 0) {
-    throw new HTTPException(400, { message: `该链接仍有 ${activeSessionCount} 个进行中的收银台会话，暂不可轮换 token` });
+    throw new HTTPException(400, {
+      message: `该链接仍有 ${activeSessionCount} 个进行中的收银台会话，暂不可轮换 token`,
+    });
   }
   const tc = tenantCondition(paymentLinks, currentUser());
-  const [row] = await db.update(paymentLinks).set({ token: genToken() }).where(and(eq(paymentLinks.id, id), tc)).returning();
+  const [row] = await db
+    .update(paymentLinks)
+    .set({ token: genToken() })
+    .where(and(eq(paymentLinks.id, id), tc))
+    .returning();
   return mapLink(row);
 }
 
@@ -354,7 +424,11 @@ export async function payByLink(token: string, input: PayByLinkInput): Promise<P
       idempotencyKey: `cashier:${session.sessionToken}`,
       returnUrl: session.returnUrl,
     });
-    const [maybeOrder] = await db.select().from(paymentOrders).where(eq(paymentOrders.orderNo, result.orderNo)).limit(1);
+    const [maybeOrder] = await db
+      .select()
+      .from(paymentOrders)
+      .where(eq(paymentOrders.orderNo, result.orderNo))
+      .limit(1);
     const order = requireRow(maybeOrder, '支付订单创建后无法回读', 409);
     const bound = await bindCashierSession({ session, order, payParams: result.payParams });
     if (order.status === 'success' || order.status === 'refunding' || order.status === 'refunded') {
@@ -373,12 +447,14 @@ export async function payByLink(token: string, input: PayByLinkInput): Promise<P
     const [order] = await db
       .select()
       .from(paymentOrders)
-      .where(and(
-        eq(paymentOrders.appId, row.appId),
-        eq(paymentOrders.bizType, row.bizType),
-        eq(paymentOrders.bizId, bizId),
-        tenantScope,
-      ))
+      .where(
+        and(
+          eq(paymentOrders.appId, row.appId),
+          eq(paymentOrders.bizType, row.bizType),
+          eq(paymentOrders.bizId, bizId),
+          tenantScope,
+        ),
+      )
       .limit(1);
     if (order) {
       const bound = await bindCashierSessionAfterCreateFailure({ session, order, error: err });
@@ -409,40 +485,58 @@ export async function recordPaymentLinkRedemption(event: {
   return db.transaction((tx) => recordPaymentLinkRedemptionWithin(tx, event));
 }
 
-export async function recordPaymentLinkRedemptionWithin(tx: DbTransaction, event: {
-  orderNo: string;
-  bizType: string;
-  bizId: string;
-  appId?: number | null;
-  tenantId?: number | null;
-}): Promise<boolean> {
+export async function recordPaymentLinkRedemptionWithin(
+  tx: DbTransaction,
+  event: {
+    orderNo: string;
+    bizType: string;
+    bizId: string;
+    appId?: number | null;
+    tenantId?: number | null;
+  },
+): Promise<boolean> {
   if (event.appId == null) return false;
   const appId = event.appId;
   const tenantId = event.tenantId ?? null;
   const exactTenant = exactTenantCondition(paymentLinks.tenantId, tenantId);
-  const [linkedSession] = await tx.select({ id: paymentCashierSessions.id, linkId: paymentCashierSessions.linkId })
-    .from(paymentCashierSessions).where(and(
-      eq(paymentCashierSessions.orderNo, event.orderNo), eq(paymentCashierSessions.appId, appId),
-      exactTenantCondition(paymentCashierSessions.tenantId, tenantId),
-    )).limit(1);
+  const [linkedSession] = await tx
+    .select({ id: paymentCashierSessions.id, linkId: paymentCashierSessions.linkId })
+    .from(paymentCashierSessions)
+    .where(
+      and(
+        eq(paymentCashierSessions.orderNo, event.orderNo),
+        eq(paymentCashierSessions.appId, appId),
+        exactTenantCondition(paymentCashierSessions.tenantId, tenantId),
+      ),
+    )
+    .limit(1);
   if (!linkedSession || event.bizId !== `link:${linkedSession.linkId}:session:${linkedSession.id}`) return false;
   const [link] = await tx
     .select({ id: paymentLinks.id, maxUses: paymentLinks.maxUses, usedCount: paymentLinks.usedCount })
     .from(paymentLinks)
-    .where(and(eq(paymentLinks.id, linkedSession.linkId), eq(paymentLinks.bizType, event.bizType), eq(paymentLinks.appId, appId), exactTenant))
+    .where(
+      and(
+        eq(paymentLinks.id, linkedSession.linkId),
+        eq(paymentLinks.bizType, event.bizType),
+        eq(paymentLinks.appId, appId),
+        exactTenant,
+      ),
+    )
     .for('update')
     .limit(1);
   if (!link) return false;
   const [session] = await tx
     .select()
     .from(paymentCashierSessions)
-    .where(and(
-      eq(paymentCashierSessions.id, linkedSession.id),
-      eq(paymentCashierSessions.linkId, link.id),
-      eq(paymentCashierSessions.appId, appId),
-      eq(paymentCashierSessions.orderNo, event.orderNo),
-      exactTenantCondition(paymentCashierSessions.tenantId, tenantId),
-    ))
+    .where(
+      and(
+        eq(paymentCashierSessions.id, linkedSession.id),
+        eq(paymentCashierSessions.linkId, link.id),
+        eq(paymentCashierSessions.appId, appId),
+        eq(paymentCashierSessions.orderNo, event.orderNo),
+        exactTenantCondition(paymentCashierSessions.tenantId, tenantId),
+      ),
+    )
     .for('update')
     .limit(1);
   // A session may have been expired and its slot released before a delayed
@@ -468,16 +562,22 @@ export async function recordPaymentLinkRedemptionWithin(tx: DbTransaction, event
       maxUses: link.maxUses,
     });
   }
-  await tx.update(paymentLinks).set({
-    usedCount: sql`${paymentLinks.usedCount} + 1`,
-    ...(session.useSlotStatus === 'reserved'
-      ? { reservedCount: sql`greatest(${paymentLinks.reservedCount} - 1, 0)` }
-      : {}),
-  }).where(eq(paymentLinks.id, link.id));
-  await tx.update(paymentCashierSessions).set({
-    status: 'succeeded',
-    useSlotStatus: 'consumed',
-    version: sql`${paymentCashierSessions.version} + 1`,
-  }).where(eq(paymentCashierSessions.id, session.id));
+  await tx
+    .update(paymentLinks)
+    .set({
+      usedCount: sql`${paymentLinks.usedCount} + 1`,
+      ...(session.useSlotStatus === 'reserved'
+        ? { reservedCount: sql`greatest(${paymentLinks.reservedCount} - 1, 0)` }
+        : {}),
+    })
+    .where(eq(paymentLinks.id, link.id));
+  await tx
+    .update(paymentCashierSessions)
+    .set({
+      status: 'succeeded',
+      useSlotStatus: 'consumed',
+      version: sql`${paymentCashierSessions.version} + 1`,
+    })
+    .where(eq(paymentCashierSessions.id, session.id));
   return true;
 }

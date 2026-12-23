@@ -14,12 +14,25 @@ import { eventConsumerDeliveries, eventOutbox, workflowEngineHealthSnapshots } f
 import { formatDateTime } from '../../lib/datetime';
 import { localTrunc } from '../../lib/datetime-sql';
 import logger from '../../lib/logger';
-import type { WorkflowEngineActionFilter, WorkflowEngineActionKey, WorkflowEngineActionPreview, WorkflowEngineActionResult, WorkflowEngineComponentStatus, WorkflowEngineHealthHistory, WorkflowEngineHealthPoint, WorkflowJobType } from '@zenith/shared/workflow';
+import type {
+  WorkflowEngineActionFilter,
+  WorkflowEngineActionKey,
+  WorkflowEngineActionPreview,
+  WorkflowEngineActionResult,
+  WorkflowEngineComponentStatus,
+  WorkflowEngineHealthHistory,
+  WorkflowEngineHealthPoint,
+  WorkflowJobType,
+} from '@zenith/shared/workflow';
 import { wakeEventConsumers } from '../../lib/domain-events';
 import { currentUser } from '../../lib/context';
 import { isPlatformAdmin } from '../../lib/tenant';
 import { buildWhere } from '../../lib/where-helpers';
-import { getWorkflowEngineIntrospection, getWorkflowEngineThresholds, severityFromHealth } from './workflow-engine-introspection.service';
+import {
+  getWorkflowEngineIntrospection,
+  getWorkflowEngineThresholds,
+  severityFromHealth,
+} from './workflow-engine-introspection.service';
 
 function backlogOf(queues: Array<{ ready: number; running: number; delayed: number; failed: number }>): number {
   return queues.reduce((sum, q) => sum + q.ready + q.running, 0);
@@ -29,13 +42,17 @@ function backlogOf(queues: Array<{ ready: number; running: number; delayed: numb
  * 采集一次平台级引擎健康快照并落库。无请求上下文（systemWide），由定时任务调用。
  * 返回写入的健康分，便于任务日志摘要。
  */
-export async function captureWorkflowEngineHealthSnapshot(): Promise<{ healthScore: number; severity: WorkflowEngineComponentStatus; backlog: number }> {
+export async function captureWorkflowEngineHealthSnapshot(): Promise<{
+  healthScore: number;
+  severity: WorkflowEngineComponentStatus;
+  backlog: number;
+}> {
   const [snapshot, thresholds] = await Promise.all([
     getWorkflowEngineIntrospection(30, { systemWide: true }),
     getWorkflowEngineThresholds(),
   ]);
   const t = snapshot.telemetry;
-  const backlog = backlogOf(snapshot.queues.filter(q => q.key !== 'humanTasks' && q.key !== 'timeouts'));
+  const backlog = backlogOf(snapshot.queues.filter((q) => q.key !== 'humanTasks' && q.key !== 'timeouts'));
   const errorRate = t.events.last24h.total > 0 ? t.events.last24h.failed / t.events.last24h.total : 0;
   const severity = severityFromHealth(t.healthScore, thresholds);
   const criticalCount = snapshot.completeness.criticalTotal;
@@ -65,7 +82,11 @@ export async function runWorkflowEngineHealthCapture(): Promise<string> {
  * Token 随分支执行持续增长，终态实例的 token 仅供保留期内的 Trace / 诊断回放使用；
  * 超期后分批删除（每批 batchLimit），避免长事务锁表。返回删除总数。
  */
-export async function cleanupTerminalInstanceTokens(retentionDays = 90, batchLimit = 5000, maxBatches = 20): Promise<number> {
+export async function cleanupTerminalInstanceTokens(
+  retentionDays = 90,
+  batchLimit = 5000,
+  maxBatches = 20,
+): Promise<number> {
   // 原生 SQL 的时刻参数以 ISO 字符串绑定并显式 ::timestamptz
   const cutoff = new Date(Date.now() - retentionDays * 24 * 60 * 60_000).toISOString();
   let total = 0;
@@ -107,10 +128,14 @@ export async function getWorkflowEngineHealthHistory(hours = 24): Promise<Workfl
   const safeHours = Math.max(1, Math.min(hours, 24 * 30));
   const since = new Date(Date.now() - safeHours * 60 * 60_000);
   const [rows, thresholds] = await Promise.all([
-    db.selectDistinctOn([localTrunc('hour', workflowEngineHealthSnapshots.createdAt)])
+    db
+      .selectDistinctOn([localTrunc('hour', workflowEngineHealthSnapshots.createdAt)])
       .from(workflowEngineHealthSnapshots)
       .where(gte(workflowEngineHealthSnapshots.createdAt, since))
-      .orderBy(localTrunc('hour', workflowEngineHealthSnapshots.createdAt), desc(workflowEngineHealthSnapshots.createdAt)),
+      .orderBy(
+        localTrunc('hour', workflowEngineHealthSnapshots.createdAt),
+        desc(workflowEngineHealthSnapshots.createdAt),
+      ),
     getWorkflowEngineThresholds(),
   ]);
   const points: WorkflowEngineHealthPoint[] = rows.map((row) => ({
@@ -141,10 +166,11 @@ export async function getWorkflowEngineHealthHistory(hours = 24): Promise<Workfl
  * 供 monitor-alert 评估器读取。无快照时回退到健康态（100 / 0），避免误报。
  */
 export async function getLatestEngineHealthMetrics(): Promise<{ workflowHealth: number; workflowBacklog: number }> {
-  const [row] = await db.select({
-    healthScore: workflowEngineHealthSnapshots.healthScore,
-    backlog: workflowEngineHealthSnapshots.backlog,
-  })
+  const [row] = await db
+    .select({
+      healthScore: workflowEngineHealthSnapshots.healthScore,
+      backlog: workflowEngineHealthSnapshots.backlog,
+    })
     .from(workflowEngineHealthSnapshots)
     .orderBy(desc(workflowEngineHealthSnapshots.createdAt))
     .limit(1);
@@ -152,10 +178,17 @@ export async function getLatestEngineHealthMetrics(): Promise<{ workflowHealth: 
 }
 
 /** 各运维动作固定对应的恢复边界；领域事件消费者不属于 workflow_jobs。 */
-const ACTION_META: Record<WorkflowEngineActionKey, { label: string; jobTypes: WorkflowJobType[]; kind: 'event-consumers' | 'workflow-jobs' }> = {
+const ACTION_META: Record<
+  WorkflowEngineActionKey,
+  { label: string; jobTypes: WorkflowJobType[]; kind: 'event-consumers' | 'workflow-jobs' }
+> = {
   'replay-outbox': { label: '领域事件消费者重试', jobTypes: [], kind: 'event-consumers' },
   'recover-delays': { label: '延时任务兜底（作业账本）', jobTypes: ['delay_wake'], kind: 'workflow-jobs' },
-  'recover-subprocess': { label: '子流程兜底（作业账本）', jobTypes: ['subprocess_spawn', 'subprocess_join'], kind: 'workflow-jobs' },
+  'recover-subprocess': {
+    label: '子流程兜底（作业账本）',
+    jobTypes: ['subprocess_spawn', 'subprocess_join'],
+    kind: 'workflow-jobs',
+  },
   'process-timeouts': { label: '超时任务兜底（作业账本）', jobTypes: ['task_timeout'], kind: 'workflow-jobs' },
   'recover-triggers': { label: '触发器兜底（作业账本）', jobTypes: ['trigger_dispatch'], kind: 'workflow-jobs' },
   'recover-webhooks': { label: 'Webhook 投递兜底（作业账本）', jobTypes: ['webhook_delivery'], kind: 'workflow-jobs' },
@@ -191,38 +224,90 @@ function assertPlatformEventConsumerRecovery(): void {
 async function previewEventConsumerRecovery(filter?: WorkflowEngineActionFilter) {
   assertPlatformEventConsumerRecovery();
   const base = eventConsumerFilter(filter);
-  const [row] = await db.select({
-    duePending: sql<number>`count(*) filter (where ${eventConsumerDeliveries.status} in ('dead', 'retrying') and ${eventConsumerDeliveries.runAt} <= clock_timestamp())`,
-    stuckRunning: sql<number>`count(*) filter (where ${eventConsumerDeliveries.status} = 'running' and ${eventConsumerDeliveries.leaseUntil} <= clock_timestamp())`,
-    scheduledLater: sql<number>`count(*) filter (where ${eventConsumerDeliveries.status} = 'retrying' and ${eventConsumerDeliveries.runAt} > clock_timestamp())`,
-  }).from(eventConsumerDeliveries).innerJoin(eventOutbox, eq(eventOutbox.id, eventConsumerDeliveries.eventId)).where(base);
-  return { duePending: Number(row?.duePending ?? 0), stuckRunning: Number(row?.stuckRunning ?? 0), scheduledLater: Number(row?.scheduledLater ?? 0) };
+  const [row] = await db
+    .select({
+      duePending: sql<number>`count(*) filter (where ${eventConsumerDeliveries.status} in ('dead', 'retrying') and ${eventConsumerDeliveries.runAt} <= clock_timestamp())`,
+      stuckRunning: sql<number>`count(*) filter (where ${eventConsumerDeliveries.status} = 'running' and ${eventConsumerDeliveries.leaseUntil} <= clock_timestamp())`,
+      scheduledLater: sql<number>`count(*) filter (where ${eventConsumerDeliveries.status} = 'retrying' and ${eventConsumerDeliveries.runAt} > clock_timestamp())`,
+    })
+    .from(eventConsumerDeliveries)
+    .innerJoin(eventOutbox, eq(eventOutbox.id, eventConsumerDeliveries.eventId))
+    .where(base);
+  return {
+    duePending: Number(row?.duePending ?? 0),
+    stuckRunning: Number(row?.stuckRunning ?? 0),
+    scheduledLater: Number(row?.scheduledLater ?? 0),
+  };
 }
 
 async function actionObjects(action: WorkflowEngineActionKey, filter?: WorkflowEngineActionFilter) {
   if (ACTION_META[action].kind === 'event-consumers') {
     assertPlatformEventConsumerRecovery();
-    return db.select({ id: eventConsumerDeliveries.id, generation: eventConsumerDeliveries.generation, status: eventConsumerDeliveries.status }).from(eventConsumerDeliveries).innerJoin(eventOutbox, eq(eventOutbox.id, eventConsumerDeliveries.eventId)).where(eventConsumerFilter(filter)).orderBy(asc(eventConsumerDeliveries.id));
+    return db
+      .select({
+        id: eventConsumerDeliveries.id,
+        generation: eventConsumerDeliveries.generation,
+        status: eventConsumerDeliveries.status,
+      })
+      .from(eventConsumerDeliveries)
+      .innerJoin(eventOutbox, eq(eventOutbox.id, eventConsumerDeliveries.eventId))
+      .where(eventConsumerFilter(filter))
+      .orderBy(asc(eventConsumerDeliveries.id));
   }
-  return db.select({ id: workflowJobs.id, generation: workflowJobs.generation, status: workflowJobs.status }).from(workflowJobs).where(buildWhere(await workflowJobScope(), inArray(workflowJobs.jobType, ACTION_META[action].jobTypes), inArray(workflowJobs.status, ['pending', 'running']), filter?.instanceId ? eq(workflowJobs.instanceId, filter.instanceId) : undefined)).orderBy(asc(workflowJobs.id));
+  return db
+    .select({ id: workflowJobs.id, generation: workflowJobs.generation, status: workflowJobs.status })
+    .from(workflowJobs)
+    .where(
+      buildWhere(
+        await workflowJobScope(),
+        inArray(workflowJobs.jobType, ACTION_META[action].jobTypes),
+        inArray(workflowJobs.status, ['pending', 'running']),
+        filter?.instanceId ? eq(workflowJobs.instanceId, filter.instanceId) : undefined,
+      ),
+    )
+    .orderBy(asc(workflowJobs.id));
 }
 
 async function recoverEventConsumers(filter?: WorkflowEngineActionFilter) {
   assertPlatformEventConsumerRecovery();
   const base = eventConsumerFilter(filter);
   const result = await db.transaction(async (tx) => {
-    const candidates = await tx.select({ id: eventConsumerDeliveries.id })
-      .from(eventConsumerDeliveries).innerJoin(eventOutbox, eq(eventOutbox.id, eventConsumerDeliveries.eventId))
-      .where(base).orderBy(asc(eventConsumerDeliveries.runAt), asc(eventConsumerDeliveries.id)).limit(clampActionLimit(filter?.limit));
+    const candidates = await tx
+      .select({ id: eventConsumerDeliveries.id })
+      .from(eventConsumerDeliveries)
+      .innerJoin(eventOutbox, eq(eventOutbox.id, eventConsumerDeliveries.eventId))
+      .where(base)
+      .orderBy(asc(eventConsumerDeliveries.runAt), asc(eventConsumerDeliveries.id))
+      .limit(clampActionLimit(filter?.limit));
     const ids = candidates.map((row) => row.id);
     if (ids.length === 0) return { recovered: 0, requeued: 0, dead: 0 };
-    const expired = await tx.update(eventConsumerDeliveries).set({
-      status: 'retrying', lastError: 'Consumer lease recovered by operator', runAt: sql`clock_timestamp()`, leaseToken: null, leaseUntil: null,
-    }).where(and(inArray(eventConsumerDeliveries.id, ids), eq(eventConsumerDeliveries.status, 'running'))).returning({ id: eventConsumerDeliveries.id });
-    const requeued = await tx.update(eventConsumerDeliveries).set({
-      status: 'pending', attempts: 0, generation: sql`${eventConsumerDeliveries.generation} + 1`, runAt: sql`clock_timestamp()`,
-      finishedAt: null, lastError: null, leaseToken: null, leaseUntil: null,
-    }).where(and(inArray(eventConsumerDeliveries.id, ids), inArray(eventConsumerDeliveries.status, ['dead', 'retrying']))).returning({ id: eventConsumerDeliveries.id });
+    const expired = await tx
+      .update(eventConsumerDeliveries)
+      .set({
+        status: 'retrying',
+        lastError: 'Consumer lease recovered by operator',
+        runAt: sql`clock_timestamp()`,
+        leaseToken: null,
+        leaseUntil: null,
+      })
+      .where(and(inArray(eventConsumerDeliveries.id, ids), eq(eventConsumerDeliveries.status, 'running')))
+      .returning({ id: eventConsumerDeliveries.id });
+    const requeued = await tx
+      .update(eventConsumerDeliveries)
+      .set({
+        status: 'pending',
+        attempts: 0,
+        generation: sql`${eventConsumerDeliveries.generation} + 1`,
+        runAt: sql`clock_timestamp()`,
+        finishedAt: null,
+        lastError: null,
+        leaseToken: null,
+        leaseUntil: null,
+      })
+      .where(
+        and(inArray(eventConsumerDeliveries.id, ids), inArray(eventConsumerDeliveries.status, ['dead', 'retrying'])),
+      )
+      .returning({ id: eventConsumerDeliveries.id });
     return { recovered: expired.length, requeued: expired.length + requeued.length, dead: 0 };
   });
   await wakeEventConsumers();
@@ -238,11 +323,23 @@ export async function previewWorkflowEngineAction(
   filter?: WorkflowEngineActionFilter,
 ): Promise<WorkflowEngineActionPreview> {
   const meta = ACTION_META[action];
-  const previewToken = issueWorkflowPreview(action, { instanceId: filter?.instanceId, olderThanMinutes: filter?.olderThanMinutes, limit: filter?.limit }, await actionObjects(action, filter));
+  const previewToken = issueWorkflowPreview(
+    action,
+    { instanceId: filter?.instanceId, olderThanMinutes: filter?.olderThanMinutes, limit: filter?.limit },
+    await actionObjects(action, filter),
+  );
   if (meta.kind === 'event-consumers') {
     const counts = await previewEventConsumerRecovery(filter);
-    return { previewToken, action, label: meta.label, jobTypes: [], ...counts, matched: counts.duePending + counts.stuckRunning,
-      limit: clampActionLimit(filter?.limit), sample: [] };
+    return {
+      previewToken,
+      action,
+      label: meta.label,
+      jobTypes: [],
+      ...counts,
+      matched: counts.duePending + counts.stuckRunning,
+      limit: clampActionLimit(filter?.limit),
+      sample: [],
+    };
   }
   const { previewDrainableJobs } = await import('../../lib/workflow-jobs');
   const preview = await previewDrainableJobs({
@@ -275,12 +372,22 @@ export async function runWorkflowEngineAction(
   // 授权失败必须置于结果归一化 catch 之外，向调用方返回 HTTP 403，不能变成 HTTP 200 + ok:false。
   if (meta.kind === 'event-consumers') assertPlatformEventConsumerRecovery();
   if (!filter?.reason?.trim()) throw new HTTPException(400, { message: '请填写恢复原因' });
-  assertWorkflowPreview(filter.previewToken, action, { instanceId: filter.instanceId, olderThanMinutes: filter.olderThanMinutes, limit: filter.limit }, await actionObjects(action, filter));
+  assertWorkflowPreview(
+    filter.previewToken,
+    action,
+    { instanceId: filter.instanceId, olderThanMinutes: filter.olderThanMinutes, limit: filter.limit },
+    await actionObjects(action, filter),
+  );
   try {
     if (meta.kind === 'event-consumers') {
       const r = await recoverEventConsumers(filter);
       const detail = { recovered: r.recovered, requeued: r.requeued, dead: r.dead };
-      return { action, ok: true, message: `${meta.label}已提交补投 ${r.requeued} 项，回收 ${r.recovered} 项，重试耗尽 ${r.dead} 项`, detail };
+      return {
+        action,
+        ok: true,
+        message: `${meta.label}已提交补投 ${r.requeued} 项，回收 ${r.recovered} 项，重试耗尽 ${r.dead} 项`,
+        detail,
+      };
     }
     const { drainWorkflowJobs } = await import('../../lib/workflow-jobs');
     const r = await drainWorkflowJobs({
@@ -291,9 +398,19 @@ export async function runWorkflowEngineAction(
       scope: await workflowJobScope(),
     });
     const detail = { recovered: r.recovered, requeued: r.requeued, dead: r.dead };
-    return { action, ok: true, message: `${meta.label}已提交补投 ${r.requeued} 项，回收 ${r.recovered} 项，重试耗尽 ${r.dead} 项`, detail };
+    return {
+      action,
+      ok: true,
+      message: `${meta.label}已提交补投 ${r.requeued} 项，回收 ${r.recovered} 项，重试耗尽 ${r.dead} 项`,
+      detail,
+    };
   } catch (err) {
     logger.error('工作流引擎运维动作执行失败', { err, action });
-    return { action, ok: false, message: `${meta.label}失败：${err instanceof Error ? err.message : String(err)}`, detail: {} };
+    return {
+      action,
+      ok: false,
+      message: `${meta.label}失败：${err instanceof Error ? err.message : String(err)}`,
+      detail: {},
+    };
   }
 }

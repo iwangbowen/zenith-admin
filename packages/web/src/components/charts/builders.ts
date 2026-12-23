@@ -7,6 +7,12 @@ export type { LineAreaOptions, BarOptions, MixedBarLineOptions, ScatterOptions }
 export { makePieSpec, makeGaugeSpec, makeFunnelSpec, makeRadarSpec } from './builders/circular';
 export type { PieOptions, GaugeOptions, FunnelOptions, RadarOptions } from './builders/circular';
 export { makeTreemapSpec, makeSankeySpec } from './builders/hierarchy';
-export type { TreemapNode, TreemapOptions, SankeyNodeInput, SankeyLinkInput, SankeyOptions } from './builders/hierarchy';
+export type {
+  TreemapNode,
+  TreemapOptions,
+  SankeyNodeInput,
+  SankeyLinkInput,
+  SankeyOptions,
+} from './builders/hierarchy';
 export { makeHeatmapSpec } from './builders/matrix';
 export type { HeatmapOptions } from './builders/matrix';

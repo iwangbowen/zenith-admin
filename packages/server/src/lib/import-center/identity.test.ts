@@ -7,7 +7,11 @@ describe('import identity', () => {
     expect(first).toBe(importJobIdempotencyKey('cms.contents', 'file', { channelId: 2, siteId: 1 }));
     expect(first).not.toBe(importJobIdempotencyKey('cms.contents', 'file', { channelId: 3, siteId: 1 }));
     expect(first).not.toBe(importJobIdempotencyKey('cms.contents', 'other-file', { channelId: 2, siteId: 1 }));
-    expect(first).not.toBe(importJobIdempotencyKey('cms.contents', 'file', { siteId: 1, channelId: 2 }, { fieldMapping: { title: '标题' } }));
-    expect(first).not.toBe(importJobIdempotencyKey('cms.contents', 'file', { siteId: 1, channelId: 2 }, { duplicateMode: 'skip' }));
+    expect(first).not.toBe(
+      importJobIdempotencyKey('cms.contents', 'file', { siteId: 1, channelId: 2 }, { fieldMapping: { title: '标题' } }),
+    );
+    expect(first).not.toBe(
+      importJobIdempotencyKey('cms.contents', 'file', { siteId: 1, channelId: 2 }, { duplicateMode: 'skip' }),
+    );
   });
 });

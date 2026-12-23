@@ -8,12 +8,34 @@ import type { ReactNode } from 'react';
 import { EntityContextView } from '@/components/entity-relations/EntityRelationButton';
 import { useEffect, useState } from 'react';
 import {
-  Descriptions, Empty, Skeleton, Table, Tabs, TabPane, Tag, Typography, Button,
-  Avatar, TextArea, Select, Toast, Popconfirm, Radio, RadioGroup, Tooltip,
+  Descriptions,
+  Empty,
+  Skeleton,
+  Table,
+  Tabs,
+  TabPane,
+  Tag,
+  Typography,
+  Button,
+  Avatar,
+  TextArea,
+  Select,
+  Toast,
+  Popconfirm,
+  Radio,
+  RadioGroup,
+  Tooltip,
 } from '@douyinfe/semi-ui';
 import { CornerUpLeft, Reply, Send, ShieldCheck, Undo2, X } from 'lucide-react';
 import type { FormApi } from '@douyinfe/semi-ui/lib/es/form/interface';
-import type { WorkflowDefinition, WorkflowFieldPermission, WorkflowInstance, WorkflowComment, WorkflowTask, WorkflowTaskConsult } from '@zenith/shared/workflow';
+import type {
+  WorkflowDefinition,
+  WorkflowFieldPermission,
+  WorkflowInstance,
+  WorkflowComment,
+  WorkflowTask,
+  WorkflowTaskConsult,
+} from '@zenith/shared/workflow';
 import { applyFieldPermissionsToFields, workflowInstanceContract, workflowTaskContract } from '@zenith/shared/workflow';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { contractKey, useApiMutation } from '@/lib/contract-query';
@@ -74,7 +96,11 @@ const FLOW_RECORD_COLUMNS: ColumnProps<FlowRecordRow>[] = [
     title: '类型',
     dataIndex: 'kind',
     width: 82,
-    render: (v: FlowRecordKind) => <Tag size="small" color={FLOW_RECORD_KIND_TAG[v].color}>{FLOW_RECORD_KIND_TAG[v].text}</Tag>,
+    render: (v: FlowRecordKind) => (
+      <Tag size="small" color={FLOW_RECORD_KIND_TAG[v].color}>
+        {FLOW_RECORD_KIND_TAG[v].text}
+      </Tag>
+    ),
   },
   { title: '审批节点', dataIndex: 'nodeName', width: 130, render: renderEllipsis },
   { title: '处理人', dataIndex: 'actor', width: 160, render: renderEllipsis },
@@ -96,7 +122,11 @@ const FLOW_RECORD_COLUMNS: ColumnProps<FlowRecordRow>[] = [
     title: '状态',
     dataIndex: 'status',
     width: 92,
-    render: (v: FlowRecordRow['status']) => <Tag size="small" color={v.color as 'green'}>{v.text}</Tag>,
+    render: (v: FlowRecordRow['status']) => (
+      <Tag size="small" color={v.color as 'green'}>
+        {v.text}
+      </Tag>
+    ),
   },
   { title: '意见', dataIndex: 'suggestion', width: 180, render: renderEllipsis },
   { title: '耗时', dataIndex: 'duration', width: 100 },
@@ -167,7 +197,8 @@ function buildFlowRecordRows(
       // 文案/配色统一走 taskStatusDisplay：抄送任务送达即完成，显示「已抄送」而非「已跳过」
       status: taskStatusDisplay({ status: t.status, nodeType: t.nodeType }),
       suggestion: t.comment ?? null,
-      duration: t.actionAt && t.activatedAt ? formatDurationBetween(t.activatedAt, t.actionAt) || '0秒' : EMPTY_PLACEHOLDER,
+      duration:
+        t.actionAt && t.activatedAt ? formatDurationBetween(t.activatedAt, t.actionAt) || '0秒' : EMPTY_PLACEHOLDER,
     });
     for (const c of consultsByTask.get(t.id) ?? []) {
       rows.push({
@@ -187,16 +218,25 @@ function buildFlowRecordRows(
 }
 
 /** 流转记录：分段切换显示范围，审批任务与协办邀请同表对账 */
-function FlowRecords({ tasks, consults }: Readonly<{ tasks: WorkflowTask[]; consults: readonly WorkflowTaskConsult[] }>) {
+function FlowRecords({
+  tasks,
+  consults,
+}: Readonly<{ tasks: WorkflowTask[]; consults: readonly WorkflowTaskConsult[] }>) {
   const [scope, setScope] = useState<FlowRecordScope>('approval');
   const rows = buildFlowRecordRows(tasks, consults, scope);
   return (
     <>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 10 }}>
         <RadioGroup type="button" value={scope} onChange={(e) => setScope(e.target.value as FlowRecordScope)}>
-          {FLOW_RECORD_SCOPE_OPTIONS.map((o) => <Radio key={o.value} value={o.value}>{o.label}</Radio>)}
+          {FLOW_RECORD_SCOPE_OPTIONS.map((o) => (
+            <Radio key={o.value} value={o.value}>
+              {o.label}
+            </Radio>
+          ))}
         </RadioGroup>
-        <Typography.Text type="tertiary" size="small">共 {rows.length} 条</Typography.Text>
+        <Typography.Text type="tertiary" size="small">
+          共 {rows.length} 条
+        </Typography.Text>
       </div>
       <Table
         size="small"
@@ -213,20 +253,32 @@ function FlowRecords({ tasks, consults }: Readonly<{ tasks: WorkflowTask[]; cons
 }
 
 /** 流程沟通时间线（自由评论 + @提及 + 附件 + 回复引用），自管理状态与请求 */
-function InstanceComments({ instance, readOnly = false }: Readonly<{ instance: WorkflowInstance; readOnly?: boolean }>) {
+function InstanceComments({
+  instance,
+  readOnly = false,
+}: Readonly<{ instance: WorkflowInstance; readOnly?: boolean }>) {
   const [comments, setComments] = useState<WorkflowComment[]>(instance.comments ?? []);
   const [content, setContent] = useState('');
   const [mentions, setMentions] = useState<number[]>([]);
   const [attachments, setAttachments] = useState<WorkflowUploadedFile[]>([]);
   const [replyTo, setReplyTo] = useState<WorkflowComment | null>(null);
-  const commentMutation = useApiMutation(workflowInstanceContract.addComment, { invalidate: (qc, _comment, { params }) => {
-    void qc.invalidateQueries({ queryKey: contractKey(workflowInstanceContract.detail, { params: { id: params.id } }) });
-    void invalidateEntityRelations(qc);
-  } });
+  const commentMutation = useApiMutation(workflowInstanceContract.addComment, {
+    invalidate: (qc, _comment, { params }) => {
+      void qc.invalidateQueries({
+        queryKey: contractKey(workflowInstanceContract.detail, { params: { id: params.id } }),
+      });
+      void invalidateEntityRelations(qc);
+    },
+  });
   const submitting = commentMutation.isPending;
 
-  useEffect(() => { setComments(instance.comments ?? []); }, [instance.id, instance.comments]);
-  useEffect(() => { setReplyTo(null); setAttachments([]); }, [instance.id]);
+  useEffect(() => {
+    setComments(instance.comments ?? []);
+  }, [instance.id, instance.comments]);
+  useEffect(() => {
+    setReplyTo(null);
+    setAttachments([]);
+  }, [instance.id]);
 
   // @提及候选：发起人 + 各任务处理人（去重）
   const mentionOptions = (() => {
@@ -240,11 +292,19 @@ function InstanceComments({ instance, readOnly = false }: Readonly<{ instance: W
 
   const submit = async () => {
     const text = content.trim();
-    if (!text) { Toast.warning('请输入评论内容'); return; }
+    if (!text) {
+      Toast.warning('请输入评论内容');
+      return;
+    }
     try {
       const created = await commentMutation.mutateAsync({
         params: { id: instance.id },
-        body: { content: text, mentions, attachments: attachments.map(({ fileId }) => ({ fileId })), parentId: replyTo?.id ?? null },
+        body: {
+          content: text,
+          mentions,
+          attachments: attachments.map(({ fileId }) => ({ fileId })),
+          parentId: replyTo?.id ?? null,
+        },
       });
       if (!created) {
         Toast.error('评论失败');
@@ -275,29 +335,50 @@ function InstanceComments({ instance, readOnly = false }: Readonly<{ instance: W
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                   <Typography.Text strong>{c.userName ?? `用户#${c.userId}`}</Typography.Text>
-                  <Typography.Text type="tertiary" size="small"><DateTimeText value={c.createdAt} /></Typography.Text>
+                  <Typography.Text type="tertiary" size="small">
+                    <DateTimeText value={c.createdAt} />
+                  </Typography.Text>
                   {!readOnly && instance.allowComment !== false && (
-                    <Button theme="borderless" size="small" icon={<Reply size={12} />} onClick={() => setReplyTo(c)}>回复</Button>
+                    <Button theme="borderless" size="small" icon={<Reply size={12} />} onClick={() => setReplyTo(c)}>
+                      回复
+                    </Button>
                   )}
                 </div>
                 {c.parentSummary && (
-                  <div style={{
-                    marginTop: 4, padding: '4px 8px', borderLeft: '2px solid var(--semi-color-border)',
-                    background: 'var(--semi-color-fill-0)', borderRadius: 'var(--semi-border-radius-small)', fontSize: 12, color: 'var(--semi-color-text-2)',
-                    overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
-                  }}>
+                  <div
+                    style={{
+                      marginTop: 4,
+                      padding: '4px 8px',
+                      borderLeft: '2px solid var(--semi-color-border)',
+                      background: 'var(--semi-color-fill-0)',
+                      borderRadius: 'var(--semi-border-radius-small)',
+                      fontSize: 12,
+                      color: 'var(--semi-color-text-2)',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
                     {c.parentSummary.userName ?? '—'}：{c.parentSummary.content}
                   </div>
                 )}
                 <div style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word', marginTop: 2 }}>{c.content}</div>
                 {c.attachments && c.attachments.length > 0 && (
                   <div style={{ marginTop: 4 }}>
-                    <FileAttachment mode="view" showTitle={false} value={c.attachments.map((a, i) => workflowFileToAttachment(a, i))} />
+                    <FileAttachment
+                      mode="view"
+                      showTitle={false}
+                      value={c.attachments.map((a, i) => workflowFileToAttachment(a, i))}
+                    />
                   </div>
                 )}
                 {c.mentionNames && c.mentionNames.length > 0 && (
                   <div style={{ marginTop: 4, display: 'flex', gap: 4, flexWrap: 'wrap' }}>
-                    {c.mentionNames.map((n) => <Tag key={n} size="small" color="light-blue">@{n}</Tag>)}
+                    {c.mentionNames.map((n) => (
+                      <Tag key={n} size="small" color="light-blue">
+                        @{n}
+                      </Tag>
+                    ))}
                   </div>
                 )}
               </div>
@@ -306,20 +387,51 @@ function InstanceComments({ instance, readOnly = false }: Readonly<{ instance: W
         </div>
       )}
       {readOnly ? null : instance.allowComment === false ? (
-        <div style={{ borderTop: '1px solid var(--semi-color-border)', paddingTop: 12, color: 'var(--semi-color-text-2)', fontSize: 13 }}>
+        <div
+          style={{
+            borderTop: '1px solid var(--semi-color-border)',
+            paddingTop: 12,
+            color: 'var(--semi-color-text-2)',
+            fontSize: 13,
+          }}
+        >
           该流程已关闭评论
         </div>
       ) : (
-        <div style={{ borderTop: '1px solid var(--semi-color-border)', paddingTop: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <div
+          style={{
+            borderTop: '1px solid var(--semi-color-border)',
+            paddingTop: 12,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 8,
+          }}
+        >
           {replyTo && (
-            <div style={{
-              display: 'flex', alignItems: 'center', gap: 8, padding: '4px 8px',
-              background: 'var(--semi-color-fill-0)', borderRadius: 'var(--semi-border-radius-small)', fontSize: 12, color: 'var(--semi-color-text-2)',
-            }}>
-              <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 8,
+                padding: '4px 8px',
+                background: 'var(--semi-color-fill-0)',
+                borderRadius: 'var(--semi-border-radius-small)',
+                fontSize: 12,
+                color: 'var(--semi-color-text-2)',
+              }}
+            >
+              <span
+                style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+              >
                 回复 {replyTo.userName ?? `用户#${replyTo.userId}`}：{replyTo.content}
               </span>
-              <Button theme="borderless" size="small" icon={<X size={12} />} onClick={() => setReplyTo(null)} aria-label="取消回复" />
+              <Button
+                theme="borderless"
+                size="small"
+                icon={<X size={12} />}
+                onClick={() => setReplyTo(null)}
+                aria-label="取消回复"
+              />
             </div>
           )}
           <TextArea
@@ -336,7 +448,17 @@ function InstanceComments({ instance, readOnly = false }: Readonly<{ instance: W
             showTitle={false}
             limit={5}
             value={attachments.map((a, i) => workflowFileToAttachment(a, i))}
-            onChange={(items) => setAttachments(items.map((a) => ({ fileId: a.fileId, name: a.file.originalName, url: a.file.url, size: a.file.size, mimeType: a.file.mimeType })))}
+            onChange={(items) =>
+              setAttachments(
+                items.map((a) => ({
+                  fileId: a.fileId,
+                  name: a.file.originalName,
+                  url: a.file.url,
+                  size: a.file.size,
+                  mimeType: a.file.mimeType,
+                })),
+              )
+            }
           />
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, justifyContent: 'space-between' }}>
             <Select
@@ -362,7 +484,8 @@ function InstanceComments({ instance, readOnly = false }: Readonly<{ instance: W
 }
 
 /** 流程详情加载骨架屏（替代居中 Spin，减少跳动），发起/审批详情共用 */
-export function WorkflowDetailSkeleton() {  const placeholder = (
+export function WorkflowDetailSkeleton() {
+  const placeholder = (
     <div style={{ padding: '16px 20px' }}>
       <Skeleton.Title style={{ width: 260, height: 22, marginBottom: 16 }} />
       <Skeleton.Paragraph rows={2} style={{ width: '55%', marginBottom: 28 }} />
@@ -370,13 +493,26 @@ export function WorkflowDetailSkeleton() {  const placeholder = (
       <Skeleton.Paragraph rows={6} />
     </div>
   );
-  return <Skeleton active loading placeholder={placeholder}><span /></Skeleton>;
+  return (
+    <Skeleton active loading placeholder={placeholder}>
+      <span />
+    </Skeleton>
+  );
 }
 
 export default function WorkflowInstanceDetailPanel({
-  instance, definition, loading, extraActions, onOpenInstance, onRecalled,
-  viewerFieldPermissions, formEditable = false, onFormApiReady, onFormValuesChange,
-  formContent, readOnly = false,
+  instance,
+  definition,
+  loading,
+  extraActions,
+  onOpenInstance,
+  onRecalled,
+  viewerFieldPermissions,
+  formEditable = false,
+  onFormApiReady,
+  onFormValuesChange,
+  formContent,
+  readOnly = false,
 }: Readonly<Props>) {
   const { user } = useAuth();
   const { hasPermission } = usePermission();
@@ -392,9 +528,12 @@ export default function WorkflowInstanceDetailPanel({
   }
   const statusInfo = INSTANCE_STATUS_MAP[instance.status];
   // 撤回已办：当前用户在运行中实例上最近一次已通过/驳回的任务
-  const myRecallableTask = !readOnly && instance.status === 'running' && user
-    ? [...(instance.tasks ?? [])].reverse().find((t) => t.assigneeId === user.id && (t.status === 'approved' || t.status === 'rejected'))
-    : null;
+  const myRecallableTask =
+    !readOnly && instance.status === 'running' && user
+      ? [...(instance.tasks ?? [])]
+          .reverse()
+          .find((t) => t.assigneeId === user.id && (t.status === 'approved' || t.status === 'rejected'))
+      : null;
   const handleRecall = async () => {
     if (!myRecallableTask) return;
     try {
@@ -420,9 +559,12 @@ export default function WorkflowInstanceDetailPanel({
   const hasFormFields = visibleFormFields.length > 0;
   const flowData = resolveWorkflowFlowData(instance, effectiveDefinition) ?? null;
   const childInstances = instance.childInstances ?? [];
-  const activeNodeNames = (instance.currentNodeNames && instance.currentNodeNames.length > 0)
-    ? instance.currentNodeNames
-    : (instance.currentNodeName ? [instance.currentNodeName] : []);
+  const activeNodeNames =
+    instance.currentNodeNames && instance.currentNodeNames.length > 0
+      ? instance.currentNodeNames
+      : instance.currentNodeName
+        ? [instance.currentNodeName]
+        : [];
 
   const renderFormData = () => {
     if (formContent !== undefined) return formContent;
@@ -475,9 +617,7 @@ export default function WorkflowInstanceDetailPanel({
     };
     if (instance.formData && Object.keys(instance.formData).length > 0) {
       return (
-        <Descriptions
-          data={Object.entries(instance.formData).map(([k, v]) => ({ key: k, value: formatValue(v) }))}
-        />
+        <Descriptions data={Object.entries(instance.formData).map(([k, v]) => ({ key: k, value: formatValue(v) }))} />
       );
     }
     return <Empty title="无表单数据" />;
@@ -485,7 +625,9 @@ export default function WorkflowInstanceDetailPanel({
 
   const header = (
     <>
-      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8, marginBottom: 4 }}>
+      <div
+        style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8, marginBottom: 4 }}
+      >
         <Typography.Title heading={5} style={{ margin: 0, lineHeight: 1.4, flex: 1, minWidth: 0 }}>
           {instance.title}
         </Typography.Title>
@@ -493,15 +635,28 @@ export default function WorkflowInstanceDetailPanel({
           {(instance.priority === 'high' || instance.priority === 'urgent') && (
             <WorkflowPriorityTag priority={instance.priority} />
           )}
-          {statusInfo
-            ? <Tag color={statusInfo.color}>{statusInfo.text}</Tag>
-            : <span style={{ fontSize: 13 }}>{instance.status}</span>}
+          {statusInfo ? (
+            <Tag color={statusInfo.color}>{statusInfo.text}</Tag>
+          ) : (
+            <span style={{ fontSize: 13 }}>{instance.status}</span>
+          )}
         </div>
       </div>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 12, color: 'var(--semi-color-text-2)', flexWrap: 'wrap' }}>
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: 5,
+          fontSize: 12,
+          color: 'var(--semi-color-text-2)',
+          flexWrap: 'wrap',
+        }}
+      >
         {instance.serialNo && (
           <>
-            <Tag size="small" color="grey" style={{ cursor: 'default' }}>{instance.serialNo}</Tag>
+            <Tag size="small" color="grey" style={{ cursor: 'default' }}>
+              {instance.serialNo}
+            </Tag>
             <span>·</span>
           </>
         )}
@@ -509,28 +664,50 @@ export default function WorkflowInstanceDetailPanel({
         {effectiveDefinition?.categoryName && (
           <>
             <span>·</span>
-            <Tag size="small" color="blue" style={{ cursor: 'default' }}>{effectiveDefinition.categoryName}</Tag>
+            <Tag size="small" color="blue" style={{ cursor: 'default' }}>
+              {effectiveDefinition.categoryName}
+            </Tag>
           </>
         )}
         <span>·</span>
         <span>{instance.initiatorName ?? '—'}</span>
         <span>·</span>
-        <span><DateTimeText value={instance.createdAt} /></span>
+        <span>
+          <DateTimeText value={instance.createdAt} />
+        </span>
         {activeNodeNames.length > 0 && (
           <>
             <span>·</span>
             <span>当前节点</span>
-            {activeNodeNames.map((name) => <Tag key={name} size="small" color="cyan" style={{ cursor: 'default' }}>{name}</Tag>)}
+            {activeNodeNames.map((name) => (
+              <Tag key={name} size="small" color="cyan" style={{ cursor: 'default' }}>
+                {name}
+              </Tag>
+            ))}
           </>
         )}
       </div>
       {instance.status === 'suspended' && (
-        <div style={{ marginTop: 8, padding: '6px 10px', borderRadius: 'var(--semi-border-radius-medium)', background: 'var(--semi-color-warning-light-default)', fontSize: 12, color: 'var(--semi-color-warning-dark)' }}>
-          该流程已挂起{instance.suspendedAt ? `（${formatDateTime(instance.suspendedAt)}）` : ''}，待办暂不可处理，自动推进作业已暂停。
+        <div
+          style={{
+            marginTop: 8,
+            padding: '6px 10px',
+            borderRadius: 'var(--semi-border-radius-medium)',
+            background: 'var(--semi-color-warning-light-default)',
+            fontSize: 12,
+            color: 'var(--semi-color-warning-dark)',
+          }}
+        >
+          该流程已挂起{instance.suspendedAt ? `（${formatDateTime(instance.suspendedAt)}）` : ''}
+          ，待办暂不可处理，自动推进作业已暂停。
           {instance.suspendReason ? ` 原因：${instance.suspendReason}` : ''}
         </div>
       )}
-      {(instance.parentInstanceId || extraActions || myRecallableTask || instance.archive || (!readOnly && instance.status !== 'draft' && hasPermission('workflow:instance:print'))) ? (
+      {instance.parentInstanceId ||
+      extraActions ||
+      myRecallableTask ||
+      instance.archive ||
+      (!readOnly && instance.status !== 'draft' && hasPermission('workflow:instance:print')) ? (
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
           {instance.parentInstanceId ? (
             <Button
@@ -544,16 +721,28 @@ export default function WorkflowInstanceDetailPanel({
             </Button>
           ) : null}
           {/* 草稿尚无审批链与流水号，不提供打印；其余状态按打印权限提供当前快照的 PDF */}
-          {!readOnly && instance.status !== 'draft' && hasPermission('workflow:instance:print') ? <WorkflowPrintButton instanceId={instance.id} /> : null}
+          {!readOnly && instance.status !== 'draft' && hasPermission('workflow:instance:print') ? (
+            <WorkflowPrintButton instanceId={instance.id} />
+          ) : null}
           {instance.archive ? (
-            <Tooltip content={`办结时固化的 PDF 存证 · ${formatDateTime(instance.archive.archivedAt)} · SHA-256 ${instance.archive.sha256.slice(0, 16)}…`}>
-              <Tag size="small" color="green" prefixIcon={<ShieldCheck size={12} />} style={{ cursor: 'default' }}>已归档</Tag>
+            <Tooltip
+              content={`办结时固化的 PDF 存证 · ${formatDateTime(instance.archive.archivedAt)} · SHA-256 ${instance.archive.sha256.slice(0, 16)}…`}
+            >
+              <Tag size="small" color="green" prefixIcon={<ShieldCheck size={12} />} style={{ cursor: 'default' }}>
+                已归档
+              </Tag>
             </Tooltip>
           ) : null}
           {extraActions}
           {myRecallableTask ? (
-            <Popconfirm title="撤回我刚做的处理？" content="后续节点已处理时无法撤回。" onConfirm={() => void handleRecall()}>
-              <Button theme="borderless" size="small" type="warning" icon={<Undo2 size={14} />}>撤回我的处理</Button>
+            <Popconfirm
+              title="撤回我刚做的处理？"
+              content="后续节点已处理时无法撤回。"
+              onConfirm={() => void handleRecall()}
+            >
+              <Button theme="borderless" size="small" type="warning" icon={<Undo2 size={14} />}>
+                撤回我的处理
+              </Button>
             </Popconfirm>
           ) : null}
         </div>
@@ -561,7 +750,8 @@ export default function WorkflowInstanceDetailPanel({
     </>
   );
 
-  const chainContent = (      <ApprovalTimeline
+  const chainContent = (
+    <ApprovalTimeline
       approvalActivations={instance.approvalActivations}
       childInstances={instance.childInstances ?? []}
       tasks={instance.tasks ?? []}
@@ -575,7 +765,14 @@ export default function WorkflowInstanceDetailPanel({
   );
 
   const graphContent = (
-    <WorkflowGraphView flowData={flowData} tasks={instance.tasks ?? []} consults={consults} instanceStatus={instance.status} formFields={getWorkflowNumberingFields(formType, formFields, customForm)} height="calc(100vh - 160px)" />
+    <WorkflowGraphView
+      flowData={flowData}
+      tasks={instance.tasks ?? []}
+      consults={consults}
+      instanceStatus={instance.status}
+      formFields={getWorkflowNumberingFields(formType, formFields, customForm)}
+      height="calc(100vh - 160px)"
+    />
   );
 
   return (
@@ -584,85 +781,128 @@ export default function WorkflowInstanceDetailPanel({
       header={header}
       chain={chainContent}
       graph={graphContent}
-      left={(
+      left={
         <Tabs collapsible="auto" type="line">
-        <TabPane tab="表单" itemKey="form">
-          {renderFormData()}
-          {effectiveDefinition?.description ? (
-            <div style={{ marginTop: 16, color: 'var(--semi-color-text-2)', fontSize: 13 }}>
-              <Typography.Text type="tertiary">流程说明：{effectiveDefinition.description}</Typography.Text>
-            </div>
-          ) : null}
-        </TabPane>
-        <TabPane tab={`沟通${instance.comments && instance.comments.length > 0 ? ` (${instance.comments.length})` : ''}`} itemKey="comments">
-          <InstanceComments key={instance.id} instance={instance} readOnly={readOnly} />
-        </TabPane>
-        {consults.length > 0 && (
-          <TabPane tab={`协办 (${consults.length})`} itemKey="consults">
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              {consults.map((c: WorkflowTaskConsult) => (
-                <div key={c.id}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                    <Typography.Text strong>{c.inviterName ?? `用户#${c.inviterId}`}</Typography.Text>
-                    <Typography.Text type="tertiary" size="small">邀请</Typography.Text>
-                    <Typography.Text strong>{c.consulteeName ?? `用户#${c.consulteeId}`}</Typography.Text>
-                    <Typography.Text type="tertiary" size="small">协办</Typography.Text>
-                    {c.nodeName && <Tag size="small" color="grey">{c.nodeName}</Tag>}
-                    {c.status === 'pending'
-                      ? <Tag size="small" color="amber">待回复</Tag>
-                      : <Tag size="small" color="green">已回复</Tag>}
-                    <Typography.Text type="tertiary" size="small"><DateTimeText value={c.repliedAt ?? c.createdAt} /></Typography.Text>
-                  </div>
-                  {c.question && <div style={{ marginTop: 4, color: 'var(--semi-color-text-2)' }}>问题：{c.question}</div>}
-                  {c.opinion && <div style={{ marginTop: 4 }}>意见：{c.opinion}</div>}
-                </div>
-              ))}
-            </div>
+          <TabPane tab="表单" itemKey="form">
+            {renderFormData()}
+            {effectiveDefinition?.description ? (
+              <div style={{ marginTop: 16, color: 'var(--semi-color-text-2)', fontSize: 13 }}>
+                <Typography.Text type="tertiary">流程说明：{effectiveDefinition.description}</Typography.Text>
+              </div>
+            ) : null}
           </TabPane>
-        )}
-        {childInstances.length > 0 && (
-          <TabPane tab={`子流程 (${childInstances.length})`} itemKey="children">
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              {childInstances.map((c) => {
-                const ci = INSTANCE_STATUS_MAP[c.status];
-                return (
-                  <div
-                    key={c.id}
-                    style={{
-                      display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8,
-                      padding: '8px 12px', border: '1px solid var(--semi-color-border)', borderRadius: 'var(--semi-border-radius-medium)',
-                    }}
-                  >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
-                      {ci ? <Tag color={ci.color} size="small">{ci.text}</Tag> : <Tag size="small">{c.status}</Tag>}
-                      <Typography.Text ellipsis={{ showTooltip: true }} style={{ maxWidth: 320 }}>{c.title}</Typography.Text>
-                      <Typography.Text type="tertiary" size="small">#{c.id} · <DateTimeText value={c.createdAt} /></Typography.Text>
+          <TabPane
+            tab={`沟通${instance.comments && instance.comments.length > 0 ? ` (${instance.comments.length})` : ''}`}
+            itemKey="comments"
+          >
+            <InstanceComments key={instance.id} instance={instance} readOnly={readOnly} />
+          </TabPane>
+          {consults.length > 0 && (
+            <TabPane tab={`协办 (${consults.length})`} itemKey="consults">
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                {consults.map((c: WorkflowTaskConsult) => (
+                  <div key={c.id}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                      <Typography.Text strong>{c.inviterName ?? `用户#${c.inviterId}`}</Typography.Text>
+                      <Typography.Text type="tertiary" size="small">
+                        邀请
+                      </Typography.Text>
+                      <Typography.Text strong>{c.consulteeName ?? `用户#${c.consulteeId}`}</Typography.Text>
+                      <Typography.Text type="tertiary" size="small">
+                        协办
+                      </Typography.Text>
+                      {c.nodeName && (
+                        <Tag size="small" color="grey">
+                          {c.nodeName}
+                        </Tag>
+                      )}
+                      {c.status === 'pending' ? (
+                        <Tag size="small" color="amber">
+                          待回复
+                        </Tag>
+                      ) : (
+                        <Tag size="small" color="green">
+                          已回复
+                        </Tag>
+                      )}
+                      <Typography.Text type="tertiary" size="small">
+                        <DateTimeText value={c.repliedAt ?? c.createdAt} />
+                      </Typography.Text>
                     </div>
-                    <Button
-                      theme="borderless"
-                      size="small"
-                      disabled={!onOpenInstance}
-                      onClick={() => onOpenInstance?.(c.id)}
-                    >
-                      查看
-                    </Button>
+                    {c.question && (
+                      <div style={{ marginTop: 4, color: 'var(--semi-color-text-2)' }}>问题：{c.question}</div>
+                    )}
+                    {c.opinion && <div style={{ marginTop: 4 }}>意见：{c.opinion}</div>}
                   </div>
-                );
-              })}
-            </div>
+                ))}
+              </div>
+            </TabPane>
+          )}
+          {childInstances.length > 0 && (
+            <TabPane tab={`子流程 (${childInstances.length})`} itemKey="children">
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                {childInstances.map((c) => {
+                  const ci = INSTANCE_STATUS_MAP[c.status];
+                  return (
+                    <div
+                      key={c.id}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: 8,
+                        padding: '8px 12px',
+                        border: '1px solid var(--semi-color-border)',
+                        borderRadius: 'var(--semi-border-radius-medium)',
+                      }}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+                        {ci ? (
+                          <Tag color={ci.color} size="small">
+                            {ci.text}
+                          </Tag>
+                        ) : (
+                          <Tag size="small">{c.status}</Tag>
+                        )}
+                        <Typography.Text ellipsis={{ showTooltip: true }} style={{ maxWidth: 320 }}>
+                          {c.title}
+                        </Typography.Text>
+                        <Typography.Text type="tertiary" size="small">
+                          #{c.id} · <DateTimeText value={c.createdAt} />
+                        </Typography.Text>
+                      </div>
+                      <Button
+                        theme="borderless"
+                        size="small"
+                        disabled={!onOpenInstance}
+                        onClick={() => onOpenInstance?.(c.id)}
+                      >
+                        查看
+                      </Button>
+                    </div>
+                  );
+                })}
+              </div>
+            </TabPane>
+          )}
+          <TabPane tab={`流转记录${flowRecordCount > 0 ? ` (${flowRecordCount})` : ''}`} itemKey="flow-records">
+            <FlowRecords key={instance.id} tasks={instance.tasks ?? []} consults={consults} />
           </TabPane>
-        )}
-        <TabPane tab={`流转记录${flowRecordCount > 0 ? ` (${flowRecordCount})` : ''}`} itemKey="flow-records">
-          <FlowRecords key={instance.id} tasks={instance.tasks ?? []} consults={consults} />
-        </TabPane>
-        {!!instance.approvalActivations?.length && <TabPane tab="审批明细" itemKey="approval-groups">
-          <WorkflowApprovalGroupsPanel activations={instance.approvalActivations} tasks={instance.tasks ?? []} consults={consults} allowActions={!readOnly} />
-        </TabPane>}
-        <TabPane tab="关联信息" itemKey="relations">
-          <EntityContextView entityType="workflow.instance" entityKey={String(instance.id)} />
-        </TabPane>
+          {!!instance.approvalActivations?.length && (
+            <TabPane tab="审批明细" itemKey="approval-groups">
+              <WorkflowApprovalGroupsPanel
+                activations={instance.approvalActivations}
+                tasks={instance.tasks ?? []}
+                consults={consults}
+                allowActions={!readOnly}
+              />
+            </TabPane>
+          )}
+          <TabPane tab="关联信息" itemKey="relations">
+            <EntityContextView entityType="workflow.instance" entityKey={String(instance.id)} />
+          </TabPane>
         </Tabs>
-      )}
+      }
     />
   );
 }

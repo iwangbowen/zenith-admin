@@ -4,11 +4,20 @@ import { requireFirstRow } from '../../lib/db-assert';
 import { requireTenantUser } from '../../lib/user-nicknames';
 import { HTTPException } from 'hono/http-exception';
 import { db } from '../../db';
-import { analyticsEventMeta, analyticsSavedReports, analyticsUserSegments, analyticsExperiments } from '../../db/schema';
+import {
+  analyticsEventMeta,
+  analyticsSavedReports,
+  analyticsUserSegments,
+  analyticsExperiments,
+} from '../../db/schema';
 import type { AnalyticsEventMetaRow } from '../../db/schema';
 import type { QueryOutputOf } from '@zenith/shared/core';
 import { analyticsContract } from '@zenith/shared/analytics';
-import type { TrackEventInput, CreateAnalyticsEventMetaInput, UpdateAnalyticsEventMetaInput } from '@zenith/shared/analytics';
+import type {
+  TrackEventInput,
+  CreateAnalyticsEventMetaInput,
+  UpdateAnalyticsEventMetaInput,
+} from '@zenith/shared/analytics';
 import { buildWhere, keywordCondition } from '../../lib/where-helpers';
 import { formatNullableDateTime, formatTimestamps } from '../../lib/datetime';
 import { rethrowPgUniqueViolation } from '../../lib/db-errors';
@@ -50,9 +59,16 @@ export async function touchEventMeta(events: TrackEventInput[], tenantId: number
   // 单条多行 upsert：冲突行经 excluded 引用各自批次计数，避免按事件名逐条串行往返（采集热路径）
   await db
     .insert(analyticsEventMeta)
-    .values([...counts].map(([eventName, { count, category }]) => ({
-      tenantId, eventName, category, eventCount: count, firstSeenAt: now, lastSeenAt: now,
-    })))
+    .values(
+      [...counts].map(([eventName, { count, category }]) => ({
+        tenantId,
+        eventName,
+        category,
+        eventCount: count,
+        firstSeenAt: now,
+        lastSeenAt: now,
+      })),
+    )
     .onConflictDoUpdate({
       target: analyticsEventMeta.eventName,
       set: { eventCount: sql`${analyticsEventMeta.eventCount} + excluded.event_count`, lastSeenAt: now },
@@ -86,10 +102,16 @@ export async function listEventMeta(q: QueryOutputOf<typeof analyticsContract.ev
 }
 
 export async function ensureEventMetaExists(id: number) {
-  return requireFirstRow(db.select().from(analyticsEventMeta).where(eq(analyticsEventMeta.id, id)).limit(1), '事件不存在');
+  return requireFirstRow(
+    db.select().from(analyticsEventMeta).where(eq(analyticsEventMeta.id, id)).limit(1),
+    '事件不存在',
+  );
 }
 
-function ensureBlockedStatusPermission(currentStatus: AnalyticsEventMetaRow['status'] | null, nextStatus: AnalyticsEventMetaRow['status'] | null): void {
+function ensureBlockedStatusPermission(
+  currentStatus: AnalyticsEventMetaRow['status'] | null,
+  nextStatus: AnalyticsEventMetaRow['status'] | null,
+): void {
   if (currentStatus !== 'blocked' && nextStatus !== 'blocked') return;
   if (!isPlatformAdmin(currentUser())) {
     throw new HTTPException(403, { message: '仅平台超级管理员可以屏蔽或修改已屏蔽事件' });
@@ -125,7 +147,8 @@ export async function createEventMeta(input: CreateAnalyticsEventMetaInput) {
 export async function updateEventMeta(id: number, input: UpdateAnalyticsEventMetaInput) {
   const current = await ensureEventMetaExists(id);
   ensureBlockedStatusPermission(current.status, input.status ?? current.status);
-  const ownerName = input.ownerId !== undefined && input.ownerId !== null ? await resolveOwnerName(input.ownerId) : undefined;
+  const ownerName =
+    input.ownerId !== undefined && input.ownerId !== null ? await resolveOwnerName(input.ownerId) : undefined;
   const [row] = await db
     .update(analyticsEventMeta)
     .set({
@@ -135,13 +158,13 @@ export async function updateEventMeta(id: number, input: UpdateAnalyticsEventMet
       ...(input.description !== undefined ? { description: input.description } : {}),
       ...(input.propertySchema !== undefined ? { propertySchema: input.propertySchema } : {}),
       ...(input.status !== undefined ? { status: input.status } : {}),
-      ...(input.ownerId !== undefined ? { ownerId: input.ownerId, ownerName: input.ownerId === null ? null : ownerName } : {}),
+      ...(input.ownerId !== undefined
+        ? { ownerId: input.ownerId, ownerName: input.ownerId === null ? null : ownerName }
+        : {}),
       ...(input.strictMode !== undefined ? { strictMode: input.strictMode } : {}),
-      ...(
-        input.eventName !== undefined || input.propertySchema !== undefined || input.strictMode !== undefined
-          ? { version: sql`${analyticsEventMeta.version} + 1` }
-          : {}
-      ),
+      ...(input.eventName !== undefined || input.propertySchema !== undefined || input.strictMode !== undefined
+        ? { version: sql`${analyticsEventMeta.version} + 1` }
+        : {}),
     })
     .where(eq(analyticsEventMeta.id, id))
     .returning();
@@ -165,17 +188,30 @@ export async function deleteEventMeta(id: number) {
 export async function getEventMetaReferences(eventName: string) {
   const elementMatch = JSON.stringify([{ eventName }]);
   const [savedReports, segments, experiments] = await Promise.all([
-    db.select({ id: analyticsSavedReports.id, name: analyticsSavedReports.name })
+    db
+      .select({ id: analyticsSavedReports.id, name: analyticsSavedReports.name })
       .from(analyticsSavedReports)
-      .where(buildWhere(sql`${analyticsSavedReports.config}->'steps' @> ${elementMatch}::jsonb`, tenantScope(analyticsSavedReports)))
+      .where(
+        buildWhere(
+          sql`${analyticsSavedReports.config}->'steps' @> ${elementMatch}::jsonb`,
+          tenantScope(analyticsSavedReports),
+        ),
+      )
       .orderBy(analyticsSavedReports.id)
       .limit(50),
-    db.select({ id: analyticsUserSegments.id, name: analyticsUserSegments.name })
+    db
+      .select({ id: analyticsUserSegments.id, name: analyticsUserSegments.name })
       .from(analyticsUserSegments)
-      .where(buildWhere(sql`${analyticsUserSegments.rules}->'conditions' @> ${elementMatch}::jsonb`, tenantScope(analyticsUserSegments)))
+      .where(
+        buildWhere(
+          sql`${analyticsUserSegments.rules}->'conditions' @> ${elementMatch}::jsonb`,
+          tenantScope(analyticsUserSegments),
+        ),
+      )
       .orderBy(analyticsUserSegments.id)
       .limit(50),
-    db.select({ id: analyticsExperiments.id, name: analyticsExperiments.name })
+    db
+      .select({ id: analyticsExperiments.id, name: analyticsExperiments.name })
       .from(analyticsExperiments)
       .where(buildWhere(eq(analyticsExperiments.metricEventName, eventName), tenantScope(analyticsExperiments)))
       .orderBy(analyticsExperiments.id)

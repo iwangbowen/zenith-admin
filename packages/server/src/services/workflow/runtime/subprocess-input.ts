@@ -44,8 +44,10 @@ export function buildChildFormData(
   return out;
 }
 
-
-export function resolveMultiItems(nodeCfg: TaskAction['nodeConfig'], parentFormData: Record<string, unknown>): unknown[] {
+export function resolveMultiItems(
+  nodeCfg: TaskAction['nodeConfig'],
+  parentFormData: Record<string, unknown>,
+): unknown[] {
   const raw = nodeCfg.subProcessMultiSource ? parentFormData[nodeCfg.subProcessMultiSource] : undefined;
   if (Array.isArray(raw)) return raw;
   if (raw == null || raw === '') return [];

@@ -11,16 +11,26 @@
  * 契约 DSL 不表达，保持 createRoute 声明。
  */
 import { OpenAPIHono, createRoute, defineOpenAPIRoute, z } from '@hono/zod-openapi';
-import { oauth2AuthContract, oauth2IntrospectResponseSchema, oauth2TokenResponseSchema, oauth2UserInfoSchema } from '@zenith/shared/open-platform';
+import {
+  oauth2AuthContract,
+  oauth2IntrospectResponseSchema,
+  oauth2TokenResponseSchema,
+  oauth2UserInfoSchema,
+} from '@zenith/shared/open-platform';
 import { OAuth2Error } from '../../lib/oauth2-error';
 import { defineContractRoute } from '../../lib/contract-route';
-import {
-  validationHook,
-  okBody,
-  commonErrorResponses,
-} from '../../lib/openapi-schemas';
+import { validationHook, okBody, commonErrorResponses } from '../../lib/openapi-schemas';
 import { lazyService } from '../../lib/lazy-service';
-const { getAuthorizeInfo, createAuthorizationCode, exchangeCodeForToken, clientCredentialsToken, refreshAccessToken, revokeTokenByValue, introspectToken, getUserInfoByToken } = lazyService(() => import('../../services/open-platform/oauth2-auth.service'));
+const {
+  getAuthorizeInfo,
+  createAuthorizationCode,
+  exchangeCodeForToken,
+  clientCredentialsToken,
+  refreshAccessToken,
+  revokeTokenByValue,
+  introspectToken,
+  getUserInfoByToken,
+} = lazyService(() => import('../../services/open-platform/oauth2-auth.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 
@@ -29,7 +39,12 @@ const router = new OpenAPIHono({ defaultHook: validationHook });
 const authorizeInfo = defineContractRoute(oauth2AuthContract.authorizeInfo, {
   handler: async (c) => {
     const { client_id, redirect_uri, response_type, scope } = c.req.valid('query');
-    return c.json(okBody(await getAuthorizeInfo({ clientId: client_id, redirectUri: redirect_uri, responseType: response_type, scope })), 200);
+    return c.json(
+      okBody(
+        await getAuthorizeInfo({ clientId: client_id, redirectUri: redirect_uri, responseType: response_type, scope }),
+      ),
+      200,
+    );
   },
 });
 
@@ -117,7 +132,10 @@ const revoke = defineOpenAPIRoute({
     summary: '撤销令牌（RFC 7009）',
     security: [],
     responses: {
-      200: { description: '已撤销（RFC 7009 规定始终 200，无业务信封）', content: { 'application/json': { schema: z.object({}).openapi('OAuth2RevokeResponse') } } },
+      200: {
+        description: '已撤销（RFC 7009 规定始终 200，无业务信封）',
+        content: { 'application/json': { schema: z.object({}).openapi('OAuth2RevokeResponse') } },
+      },
       ...commonErrorResponses,
     },
   }),
@@ -142,17 +160,19 @@ const introspect = defineOpenAPIRoute({
     summary: '令牌自省（RFC 7662）',
     security: [],
     responses: {
-      200: { description: '自省结果（RFC 7662 顶层格式，无业务信封）', content: { 'application/json': { schema: oauth2IntrospectResponseSchema } } },
+      200: {
+        description: '自省结果（RFC 7662 顶层格式，无业务信封）',
+        content: { 'application/json': { schema: oauth2IntrospectResponseSchema } },
+      },
       ...commonErrorResponses,
     },
   }),
   handler: async (c) => {
     const body = await c.req.parseBody();
-    return c.json(await introspectToken(
-      body['token'] as string,
-      body['client_id'] as string,
-      body['client_secret'] as string,
-    ), 200);
+    return c.json(
+      await introspectToken(body['token'] as string, body['client_id'] as string, body['client_secret'] as string),
+      200,
+    );
   },
 });
 
@@ -166,7 +186,10 @@ const userinfo = defineOpenAPIRoute({
     summary: '获取用户信息（需要 Authorization: Bearer <access_token>）',
     security: [{ BearerAuth: [] }],
     responses: {
-      200: { description: '用户信息（OIDC 标准 claims 顶层格式，无业务信封）', content: { 'application/json': { schema: oauth2UserInfoSchema } } },
+      200: {
+        description: '用户信息（OIDC 标准 claims 顶层格式，无业务信封）',
+        content: { 'application/json': { schema: oauth2UserInfoSchema } },
+      },
       ...commonErrorResponses,
     },
   }),

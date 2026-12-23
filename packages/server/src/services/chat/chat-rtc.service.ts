@@ -34,7 +34,7 @@ export function getRtcConfig(): RtcConfig {
 }
 
 function buildCallRecordText(input: ChatCallRecordInput): string {
-  const label = input.callType === 'video' ? '视频通话' : (input.mode === 'group' ? '群语音通话' : '语音通话');
+  const label = input.callType === 'video' ? '视频通话' : input.mode === 'group' ? '群语音通话' : '语音通话';
   if (input.status === 'completed') {
     const m = Math.floor(input.durationSec / 60);
     const s = input.durationSec % 60;
@@ -57,17 +57,17 @@ export async function postCallRecord(conversationId: number, input: ChatCallReco
   });
   requireRow(maybeMember, '无权访问该会话', 403);
 
-  const [row] = await db.insert(chatMessages).values({
-    conversationId,
-    senderId: null,
-    type: 'system',
-    content: buildCallRecordText(input),
-  }).returning();
+  const [row] = await db
+    .insert(chatMessages)
+    .values({
+      conversationId,
+      senderId: null,
+      type: 'system',
+      content: buildCallRecordText(input),
+    })
+    .returning();
 
-  const [, members] = await Promise.all([
-    touchConversation(conversationId),
-    listConversationMemberIds(conversationId),
-  ]);
+  const [, members] = await Promise.all([touchConversation(conversationId), listConversationMemberIds(conversationId)]);
 
   scheduleSendToUsersReliable(members, { type: 'chat:message', payload: mapChatMessage(row, null) });
 }

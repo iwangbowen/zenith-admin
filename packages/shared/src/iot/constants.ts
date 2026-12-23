@@ -206,7 +206,15 @@ export const IOT_OTA_TASK_STATUS_LABELS: Record<IotOtaTaskStatus, string> = {
 
 export const IOT_OTA_TASK_STATUS_OPTIONS = createLabelOptions(IOT_OTA_TASK_STATUSES, IOT_OTA_TASK_STATUS_LABELS);
 
-export const IOT_OTA_DEVICE_STATUSES = ['pending', 'notified', 'downloading', 'installing', 'succeeded', 'failed', 'cancelled'] as const;
+export const IOT_OTA_DEVICE_STATUSES = [
+  'pending',
+  'notified',
+  'downloading',
+  'installing',
+  'succeeded',
+  'failed',
+  'cancelled',
+] as const;
 
 export type IotOtaDeviceStatus = (typeof IOT_OTA_DEVICE_STATUSES)[number];
 
@@ -245,7 +253,10 @@ export const IOT_AUTOMATION_TRIGGER_LABELS: Record<IotAutomationTrigger, string>
   offline: '设备离线',
 };
 
-export const IOT_AUTOMATION_TRIGGER_OPTIONS = createLabelOptions(IOT_AUTOMATION_TRIGGERS, IOT_AUTOMATION_TRIGGER_LABELS);
+export const IOT_AUTOMATION_TRIGGER_OPTIONS = createLabelOptions(
+  IOT_AUTOMATION_TRIGGERS,
+  IOT_AUTOMATION_TRIGGER_LABELS,
+);
 
 export const IOT_AUTOMATION_ACTION_TYPES = ['command', 'desired', 'notify', 'workflow'] as const;
 
@@ -258,7 +269,10 @@ export const IOT_AUTOMATION_ACTION_TYPE_LABELS: Record<IotAutomationActionType, 
   workflow: '发起工作流',
 };
 
-export const IOT_AUTOMATION_ACTION_TYPE_OPTIONS = createLabelOptions(IOT_AUTOMATION_ACTION_TYPES, IOT_AUTOMATION_ACTION_TYPE_LABELS);
+export const IOT_AUTOMATION_ACTION_TYPE_OPTIONS = createLabelOptions(
+  IOT_AUTOMATION_ACTION_TYPES,
+  IOT_AUTOMATION_ACTION_TYPE_LABELS,
+);
 
 /** 动作目标语义（command/desired） */
 export const IOT_AUTOMATION_TARGETS = ['self', 'device', 'group'] as const;

@@ -24,10 +24,8 @@ describe('report query capacity and quotas', () => {
   });
 
   it('uses timezone-aware daily keys across UTC day boundaries', () => {
-    expect(resolveQuotaDay(new Date('2026-03-08T04:30:00.000Z'), 'America/New_York').day)
-      .toBe('2026-03-07');
-    expect(resolveQuotaDay(new Date('2026-03-08T05:30:00.000Z'), 'America/New_York').day)
-      .toBe('2026-03-08');
+    expect(resolveQuotaDay(new Date('2026-03-08T04:30:00.000Z'), 'America/New_York').day).toBe('2026-03-07');
+    expect(resolveQuotaDay(new Date('2026-03-08T05:30:00.000Z'), 'America/New_York').day).toBe('2026-03-08');
   });
 
   it('calculates lower cache cost and validates the 90-day range', () => {

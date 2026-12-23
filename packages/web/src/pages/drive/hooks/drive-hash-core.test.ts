@@ -13,12 +13,22 @@ describe('incremental drive hashing', () => {
     const source = new Blob([new Uint8Array(9 * 1024 * 1024).fill(42)]);
     const sizes: number[] = [];
     const progress: number[] = [];
-    const hash = await hashDriveBlob({
-      size: source.size,
-      slice: (start, end) => { sizes.push(end - start); return source.slice(start, end); },
-    }, (value) => progress.push(value));
+    const hash = await hashDriveBlob(
+      {
+        size: source.size,
+        slice: (start, end) => {
+          sizes.push(end - start);
+          return source.slice(start, end);
+        },
+      },
+      (value) => progress.push(value),
+    );
     expect(sizes).toEqual([4 * 1024 * 1024, 4 * 1024 * 1024, 1024 * 1024]);
-    expect(hash).toBe(createHash('sha256').update(new Uint8Array(9 * 1024 * 1024).fill(42)).digest('hex'));
+    expect(hash).toBe(
+      createHash('sha256')
+        .update(new Uint8Array(9 * 1024 * 1024).fill(42))
+        .digest('hex'),
+    );
     expect(progress.at(-1)).toBe(100);
   });
 });

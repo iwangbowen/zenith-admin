@@ -1,7 +1,15 @@
 import { requireRow } from '../../lib/db-assert';
 import { HTTPException } from 'hono/http-exception';
 import { and, eq, inArray, type SQL, type SQLWrapper } from 'drizzle-orm';
-import { reportResourceAclSchema, type GrantReportResourceAclInput, type ReportAclRole, type ReportAclSubjectType, type ReportResourceAcl, type ReportResourceType, type UpdateReportResourceAclInput } from '@zenith/shared/report';
+import {
+  reportResourceAclSchema,
+  type GrantReportResourceAclInput,
+  type ReportAclRole,
+  type ReportAclSubjectType,
+  type ReportResourceAcl,
+  type ReportResourceType,
+  type UpdateReportResourceAclInput,
+} from '@zenith/shared/report';
 import { db } from '../../db';
 import {
   departments,
@@ -99,7 +107,11 @@ function emptySubjects(): SubjectSet {
 
 async function loadSubjectsForUser(userId: number): Promise<SubjectSet> {
   const [userRow, directRoles, groupIds] = await Promise.all([
-    db.select({ departmentId: users.departmentId }).from(users).where(reportScopedWhere(users, eq(users.id, userId))).limit(1),
+    db
+      .select({ departmentId: users.departmentId })
+      .from(users)
+      .where(reportScopedWhere(users, eq(users.id, userId)))
+      .limit(1),
     db.select({ roleId: userRoles.roleId }).from(userRoles).where(eq(userRoles.userId, userId)),
     // 仅启用组参与授权匹配：禁用组的成员立即失去按组授予的资源（口径见 user-group-access）
     getUserEnabledGroupIds(userId),
@@ -121,22 +133,29 @@ async function loadCurrentSubjects(): Promise<SubjectSet> {
 
 /** 目标用户是否为超级管理员（按启用中的 super_admin 角色判定） */
 async function isTargetSuperAdmin(userId: number): Promise<boolean> {
-  const [row] = await db.select({ id: roles.id }).from(userRoles)
+  const [row] = await db
+    .select({ id: roles.id })
+    .from(userRoles)
     .innerJoin(roles, eq(roles.id, userRoles.roleId))
-    .where(and(eq(userRoles.userId, userId), eq(roles.code, 'super_admin'), eq(roles.status, 'enabled'))).limit(1);
+    .where(and(eq(userRoles.userId, userId), eq(roles.code, 'super_admin'), eq(roles.status, 'enabled')))
+    .limit(1);
   return !!row;
 }
 
-function subjectMatches(
-  acl: { subjectType: ReportAclSubjectType; subjectId: number },
-  subjects: SubjectSet,
-): boolean {
+function subjectMatches(acl: { subjectType: ReportAclSubjectType; subjectId: number }, subjects: SubjectSet): boolean {
   return subjects[acl.subjectType].has(acl.subjectId);
 }
 
 async function loadFolderParentMap(memo?: RequestAclMemo): Promise<Map<number, number | null>> {
-  const load = async () => new Map((await db.select({ id: reportFolders.id, parentId: reportFolders.parentId })
-    .from(reportFolders).where(reportTenantScope(reportFolders))).map((row) => [row.id, row.parentId]));
+  const load = async () =>
+    new Map(
+      (
+        await db
+          .select({ id: reportFolders.id, parentId: reportFolders.parentId })
+          .from(reportFolders)
+          .where(reportTenantScope(reportFolders))
+      ).map((row) => [row.id, row.parentId]),
+    );
   if (!memo) return load();
   memo.folderParents ??= load();
   return memo.folderParents;
@@ -196,7 +215,12 @@ async function resolveEffectiveRoleForUser(
   superAdmin: boolean,
   memo?: RequestAclMemo,
 ): Promise<ReportAclRole | null> {
-  if (superAdmin || resource.ownerId === userId || (!resource.ownerId && resource.createdBy === userId) || legacyResourceAllows(resource)) {
+  if (
+    superAdmin ||
+    resource.ownerId === userId ||
+    (!resource.ownerId && resource.createdBy === userId) ||
+    legacyResourceAllows(resource)
+  ) {
     return 'owner';
   }
   const [subjects, folderIds] = await Promise.all([
@@ -204,10 +228,15 @@ async function resolveEffectiveRoleForUser(
     loadFolderAncestors(resource.folderId, memo),
   ]);
   const resourceIds = [resource.id, ...folderIds];
-  const rows = await db.select().from(reportResourceAcls).where(reportScopedWhere(
-    reportResourceAcls,
-    and(eq(reportResourceAcls.resourceType, resourceType), inArray(reportResourceAcls.resourceId, resourceIds))!,
-  ));
+  const rows = await db
+    .select()
+    .from(reportResourceAcls)
+    .where(
+      reportScopedWhere(
+        reportResourceAcls,
+        and(eq(reportResourceAcls.resourceType, resourceType), inArray(reportResourceAcls.resourceId, resourceIds))!,
+      ),
+    );
   return resolveReportAclRoleFromEntries(resourceType, resource, userId, false, subjects, folderIds, rows);
 }
 
@@ -221,11 +250,16 @@ async function resolveEffectiveRole(
   current.memo.roles ??= new Map();
   const cached = current.memo.roles.get(key);
   if (cached) return cached;
-  const pending = resolveEffectiveRoleForUser(resourceType, resource, current.user.userId, isSuperAdmin(), current.memo)
-    .catch((error) => {
-      current.memo.roles?.delete(key);
-      throw error;
-    });
+  const pending = resolveEffectiveRoleForUser(
+    resourceType,
+    resource,
+    current.user.userId,
+    isSuperAdmin(),
+    current.memo,
+  ).catch((error) => {
+    current.memo.roles?.delete(key);
+    throw error;
+  });
   current.memo.roles.set(key, pending);
   return pending;
 }
@@ -283,35 +317,71 @@ async function listCandidates(resourceType: ReportResourceType): Promise<AccessC
     case 'datasource':
       return db.select(columns).from(reportDatasources).where(reportTenantScope(reportDatasources));
     case 'dataset':
-      return db.select({
-        id: reportDatasets.id, tenantId: reportDatasets.tenantId, ownerId: reportDatasets.ownerId,
-        folderId: reportDatasets.folderId, createdBy: reportDatasets.createdBy,
-      }).from(reportDatasets).where(reportTenantScope(reportDatasets));
+      return db
+        .select({
+          id: reportDatasets.id,
+          tenantId: reportDatasets.tenantId,
+          ownerId: reportDatasets.ownerId,
+          folderId: reportDatasets.folderId,
+          createdBy: reportDatasets.createdBy,
+        })
+        .from(reportDatasets)
+        .where(reportTenantScope(reportDatasets));
     case 'dashboard':
-      return db.select({
-        id: reportDashboards.id, tenantId: reportDashboards.tenantId, ownerId: reportDashboards.ownerId,
-        folderId: reportDashboards.folderId, createdBy: reportDashboards.createdBy,
-      }).from(reportDashboards).where(reportTenantScope(reportDashboards));
+      return db
+        .select({
+          id: reportDashboards.id,
+          tenantId: reportDashboards.tenantId,
+          ownerId: reportDashboards.ownerId,
+          folderId: reportDashboards.folderId,
+          createdBy: reportDashboards.createdBy,
+        })
+        .from(reportDashboards)
+        .where(reportTenantScope(reportDashboards));
     case 'metric':
-      return db.select({
-        id: reportMetrics.id, tenantId: reportMetrics.tenantId, ownerId: reportMetrics.ownerId,
-        folderId: reportMetrics.folderId, createdBy: reportMetrics.createdBy,
-      }).from(reportMetrics).where(reportTenantScope(reportMetrics));
+      return db
+        .select({
+          id: reportMetrics.id,
+          tenantId: reportMetrics.tenantId,
+          ownerId: reportMetrics.ownerId,
+          folderId: reportMetrics.folderId,
+          createdBy: reportMetrics.createdBy,
+        })
+        .from(reportMetrics)
+        .where(reportTenantScope(reportMetrics));
     case 'print_template':
-      return db.select({
-        id: reportPrintTemplates.id, tenantId: reportPrintTemplates.tenantId, ownerId: reportPrintTemplates.ownerId,
-        folderId: reportPrintTemplates.folderId, createdBy: reportPrintTemplates.createdBy,
-      }).from(reportPrintTemplates).where(reportTenantScope(reportPrintTemplates));
+      return db
+        .select({
+          id: reportPrintTemplates.id,
+          tenantId: reportPrintTemplates.tenantId,
+          ownerId: reportPrintTemplates.ownerId,
+          folderId: reportPrintTemplates.folderId,
+          createdBy: reportPrintTemplates.createdBy,
+        })
+        .from(reportPrintTemplates)
+        .where(reportTenantScope(reportPrintTemplates));
     case 'fill_template':
-      return db.select({
-        id: reportFillTemplates.id, tenantId: reportFillTemplates.tenantId, ownerId: reportFillTemplates.ownerId,
-        folderId: reportFillTemplates.folderId, createdBy: reportFillTemplates.createdBy,
-      }).from(reportFillTemplates).where(reportTenantScope(reportFillTemplates));
+      return db
+        .select({
+          id: reportFillTemplates.id,
+          tenantId: reportFillTemplates.tenantId,
+          ownerId: reportFillTemplates.ownerId,
+          folderId: reportFillTemplates.folderId,
+          createdBy: reportFillTemplates.createdBy,
+        })
+        .from(reportFillTemplates)
+        .where(reportTenantScope(reportFillTemplates));
     case 'asset_template':
-      return db.select({
-        id: reportAssetTemplates.id, tenantId: reportAssetTemplates.tenantId, ownerId: reportAssetTemplates.ownerId,
-        folderId: reportAssetTemplates.folderId, createdBy: reportAssetTemplates.createdBy,
-      }).from(reportAssetTemplates).where(reportTenantScope(reportAssetTemplates));
+      return db
+        .select({
+          id: reportAssetTemplates.id,
+          tenantId: reportAssetTemplates.tenantId,
+          ownerId: reportAssetTemplates.ownerId,
+          folderId: reportAssetTemplates.folderId,
+          createdBy: reportAssetTemplates.createdBy,
+        })
+        .from(reportAssetTemplates)
+        .where(reportTenantScope(reportAssetTemplates));
   }
 }
 
@@ -337,10 +407,12 @@ export async function listAccessibleReportResourceIds(
     }
     let aclRowsPromise = memo.aclRows.get(resourceType);
     if (!aclRowsPromise) {
-      aclRowsPromise = db.select().from(reportResourceAcls).where(reportScopedWhere(
-        reportResourceAcls,
-        eq(reportResourceAcls.resourceType, resourceType),
-      )) as Promise<AclEvaluationEntry[]>;
+      aclRowsPromise = db
+        .select()
+        .from(reportResourceAcls)
+        .where(reportScopedWhere(reportResourceAcls, eq(reportResourceAcls.resourceType, resourceType))) as Promise<
+        AclEvaluationEntry[]
+      >;
       memo.aclRows.set(resourceType, aclRowsPromise);
     }
     const [candidates, subjects, parents, aclRows] = await Promise.all([
@@ -417,24 +489,47 @@ async function ensureAclSubject(
   let row: { id: number; tenantId: number | null } | undefined;
   switch (subjectType) {
     case 'user':
-      [row] = await db.select({ id: users.id, tenantId: users.tenantId }).from(users).where(eq(users.id, subjectId)).limit(1);
+      [row] = await db
+        .select({ id: users.id, tenantId: users.tenantId })
+        .from(users)
+        .where(eq(users.id, subjectId))
+        .limit(1);
       break;
     case 'role':
-      [row] = await db.select({ id: roles.id, tenantId: roles.tenantId }).from(roles).where(eq(roles.id, subjectId)).limit(1);
+      [row] = await db
+        .select({ id: roles.id, tenantId: roles.tenantId })
+        .from(roles)
+        .where(eq(roles.id, subjectId))
+        .limit(1);
       break;
     case 'department':
-      [row] = await db.select({ id: departments.id, tenantId: departments.tenantId }).from(departments).where(eq(departments.id, subjectId)).limit(1);
+      [row] = await db
+        .select({ id: departments.id, tenantId: departments.tenantId })
+        .from(departments)
+        .where(eq(departments.id, subjectId))
+        .limit(1);
       break;
     case 'user_group':
-      [row] = await db.select({ id: userGroups.id, tenantId: userGroups.tenantId }).from(userGroups).where(eq(userGroups.id, subjectId)).limit(1);
+      [row] = await db
+        .select({ id: userGroups.id, tenantId: userGroups.tenantId })
+        .from(userGroups)
+        .where(eq(userGroups.id, subjectId))
+        .limit(1);
       break;
   }
   if (!row || row.tenantId !== tenantId) throw new HTTPException(400, { message: '授权主体不存在或跨租户' });
 }
 
 async function ensureFolderAclManager(folderId: number, resourceType: ReportResourceType) {
-  const [folderOrUndefined] = await db.select().from(reportFolders)
-    .where(reportScopedWhere(reportFolders, and(eq(reportFolders.id, folderId), eq(reportFolders.resourceType, resourceType))!))
+  const [folderOrUndefined] = await db
+    .select()
+    .from(reportFolders)
+    .where(
+      reportScopedWhere(
+        reportFolders,
+        and(eq(reportFolders.id, folderId), eq(reportFolders.resourceType, resourceType))!,
+      ),
+    )
     .limit(1);
   const folder = requireRow(folderOrUndefined, '资源目录不存在');
   const user = currentUserOrNull();
@@ -455,12 +550,19 @@ export async function listReportResourceAcls(
 ): Promise<ReportResourceAcl[]> {
   if (inheritFromFolder) await ensureFolderAclManager(resourceId, resourceType);
   else await ensureReportResourceAccess(resourceType, resourceId, 'owner');
-  const rows = await db.select().from(reportResourceAcls)
-    .where(reportScopedWhere(reportResourceAcls, and(
-      eq(reportResourceAcls.resourceType, resourceType),
-      eq(reportResourceAcls.resourceId, resourceId),
-      eq(reportResourceAcls.inheritFromFolder, inheritFromFolder),
-    )!));
+  const rows = await db
+    .select()
+    .from(reportResourceAcls)
+    .where(
+      reportScopedWhere(
+        reportResourceAcls,
+        and(
+          eq(reportResourceAcls.resourceType, resourceType),
+          eq(reportResourceAcls.resourceId, resourceId),
+          eq(reportResourceAcls.inheritFromFolder, inheritFromFolder),
+        )!,
+      ),
+    );
   return rows.map(mapReportResourceAcl);
 }
 
@@ -470,17 +572,20 @@ export async function grantReportResourceAcl(input: GrantReportResourceAclInput)
     : await ensureReportResourceAccess(input.resourceType, input.resourceId, 'owner');
   await ensureAclSubject(input.subjectType, input.subjectId, target.tenantId ?? null);
   try {
-    const [row] = await db.insert(reportResourceAcls).values({
-      tenantId: target.tenantId ?? null,
-      resourceType: input.resourceType,
-      resourceId: input.resourceId,
-      subjectType: input.subjectType,
-      subjectId: input.subjectId,
-      role: input.role,
-      inheritFromFolder: input.inheritFromFolder ?? false,
-      expiresAt: input.expiresAt ? parseDateTimeInput(input.expiresAt) : null,
-      grantedBy: currentUserOrNull()?.userId ?? null,
-    }).returning();
+    const [row] = await db
+      .insert(reportResourceAcls)
+      .values({
+        tenantId: target.tenantId ?? null,
+        resourceType: input.resourceType,
+        resourceId: input.resourceId,
+        subjectType: input.subjectType,
+        subjectId: input.subjectId,
+        role: input.role,
+        inheritFromFolder: input.inheritFromFolder ?? false,
+        expiresAt: input.expiresAt ? parseDateTimeInput(input.expiresAt) : null,
+        grantedBy: currentUserOrNull()?.userId ?? null,
+      })
+      .returning();
     return mapReportResourceAcl(row);
   } catch (error) {
     rethrowPgUniqueViolation(error, '该主体已拥有资源权限');
@@ -489,23 +594,34 @@ export async function grantReportResourceAcl(input: GrantReportResourceAclInput)
 }
 
 async function ensureAclManageable(id: number) {
-  const [aclOrUndefined] = await db.select().from(reportResourceAcls)
-    .where(reportScopedWhere(reportResourceAcls, eq(reportResourceAcls.id, id))).limit(1);
+  const [aclOrUndefined] = await db
+    .select()
+    .from(reportResourceAcls)
+    .where(reportScopedWhere(reportResourceAcls, eq(reportResourceAcls.id, id)))
+    .limit(1);
   const acl = requireRow(aclOrUndefined, '资源权限不存在');
   if (acl.inheritFromFolder) await ensureFolderAclManager(acl.resourceId, acl.resourceType);
   else await ensureReportResourceAccess(acl.resourceType, acl.resourceId, 'owner');
   return acl;
 }
 
-export async function updateReportResourceAcl(id: number, input: UpdateReportResourceAclInput): Promise<ReportResourceAcl> {
+export async function updateReportResourceAcl(
+  id: number,
+  input: UpdateReportResourceAclInput,
+): Promise<ReportResourceAcl> {
   const current = await ensureAclManageable(id);
   if (input.inheritFromFolder !== undefined && input.inheritFromFolder !== current.inheritFromFolder) {
     throw new HTTPException(400, { message: '不能变更授权对象类型，请撤销后重新授权' });
   }
-  const [rowOrUndefined] = await db.update(reportResourceAcls).set({
-    role: input.role,
-    expiresAt: input.expiresAt === undefined ? undefined : input.expiresAt ? parseDateTimeInput(input.expiresAt) : null,
-  }).where(eq(reportResourceAcls.id, id)).returning();
+  const [rowOrUndefined] = await db
+    .update(reportResourceAcls)
+    .set({
+      role: input.role,
+      expiresAt:
+        input.expiresAt === undefined ? undefined : input.expiresAt ? parseDateTimeInput(input.expiresAt) : null,
+    })
+    .where(eq(reportResourceAcls.id, id))
+    .returning();
   const row = requireRow(rowOrUndefined, '资源权限不存在');
   return mapReportResourceAcl(row);
 }
@@ -533,10 +649,17 @@ export async function checkReportResourceAccess(
   if (targetUserId === undefined) {
     role = await resolveEffectiveRole(resourceType, resource);
   } else {
-    const [target] = await db.select({ id: users.id, tenantId: users.tenantId }).from(users)
-      .where(eq(users.id, targetUserId)).limit(1);
+    const [target] = await db
+      .select({ id: users.id, tenantId: users.tenantId })
+      .from(users)
+      .where(eq(users.id, targetUserId))
+      .limit(1);
     requireRow(target, '目标用户不存在', 404);
-    if (appConfig.multiTenantMode && !isPlatformAdmin(caller) && (target.tenantId ?? null) !== (caller.tenantId ?? null)) {
+    if (
+      appConfig.multiTenantMode &&
+      !isPlatformAdmin(caller) &&
+      (target.tenantId ?? null) !== (caller.tenantId ?? null)
+    ) {
       throw new HTTPException(403, { message: '只能检查本租户用户的资源权限' });
     }
     checkedUserId = targetUserId;

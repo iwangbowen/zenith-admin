@@ -24,14 +24,22 @@ export async function getWechatKfList(account: MpCredential): Promise<WechatKfIt
 
 /** 添加客服账号（kf_account 形如 xxx@公众号微信号） */
 export async function addWechatKfAccount(account: MpCredential, kfAccount: string, nickname: string): Promise<void> {
-  await wechatApiPost<{ errcode?: number; errmsg?: string }>(account, '/customservice/kfaccount/add', { kf_account: kfAccount, nickname });
+  await wechatApiPost<{ errcode?: number; errmsg?: string }>(account, '/customservice/kfaccount/add', {
+    kf_account: kfAccount,
+    nickname,
+  });
 }
 
 /** 修改客服账号昵称 */
 export async function updateWechatKfAccount(account: MpCredential, kfAccount: string, nickname: string): Promise<void> {
-  await wechatApiPost<{ errcode?: number; errmsg?: string }>(account, '/customservice/kfaccount/update', { kf_account: kfAccount, nickname });
+  await wechatApiPost<{ errcode?: number; errmsg?: string }>(account, '/customservice/kfaccount/update', {
+    kf_account: kfAccount,
+    nickname,
+  });
 }
 
 export async function delWechatKfAccount(account: MpCredential, kfAccount: string): Promise<void> {
-  await wechatApiGet<{ errcode?: number; errmsg?: string }>(account, '/customservice/kfaccount/del', { kf_account: kfAccount });
+  await wechatApiGet<{ errcode?: number; errmsg?: string }>(account, '/customservice/kfaccount/del', {
+    kf_account: kfAccount,
+  });
 }

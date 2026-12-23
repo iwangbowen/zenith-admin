@@ -17,7 +17,7 @@ import dayjs from 'dayjs';
 // ─── 函数元信息（用于配置面板的「插入函数」助手） ──────────────────────
 export interface FormulaFnMeta {
   name: string;
-  insert: string;   // 点击插入的片段
+  insert: string; // 点击插入的片段
   desc: string;
 }
 export interface FormulaFnGroup {
@@ -129,7 +129,10 @@ function normalizeRef(v: unknown): unknown {
 
 // ─── 函数实现 ────────────────────────────────────────────────────────
 const flattenNums = (args: unknown[]): number[] =>
-  args.flatMap((a) => (Array.isArray(a) ? a : [a])).map((x) => Number(x)).filter((x) => Number.isFinite(x));
+  args
+    .flatMap((a) => (Array.isArray(a) ? a : [a]))
+    .map((x) => Number(x))
+    .filter((x) => Number.isFinite(x));
 
 const toStr = (x: unknown): string =>
   x === null || x === undefined || (typeof x === 'number' && !Number.isFinite(x)) ? '' : String(x);
@@ -143,11 +146,23 @@ const fn = (f: (...args: unknown[]) => unknown): AnyFn => f as AnyFn;
 const FORMULA_IMPL: Record<string, AnyFn> = {
   // 数学
   SUM: fn((...a) => flattenNums(a).reduce((s, x) => s + x, 0)),
-  AVG: fn((...a) => { const xs = flattenNums(a); return xs.length ? xs.reduce((s, x) => s + x, 0) / xs.length : NaN; }),
-  MAX: fn((...a) => { const xs = flattenNums(a); return xs.length ? Math.max(...xs) : NaN; }),
-  MIN: fn((...a) => { const xs = flattenNums(a); return xs.length ? Math.min(...xs) : NaN; }),
+  AVG: fn((...a) => {
+    const xs = flattenNums(a);
+    return xs.length ? xs.reduce((s, x) => s + x, 0) / xs.length : NaN;
+  }),
+  MAX: fn((...a) => {
+    const xs = flattenNums(a);
+    return xs.length ? Math.max(...xs) : NaN;
+  }),
+  MIN: fn((...a) => {
+    const xs = flattenNums(a);
+    return xs.length ? Math.min(...xs) : NaN;
+  }),
   COUNT: fn((...a) => flattenNums(a).length),
-  ROUND: fn((x, n = 0) => { const f = 10 ** Number(n); return Math.round(Number(x) * f) / f; }),
+  ROUND: fn((x, n = 0) => {
+    const f = 10 ** Number(n);
+    return Math.round(Number(x) * f) / f;
+  }),
   ABS: fn((x) => Math.abs(Number(x))),
   CEIL: fn((x) => Math.ceil(Number(x))),
   FLOOR: fn((x) => Math.floor(Number(x))),
@@ -163,8 +178,14 @@ const FORMULA_IMPL: Record<string, AnyFn> = {
   CONCAT: fn((...a) => a.map(toStr).join('')),
   LEN: fn((s) => toStr(s).length),
   LEFT: fn((s, n = 1) => toStr(s).slice(0, Math.max(0, Number(n)))),
-  RIGHT: fn((s, n = 1) => { const str = toStr(s); const k = Math.max(0, Number(n)); return k ? str.slice(-k) : ''; }),
-  MID: fn((s, start = 1, len = 0) => toStr(s).slice(Math.max(0, Number(start) - 1), Math.max(0, Number(start) - 1) + Number(len))),
+  RIGHT: fn((s, n = 1) => {
+    const str = toStr(s);
+    const k = Math.max(0, Number(n));
+    return k ? str.slice(-k) : '';
+  }),
+  MID: fn((s, start = 1, len = 0) =>
+    toStr(s).slice(Math.max(0, Number(start) - 1), Math.max(0, Number(start) - 1) + Number(len)),
+  ),
   UPPER: fn((s) => toStr(s).toUpperCase()),
   LOWER: fn((s) => toStr(s).toLowerCase()),
   TRIM: fn((s) => toStr(s).trim()),
@@ -173,12 +194,22 @@ const FORMULA_IMPL: Record<string, AnyFn> = {
   // 日期
   TODAY: fn(() => dayjs().format('YYYY-MM-DD')),
   NOW: fn(() => dayjs().format('YYYY-MM-DD HH:mm:ss')),
-  YEAR: fn((x) => { const d = toDay(x); return d.isValid() ? d.year() : NaN; }),
-  MONTH: fn((x) => { const d = toDay(x); return d.isValid() ? d.month() + 1 : NaN; }),
-  DAY: fn((x) => { const d = toDay(x); return d.isValid() ? d.date() : NaN; }),
+  YEAR: fn((x) => {
+    const d = toDay(x);
+    return d.isValid() ? d.year() : NaN;
+  }),
+  MONTH: fn((x) => {
+    const d = toDay(x);
+    return d.isValid() ? d.month() + 1 : NaN;
+  }),
+  DAY: fn((x) => {
+    const d = toDay(x);
+    return d.isValid() ? d.date() : NaN;
+  }),
   DATE: fn((y, m, d) => `${Number(y)}-${pad2(Number(m))}-${pad2(Number(d))}`),
   DATEDIF: fn((a, b, unit = 'd') => {
-    const start = toDay(a); const end = toDay(b);
+    const start = toDay(a);
+    const end = toDay(b);
     if (!start.isValid() || !end.isValid()) return NaN;
     const u = String(unit).toLowerCase();
     return end.diff(start, u === 'y' ? 'year' : u === 'm' ? 'month' : 'day');
@@ -191,7 +222,8 @@ const FORMULA_IMPL: Record<string, AnyFn> = {
     return next.format('YYYY-MM-DD');
   }),
   NETWORKDAYS: fn((a, b) => {
-    let start = toDay(a); let end = toDay(b);
+    let start = toDay(a);
+    let end = toDay(b);
     if (!start.isValid() || !end.isValid()) return NaN;
     if (end.isBefore(start)) [start, end] = [end, start];
     let count = 0;
@@ -213,14 +245,21 @@ const FORMULA_IMPL: Record<string, AnyFn> = {
     if (!Number.isFinite(n)) return '';
     return n.toLocaleString('en-US', { minimumFractionDigits: Number(digits), maximumFractionDigits: Number(digits) });
   }),
-  ISEMPTY: fn((x) => x === undefined || x === null || x === '' || (Array.isArray(x) && x.length === 0) || (typeof x === 'number' && Number.isNaN(x))),
+  ISEMPTY: fn(
+    (x) =>
+      x === undefined ||
+      x === null ||
+      x === '' ||
+      (Array.isArray(x) && x.length === 0) ||
+      (typeof x === 'number' && Number.isNaN(x)),
+  ),
 };
 
 const STRING_LITERAL_RE = /"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/g;
 const IDENT_RE = /[A-Za-z_$][A-Za-z0-9_$]*/g;
 const SAFE_KEYWORDS = new Set(['R', 'NaN', 'true', 'false']);
 const ALLOWED_NAMES_RE = new RegExp(`\\b(?:${FUNC_NAMES.join('|')}|R|NaN|true|false)\\b`, 'g');
-const FORMULA_FUNCTIONS = FUNC_NAMES.map(name => FORMULA_IMPL[name]);
+const FORMULA_FUNCTIONS = FUNC_NAMES.map((name) => FORMULA_IMPL[name]);
 const MAX_COMPILED_FORMULAS = 1024;
 
 interface CompiledFormula {
@@ -236,14 +275,18 @@ function parseFormula(formula: string): CompiledFormula | null {
   const replaced = formula.replace(/\{([^}]+)\}/g, (_, reference: string) => `R[${references.push(reference) - 1}]`);
   const noStrings = replaced.replace(STRING_LITERAL_RE, ' ');
   const names: readonly string[] = noStrings.match(IDENT_RE) ?? [];
-  if (names.some(name => !SAFE_KEYWORDS.has(name) && !FUNC_SET.has(name))) return null;
+  if (names.some((name) => !SAFE_KEYWORDS.has(name) && !FUNC_SET.has(name))) return null;
 
   const operators = noStrings.replace(ALLOWED_NAMES_RE, '').replace(/\[\d+\]/g, '');
   if (/[^0-9+\-*/%(),.<>=!&|?:\s[\]]/.test(operators)) return null;
 
   try {
-    const evaluate = new Function('R', ...FUNC_NAMES, `"use strict"; return (${replaced});`) as CompiledFormula['evaluate'];
-    return { references, usesClock: names.some(name => name === 'TODAY' || name === 'NOW'), evaluate };
+    const evaluate = new Function(
+      'R',
+      ...FUNC_NAMES,
+      `"use strict"; return (${replaced});`,
+    ) as CompiledFormula['evaluate'];
+    return { references, usesClock: names.some((name) => name === 'TODAY' || name === 'NOW'), evaluate };
   } catch {
     return null;
   }
@@ -265,16 +308,12 @@ export function workflowFormulaUsesClock(formula: string): boolean {
 /**
  * 计算公式，返回数字 / 文本 / null（不可计算）。
  */
-export function evalFormula(
-  formula: string,
-  values: Record<string, unknown>,
-  precision = 2,
-): number | string | null {
+export function evalFormula(formula: string, values: Record<string, unknown>, precision = 2): number | string | null {
   if (!formula?.trim()) return null;
   const compiled = getCompiledFormula(formula);
   if (!compiled) return null;
   try {
-    const refValues = compiled.references.map(reference => normalizeRef(resolveFormulaRef(values, reference)));
+    const refValues = compiled.references.map((reference) => normalizeRef(resolveFormulaRef(values, reference)));
     const result = compiled.evaluate(refValues, ...FORMULA_FUNCTIONS);
     if (typeof result === 'string') return result;
     const num = typeof result === 'boolean' ? (result ? 1 : 0) : Number(result);

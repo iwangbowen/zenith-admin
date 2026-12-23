@@ -2,7 +2,11 @@ import crypto from 'node:crypto';
 import type { SessionClientKind, SessionRevokeReason } from '@zenith/shared/identity';
 import { config } from '../config';
 import { createRedisSessionStore } from './redis-session-store';
-import { createLoginChallengeGuard, type LoginChallengePolicy, type LoginFailureOutcome } from './login-challenge-guard';
+import {
+  createLoginChallengeGuard,
+  type LoginChallengePolicy,
+  type LoginFailureOutcome,
+} from './login-challenge-guard';
 
 export interface SessionInfo {
   tokenId: string;
@@ -82,7 +86,10 @@ export async function forceLogout(tokenId: string, reason: SessionRevokeReason =
 }
 
 /** Force logout all sessions belonging to a specific user */
-export async function forceLogoutAllByUser(userId: number, reason: SessionRevokeReason = 'force-logout'): Promise<string[]> {
+export async function forceLogoutAllByUser(
+  userId: number,
+  reason: SessionRevokeReason = 'force-logout',
+): Promise<string[]> {
   return store.forceLogoutByOwner(userId, { reason });
 }
 
@@ -108,7 +115,10 @@ export async function revokeSessions(sessions: SessionInfo[], reason: SessionRev
 }
 
 /** 登出 / 轮换淘汰：吊销 access token、撤销 refresh 授权并删除在线会话 */
-export async function removeSession(tokenId: string, reason: Extract<SessionRevokeReason, 'logout' | 'rotated'> = 'logout'): Promise<void> {
+export async function removeSession(
+  tokenId: string,
+  reason: Extract<SessionRevokeReason, 'logout' | 'rotated'> = 'logout',
+): Promise<void> {
   await store.remove(tokenId, reason);
 }
 

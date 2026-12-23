@@ -6,7 +6,9 @@ import { idempotencyGuard } from '../../../middleware/idempotency';
 import { defineContractRoute } from '../../../lib/contract-route';
 import { okBody } from '../../../lib/openapi-schemas';
 import { lazyService } from '../../../lib/lazy-service';
-const { getWorkflowTaskBeforeAudit, transferTask, delegateTask, addSignTask, reduceSignTask, returnTask } = lazyService(() => import('../../../services/workflow/workflow-instances.service'));
+const { getWorkflowTaskBeforeAudit, transferTask, delegateTask, addSignTask, reduceSignTask, returnTask } = lazyService(
+  () => import('../../../services/workflow/workflow-instances.service'),
+);
 
 export const transferRoute = defineContractRoute(workflowTaskContract.transfer, {
   middleware: [idempotencyGuard({ ttlSeconds: 10 })],
@@ -51,13 +53,14 @@ export const addSignRoute = defineContractRoute(workflowTaskContract.addSign, {
 });
 
 export const reduceSignRoute = defineContractRoute(workflowTaskContract.reduceSign, {
- middleware: [idempotencyGuard({ ttlSeconds: 10 })],
- handler: async (c) => {
-  const { groupId } = c.req.valid('param'); const { targetSlotIds, comment } = c.req.valid('json');
-  const result = await reduceSignTask(groupId, targetSlotIds, comment);
-  setAuditAfterData(c, redactWorkflowSignatureImages(result));
-  return c.json(okBody(result, result.message), 200);
- },
+  middleware: [idempotencyGuard({ ttlSeconds: 10 })],
+  handler: async (c) => {
+    const { groupId } = c.req.valid('param');
+    const { targetSlotIds, comment } = c.req.valid('json');
+    const result = await reduceSignTask(groupId, targetSlotIds, comment);
+    setAuditAfterData(c, redactWorkflowSignatureImages(result));
+    return c.json(okBody(result, result.message), 200);
+  },
 });
 
 export const returnRoute = defineContractRoute(workflowTaskContract.returnTask, {

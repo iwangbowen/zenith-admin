@@ -54,10 +54,14 @@ export function useReportMetaTables(enabled = true) {
 
 /** 可视化建模：某表列清单 */
 export function useReportMetaColumns(table: string | undefined, enabled = true) {
-  return useApiQuery(reportMetaContract.columns, { params: { table: table ?? '' } }, {
-    staleTime: LOOKUP_STALE_TIME,
-    enabled: enabled && !!table,
-  });
+  return useApiQuery(
+    reportMetaContract.columns,
+    { params: { table: table ?? '' } },
+    {
+      staleTime: LOOKUP_STALE_TIME,
+      enabled: enabled && !!table,
+    },
+  );
 }
 
 export function useReportDatasetLookup(params: ReportLookupParams = {}, enabled = true) {

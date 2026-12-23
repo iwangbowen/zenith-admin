@@ -13,9 +13,11 @@ describe('数据库客户端', () => {
     for (const file of sourceFiles(SRC, true)) {
       const rel = relative(SRC, file).replaceAll('\\', '/');
       if (ALLOWED.has(rel)) continue;
-      readFileSync(file, 'utf8').split('\n').forEach((line, index) => {
-        if (!isCommentLine(line) && /\bpostgres\(/.test(line)) hits.push(`${rel}:${index + 1}`);
-      });
+      readFileSync(file, 'utf8')
+        .split('\n')
+        .forEach((line, index) => {
+          if (!isCommentLine(line) && /\bpostgres\(/.test(line)) hits.push(`${rel}:${index + 1}`);
+        });
     }
     expect(hits).toEqual([]);
   });

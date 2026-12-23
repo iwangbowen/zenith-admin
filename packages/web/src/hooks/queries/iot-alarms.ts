@@ -26,12 +26,16 @@ export const iotAlarmKeys = {
 
 /** 精确详情：关联对象深链不依赖告警列表当前筛选和分页。 */
 export function useIotAlarmDetail(id: number | undefined, enabled = true) {
-  return useApiQuery(iotAlarmContract.detail, { params: { id: id ?? 0 } }, {
-    enabled: enabled && id !== undefined,
-    requestOptions: { silent: true },
-    refetchOnWindowFocus: true,
-    refetchInterval: 30_000,
-  });
+  return useApiQuery(
+    iotAlarmContract.detail,
+    { params: { id: id ?? 0 } },
+    {
+      enabled: enabled && id !== undefined,
+      requestOptions: { silent: true },
+      refetchOnWindowFocus: true,
+      refetchInterval: 30_000,
+    },
+  );
 }
 
 export function useIotAlarmList(params: IotAlarmListParams) {

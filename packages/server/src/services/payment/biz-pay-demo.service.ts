@@ -49,11 +49,7 @@ export function mapBizPayDemo(row: BizPayDemoRow): BizPayDemo {
 /** 仅本人可操作自己的示例单 */
 function findOwn(id: number) {
   const user = currentUser();
-  return buildWhere(
-    eq(bizPayDemos.id, id),
-    eq(bizPayDemos.createdBy, user.userId),
-    tenantCondition(bizPayDemos, user),
-  );
+  return buildWhere(eq(bizPayDemos.id, id), eq(bizPayDemos.createdBy, user.userId), tenantCondition(bizPayDemos, user));
 }
 
 async function getOwnRow(id: number): Promise<BizPayDemoRow> {
@@ -93,12 +89,15 @@ export async function getBizPayDemo(id: number): Promise<BizPayDemo> {
 
 export async function createBizPayDemo(data: { subject: string; amount: number }): Promise<BizPayDemo> {
   const user = currentUser();
-  const [row] = await db.insert(bizPayDemos).values({
-    subject: data.subject,
-    amount: data.amount,
-    status: 'pending',
-    tenantId: requireTenantScopeId(user),
-  }).returning();
+  const [row] = await db
+    .insert(bizPayDemos)
+    .values({
+      subject: data.subject,
+      amount: data.amount,
+      status: 'pending',
+      tenantId: requireTenantScopeId(user),
+    })
+    .returning();
   return mapBizPayDemo(row);
 }
 
@@ -141,17 +140,21 @@ export async function payBizPayDemo(
     orderNo = res.orderNo;
     payParams = res.payParams;
   } catch (err) {
-    const msg = err instanceof HTTPException ? err.message : (err as Error)?.message ?? '未知错误';
+    const msg = err instanceof HTTPException ? err.message : ((err as Error)?.message ?? '未知错误');
     throw new HTTPException(400, {
       message: `发起支付失败（${msg}）`,
     });
   }
 
-  await db.update(bizPayDemos)
+  await db
+    .update(bizPayDemos)
     .set({ status: 'paying', payMethod: input.payMethod, paymentOrderNo: orderNo })
     .where(eq(bizPayDemos.id, row.id));
 
-  return { demo: mapBizPayDemo({ ...row, status: 'paying', payMethod: input.payMethod, paymentOrderNo: orderNo }), payParams };
+  return {
+    demo: mapBizPayDemo({ ...row, status: 'paying', payMethod: input.payMethod, paymentOrderNo: orderNo }),
+    payParams,
+  };
 }
 
 /**
@@ -168,7 +171,11 @@ export async function simulateBizPayDemoPaid(id: number): Promise<BizPayDemo> {
   if (!row.paymentOrderNo) {
     throw new HTTPException(400, { message: '请先通过支付应用创建支付订单，再模拟沙箱回调' });
   }
-  const [maybeOrder] = await db.select().from(paymentOrders).where(eq(paymentOrders.orderNo, row.paymentOrderNo)).limit(1);
+  const [maybeOrder] = await db
+    .select()
+    .from(paymentOrders)
+    .where(eq(paymentOrders.orderNo, row.paymentOrderNo))
+    .limit(1);
   const order = requireRow(maybeOrder, '关联支付订单不存在', 409);
   if (order.status === 'pending' || order.status === 'paying') {
     const { simulateOrderPaid } = await import('./payment-ops.service');
@@ -177,7 +184,13 @@ export async function simulateBizPayDemoPaid(id: number): Promise<BizPayDemo> {
     throw new HTTPException(400, { message: `当前支付订单状态 ${order.status} 不可模拟成功` });
   }
   // 幂等兜底：消费者异步履约可能尚未执行，此处复用同一履约函数保证响应内即时可见。
-  await markBizPayDemoPaid({ bizId: String(row.id), orderNo: order.orderNo, amount: row.amount, appId: order.appId, tenantId: order.tenantId });
+  await markBizPayDemoPaid({
+    bizId: String(row.id),
+    orderNo: order.orderNo,
+    amount: row.amount,
+    appId: order.appId,
+    tenantId: order.tenantId,
+  });
   return getBizPayDemo(id);
 }
 
@@ -186,32 +199,46 @@ export async function simulateBizPayDemoPaid(id: number): Promise<BizPayDemo> {
  * 由支付本地结算消费者或本服务的演示兜底调用，故不依赖 currentUser；按主键 + 状态条件保证幂等，
  * 仅当订单处于待支付/支付中（pending/paying）时才履约，重复投递（at-least-once）只生效一次。
  */
-export async function markBizPayDemoPaid(event: { bizId: string; orderNo: string; amount: number; appId?: number | null; tenantId?: number | null }): Promise<void> {
+export async function markBizPayDemoPaid(event: {
+  bizId: string;
+  orderNo: string;
+  amount: number;
+  appId?: number | null;
+  tenantId?: number | null;
+}): Promise<void> {
   return db.transaction((tx) => markBizPayDemoPaidWithin(tx, event));
 }
 
-export async function markBizPayDemoPaidWithin(tx: DbTransaction, event: { bizId: string; orderNo: string; amount: number; appId?: number | null; tenantId?: number | null }): Promise<void> {
+export async function markBizPayDemoPaidWithin(
+  tx: DbTransaction,
+  event: { bizId: string; orderNo: string; amount: number; appId?: number | null; tenantId?: number | null },
+): Promise<void> {
   const demoId = Number(event.bizId);
   if (!Number.isInteger(demoId) || demoId <= 0) {
     throw new Error('Demo payment fact requires a valid business id');
   }
-  if (event.appId == null || event.tenantId === undefined) throw new Error('Demo payment fact requires an application and explicit tenant');
+  if (event.appId == null || event.tenantId === undefined)
+    throw new Error('Demo payment fact requires an application and explicit tenant');
   const tenantScope = exactTenantCondition(paymentOrders.tenantId, event.tenantId ?? null);
   const [order] = await tx
     .select({ id: paymentOrders.id, amount: paymentOrders.amount, paidAmount: paymentOrders.paidAmount })
     .from(paymentOrders)
-    .where(and(
-      eq(paymentOrders.orderNo, event.orderNo),
-      eq(paymentOrders.bizType, BIZ_PAY_DEMO_TYPE),
-      eq(paymentOrders.bizId, String(demoId)),
-      eq(paymentOrders.appId, event.appId),
-      inArray(paymentOrders.status, ['success', 'refunding', 'refunded']),
-      tenantScope,
-    ))
+    .where(
+      and(
+        eq(paymentOrders.orderNo, event.orderNo),
+        eq(paymentOrders.bizType, BIZ_PAY_DEMO_TYPE),
+        eq(paymentOrders.bizId, String(demoId)),
+        eq(paymentOrders.appId, event.appId),
+        inArray(paymentOrders.status, ['success', 'refunding', 'refunded']),
+        tenantScope,
+      ),
+    )
     .limit(1);
-  if (!order || (order.amount !== event.amount && order.paidAmount !== event.amount)) throw new Error('Demo payment fact does not match its paid order');
+  if (!order || (order.amount !== event.amount && order.paidAmount !== event.amount))
+    throw new Error('Demo payment fact does not match its paid order');
   const demoTenant = exactTenantCondition(bizPayDemos.tenantId, event.tenantId ?? null);
-  const updated = await tx.update(bizPayDemos)
+  const updated = await tx
+    .update(bizPayDemos)
     .set({
       status: 'paid',
       paidAt: new Date(),

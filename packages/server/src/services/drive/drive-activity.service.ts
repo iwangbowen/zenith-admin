@@ -1,7 +1,12 @@
 import { asc, and, desc, eq, gte, inArray, sql, type SQL } from 'drizzle-orm';
 import { tryGetContext } from 'hono/context-storage';
 import type { QueryOutputOf } from '@zenith/shared/core';
-import { driveActivitySchema, type DriveActivity, type DriveActivityAction, type DriveNodeType } from '@zenith/shared/drive';
+import {
+  driveActivitySchema,
+  type DriveActivity,
+  type DriveActivityAction,
+  type DriveNodeType,
+} from '@zenith/shared/drive';
 import { driveAdminContract } from '@zenith/shared/drive';
 import { db } from '../../db';
 import type { DbExecutor } from '../../db/types';
@@ -45,40 +50,64 @@ export async function logDriveActivity(input: LogDriveActivityInput, executor: D
     const since = new Date(Math.floor(createdAt.getTime() / 600_000) * 600_000);
     const key = `drive-preview:${input.spaceId}:${input.nodeId}:${actorId}:${input.shareId ?? ''}:${since.getTime()}`;
     await executor.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${key}))`);
-    const [existing] = await executor.select({ id: driveActivities.id }).from(driveActivities).where(and(
-      eq(driveActivities.spaceId, input.spaceId),
-      exactTenantCondition(driveActivities.nodeId, input.nodeId),
-      exactTenantCondition(driveActivities.actorId, actorId),
-      exactTenantCondition(driveActivities.shareId, input.shareId ?? null),
-      eq(driveActivities.action, 'preview'), gte(driveActivities.createdAt, since),
-    )).limit(1);
+    const [existing] = await executor
+      .select({ id: driveActivities.id })
+      .from(driveActivities)
+      .where(
+        and(
+          eq(driveActivities.spaceId, input.spaceId),
+          exactTenantCondition(driveActivities.nodeId, input.nodeId),
+          exactTenantCondition(driveActivities.actorId, actorId),
+          exactTenantCondition(driveActivities.shareId, input.shareId ?? null),
+          eq(driveActivities.action, 'preview'),
+          gte(driveActivities.createdAt, since),
+        ),
+      )
+      .limit(1);
     if (existing) return;
   }
-  const [inserted] = await executor.insert(driveActivities).values({
-    spaceId: input.spaceId,
-    nodeId: input.nodeId,
-    nodeName: input.nodeName.slice(0, 255),
-    nodeType: input.nodeType,
-    action: input.action,
-    actorId,
-    shareId: input.shareId ?? null,
-    detail: input.detail ?? null,
-    clientIp: ctx ? getClientIp(ctx).slice(0, 64) : null,
-    tenantId: input.tenantId !== undefined ? input.tenantId : (user ? getCreateTenantId(user) : null),
-    createdAt,
-  }).returning({ id: driveActivities.id });
-  if (inserted && openEventForAction(input.action)) await publishDriveOpenEventInTx(executor as Parameters<typeof publishDriveOpenEventInTx>[0], {
-    activityId: inserted.id, spaceId: input.spaceId, nodeId: input.nodeId, nodeName: input.nodeName,
-    nodeType: input.nodeType, action: input.action, detail: input.detail, shareId: input.shareId,
-    actorId, tenantId: input.tenantId !== undefined ? input.tenantId : (user ? getCreateTenantId(user) : null), occurredAt: createdAt,
-  });
+  const [inserted] = await executor
+    .insert(driveActivities)
+    .values({
+      spaceId: input.spaceId,
+      nodeId: input.nodeId,
+      nodeName: input.nodeName.slice(0, 255),
+      nodeType: input.nodeType,
+      action: input.action,
+      actorId,
+      shareId: input.shareId ?? null,
+      detail: input.detail ?? null,
+      clientIp: ctx ? getClientIp(ctx).slice(0, 64) : null,
+      tenantId: input.tenantId !== undefined ? input.tenantId : user ? getCreateTenantId(user) : null,
+      createdAt,
+    })
+    .returning({ id: driveActivities.id });
+  if (inserted && openEventForAction(input.action))
+    await publishDriveOpenEventInTx(executor as Parameters<typeof publishDriveOpenEventInTx>[0], {
+      activityId: inserted.id,
+      spaceId: input.spaceId,
+      nodeId: input.nodeId,
+      nodeName: input.nodeName,
+      nodeType: input.nodeType,
+      action: input.action,
+      detail: input.detail,
+      shareId: input.shareId,
+      actorId,
+      tenantId: input.tenantId !== undefined ? input.tenantId : user ? getCreateTenantId(user) : null,
+      occurredAt: createdAt,
+    });
 }
 
 /** 记录「最近访问」（同一节点覆盖） */
-export async function touchDriveRecent(nodeId: number, action: DriveActivityAction, executor: DbExecutor = db): Promise<void> {
+export async function touchDriveRecent(
+  nodeId: number,
+  action: DriveActivityAction,
+  executor: DbExecutor = db,
+): Promise<void> {
   const user = currentUserOrNull();
   if (!user) return;
-  await executor.insert(driveRecentAccess)
+  await executor
+    .insert(driveRecentAccess)
     .values({ userId: user.userId, nodeId, action, lastAccessAt: new Date() })
     .onConflictDoUpdate({
       target: [driveRecentAccess.userId, driveRecentAccess.nodeId],
@@ -86,10 +115,14 @@ export async function touchDriveRecent(nodeId: number, action: DriveActivityActi
     });
 }
 
-export function mapDriveActivity(row: DriveActivityRow, names: Map<number, string>, spaceNames?: Map<number, string>): DriveActivity {
+export function mapDriveActivity(
+  row: DriveActivityRow,
+  names: Map<number, string>,
+  spaceNames?: Map<number, string>,
+): DriveActivity {
   return pickEntity(driveActivitySchema, row, {
     spaceName: spaceNames?.get(row.spaceId) ?? null,
-    actorName: row.actorId ? names.get(row.actorId) ?? null : null,
+    actorName: row.actorId ? (names.get(row.actorId) ?? null) : null,
   });
 }
 
@@ -109,16 +142,35 @@ async function listActivitiesWhere(q: DriveActivityListQuery, extra?: SQL): Prom
   );
 }
 
-async function paginateActivities(where: SQL | undefined, page: number, pageSize: number, sortOrder: DriveActivityListQuery['sortOrder'] = 'desc') {
+async function paginateActivities(
+  where: SQL | undefined,
+  page: number,
+  pageSize: number,
+  sortOrder: DriveActivityListQuery['sortOrder'] = 'desc',
+) {
   return buildListResult({
     page,
     pageSize,
     count: () => db.$count(driveActivities, where),
     rows: async () => {
-      const rows = await withPagination(db.select().from(driveActivities).where(where).orderBy((sortOrder === 'asc' ? asc : desc)(driveActivities.createdAt), desc(driveActivities.id)).$dynamic(), page, pageSize);
+      const rows = await withPagination(
+        db
+          .select()
+          .from(driveActivities)
+          .where(where)
+          .orderBy((sortOrder === 'asc' ? asc : desc)(driveActivities.createdAt), desc(driveActivities.id))
+          .$dynamic(),
+        page,
+        pageSize,
+      );
       const [names, spaceRows] = await Promise.all([
         resolveUserNames(rows.map((r) => r.actorId)),
-        rows.length ? db.select({ id: driveSpaces.id, name: driveSpaces.name }).from(driveSpaces).where(inArray(driveSpaces.id, [...new Set(rows.map((r) => r.spaceId))])) : Promise.resolve([]),
+        rows.length
+          ? db
+              .select({ id: driveSpaces.id, name: driveSpaces.name })
+              .from(driveSpaces)
+              .where(inArray(driveSpaces.id, [...new Set(rows.map((r) => r.spaceId))]))
+          : Promise.resolve([]),
       ]);
       const spaceNames = new Map(spaceRows.map((s) => [s.id, s.name]));
       return rows.map((r) => mapDriveActivity(r, names, spaceNames));
@@ -147,7 +199,10 @@ export async function listDriveActivitiesForAdmin(q: DriveActivityListQuery) {
       ownerColumn: driveSpaces.ownerId,
     });
     if (scopeCondition) {
-      scope = inArray(driveActivities.spaceId, db.select({ id: driveSpaces.id }).from(driveSpaces).where(scopeCondition));
+      scope = inArray(
+        driveActivities.spaceId,
+        db.select({ id: driveSpaces.id }).from(driveSpaces).where(scopeCondition),
+      );
     }
   }
   const where = await listActivitiesWhere(q, scope);

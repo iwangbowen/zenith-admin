@@ -15,7 +15,15 @@ import type {
 import { driveAdminContract, driveSpaceContract } from '@zenith/shared/drive';
 import { db } from '../../db';
 import type { DbExecutor } from '../../db/types';
-import { departments, driveFileVersions, driveNodes, driveSpaceMembers, driveSpaces, users, type DriveSpaceRow } from '../../db/schema';
+import {
+  departments,
+  driveFileVersions,
+  driveNodes,
+  driveSpaceMembers,
+  driveSpaces,
+  users,
+  type DriveSpaceRow,
+} from '../../db/schema';
 import { currentUser, currentUserId, isSuperAdmin } from '../../lib/context';
 import { getDataScopeCondition } from '../../lib/data-scope';
 import { formatDateTime } from '../../lib/datetime';
@@ -24,10 +32,21 @@ import { rethrowPgUniqueViolation } from '../../lib/db-errors';
 import { getCreateTenantId, tenantCondition } from '../../lib/tenant';
 import { buildListResult } from '../../lib/list-query';
 import { buildWhere, keywordCondition, withPagination } from '../../lib/where-helpers';
-import { accessibleSpaceIdsSubquery, ensureSpaceRole, loadDriveSubjects, resolveSpaceRoles } from './drive-access.service';
+import {
+  accessibleSpaceIdsSubquery,
+  ensureSpaceRole,
+  loadDriveSubjects,
+  resolveSpaceRoles,
+} from './drive-access.service';
 import { mapDriveSpace, resolveSubjectNames, resolveUserNames, subjectKey } from './drive-common';
 import { maybeNotifyQuotaWarning, notifySpaceMembersAdded } from './drive-notify.service';
-import { defaultQuotaBytes, effectiveQuotaBytes, gbToBytes, getDriveSettings, type DriveSettings } from './drive-settings.service';
+import {
+  defaultQuotaBytes,
+  effectiveQuotaBytes,
+  gbToBytes,
+  getDriveSettings,
+  type DriveSettings,
+} from './drive-settings.service';
 
 // ─── 查询边界 ─────────────────────────────────────────────────────────────────
 
@@ -78,14 +97,26 @@ export interface SpaceGrowth {
 const GROWTH_WINDOW_DAYS = 30;
 
 /** 近 30 天每空间新增版本字节 / 30 → 日增速；配额有限且增速 > 0 时给出预计用满天数 */
-export async function computeSpaceGrowth(rows: DriveSpaceRow[], settings: DriveSettings): Promise<Map<number, SpaceGrowth>> {
+export async function computeSpaceGrowth(
+  rows: DriveSpaceRow[],
+  settings: DriveSettings,
+): Promise<Map<number, SpaceGrowth>> {
   const result = new Map<number, SpaceGrowth>();
   if (rows.length === 0) return result;
   const since = new Date(Date.now() - GROWTH_WINDOW_DAYS * 86_400_000);
-  const agg = await db.select({ spaceId: driveNodes.spaceId, bytes: sql<string>`coalesce(sum(${driveFileVersions.size}), 0)` })
+  const agg = await db
+    .select({ spaceId: driveNodes.spaceId, bytes: sql<string>`coalesce(sum(${driveFileVersions.size}), 0)` })
     .from(driveFileVersions)
     .innerJoin(driveNodes, eq(driveNodes.id, driveFileVersions.nodeId))
-    .where(and(inArray(driveNodes.spaceId, rows.map((r) => r.id)), gte(driveFileVersions.createdAt, since)))
+    .where(
+      and(
+        inArray(
+          driveNodes.spaceId,
+          rows.map((r) => r.id),
+        ),
+        gte(driveFileVersions.createdAt, since),
+      ),
+    )
     .groupBy(driveNodes.spaceId);
   const bytesBySpace = new Map(agg.map((r) => [r.spaceId, Number(r.bytes)]));
   for (const row of rows) {
@@ -112,32 +143,50 @@ export async function decorateSpaceRows(rows: DriveSpaceRow[], opts: DecorateSpa
   const ids = rows.map((r) => r.id);
   const [ownerNames, deptRows, roleMap, memberCounts, nodeCounts, growth] = await Promise.all([
     resolveUserNames(rows.map((r) => r.ownerId)),
-    db.select({ id: departments.id, name: departments.name }).from(departments)
-      .where(inArray(departments.id, rows.map((r) => r.departmentId).filter((id): id is number => id != null).concat([-1]))),
+    db
+      .select({ id: departments.id, name: departments.name })
+      .from(departments)
+      .where(
+        inArray(
+          departments.id,
+          rows
+            .map((r) => r.departmentId)
+            .filter((id): id is number => id != null)
+            .concat([-1]),
+        ),
+      ),
     opts.withRole ? resolveSpaceRoles(rows) : Promise.resolve(new Map<number, DriveRole | null>()),
     opts.withCounts
-      ? db.select({ spaceId: driveSpaceMembers.spaceId, count: sql<number>`count(*)::int` }).from(driveSpaceMembers)
-        .where(inArray(driveSpaceMembers.spaceId, ids)).groupBy(driveSpaceMembers.spaceId)
+      ? db
+          .select({ spaceId: driveSpaceMembers.spaceId, count: sql<number>`count(*)::int` })
+          .from(driveSpaceMembers)
+          .where(inArray(driveSpaceMembers.spaceId, ids))
+          .groupBy(driveSpaceMembers.spaceId)
       : Promise.resolve([]),
     opts.withCounts
-      ? db.select({ spaceId: driveNodes.spaceId, count: sql<number>`count(*)::int` }).from(driveNodes)
-        .where(and(inArray(driveNodes.spaceId, ids), isNull(driveNodes.deletedAt))).groupBy(driveNodes.spaceId)
+      ? db
+          .select({ spaceId: driveNodes.spaceId, count: sql<number>`count(*)::int` })
+          .from(driveNodes)
+          .where(and(inArray(driveNodes.spaceId, ids), isNull(driveNodes.deletedAt)))
+          .groupBy(driveNodes.spaceId)
       : Promise.resolve([]),
     opts.withGrowth ? computeSpaceGrowth(rows, settings) : Promise.resolve(new Map<number, SpaceGrowth>()),
   ]);
   const deptNames = new Map(deptRows.map((d) => [d.id, d.name]));
   const memberMap = new Map(memberCounts.map((r) => [r.spaceId, r.count]));
   const nodeMap = new Map(nodeCounts.map((r) => [r.spaceId, r.count]));
-  return rows.map((row) => mapDriveSpace(row, {
-    quotaBytes: effectiveQuotaBytes(settings, row),
-    ownerName: row.ownerId ? ownerNames.get(row.ownerId) ?? null : null,
-    departmentName: row.departmentId ? deptNames.get(row.departmentId) ?? null : null,
-    myRole: opts.withRole ? roleMap.get(row.id) ?? null : undefined,
-    memberCount: opts.withCounts ? memberMap.get(row.id) ?? 0 : undefined,
-    nodeCount: opts.withCounts ? nodeMap.get(row.id) ?? 0 : undefined,
-    dailyGrowthBytes: opts.withGrowth ? growth.get(row.id)?.dailyGrowthBytes ?? null : undefined,
-    daysUntilFull: opts.withGrowth ? growth.get(row.id)?.daysUntilFull ?? null : undefined,
-  }));
+  return rows.map((row) =>
+    mapDriveSpace(row, {
+      quotaBytes: effectiveQuotaBytes(settings, row),
+      ownerName: row.ownerId ? (ownerNames.get(row.ownerId) ?? null) : null,
+      departmentName: row.departmentId ? (deptNames.get(row.departmentId) ?? null) : null,
+      myRole: opts.withRole ? (roleMap.get(row.id) ?? null) : undefined,
+      memberCount: opts.withCounts ? (memberMap.get(row.id) ?? 0) : undefined,
+      nodeCount: opts.withCounts ? (nodeMap.get(row.id) ?? 0) : undefined,
+      dailyGrowthBytes: opts.withGrowth ? (growth.get(row.id)?.dailyGrowthBytes ?? null) : undefined,
+      daysUntilFull: opts.withGrowth ? (growth.get(row.id)?.daysUntilFull ?? null) : undefined,
+    }),
+  );
 }
 
 const decorateSpaces = decorateSpaceRows;
@@ -146,24 +195,36 @@ const decorateSpaces = decorateSpaceRows;
 
 export async function getOrCreatePersonalSpace(): Promise<DriveSpaceRow> {
   const user = currentUser();
-  const [existing] = await db.select().from(driveSpaces)
+  const [existing] = await db
+    .select()
+    .from(driveSpaces)
     .where(and(eq(driveSpaces.type, 'personal'), eq(driveSpaces.ownerId, user.userId)))
     .limit(1);
   if (existing) return existing;
-  const [userRow] = await db.select({ nickname: users.nickname, username: users.username }).from(users).where(eq(users.id, user.userId)).limit(1);
+  const [userRow] = await db
+    .select({ nickname: users.nickname, username: users.username })
+    .from(users)
+    .where(eq(users.id, user.userId))
+    .limit(1);
   try {
-    const [created] = await db.insert(driveSpaces).values({
-      type: 'personal',
-      name: `${userRow?.nickname || userRow?.username || user.username} 的网盘`,
-      ownerId: user.userId,
-      icon: 'HardDrive',
-      tenantId: getCreateTenantId(user),
-    }).returning();
+    const [created] = await db
+      .insert(driveSpaces)
+      .values({
+        type: 'personal',
+        name: `${userRow?.nickname || userRow?.username || user.username} 的网盘`,
+        ownerId: user.userId,
+        icon: 'HardDrive',
+        tenantId: getCreateTenantId(user),
+      })
+      .returning();
     return created;
   } catch (err) {
     // 并发首次访问：唤起者已创建，回读即可
-    const [row] = await db.select().from(driveSpaces)
-      .where(and(eq(driveSpaces.type, 'personal'), eq(driveSpaces.ownerId, user.userId))).limit(1);
+    const [row] = await db
+      .select()
+      .from(driveSpaces)
+      .where(and(eq(driveSpaces.type, 'personal'), eq(driveSpaces.ownerId, user.userId)))
+      .limit(1);
     if (row) return row;
     throw err;
   }
@@ -175,21 +236,35 @@ async function ensureOwnDepartmentSpace(): Promise<void> {
   if (!settings.departmentSpaceAutoCreate) return;
   const subjects = await loadDriveSubjects();
   if (!subjects.departmentId) return;
-  const [existing] = await db.select({ id: driveSpaces.id }).from(driveSpaces)
-    .where(and(eq(driveSpaces.type, 'department'), eq(driveSpaces.departmentId, subjects.departmentId))).limit(1);
+  const [existing] = await db
+    .select({ id: driveSpaces.id })
+    .from(driveSpaces)
+    .where(and(eq(driveSpaces.type, 'department'), eq(driveSpaces.departmentId, subjects.departmentId)))
+    .limit(1);
   if (existing) return;
-  const [dept] = await db.select({ id: departments.id, name: departments.name, leaderId: departments.leaderId, tenantId: departments.tenantId })
-    .from(departments).where(eq(departments.id, subjects.departmentId)).limit(1);
+  const [dept] = await db
+    .select({
+      id: departments.id,
+      name: departments.name,
+      leaderId: departments.leaderId,
+      tenantId: departments.tenantId,
+    })
+    .from(departments)
+    .where(eq(departments.id, subjects.departmentId))
+    .limit(1);
   if (!dept) return;
-  await db.insert(driveSpaces).values({
-    type: 'department',
-    name: `${dept.name} 部门空间`,
-    icon: 'Building2',
-    departmentId: dept.id,
-    ownerId: dept.leaderId ?? null,
-    defaultMemberRole: 'editor',
-    tenantId: dept.tenantId ?? getCreateTenantId(currentUser()),
-  }).onConflictDoNothing();
+  await db
+    .insert(driveSpaces)
+    .values({
+      type: 'department',
+      name: `${dept.name} 部门空间`,
+      icon: 'Building2',
+      departmentId: dept.id,
+      ownerId: dept.leaderId ?? null,
+      defaultMemberRole: 'editor',
+      tenantId: dept.tenantId ?? getCreateTenantId(currentUser()),
+    })
+    .onConflictDoNothing();
 }
 
 // ─── 我可访问的空间 ───────────────────────────────────────────────────────────
@@ -204,7 +279,10 @@ export async function listMySpaces(): Promise<DriveSpace[]> {
     tenantCondition(driveSpaces, currentUser()),
     subjects.isAdmin ? undefined : inArray(driveSpaces.id, accessibleSpaceIdsSubquery(subjects)),
   );
-  const rows = await db.select().from(driveSpaces).where(where)
+  const rows = await db
+    .select()
+    .from(driveSpaces)
+    .where(where)
     .orderBy(asc(driveSpaces.type), asc(driveSpaces.sort), asc(driveSpaces.id));
   // 管理员：仅返回个人空间 + 全部部门 / 协作空间；他人的个人空间放在治理页而不进侧栏
   const visible = subjects.isAdmin ? rows.filter((r) => r.type !== 'personal' || r.ownerId === subjects.userId) : rows;
@@ -228,7 +306,21 @@ export async function listDriveSpaces(q: QueryOutputOf<typeof driveSpaceContract
     pageSize,
     count: () => db.$count(driveSpaces, where),
     rows: async () => {
-      const rows = await withPagination(db.select().from(driveSpaces).where(where).orderBy(...listOrderBy(q.sortBy ? driveSpaces[q.sortBy] : undefined, q.sortOrder, [asc(driveSpaces.sort), asc(driveSpaces.id)])).$dynamic(), page, pageSize);
+      const rows = await withPagination(
+        db
+          .select()
+          .from(driveSpaces)
+          .where(where)
+          .orderBy(
+            ...listOrderBy(q.sortBy ? driveSpaces[q.sortBy] : undefined, q.sortOrder, [
+              asc(driveSpaces.sort),
+              asc(driveSpaces.id),
+            ]),
+          )
+          .$dynamic(),
+        page,
+        pageSize,
+      );
       return decorateSpaces(rows, { withRole: true, withCounts: true });
     },
   });
@@ -237,18 +329,35 @@ export async function listDriveSpaces(q: QueryOutputOf<typeof driveSpaceContract
 /** 管理端：全部空间分页（租户 + 数据权限收窄；附近 30 天增速与预计用满天数） */
 export async function listDriveSpacesForAdmin(q: QueryOutputOf<typeof driveAdminContract.spaces>) {
   const { page, pageSize } = q;
-  const scope = isSuperAdmin() ? undefined : await getDataScopeCondition({
-    currentUserId: currentUserId(),
-    deptColumn: driveSpaces.departmentId,
-    ownerColumn: driveSpaces.ownerId,
-  });
+  const scope = isSuperAdmin()
+    ? undefined
+    : await getDataScopeCondition({
+        currentUserId: currentUserId(),
+        deptColumn: driveSpaces.departmentId,
+        ownerColumn: driveSpaces.ownerId,
+      });
   const where = buildSpaceWhere(q, scope);
   return buildListResult({
     page,
     pageSize,
     count: () => db.$count(driveSpaces, where),
     rows: async () => {
-      const rows = await withPagination(db.select().from(driveSpaces).where(where).orderBy(...listOrderBy(q.sortBy ? driveSpaces[q.sortBy] : undefined, q.sortOrder, [asc(driveSpaces.type), asc(driveSpaces.sort), asc(driveSpaces.id)])).$dynamic(), page, pageSize);
+      const rows = await withPagination(
+        db
+          .select()
+          .from(driveSpaces)
+          .where(where)
+          .orderBy(
+            ...listOrderBy(q.sortBy ? driveSpaces[q.sortBy] : undefined, q.sortOrder, [
+              asc(driveSpaces.type),
+              asc(driveSpaces.sort),
+              asc(driveSpaces.id),
+            ]),
+          )
+          .$dynamic(),
+        page,
+        pageSize,
+      );
       return decorateSpaces(rows, { withCounts: true, withGrowth: true });
     },
   });
@@ -267,14 +376,17 @@ export async function createTeamSpace(data: CreateDriveSpaceInput): Promise<Driv
   const user = currentUser();
   const { members, quotaGb, ...rest } = data;
   const row = await db.transaction(async (tx) => {
-    const [created] = await tx.insert(driveSpaces).values({
-      ...rest,
-      type: 'team',
-      icon: rest.icon ?? 'Users',
-      quotaBytes: gbToBytes(quotaGb),
-      ownerId: user.userId,
-      tenantId: getCreateTenantId(user),
-    }).returning();
+    const [created] = await tx
+      .insert(driveSpaces)
+      .values({
+        ...rest,
+        type: 'team',
+        icon: rest.icon ?? 'Users',
+        quotaBytes: gbToBytes(quotaGb),
+        ownerId: user.userId,
+        tenantId: getCreateTenantId(user),
+      })
+      .returning();
     await setSpaceMembers(tx, created.id, members);
     return created;
   });
@@ -285,20 +397,26 @@ export async function createTeamSpace(data: CreateDriveSpaceInput): Promise<Driv
 
 export async function createDepartmentSpace(data: CreateDepartmentDriveSpaceInput): Promise<DriveSpace> {
   const user = currentUser();
-  const [dept] = await db.select().from(departments)
-    .where(buildWhere(eq(departments.id, data.departmentId), tenantCondition(departments, user))).limit(1);
+  const [dept] = await db
+    .select()
+    .from(departments)
+    .where(buildWhere(eq(departments.id, data.departmentId), tenantCondition(departments, user)))
+    .limit(1);
   const department = requireRow(dept, '指定的部门不存在', 400);
   try {
-    const [created] = await db.insert(driveSpaces).values({
-      type: 'department',
-      name: data.name ?? `${department.name} 部门空间`,
-      icon: 'Building2',
-      departmentId: department.id,
-      ownerId: department.leaderId ?? null,
-      defaultMemberRole: data.defaultMemberRole,
-      quotaBytes: gbToBytes(data.quotaGb),
-      tenantId: department.tenantId ?? getCreateTenantId(user),
-    }).returning();
+    const [created] = await db
+      .insert(driveSpaces)
+      .values({
+        type: 'department',
+        name: data.name ?? `${department.name} 部门空间`,
+        icon: 'Building2',
+        departmentId: department.id,
+        ownerId: department.leaderId ?? null,
+        defaultMemberRole: data.defaultMemberRole,
+        quotaBytes: gbToBytes(data.quotaGb),
+        tenantId: department.tenantId ?? getCreateTenantId(user),
+      })
+      .returning();
     const [space] = await decorateSpaces([created], { withCounts: true });
     return space;
   } catch (err) {
@@ -330,7 +448,8 @@ export async function deleteDriveSpace(id: number): Promise<void> {
   await ensureSpaceRole(row, 'manager', { allowArchived: true });
   if (row.type === 'personal') throw new HTTPException(400, { message: '个人空间不能删除' });
   const nodeCount = await db.$count(driveNodes, eq(driveNodes.spaceId, id));
-  if (nodeCount > 0) throw new HTTPException(400, { message: `空间下仍有 ${nodeCount} 个文件或文件夹（含回收站），请先清空后再删除` });
+  if (nodeCount > 0)
+    throw new HTTPException(400, { message: `空间下仍有 ${nodeCount} 个文件或文件夹（含回收站），请先清空后再删除` });
   await db.delete(driveSpaces).where(buildSpaceWhere({ id }));
 }
 
@@ -338,8 +457,11 @@ export async function transferDriveSpace(id: number, ownerId: number): Promise<D
   const row = await ensureDriveSpaceExists(id);
   await ensureSpaceRole(row, 'manager');
   if (row.type !== 'team') throw new HTTPException(400, { message: '只有协作空间支持转让' });
-  const [target] = await db.select({ id: users.id }).from(users)
-    .where(buildWhere(eq(users.id, ownerId), eq(users.status, 'enabled'), tenantCondition(users, currentUser()))).limit(1);
+  const [target] = await db
+    .select({ id: users.id })
+    .from(users)
+    .where(buildWhere(eq(users.id, ownerId), eq(users.status, 'enabled'), tenantCondition(users, currentUser())))
+    .limit(1);
   requireRow(target, '目标用户不存在或已禁用', 400);
   const [updated] = await db.update(driveSpaces).set({ ownerId }).where(eq(driveSpaces.id, id)).returning();
   const [space] = await decorateSpaces([updated], { withRole: true, withCounts: true });
@@ -351,7 +473,10 @@ export async function transferDriveSpace(id: number, ownerId: number): Promise<D
 export async function listSpaceMembers(spaceId: number): Promise<DriveSpaceMember[]> {
   const row = await ensureDriveSpaceExists(spaceId);
   await ensureSpaceRole(row, 'viewer');
-  const rows = await db.select().from(driveSpaceMembers).where(eq(driveSpaceMembers.spaceId, spaceId))
+  const rows = await db
+    .select()
+    .from(driveSpaceMembers)
+    .where(eq(driveSpaceMembers.spaceId, spaceId))
     .orderBy(asc(driveSpaceMembers.subjectType), asc(driveSpaceMembers.subjectId));
   const names = await resolveSubjectNames(rows);
   return rows.map((r) => ({
@@ -368,9 +493,14 @@ async function setSpaceMembers(executor: DbExecutor, spaceId: number, members: S
   await executor.delete(driveSpaceMembers).where(eq(driveSpaceMembers.spaceId, spaceId));
   const dedup = new Map(members.map((m) => [subjectKey(m.subjectType, m.subjectId), m]));
   if (dedup.size > 0) {
-    await executor.insert(driveSpaceMembers).values([...dedup.values()].map((m) => ({
-      spaceId, subjectType: m.subjectType, subjectId: m.subjectId, role: m.role,
-    })));
+    await executor.insert(driveSpaceMembers).values(
+      [...dedup.values()].map((m) => ({
+        spaceId,
+        subjectType: m.subjectType,
+        subjectId: m.subjectId,
+        role: m.role,
+      })),
+    );
   }
 }
 
@@ -407,7 +537,8 @@ export async function adminUpdateDriveSpace(id: number, data: AdminUpdateDriveSp
 
 /** 重算空间已用字节 = 全部版本大小之和（含回收站） */
 export async function recalcSpaceUsage(spaceId: number, executor: DbExecutor = db): Promise<number> {
-  const [{ total }] = await executor.select({ total: sql<number>`coalesce(sum(${driveFileVersions.size}), 0)::bigint` })
+  const [{ total }] = await executor
+    .select({ total: sql<number>`coalesce(sum(${driveFileVersions.size}), 0)::bigint` })
     .from(driveFileVersions)
     .innerJoin(driveNodes, eq(driveNodes.id, driveFileVersions.nodeId))
     .where(eq(driveNodes.spaceId, spaceId));
@@ -437,25 +568,36 @@ export async function getSpaceQuotaState(spaceId: number, executor: DbExecutor =
 }
 
 /** 原子占用配额；超额抛 400；达到预警阈值时通知空间管理者（每日一次） */
-export async function reserveSpaceQuota(executor: DbExecutor, spaceId: number, bytes: number, settings?: DriveSettings): Promise<void> {
+export async function reserveSpaceQuota(
+  executor: DbExecutor,
+  spaceId: number,
+  bytes: number,
+  settings?: DriveSettings,
+): Promise<void> {
   if (bytes <= 0) return;
   const { quotaBytes } = await getSpaceQuotaState(spaceId, executor, settings);
-  const [ok] = await executor.update(driveSpaces)
+  const [ok] = await executor
+    .update(driveSpaces)
     .set({ usedBytes: sql`${driveSpaces.usedBytes} + ${bytes}` })
-    .where(and(
-      eq(driveSpaces.id, spaceId),
-      quotaBytes === 0 ? sql`true` : sql`${driveSpaces.usedBytes} + ${bytes} <= ${quotaBytes}`,
-    ))
+    .where(
+      and(
+        eq(driveSpaces.id, spaceId),
+        quotaBytes === 0 ? sql`true` : sql`${driveSpaces.usedBytes} + ${bytes} <= ${quotaBytes}`,
+      ),
+    )
     .returning();
   if (!ok) throw new HTTPException(400, { message: '空间配额不足，请清理回收站或联系管理员扩容' });
   if (quotaBytes > 0) {
-    void maybeNotifyQuotaWarning(ok).catch(() => { /* 已在内部记日志 */ });
+    void maybeNotifyQuotaWarning(ok).catch(() => {
+      /* 已在内部记日志 */
+    });
   }
 }
 
 export async function releaseSpaceQuota(executor: DbExecutor, spaceId: number, bytes: number): Promise<void> {
   if (bytes <= 0) return;
-  await executor.update(driveSpaces)
+  await executor
+    .update(driveSpaces)
     .set({ usedBytes: sql`GREATEST(${driveSpaces.usedBytes} - ${bytes}, 0)` })
     .where(eq(driveSpaces.id, spaceId));
 }

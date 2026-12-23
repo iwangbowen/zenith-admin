@@ -18,16 +18,15 @@ import {
   mapIotDevice,
 } from '../../services/iot/iot-devices.service';
 
-
-
-
-
-
 import { mountCrud } from '../_crud';
 import { lazyService } from '../../lib/lazy-service';
-const { listIotTelemetry, listIotCommands, sendIotCommand } = lazyService(() => import('../../services/iot/iot-telemetry.service'));
+const { listIotTelemetry, listIotCommands, sendIotCommand } = lazyService(
+  () => import('../../services/iot/iot-telemetry.service'),
+);
 const { listIotTelemetryAgg } = lazyService(() => import('../../services/iot/iot-rollup.service'));
-const { clearIotDesired, getIotDeviceShadow, setIotDesired } = lazyService(() => import('../../services/iot/iot-shadow.service'));
+const { clearIotDesired, getIotDeviceShadow, setIotDesired } = lazyService(
+  () => import('../../services/iot/iot-shadow.service'),
+);
 const { listIotDeviceEvents } = lazyService(() => import('../../services/iot/iot-events.service'));
 const { listIotDeviceLogs } = lazyService(() => import('../../services/iot/iot-device-logs.service'));
 const { getIotDeviceTopology } = lazyService(() => import('../../services/iot/iot-topology.service'));
@@ -168,7 +167,9 @@ const listLogsRoute = defineContractRoute(iotDeviceContract.logs, {
   },
 });
 
-mountCrud(iotDevicesRouter, iotDeviceContract,
+mountCrud(
+  iotDevicesRouter,
+  iotDeviceContract,
   { list: listIotDevices, get: getIotDevice, create: createIotDevice },
   {
     exclude: ['update', 'remove', 'removeBatch'],

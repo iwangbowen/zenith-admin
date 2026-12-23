@@ -25,24 +25,36 @@ export async function analyticsErrorRetention(): Promise<TenantRetentionDays> {
 /** CMS keeps a complete 90-day previous-year window; other apps retain their tenant policy. */
 export async function analyticsEventExpiry(fallbackDays: number) {
   const policies = await analyticsEventRetention();
-  const clauses = [...policies].map(([tenantId, days]) => sql`when ${tenantId === null ? sql`tenant_id is null` : sql`tenant_id=${tenantId}`} then ${days}`);
+  const clauses = [...policies].map(
+    ([tenantId, days]) =>
+      sql`when ${tenantId === null ? sql`tenant_id is null` : sql`tenant_id=${tenantId}`} then ${days}`,
+  );
   const configured = sql`(case ${sql.join(clauses, sql` `)} else ${fallbackDays} end)`;
   const days = sql`(case when properties @> '{"cmsSchemaVersion":2,"trustedCms":true}'::jsonb then greatest(${configured},${CMS_STAT_MIN_RETENTION_DAYS}) else ${configured} end)`;
   return sql`${configured}>0 and created_at < now()-make_interval(days=>${days})`;
 }
 export async function purgeAnalyticsEvents(days: number, batchSize: number): Promise<number> {
   const where = await analyticsEventExpiry(days);
-  return db.transaction(async tx => {
-    const deleted = await tx.execute<{ id: number; tenantId: number | null; siteId: number | null; createdAt: Date }>(sql`
+  return db.transaction(async (tx) => {
+    const deleted = await tx.execute<{
+      id: number;
+      tenantId: number | null;
+      siteId: number | null;
+      createdAt: Date;
+    }>(sql`
       delete from public.user_events where id in (select id from public.user_events where ${where} limit ${batchSize} for update skip locked)
       returning id, tenant_id as "tenantId", created_at as "createdAt",case when tenant_id is null and properties @> '{"cmsSchemaVersion":2,"trustedCms":true}'::jsonb
         and properties->>'cmsSiteId' ~ '^[0-9]+$' then (properties->>'cmsSiteId')::int end as "siteId"`);
     const purged = new Map<number, Date>();
     const datesByTenant = new Map<number | null, Set<string>>();
     for (const row of deleted) {
-      if (row.siteId && (!purged.has(row.siteId) || row.createdAt > purged.get(row.siteId)!)) purged.set(row.siteId, row.createdAt);
+      if (row.siteId && (!purged.has(row.siteId) || row.createdAt > purged.get(row.siteId)!))
+        purged.set(row.siteId, row.createdAt);
       let dates = datesByTenant.get(row.tenantId);
-      if (!dates) { dates = new Set(); datesByTenant.set(row.tenantId, dates); }
+      if (!dates) {
+        dates = new Set();
+        datesByTenant.set(row.tenantId, dates);
+      }
       dates.add(formatDate(row.createdAt));
     }
     if (datesByTenant.size) {
@@ -52,10 +64,14 @@ export async function purgeAnalyticsEvents(days: number, batchSize: number): Pro
     if (purged.size) {
       const { syncCmsCollectionState } = await import('../../services/cms/cms-collection-state');
       for (const [siteId, at] of purged) {
-        const [site] = await tx.execute<{ id: number }>(sql`select id from public.cms_sites where id=${siteId} for key share`);
+        const [site] = await tx.execute<{ id: number }>(
+          sql`select id from public.cms_sites where id=${siteId} for key share`,
+        );
         if (!site) continue;
         await syncCmsCollectionState(tx, siteId, 'retention');
-        await tx.execute(sql`update public.cms_collection_states set purged_through=greatest(purged_through,${at.toISOString()}::timestamptz) where site_id=${siteId}`);
+        await tx.execute(
+          sql`update public.cms_collection_states set purged_through=greatest(purged_through,${at.toISOString()}::timestamptz) where site_id=${siteId}`,
+        );
       }
     }
     return deleted.length;

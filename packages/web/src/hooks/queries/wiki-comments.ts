@@ -15,7 +15,11 @@ export const wikiCommentKeys = {
 };
 
 export function useWikiDocComments(docId: number | undefined, enabled = true) {
-  return useApiQuery(wikiCommentContract.docComments, { params: { id: docId ?? 0 } }, { enabled: enabled && docId !== undefined });
+  return useApiQuery(
+    wikiCommentContract.docComments,
+    { params: { id: docId ?? 0 } },
+    { enabled: enabled && docId !== undefined },
+  );
 }
 
 export function useWikiCommentList(params: WikiCommentListParams) {
@@ -49,13 +53,19 @@ export function useUpdateWikiCommentStatus() {
 type DeleteWikiCommentVariables = InputOf<typeof wikiCommentContract.deleteMine> & { docId: number };
 
 export function useDeleteMyWikiComment() {
-  return useApiMutation<typeof wikiCommentContract.deleteMine, DeleteWikiCommentVariables>(wikiCommentContract.deleteMine, {
-    invalidate: (qc, _output, { docId }) => invalidateCommentSurfaces(qc, docId),
-  });
+  return useApiMutation<typeof wikiCommentContract.deleteMine, DeleteWikiCommentVariables>(
+    wikiCommentContract.deleteMine,
+    {
+      invalidate: (qc, _output, { docId }) => invalidateCommentSurfaces(qc, docId),
+    },
+  );
 }
 
 export function useRemoveWikiComment() {
-  return useApiMutation<typeof wikiCommentContract.remove, InputOf<typeof wikiCommentContract.remove> & { docId: number }>(wikiCommentContract.remove, {
+  return useApiMutation<
+    typeof wikiCommentContract.remove,
+    InputOf<typeof wikiCommentContract.remove> & { docId: number }
+  >(wikiCommentContract.remove, {
     invalidate: (qc, _output, { docId }) => invalidateCommentSurfaces(qc, docId),
   });
 }

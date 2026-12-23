@@ -36,10 +36,17 @@ export function buildRegionTree(list: readonly Omit<Region, 'children'>[]): Regi
   });
 }
 
-export interface RegionFilter { keyword?: string; status?: string; level?: string }
+export interface RegionFilter {
+  keyword?: string;
+  status?: string;
+  level?: string;
+}
 
 /** 单个地区是否命中筛选：树形列表（保留祖先链）与平铺导出共用同一份判定 */
-export function matchesRegionFilter(node: Pick<Region, 'name' | 'code' | 'status' | 'level'>, q: RegionFilter): boolean {
+export function matchesRegionFilter(
+  node: Pick<Region, 'name' | 'code' | 'status' | 'level'>,
+  q: RegionFilter,
+): boolean {
   const keywordMatched = !q.keyword || node.name.includes(q.keyword) || node.code.includes(q.keyword);
   const statusMatched = !q.status || node.status === q.status;
   const levelMatched = !q.level || node.level === q.level;

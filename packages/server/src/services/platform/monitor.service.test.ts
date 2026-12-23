@@ -216,7 +216,6 @@ describe('getWsMetrics 可见范围裁剪', () => {
   });
 });
 
-
 describe('Redis INFO 解析', () => {
   it('解析命令统计并按调用次数排序', () => {
     const raw = [
@@ -238,10 +237,7 @@ describe('Redis INFO 解析', () => {
   });
 
   it('解析全部 DB 的 keyspace 并按 DB 序号排序', () => {
-    const raw = [
-      'db1:keys=5,expires=0,avg_ttl=0',
-      'db0:keys=10,expires=2,avg_ttl=100',
-    ].join('\n');
+    const raw = ['db1:keys=5,expires=0,avg_ttl=0', 'db0:keys=10,expires=2,avg_ttl=100'].join('\n');
 
     expect(service.parseRedisKeyspace(raw)).toEqual([
       { db: 'db0', keys: 10, expires: 2, avgTtl: 100 },

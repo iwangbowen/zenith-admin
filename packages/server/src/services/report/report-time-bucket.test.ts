@@ -7,7 +7,8 @@ import { reportTimeBucketExpression } from './report-time-bucket';
 describe('report time bucket SQL', () => {
   it.each(['hour', 'day'] as const)('inlines the validated %s bucket consistently', (bucket) => {
     const expression = reportTimeBucketExpression(bucket, reportAssetUsageLogs.occurredAt);
-    const query = db.select({ bucket: expression })
+    const query = db
+      .select({ bucket: expression })
       .from(reportAssetUsageLogs)
       .groupBy(expression)
       .orderBy(expression)

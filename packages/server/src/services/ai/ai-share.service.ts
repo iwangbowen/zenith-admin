@@ -54,10 +54,7 @@ export async function revokeConversationShare(conversationId: number) {
 
 /** 公开访问：按 token 读取只读对话内容（校验过期；不暴露用户信息与反馈字段） */
 export async function getSharedConversation(token: string) {
-  const [share] = await db
-    .select()
-    .from(aiSharedConversations)
-    .where(eq(aiSharedConversations.token, token));
+  const [share] = await db.select().from(aiSharedConversations).where(eq(aiSharedConversations.token, token));
   requireRow(share, '分享不存在或已取消');
   if (share.expiresAt && share.expiresAt.getTime() < Date.now()) {
     throw new HTTPException(410, { message: '分享链接已过期' });

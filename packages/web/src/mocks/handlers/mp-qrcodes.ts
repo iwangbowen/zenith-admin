@@ -20,9 +20,18 @@ export const mpQrcodesHandlers = [
     const now = mockDateTime();
     const ticket = `MOCK_TICKET_${Date.now()}`;
     const item: MpQrcode = {
-      id: getNextMpQrcodeId(), accountId: body.accountId, type: body.type, sceneStr: body.sceneStr,
-      name: body.name, ticket, url: `https://mp.weixin.qq.com/cgi-bin/showqrcode?ticket=${ticket}`,
-      expireSeconds: body.type === 'temporary' ? (body.expireSeconds ?? 604800) : null, scanCount: 0, rewardPoints: body.rewardPoints, createdAt: now, updatedAt: now,
+      id: getNextMpQrcodeId(),
+      accountId: body.accountId,
+      type: body.type,
+      sceneStr: body.sceneStr,
+      name: body.name,
+      ticket,
+      url: `https://mp.weixin.qq.com/cgi-bin/showqrcode?ticket=${ticket}`,
+      expireSeconds: body.type === 'temporary' ? (body.expireSeconds ?? 604800) : null,
+      scanCount: 0,
+      rewardPoints: body.rewardPoints,
+      createdAt: now,
+      updatedAt: now,
     };
     mockMpQrcodes.push(item);
     return ok(item, '生成成功');

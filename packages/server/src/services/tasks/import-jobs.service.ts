@@ -50,7 +50,10 @@ export interface SubmitImportOptions {
 
 export async function submitImportJob(entity: string, fileId: string, options: SubmitImportOptions = {}) {
   const def = await ensureImportPermission(entity);
-  if (options.fieldMapping && Object.keys(options.fieldMapping).some(key => !def.columns.some(column => column.key === key))) {
+  if (
+    options.fieldMapping &&
+    Object.keys(options.fieldMapping).some((key) => !def.columns.some((column) => column.key === key))
+  ) {
     throw new HTTPException(400, { message: '导入字段映射包含未知字段，请重新预检' });
   }
   // 上下文参数在提交时先行校验（handler 内还会再校验一次，双保险）
@@ -59,30 +62,56 @@ export async function submitImportJob(entity: string, fileId: string, options: S
     try {
       context = def.contextSchema.parse(context);
     } catch (err) {
-      const message = err instanceof Error && 'issues' in err
-        ? ((err as { issues: Array<{ message: string }> }).issues[0]?.message ?? '上下文参数不合法')
-        : '上下文参数不合法';
+      const message =
+        err instanceof Error && 'issues' in err
+          ? ((err as { issues: Array<{ message: string }> }).issues[0]?.message ?? '上下文参数不合法')
+          : '上下文参数不合法';
       throw new HTTPException(400, { message });
     }
   }
   const user = currentUser();
-  const [maybeFile] = await db.select({ id: managedFiles.id, size: managedFiles.size, originalName: managedFiles.originalName, visibility: managedFiles.visibility })
-    .from(managedFiles).where(and(eq(managedFiles.id, fileId), eq(managedFiles.createdBy, user.userId), exactTenantCondition(managedFiles.tenantId, getCreateTenantId(user)))).limit(1);
+  const [maybeFile] = await db
+    .select({
+      id: managedFiles.id,
+      size: managedFiles.size,
+      originalName: managedFiles.originalName,
+      visibility: managedFiles.visibility,
+    })
+    .from(managedFiles)
+    .where(
+      and(
+        eq(managedFiles.id, fileId),
+        eq(managedFiles.createdBy, user.userId),
+        exactTenantCondition(managedFiles.tenantId, getCreateTenantId(user)),
+      ),
+    )
+    .limit(1);
   const file = requireRow(maybeFile, '文件不存在，请重新上传', 400);
-  if (file.visibility !== 'restricted') throw new HTTPException(400, { message: '导入文件必须使用受控上传，请重新选择文件' });
+  if (file.visibility !== 'restricted')
+    throw new HTTPException(400, { message: '导入文件必须使用受控上传，请重新选择文件' });
   if (file.size > IMPORT_MAX_FILE_BYTES) {
     throw new HTTPException(400, { message: `文件超过 ${Math.round(IMPORT_MAX_FILE_BYTES / 1024 / 1024)}MB 上限` });
   }
   const dryRun = options.dryRun ?? false;
   const duplicateMode = options.duplicateMode ?? 'error';
-  const idempotencyKey = dryRun ? null : importJobIdempotencyKey(entity, fileId, context, { fieldMapping: options.fieldMapping, duplicateMode });
+  const idempotencyKey = dryRun
+    ? null
+    : importJobIdempotencyKey(entity, fileId, context, { fieldMapping: options.fieldMapping, duplicateMode });
   const input = {
     taskType: dryRun ? IMPORT_PREVIEW_TASK_TYPE : IMPORT_TASK_TYPE,
     title: `${def.title}${dryRun ? '预检' : '导入'}（${file.originalName ?? fileId}）`,
-    payload: { entity, fileId, dryRun, context, filename: file.originalName, fieldMapping: options.fieldMapping ?? {}, duplicateMode },
+    payload: {
+      entity,
+      fileId,
+      dryRun,
+      context,
+      filename: file.originalName,
+      fieldMapping: options.fieldMapping ?? {},
+      duplicateMode,
+    },
     idempotencyKey: idempotencyKey ?? undefined,
   } as const;
-  const row = await db.transaction(async tx => {
+  const row = await db.transaction(async (tx) => {
     const result = await persistAsyncTaskWithResult(tx, input);
     if (result.created) await retainManagedFiles(tx, [file.id]);
     return result.row;
@@ -94,40 +123,71 @@ export async function submitImportJob(entity: string, fileId: string, options: S
 export async function inspectImportFile(entity: string, fileId: string, context?: Record<string, unknown>) {
   const def = await ensureImportPermission(entity);
   const user = currentUser();
-  const [file] = await db.select({ id: managedFiles.id, tenantId: managedFiles.tenantId, originalName: managedFiles.originalName, size: managedFiles.size })
-    .from(managedFiles).where(and(eq(managedFiles.id, fileId), eq(managedFiles.createdBy, user.userId), exactTenantCondition(managedFiles.tenantId, getCreateTenantId(user)), eq(managedFiles.visibility, 'restricted'))).limit(1);
+  const [file] = await db
+    .select({
+      id: managedFiles.id,
+      tenantId: managedFiles.tenantId,
+      originalName: managedFiles.originalName,
+      size: managedFiles.size,
+    })
+    .from(managedFiles)
+    .where(
+      and(
+        eq(managedFiles.id, fileId),
+        eq(managedFiles.createdBy, user.userId),
+        exactTenantCondition(managedFiles.tenantId, getCreateTenantId(user)),
+        eq(managedFiles.visibility, 'restricted'),
+      ),
+    )
+    .limit(1);
   const owned = requireRow(file, '文件不存在，请重新上传', 400);
-  if (file.size > IMPORT_MAX_FILE_BYTES) throw new HTTPException(400, { message: `文件超过 ${Math.round(IMPORT_MAX_FILE_BYTES / 1024 / 1024)}MB 上限` });
+  if (file.size > IMPORT_MAX_FILE_BYTES)
+    throw new HTTPException(400, { message: `文件超过 ${Math.round(IMPORT_MAX_FILE_BYTES / 1024 / 1024)}MB 上限` });
   if (def.contextSchema) def.contextSchema.parse(context ?? {});
-  const stored = await (await import('../../services/files/files.service')).readGeneratedManagedFile(owned.id, getCreateTenantId(user));
+  const stored = await (
+    await import('../../services/files/files.service')
+  ).readGeneratedManagedFile(owned.id, getCreateTenantId(user));
   const buffer = await new Response(stored.stream).arrayBuffer();
   return inspectImportWorkbook(buffer, entity, def.columns, def.maxRows ?? 10_000, file.originalName);
 }
 
 export async function confirmImportPreview(id: number) {
   const task = await getAsyncTaskForCreator(id);
-  if (task.taskType !== IMPORT_PREVIEW_TASK_TYPE || task.status !== 'success') throw new HTTPException(400, { message: '仅成功的预检任务可以确认导入' });
-  if (Number(task.result?.failed ?? 0) > 0) throw new HTTPException(400, { message: '预检存在失败行，请先修正错误文件' });
-  const payload = task.payload as { entity?: string; fileId?: string; context?: Record<string, unknown>; fieldMapping?: Record<string, string | null>; duplicateMode?: 'error' | 'skip' };
+  if (task.taskType !== IMPORT_PREVIEW_TASK_TYPE || task.status !== 'success')
+    throw new HTTPException(400, { message: '仅成功的预检任务可以确认导入' });
+  if (Number(task.result?.failed ?? 0) > 0)
+    throw new HTTPException(400, { message: '预检存在失败行，请先修正错误文件' });
+  const payload = task.payload as {
+    entity?: string;
+    fileId?: string;
+    context?: Record<string, unknown>;
+    fieldMapping?: Record<string, string | null>;
+    duplicateMode?: 'error' | 'skip';
+  };
   if (!payload.entity || !payload.fileId) throw new HTTPException(400, { message: '预检任务缺少导入规格' });
-  return submitImportJob(payload.entity, payload.fileId, { context: payload.context, fieldMapping: payload.fieldMapping, duplicateMode: payload.duplicateMode, dryRun: false });
+  return submitImportJob(payload.entity, payload.fileId, {
+    context: payload.context,
+    fieldMapping: payload.fieldMapping,
+    duplicateMode: payload.duplicateMode,
+    dryRun: false,
+  });
 }
 
 export async function getImportTaskForCreator(id: number) {
   const task = await getAsyncTaskForCreator(id);
-  if (task.taskType !== IMPORT_PREVIEW_TASK_TYPE && task.taskType !== IMPORT_TASK_TYPE) throw new HTTPException(404, { message: '导入任务不存在' });
+  if (task.taskType !== IMPORT_PREVIEW_TASK_TYPE && task.taskType !== IMPORT_TASK_TYPE)
+    throw new HTTPException(404, { message: '导入任务不存在' });
   const definition = await ensureImportPermission(String(task.payload.entity ?? ''));
-  const context = definition.contextSchema ? definition.contextSchema.parse(task.payload.context ?? {}) : task.payload.context ?? {};
+  const context = definition.contextSchema
+    ? definition.contextSchema.parse(task.payload.context ?? {})
+    : (task.payload.context ?? {});
   await definition.prepare(context);
   return task;
 }
 
 /** 导入中心统计概览：任务状态、趋势、预检/导入模式与实体聚合（普通用户仅统计本人任务） */
 export async function getImportJobStats(): Promise<ImportJobStats> {
-  const baseWhere = buildWhere(
-    inArray(asyncTasks.taskType, [...IMPORT_TASK_TYPES]),
-    await asyncTaskScopedWhere(),
-  );
+  const baseWhere = buildWhere(inArray(asyncTasks.taskType, [...IMPORT_TASK_TYPES]), await asyncTaskScopedWhere());
   const dayMs = 24 * 60 * 60 * 1000;
   const since24h = new Date(Date.now() - dayMs);
   const since30d = new Date(Date.now() - 30 * dayMs);
@@ -142,90 +202,100 @@ export async function getImportJobStats(): Promise<ImportJobStats> {
   const durationMsExpr = sql`extract(epoch from (${asyncTasks.completedAt} - ${asyncTasks.startedAt})) * 1000`;
   const entityExpr = sql<string | null>`${asyncTasks.payload} ->> 'entity'`;
 
-  const [
-    statusRows,
-    [duration],
-    dailyRows,
-    hourlyRows,
-    [todayRow],
-    modeRows,
-    entityRows,
-    submitterRows,
-    [rowsRow],
-  ] = await Promise.all([
-    db.select({ status: asyncTasks.status, count: sql<number>`count(*)::int` })
-      .from(asyncTasks).where(baseWhere).groupBy(asyncTasks.status),
-    db.select({ avgMs: sql<number | null>`avg(${durationMsExpr})` })
-      .from(asyncTasks)
-      .where(buildWhere(baseWhere, eq(asyncTasks.status, 'success'), gte(asyncTasks.completedAt, since24h))),
-    db.select({
-      date: dailyBucket,
-      submitted: sql<number>`count(*)::int`,
-      success: sql<number>`count(*) filter (where ${asyncTasks.status} = 'success')::int`,
-      failed: sql<number>`count(*) filter (where ${asyncTasks.status} = 'failed')::int`,
-    }).from(asyncTasks)
-      .where(buildWhere(baseWhere, gte(asyncTasks.createdAt, dailyStart)))
-      .groupBy(dailyBucket)
-      .orderBy(dailyBucket),
-    db.select({
-      hour: hourlyBucket,
-      submitted: sql<number>`count(*)::int`,
-      failed: sql<number>`count(*) filter (where ${asyncTasks.status} = 'failed')::int`,
-    }).from(asyncTasks)
-      .where(buildWhere(baseWhere, gte(asyncTasks.createdAt, hourlyStart)))
-      .groupBy(hourlyBucket)
-      .orderBy(hourlyBucket),
-    db.select({
-      submitted: sql<number>`count(*) filter (where ${asyncTasks.createdAt} >= ${todayStartParam})::int`,
-      success: sql<number>`count(*) filter (where ${asyncTasks.createdAt} >= ${todayStartParam} and ${asyncTasks.status} = 'success')::int`,
-      failed: sql<number>`count(*) filter (where ${asyncTasks.createdAt} >= ${todayStartParam} and ${asyncTasks.status} = 'failed')::int`,
-      yesterdaySubmitted: sql<number>`count(*) filter (where ${asyncTasks.createdAt} < ${todayStartParam})::int`,
-    }).from(asyncTasks)
-      .where(buildWhere(baseWhere, gte(asyncTasks.createdAt, yesterdayStart))),
-    db.select({
-      taskType: asyncTasks.taskType,
-      total: sql<number>`count(*)::int`,
-      success: sql<number>`count(*) filter (where ${asyncTasks.status} = 'success')::int`,
-      failed: sql<number>`count(*) filter (where ${asyncTasks.status} = 'failed')::int`,
-      processedRows: sql<number>`coalesce(sum(${asyncTasks.processedCount}), 0)::float8`,
-      failedRows: sql<number>`coalesce(sum(${asyncTasks.failedCount}), 0)::float8`,
-    }).from(asyncTasks)
-      .where(baseWhere)
-      .groupBy(asyncTasks.taskType),
-    db.select({
-      entity: entityExpr,
-      total: sql<number>`count(*)::int`,
-      success: sql<number>`count(*) filter (where ${asyncTasks.status} = 'success')::int`,
-      failed: sql<number>`count(*) filter (where ${asyncTasks.status} = 'failed')::int`,
-      processedRows: sql<number>`coalesce(sum(${asyncTasks.processedCount}), 0)::float8`,
-      failedRows: sql<number>`coalesce(sum(${asyncTasks.failedCount}), 0)::float8`,
-    }).from(asyncTasks)
-      .where(buildWhere(baseWhere, sql`${entityExpr} is not null`))
-      .groupBy(entityExpr)
-      .orderBy(sql`count(*) desc`)
-      .limit(5),
-    db.select({
-      userId: asyncTasks.createdBy,
-      username: sql<string | null>`max(coalesce(nullif(${users.nickname}, ''), ${users.username}))`,
-      count: sql<number>`count(*)::int`,
-      failed: sql<number>`count(*) filter (where ${asyncTasks.status} = 'failed')::int`,
-    }).from(asyncTasks)
-      .leftJoin(users, eq(users.id, asyncTasks.createdBy))
-      .where(buildWhere(baseWhere, gte(asyncTasks.createdAt, since30d)))
-      .groupBy(asyncTasks.createdBy)
-      .orderBy(sql`count(*) desc`)
-      .limit(5),
-    db.select({
-      processed: sql<number>`coalesce(sum(${asyncTasks.processedCount}), 0)::float8`,
-      failed: sql<number>`coalesce(sum(${asyncTasks.failedCount}), 0)::float8`,
-    }).from(asyncTasks).where(baseWhere),
-  ]);
+  const [statusRows, [duration], dailyRows, hourlyRows, [todayRow], modeRows, entityRows, submitterRows, [rowsRow]] =
+    await Promise.all([
+      db
+        .select({ status: asyncTasks.status, count: sql<number>`count(*)::int` })
+        .from(asyncTasks)
+        .where(baseWhere)
+        .groupBy(asyncTasks.status),
+      db
+        .select({ avgMs: sql<number | null>`avg(${durationMsExpr})` })
+        .from(asyncTasks)
+        .where(buildWhere(baseWhere, eq(asyncTasks.status, 'success'), gte(asyncTasks.completedAt, since24h))),
+      db
+        .select({
+          date: dailyBucket,
+          submitted: sql<number>`count(*)::int`,
+          success: sql<number>`count(*) filter (where ${asyncTasks.status} = 'success')::int`,
+          failed: sql<number>`count(*) filter (where ${asyncTasks.status} = 'failed')::int`,
+        })
+        .from(asyncTasks)
+        .where(buildWhere(baseWhere, gte(asyncTasks.createdAt, dailyStart)))
+        .groupBy(dailyBucket)
+        .orderBy(dailyBucket),
+      db
+        .select({
+          hour: hourlyBucket,
+          submitted: sql<number>`count(*)::int`,
+          failed: sql<number>`count(*) filter (where ${asyncTasks.status} = 'failed')::int`,
+        })
+        .from(asyncTasks)
+        .where(buildWhere(baseWhere, gte(asyncTasks.createdAt, hourlyStart)))
+        .groupBy(hourlyBucket)
+        .orderBy(hourlyBucket),
+      db
+        .select({
+          submitted: sql<number>`count(*) filter (where ${asyncTasks.createdAt} >= ${todayStartParam})::int`,
+          success: sql<number>`count(*) filter (where ${asyncTasks.createdAt} >= ${todayStartParam} and ${asyncTasks.status} = 'success')::int`,
+          failed: sql<number>`count(*) filter (where ${asyncTasks.createdAt} >= ${todayStartParam} and ${asyncTasks.status} = 'failed')::int`,
+          yesterdaySubmitted: sql<number>`count(*) filter (where ${asyncTasks.createdAt} < ${todayStartParam})::int`,
+        })
+        .from(asyncTasks)
+        .where(buildWhere(baseWhere, gte(asyncTasks.createdAt, yesterdayStart))),
+      db
+        .select({
+          taskType: asyncTasks.taskType,
+          total: sql<number>`count(*)::int`,
+          success: sql<number>`count(*) filter (where ${asyncTasks.status} = 'success')::int`,
+          failed: sql<number>`count(*) filter (where ${asyncTasks.status} = 'failed')::int`,
+          processedRows: sql<number>`coalesce(sum(${asyncTasks.processedCount}), 0)::float8`,
+          failedRows: sql<number>`coalesce(sum(${asyncTasks.failedCount}), 0)::float8`,
+        })
+        .from(asyncTasks)
+        .where(baseWhere)
+        .groupBy(asyncTasks.taskType),
+      db
+        .select({
+          entity: entityExpr,
+          total: sql<number>`count(*)::int`,
+          success: sql<number>`count(*) filter (where ${asyncTasks.status} = 'success')::int`,
+          failed: sql<number>`count(*) filter (where ${asyncTasks.status} = 'failed')::int`,
+          processedRows: sql<number>`coalesce(sum(${asyncTasks.processedCount}), 0)::float8`,
+          failedRows: sql<number>`coalesce(sum(${asyncTasks.failedCount}), 0)::float8`,
+        })
+        .from(asyncTasks)
+        .where(buildWhere(baseWhere, sql`${entityExpr} is not null`))
+        .groupBy(entityExpr)
+        .orderBy(sql`count(*) desc`)
+        .limit(5),
+      db
+        .select({
+          userId: asyncTasks.createdBy,
+          username: sql<string | null>`max(coalesce(nullif(${users.nickname}, ''), ${users.username}))`,
+          count: sql<number>`count(*)::int`,
+          failed: sql<number>`count(*) filter (where ${asyncTasks.status} = 'failed')::int`,
+        })
+        .from(asyncTasks)
+        .leftJoin(users, eq(users.id, asyncTasks.createdBy))
+        .where(buildWhere(baseWhere, gte(asyncTasks.createdAt, since30d)))
+        .groupBy(asyncTasks.createdBy)
+        .orderBy(sql`count(*) desc`)
+        .limit(5),
+      db
+        .select({
+          processed: sql<number>`coalesce(sum(${asyncTasks.processedCount}), 0)::float8`,
+          failed: sql<number>`coalesce(sum(${asyncTasks.failedCount}), 0)::float8`,
+        })
+        .from(asyncTasks)
+        .where(baseWhere),
+    ]);
 
   const counts: Record<string, number> = {};
   for (const row of statusRows) counts[row.status] = row.count;
   const success = counts.success ?? 0;
   const failed = counts.failed ?? 0;
-  const round = (value: number | null | undefined): number | null => value == null ? null : Math.round(Number(value));
+  const round = (value: number | null | undefined): number | null => (value == null ? null : Math.round(Number(value)));
 
   return {
     total: statusRows.reduce((sum, row) => sum + row.count, 0),
@@ -242,10 +312,15 @@ export async function getImportJobStats(): Promise<ImportJobStats> {
       failed: todayRow?.failed ?? 0,
       yesterdaySubmitted: todayRow?.yesterdaySubmitted ?? 0,
     },
-    daily: dailyRows.map((row) => ({ date: row.date, submitted: row.submitted, success: row.success, failed: row.failed })),
+    daily: dailyRows.map((row) => ({
+      date: row.date,
+      submitted: row.submitted,
+      success: row.success,
+      failed: row.failed,
+    })),
     hourly: hourlyRows.map((row) => ({ hour: row.hour, submitted: row.submitted, failed: row.failed })),
     modes: modeRows.map((row) => ({
-      mode: row.taskType === IMPORT_PREVIEW_TASK_TYPE ? 'preview' as const : 'import' as const,
+      mode: row.taskType === IMPORT_PREVIEW_TASK_TYPE ? ('preview' as const) : ('import' as const),
       total: row.total,
       success: row.success,
       failed: row.failed,

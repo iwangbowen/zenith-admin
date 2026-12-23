@@ -2,7 +2,11 @@ import { PgDialect } from 'drizzle-orm/pg-core';
 import type { SQL } from 'drizzle-orm';
 import { describe, expect, it, vi } from 'vitest';
 import type { DbTransaction } from '../../db/types';
-import { lockCouponForPayment, redeemCouponForPaymentWithin, releaseCouponForPaymentWithin } from './payment-coupon.service';
+import {
+  lockCouponForPayment,
+  redeemCouponForPaymentWithin,
+  releaseCouponForPaymentWithin,
+} from './payment-coupon.service';
 
 function transaction(coupon?: Record<string, unknown>) {
   const statement = {
@@ -20,11 +24,14 @@ function transaction(coupon?: Record<string, unknown>) {
 describe('会员券支付占用', () => {
   it('使用发券快照计价并绑定本次订单', async () => {
     const { tx, statement } = transaction({
-      memberId: 7, status: 'unused',
+      memberId: 7,
+      status: 'unused',
       terms: { name: '固定折扣', type: 'percent', faceValue: 90, threshold: 100, maxDiscount: 60 },
     });
     await expect(lockCouponForPayment(9, 7, 1000, 'PO-NEW', tx)).resolves.toEqual({
-      memberCouponId: 9, discount: 60, couponName: '固定折扣',
+      memberCouponId: 9,
+      discount: 60,
+      couponName: '固定折扣',
     });
     expect(statement.set).toHaveBeenCalledWith({ status: 'reserved', reservedOrderNo: 'PO-NEW' });
   });

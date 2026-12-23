@@ -12,7 +12,8 @@ export const cmsCommentKeys = {
   list: (params: CmsCommentListParams) => contractKey(cmsCommentContract.list, { query: params }),
   /** 全部站点待审计数的公共前缀 */
   pendingCounts: contractKey(cmsCommentContract.pendingCount),
-  pendingCount: (siteId: number | undefined) => contractKey(cmsCommentContract.pendingCount, { query: { siteId: siteId ?? 0 } }),
+  pendingCount: (siteId: number | undefined) =>
+    contractKey(cmsCommentContract.pendingCount, { query: { siteId: siteId ?? 0 } }),
 };
 
 /** 审核 / 拒绝 / 删除都改变评论列表、待审计数徽标与看板的 pendingComments */
@@ -23,10 +24,14 @@ export function invalidateAfterCmsCommentChange(qc: QueryClient) {
 }
 
 export function useCmsCommentList(params: CmsCommentListParams, enabled = true) {
-  return useApiQuery(cmsCommentContract.list, { query: params }, {
-    placeholderData: keepPreviousData,
-    enabled,
-  });
+  return useApiQuery(
+    cmsCommentContract.list,
+    { query: params },
+    {
+      placeholderData: keepPreviousData,
+      enabled,
+    },
+  );
 }
 
 export type CmsCommentAction = 'approve' | 'reject' | 'delete';
@@ -44,7 +49,8 @@ const COMMENT_ACTIONS = {
 export function useCmsCommentAction() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ action, ids }: { action: CmsCommentAction; ids: number[] }) => api(COMMENT_ACTIONS[action], { body: { ids } }),
+    mutationFn: ({ action, ids }: { action: CmsCommentAction; ids: number[] }) =>
+      api(COMMENT_ACTIONS[action], { body: { ids } }),
     onSuccess: () => invalidateAfterCmsCommentChange(qc),
   });
 }

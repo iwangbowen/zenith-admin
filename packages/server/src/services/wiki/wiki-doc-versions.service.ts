@@ -4,7 +4,13 @@ import type { QueryOutputOf } from '@zenith/shared/core';
 import { wikiDocContract } from '@zenith/shared/wiki';
 import { db } from '../../db';
 import {
-  users, wikiDocReadReceipts, wikiDocSubscriptions, wikiDocs, wikiReviewRecords, wikiSpaceMembers, wikiDocVersions,
+  users,
+  wikiDocReadReceipts,
+  wikiDocSubscriptions,
+  wikiDocs,
+  wikiReviewRecords,
+  wikiSpaceMembers,
+  wikiDocVersions,
   type WikiDocRow,
 } from '../../db/schema';
 import { currentUser, currentUserId, isSuperAdmin } from '../../lib/context';
@@ -40,7 +46,9 @@ async function assertDocReadable(docId: number) {
  * （存量/种子已发布文档无审核记录时，当前版本必可见；中间草稿迭代仍不可见）。
  */
 async function listReaderVisibleWikiVersions(row: WikiDocRow): Promise<Set<number>> {
-  const rows = await db.select({ version: wikiReviewRecords.version }).from(wikiReviewRecords)
+  const rows = await db
+    .select({ version: wikiReviewRecords.version })
+    .from(wikiReviewRecords)
     .where(and(eq(wikiReviewRecords.docId, row.id), eq(wikiReviewRecords.action, 'approve')));
   const versions = new Set(rows.map((r) => r.version));
   if (row.status === 'published') versions.add(row.currentVersion);
@@ -50,16 +58,18 @@ async function listReaderVisibleWikiVersions(row: WikiDocRow): Promise<Set<numbe
 /** 文档的审核时间线（提交/通过/驳回/撤回全记录） */
 export async function listWikiDocReviewRecords(docId: number) {
   const { seeAll: privileged } = await assertDocReadable(docId);
-  const rows = await db.select({
-    id: wikiReviewRecords.id,
-    docId: wikiReviewRecords.docId,
-    version: wikiReviewRecords.version,
-    action: wikiReviewRecords.action,
-    actorId: wikiReviewRecords.actorId,
-    actorName: users.nickname,
-    reason: wikiReviewRecords.reason,
-    createdAt: wikiReviewRecords.createdAt,
-  }).from(wikiReviewRecords)
+  const rows = await db
+    .select({
+      id: wikiReviewRecords.id,
+      docId: wikiReviewRecords.docId,
+      version: wikiReviewRecords.version,
+      action: wikiReviewRecords.action,
+      actorId: wikiReviewRecords.actorId,
+      actorName: users.nickname,
+      reason: wikiReviewRecords.reason,
+      createdAt: wikiReviewRecords.createdAt,
+    })
+    .from(wikiReviewRecords)
     .leftJoin(users, eq(wikiReviewRecords.actorId, users.id))
     .where(eq(wikiReviewRecords.docId, docId))
     .orderBy(desc(wikiReviewRecords.id));
@@ -90,26 +100,33 @@ export async function listMyProcessedReviews(q: QueryOutputOf<typeof wikiDocCont
     page,
     pageSize,
     count: async () => {
-      const [row] = await db.select({ count: sql<number>`count(*)::int` }).from(wikiReviewRecords)
-        .innerJoin(wikiDocs, eq(wikiReviewRecords.docId, wikiDocs.id)).where(where);
+      const [row] = await db
+        .select({ count: sql<number>`count(*)::int` })
+        .from(wikiReviewRecords)
+        .innerJoin(wikiDocs, eq(wikiReviewRecords.docId, wikiDocs.id))
+        .where(where);
       return row?.count ?? 0;
     },
-    rows: () => withPagination(
-      db.select({
-        id: wikiReviewRecords.id,
-        docId: wikiReviewRecords.docId,
-        docTitle: wikiDocs.title,
-        version: wikiReviewRecords.version,
-        action: wikiReviewRecords.action,
-        reason: wikiReviewRecords.reason,
-        createdAt: wikiReviewRecords.createdAt,
-      }).from(wikiReviewRecords)
-        .innerJoin(wikiDocs, eq(wikiReviewRecords.docId, wikiDocs.id))
-        .where(where)
-        .orderBy(desc(wikiReviewRecords.id)).$dynamic(),
-      page,
-      pageSize,
-    ),
+    rows: () =>
+      withPagination(
+        db
+          .select({
+            id: wikiReviewRecords.id,
+            docId: wikiReviewRecords.docId,
+            docTitle: wikiDocs.title,
+            version: wikiReviewRecords.version,
+            action: wikiReviewRecords.action,
+            reason: wikiReviewRecords.reason,
+            createdAt: wikiReviewRecords.createdAt,
+          })
+          .from(wikiReviewRecords)
+          .innerJoin(wikiDocs, eq(wikiReviewRecords.docId, wikiDocs.id))
+          .where(where)
+          .orderBy(desc(wikiReviewRecords.id))
+          .$dynamic(),
+        page,
+        pageSize,
+      ),
     map: (r) => ({ ...r, reason: r.reason ?? null, createdAt: formatDateTime(r.createdAt) }),
   });
 }
@@ -121,7 +138,8 @@ export async function subscribeWikiDoc(docId: number, subscribe: boolean) {
   if (subscribe) {
     await db.insert(wikiDocSubscriptions).values({ docId, userId: currentUserId() }).onConflictDoNothing();
   } else {
-    await db.delete(wikiDocSubscriptions)
+    await db
+      .delete(wikiDocSubscriptions)
       .where(and(eq(wikiDocSubscriptions.docId, docId), eq(wikiDocSubscriptions.userId, currentUserId())));
   }
 }
@@ -146,15 +164,18 @@ export async function getWikiDocReadReceipts(docId: number) {
   }
 
   const [confirmedRows, memberRows] = await Promise.all([
-    db.select({
-      userId: wikiDocReadReceipts.userId,
-      nickname: users.nickname,
-      confirmedAt: wikiDocReadReceipts.createdAt,
-    }).from(wikiDocReadReceipts)
+    db
+      .select({
+        userId: wikiDocReadReceipts.userId,
+        nickname: users.nickname,
+        confirmedAt: wikiDocReadReceipts.createdAt,
+      })
+      .from(wikiDocReadReceipts)
       .innerJoin(users, eq(wikiDocReadReceipts.userId, users.id))
       .where(eq(wikiDocReadReceipts.docId, docId))
       .orderBy(desc(wikiDocReadReceipts.createdAt)),
-    db.select({ userId: wikiSpaceMembers.userId, nickname: users.nickname })
+    db
+      .select({ userId: wikiSpaceMembers.userId, nickname: users.nickname })
       .from(wikiSpaceMembers)
       .innerJoin(users, eq(wikiSpaceMembers.userId, users.id))
       // 未确认名单只计启用成员，停用账号不计入应确认分母
@@ -189,23 +210,27 @@ export async function listWikiDocVersions(docId: number, q: QueryOutputOf<typeof
     page,
     pageSize,
     count: () => db.$count(wikiDocVersions, where),
-    rows: () => withPagination(
-      db.select({
-        id: wikiDocVersions.id,
-        docId: wikiDocVersions.docId,
-        version: wikiDocVersions.version,
-        title: wikiDocVersions.title,
-        changeNote: wikiDocVersions.changeNote,
-        authorId: wikiDocVersions.authorId,
-        authorName: users.nickname,
-        createdAt: wikiDocVersions.createdAt,
-      }).from(wikiDocVersions)
-        .leftJoin(users, eq(wikiDocVersions.authorId, users.id))
-        .where(where)
-        .orderBy(desc(wikiDocVersions.version)).$dynamic(),
-      page,
-      pageSize,
-    ),
+    rows: () =>
+      withPagination(
+        db
+          .select({
+            id: wikiDocVersions.id,
+            docId: wikiDocVersions.docId,
+            version: wikiDocVersions.version,
+            title: wikiDocVersions.title,
+            changeNote: wikiDocVersions.changeNote,
+            authorId: wikiDocVersions.authorId,
+            authorName: users.nickname,
+            createdAt: wikiDocVersions.createdAt,
+          })
+          .from(wikiDocVersions)
+          .leftJoin(users, eq(wikiDocVersions.authorId, users.id))
+          .where(where)
+          .orderBy(desc(wikiDocVersions.version))
+          .$dynamic(),
+        page,
+        pageSize,
+      ),
     map: (r) => ({
       id: r.id,
       docId: r.docId,
@@ -242,4 +267,3 @@ export async function getWikiDocVersion(docId: number, version: number) {
     createdAt: formatDateTime(versionRow.createdAt),
   };
 }
-

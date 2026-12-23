@@ -13,7 +13,12 @@ import {
 import { identitySecuritySettingsSchema, validatePassword } from './modules/identity-security';
 import { isIpOrCidr } from './modules/ip-access';
 import { describeSettingsFields } from './definition';
-import { parseSettingsOverrides, removeSettingsOverride, setSettingsOverride, stableSettingsSerialize } from './overrides';
+import {
+  parseSettingsOverrides,
+  removeSettingsOverride,
+  setSettingsOverride,
+  stableSettingsSerialize,
+} from './overrides';
 import {
   SETTINGS_MODULE_KEYS,
   SETTINGS_MODULE_PATHS,
@@ -53,7 +58,18 @@ describe('settings registry', () => {
   it('被后台任务读取的模块必须是平台级', () => {
     // member-housekeeping / wiki governance / terminal 清理任务都在无请求上下文下读取；
     // drive 为租户级：其后台任务与匿名入口均显式按行上的 tenantId 读取（见 drive-settings.service）
-    for (const key of ['member', 'wiki', 'terminal', 'ai', 'files', 'ui', 'auth', 'ipAccess', 'rules', 'workflow'] as const) {
+    for (const key of [
+      'member',
+      'wiki',
+      'terminal',
+      'ai',
+      'files',
+      'ui',
+      'auth',
+      'ipAccess',
+      'rules',
+      'workflow',
+    ] as const) {
       expect(SETTINGS_MODULES[key].scope, key).toBe('platform');
     }
     expect(SETTINGS_MODULES.identitySecurity.scope).toBe('tenant');
@@ -75,10 +91,7 @@ describe('settings registry', () => {
 
 describe('resolveSettings', () => {
   it('按 默认 ← 平台 ← 租户 逐层覆盖，嵌套对象递归、数组整体替换', () => {
-    const merged = mergeSettingsLayers(
-      { a: { x: 1, y: 2 }, list: [1, 2] },
-      { a: { y: 3 }, list: [9] },
-    );
+    const merged = mergeSettingsLayers({ a: { x: 1, y: 2 }, list: [1, 2] }, { a: { y: 3 }, list: [9] });
     expect(merged).toEqual({ a: { x: 1, y: 3 }, list: [9] });
 
     const resolved = resolveSettings('identitySecurity', [
@@ -97,7 +110,9 @@ describe('resolveSettings', () => {
   });
 
   it('存量字段不合规时剔除该字段并降级，而不是抛错', () => {
-    const resolved = resolveSettings('identitySecurity', [{ loginChallenge: { maxAttemptsPerSource: 'many', windowMinutes: 45 } }]);
+    const resolved = resolveSettings('identitySecurity', [
+      { loginChallenge: { maxAttemptsPerSource: 'many', windowMinutes: 45 } },
+    ]);
     expect(resolved.degraded).toBe(true);
     expect(resolved.droppedPaths).toEqual(['loginChallenge.maxAttemptsPerSource']);
     expect(resolved.value.loginChallenge).toEqual({
@@ -130,7 +145,11 @@ describe('resolveSettings', () => {
   it('按可见性投影顶层字段', () => {
     const effective = SETTINGS_MODULES.identitySecurity.schema.parse({});
     expect(Object.keys(pickSettingsFields('identitySecurity', effective, ['public']))).toEqual(['password']);
-    expect(Object.keys(pickSettingsFields('identitySecurity', effective, ['admin']))).toEqual(['loginChallenge', 'mfa', 'risk']);
+    expect(Object.keys(pickSettingsFields('identitySecurity', effective, ['admin']))).toEqual([
+      'loginChallenge',
+      'mfa',
+      'risk',
+    ]);
     expect(settingsModuleHasVisibility('ui', ['authenticated'])).toBe(true);
     expect(settingsModuleHasVisibility('drive', ['public'])).toBe(false);
     expect(settingsModuleHasVisibility('drive', ['authenticated'])).toBe(true);
@@ -140,11 +159,16 @@ describe('resolveSettings', () => {
 });
 
 describe('stripDefaultsDeep', () => {
-  const read = z.object({
-    flag: z.boolean().default(false).meta({ title: '开关' }),
-    nested: z.object({ n: z.int().min(1).default(3) }).prefault({}),
-    list: z.array(z.string()).max(2).default(() => []),
-  }).meta({ id: 'StripDemo' });
+  const read = z
+    .object({
+      flag: z.boolean().default(false).meta({ title: '开关' }),
+      nested: z.object({ n: z.int().min(1).default(3) }).prefault({}),
+      list: z
+        .array(z.string())
+        .max(2)
+        .default(() => []),
+    })
+    .meta({ id: 'StripDemo' });
   const write = stripDefaultsDeep(read, { strictObjects: true });
 
   it('派生 schema 全字段必填、无默认值、未知键拒绝，校验与说明保留', () => {
@@ -193,14 +217,23 @@ describe('settingsContract', () => {
 
   it('public / me 投影与注册表 visibility 声明一致', () => {
     const publicKeys = Object.fromEntries(
-      Object.entries(publicSettingsSchema.shape).map(([module, schema]) => [module, Object.keys((schema as z.ZodObject).shape).sort()]),
+      Object.entries(publicSettingsSchema.shape).map(([module, schema]) => [
+        module,
+        Object.keys((schema as z.ZodObject).shape).sort(),
+      ]),
     );
     const expectedPublic: Record<string, string[]> = {};
     const expectedMe: Record<string, string[]> = {};
     for (const key of SETTINGS_MODULE_KEYS) {
       const visibility = SETTINGS_MODULES[key].visibility ?? {};
-      const pub = Object.entries(visibility).filter(([, v]) => v === 'public').map(([f]) => f).sort();
-      const me = Object.entries(visibility).filter(([, v]) => v === 'public' || v === 'authenticated').map(([f]) => f).sort();
+      const pub = Object.entries(visibility)
+        .filter(([, v]) => v === 'public')
+        .map(([f]) => f)
+        .sort();
+      const me = Object.entries(visibility)
+        .filter(([, v]) => v === 'public' || v === 'authenticated')
+        .map(([f]) => f)
+        .sort();
       if (pub.length) expectedPublic[key] = pub;
       if (me.length) expectedMe[key] = me;
     }
@@ -227,16 +260,21 @@ describe('settingsContract', () => {
 
   it('类型：显式信封 / 写入体接口与契约 zod 输出一致（两处不漂移）', () => {
     expectTypeOf<z.output<typeof settingsContract.getDrive.response>>().toEqualTypeOf<SettingsEnvelope<'drive'>>();
-    expectTypeOf<z.output<typeof settingsContract.getIdentitySecurity.response>>().toEqualTypeOf<SettingsEnvelope<'identitySecurity'>>();
+    expectTypeOf<z.output<typeof settingsContract.getIdentitySecurity.response>>().toEqualTypeOf<
+      SettingsEnvelope<'identitySecurity'>
+    >();
     expectTypeOf<z.input<typeof settingsContract.updateDrive.body>>().toEqualTypeOf<SettingsWriteBody<'drive'>>();
-    expectTypeOf<z.input<typeof settingsContract.updateIdentitySecurity.body>>().toEqualTypeOf<SettingsWriteBody<'identitySecurity'>>();
+    expectTypeOf<z.input<typeof settingsContract.updateIdentitySecurity.body>>().toEqualTypeOf<
+      SettingsWriteBody<'identitySecurity'>
+    >();
   });
 });
 
 describe('explicit settings overrides', () => {
   it('等于上级的显式叶子仍保留，其它默认值不被填入', () => {
-    expect(parseSettingsOverrides('identitySecurity', { password: { minLength: 6 } }))
-      .toEqual({ password: { minLength: 6 } });
+    expect(parseSettingsOverrides('identitySecurity', { password: { minLength: 6 } })).toEqual({
+      password: { minLength: 6 },
+    });
     expect(parseSettingsOverrides('identitySecurity', { password: {} })).toEqual({});
   });
 
@@ -268,8 +306,9 @@ describe('explicit settings overrides', () => {
   });
 
   it('对象键重排不影响指纹，数组排序仍有意义，undefined 有确定表示', () => {
-    expect(stableSettingsSerialize({ a: 1, b: { x: 2, y: 3 } }))
-      .toBe(stableSettingsSerialize({ b: { y: 3, x: 2 }, a: 1 }));
+    expect(stableSettingsSerialize({ a: 1, b: { x: 2, y: 3 } })).toBe(
+      stableSettingsSerialize({ b: { y: 3, x: 2 }, a: 1 }),
+    );
     expect(stableSettingsSerialize([1, 2])).not.toBe(stableSettingsSerialize([2, 1]));
     expect(stableSettingsSerialize(undefined)).toBe('undefined');
   });
@@ -287,7 +326,9 @@ describe('module helpers', () => {
     expect(validatePassword('12345', policy)).toContain('6');
     expect(validatePassword('123456', policy)).toBeNull();
     expect(validatePassword('abcdef', { ...policy, requireUppercase: true })).toContain('大写');
-    expect(validatePassword('Abcdef', { ...policy, requireUppercase: true, requireSpecialChar: true })).toContain('特殊');
+    expect(validatePassword('Abcdef', { ...policy, requireUppercase: true, requireSpecialChar: true })).toContain(
+      '特殊',
+    );
     expect(validatePassword('Abcde!', { ...policy, requireUppercase: true, requireSpecialChar: true })).toBeNull();
   });
 

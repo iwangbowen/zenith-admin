@@ -1,6 +1,11 @@
 /** 资金日记账行加载与查询映射（原 payment-journal.service.ts）。 */
 import { db } from '../../../db';
-import { paymentJournalLines, paymentJournals, paymentLedgerAccounts, type PaymentJournalRow } from '../../../db/schema';
+import {
+  paymentJournalLines,
+  paymentJournals,
+  paymentLedgerAccounts,
+  type PaymentJournalRow,
+} from '../../../db/schema';
 import { currentUser } from '../../../lib/context';
 import { formatDateTime } from '../../../lib/datetime';
 import { requireRow } from '../../../lib/db-assert';
@@ -72,11 +77,15 @@ export async function loadReversalMap(journalIds: number[], scope?: SQL): Promis
     .from(paymentJournals)
     .where(and(inArray(paymentJournals.reversalOfJournalId, journalIds), scope));
   return new Map(
-    rows.flatMap((row) => row.reversalOfJournalId == null ? [] : [[row.reversalOfJournalId, row.id] as const]),
+    rows.flatMap((row) => (row.reversalOfJournalId == null ? [] : [[row.reversalOfJournalId, row.id] as const])),
   );
 }
 
-export function mapJournal(row: PaymentJournalRow, lines: PaymentJournalLine[], reversedByJournalId?: number | null): PaymentJournal {
+export function mapJournal(
+  row: PaymentJournalRow,
+  lines: PaymentJournalLine[],
+  reversedByJournalId?: number | null,
+): PaymentJournal {
   return {
     id: row.id,
     journalNo: row.journalNo,
@@ -110,10 +119,7 @@ export async function getJournalRow(id: number): Promise<PaymentJournalRow> {
 export async function getJournal(id: number): Promise<PaymentJournal> {
   const row = await getJournalRow(id);
   const tenantScope = tenantCondition(paymentJournals, currentUser());
-  const [lines, reversalMap] = await Promise.all([
-    loadJournalLines([row.id]),
-    loadReversalMap([row.id], tenantScope),
-  ]);
+  const [lines, reversalMap] = await Promise.all([loadJournalLines([row.id]), loadReversalMap([row.id], tenantScope)]);
   return mapJournal(row, lines.get(row.id) ?? [], reversalMap.get(row.id));
 }
 
@@ -134,9 +140,20 @@ export async function listJournals(q: QueryOutputOf<typeof paymentJournalContrac
     pageSize,
     count: () => db.$count(paymentJournals, where),
     rows: async () => {
-      const rows = await withPagination(db.select().from(paymentJournals).where(where).orderBy(q.sortBy
-        ? sql`${paymentJournals.postedAt} ${q.sortOrder === 'asc' ? sql`asc` : sql`desc`} nulls last`
-        : desc(paymentJournals.id)).$dynamic(), page, pageSize);
+      const rows = await withPagination(
+        db
+          .select()
+          .from(paymentJournals)
+          .where(where)
+          .orderBy(
+            q.sortBy
+              ? sql`${paymentJournals.postedAt} ${q.sortOrder === 'asc' ? sql`asc` : sql`desc`} nulls last`
+              : desc(paymentJournals.id),
+          )
+          .$dynamic(),
+        page,
+        pageSize,
+      );
       const journalIds = rows.map((row) => row.id);
       const [lines, reversalMap] = await Promise.all([
         loadJournalLines(journalIds),

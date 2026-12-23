@@ -1,6 +1,19 @@
 import { relations } from 'drizzle-orm';
 import { tenants, users } from '../core';
-import { wikiComments, wikiDocFavorites, wikiDocReadReceipts, wikiDocSubscriptions, wikiDocTags, wikiDocVersions, wikiDocViews, wikiDocs, wikiReviewRecords, wikiSpaceMembers, wikiSpaces, wikiTags } from '../wiki';
+import {
+  wikiComments,
+  wikiDocFavorites,
+  wikiDocReadReceipts,
+  wikiDocSubscriptions,
+  wikiDocTags,
+  wikiDocVersions,
+  wikiDocViews,
+  wikiDocs,
+  wikiReviewRecords,
+  wikiSpaceMembers,
+  wikiSpaces,
+  wikiTags,
+} from '../wiki';
 
 export const wikiSpacesRelations = relations(wikiSpaces, ({ one, many }) => ({
   tenant: one(tenants, { fields: [wikiSpaces.tenantId], references: [tenants.id] }),
@@ -42,7 +55,11 @@ export const wikiDocTagsRelations = relations(wikiDocTags, ({ one }) => ({
 
 export const wikiCommentsRelations = relations(wikiComments, ({ one, many }) => ({
   doc: one(wikiDocs, { fields: [wikiComments.docId], references: [wikiDocs.id] }),
-  parent: one(wikiComments, { fields: [wikiComments.parentId], references: [wikiComments.id], relationName: 'wikiCommentReplies' }),
+  parent: one(wikiComments, {
+    fields: [wikiComments.parentId],
+    references: [wikiComments.id],
+    relationName: 'wikiCommentReplies',
+  }),
   replies: many(wikiComments, { relationName: 'wikiCommentReplies' }),
   author: one(users, { fields: [wikiComments.authorId], references: [users.id] }),
 }));

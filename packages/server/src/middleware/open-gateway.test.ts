@@ -95,7 +95,15 @@ function buildAuthApp(capture = true) {
     if (c.req.header('Content-Type') === 'application/json') await c.req.json();
     await next();
   });
-  app.post('/open/api/v1/echo', openGatewayAuth, (c) => c.json({ code: 0, message: 'success', data: c.get('openPrincipal').app.clientId, channel: c.get('openPrincipal').channel, scopes: c.get('openPrincipal').scopes }));
+  app.post('/open/api/v1/echo', openGatewayAuth, (c) =>
+    c.json({
+      code: 0,
+      message: 'success',
+      data: c.get('openPrincipal').app.clientId,
+      channel: c.get('openPrincipal').channel,
+      scopes: c.get('openPrincipal').scopes,
+    }),
+  );
   return app;
 }
 
@@ -137,9 +145,13 @@ describe('openGatewayAuth - AppKey 鉴权', () => {
     expect(res.status).toBe(401);
     // recordAuthFailure 经 Promise.resolve().then 异步调用，等一拍
     await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(recordCallMock).toHaveBeenCalledWith(expect.objectContaining({
-      clientId: 'unknown', statusCode: 401, success: false,
-    }));
+    expect(recordCallMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        clientId: 'unknown',
+        statusCode: 401,
+        success: false,
+      }),
+    );
   });
 
   it('未提供任何鉴权信息 → 401', async () => {
@@ -415,7 +427,9 @@ describe('openRateLimit - 套餐配额', () => {
     expect(res.status).toBe(429);
     expect(res.headers.get('Retry-After')).toBe('1');
     expect(emitAppEventMock).toHaveBeenCalledWith(
-      expect.anything(), 'app.quota.exceeded', expect.objectContaining({ limit: 'qps' }),
+      expect.anything(),
+      'app.quota.exceeded',
+      expect.objectContaining({ limit: 'qps' }),
     );
   });
 

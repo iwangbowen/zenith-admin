@@ -1,9 +1,29 @@
 import { createReportFillTemplateSchema, updateReportFillTemplateSchema } from '@zenith/shared/report';
-import type { CreateReportFillTemplateInput, ReportChatbiMessage, ReportDataResult, ReportFieldType, ReportFillRecord, ReportFillRecordStatus, ReportWidget, ReportWidgetType, UpdateReportFillTemplateInput } from '@zenith/shared/report';
+import type {
+  CreateReportFillTemplateInput,
+  ReportChatbiMessage,
+  ReportDataResult,
+  ReportFieldType,
+  ReportFillRecord,
+  ReportFillRecordStatus,
+  ReportWidget,
+  ReportWidgetType,
+  UpdateReportFillTemplateInput,
+} from '@zenith/shared/report';
 import { ApiError } from '@/lib/query';
 
 const SAFE_CHATBI_CHART_TYPES = new Set<ReportWidgetType>([
-  'table', 'kpi', 'bar', 'line', 'area', 'pie', 'scatter', 'radar', 'funnel', 'gauge', 'treemap',
+  'table',
+  'kpi',
+  'bar',
+  'line',
+  'area',
+  'pie',
+  'scatter',
+  'radar',
+  'funnel',
+  'gauge',
+  'treemap',
 ]);
 
 function inferFieldType(rows: Record<string, unknown>[], name: string): ReportFieldType {
@@ -50,20 +70,25 @@ export function buildSafeChatbiWidget(
   const result = buildChatbiDataResult(message);
   const suggested = message.chartSuggestion;
   const supported = supportedChatbiChartTypes(message);
-  const type = requestedType && supported.includes(requestedType)
-    ? requestedType
-    : suggested && supported.includes(suggested.type)
-      ? suggested.type
-      : 'table';
-  const categoryField = suggested?.categoryField && result.columns.includes(suggested.categoryField)
-    ? suggested.categoryField
-    : result.fields.find((field) => field.type !== 'number')?.name ?? result.columns[0];
-  const suggestedValues = suggested?.valueFields?.filter((field) => (
-    result.fields.some((candidate) => candidate.name === field && candidate.type === 'number')
-  ));
+  const type =
+    requestedType && supported.includes(requestedType)
+      ? requestedType
+      : suggested && supported.includes(suggested.type)
+        ? suggested.type
+        : 'table';
+  const categoryField =
+    suggested?.categoryField && result.columns.includes(suggested.categoryField)
+      ? suggested.categoryField
+      : (result.fields.find((field) => field.type !== 'number')?.name ?? result.columns[0]);
+  const suggestedValues = suggested?.valueFields?.filter((field) =>
+    result.fields.some((candidate) => candidate.name === field && candidate.type === 'number'),
+  );
   const valueFields = suggestedValues?.length
     ? suggestedValues
-    : result.fields.filter((field) => field.type === 'number').map((field) => field.name).slice(0, 3);
+    : result.fields
+        .filter((field) => field.type === 'number')
+        .map((field) => field.name)
+        .slice(0, 3);
   return {
     i: `chatbi-${message.id}`,
     type,
@@ -88,14 +113,14 @@ export function chatbiRequestErrorMessage(error: unknown, aborted = false): stri
   return error instanceof Error ? error.message : '智能问数请求失败，请稍后重试。';
 }
 
-export function getChatbiSavedResourceAction(message: Pick<
-  ReportChatbiMessage,
-  'savedResourceId' | 'savedResourceType'
->): { label: string; resourceType: 'dataset' | 'dashboard' } | null {
+export function getChatbiSavedResourceAction(
+  message: Pick<ReportChatbiMessage, 'savedResourceId' | 'savedResourceType'>,
+): { label: string; resourceType: 'dataset' | 'dashboard' } | null {
   if (
-    !message.savedResourceId
-    || (message.savedResourceType !== 'dataset' && message.savedResourceType !== 'dashboard')
-  ) return null;
+    !message.savedResourceId ||
+    (message.savedResourceType !== 'dataset' && message.savedResourceType !== 'dashboard')
+  )
+    return null;
   return {
     label: `查看已保存${message.savedResourceType === 'dashboard' ? '仪表盘' : '数据集'}`,
     resourceType: message.savedResourceType,
@@ -119,11 +144,13 @@ export function canRunFillRecordAction(
   canReview = false,
 ): boolean {
   if (action !== 'review') return FILL_ACTION_STATUSES[action].includes(record.status);
-  return canReview
-    && record.templateNeedReview
-    && !record.workflowDefinitionIdSnapshot
-    && !record.workflowInstanceId
-    && (record.status === 'submitted' || record.status === 'in_review');
+  return (
+    canReview &&
+    record.templateNeedReview &&
+    !record.workflowDefinitionIdSnapshot &&
+    !record.workflowInstanceId &&
+    (record.status === 'submitted' || record.status === 'in_review')
+  );
 }
 
 export function shouldShowFillReviewTab(canReview: boolean): boolean {

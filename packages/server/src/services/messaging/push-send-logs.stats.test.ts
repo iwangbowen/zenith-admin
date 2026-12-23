@@ -44,11 +44,21 @@ function mockStatsQuery(instants: string[], timeZone: string) {
         const key = format.format(new Date(at));
         grouped.set(key, (grouped.get(key) ?? 0) + 1);
       }
-      return [...grouped].map(([date, total]) => ({ date, total, success: total, failed: 0, delivered: total, clicked: 0 }));
+      return [...grouped].map(([date, total]) => ({
+        date,
+        total,
+        success: total,
+        failed: 0,
+        delivered: total,
+        clicked: 0,
+      }));
     };
     const query = {
       from: () => query,
-      where: (where: SQL) => { condition = where; return query; },
+      where: (where: SQL) => {
+        condition = where;
+        return query;
+      },
       groupBy: () => query,
       then: (resolve: (value: object[]) => unknown) => Promise.resolve(counts()).then(resolve),
     };
@@ -59,13 +69,18 @@ function mockStatsQuery(instants: string[], timeZone: string) {
 
 describe('push statistics business-day buckets', () => {
   it('keeps the Shanghai midnight record in both totals and the current day bucket in a UTC process', async () => {
-    const windows = mockStatsQuery(['2026-09-28T15:59:59Z', '2026-09-28T16:00:00Z', '2026-09-30T16:10:00Z'], 'Asia/Shanghai');
+    const windows = mockStatsQuery(
+      ['2026-09-28T15:59:59Z', '2026-09-28T16:00:00Z', '2026-09-30T16:10:00Z'],
+      'Asia/Shanghai',
+    );
     const { getPushSendLogStats } = await import('./push-send-logs.service');
     const result = await getPushSendLogStats(3);
     expect(windows).toEqual(['2026-09-28T16:00:00.000Z', '2026-09-28T16:00:00.000Z']);
     expect(result.totals.total).toBe(2);
     expect(result.trend.map((day) => [day.date, day.total])).toEqual([
-      ['2026-09-29', 1], ['2026-09-30', 0], ['2026-10-01', 1],
+      ['2026-09-29', 1],
+      ['2026-09-30', 0],
+      ['2026-10-01', 1],
     ]);
   });
 
@@ -77,7 +92,9 @@ describe('push statistics business-day buckets', () => {
     const result = await getPushSendLogStats(3);
     expect(windows).toEqual(['2026-10-31T04:00:00.000Z', '2026-10-31T04:00:00.000Z']);
     expect(result.trend.map((day) => [day.date, day.total])).toEqual([
-      ['2026-10-31', 1], ['2026-11-01', 0], ['2026-11-02', 1],
+      ['2026-10-31', 1],
+      ['2026-11-01', 0],
+      ['2026-11-02', 1],
     ]);
   });
 });

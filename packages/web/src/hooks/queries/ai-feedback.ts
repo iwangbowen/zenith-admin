@@ -14,7 +14,8 @@ export const aiFeedbackKeys = {
   lists: contractKey(aiConversationContract.feedbackList),
   list: (params: AiFeedbackListParams) => contractKey(aiConversationContract.feedbackList, { query: params }),
   contexts: contractKey(aiConversationContract.feedbackContext),
-  context: (msgId: number | null) => contractKey(aiConversationContract.feedbackContext, { params: { msgId: msgId ?? 0 } }),
+  context: (msgId: number | null) =>
+    contractKey(aiConversationContract.feedbackContext, { params: { msgId: msgId ?? 0 } }),
 };
 
 export function useAiFeedbackList(params: AiFeedbackListParams) {
@@ -23,7 +24,11 @@ export function useAiFeedbackList(params: AiFeedbackListParams) {
 
 /** 反馈消息的会话上下文（回放弹窗） */
 export function useAiFeedbackContext(msgId: number | null) {
-  return useApiQuery(aiConversationContract.feedbackContext, { params: { msgId: msgId ?? 0 } }, { enabled: msgId !== null });
+  return useApiQuery(
+    aiConversationContract.feedbackContext,
+    { params: { msgId: msgId ?? 0 } },
+    { enabled: msgId !== null },
+  );
 }
 
 /** 处理状态与备注同时出现在列表行与上下文回放里，两者一并失效 */

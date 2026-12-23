@@ -9,7 +9,8 @@ export const WORKFLOW_ISSUE_SEVERITY_META = {
 export const WORKFLOW_JOB_STATUS_META: Record<
   WorkflowJobStatus,
   { text: string; color: 'grey' | 'blue' | 'green' | 'orange' | 'red' }
-> & Record<string, { text: string; color: 'grey' | 'blue' | 'green' | 'orange' | 'red' }> = {
+> &
+  Record<string, { text: string; color: 'grey' | 'blue' | 'green' | 'orange' | 'red' }> = {
   pending: { text: '待处理', color: 'grey' },
   running: { text: '运行中', color: 'blue' },
   paused: { text: '已暂停', color: 'grey' },

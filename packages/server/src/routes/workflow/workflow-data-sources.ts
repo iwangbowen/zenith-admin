@@ -29,10 +29,6 @@ const recordRoute = defineContractRoute(workflowDataSourceContract.record, {
   },
 });
 
-mountCrud(router, workflowDataSourceContract,
-  workflowDataSourceService,
-  {},
-  [optionsRoute, recordRoute],
-);
+mountCrud(router, workflowDataSourceContract, workflowDataSourceService, {}, [optionsRoute, recordRoute]);
 
 export default router;

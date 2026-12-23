@@ -21,7 +21,11 @@ export function requireRow<T>(row: T | null | undefined, message: string, status
  * @example
  * const tag = await requireFirstRow(db.select().from(tags).where(eq(tags.id, id)).limit(1), '标签不存在');
  */
-export async function requireFirstRow<T>(rows: Promise<T[]> | T[], message: string, status: AssertStatus = 404): Promise<T> {
+export async function requireFirstRow<T>(
+  rows: Promise<T[]> | T[],
+  message: string,
+  status: AssertStatus = 404,
+): Promise<T> {
   const [row] = await rows;
   return requireRow(row, message, status);
 }

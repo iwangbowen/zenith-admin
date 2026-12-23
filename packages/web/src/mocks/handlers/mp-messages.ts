@@ -55,11 +55,18 @@ export const mpMessagesHandlers = [
       openid: body.openid,
       direction: 'out',
       msgType: body.msgType === 'news' ? 'text' : body.msgType,
-      content: body.msgType === 'text' ? (body.content ?? '')
-        : body.msgType === 'image' ? '[图片消息]'
-          : body.msgType === 'voice' ? '[语音消息]'
-            : body.msgType === 'video' ? (body.content ? `[视频] ${body.content}` : '[视频消息]')
-              : '[图文消息]',
+      content:
+        body.msgType === 'text'
+          ? (body.content ?? '')
+          : body.msgType === 'image'
+            ? '[图片消息]'
+            : body.msgType === 'voice'
+              ? '[语音消息]'
+              : body.msgType === 'video'
+                ? body.content
+                  ? `[视频] ${body.content}`
+                  : '[视频消息]'
+                : '[图文消息]',
       mediaId: body.msgType === 'text' ? null : (body.mediaId ?? null),
       mediaUrl: null,
       event: null,

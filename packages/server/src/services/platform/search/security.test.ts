@@ -7,7 +7,11 @@ vi.mock('../../../lib/context', () => ({
   hasPermission: vi.fn().mockResolvedValue(true),
 }));
 
-const baseResult = (type: GlobalSearchAdapter['type'], id: string, extra: Record<string, unknown> = {}): GlobalSearchResult => ({
+const baseResult = (
+  type: GlobalSearchAdapter['type'],
+  id: string,
+  extra: Record<string, unknown> = {},
+): GlobalSearchResult => ({
   type,
   id,
   title: `${type}-${id}`,
@@ -16,7 +20,11 @@ const baseResult = (type: GlobalSearchAdapter['type'], id: string, extra: Record
   ...extra,
 });
 
-function fixedAdapter(type: GlobalSearchAdapter['type'], rows: GlobalSearchResult[], capture?: (input: unknown) => void): GlobalSearchAdapter {
+function fixedAdapter(
+  type: GlobalSearchAdapter['type'],
+  rows: GlobalSearchResult[],
+  capture?: (input: unknown) => void,
+): GlobalSearchAdapter {
   return {
     type,
     permissions: ['system:user:list'],
@@ -29,7 +37,9 @@ function fixedAdapter(type: GlobalSearchAdapter['type'], rows: GlobalSearchResul
 
 describe('global search security contract', () => {
   it('1. excludes an unauthorized user and does not expose a hidden total', async () => {
-    const response = await runGlobalSearch({ q: 'QA', limit: 5 }, undefined, [fixedAdapter('user', [baseResult('user', 'A')])]);
+    const response = await runGlobalSearch({ q: 'QA', limit: 5 }, undefined, [
+      fixedAdapter('user', [baseResult('user', 'A')]),
+    ]);
     expect(response.results.map((item) => item.id)).toEqual(['A']);
     expect(response).not.toHaveProperty('total');
     expect(response.results.some((item) => item.id === 'B')).toBe(false);
@@ -93,7 +103,11 @@ describe('global search security contract', () => {
 
   it('8. derives identity from the request context instead of accepting an operator id', async () => {
     let captured: unknown;
-    await runGlobalSearch({ q: 'QA', limit: 5 }, undefined, [fixedAdapter('user', [], (input) => { captured = input; })]);
+    await runGlobalSearch({ q: 'QA', limit: 5 }, undefined, [
+      fixedAdapter('user', [], (input) => {
+        captured = input;
+      }),
+    ]);
     expect(captured).toEqual({ q: 'QA', limit: 5 });
     expect(captured).not.toHaveProperty('operatorUserId');
     expect(captured).not.toHaveProperty('tenantId');
@@ -101,7 +115,9 @@ describe('global search security contract', () => {
 
   it('9. keeps tenant-view selection outside the client query contract', async () => {
     const search = vi.fn(async (input: { q: string; limit: number }) => [baseResult('order', input.q)]);
-    await runGlobalSearch({ q: 'tenant-view', limit: 5 }, 'order', [{ type: 'order', permissions: ['system:user:list'], search }]);
+    await runGlobalSearch({ q: 'tenant-view', limit: 5 }, 'order', [
+      { type: 'order', permissions: ['system:user:list'], search },
+    ]);
     expect(search).toHaveBeenCalledWith({ q: 'tenant-view', limit: 5 });
     expect(search.mock.calls[0][0]).not.toHaveProperty('viewingTenantId');
   });

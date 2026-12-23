@@ -94,15 +94,16 @@ export default function FirewallPage() {
   const filteredRules = useMemo(() => {
     const lowerKeyword = keyword.trim().toLowerCase();
     if (!lowerKeyword) return rules;
-    return rules.filter((rule) => (
-      rule.port.toLowerCase().includes(lowerKeyword)
-      || rule.from.toLowerCase().includes(lowerKeyword)
-      || rule.to.toLowerCase().includes(lowerKeyword)
-      || rule.type.toLowerCase().includes(lowerKeyword)
-      || rule.protocol.toLowerCase().includes(lowerKeyword)
-      || rule.direction.toLowerCase().includes(lowerKeyword)
-      || (rule.comment ?? '').toLowerCase().includes(lowerKeyword)
-    ));
+    return rules.filter(
+      (rule) =>
+        rule.port.toLowerCase().includes(lowerKeyword) ||
+        rule.from.toLowerCase().includes(lowerKeyword) ||
+        rule.to.toLowerCase().includes(lowerKeyword) ||
+        rule.type.toLowerCase().includes(lowerKeyword) ||
+        rule.protocol.toLowerCase().includes(lowerKeyword) ||
+        rule.direction.toLowerCase().includes(lowerKeyword) ||
+        (rule.comment ?? '').toLowerCase().includes(lowerKeyword),
+    );
   }, [keyword, rules]);
 
   async function handleToggle(enabled: boolean) {
@@ -115,14 +116,22 @@ export default function FirewallPage() {
       title: '规则类型',
       dataIndex: 'type',
       width: 100,
-      render: (value: FirewallRule['type']) => <Tag color={RULE_TYPE_COLORS[value]} size="small">{FIREWALL_RULE_TYPE_LABELS[value]}</Tag>,
+      render: (value: FirewallRule['type']) => (
+        <Tag color={RULE_TYPE_COLORS[value]} size="small">
+          {FIREWALL_RULE_TYPE_LABELS[value]}
+        </Tag>
+      ),
     },
     {
       title: '协议',
       dataIndex: 'protocol',
       sorter: textSorter((row: FirewallRule) => row.protocol),
       width: 90,
-      render: (value: FirewallRule['protocol']) => <Tag color="blue" size="small" type="light">{FIREWALL_PROTOCOL_LABELS[value]}</Tag>,
+      render: (value: FirewallRule['protocol']) => (
+        <Tag color="blue" size="small" type="light">
+          {FIREWALL_PROTOCOL_LABELS[value]}
+        </Tag>
+      ),
     },
     {
       title: '端口',
@@ -136,7 +145,11 @@ export default function FirewallPage() {
       title: '方向',
       dataIndex: 'direction',
       width: 90,
-      render: (value: FirewallRule['direction']) => <Tag size="small" type="ghost">{FIREWALL_DIRECTION_LABELS[value]}</Tag>,
+      render: (value: FirewallRule['direction']) => (
+        <Tag size="small" type="ghost">
+          {FIREWALL_DIRECTION_LABELS[value]}
+        </Tag>
+      ),
     },
     {
       title: '备注',
@@ -173,14 +186,34 @@ export default function FirewallPage() {
       )}
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginBottom: 12, flexWrap: 'wrap' }}>
         <HostSelector value={hostId} onChange={setHostId} />
-        <Button icon={<RefreshCw size={14} />} loading={statusQuery.isFetching || rulesQuery.isFetching} onClick={() => void fetchAll()}>刷新</Button>
-        {canManageCurrent && status && (
-          status.enabled ? (
-            <Button type="danger" icon={<ShieldOff size={14} />} loading={togglingFirewall} onClick={() => void handleToggle(false)}>禁用</Button>
+        <Button
+          icon={<RefreshCw size={14} />}
+          loading={statusQuery.isFetching || rulesQuery.isFetching}
+          onClick={() => void fetchAll()}
+        >
+          刷新
+        </Button>
+        {canManageCurrent &&
+          status &&
+          (status.enabled ? (
+            <Button
+              type="danger"
+              icon={<ShieldOff size={14} />}
+              loading={togglingFirewall}
+              onClick={() => void handleToggle(false)}
+            >
+              禁用
+            </Button>
           ) : (
-            <Button type="primary" icon={<Shield size={14} />} loading={togglingFirewall} onClick={() => void handleToggle(true)}>启用</Button>
-          )
-        )}
+            <Button
+              type="primary"
+              icon={<Shield size={14} />}
+              loading={togglingFirewall}
+              onClick={() => void handleToggle(true)}
+            >
+              启用
+            </Button>
+          ))}
       </div>
       <div style={{ marginBottom: 16 }}>
         {statusQuery.isLoading ? (
@@ -203,10 +236,15 @@ export default function FirewallPage() {
       </div>
 
       <InstantFilterToolbar
-        primary={<KeywordInput placeholder="搜索端口/来源/目标/备注" value={keyword} onChange={setKeyword} width={240} />}
+        primary={
+          <KeywordInput placeholder="搜索端口/来源/目标/备注" value={keyword} onChange={setKeyword} width={240} />
+        }
         onRefresh={() => void fetchAll()}
         refreshing={rulesQuery.isFetching}
-        onReset={() => { setKeyword(''); void fetchAll(); }}
+        onReset={() => {
+          setKeyword('');
+          void fetchAll();
+        }}
         actions={canManageCurrent && <CreateButton onClick={ruleModal.openCreate}>新增规则</CreateButton>}
         actionTitle="防火墙操作"
       />
@@ -246,7 +284,12 @@ export default function FirewallPage() {
           ]}
           rules={[{ required: true, message: '请选择协议' }]}
         />
-        <Form.Input field="port" label="端口" placeholder="如 22、80、443、1000:2000 或 any" rules={[{ required: true, message: '请输入端口' }]} />
+        <Form.Input
+          field="port"
+          label="端口"
+          placeholder="如 22、80、443、1000:2000 或 any"
+          rules={[{ required: true, message: '请输入端口' }]}
+        />
         <Form.Input field="from" label="来源 IP" placeholder="默认 any" />
         <Form.Input field="to" label="目标" placeholder="默认 any" />
         <Form.Select

@@ -23,14 +23,20 @@ export function useFavoriteMenus() {
     invalidate: (qc) => void qc.invalidateQueries({ queryKey: favoriteMenuKeys.all }),
   });
   const { mutate: saveFavoriteMenusRaw } = saveMutation;
-  const saveFavoriteMenus = useCallback((ids: number[]) => saveFavoriteMenusRaw({ body: { menuIds: ids } }), [saveFavoriteMenusRaw]);
+  const saveFavoriteMenus = useCallback(
+    (ids: number[]) => saveFavoriteMenusRaw({ body: { menuIds: ids } }),
+    [saveFavoriteMenusRaw],
+  );
 
   const isFavorite = useCallback((menuId: number) => favorites.includes(menuId), [favorites]);
 
-  const save = useCallback((ids: number[]) => {
-    queryClient.setQueryData(favoriteMenuKeys.all, ids);
-    saveFavoriteMenus(ids);
-  }, [queryClient, saveFavoriteMenus]);
+  const save = useCallback(
+    (ids: number[]) => {
+      queryClient.setQueryData(favoriteMenuKeys.all, ids);
+      saveFavoriteMenus(ids);
+    },
+    [queryClient, saveFavoriteMenus],
+  );
 
   const toggle = useCallback(
     (menuId: number) => {

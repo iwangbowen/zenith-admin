@@ -33,30 +33,32 @@ export async function listBusinessFiles(businessType: BusinessFileType, business
     )
     .orderBy(asc(businessFiles.sortOrder), asc(businessFiles.id));
 
-  const validRows = rows.filter((r): r is typeof r & { managed_files: NonNullable<typeof r.managed_files> } => r.managed_files !== null);
+  const validRows = rows.filter(
+    (r): r is typeof r & { managed_files: NonNullable<typeof r.managed_files> } => r.managed_files !== null,
+  );
   const configMap = validRows.length > 0 ? await getStorageConfigMap() : new Map();
   return validRows.map((r) => {
-      const file = r.managed_files;
-      return {
-        id: r.business_files.id,
-        businessType: r.business_files.businessType,
-        businessId: r.business_files.businessId,
-        fileId: r.business_files.fileId,
-        name: r.business_files.name ?? null,
-        category: r.business_files.category ?? null,
-        sortOrder: r.business_files.sortOrder ?? 0,
-        file: {
-          id: file.id,
-          originalName: file.originalName,
-          size: file.size,
-          mimeType: file.mimeType ?? null,
-          extension: file.extension ?? null,
-          url: buildManagedFileProxyUrl(file.id),
-          directUrl: buildPublicFileUrl(file, configMap.get(file.storageConfigId)),
-        },
-        createdAt: formatDateTime(r.business_files.createdAt),
-      };
-    });
+    const file = r.managed_files;
+    return {
+      id: r.business_files.id,
+      businessType: r.business_files.businessType,
+      businessId: r.business_files.businessId,
+      fileId: r.business_files.fileId,
+      name: r.business_files.name ?? null,
+      category: r.business_files.category ?? null,
+      sortOrder: r.business_files.sortOrder ?? 0,
+      file: {
+        id: file.id,
+        originalName: file.originalName,
+        size: file.size,
+        mimeType: file.mimeType ?? null,
+        extension: file.extension ?? null,
+        url: buildManagedFileProxyUrl(file.id),
+        directUrl: buildPublicFileUrl(file, configMap.get(file.storageConfigId)),
+      },
+      createdAt: formatDateTime(r.business_files.createdAt),
+    };
+  });
 }
 
 /**
@@ -86,12 +88,7 @@ export async function saveBusinessFiles(
   const files = await executor
     .select()
     .from(managedFiles)
-    .where(
-      and(
-        inArray(managedFiles.id, fileIds),
-        tenantCondition(managedFiles, user),
-      ),
-    );
+    .where(and(inArray(managedFiles.id, fileIds), tenantCondition(managedFiles, user)));
 
   if (files.length !== fileIds.length) {
     throw new HTTPException(400, { message: '部分文件不存在或无权关联' });

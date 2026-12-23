@@ -21,13 +21,14 @@ import { schedulerNodeId } from './state';
 
 export async function shouldRunSchedulerReconcile(reason: string): Promise<boolean> {
   const staleBefore = new Date(Date.now() - CRON_HEALTH_RULES.schedulerHeartbeatStaleMs);
-  const rows = await db.select({
-    nodeId: systemSchedulerNodes.nodeId,
-    roles: systemSchedulerNodes.roles,
-    version: systemSchedulerNodes.version,
-    registryHash: systemSchedulerNodes.registryHash,
-    startedAt: systemSchedulerNodes.startedAt,
-  })
+  const rows = await db
+    .select({
+      nodeId: systemSchedulerNodes.nodeId,
+      roles: systemSchedulerNodes.roles,
+      version: systemSchedulerNodes.version,
+      registryHash: systemSchedulerNodes.registryHash,
+      startedAt: systemSchedulerNodes.startedAt,
+    })
     .from(systemSchedulerNodes)
     .where(and(eq(systemSchedulerNodes.active, true), gte(systemSchedulerNodes.lastHeartbeatAt, staleBefore)))
     .orderBy(asc(systemSchedulerNodes.startedAt), asc(systemSchedulerNodes.nodeId));
@@ -40,7 +41,10 @@ export async function shouldRunSchedulerReconcile(reason: string): Promise<boole
   const ownVersion = config.otel.serviceVersion;
   const mixedVersion = others.filter((r) => r.version && ownVersion && r.version !== ownVersion);
   if (mixedVersion.length > 0) {
-    logger.warn(`[scheduler-reconcile] 跳过${reason}：检测到其他版本活跃副本（${mixedVersion.map((r) => `${r.nodeId}@${r.version}`).join(', ')}），滚动发布窗口内不对账`, { reason });
+    logger.warn(
+      `[scheduler-reconcile] 跳过${reason}：检测到其他版本活跃副本（${mixedVersion.map((r) => `${r.nodeId}@${r.version}`).join(', ')}），滚动发布窗口内不对账`,
+      { reason },
+    );
     return false;
   }
 
@@ -48,7 +52,10 @@ export async function shouldRunSchedulerReconcile(reason: string): Promise<boole
   if (ownHash) {
     const mixedDigest = others.filter((r) => r.registryHash && r.registryHash !== ownHash);
     if (mixedDigest.length > 0) {
-      logger.warn(`[scheduler-reconcile] 跳过${reason}：其他副本注册表摘要与自身不同（${mixedDigest.map((r) => r.nodeId).join(', ')}），不对账`, { reason });
+      logger.warn(
+        `[scheduler-reconcile] 跳过${reason}：其他副本注册表摘要与自身不同（${mixedDigest.map((r) => r.nodeId).join(', ')}），不对账`,
+        { reason },
+      );
       return false;
     }
   }
@@ -57,7 +64,10 @@ export async function shouldRunSchedulerReconcile(reason: string): Promise<boole
   // 自身心跳行可能尚未落库，此时不选自己
   const leader = executors[0];
   if (leader && leader.nodeId !== schedulerNodeId) {
-    logger.info(`[scheduler-reconcile] 跳过${reason}：本节点非最老活跃节点（leader=${leader.nodeId}），由 leader 对账`, { reason });
+    logger.info(
+      `[scheduler-reconcile] 跳过${reason}：本节点非最老活跃节点（leader=${leader.nodeId}），由 leader 对账`,
+      { reason },
+    );
     return false;
   }
   return true;

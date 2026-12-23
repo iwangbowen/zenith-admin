@@ -11,7 +11,11 @@ import { reportHandlers } from '@/mocks/handlers/report';
 const ORIGIN = MOCK_ORIGIN;
 
 // oxlint-disable-next-line typescript/no-explicit-any -- 测试中按需访问任意 data 形状
-interface ApiEnvelope { code: number; message: string; data: any }
+interface ApiEnvelope {
+  code: number;
+  message: string;
+  data: any;
+}
 
 /** 遍历 handlers，返回首个匹配该请求的响应体（解析 JSON 包裹）。 */
 async function call(method: string, path: string, body?: unknown): Promise<ApiEnvelope> {
@@ -21,8 +25,10 @@ async function call(method: string, path: string, body?: unknown): Promise<ApiEn
       headers: { 'content-type': 'application/json' },
       body: body != null ? JSON.stringify(body) : undefined,
     });
-    const res = await (h as unknown as { run: (a: unknown) => Promise<{ response?: Response } | null> })
-      .run({ request, requestId: `t-${Math.random()}` });
+    const res = await (h as unknown as { run: (a: unknown) => Promise<{ response?: Response } | null> }).run({
+      request,
+      requestId: `t-${Math.random()}`,
+    });
     if (res?.response) return res.response.json() as Promise<ApiEnvelope>;
   }
   throw new Error(`no handler matched ${method} ${path}`);
@@ -83,7 +89,12 @@ describe('report handlers smoke', () => {
   });
 
   it('数据源 CRUD 往返', async () => {
-    const created = await call('POST', '/api/report/datasources', { name: '冒烟数据源', type: 'sql', config: { connection: 'internal' }, status: 'enabled' });
+    const created = await call('POST', '/api/report/datasources', {
+      name: '冒烟数据源',
+      type: 'sql',
+      config: { connection: 'internal' },
+      status: 'enabled',
+    });
     expect(created.code).toBe(0);
     const id = created.data.id;
     const got = await call('GET', `/api/report/datasources/${id}`);
@@ -95,7 +106,10 @@ describe('report handlers smoke', () => {
   it('订阅立即推送返回任务并写入历史', async () => {
     const task = await call('POST', '/api/report/subscriptions/1/run');
     expect(task.data.taskType).toBe('report-subscription-deliver');
-    const history = await call('GET', '/api/report/delivery-runs?targetType=subscription&subscriptionId=1&page=1&pageSize=10');
+    const history = await call(
+      'GET',
+      '/api/report/delivery-runs?targetType=subscription&subscriptionId=1&page=1&pageSize=10',
+    );
     expect(history.data.list.length).toBeGreaterThan(0);
   });
 });

@@ -20,7 +20,10 @@ export function tableDataProjection(columns: TableDataColumn[]): SQL[] {
 
 type Operation = 'insert' | 'update' | 'delete';
 export type ColumnValue = { column: TableDataColumn; text: string | null };
-export interface ImportRowIssue { column: string | null; message: string }
+export interface ImportRowIssue {
+  column: string | null;
+  message: string;
+}
 
 interface Change {
   operation: Operation;
@@ -84,8 +87,12 @@ function writableValues(values: DbAdminRow, columns: Map<string, TableDataColumn
     if (value === null && !column.isNullable) {
       throw new HTTPException(400, { message: `字段 ${name} 不允许为 NULL` });
     }
-    if (typeof value === 'string' && column.maxLength !== null
-      && value.length > column.maxLength && Array.from(value).length > column.maxLength) {
+    if (
+      typeof value === 'string' &&
+      column.maxLength !== null &&
+      value.length > column.maxLength &&
+      Array.from(value).length > column.maxLength
+    ) {
       throw new HTTPException(400, { message: `字段 ${name} 最多允许 ${column.maxLength} 个字符` });
     }
     return columnValue(column, value);
@@ -94,7 +101,10 @@ function writableValues(values: DbAdminRow, columns: Map<string, TableDataColumn
 
 export function insertStatement(table: SQL, values: ColumnValue[]): SQL {
   if (!values.length) return sql`INSERT INTO ${table} DEFAULT VALUES`;
-  const names = sql.join(values.map(({ column }) => sql.identifier(column.name)), sql`, `);
+  const names = sql.join(
+    values.map(({ column }) => sql.identifier(column.name)),
+    sql`, `,
+  );
   return sql`INSERT INTO ${table} (${names}) VALUES (${sql.join(values.map(bindValue), sql`, `)})`;
 }
 
@@ -129,8 +139,12 @@ export function validateImportRow(
       issues.push({ column: name, message: `字段 ${name} 不允许为 NULL` });
       continue;
     }
-    if (typeof value === 'string' && column.maxLength !== null
-      && value.length > column.maxLength && Array.from(value).length > column.maxLength) {
+    if (
+      typeof value === 'string' &&
+      column.maxLength !== null &&
+      value.length > column.maxLength &&
+      Array.from(value).length > column.maxLength
+    ) {
       issues.push({ column: name, message: `字段 ${name} 最多允许 ${column.maxLength} 个字符` });
       continue;
     }
@@ -173,10 +187,22 @@ async function prepareChanges(schema: string, name: string, input: DbAdminBatchM
   for (const [index, insert] of (input.inserts ?? []).entries()) {
     const values = writableValues(insert, columns, 'insert');
     const provided = new Set(values.map(({ column }) => column.name));
-    const missing = metadata.columns.find((column) => !column.isNullable && !column.generated && !column.identity
-      && column.defaultValue === null && !provided.has(column.name));
+    const missing = metadata.columns.find(
+      (column) =>
+        !column.isNullable &&
+        !column.generated &&
+        !column.identity &&
+        column.defaultValue === null &&
+        !provided.has(column.name),
+    );
     if (missing) throw new HTTPException(400, { message: `第 ${index + 1} 条新增缺少必填字段：${missing.name}` });
-    changes.push({ operation: 'insert', label: `第 ${index + 1} 条新增`, statement: insertStatement(table, values), pk: null, values });
+    changes.push({
+      operation: 'insert',
+      label: `第 ${index + 1} 条新增`,
+      statement: insertStatement(table, values),
+      pk: null,
+      values,
+    });
   }
   for (const [index, update] of (input.updates ?? []).entries()) {
     const values = writableValues(update.changes, columns, 'update');
@@ -187,12 +213,22 @@ async function prepareChanges(schema: string, name: string, input: DbAdminBatchM
         throw new HTTPException(400, { message: `缺少字段 ${column.name} 的原值，请刷新后编辑` });
       }
       const original = bindValue(columnValue(column, update.originals[column.name]));
-      return { column: column.name, matches: sql`${sql.identifier(column.name)}::text IS NOT DISTINCT FROM (${original})::text` };
+      return {
+        column: column.name,
+        matches: sql`${sql.identifier(column.name)}::text IS NOT DISTINCT FROM (${original})::text`,
+      };
     });
     const condition = joinedConditions([target, ...originals.map(({ matches }) => matches)]);
-    const sets = sql.join(values.map((value) => sql`${sql.identifier(value.column.name)} = ${bindValue(value)}`), sql`, `);
+    const sets = sql.join(
+      values.map((value) => sql`${sql.identifier(value.column.name)} = ${bindValue(value)}`),
+      sql`, `,
+    );
     changes.push({
-      operation: 'update', label: `第 ${index + 1} 条修改`, pk: update.pk, values, condition,
+      operation: 'update',
+      label: `第 ${index + 1} 条修改`,
+      pk: update.pk,
+      values,
+      condition,
       rowCheck: { target, originals },
       statement: sql`UPDATE ${table} SET ${sets} WHERE ${condition}`,
     });
@@ -201,7 +237,11 @@ async function prepareChanges(schema: string, name: string, input: DbAdminBatchM
     const target = joinedConditions(locate(deletion.pk));
     const condition = joinedConditions([target, sql`(${rowVersionExpression}) = ${deletion.version}`]);
     changes.push({
-      operation: 'delete', label: `第 ${index + 1} 条删除`, pk: deletion.pk, values: [], condition,
+      operation: 'delete',
+      label: `第 ${index + 1} 条删除`,
+      pk: deletion.pk,
+      values: [],
+      condition,
       rowCheck: { target, originals: [] },
       statement: sql`DELETE FROM ${table} WHERE ${condition}`,
     });
@@ -228,7 +268,9 @@ export async function setWriteLimits(tx: DbTransaction): Promise<void> {
 
 async function inspectConflicts(tx: DbTransaction, table: SQL, changes: Change[]) {
   const conflicts: DbAdminMutationConflict[] = [];
-  const candidates = changes.filter((change) => change.rowCheck && change.condition && change.pk && change.operation !== 'insert');
+  const candidates = changes.filter(
+    (change) => change.rowCheck && change.condition && change.pk && change.operation !== 'insert',
+  );
   let reportedFields = 0;
   for (let offset = 0; offset < candidates.length; offset += 10) {
     const batch = candidates.slice(offset, offset + 10);
@@ -250,9 +292,11 @@ async function inspectConflicts(tx: DbTransaction, table: SQL, changes: Change[]
           FROM ${table} WHERE ${change.rowCheck!.target}
         ) AS target ON true WHERE target.matched IS DISTINCT FROM true`;
     });
-    const rows = await tx.execute<{ position: number; matched: boolean | null; fields: DbAdminMutationConflict['fields'] | null }>(
-      sql.join(queries, sql` UNION ALL `),
-    );
+    const rows = await tx.execute<{
+      position: number;
+      matched: boolean | null;
+      fields: DbAdminMutationConflict['fields'] | null;
+    }>(sql.join(queries, sql` UNION ALL `));
     for (const row of rows) {
       const change = batch[row.position]!;
       const fields = row.fields ?? [];
@@ -270,7 +314,11 @@ async function inspectConflicts(tx: DbTransaction, table: SQL, changes: Change[]
   return conflicts;
 }
 
-export async function previewBatchTableRows(schema: string, name: string, input: DbAdminBatchMutateInput & { inspectConflicts?: boolean }) {
+export async function previewBatchTableRows(
+  schema: string,
+  name: string,
+  input: DbAdminBatchMutateInput & { inspectConflicts?: boolean },
+) {
   const { table, changes } = await prepareChanges(schema, name, input);
   const warnings = new Set<string>();
   const conflicts = await runReadOnly(async (tx) => {
@@ -283,7 +331,12 @@ export async function previewBatchTableRows(schema: string, name: string, input:
         const [normalized] = await tx.execute(sql`SELECT ${sql.join(fields, sql`, `)}`);
         for (const [index, { column, text }] of slice.entries()) {
           const actual = normalized?.[String(index)];
-          if (text !== null && typeof actual === 'string' && text !== actual && /^(numeric|decimal)(?:\b|\()/.test(column.dataType)) {
+          if (
+            text !== null &&
+            typeof actual === 'string' &&
+            text !== actual &&
+            /^(numeric|decimal)(?:\b|\()/.test(column.dataType)
+          ) {
             warnings.add(`${column.name} 按 ${column.dataType} 写入为 ${actual.slice(0, 100)}`);
           }
         }
@@ -301,16 +354,23 @@ export async function previewBatchTableRows(schema: string, name: string, input:
 }
 
 function auditValues(row: DbAdminRow, columns: TableDataColumn[]): unknown {
-  const values = Object.fromEntries(columns.map((column) => {
-    const value = row[column.name];
-    if (value === null || value === undefined) return [column.name, value];
-    if (/^jsonb?$/.test(column.dataType) || column.dataType.endsWith('[]')) return [column.name, '（复合值已省略）'];
-    return [column.name, value];
-  }));
+  const values = Object.fromEntries(
+    columns.map((column) => {
+      const value = row[column.name];
+      if (value === null || value === undefined) return [column.name, value];
+      if (/^jsonb?$/.test(column.dataType) || column.dataType.endsWith('[]')) return [column.name, '（复合值已省略）'];
+      return [column.name, value];
+    }),
+  );
   return redactBody(values);
 }
 
-export async function batchMutateTableRows(schema: string, name: string, input: DbAdminBatchMutateInput, returnRow = false) {
+export async function batchMutateTableRows(
+  schema: string,
+  name: string,
+  input: DbAdminBatchMutateInput,
+  returnRow = false,
+) {
   const { table, columns, changes } = await prepareChanges(schema, name, input);
   const totals = { inserted: 0, updated: 0, deleted: 0 };
   const before: unknown[] = [];
@@ -329,12 +389,16 @@ export async function batchMutateTableRows(schema: string, name: string, input: 
         const auditProjection = sql.join(auditColumns.length ? tableDataProjection(auditColumns) : [sql`1`], sql`, `);
         const entry = { operation: change.operation, pk: redactBody(change.pk) };
         if (change.operation === 'update') {
-          const [original] = await tx.execute(sql`SELECT ${auditProjection} FROM ${table} WHERE ${change.condition} FOR UPDATE`);
-          if (!original) throw new HTTPException(409, { message: `${change.label}的字段已变更或记录已删除，整批未保存` });
+          const [original] = await tx.execute(
+            sql`SELECT ${auditProjection} FROM ${table} WHERE ${change.condition} FOR UPDATE`,
+          );
+          if (!original)
+            throw new HTTPException(409, { message: `${change.label}的字段已变更或记录已删除，整批未保存` });
           if (before.length < 50) before.push({ ...entry, values: auditValues(serializeRow(original), auditColumns) });
         }
         const returned = await tx.execute(sql`${change.statement} RETURNING ${projection}`);
-        if (returned.length !== 1) throw new HTTPException(409, { message: `${change.label}未命中唯一的原记录，整批未保存` });
+        if (returned.length !== 1)
+          throw new HTTPException(409, { message: `${change.label}未命中唯一的原记录，整批未保存` });
         const row = serializeRow(returned[0]!);
         if (returnRow) resultRow = row;
         if (change.operation === 'delete') {
@@ -372,9 +436,16 @@ export async function importTableData(schema: string, name: string, rows: DbAdmi
       await setWriteLimits(tx);
       for (const row of rows) {
         rowNumber += 1;
-        const values = writableValues(row, columns, 'insert').sort((a, b) => a.column.name.localeCompare(b.column.name));
+        const values = writableValues(row, columns, 'insert').sort((a, b) =>
+          a.column.name.localeCompare(b.column.name),
+        );
         const shape = JSON.stringify(values.map(({ column }) => column.name));
-        if (batch.length && (shape !== lastShape || batch.length * Math.max(1, values.length) >= 60000 - values.length || batch.length >= 100)) {
+        if (
+          batch.length &&
+          (shape !== lastShape ||
+            batch.length * Math.max(1, values.length) >= 60000 - values.length ||
+            batch.length >= 100)
+        ) {
           await flushImportRows(tx, table, batch);
           batch = [];
         }
@@ -395,7 +466,10 @@ export async function flushImportRows(tx: DbTransaction, table: SQL, rows: Colum
     for (const row of rows) await tx.execute(insertStatement(table, row));
     return;
   }
-  const names = sql.join(first.map(({ column }) => sql.identifier(column.name)), sql`, `);
+  const names = sql.join(
+    first.map(({ column }) => sql.identifier(column.name)),
+    sql`, `,
+  );
   const tuples = rows.map((row) => sql`(${sql.join(row.map(bindValue), sql`, `)})`);
   await tx.execute(sql`INSERT INTO ${table} (${names}) VALUES ${sql.join(tuples, sql`, `)}`);
 }

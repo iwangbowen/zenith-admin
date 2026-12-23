@@ -2,7 +2,16 @@ import { useCallback, useMemo } from 'react';
 // oxlint-disable-next-line no-restricted-imports -- H5 保留：手写 useQuery / useMutation 的理由见本文件对应 hook 的注释；queryKey 仍由 contractKey 生成
 import { keepPreviousData, useQueries, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import { resourceKeyOf, type BodyOf, type InputOf, type QueryOf } from '@zenith/shared/core';
-import { reportCategoryContract, reportDashboardContract, reportDashboardOpsContract, reportExecutionContract, reportPublicContract, type ReportDatasetQueryOptions, type ReportWidget, type ReportWidgetDataResult } from '@zenith/shared/report';
+import {
+  reportCategoryContract,
+  reportDashboardContract,
+  reportDashboardOpsContract,
+  reportExecutionContract,
+  reportPublicContract,
+  type ReportDatasetQueryOptions,
+  type ReportWidget,
+  type ReportWidgetDataResult,
+} from '@zenith/shared/report';
 import { api, apiQueryOptions, useSaveMutation, contractKey, useApiMutation, useApiQuery } from '@/lib/contract-query';
 import { useReportLookup, type ReportLookupParams } from './report-lookups';
 
@@ -19,7 +28,8 @@ export const reportDashboardKeys = {
   lists: contractKey(reportDashboardContract.list),
   list: (params: ReportDashboardListParams) => contractKey(reportDashboardContract.list, { query: params }),
   /** 某个看板的全部模式（auto / draft / published）详情 */
-  detailOf: (id: number | undefined) => contractKey(reportDashboardContract.detail, { params: { id: id ?? 0 }, query: {} }),
+  detailOf: (id: number | undefined) =>
+    contractKey(reportDashboardContract.detail, { params: { id: id ?? 0 }, query: {} }),
   detail: (id: number | undefined, mode: ReportDashboardViewMode = 'auto') =>
     contractKey(reportDashboardContract.detail, { params: { id: id ?? 0 }, query: { mode } }),
   /** 服务端按入参顺序回传，ids 不做排序归一 */
@@ -28,11 +38,13 @@ export const reportDashboardKeys = {
   categories: contractKey(reportCategoryContract.list),
   healthSummary: (dashboardId: number | undefined, params: { startAt?: string; endAt?: string }) =>
     contractKey(reportExecutionContract.stats, { query: { dashboardId, ...params } }),
-  commentsOf: (id: number | undefined) => contractKey(reportDashboardOpsContract.comments, { params: { id: id ?? 0 }, query: {} }),
+  commentsOf: (id: number | undefined) =>
+    contractKey(reportDashboardOpsContract.comments, { params: { id: id ?? 0 }, query: {} }),
   comments: (id: number | undefined, params: ReportDashboardCommentListParams) =>
     contractKey(reportDashboardOpsContract.comments, { params: { id: id ?? 0 }, query: params }),
   shares: (id: number | undefined) => contractKey(reportDashboardOpsContract.shares, { params: { id: id ?? 0 } }),
-  embedTokens: (id: number | undefined) => contractKey(reportDashboardOpsContract.embedTokens, { params: { id: id ?? 0 } }),
+  embedTokens: (id: number | undefined) =>
+    contractKey(reportDashboardOpsContract.embedTokens, { params: { id: id ?? 0 } }),
   versions: (id: number | undefined) => contractKey(reportDashboardOpsContract.versions, { params: { id: id ?? 0 } }),
   versionDiff: (dashboardId: number | undefined, left: number, right: number) =>
     contractKey(reportDashboardOpsContract.versionDiff, { params: { id: dashboardId ?? 0 }, query: { left, right } }),
@@ -47,7 +59,10 @@ export const reportDashboardKeys = {
   publicDashboard: (token: string | undefined, session: string | undefined) =>
     [...contractKey(reportPublicContract.dashboard, { params: { token: token ?? '' } }), session ?? ''] as const,
   publicData: (token: string | undefined, session: string | undefined, body: DashboardDataBody) =>
-    [...contractKey(reportPublicContract.dashboardData, { params: { token: token ?? '' }, body }), session ?? ''] as const,
+    [
+      ...contractKey(reportPublicContract.dashboardData, { params: { token: token ?? '' }, body }),
+      session ?? '',
+    ] as const,
 };
 
 export function useReportDashboardList(params: ReportDashboardListParams) {
@@ -58,7 +73,10 @@ export function useReportDashboardCategories() {
   return useApiQuery(reportCategoryContract.list);
 }
 
-export function useReportDashboardCategoryLookup(params: Pick<ReportLookupParams, 'keyword' | 'limit'> = {}, enabled = true) {
+export function useReportDashboardCategoryLookup(
+  params: Pick<ReportLookupParams, 'keyword' | 'limit'> = {},
+  enabled = true,
+) {
   return useReportLookup('categories', params, enabled);
 }
 
@@ -66,8 +84,16 @@ export function useReportDashboardLookup(params: ReportLookupParams = {}, enable
   return useReportLookup('dashboards', params, enabled);
 }
 
-export function useReportDashboardDetail(id: number | undefined, enabled = true, mode: ReportDashboardViewMode = 'auto') {
-  return useApiQuery(reportDashboardContract.detail, { params: { id: id ?? 0 }, query: { mode } }, { enabled: enabled && !!id });
+export function useReportDashboardDetail(
+  id: number | undefined,
+  enabled = true,
+  mode: ReportDashboardViewMode = 'auto',
+) {
+  return useApiQuery(
+    reportDashboardContract.detail,
+    { params: { id: id ?? 0 }, query: { mode } },
+    { enabled: enabled && !!id },
+  );
 }
 
 export function useReportDashboardBatch(ids: number[], enabled = true, mode: ReportDashboardViewMode = 'auto') {
@@ -81,7 +107,9 @@ function invalidateDashboardContent(qc: ReturnType<typeof useQueryClient>, id: n
   void qc.invalidateQueries({ queryKey: reportDashboardKeys.dataOf(id) });
 }
 
-export type SaveReportDashboardValues = Partial<BodyOf<typeof reportDashboardContract.create>> & { expectedRevision?: number };
+export type SaveReportDashboardValues = Partial<BodyOf<typeof reportDashboardContract.create>> & {
+  expectedRevision?: number;
+};
 
 /** 无 id 走 create，有 id 走 update（供 useEditModal 使用；编辑时必须携带 expectedRevision） */
 export function useSaveReportDashboard() {
@@ -162,7 +190,11 @@ export function useReportDashboardHealthSummary(
   params: { startAt?: string; endAt?: string } = {},
   enabled = true,
 ) {
-  return useApiQuery(reportExecutionContract.stats, { query: { dashboardId, ...params } }, { enabled: enabled && !!dashboardId });
+  return useApiQuery(
+    reportExecutionContract.stats,
+    { query: { dashboardId, ...params } },
+    { enabled: enabled && !!dashboardId },
+  );
 }
 
 /** 收藏只是列表上的一个标记，不影响详情与取数 */
@@ -174,12 +206,20 @@ export function useToggleReportDashboardFavorite() {
 
 // ─── 评论 ───────────────────────────────────────────────────────────────────
 
-export function useReportDashboardComments(id: number | undefined, params: ReportDashboardCommentListParams, enabled = true) {
-  return useApiQuery(reportDashboardOpsContract.comments, { params: { id: id ?? 0 }, query: params }, {
-    enabled: enabled && !!id,
-    placeholderData: keepPreviousData,
-    requestOptions: { silent: true },
-  });
+export function useReportDashboardComments(
+  id: number | undefined,
+  params: ReportDashboardCommentListParams,
+  enabled = true,
+) {
+  return useApiQuery(
+    reportDashboardOpsContract.comments,
+    { params: { id: id ?? 0 }, query: params },
+    {
+      enabled: enabled && !!id,
+      placeholderData: keepPreviousData,
+      requestOptions: { silent: true },
+    },
+  );
 }
 
 const commentMutation = { requestOptions: { silent: true } } as const;
@@ -187,28 +227,32 @@ const commentMutation = { requestOptions: { silent: true } } as const;
 export function useCreateReportDashboardComment() {
   return useApiMutation(reportDashboardOpsContract.createComment, {
     ...commentMutation,
-    invalidate: (qc, _output, { params }) => void qc.invalidateQueries({ queryKey: reportDashboardKeys.commentsOf(params.id) }),
+    invalidate: (qc, _output, { params }) =>
+      void qc.invalidateQueries({ queryKey: reportDashboardKeys.commentsOf(params.id) }),
   });
 }
 
 export function useUpdateReportDashboardComment() {
   return useApiMutation(reportDashboardOpsContract.updateComment, {
     ...commentMutation,
-    invalidate: (qc, _output, { params }) => void qc.invalidateQueries({ queryKey: reportDashboardKeys.commentsOf(params.id) }),
+    invalidate: (qc, _output, { params }) =>
+      void qc.invalidateQueries({ queryKey: reportDashboardKeys.commentsOf(params.id) }),
   });
 }
 
 export function useResolveReportDashboardComment() {
   return useApiMutation(reportDashboardOpsContract.resolveComment, {
     ...commentMutation,
-    invalidate: (qc, _output, { params }) => void qc.invalidateQueries({ queryKey: reportDashboardKeys.commentsOf(params.id) }),
+    invalidate: (qc, _output, { params }) =>
+      void qc.invalidateQueries({ queryKey: reportDashboardKeys.commentsOf(params.id) }),
   });
 }
 
 export function useDeleteReportDashboardComment() {
   return useApiMutation(reportDashboardOpsContract.removeComment, {
     ...commentMutation,
-    invalidate: (qc, _output, { params }) => void qc.invalidateQueries({ queryKey: reportDashboardKeys.commentsOf(params.id) }),
+    invalidate: (qc, _output, { params }) =>
+      void qc.invalidateQueries({ queryKey: reportDashboardKeys.commentsOf(params.id) }),
   });
 }
 
@@ -220,7 +264,8 @@ export function useReportDashboardShares(id: number | undefined, enabled = true)
 
 export function useCreateReportDashboardShare() {
   return useApiMutation(reportDashboardOpsContract.createShare, {
-    invalidate: (qc, _output, { params }) => void qc.invalidateQueries({ queryKey: reportDashboardKeys.shares(params.id) }),
+    invalidate: (qc, _output, { params }) =>
+      void qc.invalidateQueries({ queryKey: reportDashboardKeys.shares(params.id) }),
   });
 }
 
@@ -232,10 +277,13 @@ export function useUpdateReportDashboardShare() {
 
 /** 删除接口不返回实体、路径里也没有看板 id，调用方随变量携带 dashboardId 定位失效范围（只交给 invalidate，不参与请求） */
 export function useDeleteReportDashboardShare() {
-  return useApiMutation<typeof reportDashboardOpsContract.removeShare, InputOf<typeof reportDashboardOpsContract.removeShare> & { dashboardId: number }>(
-    reportDashboardOpsContract.removeShare,
-    { invalidate: (qc, _output, { dashboardId }) => void qc.invalidateQueries({ queryKey: reportDashboardKeys.shares(dashboardId) }) },
-  );
+  return useApiMutation<
+    typeof reportDashboardOpsContract.removeShare,
+    InputOf<typeof reportDashboardOpsContract.removeShare> & { dashboardId: number }
+  >(reportDashboardOpsContract.removeShare, {
+    invalidate: (qc, _output, { dashboardId }) =>
+      void qc.invalidateQueries({ queryKey: reportDashboardKeys.shares(dashboardId) }),
+  });
 }
 
 export function useReportDashboardEmbedTokens(id: number | undefined, enabled = true) {
@@ -244,16 +292,20 @@ export function useReportDashboardEmbedTokens(id: number | undefined, enabled = 
 
 export function useCreateReportDashboardEmbedToken() {
   return useApiMutation(reportDashboardOpsContract.createEmbedToken, {
-    invalidate: (qc, _output, { params }) => void qc.invalidateQueries({ queryKey: reportDashboardKeys.embedTokens(params.id) }),
+    invalidate: (qc, _output, { params }) =>
+      void qc.invalidateQueries({ queryKey: reportDashboardKeys.embedTokens(params.id) }),
   });
 }
 
 /** 撤销接口不返回实体、路径里也没有看板 id，调用方随变量携带 dashboardId 定位失效范围（只交给 invalidate，不参与请求） */
 export function useRevokeReportDashboardEmbedToken() {
-  return useApiMutation<typeof reportDashboardOpsContract.revokeEmbedToken, InputOf<typeof reportDashboardOpsContract.revokeEmbedToken> & { dashboardId: number }>(
-    reportDashboardOpsContract.revokeEmbedToken,
-    { invalidate: (qc, _output, { dashboardId }) => void qc.invalidateQueries({ queryKey: reportDashboardKeys.embedTokens(dashboardId) }) },
-  );
+  return useApiMutation<
+    typeof reportDashboardOpsContract.revokeEmbedToken,
+    InputOf<typeof reportDashboardOpsContract.revokeEmbedToken> & { dashboardId: number }
+  >(reportDashboardOpsContract.revokeEmbedToken, {
+    invalidate: (qc, _output, { dashboardId }) =>
+      void qc.invalidateQueries({ queryKey: reportDashboardKeys.embedTokens(dashboardId) }),
+  });
 }
 
 // ─── 版本 ───────────────────────────────────────────────────────────────────
@@ -262,15 +314,25 @@ export function useReportDashboardVersions(id: number | undefined, enabled = tru
   return useApiQuery(reportDashboardOpsContract.versions, { params: { id: id ?? 0 } }, { enabled: enabled && !!id });
 }
 
-export function useReportDashboardVersionDiff(dashboardId: number | undefined, left: number, right: number, enabled = true) {
-  return useApiQuery(reportDashboardOpsContract.versionDiff, { params: { id: dashboardId ?? 0 }, query: { left, right } }, {
-    enabled: enabled && !!dashboardId,
-  });
+export function useReportDashboardVersionDiff(
+  dashboardId: number | undefined,
+  left: number,
+  right: number,
+  enabled = true,
+) {
+  return useApiQuery(
+    reportDashboardOpsContract.versionDiff,
+    { params: { id: dashboardId ?? 0 }, query: { left, right } },
+    {
+      enabled: enabled && !!dashboardId,
+    },
+  );
 }
 
 export function useSaveReportDashboardVersion() {
   return useApiMutation(reportDashboardOpsContract.createVersion, {
-    invalidate: (qc, _output, { params }) => void qc.invalidateQueries({ queryKey: reportDashboardKeys.versions(params.id) }),
+    invalidate: (qc, _output, { params }) =>
+      void qc.invalidateQueries({ queryKey: reportDashboardKeys.versions(params.id) }),
   });
 }
 
@@ -296,7 +358,7 @@ const EMPTY_WIDGET_STATE: DashboardWidgetDataState = { data: null, loading: fals
 
 function buildStableJitter(base: number | false | undefined, key: string): number | false | undefined {
   if (!base || base <= 0) return base;
-  const hash = Array.from(key).reduce((acc, char) => ((acc * 31) + char.charCodeAt(0)) % 9973, 17);
+  const hash = Array.from(key).reduce((acc, char) => (acc * 31 + char.charCodeAt(0)) % 9973, 17);
   const delta = Math.max(250, Math.min(3000, Math.round(base * 0.08)));
   return base + (hash % (delta * 2 + 1)) - delta;
 }
@@ -312,21 +374,24 @@ function dashboardWidgetGroups(
   prioritizeSummary: boolean,
   widgetQueries: Record<string, ReportDatasetQueryOptions> | undefined,
 ): DashboardQueryGroup[] {
-  const visible = widgets.filter(widget => (widget.datasetId || widget.metricId)
-    && (visiblePage === undefined || (widget.page ?? 1) === visiblePage));
+  const visible = widgets.filter(
+    (widget) =>
+      (widget.datasetId || widget.metricId) && (visiblePage === undefined || (widget.page ?? 1) === visiblePage),
+  );
   const main: ReportWidget[] = [];
   const rest: ReportWidget[] = [];
   // Keep widgets that share data in the same request so the server can deduplicate their queries.
-  const sourceKey = (widget: ReportWidget) => widget.metricId ? `metric:${widget.metricId}` : `dataset:${widget.datasetId}`;
-  const summarySources = new Set(prioritizeSummary
-    ? visible.filter(widget => SUMMARY_WIDGET_TYPES.has(widget.type)).map(sourceKey)
-    : []);
+  const sourceKey = (widget: ReportWidget) =>
+    widget.metricId ? `metric:${widget.metricId}` : `dataset:${widget.datasetId}`;
+  const summarySources = new Set(
+    prioritizeSummary ? visible.filter((widget) => SUMMARY_WIDGET_TYPES.has(widget.type)).map(sourceKey) : [],
+  );
   for (const widget of visible) (summarySources.has(sourceKey(widget)) ? main : rest).push(widget);
-  const base = [main, rest].filter(group => group.length > 0);
+  const base = [main, rest].filter((group) => group.length > 0);
   const scoped = visiblePage !== undefined || base.length > 1;
-  const groups = base.flatMap(batch => {
-    if (batch.every(widget => widgetQueries && Object.hasOwn(widgetQueries, widget.i))) return [];
-    const ids = batch.map(widget => widget.i).sort();
+  const groups = base.flatMap((batch) => {
+    if (batch.every((widget) => widgetQueries && Object.hasOwn(widgetQueries, widget.i))) return [];
+    const ids = batch.map((widget) => widget.i).sort();
     if (!scoped) return [{ ids }];
     const requests: DashboardQueryGroup[] = [];
     for (let offset = 0; offset < ids.length; offset += MAX_WIDGETS_PER_REQUEST) {
@@ -362,41 +427,62 @@ export function useReportDashboardWidgetData(
   const mode = options?.mode ?? 'auto';
   const refetchInterval = buildStableJitter(options?.refetchInterval, `dashboard:${dashboardId ?? 'none'}:${mode}`);
   const { visiblePage, prioritizeSummary = false, widgetQueries } = options ?? {};
-  const groups = useMemo(() => dashboardWidgetGroups(widgets, visiblePage, prioritizeSummary, widgetQueries),
-    [widgets, visiblePage, prioritizeSummary, widgetQueries]);
+  const groups = useMemo(
+    () => dashboardWidgetGroups(widgets, visiblePage, prioritizeSummary, widgetQueries),
+    [widgets, visiblePage, prioritizeSummary, widgetQueries],
+  );
   const queries = groups.map(({ widgetIds, override, ids }) => {
-    const body: DashboardDataBody = { filters: filterValues, limit, widgetIds, widgetQueries: override ? { [ids[0]]: override } : undefined };
+    const body: DashboardDataBody = {
+      filters: filterValues,
+      limit,
+      widgetIds,
+      widgetQueries: override ? { [ids[0]]: override } : undefined,
+    };
     const input = { params: { id: dashboardId ?? 0 }, query: { mode }, body };
     return {
       ...apiQueryOptions(reportDashboardContract.data, input, { enabled: !!dashboardId, refetchInterval }),
       // 一屏扇出多个数据集，随筛选切换或卸载中止取数请求。
-      queryFn: ({ signal }: { signal: AbortSignal }) => api(reportDashboardContract.data, input, { silent: true, signal }),
+      queryFn: ({ signal }: { signal: AbortSignal }) =>
+        api(reportDashboardContract.data, input, { silent: true, signal }),
     };
   });
-  const combine = useCallback((results: UseQueryResult<DashboardResults>[]) => ({
-    states: Object.fromEntries(results.flatMap((result, index) => groups[index].ids.map(id => {
-      const item = result.data && Object.hasOwn(result.data, id) ? result.data[id] : undefined;
-      const state: DashboardWidgetDataState = {
-        data: item?.data ?? null,
-        loading: result.isFetching,
-        error: item?.error?.message ?? result.error?.message ?? null,
-      };
-      return [id, state] as const;
-    }))),
-    error: results.find(result => result.error)?.error ?? null,
-    isFetching: results.some(result => result.isFetching),
-    isSuccess: results.every(result => result.isSuccess),
-  }), [groups]);
+  const combine = useCallback(
+    (results: UseQueryResult<DashboardResults>[]) => ({
+      states: Object.fromEntries(
+        results.flatMap((result, index) =>
+          groups[index].ids.map((id) => {
+            const item = result.data && Object.hasOwn(result.data, id) ? result.data[id] : undefined;
+            const state: DashboardWidgetDataState = {
+              data: item?.data ?? null,
+              loading: result.isFetching,
+              error: item?.error?.message ?? result.error?.message ?? null,
+            };
+            return [id, state] as const;
+          }),
+        ),
+      ),
+      error: results.find((result) => result.error)?.error ?? null,
+      isFetching: results.some((result) => result.isFetching),
+      isSuccess: results.every((result) => result.isSuccess),
+    }),
+    [groups],
+  );
   const { states, ...status } = useQueries({ queries, combine });
 
-  const get = useCallback((widget: ReportWidget): DashboardWidgetDataState => (
-    Object.hasOwn(states, widget.i) ? states[widget.i] : EMPTY_WIDGET_STATE
-  ), [states]);
+  const get = useCallback(
+    (widget: ReportWidget): DashboardWidgetDataState =>
+      Object.hasOwn(states, widget.i) ? states[widget.i] : EMPTY_WIDGET_STATE,
+    [states],
+  );
 
-  const refresh = useCallback(() => queryClient.refetchQueries({
-    queryKey: reportDashboardKeys.dataOf(dashboardId),
-    type: 'active',
-  }), [dashboardId, queryClient]);
+  const refresh = useCallback(
+    () =>
+      queryClient.refetchQueries({
+        queryKey: reportDashboardKeys.dataOf(dashboardId),
+        type: 'active',
+      }),
+    [dashboardId, queryClient],
+  );
 
   return { get, refresh, ...status };
 }
@@ -412,9 +498,13 @@ export function usePublicReportDashboardAccess() {
 
 export function usePublicReportDashboard(token: string | undefined, session: string | undefined, enabled = true) {
   return useQuery({
-    ...apiQueryOptions(reportPublicContract.dashboard, { params: { token: token ?? '' } }, {
-      requestOptions: { ...publicRequest, headers: session ? { session } : undefined },
-    }),
+    ...apiQueryOptions(
+      reportPublicContract.dashboard,
+      { params: { token: token ?? '' } },
+      {
+        requestOptions: { ...publicRequest, headers: session ? { session } : undefined },
+      },
+    ),
     // 访问会话参与缓存身份：重新验密拿到新会话后必须换 key 回源，而契约 key 不含请求头
     queryKey: reportDashboardKeys.publicDashboard(token, session),
     enabled: enabled && !!token && !!session,
@@ -435,11 +525,16 @@ export function usePublicReportDashboardData(
   const body: DashboardDataBody = { filters, widgetQueries };
   return useQuery({
     queryKey: reportDashboardKeys.publicData(token, session, body),
-    queryFn: ({ signal }) => api(reportPublicContract.dashboardData, { params: { token: token ?? '' }, body }, {
-      ...publicRequest,
-      signal,
-      headers: session ? { session } : undefined,
-    }),
+    queryFn: ({ signal }) =>
+      api(
+        reportPublicContract.dashboardData,
+        { params: { token: token ?? '' }, body },
+        {
+          ...publicRequest,
+          signal,
+          headers: session ? { session } : undefined,
+        },
+      ),
     enabled: enabled && !!token && !!session,
   });
 }

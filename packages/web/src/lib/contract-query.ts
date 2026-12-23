@@ -53,23 +53,24 @@ export interface ApiCallOptions extends RequestOptions {
 }
 
 /** 无输入段的操作允许省略 input */
-type InputArgs<Op extends AnyOperation> = Record<never, never> extends InputOf<Op>
-  ? [input?: InputOf<Op>]
-  : [input: InputOf<Op>];
+type InputArgs<Op extends AnyOperation> =
+  Record<never, never> extends InputOf<Op> ? [input?: InputOf<Op>] : [input: InputOf<Op>];
 
 /** 只影响 URL 的输入段（params / query）；构造 URL 不需要 body */
-export type UrlInputOf<Op extends AnyOperation> =
-  (Op['params'] extends ParamsSchema ? { params: ShapeInput<Op['params']> } : EmptyInput) &
+export type UrlInputOf<Op extends AnyOperation> = (Op['params'] extends ParamsSchema
+  ? { params: ShapeInput<Op['params']> }
+  : EmptyInput) &
   (Op['query'] extends ParamsSchema ? { query: ShapeInput<Op['query']> } : EmptyInput);
 
-type UrlInputArgs<Op extends AnyOperation> = Record<never, never> extends UrlInputOf<Op>
-  ? [input?: UrlInputOf<Op>]
-  : [input: UrlInputOf<Op>];
+type UrlInputArgs<Op extends AnyOperation> =
+  Record<never, never> extends UrlInputOf<Op> ? [input?: UrlInputOf<Op>] : [input: UrlInputOf<Op>];
 
 /** 契约 `headers` 段的取值：请求头只能是可直接序列化的标量 */
 type HeaderValue = string | number | boolean | null | undefined;
 
-type LooseInput = { params?: Record<string, unknown>; query?: object; headers?: Record<string, HeaderValue>; body?: unknown } | undefined;
+type LooseInput =
+  | { params?: Record<string, unknown>; query?: object; headers?: Record<string, HeaderValue>; body?: unknown }
+  | undefined;
 
 /**
  * 契约操作 + 输入 → 完整 URL（含查询串）。只需要 params / query 段，
@@ -81,7 +82,10 @@ export function urlOf<Op extends AnyOperation>(op: Op, ...args: UrlInputArgs<Op>
 }
 
 /** 契约声明的业务请求头（输入 `headers` 段）合并到请求选项；未声明时原样返回 */
-function withContractHeaders(options: RequestOptions, headers: Record<string, HeaderValue> | undefined): RequestOptions {
+function withContractHeaders(
+  options: RequestOptions,
+  headers: Record<string, HeaderValue> | undefined,
+): RequestOptions {
   if (!headers) return options;
   const merged = new Headers(options.headers);
   for (const [name, value] of Object.entries(headers)) {
@@ -121,7 +125,10 @@ export async function api<Op extends AnyOperation>(
 
 const INPUT_KEYS = new Set(['params', 'query', 'headers', 'body']);
 
-function splitArgs<Op extends AnyOperation>(op: Op, args: unknown[]): [InputOf<Op> | undefined, ApiCallOptions | undefined] {
+function splitArgs<Op extends AnyOperation>(
+  op: Op,
+  args: unknown[],
+): [InputOf<Op> | undefined, ApiCallOptions | undefined] {
   // 第一个参数是输入（可能省略），第二个是选项；单参数时按键集合判定：
   // 含 params / query / body 即输入；只含 headers 时，契约声明了 headers 段才视为输入（否则是请求选项）
   const [first, second] = args;
@@ -172,9 +179,12 @@ export function apiQueryOptions<Op extends AnyOperation, TData = OutputOf<Op>>(
   });
 }
 
-function splitQueryArgs<Op extends AnyOperation, TData>(args: unknown[]): [InputOf<Op> | undefined, ApiQueryExtraOptions<Op, TData> | undefined] {
+function splitQueryArgs<Op extends AnyOperation, TData>(
+  args: unknown[],
+): [InputOf<Op> | undefined, ApiQueryExtraOptions<Op, TData> | undefined] {
   const [first, second] = args;
-  if (args.length >= 2) return [first as InputOf<Op> | undefined, second as ApiQueryExtraOptions<Op, TData> | undefined];
+  if (args.length >= 2)
+    return [first as InputOf<Op> | undefined, second as ApiQueryExtraOptions<Op, TData> | undefined];
   if (first && typeof first === 'object' && ('params' in first || 'query' in first || 'body' in first)) {
     return [first as InputOf<Op>, undefined];
   }
@@ -223,7 +233,8 @@ export function useApiMutation<Op extends AnyOperation, TVariables extends Input
   const qc = useQueryClient();
   const { invalidate, requestOptions, onSuccess, ...rest } = options;
   return useMutation<OutputOf<Op>, Error, TVariables>({
-    mutationFn: (variables) => api(op, ...([pickContractInput(variables), requestOptions] as unknown as [...InputArgs<Op>, ApiCallOptions?])),
+    mutationFn: (variables) =>
+      api(op, ...([pickContractInput(variables), requestOptions] as unknown as [...InputArgs<Op>, ApiCallOptions?])),
     onSuccess: (output, variables, onMutateResult, context) => {
       invalidate?.(qc, output, variables);
       return onSuccess?.(output, variables, onMutateResult, context);
@@ -250,7 +261,11 @@ type RemoveOp = AnyOperation & { method: 'delete' };
 // ─── 新增 / 编辑共用的保存 mutation ──────────────────────────────────────────
 
 type IdFromParams<Op> = Op extends AnyOperation
-  ? (Op['params'] extends ParamsSchema ? (ShapeInput<Op['params']> extends { id: infer TId } ? TId : number) : number)
+  ? Op['params'] extends ParamsSchema
+    ? ShapeInput<Op['params']> extends { id: infer TId }
+      ? TId
+      : number
+    : number
   : never;
 
 /**
@@ -272,7 +287,11 @@ export interface SaveMutationOptions<CreateOp extends WriteOp, UpdateOp extends 
   'mutationFn'
 > {
   /** 成功后的缓存失效 / 回填；`vars.id` 为 undefined 表示这次是新增。`onSuccess` 仍可用于业务副作用 */
-  invalidate?: (qc: QueryClient, saved: SaveOutput<CreateOp, UpdateOp>, vars: SaveVariables<IdFromParams<UpdateOp>, TValues>) => void;
+  invalidate?: (
+    qc: QueryClient,
+    saved: SaveOutput<CreateOp, UpdateOp>,
+    vars: SaveVariables<IdFromParams<UpdateOp>, TValues>,
+  ) => void;
   /** 同时作用于 create 与 update 两次调用 */
   requestOptions?: ApiCallOptions;
 }
@@ -287,21 +306,23 @@ export function useSaveMutation<
   CreateOp extends WriteOp,
   UpdateOp extends WriteOp,
   TValues = SaveValues<CreateOp> | SaveValues<UpdateOp>,
->(
-  createOp: CreateOp,
-  updateOp: UpdateOp,
-  options: SaveMutationOptions<CreateOp, UpdateOp, TValues> = {},
-) {
+>(createOp: CreateOp, updateOp: UpdateOp, options: SaveMutationOptions<CreateOp, UpdateOp, TValues> = {}) {
   const qc = useQueryClient();
   const { invalidate, requestOptions, onSuccess, ...rest } = options;
   return useMutation<SaveOutput<CreateOp, UpdateOp>, Error, SaveVariables<IdFromParams<UpdateOp>, TValues>>({
     mutationFn: ({ id, values }) => {
       if (id === undefined) {
         if (!createOp) throw new Error(`契约 ${updateOp?.basePath} 未声明 create 操作`);
-        return api(createOp, ...([{ body: values }, requestOptions] as unknown as [...InputArgs<CreateOp>, ApiCallOptions?]));
+        return api(
+          createOp,
+          ...([{ body: values }, requestOptions] as unknown as [...InputArgs<CreateOp>, ApiCallOptions?]),
+        );
       }
       if (!updateOp) throw new Error(`契约 ${createOp?.basePath} 未声明 update 操作`);
-      return api(updateOp, ...([{ params: { id }, body: values }, requestOptions] as unknown as [...InputArgs<UpdateOp>, ApiCallOptions?]));
+      return api(
+        updateOp,
+        ...([{ params: { id }, body: values }, requestOptions] as unknown as [...InputArgs<UpdateOp>, ApiCallOptions?]),
+      );
     },
     onSuccess: (saved, vars, onMutateResult, context) => {
       invalidate?.(qc, saved, vars);
@@ -336,12 +357,16 @@ export interface ResourceContract {
 type OpAt<C, K extends string> = K extends keyof C ? (C[K] extends AnyOperation ? C[K] : never) : never;
 type ListItemOf<C extends ResourceContract> = OutputOf<C['list']> extends { list: (infer T)[] } ? T : never;
 /** 实体类型：detail 的响应；未声明 detail 时取列表项 */
-type EntityOf<C extends ResourceContract> = [OpAt<C, 'detail'>] extends [never] ? ListItemOf<C> : OutputOf<OpAt<C, 'detail'>>;
+type EntityOf<C extends ResourceContract> = [OpAt<C, 'detail'>] extends [never]
+  ? ListItemOf<C>
+  : OutputOf<OpAt<C, 'detail'>>;
 type ListParamsOf<C extends ResourceContract> = NonNullable<QueryOf<C['list']>>;
 /** 资源主键类型：依次取 detail / update / remove 操作路径参数 `id`（数值主键为 number，UUID 主键为 string） */
 type IdOf<C extends ResourceContract> = [OpAt<C, 'detail'>] extends [never]
   ? [OpAt<C, 'update'>] extends [never]
-    ? [OpAt<C, 'remove'>] extends [never] ? number : IdFromParams<OpAt<C, 'remove'>>
+    ? [OpAt<C, 'remove'>] extends [never]
+      ? number
+      : IdFromParams<OpAt<C, 'remove'>>
     : IdFromParams<OpAt<C, 'update'>>
   : IdFromParams<OpAt<C, 'detail'>>;
 /**
@@ -349,7 +374,9 @@ type IdOf<C extends ResourceContract> = [OpAt<C, 'detail'>] extends [never]
  */
 type SaveValuesOf<C extends ResourceContract> = C['create'] extends AnyOperation
   ? SaveValues<C['create']>
-  : C['update'] extends AnyOperation ? SaveValues<C['update']> : never;
+  : C['update'] extends AnyOperation
+    ? SaveValues<C['update']>
+    : never;
 type LookupOf<C extends ResourceContract> = C['all'] extends AnyOperation ? OutputOf<C['all']> : never;
 
 export interface ResourceQueryKeys<TListParams, TId = number> {
@@ -401,9 +428,10 @@ export function createResourceQueries<const C extends ResourceContract>(
     all: prefix,
     lists: contractKey(contract.list),
     list: (params) => contractKey(contract.list, { query: params } as unknown as InputOf<C['list']>),
-    detail: (id) => (contract.detail
-      ? contractKey(contract.detail, { params: { id } } as unknown as InputOf<DetailOp>)
-      : [...prefix, 'detail', id]),
+    detail: (id) =>
+      contract.detail
+        ? contractKey(contract.detail, { params: { id } } as unknown as InputOf<DetailOp>)
+        : [...prefix, 'detail', id],
     lookup: contract.all ? contractKey(contract.all) : [...prefix, 'all'],
   };
   const call = <Op extends AnyOperation>(op: Op, input?: InputOf<Op>) =>
@@ -418,7 +446,8 @@ export function createResourceQueries<const C extends ResourceContract>(
   function useList(params: ListParamsOf<C>, enabled = true) {
     return useQuery({
       queryKey: keys.list(params),
-      queryFn: () => call(contract.list, { query: params } as unknown as InputOf<C['list']>) as Promise<PageOf<EntityOf<C>>>,
+      queryFn: () =>
+        call(contract.list, { query: params } as unknown as InputOf<C['list']>) as Promise<PageOf<EntityOf<C>>>,
       // 翻页 / 改条件时保留上一页数据，避免表格闪空
       placeholderData: keepPreviousData,
       staleTime: listStaleTime,

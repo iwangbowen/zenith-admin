@@ -28,7 +28,11 @@ export function HotkeyKbd({
   const binding = appHotkey.hotkey;
   if (!binding) return null;
   if (mode === 'hint' && !hintVisible) return null;
-  return <kbd className={className} style={KBD_STYLE}>{formatForDisplay(binding)}</kbd>;
+  return (
+    <kbd className={className} style={KBD_STYLE}>
+      {formatForDisplay(binding)}
+    </kbd>
+  );
 }
 
 export default HotkeyKbd;

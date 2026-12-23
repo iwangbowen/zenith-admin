@@ -31,9 +31,23 @@ export default function LevelsPage() {
   return (
     <>
       {/* Hero */}
-      <section style={{ background: 'linear-gradient(135deg, #d97706, #f59e0b)', padding: '72px 40px', textAlign: 'center' }}>
+      <section
+        style={{ background: 'linear-gradient(135deg, #d97706, #f59e0b)', padding: '72px 40px', textAlign: 'center' }}
+      >
         <div style={{ maxWidth: 600, margin: '0 auto' }}>
-          <div style={{ width: 64, height: 64, borderRadius: '50%', background: 'rgba(255,255,255,0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 20px', color: '#fff' }}>
+          <div
+            style={{
+              width: 64,
+              height: 64,
+              borderRadius: '50%',
+              background: 'rgba(255,255,255,0.15)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              margin: '0 auto 20px',
+              color: '#fff',
+            }}
+          >
             <Crown size={32} />
           </div>
           <h1 style={{ color: '#fff', fontSize: 36, fontWeight: 700, margin: '0 0 12px' }}>等级体系</h1>
@@ -51,30 +65,83 @@ export default function LevelsPage() {
             <p className="mc-section-sub">查看当前的等级要求和已配置的权益。</p>
           </div>
           {levelsQuery.isLoading ? (
-            <div style={{ textAlign: 'center', padding: 60 }}><Spin size="large" /></div>
+            <div style={{ textAlign: 'center', padding: 60 }}>
+              <Spin size="large" />
+            </div>
           ) : (
-            <div className="auto-grid" style={{ ['--auto-grid-min' as string]: '220px', ['--auto-grid-cols' as string]: Math.min(levels.length || 1, 4), ['--auto-grid-gap' as string]: '20px' }}>
+            <div
+              className="auto-grid"
+              style={{
+                ['--auto-grid-min' as string]: '220px',
+                ['--auto-grid-cols' as string]: Math.min(levels.length || 1, 4),
+                ['--auto-grid-gap' as string]: '20px',
+              }}
+            >
               {levels.map((level, index) => {
                 const palette = LEVEL_PALETTE[index % LEVEL_PALETTE.length];
                 return (
-                  <div key={level.id} style={{ border: `2px solid ${palette.color}40`, borderRadius: 12, overflow: 'hidden' }}>
+                  <div
+                    key={level.id}
+                    style={{ border: `2px solid ${palette.color}40`, borderRadius: 12, overflow: 'hidden' }}
+                  >
                     <div style={{ background: palette.bg, padding: '24px 20px', textAlign: 'center' }}>
-                      <div style={{ width: 56, height: 56, borderRadius: '50%', background: palette.color, display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 12px' }}>
+                      <div
+                        style={{
+                          width: 56,
+                          height: 56,
+                          borderRadius: '50%',
+                          background: palette.color,
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          margin: '0 auto 12px',
+                        }}
+                      >
                         <Crown size={24} color="#fff" />
                       </div>
                       <div style={{ fontSize: 18, fontWeight: 700, color: palette.color }}>{level.name}</div>
-                      {level.description && <div style={{ fontSize: 12, color: '#6b7280', marginTop: 4 }}>{level.description}</div>}
+                      {level.description && (
+                        <div style={{ fontSize: 12, color: '#6b7280', marginTop: 4 }}>{level.description}</div>
+                      )}
                     </div>
-                    <div style={{ padding: '12px 20px', background: '#fff', borderBottom: `1px solid ${palette.color}20`, fontSize: 12, color: '#6b7280', textAlign: 'center' }}>
+                    <div
+                      style={{
+                        padding: '12px 20px',
+                        background: '#fff',
+                        borderBottom: `1px solid ${palette.color}20`,
+                        fontSize: 12,
+                        color: '#6b7280',
+                        textAlign: 'center',
+                      }}
+                    >
                       {level.growthThreshold > 0 ? `成长值满 ${level.growthThreshold.toLocaleString()}` : '注册即得'}
                     </div>
                     <div style={{ padding: '16px 20px', background: '#fff' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 8, fontSize: 13, color: 'var(--m-text)' }}>
+                      <div
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 6,
+                          marginBottom: 8,
+                          fontSize: 13,
+                          color: 'var(--m-text)',
+                        }}
+                      >
                         <Zap size={12} color={palette.color} style={{ flexShrink: 0 }} />
                         {discountText(level.discount)}
                       </div>
                       {level.benefits.map((perk) => (
-                        <div key={perk} style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 8, fontSize: 13, color: 'var(--m-text)' }}>
+                        <div
+                          key={perk}
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: 6,
+                            marginBottom: 8,
+                            fontSize: 13,
+                            color: 'var(--m-text)',
+                          }}
+                        >
                           <Zap size={12} color={palette.color} style={{ flexShrink: 0 }} />
                           {perk}
                         </div>
@@ -94,12 +161,20 @@ export default function LevelsPage() {
           <div style={{ textAlign: 'center' }}>
             <h2 style={{ color: '#fff', fontSize: 26, fontWeight: 700, margin: '0 0 12px' }}>注册会员</h2>
             <div style={{ display: 'flex', gap: 12, justifyContent: 'center' }}>
-              <Button size="large" theme="solid" onClick={openRegister}
-                style={{ background: '#fff', color: 'var(--m-primary)', fontWeight: 600 }}>
+              <Button
+                size="large"
+                theme="solid"
+                onClick={openRegister}
+                style={{ background: '#fff', color: 'var(--m-primary)', fontWeight: 600 }}
+              >
                 立即注册
               </Button>
-              <Button size="large" theme="borderless" onClick={() => navigate('/features')}
-                style={{ color: '#fff', border: '1px solid rgba(255,255,255,0.5)' }}>
+              <Button
+                size="large"
+                theme="borderless"
+                onClick={() => navigate('/features')}
+                style={{ color: '#fff', border: '1px solid rgba(255,255,255,0.5)' }}
+              >
                 查看全部特权
               </Button>
             </div>

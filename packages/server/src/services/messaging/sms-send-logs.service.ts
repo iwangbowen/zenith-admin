@@ -33,25 +33,29 @@ export async function listSmsSendLogs(q: QueryOutputOf<typeof smsSendLogContract
     page: q.page,
     pageSize: q.pageSize,
     count: () => db.$count(smsSendLogs, where),
-    rows: () => withPagination(
-      db.select({
-        log: smsSendLogs,
-        templateName: smsTemplates.name,
-        configName: smsConfigs.name,
-        username: users.username,
-      })
-        .from(smsSendLogs)
-        .leftJoin(smsTemplates, eq(smsSendLogs.templateId, smsTemplates.id))
-        .leftJoin(smsConfigs, eq(smsSendLogs.configId, smsConfigs.id))
-        .leftJoin(users, eq(smsSendLogs.userId, users.id))
-        .where(where)
-        .orderBy(...(q.sortBy
-          ? [q.sortOrder === 'asc' ? asc(smsSendLogs[q.sortBy]) : desc(smsSendLogs[q.sortBy]), desc(smsSendLogs.id)]
-          : [desc(smsSendLogs.id)]))
-        .$dynamic(),
-      q.page,
-      q.pageSize,
-    ),
+    rows: () =>
+      withPagination(
+        db
+          .select({
+            log: smsSendLogs,
+            templateName: smsTemplates.name,
+            configName: smsConfigs.name,
+            username: users.username,
+          })
+          .from(smsSendLogs)
+          .leftJoin(smsTemplates, eq(smsSendLogs.templateId, smsTemplates.id))
+          .leftJoin(smsConfigs, eq(smsSendLogs.configId, smsConfigs.id))
+          .leftJoin(users, eq(smsSendLogs.userId, users.id))
+          .where(where)
+          .orderBy(
+            ...(q.sortBy
+              ? [q.sortOrder === 'asc' ? asc(smsSendLogs[q.sortBy]) : desc(smsSendLogs[q.sortBy]), desc(smsSendLogs.id)]
+              : [desc(smsSendLogs.id)]),
+          )
+          .$dynamic(),
+        q.page,
+        q.pageSize,
+      ),
     map: (r) => ({
       id: r.log.id,
       configId: r.log.configId,
@@ -78,7 +82,11 @@ export async function listSmsSendLogs(q: QueryOutputOf<typeof smsSendLogContract
 
 export async function getSmsSendLog(id: number) {
   return requireFirstRow(
-    db.select().from(smsSendLogs).where(and(eq(smsSendLogs.id, id), tenantScope(smsSendLogs))).limit(1),
+    db
+      .select()
+      .from(smsSendLogs)
+      .where(and(eq(smsSendLogs.id, id), tenantScope(smsSendLogs)))
+      .limit(1),
     '发送记录不存在',
   );
 }
@@ -99,7 +107,9 @@ export async function sendSms(input: SendSmsInput, source: SendSource = 'manual'
     throw new HTTPException(500, { message: '未配置默认短信服务商' });
   }
   if (config.provider !== template.provider) {
-    throw new HTTPException(400, { message: `默认短信配置（${config.provider}）与模板服务商（${template.provider}）不匹配` });
+    throw new HTTPException(400, {
+      message: `默认短信配置（${config.provider}）与模板服务商（${template.provider}）不匹配`,
+    });
   }
   const variables = input.variables ?? {};
   const renderedContent = renderTemplate(template.content, variables);
@@ -108,27 +118,34 @@ export async function sendSms(input: SendSmsInput, source: SendSource = 'manual'
   const tenantId = currentCreateTenantId();
 
   // 先写一条 pending 日志
-  const [pending] = await db.insert(smsSendLogs).values({
-    configId: config.id,
-    templateId: template.id,
-    provider: config.provider,
-    phone: input.phone,
-    content: renderedContent,
-    status: 'pending',
-    source,
-    userId: me.userId,
-    ip: ip ?? null,
-    tenantId,
-  }).returning();
+  const [pending] = await db
+    .insert(smsSendLogs)
+    .values({
+      configId: config.id,
+      templateId: template.id,
+      provider: config.provider,
+      phone: input.phone,
+      content: renderedContent,
+      status: 'pending',
+      source,
+      userId: me.userId,
+      ip: ip ?? null,
+      tenantId,
+    })
+    .returning();
 
   const result = await sendSmsByProvider({ config, template, phone: input.phone, variables, renderedContent });
 
-  const [updated] = await db.update(smsSendLogs).set({
-    status: result.success ? 'success' : 'failed',
-    bizId: result.bizId,
-    errorMsg: result.errorMsg,
-    sentAt: new Date(),
-  }).where(eq(smsSendLogs.id, pending.id)).returning();
+  const [updated] = await db
+    .update(smsSendLogs)
+    .set({
+      status: result.success ? 'success' : 'failed',
+      bizId: result.bizId,
+      errorMsg: result.errorMsg,
+      sentAt: new Date(),
+    })
+    .where(eq(smsSendLogs.id, pending.id))
+    .returning();
 
   return {
     logId: updated.id,

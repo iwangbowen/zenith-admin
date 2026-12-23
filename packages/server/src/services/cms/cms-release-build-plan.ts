@@ -18,14 +18,13 @@ export function cmsStaticBuildResumeAfterKey(checkpoint: TaskRunContext['checkpo
   return typeof checkpoint?.lastKey === 'string' ? checkpoint.lastKey : null;
 }
 
-export function reportCmsStaticBuildProgress(
-  ctx: Pick<TaskRunContext, 'progress'>,
-  progress: FullBuildProgress,
-) {
-  return withoutDbExecutor(() => ctx.progress({
-    processed: progress.processed,
-    total: progress.total,
-    note: progress.note,
-    checkpoint: { ...progress.checkpoint },
-  }));
+export function reportCmsStaticBuildProgress(ctx: Pick<TaskRunContext, 'progress'>, progress: FullBuildProgress) {
+  return withoutDbExecutor(() =>
+    ctx.progress({
+      processed: progress.processed,
+      total: progress.total,
+      note: progress.note,
+      checkpoint: { ...progress.checkpoint },
+    }),
+  );
 }

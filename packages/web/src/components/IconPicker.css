@@ -9,7 +9,9 @@
   border-radius: var(--semi-border-radius-small);
   background: var(--semi-color-fill-0);
   cursor: pointer;
-  transition: border-color 0.15s, box-shadow 0.15s;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
   user-select: none;
   min-width: 0;
   width: 100%;
@@ -101,7 +103,10 @@
   background: transparent;
   color: var(--semi-color-text-1);
   cursor: pointer;
-  transition: background 0.12s, color 0.12s, border-color 0.12s;
+  transition:
+    background 0.12s,
+    color 0.12s,
+    border-color 0.12s;
   padding: 0;
   line-height: 1;
 }

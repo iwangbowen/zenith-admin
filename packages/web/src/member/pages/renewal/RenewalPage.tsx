@@ -5,7 +5,15 @@ import { BadgeCheck, CalendarClock, Repeat, ShieldCheck } from 'lucide-react';
 import { MemberPage } from '../../components/MemberPage';
 import MemberVipPurchase from '../../components/MemberVipPurchase';
 import { formatYuan } from '../../utils/format';
-import { useMemberPaymentOptions, useMyRenewal, useMyVipStatus, useRenewalPlans, useRenewNow, useSignRenewal, useTerminateRenewal } from '../../hooks/queries';
+import {
+  useMemberPaymentOptions,
+  useMyRenewal,
+  useMyVipStatus,
+  useRenewalPlans,
+  useRenewNow,
+  useSignRenewal,
+  useTerminateRenewal,
+} from '../../hooks/queries';
 import type { MemberRenewalPlan } from '@zenith/shared/member';
 import { PAYMENT_CONTRACT_STATUS_LABELS, PAYMENT_DEDUCT_PERIOD_LABELS } from '@zenith/shared/payment';
 import { confirmDanger } from '@/utils/confirm';
@@ -59,7 +67,8 @@ export default function RenewalPage() {
           if (!applicationId || !payMethod) throw new Error('当前没有可用的自动续费方式');
           const res = await signMutation.mutateAsync({ body: { applicationId, planId: plan.id, payMethod } });
           if (res.firstDeduct?.deductStatus === 'success') Toast.success('开通成功，首期已扣款');
-          else if (res.firstDeduct?.deductStatus === 'failed') Toast.warning(`开通成功，首期扣款失败：${res.firstDeduct.failReason ?? '稍后将自动重试'}`);
+          else if (res.firstDeduct?.deductStatus === 'failed')
+            Toast.warning(`开通成功，首期扣款失败：${res.firstDeduct.failReason ?? '稍后将自动重试'}`);
           else Toast.success('开通成功');
         } finally {
           setSigningPlanId(null);
@@ -84,7 +93,10 @@ export default function RenewalPage() {
   const handleRenewNow = () => {
     Modal.confirm({
       title: '立即续费一期？',
-      content: contract?.planAmount != null ? `将立即扣款 ${formatYuan(contract.planAmount)} 并顺延有效期` : '将按签约计划立即扣款一期',
+      content:
+        contract?.planAmount != null
+          ? `将立即扣款 ${formatYuan(contract.planAmount)} 并顺延有效期`
+          : '将按签约计划立即扣款一期',
       onOk: async () => {
         if (applicationId == null) return;
         const res = await renewNowMutation.mutateAsync({ query: { applicationId } });
@@ -98,7 +110,9 @@ export default function RenewalPage() {
   if (renewalQuery.isLoading) {
     return (
       <MemberPage title="自动续费">
-        <div className="m-loading-wrap"><Spin size="large" /></div>
+        <div className="m-loading-wrap">
+          <Spin size="large" />
+        </div>
       </MemberPage>
     );
   }
@@ -112,20 +126,41 @@ export default function RenewalPage() {
           value={applicationId}
           placeholder="请选择支付应用"
           loading={paymentOptionsQuery.isFetching}
-          optionList={paymentOptions.filter((option) => option.deductMethods.length > 0).map((option) => ({ value: option.id, label: option.name }))}
+          optionList={paymentOptions
+            .filter((option) => option.deductMethods.length > 0)
+            .map((option) => ({ value: option.id, label: option.name }))}
           onChange={(value) => setApplicationId(value as number)}
           style={{ width: 240 }}
         />
-        {selectedApplication && deductMethods.length > 0 && <span style={{ color: 'var(--m-text-secondary)', fontSize: 12 }}>可用方式：{deductMethods.map((method) => method.label).join('、')}</span>}
+        {selectedApplication && deductMethods.length > 0 && (
+          <span style={{ color: 'var(--m-text-secondary)', fontSize: 12 }}>
+            可用方式：{deductMethods.map((method) => method.label).join('、')}
+          </span>
+        )}
       </div>
       {/* VIP 状态卡 */}
       <div style={{ ...cardStyle, display: 'flex', alignItems: 'center', gap: 14 }}>
-        <div style={{ width: 44, height: 44, borderRadius: 12, background: 'var(--m-primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+        <div
+          style={{
+            width: 44,
+            height: 44,
+            borderRadius: 12,
+            background: 'var(--m-primary)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            flexShrink: 0,
+          }}
+        >
           <BadgeCheck size={24} color="#fff" />
         </div>
         <div style={{ flex: 1 }}>
           <div style={{ fontSize: 16, fontWeight: 600, marginBottom: 4 }}>
-            {vipStatus?.vipStatus === 'active' ? 'VIP 会员' : vipStatus?.vipStatus === 'expired' ? 'VIP 已到期' : '尚未开通 VIP'}
+            {vipStatus?.vipStatus === 'active'
+              ? 'VIP 会员'
+              : vipStatus?.vipStatus === 'expired'
+                ? 'VIP 已到期'
+                : '尚未开通 VIP'}
           </div>
           <div style={{ fontSize: 13, color: 'var(--m-text-secondary)' }}>
             {vipStatus?.vipExpireAt ? `有效期至 ${vipStatus.vipExpireAt}` : '开通后可使用 VIP 权益'}
@@ -141,16 +176,23 @@ export default function RenewalPage() {
       {pending ? (
         <div style={cardStyle}>
           <p>自动续费协议正在确认，请稍后刷新。</p>
-          <Button loading={renewalQuery.isFetching} onClick={() => void renewalQuery.refetch()}>刷新协议状态</Button>
+          <Button loading={renewalQuery.isFetching} onClick={() => void renewalQuery.refetch()}>
+            刷新协议状态
+          </Button>
         </div>
       ) : active && contract ? (
         <div style={cardStyle}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 15, fontWeight: 600, marginBottom: 12 }}>
+          <div
+            style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 15, fontWeight: 600, marginBottom: 12 }}
+          >
             <Repeat size={16} color="var(--m-primary)" />
             当前续费计划
           </div>
           <div style={{ fontSize: 14, lineHeight: 2 }}>
-            <div>计划：{contract.planName ?? '-'}（{contract.planPeriod ? PAYMENT_DEDUCT_PERIOD_LABELS[contract.planPeriod] : '-'}）</div>
+            <div>
+              计划：{contract.planName ?? '-'}（
+              {contract.planPeriod ? PAYMENT_DEDUCT_PERIOD_LABELS[contract.planPeriod] : '-'}）
+            </div>
             <div>每期金额：{contract.planAmount != null ? formatYuan(contract.planAmount) : '-'}</div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
               <CalendarClock size={14} color="var(--m-text-secondary)" />
@@ -171,26 +213,48 @@ export default function RenewalPage() {
         </div>
       ) : (
         <div style={cardStyle}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 15, fontWeight: 600, marginBottom: 12 }}>
+          <div
+            style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 15, fontWeight: 600, marginBottom: 12 }}
+          >
             <ShieldCheck size={16} color="var(--m-primary)" />
             选择续费计划
           </div>
           {plansQuery.isLoading ? (
-            <div className="m-loading-wrap"><Spin /></div>
+            <div className="m-loading-wrap">
+              <Spin />
+            </div>
           ) : plans.length === 0 ? (
             <div style={{ fontSize: 13, color: 'var(--m-text-secondary)' }}>暂无可用续费计划</div>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               {plans.map((plan) => (
-                <div key={plan.id} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px', borderRadius: 10, border: '1px solid var(--m-border)' }}>
+                <div
+                  key={plan.id}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 12,
+                    padding: '12px 14px',
+                    borderRadius: 10,
+                    border: '1px solid var(--m-border)',
+                  }}
+                >
                   <div style={{ flex: 1 }}>
                     <div style={{ fontSize: 14, fontWeight: 600 }}>{plan.name}</div>
                     <div style={{ fontSize: 12, color: 'var(--m-text-secondary)', marginTop: 2 }}>
                       {periodText(plan)}自动扣款{plan.remark ? ` · ${plan.remark}` : ''}
                     </div>
                   </div>
-                  <div style={{ fontSize: 15, fontWeight: 600, color: 'var(--m-primary)' }}>{formatYuan(plan.amount)}</div>
-                  <Button theme="solid" type="primary" size="small" loading={signingPlanId === plan.id && signMutation.isPending} onClick={() => handleSign(plan)}>
+                  <div style={{ fontSize: 15, fontWeight: 600, color: 'var(--m-primary)' }}>
+                    {formatYuan(plan.amount)}
+                  </div>
+                  <Button
+                    theme="solid"
+                    type="primary"
+                    size="small"
+                    loading={signingPlanId === plan.id && signMutation.isPending}
+                    onClick={() => handleSign(plan)}
+                  >
                     开通
                   </Button>
                 </div>
@@ -209,7 +273,16 @@ export default function RenewalPage() {
           <div style={{ fontSize: 15, fontWeight: 600, marginBottom: 12 }}>续费记录</div>
           <div style={{ display: 'flex', flexDirection: 'column' }}>
             {info?.renewals.map((r) => (
-              <div key={r.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 0', borderBottom: '1px solid var(--m-border)' }}>
+              <div
+                key={r.id}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  padding: '10px 0',
+                  borderBottom: '1px solid var(--m-border)',
+                }}
+              >
                 <div>
                   <div style={{ fontSize: 13, fontWeight: 500 }}>续费成功 · {formatYuan(r.amount)}</div>
                   <div style={{ fontSize: 12, color: 'var(--m-text-secondary)', marginTop: 2 }}>{r.createdAt}</div>

@@ -46,8 +46,8 @@ export function normalCdf(z: number): number {
 // -86.50532032941678 与下方 √(2π) 均写成 JS 双精度的精确可表示值，
 // 教科书里的十进制写法会触发 no-loss-of-precision（其双精度值与本处完全一致）
 const LANCZOS = [
-  76.18009172947146, -86.50532032941678, 24.01409824083091,
-  -1.231739572450155, 0.1208650973866179e-2, -0.5395239384953e-5,
+  76.18009172947146, -86.50532032941678, 24.01409824083091, -1.231739572450155, 0.1208650973866179e-2,
+  -0.5395239384953e-5,
 ];
 
 /** √(2π)，Lanczos 公式的归一化常数 */
@@ -150,12 +150,13 @@ export function twoProportionZTest(
   const unpooledSe = Math.sqrt((p1 * (1 - p1)) / controlExposures + (p2 * (1 - p2)) / variantExposures);
   const margin = Z_ALPHA_HALF * unpooledSe;
 
-  const normalApproxValid = Math.min(
-    controlConversions,
-    controlExposures - controlConversions,
-    variantConversions,
-    variantExposures - variantConversions,
-  ) >= MIN_SUCCESS_FAILURE;
+  const normalApproxValid =
+    Math.min(
+      controlConversions,
+      controlExposures - controlConversions,
+      variantConversions,
+      variantExposures - variantConversions,
+    ) >= MIN_SUCCESS_FAILURE;
 
   return {
     pValue: Math.min(1, Math.max(0, pValue)),

@@ -6,8 +6,6 @@ import { mountCrud } from '../_crud';
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 
-mountCrud(router, paymentRiskRuleContract,
-  paymentRiskRuleService,
-);
+mountCrud(router, paymentRiskRuleContract, paymentRiskRuleService);
 
 export default router;

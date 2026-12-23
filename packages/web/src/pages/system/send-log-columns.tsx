@@ -6,7 +6,12 @@ import { SEND_SOURCE_OPTIONS as SOURCE_OPTIONS } from './send-log-constants';
 import { SendStatusTag } from './send-log-ui';
 
 export function sendLogSourceColumn<T extends Data = Data>(): ColumnProps<T> {
-  return { title: '来源', dataIndex: 'source', width: 90, render: (v: string) => SOURCE_OPTIONS.find((s) => s.value === v)?.label ?? v };
+  return {
+    title: '来源',
+    dataIndex: 'source',
+    width: 90,
+    render: (v: string) => SOURCE_OPTIONS.find((s) => s.value === v)?.label ?? v,
+  };
 }
 
 export function sendLogOperatorColumn<T extends Data = Data>(): ColumnProps<T> {
@@ -18,5 +23,11 @@ export function sendLogErrorColumn<T extends Data = Data>(): ColumnProps<T> {
 }
 
 export function sendLogStatusColumn<T extends Data = Data>(): ColumnProps<T> {
-  return { title: '状态', dataIndex: 'status', width: 90, fixed: 'right', render: (v: SendStatus) => <SendStatusTag value={v} /> };
+  return {
+    title: '状态',
+    dataIndex: 'status',
+    width: 90,
+    fixed: 'right',
+    render: (v: SendStatus) => <SendStatusTag value={v} />,
+  };
 }

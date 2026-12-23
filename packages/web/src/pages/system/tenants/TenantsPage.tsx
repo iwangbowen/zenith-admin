@@ -28,7 +28,9 @@ import { useListPage } from '@/hooks/useListPage';
 import { EditFormSheet } from '@/components/EditFormModal';
 
 /** 租户表单值：`expireAt` 在表单里是 Date，提交前由 beforeSave 转成接口格式；记录里的 null 在提交时归一为未填 */
-interface TenantFormValues extends Partial<Omit<CreateTenantInput, 'expireAt' | 'contactName' | 'contactPhone' | 'logo' | 'remark'>> {
+interface TenantFormValues extends Partial<
+  Omit<CreateTenantInput, 'expireAt' | 'contactName' | 'contactPhone' | 'logo' | 'remark'>
+> {
   expireAt?: Date | string | null;
   contactName?: string | null;
   contactPhone?: string | null;
@@ -55,7 +57,9 @@ export default function TenantsPage() {
     defaults: { status: 'enabled' },
     beforeSave: (rawValues) => {
       const control = sensitiveFieldsRef.current;
-      const values = (control ? control.strip(rawValues as unknown as Record<string, unknown>) : rawValues) as TenantFormValues;
+      const values = (
+        control ? control.strip(rawValues as unknown as Record<string, unknown>) : rawValues
+      ) as TenantFormValues;
       const payload: Partial<CreateTenantInput> = {
         ...values,
         contactName: values.contactName ?? undefined,
@@ -74,7 +78,11 @@ export default function TenantsPage() {
     },
   });
   const editingTenant = tenantModal.editing;
-  const sensitiveFields = useSensitiveFormFields<Tenant>({ entity: 'Tenant', fields: ['contactPhone'], record: editingTenant });
+  const sensitiveFields = useSensitiveFormFields<Tenant>({
+    entity: 'Tenant',
+    fields: ['contactPhone'],
+    record: editingTenant,
+  });
   sensitiveFieldsRef.current = sensitiveFields;
 
   const packageOptionsQuery = useAllTenantPackages();
@@ -83,15 +91,20 @@ export default function TenantsPage() {
   const [statsTenant, setStatsTenant] = useState<Tenant | null>(null);
   const statsQuery = useTenantStats(statsTenant?.id, statsVisible);
   const stats = statsQuery.data ?? null;
-  const statsUserPercent = stats?.maxUsers && stats.maxUsers > 0
-    ? Math.min(100, Math.round((stats.userCount / stats.maxUsers) * 100))
-    : 0;
+  const statsUserPercent =
+    stats?.maxUsers && stats.maxUsers > 0 ? Math.min(100, Math.round((stats.userCount / stats.maxUsers) * 100)) : 0;
 
   const toggleStatusMutation = useSaveTenant();
   const deleteMutation = useDeleteTenants();
   const status = useStatusToggle<Tenant>({
-    toggle: (tenant, enabled) => toggleStatusMutation.mutateAsync({ id: tenant.id, values: { status: enabled ? 'enabled' : 'disabled' } }),
-    confirmDisable: (tenant) => ({ danger: true, title: `确认禁用租户「${tenant.name}」？`, content: '禁用后该租户下的用户将无法登录。', okText: '确认禁用' }),
+    toggle: (tenant, enabled) =>
+      toggleStatusMutation.mutateAsync({ id: tenant.id, values: { status: enabled ? 'enabled' : 'disabled' } }),
+    confirmDisable: (tenant) => ({
+      danger: true,
+      title: `确认禁用租户「${tenant.name}」？`,
+      content: '禁用后该租户下的用户将无法登录。',
+      okText: '确认禁用',
+    }),
     disabled: !hasPermission('system:tenant:update'),
   });
 
@@ -103,20 +116,28 @@ export default function TenantsPage() {
       okText: '我已保存',
       content: (
         <div style={{ lineHeight: 2 }}>
-          <div>用户名：<strong>{admin.username}</strong></div>
-          <div>邮箱：<strong>{admin.email}</strong></div>
+          <div>
+            用户名：<strong>{admin.username}</strong>
+          </div>
+          <div>
+            邮箱：<strong>{admin.email}</strong>
+          </div>
           <div>
             初始密码：<strong style={{ fontFamily: 'monospace' }}>{admin.password}</strong>
             <Button
               size="small"
               theme="borderless"
               style={{ marginLeft: 8 }}
-              onClick={() => { void copyTextWithToast(admin.password); }}
+              onClick={() => {
+                void copyTextWithToast(admin.password);
+              }}
             >
               复制
             </Button>
           </div>
-          <div style={{ color: 'var(--semi-color-warning)', marginTop: 8 }}>初始密码仅此一次展示，请妥善保存并及时修改。</div>
+          <div style={{ color: 'var(--semi-color-warning)', marginTop: 8 }}>
+            初始密码仅此一次展示，请妥善保存并及时修改。
+          </div>
         </div>
       ),
     });
@@ -131,12 +152,18 @@ export default function TenantsPage() {
     if (days === null) return '永不过期';
     if (days < 0) return <Tag color="red">已过期 {-days} 天</Tag>;
     if (days <= 7) return <Tag color="orange">剩 {days} 天</Tag>;
-    return <span>剩 {days} 天{expireAt ? `（${expireAt}）` : ''}</span>;
+    return (
+      <span>
+        剩 {days} 天{expireAt ? `（${expireAt}）` : ''}
+      </span>
+    );
   }
 
   const operationColumn = useCrudOperationColumn<Tenant>({
     permission: 'system:tenant',
-    edit: (row) => { tenantModal.openEdit(row); },
+    edit: (row) => {
+      tenantModal.openEdit(row);
+    },
     remove: deleteMutation,
     title: '确认删除此租户？',
     content: '删除后该租户下的所有数据将不可访问',
@@ -144,7 +171,9 @@ export default function TenantsPage() {
       {
         key: 'stats',
         label: '概览',
-        onClick: () => { void openStats(row); },
+        onClick: () => {
+          void openStats(row);
+        },
       },
     ],
     width: 210,
@@ -155,12 +184,28 @@ export default function TenantsPage() {
     { title: '租户名称', dataIndex: 'name', minWidth: 160, render: renderEllipsis },
     { title: '租户编码', dataIndex: 'code', width: 140, render: renderEllipsis },
     { title: '联系人', dataIndex: 'contactName', width: 120, render: renderEllipsis },
-    { title: '联系电话', dataIndex: 'contactPhone', width: 160, render: (v: string | null | undefined, record: Tenant) => <SensitiveText entity="Tenant" id={record.id} field="contactPhone" value={v} /> },
-    { title: '用户数', dataIndex: 'userCount', width: 120, align: 'right', render: (v: number | undefined, record: Tenant) => {
+    {
+      title: '联系电话',
+      dataIndex: 'contactPhone',
+      width: 160,
+      render: (v: string | null | undefined, record: Tenant) => (
+        <SensitiveText entity="Tenant" id={record.id} field="contactPhone" value={v} />
+      ),
+    },
+    {
+      title: '用户数',
+      dataIndex: 'userCount',
+      width: 120,
+      align: 'right',
+      render: (v: number | undefined, record: Tenant) => {
         const used = v ?? 0;
         const max = record.maxUsers;
         if (max == null) return <span>{used} / 不限</span>;
-        return <span>{used} / {max}</span>;
+        return (
+          <span>
+            {used} / {max}
+          </span>
+        );
       },
     },
     { title: '套餐', dataIndex: 'packageName', width: 140, render: (v) => renderEllipsis(v || '未分配') },
@@ -181,18 +226,26 @@ export default function TenantsPage() {
         actionTitle="租户操作"
       />
 
-      <ConfigurableTable<Tenant>
-        columns={columns}
-        {...tableProps}
-      />
+      <ConfigurableTable<Tenant> columns={columns} {...tableProps} />
 
       <EditFormSheet modal={tenantModal} width={660}>
         <Row gutter={16}>
           <Col span={12}>
-            <Form.Input field="name" label="租户名称" placeholder="请输入租户名称" rules={[{ required: true, message: '请输入租户名称' }]} />
+            <Form.Input
+              field="name"
+              label="租户名称"
+              placeholder="请输入租户名称"
+              rules={[{ required: true, message: '请输入租户名称' }]}
+            />
           </Col>
           <Col span={12}>
-            <Form.Input field="code" label="租户编码" placeholder="请输入租户编码" rules={[{ required: true, message: '请输入租户编码' }]} disabled={!!editingTenant} />
+            <Form.Input
+              field="code"
+              label="租户编码"
+              placeholder="请输入租户编码"
+              rules={[{ required: true, message: '请输入租户编码' }]}
+              disabled={!!editingTenant}
+            />
           </Col>
         </Row>
         <Row gutter={16}>
@@ -200,12 +253,23 @@ export default function TenantsPage() {
             <Form.Input field="contactName" label="联系人" placeholder="请输入联系人" />
           </Col>
           <Col span={12}>
-            <SensitiveFormInput control={sensitiveFields} field="contactPhone" label="联系电话" placeholder="请输入联系电话" />
+            <SensitiveFormInput
+              control={sensitiveFields}
+              field="contactPhone"
+              label="联系电话"
+              placeholder="请输入联系电话"
+            />
           </Col>
         </Row>
         <Row gutter={16}>
           <Col span={12}>
-            <Form.InputNumber field="maxUsers" label="最大用户数" min={1} placeholder="不填则不限" style={{ width: '100%' }} />
+            <Form.InputNumber
+              field="maxUsers"
+              label="最大用户数"
+              min={1}
+              placeholder="不填则不限"
+              style={{ width: '100%' }}
+            />
           </Col>
           <Col span={12}>
             <Form.Select
@@ -219,7 +283,13 @@ export default function TenantsPage() {
         </Row>
         <Row gutter={16}>
           <Col span={12}>
-            <Form.DatePicker field="expireAt" label="到期时间" type="dateTime" placeholder="不填则永不过期" style={{ width: '100%' }} />
+            <Form.DatePicker
+              field="expireAt"
+              label="到期时间"
+              type="dateTime"
+              placeholder="不填则永不过期"
+              style={{ width: '100%' }}
+            />
           </Col>
           <Col span={12}>
             <Form.Select
@@ -240,7 +310,9 @@ export default function TenantsPage() {
         </Row>
         {!editingTenant && (
           <>
-            <Divider margin={12} align="left">初始管理员（选填）</Divider>
+            <Divider margin={12} align="left">
+              初始管理员（选填）
+            </Divider>
             <Row gutter={16}>
               <Col span={12}>
                 <Form.Input field="adminUsername" label="管理员账号" placeholder="不填则跳过初始化" />
@@ -285,7 +357,9 @@ export default function TenantsPage() {
                       valueText={`${stats.userCount} / ${stats.maxUsers}，${statsUserPercent}%`}
                       tone={statsUserPercent >= 100 ? 'danger' : statsUserPercent >= 80 ? 'warning' : 'primary'}
                     />
-                    <div style={{ marginTop: 4, fontSize: 13 }}>{stats.userCount} / {stats.maxUsers} · {statsUserPercent}%</div>
+                    <div style={{ marginTop: 4, fontSize: 13 }}>
+                      {stats.userCount} / {stats.maxUsers} · {statsUserPercent}%
+                    </div>
                   </>
                 )}
               </div>
@@ -294,7 +368,14 @@ export default function TenantsPage() {
                 size="small"
                 data={[
                   // oxlint-disable-next-line eslint-js/no-restricted-syntax -- 租户状态文案为「正常 / 停用」，与通用启用 / 禁用语义不同
-                  { key: '状态', value: <Tag color={stats.status === 'enabled' ? 'green' : 'grey'}>{stats.status === 'enabled' ? '正常' : '停用'}</Tag> },
+                  {
+                    key: '状态',
+                    value: (
+                      <Tag color={stats.status === 'enabled' ? 'green' : 'grey'}>
+                        {stats.status === 'enabled' ? '正常' : '停用'}
+                      </Tag>
+                    ),
+                  },
                   { key: '租户编码', value: stats.code },
                   { key: '所用套餐', value: stats.packageName ?? '未分配' },
                   { key: '套餐功能数', value: stats.packageFeatureCount },

@@ -15,7 +15,13 @@ import {
   useSavePaymentFeeRule,
 } from '@/hooks/queries/payment-fee';
 import { enumValueOf, USER_STATUSES } from '@zenith/shared/core';
-import { PAYMENT_CASHIER_METHODS, PAYMENT_CHANNELS, PAYMENT_METHOD_LABELS, PAYMENT_CHANNEL_OPTIONS, PAYMENT_METHOD_OPTIONS } from '@zenith/shared/payment';
+import {
+  PAYMENT_CASHIER_METHODS,
+  PAYMENT_CHANNELS,
+  PAYMENT_METHOD_LABELS,
+  PAYMENT_CHANNEL_OPTIONS,
+  PAYMENT_METHOD_OPTIONS,
+} from '@zenith/shared/payment';
 import type { CreatePaymentFeeRuleInput, PaymentChannel, PaymentFeeRule, PaymentMethod } from '@zenith/shared/payment';
 import { useDictItems } from '@/hooks/useDictItems';
 import { useListSearch } from '@/hooks/useListSearch';
@@ -28,9 +34,14 @@ import { EditFormModal } from '@/components/EditFormModal';
 const yuan = formatYuan;
 const channelOptions = PAYMENT_CHANNEL_OPTIONS;
 // 费率规则只接受收银台支付方式（服务端 createPaymentFeeRuleSchema），代扣 / 预授权方式不参与计费
-const methodOptions = PAYMENT_METHOD_OPTIONS.filter((option) => enumValueOf(PAYMENT_CASHIER_METHODS, option.value) !== undefined);
+const methodOptions = PAYMENT_METHOD_OPTIONS.filter(
+  (option) => enumValueOf(PAYMENT_CASHIER_METHODS, option.value) !== undefined,
+);
 
-interface SearchParams { channel?: string; status?: string; }
+interface SearchParams {
+  channel?: string;
+  status?: string;
+}
 const defaultSearch: SearchParams = { channel: undefined, status: undefined };
 
 interface FeeFormValues {
@@ -49,11 +60,8 @@ interface FeeFormValues {
 export default function PaymentFeeRulesPage() {
   const { items: statusItems, options: statusOptions } = useDictItems('common_status');
   const { hasPermission } = usePermission();
-  const {
-    page, pageSize, setPage, buildPagination,
-    bind, submittedParams,
-    handleSearch, handleReset,
-  } = useListSearch<SearchParams>({ defaults: defaultSearch, listKey: paymentFeeKeys.lists });
+  const { page, pageSize, setPage, buildPagination, bind, submittedParams, handleSearch, handleReset } =
+    useListSearch<SearchParams>({ defaults: defaultSearch, listKey: paymentFeeKeys.lists });
   const { sort, sortColumn, changeSort } = useServerTableSort(paymentFeeRuleSortFields);
 
   const listQuery = usePaymentFeeRuleList({
@@ -99,28 +107,56 @@ export default function PaymentFeeRulesPage() {
   });
 
   const status = useStatusToggle<PaymentFeeRule>({
-    toggle: (record, checked) => toggleMutation.mutateAsync({ id: record.id, values: { status: checked ? 'enabled' : 'disabled' } }),
+    toggle: (record, checked) =>
+      toggleMutation.mutateAsync({ id: record.id, values: { status: checked ? 'enabled' : 'disabled' } }),
     disabled: !hasPermission('payment:fee:update'),
   });
 
   const columns: ColumnProps<PaymentFeeRule>[] = [
     { title: '名称', dataIndex: 'name', minWidth: 180, ...sortColumn('name'), render: renderEllipsis },
-    { title: '渠道', dataIndex: 'channel', width: 100, render: (v: PaymentChannel) => <PaymentChannelTag channel={v} /> },
-    { title: '支付方式', dataIndex: 'payMethod', width: 160, render: (v: PaymentMethod | null) => (v ? PAYMENT_METHOD_LABELS[v] : '全部') },
-    { title: '费率', dataIndex: 'rateBps', width: 104, align: 'right', ...sortColumn('rateBps'), render: (v: number) => `${(v / 100).toFixed(2)}%` },
+    {
+      title: '渠道',
+      dataIndex: 'channel',
+      width: 100,
+      render: (v: PaymentChannel) => <PaymentChannelTag channel={v} />,
+    },
+    {
+      title: '支付方式',
+      dataIndex: 'payMethod',
+      width: 160,
+      render: (v: PaymentMethod | null) => (v ? PAYMENT_METHOD_LABELS[v] : '全部'),
+    },
+    {
+      title: '费率',
+      dataIndex: 'rateBps',
+      width: 104,
+      align: 'right',
+      ...sortColumn('rateBps'),
+      render: (v: number) => `${(v / 100).toFixed(2)}%`,
+    },
     { ...paymentMoneyColumn<PaymentFeeRule>('固定费', 'fixedFee'), width: 100 },
-    { title: '限额(低/高)', dataIndex: 'minFee', width: 150, align: 'right', render: (_: unknown, r: PaymentFeeRule) => `${yuan(r.minFee)} / ${yuan(r.maxFee)}` },
+    {
+      title: '限额(低/高)',
+      dataIndex: 'minFee',
+      width: 150,
+      align: 'right',
+      render: (_: unknown, r: PaymentFeeRule) => `${yuan(r.minFee)} / ${yuan(r.maxFee)}`,
+    },
     { title: '优先级', dataIndex: 'priority', width: 104, ...sortColumn('priority') },
     createdAtColumn as ColumnProps<PaymentFeeRule>,
     status.column(),
     createOperationColumn<PaymentFeeRule>({
       width: 150,
       actions: (r) => [
-        ...(hasPermission('payment:fee:update') ? [{
-          key: 'edit',
-          label: '编辑',
-          onClick: () => modal.openEdit(r),
-        }] : []),
+        ...(hasPermission('payment:fee:update')
+          ? [
+              {
+                key: 'edit',
+                label: '编辑',
+                onClick: () => modal.openEdit(r),
+              },
+            ]
+          : []),
         deleteAction({
           hidden: !hasPermission('payment:fee:delete'),
           title: '确定要删除吗？',
@@ -134,19 +170,12 @@ export default function PaymentFeeRulesPage() {
   return (
     <div className="page-container">
       <ListSearchToolbar
-        filters={(
+        filters={
           <>
-            <FilterSelect
-              placeholder="全部渠道"
-              items={channelOptions}
-              {...bind('channel')}
-            />
-            <StatusSelect
-              items={statusItems}
-              {...bind('status')}
-            />
+            <FilterSelect placeholder="全部渠道" items={channelOptions} {...bind('channel')} />
+            <StatusSelect items={statusItems} {...bind('status')} />
           </>
-        )}
+        }
         onSearch={handleSearch}
         onReset={handleReset}
         create={<CreateButton permission="payment:fee:create" onClick={modal.openCreate} />}
@@ -161,21 +190,80 @@ export default function PaymentFeeRulesPage() {
       />
 
       <EditFormModal modal={modal} width={700}>
-        <Form.Input field="name" label="名称" placeholder="如：微信标准费率" rules={[{ required: true, message: '名称不能为空' }]} />
+        <Form.Input
+          field="name"
+          label="名称"
+          placeholder="如：微信标准费率"
+          rules={[{ required: true, message: '名称不能为空' }]}
+        />
         <div className="auto-grid" style={{ ['--auto-grid-min']: '220px', ['--auto-grid-cols']: 2 } as CSSProperties}>
-          <Form.Select field="channel" label="渠道" style={{ width: '100%' }} optionList={channelOptions} rules={[{ required: true, message: '请选择渠道' }]} />
-          <Form.Select field="payMethod" label="支付方式" style={{ width: '100%' }} optionList={methodOptions} showClear placeholder="留空=全部方式" />
+          <Form.Select
+            field="channel"
+            label="渠道"
+            style={{ width: '100%' }}
+            optionList={channelOptions}
+            rules={[{ required: true, message: '请选择渠道' }]}
+          />
+          <Form.Select
+            field="payMethod"
+            label="支付方式"
+            style={{ width: '100%' }}
+            optionList={methodOptions}
+            showClear
+            placeholder="留空=全部方式"
+          />
         </div>
         <div className="auto-grid" style={{ ['--auto-grid-min']: '220px', ['--auto-grid-cols']: 2 } as CSSProperties}>
-          <Form.InputNumber field="ratePercent" label="费率(%)" min={0} max={100} step={0.01} precision={2} style={{ width: '100%' }} suffix="%" />
-          <Form.InputNumber field="fixedYuan" label="固定费(元)" min={0} step={0.01} precision={2} style={{ width: '100%' }} />
+          <Form.InputNumber
+            field="ratePercent"
+            label="费率(%)"
+            min={0}
+            max={100}
+            step={0.01}
+            precision={2}
+            style={{ width: '100%' }}
+            suffix="%"
+          />
+          <Form.InputNumber
+            field="fixedYuan"
+            label="固定费(元)"
+            min={0}
+            step={0.01}
+            precision={2}
+            style={{ width: '100%' }}
+          />
         </div>
         <div className="auto-grid" style={{ ['--auto-grid-min']: '220px', ['--auto-grid-cols']: 2 } as CSSProperties}>
-          <Form.InputNumber field="minYuan" label="最低手续费(元)" min={0} step={0.01} precision={2} style={{ width: '100%' }} placeholder="可选" />
-          <Form.InputNumber field="maxYuan" label="最高手续费(元)" min={0} step={0.01} precision={2} style={{ width: '100%' }} placeholder="可选" />
+          <Form.InputNumber
+            field="minYuan"
+            label="最低手续费(元)"
+            min={0}
+            step={0.01}
+            precision={2}
+            style={{ width: '100%' }}
+            placeholder="可选"
+          />
+          <Form.InputNumber
+            field="maxYuan"
+            label="最高手续费(元)"
+            min={0}
+            step={0.01}
+            precision={2}
+            style={{ width: '100%' }}
+            placeholder="可选"
+          />
         </div>
         <div className="auto-grid" style={{ ['--auto-grid-min']: '220px', ['--auto-grid-cols']: 2 } as CSSProperties}>
-          <Form.InputNumber field="priority" label="优先级" min={0} max={9999} step={1} precision={0} style={{ width: '100%' }} extraText="数值越大越优先匹配" />
+          <Form.InputNumber
+            field="priority"
+            label="优先级"
+            min={0}
+            max={9999}
+            step={1}
+            precision={0}
+            style={{ width: '100%' }}
+            extraText="数值越大越优先匹配"
+          />
           <Form.Select field="status" label="状态" style={{ width: '100%' }} optionList={statusOptions} />
         </div>
         <Form.TextArea field="remark" label="备注" autosize rows={1} placeholder="可选" />

@@ -21,7 +21,15 @@ interface FileDetailModalProps {
 }
 
 /** 托管文件详情弹窗：文件中心与存储服务文件浏览器共用 */
-export function FileDetailModal({ visible, file, loading, resolveUrl, onCopyUrl, onClose, extraRows = [] }: Readonly<FileDetailModalProps>) {
+export function FileDetailModal({
+  visible,
+  file,
+  loading,
+  resolveUrl,
+  onCopyUrl,
+  onClose,
+  extraRows = [],
+}: Readonly<FileDetailModalProps>) {
   return (
     <AppModal
       title="文件详情"
@@ -30,7 +38,9 @@ export function FileDetailModal({ visible, file, loading, resolveUrl, onCopyUrl,
       footer={
         <Space>
           <Button onClick={() => file && onCopyUrl(file)}>复制链接</Button>
-          <Button type="primary" onClick={onClose}>关闭</Button>
+          <Button type="primary" onClick={onClose}>
+            关闭
+          </Button>
         </Space>
       }
       width={560}
@@ -47,8 +57,22 @@ export function FileDetailModal({ visible, file, loading, resolveUrl, onCopyUrl,
               { key: '文件大小', value: formatBytes(file.size) },
               ...extraRows,
               { key: '上传人', value: file.uploaderName || '—' },
-              { key: '对象键', value: <Text copyable style={{ fontSize: 12, wordBreak: 'break-all' }}>{file.objectKey}</Text> },
-              { key: '访问链接', value: <Text copyable style={{ fontSize: 12, wordBreak: 'break-all' }}>{resolveUrl(file)}</Text> },
+              {
+                key: '对象键',
+                value: (
+                  <Text copyable style={{ fontSize: 12, wordBreak: 'break-all' }}>
+                    {file.objectKey}
+                  </Text>
+                ),
+              },
+              {
+                key: '访问链接',
+                value: (
+                  <Text copyable style={{ fontSize: 12, wordBreak: 'break-all' }}>
+                    {resolveUrl(file)}
+                  </Text>
+                ),
+              },
               { key: '上传时间', value: formatDateTime(file.createdAt) },
             ]}
           />

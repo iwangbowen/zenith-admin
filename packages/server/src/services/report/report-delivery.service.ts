@@ -7,11 +7,7 @@ import { HTTPException } from 'hono/http-exception';
 import * as z from 'zod';
 import { config } from '../../config';
 import { db } from '../../db';
-import {
-  reportDeliveryAttempts,
-  reportDeliveryRuns,
-  users,
-} from '../../db/schema';
+import { reportDeliveryAttempts, reportDeliveryRuns, users } from '../../db/schema';
 import { currentUser, currentUserOrNull, hasPermission } from '../../lib/context';
 import { formatDateTime, formatNullableDateTime, formatTimestamps } from '../../lib/datetime';
 import { sendWebhookNotification } from '../../lib/webhook-notify';
@@ -20,7 +16,16 @@ import { sendEmail } from '../messaging/email-send-logs.service';
 import { sendJobInApp } from '../messaging/in-app-messages.service';
 import { reportScopedWhere, reportTenantScope } from './report-access';
 import { resolveReportSecret } from './report-secrets';
-import type { ReportAlertRule, ReportDashboardSubscription, ReportDeliveryAttempt, ReportDeliveryRun, ReportDeliveryStatus, ReportDeliveryTriggerType, ReportNotifyChannel, ReportScheduleMisfirePolicy } from '@zenith/shared/report';
+import type {
+  ReportAlertRule,
+  ReportDashboardSubscription,
+  ReportDeliveryAttempt,
+  ReportDeliveryRun,
+  ReportDeliveryStatus,
+  ReportDeliveryTriggerType,
+  ReportNotifyChannel,
+  ReportScheduleMisfirePolicy,
+} from '@zenith/shared/report';
 import { buildWhere, dateRangeConditions, withPagination } from '../../lib/where-helpers';
 import type { JobStuckItem } from '@zenith/shared/platform';
 import type { JobSourceRawSummary } from '../../lib/job-monitor/registry';
@@ -29,13 +34,30 @@ import { parseCronExpression } from '../../lib/lazy-cron-parser';
 
 /** 同步计划投递没有任务中心 taskId；异步手动来源保留标识，FK清理后仍能发现孤儿。 */
 export function taskManagedReportDeliveryCondition() {
-  return or(isNotNull(reportDeliveryRuns.taskId), eq(reportDeliveryRuns.triggerType, 'manual'), sql`coalesce(${reportDeliveryRuns.payloadSummary}->>'source', '') = 'manual'`);
+  return or(
+    isNotNull(reportDeliveryRuns.taskId),
+    eq(reportDeliveryRuns.triggerType, 'manual'),
+    sql`coalesce(${reportDeliveryRuns.payloadSummary}->>'source', '') = 'manual'`,
+  );
 }
 
 export function stuckReportDeliveryRunCondition(asOf = new Date()) {
   return or(
-    and(taskManagedReportDeliveryCondition(), orphanRunCondition({ table: reportDeliveryRuns, statusColumn: reportDeliveryRuns.status, activeStatuses: ['pending', 'running'], taskIdColumn: reportDeliveryRuns.taskId, startedAtColumn: sql`coalesce(${reportDeliveryRuns.startedAt}, ${reportDeliveryRuns.createdAt})`, asOf })),
-    and(eq(reportDeliveryRuns.status, 'running'), lt(reportDeliveryRuns.startedAt, new Date(asOf.getTime() - 30 * 60_000))),
+    and(
+      taskManagedReportDeliveryCondition(),
+      orphanRunCondition({
+        table: reportDeliveryRuns,
+        statusColumn: reportDeliveryRuns.status,
+        activeStatuses: ['pending', 'running'],
+        taskIdColumn: reportDeliveryRuns.taskId,
+        startedAtColumn: sql`coalesce(${reportDeliveryRuns.startedAt}, ${reportDeliveryRuns.createdAt})`,
+        asOf,
+      }),
+    ),
+    and(
+      eq(reportDeliveryRuns.status, 'running'),
+      lt(reportDeliveryRuns.startedAt, new Date(asOf.getTime() - 30 * 60_000)),
+    ),
   );
 }
 
@@ -43,29 +65,68 @@ export async function getReportDeliveryHealth(): Promise<JobSourceRawSummary> {
   const now = new Date();
   const since = new Date(now.getTime() - 86_400_000);
   const hour = new Date(now.getTime() - 3_600_000);
-  const [row] = await db.select({
-    stuck: sql<number>`count(*) filter (where ${stuckReportDeliveryRunCondition(now)})::int`,
-    failed24h: sql<number>`count(*) filter (where ${reportDeliveryRuns.status} = 'failed' and ${reportDeliveryRuns.completedAt} >= ${sql.param(since, reportDeliveryRuns.completedAt)})::int`,
-    succeeded24h: sql<number>`count(*) filter (where ${reportDeliveryRuns.status} = 'success' and ${reportDeliveryRuns.completedAt} >= ${sql.param(since, reportDeliveryRuns.completedAt)})::int`,
-    partial24h: sql<number>`count(*) filter (where ${reportDeliveryRuns.status} = 'partial' and ${reportDeliveryRuns.completedAt} >= ${sql.param(since, reportDeliveryRuns.completedAt)})::int`,
-    failed1h: sql<number>`count(*) filter (where ${reportDeliveryRuns.status} = 'failed' and ${reportDeliveryRuns.completedAt} >= ${sql.param(hour, reportDeliveryRuns.completedAt)})::int`,
-  }).from(reportDeliveryRuns).where(or(inArray(reportDeliveryRuns.status, ['pending', 'running']), and(inArray(reportDeliveryRuns.status, ['success', 'partial', 'failed']), gte(reportDeliveryRuns.completedAt, since))));
+  const [row] = await db
+    .select({
+      stuck: sql<number>`count(*) filter (where ${stuckReportDeliveryRunCondition(now)})::int`,
+      failed24h: sql<number>`count(*) filter (where ${reportDeliveryRuns.status} = 'failed' and ${reportDeliveryRuns.completedAt} >= ${sql.param(since, reportDeliveryRuns.completedAt)})::int`,
+      succeeded24h: sql<number>`count(*) filter (where ${reportDeliveryRuns.status} = 'success' and ${reportDeliveryRuns.completedAt} >= ${sql.param(since, reportDeliveryRuns.completedAt)})::int`,
+      partial24h: sql<number>`count(*) filter (where ${reportDeliveryRuns.status} = 'partial' and ${reportDeliveryRuns.completedAt} >= ${sql.param(since, reportDeliveryRuns.completedAt)})::int`,
+      failed1h: sql<number>`count(*) filter (where ${reportDeliveryRuns.status} = 'failed' and ${reportDeliveryRuns.completedAt} >= ${sql.param(hour, reportDeliveryRuns.completedAt)})::int`,
+    })
+    .from(reportDeliveryRuns)
+    .where(
+      or(
+        inArray(reportDeliveryRuns.status, ['pending', 'running']),
+        and(
+          inArray(reportDeliveryRuns.status, ['success', 'partial', 'failed']),
+          gte(reportDeliveryRuns.completedAt, since),
+        ),
+      ),
+    );
   return {
-    counts: { pending: 0, running: 0, stuck: row?.stuck ?? 0, dead: null, failed24h: row?.failed24h ?? 0, succeeded24h: row?.succeeded24h ?? 0 },
-    oldestPendingAgeSec: null, failed1h: row?.failed1h ?? 0,
-    issues: row?.partial24h ? [{ level: 'warn', message: `近 24 小时 ${row.partial24h} 次报表投递仅部分通道成功` }] : [],
+    counts: {
+      pending: 0,
+      running: 0,
+      stuck: row?.stuck ?? 0,
+      dead: null,
+      failed24h: row?.failed24h ?? 0,
+      succeeded24h: row?.succeeded24h ?? 0,
+    },
+    oldestPendingAgeSec: null,
+    failed1h: row?.failed1h ?? 0,
+    issues: row?.partial24h
+      ? [{ level: 'warn', message: `近 24 小时 ${row.partial24h} 次报表投递仅部分通道成功` }]
+      : [],
   };
 }
 
 export async function listStuckReportDeliveryRuns(limit: number): Promise<JobStuckItem[]> {
   const now = new Date();
-  const rows = await db.select({ id: reportDeliveryRuns.id, targetName: reportDeliveryRuns.targetName, targetType: reportDeliveryRuns.targetType, status: reportDeliveryRuns.status,
-    startedAt: reportDeliveryRuns.startedAt, createdAt: reportDeliveryRuns.createdAt, updatedAt: reportDeliveryRuns.updatedAt, errorMessage: reportDeliveryRuns.errorMessage,
-  }).from(reportDeliveryRuns).where(stuckReportDeliveryRunCondition(now)).orderBy(reportDeliveryRuns.createdAt, reportDeliveryRuns.id).limit(limit);
-  return rows.map(row => ({
-    source: 'report-delivery', refId: String(row.id), title: row.targetName ?? `${row.targetType} #${row.id}`, status: row.status,
-    startedAt: formatNullableDateTime(row.startedAt), lastSeenAt: formatDateTime(row.updatedAt), ageSec: Math.max(0, Math.floor((now.getTime() - (row.startedAt ?? row.createdAt).getTime()) / 1000)),
-    nodeId: null, detail: row.errorMessage ?? '关联任务已失联或运行超过 30 分钟',
+  const rows = await db
+    .select({
+      id: reportDeliveryRuns.id,
+      targetName: reportDeliveryRuns.targetName,
+      targetType: reportDeliveryRuns.targetType,
+      status: reportDeliveryRuns.status,
+      startedAt: reportDeliveryRuns.startedAt,
+      createdAt: reportDeliveryRuns.createdAt,
+      updatedAt: reportDeliveryRuns.updatedAt,
+      errorMessage: reportDeliveryRuns.errorMessage,
+    })
+    .from(reportDeliveryRuns)
+    .where(stuckReportDeliveryRunCondition(now))
+    .orderBy(reportDeliveryRuns.createdAt, reportDeliveryRuns.id)
+    .limit(limit);
+  return rows.map((row) => ({
+    source: 'report-delivery',
+    refId: String(row.id),
+    title: row.targetName ?? `${row.targetType} #${row.id}`,
+    status: row.status,
+    startedAt: formatNullableDateTime(row.startedAt),
+    lastSeenAt: formatDateTime(row.updatedAt),
+    ageSec: Math.max(0, Math.floor((now.getTime() - (row.startedAt ?? row.createdAt).getTime()) / 1000)),
+    nodeId: null,
+    detail: row.errorMessage ?? '关联任务已失联或运行超过 30 分钟',
     drillDown: { path: `/report/subscriptions?tab=runs&status=${row.status}`, label: '查看投递记录' },
   }));
 }
@@ -121,11 +182,7 @@ export function ensureValidReportSchedule(cron: string | null | undefined, timez
   }
 }
 
-export function resolveNextRunAt(
-  cron: string | null | undefined,
-  enabled: boolean,
-  timezone: string,
-): Date | null {
+export function resolveNextRunAt(cron: string | null | undefined, enabled: boolean, timezone: string): Date | null {
   if (!enabled || !cron?.trim()) return null;
   return computeReportNextRun(cron, timezone);
 }
@@ -217,7 +274,8 @@ function mapDeliveryRun(row: DeliveryRunQueryRow, attempts?: ReportDeliveryAttem
 
 async function listAttemptsForRunIds(runIds: number[]): Promise<Map<number, ReportDeliveryAttempt[]>> {
   if (runIds.length === 0) return new Map();
-  const rows = await db.select()
+  const rows = await db
+    .select()
     .from(reportDeliveryAttempts)
     .where(inArray(reportDeliveryAttempts.runId, runIds))
     .orderBy(desc(reportDeliveryAttempts.attempt), reportDeliveryAttempts.id);
@@ -243,21 +301,39 @@ export async function listDeliveryRuns(query: QueryOutputOf<typeof reportDeliver
   );
   const [total, rows] = await Promise.all([
     db.$count(reportDeliveryRuns, where),
-    withPagination(db.select({
-      row: reportDeliveryRuns,
-      acknowledgedByName: users.nickname,
-    })
-      .from(reportDeliveryRuns)
-      .leftJoin(users, eq(users.id, reportDeliveryRuns.acknowledgedBy))
-      .where(where)
-      .orderBy(...(query.sortBy
-        ? [sql`${query.sortOrder === 'asc' ? asc(reportDeliveryRuns[query.sortBy]) : desc(reportDeliveryRuns[query.sortBy])} nulls last`, desc(reportDeliveryRuns.id)]
-        : [desc(reportDeliveryRuns.id)])).$dynamic(), page, pageSize),
+    withPagination(
+      db
+        .select({
+          row: reportDeliveryRuns,
+          acknowledgedByName: users.nickname,
+        })
+        .from(reportDeliveryRuns)
+        .leftJoin(users, eq(users.id, reportDeliveryRuns.acknowledgedBy))
+        .where(where)
+        .orderBy(
+          ...(query.sortBy
+            ? [
+                sql`${query.sortOrder === 'asc' ? asc(reportDeliveryRuns[query.sortBy]) : desc(reportDeliveryRuns[query.sortBy])} nulls last`,
+                desc(reportDeliveryRuns.id),
+              ]
+            : [desc(reportDeliveryRuns.id)]),
+        )
+        .$dynamic(),
+      page,
+      pageSize,
+    ),
   ]);
   const runIds = rows.map((item) => item.row.id);
-  const attemptsMap = includeAttempts ? await listAttemptsForRunIds(runIds) : new Map<number, ReportDeliveryAttempt[]>();
+  const attemptsMap = includeAttempts
+    ? await listAttemptsForRunIds(runIds)
+    : new Map<number, ReportDeliveryAttempt[]>();
   return {
-    list: rows.map((item) => mapDeliveryRun({ ...item.row, acknowledgedByName: item.acknowledgedByName ?? null }, attemptsMap.get(item.row.id))),
+    list: rows.map((item) =>
+      mapDeliveryRun(
+        { ...item.row, acknowledgedByName: item.acknowledgedByName ?? null },
+        attemptsMap.get(item.row.id),
+      ),
+    ),
     total,
     page,
     pageSize,
@@ -285,11 +361,15 @@ export async function listAccessibleDeliveryRuns(query: Parameters<typeof listDe
   return listDeliveryRuns(query);
 }
 
-export async function acknowledgeAlertDeliveryRun(id: number, note: string | null | undefined): Promise<ReportDeliveryRun> {
-  const existing = await db.select({
-    row: reportDeliveryRuns,
-    acknowledgedByName: users.nickname,
-  })
+export async function acknowledgeAlertDeliveryRun(
+  id: number,
+  note: string | null | undefined,
+): Promise<ReportDeliveryRun> {
+  const existing = await db
+    .select({
+      row: reportDeliveryRuns,
+      acknowledgedByName: users.nickname,
+    })
     .from(reportDeliveryRuns)
     .leftJoin(users, eq(users.id, reportDeliveryRuns.acknowledgedBy))
     .where(reportScopedWhere(reportDeliveryRuns, eq(reportDeliveryRuns.id, id)))
@@ -299,7 +379,8 @@ export async function acknowledgeAlertDeliveryRun(id: number, note: string | nul
     throw new HTTPException(404, { message: '告警投递记录不存在' });
   }
   const user = currentUser();
-  const [row] = await db.update(reportDeliveryRuns)
+  const [row] = await db
+    .update(reportDeliveryRuns)
     .set({
       acknowledgedAt: new Date(),
       acknowledgedBy: user.userId,
@@ -322,33 +403,37 @@ async function recordChannelAttempt(input: {
   payloadSummary?: Record<string, unknown>;
 }): Promise<void> {
   const now = new Date();
-  await db.insert(reportDeliveryAttempts).values({
-    tenantId: input.tenantId,
-    runId: input.runId,
-    channel: input.channel,
-    attempt: input.attempt,
-    status: input.status,
-    durationMs: input.durationMs,
-    errorMessage: trimMessage(input.errorMessage),
-    payloadSummary: input.payloadSummary ?? {},
-    startedAt: new Date(now.getTime() - input.durationMs),
-    completedAt: now,
-  }).onConflictDoUpdate({
-    target: [reportDeliveryAttempts.runId, reportDeliveryAttempts.channel, reportDeliveryAttempts.attempt],
-    set: {
-      status: sql`excluded.status`,
-      durationMs: sql`excluded.duration_ms`,
-      errorMessage: sql`excluded.error_message`,
-      payloadSummary: sql`excluded.payload_summary`,
-      startedAt: sql`excluded.started_at`,
-      completedAt: sql`excluded.completed_at`,
-      updatedAt: now,
-    },
-  });
+  await db
+    .insert(reportDeliveryAttempts)
+    .values({
+      tenantId: input.tenantId,
+      runId: input.runId,
+      channel: input.channel,
+      attempt: input.attempt,
+      status: input.status,
+      durationMs: input.durationMs,
+      errorMessage: trimMessage(input.errorMessage),
+      payloadSummary: input.payloadSummary ?? {},
+      startedAt: new Date(now.getTime() - input.durationMs),
+      completedAt: now,
+    })
+    .onConflictDoUpdate({
+      target: [reportDeliveryAttempts.runId, reportDeliveryAttempts.channel, reportDeliveryAttempts.attempt],
+      set: {
+        status: sql`excluded.status`,
+        durationMs: sql`excluded.duration_ms`,
+        errorMessage: sql`excluded.error_message`,
+        payloadSummary: sql`excluded.payload_summary`,
+        startedAt: sql`excluded.started_at`,
+        completedAt: sql`excluded.completed_at`,
+        updatedAt: now,
+      },
+    });
 }
 
 async function getSuccessfulChannels(runId: number): Promise<Set<ReportNotifyChannel>> {
-  const rows = await db.select({ channel: reportDeliveryAttempts.channel })
+  const rows = await db
+    .select({ channel: reportDeliveryAttempts.channel })
     .from(reportDeliveryAttempts)
     .where(and(eq(reportDeliveryAttempts.runId, runId), eq(reportDeliveryAttempts.status, 'success')));
   return new Set(rows.map((row) => row.channel));
@@ -358,10 +443,12 @@ async function pendingEmailRecipients(
   runId: number,
   recipients: string[],
 ): Promise<Array<{ email: string; index: number }>> {
-  const [latest] = await db.select({
-    status: reportDeliveryAttempts.status,
-    payloadSummary: reportDeliveryAttempts.payloadSummary,
-  }).from(reportDeliveryAttempts)
+  const [latest] = await db
+    .select({
+      status: reportDeliveryAttempts.status,
+      payloadSummary: reportDeliveryAttempts.payloadSummary,
+    })
+    .from(reportDeliveryAttempts)
     .where(and(eq(reportDeliveryAttempts.runId, runId), eq(reportDeliveryAttempts.channel, 'email')))
     .orderBy(desc(reportDeliveryAttempts.attempt), desc(reportDeliveryAttempts.id))
     .limit(1);
@@ -369,7 +456,7 @@ async function pendingEmailRecipients(
   const failedIndexes = (latest.payloadSummary as { failedRecipientIndexes?: unknown } | null)?.failedRecipientIndexes;
   if (!Array.isArray(failedIndexes)) return recipients.map((email, index) => ({ email, index }));
   const indexes = new Set(failedIndexes.filter((value): value is number => Number.isInteger(value) && value >= 0));
-  return recipients.flatMap((email, index) => indexes.has(index) ? [{ email, index }] : []);
+  return recipients.flatMap((email, index) => (indexes.has(index) ? [{ email, index }] : []));
 }
 
 export async function ensureDeliveryRun(input: {
@@ -388,24 +475,30 @@ export async function ensureDeliveryRun(input: {
   payloadSummary?: Record<string, unknown>;
   maxAttempts?: number;
 }): Promise<typeof reportDeliveryRuns.$inferSelect> {
-  const [inserted] = await db.insert(reportDeliveryRuns).values({
-    taskId: input.taskId ?? null,
-    tenantId: input.tenantId,
-    targetType: input.targetType,
-    triggerType: input.triggerType,
-    idempotencyKey: input.idempotencyKey.slice(0, 128),
-    subscriptionId: input.subscriptionId ?? null,
-    alertRuleId: input.alertRuleId ?? null,
-    slaRuleId: input.slaRuleId ?? null,
-    dashboardId: input.dashboardId ?? null,
-    datasetId: input.datasetId ?? null,
-    targetName: input.targetName ?? null,
-    payloadSummary: input.payloadSummary ?? {},
-    requestedBy: input.requestedBy ?? null,
-    maxAttempts: input.maxAttempts ?? REPORT_DELIVERY_TASK_MAX_ATTEMPTS,
-  }).onConflictDoNothing({ target: reportDeliveryRuns.idempotencyKey }).returning();
+  const [inserted] = await db
+    .insert(reportDeliveryRuns)
+    .values({
+      taskId: input.taskId ?? null,
+      tenantId: input.tenantId,
+      targetType: input.targetType,
+      triggerType: input.triggerType,
+      idempotencyKey: input.idempotencyKey.slice(0, 128),
+      subscriptionId: input.subscriptionId ?? null,
+      alertRuleId: input.alertRuleId ?? null,
+      slaRuleId: input.slaRuleId ?? null,
+      dashboardId: input.dashboardId ?? null,
+      datasetId: input.datasetId ?? null,
+      targetName: input.targetName ?? null,
+      payloadSummary: input.payloadSummary ?? {},
+      requestedBy: input.requestedBy ?? null,
+      maxAttempts: input.maxAttempts ?? REPORT_DELIVERY_TASK_MAX_ATTEMPTS,
+    })
+    .onConflictDoNothing({ target: reportDeliveryRuns.idempotencyKey })
+    .returning();
   if (inserted) return inserted;
-  const [existing] = await db.select().from(reportDeliveryRuns)
+  const [existing] = await db
+    .select()
+    .from(reportDeliveryRuns)
     .where(eq(reportDeliveryRuns.idempotencyKey, input.idempotencyKey.slice(0, 128)))
     .limit(1);
   if (!existing) throw new HTTPException(500, { message: '投递记录创建失败，请重试' });
@@ -420,7 +513,8 @@ export async function startManualDeliveryRun(input: {
   triggerType: ReportDeliveryTriggerType;
   payloadSummary?: Record<string, unknown>;
 }): Promise<typeof reportDeliveryRuns.$inferSelect> {
-  const [rowOrUndefined] = await db.update(reportDeliveryRuns)
+  const [rowOrUndefined] = await db
+    .update(reportDeliveryRuns)
     .set({
       ...(input.taskId !== undefined ? { taskId: input.taskId } : {}),
       triggerType: input.triggerType,
@@ -441,7 +535,8 @@ export async function startManualDeliveryRun(input: {
 
 export async function claimRetryDeliveryRun(runId: number): Promise<typeof reportDeliveryRuns.$inferSelect | null> {
   const now = new Date();
-  const [row] = await db.update(reportDeliveryRuns)
+  const [row] = await db
+    .update(reportDeliveryRuns)
     .set({
       status: 'running',
       attempt: sql`${reportDeliveryRuns.attempt} + 1`,
@@ -451,11 +546,13 @@ export async function claimRetryDeliveryRun(runId: number): Promise<typeof repor
       nextRetryAt: null,
       updatedAt: now,
     })
-    .where(and(
-      eq(reportDeliveryRuns.id, runId),
-      eq(reportDeliveryRuns.status, 'pending'),
-      lte(reportDeliveryRuns.nextRetryAt, now),
-    ))
+    .where(
+      and(
+        eq(reportDeliveryRuns.id, runId),
+        eq(reportDeliveryRuns.status, 'pending'),
+        lte(reportDeliveryRuns.nextRetryAt, now),
+      ),
+    )
     .returning();
   return row ?? null;
 }
@@ -471,7 +568,8 @@ export async function finalizeDeliveryRun(input: {
   const now = new Date();
   // 原生 SQL 的时刻参数以 ISO 字符串绑定并显式 ::timestamptz（started_at 为 timestamptz）
   const nowIso = now.toISOString();
-  const [rowOrUndefined] = await db.update(reportDeliveryRuns)
+  const [rowOrUndefined] = await db
+    .update(reportDeliveryRuns)
     .set({
       status: input.status,
       errorMessage: trimMessage(input.errorMessage),
@@ -504,7 +602,8 @@ export async function markDeliveryRunRetryable(input: {
     });
   }
   const nextRetryAt = computeScheduledRetryAt(input.attempt);
-  const [rowOrUndefined] = await db.update(reportDeliveryRuns)
+  const [rowOrUndefined] = await db
+    .update(reportDeliveryRuns)
     .set({
       status: 'pending',
       errorMessage: trimMessage(input.errorMessage),
@@ -519,25 +618,36 @@ export async function markDeliveryRunRetryable(input: {
 }
 
 export async function listDueRetryRunIds(targetType: 'subscription' | 'alert' | 'sla'): Promise<number[]> {
-  const rows = await db.select({ id: reportDeliveryRuns.id })
+  const rows = await db
+    .select({ id: reportDeliveryRuns.id })
     .from(reportDeliveryRuns)
-    .where(and(
-      eq(reportDeliveryRuns.targetType, targetType),
-      eq(reportDeliveryRuns.status, 'pending'),
-      sql`${reportDeliveryRuns.nextRetryAt} is not null`,
-      lte(reportDeliveryRuns.nextRetryAt, new Date()),
-    ))
+    .where(
+      and(
+        eq(reportDeliveryRuns.targetType, targetType),
+        eq(reportDeliveryRuns.status, 'pending'),
+        sql`${reportDeliveryRuns.nextRetryAt} is not null`,
+        lte(reportDeliveryRuns.nextRetryAt, new Date()),
+      ),
+    )
     .orderBy(reportDeliveryRuns.id);
   return rows.map((row) => row.id);
 }
 
-export async function loadLatestSubscriptionRuns(ids: number[]): Promise<Map<number, Pick<ReportDashboardSubscription, 'lastDeliveryAt' | 'lastDeliveryStatus' | 'lastDeliveryError'>>> {
+export async function loadLatestSubscriptionRuns(
+  ids: number[],
+): Promise<
+  Map<number, Pick<ReportDashboardSubscription, 'lastDeliveryAt' | 'lastDeliveryStatus' | 'lastDeliveryError'>>
+> {
   if (ids.length === 0) return new Map();
-  const rows = await db.select()
+  const rows = await db
+    .select()
     .from(reportDeliveryRuns)
     .where(and(eq(reportDeliveryRuns.targetType, 'subscription'), inArray(reportDeliveryRuns.subscriptionId, ids)))
     .orderBy(desc(reportDeliveryRuns.id));
-  const map = new Map<number, Pick<ReportDashboardSubscription, 'lastDeliveryAt' | 'lastDeliveryStatus' | 'lastDeliveryError'>>();
+  const map = new Map<
+    number,
+    Pick<ReportDashboardSubscription, 'lastDeliveryAt' | 'lastDeliveryStatus' | 'lastDeliveryError'>
+  >();
   for (const row of rows) {
     if (!row.subscriptionId || map.has(row.subscriptionId)) continue;
     map.set(row.subscriptionId, {
@@ -549,9 +659,12 @@ export async function loadLatestSubscriptionRuns(ids: number[]): Promise<Map<num
   return map;
 }
 
-export async function loadLatestAlertRuns(ids: number[]): Promise<Map<number, Pick<ReportAlertRule, 'lastDeliveryAt' | 'lastDeliveryStatus' | 'lastDeliveryError'>>> {
+export async function loadLatestAlertRuns(
+  ids: number[],
+): Promise<Map<number, Pick<ReportAlertRule, 'lastDeliveryAt' | 'lastDeliveryStatus' | 'lastDeliveryError'>>> {
   if (ids.length === 0) return new Map();
-  const rows = await db.select()
+  const rows = await db
+    .select()
     .from(reportDeliveryRuns)
     .where(and(eq(reportDeliveryRuns.targetType, 'alert'), inArray(reportDeliveryRuns.alertRuleId, ids)))
     .orderBy(desc(reportDeliveryRuns.id));
@@ -599,15 +712,24 @@ async function reportInboxTenant(creatorId: number, reportTenantId: number | nul
   if (!config.multiTenantMode) return reportTenantId;
 
   const creator = await db.query.users.findFirst({
-    where: and(eq(users.id, creatorId), eq(users.status, 'enabled'), inheritedTenantCondition(users.tenantId, reportTenantId)),
+    where: and(
+      eq(users.id, creatorId),
+      eq(users.status, 'enabled'),
+      inheritedTenantCondition(users.tenantId, reportTenantId),
+    ),
     columns: { tenantId: true },
     with: { userRoles: { with: { role: { columns: { code: true, status: true, tenantId: true } } } } },
   });
   if (creator?.tenantId === reportTenantId) return reportTenantId;
 
   // A platform administrator may create a report while viewing a tenant; their inbox is still platform-scoped.
-  if (creator?.tenantId === null && creator.userRoles.some(({ role }) =>
-    role.code === SUPER_ADMIN_CODE && role.status === 'enabled' && role.tenantId === null)) return null;
+  if (
+    creator?.tenantId === null &&
+    creator.userRoles.some(
+      ({ role }) => role.code === SUPER_ADMIN_CODE && role.status === 'enabled' && role.tenantId === null,
+    )
+  )
+    return null;
 
   throw new HTTPException(404, { message: '报表创建者不存在或超出投递范围' });
 }
@@ -628,9 +750,7 @@ export async function dispatchNotificationChannels(input: {
   isCancelRequested?: () => Promise<boolean>;
 }): Promise<{ status: ReportDeliveryStatus; errorMessage: string | null }> {
   validateNotifyChannels(input.channels, input.recipients, input.webhookUrl, input.createdBy);
-  const emailRecipients = input.channels.includes('email')
-    ? parseRecipientEmails(input.recipients, true)
-    : [];
+  const emailRecipients = input.channels.includes('email') ? parseRecipientEmails(input.recipients, true) : [];
   const emailTargets = await pendingEmailRecipients(input.runId, emailRecipients);
   const successfulChannels = await getSuccessfulChannels(input.runId);
   let anySuccess = false;
@@ -643,7 +763,10 @@ export async function dispatchNotificationChannels(input: {
       continue;
     }
     if (await input.isCancelRequested?.()) {
-      return { status: anyFailure || anySuccess ? 'partial' : 'cancelled', errorMessage: anyFailure ? errors.join('；') : '任务已取消' };
+      return {
+        status: anyFailure || anySuccess ? 'partial' : 'cancelled',
+        errorMessage: anyFailure ? errors.join('；') : '任务已取消',
+      };
     }
     const startedAt = Date.now();
     try {
@@ -652,9 +775,13 @@ export async function dispatchNotificationChannels(input: {
       if (channel === 'inApp') {
         const recipientId = input.createdBy!;
         const tenantId = await reportInboxTenant(recipientId, input.tenantId);
-        await sendJobInApp({ userIds: [recipientId], title: input.title, content: input.text, type: input.inAppType }, {
-          tenantId, senderId: currentUserOrNull()?.userId ?? recipientId,
-        });
+        await sendJobInApp(
+          { userIds: [recipientId], title: input.title, content: input.text, type: input.inAppType },
+          {
+            tenantId,
+            senderId: currentUserOrNull()?.userId ?? recipientId,
+          },
+        );
       } else if (channel === 'email') {
         let successCount = 0;
         const failedRecipientIndexes: number[] = [];
@@ -668,9 +795,10 @@ export async function dispatchNotificationChannels(input: {
         }
         if (failedRecipientIndexes.length > 0) {
           status = successCount > 0 ? 'partial' : 'failed';
-          errorMessage = failedRecipientIndexes.length === emailTargets.length
-            ? '邮件发送全部失败'
-            : `邮件部分失败：${failedRecipientIndexes.length}/${emailTargets.length}`;
+          errorMessage =
+            failedRecipientIndexes.length === emailTargets.length
+              ? '邮件发送全部失败'
+              : `邮件部分失败：${failedRecipientIndexes.length}/${emailTargets.length}`;
         }
         input.payloadSummary = {
           ...(input.payloadSummary ?? {}),
@@ -691,11 +819,15 @@ export async function dispatchNotificationChannels(input: {
         errorMessage,
         payloadSummary: {
           ...(input.payloadSummary ?? {}),
-          ...(channel === 'email' ? {
-            recipientCount: emailRecipients.length,
-            attemptedRecipientCount: emailTargets.length,
-            failedRecipientIndexes: (input.payloadSummary as { failedRecipientIndexes?: number[] } | undefined)?.failedRecipientIndexes ?? [],
-          } : {}),
+          ...(channel === 'email'
+            ? {
+                recipientCount: emailRecipients.length,
+                attemptedRecipientCount: emailTargets.length,
+                failedRecipientIndexes:
+                  (input.payloadSummary as { failedRecipientIndexes?: number[] } | undefined)?.failedRecipientIndexes ??
+                  [],
+              }
+            : {}),
         },
       });
       if (status === 'success') anySuccess = true;
@@ -717,11 +849,13 @@ export async function dispatchNotificationChannels(input: {
         errorMessage: message,
         payloadSummary: {
           ...(input.payloadSummary ?? {}),
-          ...(channel === 'email' ? {
-            recipientCount: emailRecipients.length,
-            attemptedRecipientCount: emailTargets.length,
-            failedRecipientIndexes: emailTargets.map((target) => target.index),
-          } : {}),
+          ...(channel === 'email'
+            ? {
+                recipientCount: emailRecipients.length,
+                attemptedRecipientCount: emailTargets.length,
+                failedRecipientIndexes: emailTargets.map((target) => target.index),
+              }
+            : {}),
         },
       });
     }
@@ -735,7 +869,10 @@ export async function dispatchNotificationChannels(input: {
 }
 
 export function buildRunIdempotencyKey(parts: Array<string | number | null | undefined>): string {
-  return parts.filter((part) => part !== null && part !== undefined && String(part) !== '').join(':').slice(0, 128);
+  return parts
+    .filter((part) => part !== null && part !== undefined && String(part) !== '')
+    .join(':')
+    .slice(0, 128);
 }
 
 export function requestedByUserId(): number | null {

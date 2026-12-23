@@ -3,19 +3,25 @@ import type { AssigneeType, EmptyAssigneeStrategy } from './types';
 export type EmptyAssigneeChoice = EmptyAssigneeStrategy | 'notify';
 
 /** 设计器只展示当前生效的无人审批处理方式，节点异常处理优先于 emptyStrategy。 */
-export function resolveEmptyAssigneeChoice(emptyStrategy: EmptyAssigneeStrategy, catchAction?: 'toAdmin' | 'notify' | 'terminate'): EmptyAssigneeChoice {
+export function resolveEmptyAssigneeChoice(
+  emptyStrategy: EmptyAssigneeStrategy,
+  catchAction?: 'toAdmin' | 'notify' | 'terminate',
+): EmptyAssigneeChoice {
   if (catchAction === 'toAdmin') return 'assignToAdmin';
   if (catchAction === 'terminate') return 'reject';
   return catchAction ?? emptyStrategy;
 }
 
 /** 切换生效规则时保留已选人员；等效的节点异常处理保留原优先级。 */
-export function emptyAssigneeChoicePatch(choice: EmptyAssigneeChoice, catchAction?: 'toAdmin' | 'notify' | 'terminate') {
-  const preserveCatchAction = (choice === 'assignToAdmin' && catchAction === 'toAdmin')
-    || (choice === 'reject' && catchAction === 'terminate');
+export function emptyAssigneeChoicePatch(
+  choice: EmptyAssigneeChoice,
+  catchAction?: 'toAdmin' | 'notify' | 'terminate',
+) {
+  const preserveCatchAction =
+    (choice === 'assignToAdmin' && catchAction === 'toAdmin') || (choice === 'reject' && catchAction === 'terminate');
   return {
-    emptyStrategy: choice === 'notify' ? 'autoApprove' as const : choice,
-    catchAction: choice === 'notify' ? 'notify' as const : preserveCatchAction ? catchAction : undefined,
+    emptyStrategy: choice === 'notify' ? ('autoApprove' as const) : choice,
+    catchAction: choice === 'notify' ? ('notify' as const) : preserveCatchAction ? catchAction : undefined,
   };
 }
 
@@ -24,21 +30,32 @@ export function emptyAssigneeChoicePatch(choice: EmptyAssigneeChoice, catchActio
  * 这些字段在设计器内暂存，写入 flowData 前再由 sanitizeAssigneePropsForWrite 收口。
  */
 const SOURCE_FIELDS = [
-  'assigneeIds', 'assigneeNames',
-  'roleIds', 'roleNames',
-  'postIds', 'postNames',
-  'deptMemberDeptIds', 'deptMemberDeptNames', 'deptMemberIncludeChildren',
-  'userGroupIds', 'userGroupNames',
-  'selectScopeType', 'selectScopeIds',
-  'formUserField', 'formDeptField', 'formDeptHeadLevel',
+  'assigneeIds',
+  'assigneeNames',
+  'roleIds',
+  'roleNames',
+  'postIds',
+  'postNames',
+  'deptMemberDeptIds',
+  'deptMemberDeptNames',
+  'deptMemberIncludeChildren',
+  'userGroupIds',
+  'userGroupNames',
+  'selectScopeType',
+  'selectScopeIds',
+  'formUserField',
+  'formDeptField',
+  'formDeptHeadLevel',
   'managerLevel',
-  'multiLevelEndType', 'multiLevelEndLevel', 'multiLevelEndRoleId',
+  'multiLevelEndType',
+  'multiLevelEndLevel',
+  'multiLevelEndRoleId',
   'nodeApproverNodeId',
   'assigneeExpression',
   'decisionRuleKey',
 ] as const;
 
-type SourceField = typeof SOURCE_FIELDS[number];
+type SourceField = (typeof SOURCE_FIELDS)[number];
 
 const ACTIVE_FIELDS: Record<AssigneeType, readonly SourceField[]> = {
   user: ['assigneeIds', 'assigneeNames'],

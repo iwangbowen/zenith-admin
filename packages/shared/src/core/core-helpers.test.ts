@@ -29,7 +29,16 @@ describe('compareNumber', () => {
 
 describe('percentOf', () => {
   it('默认保留 1 位小数，与 Math.round(ratio * 1000) / 10 完全一致', () => {
-    const samples: Array<[number, number]> = [[1, 3], [2, 3], [7, 9], [29, 100], [1, 7], [999, 1000], [0, 5], [5, 5]];
+    const samples: Array<[number, number]> = [
+      [1, 3],
+      [2, 3],
+      [7, 9],
+      [29, 100],
+      [1, 7],
+      [999, 1000],
+      [0, 5],
+      [5, 5],
+    ];
     for (const [part, total] of samples) {
       expect(percentOf(part, total)).toBe(Math.round((part / total) * 1000) / 10);
     }

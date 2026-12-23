@@ -13,17 +13,38 @@ import { captureException } from '../error-tracking/reporter';
 import logger from '../logger';
 import { withAsyncSpan } from '../telemetry-context';
 import {
-  CRON_JOBS_QUEUE, cancelQueuedJobs, ensureScheduledWorker,
-  localNodeQueueOptions, localNodeQueues, pruneSchedules, resetQueueDepthCache,
-  scheduledQueueWorkerIds, scheduledSendOptions,
+  CRON_JOBS_QUEUE,
+  cancelQueuedJobs,
+  ensureScheduledWorker,
+  localNodeQueueOptions,
+  localNodeQueues,
+  pruneSchedules,
+  resetQueueDepthCache,
+  scheduledQueueWorkerIds,
+  scheduledSendOptions,
 } from './queues';
 import { shouldRunSchedulerReconcile } from './reconcile-gate';
 import {
-  assertExecutesJobs, getBoss, getBossOrNull, getRecentSchedulerWarnings, getWipByQueue,
-  ledgerWorkers, recordSchedulerWarning, refreshSchedulerHealth, schedulerExecutesJobs,
-  schedulerHeartbeatTimer, schedulerNodeHostname, schedulerNodeId, schedulerNodePid,
-  setBoss, setSchedulerHeartbeatTimer, systemQueueWorkers, systemRecurringJobs,
-  type SchedulerWarningRecord, type SystemQueueWorkerInfo, type SystemRecurringJobInfo,
+  assertExecutesJobs,
+  getBoss,
+  getBossOrNull,
+  getRecentSchedulerWarnings,
+  getWipByQueue,
+  ledgerWorkers,
+  recordSchedulerWarning,
+  refreshSchedulerHealth,
+  schedulerExecutesJobs,
+  schedulerHeartbeatTimer,
+  schedulerNodeHostname,
+  schedulerNodeId,
+  schedulerNodePid,
+  setBoss,
+  setSchedulerHeartbeatTimer,
+  systemQueueWorkers,
+  systemRecurringJobs,
+  type SchedulerWarningRecord,
+  type SystemQueueWorkerInfo,
+  type SystemRecurringJobInfo,
 } from './state';
 import { heartbeatSystemSchedulerNode } from './system-tasks';
 import { parseCronExpression } from '../lazy-cron-parser';
@@ -32,11 +53,18 @@ import { parseCronExpression } from '../lazy-cron-parser';
 async function pushCronFailureAlert(jobId: number, jobName: string, message: string): Promise<void> {
   try {
     const { notify } = await import('../../services/messaging/notification-outbox.service');
-    const [job] = await db.select({ createdBy: cronJobs.createdBy }).from(cronJobs).where(eq(cronJobs.id, jobId)).limit(1);
+    const [job] = await db
+      .select({ createdBy: cronJobs.createdBy })
+      .from(cronJobs)
+      .where(eq(cronJobs.id, jobId))
+      .limit(1);
     let targetId = job?.createdBy ?? null;
     if (!targetId) {
-      const [admin] = await db.select({ id: users.id }).from(users)
-        .where(and(eq(users.username, 'admin'), isNull(users.tenantId))).limit(1);
+      const [admin] = await db
+        .select({ id: users.id })
+        .from(users)
+        .where(and(eq(users.username, 'admin'), isNull(users.tenantId)))
+        .limit(1);
       targetId = admin?.id ?? null;
     }
     if (!targetId) return;
@@ -68,7 +96,10 @@ handlerRegistry.set('echo', async (params) => {
 handlerRegistry.set('databaseBackup', async (params) => {
   const type = params === 'drizzle_export' ? 'drizzle_export' : 'pg_dump';
   const timestamp = formatFileTimestamp();
-  const [backup] = await db.insert(dbBackups).values({ name: `cron-${type}-${timestamp}`, type, status: 'pending' }).returning();
+  const [backup] = await db
+    .insert(dbBackups)
+    .values({ name: `cron-${type}-${timestamp}`, type, status: 'pending' })
+    .returning();
   const { createDrizzleExportBackup, createPgDumpBackup } = await import('../db-backup');
   const run = type === 'pg_dump' ? createPgDumpBackup : createDrizzleExportBackup;
   await run(backup.id);
@@ -142,7 +173,8 @@ handlerRegistry.set('aggregateNotificationDigests', async () => {
 });
 
 handlerRegistry.set('retryFailedSharing', async () => {
-  const { retryFailedSharingOrders, syncProcessingSharingOrders } = await import('../../services/payment/payment-sharing.service');
+  const { retryFailedSharingOrders, syncProcessingSharingOrders } =
+    await import('../../services/payment/payment-sharing.service');
   const r = await retryFailedSharingOrders();
   const s = await syncProcessingSharingOrders();
   return `重试失败分账单 ${r.scanned} 条（成功 ${r.succeeded}），同步处理中分账单 ${s.scanned} 条（完结 ${s.finished}）`;
@@ -233,14 +265,20 @@ async function settleCronRun(
   const durationMs = endedAt.getTime() - startedAt.getTime();
   const isSuccess = status === 'success';
   await Promise.all([
-    db.update(cronJobs).set({ lastRunStatus: status, lastRunMessage: message.slice(0, 1024) }).where(eq(cronJobs.id, jobId)),
-    db.update(cronJobLogs).set({
-      endedAt,
-      durationMs,
-      status,
-      output: isSuccess ? message.slice(0, 2048) : null,
-      errorMessage: isSuccess ? null : message.slice(0, 2048),
-    }).where(eq(cronJobLogs.id, logId)),
+    db
+      .update(cronJobs)
+      .set({ lastRunStatus: status, lastRunMessage: message.slice(0, 1024) })
+      .where(eq(cronJobs.id, jobId)),
+    db
+      .update(cronJobLogs)
+      .set({
+        endedAt,
+        durationMs,
+        status,
+        output: isSuccess ? message.slice(0, 2048) : null,
+        errorMessage: isSuccess ? null : message.slice(0, 2048),
+      })
+      .where(eq(cronJobLogs.id, logId)),
   ]);
 }
 
@@ -251,8 +289,14 @@ function raceWithTimeout<T>(promise: Promise<T>, timeoutSeconds: number | null):
     const timer = setTimeout(() => reject(new CronRunTimeoutError(timeoutSeconds)), timeoutSeconds * 1000);
     timer.unref?.();
     promise.then(
-      (value) => { clearTimeout(timer); resolve(value); },
-      (err: unknown) => { clearTimeout(timer); reject(err instanceof Error ? err : new Error(String(err))); },
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (err: unknown) => {
+        clearTimeout(timer);
+        reject(err instanceof Error ? err : new Error(String(err)));
+      },
     );
   });
 }
@@ -281,48 +325,78 @@ async function runCronJob(job: CronJobWithMetadata): Promise<void> {
     triggeredBy: job.data.triggeredBy,
   };
 
-  const [jobRow] = await db.select({ name: cronJobs.name, monitorTimeout: cronJobs.monitorTimeout })
-    .from(cronJobs).where(eq(cronJobs.id, jobId)).limit(1);
+  const [jobRow] = await db
+    .select({ name: cronJobs.name, monitorTimeout: cronJobs.monitorTimeout })
+    .from(cronJobs)
+    .where(eq(cronJobs.id, jobId))
+    .limit(1);
   const jobName = jobRow?.name ?? `job_${jobId}`;
-  const executionCount = await db.$count(cronJobLogs, eq(cronJobLogs.jobId, jobId)) + 1;
+  const executionCount = (await db.$count(cronJobLogs, eq(cronJobLogs.jobId, jobId))) + 1;
 
   if (!fn) {
     const msg = `Handler "${handlerName}" not found`;
     await Promise.all([
-      db.update(cronJobs).set({ lastRunAt: startedAt, lastRunStatus: 'fail', lastRunMessage: msg }).where(eq(cronJobs.id, jobId)),
+      db
+        .update(cronJobs)
+        .set({ lastRunAt: startedAt, lastRunStatus: 'fail', lastRunMessage: msg })
+        .where(eq(cronJobs.id, jobId)),
       db.insert(cronJobLogs).values({
-        jobId, jobName, executionCount, startedAt, endedAt: new Date(), durationMs: 0, status: 'fail', errorMessage: msg, ...runContext,
+        jobId,
+        jobName,
+        executionCount,
+        startedAt,
+        endedAt: new Date(),
+        durationMs: 0,
+        status: 'fail',
+        errorMessage: msg,
+        ...runContext,
       }),
     ]);
     void pushCronFailureAlert(jobId, jobName, msg);
     throw new Error(msg);
   }
 
-  const [logRow] = await db.insert(cronJobLogs).values({
-    jobId, jobName, executionCount, startedAt, status: 'running', ...runContext,
-  }).returning();
-  await db.update(cronJobs).set({ lastRunAt: startedAt, lastRunStatus: 'running', lastRunMessage: null }).where(eq(cronJobs.id, jobId));
+  const [logRow] = await db
+    .insert(cronJobLogs)
+    .values({
+      jobId,
+      jobName,
+      executionCount,
+      startedAt,
+      status: 'running',
+      ...runContext,
+    })
+    .returning();
+  await db
+    .update(cronJobs)
+    .set({ lastRunAt: startedAt, lastRunStatus: 'running', lastRunMessage: null })
+    .where(eq(cronJobs.id, jobId));
 
   // 超时后 handler 仍在后台运行，迟到的结果只记日志、不再回写，避免把 timeout 覆盖成 success。
   // Cron payload 没有请求侧持久化上下文，因此为本次执行建立独立的业务关联节点，
   // 不把不存在的来源 request / OTel trace 伪装成可恢复的父链。
   const correlationId = `cron:${jobId}:${logRow.id}`;
-  const execution = runWithCorrelationId(correlationId, () => runWithParentRef(
-    `cron:${jobId}`,
-    () => withAsyncSpan('zenith.cron.job', async () => {
-      // Cron 不经过 HTTP middleware，显式记录执行边界，保证链路页能定位到应用日志。
-      logger.info({ cronJobId: jobId, cronLogId: logRow.id, handlerName }, 'Cron job started');
-      const result = await fn(params);
-      logger.info({ cronJobId: jobId, cronLogId: logRow.id, handlerName }, 'Cron job completed');
-      return result;
-    }, {
-      'zenith.async.kind': 'cron_job',
-      'zenith.cron.job_id': jobId,
-      'zenith.cron.handler': handlerName,
-      'zenith.cron.attempt': attempt,
-      'zenith.cron.trigger': trigger,
-    }),
-  ));
+  const execution = runWithCorrelationId(correlationId, () =>
+    runWithParentRef(`cron:${jobId}`, () =>
+      withAsyncSpan(
+        'zenith.cron.job',
+        async () => {
+          // Cron 不经过 HTTP middleware，显式记录执行边界，保证链路页能定位到应用日志。
+          logger.info({ cronJobId: jobId, cronLogId: logRow.id, handlerName }, 'Cron job started');
+          const result = await fn(params);
+          logger.info({ cronJobId: jobId, cronLogId: logRow.id, handlerName }, 'Cron job completed');
+          return result;
+        },
+        {
+          'zenith.async.kind': 'cron_job',
+          'zenith.cron.job_id': jobId,
+          'zenith.cron.handler': handlerName,
+          'zenith.cron.attempt': attempt,
+          'zenith.cron.trigger': trigger,
+        },
+      ),
+    ),
+  );
   let resultMessage: string;
   try {
     resultMessage = await raceWithTimeout(execution, jobRow?.monitorTimeout ?? null);
@@ -354,7 +428,9 @@ function cronScheduleKey(jobId: number): string {
   return String(jobId);
 }
 
-function cronJobSendOptions(job: Pick<typeof cronJobs.$inferSelect, 'id' | 'retryCount' | 'retryInterval' | 'retryBackoff' | 'monitorTimeout'>): SendOptions {
+function cronJobSendOptions(
+  job: Pick<typeof cronJobs.$inferSelect, 'id' | 'retryCount' | 'retryInterval' | 'retryBackoff' | 'monitorTimeout'>,
+): SendOptions {
   return scheduledSendOptions(
     cronScheduleKey(job.id),
     { retryLimit: job.retryCount, retryDelay: job.retryInterval, retryBackoff: job.retryBackoff },
@@ -362,7 +438,11 @@ function cronJobSendOptions(job: Pick<typeof cronJobs.$inferSelect, 'id' | 'retr
   );
 }
 
-function cronJobPayload(job: Pick<typeof cronJobs.$inferSelect, 'id' | 'handler' | 'params'>, trigger: CronRunTrigger, triggeredBy: number | null = null): JobData {
+function cronJobPayload(
+  job: Pick<typeof cronJobs.$inferSelect, 'id' | 'handler' | 'params'>,
+  trigger: CronRunTrigger,
+  triggeredBy: number | null = null,
+): JobData {
   return { handlerName: job.handler, params: job.params, jobId: job.id, trigger, triggeredBy };
 }
 
@@ -377,15 +457,19 @@ async function ensureCronQueue(): Promise<string | null> {
  */
 async function closeOrphanRunningLogs(): Promise<void> {
   const staleBefore = new Date(Date.now() - CRON_HEALTH_RULES.schedulerHeartbeatStaleMs);
-  const activeNodeIds = (await db.select({ nodeId: systemSchedulerNodes.nodeId })
-    .from(systemSchedulerNodes)
-    .where(and(eq(systemSchedulerNodes.active, true), gte(systemSchedulerNodes.lastHeartbeatAt, staleBefore))))
-    .map((r) => r.nodeId);
+  const activeNodeIds = (
+    await db
+      .select({ nodeId: systemSchedulerNodes.nodeId })
+      .from(systemSchedulerNodes)
+      .where(and(eq(systemSchedulerNodes.active, true), gte(systemSchedulerNodes.lastHeartbeatAt, staleBefore)))
+  ).map((r) => r.nodeId);
   // notInArray([]) 求值为 true，会把全部运行中记录关掉；无在线节点时只处理无归属的旧记录
-  const orphanCondition = activeNodeIds.length > 0
-    ? or(isNull(cronJobLogs.nodeId), notInArray(cronJobLogs.nodeId, activeNodeIds))
-    : isNull(cronJobLogs.nodeId);
-  const closed = await db.update(cronJobLogs)
+  const orphanCondition =
+    activeNodeIds.length > 0
+      ? or(isNull(cronJobLogs.nodeId), notInArray(cronJobLogs.nodeId, activeNodeIds))
+      : isNull(cronJobLogs.nodeId);
+  const closed = await db
+    .update(cronJobLogs)
     .set({
       status: 'fail',
       endedAt: sql`now()`,
@@ -398,7 +482,8 @@ async function closeOrphanRunningLogs(): Promise<void> {
   if (closed.length === 0) return;
   // 任务表的最近状态若仍停在 running，同样收尾（只改被关闭记录对应的任务）
   const jobIds = [...new Set(closed.map((r) => r.jobId))];
-  await db.update(cronJobs)
+  await db
+    .update(cronJobs)
     .set({ lastRunStatus: 'fail', lastRunMessage: '调度节点重启，执行被中断' })
     .where(and(inArray(cronJobs.id, jobIds), eq(cronJobs.lastRunStatus, 'running')));
   logger.warn(`pg-boss: 已关闭 ${closed.length} 条无归属节点的运行中执行记录`);
@@ -412,7 +497,9 @@ export interface CronScheduleReconcileResult {
 }
 
 /** 对账 pg-boss schedule 与 cron_jobs：启用任务必须各有一条 keyed schedule，多余的 schedule 删除 */
-async function reconcileCronSchedules(enabledJobs: Array<typeof cronJobs.$inferSelect>): Promise<CronScheduleReconcileResult> {
+async function reconcileCronSchedules(
+  enabledJobs: Array<typeof cronJobs.$inferSelect>,
+): Promise<CronScheduleReconcileResult> {
   const orphans = await pruneSchedules(CRON_JOBS_QUEUE, new Set(enabledJobs.map((job) => cronScheduleKey(job.id))));
   for (const job of enabledJobs) {
     await _scheduleOne(job);
@@ -465,7 +552,10 @@ export async function connectScheduler(provision = false): Promise<void> {
   // 异步索引迁移（BAM）进度：失败进警告缓冲，其余记日志
   createdBoss.on('bam', (event) => {
     if (event.status === 'failed') {
-      recordSchedulerWarning({ message: `异步迁移 ${event.name}（${event.table}）失败：${event.error ?? '未知错误'}`, data: { type: 'bam_failed', ...event } });
+      recordSchedulerWarning({
+        message: `异步迁移 ${event.name}（${event.table}）失败：${event.error ?? '未知错误'}`,
+        data: { type: 'bam_failed', ...event },
+      });
     } else {
       logger.info(`pg-boss BAM ${event.name} ${event.status}${event.table ? ` (${event.table})` : ''}`);
     }
@@ -488,13 +578,16 @@ export async function bindCronWorker(): Promise<void> {
 }
 
 export async function reconcileCronJobs(): Promise<void> {
-  if (!await shouldRunSchedulerReconcile('业务定时任务调度')) return;
+  if (!(await shouldRunSchedulerReconcile('业务定时任务调度'))) return;
   await purgeOrphanCronJobs();
   await closeOrphanRunningLogs().catch((err) => logger.warn('pg-boss: 关闭无归属运行中记录失败', err));
 
   const jobs = await db.select().from(cronJobs).where(eq(cronJobs.status, 'enabled'));
   const reconciled = await reconcileCronSchedules(jobs);
-  logger.info('pg-boss: reconciled business cron schedules', { enabled: jobs.length, removed: reconciled.orphans.length });
+  logger.info('pg-boss: reconciled business cron schedules', {
+    enabled: jobs.length,
+    removed: reconciled.orphans.length,
+  });
 }
 
 /**
@@ -509,18 +602,21 @@ export async function purgeOrphanCronJobs(): Promise<void> {
   // 注册表为空说明 handler 模块尚未加载完成，此时对账会误删全部任务
   if (known.length === 0) return;
   // 对账围栏：混版本/异注册表/非 leader 时跳过破坏性删除（见 reconcile-gate.ts）
-  if (!await shouldRunSchedulerReconcile('定时任务对账')) return;
-  const orphans = await db.delete(cronJobs)
+  if (!(await shouldRunSchedulerReconcile('定时任务对账'))) return;
+  const orphans = await db
+    .delete(cronJobs)
     .where(notInArray(cronJobs.handler, known))
     .returning({ id: cronJobs.id, name: cronJobs.name, handler: cronJobs.handler });
   if (orphans.length === 0) return;
   for (const job of orphans) {
-    await getBoss().unschedule(CRON_JOBS_QUEUE, cronScheduleKey(job.id)).catch(() => undefined);
+    await getBoss()
+      .unschedule(CRON_JOBS_QUEUE, cronScheduleKey(job.id))
+      .catch(() => undefined);
     await cancelQueuedJobs(CRON_JOBS_QUEUE, cronScheduleKey(job.id)).catch(() => undefined);
   }
   logger.warn(
-    `pg-boss: 已清理 ${orphans.length} 个 handler 失效的定时任务：`
-    + orphans.map((job) => `${job.name}(${job.handler})`).join('、'),
+    `pg-boss: 已清理 ${orphans.length} 个 handler 失效的定时任务：` +
+      orphans.map((job) => `${job.name}(${job.handler})`).join('、'),
   );
 }
 
@@ -550,7 +646,10 @@ export async function stopJob(jobId: number): Promise<void> {
   }
 }
 
-export async function runJobOnce(jobId: number, triggeredBy: number | null = null): Promise<{ success: boolean; message: string }> {
+export async function runJobOnce(
+  jobId: number,
+  triggeredBy: number | null = null,
+): Promise<{ success: boolean; message: string }> {
   const [job] = await db.select().from(cronJobs).where(eq(cronJobs.id, jobId)).limit(1);
   if (!job) return { success: false, message: '任务不存在' };
 
@@ -570,7 +669,8 @@ export async function runJobOnce(jobId: number, triggeredBy: number | null = nul
   while (Date.now() < deadline) {
     const logsNow = await db.$count(cronJobLogs, eq(cronJobLogs.jobId, jobId));
     if (logsNow > logsBefore) {
-      const [latestLog] = await db.select()
+      const [latestLog] = await db
+        .select()
         .from(cronJobLogs)
         .where(eq(cronJobLogs.jobId, jobId))
         .orderBy(desc(cronJobLogs.id))
@@ -615,9 +715,9 @@ export async function stopAllJobs(drainTimeoutMs?: number): Promise<void> {
       await currentBoss.deleteQueue(name).catch((err) => logger.warn(`pg-boss: 删除本进程节点队列 ${name} 失败`, err));
     }
     const executes = schedulerExecutesJobs() || localNodeQueues.size > 0;
-    await currentBoss.stop(executes
-      ? { graceful: true, timeout: Math.max(drainTimeoutMs ?? 30_000, 1_000) }
-      : { graceful: false });
+    await currentBoss.stop(
+      executes ? { graceful: true, timeout: Math.max(drainTimeoutMs ?? 30_000, 1_000) } : { graceful: false },
+    );
     setBoss(null);
     resetQueueDepthCache();
     localNodeQueues.clear();

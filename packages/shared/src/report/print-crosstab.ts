@@ -1,6 +1,20 @@
-import type { ReportPrintCell, ReportPrintCrosstabConfig, ReportPrintCrosstabValueField, ReportPrintGrid, ReportPrintMerge, ReportPrintSheet } from './contracts';
+import type {
+  ReportPrintCell,
+  ReportPrintCrosstabConfig,
+  ReportPrintCrosstabValueField,
+  ReportPrintGrid,
+  ReportPrintMerge,
+  ReportPrintSheet,
+} from './contracts';
 import type { ReportPrintRenderOptions } from './types';
-import { ReportPrintValidationError, cloneCellStyle, getValue, normalizeDatasetKey, rowHeight, substituteCell } from './print-internal';
+import {
+  ReportPrintValidationError,
+  cloneCellStyle,
+  getValue,
+  normalizeDatasetKey,
+  rowHeight,
+  substituteCell,
+} from './print-internal';
 import type { DatasetContext, RenderedGridState, Row, TokenContext } from './print-internal';
 
 export const DEFAULT_PRINT_CROSSTAB_BUDGET = {
@@ -39,18 +53,33 @@ function crosstabValue(
 ): string | number | null {
   if (!state || state.count === 0) return emptyValue ?? null;
   switch (aggregateName) {
-    case 'count': return state.count;
-    case 'sum': return state.numericCount ? state.sum : (emptyValue ?? null);
-    case 'avg': return state.numericCount ? state.sum / state.numericCount : (emptyValue ?? null);
-    case 'max': return state.max ?? (emptyValue ?? null);
-    case 'min': return state.min ?? (emptyValue ?? null);
+    case 'count':
+      return state.count;
+    case 'sum':
+      return state.numericCount ? state.sum : (emptyValue ?? null);
+    case 'avg':
+      return state.numericCount ? state.sum / state.numericCount : (emptyValue ?? null);
+    case 'max':
+      return state.max ?? emptyValue ?? null;
+    case 'min':
+      return state.min ?? emptyValue ?? null;
   }
 }
 
-function dimensionPart(value: unknown, nullLabel: string): { key: string; label: string; rank: number; sortValue: string | number } {
+function dimensionPart(
+  value: unknown,
+  nullLabel: string,
+): { key: string; label: string; rank: number; sortValue: string | number } {
   if (value === null || value === undefined) return { key: '0:null', label: nullLabel, rank: 0, sortValue: '' };
-  if (typeof value === 'number') return { key: `1:number:${String(value)}`, label: String(value), rank: 1, sortValue: value };
-  if (typeof value === 'boolean') return { key: `2:boolean:${value ? '1' : '0'}`, label: value ? 'true' : 'false', rank: 2, sortValue: value ? 1 : 0 };
+  if (typeof value === 'number')
+    return { key: `1:number:${String(value)}`, label: String(value), rank: 1, sortValue: value };
+  if (typeof value === 'boolean')
+    return {
+      key: `2:boolean:${value ? '1' : '0'}`,
+      label: value ? 'true' : 'false',
+      rank: 2,
+      sortValue: value ? 1 : 0,
+    };
   const label = typeof value === 'string' ? value : (JSON.stringify(value) ?? String(value));
   return { key: `3:string:${label}`, label, rank: 3, sortValue: label };
 }
@@ -76,7 +105,7 @@ function compareDimensionKeys(
     if (leftPart.rank !== rightPart.rank) return leftPart.rank - rightPart.rank;
     if (leftPart.value !== rightPart.value) return leftPart.value < rightPart.value ? -1 : 1;
   }
-  return left.key === right.key ? 0 : (left.key < right.key ? -1 : 1);
+  return left.key === right.key ? 0 : left.key < right.key ? -1 : 1;
 }
 
 function utf8ByteLength(value: string): number {
@@ -97,8 +126,10 @@ function crosstabValueFields(config: ReportPrintCrosstabConfig): ReportPrintCros
 }
 
 function templateCellAt(grid: ReportPrintGrid, row: number, col: number): ReportPrintCell | undefined {
-  return grid.cells.find((cell) => cell.row === row && cell.col === col)
-    ?? grid.cells.filter((cell) => cell.row === row).sort((left, right) => right.col - left.col)[0];
+  return (
+    grid.cells.find((cell) => cell.row === row && cell.col === col) ??
+    grid.cells.filter((cell) => cell.row === row).sort((left, right) => right.col - left.col)[0]
+  );
 }
 
 export function renderCrosstabSheet(
@@ -133,7 +164,8 @@ export function renderCrosstabSheet(
     if (!columnDimensions.has(columnDimension.key)) {
       columnDimensions.set(columnDimension.key, columnDimension);
       dimensionBytes += utf8ByteLength(columnDimension.key) + utf8ByteLength(columnDimension.labels.join(''));
-      const dynamicColumns = columnDimensions.size * valueFields.length + (config.showRowTotals ? valueFields.length : 0);
+      const dynamicColumns =
+        columnDimensions.size * valueFields.length + (config.showRowTotals ? valueFields.length : 0);
       if (dynamicColumns > budget.maxDynamicColumns) {
         throw new ReportPrintValidationError(
           'PRINT_CROSSTAB_COLUMNS_EXCEEDED',
@@ -142,17 +174,22 @@ export function renderCrosstabSheet(
       }
     }
     if (dimensionBytes > budget.maxBytes) {
-      throw new ReportPrintValidationError('PRINT_CROSSTAB_BYTES_EXCEEDED', `交叉表维度数据超过 ${budget.maxBytes} 字节上限`);
+      throw new ReportPrintValidationError(
+        'PRINT_CROSSTAB_BYTES_EXCEEDED',
+        `交叉表维度数据超过 ${budget.maxBytes} 字节上限`,
+      );
     }
-    const projectedColumns = config.rowFields.length
-      + columnDimensions.size * valueFields.length
-      + (config.showRowTotals ? valueFields.length : 0);
-    const projectedRows = config.columnFields.length + 1
-      + rowDimensions.size
-      + (config.showColumnTotals ? 1 : 0);
+    const projectedColumns =
+      config.rowFields.length +
+      columnDimensions.size * valueFields.length +
+      (config.showRowTotals ? valueFields.length : 0);
+    const projectedRows = config.columnFields.length + 1 + rowDimensions.size + (config.showColumnTotals ? 1 : 0);
     const projectedCells = Math.max(projectedRows, 1) * Math.max(projectedColumns, 1);
     if (projectedCells > budget.maxCells) {
-      throw new ReportPrintValidationError('PRINT_CROSSTAB_CELLS_EXCEEDED', `交叉表单元格数 ${projectedCells} 超过上限 ${budget.maxCells}`);
+      throw new ReportPrintValidationError(
+        'PRINT_CROSSTAB_CELLS_EXCEEDED',
+        `交叉表单元格数 ${projectedCells} 超过上限 ${budget.maxCells}`,
+      );
     }
     if (dimensionBytes + projectedCells * 96 > budget.maxBytes) {
       throw new ReportPrintValidationError(
@@ -198,10 +235,16 @@ export function renderCrosstabSheet(
   const estimatedCells = Math.max(tableRows, 1) * Math.max(tableColumns, 1);
   const estimatedBytes = dimensionBytes + estimatedCells * 96;
   if (estimatedCells > budget.maxCells) {
-    throw new ReportPrintValidationError('PRINT_CROSSTAB_CELLS_EXCEEDED', `交叉表单元格数 ${estimatedCells} 超过上限 ${budget.maxCells}`);
+    throw new ReportPrintValidationError(
+      'PRINT_CROSSTAB_CELLS_EXCEEDED',
+      `交叉表单元格数 ${estimatedCells} 超过上限 ${budget.maxCells}`,
+    );
   }
   if (estimatedBytes > budget.maxBytes) {
-    throw new ReportPrintValidationError('PRINT_CROSSTAB_BYTES_EXCEEDED', `交叉表预计大小 ${estimatedBytes} 字节超过上限 ${budget.maxBytes}`);
+    throw new ReportPrintValidationError(
+      'PRINT_CROSSTAB_BYTES_EXCEEDED',
+      `交叉表预计大小 ${estimatedBytes} 字节超过上限 ${budget.maxBytes}`,
+    );
   }
 
   const grid = sheet.grid;
@@ -209,15 +252,27 @@ export function renderCrosstabSheet(
   const dataRow = config.dataRow ?? Math.min(headerRow + 1, Math.max(grid.rows - 1, 0));
   const totalRow = config.totalRow ?? dataRow;
   const startColumn = config.startColumn ?? 0;
-  for (const [label, row] of [['表头', headerRow], ['数据', dataRow], ['总计', totalRow]] as const) {
+  for (const [label, row] of [
+    ['表头', headerRow],
+    ['数据', dataRow],
+    ['总计', totalRow],
+  ] as const) {
     if (row < 0 || row >= grid.rows) {
-      throw new ReportPrintValidationError('PRINT_CROSSTAB_TEMPLATE_ROW_INVALID', `交叉表${label}模板行 ${row} 超出网格`);
+      throw new ReportPrintValidationError(
+        'PRINT_CROSSTAB_TEMPLATE_ROW_INVALID',
+        `交叉表${label}模板行 ${row} 超出网格`,
+      );
     }
   }
   const templateRows = new Set([headerRow, dataRow, totalRow]);
-  const prefixRows = Array.from({ length: headerRow }, (_value, index) => index).filter((row) => !templateRows.has(row));
+  const prefixRows = Array.from({ length: headerRow }, (_value, index) => index).filter(
+    (row) => !templateRows.has(row),
+  );
   const lastTemplateRow = Math.max(headerRow, dataRow, totalRow);
-  const suffixRows = Array.from({ length: Math.max(0, grid.rows - lastTemplateRow - 1) }, (_value, index) => lastTemplateRow + index + 1);
+  const suffixRows = Array.from(
+    { length: Math.max(0, grid.rows - lastTemplateRow - 1) },
+    (_value, index) => lastTemplateRow + index + 1,
+  );
   const outputRows = prefixRows.length + tableRows + suffixRows.length;
   const outputColumns = Math.max(grid.cols, startColumn + tableColumns);
   const cells: ReportPrintCell[] = [];
@@ -254,7 +309,8 @@ export function renderCrosstabSheet(
 
   config.rowFields.forEach((field, index) => {
     addCell(tableStartRow, startColumn + index, field, headerStyle(startColumn + index));
-    if (headerDepth > 1) merges.push({ row: tableStartRow, col: startColumn + index, rowSpan: headerDepth, colSpan: 1 });
+    if (headerDepth > 1)
+      merges.push({ row: tableStartRow, col: startColumn + index, rowSpan: headerDepth, colSpan: 1 });
     colWidths[startColumn + index] = grid.colWidths?.[startColumn + index] ?? 120;
   });
 
@@ -266,9 +322,10 @@ export function renderCrosstabSheet(
       const prefix = dimension.sortParts.slice(0, level + 1);
       let groupEnd = groupStart + 1;
       while (
-        groupEnd < sortedColumns.length
-        && sortedColumns[groupEnd]!.sortParts.slice(0, level + 1)
-          .every((part, index) => part.rank === prefix[index]?.rank && part.value === prefix[index]?.value)
+        groupEnd < sortedColumns.length &&
+        sortedColumns[groupEnd]!.sortParts.slice(0, level + 1).every(
+          (part, index) => part.rank === prefix[index]?.rank && part.value === prefix[index]?.value,
+        )
       ) {
         groupEnd += 1;
       }
@@ -291,8 +348,14 @@ export function renderCrosstabSheet(
   if (config.showRowTotals) {
     const totalStart = dynamicStart + sortedColumns.length * valueFields.length;
     valueFields.forEach((valueField, index) => {
-      addCell(tableStartRow, totalStart + index, `${valueField.label ?? valueField.field} 合计`, headerStyle(dynamicStart));
-      if (headerDepth > 1) merges.push({ row: tableStartRow, col: totalStart + index, rowSpan: headerDepth, colSpan: 1 });
+      addCell(
+        tableStartRow,
+        totalStart + index,
+        `${valueField.label ?? valueField.field} 合计`,
+        headerStyle(dynamicStart),
+      );
+      if (headerDepth > 1)
+        merges.push({ row: tableStartRow, col: totalStart + index, rowSpan: headerDepth, colSpan: 1 });
       colWidths[totalStart + index] = grid.colWidths?.[dynamicStart] ?? 96;
     });
   }
@@ -300,19 +363,31 @@ export function renderCrosstabSheet(
   sortedRows.forEach((rowDimension, rowIndex) => {
     const outputRow = tableStartRow + headerDepth + rowIndex;
     rowHeights[outputRow] = rowHeight(grid, dataRow);
-    rowDimension.labels.forEach((label, index) => addCell(outputRow, startColumn + index, label, dataStyle(startColumn + index)));
+    rowDimension.labels.forEach((label, index) =>
+      addCell(outputRow, startColumn + index, label, dataStyle(startColumn + index)),
+    );
     sortedColumns.forEach((columnDimension, columnIndex) => {
       const states = matrix.get(rowDimension.key)?.get(columnDimension.key);
       valueFields.forEach((valueField, valueIndex) => {
         const col = dynamicStart + columnIndex * valueFields.length + valueIndex;
-        addCell(outputRow, col, crosstabValue(states?.[valueIndex], valueField.aggregate, config.emptyValue), dataStyle(dynamicStart));
+        addCell(
+          outputRow,
+          col,
+          crosstabValue(states?.[valueIndex], valueField.aggregate, config.emptyValue),
+          dataStyle(dynamicStart),
+        );
       });
     });
     if (config.showRowTotals) {
       const states = rowTotals.get(rowDimension.key);
       const totalStart = dynamicStart + sortedColumns.length * valueFields.length;
       valueFields.forEach((valueField, valueIndex) => {
-        addCell(outputRow, totalStart + valueIndex, crosstabValue(states?.[valueIndex], valueField.aggregate, config.emptyValue), totalStyle(dynamicStart));
+        addCell(
+          outputRow,
+          totalStart + valueIndex,
+          crosstabValue(states?.[valueIndex], valueField.aggregate, config.emptyValue),
+          totalStyle(dynamicStart),
+        );
       });
     }
   });
@@ -321,18 +396,29 @@ export function renderCrosstabSheet(
     const outputRow = tableStartRow + headerDepth + sortedRows.length;
     rowHeights[outputRow] = rowHeight(grid, totalRow);
     addCell(outputRow, startColumn, '合计', totalStyle(startColumn));
-    if (config.rowFields.length > 1) merges.push({ row: outputRow, col: startColumn, rowSpan: 1, colSpan: config.rowFields.length });
+    if (config.rowFields.length > 1)
+      merges.push({ row: outputRow, col: startColumn, rowSpan: 1, colSpan: config.rowFields.length });
     sortedColumns.forEach((columnDimension, columnIndex) => {
       const states = columnTotals.get(columnDimension.key);
       valueFields.forEach((valueField, valueIndex) => {
         const col = dynamicStart + columnIndex * valueFields.length + valueIndex;
-        addCell(outputRow, col, crosstabValue(states?.[valueIndex], valueField.aggregate, config.emptyValue), totalStyle(dynamicStart));
+        addCell(
+          outputRow,
+          col,
+          crosstabValue(states?.[valueIndex], valueField.aggregate, config.emptyValue),
+          totalStyle(dynamicStart),
+        );
       });
     });
     if (config.showRowTotals) {
       const totalStart = dynamicStart + sortedColumns.length * valueFields.length;
       valueFields.forEach((valueField, valueIndex) => {
-        addCell(outputRow, totalStart + valueIndex, crosstabValue(grandTotals[valueIndex], valueField.aggregate, config.emptyValue), totalStyle(dynamicStart));
+        addCell(
+          outputRow,
+          totalStart + valueIndex,
+          crosstabValue(grandTotals[valueIndex], valueField.aggregate, config.emptyValue),
+          totalStyle(dynamicStart),
+        );
       });
     }
   }

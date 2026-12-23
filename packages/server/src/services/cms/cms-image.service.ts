@@ -3,7 +3,6 @@ import { assertUploadSizeAllowed, uploadManagedFile } from '../files/files.servi
 import { ensureCmsSiteExists, assertSiteAccess } from './cms-sites.service';
 import { sharp } from '../../lib/sharp-loader';
 
-
 /**
  * 单张图片解码后的像素上限（宽 × 高）。sharp 默认放行 0x3FFF² ≈ 2.68 亿像素（RGBA 栅格约 1 GB），
  * 一张高压缩比的「像素炸弹」就能把与 API 同进程的服务打到 OOM；5000 万像素（栅格约 200 MB）已远超 CMS 配图所需。
@@ -20,7 +19,9 @@ export async function readImageMetadataWithinLimit(input: Buffer): Promise<impor
     meta = await sharp(input, { failOn: 'none' }).metadata();
   } catch (err) {
     if (err instanceof Error && err.message.includes('exceeds pixel limit')) {
-      throw new HTTPException(400, { message: `图片像素超过上限（最多 ${IMAGE_MAX_INPUT_PIXELS / 1_000_000} 百万像素）` });
+      throw new HTTPException(400, {
+        message: `图片像素超过上限（最多 ${IMAGE_MAX_INPUT_PIXELS / 1_000_000} 百万像素）`,
+      });
     }
     throw err;
   }
@@ -39,7 +40,16 @@ export interface CmsImageSettings {
   watermarkEnabled: boolean;
   watermarkText: string;
   /** sharp gravity 九宫格 */
-  watermarkPosition: 'northwest' | 'north' | 'northeast' | 'west' | 'center' | 'east' | 'southwest' | 'south' | 'southeast';
+  watermarkPosition:
+    | 'northwest'
+    | 'north'
+    | 'northeast'
+    | 'west'
+    | 'center'
+    | 'east'
+    | 'southwest'
+    | 'south'
+    | 'southeast';
   /** 0-100 */
   watermarkOpacity: number;
   watermarkFontSize: number;
@@ -62,9 +72,10 @@ export function resolveImageSettings(settings: Record<string, unknown> | null | 
   const s = settings ?? {};
   const num = (v: unknown, d: number) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
   const positions = ['northwest', 'north', 'northeast', 'west', 'center', 'east', 'southwest', 'south', 'southeast'];
-  const pos = typeof s.watermarkPosition === 'string' && positions.includes(s.watermarkPosition)
-    ? (s.watermarkPosition as CmsImageSettings['watermarkPosition'])
-    : DEFAULT_IMAGE_SETTINGS.watermarkPosition;
+  const pos =
+    typeof s.watermarkPosition === 'string' && positions.includes(s.watermarkPosition)
+      ? (s.watermarkPosition as CmsImageSettings['watermarkPosition'])
+      : DEFAULT_IMAGE_SETTINGS.watermarkPosition;
   return {
     imageMaxWidth: Math.max(0, num(s.imageMaxWidth, DEFAULT_IMAGE_SETTINGS.imageMaxWidth)),
     watermarkEnabled: s.watermarkEnabled === true,
@@ -133,7 +144,14 @@ export async function processCmsImageUpload(file: File, siteId: number): Promise
   // Keep every frame of animated WebP / AVIF; the static image pipeline would flatten them.
   if ((meta.pages ?? 1) > 1) {
     const raw = await uploadManagedFile(file);
-    return { url: raw.url ?? '', thumbUrl: null, fileId: raw.id, width: meta.width ?? null, height: meta.pageHeight ?? meta.height ?? null, watermarked: false };
+    return {
+      url: raw.url ?? '',
+      thumbUrl: null,
+      fileId: raw.id,
+      width: meta.width ?? null,
+      height: meta.pageHeight ?? meta.height ?? null,
+      watermarked: false,
+    };
   }
   // limitInputPixels 与上面的读头判定同值：文件头缺失尺寸时仍由 sharp 在解码阶段兜底
   let pipeline = sharp(input, { failOn: 'none', limitInputPixels: IMAGE_MAX_INPUT_PIXELS }).rotate();
@@ -143,10 +161,12 @@ export async function processCmsImageUpload(file: File, siteId: number): Promise
   }
   const watermarked = cfg.watermarkEnabled && cfg.watermarkText.length > 0;
   if (watermarked) {
-    pipeline = pipeline.composite([{
-      input: buildWatermarkSvg(cfg.watermarkText, cfg.watermarkFontSize, cfg.watermarkOpacity),
-      gravity: cfg.watermarkPosition,
-    }]);
+    pipeline = pipeline.composite([
+      {
+        input: buildWatermarkSvg(cfg.watermarkText, cfg.watermarkFontSize, cfg.watermarkOpacity),
+        gravity: cfg.watermarkPosition,
+      },
+    ]);
   }
   if (file.type === 'image/jpeg') pipeline = pipeline.jpeg({ quality: 85 });
   else if (file.type === 'image/webp') pipeline = pipeline.webp({ quality: 85 });

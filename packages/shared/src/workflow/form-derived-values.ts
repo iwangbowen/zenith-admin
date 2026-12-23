@@ -44,16 +44,28 @@ interface DerivedScope {
 }
 
 function compileScope(fields: WorkflowFormField[], detailRow: boolean, trackChanges = false): DerivedScope {
-  const scope: DerivedScope = { byKey: new Map(), formulas: new Map(), details: new Map(), targets: [], dependents: new Map(), clockTargets: new Set(), cyclic: false };
+  const scope: DerivedScope = {
+    byKey: new Map(),
+    formulas: new Map(),
+    details: new Map(),
+    targets: [],
+    dependents: new Map(),
+    clockTargets: new Set(),
+    cyclic: false,
+  };
   const dependencies = new Map<string, string[]>();
   for (const field of fieldsInScope(fields)) scope.byKey.set(field.key, field);
   for (const field of scope.byKey.values()) {
     if (field.type === 'detail') scope.details.set(field.key, compileScope(field.children ?? [], true, trackChanges));
-    if ((field.type === 'formula' || detailRow) && field.formula?.trim()) scope.formulas.set(field.key, formulaRefKeys(field.formula));
+    if ((field.type === 'formula' || detailRow) && field.formula?.trim())
+      scope.formulas.set(field.key, formulaRefKeys(field.formula));
     if (!scope.details.has(field.key) && !scope.formulas.has(field.key) && !field.daysFromKey) continue;
     scope.targets.push(field.key);
     if (!trackChanges) continue;
-    if (scope.details.get(field.key)?.clockTargets.size || (field.formula && scope.formulas.has(field.key) && workflowFormulaUsesClock(field.formula))) {
+    if (
+      scope.details.get(field.key)?.clockTargets.size ||
+      (field.formula && scope.formulas.has(field.key) && workflowFormulaUsesClock(field.formula))
+    ) {
       scope.clockTargets.add(field.key);
     }
     const refs = [...(scope.formulas.get(field.key) ?? [])];
@@ -61,7 +73,7 @@ function compileScope(fields: WorkflowFormField[], detailRow: boolean, trackChan
     dependencies.set(field.key, refs);
     for (const key of [field.key, ...refs]) {
       let targets = scope.dependents.get(key);
-      if (!targets) scope.dependents.set(key, targets = new Set());
+      if (!targets) scope.dependents.set(key, (targets = new Set()));
       targets.add(field.key);
     }
   }
@@ -83,7 +95,9 @@ function compileScope(fields: WorkflowFormField[], detailRow: boolean, trackChan
 }
 
 /** Reuse the dependency graph and optionally evaluate changes against a previously normalized value snapshot. */
-export function createWorkflowDerivedValueComputer(fields: WorkflowFormField[]): (values: Values, previous?: Values) => Values {
+export function createWorkflowDerivedValueComputer(
+  fields: WorkflowFormField[],
+): (values: Values, previous?: Values) => Values {
   const scope = compileScope(fields, false, true);
   return (values, previous) => computeScope(scope, values, previous);
 }
@@ -98,11 +112,7 @@ const NUMERIC_FIELD_TYPES = new Set(['number', 'amount', 'formula']);
  * 保持原样，避免 `DATEDIF(空白, ...)` 之类被误算成 1970 年。
  * 无需替换时返回 null，让调用方跳过第二次求值。
  */
-function withNumericBlanksAsZero(
-  values: Values,
-  keys: string[],
-  byKey: Map<string, WorkflowFormField>,
-): Values | null {
+function withNumericBlanksAsZero(values: Values, keys: string[], byKey: Map<string, WorkflowFormField>): Values | null {
   let next: Values | null = null;
   for (const key of keys) {
     const field = byKey.get(key);
@@ -169,7 +179,8 @@ function computeScope(scope: DerivedScope, values: Values, previous?: Values): V
         if (!row || typeof row !== 'object' || Array.isArray(row)) return row;
         const oldRow: unknown = Array.isArray(previousRows) ? previousRows[index] : undefined;
         if (row === oldRow && detail.clockTargets.size === 0) return row;
-        const oldValues = oldRow && typeof oldRow === 'object' && !Array.isArray(oldRow) ? oldRow as Values : undefined;
+        const oldValues =
+          oldRow && typeof oldRow === 'object' && !Array.isArray(oldRow) ? (oldRow as Values) : undefined;
         return computeScope(detail, row as Values, oldValues);
       });
       if (computed.some((row, index) => row !== rows[index])) write(key, computed);
@@ -204,7 +215,11 @@ export function initializeWorkflowFormValues(fields: WorkflowFormField[], values
   }
   Object.assign(next, values);
   for (const field of scoped) {
-    if (!field.defaultFormula?.trim() || (next[field.key] !== undefined && next[field.key] !== null && next[field.key] !== '')) continue;
+    if (
+      !field.defaultFormula?.trim() ||
+      (next[field.key] !== undefined && next[field.key] !== null && next[field.key] !== '')
+    )
+      continue;
     const value = evalFormula(field.defaultFormula, next, field.precision ?? 2);
     if (value !== null) next[field.key] = value;
   }

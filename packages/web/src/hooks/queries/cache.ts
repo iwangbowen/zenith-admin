@@ -23,7 +23,8 @@ export function useCacheValue(key: string | undefined, enabled = true) {
 }
 
 /** 任何写操作都会改变 key 集合 / 概览计数 / 值预览，整域失效 */
-const invalidateAll = (qc: import('@tanstack/react-query').QueryClient) => void qc.invalidateQueries({ queryKey: cacheKeys.all });
+const invalidateAll = (qc: import('@tanstack/react-query').QueryClient) =>
+  void qc.invalidateQueries({ queryKey: cacheKeys.all });
 
 export function useDeleteCacheKey() {
   return useApiMutation(cacheContract.removeKey, { invalidate: invalidateAll });

@@ -96,15 +96,25 @@ export async function bumpErrorGroupCounts(bumps: readonly ErrorGroupBump[]): Pr
   const byFingerprint = new Map<string, ErrorGroupBump>();
   for (const bump of bumps) {
     const prev = byFingerprint.get(bump.fingerprint);
-    byFingerprint.set(bump.fingerprint, prev
-      ? { fingerprint: bump.fingerprint, count: prev.count + bump.count, lastSeenAt: bump.lastSeenAt > prev.lastSeenAt ? bump.lastSeenAt : prev.lastSeenAt }
-      : bump);
+    byFingerprint.set(
+      bump.fingerprint,
+      prev
+        ? {
+            fingerprint: bump.fingerprint,
+            count: prev.count + bump.count,
+            lastSeenAt: bump.lastSeenAt > prev.lastSeenAt ? bump.lastSeenAt : prev.lastSeenAt,
+          }
+        : bump,
+    );
   }
   const merged = [...byFingerprint.values()];
   for (const bump of merged) {
     await db
       .update(errorGroups)
-      .set({ count: sql`${errorGroups.count} + ${bump.count}`, lastSeenAt: sql`GREATEST(${errorGroups.lastSeenAt}, ${bump.lastSeenAt})` })
+      .set({
+        count: sql`${errorGroups.count} + ${bump.count}`,
+        lastSeenAt: sql`GREATEST(${errorGroups.lastSeenAt}, ${bump.lastSeenAt})`,
+      })
       .where(eq(errorGroups.fingerprint, bump.fingerprint));
   }
 }

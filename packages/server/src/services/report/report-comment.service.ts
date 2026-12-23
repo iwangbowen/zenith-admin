@@ -34,7 +34,12 @@ async function canManageComments(): Promise<boolean> {
   return hasPermission('report:dashboard:update');
 }
 
-function commentVisibleTo(row: ReportDashboardCommentRow, viewerId: number, canManage: boolean, hasVisibleReplies: boolean): boolean {
+function commentVisibleTo(
+  row: ReportDashboardCommentRow,
+  viewerId: number,
+  canManage: boolean,
+  hasVisibleReplies: boolean,
+): boolean {
   if (!row.deletedAt) return true;
   return canManage || row.userId === viewerId || hasVisibleReplies;
 }
@@ -51,7 +56,7 @@ export function mapComment(
     dashboardId: row.dashboardId,
     widgetId: row.widgetId ?? null,
     parentId: row.parentId ?? null,
-    content: row.deletedAt && !visibleDeleted ? '' : (row.deletedAt ? '该评论已删除' : row.content),
+    content: row.deletedAt && !visibleDeleted ? '' : row.deletedAt ? '该评论已删除' : row.content,
     userId: row.userId ?? null,
     userName: commentUserName(row.user, row.userId ?? null),
     userAvatar: row.user?.avatar ?? null,
@@ -70,11 +75,11 @@ export function mapComment(
 
 function dashboardWidgetIds(dashboard: ReportDashboardRow): Set<string> {
   const ids = new Set<string>();
-  for (const widget of ((dashboard.widgets ?? []) as Array<{ i?: string }>)) {
+  for (const widget of (dashboard.widgets ?? []) as Array<{ i?: string }>) {
     if (widget.i) ids.add(widget.i);
   }
   const published = dashboard.publishedSnapshot;
-  for (const widget of ((published?.widgets ?? []) as Array<{ i?: string }>)) {
+  for (const widget of (published?.widgets ?? []) as Array<{ i?: string }>) {
     if (widget.i) ids.add(widget.i);
   }
   return ids;
@@ -90,7 +95,9 @@ async function ensureDashboardCommentable(dashboardId: number, widgetId?: string
 }
 
 async function ensureCommentExists(dashboardId: number, id: number): Promise<ReportDashboardCommentRow> {
-  const [rowOrUndefined] = await db.select().from(reportDashboardComments)
+  const [rowOrUndefined] = await db
+    .select()
+    .from(reportDashboardComments)
     .where(and(eq(reportDashboardComments.id, id), eq(reportDashboardComments.dashboardId, dashboardId)))
     .limit(1);
   const row = requireRow(rowOrUndefined, '评论不存在');
@@ -101,14 +108,11 @@ function normalizeParentId(parent: ReportDashboardCommentRow): number {
   return parent.parentId ?? parent.id;
 }
 
-async function notifyMentions(
-  dashboard: ReportDashboardRow,
-  content: string,
-  actorId: number,
-): Promise<void> {
+async function notifyMentions(dashboard: ReportDashboardRow, content: string, actorId: number): Promise<void> {
   const usernames = [...new Set([...content.matchAll(/@([a-zA-Z0-9._-]{2,64})/g)].map((match) => match[1]))];
   if (usernames.length === 0) return;
-  const mentioned = await db.select({ id: users.id, username: users.username })
+  const mentioned = await db
+    .select({ id: users.id, username: users.username })
     .from(users)
     .where(inArray(users.username, usernames));
   const userIds = mentioned.map((row) => row.id).filter((id) => id !== actorId);
@@ -150,17 +154,20 @@ export async function listComments(
         offset: pageOffset(page, pageSize),
       });
       const rootIds = roots.map((row) => row.id);
-      const replies = rootIds.length === 0 ? [] : await db.query.reportDashboardComments.findMany({
-        where: and(
-          eq(reportDashboardComments.dashboardId, dashboardId),
-          inArray(reportDashboardComments.parentId, rootIds),
-        ),
-        with: {
-          user: { columns: { nickname: true, username: true, avatar: true } },
-          resolvedByUser: { columns: { nickname: true, username: true } },
-        },
-        orderBy: asc(reportDashboardComments.id),
-      });
+      const replies =
+        rootIds.length === 0
+          ? []
+          : await db.query.reportDashboardComments.findMany({
+              where: and(
+                eq(reportDashboardComments.dashboardId, dashboardId),
+                inArray(reportDashboardComments.parentId, rootIds),
+              ),
+              with: {
+                user: { columns: { nickname: true, username: true, avatar: true } },
+                resolvedByUser: { columns: { nickname: true, username: true } },
+              },
+              orderBy: asc(reportDashboardComments.id),
+            });
       const replyMap = new Map<number, ReportDashboardComment[]>();
       for (const row of replies) {
         const rendered = mapComment(row, viewer.userId, canManage);
@@ -192,13 +199,16 @@ export async function createComment(
     }
     parentId = normalizeParentId(parent);
   }
-  const [row] = await db.insert(reportDashboardComments).values({
-    dashboardId,
-    widgetId: input.widgetId ?? null,
-    parentId,
-    content: input.content,
-    userId: user.userId,
-  }).returning();
+  const [row] = await db
+    .insert(reportDashboardComments)
+    .values({
+      dashboardId,
+      widgetId: input.widgetId ?? null,
+      parentId,
+      content: input.content,
+      userId: user.userId,
+    })
+    .returning();
   await notifyMentions(dashboard, input.content, user.userId);
   const full = await db.query.reportDashboardComments.findFirst({
     where: eq(reportDashboardComments.id, row.id),
@@ -220,7 +230,11 @@ export async function updateComment(
   if (row.userId !== user.userId) throw new HTTPException(403, { message: '只能编辑自己的评论' });
   if (row.deletedAt) throw new HTTPException(400, { message: '已删除评论不能编辑' });
   const dashboard = await ensureDashboardCommentable(dashboardId, row.widgetId ?? undefined);
-  const [updatedOrUndefined] = await db.update(reportDashboardComments).set({ content: input.content }).where(eq(reportDashboardComments.id, id)).returning();
+  const [updatedOrUndefined] = await db
+    .update(reportDashboardComments)
+    .set({ content: input.content })
+    .where(eq(reportDashboardComments.id, id))
+    .returning();
   const updated = requireRow(updatedOrUndefined, '评论不存在');
   await notifyMentions(dashboard, input.content, user.userId);
   const full = await db.query.reportDashboardComments.findFirst({
@@ -238,10 +252,13 @@ export async function deleteComment(dashboardId: number, id: number): Promise<vo
   const user = currentUser();
   const canManage = await canManageComments();
   if (row.userId !== user.userId && !canManage) throw new HTTPException(403, { message: '只能删除自己的评论' });
-  await db.update(reportDashboardComments).set({
-    deletedAt: new Date(),
-    deletedBy: user.userId,
-  }).where(eq(reportDashboardComments.id, id));
+  await db
+    .update(reportDashboardComments)
+    .set({
+      deletedAt: new Date(),
+      deletedBy: user.userId,
+    })
+    .where(eq(reportDashboardComments.id, id));
 }
 
 export async function resolveComment(
@@ -255,9 +272,9 @@ export async function resolveComment(
   if (row.userId !== user.userId && !canManage) {
     throw new HTTPException(403, { message: '只有评论作者或仪表盘编辑者可操作解决状态' });
   }
-  const [updatedOrUndefined] = await db.update(reportDashboardComments).set(input.resolved
-    ? { resolvedAt: new Date(), resolvedBy: user.userId }
-    : { resolvedAt: null, resolvedBy: null })
+  const [updatedOrUndefined] = await db
+    .update(reportDashboardComments)
+    .set(input.resolved ? { resolvedAt: new Date(), resolvedBy: user.userId } : { resolvedAt: null, resolvedBy: null })
     .where(eq(reportDashboardComments.id, id))
     .returning();
   const updated = requireRow(updatedOrUndefined, '评论不存在');

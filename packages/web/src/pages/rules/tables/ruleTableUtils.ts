@@ -1,5 +1,21 @@
-import type { RuleCaseResult, RuleDecisionInput, RuleDecisionOutput, RuleDecisionRow, RuleDecisionTable, RuleFieldType, RuleHitPolicy, ParsedRuleCell } from '@zenith/shared/rules';
-import { parseRuleCell, matchParsedRuleCell, validateRuleCell, describeParsedRuleCell, isWildcardRuleCell, normalizeRuleValue } from '@zenith/shared/rules';
+import type {
+  RuleCaseResult,
+  RuleDecisionInput,
+  RuleDecisionOutput,
+  RuleDecisionRow,
+  RuleDecisionTable,
+  RuleFieldType,
+  RuleHitPolicy,
+  ParsedRuleCell,
+} from '@zenith/shared/rules';
+import {
+  parseRuleCell,
+  matchParsedRuleCell,
+  validateRuleCell,
+  describeParsedRuleCell,
+  isWildcardRuleCell,
+  normalizeRuleValue,
+} from '@zenith/shared/rules';
 
 export interface RuleInspectionIssue {
   severity: 'error' | 'warning';
@@ -106,11 +122,17 @@ export function buildTestScope(inputs: RuleDecisionInput[], values: Record<strin
   return scope;
 }
 
-export function flattenInputValues(inputs: RuleDecisionInput[], scope: Record<string, unknown>): Record<string, unknown> {
+export function flattenInputValues(
+  inputs: RuleDecisionInput[],
+  scope: Record<string, unknown>,
+): Record<string, unknown> {
   return Object.fromEntries(inputs.map((input) => [input.key, getScopeValue(scope, input.expr)]));
 }
 
-export function buildExpectedValues(outputs: RuleDecisionOutput[], values: Record<string, unknown>): Record<string, unknown> {
+export function buildExpectedValues(
+  outputs: RuleDecisionOutput[],
+  values: Record<string, unknown>,
+): Record<string, unknown> {
   const expected: Record<string, unknown> = {};
   outputs.forEach((output) => {
     expected[output.key] = coerceRuleValue(values[output.key], output.type);
@@ -170,12 +192,17 @@ function sampleFromCondition(cell: string | undefined, type: RuleFieldType): unk
   }
 }
 
-export function generateCaseFromRule(table: Pick<RuleDecisionTable, 'inputs' | 'outputs'>, row: RuleDecisionRow): { input: Record<string, unknown>; expected: Record<string, unknown> } {
+export function generateCaseFromRule(
+  table: Pick<RuleDecisionTable, 'inputs' | 'outputs'>,
+  row: RuleDecisionRow,
+): { input: Record<string, unknown>; expected: Record<string, unknown> } {
   const input: Record<string, unknown> = {};
   table.inputs.forEach((col, index) => {
     setScopeValue(input, col.expr, sampleFromCondition(row.when?.[index], col.type));
   });
-  const expected = Object.fromEntries(table.outputs.map((output) => [output.key, row.then?.[output.key] ?? output.default ?? null]));
+  const expected = Object.fromEntries(
+    table.outputs.map((output) => [output.key, row.then?.[output.key] ?? output.default ?? null]),
+  );
   return { input, expected };
 }
 
@@ -192,22 +219,28 @@ function literalValid(value: unknown, type: RuleFieldType): boolean {
   if (value === undefined || value === null || value === '') return true;
   if (isExpressionCell(value)) return true; // '=' 表达式发布时由服务端校验
   if (type === 'number') return Number.isFinite(Number(value));
-  if (type === 'boolean') return typeof value === 'boolean' || value === 'true' || value === 'false' || value === '1' || value === '0';
+  if (type === 'boolean')
+    return typeof value === 'boolean' || value === 'true' || value === 'false' || value === '1' || value === '0';
   if (type === 'date') return normalizeRuleValue(value, 'date') !== null;
   return true;
 }
 
 // ─── 静态分析：值域模型（overlap / 不可达 / gap） ─────────────────────────────────
 
-interface Interval { min: number; max: number; minInc: boolean; maxInc: boolean }
+interface Interval {
+  min: number;
+  max: number;
+  minInc: boolean;
+  maxInc: boolean;
+}
 
 const FULL: Interval = { min: -Infinity, max: Infinity, minInc: false, maxInc: false };
 
 type CellModel =
   | { t: 'all' }
   | { t: 'invalid' }
-  | { t: 'intervals'; list: Interval[] }          // number/date 正域
-  | { t: 'excluded'; points: number[] }           // number/date 补域（!= / not in）
+  | { t: 'intervals'; list: Interval[] } // number/date 正域
+  | { t: 'excluded'; points: number[] } // number/date 补域（!= / not in）
   | { t: 'set'; values: Array<string | boolean> } // string/boolean 正域
   | { t: 'notset'; values: Array<string | boolean> }; // string/boolean 补域
 
@@ -226,7 +259,10 @@ function toModel(parsed: ParsedRuleCell, type: RuleFieldType): CellModel {
         return { t: 'intervals', list: [{ min: v, max: v, minInc: true, maxInc: true }] };
       }
       case 'interval':
-        return { t: 'intervals', list: [{ min: parsed.min, max: parsed.max, minInc: parsed.minInc, maxInc: parsed.maxInc }] };
+        return {
+          t: 'intervals',
+          list: [{ min: parsed.min, max: parsed.max, minInc: parsed.minInc, maxInc: parsed.maxInc }],
+        };
       case 'in': {
         const nums = parsed.values.map(Number).filter(Number.isFinite);
         return parsed.negate
@@ -234,7 +270,10 @@ function toModel(parsed: ParsedRuleCell, type: RuleFieldType): CellModel {
           : { t: 'intervals', list: nums.map((n) => ({ min: n, max: n, minInc: true, maxInc: true })) };
       }
       case 'eq':
-        return { t: 'intervals', list: [{ min: Number(parsed.value), max: Number(parsed.value), minInc: true, maxInc: true }] };
+        return {
+          t: 'intervals',
+          list: [{ min: Number(parsed.value), max: Number(parsed.value), minInc: true, maxInc: true }],
+        };
       case 'ne':
         return { t: 'excluded', points: [Number(parsed.value)] };
       default:
@@ -282,13 +321,18 @@ function materializeBoolean(model: CellModel): CellModel {
 }
 
 function modelsIntersect(aRaw: CellModel, bRaw: CellModel, type: RuleFieldType): boolean {
-  let a = aRaw, b = bRaw;
-  if (type === 'boolean') { a = materializeBoolean(a); b = materializeBoolean(b); }
+  let a = aRaw,
+    b = bRaw;
+  if (type === 'boolean') {
+    a = materializeBoolean(a);
+    b = materializeBoolean(b);
+  }
   if (a.t === 'invalid' || b.t === 'invalid') return false;
   if (a.t === 'all' || b.t === 'all') return true;
   if (a.t === 'intervals' && b.t === 'intervals') return a.list.some((x) => b.list.some((y) => intervalOverlaps(x, y)));
   if (a.t === 'excluded' && b.t === 'excluded') return true;
-  if (a.t === 'excluded' && b.t === 'intervals') return b.list.some((iv) => !(iv.min === iv.max && a.points.includes(iv.min)));
+  if (a.t === 'excluded' && b.t === 'intervals')
+    return b.list.some((iv) => !(iv.min === iv.max && a.points.includes(iv.min)));
   if (a.t === 'intervals' && b.t === 'excluded') return modelsIntersect(b, a, type);
   if (a.t === 'set' && b.t === 'set') return a.values.some((v) => b.values.includes(v));
   if (a.t === 'set' && b.t === 'notset') return a.values.some((v) => !b.values.includes(v));
@@ -299,13 +343,19 @@ function modelsIntersect(aRaw: CellModel, bRaw: CellModel, type: RuleFieldType):
 
 /** a ⊆ b（用于不可达行检测：后行被前行完全覆盖） */
 function modelSubset(aRaw: CellModel, bRaw: CellModel, type: RuleFieldType): boolean {
-  let a = aRaw, b = bRaw;
-  if (type === 'boolean') { a = materializeBoolean(a); b = materializeBoolean(b); }
+  let a = aRaw,
+    b = bRaw;
+  if (type === 'boolean') {
+    a = materializeBoolean(a);
+    b = materializeBoolean(b);
+  }
   if (a.t === 'invalid' || b.t === 'invalid') return false;
   if (b.t === 'all') return true;
   if (a.t === 'all') return false;
-  if (a.t === 'intervals' && b.t === 'intervals') return a.list.every((x) => b.list.some((y) => intervalContains(y, x)));
-  if (a.t === 'intervals' && b.t === 'excluded') return b.points.every((p) => !a.list.some((iv) => pointInInterval(p, iv)));
+  if (a.t === 'intervals' && b.t === 'intervals')
+    return a.list.every((x) => b.list.some((y) => intervalContains(y, x)));
+  if (a.t === 'intervals' && b.t === 'excluded')
+    return b.points.every((p) => !a.list.some((iv) => pointInInterval(p, iv)));
   if (a.t === 'excluded' && b.t === 'excluded') return b.points.every((p) => a.points.includes(p));
   if (a.t === 'excluded' && b.t === 'intervals') return false;
   if (a.t === 'set' && b.t === 'set') return a.values.every((v) => b.values.includes(v));
@@ -325,8 +375,7 @@ function findCoverageGap(models: CellModel[], type: RuleFieldType): string | nul
   const fmt = (n: number) => (type === 'date' ? formatTs(n) : String(n));
   for (let i = 1; i < sorted.length; i += 1) {
     const next = sorted[i];
-    const connected = next.min < current.max
-      || (next.min === current.max && (next.minInc || current.maxInc));
+    const connected = next.min < current.max || (next.min === current.max && (next.minInc || current.maxInc));
     if (!connected && Number.isFinite(current.max) && Number.isFinite(next.min)) {
       return `${current.maxInc ? '(' : '['}${fmt(current.max)} .. ${fmt(next.min)}${next.minInc ? ')' : ']'}`;
     }
@@ -341,7 +390,9 @@ function findCoverageGap(models: CellModel[], type: RuleFieldType): string | nul
 function analyzeRules(draft: DraftLike, hitPolicy: RuleHitPolicy, issues: RuleInspectionIssue[]): void {
   const { inputs, rules } = draft;
   if (inputs.length === 0 || rules.length < 1) return;
-  const parsedRows = rules.map((row) => inputs.map((input, ci) => toModel(parseRuleCell(row.when?.[ci] ?? '', input.type), input.type)));
+  const parsedRows = rules.map((row) =>
+    inputs.map((input, ci) => toModel(parseRuleCell(row.when?.[ci] ?? '', input.type), input.type)),
+  );
   const rowRef = (i: number) => rules[i].label || `规则行 ${i + 1}`;
 
   // 重叠：unique 必然冲突风险；any 仅当输出不一致时才有风险
@@ -355,9 +406,10 @@ function analyzeRules(draft: DraftLike, hitPolicy: RuleHitPolicy, issues: RuleIn
         if (hitPolicy === 'any' && JSON.stringify(rules[i].then) === JSON.stringify(rules[j].then)) continue;
         issues.push({
           severity: 'warning',
-          message: hitPolicy === 'unique'
-            ? `「${rowRef(i)}」与「${rowRef(j)}」条件存在重叠，唯一命中策略下会产生冲突`
-            : `「${rowRef(i)}」与「${rowRef(j)}」条件重叠且输出不一致，any 策略下将判定冲突`,
+          message:
+            hitPolicy === 'unique'
+              ? `「${rowRef(i)}」与「${rowRef(j)}」条件存在重叠，唯一命中策略下会产生冲突`
+              : `「${rowRef(i)}」与「${rowRef(j)}」条件重叠且输出不一致，any 策略下将判定冲突`,
         });
         reported += 1;
       }
@@ -370,7 +422,10 @@ function analyzeRules(draft: DraftLike, hitPolicy: RuleHitPolicy, issues: RuleIn
       for (let j = 0; j < i; j += 1) {
         const covered = inputs.every((input, ci) => modelSubset(parsedRows[i][ci], parsedRows[j][ci], input.type));
         if (covered) {
-          issues.push({ severity: 'warning', message: `「${rowRef(i)}」被前面的「${rowRef(j)}」完全覆盖，永远不会命中` });
+          issues.push({
+            severity: 'warning',
+            message: `「${rowRef(i)}」被前面的「${rowRef(j)}」完全覆盖，永远不会命中`,
+          });
           break;
         }
       }
@@ -379,8 +434,15 @@ function analyzeRules(draft: DraftLike, hitPolicy: RuleHitPolicy, issues: RuleIn
 
   // gap：单数值/日期输入列的有限内部缺口
   if (inputs.length === 1 && (inputs[0].type === 'number' || inputs[0].type === 'date')) {
-    const gap = findCoverageGap(parsedRows.map((r) => r[0]), inputs[0].type);
-    if (gap) issues.push({ severity: 'warning', message: `输入「${inputs[0].label}」存在未覆盖区间 ${gap}，落入该区间的输入不会命中任何规则` });
+    const gap = findCoverageGap(
+      parsedRows.map((r) => r[0]),
+      inputs[0].type,
+    );
+    if (gap)
+      issues.push({
+        severity: 'warning',
+        message: `输入「${inputs[0].label}」存在未覆盖区间 ${gap}，落入该区间的输入不会命中任何规则`,
+      });
   }
 }
 
@@ -391,29 +453,37 @@ export function inspectDecisionDraft(draft: DraftLike, hitPolicy: RuleHitPolicy)
   const rowIds = new Set<string>();
   const seenConditions = new Map<string, number>();
 
-  if (draft.inputs.length === 0) issues.push({ severity: 'warning', message: '尚未配置输入列，发布前至少需要一个输入列' });
-  if (draft.outputs.length === 0) issues.push({ severity: 'warning', message: '尚未配置输出列，发布前至少需要一个输出列' });
+  if (draft.inputs.length === 0)
+    issues.push({ severity: 'warning', message: '尚未配置输入列，发布前至少需要一个输入列' });
+  if (draft.outputs.length === 0)
+    issues.push({ severity: 'warning', message: '尚未配置输出列，发布前至少需要一个输出列' });
   if (draft.rules.length === 0) issues.push({ severity: 'warning', message: '尚未配置规则行，发布前至少需要一条规则' });
 
   draft.inputs.forEach((input, index) => {
     const ref = `输入列 ${index + 1}`;
     if (!input.key?.trim()) issues.push({ severity: 'error', message: `${ref} 缺少 key`, ref });
-    else if (!KEY_PATTERN.test(input.key)) issues.push({ severity: 'error', message: `${ref} key 仅限字母开头的字母、数字、下划线或短横线`, ref });
-    else if (inputKeys.has(input.key)) issues.push({ severity: 'error', message: `${ref} key 与输入列 ${inputKeys.get(input.key)! + 1} 重复`, ref });
+    else if (!KEY_PATTERN.test(input.key))
+      issues.push({ severity: 'error', message: `${ref} key 仅限字母开头的字母、数字、下划线或短横线`, ref });
+    else if (inputKeys.has(input.key))
+      issues.push({ severity: 'error', message: `${ref} key 与输入列 ${inputKeys.get(input.key)! + 1} 重复`, ref });
     else inputKeys.set(input.key, index);
     if (!input.label?.trim()) issues.push({ severity: 'error', message: `${ref} 缺少名称`, ref });
     if (!input.expr?.trim()) issues.push({ severity: 'error', message: `${ref} 缺少取值表达式`, ref });
-    else if (!SIMPLE_PATH_PATTERN.test(input.expr)) issues.push({ severity: 'warning', message: `${ref} 使用了复杂表达式，手动测试表单无法自动组装该输入`, ref });
+    else if (!SIMPLE_PATH_PATTERN.test(input.expr))
+      issues.push({ severity: 'warning', message: `${ref} 使用了复杂表达式，手动测试表单无法自动组装该输入`, ref });
   });
 
   draft.outputs.forEach((output, index) => {
     const ref = `输出列 ${index + 1}`;
     if (!output.key?.trim()) issues.push({ severity: 'error', message: `${ref} 缺少 key`, ref });
-    else if (!KEY_PATTERN.test(output.key)) issues.push({ severity: 'error', message: `${ref} key 仅限字母开头的字母、数字、下划线或短横线`, ref });
-    else if (outputKeys.has(output.key)) issues.push({ severity: 'error', message: `${ref} key 与输出列 ${outputKeys.get(output.key)! + 1} 重复`, ref });
+    else if (!KEY_PATTERN.test(output.key))
+      issues.push({ severity: 'error', message: `${ref} key 仅限字母开头的字母、数字、下划线或短横线`, ref });
+    else if (outputKeys.has(output.key))
+      issues.push({ severity: 'error', message: `${ref} key 与输出列 ${outputKeys.get(output.key)! + 1} 重复`, ref });
     else outputKeys.set(output.key, index);
     if (!output.label?.trim()) issues.push({ severity: 'error', message: `${ref} 缺少名称`, ref });
-    if (!literalValid(output.default, output.type)) issues.push({ severity: 'error', message: `${ref} 默认值与类型不匹配`, ref });
+    if (!literalValid(output.default, output.type))
+      issues.push({ severity: 'error', message: `${ref} 默认值与类型不匹配`, ref });
   });
 
   draft.rules.forEach((row, index) => {
@@ -433,9 +503,17 @@ export function inspectDecisionDraft(draft: DraftLike, hitPolicy: RuleHitPolicy)
     draft.outputs.forEach((output) => {
       const value = row.then?.[output.key];
       if (!Object.prototype.hasOwnProperty.call(row.then ?? {}, output.key) || value === '' || value === undefined) {
-        issues.push({ severity: 'warning', message: `${ref} 未填写输出「${output.label}」，命中时会使用默认值或 null`, ref });
+        issues.push({
+          severity: 'warning',
+          message: `${ref} 未填写输出「${output.label}」，命中时会使用默认值或 null`,
+          ref,
+        });
       } else if (output.isExpr && !isExpressionCell(value) && value !== null) {
-        issues.push({ severity: 'warning', message: `${ref} 的输出「${output.label}」为表达式列，但值不是 '=' 开头的表达式`, ref });
+        issues.push({
+          severity: 'warning',
+          message: `${ref} 的输出「${output.label}」为表达式列，但值不是 '=' 开头的表达式`,
+          ref,
+        });
       } else if (!literalValid(value, output.type)) {
         issues.push({ severity: 'error', message: `${ref} 的输出「${output.label}」与类型不匹配`, ref });
       }
@@ -453,7 +531,11 @@ export function inspectDecisionDraft(draft: DraftLike, hitPolicy: RuleHitPolicy)
       seenConditions.set(conditionKey, index);
     }
 
-    if (index < draft.rules.length - 1 && draft.inputs.length > 0 && draft.inputs.every((_, inputIndex) => isWildcardCell(row.when?.[inputIndex]))) {
+    if (
+      index < draft.rules.length - 1 &&
+      draft.inputs.length > 0 &&
+      draft.inputs.every((_, inputIndex) => isWildcardCell(row.when?.[inputIndex]))
+    ) {
       issues.push({ severity: 'warning', message: `${ref} 是全通配条件，后续规则可能无法命中`, ref });
     }
   });
@@ -463,7 +545,10 @@ export function inspectDecisionDraft(draft: DraftLike, hitPolicy: RuleHitPolicy)
   return issues;
 }
 
-export function explainDecisionRows(table: Pick<RuleDecisionTable, 'inputs' | 'rules'>, scope: Record<string, unknown>): RuleRowExplanation[] {
+export function explainDecisionRows(
+  table: Pick<RuleDecisionTable, 'inputs' | 'rules'>,
+  scope: Record<string, unknown>,
+): RuleRowExplanation[] {
   return table.rules.map((row, index) => {
     const cells = table.inputs.map((input, inputIndex) => {
       const value = getScopeValue(scope, input.expr);

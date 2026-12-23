@@ -42,11 +42,13 @@ function cspMetaPlugin(): Plugin {
     apply: 'build',
     transformIndexHtml: {
       order: 'post',
-      handler: () => [{
-        tag: 'meta',
-        attrs: { 'http-equiv': 'Content-Security-Policy', content: SPA_CSP },
-        injectTo: 'head-prepend',
-      }],
+      handler: () => [
+        {
+          tag: 'meta',
+          attrs: { 'http-equiv': 'Content-Security-Policy', content: SPA_CSP },
+          injectTo: 'head-prepend',
+        },
+      ],
     },
   };
 }
@@ -86,7 +88,10 @@ const HEAVY_LIBRARIES: Array<[name: string, test: RegExp]> = [
   ['xterm', /node_modules[\\/]@xterm[\\/]/],
   ['visactor', /node_modules[\\/]@visactor[\\/]/],
   ['maplibre', /node_modules[\\/]maplibre-gl[\\/]/],
-  ['mermaid', /node_modules[\\/](?:mermaid|@mermaid-js|cytoscape[^\\/]*|cose-base|layout-base|dagre-d3-es|khroma|elkjs)[\\/]/],
+  [
+    'mermaid',
+    /node_modules[\\/](?:mermaid|@mermaid-js|cytoscape[^\\/]*|cose-base|layout-base|dagre-d3-es|khroma|elkjs)[\\/]/,
+  ],
   ['d3', /node_modules[\\/](?:d3|d3-[^\\/]+|internmap|delaunator|robust-predicates)[\\/]/],
   ['embedpdf', /node_modules[\\/]@embedpdf[\\/]/],
   ['wangeditor', /node_modules[\\/]@wangeditor[\\/]/],
@@ -96,10 +101,31 @@ const HEAVY_LIBRARIES: Array<[name: string, test: RegExp]> = [
   ['exceljs', /node_modules[\\/](?:exceljs|@styled[\\/]exceljs)[\\/]/],
   // Keep format engines independent; grouping all @file-viewer modules defeats their dynamic imports.
   // URL imports only expose asset paths and can be used before their renderer is loaded.
-  ...['core', 'react', 'renderer-word', 'renderer-spreadsheet', 'renderer-ofd', 'renderer-email', 'renderer-mindmap',
-    'renderer-drawing', 'renderer-data', 'renderer-geo', 'renderer-text', 'renderer-archive', 'renderer-presentation',
-    'renderer-ppt', 'renderer-pptx', 'doc', 'docx', 'ppt', 'pptx', 'capability-mermaid'].map((name): [string, RegExp] =>
-    [`file-viewer-${name}`, new RegExp(String.raw`node_modules[\\/]@file-viewer[\\/]${name}[\\/](?!.*\?url(?:&|$))`)]),
+  ...[
+    'core',
+    'react',
+    'renderer-word',
+    'renderer-spreadsheet',
+    'renderer-ofd',
+    'renderer-email',
+    'renderer-mindmap',
+    'renderer-drawing',
+    'renderer-data',
+    'renderer-geo',
+    'renderer-text',
+    'renderer-archive',
+    'renderer-presentation',
+    'renderer-ppt',
+    'renderer-pptx',
+    'doc',
+    'docx',
+    'ppt',
+    'pptx',
+    'capability-mermaid',
+  ].map((name): [string, RegExp] => [
+    `file-viewer-${name}`,
+    new RegExp(String.raw`node_modules[\\/]@file-viewer[\\/]${name}[\\/](?!.*\?url(?:&|$))`),
+  ]),
   ['xyflow', /node_modules[\\/](?:@xyflow|dagre)[\\/]/],
   ['lottie', /node_modules[\\/]lottie-web[\\/]/],
   ['lunar', /node_modules[\\/]lunar-typescript[\\/]/],
@@ -116,7 +142,8 @@ const APP_SOURCE = /[\\/]packages[\\/](?:web|shared|analytics-sdk)[\\/]src[\\/]/
 // 例外 DateTimeText：它依赖 hooks/utils（本组）且被 utils/table-columns 反向引用，独立成 chunk 必与本组互引成环
 // （scripts/check-chunk-cycles.mjs 检出），故并入本组。approval 入口的 approval-ui 组优先级更高，
 // 其 test 必须排除 DateTimeText，否则会把本应进入 app-shared 的模块截胡、重新制造环。
-const APP_SHARED_LOGIC = /[\\/]packages[\\/]analytics-sdk[\\/]src[\\/]|[\\/]packages[\\/]web[\\/]src[\\/](?:hooks|lib|utils|providers|config)[\\/.]|[\\/]packages[\\/]web[\\/]src[\\/]components[\\/]DateTimeText\.tsx$/;
+const APP_SHARED_LOGIC =
+  /[\\/]packages[\\/]analytics-sdk[\\/]src[\\/]|[\\/]packages[\\/]web[\\/]src[\\/](?:hooks|lib|utils|providers|config)[\\/.]|[\\/]packages[\\/]web[\\/]src[\\/]components[\\/]DateTimeText\.tsx$/;
 export default defineConfig(({ command, mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
   // 仅用于 Vite dev server 代理目标，不会暴露到客户端
@@ -133,7 +160,7 @@ export default defineConfig(({ command, mode }) => {
   // GitHub Pages 部署时通过环境变量注入 base 路径（如 /zenith-admin/）
   // Electron 模式下使用相对路径（./ 针对 file:// 协议）
   const isElectron = env.VITE_ELECTRON === 'true';
-  const rawBase = isElectron ? './' : (env.VITE_BASE_URL || '/');
+  const rawBase = isElectron ? './' : env.VITE_BASE_URL || '/';
   // 统一保证尾斜杠，供 manifest 等手动拼接场景使用（Vite 内部也会做同样的规范化）
   const base = rawBase.endsWith('/') ? rawBase : `${rawBase}/`;
   const swBasePath = base.startsWith('/') ? base : '/';
@@ -160,7 +187,22 @@ export default defineConfig(({ command, mode }) => {
         // 即走直链 Worker；放 public/file-viewer 下会被 .gitignore 忽略）。
         // 两处都不进 copyAssets，避免与上述产物重复分发；
         // `libarchive.js` 升级后记得同步重拷那两个文件。
-        formats: ['word', 'spreadsheet', 'ofd', 'email', 'xmind', 'mermaid', 'drawio', 'dio', 'excalidraw', 'plantuml', 'puml', 'data', 'geo', 'text'],
+        formats: [
+          'word',
+          'spreadsheet',
+          'ofd',
+          'email',
+          'xmind',
+          'mermaid',
+          'drawio',
+          'dio',
+          'excalidraw',
+          'plantuml',
+          'puml',
+          'data',
+          'geo',
+          'text',
+        ],
         inject: false,
         copyAssets: { baseDir: 'file-viewer', mode: 'both' },
         chunkStrategy: 'none',
@@ -168,81 +210,85 @@ export default defineConfig(({ command, mode }) => {
       }),
       react(),
       ...(isElectron ? [] : [cspMetaPlugin()]),
-      ...(pwaEnabled ? [VitePWA({
-        registerType: 'autoUpdate',
-        scope: base,
-        // 预缓存 Vite 构建产物中的静态资源
-        includeAssets: ['favicon.svg', 'icons/*.png'],
-        manifest: {
-          name: env.VITE_APP_TITLE || 'Zenith Admin',
-          short_name: env.VITE_APP_SHORT_NAME || 'Zenith',
-          description: env.VITE_APP_DESCRIPTION || '企业级后台管理系统',
-          theme_color: env.VITE_APP_THEME_COLOR || '#2563eb',
-          background_color: '#ffffff',
-          display: 'standalone',
-          // 手写的 manifest 字段不会被 Vite base 自动改写，子路径部署时需显式拼接
-          start_url: base,
-          scope: base,
-          lang: 'zh-CN',
-          // 图标为透明底、仅含 logo 本体，不满足 maskable 的满版安全区要求，故只声明 any：
-          // Android 安装时由系统在白底上加边距合成自适应图标
-          icons: [
-            { src: `${base}icons/icon-192.png`, sizes: '192x192', type: 'image/png' },
-            { src: `${base}icons/icon-512.png`, sizes: '512x512', type: 'image/png' },
-          ],
-        },
-        workbox: {
-          cacheId: `zenith-${deploymentId}`,
-          // 只缓存静态资源（JS/CSS/字体/图片），API 请求完全走网络
-          globPatterns: ['**/*.{js,css,woff2,png,svg,ico}'],
-          // 超大懒加载文档引擎（univerjs/rtf 等）超过 workbox 2MiB 上限，排除出预缓存，按需经网络加载
-          // 预缓存只保留应用壳与轻量路由资源；文档引擎/图表/地图/编辑器/播放器等重库按需网络加载，
-          // 避免 Service Worker 首次安装预下载几十 MB 资源。
-          globIgnores: [
-            '**/vendor-univerjs-*',
-            '**/vendor-rtf.js-*',
-            '**/vendor-file-viewer-*.js',
-            '**/file-viewer/**',
-            '**/mockServiceWorker.js',
-            '**/registerSW.js',
-            '**/vendor-embedpdf-*.js',
-            '**/vendor-visactor-*.js',
-            '**/vendor-heic2any-*.js',
-            '**/vendor-maplibre-*.js',
-            '**/vendor-rrweb-*.js',
-            '**/vendor-wangeditor-*.js',
-            '**/vendor-xterm-*.js',
-            '**/vendor-mermaid-*.js',
-            '**/vendor-monaco-*.js',
-            '**/vendor-emoji-*.js',
-            '**/vendor-exceljs-*.js',
-            '**/vendor-xyflow-*.js',
-            '**/vendor-lottie-*.js',
-            '**/vendor-lunar-*.js',
-            '**/vendor-sql-formatter-*.js',
-            '**/vendor-pinyin-*.js',
-            '**/vendor-unicode-regex-*.js',
-            '**/vendor-semi-illustrations-*.js',
-            '**/vendor-semi-json-viewer-*.js',
-            '**/*.worker-*.js',
-          ],
-          maximumFileSizeToCacheInBytes: 2 * 1024 * 1024,
-          // API 请求不缓存，保证数据实时性
-          navigateFallback: 'index.html',
-          navigateFallbackDenylist: [swApiPattern],
-          runtimeCaching: [
-            {
-              // API 请求：Network Only（不缓存）
-              urlPattern: swApiPattern,
-              handler: 'NetworkOnly',
-            },
-          ],
-        },
-        devOptions: {
-          // 开发模式下也启用 Service Worker（方便调试）
-          enabled: false,
-        },
-      })] : []),
+      ...(pwaEnabled
+        ? [
+            VitePWA({
+              registerType: 'autoUpdate',
+              scope: base,
+              // 预缓存 Vite 构建产物中的静态资源
+              includeAssets: ['favicon.svg', 'icons/*.png'],
+              manifest: {
+                name: env.VITE_APP_TITLE || 'Zenith Admin',
+                short_name: env.VITE_APP_SHORT_NAME || 'Zenith',
+                description: env.VITE_APP_DESCRIPTION || '企业级后台管理系统',
+                theme_color: env.VITE_APP_THEME_COLOR || '#2563eb',
+                background_color: '#ffffff',
+                display: 'standalone',
+                // 手写的 manifest 字段不会被 Vite base 自动改写，子路径部署时需显式拼接
+                start_url: base,
+                scope: base,
+                lang: 'zh-CN',
+                // 图标为透明底、仅含 logo 本体，不满足 maskable 的满版安全区要求，故只声明 any：
+                // Android 安装时由系统在白底上加边距合成自适应图标
+                icons: [
+                  { src: `${base}icons/icon-192.png`, sizes: '192x192', type: 'image/png' },
+                  { src: `${base}icons/icon-512.png`, sizes: '512x512', type: 'image/png' },
+                ],
+              },
+              workbox: {
+                cacheId: `zenith-${deploymentId}`,
+                // 只缓存静态资源（JS/CSS/字体/图片），API 请求完全走网络
+                globPatterns: ['**/*.{js,css,woff2,png,svg,ico}'],
+                // 超大懒加载文档引擎（univerjs/rtf 等）超过 workbox 2MiB 上限，排除出预缓存，按需经网络加载
+                // 预缓存只保留应用壳与轻量路由资源；文档引擎/图表/地图/编辑器/播放器等重库按需网络加载，
+                // 避免 Service Worker 首次安装预下载几十 MB 资源。
+                globIgnores: [
+                  '**/vendor-univerjs-*',
+                  '**/vendor-rtf.js-*',
+                  '**/vendor-file-viewer-*.js',
+                  '**/file-viewer/**',
+                  '**/mockServiceWorker.js',
+                  '**/registerSW.js',
+                  '**/vendor-embedpdf-*.js',
+                  '**/vendor-visactor-*.js',
+                  '**/vendor-heic2any-*.js',
+                  '**/vendor-maplibre-*.js',
+                  '**/vendor-rrweb-*.js',
+                  '**/vendor-wangeditor-*.js',
+                  '**/vendor-xterm-*.js',
+                  '**/vendor-mermaid-*.js',
+                  '**/vendor-monaco-*.js',
+                  '**/vendor-emoji-*.js',
+                  '**/vendor-exceljs-*.js',
+                  '**/vendor-xyflow-*.js',
+                  '**/vendor-lottie-*.js',
+                  '**/vendor-lunar-*.js',
+                  '**/vendor-sql-formatter-*.js',
+                  '**/vendor-pinyin-*.js',
+                  '**/vendor-unicode-regex-*.js',
+                  '**/vendor-semi-illustrations-*.js',
+                  '**/vendor-semi-json-viewer-*.js',
+                  '**/*.worker-*.js',
+                ],
+                maximumFileSizeToCacheInBytes: 2 * 1024 * 1024,
+                // API 请求不缓存，保证数据实时性
+                navigateFallback: 'index.html',
+                navigateFallbackDenylist: [swApiPattern],
+                runtimeCaching: [
+                  {
+                    // API 请求：Network Only（不缓存）
+                    urlPattern: swApiPattern,
+                    handler: 'NetworkOnly',
+                  },
+                ],
+              },
+              devOptions: {
+                // 开发模式下也启用 Service Worker（方便调试）
+                enabled: false,
+              },
+            }),
+          ]
+        : []),
     ],
     resolve: {
       // 文件预览各渲染器固定了 DOMPurify patch 版本，构建统一走 Web 的直接依赖。
@@ -255,7 +301,10 @@ export default defineConfig(({ command, mode }) => {
         // 官方 barrel 被声明为 sideEffect，全量 re-export 无法摇树，
         // aiChatDialogue/MarkdownRender 等重组件会被拖进首屏（~550KB gzip）。
         // 子路径导入（lib/es/*、react19-adapter）不受影响。
-        { find: /^@douyinfe\/semi-ui$/, replacement: fileURLToPath(new URL('./src/lib/semi-ui-barrel.ts', import.meta.url)) },
+        {
+          find: /^@douyinfe\/semi-ui$/,
+          replacement: fileURLToPath(new URL('./src/lib/semi-ui-barrel.ts', import.meta.url)),
+        },
       ],
     },
     build: {
@@ -283,8 +332,11 @@ export default defineConfig(({ command, mode }) => {
         input: entry
           ? { [entry]: fileURLToPath(new URL(`./${ENTRY_INPUTS[entry].input}`, import.meta.url)) }
           : Object.fromEntries(
-            (Object.keys(ENTRY_INPUTS) as BuildEntry[]).map((key) => [key, fileURLToPath(new URL(`./${ENTRY_INPUTS[key].input}`, import.meta.url))]),
-          ),
+              (Object.keys(ENTRY_INPUTS) as BuildEntry[]).map((key) => [
+                key,
+                fileURLToPath(new URL(`./${ENTRY_INPUTS[key].input}`, import.meta.url)),
+              ]),
+            ),
         output: {
           /**
            * 静态资源（字体 / wasm / 图片 / CSS）各入口共用 `assets/`：文件名含内容 hash，相同内容在各入口构建中
@@ -318,8 +370,12 @@ export default defineConfig(({ command, mode }) => {
                 // Vite 运行时 helper（preload polyfill 等虚拟模块）独立成组且优先级最高：
                 // 它被所有含动态 import 的 chunk 依赖，落入任何 vendor 包都会让入口被迫预载该包
                 name: 'vite-runtime',
-                test: (id: string) => id.includes('vite/preload-helper') || id.includes('vite/modulepreload-polyfill') || id.includes('vite/dynamic-import-helper') || id.includes('commonjsHelpers')
-                  || (entry === 'approval' && id.includes('vite-browser-external')),
+                test: (id: string) =>
+                  id.includes('vite/preload-helper') ||
+                  id.includes('vite/modulepreload-polyfill') ||
+                  id.includes('vite/dynamic-import-helper') ||
+                  id.includes('commonjsHelpers') ||
+                  (entry === 'approval' && id.includes('vite-browser-external')),
                 priority: 40,
               },
               // react 运行时（含 jsx-runtime）独立成组：全应用共享，绝不允许被合并进任何业务 / vendor 大包
@@ -327,101 +383,168 @@ export default defineConfig(({ command, mode }) => {
               ...HEAVY_LIBRARIES.map(([name, test]) => ({ name: `vendor-${name}`, test, priority: 20 })),
               { name: 'initial-vendor', tags: ['$initial'], test: /node_modules/, priority: 16 },
               { name: 'initial-app', tags: ['$initial'], test: APP_SOURCE, priority: 16 },
-              ...(entry === 'main' ? [{
-                // 工作流监控的运维类 Tab（引擎诊断/作业账本/补偿工单）合并为单个懒加载块，控制分包数量。
-                name: 'workflow-monitor-secondary',
-                test: /[\\/]packages[\\/]web[\\/]src[\\/]pages[\\/]workflow[\\/]monitor[\\/](?:WorkflowEngineDiagnosticsView|WorkflowJobsView|WorkflowCompensationsView)\.tsx$/,
-                priority: 13,
-              }, {
-                // 分析契约只被分析路由消费：独立成按需块，避免被 shared-common 吸入 AdminLayout 首屏。
-                name: 'analytics-contracts',
-                test: /[\\/]packages[\\/]shared[\\/]src[\\/]analytics[\\/]/,
-                priority: 13,
-              }, {
-                // 行为分析外壳与共享上下文/格式工具独立成块，路由首屏只加载它，不拖入其它子页面。
-                name: 'analytics-shell',
-                test: /(?:[\\/]packages[\\/]web[\\/]src[\\/]pages[\\/]analytics[\\/](?:AnalyticsPage\.tsx|BehaviorScopeBar\.tsx|behavior-(?:days|scope)-context\.tsx|analytics-(?:format|shared|saved-reports|tag-colors)\.tsx?|AnalyticsComparison\.tsx)|[\\/]packages[\\/]web[\\/]src[\\/]hooks[\\/]queries[\\/]analytics\.ts)$/,
-                priority: 13,
-              }, {
-                // 默认概览 Tab 独立成块，首屏只加载概览；其余 Tab 按使用频次分 3 个懒加载组，控制分包总数。
-                name: 'analytics-tabs-overview',
-                test: /[\\/]packages[\\/]web[\\/]src[\\/]pages[\\/]analytics[\\/]AnalyticsOverviewTab\.tsx$/,
-                priority: 13,
-              }, {
-                name: 'analytics-tabs-core',
-                test: /[\\/]packages[\\/]web[\\/]src[\\/]pages[\\/]analytics[\\/](?:AnalyticsRealtimeTab|AnalyticsPerfTab|AnalyticsMetricTab)\.tsx$/,
-                priority: 13,
-              }, {
-                name: 'analytics-tabs-explore',
-                test: /[\\/]packages[\\/]web[\\/]src[\\/]pages[\\/]analytics[\\/](?:AnalyticsEventQueryTab|AnalyticsExperimentsTab|AnalyticsFunnelTab|AnalyticsAcquisitionTab)\.tsx$/,
-                priority: 13,
-              }, {
-                name: 'analytics-tabs-content',
-                test: /[\\/]packages[\\/]web[\\/]src[\\/]pages[\\/]analytics[\\/](?:AnalyticsDwellTab|AnalyticsFeatureTab|AnalyticsSessionsTab|AnalyticsHeatmapTab)\.tsx$/,
-                priority: 13,
-              }, {
-                name: 'analytics-tabs-users',
-                test: /[\\/]packages[\\/]web[\\/]src[\\/]pages[\\/]analytics[\\/](?:AnalyticsRetentionTab|AnalyticsPathTab|AnalyticsUsersTab)\.tsx$/,
-                priority: 13,
-              }, {
-                // 数据管理/错误监控/回放等非行为 Tab 子页合并为路由级共享块，保持旧分块数量而不进入行为路由首屏。
-                name: 'analytics-pages',
-                test: /[\\/]packages[\\/]web[\\/]src[\\/]pages[\\/]analytics[\\/](?!(?:AnalyticsPage\.tsx|BehaviorScopeBar\.tsx|behavior-(?:days|scope)-context\.tsx|analytics-(?:format|shared|saved-reports|tag-colors)\.tsx?|AnalyticsComparison\.tsx|Analytics(?:Overview|Realtime|Perf|Metric|EventQuery|Experiments|Funnel|Acquisition|Dwell|Feature|Sessions|Heatmap|Retention|Path|Users)Tab\.tsx)$)/,
-                priority: 13,
-              }, {
-                // Orders, events and the demo use the same deferred payment contracts and query definitions.
-                name: 'payment-data',
-                test: /[\\/]packages[\\/](?:web[\\/]src[\\/]hooks[\\/]queries[\\/]payment-[^\\/]+\.ts$|shared[\\/]src[\\/]payment[\\/]contracts[\\/])/,
-                priority: 13,
-              }, {
-                // Merge the small tab helpers into one request on the AdminLayout critical path.
-                name: 'workspace-tabs',
-                test: /[\\/]packages[\\/]web[\\/]src[\\/](?:utils[\\/]tab-list\.ts|layouts[\\/]admin[\\/]useSideTabsTransition\.ts)$/,
-                priority: 13,
-              }] : []),
+              ...(entry === 'main'
+                ? [
+                    {
+                      // 工作流监控的运维类 Tab（引擎诊断/作业账本/补偿工单）合并为单个懒加载块，控制分包数量。
+                      name: 'workflow-monitor-secondary',
+                      test: /[\\/]packages[\\/]web[\\/]src[\\/]pages[\\/]workflow[\\/]monitor[\\/](?:WorkflowEngineDiagnosticsView|WorkflowJobsView|WorkflowCompensationsView)\.tsx$/,
+                      priority: 13,
+                    },
+                    {
+                      // 分析契约只被分析路由消费：独立成按需块，避免被 shared-common 吸入 AdminLayout 首屏。
+                      name: 'analytics-contracts',
+                      test: /[\\/]packages[\\/]shared[\\/]src[\\/]analytics[\\/]/,
+                      priority: 13,
+                    },
+                    {
+                      // 行为分析外壳与共享上下文/格式工具独立成块，路由首屏只加载它，不拖入其它子页面。
+                      name: 'analytics-shell',
+                      test: /(?:[\\/]packages[\\/]web[\\/]src[\\/]pages[\\/]analytics[\\/](?:AnalyticsPage\.tsx|BehaviorScopeBar\.tsx|behavior-(?:days|scope)-context\.tsx|analytics-(?:format|shared|saved-reports|tag-colors)\.tsx?|AnalyticsComparison\.tsx)|[\\/]packages[\\/]web[\\/]src[\\/]hooks[\\/]queries[\\/]analytics\.ts)$/,
+                      priority: 13,
+                    },
+                    {
+                      // 默认概览 Tab 独立成块，首屏只加载概览；其余 Tab 按使用频次分 3 个懒加载组，控制分包总数。
+                      name: 'analytics-tabs-overview',
+                      test: /[\\/]packages[\\/]web[\\/]src[\\/]pages[\\/]analytics[\\/]AnalyticsOverviewTab\.tsx$/,
+                      priority: 13,
+                    },
+                    {
+                      name: 'analytics-tabs-core',
+                      test: /[\\/]packages[\\/]web[\\/]src[\\/]pages[\\/]analytics[\\/](?:AnalyticsRealtimeTab|AnalyticsPerfTab|AnalyticsMetricTab)\.tsx$/,
+                      priority: 13,
+                    },
+                    {
+                      name: 'analytics-tabs-explore',
+                      test: /[\\/]packages[\\/]web[\\/]src[\\/]pages[\\/]analytics[\\/](?:AnalyticsEventQueryTab|AnalyticsExperimentsTab|AnalyticsFunnelTab|AnalyticsAcquisitionTab)\.tsx$/,
+                      priority: 13,
+                    },
+                    {
+                      name: 'analytics-tabs-content',
+                      test: /[\\/]packages[\\/]web[\\/]src[\\/]pages[\\/]analytics[\\/](?:AnalyticsDwellTab|AnalyticsFeatureTab|AnalyticsSessionsTab|AnalyticsHeatmapTab)\.tsx$/,
+                      priority: 13,
+                    },
+                    {
+                      name: 'analytics-tabs-users',
+                      test: /[\\/]packages[\\/]web[\\/]src[\\/]pages[\\/]analytics[\\/](?:AnalyticsRetentionTab|AnalyticsPathTab|AnalyticsUsersTab)\.tsx$/,
+                      priority: 13,
+                    },
+                    {
+                      // 数据管理/错误监控/回放等非行为 Tab 子页合并为路由级共享块，保持旧分块数量而不进入行为路由首屏。
+                      name: 'analytics-pages',
+                      test: /[\\/]packages[\\/]web[\\/]src[\\/]pages[\\/]analytics[\\/](?!(?:AnalyticsPage\.tsx|BehaviorScopeBar\.tsx|behavior-(?:days|scope)-context\.tsx|analytics-(?:format|shared|saved-reports|tag-colors)\.tsx?|AnalyticsComparison\.tsx|Analytics(?:Overview|Realtime|Perf|Metric|EventQuery|Experiments|Funnel|Acquisition|Dwell|Feature|Sessions|Heatmap|Retention|Path|Users)Tab\.tsx)$)/,
+                      priority: 13,
+                    },
+                    {
+                      // Orders, events and the demo use the same deferred payment contracts and query definitions.
+                      name: 'payment-data',
+                      test: /[\\/]packages[\\/](?:web[\\/]src[\\/]hooks[\\/]queries[\\/]payment-[^\\/]+\.ts$|shared[\\/]src[\\/]payment[\\/]contracts[\\/])/,
+                      priority: 13,
+                    },
+                    {
+                      // Merge the small tab helpers into one request on the AdminLayout critical path.
+                      name: 'workspace-tabs',
+                      test: /[\\/]packages[\\/]web[\\/]src[\\/](?:utils[\\/]tab-list\.ts|layouts[\\/]admin[\\/]useSideTabsTransition\.ts)$/,
+                      priority: 13,
+                    },
+                  ]
+                : []),
               // Semi 中带重型依赖、且核心组件从不反向引用的部分单独成 chunk：markdownRender / chat（MDX + acorn +
               // micromark ≈ 650KB）、codeHighlight（连同其唯一消费的 prismjs：core 必须先于语言组件求值，二者不可分离）、
               // jsonViewer。它们只单向依赖核心，不会形成跨 chunk 环。
               // cropper 被 upload 引用、image 被多处引用，必须留在核心。
-              { name: 'vendor-semi-markdown', test: /node_modules[\\/](?:@douyinfe[\\/](?:semi-ui|semi-foundation)[\\/]lib[\\/]es[\\/](?:aiChatDialogue|aiChatInput|chat|markdownRender|codeHighlight|jsonViewer)|prismjs)[\\/]/, priority: 15 },
+              {
+                name: 'vendor-semi-markdown',
+                test: /node_modules[\\/](?:@douyinfe[\\/](?:semi-ui|semi-foundation)[\\/]lib[\\/]es[\\/](?:aiChatDialogue|aiChatInput|chat|markdownRender|codeHighlight|jsonViewer)|prismjs)[\\/]/,
+                priority: 15,
+              },
               // 媒体播放器与 markdown 族分开：文件预览只用播放器，不应连带 MDX 解析器
-              { name: 'vendor-semi-media', test: /node_modules[\\/]@douyinfe[\\/](?:semi-ui|semi-foundation)[\\/]lib[\\/]es[\\/](?:lottie|videoPlayer|audioPlayer)[\\/]/, priority: 15 },
+              {
+                name: 'vendor-semi-media',
+                test: /node_modules[\\/]@douyinfe[\\/](?:semi-ui|semi-foundation)[\\/]lib[\\/]es[\\/](?:lottie|videoPlayer|audioPlayer)[\\/]/,
+                priority: 15,
+              },
               // 表单家族单独成 chunk（≈700KB / 190KB gz）：Semi Form 的 BaseForm 静态引入全部字段控件，加上只经 Form 使用的
               // 重控件 Cascader / TreeSelect / Upload(+Cropper) / TagInput / AutoComplete / Transfer。核心对它们仅有的反向依赖是
               // input/inputGroup → form/label（因此 form/label 与 semi-foundation 的 form/* 留在核心）与 image/previewFooter → slider
               // （因此 Slider 留在核心），其余全部单向依赖核心、不会成环。DatePicker / TimePicker / InputNumber / Rating / PinCode
               // 被壳层（search-filters、FeedbackWidget）或登录页直接使用，留在核心。登录页不用 Form（见 App.tsx），
               // 这一族因此只在打开带表单的页面时加载。
-              { name: 'vendor-semi-form', test: /node_modules[\\/]@douyinfe[\\/](?:semi-ui[\\/]lib[\\/]es[\\/](?:form[\\/](?!label\.js)|(?:cascader|treeSelect|upload|cropper|tagInput|autoComplete|transfer)[\\/])|semi-foundation[\\/]lib[\\/]es[\\/](?:cascader|treeSelect|upload|cropper|tagInput|autoComplete|transfer)[\\/])/, priority: 15 },
-              { name: 'vendor-semi', test: /node_modules[\\/]@douyinfe[\\/](?:semi-ui|semi-foundation|semi-icons|semi-animation)[\\/]/, priority: 14 },
+              {
+                name: 'vendor-semi-form',
+                test: /node_modules[\\/]@douyinfe[\\/](?:semi-ui[\\/]lib[\\/]es[\\/](?:form[\\/](?!label\.js)|(?:cascader|treeSelect|upload|cropper|tagInput|autoComplete|transfer)[\\/])|semi-foundation[\\/]lib[\\/]es[\\/](?:cascader|treeSelect|upload|cropper|tagInput|autoComplete|transfer)[\\/])/,
+                priority: 15,
+              },
+              {
+                name: 'vendor-semi',
+                test: /node_modules[\\/]@douyinfe[\\/](?:semi-ui|semi-foundation|semi-icons|semi-animation)[\\/]/,
+                priority: 14,
+              },
               // 小入口的延迟图标共用一个包，避免单个图标产生独立请求。
-              ...(entry === 'approval' || entry === 'member' ? [{ name: `vendor-${entry}-icons`, test: /node_modules[\\/]lucide-react[\\/]/, priority: 13 }] : []),
+              ...(entry === 'approval' || entry === 'member'
+                ? [{ name: `vendor-${entry}-icons`, test: /node_modules[\\/]lucide-react[\\/]/, priority: 13 }]
+                : []),
               // Query observers share one deferred framework boundary in the small approval app.
               // Modules already needed by its entry remain in the higher-priority initial groups.
-              ...(entry === 'approval' ? [{ name: 'vendor-approval-query', test: /node_modules[\\/]@tanstack[\\/](?:react-query|query-core)[\\/]/, priority: 13 }] : []),
+              ...(entry === 'approval'
+                ? [
+                    {
+                      name: 'vendor-approval-query',
+                      test: /node_modules[\\/]@tanstack[\\/](?:react-query|query-core)[\\/]/,
+                      priority: 13,
+                    },
+                  ]
+                : []),
               // Debounce/throttle hooks share one framework, rather than a tiny chunk per consuming page.
-              ...(entry === 'approval' ? [{ name: 'vendor-approval-pacer', test: /node_modules[\\/]@tanstack[\\/](?:react-pacer|pacer)[\\/]/, priority: 13 }] : []),
+              ...(entry === 'approval'
+                ? [
+                    {
+                      name: 'vendor-approval-pacer',
+                      test: /node_modules[\\/]@tanstack[\\/](?:react-pacer|pacer)[\\/]/,
+                      priority: 13,
+                    },
+                  ]
+                : []),
               // The preview panel no longer imports libarchive `?url` assets
               // (worker/wasm ship pristine under public/vendor/libarchive),
               // so only the panel module itself needs to stay out of the shared chunks.
-              ...(entry === 'approval' ? [{ name: 'approval-file-preview',
-                test: (id: string) => id.includes('virtual:file-viewer-renderers') || /[\\/]components[\\/]FileViewerPreviewPanel\.tsx$/.test(id), priority: 13 }] : []),
+              ...(entry === 'approval'
+                ? [
+                    {
+                      name: 'approval-file-preview',
+                      test: (id: string) =>
+                        id.includes('virtual:file-viewer-renderers') ||
+                        /[\\/]components[\\/]FileViewerPreviewPanel\.tsx$/.test(id),
+                      priority: 13,
+                    },
+                  ]
+                : []),
               // Reused approval display/search helpers are small and use the same existing UI foundation.
               // Keep them together instead of emitting a separate request for every sub-kilobyte helper.
               // DateTimeText 不在此组：它必须落入 app-shared 才能与 table-columns 断开跨 chunk 环。
-              ...(entry === 'approval' ? [{
-                name: 'approval-ui',
-                test: /[\\/]packages[\\/]web[\\/]src[\\/](?:components[\\/](?:UserAvatar|workflow[\\/]WorkflowPriorityTag)\.tsx$|hooks[\\/]usePinyinReady\.ts$)/,
-                priority: 12,
-              }] : []),
+              ...(entry === 'approval'
+                ? [
+                    {
+                      name: 'approval-ui',
+                      test: /[\\/]packages[\\/]web[\\/]src[\\/](?:components[\\/](?:UserAvatar|workflow[\\/]WorkflowPriorityTag)\.tsx$|hooks[\\/]usePinyinReady\.ts$)/,
+                      priority: 12,
+                    },
+                  ]
+                : []),
               // Reference metadata and validation are shared by triggers and contracts, independently of UI.
               // 这些模块被延迟加载的关联契约在模块顶层直接读取（`z.enum(ENTITY_TIMELINE_EVENT_TYPES)` 等），
               // 因此必须与 entity-discovery 同层或更早，绝不能落回会反向 import entity-discovery 的共享包：
               // 那样会形成跨 chunk 环，契约在实体化时读到 undefined，入口直接抛“Cannot convert undefined or null to object”。
               {
                 name: 'entity-primitives',
-                test: (id: string) => /[\\/]packages[\\/]shared[\\/]src[\\/](?:core[\\/](?:entity-ref|timeline)\.ts$|platform[\\/](?:entity-catalog|entity-registry|entity-detail-routes|entity-timeline-events|entity-watches|manual-relations)\.ts$)/.test(id)
-                  || (entry === 'approval' && /[\\/]packages[\\/]web[\\/]src[\\/](?:utils[\\/](?:date|avatar-color)\.ts$|components[\\/]signature[\\/]SignatureClientContext\.tsx$)/.test(id)),
+                test: (id: string) =>
+                  /[\\/]packages[\\/]shared[\\/]src[\\/](?:core[\\/](?:entity-ref|timeline)\.ts$|platform[\\/](?:entity-catalog|entity-registry|entity-detail-routes|entity-timeline-events|entity-watches|manual-relations)\.ts$)/.test(
+                    id,
+                  ) ||
+                  (entry === 'approval' &&
+                    /[\\/]packages[\\/]web[\\/]src[\\/](?:utils[\\/](?:date|avatar-color)\.ts$|components[\\/]signature[\\/]SignatureClientContext\.tsx$)/.test(
+                      id,
+                    )),
                 priority: 12,
               },
               // Only the deferred runtime belongs here. Never force trigger components or shared reference
@@ -435,7 +558,13 @@ export default defineConfig(({ command, mode }) => {
               { name: 'shared-common', test: /[\\/]packages[\\/]shared[\\/]src[\\/]/, priority: 8, minShareCount: 10 },
               { name: 'app-shared', test: APP_SHARED_LOGIC, priority: 8, minShareCount: 10 },
               // 小于 768B 的 entriesAware 子组（主要是按页面组合拆出的 lucide 图标/辅助模块）合并到最近邻子组，减少请求数；体积预算仍由 check:bundle 守护。
-              { name: 'vendor', test: /node_modules/, priority: 5, entriesAware: true, entriesAwareMergeThreshold: 768 },
+              {
+                name: 'vendor',
+                test: /node_modules/,
+                priority: 5,
+                entriesAware: true,
+                entriesAwareMergeThreshold: 768,
+              },
             ],
           },
         },

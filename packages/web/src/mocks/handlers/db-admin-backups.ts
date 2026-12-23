@@ -70,10 +70,19 @@ export const dbAdminBackupsHandlers = [
   mock(dbAdminContract.markBackupFailed, ({ params, ok }) => {
     const backup = mockBackups.find((item) => item.id === params.id);
     if (!backup) return notFound('备份记录不存在', { status: 404 });
-    if (!isDbBackupStuck(backup)) return conflict('仅可标记运行超过两小时或等待超过十分钟且尚未结束的备份', { status: 409 });
+    if (!isDbBackupStuck(backup))
+      return conflict('仅可标记运行超过两小时或等待超过十分钟且尚未结束的备份', { status: 409 });
     const now = mockDateTime();
-    Object.assign(backup, { status: 'failed', completedAt: now, updatedAt: now, errorMessage: '管理员手动标记卡死备份为失败',
-      durationMs: Math.min(2_147_483_647, Math.max(0, Date.now() - (parseDateTimeParam(backup.startedAt ?? backup.createdAt)?.getTime() ?? Date.now()))) });
+    Object.assign(backup, {
+      status: 'failed',
+      completedAt: now,
+      updatedAt: now,
+      errorMessage: '管理员手动标记卡死备份为失败',
+      durationMs: Math.min(
+        2_147_483_647,
+        Math.max(0, Date.now() - (parseDateTimeParam(backup.startedAt ?? backup.createdAt)?.getTime() ?? Date.now())),
+      ),
+    });
     return ok(backup, '卡死备份已标记为失败');
   }),
 ];

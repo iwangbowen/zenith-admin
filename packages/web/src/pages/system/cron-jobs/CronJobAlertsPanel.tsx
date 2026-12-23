@@ -28,8 +28,12 @@ export function CronJobAlertsPanel({ alerts, canExecute, onViewLogs, onRun }: Pr
       {visible.map((alert) => (
         <div key={`${alert.type}-${alert.jobId}`} className="cron-alert">
           <span className={`cron-alert__level cron-alert__level--${alert.level}`} />
-          <Tag color={LEVEL_TAG[alert.level]} size="small" type="light">{CRON_ALERT_TYPE_LABELS[alert.type]}</Tag>
-          <span className="cron-alert__job" title={alert.jobName}>{alert.jobName}</span>
+          <Tag color={LEVEL_TAG[alert.level]} size="small" type="light">
+            {CRON_ALERT_TYPE_LABELS[alert.type]}
+          </Tag>
+          <span className="cron-alert__job" title={alert.jobName}>
+            {alert.jobName}
+          </span>
           <Tooltip content={alert.detail ? `${alert.message} · ${alert.detail}` : alert.message} position="top">
             <span className="cron-alert__text">
               {alert.message}
@@ -37,9 +41,13 @@ export function CronJobAlertsPanel({ alerts, canExecute, onViewLogs, onRun }: Pr
             </span>
           </Tooltip>
           <span className="cron-alert__actions">
-            <Button size="small" theme="borderless" onClick={() => onViewLogs(alert.jobId, alert.jobName)}>日志</Button>
+            <Button size="small" theme="borderless" onClick={() => onViewLogs(alert.jobId, alert.jobName)}>
+              日志
+            </Button>
             {canExecute && alert.type !== 'running_timeout' && (
-              <Button size="small" theme="borderless" onClick={() => onRun(alert.jobId, alert.jobName)}>执行</Button>
+              <Button size="small" theme="borderless" onClick={() => onRun(alert.jobId, alert.jobName)}>
+                执行
+              </Button>
             )}
           </span>
         </div>

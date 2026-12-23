@@ -25,12 +25,7 @@ import {
   type SaveNotificationSettingsInput,
 } from '@zenith/shared/messaging';
 import { db } from '../../db';
-import {
-  members,
-  notificationPreferences,
-  notificationRecipientSettings,
-  users,
-} from '../../db/schema';
+import { members, notificationPreferences, notificationRecipientSettings, users } from '../../db/schema';
 import { currentUserId, effectiveTenantId } from '../../lib/context';
 import { formatDateTime } from '../../lib/datetime';
 import type { UnsubscribePayload } from '../../lib/notification/unsubscribe';
@@ -48,14 +43,21 @@ export async function getMyNotificationMatrix(): Promise<NotificationMatrixGroup
 
   const [findOverride, prefRows] = await Promise.all([
     loadNotificationOverrides(tenantId),
-    db.select().from(notificationPreferences).where(and(
-      eq(notificationPreferences.recipientType, recipient.type),
-      eq(notificationPreferences.recipientId, recipient.id),
-    )),
+    db
+      .select()
+      .from(notificationPreferences)
+      .where(
+        and(
+          eq(notificationPreferences.recipientType, recipient.type),
+          eq(notificationPreferences.recipientId, recipient.id),
+        ),
+      ),
   ]);
   const prefMap = new Map(prefRows.map((row) => [`${row.eventKey}|${row.channel}`, row.enabled]));
 
-  return buildNotificationMatrix(recipient.type, tenantId, findOverride, (key, channel) => prefMap.get(`${key}|${channel}`));
+  return buildNotificationMatrix(recipient.type, tenantId, findOverride, (key, channel) =>
+    prefMap.get(`${key}|${channel}`),
+  );
 }
 
 export async function saveMyNotificationPreferences(input: SaveNotificationPreferencesInput): Promise<void> {
@@ -78,21 +80,24 @@ export async function saveMyNotificationPreferences(input: SaveNotificationPrefe
         // 与生效默认一致 → 删行保持稀疏，让默认值的后续调整能继续作用于该用户
         await tx.delete(notificationPreferences).where(rowKey);
       } else {
-        await tx.insert(notificationPreferences).values({
-          recipientType: recipient.type,
-          recipientId: recipient.id,
-          eventKey: item.eventKey,
-          channel: item.channel,
-          enabled: item.enabled,
-        }).onConflictDoUpdate({
-          target: [
-            notificationPreferences.recipientType,
-            notificationPreferences.recipientId,
-            notificationPreferences.eventKey,
-            notificationPreferences.channel,
-          ],
-          set: { enabled: item.enabled },
-        });
+        await tx
+          .insert(notificationPreferences)
+          .values({
+            recipientType: recipient.type,
+            recipientId: recipient.id,
+            eventKey: item.eventKey,
+            channel: item.channel,
+            enabled: item.enabled,
+          })
+          .onConflictDoUpdate({
+            target: [
+              notificationPreferences.recipientType,
+              notificationPreferences.recipientId,
+              notificationPreferences.eventKey,
+              notificationPreferences.channel,
+            ],
+            set: { enabled: item.enabled },
+          });
       }
     }
   });
@@ -104,10 +109,16 @@ const DEFAULT_SETTINGS = DEFAULT_NOTIFICATION_RECIPIENT_SETTINGS;
 
 export async function getMyNotificationSettings(): Promise<NotificationRecipientSettings> {
   const recipient = currentRecipient();
-  const [row] = await db.select().from(notificationRecipientSettings).where(and(
-    eq(notificationRecipientSettings.recipientType, recipient.type),
-    eq(notificationRecipientSettings.recipientId, recipient.id),
-  )).limit(1);
+  const [row] = await db
+    .select()
+    .from(notificationRecipientSettings)
+    .where(
+      and(
+        eq(notificationRecipientSettings.recipientType, recipient.type),
+        eq(notificationRecipientSettings.recipientId, recipient.id),
+      ),
+    )
+    .limit(1);
   return {
     recipientType: recipient.type,
     recipientId: recipient.id,
@@ -121,16 +132,21 @@ export async function getMyNotificationSettings(): Promise<NotificationRecipient
   };
 }
 
-export async function saveMyNotificationSettings(input: SaveNotificationSettingsInput): Promise<NotificationRecipientSettings> {
+export async function saveMyNotificationSettings(
+  input: SaveNotificationSettingsInput,
+): Promise<NotificationRecipientSettings> {
   const recipient = currentRecipient();
-  await db.insert(notificationRecipientSettings).values({
-    recipientType: recipient.type,
-    recipientId: recipient.id,
-    ...input,
-  }).onConflictDoUpdate({
-    target: [notificationRecipientSettings.recipientType, notificationRecipientSettings.recipientId],
-    set: { ...input },
-  });
+  await db
+    .insert(notificationRecipientSettings)
+    .values({
+      recipientType: recipient.type,
+      recipientId: recipient.id,
+      ...input,
+    })
+    .onConflictDoUpdate({
+      target: [notificationRecipientSettings.recipientType, notificationRecipientSettings.recipientId],
+      set: { ...input },
+    });
   return getMyNotificationSettings();
 }
 
@@ -146,23 +162,30 @@ export interface ApplyUnsubscribeResult {
 /** 收件人归属租户：锁定判定需要与派发时相同的覆盖作用域。 */
 async function lookupRecipientTenantId(payload: UnsubscribePayload): Promise<number | null> {
   if (payload.recipientType === 'user') {
-    const [row] = await db.select({ tenantId: users.tenantId }).from(users)
-      .where(eq(users.id, payload.recipientId)).limit(1);
+    const [row] = await db
+      .select({ tenantId: users.tenantId })
+      .from(users)
+      .where(eq(users.id, payload.recipientId))
+      .limit(1);
     return row?.tenantId ?? null;
   }
-  const [row] = await db.select({ tenantId: members.tenantId }).from(members)
-    .where(eq(members.id, payload.recipientId)).limit(1);
+  const [row] = await db
+    .select({ tenantId: members.tenantId })
+    .from(members)
+    .where(eq(members.id, payload.recipientId))
+    .limit(1);
   return row?.tenantId ?? null;
 }
 
 /** 应用退订令牌：把邮件渠道偏好显式置为关闭。幂等，可重复调用。 */
 export async function applyUnsubscribe(payload: UnsubscribePayload): Promise<ApplyUnsubscribeResult> {
-  const targets: string[] = payload.scope === 'event'
-    ? [payload.eventKey!]
-    : NOTIFICATION_EVENT_KEYS.filter((key) => {
-      const def = getNotificationEvent(key);
-      return !def.hidden && !def.mandatory && eventAvailableChannels(def).includes('email');
-    });
+  const targets: string[] =
+    payload.scope === 'event'
+      ? [payload.eventKey!]
+      : NOTIFICATION_EVENT_KEYS.filter((key) => {
+          const def = getNotificationEvent(key);
+          return !def.hidden && !def.mandatory && eventAvailableChannels(def).includes('email');
+        });
 
   const tenantId = await lookupRecipientTenantId(payload);
   const findOverride = await loadNotificationOverrides(tenantId);
@@ -182,21 +205,24 @@ export async function applyUnsubscribe(payload: UnsubscribePayload): Promise<App
         continue;
       }
       labels.push(def.label);
-      await tx.insert(notificationPreferences).values({
-        recipientType: payload.recipientType,
-        recipientId: payload.recipientId,
-        eventKey,
-        channel: 'email',
-        enabled: false,
-      }).onConflictDoUpdate({
-        target: [
-          notificationPreferences.recipientType,
-          notificationPreferences.recipientId,
-          notificationPreferences.eventKey,
-          notificationPreferences.channel,
-        ],
-        set: { enabled: false },
-      });
+      await tx
+        .insert(notificationPreferences)
+        .values({
+          recipientType: payload.recipientType,
+          recipientId: payload.recipientId,
+          eventKey,
+          channel: 'email',
+          enabled: false,
+        })
+        .onConflictDoUpdate({
+          target: [
+            notificationPreferences.recipientType,
+            notificationPreferences.recipientId,
+            notificationPreferences.eventKey,
+            notificationPreferences.channel,
+          ],
+          set: { enabled: false },
+        });
     }
   });
   return { eventLabels: labels, lockedLabels };

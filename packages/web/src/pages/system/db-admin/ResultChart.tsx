@@ -13,7 +13,18 @@ import {
 
 const { Text } = Typography;
 
-const COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#8b5cf6', '#ef4444', '#06b6d4', '#ec4899', '#84cc16', '#6366f1', '#14b8a6'];
+const COLORS = [
+  '#3b82f6',
+  '#10b981',
+  '#f59e0b',
+  '#8b5cf6',
+  '#ef4444',
+  '#06b6d4',
+  '#ec4899',
+  '#84cc16',
+  '#6366f1',
+  '#14b8a6',
+];
 
 type ChartType = 'bar' | 'line' | 'pie';
 
@@ -35,7 +46,9 @@ export function ResultChart({ columns, rows }: Readonly<Props>) {
   // 推断数值列（取样前若干行判断）
   const numericCols = useMemo(() => {
     const sample = rows.slice(0, 20);
-    return dataCols.filter((c) => sample.length > 0 && sample.every((r) => r[c.name] == null || isNumericValue(r[c.name]))).map((c) => c.name);
+    return dataCols
+      .filter((c) => sample.length > 0 && sample.every((r) => r[c.name] == null || isNumericValue(r[c.name])))
+      .map((c) => c.name);
   }, [dataCols, rows]);
 
   const categoryCols = dataCols.map((c) => c.name).filter((n) => !numericCols.includes(n));
@@ -52,19 +65,27 @@ export function ResultChart({ columns, rows }: Readonly<Props>) {
     }));
   }, [rows, xCol, yCol]);
 
-  const barSpec = useMemo(() => makeBarSpec({
-    data: chartData,
-    xField: 'x',
-    series: [{ field: 'y', name: yCol, color: '#3b82f6' }],
-    palette,
-  }), [chartData, palette, yCol]);
+  const barSpec = useMemo(
+    () =>
+      makeBarSpec({
+        data: chartData,
+        xField: 'x',
+        series: [{ field: 'y', name: yCol, color: '#3b82f6' }],
+        palette,
+      }),
+    [chartData, palette, yCol],
+  );
 
-  const lineSpec = useMemo(() => makeLineSpec({
-    data: chartData,
-    xField: 'x',
-    series: [{ field: 'y', name: yCol, color: '#3b82f6' }],
-    palette,
-  }), [chartData, palette, yCol]);
+  const lineSpec = useMemo(
+    () =>
+      makeLineSpec({
+        data: chartData,
+        xField: 'x',
+        series: [{ field: 'y', name: yCol, color: '#3b82f6' }],
+        palette,
+      }),
+    [chartData, palette, yCol],
+  );
 
   const pieSpec = useMemo(() => {
     const pieData = chartData.slice(0, 12);
@@ -79,7 +100,10 @@ export function ResultChart({ columns, rows }: Readonly<Props>) {
   }, [chartData, palette]);
 
   const allCols = dataCols.map((c) => ({ label: c.name, value: c.name }));
-  const yOptions = (numericCols.length > 0 ? numericCols : dataCols.map((c) => c.name)).map((n) => ({ label: n, value: n }));
+  const yOptions = (numericCols.length > 0 ? numericCols : dataCols.map((c) => c.name)).map((n) => ({
+    label: n,
+    value: n,
+  }));
 
   if (dataCols.length === 0 || rows.length === 0) {
     return <Empty title="无可视化数据" />;
@@ -94,20 +118,44 @@ export function ResultChart({ columns, rows }: Readonly<Props>) {
           <Radio value="pie">饼图</Radio>
         </RadioGroup>
         <Space spacing={4}>
-          <Text type="tertiary" size="small">{type === 'pie' ? '分类' : 'X 轴'}</Text>
-          <Select size="small" value={xCol} onChange={(v) => setXCol(v as string)} optionList={allCols} style={{ width: 150 }} />
+          <Text type="tertiary" size="small">
+            {type === 'pie' ? '分类' : 'X 轴'}
+          </Text>
+          <Select
+            size="small"
+            value={xCol}
+            onChange={(v) => setXCol(v as string)}
+            optionList={allCols}
+            style={{ width: 150 }}
+          />
         </Space>
         <Space spacing={4}>
-          <Text type="tertiary" size="small">{type === 'pie' ? '数值' : 'Y 轴'}</Text>
-          <Select size="small" value={yCol} onChange={(v) => setYCol(v as string)} optionList={yOptions} style={{ width: 150 }} />
+          <Text type="tertiary" size="small">
+            {type === 'pie' ? '数值' : 'Y 轴'}
+          </Text>
+          <Select
+            size="small"
+            value={yCol}
+            onChange={(v) => setYCol(v as string)}
+            optionList={yOptions}
+            style={{ width: 150 }}
+          />
         </Space>
-        {rows.length > 200 && <Text type="tertiary" size="small">（仅展示前 200 行）</Text>}
+        {rows.length > 200 && (
+          <Text type="tertiary" size="small">
+            （仅展示前 200 行）
+          </Text>
+        )}
       </Space>
 
-      {!xCol || !yCol ? <Empty title="请选择坐标轴列" /> : (
-        type === 'bar' ? <BarChart {...barSpec} options={chartOptions} height={360} />
-          : type === 'line' ? <LineChart {...lineSpec} options={chartOptions} height={360} />
-            : <PieChart {...pieSpec} options={chartOptions} height={360} />
+      {!xCol || !yCol ? (
+        <Empty title="请选择坐标轴列" />
+      ) : type === 'bar' ? (
+        <BarChart {...barSpec} options={chartOptions} height={360} />
+      ) : type === 'line' ? (
+        <LineChart {...lineSpec} options={chartOptions} height={360} />
+      ) : (
+        <PieChart {...pieSpec} options={chartOptions} height={360} />
       )}
     </div>
   );

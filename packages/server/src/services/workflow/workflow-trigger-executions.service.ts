@@ -6,7 +6,11 @@ import { workflowJobExecutions, workflowJobs, workflowTasks, workflowInstances }
 import { currentUser } from '../../lib/context';
 import { tenantCondition } from '../../lib/tenant';
 import { formatDateTime } from '../../lib/datetime';
-import type { WorkflowTriggerExecution, WorkflowTriggerExecutionStatus, WorkflowTriggerType } from '@zenith/shared/workflow';
+import type {
+  WorkflowTriggerExecution,
+  WorkflowTriggerExecutionStatus,
+  WorkflowTriggerType,
+} from '@zenith/shared/workflow';
 import { requireRow } from '../../lib/db-assert';
 import { buildListResult } from '../../lib/list-query';
 import { buildWhere, withPagination } from '../../lib/where-helpers';
@@ -119,9 +123,15 @@ export async function listTriggerExecutions(params: QueryOutputOf<typeof workflo
     page,
     pageSize,
     count: () => countJobExecutions(where),
-    rows: () => withPagination(triggerExecutionsQuery()
-      .where(where)
-      .orderBy(...orderBy).$dynamic(), page, pageSize),
+    rows: () =>
+      withPagination(
+        triggerExecutionsQuery()
+          .where(where)
+          .orderBy(...orderBy)
+          .$dynamic(),
+        page,
+        pageSize,
+      ),
     map: mapTriggerExecution,
   });
 }

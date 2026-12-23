@@ -20,7 +20,9 @@ export const setCmsAuthorizedUsersSchema = z.object({
 export type SetCmsAuthorizedUsersInput = z.input<typeof setCmsAuthorizedUsersSchema>;
 
 /** 站点导出包（站点导出操作的产物）原样回传导入 */
-export const cmsSiteImportPackageSchema = z.looseObject({}).meta({ description: '站点导出包 JSON（GET /api/cms/sites/{id}/export 的产物）' });
+export const cmsSiteImportPackageSchema = z
+  .looseObject({})
+  .meta({ description: '站点导出包 JSON（GET /api/cms/sites/{id}/export 的产物）' });
 
 export type CmsSiteImportPackageInput = z.input<typeof cmsSiteImportPackageSchema>;
 
@@ -28,7 +30,10 @@ export type CmsSiteImportPackageInput = z.input<typeof cmsSiteImportPackageSchem
 export const saveCmsOpenAppGrantSchema = z.object({
   clientId: z.string().min(1).max(64).meta({ description: '开放应用 AppKey' }),
   channelIds: z.array(z.number().int().positive()).default([]).meta({ description: '空数组 = 该站点全部栏目' }),
-  canPublish: z.boolean().default(false).meta({ description: '允许直接发布；还需应用持有 cms:publish 且站点开启「允许开放 API 直接发布」' }),
+  canPublish: z
+    .boolean()
+    .default(false)
+    .meta({ description: '允许直接发布；还需应用持有 cms:publish 且站点开启「允许开放 API 直接发布」' }),
   status: entityStatusSchema.default('enabled'),
   remark: z.string().max(200).nullable().optional(),
 });
@@ -165,16 +170,23 @@ export const createCmsContributionSchema = z.object({
 export type CreateCmsContributionInput = z.input<typeof createCmsContributionSchema>;
 
 /** 修改投稿：站点随原稿不可变更 */
-export const updateCmsContributionSchema = createCmsContributionSchema.omit({ siteId: true }).extend({ expectedVersion: z.number().int().positive() });
+export const updateCmsContributionSchema = createCmsContributionSchema
+  .omit({ siteId: true })
+  .extend({ expectedVersion: z.number().int().positive() });
 
 export type UpdateCmsContributionInput = z.input<typeof updateCmsContributionSchema>;
 
 // ─── 前台广告事件令牌入参 ──────────────────────────────────────────────────────
 export const issueCmsAdEventTokensSchema = z.object({
-  ads: z.array(z.object({
-    adId: z.number().int().positive(),
-    renderProof: z.string().max(4096).meta({ description: '页面渲染时随广告下发的签名凭证' }),
-  })).max(50).default([]),
+  ads: z
+    .array(
+      z.object({
+        adId: z.number().int().positive(),
+        renderProof: z.string().max(4096).meta({ description: '页面渲染时随广告下发的签名凭证' }),
+      }),
+    )
+    .max(50)
+    .default([]),
 });
 
 export type IssueCmsAdEventTokensInput = z.input<typeof issueCmsAdEventTokensSchema>;
@@ -182,28 +194,39 @@ export type IssueCmsAdEventTokensInput = z.input<typeof issueCmsAdEventTokensSch
 // ─── Headless 开放 API 写入入参 ───────────────────────────────────────────────
 const openCmsLinkSchema = z.string().max(500).refine(isValidCmsLink, CMS_LINK_FORMAT_MESSAGE).nullable().optional();
 
-const openCmsAssetSchema = z.string().trim().max(500).refine(isValidCmsAssetUrl, CMS_LINK_FORMAT_MESSAGE).nullable().optional();
+const openCmsAssetSchema = z
+  .string()
+  .trim()
+  .max(500)
+  .refine(isValidCmsAssetUrl, CMS_LINK_FORMAT_MESSAGE)
+  .nullable()
+  .optional();
 
-export const openCmsContentWriteSchema = z.object({
-  channel: z.string().min(1).max(50).meta({ description: '目标栏目标识（须在应用授权的栏目白名单内）' }),
-  title: z.string().min(1).max(255),
-  subTitle: z.string().max(255).nullable().optional(),
-  shortTitle: z.string().max(100).nullable().optional(),
-  slug: z.string().max(255).nullable().optional(),
-  summary: z.string().max(2000).nullable().optional(),
-  coverImage: openCmsAssetSchema,
-  author: z.string().max(50).nullable().optional(),
-  editor: z.string().max(50).nullable().optional(),
-  source: z.string().max(100).nullable().optional(),
-  sourceUrl: openCmsLinkSchema,
-  body: z.string().nullable().optional(),
-  extend: z.record(z.string(), z.unknown()).optional(),
-  externalLink: openCmsLinkSchema,
-  seoTitle: z.string().max(255).nullable().optional(),
-  seoKeywords: z.string().max(500).nullable().optional(),
-  seoDescription: z.string().max(500).nullable().optional(),
-  publish: z.boolean().optional().meta({ description: '直接发布；需 cms:publish scope + 授权行 canPublish + 站点开关三者同时成立' }),
-}).meta({ id: 'CmsOpenContentWrite' });
+export const openCmsContentWriteSchema = z
+  .object({
+    channel: z.string().min(1).max(50).meta({ description: '目标栏目标识（须在应用授权的栏目白名单内）' }),
+    title: z.string().min(1).max(255),
+    subTitle: z.string().max(255).nullable().optional(),
+    shortTitle: z.string().max(100).nullable().optional(),
+    slug: z.string().max(255).nullable().optional(),
+    summary: z.string().max(2000).nullable().optional(),
+    coverImage: openCmsAssetSchema,
+    author: z.string().max(50).nullable().optional(),
+    editor: z.string().max(50).nullable().optional(),
+    source: z.string().max(100).nullable().optional(),
+    sourceUrl: openCmsLinkSchema,
+    body: z.string().nullable().optional(),
+    extend: z.record(z.string(), z.unknown()).optional(),
+    externalLink: openCmsLinkSchema,
+    seoTitle: z.string().max(255).nullable().optional(),
+    seoKeywords: z.string().max(500).nullable().optional(),
+    seoDescription: z.string().max(500).nullable().optional(),
+    publish: z
+      .boolean()
+      .optional()
+      .meta({ description: '直接发布；需 cms:publish scope + 授权行 canPublish + 站点开关三者同时成立' }),
+  })
+  .meta({ id: 'CmsOpenContentWrite' });
 
 export type OpenCmsContentWriteInput = z.input<typeof openCmsContentWriteSchema>;
 

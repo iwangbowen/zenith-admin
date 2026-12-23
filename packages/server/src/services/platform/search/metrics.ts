@@ -23,7 +23,11 @@ interface MutableMetric {
 // payload is retained here, so this can safely be exposed to process metrics.
 const metrics = new Map<GlobalSearchType, MutableMetric>();
 
-export function recordGlobalSearchMetric(type: GlobalSearchType, status: GlobalSearchMetricStatus, durationMs: number): void {
+export function recordGlobalSearchMetric(
+  type: GlobalSearchType,
+  status: GlobalSearchMetricStatus,
+  durationMs: number,
+): void {
   const metric = metrics.get(type) ?? { success: 0, failure: 0, timeout: 0, totalDurationMs: 0, maxDurationMs: 0 };
   metric[status] += 1;
   metric.totalDurationMs += Math.max(0, Math.round(durationMs));

@@ -1,7 +1,13 @@
 // oxlint-disable-next-line no-restricted-imports -- H5 保留：手写 useQuery / useMutation 的理由见本文件对应 hook 的注释；queryKey 仍由 contractKey 生成
 import { useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { resourceKeyOf } from '@zenith/shared/core';
-import { rateLimitContract, type RateLimitAlgorithm, type RateLimitKeyType, type RateLimitMode, type RateLimitMountSource } from '@zenith/shared/platform';
+import {
+  rateLimitContract,
+  type RateLimitAlgorithm,
+  type RateLimitKeyType,
+  type RateLimitMode,
+  type RateLimitMountSource,
+} from '@zenith/shared/platform';
 import { useSaveMutation, apiRaw, contractKey, useApiMutation, useApiQuery } from '@/lib/contract-query';
 import { unwrap } from '@/lib/query';
 
@@ -26,11 +32,27 @@ export function useRateLimitStats() {
 }
 
 export function useRateLimitApiPaths() {
-  return useApiQuery(rateLimitContract.operations, { select: items => items.map(item => ({ label: item.method + ' ' + item.path + ' · ' + item.summary, value: item.path })) });
+  return useApiQuery(rateLimitContract.operations, {
+    select: (items) =>
+      items.map((item) => ({ label: item.method + ' ' + item.path + ' · ' + item.summary, value: item.path })),
+  });
 }
-export function useDiagnoseRateLimit() { return useApiMutation(rateLimitContract.diagnose); }
-export function useRateLimitDetailStats(id: number | null) { return useApiQuery(rateLimitContract.detailStats, { params: { id: id ?? 0 } }, { enabled: id !== null, refetchInterval: 30_000 }); }
-export function useRateLimitEvents(query: import('@zenith/shared/core').QueryOf<typeof rateLimitContract.events>, enabled = true) { return useApiQuery(rateLimitContract.events, { query }, { enabled, refetchInterval: enabled ? 30_000 : false }); }
+export function useDiagnoseRateLimit() {
+  return useApiMutation(rateLimitContract.diagnose);
+}
+export function useRateLimitDetailStats(id: number | null) {
+  return useApiQuery(
+    rateLimitContract.detailStats,
+    { params: { id: id ?? 0 } },
+    { enabled: id !== null, refetchInterval: 30_000 },
+  );
+}
+export function useRateLimitEvents(
+  query: import('@zenith/shared/core').QueryOf<typeof rateLimitContract.events>,
+  enabled = true,
+) {
+  return useApiQuery(rateLimitContract.events, { query }, { enabled, refetchInterval: enabled ? 30_000 : false });
+}
 
 /** 统计接口的规则元信息（enabled/mode/窗口）派生自规则配置，两者都需失效 */
 function invalidateRuleViews(qc: QueryClient) {

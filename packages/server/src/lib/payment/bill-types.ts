@@ -56,7 +56,11 @@ export type ProviderBillErrorCode = 'waiting' | 'no_bill' | 'temporary' | 'perma
 export class ProviderBillError extends Error {
   readonly retryable: boolean;
   artifacts?: ProviderBillArtifact[];
-  constructor(readonly code: ProviderBillErrorCode, message: string, options?: ErrorOptions) {
+  constructor(
+    readonly code: ProviderBillErrorCode,
+    message: string,
+    options?: ErrorOptions,
+  ) {
     super(message, options);
     this.name = 'ProviderBillError';
     this.retryable = code === 'waiting' || code === 'temporary';

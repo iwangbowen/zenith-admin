@@ -31,22 +31,24 @@ function FsGridCard({ entry, selected, cut, onSelect, onOpen, onContextMenu }: R
       meta={isDir ? EMPTY_PLACEHOLDER : formatBytes(entry.size)}
       onActivate={onSelect}
       onDoubleClick={onOpen}
-      onKeyDown={(e) => { if (e.key === 'Enter') onOpen(); }}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') onOpen();
+      }}
       onContextMenu={onContextMenu}
-      media={(
+      media={
         <span className="file-grid-card__icon">
           <FileTypeIcon icon={iconId} size={34} />
         </span>
-      )}
+      }
     />
   );
 }
 
 const VG_CARD_MIN_W = 104; // 每卡最小宽（px）
-const VG_CARD_H = 112;     // 每卡固定高度（必须与公共 .file-grid-card height 一致）
-const VG_GAP = 6;          // 横纵间距
-const VG_PAD = 8;          // 容器内边距
-const VG_OVERSCAN = 2;     // 上下额外渲染行数
+const VG_CARD_H = 112; // 每卡固定高度（必须与公共 .file-grid-card height 一致）
+const VG_GAP = 6; // 横纵间距
+const VG_PAD = 8; // 容器内边距
+const VG_OVERSCAN = 2; // 上下额外渲染行数
 
 interface VirtualGridProps {
   readonly entries: FsEntry[];
@@ -57,7 +59,14 @@ interface VirtualGridProps {
   readonly onContextMenu: (e: React.MouseEvent, entry: FsEntry) => void;
 }
 
-export default function VirtualGrid({ entries, selectedPaths, cutPaths, onSelect, onOpen, onContextMenu }: Readonly<VirtualGridProps>) {
+export default function VirtualGrid({
+  entries,
+  selectedPaths,
+  cutPaths,
+  onSelect,
+  onOpen,
+  onContextMenu,
+}: Readonly<VirtualGridProps>) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
   const [scrollTop, setScrollTop] = useState(0);
@@ -73,9 +82,7 @@ export default function VirtualGrid({ entries, selectedPaths, cutPaths, onSelect
     return () => ob.disconnect();
   }, []);
 
-  const cols = size.w > 0
-    ? Math.max(1, Math.floor((size.w - VG_PAD * 2 + VG_GAP) / (VG_CARD_MIN_W + VG_GAP)))
-    : 0;
+  const cols = size.w > 0 ? Math.max(1, Math.floor((size.w - VG_PAD * 2 + VG_GAP) / (VG_CARD_MIN_W + VG_GAP))) : 0;
 
   if (cols === 0) {
     // 尚未完成宽度测量，展示占位
@@ -88,9 +95,9 @@ export default function VirtualGrid({ entries, selectedPaths, cutPaths, onSelect
   const estimatedRowH = VG_CARD_H + VG_GAP;
 
   const firstRow = Math.max(0, Math.floor((scrollTop - VG_PAD) / estimatedRowH) - VG_OVERSCAN);
-  const lastRow  = Math.min(rowCount - 1, Math.ceil((scrollTop + size.h - VG_PAD) / estimatedRowH) + VG_OVERSCAN);
+  const lastRow = Math.min(rowCount - 1, Math.ceil((scrollTop + size.h - VG_PAD) / estimatedRowH) + VG_OVERSCAN);
 
-  const topSpace    = firstRow * estimatedRowH;
+  const topSpace = firstRow * estimatedRowH;
   const bottomSpace = Math.max(0, (rowCount - 1 - lastRow) * estimatedRowH);
 
   return (
@@ -99,13 +106,26 @@ export default function VirtualGrid({ entries, selectedPaths, cutPaths, onSelect
       style={{ height: '100%', overflowY: 'auto' }}
       onScroll={(e) => setScrollTop(e.currentTarget.scrollTop)}
     >
-      <div style={{ paddingTop: VG_PAD + topSpace, paddingBottom: VG_PAD + bottomSpace, paddingLeft: VG_PAD, paddingRight: VG_PAD }}>
+      <div
+        style={{
+          paddingTop: VG_PAD + topSpace,
+          paddingBottom: VG_PAD + bottomSpace,
+          paddingLeft: VG_PAD,
+          paddingRight: VG_PAD,
+        }}
+      >
         {Array.from({ length: lastRow - firstRow + 1 }, (_, i) => {
           const rowIdx = firstRow + i;
           return (
             <div
               key={rowIdx}
-              style={{ display: 'grid', gridTemplateColumns: `repeat(${cols}, 1fr)`, gap: VG_GAP, marginBottom: VG_GAP, justifyItems: 'center' }}
+              style={{
+                display: 'grid',
+                gridTemplateColumns: `repeat(${cols}, 1fr)`,
+                gap: VG_GAP,
+                marginBottom: VG_GAP,
+                justifyItems: 'center',
+              }}
             >
               {Array.from({ length: cols }, (_, ci) => {
                 const idx = rowIdx * cols + ci;

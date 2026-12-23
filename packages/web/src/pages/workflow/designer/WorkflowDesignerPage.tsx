@@ -1,5 +1,10 @@
 import { JsonEditor } from '@/components/JsonEditor';
-import { flattenWorkflowValueFields, getWorkflowNumberingFields, projectWorkflowGraph, workflowFlowDataSchema } from '@zenith/shared/workflow';
+import {
+  flattenWorkflowValueFields,
+  getWorkflowNumberingFields,
+  projectWorkflowGraph,
+  workflowFlowDataSchema,
+} from '@zenith/shared/workflow';
 import WorkflowGraphView from '@/components/workflow/WorkflowGraphView';
 /**
  * 工作流设计器页面 — 钉钉/飞书风格垂直流程设计器
@@ -12,9 +17,38 @@ import { optionalNumberField, usePageSearch } from '@/lib/page-search';
 import { usePageLocation, usePageParams } from '@/lib/page-route-context';
 import { Button, Divider, Modal, RadioGroup, Radio, Steps, Toast, Tooltip, Typography } from '@douyinfe/semi-ui';
 import PageLoading from '@/components/PageLoading';
-import { ArrowLeft, Download, Eye, History, Minus, Play, Plus, Redo2, RotateCcw, Save, Send, Stethoscope, Undo2, Upload } from 'lucide-react';
-import type { WorkflowDefinition, WorkflowDefinitionSnapshot, WorkflowFlowData, WorkflowFormSchema, WorkflowFormType, WorkflowCustomFormConfig } from '@zenith/shared/workflow';
-import { WORKFLOW_FORM_TYPES, WORKFLOW_FORM_TYPE_LABELS, generateWorkflowPrintContent, resolveApproverDedupMode, resolveWorkflowPrintFields, workflowPrintPageConfig } from '@zenith/shared/workflow';
+import {
+  ArrowLeft,
+  Download,
+  Eye,
+  History,
+  Minus,
+  Play,
+  Plus,
+  Redo2,
+  RotateCcw,
+  Save,
+  Send,
+  Stethoscope,
+  Undo2,
+  Upload,
+} from 'lucide-react';
+import type {
+  WorkflowDefinition,
+  WorkflowDefinitionSnapshot,
+  WorkflowFlowData,
+  WorkflowFormSchema,
+  WorkflowFormType,
+  WorkflowCustomFormConfig,
+} from '@zenith/shared/workflow';
+import {
+  WORKFLOW_FORM_TYPES,
+  WORKFLOW_FORM_TYPE_LABELS,
+  generateWorkflowPrintContent,
+  resolveApproverDedupMode,
+  resolveWorkflowPrintFields,
+  workflowPrintPageConfig,
+} from '@zenith/shared/workflow';
 import { useSaveReportPrintTemplate } from '@/hooks/queries/report-print';
 import { downloadBlob } from '@/utils/download';
 import { hasBusinessFormComponent } from '@/utils/business-form-registry';
@@ -81,9 +115,19 @@ import './styles/flow-designer.css';
 
 // ─── 选项数据类型 ─────────────────────────────────────────────────────
 
-interface UserOption { id: number; nickname: string; }
-interface RoleOption { id: number; name: string; }
-interface DepartmentOption { id: number; name: string; parentId: number | null; }
+interface UserOption {
+  id: number;
+  nickname: string;
+}
+interface RoleOption {
+  id: number;
+  name: string;
+}
+interface DepartmentOption {
+  id: number;
+  name: string;
+  parentId: number | null;
+}
 
 // ─── 主组件 ───────────────────────────────────────────────────────────
 
@@ -154,7 +198,9 @@ export default function WorkflowDesignerPage({
   const [currentStep, setCurrentStep] = useState<1 | 2 | 3 | 4>(restoredStep);
 
   // 表单字段（由所选表单派生，供下游节点配置/条件/权限使用）
-  const [{ fields: localFormFields, settings: localFormSettings }, setLocalFormSchema] = useState<WorkflowFormSchema>({ fields: [] });
+  const [{ fields: localFormFields, settings: localFormSettings }, setLocalFormSchema] = useState<WorkflowFormSchema>({
+    fields: [],
+  });
   // 绑定的表单库表单 id / 名称（名称用于步骤状态与发布摘要展示）
   const [formId, setFormId] = useState<number | null>(null);
   const [formName, setFormName] = useState<string | null>(null);
@@ -174,10 +220,20 @@ export default function WorkflowDesignerPage({
 
   const [advancedSettings, setAdvancedSettings] = useState<AdvancedSettingsData>(DEFAULT_ADVANCED_SETTINGS);
   const loadGraph = (fd: WorkflowFlowData | null | undefined) => {
-    if (!fd) { setGraphOnly(null); history.reset(createDefaultProcess()); return; }
+    if (!fd) {
+      setGraphOnly(null);
+      history.reset(createDefaultProcess());
+      return;
+    }
     const projection = projectWorkflowGraph(fd);
-    if (projection.kind === 'tree') { setGraphOnly(null); history.reset(projection.process); }
-    else { setGraphOnly(fd); setGraphJson(JSON.stringify(fd, null, 2)); setGraphReason(projection.reason); }
+    if (projection.kind === 'tree') {
+      setGraphOnly(null);
+      history.reset(projection.process);
+    } else {
+      setGraphOnly(fd);
+      setGraphJson(JSON.stringify(fd, null, 2));
+      setGraphReason(projection.reason);
+    }
   };
 
   // 审批单打印模板（流程定义列，与 flowData.settings 分离）
@@ -186,9 +242,13 @@ export default function WorkflowDesignerPage({
 
   // 基础信息（内联编辑）
   const [metaName, setMetaName] = useState('');
-  useTabMeta({ title: embedded ? undefined : `设计：${metaName.trim() || definition?.name || (isNew ? '新建流程' : '流程')}` });
+  useTabMeta({
+    title: embedded ? undefined : `设计：${metaName.trim() || definition?.name || (isNew ? '新建流程' : '流程')}`,
+  });
   const [metaDesc, setMetaDesc] = useState('');
-  const [metaInitiatorScopeType, setMetaInitiatorScopeType] = useState<'all' | 'users' | 'departments' | 'roles'>('all');
+  const [metaInitiatorScopeType, setMetaInitiatorScopeType] = useState<'all' | 'users' | 'departments' | 'roles'>(
+    'all',
+  );
   const [metaInitiatorScopeIds, setMetaInitiatorScopeIds] = useState<number[]>([]);
   const pageSearch = usePageSearch(workflowDesignerSearch);
   const initialCategoryId = pageSearch.values.categoryId ?? null;
@@ -222,24 +282,34 @@ export default function WorkflowDesignerPage({
   const userGroups = userGroupsQuery.data ?? [];
   const positions = positionsQuery.data ?? [];
   const subProcessOptions = useMemo(
-    () => (publishedDefinitionsQuery.data ?? [])
-      .filter((d) => d.id !== definitionId)
-      .map((d) => ({
-        value: d.id,
-        label: d.name,
-        fields: Array.isArray(d.formFields)
-          ? (d.formFields as Array<{ key?: string; label?: string; type?: string }>)
-              .filter((f) => f && typeof f.key === 'string' && f.key)
-              .map((f) => ({ key: f.key as string, label: f.label ?? (f.key as string), type: f.type }))
-          : [],
-      })),
+    () =>
+      (publishedDefinitionsQuery.data ?? [])
+        .filter((d) => d.id !== definitionId)
+        .map((d) => ({
+          value: d.id,
+          label: d.name,
+          fields: Array.isArray(d.formFields)
+            ? (d.formFields as Array<{ key?: string; label?: string; type?: string }>)
+                .filter((f) => f && typeof f.key === 'string' && f.key)
+                .map((f) => ({ key: f.key as string, label: f.label ?? (f.key as string), type: f.type }))
+            : [],
+        })),
     [definitionId, publishedDefinitionsQuery.data],
   );
 
-  const availableFormFields = useMemo(() => getWorkflowNumberingFields(formType, localFormFields, customForm), [formType, customForm, localFormFields]);
-  const formFields = useMemo(() => flattenWorkflowValueFields(availableFormFields).filter(field => field.key), [availableFormFields]);
+  const availableFormFields = useMemo(
+    () => getWorkflowNumberingFields(formType, localFormFields, customForm),
+    [formType, customForm, localFormFields],
+  );
+  const formFields = useMemo(
+    () => flattenWorkflowValueFields(availableFormFields).filter((field) => field.key),
+    [availableFormFields],
+  );
   // 权限作用于完整字段树；业务引用只读取顶层值，不能将明细列作为独立字段。
-  const permissionFields = useMemo(() => flattenAllFields(availableFormFields).filter(field => field.key), [availableFormFields]);
+  const permissionFields = useMemo(
+    () => flattenAllFields(availableFormFields).filter((field) => field.key),
+    [availableFormFields],
+  );
 
   // ─── 加载数据 ─────────────────────────────────────────────────────
 
@@ -315,136 +385,172 @@ export default function WorkflowDesignerPage({
 
   // ─── 节点操作 ─────────────────────────────────────────────────────
 
-  const handleAddNodeAfter = useCallback((parentId: string, nodeType: FlowNodeType) => {
-    const newNode = createNode(nodeType, getDefaultName(nodeType));
-    setProcess(prev => insertNodeAfter(prev, parentId, newNode));
-  }, [setProcess]);
+  const handleAddNodeAfter = useCallback(
+    (parentId: string, nodeType: FlowNodeType) => {
+      const newNode = createNode(nodeType, getDefaultName(nodeType));
+      setProcess((prev) => insertNodeAfter(prev, parentId, newNode));
+    },
+    [setProcess],
+  );
 
-  const handleAddNodeInBranch = useCallback((branchNodeId: string, branchId: string, nodeType: FlowNodeType) => {
-    const newNode = createNode(nodeType, getDefaultName(nodeType));
-    setProcess(prev => insertNodeInBranch(prev, branchNodeId, branchId, newNode));
-  }, [setProcess]);
+  const handleAddNodeInBranch = useCallback(
+    (branchNodeId: string, branchId: string, nodeType: FlowNodeType) => {
+      const newNode = createNode(nodeType, getDefaultName(nodeType));
+      setProcess((prev) => insertNodeInBranch(prev, branchNodeId, branchId, newNode));
+    },
+    [setProcess],
+  );
 
-  const handleDeleteNode = useCallback((nodeId: string) => {
-    setProcess(prev => removeNode(prev, nodeId));
-  }, [setProcess]);
+  const handleDeleteNode = useCallback(
+    (nodeId: string) => {
+      setProcess((prev) => removeNode(prev, nodeId));
+    },
+    [setProcess],
+  );
 
-  const handleDuplicateNode = useCallback((nodeId: string) => {
-    setProcess(prev => duplicateNode(prev, nodeId));
-    Toast.success({ content: '节点已复制', duration: 2 });
-  }, [setProcess]);
+  const handleDuplicateNode = useCallback(
+    (nodeId: string) => {
+      setProcess((prev) => duplicateNode(prev, nodeId));
+      Toast.success({ content: '节点已复制', duration: 2 });
+    },
+    [setProcess],
+  );
 
   const handleEditNode = useCallback((node: FlowNode) => {
     setEditingNode(deepClone(node));
     setDrawerVisible(true);
   }, []);
 
-  const handleSaveNode = useCallback((nodeId: string, updates: { name?: string; key?: string; props?: Record<string, unknown> }) => {
-    setProcess(prev => {
-      // 检测路由分支节点的 routeFieldKey 变更，若变更则清空子分支的 caseValue
-      const existing = findFlowNode(prev.initiator, nodeId);
-      let next = updateNode(prev, nodeId, updates);
-      if (existing?.type === 'routeBranch' && updates.props && 'routeFieldKey' in updates.props) {
-        const oldKey = ((existing.props?.routeFieldKey as string | undefined) ?? '').trim();
-        const newKey = ((updates.props.routeFieldKey as string | undefined) ?? '').trim();
-        if (oldKey !== newKey) {
-          next = resetRouteCaseValues(next, nodeId);
-          if (oldKey) Toast.info('路由字段已切换，分支匹配值已清空');
+  const handleSaveNode = useCallback(
+    (nodeId: string, updates: { name?: string; key?: string; props?: Record<string, unknown> }) => {
+      setProcess((prev) => {
+        // 检测路由分支节点的 routeFieldKey 变更，若变更则清空子分支的 caseValue
+        const existing = findFlowNode(prev.initiator, nodeId);
+        let next = updateNode(prev, nodeId, updates);
+        if (existing?.type === 'routeBranch' && updates.props && 'routeFieldKey' in updates.props) {
+          const oldKey = ((existing.props?.routeFieldKey as string | undefined) ?? '').trim();
+          const newKey = ((updates.props.routeFieldKey as string | undefined) ?? '').trim();
+          if (oldKey !== newKey) {
+            next = resetRouteCaseValues(next, nodeId);
+            if (oldKey) Toast.info('路由字段已切换，分支匹配值已清空');
+          }
         }
-      }
-      return next;
-    });
-    setDrawerVisible(false);
-    setEditingNode(null);
-  }, [setProcess]);
+        return next;
+      });
+      setDrawerVisible(false);
+      setEditingNode(null);
+    },
+    [setProcess],
+  );
 
   // ─── 分支操作 ─────────────────────────────────────────────────────
 
-  const handleAddBranch = useCallback((branchNodeId: string) => {
-    setProcess(prev => {
-      const cloned = deepClone(prev);
-      const findNode = (n: FlowNode | undefined): FlowNode | undefined => {
-        if (!n) return undefined;
-        if (n.id === branchNodeId) return n;
-        if (n.children) {
-          const found = findNode(n.children);
-          if (found) return found;
-        }
-        if (n.branches) {
-          for (const b of n.branches) {
-            if (b.children) {
-              const found = findNode(b.children);
-              if (found) return found;
+  const handleAddBranch = useCallback(
+    (branchNodeId: string) => {
+      setProcess((prev) => {
+        const cloned = deepClone(prev);
+        const findNode = (n: FlowNode | undefined): FlowNode | undefined => {
+          if (!n) return undefined;
+          if (n.id === branchNodeId) return n;
+          if (n.children) {
+            const found = findNode(n.children);
+            if (found) return found;
+          }
+          if (n.branches) {
+            for (const b of n.branches) {
+              if (b.children) {
+                const found = findNode(b.children);
+                if (found) return found;
+              }
             }
           }
-        }
-        return undefined;
-      };
-      const branchNode = findNode(cloned.initiator);
-      const count = branchNode?.branches?.length ?? 0;
-      const newBranch = createBranch(
-        branchNode?.type as BranchNodeType ?? 'conditionBranch',
-        count + 1,
-        (branchNode?.branches ?? []).map((b) => b.name),
-      );
-      return addBranchToProcess(prev, branchNodeId, newBranch);
-    });
-  }, [setProcess]);
+          return undefined;
+        };
+        const branchNode = findNode(cloned.initiator);
+        const count = branchNode?.branches?.length ?? 0;
+        const newBranch = createBranch(
+          (branchNode?.type as BranchNodeType) ?? 'conditionBranch',
+          count + 1,
+          (branchNode?.branches ?? []).map((b) => b.name),
+        );
+        return addBranchToProcess(prev, branchNodeId, newBranch);
+      });
+    },
+    [setProcess],
+  );
 
-  const handleRemoveBranch = useCallback((branchNodeId: string, branchId: string) => {
-    setProcess(prev => removeBranchFromProcess(prev, branchNodeId, branchId));
-  }, [setProcess]);
+  const handleRemoveBranch = useCallback(
+    (branchNodeId: string, branchId: string) => {
+      setProcess((prev) => removeBranchFromProcess(prev, branchNodeId, branchId));
+    },
+    [setProcess],
+  );
 
-  const handleMoveBranch = useCallback((branchNodeId: string, branchId: string, direction: 'up' | 'down') => {
-    setProcess(prev => moveBranchInProcess(prev, branchNodeId, branchId, direction));
-  }, [setProcess]);
+  const handleMoveBranch = useCallback(
+    (branchNodeId: string, branchId: string, direction: 'up' | 'down') => {
+      setProcess((prev) => moveBranchInProcess(prev, branchNodeId, branchId, direction));
+    },
+    [setProcess],
+  );
 
-  const handleEditBranch = useCallback((branch: FlowBranch, branchNodeId: string) => {
-    // 根据父节点类型分流到对应编辑器
-    const parent = findFlowNode(process.initiator, branchNodeId);
-    setEditingBranch(deepClone(branch));
-    setEditingBranchParent(parent ? deepClone(parent) : null);
-    if (parent?.type === 'routeBranch') {
-      setRouteEditorVisible(true);
-    } else {
-      setConditionEditorVisible(true);
-    }
-  }, [process]);
-
-  const handleSaveBranchConditions = useCallback((branchId: string, updates: { name: string; conditions: ConditionGroup[] }) => {
-    setProcess(prev => updateBranch(prev, branchId, updates));
-    setConditionEditorVisible(false);
-    setEditingBranch(null);
-    setEditingBranchParent(null);
-  }, [setProcess]);
-
-  const handleSaveRouteBranch = useCallback((branchId: string, updates: RouteBranchEditorUpdates) => {
-    const parent = editingBranchParent;
-    setProcess(prev => {
-      let next = prev;
-      // 如果切换了路由字段：先写父节点 props，再清空其它分支的 caseValue
-      if (parent && updates.newRouteFieldKey !== undefined) {
-        next = updateNode(next, parent.id, { props: { routeFieldKey: updates.newRouteFieldKey } });
-        next = resetRouteCaseValues(next, parent.id);
-        if (parent.props?.routeFieldKey) {
-          Toast.info('路由字段已切换，其它分支的匹配值已清空');
-        }
+  const handleEditBranch = useCallback(
+    (branch: FlowBranch, branchNodeId: string) => {
+      // 根据父节点类型分流到对应编辑器
+      const parent = findFlowNode(process.initiator, branchNodeId);
+      setEditingBranch(deepClone(branch));
+      setEditingBranchParent(parent ? deepClone(parent) : null);
+      if (parent?.type === 'routeBranch') {
+        setRouteEditorVisible(true);
+      } else {
+        setConditionEditorVisible(true);
       }
-      const branchUpdates: { name: string; caseValue?: string } = { name: updates.name };
-      if (updates.caseValue !== undefined) branchUpdates.caseValue = updates.caseValue;
-      next = updateBranch(next, branchId, branchUpdates);
-      return next;
-    });
-    setRouteEditorVisible(false);
-    setEditingBranch(null);
-    setEditingBranchParent(null);
-  }, [setProcess, editingBranchParent]);
+    },
+    [process],
+  );
+
+  const handleSaveBranchConditions = useCallback(
+    (branchId: string, updates: { name: string; conditions: ConditionGroup[] }) => {
+      setProcess((prev) => updateBranch(prev, branchId, updates));
+      setConditionEditorVisible(false);
+      setEditingBranch(null);
+      setEditingBranchParent(null);
+    },
+    [setProcess],
+  );
+
+  const handleSaveRouteBranch = useCallback(
+    (branchId: string, updates: RouteBranchEditorUpdates) => {
+      const parent = editingBranchParent;
+      setProcess((prev) => {
+        let next = prev;
+        // 如果切换了路由字段：先写父节点 props，再清空其它分支的 caseValue
+        if (parent && updates.newRouteFieldKey !== undefined) {
+          next = updateNode(next, parent.id, { props: { routeFieldKey: updates.newRouteFieldKey } });
+          next = resetRouteCaseValues(next, parent.id);
+          if (parent.props?.routeFieldKey) {
+            Toast.info('路由字段已切换，其它分支的匹配值已清空');
+          }
+        }
+        const branchUpdates: { name: string; caseValue?: string } = { name: updates.name };
+        if (updates.caseValue !== undefined) branchUpdates.caseValue = updates.caseValue;
+        next = updateBranch(next, branchId, branchUpdates);
+        return next;
+      });
+      setRouteEditorVisible(false);
+      setEditingBranch(null);
+      setEditingBranchParent(null);
+    },
+    [setProcess, editingBranchParent],
+  );
 
   // ─── 导入导出 ─────────────────────────────────────────────────────
 
   const handleExport = useCallback(() => {
     const jsonStr = JSON.stringify(graphOnly ?? { ...treeToFlat(process), settings: advancedSettings }, null, 2);
-    downloadBlob(new Blob([jsonStr], { type: 'application/json' }), `flow-${definition?.name ?? 'untitled'}-${Date.now()}.json`);
+    downloadBlob(
+      new Blob([jsonStr], { type: 'application/json' }),
+      `flow-${definition?.name ?? 'untitled'}-${Date.now()}.json`,
+    );
   }, [process, definition, graphOnly, advancedSettings]);
 
   const handleImport = useCallback(() => {
@@ -483,14 +589,15 @@ export default function WorkflowDesignerPage({
   }, [advancedSettings, process, graphOnly]);
 
   // ─── 未保存更改守卫（返回列表前快照比对）────────────────────────────
-  const serializeDesignerState = () => JSON.stringify({
-    ...buildCurrentMeta(),
-    flowData: buildCurrentFlowData(),
-    formId: formType === 'designer' ? formId : null,
-    formType,
-    customForm: formType === 'custom' || formType === 'external' ? customForm : null,
-    printTemplateId,
-  });
+  const serializeDesignerState = () =>
+    JSON.stringify({
+      ...buildCurrentMeta(),
+      flowData: buildCurrentFlowData(),
+      formId: formType === 'designer' ? formId : null,
+      formType,
+      customForm: formType === 'custom' || formType === 'external' ? customForm : null,
+      printTemplateId,
+    });
   const baselineRef = useRef<string | null>(null);
   const pendingBaselineRef = useRef(true);
   const hydrationSkipRef = useRef(false);
@@ -506,7 +613,11 @@ export default function WorkflowDesignerPage({
   });
 
   const handleBack = () => {
-    if (baselineRef.current !== null && (serializeDesignerState() !== baselineRef.current || (graphOnly && graphJson !== JSON.stringify(graphOnly, null, 2)))) {
+    if (
+      baselineRef.current !== null &&
+      (serializeDesignerState() !== baselineRef.current ||
+        (graphOnly && graphJson !== JSON.stringify(graphOnly, null, 2)))
+    ) {
       confirmDanger({
         title: '有未保存的更改',
         content: '离开后当前流程设计的改动将丢失，确定返回列表吗？',
@@ -576,23 +687,29 @@ export default function WorkflowDesignerPage({
     const viewPath = customForm?.viewComponent?.trim() ?? '';
     if (formType === 'custom') {
       if (!createPath) return fail('请先在「表单」步骤配置创建/填写页组件路径');
-      if (!hasBusinessFormComponent(createPath)) return fail(`未找到创建页组件「${createPath}」，请确认已在 src/pages 下创建`);
+      if (!hasBusinessFormComponent(createPath))
+        return fail(`未找到创建页组件「${createPath}」，请确认已在 src/pages 下创建`);
     } else {
       if (!viewPath) return fail('请先在「表单」步骤配置审批查看页组件路径');
     }
-    if (viewPath && !hasBusinessFormComponent(viewPath)) return fail(`未找到查看页组件「${viewPath}」，请确认已在 src/pages 下创建`);
+    if (viewPath && !hasBusinessFormComponent(viewPath))
+      return fail(`未找到查看页组件「${viewPath}」，请确认已在 src/pages 下创建`);
     const actionPath = customForm?.actionComponent?.trim();
-    if (actionPath && !hasBusinessFormComponent(actionPath)) return fail(`未找到审批补充表单组件「${actionPath}」，请确认已在 src/pages 下创建`);
+    if (actionPath && !hasBusinessFormComponent(actionPath))
+      return fail(`未找到审批补充表单组件「${actionPath}」，请确认已在 src/pages 下创建`);
     return true;
   };
 
-  const doSave = async (meta: {
-    name: string;
-    description?: string | null;
-    categoryId: number | null;
-    initiatorScopeType: 'all' | 'users' | 'departments' | 'roles';
-    initiatorScopeIds: number[] | null;
-  }, options: { showToast?: boolean } = {}): Promise<WorkflowDefinition | null> => {
+  const doSave = async (
+    meta: {
+      name: string;
+      description?: string | null;
+      categoryId: number | null;
+      initiatorScopeType: 'all' | 'users' | 'departments' | 'roles';
+      initiatorScopeIds: number[] | null;
+    },
+    options: { showToast?: boolean } = {},
+  ): Promise<WorkflowDefinition | null> => {
     const flowData = buildCurrentFlowData();
     const payload = {
       name: meta.name,
@@ -609,13 +726,20 @@ export default function WorkflowDesignerPage({
 
     // 保存前的状态：服务端不允许 update 直接发布，已发布/已停用的流程被保存后会回到草稿
     const previousStatus = definition?.status ?? null;
-    const saved = await saveMutation.mutateAsync({ id: isNew ? undefined : definitionId ?? undefined, values: payload });
+    const saved = await saveMutation.mutateAsync({
+      id: isNew ? undefined : (definitionId ?? undefined),
+      values: payload,
+    });
     if (options.showToast !== false) Toast.success('保存成功');
     if (previousStatus && previousStatus !== 'draft' && saved?.status === 'draft') {
       Toast.warning('保存已生效，但该流程已下架为草稿：需重新发布后才会出现在发起列表');
     }
     if (isNew && saved) {
-      void navigate({ href: `/workflow/designer/${saved.id}`, replace: true, state: toHistoryState({ step: currentStep }) });
+      void navigate({
+        href: `/workflow/designer/${saved.id}`,
+        replace: true,
+        state: toHistoryState({ step: currentStep }),
+      });
     }
     setDefinition(saved);
     // 保存成功后当前状态即已持久化，刷新未保存守卫基线
@@ -643,7 +767,12 @@ export default function WorkflowDesignerPage({
           sourceType: 'entity',
           entityKind: 'workflow_instance',
           entityRefId: definitionId,
-          content: generateWorkflowPrintContent(fields, { includeCc: true, includeComments: true, includeConsults: true, includeVerifyQr: true }),
+          content: generateWorkflowPrintContent(fields, {
+            includeCc: true,
+            includeComments: true,
+            includeConsults: true,
+            includeVerifyQr: true,
+          }),
           pageConfig: workflowPrintPageConfig(),
           params: [],
           status: 'enabled',
@@ -679,10 +808,13 @@ export default function WorkflowDesignerPage({
               {criticals.map((iss, idx) => (
                 <div key={idx}>
                   <Typography.Text strong size="small">
-                    {iss.nodeName ? `「${iss.nodeName}」` : ''}{iss.message}
+                    {iss.nodeName ? `「${iss.nodeName}」` : ''}
+                    {iss.message}
                   </Typography.Text>
                   {iss.suggestion && (
-                    <Typography.Paragraph type="tertiary" size="small" style={{ margin: '2px 0 0' }}>建议：{iss.suggestion}</Typography.Paragraph>
+                    <Typography.Paragraph type="tertiary" size="small" style={{ margin: '2px 0 0' }}>
+                      建议：{iss.suggestion}
+                    </Typography.Paragraph>
                   )}
                 </div>
               ))}
@@ -706,8 +838,8 @@ export default function WorkflowDesignerPage({
 
   // ─── 缩放 ─────────────────────────────────────────────────────────
 
-  const handleZoomIn = () => setZoom(z => Math.min(z + 10, 200));
-  const handleZoomOut = () => setZoom(z => Math.max(z - 10, 50));
+  const handleZoomIn = () => setZoom((z) => Math.min(z + 10, 200));
+  const handleZoomOut = () => setZoom((z) => Math.max(z - 10, 50));
   const handleZoomReset = () => setZoom(100);
 
   // 快捷键：Undo / Redo 由 WorkflowDesignerUndoRedoHotkeys 在 workflow-designer 作用域内注册
@@ -740,9 +872,19 @@ export default function WorkflowDesignerPage({
     // 步骤 3:未配置审批人的节点 + 分支配置完整性(本地同步校验,与保存前校验同源)
     const s3Hints: string[] = [];
     const unconfigured = collectUnconfiguredAssigneeNodes(process);
-    if (unconfigured.length > 0) s3Hints.push(`${unconfigured.length} 个节点未配置处理人：${unconfigured.slice(0, 3).join('、')}${unconfigured.length > 3 ? '…' : ''}`);
-    const branchErrors = [...validateRouteBranches(process), ...validateConditionBranches(process), ...validateBranchChildren(process)];
-    if (branchErrors.length > 0) s3Hints.push(branchErrors.length === 1 ? branchErrors[0] : `${branchErrors[0]} 等 ${branchErrors.length} 处分支问题`);
+    if (unconfigured.length > 0)
+      s3Hints.push(
+        `${unconfigured.length} 个节点未配置处理人：${unconfigured.slice(0, 3).join('、')}${unconfigured.length > 3 ? '…' : ''}`,
+      );
+    const branchErrors = [
+      ...validateRouteBranches(process),
+      ...validateConditionBranches(process),
+      ...validateBranchChildren(process),
+    ];
+    if (branchErrors.length > 0)
+      s3Hints.push(
+        branchErrors.length === 1 ? branchErrors[0] : `${branchErrors[0]} 等 ${branchErrors.length} 处分支问题`,
+      );
     const toIndicator = (hints: string[]): StepIndicator => ({ status: hints.length > 0 ? 'warn' : 'done', hints });
     return {
       1: toIndicator(s1Hints),
@@ -769,12 +911,19 @@ export default function WorkflowDesignerPage({
     const isBusiness = (t: WorkflowFormType) => t === 'custom' || t === 'external';
     const sameFamily = isBusiness(formType) && isBusiness(next);
     const leavingDesignerWithForm = formType === 'designer' && (formId != null || localFormFields.length > 0);
-    const leavingBusinessWithConfig = isBusiness(formType) && !sameFamily
-      && !!(customForm?.createComponent?.trim() || customForm?.viewComponent?.trim() || (customForm?.variables?.length ?? 0) > 0);
+    const leavingBusinessWithConfig =
+      isBusiness(formType) &&
+      !sameFamily &&
+      !!(
+        customForm?.createComponent?.trim() ||
+        customForm?.viewComponent?.trim() ||
+        (customForm?.variables?.length ?? 0) > 0
+      );
     if (leavingDesignerWithForm || leavingBusinessWithConfig) {
       confirmDanger({
         title: `切换为「${WORKFLOW_FORM_TYPE_LABELS[next]}」？`,
-        content: '切换并保存后，原表单绑定/业务表单配置将被清空；流程中基于原字段（变量）的分支条件、审批人和字段权限可能失效，请在「流程设计」步骤重新检查。',
+        content:
+          '切换并保存后，原表单绑定/业务表单配置将被清空；流程中基于原字段（变量）的分支条件、审批人和字段权限可能失效，请在「流程设计」步骤重新检查。',
         okText: '切换',
         onOk: () => setFormType(next),
       });
@@ -792,7 +941,9 @@ export default function WorkflowDesignerPage({
       onChange={(e) => handleFormTypeChange((e.target as HTMLInputElement).value as WorkflowFormType)}
     >
       {WORKFLOW_FORM_TYPES.map((t) => (
-        <Radio key={t} value={t}>{WORKFLOW_FORM_TYPE_LABELS[t]}</Radio>
+        <Radio key={t} value={t}>
+          {WORKFLOW_FORM_TYPE_LABELS[t]}
+        </Radio>
       ))}
     </RadioGroup>
   );
@@ -821,354 +972,424 @@ export default function WorkflowDesignerPage({
         undo={history.undo}
         redo={history.redo}
       />
-    <div className="fd-designer-root" style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
-      {/* 顶部工具栏：grid 三段布局（左右等分列保证步骤导航严格居中，标题用满左列真实剩余空间） */}
-      <div className="fd-toolbar">
-        <div className="fd-toolbar__left">
-          {!embedded && (
-            <Button
-              icon={<ArrowLeft size={14} />}
-              type="tertiary"
-              theme="borderless"
-              title="返回列表"
-              onClick={handleBack}
-            />
-          )}
+      <div className="fd-designer-root" style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
+        {/* 顶部工具栏：grid 三段布局（左右等分列保证步骤导航严格居中，标题用满左列真实剩余空间） */}
+        <div className="fd-toolbar">
+          <div className="fd-toolbar__left">
+            {!embedded && (
+              <Button
+                icon={<ArrowLeft size={14} />}
+                type="tertiary"
+                theme="borderless"
+                title="返回列表"
+                onClick={handleBack}
+              />
+            )}
 
-          <div className="fd-toolbar__title">
-            <Tooltip content={isNew ? '新建流程' : (metaName || definition?.name || '')} position="bottom">
-              {/* 纯 CSS 截断（.fd-toolbar__title > *）：Semi 的 JS ellipsis 在工具栏宽度变化时测量不可靠，会把标题截到一个字且不随变宽恢复 */}
-              <Typography.Title heading={6} style={{ margin: 0 }}>
-                {isNew ? '新建流程' : (metaName || definition?.name || '')}
-              </Typography.Title>
-            </Tooltip>
+            <div className="fd-toolbar__title">
+              <Tooltip content={isNew ? '新建流程' : metaName || definition?.name || ''} position="bottom">
+                {/* 纯 CSS 截断（.fd-toolbar__title > *）：Semi 的 JS ellipsis 在工具栏宽度变化时测量不可靠，会把标题截到一个字且不随变宽恢复 */}
+                <Typography.Title heading={6} style={{ margin: 0 }}>
+                  {isNew ? '新建流程' : metaName || definition?.name || ''}
+                </Typography.Title>
+              </Tooltip>
+            </div>
+          </div>
+
+          {/* 步骤导航（含完成态:✓ 已完成 / ⚠ 有缺失,悬停查看明细;只读模式不显示状态） */}
+          <Steps
+            type="basic"
+            className="fd-steps-nav"
+            current={currentStep - 1}
+            onChange={(index) => setCurrentStep((index + 1) as 1 | 2 | 3 | 4)}
+          >
+            {STEPS.map(({ step, label }) => {
+              const ind = stepStatus[step];
+              const isCurrent = currentStep === step;
+              const status = isCurrent
+                ? 'process'
+                : readOnly || ind.status === 'none'
+                  ? 'wait'
+                  : ind.status === 'done'
+                    ? 'finish'
+                    : 'warning';
+              const title =
+                status === 'warning' ? (
+                  <Tooltip content={ind.hints.join('；')}>
+                    <span>{label}</span>
+                  </Tooltip>
+                ) : (
+                  label
+                );
+              return <Steps.Step key={step} title={title} status={status} />;
+            })}
+          </Steps>
+
+          {/* 右侧操作 */}
+          <div className="fd-toolbar__actions">
+            {!readOnly && currentStep === 2 && formType === 'designer' && (
+              <Button
+                icon={<Eye size={14} />}
+                type="tertiary"
+                theme="borderless"
+                onClick={() => setPreviewVisible(true)}
+              >
+                预览
+              </Button>
+            )}
+            {!readOnly && (
+              <>
+                <Button icon={<Save size={14} />} type="primary" loading={saving} onClick={() => void handleSave()}>
+                  保存
+                </Button>
+                {!isNew && (
+                  <Button
+                    icon={<Send size={14} />}
+                    type="primary"
+                    theme="solid"
+                    loading={publishing}
+                    disabled={saving}
+                    onClick={() => void handlePublish()}
+                  >
+                    发布
+                  </Button>
+                )}
+              </>
+            )}
           </div>
         </div>
 
-        {/* 步骤导航（含完成态:✓ 已完成 / ⚠ 有缺失,悬停查看明细;只读模式不显示状态） */}
-        <Steps
-          type="basic"
-          className="fd-steps-nav"
-          current={currentStep - 1}
-          onChange={(index) => setCurrentStep((index + 1) as 1 | 2 | 3 | 4)}
-        >
-          {STEPS.map(({ step, label }) => {
-            const ind = stepStatus[step];
-            const isCurrent = currentStep === step;
-            const status = isCurrent
-              ? 'process'
-              : readOnly || ind.status === 'none'
-                ? 'wait'
-                : ind.status === 'done'
-                  ? 'finish'
-                  : 'warning';
-            const title = status === 'warning'
-              ? <Tooltip content={ind.hints.join('；')}><span>{label}</span></Tooltip>
-              : label;
-            return <Steps.Step key={step} title={title} status={status} />;
-          })}
-        </Steps>
+        {/* 步骤 ① 基础信息 */}
+        {currentStep === 1 && (
+          <BasicInfoPanel
+            definition={definition}
+            isNew={isNew}
+            categoryId={metaCategoryId}
+            users={users}
+            roles={roles}
+            departments={departments}
+            initiatorScopeType={metaInitiatorScopeType}
+            initiatorScopeIds={metaInitiatorScopeIds}
+            readOnly={readOnly}
+            onFieldChange={handleMetaFieldChange}
+            onCategoryChange={setMetaCategoryId}
+            onInitiatorScopeTypeChange={(v) => {
+              setMetaInitiatorScopeType(v);
+              setMetaInitiatorScopeIds([]);
+            }}
+            onInitiatorScopeIdsChange={setMetaInitiatorScopeIds}
+          />
+        )}
 
-        {/* 右侧操作 */}
-        <div className="fd-toolbar__actions">
-          {!readOnly && currentStep === 2 && formType === 'designer' && (
-            <Button
-              icon={<Eye size={14} />}
-              type="tertiary"
-              theme="borderless"
-              onClick={() => setPreviewVisible(true)}
-            >
-              预览
-            </Button>
-          )}
-          {!readOnly && (
-            <>
-              <Button
-                icon={<Save size={14} />}
-                type="primary"
-                loading={saving}
-                onClick={() => void handleSave()}
+        {/* 步骤 ② 表单 */}
+        {currentStep === 2 && (
+          <div style={{ flex: 1, overflow: 'auto' }}>
+            {(readOnly || formType !== 'designer') && (
+              <div
+                style={{
+                  padding: '4px 20px 12px',
+                  borderBottom: '1px solid var(--semi-color-border)',
+                  marginBottom: 16,
+                }}
               >
-                保存
-              </Button>
-              {!isNew && (
-                <Button
-                  icon={<Send size={14} />}
-                  type="primary"
-                  theme="solid"
-                  loading={publishing}
-                  disabled={saving}
-                  onClick={() => void handlePublish()}
-                >
-                  发布
-                </Button>
-              )}
-            </>
-          )}
-        </div>
-      </div>
+                <Typography.Text strong style={{ marginRight: 16 }}>
+                  表单类型
+                </Typography.Text>
+                {renderFormTypeSwitcher(readOnly)}
+              </div>
+            )}
+            {readOnly ? (
+              <div style={{ padding: '0 20px 16px' }}>
+                {formType === 'designer' ? (
+                  localFormFields.length > 0 ? (
+                    <WorkflowFormRenderer fields={localFormFields} settings={localFormSettings} readOnly />
+                  ) : (
+                    <div style={{ padding: 32, textAlign: 'center', color: 'var(--semi-color-text-2)' }}>
+                      暂无表单字段
+                    </div>
+                  )
+                ) : (
+                  <div style={{ padding: 32, textAlign: 'center', color: 'var(--semi-color-text-2)' }}>
+                    {WORKFLOW_FORM_TYPE_LABELS[formType]}
+                    {definition?.formName ? `：${definition.formName}` : ''}（无可视化表单字段）
+                  </div>
+                )}
+              </div>
+            ) : formType === 'designer' ? (
+              <FormSelectorPanel
+                formId={formId}
+                formName={formName ?? definition?.formName}
+                typeSwitcher={renderFormTypeSwitcher}
+                onSelect={(form) => {
+                  setFormId(form?.id ?? null);
+                  setFormName(form?.name ?? null);
+                  setLocalFormSchema(form?.schema ?? { fields: [] });
+                }}
+              />
+            ) : (
+              <CustomFormConfigPanel value={customForm} onChange={setCustomForm} formType={formType} />
+            )}
+          </div>
+        )}
 
-      {/* 步骤 ① 基础信息 */}
-      {currentStep === 1 && (
-        <BasicInfoPanel
-          definition={definition}
-          isNew={isNew}
-          categoryId={metaCategoryId}
+        {/* 步骤 ③ 流程设计画布 */}
+        {currentStep === 3 && (
+          <div className="fd-canvas-stage">
+            <div className="fd-canvas__toolbar">
+              {!flowReadOnly && (
+                <>
+                  <Button
+                    icon={<Undo2 size={14} />}
+                    type="tertiary"
+                    theme="borderless"
+                    onClick={history.undo}
+                    disabled={!history.canUndo}
+                    title="撤销 (Ctrl+Z)"
+                  >
+                    撤销
+                  </Button>
+                  <Button
+                    icon={<Redo2 size={14} />}
+                    type="tertiary"
+                    theme="borderless"
+                    onClick={history.redo}
+                    disabled={!history.canRedo}
+                    title="重做 (Ctrl+Shift+Z)"
+                  >
+                    重做
+                  </Button>
+                  <Divider layout="vertical" margin="4px" style={{ height: 16 }} />
+                  <Button icon={<Download size={14} />} type="tertiary" theme="borderless" onClick={handleExport}>
+                    导出
+                  </Button>
+                  <Button icon={<Upload size={14} />} type="tertiary" theme="borderless" onClick={handleImport}>
+                    导入
+                  </Button>
+                  {!isNew && (
+                    <Button icon={<History size={14} />} type="tertiary" theme="borderless" onClick={openHistoryModal}>
+                      历史版本
+                    </Button>
+                  )}
+                  <Button
+                    icon={<Play size={14} />}
+                    type="tertiary"
+                    theme="borderless"
+                    onClick={() => setSimulationVisible(true)}
+                  >
+                    仿真
+                  </Button>
+                  <Button
+                    icon={<Stethoscope size={14} />}
+                    type="tertiary"
+                    theme="borderless"
+                    onClick={() => setHealthVisible(true)}
+                  >
+                    体检
+                  </Button>
+                  <Divider layout="vertical" margin="4px" style={{ height: 16 }} />
+                </>
+              )}
+              <div className="fd-toolbar__zoom">
+                <Button
+                  icon={<Minus size={14} />}
+                  type="tertiary"
+                  theme="borderless"
+                  size="small"
+                  onClick={handleZoomOut}
+                />
+                <span>{zoom}%</span>
+                <Button
+                  icon={<Plus size={14} />}
+                  type="tertiary"
+                  theme="borderless"
+                  size="small"
+                  onClick={handleZoomIn}
+                />
+                <Button
+                  icon={<RotateCcw size={12} />}
+                  type="tertiary"
+                  theme="borderless"
+                  size="small"
+                  onClick={handleZoomReset}
+                />
+              </div>
+            </div>
+            <div className="fd-canvas">
+              {designPolicy && (
+                <Typography.Paragraph type="tertiary" size="small" style={{ margin: '12px 20px' }}>
+                  {designPolicy.description}
+                </Typography.Paragraph>
+              )}
+              <div style={{ transform: `scale(${zoom / 100})`, transformOrigin: 'top center' }}>
+                {graphOnly ? (
+                  <div style={{ padding: 20 }}>
+                    <Typography.Paragraph>{graphReason}。图数据完整保留，可通过 JSON 编辑。</Typography.Paragraph>
+                    <WorkflowGraphView flowData={buildCurrentFlowData()} height={480} />
+                    {!flowReadOnly && (
+                      <>
+                        <JsonEditor value={graphJson} onChange={setGraphJson} height={280} aria-label="流程图 JSON" />
+                        <Button
+                          onClick={() => {
+                            try {
+                              const next = workflowFlowDataSchema.parse(JSON.parse(graphJson));
+                              loadGraph(next);
+                              if (next.settings)
+                                setAdvancedSettings({ ...DEFAULT_ADVANCED_SETTINGS, ...next.settings });
+                              Toast.success('图数据已应用');
+                            } catch {
+                              Toast.error('流程图 JSON 格式或契约无效');
+                            }
+                          }}
+                        >
+                          应用 JSON
+                        </Button>
+                      </>
+                    )}
+                  </div>
+                ) : flowReadOnly ? (
+                  <FlowRenderer
+                    process={process}
+                    readOnly
+                    readOnlyInteractive
+                    onEditNode={handleEditNode}
+                    formFields={formFields}
+                    nodeHealth={nodeHealth}
+                  />
+                ) : (
+                  <FlowRenderer
+                    process={process}
+                    onEditNode={handleEditNode}
+                    onDeleteNode={handleDeleteNode}
+                    onDuplicateNode={handleDuplicateNode}
+                    onAddNodeAfter={handleAddNodeAfter}
+                    onAddNodeInBranch={handleAddNodeInBranch}
+                    onAddBranch={handleAddBranch}
+                    onRemoveBranch={handleRemoveBranch}
+                    onEditBranch={handleEditBranch}
+                    onMoveBranch={handleMoveBranch}
+                    formFields={formFields}
+                    nodeHealth={nodeHealth}
+                  />
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* 步骤 ④ 更多设置 */}
+        {currentStep === 4 && (
+          <AdvancedSettingsPanel
+            settings={advancedSettings}
+            lockedSettings={designPolicy?.lockedSettings}
+            onChange={setAdvancedSettings}
+            readOnly={readOnly}
+            formFields={formFields}
+            numberingFields={availableFormFields}
+            print={{
+              definitionId,
+              templateId: printTemplateId,
+              onTemplateChange: setPrintTemplateId,
+              onCreateTemplate: () => void handleCreatePrintTemplate(),
+              creating: createPrintTemplateMutation.isPending,
+            }}
+          />
+        )}
+
+        {/* 表单预览 */}
+        <FormPreview
+          visible={previewVisible}
+          fields={localFormFields}
+          settings={localFormSettings}
+          onClose={() => setPreviewVisible(false)}
+        />
+
+        <WorkflowSimulationDrawer
+          visible={simulationVisible}
+          definitionId={!isNew && id ? Number(id) : null}
+          flowData={buildCurrentFlowData()}
+          process={process}
+          formFields={localFormFields}
+          formSettings={localFormSettings}
+          users={users}
+          onClose={() => setSimulationVisible(false)}
+        />
+
+        <WorkflowHealthCheckDrawer
+          visible={healthVisible}
+          definitionId={!isNew && id ? Number(id) : null}
+          flowData={buildCurrentFlowData()}
+          formFields={formFields}
+          onClose={() => setHealthVisible(false)}
+        />
+
+        {/* 节点配置抽屉 */}
+        <NodeConfigDrawer
+          visible={drawerVisible}
+          node={editingNode}
+          health={editingNode ? nodeHealth.get(editingNode.key ?? editingNode.id) : undefined}
+          users={users}
+          roles={roles}
+          userGroups={userGroups}
+          positions={positions}
+          departments={departments}
+          formFields={formFields}
+          permissionFields={permissionFields}
+          allNodes={collectAllNodes(process.initiator)}
+          rejectableAncestorNodes={editingNode ? findAncestorApproverNodes(process.initiator, editingNode.id) : []}
+          subProcessOptions={subProcessOptions}
+          onSave={handleSaveNode}
+          onCancel={() => {
+            setDrawerVisible(false);
+            setEditingNode(null);
+          }}
+          readOnly={flowReadOnly}
+          formEditPermissionDisabled={formType === 'external'}
+          zIndex={drawerZIndex}
+        />
+
+        {/* 条件规则编辑器 */}
+        <ConditionEditor
+          visible={conditionEditorVisible}
+          branch={editingBranch}
+          formFields={formFields}
           users={users}
           roles={roles}
           departments={departments}
-          initiatorScopeType={metaInitiatorScopeType}
-          initiatorScopeIds={metaInitiatorScopeIds}
-          readOnly={readOnly}
-          onFieldChange={handleMetaFieldChange}
-          onCategoryChange={setMetaCategoryId}
-          onInitiatorScopeTypeChange={(v) => {
-            setMetaInitiatorScopeType(v);
-            setMetaInitiatorScopeIds([]);
+          positions={positions}
+          onSave={handleSaveBranchConditions}
+          onCancel={() => {
+            setConditionEditorVisible(false);
+            setEditingBranch(null);
+            setEditingBranchParent(null);
           }}
-          onInitiatorScopeIdsChange={setMetaInitiatorScopeIds}
         />
-      )}
 
-      {/* 步骤 ② 表单 */}
-      {currentStep === 2 && (
-        <div style={{ flex: 1, overflow: 'auto' }}>
-          {(readOnly || formType !== 'designer') && (
-            <div style={{ padding: '4px 20px 12px', borderBottom: '1px solid var(--semi-color-border)', marginBottom: 16 }}>
-              <Typography.Text strong style={{ marginRight: 16 }}>表单类型</Typography.Text>
-              {renderFormTypeSwitcher(readOnly)}
-            </div>
-          )}
-          {readOnly ? (
-            <div style={{ padding: '0 20px 16px' }}>
-              {formType === 'designer' ? (
-                localFormFields.length > 0 ? (
-                  <WorkflowFormRenderer fields={localFormFields} settings={localFormSettings} readOnly />
-                ) : (
-                  <div style={{ padding: 32, textAlign: 'center', color: 'var(--semi-color-text-2)' }}>暂无表单字段</div>
-                )
-              ) : (
-                <div style={{ padding: 32, textAlign: 'center', color: 'var(--semi-color-text-2)' }}>
-                  {WORKFLOW_FORM_TYPE_LABELS[formType]}{definition?.formName ? `：${definition.formName}` : ''}（无可视化表单字段）
-                </div>
-              )}
-            </div>
-          ) : formType === 'designer' ? (
-            <FormSelectorPanel
-              formId={formId}
-              formName={formName ?? definition?.formName}
-              typeSwitcher={renderFormTypeSwitcher}
-              onSelect={(form) => {
-                setFormId(form?.id ?? null);
-                setFormName(form?.name ?? null);
-                setLocalFormSchema(form?.schema ?? { fields: [] });
-              }}
-            />
-          ) : (
-            <CustomFormConfigPanel value={customForm} onChange={setCustomForm} formType={formType} />
-          )}
-        </div>
-      )}
-
-      {/* 步骤 ③ 流程设计画布 */}
-      {currentStep === 3 && (
-        <div className="fd-canvas-stage">
-          <div className="fd-canvas__toolbar">
-            {!flowReadOnly && (
-              <>
-                <Button
-                  icon={<Undo2 size={14} />}
-                  type="tertiary"
-                  theme="borderless"
-                  onClick={history.undo}
-                  disabled={!history.canUndo}
-                  title="撤销 (Ctrl+Z)"
-                >
-                  撤销
-                </Button>
-                <Button
-                  icon={<Redo2 size={14} />}
-                  type="tertiary"
-                  theme="borderless"
-                  onClick={history.redo}
-                  disabled={!history.canRedo}
-                  title="重做 (Ctrl+Shift+Z)"
-                >
-                  重做
-                </Button>
-                <Divider layout="vertical" margin="4px" style={{ height: 16 }} />
-                <Button icon={<Download size={14} />} type="tertiary" theme="borderless" onClick={handleExport}>
-                  导出
-                </Button>
-                <Button icon={<Upload size={14} />} type="tertiary" theme="borderless" onClick={handleImport}>
-                  导入
-                </Button>
-                {!isNew && (
-                  <Button icon={<History size={14} />} type="tertiary" theme="borderless" onClick={openHistoryModal}>
-                    历史版本
-                  </Button>
-                )}
-                <Button icon={<Play size={14} />} type="tertiary" theme="borderless" onClick={() => setSimulationVisible(true)}>
-                  仿真
-                </Button>
-                <Button icon={<Stethoscope size={14} />} type="tertiary" theme="borderless" onClick={() => setHealthVisible(true)}>
-                  体检
-                </Button>
-                <Divider layout="vertical" margin="4px" style={{ height: 16 }} />
-              </>
-            )}
-            <div className="fd-toolbar__zoom">
-              <Button icon={<Minus size={14} />} type="tertiary" theme="borderless" size="small" onClick={handleZoomOut} />
-              <span>{zoom}%</span>
-              <Button icon={<Plus size={14} />} type="tertiary" theme="borderless" size="small" onClick={handleZoomIn} />
-              <Button icon={<RotateCcw size={12} />} type="tertiary" theme="borderless" size="small" onClick={handleZoomReset} />
-            </div>
-          </div>
-          <div className="fd-canvas">
-            {designPolicy && <Typography.Paragraph type="tertiary" size="small" style={{ margin: '12px 20px' }}>{designPolicy.description}</Typography.Paragraph>}
-            <div style={{ transform: `scale(${zoom / 100})`, transformOrigin: 'top center' }}>
-              {graphOnly ? (
-                <div style={{ padding: 20 }}>
-                  <Typography.Paragraph>{graphReason}。图数据完整保留，可通过 JSON 编辑。</Typography.Paragraph>
-                  <WorkflowGraphView flowData={buildCurrentFlowData()} height={480} />
-                  {!flowReadOnly && <>
-                    <JsonEditor value={graphJson} onChange={setGraphJson} height={280} aria-label="流程图 JSON" />
-                    <Button onClick={() => { try { const next = workflowFlowDataSchema.parse(JSON.parse(graphJson)); loadGraph(next); if (next.settings) setAdvancedSettings({ ...DEFAULT_ADVANCED_SETTINGS, ...next.settings }); Toast.success('图数据已应用'); } catch { Toast.error('流程图 JSON 格式或契约无效'); } }}>应用 JSON</Button>
-                  </>}
-                </div>
-              ) : flowReadOnly ? (
-                <FlowRenderer
-                  process={process}
-                  readOnly
-                  readOnlyInteractive
-                  onEditNode={handleEditNode}
-                  formFields={formFields}
-                  nodeHealth={nodeHealth}
-                />
-              ) : (
-                <FlowRenderer
-                  process={process}
-                  onEditNode={handleEditNode}
-                  onDeleteNode={handleDeleteNode}
-                  onDuplicateNode={handleDuplicateNode}
-                  onAddNodeAfter={handleAddNodeAfter}
-                  onAddNodeInBranch={handleAddNodeInBranch}
-                  onAddBranch={handleAddBranch}
-                  onRemoveBranch={handleRemoveBranch}
-                  onEditBranch={handleEditBranch}
-                  onMoveBranch={handleMoveBranch}
-                  formFields={formFields}
-                  nodeHealth={nodeHealth}
-                />
-              )}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* 步骤 ④ 更多设置 */}
-      {currentStep === 4 && (
-        <AdvancedSettingsPanel
-          settings={advancedSettings}
-          lockedSettings={designPolicy?.lockedSettings}
-          onChange={setAdvancedSettings}
-          readOnly={readOnly}
+        {/* 路由分支编辑器 */}
+        <RouteBranchEditor
+          visible={routeEditorVisible}
+          branch={editingBranch}
+          parentNode={editingBranchParent}
           formFields={formFields}
-          numberingFields={availableFormFields}
-          print={{
-            definitionId,
-            templateId: printTemplateId,
-            onTemplateChange: setPrintTemplateId,
-            onCreateTemplate: () => void handleCreatePrintTemplate(),
-            creating: createPrintTemplateMutation.isPending,
+          onSave={handleSaveRouteBranch}
+          onCancel={() => {
+            setRouteEditorVisible(false);
+            setEditingBranch(null);
+            setEditingBranchParent(null);
           }}
         />
-      )}
 
-      {/* 表单预览 */}
-      <FormPreview
-        visible={previewVisible}
-        fields={localFormFields}
-        settings={localFormSettings}
-        onClose={() => setPreviewVisible(false)}
-      />
-
-      <WorkflowSimulationDrawer
-        visible={simulationVisible}
-        definitionId={!isNew && id ? Number(id) : null}
-        flowData={buildCurrentFlowData()}
-        process={process}
-        formFields={localFormFields}
-        formSettings={localFormSettings}
-        users={users}
-        onClose={() => setSimulationVisible(false)}
-      />
-
-      <WorkflowHealthCheckDrawer
-        visible={healthVisible}
-        definitionId={!isNew && id ? Number(id) : null}
-        flowData={buildCurrentFlowData()}
-        formFields={formFields}
-        onClose={() => setHealthVisible(false)}
-      />
-
-      {/* 节点配置抽屉 */}
-      <NodeConfigDrawer
-        visible={drawerVisible}
-        node={editingNode}
-        health={editingNode ? nodeHealth.get(editingNode.key ?? editingNode.id) : undefined}
-        users={users}
-        roles={roles}
-        userGroups={userGroups}
-        positions={positions}
-        departments={departments}
-        formFields={formFields}
-        permissionFields={permissionFields}
-        allNodes={collectAllNodes(process.initiator)}
-        rejectableAncestorNodes={editingNode ? findAncestorApproverNodes(process.initiator, editingNode.id) : []}
-        subProcessOptions={subProcessOptions}
-        onSave={handleSaveNode}
-        onCancel={() => { setDrawerVisible(false); setEditingNode(null); }}
-        readOnly={flowReadOnly}
-        formEditPermissionDisabled={formType === 'external'}
-        zIndex={drawerZIndex}
-      />
-
-      {/* 条件规则编辑器 */}
-      <ConditionEditor
-        visible={conditionEditorVisible}
-        branch={editingBranch}
-        formFields={formFields}
-        users={users}
-        roles={roles}
-        departments={departments}
-        positions={positions}
-        onSave={handleSaveBranchConditions}
-        onCancel={() => { setConditionEditorVisible(false); setEditingBranch(null); setEditingBranchParent(null); }}
-      />
-
-      {/* 路由分支编辑器 */}
-      <RouteBranchEditor
-        visible={routeEditorVisible}
-        branch={editingBranch}
-        parentNode={editingBranchParent}
-        formFields={formFields}
-        onSave={handleSaveRouteBranch}
-        onCancel={() => { setRouteEditorVisible(false); setEditingBranch(null); setEditingBranchParent(null); }}
-      />
-
-      {/* 历史版本 */}
-      {id && !isNew && (
-        <WorkflowVersionsSheet
-          visible={historyModalVisible}
-          definitionId={Number(id)}
-          currentVersion={definition?.version}
-          currentStatus={definition?.status}
-          onCancel={() => setHistoryModalVisible(false)}
-          onRestored={() => globalThis.location.reload()}
-        />
-      )}
-    </div>
+        {/* 历史版本 */}
+        {id && !isNew && (
+          <WorkflowVersionsSheet
+            visible={historyModalVisible}
+            definitionId={Number(id)}
+            currentVersion={definition?.version}
+            currentStatus={definition?.status}
+            onCancel={() => setHistoryModalVisible(false)}
+            onRestored={() => globalThis.location.reload()}
+          />
+        )}
+      </div>
     </HotkeysProvider>
   );
 }

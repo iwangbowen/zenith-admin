@@ -3,7 +3,9 @@ import { launchSnapshotFromState, sameLaunchValues } from './launch-snapshot';
 
 describe('launch snapshot routing', () => {
   it('restores incomplete fields, attachments, cc and approvers only to their own definition', () => {
-    const snapshot = { definitionId: 42, dirty: true,
+    const snapshot = {
+      definitionId: 42,
+      dirty: true,
       values: { title: '', priority: 'urgent', ccUserIds: [3, 4] },
       formData: { reason: '采购申请', requiredYetEmpty: undefined, attachments: [{ id: 9, name: '报价.pdf' }] },
       selectedInitiatorApprovers: { manager: [6] },

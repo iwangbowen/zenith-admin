@@ -53,7 +53,9 @@ export type WsFanoutKind = WsFanoutEnvelope['kind'];
 type WireEnvelope = WsFanoutEnvelope & { v: 1; from: string };
 
 /** 处理器收到的信封带发送方进程标识（presence 镜像按节点归档） */
-type FanoutHandler<K extends WsFanoutKind> = (envelope: Extract<WsFanoutEnvelope, { kind: K }> & { from: string }) => void | Promise<void>;
+type FanoutHandler<K extends WsFanoutKind> = (
+  envelope: Extract<WsFanoutEnvelope, { kind: K }> & { from: string },
+) => void | Promise<void>;
 type AnyFanoutHandler = (envelope: WsFanoutEnvelope & { from: string }) => void | Promise<void>;
 
 const handlers = new Map<WsFanoutKind, AnyFanoutHandler>();
@@ -86,7 +88,9 @@ export function onWsFanout<K extends WsFanoutKind>(kind: K, handler: FanoutHandl
 export function publishWsFanout(envelope: WsFanoutEnvelope): void {
   const wire: WireEnvelope = { v: 1, from: PROCESS_ID, ...envelope };
   redis.publish(WS_FANOUT_CHANNEL, JSON.stringify(wire)).then(
-    () => { counters.published += 1; },
+    () => {
+      counters.published += 1;
+    },
     (err: unknown) => {
       counters.publishFailed += 1;
       warnThrottled('发布失败，其他进程持有的连接收不到本次推送', err);

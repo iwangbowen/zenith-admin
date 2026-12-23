@@ -27,17 +27,23 @@ interface FieldConfig {
 type CronState = Record<FieldKey, FieldConfig>;
 
 const FIELD_META: { key: FieldKey; label: string; min: number; max: number; names?: string[] }[] = [
-  { key: 'sec',   label: '秒',   min: 0,  max: 59 },
-  { key: 'min',   label: '分',   min: 0,  max: 59 },
-  { key: 'hour',  label: '时',   min: 0,  max: 23 },
-  { key: 'dom',   label: '日',   min: 1,  max: 31 },
+  { key: 'sec', label: '秒', min: 0, max: 59 },
+  { key: 'min', label: '分', min: 0, max: 59 },
+  { key: 'hour', label: '时', min: 0, max: 23 },
+  { key: 'dom', label: '日', min: 1, max: 31 },
   {
-    key: 'month', label: '月',   min: 1,  max: 12,
-    names: ['', '一月','二月','三月','四月','五月','六月','七月','八月','九月','十月','十一月','十二月'],
+    key: 'month',
+    label: '月',
+    min: 1,
+    max: 12,
+    names: ['', '一月', '二月', '三月', '四月', '五月', '六月', '七月', '八月', '九月', '十月', '十一月', '十二月'],
   },
   {
-    key: 'dow',   label: '周',   min: 0,  max: 6,
-    names: ['周日','周一','周二','周三','周四','周五','周六'],
+    key: 'dow',
+    label: '周',
+    min: 0,
+    max: 6,
+    names: ['周日', '周一', '周二', '周三', '周四', '周五', '周六'],
   },
 ];
 
@@ -47,55 +53,66 @@ function defaultField(min: number, max: number): FieldConfig {
 
 function fieldToExpr(cfg: FieldConfig, min: number): string {
   switch (cfg.mode) {
-    case 'every':    return '*';
-    case 'interval': return `*/${Math.max(1, cfg.interval)}`;
+    case 'every':
+      return '*';
+    case 'interval':
+      return `*/${Math.max(1, cfg.interval)}`;
     case 'specific': {
       const vals = [...cfg.specific].sort((a, b) => a - b);
       return vals.length > 0 ? vals.join(',') : String(min);
     }
-    case 'range':    return `${cfg.rangeStart}-${cfg.rangeEnd}`;
-    default:         return '*';
+    case 'range':
+      return `${cfg.rangeStart}-${cfg.rangeEnd}`;
+    default:
+      return '*';
   }
 }
 
 function buildCronFromState(state: CronState): string {
   return [
-    fieldToExpr(state.sec,   0),
-    fieldToExpr(state.min,   0),
-    fieldToExpr(state.hour,  0),
-    fieldToExpr(state.dom,   1),
+    fieldToExpr(state.sec, 0),
+    fieldToExpr(state.min, 0),
+    fieldToExpr(state.hour, 0),
+    fieldToExpr(state.dom, 1),
     fieldToExpr(state.month, 1),
-    fieldToExpr(state.dow,   0),
+    fieldToExpr(state.dow, 0),
   ].join(' ');
 }
 
-function describeField(cfg: FieldConfig, meta: typeof FIELD_META[number]): string {
+function describeField(cfg: FieldConfig, meta: (typeof FIELD_META)[number]): string {
   const { label, names } = meta;
   const getName = (v: number) => names?.[v] ?? String(v);
   switch (cfg.mode) {
-    case 'every':    return `每${label}`;
-    case 'interval': return `每隔 ${cfg.interval} ${label}`;
+    case 'every':
+      return `每${label}`;
+    case 'interval':
+      return `每隔 ${cfg.interval} ${label}`;
     case 'specific': {
       if (cfg.specific.length === 0) return `${label}（未指定）`;
-      return [...cfg.specific].sort((a, b) => a - b).map(getName).join('、');
+      return [...cfg.specific]
+        .sort((a, b) => a - b)
+        .map(getName)
+        .join('、');
     }
-    case 'range':    return `${getName(cfg.rangeStart)} 至 ${getName(cfg.rangeEnd)}`;
-    default:         return '*';
+    case 'range':
+      return `${getName(cfg.rangeStart)} 至 ${getName(cfg.rangeEnd)}`;
+    default:
+      return '*';
   }
 }
 
 function describeExpression(state: CronState): string {
-  const sec   = state.sec.mode   === 'every' ? '' : `${describeField(state.sec,   FIELD_META[0])}`;
-  const min   = describeField(state.min,   FIELD_META[1]);
-  const hour  = describeField(state.hour,  FIELD_META[2]);
-  const dom   = state.dom.mode   === 'every' ? '' : describeField(state.dom,   FIELD_META[3]);
+  const sec = state.sec.mode === 'every' ? '' : `${describeField(state.sec, FIELD_META[0])}`;
+  const min = describeField(state.min, FIELD_META[1]);
+  const hour = describeField(state.hour, FIELD_META[2]);
+  const dom = state.dom.mode === 'every' ? '' : describeField(state.dom, FIELD_META[3]);
   const month = state.month.mode === 'every' ? '' : describeField(state.month, FIELD_META[4]);
-  const dow   = state.dow.mode   === 'every' ? '' : describeField(state.dow,   FIELD_META[5]);
+  const dow = state.dow.mode === 'every' ? '' : describeField(state.dow, FIELD_META[5]);
 
   const parts: string[] = [];
   if (month) parts.push(month);
-  if (dom)   parts.push(dom);
-  if (dow)   parts.push(`星期${dow}`);
+  if (dom) parts.push(dom);
+  if (dow) parts.push(`星期${dow}`);
   const secPart = sec ? ` ${sec}` : '';
   parts.push(`${hour} ${min}${secPart}`);
   return parts.join(' ') + ' 执行';
@@ -123,12 +140,12 @@ function parseExprToState(expr: string): CronState {
   const parts = expr.trim().split(/\s+/);
   const p = parts.length === 6 ? parts : ['0', '*', '*', '*', '*', '*'];
   return {
-    sec:   parseFieldToken(p[0], 0,  59),
-    min:   parseFieldToken(p[1], 0,  59),
-    hour:  parseFieldToken(p[2], 0,  23),
-    dom:   parseFieldToken(p[3], 1,  31),
-    month: parseFieldToken(p[4], 1,  12),
-    dow:   parseFieldToken(p[5], 0,   6),
+    sec: parseFieldToken(p[0], 0, 59),
+    min: parseFieldToken(p[1], 0, 59),
+    hour: parseFieldToken(p[2], 0, 23),
+    dom: parseFieldToken(p[3], 1, 31),
+    month: parseFieldToken(p[4], 1, 12),
+    dow: parseFieldToken(p[5], 0, 6),
   };
 }
 
@@ -164,7 +181,7 @@ function SpecificPicker({ min, max, value, onChange, names }: SpecificPickerProp
 // ─── FieldEditor ─────────────────────────────────────────────────────────────
 
 interface FieldEditorProps {
-  readonly meta: typeof FIELD_META[number];
+  readonly meta: (typeof FIELD_META)[number];
   readonly config: FieldConfig;
   readonly onChange: (cfg: FieldConfig) => void;
 }
@@ -174,10 +191,10 @@ function FieldEditor({ meta, config, onChange }: FieldEditorProps) {
   const set = (patch: Partial<FieldConfig>) => onChange({ ...config, ...patch });
 
   const modeOptions = [
-    { value: 'every',    label: '每个' },
+    { value: 'every', label: '每个' },
     { value: 'interval', label: '每隔 N' },
     { value: 'specific', label: '指定值' },
-    { value: 'range',    label: '范围' },
+    { value: 'range', label: '范围' },
   ];
 
   return (
@@ -190,12 +207,16 @@ function FieldEditor({ meta, config, onChange }: FieldEditorProps) {
             theme={config.mode === opt.value ? 'solid' : 'light'}
             type={config.mode === opt.value ? 'primary' : 'tertiary'}
             onClick={() => set({ mode: opt.value as FieldMode })}
-          >{opt.label}</Button>
+          >
+            {opt.label}
+          </Button>
         ))}
       </div>
 
       {config.mode === 'every' && (
-        <Typography.Text type="tertiary" size="small">不限制，每{meta.label}都执行（*）</Typography.Text>
+        <Typography.Text type="tertiary" size="small">
+          不限制，每{meta.label}都执行（*）
+        </Typography.Text>
       )}
 
       {config.mode === 'interval' && (
@@ -213,7 +234,13 @@ function FieldEditor({ meta, config, onChange }: FieldEditorProps) {
       )}
 
       {config.mode === 'specific' && (
-        <SpecificPicker min={min} max={max} value={config.specific} onChange={(v) => set({ specific: v })} names={names} />
+        <SpecificPicker
+          min={min}
+          max={max}
+          value={config.specific}
+          onChange={(v) => set({ specific: v })}
+          names={names}
+        />
       )}
 
       {config.mode === 'range' && (
@@ -291,12 +318,20 @@ export function CronBuilderModal({ visible, value, onClose, onApply }: CronBuild
       visible={visible}
       onCancel={onClose}
       width={560}
-      footer={(
+      footer={
         <Space>
           <Button onClick={onClose}>取消</Button>
-          <Button type="primary" onClick={() => { onApply(expr); onClose(); }}>应用</Button>
+          <Button
+            type="primary"
+            onClick={() => {
+              onApply(expr);
+              onClose();
+            }}
+          >
+            应用
+          </Button>
         </Space>
-      )}
+      }
     >
       {/* 表达式预览 */}
       <div
@@ -308,9 +343,15 @@ export function CronBuilderModal({ visible, value, onClose, onApply }: CronBuild
           marginBottom: 16,
         }}
       >
-        <Typography.Text type="tertiary" size="small" style={{ display: 'block', marginBottom: 4 }}>生成表达式</Typography.Text>
-        <Typography.Text code style={{ fontSize: 14, letterSpacing: 1 }}>{expr}</Typography.Text>
-        <Typography.Text type="secondary" size="small" style={{ display: 'block', marginTop: 4 }}>{desc}</Typography.Text>
+        <Typography.Text type="tertiary" size="small" style={{ display: 'block', marginBottom: 4 }}>
+          生成表达式
+        </Typography.Text>
+        <Typography.Text code style={{ fontSize: 14, letterSpacing: 1 }}>
+          {expr}
+        </Typography.Text>
+        <Typography.Text type="secondary" size="small" style={{ display: 'block', marginTop: 4 }}>
+          {desc}
+        </Typography.Text>
       </div>
 
       {/* 下次执行预览 */}
@@ -324,10 +365,14 @@ export function CronBuilderModal({ visible, value, onClose, onApply }: CronBuild
             marginBottom: 16,
           }}
         >
-          <Typography.Text type="tertiary" size="small" style={{ display: 'block', marginBottom: 6 }}>最近 5 次执行时间</Typography.Text>
+          <Typography.Text type="tertiary" size="small" style={{ display: 'block', marginBottom: 6 }}>
+            最近 5 次执行时间
+          </Typography.Text>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 12px' }}>
             {nextTimes.map((t) => (
-              <Typography.Text key={t} size="small" style={{ fontVariantNumeric: 'tabular-nums' }}>{t}</Typography.Text>
+              <Typography.Text key={t} size="small" style={{ fontVariantNumeric: 'tabular-nums' }}>
+                {t}
+              </Typography.Text>
             ))}
           </div>
         </div>
@@ -361,13 +406,23 @@ export function CronBuilderModal({ visible, value, onClose, onApply }: CronBuild
                 transition: 'all 0.15s',
               }}
             >
-              <Typography.Text size="small" type="tertiary">{meta.label}</Typography.Text>
+              <Typography.Text size="small" type="tertiary">
+                {meta.label}
+              </Typography.Text>
               <Tag
                 size="small"
                 type={isCustom ? 'solid' : 'ghost'}
                 color={tagColor}
-                style={{ fontSize: 11, maxWidth: 80, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
-              >{fieldExpr}</Tag>
+                style={{
+                  fontSize: 11,
+                  maxWidth: 80,
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {fieldExpr}
+              </Tag>
             </button>
           );
         })}
@@ -388,11 +443,7 @@ export function CronBuilderModal({ visible, value, onClose, onApply }: CronBuild
             {activeMeta.min} – {activeMeta.max}
           </Typography.Text>
         </Typography.Text>
-        <FieldEditor
-          meta={activeMeta}
-          config={state[activeField]}
-          onChange={(cfg) => setField(activeField, cfg)}
-        />
+        <FieldEditor meta={activeMeta} config={state[activeField]} onChange={(cfg) => setField(activeField, cfg)} />
       </div>
     </AppModal>
   );

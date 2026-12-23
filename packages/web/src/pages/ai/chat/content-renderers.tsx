@@ -41,7 +41,13 @@ const compactHeading = (props: Record<string, unknown>) => (
 );
 const MEMORY_MD_COMPONENTS = { h1: compactHeading, h2: compactHeading, h3: compactHeading };
 
-function CollapsibleCard({ icon, title, extra, defaultOpen = false, children }: {
+function CollapsibleCard({
+  icon,
+  title,
+  extra,
+  defaultOpen = false,
+  children,
+}: {
   readonly icon: string;
   readonly title: string;
   readonly extra?: ReactNode;
@@ -50,20 +56,44 @@ function CollapsibleCard({ icon, title, extra, defaultOpen = false, children }: 
 }) {
   const [open, setOpen] = useState(defaultOpen);
   return (
-    <div style={{ margin: '8px 0', borderRadius: 'var(--semi-border-radius-medium)', background: 'var(--semi-color-fill-0)', fontSize: 12 }}>
+    <div
+      style={{
+        margin: '8px 0',
+        borderRadius: 'var(--semi-border-radius-medium)',
+        background: 'var(--semi-color-fill-0)',
+        fontSize: 12,
+      }}
+    >
       <div
         role="button"
         tabIndex={0}
         onClick={() => setOpen((o) => !o)}
-        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setOpen((o) => !o); } }}
-        style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '8px 12px', cursor: 'pointer', userSelect: 'none' }}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            setOpen((o) => !o);
+          }
+        }}
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: 6,
+          padding: '8px 12px',
+          cursor: 'pointer',
+          userSelect: 'none',
+        }}
       >
         <span aria-hidden>{icon}</span>
         <span style={{ fontWeight: 600, color: 'var(--semi-color-text-1)' }}>{title}</span>
         {extra}
         <ChevronDown
           size={14}
-          style={{ marginLeft: 'auto', color: 'var(--semi-color-text-2)', transform: open ? 'rotate(180deg)' : undefined, transition: 'transform .2s' }}
+          style={{
+            marginLeft: 'auto',
+            color: 'var(--semi-color-text-2)',
+            transform: open ? 'rotate(180deg)' : undefined,
+            transition: 'transform .2s',
+          }}
         />
       </div>
       <Collapsible isOpen={open}>
@@ -78,13 +108,26 @@ function CodeBlock({ label, text }: { readonly label: string; readonly text: str
   if (!text) return null;
   return (
     <div style={{ marginTop: 6 }}>
-      <Text type="tertiary" size="small">{label}</Text>
-      <pre style={{
-        margin: '4px 0 0', padding: '6px 8px', borderRadius: 'var(--semi-border-radius-small)',
-        background: 'var(--semi-color-fill-1)', color: 'var(--semi-color-text-1)',
-        fontSize: 12, lineHeight: 1.6, whiteSpace: 'pre-wrap', wordBreak: 'break-word', maxHeight: 240, overflowY: 'auto',
-      }}
-      >{text}</pre>
+      <Text type="tertiary" size="small">
+        {label}
+      </Text>
+      <pre
+        style={{
+          margin: '4px 0 0',
+          padding: '6px 8px',
+          borderRadius: 'var(--semi-border-radius-small)',
+          background: 'var(--semi-color-fill-1)',
+          color: 'var(--semi-color-text-1)',
+          fontSize: 12,
+          lineHeight: 1.6,
+          whiteSpace: 'pre-wrap',
+          wordBreak: 'break-word',
+          maxHeight: 240,
+          overflowY: 'auto',
+        }}
+      >
+        {text}
+      </pre>
     </div>
   );
 }
@@ -96,16 +139,21 @@ function MemoryUpdateCard({ args, onManageMemory }: { readonly args: string; rea
     <CollapsibleCard
       icon="🧠"
       title="已更新 AI 记忆"
-      extra={onManageMemory && (
-        <Text
-          link
-          size="small"
-          style={{ fontWeight: 'normal' }}
-          onClick={(e) => { e.stopPropagation(); onManageMemory(); }}
-        >
-          管理记忆
-        </Text>
-      )}
+      extra={
+        onManageMemory && (
+          <Text
+            link
+            size="small"
+            style={{ fontWeight: 'normal' }}
+            onClick={(e) => {
+              e.stopPropagation();
+              onManageMemory();
+            }}
+          >
+            管理记忆
+          </Text>
+        )
+      }
     >
       {memory ? (
         <MarkdownRender raw={memory} format="md" components={MEMORY_MD_COMPONENTS as never} />
@@ -117,7 +165,15 @@ function MemoryUpdateCard({ args, onManageMemory }: { readonly args: string; rea
 }
 
 /** 通用工具调用 → 折叠卡片 + 格式化参数/结果 */
-function ToolCallCard({ name, args, output }: { readonly name: string; readonly args: string; readonly output: string }) {
+function ToolCallCard({
+  name,
+  args,
+  output,
+}: {
+  readonly name: string;
+  readonly args: string;
+  readonly output: string;
+}) {
   return (
     <CollapsibleCard icon="🔧" title={`调用工具 ${name}`}>
       <CodeBlock label="参数" text={tryFormatJson(args)} />
@@ -129,7 +185,15 @@ function ToolCallCard({ name, args, output }: { readonly name: string; readonly 
 function KbReferencesBlock({ refs }: { readonly refs: KbRefDisplay[] }) {
   if (refs.length === 0) return null;
   return (
-    <div style={{ marginTop: 8, padding: '8px 12px', borderRadius: 'var(--semi-border-radius-medium)', background: 'var(--semi-color-fill-0)', fontSize: 12 }}>
+    <div
+      style={{
+        marginTop: 8,
+        padding: '8px 12px',
+        borderRadius: 'var(--semi-border-radius-medium)',
+        background: 'var(--semi-color-fill-0)',
+        fontSize: 12,
+      }}
+    >
       <div style={{ fontWeight: 600, marginBottom: 4, color: 'var(--semi-color-text-1)' }}>📚 知识库引用</div>
       {refs.map((r, i) => (
         <div key={`${r.docName}-${i}`} style={{ color: 'var(--semi-color-text-2)', marginTop: 2 }}>

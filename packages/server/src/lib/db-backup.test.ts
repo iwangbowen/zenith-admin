@@ -1,10 +1,25 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PgDialect } from 'drizzle-orm/pg-core';
 
-const mocks = vi.hoisted(() => ({ update: vi.fn(), select: vi.fn(), insert: vi.fn(), mkdir: vi.fn(), stat: vi.fn(), readFile: vi.fn(), upload: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  update: vi.fn(),
+  select: vi.fn(),
+  insert: vi.fn(),
+  mkdir: vi.fn(),
+  stat: vi.fn(),
+  readFile: vi.fn(),
+  upload: vi.fn(),
+  info: vi.fn(),
+  warn: vi.fn(),
+  error: vi.fn(),
+}));
 vi.mock('../db', () => ({ db: { update: mocks.update, select: mocks.select, insert: mocks.insert } }));
 vi.mock('node:fs', () => ({ promises: { mkdir: mocks.mkdir, stat: mocks.stat, readFile: mocks.readFile } }));
-vi.mock('./file-storage', () => ({ uploadFileByConfig: mocks.upload, extractBucketName: () => null, resolveObjectAcl: () => 'private' }));
+vi.mock('./file-storage', () => ({
+  uploadFileByConfig: mocks.upload,
+  extractBucketName: () => null,
+  resolveObjectAcl: () => 'private',
+}));
 vi.mock('./logger', () => ({ default: { info: mocks.info, warn: mocks.warn, error: mocks.error } }));
 import { runBackupJob } from './db-backup';
 import { managedFiles } from '../db/schema';
@@ -59,7 +74,11 @@ describe('backup executor terminal state fencing', () => {
     const claim = chain([{ id: 7 }]);
     const failure = chain([]);
     mocks.update.mockReturnValueOnce(claim).mockReturnValueOnce(failure);
-    await expect(runBackupJob(7, '测试备份', async () => { throw new Error('迟到执行错误'); })).rejects.toThrow('迟到执行错误');
+    await expect(
+      runBackupJob(7, '测试备份', async () => {
+        throw new Error('迟到执行错误');
+      }),
+    ).rejects.toThrow('迟到执行错误');
     const condition = dialect.sqlToQuery(failure.where.mock.calls[0][0]);
     expect(condition.params).toContain('running');
     expect(condition.params).toContain(claim.set.mock.calls[0][0].startedAt.toISOString());
@@ -86,7 +105,10 @@ describe('backup executor terminal state fencing', () => {
     const completion = chain([{ id: 7 }]);
     mocks.update.mockReturnValueOnce(claim).mockReturnValueOnce(completion);
     await runBackupJob(7, '测试备份', async () => file);
-    expect(mocks.insert.mock.results[0].value.values.mock.calls[0][0]).toMatchObject({ visibility: 'restricted', gcState: 'live' });
+    expect(mocks.insert.mock.results[0].value.values.mock.calls[0][0]).toMatchObject({
+      visibility: 'restricted',
+      gcState: 'live',
+    });
     expect(completion.set.mock.calls[0][0]).toMatchObject({ fileId, status: 'success' });
     expect(mocks.update).toHaveBeenCalledTimes(2);
   });

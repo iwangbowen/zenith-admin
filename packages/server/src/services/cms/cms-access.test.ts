@@ -3,13 +3,10 @@ import type { JwtPayload } from '../../middleware/auth';
 
 vi.mock('../../lib/context', () => ({ currentUser: vi.fn() }));
 vi.mock('../../lib/permissions', () => ({
-  isSuperAdmin: (user: JwtPayload) =>
-    user.roles.includes('super_admin') && user.tenantId === null,
+  isSuperAdmin: (user: JwtPayload) => user.roles.includes('super_admin') && user.tenantId === null,
 }));
 
-import {
-  assertCompleteCmsBatch, canAccessBoundCmsObject, isCmsPlatformAdmin,
-} from './cms-access';
+import { assertCompleteCmsBatch, canAccessBoundCmsObject, isCmsPlatformAdmin } from './cms-access';
 
 function user(overrides: Partial<JwtPayload> = {}): JwtPayload {
   return {
@@ -25,24 +22,30 @@ describe('global CMS ACL policy', () => {
   it('does not trust a tenant role named super_admin as platform super admin', () => {
     const spoofed = user({ roles: ['super_admin'], tenantId: 7 });
     expect(isCmsPlatformAdmin(spoofed)).toBe(false);
-    expect(canAccessBoundCmsObject({
-      user: spoofed,
-      objectId: 3,
-      boundIds: [],
-    })).toBe(false);
+    expect(
+      canAccessBoundCmsObject({
+        user: spoofed,
+        objectId: 3,
+        boundIds: [],
+      }),
+    ).toBe(false);
   });
 
   it('fails closed when a non-platform user has no explicit object binding', () => {
-    expect(canAccessBoundCmsObject({
-      user: user(),
-      objectId: 3,
-      boundIds: [],
-    })).toBe(false);
-    expect(canAccessBoundCmsObject({
-      user: user(),
-      objectId: 3,
-      boundIds: [3],
-    })).toBe(true);
+    expect(
+      canAccessBoundCmsObject({
+        user: user(),
+        objectId: 3,
+        boundIds: [],
+      }),
+    ).toBe(false);
+    expect(
+      canAccessBoundCmsObject({
+        user: user(),
+        objectId: 3,
+        boundIds: [3],
+      }),
+    ).toBe(true);
   });
 
   it('requires both site and channel grants for detail/version/preview style content access', () => {
@@ -63,11 +66,13 @@ describe('global CMS ACL policy', () => {
   it('lets the platform super admin bypass bindings without a tenant selector', () => {
     const platform = user({ roles: ['super_admin'], tenantId: null });
     expect(isCmsPlatformAdmin(platform)).toBe(true);
-    expect(canAccessBoundCmsObject({
-      user: platform,
-      objectId: 999,
-      boundIds: [],
-    })).toBe(true);
+    expect(
+      canAccessBoundCmsObject({
+        user: platform,
+        objectId: 999,
+        boundIds: [],
+      }),
+    ).toBe(true);
   });
 
   it('rejects partial batch resolution instead of authorizing only the first object', () => {

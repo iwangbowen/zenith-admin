@@ -24,7 +24,11 @@ import { buildListResult } from '../../lib/list-query';
 import { requireRow } from '../../lib/db-assert';
 import { resolveUserNames } from '../../lib/user-nicknames';
 import { pickEntity } from '../../lib/entity-map';
-import { getBusinessWorkflowContext, previewBusinessWorkflow, requireBusinessApprovalInstance } from '../workflow/workflow-business-context.service';
+import {
+  getBusinessWorkflowContext,
+  previewBusinessWorkflow,
+  requireBusinessApprovalInstance,
+} from '../workflow/workflow-business-context.service';
 import { allocateBusinessNumber, attachBusinessNumber } from '../platform/numbering-runtime';
 
 /** 业务类型标识（与订阅器、businessKey 保持一致） */
@@ -33,7 +37,11 @@ export const BIZ_LEAVE_TYPE = 'biz_leave';
 export const LEAVE_WORKFLOW_NAME = '请假审批';
 
 const LEAVE_TYPE_TEXT: Record<string, string> = {
-  annual: '年假', sick: '病假', personal: '事假', marriage: '婚假', other: '其他',
+  annual: '年假',
+  sick: '病假',
+  personal: '事假',
+  marriage: '婚假',
+  other: '其他',
 };
 
 // ─── 数据映射 ─────────────────────────────────────────────────────────────────
@@ -57,11 +65,7 @@ async function buildApplicantNameMap(ids: Array<number | null>): Promise<Map<num
 /** 仅本人可操作自己的请假单 */
 function findOwnLeave(id: number) {
   const user = currentUser();
-  return buildWhere(
-    eq(bizLeaves.id, id),
-    eq(bizLeaves.createdBy, user.userId),
-    tenantCondition(bizLeaves, user),
-  );
+  return buildWhere(eq(bizLeaves.id, id), eq(bizLeaves.createdBy, user.userId), tenantCondition(bizLeaves, user));
 }
 
 function ensureLeaveDefinitionId(tenantId: number | null): Promise<number> {
@@ -70,25 +74,35 @@ function ensureLeaveDefinitionId(tenantId: number | null): Promise<number> {
 
 /** 查找该请假单当前**活跃**的流程实例（与 bridge 幂等去重口径一致）；终态实例不算占用，允许重新发起 */
 async function findExistingLeaveWorkflow(leaveId: number, tenantId: number | null) {
-  const [instance] = await db.select().from(workflowInstances)
-    .where(and(
-      eq(workflowInstances.bizType, BIZ_LEAVE_TYPE),
-      eq(workflowInstances.bizId, String(leaveId)),
-      exactTenantCondition(workflowInstances.tenantId, tenantId),
-      inArray(workflowInstances.status, [...WORKFLOW_ACTIVE_INSTANCE_STATUSES]),
-    ))
+  const [instance] = await db
+    .select()
+    .from(workflowInstances)
+    .where(
+      and(
+        eq(workflowInstances.bizType, BIZ_LEAVE_TYPE),
+        eq(workflowInstances.bizId, String(leaveId)),
+        exactTenantCondition(workflowInstances.tenantId, tenantId),
+        inArray(workflowInstances.status, [...WORKFLOW_ACTIVE_INSTANCE_STATUSES]),
+      ),
+    )
     .orderBy(desc(workflowInstances.id))
     .limit(1);
   return instance ?? null;
 }
 
 /** 只将同租户的审批实例关联到当前申请人的请假单。 */
-async function linkLeaveWorkflow(leaveId: number, instance: { id: number; status: WorkflowInstanceStatus; tenantId: number | null }) {
-  await db.update(bizLeaves).set({
-    status: 'pending',
-    workflowInstanceId: instance.id,
-    workflowStatus: instance.status,
-  }).where(and(findOwnLeave(leaveId), exactTenantCondition(bizLeaves.tenantId, instance.tenantId)));
+async function linkLeaveWorkflow(
+  leaveId: number,
+  instance: { id: number; status: WorkflowInstanceStatus; tenantId: number | null },
+) {
+  await db
+    .update(bizLeaves)
+    .set({
+      status: 'pending',
+      workflowInstanceId: instance.id,
+      workflowStatus: instance.status,
+    })
+    .where(and(findOwnLeave(leaveId), exactTenantCondition(bizLeaves.tenantId, instance.tenantId)));
 }
 
 // ─── 业务逻辑 ─────────────────────────────────────────────────────────────────
@@ -111,11 +125,25 @@ export async function listBizLeaves(query: BizLeaveListQuery) {
     pageSize,
     count: () => db.$count(bizLeaves, where),
     rows: async () => {
-      const rows = await withPagination(db.select().from(bizLeaves).where(where).orderBy(...(query.sortBy
-        ? [sql`${query.sortOrder === 'asc' ? asc(bizLeaves[query.sortBy]) : desc(bizLeaves[query.sortBy])} nulls last`, desc(bizLeaves.id)]
-        : [desc(bizLeaves.id)])).$dynamic(), page, pageSize);
+      const rows = await withPagination(
+        db
+          .select()
+          .from(bizLeaves)
+          .where(where)
+          .orderBy(
+            ...(query.sortBy
+              ? [
+                  sql`${query.sortOrder === 'asc' ? asc(bizLeaves[query.sortBy]) : desc(bizLeaves[query.sortBy])} nulls last`,
+                  desc(bizLeaves.id),
+                ]
+              : [desc(bizLeaves.id)]),
+          )
+          .$dynamic(),
+        page,
+        pageSize,
+      );
       const nameMap = await buildApplicantNameMap(rows.map((r) => r.createdBy));
-      return rows.map((r) => mapBizLeave(r, r.createdBy != null ? nameMap.get(r.createdBy) ?? null : null));
+      return rows.map((r) => mapBizLeave(r, r.createdBy != null ? (nameMap.get(r.createdBy) ?? null) : null));
     },
   });
 }
@@ -124,29 +152,44 @@ export async function getBizLeave(id: number) {
   const [row] = await db.select().from(bizLeaves).where(findOwnLeave(id)).limit(1);
   requireRow(row, '请假单不存在');
   const nameMap = await buildApplicantNameMap([row.createdBy]);
-  return mapBizLeave(row, row.createdBy != null ? nameMap.get(row.createdBy) ?? null : null);
+  return mapBizLeave(row, row.createdBy != null ? (nameMap.get(row.createdBy) ?? null) : null);
 }
 
 /** 指定轮次的参与人读取当前业务资料，不用当前关联指针替代该轮权限。 */
 export async function getBizLeaveDetail(id: number, instanceId: number) {
   await requireBusinessApprovalInstance(instanceId, BIZ_LEAVE_TYPE, String(id));
-  const [row] = await db.select().from(bizLeaves).where(buildWhere(eq(bizLeaves.id, id), tenantCondition(bizLeaves, currentUser()))).limit(1);
+  const [row] = await db
+    .select()
+    .from(bizLeaves)
+    .where(buildWhere(eq(bizLeaves.id, id), tenantCondition(bizLeaves, currentUser())))
+    .limit(1);
   requireRow(row, '请假单不存在');
   const nameMap = await buildApplicantNameMap([row.createdBy]);
-  return mapBizLeave(row, row.createdBy != null ? nameMap.get(row.createdBy) ?? null : null);
+  return mapBizLeave(row, row.createdBy != null ? (nameMap.get(row.createdBy) ?? null) : null);
 }
 
 export function leaveWorkflowVariables(data: BodyOf<typeof bizLeaveContract.workflowPreview>): Record<string, unknown> {
-  return { ...(data.days != null ? { days: Number(data.days) } : {}), ...(data.leaveType ? { leaveType: data.leaveType } : {}) };
+  return {
+    ...(data.days != null ? { days: Number(data.days) } : {}),
+    ...(data.leaveType ? { leaveType: data.leaveType } : {}),
+  };
 }
 
 export async function previewBizLeaveWorkflow(data: BodyOf<typeof bizLeaveContract.workflowPreview>) {
-  return previewBusinessWorkflow(await ensureLeaveDefinitionId(getCreateTenantId(currentUser())), leaveWorkflowVariables(data));
+  return previewBusinessWorkflow(
+    await ensureLeaveDefinitionId(getCreateTenantId(currentUser())),
+    leaveWorkflowVariables(data),
+  );
 }
 
 export async function getBizLeaveWorkflowContext(id: number, instanceId?: number) {
   const leave = await getBizLeave(id);
-  return getBusinessWorkflowContext(BIZ_LEAVE_TYPE, String(id), leave.status === 'draft' ? null : leave.workflowInstanceId, instanceId);
+  return getBusinessWorkflowContext(
+    BIZ_LEAVE_TYPE,
+    String(id),
+    leave.status === 'draft' ? null : leave.workflowInstanceId,
+    instanceId,
+  );
 }
 
 export async function createBizLeave(data: CreateBizLeaveInput) {
@@ -157,21 +200,49 @@ export async function createBizLeave(data: CreateBizLeaveInput) {
   if (end < start) throw new HTTPException(400, { message: '结束日期不能早于开始日期' });
   const tenantId = getCreateTenantId(user);
   const actor = requireRow(await currentUserDetail(), '当前用户不存在');
-  const tenant = tenantId === null ? null : requireRow(await db.query.tenants.findFirst({
-    where: eq(tenants.id, tenantId), columns: { code: true },
-  }), '当前租户不存在');
+  const tenant =
+    tenantId === null
+      ? null
+      : requireRow(
+          await db.query.tenants.findFirst({
+            where: eq(tenants.id, tenantId),
+            columns: { code: true },
+          }),
+          '当前租户不存在',
+        );
   const context = {
-    username: actor.username, nickname: actor.nickname, tenantCode: tenant?.code ?? 'platform',
+    username: actor.username,
+    nickname: actor.nickname,
+    tenantCode: tenant?.code ?? 'platform',
     categoryCode: data.leaveType,
-    ...(actor.department ? { departmentId: actor.department.id, departmentCode: actor.department.code, departmentName: actor.department.name } : {}),
+    ...(actor.department
+      ? {
+          departmentId: actor.department.id,
+          departmentCode: actor.department.code,
+          departmentName: actor.department.name,
+        }
+      : {}),
   };
-  const id = await db.transaction(async tx => {
-    const [row] = await tx.insert(bizLeaves).values({
-      leaveType: data.leaveType, startDate: start, endDate: end, days: data.days,
-      reason: data.reason ?? null, status: 'draft', tenantId,
-    }).returning();
+  const id = await db.transaction(async (tx) => {
+    const [row] = await tx
+      .insert(bizLeaves)
+      .values({
+        leaveType: data.leaveType,
+        startDate: start,
+        endDate: end,
+        days: data.days,
+        reason: data.reason ?? null,
+        status: 'draft',
+        tenantId,
+      })
+      .returning();
     const created = requireRow(row, '创建请假单失败');
-    const leaveNo = await allocateBusinessNumber(tx, { scene: 'biz.leave', tenantId, allocationKey: String(created.id), context });
+    const leaveNo = await allocateBusinessNumber(tx, {
+      scene: 'biz.leave',
+      tenantId,
+      allocationKey: String(created.id),
+      context,
+    });
     await tx.update(bizLeaves).set({ leaveNo }).where(eq(bizLeaves.id, created.id));
     await attachBusinessNumber(tx, { scene: 'biz.leave', tenantId, number: leaveNo, businessKey: String(created.id) });
     return created.id;
@@ -179,7 +250,10 @@ export async function createBizLeave(data: CreateBizLeaveInput) {
   return getBizLeave(id);
 }
 
-export async function updateBizLeave(id: number, data: Partial<{ leaveType: string; startDate: string; endDate: string; days: number; reason: string | null }>) {
+export async function updateBizLeave(
+  id: number,
+  data: Partial<{ leaveType: string; startDate: string; endDate: string; days: number; reason: string | null }>,
+) {
   const [existing] = await db.select().from(bizLeaves).where(findOwnLeave(id)).limit(1);
   requireRow(existing, '请假单不存在');
   if (existing.status !== 'draft') throw new HTTPException(400, { message: '仅草稿状态可编辑' });
@@ -226,10 +300,14 @@ export async function submitBizLeave(id: number) {
     throw new HTTPException(400, { message: '该请假单已提交，无法重复提交' });
   }
   const definitionId = await ensureLeaveDefinitionId(leave.tenantId);
-  const [claimed] = await db.update(bizLeaves).set({
-    status: 'pending',
-    workflowStatus: 'running',
-  }).where(and(findOwnLeave(id), eq(bizLeaves.status, 'draft'))).returning();
+  const [claimed] = await db
+    .update(bizLeaves)
+    .set({
+      status: 'pending',
+      workflowStatus: 'running',
+    })
+    .where(and(findOwnLeave(id), eq(bizLeaves.status, 'draft')))
+    .returning();
   if (!claimed) {
     const [fresh] = await db.select().from(bizLeaves).where(findOwnLeave(id)).limit(1);
     if (fresh?.workflowInstanceId) return getBizLeave(id);
@@ -244,20 +322,28 @@ export async function submitBizLeave(id: number) {
   const applicant = user.username || '我';
   try {
     const existingWorkflow = await findExistingLeaveWorkflow(id, claimed.tenantId);
-    const instance = existingWorkflow ?? await startWorkflowForBiz({
-      definitionId,
-      title: `${LEAVE_TYPE_TEXT[claimed.leaveType] ?? '请假'}申请 - ${applicant} - ${formatDate(claimed.startDate)}`,
-      bizType: BIZ_LEAVE_TYPE,
-      bizId: claimed.id,
-      // 暴露给流程的路由变量：天数 / 类型，可用于条件分支与按字段指定审批人
-      variables: leaveWorkflowVariables({ days: claimed.days, leaveType: claimed.leaveType as BodyOf<typeof bizLeaveContract.workflowPreview>['leaveType'] }),
-    });
+    const instance =
+      existingWorkflow ??
+      (await startWorkflowForBiz({
+        definitionId,
+        title: `${LEAVE_TYPE_TEXT[claimed.leaveType] ?? '请假'}申请 - ${applicant} - ${formatDate(claimed.startDate)}`,
+        bizType: BIZ_LEAVE_TYPE,
+        bizId: claimed.id,
+        // 暴露给流程的路由变量：天数 / 类型，可用于条件分支与按字段指定审批人
+        variables: leaveWorkflowVariables({
+          days: claimed.days,
+          leaveType: claimed.leaveType as BodyOf<typeof bizLeaveContract.workflowPreview>['leaveType'],
+        }),
+      }));
     await linkLeaveWorkflow(id, instance);
   } catch (err) {
-    await db.update(bizLeaves).set({
-      status: 'draft',
-      workflowStatus: null,
-    }).where(and(findOwnLeave(id), isNull(bizLeaves.workflowInstanceId)));
+    await db
+      .update(bizLeaves)
+      .set({
+        status: 'draft',
+        workflowStatus: null,
+      })
+      .where(and(findOwnLeave(id), isNull(bizLeaves.workflowInstanceId)));
     throw err;
   }
   return getBizLeave(id);
@@ -274,10 +360,13 @@ export async function reopenBizLeave(id: number) {
   if (leave.status !== 'rejected' && leave.status !== 'cancelled') {
     throw new HTTPException(400, { message: '仅已驳回或已取消的请假单可重新编辑' });
   }
-  await db.update(bizLeaves).set({
-    status: 'draft',
-    workflowInstanceId: null,
-    workflowStatus: null,
-  }).where(and(eq(bizLeaves.id, id), inArray(bizLeaves.status, ['rejected', 'cancelled'])));
+  await db
+    .update(bizLeaves)
+    .set({
+      status: 'draft',
+      workflowInstanceId: null,
+      workflowStatus: null,
+    })
+    .where(and(eq(bizLeaves.id, id), inArray(bizLeaves.status, ['rejected', 'cancelled'])));
   return getBizLeave(id);
 }

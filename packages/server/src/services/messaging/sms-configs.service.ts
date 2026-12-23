@@ -49,7 +49,11 @@ export function mapSmsConfigForEdit(row: SmsConfigRow) {
 
 export async function ensureSmsConfigExists(id: number) {
   return requireFirstRow(
-    db.select().from(smsConfigs).where(and(eq(smsConfigs.id, id), tenantScope(smsConfigs))).limit(1),
+    db
+      .select()
+      .from(smsConfigs)
+      .where(and(eq(smsConfigs.id, id), tenantScope(smsConfigs)))
+      .limit(1),
     '短信配置不存在',
   );
 }
@@ -88,7 +92,10 @@ export async function createSmsConfig(data: CreateSmsConfigInput) {
   return db.transaction(async (tx) => {
     const tenantId = currentCreateTenantId();
     if (data.isDefault) await clearDefaultFlag(tx, smsConfigs, defaultScope());
-    const [row] = await tx.insert(smsConfigs).values({ ...data, tenantId }).returning();
+    const [row] = await tx
+      .insert(smsConfigs)
+      .values({ ...data, tenantId })
+      .returning();
     return mapSmsConfigSafe(row);
   });
 }
@@ -129,9 +136,16 @@ export async function setSmsConfigDefault(id: number) {
 export async function findDefaultSmsConfig(): Promise<SmsConfigRow | null> {
   const scope = currentUserOrNull()
     ? tenantScope(smsConfigs)
-    : (config.multiTenantMode ? isNull(smsConfigs.tenantId) : undefined);
-  const [row] = await db.select().from(smsConfigs)
-    .where(buildWhere(and(eq(smsConfigs.isDefault, true), eq(smsConfigs.status, 'enabled'), scope)) ?? eq(smsConfigs.isDefault, true))
+    : config.multiTenantMode
+      ? isNull(smsConfigs.tenantId)
+      : undefined;
+  const [row] = await db
+    .select()
+    .from(smsConfigs)
+    .where(
+      buildWhere(and(eq(smsConfigs.isDefault, true), eq(smsConfigs.status, 'enabled'), scope)) ??
+        eq(smsConfigs.isDefault, true),
+    )
     .limit(1);
   return row ?? null;
 }

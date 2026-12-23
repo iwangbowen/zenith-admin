@@ -11,8 +11,10 @@ export const MP_ACCOUNT_TYPE_LABELS: Record<MpAccountType, string> = {
   test: '测试号',
 };
 
-export const MP_ACCOUNT_TYPE_OPTIONS: Array<{ value: MpAccountType; label: string }> =
-  createLabelOptions(MP_ACCOUNT_TYPES, MP_ACCOUNT_TYPE_LABELS);
+export const MP_ACCOUNT_TYPE_OPTIONS: Array<{ value: MpAccountType; label: string }> = createLabelOptions(
+  MP_ACCOUNT_TYPES,
+  MP_ACCOUNT_TYPE_LABELS,
+);
 
 export const MP_ENCRYPT_MODES = ['plaintext', 'compatible', 'safe'] as const;
 
@@ -24,8 +26,10 @@ export const MP_ENCRYPT_MODE_LABELS: Record<MpEncryptMode, string> = {
   safe: '安全模式',
 };
 
-export const MP_ENCRYPT_MODE_OPTIONS: Array<{ value: MpEncryptMode; label: string }> =
-  createLabelOptions(MP_ENCRYPT_MODES, MP_ENCRYPT_MODE_LABELS);
+export const MP_ENCRYPT_MODE_OPTIONS: Array<{ value: MpEncryptMode; label: string }> = createLabelOptions(
+  MP_ENCRYPT_MODES,
+  MP_ENCRYPT_MODE_LABELS,
+);
 
 // ─── 粉丝 ────────────────────────────────────────────────────────────────────
 export const MP_FAN_SUBSCRIBES = ['subscribed', 'unsubscribed'] as const;
@@ -37,8 +41,10 @@ export const MP_FAN_SUBSCRIBE_LABELS: Record<MpFanSubscribe, string> = {
   unsubscribed: '已取关',
 };
 
-export const MP_FAN_SUBSCRIBE_OPTIONS: Array<{ value: MpFanSubscribe; label: string }> =
-  createLabelOptions(MP_FAN_SUBSCRIBES, MP_FAN_SUBSCRIBE_LABELS);
+export const MP_FAN_SUBSCRIBE_OPTIONS: Array<{ value: MpFanSubscribe; label: string }> = createLabelOptions(
+  MP_FAN_SUBSCRIBES,
+  MP_FAN_SUBSCRIBE_LABELS,
+);
 
 // ─── 消息 ────────────────────────────────────────────────────────────────────
 export const MP_MESSAGE_DIRECTIONS = ['in', 'out'] as const;
@@ -80,8 +86,10 @@ export const MP_AUTO_REPLY_TYPE_LABELS: Record<MpAutoReplyType, string> = {
   default: '默认回复',
 };
 
-export const MP_AUTO_REPLY_TYPE_OPTIONS: Array<{ value: MpAutoReplyType; label: string }> =
-  createLabelOptions(MP_AUTO_REPLY_TYPES, MP_AUTO_REPLY_TYPE_LABELS);
+export const MP_AUTO_REPLY_TYPE_OPTIONS: Array<{ value: MpAutoReplyType; label: string }> = createLabelOptions(
+  MP_AUTO_REPLY_TYPES,
+  MP_AUTO_REPLY_TYPE_LABELS,
+);
 
 export const MP_AUTO_REPLY_MATCH_TYPES = ['exact', 'contain', 'regex'] as const;
 
@@ -93,8 +101,10 @@ export const MP_AUTO_REPLY_MATCH_LABELS: Record<MpAutoReplyMatch, string> = {
   regex: '正则匹配',
 };
 
-export const MP_AUTO_REPLY_MATCH_OPTIONS: Array<{ value: MpAutoReplyMatch; label: string }> =
-  createLabelOptions(MP_AUTO_REPLY_MATCH_TYPES, MP_AUTO_REPLY_MATCH_LABELS);
+export const MP_AUTO_REPLY_MATCH_OPTIONS: Array<{ value: MpAutoReplyMatch; label: string }> = createLabelOptions(
+  MP_AUTO_REPLY_MATCH_TYPES,
+  MP_AUTO_REPLY_MATCH_LABELS,
+);
 
 export const MP_REPLY_CONTENT_TYPES = ['text', 'image', 'voice', 'video', 'news'] as const;
 
@@ -196,8 +206,10 @@ export const MP_BROADCAST_STATUS_LABELS: Record<MpBroadcastStatus, string> = {
   failed: '失败',
 };
 
-export const MP_BROADCAST_STATUS_OPTIONS: Array<{ value: MpBroadcastStatus; label: string }> =
-  createLabelOptions(MP_BROADCAST_STATUSES, MP_BROADCAST_STATUS_LABELS);
+export const MP_BROADCAST_STATUS_OPTIONS: Array<{ value: MpBroadcastStatus; label: string }> = createLabelOptions(
+  MP_BROADCAST_STATUSES,
+  MP_BROADCAST_STATUS_LABELS,
+);
 
 // ─── 带参数二维码 ────────────────────────────────────────────────────────────
 export const MP_QRCODE_TYPES = ['temporary', 'permanent'] as const;
@@ -209,8 +221,10 @@ export const MP_QRCODE_TYPE_LABELS: Record<MpQrcodeType, string> = {
   permanent: '永久二维码',
 };
 
-export const MP_QRCODE_TYPE_OPTIONS: Array<{ value: MpQrcodeType; label: string }> =
-  createLabelOptions(MP_QRCODE_TYPES, MP_QRCODE_TYPE_LABELS);
+export const MP_QRCODE_TYPE_OPTIONS: Array<{ value: MpQrcodeType; label: string }> = createLabelOptions(
+  MP_QRCODE_TYPES,
+  MP_QRCODE_TYPE_LABELS,
+);
 
 // ─── 网页授权（OAuth2） ──────────────────────────────────────────────────────
 export const MP_OAUTH_SCOPES = ['snsapi_base', 'snsapi_userinfo'] as const;
@@ -222,8 +236,10 @@ export const MP_OAUTH_SCOPE_LABELS: Record<MpOAuthScope, string> = {
   snsapi_userinfo: 'snsapi_userinfo（弹窗授权，取用户信息）',
 };
 
-export const MP_OAUTH_SCOPE_OPTIONS: Array<{ value: MpOAuthScope; label: string }> =
-  createLabelOptions(MP_OAUTH_SCOPES, MP_OAUTH_SCOPE_LABELS);
+export const MP_OAUTH_SCOPE_OPTIONS: Array<{ value: MpOAuthScope; label: string }> = createLabelOptions(
+  MP_OAUTH_SCOPES,
+  MP_OAUTH_SCOPE_LABELS,
+);
 
 // ─── 多客服会话治理 ──────────────────────────────────────────────────────────
 export const MP_KF_SESSION_STATUSES = ['waiting', 'active', 'closed'] as const;
@@ -236,8 +252,10 @@ export const MP_KF_SESSION_STATUS_LABELS: Record<MpKfSessionStatus, string> = {
   closed: '已结束',
 };
 
-export const MP_KF_SESSION_STATUS_OPTIONS: Array<{ value: MpKfSessionStatus; label: string }> =
-  createLabelOptions(MP_KF_SESSION_STATUSES, MP_KF_SESSION_STATUS_LABELS);
+export const MP_KF_SESSION_STATUS_OPTIONS: Array<{ value: MpKfSessionStatus; label: string }> = createLabelOptions(
+  MP_KF_SESSION_STATUSES,
+  MP_KF_SESSION_STATUS_LABELS,
+);
 
 export const MP_KF_SESSION_CLOSE_REASONS = ['manual', 'wait_timeout', 'idle_timeout', 'system'] as const;
 
@@ -263,8 +281,10 @@ export const MP_KF_ROUTING_STRATEGY_LABELS: Record<MpKfRoutingStrategy, string> 
   least_active: '负载最小',
 };
 
-export const MP_KF_ROUTING_STRATEGY_OPTIONS: Array<{ value: MpKfRoutingStrategy; label: string }> =
-  createLabelOptions(MP_KF_ROUTING_STRATEGIES, MP_KF_ROUTING_STRATEGY_LABELS);
+export const MP_KF_ROUTING_STRATEGY_OPTIONS: Array<{ value: MpKfRoutingStrategy; label: string }> = createLabelOptions(
+  MP_KF_ROUTING_STRATEGIES,
+  MP_KF_ROUTING_STRATEGY_LABELS,
+);
 
 export const MP_KF_SESSION_EVENT_TYPES = ['create', 'assign', 'accept', 'transfer', 'reroute', 'close'] as const;
 

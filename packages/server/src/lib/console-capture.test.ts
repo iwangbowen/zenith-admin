@@ -4,7 +4,10 @@ import { installConsoleCapture } from './console-capture';
 
 const restores: Array<() => void> = [];
 afterEach(() => {
-  restores.splice(0).reverse().forEach((restore) => restore());
+  restores
+    .splice(0)
+    .reverse()
+    .forEach((restore) => restore());
 });
 
 function createTarget() {
@@ -12,10 +15,16 @@ function createTarget() {
 }
 
 function createOutput() {
-  const lines: Array<{ level: number; msg: string; source?: string; consoleMethod?: string; err?: { stack: string } }> = [];
-  const logger = pino({ level: 'trace', serializers: { err: stdSerializers.err } }, {
-    write(chunk: string) { lines.push(JSON.parse(chunk) as typeof lines[number]); },
-  });
+  const lines: Array<{ level: number; msg: string; source?: string; consoleMethod?: string; err?: { stack: string } }> =
+    [];
+  const logger = pino(
+    { level: 'trace', serializers: { err: stdSerializers.err } },
+    {
+      write(chunk: string) {
+        lines.push(JSON.parse(chunk) as (typeof lines)[number]);
+      },
+    },
+  );
   return { logger, lines };
 }
 
@@ -35,7 +44,14 @@ describe('installConsoleCapture', () => {
     logger.info('direct');
 
     expect(lines.map((line) => line.level)).toEqual([30, 30, 40, 50, 20, 20, 30]);
-    expect(lines.slice(0, 6).map((line) => line.consoleMethod)).toEqual(['log', 'info', 'warn', 'error', 'debug', 'trace']);
+    expect(lines.slice(0, 6).map((line) => line.consoleMethod)).toEqual([
+      'log',
+      'info',
+      'warn',
+      'error',
+      'debug',
+      'trace',
+    ]);
     expect(lines.slice(0, 6).every((line) => line.source === 'console')).toBe(true);
     expect(lines[6]).toMatchObject({ msg: 'direct' });
     expect(lines[6].source).toBeUndefined();
@@ -91,9 +107,13 @@ describe('installConsoleCapture', () => {
     const target = createTarget();
     const originals = { ...target };
     const sink = {
-      info: vi.fn(() => { throw new Error('logger unavailable'); }),
+      info: vi.fn(() => {
+        throw new Error('logger unavailable');
+      }),
       warn: vi.fn(),
-      error: vi.fn(() => { target.warn('sink diagnostic'); }),
+      error: vi.fn(() => {
+        target.warn('sink diagnostic');
+      }),
       debug: vi.fn(),
     };
     restores.push(installConsoleCapture(sink, target));

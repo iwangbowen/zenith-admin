@@ -2,7 +2,15 @@ import { pinWorkflowNumbering } from './workflow-numbering.service';
 import { workflowDefinitionContract } from '@zenith/shared/workflow';
 import type { QueryOutputOf } from '@zenith/shared/core';
 import { getWorkflowDefinitionBusinessAdapter } from '../../lib/workflow-business';
-import { workflowDefinitions, workflowDefinitionVersions, workflowForms, workflowCategories, workflowInstances, users, userRoles } from '../../db/schema';
+import {
+  workflowDefinitions,
+  workflowDefinitionVersions,
+  workflowForms,
+  workflowCategories,
+  workflowInstances,
+  users,
+  userRoles,
+} from '../../db/schema';
 import { formatDateTime, formatTimestamps } from '../../lib/datetime';
 import type { WorkflowFormSchema, WorkflowCustomFormConfig, WorkflowFormType } from '@zenith/shared/workflow';
 
@@ -16,7 +24,10 @@ export function mapDefinition(
   },
   createdByName?: string | null,
 ) {
-  const design = getWorkflowDefinitionBusinessAdapter({ formType: row.formType ?? 'designer', customForm: row.customForm as WorkflowCustomFormConfig | null })?.definitionDesign;
+  const design = getWorkflowDefinitionBusinessAdapter({
+    formType: row.formType ?? 'designer',
+    customForm: row.customForm as WorkflowCustomFormConfig | null,
+  })?.definitionDesign;
   const initiatorScopeIds = Array.isArray(row.initiatorScopeIds)
     ? row.initiatorScopeIds.map(Number).filter((v) => Number.isInteger(v) && v > 0)
     : null;
@@ -32,7 +43,9 @@ export function mapDefinition(
     categoryName: row.category?.name ?? null,
     categoryColor: row.category?.color ?? null,
     categoryIcon: row.category?.icon ?? null,
-    flowData: design ? design.normalizeFlow(sanitizeFlowDataForRead(row.flowData)) : sanitizeFlowDataForRead(row.flowData),
+    flowData: design
+      ? design.normalizeFlow(sanitizeFlowDataForRead(row.flowData))
+      : sanitizeFlowDataForRead(row.flowData),
     ...(design ? { designPolicy: { description: design.description, lockedSettings: design.lockedSettings } } : {}),
     formId: row.formId ?? null,
     formName: form?.name ?? null,
@@ -85,7 +98,12 @@ import { pageOffset } from '../../lib/pagination';
 import { exactTenantCondition, tenantCondition, getCreateTenantId } from '../../lib/tenant';
 import { buildListResult } from '../../lib/list-query';
 import { requireRow } from '../../lib/db-assert';
-import { applyFlowAssigneeNames, collectFlowAssigneeIds, normalizeDefinitionFlowData, sanitizeFlowDataForRead } from '../../lib/workflow-flow-normalize';
+import {
+  applyFlowAssigneeNames,
+  collectFlowAssigneeIds,
+  normalizeDefinitionFlowData,
+  sanitizeFlowDataForRead,
+} from '../../lib/workflow-flow-normalize';
 import { analyzeWorkflowHealth } from '../../lib/workflow-health';
 import { buildVersionDiff } from '../../lib/workflow-version-diff';
 import type { WorkflowFlowData } from '@zenith/shared/workflow';
@@ -103,10 +121,7 @@ function hasBusinessFormConfig(formType: WorkflowFormType): formType is 'custom'
   return formType === 'custom' || formType === 'external';
 }
 
-function validateBusinessFormConfigForPublish(
-  formType: WorkflowFormType,
-  customForm: unknown,
-): void {
+function validateBusinessFormConfigForPublish(formType: WorkflowFormType, customForm: unknown): void {
   if (formType === 'custom') {
     const cf = customForm as WorkflowCustomFormConfig | null;
     if (!cf?.createComponent?.trim()) {
@@ -135,8 +150,10 @@ async function normalizeFlowDataForWrite(flowData: unknown): Promise<WorkflowFlo
   const ids = collectFlowAssigneeIds(canonical);
   const nameById = new Map<number, string>();
   if (ids.length > 0) {
-    const rows = await db.select({ id: users.id, nickname: users.nickname, username: users.username })
-      .from(users).where(inArray(users.id, ids));
+    const rows = await db
+      .select({ id: users.id, nickname: users.nickname, username: users.username })
+      .from(users)
+      .where(inArray(users.id, ids));
     for (const r of rows) nameById.set(r.id, r.nickname || r.username || `用户#${r.id}`);
   }
   return applyFlowAssigneeNames(canonical, nameById) as WorkflowFlowData;
@@ -170,19 +187,23 @@ export async function listDefinitions(query: QueryOutputOf<typeof workflowDefini
     page,
     pageSize,
     count: () => db.$count(workflowDefinitions, where),
-    rows: () => db.query.workflowDefinitions.findMany({
-      where,
-      with: {
-        createdByUser: { columns: { nickname: true } },
-        category: { columns: { name: true, color: true, icon: true } },
-        form: { columns: { name: true, schema: true, tenantId: true } },
-      },
-      orderBy: query.sortBy
-        ? [sql`${query.sortOrder === 'asc' ? asc(workflowDefinitions[query.sortBy]) : desc(workflowDefinitions[query.sortBy])} nulls last`, desc(workflowDefinitions.id)]
-        : desc(workflowDefinitions.id),
-      limit: pageSize,
-      offset: pageOffset(page, pageSize),
-    }),
+    rows: () =>
+      db.query.workflowDefinitions.findMany({
+        where,
+        with: {
+          createdByUser: { columns: { nickname: true } },
+          category: { columns: { name: true, color: true, icon: true } },
+          form: { columns: { name: true, schema: true, tenantId: true } },
+        },
+        orderBy: query.sortBy
+          ? [
+              sql`${query.sortOrder === 'asc' ? asc(workflowDefinitions[query.sortBy]) : desc(workflowDefinitions[query.sortBy])} nulls last`,
+              desc(workflowDefinitions.id),
+            ]
+          : desc(workflowDefinitions.id),
+        limit: pageSize,
+        offset: pageOffset(page, pageSize),
+      }),
     map: (r) => mapDefinition(r, r.createdByUser?.nickname ?? null),
   });
 }
@@ -230,31 +251,51 @@ function findDefinition(id: number) {
 
 /** 批量操作候选范围：给定 id 集合 ∩ 状态条件 ∩ 当前租户可见 */
 function batchDefinitionsWhere(ids: number[], statusCondition: SQL) {
-  return buildWhere(inArray(workflowDefinitions.id, ids), statusCondition, tenantCondition(workflowDefinitions, currentUser()));
+  return buildWhere(
+    inArray(workflowDefinitions.id, ids),
+    statusCondition,
+    tenantCondition(workflowDefinitions, currentUser()),
+  );
 }
 
 export async function getDefinition(id: number) {
   const where = findDefinition(id);
-  const row = requireRow(await db.query.workflowDefinitions.findFirst({
-    where,
-    with: {
-      createdByUser: { columns: { nickname: true } },
-      category: { columns: { name: true, color: true, icon: true } },
-      form: { columns: { name: true, schema: true, tenantId: true } },
-      printTemplate: { columns: { name: true } },
-    },
-  }), '流程定义不存在');
+  const row = requireRow(
+    await db.query.workflowDefinitions.findFirst({
+      where,
+      with: {
+        createdByUser: { columns: { nickname: true } },
+        category: { columns: { name: true, color: true, icon: true } },
+        form: { columns: { name: true, schema: true, tenantId: true } },
+        printTemplate: { columns: { name: true } },
+      },
+    }),
+    '流程定义不存在',
+  );
   return mapDefinition(row, row.createdByUser?.nickname ?? null);
 }
 
 /** 审批单打印模板必须是本租户可用的 workflow_instance 实体模板（null = 解除绑定，按表单自动生成） */
-async function ensurePrintTemplateBindable(templateId: number | null | undefined, tenantId: number | null): Promise<void> {
+async function ensurePrintTemplateBindable(
+  templateId: number | null | undefined,
+  tenantId: number | null,
+): Promise<void> {
   if (templateId == null) return;
   await loadEntityPrintTemplate(templateId, { entityKind: 'workflow_instance', tenantId });
 }
 
 export async function createDefinition(data: {
-  name: string; description?: string | null; categoryId?: number | null; initiatorScopeType?: WorkflowInitiatorScopeType; initiatorScopeIds?: number[] | null; flowData?: unknown; formId?: number | null; formType?: WorkflowFormType; customForm?: WorkflowCustomFormConfig | null; printTemplateId?: number | null; status?: WorkflowDefinitionStatus;
+  name: string;
+  description?: string | null;
+  categoryId?: number | null;
+  initiatorScopeType?: WorkflowInitiatorScopeType;
+  initiatorScopeIds?: number[] | null;
+  flowData?: unknown;
+  formId?: number | null;
+  formType?: WorkflowFormType;
+  customForm?: WorkflowCustomFormConfig | null;
+  printTemplateId?: number | null;
+  status?: WorkflowDefinitionStatus;
 }) {
   const user = currentUser();
   const scopeType = data.initiatorScopeType ?? 'all';
@@ -267,30 +308,47 @@ export async function createDefinition(data: {
   await ensurePrintTemplateBindable(data.printTemplateId, tenantId);
   // 禁止经 create 直接发布：发布必须走 publishDefinition（含 validateFlowData 校验与版本快照）
   const initialStatus = (data.status ?? 'draft') === 'published' ? 'draft' : (data.status ?? 'draft');
-  const [row] = await db.insert(workflowDefinitions).values({
-    name: data.name,
-    description: data.description ?? null,
-    categoryId: data.categoryId ?? null,
-    initiatorScopeType: scopeType,
-    initiatorScopeIds: scopeIds,
-    flowData: await normalizeFlowDataForWrite(data.flowData),
-    formId: formType === 'designer' ? (data.formId ?? null) : null,
-    formType,
-    customForm: hasBusinessFormConfig(formType) ? (data.customForm ?? null) : null,
-    printTemplateId: data.printTemplateId ?? null,
-    status: initialStatus,
-    tenantId,
-  }).returning();
+  const [row] = await db
+    .insert(workflowDefinitions)
+    .values({
+      name: data.name,
+      description: data.description ?? null,
+      categoryId: data.categoryId ?? null,
+      initiatorScopeType: scopeType,
+      initiatorScopeIds: scopeIds,
+      flowData: await normalizeFlowDataForWrite(data.flowData),
+      formId: formType === 'designer' ? (data.formId ?? null) : null,
+      formType,
+      customForm: hasBusinessFormConfig(formType) ? (data.customForm ?? null) : null,
+      printTemplateId: data.printTemplateId ?? null,
+      status: initialStatus,
+      tenantId,
+    })
+    .returning();
   return getDefinition(row.id);
 }
 
-export async function updateDefinition(id: number, data: Partial<{
-  name: string; description: string | null; categoryId: number | null; initiatorScopeType: WorkflowInitiatorScopeType; initiatorScopeIds: number[] | null; flowData: unknown; formId: number | null; formType: WorkflowFormType; customForm: WorkflowCustomFormConfig | null; printTemplateId: number | null; status: WorkflowDefinitionStatus;
-}>) {
+export async function updateDefinition(
+  id: number,
+  data: Partial<{
+    name: string;
+    description: string | null;
+    categoryId: number | null;
+    initiatorScopeType: WorkflowInitiatorScopeType;
+    initiatorScopeIds: number[] | null;
+    flowData: unknown;
+    formId: number | null;
+    formType: WorkflowFormType;
+    customForm: WorkflowCustomFormConfig | null;
+    printTemplateId: number | null;
+    status: WorkflowDefinitionStatus;
+  }>,
+) {
   const where = findDefinition(id);
   const [existing] = await db.select().from(workflowDefinitions).where(where).limit(1);
   requireRow(existing, '流程定义不存在');
-  if (data.printTemplateId !== undefined) await ensurePrintTemplateBindable(data.printTemplateId, existing.tenantId ?? null);
+  if (data.printTemplateId !== undefined)
+    await ensurePrintTemplateBindable(data.printTemplateId, existing.tenantId ?? null);
   // 解析最终的表单类型（本次更新值优先，否则取库中现值），用于条件写入两类表单字段
   const nextFormType = (data.formType ?? existing.formType ?? 'designer') as WorkflowFormType;
   if (nextFormType === 'designer' && data.formId != null) {
@@ -298,8 +356,14 @@ export async function updateDefinition(id: number, data: Partial<{
   }
   const updateData: Record<string, unknown> = { ...data };
   if (data.flowData !== undefined) {
-    const design = getWorkflowDefinitionBusinessAdapter({ formType: nextFormType, customForm: data.customForm === undefined ? existing.customForm as WorkflowCustomFormConfig | null : data.customForm })?.definitionDesign;
-    updateData.flowData = await normalizeFlowDataForWrite(design ? design.normalizeFlow(data.flowData as WorkflowFlowData | null) : data.flowData);
+    const design = getWorkflowDefinitionBusinessAdapter({
+      formType: nextFormType,
+      customForm:
+        data.customForm === undefined ? (existing.customForm as WorkflowCustomFormConfig | null) : data.customForm,
+    })?.definitionDesign;
+    updateData.flowData = await normalizeFlowDataForWrite(
+      design ? design.normalizeFlow(data.flowData as WorkflowFlowData | null) : data.flowData,
+    );
   }
   if (data.formType !== undefined) updateData.formType = data.formType;
   // 切到业务表单时清空表单库引用；切到设计器表单时清空业务表单配置，避免脏数据
@@ -347,7 +411,9 @@ async function assertPublishable(def: typeof workflowDefinitions.$inferSelect, e
       if (referenced.length > 0) {
         const head = referenced.slice(0, 5).join('、');
         const suffix = referenced.length > 5 ? ` 等 ${referenced.length} 个字段` : '';
-        throw new HTTPException(400, { message: `流程的分支条件/审批人配置引用了表单字段（${head}${suffix}），但未绑定表单，请先在「表单」步骤选择表单` });
+        throw new HTTPException(400, {
+          message: `流程的分支条件/审批人配置引用了表单字段（${head}${suffix}），但未绑定表单，请先在「表单」步骤选择表单`,
+        });
       }
     } else {
       const boundForm = requireRow(form, '绑定的表单不存在，请在「表单」步骤重新选择', 400);
@@ -362,7 +428,10 @@ async function assertPublishable(def: typeof workflowDefinitions.$inferSelect, e
   const report = analyzeWorkflowHealth(flowData, knownFields.size > 0 ? knownFields : null);
   const criticals = report.checks.flatMap((c) => c.issues).filter((i) => i.severity === 'critical');
   if (criticals.length > 0) {
-    const head = criticals.slice(0, 3).map((i) => i.message).join('；');
+    const head = criticals
+      .slice(0, 3)
+      .map((i) => i.message)
+      .join('；');
     const suffix = criticals.length > 3 ? ` 等 ${criticals.length} 项问题` : '';
     throw new HTTPException(400, { message: `发布前体检未通过：${head}${suffix}` });
   }
@@ -378,12 +447,19 @@ export async function publishDefinition(id: number) {
     // 校验对象与实际发布内容不一致），同时避免并发发布争用 (definitionId, version) 唯一约束
     const [locked] = await tx.select().from(workflowDefinitions).where(where).for('update').limit(1);
     if (locked) {
-      const design = getWorkflowDefinitionBusinessAdapter({ formType: locked.formType, customForm: locked.customForm as WorkflowCustomFormConfig | null })?.definitionDesign;
+      const design = getWorkflowDefinitionBusinessAdapter({
+        formType: locked.formType,
+        customForm: locked.customForm as WorkflowCustomFormConfig | null,
+      })?.definitionDesign;
       if (design) locked.flowData = design.normalizeFlow(locked.flowData as WorkflowFlowData | null);
     }
     requireRow(locked, '流程定义不存在');
     const formSchema = await assertPublishable(locked, tx);
-    const flowData = await pinWorkflowNumbering(tx, { ...locked, customForm: locked.customForm as WorkflowCustomFormConfig | null, flowData: locked.flowData as WorkflowFlowData });
+    const flowData = await pinWorkflowNumbering(tx, {
+      ...locked,
+      customForm: locked.customForm as WorkflowCustomFormConfig | null,
+      flowData: locked.flowData as WorkflowFlowData,
+    });
     const newVersion = locked.version + 1;
     await tx.insert(workflowDefinitionVersions).values({
       definitionId: locked.id,
@@ -410,13 +486,18 @@ export async function publishDefinition(id: number) {
   return getDefinition(updated.id);
 }
 
-export async function listVersions(definitionId: number, query: QueryOutputOf<typeof workflowDefinitionContract.versions>) {
+export async function listVersions(
+  definitionId: number,
+  query: QueryOutputOf<typeof workflowDefinitionContract.versions>,
+) {
   const { page, pageSize } = query;
   // 校验定义存在 + 租户可见
   const [def] = await db.select().from(workflowDefinitions).where(findDefinition(definitionId)).limit(1);
   requireRow(def, '流程定义不存在');
-  const where = and(eq(workflowDefinitionVersions.definitionId, definitionId),
-    exactTenantCondition(workflowDefinitionVersions.tenantId, def.tenantId));
+  const where = and(
+    eq(workflowDefinitionVersions.definitionId, definitionId),
+    exactTenantCondition(workflowDefinitionVersions.tenantId, def.tenantId),
+  );
   return buildListResult({
     page,
     pageSize,
@@ -438,12 +519,14 @@ export async function listVersions(definitionId: number, query: QueryOutputOf<ty
           .where(and(inArray(workflowForms.id, formIds), exactTenantCondition(workflowForms.tenantId, def.tenantId)));
         for (const f of forms) formMap.set(f.id, { name: f.name, schema: f.schema });
       }
-      return rows.map((r) => mapDefinitionVersion(
-        r,
-        r.publishedByUser?.nickname ?? null,
-        // 优先读发布时冻结的表单快照；历史版本（无快照）回退实时表单库行
-        r.formSchema ?? (r.formId != null ? formMap.get(r.formId) ?? null : null),
-      ));
+      return rows.map((r) =>
+        mapDefinitionVersion(
+          r,
+          r.publishedByUser?.nickname ?? null,
+          // 优先读发布时冻结的表单快照；历史版本（无快照）回退实时表单库行
+          r.formSchema ?? (r.formId != null ? (formMap.get(r.formId) ?? null) : null),
+        ),
+      );
     },
   });
 }
@@ -453,24 +536,35 @@ export async function restoreVersion(definitionId: number, versionId: number) {
   const where = findDefinition(definitionId);
   const [def] = await db.select().from(workflowDefinitions).where(where).limit(1);
   requireRow(def, '流程定义不存在');
-  const [ver] = await db.select().from(workflowDefinitionVersions)
-    .where(and(eq(workflowDefinitionVersions.id, versionId), eq(workflowDefinitionVersions.definitionId, definitionId),
-      exactTenantCondition(workflowDefinitionVersions.tenantId, def.tenantId)))
+  const [ver] = await db
+    .select()
+    .from(workflowDefinitionVersions)
+    .where(
+      and(
+        eq(workflowDefinitionVersions.id, versionId),
+        eq(workflowDefinitionVersions.definitionId, definitionId),
+        exactTenantCondition(workflowDefinitionVersions.tenantId, def.tenantId),
+      ),
+    )
     .limit(1);
   requireRow(ver, '历史版本不存在');
   if (ver.formType === 'designer' && ver.formId !== null) {
     requireRow(await loadDefinitionForm(ver.formId, def.tenantId), '表单不存在');
   }
-  const [updated] = await db.update(workflowDefinitions).set({
-    name: ver.name,
-    description: ver.description,
-    // 回滚版本也使用当前 canonical graph 契约
-    flowData: await normalizeFlowDataForWrite(ver.flowData),
-    formId: ver.formId,
-    formType: ver.formType,
-    customForm: ver.customForm,
-    status: 'draft',
-  }).where(where).returning();
+  const [updated] = await db
+    .update(workflowDefinitions)
+    .set({
+      name: ver.name,
+      description: ver.description,
+      // 回滚版本也使用当前 canonical graph 契约
+      flowData: await normalizeFlowDataForWrite(ver.flowData),
+      formId: ver.formId,
+      formType: ver.formType,
+      customForm: ver.customForm,
+      status: 'draft',
+    })
+    .where(where)
+    .returning();
   return getDefinition(updated.id);
 }
 
@@ -479,38 +573,47 @@ export async function restoreVersion(definitionId: number, versionId: number) {
 /** G4 复制流程：克隆定义（及其表单）为新草稿 */
 export async function duplicateDefinition(id: number) {
   const where = findDefinition(id);
-  const src = requireRow(await db.query.workflowDefinitions.findFirst({
-    where,
-    with: { form: { columns: { name: true, description: true, schema: true, tenantId: true } } },
-  }), '流程定义不存在');
+  const src = requireRow(
+    await db.query.workflowDefinitions.findFirst({
+      where,
+      with: { form: { columns: { name: true, description: true, schema: true, tenantId: true } } },
+    }),
+    '流程定义不存在',
+  );
   const user = currentUser();
   const tenantId = getCreateTenantId(user);
   const newId = await db.transaction(async (tx) => {
     let newFormId: number | null = null;
     if (src.formId != null && src.form && src.form.tenantId === src.tenantId) {
-      const [newForm] = await tx.insert(workflowForms).values({
-        name: `${src.form.name ?? '表单'} 副本`,
-        code: null,
-        description: src.form.description ?? null,
-        schema: src.form.schema ?? null,
-        status: 'enabled',
-        tenantId,
-      }).returning();
+      const [newForm] = await tx
+        .insert(workflowForms)
+        .values({
+          name: `${src.form.name ?? '表单'} 副本`,
+          code: null,
+          description: src.form.description ?? null,
+          schema: src.form.schema ?? null,
+          status: 'enabled',
+          tenantId,
+        })
+        .returning();
       newFormId = newForm.id;
     }
-    const [row] = await tx.insert(workflowDefinitions).values({
-      name: `${src.name} 副本`,
-      description: src.description ?? null,
-      categoryId: src.categoryId ?? null,
-      initiatorScopeType: src.initiatorScopeType ?? 'all',
-      initiatorScopeIds: src.initiatorScopeIds ?? null,
-      flowData: await normalizeFlowDataForWrite(src.flowData),
-      formId: newFormId,
-      formType: src.formType,
-      customForm: src.customForm,
-      status: 'draft',
-      tenantId,
-    }).returning();
+    const [row] = await tx
+      .insert(workflowDefinitions)
+      .values({
+        name: `${src.name} 副本`,
+        description: src.description ?? null,
+        categoryId: src.categoryId ?? null,
+        initiatorScopeType: src.initiatorScopeType ?? 'all',
+        initiatorScopeIds: src.initiatorScopeIds ?? null,
+        flowData: await normalizeFlowDataForWrite(src.flowData),
+        formId: newFormId,
+        formType: src.formType,
+        customForm: src.customForm,
+        status: 'draft',
+        tenantId,
+      })
+      .returning();
     return row.id;
   });
   return getDefinition(newId);
@@ -518,13 +621,16 @@ export async function duplicateDefinition(id: number) {
 
 /** G5 导出流程定义为自包含 JSON（含表单 schema） */
 export async function exportDefinition(id: number) {
-  const row = requireRow(await db.query.workflowDefinitions.findFirst({
-    where: findDefinition(id),
-    with: {
-      category: { columns: { name: true } },
-      form: { columns: { name: true, description: true, schema: true, tenantId: true } },
-    },
-  }), '流程定义不存在');
+  const row = requireRow(
+    await db.query.workflowDefinitions.findFirst({
+      where: findDefinition(id),
+      with: {
+        category: { columns: { name: true } },
+        form: { columns: { name: true, description: true, schema: true, tenantId: true } },
+      },
+    }),
+    '流程定义不存在',
+  );
   return {
     name: row.name,
     description: row.description ?? null,
@@ -532,9 +638,14 @@ export async function exportDefinition(id: number) {
     flowData: sanitizeFlowDataForRead(row.flowData),
     formType: (row.formType ?? 'designer') as WorkflowFormType,
     customForm: (row.customForm ?? null) as WorkflowCustomFormConfig | null,
-    form: row.form && row.form.tenantId === row.tenantId
-      ? { name: row.form.name ?? '表单', description: row.form.description ?? null, schema: (row.form.schema ?? null) as WorkflowFormSchema | null }
-      : null,
+    form:
+      row.form && row.form.tenantId === row.tenantId
+        ? {
+            name: row.form.name ?? '表单',
+            description: row.form.description ?? null,
+            schema: (row.form.schema ?? null) as WorkflowFormSchema | null,
+          }
+        : null,
     exportedAt: formatDateTime(new Date()),
     schemaVersion: WORKFLOW_SCHEMA_VERSION,
   };
@@ -552,18 +663,24 @@ async function resolveImportedCategoryId(
 ): Promise<number | null> {
   const name = categoryName.trim();
   if (!name) return null;
-  const [existing] = await tx.select({ id: workflowCategories.id }).from(workflowCategories)
-    .where(buildWhere(eq(workflowCategories.name, name), tenantCondition(workflowCategories, user))).limit(1);
+  const [existing] = await tx
+    .select({ id: workflowCategories.id })
+    .from(workflowCategories)
+    .where(buildWhere(eq(workflowCategories.name, name), tenantCondition(workflowCategories, user)))
+    .limit(1);
   if (existing) return existing.id;
-  const [created] = await tx.insert(workflowCategories).values({
-    name,
-    code: null,
-    icon: null,
-    color: null,
-    sort: 0,
-    description: '由流程定义导入自动创建',
-    tenantId: getCreateTenantId(user),
-  }).returning({ id: workflowCategories.id });
+  const [created] = await tx
+    .insert(workflowCategories)
+    .values({
+      name,
+      code: null,
+      icon: null,
+      color: null,
+      sort: 0,
+      description: '由流程定义导入自动创建',
+      tenantId: getCreateTenantId(user),
+    })
+    .returning({ id: workflowCategories.id });
   return created.id;
 }
 
@@ -582,34 +699,38 @@ export async function importDefinition(data: {
   const tenantId = getCreateTenantId(user);
   const formType = data.formType ?? 'designer';
   // 导入使用当前 canonical graph 契约
-  const importedFlow = data.flowData
-    ? await normalizeFlowDataForWrite(data.flowData)
-    : null;
+  const importedFlow = data.flowData ? await normalizeFlowDataForWrite(data.flowData) : null;
   const newId = await db.transaction(async (tx) => {
     const categoryId = data.categoryName ? await resolveImportedCategoryId(tx, data.categoryName, user) : null;
     let newFormId: number | null = null;
     if (formType === 'designer' && data.form) {
-      const [newForm] = await tx.insert(workflowForms).values({
-        name: data.form.name || '导入表单',
-        code: null,
-        description: data.form.description ?? null,
-        schema: (data.form.schema ?? null) as Record<string, unknown> | null,
-        status: 'enabled',
-        tenantId,
-      }).returning();
+      const [newForm] = await tx
+        .insert(workflowForms)
+        .values({
+          name: data.form.name || '导入表单',
+          code: null,
+          description: data.form.description ?? null,
+          schema: (data.form.schema ?? null) as Record<string, unknown> | null,
+          status: 'enabled',
+          tenantId,
+        })
+        .returning();
       newFormId = newForm.id;
     }
-    const [row] = await tx.insert(workflowDefinitions).values({
-      name: data.name,
-      description: data.description ?? null,
-      categoryId,
-      flowData: importedFlow,
-      formId: newFormId,
-      formType,
-      customForm: hasBusinessFormConfig(formType) ? (data.customForm ?? null) : null,
-      status: 'draft',
-      tenantId,
-    }).returning();
+    const [row] = await tx
+      .insert(workflowDefinitions)
+      .values({
+        name: data.name,
+        description: data.description ?? null,
+        categoryId,
+        flowData: importedFlow,
+        formId: newFormId,
+        formType,
+        customForm: hasBusinessFormConfig(formType) ? (data.customForm ?? null) : null,
+        status: 'draft',
+        tenantId,
+      })
+      .returning();
     return row.id;
   });
   return getDefinition(newId);
@@ -631,8 +752,12 @@ export async function diffVersions(definitionId: number, leftId: number, rightId
         publishedAt: null as string | null,
       };
     }
-    const [ver] = await db.select().from(workflowDefinitionVersions)
-      .where(and(eq(workflowDefinitionVersions.id, versionId), eq(workflowDefinitionVersions.definitionId, definitionId)))
+    const [ver] = await db
+      .select()
+      .from(workflowDefinitionVersions)
+      .where(
+        and(eq(workflowDefinitionVersions.id, versionId), eq(workflowDefinitionVersions.definitionId, definitionId)),
+      )
       .limit(1);
     requireRow(ver, '历史版本不存在');
     return {
@@ -660,11 +785,19 @@ export async function disableDefinition(id: number) {
 
 export async function enableDefinition(id: number) {
   const where = buildWhere(findDefinition(id), eq(workflowDefinitions.status, 'disabled'));
-  return db.transaction(async tx => {
+  return db.transaction(async (tx) => {
     const [existing] = await tx.select().from(workflowDefinitions).where(where).for('update').limit(1);
     requireRow(existing, '流程定义不存在或不处于禁用状态', 400);
     await assertPublishable(existing);
-    await pinWorkflowNumbering(tx, { ...existing, customForm: existing.customForm as WorkflowCustomFormConfig | null, flowData: existing.flowData as WorkflowFlowData }, true);
+    await pinWorkflowNumbering(
+      tx,
+      {
+        ...existing,
+        customForm: existing.customForm as WorkflowCustomFormConfig | null,
+        flowData: existing.flowData as WorkflowFlowData,
+      },
+      true,
+    );
     const [updated] = await tx.update(workflowDefinitions).set({ status: 'published' }).where(where).returning();
     return mapDefinition(requireRow(updated, '流程定义不存在或不处于禁用状态', 400));
   });
@@ -677,14 +810,18 @@ export async function deleteDefinition(id: number) {
   if (existing.status === 'published') throw new HTTPException(400, { message: '已发布的流程不能删除，请先禁用' });
   const instanceCount = await db.$count(workflowInstances, eq(workflowInstances.definitionId, id));
   if (instanceCount > 0) {
-    throw new HTTPException(400, { message: `该流程已存在 ${instanceCount} 条发起实例，无法删除（如需停止发起请使用「禁用」）` });
+    throw new HTTPException(400, {
+      message: `该流程已存在 ${instanceCount} 条发起实例，无法删除（如需停止发起请使用「禁用」）`,
+    });
   }
   await db.delete(workflowDefinitions).where(where);
 }
 
 export async function batchDisableDefinitions(ids: number[]) {
   if (!ids.length) return { updated: 0, skipped: 0 };
-  const rows = await db.update(workflowDefinitions).set({ status: 'disabled' })
+  const rows = await db
+    .update(workflowDefinitions)
+    .set({ status: 'disabled' })
     .where(batchDefinitionsWhere(ids, eq(workflowDefinitions.status, 'published')))
     .returning({ id: workflowDefinitions.id });
   return { updated: rows.length, skipped: ids.length - rows.length };
@@ -693,8 +830,12 @@ export async function batchDisableDefinitions(ids: number[]) {
 export async function batchEnableDefinitions(ids: number[]) {
   let updated = 0;
   for (const id of [...new Set(ids)]) {
-    try { await enableDefinition(id); updated += 1; }
-    catch (error) { if (!(error instanceof HTTPException)) throw error; }
+    try {
+      await enableDefinition(id);
+      updated += 1;
+    } catch (error) {
+      if (!(error instanceof HTTPException)) throw error;
+    }
   }
   return { updated, skipped: ids.length - updated };
 }

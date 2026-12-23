@@ -38,7 +38,9 @@ function collectReferencedCodes(): Set<string> {
       const value = match[1];
       if (codes.has(value)) referenced.add(value);
       // mountCrud({ permission: '<prefix>' }) 按约定后缀派生
-      else for (const suffix of MOUNT_CRUD_SUFFIXES) if (codes.has(`${value}:${suffix}`)) referenced.add(`${value}:${suffix}`);
+      else
+        for (const suffix of MOUNT_CRUD_SUFFIXES)
+          if (codes.has(`${value}:${suffix}`)) referenced.add(`${value}:${suffix}`);
     }
   }
   return referenced;

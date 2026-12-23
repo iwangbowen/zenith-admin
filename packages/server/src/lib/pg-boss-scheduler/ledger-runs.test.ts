@@ -8,8 +8,12 @@ describe('ledger scheduler run summaries', () => {
     vi.useFakeTimers();
     const save = vi.fn(async () => undefined);
     const reporter = createLedgerRunReporter(save, vi.fn(), vi.fn());
-    await reporter.execute(async () => { await vi.advanceTimersByTimeAsync(11); });
-    await reporter.execute(async () => { await vi.advanceTimersByTimeAsync(25); });
+    await reporter.execute(async () => {
+      await vi.advanceTimersByTimeAsync(11);
+    });
+    await reporter.execute(async () => {
+      await vi.advanceTimersByTimeAsync(25);
+    });
     expect(save).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(2000);
     expect(save).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ batches: 2, durationMs: 25 }));
@@ -24,12 +28,21 @@ describe('ledger scheduler run summaries', () => {
     const sequence: string[] = [];
     const error = new Error('failed work');
     const reporter = createLedgerRunReporter(
-      async () => { sequence.push('success'); },
-      async (_, failure) => { expect(failure).toBe(error); sequence.push('failed'); },
+      async () => {
+        sequence.push('success');
+      },
+      async (_, failure) => {
+        expect(failure).toBe(error);
+        sequence.push('failed');
+      },
       vi.fn(),
     );
     await reporter.execute(async () => undefined);
-    await expect(reporter.execute(async () => { throw error; })).rejects.toBe(error);
+    await expect(
+      reporter.execute(async () => {
+        throw error;
+      }),
+    ).rejects.toBe(error);
     expect(sequence).toEqual(['success', 'failed']);
     await reporter.stop();
   });

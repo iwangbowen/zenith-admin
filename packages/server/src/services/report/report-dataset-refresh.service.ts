@@ -51,9 +51,18 @@ import {
 } from './report-dataset-shared';
 import { runReportData } from './report-dataset-execution.service';
 import { isSqlLikeType } from '@zenith/shared/report';
-import type { ReportDataResult, ReportField, ReportDatasetContent, ReportDatasetParam, ReportDatasourceConfig, ReportComputedField, ReportDatasetMaterialize, ReportRowRule, ReportSqlDatasetContent } from '@zenith/shared/report';
+import type {
+  ReportDataResult,
+  ReportField,
+  ReportDatasetContent,
+  ReportDatasetParam,
+  ReportDatasourceConfig,
+  ReportComputedField,
+  ReportDatasetMaterialize,
+  ReportRowRule,
+  ReportSqlDatasetContent,
+} from '@zenith/shared/report';
 import { parseCronExpression } from '../../lib/lazy-cron-parser';
-
 
 // ─── 物化快照（定时刷新 + 手动刷新）────────────────────────────────────────────
 
@@ -105,13 +114,13 @@ export async function refreshMaterialization(
   const building = options?.snapshotId
     ? await resumeMaterializationSnapshot(options.snapshotId, id)
     : await beginMaterializationSnapshot({
-      datasetId: id,
-      tenantId: row.tenantId,
-      strategy,
-      keyField,
-      deltaWindowMinutes,
-      expiresAt: options?.expiresAt,
-    });
+        datasetId: id,
+        tenantId: row.tenantId,
+        strategy,
+        keyField,
+        deltaWindowMinutes,
+        expiresAt: options?.expiresAt,
+      });
   if (building.status === 'ready') return { rows: building.rowCount, snapshotId: building.id };
   await options?.onSnapshotStarted?.(building.id);
   try {
@@ -133,9 +142,17 @@ export async function refreshMaterialization(
         : content;
       const resolvedParams = {
         ...resolveDatasetParams((row.params ?? []) as ReportDatasetParam[], {}),
-        ...await buildSystemParams(sqlText),
+        ...(await buildSystemParams(sqlText)),
       };
-      result = await runReportData(row.type, config, governedContent, resolvedParams, MAX_LIMIT, declaredFields, computed);
+      result = await runReportData(
+        row.type,
+        config,
+        governedContent,
+        resolvedParams,
+        MAX_LIMIT,
+        declaredFields,
+        computed,
+      );
       const durationMs = Date.now() - queryStartedAt;
       const bytes = result.bytes ?? estimateRowsBytes(result.rows);
       const costUnits = calculateQueryCost({
@@ -200,9 +217,12 @@ export async function refreshMaterialization(
           costUnits,
           cacheHit: false,
           success: false,
-          errorCode: queryError instanceof HTTPException
-            ? String(queryError.status)
-            : queryError instanceof Error ? queryError.name : 'QUERY_ERROR',
+          errorCode:
+            queryError instanceof HTTPException
+              ? String(queryError.status)
+              : queryError instanceof Error
+                ? queryError.name
+                : 'QUERY_ERROR',
         });
       } catch (costLogError) {
         logger.warn('记录失败物化查询成本失败', {
@@ -221,32 +241,38 @@ export async function refreshMaterialization(
     if (strategy === 'incremental' && result.truncated) {
       throw new HTTPException(409, { message: '增量窗口返回数据超过安全上限，请缩短增量窗口或改用全量物化' });
     }
-    const delta = strategy === 'incremental' && keyField
-      ? filterIncrementalDelta(result, keyField, previous?.snapshot.watermark ?? null, deltaWindowMinutes)
-      : result;
-    const snapshot = strategy === 'incremental' && keyField
-      ? mergeIncrementalSnapshot(previous?.data ?? null, delta, keyField)
-      : { ...result, total: result.rows.length };
-    const watermark = strategy === 'incremental' && keyField
-      ? resolveSnapshotWatermark(snapshot.rows, keyField)
-      : null;
+    const delta =
+      strategy === 'incremental' && keyField
+        ? filterIncrementalDelta(result, keyField, previous?.snapshot.watermark ?? null, deltaWindowMinutes)
+        : result;
+    const snapshot =
+      strategy === 'incremental' && keyField
+        ? mergeIncrementalSnapshot(previous?.data ?? null, delta, keyField)
+        : { ...result, total: result.rows.length };
+    const watermark = strategy === 'incremental' && keyField ? resolveSnapshotWatermark(snapshot.rows, keyField) : null;
     await completeMaterializationSnapshot(building.id, snapshot, watermark);
     const now = new Date();
-    const [updatedRow] = await db.update(reportDatasets)
-      .set({ materialize: {
-        ...materialize,
-        enabled: materialize.enabled ?? true,
-        strategy,
-        keyField,
-        deltaWindowMinutes,
-        refreshedAt: formatDateTime(now),
-        refreshedAtMs: now.getTime(),
-      } })
+    const [updatedRow] = await db
+      .update(reportDatasets)
+      .set({
+        materialize: {
+          ...materialize,
+          enabled: materialize.enabled ?? true,
+          strategy,
+          keyField,
+          deltaWindowMinutes,
+          refreshedAt: formatDateTime(now),
+          refreshedAtMs: now.getTime(),
+        },
+      })
       .where(eq(reportDatasets.id, id))
       .returning({ updatedAt: reportDatasets.updatedAt });
     try {
       await redis.set(
-        materializedCacheKey(id, `${updatedRow?.updatedAt?.getTime?.() ?? row.updatedAt.getTime()}:${row.datasource.updatedAt?.getTime?.() ?? 0}`),
+        materializedCacheKey(
+          id,
+          `${updatedRow?.updatedAt?.getTime?.() ?? row.updatedAt.getTime()}:${row.datasource.updatedAt?.getTime?.() ?? 0}`,
+        ),
         JSON.stringify(snapshot),
         'EX',
         MATVIEW_TTL_SECONDS,
@@ -282,15 +308,17 @@ export async function refreshMaterialization(
 
 /** Cron 分发：扫描启用物化的数据集，按各自 cron 判断到期后刷新（pg-boss 每分钟调用）*/
 export async function dispatchDueMaterializations(): Promise<{ checked: number; refreshed: number }> {
-  const rows = await db.select({
-    id: reportDatasets.id,
-    name: reportDatasets.name,
-    materialize: reportDatasets.materialize,
-    status: reportDatasets.status,
-    ownerId: reportDatasets.ownerId,
-    createdBy: reportDatasets.createdBy,
-    updatedAt: reportDatasets.updatedAt,
-  }).from(reportDatasets);
+  const rows = await db
+    .select({
+      id: reportDatasets.id,
+      name: reportDatasets.name,
+      materialize: reportDatasets.materialize,
+      status: reportDatasets.status,
+      ownerId: reportDatasets.ownerId,
+      createdBy: reportDatasets.createdBy,
+      updatedAt: reportDatasets.updatedAt,
+    })
+    .from(reportDatasets);
   const now = new Date();
   let refreshed = 0;
   let checked = 0;
@@ -304,30 +332,38 @@ export async function dispatchDueMaterializations(): Promise<{ checked: number; 
       if (prev.getTime() > last) {
         const creatorId = r.ownerId ?? r.createdBy;
         if (!creatorId) continue;
-        const [creator] = await db.select({ id: users.id, username: users.username, tenantId: users.tenantId })
-          .from(users).where(eq(users.id, creatorId)).limit(1);
+        const [creator] = await db
+          .select({ id: users.id, username: users.username, tenantId: users.tenantId })
+          .from(users)
+          .where(eq(users.id, creatorId))
+          .limit(1);
         if (!creator) continue;
-        const roleRows = await db.select({ code: roles.code }).from(userRoles)
+        const roleRows = await db
+          .select({ code: roles.code })
+          .from(userRoles)
           .innerJoin(roles, eq(roles.id, userRoles.roleId))
           .where(eq(userRoles.userId, creator.id));
-        await runWithCurrentUser({
-          userId: creator.id,
-          username: creator.username,
-          tenantId: creator.tenantId,
-          roles: roleRows.map((role) => role.code),
-        }, async () => {
-          await submitAsyncTask({
-            taskType: 'report-dataset-materialize',
-            title: `定时刷新物化快照 · ${r.name}`,
-            payload: {
-              datasetId: r.id,
-              strategy: m.strategy ?? 'full',
-              keyField: m.keyField ?? null,
-              deltaWindowMinutes: m.deltaWindowMinutes ?? null,
-            },
-            idempotencyKey: `report-dataset-materialize:${r.id}:scheduled:${prev.getTime()}`,
-          });
-        });
+        await runWithCurrentUser(
+          {
+            userId: creator.id,
+            username: creator.username,
+            tenantId: creator.tenantId,
+            roles: roleRows.map((role) => role.code),
+          },
+          async () => {
+            await submitAsyncTask({
+              taskType: 'report-dataset-materialize',
+              title: `定时刷新物化快照 · ${r.name}`,
+              payload: {
+                datasetId: r.id,
+                strategy: m.strategy ?? 'full',
+                keyField: m.keyField ?? null,
+                deltaWindowMinutes: m.deltaWindowMinutes ?? null,
+              },
+              idempotencyKey: `report-dataset-materialize:${r.id}:scheduled:${prev.getTime()}`,
+            });
+          },
+        );
         refreshed++;
       }
     } catch (e) {

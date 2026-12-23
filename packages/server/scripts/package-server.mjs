@@ -45,12 +45,20 @@ const outDir = path.resolve(process.env.INIT_CWD || process.cwd(), values.out);
 const fontFile = path.join(FONT_DIR, PDF_FONT_FILES[pdfFont]);
 
 const required = [
-  [path.join(SERVER_ROOT, 'dist', 'cms', 'renderer-fingerprint.json'), 'CMS 渲染指纹缺失，请先执行 pnpm --filter @zenith/server run build'],
+  [
+    path.join(SERVER_ROOT, 'dist', 'cms', 'renderer-fingerprint.json'),
+    'CMS 渲染指纹缺失，请先执行 pnpm --filter @zenith/server run build',
+  ],
   [path.join(SERVER_ROOT, 'dist', 'index.js'), '请先执行 pnpm --filter @zenith/server run build'],
   [path.join(SERVER_ROOT, 'dist', 'bootstrap', 'recover-ip-access.js'), 'IP 访问控制恢复入口缺失，请先构建 server'],
-    [path.join(SERVER_ROOT, 'dist', 'bootstrap', 'recover-maintenance.js'), '维护模式恢复入口缺失，请先构建 server'],
+  [path.join(SERVER_ROOT, 'dist', 'bootstrap', 'recover-maintenance.js'), '维护模式恢复入口缺失，请先构建 server'],
   [path.join(SERVER_ROOT, 'drizzle', 'meta', '_journal.json'), 'drizzle/ 迁移目录缺失'],
-  [fontFile, pdfFont === 'subset' ? '子集字体未生成，请先执行 pnpm --filter @zenith/server run build（或 pnpm --filter @zenith/server run build:pdf-font）' : '全量字体缺失，请检查仓库 checkout'],
+  [
+    fontFile,
+    pdfFont === 'subset'
+      ? '子集字体未生成，请先执行 pnpm --filter @zenith/server run build（或 pnpm --filter @zenith/server run build:pdf-font）'
+      : '全量字体缺失，请检查仓库 checkout',
+  ],
 ];
 for (const [file, hint] of required) {
   if (!fs.existsSync(file)) {
@@ -102,4 +110,6 @@ fs.copyFileSync(fontFile, path.join(outFontDir, path.basename(fontFile)));
 fs.copyFileSync(path.join(FONT_DIR, 'OFL.txt'), path.join(outFontDir, 'OFL.txt'));
 
 const mb = (bytes) => `${(bytes / 1024 / 1024).toFixed(2)}MB`;
-console.log(`[package-server] 已输出到 ${outDir}（PDF 字体：${pdfFont}，${PDF_FONT_FILES[pdfFont]} ${mb(fs.statSync(fontFile).size)}）`);
+console.log(
+  `[package-server] 已输出到 ${outDir}（PDF 字体：${pdfFont}，${PDF_FONT_FILES[pdfFont]} ${mb(fs.statSync(fontFile).size)}）`,
+);

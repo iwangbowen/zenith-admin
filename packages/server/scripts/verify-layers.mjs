@@ -20,7 +20,8 @@ const libDir = join(serverRoot, 'src/lib');
 const allowlistFile = join(serverRoot, 'scripts/layer-allowlist.json');
 const writeMode = process.argv.includes('--write');
 const forceWrite = process.argv.includes('--force');
-const COMMENT = 'lib->services 存量白名单（只许减少）：node scripts/verify-layers.mjs --write 在消解违规后重生成。新增条目须经评审并附迁移计划。';
+const COMMENT =
+  'lib->services 存量白名单（只许减少）：node scripts/verify-layers.mjs --write 在消解违规后重生成。新增条目须经评审并附迁移计划。';
 
 function* walk(dir) {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -51,7 +52,9 @@ function collectViolations() {
 const { violations: current, computed } = collectViolations();
 
 if (computed.length) {
-  console.error(`\n✖ 发现无法静态校验的动态 import（禁止，门禁无法确认目标层）：\n${computed.map((file) => `  - ${file}`).join('\n')}\n请改为字面量 import。`);
+  console.error(
+    `\n✖ 发现无法静态校验的动态 import（禁止，门禁无法确认目标层）：\n${computed.map((file) => `  - ${file}`).join('\n')}\n请改为字面量 import。`,
+  );
   process.exit(1);
 }
 
@@ -61,7 +64,9 @@ if (writeMode) {
     : null;
   const added = existing ? current.filter((v) => !existing.has(v)) : [];
   if (existing && added.length > 0 && !forceWrite) {
-    console.error(`\n✖ --write 只允许收窄白名单，但当前有 ${added.length} 条新增违规：\n${added.map((v) => `  - ${v}`).join('\n')}\n如确需新增条目，请先评审，再用 --write --force 全量重写。`);
+    console.error(
+      `\n✖ --write 只允许收窄白名单，但当前有 ${added.length} 条新增违规：\n${added.map((v) => `  - ${v}`).join('\n')}\n如确需新增条目，请先评审，再用 --write --force 全量重写。`,
+    );
     process.exit(1);
   }
   writeFileSync(allowlistFile, JSON.stringify({ $comment: COMMENT, violations: current }, null, 2) + '\n');
@@ -77,10 +82,14 @@ const allowlist = new Set(JSON.parse(readFileSync(allowlistFile, 'utf8')).violat
 const added = current.filter((v) => !allowlist.has(v));
 const stale = [...allowlist].filter((v) => !current.includes(v));
 if (stale.length) {
-  console.warn(`[verify-layers] 白名单有 ${stale.length} 条已消解，请运行 --write 收窄：\n${stale.map((v) => `  - ${v}`).join('\n')}`);
+  console.warn(
+    `[verify-layers] 白名单有 ${stale.length} 条已消解，请运行 --write 收窄：\n${stale.map((v) => `  - ${v}`).join('\n')}`,
+  );
 }
 if (added.length) {
-  console.error(`\n✖ 检出 ${added.length} 条新增 lib->services 违规（禁止）：\n${added.map((v) => `  - ${v}`).join('\n')}\n请改走 lib/ports/** 端口，或在确属存量迁移时单独评审后放宽白名单。`);
+  console.error(
+    `\n✖ 检出 ${added.length} 条新增 lib->services 违规（禁止）：\n${added.map((v) => `  - ${v}`).join('\n')}\n请改走 lib/ports/** 端口，或在确属存量迁移时单独评审后放宽白名单。`,
+  );
   process.exit(1);
 }
 console.log(`✔ 分层检查通过：lib->services 存量 ${current.length} 条（白名单 ${allowlist.size} 条），无新增违规`);

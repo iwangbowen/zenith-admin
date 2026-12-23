@@ -137,7 +137,7 @@ export function buildTableBrowseBody(
 export function browseCriteriaKey(criteria: DbAdminBrowseCriteria): string {
   return JSON.stringify([
     (criteria.filters ?? []).map((rule) => [rule.column, rule.op, ...rule.values]),
-    criteria.filters?.length ? criteria.join ?? 'and' : '',
+    criteria.filters?.length ? (criteria.join ?? 'and') : '',
     (criteria.sort ?? []).map((item) => [item.column, item.dir]),
     criteria.search ?? '',
     criteria.where ?? '',
@@ -229,7 +229,7 @@ export function findLoadedRowMatches(rows: readonly Record<string, unknown>[], q
 
 export function nextFindIndex(total: number, current: number, delta: 1 | -1): number {
   if (total <= 0) return -1;
-  return ((current + delta) % total + total) % total;
+  return (((current + delta) % total) + total) % total;
 }
 
 export function serializeBrowseFilterValue(value: unknown): string {
@@ -273,10 +273,7 @@ export function isForeignKeyResolvable(
   return foreignKeyTarget(fk, row) !== null;
 }
 
-export function createWorkspaceTab(
-  item: DbAdminTableItem,
-  innerTab: TableInnerTab = 'data',
-): WorkspaceTableTab {
+export function createWorkspaceTab(item: DbAdminTableItem, innerTab: TableInnerTab = 'data'): WorkspaceTableTab {
   return {
     key: tableKey(item.schema, item.name),
     item,
@@ -298,11 +295,9 @@ export function openWorkspaceTab(
   const existing = tabs.find((tab) => tab.key === key);
   if (existing) {
     return {
-      tabs: tabs.map((tab) => (
-        tab.key === key
-          ? { ...tab, item, innerTab: options?.overrideInnerTab ? innerTab : tab.innerTab }
-          : tab
-      )),
+      tabs: tabs.map((tab) =>
+        tab.key === key ? { ...tab, item, innerTab: options?.overrideInnerTab ? innerTab : tab.innerTab } : tab,
+      ),
       activeKey: key,
       created: false,
     };
@@ -327,9 +322,7 @@ export function patchWorkspaceBrowse(
   key: string,
   patch: Partial<TableBrowseState>,
 ): WorkspaceTableTab[] {
-  return tabs.map((tab) => (
-    tab.key === key ? { ...tab, browse: { ...tab.browse, ...patch } } : tab
-  ));
+  return tabs.map((tab) => (tab.key === key ? { ...tab, browse: { ...tab.browse, ...patch } } : tab));
 }
 
 export function closeWorkspaceTabs(
@@ -344,9 +337,9 @@ export function closeWorkspaceTabs(
   });
   if (result.removed.length === 0) return result;
   const removedKeys = new Set(result.removed.map((tab) => tab.key));
-  const nextTabs = result.tabs.map((tab) => (
-    tab.returnTo && removedKeys.has(tab.returnTo) ? { ...tab, returnTo: undefined } : tab
-  ));
+  const nextTabs = result.tabs.map((tab) =>
+    tab.returnTo && removedKeys.has(tab.returnTo) ? { ...tab, returnTo: undefined } : tab,
+  );
   return { tabs: nextTabs, activeKey: result.activeKey, removed: result.removed };
 }
 
@@ -370,8 +363,13 @@ export function applyForeignKeyNavigation(
   const base = createWorkspaceTab(targetItem);
   const existing = tabs.find((tab) => tab.key === base.key);
   const referenceKey = JSON.stringify(rules);
-  const matching = tabs.find((tab) => tab.item.schema === targetItem.schema && tab.item.name === targetItem.name
-    && tab.reference?.sourceKey === sourceKey && JSON.stringify(tab.reference.rules) === referenceKey);
+  const matching = tabs.find(
+    (tab) =>
+      tab.item.schema === targetItem.schema &&
+      tab.item.name === targetItem.name &&
+      tab.reference?.sourceKey === sourceKey &&
+      JSON.stringify(tab.reference.rules) === referenceKey,
+  );
   if (matching) {
     return { tabs: patchWorkspaceTab(tabs, matching.key, { returnTo: sourceKey }), targetKey: matching.key };
   }
@@ -399,9 +397,7 @@ export function parseStoredTableKeys(raw: string | null): string[] {
   if (!raw) return [];
   try {
     const parsed: unknown = JSON.parse(raw);
-    return Array.isArray(parsed)
-      ? parsed.filter((item): item is string => typeof item === 'string')
-      : [];
+    return Array.isArray(parsed) ? parsed.filter((item): item is string => typeof item === 'string') : [];
   } catch {
     return [];
   }

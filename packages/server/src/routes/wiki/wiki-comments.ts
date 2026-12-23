@@ -49,7 +49,9 @@ const statusRoute = defineContractRoute(wikiCommentContract.updateStatus, {
   },
 });
 
-mountCrud(commentsRouter, wikiCommentContract,
+mountCrud(
+  commentsRouter,
+  wikiCommentContract,
   {
     list: listWikiComments,
     get: async (id: number) => mapWikiComment(await ensureWikiCommentExists(id)),

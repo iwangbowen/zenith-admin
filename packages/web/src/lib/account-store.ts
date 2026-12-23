@@ -23,11 +23,14 @@ export interface StoredAccount {
 function isStoredAccount(value: unknown): value is StoredAccount {
   if (typeof value !== 'object' || value === null) return false;
   const v = value as Record<string, unknown>;
-  return typeof v.userId === 'number'
-    && typeof v.username === 'string'
-    && typeof v.nickname === 'string'
-    && typeof v.refreshToken === 'string' && v.refreshToken.length > 0
-    && typeof v.lastUsedAt === 'number';
+  return (
+    typeof v.userId === 'number' &&
+    typeof v.username === 'string' &&
+    typeof v.nickname === 'string' &&
+    typeof v.refreshToken === 'string' &&
+    v.refreshToken.length > 0 &&
+    typeof v.lastUsedAt === 'number'
+  );
 }
 
 function readAll(): StoredAccount[] {
@@ -94,7 +97,9 @@ export function clearParkedAccounts(): void {
 export function broadcastSwitchAndReload(): void {
   try {
     localStorage.setItem(ACCOUNT_SWITCH_BROADCAST_KEY, String(Date.now()));
-  } catch { /* 广播失败不阻塞本页重载 */ }
+  } catch {
+    /* 广播失败不阻塞本页重载 */
+  }
   if (import.meta.env.VITE_ELECTRON === 'true') {
     // Electron 走 HashRouter（file:// 协议），assign('/') 会脱离应用
     globalThis.location.hash = '#/';

@@ -7,7 +7,10 @@ export const personalSignatureKey = contractKey(authContract.mySignature);
 export function useMySignature(enabled = true) {
   const client = useSignatureClient();
   return useApiQuery(authContract.mySignature, {
-    enabled, staleTime: 30_000, gcTime: 60_000, requestOptions: { client, silent: true },
+    enabled,
+    staleTime: 30_000,
+    gcTime: 60_000,
+    requestOptions: { client, silent: true },
   });
 }
 

@@ -1,8 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  isSlaThresholdViolated,
-  shouldNotifySlaViolation,
-} from './report-sla.service';
+import { isSlaThresholdViolated, shouldNotifySlaViolation } from './report-sla.service';
 import { validateReportAssetTemplateContent } from './report-asset.service';
 
 describe('report SLA transitions', () => {
@@ -24,23 +21,27 @@ describe('report SLA transitions', () => {
 describe('report asset template validation', () => {
   it('accepts governed snapshots for supported template types', () => {
     expect(() => validateReportAssetTemplateContent('dashboard', {})).not.toThrow();
-    expect(() => validateReportAssetTemplateContent('widget', {
-      i: 'w1',
-      type: 'table',
-      title: 'Table',
-      options: {},
-    })).not.toThrow();
+    expect(() =>
+      validateReportAssetTemplateContent('widget', {
+        i: 'w1',
+        type: 'table',
+        title: 'Table',
+        options: {},
+      }),
+    ).not.toThrow();
     expect(() => validateReportAssetTemplateContent('print', {})).not.toThrow();
     expect(() => validateReportAssetTemplateContent('semantic_model', { datasourceId: 1 })).not.toThrow();
   });
 
   it('rejects invalid widget and semantic-model snapshots', () => {
-    expect(() => validateReportAssetTemplateContent('widget', {
-      i: 'w1',
-      type: 'table',
-      metricId: 1,
-      options: {},
-    })).toThrow('模板内容无效');
+    expect(() =>
+      validateReportAssetTemplateContent('widget', {
+        i: 'w1',
+        type: 'table',
+        metricId: 1,
+        options: {},
+      }),
+    ).toThrow('模板内容无效');
     expect(() => validateReportAssetTemplateContent('semantic_model', {})).toThrow('模板内容无效');
   });
 });

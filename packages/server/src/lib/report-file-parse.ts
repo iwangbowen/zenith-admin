@@ -47,11 +47,16 @@ function parseCsvLine(line: string): string[] {
     const ch = line[i];
     if (inQuotes) {
       if (ch === '"') {
-        if (line[i + 1] === '"') { cur += '"'; i++; } else inQuotes = false;
+        if (line[i + 1] === '"') {
+          cur += '"';
+          i++;
+        } else inQuotes = false;
       } else cur += ch;
     } else if (ch === '"') inQuotes = true;
-    else if (ch === ',') { out.push(cur); cur = ''; }
-    else cur += ch;
+    else if (ch === ',') {
+      out.push(cur);
+      cur = '';
+    } else cur += ch;
   }
   out.push(cur);
   return out;
@@ -74,7 +79,17 @@ function parseCsv(text: string): ReportDataResult {
     });
     rows.push(row);
   }
-  return { columns: headers, fields: headers.map((name, index) => ({ name, label: headerInfo.labels[index] ?? name, type: 'string', source: 'inferred' as const })), rows, total: rows.length };
+  return {
+    columns: headers,
+    fields: headers.map((name, index) => ({
+      name,
+      label: headerInfo.labels[index] ?? name,
+      type: 'string',
+      source: 'inferred' as const,
+    })),
+    rows,
+    total: rows.length,
+  };
 }
 
 async function parseExcel(buffer: Buffer): Promise<ReportDataResult> {
@@ -104,7 +119,17 @@ async function parseExcel(buffer: Buffer): Promise<ReportDataResult> {
     }
     if (hasValue) rows.push(row);
   }
-  return { columns: headers, fields: headers.map((name, index) => ({ name, label: headerInfo.labels[index] ?? name, type: 'string', source: 'inferred' as const })), rows, total: rows.length };
+  return {
+    columns: headers,
+    fields: headers.map((name, index) => ({
+      name,
+      label: headerInfo.labels[index] ?? name,
+      type: 'string',
+      source: 'inferred' as const,
+    })),
+    rows,
+    total: rows.length,
+  };
 }
 
 /** 按文件名后缀分派解析；返回归一化结果 */

@@ -16,12 +16,21 @@ import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import logger from '../../lib/logger';
 
 import {
-  authenticateScimSource, ScimError, scimErrorBody, serviceProviderConfig,
-  listScimUsers, getScimUser, createScimUser, replaceScimUser, patchScimUser, deleteScimUser,
+  authenticateScimSource,
+  ScimError,
+  scimErrorBody,
+  serviceProviderConfig,
+  listScimUsers,
+  getScimUser,
+  createScimUser,
+  replaceScimUser,
+  patchScimUser,
+  deleteScimUser,
 } from '../../services/identity/directory-sync-scim.service';
 import { lazyService } from '../../lib/lazy-service';
 import type { CallbackHandleResult } from '../../services/identity/directory-sync-callbacks.service';
-const { getSourceByCallbackKey, handleDingTalkCallback, handleWeComCallback, handleWeComVerify, handleFeishuCallback } = lazyService(() => import('../../services/identity/directory-sync-callbacks.service'));
+const { getSourceByCallbackKey, handleDingTalkCallback, handleWeComCallback, handleWeComVerify, handleFeishuCallback } =
+  lazyService(() => import('../../services/identity/directory-sync-callbacks.service'));
 
 const router = new Hono();
 
@@ -46,7 +55,7 @@ function callbackQuery(c: Context) {
 // ─── 平台回调 ─────────────────────────────────────────────────────────────────
 // GET：企业微信保存回调配置时的 URL 验证（验签后回显解密的 echostr）
 router.get('/callbacks/:key', async (c) => {
-  const source = await getSourceByCallbackKey((c.req.param('key') ?? ''));
+  const source = await getSourceByCallbackKey(c.req.param('key') ?? '');
   if (!source) return c.text('', 404);
   if (source.type === 'wechat_work') {
     return respond(c, await handleWeComVerify(source, callbackQuery(c)));
@@ -56,7 +65,7 @@ router.get('/callbacks/:key', async (c) => {
 
 // POST：接收通讯录变更事件（含飞书 url_verification 与钉钉 check_url 握手）
 router.post('/callbacks/:key', async (c) => {
-  const source = await getSourceByCallbackKey((c.req.param('key') ?? ''));
+  const source = await getSourceByCallbackKey(c.req.param('key') ?? '');
   if (!source) return c.text('', 404);
   const rawBody = await c.req.raw.clone().text();
   if (rawBody.length > MAX_CALLBACK_BODY) return c.text('', 403);
@@ -109,44 +118,68 @@ async function scimJsonBody(c: Context): Promise<Record<string, unknown>> {
   }
 }
 
-router.get('/scim/:key/v2/ServiceProviderConfig', scim(async (c) => {
-  await authenticateScimSource((c.req.param('key') ?? ''), c.req.header('authorization'));
-  return c.json(serviceProviderConfig(), 200);
-}));
+router.get(
+  '/scim/:key/v2/ServiceProviderConfig',
+  scim(async (c) => {
+    await authenticateScimSource(c.req.param('key') ?? '', c.req.header('authorization'));
+    return c.json(serviceProviderConfig(), 200);
+  }),
+);
 
-router.get('/scim/:key/v2/Users', scim(async (c) => {
-  const source = await authenticateScimSource((c.req.param('key') ?? ''), c.req.header('authorization'));
-  return c.json(await listScimUsers(source, {
-    filter: c.req.query('filter'),
-    startIndex: c.req.query('startIndex') ? Number(c.req.query('startIndex')) : undefined,
-    count: c.req.query('count') ? Number(c.req.query('count')) : undefined,
-  }), 200);
-}));
+router.get(
+  '/scim/:key/v2/Users',
+  scim(async (c) => {
+    const source = await authenticateScimSource(c.req.param('key') ?? '', c.req.header('authorization'));
+    return c.json(
+      await listScimUsers(source, {
+        filter: c.req.query('filter'),
+        startIndex: c.req.query('startIndex') ? Number(c.req.query('startIndex')) : undefined,
+        count: c.req.query('count') ? Number(c.req.query('count')) : undefined,
+      }),
+      200,
+    );
+  }),
+);
 
-router.post('/scim/:key/v2/Users', scim(async (c) => {
-  const source = await authenticateScimSource((c.req.param('key') ?? ''), c.req.header('authorization'));
-  return c.json(await createScimUser(source, await scimJsonBody(c)), 201);
-}));
+router.post(
+  '/scim/:key/v2/Users',
+  scim(async (c) => {
+    const source = await authenticateScimSource(c.req.param('key') ?? '', c.req.header('authorization'));
+    return c.json(await createScimUser(source, await scimJsonBody(c)), 201);
+  }),
+);
 
-router.get('/scim/:key/v2/Users/:userId', scim(async (c) => {
-  const source = await authenticateScimSource((c.req.param('key') ?? ''), c.req.header('authorization'));
-  return c.json(await getScimUser(source, (c.req.param('userId') ?? '')), 200);
-}));
+router.get(
+  '/scim/:key/v2/Users/:userId',
+  scim(async (c) => {
+    const source = await authenticateScimSource(c.req.param('key') ?? '', c.req.header('authorization'));
+    return c.json(await getScimUser(source, c.req.param('userId') ?? ''), 200);
+  }),
+);
 
-router.put('/scim/:key/v2/Users/:userId', scim(async (c) => {
-  const source = await authenticateScimSource((c.req.param('key') ?? ''), c.req.header('authorization'));
-  return c.json(await replaceScimUser(source, (c.req.param('userId') ?? ''), await scimJsonBody(c)), 200);
-}));
+router.put(
+  '/scim/:key/v2/Users/:userId',
+  scim(async (c) => {
+    const source = await authenticateScimSource(c.req.param('key') ?? '', c.req.header('authorization'));
+    return c.json(await replaceScimUser(source, c.req.param('userId') ?? '', await scimJsonBody(c)), 200);
+  }),
+);
 
-router.patch('/scim/:key/v2/Users/:userId', scim(async (c) => {
-  const source = await authenticateScimSource((c.req.param('key') ?? ''), c.req.header('authorization'));
-  return c.json(await patchScimUser(source, (c.req.param('userId') ?? ''), await scimJsonBody(c)), 200);
-}));
+router.patch(
+  '/scim/:key/v2/Users/:userId',
+  scim(async (c) => {
+    const source = await authenticateScimSource(c.req.param('key') ?? '', c.req.header('authorization'));
+    return c.json(await patchScimUser(source, c.req.param('userId') ?? '', await scimJsonBody(c)), 200);
+  }),
+);
 
-router.delete('/scim/:key/v2/Users/:userId', scim(async (c) => {
-  const source = await authenticateScimSource((c.req.param('key') ?? ''), c.req.header('authorization'));
-  await deleteScimUser(source, (c.req.param('userId') ?? ''));
-  return c.body(null, 204);
-}));
+router.delete(
+  '/scim/:key/v2/Users/:userId',
+  scim(async (c) => {
+    const source = await authenticateScimSource(c.req.param('key') ?? '', c.req.header('authorization'));
+    await deleteScimUser(source, c.req.param('userId') ?? '');
+    return c.body(null, 204);
+  }),
+);
 
 export default router;

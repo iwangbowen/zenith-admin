@@ -20,12 +20,20 @@ import { parseRangeHeader, rangeNotSatisfiable, supportsRange, rangeContentHeade
 import { attachmentDisposition } from '../../lib/content-disposition';
 import { lazyService } from '../../lib/lazy-service';
 const { getRestrictedFileForRead } = lazyService(() => import('../../services/files/files.service'));
-const { checkAppUpdate, getLatestPublicRelease, registerArtifactDownload, reportAppReleaseEvent, resolvePublicArtifact } = lazyService(() => import('../../services/ops/app-releases.service'));
+const {
+  checkAppUpdate,
+  getLatestPublicRelease,
+  registerArtifactDownload,
+  reportAppReleaseEvent,
+  resolvePublicArtifact,
+} = lazyService(() => import('../../services/ops/app-releases.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 
 /** 提取设备标识：query 优先，其次自定义请求头 */
-function resolveDeviceId(c: { req: { query: (k: string) => string | undefined; header: (k: string) => string | undefined } }) {
+function resolveDeviceId(c: {
+  req: { query: (k: string) => string | undefined; header: (k: string) => string | undefined };
+}) {
   return c.req.query('deviceId') ?? c.req.header('x-device-id') ?? undefined;
 }
 
@@ -111,11 +119,6 @@ const downloadRoute = defineContractRoute(publicAppReleaseContract.download, {
   },
 });
 
-router.openapiRoutes([
-  checkRoute,
-  latestRoute,
-  reportEventRoute,
-  downloadRoute,
-] as const);
+router.openapiRoutes([checkRoute, latestRoute, reportEventRoute, downloadRoute] as const);
 
 export default router;

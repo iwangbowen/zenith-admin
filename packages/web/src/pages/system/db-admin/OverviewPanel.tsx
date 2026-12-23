@@ -1,7 +1,27 @@
 import { Button, Empty, Typography, Tag, Space } from '@douyinfe/semi-ui';
 import PageLoading from '@/components/PageLoading';
-import { BarChart, EmptyChart, chartOptions, makeBarSpec, useChartPalette, datumNumber, datumText, StatCard, StatGrid } from '@/components/charts';
-import { RefreshCw, Database, Table as TableIcon, Eye, KeyRound, Network, Activity, HardDrive, Server } from 'lucide-react';
+import {
+  BarChart,
+  EmptyChart,
+  chartOptions,
+  makeBarSpec,
+  useChartPalette,
+  datumNumber,
+  datumText,
+  StatCard,
+  StatGrid,
+} from '@/components/charts';
+import {
+  RefreshCw,
+  Database,
+  Table as TableIcon,
+  Eye,
+  KeyRound,
+  Network,
+  Activity,
+  HardDrive,
+  Server,
+} from 'lucide-react';
 import { useDbAdminOverview } from '@/hooks/queries/db-admin';
 import { formatUptime } from '@/utils/format';
 
@@ -32,9 +52,18 @@ export interface DbOverview {
   topTables: OverviewTopTable[];
 }
 
-const BAR_COLORS = ['#3b82f6', '#06b6d4', '#8b5cf6', '#10b981', '#f59e0b', '#ef4444', '#ec4899', '#14b8a6', '#6366f1', '#84cc16'];
-
-
+const BAR_COLORS = [
+  '#3b82f6',
+  '#06b6d4',
+  '#8b5cf6',
+  '#10b981',
+  '#f59e0b',
+  '#ef4444',
+  '#ec4899',
+  '#14b8a6',
+  '#6366f1',
+  '#84cc16',
+];
 
 export function OverviewPanel({ onSelectTable }: Readonly<{ onSelectTable?: (schema: string, name: string) => void }>) {
   const overviewQuery = useDbAdminOverview();
@@ -60,7 +89,9 @@ export function OverviewPanel({ onSelectTable }: Readonly<{ onSelectTable?: (sch
     categoryAxisWidth: 140,
     colorByDatum: (d) => datumText(d, '__fill') || BAR_COLORS[0],
     axis: { xLabel: (v) => `${v} MB` },
-    tooltip: { value: (_v, _name, d) => `${datumText(d, 'sizeText')} · 约 ${datumNumber(d, 'rowEstimate').toLocaleString()} 行` },
+    tooltip: {
+      value: (_v, _name, d) => `${datumText(d, 'sizeText')} · 约 ${datumNumber(d, 'rowEstimate').toLocaleString()} 行`,
+    },
   });
 
   function handleBarClick(full?: string) {
@@ -70,14 +101,15 @@ export function OverviewPanel({ onSelectTable }: Readonly<{ onSelectTable?: (sch
     }
   }
 
-  const connPercent = data && data.maxConnections > 0
-    ? Math.round((data.activeConnections / data.maxConnections) * 100)
-    : 0;
+  const connPercent =
+    data && data.maxConnections > 0 ? Math.round((data.activeConnections / data.maxConnections) * 100) : 0;
 
   return (
     <div style={{ height: '100%', overflow: 'auto', padding: 4 }}>
       <Space style={{ marginBottom: 12 }}>
-        <Button icon={<RefreshCw size={14} />} onClick={() => void overviewQuery.refetch()} loading={loading}>刷新</Button>
+        <Button icon={<RefreshCw size={14} />} onClick={() => void overviewQuery.refetch()} loading={loading}>
+          刷新
+        </Button>
         {data && (
           <Text type="tertiary" size="small">
             <Server size={13} style={{ verticalAlign: -2, marginRight: 4 }} />
@@ -87,15 +119,29 @@ export function OverviewPanel({ onSelectTable }: Readonly<{ onSelectTable?: (sch
         )}
       </Space>
 
-      {!data && (overviewQuery.isLoading ? <PageLoading inline /> : (
-        <Empty title={overviewQuery.isError ? '数据库概览加载失败' : '暂无数据'} />
-      ))}
+      {!data &&
+        (overviewQuery.isLoading ? (
+          <PageLoading inline />
+        ) : (
+          <Empty title={overviewQuery.isError ? '数据库概览加载失败' : '暂无数据'} />
+        ))}
 
       {data && (
         <>
           <StatGrid minItemWidth={170} style={{ marginBottom: 16 }}>
-            <StatCard icon={<HardDrive size={15} />} title="数据库大小" value={data.databaseSizeText} accent="#3b82f6" />
-            <StatCard icon={<TableIcon size={15} />} title="表" value={data.tableCount} sub={`约 ${data.totalRowEstimate.toLocaleString()} 行`} accent="#10b981" />
+            <StatCard
+              icon={<HardDrive size={15} />}
+              title="数据库大小"
+              value={data.databaseSizeText}
+              accent="#3b82f6"
+            />
+            <StatCard
+              icon={<TableIcon size={15} />}
+              title="表"
+              value={data.tableCount}
+              sub={`约 ${data.totalRowEstimate.toLocaleString()} 行`}
+              accent="#10b981"
+            />
             <StatCard icon={<Eye size={15} />} title="视图 / 物化视图" value={data.viewCount} accent="#8b5cf6" />
             <StatCard icon={<KeyRound size={15} />} title="索引" value={data.indexCount} accent="#f59e0b" />
             <StatCard icon={<Network size={15} />} title="Schema" value={data.schemaCount} accent="#06b6d4" />
@@ -124,7 +170,9 @@ export function OverviewPanel({ onSelectTable }: Readonly<{ onSelectTable?: (sch
               />
             )}
             <div style={{ marginTop: 8 }}>
-              <Text type="tertiary" size="small">提示：点击柱状图或纵轴标签可跳转到对应表</Text>
+              <Text type="tertiary" size="small">
+                提示：点击柱状图或纵轴标签可跳转到对应表
+              </Text>
             </div>
           </div>
         </>
@@ -136,7 +184,21 @@ export function OverviewPanel({ onSelectTable }: Readonly<{ onSelectTable?: (sch
 OverviewPanel.displayName = 'OverviewPanel';
 
 export function KindTag({ kind }: Readonly<{ kind: 'table' | 'view' | 'matview' }>) {
-  if (kind === 'view') return <Tag size="small" color="violet">视图</Tag>;
-  if (kind === 'matview') return <Tag size="small" color="purple">物化视图</Tag>;
-  return <Tag size="small" color="blue">表</Tag>;
+  if (kind === 'view')
+    return (
+      <Tag size="small" color="violet">
+        视图
+      </Tag>
+    );
+  if (kind === 'matview')
+    return (
+      <Tag size="small" color="purple">
+        物化视图
+      </Tag>
+    );
+  return (
+    <Tag size="small" color="blue">
+      表
+    </Tag>
+  );
 }

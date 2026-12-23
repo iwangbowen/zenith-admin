@@ -62,7 +62,7 @@ function buildHierarchicalTree(
   const childDeptIds = new Map<number, number[]>();
   const rootDeptIds: number[] = [];
 
-    departments.forEach((d) => {
+  departments.forEach((d) => {
     const parent = d.parentId && deptMap.has(d.parentId) ? d.parentId : 0;
     if (parent) {
       if (!childDeptIds.has(parent)) childDeptIds.set(parent, []);
@@ -88,9 +88,7 @@ function buildHierarchicalTree(
   function buildDeptNode(deptId: number): DeptTreeNode | null {
     const dept = deptMap.get(deptId);
     if (!dept) return null;
-    const childDepts = (childDeptIds.get(deptId) ?? [])
-      .map(buildDeptNode)
-      .filter((n): n is DeptTreeNode => n !== null);
+    const childDepts = (childDeptIds.get(deptId) ?? []).map(buildDeptNode).filter((n): n is DeptTreeNode => n !== null);
     const deptUsers = usersByDept.get(deptId) ?? [];
     const children: Array<DeptTreeNode | TransferDataItem> = [...childDepts, ...deptUsers];
     return { key: `dept-${deptId}`, value: `dept-${deptId}`, label: dept.name, disabled: true as const, children };
@@ -105,7 +103,13 @@ function buildHierarchicalTree(
   // Users with no matched department
   const noDeptUsers = users.filter((u) => !assignedUserIds.has(u.value));
   if (noDeptUsers.length > 0) {
-result.push({ key: 'dept-none', value: 'dept-none', label: '无部门', disabled: true as const, children: noDeptUsers });
+    result.push({
+      key: 'dept-none',
+      value: 'dept-none',
+      label: '无部门',
+      disabled: true as const,
+      children: noDeptUsers,
+    });
   }
 
   return result;
@@ -137,12 +141,7 @@ function buildFlatTree(users: TransferDataItem[]): DeptTreeNode[] {
  * 用户穿梭框选择器，展示头像、昵称、账号和部门名称。
  * 支持两种视图：扁平列表 / 部门树形（可传入 departments 显示真实多级层级）。
  */
-export function UserTransferSelect({
-  dataSource,
-  value,
-  onChange,
-  departments,
-}: Readonly<UserTransferSelectProps>) {
+export function UserTransferSelect({ dataSource, value, onChange, departments }: Readonly<UserTransferSelectProps>) {
   const [viewMode, setViewMode] = useState<ViewMode>('flat');
   // 拼音词典就绪后重渲染，补上已输入关键字的拼音命中
   usePinyinReady();
@@ -163,7 +162,10 @@ export function UserTransferSelect({
   );
 
   // ─── 扁平模式过滤（子串 + 拼音首字母 / 全拼） ─────────────────────────────
-  const filter = (input: string, item: { _username?: string; label?: string; _departmentName?: string | null; [key: string]: unknown }) => {
+  const filter = (
+    input: string,
+    item: { _username?: string; label?: string; _departmentName?: string | null; [key: string]: unknown },
+  ) => {
     return (
       textMatches(item._username ?? '', input) ||
       textMatches(item.label ?? '', input) ||
@@ -185,14 +187,33 @@ export function UserTransferSelect({
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, flex: 1, minWidth: 0 }}>
           <UserAvatar name={item.label} avatar={item._avatar} size={32} semiSize="small" style={{ flexShrink: 0 }} />
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div title={`${item.label} ${item._username}`} style={{ fontSize: 14, lineHeight: '20px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            <div
+              title={`${item.label} ${item._username}`}
+              style={{
+                fontSize: 14,
+                lineHeight: '20px',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+              }}
+            >
               {item.label}
               <span style={{ fontSize: 12, color: 'var(--semi-color-text-2)', marginLeft: 4, fontWeight: 400 }}>
                 {item._username}
               </span>
             </div>
             {item._departmentName && (
-              <div title={item._departmentName} style={{ fontSize: 12, lineHeight: '16px', color: 'var(--semi-color-text-2)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              <div
+                title={item._departmentName}
+                style={{
+                  fontSize: 12,
+                  lineHeight: '16px',
+                  color: 'var(--semi-color-text-2)',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  whiteSpace: 'nowrap',
+                }}
+              >
                 {item._departmentName}
               </div>
             )}
@@ -206,23 +227,54 @@ export function UserTransferSelect({
   const renderSelectedItem = (item: SelectedItem) => (
     <div
       key={item.key}
-      style={{ height: 52, boxSizing: 'border-box', display: 'flex', alignItems: 'center', padding: '0 12px', gap: 10, justifyContent: 'space-between' }}
+      style={{
+        height: 52,
+        boxSizing: 'border-box',
+        display: 'flex',
+        alignItems: 'center',
+        padding: '0 12px',
+        gap: 10,
+        justifyContent: 'space-between',
+      }}
     >
       <UserAvatar name={item.label} avatar={item._avatar} size={32} semiSize="small" style={{ flexShrink: 0 }} />
       <div style={{ flex: 1, minWidth: 0 }}>
-        <div title={`${item.label} ${item._username}`} style={{ fontSize: 14, lineHeight: '20px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+        <div
+          title={`${item.label} ${item._username}`}
+          style={{
+            fontSize: 14,
+            lineHeight: '20px',
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+            whiteSpace: 'nowrap',
+          }}
+        >
           {item.label}
           <span style={{ fontSize: 12, color: 'var(--semi-color-text-2)', marginLeft: 4, fontWeight: 400 }}>
             {item._username}
           </span>
         </div>
         {item._departmentName && (
-          <div title={item._departmentName} style={{ fontSize: 12, lineHeight: '16px', color: 'var(--semi-color-text-2)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+          <div
+            title={item._departmentName}
+            style={{
+              fontSize: 12,
+              lineHeight: '16px',
+              color: 'var(--semi-color-text-2)',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
+            }}
+          >
             {item._departmentName}
           </div>
         )}
       </div>
-      <X size={14} onClick={item.onRemove} style={{ cursor: 'pointer', color: 'var(--semi-color-text-2)', flexShrink: 0 }} />
+      <X
+        size={14}
+        onClick={item.onRemove}
+        style={{ cursor: 'pointer', color: 'var(--semi-color-text-2)', flexShrink: 0 }}
+      />
     </div>
   );
 
@@ -236,38 +288,46 @@ export function UserTransferSelect({
   );
 
   // ─── 树形模式 - 搜索过滤（仅叶节点，子串 + 拼音） ─────────────────────────
-  const filterTreeNode = useCallback(
-    (inputValue: string, treeNode: Record<string, unknown>) => {
-      const item = treeNode as Partial<TransferDataItem>;
-      if (!item._username) return false; // 部门节点不直接匹配
-      return (
-        textMatches(item._username, inputValue) ||
-        textMatches(item.label ?? '', inputValue) ||
-        textMatches(item._departmentName ?? '', inputValue)
-      );
-    },
-    [],
-  );
+  const filterTreeNode = useCallback((inputValue: string, treeNode: Record<string, unknown>) => {
+    const item = treeNode as Partial<TransferDataItem>;
+    if (!item._username) return false; // 部门节点不直接匹配
+    return (
+      textMatches(item._username, inputValue) ||
+      textMatches(item.label ?? '', inputValue) ||
+      textMatches(item._departmentName ?? '', inputValue)
+    );
+  }, []);
 
   // ─── 树形模式 - 节点标签渲染 ──────────────────────────────────
-  const renderTreeLabel = useCallback(
-    (label: React.ReactNode, nodeData: Record<string, unknown>) => {
-      const item = nodeData as Partial<TransferDataItem>;
-      if (!item._username) {
-        return <span className="user-transfer-select__text" title={item.label} style={{ fontSize: 13, fontWeight: 500 }}>{label}</span>;
-      }
+  const renderTreeLabel = useCallback((label: React.ReactNode, nodeData: Record<string, unknown>) => {
+    const item = nodeData as Partial<TransferDataItem>;
+    if (!item._username) {
       return (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
-          <UserAvatar name={item.label ?? ''} avatar={item._avatar} size={24} semiSize="extra-small" style={{ flexShrink: 0 }} />
-          <span className="user-transfer-select__text" title={`${item.label ?? ''} ${item._username}`} style={{ fontSize: 14 }}>
-            {item.label}
-            <span style={{ fontSize: 12, color: 'var(--semi-color-text-2)', marginLeft: 4 }}>{item._username}</span>
-          </span>
-        </div>
+        <span className="user-transfer-select__text" title={item.label} style={{ fontSize: 13, fontWeight: 500 }}>
+          {label}
+        </span>
       );
-    },
-    [],
-  );
+    }
+    return (
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+        <UserAvatar
+          name={item.label ?? ''}
+          avatar={item._avatar}
+          size={24}
+          semiSize="extra-small"
+          style={{ flexShrink: 0 }}
+        />
+        <span
+          className="user-transfer-select__text"
+          title={`${item.label ?? ''} ${item._username}`}
+          style={{ fontSize: 14 }}
+        >
+          {item.label}
+          <span style={{ fontSize: 12, color: 'var(--semi-color-text-2)', marginLeft: 4 }}>{item._username}</span>
+        </span>
+      </div>
+    );
+  }, []);
 
   const sharedProps = {
     className: 'user-transfer-select',

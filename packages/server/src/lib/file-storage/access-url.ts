@@ -82,17 +82,23 @@ export function isPublicAccessAllowed(file: FileUrlSource, config: FileStorageCo
   if (file.visibility === 'restricted') return false;
   switch (config.accessStrategy) {
     case 'public-object':
-      return (file.objectAcl === 'public-read' || file.objectAcl === 'public-read-write')
-        && file.publicAccess === true
-        && bucketPublicBlockAllows(config);
+      return (
+        (file.objectAcl === 'public-read' || file.objectAcl === 'public-read-write') &&
+        file.publicAccess === true &&
+        bucketPublicBlockAllows(config)
+      );
     case 'public-bucket':
-      return file.publicAccess === true
-        && (config.bucketAcl === 'public-read' || config.bucketAcl === 'public-read-write')
-        && bucketPublicBlockAllows(config);
+      return (
+        file.publicAccess === true &&
+        (config.bucketAcl === 'public-read' || config.bucketAcl === 'public-read-write') &&
+        bucketPublicBlockAllows(config)
+      );
     case 'public-domain':
-      return Boolean(config.publicBaseUrl?.trim())
-        || (config.provider === 'kodo' && Boolean(config.kodoEndpoint))
-        || (config.provider === 'sftp' && Boolean(config.sftpBaseUrl));
+      return (
+        Boolean(config.publicBaseUrl?.trim()) ||
+        (config.provider === 'kodo' && Boolean(config.kodoEndpoint)) ||
+        (config.provider === 'sftp' && Boolean(config.sftpBaseUrl))
+      );
     default:
       return false;
   }
@@ -108,15 +114,18 @@ export function resolvePublicAccess(
 ): boolean {
   switch (config.accessStrategy) {
     case 'public-object':
-      return (objectAcl === 'public-read' || objectAcl === 'public-read-write')
-        && bucketPublicBlockAllows(config);
+      return (objectAcl === 'public-read' || objectAcl === 'public-read-write') && bucketPublicBlockAllows(config);
     case 'public-bucket':
-      return (config.bucketAcl === 'public-read' || config.bucketAcl === 'public-read-write')
-        && bucketPublicBlockAllows(config);
+      return (
+        (config.bucketAcl === 'public-read' || config.bucketAcl === 'public-read-write') &&
+        bucketPublicBlockAllows(config)
+      );
     case 'public-domain':
-      return Boolean(config.publicBaseUrl?.trim())
-        || (config.provider === 'kodo' && Boolean(config.kodoEndpoint))
-        || (config.provider === 'sftp' && Boolean(config.sftpBaseUrl));
+      return (
+        Boolean(config.publicBaseUrl?.trim()) ||
+        (config.provider === 'kodo' && Boolean(config.kodoEndpoint)) ||
+        (config.provider === 'sftp' && Boolean(config.sftpBaseUrl))
+      );
     default:
       return false;
   }
@@ -149,58 +158,124 @@ export async function createDirectPartTarget(
       return createKodoDirectPartTarget(config, objectKey, uploadId, partNumber, expirySeconds);
     case 'oss': {
       const url = createOssClient(config).signatureUrl(objectKey, {
-        method: 'PUT', expires: expirySeconds, subResource: query,
+        method: 'PUT',
+        expires: expirySeconds,
+        subResource: query,
       });
       return { url, method: 'PUT', expiresAt };
     }
     case 's3': {
       const { UploadPartCommand } = loadS3();
-      const url = await loadS3Presigner().getSignedUrl(createS3Client(config), new UploadPartCommand({
-        Bucket: config.s3Bucket!, Key: objectKey, UploadId: uploadId, PartNumber: partNumber,
-      }), { expiresIn: expirySeconds });
+      const url = await loadS3Presigner().getSignedUrl(
+        createS3Client(config),
+        new UploadPartCommand({
+          Bucket: config.s3Bucket!,
+          Key: objectKey,
+          UploadId: uploadId,
+          PartNumber: partNumber,
+        }),
+        { expiresIn: expirySeconds },
+      );
       return { url, method: 'PUT', expiresAt };
     }
     case 'cos': {
       const cos = createCosClient(config);
       const url = await new Promise<string>((resolve, reject) => {
-        cos.getObjectUrl({ Bucket: config.cosBucket!, Region: config.cosRegion!, Key: objectKey,
-          Sign: false, Method: 'PUT', Query: query,
-        }, (err, data) => (err ? reject(err instanceof Error ? err : new Error(String(err))) : resolve(data.Url)));
+        cos.getObjectUrl(
+          {
+            Bucket: config.cosBucket!,
+            Region: config.cosRegion!,
+            Key: objectKey,
+            Sign: false,
+            Method: 'PUT',
+            Query: query,
+          },
+          (err, data) => (err ? reject(err instanceof Error ? err : new Error(String(err))) : resolve(data.Url)),
+        );
       });
       const auth = cos.getAuth({
-        Bucket: config.cosBucket!, Region: config.cosRegion!, Key: objectKey,
-        Method: 'PUT', Expires: expirySeconds, Query: query,
+        Bucket: config.cosBucket!,
+        Region: config.cosRegion!,
+        Key: objectKey,
+        Method: 'PUT',
+        Expires: expirySeconds,
+        Query: query,
       });
       const signedUrl = new URL(url);
       for (const [key, value] of new URLSearchParams(auth)) signedUrl.searchParams.set(key, value);
       return { url: signedUrl.toString(), method: 'PUT', expiresAt };
     }
     case 'obs': {
-      const obs = createObsClient(config) as ObsClientType & { createSignedUrlSync(params: Record<string, unknown>): { SignedUrl: string } };
-      const url = obs.createSignedUrlSync({ Method: 'PUT', Bucket: config.obsBucket!, Key: objectKey,
-        Expires: expirySeconds, QueryParams: query }).SignedUrl;
+      const obs = createObsClient(config) as ObsClientType & {
+        createSignedUrlSync(params: Record<string, unknown>): { SignedUrl: string };
+      };
+      const url = obs.createSignedUrlSync({
+        Method: 'PUT',
+        Bucket: config.obsBucket!,
+        Key: objectKey,
+        Expires: expirySeconds,
+        QueryParams: query,
+      }).SignedUrl;
       return { url, method: 'PUT', expiresAt };
     }
     case 'azure': {
       const blob = createAzureBlobClient(config).getBlockBlobClient(objectKey);
-      const url = new URL(await blob.generateSasUrl({ permissions: loadAzureBlob().BlobSASPermissions.parse('cw'), expiresOn: expiresAt }));
+      const url = new URL(
+        await blob.generateSasUrl({
+          permissions: loadAzureBlob().BlobSASPermissions.parse('cw'),
+          expiresOn: expiresAt,
+        }),
+      );
       url.searchParams.set('comp', 'block');
       url.searchParams.set('blockid', makeAzureBlockId(partNumber));
-      return { url: url.toString(), method: 'PUT', headers: { 'x-ms-version': '2021-12-02' }, partTag: makeAzureBlockId(partNumber), expiresAt };
+      return {
+        url: url.toString(),
+        method: 'PUT',
+        headers: { 'x-ms-version': '2021-12-02' },
+        partTag: makeAzureBlockId(partNumber),
+        expiresAt,
+      };
     }
     case 'bos': {
       const timestamp = Math.floor(Date.now() / 1000);
       const client = createBosClient(config) as unknown as {
-        generatePresignedUrl(bucket: string, key: string, timestamp: number, expiry: number, headers: Record<string, string>, params: Record<string, string>, headersToSign: string[]): string;
+        generatePresignedUrl(
+          bucket: string,
+          key: string,
+          timestamp: number,
+          expiry: number,
+          headers: Record<string, string>,
+          params: Record<string, string>,
+          headersToSign: string[],
+        ): string;
       };
-      const url = new URL(client.generatePresignedUrl(config.bosBucket!, objectKey, timestamp, expirySeconds, {}, query, ['host']));
+      const url = new URL(
+        client.generatePresignedUrl(config.bosBucket!, objectKey, timestamp, expirySeconds, {}, query, ['host']),
+      );
       url.searchParams.delete('authorization');
       const signedParams = Object.fromEntries(url.searchParams.entries());
-      const Auth = require('@baiducloud/sdk/src/auth') as new (ak: string, sk: string) => {
-        generateAuthorization(method: string, resource: string, params: Record<string, string>, headers: Record<string, string>, timestamp: number, expiry: number): string;
+      const Auth = require('@baiducloud/sdk/src/auth') as new (
+        ak: string,
+        sk: string,
+      ) => {
+        generateAuthorization(
+          method: string,
+          resource: string,
+          params: Record<string, string>,
+          headers: Record<string, string>,
+          timestamp: number,
+          expiry: number,
+        ): string;
       };
       const auth = new Auth(config.bosAccessKeyId!, config.bosSecretAccessKey!);
-      const signature = auth.generateAuthorization('PUT', url.pathname, signedParams, { Host: url.host }, timestamp, expirySeconds);
+      const signature = auth.generateAuthorization(
+        'PUT',
+        url.pathname,
+        signedParams,
+        { Host: url.host },
+        timestamp,
+        expirySeconds,
+      );
       url.searchParams.set('authorization', signature);
       return { url: url.toString(), method: 'PUT', expiresAt };
     }
@@ -255,14 +330,22 @@ export async function headStoredObject(config: FileStorageConfigRow, objectKey: 
     }
     case 'obs': {
       const obs = createObsClient(config) as ObsClientType & {
-        getObjectMetadata(params: Record<string, unknown>, cb: (err: unknown, result: { InterfaceResult?: { ContentLength?: number; ContentType?: string; ETag?: string } }) => void): void;
+        getObjectMetadata(
+          params: Record<string, unknown>,
+          cb: (
+            err: unknown,
+            result: { InterfaceResult?: { ContentLength?: number; ContentType?: string; ETag?: string } },
+          ) => void,
+        ): void;
       };
-      const result = await new Promise<{ ContentLength?: number; ContentType?: string; ETag?: string }>((resolve, reject) => {
-        obs.getObjectMetadata({ Bucket: config.obsBucket!, Key: objectKey }, (err, data) => {
-          if (err) reject(err instanceof Error ? err : new Error(String(err)));
-          else resolve(data.InterfaceResult ?? {});
-        });
-      });
+      const result = await new Promise<{ ContentLength?: number; ContentType?: string; ETag?: string }>(
+        (resolve, reject) => {
+          obs.getObjectMetadata({ Bucket: config.obsBucket!, Key: objectKey }, (err, data) => {
+            if (err) reject(err instanceof Error ? err : new Error(String(err)));
+            else resolve(data.InterfaceResult ?? {});
+          });
+        },
+      );
       return {
         size: Number(result.ContentLength ?? 0),
         mimeType: result.ContentType ?? null,
@@ -310,7 +393,7 @@ export async function headStoredObject(config: FileStorageConfigRow, objectKey: 
     }
     case 'sftp': {
       const remotePath = [config.sftpRootPath?.replace(/\/+$/, ''), ...objectKey.split('/')].filter(Boolean).join('/');
-      const stat = await sftpOperation(config, (client) => client.stat(remotePath)) as { size?: number };
+      const stat = (await sftpOperation(config, (client) => client.stat(remotePath))) as { size?: number };
       return { size: Number(stat.size ?? 0), mimeType: null, etag: null };
     }
     default:
@@ -339,10 +422,13 @@ export async function applyObjectAcl(
     case 'cos': {
       const cos = createCosClient(config);
       await new Promise<void>((resolve, reject) => {
-        cos.putObjectAcl({ Bucket: config.cosBucket!, Region: config.cosRegion!, Key: objectKey, ACL: acl as never }, (err) => {
-          if (err) reject(err instanceof Error ? err : new Error(String(err)));
-          else resolve();
-        });
+        cos.putObjectAcl(
+          { Bucket: config.cosBucket!, Region: config.cosRegion!, Key: objectKey, ACL: acl as never },
+          (err) => {
+            if (err) reject(err instanceof Error ? err : new Error(String(err)));
+            else resolve();
+          },
+        );
       });
       return;
     }
@@ -443,18 +529,28 @@ export async function presignObjectUrl(
       const client = createS3Client(config);
       const { GetObjectCommand } = loadS3();
       const { getSignedUrl } = loadS3Presigner();
-      return getSignedUrl(client, new GetObjectCommand({
-        Bucket: config.s3Bucket!,
-        Key: objectKey,
-        ...(contentDisposition ? { ResponseContentDisposition: contentDisposition } : {}),
-      }), { expiresIn: expirySeconds });
+      return getSignedUrl(
+        client,
+        new GetObjectCommand({
+          Bucket: config.s3Bucket!,
+          Key: objectKey,
+          ...(contentDisposition ? { ResponseContentDisposition: contentDisposition } : {}),
+        }),
+        { expiresIn: expirySeconds },
+      );
     }
     case 'cos': {
       const cos = createCosClient(config);
       return new Promise<string>((resolve, reject) => {
         cos.getObjectUrl(
-          { Bucket: config.cosBucket!, Region: config.cosRegion!, Key: objectKey, Sign: true, Expires: expirySeconds,
-            ...(contentDisposition ? { Query: { 'response-content-disposition': contentDisposition } } : {}) },
+          {
+            Bucket: config.cosBucket!,
+            Region: config.cosRegion!,
+            Key: objectKey,
+            Sign: true,
+            Expires: expirySeconds,
+            ...(contentDisposition ? { Query: { 'response-content-disposition': contentDisposition } } : {}),
+          },
           (err, data) => (err ? reject(err instanceof Error ? err : new Error(String(err))) : resolve(data.Url)),
         );
       });
@@ -463,8 +559,13 @@ export async function presignObjectUrl(
       const obs = createObsClient(config) as ObsClientType & {
         createSignedUrlSync(params: Record<string, unknown>): { SignedUrl: string };
       };
-      return obs.createSignedUrlSync({ Method: 'GET', Bucket: config.obsBucket!, Key: objectKey, Expires: expirySeconds,
-        ...(contentDisposition ? { QueryParams: { 'response-content-disposition': contentDisposition } } : {}) }).SignedUrl;
+      return obs.createSignedUrlSync({
+        Method: 'GET',
+        Bucket: config.obsBucket!,
+        Key: objectKey,
+        Expires: expirySeconds,
+        ...(contentDisposition ? { QueryParams: { 'response-content-disposition': contentDisposition } } : {}),
+      }).SignedUrl;
     }
     case 'kodo': {
       const domain = config.publicBaseUrl || config.kodoEndpoint;
@@ -475,7 +576,11 @@ export async function presignObjectUrl(
       const key = contentDisposition
         ? `${encodeObjectKey(objectKey)}?${new URLSearchParams({ 'response-content-disposition': contentDisposition })}`
         : objectKey;
-      return bucketManager.privateDownloadUrl(`${scheme}://${host}`, key, Math.floor(Date.now() / 1000) + expirySeconds);
+      return bucketManager.privateDownloadUrl(
+        `${scheme}://${host}`,
+        key,
+        Math.floor(Date.now() / 1000) + expirySeconds,
+      );
     }
     case 'bos': {
       // BOS 自有域名忽略 responseContentDisposition。显式下载由调用方使用代理响应。
@@ -517,7 +622,11 @@ export async function resolveFileAccessUrl(
 ): Promise<FileAccessUrlResult> {
   const effective = withFileBucket(file, config);
   const disposition = options?.contentDisposition;
-  const proxy = { url: buildManagedFileProxyUrl(file.id, Boolean(disposition)), strategy: 'proxy' as const, expiresAt: null };
+  const proxy = {
+    url: buildManagedFileProxyUrl(file.id, Boolean(disposition)),
+    strategy: 'proxy' as const,
+    expiresAt: null,
+  };
   if (file.visibility === 'restricted') return proxy;
   const strategy = config.accessStrategy;
   if (!disposition && strategy.startsWith('public-') && isPublicAccessAllowed(file, config)) {
@@ -530,7 +639,9 @@ export async function resolveFileAccessUrl(
       const url = await presignObjectUrl(effective, file.objectKey, expirySeconds, disposition);
       if (url) return { url, strategy: 'presigned', expiresAt: new Date(Date.now() + expirySeconds * 1000) };
     } catch (err) {
-      logger.warn(`文件直链签名失败，降级为服务端代理（file=${file.id} provider=${file.provider}）: ${err instanceof Error ? err.message : String(err)}`);
+      logger.warn(
+        `文件直链签名失败，降级为服务端代理（file=${file.id} provider=${file.provider}）: ${err instanceof Error ? err.message : String(err)}`,
+      );
     }
   }
   return proxy;
@@ -543,14 +654,22 @@ export async function resolveFileAccessUrl(
  */
 export function extractBucketName(config: FileStorageConfigRow): string | null {
   switch (config.provider) {
-    case 'oss': return config.ossBucket ?? null;
-    case 's3': return config.s3Bucket ?? null;
-    case 'cos': return config.cosBucket ?? null;
-    case 'obs': return config.obsBucket ?? null;
-    case 'kodo': return config.kodoBucket ?? null;
-    case 'bos': return config.bosBucket ?? null;
-    case 'azure': return config.azureContainerName ?? null;
-    default: return null;
+    case 'oss':
+      return config.ossBucket ?? null;
+    case 's3':
+      return config.s3Bucket ?? null;
+    case 'cos':
+      return config.cosBucket ?? null;
+    case 'obs':
+      return config.obsBucket ?? null;
+    case 'kodo':
+      return config.kodoBucket ?? null;
+    case 'bos':
+      return config.bosBucket ?? null;
+    case 'azure':
+      return config.azureContainerName ?? null;
+    default:
+      return null;
   }
 }
 
@@ -558,16 +677,27 @@ export function extractBucketName(config: FileStorageConfigRow): string | null {
  * 用文件记录中快照的 bucketName 覆盖 config 里对应 provider 的 bucket 字段，
  * 返回一个不影响原 config 的浅拷贝。对 local / sftp 或无快照的旧记录直接返回原 config。
  */
-export function withFileBucket(file: { bucketName?: string | null; provider: string }, config: FileStorageConfigRow): FileStorageConfigRow {
+export function withFileBucket(
+  file: { bucketName?: string | null; provider: string },
+  config: FileStorageConfigRow,
+): FileStorageConfigRow {
   if (!file.bucketName) return config;
   switch (config.provider) {
-    case 'oss': return { ...config, ossBucket: file.bucketName };
-    case 's3': return { ...config, s3Bucket: file.bucketName };
-    case 'cos': return { ...config, cosBucket: file.bucketName };
-    case 'obs': return { ...config, obsBucket: file.bucketName };
-    case 'kodo': return { ...config, kodoBucket: file.bucketName };
-    case 'bos': return { ...config, bosBucket: file.bucketName };
-    case 'azure': return { ...config, azureContainerName: file.bucketName };
-    default: return config;
+    case 'oss':
+      return { ...config, ossBucket: file.bucketName };
+    case 's3':
+      return { ...config, s3Bucket: file.bucketName };
+    case 'cos':
+      return { ...config, cosBucket: file.bucketName };
+    case 'obs':
+      return { ...config, obsBucket: file.bucketName };
+    case 'kodo':
+      return { ...config, kodoBucket: file.bucketName };
+    case 'bos':
+      return { ...config, bosBucket: file.bucketName };
+    case 'azure':
+      return { ...config, azureContainerName: file.bucketName };
+    default:
+      return config;
   }
 }

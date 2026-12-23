@@ -21,7 +21,7 @@ type BindValue = string | number | boolean | Date | null;
 export function transactionStatement<Key extends string>(parts: TemplateStringsArray, ...keys: Key[]) {
   const text = parts.reduce((query, part, index) => `${query}$${index}${part}`);
   return async (tx: DbTransaction, values: Record<Key, BindValue>): Promise<void> => {
-    const params = keys.map(key => values[key]);
+    const params = keys.map((key) => values[key]);
     const driver = drivers.get(tx);
     if (driver) await driver.unsafe(text, params, { prepare: true });
     else await tx.execute(sql(parts, ...params));

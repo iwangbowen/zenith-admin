@@ -19,9 +19,22 @@ import { db, pgClient } from '../../db';
 import { applyReadonlyTransactionGuards } from '../../lib/db-readonly-role';
 import logger from '../../lib/logger';
 import { assertNoDangerousSqlFunctions } from '../../lib/report-sql-safety';
-import { QUERY_TIMEOUT, assertIdent, assertWritableTableName, getTableStructure, quoteIdent, type QueryResult, type TableStructure } from './schema-browse';
+import {
+  QUERY_TIMEOUT,
+  assertIdent,
+  assertWritableTableName,
+  getTableStructure,
+  quoteIdent,
+  type QueryResult,
+  type TableStructure,
+} from './schema-browse';
 import { buildQueryResult, csvEscape, recordHistory, runReadOnly, serializeCell } from './history';
-import { consoleCsvColumnType, consoleQueryParsers, createConsoleJsonRowSerializer, readConsoleColumns } from './console-values';
+import {
+  consoleCsvColumnType,
+  consoleQueryParsers,
+  createConsoleJsonRowSerializer,
+  readConsoleColumns,
+} from './console-values';
 
 /** 运行中查询的 backend pid 注册表：queryId -> pid，用于取消 */
 const runningQueries = new Map<string, number>();
@@ -32,7 +45,8 @@ function isPaginatableSelect(trimmed: string): boolean {
   return /^(select|with)\b/i.test(trimmed);
 }
 
-const CONSOLE_READONLY_MESSAGE = 'SQL 控制台为只读模式，仅允许 SELECT / WITH / EXPLAIN / SHOW 等查询语句；如需修改数据，请在表浏览中编辑';
+const CONSOLE_READONLY_MESSAGE =
+  'SQL 控制台为只读模式，仅允许 SELECT / WITH / EXPLAIN / SHOW 等查询语句；如需修改数据，请在表浏览中编辑';
 
 /**
  * 控制台只读闸门：先拦截危险函数（含引号 / Unicode 转义绕过），再要求每条语句都以查询关键字开头。
@@ -64,19 +78,21 @@ const resolvedTypeNameCache = new Map<number, string>();
 /** 把结果列中的 oid:N 占位解析为 pg_type 里的真实类型名（如自定义枚举名） */
 async function resolveOidTypeNames(columns: QueryResult['columns']): Promise<void> {
   const pattern = /^oid:(\d+)$/;
-  const oids = [...new Set(
-    columns
-      .map((c) => pattern.exec(c.dataType)?.[1])
-      .filter((v): v is string => !!v)
-      .map(Number),
-  )];
+  const oids = [
+    ...new Set(
+      columns
+        .map((c) => pattern.exec(c.dataType)?.[1])
+        .filter((v): v is string => !!v)
+        .map(Number),
+    ),
+  ];
   const missing = oids.filter((oid) => !resolvedTypeNameCache.has(oid));
   if (missing.length > 0) {
     try {
       // oid 均来自 ^oid:(\d+)$ 提取的安全整数，可直接内联，避免数组参数的类型推断问题
-      const rows = await db.execute(
+      const rows = (await db.execute(
         sql.raw(`SELECT oid::int AS oid, typname FROM pg_type WHERE oid IN (${missing.join(',')})`),
-      ) as unknown as Array<{ oid: number; typname: string }>;
+      )) as unknown as Array<{ oid: number; typname: string }>;
       for (const row of rows) resolvedTypeNameCache.set(Number(row.oid), row.typname);
     } catch (err) {
       logger.warn('解析 pg_type 类型名失败', { err: err instanceof Error ? err.message : err });
@@ -112,8 +128,15 @@ export async function executeReadonlyQuery(sqlText: string, options: QueryOption
   let success = false;
   let errorMessage: string | null = null;
   let result: QueryResult = {
-    columns: [], rows: [], rowCount: 0, durationMs: 0, truncated: false,
-    paginated: false, total: null, page: null, pageSize: null,
+    columns: [],
+    rows: [],
+    rowCount: 0,
+    durationMs: 0,
+    truncated: false,
+    paginated: false,
+    total: null,
+    page: null,
+    pageSize: null,
   };
 
   try {
@@ -129,7 +152,9 @@ export async function executeReadonlyQuery(sqlText: string, options: QueryOption
       if (wantPagination) {
         const offset = (page! - 1) * pageSize!;
         const [listRows, countRows] = await Promise.all([
-          tx.unsafe(`SELECT * FROM (${trimmed}) AS _sub LIMIT ${pageSize} OFFSET ${offset}`).parsers(consoleQueryParsers),
+          tx
+            .unsafe(`SELECT * FROM (${trimmed}) AS _sub LIMIT ${pageSize} OFFSET ${offset}`)
+            .parsers(consoleQueryParsers),
           tx.unsafe(`SELECT count(*)::bigint AS c FROM (${trimmed}) AS _sub`),
         ]);
         const total = Number((countRows as unknown as Array<{ c: string | number }>)[0]?.c ?? 0);
@@ -189,9 +214,7 @@ export async function explainQuery(
   assertConsoleReadOnlySql(trimmed);
 
   // EXPLAIN ANALYZE 会真正执行查询；只读事务 + 只读角色会拒绝任何写操作与危险函数，SELECT 安全
-  const options = analyze
-    ? 'ANALYZE, BUFFERS, FORMAT JSON'
-    : 'FORMAT JSON';
+  const options = analyze ? 'ANALYZE, BUFFERS, FORMAT JSON' : 'FORMAT JSON';
 
   const start = Date.now();
   try {
@@ -239,7 +262,11 @@ export async function exportQueryCsv(sqlText: string): Promise<ReadableStream<Ui
             }
             const chunk: string[] = [];
             for (const row of rows as Array<Record<string, unknown>>) {
-              chunk.push(headerKeys.map((h) => encodeDbAdminCsvCell(serializeCell(row[h]), numericTypes.get(h), 'excel')).join(','));
+              chunk.push(
+                headerKeys
+                  .map((h) => encodeDbAdminCsvCell(serializeCell(row[h]), numericTypes.get(h), 'excel'))
+                  .join(','),
+              );
             }
             controller.enqueue(encoder.encode(chunk.join('\n') + '\n'));
           }
@@ -307,10 +334,21 @@ function toSqlLiteral(value: unknown, dataType: string): string {
   // 数值型：直接输出，不加引号
   if (
     typeof value === 'number' ||
-    dt === 'integer' || dt === 'int' || dt === 'int2' || dt === 'int4' || dt === 'int8' ||
-    dt === 'bigint' || dt === 'smallint' || dt === 'serial' || dt === 'bigserial' ||
-    dt === 'real' || dt === 'double precision' || dt === 'float4' || dt === 'float8' ||
-    dt.startsWith('numeric') || dt.startsWith('decimal')
+    dt === 'integer' ||
+    dt === 'int' ||
+    dt === 'int2' ||
+    dt === 'int4' ||
+    dt === 'int8' ||
+    dt === 'bigint' ||
+    dt === 'smallint' ||
+    dt === 'serial' ||
+    dt === 'bigserial' ||
+    dt === 'real' ||
+    dt === 'double precision' ||
+    dt === 'float4' ||
+    dt === 'float8' ||
+    dt.startsWith('numeric') ||
+    dt.startsWith('decimal')
   ) {
     return typeof value === 'number' ? String(value) : JSON.stringify(value);
   }
@@ -348,11 +386,7 @@ function buildTableDdl(schema: string, name: string, structure: TableStructure):
     colDefs.push(`  PRIMARY KEY (${structure.primaryKey.map(quoteIdent).join(', ')})`);
   }
 
-  const tableDef = [
-    `CREATE TABLE IF NOT EXISTS ${fullName} (`,
-    colDefs.join(',\n'),
-    ');',
-  ].join('\n');
+  const tableDef = [`CREATE TABLE IF NOT EXISTS ${fullName} (`, colDefs.join(',\n'), ');'].join('\n');
   parts.push(tableDef);
 
   // 非主键索引
@@ -368,8 +402,8 @@ function buildTableDdl(schema: string, name: string, structure: TableStructure):
     const refTable = `${quoteIdent(fk.referencedSchema)}.${quoteIdent(fk.referencedTable)}`;
     parts.push(
       `ALTER TABLE ${fullName} ADD CONSTRAINT ${quoteIdent(fk.name)} ` +
-      `FOREIGN KEY (${cols}) REFERENCES ${refTable} (${refCols}) ` +
-      `ON UPDATE ${fk.onUpdate} ON DELETE ${fk.onDelete};`,
+        `FOREIGN KEY (${cols}) REFERENCES ${refTable} (${refCols}) ` +
+        `ON UPDATE ${fk.onUpdate} ON DELETE ${fk.onDelete};`,
     );
   }
 
@@ -425,9 +459,7 @@ export async function exportTableSql(
             for await (const rows of cursor) {
               if (!Array.isArray(rows) || rows.length === 0) continue;
               for (const row of rows as Array<Record<string, unknown>>) {
-                const vals = colNames.map((c) =>
-                  toSqlLiteral(row[c], colTypes.get(c) ?? 'text'),
-                ).join(', ');
+                const vals = colNames.map((c) => toSqlLiteral(row[c], colTypes.get(c) ?? 'text')).join(', ');
                 emit(`INSERT INTO ${fullName} (${colHeader}) VALUES (${vals});\n`);
               }
             }

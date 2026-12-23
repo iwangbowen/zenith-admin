@@ -56,7 +56,9 @@ const counter = new LogLevelCounter();
 export function recordLogLevel(level: string): void {
   try {
     counter.record(level);
-  } catch { /* 计数失败不影响日志写入 */ }
+  } catch {
+    /* 计数失败不影响日志写入 */
+  }
 }
 
 export interface LogAlertMetrics {

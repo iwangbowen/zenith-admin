@@ -8,7 +8,9 @@ function canonicalizeCmsJson(value: unknown): string {
     if (Array.isArray(input)) return input.map(canonical);
     if (input && typeof input === 'object') {
       return Object.fromEntries(
-        Object.keys(input as Record<string, unknown>).sort().map((key) => [key, canonical((input as Record<string, unknown>)[key])]),
+        Object.keys(input as Record<string, unknown>)
+          .sort()
+          .map((key) => [key, canonical((input as Record<string, unknown>)[key])]),
       );
     }
     return input;
@@ -22,19 +24,13 @@ export function isReusableCmsPublishTaskStatus(status: string): boolean {
   return (CMS_REUSABLE_PUBLISH_TASK_STATUSES as readonly string[]).includes(status);
 }
 
-export function buildCmsPublishDedupeFingerprint(
-  input: CmsPublishSubmitInput,
-  userId: number,
-): string {
+export function buildCmsPublishDedupeFingerprint(input: CmsPublishSubmitInput, userId: number): string {
   const normalized = {
     userId,
     ...input,
     contentIds: [...new Set(input.contentIds ?? [])].sort((a, b) => a - b),
   };
-  return createHash('sha256')
-    .update(canonicalizeCmsJson(normalized))
-    .digest('hex')
-    .slice(0, 48);
+  return createHash('sha256').update(canonicalizeCmsJson(normalized)).digest('hex').slice(0, 48);
 }
 
 export function stableCmsContentTargets(ids: readonly number[]): number[] {

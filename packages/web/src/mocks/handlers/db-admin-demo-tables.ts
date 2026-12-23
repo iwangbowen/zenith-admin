@@ -67,15 +67,31 @@ const usersRows: DbAdminRow[] = Array.from({ length: 42 }, (_, i) => ({
 }));
 
 const rolesRows: DbAdminRow[] = [
-  { id: 1, name: '超级管理员', code: 'super_admin', sort: 1, status: 'enabled', remark: '拥有全部权限', created_at: mockDateTime() },
-  { id: 2, name: '系统管理员', code: 'admin', sort: 2, status: 'enabled', remark: '系统管理', created_at: mockDateTime() },
+  {
+    id: 1,
+    name: '超级管理员',
+    code: 'super_admin',
+    sort: 1,
+    status: 'enabled',
+    remark: '拥有全部权限',
+    created_at: mockDateTime(),
+  },
+  {
+    id: 2,
+    name: '系统管理员',
+    code: 'admin',
+    sort: 2,
+    status: 'enabled',
+    remark: '系统管理',
+    created_at: mockDateTime(),
+  },
   { id: 3, name: '普通用户', code: 'user', sort: 3, status: 'enabled', remark: null, created_at: mockDateTime() },
   { id: 4, name: '访客', code: 'guest', sort: 4, status: 'disabled', remark: '只读访客', created_at: mockDateTime() },
 ];
 
 const menusRows: DbAdminRow[] = Array.from({ length: 18 }, (_, i) => ({
   id: i + 1,
-  parent_id: i < 4 ? 0 : ((i % 4) + 1),
+  parent_id: i < 4 ? 0 : (i % 4) + 1,
   title: `菜单${i + 1}`,
   name: `Menu${i + 1}`,
   path: `/module-${i + 1}`,
@@ -107,27 +123,57 @@ const departmentsRows: DbAdminRow[] = [
 
 export const tables: MockTableDef[] = [
   {
-    schema: 'public', name: 'users', kind: 'table', comment: '系统用户表',
+    schema: 'public',
+    name: 'users',
+    kind: 'table',
+    comment: '系统用户表',
     columns: [
       col('id', 'integer', { isPrimaryKey: true, identity: 'always', comment: '主键' }),
       col('username', 'character varying', { maxLength: 64, comment: '用户名' }),
       col('nickname', 'character varying', { maxLength: 64, isNullable: true, comment: '昵称' }),
       col('email', 'character varying', { maxLength: 128, isNullable: true, comment: '邮箱' }),
-      col('status', 'user_status', { defaultValue: "'enabled'::user_status", comment: '状态（枚举）', enumValues: ['enabled', 'disabled'] }),
+      col('status', 'user_status', {
+        defaultValue: "'enabled'::user_status",
+        comment: '状态（枚举）',
+        enumValues: ['enabled', 'disabled'],
+      }),
       col('department_id', 'integer', { isNullable: true, comment: '部门ID' }),
       col('created_at', 'timestamp with time zone', { defaultValue: 'now()', comment: '创建时间' }),
     ],
     indexes: [
-      { name: 'users_pkey', columns: ['id'], isUnique: true, isPrimary: true, definition: 'CREATE UNIQUE INDEX users_pkey ON public.users USING btree (id)' },
-      { name: 'users_username_key', columns: ['username'], isUnique: true, isPrimary: false, definition: 'CREATE UNIQUE INDEX users_username_key ON public.users USING btree (username)' },
+      {
+        name: 'users_pkey',
+        columns: ['id'],
+        isUnique: true,
+        isPrimary: true,
+        definition: 'CREATE UNIQUE INDEX users_pkey ON public.users USING btree (id)',
+      },
+      {
+        name: 'users_username_key',
+        columns: ['username'],
+        isUnique: true,
+        isPrimary: false,
+        definition: 'CREATE UNIQUE INDEX users_username_key ON public.users USING btree (username)',
+      },
     ],
     foreignKeys: [
-      { name: 'users_department_id_fkey', columns: ['department_id'], referencedSchema: 'public', referencedTable: 'departments', referencedColumns: ['id'], onUpdate: 'NO ACTION', onDelete: 'SET NULL' },
+      {
+        name: 'users_department_id_fkey',
+        columns: ['department_id'],
+        referencedSchema: 'public',
+        referencedTable: 'departments',
+        referencedColumns: ['id'],
+        onUpdate: 'NO ACTION',
+        onDelete: 'SET NULL',
+      },
     ],
     rows: usersRows,
   },
   {
-    schema: 'public', name: 'roles', kind: 'table', comment: '角色表',
+    schema: 'public',
+    name: 'roles',
+    kind: 'table',
+    comment: '角色表',
     columns: [
       col('id', 'integer', { isPrimaryKey: true, identity: 'always' }),
       col('name', 'character varying', { maxLength: 64, comment: '角色名称' }),
@@ -138,13 +184,22 @@ export const tables: MockTableDef[] = [
       col('created_at', 'timestamp with time zone', { defaultValue: 'now()' }),
     ],
     indexes: [
-      { name: 'roles_pkey', columns: ['id'], isUnique: true, isPrimary: true, definition: 'CREATE UNIQUE INDEX roles_pkey ON public.roles USING btree (id)' },
+      {
+        name: 'roles_pkey',
+        columns: ['id'],
+        isUnique: true,
+        isPrimary: true,
+        definition: 'CREATE UNIQUE INDEX roles_pkey ON public.roles USING btree (id)',
+      },
     ],
     foreignKeys: [],
     rows: rolesRows,
   },
   {
-    schema: 'public', name: 'menus', kind: 'table', comment: '菜单/权限表',
+    schema: 'public',
+    name: 'menus',
+    kind: 'table',
+    comment: '菜单/权限表',
     columns: [
       col('id', 'integer', { isPrimaryKey: true, identity: 'always' }),
       col('parent_id', 'integer', { defaultValue: '0', comment: '父级ID' }),
@@ -158,13 +213,22 @@ export const tables: MockTableDef[] = [
       col('created_at', 'timestamp with time zone', { defaultValue: 'now()' }),
     ],
     indexes: [
-      { name: 'menus_pkey', columns: ['id'], isUnique: true, isPrimary: true, definition: 'CREATE UNIQUE INDEX menus_pkey ON public.menus USING btree (id)' },
+      {
+        name: 'menus_pkey',
+        columns: ['id'],
+        isUnique: true,
+        isPrimary: true,
+        definition: 'CREATE UNIQUE INDEX menus_pkey ON public.menus USING btree (id)',
+      },
     ],
     foreignKeys: [],
     rows: menusRows,
   },
   {
-    schema: 'public', name: 'departments', kind: 'table', comment: '部门表',
+    schema: 'public',
+    name: 'departments',
+    kind: 'table',
+    comment: '部门表',
     columns: [
       col('id', 'integer', { isPrimaryKey: true, identity: 'always' }),
       col('parent_id', 'integer', { defaultValue: '0' }),
@@ -174,13 +238,22 @@ export const tables: MockTableDef[] = [
       col('created_at', 'timestamp with time zone', { defaultValue: 'now()' }),
     ],
     indexes: [
-      { name: 'departments_pkey', columns: ['id'], isUnique: true, isPrimary: true, definition: 'CREATE UNIQUE INDEX departments_pkey ON public.departments USING btree (id)' },
+      {
+        name: 'departments_pkey',
+        columns: ['id'],
+        isUnique: true,
+        isPrimary: true,
+        definition: 'CREATE UNIQUE INDEX departments_pkey ON public.departments USING btree (id)',
+      },
     ],
     foreignKeys: [],
     rows: departmentsRows,
   },
   {
-    schema: 'public', name: 'operation_logs', kind: 'table', comment: '操作日志表',
+    schema: 'public',
+    name: 'operation_logs',
+    kind: 'table',
+    comment: '操作日志表',
     columns: [
       col('id', 'integer', { isPrimaryKey: true, identity: 'always' }),
       col('username', 'character varying', { maxLength: 64, isNullable: true }),
@@ -192,13 +265,22 @@ export const tables: MockTableDef[] = [
       col('created_at', 'timestamp with time zone', { defaultValue: 'now()' }),
     ],
     indexes: [
-      { name: 'operation_logs_pkey', columns: ['id'], isUnique: true, isPrimary: true, definition: 'CREATE UNIQUE INDEX operation_logs_pkey ON public.operation_logs USING btree (id)' },
+      {
+        name: 'operation_logs_pkey',
+        columns: ['id'],
+        isUnique: true,
+        isPrimary: true,
+        definition: 'CREATE UNIQUE INDEX operation_logs_pkey ON public.operation_logs USING btree (id)',
+      },
     ],
     foreignKeys: [],
     rows: operationLogsRows,
   },
   {
-    schema: 'public', name: 'v_active_users', kind: 'view', comment: '启用状态用户视图',
+    schema: 'public',
+    name: 'v_active_users',
+    kind: 'view',
+    comment: '启用状态用户视图',
     columns: [
       col('id', 'integer', { isNullable: true }),
       col('username', 'character varying', { maxLength: 64, isNullable: true }),
@@ -206,7 +288,9 @@ export const tables: MockTableDef[] = [
     ],
     indexes: [],
     foreignKeys: [],
-    rows: usersRows.filter((r) => r.status === 'enabled').map((r) => ({ id: r.id, username: r.username, email: r.email })),
+    rows: usersRows
+      .filter((r) => r.status === 'enabled')
+      .map((r) => ({ id: r.id, username: r.username, email: r.email })),
   },
 ];
 

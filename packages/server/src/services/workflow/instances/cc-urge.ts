@@ -35,7 +35,10 @@ export async function forwardInstance(instanceId: number, userIds: number[], not
   const isAdmin = (user.roles ?? []).some((r) => r === 'super_admin' || r === 'tenant_admin');
   let allowed = isInitiator || isAdmin;
   if (!allowed) {
-    const involved = await db.$count(workflowTasks, and(eq(workflowTasks.instanceId, instanceId), eq(workflowTasks.assigneeId, user.userId)));
+    const involved = await db.$count(
+      workflowTasks,
+      and(eq(workflowTasks.instanceId, instanceId), eq(workflowTasks.assigneeId, user.userId)),
+    );
     allowed = involved > 0;
   }
   if (!allowed) throw new HTTPException(403, { message: '仅流程参与者可转发抄送' });
@@ -45,7 +48,9 @@ export async function forwardInstance(instanceId: number, userIds: number[], not
   return workflowTransaction(async (tx) => {
     await lockInstanceExpecting(tx, instanceId, inst.status, '流程状态已变化，请刷新后重试');
     // 去重：跳过已抄送给的用户
-    const existing = await tx.select({ assigneeId: workflowTasks.assigneeId }).from(workflowTasks)
+    const existing = await tx
+      .select({ assigneeId: workflowTasks.assigneeId })
+      .from(workflowTasks)
       .where(and(eq(workflowTasks.instanceId, instanceId), eq(workflowTasks.nodeType, 'ccNode')));
     const existingSet = new Set(existing.map((r) => r.assigneeId).filter((v): v is number => typeof v === 'number'));
     const toAdd = targetIds.filter((uid) => !existingSet.has(uid));
@@ -61,7 +66,8 @@ export async function forwardInstance(instanceId: number, userIds: number[], not
       // （曾导致会签节点被提前判定完成、其余审批人的加签/会签任务遗留 pending）。
       nodeKey: '__forward__',
       nodeName: '转发抄送',
-      nodeType: 'ccNode' as const, taskKind: 'cc' as const,
+      nodeType: 'ccNode' as const,
+      taskKind: 'cc' as const,
       assigneeId: uid,
       status: 'skipped' as const,
       comment: forwardComment,
@@ -71,7 +77,12 @@ export async function forwardInstance(instanceId: number, userIds: number[], not
     const inserted = await tx.insert(workflowTasks).values(rows).returning();
     const actor = { userId: user.userId, name: user.username };
     for (const t of inserted) {
-      await emitTaskEvent('task.created', mapTask(t), { definitionId: inst.definitionId, tenantId: inst.tenantId, actor }, tx);
+      await emitTaskEvent(
+        'task.created',
+        mapTask(t),
+        { definitionId: inst.definitionId, tenantId: inst.tenantId, actor },
+        tx,
+      );
     }
     return { list: inserted.map((t) => mapTask(t)), message: `已抄送 ${inserted.length} 人` };
   });
@@ -117,11 +128,14 @@ async function resolveUrgeCandidates(
   tasks: Array<typeof workflowTasks.$inferSelect>,
   executor: DbExecutor,
 ): Promise<UrgeCandidate[]> {
-  const names = await resolveUserNames(tasks.map((task) => task.assigneeId), executor);
+  const names = await resolveUserNames(
+    tasks.map((task) => task.assigneeId),
+    executor,
+  );
   return tasks.map((task) => ({
     task,
     assigneeId: task.assigneeId ?? null,
-    assigneeName: task.assigneeId != null ? names.get(task.assigneeId) ?? null : null,
+    assigneeName: task.assigneeId != null ? (names.get(task.assigneeId) ?? null) : null,
     nodeKey: task.nodeKey,
     nodeName: task.nodeName,
   }));
@@ -160,12 +174,21 @@ async function urgeSingleTask(taskId: number, message?: string): Promise<Workflo
 
   return workflowTransaction(async (tx) => {
     await lockInstanceExpecting(tx, inst.id, 'running', '流程已结束，无需催办');
-    const [freshTask] = await tx.select().from(workflowTasks).where(eq(workflowTasks.id, taskId)).for('update').limit(1);
-    if (!freshTask || freshTask.status !== 'pending') throw new HTTPException(409, { message: '任务状态已变化，无法催办' });
+    const [freshTask] = await tx
+      .select()
+      .from(workflowTasks)
+      .where(eq(workflowTasks.id, taskId))
+      .for('update')
+      .limit(1);
+    if (!freshTask || freshTask.status !== 'pending')
+      throw new HTTPException(409, { message: '任务状态已变化，无法催办' });
     if (freshTask.assigneeId == null) throw new HTTPException(400, { message: '任务没有处理人，无法催办' });
-    const [last] = await tx.select({ createdAt: workflowTaskUrges.createdAt }).from(workflowTaskUrges)
+    const [last] = await tx
+      .select({ createdAt: workflowTaskUrges.createdAt })
+      .from(workflowTaskUrges)
       .where(eq(workflowTaskUrges.taskId, taskId))
-      .orderBy(desc(workflowTaskUrges.createdAt)).limit(1);
+      .orderBy(desc(workflowTaskUrges.createdAt))
+      .limit(1);
     if (last) {
       const elapsed = Date.now() - new Date(last.createdAt).getTime();
       if (elapsed < URGE_MIN_INTERVAL_MS) {
@@ -175,32 +198,44 @@ async function urgeSingleTask(taskId: number, message?: string): Promise<Workflo
     }
 
     const [candidate] = await resolveUrgeCandidates([freshTask], tx);
-    const [row] = await tx.insert(workflowTaskUrges).values({
-      taskId,
-      instanceId: inst.id,
-      urgerId: user.userId,
-      urgerName: user.username ?? null,
-      assigneeId: candidate.assigneeId,
-      assigneeName: candidate.assigneeName,
-      nodeKey: candidate.nodeKey,
-      nodeName: candidate.nodeName,
-      message: message?.trim() || null,
-    }).returning();
+    const [row] = await tx
+      .insert(workflowTaskUrges)
+      .values({
+        taskId,
+        instanceId: inst.id,
+        urgerId: user.userId,
+        urgerName: user.username ?? null,
+        assigneeId: candidate.assigneeId,
+        assigneeName: candidate.assigneeName,
+        nodeKey: candidate.nodeKey,
+        nodeName: candidate.nodeName,
+        message: message?.trim() || null,
+      })
+      .returning();
 
     const actor = { userId: user.userId, name: user.username };
-    await emitTaskEvent('task.urged', mapTask(freshTask, candidate.assigneeName), {
-      definitionId: inst.definitionId,
-      tenantId: inst.tenantId,
-      actor,
-      comment: row.message ?? undefined,
-      notify: true,
-    }, tx);
+    await emitTaskEvent(
+      'task.urged',
+      mapTask(freshTask, candidate.assigneeName),
+      {
+        definitionId: inst.definitionId,
+        tenantId: inst.tenantId,
+        actor,
+        comment: row.message ?? undefined,
+        notify: true,
+      },
+      tx,
+    );
     return buildUrgeResult(inst, [mapTaskUrge(row)], []);
   });
 }
 
 /** 实例级催办：对实例所有 pending 任务催办；同一人多个待办只发一次通知，但保留每任务明细 */
-async function urgeAllPending(instanceId: number, message?: string, notifySeen?: ReadonlySet<number>): Promise<WorkflowUrgeResult> {
+async function urgeAllPending(
+  instanceId: number,
+  message?: string,
+  notifySeen?: ReadonlySet<number>,
+): Promise<WorkflowUrgeResult> {
   const user = currentUser();
   const inst = await requireVisibleInstance(instanceId, '流程不存在');
   if (inst.status !== 'running') throw new HTTPException(400, { message: '流程已结束，无需催办' });
@@ -208,18 +243,27 @@ async function urgeAllPending(instanceId: number, message?: string, notifySeen?:
 
   return workflowTransaction(async (tx) => {
     await lockInstanceExpecting(tx, instanceId, 'running', '流程已结束，无需催办');
-    const pendings = await tx.select().from(workflowTasks)
+    const pendings = await tx
+      .select()
+      .from(workflowTasks)
       .where(and(eq(workflowTasks.instanceId, instanceId), eq(workflowTasks.status, 'pending')))
       .for('update');
     if (pendings.length === 0) throw new HTTPException(400, { message: '没有待办任务可催办' });
 
     const candidates = await resolveUrgeCandidates(pendings, tx);
     // 一次查出每个任务的最近催办时间做节流判断，再批量插入，避免逐任务 2N 次往返
-    const lastUrges = await tx.selectDistinctOn([workflowTaskUrges.taskId], {
-      taskId: workflowTaskUrges.taskId,
-      createdAt: workflowTaskUrges.createdAt,
-    }).from(workflowTaskUrges)
-      .where(inArray(workflowTaskUrges.taskId, pendings.map((t) => t.id)))
+    const lastUrges = await tx
+      .selectDistinctOn([workflowTaskUrges.taskId], {
+        taskId: workflowTaskUrges.taskId,
+        createdAt: workflowTaskUrges.createdAt,
+      })
+      .from(workflowTaskUrges)
+      .where(
+        inArray(
+          workflowTaskUrges.taskId,
+          pendings.map((t) => t.id),
+        ),
+      )
       .orderBy(workflowTaskUrges.taskId, desc(workflowTaskUrges.createdAt));
     const lastByTask = new Map(lastUrges.map((r) => [r.taskId, r.createdAt]));
     const now = Date.now();
@@ -228,16 +272,24 @@ async function urgeAllPending(instanceId: number, message?: string, notifySeen?:
     for (const candidate of candidates) {
       if (candidate.assigneeId == null) {
         skipped.push({
-          taskId: candidate.task.id, assigneeId: null, assigneeName: null,
-          nodeKey: candidate.nodeKey, nodeName: candidate.nodeName, reason: 'noAssignee',
+          taskId: candidate.task.id,
+          assigneeId: null,
+          assigneeName: null,
+          nodeKey: candidate.nodeKey,
+          nodeName: candidate.nodeName,
+          reason: 'noAssignee',
         });
         continue;
       }
       const last = lastByTask.get(candidate.task.id);
       if (last && now - new Date(last).getTime() < URGE_MIN_INTERVAL_MS) {
         skipped.push({
-          taskId: candidate.task.id, assigneeId: candidate.assigneeId, assigneeName: candidate.assigneeName,
-          nodeKey: candidate.nodeKey, nodeName: candidate.nodeName, reason: 'cooldown',
+          taskId: candidate.task.id,
+          assigneeId: candidate.assigneeId,
+          assigneeName: candidate.assigneeName,
+          nodeKey: candidate.nodeKey,
+          nodeName: candidate.nodeName,
+          reason: 'cooldown',
         });
         continue;
       }
@@ -246,17 +298,22 @@ async function urgeAllPending(instanceId: number, message?: string, notifySeen?:
 
     if (eligible.length === 0) return buildUrgeResult(inst, [], skipped);
 
-    const rows = await tx.insert(workflowTaskUrges).values(eligible.map((candidate) => ({
-      taskId: candidate.task.id,
-      instanceId,
-      urgerId: user.userId,
-      urgerName: user.username ?? null,
-      assigneeId: candidate.assigneeId,
-      assigneeName: candidate.assigneeName,
-      nodeKey: candidate.nodeKey,
-      nodeName: candidate.nodeName,
-      message: message?.trim() || null,
-    }))).returning();
+    const rows = await tx
+      .insert(workflowTaskUrges)
+      .values(
+        eligible.map((candidate) => ({
+          taskId: candidate.task.id,
+          instanceId,
+          urgerId: user.userId,
+          urgerName: user.username ?? null,
+          assigneeId: candidate.assigneeId,
+          assigneeName: candidate.assigneeName,
+          nodeKey: candidate.nodeKey,
+          nodeName: candidate.nodeName,
+          message: message?.trim() || null,
+        })),
+      )
+      .returning();
     const inserted = rows.map((row) => mapTaskUrge(row));
     const taskById = new Map(eligible.map((candidate) => [candidate.task.id, candidate]));
     // 同一人多个待办：保留每任务明细，但只发一次通知
@@ -272,18 +329,22 @@ async function urgeAllPending(instanceId: number, message?: string, notifySeen?:
       if (!candidate) continue;
       const notify = row.assigneeId == null || !notified.has(row.assigneeId);
       if (row.assigneeId != null) notified.add(row.assigneeId);
-      const count = row.assigneeId != null ? peopleCounts.get(row.assigneeId) ?? 1 : 1;
+      const count = row.assigneeId != null ? (peopleCounts.get(row.assigneeId) ?? 1) : 1;
       const base = row.message?.trim();
-      const comment = count > 1 && notify
-        ? `${base ? `${base}；` : ''}同一实例共 ${count} 个待办被催办`
-        : base || undefined;
-      await emitTaskEvent('task.urged', mapTask(candidate.task, candidate.assigneeName), {
-        definitionId: inst.definitionId,
-        tenantId: inst.tenantId,
-        actor,
-        comment,
-        notify,
-      }, tx);
+      const comment =
+        count > 1 && notify ? `${base ? `${base}；` : ''}同一实例共 ${count} 个待办被催办` : base || undefined;
+      await emitTaskEvent(
+        'task.urged',
+        mapTask(candidate.task, candidate.assigneeName),
+        {
+          definitionId: inst.definitionId,
+          tenantId: inst.tenantId,
+          actor,
+          comment,
+          notify,
+        },
+        tx,
+      );
     }
     return buildUrgeResult(inst, inserted, skipped);
   });
@@ -294,52 +355,64 @@ export async function urgeTask(taskId: number, message?: string): Promise<Workfl
   return urgeSingleTask(taskId, message);
 }
 
-export async function urgeInstance(instanceId: number, message?: string, notifySeen?: ReadonlySet<number>): Promise<WorkflowUrgeResult> {
+export async function urgeInstance(
+  instanceId: number,
+  message?: string,
+  notifySeen?: ReadonlySet<number>,
+): Promise<WorkflowUrgeResult> {
   return urgeAllPending(instanceId, message, notifySeen);
 }
 
 /** 查询某任务的催办历史（旧记录回退到任务当前处理人） */
 export async function listTaskUrges(taskId: number) {
-  const rows = await db.select({
-    urge: workflowTaskUrges,
-    taskAssigneeId: workflowTasks.assigneeId,
-    taskNodeKey: workflowTasks.nodeKey,
-    taskNodeName: workflowTasks.nodeName,
-    userName: users.nickname,
-    username: users.username,
-  }).from(workflowTaskUrges)
+  const rows = await db
+    .select({
+      urge: workflowTaskUrges,
+      taskAssigneeId: workflowTasks.assigneeId,
+      taskNodeKey: workflowTasks.nodeKey,
+      taskNodeName: workflowTasks.nodeName,
+      userName: users.nickname,
+      username: users.username,
+    })
+    .from(workflowTaskUrges)
     .leftJoin(workflowTasks, eq(workflowTaskUrges.taskId, workflowTasks.id))
     .leftJoin(users, eq(users.id, workflowTasks.assigneeId))
     .where(eq(workflowTaskUrges.taskId, taskId))
     .orderBy(desc(workflowTaskUrges.createdAt));
-  return rows.map(({ urge, ...fallback }) => mapTaskUrge(urge, {
-    assigneeId: fallback.taskAssigneeId,
-    assigneeName: fallback.userName ?? fallback.username,
-    nodeKey: fallback.taskNodeKey,
-    nodeName: fallback.taskNodeName,
-  }));
+  return rows.map(({ urge, ...fallback }) =>
+    mapTaskUrge(urge, {
+      assigneeId: fallback.taskAssigneeId,
+      assigneeName: fallback.userName ?? fallback.username,
+      nodeKey: fallback.taskNodeKey,
+      nodeName: fallback.taskNodeName,
+    }),
+  );
 }
 
 /** 查询某实例的全部催办历史（旧记录回退到任务当前处理人） */
 export async function listInstanceUrges(instanceId: number) {
-  const rows = await db.select({
-    urge: workflowTaskUrges,
-    taskAssigneeId: workflowTasks.assigneeId,
-    taskNodeKey: workflowTasks.nodeKey,
-    taskNodeName: workflowTasks.nodeName,
-    userName: users.nickname,
-    username: users.username,
-  }).from(workflowTaskUrges)
+  const rows = await db
+    .select({
+      urge: workflowTaskUrges,
+      taskAssigneeId: workflowTasks.assigneeId,
+      taskNodeKey: workflowTasks.nodeKey,
+      taskNodeName: workflowTasks.nodeName,
+      userName: users.nickname,
+      username: users.username,
+    })
+    .from(workflowTaskUrges)
     .leftJoin(workflowTasks, eq(workflowTaskUrges.taskId, workflowTasks.id))
     .leftJoin(users, eq(users.id, workflowTasks.assigneeId))
     .where(eq(workflowTaskUrges.instanceId, instanceId))
     .orderBy(desc(workflowTaskUrges.createdAt));
-  return rows.map(({ urge, ...fallback }) => mapTaskUrge(urge, {
-    assigneeId: fallback.taskAssigneeId,
-    assigneeName: fallback.userName ?? fallback.username,
-    nodeKey: fallback.taskNodeKey,
-    nodeName: fallback.taskNodeName,
-  }));
+  return rows.map(({ urge, ...fallback }) =>
+    mapTaskUrge(urge, {
+      assigneeId: fallback.taskAssigneeId,
+      assigneeName: fallback.userName ?? fallback.username,
+      nodeKey: fallback.taskNodeKey,
+      nodeName: fallback.taskNodeName,
+    }),
+  );
 }
 
 /** 动态补加抄送：运行中实例为指定 ccNode 节点补加抄送人（去重 + 校验节点类型） */
@@ -360,12 +433,16 @@ export async function addInstanceCc(instanceId: number, nodeKey: string, userIds
   return workflowTransaction(async (tx) => {
     await lockInstanceExpecting(tx, instanceId, 'running', '流程已结束，无法补加抄送');
     // 去重：过滤掉已经在该节点抄送过的用户
-    const existing = await tx.select({ assigneeId: workflowTasks.assigneeId }).from(workflowTasks)
-      .where(and(
-        eq(workflowTasks.instanceId, instanceId),
-        eq(workflowTasks.nodeKey, nodeKey),
-        eq(workflowTasks.nodeType, 'ccNode'),
-      ));
+    const existing = await tx
+      .select({ assigneeId: workflowTasks.assigneeId })
+      .from(workflowTasks)
+      .where(
+        and(
+          eq(workflowTasks.instanceId, instanceId),
+          eq(workflowTasks.nodeKey, nodeKey),
+          eq(workflowTasks.nodeType, 'ccNode'),
+        ),
+      );
     const existingSet = new Set(existing.map((r) => r.assigneeId).filter((v): v is number => typeof v === 'number'));
     const toAdd = Array.from(new Set(userIds)).filter((uid) => !existingSet.has(uid));
     if (toAdd.length === 0) {
@@ -376,7 +453,8 @@ export async function addInstanceCc(instanceId: number, nodeKey: string, userIds
       instanceId,
       nodeKey,
       nodeName: node.data.label,
-      nodeType: 'ccNode' as const, taskKind: 'cc' as const,
+      nodeType: 'ccNode' as const,
+      taskKind: 'cc' as const,
       assigneeId: uid,
       status: 'skipped' as const,
       actionAt: null,
@@ -385,11 +463,16 @@ export async function addInstanceCc(instanceId: number, nodeKey: string, userIds
     const inserted = await tx.insert(workflowTasks).values(rows).returning();
     const actor = { userId: user.userId, name: user.username };
     for (const t of inserted) {
-      await emitTaskEvent('task.created', mapTask(t), {
-        definitionId: inst.definitionId,
-        tenantId: inst.tenantId,
-        actor,
-      }, tx);
+      await emitTaskEvent(
+        'task.created',
+        mapTask(t),
+        {
+          definitionId: inst.definitionId,
+          tenantId: inst.tenantId,
+          actor,
+        },
+        tx,
+      );
     }
     return {
       list: inserted.map((t) => mapTask(t)),

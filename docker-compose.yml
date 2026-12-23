@@ -72,7 +72,7 @@ services:
     container_name: zenith-postgres
     restart: unless-stopped
     # SQL 监控依赖 pg_stat_statements 在 PostgreSQL 启动时预加载。
-    command: ["postgres", "-c", "shared_preload_libraries=pg_stat_statements", "-c", "max_connections=400"]
+    command: ['postgres', '-c', 'shared_preload_libraries=pg_stat_statements', '-c', 'max_connections=400']
     environment:
       POSTGRES_DB: zenith_admin
       POSTGRES_USER: postgres
@@ -80,7 +80,7 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d zenith_admin"]
+      test: ['CMD-SHELL', 'pg_isready -U postgres -d zenith_admin']
       interval: 10s
       timeout: 5s
       retries: 5
@@ -101,7 +101,7 @@ services:
     volumes:
       - redis_data:/data
     healthcheck:
-      test: ["CMD-SHELL", "redis-cli --no-auth-warning -a \"$$REDIS_PASSWORD\" ping | grep -q PONG"]
+      test: ['CMD-SHELL', 'redis-cli --no-auth-warning -a "$$REDIS_PASSWORD" ping | grep -q PONG']
       interval: 10s
       timeout: 5s
       retries: 5
@@ -112,8 +112,8 @@ services:
   # 手动重跑：docker compose run --rm migrate
   migrate:
     <<: *server-image
-    restart: "no"
-    command: ["node", "dist/db/migrate.js"]
+    restart: 'no'
+    command: ['node', 'dist/db/migrate.js']
     depends_on:
       postgres:
         condition: service_healthy
@@ -141,9 +141,9 @@ services:
       - server_logs:/app/packages/server/logs
     ports:
       # 默认只绑定本机回环；需要直接对外暴露 API 时设置 API_BIND=0.0.0.0
-      - "${API_BIND:-127.0.0.1}:${API_PORT:-3300}:3300"
+      - '${API_BIND:-127.0.0.1}:${API_PORT:-3300}:3300'
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://localhost:3300/api/health/readyz || exit 1"]
+      test: ['CMD-SHELL', 'wget -qO- http://localhost:3300/api/health/readyz || exit 1']
       interval: 30s
       timeout: 10s
       retries: 3
@@ -165,7 +165,7 @@ services:
       # 可选的 Worker 期望实例数；未设置时观测汇总显示未知
       WORKER_REQUIRED: ${WORKER_REQUIRED:-}
       # storage 卷与 api 共享（见上），声明后 worker 才允许使用本地磁盘型存储
-      STORAGE_SHARED: "true"
+      STORAGE_SHARED: 'true'
       # 停机时排空在飞作业的预算；stop_grace_period 须大于它
       SHUTDOWN_GRACE_MS: ${WORKER_SHUTDOWN_GRACE_MS:-120000}
     stop_grace_period: 130s
@@ -173,7 +173,7 @@ services:
       - api_storage:/app/packages/server/storage
       - server_logs:/app/packages/server/logs
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://localhost:3301/readyz || exit 1"]
+      test: ['CMD-SHELL', 'wget -qO- http://localhost:3301/readyz || exit 1']
       interval: 30s
       timeout: 10s
       retries: 3
@@ -192,7 +192,7 @@ services:
       api:
         condition: service_healthy
     ports:
-      - "${WEB_PORT:-80}:80"
+      - '${WEB_PORT:-80}:80'
 
 volumes:
   postgres_data:

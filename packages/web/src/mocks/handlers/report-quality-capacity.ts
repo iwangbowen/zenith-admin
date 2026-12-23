@@ -1,6 +1,24 @@
 import { sortMockRows } from '../utils/resource';
-import type { ReportAssetCatalogItem, ReportAssetTemplate, ReportAssetTemplateApplyResult, ReportAssetUsageSummary, ReportDeprecationNotice, ReportDqRule, ReportDqRun, ReportMaterializationSnapshot, ReportQueryQuota, ReportResourceType, ReportSlaRule } from '@zenith/shared/report';
-import { reportAssetContract, reportDqContract, reportMaterializationContract, reportQueryCapacityContract, reportSlaContract } from '@zenith/shared/report';
+import type {
+  ReportAssetCatalogItem,
+  ReportAssetTemplate,
+  ReportAssetTemplateApplyResult,
+  ReportAssetUsageSummary,
+  ReportDeprecationNotice,
+  ReportDqRule,
+  ReportDqRun,
+  ReportMaterializationSnapshot,
+  ReportQueryQuota,
+  ReportResourceType,
+  ReportSlaRule,
+} from '@zenith/shared/report';
+import {
+  reportAssetContract,
+  reportDqContract,
+  reportMaterializationContract,
+  reportQueryCapacityContract,
+  reportSlaContract,
+} from '@zenith/shared/report';
 import {
   getNextReportDashboardId,
   getNextReportDatasetId,
@@ -42,34 +60,54 @@ function dqRuleView(rule: ReportDqRule): ReportDqRule {
 function validateCustomDqSql(rule: Pick<ReportDqRule, 'type' | 'config'>): string | null {
   if (rule.type !== 'custom_sql') return null;
   const query = rule.config.sql?.trim() ?? '';
-  if (!query
-    || /;|--|\/\*|\b(with|join|union|intersect|except|lateral|values|table|insert|update|delete|drop|alter|truncate)\b/i.test(query)
-    || !/^\s*select\s+(?:[A-Za-z_][\w$]*\.)?row\s+from\s+dataset(?:\s+(?:as\s+)?[A-Za-z_][\w$]*)?(?:\s+where\s+[\s\S]+)?\s*$/i.test(query)) {
+  if (
+    !query ||
+    /;|--|\/\*|\b(with|join|union|intersect|except|lateral|values|table|insert|update|delete|drop|alter|truncate)\b/i.test(
+      query,
+    ) ||
+    !/^\s*select\s+(?:[A-Za-z_][\w$]*\.)?row\s+from\s+dataset(?:\s+(?:as\s+)?[A-Za-z_][\w$]*)?(?:\s+where\s+[\s\S]+)?\s*$/i.test(
+      query,
+    )
+  ) {
     return '自定义质量 SQL 只能使用 SELECT row FROM dataset [WHERE ...] 受限语法';
   }
   return null;
 }
 
 function assetCatalog(): ReportAssetCatalogItem[] {
-  const folderName = (id: number | null | undefined) => mockReportFolders.find((folder) => folder.id === id)?.name ?? null;
+  const folderName = (id: number | null | undefined) =>
+    mockReportFolders.find((folder) => folder.id === id)?.name ?? null;
   const map = (
     resourceType: ReportResourceType,
-    items: Array<{ id: number; name: string; tenantId?: number | null; ownerId?: number | null; ownerName?: string | null; folderId?: number | null; status?: string; lifecycleStatus?: string; updatedAt: string }>,
-  ) => items.map((item): ReportAssetCatalogItem => ({
-    resourceType,
-    resourceId: item.id,
-    tenantId: item.tenantId ?? null,
-    name: item.name,
-    ownerId: item.ownerId ?? DEMO_USER_ID,
-    ownerName: item.ownerName ?? DEMO_USER_NAME,
-    folderId: item.folderId ?? null,
-    folderName: folderName(item.folderId),
-    lifecycleStatus: item.lifecycleStatus ?? null,
-    status: item.status ?? null,
-    deprecationEffectiveAt: mockReportDeprecations.find((notice) =>
-      notice.resourceType === resourceType && notice.resourceId === item.id && notice.publishedAt)?.effectiveAt ?? null,
-    updatedAt: item.updatedAt,
-  }));
+    items: Array<{
+      id: number;
+      name: string;
+      tenantId?: number | null;
+      ownerId?: number | null;
+      ownerName?: string | null;
+      folderId?: number | null;
+      status?: string;
+      lifecycleStatus?: string;
+      updatedAt: string;
+    }>,
+  ) =>
+    items.map((item): ReportAssetCatalogItem => ({
+      resourceType,
+      resourceId: item.id,
+      tenantId: item.tenantId ?? null,
+      name: item.name,
+      ownerId: item.ownerId ?? DEMO_USER_ID,
+      ownerName: item.ownerName ?? DEMO_USER_NAME,
+      folderId: item.folderId ?? null,
+      folderName: folderName(item.folderId),
+      lifecycleStatus: item.lifecycleStatus ?? null,
+      status: item.status ?? null,
+      deprecationEffectiveAt:
+        mockReportDeprecations.find(
+          (notice) => notice.resourceType === resourceType && notice.resourceId === item.id && notice.publishedAt,
+        )?.effectiveAt ?? null,
+      updatedAt: item.updatedAt,
+    }));
   return [
     ...map('datasource', mockReportDatasources),
     ...map('dataset', mockReportDatasets),
@@ -83,8 +121,9 @@ function assetCatalog(): ReportAssetCatalogItem[] {
 
 function usageSummary(resourceType: ReportResourceType, resourceId: number): ReportAssetUsageSummary {
   const multiplier = resourceId + resourceType.length;
-  const notice = mockReportDeprecations.find((item) =>
-    item.resourceType === resourceType && item.resourceId === resourceId && item.publishedAt);
+  const notice = mockReportDeprecations.find(
+    (item) => item.resourceType === resourceType && item.resourceId === resourceId && item.publishedAt,
+  );
   return {
     resourceType,
     resourceId,
@@ -100,10 +139,13 @@ function usageSummary(resourceType: ReportResourceType, resourceId: number): Rep
 
 export const reportQualityCapacityHandlers = [
   mock(reportDqContract.rules, ({ query, ok, paginate }) => {
-    const list = mockReportDqRules.filter((item) =>
-      matchesFilter(item.datasetId, query.datasetId)
-      && matchesFilter(item.type, query.type)
-      && (matchesFilter(item.enabled, query.enabled)))
+    const list = mockReportDqRules
+      .filter(
+        (item) =>
+          matchesFilter(item.datasetId, query.datasetId) &&
+          matchesFilter(item.type, query.type) &&
+          matchesFilter(item.enabled, query.enabled),
+      )
       .map(dqRuleView);
     if (query.sortBy === 'severity') {
       const rank: Record<string, number> = { low: 0, medium: 1, high: 2, critical: 3 };
@@ -127,7 +169,8 @@ export const reportQualityCapacityHandlers = [
   }),
 
   mock(reportDqContract.createRule, ({ body, ok }) => {
-    if (!mockReportDatasets.some((item) => item.id === body.datasetId)) return notFound('数据集不存在', { status: 404 });
+    if (!mockReportDatasets.some((item) => item.id === body.datasetId))
+      return notFound('数据集不存在', { status: 404 });
     const customSqlError = validateCustomDqSql(body);
     if (customSqlError) return badRequest(customSqlError, { status: 400 });
     const now = mockDateTime();
@@ -237,19 +280,24 @@ export const reportQualityCapacityHandlers = [
         updatedAt: now,
       });
     }
-    return ok(createProgressingMockTask({
-      taskType: 'report-dq-rule-run',
-      title: `执行质量规则 · ${rule.name}`,
-      payload: { ruleId: rule.id, runId: run.id, sampleLimit: body.sampleLimit },
-      totalItems: 6,
-    }), '任务已提交');
+    return ok(
+      createProgressingMockTask({
+        taskType: 'report-dq-rule-run',
+        title: `执行质量规则 · ${rule.name}`,
+        payload: { ruleId: rule.id, runId: run.id, sampleLimit: body.sampleLimit },
+        totalItems: 6,
+      }),
+      '任务已提交',
+    );
   }),
 
   mock(reportDqContract.runs, ({ query, ok, paginate }) => {
-    const list = mockReportDqRuns.filter((item) =>
-      matchesFilter(item.datasetId, query.datasetId)
-      && matchesFilter(item.ruleId, query.ruleId)
-      && matchesFilter(item.status, query.status));
+    const list = mockReportDqRuns.filter(
+      (item) =>
+        matchesFilter(item.datasetId, query.datasetId) &&
+        matchesFilter(item.ruleId, query.ruleId) &&
+        matchesFilter(item.status, query.status),
+    );
     const runSortBy = query.sortBy;
     if (runSortBy === 'startedAt' || runSortBy === 'passRate' || runSortBy === 'durationMs') {
       const direction = query.sortOrder === 'asc' ? 1 : -1;
@@ -259,7 +307,11 @@ export const reportQualityCapacityHandlers = [
         if (va == null && vb == null) return b.id - a.id;
         if (va == null) return 1;
         if (vb == null) return -1;
-        return direction * (typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb))) || b.id - a.id;
+        return (
+          direction *
+            (typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb))) ||
+          b.id - a.id
+        );
       });
     }
     return ok(paginate(list));
@@ -268,7 +320,13 @@ export const reportQualityCapacityHandlers = [
   mock(reportDqContract.scores, ({ params, query, ok, paginate }) => {
     const list = mockReportDqScores.filter((item) => item.datasetId === params.id);
     const scoreSortBy = query.sortBy;
-    if (scoreSortBy === 'measuredAt' || scoreSortBy === 'score' || scoreSortBy === 'totalRules' || scoreSortBy === 'passedRules' || scoreSortBy === 'failedRules') {
+    if (
+      scoreSortBy === 'measuredAt' ||
+      scoreSortBy === 'score' ||
+      scoreSortBy === 'totalRules' ||
+      scoreSortBy === 'passedRules' ||
+      scoreSortBy === 'failedRules'
+    ) {
       const direction = query.sortOrder === 'asc' ? 1 : -1;
       list.sort((a, b) => {
         const va = a[scoreSortBy];
@@ -276,19 +334,24 @@ export const reportQualityCapacityHandlers = [
         if (va == null && vb == null) return b.id - a.id;
         if (va == null) return 1;
         if (vb == null) return -1;
-        return direction * (typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb))) || b.id - a.id;
+        return (
+          direction *
+            (typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb))) ||
+          b.id - a.id
+        );
       });
     }
     return ok(paginate(list));
   }),
 
   mock(reportDqContract.currentScore, ({ params, ok }) =>
-    ok(mockReportDqScores.find((item) => item.datasetId === params.id) ?? null)),
+    ok(mockReportDqScores.find((item) => item.datasetId === params.id) ?? null),
+  ),
 
   mock(reportDqContract.anomalies, ({ query, ok, paginate }) => {
-    const list = mockReportDqAnomalies.filter((item) =>
-      matchesFilter(item.datasetId, query.datasetId)
-      && matchesFilter(item.status, query.status));
+    const list = mockReportDqAnomalies.filter(
+      (item) => matchesFilter(item.datasetId, query.datasetId) && matchesFilter(item.status, query.status),
+    );
     if (query.sortBy === 'severity') {
       const rank: Record<string, number> = { low: 0, medium: 1, high: 2, critical: 3 };
       const direction = query.sortOrder === 'asc' ? 1 : -1;
@@ -318,16 +381,20 @@ export const reportQualityCapacityHandlers = [
   }),
 
   mock(reportMaterializationContract.snapshots, ({ params, ok, paginate }) =>
-    ok(paginate(mockReportSnapshots.filter((item) => item.datasetId === params.id)))),
+    ok(paginate(mockReportSnapshots.filter((item) => item.datasetId === params.id))),
+  ),
 
   mock(reportMaterializationContract.current, ({ params, ok }) =>
-    ok(mockReportSnapshots.find((item) => item.datasetId === params.id && item.status === 'ready') ?? null)),
+    ok(mockReportSnapshots.find((item) => item.datasetId === params.id && item.status === 'ready') ?? null),
+  ),
 
   mock(reportMaterializationContract.refresh, ({ params, body, ok }) => {
     const datasetId = params.id;
     const dataset = requireItem(mockReportDatasets, datasetId, '数据集不存在', { status: 404 });
     const now = mockDateTime();
-    const revision = Math.max(0, ...mockReportSnapshots.filter((item) => item.datasetId === datasetId).map((item) => item.revision)) + 1;
+    const revision =
+      Math.max(0, ...mockReportSnapshots.filter((item) => item.datasetId === datasetId).map((item) => item.revision)) +
+      1;
     const snapshot: ReportMaterializationSnapshot = {
       id: nextReportP2Id('snapshot', mockReportSnapshots),
       tenantId: DEMO_TENANT_ID,
@@ -351,12 +418,15 @@ export const reportQualityCapacityHandlers = [
       updatedAt: now,
     };
     mockReportSnapshots.unshift(snapshot);
-    return ok(createProgressingMockTask({
-      taskType: 'report-dataset-materialize',
-      title: `物化数据集 · ${dataset.name}`,
-      payload: { datasetId, snapshotId: snapshot.id, strategy: snapshot.strategy },
-      totalItems: 8,
-    }), '任务已提交');
+    return ok(
+      createProgressingMockTask({
+        taskType: 'report-dataset-materialize',
+        title: `物化数据集 · ${dataset.name}`,
+        payload: { datasetId, snapshotId: snapshot.id, strategy: snapshot.strategy },
+        totalItems: 8,
+      }),
+      '任务已提交',
+    );
   }),
 
   mock(reportMaterializationContract.purge, ({ params, ok }) => {
@@ -369,7 +439,10 @@ export const reportQualityCapacityHandlers = [
   mock(reportMaterializationContract.purgeDataset, ({ params, ok }) => {
     mockReportSnapshots
       .filter((item) => item.datasetId === params.id && item.status !== 'deleted')
-      .forEach((item) => { item.status = 'deleted'; item.updatedAt = mockDateTime(); });
+      .forEach((item) => {
+        item.status = 'deleted';
+        item.updatedAt = mockDateTime();
+      });
     return ok(null, '清除成功');
   }),
 
@@ -431,17 +504,20 @@ export const reportQualityCapacityHandlers = [
   }),
 
   mock(reportQueryCapacityContract.resetQuota, ({ params, ok }) => {
-    if (!mockReportQueryQuotas.some((item) => item.id === params.id)) return notFound('查询配额不存在', { status: 404 });
+    if (!mockReportQueryQuotas.some((item) => item.id === params.id))
+      return notFound('查询配额不存在', { status: 404 });
     return ok(null, '重置成功');
   }),
 
   mock(reportQueryCapacityContract.costLogs, ({ query, ok, paginate }) => {
-    const list = mockReportQueryCostLogs.filter((item) =>
-      matchesFilter(item.userId, query.userId)
-      && matchesFilter(item.datasetId, query.datasetId)
-      && matchesFilter(item.datasourceId, query.datasourceId)
-      && matchesFilter(item.scene, query.scene)
-      && (matchesFilter(item.success, query.success)));
+    const list = mockReportQueryCostLogs.filter(
+      (item) =>
+        matchesFilter(item.userId, query.userId) &&
+        matchesFilter(item.datasetId, query.datasetId) &&
+        matchesFilter(item.datasourceId, query.datasourceId) &&
+        matchesFilter(item.scene, query.scene) &&
+        matchesFilter(item.success, query.success),
+    );
     return ok(paginate(list));
   }),
 
@@ -452,29 +528,35 @@ export const reportQualityCapacityHandlers = [
       rows: mockReportQueryCostLogs.reduce((sum, item) => sum + item.rowCount, 0),
       bytes: mockReportQueryCostLogs.reduce((sum, item) => sum + item.byteSize, 0),
       costUnits: mockReportQueryCostLogs.reduce((sum, item) => sum + item.costUnits, 0),
-      avgDurationMs: queries ? Math.round(mockReportQueryCostLogs.reduce((sum, item) => sum + item.durationMs, 0) / queries) : 0,
+      avgDurationMs: queries
+        ? Math.round(mockReportQueryCostLogs.reduce((sum, item) => sum + item.durationMs, 0) / queries)
+        : 0,
       failures: mockReportQueryCostLogs.filter((item) => !item.success).length,
       capacity: { globalLimit: 100, running: 1, queueDepth: 0, datasourceQueues: 1 },
     });
   }),
 
-  mock(reportQueryCapacityContract.costTrend, ({ ok }) => ok(
-    Array.from({ length: 7 }, (_, index) => ({
-      bucket: mockDateTimeOffset(-(6 - index) * 86_400_000),
-      queries: 18 + index * 4,
-      rows: 900 + index * 120,
-      bytes: 120_000 + index * 24_000,
-      costUnits: 0.4 + index * 0.08,
-      avgDurationMs: 42 - index,
-      queueMs: Math.max(0, 6 - index),
-    })),
-  )),
+  mock(reportQueryCapacityContract.costTrend, ({ ok }) =>
+    ok(
+      Array.from({ length: 7 }, (_, index) => ({
+        bucket: mockDateTimeOffset(-(6 - index) * 86_400_000),
+        queries: 18 + index * 4,
+        rows: 900 + index * 120,
+        bytes: 120_000 + index * 24_000,
+        costUnits: 0.4 + index * 0.08,
+        avgDurationMs: 42 - index,
+        queueMs: Math.max(0, 6 - index),
+      })),
+    ),
+  ),
 
   mock(reportSlaContract.rules, ({ query, ok, paginate }) => {
-    const list = mockReportSlaRules.filter((item) =>
-      matchesFilter(item.datasetId, query.datasetId)
-      && matchesFilter(item.type, query.type)
-      && (matchesFilter(item.enabled, query.enabled)));
+    const list = mockReportSlaRules.filter(
+      (item) =>
+        matchesFilter(item.datasetId, query.datasetId) &&
+        matchesFilter(item.type, query.type) &&
+        matchesFilter(item.enabled, query.enabled),
+    );
     return ok(paginate(list));
   }),
 
@@ -519,19 +601,24 @@ export const reportQualityCapacityHandlers = [
     const rule = requireItem(mockReportSlaRules, params.id, 'SLA 规则不存在', { status: 404 });
     rule.lastEvaluatedAt = mockDateTime();
     rule.updatedAt = rule.lastEvaluatedAt;
-    return ok(createProgressingMockTask({
-      taskType: 'report-sla-rule-evaluate',
-      title: `评估 SLA · ${rule.name}`,
-      payload: { ruleId: rule.id, datasetId: rule.datasetId },
-      totalItems: 4,
-    }), '任务已提交');
+    return ok(
+      createProgressingMockTask({
+        taskType: 'report-sla-rule-evaluate',
+        title: `评估 SLA · ${rule.name}`,
+        payload: { ruleId: rule.id, datasetId: rule.datasetId },
+        totalItems: 4,
+      }),
+      '任务已提交',
+    );
   }),
 
   mock(reportSlaContract.violations, ({ query, ok, paginate }) => {
-    const list = mockReportSlaViolations.filter((item) =>
-      matchesFilter(item.datasetId, query.datasetId)
-      && matchesFilter(item.ruleId, query.ruleId)
-      && matchesFilter(item.status, query.status));
+    const list = mockReportSlaViolations.filter(
+      (item) =>
+        matchesFilter(item.datasetId, query.datasetId) &&
+        matchesFilter(item.ruleId, query.ruleId) &&
+        matchesFilter(item.status, query.status),
+    );
     return ok(paginate(list));
   }),
 
@@ -553,42 +640,52 @@ export const reportQualityCapacityHandlers = [
 
   mock(reportAssetContract.catalog, ({ query, ok, paginate }) => {
     const types = (query.types ?? '').split(',').filter(Boolean);
-    const list = assetCatalog().filter((item) =>
-      includesKeyword(query.keyword, item.name)
-      && (!types.length || types.includes(item.resourceType))
-      && matchesFilter(item.ownerId, query.ownerId)
-      && matchesFilter(item.folderId, query.folderId)
-      && matchesFilter(item.lifecycleStatus, query.lifecycle)
-      && matchesFilter(item.status, query.status));
+    const list = assetCatalog().filter(
+      (item) =>
+        includesKeyword(query.keyword, item.name) &&
+        (!types.length || types.includes(item.resourceType)) &&
+        matchesFilter(item.ownerId, query.ownerId) &&
+        matchesFilter(item.folderId, query.folderId) &&
+        matchesFilter(item.lifecycleStatus, query.lifecycle) &&
+        matchesFilter(item.status, query.status),
+    );
     if (query.sortBy === 'updatedAt') {
       const direction = query.sortOrder === 'asc' ? 1 : -1;
-      list.sort((left, right) => direction * left.updatedAt.localeCompare(right.updatedAt)
-        || left.resourceType.localeCompare(right.resourceType)
-        || right.resourceId - left.resourceId);
+      list.sort(
+        (left, right) =>
+          direction * left.updatedAt.localeCompare(right.updatedAt) ||
+          left.resourceType.localeCompare(right.resourceType) ||
+          right.resourceId - left.resourceId,
+      );
     }
     return ok(paginate(list));
   }),
 
   mock(reportAssetContract.topAssets, ({ query, ok }) => {
-    const list = assetCatalog().map((item) => usageSummary(item.resourceType, item.resourceId))
-      .sort((a, b) => b.views - a.views).slice(0, query.limit);
+    const list = assetCatalog()
+      .map((item) => usageSummary(item.resourceType, item.resourceId))
+      .sort((a, b) => b.views - a.views)
+      .slice(0, query.limit);
     return ok(list);
   }),
 
   mock(reportAssetContract.inactiveAssets, ({ ok, paginate }) =>
-    ok(paginate(assetCatalog().filter((item) => item.resourceId % 2 === 0)))),
+    ok(paginate(assetCatalog().filter((item) => item.resourceId % 2 === 0))),
+  ),
 
-  mock(reportAssetContract.usageTrend, ({ ok }) => ok(
-    Array.from({ length: 7 }, (_, index) => ({
-      bucket: mockDateTimeOffset(-(6 - index) * 86_400_000),
-      views: 20 + index * 5,
-      queries: 12 + index * 3,
-      exports: 2 + index,
-      embeds: 1 + index,
-      shares: index,
-      uniqueUsers: 5 + index,
-    })),
-  )),
+  mock(reportAssetContract.usageTrend, ({ ok }) =>
+    ok(
+      Array.from({ length: 7 }, (_, index) => ({
+        bucket: mockDateTimeOffset(-(6 - index) * 86_400_000),
+        views: 20 + index * 5,
+        queries: 12 + index * 3,
+        exports: 2 + index,
+        embeds: 1 + index,
+        shares: index,
+        uniqueUsers: 5 + index,
+      })),
+    ),
+  ),
 
   mock(reportAssetContract.usage, ({ params, ok }) => {
     if (!assetCatalog().some((item) => item.resourceType === params.resourceType && item.resourceId === params.id)) {
@@ -598,15 +695,19 @@ export const reportQualityCapacityHandlers = [
   }),
 
   mock(reportAssetContract.deprecations, ({ query, ok, paginate }) => {
-    const list = mockReportDeprecations.filter((item) =>
-      matchesFilter(item.resourceType, query.resourceType)
-      && matchesFilter(item.resourceId, query.resourceId)
-      && (query.published === undefined || Boolean(item.publishedAt) === query.published));
+    const list = mockReportDeprecations.filter(
+      (item) =>
+        matchesFilter(item.resourceType, query.resourceType) &&
+        matchesFilter(item.resourceId, query.resourceId) &&
+        (query.published === undefined || Boolean(item.publishedAt) === query.published),
+    );
     return ok(paginate(sortMockRows(list, query)));
   }),
 
   mock(reportAssetContract.createDeprecation, ({ body, ok }) => {
-    if (!assetCatalog().some((item) => item.resourceType === body.resourceType && item.resourceId === body.resourceId)) {
+    if (
+      !assetCatalog().some((item) => item.resourceType === body.resourceType && item.resourceId === body.resourceId)
+    ) {
       return notFound('报表资产不存在', { status: 404 });
     }
     const now = mockDateTime();
@@ -650,10 +751,12 @@ export const reportQualityCapacityHandlers = [
   }),
 
   mock(reportAssetContract.templates, ({ query, ok, paginate }) => {
-    const list = mockReportAssetTemplates.filter((item) =>
-      includesKeyword(query.keyword, item.name, item.code)
-      && matchesFilter(item.type, query.type)
-      && matchesFilter(item.status, query.status));
+    const list = mockReportAssetTemplates.filter(
+      (item) =>
+        includesKeyword(query.keyword, item.name, item.code) &&
+        matchesFilter(item.type, query.type) &&
+        matchesFilter(item.status, query.status),
+    );
     return ok(paginate(sortMockRows(list, query)));
   }),
 
@@ -663,7 +766,8 @@ export const reportQualityCapacityHandlers = [
   }),
 
   mock(reportAssetContract.createTemplate, ({ body, ok }) => {
-    if (mockReportAssetTemplates.some((item) => item.code === body.code)) return conflict('模板编码已存在', { status: 409 });
+    if (mockReportAssetTemplates.some((item) => item.code === body.code))
+      return conflict('模板编码已存在', { status: 409 });
     const now = mockDateTime();
     const template: ReportAssetTemplate = {
       ...body,
@@ -687,7 +791,11 @@ export const reportQualityCapacityHandlers = [
 
   mock(reportAssetContract.updateTemplate, ({ params, body, ok }) => {
     const template = requireItem(mockReportAssetTemplates, params.id, '资产模板不存在', { status: 404 });
-    Object.assign(template, body, { version: template.version + 1, updatedBy: DEMO_USER_ID, updatedAt: mockDateTime() });
+    Object.assign(template, body, {
+      version: template.version + 1,
+      updatedBy: DEMO_USER_ID,
+      updatedAt: mockDateTime(),
+    });
     return ok(template, '更新成功');
   }),
 
@@ -716,12 +824,28 @@ export const reportQualityCapacityHandlers = [
     let result: ReportAssetTemplateApplyResult;
     if (template.type === 'semantic_model') {
       const source = mockReportDatasets[0];
-      const created = { ...source, id: getNextReportDatasetId(), name: body.name ?? template.name, folderId: body.folderId ?? template.folderId, ownerId: DEMO_USER_ID, createdAt: mockDateTime(), updatedAt: mockDateTime() };
+      const created = {
+        ...source,
+        id: getNextReportDatasetId(),
+        name: body.name ?? template.name,
+        folderId: body.folderId ?? template.folderId,
+        ownerId: DEMO_USER_ID,
+        createdAt: mockDateTime(),
+        updatedAt: mockDateTime(),
+      };
       mockReportDatasets.push(created);
       result = { resourceType: 'dataset', resourceId: created.id, name: created.name };
     } else if (template.type === 'print') {
       const source = mockReportPrintTemplates[0];
-      const created = { ...source, id: getNextReportPrintId(), name: body.name ?? template.name, folderId: body.folderId ?? template.folderId, ownerId: DEMO_USER_ID, createdAt: mockDateTime(), updatedAt: mockDateTime() };
+      const created = {
+        ...source,
+        id: getNextReportPrintId(),
+        name: body.name ?? template.name,
+        folderId: body.folderId ?? template.folderId,
+        ownerId: DEMO_USER_ID,
+        createdAt: mockDateTime(),
+        updatedAt: mockDateTime(),
+      };
       mockReportPrintTemplates.push(created);
       result = { resourceType: 'print_template', resourceId: created.id, name: created.name };
     } else if (template.type === 'widget') {
@@ -735,7 +859,25 @@ export const reportQualityCapacityHandlers = [
       result = { resourceType: 'dashboard', resourceId: dashboard.id, name: dashboard.name };
     } else {
       const source = mockReportDashboards[0];
-      const created = { ...source, id: getNextReportDashboardId(), name: body.name ?? template.name, folderId: body.folderId ?? template.folderId, ownerId: DEMO_USER_ID, layout: [], canvasLayout: [], widgets: [], filters: [], lifecycleStatus: 'draft' as const, revision: 1, publishedSnapshot: null, publishedAt: null, publishedBy: null, publishedByName: null, createdAt: mockDateTime(), updatedAt: mockDateTime() };
+      const created = {
+        ...source,
+        id: getNextReportDashboardId(),
+        name: body.name ?? template.name,
+        folderId: body.folderId ?? template.folderId,
+        ownerId: DEMO_USER_ID,
+        layout: [],
+        canvasLayout: [],
+        widgets: [],
+        filters: [],
+        lifecycleStatus: 'draft' as const,
+        revision: 1,
+        publishedSnapshot: null,
+        publishedAt: null,
+        publishedBy: null,
+        publishedByName: null,
+        createdAt: mockDateTime(),
+        updatedAt: mockDateTime(),
+      };
       mockReportDashboards.push(created);
       result = { resourceType: 'dashboard', resourceId: created.id, name: created.name };
     }

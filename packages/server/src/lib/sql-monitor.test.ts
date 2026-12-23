@@ -3,10 +3,10 @@ import { scrubSqlText } from './sql-monitor';
 
 describe('scrubSqlText', () => {
   it('removes literals, comments, and dollar-quoted bodies while preserving SQL shape', () => {
-    expect(scrubSqlText("SELECT * FROM users WHERE email = 'alice@example.com' AND id = 42 -- secret"))
-      .toBe('SELECT * FROM users WHERE email = ? AND id = ?');
-    expect(scrubSqlText("DO $$ BEGIN RAISE NOTICE 'secret'; END $$;"))
-      .toBe('DO ?;');
+    expect(scrubSqlText("SELECT * FROM users WHERE email = 'alice@example.com' AND id = 42 -- secret")).toBe(
+      'SELECT * FROM users WHERE email = ? AND id = ?',
+    );
+    expect(scrubSqlText("DO $$ BEGIN RAISE NOTICE 'secret'; END $$;")).toBe('DO ?;');
   });
 
   it('truncates long statements and hides incomplete quotes', () => {

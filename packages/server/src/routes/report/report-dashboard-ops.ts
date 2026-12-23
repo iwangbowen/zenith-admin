@@ -3,7 +3,6 @@ import { reportDashboardOpsContract } from '@zenith/shared/report';
 import { defineContractRoute } from '../../lib/contract-route';
 import { ErrorResponse, jsonContent, okBody, validationHook, errBody } from '../../lib/openapi-schemas';
 
-
 import { DashboardRevisionConflictError } from '../../services/report/report-dashboard.service';
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
@@ -16,7 +15,8 @@ const listVersionsRoute = defineContractRoute(reportDashboardOpsContract.version
 });
 
 const createVersionRoute = defineContractRoute(reportDashboardOpsContract.createVersion, {
-  handler: async (c) => c.json(okBody(await createVersion(c.req.valid('param').id, c.req.valid('json')), '已保存版本'), 200),
+  handler: async (c) =>
+    c.json(okBody(await createVersion(c.req.valid('param').id, c.req.valid('json')), '已保存版本'), 200),
 });
 
 const diffVersionRoute = defineContractRoute(reportDashboardOpsContract.versionDiff, {
@@ -36,10 +36,13 @@ const restoreVersionRoute = defineContractRoute(reportDashboardOpsContract.resto
       return c.json(okBody(null, '已恢复到该版本'), 200);
     } catch (err) {
       if (err instanceof DashboardRevisionConflictError) {
-        return c.json({
-          ...errBody(err.message, 409),
-          data: { currentRevision: err.currentRevision, dashboard: err.currentDashboard },
-        }, 409);
+        return c.json(
+          {
+            ...errBody(err.message, 409),
+            data: { currentRevision: err.currentRevision, dashboard: err.currentDashboard },
+          },
+          409,
+        );
       }
       throw err;
     }
@@ -57,12 +60,14 @@ const listSharesRoute = defineContractRoute(reportDashboardOpsContract.shares, {
 });
 
 const createShareRoute = defineContractRoute(reportDashboardOpsContract.createShare, {
-  handler: async (c) => c.json(okBody(await createShare(c.req.valid('param').id, c.req.valid('json')), '创建成功'), 200),
+  handler: async (c) =>
+    c.json(okBody(await createShare(c.req.valid('param').id, c.req.valid('json')), '创建成功'), 200),
 });
 
 const updateShareRoute = defineContractRoute(reportDashboardOpsContract.updateShare, {
   responses: notFound,
-  handler: async (c) => c.json(okBody(await updateShare(c.req.valid('param').shareId, c.req.valid('json')), '更新成功'), 200),
+  handler: async (c) =>
+    c.json(okBody(await updateShare(c.req.valid('param').shareId, c.req.valid('json')), '更新成功'), 200),
 });
 
 const deleteShareRoute = defineContractRoute(reportDashboardOpsContract.removeShare, {
@@ -79,7 +84,8 @@ const listEmbedTokensRoute = defineContractRoute(reportDashboardOpsContract.embe
 });
 
 const createEmbedTokenRoute = defineContractRoute(reportDashboardOpsContract.createEmbedToken, {
-  handler: async (c) => c.json(okBody(await createEmbedToken(c.req.valid('param').id, c.req.valid('json')), '创建成功'), 200),
+  handler: async (c) =>
+    c.json(okBody(await createEmbedToken(c.req.valid('param').id, c.req.valid('json')), '创建成功'), 200),
 });
 
 const revokeEmbedTokenRoute = defineContractRoute(reportDashboardOpsContract.revokeEmbedToken, {
@@ -95,7 +101,8 @@ const listCommentsRoute = defineContractRoute(reportDashboardOpsContract.comment
 });
 
 const createCommentRoute = defineContractRoute(reportDashboardOpsContract.createComment, {
-  handler: async (c) => c.json(okBody(await createComment(c.req.valid('param').id, c.req.valid('json')), '已发表'), 200),
+  handler: async (c) =>
+    c.json(okBody(await createComment(c.req.valid('param').id, c.req.valid('json')), '已发表'), 200),
 });
 
 const updateCommentRoute = defineContractRoute(reportDashboardOpsContract.updateComment, {
@@ -144,5 +151,20 @@ router.openapiRoutes([
 export default router;
 import { dashboardConflictResponse } from './report-dashboards';
 import { lazyService } from '../../lib/lazy-service';
-const { createVersion, createShare, createEmbedToken, deleteShare, diffVersion, listEmbedTokens, listShares, listVersions, revokeEmbedToken, restoreVersion, toggleFavorite, updateShare } = lazyService(() => import('../../services/report/report-ops.service'));
-const { createComment, deleteComment, listComments, resolveComment, updateComment } = lazyService(() => import('../../services/report/report-comment.service'));
+const {
+  createVersion,
+  createShare,
+  createEmbedToken,
+  deleteShare,
+  diffVersion,
+  listEmbedTokens,
+  listShares,
+  listVersions,
+  revokeEmbedToken,
+  restoreVersion,
+  toggleFavorite,
+  updateShare,
+} = lazyService(() => import('../../services/report/report-ops.service'));
+const { createComment, deleteComment, listComments, resolveComment, updateComment } = lazyService(
+  () => import('../../services/report/report-comment.service'),
+);

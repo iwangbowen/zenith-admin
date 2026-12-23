@@ -50,7 +50,7 @@ function requireField<T>(v: T | null | undefined, name: string): T {
  * 这里统一校验时间戳、平台证书和响应签名。
  */
 async function verifyWechatResponse(ctx: AdapterContext, headers: Headers, body: string): Promise<void> {
-  if (body && !await verifyWechatSignature(ctx, headers, body)) {
+  if (body && !(await verifyWechatSignature(ctx, headers, body))) {
     throw new HTTPException(502, { message: '微信支付响应验签失败' });
   }
 }
@@ -88,12 +88,21 @@ export async function wechatRequest<T = Record<string, unknown>>(
   if (urlPath.startsWith('/v3/bill/')) {
     if (!resp.ok) {
       let code = '';
-      try { code = (JSON.parse(text) as { code?: string }).code ?? ''; } catch { /* Unstructured gateway rejection. */ }
-      if (code === 'NO_BILL_EXIST') throw new ProviderBillError('no_bill', '微信未提供该账期账单，需确认出账状态，不代表零交易');
-      if (code === 'STATEMENT_CREATING' || code === 'BILL_CREATING') throw new ProviderBillError('waiting', '微信账单正在生成');
-      throw new ProviderBillError(resp.status === 429 || resp.status >= 500 ? 'temporary' : 'permanent', `微信账单申请失败(${resp.status}/${code})`);
+      try {
+        code = (JSON.parse(text) as { code?: string }).code ?? '';
+      } catch {
+        /* Unstructured gateway rejection. */
+      }
+      if (code === 'NO_BILL_EXIST')
+        throw new ProviderBillError('no_bill', '微信未提供该账期账单，需确认出账状态，不代表零交易');
+      if (code === 'STATEMENT_CREATING' || code === 'BILL_CREATING')
+        throw new ProviderBillError('waiting', '微信账单正在生成');
+      throw new ProviderBillError(
+        resp.status === 429 || resp.status >= 500 ? 'temporary' : 'permanent',
+        `微信账单申请失败(${resp.status}/${code})`,
+      );
     }
-    if (!await verifyWechatSignature(ctx, resp.headers, text)) {
+    if (!(await verifyWechatSignature(ctx, resp.headers, text))) {
       throw new ProviderBillError('integrity', '微信账单申请响应验签失败');
     }
   }
@@ -218,16 +227,44 @@ export const wechatPayAdapter: PaymentChannelAdapter = {
   async createPayment(ctx, order): Promise<CreatePaymentResult> {
     const expiredAtSandbox = order.expiredAt ? formatDateTime(order.expiredAt) : undefined;
     if (ctx.config.sandbox) {
-      logger.info('[wechat-pay] simulate createPayment (sandbox)', { orderNo: order.orderNo, payMethod: order.payMethod });
+      logger.info('[wechat-pay] simulate createPayment (sandbox)', {
+        orderNo: order.orderNo,
+        payMethod: order.payMethod,
+      });
       await Promise.resolve();
       const mockNo = `SBX${order.orderNo}`;
       switch (order.payMethod) {
         case 'wechat_native':
-          return { orderNo: order.orderNo, channel: 'wechat', payMethod: order.payMethod, codeUrl: `weixin://wxpay/bizpayurl?pr=${mockNo}`, expiredAt: expiredAtSandbox };
+          return {
+            orderNo: order.orderNo,
+            channel: 'wechat',
+            payMethod: order.payMethod,
+            codeUrl: `weixin://wxpay/bizpayurl?pr=${mockNo}`,
+            expiredAt: expiredAtSandbox,
+          };
         case 'wechat_h5':
-          return { orderNo: order.orderNo, channel: 'wechat', payMethod: order.payMethod, payUrl: appendH5Redirect(`https://sandbox.wechatpay.example/h5/${mockNo}`, order.returnUrl), expiredAt: expiredAtSandbox };
+          return {
+            orderNo: order.orderNo,
+            channel: 'wechat',
+            payMethod: order.payMethod,
+            payUrl: appendH5Redirect(`https://sandbox.wechatpay.example/h5/${mockNo}`, order.returnUrl),
+            expiredAt: expiredAtSandbox,
+          };
         case 'wechat_jsapi':
-          return { orderNo: order.orderNo, channel: 'wechat', payMethod: order.payMethod, jsapiParams: { appId: 'sandbox', timeStamp: String(Math.floor(Date.now() / 1000)), nonceStr: mockNo, package: `prepay_id=${mockNo}`, signType: 'RSA', paySign: 'sandbox' }, expiredAt: expiredAtSandbox };
+          return {
+            orderNo: order.orderNo,
+            channel: 'wechat',
+            payMethod: order.payMethod,
+            jsapiParams: {
+              appId: 'sandbox',
+              timeStamp: String(Math.floor(Date.now() / 1000)),
+              nonceStr: mockNo,
+              package: `prepay_id=${mockNo}`,
+              signType: 'RSA',
+              paySign: 'sandbox',
+            },
+            expiredAt: expiredAtSandbox,
+          };
         default:
           throw new HTTPException(400, { message: `微信支付不支持的支付方式：${order.payMethod}` });
       }
@@ -246,12 +283,27 @@ export const wechatPayAdapter: PaymentChannelAdapter = {
     switch (order.payMethod) {
       case 'wechat_native': {
         const res = await wechatRequest<{ code_url: string }>(ctx, 'POST', '/v3/pay/transactions/native', base);
-        return { orderNo: order.orderNo, channel: 'wechat', payMethod: order.payMethod, codeUrl: res.code_url, expiredAt };
+        return {
+          orderNo: order.orderNo,
+          channel: 'wechat',
+          payMethod: order.payMethod,
+          codeUrl: res.code_url,
+          expiredAt,
+        };
       }
       case 'wechat_h5': {
-        const body = { ...base, scene_info: { payer_client_ip: order.clientIp || '127.0.0.1', h5_info: { type: 'Wap' } } };
+        const body = {
+          ...base,
+          scene_info: { payer_client_ip: order.clientIp || '127.0.0.1', h5_info: { type: 'Wap' } },
+        };
         const res = await wechatRequest<{ h5_url: string }>(ctx, 'POST', '/v3/pay/transactions/h5', body);
-        return { orderNo: order.orderNo, channel: 'wechat', payMethod: order.payMethod, payUrl: appendH5Redirect(res.h5_url, order.returnUrl), expiredAt };
+        return {
+          orderNo: order.orderNo,
+          channel: 'wechat',
+          payMethod: order.payMethod,
+          payUrl: appendH5Redirect(res.h5_url, order.returnUrl),
+          expiredAt,
+        };
       }
       case 'wechat_jsapi': {
         const openId = requireField(order.openId, 'JSAPI openId');
@@ -318,7 +370,10 @@ export const wechatPayAdapter: PaymentChannelAdapter = {
 
   async refund(ctx, order, refund): Promise<RefundResult> {
     if (ctx.config.sandbox) {
-      logger.info('[wechat-pay] simulate refund (sandbox)', { outRefundNo: refund.outRefundNo, amount: refund.refundAmount });
+      logger.info('[wechat-pay] simulate refund (sandbox)', {
+        outRefundNo: refund.outRefundNo,
+        amount: refund.refundAmount,
+      });
       await Promise.resolve();
       return { channelRefundNo: `WXRF${Date.now()}${randomBytes(3).toString('hex')}`, status: 'success' };
     }
@@ -349,7 +404,11 @@ export const wechatPayAdapter: PaymentChannelAdapter = {
 
   async verifyNotify(ctx, rawBody, headers): Promise<NotifyResult> {
     // 沙箱配置 + 协议头：走统一沙箱回调协议（明文 JSON），生产配置不受影响
-    const sandboxResult = trySandboxNotify(ctx, rawBody, headers, { body: JSON.stringify({ code: 'SUCCESS', message: '成功' }), contentType: 'application/json', status: 200 });
+    const sandboxResult = trySandboxNotify(ctx, rawBody, headers, {
+      body: JSON.stringify({ code: 'SUCCESS', message: '成功' }),
+      contentType: 'application/json',
+      status: 200,
+    });
     if (sandboxResult) return sandboxResult;
     const valid = await verifyWechatSignature(ctx, headers, rawBody);
     const ack = valid
@@ -367,7 +426,12 @@ export const wechatPayAdapter: PaymentChannelAdapter = {
     const apiV3Key = requireField(ctx.secrets.wechatApiV3Key, 'APIv3 Key');
     let data: Record<string, any>;
     try {
-      const plaintext = aesGcmDecrypt(apiV3Key, resource.nonce ?? '', resource.associated_data ?? '', resource.ciphertext ?? '');
+      const plaintext = aesGcmDecrypt(
+        apiV3Key,
+        resource.nonce ?? '',
+        resource.associated_data ?? '',
+        resource.ciphertext ?? '',
+      );
       data = JSON.parse(plaintext) as Record<string, any>;
     } catch (err) {
       logger.warn('[wechat-pay] decrypt notify failed', { err });
@@ -378,20 +442,26 @@ export const wechatPayAdapter: PaymentChannelAdapter = {
     const isRefund = eventType.includes('REFUND');
     const merchantId = typeof data.mchid === 'string' ? data.mchid : undefined;
     const providerAppId = typeof data.appid === 'string' ? data.appid : undefined;
-    const currency = typeof data.amount?.payer_currency === 'string'
-      ? data.amount.payer_currency
-      : typeof data.amount?.currency === 'string'
-        ? data.amount.currency
-        : undefined;
+    const currency =
+      typeof data.amount?.payer_currency === 'string'
+        ? data.amount.payer_currency
+        : typeof data.amount?.currency === 'string'
+          ? data.amount.currency
+          : undefined;
     // 微信退款通知通常只带 mchid，不带 appid/币种；退款场景以本地退款单绑定的
     // 商户配置为准，支付场景仍强校验 appid + 币种。
-    const identityValid = merchantId === ctx.config.wechatMchId && (isRefund || providerAppId === ctx.config.wechatAppId);
+    const identityValid =
+      merchantId === ctx.config.wechatMchId && (isRefund || providerAppId === ctx.config.wechatAppId);
     if (!identityValid || (!isRefund && !currency)) {
       return {
         valid: false,
         scene: isRefund ? 'refund' : 'payment',
         tradeStatus: 'unknown',
-        ack: { body: JSON.stringify({ code: 'FAIL', message: '商户身份不匹配' }), contentType: 'application/json', status: 401 },
+        ack: {
+          body: JSON.stringify({ code: 'FAIL', message: '商户身份不匹配' }),
+          contentType: 'application/json',
+          status: 401,
+        },
         message: !identityValid ? '微信回调商户号或 AppId 不匹配' : '微信回调缺少币种',
       };
     }
@@ -401,7 +471,11 @@ export const wechatPayAdapter: PaymentChannelAdapter = {
         valid: false,
         scene: eventType.includes('REFUND') ? 'refund' : 'payment',
         tradeStatus: 'unknown',
-        ack: { body: JSON.stringify({ code: 'FAIL', message: '事件标识缺失' }), contentType: 'application/json', status: 400 },
+        ack: {
+          body: JSON.stringify({ code: 'FAIL', message: '事件标识缺失' }),
+          contentType: 'application/json',
+          status: 400,
+        },
         message: '微信回调缺少事件标识',
       };
     }
@@ -427,7 +501,11 @@ export const wechatPayAdapter: PaymentChannelAdapter = {
         valid: false,
         scene: 'payment',
         tradeStatus: 'unknown',
-        ack: { body: JSON.stringify({ code: 'FAIL', message: '事件类型不支持' }), contentType: 'application/json', status: 400 },
+        ack: {
+          body: JSON.stringify({ code: 'FAIL', message: '事件类型不支持' }),
+          contentType: 'application/json',
+          status: 400,
+        },
         message: `不支持的微信回调事件：${eventType || 'unknown'}`,
       };
     }
@@ -463,10 +541,19 @@ export const wechatPayAdapter: PaymentChannelAdapter = {
     }
   },
 
-  async profitShare(ctx: AdapterContext, order, receiver: ProfitShareReceiver, outSharingNo: string): Promise<ProfitShareResult> {
+  async profitShare(
+    ctx: AdapterContext,
+    order,
+    receiver: ProfitShareReceiver,
+    outSharingNo: string,
+  ): Promise<ProfitShareResult> {
     if (ctx.config.sandbox) {
       // 沙箱：模拟受理成功（真实分账需商户开通分账权限并添加接收方）
-      logger.info('[wechat-pay] simulate profit share (sandbox)', { orderNo: order.orderNo, account: receiver.account, amount: receiver.amount });
+      logger.info('[wechat-pay] simulate profit share (sandbox)', {
+        orderNo: order.orderNo,
+        account: receiver.account,
+        amount: receiver.amount,
+      });
       await Promise.resolve();
       return { channelSharingNo: `WXSHARE${Date.now()}${randomBytes(3).toString('hex')}`, status: 'success' };
     }
@@ -517,22 +604,41 @@ export const wechatPayAdapter: PaymentChannelAdapter = {
       `/v3/profitsharing/orders/${encodeURIComponent(outSharingNo)}?transaction_id=${encodeURIComponent(transactionId)}`,
     );
     const finish = res.receivers?.find((r) => r.finish_time)?.finish_time;
-    return { status: mapProfitShareState(res), channelSharingNo: res.order_id, finishedAt: finish ? new Date(finish) : undefined, raw: res };
+    return {
+      status: mapProfitShareState(res),
+      channelSharingNo: res.order_id,
+      finishedAt: finish ? new Date(finish) : undefined,
+      raw: res,
+    };
   },
 
-  async reverseProfitShare(ctx: AdapterContext, order, input: ProfitShareReverseInput): Promise<ProfitShareReverseResult> {
+  async reverseProfitShare(
+    ctx: AdapterContext,
+    order,
+    input: ProfitShareReverseInput,
+  ): Promise<ProfitShareReverseResult> {
     requireSandboxOperation(ctx, 'profit-sharing.reverse', 'wechat');
-    logger.info('[wechat-pay] signed sandbox profit-sharing reversal', { outReversalNo: input.outReversalNo, amount: input.amount });
+    logger.info('[wechat-pay] signed sandbox profit-sharing reversal', {
+      outReversalNo: input.outReversalNo,
+      amount: input.amount,
+    });
     return sandboxProfitShareReverse(ctx, order, input, { prefix: 'WXPSR', label: 'wechat' });
   },
 
-  async queryProfitShareReverse(ctx: AdapterContext, order, input: ProfitShareReverseInput): Promise<ProfitShareReverseQueryResult> {
+  async queryProfitShareReverse(
+    ctx: AdapterContext,
+    order,
+    input: ProfitShareReverseInput,
+  ): Promise<ProfitShareReverseQueryResult> {
     return sandboxProfitShareReverse(ctx, order, input, { prefix: 'WXPSR', label: 'wechat', query: true });
   },
 
   async transfer(ctx: AdapterContext, input: TransferInput): Promise<TransferResult> {
     if (ctx.config.sandbox) {
-      logger.info('[wechat-pay] simulate transfer (sandbox)', { outTransferNo: input.outTransferNo, amount: input.amount });
+      logger.info('[wechat-pay] simulate transfer (sandbox)', {
+        outTransferNo: input.outTransferNo,
+        amount: input.amount,
+      });
       await Promise.resolve();
       return { channelTransferNo: `WXTRF${Date.now()}${randomBytes(3).toString('hex')}`, status: 'success' };
     }
@@ -586,7 +692,11 @@ export const wechatPayAdapter: PaymentChannelAdapter = {
       if (ctx.config.sandbox) throw new ProviderBillError('permanent', '沙箱账单必须由独立模拟来源生成');
       const endpoint = kind === 'trade' ? 'tradebill' : 'fundflowbill';
       const query = kind === 'trade' ? 'bill_type=ALL' : 'account_type=BASIC';
-      const meta = await wechatRequest<{ download_url?: string; hash_type?: string; hash_value?: string }>(ctx, 'GET', `/v3/bill/${endpoint}?bill_date=${encodeURIComponent(billDate)}&${query}`);
+      const meta = await wechatRequest<{ download_url?: string; hash_type?: string; hash_value?: string }>(
+        ctx,
+        'GET',
+        `/v3/bill/${endpoint}?bill_date=${encodeURIComponent(billDate)}&${query}`,
+      );
       if (!meta.download_url || meta.hash_type !== 'SHA1' || !/^[a-fA-F0-9]{40}$/.test(meta.hash_value ?? '')) {
         throw new ProviderBillError('integrity', '微信账单缺少有效下载地址或 SHA1 摘要');
       }
@@ -594,17 +704,33 @@ export const wechatPayAdapter: PaymentChannelAdapter = {
       const url = new URL(downloadUrl);
       const resp = await httpGet(downloadUrl, {
         ...providerHttpOptions(),
-        headers: { Authorization: buildAuthToken(ctx, 'GET', `${url.pathname}${url.search}`, ''), Accept: 'text/csv', 'User-Agent': 'zenith-admin' },
+        headers: {
+          Authorization: buildAuthToken(ctx, 'GET', `${url.pathname}${url.search}`, ''),
+          Accept: 'text/csv',
+          'User-Agent': 'zenith-admin',
+        },
       });
       const bytes = await readBillBytes(resp);
-      if (!resp.ok) throw new ProviderBillError(resp.status === 429 || resp.status >= 500 ? 'temporary' : 'permanent', `微信账单下载失败(${resp.status})`);
+      if (!resp.ok)
+        throw new ProviderBillError(
+          resp.status === 429 || resp.status >= 500 ? 'temporary' : 'permanent',
+          `微信账单下载失败(${resp.status})`,
+        );
       const filename = `wechat_${ctx.config.wechatMchId}_${billDate}_${kind}.csv`;
       const artifact = billArtifact(bytes, filename);
       const providerHash = meta.hash_value as string;
       artifact.providerHash = { algorithm: 'SHA1', value: providerHash };
       return withBillEvidence([artifact], () => {
-        if (createHash('sha1').update(bytes).digest('hex') !== providerHash.toLowerCase()) throw new ProviderBillError('integrity', '微信账单 SHA1 摘要不匹配');
-        const result = parseProviderBill('wechat', kind, bytes, filename, requireField(ctx.config.wechatMchId, '商户号'), billDate);
+        if (createHash('sha1').update(bytes).digest('hex') !== providerHash.toLowerCase())
+          throw new ProviderBillError('integrity', '微信账单 SHA1 摘要不匹配');
+        const result = parseProviderBill(
+          'wechat',
+          kind,
+          bytes,
+          filename,
+          requireField(ctx.config.wechatMchId, '商户号'),
+          billDate,
+        );
         result.artifacts = [artifact];
         return result;
       });

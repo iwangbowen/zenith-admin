@@ -1,6 +1,18 @@
 import { describe, it, expect, expectTypeOf } from 'vitest';
 import * as z from 'zod';
-import { dateRangeBound, dateRangeQuery, dictQuery, entityStatusQuery, idQuery, keywordQuery, paginated, paginationQuery, queryBool, queryEnum, requiredIdQuery } from './api-schemas';
+import {
+  dateRangeBound,
+  dateRangeQuery,
+  dictQuery,
+  entityStatusQuery,
+  idQuery,
+  keywordQuery,
+  paginated,
+  paginationQuery,
+  queryBool,
+  queryEnum,
+  requiredIdQuery,
+} from './api-schemas';
 import { filterMetaMap, filterMetaOf } from './filter-meta';
 
 describe('queryBool', () => {
@@ -28,14 +40,29 @@ describe('queryEnum', () => {
   });
 
   it('documents the value set in OpenAPI metadata', () => {
-    expect(queryEnum(STATUSES, '状态').meta()).toMatchObject({ type: 'string', enum: ['enabled', 'disabled'], description: '状态' });
+    expect(queryEnum(STATUSES, '状态').meta()).toMatchObject({
+      type: 'string',
+      enum: ['enabled', 'disabled'],
+      description: '状态',
+    });
   });
 
   it('records the label source as x-filter metadata', () => {
     expect(filterMetaOf(queryEnum(STATUSES, '状态'))).toEqual({ kind: 'enum', values: ['enabled', 'disabled'] });
-    expect(filterMetaOf(queryEnum(STATUSES, { description: '状态', dict: 'common_status' }))).toEqual({ kind: 'enum', values: ['enabled', 'disabled'], dict: 'common_status' });
-    const options = [{ value: 'enabled', label: '启用' }, { value: 'disabled', label: '禁用' }];
-    expect(filterMetaOf(queryEnum(STATUSES, { options }))).toEqual({ kind: 'enum', values: ['enabled', 'disabled'], options });
+    expect(filterMetaOf(queryEnum(STATUSES, { description: '状态', dict: 'common_status' }))).toEqual({
+      kind: 'enum',
+      values: ['enabled', 'disabled'],
+      dict: 'common_status',
+    });
+    const options = [
+      { value: 'enabled', label: '启用' },
+      { value: 'disabled', label: '禁用' },
+    ];
+    expect(filterMetaOf(queryEnum(STATUSES, { options }))).toEqual({
+      kind: 'enum',
+      values: ['enabled', 'disabled'],
+      options,
+    });
     expect(queryEnum(STATUSES, { description: '状态' }).meta()?.description).toBe('状态');
   });
 
@@ -44,7 +71,11 @@ describe('queryEnum', () => {
     expect(schema.parse({ status: 'disabled' })).toEqual({ status: 'disabled' });
     expect(schema.parse({ status: '' })).toEqual({ status: undefined });
     expect(schema.safeParse({ status: 'archived' }).success).toBe(false);
-    expect(filterMetaOf(entityStatusQuery)).toEqual({ kind: 'enum', values: ['enabled', 'disabled'], dict: 'common_status' });
+    expect(filterMetaOf(entityStatusQuery)).toEqual({
+      kind: 'enum',
+      values: ['enabled', 'disabled'],
+      dict: 'common_status',
+    });
     expectTypeOf<z.output<typeof schema>['status']>().toEqualTypeOf<'enabled' | 'disabled' | undefined>();
   });
 });
@@ -60,7 +91,12 @@ describe('paginationQuery / dateRangeBound', () => {
 
   it('dateRangeQuery 展开为标准 startTime / endTime 端点，描述随 subject 生成', () => {
     const query = paginationQuery.extend({ ...dateRangeQuery('创建时间') });
-    expect(query.parse({ startTime: '2026-09-01', endTime: '2026-09-30 23:59:59' })).toEqual({ page: 1, pageSize: 10, startTime: '2026-09-01', endTime: '2026-09-30 23:59:59' });
+    expect(query.parse({ startTime: '2026-09-01', endTime: '2026-09-30 23:59:59' })).toEqual({
+      page: 1,
+      pageSize: 10,
+      startTime: '2026-09-01',
+      endTime: '2026-09-30 23:59:59',
+    });
     expect(query.safeParse({ endTime: 'tomorrow' }).success).toBe(false);
     expect(query.shape.startTime.meta()?.description).toBe('创建时间起');
     expect(query.shape.endTime.meta()?.description).toBe('创建时间止');
@@ -84,7 +120,11 @@ describe('paginationQuery / dateRangeBound', () => {
   });
 
   it('keywordQuery：可选字符串原样通过，描述与匹配字段由 fields 派生', () => {
-    const query = z.object({ keyword: keywordQuery('名称 / 编码'), q: keywordQuery(), special: keywordQuery('昵称', { description: '按昵称匹配；纯数字按 ID 精确匹配' }) });
+    const query = z.object({
+      keyword: keywordQuery('名称 / 编码'),
+      q: keywordQuery(),
+      special: keywordQuery('昵称', { description: '按昵称匹配；纯数字按 ID 精确匹配' }),
+    });
     expect(query.parse({})).toEqual({});
     expect(query.parse({ keyword: ' abc ', q: '' })).toEqual({ keyword: ' abc ', q: '' });
     expect(query.safeParse({ keyword: 12 }).success).toBe(false);
@@ -98,7 +138,13 @@ describe('paginationQuery / dateRangeBound', () => {
   });
 
   it('queryBool 与 filterMetaMap：整份查询 schema 的筛选语义可一次读出', () => {
-    const query = paginationQuery.extend({ keyword: keywordQuery('名称'), enabled: queryBool('是否启用'), status: entityStatusQuery, ...dateRangeQuery('创建时间'), plain: z.string().optional() });
+    const query = paginationQuery.extend({
+      keyword: keywordQuery('名称'),
+      enabled: queryBool('是否启用'),
+      status: entityStatusQuery,
+      ...dateRangeQuery('创建时间'),
+      plain: z.string().optional(),
+    });
     expect(filterMetaOf(query.shape.enabled)).toEqual({ kind: 'bool' });
     expect(filterMetaMap(query)).toEqual({
       keyword: { kind: 'keyword', fields: '名称' },
@@ -115,7 +161,10 @@ describe('paginationQuery / dateRangeBound', () => {
     const inner = keywordQuery('名称');
     expect(filterMetaOf(z.optional(inner))).toEqual({ kind: 'keyword', fields: '名称' });
     expect(filterMetaOf(inner.default('x'))).toEqual({ kind: 'keyword', fields: '名称' });
-    expect(filterMetaOf(inner.meta({ description: '外层覆盖了 description' }))).toEqual({ kind: 'keyword', fields: '名称' });
+    expect(filterMetaOf(inner.meta({ description: '外层覆盖了 description' }))).toEqual({
+      kind: 'keyword',
+      fields: '名称',
+    });
   });
 
   it('keywordQuery max / requiredIdQuery / dictQuery / queryBool labels：第二批积木的形态与语义', () => {
@@ -127,7 +176,12 @@ describe('paginationQuery / dateRangeBound', () => {
     });
     expect(query.safeParse({ keyword: 'abcd', siteId: '1' }).success).toBe(false);
     expect(query.safeParse({ siteId: '' }).success).toBe(false);
-    expect(query.parse({ keyword: 'abc', siteId: '7', type: 'notice', enabled: 'false' })).toEqual({ keyword: 'abc', siteId: 7, type: 'notice', enabled: false });
+    expect(query.parse({ keyword: 'abc', siteId: '7', type: 'notice', enabled: 'false' })).toEqual({
+      keyword: 'abc',
+      siteId: 7,
+      type: 'notice',
+      enabled: false,
+    });
     expect(filterMetaOf(query.shape.siteId)).toEqual({ kind: 'id' });
     expect(filterMetaOf(query.shape.type)).toEqual({ kind: 'enum', values: [], dict: 'announcement_type' });
     expect(filterMetaOf(query.shape.enabled)).toEqual({ kind: 'bool', labels: ['已启用', '已停用'] });
@@ -136,6 +190,11 @@ describe('paginationQuery / dateRangeBound', () => {
 
   it('wraps items into the paginated payload shape', () => {
     const page = paginated(z.object({ id: z.int() }));
-    expect(page.parse({ list: [{ id: 1 }], total: 1, page: 1, pageSize: 10 })).toEqual({ list: [{ id: 1 }], total: 1, page: 1, pageSize: 10 });
+    expect(page.parse({ list: [{ id: 1 }], total: 1, page: 1, pageSize: 10 })).toEqual({
+      list: [{ id: 1 }],
+      total: 1,
+      page: 1,
+      pageSize: 10,
+    });
   });
 });

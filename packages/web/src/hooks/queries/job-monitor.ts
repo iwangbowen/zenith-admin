@@ -1,4 +1,10 @@
-import { JOB_SOURCE_KEYS, jobMonitorContract, jobMonitorDispatchSchema, type JobMonitorTrendRange, type JobSourceKey } from '@zenith/shared/platform';
+import {
+  JOB_SOURCE_KEYS,
+  jobMonitorContract,
+  jobMonitorDispatchSchema,
+  type JobMonitorTrendRange,
+  type JobSourceKey,
+} from '@zenith/shared/platform';
 import { contractKey, useApiQuery } from '@/lib/contract-query';
 import type { QueryClient } from '@tanstack/react-query';
 
@@ -15,7 +21,9 @@ export function invalidateJobMonitorAfterSourceChange(qc: QueryClient, key: JobS
   void qc.invalidateQueries({ queryKey: jobMonitorKeys.stuck(key) });
 }
 
-export function useJobMonitorOverview({ refetchInterval = 30_000 }: {
+export function useJobMonitorOverview({
+  refetchInterval = 30_000,
+}: {
   refetchInterval?: number | false;
 } = {}) {
   return useApiQuery(jobMonitorContract.overview, undefined, { refetchInterval });
@@ -39,9 +47,13 @@ export function useJobMonitorTrend(range: JobMonitorTrendRange) {
 }
 
 export function useJobMonitorStuck(key: JobSourceKey | undefined, enabled: boolean) {
-  return useApiQuery(jobMonitorContract.stuck, { params: { key: key ?? JOB_SOURCE_KEYS[0] }, query: { limit: 50 } }, {
-    enabled: enabled && key !== undefined,
-    staleTime: 0,
-    refetchOnMount: 'always',
-  });
+  return useApiQuery(
+    jobMonitorContract.stuck,
+    { params: { key: key ?? JOB_SOURCE_KEYS[0] }, query: { limit: 50 } },
+    {
+      enabled: enabled && key !== undefined,
+      staleTime: 0,
+      refetchOnMount: 'always',
+    },
+  );
 }

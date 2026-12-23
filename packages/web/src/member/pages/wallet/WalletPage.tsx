@@ -10,7 +10,13 @@ import { MemberPage } from '../../components/MemberPage';
 import { StatCard } from '../../components/StatCard';
 import { TransactionList } from '../../components/TransactionList';
 import { formatYuan } from '../../utils/format';
-import { memberKeys, useCreateRechargeOrder, useMemberRechargeQuote, useMemberPaymentOptions, useMemberWallet } from '../../hooks/queries';
+import {
+  memberKeys,
+  useCreateRechargeOrder,
+  useMemberRechargeQuote,
+  useMemberPaymentOptions,
+  useMemberWallet,
+} from '../../hooks/queries';
 import { StatGrid } from '@/components/charts/StatCard';
 
 const QUICK_AMOUNTS = [10, 50, 100, 200, 500];
@@ -54,8 +60,11 @@ export default function WalletPage() {
   }, [applicationId, availableApplications, availableMethods, payMethod]);
   const discount = selectedCoupon?.discount ?? 0;
   const payableCents = Math.max(1, amountCents - discount);
-  const canRecharge = !paymentOptionsQuery.isFetching && (couponId === null || selectedCoupon !== null)
-    && applicationId != null && availableMethods.some((method) => method.method === payMethod);
+  const canRecharge =
+    !paymentOptionsQuery.isFetching &&
+    (couponId === null || selectedCoupon !== null) &&
+    applicationId != null &&
+    availableMethods.some((method) => method.method === payMethod);
 
   const handleRecharge = async () => {
     if (!amount || amount <= 0) {
@@ -90,7 +99,12 @@ export default function WalletPage() {
       }
       Modal.info({
         title: r.codeUrl ? '扫码支付' : '充值订单已创建',
-        content: <>{r.codeUrl && <QRCodeSVG value={r.codeUrl} />}<p>订单号 {r.orderNo}，支付完成后余额将自动到账。</p></>,
+        content: (
+          <>
+            {r.codeUrl && <QRCodeSVG value={r.codeUrl} />}
+            <p>订单号 {r.orderNo}，支付完成后余额将自动到账。</p>
+          </>
+        ),
       });
     } catch {
       // memberRequest 已展示服务端错误，页面只需收住 rejected promise。
@@ -120,29 +134,34 @@ export default function WalletPage() {
     >
       <StatGrid minItemWidth={150} gap={16} style={{ marginBottom: 20 }}>
         <StatCard
-          label={<><Wallet size={13} color="var(--m-primary)" />账户余额（元）</>}
+          label={
+            <>
+              <Wallet size={13} color="var(--m-primary)" />
+              账户余额（元）
+            </>
+          }
           value={wallet === null ? '—' : `¥${(wallet.balance / 100).toFixed(2)}`}
         />
         <StatCard
           label="累计充值（元）"
           value={wallet === null ? '—' : `¥${(wallet.totalRecharge / 100).toFixed(2)}`}
         />
-        <StatCard
-          label="累计消费（元）"
-          value={wallet === null ? '—' : `¥${(wallet.totalConsume / 100).toFixed(2)}`}
-        />
+        <StatCard label="累计消费（元）" value={wallet === null ? '—' : `¥${(wallet.totalConsume / 100).toFixed(2)}`} />
       </StatGrid>
 
       <div style={{ marginBottom: 20 }}>
         <Button
           theme="solid"
           icon={<Plus size={15} />}
-          onClick={() => { setRechargeNo(crypto.randomUUID()); setModalOpen(true); }}
+          onClick={() => {
+            setRechargeNo(crypto.randomUUID());
+            setModalOpen(true);
+          }}
           style={{ background: 'var(--m-primary)' }}
         >
           充值
-        </Button>
-        {' '}<MemberLink to="/payment-orders">我的订单</MemberLink>
+        </Button>{' '}
+        <MemberLink to="/payment-orders">我的订单</MemberLink>
       </div>
 
       <div className="mc-card-title">收支明细</div>
@@ -158,7 +177,13 @@ export default function WalletPage() {
         visible={modalOpen}
         onCancel={() => setModalOpen(false)}
         footer={
-          <Button theme="solid" disabled={!canRecharge} loading={rechargeMutation.isPending} onClick={handleRecharge} style={{ background: 'var(--m-primary)' }}>
+          <Button
+            theme="solid"
+            disabled={!canRecharge}
+            loading={rechargeMutation.isPending}
+            onClick={handleRecharge}
+            style={{ background: 'var(--m-primary)' }}
+          >
             确认充值 · 实付 {formatYuan(discount > 0 ? payableCents : amountCents)}
           </Button>
         }
@@ -181,7 +206,10 @@ export default function WalletPage() {
           min={1}
           max={50000}
           value={amount}
-          onChange={(v) => { setAmount(Number(v) || 0); setCouponId(null); }}
+          onChange={(v) => {
+            setAmount(Number(v) || 0);
+            setCouponId(null);
+          }}
           style={{ width: '100%', marginBottom: 16 }}
         />
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 16 }}>
@@ -203,8 +231,10 @@ export default function WalletPage() {
         </div>
         {discount > 0 && (
           <div style={{ fontSize: 13, color: 'var(--m-text-secondary)', marginBottom: 16 }}>
-            充值 {formatYuan(amountCents)}，立减 <span style={{ color: 'var(--m-primary)', fontWeight: 600 }}>{formatYuan(discount)}</span>，
-            实付 <span style={{ color: 'var(--m-primary)', fontWeight: 600 }}>{formatYuan(payableCents)}</span>（到账按充值金额）
+            充值 {formatYuan(amountCents)}，立减{' '}
+            <span style={{ color: 'var(--m-primary)', fontWeight: 600 }}>{formatYuan(discount)}</span>， 实付{' '}
+            <span style={{ color: 'var(--m-primary)', fontWeight: 600 }}>{formatYuan(payableCents)}</span>
+            （到账按充值金额）
           </div>
         )}
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14 }}>
@@ -223,7 +253,11 @@ export default function WalletPage() {
             暂未配置可用支付应用，请联系管理员。
           </div>
         )}
-        <RadioGroup value={payMethod} onChange={(e) => setPayMethod(e.target.value as PaymentCashierMethod)} type="button">
+        <RadioGroup
+          value={payMethod}
+          onChange={(e) => setPayMethod(e.target.value as PaymentCashierMethod)}
+          type="button"
+        >
           {availableMethods.map((p) => (
             <Radio key={p.method} value={p.method}>
               {p.label}

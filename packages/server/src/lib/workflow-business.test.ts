@@ -3,15 +3,32 @@ import type { WorkflowDefinitionSnapshot } from '@zenith/shared/workflow';
 
 const mocks = vi.hoisted(() => ({ adapter: { businessType: 'example.request' } }));
 
-import { registerWorkflowBusinessAdapter, sealWorkflowBusinessAdapters, getWorkflowBusinessAdapter, getWorkflowDefinitionBusinessAdapter, getWorkflowInstanceBusinessAdapter } from './workflow-business';
+import {
+  registerWorkflowBusinessAdapter,
+  sealWorkflowBusinessAdapters,
+  getWorkflowBusinessAdapter,
+  getWorkflowDefinitionBusinessAdapter,
+  getWorkflowInstanceBusinessAdapter,
+} from './workflow-business';
 
 registerWorkflowBusinessAdapter(mocks.adapter);
 sealWorkflowBusinessAdapters();
 
-const definition = (businessType?: string, formType: WorkflowDefinitionSnapshot['formType'] = 'custom'): WorkflowDefinitionSnapshot => ({
-  id: 1, name: 'Example', description: null, categoryId: null, formId: null, formType,
-  customForm: { businessType, createComponent: 'biz/example/Form' }, flowData: null,
-  status: 'published', version: 1, tenantId: null,
+const definition = (
+  businessType?: string,
+  formType: WorkflowDefinitionSnapshot['formType'] = 'custom',
+): WorkflowDefinitionSnapshot => ({
+  id: 1,
+  name: 'Example',
+  description: null,
+  categoryId: null,
+  formId: null,
+  formType,
+  customForm: { businessType, createComponent: 'biz/example/Form' },
+  flowData: null,
+  status: 'published',
+  version: 1,
+  tenantId: null,
 });
 
 describe('workflow business adapter boundary', () => {
@@ -32,8 +49,20 @@ describe('workflow business adapter boundary', () => {
     expect(() => getWorkflowDefinitionBusinessAdapter(definition('not-installed'))).toThrow('未注册');
   });
   it('resolves attached instances and rejects missing or mismatching frozen links', () => {
-    expect(getWorkflowInstanceBusinessAdapter({ bizType: 'example.request', definitionSnapshot: definition('example.request') })).toEqual(mocks.adapter);
-    expect(() => getWorkflowInstanceBusinessAdapter({ bizType: null, definitionSnapshot: definition('example.request') })).toThrow('业务关联');
-    expect(() => getWorkflowInstanceBusinessAdapter({ bizType: 'other.request', definitionSnapshot: definition('example.request') })).toThrow('业务关联');
+    expect(
+      getWorkflowInstanceBusinessAdapter({
+        bizType: 'example.request',
+        definitionSnapshot: definition('example.request'),
+      }),
+    ).toEqual(mocks.adapter);
+    expect(() =>
+      getWorkflowInstanceBusinessAdapter({ bizType: null, definitionSnapshot: definition('example.request') }),
+    ).toThrow('业务关联');
+    expect(() =>
+      getWorkflowInstanceBusinessAdapter({
+        bizType: 'other.request',
+        definitionSnapshot: definition('example.request'),
+      }),
+    ).toThrow('业务关联');
   });
 });

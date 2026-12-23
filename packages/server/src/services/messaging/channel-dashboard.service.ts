@@ -8,16 +8,27 @@
 import { and, eq, desc, gte, isNotNull, isNull, sql } from 'drizzle-orm';
 import { db } from '../../db';
 import {
-  channels, channelMessages, channelSubscriptions, channelConversations,
-  channelAutoReplies, channelMessageTargets,
+  channels,
+  channelMessages,
+  channelSubscriptions,
+  channelConversations,
+  channelAutoReplies,
+  channelMessageTargets,
 } from '../../db/schema';
 import type {
-  ChannelDashboard, ChannelDashboardTrendPoint, ChannelDashboardStatusDist, ChannelDashboardTopReply, ChannelDashboardChannelRank,
-  ChannelDashboardSubscriptionTrendPoint, ChannelDashboardMessageTypeDistItem, ChannelDashboardHourlyPoint,
-  ChannelDashboardRatingDist, ChannelDashboardAutoReplyMatchDistItem,
+  ChannelDashboard,
+  ChannelDashboardTrendPoint,
+  ChannelDashboardStatusDist,
+  ChannelDashboardTopReply,
+  ChannelDashboardChannelRank,
+  ChannelDashboardSubscriptionTrendPoint,
+  ChannelDashboardMessageTypeDistItem,
+  ChannelDashboardHourlyPoint,
+  ChannelDashboardRatingDist,
+  ChannelDashboardAutoReplyMatchDistItem,
 } from '@zenith/shared/messaging';
 import { formatDate, startOfToday } from '../../lib/datetime';
-import { localDate, localTime } from "../../lib/datetime-sql";
+import { localDate, localTime } from '../../lib/datetime-sql';
 
 function daysAgo(n: number): Date {
   const d = startOfToday();
@@ -28,9 +39,16 @@ function daysAgo(n: number): Date {
 /** 近 7 天消息趋势（含今天，共 7 个点） */
 async function buildTrend(): Promise<ChannelDashboardTrendPoint[]> {
   const since = daysAgo(6);
-  const rows = await db.select({ direction: channelMessages.direction, createdAt: channelMessages.createdAt })
+  const rows = await db
+    .select({ direction: channelMessages.direction, createdAt: channelMessages.createdAt })
     .from(channelMessages)
-    .where(and(gte(channelMessages.createdAt, since), eq(channelMessages.status, 'sent'), isNull(channelMessages.retractedAt)));
+    .where(
+      and(
+        gte(channelMessages.createdAt, since),
+        eq(channelMessages.status, 'sent'),
+        isNull(channelMessages.retractedAt),
+      ),
+    );
 
   const buckets = new Map<string, { inbound: number; outbound: number }>();
   for (let i = 6; i >= 0; i--) {
@@ -47,7 +65,8 @@ async function buildTrend(): Promise<ChannelDashboardTrendPoint[]> {
 }
 
 async function buildStatusDist(): Promise<ChannelDashboardStatusDist> {
-  const rows = await db.select({ status: channelConversations.status, count: sql<number>`count(*)::int` })
+  const rows = await db
+    .select({ status: channelConversations.status, count: sql<number>`count(*)::int` })
     .from(channelConversations)
     .groupBy(channelConversations.status);
   const dist: ChannelDashboardStatusDist = { open: 0, processing: 0, resolved: 0 };
@@ -59,20 +78,36 @@ async function buildStatusDist(): Promise<ChannelDashboardStatusDist> {
 async function buildAvgResponseMinutes(): Promise<number | null> {
   const since = daysAgo(30);
   const [ins, outs] = await Promise.all([
-    db.select({
-      channelId: channelMessages.channelId,
-      userId: channelMessages.senderUserId,
-      firstAt: sql<string>`min(${channelMessages.createdAt})`,
-    }).from(channelMessages)
-      .where(and(eq(channelMessages.direction, 'in'), gte(channelMessages.createdAt, since), isNotNull(channelMessages.senderUserId)))
+    db
+      .select({
+        channelId: channelMessages.channelId,
+        userId: channelMessages.senderUserId,
+        firstAt: sql<string>`min(${channelMessages.createdAt})`,
+      })
+      .from(channelMessages)
+      .where(
+        and(
+          eq(channelMessages.direction, 'in'),
+          gte(channelMessages.createdAt, since),
+          isNotNull(channelMessages.senderUserId),
+        ),
+      )
       .groupBy(channelMessages.channelId, channelMessages.senderUserId),
-    db.select({
-      channelId: channelMessages.channelId,
-      userId: channelMessageTargets.userId,
-      firstAt: sql<string>`min(${channelMessages.createdAt})`,
-    }).from(channelMessages)
+    db
+      .select({
+        channelId: channelMessages.channelId,
+        userId: channelMessageTargets.userId,
+        firstAt: sql<string>`min(${channelMessages.createdAt})`,
+      })
+      .from(channelMessages)
       .innerJoin(channelMessageTargets, eq(channelMessageTargets.messageId, channelMessages.id))
-      .where(and(eq(channelMessages.direction, 'out'), isNotNull(channelMessages.senderUserId), gte(channelMessages.createdAt, since)))
+      .where(
+        and(
+          eq(channelMessages.direction, 'out'),
+          isNotNull(channelMessages.senderUserId),
+          gte(channelMessages.createdAt, since),
+        ),
+      )
       .groupBy(channelMessages.channelId, channelMessageTargets.userId),
   ]);
 
@@ -98,39 +133,51 @@ async function buildAvgResponseMinutes(): Promise<number | null> {
 
 /** 热门自动回复 top 5（按命中次数） */
 async function buildTopReplies(): Promise<ChannelDashboardTopReply[]> {
-  const rows = await db.select({
-    id: channelAutoReplies.id,
-    channelName: channels.name,
-    keyword: channelAutoReplies.keyword,
-    matchType: channelAutoReplies.matchType,
-    hitCount: channelAutoReplies.hitCount,
-  }).from(channelAutoReplies)
+  const rows = await db
+    .select({
+      id: channelAutoReplies.id,
+      channelName: channels.name,
+      keyword: channelAutoReplies.keyword,
+      matchType: channelAutoReplies.matchType,
+      hitCount: channelAutoReplies.hitCount,
+    })
+    .from(channelAutoReplies)
     .innerJoin(channels, eq(channels.id, channelAutoReplies.channelId))
     .where(sql`${channelAutoReplies.hitCount} > 0`)
     .orderBy(desc(channelAutoReplies.hitCount))
     .limit(5);
   return rows.map((r) => ({
-    id: r.id, channelName: r.channelName, keyword: r.keyword, matchType: r.matchType, hitCount: r.hitCount,
+    id: r.id,
+    channelName: r.channelName,
+    keyword: r.keyword,
+    matchType: r.matchType,
+    hitCount: r.hitCount,
   }));
 }
 
 /** 运营号消息排行 top 5 */
 async function buildChannelRank(): Promise<ChannelDashboardChannelRank[]> {
-  const bizChannels = await db.select({ id: channels.id, name: channels.name })
-    .from(channels).where(eq(channels.type, 'business'));
+  const bizChannels = await db
+    .select({ id: channels.id, name: channels.name })
+    .from(channels)
+    .where(eq(channels.type, 'business'));
   if (bizChannels.length === 0) return [];
 
   // 两条 GROUP BY 聚合取齐频道计数，避免按频道逐个查询。
   const [msgRows, subRows] = await Promise.all([
-    db.select({ channelId: channelMessages.channelId, count: sql<number>`count(*)::int` })
+    db
+      .select({ channelId: channelMessages.channelId, count: sql<number>`count(*)::int` })
       .from(channelMessages)
-      .where(and(
-        eq(channelMessages.direction, 'out'),
-        eq(channelMessages.status, 'sent'),
-        isNull(channelMessages.retractedAt),
-      ))
+      .where(
+        and(
+          eq(channelMessages.direction, 'out'),
+          eq(channelMessages.status, 'sent'),
+          isNull(channelMessages.retractedAt),
+        ),
+      )
       .groupBy(channelMessages.channelId),
-    db.select({ channelId: channelSubscriptions.channelId, count: sql<number>`count(*)::int` })
+    db
+      .select({ channelId: channelSubscriptions.channelId, count: sql<number>`count(*)::int` })
       .from(channelSubscriptions)
       .groupBy(channelSubscriptions.channelId),
   ]);
@@ -151,10 +198,12 @@ async function buildChannelRank(): Promise<ChannelDashboardChannelRank[]> {
 /** 近 30 天每日新增订阅（含今天，共 30 个点） */
 async function buildSubscriptionTrend(): Promise<ChannelDashboardSubscriptionTrendPoint[]> {
   const since = daysAgo(29);
-  const rows = await db.select({
-    date: localDate(channelSubscriptions.subscribedAt),
-    count: sql<number>`count(*)::int`,
-  }).from(channelSubscriptions)
+  const rows = await db
+    .select({
+      date: localDate(channelSubscriptions.subscribedAt),
+      count: sql<number>`count(*)::int`,
+    })
+    .from(channelSubscriptions)
     .where(gte(channelSubscriptions.subscribedAt, since))
     .groupBy(localDate(channelSubscriptions.subscribedAt));
 
@@ -169,9 +218,16 @@ async function buildSubscriptionTrend(): Promise<ChannelDashboardSubscriptionTre
 
 /** 消息类型分布（已发送 out，未撤回） */
 async function buildMessageTypeDist(): Promise<ChannelDashboardMessageTypeDistItem[]> {
-  const rows = await db.select({ type: channelMessages.type, count: sql<number>`count(*)::int` })
+  const rows = await db
+    .select({ type: channelMessages.type, count: sql<number>`count(*)::int` })
     .from(channelMessages)
-    .where(and(eq(channelMessages.direction, 'out'), eq(channelMessages.status, 'sent'), isNull(channelMessages.retractedAt)))
+    .where(
+      and(
+        eq(channelMessages.direction, 'out'),
+        eq(channelMessages.status, 'sent'),
+        isNull(channelMessages.retractedAt),
+      ),
+    )
     .groupBy(channelMessages.type)
     .orderBy(desc(sql`count(*)`));
   return rows.map((r) => ({ type: r.type, count: Number(r.count) }));
@@ -180,11 +236,19 @@ async function buildMessageTypeDist(): Promise<ChannelDashboardMessageTypeDistIt
 /** 按小时消息分布（近 7 天双向，0-23 全量补齐） */
 async function buildHourlyDist(): Promise<ChannelDashboardHourlyPoint[]> {
   const since = daysAgo(6);
-  const rows = await db.select({
-    hour: sql<number>`extract(hour from ${localTime(channelMessages.createdAt)})::int`,
-    count: sql<number>`count(*)::int`,
-  }).from(channelMessages)
-    .where(and(gte(channelMessages.createdAt, since), eq(channelMessages.status, 'sent'), isNull(channelMessages.retractedAt)))
+  const rows = await db
+    .select({
+      hour: sql<number>`extract(hour from ${localTime(channelMessages.createdAt)})::int`,
+      count: sql<number>`count(*)::int`,
+    })
+    .from(channelMessages)
+    .where(
+      and(
+        gte(channelMessages.createdAt, since),
+        eq(channelMessages.status, 'sent'),
+        isNull(channelMessages.retractedAt),
+      ),
+    )
     .groupBy(sql`extract(hour from ${localTime(channelMessages.createdAt)})`);
 
   const counts = new Map(rows.map((r) => [Number(r.hour), Number(r.count)]));
@@ -193,7 +257,8 @@ async function buildHourlyDist(): Promise<ChannelDashboardHourlyPoint[]> {
 
 /** 会话评分分布（1-5 星全量补齐）与平均分 */
 async function buildRatingDist(): Promise<ChannelDashboardRatingDist> {
-  const rows = await db.select({ rating: channelConversations.rating, count: sql<number>`count(*)::int` })
+  const rows = await db
+    .select({ rating: channelConversations.rating, count: sql<number>`count(*)::int` })
     .from(channelConversations)
     .where(isNotNull(channelConversations.rating))
     .groupBy(channelConversations.rating);
@@ -201,18 +266,19 @@ async function buildRatingDist(): Promise<ChannelDashboardRatingDist> {
   const counts = new Map(rows.map((r) => [Number(r.rating), Number(r.count)]));
   const dist = Array.from({ length: 5 }, (_, i) => ({ rating: i + 1, count: counts.get(i + 1) ?? 0 }));
   const total = dist.reduce((sum, d) => sum + d.count, 0);
-  const avgRating = total === 0
-    ? null
-    : Math.round((dist.reduce((sum, d) => sum + d.rating * d.count, 0) / total) * 10) / 10;
+  const avgRating =
+    total === 0 ? null : Math.round((dist.reduce((sum, d) => sum + d.rating * d.count, 0) / total) * 10) / 10;
   return { avgRating, dist };
 }
 
 /** 自动回复命中类型占比（按累计命中次数） */
 async function buildAutoReplyMatchDist(): Promise<ChannelDashboardAutoReplyMatchDistItem[]> {
-  const rows = await db.select({
-    matchType: channelAutoReplies.matchType,
-    count: sql<number>`sum(${channelAutoReplies.hitCount})::int`,
-  }).from(channelAutoReplies)
+  const rows = await db
+    .select({
+      matchType: channelAutoReplies.matchType,
+      count: sql<number>`sum(${channelAutoReplies.hitCount})::int`,
+    })
+    .from(channelAutoReplies)
     .where(sql`${channelAutoReplies.hitCount} > 0`)
     .groupBy(channelAutoReplies.matchType);
   return rows.map((r) => ({ matchType: r.matchType, count: Number(r.count) }));
@@ -220,15 +286,43 @@ async function buildAutoReplyMatchDist(): Promise<ChannelDashboardAutoReplyMatch
 
 export async function getChannelDashboard(): Promise<ChannelDashboard> {
   const [
-    businessChannelCount, subscriptionCount, messageCount, todayPushCount, openConversationCount,
-    targetsTotal, targetsRead,
-    avgResponseMinutes, trend, statusDist, topReplies, channelRank,
-    subscriptionTrend, messageTypeDist, hourlyDist, ratingDist, autoReplyMatchDist,
+    businessChannelCount,
+    subscriptionCount,
+    messageCount,
+    todayPushCount,
+    openConversationCount,
+    targetsTotal,
+    targetsRead,
+    avgResponseMinutes,
+    trend,
+    statusDist,
+    topReplies,
+    channelRank,
+    subscriptionTrend,
+    messageTypeDist,
+    hourlyDist,
+    ratingDist,
+    autoReplyMatchDist,
   ] = await Promise.all([
     db.$count(channels, eq(channels.type, 'business')),
     db.$count(channelSubscriptions),
-    db.$count(channelMessages, and(eq(channelMessages.direction, 'out'), eq(channelMessages.status, 'sent'), isNull(channelMessages.retractedAt))),
-    db.$count(channelMessages, and(eq(channelMessages.direction, 'out'), eq(channelMessages.status, 'sent'), isNull(channelMessages.retractedAt), gte(channelMessages.createdAt, startOfToday()))),
+    db.$count(
+      channelMessages,
+      and(
+        eq(channelMessages.direction, 'out'),
+        eq(channelMessages.status, 'sent'),
+        isNull(channelMessages.retractedAt),
+      ),
+    ),
+    db.$count(
+      channelMessages,
+      and(
+        eq(channelMessages.direction, 'out'),
+        eq(channelMessages.status, 'sent'),
+        isNull(channelMessages.retractedAt),
+        gte(channelMessages.createdAt, startOfToday()),
+      ),
+    ),
     db.$count(channelConversations, eq(channelConversations.status, 'open')),
     db.$count(channelMessageTargets),
     db.$count(channelMessageTargets, isNotNull(channelMessageTargets.readAt)),

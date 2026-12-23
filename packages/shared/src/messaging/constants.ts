@@ -4,7 +4,7 @@ import { SEMANTIC_STATUS_META } from '../core/semantic-status';
 
 export const BUSINESS_TYPES = ['announcement'] as const;
 
-export type BusinessType = typeof BUSINESS_TYPES[number];
+export type BusinessType = (typeof BUSINESS_TYPES)[number];
 
 // ─── 公告 ─────────────────────────────────────────────────────────────────────
 export const ANNOUNCEMENT_PUBLISH_STATUSES = ['draft', 'published', 'recalled', 'scheduled'] as const;
@@ -27,8 +27,10 @@ export const ANNOUNCEMENT_PRIORITY_LABELS: Record<AnnouncementPriority, string> 
   high: '紧急',
 };
 
-export const ANNOUNCEMENT_PRIORITY_OPTIONS: Array<{ value: AnnouncementPriority; label: string }> =
-  createLabelOptions(ANNOUNCEMENT_PRIORITIES, ANNOUNCEMENT_PRIORITY_LABELS);
+export const ANNOUNCEMENT_PRIORITY_OPTIONS: Array<{ value: AnnouncementPriority; label: string }> = createLabelOptions(
+  ANNOUNCEMENT_PRIORITIES,
+  ANNOUNCEMENT_PRIORITY_LABELS,
+);
 
 // ─── 邮件配置 ─────────────────────────────────────────────────────────────────
 export const EMAIL_ENCRYPTIONS = ['none', 'ssl', 'tls'] as const;
@@ -92,10 +94,11 @@ export const CHANNEL_AUTO_REPLY_MATCH_LABELS: Record<(typeof CHANNEL_AUTO_REPLY_
   default: '默认兜底回复',
 };
 
-export const CHANNEL_AUTO_REPLY_KEYWORD_MODE_LABELS: Record<(typeof CHANNEL_AUTO_REPLY_KEYWORD_MODES)[number], string> = {
-  exact: '完全匹配',
-  contains: '包含匹配',
-};
+export const CHANNEL_AUTO_REPLY_KEYWORD_MODE_LABELS: Record<(typeof CHANNEL_AUTO_REPLY_KEYWORD_MODES)[number], string> =
+  {
+    exact: '完全匹配',
+    contains: '包含匹配',
+  };
 
 export const CHANNEL_MESSAGE_TYPE_LABELS: Record<(typeof CHANNEL_MESSAGE_TYPES)[number], string> = {
   text: '文本',
@@ -142,7 +145,19 @@ export const SEND_SOURCES = ['manual', 'test', 'system', 'api'] as const;
 
 export type SendSource = (typeof SEND_SOURCES)[number];
 
-export const IN_APP_MESSAGE_TYPES = ['info', 'success', 'warning', 'error', 'resolved', 'approved', 'rejected', 'revision', 'pending', 'execution_error', 'withdrawn'] as const;
+export const IN_APP_MESSAGE_TYPES = [
+  'info',
+  'success',
+  'warning',
+  'error',
+  'resolved',
+  'approved',
+  'rejected',
+  'revision',
+  'pending',
+  'execution_error',
+  'withdrawn',
+] as const;
 
 export type InAppMessageType = (typeof IN_APP_MESSAGE_TYPES)[number];
 
@@ -227,7 +242,7 @@ export const SEND_SOURCE_OPTIONS: Array<{ value: SendSource; label: string }> =
   createLabelOptionsFromMap(SEND_SOURCE_LABELS);
 
 export const IN_APP_MESSAGE_TYPE_LABELS = Object.fromEntries(
-  IN_APP_MESSAGE_TYPES.map(type => [type, SEMANTIC_STATUS_META[type].label]),
+  IN_APP_MESSAGE_TYPES.map((type) => [type, SEMANTIC_STATUS_META[type].label]),
 ) as Record<InAppMessageType, string>;
 
 export const IN_APP_MESSAGE_TYPE_OPTIONS: Array<{ value: InAppMessageType; label: string }> =

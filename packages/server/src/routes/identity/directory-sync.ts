@@ -6,7 +6,17 @@ import { validationHook, okBody, errBody } from '../../lib/openapi-schemas';
 
 import { currentUserId } from '../../lib/context';
 import { lazyService } from '../../lib/lazy-service';
-const { listDirectorySyncRuns, getDirectorySyncRun, listDirectorySyncRunItems, retryDirectorySyncRun, listDirectorySyncConflicts, resolveDirectorySyncConflict, ignoreDirectorySyncConflicts, ensureDirectorySyncConflictExists, markDirectorySyncRunFailed } = lazyService(() => import('../../services/identity/directory-sync.service'));
+const {
+  listDirectorySyncRuns,
+  getDirectorySyncRun,
+  listDirectorySyncRunItems,
+  retryDirectorySyncRun,
+  listDirectorySyncConflicts,
+  resolveDirectorySyncConflict,
+  ignoreDirectorySyncConflicts,
+  ensureDirectorySyncConflictExists,
+  markDirectorySyncRunFailed,
+} = lazyService(() => import('../../services/identity/directory-sync.service'));
 
 const directorySyncRouter = new OpenAPIHono({ defaultHook: validationHook });
 
@@ -20,7 +30,8 @@ const getRunRoute = defineContractRoute(directorySyncContract.runDetail, {
 });
 
 const listRunItemsRoute = defineContractRoute(directorySyncContract.listRunItems, {
-  handler: async (c) => c.json(okBody(await listDirectorySyncRunItems(c.req.valid('param').id, c.req.valid('query'))), 200),
+  handler: async (c) =>
+    c.json(okBody(await listDirectorySyncRunItems(c.req.valid('param').id, c.req.valid('query'))), 200),
 });
 
 const retryRunRoute = defineContractRoute(directorySyncContract.retryRun, {

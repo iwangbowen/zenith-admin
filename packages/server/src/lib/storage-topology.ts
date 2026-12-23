@@ -23,9 +23,15 @@ export interface StorageTopologyIssue {
 /** 收集需要共享卷的本地磁盘依赖；返回空数组表示无需共享卷 */
 export async function collectLocalDiskDependencies(): Promise<StorageTopologyIssue[]> {
   const issues: StorageTopologyIssue[] = [];
-  const storages = await db.select({ name: fileStorageConfigs.name, provider: fileStorageConfigs.provider })
+  const storages = await db
+    .select({ name: fileStorageConfigs.name, provider: fileStorageConfigs.provider })
     .from(fileStorageConfigs)
-    .where(and(eq(fileStorageConfigs.status, 'enabled'), inArray(fileStorageConfigs.provider, [...LOCAL_DISK_STORAGE_PROVIDERS])));
+    .where(
+      and(
+        eq(fileStorageConfigs.status, 'enabled'),
+        inArray(fileStorageConfigs.provider, [...LOCAL_DISK_STORAGE_PROVIDERS]),
+      ),
+    );
   for (const storage of storages) {
     issues.push({ kind: 'file-storage', detail: `存储配置「${storage.name}」（${storage.provider}）依赖本地磁盘` });
   }
@@ -50,9 +56,9 @@ export async function assertWorkerStorageTopology(): Promise<void> {
   }
   if (issues.length === 0) return;
   throw new Error(
-    'worker 角色依赖本地磁盘型存储，但未声明各进程共享该磁盘（STORAGE_SHARED=true）：\n'
-    + issues.map((issue) => `  - ${issue.detail}`).join('\n')
-    + '\n请把 storage/（或 localRootPath / UPLOAD_TEMP_DIR / CMS_STATIC_ROOT）挂为 api 与 worker 共享的卷后设置 STORAGE_SHARED=true，'
-    + '或改用对象存储（oss / s3 / cos / obs / azure / bos）。见 docs/guide/deployment.md「多实例与本地存储」。',
+    'worker 角色依赖本地磁盘型存储，但未声明各进程共享该磁盘（STORAGE_SHARED=true）：\n' +
+      issues.map((issue) => `  - ${issue.detail}`).join('\n') +
+      '\n请把 storage/（或 localRootPath / UPLOAD_TEMP_DIR / CMS_STATIC_ROOT）挂为 api 与 worker 共享的卷后设置 STORAGE_SHARED=true，' +
+      '或改用对象存储（oss / s3 / cos / obs / azure / bos）。见 docs/guide/deployment.md「多实例与本地存储」。',
   );
 }

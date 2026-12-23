@@ -69,56 +69,73 @@ function buildErSvg(nodes: RFNode[], edges: RFEdge[]): { svg: string; width: num
   const tx = -minX + padding;
   const ty = -minY + padding;
 
-  const edgePaths = edges.map((e) => {
-    const s = nodeMap.get(e.source);
-    const t = nodeMap.get(e.target);
-    if (!s || !t) return '';
-    const sx = s.x + s.w + tx;
-    const sy = s.y + s.h / 2 + ty;
-    const ex = t.x + tx;
-    const ey = t.y + t.h / 2 + ty;
-    const dx = Math.max(40, Math.abs(ex - sx) / 2);
-    const label = typeof e.label === 'string' ? e.label : '';
-    const mx = (sx + ex) / 2;
-    const my = (sy + ey) / 2;
-    return `<path d="M ${sx} ${sy} C ${sx + dx} ${sy}, ${ex - dx} ${ey}, ${ex} ${ey}" stroke="#1677ff" stroke-width="1.2" fill="none" marker-end="url(#er-arrow)" />`
-      + (label ? `<text x="${mx}" y="${my - 4}" font-size="10" fill="#888" text-anchor="middle">${escapeXml(label)}</text>` : '');
-  }).join('');
+  const edgePaths = edges
+    .map((e) => {
+      const s = nodeMap.get(e.source);
+      const t = nodeMap.get(e.target);
+      if (!s || !t) return '';
+      const sx = s.x + s.w + tx;
+      const sy = s.y + s.h / 2 + ty;
+      const ex = t.x + tx;
+      const ey = t.y + t.h / 2 + ty;
+      const dx = Math.max(40, Math.abs(ex - sx) / 2);
+      const label = typeof e.label === 'string' ? e.label : '';
+      const mx = (sx + ex) / 2;
+      const my = (sy + ey) / 2;
+      return (
+        `<path d="M ${sx} ${sy} C ${sx + dx} ${sy}, ${ex - dx} ${ey}, ${ex} ${ey}" stroke="#1677ff" stroke-width="1.2" fill="none" marker-end="url(#er-arrow)" />` +
+        (label
+          ? `<text x="${mx}" y="${my - 4}" font-size="10" fill="#888" text-anchor="middle">${escapeXml(label)}</text>`
+          : '')
+      );
+    })
+    .join('');
 
-  const nodeGroups = nodes.map((n) => {
-    const info = nodeMap.get(n.id);
-    if (!info) return '';
-    const { x, y, w, h, data } = info;
-    const X = x + tx;
-    const Y = y + ty;
-    const rows = data.columns.map((col, i) => {
-      const cy = HEADER_HEIGHT + i * ROW_HEIGHT;
-      const isPk = col.isPrimaryKey;
-      const isFk = !isPk && data.fkColumns.has(col.name);
-      let marker = '';
-      if (isPk) marker = 'PK';
-      else if (isFk) marker = 'FK';
-      const markerColor = isPk ? '#f7ba1e' : '#1677ff';
-      return `<line x1="0" y1="${cy}" x2="${w}" y2="${cy}" stroke="#eee" stroke-dasharray="2,2"/>`
-        + (marker ? `<text x="10" y="${cy + 14}" font-size="9" font-weight="700" fill="${markerColor}">${marker}</text>` : '')
-        + `<text x="32" y="${cy + 14}" font-size="11" fill="#333" font-weight="${isPk ? 600 : 400}">${escapeXml(col.name)}</text>`
-        + `<text x="${w - 10}" y="${cy + 14}" font-size="9" fill="#999" text-anchor="end">${escapeXml(col.dataType)}</text>`;
-    }).join('');
-    return `<g transform="translate(${X},${Y})">`
-      + `<rect x="0" y="0" width="${w}" height="${h}" rx="6" ry="6" fill="#fff" stroke="#d9d9d9"/>`
-      + `<path d="M 6 0 H ${w - 6} A 6 6 0 0 1 ${w} 6 V ${HEADER_HEIGHT} H 0 V 6 A 6 6 0 0 1 6 0 Z" fill="#f5f5f5"/>`
-      + `<line x1="0" y1="${HEADER_HEIGHT}" x2="${w}" y2="${HEADER_HEIGHT}" stroke="#d9d9d9"/>`
-      + `<text x="10" y="21" font-size="12" font-weight="600"><tspan fill="#999">${escapeXml(data.schema)}.</tspan><tspan fill="#333">${escapeXml(data.name)}</tspan></text>`
-      + rows
-      + `</g>`;
-  }).join('');
+  const nodeGroups = nodes
+    .map((n) => {
+      const info = nodeMap.get(n.id);
+      if (!info) return '';
+      const { x, y, w, h, data } = info;
+      const X = x + tx;
+      const Y = y + ty;
+      const rows = data.columns
+        .map((col, i) => {
+          const cy = HEADER_HEIGHT + i * ROW_HEIGHT;
+          const isPk = col.isPrimaryKey;
+          const isFk = !isPk && data.fkColumns.has(col.name);
+          let marker = '';
+          if (isPk) marker = 'PK';
+          else if (isFk) marker = 'FK';
+          const markerColor = isPk ? '#f7ba1e' : '#1677ff';
+          return (
+            `<line x1="0" y1="${cy}" x2="${w}" y2="${cy}" stroke="#eee" stroke-dasharray="2,2"/>` +
+            (marker
+              ? `<text x="10" y="${cy + 14}" font-size="9" font-weight="700" fill="${markerColor}">${marker}</text>`
+              : '') +
+            `<text x="32" y="${cy + 14}" font-size="11" fill="#333" font-weight="${isPk ? 600 : 400}">${escapeXml(col.name)}</text>` +
+            `<text x="${w - 10}" y="${cy + 14}" font-size="9" fill="#999" text-anchor="end">${escapeXml(col.dataType)}</text>`
+          );
+        })
+        .join('');
+      return (
+        `<g transform="translate(${X},${Y})">` +
+        `<rect x="0" y="0" width="${w}" height="${h}" rx="6" ry="6" fill="#fff" stroke="#d9d9d9"/>` +
+        `<path d="M 6 0 H ${w - 6} A 6 6 0 0 1 ${w} 6 V ${HEADER_HEIGHT} H 0 V 6 A 6 6 0 0 1 6 0 Z" fill="#f5f5f5"/>` +
+        `<line x1="0" y1="${HEADER_HEIGHT}" x2="${w}" y2="${HEADER_HEIGHT}" stroke="#d9d9d9"/>` +
+        `<text x="10" y="21" font-size="12" font-weight="600"><tspan fill="#999">${escapeXml(data.schema)}.</tspan><tspan fill="#333">${escapeXml(data.name)}</tspan></text>` +
+        rows +
+        `</g>`
+      );
+    })
+    .join('');
 
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif">`
-    + `<defs><marker id="er-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#1677ff"/></marker></defs>`
-    + `<rect width="100%" height="100%" fill="#ffffff"/>`
-    + edgePaths
-    + nodeGroups
-    + `</svg>`;
+  const svg =
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif">` +
+    `<defs><marker id="er-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#1677ff"/></marker></defs>` +
+    `<rect width="100%" height="100%" fill="#ffffff"/>` +
+    edgePaths +
+    nodeGroups +
+    `</svg>`;
   return { svg, width, height };
 }
 
@@ -142,8 +159,16 @@ const TableNode = memo(({ data, selected }: NodeProps) => {
         transition: 'opacity 120ms',
       }}
     >
-      <Handle type="target" position={Position.Left} style={{ background: 'var(--semi-color-primary)', width: 6, height: 6 }} />
-      <Handle type="source" position={Position.Right} style={{ background: 'var(--semi-color-primary)', width: 6, height: 6 }} />
+      <Handle
+        type="target"
+        position={Position.Left}
+        style={{ background: 'var(--semi-color-primary)', width: 6, height: 6 }}
+      />
+      <Handle
+        type="source"
+        position={Position.Right}
+        style={{ background: 'var(--semi-color-primary)', width: 6, height: 6 }}
+      />
       <div
         style={{
           height: HEADER_HEIGHT,
@@ -163,8 +188,18 @@ const TableNode = memo(({ data, selected }: NodeProps) => {
         {d.columns.map((col) => {
           const isFk = !col.isPrimaryKey && d.fkColumns.has(col.name);
           let icon: React.ReactNode = <span style={{ width: 12, display: 'inline-block' }} />;
-          if (col.isPrimaryKey) icon = <span title="主键" style={{ color: '#f7ba1e' }}>🔑</span>;
-          else if (isFk) icon = <span title="外键" style={{ color: 'var(--semi-color-primary)' }}>🔗</span>;
+          if (col.isPrimaryKey)
+            icon = (
+              <span title="主键" style={{ color: '#f7ba1e' }}>
+                🔑
+              </span>
+            );
+          else if (isFk)
+            icon = (
+              <span title="外键" style={{ color: 'var(--semi-color-primary)' }}>
+                🔗
+              </span>
+            );
           return (
             <div
               key={col.name}
@@ -180,7 +215,9 @@ const TableNode = memo(({ data, selected }: NodeProps) => {
             >
               {icon}
               <span style={{ fontWeight: col.isPrimaryKey ? 600 : 400 }}>{col.name}</span>
-              <span style={{ marginLeft: 'auto', color: 'var(--semi-color-text-2)', fontSize: 10 }}>{col.dataType}</span>
+              <span style={{ marginLeft: 'auto', color: 'var(--semi-color-text-2)', fontSize: 10 }}>
+                {col.dataType}
+              </span>
             </div>
           );
         })}
@@ -262,17 +299,20 @@ function ErDiagramInner({ schema, onNodeDoubleClick }: Readonly<ErDiagramProps>)
   const baseEdges = useMemo<RFEdge[]>(() => {
     const visibleIds = new Set(visibleTables.map((t) => `${t.schema}.${t.name}`));
     return schema.foreignKeys
-      .filter((fk) => visibleIds.has(`${fk.schema}.${fk.table}`) && visibleIds.has(`${fk.referencedSchema}.${fk.referencedTable}`))
+      .filter(
+        (fk) =>
+          visibleIds.has(`${fk.schema}.${fk.table}`) && visibleIds.has(`${fk.referencedSchema}.${fk.referencedTable}`),
+      )
       .map((fk, i) => ({
-      id: `er-${i}-${fk.schema}.${fk.table}-${fk.columns.join(',')}`,
-      source: `${fk.schema}.${fk.table}`,
-      target: `${fk.referencedSchema}.${fk.referencedTable}`,
-      label: fk.columns.join(','),
-      labelStyle: { fontSize: 10, fill: 'var(--semi-color-text-2)' },
-      labelBgStyle: { fill: 'var(--surface-card)' },
-      style: { stroke: 'var(--semi-color-primary)', strokeWidth: 1.2 },
-      markerEnd: { type: MarkerType.ArrowClosed, color: 'var(--semi-color-primary)' },
-    }));
+        id: `er-${i}-${fk.schema}.${fk.table}-${fk.columns.join(',')}`,
+        source: `${fk.schema}.${fk.table}`,
+        target: `${fk.referencedSchema}.${fk.referencedTable}`,
+        label: fk.columns.join(','),
+        labelStyle: { fontSize: 10, fill: 'var(--semi-color-text-2)' },
+        labelBgStyle: { fill: 'var(--surface-card)' },
+        style: { stroke: 'var(--semi-color-primary)', strokeWidth: 1.2 },
+        markerEnd: { type: MarkerType.ArrowClosed, color: 'var(--semi-color-primary)' },
+      }));
   }, [schema, visibleTables]);
 
   // 搜索候选：表名 / schema.表名 / schema.表名.列名
@@ -292,32 +332,39 @@ function ErDiagramInner({ schema, onNodeDoubleClick }: Readonly<ErDiagramProps>)
 
   const { setSelectedId, nodes, edges, onNodesChange, onEdgesChange, handleNodeClick, handlePaneClick } =
     useGraphSelectionHighlight<TableNodeData>(laidOutNodes, baseEdges, {
-      edgeStyle: (state) => (
-        state === 'related' ? { opacity: 1, strokeWidth: 2 }
-          : state === 'unrelated' ? { opacity: 0.1, strokeWidth: 1 }
-            : { opacity: 1, strokeWidth: 1.2 }
-      ),
+      edgeStyle: (state) =>
+        state === 'related'
+          ? { opacity: 1, strokeWidth: 2 }
+          : state === 'unrelated'
+            ? { opacity: 0.1, strokeWidth: 1 }
+            : { opacity: 1, strokeWidth: 1.2 },
     });
 
-  const handleNodeDoubleClick = useCallback((_: unknown, node: RFNode) => {
-    onNodeDoubleClick?.(node.id);
-  }, [onNodeDoubleClick]);
+  const handleNodeDoubleClick = useCallback(
+    (_: unknown, node: RFNode) => {
+      onNodeDoubleClick?.(node.id);
+    },
+    [onNodeDoubleClick],
+  );
 
-  const handleSearchSelect = useCallback((value: string | number | Record<string, unknown>) => {
-    const v = typeof value === 'string' || typeof value === 'number' ? String(value) : '';
-    if (!v) return;
-    const parts = v.split('.');
-    const tableId = parts.length >= 2 ? `${parts[0]}.${parts[1]}` : v;
-    const exists = nodes.find((n) => n.id === tableId);
-    if (!exists) {
-      Toast.warning('表不在当前视图中（可能被“隐藏孤立表”过滤）');
-      return;
-    }
-    setSelectedId(tableId);
-    setTimeout(() => {
-      rf.fitView({ nodes: [{ id: tableId }], duration: 400, maxZoom: 1.2, padding: '12.96%' });
-    }, 50);
-  }, [nodes, rf, setSelectedId]);
+  const handleSearchSelect = useCallback(
+    (value: string | number | Record<string, unknown>) => {
+      const v = typeof value === 'string' || typeof value === 'number' ? String(value) : '';
+      if (!v) return;
+      const parts = v.split('.');
+      const tableId = parts.length >= 2 ? `${parts[0]}.${parts[1]}` : v;
+      const exists = nodes.find((n) => n.id === tableId);
+      if (!exists) {
+        Toast.warning('表不在当前视图中（可能被“隐藏孤立表”过滤）');
+        return;
+      }
+      setSelectedId(tableId);
+      setTimeout(() => {
+        rf.fitView({ nodes: [{ id: tableId }], duration: 400, maxZoom: 1.2, padding: '12.96%' });
+      }, 50);
+    },
+    [nodes, rf, setSelectedId],
+  );
 
   const handleExportPng = useCallback(async () => {
     if (nodes.length === 0) {
@@ -425,8 +472,12 @@ function ErDiagramInner({ schema, onNodeDoubleClick }: Readonly<ErDiagramProps>)
               <span style={{ fontSize: 12, color: 'var(--semi-color-text-1)' }}>隐藏孤立表</span>
             </Space>
           </Tooltip>
-          <Button icon={<Download size={14} />} size="small" onClick={handleExportPng}>导出 PNG</Button>
-          <Button size="small" onClick={handleExportSvg}>导出 SVG</Button>
+          <Button icon={<Download size={14} />} size="small" onClick={handleExportPng}>
+            导出 PNG
+          </Button>
+          <Button size="small" onClick={handleExportSvg}>
+            导出 SVG
+          </Button>
         </Space>
       </div>
       <ThemedReactFlow

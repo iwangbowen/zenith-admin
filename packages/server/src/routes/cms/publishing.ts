@@ -6,7 +6,15 @@ import { okBody, validationHook } from '../../lib/openapi-schemas';
 
 import { mountCrud } from '../_crud';
 import { lazyService } from '../../lib/lazy-service';
-const { batchCmsPublishingAction, cmsPublishingAction, getCmsPublishingDetail, listCmsPublishArtifacts, listCmsPublishingTasks, submitCmsPublishTask, submitCmsSiteGroupPublish } = lazyService(() => import('../../services/cms/cms-publishing.service'));
+const {
+  batchCmsPublishingAction,
+  cmsPublishingAction,
+  getCmsPublishingDetail,
+  listCmsPublishArtifacts,
+  listCmsPublishingTasks,
+  submitCmsPublishTask,
+  submitCmsSiteGroupPublish,
+} = lazyService(() => import('../../services/cms/cms-publishing.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 
@@ -21,10 +29,7 @@ const submitRoute = defineContractRoute(cmsPublishingContract.submit, {
 
 const groupSubmitRoute = defineContractRoute(cmsPublishingContract.groupSubmit, {
   middleware: [idempotencyGuard({ ttlSeconds: 30 })],
-  handler: async (c) => c.json(okBody(
-    await submitCmsSiteGroupPublish(c.req.valid('json')),
-    '站群重建任务已提交',
-  ), 200),
+  handler: async (c) => c.json(okBody(await submitCmsSiteGroupPublish(c.req.valid('json')), '站群重建任务已提交'), 200),
 });
 
 const batchActionRoute = defineContractRoute(cmsPublishingContract.batchAction, {
@@ -41,10 +46,12 @@ const actionRoute = defineContractRoute(cmsPublishingContract.action, {
   },
 });
 
-mountCrud(router, cmsPublishingContract,
-  { list: listCmsPublishingTasks, get: getCmsPublishingDetail },
-  {},
-  [artifactsRoute, submitRoute, batchActionRoute, actionRoute, groupSubmitRoute],
-);
+mountCrud(router, cmsPublishingContract, { list: listCmsPublishingTasks, get: getCmsPublishingDetail }, {}, [
+  artifactsRoute,
+  submitRoute,
+  batchActionRoute,
+  actionRoute,
+  groupSubmitRoute,
+]);
 
 export default router;

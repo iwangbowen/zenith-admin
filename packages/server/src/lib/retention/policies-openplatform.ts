@@ -37,7 +37,7 @@ export const OPENPLATFORM_POLICIES: readonly RetentionPolicyDefinition[] = [
         WHERE NOT EXISTS (SELECT 1 FROM oauth2_tokens t WHERE t.family_id = f.id)
       `);
     },
-    description: '开放平台 OAuth2 access / refresh 令牌；到期后保留一段时间供审计与重放检测，随后连同无引用的令牌族一并删除。',
+    description:
+      '开放平台 OAuth2 access / refresh 令牌；到期后保留一段时间供审计与重放检测，随后连同无引用的令牌族一并删除。',
   },
-
 ];

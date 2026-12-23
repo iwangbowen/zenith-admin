@@ -57,10 +57,14 @@ function buildSpec(
   });
   return {
     ...base,
-    data: [{
-      id: 'series',
-      values: points.flatMap((point) => lines.map((line) => ({ ...point, __x: point.time, __type: line.name, __value: point[line.field] }))),
-    }],
+    data: [
+      {
+        id: 'series',
+        values: points.flatMap((point) =>
+          lines.map((line) => ({ ...point, __x: point.time, __type: line.name, __value: point[line.field] })),
+        ),
+      },
+    ],
     invalidType: 'break' as const,
   };
 }
@@ -104,7 +108,9 @@ export default function JobTrendChart() {
       <div className="job-monitor-trend__header">
         <div className="job-monitor-trend__heading">
           <Text strong>作业趋势</Text>
-          <Text type="tertiary" size="small">每分钟采集，图表每 60 秒刷新；采集失败或尚无历史事实的点位显示为断点。</Text>
+          <Text type="tertiary" size="small">
+            每分钟采集，图表每 60 秒刷新；采集失败或尚无历史事实的点位显示为断点。
+          </Text>
         </div>
         <div className="job-monitor-trend__controls">
           <div className="job-monitor-trend__range" aria-label="趋势范围">
@@ -119,36 +125,49 @@ export default function JobTrendChart() {
               </Button>
             ))}
           </div>
-          <RefreshButton onClick={() => { void query.refetch(); }} loading={query.isFetching} />
+          <RefreshButton
+            onClick={() => {
+              void query.refetch();
+            }}
+            loading={query.isFetching}
+          />
         </div>
       </div>
-      {query.isError && <Banner type="warning" closeIcon={null} description={`趋势加载失败：${query.error?.message ?? '未知错误'}`} />}
+      {query.isError && (
+        <Banner type="warning" closeIcon={null} description={`趋势加载失败：${query.error?.message ?? '未知错误'}`} />
+      )}
       <div className="job-monitor-trend__grid">
         {cells.map((cell) => {
           const hasCellFacts = points.some((point) => cell.lines.some((line) => point[line.field] !== null));
           const chartPoints = points.length > 0 ? points : [EMPTY_POINT];
           return (
             <div className="job-monitor-trend__cell" key={cell.title}>
-              <Text strong size="small">{cell.title}</Text>
+              <Text strong size="small">
+                {cell.title}
+              </Text>
               <div className="job-monitor-trend__chart" data-empty={!hasCellFacts || undefined}>
                 {query.isPending ? (
-                  <Skeleton active loading placeholder={<Skeleton.Image style={{ width: '100%', height: 170 }} />}>{null}</Skeleton>
+                  <Skeleton active loading placeholder={<Skeleton.Image style={{ width: '100%', height: 170 }} />}>
+                    {null}
+                  </Skeleton>
                 ) : (
                   <>
-                    <LineChart {...buildSpec(chartPoints, cell.lines, palette, range)} options={chartOptions} height={170} />
+                    <LineChart
+                      {...buildSpec(chartPoints, cell.lines, palette, range)}
+                      options={chartOptions}
+                      height={170}
+                    />
                     {!hasCellFacts && (
-                      <div
-                        className="job-monitor-trend__empty"
-                        role="status"
-                        aria-label="暂无可用的作业趋势样本"
-                      >
+                      <div className="job-monitor-trend__empty" role="status" aria-label="暂无可用的作业趋势样本">
                         暂无可用的作业趋势样本
                       </div>
                     )}
                   </>
                 )}
               </div>
-              <Text type="tertiary" size="small">{cell.note}</Text>
+              <Text type="tertiary" size="small">
+                {cell.note}
+              </Text>
             </div>
           );
         })}

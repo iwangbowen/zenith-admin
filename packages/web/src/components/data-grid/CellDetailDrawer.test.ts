@@ -12,12 +12,7 @@ vi.mock('@douyinfe/semi-ui', () => ({
 vi.mock('@/utils/clipboard', () => ({ copyText: vi.fn(async () => true) }));
 
 import type { DataGridColumn } from './types';
-import {
-  buildColumnMeta,
-  buildDetailContent,
-  findDetailColumn,
-  formatJsonLossless,
-} from './CellDetailDrawer';
+import { buildColumnMeta, buildDetailContent, findDetailColumn, formatJsonLossless } from './CellDetailDrawer';
 
 describe('formatJsonLossless', () => {
   it('无损保留数字 / 字符串 token，仅按两空格缩进', () => {
@@ -40,18 +35,9 @@ describe('formatJsonLossless', () => {
   });
 
   it('数组与嵌套结构正确缩进', () => {
-    expect(formatJsonLossless('[1,{"a":[true,null]},[]]')).toBe([
-      '[',
-      '  1,',
-      '  {',
-      '    "a": [',
-      '      true,',
-      '      null',
-      '    ]',
-      '  },',
-      '  []',
-      ']',
-    ].join('\n'));
+    expect(formatJsonLossless('[1,{"a":[true,null]},[]]')).toBe(
+      ['[', '  1,', '  {', '    "a": [', '      true,', '      null', '    ]', '  },', '  []', ']'].join('\n'),
+    );
   });
 
   it('拒绝非法 JSON', () => {
@@ -118,7 +104,10 @@ describe('buildDetailContent', () => {
 });
 
 describe('findDetailColumn', () => {
-  const columns: DataGridColumn[] = [{ name: 'id', dataType: 'bigint' }, { name: 'name', dataType: 'text' }];
+  const columns: DataGridColumn[] = [
+    { name: 'id', dataType: 'bigint' },
+    { name: 'name', dataType: 'text' },
+  ];
 
   it('按列名查找列定义', () => {
     expect(findDetailColumn(columns, 'name')).toBe(columns[1]);
@@ -155,14 +144,16 @@ describe('buildColumnMeta', () => {
   });
 
   it('未提供默认值映射时回退到 hasDefault，默认值映射的 null 显示为无', () => {
-    expect(buildColumnMeta({
-      name: 'status',
-      dataType: 'text',
-      hasDefault: true,
-      isPrimaryKey: false,
-      fk: null,
-      generated: true,
-    })).toEqual([
+    expect(
+      buildColumnMeta({
+        name: 'status',
+        dataType: 'text',
+        hasDefault: true,
+        isPrimaryKey: false,
+        fk: null,
+        generated: true,
+      }),
+    ).toEqual([
       { label: '类型', value: 'text' },
       { label: '默认', value: '有' },
       { label: '主键', value: '否' },

@@ -5,7 +5,12 @@ import { Bell } from 'lucide-react';
 import type { ErrorAlertLog, ErrorAlertRule } from '@zenith/shared/analytics';
 import { SERVER_ERROR_TYPE_OPTIONS } from '@zenith/shared/analytics';
 import { ConfigurableTable } from '@/components/ConfigurableTable';
-import { ErrorAlertRuleModal, errorAlertLogColumns, errorAlertRuleColumns, type ErrorAlertRuleValues } from '@/components/error-tracking';
+import {
+  ErrorAlertRuleModal,
+  errorAlertLogColumns,
+  errorAlertRuleColumns,
+  type ErrorAlertRuleValues,
+} from '@/components/error-tracking';
 import { SearchToolbar } from '@/components/SearchToolbar';
 import { listTableProps } from '@/components/list-page';
 import {
@@ -41,23 +46,33 @@ export function ExceptionAlertsTab({ active }: Readonly<{ active: boolean }>) {
     setModalVisible(false);
   };
 
-  const columns = useMemo<ColumnProps<ErrorAlertRule>[]>(() => errorAlertRuleColumns({
-    onEdit: (rule) => openModal(rule),
-    onTest: async (rule) => {
-      await testMutation.mutateAsync({ params: { id: rule.id } });
-      Toast.success('测试消息已发送，请检查通知渠道');
-    },
-    onToggle: async (rule, enabled) => {
-      await saveMutation.mutateAsync({ id: rule.id, values: { enabled } });
-      Toast.success(enabled ? '已启用' : '已停用');
-    },
-    onDelete: (rule) => deleteMutation.mutateAsync({ params: { id: rule.id } }),
-  }), [deleteMutation, saveMutation, testMutation]);
+  const columns = useMemo<ColumnProps<ErrorAlertRule>[]>(
+    () =>
+      errorAlertRuleColumns({
+        onEdit: (rule) => openModal(rule),
+        onTest: async (rule) => {
+          await testMutation.mutateAsync({ params: { id: rule.id } });
+          Toast.success('测试消息已发送，请检查通知渠道');
+        },
+        onToggle: async (rule, enabled) => {
+          await saveMutation.mutateAsync({ id: rule.id, values: { enabled } });
+          Toast.success(enabled ? '已启用' : '已停用');
+        },
+        onDelete: (rule) => deleteMutation.mutateAsync({ params: { id: rule.id } }),
+      }),
+    [deleteMutation, saveMutation, testMutation],
+  );
 
   return (
     <>
       <SearchToolbar
-        primary={canManage ? <Button type="primary" icon={<Bell size={14} />} onClick={() => openModal()}>新增规则</Button> : null}
+        primary={
+          canManage ? (
+            <Button type="primary" icon={<Bell size={14} />} onClick={() => openModal()}>
+              新增规则
+            </Button>
+          ) : null
+        }
       />
       <ConfigurableTable<ErrorAlertRule>
         columns={columns}

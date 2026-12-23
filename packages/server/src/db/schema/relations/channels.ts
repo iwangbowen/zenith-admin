@@ -1,6 +1,15 @@
 import { relations } from 'drizzle-orm';
 import { users } from '../core';
-import { channelAutoReplies, channelConversations, channelMenus, channelMessages, channelMessageTargets, channelQuickReplies, channels, channelSubscriptions } from '../channels';
+import {
+  channelAutoReplies,
+  channelConversations,
+  channelMenus,
+  channelMessages,
+  channelMessageTargets,
+  channelQuickReplies,
+  channels,
+  channelSubscriptions,
+} from '../channels';
 
 export const channelsRelations = relations(channels, ({ many }) => ({
   messages: many(channelMessages),

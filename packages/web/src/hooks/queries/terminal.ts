@@ -2,7 +2,15 @@
 import { keepPreviousData, useMutation, useQueryClient } from '@tanstack/react-query';
 import type { QueryOf } from '@zenith/shared/core';
 import { sshProfileContract, terminalRecordingContract, terminalSessionContract } from '@zenith/shared/ops';
-import { api, apiRaw, contractKey, createResourceQueries, urlOf, useApiMutation, useApiQuery } from '@/lib/contract-query';
+import {
+  api,
+  apiRaw,
+  contractKey,
+  createResourceQueries,
+  urlOf,
+  useApiMutation,
+  useApiQuery,
+} from '@/lib/contract-query';
 import { unwrap } from '@/lib/query';
 import { request } from '@/utils/request';
 
@@ -28,7 +36,9 @@ export function useUpdateSshProfileOrder() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (updates: Array<{ id: number; orderNum: number }>) =>
-      Promise.all(updates.map((u) => api(sshProfileContract.update, { params: { id: u.id }, body: { orderNum: u.orderNum } }))),
+      Promise.all(
+        updates.map((u) => api(sshProfileContract.update, { params: { id: u.id }, body: { orderNum: u.orderNum } })),
+      ),
     onSuccess: () => qc.invalidateQueries({ queryKey: sshProfileKeys.lists }),
   });
 }
@@ -37,12 +47,19 @@ export function useUpdateSshProfileOrder() {
 
 const { keys: terminalSessionKeys } = createResourceQueries(terminalSessionContract);
 
-export function useTerminalSessionList(params: TerminalSessionListParams, options?: { refetchInterval?: number | false }) {
-  return useApiQuery(terminalSessionContract.list, { query: params }, {
-    requestOptions: { silent: true },
-    placeholderData: keepPreviousData,
-    refetchInterval: options?.refetchInterval,
-  });
+export function useTerminalSessionList(
+  params: TerminalSessionListParams,
+  options?: { refetchInterval?: number | false },
+) {
+  return useApiQuery(
+    terminalSessionContract.list,
+    { query: params },
+    {
+      requestOptions: { silent: true },
+      placeholderData: keepPreviousData,
+      refetchInterval: options?.refetchInterval,
+    },
+  );
 }
 
 export function useTerminateTerminalSession() {

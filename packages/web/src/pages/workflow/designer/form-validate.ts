@@ -45,7 +45,9 @@ export function validateFormSchema(fields: WorkflowFormField[]): FormIssue[] {
     }
 
     if (OPTION_TYPES.has(f.type) && !f.dataSourceId) {
-      const opts = normalizeOptionList(f.options).map((o) => o.trim()).filter(Boolean);
+      const opts = normalizeOptionList(f.options)
+        .map((o) => o.trim())
+        .filter(Boolean);
       if (opts.length === 0) {
         issues.push({ level: 'error', fieldKey: f.key, fieldLabel: label, message: '选项为空' });
       } else if (new Set(opts).size !== opts.length) {
@@ -71,7 +73,11 @@ export function validateFormSchema(fields: WorkflowFormField[]): FormIssue[] {
     }
 
     if (f.pattern) {
-      try { new RegExp(f.pattern); } catch { issues.push({ level: 'error', fieldKey: f.key, fieldLabel: label, message: '正则表达式无效' }); }
+      try {
+        new RegExp(f.pattern);
+      } catch {
+        issues.push({ level: 'error', fieldKey: f.key, fieldLabel: label, message: '正则表达式无效' });
+      }
     }
 
     const refKeys: string[] = [];
@@ -80,21 +86,38 @@ export function validateFormSchema(fields: WorkflowFormField[]): FormIssue[] {
     for (const r of collectWorkflowRuleConditions(f.requiredRules)) if (r.field) refKeys.push(r.field);
     for (const r of collectWorkflowRuleConditions(f.readOnlyRules)) if (r.field) refKeys.push(r.field);
     for (const rk of refKeys) {
-      if (!keys.has(rk)) issues.push({ level: 'error', fieldKey: f.key, fieldLabel: label, message: `联动条件引用了不存在的字段：${rk}` });
+      if (!keys.has(rk))
+        issues.push({
+          level: 'error',
+          fieldKey: f.key,
+          fieldLabel: label,
+          message: `联动条件引用了不存在的字段：${rk}`,
+        });
     }
 
     if (f.optionsFrom?.sourceKey && !keys.has(f.optionsFrom.sourceKey)) {
-      issues.push({ level: 'error', fieldKey: f.key, fieldLabel: label, message: `级联父字段不存在：${f.optionsFrom.sourceKey}` });
+      issues.push({
+        level: 'error',
+        fieldKey: f.key,
+        fieldLabel: label,
+        message: `级联父字段不存在：${f.optionsFrom.sourceKey}`,
+      });
     }
 
     if (f.autoFill) {
       for (const t of f.autoFill.targets) {
-        if (!keys.has(t)) issues.push({ level: 'error', fieldKey: f.key, fieldLabel: label, message: `联动赋值目标字段不存在：${t}` });
+        if (!keys.has(t))
+          issues.push({ level: 'error', fieldKey: f.key, fieldLabel: label, message: `联动赋值目标字段不存在：${t}` });
       }
     }
 
     if (f.daysFromKey && !keys.has(f.daysFromKey)) {
-      issues.push({ level: 'error', fieldKey: f.key, fieldLabel: label, message: `天数联动来源字段不存在：${f.daysFromKey}` });
+      issues.push({
+        level: 'error',
+        fieldKey: f.key,
+        fieldLabel: label,
+        message: `天数联动来源字段不存在：${f.daysFromKey}`,
+      });
     }
 
     if (f.type === 'formula') {
@@ -108,7 +131,12 @@ export function validateFormSchema(fields: WorkflowFormField[]): FormIssue[] {
           return base !== f.key && !keys.has(base);
         });
         if (unknown.length > 0) {
-          issues.push({ level: 'error', fieldKey: f.key, fieldLabel: label, message: `公式引用不存在的字段：${unknown.join('、')}` });
+          issues.push({
+            level: 'error',
+            fieldKey: f.key,
+            fieldLabel: label,
+            message: `公式引用不存在的字段：${unknown.join('、')}`,
+          });
         } else {
           const sample = Object.fromEntries(refs.map((rk) => [rk, 1]));
           if (evalFormula(f.formula, sample, 2) === null) {
@@ -135,7 +163,12 @@ export function validateFormSchema(fields: WorkflowFormField[]): FormIssue[] {
         return base !== f.key && !keys.has(base);
       });
       if (unknown.length > 0) {
-        issues.push({ level: 'error', fieldKey: f.key, fieldLabel: label, message: `${name}引用不存在的字段：${unknown.join('、')}` });
+        issues.push({
+          level: 'error',
+          fieldKey: f.key,
+          fieldLabel: label,
+          message: `${name}引用不存在的字段：${unknown.join('、')}`,
+        });
       } else if (evalFormula(expr, Object.fromEntries(refs.map((rk) => [rk, 1])), 2) === null) {
         issues.push({ level: 'error', fieldKey: f.key, fieldLabel: label, message: `${name}表达式无效` });
       }
@@ -149,7 +182,12 @@ export function validateFormSchema(fields: WorkflowFormField[]): FormIssue[] {
         } else if (cr.field === f.key) {
           issues.push({ level: 'error', fieldKey: f.key, fieldLabel: label, message: '比较校验不能引用字段自身' });
         } else if (!keys.has(cr.field)) {
-          issues.push({ level: 'error', fieldKey: f.key, fieldLabel: label, message: `比较校验引用了不存在的字段：${cr.field}` });
+          issues.push({
+            level: 'error',
+            fieldKey: f.key,
+            fieldLabel: label,
+            message: `比较校验引用了不存在的字段：${cr.field}`,
+          });
         }
       }
     }
@@ -166,21 +204,48 @@ export function validateFormSchema(fields: WorkflowFormField[]): FormIssue[] {
 
     // 空容器 / 空说明：预览与发起时会整体隐藏或仅剩占位，提示设计者
     if (f.type === 'group' && (f.children?.length ?? 0) === 0) {
-      issues.push({ level: 'warning', fieldKey: f.key, fieldLabel: label, message: '分组内没有字段：预览与发起时整个分组（含标题）不会显示' });
+      issues.push({
+        level: 'warning',
+        fieldKey: f.key,
+        fieldLabel: label,
+        message: '分组内没有字段：预览与发起时整个分组（含标题）不会显示',
+      });
     }
     if (f.type === 'row' && (f.columns ?? []).every((c) => (c.fields?.length ?? 0) === 0)) {
-      issues.push({ level: 'warning', fieldKey: f.key, fieldLabel: label, message: '分栏所有列都为空：预览与发起时整个分栏不会显示' });
+      issues.push({
+        level: 'warning',
+        fieldKey: f.key,
+        fieldLabel: label,
+        message: '分栏所有列都为空：预览与发起时整个分栏不会显示',
+      });
     }
     if ((f.type === 'tabs' || f.type === 'steps') && (f.panes?.length ?? 0) > 0) {
-      const emptyPanes = (f.panes ?? []).map((p, i) => ((p.fields?.length ?? 0) === 0 ? (p.title || `面板${i + 1}`) : null)).filter(Boolean);
+      const emptyPanes = (f.panes ?? [])
+        .map((p, i) => ((p.fields?.length ?? 0) === 0 ? p.title || `面板${i + 1}` : null))
+        .filter(Boolean);
       if (emptyPanes.length === (f.panes ?? []).length) {
-        issues.push({ level: 'warning', fieldKey: f.key, fieldLabel: label, message: '所有面板都没有字段，容器发起时没有可填内容' });
+        issues.push({
+          level: 'warning',
+          fieldKey: f.key,
+          fieldLabel: label,
+          message: '所有面板都没有字段，容器发起时没有可填内容',
+        });
       } else if (emptyPanes.length > 0) {
-        issues.push({ level: 'warning', fieldKey: f.key, fieldLabel: label, message: `存在空面板：${emptyPanes.join('、')}` });
+        issues.push({
+          level: 'warning',
+          fieldKey: f.key,
+          fieldLabel: label,
+          message: `存在空面板：${emptyPanes.join('、')}`,
+        });
       }
     }
     if (f.type === 'description' && !f.description?.trim()) {
-      issues.push({ level: 'warning', fieldKey: f.key, fieldLabel: label, message: '说明文字没有内容，发起时仅显示占位文本' });
+      issues.push({
+        level: 'warning',
+        fieldKey: f.key,
+        fieldLabel: label,
+        message: '说明文字没有内容，发起时仅显示占位文本',
+      });
     }
   }
 
@@ -260,8 +325,10 @@ export function normalizeImportedFields(list: unknown[]): NormalizedImport {
       }
       if (f.options !== undefined) {
         const normalized = normalizeOptionList(f.options);
-        const wasObjectForm = Array.isArray(f.options) && (f.options as unknown[]).some((o) => o !== null && typeof o === 'object');
-        if (wasObjectForm) warnings.push(`字段「${String(f.label ?? f.key)}」的选项为对象格式，已按 label 转为文本选项`);
+        const wasObjectForm =
+          Array.isArray(f.options) && (f.options as unknown[]).some((o) => o !== null && typeof o === 'object');
+        if (wasObjectForm)
+          warnings.push(`字段「${String(f.label ?? f.key)}」的选项为对象格式，已按 label 转为文本选项`);
         f.options = normalized;
       }
       if (f.children !== undefined) {
@@ -270,7 +337,10 @@ export function normalizeImportedFields(list: unknown[]): NormalizedImport {
       if (f.columns !== undefined) {
         f.columns = Array.isArray(f.columns)
           ? (f.columns as unknown[]).map((c, ci) => {
-              const col = (c && typeof c === 'object' ? { ...(c as Record<string, unknown>) } : {}) as Record<string, unknown>;
+              const col = (c && typeof c === 'object' ? { ...(c as Record<string, unknown>) } : {}) as Record<
+                string,
+                unknown
+              >;
               col.fields = Array.isArray(col.fields) ? walk(col.fields as unknown[], `${at}.columns[${ci}]`) : [];
               return col;
             })
@@ -279,7 +349,10 @@ export function normalizeImportedFields(list: unknown[]): NormalizedImport {
       if (f.panes !== undefined) {
         f.panes = Array.isArray(f.panes)
           ? (f.panes as unknown[]).map((p, pi) => {
-              const pane = (p && typeof p === 'object' ? { ...(p as Record<string, unknown>) } : {}) as Record<string, unknown>;
+              const pane = (p && typeof p === 'object' ? { ...(p as Record<string, unknown>) } : {}) as Record<
+                string,
+                unknown
+              >;
               pane.fields = Array.isArray(pane.fields) ? walk(pane.fields as unknown[], `${at}.panes[${pi}]`) : [];
               return pane;
             })

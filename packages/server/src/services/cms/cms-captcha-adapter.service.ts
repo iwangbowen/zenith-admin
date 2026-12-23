@@ -34,6 +34,6 @@ export async function verifyCmsCaptchaAdapter(input: {
     redirect: 'error',
   });
   if (!response.ok) return false;
-  const result = await response.json().catch(() => null) as { success?: boolean } | null;
+  const result = (await response.json().catch(() => null)) as { success?: boolean } | null;
   return result?.success === true;
 }

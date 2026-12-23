@@ -8,7 +8,11 @@ const validated = new Map<number, string>();
 onInvalidate('workflow_definitions', () => validated.clear());
 
 /** A row revision remains authoritative even if an invalidation notification was missed. */
-export function validateLaunchDefinition(definition: WorkflowDefinitionRow, revision: string | undefined, flow: WorkflowFlowData) {
+export function validateLaunchDefinition(
+  definition: WorkflowDefinitionRow,
+  revision: string | undefined,
+  flow: WorkflowFlowData,
+) {
   if (revision && validated.get(definition.id) === revision) return { valid: true, errors: [] };
   const result = validateFlowData(flow);
   if (result.valid && revision) {
@@ -20,5 +24,8 @@ export function validateLaunchDefinition(definition: WorkflowDefinitionRow, revi
 
 /** A rule table may inspect the starter even when its outgoing edges only reference form values. */
 export function launchNeedsStarter(flow: WorkflowFlowData): boolean {
-  return flowUsesStarterConditions(flow) || flow.nodes.some(({ data }) => data.type === 'routeGateway' && !!data.decisionRuleKey);
+  return (
+    flowUsesStarterConditions(flow) ||
+    flow.nodes.some(({ data }) => data.type === 'routeGateway' && !!data.decisionRuleKey)
+  );
 }

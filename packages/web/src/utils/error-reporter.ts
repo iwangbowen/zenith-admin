@@ -9,7 +9,10 @@ function resolveDefaultEnvironment(): AnalyticsEnvironment {
   return import.meta.env.MODE === 'production' ? 'production' : 'development';
 }
 
-function webRuntimeDefaults(): Pick<ErrorReporterRuntimeConfig, 'apiBase' | 'environment' | 'sdkVersion' | 'deploymentId'> {
+function webRuntimeDefaults(): Pick<
+  ErrorReporterRuntimeConfig,
+  'apiBase' | 'environment' | 'sdkVersion' | 'deploymentId'
+> {
   return {
     apiBase: `${config.apiBaseUrl.replace(/\/+$/, '')}/api`,
     environment: resolveDefaultEnvironment(),

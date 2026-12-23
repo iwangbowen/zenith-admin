@@ -31,10 +31,17 @@ export type RelationListSnapshot<T> = Readonly<{ draft: T; submitted: T; page: n
 const listReaders = new Map<string, Map<string, () => RelationListSnapshot<unknown>>>();
 export function registerRelationList(path: string, key: string, read: () => RelationListSnapshot<unknown>) {
   const readers = listReaders.get(path) ?? new Map<string, () => RelationListSnapshot<unknown>>();
-  readers.set(key, read); listReaders.set(path, readers);
-  return () => { if (readers.get(key) === read) readers.delete(key); if (!readers.size) listReaders.delete(path); };
+  readers.set(key, read);
+  listReaders.set(path, readers);
+  return () => {
+    if (readers.get(key) === read) readers.delete(key);
+    if (!readers.size) listReaders.delete(path);
+  };
 }
-export function readRelationListSnapshot<T>(path: string | undefined, key: string): RelationListSnapshot<T> | undefined {
+export function readRelationListSnapshot<T>(
+  path: string | undefined,
+  key: string,
+): RelationListSnapshot<T> | undefined {
   const frame = session?.restore;
   if (!path || !frame || new URL(frame.url, 'https://zenith.invalid').pathname !== path) return undefined;
   return frame.lists?.[key] as RelationListSnapshot<T> | undefined;
@@ -54,7 +61,12 @@ const MAX_DEPTH = 12;
 let session: EntityRelationNavigationSession | null = null;
 let revision = 0;
 const listeners = new Set<() => void>();
-const subscribe = (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; };
+const subscribe = (listener: () => void) => {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+};
 export const getEntityRelationNavigation = () => session;
 
 function updateSession(value: EntityRelationNavigationSession | null) {
@@ -67,7 +79,9 @@ export function useEntityRelationNavigationSession() {
   return useSyncExternalStore(subscribe, getEntityRelationNavigation, getEntityRelationNavigation);
 }
 
-export function clearEntityRelationNavigation() { if (session) updateSession(null); }
+export function clearEntityRelationNavigation() {
+  if (session) updateSession(null);
+}
 
 export function sameEntity(a: CanonicalEntityRef | undefined, b: CanonicalEntityRef | undefined) {
   return Boolean(a && b && a.type === b.type && a.key === b.key);
@@ -94,23 +108,33 @@ export function beginEntityRelationNavigation(
   currentPathname: string,
 ) {
   const previous = session?.accessKey === accessKey && session.destinationPath === currentPathname ? session.stack : [];
-  const lists = Object.fromEntries([...(listReaders.get(currentPathname) ?? [])].map(([key, read]) => [key, structuredClone(read())]));
+  const lists = Object.fromEntries(
+    [...(listReaders.get(currentPathname) ?? [])].map(([key, read]) => [key, structuredClone(read())]),
+  );
   updateSession({
-    accessKey, stack: [...previous, { ...source, lists }].slice(-MAX_DEPTH),
+    accessKey,
+    stack: [...previous, { ...source, lists }].slice(-MAX_DEPTH),
     destinationPath: new URL(destinationRoute, 'https://zenith.invalid').pathname,
-    departingPath: currentPathname, arrived: false, revision: ++revision,
+    departingPath: currentPathname,
+    arrived: false,
+    revision: ++revision,
   });
 }
 
-export function popEntityRelationNavigation(index = (session?.stack.length ?? 0) - 1): EntityRelationNavigationFrame | undefined {
+export function popEntityRelationNavigation(
+  index = (session?.stack.length ?? 0) - 1,
+): EntityRelationNavigationFrame | undefined {
   const current = session;
   const frame = index >= 0 ? current?.stack[index] : undefined;
   if (!current || !frame) return undefined;
   updateSession({
-    ...current, stack: current.stack.slice(0, index), restore: frame,
+    ...current,
+    stack: current.stack.slice(0, index),
+    restore: frame,
     departingPath: current.destinationPath,
     destinationPath: new URL(frame.url, 'https://zenith.invalid').pathname,
-    arrived: false, revision: ++revision,
+    arrived: false,
+    revision: ++revision,
   });
   return frame;
 }
@@ -119,7 +143,10 @@ export function popEntityRelationNavigation(index = (session?.stack.length ?? 0)
 export function observeEntityRelationLocation(pathname: string, accessKey: string) {
   const current = session;
   if (!current) return;
-  if (current.accessKey !== accessKey) { clearEntityRelationNavigation(); return; }
+  if (current.accessKey !== accessKey) {
+    clearEntityRelationNavigation();
+    return;
+  }
   if (pathname === current.destinationPath) {
     if (!current.arrived) updateSession({ ...current, arrived: true });
   } else if (current.arrived || pathname !== current.departingPath) clearEntityRelationNavigation();
@@ -130,7 +157,8 @@ export function captureEntityRelationScroll(root: HTMLElement | null): EntityRel
   let element = root;
   let depth = 0;
   while (element && element !== document.body) {
-    if (element.scrollTop || element.scrollLeft) result.push({ depth, top: element.scrollTop, left: element.scrollLeft });
+    if (element.scrollTop || element.scrollLeft)
+      result.push({ depth, top: element.scrollTop, left: element.scrollLeft });
     element = element.parentElement;
     depth += 1;
   }
@@ -165,11 +193,18 @@ export function restoreEntityRelationScroll(root: HTMLElement, scroll: EntityRel
     }
     if (reached) cleanup();
   };
-  const observer = typeof MutationObserver === 'undefined' ? undefined : new MutationObserver(() => {
-    cancelAnimationFrame(animationFrame);
-    animationFrame = requestAnimationFrame(attempt);
+  const observer =
+    typeof MutationObserver === 'undefined'
+      ? undefined
+      : new MutationObserver(() => {
+          cancelAnimationFrame(animationFrame);
+          animationFrame = requestAnimationFrame(attempt);
+        });
+  observer?.observe(root.closest('.semi-sidesheet-body, .semi-modal-body') ?? root, {
+    childList: true,
+    subtree: true,
+    attributes: true,
   });
-  observer?.observe(root.closest('.semi-sidesheet-body, .semi-modal-body') ?? root, { childList: true, subtree: true, attributes: true });
   const timeout = setTimeout(cleanup, 4000);
   document.addEventListener('pointerdown', cleanup, true);
   document.addEventListener('wheel', cleanup, true);

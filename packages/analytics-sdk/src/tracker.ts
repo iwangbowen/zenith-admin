@@ -6,9 +6,23 @@
  * - 远程配置（开关/采样/黑名单/DNT）
  */
 import { onCLS, onINP, onLCP, onFCP, onTTFB, type Metric } from 'web-vitals';
-import { ANALYTICS_CONFIG_VERSION_KEY, ANALYTICS_EXPERIMENT_EXPOSURE_EVENT, ANALYTICS_RAGE_CLICK_EVENT, allowsAnalyticsCollection, allowsAnalyticsEvent, redactAnalyticsText, stripAnalyticsUrl } from '@zenith/shared/analytics';
+import {
+  ANALYTICS_CONFIG_VERSION_KEY,
+  ANALYTICS_EXPERIMENT_EXPOSURE_EVENT,
+  ANALYTICS_RAGE_CLICK_EVENT,
+  allowsAnalyticsCollection,
+  allowsAnalyticsEvent,
+  redactAnalyticsText,
+  stripAnalyticsUrl,
+} from '@zenith/shared/analytics';
 import { TOKEN_KEY, randomUUID } from '@zenith/shared/core';
-import type { TrackEventInput, AnalyticsPublicConfig, AnalyticsExperimentAssignment, AnalyticsIngestReceipt, UserBehaviorEventType } from '@zenith/shared/analytics';
+import type {
+  TrackEventInput,
+  AnalyticsPublicConfig,
+  AnalyticsExperimentAssignment,
+  AnalyticsIngestReceipt,
+  UserBehaviorEventType,
+} from '@zenith/shared/analytics';
 import { addBreadcrumb } from './breadcrumbs';
 import { configureErrorReporting, configureErrorReporterRuntime, reportError } from './error-reporter';
 import { analyticsRequestHeaders } from './http';
@@ -45,16 +59,24 @@ function measureScrollDepth(): void {
   try {
     const doc = document.documentElement;
     const scrollable = doc.scrollHeight - doc.clientHeight;
-    const depth = scrollable <= 0 ? 100 : Math.min(100, Math.round(((doc.scrollTop + doc.clientHeight) / doc.scrollHeight) * 100));
+    const depth =
+      scrollable <= 0 ? 100 : Math.min(100, Math.round(((doc.scrollTop + doc.clientHeight) / doc.scrollHeight) * 100));
     if (depth > maxScrollDepth) maxScrollDepth = depth;
-  } catch { /* ignore */ }
+  } catch {
+    /* ignore */
+  }
 }
 
 /** 当前页面的最大滚动深度（0-100）。 */
-export function getMaxScrollDepth(): number { return maxScrollDepth; }
+export function getMaxScrollDepth(): number {
+  return maxScrollDepth;
+}
 
 /** 路由切换时重置滚动深度统计。 */
-export function resetScrollDepth(): void { maxScrollDepth = 0; measureScrollDepth(); }
+export function resetScrollDepth(): void {
+  maxScrollDepth = 0;
+  measureScrollDepth();
+}
 
 const DEFAULT_CONFIG: AnalyticsPublicConfig = {
   enabled: true,
@@ -108,7 +130,10 @@ function runtimeStorageKey(baseKey: string): string {
  * 避免两个 SDK 的身份/平台字段配置漂移（单向同步：tracker → error-reporter，不产生循环依赖）。
  */
 export function configureTracker(next: Partial<TrackerRuntimeConfig>): void {
-  const shouldClearExperiments = (next.appId !== undefined && next.appId !== runtime.appId) || (next.siteKey !== undefined && next.siteKey !== runtime.siteKey) || (next.tokenKey !== undefined && next.tokenKey !== runtime.tokenKey);
+  const shouldClearExperiments =
+    (next.appId !== undefined && next.appId !== runtime.appId) ||
+    (next.siteKey !== undefined && next.siteKey !== runtime.siteKey) ||
+    (next.tokenKey !== undefined && next.tokenKey !== runtime.tokenKey);
   runtime = { ...runtime, ...next };
   if (shouldClearExperiments) tracker.clearExperimentCache();
   configureErrorReporterRuntime({
@@ -135,7 +160,6 @@ export function configureTracker(next: Partial<TrackerRuntimeConfig>): void {
   });
 }
 
-
 function analyticsHeaders(token: string | null, includeJson = true): Record<string, string> {
   return analyticsRequestHeaders({ token, siteKey: runtime.siteKey, includeJson });
 }
@@ -150,7 +174,9 @@ function parseUtm(): Partial<TrackEventInput> {
     if (p.get('utm_term')) out.utmTerm = p.get('utm_term')!;
     if (p.get('utm_content')) out.utmContent = p.get('utm_content')!;
     return out;
-  } catch { return {}; }
+  } catch {
+    return {};
+  }
 }
 
 class Tracker {
@@ -169,7 +195,13 @@ class Tracker {
   private initialized = false;
   private configReloadTimer: ReturnType<typeof setInterval> | null = null;
   private readonly utm = parseUtm();
-  private readonly referrer = (() => { try { return stripAnalyticsUrl(document.referrer) || undefined; } catch { return undefined; } })();
+  private readonly referrer = (() => {
+    try {
+      return stripAnalyticsUrl(document.referrer) || undefined;
+    } catch {
+      return undefined;
+    }
+  })();
   private assignmentsCache: { fetchedAt: number; data: AnalyticsExperimentAssignment[] } | null = null;
 
   // ─── 身份 / 会话 ──────────────────────────────────────────────────────────
@@ -177,9 +209,14 @@ class Tracker {
     try {
       const anonymousKey = runtimeStorageKey(ANON_KEY);
       let id = localStorage.getItem(anonymousKey);
-      if (!id) { id = randomUUID(); localStorage.setItem(anonymousKey, id); }
+      if (!id) {
+        id = randomUUID();
+        localStorage.setItem(anonymousKey, id);
+      }
       return id;
-    } catch { return this.anonymousFallback ??= randomUUID(); }
+    } catch {
+      return (this.anonymousFallback ??= randomUUID());
+    }
   }
 
   private readActiveSessionId(): string | null {
@@ -188,7 +225,9 @@ class Tracker {
       return Date.now() - ts <= this.config.sessionTimeoutMinutes * 60_000
         ? sessionStorage.getItem(runtimeStorageKey(SESSION_KEY))
         : null;
-    } catch { return null; }
+    } catch {
+      return null;
+    }
   }
 
   private getSessionId(): string {
@@ -202,7 +241,9 @@ class Tracker {
         applyReplayConfig(this.config, id);
       }
       return id;
-    } catch { return randomUUID(); }
+    } catch {
+      return randomUUID();
+    }
   }
 
   private isSampled(): boolean {
@@ -213,12 +254,17 @@ class Tracker {
       const sampled = Math.random() < this.config.sampleRate;
       sessionStorage.setItem(sampledKey, sampled ? '1' : '0');
       return sampled;
-    } catch { return true; }
+    } catch {
+      return true;
+    }
   }
 
   private identifyWithPrefix(prefix: 'u' | 'm', id: number | string, displayName?: string): void {
     const next = `${prefix}:${id}`;
-    if (this.distinctId === next) { if (displayName) this.username = displayName; return; }
+    if (this.distinctId === next) {
+      if (displayName) this.username = displayName;
+      return;
+    }
     if (this.distinctId !== null) this.discardPendingIdentityData();
     else {
       this.identityGeneration += 1;
@@ -230,9 +276,13 @@ class Tracker {
     if (this.initialized) void this.loadConfig();
   }
 
-  identify(userId: number | string, username?: string): void { this.identifyWithPrefix('u', userId, username); }
+  identify(userId: number | string, username?: string): void {
+    this.identifyWithPrefix('u', userId, username);
+  }
 
-  identifyMember(memberId: number | string, displayName?: string): void { this.identifyWithPrefix('m', memberId, displayName); }
+  identifyMember(memberId: number | string, displayName?: string): void {
+    this.identifyWithPrefix('m', memberId, displayName);
+  }
 
   reset(): void {
     if (this.distinctId === null) return;
@@ -255,45 +305,67 @@ class Tracker {
     try {
       localStorage.removeItem(runtimeStorageKey(EXP_ASSIGNMENTS_KEY));
       sessionStorage.removeItem(runtimeStorageKey(EXPOSURE_SESSION_KEY));
-    } catch { /* storage unavailable */ }
+    } catch {
+      /* storage unavailable */
+    }
   }
 
   private readExposureSet(): Set<string> {
     try {
       return new Set(JSON.parse(sessionStorage.getItem(runtimeStorageKey(EXPOSURE_SESSION_KEY)) || '[]') as string[]);
-    } catch { return new Set(); }
+    } catch {
+      return new Set();
+    }
   }
 
   private writeExposureSet(set: Set<string>): void {
-    try { sessionStorage.setItem(runtimeStorageKey(EXPOSURE_SESSION_KEY), JSON.stringify([...set].slice(-200))); } catch { /* ignore */ }
+    try {
+      sessionStorage.setItem(runtimeStorageKey(EXPOSURE_SESSION_KEY), JSON.stringify([...set].slice(-200)));
+    } catch {
+      /* ignore */
+    }
   }
 
   async fetchExperimentAssignments(): Promise<AnalyticsExperimentAssignment[]> {
     if (!runtime.consentProvider()) return [];
     const now = Date.now();
     const generation = this.identityGeneration;
-    if (this.assignmentsCache && now - this.assignmentsCache.fetchedAt < EXP_ASSIGNMENTS_TTL_MS) return this.assignmentsCache.data;
+    if (this.assignmentsCache && now - this.assignmentsCache.fetchedAt < EXP_ASSIGNMENTS_TTL_MS)
+      return this.assignmentsCache.data;
     const cacheKey = runtimeStorageKey(EXP_ASSIGNMENTS_KEY);
     try {
-      const cached = JSON.parse(localStorage.getItem(cacheKey) || 'null') as { fetchedAt: number; data: AnalyticsExperimentAssignment[] } | null;
+      const cached = JSON.parse(localStorage.getItem(cacheKey) || 'null') as {
+        fetchedAt: number;
+        data: AnalyticsExperimentAssignment[];
+      } | null;
       if (cached && now - cached.fetchedAt < EXP_ASSIGNMENTS_TTL_MS) {
         this.assignmentsCache = cached;
         return cached.data;
       }
-    } catch { /* ignore */ }
+    } catch {
+      /* ignore */
+    }
     try {
       const token = localStorage.getItem(runtime.tokenKey);
       const anonymousId = token ? null : this.getAnonymousId();
       const query = anonymousId ? `?distinctId=${encodeURIComponent(anonymousId)}` : '';
-      const res = await fetch(`${runtime.apiBase}/analytics/experiments/assignments${query}`, { headers: analyticsHeaders(token, false) });
-      const json = await res.json() as { code: number; data?: AnalyticsExperimentAssignment[] };
+      const res = await fetch(`${runtime.apiBase}/analytics/experiments/assignments${query}`, {
+        headers: analyticsHeaders(token, false),
+      });
+      const json = (await res.json()) as { code: number; data?: AnalyticsExperimentAssignment[] };
       if (generation !== this.identityGeneration || !res.ok || json.code !== 0 || !Array.isArray(json.data)) return [];
-      const data = json.data.filter(item => Number.isInteger(item.experimentId));
+      const data = json.data.filter((item) => Number.isInteger(item.experimentId));
       const entry = { fetchedAt: now, data };
       this.assignmentsCache = entry;
-      try { localStorage.setItem(cacheKey, JSON.stringify(entry)); } catch { /* ignore */ }
+      try {
+        localStorage.setItem(cacheKey, JSON.stringify(entry));
+      } catch {
+        /* ignore */
+      }
       return data;
-    } catch { return []; }
+    } catch {
+      return [];
+    }
   }
 
   async getVariant(expKey: string): Promise<string | null> {
@@ -309,7 +381,11 @@ class Tracker {
         eventType: 'custom',
         eventName: ANALYTICS_EXPERIMENT_EXPOSURE_EVENT,
         pagePath: globalThis.location?.pathname || '/',
-        properties: { experimentId: assignment.experimentId, expKey: assignment.expKey, variantKey: assignment.variantKey },
+        properties: {
+          experimentId: assignment.experimentId,
+          expKey: assignment.expKey,
+          variantKey: assignment.variantKey,
+        },
       });
     }
     return assignment.variantKey;
@@ -324,14 +400,20 @@ class Tracker {
       sessionStorage.removeItem(runtimeStorageKey(SESSION_TS_KEY));
       sessionStorage.removeItem(runtimeStorageKey(SAMPLED_KEY));
       localStorage.removeItem(runtimeStorageKey(ANON_KEY));
-    } catch { /* storage unavailable */ }
+    } catch {
+      /* storage unavailable */
+    }
   }
 
   private discardPendingDelivery(): void {
     this.identityGeneration += 1;
     this.buffer = [];
     this.preBuffer = [];
-    try { localStorage.removeItem(runtimeStorageKey(QUEUE_KEY)); } catch { /* storage unavailable */ }
+    try {
+      localStorage.removeItem(runtimeStorageKey(QUEUE_KEY));
+    } catch {
+      /* storage unavailable */
+    }
   }
 
   // ─── 初始化 ───────────────────────────────────────────────────────────────
@@ -356,12 +438,16 @@ class Tracker {
   /** 采集设置热更新：60s 兜底轮询 + 同浏览器其它标签写入版本号后 storage 事件即时重拉。 */
   private setupConfigHotReload(): void {
     if (this.configReloadTimer) return; // 已注册（init 已由 initialized 保护，双重防御避免重复计时器/监听）
-    this.configReloadTimer = setInterval(() => { void this.loadConfig(); }, CONFIG_RELOAD_INTERVAL_MS);
+    this.configReloadTimer = setInterval(() => {
+      void this.loadConfig();
+    }, CONFIG_RELOAD_INTERVAL_MS);
     try {
       globalThis.addEventListener?.('storage', (e: StorageEvent) => {
         if (e.key === runtimeStorageKey(ANALYTICS_CONFIG_VERSION_KEY)) void this.loadConfig();
       });
-    } catch { /* 非浏览器环境（SSR/测试）忽略 */ }
+    } catch {
+      /* 非浏览器环境（SSR/测试）忽略 */
+    }
   }
 
   private applyConfig(config: AnalyticsPublicConfig): void {
@@ -380,17 +466,28 @@ class Tracker {
   }
 
   /** 供设置页保存成功后手动触发当前标签页立即重拉配置（不下发配置内容，仅重新拉取）。 */
-  reloadConfig(): void { void this.loadConfig(); }
+  reloadConfig(): void {
+    void this.loadConfig();
+  }
 
   /** 供宿主应用的实时通道直接下发远程配置。 */
-  updateConfig(config: AnalyticsPublicConfig): void { this.applyConfig(config); }
+  updateConfig(config: AnalyticsPublicConfig): void {
+    this.applyConfig(config);
+  }
 
   private setupScrollDepth(): void {
-    document.addEventListener('scroll', () => {
-      if (scrollTicking) return;
-      scrollTicking = true;
-      requestAnimationFrame(() => { measureScrollDepth(); scrollTicking = false; });
-    }, { capture: true, passive: true });
+    document.addEventListener(
+      'scroll',
+      () => {
+        if (scrollTicking) return;
+        scrollTicking = true;
+        requestAnimationFrame(() => {
+          measureScrollDepth();
+          scrollTicking = false;
+        });
+      },
+      { capture: true, passive: true },
+    );
   }
 
   /** 白屏检测：应用启动数秒后根节点仍无可见内容则上报。 */
@@ -406,7 +503,9 @@ class Tracker {
             context: { readyState: document.readyState, path: globalThis.location.pathname },
           });
         }
-      } catch { /* ignore */ }
+      } catch {
+        /* ignore */
+      }
     }, WHITE_SCREEN_CHECK_DELAY_MS);
   }
 
@@ -417,11 +516,13 @@ class Tracker {
       const res = await fetch(`${runtime.apiBase}/analytics/config`, {
         headers: analyticsHeaders(token, false),
       });
-      const json = await res.json() as { code: number; data: AnalyticsPublicConfig };
+      const json = (await res.json()) as { code: number; data: AnalyticsPublicConfig };
       if (requestId === this.configRequestId && res.ok && json.code === 0 && json.data) {
         this.applyConfig(json.data);
       }
-    } catch { /* 保留已确认的上一次配置，首屏继续等待 */ }
+    } catch {
+      /* 保留已确认的上一次配置，首屏继续等待 */
+    }
   }
 
   /** 配置就绪后按最终配置重放 pre-buffer 事件（disabled/未采样则丢弃）。 */
@@ -431,7 +532,10 @@ class Tracker {
   }
 
   private isEnabled(): boolean {
-    return allowsAnalyticsCollection(this.config, navigator.doNotTrack === '1' || (globalThis as { doNotTrack?: string }).doNotTrack === '1');
+    return allowsAnalyticsCollection(
+      this.config,
+      navigator.doNotTrack === '1' || (globalThis as { doNotTrack?: string }).doNotTrack === '1',
+    );
   }
 
   // ─── 核心 track ───────────────────────────────────────────────────────────
@@ -458,13 +562,18 @@ class Tracker {
       sessionId,
       anonymousId: this.getAnonymousId(),
       distinctId: this.distinctId ?? undefined,
-      referrer: event.referrer ? stripAnalyticsUrl(event.referrer) : (event.eventType === 'page_view' ? this.referrer : undefined),
+      referrer: event.referrer
+        ? stripAnalyticsUrl(event.referrer)
+        : event.eventType === 'page_view'
+          ? this.referrer
+          : undefined,
       // 页面标题：只有 $pageview / $pageleave 显式携带（来自 trackPageView 的页面上下文），
       // autocapture / web_vitals / api 等自动事件只带 pagePath，导致明细里页面列忽有忽无。
       // 统一兜底：同路径用页面上下文的标题，否则退回 document.title（SPA 每路由都会同步）。
-      pageTitle: event.pageTitle
-        ?? (currentPage && currentPage.path === event.pagePath && currentPage.title ? currentPage.title : undefined)
-        ?? (typeof document !== 'undefined' && document.title ? document.title : undefined),
+      pageTitle:
+        event.pageTitle ??
+        (currentPage && currentPage.path === event.pagePath && currentPage.title ? currentPage.title : undefined) ??
+        (typeof document !== 'undefined' && document.title ? document.title : undefined),
       screenW: event.screenW ?? globalThis.screen?.width,
       screenH: event.screenH ?? globalThis.screen?.height,
       language: event.language ?? navigator.language,
@@ -481,7 +590,11 @@ class Tracker {
   }
 
   // ─── 上报 / 重试 ──────────────────────────────────────────────────────────
-  private async postBatch(events: TrackEventInput[], token: string | null, keepalive = false): Promise<TrackEventInput[]> {
+  private async postBatch(
+    events: TrackEventInput[],
+    token: string | null,
+    keepalive = false,
+  ): Promise<TrackEventInput[]> {
     try {
       const response = await fetch(`${runtime.apiBase}/analytics/events`, {
         method: 'POST',
@@ -490,12 +603,19 @@ class Tracker {
         keepalive,
       });
       if (response.ok) {
-        const receipt = await response.json() as { code?: number; data?: AnalyticsIngestReceipt };
+        const receipt = (await response.json()) as { code?: number; data?: AnalyticsIngestReceipt };
         if (receipt.code === 0 && Array.isArray(receipt.data?.results)) {
-          const ack = new Set(receipt.data.results
-            .filter(item => item && typeof item.eventId === 'string' && ['accepted', 'duplicate', 'rejected'].includes(item.status))
-            .map(item => item.eventId));
-          return events.filter(event => !event.eventId || !ack.has(event.eventId.toLowerCase()));
+          const ack = new Set(
+            receipt.data.results
+              .filter(
+                (item) =>
+                  item &&
+                  typeof item.eventId === 'string' &&
+                  ['accepted', 'duplicate', 'rejected'].includes(item.status),
+              )
+              .map((item) => item.eventId),
+          );
+          return events.filter((event) => !event.eventId || !ack.has(event.eventId.toLowerCase()));
         }
       } else if (response.status < 500 && ![408, 425, 429].includes(response.status)) {
         return [];
@@ -522,7 +642,7 @@ class Tracker {
       this.enqueue(events);
       return;
     }
-    void this.postBatch(events, token).then(retry => {
+    void this.postBatch(events, token).then((retry) => {
       if (requeueOnFailure && generation === this.identityGeneration && this.canDeliver()) this.enqueue(retry);
     });
   }
@@ -536,10 +656,10 @@ class Tracker {
     for (let i = 0; i < events.length; i += UNLOAD_CHUNK_SIZE) {
       const chunk = events.slice(i, i + UNLOAD_CHUNK_SIZE);
       this.enqueue(chunk);
-      void this.postBatch(chunk, token, true).then(retry => {
+      void this.postBatch(chunk, token, true).then((retry) => {
         if (generation !== this.identityGeneration) return;
-        const remaining = new Set(retry.map(event => event.eventId));
-        this.removeAcknowledged(chunk.filter(event => !remaining.has(event.eventId)));
+        const remaining = new Set(retry.map((event) => event.eventId));
+        this.removeAcknowledged(chunk.filter((event) => !remaining.has(event.eventId)));
       });
     }
   }
@@ -549,28 +669,39 @@ class Tracker {
     try {
       const queueKey = runtimeStorageKey(QUEUE_KEY);
       const existing = JSON.parse(localStorage.getItem(queueKey) || '[]') as TrackEventInput[];
-      const fresh = [...existing, ...events].filter(event => event.eventId && event.ts && Date.now() - event.ts <= OFFLINE_TTL_MS);
-      const merged = [...new Map(fresh.map(event => [event.eventId, event])).values()].slice(-500);
+      const fresh = [...existing, ...events].filter(
+        (event) => event.eventId && event.ts && Date.now() - event.ts <= OFFLINE_TTL_MS,
+      );
+      const merged = [...new Map(fresh.map((event) => [event.eventId, event])).values()].slice(-500);
       localStorage.setItem(queueKey, JSON.stringify(merged));
-    } catch { /* storage full / unavailable */ }
+    } catch {
+      /* storage full / unavailable */
+    }
   }
 
   private removeAcknowledged(events: TrackEventInput[]): void {
     if (events.length === 0) return;
     try {
       const key = runtimeStorageKey(QUEUE_KEY);
-      const acknowledged = new Set(events.map(event => event.eventId));
+      const acknowledged = new Set(events.map((event) => event.eventId));
       const queued = JSON.parse(localStorage.getItem(key) || '[]') as TrackEventInput[];
-      localStorage.setItem(key, JSON.stringify(queued.filter(event => !acknowledged.has(event.eventId))));
-    } catch { /* storage unavailable */ }
+      localStorage.setItem(key, JSON.stringify(queued.filter((event) => !acknowledged.has(event.eventId))));
+    } catch {
+      /* storage unavailable */
+    }
   }
 
   private flushQueueSnapshot(token: string | null): void {
     if (!this.canDeliver()) return;
     try {
       const queueKey = runtimeStorageKey(QUEUE_KEY);
-      const queued = (JSON.parse(localStorage.getItem(queueKey) || '[]') as TrackEventInput[])
-        .filter(event => event.eventId && event.ts && Date.now() - event.ts <= OFFLINE_TTL_MS && allowsAnalyticsEvent(this.config, event));
+      const queued = (JSON.parse(localStorage.getItem(queueKey) || '[]') as TrackEventInput[]).filter(
+        (event) =>
+          event.eventId &&
+          event.ts &&
+          Date.now() - event.ts <= OFFLINE_TTL_MS &&
+          allowsAnalyticsEvent(this.config, event),
+      );
       localStorage.removeItem(queueKey);
       if (queued.length === 0) return;
       for (let i = 0; i < queued.length; i += MAX_BUFFER_SIZE) {
@@ -580,9 +711,13 @@ class Tracker {
           headers: analyticsHeaders(token),
           body: JSON.stringify({ events }),
           keepalive: true,
-        }).catch(() => { /* identity is leaving; never leak this batch into the next account */ });
+        }).catch(() => {
+          /* identity is leaving; never leak this batch into the next account */
+        });
       }
-    } catch { /* ignore */ }
+    } catch {
+      /* ignore */
+    }
   }
 
   private flushQueue(tokenOverride?: string | null, requeueOnFailure = true): void {
@@ -602,23 +737,37 @@ class Tracker {
         const queueKey = runtimeStorageKey(QUEUE_KEY);
         const queued = JSON.parse(localStorage.getItem(queueKey) || '[]') as TrackEventInput[];
         if (queued.length === 0) return;
-        if (!this.canDeliver()) { this.discardPendingDelivery(); return; }
+        if (!this.canDeliver()) {
+          this.discardPendingDelivery();
+          return;
+        }
         const head = queued.slice(0, MAX_BUFFER_SIZE);
-        const events = head.filter(event => event.eventId && event.ts && Date.now() - event.ts <= OFFLINE_TTL_MS && allowsAnalyticsEvent(this.config, event));
+        const events = head.filter(
+          (event) =>
+            event.eventId &&
+            event.ts &&
+            Date.now() - event.ts <= OFFLINE_TTL_MS &&
+            allowsAnalyticsEvent(this.config, event),
+        );
         const retry = events.length > 0 ? await this.postBatch(events, token) : [];
         if (generation !== this.identityGeneration) return;
-        const remaining = new Set(retry.map(event => event.eventId));
-        this.removeAcknowledged(requeueOnFailure ? head.filter(event => !remaining.has(event.eventId)) : head);
+        const remaining = new Set(retry.map((event) => event.eventId));
+        this.removeAcknowledged(requeueOnFailure ? head.filter((event) => !remaining.has(event.eventId)) : head);
         if (retry.length > 0) return;
       }
-    } catch { /* ignore */ }
+    } catch {
+      /* ignore */
+    }
   }
 
   private setupUnloadFlush(): void {
     // 页面终态兜底：先补发未关闭的 page_leave（整页刷新 / 关标签 / 直达 URL），再冲刷缓冲。
     // pagehide 是标准信号，但部分嵌入式 WebView / 自动化环境只触发 beforeunload，
     // 因此两个都挂（emitPageLeave 幂等：上下文已清时为 no-op，不会重复发事件）
-    const finalize = () => { flushPageLifecycleForUnload(); this.flushSync(); };
+    const finalize = () => {
+      flushPageLifecycleForUnload();
+      this.flushSync();
+    };
     document.addEventListener('pagehide', finalize);
     globalThis.addEventListener('beforeunload', finalize);
     document.addEventListener('visibilitychange', () => {
@@ -639,8 +788,11 @@ class Tracker {
       this.rageState.lastTs = now;
       if (this.rageState.count === RAGE_CLICK_THRESHOLD) {
         this.track({
-          eventType: 'custom', eventName: ANALYTICS_RAGE_CLICK_EVENT, pagePath: globalThis.location.pathname,
-          elementKey: key.slice(0, 128), elementLabel: label.slice(0, 128),
+          eventType: 'custom',
+          eventName: ANALYTICS_RAGE_CLICK_EVENT,
+          pagePath: globalThis.location.pathname,
+          elementKey: key.slice(0, 128),
+          elementLabel: label.slice(0, 128),
           properties: { clicks: RAGE_CLICK_THRESHOLD, windowMs: RAGE_CLICK_WINDOW_MS },
         });
         addBreadcrumb({ type: 'custom', message: `rage click: ${label || key}`, level: 'warning' });
@@ -653,46 +805,88 @@ class Tracker {
   }
 
   private setupAutocapture(): void {
-    document.addEventListener('click', (e) => {
-      const target = e.target as HTMLElement | null;
-      if (!target) return;
-      // [role=tab|menuitem|option]：Tabs/菜单/下拉选项等 div 基交互控件（Semi Tabs 的 tab bar 为 div）
-      const el = target.closest<HTMLElement>('[data-track],button,a,[role="button"],[role="tab"],[role="menuitem"],[role="option"],input[type="submit"],input[type="button"]');
-      if (!el) return;
-      const dataKey = el.getAttribute('data-track');
-      // data-sensitive 元素（或其后代）不采集任何文本，仅保留 tag / 显式 key
-      const sensitive = el.closest('[data-sensitive]') != null;
-      const rawLabel = sensitive ? '' : (el.getAttribute('data-track-label') || el.getAttribute('aria-label') || el.textContent || el.getAttribute('title') || '').trim().slice(0, 60);
-      const label = this.config.maskInputs ? redactAnalyticsText(rawLabel) : rawLabel;
-      const tag = el.tagName.toLowerCase();
-      const key = dataKey || (el.id ? `${tag}#${el.id}` : label ? `${tag}:${label.slice(0, 24)}` : tag);
-      const area = el.closest<HTMLElement>('[data-area]')?.getAttribute('data-area') || el.getAttribute('data-track-area') || undefined;
-      // 视口相对坐标（百分比），支撑零配置全页点击热力图。
-      // 程序化点击（el.click()）的 clientX/Y 恒为 (0,0)，会把热力图左上角污染成假热区：
-      // 此时回退到元素几何中心，保证坐标始终指向真实控件位置。
-      const vw = globalThis.innerWidth;
-      const vh = globalThis.innerHeight;
-      let px = e.clientX;
-      let py = e.clientY;
-      if (px === 0 && py === 0 && !e.isTrusted) {
-        const rect = el.getBoundingClientRect();
-        px = rect.left + rect.width / 2;
-        py = rect.top + rect.height / 2;
-      }
-      const clickX = vw > 0 ? Math.max(0, Math.min(100, Math.round((px / vw) * 1000) / 10)) : undefined;
-      const clickY = vh > 0 ? Math.max(0, Math.min(100, Math.round((py / vh) * 1000) / 10)) : undefined;
-      addBreadcrumb({ type: 'click', message: label || key, data: { tag } });
-      this.detectRageClick(key, label || key);
-      this.track({ eventType: 'feature_use', eventName: '$autocapture', pagePath: globalThis.location.pathname, elementKey: key.slice(0, 128), elementLabel: label || key, componentArea: area ?? undefined, clickX, clickY });
-    }, { capture: true, passive: true });
+    document.addEventListener(
+      'click',
+      (e) => {
+        const target = e.target as HTMLElement | null;
+        if (!target) return;
+        // [role=tab|menuitem|option]：Tabs/菜单/下拉选项等 div 基交互控件（Semi Tabs 的 tab bar 为 div）
+        const el = target.closest<HTMLElement>(
+          '[data-track],button,a,[role="button"],[role="tab"],[role="menuitem"],[role="option"],input[type="submit"],input[type="button"]',
+        );
+        if (!el) return;
+        const dataKey = el.getAttribute('data-track');
+        // data-sensitive 元素（或其后代）不采集任何文本，仅保留 tag / 显式 key
+        const sensitive = el.closest('[data-sensitive]') != null;
+        const rawLabel = sensitive
+          ? ''
+          : (
+              el.getAttribute('data-track-label') ||
+              el.getAttribute('aria-label') ||
+              el.textContent ||
+              el.getAttribute('title') ||
+              ''
+            )
+              .trim()
+              .slice(0, 60);
+        const label = this.config.maskInputs ? redactAnalyticsText(rawLabel) : rawLabel;
+        const tag = el.tagName.toLowerCase();
+        const key = dataKey || (el.id ? `${tag}#${el.id}` : label ? `${tag}:${label.slice(0, 24)}` : tag);
+        const area =
+          el.closest<HTMLElement>('[data-area]')?.getAttribute('data-area') ||
+          el.getAttribute('data-track-area') ||
+          undefined;
+        // 视口相对坐标（百分比），支撑零配置全页点击热力图。
+        // 程序化点击（el.click()）的 clientX/Y 恒为 (0,0)，会把热力图左上角污染成假热区：
+        // 此时回退到元素几何中心，保证坐标始终指向真实控件位置。
+        const vw = globalThis.innerWidth;
+        const vh = globalThis.innerHeight;
+        let px = e.clientX;
+        let py = e.clientY;
+        if (px === 0 && py === 0 && !e.isTrusted) {
+          const rect = el.getBoundingClientRect();
+          px = rect.left + rect.width / 2;
+          py = rect.top + rect.height / 2;
+        }
+        const clickX = vw > 0 ? Math.max(0, Math.min(100, Math.round((px / vw) * 1000) / 10)) : undefined;
+        const clickY = vh > 0 ? Math.max(0, Math.min(100, Math.round((py / vh) * 1000) / 10)) : undefined;
+        addBreadcrumb({ type: 'click', message: label || key, data: { tag } });
+        this.detectRageClick(key, label || key);
+        this.track({
+          eventType: 'feature_use',
+          eventName: '$autocapture',
+          pagePath: globalThis.location.pathname,
+          elementKey: key.slice(0, 128),
+          elementLabel: label || key,
+          componentArea: area ?? undefined,
+          clickX,
+          clickY,
+        });
+      },
+      { capture: true, passive: true },
+    );
   }
 
   // ─── 自动采集：Web Vitals ─────────────────────────────────────────────────
   private setupWebVitals(): void {
     const handler = (m: Metric) => {
-      this.track({ eventType: 'perf', eventName: '$web_vitals', pagePath: globalThis.location.pathname, metricName: m.name, metricValue: Math.round(m.value * 1000) / 1000 });
+      this.track({
+        eventType: 'perf',
+        eventName: '$web_vitals',
+        pagePath: globalThis.location.pathname,
+        metricName: m.name,
+        metricValue: Math.round(m.value * 1000) / 1000,
+      });
     };
-    try { onLCP(handler); onINP(handler); onCLS(handler); onFCP(handler); onTTFB(handler); } catch { /* ignore */ }
+    try {
+      onLCP(handler);
+      onINP(handler);
+      onCLS(handler);
+      onFCP(handler);
+      onTTFB(handler);
+    } catch {
+      /* ignore */
+    }
   }
 
   // ─── 自动采集：API 监控 ───────────────────────────────────────────────────
@@ -707,15 +901,36 @@ class Tracker {
       }
     };
 
-    const record = (url: string, method: string, status: number, durationMs: number, failed: boolean, correlationId?: string | null) => {
+    const record = (
+      url: string,
+      method: string,
+      status: number,
+      durationMs: number,
+      failed: boolean,
+      correlationId?: string | null,
+    ) => {
       if (isInternal(url, method)) return;
-      addBreadcrumb({ type: 'http', message: `${method} ${url} → ${failed ? 'ERR' : status}`, level: status >= 400 || failed ? 'warning' : 'info', data: { status, durationMs } });
+      addBreadcrumb({
+        type: 'http',
+        message: `${method} ${url} → ${failed ? 'ERR' : status}`,
+        level: status >= 400 || failed ? 'warning' : 'info',
+        data: { status, durationMs },
+      });
       if (status >= 400 || failed || durationMs > SLOW_API_MS) {
-        this.track({ eventType: 'api_request', eventName: '$api', pagePath: globalThis.location.pathname, durationMs: Math.round(durationMs), properties: { url, method, status, failed } });
+        this.track({
+          eventType: 'api_request',
+          eventName: '$api',
+          pagePath: globalThis.location.pathname,
+          durationMs: Math.round(durationMs),
+          properties: { url, method, status, failed },
+        });
       }
       if ((status >= 500 || failed) && this.config.trackErrors) {
         reportError('http_error', `${method} ${url} ${failed ? '请求失败' : status}`, {
-          level: 'error', httpStatus: status || undefined, httpMethod: method, httpUrl: url,
+          level: 'error',
+          httpStatus: status || undefined,
+          httpMethod: method,
+          httpUrl: url,
           // 服务端链路 ID：既作一等字段 correlationId（与服务端异常事件互查），也保留 context.correlationId 供链路追踪跳转
           correlationId: correlationId ?? undefined,
           context: correlationId ? { correlationId } : undefined,
@@ -733,7 +948,11 @@ class Tracker {
         const res = await origFetch(...args);
         // 防御性读取：非标准 Response（测试替身/旧运行时）可能没有 headers
         let correlationId: string | null = null;
-        try { correlationId = res.headers?.get?.('X-Request-Id') ?? null; } catch { /* ignore */ }
+        try {
+          correlationId = res.headers?.get?.('X-Request-Id') ?? null;
+        } catch {
+          /* ignore */
+        }
         record(url, method, res.status, performance.now() - start, false, correlationId);
         return res;
       } catch (err) {
@@ -771,44 +990,69 @@ class Tracker {
 const tracker = new Tracker();
 
 /** 在 App 启动时调用一次，开启自动采集。 */
-export function initTracker(): void { tracker.init(); }
+export function initTracker(): void {
+  tracker.init();
+}
 
 /**
  * 设置热更新：立即重拉采集配置（远程 /analytics/config），不下发配置内容本身。
  * 供采集设置页保存成功后调用，使当前标签页无需刷新即可生效；跨标签页请配合
  * `localStorage.setItem(ANALYTICS_CONFIG_VERSION_KEY, ...)`（经部署 namespace）触发 storage 事件。
  */
-export function reloadTrackerConfig(): void { tracker.reloadConfig(); }
+export function reloadTrackerConfig(): void {
+  tracker.reloadConfig();
+}
 
 /** 由宿主实时通道直接应用远程配置。 */
-export function applyRemoteConfig(config: AnalyticsPublicConfig): void { tracker.updateConfig(config); }
+export function applyRemoteConfig(config: AnalyticsPublicConfig): void {
+  tracker.updateConfig(config);
+}
 
 /** 使远程配置缓存失效并立即重新拉取。 */
-export function invalidateConfigCache(): void { tracker.reloadConfig(); }
+export function invalidateConfigCache(): void {
+  tracker.reloadConfig();
+}
 
 /** 拉取当前身份的 A/B 实验分流结果（5 分钟本地缓存）。 */
-export function fetchExperimentAssignments(): Promise<AnalyticsExperimentAssignment[]> { return tracker.fetchExperimentAssignments(); }
+export function fetchExperimentAssignments(): Promise<AnalyticsExperimentAssignment[]> {
+  return tracker.fetchExperimentAssignments();
+}
 
 /** 获取指定实验变体；命中时自动上报会话内去重的曝光事件。 */
-export function getVariant(expKey: string): Promise<string | null> { return tracker.getVariant(expKey); }
+export function getVariant(expKey: string): Promise<string | null> {
+  return tracker.getVariant(expKey);
+}
 
 /** 关联登录用户身份（匿名 → 登录合并）。 */
-export function identify(userId: number | string, username?: string): void { tracker.identify(userId, username); }
+export function identify(userId: number | string, username?: string): void {
+  tracker.identify(userId, username);
+}
 
 /** 关联登录会员身份（会员 SPA 专用，distinctId 前缀为 `m:`，与 admin 的 `u:` 互不相同）。 */
-export function identifyMember(memberId: number | string, displayName?: string): void { tracker.identifyMember(memberId, displayName); }
+export function identifyMember(memberId: number | string, displayName?: string): void {
+  tracker.identifyMember(memberId, displayName);
+}
 
 /** 退出登录时重置身份。 */
-export function resetIdentity(): void { tracker.reset(); }
+export function resetIdentity(): void {
+  tracker.reset();
+}
 
 /** 退出登录前用当前 token 尽力发送旧身份事件，避免后续账号接管队列。 */
-export function prepareTrackerLogout(): void { tracker.prepareLogout(); }
+export function prepareTrackerLogout(): void {
+  tracker.prepareLogout();
+}
 
 // ─── 页面停留生命周期（SDK 统一权威）─────────────────────────────────────────
 // usePageTracker 只报路由边界；可见时长累计、滚动深度、整页卸载（pagehide）兜底都在这里维护。
 // 时长统计不放在 React effect cleanup 里（整页刷新 / 关标签 / 直达 URL 不执行 cleanup，
 // 否则所有以 full-reload 结束的访问停留数据全部丢失：页面停留 / 会话时长 / 跳出率系统性失真）。
-interface CurrentPageContext { path: string; title?: string; visibleMs: number; visibleSince: number | null }
+interface CurrentPageContext {
+  path: string;
+  title?: string;
+  visibleMs: number;
+  visibleSince: number | null;
+}
 
 let currentPage: CurrentPageContext | null = null;
 
@@ -842,7 +1086,9 @@ function emitPageLeave(): void {
 }
 
 /** @internal 整页卸载兜底：pagehide 时补发 page_leave（trackPageView 建立的上下文尚未关闭时）。 */
-export function flushPageLifecycleForUnload(): void { emitPageLeave(); }
+export function flushPageLifecycleForUnload(): void {
+  emitPageLeave();
+}
 
 /** @internal visibilitychange 联动：hidden 暂停计时，visible 恢复计时。 */
 export function onPageVisibilityChange(hidden: boolean): void {
@@ -871,7 +1117,14 @@ export function trackPageLeave(_pagePath?: string): void {
 
 /** 功能点击（手动埋点）。 */
 export function trackFeature(elementKey: string, elementLabel: string, componentArea?: string): void {
-  tracker.track({ eventType: 'feature_use', eventName: '$feature', pagePath: globalThis.location.pathname, elementKey, elementLabel, componentArea });
+  tracker.track({
+    eventType: 'feature_use',
+    eventName: '$feature',
+    pagePath: globalThis.location.pathname,
+    elementKey,
+    elementLabel,
+    componentArea,
+  });
 }
 
 /** 自定义事件（带属性袋）。 */
@@ -880,14 +1133,22 @@ export function trackEvent(eventName: string, properties?: Record<string, unknow
 }
 
 /** 区域点击采集（用于点击分布图）。 */
-export function trackAreaClick(e: { clientX: number; clientY: number }, containerEl: HTMLElement, componentArea: string): void {
+export function trackAreaClick(
+  e: { clientX: number; clientY: number },
+  containerEl: HTMLElement,
+  componentArea: string,
+): void {
   const rect = containerEl.getBoundingClientRect();
   if (rect.width === 0 || rect.height === 0) return;
   const clickX = Math.round(((e.clientX - rect.left) / rect.width) * 1000) / 10;
   const clickY = Math.round(((e.clientY - rect.top) / rect.height) * 1000) / 10;
   tracker.track({
-    eventType: 'area_click', eventName: '$areaclick', pagePath: globalThis.location.pathname, componentArea,
-    clickX: Math.max(0, Math.min(100, clickX)), clickY: Math.max(0, Math.min(100, clickY)),
+    eventType: 'area_click',
+    eventName: '$areaclick',
+    pagePath: globalThis.location.pathname,
+    componentArea,
+    clickX: Math.max(0, Math.min(100, clickX)),
+    clickY: Math.max(0, Math.min(100, clickY)),
   });
 }
 

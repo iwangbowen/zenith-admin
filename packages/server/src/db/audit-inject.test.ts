@@ -37,10 +37,13 @@ describe('audit inject proxy', () => {
 
   it('injects for every row of a bulk insert', async () => {
     await runAsUser(7, () => {
-      const q = db.insert(tenants).values([
-        { name: 'A', code: 'a' },
-        { name: 'B', code: 'b' },
-      ]).toSQL();
+      const q = db
+        .insert(tenants)
+        .values([
+          { name: 'A', code: 'a' },
+          { name: 'B', code: 'b' },
+        ])
+        .toSQL();
       expect(q.params.filter((p) => p === 7)).toHaveLength(4); // 2 行 × created_by + updated_by
     });
   });
@@ -55,7 +58,9 @@ describe('audit inject proxy', () => {
 
   it('injects updatedBy into onConflictDoUpdate set', async () => {
     await runAsUser(42, () => {
-      const q = db.insert(tenants).values({ name: 'T', code: 't' })
+      const q = db
+        .insert(tenants)
+        .values({ name: 'T', code: 't' })
         .onConflictDoUpdate({ target: tenants.code, set: { name: 'T2' } })
         .toSQL();
       // insert 行注入 created_by + updated_by（2 个参数），conflict set 再注入 updated_by（1 个参数）
@@ -75,7 +80,10 @@ describe('audit inject proxy', () => {
 
   it('explicit values win over injection', async () => {
     await runAsUser(42, () => {
-      const q = db.insert(tenants).values({ name: 'T', code: 't', createdBy: 9 } as never).toSQL();
+      const q = db
+        .insert(tenants)
+        .values({ name: 'T', code: 't', createdBy: 9 } as never)
+        .toSQL();
       expect(q.params).toContain(9);
     });
   });
@@ -87,7 +95,9 @@ describe('audit inject proxy', () => {
       transaction: vi.fn(async (cb: (tx: object) => unknown) => cb(fakeTx)),
     };
     const wrapped = wrapExecutorForTest(fakeDb) as unknown as {
-      transaction: (cb: (tx: { insert: (t: unknown) => { values: (v: unknown) => unknown } }) => unknown) => Promise<unknown>;
+      transaction: (
+        cb: (tx: { insert: (t: unknown) => { values: (v: unknown) => unknown } }) => unknown,
+      ) => Promise<unknown>;
     };
     await runAsUser(42, () =>
       wrapped.transaction(async (tx) => {

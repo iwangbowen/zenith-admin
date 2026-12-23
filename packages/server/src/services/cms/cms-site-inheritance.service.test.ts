@@ -1,10 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CMS_SECRET_MASK } from '@zenith/shared/cms';
 import type { CmsSiteInheritanceRow, CmsSiteRow } from '../../db/schema';
-import {
-  buildCmsTemplateScopeChain,
-  resolveCmsSiteSnapshot,
-} from './cms-site-inheritance.service';
+import { buildCmsTemplateScopeChain, resolveCmsSiteSnapshot } from './cms-site-inheritance.service';
 import { redactCmsSiteSettings } from './cms-site-settings';
 
 function site(input: Partial<CmsSiteRow> & Pick<CmsSiteRow, 'id' | 'name' | 'code'>): CmsSiteRow {
@@ -94,16 +91,20 @@ describe('CMS explicit site inheritance resolver', () => {
   ];
 
   it('resolves each field independently and preserves explicit own overrides', () => {
-    const resolved = resolveCmsSiteSnapshot(rows, [
-      inheritance(1, {}),
-      inheritance(2, {
-        seoKeywords: true,
-        reviewMode: true,
-        webhook: true,
-        theme: true,
-        templates: true,
-      }),
-    ], 2);
+    const resolved = resolveCmsSiteSnapshot(
+      rows,
+      [
+        inheritance(1, {}),
+        inheritance(2, {
+          seoKeywords: true,
+          reviewMode: true,
+          webhook: true,
+          theme: true,
+          templates: true,
+        }),
+      ],
+      2,
+    );
     expect(resolved.site.title).toBe('Child title');
     expect(resolved.site.keywords).toBe('root-keywords');
     expect(resolved.site.theme).toBe('docs');
@@ -137,15 +138,19 @@ describe('CMS explicit site inheritance resolver', () => {
 
   it('builds the exact site-own → inherited-parent → global template scope chain', () => {
     const grandchild = site({ id: 3, parentId: 2, name: 'grandchild', code: 'grandchild' });
-    expect(buildCmsTemplateScopeChain(
-      [...rows, grandchild],
-      [inheritance(2, { templates: false }), inheritance(3, { templates: true })],
-      3,
-    )).toEqual([3, 2]);
-    expect(buildCmsTemplateScopeChain(
-      [...rows, grandchild],
-      [inheritance(2, { templates: true }), inheritance(3, { templates: true })],
-      3,
-    )).toEqual([3, 2, 1]);
+    expect(
+      buildCmsTemplateScopeChain(
+        [...rows, grandchild],
+        [inheritance(2, { templates: false }), inheritance(3, { templates: true })],
+        3,
+      ),
+    ).toEqual([3, 2]);
+    expect(
+      buildCmsTemplateScopeChain(
+        [...rows, grandchild],
+        [inheritance(2, { templates: true }), inheritance(3, { templates: true })],
+        3,
+      ),
+    ).toEqual([3, 2, 1]);
   });
 });

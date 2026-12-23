@@ -25,11 +25,41 @@ export default function CmsTodoStrip({ siteId }: Readonly<{ siteId: number | und
   if (!siteId || !metrics) return null;
 
   const items: TodoItem[] = [
-    { key: 'pending', label: '待审核', value: metrics.pending, accent: 'var(--semi-color-warning)', to: cmsContentsViewUrl(siteId, { tab: 'pending' }) },
-    { key: 'overdue', label: '逾期事项', value: metrics.overdue, accent: 'var(--semi-color-danger)', to: cmsContentsViewUrl(siteId, { overdue: true }) },
-    { key: 'scheduled', label: '已排期', value: metrics.scheduled, accent: 'var(--semi-color-primary)', to: cmsContentsViewUrl(siteId, { scheduled: true }) },
-    { key: 'unpublished', label: '未发布修改', value: metrics.unpublishedChanges, accent: 'var(--semi-color-warning)', to: cmsContentsViewUrl(siteId, { hasUnpublishedChanges: true }) },
-    { key: 'notes', label: '待处理批注', value: metrics.unresolvedNotes, accent: 'var(--semi-color-warning)', to: cmsContentsViewUrl(siteId, { hasUnresolvedNotes: true }) },
+    {
+      key: 'pending',
+      label: '待审核',
+      value: metrics.pending,
+      accent: 'var(--semi-color-warning)',
+      to: cmsContentsViewUrl(siteId, { tab: 'pending' }),
+    },
+    {
+      key: 'overdue',
+      label: '逾期事项',
+      value: metrics.overdue,
+      accent: 'var(--semi-color-danger)',
+      to: cmsContentsViewUrl(siteId, { overdue: true }),
+    },
+    {
+      key: 'scheduled',
+      label: '已排期',
+      value: metrics.scheduled,
+      accent: 'var(--semi-color-primary)',
+      to: cmsContentsViewUrl(siteId, { scheduled: true }),
+    },
+    {
+      key: 'unpublished',
+      label: '未发布修改',
+      value: metrics.unpublishedChanges,
+      accent: 'var(--semi-color-warning)',
+      to: cmsContentsViewUrl(siteId, { hasUnpublishedChanges: true }),
+    },
+    {
+      key: 'notes',
+      label: '待处理批注',
+      value: metrics.unresolvedNotes,
+      accent: 'var(--semi-color-warning)',
+      to: cmsContentsViewUrl(siteId, { hasUnresolvedNotes: true }),
+    },
   ];
 
   return (
@@ -54,8 +84,16 @@ export default function CmsTodoStrip({ siteId }: Readonly<{ siteId: number | und
               cursor: 'pointer',
             }}
           >
-            <Typography.Text size="small" type="tertiary">{item.label}</Typography.Text>
-            <span style={{ fontSize: 20, fontWeight: 700, color: item.value > 0 ? item.accent : 'var(--semi-color-text-2)' }}>
+            <Typography.Text size="small" type="tertiary">
+              {item.label}
+            </Typography.Text>
+            <span
+              style={{
+                fontSize: 20,
+                fontWeight: 700,
+                color: item.value > 0 ? item.accent : 'var(--semi-color-text-2)',
+              }}
+            >
               {item.value}
             </span>
           </button>

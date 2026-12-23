@@ -8,7 +8,12 @@ import { request } from '@/utils/request';
 import { useThemeController } from '@/providers/theme-controller';
 import { useTerminalPreferences } from './useTerminalPreferences';
 import { resolveTheme, toMonacoTheme, monacoThemeName } from './themes';
-import { editableFileDownloadUrl, useFileContent, useSaveFileContent, type EditableFileRef } from '@/hooks/queries/terminal-files';
+import {
+  editableFileDownloadUrl,
+  useFileContent,
+  useSaveFileContent,
+  type EditableFileRef,
+} from '@/hooks/queries/terminal-files';
 import { monacoLanguageByExt } from '@/utils/monaco-language';
 import './editor-tab.css';
 
@@ -44,9 +49,14 @@ function ImagePreview({ filePath, downloadUrl }: { readonly filePath: string; re
     setImgUrl(null);
     setError(false);
     fetchImageBlobUrl(downloadUrl)
-      .then((url) => { revoke = url; setImgUrl(url); })
+      .then((url) => {
+        revoke = url;
+        setImgUrl(url);
+      })
       .catch(() => setError(true));
-    return () => { if (revoke) URL.revokeObjectURL(revoke); };
+    return () => {
+      if (revoke) URL.revokeObjectURL(revoke);
+    };
   }, [downloadUrl]);
 
   let body: React.ReactNode;
@@ -54,23 +64,57 @@ function ImagePreview({ filePath, downloadUrl }: { readonly filePath: string; re
     body = (
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
         <Typography.Text type="danger">图片加载失败</Typography.Text>
-        <Typography.Text size="small" type="tertiary">{fileName}</Typography.Text>
+        <Typography.Text size="small" type="tertiary">
+          {fileName}
+        </Typography.Text>
       </div>
     );
   } else if (imgUrl) {
-    body = <img src={imgUrl} alt={fileName} style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain', userSelect: 'none' }} />;
+    body = (
+      <img
+        src={imgUrl}
+        alt={fileName}
+        style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain', userSelect: 'none' }}
+      />
+    );
   } else {
     body = <PageLoading inline />;
   }
 
   return (
-    <div style={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column', background: 'var(--surface-card)' }}>
-      <div style={{ padding: '4px 8px', borderBottom: '1px solid var(--semi-color-border)', flexShrink: 0, display: 'flex', alignItems: 'center' }}>
+    <div
+      style={{
+        width: '100%',
+        height: '100%',
+        display: 'flex',
+        flexDirection: 'column',
+        background: 'var(--surface-card)',
+      }}
+    >
+      <div
+        style={{
+          padding: '4px 8px',
+          borderBottom: '1px solid var(--semi-color-border)',
+          flexShrink: 0,
+          display: 'flex',
+          alignItems: 'center',
+        }}
+      >
         <Typography.Text size="small" type="tertiary" ellipsis={{ showTooltip: true }} style={{ flex: 1 }}>
           {filePath}
         </Typography.Text>
       </div>
-      <div style={{ flex: 1, minHeight: 0, overflow: 'auto', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
+      <div
+        style={{
+          flex: 1,
+          minHeight: 0,
+          overflow: 'auto',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          padding: 16,
+        }}
+      >
         {body}
       </div>
     </div>
@@ -81,7 +125,7 @@ function detectLanguage(filePath: string): string {
   const name = (filePath.split(/[\\/]/).pop() ?? '').toLowerCase();
   if (name === 'dockerfile') return 'dockerfile';
   if (name === 'makefile') return 'plaintext';
-  const ext = name.includes('.') ? name.split('.').pop() ?? '' : '';
+  const ext = name.includes('.') ? (name.split('.').pop() ?? '') : '';
   return monacoLanguageByExt(ext);
 }
 
@@ -105,7 +149,13 @@ function parseFileRef(filePath: string): FileRef {
     const containerId = slashIdx >= 0 ? withoutScheme.slice(0, slashIdx) : withoutScheme;
     const containerPath = slashIdx >= 0 ? withoutScheme.slice(slashIdx) : '/';
     const source: EditableFileRef = { kind: 'docker', containerId, path: containerPath };
-    return { kind: 'docker', displayPath: containerPath, readOnly: true, source, downloadUrl: editableFileDownloadUrl(source) };
+    return {
+      kind: 'docker',
+      displayPath: containerPath,
+      readOnly: true,
+      source,
+      downloadUrl: editableFileDownloadUrl(source),
+    };
   }
   if (filePath.startsWith('sftp://')) {
     const withoutScheme = filePath.slice('sftp://'.length);
@@ -113,10 +163,22 @@ function parseFileRef(filePath: string): FileRef {
     const profileId = Number(slashIdx >= 0 ? withoutScheme.slice(0, slashIdx) : withoutScheme);
     const remotePath = slashIdx >= 0 ? withoutScheme.slice(slashIdx) : '/';
     const source: EditableFileRef = { kind: 'sftp', profileId, path: remotePath };
-    return { kind: 'sftp', displayPath: remotePath, readOnly: false, source, downloadUrl: editableFileDownloadUrl(source) };
+    return {
+      kind: 'sftp',
+      displayPath: remotePath,
+      readOnly: false,
+      source,
+      downloadUrl: editableFileDownloadUrl(source),
+    };
   }
   const source: EditableFileRef = { kind: 'local', path: filePath };
-  return { kind: 'local', displayPath: filePath, readOnly: false, source, downloadUrl: editableFileDownloadUrl(source) };
+  return {
+    kind: 'local',
+    displayPath: filePath,
+    readOnly: false,
+    source,
+    downloadUrl: editableFileDownloadUrl(source),
+  };
 }
 
 export default function EditorTab({ filePath, active, onDirtyChange }: EditorTabProps) {
@@ -222,7 +284,12 @@ export default function EditorTab({ filePath, active, onDirtyChange }: EditorTab
   return (
     <div style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
       <div className="terminal-editor-header">
-        <Typography.Text className="terminal-editor-header__path" size="small" type="tertiary" ellipsis={{ showTooltip: true }}>
+        <Typography.Text
+          className="terminal-editor-header__path"
+          size="small"
+          type="tertiary"
+          ellipsis={{ showTooltip: true }}
+        >
           {fileRef.kind === 'sftp' ? `🌐 ${fileRef.displayPath}` : fileRef.displayPath}
           {dirty ? ' ●' : ''}
         </Typography.Text>
@@ -240,13 +307,17 @@ export default function EditorTab({ filePath, active, onDirtyChange }: EditorTab
           </Button>
         )}
         {fileRef.readOnly && (
-          <Typography.Text size="small" type="tertiary" style={{ marginLeft: 4 }}>只读</Typography.Text>
+          <Typography.Text size="small" type="tertiary" style={{ marginLeft: 4 }}>
+            只读
+          </Typography.Text>
         )}
       </div>
       <div style={{ flex: 1, minHeight: 0 }}>
         {contentQuery.isLoadingError ? (
           <Empty title="无法读取文件" description={contentQuery.error.message} style={{ padding: 24 }}>
-            <Button size="small" onClick={() => void contentQuery.refetch()}>重试</Button>
+            <Button size="small" onClick={() => void contentQuery.refetch()}>
+              重试
+            </Button>
           </Empty>
         ) : content === null ? (
           <div style={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>

@@ -52,8 +52,11 @@ let deviceBySnStatement: { execute: (params: { sn: string }) => Promise<IotDevic
 
 /** 预编译语句：跳过每帧重复的查询构造 */
 function deviceBySnQuery() {
-  deviceBySnStatement ??= db.select().from(iotDevices)
-    .where(eq(iotDevices.sn, sql.placeholder('sn'))).limit(1)
+  deviceBySnStatement ??= db
+    .select()
+    .from(iotDevices)
+    .where(eq(iotDevices.sn, sql.placeholder('sn')))
+    .limit(1)
     .prepare('iot_device_by_sn');
   return deviceBySnStatement;
 }
@@ -72,7 +75,12 @@ export function invalidateIotDeviceAuthCache(sns?: string[]): void {
 }
 
 /** 校验设备签名并返回设备行（禁用设备拒绝接入） */
-export async function authenticateDevice(sn: string | undefined, ts: string | undefined, sign: string | undefined, rawBody: string): Promise<IotDeviceRow> {
+export async function authenticateDevice(
+  sn: string | undefined,
+  ts: string | undefined,
+  sign: string | undefined,
+  rawBody: string,
+): Promise<IotDeviceRow> {
   if (!sn || !ts || !sign) throw new HTTPException(401, { message: '缺少设备签名头' });
   const tsNum = Number(ts);
   if (!Number.isFinite(tsNum) || Math.abs(Date.now() / 1000 - tsNum) > IOT_SIGN_MAX_SKEW_SECONDS) {
@@ -121,7 +129,8 @@ export async function markDeviceOffline(deviceId: number): Promise<void> {
     // TTL 到期自然离线
   }
   try {
-    const [changed] = await db.update(iotDeviceState)
+    const [changed] = await db
+      .update(iotDeviceState)
       .set({ online: false })
       .where(and(eq(iotDeviceState.deviceId, deviceId), eq(iotDeviceState.online, true)))
       .returning({ deviceId: iotDeviceState.deviceId });
@@ -156,7 +165,8 @@ export async function getOnlineMap(deviceIds: number[]): Promise<Map<number, boo
 
 /** 「离线 → 在线」转变处理：持久化标记、事件打点（首次触达补激活）、恢复离线告警 */
 async function handleOnlineTransition(device: IotDeviceRow): Promise<void> {
-  await db.insert(iotDeviceState)
+  await db
+    .insert(iotDeviceState)
     .values({ deviceId: device.id, online: true })
     .onConflictDoUpdate({ target: iotDeviceState.deviceId, set: { online: true } });
   if (!device.activatedAt) await recordIotLifecycleEvent(device.id, 'activated');
@@ -229,7 +239,9 @@ async function refreshGatewaySubTtl(gatewayId: number): Promise<void> {
     const now = Date.now();
     let cached = gatewaySubIdsCache.get(gatewayId);
     if (!cached || cached.expiresAt <= now) {
-      const rows = await db.select({ id: iotDevices.id }).from(iotDevices)
+      const rows = await db
+        .select({ id: iotDevices.id })
+        .from(iotDevices)
         .where(and(eq(iotDevices.gatewayId, gatewayId), eq(iotDevices.status, 'enabled')));
       cached = { ids: rows.map((r) => r.id), expiresAt: now + SUB_IDS_CACHE_TTL_MS };
       gatewaySubIdsCache.set(gatewayId, cached);
@@ -244,4 +256,3 @@ async function refreshGatewaySubTtl(gatewayId: number): Promise<void> {
     logger.warn(`[iot] 网关子设备续期失败 gatewayId=${gatewayId}: ${(err as Error).message}`);
   }
 }
-

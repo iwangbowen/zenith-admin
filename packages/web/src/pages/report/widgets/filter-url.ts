@@ -26,7 +26,9 @@ export function decodeFilterValue(raw: string, filter: ReportFilter): unknown {
   try {
     const parsed: unknown = JSON.parse(raw);
     if (Array.isArray(parsed)) return parsed;
-  } catch { /* 非 JSON 时按单值兜底 */ }
+  } catch {
+    /* 非 JSON 时按单值兜底 */
+  }
   return filter.type === 'multiSelect' ? [raw] : undefined;
 }
 

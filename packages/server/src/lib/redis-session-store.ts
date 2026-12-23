@@ -70,7 +70,8 @@ export function createRedisSessionStore<T extends BaseSessionInfo>(options: Redi
   async function register(info: Omit<T, 'lastActiveAt'>): Promise<void> {
     const session = { ...info, lastActiveAt: new Date() } as T;
     const owner = ownerKey(ownerIdOf(session));
-    await redis.pipeline()
+    await redis
+      .pipeline()
       .set(sessionKey(info.tokenId), JSON.stringify(session), 'EX', sessionTtlSeconds)
       .sadd(owner, info.tokenId)
       .expire(owner, refreshTtlSeconds)
@@ -102,7 +103,8 @@ export function createRedisSessionStore<T extends BaseSessionInfo>(options: Redi
       const owner = ownerKey(ownerIdOf(session));
       // XX：仅当 key 仍存在时写入，避免与强制下线的 del 竞争后复活会话；
       // 顺手补挂主体索引：索引缺失（升级前登录、Redis 重建）的活跃会话在一分钟内自愈
-      await redis.pipeline()
+      await redis
+        .pipeline()
         .set(key, JSON.stringify(session), 'EX', sessionTtlSeconds, 'XX')
         .sadd(owner, tokenId)
         .expire(owner, refreshTtlSeconds)
@@ -125,7 +127,12 @@ export function createRedisSessionStore<T extends BaseSessionInfo>(options: Redi
   }
 
   /** 把一次吊销的全部写操作追加到 pipeline：拉黑（值 = 原因）、删会话与 refresh 授权、摘出主体索引 */
-  function appendRevoke(pipeline: ReturnType<typeof redis.pipeline>, tokenId: string, reason: SessionRevokeReason, ownerId: number | null) {
+  function appendRevoke(
+    pipeline: ReturnType<typeof redis.pipeline>,
+    tokenId: string,
+    reason: SessionRevokeReason,
+    ownerId: number | null,
+  ) {
     pipeline.set(blacklistKey(tokenId), reason, 'EX', blacklistTtlSeconds);
     pipeline.del(sessionKey(tokenId), refreshKey(tokenId));
     if (ownerId !== null) pipeline.srem(ownerKey(ownerId), tokenId);
@@ -136,7 +143,11 @@ export function createRedisSessionStore<T extends BaseSessionInfo>(options: Redi
    * 登出、强制下线、续签轮换淘汰旧 jti 都走这里；幂等，key 不存在也安全。
    * 调用方已持有会话时传 ownerId 省一次读取；否则先读会话定位主体（读不到则索引靠懒清理收敛）。
    */
-  async function revoke(tokenId: string, reason: SessionRevokeReason = 'force-logout', ownerId?: number | null): Promise<void> {
+  async function revoke(
+    tokenId: string,
+    reason: SessionRevokeReason = 'force-logout',
+    ownerId?: number | null,
+  ): Promise<void> {
     let owner = ownerId ?? null;
     if (ownerId === undefined) {
       const raw = await redis.get(sessionKey(tokenId));
@@ -165,9 +176,15 @@ export function createRedisSessionStore<T extends BaseSessionInfo>(options: Redi
   }
 
   /** 强制下线所有匹配的会话（全量 SCAN + 单次 pipeline，用于跨多个主体的批量场景），返回被下线的 tokenId 列表 */
-  async function forceLogoutMatching(predicate: (session: T) => boolean, reason: SessionRevokeReason = 'force-logout'): Promise<string[]> {
+  async function forceLogoutMatching(
+    predicate: (session: T) => boolean,
+    reason: SessionRevokeReason = 'force-logout',
+  ): Promise<string[]> {
     const sessions = await getAll();
-    return revokeSessions(sessions.filter((s) => predicate(s)), reason);
+    return revokeSessions(
+      sessions.filter((s) => predicate(s)),
+      reason,
+    );
   }
 
   /** 某主体的全部在线会话（按主体索引取，按登录时间倒序）；索引里已过期的成员顺手摘掉 */
@@ -183,14 +200,23 @@ export function createRedisSessionStore<T extends BaseSessionInfo>(options: Redi
       if (raw) alive.push(reviveSession<T>(raw));
       else stale.push(tokenId);
     });
-    if (stale.length > 0) void redis.srem(key, ...stale).catch(() => { /* 懒清理失败无害，下次再摘 */ });
+    if (stale.length > 0)
+      void redis.srem(key, ...stale).catch(() => {
+        /* 懒清理失败无害，下次再摘 */
+      });
     return alive.sort((a, b) => b.loginAt.getTime() - a.loginAt.getTime());
   }
 
   /** 强制下线某主体的全部会话（可保留一个 jti，如改密后保留当前设备），返回被下线的 tokenId 列表 */
-  async function forceLogoutByOwner(ownerId: number, options: { except?: string; reason?: SessionRevokeReason } = {}): Promise<string[]> {
+  async function forceLogoutByOwner(
+    ownerId: number,
+    options: { except?: string; reason?: SessionRevokeReason } = {},
+  ): Promise<string[]> {
     const sessions = await listByOwner(ownerId);
-    return revokeSessions(sessions.filter((s) => s.tokenId !== options.except), options.reason ?? 'force-logout');
+    return revokeSessions(
+      sessions.filter((s) => s.tokenId !== options.except),
+      options.reason ?? 'force-logout',
+    );
   }
 
   /**
@@ -239,7 +265,22 @@ export function createRedisSessionStore<T extends BaseSessionInfo>(options: Redi
   }
 
   return {
-    register, grantRefresh, consumeRefreshGrant, touch, isBlacklisted, getRevocation, revoke, revokeSessions,
-    forceLogout, forceLogoutMatching, forceLogoutByOwner, listByOwner, rebuildOwnerIndex, remove, get, getAll, count,
+    register,
+    grantRefresh,
+    consumeRefreshGrant,
+    touch,
+    isBlacklisted,
+    getRevocation,
+    revoke,
+    revokeSessions,
+    forceLogout,
+    forceLogoutMatching,
+    forceLogoutByOwner,
+    listByOwner,
+    rebuildOwnerIndex,
+    remove,
+    get,
+    getAll,
+    count,
   };
 }

@@ -7,29 +7,37 @@ import { defineContractRoute } from '../../lib/contract-route';
 import { ErrorResponse, errBody, jsonContent, okBody, validationHook } from '../../lib/openapi-schemas';
 import { parseRangeHeader, rangeNotSatisfiable, supportsRange } from '../../lib/http-range';
 
-
-
-
-
-
-
-
-
-
-
 import { binaryResponses, streamStoredContent } from './drive-nodes';
 import { mountCrud } from '../_crud';
 import { lazyService } from '../../lib/lazy-service';
 const { ensureNodeRole } = lazyService(() => import('../../services/drive/drive-access.service'));
-const { getDriveNodeAccessUrl, openDriveNodeContent, prepareDriveNodeContent, readDriveNodeThumbnail } = lazyService(() => import('../../services/drive/drive-content.service'));
+const { getDriveNodeAccessUrl, openDriveNodeContent, prepareDriveNodeContent, readDriveNodeThumbnail } = lazyService(
+  () => import('../../services/drive/drive-content.service'),
+);
 const { listNodeActivities } = lazyService(() => import('../../services/drive/drive-activity.service'));
-const { ensureDriveNodeExists, getDriveNodeDetail, renameDriveNode } = lazyService(() => import('../../services/drive/drive-nodes.service'));
-const { getDriveNodePermissions, getDriveNodePermissionsBeforeAudit, saveDriveNodePermissions, setDriveNodeInherit } = lazyService(() => import('../../services/drive/drive-permissions.service'));
-const { deleteDriveNodeVersion, listDriveNodeVersions, restoreDriveNodeVersion, uploadDriveNodeVersion } = lazyService(() => import('../../services/drive/drive-upload.service'));
+const { ensureDriveNodeExists, getDriveNodeDetail, renameDriveNode } = lazyService(
+  () => import('../../services/drive/drive-nodes.service'),
+);
+const { getDriveNodePermissions, getDriveNodePermissionsBeforeAudit, saveDriveNodePermissions, setDriveNodeInherit } =
+  lazyService(() => import('../../services/drive/drive-permissions.service'));
+const { deleteDriveNodeVersion, listDriveNodeVersions, restoreDriveNodeVersion, uploadDriveNodeVersion } = lazyService(
+  () => import('../../services/drive/drive-upload.service'),
+);
 const { setDriveNodeStar } = lazyService(() => import('../../services/drive/drive-views.service'));
-const { createDriveNodeComment, deleteDriveNodeComment, listDriveNodeComments, lockDriveNode, setDriveNodeTags, unlockDriveNode } = lazyService(() => import('../../services/drive/drive-extras.service'));
-const { createDriveShareLink, listNodeShareLinks } = lazyService(() => import('../../services/drive/drive-share.service'));
-const { heartbeatDriveNodePresence, leaveDriveNodePresence, listDriveNodePresence } = lazyService(() => import('../../services/drive/drive-presence.service'));
+const {
+  createDriveNodeComment,
+  deleteDriveNodeComment,
+  listDriveNodeComments,
+  lockDriveNode,
+  setDriveNodeTags,
+  unlockDriveNode,
+} = lazyService(() => import('../../services/drive/drive-extras.service'));
+const { createDriveShareLink, listNodeShareLinks } = lazyService(
+  () => import('../../services/drive/drive-share.service'),
+);
+const { heartbeatDriveNodePresence, leaveDriveNodePresence, listDriveNodePresence } = lazyService(
+  () => import('../../services/drive/drive-presence.service'),
+);
 const { sendDriveNodeToChat } = lazyService(() => import('../../services/drive/drive-interop.service'));
 
 /**
@@ -53,7 +61,7 @@ const contentRoute = defineContractRoute(driveNodeContract.content, {
   handler: async (c) => {
     const { id } = c.req.valid('param');
     const { download, version } = c.req.valid('query');
-    if (download && !await hasPermission('drive:node:download')) {
+    if (download && !(await hasPermission('drive:node:download'))) {
       throw new HTTPException(403, { message: '没有文件下载权限' });
     }
     const prepared = await prepareDriveNodeContent(id, !!download, version);
@@ -62,8 +70,14 @@ const contentRoute = defineContractRoute(driveNodeContract.content, {
     if (range === 'invalid') return rangeNotSatisfiable(file.size, { 'Cache-Control': 'private, no-store' });
     const stored = await openDriveNodeContent(prepared, range);
     return streamStoredContent({
-      stream: stored.stream, contentType: stored.contentType, fileName: node.name, size: file.size,
-      provider: file.provider, range, download: !!download, etag: `"d${file.id}-${file.size}"`,
+      stream: stored.stream,
+      contentType: stored.contentType,
+      fileName: node.name,
+      size: file.size,
+      provider: file.provider,
+      range,
+      download: !!download,
+      etag: `"d${file.id}-${file.size}"`,
     });
   },
 });
@@ -117,8 +131,14 @@ const versionContentRoute = defineContractRoute(driveNodeContract.versionContent
     const prepared = await prepareDriveNodeContent(id, true, version);
     const stored = await openDriveNodeContent(prepared, null);
     return streamStoredContent({
-      stream: stored.stream, contentType: stored.contentType, fileName: `v${version}-${prepared.node.name}`, size: prepared.file.size,
-      provider: prepared.file.provider, range: null, download: true, etag: `"d${prepared.file.id}-${prepared.file.size}"`,
+      stream: stored.stream,
+      contentType: stored.contentType,
+      fileName: `v${version}-${prepared.node.name}`,
+      size: prepared.file.size,
+      provider: prepared.file.provider,
+      range: null,
+      download: true,
+      etag: `"d${prepared.file.id}-${prepared.file.size}"`,
     });
   },
 });
@@ -236,11 +256,15 @@ const createShareLinkRoute = defineContractRoute(driveNodeContract.createShareLi
 });
 
 const presenceRoute = defineContractRoute(driveNodeContract.presence, {
-  handler: async (c) => c.json(okBody(await listDriveNodePresence(c.req.valid('param').id)), 200, { 'Cache-Control': 'private, no-store' }),
+  handler: async (c) =>
+    c.json(okBody(await listDriveNodePresence(c.req.valid('param').id)), 200, { 'Cache-Control': 'private, no-store' }),
 });
 
 const heartbeatRoute = defineContractRoute(driveNodeContract.heartbeat, {
-  handler: async (c) => c.json(okBody(await heartbeatDriveNodePresence(c.req.valid('param').id)), 200, { 'Cache-Control': 'private, no-store' }),
+  handler: async (c) =>
+    c.json(okBody(await heartbeatDriveNodePresence(c.req.valid('param').id)), 200, {
+      'Cache-Control': 'private, no-store',
+    }),
 });
 
 const leavePresenceRoute = defineContractRoute(driveNodeContract.leavePresence, {
@@ -251,41 +275,38 @@ const leavePresenceRoute = defineContractRoute(driveNodeContract.leavePresence, 
 });
 
 const sendToChatRoute = defineContractRoute(driveNodeContract.sendToChat, {
-  handler: async (c) => c.json(okBody(await sendDriveNodeToChat(c.req.valid('param').id, c.req.valid('json')), '已发送到聊天'), 200),
+  handler: async (c) =>
+    c.json(okBody(await sendDriveNodeToChat(c.req.valid('param').id, c.req.valid('json')), '已发送到聊天'), 200),
 });
 
-mountCrud(router, driveNodeContract,
-  { get: getDriveNodeDetail },
-  { exclude: ['list', 'removeBatch'] },
-  [
-    renameRoute,
-    contentRoute,
-    thumbnailRoute,
-    accessUrlRoute,
-    versionsRoute,
-    uploadVersionRoute,
-    versionContentRoute,
-    versionRestoreRoute,
-    versionDeleteRoute,
-    permissionsRoute,
-    savePermissionsRoute,
-    inheritRoute,
-    activitiesRoute,
-    commentsRoute,
-    createCommentRoute,
-    deleteCommentRoute,
-    starRoute,
-    unstarRoute,
-    tagsRoute,
-    lockRoute,
-    unlockRoute,
-    nodeShareLinksRoute,
-    createShareLinkRoute,
-    presenceRoute,
-    heartbeatRoute,
-    leavePresenceRoute,
-    sendToChatRoute,
-  ],
-);
+mountCrud(router, driveNodeContract, { get: getDriveNodeDetail }, { exclude: ['list', 'removeBatch'] }, [
+  renameRoute,
+  contentRoute,
+  thumbnailRoute,
+  accessUrlRoute,
+  versionsRoute,
+  uploadVersionRoute,
+  versionContentRoute,
+  versionRestoreRoute,
+  versionDeleteRoute,
+  permissionsRoute,
+  savePermissionsRoute,
+  inheritRoute,
+  activitiesRoute,
+  commentsRoute,
+  createCommentRoute,
+  deleteCommentRoute,
+  starRoute,
+  unstarRoute,
+  tagsRoute,
+  lockRoute,
+  unlockRoute,
+  nodeShareLinksRoute,
+  createShareLinkRoute,
+  presenceRoute,
+  heartbeatRoute,
+  leavePresenceRoute,
+  sendToChatRoute,
+]);
 
 export default router;

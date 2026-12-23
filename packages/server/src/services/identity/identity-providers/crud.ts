@@ -12,7 +12,12 @@ import { buildWhere, keywordCondition } from '../../../lib/where-helpers';
 import { assertDefaultRolesGrantable } from '../role-grant';
 import { maskSecret, normalizeMapping, SECRET_MASK, type ProviderRow } from './shared';
 import type { QueryOutputOf } from '@zenith/shared/core';
-import type { CreateTenantIdentityProviderInput, IdentityProviderType, UpdateTenantIdentityProviderInput, identityProviderContract } from '@zenith/shared/identity';
+import type {
+  CreateTenantIdentityProviderInput,
+  IdentityProviderType,
+  UpdateTenantIdentityProviderInput,
+  identityProviderContract,
+} from '@zenith/shared/identity';
 import { and, desc, eq, ne } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 
@@ -75,10 +80,13 @@ const PROVIDER_TENANT_SCOPE_MESSAGE = '无权为其他租户或平台配置身�
  * 公开登录流程请用 `getUsableProvider`（不依赖请求用户）。
  */
 export async function getManageableProvider(id: number): Promise<ProviderRow> {
-  const row = requireRow(await db.query.tenantIdentityProviders.findFirst({
-    where: and(eq(tenantIdentityProviders.id, id), tenantScope(tenantIdentityProviders)),
-    with: { tenant: { columns: { name: true, code: true, status: true, expireAt: true } } },
-  }), '身份源不存在');
+  const row = requireRow(
+    await db.query.tenantIdentityProviders.findFirst({
+      where: and(eq(tenantIdentityProviders.id, id), tenantScope(tenantIdentityProviders)),
+      with: { tenant: { columns: { name: true, code: true, status: true, expireAt: true } } },
+    }),
+    '身份源不存在',
+  );
   return row;
 }
 
@@ -88,11 +96,36 @@ function buildProviderValues(
 ) {
   const values: Partial<typeof tenantIdentityProviders.$inferInsert> = {};
   for (const key of [
-    'tenantId', 'name', 'code', 'type', 'status', 'issuer', 'authorizationEndpoint',
-    'tokenEndpoint', 'userinfoEndpoint', 'jwksUri', 'clientId', 'scopes', 'samlSsoUrl',
-    'samlEntityId', 'ldapUrl', 'ldapStartTls', 'ldapSkipTlsVerify', 'ldapBaseDn', 'ldapBindDn',
-    'ldapUserFilter', 'ldapUserSearchFilter', 'ldapSyncFilter', 'ldapGroupBaseDn', 'ldapGroupFilter',
-    'ldapTimeoutMs', 'attributeMapping', 'jitEnabled', 'autoLinkByEmail', 'defaultRoleIds', 'remark',
+    'tenantId',
+    'name',
+    'code',
+    'type',
+    'status',
+    'issuer',
+    'authorizationEndpoint',
+    'tokenEndpoint',
+    'userinfoEndpoint',
+    'jwksUri',
+    'clientId',
+    'scopes',
+    'samlSsoUrl',
+    'samlEntityId',
+    'ldapUrl',
+    'ldapStartTls',
+    'ldapSkipTlsVerify',
+    'ldapBaseDn',
+    'ldapBindDn',
+    'ldapUserFilter',
+    'ldapUserSearchFilter',
+    'ldapSyncFilter',
+    'ldapGroupBaseDn',
+    'ldapGroupFilter',
+    'ldapTimeoutMs',
+    'attributeMapping',
+    'jitEnabled',
+    'autoLinkByEmail',
+    'defaultRoleIds',
+    'remark',
   ] as const) {
     if (key in data) {
       values[key] = data[key] as never;
@@ -136,13 +169,16 @@ export async function listIdentityProviders(query: QueryOutputOf<typeof identity
     page,
     pageSize,
     count: () => db.$count(tenantIdentityProviders, where),
-    rows: () => db.query.tenantIdentityProviders.findMany({
-      where,
-      with: { tenant: { columns: { name: true, code: true, status: true, expireAt: true } } },
-      orderBy: listOrderBy(query.sortBy ? tenantIdentityProviders[query.sortBy] : undefined, query.sortOrder, [desc(tenantIdentityProviders.id)]),
-      limit: pageSize,
-      offset: pageOffset(page, pageSize),
-    }),
+    rows: () =>
+      db.query.tenantIdentityProviders.findMany({
+        where,
+        with: { tenant: { columns: { name: true, code: true, status: true, expireAt: true } } },
+        orderBy: listOrderBy(query.sortBy ? tenantIdentityProviders[query.sortBy] : undefined, query.sortOrder, [
+          desc(tenantIdentityProviders.id),
+        ]),
+        limit: pageSize,
+        offset: pageOffset(page, pageSize),
+      }),
     map: mapIdentityProvider,
   });
 }
@@ -157,7 +193,10 @@ export async function createIdentityProvider(data: CreateTenantIdentityProviderI
   await assertDefaultRolesGrantable(data.defaultRoleIds ?? [], tenantId);
   const values = buildProviderValues({ ...data, tenantId });
   try {
-    const [created] = await db.insert(tenantIdentityProviders).values(values as typeof tenantIdentityProviders.$inferInsert).returning();
+    const [created] = await db
+      .insert(tenantIdentityProviders)
+      .values(values as typeof tenantIdentityProviders.$inferInsert)
+      .returning();
     return getIdentityProvider(created.id);
   } catch (err) {
     rethrowPgUniqueViolation(err, '身份源编码已存在');
@@ -168,25 +207,30 @@ export async function createIdentityProvider(data: CreateTenantIdentityProviderI
 export async function updateIdentityProvider(id: number, data: UpdateTenantIdentityProviderInput) {
   const existing = await getManageableProvider(id);
   // 归属迁移只对平台管理员开放；其他人未传则沿用，传了不一致的值由 resolveManagedTenantId 拒绝
-  const tenantId = data.tenantId === undefined
-    ? existing.tenantId
-    : resolveManagedTenantId(data.tenantId, PROVIDER_TENANT_SCOPE_MESSAGE);
+  const tenantId =
+    data.tenantId === undefined
+      ? existing.tenantId
+      : resolveManagedTenantId(data.tenantId, PROVIDER_TENANT_SCOPE_MESSAGE);
   await ensureTenantUsable(tenantId);
   await assertDefaultRolesGrantable(data.defaultRoleIds ?? existing.defaultRoleIds, tenantId);
   if (data.code) {
     const [dup] = await db
       .select({ id: tenantIdentityProviders.id })
       .from(tenantIdentityProviders)
-      .where(and(
-        exactTenantCondition(tenantIdentityProviders.tenantId, tenantId),
-        eq(tenantIdentityProviders.code, data.code),
-        ne(tenantIdentityProviders.id, id),
-      ))
+      .where(
+        and(
+          exactTenantCondition(tenantIdentityProviders.tenantId, tenantId),
+          eq(tenantIdentityProviders.code, data.code),
+          ne(tenantIdentityProviders.id, id),
+        ),
+      )
       .limit(1);
     if (dup) throw new HTTPException(400, { message: '身份源编码已存在' });
   }
   const values = buildProviderValues({ ...data, tenantId }, existing);
-  const [updated] = await db.update(tenantIdentityProviders).set(values)
+  const [updated] = await db
+    .update(tenantIdentityProviders)
+    .set(values)
     .where(and(eq(tenantIdentityProviders.id, id), tenantScope(tenantIdentityProviders)))
     .returning();
   requireRow(updated, '身份源不存在');
@@ -194,7 +238,8 @@ export async function updateIdentityProvider(id: number, data: UpdateTenantIdent
 }
 
 export async function deleteIdentityProvider(id: number) {
-  const [row] = await db.delete(tenantIdentityProviders)
+  const [row] = await db
+    .delete(tenantIdentityProviders)
     .where(and(eq(tenantIdentityProviders.id, id), tenantScope(tenantIdentityProviders)))
     .returning();
   requireRow(row, '身份源不存在');

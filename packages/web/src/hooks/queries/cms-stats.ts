@@ -13,15 +13,21 @@ export const cmsStatKeys = {
   report: contractKey(cmsStatContract.report),
   quality: contractKey(cmsStatContract.quality),
   options: contractKey(cmsStatContract.options),
-  visits: (siteId: number | undefined, days: number) => contractKey(cmsStatContract.visits, { query: { siteId: siteId ?? 0, days } }),
-  search: (siteId: number | undefined, days: number) => contractKey(cmsStatContract.search, { query: { siteId: siteId ?? 0, days } }),
+  visits: (siteId: number | undefined, days: number) =>
+    contractKey(cmsStatContract.visits, { query: { siteId: siteId ?? 0, days } }),
+  search: (siteId: number | undefined, days: number) =>
+    contractKey(cmsStatContract.search, { query: { siteId: siteId ?? 0, days } }),
 };
 
 export function useCmsStatsOverview(query: CmsStatsQuery) {
   return useApiQuery(cmsStatContract.overview, { query }, { enabled: query.siteId > 0, refetchInterval: 60_000 });
 }
 export function useCmsStatsReport(query: CmsStatsReportQuery, enabled = true) {
-  return useApiQuery(cmsStatContract.report, { query }, { enabled: query.siteId > 0 && enabled, placeholderData: keepPreviousData });
+  return useApiQuery(
+    cmsStatContract.report,
+    { query },
+    { enabled: query.siteId > 0 && enabled, placeholderData: keepPreviousData },
+  );
 }
 export function useCmsStatsQuality(query: CmsStatsQuery) {
   return useApiQuery(cmsStatContract.quality, { query }, { enabled: query.siteId > 0, refetchInterval: 60_000 });
@@ -31,7 +37,9 @@ export function useCmsStatsOptions(query: CmsStatsQuery) {
 }
 export function invalidateCmsCollectionStatus(qc: QueryClient, siteId?: number) {
   for (const operation of [cmsStatContract.quality, cmsStatContract.overview]) {
-    void qc.invalidateQueries({ queryKey: siteId ? contractKey(operation, { query: { siteId } }) : contractKey(operation) });
+    void qc.invalidateQueries({
+      queryKey: siteId ? contractKey(operation, { query: { siteId } }) : contractKey(operation),
+    });
   }
 }
 export function useConfigureCmsTelemetry() {
@@ -63,39 +71,69 @@ export function invalidateCmsDashboardStats(qc: QueryClient) {
 }
 
 export function useCmsVisitStats(siteId: number | undefined, days: number) {
-  return useApiQuery(cmsStatContract.visits, { query: { siteId: siteId ?? 0, days } }, {
-    enabled: siteId !== undefined,
-    refetchInterval: 60_000,
-  });
+  return useApiQuery(
+    cmsStatContract.visits,
+    { query: { siteId: siteId ?? 0, days } },
+    {
+      enabled: siteId !== undefined,
+      refetchInterval: 60_000,
+    },
+  );
 }
 
 export function useCmsSearchAnalytics(siteId: number | undefined, days: number) {
-  return useApiQuery(cmsStatContract.search, { query: { siteId: siteId ?? 0, days } }, {
-    enabled: siteId !== undefined,
-  });
+  return useApiQuery(
+    cmsStatContract.search,
+    { query: { siteId: siteId ?? 0, days } },
+    {
+      enabled: siteId !== undefined,
+    },
+  );
 }
 
 export function useCmsDashboardStats(siteId: number | undefined) {
-  return useApiQuery(cmsDashboardContract.stats, { query: { siteId: siteId ?? 0 } }, {
-    enabled: siteId !== undefined,
-    refetchInterval: 60_000,
-  });
+  return useApiQuery(
+    cmsDashboardContract.stats,
+    { query: { siteId: siteId ?? 0 } },
+    {
+      enabled: siteId !== undefined,
+      refetchInterval: 60_000,
+    },
+  );
 }
 
 export const cmsTelemetryDeliveryKeys = {
   list: contractKey(cmsTelemetryAdminContract.deliveries),
   summary: contractKey(cmsTelemetryAdminContract.deliverySummary),
 };
-export function useCmsTelemetryDeliveries(siteId: number, query: QueryOf<typeof cmsTelemetryAdminContract.deliveries>, enabled: boolean) {
-  return useApiQuery(cmsTelemetryAdminContract.deliveries, { params: { id: siteId }, query }, { enabled: siteId > 0 && enabled, refetchInterval: 15_000, placeholderData: keepPreviousData });
+export function useCmsTelemetryDeliveries(
+  siteId: number,
+  query: QueryOf<typeof cmsTelemetryAdminContract.deliveries>,
+  enabled: boolean,
+) {
+  return useApiQuery(
+    cmsTelemetryAdminContract.deliveries,
+    { params: { id: siteId }, query },
+    { enabled: siteId > 0 && enabled, refetchInterval: 15_000, placeholderData: keepPreviousData },
+  );
 }
 export function useCmsTelemetryDeliverySummary(siteId: number) {
-  return useApiQuery(cmsTelemetryAdminContract.deliverySummary, { params: { id: siteId } }, { enabled: siteId > 0, refetchInterval: 15_000 });
+  return useApiQuery(
+    cmsTelemetryAdminContract.deliverySummary,
+    { params: { id: siteId } },
+    { enabled: siteId > 0, refetchInterval: 15_000 },
+  );
 }
 export function useReplayCmsTelemetryDelivery() {
-  return useApiMutation(cmsTelemetryAdminContract.replay, { invalidate: (qc, _output, { params }) => {
-    void qc.invalidateQueries({ queryKey: contractKey(cmsTelemetryAdminContract.deliveries, { params: { id: params.id } }) });
-    void qc.invalidateQueries({ queryKey: contractKey(cmsTelemetryAdminContract.deliverySummary, { params: { id: params.id } }) });
-    invalidateCmsCollectionStatus(qc, params.id);
-  } });
+  return useApiMutation(cmsTelemetryAdminContract.replay, {
+    invalidate: (qc, _output, { params }) => {
+      void qc.invalidateQueries({
+        queryKey: contractKey(cmsTelemetryAdminContract.deliveries, { params: { id: params.id } }),
+      });
+      void qc.invalidateQueries({
+        queryKey: contractKey(cmsTelemetryAdminContract.deliverySummary, { params: { id: params.id } }),
+      });
+      invalidateCmsCollectionStatus(qc, params.id);
+    },
+  });
 }

@@ -46,7 +46,9 @@ describe('@/components/charts 桶文件导入', () => {
         if (m[1]) continue; // import type：不产生运行时边
         const names = importedValueNames(m[2]);
         if (names.length > 0 && names.every((n) => LIGHT_EXPORTS.has(n))) {
-          offenders.push(`${path.relative(webSrc, file).replace(/\\/g, '/')}: { ${names.join(', ')} } → 改为 from '@/components/charts/StatCard'（或对应组件文件）`);
+          offenders.push(
+            `${path.relative(webSrc, file).replace(/\\/g, '/')}: { ${names.join(', ')} } → 改为 from '@/components/charts/StatCard'（或对应组件文件）`,
+          );
         }
       }
     }

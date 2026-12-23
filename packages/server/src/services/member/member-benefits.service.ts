@@ -34,14 +34,21 @@ export async function getMyBenefits() {
   const row = await db.query.members.findFirst({
     where: and(eq(members.id, memberId), isNull(members.deletedAt)),
     columns: { growthValue: true },
-    with: { level: { columns: { id: true, name: true, discount: true, growthThreshold: true, benefits: true, status: true } } },
+    with: {
+      level: { columns: { id: true, name: true, discount: true, growthThreshold: true, benefits: true, status: true } },
+    },
   });
   const member = requireRow(row, '会员不存在');
 
   const growthValue = member.growthValue;
   const currentLevel = member.level && member.level.status === 'enabled' ? member.level : null;
   const [nextLevel] = await db
-    .select({ id: memberLevels.id, name: memberLevels.name, growthThreshold: memberLevels.growthThreshold, discount: memberLevels.discount })
+    .select({
+      id: memberLevels.id,
+      name: memberLevels.name,
+      growthThreshold: memberLevels.growthThreshold,
+      discount: memberLevels.discount,
+    })
     .from(memberLevels)
     .where(and(eq(memberLevels.status, 'enabled'), gt(memberLevels.growthThreshold, growthValue)))
     .orderBy(asc(memberLevels.growthThreshold))
@@ -55,12 +62,12 @@ export async function getMyBenefits() {
     benefits: currentLevel?.benefits ?? [],
     nextLevel: nextLevel
       ? {
-        id: nextLevel.id,
-        name: nextLevel.name,
-        growthThreshold: nextLevel.growthThreshold,
-        discount: nextLevel.discount,
-        growthGap: nextLevel.growthThreshold - growthValue,
-      }
+          id: nextLevel.id,
+          name: nextLevel.name,
+          growthThreshold: nextLevel.growthThreshold,
+          discount: nextLevel.discount,
+          growthGap: nextLevel.growthThreshold - growthValue,
+        }
       : null,
   };
 }

@@ -1,5 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
-import { parseIotDetailId, parseJsonObjectInput, jsonObjectToText, formatIotDateTime, toFiveFieldCron, toSixFieldCron } from './iot-form-utils';
+import {
+  parseIotDetailId,
+  parseJsonObjectInput,
+  jsonObjectToText,
+  formatIotDateTime,
+  toFiveFieldCron,
+  toSixFieldCron,
+} from './iot-form-utils';
 
 vi.mock('@douyinfe/semi-ui', () => ({
   Toast: {
@@ -23,17 +30,27 @@ describe('parseJsonObjectInput', () => {
   });
 
   it('parses object inputs', () => {
-    expect(parseJsonObjectInput({ text: '{"power":"on"}', label: '参数', empty: 'undefined', toast: false })).toEqual({ power: 'on' });
+    expect(parseJsonObjectInput({ text: '{"power":"on"}', label: '参数', empty: 'undefined', toast: false })).toEqual({
+      power: 'on',
+    });
   });
 
   it('rejects invalid JSON and arrays for warning callers', () => {
-    expect(() => parseJsonObjectInput({ text: '{', label: '服务参数', empty: 'undefined', toast: 'warning' })).toThrow('invalid 服务参数');
-    expect(() => parseJsonObjectInput({ text: '[]', label: '服务参数', empty: 'undefined', toast: 'warning' })).toThrow('invalid 服务参数');
+    expect(() => parseJsonObjectInput({ text: '{', label: '服务参数', empty: 'undefined', toast: 'warning' })).toThrow(
+      'invalid 服务参数',
+    );
+    expect(() => parseJsonObjectInput({ text: '[]', label: '服务参数', empty: 'undefined', toast: 'warning' })).toThrow(
+      'invalid 服务参数',
+    );
   });
 
   it('aborts invalid and array inputs for error callers', () => {
-    expect(() => parseJsonObjectInput({ text: '{', label: '参数', empty: 'null', toast: 'error', abort: true })).toThrow('abort');
-    expect(() => parseJsonObjectInput({ text: '[]', label: '参数', empty: 'null', toast: 'error', abort: true })).toThrow('abort');
+    expect(() =>
+      parseJsonObjectInput({ text: '{', label: '参数', empty: 'null', toast: 'error', abort: true }),
+    ).toThrow('abort');
+    expect(() =>
+      parseJsonObjectInput({ text: '[]', label: '参数', empty: 'null', toast: 'error', abort: true }),
+    ).toThrow('abort');
   });
 });
 

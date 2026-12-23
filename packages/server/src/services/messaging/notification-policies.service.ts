@@ -20,12 +20,7 @@ import {
 } from '@zenith/shared/messaging';
 import type { QueryOutputOf } from '@zenith/shared/core';
 import { db } from '../../db';
-import {
-  notificationDispatches,
-  notificationOutbox,
-  notificationEventOverrides,
-  users,
-} from '../../db/schema';
+import { notificationDispatches, notificationOutbox, notificationEventOverrides, users } from '../../db/schema';
 import { effectiveTenantId, currentUser } from '../../lib/context';
 import { formatDateTime } from '../../lib/datetime';
 import { exactTenantCondition, tenantCondition, tenantScope } from '../../lib/tenant';
@@ -64,11 +59,15 @@ export async function saveNotificationOverride(input: SaveNotificationOverrideIn
   // 部分唯一索引区分平台/租户两个命名空间，onConflict 无法同时命中，
   // 用「先删后插」的事务等价实现 upsert
   await db.transaction(async (tx) => {
-    await tx.delete(notificationEventOverrides).where(buildWhere(
-      eq(notificationEventOverrides.eventKey, input.eventKey),
-      eq(notificationEventOverrides.channel, input.channel),
-      exactTenantCondition(notificationEventOverrides.tenantId, tenantId),
-    ));
+    await tx
+      .delete(notificationEventOverrides)
+      .where(
+        buildWhere(
+          eq(notificationEventOverrides.eventKey, input.eventKey),
+          eq(notificationEventOverrides.channel, input.channel),
+          exactTenantCondition(notificationEventOverrides.tenantId, tenantId),
+        ),
+      );
     await tx.insert(notificationEventOverrides).values({
       tenantId,
       eventKey: input.eventKey,
@@ -82,11 +81,15 @@ export async function saveNotificationOverride(input: SaveNotificationOverrideIn
 export async function resetNotificationOverride(input: ResetNotificationOverrideInput): Promise<void> {
   ensureManagedEventChannel(input.eventKey, input.channel);
   const tenantId = policyScopeTenantId();
-  await db.delete(notificationEventOverrides).where(buildWhere(
-    eq(notificationEventOverrides.eventKey, input.eventKey),
-    eq(notificationEventOverrides.channel, input.channel),
-    exactTenantCondition(notificationEventOverrides.tenantId, tenantId),
-  ));
+  await db
+    .delete(notificationEventOverrides)
+    .where(
+      buildWhere(
+        eq(notificationEventOverrides.eventKey, input.eventKey),
+        eq(notificationEventOverrides.channel, input.channel),
+        exactTenantCondition(notificationEventOverrides.tenantId, tenantId),
+      ),
+    );
 }
 
 // ─── 测试触发 ─────────────────────────────────────────────────────────────────
@@ -102,9 +105,7 @@ export async function testFireNotificationEvent(eventKey: string, userId: number
   const def = getNotificationEvent(eventKey);
   if (def.hidden) throw new HTTPException(400, { message: '该事件不支持测试触发' });
 
-  const varNames = [...new Set(
-    [...`${def.title}\n${def.content}`.matchAll(/\{\{(\w+)\}\}/g)].map((m) => m[1]),
-  )];
+  const varNames = [...new Set([...`${def.title}\n${def.content}`.matchAll(/\{\{(\w+)\}\}/g)].map((m) => m[1]))];
   const vars = Object.fromEntries(varNames.map((name) => [name, `示例${name}`]));
 
   return notify(eventKey, {
@@ -131,23 +132,25 @@ export async function listNotificationDispatches(q: QueryOutputOf<typeof notific
     page: q.page,
     pageSize: q.pageSize,
     count: () => db.$count(notificationDispatches, where),
-    rows: () => withPagination(
-      db.select({
-        dispatch: notificationDispatches,
-        username: users.username,
-        nickname: users.nickname,
-      })
-        .from(notificationDispatches)
-        .leftJoin(users, and(
-          eq(notificationDispatches.recipientType, 'user'),
-          eq(notificationDispatches.recipientId, users.id),
-        ))
-        .where(where)
-        .orderBy(desc(notificationDispatches.id))
-        .$dynamic(),
-      q.page,
-      q.pageSize,
-    ),
+    rows: () =>
+      withPagination(
+        db
+          .select({
+            dispatch: notificationDispatches,
+            username: users.username,
+            nickname: users.nickname,
+          })
+          .from(notificationDispatches)
+          .leftJoin(
+            users,
+            and(eq(notificationDispatches.recipientType, 'user'), eq(notificationDispatches.recipientId, users.id)),
+          )
+          .where(where)
+          .orderBy(desc(notificationDispatches.id))
+          .$dynamic(),
+        q.page,
+        q.pageSize,
+      ),
     map: ({ dispatch, username, nickname }) => ({
       id: dispatch.id,
       outboxId: dispatch.outboxId,
@@ -171,9 +174,21 @@ export async function listNotificationDispatches(q: QueryOutputOf<typeof notific
 }
 
 export async function getNotificationOutbox(id: number) {
-  const [row] = await db.select().from(notificationOutbox).where(and(eq(notificationOutbox.id, id), tenantCondition(notificationOutbox, currentUser()))).limit(1);
+  const [row] = await db
+    .select()
+    .from(notificationOutbox)
+    .where(and(eq(notificationOutbox.id, id), tenantCondition(notificationOutbox, currentUser())))
+    .limit(1);
   if (!row) throw new HTTPException(404, { message: '通知事件不存在' });
-  return { id: row.id, eventKey: row.eventKey, status: row.status, link: row.link, attempts: row.attempts,
-    lastError: row.lastError, scheduledAt: row.scheduledAt ? formatDateTime(row.scheduledAt) : null,
-    tenantId: row.tenantId, createdAt: formatDateTime(row.createdAt) };
+  return {
+    id: row.id,
+    eventKey: row.eventKey,
+    status: row.status,
+    link: row.link,
+    attempts: row.attempts,
+    lastError: row.lastError,
+    scheduledAt: row.scheduledAt ? formatDateTime(row.scheduledAt) : null,
+    tenantId: row.tenantId,
+    createdAt: formatDateTime(row.createdAt),
+  };
 }

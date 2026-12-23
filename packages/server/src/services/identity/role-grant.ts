@@ -13,7 +13,11 @@ import { buildWhere } from '../../lib/where-helpers';
  * 平台保留角色编码：超管判定按 code + 平台归属执行。
  * 禁止经 API 创建 / 改名为保留编码（roles.service），也禁止由任何自动建号路径授予（本文件）。
  */
-export const RESERVED_ROLE_CODES: ReadonlySet<string> = new Set<string>([SUPER_ADMIN_CODE, 'tenant_admin', 'security_admin']);
+export const RESERVED_ROLE_CODES: ReadonlySet<string> = new Set<string>([
+  SUPER_ADMIN_CODE,
+  'tenant_admin',
+  'security_admin',
+]);
 
 function roleTenantCondition(tenantId: number | null) {
   return exactTenantCondition(roles.tenantId, tenantId);
@@ -21,7 +25,9 @@ function roleTenantCondition(tenantId: number | null) {
 
 /** 用户是否绑定平台超管角色（code=super_admin 且角色归属平台） */
 export async function userHasPlatformSuperRole(userId: number, executor: DbExecutor = db): Promise<boolean> {
-  const [row] = await executor.select({ userId: userRoles.userId }).from(userRoles)
+  const [row] = await executor
+    .select({ userId: userRoles.userId })
+    .from(userRoles)
     .innerJoin(roles, eq(userRoles.roleId, roles.id))
     .where(and(eq(userRoles.userId, userId), eq(roles.code, SUPER_ADMIN_CODE), isNull(roles.tenantId)))
     .limit(1);
@@ -30,7 +36,9 @@ export async function userHasPlatformSuperRole(userId: number, executor: DbExecu
 
 /** 全部绑定平台超管角色的用户 ID（通讯录同步批量匹配时用于排除候选） */
 export async function listPlatformSuperUserIds(executor: DbExecutor = db): Promise<Set<number>> {
-  const rows = await executor.select({ userId: userRoles.userId }).from(userRoles)
+  const rows = await executor
+    .select({ userId: userRoles.userId })
+    .from(userRoles)
     .innerJoin(roles, eq(userRoles.roleId, roles.id))
     .where(and(eq(roles.code, SUPER_ADMIN_CODE), isNull(roles.tenantId)));
   return new Set(rows.map((r) => r.userId));
@@ -47,18 +55,17 @@ export async function assertDefaultRolesGrantable(roleIds: number[], targetTenan
   const uniq = Array.from(new Set(roleIds));
   if (uniq.length === 0) return;
   const user = currentUser();
-  const rows = await db.select({ id: roles.id, code: roles.code, tenantId: roles.tenantId })
-    .from(roles).where(buildWhere(
-      inArray(roles.id, uniq),
-      !isPlatformAdmin(user) ? tenantCondition(roles, user) : undefined,
-    ));
+  const rows = await db
+    .select({ id: roles.id, code: roles.code, tenantId: roles.tenantId })
+    .from(roles)
+    .where(buildWhere(inArray(roles.id, uniq), !isPlatformAdmin(user) ? tenantCondition(roles, user) : undefined));
   if (rows.length !== uniq.length || rows.some((r) => (r.tenantId ?? null) !== targetTenantId)) {
     throw new HTTPException(400, { message: '默认角色不存在或不属于目标租户' });
   }
   if (rows.some((r) => RESERVED_ROLE_CODES.has(r.code))) {
     throw new HTTPException(400, { message: '自动建号不允许授予平台保留角色，请由平台管理员手动授予' });
   }
-  await db.transaction(tx => assertAutomaticRolesAllowed(tx, uniq, targetTenantId));
+  await db.transaction((tx) => assertAutomaticRolesAllowed(tx, uniq, targetTenantId));
 }
 
 /**
@@ -72,12 +79,21 @@ export async function resolveGrantableDefaultRoleIds(
 ): Promise<number[]> {
   const uniq = Array.from(new Set(roleIds));
   if (uniq.length === 0) return [];
-  const rows = await executor.select({ id: roles.id }).from(roles).where(and(
-    inArray(roles.id, uniq),
-    eq(roles.status, 'enabled'),
-    roleTenantCondition(tenantId),
-    notInArray(roles.code, [...RESERVED_ROLE_CODES]),
-  ));
-  await assertAutomaticRolesAllowed(executor, rows.map(row => row.id), tenantId);
+  const rows = await executor
+    .select({ id: roles.id })
+    .from(roles)
+    .where(
+      and(
+        inArray(roles.id, uniq),
+        eq(roles.status, 'enabled'),
+        roleTenantCondition(tenantId),
+        notInArray(roles.code, [...RESERVED_ROLE_CODES]),
+      ),
+    );
+  await assertAutomaticRolesAllowed(
+    executor,
+    rows.map((row) => row.id),
+    tenantId,
+  );
   return rows.map((r) => r.id);
 }

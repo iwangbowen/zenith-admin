@@ -28,16 +28,21 @@ export function useFlowHealth({ enabled, buildFlowData, formFields }: UseFlowHea
   const fieldsRef = useRef(formFields);
   fieldsRef.current = formFields;
 
-  const healthDebouncer = useDebouncer(() => {
-    const flowData = buildRef.current();
-    if (!flowData?.nodes?.length) {
-      setReport(null);
-      return;
-    }
-    void fetchWorkflowFlowHealth(flowData, fieldsRef.current)
-      .then((next) => setReport(next))
-      .catch(() => { /* 体检失败静默，不打扰编辑 */ });
-  }, { wait: 600 });
+  const healthDebouncer = useDebouncer(
+    () => {
+      const flowData = buildRef.current();
+      if (!flowData?.nodes?.length) {
+        setReport(null);
+        return;
+      }
+      void fetchWorkflowFlowHealth(flowData, fieldsRef.current)
+        .then((next) => setReport(next))
+        .catch(() => {
+          /* 体检失败静默，不打扰编辑 */
+        });
+    },
+    { wait: 600 },
+  );
 
   useEffect(() => {
     if (!enabled) {
@@ -55,7 +60,8 @@ export function useFlowHealth({ enabled, buildFlowData, formFields }: UseFlowHea
       for (const iss of check.issues) {
         if (!iss.nodeKey) continue;
         const entry = map.get(iss.nodeKey) ?? { error: 0, warn: 0, info: 0, issues: [] as NodeHealthIssue[] };
-        const severity: NodeHealthIssue['severity'] = iss.severity === 'critical' ? 'critical' : iss.severity === 'warning' ? 'warning' : 'info';
+        const severity: NodeHealthIssue['severity'] =
+          iss.severity === 'critical' ? 'critical' : iss.severity === 'warning' ? 'warning' : 'info';
         if (severity === 'critical') entry.error += 1;
         else if (severity === 'warning') entry.warn += 1;
         else entry.info += 1;

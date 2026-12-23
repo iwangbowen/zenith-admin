@@ -1,6 +1,29 @@
 import * as z from 'zod';
 import { dateTimeStringSchema, httpUrl, partialForUpdate } from '../core/validation';
-import { REPORT_ACL_ROLES, REPORT_ACL_SUBJECT_TYPES, REPORT_APPROVAL_STATUSES, REPORT_ASSET_TEMPLATE_TYPES, REPORT_CHATBI_MESSAGE_ROLES, REPORT_CHATBI_SESSION_STATUSES, REPORT_DQ_ANOMALY_STATUSES, REPORT_DQ_RULE_TYPES, REPORT_DQ_RUN_STATUSES, REPORT_DQ_SEVERITIES, REPORT_ENVIRONMENT_KINDS, REPORT_FILL_RECORD_STATUSES, REPORT_FILL_TEMPLATE_STATUSES, REPORT_MATERIALIZATION_STRATEGIES, REPORT_METRIC_LIFECYCLE_STATUSES, REPORT_METRIC_TYPES, REPORT_PROMOTION_STATUSES, REPORT_QUOTA_SCOPES, REPORT_SLA_TYPES, REPORT_SLA_VIOLATION_STATUSES, REPORT_SNAPSHOT_STATUSES, REPORT_TRANSFER_STATUSES } from './types';
+import {
+  REPORT_ACL_ROLES,
+  REPORT_ACL_SUBJECT_TYPES,
+  REPORT_APPROVAL_STATUSES,
+  REPORT_ASSET_TEMPLATE_TYPES,
+  REPORT_CHATBI_MESSAGE_ROLES,
+  REPORT_CHATBI_SESSION_STATUSES,
+  REPORT_DQ_ANOMALY_STATUSES,
+  REPORT_DQ_RULE_TYPES,
+  REPORT_DQ_RUN_STATUSES,
+  REPORT_DQ_SEVERITIES,
+  REPORT_ENVIRONMENT_KINDS,
+  REPORT_FILL_RECORD_STATUSES,
+  REPORT_FILL_TEMPLATE_STATUSES,
+  REPORT_MATERIALIZATION_STRATEGIES,
+  REPORT_METRIC_LIFECYCLE_STATUSES,
+  REPORT_METRIC_TYPES,
+  REPORT_PROMOTION_STATUSES,
+  REPORT_QUOTA_SCOPES,
+  REPORT_SLA_TYPES,
+  REPORT_SLA_VIOLATION_STATUSES,
+  REPORT_SNAPSHOT_STATUSES,
+  REPORT_TRANSFER_STATUSES,
+} from './types';
 import { entityStatusSchema } from '../core/api-schemas';
 import { reportIdentifierSchema, reportResourceRefSchema, reportResourceTypeSchema } from './validation-shared';
 
@@ -116,9 +139,11 @@ function refineReportMetric(
 
 export const createReportMetricSchema = reportMetricSchemaBase.superRefine(refineReportMetric);
 
-export const updateReportMetricSchema = partialForUpdate(reportMetricSchemaBase).extend({
-  expectedRevision: z.number().int().positive(),
-}).superRefine(refineReportMetric);
+export const updateReportMetricSchema = partialForUpdate(reportMetricSchemaBase)
+  .extend({
+    expectedRevision: z.number().int().positive(),
+  })
+  .superRefine(refineReportMetric);
 
 export const reportMetricLifecycleActionSchema = z.object({
   expectedRevision: z.number().int().positive(),
@@ -151,8 +176,9 @@ export const checkReportResourceAccessSchema = reportResourceRefSchema.extend({
 
 export type CheckReportResourceAccessInput = z.input<typeof checkReportResourceAccessSchema>;
 
-export const updateReportResourceAclSchema = partialForUpdate(grantReportResourceAclSchema
-  .pick({ role: true, inheritFromFolder: true, expiresAt: true }));
+export const updateReportResourceAclSchema = partialForUpdate(
+  grantReportResourceAclSchema.pick({ role: true, inheritFromFolder: true, expiresAt: true }),
+);
 
 export const revokeReportResourceAclSchema = z.object({ reason: z.string().max(500).optional() });
 
@@ -211,15 +237,17 @@ export type CreateReportEnvironmentInput = z.input<typeof createReportEnvironmen
 
 export type UpdateReportEnvironmentInput = z.input<typeof updateReportEnvironmentSchema>;
 
-export const createReportEnvironmentPromotionSchema = reportResourceRefSchema.extend({
-  sourceEnvironmentId: z.number().int().positive(),
-  targetEnvironmentId: z.number().int().positive(),
-  sourceRevision: z.number().int().positive(),
-  sourceSnapshot: z.record(z.string(), z.unknown()),
-}).refine((value) => value.sourceEnvironmentId !== value.targetEnvironmentId, {
-  path: ['targetEnvironmentId'],
-  message: '目标环境不能与来源环境相同',
-});
+export const createReportEnvironmentPromotionSchema = reportResourceRefSchema
+  .extend({
+    sourceEnvironmentId: z.number().int().positive(),
+    targetEnvironmentId: z.number().int().positive(),
+    sourceRevision: z.number().int().positive(),
+    sourceSnapshot: z.record(z.string(), z.unknown()),
+  })
+  .refine((value) => value.sourceEnvironmentId !== value.targetEnvironmentId, {
+    path: ['targetEnvironmentId'],
+    message: '目标环境不能与来源环境相同',
+  });
 
 export const reportEnvironmentPromotionActionSchema = z.object({
   action: z.enum(['approve', 'deploy', 'cancel', 'rollback']),

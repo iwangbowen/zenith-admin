@@ -9,10 +9,23 @@ describe('HttpClient session generations', () => {
   it('rejects a late response after changing identity', async () => {
     let scope = 'A';
     let resolve!: (response: Response) => void;
-    fetchMock.mockImplementationOnce(() => new Promise<Response>(r => { resolve = r; }));
-    const client = new HttpClient({ baseUrl: '', tokenKey: 'access-token', refreshTokenKey: 'refresh-token', refreshPath: '/refresh', loginUrl: () => '/login', sessionScope: () => scope });
+    fetchMock.mockImplementationOnce(
+      () =>
+        new Promise<Response>((r) => {
+          resolve = r;
+        }),
+    );
+    const client = new HttpClient({
+      baseUrl: '',
+      tokenKey: 'access-token',
+      refreshTokenKey: 'refresh-token',
+      refreshPath: '/refresh',
+      loginUrl: () => '/login',
+      sessionScope: () => scope,
+    });
     const request = client.get('/private');
-    scope = 'B'; resolve(Response.json({ code: 0, data: { owner: 'A' } }));
+    scope = 'B';
+    resolve(Response.json({ code: 0, data: { owner: 'A' } }));
     await expect(request).rejects.toMatchObject({ name: 'AbortError' });
   });
 });
@@ -93,7 +106,9 @@ describe.each(['request', 'fetchRaw'] as const)('HttpClient.%s headers', (method
 
   it('overrides the default content type without a case-sensitive duplicate', async () => {
     await createClient()[method]('/resource', {
-      method: 'POST', body: 'plain text', headers: { 'content-type': 'text/plain' },
+      method: 'POST',
+      body: 'plain text',
+      headers: { 'content-type': 'text/plain' },
     });
     expect(new Headers(sentOptions().headers).get('content-type')).toBe('text/plain');
   });
@@ -117,7 +132,9 @@ describe.each(['request', 'fetchRaw'] as const)('HttpClient.%s headers', (method
     localStorage.setItem('refresh-token', 'old-refresh');
     fetchMock
       .mockResolvedValueOnce(new Response(null, { status: 401 }))
-      .mockResolvedValueOnce(Response.json({ code: 0, data: { accessToken: 'new-token', refreshToken: 'new-refresh' } }));
+      .mockResolvedValueOnce(
+        Response.json({ code: 0, data: { accessToken: 'new-token', refreshToken: 'new-refresh' } }),
+      );
     const headers = new Headers({ authorization: 'Bearer caller-snapshot', 'X-Idempotency-Key': 'intent-0001' });
     const body = JSON.stringify({ amount: 100 });
 
@@ -133,55 +150,87 @@ describe.each(['request', 'fetchRaw'] as const)('HttpClient.%s headers', (method
     expect(headers.get('authorization')).toBe('Bearer caller-snapshot');
   });
 
-  it.each([undefined, 'multipart/form-data', 'application/json'])('lets FormData generate its boundary with caller content type %s', async (contentType) => {
-    const body = new FormData();
-    body.append('description', 'upload');
-    const headers = new Headers({ 'X-Upload': 'upload-1' });
-    if (contentType) headers.set('Content-Type', contentType);
+  it.each([undefined, 'multipart/form-data', 'application/json'])(
+    'lets FormData generate its boundary with caller content type %s',
+    async (contentType) => {
+      const body = new FormData();
+      body.append('description', 'upload');
+      const headers = new Headers({ 'X-Upload': 'upload-1' });
+      if (contentType) headers.set('Content-Type', contentType);
 
-    await createClient()[method]('/upload', { method: 'POST', body, headers });
+      await createClient()[method]('/upload', { method: 'POST', body, headers });
 
-    expect(sentOptions().body).toBe(body);
-    expect(new Headers(sentOptions().headers).has('content-type')).toBe(false);
-    expect(new Headers(sentOptions().headers).get('x-upload')).toBe('upload-1');
-    const outgoing = new Request('https://api.test/upload', sentOptions());
-    expect(outgoing.headers.get('content-type')).toMatch(/^multipart\/form-data; boundary=.+/);
-    expect((await outgoing.formData()).get('description')).toBe('upload');
-    expect(headers.get('content-type')).toBe(contentType ?? null);
-  });
+      expect(sentOptions().body).toBe(body);
+      expect(new Headers(sentOptions().headers).has('content-type')).toBe(false);
+      expect(new Headers(sentOptions().headers).get('x-upload')).toBe('upload-1');
+      const outgoing = new Request('https://api.test/upload', sentOptions());
+      expect(outgoing.headers.get('content-type')).toMatch(/^multipart\/form-data; boundary=.+/);
+      expect((await outgoing.formData()).get('description')).toBe('upload');
+      expect(headers.get('content-type')).toBe(contentType ?? null);
+    },
+  );
 
   it('sends the configured client kind on every request, including the refresh call', async () => {
     localStorage.setItem('access-token', 'old-token');
     localStorage.setItem('refresh-token', 'old-refresh');
     fetchMock
       .mockResolvedValueOnce(new Response(null, { status: 401 }))
-      .mockResolvedValueOnce(Response.json({ code: 0, data: { accessToken: 'new-token', refreshToken: 'new-refresh' } }));
+      .mockResolvedValueOnce(
+        Response.json({ code: 0, data: { accessToken: 'new-token', refreshToken: 'new-refresh' } }),
+      );
     const client = new HttpClient({
-      baseUrl: '', tokenKey: 'access-token', refreshTokenKey: 'refresh-token', refreshPath: '/refresh', loginUrl: () => '/login',
+      baseUrl: '',
+      tokenKey: 'access-token',
+      refreshTokenKey: 'refresh-token',
+      refreshPath: '/refresh',
+      loginUrl: () => '/login',
       clientKind: () => 'desktop',
     });
 
     await client[method]('/resource');
 
-    expect(fetchMock.mock.calls.map(([, options]) => new Headers(options?.headers).get('x-zenith-client'))).toEqual(['desktop', 'desktop', 'desktop']);
+    expect(fetchMock.mock.calls.map(([, options]) => new Headers(options?.headers).get('x-zenith-client'))).toEqual([
+      'desktop',
+      'desktop',
+      'desktop',
+    ]);
   });
 
   it('keeps the first 401 revocation reason and the kicked username for the login page when refresh is rejected', async () => {
-    localStorage.setItem('access-token', `h.${btoa(JSON.stringify({ username: 'alice', jti: 'j1' })).replace(/=+$/, '')}.s`);
+    localStorage.setItem(
+      'access-token',
+      `h.${btoa(JSON.stringify({ username: 'alice', jti: 'j1' })).replace(/=+$/, '')}.s`,
+    );
     localStorage.setItem('refresh-token', 'old-refresh');
     fetchMock
-      .mockResolvedValueOnce(Response.json({ code: 401, message: '您的账号已在其他设备登录，当前会话已退出', data: null, reason: 'concurrent-login' }, { status: 401 }))
-      .mockResolvedValueOnce(Response.json({ code: 401, message: '登录状态已失效，请重新登录', data: null }, { status: 401 }));
+      .mockResolvedValueOnce(
+        Response.json(
+          { code: 401, message: '您的账号已在其他设备登录，当前会话已退出', data: null, reason: 'concurrent-login' },
+          { status: 401 },
+        ),
+      )
+      .mockResolvedValueOnce(
+        Response.json({ code: 401, message: '登录状态已失效，请重新登录', data: null }, { status: 401 }),
+      );
     const onUnauthorized = vi.fn();
     const client = new HttpClient({
-      baseUrl: '', tokenKey: 'access-token', refreshTokenKey: 'refresh-token', refreshPath: '/refresh', loginUrl: () => '/login', onUnauthorized,
+      baseUrl: '',
+      tokenKey: 'access-token',
+      refreshTokenKey: 'refresh-token',
+      refreshPath: '/refresh',
+      loginUrl: () => '/login',
+      onUnauthorized,
     });
 
     // request 路径在认证失效后以 abortSubmit 中止调用链（抛出）；fetchRaw 返回 null
     await client[method]('/resource', { silent: true }).catch(() => undefined);
 
     expect(onUnauthorized).toHaveBeenCalledOnce();
-    expect(takeAuthInvalidatedReason()).toEqual({ reason: 'concurrent-login', message: '您的账号已在其他设备登录，当前会话已退出', username: 'alice' });
+    expect(takeAuthInvalidatedReason()).toEqual({
+      reason: 'concurrent-login',
+      message: '您的账号已在其他设备登录，当前会话已退出',
+      username: 'alice',
+    });
     expect(takeAuthInvalidatedReason()).toBeNull();
   });
 });

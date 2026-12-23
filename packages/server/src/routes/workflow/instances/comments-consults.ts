@@ -4,16 +4,23 @@ import { setAuditAfterData, setAuditBeforeData } from '../../../middleware/guard
 import { defineContractRoute } from '../../../lib/contract-route';
 import { okBody } from '../../../lib/openapi-schemas';
 import { lazyService } from '../../../lib/lazy-service';
-const { getWorkflowInstanceBeforeAudit, getWorkflowTaskBeforeAudit } = lazyService(() => import('../../../services/workflow/workflow-instances.service'));
-const { listInstanceComments, addInstanceComment } = lazyService(() => import('../../../services/workflow/workflow-comments.service'));
-const { createConsult, replyConsult, listMyConsults, getConsultInstanceIdForAudit } = lazyService(() => import('../../../services/workflow/workflow-consults.service'));
+const { getWorkflowInstanceBeforeAudit, getWorkflowTaskBeforeAudit } = lazyService(
+  () => import('../../../services/workflow/workflow-instances.service'),
+);
+const { listInstanceComments, addInstanceComment } = lazyService(
+  () => import('../../../services/workflow/workflow-comments.service'),
+);
+const { createConsult, replyConsult, listMyConsults, getConsultInstanceIdForAudit } = lazyService(
+  () => import('../../../services/workflow/workflow-consults.service'),
+);
 
 export const listCommentsRoute = defineContractRoute(workflowInstanceContract.comments, {
   handler: async (c) => c.json(okBody(await listInstanceComments(c.req.valid('param').id)), 200),
 });
 
 export const addCommentRoute = defineContractRoute(workflowInstanceContract.addComment, {
-  handler: async (c) => c.json(okBody(await addInstanceComment(c.req.valid('param').id, c.req.valid('json')), '已评论'), 200),
+  handler: async (c) =>
+    c.json(okBody(await addInstanceComment(c.req.valid('param').id, c.req.valid('json')), '已评论'), 200),
 });
 
 export const consultRoute = defineContractRoute(workflowTaskContract.consult, {

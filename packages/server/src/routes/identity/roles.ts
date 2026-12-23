@@ -7,7 +7,18 @@ import { defineScopeMembersRoute } from './_scope-members';
 
 import { mountCrud } from '../_crud';
 import { lazyService } from '../../lib/lazy-service';
-const { listAllRoles, listRoles, getRole, createRole, updateRole, deleteRole, assignRoleMenus, getRoleUsers, assignRoleUsers, getRoleBeforeAudit } = lazyService(() => import('../../services/identity/roles.service'));
+const {
+  listAllRoles,
+  listRoles,
+  getRole,
+  createRole,
+  updateRole,
+  deleteRole,
+  assignRoleMenus,
+  getRoleUsers,
+  assignRoleUsers,
+  getRoleBeforeAudit,
+} = lazyService(() => import('../../services/identity/roles.service'));
 
 const memberPreviewRoute = defineScopeMembersRoute({
   op: roleContract.memberPreview,
@@ -45,7 +56,9 @@ const assignUsersRoute = defineContractRoute(roleContract.assignUsers, {
   },
 });
 
-mountCrud(rolesRouter, roleContract,
+mountCrud(
+  rolesRouter,
+  roleContract,
   { list: listRoles, get: getRole, create: createRole, update: updateRole, remove: deleteRole },
   { responses: { remove: conflictResponse } },
   [allRoute, assignMenusRoute, getUsersRoute, assignUsersRoute, memberPreviewRoute],

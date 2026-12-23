@@ -1,5 +1,21 @@
-import type { ReportAclRole, ReportEnvironment, ReportEnvironmentPromotion, ReportFolder, ReportFolderTreeNode, ReportMetric, ReportPublishApproval, ReportResourceAcl, ReportResourceTransfer, ReportResourceType } from '@zenith/shared/report';
-import { reportEnvironmentContract, reportFolderContract, reportGovernanceContract, reportMetricContract } from '@zenith/shared/report';
+import type {
+  ReportAclRole,
+  ReportEnvironment,
+  ReportEnvironmentPromotion,
+  ReportFolder,
+  ReportFolderTreeNode,
+  ReportMetric,
+  ReportPublishApproval,
+  ReportResourceAcl,
+  ReportResourceTransfer,
+  ReportResourceType,
+} from '@zenith/shared/report';
+import {
+  reportEnvironmentContract,
+  reportFolderContract,
+  reportGovernanceContract,
+  reportMetricContract,
+} from '@zenith/shared/report';
 import {
   mockReportDashboards,
   mockReportDatasets,
@@ -38,13 +54,20 @@ type MutableResource = {
 
 function resourceList(type: ReportResourceType): MutableResource[] {
   switch (type) {
-    case 'datasource': return mockReportDatasources;
-    case 'dataset': return mockReportDatasets;
-    case 'dashboard': return mockReportDashboards;
-    case 'metric': return mockReportMetrics;
-    case 'print_template': return mockReportPrintTemplates;
-    case 'fill_template': return mockReportFillTemplates;
-    case 'asset_template': return mockReportAssetTemplates;
+    case 'datasource':
+      return mockReportDatasources;
+    case 'dataset':
+      return mockReportDatasets;
+    case 'dashboard':
+      return mockReportDashboards;
+    case 'metric':
+      return mockReportMetrics;
+    case 'print_template':
+      return mockReportPrintTemplates;
+    case 'fill_template':
+      return mockReportFillTemplates;
+    case 'asset_template':
+      return mockReportAssetTemplates;
   }
 }
 
@@ -56,14 +79,15 @@ function folderTree(resourceType?: ReportResourceType): ReportFolderTreeNode[] {
   const rows = mockReportFolders
     .filter((folder) => (!resourceType || folder.resourceType === resourceType) && folder.status === 'enabled')
     .sort((a, b) => a.sort - b.sort || a.id - b.id);
-  const build = (parentId: number | null): ReportFolderTreeNode[] => rows
-    .filter((folder) => folder.parentId === parentId)
-    .map((folder) => ({
-      ...folder,
-      ownerName: folder.ownerId === DEMO_USER_ID ? DEMO_USER_NAME : null,
-      resourceCount: resourceList(folder.resourceType).filter((resource) => resource.folderId === folder.id).length,
-      children: build(folder.id),
-    }));
+  const build = (parentId: number | null): ReportFolderTreeNode[] =>
+    rows
+      .filter((folder) => folder.parentId === parentId)
+      .map((folder) => ({
+        ...folder,
+        ownerName: folder.ownerId === DEMO_USER_ID ? DEMO_USER_NAME : null,
+        resourceCount: resourceList(folder.resourceType).filter((resource) => resource.folderId === folder.id).length,
+        children: build(folder.id),
+      }));
   return build(null);
 }
 
@@ -87,20 +111,24 @@ function hasAccess(resourceType: ReportResourceType, resourceId: number, require
   const resource = findResource(resourceType, resourceId);
   if (!resource) return false;
   if (resource.ownerId == null || resource.ownerId === DEMO_USER_ID) return true;
-  return mockReportResourceAcls.some((acl) =>
-    acl.resourceType === resourceType
-    && acl.resourceId === resourceId
-    && acl.subjectType === 'user'
-    && acl.subjectId === DEMO_USER_ID
-    && roleAllows(acl.role, requiredRole)
-    && (!acl.expiresAt || acl.expiresAt >= mockDateTime()));
+  return mockReportResourceAcls.some(
+    (acl) =>
+      acl.resourceType === resourceType &&
+      acl.resourceId === resourceId &&
+      acl.subjectType === 'user' &&
+      acl.subjectId === DEMO_USER_ID &&
+      roleAllows(acl.role, requiredRole) &&
+      (!acl.expiresAt || acl.expiresAt >= mockDateTime()),
+  );
 }
 
 function filterGovernance<T extends { resourceType: ReportResourceType; status: string }>(
   source: T[],
   query: { resourceType?: ReportResourceType; status?: string },
 ) {
-  return source.filter((item) => matchesFilter(item.resourceType, query.resourceType) && matchesFilter(item.status, query.status));
+  return source.filter(
+    (item) => matchesFilter(item.resourceType, query.resourceType) && matchesFilter(item.status, query.status),
+  );
 }
 
 /** 指标发布 / 废弃：修订号匹配后推进生命周期 */
@@ -112,9 +140,16 @@ function transitionMetric(metric: ReportMetric, action: 'publish' | 'deprecate',
     metric.publishedAt = metric.updatedAt;
     metric.publishedBy = DEMO_USER_ID;
     metric.publishedSnapshot = {
-      code: metric.code, name: metric.name, type: metric.type, datasetId: metric.datasetId,
-      sourceField: metric.sourceField, formula: metric.formula, aggregate: metric.aggregate,
-      dimensions: metric.dimensions, unit: metric.unit, format: metric.format,
+      code: metric.code,
+      name: metric.name,
+      type: metric.type,
+      datasetId: metric.datasetId,
+      sourceField: metric.sourceField,
+      formula: metric.formula,
+      aggregate: metric.aggregate,
+      dimensions: metric.dimensions,
+      unit: metric.unit,
+      format: metric.format,
     };
   } else {
     metric.lifecycleStatus = 'deprecated';
@@ -137,11 +172,16 @@ export const reportPlatformHandlers = [
 
   mock(reportFolderContract.detail, ({ params, ok }) => {
     const folder = mockReportFolders.find((item) => item.id === params.id);
-    return folder ? ok({ ...folder, ownerName: folder.ownerId === DEMO_USER_ID ? DEMO_USER_NAME : null }) : notFound('资源目录不存在', { status: 404 });
+    return folder
+      ? ok({ ...folder, ownerName: folder.ownerId === DEMO_USER_ID ? DEMO_USER_NAME : null })
+      : notFound('资源目录不存在', { status: 404 });
   }),
 
   mock(reportFolderContract.create, ({ body, ok }) => {
-    if (body.parentId && !mockReportFolders.some((item) => item.id === body.parentId && item.resourceType === body.resourceType)) {
+    if (
+      body.parentId &&
+      !mockReportFolders.some((item) => item.id === body.parentId && item.resourceType === body.resourceType)
+    ) {
       return badRequest('父目录不存在或资源类型不一致', { status: 400 });
     }
     const now = mockDateTime();
@@ -173,7 +213,8 @@ export const reportPlatformHandlers = [
     const folder = requireItem(mockReportFolders, params.id, '资源目录不存在', { status: 404 });
     if (body.parentId === folder.id) return badRequest('目录不能移动到自身', { status: 400 });
     const parent = body.parentId ? mockReportFolders.find((item) => item.id === body.parentId) : null;
-    if (body.parentId && (!parent || parent.resourceType !== folder.resourceType)) return badRequest('目标父目录不存在或资源类型不一致', { status: 400 });
+    if (body.parentId && (!parent || parent.resourceType !== folder.resourceType))
+      return badRequest('目标父目录不存在或资源类型不一致', { status: 400 });
     folder.parentId = body.parentId;
     folder.sort = body.sort ?? folder.sort;
     folder.updatedAt = mockDateTime();
@@ -182,7 +223,10 @@ export const reportPlatformHandlers = [
 
   mock(reportFolderContract.remove, ({ params, ok }) => {
     const row = requireItem(mockReportFolders, params.id, '资源目录不存在', { status: 404 });
-    if (mockReportFolders.some((item) => item.parentId === params.id) || resourceList(row.resourceType).some((item) => item.folderId === params.id)) {
+    if (
+      mockReportFolders.some((item) => item.parentId === params.id) ||
+      resourceList(row.resourceType).some((item) => item.folderId === params.id)
+    ) {
       return conflict('目录非空，不能删除', { status: 409 });
     }
     removeByIds(mockReportFolders, [params.id]);
@@ -193,18 +237,28 @@ export const reportPlatformHandlers = [
     const list = filterByKeyword(mockReportMetrics, query.keyword, [(item) => item.name, (item) => item.code])
       .filter((item) => matchesFilter(item.lifecycleStatus, query.status))
       .slice(0, query.limit)
-      .map((item) => ({ id: item.id, name: item.name, code: item.code, status: item.lifecycleStatus, datasetId: item.datasetId, type: 'metric' as const }));
+      .map((item) => ({
+        id: item.id,
+        name: item.name,
+        code: item.code,
+        status: item.lifecycleStatus,
+        datasetId: item.datasetId,
+        type: 'metric' as const,
+      }));
     return ok(list);
   }),
 
   mock(reportMetricContract.list, ({ query, ok, paginate }) => {
-    const list = mockReportMetrics.filter((item) =>
-      includesKeyword(query.keyword, item.name, item.code)
-      && matchesFilter(item.datasetId, query.datasetId)
-      && matchesFilter(item.folderId, query.folderId)
-      && matchesFilter(item.ownerId, query.ownerId)
-      && matchesFilter(item.type, query.type)
-      && matchesFilter(item.lifecycleStatus, query.status))
+    const list = mockReportMetrics
+      .filter(
+        (item) =>
+          includesKeyword(query.keyword, item.name, item.code) &&
+          matchesFilter(item.datasetId, query.datasetId) &&
+          matchesFilter(item.folderId, query.folderId) &&
+          matchesFilter(item.ownerId, query.ownerId) &&
+          matchesFilter(item.type, query.type) &&
+          matchesFilter(item.lifecycleStatus, query.status),
+      )
       .map(metricView);
     const sortBy = query.sortBy;
     if (sortBy) {
@@ -215,7 +269,11 @@ export const reportPlatformHandlers = [
         if (va == null && vb == null) return b.id - a.id;
         if (va == null) return 1;
         if (vb == null) return -1;
-        return direction * (typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb))) || b.id - a.id;
+        return (
+          direction *
+            (typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb))) ||
+          b.id - a.id
+        );
       });
     }
     return ok(paginate(list));
@@ -276,9 +334,10 @@ export const reportPlatformHandlers = [
     const metric = requireItem(mockReportMetrics, params.id, '指标不存在', { status: 404 });
     const data = getMockDatasetData(metric.datasetId);
     const values = data.rows.map((row) => Number(row[metric.sourceField ?? 'value'] ?? 0)).filter(Number.isFinite);
-    const value = metric.aggregate === 'avg'
-      ? values.reduce((sum, item) => sum + item, 0) / Math.max(values.length, 1)
-      : values.reduce((sum, item) => sum + item, 0);
+    const value =
+      metric.aggregate === 'avg'
+        ? values.reduce((sum, item) => sum + item, 0) / Math.max(values.length, 1)
+        : values.reduce((sum, item) => sum + item, 0);
     return ok({
       metricId: metric.id,
       code: metric.code,
@@ -301,16 +360,19 @@ export const reportPlatformHandlers = [
   }),
 
   mock(reportGovernanceContract.acls, ({ query, ok }) => {
-    const list = mockReportResourceAcls.filter((item) =>
-      item.resourceType === query.resourceType
-      && item.resourceId === query.resourceId
-      && item.inheritFromFolder === query.inheritFromFolder);
+    const list = mockReportResourceAcls.filter(
+      (item) =>
+        item.resourceType === query.resourceType &&
+        item.resourceId === query.resourceId &&
+        item.inheritFromFolder === query.inheritFromFolder,
+    );
     return ok(list);
   }),
 
   mock(reportGovernanceContract.grantAcl, ({ body, ok }) => {
     if (!findResource(body.resourceType, body.resourceId)) return notFound('资源不存在', { status: 404 });
-    if (!hasAccess(body.resourceType, body.resourceId, 'owner')) return forbidden('仅资源所有者可授权', { status: 403 });
+    if (!hasAccess(body.resourceType, body.resourceId, 'owner'))
+      return forbidden('仅资源所有者可授权', { status: 403 });
     const now = mockDateTime();
     const acl: ReportResourceAcl = {
       ...body,
@@ -340,10 +402,12 @@ export const reportPlatformHandlers = [
   }),
 
   mock(reportGovernanceContract.checkAccess, ({ body, ok }) =>
-    ok({ allowed: hasAccess(body.resourceType, body.resourceId, body.requiredRole), requiredRole: body.requiredRole })),
+    ok({ allowed: hasAccess(body.resourceType, body.resourceId, body.requiredRole), requiredRole: body.requiredRole }),
+  ),
 
   mock(reportGovernanceContract.approvals, ({ query, ok, paginate }) =>
-    ok(paginate(filterGovernance(mockReportPublishApprovals, query)))),
+    ok(paginate(filterGovernance(mockReportPublishApprovals, query))),
+  ),
 
   mock(reportGovernanceContract.createApproval, ({ body, ok }) => {
     const resource = findResource(body.resourceType, body.resourceId);
@@ -386,7 +450,8 @@ export const reportPlatformHandlers = [
 
   mock(reportGovernanceContract.cancelApproval, ({ params, body, ok }) => {
     const approval = requireItem(mockReportPublishApprovals, params.id, '审批不存在', { status: 404 });
-    if (approval.status !== 'pending' || approval.requestedBy !== DEMO_USER_ID) return forbidden('不能取消该审批', { status: 403 });
+    if (approval.status !== 'pending' || approval.requestedBy !== DEMO_USER_ID)
+      return forbidden('不能取消该审批', { status: 403 });
     approval.status = 'cancelled';
     approval.decisionNote = body.reason ?? null;
     approval.updatedAt = mockDateTime();
@@ -394,12 +459,14 @@ export const reportPlatformHandlers = [
   }),
 
   mock(reportGovernanceContract.transfers, ({ query, ok, paginate }) =>
-    ok(paginate(filterGovernance(mockReportResourceTransfers, query)))),
+    ok(paginate(filterGovernance(mockReportResourceTransfers, query))),
+  ),
 
   mock(reportGovernanceContract.createTransfer, ({ body, ok }) => {
     const resource = findResource(body.resourceType, body.resourceId);
     if (!resource) return notFound('资源不存在', { status: 404 });
-    if (!hasAccess(body.resourceType, body.resourceId, 'owner')) return forbidden('仅资源所有者可转移', { status: 403 });
+    if (!hasAccess(body.resourceType, body.resourceId, 'owner'))
+      return forbidden('仅资源所有者可转移', { status: 403 });
     const now = mockDateTime();
     const transfer: ReportResourceTransfer = {
       ...body,
@@ -444,7 +511,8 @@ export const reportPlatformHandlers = [
 
   mock(reportGovernanceContract.cancelTransfer, ({ params, body, ok }) => {
     const transfer = requireItem(mockReportResourceTransfers, params.id, '转移申请不存在', { status: 404 });
-    if (transfer.status !== 'pending' || transfer.requestedBy !== DEMO_USER_ID) return forbidden('不能取消该转移申请', { status: 403 });
+    if (transfer.status !== 'pending' || transfer.requestedBy !== DEMO_USER_ID)
+      return forbidden('不能取消该转移申请', { status: 403 });
     transfer.status = 'cancelled';
     transfer.decisionNote = body.reason ?? null;
     transfer.updatedAt = mockDateTime();
@@ -454,8 +522,12 @@ export const reportPlatformHandlers = [
   mock(reportEnvironmentContract.list, ({ ok }) => ok(mockReportEnvironments)),
 
   mock(reportEnvironmentContract.create, ({ body, ok }) => {
-    if (mockReportEnvironments.some((item) => item.code === body.code)) return conflict('环境编码已存在', { status: 409 });
-    if (body.isDefault) mockReportEnvironments.forEach((item) => { item.isDefault = false; });
+    if (mockReportEnvironments.some((item) => item.code === body.code))
+      return conflict('环境编码已存在', { status: 409 });
+    if (body.isDefault)
+      mockReportEnvironments.forEach((item) => {
+        item.isDefault = false;
+      });
     const now = mockDateTime();
     const environment: ReportEnvironment = {
       ...body,
@@ -472,7 +544,10 @@ export const reportPlatformHandlers = [
 
   mock(reportEnvironmentContract.update, ({ params, body, ok }) => {
     const environment = requireItem(mockReportEnvironments, params.id, '环境不存在', { status: 404 });
-    if (body.isDefault) mockReportEnvironments.forEach((item) => { item.isDefault = item.id === environment.id; });
+    if (body.isDefault)
+      mockReportEnvironments.forEach((item) => {
+        item.isDefault = item.id === environment.id;
+      });
     Object.assign(environment, body, { updatedBy: DEMO_USER_ID, updatedAt: mockDateTime() });
     return ok(environment, '更新成功');
   }),
@@ -485,9 +560,9 @@ export const reportPlatformHandlers = [
   }),
 
   mock(reportEnvironmentContract.promotions, ({ query, ok, paginate }) => {
-    const list = mockReportPromotions.filter((item) =>
-      matchesFilter(item.resourceType, query.resourceType)
-      && matchesFilter(item.status, query.status));
+    const list = mockReportPromotions.filter(
+      (item) => matchesFilter(item.resourceType, query.resourceType) && matchesFilter(item.status, query.status),
+    );
     return ok(paginate(list));
   }),
 

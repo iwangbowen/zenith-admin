@@ -11,8 +11,11 @@ import { HTTPException } from 'hono/http-exception';
 
 async function findEnterpriseLoginTenant(tenantCode?: string | null): Promise<number | null | undefined> {
   if (!tenantCode) return null;
-  const [tenant] = await db.select({ id: tenants.id, status: tenants.status, expireAt: tenants.expireAt })
-    .from(tenants).where(eq(tenants.code, tenantCode)).limit(1);
+  const [tenant] = await db
+    .select({ id: tenants.id, status: tenants.status, expireAt: tenants.expireAt })
+    .from(tenants)
+    .where(eq(tenants.code, tenantCode))
+    .limit(1);
   return tenant && isTenantActive(tenant) ? tenant.id : undefined;
 }
 
@@ -28,10 +31,12 @@ export async function discoverEnterpriseIdentityProviders(tenantCode?: string | 
       type: tenantIdentityProviders.type,
     })
     .from(tenantIdentityProviders)
-    .where(and(
-      eq(tenantIdentityProviders.status, 'enabled'),
-      exactTenantCondition(tenantIdentityProviders.tenantId, tenantId),
-    ))
+    .where(
+      and(
+        eq(tenantIdentityProviders.status, 'enabled'),
+        exactTenantCondition(tenantIdentityProviders.tenantId, tenantId),
+      ),
+    )
     .orderBy(tenantIdentityProviders.id);
   return { tenantCode: tenantCode ?? null, providers: rows };
 }
@@ -45,10 +50,13 @@ export function assertProviderUsable(row: ProviderRow): ProviderRow {
 
 /** 按登录状态或同步源的租户归属加载可用身份源。 */
 export async function getUsableProvider(id: number, tenantId: number | null) {
-  const row = requireRow(await db.query.tenantIdentityProviders.findFirst({
-    where: and(eq(tenantIdentityProviders.id, id), exactTenantCondition(tenantIdentityProviders.tenantId, tenantId)),
-    with: { tenant: { columns: { name: true, code: true, status: true, expireAt: true } } },
-  }), '身份源不存在');
+  const row = requireRow(
+    await db.query.tenantIdentityProviders.findFirst({
+      where: and(eq(tenantIdentityProviders.id, id), exactTenantCondition(tenantIdentityProviders.tenantId, tenantId)),
+      with: { tenant: { columns: { name: true, code: true, status: true, expireAt: true } } },
+    }),
+    '身份源不存在',
+  );
   return assertProviderUsable(row);
 }
 

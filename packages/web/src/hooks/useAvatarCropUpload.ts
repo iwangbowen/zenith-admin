@@ -77,7 +77,9 @@ export function useAvatarCropUpload({ onUploaded, uploadBlob, maxSizeMB = 2 }: U
     cropperProps: {
       file: cropFile,
       onCancel: () => setCropFile(null),
-      onConfirm: (blob: Blob) => { void handleCropConfirm(blob); },
+      onConfirm: (blob: Blob) => {
+        void handleCropConfirm(blob);
+      },
     },
   };
 }

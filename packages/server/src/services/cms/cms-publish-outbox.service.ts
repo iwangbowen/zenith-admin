@@ -19,11 +19,19 @@ import { stageCmsConfigurationDraft } from './cms-configuration-drafts.service';
 const SYSTEM_USER = { userId: 1, username: 'admin', roles: ['super_admin'], tenantId: null };
 const transactionPublicRevisions = new WeakMap<object, Map<number, number>>();
 
-async function publicRevisionForOutbox(executor: DbTransaction, siteId: number, bump: boolean, fallback: number): Promise<number> {
+async function publicRevisionForOutbox(
+  executor: DbTransaction,
+  siteId: number,
+  bump: boolean,
+  fallback: number,
+): Promise<number> {
   if (!bump) {
     if (typeof executor.select === 'function') {
-      const [site] = await executor.select({ revision: cmsSites.publicRevision }).from(cmsSites)
-        .where(eq(cmsSites.id, siteId)).limit(1);
+      const [site] = await executor
+        .select({ revision: cmsSites.publicRevision })
+        .from(cmsSites)
+        .where(eq(cmsSites.id, siteId))
+        .limit(1);
       return site?.revision ?? fallback;
     }
     return fallback;
@@ -60,12 +68,18 @@ async function insertCmsPublishOutboxInExecutor(
   if (typeof executor.execute === 'function') await acquireCmsSitePublishLock(executor, input.siteId);
   if (typeof executor.select === 'function') {
     const actor = currentUserOrNull() ?? SYSTEM_USER;
-    const [existing] = await executor.select().from(asyncTasks).where(and(
-      eq(asyncTasks.taskType, 'cms-publish-build'),
-      eq(asyncTasks.createdBy, actor.userId),
-      isNull(asyncTasks.tenantId),
-      eq(asyncTasks.idempotencyKey, idempotencyKey),
-    )).limit(1);
+    const [existing] = await executor
+      .select()
+      .from(asyncTasks)
+      .where(
+        and(
+          eq(asyncTasks.taskType, 'cms-publish-build'),
+          eq(asyncTasks.createdBy, actor.userId),
+          isNull(asyncTasks.tenantId),
+          eq(asyncTasks.idempotencyKey, idempotencyKey),
+        ),
+      )
+      .limit(1);
     if (existing) return mapAsyncTask(existing);
   }
   const publicRevision = await publicRevisionForOutbox(
@@ -76,7 +90,11 @@ async function insertCmsPublishOutboxInExecutor(
   );
   const fencedInput: CmsPublishSubmitInput = { ...input, expectedPublicRevision: publicRevision };
   const configuration = await captureCmsConfiguration(executor, input.siteId, cmsConfigurationSelection(input));
-  const [generation] = await executor.select().from(cmsSiteGenerations).where(eq(cmsSiteGenerations.siteId, input.siteId)).limit(1);
+  const [generation] = await executor
+    .select()
+    .from(cmsSiteGenerations)
+    .where(eq(cmsSiteGenerations.siteId, input.siteId))
+    .limit(1);
   const capture = { ...configuration, baseGenerationId: generation?.activeGenerationId ?? null };
   const draft = configuration.items.length ? await stageCmsConfigurationDraft(executor, input.siteId, capture) : null;
   const row = await persistAsyncTask(executor, {
@@ -100,9 +118,8 @@ export async function insertCmsPublishOutbox(
   eventKey: string,
 ): Promise<AsyncTask> {
   const actor = currentUserOrNull() ?? SYSTEM_USER;
-  return runWithCurrentUser(
-    { ...actor, tenantId: null, viewingTenantId: undefined },
-    () => insertCmsPublishOutboxInExecutor(executor, input, eventKey),
+  return runWithCurrentUser({ ...actor, tenantId: null, viewingTenantId: undefined }, () =>
+    insertCmsPublishOutboxInExecutor(executor, input, eventKey),
   );
 }
 
@@ -110,9 +127,13 @@ export async function enqueueCmsPublishOutboxes(tasks: readonly AsyncTask[], sou
   // Invalidate dynamic/meta Redis entries immediately after the surrounding
   // transaction commits. File generation remains asynchronous, but a request
   // must never serve a cached pre-revision page while it waits in the queue.
-  const siteIds = [...new Set(tasks
-    .map((task) => task.payload?.siteId)
-    .filter((siteId): siteId is number => typeof siteId === 'number' && Number.isInteger(siteId) && siteId > 0))];
+  const siteIds = [
+    ...new Set(
+      tasks
+        .map((task) => task.payload?.siteId)
+        .filter((siteId): siteId is number => typeof siteId === 'number' && Number.isInteger(siteId) && siteId > 0),
+    ),
+  ];
   await import('./cms-sites.service').then(({ invalidateSiteCache }) => invalidateSiteCache());
   await Promise.all(siteIds.map((siteId) => invalidateCmsSiteCaches(siteId)));
   for (const task of tasks) {
@@ -128,10 +149,14 @@ export async function insertCmsSiteRefsRebuildOutbox(
   reason: string,
   eventKey: string,
 ): Promise<AsyncTask> {
-  return insertCmsPublishOutbox(tx, {
-    siteId: site.id,
-    targetType: 'site',
-    ...await cmsSiteFencePayload(tx, site),
-    reason,
-  }, eventKey);
+  return insertCmsPublishOutbox(
+    tx,
+    {
+      siteId: site.id,
+      targetType: 'site',
+      ...(await cmsSiteFencePayload(tx, site)),
+      reason,
+    },
+    eventKey,
+  );
 }

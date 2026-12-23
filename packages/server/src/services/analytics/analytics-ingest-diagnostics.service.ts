@@ -15,7 +15,12 @@ import {
   userEvents,
 } from '../../db/schema';
 import { analyticsContract } from '@zenith/shared/analytics';
-import type { AnalyticsIngestReceipt, AnalyticsEnvironment, AnalyticsEventSource, TrackEventInput } from '@zenith/shared/analytics';
+import type {
+  AnalyticsIngestReceipt,
+  AnalyticsEnvironment,
+  AnalyticsEventSource,
+  TrackEventInput,
+} from '@zenith/shared/analytics';
 import { isAnalyticsTestEvent } from '@zenith/shared/analytics';
 import type { QueryOutputOf } from '@zenith/shared/core';
 import { buildListResult } from '../../lib/list-query';
@@ -146,115 +151,125 @@ export async function recordIngestDiagnostics(ctx: IngestDiagnosticsContext): Pr
 
   const statDate = formatDate(ctx.receivedAt);
   await Promise.all([
-    ...[...groups.values()].map((group) => db
-      .insert(analyticsIngestDaily)
-      .values({
-        tenantId: group.tenantId,
-        statDate,
-        siteId: group.siteId,
-        appId: group.appId,
-        environment: group.environment,
-        source: group.source,
-        isTest: group.isTest,
-        received: group.received,
-        inserted: group.inserted,
-        duplicate: group.duplicate,
-        rejected: group.rejected,
-        latencyCount: group.latencyCount,
-        latencySumMs: group.latencySumMs,
-        latencyMaxMs: group.latencyMaxMs,
-        lastReceivedAt: group.lastReceivedAt,
-      })
-      .onConflictDoUpdate({
-        target: [
-          analyticsIngestDaily.tenantId,
-          analyticsIngestDaily.statDate,
-          analyticsIngestDaily.siteId,
-          analyticsIngestDaily.appId,
-          analyticsIngestDaily.environment,
-          analyticsIngestDaily.source,
-          analyticsIngestDaily.isTest,
-        ],
-        set: {
-          received: sql`${analyticsIngestDaily.received} + excluded.received`,
-          inserted: sql`${analyticsIngestDaily.inserted} + excluded.inserted`,
-          duplicate: sql`${analyticsIngestDaily.duplicate} + excluded.duplicate`,
-          rejected: sql`${analyticsIngestDaily.rejected} + excluded.rejected`,
-          latencyCount: sql`${analyticsIngestDaily.latencyCount} + excluded.latency_count`,
-          latencySumMs: sql`${analyticsIngestDaily.latencySumMs} + excluded.latency_sum_ms`,
-          latencyMaxMs: sql`GREATEST(${analyticsIngestDaily.latencyMaxMs}, excluded.latency_max_ms)`,
-          lastReceivedAt: sql`GREATEST(${analyticsIngestDaily.lastReceivedAt}, excluded.last_received_at)`,
-          updatedAt: new Date(),
-        },
-      })),
-    ...[...groups.values()].flatMap((group) => [...group.reasons].map(([reason, count]) => db
-      .insert(analyticsIngestRejectionDaily)
-      .values({
-        tenantId: group.tenantId,
-        statDate,
-        siteId: group.siteId,
-        appId: group.appId,
-        environment: group.environment,
-        source: group.source,
-        isTest: group.isTest,
-        reason,
-        count,
-        lastReceivedAt: group.lastReceivedAt,
-      })
-      .onConflictDoUpdate({
-        target: [
-          analyticsIngestRejectionDaily.tenantId,
-          analyticsIngestRejectionDaily.statDate,
-          analyticsIngestRejectionDaily.siteId,
-          analyticsIngestRejectionDaily.appId,
-          analyticsIngestRejectionDaily.environment,
-          analyticsIngestRejectionDaily.source,
-          analyticsIngestRejectionDaily.isTest,
-          analyticsIngestRejectionDaily.reason,
-        ],
-        set: {
-          count: sql`${analyticsIngestRejectionDaily.count} + excluded.count`,
-          lastReceivedAt: sql`GREATEST(${analyticsIngestRejectionDaily.lastReceivedAt}, excluded.last_received_at)`,
-          updatedAt: new Date(),
-        },
-      }))),
-    receipts.length === 0 ? Promise.resolve() : db
-      .insert(analyticsIngestReceipts)
-      .values(receipts.map((receipt) => ({
-        tenantId: ctx.tenantId ?? ctx.site?.tenantId ?? 0,
-        eventId: receipt.eventId,
-        status: receipt.status,
-        reason: receipt.reason,
-        eventName: receipt.raw?.eventName ?? receipt.raw?.eventType ?? null,
-        siteId: ctx.site?.id ?? null,
-        appId: receipt.key.appId,
-        environment: receipt.key.environment,
-        source: receipt.key.source,
-        sdkVersion: receipt.raw?.sdkVersion ?? null,
-        isTest: receipt.key.isTest,
-        clientTimestamp: receipt.raw?.ts ? new Date(receipt.raw.ts) : null,
-        latencyMs: receipt.latencyMs,
-        firstReceivedAt: ctx.receivedAt,
-        lastReceivedAt: ctx.receivedAt,
-      })))
-      .onConflictDoUpdate({
-        target: [analyticsIngestReceipts.tenantId, analyticsIngestReceipts.eventId],
-        set: {
-          status: sql`excluded.status`,
-          reason: sql`excluded.reason`,
-          eventName: sql`excluded.event_name`,
-          appId: sql`excluded.app_id`,
-          environment: sql`excluded.environment`,
-          source: sql`excluded.source`,
-          sdkVersion: sql`excluded.sdk_version`,
-          isTest: sql`excluded.is_test`,
-          clientTimestamp: sql`excluded.client_timestamp`,
-          latencyMs: sql`excluded.latency_ms`,
-          attempts: sql`${analyticsIngestReceipts.attempts} + 1`,
-          lastReceivedAt: sql`excluded.last_received_at`,
-          updatedAt: new Date(),
-        },
-      }),
+    ...[...groups.values()].map((group) =>
+      db
+        .insert(analyticsIngestDaily)
+        .values({
+          tenantId: group.tenantId,
+          statDate,
+          siteId: group.siteId,
+          appId: group.appId,
+          environment: group.environment,
+          source: group.source,
+          isTest: group.isTest,
+          received: group.received,
+          inserted: group.inserted,
+          duplicate: group.duplicate,
+          rejected: group.rejected,
+          latencyCount: group.latencyCount,
+          latencySumMs: group.latencySumMs,
+          latencyMaxMs: group.latencyMaxMs,
+          lastReceivedAt: group.lastReceivedAt,
+        })
+        .onConflictDoUpdate({
+          target: [
+            analyticsIngestDaily.tenantId,
+            analyticsIngestDaily.statDate,
+            analyticsIngestDaily.siteId,
+            analyticsIngestDaily.appId,
+            analyticsIngestDaily.environment,
+            analyticsIngestDaily.source,
+            analyticsIngestDaily.isTest,
+          ],
+          set: {
+            received: sql`${analyticsIngestDaily.received} + excluded.received`,
+            inserted: sql`${analyticsIngestDaily.inserted} + excluded.inserted`,
+            duplicate: sql`${analyticsIngestDaily.duplicate} + excluded.duplicate`,
+            rejected: sql`${analyticsIngestDaily.rejected} + excluded.rejected`,
+            latencyCount: sql`${analyticsIngestDaily.latencyCount} + excluded.latency_count`,
+            latencySumMs: sql`${analyticsIngestDaily.latencySumMs} + excluded.latency_sum_ms`,
+            latencyMaxMs: sql`GREATEST(${analyticsIngestDaily.latencyMaxMs}, excluded.latency_max_ms)`,
+            lastReceivedAt: sql`GREATEST(${analyticsIngestDaily.lastReceivedAt}, excluded.last_received_at)`,
+            updatedAt: new Date(),
+          },
+        }),
+    ),
+    ...[...groups.values()].flatMap((group) =>
+      [...group.reasons].map(([reason, count]) =>
+        db
+          .insert(analyticsIngestRejectionDaily)
+          .values({
+            tenantId: group.tenantId,
+            statDate,
+            siteId: group.siteId,
+            appId: group.appId,
+            environment: group.environment,
+            source: group.source,
+            isTest: group.isTest,
+            reason,
+            count,
+            lastReceivedAt: group.lastReceivedAt,
+          })
+          .onConflictDoUpdate({
+            target: [
+              analyticsIngestRejectionDaily.tenantId,
+              analyticsIngestRejectionDaily.statDate,
+              analyticsIngestRejectionDaily.siteId,
+              analyticsIngestRejectionDaily.appId,
+              analyticsIngestRejectionDaily.environment,
+              analyticsIngestRejectionDaily.source,
+              analyticsIngestRejectionDaily.isTest,
+              analyticsIngestRejectionDaily.reason,
+            ],
+            set: {
+              count: sql`${analyticsIngestRejectionDaily.count} + excluded.count`,
+              lastReceivedAt: sql`GREATEST(${analyticsIngestRejectionDaily.lastReceivedAt}, excluded.last_received_at)`,
+              updatedAt: new Date(),
+            },
+          }),
+      ),
+    ),
+    receipts.length === 0
+      ? Promise.resolve()
+      : db
+          .insert(analyticsIngestReceipts)
+          .values(
+            receipts.map((receipt) => ({
+              tenantId: ctx.tenantId ?? ctx.site?.tenantId ?? 0,
+              eventId: receipt.eventId,
+              status: receipt.status,
+              reason: receipt.reason,
+              eventName: receipt.raw?.eventName ?? receipt.raw?.eventType ?? null,
+              siteId: ctx.site?.id ?? null,
+              appId: receipt.key.appId,
+              environment: receipt.key.environment,
+              source: receipt.key.source,
+              sdkVersion: receipt.raw?.sdkVersion ?? null,
+              isTest: receipt.key.isTest,
+              clientTimestamp: receipt.raw?.ts ? new Date(receipt.raw.ts) : null,
+              latencyMs: receipt.latencyMs,
+              firstReceivedAt: ctx.receivedAt,
+              lastReceivedAt: ctx.receivedAt,
+            })),
+          )
+          .onConflictDoUpdate({
+            target: [analyticsIngestReceipts.tenantId, analyticsIngestReceipts.eventId],
+            set: {
+              status: sql`excluded.status`,
+              reason: sql`excluded.reason`,
+              eventName: sql`excluded.event_name`,
+              appId: sql`excluded.app_id`,
+              environment: sql`excluded.environment`,
+              source: sql`excluded.source`,
+              sdkVersion: sql`excluded.sdk_version`,
+              isTest: sql`excluded.is_test`,
+              clientTimestamp: sql`excluded.client_timestamp`,
+              latencyMs: sql`excluded.latency_ms`,
+              attempts: sql`${analyticsIngestReceipts.attempts} + 1`,
+              lastReceivedAt: sql`excluded.last_received_at`,
+              updatedAt: new Date(),
+            },
+          }),
   ]);
 }
 
@@ -300,31 +315,35 @@ export async function getIngestDiagnostics(q: DiagnosticsQuery) {
   );
 
   const [summaryRows, series, breakdown, rejectionRows] = await Promise.all([
-    db.select({
-      received: sql<number>`COALESCE(SUM(${analyticsIngestDaily.received}), 0)::int`,
-      inserted: sql<number>`COALESCE(SUM(${analyticsIngestDaily.inserted}), 0)::int`,
-      duplicate: sql<number>`COALESCE(SUM(${analyticsIngestDaily.duplicate}), 0)::int`,
-      rejected: sql<number>`COALESCE(SUM(${analyticsIngestDaily.rejected}), 0)::int`,
-      latencyCount: sql<number>`COALESCE(SUM(${analyticsIngestDaily.latencyCount}), 0)::int`,
-      latencySumMs: sql<number>`COALESCE(SUM(${analyticsIngestDaily.latencySumMs}), 0)::bigint`,
-      latencyMaxMs: sql<number | null>`MAX(${analyticsIngestDaily.latencyMaxMs})`,
-      lastReceivedAt: sql<Date | null>`MAX(${analyticsIngestDaily.lastReceivedAt})`,
-    }).from(analyticsIngestDaily).where(where),
-    db.select({
-      statDate: analyticsIngestDaily.statDate,
-      siteId: analyticsIngestDaily.siteId,
-      appId: analyticsIngestDaily.appId,
-      environment: analyticsIngestDaily.environment,
-      source: analyticsIngestDaily.source,
-      isTest: analyticsIngestDaily.isTest,
-      received: sql<number>`SUM(${analyticsIngestDaily.received})::int`,
-      inserted: sql<number>`SUM(${analyticsIngestDaily.inserted})::int`,
-      duplicate: sql<number>`SUM(${analyticsIngestDaily.duplicate})::int`,
-      rejected: sql<number>`SUM(${analyticsIngestDaily.rejected})::int`,
-      latencyCount: sql<number>`SUM(${analyticsIngestDaily.latencyCount})::int`,
-      latencySumMs: sql<number>`SUM(${analyticsIngestDaily.latencySumMs})::bigint`,
-      latencyMaxMs: sql<number | null>`MAX(${analyticsIngestDaily.latencyMaxMs})`,
-    })
+    db
+      .select({
+        received: sql<number>`COALESCE(SUM(${analyticsIngestDaily.received}), 0)::int`,
+        inserted: sql<number>`COALESCE(SUM(${analyticsIngestDaily.inserted}), 0)::int`,
+        duplicate: sql<number>`COALESCE(SUM(${analyticsIngestDaily.duplicate}), 0)::int`,
+        rejected: sql<number>`COALESCE(SUM(${analyticsIngestDaily.rejected}), 0)::int`,
+        latencyCount: sql<number>`COALESCE(SUM(${analyticsIngestDaily.latencyCount}), 0)::int`,
+        latencySumMs: sql<number>`COALESCE(SUM(${analyticsIngestDaily.latencySumMs}), 0)::bigint`,
+        latencyMaxMs: sql<number | null>`MAX(${analyticsIngestDaily.latencyMaxMs})`,
+        lastReceivedAt: sql<Date | null>`MAX(${analyticsIngestDaily.lastReceivedAt})`,
+      })
+      .from(analyticsIngestDaily)
+      .where(where),
+    db
+      .select({
+        statDate: analyticsIngestDaily.statDate,
+        siteId: analyticsIngestDaily.siteId,
+        appId: analyticsIngestDaily.appId,
+        environment: analyticsIngestDaily.environment,
+        source: analyticsIngestDaily.source,
+        isTest: analyticsIngestDaily.isTest,
+        received: sql<number>`SUM(${analyticsIngestDaily.received})::int`,
+        inserted: sql<number>`SUM(${analyticsIngestDaily.inserted})::int`,
+        duplicate: sql<number>`SUM(${analyticsIngestDaily.duplicate})::int`,
+        rejected: sql<number>`SUM(${analyticsIngestDaily.rejected})::int`,
+        latencyCount: sql<number>`SUM(${analyticsIngestDaily.latencyCount})::int`,
+        latencySumMs: sql<number>`SUM(${analyticsIngestDaily.latencySumMs})::bigint`,
+        latencyMaxMs: sql<number | null>`MAX(${analyticsIngestDaily.latencyMaxMs})`,
+      })
       .from(analyticsIngestDaily)
       .where(where)
       .groupBy(
@@ -336,38 +355,42 @@ export async function getIngestDiagnostics(q: DiagnosticsQuery) {
         analyticsIngestDaily.isTest,
       )
       .orderBy(analyticsIngestDaily.statDate),
-    db.select({
-      siteId: analyticsIngestDaily.siteId,
-      appId: analyticsIngestDaily.appId,
-      environment: analyticsIngestDaily.environment,
-      received: sql<number>`SUM(${analyticsIngestDaily.received})::int`,
-      inserted: sql<number>`SUM(${analyticsIngestDaily.inserted})::int`,
-      duplicate: sql<number>`SUM(${analyticsIngestDaily.duplicate})::int`,
-      rejected: sql<number>`SUM(${analyticsIngestDaily.rejected})::int`,
-      latencyCount: sql<number>`SUM(${analyticsIngestDaily.latencyCount})::int`,
-      latencySumMs: sql<number>`SUM(${analyticsIngestDaily.latencySumMs})::bigint`,
-      lastReceivedAt: sql<Date | null>`MAX(${analyticsIngestDaily.lastReceivedAt})`,
-    })
+    db
+      .select({
+        siteId: analyticsIngestDaily.siteId,
+        appId: analyticsIngestDaily.appId,
+        environment: analyticsIngestDaily.environment,
+        received: sql<number>`SUM(${analyticsIngestDaily.received})::int`,
+        inserted: sql<number>`SUM(${analyticsIngestDaily.inserted})::int`,
+        duplicate: sql<number>`SUM(${analyticsIngestDaily.duplicate})::int`,
+        rejected: sql<number>`SUM(${analyticsIngestDaily.rejected})::int`,
+        latencyCount: sql<number>`SUM(${analyticsIngestDaily.latencyCount})::int`,
+        latencySumMs: sql<number>`SUM(${analyticsIngestDaily.latencySumMs})::bigint`,
+        lastReceivedAt: sql<Date | null>`MAX(${analyticsIngestDaily.lastReceivedAt})`,
+      })
       .from(analyticsIngestDaily)
       .where(where)
       .groupBy(analyticsIngestDaily.siteId, analyticsIngestDaily.appId, analyticsIngestDaily.environment)
       .orderBy(desc(sql`SUM(${analyticsIngestDaily.received})`))
       .limit(50),
-    db.select({
-      reason: analyticsIngestRejectionDaily.reason,
-      count: sql<number>`SUM(${analyticsIngestRejectionDaily.count})::int`,
-      lastSeenAt: sql<Date | null>`MAX(${analyticsIngestRejectionDaily.lastReceivedAt})`,
-    })
+    db
+      .select({
+        reason: analyticsIngestRejectionDaily.reason,
+        count: sql<number>`SUM(${analyticsIngestRejectionDaily.count})::int`,
+        lastSeenAt: sql<Date | null>`MAX(${analyticsIngestRejectionDaily.lastReceivedAt})`,
+      })
       .from(analyticsIngestRejectionDaily)
-      .where(buildWhere(
-        gte(analyticsIngestRejectionDaily.statDate, startDate),
-        lte(analyticsIngestRejectionDaily.statDate, endDate),
-        q.siteId ? eq(analyticsIngestRejectionDaily.siteId, q.siteId) : undefined,
-        q.appId ? eq(analyticsIngestRejectionDaily.appId, q.appId) : undefined,
-        q.environment ? eq(analyticsIngestRejectionDaily.environment, q.environment) : undefined,
-        q.includeTest ? undefined : eq(analyticsIngestRejectionDaily.isTest, false),
-        ingestRejectionTenantScope(),
-      ))
+      .where(
+        buildWhere(
+          gte(analyticsIngestRejectionDaily.statDate, startDate),
+          lte(analyticsIngestRejectionDaily.statDate, endDate),
+          q.siteId ? eq(analyticsIngestRejectionDaily.siteId, q.siteId) : undefined,
+          q.appId ? eq(analyticsIngestRejectionDaily.appId, q.appId) : undefined,
+          q.environment ? eq(analyticsIngestRejectionDaily.environment, q.environment) : undefined,
+          q.includeTest ? undefined : eq(analyticsIngestRejectionDaily.isTest, false),
+          ingestRejectionTenantScope(),
+        ),
+      )
       .groupBy(analyticsIngestRejectionDaily.reason)
       .orderBy(desc(sql`SUM(${analyticsIngestRejectionDaily.count})`)),
   ]);
@@ -377,10 +400,11 @@ export async function getIngestDiagnostics(q: DiagnosticsQuery) {
   const duplicate = Number(summary?.duplicate ?? 0);
   const rejected = Number(summary?.rejected ?? 0);
   const latencyCount = Number(summary?.latencyCount ?? 0);
-  const siteIds = [...new Set(breakdown.flatMap((row) => row.siteId == null ? [] : [row.siteId]))];
+  const siteIds = [...new Set(breakdown.flatMap((row) => (row.siteId == null ? [] : [row.siteId])))];
   const siteNames = new Map<number, string>();
   if (siteIds.length > 0) {
-    const sites = await db.select({ id: analyticsSites.id, name: analyticsSites.name })
+    const sites = await db
+      .select({ id: analyticsSites.id, name: analyticsSites.name })
       .from(analyticsSites)
       .where(inArray(analyticsSites.id, siteIds));
     for (const site of sites) siteNames.set(site.id, site.name);
@@ -403,7 +427,7 @@ export async function getIngestDiagnostics(q: DiagnosticsQuery) {
       return {
         statDate: row.statDate,
         siteId: row.siteId,
-        siteName: row.siteId == null ? null : siteNames.get(row.siteId) ?? null,
+        siteName: row.siteId == null ? null : (siteNames.get(row.siteId) ?? null),
         appId: row.appId,
         environment: row.environment,
         source: row.source,
@@ -412,7 +436,8 @@ export async function getIngestDiagnostics(q: DiagnosticsQuery) {
         inserted: Number(row.inserted),
         duplicate: Number(row.duplicate),
         rejected: Number(row.rejected),
-        avgLatencyMs: Number(row.latencyCount) > 0 ? Math.round(Number(row.latencySumMs) / Number(row.latencyCount)) : null,
+        avgLatencyMs:
+          Number(row.latencyCount) > 0 ? Math.round(Number(row.latencySumMs) / Number(row.latencyCount)) : null,
         maxLatencyMs: row.latencyMaxMs == null ? null : Number(row.latencyMaxMs),
       };
     }),
@@ -422,7 +447,7 @@ export async function getIngestDiagnostics(q: DiagnosticsQuery) {
       const rowRejected = Number(row.rejected);
       return {
         siteId: row.siteId,
-        siteName: row.siteId == null ? null : siteNames.get(row.siteId) ?? null,
+        siteName: row.siteId == null ? null : (siteNames.get(row.siteId) ?? null),
         appId: row.appId,
         environment: row.environment,
         received: rowReceived,
@@ -431,7 +456,8 @@ export async function getIngestDiagnostics(q: DiagnosticsQuery) {
         rejected: rowRejected,
         duplicateRate: rowReceived > 0 ? Math.round((rowDuplicate / rowReceived) * 1000) / 10 : 0,
         rejectionRate: rowReceived > 0 ? Math.round((rowRejected / rowReceived) * 1000) / 10 : 0,
-        avgLatencyMs: Number(row.latencyCount) > 0 ? Math.round(Number(row.latencySumMs) / Number(row.latencyCount)) : null,
+        avgLatencyMs:
+          Number(row.latencyCount) > 0 ? Math.round(Number(row.latencySumMs) / Number(row.latencyCount)) : null,
         lastReceivedAt: formatNullableDateTime(row.lastReceivedAt),
       };
     }),
@@ -461,10 +487,16 @@ export async function listIngestReceipts(q: ReceiptsQuery) {
     pageSize,
     count: () => db.$count(analyticsIngestReceipts, where),
     rows: async () => {
-      const rows = await withPagination(db.select()
-        .from(analyticsIngestReceipts)
-        .where(where)
-        .orderBy(desc(analyticsIngestReceipts.lastReceivedAt)).$dynamic(), page, pageSize);
+      const rows = await withPagination(
+        db
+          .select()
+          .from(analyticsIngestReceipts)
+          .where(where)
+          .orderBy(desc(analyticsIngestReceipts.lastReceivedAt))
+          .$dynamic(),
+        page,
+        pageSize,
+      );
       return rows.map((row) => ({
         id: row.id,
         eventId: row.eventId,
@@ -487,18 +519,19 @@ export async function listIngestReceipts(q: ReceiptsQuery) {
 
 export async function getIngestEventLookup(eventId: string) {
   const normalized = eventId.toLowerCase();
-  const [event] = await db.select({
-    eventId: userEvents.eventId,
-    eventName: userEvents.eventName,
-    eventType: userEvents.eventType,
-    appId: userEvents.appId,
-    environment: userEvents.environment,
-    source: userEvents.source,
-    isTest: userEvents.isTest,
-    siteId: userEvents.siteId,
-    createdAt: userEvents.createdAt,
-    receivedAt: userEvents.receivedAt,
-  })
+  const [event] = await db
+    .select({
+      eventId: userEvents.eventId,
+      eventName: userEvents.eventName,
+      eventType: userEvents.eventType,
+      appId: userEvents.appId,
+      environment: userEvents.environment,
+      source: userEvents.source,
+      isTest: userEvents.isTest,
+      siteId: userEvents.siteId,
+      createdAt: userEvents.createdAt,
+      receivedAt: userEvents.receivedAt,
+    })
     .from(userEvents)
     .where(and(eq(userEvents.eventId, normalized), tenantScope(userEvents)))
     .limit(1);
@@ -521,7 +554,8 @@ export async function getIngestEventLookup(eventId: string) {
     };
   }
 
-  const [receipt] = await db.select()
+  const [receipt] = await db
+    .select()
     .from(analyticsIngestReceipts)
     .where(and(eq(analyticsIngestReceipts.eventId, normalized), ingestReceiptTenantScope()))
     .limit(1);

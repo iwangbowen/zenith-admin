@@ -15,16 +15,30 @@ vi.mock('../../lib/context', () => ({ currentUser: () => ({ userId: 1, tenantId:
 vi.mock('../../lib/tenant', () => ({ tenantCondition: () => undefined, getCreateTenantId: () => null }));
 vi.mock('../../lib/settings', () => ({ getSettings: vi.fn() }));
 vi.mock('../../lib/file-storage', () => ({
-  buildUploadObjectKey: vi.fn(), uploadObjectByConfig: vi.fn(), uploadFileByConfig: vi.fn(),
-  extractBucketName: vi.fn(), getMultipartDriver: vi.fn(), mapObjectAclError: (err: unknown) => err,
-  resolveObjectAcl: vi.fn(), resolvePublicAccess: vi.fn(() => false), readStoredFile: vi.fn(), deleteObjectByConfig: vi.fn(),
+  buildUploadObjectKey: vi.fn(),
+  uploadObjectByConfig: vi.fn(),
+  uploadFileByConfig: vi.fn(),
+  extractBucketName: vi.fn(),
+  getMultipartDriver: vi.fn(),
+  mapObjectAclError: (err: unknown) => err,
+  resolveObjectAcl: vi.fn(),
+  resolvePublicAccess: vi.fn(() => false),
+  readStoredFile: vi.fn(),
+  deleteObjectByConfig: vi.fn(),
   withFileBucket: (_file: unknown, storageConfig: unknown) => storageConfig,
-  buildManagedFileProxyUrl: (id: string) => `/files/${id}`, buildPublicFileUrl: () => null,
+  buildManagedFileProxyUrl: (id: string) => `/files/${id}`,
+  buildPublicFileUrl: () => null,
 }));
 
 import { db } from '../../db';
 import { getSettings } from '../../lib/settings';
-import { deleteObjectByConfig, getMultipartDriver, readStoredFile, uploadFileByConfig, uploadObjectByConfig } from '../../lib/file-storage';
+import {
+  deleteObjectByConfig,
+  getMultipartDriver,
+  readStoredFile,
+  uploadFileByConfig,
+  uploadObjectByConfig,
+} from '../../lib/file-storage';
 import { uploadManagedFile } from './files.service';
 import { completeChunkUpload, uploadChunk } from './upload-sessions.service';
 
@@ -32,8 +46,10 @@ import { completeChunkUpload, uploadChunk } from './upload-sessions.service';
 type Chain = any;
 function chain(result: unknown): Chain {
   const query: Chain = {};
-  for (const method of ['from', 'where', 'limit', 'orderBy', 'set', 'values', 'returning', 'onConflictDoUpdate']) query[method] = vi.fn(() => query);
-  query.then = (resolve: (value: unknown) => unknown, reject?: (error: unknown) => unknown) => Promise.resolve(result).then(resolve, reject);
+  for (const method of ['from', 'where', 'limit', 'orderBy', 'set', 'values', 'returning', 'onConflictDoUpdate'])
+    query[method] = vi.fn(() => query);
+  query.then = (resolve: (value: unknown) => unknown, reject?: (error: unknown) => unknown) =>
+    Promise.resolve(result).then(resolve, reject);
   return query;
 }
 const dbMock = vi.mocked(db);
@@ -48,15 +64,36 @@ async function sampleFile(name: string, mime: string) {
   return new File([blob], name, { type: mime });
 }
 function session(file: File, chunkSize: number, provider = 'local') {
-  return { id: 1, uploadId: 'sample', fileName: file.name, mimeType: file.type, fileSize: file.size,
-    chunkSize, totalChunks: Math.ceil(file.size / chunkSize), storageConfigId: 7, provider,
-    objectKey: 'uploads/sample', bucketName: null, multipartUploadId: provider === 's3' ? 'cloud-1' : null,
-    objectAcl: null, status: 'uploading', updatedAt: new Date(), tenantId: null };
+  return {
+    id: 1,
+    uploadId: 'sample',
+    fileName: file.name,
+    mimeType: file.type,
+    fileSize: file.size,
+    chunkSize,
+    totalChunks: Math.ceil(file.size / chunkSize),
+    storageConfigId: 7,
+    provider,
+    objectKey: 'uploads/sample',
+    bucketName: null,
+    multipartUploadId: provider === 's3' ? 'cloud-1' : null,
+    objectAcl: null,
+    status: 'uploading',
+    updatedAt: new Date(),
+    tenantId: null,
+  };
 }
 function prepareComplete(file: File, chunkSize: number, provider = 'local') {
   const upload = session(file, chunkSize, provider);
-  const rows = Array.from({ length: upload.totalChunks }, (_, index) => ({ index, size: Math.min(chunkSize, file.size - index * chunkSize), etag: provider === 's3' ? `etag-${index}` : null }));
-  dbMock.select.mockReturnValueOnce(chain([upload])).mockReturnValueOnce(chain(rows)).mockReturnValueOnce(chain([{ ...config, provider }]));
+  const rows = Array.from({ length: upload.totalChunks }, (_, index) => ({
+    index,
+    size: Math.min(chunkSize, file.size - index * chunkSize),
+    etag: provider === 's3' ? `etag-${index}` : null,
+  }));
+  dbMock.select
+    .mockReturnValueOnce(chain([upload]))
+    .mockReturnValueOnce(chain(rows))
+    .mockReturnValueOnce(chain([{ ...config, provider }]));
   const update = chain([{ id: 1 }]);
   dbMock.update.mockReturnValue(update);
   const insert = chain([{ id: 'managed-file', originalName: file.name, mimeType: file.type }]);
@@ -71,14 +108,22 @@ beforeEach(async () => {
   dbMock.$count.mockResolvedValue(1);
   await fs.rm(tempRoot, { recursive: true, force: true });
 });
-afterAll(async () => { await fs.rm(tempRoot, { recursive: true, force: true }); });
+afterAll(async () => {
+  await fs.rm(tempRoot, { recursive: true, force: true });
+});
 
 describe('Office upload service paths with real type detection and stubbed persistence', () => {
   it.each(samples)('ordinary upload accepts $name under default settings', async ({ name, mime }) => {
     const file = await sampleFile(name, mime);
     dbMock.select.mockReturnValueOnce(chain([config]));
     dbMock.insert.mockReturnValueOnce(chain([{ id: 'managed-file', originalName: name }]));
-    vi.mocked(uploadFileByConfig).mockResolvedValueOnce({ objectKey: 'uploads/sample', bucketName: null, size: file.size, mimeType: mime, extension: name.split('.').at(-1)! });
+    vi.mocked(uploadFileByConfig).mockResolvedValueOnce({
+      objectKey: 'uploads/sample',
+      bucketName: null,
+      size: file.size,
+      mimeType: mime,
+      extension: name.split('.').at(-1)!,
+    });
     await expect(uploadManagedFile(file)).resolves.toMatchObject({ id: 'managed-file', originalName: name });
     expect(uploadFileByConfig).toHaveBeenCalledOnce();
   });
@@ -89,7 +134,10 @@ describe('Office upload service paths with real type detection and stubbed persi
     const { insert } = prepareComplete(file, chunkSize);
     await fs.mkdir(path.join(tempRoot, 'sample'), { recursive: true });
     for (let offset = 0; offset < file.size; offset += chunkSize) {
-      await fs.writeFile(path.join(tempRoot, 'sample', String(offset / chunkSize)), Buffer.from(await file.slice(offset, offset + chunkSize).arrayBuffer()));
+      await fs.writeFile(
+        path.join(tempRoot, 'sample', String(offset / chunkSize)),
+        Buffer.from(await file.slice(offset, offset + chunkSize).arrayBuffer()),
+      );
     }
     await expect(completeChunkUpload('sample')).resolves.toMatchObject({ id: 'managed-file' });
     expect(uploadObjectByConfig).toHaveBeenCalledOnce();
@@ -113,7 +161,9 @@ describe('Office upload service paths with real type detection and stubbed persi
 
   it('a custom whitelist rejects Office on ordinary upload before storage is touched', async () => {
     vi.mocked(getSettings).mockResolvedValue(filesSettingsSchema.parse({ uploadAllowedTypes: ['application/pdf'] }));
-    await expect(uploadManagedFile(await sampleFile('test.doc', 'application/pdf'))).rejects.toMatchObject({ status: 400 });
+    await expect(uploadManagedFile(await sampleFile('test.doc', 'application/pdf'))).rejects.toMatchObject({
+      status: 400,
+    });
     expect(uploadFileByConfig).not.toHaveBeenCalled();
     expect(dbMock.select).not.toHaveBeenCalled();
   });
@@ -147,10 +197,17 @@ describe('Office upload service paths with real type detection and stubbed persi
   });
 
   it('keeps the validation switch effective for cloud completion without reading the object', async () => {
-    vi.mocked(getSettings).mockResolvedValue(filesSettingsSchema.parse({ uploadValidateType: false, uploadAllowedTypes: [] }));
+    vi.mocked(getSettings).mockResolvedValue(
+      filesSettingsSchema.parse({ uploadValidateType: false, uploadAllowedTypes: [] }),
+    );
     const file = await sampleFile('test.doc', 'application/msword');
     prepareComplete(file, 4096, 's3');
-    vi.mocked(getMultipartDriver).mockReturnValue({ init: vi.fn(), uploadPart: vi.fn(), complete: vi.fn(), abort: vi.fn() });
+    vi.mocked(getMultipartDriver).mockReturnValue({
+      init: vi.fn(),
+      uploadPart: vi.fn(),
+      complete: vi.fn(),
+      abort: vi.fn(),
+    });
     await expect(completeChunkUpload('sample')).resolves.toMatchObject({ id: 'managed-file' });
     expect(readStoredFile).not.toHaveBeenCalled();
   });
@@ -158,9 +215,20 @@ describe('Office upload service paths with real type detection and stubbed persi
   it('still calculates and persists the cloud object hash after Office type validation', async () => {
     const file = await sampleFile('test.doc', 'application/msword');
     const { insert } = prepareComplete(file, 4096, 's3');
-    vi.mocked(getMultipartDriver).mockReturnValue({ init: vi.fn(), uploadPart: vi.fn(), complete: vi.fn(), abort: vi.fn() });
-    vi.mocked(readStoredFile).mockImplementation(async () => ({ stream: file.stream(), contentType: file.type, fileName: file.name }));
-    const hash = createHash('sha256').update(Buffer.from(await file.arrayBuffer())).digest('hex');
+    vi.mocked(getMultipartDriver).mockReturnValue({
+      init: vi.fn(),
+      uploadPart: vi.fn(),
+      complete: vi.fn(),
+      abort: vi.fn(),
+    });
+    vi.mocked(readStoredFile).mockImplementation(async () => ({
+      stream: file.stream(),
+      contentType: file.type,
+      fileName: file.name,
+    }));
+    const hash = createHash('sha256')
+      .update(Buffer.from(await file.arrayBuffer()))
+      .digest('hex');
     await completeChunkUpload('sample', { expectedHash: hash });
     expect(insert.values).toHaveBeenCalledWith([expect.objectContaining({ contentHash: hash })]);
     expect(deleteObjectByConfig).not.toHaveBeenCalled();
@@ -171,7 +239,15 @@ describe('Office upload service paths with real type detection and stubbed persi
     const { update } = prepareComplete(file, 4096, 's3');
     const driver = { init: vi.fn(), uploadPart: vi.fn(), complete: vi.fn(), abort: vi.fn() };
     vi.mocked(getMultipartDriver).mockReturnValue(driver);
-    vi.mocked(readStoredFile).mockResolvedValue({ stream: new ReadableStream({ pull(controller) { controller.error(new Error('read failed')); } }), contentType: file.type, fileName: file.name });
+    vi.mocked(readStoredFile).mockResolvedValue({
+      stream: new ReadableStream({
+        pull(controller) {
+          controller.error(new Error('read failed'));
+        },
+      }),
+      contentType: file.type,
+      fileName: file.name,
+    });
     await expect(completeChunkUpload('sample')).rejects.toThrow('read failed');
     expect(deleteObjectByConfig).toHaveBeenCalledOnce();
     expect(driver.abort).not.toHaveBeenCalled();
@@ -190,11 +266,15 @@ describe('Office upload service paths with real type detection and stubbed persi
 
   it('cloud CFB validation waits for completion when the first chunk lacks directory sectors', async () => {
     const file = await sampleFile('test.doc', 'application/msword');
-    dbMock.select.mockReturnValueOnce(chain([session(file, 512, 's3')])).mockReturnValueOnce(chain([{ ...config, provider: 's3' }]));
+    dbMock.select
+      .mockReturnValueOnce(chain([session(file, 512, 's3')]))
+      .mockReturnValueOnce(chain([{ ...config, provider: 's3' }]));
     const driver = { init: vi.fn(), uploadPart: vi.fn(async () => 'etag'), complete: vi.fn(), abort: vi.fn() };
     vi.mocked(getMultipartDriver).mockReturnValue(driver);
     dbMock.insert.mockReturnValueOnce(chain([]));
-    await expect(uploadChunk('sample', 0, new File([file.slice(0, 512)], 'chunk'))).resolves.toMatchObject({ receivedCount: 1 });
+    await expect(uploadChunk('sample', 0, new File([file.slice(0, 512)], 'chunk'))).resolves.toMatchObject({
+      receivedCount: 1,
+    });
     expect(driver.uploadPart).toHaveBeenCalledOnce();
     expect(readStoredFile).not.toHaveBeenCalled();
   });

@@ -2,10 +2,14 @@ import * as z from 'zod';
 import { defineSettingsModule } from '../module-def';
 
 /** 规则引擎治理开关 */
-export const rulesSettingsSchema = z.object({
-  publishApproval: z.boolean().default(false)
-    .meta({ title: '决策表发布审批', description: '四眼原则：开启后发布需先提交申请，由具有「审批发布」权限的其他用户批准后生效' }),
-}).meta({ id: 'Settings.Rules' });
+export const rulesSettingsSchema = z
+  .object({
+    publishApproval: z.boolean().default(false).meta({
+      title: '决策表发布审批',
+      description: '四眼原则：开启后发布需先提交申请，由具有「审批发布」权限的其他用户批准后生效',
+    }),
+  })
+  .meta({ id: 'Settings.Rules' });
 
 export type RulesSettings = z.output<typeof rulesSettingsSchema>;
 

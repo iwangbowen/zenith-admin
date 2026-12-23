@@ -15,12 +15,17 @@ const dates = pastDates(7);
 const MODULES = ['用户管理', '角色管理', '菜单管理', '字典管理', '系统配置'];
 
 export const dashboardHandlers = [
-  mock(dashboardContract.stats, ({ ok }) => ok({
-    totalUsers: 12,
-    onlineUsers: 3,
-    todayLogins: 8,
-    todayOperations: 45,
-  }, 'success')),
+  mock(dashboardContract.stats, ({ ok }) =>
+    ok(
+      {
+        totalUsers: 12,
+        onlineUsers: 3,
+        todayLogins: 8,
+        todayOperations: 45,
+      },
+      'success',
+    ),
+  ),
 
   mock(dashboardContract.charts, ({ ok }) => {
     const loginTrend = dates.map((date) => ({

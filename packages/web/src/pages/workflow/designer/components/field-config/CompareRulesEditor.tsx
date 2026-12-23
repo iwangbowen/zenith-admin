@@ -10,7 +10,11 @@ export function CompareRulesEditor({
   field,
   candidates,
   onChange,
-}: Readonly<{ field: WorkflowFormField; candidates: WorkflowFormField[]; onChange: (updates: Partial<WorkflowFormField>) => void }>) {
+}: Readonly<{
+  field: WorkflowFormField;
+  candidates: WorkflowFormField[];
+  onChange: (updates: Partial<WorkflowFormField>) => void;
+}>) {
   const rules = field.compareRules ?? [];
   const commit = (next: WorkflowFormFieldCompareRule[]) => onChange({ compareRules: next.length ? next : undefined });
   const add = () => commit([...rules, { operator: 'gt', field: candidates[0]?.key ?? '' }]);
@@ -19,7 +23,11 @@ export function CompareRulesEditor({
   const remove = (i: number) => commit(rules.filter((_, idx) => idx !== i));
 
   if (candidates.length === 0) {
-    return <Typography.Text type="tertiary" size="small" style={{ display: 'block', marginTop: 4 }}>暂无可比较的其他字段</Typography.Text>;
+    return (
+      <Typography.Text type="tertiary" size="small" style={{ display: 'block', marginTop: 4 }}>
+        暂无可比较的其他字段
+      </Typography.Text>
+    );
   }
 
   return (
@@ -27,7 +35,9 @@ export function CompareRulesEditor({
       {rules.map((r, i) => (
         <div key={`cmp-${i}`} className="fd-compare-rules__row">
           <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-            <Typography.Text type="tertiary" size="small">当前值</Typography.Text>
+            <Typography.Text type="tertiary" size="small">
+              当前值
+            </Typography.Text>
             <Select
               size="small"
               value={r.operator}
@@ -56,7 +66,9 @@ export function CompareRulesEditor({
           />
         </div>
       ))}
-      <Button size="small" type="tertiary" icon={<Plus size={12} />} onClick={add}>添加比较规则</Button>
+      <Button size="small" type="tertiary" icon={<Plus size={12} />} onClick={add}>
+        添加比较规则
+      </Button>
     </div>
   );
 }

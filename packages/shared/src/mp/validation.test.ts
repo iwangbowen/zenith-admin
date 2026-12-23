@@ -26,7 +26,9 @@ describe('公众号账号创建校验', () => {
   });
 
   it('安全模式短 AESKey 应拒绝', () => {
-    expect(createMpAccountSchema.safeParse({ ...base, encryptMode: 'compatible', encodingAesKey: 'abc' }).success).toBe(false);
+    expect(createMpAccountSchema.safeParse({ ...base, encryptMode: 'compatible', encodingAesKey: 'abc' }).success).toBe(
+      false,
+    );
   });
 
   it('安全模式 43 位 AESKey 通过', () => {
@@ -47,21 +49,36 @@ describe('公众号账号创建校验', () => {
 describe('自动回复校验', () => {
   it('非法正则应拒绝', () => {
     const r = createMpAutoReplySchema.safeParse({
-      accountId: 1, replyType: 'keyword', keyword: '[未闭合', matchType: 'regex', contentType: 'text', content: 'x',
+      accountId: 1,
+      replyType: 'keyword',
+      keyword: '[未闭合',
+      matchType: 'regex',
+      contentType: 'text',
+      content: 'x',
     });
     expect(r.success).toBe(false);
   });
 
   it('合法正则通过', () => {
     const r = createMpAutoReplySchema.safeParse({
-      accountId: 1, replyType: 'keyword', keyword: '^你好$', matchType: 'regex', contentType: 'text', content: 'x',
+      accountId: 1,
+      replyType: 'keyword',
+      keyword: '^你好$',
+      matchType: 'regex',
+      contentType: 'text',
+      content: 'x',
     });
     expect(r.success).toBe(true);
   });
 
   it('图片回复缺素材应拒绝', () => {
     const r = createMpAutoReplySchema.safeParse({
-      accountId: 1, replyType: 'keyword', keyword: '图', matchType: 'contain', contentType: 'image', content: 'x',
+      accountId: 1,
+      replyType: 'keyword',
+      keyword: '图',
+      matchType: 'contain',
+      contentType: 'image',
+      content: 'x',
     });
     expect(r.success).toBe(false);
   });
@@ -69,7 +86,9 @@ describe('自动回复校验', () => {
 
 describe('菜单按钮校验', () => {
   it('schema 拒绝非法按钮类型', () => {
-    expect(saveMpMenuSchema.safeParse({ accountId: 1, buttons: [{ name: 'x', type: 'teleport' }] }).success).toBe(false);
+    expect(saveMpMenuSchema.safeParse({ accountId: 1, buttons: [{ name: 'x', type: 'teleport' }] }).success).toBe(
+      false,
+    );
   });
 
   it('空串 type 归一为未设置（父级菜单）', () => {
@@ -105,7 +124,11 @@ describe('菜单按钮校验', () => {
 describe('群发 / 草稿 / JS-SDK / 客服校验', () => {
   it('scheduledAt 非法时间应拒绝', () => {
     const r = createMpBroadcastSchema.safeParse({
-      accountId: 1, msgType: 'text', target: 'all', content: 'x', scheduledAt: 'not-a-date',
+      accountId: 1,
+      msgType: 'text',
+      target: 'all',
+      content: 'x',
+      scheduledAt: 'not-a-date',
     });
     expect(r.success).toBe(false);
   });
@@ -123,8 +146,12 @@ describe('群发 / 草稿 / JS-SDK / 客服校验', () => {
   });
 
   it('客服账号须为 账号@微信号 格式', () => {
-    expect(createMpKfAccountSchema.safeParse({ accountId: 1, kfAccount: 'not-an-account', nickname: '客服' }).success).toBe(false);
-    expect(createMpKfAccountSchema.safeParse({ accountId: 1, kfAccount: 'kf1@gh_demo', nickname: '客服' }).success).toBe(true);
+    expect(
+      createMpKfAccountSchema.safeParse({ accountId: 1, kfAccount: 'not-an-account', nickname: '客服' }).success,
+    ).toBe(false);
+    expect(
+      createMpKfAccountSchema.safeParse({ accountId: 1, kfAccount: 'kf1@gh_demo', nickname: '客服' }).success,
+    ).toBe(true);
   });
 
   it('客服更新须至少一项变更，可单独改 status', () => {

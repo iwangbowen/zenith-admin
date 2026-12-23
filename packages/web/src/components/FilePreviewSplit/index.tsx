@@ -63,7 +63,7 @@ export function FilePreviewSplit({
   const sidebarVisible = mode === 'sidebar' && previewTabs.length > 0;
   return (
     <MasterDetailLayout
-      master={(
+      master={
         <FilePreviewSidebar
           targets={sidebarVisible ? previewTabs : []}
           activeKey={activePreviewKey}
@@ -74,8 +74,8 @@ export function FilePreviewSplit({
           onReorder={onReorderPreviews}
           watermark={watermark}
         />
-      )}
-      detail={(
+      }
+      detail={
         <div
           className={detailClassName ? `file-preview-split__content ${detailClassName}` : 'file-preview-split__content'}
           style={{
@@ -92,7 +92,7 @@ export function FilePreviewSplit({
         >
           {children}
         </div>
-      )}
+      }
       side="right"
       sideSwitchable={false}
       collapsible={false}

@@ -10,7 +10,10 @@ import { usePermission } from '@/hooks/usePermission';
 import { useAuth } from '@/hooks/useAuth';
 import { useMyWikiSpaces } from '@/hooks/queries/wiki-spaces';
 import {
-  useRollbackWikiDoc, useWikiDocDetail, useWikiDocVersionDetail, useWikiDocVersions,
+  useRollbackWikiDoc,
+  useWikiDocDetail,
+  useWikiDocVersionDetail,
+  useWikiDocVersions,
 } from '@/hooks/queries/wiki-docs';
 import { EMPTY_PLACEHOLDER } from '@/utils/table-columns';
 
@@ -43,7 +46,8 @@ function diffLines(oldText: string, newText: string): DiffLine[] {
   while (i < m && j < n) {
     if (a[i] === b[j]) {
       out.push({ type: 'same', text: a[i] });
-      i++; j++;
+      i++;
+      j++;
     } else if (dp[i + 1][j] >= dp[i][j + 1]) {
       out.push({ type: 'del', text: a[i] });
       i++;
@@ -52,8 +56,14 @@ function diffLines(oldText: string, newText: string): DiffLine[] {
       j++;
     }
   }
-  while (i < m) { out.push({ type: 'del', text: a[i] }); i++; }
-  while (j < n) { out.push({ type: 'add', text: b[j] }); j++; }
+  while (i < m) {
+    out.push({ type: 'del', text: a[i] });
+    i++;
+  }
+  while (j < n) {
+    out.push({ type: 'add', text: b[j] });
+    j++;
+  }
   return out;
 }
 
@@ -108,9 +118,14 @@ export default function WikiDocHistoryPage() {
 
   const effectiveVersion = selectedVersion ?? versions[0]?.version;
   // 默认与上一个版本对比；只有加载完全部版本且无更小版本时才判定为首个版本
-  const isFirstVersion = effectiveVersion !== undefined
-    && (effectiveVersion === 1 || (versions.length >= versionsTotal && !versions.some((v) => v.version < effectiveVersion)));
-  const effectiveBase = baseCleared ? undefined : (baseVersion ?? (isFirstVersion ? undefined : versions.find((v) => v.version < (effectiveVersion ?? 0))?.version));
+  const isFirstVersion =
+    effectiveVersion !== undefined &&
+    (effectiveVersion === 1 ||
+      (versions.length >= versionsTotal && !versions.some((v) => v.version < effectiveVersion)));
+  const effectiveBase = baseCleared
+    ? undefined
+    : (baseVersion ??
+      (isFirstVersion ? undefined : versions.find((v) => v.version < (effectiveVersion ?? 0))?.version));
 
   const targetQuery = useWikiDocVersionDetail(docId, effectiveVersion);
   const baseQuery = useWikiDocVersionDetail(docId, effectiveBase, effectiveBase !== undefined);
@@ -134,10 +149,16 @@ export default function WikiDocHistoryPage() {
     );
   }
 
-  const docSpaceRole = docQuery.data ? (mySpacesQuery.data?.find((s) => s.id === docQuery.data!.spaceId)?.myRole ?? null) : null;
-  const canRollback = hasPermission('wiki:doc:edit') && !!docQuery.data && docQuery.data.status !== 'pending'
-    && (docSpaceRole === 'owner' || docSpaceRole === 'admin'
-      || ((docSpaceRole === 'editor') && docQuery.data.createdBy === user?.id));
+  const docSpaceRole = docQuery.data
+    ? (mySpacesQuery.data?.find((s) => s.id === docQuery.data!.spaceId)?.myRole ?? null)
+    : null;
+  const canRollback =
+    hasPermission('wiki:doc:edit') &&
+    !!docQuery.data &&
+    docQuery.data.status !== 'pending' &&
+    (docSpaceRole === 'owner' ||
+      docSpaceRole === 'admin' ||
+      (docSpaceRole === 'editor' && docQuery.data.createdBy === user?.id));
 
   /** 返回守卫：直达深链新标签页无站内历史时回文档中心（>2 才视为可回退站内页，与编辑页一致） */
   function goBack() {
@@ -156,10 +177,17 @@ export default function WikiDocHistoryPage() {
   const delCount = diff.filter((l) => l.type === 'del').length;
 
   return (
-    <div className="page-container page-container--stretch" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+    <div
+      className="page-container page-container--stretch"
+      style={{ display: 'flex', flexDirection: 'column', gap: 12 }}
+    >
       <Space spacing={8}>
-        <Button icon={<ArrowLeft size={14} />} onClick={goBack}>返回</Button>
-        <Title heading={5} style={{ margin: 0 }}>{docQuery.data?.title ?? '版本历史'}</Title>
+        <Button icon={<ArrowLeft size={14} />} onClick={goBack}>
+          返回
+        </Button>
+        <Title heading={5} style={{ margin: 0 }}>
+          {docQuery.data?.title ?? '版本历史'}
+        </Title>
         {docQuery.data ? <Text type="tertiary">当前 v{docQuery.data.currentVersion}</Text> : null}
       </Space>
 
@@ -171,12 +199,14 @@ export default function WikiDocHistoryPage() {
         style={{ flex: 1, minHeight: 0, overflow: 'hidden' }}
         showDetail={showDetailOnNarrow}
         onBack={() => setShowDetailOnNarrow(false)}
-        master={(
+        master={
           <MasterDetailLayout.Body padding={8}>
             {versionsQuery.isError ? (
               <div style={{ textAlign: 'center', padding: 24 }}>
                 <Empty description="版本列表加载失败" />
-                <Button size="small" style={{ marginTop: 8 }} onClick={() => void versionsQuery.refetch()}>重试</Button>
+                <Button size="small" style={{ marginTop: 8 }} onClick={() => void versionsQuery.refetch()}>
+                  重试
+                </Button>
               </div>
             ) : null}
             <List
@@ -189,15 +219,23 @@ export default function WikiDocHistoryPage() {
                     cursor: 'pointer',
                     padding: '10px 12px',
                     borderRadius: 'var(--semi-border-radius-medium)',
-                    background: item.version === effectiveVersion ? 'var(--semi-color-primary-light-default)' : undefined,
+                    background:
+                      item.version === effectiveVersion ? 'var(--semi-color-primary-light-default)' : undefined,
                   }}
-                  onClick={() => { setSelectedVersion(item.version); setBaseVersion(undefined); setBaseCleared(false); setShowDetailOnNarrow(true); }}
-                  main={(
+                  onClick={() => {
+                    setSelectedVersion(item.version);
+                    setBaseVersion(undefined);
+                    setBaseCleared(false);
+                    setShowDetailOnNarrow(true);
+                  }}
+                  main={
                     <div style={{ minWidth: 0 }}>
                       <Space spacing={6}>
                         <Text strong>v{item.version}</Text>
                         {docQuery.data && item.version === docQuery.data.currentVersion ? (
-                          <Tag size="small" color="green">当前</Tag>
+                          <Tag size="small" color="green">
+                            当前
+                          </Tag>
                         ) : null}
                       </Space>
                       <div>
@@ -211,26 +249,39 @@ export default function WikiDocHistoryPage() {
                         </Text>
                       ) : null}
                     </div>
-                  )}
+                  }
                 />
               )}
             />
             {versions.length < versionsTotal ? (
               <div style={{ textAlign: 'center', padding: '8px 0' }}>
-                <Button size="small" theme="borderless" loading={versionsQuery.isFetching} onClick={() => setVersionsPage((p) => p + 1)}>
+                <Button
+                  size="small"
+                  theme="borderless"
+                  loading={versionsQuery.isFetching}
+                  onClick={() => setVersionsPage((p) => p + 1)}
+                >
                   加载更多（已加载 {versions.length}/{versionsTotal}）
                 </Button>
               </div>
             ) : null}
           </MasterDetailLayout.Body>
-        )}
-        detail={(
+        }
+        detail={
           <MasterDetailLayout.Body padding="0 0 0 16px">
             {!effectiveVersion ? (
               <Empty title="选择版本查看" description="从左侧选择一个版本" style={{ marginTop: 80 }} />
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0, gap: 12 }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 12,
+                    flexWrap: 'wrap',
+                  }}
+                >
                   <Space spacing={8}>
                     <Text>对比基准：</Text>
                     <Select
@@ -240,59 +291,93 @@ export default function WikiDocHistoryPage() {
                       disabled={isFirstVersion}
                       value={effectiveBase}
                       onChange={(v) => {
-                        if (v === undefined) { setBaseVersion(undefined); setBaseCleared(true); }
-                        else { setBaseVersion(Number(v)); setBaseCleared(false); }
+                        if (v === undefined) {
+                          setBaseVersion(undefined);
+                          setBaseCleared(true);
+                        } else {
+                          setBaseVersion(Number(v));
+                          setBaseCleared(false);
+                        }
                       }}
                       optionList={versions
                         .filter((v) => v.version < effectiveVersion)
                         .map((v) => ({ value: v.version, label: `v${v.version}` }))}
                     />
                     {isFirstVersion ? (
-                      <Text type="tertiary" size="small">已是首个版本，无对比基准</Text>
+                      <Text type="tertiary" size="small">
+                        已是首个版本，无对比基准
+                      </Text>
                     ) : (
                       <Text type="tertiary">→ v{effectiveVersion}</Text>
                     )}
-                    <Tag size="small" color="green">+{addCount}</Tag>
-                    <Tag size="small" color="red">-{delCount}</Tag>
+                    <Tag size="small" color="green">
+                      +{addCount}
+                    </Tag>
+                    <Tag size="small" color="red">
+                      -{delCount}
+                    </Tag>
                   </Space>
                   {canRollback && docQuery.data && effectiveVersion !== docQuery.data.currentVersion ? (
                     <Button
                       icon={<RotateCcw size={14} />}
                       loading={rollbackMutation.isPending}
-                      onClick={() => confirmDanger({
-                        title: `回滚到 v${effectiveVersion}？`,
-                        content: '回滚会生成一个新版本并把文档打回草稿状态，需重新发布。',
-                        onOk: () => rollbackMutation.mutate(
-                          { params: { id: docId }, body: { version: effectiveVersion } },
-                          { onSuccess: () => { Toast.success('回滚成功'); goBack(); } },
-                        ),
-                      })}
+                      onClick={() =>
+                        confirmDanger({
+                          title: `回滚到 v${effectiveVersion}？`,
+                          content: '回滚会生成一个新版本并把文档打回草稿状态，需重新发布。',
+                          onOk: () =>
+                            rollbackMutation.mutate(
+                              { params: { id: docId }, body: { version: effectiveVersion } },
+                              {
+                                onSuccess: () => {
+                                  Toast.success('回滚成功');
+                                  goBack();
+                                },
+                              },
+                            ),
+                        })
+                      }
                     >
                       回滚到此版本
                     </Button>
                   ) : null}
                 </div>
 
-                <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', border: '1px solid var(--semi-color-border)', borderRadius: 'var(--semi-border-radius-medium)' }}>
+                <div
+                  style={{
+                    flex: 1,
+                    minHeight: 0,
+                    overflowY: 'auto',
+                    border: '1px solid var(--semi-color-border)',
+                    borderRadius: 'var(--semi-border-radius-medium)',
+                  }}
+                >
                   {targetQuery.isError ? (
                     <div style={{ textAlign: 'center', padding: 40 }}>
                       <Empty description="版本内容加载失败" />
-                      <Button size="small" style={{ marginTop: 8 }} onClick={() => void targetQuery.refetch()}>重试</Button>
+                      <Button size="small" style={{ marginTop: 8 }} onClick={() => void targetQuery.refetch()}>
+                        重试
+                      </Button>
                     </div>
                   ) : !isFirstVersion && effectiveBase === undefined ? (
-                    <Empty title="未选择对比基准" description="请选择一个更早的基准版本进行对比" style={{ marginTop: 60 }} />
+                    <Empty
+                      title="未选择对比基准"
+                      description="请选择一个更早的基准版本进行对比"
+                      style={{ marginTop: 60 }}
+                    />
                   ) : targetQuery.isPending || (effectiveBase !== undefined && baseQuery.isPending) ? (
                     <PageLoading inline />
                   ) : (
-                    <pre style={{
-                      margin: 0,
-                      padding: 16,
-                      fontFamily: "'JetBrains Mono', 'Fira Code', Consolas, monospace",
-                      fontSize: 13,
-                      lineHeight: 1.7,
-                      whiteSpace: 'pre-wrap',
-                      wordBreak: 'break-all',
-                    }}
+                    <pre
+                      style={{
+                        margin: 0,
+                        padding: 16,
+                        fontFamily: "'JetBrains Mono', 'Fira Code', Consolas, monospace",
+                        fontSize: 13,
+                        lineHeight: 1.7,
+                        whiteSpace: 'pre-wrap',
+                        wordBreak: 'break-all',
+                      }}
                     >
                       {diff.map((line, idx) => (
                         <div key={`${line.type}-${idx}`} style={DIFF_LINE_STYLE[line.type]}>
@@ -306,7 +391,7 @@ export default function WikiDocHistoryPage() {
               </div>
             )}
           </MasterDetailLayout.Body>
-        )}
+        }
       />
     </div>
   );

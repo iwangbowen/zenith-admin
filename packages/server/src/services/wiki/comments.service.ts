@@ -5,7 +5,16 @@ import type { CreateWikiCommentInput, WikiCommentStatus } from '@zenith/shared/w
 import { wikiCommentContract, wikiCommentFieldsSchema } from '@zenith/shared/wiki';
 import { pickEntity } from '../../lib/entity-map';
 import { db } from '../../db';
-import { roles, userRoles, users, wikiComments, wikiDocs, wikiSpaceMembers, wikiSpaces, type WikiCommentRow } from '../../db/schema';
+import {
+  roles,
+  userRoles,
+  users,
+  wikiComments,
+  wikiDocs,
+  wikiSpaceMembers,
+  wikiSpaces,
+  type WikiCommentRow,
+} from '../../db/schema';
 import { currentUser, currentUserId } from '../../lib/context';
 import { requireFirstRow, requireRow } from '../../lib/db-assert';
 import { buildListResult } from '../../lib/list-query';
@@ -35,15 +44,20 @@ export function mapWikiComment(row: WikiCommentRow, extras: CommentExtras = {}) 
 /** 文档评论树：顶层评论 + 二级回复，只展示 visible */
 export async function listWikiDocComments(docId: number) {
   await getWikiDoc(docId); // 复用文档访问控制
-  const rows = await db.select({
-    comment: wikiComments,
-    authorName: users.nickname,
-  }).from(wikiComments)
+  const rows = await db
+    .select({
+      comment: wikiComments,
+      authorName: users.nickname,
+    })
+    .from(wikiComments)
     .leftJoin(users, eq(wikiComments.authorId, users.id))
     .where(and(eq(wikiComments.docId, docId), eq(wikiComments.status, 'visible')))
     .orderBy(desc(wikiComments.id));
 
-  const mapped = rows.map((r) => ({ ...mapWikiComment(r.comment, { authorName: r.authorName }), replies: [] as ReturnType<typeof mapWikiComment>[] }));
+  const mapped = rows.map((r) => ({
+    ...mapWikiComment(r.comment, { authorName: r.authorName }),
+    replies: [] as ReturnType<typeof mapWikiComment>[],
+  }));
   const byId = new Map(mapped.map((c) => [c.id, c]));
   const roots: typeof mapped = [];
   for (const c of mapped) {
@@ -62,8 +76,11 @@ export async function createWikiComment(data: CreateWikiCommentInput) {
   const doc = await getWikiDoc(data.docId);
   if (doc.status !== 'published') throw new HTTPException(400, { message: '只能评论已发布的文档' });
   if (data.parentId) {
-    const [parent] = await db.select({ id: wikiComments.id, docId: wikiComments.docId }).from(wikiComments)
-      .where(eq(wikiComments.id, data.parentId)).limit(1);
+    const [parent] = await db
+      .select({ id: wikiComments.id, docId: wikiComments.docId })
+      .from(wikiComments)
+      .where(eq(wikiComments.id, data.parentId))
+      .limit(1);
     if (!parent || parent.docId !== data.docId) {
       throw new HTTPException(400, { message: '回复的评论不存在' });
     }
@@ -71,20 +88,37 @@ export async function createWikiComment(data: CreateWikiCommentInput) {
   // @提及校验：去重后逐人校验存在/启用/同租户/空间可达，无权者整单拒绝（防借通知外泄私有文档标题）
   const mentionedUserIds = [...new Set(data.mentionedUserIds)];
   if (mentionedUserIds.length > 0) {
-    const [docRow] = await db.select({ tenantId: wikiDocs.tenantId, spaceId: wikiDocs.spaceId }).from(wikiDocs)
-      .where(eq(wikiDocs.id, data.docId)).limit(1);
-    const [space] = await db.select({ visibility: wikiSpaces.visibility, status: wikiSpaces.status }).from(wikiSpaces)
-      .where(eq(wikiSpaces.id, docRow?.spaceId ?? -1)).limit(1);
+    const [docRow] = await db
+      .select({ tenantId: wikiDocs.tenantId, spaceId: wikiDocs.spaceId })
+      .from(wikiDocs)
+      .where(eq(wikiDocs.id, data.docId))
+      .limit(1);
+    const [space] = await db
+      .select({ visibility: wikiSpaces.visibility, status: wikiSpaces.status })
+      .from(wikiSpaces)
+      .where(eq(wikiSpaces.id, docRow?.spaceId ?? -1))
+      .limit(1);
     const [userRows, memberRows] = await Promise.all([
-      db.select({ id: users.id, status: users.status, tenantId: users.tenantId }).from(users)
+      db
+        .select({ id: users.id, status: users.status, tenantId: users.tenantId })
+        .from(users)
         .where(inArray(users.id, mentionedUserIds)),
-      db.select({ userId: wikiSpaceMembers.userId }).from(wikiSpaceMembers)
-        .where(buildWhere(eq(wikiSpaceMembers.spaceId, docRow?.spaceId ?? -1), inArray(wikiSpaceMembers.userId, mentionedUserIds))),
+      db
+        .select({ userId: wikiSpaceMembers.userId })
+        .from(wikiSpaceMembers)
+        .where(
+          buildWhere(
+            eq(wikiSpaceMembers.spaceId, docRow?.spaceId ?? -1),
+            inArray(wikiSpaceMembers.userId, mentionedUserIds),
+          ),
+        ),
     ]);
     const memberIds = new Set(memberRows.map((m) => m.userId));
     const userMap = new Map(userRows.map((u) => [u.id, u]));
     // 平台超管可被任意租户文档 @（其可见范围不受租户/空间限制）
-    const superRows = await db.select({ userId: userRoles.userId }).from(userRoles)
+    const superRows = await db
+      .select({ userId: userRoles.userId })
+      .from(userRoles)
       .innerJoin(roles, eq(roles.id, userRoles.roleId))
       .where(buildWhere(inArray(userRoles.userId, mentionedUserIds), eq(roles.code, 'super_admin')));
     const superIds = new Set(superRows.map((r) => r.userId));
@@ -92,19 +126,27 @@ export async function createWikiComment(data: CreateWikiCommentInput) {
     for (const uid of mentionedUserIds) {
       if (superIds.has(uid)) continue;
       const target = userMap.get(uid);
-      if (!target || target.status !== 'enabled' || (target.tenantId ?? null) !== (docRow?.tenantId ?? null) || (!spaceAccessible && !memberIds.has(uid))) {
+      if (
+        !target ||
+        target.status !== 'enabled' ||
+        (target.tenantId ?? null) !== (docRow?.tenantId ?? null) ||
+        (!spaceAccessible && !memberIds.has(uid))
+      ) {
         throw new HTTPException(400, { message: '被 @ 的用户不存在、已停用或无权访问该空间' });
       }
     }
   }
-  const [row] = await db.insert(wikiComments).values({
-    docId: data.docId,
-    parentId: data.parentId ?? null,
-    content: data.content,
-    mentionedUserIds,
-    isQuestion: data.isQuestion,
-    authorId: currentUserId(),
-  }).returning();
+  const [row] = await db
+    .insert(wikiComments)
+    .values({
+      docId: data.docId,
+      parentId: data.parentId ?? null,
+      content: data.content,
+      mentionedUserIds,
+      isQuestion: data.isQuestion,
+      authorId: currentUserId(),
+    })
+    .returning();
   // 通知：作者与订阅者收到新评论；被 @ 的人单独通知
   await notifyWikiDocCommented(data.docId, data.content);
   await notifyWikiMentioned(data.docId, mentionedUserIds);
@@ -121,12 +163,16 @@ export async function resolveWikiComment(id: number) {
     columns: { spaceId: true, createdBy: true },
   });
   const me = currentUserId();
-  const allowed = row.authorId === me
-    || doc?.createdBy === me
-    || spaceRoleAtLeast(doc ? await getMySpaceRole(doc.spaceId) : null, 'admin');
+  const allowed =
+    row.authorId === me ||
+    doc?.createdBy === me ||
+    spaceRoleAtLeast(doc ? await getMySpaceRole(doc.spaceId) : null, 'admin');
   if (!allowed) throw new HTTPException(403, { message: '只有提问人、文档作者或空间管理员可以标记解决' });
-  const [updated] = await db.update(wikiComments).set({ resolvedAt: new Date() })
-    .where(eq(wikiComments.id, id)).returning();
+  const [updated] = await db
+    .update(wikiComments)
+    .set({ resolvedAt: new Date() })
+    .where(eq(wikiComments.id, id))
+    .returning();
   return mapWikiComment(updated);
 }
 
@@ -160,17 +206,21 @@ export async function listWikiComments(q: QueryOutputOf<typeof wikiCommentContra
     wikiDocStatusVisibilityCondition(),
   );
 
-  const listQuery = db.select({
-    comment: wikiComments,
-    authorName: users.nickname,
-    docTitle: wikiDocs.title,
-  }).from(wikiComments)
+  const listQuery = db
+    .select({
+      comment: wikiComments,
+      authorName: users.nickname,
+      docTitle: wikiDocs.title,
+    })
+    .from(wikiComments)
     .innerJoin(wikiDocs, eq(wikiComments.docId, wikiDocs.id))
     .leftJoin(users, eq(wikiComments.authorId, users.id))
     .where(where)
     .orderBy(desc(wikiComments.id));
 
-  const countQuery = db.select({ count: sql<number>`count(*)::int` }).from(wikiComments)
+  const countQuery = db
+    .select({ count: sql<number>`count(*)::int` })
+    .from(wikiComments)
     .innerJoin(wikiDocs, eq(wikiComments.docId, wikiDocs.id))
     .where(where);
 
@@ -192,7 +242,9 @@ export async function ensureWikiCommentExists(id: number) {
  * 当前用户须为空间管理员及以上（超管经 getMySpaceRole 为 owner），跨租户/跨空间一律拒绝。
  */
 async function assertCanManageComment(id: number) {
-  const [found] = await db.select({ comment: wikiComments, spaceId: wikiDocs.spaceId }).from(wikiComments)
+  const [found] = await db
+    .select({ comment: wikiComments, spaceId: wikiDocs.spaceId })
+    .from(wikiComments)
     .innerJoin(wikiDocs, eq(wikiComments.docId, wikiDocs.id))
     // 与管理列表同口径：已删文档的评论不可再按 id 审核/删除
     .where(buildWhere(eq(wikiComments.id, id), tenantCondition(wikiDocs, currentUser()), isNull(wikiDocs.deletedAt)))

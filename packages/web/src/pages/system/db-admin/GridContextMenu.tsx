@@ -59,9 +59,22 @@ async function copyAndToast(text: string, msg: string): Promise<void> {
 /** 数据网格右键菜单：复制 / 按值筛选 / 详情 / 行操作 */
 export function GridContextMenu(props: GridContextMenuProps) {
   const {
-    menu, onClose, rows, schema, table, primaryKey,
-    canEditRows, onFilterByValue, onOpenDetail, onEditRow, onDeleteRows, onCloneRows, onSetNull,
-    sourceRows, canExport, hasDrafts,
+    menu,
+    onClose,
+    rows,
+    schema,
+    table,
+    primaryKey,
+    canEditRows,
+    onFilterByValue,
+    onOpenDetail,
+    onEditRow,
+    onDeleteRows,
+    onCloneRows,
+    onSetNull,
+    sourceRows,
+    canExport,
+    hasDrafts,
   } = props;
 
   const menuContent = useMemo(() => {
@@ -134,7 +147,11 @@ export function GridContextMenu(props: GridContextMenuProps) {
       };
     };
 
-    const previewBlocked = (ctx: { snapshot: SelectionSnapshot; rows: Array<Record<string, unknown>>; columns: DataGridColumn[] }): boolean => {
+    const previewBlocked = (ctx: {
+      snapshot: SelectionSnapshot;
+      rows: Array<Record<string, unknown>>;
+      columns: DataGridColumn[];
+    }): boolean => {
       if (!snapshotHasPreviewColumns(ctx.snapshot, ctx.rows, ctx.columns)) return false;
       Toast.warning('导出范围含长字段预览，请使用工具栏的「导出全部筛选结果」获取完整值');
       return true;
@@ -142,16 +159,21 @@ export function GridContextMenu(props: GridContextMenuProps) {
 
     const exportXlsx = async () => {
       const { ctx, label } = exportCtx();
-      if (ctx.snapshot.cellCount === 0) { Toast.warning('当前没有可导出的已提交数据'); return; }
+      if (ctx.snapshot.cellCount === 0) {
+        Toast.warning('当前没有可导出的已提交数据');
+        return;
+      }
       if (previewBlocked(ctx)) return;
       const headers = snapshotColumnNames(ctx);
       const kinds = headers.map((h) => columnKind(columns.find((c) => c.name === h)?.dataType));
-      const dataRows = ctx.snapshot.matrix.map((line) => line.map((p, i) => {
-        const raw = ctx.rows[p.row]?.[ctx.columns[p.col]?.name ?? ''];
-        if (raw === null || raw === undefined) return null;
-        if (typeof raw === 'number' || typeof raw === 'boolean') return raw;
-        return copyValue(raw, kinds[i]);
-      }));
+      const dataRows = ctx.snapshot.matrix.map((line) =>
+        line.map((p, i) => {
+          const raw = ctx.rows[p.row]?.[ctx.columns[p.col]?.name ?? ''];
+          if (raw === null || raw === undefined) return null;
+          if (typeof raw === 'number' || typeof raw === 'boolean') return raw;
+          return copyValue(raw, kinds[i]);
+        }),
+      );
       const blob = await buildXlsx(table ?? 'data', headers, dataRows);
       downloadBlob(blob, `${exportBase}_${Date.now()}.xlsx`);
       Toast.success(`已导出${label} XLSX（${dataRows.length} 行）`);
@@ -159,7 +181,10 @@ export function GridContextMenu(props: GridContextMenuProps) {
 
     const exportMarkdown = () => {
       const { ctx, label } = exportCtx();
-      if (ctx.snapshot.cellCount === 0) { Toast.warning('当前没有可导出的已提交数据'); return; }
+      if (ctx.snapshot.cellCount === 0) {
+        Toast.warning('当前没有可导出的已提交数据');
+        return;
+      }
       if (previewBlocked(ctx)) return;
       const blob = new Blob([snapshotToMarkdown(ctx)], { type: 'text/markdown;charset=utf-8' });
       downloadBlob(blob, `${exportBase}_${Date.now()}.md`);
@@ -168,7 +193,10 @@ export function GridContextMenu(props: GridContextMenuProps) {
 
     const exportCsvFile = () => {
       const { ctx, label } = exportCtx();
-      if (ctx.snapshot.cellCount === 0) { Toast.warning('当前没有可导出的已提交数据'); return; }
+      if (ctx.snapshot.cellCount === 0) {
+        Toast.warning('当前没有可导出的已提交数据');
+        return;
+      }
       if (previewBlocked(ctx)) return;
       const blob = new Blob(['\ufeff' + snapshotToCsv(ctx)], { type: 'text/csv;charset=utf-8' });
       downloadBlob(blob, `${exportBase}_${Date.now()}.csv`);
@@ -177,52 +205,118 @@ export function GridContextMenu(props: GridContextMenuProps) {
 
     return (
       <Dropdown.Menu>
-        <Dropdown.Item disabled={isPreview} onClick={() => { void copyAndToast(copyValue(cellValue, kind), '已复制值'); onClose(); }}>
+        <Dropdown.Item
+          disabled={isPreview}
+          onClick={() => {
+            void copyAndToast(copyValue(cellValue, kind), '已复制值');
+            onClose();
+          }}
+        >
           复制值
         </Dropdown.Item>
-        <Dropdown.Item onClick={() => { if (column) void copyAndToast(column.name, '已复制列名'); onClose(); }}>
+        <Dropdown.Item
+          onClick={() => {
+            if (column) void copyAndToast(column.name, '已复制列名');
+            onClose();
+          }}
+        >
           复制列名
         </Dropdown.Item>
-        <Dropdown.Item onClick={() => { onOpenDetail(pos); onClose(); }}>
+        <Dropdown.Item
+          onClick={() => {
+            onOpenDetail(pos);
+            onClose();
+          }}
+        >
           查看详情
         </Dropdown.Item>
         {multi && !incompleteSelection && (
           <>
             <Dropdown.Divider />
-            <Dropdown.Item onClick={() => { void copyAndToast(snapshotToTsv(serializeCtx), `已复制 ${snapshot.cellCount} 格 (TSV)`); onClose(); }}>
+            <Dropdown.Item
+              onClick={() => {
+                void copyAndToast(snapshotToTsv(serializeCtx), `已复制 ${snapshot.cellCount} 格 (TSV)`);
+                onClose();
+              }}
+            >
               复制选区 (TSV)
             </Dropdown.Item>
-            <Dropdown.Item onClick={() => { void copyAndToast(snapshotToCsv(serializeCtx), '已复制选区 (CSV)'); onClose(); }}>
+            <Dropdown.Item
+              onClick={() => {
+                void copyAndToast(snapshotToCsv(serializeCtx), '已复制选区 (CSV)');
+                onClose();
+              }}
+            >
               复制选区 (CSV)
             </Dropdown.Item>
-            <Dropdown.Item onClick={() => { void copyAndToast(snapshotToJson(serializeCtx), '已复制选区 (JSON)'); onClose(); }}>
+            <Dropdown.Item
+              onClick={() => {
+                void copyAndToast(snapshotToJson(serializeCtx), '已复制选区 (JSON)');
+                onClose();
+              }}
+            >
               复制选区 (JSON)
             </Dropdown.Item>
-            <Dropdown.Item onClick={() => { void copyAndToast(snapshotToMarkdown(serializeCtx), '已复制选区 (Markdown)'); onClose(); }}>
+            <Dropdown.Item
+              onClick={() => {
+                void copyAndToast(snapshotToMarkdown(serializeCtx), '已复制选区 (Markdown)');
+                onClose();
+              }}
+            >
               复制选区 (Markdown)
             </Dropdown.Item>
           </>
         )}
-        {canExport && <>
-        <Dropdown.Divider />
-        <Dropdown.Item icon={<FileSpreadsheet size={13} />} onClick={() => { void exportXlsx(); onClose(); }}>
-          导出 XLSX（选区 / 已加载行{draftNote}）
-        </Dropdown.Item>
-        <Dropdown.Item icon={<FileDown size={13} />} onClick={() => { exportCsvFile(); onClose(); }}>
-          导出 CSV（选区 / 已加载行{draftNote}）
-        </Dropdown.Item>
-        <Dropdown.Item icon={<FileText size={13} />} onClick={() => { exportMarkdown(); onClose(); }}>
-          导出 Markdown（选区 / 已加载行{draftNote}）
-        </Dropdown.Item>
-        </>}
+        {canExport && (
+          <>
+            <Dropdown.Divider />
+            <Dropdown.Item
+              icon={<FileSpreadsheet size={13} />}
+              onClick={() => {
+                void exportXlsx();
+                onClose();
+              }}
+            >
+              导出 XLSX（选区 / 已加载行{draftNote}）
+            </Dropdown.Item>
+            <Dropdown.Item
+              icon={<FileDown size={13} />}
+              onClick={() => {
+                exportCsvFile();
+                onClose();
+              }}
+            >
+              导出 CSV（选区 / 已加载行{draftNote}）
+            </Dropdown.Item>
+            <Dropdown.Item
+              icon={<FileText size={13} />}
+              onClick={() => {
+                exportMarkdown();
+                onClose();
+              }}
+            >
+              导出 Markdown（选区 / 已加载行{draftNote}）
+            </Dropdown.Item>
+          </>
+        )}
         {canSql && selRowIndexes.length > 0 && (
           <>
             <Dropdown.Divider />
-            <Dropdown.Item onClick={() => { copyInsert(); onClose(); }}>
+            <Dropdown.Item
+              onClick={() => {
+                copyInsert();
+                onClose();
+              }}
+            >
               复制行为 INSERT SQL{selRowIndexes.length > 1 ? `（${selRowIndexes.length} 行）` : ''}
             </Dropdown.Item>
             {primaryKey.length > 0 && (
-              <Dropdown.Item onClick={() => { copyUpdate(); onClose(); }}>
+              <Dropdown.Item
+                onClick={() => {
+                  copyUpdate();
+                  onClose();
+                }}
+              >
                 复制行为 UPDATE SQL{selRowIndexes.length > 1 ? `（${selRowIndexes.length} 行）` : ''}
               </Dropdown.Item>
             )}
@@ -233,22 +327,47 @@ export function GridContextMenu(props: GridContextMenuProps) {
             <Dropdown.Divider />
             {!cellIsNull && !isPreview && (
               <>
-                <Dropdown.Item onClick={() => { onFilterByValue(column.name, `eq|${filterValue}`); onClose(); }}>
+                <Dropdown.Item
+                  onClick={() => {
+                    onFilterByValue(column.name, `eq|${filterValue}`);
+                    onClose();
+                  }}
+                >
                   筛选：等于此值
                 </Dropdown.Item>
-                <Dropdown.Item onClick={() => { onFilterByValue(column.name, `neq|${filterValue}`); onClose(); }}>
+                <Dropdown.Item
+                  onClick={() => {
+                    onFilterByValue(column.name, `neq|${filterValue}`);
+                    onClose();
+                  }}
+                >
                   筛选：不等于此值
                 </Dropdown.Item>
-                <Dropdown.Item onClick={() => { onFilterByValue(column.name, `ilike|${filterValue}`); onClose(); }}>
+                <Dropdown.Item
+                  onClick={() => {
+                    onFilterByValue(column.name, `ilike|${filterValue}`);
+                    onClose();
+                  }}
+                >
                   筛选：包含此值
                 </Dropdown.Item>
               </>
             )}
-            <Dropdown.Item onClick={() => { onFilterByValue(column.name, 'isnull|'); onClose(); }}>
+            <Dropdown.Item
+              onClick={() => {
+                onFilterByValue(column.name, 'isnull|');
+                onClose();
+              }}
+            >
               筛选：IS NULL
             </Dropdown.Item>
             {cellIsNull && (
-              <Dropdown.Item onClick={() => { onFilterByValue(column.name, 'notnull|'); onClose(); }}>
+              <Dropdown.Item
+                onClick={() => {
+                  onFilterByValue(column.name, 'notnull|');
+                  onClose();
+                }}
+              >
                 筛选：IS NOT NULL
               </Dropdown.Item>
             )}
@@ -260,12 +379,20 @@ export function GridContextMenu(props: GridContextMenuProps) {
             {onSetNull && column && !column.isPrimaryKey && column.nullable !== false && (
               <Dropdown.Item
                 disabled={cellIsNull || isPreview}
-                onClick={() => { onSetNull(pos.row, column.name); onClose(); }}
+                onClick={() => {
+                  onSetNull(pos.row, column.name);
+                  onClose();
+                }}
               >
                 设为 NULL（暂存）
               </Dropdown.Item>
             )}
-            <Dropdown.Item onClick={() => { onEditRow(pos.row, column?.name); onClose(); }}>
+            <Dropdown.Item
+              onClick={() => {
+                onEditRow(pos.row, column?.name);
+                onClose();
+              }}
+            >
               编辑行
             </Dropdown.Item>
             {onCloneRows && !truncatedRowSelection && (
@@ -291,7 +418,24 @@ export function GridContextMenu(props: GridContextMenuProps) {
         )}
       </Dropdown.Menu>
     );
-  }, [menu, rows, schema, table, primaryKey, canEditRows, onFilterByValue, onOpenDetail, onEditRow, onDeleteRows, onCloneRows, onSetNull, onClose, sourceRows, canExport, hasDrafts]);
+  }, [
+    menu,
+    rows,
+    schema,
+    table,
+    primaryKey,
+    canEditRows,
+    onFilterByValue,
+    onOpenDetail,
+    onEditRow,
+    onDeleteRows,
+    onCloneRows,
+    onSetNull,
+    onClose,
+    sourceRows,
+    canExport,
+    hasDrafts,
+  ]);
 
   if (!menu || !menuContent) return null;
 

@@ -44,14 +44,21 @@ export function isUploadQueueActive(status: UploadQueueStatus): boolean {
 
 function statusLabel(item: UploadQueueItem): string {
   switch (item.status) {
-    case 'pending': return '等待中';
-    case 'hashing': return '计算校验…';
-    case 'uploading': return `${Math.round(item.percent)}%`;
+    case 'pending':
+      return '等待中';
+    case 'hashing':
+      return '计算校验…';
+    case 'uploading':
+      return `${Math.round(item.percent)}%`;
     case 'done':
-    case 'success': return item.instant ? '秒传' : '完成';
-    case 'skipped': return '已跳过';
-    case 'cancelled': return '已取消';
-    case 'error': return item.error ?? '失败';
+    case 'success':
+      return item.instant ? '秒传' : '完成';
+    case 'skipped':
+      return '已跳过';
+    case 'cancelled':
+      return '已取消';
+    case 'error':
+      return item.error ?? '失败';
   }
 }
 
@@ -71,11 +78,24 @@ export function UploadQueuePanel({ items, activeCount: activeCountProp, onCancel
           {activeCount > 0 ? `正在上传 ${activeCount} 个文件` : `上传完成（${items.length}）`}
         </Typography.Text>
         <div className="upload-queue__header-actions">
-          <Button size="small" theme="borderless" type="tertiary" icon={collapsed ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-            aria-label={collapsed ? '展开' : '收起'} onClick={() => setCollapsed((v) => !v)} />
+          <Button
+            size="small"
+            theme="borderless"
+            type="tertiary"
+            icon={collapsed ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+            aria-label={collapsed ? '展开' : '收起'}
+            onClick={() => setCollapsed((v) => !v)}
+          />
           {onClear && (
-            <Button size="small" theme="borderless" type="tertiary" icon={<X size={14} />} aria-label="清空已完成"
-              onClick={onClear} disabled={activeCount > 0 && items.length === activeCount} />
+            <Button
+              size="small"
+              theme="borderless"
+              type="tertiary"
+              icon={<X size={14} />}
+              aria-label="清空已完成"
+              onClick={onClear}
+              disabled={activeCount > 0 && items.length === activeCount}
+            />
           )}
         </div>
       </div>
@@ -84,20 +104,50 @@ export function UploadQueuePanel({ items, activeCount: activeCountProp, onCancel
           {items.map((item) => (
             <li key={item.id} className={`upload-queue__item upload-queue__item--${item.status}`}>
               <div className="upload-queue__item-main">
-                <Typography.Text ellipsis={{ showTooltip: true }} className="upload-queue__name">{item.name}</Typography.Text>
+                <Typography.Text ellipsis={{ showTooltip: true }} className="upload-queue__name">
+                  {item.name}
+                </Typography.Text>
                 {item.size != null && <span className="upload-queue__meta">{formatBytes(item.size)}</span>}
               </div>
               <div className="upload-queue__item-side">
-                {item.status === 'uploading' && <Progress percent={Math.round(item.percent)} size="small" style={{ width: 72 }} aria-label="上传进度" />}
-                {(item.status === 'pending' || item.status === 'hashing') && <Loader2 size={14} className="upload-queue__spin" />}
-                {(item.status === 'done' || item.status === 'success') && (item.instant
-                  ? <Tag color="green" size="small" prefixIcon={<Zap size={12} />}>秒传</Tag>
-                  : <CheckCircle2 size={14} color="var(--semi-color-success)" />)}
+                {item.status === 'uploading' && (
+                  <Progress
+                    percent={Math.round(item.percent)}
+                    size="small"
+                    style={{ width: 72 }}
+                    aria-label="上传进度"
+                  />
+                )}
+                {(item.status === 'pending' || item.status === 'hashing') && (
+                  <Loader2 size={14} className="upload-queue__spin" />
+                )}
+                {(item.status === 'done' || item.status === 'success') &&
+                  (item.instant ? (
+                    <Tag color="green" size="small" prefixIcon={<Zap size={12} />}>
+                      秒传
+                    </Tag>
+                  ) : (
+                    <CheckCircle2 size={14} color="var(--semi-color-success)" />
+                  ))}
                 {(item.status === 'error' || item.status === 'cancelled' || item.status === 'skipped') && (
-                  <Typography.Text type={item.status === 'error' ? 'danger' : 'tertiary'} size="small" ellipsis={{ showTooltip: true }} style={{ maxWidth: 120 }}>{statusLabel(item)}</Typography.Text>
+                  <Typography.Text
+                    type={item.status === 'error' ? 'danger' : 'tertiary'}
+                    size="small"
+                    ellipsis={{ showTooltip: true }}
+                    style={{ maxWidth: 120 }}
+                  >
+                    {statusLabel(item)}
+                  </Typography.Text>
                 )}
                 {isUploadQueueActive(item.status) && onCancel && (
-                  <Button size="small" theme="borderless" type="tertiary" icon={<CircleX size={14} />} aria-label="取消" onClick={() => onCancel(item.id)} />
+                  <Button
+                    size="small"
+                    theme="borderless"
+                    type="tertiary"
+                    icon={<CircleX size={14} />}
+                    aria-label="取消"
+                    onClick={() => onCancel(item.id)}
+                  />
                 )}
               </div>
             </li>

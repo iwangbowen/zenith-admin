@@ -37,7 +37,10 @@
   overflow: auto;
   background: var(--surface-card);
   color: var(--semi-color-text-1);
-  font: 12px/1.7 "Cascadia Code", Consolas, monospace;
+  font:
+    12px/1.7 'Cascadia Code',
+    Consolas,
+    monospace;
   white-space: pre-wrap;
   word-break: break-word;
 }

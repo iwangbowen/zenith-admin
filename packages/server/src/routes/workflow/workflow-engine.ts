@@ -1,18 +1,39 @@
-
 import { OpenAPIHono } from '@hono/zod-openapi';
 import { workflowEngineContract } from '@zenith/shared/workflow';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
 import { lazyService } from '../../lib/lazy-service';
 const { requirePlatformWorkflowAccess } = lazyService(() => import('../../services/workflow/workflow-access'));
-const { getWorkflowEngineIntrospection } = lazyService(() => import('../../services/workflow/workflow-engine-introspection.service'));
-const { getWorkflowEngineHealthHistory, previewWorkflowEngineAction, runWorkflowEngineAction } = lazyService(() => import('../../services/workflow/workflow-engine-ops.service'));
-const { listWorkflowJobs, getWorkflowJobDetail, getWorkflowJobChain, retryWorkflowJob, skipWorkflowJob, getWorkflowJobsSummary, batchRetryWorkflowJobs, batchSkipWorkflowJobs, replayDeadJobs, previewReplayJobs, getJobFailureClusters, getWorkflowJobRuntimeStatus } = lazyService(() => import('../../services/workflow/workflow-jobs.service'));
-const { exportTraceDiagnosticBundle } = lazyService(() => import('../../services/workflow/workflow-diagnostics.service'));
+const { getWorkflowEngineIntrospection } = lazyService(
+  () => import('../../services/workflow/workflow-engine-introspection.service'),
+);
+const { getWorkflowEngineHealthHistory, previewWorkflowEngineAction, runWorkflowEngineAction } = lazyService(
+  () => import('../../services/workflow/workflow-engine-ops.service'),
+);
+const {
+  listWorkflowJobs,
+  getWorkflowJobDetail,
+  getWorkflowJobChain,
+  retryWorkflowJob,
+  skipWorkflowJob,
+  getWorkflowJobsSummary,
+  batchRetryWorkflowJobs,
+  batchSkipWorkflowJobs,
+  replayDeadJobs,
+  previewReplayJobs,
+  getJobFailureClusters,
+  getWorkflowJobRuntimeStatus,
+} = lazyService(() => import('../../services/workflow/workflow-jobs.service'));
+const { exportTraceDiagnosticBundle } = lazyService(
+  () => import('../../services/workflow/workflow-diagnostics.service'),
+);
 const { confirmWorkflowExternalResult } = lazyService(() => import('../../services/workflow/workflow-jobs.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
-const confirmResultRoute = defineContractRoute(workflowEngineContract.confirmResult, { handler: async c => c.json(okBody(await confirmWorkflowExternalResult(c.req.valid('param').id, c.req.valid('json'))), 200) });
+const confirmResultRoute = defineContractRoute(workflowEngineContract.confirmResult, {
+  handler: async (c) =>
+    c.json(okBody(await confirmWorkflowExternalResult(c.req.valid('param').id, c.req.valid('json'))), 200),
+});
 router.openapiRoutes([confirmResultRoute] as const);
 
 const introspectionRoute = defineContractRoute(workflowEngineContract.introspection, {
@@ -78,7 +99,13 @@ const jobsBatchRetryRoute = defineContractRoute(workflowEngineContract.batchRetr
   handler: async (c) => {
     const { ids, ratePerSecond } = c.req.valid('json');
     const result = await batchRetryWorkflowJobs(ids, { ratePerSecond });
-    return c.json(okBody(result, `已重试 ${result.success} 项${result.skipped > 0 ? `，${result.skipped} 项状态不满足已跳过` : ''}`), 200);
+    return c.json(
+      okBody(
+        result,
+        `已重试 ${result.success} 项${result.skipped > 0 ? `，${result.skipped} 项状态不满足已跳过` : ''}`,
+      ),
+      200,
+    );
   },
 });
 
@@ -86,7 +113,13 @@ const jobsBatchSkipRoute = defineContractRoute(workflowEngineContract.batchSkipJ
   handler: async (c) => {
     const { ids } = c.req.valid('json');
     const result = await batchSkipWorkflowJobs(ids);
-    return c.json(okBody(result, `已跳过 ${result.success} 项${result.skipped > 0 ? `，${result.skipped} 项状态不满足已跳过` : ''}`), 200);
+    return c.json(
+      okBody(
+        result,
+        `已跳过 ${result.success} 项${result.skipped > 0 ? `，${result.skipped} 项状态不满足已跳过` : ''}`,
+      ),
+      200,
+    );
   },
 });
 
@@ -94,7 +127,10 @@ const jobsReplayDeadRoute = defineContractRoute(workflowEngineContract.replayDea
   handler: async (c) => {
     const r = await replayDeadJobs(c.req.valid('json'));
     const more = r.matched > r.total ? `，剩余 ${r.matched - r.total} 条超单次上限未处理` : '';
-    return c.json(okBody(r, `已按 ${r.ratePerSecond} 条/秒错峰重放 ${r.success}/${r.total}（匹配 ${r.matched} 条）${more}`), 200);
+    return c.json(
+      okBody(r, `已按 ${r.ratePerSecond} 条/秒错峰重放 ${r.success}/${r.total}（匹配 ${r.matched} 条）${more}`),
+      200,
+    );
   },
 });
 
@@ -107,11 +143,32 @@ const jobFailureClustersRoute = defineContractRoute(workflowEngineContract.failu
 });
 
 const jobRuntimeStatusRoute = defineContractRoute(workflowEngineContract.jobRuntimeStatus, {
-  handler: async (c) => { await requirePlatformWorkflowAccess(); return c.json(okBody(await getWorkflowJobRuntimeStatus()), 200); },
+  handler: async (c) => {
+    await requirePlatformWorkflowAccess();
+    return c.json(okBody(await getWorkflowJobRuntimeStatus()), 200);
+  },
 });
 
 // 静态段路由（/jobs/summary、/jobs/failure-clusters、/jobs/runtime-status 等）必须先于
 // 参数化路由 /jobs/{id} 注册，否则 GET /jobs/runtime-status 会被 /jobs/{id} 捕获并按 id 校验失败。
-router.openapiRoutes([introspectionRoute, healthHistoryRoute, actionRoute, actionPreviewRoute, jobsListRoute, jobsSummaryRoute, jobChainRoute, jobChainBundleRoute, jobsBatchRetryRoute, jobsBatchSkipRoute, jobsReplayDeadRoute, jobsReplayPreviewRoute, jobFailureClustersRoute, jobRuntimeStatusRoute, jobDetailRoute, jobRetryRoute, jobSkipRoute] as const);
+router.openapiRoutes([
+  introspectionRoute,
+  healthHistoryRoute,
+  actionRoute,
+  actionPreviewRoute,
+  jobsListRoute,
+  jobsSummaryRoute,
+  jobChainRoute,
+  jobChainBundleRoute,
+  jobsBatchRetryRoute,
+  jobsBatchSkipRoute,
+  jobsReplayDeadRoute,
+  jobsReplayPreviewRoute,
+  jobFailureClustersRoute,
+  jobRuntimeStatusRoute,
+  jobDetailRoute,
+  jobRetryRoute,
+  jobSkipRoute,
+] as const);
 
 export default router;

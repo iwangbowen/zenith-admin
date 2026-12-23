@@ -85,33 +85,18 @@ const PaneLeafView = memo(function PaneLeafView({
     >
       <div className="terminal-pane__toolbar">
         <Tooltip content="向右拆分">
-          <button
-            type="button"
-            className="terminal-pane__btn"
-            aria-label="向右拆分"
-            onClick={handleSplitH}
-          >
+          <button type="button" className="terminal-pane__btn" aria-label="向右拆分" onClick={handleSplitH}>
             <PanelRight size={13} />
           </button>
         </Tooltip>
         <Tooltip content="向下拆分">
-          <button
-            type="button"
-            className="terminal-pane__btn"
-            aria-label="向下拆分"
-            onClick={handleSplitV}
-          >
+          <button type="button" className="terminal-pane__btn" aria-label="向下拆分" onClick={handleSplitV}>
             <PanelBottom size={13} />
           </button>
         </Tooltip>
         {closeable && (
           <Tooltip content="关闭面板">
-            <button
-              type="button"
-              className="terminal-pane__btn"
-              aria-label="关闭面板"
-              onClick={handleClose}
-            >
+            <button type="button" className="terminal-pane__btn" aria-label="关闭面板" onClick={handleClose}>
               <X size={13} />
             </button>
           </Tooltip>
@@ -133,11 +118,7 @@ const PaneLeafView = memo(function PaneLeafView({
           />
         ) : (
           <Suspense fallback={editorFallback}>
-            <EditorTab
-              filePath={leaf.filePath ?? ''}
-              active={sessionActive}
-              onDirtyChange={handleDirty}
-            />
+            <EditorTab filePath={leaf.filePath ?? ''} active={sessionActive} onDirtyChange={handleDirty} />
           </Suspense>
         )}
       </div>

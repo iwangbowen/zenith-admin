@@ -10,12 +10,14 @@ import {
 
 describe('validateAdminSearchSearch', () => {
   it('keeps known string fields and drops empty values', () => {
-    expect(validateAdminSearchSearch({
-      q: 'admin',
-      type: 'user',
-      entityType: 'user',
-      entityKey: '1',
-    })).toEqual({
+    expect(
+      validateAdminSearchSearch({
+        q: 'admin',
+        type: 'user',
+        entityType: 'user',
+        entityKey: '1',
+      }),
+    ).toEqual({
       q: 'admin',
       type: 'user',
       entityType: 'user',
@@ -31,12 +33,14 @@ describe('validateAdminSearchSearch', () => {
   });
 
   it('rejects unknown search types and non-string fields', () => {
-    expect(validateAdminSearchSearch({
-      q: 123,
-      type: 'unknown',
-      entityType: ['user'],
-      entityKey: { id: 1 },
-    })).toEqual({
+    expect(
+      validateAdminSearchSearch({
+        q: 123,
+        type: 'unknown',
+        entityType: ['user'],
+        entityKey: { id: 1 },
+      }),
+    ).toEqual({
       q: undefined,
       type: undefined,
       entityType: undefined,
@@ -68,16 +72,18 @@ describe('public auth route search validators', () => {
   });
 
   it('normalizes OAuth2 authorize parameters', () => {
-    expect(validateOAuth2AuthorizeSearch({
-      client_id: 'c1',
-      redirect_uri: 'https://example.com/cb',
-      response_type: 'code',
-      scope: 'openid profile',
-      state: 's1',
-      code_challenge: 'challenge',
-      code_challenge_method: 'S256',
-      ignored: 'x',
-    })).toEqual({
+    expect(
+      validateOAuth2AuthorizeSearch({
+        client_id: 'c1',
+        redirect_uri: 'https://example.com/cb',
+        response_type: 'code',
+        scope: 'openid profile',
+        state: 's1',
+        code_challenge: 'challenge',
+        code_challenge_method: 'S256',
+        ignored: 'x',
+      }),
+    ).toEqual({
       client_id: 'c1',
       redirect_uri: 'https://example.com/cb',
       response_type: 'code',

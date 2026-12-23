@@ -15,7 +15,7 @@ describe('lazyService', () => {
   });
 
   it('rejects when the loaded module lacks the export', async () => {
-    const service = lazyService(async () => ({} as { missing: () => Promise<number> }));
+    const service = lazyService(async () => ({}) as { missing: () => Promise<number> });
     await expect(service.missing()).rejects.toThrow('lazyService: export "missing" 不是函数');
   });
 });

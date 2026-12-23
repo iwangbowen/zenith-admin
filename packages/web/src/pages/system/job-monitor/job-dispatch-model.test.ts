@@ -1,15 +1,34 @@
 import { describe, expect, it } from 'vitest';
 import type { JobDispatchRun, JobDispatchSchedule } from '@zenith/shared/platform';
 import {
-  collectDispatchMotion, collectDispatchResultSamples, collectDispatchStageFlows, dispatchEdgeId, dispatchRoutes,
-  dispatchWorkers, groupDispatchSchedules, indexDispatchScheduleRuns, OTHER_WORKER, workerNodeId,
+  collectDispatchMotion,
+  collectDispatchResultSamples,
+  collectDispatchStageFlows,
+  dispatchEdgeId,
+  dispatchRoutes,
+  dispatchWorkers,
+  groupDispatchSchedules,
+  indexDispatchScheduleRuns,
+  OTHER_WORKER,
+  workerNodeId,
 } from './job-dispatch-model';
 
 const at = 20_000;
 const run: JobDispatchRun = {
-  key: 'cron:4', title: '日报汇总', source: 'cron', scheduleKey: '18', queueName: null, status: 'success', nodeId: 'worker-a',
-  startedAt: '2026-12-20 09:00:17', startedAtMs: at - 3000,
-  observedAt: '2026-12-20 09:00:19', observedAtMs: at - 1000, elapsedMs: 2000, errorMessage: null, attempt: 0,
+  key: 'cron:4',
+  title: '日报汇总',
+  source: 'cron',
+  scheduleKey: '18',
+  queueName: null,
+  status: 'success',
+  nodeId: 'worker-a',
+  startedAt: '2026-12-20 09:00:17',
+  startedAtMs: at - 3000,
+  observedAt: '2026-12-20 09:00:19',
+  observedAtMs: at - 1000,
+  elapsedMs: 2000,
+  errorMessage: null,
+  attempt: 0,
 };
 
 describe('dispatch topology motion', () => {
@@ -22,7 +41,11 @@ describe('dispatch topology motion', () => {
   });
 
   it('routes a terminal run without an execution node to the unmatched lane', () => {
-    const motion = collectDispatchMotion([{ ...run, nodeId: null, status: 'timeout', startedAtMs: at - 9000 }], at, new Set(['worker-a']));
+    const motion = collectDispatchMotion(
+      [{ ...run, nodeId: null, status: 'timeout', startedAtMs: at - 9000 }],
+      at,
+      new Set(['worker-a']),
+    );
     expect([...motion.keys()]).toEqual([dispatchEdgeId(OTHER_WORKER, 'failure')]);
   });
 
@@ -32,7 +55,7 @@ describe('dispatch topology motion', () => {
     expect([...motions.keys()]).toEqual([dispatchEdgeId('cron', 'scheduled'), dispatchEdgeId('scheduled', 'success')]);
     expect(motions.get(dispatchEdgeId('scheduled', 'success'))?.[0].delay).toBe(620);
     expect(routes).toContainEqual({ from: 'scheduled', to: 'success', tone: 'green' });
-    expect(routes.some(route => route.from.startsWith('worker:') || route.to.startsWith('worker:'))).toBe(false);
+    expect(routes.some((route) => route.from.startsWith('worker:') || route.to.startsWith('worker:'))).toBe(false);
   });
 
   it('keeps old completions and deferred jobs from generating activity', () => {
@@ -45,19 +68,23 @@ describe('dispatch topology motion', () => {
   it('conserves flow weights from sources through gates to workers', () => {
     const workerA = workerNodeId('worker-a');
     const workerB = workerNodeId('worker-b');
-    const stage = collectDispatchStageFlows([
-      { ...run, key: 'cron:run', source: 'cron', status: 'running', nodeId: 'worker-a' },
-      { ...run, key: 'system:run', source: 'system', status: 'running', nodeId: 'worker-b' },
-      { ...run, key: 'queue:run', source: 'queue', status: 'running', nodeId: 'worker-a' },
-      { ...run, key: 'async:run', source: 'async', status: 'running', nodeId: null },
-      { ...run, key: 'queue:pending', source: 'queue', status: 'pending', nodeId: null },
-    ], new Set(['worker-a', 'worker-b']), {
-      system: { running: 1, waiting: 0 },
-      cron: { running: 1, waiting: 1 },
-      business: { running: 0, waiting: 1 },
-      queue: { running: 2, waiting: 5 },
-      async: { running: 1, waiting: 0 },
-    });
+    const stage = collectDispatchStageFlows(
+      [
+        { ...run, key: 'cron:run', source: 'cron', status: 'running', nodeId: 'worker-a' },
+        { ...run, key: 'system:run', source: 'system', status: 'running', nodeId: 'worker-b' },
+        { ...run, key: 'queue:run', source: 'queue', status: 'running', nodeId: 'worker-a' },
+        { ...run, key: 'async:run', source: 'async', status: 'running', nodeId: null },
+        { ...run, key: 'queue:pending', source: 'queue', status: 'pending', nodeId: null },
+      ],
+      new Set(['worker-a', 'worker-b']),
+      {
+        system: { running: 1, waiting: 0 },
+        cron: { running: 1, waiting: 1 },
+        business: { running: 0, waiting: 1 },
+        queue: { running: 2, waiting: 5 },
+        async: { running: 1, waiting: 0 },
+      },
+    );
     expect(stage.gates).toEqual({ scheduled: { running: 2, waiting: 2 }, pending: { running: 3, waiting: 5 } });
     const { flows } = stage;
     expect(flows.get(dispatchEdgeId('system', 'scheduled'))).toEqual({ state: 'running', tone: 'blue', count: 1 });
@@ -79,20 +106,30 @@ describe('dispatch topology motion', () => {
   it('skips worker lanes when workers are hidden and scales down excess run attribution', () => {
     const workerA = workerNodeId('worker-a');
     const hidden = collectDispatchStageFlows([{ ...run, status: 'running' }], null, {
-      system: { running: 0, waiting: 0 }, cron: { running: 1, waiting: 0 }, business: { running: 0, waiting: 0 },
-      queue: { running: 0, waiting: 0 }, async: { running: 0, waiting: 0 },
+      system: { running: 0, waiting: 0 },
+      cron: { running: 1, waiting: 0 },
+      business: { running: 0, waiting: 0 },
+      queue: { running: 0, waiting: 0 },
+      async: { running: 0, waiting: 0 },
     });
     expect([...hidden.flows.keys()]).toEqual([dispatchEdgeId('cron', 'scheduled')]);
     expect(hidden.workerInbound.size).toBe(0);
 
-    const scaled = collectDispatchStageFlows([
-      { ...run, key: 'a', status: 'running', nodeId: 'worker-a' },
-      { ...run, key: 'b', status: 'running', nodeId: 'worker-a' },
-      { ...run, key: 'c', status: 'running', nodeId: 'worker-a' },
-    ], new Set(['worker-a']), {
-      system: { running: 0, waiting: 0 }, cron: { running: 1, waiting: 0 }, business: { running: 0, waiting: 0 },
-      queue: { running: 0, waiting: 0 }, async: { running: 0, waiting: 0 },
-    });
+    const scaled = collectDispatchStageFlows(
+      [
+        { ...run, key: 'a', status: 'running', nodeId: 'worker-a' },
+        { ...run, key: 'b', status: 'running', nodeId: 'worker-a' },
+        { ...run, key: 'c', status: 'running', nodeId: 'worker-a' },
+      ],
+      new Set(['worker-a']),
+      {
+        system: { running: 0, waiting: 0 },
+        cron: { running: 1, waiting: 0 },
+        business: { running: 0, waiting: 0 },
+        queue: { running: 0, waiting: 0 },
+        async: { running: 0, waiting: 0 },
+      },
+    );
     expect(scaled.flows.get(dispatchEdgeId('scheduled', workerA))?.count).toBe(1);
     expect(scaled.workerInbound.get(workerA)).toBe(1);
   });
@@ -116,33 +153,56 @@ describe('dispatch topology motion', () => {
     expect(hidden.get(dispatchEdgeId('scheduled', 'success'))?.count).toBe(1);
     expect(hidden.get(dispatchEdgeId('scheduled', 'failure'))?.count).toBe(1);
     expect(hidden.get(dispatchEdgeId('pending', 'failure'))?.count).toBe(1);
-    expect([...hidden.keys()].some(edge => edge.includes('worker:'))).toBe(false);
+    expect([...hidden.keys()].some((edge) => edge.includes('worker:'))).toBe(false);
   });
 
   it('orders online workers with more running jobs first and stale nodes last', () => {
     const node = (nodeId: string, stale: boolean, runningJobCount: number) => ({
-      nodeId, hostname: nodeId, pid: 1, roles: ['worker' as const], version: null,
-      lastHeartbeatAt: '', runningJobCount, stale,
+      nodeId,
+      hostname: nodeId,
+      pid: 1,
+      roles: ['worker' as const],
+      version: null,
+      lastHeartbeatAt: '',
+      runningJobCount,
+      stale,
     });
-    const workers = dispatchWorkers([
-      node('worker-b', false, 0), node('worker-c', true, 9), node('worker-a', false, 3),
-    ], []);
-    expect(workers.map(worker => worker.nodeId)).toEqual(['worker-a', 'worker-b', 'worker-c']);
+    const workers = dispatchWorkers(
+      [node('worker-b', false, 0), node('worker-c', true, 9), node('worker-a', false, 3)],
+      [],
+    );
+    expect(workers.map((worker) => worker.nodeId)).toEqual(['worker-a', 'worker-b', 'worker-c']);
   });
 });
 
 it('groups plans by frequency and attributes exceptions by source and plan key', () => {
   const plan: JobDispatchSchedule = {
-    key: '18', source: 'cron', title: '同名计划', expression: '* * * * *', frequency: { unit: 'minute', interval: 1 },
-    enabled: true, nextAt: '2026-12-20 09:02:00', nextAtMs: 120_000,
+    key: '18',
+    source: 'cron',
+    title: '同名计划',
+    expression: '* * * * *',
+    frequency: { unit: 'minute', interval: 1 },
+    enabled: true,
+    nextAt: '2026-12-20 09:02:00',
+    nextAtMs: 120_000,
   };
   const earlier = { ...plan, key: '19', nextAt: '2026-12-20 09:01:00', nextAtMs: 60_000 };
-  const otherSource = { ...plan, source: 'system' as const, expression: '*/5 * * * *', frequency: { unit: 'minute' as const, interval: 5 } };
-  const groups = groupDispatchSchedules([otherSource, plan, earlier], indexDispatchScheduleRuns([
-    { ...run, source: 'cron', scheduleKey: '18', status: 'timeout' },
-    { ...run, source: 'system', scheduleKey: '18', status: 'success' },
-    { ...run, source: 'cron', scheduleKey: '99', status: 'failed' },
-  ]));
-  expect(groups.map(group => [group.key, group.schedules.length, group.next?.key, group.failures]))
-    .toEqual([['minute:1', 2, '19', 1], ['minute:5', 1, '18', 0]]);
+  const otherSource = {
+    ...plan,
+    source: 'system' as const,
+    expression: '*/5 * * * *',
+    frequency: { unit: 'minute' as const, interval: 5 },
+  };
+  const groups = groupDispatchSchedules(
+    [otherSource, plan, earlier],
+    indexDispatchScheduleRuns([
+      { ...run, source: 'cron', scheduleKey: '18', status: 'timeout' },
+      { ...run, source: 'system', scheduleKey: '18', status: 'success' },
+      { ...run, source: 'cron', scheduleKey: '99', status: 'failed' },
+    ]),
+  );
+  expect(groups.map((group) => [group.key, group.schedules.length, group.next?.key, group.failures])).toEqual([
+    ['minute:1', 2, '19', 1],
+    ['minute:5', 1, '18', 0],
+  ]);
 });

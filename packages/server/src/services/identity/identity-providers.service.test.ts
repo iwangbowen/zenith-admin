@@ -41,10 +41,14 @@ vi.mock('../../lib/tenant', async (importOriginal) => ({
 }));
 vi.mock('../../lib/settings', async () => {
   const { SETTINGS_MODULES } = await import('@zenith/shared/settings');
-  return { getSettings: vi.fn(async (module: keyof typeof SETTINGS_MODULES) => SETTINGS_MODULES[module].schema.parse({})) };
+  return {
+    getSettings: vi.fn(async (module: keyof typeof SETTINGS_MODULES) => SETTINGS_MODULES[module].schema.parse({})),
+  };
 });
 vi.mock('../../lib/session-manager', () => ({
-  isSourceChallenged: vi.fn(async () => false), clearLoginAttempts: vi.fn(), recordLoginFailure: vi.fn(),
+  isSourceChallenged: vi.fn(async () => false),
+  clearLoginAttempts: vi.fn(),
+  recordLoginFailure: vi.fn(),
 }));
 vi.mock('./user-group-rules.service', () => ({ syncUserDynamicMembershipsSafe: vi.fn() }));
 vi.mock('./auth.service', () => ({ finalizeLogin: vi.fn(), recordLoginLog: vi.fn(), completeLoginWithMfa: vi.fn() }));
@@ -74,7 +78,17 @@ const dbMock = vi.mocked(db);
 // oxlint-disable-next-line typescript/no-explicit-any
 function createChain(result: unknown = []): any {
   const chain: Record<string, unknown> = {};
-  for (const m of ['from', 'where', 'limit', 'innerJoin', 'orderBy', 'set', 'values', 'returning', 'onConflictDoNothing']) {
+  for (const m of [
+    'from',
+    'where',
+    'limit',
+    'innerJoin',
+    'orderBy',
+    'set',
+    'values',
+    'returning',
+    'onConflictDoNothing',
+  ]) {
     chain[m] = vi.fn(() => chain);
   }
   chain.then = (resolve: (v: unknown) => unknown, reject?: (e: unknown) => unknown) =>
@@ -127,11 +141,25 @@ function provider(overrides: Partial<TenantIdentityProviderRow> = {}): TenantIde
 }
 
 const localUser = {
-  id: 42, username: 'alice', nickname: 'Alice', email: 'alice@example.com', phone: null,
-  password: 'x', status: 'enabled', tenantId: 3, createdAt: new Date(), updatedAt: new Date(),
+  id: 42,
+  username: 'alice',
+  nickname: 'Alice',
+  email: 'alice@example.com',
+  phone: null,
+  password: 'x',
+  status: 'enabled',
+  tenantId: 3,
+  createdAt: new Date(),
+  updatedAt: new Date(),
 };
 
-const oidcProfile = { sub: 'sub-1', email: 'alice@example.com', email_verified: true, preferred_username: 'admin', name: 'Alice' };
+const oidcProfile = {
+  sub: 'sub-1',
+  email: 'alice@example.com',
+  email_verified: true,
+  preferred_username: 'admin',
+  name: 'Alice',
+};
 
 async function expectHttpError(fn: () => Promise<unknown>, status: number) {
   try {
@@ -199,7 +227,9 @@ describe('findOrCreateUserForProvider（登录路径）', () => {
 
     expect(user.id).toBe(42);
     expect(userHasPlatformSuperRole).toHaveBeenCalledWith(42);
-    expect(insertChain.values).toHaveBeenCalledWith(expect.objectContaining({ userId: 42, providerId: 1, subject: 'sub-1' }));
+    expect(insertChain.values).toHaveBeenCalledWith(
+      expect.objectContaining({ userId: 42, providerId: 1, subject: 'sub-1' }),
+    );
   });
 
   it('邮箱命中多个账号时不关联（避免歧义接管）', async () => {
@@ -231,9 +261,19 @@ describe('findOrCreateUserForProvider（登录路径）', () => {
     mockNoBoundAccount();
     dbMock.select.mockReturnValueOnce(createChain([localUser]));
     dbMock.insert.mockReturnValueOnce(createChain([]));
-    const ldap = provider({ type: 'ldap', autoLinkByEmail: true, attributeMapping: { subject: 'entryUUID', email: 'mail', username: 'uid', nickname: 'cn' } });
+    const ldap = provider({
+      type: 'ldap',
+      autoLinkByEmail: true,
+      attributeMapping: { subject: 'entryUUID', email: 'mail', username: 'uid', nickname: 'cn' },
+    });
 
-    const user = await findOrCreateUserForProvider(ldap, { dn: 'uid=alice,dc=x', entryUUID: 'u1', mail: 'alice@example.com', uid: 'alice', cn: 'Alice' });
+    const user = await findOrCreateUserForProvider(ldap, {
+      dn: 'uid=alice,dc=x',
+      entryUUID: 'u1',
+      mail: 'alice@example.com',
+      uid: 'alice',
+      cn: 'Alice',
+    });
 
     expect(user.id).toBe(42);
   });
@@ -250,7 +290,9 @@ describe('findOrCreateUserForProvider（登录路径）', () => {
     const user = await findOrCreateUserForProvider(provider({ jitEnabled: true, defaultRoleIds: [1, 7] }), oidcProfile);
 
     expect(user.id).toBe(100);
-    expect(userInsert.values).toHaveBeenCalledWith(expect.objectContaining({ tenantId: 3, email: 'alice@example.com' }));
+    expect(userInsert.values).toHaveBeenCalledWith(
+      expect.objectContaining({ tenantId: 3, email: 'alice@example.com' }),
+    );
     expect(resolveGrantableDefaultRoleIds).toHaveBeenCalledWith([1, 7], 3, db);
     expect(provisionUserRoles).toHaveBeenCalledWith(db, 100, [7], 3);
   });
@@ -266,7 +308,16 @@ describe('findOrCreateUserForProvider（登录路径）', () => {
 });
 
 describe('syncUserForProvider（管理员同步）', () => {
-  const ldap = provider({ type: 'ldap', attributeMapping: { subject: 'entryUUID', email: 'mail', username: 'uid', nickname: 'cn', phone: 'telephoneNumber' } });
+  const ldap = provider({
+    type: 'ldap',
+    attributeMapping: {
+      subject: 'entryUUID',
+      email: 'mail',
+      username: 'uid',
+      nickname: 'cn',
+      phone: 'telephoneNumber',
+    },
+  });
   const entry = { dn: 'uid=alice,dc=x', entryUUID: 'u1', mail: 'attacker@evil.example', uid: 'alice', cn: 'Alice' };
 
   it('已绑定账号：未开启 autoLinkByEmail 时不用目录邮箱覆盖本地邮箱', async () => {
@@ -316,28 +367,57 @@ describe('createIdentityProvider（归属与默认角色）', () => {
     dbMock.select.mockReturnValueOnce(createChain([{ id: 3, status: 'enabled', expireAt: null }]));
     const insertChain = createChain([{ id: 55 }]);
     dbMock.insert.mockReturnValueOnce(insertChain);
-    (dbMock.query.tenantIdentityProviders.findFirst as unknown as ReturnType<typeof vi.fn>).mockResolvedValueOnce(provider({ id: 55 }));
+    (dbMock.query.tenantIdentityProviders.findFirst as unknown as ReturnType<typeof vi.fn>).mockResolvedValueOnce(
+      provider({ id: 55 }),
+    );
 
     await createIdentityProvider({
       tenantId: null, // 租户管理员试图声明平台级 —— 以 resolveManagedTenantId 的裁决为准
-      name: 'Okta', code: 'okta', type: 'oidc', status: 'disabled', scopes: 'openid',
-      ldapStartTls: false, ldapSkipTlsVerify: false, ldapTimeoutMs: 5000,
-      attributeMapping: {}, jitEnabled: true, autoLinkByEmail: false, defaultRoleIds: [1, 7],
+      name: 'Okta',
+      code: 'okta',
+      type: 'oidc',
+      status: 'disabled',
+      scopes: 'openid',
+      ldapStartTls: false,
+      ldapSkipTlsVerify: false,
+      ldapTimeoutMs: 5000,
+      attributeMapping: {},
+      jitEnabled: true,
+      autoLinkByEmail: false,
+      defaultRoleIds: [1, 7],
     });
 
     expect(resolveManagedTenantId).toHaveBeenCalledWith(null, expect.any(String));
     expect(assertDefaultRolesGrantable).toHaveBeenCalledWith([1, 7], 3);
-    expect(insertChain.values).toHaveBeenCalledWith(expect.objectContaining({ tenantId: 3, defaultRoleIds: [1, 7], autoLinkByEmail: false }));
+    expect(insertChain.values).toHaveBeenCalledWith(
+      expect.objectContaining({ tenantId: 3, defaultRoleIds: [1, 7], autoLinkByEmail: false }),
+    );
   });
 
   it('resolveManagedTenantId 拒绝时不会触碰数据库', async () => {
-    vi.mocked(resolveManagedTenantId).mockImplementation(() => { throw new HTTPException(403, { message: '无权' }); });
+    vi.mocked(resolveManagedTenantId).mockImplementation(() => {
+      throw new HTTPException(403, { message: '无权' });
+    });
 
-    await expectHttpError(() => createIdentityProvider({
-      tenantId: 9, name: 'x', code: 'x', type: 'oidc', status: 'disabled', scopes: 'openid',
-      ldapStartTls: false, ldapSkipTlsVerify: false, ldapTimeoutMs: 5000,
-      attributeMapping: {}, jitEnabled: false, autoLinkByEmail: false, defaultRoleIds: [],
-    }), 403);
+    await expectHttpError(
+      () =>
+        createIdentityProvider({
+          tenantId: 9,
+          name: 'x',
+          code: 'x',
+          type: 'oidc',
+          status: 'disabled',
+          scopes: 'openid',
+          ldapStartTls: false,
+          ldapSkipTlsVerify: false,
+          ldapTimeoutMs: 5000,
+          attributeMapping: {},
+          jitEnabled: false,
+          autoLinkByEmail: false,
+          defaultRoleIds: [],
+        }),
+      403,
+    );
     expect(dbMock.select).not.toHaveBeenCalled();
     expect(dbMock.insert).not.toHaveBeenCalled();
   });
@@ -346,11 +426,19 @@ describe('createIdentityProvider（归属与默认角色）', () => {
 describe('handleEnterpriseOidcCallback（SSO 复用 MFA 决策）', () => {
   function mockOidcExchange() {
     const row = provider();
-    vi.mocked(redis.get).mockResolvedValueOnce(JSON.stringify({ providerId: row.id, tenantId: row.tenantId, ip: '1.1.1.1', ua: 'ua', redirectTo: '/home' }));
+    vi.mocked(redis.get).mockResolvedValueOnce(
+      JSON.stringify({ providerId: row.id, tenantId: row.tenantId, ip: '1.1.1.1', ua: 'ua', redirectTo: '/home' }),
+    );
     (dbMock.query.tenantIdentityProviders.findFirst as unknown as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
-      ...row, tenant: { name: 'Tenant', code: 'tenant', status: 'enabled', expireAt: null },
+      ...row,
+      tenant: { name: 'Tenant', code: 'tenant', status: 'enabled', expireAt: null },
     });
-    vi.mocked(httpPost).mockResolvedValue({ ok: true, status: 200, url: 'u', json: async () => ({ access_token: 'at' }) } as never);
+    vi.mocked(httpPost).mockResolvedValue({
+      ok: true,
+      status: 200,
+      url: 'u',
+      json: async () => ({ access_token: 'at' }),
+    } as never);
     vi.mocked(httpGet).mockResolvedValue({ ok: true, status: 200, url: 'u', json: async () => oidcProfile } as never);
     // 已绑定账号
     dbMock.select
@@ -361,7 +449,13 @@ describe('handleEnterpriseOidcCallback（SSO 复用 MFA 决策）', () => {
 
   it('登录收口经 completeLoginWithMfa（与密码登录同一套 MFA / 密码过期决策），并透传 deviceId', async () => {
     mockOidcExchange();
-    const challenge = { mfaRequired: true, challengeId: 'ch-1', methods: ['totp'], expiresAt: 123, reason: 'MFA 策略要求' };
+    const challenge = {
+      mfaRequired: true,
+      challengeId: 'ch-1',
+      methods: ['totp'],
+      expiresAt: 123,
+      reason: 'MFA 策略要求',
+    };
     vi.mocked(completeLoginWithMfa).mockResolvedValue(challenge as never);
 
     const result = await handleEnterpriseOidcCallback('code', 'state', undefined, 'device-1');

@@ -11,7 +11,13 @@ export interface SignaturePadProps {
 }
 
 /** 轻量手写签名板：基于 canvas，输出 PNG data URL */
-export default function SignaturePad({ value, onChange, width = 360, height = 140, disabled }: Readonly<SignaturePadProps>) {
+export default function SignaturePad({
+  value,
+  onChange,
+  width = 360,
+  height = 140,
+  disabled,
+}: Readonly<SignaturePadProps>) {
   const { canvasRef, handlePointerDown, handlePointerMove, handlePointerUp, clear } = useSignaturePad({
     value,
     onChange,

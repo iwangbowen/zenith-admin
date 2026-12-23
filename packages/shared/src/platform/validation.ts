@@ -1,34 +1,74 @@
 import * as z from 'zod';
 import { partialForUpdate, validateTypedAlertDelivery, webhookUrlSchema } from '../core/validation';
-import { CRON_JOB_STATUSES, FILE_ACCESS_STRATEGIES, FILE_BUCKET_ACCESS_SUPPORT, FILE_DIRECT_UPLOAD_SUPPORT, FILE_OBJECT_ACL_SUPPORT, FILE_UPLOAD_MODES, MASK_TYPES, MONITOR_ALERT_HANDLE_STATUSES, MONITOR_ALERT_LEVELS, MONITOR_ALERT_OPERATORS, MONITOR_HISTORY_RANGES, MONITOR_METRICS, PRESIGNED_EXPIRY_DEFAULT_SECONDS, PRESIGNED_EXPIRY_MAX_SECONDS, PRESIGNED_EXPIRY_MIN_SECONDS, REGION_LEVELS, SQL_MONITOR_QUERY_SORTS, SQL_MONITOR_QUERY_SORT_OPTIONS, SQL_MONITOR_SESSION_ACTIONS, SYSTEM_SCHEDULER_ALERT_CHANNELS, UPLOAD_CHUNK_MAX_BYTES, UPLOAD_CHUNK_MIN_BYTES, USER_FEEDBACK_CATEGORIES, USER_FEEDBACK_STATUSES } from './constants';
+import {
+  CRON_JOB_STATUSES,
+  FILE_ACCESS_STRATEGIES,
+  FILE_BUCKET_ACCESS_SUPPORT,
+  FILE_DIRECT_UPLOAD_SUPPORT,
+  FILE_OBJECT_ACL_SUPPORT,
+  FILE_UPLOAD_MODES,
+  MASK_TYPES,
+  MONITOR_ALERT_HANDLE_STATUSES,
+  MONITOR_ALERT_LEVELS,
+  MONITOR_ALERT_OPERATORS,
+  MONITOR_HISTORY_RANGES,
+  MONITOR_METRICS,
+  PRESIGNED_EXPIRY_DEFAULT_SECONDS,
+  PRESIGNED_EXPIRY_MAX_SECONDS,
+  PRESIGNED_EXPIRY_MIN_SECONDS,
+  REGION_LEVELS,
+  SQL_MONITOR_QUERY_SORTS,
+  SQL_MONITOR_QUERY_SORT_OPTIONS,
+  SQL_MONITOR_SESSION_ACTIONS,
+  SYSTEM_SCHEDULER_ALERT_CHANNELS,
+  UPLOAD_CHUNK_MAX_BYTES,
+  UPLOAD_CHUNK_MIN_BYTES,
+  USER_FEEDBACK_CATEGORIES,
+  USER_FEEDBACK_STATUSES,
+} from './constants';
 import { entityStatusSchema, keywordQuery, queryEnum } from '../core/api-schemas';
 import { stableStringify } from '../core/json';
 import { AZURE_CONTAINER_ACCESS_LEVELS, FILE_BUCKET_ACLS, type FILE_STORAGE_PROVIDERS } from './constants';
 
-export const updateFileBucketAccessSchema = z.object({
-  acl: z.enum(FILE_BUCKET_ACLS).optional(),
-  azurePublicAccess: z.enum(AZURE_CONTAINER_ACCESS_LEVELS).optional(),
-  blockPublicAccess: z.boolean().optional(),
-}).refine((value) => value.acl !== undefined || value.azurePublicAccess !== undefined || value.blockPublicAccess !== undefined, {
-  message: '至少提供一个要修改的权限项',
-}).refine((value) => value.acl === undefined || value.azurePublicAccess === undefined, {
-  message: '请选择一种读写权限设置方式',
-});
+export const updateFileBucketAccessSchema = z
+  .object({
+    acl: z.enum(FILE_BUCKET_ACLS).optional(),
+    azurePublicAccess: z.enum(AZURE_CONTAINER_ACCESS_LEVELS).optional(),
+    blockPublicAccess: z.boolean().optional(),
+  })
+  .refine(
+    (value) =>
+      value.acl !== undefined || value.azurePublicAccess !== undefined || value.blockPublicAccess !== undefined,
+    {
+      message: '至少提供一个要修改的权限项',
+    },
+  )
+  .refine((value) => value.acl === undefined || value.azurePublicAccess === undefined, {
+    message: '请选择一种读写权限设置方式',
+  });
 
 export type UpdateFileBucketAccess = z.output<typeof updateFileBucketAccessSchema>;
 
-export function getFileBucketAccessChangeError(provider: (typeof FILE_STORAGE_PROVIDERS)[number], change: UpdateFileBucketAccess) {
+export function getFileBucketAccessChangeError(
+  provider: (typeof FILE_STORAGE_PROVIDERS)[number],
+  change: UpdateFileBucketAccess,
+) {
   const support = FILE_BUCKET_ACCESS_SUPPORT[provider];
   if (!support?.probe) return '当前存储类型不支持修改 Bucket 权限';
   if (change.acl && !support.aclOptions.includes(change.acl)) return '当前存储类型不支持所选的 Bucket 读写权限';
   if (change.azurePublicAccess && provider !== 'azure') return '容器访问级别仅适用于 Azure Blob';
-  if (change.blockPublicAccess !== undefined && !support.setBlockPublicAccess) return '当前存储类型不支持修改阻止公共访问';
+  if (change.blockPublicAccess !== undefined && !support.setBlockPublicAccess)
+    return '当前存储类型不支持修改阻止公共访问';
 }
 
 // ─── 字典 Schema ──────────────────────────────────────────────────────────────
 export const createDictSchema = z.object({
   name: z.string().min(1, '字典名称不能为空').max(64),
-  code: z.string().min(1, '字典编码不能为空').max(64).regex(/^[a-z_]+$/, '字典编码只能包含小写字母和下划线'),
+  code: z
+    .string()
+    .min(1, '字典编码不能为空')
+    .max(64)
+    .regex(/^[a-z_]+$/, '字典编码只能包含小写字母和下划线'),
   description: z.string().max(256).optional(),
   status: entityStatusSchema.default('enabled'),
 });
@@ -62,9 +102,16 @@ const baseFileStorageConfigSchema = z.object({
   // 上传方式：服务端中转 / 浏览器直传
   uploadMode: z.enum(FILE_UPLOAD_MODES).default('server-proxy'),
   // 自定义访问域名（CDN/加速域名），public 策略优先使用
-  publicBaseUrl: z.string().max(512).regex(/^https?:\/\/.+/, '访问域名必须以 http:// 或 https:// 开头').optional().or(z.literal('')),
+  publicBaseUrl: z
+    .string()
+    .max(512)
+    .regex(/^https?:\/\/.+/, '访问域名必须以 http:// 或 https:// 开头')
+    .optional()
+    .or(z.literal('')),
   // 临时签名有效期（秒）
-  presignedExpirySeconds: z.number().int()
+  presignedExpirySeconds: z
+    .number()
+    .int()
     .min(PRESIGNED_EXPIRY_MIN_SECONDS, `签名有效期不能小于 ${PRESIGNED_EXPIRY_MIN_SECONDS} 秒`)
     .max(PRESIGNED_EXPIRY_MAX_SECONDS, `签名有效期不能大于 ${PRESIGNED_EXPIRY_MAX_SECONDS} 秒（7 天）`)
     .default(PRESIGNED_EXPIRY_DEFAULT_SECONDS),
@@ -82,7 +129,11 @@ const baseFileStorageConfigSchema = z.object({
   s3Bucket: z.string().max(128).optional(),
   s3AccessKeyId: z.string().max(128).optional(),
   s3SecretAccessKey: z.string().max(256).optional(),
-  s3AccountId: z.string().regex(/^\d{12}$/, 'AWS 账号 ID 应为 12 位数字').optional().or(z.literal('')),
+  s3AccountId: z
+    .string()
+    .regex(/^\d{12}$/, 'AWS 账号 ID 应为 12 位数字')
+    .optional()
+    .or(z.literal('')),
   s3ForcePathStyle: z.boolean().optional(),
   // 腾讯云 COS
   cosRegion: z.string().max(64).optional(),
@@ -131,8 +182,14 @@ type FileStorageConfigBase = z.infer<typeof baseFileStorageConfigSchema>;
 
 export const probeOssUploadCorsSchema = z.object({
   ossEndpoint: z.string().trim().min(1).max(128),
-  ossBucket: z.string().trim().regex(/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/, 'OSS Bucket 名称不合法'),
-  origin: z.url({ protocol: /^https?$/ }).max(512).refine((value) => URL.canParse(value) && new URL(value).origin === value, '请提供网页来源（协议、域名和端口）'),
+  ossBucket: z
+    .string()
+    .trim()
+    .regex(/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/, 'OSS Bucket 名称不合法'),
+  origin: z
+    .url({ protocol: /^https?$/ })
+    .max(512)
+    .refine((value) => URL.canParse(value) && new URL(value).origin === value, '请提供网页来源（协议、域名和端口）'),
 });
 
 export const configureOssUploadCorsSchema = z.discriminatedUnion('target', [
@@ -147,16 +204,19 @@ export const configureOssUploadCorsSchema = z.discriminatedUnion('target', [
 
 const uploadCorsTargetSchemas = {
   oss: probeOssUploadCorsSchema.omit({ origin: true }),
-  s3: baseFileStorageConfigSchema.pick({ s3Bucket: true, s3Region: true, s3Endpoint: true, s3ForcePathStyle: true })
+  s3: baseFileStorageConfigSchema
+    .pick({ s3Bucket: true, s3Region: true, s3Endpoint: true, s3ForcePathStyle: true })
     .extend({ s3Bucket: z.string().trim().min(1).max(128), s3Region: z.string().trim().min(1).max(64) }),
   cos: z.object({ cosBucket: z.string().trim().min(1).max(128), cosRegion: z.string().trim().min(1).max(64) }),
   obs: z.object({ obsBucket: z.string().trim().min(1).max(128), obsEndpoint: z.string().trim().min(1).max(256) }),
   bos: z.object({ bosBucket: z.string().trim().min(1).max(128), bosEndpoint: z.string().trim().min(1).max(256) }),
   kodo: baseFileStorageConfigSchema.pick({ kodoRegion: true }).extend({
-    kodoBucket: z.string().trim().min(1).max(128), kodoAccessKey: z.string().trim().min(1).max(128),
+    kodoBucket: z.string().trim().min(1).max(128),
+    kodoAccessKey: z.string().trim().min(1).max(128),
   }),
   azure: baseFileStorageConfigSchema.pick({ azureEndpoint: true }).extend({
-    azureAccountName: z.string().trim().min(1).max(128), azureContainerName: z.string().trim().min(1).max(128),
+    azureAccountName: z.string().trim().min(1).max(128),
+    azureContainerName: z.string().trim().min(1).max(128),
   }),
 };
 
@@ -173,10 +233,12 @@ export const uploadCorsTargetSchema = z.discriminatedUnion('provider', [
 export type UploadCorsTarget = z.output<typeof uploadCorsTargetSchema>;
 
 export function parseUploadCorsTarget(input: { provider: unknown }) {
-  const clean = Object.fromEntries(Object.entries(input).flatMap(([key, value]) => {
-    if (value == null || value === false || value === '') return [];
-    return [[key, typeof value === 'string' ? value.trim() : value]];
-  }));
+  const clean = Object.fromEntries(
+    Object.entries(input).flatMap(([key, value]) => {
+      if (value == null || value === false || value === '') return [];
+      return [[key, typeof value === 'string' ? value.trim() : value]];
+    }),
+  );
   return uploadCorsTargetSchema.safeParse(clean);
 }
 
@@ -198,15 +260,24 @@ function addAccessStrategyIssues(data: Partial<FileStorageConfigBase>, ctx: z.Re
     ctx.addIssue({ code: 'custom', message: '该存储类型不支持浏览器直传，请保持「服务端中转」', path: ['uploadMode'] });
   }
   if (data.accessStrategy === 'presigned' && (data.provider === 'local' || data.provider === 'sftp')) {
-    ctx.addIssue({ code: 'custom', message: '本地磁盘 / SFTP 不支持临时签名直链，请选择服务端代理或公开直链', path: ['accessStrategy'] });
+    ctx.addIssue({
+      code: 'custom',
+      message: '本地磁盘 / SFTP 不支持临时签名直链，请选择服务端代理或公开直链',
+      path: ['accessStrategy'],
+    });
   }
   if (data.accessStrategy === 'public-object') {
     if (!supportedAcls) {
-      ctx.addIssue({ code: 'custom', message: '该存储类型不支持对象 ACL，不能使用对象公共读直链', path: ['accessStrategy'] });
+      ctx.addIssue({
+        code: 'custom',
+        message: '该存储类型不支持对象 ACL，不能使用对象公共读直链',
+        path: ['accessStrategy'],
+      });
     } else if (!['public-read', 'public-read-write'].includes(data.objectAcl ?? 'default')) {
-      const message = (data.objectAcl ?? 'default') === 'default' && bucketCapability?.probe
-        ? '读写权限为「继承 Bucket」时，请选择「公开直链（Bucket 公共读）」'
-        : '公开直链（对象公共读）要求对象读写权限为「公共读」或「公共读写」';
+      const message =
+        (data.objectAcl ?? 'default') === 'default' && bucketCapability?.probe
+          ? '读写权限为「继承 Bucket」时，请选择「公开直链（Bucket 公共读）」'
+          : '公开直链（对象公共读）要求对象读写权限为「公共读」或「公共读写」';
       ctx.addIssue({ code: 'custom', message, path: ['accessStrategy'] });
     }
   }
@@ -215,7 +286,11 @@ function addAccessStrategyIssues(data: Partial<FileStorageConfigBase>, ctx: z.Re
       ctx.addIssue({ code: 'custom', message: '该存储类型不支持 Bucket 公共读直链', path: ['accessStrategy'] });
     }
     if ((data.objectAcl ?? 'default') !== 'default') {
-      ctx.addIssue({ code: 'custom', message: 'Bucket 公共读直链要求对象读写权限为「继承 Bucket」', path: ['objectAcl'] });
+      ctx.addIssue({
+        code: 'custom',
+        message: 'Bucket 公共读直链要求对象读写权限为「继承 Bucket」',
+        path: ['objectAcl'],
+      });
     }
     if (data.provider === 'kodo' && !data.publicBaseUrl?.trim() && !data.kodoEndpoint?.trim()) {
       ctx.addIssue({
@@ -226,9 +301,10 @@ function addAccessStrategyIssues(data: Partial<FileStorageConfigBase>, ctx: z.Re
     }
   }
   if (data.accessStrategy === 'public-domain') {
-    const hasDomain = Boolean(data.publicBaseUrl?.trim())
-      || (data.provider === 'sftp' && Boolean(data.sftpBaseUrl?.trim()))
-      || (data.provider === 'kodo' && Boolean(data.kodoEndpoint?.trim()));
+    const hasDomain =
+      Boolean(data.publicBaseUrl?.trim()) ||
+      (data.provider === 'sftp' && Boolean(data.sftpBaseUrl?.trim())) ||
+      (data.provider === 'kodo' && Boolean(data.kodoEndpoint?.trim()));
     if (!hasDomain) {
       ctx.addIssue({ code: 'custom', message: '自定义域名 / CDN 直链需要配置访问域名', path: ['publicBaseUrl'] });
     }
@@ -248,7 +324,13 @@ export const createFileStorageConfigSchema = baseFileStorageConfigSchema.superRe
     ctx.addIssue({ code: 'custom', message: '本地磁盘配置需要填写存储目录', path: ['localRootPath'] });
   }
   if (data.provider === 'oss') {
-    const requiredFields: Array<keyof typeof data> = ['ossRegion', 'ossEndpoint', 'ossBucket', 'ossAccessKeyId', 'ossAccessKeySecret'];
+    const requiredFields: Array<keyof typeof data> = [
+      'ossRegion',
+      'ossEndpoint',
+      'ossBucket',
+      'ossAccessKeyId',
+      'ossAccessKeySecret',
+    ];
     for (const field of requiredFields) {
       if (!data[field]) {
         ctx.addIssue({ code: 'custom', message: 'OSS 配置项不能为空', path: [field] });
@@ -272,7 +354,12 @@ export const createFileStorageConfigSchema = baseFileStorageConfigSchema.superRe
     }
   }
   if (data.provider === 'obs') {
-    const requiredFields: Array<keyof typeof data> = ['obsEndpoint', 'obsBucket', 'obsAccessKeyId', 'obsSecretAccessKey'];
+    const requiredFields: Array<keyof typeof data> = [
+      'obsEndpoint',
+      'obsBucket',
+      'obsAccessKeyId',
+      'obsSecretAccessKey',
+    ];
     for (const field of requiredFields) {
       if (!data[field]) ctx.addIssue({ code: 'custom', message: '华为云 OBS 配置项不能为空', path: [field] });
     }
@@ -284,7 +371,12 @@ export const createFileStorageConfigSchema = baseFileStorageConfigSchema.superRe
     }
   }
   if (data.provider === 'bos') {
-    const requiredFields: Array<keyof typeof data> = ['bosEndpoint', 'bosBucket', 'bosAccessKeyId', 'bosSecretAccessKey'];
+    const requiredFields: Array<keyof typeof data> = [
+      'bosEndpoint',
+      'bosBucket',
+      'bosAccessKeyId',
+      'bosSecretAccessKey',
+    ];
     for (const field of requiredFields) {
       if (!data[field]) ctx.addIssue({ code: 'custom', message: '百度云 BOS 配置项不能为空', path: [field] });
     }
@@ -303,11 +395,16 @@ export const createFileStorageConfigSchema = baseFileStorageConfigSchema.superRe
   }
 });
 
-export const updateFileStorageConfigSchema = partialForUpdate(baseFileStorageConfigSchema).superRefine(addAccessStrategyIssues);
+export const updateFileStorageConfigSchema =
+  partialForUpdate(baseFileStorageConfigSchema).superRefine(addAccessStrategyIssues);
 
 export const configureUploadCorsSchema = z.discriminatedUnion('target', [
   probeUploadCorsSchema.extend({ target: z.literal('saved'), id: z.int().positive() }),
-  z.object({ target: z.literal('draft'), origin: probeUploadCorsSchema.shape.origin, config: createFileStorageConfigSchema }),
+  z.object({
+    target: z.literal('draft'),
+    origin: probeUploadCorsSchema.shape.origin,
+    config: createFileStorageConfigSchema,
+  }),
 ]);
 
 export function isStorageCorsOrigin(value: string) {
@@ -322,7 +419,10 @@ export function isStorageCorsOrigin(value: string) {
 export const updateUploadCorsOriginsSchema = z.object({
   destination: configureUploadCorsSchema,
   revision: z.string().regex(/^[a-f0-9]{64}$/),
-  origins: z.array(z.array(z.string().trim().min(1).max(512))).min(1).max(100)
+  origins: z
+    .array(z.array(z.string().trim().min(1).max(512)))
+    .min(1)
+    .max(100)
     .refine((rules) => rules.some((rule) => rule.length > 0), '请至少保留一条包含来源的 CORS 规则'),
 });
 
@@ -366,7 +466,13 @@ export const createCronJobSchema = z.object({
   /** 重试间隔，单位：秒 */
   retryInterval: z.number().int().min(0, '重试间隔不能为负').default(0),
   retryBackoff: z.boolean().default(false),
-  monitorTimeout: z.number().int().min(0).nullable().optional().meta({ description: '监控超时，单位：秒；到点仍未完成视为超时' }),
+  monitorTimeout: z
+    .number()
+    .int()
+    .min(0)
+    .nullable()
+    .optional()
+    .meta({ description: '监控超时，单位：秒；到点仍未完成视为超时' }),
 });
 
 export const updateCronJobSchema = partialForUpdate(createCronJobSchema);
@@ -416,12 +522,12 @@ export type AcknowledgeSystemSchedulerAlertInput = z.infer<typeof acknowledgeSys
 
 // ─── 地区管理 Schema ───────────────────────────────────────────────────────────
 export const createRegionSchema = z.object({
-  code:       z.string().min(1, '区划代码不能为空').max(12),
-  name:       z.string().min(1, '名称不能为空').max(64),
-  level:      z.enum(REGION_LEVELS),
+  code: z.string().min(1, '区划代码不能为空').max(12),
+  name: z.string().min(1, '名称不能为空').max(64),
+  level: z.enum(REGION_LEVELS),
   parentCode: z.string().max(12).nullable().optional(),
-  sort:       z.coerce.number().int().default(0),
-  status:     entityStatusSchema.default('enabled'),
+  sort: z.coerce.number().int().default(0),
+  status: entityStatusSchema.default('enabled'),
 });
 
 export const updateRegionSchema = partialForUpdate(createRegionSchema);
@@ -432,12 +538,12 @@ export type UpdateRegionInput = z.infer<typeof updateRegionSchema>;
 
 // ─── 标签管理 Schema ─────────────────────────────────────────────────────────
 export const createTagSchema = z.object({
-  name:        z.string().min(1, '标签名称不能为空').max(50),
-  color:       z.string().max(20).optional(),
-  groupName:   z.string().max(50).optional(),
+  name: z.string().min(1, '标签名称不能为空').max(50),
+  color: z.string().max(20).optional(),
+  groupName: z.string().max(50).optional(),
   description: z.string().max(500).optional(),
-  status:      entityStatusSchema.default('enabled'),
-  sortOrder:   z.number().int().default(0),
+  status: entityStatusSchema.default('enabled'),
+  sortOrder: z.number().int().default(0),
 });
 
 export const updateTagSchema = partialForUpdate(createTagSchema);
@@ -450,35 +556,42 @@ export type UpdateTagInput = z.infer<typeof updateTagSchema>;
 
 // ─── 数据脱敏策略 Schema ─────────────────────────────────────────────────────
 
-export const customMaskRuleSchema = z.object({
-  prefixKeep: z.number().int().min(0).max(20),
-  suffixKeep: z.number().int().min(0).max(20),
-  maskChar:   z.string().min(1, '掩码字符不能为空').max(2).optional(),
-}).refine((rule) => Array.from(rule.maskChar ?? '*').length === 1, { message: '掩码字符只能是单个字符', path: ['maskChar'] });
+export const customMaskRuleSchema = z
+  .object({
+    prefixKeep: z.number().int().min(0).max(20),
+    suffixKeep: z.number().int().min(0).max(20),
+    maskChar: z.string().min(1, '掩码字符不能为空').max(2).optional(),
+  })
+  .refine((rule) => Array.from(rule.maskChar ?? '*').length === 1, {
+    message: '掩码字符只能是单个字符',
+    path: ['maskChar'],
+  });
 
 /**
  * 保存某个契约敏感字段的脱敏策略（整体替换：字段由契约声明，这里只有策略本身）。
  * `maskType` 省略 = 沿用契约声明的默认类型；`custom` 必须带规则；非 custom 的规则会被丢弃。
  */
-export const saveDataMaskPolicySchema = z.object({
-  maskType:          z.enum(MASK_TYPES).optional(),
-  customRule:        customMaskRuleSchema.nullable().optional(),
-  exemptPermissions: z.array(z.string().min(1).max(64)).max(20).default([]),
-  enabled:           z.boolean().default(true),
-  remark:            z.string().max(256).nullable().optional(),
-}).superRefine((value, ctx) => {
-  if (value.maskType === 'custom' && !value.customRule) {
-    ctx.addIssue({ code: 'custom', path: ['customRule'], message: '自定义脱敏类型必须配置保留位数' });
-  }
-});
+export const saveDataMaskPolicySchema = z
+  .object({
+    maskType: z.enum(MASK_TYPES).optional(),
+    customRule: customMaskRuleSchema.nullable().optional(),
+    exemptPermissions: z.array(z.string().min(1).max(64)).max(20).default([]),
+    enabled: z.boolean().default(true),
+    remark: z.string().max(256).nullable().optional(),
+  })
+  .superRefine((value, ctx) => {
+    if (value.maskType === 'custom' && !value.customRule) {
+      ctx.addIssue({ code: 'custom', path: ['customRule'], message: '自定义脱敏类型必须配置保留位数' });
+    }
+  });
 
 export type SaveDataMaskPolicyInput = z.infer<typeof saveDataMaskPolicySchema>;
 
 /** 按需查看明文 */
 export const revealSensitiveValueSchema = z.object({
   entity: z.string().min(1).max(64),
-  id:     z.number().int().positive(),
-  field:  z.string().min(1).max(64),
+  id: z.number().int().positive(),
+  field: z.string().min(1).max(64),
 });
 
 export type RevealSensitiveValueInput = z.infer<typeof revealSensitiveValueSchema>;
@@ -539,7 +652,10 @@ export const monitorHistoryQuerySchema = z.object({
 
 export const sqlMonitorQueriesQuerySchema = z.object({
   keyword: keywordQuery('SQL / Query ID', { max: 200 }),
-  sort: queryEnum(SQL_MONITOR_QUERY_SORTS, { description: '排序方式', options: SQL_MONITOR_QUERY_SORT_OPTIONS }).default('totalMs'),
+  sort: queryEnum(SQL_MONITOR_QUERY_SORTS, {
+    description: '排序方式',
+    options: SQL_MONITOR_QUERY_SORT_OPTIONS,
+  }).default('totalMs'),
   sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认降序' }),
   limit: z.coerce.number().int().min(1).max(200).default(50).meta({ description: '最多返回条数' }),
 });
@@ -592,15 +708,20 @@ export const rateMpKfSessionSchema = z.object({
   remark: z.string().max(255).optional(),
 });
 
-export const replyMpKfSessionSchema = z.object({
-  msgType: z.enum(['text', 'image', 'voice', 'video', 'news']).default('text'),
-  content: z.string().max(2000).optional(),
-  mediaId: z.string().max(128).optional(),
-}).refine((v) => v.msgType !== 'text' || (v.content && v.content.trim().length > 0), {
-  message: '文本消息内容不能为空', path: ['content'],
-}).refine((v) => v.msgType === 'text' || !!v.mediaId, {
-  message: '该消息类型需提供 mediaId', path: ['mediaId'],
-});
+export const replyMpKfSessionSchema = z
+  .object({
+    msgType: z.enum(['text', 'image', 'voice', 'video', 'news']).default('text'),
+    content: z.string().max(2000).optional(),
+    mediaId: z.string().max(128).optional(),
+  })
+  .refine((v) => v.msgType !== 'text' || (v.content && v.content.trim().length > 0), {
+    message: '文本消息内容不能为空',
+    path: ['content'],
+  })
+  .refine((v) => v.msgType === 'text' || !!v.mediaId, {
+    message: '该消息类型需提供 mediaId',
+    path: ['mediaId'],
+  });
 
 export type AcceptMpKfSessionInput = z.infer<typeof acceptMpKfSessionSchema>;
 
@@ -611,17 +732,19 @@ export type RateMpKfSessionInput = z.infer<typeof rateMpKfSessionSchema>;
 export type ReplyMpKfSessionInput = z.infer<typeof replyMpKfSessionSchema>;
 
 // ─── 意见反馈 Schema ─────────────────────────────────────────────────────────
-export const createUserFeedbackSchema = z.object({
-  score: z.number().int().min(1, '评分最低 1 分').max(5, '评分最高 5 分').nullable().optional(),
-  category: z.enum(USER_FEEDBACK_CATEGORIES).default('suggestion'),
-  content: z.string().max(1000, '反馈内容不能超过 1000 字').nullable().optional(),
-  pagePath: z.string().max(200).nullable().optional(),
-  /** 提交时活跃的会话回放 ID（SDK 联动附带） */
-  replayId: z.uuid().nullable().optional(),
-}).refine((v) => v.score != null || (v.content != null && v.content.trim() !== ''), {
-  message: '评分与反馈内容至少填写一项',
-  path: ['content'],
-});
+export const createUserFeedbackSchema = z
+  .object({
+    score: z.number().int().min(1, '评分最低 1 分').max(5, '评分最高 5 分').nullable().optional(),
+    category: z.enum(USER_FEEDBACK_CATEGORIES).default('suggestion'),
+    content: z.string().max(1000, '反馈内容不能超过 1000 字').nullable().optional(),
+    pagePath: z.string().max(200).nullable().optional(),
+    /** 提交时活跃的会话回放 ID（SDK 联动附带） */
+    replayId: z.uuid().nullable().optional(),
+  })
+  .refine((v) => v.score != null || (v.content != null && v.content.trim() !== ''), {
+    message: '评分与反馈内容至少填写一项',
+    path: ['content'],
+  });
 
 export type CreateUserFeedbackInput = z.input<typeof createUserFeedbackSchema>;
 

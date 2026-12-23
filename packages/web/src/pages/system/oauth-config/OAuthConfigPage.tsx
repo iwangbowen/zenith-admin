@@ -87,17 +87,9 @@ export default function OAuthConfigPage() {
                   }}
                 >
                   <Form.Input field="clientId" label="Client ID" placeholder="请输入 Client ID" />
-                  <FormPasswordInput
-                    field="clientSecret"
-                    label="Client Secret"
-                    placeholder="请输入 Client Secret"
-                  />
-                  {extra?.agentId && (
-                    <Form.Input field="agentId" label="Agent ID" placeholder="请输入 Agent ID" />
-                  )}
-                  {extra?.corpId && (
-                    <Form.Input field="corpId" label="Corp ID" placeholder="请输入企业 Corp ID" />
-                  )}
+                  <FormPasswordInput field="clientSecret" label="Client Secret" placeholder="请输入 Client Secret" />
+                  {extra?.agentId && <Form.Input field="agentId" label="Agent ID" placeholder="请输入 Agent ID" />}
+                  {extra?.corpId && <Form.Input field="corpId" label="Corp ID" placeholder="请输入企业 Corp ID" />}
                   <Divider margin="12px 0" />
                   <Form.Switch field="enabled" label="启用" />
                   <Form.Switch

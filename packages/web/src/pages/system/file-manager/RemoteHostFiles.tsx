@@ -27,7 +27,7 @@ import { formatBytes } from '@zenith/shared/core';
 const { Text } = Typography;
 
 const sortByName = directoriesFirst(textSorter<SftpFileEntry>((entry) => entry.name));
-const sortBySize = directoriesFirst(numberSorter<SftpFileEntry>((entry) => entry.type === 'dir' ? null : entry.size));
+const sortBySize = directoriesFirst(numberSorter<SftpFileEntry>((entry) => (entry.type === 'dir' ? null : entry.size)));
 const sortByMtime = directoriesFirst(dateTimeSorter<SftpFileEntry>((entry) => entry.mtime));
 
 function joinPath(dir: string, name: string): string {
@@ -60,28 +60,36 @@ export function RemoteHostFiles({ hostId }: Readonly<{ hostId: number }>) {
     const formData = new FormData();
     formData.append('path', currentPath);
     formData.append('file', file);
-    void uploadMutation.mutateAsync({
-      formData,
-      signal: controller.signal,
-      onProgress: (pct) => setUploadItems((prev) => prev.map((it) => (it.id === id ? { ...it, percent: pct } : it))),
-    }).then(
-      () => {
-        setUploadItems((prev) => prev.map((it) => (it.id === id ? { ...it, percent: 100, status: 'success' } : it)));
-        Toast.success('上传成功');
-      },
-      (error: unknown) => {
-        setUploadItems((prev) => prev.map((it) => (it.id === id
-          ? (controller.signal.aborted
-            ? { ...it, status: 'cancelled' }
-            : { ...it, status: 'error', error: error instanceof Error ? error.message : '上传失败' })
-          : it)));
-      },
-    );
+    void uploadMutation
+      .mutateAsync({
+        formData,
+        signal: controller.signal,
+        onProgress: (pct) => setUploadItems((prev) => prev.map((it) => (it.id === id ? { ...it, percent: pct } : it))),
+      })
+      .then(
+        () => {
+          setUploadItems((prev) => prev.map((it) => (it.id === id ? { ...it, percent: 100, status: 'success' } : it)));
+          Toast.success('上传成功');
+        },
+        (error: unknown) => {
+          setUploadItems((prev) =>
+            prev.map((it) =>
+              it.id === id
+                ? controller.signal.aborted
+                  ? { ...it, status: 'cancelled' }
+                  : { ...it, status: 'error', error: error instanceof Error ? error.message : '上传失败' }
+                : it,
+            ),
+          );
+        },
+      );
   };
 
   const handleCancelRemoteUpload = (id: string) => {
     uploadControllerRef.current?.abort();
-    setUploadItems((prev) => prev.map((it) => (it.id === id && it.status === 'uploading' ? { ...it, status: 'cancelled' } : it)));
+    setUploadItems((prev) =>
+      prev.map((it) => (it.id === id && it.status === 'uploading' ? { ...it, status: 'cancelled' } : it)),
+    );
   };
   const [dialog, setDialog] = useState<ActionDialog>(null);
   const [dialogValue, setDialogValue] = useState('');
@@ -161,8 +169,14 @@ export function RemoteHostFiles({ hostId }: Readonly<{ hostId: number }>) {
         </Button>
       ),
     },
-    { title: '类型', dataIndex: 'type', width: 90, render: (value: string) => value === 'dir' ? '目录' : '文件' },
-    { title: '大小', dataIndex: 'size', width: 120, sorter: sortBySize, render: (value: number, entry) => entry.type === 'dir' ? EMPTY_PLACEHOLDER : formatBytes(value) },
+    { title: '类型', dataIndex: 'type', width: 90, render: (value: string) => (value === 'dir' ? '目录' : '文件') },
+    {
+      title: '大小',
+      dataIndex: 'size',
+      width: 120,
+      sorter: sortBySize,
+      render: (value: number, entry) => (entry.type === 'dir' ? EMPTY_PLACEHOLDER : formatBytes(value)),
+    },
     { title: '权限', dataIndex: 'permissions', width: 120, render: (value?: string) => value ?? EMPTY_PLACEHOLDER },
     { title: '修改时间', dataIndex: 'mtime', width: 180, sorter: sortByMtime },
     createOperationColumn<SftpFileEntry>({
@@ -220,10 +234,34 @@ export function RemoteHostFiles({ hostId }: Readonly<{ hostId: number }>) {
           onEnterPress={() => navigate(pathDraft.trim() || '/')}
           style={{ width: 380 }}
         />
-        <Button icon={<RefreshCw size={14} />} onClick={() => void listQuery.refetch()} loading={listQuery.isFetching}>刷新</Button>
-        <Button icon={<FolderPlus size={14} />} onClick={() => { setDialogValue(''); setDialog({ kind: 'create', type: 'dir' }); }}>新建目录</Button>
-        <Button icon={<FilePlus size={14} />} onClick={() => { setDialogValue(''); setDialog({ kind: 'create', type: 'file' }); }}>新建文件</Button>
-        <Button icon={<Upload size={14} />} onClick={() => uploadRef.current?.click()} loading={uploadMutation.isPending}>上传</Button>
+        <Button icon={<RefreshCw size={14} />} onClick={() => void listQuery.refetch()} loading={listQuery.isFetching}>
+          刷新
+        </Button>
+        <Button
+          icon={<FolderPlus size={14} />}
+          onClick={() => {
+            setDialogValue('');
+            setDialog({ kind: 'create', type: 'dir' });
+          }}
+        >
+          新建目录
+        </Button>
+        <Button
+          icon={<FilePlus size={14} />}
+          onClick={() => {
+            setDialogValue('');
+            setDialog({ kind: 'create', type: 'file' });
+          }}
+        >
+          新建文件
+        </Button>
+        <Button
+          icon={<Upload size={14} />}
+          onClick={() => uploadRef.current?.click()}
+          loading={uploadMutation.isPending}
+        >
+          上传
+        </Button>
         <input
           ref={uploadRef}
           type="file"
@@ -252,7 +290,13 @@ export function RemoteHostFiles({ hostId }: Readonly<{ hostId: number }>) {
       />
 
       <AppModal
-        title={dialog?.kind === 'create' ? `新建${dialog.type === 'dir' ? '目录' : '文件'}` : dialog?.kind === 'rename' ? '重命名' : '修改权限'}
+        title={
+          dialog?.kind === 'create'
+            ? `新建${dialog.type === 'dir' ? '目录' : '文件'}`
+            : dialog?.kind === 'rename'
+              ? '重命名'
+              : '修改权限'
+        }
         visible={dialog != null}
         onCancel={() => setDialog(null)}
         onOk={submitDialog}
@@ -282,17 +326,13 @@ export function RemoteHostFiles({ hostId }: Readonly<{ hostId: number }>) {
         visible={!!editingPath}
         width={760}
         onCancel={closeEditor}
-        footer={(
+        footer={
           <Space>
             <Button onClick={closeEditor}>取消</Button>
             <Button
               type="primary"
               loading={mutation.isPending}
-              disabled={
-                contentQuery.isFetching
-                || !contentQuery.data
-                || contentQuery.data.path !== editingPath
-              }
+              disabled={contentQuery.isFetching || !contentQuery.data || contentQuery.data.path !== editingPath}
               onClick={async () => {
                 await mutation.mutateAsync({
                   kind: 'write',
@@ -307,7 +347,7 @@ export function RemoteHostFiles({ hostId }: Readonly<{ hostId: number }>) {
               保存
             </Button>
           </Space>
-        )}
+        }
       >
         <Spin spinning={contentQuery.isFetching}>
           <TextArea

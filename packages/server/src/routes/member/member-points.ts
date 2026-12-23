@@ -4,7 +4,13 @@ import { setAuditBeforeData } from '../../middleware/guard';
 import { idempotencyGuard } from '../../middleware/idempotency';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
-import { listPointTransactions, adjustPoints, getPointAccount, getPointAccountBeforeAudit, mapPointAccount } from '../../services/member/member-points.service';
+import {
+  listPointTransactions,
+  adjustPoints,
+  getPointAccount,
+  getPointAccountBeforeAudit,
+  mapPointAccount,
+} from '../../services/member/member-points.service';
 import { currentUser } from '../../lib/context';
 
 const pointsRouter = new OpenAPIHono({ defaultHook: validationHook });

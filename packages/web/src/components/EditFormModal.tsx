@@ -8,7 +8,10 @@ import { ModalFooter, type ModalFooterProps } from '@/components/ModalFooter';
 import type { UseEditModalReturn } from '@/hooks/useEditModal';
 
 /** `useEditModal` 返回值里壳所需的部分（便于传入自定义包装的编辑控制器） */
-export type EditFormController = Pick<UseEditModalReturn<{ id: number }>, 'modalProps' | 'footerProps' | 'visible' | 'close' | 'detailLoading' | 'formKey' | 'formProps'>;
+export type EditFormController = Pick<
+  UseEditModalReturn<{ id: number }>,
+  'modalProps' | 'footerProps' | 'visible' | 'close' | 'detailLoading' | 'formKey' | 'formProps'
+>;
 
 interface EditFormBodyProps {
   readonly modal: EditFormController;
@@ -31,7 +34,9 @@ function EditFormBody({ modal, header, formProps, bodyClassName, children }: Rea
     <Spin spinning={modal.detailLoading} wrapperClassName={bodyClassName}>
       {header}
       {/* key 必须显式写在 JSX 上：详情到达时变化，驱动表单重挂载读取新的 initValues */}
-      <Form key={modal.formKey} {...modal.formProps} {...formProps}>{children}</Form>
+      <Form key={modal.formKey} {...modal.formProps} {...formProps}>
+        {children}
+      </Form>
     </Spin>
   );
 }
@@ -47,15 +52,25 @@ export interface EditFormModalProps extends EditFormBodyProps, Omit<AppModalProp
  *   <Form.Input field="name" label="名称" rules={[{ required: true, message: '名称不能为空' }]} />
  * </EditFormModal>
  */
-export function EditFormModal({ modal, header, formProps, bodyClassName, children, ...modalProps }: Readonly<EditFormModalProps>) {
+export function EditFormModal({
+  modal,
+  header,
+  formProps,
+  bodyClassName,
+  children,
+  ...modalProps
+}: Readonly<EditFormModalProps>) {
   return (
     <AppModal {...modal.modalProps} {...modalProps}>
-      <EditFormBody modal={modal} header={header} formProps={formProps} bodyClassName={bodyClassName}>{children}</EditFormBody>
+      <EditFormBody modal={modal} header={header} formProps={formProps} bodyClassName={bodyClassName}>
+        {children}
+      </EditFormBody>
     </AppModal>
   );
 }
 
-export interface EditFormSheetProps extends EditFormBodyProps, Omit<SideSheetReactProps, 'visible' | 'footer' | 'children' | 'title'> {
+export interface EditFormSheetProps
+  extends EditFormBodyProps, Omit<SideSheetReactProps, 'visible' | 'footer' | 'children' | 'title'> {
   /** 缺省取 `modal.modalProps.title`（由 `entityName` 生成的「新增 X / 编辑 X」） */
   readonly title?: ReactNode;
   /** 底部按钮文案，缺省「保存」 */
@@ -73,7 +88,18 @@ export interface EditFormSheetProps extends EditFormBodyProps, Omit<SideSheetRea
  * @example
  * <EditFormSheet modal={modal} width={720}>…字段…</EditFormSheet>
  */
-export function EditFormSheet({ modal, header, formProps, bodyClassName, children, title, okText = '保存', footerExtra, footer, ...sheetProps }: Readonly<EditFormSheetProps>) {
+export function EditFormSheet({
+  modal,
+  header,
+  formProps,
+  bodyClassName,
+  children,
+  title,
+  okText = '保存',
+  footerExtra,
+  footer,
+  ...sheetProps
+}: Readonly<EditFormSheetProps>) {
   return (
     <AppSideSheet
       title={title ?? modal.modalProps.title}
@@ -83,7 +109,9 @@ export function EditFormSheet({ modal, header, formProps, bodyClassName, childre
       footer={footer ?? <ModalFooter {...modal.footerProps} okText={okText} extra={footerExtra} />}
       {...sheetProps}
     >
-      <EditFormBody modal={modal} header={header} formProps={formProps} bodyClassName={bodyClassName}>{children}</EditFormBody>
+      <EditFormBody modal={modal} header={header} formProps={formProps} bodyClassName={bodyClassName}>
+        {children}
+      </EditFormBody>
     </AppSideSheet>
   );
 }

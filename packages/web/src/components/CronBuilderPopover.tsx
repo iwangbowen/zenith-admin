@@ -2,10 +2,11 @@ import { lazy, Suspense, useState, useEffect } from 'react';
 import type React from 'react';
 import { Button, Checkbox, InputNumber, Popover, Radio, Select, Space, Tooltip, Typography } from '@douyinfe/semi-ui';
 import { Settings } from 'lucide-react';
-const CronBuilderModal = lazy(() => import('./CronBuilderModal').then(module => ({ default: module.CronBuilderModal })));
+const CronBuilderModal = lazy(() =>
+  import('./CronBuilderModal').then((module) => ({ default: module.CronBuilderModal })),
+);
 
-const addWeekday = (day: string, set: React.Dispatch<React.SetStateAction<string[]>>) =>
-  set((prev) => [...prev, day]);
+const addWeekday = (day: string, set: React.Dispatch<React.SetStateAction<string[]>>) => set((prev) => [...prev, day]);
 const removeWeekday = (day: string, set: React.Dispatch<React.SetStateAction<string[]>>) =>
   set((prev) => prev.filter((v) => v !== day));
 
@@ -69,13 +70,25 @@ function parseExpression(expr: string): {
   const dowParts = dow.split(',');
   const validDow = dowParts.every((d) => /^\d+$/.test(d) && Number(d) >= 0 && Number(d) <= 7);
   if (sec === '0' && /^\d+$/.test(min) && /^\d+$/.test(hour) && dom === '*' && mon === '*' && validDow && dow !== '*') {
-    return { ...defaults, mode: 'weekly', weeklyHour: Number.parseInt(hour, 10), weeklyMinute: Number.parseInt(min, 10), weeklyDays: dowParts };
+    return {
+      ...defaults,
+      mode: 'weekly',
+      weeklyHour: Number.parseInt(hour, 10),
+      weeklyMinute: Number.parseInt(min, 10),
+      weeklyDays: dowParts,
+    };
   }
   // Monthly: 0 MIN HOUR DOM[,DOM...] * *
   const domParts = dom.split(',');
   const validDom = domParts.every((d) => /^\d+$/.test(d) && Number(d) >= 1 && Number(d) <= 31);
   if (sec === '0' && /^\d+$/.test(min) && /^\d+$/.test(hour) && validDom && dom !== '*' && mon === '*' && dow === '*') {
-    return { ...defaults, mode: 'monthly', monthlyHour: Number.parseInt(hour, 10), monthlyMinute: Number.parseInt(min, 10), monthlyDays: domParts.map(Number) };
+    return {
+      ...defaults,
+      mode: 'monthly',
+      monthlyHour: Number.parseInt(hour, 10),
+      monthlyMinute: Number.parseInt(min, 10),
+      monthlyDays: domParts.map(Number),
+    };
   }
   return { ...defaults, mode: 'custom' };
 }
@@ -97,9 +110,12 @@ function buildExpression(
   },
 ): string {
   switch (mode) {
-    case 'minutes':  return `0 */${values.minuteInterval} * * * *`;
-    case 'hours':    return `0 0 */${values.hourInterval} * * *`;
-    case 'daily':    return `0 ${values.dailyMinute} ${values.dailyHour} * * *`;
+    case 'minutes':
+      return `0 */${values.minuteInterval} * * * *`;
+    case 'hours':
+      return `0 0 */${values.hourInterval} * * *`;
+    case 'daily':
+      return `0 ${values.dailyMinute} ${values.dailyHour} * * *`;
     case 'weekly': {
       const days = [...values.weeklyDays].sort((a, b) => Number(a) - Number(b)).join(',');
       return `0 ${values.weeklyMinute} ${values.weeklyHour} * * ${days}`;
@@ -108,7 +124,8 @@ function buildExpression(
       const days = [...values.monthlyDays].sort((a, b) => a - b).join(',');
       return `0 ${values.monthlyMinute} ${values.monthlyHour} ${days} * *`;
     }
-    default:         return values.customExpr;
+    default:
+      return values.customExpr;
   }
 }
 
@@ -132,14 +149,23 @@ function describeExpression(
     .sort((a, b) => Number(a) - Number(b))
     .map((d) => WEEKDAYS.find((w) => w.value === d)?.label ?? d)
     .join('、');
-  const monthLabels = [...values.monthlyDays].sort((a, b) => a - b).map((d) => `${d} 日`).join('、');
+  const monthLabels = [...values.monthlyDays]
+    .sort((a, b) => a - b)
+    .map((d) => `${d} 日`)
+    .join('、');
   switch (mode) {
-    case 'minutes':  return `每 ${values.minuteInterval} 分钟执行一次`;
-    case 'hours':    return `每 ${values.hourInterval} 小时执行一次（整点）`;
-    case 'daily':    return `每天 ${pad(values.dailyHour)}:${pad(values.dailyMinute)} 执行`;
-    case 'weekly':   return `每周${weekLabels} ${pad(values.weeklyHour)}:${pad(values.weeklyMinute)} 执行`;
-    case 'monthly':  return `每月 ${monthLabels} ${pad(values.monthlyHour)}:${pad(values.monthlyMinute)} 执行`;
-    default:         return '自定义表达式';
+    case 'minutes':
+      return `每 ${values.minuteInterval} 分钟执行一次`;
+    case 'hours':
+      return `每 ${values.hourInterval} 小时执行一次（整点）`;
+    case 'daily':
+      return `每天 ${pad(values.dailyHour)}:${pad(values.dailyMinute)} 执行`;
+    case 'weekly':
+      return `每周${weekLabels} ${pad(values.weeklyHour)}:${pad(values.weeklyMinute)} 执行`;
+    case 'monthly':
+      return `每月 ${monthLabels} ${pad(values.monthlyHour)}:${pad(values.monthlyMinute)} 执行`;
+    default:
+      return '自定义表达式';
   }
 }
 
@@ -182,7 +208,19 @@ export function CronBuilderPopover({ value, onApply }: CronBuilderPopoverProps) 
     if (p.mode === 'custom') setCustomExpr(value ?? '');
   }, [value]);
 
-  const vals = { minuteInterval, hourInterval, dailyHour, dailyMinute, weeklyDays, weeklyHour, weeklyMinute, monthlyDays, monthlyHour, monthlyMinute, customExpr };
+  const vals = {
+    minuteInterval,
+    hourInterval,
+    dailyHour,
+    dailyMinute,
+    weeklyDays,
+    weeklyHour,
+    weeklyMinute,
+    monthlyDays,
+    monthlyHour,
+    monthlyMinute,
+    customExpr,
+  };
   const expr = buildExpression(mode, vals);
   const isCustom = mode === 'custom';
   const desc = isCustom ? '' : describeExpression(mode, vals);
@@ -197,10 +235,7 @@ export function CronBuilderPopover({ value, onApply }: CronBuilderPopoverProps) 
   };
 
   const inputStyle = { width: 72 };
-  const timeInputs = (
-    hour: number, setHour: (v: number) => void,
-    minute: number, setMinute: (v: number) => void,
-  ) => (
+  const timeInputs = (hour: number, setHour: (v: number) => void, minute: number, setMinute: (v: number) => void) => (
     <Space>
       <span>执行时间</span>
       <InputNumber value={hour} onChange={(v) => setHour(Number(v) || 0)} min={0} max={23} style={inputStyle} />
@@ -212,7 +247,9 @@ export function CronBuilderPopover({ value, onApply }: CronBuilderPopoverProps) 
 
   const content = (
     <div style={{ padding: '12px 4px', width: 360 }}>
-      <Typography.Text strong style={{ display: 'block', marginBottom: 12, fontSize: 13 }}>可视化配置</Typography.Text>
+      <Typography.Text strong style={{ display: 'block', marginBottom: 12, fontSize: 13 }}>
+        可视化配置
+      </Typography.Text>
       <Radio.Group
         value={mode}
         onChange={(e) => setMode(e.target.value as CronMode)}
@@ -231,14 +268,26 @@ export function CronBuilderPopover({ value, onApply }: CronBuilderPopoverProps) 
         {mode === 'minutes' && (
           <Space>
             <span>每隔</span>
-            <InputNumber value={minuteInterval} onChange={(v) => setMinuteInterval(Number(v) || 1)} min={1} max={59} style={inputStyle} />
+            <InputNumber
+              value={minuteInterval}
+              onChange={(v) => setMinuteInterval(Number(v) || 1)}
+              min={1}
+              max={59}
+              style={inputStyle}
+            />
             <span>分钟执行一次</span>
           </Space>
         )}
         {mode === 'hours' && (
           <Space>
             <span>每隔</span>
-            <InputNumber value={hourInterval} onChange={(v) => setHourInterval(Number(v) || 1)} min={1} max={23} style={inputStyle} />
+            <InputNumber
+              value={hourInterval}
+              onChange={(v) => setHourInterval(Number(v) || 1)}
+              min={1}
+              max={23}
+              style={inputStyle}
+            />
             <span>小时执行一次（整点）</span>
           </Space>
         )}
@@ -252,8 +301,13 @@ export function CronBuilderPopover({ value, onApply }: CronBuilderPopoverProps) 
                   <Checkbox
                     key={d.value}
                     checked={weeklyDays.includes(d.value)}
-                    onChange={(e) => { if (e.target.checked) addWeekday(d.value, setWeeklyDays); else removeWeekday(d.value, setWeeklyDays); }}
-                  >{d.label}</Checkbox>
+                    onChange={(e) => {
+                      if (e.target.checked) addWeekday(d.value, setWeeklyDays);
+                      else removeWeekday(d.value, setWeeklyDays);
+                    }}
+                  >
+                    {d.label}
+                  </Checkbox>
                 ))}
               </div>
             </div>
@@ -279,14 +333,31 @@ export function CronBuilderPopover({ value, onApply }: CronBuilderPopoverProps) 
           </Space>
         )}
         {mode === 'custom' && (
-          <Typography.Text type="tertiary" size="small">请在输入框内直接编辑表达式</Typography.Text>
+          <Typography.Text type="tertiary" size="small">
+            请在输入框内直接编辑表达式
+          </Typography.Text>
         )}
       </div>
 
-      <div style={{ background: 'var(--semi-color-fill-2)', borderRadius: 'var(--semi-border-radius-medium)', padding: '8px 12px', marginBottom: 12 }}>
-        <Typography.Text type="tertiary" size="small" style={{ display: 'block', marginBottom: 2 }}>生成表达式</Typography.Text>
-        <Typography.Text code style={{ fontSize: 13 }}>{isCustom ? (value || '—') : expr}</Typography.Text>
-        {desc && <Typography.Text type="secondary" size="small" style={{ display: 'block', marginTop: 4 }}>{desc}</Typography.Text>}
+      <div
+        style={{
+          background: 'var(--semi-color-fill-2)',
+          borderRadius: 'var(--semi-border-radius-medium)',
+          padding: '8px 12px',
+          marginBottom: 12,
+        }}
+      >
+        <Typography.Text type="tertiary" size="small" style={{ display: 'block', marginBottom: 2 }}>
+          生成表达式
+        </Typography.Text>
+        <Typography.Text code style={{ fontSize: 13 }}>
+          {isCustom ? value || '—' : expr}
+        </Typography.Text>
+        {desc && (
+          <Typography.Text type="secondary" size="small" style={{ display: 'block', marginTop: 4 }}>
+            {desc}
+          </Typography.Text>
+        )}
       </div>
 
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
@@ -295,11 +366,22 @@ export function CronBuilderPopover({ value, onApply }: CronBuilderPopoverProps) 
           theme="borderless"
           type="tertiary"
           icon={<Settings size={12} />}
-          onClick={() => { setVisible(false); setModalVisible(true); }}
-        >高级配置</Button>
+          onClick={() => {
+            setVisible(false);
+            setModalVisible(true);
+          }}
+        >
+          高级配置
+        </Button>
         <Space>
-          <Button size="small" onClick={() => setVisible(false)}>取消</Button>
-          {!isCustom && <Button size="small" type="primary" disabled={isApplyDisabled} onClick={handleApply}>应用</Button>}
+          <Button size="small" onClick={() => setVisible(false)}>
+            取消
+          </Button>
+          {!isCustom && (
+            <Button size="small" type="primary" disabled={isApplyDisabled} onClick={handleApply}>
+              应用
+            </Button>
+          )}
         </Space>
       </div>
     </div>
@@ -321,17 +403,27 @@ export function CronBuilderPopover({ value, onApply }: CronBuilderPopoverProps) 
               size="small"
               theme="borderless"
               type="tertiary"
-              onClick={(e) => { e.stopPropagation(); setVisible((v) => !v); }}
+              onClick={(e) => {
+                e.stopPropagation();
+                setVisible((v) => !v);
+              }}
             />
           </div>
         </Tooltip>
       </Popover>
-      {modalVisible && <Suspense fallback={null}><CronBuilderModal
-        visible={modalVisible}
-        value={isCustom ? (value ?? '') : expr}
-        onClose={() => setModalVisible(false)}
-        onApply={(e) => { onApply(e); setModalVisible(false); }}
-      /></Suspense>}
+      {modalVisible && (
+        <Suspense fallback={null}>
+          <CronBuilderModal
+            visible={modalVisible}
+            value={isCustom ? (value ?? '') : expr}
+            onClose={() => setModalVisible(false)}
+            onApply={(e) => {
+              onApply(e);
+              setModalVisible(false);
+            }}
+          />
+        </Suspense>
+      )}
     </>
   );
 }

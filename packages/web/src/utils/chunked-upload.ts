@@ -7,7 +7,13 @@
  * 释放会话（云端 multipart / 临时分片）并清除续传键；不带该原因的 abort（页面卸载、路由切换）只中断
  * 请求，会话保留，下次选择同一文件仍可续传。
  */
-import { fileContract, UPLOAD_CHUNK_MIN_BYTES, type UploadChunkResult, type UploadSessionInit, type UploadSessionStatus } from '@zenith/shared/platform';
+import {
+  fileContract,
+  UPLOAD_CHUNK_MIN_BYTES,
+  type UploadChunkResult,
+  type UploadSessionInit,
+  type UploadSessionStatus,
+} from '@zenith/shared/platform';
 import { urlOf } from '@/lib/contract-query';
 import { request } from '@/utils/request';
 
@@ -86,7 +92,11 @@ type SessionProbe = UploadSessionStatus | { status: 'missing' } | { status: 'com
  * 会话正在服务端合并（上一次 complete 仍在进行，或并发 complete 被 409 拒绝）时轮询等待，
  * 直到离开 completing 或超时（约 30s，超时仍返回 completing 由调用方提示稍后重试）。
  */
-async function waitWhileCompleting(endpoints: Pick<ChunkedUploadEndpoints, 'status'>, uploadId: string, signal?: AbortSignal): Promise<SessionProbe> {
+async function waitWhileCompleting(
+  endpoints: Pick<ChunkedUploadEndpoints, 'status'>,
+  uploadId: string,
+  signal?: AbortSignal,
+): Promise<SessionProbe> {
   for (let i = 0; i < COMPLETING_POLL_MAX; i++) {
     if (signal?.aborted) throw new Error('已取消');
     const body = await request.get<UploadSessionStatus>(endpoints.status(uploadId), { silent: true, signal });
@@ -119,7 +129,10 @@ export async function chunkedUpload<TFile = unknown>(file: File, opts: ChunkedUp
       // 上一次 complete 仍在合并（如刷新页面时正在合并）：等它结束再决定续传还是重新开始
       probe = await waitWhileCompleting(endpoints, storedId, signal);
       if (probe.status === 'completing') throw new Error(COMPLETING_RETRY_LATER);
-      if (probe.status === 'completed') { localStorage.removeItem(key); throw new Error(COMPLETED_ELSEWHERE); }
+      if (probe.status === 'completed') {
+        localStorage.removeItem(key);
+        throw new Error(COMPLETED_ELSEWHERE);
+      }
     }
     if (probe.status === 'uploading') {
       uploadId = storedId;
@@ -136,7 +149,13 @@ export async function chunkedUpload<TFile = unknown>(file: File, opts: ChunkedUp
   if (!uploadId) {
     const body = await request.post<UploadSessionInit>(
       endpoints.init,
-      { ...initExtra, fileName: file.name, fileSize: file.size, mimeType: file.type || undefined, chunkSize: CHUNK_SIZE },
+      {
+        ...initExtra,
+        fileName: file.name,
+        fileSize: file.size,
+        mimeType: file.type || undefined,
+        chunkSize: CHUNK_SIZE,
+      },
       { silent: true, signal },
     );
     if (body.code !== 0) throw new Error(body.message || '初始化上传失败');
@@ -147,12 +166,16 @@ export async function chunkedUpload<TFile = unknown>(file: File, opts: ChunkedUp
     localStorage.setItem(key, uploadId);
   }
 
-  return uploadChunksToSession(file, { uploadId, chunkSize, totalChunks, received: [...received] }, {
-    endpoints,
-    onProgress: opts.onProgress,
-    signal,
-    resumeKey: key,
-  });
+  return uploadChunksToSession(
+    file,
+    { uploadId, chunkSize, totalChunks, received: [...received] },
+    {
+      endpoints,
+      onProgress: opts.onProgress,
+      signal,
+      resumeKey: key,
+    },
+  );
 }
 
 export interface UploadChunksOptions {
@@ -179,7 +202,8 @@ export async function uploadChunksToSession<TFile>(
     for (let i = 0; i < totalChunks; i++) if (!received.has(i)) missing.push(i);
 
     let done = received.size;
-    const report = () => opts.onProgress?.(totalChunks === 0 ? 100 : Math.min(99, Math.round((done / totalChunks) * 100)));
+    const report = () =>
+      opts.onProgress?.(totalChunks === 0 ? 100 : Math.min(99, Math.round((done / totalChunks) * 100)));
     report();
 
     const uploadOne = async (index: number): Promise<void> => {
@@ -218,14 +242,23 @@ export async function uploadChunksToSession<TFile>(
     let body = await request.post<TFile>(endpoints.complete, { uploadId }, { silent: true, signal });
     if (body.code === 409) {
       const probe = await waitWhileCompleting(endpoints, uploadId, signal);
-      if (probe.status === 'completed') { if (key) localStorage.removeItem(key); throw new Error(COMPLETED_ELSEWHERE); }
+      if (probe.status === 'completed') {
+        if (key) localStorage.removeItem(key);
+        throw new Error(COMPLETED_ELSEWHERE);
+      }
       if (probe.status === 'completing') throw new Error(COMPLETING_RETRY_LATER);
-      if (probe.status !== 'uploading') { if (key) localStorage.removeItem(key); throw new Error('上传会话已失效，请重新上传'); }
+      if (probe.status !== 'uploading') {
+        if (key) localStorage.removeItem(key);
+        throw new Error('上传会话已失效，请重新上传');
+      }
       body = await request.post<TFile>(endpoints.complete, { uploadId }, { silent: true, signal });
     }
     if (body.code !== 0) {
       // 内容 / 大小 / 类型校验失败等终态错误会让服务端中止会话，此时不能再续传
-      if (!signal?.aborted && key) await forgetIfNotUploading(key, endpoints, uploadId).catch(() => { /* 探测失败保留续传键 */ });
+      if (!signal?.aborted && key)
+        await forgetIfNotUploading(key, endpoints, uploadId).catch(() => {
+          /* 探测失败保留续传键 */
+        });
       throw new Error(body.message || '合并失败');
     }
     if (key) localStorage.removeItem(key);
@@ -235,7 +268,9 @@ export async function uploadChunksToSession<TFile>(
     if (isUserCancelled(signal)) {
       // 用户显式取消：释放服务端会话（云端 multipart / 临时分片），不保留续传
       if (key) localStorage.removeItem(key);
-      void request.delete(endpoints.abort(uploadId), undefined, { silent: true }).catch(() => { /* 释放失败由保留策略兜底 */ });
+      void request.delete(endpoints.abort(uploadId), undefined, { silent: true }).catch(() => {
+        /* 释放失败由保留策略兜底 */
+      });
     }
     throw err;
   }

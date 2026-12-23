@@ -65,10 +65,10 @@ function collectDescendantIds(items: Department[], departmentId: number): Set<nu
 
 export default function DepartmentsPage() {
   const { hasPermission } = usePermission();
-  const {
-    bind, bindKeyword, submittedParams,
-    handleSearch, handleReset,
-  } = useListSearch<SearchParams>({ defaults: defaultSearchParams, listKey: departmentKeys.tree });
+  const { bind, bindKeyword, submittedParams, handleSearch, handleReset } = useListSearch<SearchParams>({
+    defaults: defaultSearchParams,
+    listKey: departmentKeys.tree,
+  });
   const { items: statusItems, options: statusOptions } = useDictItems('common_status');
   const { options: categoryOptions } = useDictItems('department_category');
 
@@ -136,14 +136,22 @@ export default function DepartmentsPage() {
   };
 
   const status = useStatusToggle<Department>({
-    toggle: (dept, enabled) => toggleStatusMutation.mutateAsync({ id: dept.id, values: { status: enabled ? 'enabled' : 'disabled' } }),
-    confirmDisable: (dept) => ({ danger: true, title: `确认停用部门「${dept.name}」？`, content: '停用后该部门将不可选择。', okText: '确认停用' }),
+    toggle: (dept, enabled) =>
+      toggleStatusMutation.mutateAsync({ id: dept.id, values: { status: enabled ? 'enabled' : 'disabled' } }),
+    confirmDisable: (dept) => ({
+      danger: true,
+      title: `确认停用部门「${dept.name}」？`,
+      content: '停用后该部门将不可选择。',
+      okText: '确认停用',
+    }),
     disabled: !hasPermission('system:department:update'),
   });
 
   const operationColumn = useCrudOperationColumn<Department>({
     permission: 'system:department',
-    edit: (record) => { void openEdit(record); },
+    edit: (record) => {
+      void openEdit(record);
+    },
     remove: (record) => deleteMutation.mutateAsync({ params: { id: record.id } }),
     title: '确定要删除该部门吗？',
     width: 150,
@@ -152,8 +160,19 @@ export default function DepartmentsPage() {
   const columns: ColumnProps<Department>[] = [
     { title: '部门名称', dataIndex: 'name', minWidth: 320, ellipsis: { showTitle: true } },
     { title: '部门编码', dataIndex: 'code', width: 240, ellipsis: { showTitle: true }, render: renderEllipsis },
-    { title: '类别', dataIndex: 'category', width: 90, render: (value: string) => <DictTag dictCode="department_category" value={value} /> },
-    { title: '负责人', dataIndex: 'leaderName', width: 180, ellipsis: { showTitle: true }, render: (value) => value || EMPTY_PLACEHOLDER },
+    {
+      title: '类别',
+      dataIndex: 'category',
+      width: 90,
+      render: (value: string) => <DictTag dictCode="department_category" value={value} />,
+    },
+    {
+      title: '负责人',
+      dataIndex: 'leaderName',
+      width: 180,
+      ellipsis: { showTitle: true },
+      render: (value) => value || EMPTY_PLACEHOLDER,
+    },
     { title: '联系电话', dataIndex: 'phone', width: 140, render: (value) => value || EMPTY_PLACEHOLDER },
     { title: '邮箱', dataIndex: 'email', width: 200, render: renderEllipsis },
     { title: '排序', dataIndex: 'sort', width: 90 },
@@ -184,21 +203,16 @@ export default function DepartmentsPage() {
     <div className="page-container">
       <ListSearchToolbar
         keyword={<KeywordInput placeholder="搜索部门名称/编码" {...bindKeyword('keyword')} width={240} />}
-        filters={(
-          <StatusSelect
-            items={statusItems}
-            {...bind('status')}
-          />
-        )}
+        filters={<StatusSelect items={statusItems} {...bind('status')} />}
         onSearch={handleSearch}
         onReset={handleReset}
         create={<CreateButton permission="system:department:create" onClick={openCreate} />}
-        actions={(
+        actions={
           <>
             {expandButton}
             <ExportButton entity="system.departments" query={filterQuery} />
           </>
-        )}
+        }
         filterTitle="部门筛选"
         actionTitle="部门操作"
       />
@@ -221,10 +235,20 @@ export default function DepartmentsPage() {
         />
         <Row gutter={16}>
           <Col span={12}>
-            <Form.Input field="name" label="部门名称" placeholder="请输入部门名称" rules={[{ required: true, message: '请输入部门名称' }]} />
+            <Form.Input
+              field="name"
+              label="部门名称"
+              placeholder="请输入部门名称"
+              rules={[{ required: true, message: '请输入部门名称' }]}
+            />
           </Col>
           <Col span={12}>
-            <Form.Input field="code" label="部门编码" placeholder="请输入部门编码" rules={[{ required: true, message: '请输入部门编码' }]} />
+            <Form.Input
+              field="code"
+              label="部门编码"
+              placeholder="请输入部门编码"
+              rules={[{ required: true, message: '请输入部门编码' }]}
+            />
           </Col>
         </Row>
         <Row gutter={16}>

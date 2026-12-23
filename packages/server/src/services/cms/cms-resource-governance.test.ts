@@ -1,8 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { describe, expect, it } from 'vitest';
-import {
-  assertSafeCmsResourceUrl, CMS_RESOURCE_OWNER_FIELDS, isSafeCmsResourceUrl,
-} from './cms-resource-refs.service';
+import { assertSafeCmsResourceUrl, CMS_RESOURCE_OWNER_FIELDS, isSafeCmsResourceUrl } from './cms-resource-refs.service';
 import { cmsResourceUri, extractCmsResourceRefFields } from '../../lib/cms-resource-uri';
 import { isCmsResourceOrphan } from './cms-resources.service';
 
@@ -34,7 +32,9 @@ describe('CMS resource governance', () => {
     expect(CMS_RESOURCE_OWNER_FIELDS[ownerType]).toContain(field);
     const refs = extractCmsResourceRefFields({ [field]: cmsResourceUri(1) });
     expect(refs).toEqual([{ field, resourceId: 1 }]);
-    expect(isCmsResourceOrphan(refs.map((r) => ({ kind: ownerType, id: 1, title: '引用对象', field: r.field })))).toBe(false);
+    expect(isCmsResourceOrphan(refs.map((r) => ({ kind: ownerType, id: 1, title: '引用对象', field: r.field })))).toBe(
+      false,
+    );
   });
 
   it('引用扫描改走反向索引，不再对业务表做 LIKE 全表扫描', async () => {
@@ -118,9 +118,18 @@ describe('CMS resource governance', () => {
   it('跨站复制覆盖内容的全部素材字段（不只是正文与扩展字段）', async () => {
     const dist = await readFile(new URL('./cms-distributions-sync.service.ts', import.meta.url), 'utf8');
     // 增量同步：整个 patch（含 coverImage/mediaData/externalLink/sourceUrl）先跨站登记
-    expect(dist).toContain('adoptCmsResourcesIntoSite(tx, rule.targetSiteId, { ...updatePatch(source, body), attachments: source.attachments })');
+    expect(dist).toContain(
+      'adoptCmsResourcesIntoSite(tx, rule.targetSiteId, { ...updatePatch(source, body), attachments: source.attachments })',
+    );
     // 首次物化：六个字段都取自登记结果
-    for (const field of ['coverImage: media.coverImage', 'mediaData: media.mediaData', 'body: media.body', 'extend: media.extend', 'externalLink: media.externalLink', 'sourceUrl: media.sourceUrl']) {
+    for (const field of [
+      'coverImage: media.coverImage',
+      'mediaData: media.mediaData',
+      'body: media.body',
+      'extend: media.extend',
+      'externalLink: media.externalLink',
+      'sourceUrl: media.sourceUrl',
+    ]) {
       expect(dist).toContain(field);
     }
     const contents = await readFile(new URL('./cms-contents-ops.service.ts', import.meta.url), 'utf8');

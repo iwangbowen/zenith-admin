@@ -33,14 +33,14 @@ function collectSlidingSiblings(header: HTMLElement): { siblings: HTMLElement[];
   while (el) {
     if (el instanceof HTMLElement) {
       const pos = getComputedStyle(el).position;
-      const isBottomTabs = el.classList.contains('admin-tabs-bar--bottom')
-        || el.classList.contains('admin-tabs-autohide-anchor--bottom');
+      const isBottomTabs =
+        el.classList.contains('admin-tabs-bar--bottom') || el.classList.contains('admin-tabs-autohide-anchor--bottom');
       if ((pos === 'static' || pos === 'relative' || pos === 'sticky') && !isBottomTabs) {
         siblings.push(el);
         if (
-          el.classList.contains('admin-content')
-          || el.classList.contains('admin-tabs-side-body')
-          || el.classList.contains('admin-body')
+          el.classList.contains('admin-content') ||
+          el.classList.contains('admin-tabs-side-body') ||
+          el.classList.contains('admin-body')
         ) {
           flexSibling = el;
         }
@@ -118,13 +118,10 @@ export function useAutoHideHeader(
       );
       for (const el of siblings) {
         animations.push(
-          el.animate(
-            [
-              { transform: `translate3d(0, ${dy}px, 0)` },
-              { transform: 'translate3d(0, 0, 0)' },
-            ],
-            { duration: HEADER_TRANSITION_MS, easing: HEADER_TRANSITION_EASING },
-          ),
+          el.animate([{ transform: `translate3d(0, ${dy}px, 0)` }, { transform: 'translate3d(0, 0, 0)' }], {
+            duration: HEADER_TRANSITION_MS,
+            easing: HEADER_TRANSITION_EASING,
+          }),
         );
       }
 

@@ -16,9 +16,7 @@ interface MenuItemProps {
 /** 单个菜单项：叶子菜单直接导航，目录节点展示嵌套 Popover */
 function MenuItem({ item, onNavigate, depth = 0 }: Readonly<MenuItemProps>) {
   const closeAll = useContext(CloseAllContext);
-  const visibleChildren = (item.children ?? []).filter(
-    (c) => c.visible && c.status === 'enabled',
-  );
+  const visibleChildren = (item.children ?? []).filter((c) => c.visible && c.status === 'enabled');
   const isDirectory = item.type === 'directory' && visibleChildren.length > 0;
 
   const itemContent = (
@@ -37,8 +35,12 @@ function MenuItem({ item, onNavigate, depth = 0 }: Readonly<MenuItemProps>) {
           onNavigate(item.path);
         }
       }}
-      onMouseEnter={(e) => { e.currentTarget.style.background = 'var(--semi-color-fill-0)'; }}
-      onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; }}
+      onMouseEnter={(e) => {
+        e.currentTarget.style.background = 'var(--semi-color-fill-0)';
+      }}
+      onMouseLeave={(e) => {
+        e.currentTarget.style.background = 'transparent';
+      }}
       style={{
         display: 'flex',
         alignItems: 'center',
@@ -57,15 +59,11 @@ function MenuItem({ item, onNavigate, depth = 0 }: Readonly<MenuItemProps>) {
     >
       <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
         {item.icon && (
-          <span style={{ display: 'flex', alignItems: 'center', opacity: 0.6 }}>
-            {renderLucideIcon(item.icon, 13)}
-          </span>
+          <span style={{ display: 'flex', alignItems: 'center', opacity: 0.6 }}>{renderLucideIcon(item.icon, 13)}</span>
         )}
         {item.title}
       </span>
-      {isDirectory && (
-        <ChevronRight size={12} style={{ opacity: 0.4, flexShrink: 0 }} />
-      )}
+      {isDirectory && <ChevronRight size={12} style={{ opacity: 0.4, flexShrink: 0 }} />}
     </div>
   );
 
@@ -78,9 +76,7 @@ function MenuItem({ item, onNavigate, depth = 0 }: Readonly<MenuItemProps>) {
       mouseEnterDelay={80}
       mouseLeaveDelay={300}
       showArrow={false}
-      content={
-        <MenuList items={visibleChildren} onNavigate={onNavigate} depth={depth + 1} />
-      }
+      content={<MenuList items={visibleChildren} onNavigate={onNavigate} depth={depth + 1} />}
     >
       {itemContent}
     </Popover>
@@ -124,11 +120,7 @@ interface BreadcrumbMenuPopoverProps {
  * 面包屑目录节点的子菜单 Popover
  * 悬停目录节点时弹出，支持多级嵌套展开；点击叶子菜单后立即关闭
  */
-export default function BreadcrumbMenuPopover({
-  children,
-  onNavigate,
-  trigger,
-}: BreadcrumbMenuPopoverProps) {
+export default function BreadcrumbMenuPopover({ children, onNavigate, trigger }: BreadcrumbMenuPopoverProps) {
   const [visible, setVisible] = useState(false);
   const closeAll = useCallback(() => setVisible(false), []);
 
@@ -147,9 +139,7 @@ export default function BreadcrumbMenuPopover({
         content={<MenuList items={children} onNavigate={onNavigate} />}
       >
         {/* Popover 需要包裹单个元素，用 span 承接 */}
-        <span style={{ display: 'inline-flex', alignItems: 'center' }}>
-          {trigger}
-        </span>
+        <span style={{ display: 'inline-flex', alignItems: 'center' }}>{trigger}</span>
       </Popover>
     </CloseAllContext.Provider>
   );

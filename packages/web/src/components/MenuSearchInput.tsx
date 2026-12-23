@@ -35,15 +35,22 @@ export default function MenuSearchInput({ menus, recentMenus, onClearRecents, on
 
   // 触发入口拥有快捷键，命令面板运行时可保持延迟加载直到首次打开。
   useEffect(() => {
-    const handler = () => { setOpenedOnce(true); setOpen(true); };
+    const handler = () => {
+      setOpenedOnce(true);
+      setOpen(true);
+    };
     globalThis.addEventListener('open-menu-palette', handler);
     return () => globalThis.removeEventListener('open-menu-palette', handler);
   }, []);
 
-  useHotkey(paletteHotkey, () => {
-    setOpenedOnce(true);
-    setOpen((current) => !current);
-  }, { enabled: shortcutsEnabled });
+  useHotkey(
+    paletteHotkey,
+    () => {
+      setOpenedOnce(true);
+      setOpen((current) => !current);
+    },
+    { enabled: shortcutsEnabled },
+  );
 
   const handleClose = () => {
     setOpen(false);
@@ -68,12 +75,20 @@ export default function MenuSearchInput({ menus, recentMenus, onClearRecents, on
 
   return (
     <>
-      <Tooltip content={paletteBinding ? `全局搜索 (${formatForDisplay(paletteBinding)})` : '全局搜索'} position="bottom" clickTriggerToHide condition={!open}>
+      <Tooltip
+        content={paletteBinding ? `全局搜索 (${formatForDisplay(paletteBinding)})` : '全局搜索'}
+        position="bottom"
+        clickTriggerToHide
+        condition={!open}
+      >
         <button
           ref={buttonRef}
           type="button"
           className="menu-search-trigger"
-          onClick={() => { setOpenedOnce(true); setOpen(true); }}
+          onClick={() => {
+            setOpenedOnce(true);
+            setOpen(true);
+          }}
           aria-label="全局搜索"
           aria-keyshortcuts={formatForAria(paletteHotkey.hotkey)}
           aria-expanded={open}
@@ -85,7 +100,18 @@ export default function MenuSearchInput({ menus, recentMenus, onClearRecents, on
           <kbd className="menu-search-trigger__kbd">{paletteBinding ? formatForDisplay(paletteBinding) : ''}</kbd>
         </button>
       </Tooltip>
-      {openedOnce && <Suspense fallback={null}><MenuCommandPalette menus={menus} recentMenus={recentMenus} onClearRecents={onClearRecents} onRemoveRecent={onRemoveRecent} open={open} onClose={handleClose} /></Suspense>}
+      {openedOnce && (
+        <Suspense fallback={null}>
+          <MenuCommandPalette
+            menus={menus}
+            recentMenus={recentMenus}
+            onClearRecents={onClearRecents}
+            onRemoveRecent={onRemoveRecent}
+            open={open}
+            onClose={handleClose}
+          />
+        </Suspense>
+      )}
     </>
   );
 }

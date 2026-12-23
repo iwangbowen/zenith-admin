@@ -4,16 +4,23 @@ import type { ossUploadCorsResultSchema, probeOssUploadCorsSchema } from '@zenit
 import { config } from '../../config';
 import { httpRequest } from '../../lib/http-client';
 
-const unverified = { status: 'unverified', message: '暂时无法从 OSS 确认当前网页的直传 CORS，请检查 Endpoint 和网络后重试。' } as const;
+const unverified = {
+  status: 'unverified',
+  message: '暂时无法从 OSS 确认当前网页的直传 CORS，请检查 Endpoint 和网络后重试。',
+} as const;
 
-export async function probeOssUploadCors({ ossEndpoint, ossBucket, origin }: z.output<typeof probeOssUploadCorsSchema>): Promise<z.output<typeof ossUploadCorsResultSchema>> {
+export async function probeOssUploadCors({
+  ossEndpoint,
+  ossBucket,
+  origin,
+}: z.output<typeof probeOssUploadCorsSchema>): Promise<z.output<typeof ossUploadCorsResultSchema>> {
   try {
     const endpoint = new URL(ossEndpoint.includes('://') ? ossEndpoint : `https://${ossEndpoint}`);
     if (!['http:', 'https:'].includes(endpoint.protocol) || endpoint.username || endpoint.password) return unverified;
 
     // 开发机的代理可能把公网域名映射到 Fake-IP。仅对官方 OSS HTTPS 域名允许该地址段。
-    const usesOfficialHttpsEndpoint = endpoint.protocol === 'https:' && !endpoint.port
-      && /^oss-[a-z0-9-]+\.aliyuncs\.com$/.test(endpoint.hostname);
+    const usesOfficialHttpsEndpoint =
+      endpoint.protocol === 'https:' && !endpoint.port && /^oss-[a-z0-9-]+\.aliyuncs\.com$/.test(endpoint.hostname);
 
     // 与 ali-oss 的分片签名地址一致。OSS CORS 在 Bucket 级别生效，探测只需一个占位对象路径。
     if (!isIP(endpoint.hostname.replace(/^\[|\]$/g, ''))) endpoint.hostname = `${ossBucket}.${endpoint.hostname}`;
@@ -43,11 +50,21 @@ export async function probeOssUploadCors({ ossEndpoint, ossBucket, origin }: z.o
     if (!response.ok) return unverified;
 
     const allowedOrigin = response.headers.get('Access-Control-Allow-Origin');
-    const allowedMethods = response.headers.get('Access-Control-Allow-Methods')?.split(',').map((method) => method.trim());
-    if ((allowedOrigin !== origin && allowedOrigin !== '*') || !allowedMethods?.some((method) => method === 'PUT' || method === '*')) {
+    const allowedMethods = response.headers
+      .get('Access-Control-Allow-Methods')
+      ?.split(',')
+      .map((method) => method.trim());
+    if (
+      (allowedOrigin !== origin && allowedOrigin !== '*') ||
+      !allowedMethods?.some((method) => method === 'PUT' || method === '*')
+    ) {
       return { status: 'blocked', message: 'OSS Bucket 的 CORS 规则未允许当前网页执行 PUT。' };
     }
-    const exposedHeaders = response.headers.get('Access-Control-Expose-Headers')?.toLowerCase().split(',').map((header) => header.trim());
+    const exposedHeaders = response.headers
+      .get('Access-Control-Expose-Headers')
+      ?.toLowerCase()
+      .split(',')
+      .map((header) => header.trim());
     if (!exposedHeaders?.includes('etag')) {
       return { status: 'blocked', message: 'OSS Bucket 的 CORS 规则未暴露 ETag，浏览器无法确认已上传的分片。' };
     }

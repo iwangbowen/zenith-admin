@@ -14,4 +14,3 @@ const searchRoute = defineContractRoute(globalSearchContract.search, {
 globalSearchRouter.openapiRoutes([searchRoute]);
 
 export default globalSearchRouter;
-

@@ -45,12 +45,14 @@ async function runDeviceBatch(
       succeeded += 1;
       await ctx.reportItems([{ key: `device-${deviceId}`, label, status: 'success', message }]);
     } catch (err) {
-      await ctx.reportItems([{
-        key: `device-${deviceId}`,
-        label,
-        status: 'failed',
-        message: (err as Error).message ?? failedMessage,
-      }]);
+      await ctx.reportItems([
+        {
+          key: `device-${deviceId}`,
+          label,
+          status: 'failed',
+          message: (err as Error).message ?? failedMessage,
+        },
+      ]);
     }
     processed = i + 1;
     const { cancelRequested } = await ctx.progress({
@@ -72,14 +74,19 @@ export function registerIotBatchTaskHandlers(): void {
     allowConcurrent: false,
     run(ctx) {
       const payload = ctx.payload as unknown as BatchCommandPayload;
-      return runDeviceBatch(ctx, payload, async (deviceId) => {
-        const row = await sendIotCommand(deviceId, {
-          service: payload.service,
-          params: payload.params,
-          ttlSeconds: payload.ttlSeconds,
-        });
-        return row.status === 'delivered' ? '已实时送达' : '离线，待上线补发';
-      }, '下发失败');
+      return runDeviceBatch(
+        ctx,
+        payload,
+        async (deviceId) => {
+          const row = await sendIotCommand(deviceId, {
+            service: payload.service,
+            params: payload.params,
+            ttlSeconds: payload.ttlSeconds,
+          });
+          return row.status === 'delivered' ? '已实时送达' : '离线，待上线补发';
+        },
+        '下发失败',
+      );
     },
   });
 
@@ -90,10 +97,15 @@ export function registerIotBatchTaskHandlers(): void {
     allowConcurrent: false,
     run(ctx) {
       const payload = ctx.payload as unknown as BatchDesiredPayload;
-      return runDeviceBatch(ctx, payload, async (deviceId) => {
-        await setIotDesired(deviceId, { desired: payload.desired });
-        return null;
-      }, '设置失败');
+      return runDeviceBatch(
+        ctx,
+        payload,
+        async (deviceId) => {
+          await setIotDesired(deviceId, { desired: payload.desired });
+          return null;
+        },
+        '设置失败',
+      );
     },
   });
 }

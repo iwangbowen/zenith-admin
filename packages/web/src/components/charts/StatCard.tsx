@@ -60,13 +60,15 @@ export function StatGridSkeleton({
           <Skeleton
             active
             loading
-            placeholder={(
+            placeholder={
               <div>
                 <Skeleton.Title style={{ width: 64, height: 26, marginBottom: 10 }} />
                 <Skeleton.Paragraph rows={1} style={{ width: 80, marginBottom: 0 }} />
               </div>
-            )}
-          >{null}</Skeleton>
+            }
+          >
+            {null}
+          </Skeleton>
         </div>
       ))}
     </StatGrid>
@@ -116,14 +118,18 @@ export function StatCard({
 
   const body = (
     <>
-      <span className="zx-stat__value" style={accent ? { color: accent } : undefined}>{value}</span>
+      <span className="zx-stat__value" style={accent ? { color: accent } : undefined}>
+        {value}
+      </span>
       <span className="zx-stat__title">
-        {icon && <span className="zx-stat__icon" style={accent ? { color: accent } : undefined}>{icon}</span>}
+        {icon && (
+          <span className="zx-stat__icon" style={accent ? { color: accent } : undefined}>
+            {icon}
+          </span>
+        )}
         {title}
       </span>
-      {sub !== undefined && sub !== null && sub !== '' && (
-        <span className="zx-stat__sub">{sub}</span>
-      )}
+      {sub !== undefined && sub !== null && sub !== '' && <span className="zx-stat__sub">{sub}</span>}
       {delta !== undefined && delta !== null && Number.isFinite(delta) && (
         <span className={`zx-stat__delta zx-stat__delta--${delta >= 0 ? 'up' : 'down'}`}>
           {deltaLabel} {delta >= 0 ? '+' : ''}
@@ -138,7 +144,9 @@ export function StatCard({
     interactive && 'zx-stat--interactive',
     interactive && active && 'zx-stat--active',
     className,
-  ].filter(Boolean).join(' ');
+  ]
+    .filter(Boolean)
+    .join(' ');
 
   if (interactive) {
     return (

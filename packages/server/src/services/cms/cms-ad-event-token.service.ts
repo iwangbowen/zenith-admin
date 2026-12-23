@@ -47,14 +47,14 @@ function parseSignedToken(token: string): CmsAdEventTokenPayload {
   if (!payload) throw new HTTPException(403, { message: '广告事件令牌无效' });
   try {
     if (
-      payload.version !== 1
-      || !payload.nonce
-      || !['impression', 'click'].includes(payload.eventType)
-      || !Number.isInteger(payload.siteId)
-      || !Number.isInteger(payload.adId)
-      || !Number.isInteger(payload.expiresAt)
-      || typeof payload.path !== 'string'
-      || typeof payload.visitorHash !== 'string'
+      payload.version !== 1 ||
+      !payload.nonce ||
+      !['impression', 'click'].includes(payload.eventType) ||
+      !Number.isInteger(payload.siteId) ||
+      !Number.isInteger(payload.adId) ||
+      !Number.isInteger(payload.expiresAt) ||
+      typeof payload.path !== 'string' ||
+      typeof payload.visitorHash !== 'string'
     ) {
       throw new Error('invalid payload');
     }
@@ -84,19 +84,23 @@ export async function issueCmsAdEventTokens(input: {
   ip: string;
   userAgent: string | null;
 }): Promise<CmsIssuedAdEventTokens[]> {
-  const requests = [...new Map(input.ads
-    .filter((item) => Number.isInteger(item.adId) && item.adId > 0 && item.renderProof.length <= 4096)
-    .slice(0, 50)
-    .map((item) => [item.adId, item])).values()];
+  const requests = [
+    ...new Map(
+      input.ads
+        .filter((item) => Number.isInteger(item.adId) && item.adId > 0 && item.renderProof.length <= 4096)
+        .slice(0, 50)
+        .map((item) => [item.adId, item]),
+    ).values(),
+  ];
   const ids = requests.map((item) => item.adId);
   if (ids.length === 0) return [];
   let proofPath: string | null = null;
   const proofs = requests.map((item) => {
     const proof = verifyCmsAdRenderProof(item.renderProof);
     if (
-      proof.siteCode !== input.siteCode
-      || !proof.adIds.includes(item.adId)
-      || (proofPath !== null && proof.path !== proofPath)
+      proof.siteCode !== input.siteCode ||
+      !proof.adIds.includes(item.adId) ||
+      (proofPath !== null && proof.path !== proofPath)
     ) {
       throw new HTTPException(403, { message: '广告渲染凭证与页面不匹配' });
     }
@@ -105,24 +109,23 @@ export async function issueCmsAdEventTokens(input: {
   });
   const firstProof = proofs[0];
   const path = firstProof.path;
-  const [site] = await db.select({ id: cmsSites.id }).from(cmsSites).where(and(
-    eq(cmsSites.code, input.siteCode),
-    eq(cmsSites.id, firstProof.siteId),
-    eq(cmsSites.status, 'enabled'),
-  )).limit(1);
+  const [site] = await db
+    .select({ id: cmsSites.id })
+    .from(cmsSites)
+    .where(and(eq(cmsSites.code, input.siteCode), eq(cmsSites.id, firstProof.siteId), eq(cmsSites.status, 'enabled')))
+    .limit(1);
   requireRow(site, '站点不存在或未启用');
   const now = new Date();
-  const rows = await withCmsPublicGeneration(site.id, () => db.select({
-    id: cmsAds.id,
-    linkUrl: cmsAds.linkUrl,
-  })
-    .from(cmsAds)
-    .innerJoin(cmsAdSlots, eq(cmsAds.slotId, cmsAdSlots.id))
-    .where(and(
-      inArray(cmsAds.id, ids),
-      eq(cmsAdSlots.siteId, site.id),
-      activeCmsAdWhere(now),
-    )));
+  const rows = await withCmsPublicGeneration(site.id, () =>
+    db
+      .select({
+        id: cmsAds.id,
+        linkUrl: cmsAds.linkUrl,
+      })
+      .from(cmsAds)
+      .innerJoin(cmsAdSlots, eq(cmsAds.slotId, cmsAdSlots.id))
+      .where(and(inArray(cmsAds.id, ids), eq(cmsAdSlots.siteId, site.id), activeCmsAdWhere(now))),
+  );
   const visitorHash = hashCmsVisitor(input.ip, input.userAgent);
   const expiresAt = Math.floor(Date.now() / 1000) + TOKEN_TTL_SECONDS;
   return rows.map((row) => {
@@ -144,10 +147,10 @@ export async function issueCmsAdEventTokens(input: {
       }),
       clickToken: normalizeCmsAdClickUrl(row.linkUrl)
         ? signCmsAdEventToken({
-          ...base,
-          nonce: randomUUID(),
-          eventType: 'click',
-        })
+            ...base,
+            nonce: randomUUID(),
+            eventType: 'click',
+          })
         : null,
     };
   });
@@ -159,9 +162,7 @@ export async function consumeCmsAdEventToken(
 ): Promise<CmsAdEventTokenPayload> {
   const payload = verifyCmsAdNavigationToken(token, expected);
   const now = Math.floor(Date.now() / 1000);
-  if (
-    payload.expiresAt <= now
-  ) {
+  if (payload.expiresAt <= now) {
     throw new HTTPException(403, { message: '广告事件令牌无效或已过期' });
   }
   let accepted: string | null;
@@ -181,11 +182,16 @@ export async function consumeCmsAdEventToken(
 }
 
 /** 仅用于恢复公开跳转；绝不据此计数。签名、广告和访客绑定仍必须全部有效。 */
-export function verifyCmsAdNavigationToken(token: string, expected: CmsAdEventTokenExpectation): CmsAdEventTokenPayload {
+export function verifyCmsAdNavigationToken(
+  token: string,
+  expected: CmsAdEventTokenExpectation,
+): CmsAdEventTokenPayload {
   const payload = parseSignedToken(token);
-  if (payload.eventType !== expected.eventType
-    || (expected.adId !== undefined && payload.adId !== expected.adId)
-    || payload.visitorHash !== hashCmsVisitor(expected.ip, expected.userAgent)) {
+  if (
+    payload.eventType !== expected.eventType ||
+    (expected.adId !== undefined && payload.adId !== expected.adId) ||
+    payload.visitorHash !== hashCmsVisitor(expected.ip, expected.userAgent)
+  ) {
     throw new HTTPException(403, { message: '广告事件令牌无效' });
   }
   return payload;
@@ -202,10 +208,8 @@ export async function consumeCmsAdEventTokens(
   tokens: readonly string[],
   expected: CmsAdEventTokenExpectation,
 ): Promise<CmsAdEventTokenPayload[]> {
-  const results = await Promise.allSettled(
-    tokens.map((token) => consumeCmsAdEventToken(token, expected)),
-  );
-  const payloads = results.flatMap((result) => result.status === 'fulfilled' ? [result.value] : []);
+  const results = await Promise.allSettled(tokens.map((token) => consumeCmsAdEventToken(token, expected)));
+  const payloads = results.flatMap((result) => (result.status === 'fulfilled' ? [result.value] : []));
   const failed = results.find((result) => result.status === 'rejected');
   if (failed?.status === 'rejected') {
     await Promise.all(payloads.map(releaseCmsAdEventToken));

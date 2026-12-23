@@ -29,7 +29,10 @@ export const oauthHandlers = [
 
   // OAuth 登录回调（code + state）
   mock(oauthContract.callback, ({ ok }) => {
-    return ok({ needBind: true, oauthInfo: { provider: 'github', openId: 'mock-123', nickname: 'DemoUser' } }, '演示模式：第三方登录暂不可用');
+    return ok(
+      { needBind: true, oauthInfo: { provider: 'github', openId: 'mock-123', nickname: 'DemoUser' } },
+      '演示模式：第三方登录暂不可用',
+    );
   }),
 
   // 绑定（provider + code + state）

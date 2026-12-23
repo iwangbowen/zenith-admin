@@ -2,12 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { Toast } from '@douyinfe/semi-ui';
 import { api } from '@/lib/contract-query';
 import { copyTextWithToast } from '@/utils/clipboard';
-import {
-  rowVersionOf,
-  type CellPos,
-  type DataGridColumn,
-  type DataGridHandle,
-} from '@/components/data-grid';
+import { rowVersionOf, type CellPos, type DataGridColumn, type DataGridHandle } from '@/components/data-grid';
 import { buildInsertSql, buildUpdateSql } from './sql-format';
 import { useTableRows } from './useTableRows';
 import { useTableWorkspaceEdits } from './useTableWorkspaceEdits';
@@ -15,11 +10,7 @@ import { fetchDbAdminCell } from './useDbAdminCell';
 import { useDbAdminTableStructure } from '@/hooks/queries/db-admin';
 import { dbAdminContract, isCmsGenerationSchema } from '@zenith/shared/ops';
 import { GridMenuState } from './GridContextMenu';
-import {
-  ForeignKeyInfo,
-  isWritableTable as isTableWritable,
-  TableStructure,
-} from './db-admin-helpers';
+import { ForeignKeyInfo, isWritableTable as isTableWritable, TableStructure } from './db-admin-helpers';
 import {
   createBrowseCriteria,
   findLoadedRowMatches,
@@ -84,20 +75,25 @@ export function useTableWorkspacePane({
   const name = selected.name;
   const browse = tab.browse;
   const activeWhere = canQuery ? browse.where : '';
-  const criteria = useMemo(() => createBrowseCriteria({
-    rules: browse.rules,
-    join: browse.join,
-    sort: browse.sort,
-    search: browse.search,
-    where: activeWhere,
-  }), [browse.rules, browse.join, browse.sort, browse.search, activeWhere]);
+  const criteria = useMemo(
+    () =>
+      createBrowseCriteria({
+        rules: browse.rules,
+        join: browse.join,
+        sort: browse.sort,
+        search: browse.search,
+        where: activeWhere,
+      }),
+    [browse.rules, browse.join, browse.sort, browse.search, activeWhere],
+  );
 
   const structureQuery = useDbAdminTableStructure(schema, name, active);
   const structure = structureQuery.data ?? null;
   const primaryKeyCols = useMemo(() => structure?.primaryKey ?? EMPTY_PRIMARY_KEY, [structure]);
-  const columnDefaults = useMemo(() => Object.fromEntries(
-    (structure?.columns ?? []).map((column) => [column.name, column.defaultValue]),
-  ), [structure]);
+  const columnDefaults = useMemo(
+    () => Object.fromEntries((structure?.columns ?? []).map((column) => [column.name, column.defaultValue])),
+    [structure],
+  );
 
   const rowsData = useTableRows({
     schema,
@@ -115,13 +111,18 @@ export function useTableWorkspacePane({
   const gridRef = useRef<DataGridHandle | null>(null);
   const [gridMenu, setGridMenu] = useState<GridMenuState | null>(null);
   const [detailState, setDetailState] = useState<{ rowIndex: number; columnName: string | null } | null>(null);
-  const detailRow = detailState ? (gridRef.current?.getEffectiveRows() ?? rowsData.rows)[detailState.rowIndex] ?? null : null;
-  const fetchFullCell = useCallback(async (column: string, signal: AbortSignal) => {
-    const version = rowVersionOf(detailRow);
-    if (!detailRow || !version) throw new Error('该记录没有可用的行版本，请刷新');
-    const pk = Object.fromEntries(primaryKeyCols.map((name) => [name, detailRow[name]]));
-    return fetchDbAdminCell({ schema, table: name, pk, column, version, signal });
-  }, [detailRow, name, primaryKeyCols, schema]);
+  const detailRow = detailState
+    ? ((gridRef.current?.getEffectiveRows() ?? rowsData.rows)[detailState.rowIndex] ?? null)
+    : null;
+  const fetchFullCell = useCallback(
+    async (column: string, signal: AbortSignal) => {
+      const version = rowVersionOf(detailRow);
+      if (!detailRow || !version) throw new Error('该记录没有可用的行版本，请刷新');
+      const pk = Object.fromEntries(primaryKeyCols.map((name) => [name, detailRow[name]]));
+      return fetchDbAdminCell({ schema, table: name, pk, column, version, signal });
+    },
+    [detailRow, name, primaryKeyCols, schema],
+  );
   const [importOpen, setImportOpen] = useState(false);
   const [findQuery, setFindQuery] = useState('');
   const [findCursor, setFindCursor] = useState(0);
@@ -172,7 +173,11 @@ export function useTableWorkspacePane({
   const gridEditable = canInsertRows && !pendingSaving && !reviewOpen;
 
   useEffect(() => {
-    if (structure) onStructureLoaded(key, structure.columns.map((column) => column.name));
+    if (structure)
+      onStructureLoaded(
+        key,
+        structure.columns.map((column) => column.name),
+      );
   }, [key, structure, onStructureLoaded]);
 
   useEffect(() => {
@@ -194,8 +199,16 @@ export function useTableWorkspacePane({
     setGridMenu(null);
     setDetailState(null);
   }, [
-    schema, name, tab.view, dataPage, dataPageSize,
-    browse.rules, browse.join, browse.sort, browse.search, activeWhere,
+    schema,
+    name,
+    tab.view,
+    dataPage,
+    dataPageSize,
+    browse.rules,
+    browse.join,
+    browse.sort,
+    browse.search,
+    activeWhere,
   ]);
 
   /** 不可编辑的具体原因（结构加载完成后才判定，避免误报） */
@@ -219,10 +232,13 @@ export function useTableWorkspacePane({
   refreshRef.current = refreshRows;
   useEffect(() => registerRefresh(key, () => refreshRef.current()), [key, registerRefresh]);
 
-  const handleGridSortChange = useCallback((sort: { column: string; dir: 'asc' | 'desc' } | null) => {
-    gridRef.current?.clearSelection();
-    onPatchBrowse(key, { sort: sort ? [{ column: sort.column, dir: sort.dir }] : [] });
-  }, [key, onPatchBrowse]);
+  const handleGridSortChange = useCallback(
+    (sort: { column: string; dir: 'asc' | 'desc' } | null) => {
+      gridRef.current?.clearSelection();
+      onPatchBrowse(key, { sort: sort ? [{ column: sort.column, dir: sort.dir }] : [] });
+    },
+    [key, onPatchBrowse],
+  );
 
   const handleRowsResetAll = () => {
     onPatchTab(key, {
@@ -237,14 +253,17 @@ export function useTableWorkspacePane({
     onPatchBrowse(key, { search: kw.trim() });
   };
 
-  const handleGridFilterChange = useCallback((column: string, encoded: string | null) => {
-    if (!encoded) {
-      onPatchBrowse(key, { rules: replaceColumnRules(browse.rules, column, null) });
-      return;
-    }
-    const rule = ruleFromLegacyFilter(column, encoded);
-    if (rule) onPatchBrowse(key, { rules: replaceColumnRules(browse.rules, column, rule) });
-  }, [key, browse.rules, onPatchBrowse]);
+  const handleGridFilterChange = useCallback(
+    (column: string, encoded: string | null) => {
+      if (!encoded) {
+        onPatchBrowse(key, { rules: replaceColumnRules(browse.rules, column, null) });
+        return;
+      }
+      const rule = ruleFromLegacyFilter(column, encoded);
+      if (rule) onPatchBrowse(key, { rules: replaceColumnRules(browse.rules, column, rule) });
+    },
+    [key, browse.rules, onPatchBrowse],
+  );
 
   const handleRemoveRule = (index: number) => {
     onPatchBrowse(key, { rules: browse.rules.filter((_, i) => i !== index) });
@@ -298,15 +317,18 @@ export function useTableWorkspacePane({
     setDetailState({ rowIndex, columnName });
   }, []);
 
-  const handleFkClick = useCallback((columnName: string, _value: unknown, rowIndex: number) => {
-    const fks = structure?.foreignKeys.filter((fk) => fk.columns.includes(columnName)) ?? [];
-    if (fks.length === 0) return;
-    const effectiveRows = gridRef.current?.getEffectiveRows() ?? rowsData.rows;
-    const row = effectiveRows[rowIndex];
-    if (!row) return;
-    const fk = fks.find((item) => isForeignKeyResolvable(item, row)) ?? fks[0];
-    onFkJump(key, fk, row);
-  }, [structure, rowsData.rows, key, onFkJump]);
+  const handleFkClick = useCallback(
+    (columnName: string, _value: unknown, rowIndex: number) => {
+      const fks = structure?.foreignKeys.filter((fk) => fk.columns.includes(columnName)) ?? [];
+      if (fks.length === 0) return;
+      const effectiveRows = gridRef.current?.getEffectiveRows() ?? rowsData.rows;
+      const row = effectiveRows[rowIndex];
+      if (!row) return;
+      const fk = fks.find((item) => isForeignKeyResolvable(item, row)) ?? fks[0];
+      onFkJump(key, fk, row);
+    },
+    [structure, rowsData.rows, key, onFkJump],
+  );
 
   const gridColumns = useMemo<DataGridColumn[]>(() => {
     const fkByColumn = new Map<string, ForeignKeyInfo>();
@@ -334,9 +356,7 @@ export function useTableWorkspacePane({
         hasDefault: info ? info.defaultValue !== null || info.identity !== null || info.generated : false,
         generated: info?.generated ?? false,
         identity: info?.identity ?? null,
-        fk: fk
-          ? { schema: fk.referencedSchema, table: fk.referencedTable, columns: fk.referencedColumns }
-          : null,
+        fk: fk ? { schema: fk.referencedSchema, table: fk.referencedTable, columns: fk.referencedColumns } : null,
       };
     });
   }, [structure, rowsData.rows, browse.rules]);
@@ -393,10 +413,14 @@ export function useTableWorkspacePane({
     if (!canQuery) return;
     setSqlLoading(true);
     try {
-      const result = await api(dbAdminContract.tableBrowseSql, {
-        params: { schema, name },
-        body: criteria,
-      }, { silent: true });
+      const result = await api(
+        dbAdminContract.tableBrowseSql,
+        {
+          params: { schema, name },
+          body: criteria,
+        },
+        { silent: true },
+      );
       openSqlInConsole(result.sql);
     } catch (reason) {
       Toast.error(reason instanceof Error ? reason.message : '生成 SQL 失败');

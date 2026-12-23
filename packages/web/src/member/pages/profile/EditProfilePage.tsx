@@ -51,20 +51,49 @@ export default function EditProfilePage() {
       {/* Avatar area */}
       <Card style={{ maxWidth: 520, marginBottom: 16, marginLeft: 'auto', marginRight: 'auto' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 20, padding: '8px 0 16px' }}>
-          <div style={{ position: 'relative', cursor: 'pointer', flexShrink: 0 }} onClick={() => setAvatarSelectVisible(true)}>
+          <div
+            style={{ position: 'relative', cursor: 'pointer', flexShrink: 0 }}
+            onClick={() => setAvatarSelectVisible(true)}
+          >
             <Avatar size="extra-large" src={avatarUrl ?? undefined} style={{ background: 'var(--m-primary)' }}>
               {member?.nickname?.[0] ?? 'U'}
             </Avatar>
-            <div style={{ position: 'absolute', bottom: 0, right: 0, width: 24, height: 24, borderRadius: '50%', background: 'var(--m-primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 1px 4px rgba(0,0,0,0.2)' }}>
+            <div
+              style={{
+                position: 'absolute',
+                bottom: 0,
+                right: 0,
+                width: 24,
+                height: 24,
+                borderRadius: '50%',
+                background: 'var(--m-primary)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                boxShadow: '0 1px 4px rgba(0,0,0,0.2)',
+              }}
+            >
               <Camera size={12} color="#fff" />
             </div>
           </div>
           <div>
-            <div style={{ fontSize: 13, color: 'var(--m-text-secondary)', marginBottom: 8 }}>点击头像更换，支持从预设或本地上传（可裁剪）</div>
+            <div style={{ fontSize: 13, color: 'var(--m-text-secondary)', marginBottom: 8 }}>
+              点击头像更换，支持从预设或本地上传（可裁剪）
+            </div>
             <div style={{ display: 'flex', gap: 8 }}>
-              <Button size="small" onClick={() => setAvatarSelectVisible(true)}>更换头像</Button>
+              <Button size="small" onClick={() => setAvatarSelectVisible(true)}>
+                更换头像
+              </Button>
               {avatarUrl && (
-                <Button size="small" theme="borderless" type="danger" icon={<X size={12} />} onClick={() => setAvatarUrl(null)}>移除</Button>
+                <Button
+                  size="small"
+                  theme="borderless"
+                  type="danger"
+                  icon={<X size={12} />}
+                  onClick={() => setAvatarUrl(null)}
+                >
+                  移除
+                </Button>
               )}
             </div>
           </div>
@@ -74,7 +103,13 @@ export default function EditProfilePage() {
           <Input value={nickname} onChange={setNickname} placeholder="请输入昵称" borderless />
         </FieldRow>
         <FieldRow label="性别">
-          <Select value={gender} onChange={(v) => setGender(v as string)} style={{ width: '100%' }} placeholder="请选择" borderless>
+          <Select
+            value={gender}
+            onChange={(v) => setGender(v as string)}
+            style={{ width: '100%' }}
+            placeholder="请选择"
+            borderless
+          >
             <Select.Option value="male">男</Select.Option>
             <Select.Option value="female">女</Select.Option>
             <Select.Option value="">保密</Select.Option>
@@ -86,7 +121,12 @@ export default function EditProfilePage() {
       </Card>
 
       <div style={{ maxWidth: 520, margin: '0 auto' }}>
-        <Button theme="solid" loading={updateProfileMutation.isPending} onClick={handleSave} style={{ background: 'var(--m-primary)' }}>
+        <Button
+          theme="solid"
+          loading={updateProfileMutation.isPending}
+          onClick={handleSave}
+          style={{ background: 'var(--m-primary)' }}
+        >
           保存
         </Button>
       </div>
@@ -101,10 +141,14 @@ export default function EditProfilePage() {
           setAvatarUrl(url);
           setAvatarSelectVisible(false);
         }}
-        onRemove={avatarUrl ? () => {
-          setAvatarUrl(null);
-          setAvatarSelectVisible(false);
-        } : undefined}
+        onRemove={
+          avatarUrl
+            ? () => {
+                setAvatarUrl(null);
+                setAvatarSelectVisible(false);
+              }
+            : undefined
+        }
       />
     </MemberPage>
   );

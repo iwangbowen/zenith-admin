@@ -12,9 +12,10 @@ export function registerReportDqTaskHandlers(): void {
     async run(ctx) {
       const ruleId = Number(ctx.payload.ruleId);
       const sampleLimit = Number(ctx.payload.sampleLimit ?? 20);
-      const triggerType = ctx.payload.triggerType === 'scheduled' || ctx.payload.triggerType === 'dataset_refresh'
-        ? ctx.payload.triggerType
-        : 'manual';
+      const triggerType =
+        ctx.payload.triggerType === 'scheduled' || ctx.payload.triggerType === 'dataset_refresh'
+          ? ctx.payload.triggerType
+          : 'manual';
       const checkpointRunId = Number(ctx.checkpoint?.runId ?? 0) || undefined;
       const state = await ctx.progress({
         note: checkpointRunId ? '从断点继续质量检查' : '开始执行质量检查',

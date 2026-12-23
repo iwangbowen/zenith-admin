@@ -17,7 +17,8 @@ const MAX_TOOL_ROUNDS = 5;
 /** Mastra 工具形状(createTool 返回值,仅内部传递不展开) */
 export type MastraToolsMap = Record<string, unknown>;
 
-export type AgentChatChunk = StreamChunk
+export type AgentChatChunk =
+  | StreamChunk
   | { type: 'tool_result'; name: string; arguments: string; result: string; durationMs: number };
 
 export interface StreamAgentChatParams {
@@ -44,9 +45,10 @@ function toContextMessages(messages: ChatMessage[]): Array<Record<string, unknow
     .filter((m) => m.role !== 'tool')
     .map((m) => ({
       role: m.role,
-      content: typeof m.content === 'string'
-        ? m.content
-        : m.content.map((p) => (p.type === 'text' ? p.text ?? '' : '')).join(''),
+      content:
+        typeof m.content === 'string'
+          ? m.content
+          : m.content.map((p) => (p.type === 'text' ? (p.text ?? '') : '')).join(''),
     }));
 }
 
@@ -62,12 +64,14 @@ function toModelMessages(messages: ChatMessage[]): Array<Record<string, unknown>
     if (m.role === 'user') {
       out.push({
         role: 'user',
-        content: m.content.map((p) => (p.type === 'image_url'
-          ? { type: 'image', image: p.image_url?.url ?? '' }
-          : { type: 'text', text: p.text ?? '' })),
+        content: m.content.map((p) =>
+          p.type === 'image_url'
+            ? { type: 'image', image: p.image_url?.url ?? '' }
+            : { type: 'text', text: p.text ?? '' },
+        ),
       });
     } else {
-      out.push({ role: m.role, content: m.content.map((p) => (p.type === 'text' ? p.text ?? '' : '')).join('') });
+      out.push({ role: m.role, content: m.content.map((p) => (p.type === 'text' ? (p.text ?? '') : '')).join('') });
     }
   }
   return out;
@@ -93,7 +97,10 @@ export async function* streamAgentChat(params: StreamAgentChatParams): AsyncGene
   let idleTimer: ReturnType<typeof setTimeout> | undefined;
   const armIdle = () => {
     if (idleTimer) clearTimeout(idleTimer);
-    idleTimer = setTimeout(() => { idleTimedOut = true; abort.abort(); }, STREAM_IDLE_TIMEOUT_MS);
+    idleTimer = setTimeout(() => {
+      idleTimedOut = true;
+      abort.abort();
+    }, STREAM_IDLE_TIMEOUT_MS);
   };
   const onExternalAbort = () => abort.abort();
   if (params.signal) {
@@ -121,15 +128,17 @@ export async function* streamAgentChat(params: StreamAgentChatParams): AsyncGene
       requestContext,
       abortSignal: abort.signal,
       maxSteps: MAX_TOOL_ROUNDS + 1,
-      ...(params.memory ? {
-        memory: {
-          thread: params.memory.thread,
-          resource: params.memory.resource,
-          ...(params.memory.workingMemoryEnabled === false
-            ? { options: { workingMemory: { enabled: false } } }
-            : {}),
-        },
-      } : {}),
+      ...(params.memory
+        ? {
+            memory: {
+              thread: params.memory.thread,
+              resource: params.memory.resource,
+              ...(params.memory.workingMemoryEnabled === false
+                ? { options: { workingMemory: { enabled: false } } }
+                : {}),
+            },
+          }
+        : {}),
       ...(params.context && params.context.length > 0 ? { context: toContextMessages(params.context) as never } : {}),
     });
 
@@ -175,10 +184,12 @@ export async function* streamAgentChat(params: StreamAgentChatParams): AsyncGene
           break;
         }
         case 'finish': {
-          const p = chunk.payload as { output?: { usage?: { inputTokens?: number; outputTokens?: number } } } | undefined;
+          const p = chunk.payload as
+            | { output?: { usage?: { inputTokens?: number; outputTokens?: number } } }
+            | undefined;
           const usage = p?.output?.usage;
-          const tokensInput = usage?.inputTokens
-            ?? params.messages.reduce((sum, m) => sum + estimateMessageTokens(m.content), 0);
+          const tokensInput =
+            usage?.inputTokens ?? params.messages.reduce((sum, m) => sum + estimateMessageTokens(m.content), 0);
           const tokensOutput = usage?.outputTokens ?? estimateTokens(outputText);
           usageReported = true;
           yield { type: 'done', tokensInput, tokensOutput };
@@ -257,8 +268,7 @@ export async function chatOnce(params: ChatOnceParams): Promise<ChatOnceResult> 
   const content = (result as { text?: string }).text ?? '';
   return {
     content,
-    tokensInput: usage?.inputTokens
-      ?? params.messages.reduce((sum, m) => sum + estimateMessageTokens(m.content), 0),
+    tokensInput: usage?.inputTokens ?? params.messages.reduce((sum, m) => sum + estimateMessageTokens(m.content), 0),
     tokensOutput: usage?.outputTokens ?? estimateTokens(content),
   };
 }

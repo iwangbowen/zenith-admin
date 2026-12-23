@@ -60,7 +60,18 @@ const publishAnalyticsFactWithinMock = vi.mocked(publishAnalyticsFactWithin);
 // oxlint-disable-next-line typescript/no-explicit-any
 function createChain(result: unknown[] | (() => Promise<unknown[]>)): any {
   const chain: Record<string, unknown> = {};
-  for (const m of ['from', 'where', 'for', 'limit', 'offset', 'orderBy', 'set', 'values', 'returning', 'onConflictDoNothing']) {
+  for (const m of [
+    'from',
+    'where',
+    'for',
+    'limit',
+    'offset',
+    'orderBy',
+    'set',
+    'values',
+    'returning',
+    'onConflictDoNothing',
+  ]) {
     chain[m] = vi.fn(() => chain);
   }
   const resolveResult = () => (typeof result === 'function' ? result() : Promise.resolve(result));
@@ -139,9 +150,15 @@ describe('doCheckin - 防重复与连续计数', () => {
       expect.objectContaining({
         eventName: 'member.checkin.completed',
         memberId: 7,
-        properties: expect.objectContaining({ memberId: 7, consecutiveDays: 1, pointsAwarded: 5, experienceAwarded: 2 }),
+        properties: expect.objectContaining({
+          memberId: 7,
+          consecutiveDays: 1,
+          pointsAwarded: 5,
+          experienceAwarded: 2,
+        }),
       }),
-      expect.objectContaining({ type: 'member.member' }), expect.any(String),
+      expect.objectContaining({ type: 'member.member' }),
+      expect.any(String),
     );
   });
 
@@ -201,7 +218,8 @@ describe('doCheckin - 入账与里程碑', () => {
       expect.objectContaining({ memberId: 7, checkinDate: '2026-07-05', consecutiveDays: 1, pointsAwarded: 5 }),
     );
     expect(changePointsWithin).toHaveBeenCalledWith(
-      db, expect.objectContaining({ memberId: 7, type: 'earn', amount: 5, bizType: 'checkin', bizId: '2026-07-05' }),
+      db,
+      expect.objectContaining({ memberId: 7, type: 'earn', amount: 5, bizType: 'checkin', bizId: '2026-07-05' }),
     );
     expect(dbMock.update).toHaveBeenCalledTimes(2);
   });
@@ -244,7 +262,8 @@ describe('doCheckin - 入账与里程碑', () => {
     );
     expect(awardInsert.onConflictDoNothing).toHaveBeenCalled();
     expect(changePointsWithin).toHaveBeenCalledWith(
-      db, expect.objectContaining({ memberId: 7, bizType: 'checkin_milestone', bizId: '1', amount: 50 }),
+      db,
+      expect.objectContaining({ memberId: 7, bizType: 'checkin_milestone', bizId: '1', amount: 50 }),
     );
   });
 

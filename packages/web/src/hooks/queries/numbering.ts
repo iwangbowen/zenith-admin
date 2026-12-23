@@ -1,6 +1,11 @@
 import { keepPreviousData, type QueryClient } from '@tanstack/react-query';
 import type { QueryOf } from '@zenith/shared/core';
-import { numberingAllocationContract, numberingDefaultContract, numberingRuleContract, type NumberingSceneCode } from '@zenith/shared/platform';
+import {
+  numberingAllocationContract,
+  numberingDefaultContract,
+  numberingRuleContract,
+  type NumberingSceneCode,
+} from '@zenith/shared/platform';
 import { contractKey, createResourceQueries, useApiMutation, useApiQuery } from '@/lib/contract-query';
 import { LOOKUP_STALE_TIME } from '@/lib/query';
 
@@ -12,7 +17,7 @@ export const {
   useDelete: useDeleteNumberingRules,
 } = createResourceQueries(numberingRuleContract, {
   // 默认规则与使用位置展示规则派生信息，保存后一起回源。
-  onSaved: qc => {
+  onSaved: (qc) => {
     void qc.invalidateQueries({ queryKey: contractKey(numberingDefaultContract.list) });
     void qc.invalidateQueries({ queryKey: contractKey(numberingRuleContract.usages) });
   },
@@ -59,8 +64,7 @@ export function usePublishNumberingRule() {
   });
 }
 
-export const useNumberingDefaults = (enabled = true) =>
-  useApiQuery(numberingDefaultContract.list, { enabled });
+export const useNumberingDefaults = (enabled = true) => useApiQuery(numberingDefaultContract.list, { enabled });
 
 export const useNumberingRuleUsages = (id?: number, enabled = true) =>
   useApiQuery(numberingRuleContract.usages, { params: { id: id ?? 0 } }, { enabled: enabled && id !== undefined });
@@ -71,8 +75,10 @@ function invalidateDefaults(qc: QueryClient) {
   void qc.invalidateQueries({ queryKey: contractKey(numberingRuleContract.usages) });
 }
 
-export const useUpdateNumberingDefault = () => useApiMutation(numberingDefaultContract.update, { invalidate: invalidateDefaults });
-export const useResetNumberingDefault = () => useApiMutation(numberingDefaultContract.reset, { invalidate: invalidateDefaults });
+export const useUpdateNumberingDefault = () =>
+  useApiMutation(numberingDefaultContract.update, { invalidate: invalidateDefaults });
+export const useResetNumberingDefault = () =>
+  useApiMutation(numberingDefaultContract.reset, { invalidate: invalidateDefaults });
 
 export const useNumberingAllocations = (query: QueryOf<typeof numberingAllocationContract.list>, enabled = true) =>
   useApiQuery(numberingAllocationContract.list, { query }, { enabled, placeholderData: keepPreviousData });

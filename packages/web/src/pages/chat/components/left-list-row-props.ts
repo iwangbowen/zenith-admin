@@ -44,7 +44,11 @@ export interface LeftListRowProps {
 }
 
 /** 由列表级输入裁出某一行的入参；`failedConvIds` 由调用方按 failedMessages 预先聚合一次 */
-export function toLeftListRowProps(item: LeftListItem, ctx: LeftListContext, failedConvIds: ReadonlySet<number>): LeftListRowProps {
+export function toLeftListRowProps(
+  item: LeftListItem,
+  ctx: LeftListContext,
+  failedConvIds: ReadonlySet<number>,
+): LeftListRowProps {
   const shared = {
     item,
     channelAvatarNode: ctx.channelAvatarNode,
@@ -55,7 +59,14 @@ export function toLeftListRowProps(item: LeftListItem, ctx: LeftListContext, fai
     setLeftPaneContextMenu: ctx.setLeftPaneContextMenu,
   };
   if (item.kind === 'channel') {
-    return { ...shared, isActive: ctx.activeChannelId === item.channel.id, isTargetOnline: false, groupMembers: undefined, hasFailedMsg: false, draftText: '' };
+    return {
+      ...shared,
+      isActive: ctx.activeChannelId === item.channel.id,
+      isTargetOnline: false,
+      groupMembers: undefined,
+      hasFailedMsg: false,
+      draftText: '',
+    };
   }
   const conv = item.conv;
   const isActive = conv.id === ctx.activeConvId;

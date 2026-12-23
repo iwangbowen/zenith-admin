@@ -6,14 +6,34 @@ import { HTTPException } from 'hono/http-exception';
 import { db } from '../../db';
 import { users, workflowDefinitions } from '../../db/schema';
 import { currentUser } from '../../lib/context';
-import { edgeHasCondition, evaluateCondition, evaluateConditionGroups, validateFlowData } from '../../lib/workflow-engine';
+import {
+  edgeHasCondition,
+  evaluateCondition,
+  evaluateConditionGroups,
+  validateFlowData,
+} from '../../lib/workflow-engine';
 import { MemoryWorkflowRuntime } from './runtime/memory';
 import { createSimulationFacts } from './runtime/simulation-facts';
 import { analyzeWorkflowHealth } from '../../lib/workflow-health';
 import { getCreateTenantId, tenantCondition } from '../../lib/tenant';
 import { buildStarterContext } from './workflow-assignee-resolver.service';
 import { resolveFormSnapshot } from './workflow-forms.service';
-import type { SimulateWorkflowInput, WorkflowConditionGroup, WorkflowEdge, WorkflowEdgeCondition, WorkflowFlowData, WorkflowHealthCheckInput, WorkflowDefinitionHealthReport, WorkflowNodeConfig, WorkflowSimulationEdgeResult, WorkflowSimulationHealthIssue, WorkflowSimulationBlockingPoint, WorkflowSimulationResult, WorkflowSimulationTimelineItem, WorkflowStarterContext } from '@zenith/shared/workflow';
+import type {
+  SimulateWorkflowInput,
+  WorkflowConditionGroup,
+  WorkflowEdge,
+  WorkflowEdgeCondition,
+  WorkflowFlowData,
+  WorkflowHealthCheckInput,
+  WorkflowDefinitionHealthReport,
+  WorkflowNodeConfig,
+  WorkflowSimulationEdgeResult,
+  WorkflowSimulationHealthIssue,
+  WorkflowSimulationBlockingPoint,
+  WorkflowSimulationResult,
+  WorkflowSimulationTimelineItem,
+  WorkflowStarterContext,
+} from '@zenith/shared/workflow';
 import { requireRow } from '../../lib/db-assert';
 import { requireTenantUser } from '../../lib/user-nicknames';
 import { buildWhere } from '../../lib/where-helpers';
@@ -50,8 +70,11 @@ function findDefinition(definitionId: number) {
 
 async function resolveSimulationForm(definitionId: number | null | undefined) {
   if (!definitionId) return null;
-  const [definition] = await db.select({ formId: workflowDefinitions.formId, tenantId: workflowDefinitions.tenantId })
-    .from(workflowDefinitions).where(findDefinition(definitionId)).limit(1);
+  const [definition] = await db
+    .select({ formId: workflowDefinitions.formId, tenantId: workflowDefinitions.tenantId })
+    .from(workflowDefinitions)
+    .where(findDefinition(definitionId))
+    .limit(1);
   return definition ? resolveFormSnapshot(definition.formId, definition.tenantId) : null;
 }
 
@@ -102,10 +125,12 @@ function describeCondition(condition: WorkflowEdgeCondition): string {
 }
 
 function describeConditionGroups(groups: WorkflowConditionGroup[]): string {
-  return groups.map((group) => {
-    const joiner = group.type === 'or' ? ' 或 ' : ' 且 ';
-    return group.rules.map(describeCondition).join(joiner);
-  }).join('；');
+  return groups
+    .map((group) => {
+      const joiner = group.type === 'or' ? ' 或 ' : ' 且 ';
+      return group.rules.map(describeCondition).join(joiner);
+    })
+    .join('；');
 }
 
 function actualConditionValue(
@@ -129,7 +154,7 @@ function actualConditionValue(
     .map((row) => Number(condition.aggregateField ? (row as Record<string, unknown>)?.[condition.aggregateField] : row))
     .filter((num) => Number.isFinite(num));
   const sum = nums.reduce((total, num) => total + num, 0);
-  return condition.aggregate === 'sum' ? sum : (nums.length > 0 ? sum / nums.length : 0);
+  return condition.aggregate === 'sum' ? sum : nums.length > 0 ? sum / nums.length : 0;
 }
 
 function firstCondition(edge: WorkflowEdge): WorkflowEdgeCondition | null {
@@ -161,9 +186,11 @@ function buildEdgeResults(
     .map((edge) => {
       const sourceNode = nodeById.get(edge.source);
       const targetNode = nodeById.get(edge.target);
-      const taken = !!sourceNode?.key && !!targetNode?.key
-        && visitedNodeKeys.has(sourceNode.key)
-        && visitedNodeKeys.has(targetNode.key);
+      const taken =
+        !!sourceNode?.key &&
+        !!targetNode?.key &&
+        visitedNodeKeys.has(sourceNode.key) &&
+        visitedNodeKeys.has(targetNode.key);
       const conditionMatched = evaluateEdgeCondition(edge, formData, starter);
       const conditionSummary = edge.conditions?.length
         ? describeConditionGroups(edge.conditions)
@@ -173,11 +200,16 @@ function buildEdgeResults(
       const first = firstCondition(edge);
       const actualValue = first ? valueText(actualConditionValue(first, formData, starter)) : null;
       const defaultEdge = isDefaultEdge(edge, sourceNode, targetNode);
-      const reason = conditionMatched !== null
-        ? `${conditionMatched ? '条件命中' : '条件未命中'}${conditionSummary ? `：${conditionSummary}` : ''}`
-        : defaultEdge
-          ? (taken ? '默认分支被采用' : '默认分支未采用')
-          : (taken ? '仿真路径经过此连线' : '仿真未经过此连线');
+      const reason =
+        conditionMatched !== null
+          ? `${conditionMatched ? '条件命中' : '条件未命中'}${conditionSummary ? `：${conditionSummary}` : ''}`
+          : defaultEdge
+            ? taken
+              ? '默认分支被采用'
+              : '默认分支未采用'
+            : taken
+              ? '仿真路径经过此连线'
+              : '仿真未经过此连线';
       return {
         edgeId: edge.id,
         source: edge.source,
@@ -194,14 +226,14 @@ function buildEdgeResults(
     });
 }
 
-function appendFlowHealthIssue(
-  issues: WorkflowSimulationHealthIssue[],
-  issue: WorkflowSimulationHealthIssue,
-): void {
+function appendFlowHealthIssue(issues: WorkflowSimulationHealthIssue[], issue: WorkflowSimulationHealthIssue): void {
   issues.push(issue);
 }
 
-function buildHealthIssues(flowData: WorkflowFlowData, validationErrors: string[] = []): WorkflowSimulationHealthIssue[] {
+function buildHealthIssues(
+  flowData: WorkflowFlowData,
+  validationErrors: string[] = [],
+): WorkflowSimulationHealthIssue[] {
   const issues: WorkflowSimulationHealthIssue[] = validationErrors.map((message) => ({
     level: 'error',
     scope: 'flow',
@@ -265,7 +297,12 @@ function buildHealthIssues(flowData: WorkflowFlowData, validationErrors: string[
         suggestion: '请为该节点连接下一步，或确认它是有意阻塞的节点',
       });
     }
-    if ((data.type === 'approve' || data.type === 'handler') && !data.assigneeType && data.approvalType !== 'autoApprove' && data.approvalType !== 'autoReject') {
+    if (
+      (data.type === 'approve' || data.type === 'handler') &&
+      !data.assigneeType &&
+      data.approvalType !== 'autoApprove' &&
+      data.approvalType !== 'autoReject'
+    ) {
       appendFlowHealthIssue(issues, {
         level: 'warning',
         scope: 'node',
@@ -274,7 +311,10 @@ function buildHealthIssues(flowData: WorkflowFlowData, validationErrors: string[
         suggestion: '建议配置处理人，或明确设置为空审批人处理策略',
       });
     }
-    if ((data.type === 'exclusiveGateway' || data.type === 'routeGateway' || data.type === 'inclusiveGateway') && (outCount.get(node.id) ?? 0) > 1) {
+    if (
+      (data.type === 'exclusiveGateway' || data.type === 'routeGateway' || data.type === 'inclusiveGateway') &&
+      (outCount.get(node.id) ?? 0) > 1
+    ) {
       const outs = flowData.edges.filter((edge) => edge.source === node.id);
       const hasDefault = outs.some((edge) => isDefaultEdge(edge, data, nodeById.get(edge.target)));
       if (!hasDefault) {
@@ -307,7 +347,9 @@ export async function checkDefinitionHealth(input: WorkflowHealthCheckInput): Pr
  * 解析体检用表单字段元数据（key 集合 + 字段类型）。
  * 优先用设计器草稿直接传入的 formFields（含未保存改动，最准确）；否则按 definitionId 取绑定表单快照。
  */
-async function resolveFormFieldMeta(input: WorkflowHealthCheckInput): Promise<{ keys: Set<string> | null; types: Map<string, string> | null }> {
+async function resolveFormFieldMeta(
+  input: WorkflowHealthCheckInput,
+): Promise<{ keys: Set<string> | null; types: Map<string, string> | null }> {
   const build = (fields: Array<{ key?: string | null; type?: string | null }>) => {
     const keys = new Set<string>();
     const types = new Map<string, string>();
@@ -347,8 +389,10 @@ async function buildApproverAvailability(flowData: WorkflowFlowData | null): Pro
     uniq.forEach((id) => allIds.add(id));
   }
   if (allIds.size === 0) return null;
-  const rows = await db.select({ id: users.id, status: users.status, nickname: users.nickname, username: users.username })
-    .from(users).where(inArray(users.id, [...allIds]));
+  const rows = await db
+    .select({ id: users.id, status: users.status, nickname: users.nickname, username: users.username })
+    .from(users)
+    .where(inArray(users.id, [...allIds]));
   const byId = new Map(rows.map((r) => [r.id, r]));
   const out = new Map<string, string[]>();
   for (const { key, ids } of nodeUserIds) {
@@ -376,7 +420,8 @@ function estimateNodeMinutes(nodeType: string, cfg: WorkflowNodeConfig | null): 
     return DEFAULT_HUMAN_TASK_MIN;
   }
   if (nodeType === 'delay') {
-    if (cfg?.delayType === 'fixed' && cfg.delayValue && cfg.delayValue > 0) return Math.round(cfg.delayValue * (DELAY_UNIT_MIN[cfg.delayUnit ?? 'hour'] ?? 60));
+    if (cfg?.delayType === 'fixed' && cfg.delayValue && cfg.delayValue > 0)
+      return Math.round(cfg.delayValue * (DELAY_UNIT_MIN[cfg.delayUnit ?? 'hour'] ?? 60));
     return 0; // toDate 无法静态估算
   }
   if (nodeType === 'subProcess') return DEFAULT_SUBPROCESS_MIN;
@@ -392,7 +437,10 @@ function blockingKind(nodeType: string): WorkflowSimulationBlockingPoint['kind']
 }
 
 /** 为时间线标注每步预估耗时，并汇总总耗时与阻塞点（耗时>0 或处于等待/阻塞的步骤）。 */
-function annotateSimulationTimings(flowData: WorkflowFlowData, timeline: WorkflowSimulationTimelineItem[]): { estimatedDurationMinutes: number; blockingPoints: WorkflowSimulationBlockingPoint[] } {
+function annotateSimulationTimings(
+  flowData: WorkflowFlowData,
+  timeline: WorkflowSimulationTimelineItem[],
+): { estimatedDurationMinutes: number; blockingPoints: WorkflowSimulationBlockingPoint[] } {
   const cfgByKey = new Map(flowData.nodes.map((n) => [n.data.key, n.data]));
   let total = 0;
   const blockingPoints: WorkflowSimulationBlockingPoint[] = [];
@@ -406,7 +454,12 @@ function annotateSimulationTimings(flowData: WorkflowFlowData, timeline: Workflo
         nodeKey: item.nodeKey,
         nodeName: item.nodeName,
         kind: blockingKind(String(item.nodeType)),
-        reason: item.status === 'waiting' ? '等待人工处理' : item.status === 'blocked' ? (item.reason ?? '流程阻塞') : (item.reason ?? '预计耗时节点'),
+        reason:
+          item.status === 'waiting'
+            ? '等待人工处理'
+            : item.status === 'blocked'
+              ? (item.reason ?? '流程阻塞')
+              : (item.reason ?? '预计耗时节点'),
         estimatedMinutes: minutes,
       });
     }
@@ -419,7 +472,8 @@ export async function simulateWorkflow(input: SimulateWorkflowInput): Promise<Wo
   const requestUser = currentUser();
   const tenantId = getCreateTenantId(requestUser);
   const initiatorId = input.starterUserId ?? requestUser.userId;
-  if (input.starterUserId !== undefined) await requireTenantUser(initiatorId, '发起人不存在', { tenantId, enabledOnly: true });
+  if (input.starterUserId !== undefined)
+    await requireTenantUser(initiatorId, '发起人不存在', { tenantId, enabledOnly: true });
   const starter = await buildStarterContext(initiatorId, tenantId);
   const maxSteps = input.options?.maxSteps ?? 100;
   const formData = { ...(input.formData ?? {}) };
@@ -441,22 +495,51 @@ export async function simulateWorkflow(input: SimulateWorkflowInput): Promise<Wo
   }
 
   const fields = input.formFields ?? (await resolveSimulationForm(input.definitionId))?.fields ?? [];
-  const runtime = new MemoryWorkflowRuntime(createSimulationFacts(tenantId), { maxSteps, seed: input.options?.seed, now: input.options?.now });
+  const runtime = new MemoryWorkflowRuntime(createSimulationFacts(tenantId), {
+    maxSteps,
+    seed: input.options?.seed,
+    now: input.options?.now,
+  });
   try {
-    await runtime.start({ id: input.definitionId ?? 0, flowData, fields }, formData, initiatorId, input.selectedInitiatorApprovers);
+    await runtime.start(
+      { id: input.definitionId ?? 0, flowData, fields },
+      formData,
+      initiatorId,
+      input.selectedInitiatorApprovers,
+    );
     await runtime.replay(input.decisions ?? [], input.options?.autoApprove ?? false);
-  } catch (error) { runtime.warnings.push(error instanceof Error ? error.message : String(error)); }
+  } catch (error) {
+    runtime.warnings.push(error instanceof Error ? error.message : String(error));
+  }
   if (!runtime.executions.length) throw new HTTPException(400, { message: runtime.warnings[0] ?? '无法启动仿真' });
   const root = runtime.executions[0];
   const snapshot = await runtime.snapshot();
-  const result: WorkflowSimulationResult['result'] = runtime.stepLimit ? 'stepLimit' : root.status === 'running'
-    ? snapshot.tasks.length ? 'waiting' : 'blocked' : root.status;
+  const result: WorkflowSimulationResult['result'] = runtime.stepLimit
+    ? 'stepLimit'
+    : root.status === 'running'
+      ? snapshot.tasks.length
+        ? 'waiting'
+        : 'blocked'
+      : root.status;
   const timings = annotateSimulationTimings(flowData, runtime.timeline);
   return {
-    valid: true, warnings: runtime.warnings, result, timeline: runtime.timeline,
-    edgeResults: buildEdgeResults(flowData, new Set(runtime.timeline.filter(item => item.executionPath === 'root').map(item => item.nodeKey)), root.formData, root.starter),
-    nodeStates: runtime.nodeStates(), healthIssues,
-    pathSignature: runtime.timeline.map(item => (item.executionPath === 'root' ? '' : item.executionPath + ':') + item.nodeKey),
-    estimatedDurationMinutes: timings.estimatedDurationMinutes, blockingPoints: timings.blockingPoints, runtime: snapshot,
+    valid: true,
+    warnings: runtime.warnings,
+    result,
+    timeline: runtime.timeline,
+    edgeResults: buildEdgeResults(
+      flowData,
+      new Set(runtime.timeline.filter((item) => item.executionPath === 'root').map((item) => item.nodeKey)),
+      root.formData,
+      root.starter,
+    ),
+    nodeStates: runtime.nodeStates(),
+    healthIssues,
+    pathSignature: runtime.timeline.map(
+      (item) => (item.executionPath === 'root' ? '' : item.executionPath + ':') + item.nodeKey,
+    ),
+    estimatedDurationMinutes: timings.estimatedDurationMinutes,
+    blockingPoints: timings.blockingPoints,
+    runtime: snapshot,
   };
 }

@@ -19,13 +19,15 @@ export async function scanExpiringShortLinks(): Promise<number> {
   const rows = await db
     .select()
     .from(shortLinks)
-    .where(and(
-      eq(shortLinks.status, 'enabled'),
-      isNotNull(shortLinks.expiresAt),
-      gte(shortLinks.expiresAt, now),
-      lte(shortLinks.expiresAt, until),
-      isNotNull(shortLinks.createdBy),
-    ));
+    .where(
+      and(
+        eq(shortLinks.status, 'enabled'),
+        isNotNull(shortLinks.expiresAt),
+        gte(shortLinks.expiresAt, now),
+        lte(shortLinks.expiresAt, until),
+        isNotNull(shortLinks.createdBy),
+      ),
+    );
 
   let notified = 0;
   for (const row of rows) {

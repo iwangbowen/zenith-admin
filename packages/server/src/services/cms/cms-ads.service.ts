@@ -11,8 +11,19 @@ import type { CmsAdSlotRow, CmsAdRow } from '../../db/schema';
 import { parseDateTimeInput } from '../../lib/datetime';
 import { rethrowPgUniqueViolation } from '../../lib/db-errors';
 import { assertSiteAccess } from './cms-sites.service';
-import { canonicalizeCmsResourceFields, deleteCmsResourceRefsForOwner, isSafeCmsResourceUrl, syncCmsResourceRefs, resolveCmsResourcePayload } from './cms-resource-refs.service';
-import type { CreateCmsAdSlotInput, UpdateCmsAdSlotInput, CreateCmsAdInput, UpdateCmsAdInput } from '@zenith/shared/cms';
+import {
+  canonicalizeCmsResourceFields,
+  deleteCmsResourceRefsForOwner,
+  isSafeCmsResourceUrl,
+  syncCmsResourceRefs,
+  resolveCmsResourcePayload,
+} from './cms-resource-refs.service';
+import type {
+  CreateCmsAdSlotInput,
+  UpdateCmsAdSlotInput,
+  CreateCmsAdInput,
+  UpdateCmsAdInput,
+} from '@zenith/shared/cms';
 import { ensureCmsSiteExists } from './cms-sites.service';
 import { buildWhere, keywordCondition, withPagination } from '../../lib/where-helpers';
 import { activeCmsAdWhere, normalizeCmsAdClickUrl } from './cms-ad-events.service';
@@ -43,20 +54,25 @@ export async function ensureCmsAdExists(id: number): Promise<CmsAdRow> {
 }
 
 // ─── 前台渲染：站点投放中广告（按 slot code 分组）──────────────────────────────
-export async function getActiveAds(siteId: number, baseUrl = ''): Promise<Record<string, { id: number; name: string; image: string | null; linkUrl: string | null }[]>> {
+export async function getActiveAds(
+  siteId: number,
+  baseUrl = '',
+): Promise<Record<string, { id: number; name: string; image: string | null; linkUrl: string | null }[]>> {
   const now = cmsGenerationNow();
-  const rows = await db.select({ ad: cmsAds, slotCode: cmsAdSlots.code })
+  const rows = await db
+    .select({ ad: cmsAds, slotCode: cmsAdSlots.code })
     .from(cmsAds)
     .innerJoin(cmsAdSlots, eq(cmsAds.slotId, cmsAdSlots.id))
-    .where(buildWhere(
-      eq(cmsAdSlots.siteId, siteId),
-      activeCmsAdWhere(now),
-    ))
+    .where(buildWhere(eq(cmsAdSlots.siteId, siteId), activeCmsAdWhere(now)))
     .orderBy(asc(cmsAds.sort), asc(cmsAds.id));
   const map: Record<string, { id: number; name: string; image: string | null; linkUrl: string | null }[]> = {};
-  const resolver = await buildCmsLinkResolver(siteId, baseUrl, rows.map(({ ad }) => ad.linkUrl));
+  const resolver = await buildCmsLinkResolver(
+    siteId,
+    baseUrl,
+    rows.map(({ ad }) => ad.linkUrl),
+  );
   for (const { ad, slotCode } of rows) {
-    const linkUrl = ad.linkUrl ? resolver(ad.linkUrl)?.url ?? null : null;
+    const linkUrl = ad.linkUrl ? (resolver(ad.linkUrl)?.url ?? null) : null;
     const image = ad.image && isSafeCmsResourceUrl(ad.image) ? ad.image : null;
     (map[slotCode] ??= []).push({ id: ad.id, name: ad.name, image, linkUrl });
   }
@@ -73,10 +89,11 @@ export async function listCmsAdSlots(siteId: number) {
     .from(cmsAds)
     .groupBy(cmsAds.slotId)
     .as('ad_counts');
-  const rows = await db.select({
-    slot: cmsAdSlots,
-    adCount: sql<number>`coalesce(${adCounts.cnt}, 0)`,
-  })
+  const rows = await db
+    .select({
+      slot: cmsAdSlots,
+      adCount: sql<number>`coalesce(${adCounts.cnt}, 0)`,
+    })
     .from(cmsAdSlots)
     .leftJoin(adCounts, eq(adCounts.slotId, cmsAdSlots.id))
     .where(eq(cmsAdSlots.siteId, siteId))
@@ -100,9 +117,11 @@ export async function updateCmsAdSlot(id: number, data: UpdateCmsAdSlotInput) {
   const current = await ensureCmsAdSlotExists(id);
   await assertSiteAccess(current.siteId);
   try {
-    const [row] = await db.update(cmsAdSlots).set(data).where(and(
-      eq(cmsAdSlots.id, id),
-    )).returning();
+    const [row] = await db
+      .update(cmsAdSlots)
+      .set(data)
+      .where(and(eq(cmsAdSlots.id, id)))
+      .returning();
     await refreshCmsPublicConfiguration(row.siteId, '广告位更新', `ad-slot:${row.id}:${row.updatedAt.getTime()}`);
     return mapCmsAdSlot(row);
   } catch (err) {
@@ -133,7 +152,8 @@ export async function listCmsAds(q: QueryOutputOf<typeof cmsAdContract.list>) {
     q.slotId ? eq(cmsAds.slotId, q.slotId) : undefined,
     keywordCondition(q.keyword, [cmsAds.name]),
   );
-  const base = db.select({ ad: cmsAds, slotName: cmsAdSlots.name })
+  const base = db
+    .select({ ad: cmsAds, slotName: cmsAdSlots.name })
     .from(cmsAds)
     .innerJoin(cmsAdSlots, eq(cmsAds.slotId, cmsAdSlots.id))
     .where(where);
@@ -143,7 +163,10 @@ export async function listCmsAds(q: QueryOutputOf<typeof cmsAdContract.list>) {
     count: () => db.$count(cmsAds, adWhere),
     rows: async () => {
       const rows = await withPagination(base.orderBy(asc(cmsAds.sort), asc(cmsAds.id)).$dynamic(), q.page, q.pageSize);
-      return resolveCmsResourcePayload(rows.map((r) => mapCmsAd(r.ad, r.slotName)), q.siteId);
+      return resolveCmsResourcePayload(
+        rows.map((r) => mapCmsAd(r.ad, r.slotName)),
+        q.siteId,
+      );
     },
   });
 }
@@ -158,11 +181,14 @@ export async function createCmsAd(data: CreateCmsAdInput) {
   const { startAt, endAt, ...rest } = data;
   const row = await db.transaction(async (tx) => {
     await acquireCmsSitePublishLock(tx, slot.siteId);
-    const [created] = await tx.insert(cmsAds).values({
-      ...await canonicalizeCmsResourceFields(tx, slot.siteId, rest, 'ad'),
-      startAt: parseDateTimeInput(startAt),
-      endAt: parseDateTimeInput(endAt),
-    }).returning();
+    const [created] = await tx
+      .insert(cmsAds)
+      .values({
+        ...(await canonicalizeCmsResourceFields(tx, slot.siteId, rest, 'ad')),
+        startAt: parseDateTimeInput(startAt),
+        endAt: parseDateTimeInput(endAt),
+      })
+      .returning();
     await syncCmsResourceRefs(tx, 'ad', created.id, slot.siteId, created);
     return created;
   });
@@ -186,11 +212,15 @@ export async function updateCmsAd(id: number, data: UpdateCmsAdInput) {
   const { startAt, endAt, ...rest } = data;
   const row = await db.transaction(async (tx) => {
     await acquireCmsSitePublishLock(tx, slot.siteId);
-    const [updated] = await tx.update(cmsAds).set({
-      ...await canonicalizeCmsResourceFields(tx, slot.siteId, rest, 'ad'),
-      ...(startAt !== undefined ? { startAt: parseDateTimeInput(startAt) } : {}),
-      ...(endAt !== undefined ? { endAt: parseDateTimeInput(endAt) } : {}),
-    }).where(eq(cmsAds.id, id)).returning();
+    const [updated] = await tx
+      .update(cmsAds)
+      .set({
+        ...(await canonicalizeCmsResourceFields(tx, slot.siteId, rest, 'ad')),
+        ...(startAt !== undefined ? { startAt: parseDateTimeInput(startAt) } : {}),
+        ...(endAt !== undefined ? { endAt: parseDateTimeInput(endAt) } : {}),
+      })
+      .where(eq(cmsAds.id, id))
+      .returning();
     await syncCmsResourceRefs(tx, 'ad', updated.id, slot.siteId, updated);
     return updated;
   });

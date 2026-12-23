@@ -34,10 +34,16 @@ export async function assertAssigneesNotActiveOnNode(
     inArray(workflowTasks.assigneeId, ids),
     args.excludeTaskId != null ? ne(workflowTasks.id, args.excludeTaskId) : undefined,
   );
-  const dupes = await exec.select({ assigneeId: workflowTasks.assigneeId })
-    .from(workflowTasks).where(where).limit(ids.length);
+  const dupes = await exec
+    .select({ assigneeId: workflowTasks.assigneeId })
+    .from(workflowTasks)
+    .where(where)
+    .limit(ids.length);
   if (dupes.length === 0) return;
-  const dupeNames = await resolveUserNames(dupes.map((d) => d.assigneeId), exec);
+  const dupeNames = await resolveUserNames(
+    dupes.map((d) => d.assigneeId),
+    exec,
+  );
   const names = [...dupeNames.values()].join('、');
   throw new HTTPException(409, { message: `${names || '所选人员'} 已是本节点待办处理人，无需重复指派` });
 }
@@ -60,8 +66,12 @@ export async function recordTaskTransfer(
 ): Promise<void> {
   if (input.businessType) {
     await getWorkflowBusinessAdapter(input.businessType)?.assertTaskAssigneeInTransaction?.(executor, {
-      instanceId: input.instanceId, tenantId: input.tenantId ?? null, businessType: input.businessType,
-      businessId: input.businessId ?? null, nodeKey: input.nodeKey, toUserId: input.toUserId,
+      instanceId: input.instanceId,
+      tenantId: input.tenantId ?? null,
+      businessType: input.businessType,
+      businessId: input.businessId ?? null,
+      nodeKey: input.nodeKey,
+      toUserId: input.toUserId,
     });
   }
   await executor.insert(workflowTaskTransfers).values({
@@ -103,7 +113,9 @@ export async function hasUserHandledTask(taskId: number, userId: number): Promis
 }
 
 /** 详情场景：按实例批量加载转办明细并按 taskId 分组（含 from/to/操作人昵称） */
-export async function mapInstanceTransfersByTask(rows: readonly (typeof workflowTaskTransfers.$inferSelect)[]): Promise<Map<number, WorkflowTaskTransfer[]>> {
+export async function mapInstanceTransfersByTask(
+  rows: readonly (typeof workflowTaskTransfers.$inferSelect)[],
+): Promise<Map<number, WorkflowTaskTransfer[]>> {
   const map = new Map<number, WorkflowTaskTransfer[]>();
   if (rows.length === 0) return map;
   const names = await resolveUserNames(rows.flatMap((r) => [r.fromUserId, r.toUserId, r.operatorId]));
@@ -112,12 +124,12 @@ export async function mapInstanceTransfersByTask(rows: readonly (typeof workflow
     list.push({
       id: r.id,
       fromUserId: r.fromUserId,
-      fromUserName: r.fromUserId != null ? names.get(r.fromUserId) ?? `用户#${r.fromUserId}` : null,
+      fromUserName: r.fromUserId != null ? (names.get(r.fromUserId) ?? `用户#${r.fromUserId}`) : null,
       toUserId: r.toUserId,
       toUserName: names.get(r.toUserId) ?? `用户#${r.toUserId}`,
       action: r.action,
       reason: r.reason ?? null,
-      operatorName: r.operatorId != null ? names.get(r.operatorId) ?? `用户#${r.operatorId}` : null,
+      operatorName: r.operatorId != null ? (names.get(r.operatorId) ?? `用户#${r.operatorId}`) : null,
       createdAt: formatDateTime(r.createdAt),
     });
     map.set(r.taskId, list);

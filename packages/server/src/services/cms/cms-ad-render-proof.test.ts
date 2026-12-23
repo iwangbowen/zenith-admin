@@ -8,7 +8,13 @@ import { describe, expect, it } from 'vitest';
 import { config } from '../../config';
 import { signCmsAdRenderProof, verifyCmsAdRenderProof, type CmsAdRenderProofPayload } from './cms-ad-render-proof';
 
-const payload: CmsAdRenderProofPayload = { version: 1, siteId: 3, siteCode: 'main-site', adIds: [9, 12], path: '/news/?from=home' };
+const payload: CmsAdRenderProofPayload = {
+  version: 1,
+  siteId: 3,
+  siteCode: 'main-site',
+  adIds: [9, 12],
+  path: '/news/?from=home',
+};
 
 function golden(p: CmsAdRenderProofPayload): string {
   const data = Buffer.from(JSON.stringify(p)).toString('base64url');

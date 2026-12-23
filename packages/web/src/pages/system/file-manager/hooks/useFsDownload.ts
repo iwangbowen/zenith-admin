@@ -9,7 +9,12 @@ import { Toast } from '@douyinfe/semi-ui';
 import dayjs from 'dayjs';
 import type { UseMutationResult } from '@tanstack/react-query';
 import { request } from '@/utils/request';
-import { terminalFileDownloadUrl, useTerminalCompress, waitForAsyncTask, type TerminalFileOperation } from '@/hooks/queries/terminal-files';
+import {
+  terminalFileDownloadUrl,
+  useTerminalCompress,
+  waitForAsyncTask,
+  type TerminalFileOperation,
+} from '@/hooks/queries/terminal-files';
 import { joinPath } from '../fs-utils';
 import type { FsEntry } from '../types';
 
@@ -21,7 +26,12 @@ interface UseFsDownloadArgs {
   deleteEntriesMutation: UseMutationResult<number, Error, string[]>;
 }
 
-export function useFsDownload({ currentPath, filteredEntries, selectedPaths, deleteEntriesMutation }: UseFsDownloadArgs) {
+export function useFsDownload({
+  currentPath,
+  filteredEntries,
+  selectedPaths,
+  deleteEntriesMutation,
+}: UseFsDownloadArgs) {
   const compressTask = useTerminalCompress();
 
   /** 按服务器路径下载文件；走统一 request 以复用 401 刷新、错误提示与 Demo 模式 */
@@ -29,9 +39,12 @@ export function useFsDownload({ currentPath, filteredEntries, selectedPaths, del
     await request.download(terminalFileDownloadUrl(path), fileName);
   }, []);
 
-  const handleDownload = useCallback((entry: FsEntry) => {
-    void downloadByPath(entry.path, entry.name);
-  }, [downloadByPath]);
+  const handleDownload = useCallback(
+    (entry: FsEntry) => {
+      void downloadByPath(entry.path, entry.name);
+    },
+    [downloadByPath],
+  );
 
   /** 批量下载：单个文件直下；多项 / 含目录先压缩为临时 ZIP，下载后清理服务器临时包 */
   const handleBatchDownload = async () => {

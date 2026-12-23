@@ -1,5 +1,9 @@
 import { sortMockRows } from '../utils/resource';
-import { workflowAutomationContract, assertWorkflowAutomationTemplateSyntax, WorkflowAutomationTemplateError } from '@zenith/shared/workflow';
+import {
+  workflowAutomationContract,
+  assertWorkflowAutomationTemplateSyntax,
+  WorkflowAutomationTemplateError,
+} from '@zenith/shared/workflow';
 import type { WorkflowAutomation, WorkflowAutomationRun } from '@zenith/shared/workflow';
 import { mock } from '@/mocks/utils/contract';
 import { requireItem, removeByIds } from '@/mocks/utils/crud';
@@ -17,8 +21,9 @@ function fillDefinitionName(a: WorkflowAutomation): WorkflowAutomation {
 }
 
 function validateActions(actions: WorkflowAutomation['actions']) {
-  try { actions.forEach(assertWorkflowAutomationTemplateSyntax); }
-  catch (error) {
+  try {
+    actions.forEach(assertWorkflowAutomationTemplateSyntax);
+  } catch (error) {
     if (error instanceof WorkflowAutomationTemplateError) return badRequest(error.message, { status: 400 });
     throw error;
   }
@@ -26,16 +31,36 @@ function validateActions(actions: WorkflowAutomation['actions']) {
 
 export const workflowAutomationsHandlers = [
   mock(workflowAutomationContract.runs, ({ query, ok, paginate }) => {
-    let list = mockWorkflowAutomationRuns.map((run) => ({ ...run, targetInstanceId: run.targetInstanceId ?? null, targetTitle: run.targetTitle ?? null }));
+    let list = mockWorkflowAutomationRuns.map((run) => ({
+      ...run,
+      targetInstanceId: run.targetInstanceId ?? null,
+      targetTitle: run.targetTitle ?? null,
+    }));
     if (query.ruleId) list = list.filter((run) => run.ruleId === query.ruleId);
     if (query.instanceId) list = list.filter((run) => run.instanceId === query.instanceId);
     if (query.status) list = list.filter((run) => run.status === query.status);
-    return ok(paginate(sortMockRows(list.sort((a, b) => b.id - a.id), query)));
+    return ok(
+      paginate(
+        sortMockRows(
+          list.sort((a, b) => b.id - a.id),
+          query,
+        ),
+      ),
+    );
   }),
   mock(workflowAutomationContract.retryRun, ({ params, ok }) => {
     const run = requireItem(mockWorkflowAutomationRuns, params.id, '自动化动作不存在');
-    if (!run.canRetry || run.externalOutcomeUncertain) return conflict('仅结果确定的失败或死信动作可以重试', { status: 409 });
-    Object.assign(run, { status: 'pending', attempts: 0, error: null, canRetry: false, nextRetryAt: null, targetInstanceId: null, targetTitle: null });
+    if (!run.canRetry || run.externalOutcomeUncertain)
+      return conflict('仅结果确定的失败或死信动作可以重试', { status: 409 });
+    Object.assign(run, {
+      status: 'pending',
+      attempts: 0,
+      error: null,
+      canRetry: false,
+      nextRetryAt: null,
+      targetInstanceId: null,
+      targetTitle: null,
+    });
     return ok(run, '已提交动作重试');
   }),
   mock(workflowAutomationContract.list, ({ query, ok, paginate }) => {

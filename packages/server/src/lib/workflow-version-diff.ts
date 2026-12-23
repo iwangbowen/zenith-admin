@@ -2,30 +2,69 @@
  * 版本 diff 细化：对比两份 flowData，输出节点增删改（含字段级变化）与连线/条件变化。
  * 节点按 data.key 稳定匹配；连线按 sourceKey->targetKey 匹配（节点 id 可能跨版本变化）。
  */
-import type { WorkflowEdge, WorkflowFlowData, WorkflowNodeConfig, WorkflowVersionDiffSummary, WorkflowVersionEdgeChange, WorkflowVersionFieldChange, WorkflowVersionNodeChange } from '@zenith/shared/workflow';
+import type {
+  WorkflowEdge,
+  WorkflowFlowData,
+  WorkflowNodeConfig,
+  WorkflowVersionDiffSummary,
+  WorkflowVersionEdgeChange,
+  WorkflowVersionFieldChange,
+  WorkflowVersionNodeChange,
+} from '@zenith/shared/workflow';
 
 const NODE_TYPE_LABEL: Record<string, string> = {
-  start: '开始', approve: '审批', handler: '办理', end: '结束',
-  exclusiveGateway: '排他网关', parallelGateway: '并行网关', inclusiveGateway: '包容网关', routeGateway: '路由网关',
-  ccNode: '抄送', delay: '延时', trigger: '触发器', subProcess: '子流程', catchNode: '异常捕获',
+  start: '开始',
+  approve: '审批',
+  handler: '办理',
+  end: '结束',
+  exclusiveGateway: '排他网关',
+  parallelGateway: '并行网关',
+  inclusiveGateway: '包容网关',
+  routeGateway: '路由网关',
+  ccNode: '抄送',
+  delay: '延时',
+  trigger: '触发器',
+  subProcess: '子流程',
+  catchNode: '异常捕获',
 };
 
 const APPROVE_METHOD_LABEL: Record<string, string> = {
-  sequence: '顺序会签', parallel: '并行会签', ratio: '比例会签', or: '或签', and: '会签', random: '随机一人',
+  sequence: '顺序会签',
+  parallel: '并行会签',
+  ratio: '比例会签',
+  or: '或签',
+  and: '会签',
+  random: '随机一人',
 };
 
 const ASSIGNEE_TYPE_LABEL: Record<string, string> = {
-  user: '指定成员', role: '角色', department: '部门负责人', userGroup: '用户组', post: '岗位',
-  deptMember: '部门成员', initiator: '发起人', initiatorLeader: '发起人上级', initiatorDept: '发起人部门主管',
-  startUserDeptResponsible: '部门分管领导', manager: '直属主管', expression: '表达式', formUser: '表单字段', self: '自选', decision: '决策表',
+  user: '指定成员',
+  role: '角色',
+  department: '部门负责人',
+  userGroup: '用户组',
+  post: '岗位',
+  deptMember: '部门成员',
+  initiator: '发起人',
+  initiatorLeader: '发起人上级',
+  initiatorDept: '发起人部门主管',
+  startUserDeptResponsible: '部门分管领导',
+  manager: '直属主管',
+  expression: '表达式',
+  formUser: '表单字段',
+  self: '自选',
+  decision: '决策表',
 };
 
 function assigneeSummary(cfg: WorkflowNodeConfig): string {
   if (cfg.assigneeType) {
     const label = ASSIGNEE_TYPE_LABEL[cfg.assigneeType] ?? cfg.assigneeType;
     const counts: Record<string, number | undefined> = {
-      user: cfg.userIds?.length, role: cfg.roleIds?.length, department: cfg.deptIds?.length,
-      userGroup: cfg.userGroupIds?.length, post: cfg.postIds?.length, deptMember: cfg.deptMemberDeptIds?.length,
+      user: cfg.userIds?.length,
+      role: cfg.roleIds?.length,
+      department: cfg.deptIds?.length,
+      userGroup: cfg.userGroupIds?.length,
+      post: cfg.postIds?.length,
+      deptMember: cfg.deptMemberDeptIds?.length,
     };
     const n = counts[cfg.assigneeType];
     return n != null ? `${label}(${n})` : label;
@@ -54,7 +93,11 @@ function nodeFingerprint(cfg: WorkflowNodeConfig): Record<string, string> {
     fp['超时策略'] = timeoutSummary(cfg);
   }
   if (cfg.type === 'ccNode') fp['抄送人'] = assigneeSummary(cfg);
-  if (cfg.type === 'delay') fp['延时'] = cfg.delayType === 'toDate' ? `至 ${cfg.targetDate ?? '?'}` : `${cfg.delayValue ?? 0}${cfg.delayUnit === 'minute' ? '分钟' : cfg.delayUnit === 'day' ? '天' : '小时'}`;
+  if (cfg.type === 'delay')
+    fp['延时'] =
+      cfg.delayType === 'toDate'
+        ? `至 ${cfg.targetDate ?? '?'}`
+        : `${cfg.delayValue ?? 0}${cfg.delayUnit === 'minute' ? '分钟' : cfg.delayUnit === 'day' ? '天' : '小时'}`;
   return fp;
 }
 
@@ -65,7 +108,11 @@ function edgeConditionSummary(edge: WorkflowEdge): string {
     return `${c.field} ${c.operator} ${String(c.value)}`;
   }
   if (Array.isArray(edge.conditions) && edge.conditions.length > 0) {
-    return edge.conditions.map((g) => g.rules.map((r) => `${r.field} ${r.operator} ${String(r.value)}`).join(g.type === 'and' ? ' 且 ' : ' 或 ')).join(' | ');
+    return edge.conditions
+      .map((g) =>
+        g.rules.map((r) => `${r.field} ${r.operator} ${String(r.value)}`).join(g.type === 'and' ? ' 且 ' : ' 或 '),
+      )
+      .join(' | ');
   }
   return '无条件';
 }
@@ -79,7 +126,10 @@ function edgesOf(flow: WorkflowFlowData | null): WorkflowEdge[] {
   return (flow && Array.isArray(flow.edges) ? flow.edges : []) as WorkflowEdge[];
 }
 
-export function buildVersionDiff(left: WorkflowFlowData | null, right: WorkflowFlowData | null): {
+export function buildVersionDiff(
+  left: WorkflowFlowData | null,
+  right: WorkflowFlowData | null,
+): {
   summary: WorkflowVersionDiffSummary;
   nodeChanges: WorkflowVersionNodeChange[];
   edgeChanges: WorkflowVersionEdgeChange[];
@@ -91,14 +141,26 @@ export function buildVersionDiff(left: WorkflowFlowData | null, right: WorkflowF
   // removed
   for (const [key, cfg] of leftNodes) {
     if (!rightNodes.has(key)) {
-      nodeChanges.push({ kind: 'removed', nodeKey: key, nodeName: cfg.label || key, nodeType: NODE_TYPE_LABEL[cfg.type] ?? cfg.type, fields: [] });
+      nodeChanges.push({
+        kind: 'removed',
+        nodeKey: key,
+        nodeName: cfg.label || key,
+        nodeType: NODE_TYPE_LABEL[cfg.type] ?? cfg.type,
+        fields: [],
+      });
     }
   }
   // added + modified
   for (const [key, cfg] of rightNodes) {
     const before = leftNodes.get(key);
     if (!before) {
-      nodeChanges.push({ kind: 'added', nodeKey: key, nodeName: cfg.label || key, nodeType: NODE_TYPE_LABEL[cfg.type] ?? cfg.type, fields: [] });
+      nodeChanges.push({
+        kind: 'added',
+        nodeKey: key,
+        nodeName: cfg.label || key,
+        nodeType: NODE_TYPE_LABEL[cfg.type] ?? cfg.type,
+        fields: [],
+      });
       continue;
     }
     const fpBefore = nodeFingerprint(before);
@@ -111,7 +173,13 @@ export function buildVersionDiff(left: WorkflowFlowData | null, right: WorkflowF
       if (b !== a) fields.push({ field: f, before: b, after: a });
     }
     if (fields.length > 0) {
-      nodeChanges.push({ kind: 'modified', nodeKey: key, nodeName: cfg.label || key, nodeType: NODE_TYPE_LABEL[cfg.type] ?? cfg.type, fields });
+      nodeChanges.push({
+        kind: 'modified',
+        nodeKey: key,
+        nodeName: cfg.label || key,
+        nodeType: NODE_TYPE_LABEL[cfg.type] ?? cfg.type,
+        fields,
+      });
     }
   }
 
@@ -123,7 +191,11 @@ export function buildVersionDiff(left: WorkflowFlowData | null, right: WorkflowF
     for (const e of edgesOf(flow)) {
       const sk = idToKey.get(e.source) ?? e.source;
       const tk = idToKey.get(e.target) ?? e.target;
-      map.set(`${sk}->${tk}`, { edge: e, fromName: idToName.get(e.source) ?? sk, toName: idToName.get(e.target) ?? tk });
+      map.set(`${sk}->${tk}`, {
+        edge: e,
+        fromName: idToName.get(e.source) ?? sk,
+        toName: idToName.get(e.target) ?? tk,
+      });
     }
     return map;
   };
@@ -131,17 +203,31 @@ export function buildVersionDiff(left: WorkflowFlowData | null, right: WorkflowF
   const rightEdges = buildEdgeMap(right);
   const edgeChanges: WorkflowVersionEdgeChange[] = [];
   for (const [sig, { fromName, toName }] of leftEdges) {
-    if (!rightEdges.has(sig)) edgeChanges.push({ kind: 'removed', from: fromName, to: toName, before: edgeConditionSummary(leftEdges.get(sig)!.edge), after: null });
+    if (!rightEdges.has(sig))
+      edgeChanges.push({
+        kind: 'removed',
+        from: fromName,
+        to: toName,
+        before: edgeConditionSummary(leftEdges.get(sig)!.edge),
+        after: null,
+      });
   }
   for (const [sig, r] of rightEdges) {
     const l = leftEdges.get(sig);
     if (!l) {
-      edgeChanges.push({ kind: 'added', from: r.fromName, to: r.toName, before: null, after: edgeConditionSummary(r.edge) });
+      edgeChanges.push({
+        kind: 'added',
+        from: r.fromName,
+        to: r.toName,
+        before: null,
+        after: edgeConditionSummary(r.edge),
+      });
       continue;
     }
     const beforeCond = edgeConditionSummary(l.edge);
     const afterCond = edgeConditionSummary(r.edge);
-    if (beforeCond !== afterCond) edgeChanges.push({ kind: 'modified', from: r.fromName, to: r.toName, before: beforeCond, after: afterCond });
+    if (beforeCond !== afterCond)
+      edgeChanges.push({ kind: 'modified', from: r.fromName, to: r.toName, before: beforeCond, after: afterCond });
   }
 
   const summary: WorkflowVersionDiffSummary = {

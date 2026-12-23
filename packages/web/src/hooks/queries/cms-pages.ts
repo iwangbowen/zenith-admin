@@ -7,7 +7,17 @@ import { contractKey, createResourceQueries, useApiMutation, useApiQuery } from 
 
 export type CmsPageListParams = NonNullable<QueryOf<typeof cmsPageContract.list>>;
 
-const resource = createResourceQueries(cmsPageContract, { onSaved: (qc) => { invalidateCmsPagePresetUsages(qc); invalidateCmsPublishingViews(qc); void qc.invalidateQueries({ queryKey: contractKey(cmsPageContract.quality) }); }, onDeleted: (qc) => { invalidateCmsPagePresetUsages(qc); invalidateCmsPublishingViews(qc); } });
+const resource = createResourceQueries(cmsPageContract, {
+  onSaved: (qc) => {
+    invalidateCmsPagePresetUsages(qc);
+    invalidateCmsPublishingViews(qc);
+    void qc.invalidateQueries({ queryKey: contractKey(cmsPageContract.quality) });
+  },
+  onDeleted: (qc) => {
+    invalidateCmsPagePresetUsages(qc);
+    invalidateCmsPublishingViews(qc);
+  },
+});
 
 export const cmsPageKeys = {
   ...resource.keys,
@@ -15,10 +25,14 @@ export const cmsPageKeys = {
 };
 
 export function useCmsPageList(params: Omit<CmsPageListParams, 'siteId'> & { siteId: number | undefined }) {
-  return useApiQuery(cmsPageContract.list, { query: { ...params, siteId: params.siteId ?? 0 } }, {
-    enabled: !!params.siteId,
-    placeholderData: keepPreviousData,
-  });
+  return useApiQuery(
+    cmsPageContract.list,
+    { query: { ...params, siteId: params.siteId ?? 0 } },
+    {
+      enabled: !!params.siteId,
+      placeholderData: keepPreviousData,
+    },
+  );
 }
 
 export function useCmsPageDetail(id: number | undefined) {
@@ -29,9 +43,13 @@ export const useSaveCmsPage = resource.useSave;
 export const useDeleteCmsPages = resource.useDelete;
 
 export function useCmsPageBlockAcls(id: number | undefined, enabled = true) {
-  return useApiQuery(cmsPageContract.blockAcls, { params: { id: id ?? 0 }, query: {} }, {
-    enabled: enabled && !!id,
-  });
+  return useApiQuery(
+    cmsPageContract.blockAcls,
+    { params: { id: id ?? 0 }, query: {} },
+    {
+      enabled: enabled && !!id,
+    },
+  );
 }
 
 /** 区块 ACL 决定详情里各区块的 canManage / aclConfigured 标记 */
@@ -43,4 +61,5 @@ export function useSetCmsPageBlockAcls() {
     },
   });
 }
-export const useCmsPageQuality = (id?: number, enabled = true) => useApiQuery(cmsPageContract.quality, { params: { id: id ?? 0 } }, { enabled: !!id && enabled });
+export const useCmsPageQuality = (id?: number, enabled = true) =>
+  useApiQuery(cmsPageContract.quality, { params: { id: id ?? 0 } }, { enabled: !!id && enabled });

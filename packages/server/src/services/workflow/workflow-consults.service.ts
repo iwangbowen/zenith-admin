@@ -9,7 +9,11 @@ import { tenantCondition } from '../../lib/tenant';
 import { buildListResult } from '../../lib/list-query';
 import { requireRow } from '../../lib/db-assert';
 import logger from '../../lib/logger';
-import type { WorkflowTaskConsult, CreateWorkflowConsultInput, ReplyWorkflowConsultInput } from '@zenith/shared/workflow';
+import type {
+  WorkflowTaskConsult,
+  CreateWorkflowConsultInput,
+  ReplyWorkflowConsultInput,
+} from '@zenith/shared/workflow';
 import { notify } from '../messaging/notification-outbox.service';
 import { loadWorkflowUserDisplays } from './workflow-user-helpers';
 import { buildWhere, withPagination } from '../../lib/where-helpers';
@@ -19,7 +23,12 @@ type ConsultRow = typeof workflowTaskConsults.$inferSelect;
 
 export function mapConsult(
   row: ConsultRow,
-  extras: { nodeName?: string | null; inviterName?: string | null; consulteeName?: string | null; consulteeAvatar?: string | null } = {},
+  extras: {
+    nodeName?: string | null;
+    inviterName?: string | null;
+    consulteeName?: string | null;
+    consulteeAvatar?: string | null;
+  } = {},
 ): WorkflowTaskConsult {
   return pickEntity(workflowTaskConsultSchema, row, {
     nodeName: extras.nodeName ?? null,
@@ -29,15 +38,19 @@ export function mapConsult(
   });
 }
 
-export async function mapInstanceConsults(rows: readonly { consult: ConsultRow; nodeName: string | null }[]): Promise<WorkflowTaskConsult[]> {
+export async function mapInstanceConsults(
+  rows: readonly { consult: ConsultRow; nodeName: string | null }[],
+): Promise<WorkflowTaskConsult[]> {
   if (rows.length === 0) return [];
   const names = await loadWorkflowUserDisplays(rows.flatMap((r) => [r.consult.inviterId, r.consult.consulteeId]));
-  return rows.map((r) => mapConsult(r.consult, {
-    nodeName: r.nodeName,
-    inviterName: names.get(r.consult.inviterId)?.name ?? null,
-    consulteeName: names.get(r.consult.consulteeId)?.name ?? null,
-    consulteeAvatar: names.get(r.consult.consulteeId)?.avatar ?? null,
-  }));
+  return rows.map((r) =>
+    mapConsult(r.consult, {
+      nodeName: r.nodeName,
+      inviterName: names.get(r.consult.inviterId)?.name ?? null,
+      consulteeName: names.get(r.consult.consulteeId)?.name ?? null,
+      consulteeAvatar: names.get(r.consult.consulteeId)?.avatar ?? null,
+    }),
+  );
 }
 
 /** 发起协办：当前用户须为该 pending 任务的处理人 */
@@ -53,15 +66,20 @@ export async function createConsult(taskId: number, input: CreateWorkflowConsult
   const consulteeIds = [...new Set(input.consulteeIds)].filter((v) => v > 0 && v !== user.userId);
   if (consulteeIds.length === 0) throw new HTTPException(400, { message: '请选择有效的协办人' });
 
-  const inserted = await db.insert(workflowTaskConsults).values(consulteeIds.map((cid) => ({
-    taskId,
-    instanceId: task.instanceId,
-    inviterId: user.userId,
-    consulteeId: cid,
-    question: input.question ?? null,
-    status: 'pending' as const,
-    tenantId: inst.tenantId,
-  }))).returning();
+  const inserted = await db
+    .insert(workflowTaskConsults)
+    .values(
+      consulteeIds.map((cid) => ({
+        taskId,
+        instanceId: task.instanceId,
+        inviterId: user.userId,
+        consulteeId: cid,
+        question: input.question ?? null,
+        status: 'pending' as const,
+        tenantId: inst.tenantId,
+      })),
+    )
+    .returning();
 
   // 通知协办人：统一走通知中心，渠道与偏好由派发层决定
   try {
@@ -88,12 +106,14 @@ export async function createConsult(taskId: number, input: CreateWorkflowConsult
   }
 
   const names = await loadWorkflowUserDisplays([user.userId, ...consulteeIds]);
-  return inserted.map((row) => mapConsult(row, {
-    nodeName: task.nodeName,
-    inviterName: names.get(user.userId)?.name ?? user.username,
-    consulteeName: names.get(row.consulteeId)?.name ?? null,
-    consulteeAvatar: names.get(row.consulteeId)?.avatar ?? null,
-  }));
+  return inserted.map((row) =>
+    mapConsult(row, {
+      nodeName: task.nodeName,
+      inviterName: names.get(user.userId)?.name ?? user.username,
+      consulteeName: names.get(row.consulteeId)?.name ?? null,
+      consulteeAvatar: names.get(row.consulteeId)?.avatar ?? null,
+    }),
+  );
 }
 
 /** 协办人回复意见 */
@@ -103,14 +123,23 @@ export async function replyConsult(consultId: number, input: ReplyWorkflowConsul
   requireRow(row, '协办记录不存在');
   if (row.consulteeId !== user.userId) throw new HTTPException(403, { message: '只能回复邀请给你的协办' });
   if (row.status !== 'pending') throw new HTTPException(400, { message: '该协办已处理' });
-  const [updated] = await db.update(workflowTaskConsults)
+  const [updated] = await db
+    .update(workflowTaskConsults)
     .set({ opinion: input.opinion, status: 'replied', repliedAt: new Date() })
-    .where(eq(workflowTaskConsults.id, consultId)).returning();
+    .where(eq(workflowTaskConsults.id, consultId))
+    .returning();
 
   // 通知发起协办的审批人：统一走通知中心
   try {
-    const [inst] = await db.select({ title: workflowInstances.title, serialNo: workflowInstances.serialNo, tenantId: workflowInstances.tenantId })
-      .from(workflowInstances).where(eq(workflowInstances.id, row.instanceId)).limit(1);
+    const [inst] = await db
+      .select({
+        title: workflowInstances.title,
+        serialNo: workflowInstances.serialNo,
+        tenantId: workflowInstances.tenantId,
+      })
+      .from(workflowInstances)
+      .where(eq(workflowInstances.id, row.instanceId))
+      .limit(1);
     const label = inst ? (inst.serialNo ? `${inst.title}（${inst.serialNo}）` : inst.title) : `#${row.instanceId}`;
     await notify('workflow.consult.replied', {
       recipients: [{ type: 'user', id: row.inviterId }],
@@ -162,12 +191,23 @@ export async function listMyConsults(query: QueryOutputOf<typeof workflowTaskCon
     pageSize,
     count: () => db.$count(workflowTaskConsults, where),
     rows: async () => {
-      const rows = await withPagination(db.select({ consult: workflowTaskConsults, nodeName: workflowTasks.nodeName, instanceTitle: workflowInstances.title, serialNo: workflowInstances.serialNo })
-      .from(workflowTaskConsults)
-      .leftJoin(workflowTasks, eq(workflowTaskConsults.taskId, workflowTasks.id))
-      .leftJoin(workflowInstances, eq(workflowTaskConsults.instanceId, workflowInstances.id))
-      .where(where)
-      .orderBy(desc(workflowTaskConsults.id)).$dynamic(), page, pageSize);
+      const rows = await withPagination(
+        db
+          .select({
+            consult: workflowTaskConsults,
+            nodeName: workflowTasks.nodeName,
+            instanceTitle: workflowInstances.title,
+            serialNo: workflowInstances.serialNo,
+          })
+          .from(workflowTaskConsults)
+          .leftJoin(workflowTasks, eq(workflowTaskConsults.taskId, workflowTasks.id))
+          .leftJoin(workflowInstances, eq(workflowTaskConsults.instanceId, workflowInstances.id))
+          .where(where)
+          .orderBy(desc(workflowTaskConsults.id))
+          .$dynamic(),
+        page,
+        pageSize,
+      );
       const names = await loadWorkflowUserDisplays(rows.map((r) => r.consult.inviterId));
       return rows.map((r) => ({
         ...mapConsult(r.consult, { nodeName: r.nodeName, inviterName: names.get(r.consult.inviterId)?.name ?? null }),

@@ -55,7 +55,11 @@ export const broadcastHandlers = [
       return badRequest('仅草稿/失败/已取消状态可编辑', { status: 400 });
     }
     Object.assign(row, body, {
-      status: 'draft', taskId: null, totalRecipients: null, enqueuedCount: 0, sentAt: null,
+      status: 'draft',
+      taskId: null,
+      totalRecipients: null,
+      enqueuedCount: 0,
+      sentAt: null,
       updatedAt: mockDateTime(),
     });
     return ok(row, '更新成功');
@@ -75,9 +79,8 @@ export const broadcastHandlers = [
     if (row.status === 'sending') return badRequest('活动正在发送中', { status: 400 });
     if (row.status === 'sent') return badRequest('活动已发送,不可重复发送', { status: 400 });
 
-    const total = row.audienceType === 'all_users' ? 128
-      : row.audienceType === 'all_members' ? 356
-        : row.audienceIds.length;
+    const total =
+      row.audienceType === 'all_users' ? 128 : row.audienceType === 'all_members' ? 356 : row.audienceIds.length;
     const task = createProgressingMockTask({
       taskType: 'messaging-broadcast',
       title: `运营群发「${row.title}」`,

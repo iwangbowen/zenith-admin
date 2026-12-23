@@ -20,17 +20,15 @@ const testRoute = defineContractRoute(workflowConnectorContract.test, {
 });
 
 const statsRoute = defineContractRoute(workflowConnectorContract.stats, {
-  handler: async (c) => c.json(okBody(await getConnectorStats(c.req.valid('param').id, c.req.valid('query').days)), 200),
+  handler: async (c) =>
+    c.json(okBody(await getConnectorStats(c.req.valid('param').id, c.req.valid('query').days)), 200),
 });
 
 const invocationsRoute = defineContractRoute(workflowConnectorContract.invocations, {
-  handler: async (c) => c.json(okBody(await listConnectorInvocations(c.req.valid('param').id, c.req.valid('query').limit)), 200),
+  handler: async (c) =>
+    c.json(okBody(await listConnectorInvocations(c.req.valid('param').id, c.req.valid('query').limit)), 200),
 });
 
-mountCrud(router, workflowConnectorContract,
-  workflowConnectorService,
-  {},
-  [testRoute, statsRoute, invocationsRoute],
-);
+mountCrud(router, workflowConnectorContract, workflowConnectorService, {}, [testRoute, statsRoute, invocationsRoute]);
 
 export default router;

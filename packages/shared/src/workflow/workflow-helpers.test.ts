@@ -17,18 +17,38 @@ describe('normalizeWorkflowFormSnapshot', () => {
 
   it('补全缺省字段，fields 非数组时回落为空数组', () => {
     expect(normalizeWorkflowFormSnapshot({ formType: 'designer', fields: 'bad' })).toEqual({
-      formType: 'designer', formId: null, formName: null, fields: [], settings: null, customForm: null,
+      formType: 'designer',
+      formId: null,
+      formName: null,
+      fields: [],
+      settings: null,
+      customForm: null,
     });
-    const full = { formType: 'custom', formId: 3, formName: '请假单', fields: [{ key: 'days' }], settings: { a: 1 }, customForm: { url: '/x' } };
+    const full = {
+      formType: 'custom',
+      formId: 3,
+      formName: '请假单',
+      fields: [{ key: 'days' }],
+      settings: { a: 1 },
+      customForm: { url: '/x' },
+    };
     expect(normalizeWorkflowFormSnapshot(full)).toEqual(full);
   });
 });
 
 describe('findNextApproverSelectNodes', () => {
-  const node = (id: string, data: Partial<WorkflowNodeConfig> & { type: WorkflowNodeConfig['type'] }): WorkflowFlowData['nodes'][number] => ({
-    id, type: 'workflowNode', position: { x: 0, y: 0 }, data: { key: id, label: id, ...data },
+  const node = (
+    id: string,
+    data: Partial<WorkflowNodeConfig> & { type: WorkflowNodeConfig['type'] },
+  ): WorkflowFlowData['nodes'][number] => ({
+    id,
+    type: 'workflowNode',
+    position: { x: 0, y: 0 },
+    data: { key: id, label: id, ...data },
   });
-  const condition = (field: string, value: string) => [{ type: 'and' as const, rules: [{ field, operator: 'eq' as const, value }] }];
+  const condition = (field: string, value: string) => [
+    { type: 'and' as const, rules: [{ field, operator: 'eq' as const, value }] },
+  ];
   const flow: WorkflowFlowData = {
     nodes: [
       node('start', { type: 'start' }),
@@ -51,7 +71,9 @@ describe('findNextApproverSelectNodes', () => {
 
   it('只收集命中分支上的 approverSelect（未经过的分支不再强制选人）', () => {
     expect(findNextApproverSelectNodes(flow, 'alloc', { formData: { action: '疑难' } })).toEqual([]);
-    expect(findNextApproverSelectNodes(flow, 'alloc', { formData: { action: '正常' } }).map((n) => n.data.key)).toEqual(['chuzhi']);
+    expect(findNextApproverSelectNodes(flow, 'alloc', { formData: { action: '正常' } }).map((n) => n.data.key)).toEqual(
+      ['chuzhi'],
+    );
   });
 
   it('条件值未知时保守地仍要求选人（undefined / 空表单）', () => {
@@ -74,11 +96,16 @@ describe('findNextApproverSelectNodes', () => {
         { id: 'p6', source: 'xietiao', target: 'end' },
       ],
     };
-    expect(findNextApproverSelectNodes(parallel, 'alloc', { formData: {} }).map((n) => n.data.key)).toEqual(['chuzhi', 'xietiao']);
+    expect(findNextApproverSelectNodes(parallel, 'alloc', { formData: {} }).map((n) => n.data.key)).toEqual([
+      'chuzhi',
+      'xietiao',
+    ]);
   });
 
   it('非门控触发器与不等待子流程可以穿透；门控触发器 / 等待子流程阻断', () => {
-    const chain = (intermediate: Partial<WorkflowNodeConfig> & { type: WorkflowNodeConfig['type'] }): WorkflowFlowData => ({
+    const chain = (
+      intermediate: Partial<WorkflowNodeConfig> & { type: WorkflowNodeConfig['type'] },
+    ): WorkflowFlowData => ({
       nodes: [
         node('alloc', { type: 'approve' }),
         node('mid', intermediate),
@@ -105,7 +132,12 @@ describe('findNextApproverSelectNodes', () => {
     const autoFlow: WorkflowFlowData = {
       nodes: [
         node('alloc', { type: 'approve' }),
-        node('auto', { type: 'approve', approvalType: 'autoApprove', approveMethod: 'auto', assigneeType: 'approverSelect' }),
+        node('auto', {
+          type: 'approve',
+          approvalType: 'autoApprove',
+          approveMethod: 'auto',
+          assigneeType: 'approverSelect',
+        }),
         node('sel', { type: 'approve', assigneeType: 'approverSelect' }),
         node('end', { type: 'end' }),
       ],
@@ -119,8 +151,20 @@ describe('findNextApproverSelectNodes', () => {
   });
 });
 
-const issue = (id: string, type: WorkflowHealthIssue['type'], severity: WorkflowHealthIssue['severity'], ageMinutes: number): WorkflowHealthIssue => ({
-  id, type, severity, title: id, description: '', instanceId: null, ageMinutes, createdAt: '2026-01-01 00:00:00',
+const issue = (
+  id: string,
+  type: WorkflowHealthIssue['type'],
+  severity: WorkflowHealthIssue['severity'],
+  ageMinutes: number,
+): WorkflowHealthIssue => ({
+  id,
+  type,
+  severity,
+  title: id,
+  description: '',
+  instanceId: null,
+  ageMinutes,
+  createdAt: '2026-01-01 00:00:00',
 });
 
 describe('summarizeWorkflowHealth', () => {
@@ -145,7 +189,15 @@ describe('summarizeWorkflowHealth', () => {
       healthy: false,
       checkedAt: '2026-01-01 00:10:00',
       thresholdMinutes: 30,
-      stats: { total: 6, critical: 3, warning: 3, externalFailed: 1, triggerStuck: 2, subProcessStuck: 1, outboxFailed: 1 },
+      stats: {
+        total: 6,
+        critical: 3,
+        warning: 3,
+        externalFailed: 1,
+        triggerStuck: 2,
+        subProcessStuck: 1,
+        outboxFailed: 1,
+      },
     });
     expect(summary.issues.map((i) => i.id)).toEqual(['c', 'b', 'e', 'd', 'f', 'a']);
     expect(summarizeWorkflowHealth([], { thresholdMinutes: 30, checkedAt: 'now' }).healthy).toBe(true);
@@ -153,9 +205,30 @@ describe('summarizeWorkflowHealth', () => {
 
   it('按指定列和方向排序，同值按严重度、等待时长和 ID 稳定排序', () => {
     const ids = (rows: WorkflowHealthIssue[]) => rows.map((row) => row.id);
-    expect(ids(sortWorkflowHealthIssues(issues, { sortBy: 'ageMinutes', sortOrder: 'asc' }))).toEqual(['e', 'b', 'a', 'f', 'd', 'c']);
-    expect(ids(sortWorkflowHealthIssues(issues, { sortBy: 'ageMinutes', sortOrder: 'desc' }))).toEqual(['c', 'd', 'f', 'a', 'b', 'e']);
-    expect(ids(sortWorkflowHealthIssues(issues, { sortBy: 'severity', sortOrder: 'asc' }))).toEqual(['d', 'f', 'a', 'c', 'b', 'e']);
+    expect(ids(sortWorkflowHealthIssues(issues, { sortBy: 'ageMinutes', sortOrder: 'asc' }))).toEqual([
+      'e',
+      'b',
+      'a',
+      'f',
+      'd',
+      'c',
+    ]);
+    expect(ids(sortWorkflowHealthIssues(issues, { sortBy: 'ageMinutes', sortOrder: 'desc' }))).toEqual([
+      'c',
+      'd',
+      'f',
+      'a',
+      'b',
+      'e',
+    ]);
+    expect(ids(sortWorkflowHealthIssues(issues, { sortBy: 'severity', sortOrder: 'asc' }))).toEqual([
+      'd',
+      'f',
+      'a',
+      'c',
+      'b',
+      'e',
+    ]);
     expect(ids(sortWorkflowHealthIssues([issues[0]!, { ...issues[0]!, id: '0' }]))).toEqual(['0', 'a']);
   });
 });
